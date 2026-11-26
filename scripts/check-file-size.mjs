@@ -16,7 +16,7 @@ let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => { ok ? pass++ : fail++; console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : " · " + detail}`); };
 
 clean();
-let out = "";
+let out = "", code = null;
 try {
   mkdirSync(T.dir, { recursive: true });
   writeFileSync(join(T.dir, "tpl.tsx"), `export function Tpl() {\n  const s = \`ก\n${rep(300, (i) => "บรรทัด" + i)}\n\`;\n  return <div>{s}</div>;\n}\n`);
@@ -24,16 +24,17 @@ try {
   writeFileSync(join(T.dir, "iface.ts"), `export interface Big {\n${rep(250, (i) => "  f" + i + ": number;")}\n}\n`);
   writeFileSync(T.rs1, `#[cfg(test)]\nmod helpers {\n}\n${rep(700, (i) => "pub const C" + i + ": u32 = " + i + ";")}\n`);
   writeFileSync(T.rs2, `fn small() {\n    let a = 1;\n} // จบ\n${rep(250, (i) => "// เว้น " + i)}\nfn other() {\n    let b = 2;\n}\n`);
-  try { out = execFileSync(process.execPath, [join(ROOT, "scripts/file-size.mjs")], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); }
-  catch (e) { out = String(e.stdout ?? "") + String(e.stderr ?? ""); }
+  try { out = execFileSync(process.execPath, [join(ROOT, "scripts/file-size.mjs")], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); code = 0; }
+  catch (e) { out = String(e.stdout ?? "") + String(e.stderr ?? ""); code = e.status ?? 1; }
 } finally {
   clean();
 }
 check("ก. คอมโพเนนต์ที่มีเนื้อเทมเพลตชิดซ้าย วัดได้ 305 บรรทัด", /src\/__fstest\/tpl\.tsx Tpl บรรทัด 1 ยาว 305 บรรทัด/.test(out));
 check("ข. ก้อนที่ปิดด้วย \"  });\" วัดได้ 302 บรรทัด", /src\/__fstest\/close\.ts big บรรทัด 2 ยาว 302 บรรทัด/.test(out));
 check("ค. interface ยาว 252 บรรทัดถูกวัด", /src\/__fstest\/iface\.ts Big บรรทัด 1 ยาว 252 บรรทัด/.test(out));
-check("ง. ส่วนเทส Rust ต้นไฟล์ ไม่ทำให้โค้ดข้างหลังหลุดการนับ ไฟล์ 703 บรรทัดตก", /src-tauri\/src\/__fstest\.rs 703 บรรทัด เกิน 600/.test(out));
+check("ง. ส่วนเทส Rust ต้นไฟล์ ไม่ทำให้โค้ดข้างหลังหลุดการนับ ไฟล์ 703 บรรทัดขึ้นเตือนควรแบ่ง", /src-tauri\/src\/__fstest\.rs 703 บรรทัด เกิน 600/.test(out));
 check("จ. ฟังก์ชัน Rust ที่ปิดด้วย } // ความเห็น ไม่ถูกนับเกิน", !/__fstest2\.rs small/.test(out));
+check("ฉ. เตือนอย่างเดียว มีไฟล์เกิน 600 แล้วตัวเฝ้ายังจบด้วยรหัส 0 ไม่กัน commit (พี่กันเคาะ 24 พ.ย. ยืนยัน 26 พ.ย. 2569)", code === 0, `จบด้วยรหัส ${code}`);
 check("ลบไฟล์ทดลองแล้ว ไม่มีไฟล์ __fstest ค้าง", !existsSync(T.dir) && !existsSync(T.rs1) && !existsSync(T.rs2));
 console.log(`ผ่าน ${pass} จาก ${pass + fail} ข้อ`);
 process.exit(fail ? 1 : 0);

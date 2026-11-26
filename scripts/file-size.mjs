@@ -1,18 +1,20 @@
 // ตัวเฝ้าขนาดไฟล์ (แบ่งไฟล์ทั้งโปรเจกต์ BUGS ข้อ 153 ขั้น 13 · docs/PLAN-2026-11-22-แบ่งไฟล์.md)
 // พี่กันสั่ง 22 พ.ย. 2569 "ระบบแบ่งไฟลื ต้องรองรับงานในอนาคตได้ และมันจะไม่เพิ่มขึ้นมาอีก ระบบต้องรู้ว่าถ้า code เริ่มโต ต้องแบ่ง"
 //
-// ใช้:  node scripts/file-size.mjs          ตรวจทั้งโปรเจกต์ บอกไฟล์ที่ใกล้ถึงเวลาแบ่งกับไฟล์ที่ต้องแบ่ง
-//       node scripts/file-size.mjs --hook   ตัวกันก่อนรันคำสั่งของ Claude Code (PreToolUse) อ่านคำสั่งจาก stdin ใส่ได้ใน .claude/settings.json ของเครื่อง (.gitignore กันโฟลเดอร์ .claude ไว้ จึงไม่ขึ้น git)
-//       node scripts/file-size.mjs --staged  ตัวกันก่อน commit ของ git (.githooks/pre-commit) ไฟล์ที่ stage ไว้นับเนื้อตามที่จะเข้า commit ไฟล์ที่ยังไม่อยู่ใน git ไม่นับ
+// ใช้:  node scripts/file-size.mjs          ตรวจทั้งโปรเจกต์ บอกไฟล์ที่ใกล้ถึงเวลาแบ่งกับไฟล์ที่ควรแบ่ง (เตือนอย่างเดียว)
+//       node scripts/file-size.mjs --hook   ตัวเตือนก่อนรันคำสั่งของ Claude Code (PreToolUse) อ่านคำสั่งจาก stdin ใส่ได้ใน .claude/settings.json ของเครื่อง (.gitignore กันโฟลเดอร์ .claude ไว้ จึงไม่ขึ้น git)
+//       node scripts/file-size.mjs --staged  ตัวเตือนก่อน commit ของ git (.githooks/pre-commit) ไฟล์ที่ stage ไว้นับเนื้อตามที่จะเข้า commit ไฟล์ที่ยังไม่อยู่ใน git ไม่นับ
 //                                            เตือนเกิน 450 เฉพาะไฟล์ที่แตะใน commit นั้น
 //       npm run check:size                  เหมือนแบบแรก
-// ตัวกันก่อน commit ของ git ตั้งอัตโนมัติตอน npm install (สคริปต์ prepare ตั้ง core.hooksPath เป็น .githooks)
+// ตัวเตือนก่อน commit ของ git ตั้งอัตโนมัติตอน npm install (สคริปต์ prepare ตั้ง core.hooksPath เป็น .githooks)
+// 🔑 เตือนอย่างเดียวทุกระดับ ไม่กัน commit จบด้วยรหัส 0 เสมอ (พี่กันเคาะ 24 พ.ย. 2569 "ไม่ต้องบังคับขนาดนั้น เพราะยังไงก็เเก้ไปก่อน เดี๋ยวถึงวันนึงที่แก้ไปเยอะ เราก็จะมาสั่งให้เธอเเบ่งไฟล์อีกรอบ"
+//    ครอบข้อ 600 ด้วย ยืนยัน 26 พ.ย. 2569 "อันนี้เเหละ ตอบเรื่อง 600 ด้วย") · สิ่งที่เตือน ถามพี่กันก่อนว่าแบ่งดีไหม (26 พ.ย. 2569 "commit ได้ เเต่สิ่งที่เตือน เธอจะมาถามเราก่อนว่า เเบ่งดีไหม")
 //
 // นับ โค้ดหน้าจอ src/**/*.ts tsx css (ไม่นับ src/mockups ที่เป็นมอคอัป) · โค้ด Rust src-tauri/src/**/*.rs ไม่นับเทส
 //   ไฟล์ Rust ที่มีเทสต่อท้าย (#[cfg(test)] mod tests) นับเฉพาะส่วนก่อนเทส ถ้าเทสอยู่กลางไฟล์นับทั้งไฟล์ · ไฟล์ tests.rs ไม่นับ
 // ไม่นับ ตัวตรวจใน scripts/ มอคอัป เอกสาร (พี่กันเคาะว่าไม่ต้องแบ่ง)
-// เกิน 450 บรรทัด เตือนว่าใกล้ถึงเวลาแบ่ง แบ่งตอนแตะไฟล์นั้นครั้งถัดไป · เกิน 600 บรรทัด ตก ต้องแบ่งก่อน commit
-// ข้อยกเว้นอยู่ scripts/file-size-allow.json ใส่ไฟล์ เพดานใหม่ และเหตุผล · ไฟล์ในรายการโตเกินเพดานก็ตก (เพดานคือความยาวตอนลงรายการ ห้ามโตต่อ)
+// เกิน 450 บรรทัด เตือนว่าใกล้ถึงเวลาแบ่ง · เกิน 600 บรรทัด เตือนว่าควรแบ่ง พร้อมจุดตัดที่แนะนำ ไม่กัน commit
+// ข้อยกเว้นอยู่ scripts/file-size-allow.json ใส่ไฟล์ เพดานใหม่ และเหตุผล · ไฟล์ในรายการโตเกินเพดานก็เตือน
 // ก้อนยาว (BUGS ข้อ 155) วัดคอมโพเนนต์ ฟังก์ชัน ตารางระดับบนสุดของไฟล์ ts tsx และฟังก์ชัน Rust ทุกระดับ เกิน 200 บรรทัดเตือนให้แยกเป็นส่วนย่อยตอนแตะ
 //   เตือนอย่างเดียว ไม่กัน commit (พี่กันเคาะ 24 พ.ย. 2569 "ไม่ต้องบังคับขนาดนั้น เพราะยังไงก็เเก้ไปก่อน เดี๋ยวถึงวันนึงที่แก้ไปเยอะ เราก็จะมาสั่งให้เธอเเบ่งไฟล์อีกรอบ")
 //   ts tsx วัดคำสั่งระดับบนสุดด้วยตัวแยกโค้ด oxc ของ rolldown · ฟังก์ชัน Rust จบที่ } ระดับย่อหน้าเดียวกับบรรทัด fn
@@ -28,7 +30,7 @@ const WARN = 450, MAX = 600, BLOCK = 200;
 const arg = (a) => process.argv.some((x) => x.trim() === a); // ตัดช่องว่างท้าย กันไฟล์ hook ที่ได้ CRLF ส่ง "--staged\r"
 
 if (arg("--hook")) {
-  // ตัวกันของ Claude Code ได้ข้อมูลคำสั่งเป็น JSON ทาง stdin · ตรวจเฉพาะคำสั่งที่มี git commit · ตกแล้วออกด้วยรหัส 2 ให้คำสั่ง commit ไม่ถูกรัน
+  // ตัวเตือนของ Claude Code ได้ข้อมูลคำสั่งเป็น JSON ทาง stdin · ตรวจเฉพาะคำสั่งที่มี git commit · เตือนอย่างเดียว ไม่หยุดคำสั่ง commit
   let input = ""; try { input = readFileSync(0, "utf8"); } catch { /* ไม่มี stdin */ }
   let cmd = ""; try { cmd = JSON.parse(input)?.tool_input?.command ?? ""; } catch { /* ไม่ใช่ JSON */ }
   if (!/\bgit\b[^\n]*\bcommit\b/.test(cmd)) process.exit(0);
@@ -153,8 +155,9 @@ const out = [];
 if (blocks.length) out.push(`ก้อนยาว (เกิน ${BLOCK} บรรทัด) ${blocks.length} ก้อน แยกเป็นส่วนย่อยตอนแตะ ตามแบบโครงใน CLAUDE.md หัวข้อแนวทางวางไฟล์ (เตือนอย่างเดียว ไม่กัน commit)`, ...blocks.map((x) => "  " + x));
 if (warn.length) out.push(`ใกล้ถึงเวลาแบ่ง (เกิน ${WARN} บรรทัด) ${warn.length} ไฟล์ แบ่งตอนแตะไฟล์นั้นครั้งถัดไป`, ...warn.map((x) => "  " + x));
 if (stale.length) out.push("รายการยกเว้นที่ควรเก็บกวาด", ...stale.map((x) => "  " + x));
-if (fail.length) out.push(`ต้องแบ่งก่อน commit (เกิน ${MAX} บรรทัด) ${fail.length} ไฟล์ · แนวทางวางไฟล์อยู่ CLAUDE.md หัวข้อแนวทางวางไฟล์`, ...fail.map((x) => "  " + x));
+if (fail.length) out.push(`ควรแบ่ง (เกิน ${MAX} บรรทัด) ${fail.length} ไฟล์ · เตือนอย่างเดียว ไม่กัน commit · ถามพี่กันก่อนว่าแบ่งดีไหม แนวทางวางไฟล์อยู่ CLAUDE.md หัวข้อแนวทางวางไฟล์`, ...fail.map((x) => "  " + x));
 if (notes.length) out.push("หมายเหตุ", ...notes.map((x) => "  " + x));
-out.push(`ตรวจ ${files.length} ไฟล์ · ตก ${fail.length} · เตือน ${warn.length} · ก้อนยาว ${blocks.length}`);
-(fail.length ? console.error : console.log)(out.join("\n"));
-process.exit(fail.length ? (arg("--hook") ? 2 : 1) : 0);
+out.push(`ตรวจ ${files.length} ไฟล์ · ควรแบ่ง ${fail.length} · ใกล้ถึงเวลาแบ่ง ${warn.length} · ก้อนยาว ${blocks.length}`);
+console.log(out.join("\n"));
+/* เตือนอย่างเดียว จบด้วยรหัส 0 เสมอ ไม่กัน commit (พี่กันเคาะ 24 พ.ย. 2569 ครอบข้อ 600 ยืนยัน 26 พ.ย. 2569) */
+process.exit(0);
