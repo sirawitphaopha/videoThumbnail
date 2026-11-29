@@ -1,12 +1,13 @@
 //! ภาพเล็กของช่วงเวลา กับภาพเล็กตอนชี้เส้นเวลา (BUGS ข้อ 170 ขั้น 1)
 //! ภาพเล็กแตกรวดเดียวทั้งช่วงที่ขนาดภาพเล็กใหญ่สุดของตาราง บีบ JPEG คุณภาพ 50 (ROADMAP 28.21 28.27.5)
 //! ffmpeg ส่งภาพดิบ rgb24 ขนาดตายตัวออกท่อ ตัดทีละ w × h × 3 ไบต์ แล้วบีบด้วย crate image ให้ได้คุณภาพ 50 ตรงตามที่เคาะ
-//! ส่งทีละภาพผ่าน Channel ภาพเล็กค่อย ๆ ขึ้นตามที่แตกเสร็จ · หยุดด้วย grab_thumbs_stop · ไม่เขียนไฟล์ ไม่แตะไฟล์หนัง
+//! ส่งทีละภาพผ่าน Channel ภาพเล็กค่อย ๆ ขึ้นตามที่แตกเสร็จ · หยุดด้วย grab_thumbs_stop(เลขงาน) เฉพาะงานนั้น · ไม่เขียนไฟล์ ไม่แตะไฟล์หนัง
 use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::HashSet;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -15,7 +16,15 @@ use tauri::AppHandle;
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 use crate::video::vidframes::seek_args;
 
-static GEN: AtomicU64 = AtomicU64::new(0);
+/// งานที่กำลังแตกภาพเล็กอยู่ กับงานที่สั่งหยุดแล้ว (เลขงานจากหน้าจอ) · หยุดเฉพาะงานนั้น งานอื่นที่รันพร้อมกันไม่โดนตัด (ผู้ช่วยตรวจทาน ข้อ 1)
+static RUNNING: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
+static STOPPED: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
+fn stopped(job: u64) -> bool { STOPPED.lock().ok().and_then(|s| s.as_ref().map(|s| s.contains(&job))).unwrap_or(false) }
+fn begin(job: u64) { if let Ok(mut r) = RUNNING.lock() { r.get_or_insert_with(HashSet::new).insert(job); } }
+fn end(job: u64) {
+    if let Ok(mut r) = RUNNING.lock() { if let Some(r) = r.as_mut() { r.remove(&job); } }
+    if let Ok(mut s) = STOPPED.lock() { if let Some(s) = s.as_mut() { s.remove(&job); } }
+}
 
 /// คุณภาพ JPEG ของภาพเล็ก (พี่กันเคาะ 28.27.5 "หมายถึงการบีบ jpeg สิ")
 pub const THUMB_QUALITY: u8 = 50;
@@ -41,10 +50,10 @@ fn even(v: u32) -> u32 { (v.clamp(32, 1920) / 2) * 2 }
 
 /// แตกภาพเล็ก count เฟรมจาก ss (เวลาแบบ seekOf ของหน้าจอ เฟรมแรกที่ได้คือเฟรมที่ขอ) · ส่ง JPEG ทีละภาพตามลำดับเฟรม
 #[tauri::command]
-pub async fn grab_thumbs(app: AppHandle, movie: String, ss: f64, count: u32, w: u32, h: u32, out: Channel<InvokeResponseBody>) -> Result<u32, String> {
+pub async fn grab_thumbs(app: AppHandle, movie: String, job: u64, ss: f64, count: u32, w: u32, h: u32, out: Channel<InvokeResponseBody>) -> Result<u32, String> {
     let tools = tools_dir(&app)?;
-    let my = GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    tauri::async_runtime::spawn_blocking(move || {
+    begin(job);
+    let r = tauri::async_runtime::spawn_blocking(move || {
         let p = PathBuf::from(&movie);
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
         let (w, h) = (even(w), even(h));
@@ -57,21 +66,26 @@ pub async fn grab_thumbs(app: AppHandle, movie: String, ss: f64, count: u32, w: 
         let mut buf = vec![0u8; size];
         let mut sent = 0u32;
         while sent < count {
-            if GEN.load(Ordering::SeqCst) != my { let _ = child.kill(); let _ = child.wait(); return Ok(sent); }
+            if stopped(job) { let _ = child.kill(); let _ = child.wait(); return Ok(sent); }
             if stdout.read_exact(&mut buf).is_err() { break; }
             let jpg = jpeg_of(&buf, w, h, THUMB_QUALITY)?;
             if out.send(InvokeResponseBody::Raw(jpg)).is_err() { let _ = child.kill(); let _ = child.wait(); return Ok(sent); }
             sent += 1;
         }
         let _ = child.wait();
-        if sent == 0 && GEN.load(Ordering::SeqCst) == my { return Err("แตกภาพจากไฟล์หนังไม่ได้".into()); }
+        if sent == 0 && !stopped(job) { return Err("แตกภาพจากไฟล์หนังไม่ได้".into()); }
         Ok(sent)
-    }).await.map_err(|e| e.to_string())?
+    }).await.map_err(|e| e.to_string());
+    end(job);
+    r?
 }
 
-/// หยุดแตกภาพเล็กรอบที่กำลังทำ
+/// หยุดงานแตกภาพเล็กงานนี้ · จดเฉพาะงานที่ยังรันอยู่ เลขงานที่จบไปแล้วไม่ค้าง
 #[tauri::command]
-pub fn grab_thumbs_stop() { GEN.fetch_add(1, Ordering::SeqCst); }
+pub fn grab_thumbs_stop(job: u64) {
+    let running = RUNNING.lock().ok().and_then(|r| r.as_ref().map(|r| r.contains(&job))).unwrap_or(false);
+    if running { if let Ok(mut s) = STOPPED.lock() { s.get_or_insert_with(HashSet::new).insert(job); } }
+}
 
 /// ภาพเล็กตอนชี้เส้นเวลา กระโดดไป keyframe ใกล้ที่สุดก่อนเวลานั้นแล้วเอาภาพแรก ขึ้นเร็วแต่อาจคลาดจากจุดที่ชี้นิดหน่อย (28.22.5)
 pub(crate) fn peek_args(movie: &Path, t: f64, h: u32) -> Vec<OsString> {

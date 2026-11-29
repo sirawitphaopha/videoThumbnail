@@ -65,28 +65,27 @@ export const perSecond = (fr: Framerate) => Math.max(1, Math.round(fr.value));
 /** ช่วงที่แคชภาพเต็มต้องเก็บ ±1 วินาทีรอบเฟรมที่ดู (หนัง 60 เฟรมเป็น ±60 เฟรม) */
 export const keepWindow = (cur: number, w: number, count: number): Range => ({ a: Math.max(0, cur - w), b: Math.min(count - 1, cur + w) });
 
-/** ก้อนที่ต้องโหลดเพิ่ม · เฟรมที่ดูยังไม่มี โหลดทั้งหน้าต่างส่วนที่ขาด · มีแล้ว โหลดเพิ่มเมื่อข้างหน้าหรือข้างหลังเหลือไม่ถึงครึ่งวินาที ก้อนละครึ่งวินาที
-    have เฟรมที่มีแล้วหรือกำลังโหลด · คืนช่วงต่อเนื่องที่ต้องโหลด เรียงจากใกล้เฟรมที่ดูก่อน */
+/** ก้อนที่ต้องโหลดเพิ่ม ให้มีภาพเต็มครบ ±1 วินาทีรอบเฟรมที่ดูตามตัวอย่างของพี่กัน (28.21.1 เปิดเฟรม 120 ได้ 96 ถึง 144 แล้วกดเฟรม 140 โหลดเพิ่ม 145 ถึง 164)
+    เดินทีละเฟรม ขาดแค่ไม่กี่เฟรมยังไม่โหลด รอให้ขาดถึงครึ่งวินาทีแล้วโหลดส่วนที่ขาดทีเดียว ffmpeg ไม่ต้องเปิดไฟล์ใหม่ทุกเฟรม (28.22.4)
+    เฟรมที่ดูยังไม่มี โหลดส่วนที่ขาดทั้งหมดทันที · have เฟรมที่มีแล้วหรือกำลังโหลด · คืนช่วงต่อเนื่องที่ต้องโหลด เรียงจากใกล้เฟรมที่ดูก่อน */
 export function planLoad(have: Set<number>, cur: number, w: number, count: number): Range[] {
   const win = keepWindow(cur, w, count);
   const half = Math.max(1, Math.ceil(w / 2));
-  const runs = (from: number, to: number): Range[] => {
-    const out: Range[] = [];
-    let s = -1;
-    for (let n = from; n <= to + 1; n++) {
-      const miss = n <= to && !have.has(n);
-      if (miss && s < 0) s = n;
-      if (!miss && s >= 0) { out.push({ a: s, b: n - 1 }); s = -1; }
-    }
-    return out;
-  };
-  if (!have.has(cur)) return runs(win.a, win.b).sort((x, y) => Math.min(Math.abs(x.a - cur), Math.abs(x.b - cur)) - Math.min(Math.abs(y.a - cur), Math.abs(y.b - cur)));
   const out: Range[] = [];
+  let s = -1, miss = 0;
+  for (let n = win.a; n <= win.b + 1; n++) {
+    const m = n <= win.b && !have.has(n);
+    if (m) miss++;
+    if (m && s < 0) s = n;
+    if (!m && s >= 0) { out.push({ a: s, b: n - 1 }); s = -1; }
+  }
+  if (!out.length) return [];
+  // ข้างหน้าหรือข้างหลังยังเหลือเกินครึ่งวินาที และเฟรมที่ดูมีแล้ว ยังไม่ต้องโหลด
   let ahead = cur; while (ahead + 1 <= win.b && have.has(ahead + 1)) ahead++;
-  if (ahead < win.b && ahead - cur < half) out.push(...runs(ahead + 1, Math.min(win.b, ahead + half)));
   let back = cur; while (back - 1 >= win.a && have.has(back - 1)) back--;
-  if (back > win.a && cur - back < half) out.push(...runs(Math.max(win.a, back - half), back - 1));
-  return out;
+  if (have.has(cur) && miss < half && ahead - cur >= half && cur - back >= half) return [];
+  const d = (x: Range) => Math.min(Math.abs(x.a - cur), Math.abs(x.b - cur));
+  return out.sort((x, y) => d(x) - d(y));
 }
 
 /** วินาทีที่คาดว่าต้องรอภาพเต็มของเฟรม n จากก้อนที่เริ่มเฟรม a · ffmpeg ถอดจาก keyframe ก่อน a ไล่มาถึง n · msPer เวลาถอดต่อเฟรมที่วัดได้ */

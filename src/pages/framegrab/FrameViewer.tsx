@@ -45,9 +45,9 @@ export default function FrameViewer(p: ViewerProps) {
     <div className="gview" ref={root} tabIndex={-1} data-gview={p.n}>
       <div className="gvtop">
         <button type="button" className="btn btn-ghost btn-sm" onClick={p.onClose} title="กลับตาราง (Esc)" data-gvback><IbBack size={15} />ตาราง</button>
-        <button type="button" className="btn btn-ghost gvicon" onClick={() => p.onStep(-1)} aria-disabled={p.n <= p.first} title="เฟรมก่อนหน้า (ลูกศรซ้าย)" aria-label="เฟรมก่อนหน้า" data-gvstep="-1"><IbFramePrev /></button>
+        <button type="button" className="btn btn-ghost gvicon" onClick={() => p.onStep(-1)} aria-disabled={p.n <= p.first} title={p.n <= p.first ? "อยู่เฟรมแรกของเรื่องแล้ว" : "เฟรมก่อนหน้า (ลูกศรซ้าย)"} aria-label="เฟรมก่อนหน้า" data-gvstep="-1"><IbFramePrev /></button>
         <span className="gvwhere" data-gvwhere><b>{clock(p.fr.timeAt(p.n))}</b> เฟรม {p.n.toLocaleString("en-US")}</span>
-        <button type="button" className="btn btn-ghost gvicon" onClick={() => p.onStep(1)} aria-disabled={p.n >= p.last} title="เฟรมถัดไป (ลูกศรขวา)" aria-label="เฟรมถัดไป" data-gvstep="1"><IbFrameNext /></button>
+        <button type="button" className="btn btn-ghost gvicon" onClick={() => p.onStep(1)} aria-disabled={p.n >= p.last} title={p.n >= p.last ? "อยู่เฟรมสุดท้ายของเรื่องแล้ว" : "เฟรมถัดไป (ลูกศรขวา)"} aria-label="เฟรมถัดไป" data-gvstep="1"><IbFrameNext /></button>
         <span className="gvsize small" data-gvsize>{p.full ? `ภาพเต็ม ${p.natW} × ${p.natH}` : "ภาพเล็ก กำลังโหลดภาพเต็ม"}</span>
         <span className="gvspace" />
         {p.subOpts.length > 0 && <Dropdown label="ซับ" value={p.subId ?? ""} options={opts} onChange={(v) => p.onSub(v || null)} />}

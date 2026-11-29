@@ -20,6 +20,8 @@ const trackName = (t: { title: string; lang: string; codec: string; external: bo
 
 export function PlayerBar({ pg, onFull, full, onGrab }: { pg: WatchCtx; onFull: () => void; full: boolean; onGrab: () => void }) {
   const { w, fr, count, durMs, frame, ready, seekMs, toggle, step } = pg;
+  // hook ต้องเรียกก่อนบรรทัดออกก่อน (ผู้ช่วยตรวจทาน ข้อ 16)
+  void useSceneSt().ver;
   if (!fr || !w.table || !w.movie) return null;
   const t = w.table;
   const auds = w.tracks.filter((x) => x.kind === "audio"), subs = w.tracks.filter((x) => x.kind === "sub");
@@ -33,7 +35,6 @@ export function PlayerBar({ pg, onFull, full, onGrab }: { pg: WatchCtx; onFull: 
   };
   const wait = ready ? undefined : "กำลังเปิดหนัง รอสักครู่";
   // จุดเปลี่ยนฉาก keyframe ในหนังก่อน แบบละเอียดถ้าหาไว้แล้ว (ROADMAP 28.25.3 28.25.4) · ขีดบนเส้นเวลาเฉพาะตอนไม่ถี่เกินจนเป็นแถบทึบ
-  void useSceneSt().ver;
   const sc = scenesOf(t);
   const ticks = sc.list.length <= 1500 ? sc.list : undefined;
   const snap = (n: number) => snapTo(sc.list, n, Math.round(fr.value / 2));

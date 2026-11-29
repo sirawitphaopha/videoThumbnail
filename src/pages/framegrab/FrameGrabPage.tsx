@@ -94,7 +94,7 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
         {g.tab === "grid" && fr && (g.range ? <FrameGrid range={g.range} div={g.div} size={g.size} thumbs={g.thumbs} aspect={aspect} fr={fr} sel={g.sel} liked={acts.likedSet} saved={acts.savedSet} busy={g.thumbBusy}
             onOpen={(n) => view(n)} onMenu={(e, n) => setMenu({ kind: g.sel.length > 1 && g.sel.includes(n) ? "grabMulti" : "grabFrame", x: e.clientX, y: e.clientY, n })} />
           : <div className="small gnote" data-gnorange>ยังไม่ได้เลือกช่วงเวลา กดปุ่มเลือกช่วงเวลาด้านบน</div>)}
-        {g.tab === "likes" && <LikesTab movie={g.movie} rec={rec} table={g.table} saved={acts.saved} aspect={aspect}
+        {g.tab === "likes" && <LikesTab key={g.movie} movie={g.movie} rec={rec} table={g.table} saved={acts.saved} aspect={aspect}
           onOpen={(it) => view(it.n)} onMenu={(e, it) => setMenu({ kind: "likes", x: e.clientX, y: e.clientY, n: it.n })} onSaveAll={(its) => void acts.save(its.map((x) => x.n))} />}
         {g.tab === "scenes" && g.table && fr && <ScenesTab movie={g.movie} table={g.table} fr={fr} aspect={aspect} onPick={pickScene} />}
         {vn != null && fr && g.table && <FrameViewer n={vn} fr={fr} aspect={aspect} natW={g.table.w} natH={g.table.h} thumb={g.thumbs[vn] ?? null} full={cache.files[vn] ?? null} left={cache.left}

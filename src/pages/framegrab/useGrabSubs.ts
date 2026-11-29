@@ -43,8 +43,12 @@ const timesOf = (o: SubOpt) => {
   return p;
 };
 
-/** เวลาของซับ (มิลลิวินาทีในไฟล์) ของเฟรม n · ซับในหนังนับจากต้นไฟล์ ซับที่จับคู่บวกดีเลย์ที่ตั้งไว้ */
+/** เวลาของซับตัวหนังสือ (มิลลิวินาที) ของเฟรม n · ซับในหนังนับจากต้นไฟล์ ซับที่จับคู่บวกดีเลย์ที่ตั้งไว้ */
 export const subTime = (t: VidTable, n: number, delay = 0) => (t.times[n] ?? 0) + t.base - t.start * 1000 - delay;
+/** เวลาของซับภาพ (วินาที) ของเฟรม n · ตัวถอดซับภาพใช้ -copyts เวลาเป็นเวลาจริงในไฟล์ (subs/picture.rs) จึงไม่ลบ start_time
+    ไฟล์ซับภาพที่จับคู่นับจากศูนย์ ลบ start_time ของหนังแล้วลบดีเลย์ (ผู้ช่วยตรวจทาน ข้อ 1 · เดิมเทียบมิลลิวินาทีกับวินาที ไม่เจอซับสักภาพ) */
+export const subImgSec = (t: VidTable, n: number, inMovie: boolean, delay = 0) =>
+  inMovie ? ((t.times[n] ?? 0) + t.base) / 1000 : ((t.times[n] ?? 0) + t.base) / 1000 - t.start - delay / 1000;
 
 /** ซับของเฟรมที่ขยาย · overlay ภาพซับที่วางทับ · forSave ของที่ส่งไปตอนบันทึก (เอกสาร หรือภาพซับกับตำแหน่ง) */
 export function useSubLayer(opt: SubOpt | null, movie: string | null, t: VidTable | null, n: number | null, w: number, h: number, delay: number) {
@@ -54,12 +58,12 @@ export function useSubLayer(opt: SubOpt | null, movie: string | null, t: VidTabl
     setOverlay(null); setErr("");
     if (!opt || !t || n == null || !movie || w < 16 || h < 16) return;
     let live = true;
-    const tm = subTime(t, n, opt.inMovie ? 0 : delay);
+    const tm = subTime(t, n, opt.inMovie ? 0 : delay), sec = subImgSec(t, n, opt.inMovie, delay);
     (async () => {
       try {
         if (opt.image) {
           const list = await timesOf(opt);
-          const i = list.findIndex((x) => x.start <= tm && (x.end == null ? false : tm < x.end));
+          const i = list.findIndex((x) => x.start <= sec && x.end != null && sec < x.end);
           if (i < 0) return;
           const page = await subApi.images(opt.path, opt.ff, i, 1);
           const img = page.items[0];
@@ -83,8 +87,8 @@ export async function subForSave(opt: SubOpt | null, t: VidTable, ns: number[], 
   const list = await timesOf(opt);
   const bg: (string | null)[] = [], ov: (OvGeo | null)[] = [];
   for (const n of ns) {
-    const tm = subTime(t, n, opt.inMovie ? 0 : delay);
-    const i = list.findIndex((x) => x.start <= tm && x.end != null && tm < x.end);
+    const sec = subImgSec(t, n, opt.inMovie, delay);
+    const i = list.findIndex((x) => x.start <= sec && x.end != null && sec < x.end);
     if (i < 0) { bg.push(null); ov.push(null); continue; }
     const img = (await subApi.images(opt.path, opt.ff, i, 1)).items[0];
     bg.push(img?.png ?? null);
@@ -92,3 +96,6 @@ export async function subForSave(opt: SubOpt | null, t: VidTable, ns: number[], 
   }
   return { doc: null, bg, ov };
 }
+
+// ทางลัดให้ตัวตรวจ check-framegrab เฉพาะรุ่นทดสอบ
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __grabSubs: { subTime, subImgSec } });

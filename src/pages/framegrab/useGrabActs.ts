@@ -15,7 +15,8 @@ export function useGrabActs(pg: GrabCtx, rec: Movie | null, files: Record<number
   const { settings } = useSettings();
   const fmt = (settings?.frameImg?.format ?? "png").toUpperCase().replace("TIFF", "TIFF");
   const [saved, setSaved] = useState<SavedOut[]>([]);
-  const refresh = () => { if (g.movie) grabApi.saved(g.movie, g.id).then(setSaved, () => setSaved([])); };
+  // คำตอบที่มาถึงตอนเปลี่ยนเรื่องไปแล้วไม่ใช้ (ผู้ช่วยตรวจทาน ข้อ 11)
+  const refresh = () => { const mv = g.movie; if (mv) grabApi.saved(mv, g.id).then((l) => { if (getGrab().movie === mv) setSaved(l); }, () => { if (getGrab().movie === mv) setSaved([]); }); };
   useEffect(refresh, [g.movie, g.id, rec?.framesSaved?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const savedSet = new Set(saved.filter((s) => s.exists).map((s) => s.n));
   const likedSet = new Set((rec?.likes ?? []).map((l) => l.n));

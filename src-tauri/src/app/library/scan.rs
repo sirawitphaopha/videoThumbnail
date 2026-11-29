@@ -81,7 +81,10 @@ pub fn restore_parked(movies: &mut [Movie], parked: &mut Vec<ParkedCovers>) -> V
             // เรื่องที่มีปกจับคู่อยู่แล้ว ไม่แตะปกที่จำไว้ (เดิมไม่หยิบเลย) หยิบเฉพาะหัวใจกับรายการภาพที่บันทึก (BUGS ข้อ 170)
             if !m.linked.is_empty() {
                 let p = &mut parked[i];
-                if m.likes.is_empty() && !p.likes.is_empty() { m.likes = std::mem::take(&mut p.likes); m.frames_saved = std::mem::take(&mut p.frames_saved); back.push(m.id.clone()); }
+                let mut got = false;
+                if m.likes.is_empty() && !p.likes.is_empty() { m.likes = std::mem::take(&mut p.likes); got = true; }
+                if m.frames_saved.is_empty() && !p.frames_saved.is_empty() { m.frames_saved = std::mem::take(&mut p.frames_saved); got = true; }
+                if got { back.push(m.id.clone()); }
                 continue;
             }
             let p = parked.remove(i);

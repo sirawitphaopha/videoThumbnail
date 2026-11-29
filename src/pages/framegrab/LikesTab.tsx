@@ -3,7 +3,7 @@
    หัวใจไม่เกิน 50 ภาพ ถอดภาพเต็มทั้งรูปย่อและรูปขยาย · เกินนั้นรูปย่อเป็นภาพเล็ก ภาพขยายค่อยถอดภาพเต็ม
    ป้ายบอกว่าเป็นหัวใจหรือบันทึกแล้ว ไฟล์ที่จดไว้แต่หายบอกว่าไฟล์หาย · ปุ่มบันทึกเฟรมหัวใจที่ยังไม่บันทึกทั้งหมด */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { grabApi, thumbUrl, type Movie, type SavedOut, type VidTable } from "../../lib/api";
+import { grabApi, nextGrabJob, thumbUrl, type Movie, type SavedOut, type VidTable } from "../../lib/api";
 import { IcLike, IbSave, IbTick } from "../../components/icons";
 import { clock } from "./grabCalc";
 
@@ -30,28 +30,34 @@ export default function LikesTab(p: { movie: string; rec: Movie | null; table: V
   const full = likes.length <= FULL_LIKES;
   const [img, setImg] = useState<Record<number, string>>({});
   const run = useRef(`likes${++likeRun}`);
+  // ภาพเล็กแบบ blob คืนหน่วยความจำตอนปิดแท็บหรือเปลี่ยนเรื่อง (ผู้ช่วยตรวจทาน ข้อ 12)
+  const blobs = useRef<string[]>([]);
+  useEffect(() => () => { for (const u of blobs.current) URL.revokeObjectURL(u); blobs.current = []; }, [p.movie]);
   // ถอดภาพทีละเฟรม ทีละสองงาน · ไม่เกิน 50 หัวใจได้ภาพเต็ม PNG ในแคช เกินนั้นภาพเล็ก JPEG
   useEffect(() => {
     let live = true;
     const todo = items.filter((x) => x.ms >= 0 || p.table).map((x) => x).filter((x) => !img[x.n]);
-    let i = 0, job = 0;
+    let i = 0;
+    const jobs: number[] = [];
     const next = async (): Promise<void> => {
       const it = todo[i++];
       if (!it || !live) return;
       try {
         if (full) {
-          await grabApi.full(p.movie, run.current, 900000 + ++job, ssOf(p.table, it), it.n, 1, (m) => {
+          const job = nextGrabJob(); jobs.push(job);
+          await grabApi.full(p.movie, run.current, job, ssOf(p.table, it), it.n, 1, (m) => {
             if (live && m.dir && m.done) { const sep = m.dir.includes("/") ? "/" : "\\"; setImg((x) => ({ ...x, [it.n]: thumbUrl(`${m.dir}${sep}${it.n}.png`) ?? "" })); }
           });
         } else {
           const w = 320, h = Math.max(2, Math.round(w / p.aspect / 2) * 2);
-          await grabApi.thumbs(p.movie, ssOf(p.table, it), 1, w, h, (b) => { if (live) setImg((x) => ({ ...x, [it.n]: URL.createObjectURL(new Blob([b], { type: "image/jpeg" })) })); });
+          const job = nextGrabJob(); jobs.push(job);
+          await grabApi.thumbs(p.movie, job, ssOf(p.table, it), 1, w, h, (b) => { if (!live) return; const u = URL.createObjectURL(new Blob([b], { type: "image/jpeg" })); blobs.current.push(u); setImg((x) => ({ ...x, [it.n]: u })); });
         }
       } catch { /* ภาพนี้ถอดไม่ได้ ช่องว่างไว้ */ }
       return next();
     };
     void Promise.all([next(), next()]);
-    return () => { live = false; };
+    return () => { live = false; for (const j of jobs) { void grabApi.fullStop(j).catch(() => {}); void grabApi.thumbsStop(j).catch(() => {}); } };
   }, [p.movie, items.map((x) => x.n).join(","), full]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { void grabApi.clean(run.current, null).catch(() => {}); }, []);
   const unsaved = likes.filter((x) => !x.saved?.exists);
@@ -59,8 +65,8 @@ export default function LikesTab(p: { movie: string; rec: Movie | null; table: V
   return (
     <div className={"glikes" + (p.compact ? " compact" : "")} data-glikes>
       <div className="glikes-head">
-        <span className="small" data-glikes-sum>หัวใจ {likes.length.toLocaleString("en-US")} เฟรม บันทึกแล้ว {items.filter((x) => x.saved?.exists).length.toLocaleString("en-US")} ภาพ{full ? "" : ` ภาพย่อเป็นภาพเล็กเพราะหัวใจเกิน ${FULL_LIKES} ภาพ`}</span>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onSaveAll(unsaved)} aria-disabled={!unsaved.length} title={unsaved.length ? `บันทึกเฟรมที่กดหัวใจแต่ยังไม่บันทึก ${unsaved.length} ภาพ` : "เฟรมที่กดหัวใจบันทึกครบแล้ว"} data-glikes-saveall><IbSave size={15} />บันทึกทั้งหมด</button>
+        <span className="small" data-glikes-sum title={p.compact ? "กดภาพเพื่อไปหน้าเฟรม บันทึกได้จากที่นั่น" : undefined}>หัวใจ {likes.length.toLocaleString("en-US")} เฟรม บันทึกแล้ว {items.filter((x) => x.saved?.exists).length.toLocaleString("en-US")} ภาพ{full ? "" : ` ภาพย่อเป็นภาพเล็กเพราะหัวใจเกิน ${FULL_LIKES} ภาพ`}</span>
+        {!p.compact && <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onSaveAll(unsaved)} aria-disabled={!unsaved.length} title={unsaved.length ? `บันทึกเฟรมที่กดหัวใจแต่ยังไม่บันทึก ${unsaved.length} ภาพ` : "เฟรมที่กดหัวใจบันทึกครบแล้ว"} data-glikes-saveall><IbSave size={15} />บันทึกทั้งหมด</button>}
       </div>
       <div className="ggrid glikes-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${p.compact ? 120 : 210}px, 1fr))` }}>
         {items.map((it) => (

@@ -142,8 +142,12 @@ fn existing_finds_any_extension() {
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join(calc::frame_name("หนัง", 5005, 120, "webp")), b"x").unwrap();
-    assert!(save::existing(&d, 120).is_some(), "บันทึกเป็นชนิดอื่นไว้แล้วก็นับว่าบันทึกแล้ว (28.28.3)");
-    assert!(save::existing(&d, 121).is_none());
+    assert!(save::existing(&d, "หนัง", 120).is_some(), "บันทึกเป็นชนิดอื่นไว้แล้วก็นับว่าบันทึกแล้ว (28.28.3)");
+    assert!(save::existing(&d, "หนัง", 121).is_none());
+    // เฟรมเลขเดียวกันของหนังอีกเรื่องที่อยู่โฟลเดอร์เดียวกัน ไม่นับว่าบันทึกแล้ว (ผู้ช่วยตรวจทาน ข้อ 4)
+    assert!(save::existing(&d, "หนังอื่น", 120).is_none());
+    std::fs::write(d.join(calc::frame_name("หนัง 2", 0, 7, "png")), b"x").unwrap();
+    assert!(save::existing(&d, "หนัง", 7).is_none(), "หนัง 2 ไม่ใช่ หนัง");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -215,4 +219,34 @@ fn thumbs_are_small_and_in_order() {
         let img = image::load_from_memory(&jpg).unwrap();
         assert_eq!(luma_frame(&img), (37 + i as u32) % 32, "ภาพที่ {i}");
     }
+}
+
+#[test]
+fn frame_name_belongs_to_movie() {
+    let n = calc::frame_name("Movie", 5005, 120, "png");
+    assert_eq!(calc::parse_frame_of("Movie", &n), Some(120));
+    assert_eq!(calc::parse_frame_of("Movie 2", &n), None);
+    assert_eq!(calc::parse_frame_of("Movi", &n), None);
+    assert_eq!(calc::parse_frame_of("Movie", &calc::frame_name("Movie 2", 0, 3, "png")), None);
+}
+
+#[test]
+fn cache_path_must_stay_inside_cache() {
+    let root = std::env::temp_dir().join(format!("grab-cache-{}", std::process::id()));
+    let run = root.join("r1");
+    std::fs::create_dir_all(&run).unwrap();
+    std::fs::write(run.join("5.png"), b"x").unwrap();
+    std::fs::write(root.parent().unwrap().join(format!("grab-out-{}.png", std::process::id())), b"x").unwrap();
+    assert!(save::cache_ok(&root, &run.join("5.png")));
+    assert!(!save::cache_ok(&root, &run.join("..").join("..").join(format!("grab-out-{}.png", std::process::id()))), "ที่อยู่ที่มี .. ไม่ผ่าน");
+    assert!(!save::cache_ok(&root, &run.join("6.png")), "ไม่มีไฟล์ไม่ผ่าน");
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_file(root.parent().unwrap().join(format!("grab-out-{}.png", std::process::id())));
+}
+
+#[test]
+fn full_filter_keeps_square_pixels_exact() {
+    let f = calc::full_filter();
+    assert!(!f.contains("trunc") && !f.contains("/2)*2"), "ภาพจุดจัตุรัสต้องได้ขนาดเดิม ไม่ปัดเป็นเลขคู่");
+    assert!(f.contains("if(gt(sar,1),iw*sar,iw)") && f.contains("if(lt(sar,1),ih/sar,ih)") && f.ends_with("setsar=1"));
 }

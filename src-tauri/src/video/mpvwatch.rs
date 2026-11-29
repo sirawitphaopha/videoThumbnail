@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use super::mpvplay::{cur, load, place, slot, Mpv, PLAY, SUB_ID};
+use super::mpvplay::{cur, load, open_new, place, slot, Mpv, PLAY, SUB_ID};
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct WatchTrack {
@@ -26,15 +26,6 @@ pub struct WatchTrack {
     pub selected: bool,
     /// ภาพซับ (PGS VobSub) · ซับตัวหนังสือเป็น false
     pub image: bool,
-}
-
-fn wait_ready(m: &Mpv) -> bool {
-    let t = Instant::now();
-    while m.get("track-list/count").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0) == 0 {
-        if t.elapsed() > Duration::from_secs(10) { return false; }
-        std::thread::sleep(Duration::from_millis(30));
-    }
-    true
 }
 
 /// ซับที่เป็นภาพ อ่านชนิดจาก codec ของ mpv
@@ -76,8 +67,7 @@ pub async fn mpv_watch_open(
         m.set("start", &format!("{:.4}", t0.max(0.0)))?;
         m.set("sid", "auto")?;
         m.set("aid", "auto")?;
-        m.command(&["loadfile", &movie, "replace"])?;
-        if !wait_ready(&m) { return Err("mpv เปิดไฟล์หนังไม่สำเร็จ".into()); }
+        if !open_new(&m, &movie) { return Err("mpv เปิดไฟล์หนังไม่สำเร็จ".into()); }
         for s in subs.iter().filter(|s| Path::new(s).is_file()) { let _ = m.command(&["sub-add", s, "auto"]); }
         if let Some(a) = aid { let _ = m.set("aid", &a.to_string()); }
         match sid { Some(0) => { let _ = m.set("sid", "no"); } Some(s) => { let _ = m.set("sid", &s.to_string()); } None => {} }

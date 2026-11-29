@@ -245,8 +245,9 @@ pub async fn mpv_play(
             *SUB_ID.lock().map_err(|_| "ตัวเล่น mpv ค้าง".to_string())? = None;
             m.set("start", &format!("{t0:.4}"))?;
             m.set("sid", "no")?;
-            m.command(&["loadfile", &movie, "replace"])?;
-            if !ready(&m) { return Err("mpv เปิดไฟล์หนังไม่สำเร็จ".into()); }
+            // แทร็กเสียงที่หน้าดูหนังเลือกไว้ไม่ติดมา (ผู้ช่วยตรวจทานระบบเฟรม ข้อ 7)
+            m.set("aid", "auto")?;
+            if !open_new(&m, &movie) { return Err("mpv เปิดไฟล์หนังไม่สำเร็จ".into()); }
         }
         if let Some(f) = audio_file.as_deref().filter(|f| Path::new(f).exists()) {
             let have = audio_id(&m, None, true);
@@ -261,6 +262,23 @@ pub async fn mpv_play(
         m.set("pause", "no")?;
         Ok(())
     }).await.map_err(|e| e.to_string())?
+}
+
+/// เปิดไฟล์ใหม่แทนไฟล์เดิม แล้วรอจนเป็นไฟล์ใหม่จริง (path ตรง ไม่ว่าง มีรายการแทร็ก) ไม่เกิน 10 วินาที
+/// loadfile แค่ต่อคิว ไฟล์เดิมยังเปิดอยู่ตอนคำสั่งคืนค่า เดิมดูแค่จำนวนแทร็กแล้วเห็นแทร็กของไฟล์เดิม ใส่ซับหรือเสียงเข้าไฟล์เดิมที่กำลังจะปิด (ผู้ช่วยตรวจทานระบบเฟรม ข้อ 2)
+pub(crate) fn open_new(m: &Mpv, movie: &str) -> bool {
+    let _ = m.command(&["stop"]);
+    let t = Instant::now();
+    while m.get("idle-active").as_deref() != Some("yes") && t.elapsed() < Duration::from_secs(3) { std::thread::sleep(Duration::from_millis(15)); }
+    if m.command(&["loadfile", movie, "replace"]).is_err() { return false; }
+    let t = Instant::now();
+    loop {
+        let ok = m.get("path").as_deref() == Some(movie) && m.get("idle-active").as_deref() == Some("no")
+            && m.get("track-list/count").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0) > 0;
+        if ok { return true; }
+        if t.elapsed() > Duration::from_secs(10) { return false; }
+        std::thread::sleep(Duration::from_millis(30));
+    }
 }
 
 /// เวลาที่เล่นถึง (วินาทีของไฟล์ นับจาก start_time) จบเรื่องหรือยัง หยุดอยู่ไหม · รันนอกเธรดหลัก หน้าจอถามถี่ได้

@@ -1,7 +1,7 @@
 /* หน้าต่างเลือกเวลาก่อนแตกเฟรม (BUGS ข้อ 170 ขั้น 4 · ROADMAP 28.10 28.11 28.24.3 28.25.1 28.25.3)
    เลือกได้สามทาง พิมพ์เวลาเริ่มกับเวลาจบ กดบนเส้นเวลา (ย้อน 1 วินาที ไปข้างหน้า 4 วินาที) หรือปรับความยาว 1 ถึง 10 วินาที
    ช่วงทั้งฉากที่ยาวเกิน 10 วินาที บอกในหน้าต่างว่าตัดเหลือ 10 วินาทีแรก ลากแถบสีไปช่วงอื่นในฉากได้ */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Dialog from "../../components/Dialog";
 import { IcFrames } from "../../components/icons";
 import type { VidTable } from "../../lib/api";
@@ -16,7 +16,11 @@ export default function RangeDialog(p: { movie: string; table: VidTable; fr: Fra
   const [aTxt, setATxt] = useState(clock(p.fr.timeAt(p.init.a)));
   const [bTxt, setBTxt] = useState(clock(p.fr.timeAt(p.init.b + 1)));
   const [bad, setBad] = useState("");
-  const show = (x: Range) => { setR(x); setATxt(clock(p.fr.timeAt(x.a))); setBTxt(clock(p.fr.timeAt(x.b + 1))); setBad(""); };
+  /** เพิ่งตัดช่วงที่พิมพ์ยาวเกิน ยังไม่ได้เห็นคำเตือน (ตัดตอนออกจากช่องก็นับ) กดแตกเฟรมครั้งแรกจึงแค่บอก */
+  const cutJust = useRef(false);
+  /** ช่วงที่ได้หลังตัด พิมพ์ช่วงอื่นแล้วเลิกนับว่าเพิ่งตัด */
+  const cutTo = useRef<Range | null>(null);
+  const show = (x: Range, typed = false) => { if (!typed) { cutJust.current = false; setBad(""); } setR(x); setATxt(clock(p.fr.timeAt(x.a))); setBTxt(clock(p.fr.timeAt(x.b + 1))); };
   useEffect(() => { show(p.init); }, [p.init.a, p.init.b]); // eslint-disable-line react-hooks/exhaustive-deps
   const commit = () => {
     const a = parseClock(aTxt), b = parseClock(bTxt);
@@ -24,12 +28,15 @@ export default function RangeDialog(p: { movie: string; table: VidTable; fr: Fra
     if (b <= a) { setBad("เวลาจบต้องอยู่หลังเวลาเริ่ม"); return null; }
     const x = rangeOf(p.fr, count, a, b);
     const cut = b - a > MAX_SPAN_MS;
-    show(x);
-    if (cut) setBad("ช่วงที่พิมพ์ยาวเกิน 10 วินาที โปรแกรมจึงตัดเหลือ 10 วินาทีแรก");
-    return x;
+    show(x, true);
+    if (!cut && cutJust.current && (cutTo.current?.a !== x.a || cutTo.current?.b !== x.b)) cutJust.current = false;
+    if (cut) { setBad("ช่วงที่พิมพ์ยาวเกิน 10 วินาที โปรแกรมจึงตัดเหลือ 10 วินาทีแรก"); cutJust.current = true; cutTo.current = x; }
+    else if (!cutJust.current) setBad("");
+    return { x, cut };
   };
   const len = spanMs(p.fr, r);
-  const go = () => { const x = commit(); if (x) p.onGo(x); };
+  // พิมพ์ช่วงเกิน 10 วินาทีแล้วกดแตกเฟรมเลย ครั้งแรกตัดแล้วบอกก่อน ไม่ปิดหน้าต่างทันที (ผู้ช่วยตรวจทาน ข้อ 14)
+  const go = () => { const c = commit(); if (!c) return; if (cutJust.current) { cutJust.current = false; return; } p.onGo(c.x); };
   return (
     <Dialog open onClose={p.onClose} kind="menu" width={760} title="เลือกช่วงเวลาที่จะแตกเฟรม"
       actions={<>
@@ -37,7 +44,7 @@ export default function RangeDialog(p: { movie: string; table: VidTable; fr: Fra
         <button type="button" className="btn btn-main" onClick={go} data-rangego><IcFrames size={15} />แตกเฟรม {countOf(r).toLocaleString("en-US")} ภาพ</button>
       </>}>
       <div className="grd" data-rangedlg>
-        <div className="small">กดบนเส้นเวลาเพื่อเลือกช่วงที่เริ่มก่อนจุดนั้น 1 วินาทีและจบหลังจุดนั้น 4 วินาที แล้วลากปลายแถบสีหรือพิมพ์เวลาเพื่อปรับ แต่ยาวได้ไม่เกิน 10 วินาที</div>
+        <div className="small" style={{ whiteSpace: "pre-line" }} data-range-help>{"กดบนเส้นเวลาเพื่อเลือกช่วงที่เริ่มก่อนจุดนั้น 1 วินาทีและจบหลังจุดนั้น 4 วินาที\nแล้วลากปลายแถบสีหรือพิมพ์เวลาเพื่อปรับ แต่ยาวได้ไม่เกิน 10 วินาที"}</div>
         <Timeline movie={p.movie} fr={p.fr} count={count} durMs={durMs} posMs={p.fr.timeAt(r.a)} toFile={(ms) => fileSec(p.table, ms)} keys={p.table.keys} ticks={p.full ? [p.full.a, p.full.b + 1] : undefined}
           range={r} rangeMode onRange={show} label="เลือกช่วงบนเส้นเวลา" />
         <div className="grd-row">

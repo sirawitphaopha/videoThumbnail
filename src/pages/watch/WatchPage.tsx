@@ -30,7 +30,8 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
   const { movies } = useLibrary();
   const toast = useToast();
   const [full, setFull] = useFullscreen();
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  /** n เฟรมที่เห็นตอนคลิกขวา งานในเมนูใช้เฟรมนี้ ไม่ใช่เฟรมที่หนังเล่นไปถึง (ผู้ช่วยตรวจทาน ข้อ 6) */
+  const [menu, setMenu] = useState<{ x: number; y: number; n: number } | null>(null);
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [fit, setFit] = useState({ w: 0, h: 0 });
@@ -60,7 +61,6 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const gm = w.movie && w.table ? { movie: w.movie, id: w.id, table: w.table } : null;
-  const liked = !!pg.movieRec?.likes?.some((l) => l.n === frame);
   /** แตกเฟรม · scene แตกทั้งฉากที่เฟรมนี้อยู่ · มีช่วงในโหมดเลือกช่วงแตกเลย ไม่งั้นหน้าเฟรมถามช่วงเวลา (28.28.5) */
   const grab = (scene = false) => {
     if (!w.movie) return;
@@ -68,15 +68,15 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
     const r = getWatch().rangeMode ? getWatch().range : null;
     onGrab(scene ? { movie: w.movie, id: w.id, range: null, ask: true, scene: frame } : { movie: w.movie, id: w.id, range: r, ask: !r, aroundMs: w.posMs });
   };
-  const act = (a: WatchAct) => {
+  const act = (a: WatchAct, at = frame) => {
     if (!gm) return;
-    if (a === "markIn") pg.mark("a");
-    else if (a === "markOut") pg.mark("b");
+    if (a === "markIn") pg.mark("a", at);
+    else if (a === "markOut") pg.mark("b", at);
     else if (a === "grab") grab();
     else if (a === "grabScene") grab(true);
-    else if (a === "save") void saveFrames(gm, [itemOf(gm.table, frame)], toast);
-    else if (a === "copy") void copyFrame(gm, itemOf(gm.table, frame), toast);
-    else if (a === "like") void setLike(w.id, [{ n: frame, ms: gm.table.times[frame] ?? 0 }], !liked, toast);
+    else if (a === "save") void saveFrames(gm, [itemOf(gm.table, at)], toast);
+    else if (a === "copy") void copyFrame(gm, itemOf(gm.table, at), toast);
+    else if (a === "like") void setLike(w.id, [{ n: at, ms: gm.table.times[at] ?? 0 }], !pg.movieRec?.likes?.some((l) => l.n === at), toast);
   };
   const outside = (pl: PlayerInfo | null) => {
     if (!w.movie) return;
@@ -86,7 +86,8 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
   const openMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     if (!gm) return;
-    setMenu({ x: e.clientX, y: e.clientY });
+    pg.pause();
+    setMenu({ x: e.clientX, y: e.clientY, n: frame });
     if (!players) playerApi.list().then((l) => setPlayers(l.players)).catch(() => setPlayers([]));
   };
 
@@ -127,7 +128,7 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
         {w.mpvErr && <div className="wwait bad" data-wmpverr>เปิดหนังด้วย mpv ไม่ได้ {w.mpvErr}</div>}
       </div>
       {fr && durMs > 0 && <PlayerBar pg={pg} full={full} onFull={() => setFull(!full)} onGrab={() => grab()} />}
-      {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} liked={liked} ready={pg.ready || !inApp} players={players} onAct={act} onPlayer={outside} onClose={() => setMenu(null)} />}
+      {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
     </div>
   );
 }

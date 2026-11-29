@@ -125,9 +125,11 @@ pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String)]) -> Vec<Save
 #[tauri::command]
 pub fn grab_saved(settings: State<'_, SettingsStore>, lib: State<'_, Arc<LibraryStore>>, movie: String, id: Option<String>) -> Result<Vec<SavedOut>, String> {
     let fi = settings.current.lock().map_err(|_| "อ่านค่าตั้งไม่ได้")?.frame_img.clone();
-    let dir = calc::save_dir(std::path::Path::new(&movie), fi.folder().as_deref());
+    let mp = std::path::Path::new(&movie);
+    let dir = calc::save_dir(mp, fi.folder().as_deref());
+    let stem = mp.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let found: Vec<(u32, String)> = std::fs::read_dir(&dir).into_iter().flatten().flatten()
-        .filter_map(|e| calc::parse_frame(&e.file_name().to_string_lossy()).map(|n| (n, e.path().to_string_lossy().to_string()))).collect();
+        .filter_map(|e| calc::parse_frame_of(&stem, &e.file_name().to_string_lossy()).map(|n| (n, e.path().to_string_lossy().to_string()))).collect();
     let recorded = id.and_then(|id| lib.movies.lock().ok()?.iter().find(|m| m.id == id).map(|m| m.frames_saved.clone())).unwrap_or_default();
     Ok(merge_saved(&recorded, &found))
 }

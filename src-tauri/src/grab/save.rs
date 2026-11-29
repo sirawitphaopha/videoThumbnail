@@ -74,9 +74,14 @@ pub struct SaveOut {
     pub error: Option<String>,
 }
 
-/// ไฟล์ในโฟลเดอร์ที่เป็นภาพของเฟรม n อยู่แล้ว (ชนิดไหนก็ได้)
-pub fn existing(dir: &Path, n: u32) -> Option<PathBuf> {
-    std::fs::read_dir(dir).ok()?.flatten().find(|e| calc::parse_frame(&e.file_name().to_string_lossy()) == Some(n)).map(|e| e.path())
+/// ไฟล์ในโฟลเดอร์ที่เป็นภาพของเฟรม n ของหนังเรื่องนี้อยู่แล้ว (ชนิดไหนก็ได้)
+pub fn existing(dir: &Path, stem: &str, n: u32) -> Option<PathBuf> {
+    std::fs::read_dir(dir).ok()?.flatten().find(|e| calc::parse_frame_of(stem, &e.file_name().to_string_lossy()) == Some(n)).map(|e| e.path())
+}
+
+/// ไฟล์แคชที่หน้าจอส่งมา ใช้ได้เฉพาะไฟล์ในโฟลเดอร์แคชของโปรแกรม ไม่มีส่วน .. หรือรากไดรฟ์ซ้อนหลังโฟลเดอร์แคช (ผู้ช่วยตรวจทาน ข้อ 5)
+pub fn cache_ok(root: &Path, p: &Path) -> bool {
+    p.strip_prefix(root).map(|rest| rest.components().all(|c| matches!(c, std::path::Component::Normal(_)))).unwrap_or(false) && p.is_file()
 }
 
 /// ภาพเต็มของเฟรมจากไฟล์หนังตรงเฟรม เป็น PNG
@@ -141,13 +146,13 @@ pub async fn grab_save(app: AppHandle, req: SaveReq, doc: Option<SubDoc>, bg: Op
         for (i, it) in req.items.iter().enumerate() {
             let fail = |e: String| SaveOut { n: it.n, status: "failed".into(), path: None, w: 0, h: 0, error: Some(e) };
             if !copy {
-                if let Some(p) = existing(&dir, it.n) {
+                if let Some(p) = existing(&dir, &stem, it.n) {
                     outs.push(SaveOut { n: it.n, status: "exists".into(), path: Some(p.to_string_lossy().to_string()), w: 0, h: 0, error: None });
                     continue;
                 }
             }
             // แคชต้องอยู่ในโฟลเดอร์แคชของโปรแกรมเท่านั้น
-            let cached = it.cache.as_deref().map(PathBuf::from).filter(|p| p.starts_with(&cache_root) && p.is_file()).and_then(|p| std::fs::read(p).ok());
+            let cached = it.cache.as_deref().map(PathBuf::from).filter(|p| cache_ok(&cache_root, p)).and_then(|p| std::fs::read(p).ok());
             let base = match cached { Some(b) => b, None => match frame_png(&tools, &movie, it.ss) { Ok(b) => b, Err(e) => { outs.push(fail(e)); continue; } } };
             let ov_png = bg.as_ref().and_then(|v| v.get(i).cloned().flatten()).and_then(|s| crate::audio::audiograph::unb64(s.split(',').next_back().unwrap_or("")).ok());
             let png = match (&doc, ov_png, it.ov) {

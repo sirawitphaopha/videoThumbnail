@@ -41,7 +41,7 @@ export function FramesCard({ m, onGrabPage }: { m: Movie; onGrabPage: () => void
   return (
     <div className="card dframes" data-glikes-host data-detail-frames>
       <div className="small" style={{ fontWeight: 600, color: "var(--txt2)" }}>เฟรมที่ชอบ</div>
-      <LikesTab movie={m.path} rec={m} table={null} saved={saved} aspect={16 / 9} compact onOpen={(it) => go(it.n, it.ms)} onMenu={() => {}} onSaveAll={() => onGrabPage()} />
+      <LikesTab key={m.path} movie={m.path} rec={m} table={null} saved={saved} aspect={16 / 9} compact onOpen={(it) => go(it.n, it.ms)} onMenu={() => {}} onSaveAll={() => onGrabPage()} />
     </div>
   );
 }

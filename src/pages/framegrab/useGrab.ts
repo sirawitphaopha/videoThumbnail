@@ -1,7 +1,7 @@
 /* ชุดค่าและงานของหน้าเฟรม รับคำขอ อ่านตารางเฟรม แตกภาพเล็กทั้งช่วง (BUGS ข้อ 170 ขั้น 4 · ROADMAP 28.10 28.11 28.21 28.25.1 28.25.3)
    คำขอมีช่วงแล้ว แตกเลย · คำขอให้ถาม ขึ้นหน้าต่างเลือกเวลาโดยตั้งช่วงไว้ให้ก่อน · แตกช่วงใหม่แทนที่ช่วงเดิม */
 import { useEffect, useMemo } from "react";
-import { grabApi, vidApi, type VidTable } from "../../lib/api";
+import { grabApi, nextGrabJob, vidApi, type VidTable } from "../../lib/api";
 import { dropThumbs, getGrab, setGrab, takeGrab, useGrabReqVer, useGrabSt, type GrabReq } from "../../lib/grabJob";
 import { watchRate } from "../../lib/watchJob";
 import { scenesOf } from "../../lib/sceneJob";
@@ -11,6 +11,8 @@ import { countOf, DEFAULT_SPAN_MS, rangeAround, rangeOf, sceneRange, type Range 
 /** ภาพเล็กกว้างเท่าช่องขนาดใหญ่สุดของตาราง (300 จุด) คูณความละเอียดจอราว 1.6 เท่า บีบ JPEG 50% ฝั่ง Rust (28.27.5) */
 export const THUMB_W = 480;
 let run = 0;
+/** งานแตกภาพเล็กของตารางที่กำลังทำ หยุดเฉพาะงานนี้ตอนแตกช่วงใหม่ */
+let thumbJob = 0;
 
 /** อัตราส่วนภาพที่แสดง */
 export const aspectOf = (t: VidTable) => { const m = /^(\d+):(\d+)$/.exec(t.dar); const v = m ? Number(m[1]) / Number(m[2]) : 0; return v > 0.2 && v < 5 ? v : t.w / Math.max(1, t.h) || 16 / 9; };
@@ -35,19 +37,21 @@ export async function extract(r: Range) {
   const g = getGrab(), t = g.table;
   if (!g.movie || !t) return;
   const my = ++run;
-  void grabApi.thumbsStop().catch(() => {});
+  if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {});
+  const job = thumbJob = nextGrabJob();
   dropThumbs();
   setGrab({ range: r, thumbBusy: true, thumbErr: "", sel: [], view: null, ask: null, tab: "grid" });
   const a = aspectOf(t), w = THUMB_W, h = Math.max(2, Math.round(w / a / 2) * 2);
   let i = 0;
   try {
-    await grabApi.thumbs(g.movie, seekOf(t, r.a), countOf(r), w, h, (b) => {
+    await grabApi.thumbs(g.movie, job, seekOf(t, r.a), countOf(r), w, h, (b) => {
       if (run !== my) return;
       const url = URL.createObjectURL(new Blob([b], { type: "image/jpeg" }));
       setGrab({ thumbs: { ...getGrab().thumbs, [r.a + i]: url } });
       i++;
     });
-    if (run === my) setGrab({ thumbBusy: false });
+    // แตกได้ไม่ครบ (ไฟล์จบก่อน หรือ ffmpeg หยุดกลางทาง) บอกจำนวนที่ได้ ไม่ปล่อยช่องว่างเงียบ ๆ (ผู้ช่วยตรวจทาน ข้อ 5)
+    if (run === my) setGrab({ thumbBusy: false, thumbErr: i < countOf(r) ? `แตกได้ ${i.toLocaleString("en-US")} จาก ${countOf(r).toLocaleString("en-US")} ภาพ` : "" });
   } catch (e) {
     if (run === my) setGrab({ thumbBusy: false, thumbErr: String(e) });
   }
@@ -56,7 +60,7 @@ export async function extract(r: Range) {
 /** รับคำขอจากหน้าดูหนังหรือชั้นวาง */
 async function handle(req: GrabReq) {
   const same = getGrab().movie === req.movie;
-  if (!same) { void grabApi.thumbsStop().catch(() => {}); dropThumbs(); setGrab({ movie: req.movie, id: req.id, table: null, range: null, sel: [], view: null, ask: null, subTrack: null }); }
+  if (!same) { if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {}); run++; dropThumbs(); setGrab({ movie: req.movie, id: req.id, table: null, range: null, sel: [], view: null, ask: null, subTrack: null }); }
   else setGrab({ id: req.id ?? getGrab().id });
   const t = await loadTable(req.movie);
   if (!t || getGrab().movie !== req.movie) return;

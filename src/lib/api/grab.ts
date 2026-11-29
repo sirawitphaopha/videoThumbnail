@@ -25,10 +25,10 @@ async function channel<T>(on: (m: T) => void) {
 }
 
 export const grabApi = {
-  /** ภาพเล็ก count เฟรมจาก ss ขนาด w × h · onThumb ได้ไบต์ JPEG ทีละภาพตามลำดับ · คืนจำนวนที่ส่ง */
-  thumbs: async (movie: string, ss: number, count: number, w: number, h: number, onThumb: (b: ArrayBuffer) => void) =>
-    call<number>("grab_thumbs", { movie, ss, count, w, h, out: await channel(onThumb) }),
-  thumbsStop: () => call<void>("grab_thumbs_stop"),
+  /** ภาพเล็ก count เฟรมจาก ss ขนาด w × h · job เลขงาน หยุดได้เฉพาะงานนั้น · onThumb ได้ไบต์ JPEG ทีละภาพตามลำดับ · คืนจำนวนที่ส่ง */
+  thumbs: async (movie: string, job: number, ss: number, count: number, w: number, h: number, onThumb: (b: ArrayBuffer) => void) =>
+    call<number>("grab_thumbs", { movie, job, ss, count, w, h, out: await channel(onThumb) }),
+  thumbsStop: (job: number) => call<void>("grab_thumbs_stop", { job }),
   /** ภาพตอนชี้เส้นเวลา t วินาทีของไฟล์ (keyframe ใกล้สุด) เป็น data URL */
   peek: (movie: string, t: number, h: number) => call<string>("grab_peek", { movie, t, h }),
   /** ภาพเต็ม PNG count เฟรมจากเฟรม n0 ลงโฟลเดอร์แคชของรอบ run · on ได้ความคืบหน้า */
@@ -43,3 +43,7 @@ export const grabApi = {
   dir: (movie: string) => call<string>("grab_dir", { movie }),
   like: (id: string, n: number, ms: number, on: boolean) => call<Movie>("set_frame_like", { id, n, ms, on }),
 };
+
+/** เลขงานของคำสั่งแตกภาพ ไม่ซ้ำกันทั้งโปรแกรมจนปิด (หยุดงานหนึ่งไม่ตัดงานอื่นที่รันพร้อมกัน) */
+let jobSeq = Math.floor(Date.now() % 1e9);
+export const nextGrabJob = () => ++jobSeq;

@@ -73,7 +73,8 @@ export default function Timeline(p: TimelineProps) {
     const r0 = p.range!;
     const mv = (m: MouseEvent) => {
       let n = frameAt(msAt(m.clientX));
-      if (p.snap) n = p.snap(n);
+      // จุดเริ่มดูดเข้าเฟรมแรกของฉาก จุดจบดูดเข้าเฟรมสุดท้ายก่อนฉากถัดไป (ผู้ช่วยตรวจทาน ข้อ 13)
+      if (p.snap) n = side === "a" ? p.snap(n) : p.snap(n + 1) - 1;
       const r = side === "a" ? { a: Math.min(n, r0.b), b: r0.b } : { a: r0.a, b: Math.max(n, r0.a) };
       // ยาวเกิน 10 วินาที ปลายอีกข้างตามมา (ลากจุดเริ่มถอยหลัง จุดจบหดตาม · ลากจุดจบไปข้างหน้า จุดเริ่มเลื่อนตาม)
       if (side === "a") p.onRange(capRange(p.fr, p.count, r));

@@ -31,7 +31,7 @@ export const KEY_GROUPS: { id: string; title: string; scope: string; note?: stri
   { id: "subimg", title: "ตัวดูซับรูป", scope: "subimg" },
   { id: "graph", title: "หน้ากราฟเสียง", scope: "graph" },
   { id: "watch", title: "หน้าดูหนัง", scope: "watch" },
-  { id: "grab", title: "หน้าเฟรม", scope: "grab", note: "ลูกศรใช้กับภาพขยาย ส่วนตารางใช้ลูกศรเลื่อนเลือกภาพ" },
+  { id: "grab", title: "หน้าเฟรม", scope: "grab", note: "ลูกศรใช้กับภาพขยาย" },
 ];
 
 export const ACTIONS: KeyAction[] = [
@@ -131,8 +131,8 @@ export const ACTIONS: KeyAction[] = [
   { id: "graph.loop", group: "graph", label: "เปิดปิดเล่นวน", keys: [] },
   // หน้าดูหนัง (BUGS ข้อ 170 · แคลร์ตั้งคีย์ตั้งต้นแบบโปรแกรมเล่นทั่วไป)
   { id: "watch.play", group: "watch", label: "เล่นหรือหยุดชั่วคราว", keys: ["Space"], noButton: true },
-  { id: "watch.next", group: "watch", label: "เดินหน้าหนึ่งเฟรม", keys: ["ArrowRight"], noButton: true },
-  { id: "watch.prev", group: "watch", label: "ถอยหลังหนึ่งเฟรม", keys: ["ArrowLeft"], noButton: true },
+  { id: "watch.next", group: "watch", label: "เดินหน้าหนึ่งเฟรม", keys: ["ArrowRight"] },
+  { id: "watch.prev", group: "watch", label: "ถอยหลังหนึ่งเฟรม", keys: ["ArrowLeft"] },
   { id: "watch.fwd", group: "watch", label: "ข้ามไปข้างหน้า 10 วินาที", keys: ["Shift+ArrowRight"] },
   { id: "watch.back", group: "watch", label: "ย้อนกลับ 10 วินาที", keys: ["Shift+ArrowLeft"] },
   { id: "watch.mark-in", group: "watch", label: "ตั้งจุดเริ่มของช่วง", keys: ["KeyI"] },
@@ -143,8 +143,8 @@ export const ACTIONS: KeyAction[] = [
   { id: "watch.scene-next", group: "watch", label: "ไปฉากถัดไป", keys: ["PageDown"] },
   { id: "watch.scene-prev", group: "watch", label: "ไปฉากก่อนหน้า", keys: ["PageUp"] },
   // หน้าเฟรม
-  { id: "grab.next", group: "grab", label: "ภาพขยาย เฟรมถัดไป", keys: ["ArrowRight"], noButton: true },
-  { id: "grab.prev", group: "grab", label: "ภาพขยาย เฟรมก่อนหน้า", keys: ["ArrowLeft"], noButton: true },
+  { id: "grab.next", group: "grab", label: "ภาพขยาย เฟรมถัดไป", keys: ["ArrowRight"] },
+  { id: "grab.prev", group: "grab", label: "ภาพขยาย เฟรมก่อนหน้า", keys: ["ArrowLeft"] },
   { id: "grab.like", group: "grab", label: "กดหรือเลิกหัวใจ", keys: ["KeyH"] },
   { id: "grab.save", group: "grab", label: "บันทึกเฟรมที่เลือก", keys: ["Ctrl+KeyS"] },
   { id: "grab.copy", group: "grab", label: "คัดลอกภาพ", keys: ["Ctrl+KeyC"] },

@@ -18,9 +18,11 @@ use super::calc;
 use crate::app::tools::tools_dir;
 use crate::video::vidframes::seek_args;
 
-/// งานที่สั่งหยุดแล้ว (เลขงานจากหน้าจอ)
+/// งานที่กำลังรันกับงานที่สั่งหยุดแล้ว (เลขงานจากหน้าจอ) · สั่งหยุดงานที่จบไปแล้วไม่จดค้าง เลขซ้ำหลังหน้าโหลดใหม่จึงไม่โดนหยุดผิดงาน (ผู้ช่วยตรวจทาน ข้อ 8)
+static RUNNING: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
 static STOPPED: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
 fn stopped(job: u64) -> bool { STOPPED.lock().ok().and_then(|s| s.as_ref().map(|s| s.contains(&job))).unwrap_or(false) }
+fn running(job: u64) -> bool { RUNNING.lock().ok().and_then(|r| r.as_ref().map(|r| r.contains(&job))).unwrap_or(false) }
 
 /// โฟลเดอร์แคชทั้งหมดของระบบเฟรม (asset protocol เปิดให้หน้าจออ่าน tauri.conf.json)
 pub fn cache_root(app: &AppHandle) -> Result<PathBuf, String> {
@@ -37,7 +39,8 @@ pub(crate) fn full_args(movie: &Path, ss: f64, n0: u32, count: u32, dir: &Path) 
     let mut a = seek_args(movie, ss, count);
     a.extend(["-an".into(), "-sn".into(), "-vf".into(), calc::full_filter().into(), "-c:v".into(), "png".into(),
         "-start_number".into(), n0.to_string().into(), "-progress".into(), "pipe:1".into(), "-nostats".into(),
-        "-f".into(), "image2".into(), dir.join("%d.png").into_os_string()]);
+        // เขียนชื่อชั่วคราวแล้วเปลี่ยนชื่อทีเดียว หน้าจอไม่เห็นไฟล์ที่เขียนไม่จบ (ผู้ช่วยตรวจทาน ข้อ 3)
+        "-f".into(), "image2".into(), "-atomic_writing".into(), "1".into(), dir.join("%d.png").into_os_string()]);
     a
 }
 
@@ -47,7 +50,8 @@ pub(crate) fn full_args(movie: &Path, ss: f64, n0: u32, count: u32, dir: &Path) 
 pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss: f64, n0: u32, count: u32, out: Channel<serde_json::Value>) -> Result<u32, String> {
     let tools = tools_dir(&app)?;
     let dir = run_dir(&app, &run)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    if let Ok(mut r) = RUNNING.lock() { r.get_or_insert_with(HashSet::new).insert(job); }
+    let res = tauri::async_runtime::spawn_blocking(move || {
         let p = PathBuf::from(&movie);
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
         std::fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์แคชไม่ได้ {e}"))?;
@@ -64,17 +68,19 @@ pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss:
             }
         }
         let _ = child.wait();
-        if let Ok(mut s) = STOPPED.lock() { if let Some(s) = s.as_mut() { s.remove(&job); } }
         let _ = out.send(json!({ "end": true, "dir": dir.to_string_lossy() }));
-        if done == 0 { return Err("ถอดภาพเต็มจากไฟล์หนังไม่ได้".into()); }
+        if done == 0 && !stopped(job) { return Err("ถอดภาพเต็มจากไฟล์หนังไม่ได้".into()); }
         Ok(done)
-    }).await.map_err(|e| e.to_string())?
+    }).await.map_err(|e| e.to_string());
+    if let Ok(mut r) = RUNNING.lock() { if let Some(r) = r.as_mut() { r.remove(&job); } }
+    if let Ok(mut s) = STOPPED.lock() { if let Some(s) = s.as_mut() { s.remove(&job); } }
+    res?
 }
 
 /// หยุดงานถอดภาพเต็ม
 #[tauri::command]
 pub fn grab_full_stop(job: u64) {
-    if let Ok(mut s) = STOPPED.lock() { s.get_or_insert_with(HashSet::new).insert(job); }
+    if running(job) { if let Ok(mut s) = STOPPED.lock() { s.get_or_insert_with(HashSet::new).insert(job); } }
 }
 
 /// ลบไฟล์แคชของรอบที่อยู่นอกช่วง keep (เลขเฟรมรวมสองปลาย) · ไม่ส่งช่วง = ลบทั้งรอบ · คืนจำนวนไฟล์ที่ลบ

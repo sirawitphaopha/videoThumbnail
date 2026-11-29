@@ -31,10 +31,12 @@ export type WatchSt = {
   still: string | null;
   /** เปิดด้วย mpv ไม่ได้ */
   mpvErr: string;
+  /** เพิ่มทุกครั้งที่สั่งดูเรื่องเดิมตรงเวลาใหม่ หน้าสั่ง mpv ไปเวลานั้น */
+  seekReq: number;
 };
 
 let st: WatchSt = { movie: null, id: null, table: null, load: "idle", err: "", readTo: 0, dur: 0, tracks: [], playing: false, posMs: 0, startMs: 0,
-  rangeMode: false, range: null, volume: lsNum("watch-vol", 100), still: null, mpvErr: "" };
+  rangeMode: false, range: null, volume: lsNum("watch-vol", 100), still: null, mpvErr: "", seekReq: 0 };
 const subs = new Set<() => void>();
 export const setWatch = (p: Partial<WatchSt>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 export const getWatch = () => st;
@@ -61,7 +63,7 @@ export const firstMs = (t: VidTable, sec: number) => sec * 1000 + t.start * 1000
 /** เปิดหนังในหน้าดูหนัง · startMs เวลาเริ่ม (ดูหนังตรงเฟรมจากหน้าเฟรม) · เรื่องเดิมที่เปิดอยู่แค่ย้ายเวลา */
 export function watchOpen(movie: string, id: string | null = null, startMs = 0) {
   remember(movie);
-  if (st.movie === movie && st.load !== "err") { setWatch({ id: id ?? st.id, startMs, posMs: startMs }); return; }
+  if (st.movie === movie && st.load !== "err") { setWatch({ id: id ?? st.id, startMs, posMs: startMs, seekReq: st.seekReq + 1 }); return; }
   setWatch({ movie, id, table: null, load: "idle", err: "", readTo: 0, dur: 0, tracks: [], playing: false, posMs: startMs, startMs, range: null, still: null, mpvErr: "" });
   void loadTable();
 }
@@ -104,4 +106,4 @@ function remember(p: string) { lsSet(RECENT, JSON.stringify([p, ...recentWatch()
 export function forgetWatch(p: string) { lsSet(RECENT, JSON.stringify(recentWatch().filter((x) => x !== p))); subs.forEach((f) => f()); }
 
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ
-if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __watch: () => st, __watchOpen: watchOpen });
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __watch: () => st, __watchOpen: watchOpen, __watchRange: (r: Range | null) => setWatch({ range: r, rangeMode: !!r }) });

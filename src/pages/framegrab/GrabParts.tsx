@@ -27,7 +27,7 @@ export function GrabTop({ pg, acts, likes, onAsk }: { pg: GrabCtx; acts: GrabAct
         {r && fr && <span className="small grange" data-grange>{clock(fr.timeAt(r.a))} ถึง {clock(fr.timeAt(r.b + 1))} ยาว {(spanMs(fr, r) / 1000).toFixed(1)} วินาที {countOf(r).toLocaleString("en-US")} เฟรม</span>}
         <span className="gspace" />
         <button type="button" className="btn btn-ghost btn-sm" onClick={onAsk} aria-disabled={!g.table} title={g.table ? "เลือกช่วงเวลาใหม่ ช่วงเดิมถูกแทนที่" : "กำลังอ่านเวลาของเฟรม"} data-gask>{r ? "เปลี่ยนช่วง" : "เลือกช่วงเวลา"}</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => r && fr && acts.watch(r.a)} aria-disabled={!r} title="ดูหนังที่จุดเริ่มของช่วงนี้ในหน้าดูหนัง" data-gwatch><IcWatch size={15} />ดูหนังตรงนี้</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => r && fr && acts.watch(r.a)} aria-disabled={!r} title={r ? "ดูหนังที่จุดเริ่มของช่วงนี้ในหน้าดูหนัง" : "ยังไม่ได้เลือกช่วงเวลา"} data-gwatch><IcWatch size={15} />ดูหนังตรงนี้</button>
       </div>
       <div className="gtop-row">
         <Seg small label="แท็บของหน้าเฟรม" value={g.tab} onChange={(v) => setGrab({ tab: v as GrabTab, view: null })} options={tabs} />

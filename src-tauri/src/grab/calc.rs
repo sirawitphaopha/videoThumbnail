@@ -29,6 +29,20 @@ pub fn parse_frame(name: &str) -> Option<u32> {
     num.parse().ok()
 }
 
+/// เลขเฟรมจากชื่อไฟล์ เฉพาะไฟล์ของหนังเรื่องนี้ (ชื่อขึ้นต้นด้วยชื่อหนังตามด้วยเว้นวรรค) · ไฟล์ของเรื่องอื่นที่อยู่โฟลเดอร์เดียวกันไม่นับ (ผู้ช่วยตรวจทาน ข้อ 4)
+pub fn parse_frame_of(stem: &str, name: &str) -> Option<u32> {
+    // หลังชื่อหนังต้องเป็นเวลาแบบ time_label ทันที (ชื่อ "หนัง 2" จึงไม่นับเป็นของ "หนัง")
+    let rest = name.strip_prefix(stem)?.strip_prefix(' ')?;
+    let (time, tail) = rest.split_once(' ')?;
+    let mut parts = time.splitn(3, '-');
+    let (h, m, sms) = (parts.next()?, parts.next()?, parts.next()?);
+    let (sec, ms) = sms.split_once('.')?;
+    let digits = |x: &str, n: usize| x.len() >= n && x.bytes().all(|b| b.is_ascii_digit());
+    if !(digits(h, 2) && m.len() == 2 && digits(m, 2) && sec.len() == 2 && digits(sec, 2) && ms.len() == 3 && digits(ms, 3)) { return None; }
+    if !tail.starts_with("frame ") { return None; }
+    parse_frame(name)
+}
+
 /// ชื่อโฟลเดอร์ย่อยของเรื่อง
 pub fn dir_name(stem: &str) -> String { format!("{stem}{DIR_SUFFIX}") }
 
@@ -48,6 +62,7 @@ pub fn run_ok(run: &str) -> bool {
 }
 
 /// ขนาดภาพเต็มหลังแก้จุดภาพไม่จัตุรัส ขยายด้านเดียว ไม่ย่อ (28.27.6) · คืนตัวกรอง scale ของ ffmpeg
+/// จุดภาพจัตุรัสอยู่แล้วได้ขนาดเดิมเป๊ะ (PNG ไม่ต้องใช้เลขคู่ เดิมตัดเศษให้เป็นเลขคู่จนภาพเลขคี่ถูกย่อ ผู้ช่วยตรวจทาน ข้อ 6)
 pub fn full_filter() -> &'static str {
-    "scale='trunc(if(gt(sar,1),iw*sar,iw)/2)*2':'trunc(if(gt(sar,1),ih,ih/sar)/2)*2',setsar=1"
+    "scale='round(if(gt(sar,1),iw*sar,iw))':'round(if(lt(sar,1),ih/sar,ih))',setsar=1"
 }
