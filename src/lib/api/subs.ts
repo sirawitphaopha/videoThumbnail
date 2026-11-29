@@ -126,7 +126,7 @@ export const audApi = {
 };
 
 /** ส่งออกซับเป็น PGS ไฟล์ .sup (pgs.rs · BUGS ข้อ 118) · ระหว่างทำส่ง pgs-progress { done total } · ไฟล์มีอยู่แล้วตอบ exists · หยุดตอบ stopped */
-export type PgsOut = { path: string; images: number; reduced: number; merged: number; maxColors: number; bytes: number; palUpdates: number; reused: number; late: number };
+export type PgsOut = { path: string; images: number; reduced: number; merged: number; maxColors: number; bytes: number; palUpdates: number; reused: number; late: number; dropped: number };
 /** ส่วนปรับแต่ง PGS (pgs.rs PgsOpts) · ตัวในโปรแกรมใช้ colors ถึง windows · SUPer ใช้ compression ถึง ahead */
 export type PgsOpts = { colors: number; matrix: "auto" | "709" | "601"; vsfilter: boolean; vivid: number; dither: boolean; windows: number; compression: number; quantizer: number; layout: number; redraw: number; maxKbps: number; allowNormal: boolean; ahead: boolean };
 /** หน้าตาซับ SRT ตอนทำเป็นภาพ (pgs.rs SrtStyle) · ขนาด ขอบ เงา ระยะ คิดที่ภาพสูง 1080 · สี #RRGGBB

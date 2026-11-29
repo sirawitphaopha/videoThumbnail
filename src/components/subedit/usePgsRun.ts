@@ -97,9 +97,9 @@ export function usePgsRun(hk: Pg0) {
   const fsize = (b: number) => (b < 1048576 ? `${Math.max(1, Math.round(b / 1024)).toLocaleString("en-US")} KB` : `${(b / 1048576).toLocaleString("en-US", { maximumFractionDigits: 1 })} MB`);
   /** ผลส่งออกเป็นประโยคเดียว ต่อด้วย โดย กับ และ */
   const doneText = (o: PgsOut) => {
-    // BUGS ข้อ 126 ชุดที่เปลี่ยนแค่จานสี กับชุดที่เครื่องเล่น Blu-ray อาจถอดไม่ทัน (ตัวสร้างชั้นหนังเท่านั้น ตัวอื่นเป็น 0)
+    // BUGS ข้อ 126 ชุดที่เปลี่ยนแค่จานสี กับชุดที่เครื่องเล่น Blu-ray อาจถอดไม่ทัน · BUGS ข้อ 168 ชุดที่ข้ามให้ถอดทัน (ตัวสร้างชั้นหนังเท่านั้น ตัวอื่นเป็น 0)
     const extra = [o.reduced ? `ลดสี ${o.reduced.toLocaleString("en-US")} ภาพที่มีสีเกิน ${opts.colors} สี` : "", o.merged ? `รวมกรอบ ${o.merged.toLocaleString("en-US")} ภาพที่ซับขึ้นเกินจำนวนกรอบ` : "",
-      o.palUpdates ? `เปลี่ยนแค่จานสี ${o.palUpdates.toLocaleString("en-US")} ชุด` : "", o.late ? `มี ${o.late.toLocaleString("en-US")} ชุดที่เครื่องเล่น Blu-ray อาจถอดไม่ทัน` : ""].filter(Boolean);
+      o.palUpdates ? `เปลี่ยนแค่จานสี ${o.palUpdates.toLocaleString("en-US")} ชุด` : "", o.dropped ? `ข้าม ${o.dropped.toLocaleString("en-US")} ชุดที่ขึ้นจอสั้นจนเครื่องเล่น Blu-ray ถอดไม่ทัน` : "", o.late ? `มี ${o.late.toLocaleString("en-US")} ชุดที่เครื่องเล่น Blu-ray อาจถอดไม่ทัน` : ""].filter(Boolean);
     return `${o.images.toLocaleString("en-US")} ภาพ ขนาด ${fsize(o.bytes)}${extra.map((x, i) => (i ? ` และ${x}` : ` โดย${x}`)).join("")}`;
   };
   const dis = busy ? "กำลังส่งออก" : undefined;

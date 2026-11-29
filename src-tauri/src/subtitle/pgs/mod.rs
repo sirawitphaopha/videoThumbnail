@@ -153,8 +153,10 @@ pub struct PgsOut {
     pub pal_updates: usize,
     /// ชุดที่ใช้กรอบเดิมของ epoch ไม่ต้องล้างจอใหม่ (จุดเริ่มอ่าน)
     pub reused: usize,
-    /// ชุดที่ห่างจากชุดก่อนน้อยกว่าเวลาที่เครื่องเล่น Blu-ray ต้องใช้ถอด (แบบจำลองของมาตรฐาน) · ตัวเล่นบนคอมไม่มีปัญหา
+    /// ชุดที่ยังถอดไม่ทันหลังแก้แล้ว ตามแบบจำลองตัวถอดของเครื่องเล่น Blu-ray · ตัวเล่นบนคอมไม่มีปัญหา
     pub late: usize,
+    /// ชุดที่ทิ้งเพราะขึ้นจอสั้นกว่าเวลาที่ชุดถัดไปต้องใช้ถอด ให้เครื่องเล่น Blu-ray ถอดทัน (timing.rs · BUGS ข้อ 168)
+    pub dropped: usize,
 }
 
 // ---------------------------------------------------------------- จุดที่ภาพเปลี่ยน
@@ -375,12 +377,13 @@ pub fn export(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, progress: &
         let mut wr = BufWriter::new(file);
         let mut res = PgsOut::default();
         let fail = |e: String, p: &Path| { let _ = std::fs::remove_file(p); Err::<PgsOut, String>(e) };
-        let mut comp: u16 = 0;
         let mut shown: Option<Image> = None;
-        // กรอบของ epoch ที่ใช้อยู่ · รุ่นของจานสีกับภาพใน epoch นี้ · เวลาแสดงกับเวลาเริ่มถอดของชุดล่าสุด (BUGS ข้อ 126)
+        // กรอบของ epoch ที่ใช้อยู่ · รุ่นของจานสีกับภาพใน epoch นี้ (BUGS ข้อ 126) · เลขของ epoch ให้คิวรู้ว่าชุดไหนอยู่ epoch เดียวกัน
         let mut wins: Vec<(u16, u16, u16, u16)> = vec![];
         let (mut pal_ver, mut obj_ver): (u8, u8) = (0, 0);
-        let (mut last_pts, mut last_dts): (Option<u32>, u32) = (None, 0);
+        let mut epoch: u32 = 0;
+        // คิวก่อนเขียน แก้ชุดที่เครื่องเล่น Blu-ray ถอดไม่ทัน (timing.rs · BUGS ข้อ 168)
+        let mut plan = Planner::new(w as u16, h as u16, fps, bt709, enc.k);
         let mut buf = vec![0u8; (w * h * 4) as usize];
         let mut pair: Vec<u8> = vec![];
         let mut done = 0usize;
@@ -431,56 +434,33 @@ pub fn export(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, progress: &
                     }
                 }
             } else { Step::Clear };
-            // เวลาเริ่มถอดตามแบบจำลองของเครื่องเล่น Blu-ray · ห่างจากชุดก่อนไม่พอนับว่าถอดไม่ทัน แต่ยังเขียน (ตัวเล่นบนคอมแสดงได้ปกติ)
-            // เวลาเริ่มถอดไม่ย้อนหลังชุดก่อน ตัวอ่านไฟล์บางตัวเตือนเมื่อเวลาถอยหลัง
-            let mut timed = |dur: u32, res: &mut PgsOut| -> u32 {
-                let want = pts90.saturating_sub(dur);
-                if last_pts.is_some_and(|p| want < p) { res.late += 1; }
-                let dts = want.max(last_dts).min(pts90);
-                last_pts = Some(pts90);
-                last_dts = dts;
-                dts
-            };
-            let out: Option<Vec<u8>> = match img {
+            let out: Option<Pend> = match img {
                 Step::Pal(pal) => {
                     let s = shown.as_mut().unwrap();
                     if pal == s.palette { None } else {
-                        res.images += 1;
-                        res.pal_updates += 1;
                         pal_ver = pal_ver.wrapping_add(1);
-                        let dts = timed(0, &mut res);
-                        let b = palette_set(&Head { pts: pts90, dts, comp, w: w as u16, h: h as u16, fps, state: NORMAL }, s, &wins, &pal, pal_ver, bt709);
+                        let p = Pend::new(pts90, NORMAL, epoch, wins.clone(), Body::Pal { img: outline(s), pal: pal.clone(), pal_ver });
                         s.palette = pal;
-                        Some(b)
+                        Some(p)
                     }
                 }
                 Step::Show(im) if shown.as_ref().is_some_and(|s| s.objs == im.objs && s.palette == im.palette) => None,
                 Step::Show(im) => {
-                    res.images += 1;
-                    res.max_colors = res.max_colors.max(im.colors);
-                    if im.colors > enc.k { res.reduced += 1; }
-                    if im.merged { res.merged += 1; }
                     // ภาพอยู่ในกรอบของ epoch เดิมได้ ส่งเป็นจุดเริ่มอ่าน ไม่ต้องล้างจอทั้งจอ · ไม่ได้เริ่ม epoch ใหม่กรอบกว้างเต็มจอ
-                    let state = if !wins.is_empty() && fits(&im, &wins) { res.reused += 1; ACQUISITION } else { EPOCH_START };
-                    if state == EPOCH_START { wins = epoch_windows(&im, w as u16, h as u16, shown.is_some(), travel_at(t)); pal_ver = 0; obj_ver = 0; } else { pal_ver = pal_ver.wrapping_add(1); obj_ver = obj_ver.wrapping_add(1); }
-                    let sizes: Vec<(u16, u16)> = im.objs.iter().map(|o| (o.w, o.h)).collect();
-                    let dts = timed(decode_ticks(state, w as u16, h as u16, &sizes, &wins), &mut res);
-                    let b = show_set_x(&Head { pts: pts90, dts, comp, w: w as u16, h: h as u16, fps, state }, &im, &wins, pal_ver, obj_ver, bt709);
-                    shown = Some(im);
-                    Some(b)
+                    let state = if !wins.is_empty() && fits(&im, &wins) { ACQUISITION } else { EPOCH_START };
+                    if state == EPOCH_START { wins = epoch_windows(&im, w as u16, h as u16, shown.is_some(), travel_at(t)); pal_ver = 0; obj_ver = 0; epoch += 1; } else { pal_ver = pal_ver.wrapping_add(1); obj_ver = obj_ver.wrapping_add(1); }
+                    shown = Some(im.clone());
+                    Some(Pend::new(pts90, state, epoch, wins.clone(), Body::Show { img: im, pal_ver, obj_ver }))
                 }
-                Step::Clear => {
-                    if shown.take().is_some() {
-                        let dts = timed(decode_ticks(NORMAL, w as u16, h as u16, &[], &wins), &mut res);
-                        Some(clear_set_x(&Head { pts: pts90, dts, comp, w: w as u16, h: h as u16, fps, state: NORMAL }, &wins))
-                    } else { None }
-                }
+                Step::Clear => shown.take().map(|_| Pend::new(pts90, NORMAL, epoch, wins.clone(), Body::Clear)),
             };
-            if let Some(b) = out {
-                comp = comp.wrapping_add(1);
-                if let Err(e) = wr.write_all(&b) { drop(wr); return fail(format!("เขียนไฟล์ไม่ได้ {e}"), &partial); }
+            if let Some(p) = out {
+                if let Err(e) = plan.push(p, &mut wr) { drop(wr); return fail(format!("เขียนไฟล์ไม่ได้ {e}"), &partial); }
             }
         }
+        if let Err(e) = plan.finish(&mut wr) { drop(wr); return fail(format!("เขียนไฟล์ไม่ได้ {e}"), &partial); }
+        let st = plan.st.clone();
+        (res.images, res.pal_updates, res.reused, res.reduced, res.merged, res.max_colors, res.late, res.dropped) = (st.images, st.pal_updates, st.reused, st.reduced, st.merged, st.max_colors, st.late, st.dropped);
         if let Some((mut c, _, _)) = cur.take() { let _ = c.wait(); }
         if let Err(e) = wr.flush() { drop(wr); return fail(format!("เขียนไฟล์ไม่ได้ {e}"), &partial); }
         drop(wr);
@@ -549,6 +529,9 @@ pub use segments::*;
 
 mod picture;
 pub use picture::*;
+
+mod timing;
+pub use timing::*;
 
 #[cfg(test)]
 mod tests;

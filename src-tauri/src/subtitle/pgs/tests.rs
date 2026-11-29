@@ -634,3 +634,26 @@ fn move_reuses_epoch_windows() {
     drop(sub);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// บรรทัดที่ขึ้นจอสั้นกว่าเวลาที่บรรทัดถัดไปต้องใช้ถอด ถูกข้าม ชุดที่เหลือเครื่องเล่น Blu-ray ถอดทันทุกชุด (BUGS ข้อ 168)
+/// บรรทัดแรกขึ้นราวหนึ่งเฟรมที่ขอบล่าง แล้วบรรทัดที่สองขึ้นขอบบนต้องเริ่ม epoch ใหม่ ล้างทั้งจอราว 65 ms นานกว่าบรรทัดแรกขึ้นจอ
+#[test]
+fn export_skips_line_too_short_for_decoder() {
+    let dir = tmp("drop168");
+    let ass = format!("[Script Info]\r\nScriptType: v4.00+\r\nPlayResX: 1920\r\nPlayResY: 1080\r\n\r\n[V4+ Styles]\r\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\r\nStyle: Default,Arial,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,2,2,20,20,40,1\r\n\r\n[Events]\r\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\nDialogue: 0,0:00:01.00,0:00:01.02,Default,,0,0,0,,First line\r\nDialogue: 0,0:00:01.02,0:00:03.00,Default,,0,0,0,,{{\\an8}}Second line at the top\r\n");
+    let doc = crate::subtitle::subdoc::parse_doc(ass.as_bytes(), "ass", None);
+    let target = dir.join("drop.sup");
+    let r = export(&tools(), &dir, &doc, &req_at(&target, 1920, 1080), &|_, _, _| {}).unwrap();
+    assert!(r.dropped >= 1, "บรรทัดแรกที่ขึ้นสั้นต้องถูกข้าม {r:?}");
+    assert_eq!(r.late, 0, "ชุดที่เหลือถอดทันทุกชุด {r:?}");
+    let b = std::fs::read(&target).unwrap();
+    let pcs: Vec<(u32, u32, u8, Vec<u8>, usize)> = raw_sets(&b).into_iter().filter(|s| s.2 == 0x16).collect();
+    let mut prev: Option<u32> = None;
+    for s in &pcs {
+        assert!(s.1 < s.0, "DTS {} ต้องน้อยกว่า PTS {}", s.1, s.0);
+        assert!(prev.is_none_or(|p| s.1 > p), "DTS ต้องเพิ่มขึ้น {} ก่อนหน้า {prev:?}", s.1);
+        prev = Some(s.1);
+    }
+    assert_eq!(pcs[0].3[7], EPOCH_START, "ชุดแรกที่เหลือเริ่ม epoch");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -194,11 +194,36 @@ const RC: u64 = 32_000_000;
 fn ticks(bytes: u64, rate: u64) -> u32 { (bytes * 90_000).div_ceil(rate).min(u32::MAX as u64) as u32 }
 
 /// เวลาที่ตัวถอดต้องใช้ก่อนแสดงชุดนี้ได้ (หน่วย 90 kHz) · ล้างจอทั้งจอตอนเริ่ม epoch · ถอดทุกภาพที่ส่งมา · วาดทุกกรอบ
-pub fn decode_ticks(state: u8, w: u16, h: u16, objs: &[(u16, u16)], wins: &[(u16, u16, u16, u16)]) -> u32 {
-    let init = if state == EPOCH_START { ticks(w as u64 * h as u64, RC) } else { 0 };
-    let dec: u32 = objs.iter().map(|&(ow, oh)| ticks(ow as u64 * oh as u64, RD)).sum();
-    let draw: u32 = wins.iter().map(|&(_, _, ww, hh)| ticks(ww as u64 * hh as u64, RC)).sum();
-    init + dec + draw
+/// เวลาที่ตัวถอดต้องใช้ก่อนแสดงชุดนี้ (หน่วย 90 kHz) ตามแบบจำลองตัวถอด HDMV PGS (BUGS ข้อ 168 อ่านวิธีคิดจาก doc/codec.md ของ SUPer แล้วเขียนเอง)
+/// objs คือ (กว้าง, สูง, เลขกรอบ) เรียงตามลำดับในชุด · ตัวถอดภาพ (Rd) กับตัววาดลงจอ (Rc) ทำงานคู่ขนานกัน จึงไม่ใช่ผลบวกทั้งหมด
+/// ① ล้างจอ Wd เริ่ม epoch ล้างทั้งจอ นอกนั้นล้างเฉพาะกรอบที่ไม่มีภาพในชุดนี้ · ② ถอดภาพทีละภาพ D · ③ วาดกรอบที่มีภาพ C
+/// ภาพเดียว max(Wd, D0) + C ของกรอบนั้น · สองภาพ max(f, D0 + D1) + C ของกรอบภาพหลัง โดย f = max(Wd, D0) บวก C ของกรอบภาพแรกเมื่อภาพแรกอยู่กรอบนั้นคนเดียว
+pub fn decode_ticks(state: u8, w: u16, h: u16, objs: &[(u16, u16, u8)], wins: &[(u16, u16, u16, u16)]) -> u32 {
+    let area = |i: u8| wins.get(i as usize).map_or(0, |&(_, _, ww, hh)| ww as u64 * hh as u64);
+    let wd = if state == EPOCH_START { ticks(w as u64 * h as u64, RC) } else {
+        ticks((0..wins.len() as u8).filter(|&i| !objs.iter().any(|o| o.2 == i)).map(area).sum(), RC)
+    };
+    let d = |k: usize| ticks(objs[k].0 as u64 * objs[k].1 as u64, RD);
+    let c = |i: u8| ticks(area(i), RC);
+    match objs.len() {
+        0 => wd,
+        1 => wd.max(d(0)) + c(objs[0].2),
+        _ => {
+            let f = wd.max(d(0)) + if objs[1].2 != objs[0].2 { c(objs[0].2) } else { 0 };
+            f.max(d(0) + d(1)) + c(objs[1].2)
+        }
+    }
+}
+
+/// ภาพในชุดพร้อมเลขกรอบ ใช้กติกาเดียวกับ show_set_x
+pub fn obj_wins(img: &Image, wins: &[(u16, u16, u16, u16)]) -> Vec<(u16, u16, u8)> {
+    img.objs.iter().enumerate().map(|(i, ob)| (ob.w, ob.h, win_of(ob, wins).unwrap_or(i as u8))).collect()
+}
+
+/// เวลาถอดที่นานที่สุดที่ชุดหนึ่งเป็นได้ (ล้างจอ ถอดภาพเต็มจอ วาดเต็มจอ) ใช้เป็นระยะที่ชุดเก่ากว่านี้ไม่มีทางขวางชุดใหม่แล้ว
+pub fn max_decode_ticks(w: u16, h: u16) -> u32 {
+    let px = w as u64 * h as u64;
+    2 * ticks(px, RC) + ticks(px, RD) + 1
 }
 
 fn pcs_bytes(hd: &Head, pal_update: bool, comp_objs: &[(u16, u8, u16, u16)]) -> Vec<u8> {
