@@ -1,5 +1,6 @@
 // ตัวตรวจตัวนับบรรทัดโค้ด (BUGS ข้อ 160 · docs/PLAN-2026-11-27-นับบรรทัด.md)
 // ใช้:  node scripts/check-line-stats.mjs          ตรวจกติกาการนับกับผลของตัวนับ
+//       node scripts/check-line-stats.mjs --live   ตรวจการนับใหม่เองระหว่างเปิดโหมดพัฒนา (BUGS ข้อ 165) เปิด vite พอร์ต 1421 ของตัวเอง
 //       node scripts/check-line-stats.mjs --ui     ตรวจแท็บบรรทัดโค้ดในหน้าตั้งค่าผ่านระบบจำลองหน้าโปรแกรมบนเว็บด้วย (ต้องมี Playwright)
 // ไม่ต้องเปิดโปรแกรม ใช้ได้ทั้งคอม Windows และเครื่องคลาวด์
 // พิสูจน์ว่าแดง ส่ง LINECOUNT_LIB=<ไฟล์กติกาที่แก้ให้ผิด> ตัวตรวจจะใช้ไฟล์นั้นแทน
@@ -80,6 +81,7 @@ if (!process.env.LINECOUNT_LIB) {
   check("มีแถวงานในเครื่องตอนนี้ พร้อมเลขรุ่นจาก package.json", !!d.now?.n?.ui && d.now.v === JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version);
 }
 
+if (process.argv.includes("--live")) { const { liveChecks } = await import("./check-line-stats-live.mjs"); await liveChecks(check); }
 if (process.argv.includes("--ui")) { const { uiChecks } = await import("./check-line-stats-ui.mjs"); await uiChecks(check); }
 console.log(`\nผ่าน ${pass} จาก ${pass + fails.length}`);
 if (fails.length) { console.log("ข้อที่ตก"); for (const f of fails) console.log("  " + f); process.exit(1); }

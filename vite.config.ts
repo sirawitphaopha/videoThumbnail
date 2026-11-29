@@ -1,9 +1,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "url";
+import liveLineStats from "./scripts/lib/live-line-stats.mjs";
 
 // หน้าจอของโปรแกรมชั้นหนัง · Tauri เปิดหน้านี้ที่พอร์ต 1420 ตอนทดสอบ
 export default defineConfig({
-  plugins: [react()],
+  // liveLineStats นับบรรทัดโค้ดใหม่เองตอนแก้ไฟล์หรือ commit เฉพาะโหมดพัฒนา (BUGS ข้อ 165) หัวข้อบรรทัดโค้ดในหน้าตั้งค่าขยับตาม
+  plugins: [react(), liveLineStats(fileURLToPath(new URL(".", import.meta.url)))],
   clearScreen: false,
   server: {
     port: 1420,
