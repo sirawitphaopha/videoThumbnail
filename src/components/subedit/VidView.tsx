@@ -6,6 +6,7 @@ import { IbFilm, IcFile } from "../icons";
 import VideoTools from "./VideoTools";
 import { bindMpvBox, bindPlayCanvas } from "../../lib/vidPlay";
 import { TOOLBAR_W } from "./vidShared";
+import { thumbUrl } from "../../lib/api";
 import { DummyCanvas } from "./VidDummy";
 import type { VdCtx } from "./vidCtx";
 
@@ -17,7 +18,7 @@ export function VidView({ pg }: { pg: VdCtx }) {
     {img ? <img src={img} alt={pos != null ? `ภาพหนังเฟรม ${pos}` : "ภาพหนัง"} style={{ width: imgW, height: imgH }} draggable={false} />
       : fail ? <div className="vnone">ดึงภาพหนังไม่ได้</div> : <Skel w={imgW} h={imgH} r={0} />}
     {playing && vp.engine === "aegisub" && <canvas ref={bindPlayCanvas} className="se-vplaycv" style={{ width: imgW, height: imgH }} aria-label="หนังที่กำลังเล่น" data-vplaycv />}
-    {playing && vp.engine === "mpv" && <div ref={bindMpvBox} className="se-vplaycv se-vmpv" style={{ width: imgW, height: imgH }} aria-label="หนังที่กำลังเล่นด้วย mpv" data-vmpv />}
+    {playing && vp.engine === "mpv" && <div ref={bindMpvBox} className="se-vplaycv se-vmpv" style={{ width: imgW, height: imgH }} aria-label="หนังที่กำลังเล่นด้วย mpv" data-vmpv>{vp.still && <img src={thumbUrl(vp.still) ?? undefined} alt="" className="se-vmpvstill" data-mpvstill />}</div>}
   </>;
   else body = (
     <div className="vnone">

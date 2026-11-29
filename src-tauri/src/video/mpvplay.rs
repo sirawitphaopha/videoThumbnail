@@ -36,27 +36,27 @@ type FFree = unsafe extern "C" fn(*mut c_void);
 
 /// ที่จับของ mpv กับคำสั่งที่ใช้ · คัดลอกได้ ถือกุญแจแค่ตอนหยิบ
 #[derive(Clone, Copy)]
-struct Mpv {
+pub(crate) struct Mpv {
     h: *mut c_void,
     set_prop: FSetStr,
     cmd: FCmd,
     get: FGetStr,
     free: FFree,
     /// หน้าต่างลูกที่ mpv วาดภาพ (HWND เป็นเลข)
-    wnd: isize,
+    pub(crate) wnd: isize,
 }
 // client API ของ mpv ปลอดภัยต่อเธรด เรียกจากหลายเธรดพร้อมกันได้
 unsafe impl Send for Mpv {}
 
 static MPV: OnceLock<Mutex<Option<Mpv>>> = OnceLock::new();
-fn slot() -> &'static Mutex<Option<Mpv>> { MPV.get_or_init(|| Mutex::new(None)) }
+pub(crate) fn slot() -> &'static Mutex<Option<Mpv>> { MPV.get_or_init(|| Mutex::new(None)) }
 /// ที่จับของ mpv ที่เปิดแล้ว (ยังไม่เคยกดเล่น = None)
-fn cur() -> Option<Mpv> { *slot().lock().ok()? }
+pub(crate) fn cur() -> Option<Mpv> { *slot().lock().ok()? }
 
 /// เลขแทร็กซับที่เพิ่มจากซับที่กำลังแก้ ไว้เอาออกก่อนใส่ฉบับใหม่
-static SUB_ID: Mutex<Option<i64>> = Mutex::new(None);
+pub(crate) static SUB_ID: Mutex<Option<i64>> = Mutex::new(None);
 /// คำสั่งเล่นทำทีละคำสั่ง (กดเล่นซ้ำเร็ว ๆ ไม่เปิดไฟล์ซ้อนกัน) · คำสั่งอื่นไม่รอกุญแจนี้
-static PLAY: Mutex<()> = Mutex::new(());
+pub(crate) static PLAY: Mutex<()> = Mutex::new(());
 
 /// รหัสผิดพลาดของ libmpv เป็นประโยคไทย (BUGS ข้อ 150) · ตาราง mpv_error จาก include/mpv/client.h ใน vendor/mpv
 fn mpv_reason(code: i32) -> String {
@@ -80,18 +80,18 @@ fn wide(s: &OsStr) -> Vec<u16> { s.encode_wide().chain(std::iter::once(0)).colle
 fn cs(s: &str) -> CString { CString::new(s.replace('\0', "")).unwrap_or_default() }
 
 impl Mpv {
-    fn set(&self, name: &str, v: &str) -> Result<(), String> {
+    pub(crate) fn set(&self, name: &str, v: &str) -> Result<(), String> {
         let r = unsafe { (self.set_prop)(self.h, cs(name).as_ptr(), cs(v).as_ptr()) };
         if r < 0 { Err(format!("ตั้งค่า {name} ของ mpv ไม่ได้ {}", mpv_reason(r))) } else { Ok(()) }
     }
-    fn get(&self, name: &str) -> Option<String> {
+    pub(crate) fn get(&self, name: &str) -> Option<String> {
         let p = unsafe { (self.get)(self.h, cs(name).as_ptr()) };
         if p.is_null() { return None; }
         let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().to_string();
         unsafe { (self.free)(p as *mut c_void) };
         Some(s)
     }
-    fn command(&self, args: &[&str]) -> Result<(), String> {
+    pub(crate) fn command(&self, args: &[&str]) -> Result<(), String> {
         let owned: Vec<CString> = args.iter().map(|a| cs(a)).collect();
         let mut ptrs: Vec<*const c_char> = owned.iter().map(|c| c.as_ptr()).collect();
         ptrs.push(std::ptr::null());
@@ -99,7 +99,7 @@ impl Mpv {
         if r < 0 { Err(format!("mpv ทำคำสั่ง {} ไม่ได้ {}", args.first().copied().unwrap_or(""), mpv_reason(r))) } else { Ok(()) }
     }
     /// ซูมกับเลื่อนภาพ (ภาพที่ซูมเกินกรอบ หน้าจอคิดมาให้) · zoom เป็น log2 ของตัวคูณ pan เป็นสัดส่วนของความกว้างหรือสูงของภาพ
-    fn view(&self, zoom: f64, pan_x: f64, pan_y: f64) {
+    pub(crate) fn view(&self, zoom: f64, pan_x: f64, pan_y: f64) {
         let _ = self.set("video-zoom", &format!("{zoom:.5}"));
         let _ = self.set("video-pan-x", &format!("{pan_x:.5}"));
         let _ = self.set("video-pan-y", &format!("{pan_y:.5}"));
@@ -137,7 +137,7 @@ unsafe extern "system" fn disable_one(h: HWND, _: LPARAM) -> i32 {
     1
 }
 
-fn load(app: &AppHandle) -> Result<Mpv, String> {
+pub(crate) fn load(app: &AppHandle) -> Result<Mpv, String> {
     let dir = tools_dir(app)?;
     let dll = dir.join("libmpv-2.dll");
     if !dll.exists() { return Err("ไม่มี libmpv-2.dll ในโฟลเดอร์เครื่องมือ ใช้ตัวเล่นแบบ Aegisub แทนได้ในหน้าตั้งค่า".into()); }
@@ -176,7 +176,7 @@ fn load(app: &AppHandle) -> Result<Mpv, String> {
 }
 
 /// วางหน้าต่างภาพ (จุดจริงของจอ เทียบมุมซ้ายบนของหน้าต่างโปรแกรม) · เรียกจากเธรดไหนก็ได้ ไม่รอเธรดหลัก
-fn place(wnd: isize, x: i32, y: i32, w: i32, h: i32, show: bool) {
+pub(crate) fn place(wnd: isize, x: i32, y: i32, w: i32, h: i32, show: bool) {
     unsafe {
         SetWindowPos(wnd as HWND, HWND_TOP, x, y, w.max(1), h.max(1), SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | if show { SWP_SHOWWINDOW } else { SWP_HIDEWINDOW });
         EnumChildWindows(wnd as HWND, Some(disable_one), 0);

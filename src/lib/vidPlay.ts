@@ -19,10 +19,12 @@ import { useSyncExternalStore } from "react";
 import { vidApi, type MpvRect, type VidTable } from "./api";
 import { getPlay, getVolume, play as playAudio, playNow, playRun, stopPlay, type AudSrc } from "./audioPlay";
 import { seek, seekOf, type Framerate } from "./vidFrames";
+import { claimMpv, mpvGeomOf, mpvStill, releaseMpv, sameGeom } from "./mpvView";
 
 export type Engine = "mpv" | "aegisub";
-type St = { playing: boolean; frame: number | null; err: string; engine: Engine | null };
-let st: St = { playing: false, frame: null, err: "", engine: null };
+/** still ภาพนิ่งของเฟรมที่ mpv แสดงอยู่ ขึ้นแทนภาพของ mpv ตอนมีเมนูหรือหน้าต่างทับกรอบ (BUGS ข้อ 134 ข้อ ② · mpvView.ts) */
+type St = { playing: boolean; frame: number | null; err: string; engine: Engine | null; still: string | null };
+let st: St = { playing: false, frame: null, err: "", engine: null, still: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<St>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 export const useVidPlay = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
@@ -71,6 +73,7 @@ export function stopVidPlay(keepAudio = false, keepPos = false) {
   run++;
   clear();
   if (engine === "mpv") {
+    releaseMpv("subedit");
     // เริ่มใหม่จากตำแหน่งอื่นด้วยตัวเล่นเดิม ไฟล์ยังเปิดไว้ คำสั่งเล่นถัดไปแค่ไปเวลาใหม่
     if (!keepPos) {
       const t = mpvTable, fr = mpvFr, my = run;
@@ -81,7 +84,7 @@ export function stopVidPlay(keepAudio = false, keepPos = false) {
     if (!keepAudio) stopPlay();
   }
   const at = shown;
-  set({ playing: false, frame: null, engine: null });
+  set({ playing: false, frame: null, engine: null, still: null });
   if (engine !== "mpv" && at != null && !keepPos) seek(at);
 }
 
@@ -168,34 +171,8 @@ function draw(want: number) {
 
 /* ---------------------------------------------------------------- แบบ mpv */
 
-/** ตำแหน่งหน้าต่างภาพของ mpv · ส่วนของภาพที่อยู่ในกรอบวิดีโอ (จุดจริงของจอ) กับค่าซูมและเลื่อนภาพให้ภาพที่ซูมเกินกรอบตรงกับภาพนิ่ง
-    กล่องไม่แสดงอยู่ (ออกจากหน้า) = null · มีของอื่นเปิดทับกรอบ = show เป็นเท็จ */
-function mpvGeom(): MpvRect | null {
-  const box = mpvBox;
-  if (!box || !box.isConnected) return null;
-  const frame = (box.closest("[data-vframe]") as HTMLElement | null) ?? box;
-  const r = box.getBoundingClientRect(), c = frame.getBoundingClientRect();
-  if (r.width < 2 || r.height < 2 || c.width < 2 || c.height < 2) return null;
-  const x0 = Math.max(r.left, c.left, 0), y0 = Math.max(r.top, c.top, 0);
-  const x1 = Math.min(r.right, c.right, innerWidth), y1 = Math.min(r.bottom, c.bottom, innerHeight);
-  const vw = x1 - x0, vh = y1 - y0;
-  if (vw < 2 || vh < 2) return { x: 0, y: 0, w: 1, h: 1, show: false, zoom: 0, panX: 0, panY: 0 };
-  // mpv วางภาพพอดีกรอบตามอัตราส่วน (keepaspect) แล้วขยายด้วย video-zoom (log2) เลื่อนด้วย video-pan (สัดส่วนของขนาดภาพที่ขยายแล้ว)
-  const fitW = Math.min(vw, (vh * r.width) / r.height);
-  const zoom = Math.log2(r.width / fitW);
-  const panX = (r.left + r.width / 2 - (x0 + vw / 2)) / r.width;
-  const panY = (r.top + r.height / 2 - (y0 + vh / 2)) / r.height;
-  // มีของอื่นทับกรอบไหม · ดู 9 จุดในกรอบ ของบนสุดต้องอยู่ในกรอบวิดีโอ
-  let covered = false;
-  for (const fx of [0.08, 0.5, 0.92]) for (const fy of [0.08, 0.5, 0.92]) {
-    const top = document.elementFromPoint(x0 + vw * fx, y0 + vh * fy);
-    if (!top || !frame.contains(top)) covered = true;
-  }
-  const d = devicePixelRatio || 1;
-  return { x: Math.round(x0 * d), y: Math.round(y0 * d), w: Math.round(vw * d), h: Math.round(vh * d), show: !covered, zoom, panX, panY };
-}
-const sameGeom = (a: MpvRect | null, b: MpvRect | null) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.show === b.show
-  && Math.abs(a.zoom - b.zoom) < 1e-4 && Math.abs(a.panX - b.panX) < 1e-4 && Math.abs(a.panY - b.panY) < 1e-4;
+/** ตำแหน่งหน้าต่างภาพของ mpv จากกล่องที่ผูกไว้ (ตัวคิดย้ายไป mpvView.ts ตอนทำหน้าดูหนัง BUGS ข้อ 170 ขั้น 2) */
+const mpvGeom = () => mpvGeomOf(mpvBox);
 
 /** ความดังของหน้าแก้ซับ (ตัวคูณเส้นตรง) เป็นค่าของ mpv (mpv ยกกำลังสามในตัว) */
 const mpvVol = (v: number) => Math.max(0, Math.min(200, 100 * Math.cbrt(Math.max(0, v))));
@@ -237,6 +214,8 @@ async function startMpv(movie: string, t: VidTable, fr: Framerate, n0: number, a
   try {
     // ตัวตรวจจำลองว่าเปิด mpv ไม่ได้ (รุ่นทดสอบเท่านั้น) ดูว่าเล่นแบบ Aegisub แทนจริง
     if (import.meta.env.DEV && (window as unknown as { __mpvFail?: string }).__mpvFail) throw new Error((window as unknown as { __mpvFail: string }).__mpvFail);
+    // หน้าดูหนังเอา mpv ไปใช้ต่อ หน้านี้หยุดโดยไม่ปิดไฟล์ของหน้านั้น (BUGS ข้อ 170 ขั้น 2)
+    claimMpv("subedit", () => stopVidPlay(false, true));
     await vidApi.mpvPlay({ movie, t0: seekOf(t, n0), audioFf, audioFile, sub, subDelay: mpvDelay(t, o.delayMs), ...g, volume: mpvVol(vol) });
   } catch (e) {
     if (run !== my) return;
@@ -253,7 +232,12 @@ async function startMpv(movie: string, t: VidTable, fr: Framerate, n0: number, a
     if (playRun() !== myAud) { stopVidPlay(true); return; }
     const ng = mpvGeom();
     if (!ng) { stopVidPlay(); return; }
-    if (!sameGeom(ng, geo)) { geo = ng; void vidApi.mpvRect(ng).catch(() => {}); }
+    if (!sameGeom(ng, geo)) {
+      // ของทับกรอบ ภาพของ mpv ซ่อน ขึ้นภาพนิ่งของเฟรมนั้นแทน · ของที่ทับปิดแล้ว ภาพนิ่งออก mpv กลับมาแสดง (BUGS ข้อ 134 ข้อ ②)
+      if (!ng.show && geo?.show !== false) void mpvStill().then((p) => { if (run === my && p) set({ still: p }); });
+      if (ng.show && st.still) set({ still: null });
+      geo = ng; void vidApi.mpvRect(ng).catch(() => {});
+    }
     const v = getVolume();
     if (v !== vol) { vol = v; void vidApi.mpvVolume(mpvVol(v)).catch(() => {}); }
     busy = true;

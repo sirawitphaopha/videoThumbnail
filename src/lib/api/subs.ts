@@ -73,6 +73,9 @@ export const subDocApi = {
     base เวลาเฟรมแรกในไฟล์ ms · start start_time ของไฟล์ วินาที · fps อัตราเฉลี่ยแบบ Aegisub · rate อัตราที่ไฟล์บอก เช่น 24000/1001 */
 export type VidTable = { key: string; times: number[]; keys: number[]; base: number; start: number; w: number; h: number; sar: string; dar: string; codec: string; rate: string; fps: number; duration: number; partial: boolean };
 export type MpvRect = { x: number; y: number; w: number; h: number; show: boolean; zoom: number; panX: number; panY: number };
+/** แทร็กของหนังที่หน้าดูหนังเปิด · id เลขของ mpv · image ซับภาพ (PGS VobSub) */
+export type WatchTrack = { id: number; kind: "audio" | "sub"; title: string; lang: string; codec: string; external: boolean; selected: boolean; image: boolean };
+export type WatchOpenReq = { movie: string; t0: number; subs: string[]; aid: number | null; sid: number | null; x: number; y: number; w: number; h: number; volume: number; play: boolean };
 export type MpvPlayReq = Omit<MpvRect, "show"> & { movie: string; t0: number; audioFf: number | null; audioFile: string | null; sub: string | null; subDelay: number; volume: number };
 export const vidApi = {
   /** อ่านครั้งเดียวต่อไฟล์ เก็บไว้ในเครื่อง · ระหว่างอ่านส่ง vid-table-progress · หยุดแล้วตอบ "stopped" */
@@ -99,6 +102,15 @@ export const vidApi = {
   mpvVolume: (volume: number) => call<void>("mpv_volume", { volume }),
   mpvStop: (unload: boolean) => call<number | null>("mpv_stop", { unload }),
   mpvAvailable: () => call<boolean>("mpv_available"),
+  /** ภาพนิ่งของเฟรมที่ mpv แสดงอยู่ (ที่อยู่ไฟล์ในแคชของหน้าเฟรม) ขึ้นแทนตอนมีของทับกรอบ (BUGS ข้อ 134 ข้อ ②) */
+  mpvStill: () => call<string>("mpv_still"),
+  /** หน้าดูหนัง (BUGS ข้อ 170 ขั้น 2 · mpvwatch.rs) */
+  watchOpen: (a: WatchOpenReq) => call<WatchTrack[]>("mpv_watch_open", a),
+  watchTracks: () => call<WatchTrack[]>("mpv_watch_tracks"),
+  watchTrack: (kind: "audio" | "sub", id: number) => call<void>("mpv_watch_track", { kind, id }),
+  watchPause: (paused: boolean) => call<void>("mpv_watch_pause", { paused }),
+  watchSeek: (t: number, exact: boolean) => call<void>("mpv_watch_seek", { t, exact }),
+  watchStep: (dir: 1 | -1) => call<void>("mpv_watch_step", { dir }),
   keysLoad: (path: string) => call<number[]>("vid_keys_load", { path }),
   keysSave: (path: string, keys: number[]) => call<string>("vid_keys_save", { path, keys }),
   /** ค่า YCbCr Matrix จากชนิดสีของหนัง แบบ Aegisub (TV.709 TV.601 PC.709 PC.601 หรือ None) · หน้าต่างคุณสมบัติสคริปต์ */
