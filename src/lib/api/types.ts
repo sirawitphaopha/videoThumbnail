@@ -55,6 +55,8 @@ export type Settings = {
   subPlayer?: "mpv" | "aegisub";
   /** รูปแบบชื่อไฟล์แทร็กที่แยกออกจากหนัง แบบ gMKVExtractGUI (BUGS ข้อ 130 · lib/extractName.ts) */
   extractPattern?: string;
+  /** ภาพเฟรมที่บันทึกจากหน้าเฟรม (BUGS ข้อ 170 · grab/mod.rs FrameImg) */
+  frameImg?: import("./grab").FrameImg;
 };
 
 export type LoadedFrom = "file" | "backup" | "defaults" | "new" | "partial";
@@ -87,6 +89,10 @@ export type Movie = {
   coverPick?: string;
   /** คะแนนดาว 0 ถึง 5 · 0 ยังไม่ให้ */
   rating?: number;
+  /** เฟรมที่กดหัวใจ (BUGS ข้อ 170) · ไม่มีหัวใจไม่มีช่องนี้ */
+  likes?: import("./grab").FrameLike[];
+  /** ภาพเฟรมที่บันทึกจากโปรแกรม */
+  framesSaved?: import("./grab").SavedFrame[];
   /** ชั้นวางคำนวณเอง ไม่ได้มาจากคลัง · ปกจับคู่ที่กำลังแสดง ไม่มีคือแสดงปกในไฟล์หรือไม่มีปก */
   shownLink?: LinkedCover | null;
   /** ชั้นวางคำนวณเอง · มีปกในไฟล์ไหม */

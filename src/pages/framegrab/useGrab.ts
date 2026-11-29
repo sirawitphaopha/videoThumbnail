@@ -1,0 +1,90 @@
+/* ชุดค่าและงานของหน้าเฟรม รับคำขอ อ่านตารางเฟรม แตกภาพเล็กทั้งช่วง (BUGS ข้อ 170 ขั้น 4 · ROADMAP 28.10 28.11 28.21 28.25.1 28.25.3)
+   คำขอมีช่วงแล้ว แตกเลย · คำขอให้ถาม ขึ้นหน้าต่างเลือกเวลาโดยตั้งช่วงไว้ให้ก่อน · แตกช่วงใหม่แทนที่ช่วงเดิม */
+import { useEffect, useMemo } from "react";
+import { grabApi, vidApi, type VidTable } from "../../lib/api";
+import { dropThumbs, getGrab, setGrab, takeGrab, useGrabReqVer, useGrabSt, type GrabReq } from "../../lib/grabJob";
+import { watchRate } from "../../lib/watchJob";
+import { scenesOf } from "../../lib/sceneJob";
+import { seekOf } from "../../lib/vidFrames";
+import { countOf, DEFAULT_SPAN_MS, rangeAround, rangeOf, sceneRange, type Range } from "./grabCalc";
+
+/** ภาพเล็กกว้างเท่าช่องขนาดใหญ่สุดของตาราง (300 จุด) คูณความละเอียดจอราว 1.6 เท่า บีบ JPEG 50% ฝั่ง Rust (28.27.5) */
+export const THUMB_W = 480;
+let run = 0;
+
+/** อัตราส่วนภาพที่แสดง */
+export const aspectOf = (t: VidTable) => { const m = /^(\d+):(\d+)$/.exec(t.dar); const v = m ? Number(m[1]) / Number(m[2]) : 0; return v > 0.2 && v < 5 ? v : t.w / Math.max(1, t.h) || 16 / 9; };
+
+async function loadTable(movie: string): Promise<VidTable | null> {
+  const g = getGrab();
+  if (g.movie === movie && g.table) return g.table;
+  setGrab({ load: "busy", err: "", table: null });
+  try {
+    const t = await vidApi.table(movie);
+    if (getGrab().movie !== movie) return null;
+    setGrab({ table: t, load: "ok" });
+    return t;
+  } catch (e) {
+    if (getGrab().movie === movie) setGrab({ load: "err", err: String(e) });
+    return null;
+  }
+}
+
+/** แตกภาพเล็กของช่วง r · ภาพขึ้นทีละภาพตามที่แตกเสร็จ · ช่วงใหม่แทนที่ช่วงเดิม */
+export async function extract(r: Range) {
+  const g = getGrab(), t = g.table;
+  if (!g.movie || !t) return;
+  const my = ++run;
+  void grabApi.thumbsStop().catch(() => {});
+  dropThumbs();
+  setGrab({ range: r, thumbBusy: true, thumbErr: "", sel: [], view: null, ask: null, tab: "grid" });
+  const a = aspectOf(t), w = THUMB_W, h = Math.max(2, Math.round(w / a / 2) * 2);
+  let i = 0;
+  try {
+    await grabApi.thumbs(g.movie, seekOf(t, r.a), countOf(r), w, h, (b) => {
+      if (run !== my) return;
+      const url = URL.createObjectURL(new Blob([b], { type: "image/jpeg" }));
+      setGrab({ thumbs: { ...getGrab().thumbs, [r.a + i]: url } });
+      i++;
+    });
+    if (run === my) setGrab({ thumbBusy: false });
+  } catch (e) {
+    if (run === my) setGrab({ thumbBusy: false, thumbErr: String(e) });
+  }
+}
+
+/** รับคำขอจากหน้าดูหนังหรือชั้นวาง */
+async function handle(req: GrabReq) {
+  const same = getGrab().movie === req.movie;
+  if (!same) { void grabApi.thumbsStop().catch(() => {}); dropThumbs(); setGrab({ movie: req.movie, id: req.id, table: null, range: null, sel: [], view: null, ask: null, subTrack: null }); }
+  else setGrab({ id: req.id ?? getGrab().id });
+  const t = await loadTable(req.movie);
+  if (!t || getGrab().movie !== req.movie) return;
+  const fr = watchRate(t)!, count = t.times.length;
+  if (req.view != null) {
+    const n = Math.max(0, Math.min(count - 1, req.view));
+    void extract(rangeAround(fr, count, fr.timeAt(n))).then(() => {});
+    setGrab({ view: n, tab: "grid" });
+    return;
+  }
+  if (req.range && !req.ask) { void extract(req.range); return; }
+  if (req.scene != null) {
+    const s = sceneRange(fr, count, scenesOf(t).list, req.scene);
+    setGrab({ ask: { range: s.r, cut: s.cut, full: s.full }, view: null });
+    return;
+  }
+  const r = req.range ?? (req.aroundMs != null ? rangeAround(fr, count, req.aroundMs) : rangeOf(fr, count, 0, DEFAULT_SPAN_MS));
+  setGrab({ ask: { range: r, cut: false }, view: null });
+}
+
+export function useGrab() {
+  const g = useGrabSt();
+  const ver = useGrabReqVer();
+  useEffect(() => { const r = takeGrab(); if (r) void handle(r); }, [ver]);
+  const fr = useMemo(() => watchRate(g.table), [g.table]);
+  const count = g.table?.times.length ?? 0;
+  /** เปิดไฟล์ใหม่จากหน้านี้เอง (ลากไฟล์ เลือกไฟล์ หรือเรื่องบนชั้นวาง) ขึ้นหน้าต่างเลือกเวลา */
+  const openMovie = (movie: string, id: string | null) => void handle({ movie, id, range: null, ask: true });
+  return { g, fr, count, openMovie };
+}
+export type GrabCtx = ReturnType<typeof useGrab>;

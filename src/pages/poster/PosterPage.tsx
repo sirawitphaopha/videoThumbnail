@@ -16,7 +16,8 @@ import PosterDialogs from "./PosterDialogs";
 
 
 /** ปุ่มรวมเข้าไฟล์ของปกจับคู่ · รูปกับค่าครอปที่ทำไว้แล้ว ไม่ต้องครอปซ้ำ · เปิดหน้าครอปแก้ต่อได้จากการ์ดรูป */
-export type PosterStart = { path: string; geo: Geometry };
+/** geo ค่าครอปที่ทำไว้แล้ว · ไม่มี = เปิดรูปแล้วให้ครอปเอง (เฟรมที่ส่งมาเป็นปกจากหน้าเฟรม BUGS ข้อ 170 · ROADMAP 28.19) */
+export type PosterStart = { path: string; geo?: Geometry | null };
 
 export default function PosterPage(p: PoProps) {
   const c0 = usePosterBase(p);

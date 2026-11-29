@@ -62,7 +62,7 @@ function Frame() {
             shelfCount={movies.length} checkCount={checkCount} linkCount={linkWaiting}
             foot={settings.folders.length ? { folders: settings.folders.length, totalSize: fmtSize(totalSize) } : null} />
           <main className="main">
-            {page === "shelf" && <ShelfPage onPage={setPage} onPoster={() => setPage("poster")} onMerge={() => setPage("poster")} onInfo={() => {}} onCheck={() => setPage("check")} onGraph={() => setPage("graph")} onBitrate={(p) => { setBrPath(p); setPage("bitrate"); }} onAv={() => setPage("av")} sel={shelfSel} setSel={setShelfSel} />}
+            {page === "shelf" && <ShelfPage onWatch={() => {}} onGrab={() => {}} onPage={setPage} onPoster={() => setPage("poster")} onMerge={() => setPage("poster")} onInfo={() => {}} onCheck={() => setPage("check")} onGraph={() => setPage("graph")} onBitrate={(p) => { setBrPath(p); setPage("bitrate"); }} onAv={() => setPage("av")} sel={shelfSel} setSel={setShelfSel} />}
             {page === "poster" && <PosterPage initialPath={null} initialImage={null} onPage={setPage} onConsumed={() => {}} />}
             {page === "link" && <LinkPage />}
             {page === "av" && <AvPage initialPath={null} onConsumed={() => {}} onPage={setPage} onGraph={() => setPage("graph")} />}

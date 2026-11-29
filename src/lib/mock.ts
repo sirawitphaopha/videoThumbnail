@@ -35,6 +35,7 @@ const defaults: Settings = {
   linkBoardMovies: "list",
   hashSaveAsk: true,
   subPlayer: "mpv",
+  frameImg: { format: "png", quality: 92, dirMode: "beside", dir: "" },
 };
 
 let settings: Settings = { ...defaults };

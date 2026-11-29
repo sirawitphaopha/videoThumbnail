@@ -38,7 +38,7 @@ let starMemo: StarFilter = "all";
 const driveLater = new Set<string>();
 
 /** sel เก็บที่ตัวโปรแกรม (App) ไม่ใช่ในหน้านี้ · ไปหน้าข้อมูลไฟล์หรือใส่โปสเตอร์แล้วกลับมา ต้องยังเลือกเรื่องเดิมอยู่ */
-export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, onGraph, onBitrate, onAv, sel, setSel }: { onPage: (p: Page) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: (id: string) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; sel: string | null; setSel: (id: string | null) => void }) {
+export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, onGraph, onBitrate, onAv, onWatch, onGrab, sel, setSel }: { onWatch: (path: string, id: string) => void; onGrab: (path: string, id: string) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: (id: string) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; sel: string | null; setSel: (id: string | null) => void }) {
   const { settings, update } = useSettings();
   const { movies, folders, scanning, progress, scan } = useLibrary();
   const toast = useToast();
@@ -57,7 +57,7 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
     if (String(e).includes("หาโปรแกรมเล่นหนัง")) onPage("settings");
   });
   const reveal = (m: Movie) => api.revealMovie(m.path).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
-  const mm = useMovieMenu({ movies, scanning, selId: sel, setSel, onPage, onPoster, onInfo, onCheck, onGraph, onBitrate, onAv, play, reveal });
+  const mm = useMovieMenu({ movies, scanning, selId: sel, setSel, onPage, onPoster, onInfo, onCheck, onGraph, onBitrate, onAv, play, reveal, onWatch: (m) => onWatch(m.path, m.id), onGrab: (m) => onGrab(m.path, m.id) });
   useEffect(() => { wrapRef.current?.scrollTo({ top: 0 }); }, [view]);
 
   const orient = settings?.coverOrient ?? "tall";
@@ -108,7 +108,7 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
             <span>{pathText}</span>
           </div>
-          {movies.length > 0 && <div className="tbstar" data-star-filter><Dropdown label="กรองคะแนนดาว" value={star} options={STAR_FILTERS} onChange={setStar} stretch /></div>}
+          {movies.length > 0 && <div className="tbstar" data-star-filter><Dropdown label="กรองคะแนนดาวและหัวใจ" value={star} options={STAR_FILTERS} onChange={setStar} stretch /></div>}
         </div>
         <SearchBox value={query} onChange={setQuery} placeholder="ค้นหาชื่อหนัง" label="ค้นหาชื่อหนัง" swapLabel={found.swapped ? found.used : ""} width="100%" />
         <Dropdown label="เรียง" value={sort} options={SORTS} onChange={(v) => update({ sort: v })} display={(o) => `เรียงตาม${o?.label ?? ""}`} />
@@ -207,7 +207,7 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
         {selected && (
           <Detail key={selected.id} m={selected} showFrames={settings?.showFrames ?? false} scanning={scanning} reminder={reminder} onPage={onPage} onCheck={onCheck} onGraph={onGraph} onBitrate={onBitrate} onAv={onAv} onPoster={onPoster} onMerge={onMerge} onInfo={() => onInfo(selected.id)} onClose={() => setSel(null)}
             renameAsk={mm.renameFor === selected.id} onRenameAsked={mm.renameDone} unlinkAsk={mm.unlinkFor === selected.id} onUnlinkAsked={mm.unlinkDone}
-            onPlay={() => play(selected)} onReveal={() => reveal(selected)} />
+            onPlay={() => play(selected)} onWatch={() => onWatch(selected.path, selected.id)} onGrab={() => onGrab(selected.path, selected.id)} onReveal={() => reveal(selected)} />
         )}
       </div>
       {mm.node}

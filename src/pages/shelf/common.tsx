@@ -2,7 +2,7 @@
    แยกจาก ShelfPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 4.3) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    ค่าที่จำระหว่างเปลี่ยนหน้า filterMemo starMemo driveLater อยู่ ShelfPage.tsx เพราะหน้าชั้นวางกำหนดค่าใหม่ */
 import { Phrases, chText } from "../../components/ui";
-import { IcLink } from "../../components/icons";
+import { IcLink, IcLike } from "../../components/icons";
 import { type Movie } from "../../lib/api";
 import { highlightParts } from "../../lib/thaiSearch";
 import { kindOf, KIND_ORDER } from "../../lib/status";
@@ -24,11 +24,15 @@ export type CoverFilter = "all" | "file" | "linked" | "none";
 /** นับตามปกที่กำลังแสดง เรื่องหนึ่งอยู่หมวดเดียว ยอดสามหมวดรวมกันเท่าทั้งหมด */
 export const coverFrom = (m: Movie): Exclude<CoverFilter, "all"> => (m.shownLink ? "linked" : m.thumb ? "file" : "none");
 /** ตัวกรองคะแนนดาว · จำไว้ระหว่างเปลี่ยนหน้าแบบเดียวกับตัวกรองปก */
-export type StarFilter = "all" | "5" | "4" | "3" | "2" | "1" | "none";
+export type StarFilter = "all" | "5" | "4" | "3" | "2" | "1" | "none" | "likes";
 export const STAR_FILTERS: { value: StarFilter; label: string }[] = [
   { value: "all", label: "ทุกดาว" }, { value: "5", label: "5 ดาว" }, { value: "4", label: "4 ดาวขึ้นไป" }, { value: "3", label: "3 ดาวขึ้นไป" }, { value: "2", label: "2 ดาวขึ้นไป" }, { value: "1", label: "1 ดาวขึ้นไป" }, { value: "none", label: "ยังไม่ให้ดาว" },
+  // เรื่องที่กดหัวใจเฟรมไว้ (BUGS ข้อ 170 · ROADMAP 28.20)
+  { value: "likes", label: "มีเฟรมที่ชอบ" },
 ];
-export const passStars = (m: Movie, f: StarFilter) => (f === "all" ? true : f === "none" ? !m.rating : (m.rating ?? 0) >= Number(f));
+export const passStars = (m: Movie, f: StarFilter) => (f === "all" ? true : f === "likes" ? (m.likes?.length ?? 0) > 0 : f === "none" ? !m.rating : (m.rating ?? 0) >= Number(f));
+/** หัวใจพร้อมจำนวนเฟรมที่ชอบ (BUGS ข้อ 170 · ROADMAP 28.24.10) · ไม่มีหัวใจไม่แสดง */
+export const LikeMark = ({ m }: { m: Movie }) => (m.likes?.length ? <span className="likeb" title={`กดหัวใจไว้ ${m.likes.length} เฟรม`} data-likeb={m.likes.length}><IcLike size={12} fill stroke="#c2304f" /><b>{m.likes.length}</b></span> : null);
 export const LinkMark = () => <span className="linkb" title="ปกจับคู่ไว้ ไม่ได้อยู่ในไฟล์" data-linkb><IcLink size={13} stroke="#b0355f" /></span>;
 
 export function sortMovies(list: Movie[], key: string, reminder: number): Movie[] {

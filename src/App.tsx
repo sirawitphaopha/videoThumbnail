@@ -25,6 +25,10 @@ import SubtitlePage from "./pages/subtitle/SubtitlePage";
 import FirstRun from "./pages/firstrun/FirstRun";
 import CheckPage, { type CheckReq } from "./pages/check/CheckPage";
 import GraphPage, { GraphBoundary, type GraphReq } from "./pages/graph/GraphPage";
+import WatchPage from "./pages/watch/WatchPage";
+import FrameGrabPage from "./pages/framegrab/FrameGrabPage";
+import { requestGrab, type GrabReq } from "./lib/grabJob";
+import { watchOpen } from "./lib/watchJob";
 import { CheckHost } from "./lib/check";
 import { applyTone } from "./lib/tones";
 import { requestSettingsSec } from "./lib/drives";
@@ -68,6 +72,9 @@ function Frame() {
   const openGraph = (r: GraphReq) => { setGraphReq(r); setPage("graph"); };
   /** ไปหน้าไหนก็ได้ ไปชั้นวางแล้วปิดหน้าข้อมูลไฟล์ที่ค้างอยู่ ทุกปุ่มไปชั้นวางจากหน้าอื่นใช้ตัวนี้ (AUDIT ข้อ 139 · เดิมล้างเฉพาะตอนกดเมนูซ้าย) */
   const goPage = (p: Page) => { setPage(p); if (p === "shelf") setInfoId(null); };
+  /** หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170) · แตกเฟรมจากหน้าไหนก็ได้ ส่งคำขอแล้วไปหน้าเฟรม · ดูหนังตรงเวลา ไปหน้าดูหนัง */
+  const openGrab = (r: GrabReq) => { requestGrab(r); setPage("framegrab"); };
+  const openWatch = (path: string, id: string | null, ms = 0) => { watchOpen(path, id, ms); setPage("watch"); };
   /** มาจากปุ่มบิตเรตวิดีโอในแผงขวาของชั้นวาง · หน้าบิตเรตเปิดไฟล์นี้ให้เลย */
   const [bitratePath, setBitratePath] = useState<string | null>(null);
   /** แทร็กที่ส่งมาด้วย (หน้ากราฟเสียงส่งแทร็กเสียงที่ดูอยู่) · ไม่ส่ง หน้าบิตเรตถามเองถ้ามีหลายแทร็ก */
@@ -123,7 +130,9 @@ function Frame() {
             {parts ? <DevParts /> : (
               <>
                 {slot("shelf", infoMovie ? <FileInfoPage m={infoMovie} onBack={() => setInfoId(null)} onAv={(path) => { setInfoId(null); setAvPath(path); setPage("av"); }} />
-                  : <ShelfPage onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} sel={shelfSel} setSel={setShelfSel} />)}
+                  : <ShelfPage onWatch={(path, id) => openWatch(path, id)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} sel={shelfSel} setSel={setShelfSel} />)}
+                {slot("watch", <WatchPage onGrab={openGrab} />)}
+                {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage({ path: image }); setPage("poster"); }} />)}
                 {slot("poster", <PosterPage initialPath={posterPath} initialImage={posterImage} onPage={goPage} onConsumed={() => { setPosterPath(null); setPosterImage(null); }} />)}
                 {slot("link", <LinkPage />)}
                 {slot("av", <AvPage initialPath={avPath} onConsumed={() => setAvPath(null)} onPage={goPage} onGraph={(path, track) => openGraph({ path, track })} />)}

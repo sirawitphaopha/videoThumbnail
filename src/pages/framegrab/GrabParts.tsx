@@ -1,0 +1,78 @@
+/* ส่วนของหน้าเฟรม แถบบน กับเมนูคลิกขวา (BUGS ข้อ 170 ขั้น 4 5 6) */
+import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
+import Dropdown from "../../components/Dropdown";
+import InfoTip from "../../components/InfoTip";
+import { Seg } from "../../components/ui";
+import { IbSave, IcCopy, IcFolder, IcFrames, IcLike, IcPoster, IcWatch, IbEye } from "../../components/icons";
+import { setDiv, setGrab, setSize, type GrabSize, type GrabTab } from "../../lib/grabJob";
+import type { Framerate } from "../../lib/vidFrames";
+import { clock, countOf, DIVS, shownFrames, spanMs, type Div } from "./grabCalc";
+import type { GrabCtx } from "./useGrab";
+import type { GrabActs } from "./useGrabActs";
+
+const DIV_TIP = { w: "เลือกว่าจะให้ตารางแสดงทุกเฟรม หรือแสดงทุก 2 4 8 เฟรม เพื่อให้ตารางไม่แน่นเกินไป ตัวเลขจำนวนภาพคิดจากเฟรมเรตจริงของหนังเรื่องนี้\nภาพขยายยังกดลูกศรเดินได้ทีละเฟรมจริงเสมอ" };
+
+export function GrabTop({ pg, acts, likes, onAsk }: { pg: GrabCtx; acts: GrabActs; likes: number; onAsk: () => void }) {
+  const { g, fr } = pg;
+  if (!g.movie) return null;
+  const name = g.movie.split(/[\\/]/).pop() ?? g.movie;
+  const r = g.range;
+  const fps = fr ? Math.round(fr.value * 1000) / 1000 : 0;
+  const divOpts = DIVS.map((d) => ({ value: String(d), label: d === 1 ? "ทุกเฟรม" : `หาร ${d}`, note: r ? `${shownFrames(r, d as Div).length.toLocaleString("en-US")} ภาพ` : fps ? `${Math.round(fps / d)} ต่อวินาที` : undefined }));
+  const tabs: { value: GrabTab; label: string }[] = [{ value: "grid", label: "ตารางเฟรม" }, { value: "likes", label: likes ? `เฟรมที่ชอบ ${likes}` : "เฟรมที่ชอบ" }, { value: "scenes", label: "ฉากทั้งเรื่อง" }];
+  return (
+    <div className="gtop" data-gtop>
+      <div className="gtop-row">
+        <div className="gname" title={g.movie}><IcFrames size={18} /><b>{name.replace(/\.[^.]+$/, "")}</b><span className="ext">{name.match(/\.[^.]+$/)?.[0] ?? ""}</span></div>
+        {r && fr && <span className="small grange" data-grange>{clock(fr.timeAt(r.a))} ถึง {clock(fr.timeAt(r.b + 1))} ยาว {(spanMs(fr, r) / 1000).toFixed(1)} วินาที {countOf(r).toLocaleString("en-US")} เฟรม</span>}
+        <span className="gspace" />
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onAsk} aria-disabled={!g.table} title={g.table ? "เลือกช่วงเวลาใหม่ ช่วงเดิมถูกแทนที่" : "กำลังอ่านเวลาของเฟรม"} data-gask>{r ? "เปลี่ยนช่วง" : "เลือกช่วงเวลา"}</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => r && fr && acts.watch(r.a)} aria-disabled={!r} title="ดูหนังที่จุดเริ่มของช่วงนี้ในหน้าดูหนัง" data-gwatch><IcWatch size={15} />ดูหนังตรงนี้</button>
+      </div>
+      <div className="gtop-row">
+        <Seg small label="แท็บของหน้าเฟรม" value={g.tab} onChange={(v) => setGrab({ tab: v as GrabTab, view: null })} options={tabs} />
+        {g.tab === "grid" && <>
+          <span className="gdiv"><Dropdown label="เฟรมที่แสดง" value={String(g.div)} options={divOpts} onChange={(v) => setDiv(Number(v) as Div)} /><InfoTip title="เฟรมที่แสดงในตาราง" tip={DIV_TIP} /></span>
+          <Seg small label="ขนาดภาพเล็ก" value={g.size} onChange={(v) => setSize(v as GrabSize)} options={[{ value: "s", label: "เล็ก" }, { value: "m", label: "กลาง" }, { value: "l", label: "ใหญ่" }]} />
+          {g.thumbBusy && <span className="small" data-gthumbbusy>กำลังแตกเฟรม {Object.keys(g.thumbs).length.toLocaleString("en-US")} จาก {r ? countOf(r).toLocaleString("en-US") : 0}</span>}
+        </>}
+        <span className="gspace" />
+        {g.tab === "grid" && g.sel.length > 0 && <>
+          <span className="small" data-gselcount>เลือก {g.sel.length.toLocaleString("en-US")} ภาพ</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={acts.clearSel} data-gselclear>เลิกเลือก</button>
+          <button type="button" className="btn btn-main btn-sm" onClick={() => void acts.save(g.sel)} data-gselsave><IbSave size={15} />บันทึก {g.sel.length.toLocaleString("en-US")} ภาพ ({acts.fmt})</button>
+        </>}
+      </div>
+    </div>
+  );
+}
+
+/** เมนูคลิกขวาบนภาพเดียว (ตาราง ภาพขยาย แท็บเฟรมที่ชอบ) · grabFrame หรือ likes */
+export function FrameMenu(p: { menu: "grabFrame" | "likes"; x: number; y: number; n: number; fr: Framerate; acts: GrabActs; viewing: boolean; withSub: boolean; onOpen: () => void; onClose: () => void }) {
+  const { acts, n } = p;
+  const go = (f: () => void) => () => { p.onClose(); f(); };
+  const liked = acts.likedSet.has(n);
+  const groups: CtxItem[][] = [
+    [{ id: "open", label: "ขยายดู", icon: <IbEye size={15} />, why: p.viewing ? "ขยายอยู่แล้ว" : null, run: go(p.onOpen) }],
+    [{ id: "save", label: acts.savedSet.has(n) ? "บันทึกแล้ว" : `บันทึก ${acts.fmt}`, icon: <IbSave size={15} />, run: go(() => void acts.save([n], p.withSub)) },
+      ...(p.menu === "grabFrame" ? [{ id: "copy", label: "คัดลอกภาพ", icon: <IcCopy size={15} />, run: go(() => void acts.copy(n, p.withSub)) },
+        { id: "cover", label: "ส่งไปเป็นปก", icon: <IcPoster size={15} />, why: acts.coverWhy(n), run: go(() => acts.cover(n)) }] : []),
+      p.menu === "likes" ? { id: "unlike", label: "เลิกหัวใจ", icon: <IcLike size={15} />, why: liked ? acts.likeWhy : "เฟรมนี้ไม่ได้กดหัวใจ", run: go(() => acts.like([n], false)) }
+        : { id: "like", label: liked ? "เลิกหัวใจ" : "กดหัวใจ", icon: <IcLike size={15} fill={liked} />, why: acts.likeWhy, run: go(() => acts.toggleLike(n)) }],
+    [{ id: "watch", label: "ดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, run: go(() => acts.watch(n)) }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ", icon: <IcFolder size={15} />, run: go(() => void acts.reveal()) }],
+  ];
+  return <CtxMenu menu={p.menu} title={`เฟรม ${n.toLocaleString("en-US")} เวลา ${clock(p.fr.timeAt(n))}`} x={p.x} y={p.y} groups={groups} onClose={p.onClose} attrs={{ "data-gmenu": p.menu }} />;
+}
+
+/** เมนูคลิกขวาตอนเลือกหลายภาพ บันทึกได้ คัดลอกไม่ได้ (28.24.6) */
+export function MultiMenu(p: { x: number; y: number; ns: number[]; acts: GrabActs; onClose: () => void }) {
+  const go = (f: () => void) => () => { p.onClose(); f(); };
+  const groups: CtxItem[][] = [
+    [{ id: "save", label: `บันทึกทุกภาพที่เลือก ${p.ns.length} ภาพ`, icon: <IbSave size={15} />, run: go(() => void p.acts.save(p.ns)) },
+      { id: "copy", label: "คัดลอกภาพ", icon: <IcCopy size={15} />, why: "คัดลอกได้ทีละภาพ เลือกภาพเดียวแล้วคลิกขวาอีกครั้ง", run: () => {} }],
+    [{ id: "like", label: "กดหัวใจทุกภาพที่เลือก", icon: <IcLike size={15} fill />, why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, true)) },
+      { id: "unlike", label: "เลิกหัวใจทุกภาพที่เลือก", icon: <IcLike size={15} />, why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, false)) }],
+    [{ id: "clear", label: "เลิกเลือก", run: go(p.acts.clearSel) }],
+  ];
+  return <CtxMenu menu="grabMulti" title={`เลือก ${p.ns.length} ภาพ`} x={p.x} y={p.y} groups={groups} onClose={p.onClose} attrs={{ "data-gmenu": "grabMulti" }} />;
+}

@@ -17,12 +17,13 @@ import { fmtDateTime, fmtDuration, fmtSize } from "../../lib/format";
 import { kindOf } from "../../lib/status";
 import HoverBig from "../../components/HoverBig";
 import { usePageActive } from "../../lib/pageActive";
+import { FramesCard, PlayButtons } from "./DetailFrames";
 import { IcSearch, IbTrash, IbNext, IcCheck, IbPencil, IcMix, IbPlay, IcPoster, IbCrop } from "../../components/icons";
 import { Hl, baseName, tracks } from "./common";
 import { Stars } from "./ShelfGrid";
 
 /* ---------- แผงรายละเอียด (ต้นแบบบรรทัด 388–426) ---------- */
-export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onReveal: () => void; onClose: () => void }) {
+export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: () => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
   const { m } = p;
   const src = thumbUrl(m.thumb);
   const [imgOk, setImgOk] = useState(true);
@@ -85,13 +86,11 @@ export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () =>
       {/* ปกเสียไม่ใช่อ่านไฟล์ไม่ได้ การ์ดสภาพไฟล์ยังอยู่ บอกสั้น ๆ ต่อใต้ (AUDIT ข้อ 47) · ข้อความจากเครื่องมืออยู่ใน title */}
       {m.coverError && !m.missing && !m.error && <div className="stat warn" data-cover-error title={m.coverError}><CardIcon kind="warn" /><div><b>ทำภาพปกไม่ได้</b><Phr>{"รูปปกที่แนบในไฟล์อาจเสีย\nส่วนภาพ เสียง และซับอ่านได้ครบ"}</Phr></div></div>}
       {(m.pairs?.length ?? 0) > 0 && <PairCard m={m} onEdit={() => p.onAv(m.path)} />}
+      <FramesCard m={m} onGrabPage={() => p.onPage("framegrab")} />
       {(m.linked?.length ?? 0) > 0 && <LinkCard m={m} onPage={p.onPage} onMerge={p.onMerge} removeAsk={p.unlinkAsk} onRemoveAsked={p.onUnlinkAsked} />}
       <div className="actions">
-        {m.missing ? (
-          <button type="button" className="btn btn-wait" aria-disabled="true" title="หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" onClick={p.onPlay}><PlayIcon />เปิดเล่น</button>
-        ) : (
-          <button type="button" className="btn btn-main" onClick={p.onPlay}><PlayIcon />เปิดเล่น</button>
-        )}
+        {/* ปุ่มเล่นในแผงรายละเอียด เลือกได้ว่าดูในโปรแกรมหรือโปรแกรมข้างนอก ไม่ใช้ดับเบิลคลิก (BUGS ข้อ 170 · ROADMAP 28.27.3) */}
+        <PlayButtons m={m} onWatch={p.onWatch} onGrab={p.onGrab} onPlay={p.onPlay} />
         <button type="button" className={"btn " + (renameBlock ? "btn-wait" : "btn-ghost")} aria-disabled={!!renameBlock || undefined}
           title={renameBlock ? "เปลี่ยนชื่อไม่ได้ " + renameBlock : undefined} onClick={startRename}><IbPencil size={15} />เปลี่ยนชื่อ</button>
         <button type="button" className={"btn " + (m.missing ? "btn-wait" : "btn-ghost")} aria-disabled={m.missing || undefined}
@@ -330,4 +329,3 @@ function StatusCard({ m, reminder, onCheck, onPoster }: { m: Movie; reminder: nu
     </div></div>
   );
 }
-const PlayIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>;

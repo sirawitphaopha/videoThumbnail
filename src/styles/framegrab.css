@@ -1,0 +1,67 @@
+/* หน้าเฟรม (BUGS ข้อ 170) · ทุกกฎอยู่ใต้ [data-grab] ไม่ชนชื่อคลาสของหน้าอื่น · แท็บเฟรมที่ชอบในแผงขวาของชั้นวางใช้ .glikes ใต้ [data-glikes-host] */
+[data-grab].gp { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; padding: 12px 18px 14px; }
+[data-grab].gstart { overflow: auto; }
+[data-grab] .gtop { display: flex; flex-direction: column; gap: 8px; flex: none; }
+[data-grab] .gtop-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: nowrap; }
+[data-grab] .gname { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 15px; }
+[data-grab] .gname b { overflow: hidden; text-overflow: clip; }
+[data-grab] .gname .ext { color: var(--txt3); }
+[data-grab] .grange { white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-grab] .gspace { flex: 1; }
+[data-grab] .gdiv { display: inline-flex; align-items: center; gap: 4px; }
+[data-grab] .btn.on { background-color: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+[data-grab] .gbody { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+[data-grab] .gnote { padding: 6px 2px; }
+[data-grab] .bad, [data-glikes-host] .bad { color: var(--bad-ink); }
+
+/* ตารางภาพเล็ก (ใช้ร่วมกับแท็บเฟรมที่ชอบและแท็บฉาก) */
+[data-grab] .ggrid, [data-glikes-host] .ggrid { position: relative; display: grid; gap: 8px; align-content: start; overflow: auto; flex: 1; min-height: 0; padding: 2px 2px 8px; user-select: none; }
+.gcell { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 9px; border: 1.5px solid transparent; background: var(--win); cursor: pointer; text-align: left; min-width: 0; }
+.gcell:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.gcell.on { border-color: var(--accent); background: var(--accent-soft); }
+.gimg { display: block; width: 100%; border-radius: 6px; overflow: hidden; background: #111; }
+.gimg img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gwait { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #1b1b1f, #26262c, #1b1b1f); background-size: 200% 100%; animation: gwait 1.2s linear infinite; }
+@keyframes gwait { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.gcap { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--txt3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.gcap b { color: var(--txt2); font-weight: 600; }
+.gmark { position: absolute; top: 8px; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.gmark.like { left: 8px; background: color-mix(in srgb, crimson 85%, white); }
+.gmark.saved { left: 34px; background: color-mix(in srgb, seagreen 85%, white); }
+.gmark.lost { left: 34px; width: auto; padding: 0 7px; border-radius: 11px; font-size: 11px; color: #fff; background: color-mix(in srgb, darkorange 85%, black); }
+.gsel { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent); }
+.gband { position: absolute; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); pointer-events: none; z-index: 3; }
+
+/* ภาพขยาย */
+[data-grab] .gview { outline: none; position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; gap: 8px; background: var(--win); }
+[data-grab] .gvtop { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: nowrap; min-width: 0; }
+[data-grab] .gvicon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+[data-grab] .gvwhere { font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--txt2); }
+[data-grab] .gvsize { white-space: nowrap; }
+[data-grab] .gvspace { flex: 1; }
+[data-grab] .gvstage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #0b0b0d; border-radius: 10px; overflow: hidden; }
+[data-grab] .gvbox { position: relative; flex: none; }
+[data-grab] .gvimg, [data-grab] .gvsub { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+[data-grab] .gvimg.blur { filter: blur(3px); transform: scale(1.01); }
+[data-grab] .gvsub { pointer-events: none; }
+[data-grab] .gvring { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; }
+[data-grab] .gvring svg { position: absolute; inset: 0; }
+[data-grab] .gvring b { position: relative; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+[data-grab] .gvspin { transform-origin: 27px 27px; animation: gvspin 1s linear infinite; }
+@keyframes gvspin { to { transform: rotate(360deg); } }
+[data-grab] .gvwarn { position: absolute; bottom: 10px; left: 50%; translate: -50% 0; background: rgba(0,0,0,.7); color: #fff; padding: 4px 10px; border-radius: 6px; }
+
+/* แท็บเฟรมที่ชอบกับแท็บฉาก */
+.glikes, .gscenes { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.glikes-head { display: flex; align-items: center; gap: 8px; flex: none; }
+.glikes-head .small { white-space: nowrap; }
+.glikes-empty { padding: 10px 2px; }
+.glikes.compact .ggrid { max-height: 360px; }
+
+/* หน้าต่างเลือกเวลา */
+[data-rangedlg].grd { display: flex; flex-direction: column; gap: 12px; padding-top: 22px; }
+.grd-row { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px; align-items: end; }
+.grd-f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--txt2); }
+.grd-f .inp { height: 36px; font-variant-numeric: tabular-nums; }
+.grd-len input { width: 100%; accent-color: var(--accent); }
+.grd-warn { font-size: 13px; color: var(--warn-ink); background: var(--warn-soft); border-radius: 8px; padding: 8px 10px; }

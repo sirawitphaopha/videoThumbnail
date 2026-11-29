@@ -5,9 +5,9 @@ import { useState } from "react";
 import { version } from "../../package.json";
 /** เลขรุ่นบนจอ · ไฟล์ตั้งค่าของ npm cargo tauri บังคับเลขสามหลัก รุ่นย่อยจึงเก็บเป็น 0.10.1-1 แล้วแสดงเป็น 0.10.1.1 ตามที่พี่กันเรียก (BUGS ข้อ 153 · 22 พ.ย. 2569) */
 const shownVersion = version.replace("-", ".");
-import { IcBitrate, IcBrand, IcCheck, IcCollapse, IcGraph, IcInfo, IcLink, IcMix, IcSubtitle, IcPoster, IcSettings, IcShelf } from "./icons";
+import { IcFrames, IcWatch, IcBitrate, IcBrand, IcCheck, IcCollapse, IcGraph, IcInfo, IcLink, IcMix, IcSubtitle, IcPoster, IcSettings, IcShelf } from "./icons";
 
-export type Page = "shelf" | "poster" | "link" | "av" | "subtitle" | "check" | "graph" | "bitrate" | "mediainfo" | "settings";
+export type Page = "shelf" | "watch" | "framegrab" | "poster" | "link" | "av" | "subtitle" | "check" | "graph" | "bitrate" | "mediainfo" | "settings";
 
 /** en คำอังกฤษคำเดียวใต้ไอคอนตอนเมนูพับ (BUGS ข้อ 116 พี่กันสั่ง "เพิ่มคำภาษษอังกิดตัวเล็กๆ ใต้ icon ที เเค่ 1 คำ") */
 type Item = { id: Page; label: string; en: string; icon: React.ReactNode; count?: number; tip?: string };
@@ -30,6 +30,9 @@ export default function Sidebar({ page, onPage, collapsed, onToggle, shelfCount,
 
   const items: Item[] = [
     { id: "shelf", label: "ชั้นวางหนัง", en: "Shelf", icon: <IcShelf />, count: shelfCount },
+    // หน้าดูหนังกับหน้าเฟรม ต่อจากชั้นวาง (BUGS ข้อ 170 · พี่กันเคาะ "1.1 สร้างเมนูใหม่ แต่ แตกเฟรมดูแปลกๆ ตั้งว่าเฟรมเฉยๆก็ได้" "22.1")
+    { id: "watch", label: "ดูหนัง", en: "Watch", icon: <IcWatch /> },
+    { id: "framegrab", label: "เฟรม", en: "Frames", icon: <IcFrames /> },
     { id: "poster", label: "ใส่โปสเตอร์", en: "Poster", icon: <IcPoster /> },
     // หน้าจับคู่ปก ต่อจากใส่โปสเตอร์ (พี่กันเคาะ *"แยกหน้า"* · มอคอัป docs/mockups/poster-link.html)
     {

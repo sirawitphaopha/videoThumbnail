@@ -16,6 +16,7 @@ import SetThanks from "./SetThanks";
 import SetLines from "./lines/SetLines";
 import SetKeys from "./keys/SetKeys";
 import SetPlayback from "./SetPlayback";
+import SetFrames from "./SetFrames";
 import SetCtxMenus from "./SetCtxMenus";
 
 export default function SettingsPage() {
@@ -34,6 +35,7 @@ export default function SettingsPage() {
       <SetCardsShelf pg={pg} />
       <SetCardsMedia pg={pg} />
       <SetPlayback pg={pg} />
+      <SetFrames pg={pg} />
       <SetThanks pg={pg} />
       <SetKeys pg={pg} />
       <SetCtxMenus pg={pg} />

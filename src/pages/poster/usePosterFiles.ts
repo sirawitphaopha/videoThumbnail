@@ -87,9 +87,9 @@ export function usePosterFiles(c: Po0) {
     try {
       const format = (settings?.posterFormat ?? "jpg") as "jpg" | "png", quality = settings?.jpgQuality ?? 90;
       const info = await posterApi.open(img.path);
-      const render = await posterApi.render(img.geo, format, quality, { choose: true });
+      const render = await posterApi.render(img.geo!, format, quality, { choose: true });
       setPoster(info);
-      setChoice({ geo: img.geo, format, quality, render });
+      setChoice({ geo: img.geo!, format, quality, render });
       setUserCrop(false);
       setCropOpen(false);
     } catch (e) {
@@ -111,7 +111,7 @@ export function usePosterFiles(c: Po0) {
     // รูปของเรื่องก่อนค้างอยู่ กดเริ่มแล้วรูปผิดเรื่องถูกแนบ (เจอตอนรันตัวตรวจ 11 พ.ย. 2569)
     setPoster(null); setChoice(null); setPosterErr(null); setUserCrop(false); setCropOpen(false); setOnce({});
     loadMovie(p.initialPath);
-    if (p.initialImage) void loadChosen(p.initialImage);
+    if (p.initialImage) void (p.initialImage.geo ? loadChosen(p.initialImage) : loadPoster(p.initialImage.path));
     p.onConsumed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.initialPath, loadMovie, p]);

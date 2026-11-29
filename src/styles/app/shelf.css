@@ -239,3 +239,7 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 .ctxset + .ctxset { margin-top: 12px; }
 .ctxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; padding: 4px 0 6px; }
 .ctxchk { border: 0; background: none; padding: 4px 0; font: inherit; color: var(--txt); text-align: left; align-items: center; }
+/* หัวใจพร้อมจำนวนเฟรมที่ชอบ (BUGS ข้อ 170 · ROADMAP 28.24.10) */
+.likeb { display: inline-flex; align-items: center; gap: 2px; vertical-align: -2px; margin-left: 4px; font-size: 11.5px; color: #c2304f; font-variant-numeric: tabular-nums; }
+.likeb b { font-weight: 600; }
+.dframes { display: flex; flex-direction: column; gap: 6px; }

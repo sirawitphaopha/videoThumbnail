@@ -9,7 +9,8 @@ export type MenuDef = { id: string; title: string; where: string; items: MenuIte
 
 export const MENUS: MenuDef[] = [
   { id: "shelf", title: "หนังบนชั้นวาง", where: "คลิกขวาที่ปกหรือแถวในตารางของชั้นวาง", items: [
-    { id: "play", label: "เปิดเล่น" }, { id: "playWith", label: "เปิดเล่นด้วยโปรแกรมอื่น" }, { id: "rename", label: "เปลี่ยนชื่อ" },
+    { id: "watch", label: "ดูในชั้นหนัง" }, { id: "grab", label: "แยกเฟรม" },
+    { id: "play", label: "เปิดเล่นด้วยโปรแกรมที่ตั้งไว้" }, { id: "playWith", label: "เปิดเล่นด้วยโปรแกรมอื่น" }, { id: "rename", label: "เปลี่ยนชื่อ" },
     { id: "poster", label: "เปลี่ยนโปสเตอร์" }, { id: "check", label: "ตรวจไฟล์" }, { id: "info", label: "MediaInfo" }, { id: "reveal", label: "เปิดโฟลเดอร์" },
     { id: "link", label: "จับคู่รูปปก" }, { id: "graph", label: "กราฟเสียง" }, { id: "av", label: "เสียงและซับ" }, { id: "bitrate", label: "Bitrate" },
     { id: "coverPick", label: "สลับปกที่แสดง" }, { id: "recrop", label: "ครอปปกจับคู่ใหม่" }, { id: "rechange", label: "เปลี่ยนรูปปกจับคู่" }, { id: "unlink", label: "เอาปกจับคู่ออก" },
@@ -34,6 +35,21 @@ export const MENUS: MenuDef[] = [
   { id: "linkRow", title: "ตารางจับคู่ปก", where: "คลิกขวาที่แถวในตารางตรวจผลของหน้าจับคู่ปก", items: [
     { id: "confirm", label: "ยืนยันแถวนี้" }, { id: "crop", label: "ครอป" }, { id: "change", label: "เปลี่ยนรูป" }, { id: "skip", label: "ข้ามเรื่องนี้" },
     { id: "reveal", label: "เปิดโฟลเดอร์ของไฟล์หนัง" }, { id: "copyPath", label: "คัดลอกที่อยู่ไฟล์หนัง" }, { id: "copyImg", label: "คัดลอกที่อยู่รูป" },
+  ] },
+  // หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170 · ROADMAP 28.19 28.20 28.24.6 28.25.3)
+  { id: "watch", title: "ภาพของหน้าดูหนัง", where: "คลิกขวาบนภาพหนังในหน้าดูหนัง", items: [
+    { id: "markIn", label: "ตั้งจุดเริ่มตรงนี้" }, { id: "markOut", label: "ตั้งจุดจบตรงนี้" }, { id: "grab", label: "แตกเฟรมช่วงนี้" }, { id: "grabScene", label: "แตกเฟรมทั้งฉากนี้" },
+    { id: "save", label: "บันทึกเฟรมนี้" }, { id: "copy", label: "คัดลอกเฟรมนี้" }, { id: "like", label: "กดหัวใจเฟรมนี้" }, { id: "outside", label: "ดูในโปรแกรมข้างนอก" },
+  ] },
+  { id: "grabFrame", title: "ภาพในหน้าเฟรม", where: "คลิกขวาที่ภาพเล็กในตาราง หรือที่ภาพขยาย", items: [
+    { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" },
+    { id: "like", label: "กดหรือเลิกหัวใจ" }, { id: "watch", label: "ดูหนังตรงเฟรมนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
+  ] },
+  { id: "grabMulti", title: "หลายภาพในหน้าเฟรม", where: "เลือกหลายภาพในตารางแล้วคลิกขวา", items: [
+    { id: "save", label: "บันทึกทุกภาพที่เลือก" }, { id: "copy", label: "คัดลอกภาพ (จางพร้อมเหตุผล)" }, { id: "like", label: "กดหัวใจทุกภาพที่เลือก" }, { id: "unlike", label: "เลิกหัวใจทุกภาพที่เลือก" }, { id: "clear", label: "เลิกเลือก" },
+  ] },
+  { id: "likes", title: "แท็บเฟรมของเรื่อง", where: "คลิกขวาที่ภาพในแท็บเฟรมที่ชอบของหน้าเฟรมหรือแผงขวาของชั้นวาง", items: [
+    { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "unlike", label: "เลิกหัวใจ" }, { id: "watch", label: "ดูหนังตรงเฟรมนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
   ] },
 ];
 

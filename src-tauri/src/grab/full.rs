@@ -42,7 +42,7 @@ pub(crate) fn full_args(movie: &Path, ss: f64, n0: u32, count: u32, dir: &Path) 
 }
 
 /// ถอดภาพเต็ม count เฟรมตั้งแต่เฟรม n0 (ss คือเวลาแบบ seekOf ของเฟรม n0) · เฟรมที่มีไฟล์แล้วหน้าจอไม่ขอซ้ำ
-/// ส่ง { done: เฟรมที่เขียนเสร็จ } ทุกครั้งที่ ffmpeg รายงาน แล้ว { end: true, dir } ตอนจบ · คืนจำนวนเฟรมที่เขียน
+/// ส่ง { done: เฟรมที่เขียนเสร็จ, dir } ทุกครั้งที่ ffmpeg รายงาน แล้ว { end: true, dir } ตอนจบ · คืนจำนวนเฟรมที่เขียน
 #[tauri::command]
 pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss: f64, n0: u32, count: u32, out: Channel<serde_json::Value>) -> Result<u32, String> {
     let tools = tools_dir(&app)?;
@@ -60,7 +60,7 @@ pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss:
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if stopped(job) { let _ = child.kill(); break; }
             if let Some(v) = line.strip_prefix("frame=").and_then(|v| v.trim().parse::<u32>().ok()) {
-                if v != done { done = v; let _ = out.send(json!({ "done": done })); }
+                if v != done { done = v; let _ = out.send(json!({ "done": done, "dir": dir.to_string_lossy() })); }
             }
         }
         let _ = child.wait();

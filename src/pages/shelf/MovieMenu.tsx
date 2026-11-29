@@ -5,9 +5,9 @@
    หน้าตาและการกดอยู่ตัวกลาง components/CtxMenu.tsx ข้อที่ซ่อนในหน้าตั้งค่าไม่ขึ้น */
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import type { Movie, PlayerInfo } from "../../lib/api";
-import { IbCrop, IbPencil, IbPlay, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster } from "../../components/icons";
+import { IbCrop, IbPencil, IbPlay, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcWatch, IcFrames } from "../../components/icons";
 
-export type MenuAct = "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink";
+export type MenuAct = "watch" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink";
 
 /** รายการในเมนูของหนังเรื่องนี้ · why คือเหตุผลที่กดไม่ได้ (null = กดได้) */
 export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false): CtxItem[][] {
@@ -15,7 +15,10 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
   const it = (a: MenuAct, label: string, icon: React.ReactNode, why: string | null = null): CtxItem => ({ id: a, label, icon, why, run: () => act(a) });
   const others = (players ?? []).filter((p) => p.exists && !p.isDefault);
   const main: CtxItem[] = [
-    it("play", "เปิดเล่น", <IbPlay size={15} />, gone),
+    // ดูในชั้นหนัง กับแยกเฟรม (BUGS ข้อ 170 · ROADMAP 28.25.1 28.27.3)
+    it("watch", "ดูในชั้นหนัง", <IcWatch size={15} />, gone),
+    it("grab", "แยกเฟรม", <IcFrames size={15} />, gone),
+    it("play", "เปิดเล่นด้วยโปรแกรมที่ตั้งไว้", <IbPlay size={15} />, gone),
     { id: "playWith", label: "เปิดเล่นด้วยโปรแกรมอื่น", icon: <IbPlay size={15} />, why: gone ?? (players == null ? "กำลังหาโปรแกรมเล่นในเครื่อง" : others.length === 0 ? "ไม่เจอโปรแกรมเล่นอื่นในเครื่อง เพิ่มได้ในหน้าตั้งค่าหัวข้อเปิดเล่นหนัง" : null),
       sub: others.map((p) => ({ id: `with:${p.name}`, label: p.name, run: () => playWith(p) })) },
     it("rename", "เปลี่ยนชื่อ", <IbPencil size={15} />, gone ?? (scanning ? "กำลังอ่านโฟลเดอร์อยู่ รอให้เสร็จก่อน" : null)),

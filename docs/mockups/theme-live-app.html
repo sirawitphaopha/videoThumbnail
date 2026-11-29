@@ -247,6 +247,7 @@
     convert_expand: (a) => a.paths,
     graph_exist: (a) => a.paths.map(() => true),
     set_rating: (a) => { const m = movies.find((x) => x.id === a.id); if (m) m.rating = a.stars; return m; },
+    set_frame_like: (a) => { const m = movies.find((x) => x.id === a.id); if (!m) throw "หาหนังในคลังไม่เจอ"; m.likes = (m.likes ?? []).filter((l) => l.n !== a.n); if (a.on) m.likes.push({ n: a.n, ms: a.ms }); m.likes.sort((x, y) => x.n - y.n); if (!m.likes.length) delete m.likes; setTimeout(() => window.__emit("movie-updated", structuredClone(m)), 0); return m; },
     // เปิดเล่นด้วยโปรแกรมที่เลือกจากเมนูคลิกขวา (BUGS ข้อ 164.5) จดไว้ให้ตัวตรวจอ่าน
     play_movie_with: (a) => { window.__playedWith = a; return null; },
     list_players: () => ({ players: [{ path: "C:\\Program Files (x86)\\K-Lite Codec Pack\\MPC-HC64\\mpc-hc64.exe", name: "MPC-HC", exists: true, added: false, isDefault: true }, { path: "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe", name: "VLC", exists: true, added: false, isDefault: false }], systemDefault: false }),
@@ -319,6 +320,31 @@
     setTimeout(tick, 100);
     return { run, kind: "video", track: "v", tracks: [{ id: "v", label: "วิดีโอ" }], sample_rate: 0, channels: 0, layout: "", lang: "", ...d.info };
   };
+  // หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170) · mpv จำลองเดินเวลาเองตอนเล่น · ภาพเล็กกับภาพตอนชี้ใช้ภาพจำลองชุดเดียวกับหน้าแก้ซับ · ภาพเต็มจาก /__simgrab (scripts/lib/sim-grab.mjs)
+  const WATCH = { t: 0, paused: true, at: 0, likes: {} };
+  const wNow = () => (WATCH.paused ? WATCH.t : Math.min(SE_DUR, WATCH.t + (performance.now() - WATCH.at) / 1000));
+  const chSend = async (ch, i, msg) => { const id = ch?.id ?? ch; window[`_${id}`]?.({ index: i, message: msg }); };
+  const jpegOf = (url, w, h) => new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(im, 0, 0, w, h); c.toBlob((b) => b.arrayBuffer().then(res), "image/jpeg", 0.5); }; im.src = url; });
+  Object.assign(FX, {
+    mpv_watch_open: (a) => { WATCH.t = a.t0; WATCH.paused = !a.play; WATCH.at = performance.now(); return [{ id: 1, kind: "audio", title: "ไทย", lang: "tha", codec: "aac", external: false, selected: true, image: false }, { id: 2, kind: "audio", title: "English 5.1", lang: "eng", codec: "ac3", external: false, selected: false, image: false }, { id: 1, kind: "sub", title: "ไทย", lang: "tha", codec: "subrip", external: false, selected: true, image: false }, { id: 2, kind: "sub", title: "English", lang: "eng", codec: "hdmv_pgs_subtitle", external: false, selected: false, image: true }]; },
+    mpv_watch_tracks: () => [], mpv_watch_track: () => null,
+    mpv_watch_pause: (a) => { WATCH.t = wNow(); WATCH.paused = a.paused; WATCH.at = performance.now(); return null; },
+    mpv_watch_seek: (a) => { WATCH.t = a.t; WATCH.at = performance.now(); return null; },
+    mpv_watch_step: (a) => { WATCH.t = Math.max(0, wNow() + a.dir / SE_FPS); WATCH.paused = true; return null; },
+    mpv_state: () => { const t = wNow(); if (t >= SE_DUR) WATCH.paused = true; return { t, eof: t >= SE_DUR, paused: WATCH.paused }; },
+    mpv_rect: () => null, mpv_volume: () => null, mpv_stop: () => { WATCH.t = wNow(); WATCH.paused = true; return WATCH.t; },
+    mpv_still: () => seFrame(wNow() * 1000, 360),
+    grab_peek: (a) => seFrame(a.t * 1000, 108),
+    grab_thumbs: async (a) => { for (let i = 0; i < a.count; i++) { await chSend(a.out, i, await jpegOf(seFrame((a.ss + i / SE_FPS) * 1000, a.h), a.w, a.h)); if (i % 12 === 11) await new Promise((r) => setTimeout(r, 0)); } return a.count; },
+    grab_thumbs_stop: () => null,
+    grab_full: async (a) => { await new Promise((r) => setTimeout(r, window.__grabFullMs ?? 120)); await chSend(a.out, 0, { done: a.count, dir: "/__simgrab" }); await chSend(a.out, 1, { end: true, dir: "/__simgrab" }); return a.count; },
+    grab_full_stop: () => null, grab_clean: () => 0,
+    grab_save: (a) => a.req.items.map((it) => ({ n: it.n, status: a.req.dest === "copy" ? "copied" : WATCH.likes["s" + it.n] ? "exists" : (WATCH.likes["s" + it.n] = 1, "saved"), path: a.req.dest === "copy" ? null : `D:\\หนัง\\ฉากตัด (2025) frames\\ฉากตัด (2025) ${it.n} frame ${it.n}.png`, w: 1280, h: 720, error: null })),
+    grab_saved: () => Object.keys(WATCH.likes).filter((k) => k.startsWith("s")).map((k) => ({ n: Number(k.slice(1)), path: `D:\\หนัง\\ฉากตัด (2025) frames\\f ${k.slice(1)}.png`, exists: true, recorded: true })),
+    grab_dir: () => "D:\\หนัง\\ฉากตัด (2025) frames",
+    vid_scenes: async () => { await new Promise((r) => setTimeout(r, 300)); return Array.from({ length: 20 }, (_, i) => 30 + i * 170); },
+    vid_scenes_stop: () => null,
+  });
   FX.bitrate_start = (a) => brStart(a);
   FX.bitrate_stop = () => { BR.run++; return null; };
   FX.bitrate_tracks = () => [{ id: "v", label: "วิดีโอ" }];
@@ -326,6 +352,8 @@
   const listeners = [];
   window.__emit = (event, payload) => { for (const l of listeners.filter((x) => x.event === event)) window[`_${l.handler}`]?.({ event, id: l.id, payload }); };
   window.isTauri = true;
+  // ระบบจำลองไม่มี mpv วาดภาพ หน้าดูหนังขึ้นภาพของเฟรมแทน (BUGS ข้อ 170 · src/pages/watch/useWatch.ts)
+  window.__simView = true;
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },

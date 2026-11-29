@@ -9,7 +9,7 @@ import { kindOf, KIND_ORDER, labelOf, TABLE_LABEL } from "../../lib/status";
 import { kb } from "../../lib/popup";
 import HoverBig from "../../components/HoverBig";
 import { ftLook } from "../../lib/ftypes";
-import { Hl, LinkMark, byName, tracks } from "./common";
+import { Hl, LikeMark, LinkMark, byName, tracks } from "./common";
 import { Stars } from "./ShelfGrid";
 
 /* ---------- มุมมองตาราง (ต้นแบบบรรทัด 510–557) ---------- */
@@ -113,7 +113,7 @@ export function ShelfTable(p: { multi?: Set<string>; size: "s" | "m" | "l"; list
               <tr key={m.id} className={(m.id === p.selId ? "sel" : "") + (p.multi?.has(m.id) ? " multi" : "") + (m.missing ? " missing" : "")} {...kb(() => p.onSel(m.id))} aria-selected={m.id === p.selId} data-mid={m.id}>
                 {/* ชี้รูปขึ้นภาพใหญ่ ตัวเดียวกับหน้าจับคู่ปก (พี่กันสั่ง 9 พ.ย. 2569 "เอาเมาส์ชี้ที่รูป จะ popup ภาพขึ้นมาดู") */}
                 <td>{src ? <HoverBig src={src} ratio={m.coverAspect || 2 / 3} name={m.name}><img className={"th" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt="" loading="lazy" /></HoverBig> : <NoCoverTh m={m} on={p.showFrames} />}</td>
-                <td><Hl text={m.name} used={p.used} head={m.shownLink ? <LinkMark /> : undefined} tail={<b className="lvext">.{m.ext}</b>} /><div className="lvstars"><Stars m={m} /></div></td>
+                <td><Hl text={m.name} used={p.used} head={m.shownLink ? <LinkMark /> : undefined} tail={<b className="lvext">.{m.ext}</b>} /><div className="lvstars"><Stars m={m} /><LikeMark m={m} /></div></td>
                 <td><span className="nw">{fmtSize(m.size)}</span></td>
                 <td className="lv-v" title={m.videoShort ?? undefined}><ChipRow items={videoChips(m.videoShort)} /></td>
                 <td className="lv-a" title={tracks(m.audio, true) || undefined}><ChipRow items={trackChips(m.audio, true)} /></td>

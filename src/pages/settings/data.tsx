@@ -2,7 +2,7 @@
    แยกจาก SettingsPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 5.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    หัวข้อล่าสุด lastSec กับผลเช็กรุ่น latestMemo อยู่ SettingsPage.tsx เพราะหน้าตั้งค่ากำหนดค่าใหม่ */
 import { type Settings } from "../../lib/api";
-import { IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu } from "../../components/icons";
+import { IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcFrames } from "../../components/icons";
 import { type TrackPanel } from "../../lib/trackPanel";
 import tpUnder from "../../assets/track-panel/under.png";
 import tpDialog from "../../assets/track-panel/dialog.png";
@@ -116,6 +116,8 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
     { id: "graph", label: "กราฟเสียง", icon: <IcGraph /> },
     // ตัวเล่นเสียงในหน้ากราฟ ตัวถอด ความดัง แถบวัด (BUGS ข้อ 164.3)
     { id: "playback", label: "การเล่นเสียง", icon: <IbPlay size={18} /> },
+    // ภาพเฟรมที่บันทึกจากหน้าเฟรม ชนิดไฟล์ ที่เก็บ (BUGS ข้อ 170)
+    { id: "frames", label: "เฟรม", icon: <IcFrames size={18} /> },
   ] },
   { title: "เครื่องมือ", items: [
     { id: "tools", label: "เครื่องมือเบื้องหลัง", icon: <IcSettings /> },

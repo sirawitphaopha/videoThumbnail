@@ -8,7 +8,7 @@ import { api, thumbUrl, type Movie } from "../../lib/api";
 import { kindOf, labelOf } from "../../lib/status";
 import { kb } from "../../lib/popup";
 import { useLongName } from "../../lib/longName";
-import { Hl, LinkMark, SIZES, tracks } from "./common";
+import { Hl, LikeMark, LinkMark, SIZES, tracks } from "./common";
 
 /* ---------- ชั้นไม้ ---------- */
 function usePerRow(size: keyof typeof SIZES) {
@@ -220,7 +220,7 @@ function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel
         <div className="bname">
           {/* สามบรรทัด ชื่อ · เครื่องหมาย · ป้าย ตรงแนวกันทุกเรื่อง (พี่กันสั่ง 9 พ.ย. 2569 "ให้มันเป้นระเบีบย" · เลือกแบบ ค จากมอคอัป pick-ui แท็บ 5) · ชื่อยาวตัดท้าย ชี้ดูชื่อเต็ม */}
           {p.showNames && <div className="bn1">{ym ? <><span className="bn1-t"><Hl text={ym[1]} used={p.used} /></span><span className="bn1-y">{ym[2]}</span></> : <Hl text={m.name} used={p.used} />}</div>}
-          {(p.showNames || p.showDots || m.shownLink) && <div className="bn2">{p.showDots && <Badge kind={k} title={labelOf(m, p.reminder)} />}{m.shownLink && <LinkMark />}{p.showNames && <Stars m={m} />}</div>}
+          {(p.showNames || p.showDots || m.shownLink || !!m.likes?.length) && <div className="bn2">{p.showDots && <Badge kind={k} title={labelOf(m, p.reminder)} />}{m.shownLink && <LinkMark />}{p.showNames && <Stars m={m} />}<LikeMark m={m} /></div>}
           {p.showNames && <BookTags m={m} />}
         </div>
       )}

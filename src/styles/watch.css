@@ -1,0 +1,46 @@
+/* หน้าดูหนัง (BUGS ข้อ 170 ขั้น 3) · ทุกกฎอยู่ใต้ [data-watch] ไม่ชนชื่อคลาสของหน้าอื่น */
+[data-watch].wp { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; padding: 12px 18px 14px; }
+[data-watch].wstart { overflow: auto; }
+[data-watch] .wtop { display: flex; align-items: center; gap: 8px; flex: none; }
+[data-watch] .wtop .fchip { flex: 0 1 auto; max-width: 520px; }
+[data-watch] .wspace { flex: 1; }
+[data-watch] .wframe { position: relative; flex: 1; min-height: 120px; background: #0b0b0d; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+[data-watch] .wbox { position: relative; flex: none; }
+[data-watch] .wstill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+[data-watch] .wwait { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; background: rgba(0,0,0,.72); color: #fff; font-size: 13px; padding: 6px 12px; border-radius: 8px; display: flex; align-items: center; gap: 8px; }
+[data-watch] .wwait.bad { background: color-mix(in srgb, firebrick 82%, black); }
+[data-watch] .wbar { flex: none; display: flex; flex-direction: column; gap: 6px; }
+[data-watch] .wrow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+[data-watch] .wgrp { display: flex; align-items: center; gap: 6px; min-width: 0; }
+[data-watch] .wfill { flex: 1; }
+[data-watch] .wrinfo { white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; height: 20px; line-height: 20px; }
+[data-watch] .btn-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+[data-watch] .btn.on { background-color: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+[data-watch] .wtime { font-variant-numeric: tabular-nums; font-size: 13px; display: inline-flex; gap: 6px; margin-left: 6px; color: var(--txt2); }
+[data-watch] .wsep { color: var(--txt3); }
+[data-watch] .wfno { white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-watch] .wvol { width: 90px; accent-color: var(--accent); }
+[data-watch] .wrow-name { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; }
+[data-watch] .wthumb { width: 18px; height: 27px; border-radius: 3px; object-fit: cover; flex: none; }
+[data-watch].wfull { padding: 0; gap: 0; }
+[data-watch].wfull .wtop { display: none; }
+[data-watch].wfull .wframe { border-radius: 0; }
+[data-watch].wfull .wbar { padding: 6px 12px 8px; background: var(--win); }
+html[data-full] [data-pageslot=watch] { display: contents; }
+
+/* เส้นเวลา ใช้ทั้งหน้าดูหนังและหน้าต่างเลือกเวลาของหน้าเฟรม */
+.wtl { position: relative; }
+.wtl-bar { position: relative; height: 22px; cursor: pointer; }
+.wtl-track { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--txt3) 30%, transparent); }
+.wtl-done { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--accent); }
+.wtl-head { position: absolute; top: 4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); pointer-events: none; }
+.wtl-tick { position: absolute; top: 6px; width: 1px; height: 10px; background: color-mix(in srgb, var(--txt3) 70%, transparent); pointer-events: none; }
+.wtl-range { position: absolute; top: 5px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 35%, transparent); border: 1px solid var(--accent); min-width: 4px; }
+.wtl-hand { position: absolute; top: -4px; width: 8px; height: 18px; border-radius: 3px; background: var(--accent); cursor: ew-resize; }
+.wtl-hand.a { left: -5px; }
+.wtl-hand.b { right: -5px; }
+.wtl.ranging .wtl-bar { cursor: crosshair; }
+.wtl-peek { position: absolute; bottom: 26px; translate: -50% 0; background: #111; color: #fff; border-radius: 6px; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; z-index: 5; }
+.wtl-peek img { display: block; height: 108px; width: auto; border-radius: 4px; }
+.wtl-peek b { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.wtl-peekwait { display: block; width: 192px; height: 108px; border-radius: 4px; background: #222; }
