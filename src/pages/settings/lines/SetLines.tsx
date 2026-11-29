@@ -1,6 +1,9 @@
 /* หัวข้อบรรทัดโค้ดในหน้าตั้งค่า ไว้ดูเล่นว่าแต่ละรุ่นโค้ดโตขึ้นเท่าไหร่ (BUGS ข้อ 160 · docs/PLAN-2026-11-27-นับบรรทัด.md)
    ตัวเลขสรุป ตัวกรอง กราฟทุก commit และตารางทุกรุ่น · ข้อมูลอยู่ lineData คำนวณอยู่ lineCalc กราฟอยู่ LineChart ตัวกรองอยู่ useLineFilter */
+import { useState } from "react";
 import InfoTip from "../../../components/InfoTip";
+import { IcCopy } from "../../../components/icons";
+import LineCopyDialog from "./LineCopyDialog";
 import { Seg } from "../../../components/ui";
 import type { SetOpen } from "../setCtx";
 import LineChart from "./LineChart";
@@ -14,15 +17,19 @@ export default function SetLines({ pg }: { pg: SetOpen }) {
   const { sec } = pg;
   const st = STATS?.ok && STATS.points.length ? STATS : null;
   const f = useLineFilter(st?.groups ?? []);
+  // หน้าต่างข้อความไว้คัดลอก (BUGS ข้อ 166)
+  const [copyOpen, setCopyOpen] = useState(false);
   // data-keepcolor ตัวแปลงโทนไม่เปลี่ยนสีกลุ่มที่เขียนในโค้ด (สีเป็นเนื้อหาของกราฟ มีชุดของพื้นมืดเอง) ส่วนพื้นกับปุ่มยังตามโทนผ่านตัวแปร
   return (
     <div className="setcard" data-setcard="lines" data-keepcolor hidden={sec !== "lines"}>
-      <h3>บรรทัดโค้ด <InfoTip title="บรรทัดโค้ดนับอะไรบ้าง" tip={LINES_TIP} /></h3>
+      <h3 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span>บรรทัดโค้ด <InfoTip title="บรรทัดโค้ดนับอะไรบ้าง" tip={LINES_TIP} /></span>
+        {st && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCopyOpen(true)} data-lines-copy><IcCopy size={15} />คัดลอกเป็นข้อความ</button>}</h3>
       <div className="small" style={{ marginBottom: 12 }}>ทุกบรรทัดของโปรแกรมชั้นหนัง นับเองทุกครั้งที่สร้างโปรแกรม ย้อนไปถึงวันแรกที่เริ่มเขียน</div>
       {!st ? <div className="lst-empty" data-lines-empty>
         <b>ยังไม่มีตัวเลข</b>
         <div className="small">{STATS?.why ? `นับไม่สำเร็จเพราะ${STATS.why}` : "ตัวนับยังไม่ได้รัน ซึ่งจะรันเองตอนเปิดโหมดพัฒนาหรือสร้างโปรแกรม หรือสั่ง npm run stats:lines เอง"}</div>
       </div> : <Body st={st} f={f} />}
+      {st && <LineCopyDialog st={st} open={copyOpen} onClose={() => setCopyOpen(false)} />}
     </div>
   );
 }

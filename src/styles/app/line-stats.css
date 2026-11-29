@@ -53,3 +53,7 @@
 .lst-table tr:last-child td { border-bottom: 0; }
 .lst-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .lst-table tr.now td { background: color-mix(in srgb, var(--accent-soft) 60%, var(--win)); }
+
+/* หน้าต่างข้อความไว้คัดลอก (BUGS ข้อ 166) ช่องติ๊กเรียงสามคอลัมน์ ข้อความตัวอักษรกว้างเท่ากันแบบหน้า MediaInfo ตัดบรรทัดยาวในกรอบ ไม่มีแถบเลื่อนแนวนอน */
+.lst-copypick { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 14px; margin-bottom: 10px; }
+.lst-copytext { margin: 0; padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; user-select: text; }
