@@ -25,7 +25,8 @@ fn walk_images(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(ft) = e.file_type() else { continue };
         if ft.is_dir() {
             let name = e.file_name().to_string_lossy().to_string();
-            if name != "ไฟล์เดิม" && !name.starts_with('$') && !name.starts_with('.') && name != "System Volume Information" {
+            // โฟลเดอร์ภาพเฟรมของหน้าเฟรม (<ชื่อหนัง> frames) ไม่ใช่รูปปก ชื่อขึ้นต้นด้วยชื่อหนังจะถูกจับคู่เป็นปก (BUGS ข้อ 170 · ROADMAP 28.28.1)
+            if name != "ไฟล์เดิม" && !name.starts_with('$') && !name.starts_with('.') && name != "System Volume Information" && !crate::grab::calc::is_frames_dir(&name) {
                 walk_images(&p, out);
             }
         } else if ft.is_file() && pi::ACCEPTED.contains(&pi::ext_of(&p).as_str()) {

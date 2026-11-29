@@ -78,6 +78,12 @@ pub struct Movie {
     pub cover_pick: String,
     /// คะแนนดาวที่พี่กันให้ 0 ถึง 5 · 0 = ยังไม่ให้ · เก็บในคลังของโปรแกรม ไม่แตะไฟล์หนัง
     pub rating: u8,
+    /// เฟรมที่กดหัวใจ จดแค่เลขเฟรมกับเวลา (BUGS ข้อ 170 · ROADMAP 28.20 28.28.4) · คลังเก่าไม่มีช่องนี้ อ่านได้เป็นว่าง
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub likes: Vec<crate::grab::FrameLike>,
+    /// ภาพเฟรมที่บันทึกจากโปรแกรม (28.28.2) · ไฟล์จริงดูจากโฟลเดอร์ย่อยของเรื่องด้วย
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub frames_saved: Vec<crate::grab::SavedFrame>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -107,6 +113,9 @@ pub struct ParkedCovers {
     pub linked: Vec<crate::cover::link::LinkedCover>,
     pub cover_pick: String,
     pub rating: u8,
+    /// หัวใจของเฟรม (BUGS ข้อ 170) กลับมาพร้อมเรื่อง
+    pub likes: Vec<crate::grab::FrameLike>,
+    pub frames_saved: Vec<crate::grab::SavedFrame>,
 }
 
 pub struct LibraryStore {

@@ -8,6 +8,7 @@ mod cover;
 mod merge;
 mod video;
 mod ocr;
+mod grab;
 
 use std::sync::Arc;
 
@@ -53,12 +54,12 @@ pub fn run() {
             app.manage(Arc::new(library));
             let pending = cover::link::link_path(app.handle())?;
             app.manage(Arc::new(cover::link::LinkStore::load(pending)));
-            // โฟลเดอร์รูปที่หน้าจอเปิดผ่าน asset protocol (thumbs previews frames ใน tauri.conf.json)
+            // โฟลเดอร์รูปที่หน้าจอเปิดผ่าน asset protocol (thumbs previews frames grab ใน tauri.conf.json)
             // เปิดโปรแกรมจากโปรแกรมแบบแพ็กเกจของ Windows (เช่นตอนแคลร์เปิดโหมดพัฒนาจากโปรแกรม Claude) Windows เก็บไฟล์ใหม่ไว้ในโฟลเดอร์ของแพ็กเกจแทน
             // Tauri เทียบที่อยู่จริงของไฟล์หลังคลี่ (canonicalize) กับกติกา ไม่ตรง รูปขึ้น 403 · เจอ 11 พ.ย. 2569 รูปในหน้าครอปของโหมดพัฒนาเป็นรูปเสีย
             // ทางแก้ เขียนไฟล์ทดลองในแต่ละโฟลเดอร์ ดูว่าไฟล์ใหม่ไปอยู่ที่ไหนจริง แล้วเพิ่มโฟลเดอร์จริงนั้นเข้ากติกา · เปิดตามปกติได้โฟลเดอร์เดิม ไม่มีอะไรเปลี่ยน
             if let Ok(local) = app.path().app_local_data_dir() {
-                for sub in ["thumbs", "previews", "frames"] {
+                for sub in ["thumbs", "previews", "frames", "grab"] {
                     let d = local.join(sub);
                     let _ = std::fs::create_dir_all(&d);
                     let probe = d.join(".scope-probe");
@@ -83,6 +84,12 @@ pub fn run() {
                     if crate::app::tools::TMP_SWEEP.iter().any(|p| n.starts_with(p)) && e.path().is_file() {
                         let _ = std::fs::remove_file(e.path());
                     }
+                }
+            }
+            // แคชภาพเต็มของหน้าเฟรมจากรอบก่อน ลบทิ้งทั้งหมด (BUGS ข้อ 170 · grab/full.rs) · โฟลเดอร์ว่างไว้ให้ asset protocol
+            if let Ok(g) = app.path().app_local_data_dir().map(|d| d.join("grab")) {
+                for e in std::fs::read_dir(&g).into_iter().flatten().flatten() {
+                    if e.path().is_dir() { let _ = std::fs::remove_dir_all(e.path()); }
                 }
             }
             // หน้าต่างตั้งไว้ไม่แสดงตอนสร้าง (tauri.conf.json visible:false) แสดงที่นี่
@@ -148,6 +155,7 @@ pub fn run() {
         subtitle::subdoc::subdoc_open, subtitle::subdoc::subdoc_stamp, subtitle::subdoc::subdoc_save, subtitle::subdoc::subdoc_convert, subtitle::subdoc::subdoc_free_name, subtitle::subdoc::subdoc_render, subtitle::subdoc::subdoc_parse_text, subtitle::subdoc::subdoc_temp, subtitle::subshot::sub_overlay, subtitle::subshot::vid_snapshot, video::vidframes::vid_colorspace,
         subtitle::subdoc::subdoc_set_dirty, subtitle::subdoc::subdoc_autosave, subtitle::subdoc::subdoc_autosaves, subtitle::subdoc::subdoc_open_autosave, subtitle::fonts::font_families,
         video::vidframes::vid_table, video::vidframes::vid_table_stop, video::vidframes::vid_frames, video::vidframes::vid_scenes, video::vidframes::vid_scenes_stop, video::vidframes::vid_keys_load, video::vidframes::vid_keys_save, video::vidplay::vid_play, video::vidplay::vid_play_stop, video::mpvplay::mpv_play, video::mpvplay::mpv_state, video::mpvplay::mpv_rect, video::mpvplay::mpv_sub, video::mpvplay::mpv_volume, video::mpvplay::mpv_stop, video::mpvplay::mpv_available, video::mpvplay::mpv_dev_props, video::mpvplay::mpv_dev_shot,
+        grab::thumbs::grab_thumbs, grab::thumbs::grab_thumbs_stop, grab::thumbs::grab_peek, grab::full::grab_full, grab::full::grab_full_stop, grab::full::grab_clean, grab::save::grab_save, grab::grab_saved, grab::grab_dir, grab::set_frame_like,
         subtitle::subaudio::sub_pcm, subtitle::subaudio::sub_audio_save, subtitle::subaudio::sub_peaks, subtitle::pgs::pgs_export, subtitle::pgs::pgs_cancel, subtitle::pgs::pgs_preview, subtitle::pgs::pgs_engines, subtitle::pgs::pgs_estimate, subtitle::imgconv::imgsub_convert, subtitle::imgconv::imgsub_cancel, subtitle::imgconv::imgsub_tools, subtitle::imgconv::imgsub_preview,
         cover::pairs::pair_set, cover::pairs::pair_check, cover::pairs::pair_play,
         cover::link::rows::link_state, cover::link::link_titles, cover::link::link_is_dir, cover::link::rows::link_images, cover::link::rows::link_add_images, cover::link::rows::link_remove_images, cover::link::rows::link_auto, cover::link::rows::link_pair, cover::link::rows::link_undo, cover::link::rows::link_row_update, cover::link::rows::link_set_crop, cover::link::commands::link_confirm, cover::link::commands::link_cancel, cover::link::commands::link_resolve, cover::link::commands::link_unsave, cover::link::commands::link_remove, cover::link::commands::link_open_row, cover::link::commands::link_cover_pick, cover::link::commands::link_migrate,
@@ -173,6 +181,7 @@ pub fn run() {
         subtitle::subdoc::subdoc_open, subtitle::subdoc::subdoc_stamp, subtitle::subdoc::subdoc_save, subtitle::subdoc::subdoc_convert, subtitle::subdoc::subdoc_free_name, subtitle::subdoc::subdoc_render, subtitle::subdoc::subdoc_parse_text, subtitle::subdoc::subdoc_temp, subtitle::subshot::sub_overlay, subtitle::subshot::vid_snapshot, video::vidframes::vid_colorspace,
         subtitle::subdoc::subdoc_set_dirty, subtitle::subdoc::subdoc_autosave, subtitle::subdoc::subdoc_autosaves, subtitle::subdoc::subdoc_open_autosave, subtitle::fonts::font_families,
         video::vidframes::vid_table, video::vidframes::vid_table_stop, video::vidframes::vid_frames, video::vidframes::vid_scenes, video::vidframes::vid_scenes_stop, video::vidframes::vid_keys_load, video::vidframes::vid_keys_save, video::vidplay::vid_play, video::vidplay::vid_play_stop, video::mpvplay::mpv_play, video::mpvplay::mpv_state, video::mpvplay::mpv_rect, video::mpvplay::mpv_sub, video::mpvplay::mpv_volume, video::mpvplay::mpv_stop, video::mpvplay::mpv_available, video::mpvplay::mpv_dev_props, video::mpvplay::mpv_dev_shot,
+        grab::thumbs::grab_thumbs, grab::thumbs::grab_thumbs_stop, grab::thumbs::grab_peek, grab::full::grab_full, grab::full::grab_full_stop, grab::full::grab_clean, grab::save::grab_save, grab::grab_saved, grab::grab_dir, grab::set_frame_like,
         subtitle::subaudio::sub_pcm, subtitle::subaudio::sub_audio_save, subtitle::subaudio::sub_peaks, subtitle::pgs::pgs_export, subtitle::pgs::pgs_cancel, subtitle::pgs::pgs_preview, subtitle::pgs::pgs_engines, subtitle::pgs::pgs_estimate, subtitle::imgconv::imgsub_convert, subtitle::imgconv::imgsub_cancel, subtitle::imgconv::imgsub_tools, subtitle::imgconv::imgsub_preview,
         cover::pairs::pair_set, cover::pairs::pair_check, cover::pairs::pair_play,
         cover::link::rows::link_state, cover::link::link_titles, cover::link::link_is_dir, cover::link::rows::link_images, cover::link::rows::link_add_images, cover::link::rows::link_remove_images, cover::link::rows::link_auto, cover::link::rows::link_pair, cover::link::rows::link_undo, cover::link::rows::link_row_update, cover::link::rows::link_set_crop, cover::link::commands::link_confirm, cover::link::commands::link_cancel, cover::link::commands::link_resolve, cover::link::commands::link_unsave, cover::link::commands::link_remove, cover::link::commands::link_open_row, cover::link::commands::link_cover_pick, cover::link::commands::link_migrate,

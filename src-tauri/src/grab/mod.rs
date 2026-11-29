@@ -1,0 +1,143 @@
+//! ระบบเฟรม แตกภาพหนังทีละเฟรม บันทึกภาพ กดหัวใจเฟรมที่ชอบ (BUGS ข้อ 170 · ROADMAP ข้อ 28 · docs/PLAN-2026-11-29-เฟรม.md)
+//! calc ชื่อไฟล์ เวลา ช่วง ที่เก็บ · thumbs ภาพเล็กของช่วงกับภาพตอนชี้เส้นเวลา · full แคชภาพเต็ม · save บันทึกและคัดลอก
+//! หัวใจกับรายการที่บันทึกเก็บในคลังของโปรแกรม (Movie.likes Movie.frames_saved) ไม่แตะไฟล์หนัง
+//! ไฟล์อื่นเรียกผ่าน crate::grab::<โมดูล> · คำสั่งลงทะเบียนในรายการคำสั่งของ lib.rs ด้วยที่อยู่เต็ม
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, State};
+
+use crate::app::library::{LibraryStore, Movie};
+use crate::app::store::SettingsStore;
+
+pub mod calc;
+pub mod full;
+pub mod save;
+pub mod thumbs;
+
+/// ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม · ROADMAP 28.15 28.17)
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct FrameImg {
+    /// "png" (ตั้งต้น) | "jpg" | "webp" | "heic" | "tiff"
+    pub format: String,
+    /// คุณภาพ JPG กับ HEIC 1 ถึง 100
+    pub quality: u8,
+    /// "beside" โฟลเดอร์ย่อยข้างไฟล์หนัง (ตั้งต้น) | "folder" โฟลเดอร์ที่เลือก แยกโฟลเดอร์ละเรื่อง
+    pub dir_mode: String,
+    pub dir: String,
+}
+
+impl Default for FrameImg {
+    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new() } }
+}
+
+impl FrameImg {
+    /// ค่าที่อยู่นอกรายการกลับเป็นค่าตั้งต้น (store.rs sanitize)
+    pub fn sanitized(mut self) -> Self {
+        let d = Self::default();
+        if !["png", "jpg", "webp", "heic", "tiff"].contains(&self.format.as_str()) { self.format = d.format; }
+        if !(1..=100).contains(&self.quality) { self.quality = d.quality; }
+        if !["beside", "folder"].contains(&self.dir_mode.as_str()) { self.dir_mode = d.dir_mode; }
+        if self.dir.trim().is_empty() { self.dir = String::new(); if self.dir_mode == "folder" { self.dir_mode = "beside".into(); } }
+        self
+    }
+    /// โฟลเดอร์ที่เลือก · None = ข้างไฟล์หนัง
+    pub fn folder(&self) -> Option<PathBuf> {
+        (self.dir_mode == "folder" && !self.dir.trim().is_empty()).then(|| PathBuf::from(self.dir.trim()))
+    }
+    /// ค่าของตัวแปลงรูปกราฟ (encode_image) สำหรับชนิดที่ไม่ใช่ PNG
+    pub fn graph_img(&self) -> crate::audio::graphimg::GraphImg {
+        crate::audio::graphimg::GraphImg { format: self.format.clone(), quality: self.quality, bits: 8, gray: false, dpi: 72, subsampling: "444".into(),
+            compress: "default".into(), transparent: false, ..Default::default() }
+    }
+}
+
+/// เฟรมที่กดหัวใจ จดแค่เลขเฟรมกับเวลา ไม่เก็บภาพ (28.28.4)
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct FrameLike {
+    pub n: u32,
+    /// เวลาเริ่มของเฟรม มิลลิวินาที นับจากเฟรมแรก
+    pub ms: i64,
+}
+
+/// ภาพเฟรมที่บันทึกจากโปรแกรม
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct SavedFrame {
+    pub n: u32,
+    pub path: String,
+}
+
+/// จดภาพที่บันทึก เฟรมเดียวกันจดที่อยู่ล่าสุดแทนของเดิม เรียงตามเลขเฟรม
+pub fn record_saved(list: &mut Vec<SavedFrame>, n: u32, path: &str) {
+    list.retain(|s| s.n != n);
+    list.push(SavedFrame { n, path: path.to_string() });
+    list.sort_by_key(|s| s.n);
+}
+
+/// เปิดหรือปิดหัวใจของเฟรม เรียงตามเลขเฟรม
+pub fn toggle_like(list: &mut Vec<FrameLike>, n: u32, ms: i64, on: bool) {
+    list.retain(|l| l.n != n);
+    if on { list.push(FrameLike { n, ms }); list.sort_by_key(|l| l.n); }
+}
+
+/// กดหรือเลิกหัวใจเฟรม n ของหนังเรื่อง id (ไม่เกิน 5,000 เฟรมต่อเรื่อง)
+#[tauri::command]
+pub fn set_frame_like(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: String, n: u32, ms: i64, on: bool) -> Result<Movie, String> {
+    let mut full = false;
+    let m = lib.update_movie(&id, |m| {
+        if on && m.likes.len() >= 5000 && !m.likes.iter().any(|l| l.n == n) { full = true; return; }
+        toggle_like(&mut m.likes, n, ms, on);
+    }).ok_or("หาหนังในคลังไม่เจอ")?;
+    if full { return Err("กดหัวใจได้ไม่เกิน 5,000 เฟรมต่อเรื่อง".into()); }
+    lib.save()?;
+    let _ = app.emit("movie-updated", &m);
+    Ok(m)
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct SavedOut {
+    pub n: u32,
+    pub path: String,
+    /// ไฟล์ยังอยู่
+    pub exists: bool,
+    /// โปรแกรมจดไว้ (ไม่ใช่ = เจอจากชื่อไฟล์ในโฟลเดอร์อย่างเดียว)
+    pub recorded: bool,
+}
+
+/// รวมรายการที่จดไว้กับไฟล์ที่เจอในโฟลเดอร์ (ชื่อบอกเลขเฟรม 28.28.2) · เฟรมเดียวกันเอาไฟล์ที่ยังอยู่ก่อน
+pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String)]) -> Vec<SavedOut> {
+    let mut out: Vec<SavedOut> = found.iter().map(|(n, p)| SavedOut { n: *n, path: p.clone(), exists: true, recorded: recorded.iter().any(|r| r.n == *n) }).collect();
+    for r in recorded {
+        if !out.iter().any(|o| o.n == r.n) {
+            out.push(SavedOut { n: r.n, path: r.path.clone(), exists: std::path::Path::new(&r.path).is_file(), recorded: true });
+        }
+    }
+    out.sort_by(|a, b| a.n.cmp(&b.n).then(a.path.cmp(&b.path)));
+    out.dedup_by_key(|o| o.n);
+    out
+}
+
+/// ภาพที่บันทึกแล้วของหนัง (แท็บเฟรมของเรื่อง 28.24.8) · id ว่าง = ไฟล์ที่ไม่อยู่บนชั้นวาง ดูจากโฟลเดอร์อย่างเดียว
+#[tauri::command]
+pub fn grab_saved(settings: State<'_, SettingsStore>, lib: State<'_, Arc<LibraryStore>>, movie: String, id: Option<String>) -> Result<Vec<SavedOut>, String> {
+    let fi = settings.current.lock().map_err(|_| "อ่านค่าตั้งไม่ได้")?.frame_img.clone();
+    let dir = calc::save_dir(std::path::Path::new(&movie), fi.folder().as_deref());
+    let found: Vec<(u32, String)> = std::fs::read_dir(&dir).into_iter().flatten().flatten()
+        .filter_map(|e| calc::parse_frame(&e.file_name().to_string_lossy()).map(|n| (n, e.path().to_string_lossy().to_string()))).collect();
+    let recorded = id.and_then(|id| lib.movies.lock().ok()?.iter().find(|m| m.id == id).map(|m| m.frames_saved.clone())).unwrap_or_default();
+    Ok(merge_saved(&recorded, &found))
+}
+
+/// โฟลเดอร์ที่เก็บภาพของหนังเรื่องนี้ตามค่าตั้งตอนนี้ (หน้าจอบอกในคำอธิบายปุ่ม)
+#[tauri::command]
+pub fn grab_dir(settings: State<'_, SettingsStore>, movie: String) -> Result<String, String> {
+    let fi = settings.current.lock().map_err(|_| "อ่านค่าตั้งไม่ได้")?.frame_img.clone();
+    Ok(calc::save_dir(std::path::Path::new(&movie), fi.folder().as_deref()).to_string_lossy().to_string())
+}
+
+#[cfg(test)]
+mod tests;

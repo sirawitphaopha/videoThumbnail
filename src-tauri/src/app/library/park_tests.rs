@@ -24,7 +24,7 @@ fn parked_rating_comes_back() {
 /// เอาโฟลเดอร์ออกแล้วใส่กลับ ปกกลับมาเอง ตามเลขประจำไฟล์หรือที่อยู่
 #[test]
 fn parked_covers_come_back() {
-    let mut parked = vec![ParkedCovers { id: "9".into(), path: "D:\\A.mkv".into(), linked: vec![cover()], cover_pick: "file".into(), rating: 0 }];
+    let mut parked = vec![ParkedCovers { id: "9".into(), path: "D:\\A.mkv".into(), linked: vec![cover()], cover_pick: "file".into(), rating: 0, ..Default::default() }];
     let mut movies = vec![Movie { id: "1".into(), path: "D:\\b.mkv".into(), ..Default::default() }, Movie { id: "9".into(), path: "E:\\a.mkv".into(), ..Default::default() }];
     assert_eq!(restore_parked(&mut movies, &mut parked), vec!["9".to_string()]);
     assert!(parked.is_empty());
@@ -36,4 +36,26 @@ fn parked_covers_come_back() {
     let mut movies = vec![Movie { id: "7".into(), path: "d:\\a.MKV".into(), ..Default::default() }];
     restore_parked(&mut movies, &mut parked);
     assert_eq!(movies[0].linked.len(), 1);
+}
+
+/// หัวใจของเฟรมกลับมาพร้อมเรื่อง และเรื่องที่มีปกจับคู่อยู่แล้วได้หัวใจคืนโดยปกที่จำไว้ไม่ถูกแตะ (BUGS ข้อ 170)
+#[test]
+fn parked_likes_come_back() {
+    let like = crate::grab::FrameLike { n: 120, ms: 5005 };
+    let mut parked = vec![ParkedCovers { id: "9".into(), path: "D:\\A.mkv".into(), likes: vec![like.clone()], ..Default::default() }];
+    let mut movies = vec![Movie { id: "9".into(), path: "D:\\A.mkv".into(), ..Default::default() }];
+    restore_parked(&mut movies, &mut parked);
+    assert_eq!(movies[0].likes, vec![like.clone()]);
+    assert!(parked.is_empty());
+    let mut parked = vec![ParkedCovers { id: "9".into(), path: "D:\\A.mkv".into(), linked: vec![cover()], likes: vec![like.clone()], ..Default::default() }];
+    let mut movies = vec![Movie { id: "9".into(), path: "D:\\A.mkv".into(), linked: vec![cover()], ..Default::default() }];
+    restore_parked(&mut movies, &mut parked);
+    assert_eq!(movies[0].likes, vec![like]);
+    assert_eq!(parked.len(), 1, "ปกที่จำไว้ยังอยู่");
+    assert_eq!(parked[0].linked.len(), 1);
+    assert!(parked[0].likes.is_empty());
+    // คลังเก่าไม่มีช่องหัวใจ อ่านได้เป็นว่าง และเรื่องที่ไม่มีหัวใจไม่เขียนช่องนี้ลงไฟล์
+    let old: Movie = serde_json::from_str(r#"{"id":"1","path":"D:\\x.mkv"}"#).unwrap();
+    assert!(old.likes.is_empty());
+    assert!(!serde_json::to_string(&old).unwrap().contains("likes"));
 }

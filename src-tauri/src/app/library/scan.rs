@@ -76,12 +76,20 @@ fn stem_key(p: &str) -> String {
 /// คืนปกจับคู่ให้เรื่องที่กลับมา ตามเลขประจำไฟล์หรือที่อยู่ · คืนรายการเรื่องที่ได้คืน
 pub fn restore_parked(movies: &mut [Movie], parked: &mut Vec<ParkedCovers>) -> Vec<String> {
     let mut back = vec![];
-    for m in movies.iter_mut().filter(|m| m.linked.is_empty()) {
+    for m in movies.iter_mut().filter(|m| m.linked.is_empty() || m.likes.is_empty()) {
         if let Some(i) = parked.iter().position(|p| p.id == m.id || p.path.eq_ignore_ascii_case(&m.path)) {
+            // เรื่องที่มีปกจับคู่อยู่แล้ว ไม่แตะปกที่จำไว้ (เดิมไม่หยิบเลย) หยิบเฉพาะหัวใจกับรายการภาพที่บันทึก (BUGS ข้อ 170)
+            if !m.linked.is_empty() {
+                let p = &mut parked[i];
+                if m.likes.is_empty() && !p.likes.is_empty() { m.likes = std::mem::take(&mut p.likes); m.frames_saved = std::mem::take(&mut p.frames_saved); back.push(m.id.clone()); }
+                continue;
+            }
             let p = parked.remove(i);
             m.linked = p.linked;
             m.cover_pick = p.cover_pick;
             if m.rating == 0 { m.rating = p.rating; }
+            if m.likes.is_empty() { m.likes = p.likes; }
+            if m.frames_saved.is_empty() { m.frames_saved = p.frames_saved; }
             back.push(m.id.clone());
         }
     }
@@ -196,18 +204,22 @@ pub fn scan_core(env: &ScanEnv, existing: Vec<Movie>, on_movie: &(dyn Fn(&Movie,
             if paths_now.contains(&m.path.to_lowercase()) {
                 // รวมเข้าไฟล์แล้วเลขประจำไฟล์เปลี่ยน ที่อยู่เดิม คะแนนตามเรื่องใหม่
                 if let Some(n) = movies.iter_mut().find(|n| n.rating == 0 && n.path.eq_ignore_ascii_case(&m.path)) { n.rating = m.rating; }
+                // หัวใจของเฟรมตามเรื่องใหม่ที่อยู่เดิมด้วย (BUGS ข้อ 170 · ห่อเป็น MKV แล้วเลขประจำไฟล์เปลี่ยน)
+                if let Some(n) = movies.iter_mut().find(|n| n.likes.is_empty() && n.path.eq_ignore_ascii_case(&m.path)) { n.likes = m.likes.clone(); n.frames_saved = m.frames_saved.clone(); }
                 continue;
             }
-            if m.linked.is_empty() && m.rating == 0 { continue; }
+            if m.linked.is_empty() && m.rating == 0 && m.likes.is_empty() && m.frames_saved.is_empty() { continue; }
             // ชื่อเดิมคนละนามสกุล (รวมเข้าไฟล์จาก MP4 ได้ MKV) ปกตามเรื่องใหม่ · ไฟล์ปกข้างหนังตั้งชื่อตามนี้อยู่แล้ว
             let key = stem_key(&m.path);
             if let Some(n) = movies.iter_mut().find(|n| n.linked.is_empty() && !old_ids.contains(&n.id) && stem_key(&n.path) == key) {
                 n.linked = m.linked;
                 n.cover_pick = m.cover_pick;
                 if n.rating == 0 { n.rating = m.rating; }
+                if n.likes.is_empty() { n.likes = m.likes; }
+                if n.frames_saved.is_empty() { n.frames_saved = m.frames_saved; }
             } else {
                 // หายจริง · ไม่ลบอะไร เก็บไว้คืนให้เมื่อเรื่องนั้นกลับมา
-                parked.push(ParkedCovers { id: m.id, path: m.path, linked: m.linked, cover_pick: m.cover_pick, rating: m.rating });
+                parked.push(ParkedCovers { id: m.id, path: m.path, linked: m.linked, cover_pick: m.cover_pick, rating: m.rating, likes: m.likes, frames_saved: m.frames_saved });
             }
         }
     }

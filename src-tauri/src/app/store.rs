@@ -51,6 +51,8 @@ pub struct Settings {
     pub graph_zoom_all: bool,
     /// รูปกราฟที่บันทึก ขนาด ชนิด bit DPI
     pub graph_img: crate::audio::graphimg::GraphImg,
+    /// ภาพเฟรมที่บันทึกจากหน้าเฟรม ชนิด คุณภาพ ที่เก็บ (BUGS ข้อ 170 · grab/mod.rs)
+    pub frame_img: crate::grab::FrameImg,
     // การ์ดเปิดเล่นหนัง · ว่าง = โปรแกรมเลือกเอง MPC-HC ก่อน (players.rs) · "system" = โปรแกรมหลักของ Windows · นอกนั้นคือที่อยู่โปรแกรม
     pub player_path: String,
     /// โปรแกรมเล่นที่พี่กันเพิ่มเอง
@@ -109,6 +111,7 @@ impl Default for Settings {
             show_frames: false,
             graph_zoom_all: false,
             graph_img: Default::default(),
+            frame_img: Default::default(),
             player_path: String::new(),
             players: vec![],
             sidebar_collapsed: false,
@@ -179,6 +182,7 @@ impl Settings {
         let mut seen = std::collections::HashSet::new();
         self.folders.retain(|f| !f.trim().is_empty() && seen.insert(folder_key(f)));
         self.hotkeys = clean_hotkeys(std::mem::take(&mut self.hotkeys));
+        self.frame_img = std::mem::take(&mut self.frame_img).sanitized();
         self
     }
 }

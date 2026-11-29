@@ -1,0 +1,94 @@
+//! ภาพเล็กของช่วงเวลา กับภาพเล็กตอนชี้เส้นเวลา (BUGS ข้อ 170 ขั้น 1)
+//! ภาพเล็กแตกรวดเดียวทั้งช่วงที่ขนาดภาพเล็กใหญ่สุดของตาราง บีบ JPEG คุณภาพ 50 (ROADMAP 28.21 28.27.5)
+//! ffmpeg ส่งภาพดิบ rgb24 ขนาดตายตัวออกท่อ ตัดทีละ w × h × 3 ไบต์ แล้วบีบด้วย crate image ให้ได้คุณภาพ 50 ตรงตามที่เคาะ
+//! ส่งทีละภาพผ่าน Channel ภาพเล็กค่อย ๆ ขึ้นตามที่แตกเสร็จ · หยุดด้วย grab_thumbs_stop · ไม่เขียนไฟล์ ไม่แตะไฟล์หนัง
+use std::ffi::OsString;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::AppHandle;
+
+use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
+use crate::video::vidframes::seek_args;
+
+static GEN: AtomicU64 = AtomicU64::new(0);
+
+/// คุณภาพ JPEG ของภาพเล็ก (พี่กันเคาะ 28.27.5 "หมายถึงการบีบ jpeg สิ")
+pub const THUMB_QUALITY: u8 = 50;
+
+/// ตัวเลือก ffmpeg แตก count เฟรมจาก ss เป็นภาพดิบ rgb24 ขนาด w × h
+pub(crate) fn thumb_args(movie: &Path, ss: f64, count: u32, w: u32, h: u32) -> Vec<OsString> {
+    let mut a = seek_args(movie, ss, count);
+    a.extend(["-an".into(), "-sn".into(), "-vf".into(), format!("scale={w}:{h}:flags=bilinear,setsar=1,format=rgb24").into(),
+        "-f".into(), "rawvideo".into(), "-".into()]);
+    a
+}
+
+/// ภาพดิบหนึ่งภาพเป็น JPEG
+pub fn jpeg_of(rgb: &[u8], w: u32, h: u32, q: u8) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, q)
+        .encode(rgb, w, h, image::ExtendedColorType::Rgb8).map_err(|e| format!("บีบภาพเล็กไม่ได้ {e}"))?;
+    Ok(out)
+}
+
+/// ขนาดภาพเล็กที่ ffmpeg รับ ด้านละเป็นเลขคู่ 32 ถึง 1920
+fn even(v: u32) -> u32 { (v.clamp(32, 1920) / 2) * 2 }
+
+/// แตกภาพเล็ก count เฟรมจาก ss (เวลาแบบ seekOf ของหน้าจอ เฟรมแรกที่ได้คือเฟรมที่ขอ) · ส่ง JPEG ทีละภาพตามลำดับเฟรม
+#[tauri::command]
+pub async fn grab_thumbs(app: AppHandle, movie: String, ss: f64, count: u32, w: u32, h: u32, out: Channel<InvokeResponseBody>) -> Result<u32, String> {
+    let tools = tools_dir(&app)?;
+    let my = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = PathBuf::from(&movie);
+        if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
+        let (w, h) = (even(w), even(h));
+        let count = count.clamp(1, super::calc::MAX_FRAMES);
+        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", thumb_args(&p, ss, count, w, h))
+            .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
+        crate::app::winutil::kill_with_app(&child);
+        let mut stdout = child.stdout.take().ok_or("อ่านภาพจาก ffmpeg ไม่ได้")?;
+        let size = (w * h * 3) as usize;
+        let mut buf = vec![0u8; size];
+        let mut sent = 0u32;
+        while sent < count {
+            if GEN.load(Ordering::SeqCst) != my { let _ = child.kill(); let _ = child.wait(); return Ok(sent); }
+            if stdout.read_exact(&mut buf).is_err() { break; }
+            let jpg = jpeg_of(&buf, w, h, THUMB_QUALITY)?;
+            if out.send(InvokeResponseBody::Raw(jpg)).is_err() { let _ = child.kill(); let _ = child.wait(); return Ok(sent); }
+            sent += 1;
+        }
+        let _ = child.wait();
+        if sent == 0 && GEN.load(Ordering::SeqCst) == my { return Err("แตกภาพจากไฟล์หนังไม่ได้".into()); }
+        Ok(sent)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// หยุดแตกภาพเล็กรอบที่กำลังทำ
+#[tauri::command]
+pub fn grab_thumbs_stop() { GEN.fetch_add(1, Ordering::SeqCst); }
+
+/// ภาพเล็กตอนชี้เส้นเวลา กระโดดไป keyframe ใกล้ที่สุดก่อนเวลานั้นแล้วเอาภาพแรก ขึ้นเร็วแต่อาจคลาดจากจุดที่ชี้นิดหน่อย (28.22.5)
+pub(crate) fn peek_args(movie: &Path, t: f64, h: u32) -> Vec<OsString> {
+    vec!["-v".into(), "error".into(), "-nostdin".into(), "-noaccurate_seek".into(), "-ss".into(), format!("{:.3}", t.max(0.0)).into(),
+        "-i".into(), movie.into(), "-map".into(), "0:V:0".into(), "-frames:v".into(), "1".into(), "-an".into(), "-sn".into(),
+        "-vf".into(), format!("scale=-2:{}", even(h)).into(), "-f".into(), "image2pipe".into(), "-c:v".into(), "mjpeg".into(), "-q:v".into(), "6".into(), "-".into()]
+}
+
+/// ภาพเล็กตอนชี้เส้นเวลา t วินาทีของไฟล์ สูง h จุด เป็น data URL
+#[tauri::command]
+pub async fn grab_peek(app: AppHandle, movie: String, t: f64, h: u32) -> Result<String, String> {
+    let tools = tools_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = PathBuf::from(&movie);
+        if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
+        let o = run_tool_timeout(&tools, "ffmpeg", peek_args(&p, t, h), Duration::from_secs(15))?;
+        if !tool_succeeded("ffmpeg", &o.status) || o.stdout.len() < 4 { return Err("ดึงภาพตัวอย่างไม่ได้".into()); }
+        Ok(format!("data:image/jpeg;base64,{}", crate::audio::audiograph::b64(&o.stdout)))
+    }).await.map_err(|e| e.to_string())?
+}

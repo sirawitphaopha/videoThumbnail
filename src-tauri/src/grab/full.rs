@@ -1,0 +1,100 @@
+//! แคชภาพเต็มของภาพขยาย (BUGS ข้อ 170 ขั้น 1 · ROADMAP 28.21 28.22.4 28.24.5 28.27.6)
+//! ภาพเต็มขนาดจริงของหนังเป็น PNG ห้ามย่อ (จุดภาพไม่จัตุรัสขยายด้านเดียวให้สัดส่วนถูก) เขียนลง <ข้อมูลโปรแกรม>/grab/<รอบ>/<เลขเฟรม>.png
+//! หน้าจอขอเป็นก้อน ±1 วินาทีรอบเฟรมที่ดู ffmpeg ถอดรวดเดียวทั้งก้อน · ส่งความคืบหน้าทีละเฟรมที่เขียนเสร็จ หน้าจอคิดเวลาที่เหลือเอง
+//! ลบเฟรมที่หลุดช่วงด้วย grab_clean · ออกจากหน้าหรือเปลี่ยนเรื่องล้างทั้งรอบ · โปรแกรมเปิดใหม่กวาดทั้งโฟลเดอร์ grab ทิ้ง (lib.rs)
+//! ไม่แตะไฟล์หนัง
+use std::collections::HashSet;
+use std::ffi::OsString;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::Mutex;
+
+use serde_json::json;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager};
+
+use super::calc;
+use crate::app::tools::tools_dir;
+use crate::video::vidframes::seek_args;
+
+/// งานที่สั่งหยุดแล้ว (เลขงานจากหน้าจอ)
+static STOPPED: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
+fn stopped(job: u64) -> bool { STOPPED.lock().ok().and_then(|s| s.as_ref().map(|s| s.contains(&job))).unwrap_or(false) }
+
+/// โฟลเดอร์แคชทั้งหมดของระบบเฟรม (asset protocol เปิดให้หน้าจออ่าน tauri.conf.json)
+pub fn cache_root(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("grab"))
+}
+
+fn run_dir(app: &AppHandle, run: &str) -> Result<PathBuf, String> {
+    if !calc::run_ok(run) { return Err("ชื่อรอบของแคชไม่ถูกต้อง".into()); }
+    Ok(cache_root(app)?.join(run))
+}
+
+/// ตัวเลือก ffmpeg ถอด count เฟรมจาก ss เป็น PNG ขนาดเต็ม ชื่อไฟล์เป็นเลขเฟรมตั้งแต่ n0
+pub(crate) fn full_args(movie: &Path, ss: f64, n0: u32, count: u32, dir: &Path) -> Vec<OsString> {
+    let mut a = seek_args(movie, ss, count);
+    a.extend(["-an".into(), "-sn".into(), "-vf".into(), calc::full_filter().into(), "-c:v".into(), "png".into(),
+        "-start_number".into(), n0.to_string().into(), "-progress".into(), "pipe:1".into(), "-nostats".into(),
+        "-f".into(), "image2".into(), dir.join("%d.png").into_os_string()]);
+    a
+}
+
+/// ถอดภาพเต็ม count เฟรมตั้งแต่เฟรม n0 (ss คือเวลาแบบ seekOf ของเฟรม n0) · เฟรมที่มีไฟล์แล้วหน้าจอไม่ขอซ้ำ
+/// ส่ง { done: เฟรมที่เขียนเสร็จ } ทุกครั้งที่ ffmpeg รายงาน แล้ว { end: true, dir } ตอนจบ · คืนจำนวนเฟรมที่เขียน
+#[tauri::command]
+pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss: f64, n0: u32, count: u32, out: Channel<serde_json::Value>) -> Result<u32, String> {
+    let tools = tools_dir(&app)?;
+    let dir = run_dir(&app, &run)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = PathBuf::from(&movie);
+        if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
+        std::fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์แคชไม่ได้ {e}"))?;
+        let count = count.clamp(1, calc::MAX_FRAMES);
+        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", full_args(&p, ss, n0, count, &dir))
+            .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
+        crate::app::winutil::kill_with_app(&child);
+        let stdout = child.stdout.take().ok_or("อ่านความคืบหน้าจาก ffmpeg ไม่ได้")?;
+        let mut done = 0u32;
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if stopped(job) { let _ = child.kill(); break; }
+            if let Some(v) = line.strip_prefix("frame=").and_then(|v| v.trim().parse::<u32>().ok()) {
+                if v != done { done = v; let _ = out.send(json!({ "done": done })); }
+            }
+        }
+        let _ = child.wait();
+        if let Ok(mut s) = STOPPED.lock() { if let Some(s) = s.as_mut() { s.remove(&job); } }
+        let _ = out.send(json!({ "end": true, "dir": dir.to_string_lossy() }));
+        if done == 0 { return Err("ถอดภาพเต็มจากไฟล์หนังไม่ได้".into()); }
+        Ok(done)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// หยุดงานถอดภาพเต็ม
+#[tauri::command]
+pub fn grab_full_stop(job: u64) {
+    if let Ok(mut s) = STOPPED.lock() { s.get_or_insert_with(HashSet::new).insert(job); }
+}
+
+/// ลบไฟล์แคชของรอบที่อยู่นอกช่วง keep (เลขเฟรมรวมสองปลาย) · ไม่ส่งช่วง = ลบทั้งรอบ · คืนจำนวนไฟล์ที่ลบ
+#[tauri::command]
+pub fn grab_clean(app: AppHandle, run: String, keep: Option<(u32, u32)>) -> Result<u32, String> {
+    let dir = run_dir(&app, &run)?;
+    Ok(clean_dir(&dir, keep))
+}
+
+pub(crate) fn clean_dir(dir: &Path, keep: Option<(u32, u32)>) -> u32 {
+    let Some((a, b)) = keep else {
+        let n = std::fs::read_dir(dir).map(|r| r.count() as u32).unwrap_or(0);
+        let _ = std::fs::remove_dir_all(dir);
+        return n;
+    };
+    let mut n = 0;
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let Some(f) = name.strip_suffix(".png").and_then(|s| s.parse::<u32>().ok()) else { continue };
+        if (f < a || f > b) && std::fs::remove_file(e.path()).is_ok() { n += 1; }
+    }
+    n
+}
