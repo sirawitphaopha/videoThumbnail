@@ -212,10 +212,10 @@ pub fn delay_from_name(name: &str) -> Option<i64> {
 /// ภาษาจากชื่อไฟล์ · คำไทย (พากย์ไทย ซับไทย อังกฤษ) หรือรหัสท้ายชื่อ (.th. .tha. .eng.) หรือชื่ออังกฤษ (Thai English)
 /// รหัสสองตัวที่ชนคำอังกฤษบ่อย (it my no) ดูเฉพาะคำท้ายสุด
 pub fn lang_from_name(stem: &str) -> Option<&'static str> {
+    // ลำดับ ① รหัสภาษาท้ายชื่อ (.th .en .jpn) ② คำไทยที่อยู่ท้ายสุดในชื่อ ③ ชื่ออังกฤษเต็มที่ไหนก็ได้
+    // เดิมหาคำไทยที่ไหนก็ได้ก่อน และไล่ตามลำดับรายการ ชื่อเรื่องที่มีคำพวกนี้ชนะรหัสท้ายชื่อ
+    // เช่น องค์บาก มวยไทย (2003).en ได้ไทย · ซับญี่ปุ่น (2025).th ได้ญี่ปุ่น (BUGS ข้อ 174.5)
     const THAI_WORDS: [(&str, &str); 6] = [("ไทย", "tha"), ("อังกฤษ", "eng"), ("ญี่ปุ่น", "jpn"), ("เกาหลี", "kor"), ("จีน", "chi"), ("ฝรั่งเศส", "fre")];
-    if let Some((_, c)) = THAI_WORDS.iter().find(|(w, _)| stem.contains(w)) {
-        return Some(c);
-    }
     let code = |t: &str| -> Option<&'static str> {
         Some(match t {
             "th" | "tha" | "thai" => "tha", "en" | "eng" | "english" => "eng", "ja" | "jpn" | "jap" | "japanese" => "jpn",
@@ -235,6 +235,10 @@ pub fn lang_from_name(stem: &str) -> Option<&'static str> {
         if let Some(c) = code(last) {
             return Some(c);
         }
+    }
+    // คำไทยที่อยู่ท้ายสุดในชื่อ (คำบอกภาษามักอยู่หลังชื่อเรื่อง เช่น มวยไทย ซับอังกฤษ)
+    if let Some((_, c)) = THAI_WORDS.iter().filter_map(|(w, c)| stem.rfind(w).map(|i| (i, *c))).max_by_key(|(i, _)| *i) {
+        return Some(c);
     }
     // ชื่ออังกฤษเต็ม (thai english japanese) อยู่ตรงไหนก็ได้
     tokens.iter().find_map(|t| if t.len() >= 4 { code(t) } else { None })

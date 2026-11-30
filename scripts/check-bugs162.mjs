@@ -139,8 +139,8 @@ T[3] = async (p, check) => {
   await p.fill('[aria-label="ค้นคีย์ลัด"]', "ไม่มีคำสั่งนี้"); await wait(p, 200);
   const none = await p.evaluate(() => ({ rows: document.querySelectorAll("[data-hk-row]").length, msg: !!document.querySelector("[data-hk-none]"), fixed: !!document.querySelector("[data-hk-fixed]") }));
   await p.fill('[aria-label="ค้นคีย์ลัด"]', ""); await wait(p, 200);
-  check("162.3 ค้นด้วยคีย์ Ctrl+P เจอเล่นหรือหยุดหนัง ค้นคำว่าบันทึกเจอสองคำสั่ง ไม่เจอบอกว่าไม่มี",
-    JSON.stringify(byKey) === '["vid.play"]' && JSON.stringify(byName) === '["sub.save","sub.save-as"]' && none.rows === 0 && none.msg && !none.fixed, JSON.stringify({ byKey, byName, none }));
+  check("162.3 ค้นด้วยคีย์ Ctrl+P เจอเล่นหรือหยุดหนัง ค้นคำว่าบันทึกเจอสามคำสั่ง (บันทึกเฟรมเพิ่มในรุ่น 0.11.0) ไม่เจอบอกว่าไม่มี",
+    JSON.stringify(byKey) === '["vid.play"]' && JSON.stringify(byName) === '["sub.save","sub.save-as","grab.save"]' && none.rows === 0 && none.msg && !none.fixed, JSON.stringify({ byKey, byName, none }));
   // แก้คีย์ เลือกทุกบรรทัดเป็น Ctrl+Shift+A
   await click(p, '[data-hk-edit="sub.select-all"]'); await p.waitForSelector('[data-hk-dialog="sub.select-all"]'); await wait(p, 300);
   const def0 = await p.evaluate(() => document.querySelector("[data-hk-default]").getAttribute("aria-disabled"));

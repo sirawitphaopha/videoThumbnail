@@ -205,6 +205,12 @@ fn language_from_file_names() {
     assert_eq!(lang_from_name("It Follows (2014)"), None, "it ต้นชื่อไม่ใช่ภาษาอิตาลี");
     assert_eq!(lang_from_name("Polaris.2023.Commentary"), None);
     assert_eq!(lang_from_name("My Neighbor (1988)"), None);
+    // รหัสท้ายชื่อชนะคำไทยในชื่อเรื่อง · คำไทยหลายคำเลือกคำท้ายสุด (BUGS ข้อ 174.5)
+    assert_eq!(lang_from_name("องค์บาก มวยไทย (2003).en"), Some("eng"));
+    assert_eq!(lang_from_name("ซับญี่ปุ่น (2025).th"), Some("tha"));
+    assert_eq!(lang_from_name("มวยไทย (2003) ซับอังกฤษ"), Some("eng"));
+    assert_eq!(lang_from_name("ครูญี่ปุ่น (2025) พากย์ไทย 5.1 AC3"), Some("tha"));
+    assert_eq!(lang_from_name("หนังจีน (2020)"), Some("chi"));
 }
 
 #[test]

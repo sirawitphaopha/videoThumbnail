@@ -277,7 +277,7 @@ T[6] = async (p, check) => {
 /** 163.7 (เลข 46) เมนูคลิกขวาของโปรแกรม คลิกขวาที่หนังบนชั้นวางแล้วทำได้ทุกอย่างของเรื่องนั้น */
 const PANEL = ["เปิดเล่น", "เปลี่ยนชื่อ", "เปลี่ยนโปสเตอร์", "ตรวจไฟล์", "MediaInfo", "เปิดโฟลเดอร์", "จับคู่รูปปก", "กราฟเสียง", "เสียงและซับ", "Bitrate"];
 const menuState = (p) => p.evaluate(() => { const m = document.querySelector("[data-moviemenu]"); if (!m) return null; const r = m.getBoundingClientRect();
-  return { name: m.dataset.moviemenu, items: [...m.querySelectorAll("[data-mm]")].map((b) => b.querySelector(".mm-lbl").textContent), off: [...m.querySelectorAll("[data-mm].off")].map((b) => b.dataset.mm), stars: m.querySelector("[data-mmstars]")?.dataset.mmstars, focus: document.activeElement?.dataset?.mm ?? null, r: { l: r.left, t: r.top, rr: r.right, b: r.bottom }, W: innerWidth, H: innerHeight }; });
+  return { name: m.dataset.moviemenu, items: [...m.querySelectorAll("[data-mm]")].map((b) => b.querySelector(".mm-lbl").textContent), ids: [...m.querySelectorAll("[data-mm]")].map((b) => b.dataset.mm), off: [...m.querySelectorAll("[data-mm].off")].map((b) => b.dataset.mm), stars: m.querySelector("[data-mmstars]")?.dataset.mmstars, focus: document.activeElement?.dataset?.mm ?? null, r: { l: r.left, t: r.top, rr: r.right, b: r.bottom }, W: innerWidth, H: innerHeight }; });
 T[7] = async (p, check) => {
   await nav(p, "ชั้นวางหนัง"); await wait(p, 500);
   // คลิกขวาที่ปกเรื่องแรก
@@ -290,12 +290,12 @@ T[7] = async (p, check) => {
   const sameAsPanel = panel.every((t) => a.items.includes(t)) && JSON.stringify(a.items.filter((t) => PANEL.includes(t))) === JSON.stringify(panel.filter((t) => PANEL.includes(t)));
   check("163.7 ส่วนแรกของเมนูเป็นปุ่มชุดเดียวกับแผงขวา ชื่อและลำดับเดียวกัน", sameAsPanel, JSON.stringify({ menu: a.items, panel }));
   check("163.7 ใต้เส้นคั่นมีให้ดาว คัดลอกที่อยู่ไฟล์ คัดลอกชื่อเรื่อง", a.items.includes("คัดลอกที่อยู่ไฟล์") && a.items.includes("คัดลอกชื่อเรื่อง") && a.stars != null, JSON.stringify(a.items));
-  check("163.7 เมนูอยู่ในจอทั้งหมด และโฟกัสอยู่ที่ข้อแรก (เปิดเล่น)", a.r.l >= 0 && a.r.t >= 0 && a.r.rr <= a.W && a.r.b <= a.H && a.focus === "play", JSON.stringify(a));
+  check("163.7 เมนูอยู่ในจอทั้งหมด และโฟกัสอยู่ที่ข้อแรกของเมนู", a.r.l >= 0 && a.r.t >= 0 && a.r.rr <= a.W && a.r.b <= a.H && a.focus === a.ids[0], JSON.stringify(a));
   // ลูกศรลงเลื่อนข้อ Esc ปิด
   await p.keyboard.press("ArrowDown"); await wait(p, 80);
   const f2 = await p.evaluate(() => document.activeElement?.dataset?.mm);
   await p.keyboard.press("Escape"); await wait(p, 200);
-  check("163.7 ลูกศรลงเลื่อนไปข้อถัดไป (เปิดเล่นด้วยโปรแกรมอื่น ข้อ 164.5) Esc ปิดเมนู", f2 === "playWith" && !(await menuState(p)), String(f2));
+  check("163.7 ลูกศรลงเลื่อนไปข้อที่สองของเมนู Esc ปิดเมนู", f2 === a.ids[1] && !(await menuState(p)), String(f2));
   // คลิกขวาชิดขอบขวาล่าง เมนูกางกลับทางไม่ล้นจอ (ปิดแผงขวาก่อน ปกแถวบนชิดขอบขวาของหน้าต่าง)
   await click(p, "[data-detailclose]"); await wait(p, 300);
   const last = await p.evaluate(() => { const bs = [...document.querySelectorAll(".book[data-mid]")].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom < innerHeight - 40 && r.width > 0; }); const b = bs[bs.length - 1]; const r = b.getBoundingClientRect(); return { x: Math.min(innerWidth - 12, r.right - 4), y: Math.min(innerHeight - 40, r.bottom - 4) }; });
@@ -336,7 +336,7 @@ T[7] = async (p, check) => {
   const row = await p.evaluate(() => { const r = document.querySelector("tr[data-mid]").getBoundingClientRect(); return { x: r.left + 200, y: r.top + r.height / 2 }; });
   await p.mouse.click(row.x, row.y, { button: "right" }); await wait(p, 300);
   const t = await menuState(p);
-  check("163.7 แบบตาราง คลิกขวาที่แถวขึ้นเมนูเดียวกัน", !!t && t.items[0] === "เปิดเล่น" && t.items.includes("Bitrate"), JSON.stringify(t?.items));
+  check("163.7 แบบตาราง คลิกขวาที่แถวขึ้นเมนูเดียวกัน", !!t && JSON.stringify(t.items) === JSON.stringify(a.items) && t.items.includes("Bitrate"), JSON.stringify(t?.items));
   await p.keyboard.press("Escape");
   await clickText(p, "ภาพปก"); await wait(p, 300);
   // คลิกขวาที่ที่ว่างของชั้นวาง ไม่มีเมนูของโปรแกรม
@@ -499,7 +499,7 @@ T[95] = async (p, check) => {
   await nav(p, "ตั้งค่า"); await wait(p, 400);
   await p.evaluate(() => [...document.querySelectorAll("button,a,li")].filter((x) => !x.closest("[data-navbar]")).find((x) => x.textContent.trim() === "เมนูคลิกขวา")?.click()); await wait(p, 400);
   const sets = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((x) => x.dataset.ctxset));
-  check("164.5 หัวข้อเมนูคลิกขวามีทุกเมนู ชั้นวาง หลายเรื่อง เปิดล่าสุด คิวแปลง หน้าตรวจไฟล์ ตารางจับคู่ปก", sets.join() === "shelf,shelfMulti,recent,queue,checkRow,linkRow", JSON.stringify(sets));
+  check("164.5 หัวข้อเมนูคลิกขวามีทุกเมนู ชั้นวาง หลายเรื่อง เปิดล่าสุด คิวแปลง หน้าตรวจไฟล์ ตารางจับคู่ปก หน้าดูหนัง หน้าเฟรม (รุ่น 0.11.0 เพิ่มสี่เมนู)", sets.join() === "shelf,shelfMulti,recent,queue,checkRow,linkRow,watch,grabFrame,grabMulti,likes", JSON.stringify(sets));
   await click(p, '[data-ctxitem="shelf:copyName"]'); await wait(p, 150);
   await snap(p, "164-5-หน้าตั้งค่า");
   const saved = await p.evaluate(() => localStorage.getItem("ms.ctxHidden"));

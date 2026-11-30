@@ -13,7 +13,7 @@ import { MOVIE_EXT, nameOf, PLANNED } from "./subPageShared";
 import type { SpCtx } from "./subPageCtx";
 
 export default function SubPageBody({ pg }: { pg: SpCtx }) {
-  const { addSub, addVideo, busy, doExport, err, exp, file, guard, imgMode, isImage, ocrDoc, onSettings, over, pick, refStream, reveal, setErr, setExp, setFile, setGuard, setImgMode, setVideoErr, setView, showDrop, st, subTab, videoErr } = pg;
+  const { addSub, addVideo, busy, doExport, err, exp, file, guard, imgMode, isImage, isBitmap, ocrDoc, onSettings, over, pick, refStream, reveal, setErr, setExp, setFile, setGuard, setImgMode, setVideoErr, setView, showDrop, st, subTab, videoErr } = pg;
   return (
     <>
       <div className="ag">
@@ -59,9 +59,10 @@ export default function SubPageBody({ pg }: { pg: SpCtx }) {
             <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>{PLANNED.map((t) => <li key={t}><Phr>{t}</Phr></li>)}</ul>
           </div>
         )}
-        {st && file && !busy && (isImage(st) && !(imgMode === "edit" && ocrDoc)
-          ? imgMode === "ocr" ? <OcrPage key={st.key} track={st} movie={file.movie ? file.path : file.video ?? ""} onEdit={() => setImgMode("edit")} />
-          : <SubViewer inline onOcr={() => setImgMode("ocr")} tab={subTab} key={`${st.key}|${file.video ?? ""}`} track={st} movie={file.movie ? file.path : file.video ?? ""} refStream={refStream} refIdx={file.refIdx}
+        {/* ซับรูปทุกชนิดไปตัวดูซับรูป โหมด OCR กับแก้ซับเฉพาะชนิดที่ OCR ได้ (BUGS ข้อ 174.9) */}
+        {st && file && !busy && (isBitmap(st) && !(isImage(st) && imgMode === "edit" && ocrDoc)
+          ? isImage(st) && imgMode === "ocr" ? <OcrPage key={st.key} track={st} movie={file.movie ? file.path : file.video ?? ""} onEdit={() => setImgMode("edit")} />
+          : <SubViewer inline onOcr={isImage(st) ? () => setImgMode("ocr") : undefined} tab={subTab} key={`${st.key}|${file.video ?? ""}`} track={st} movie={file.movie ? file.path : file.video ?? ""} refStream={refStream} refIdx={file.refIdx}
             onAddMovie={!file.movie ? () => void addVideo() : undefined} onClose={() => setView(null)} />
           : <SubEditor key={st.key} track={st} tab={subTab} moviePath={file.path} video={file.movie ? file.path : file.video ?? ""} refStream={refStream} refIdx={file.refIdx}
             label={st.inMovie ? `${nameOf(file.path)} ซับที่ ${file.subs.indexOf(st) + 1}` : nameOf(st.src)} fps={file.vid?.fps ?? null} playRes={file.vid?.res ?? null}

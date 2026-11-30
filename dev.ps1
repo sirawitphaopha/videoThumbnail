@@ -16,10 +16,11 @@ $env:TEMP = 'D:\dev\tmp'
 $env:TMP  = 'D:\dev\tmp'
 
 # เครื่องนี้แรม 8 GB มี SSD ลูกเดียว C กับ D ใช้ร่วมกัน · พี่กันบอก 8 พ.ย. 2569 "เธอรันเเล้วคอมเรากระตุก"
-# งานสร้างโปรแกรมใช้ไม่เกิน 6 จาก 12 เธรด และยอมให้โปรแกรมที่คนกำลังใช้ก่อน · โปรแกรมลูกทุกตัวรับค่าความสำคัญนี้ต่อ
-$env:CARGO_BUILD_JOBS = '6'
+# งานสร้างโปรแกรมรันพร้อมกันไม่เกิน 4 งาน วิ่งได้แค่ 8 จาก 12 เธรด (เหลือ 4 เธรดให้คนที่ใช้คอมเสมอ) ความสำคัญต่ำสุด · โปรแกรมลูกทุกตัวรับค่าต่อ
+# เดิม 6 งาน BelowNormal วิ่งได้ทุกเธรด สร้างตัวติดตั้งแล้วคอมค้าง พี่กันบอก 30 พ.ย. 2569 "คอมเราค้างงงง แบ่งเทรดดีๆหน่อย" (BUGS ข้อ 174.4)
+$env:CARGO_BUILD_JOBS = '4'
 # เทส Rust เปิด ffmpeg กับตัวแปลงเสียงพร้อมกัน ค่าตั้งต้น 12 ตัว CPU พุ่ง 98% แรมเหลือ 0.2 GB (วัด 8 พ.ย. 2569)
-$env:RUST_TEST_THREADS = '4'
-try { [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal' } catch { }
+$env:RUST_TEST_THREADS = '3'
+try { $me = [System.Diagnostics.Process]::GetCurrentProcess(); $me.PriorityClass = 'Idle'; $me.ProcessorAffinity = [IntPtr]0xFF } catch { }
 
 Set-Location 'D:\movie-shelf'

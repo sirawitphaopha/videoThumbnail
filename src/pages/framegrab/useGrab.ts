@@ -59,12 +59,15 @@ export async function extract(r: Range) {
   const a = aspectOf(t), w = THUMB_W, h = Math.max(2, Math.round(w / a / 2) * 2);
   let i = 0;
   try {
-    await grabApi.thumbs(g.movie, job, seekOf(t, r.a), countOf(r), w, h, (b) => {
+    const sent = await grabApi.thumbs(g.movie, job, seekOf(t, r.a), countOf(r), w, h, (b) => {
       if (run !== my) return;
       const url = URL.createObjectURL(new Blob([b], { type: "image/jpeg" }));
       setGrab({ thumbs: { ...getGrab().thumbs, [r.a + i]: url } });
       i++;
     });
+    // ภาพที่ส่งทางช่องส่งข้อมูลมาถึงหลังคำสั่งตอบได้ในโปรแกรมจริง รอให้ครบตามจำนวนที่ฝั่ง Rust ส่ง ไม่เกิน 10 วินาที
+    // ก่อนแก้ แตกครบ 120 ภาพแต่ขึ้นว่าแตกได้ 81 จาก 120 ภาพ (BUGS ข้อ 174.2 · เทสบนคอม 30 พ.ย. 2569)
+    for (let k = 0; run === my && i < sent && k < 200; k++) await new Promise((ok) => setTimeout(ok, 50));
     // แตกได้ไม่ครบ (ไฟล์จบก่อน หรือ ffmpeg หยุดกลางทาง) บอกจำนวนที่ได้ ไม่ปล่อยช่องว่างเงียบ ๆ (ผู้ช่วยตรวจทาน ข้อ 5)
     if (run === my) setGrab({ thumbBusy: false, thumbErr: i < countOf(r) ? `แตกได้ ${i.toLocaleString("en-US")} จาก ${countOf(r).toLocaleString("en-US")} ภาพ` : "" });
   } catch (e) {

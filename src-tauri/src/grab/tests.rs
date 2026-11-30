@@ -178,10 +178,30 @@ fn media(name: &str) -> Option<PathBuf> {
     Some(p)
 }
 
-fn luma_frame(img: &image::DynamicImage) -> u32 {
-    let g = img.to_luma8();
-    let y = g.get_pixel(g.width() / 2, g.height() / 2).0[0] as i32;
-    (0..32u32).min_by_key(|n| (((n * 8) % 256) as i32 - y).abs()).unwrap()
+/// ความสว่างแบบช่วงสีทีวี (16 ถึง 235) ของจุดในภาพ
+/// หนังทดสอบเข้ารหัสความสว่างเป็นช่วงสีทีวีและมีสีอมแต่ละฉาก ส่วน ffmpeg ถอดเป็น RGB ช่วงสีเต็มด้วยสูตร BT.601
+/// จึงคิดกลับด้วยสูตรเดียวกันแล้วแปลงช่วงสีกลับ แบบ check-subvideo (30 พ.ย. 2569 ตัวช่วยเดิมใช้ to_luma8 ซึ่งเป็นสูตร BT.709 และไม่แปลงช่วงสี อ่านเฟรม 120 เป็น 121)
+fn tv_luma(img: &image::DynamicImage, x: u32, y: u32) -> f64 {
+    let p = img.to_rgb8().get_pixel(x, y).0;
+    let y = 0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64;
+    y * 219.0 / 255.0 + 16.0
+}
+
+/// ภาพต้องเป็นเฟรม n · กล่องกลางภาพสว่างเท่า (n × 8) หาร 256 เหลือเศษ
+/// กล่องที่มืดกว่า 16 หรือสว่างกว่า 235 ถูกตัดค่าสีตอนเข้ารหัส เทียบได้แค่ว่ามืดสุดหรือสว่างสุด
+fn assert_frame(img: &image::DynamicImage, n: u32, what: &str) {
+    let tv = tv_luma(img, img.width() / 2, img.height() / 2);
+    let v = ((n * 8) % 256) as f64;
+    if v <= 16.0 { assert!(tv <= 20.0, "{what} ต้องเป็นเฟรม {n} กล่องมืดสุด ได้ความสว่าง {tv:.1}"); }
+    else if v >= 235.0 { assert!(tv >= 231.0, "{what} ต้องเป็นเฟรม {n} กล่องสว่างสุด ได้ความสว่าง {tv:.1}"); }
+    else { assert!((tv - v).abs() < 4.0, "{what} ต้องเป็นเฟรม {n} ความสว่าง {v} ได้ {tv:.1}"); }
+}
+
+/// พื้นมุมล่างซ้ายสว่าง 40 + 36 × ฉาก (ฉากละ 96 เฟรม) ใช้แยกเฟรมแรกของฉากจากเฟรมสุดท้ายของฉากก่อน
+fn assert_scene(img: &image::DynamicImage, scene: u32, what: &str) {
+    let tv = tv_luma(img, 2, img.height() - 3);
+    let v = 40.0 + 36.0 * scene as f64;
+    assert!((tv - v).abs() < 6.0, "{what} ต้องอยู่ฉาก {scene} พื้นสว่าง {v} ได้ {tv:.1}");
 }
 
 fn seek_of(t: &crate::video::vidframes::VidTable, n: usize) -> f64 {
@@ -201,7 +221,9 @@ fn full_frames_are_exact_and_full_size() {
     for n in [96u32, 120, 144] {
         let img = image::open(d.join(format!("{n}.png"))).unwrap();
         assert_eq!((img.width(), img.height()), (640, 360), "ภาพเต็มขนาดจริง ไม่ย่อ");
-        assert_eq!(luma_frame(&img), n % 32, "ไฟล์ {n}.png ต้องเป็นเฟรม {n}");
+        assert_frame(&img, n, &format!("ไฟล์ {n}.png"));
+        // เฟรม 96 กล่องมืดจนค่าสีถูกตัด ดูพื้นว่าเป็นเฟรมแรกของฉาก 1 ไม่ใช่เฟรม 95 ของฉาก 0
+        if n == 96 { assert_scene(&img, 1, "ไฟล์ 96.png"); }
     }
     assert!(!d.join("145.png").exists() && !d.join("95.png").exists());
     let _ = std::fs::remove_dir_all(&d);
@@ -217,7 +239,7 @@ fn thumbs_are_small_and_in_order() {
     for (i, c) in o.stdout.chunks(size).enumerate() {
         let jpg = thumbs::jpeg_of(c, 320, 180, thumbs::THUMB_QUALITY).unwrap();
         let img = image::load_from_memory(&jpg).unwrap();
-        assert_eq!(luma_frame(&img), (37 + i as u32) % 32, "ภาพที่ {i}");
+        assert_frame(&img, 37 + i as u32, &format!("ภาพเล็กที่ {i}"));
     }
 }
 

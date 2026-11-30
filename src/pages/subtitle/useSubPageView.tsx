@@ -5,7 +5,7 @@ import Dropdown from "../../components/Dropdown";
 import { closeDoc, useSubEdit } from "../../lib/subEdit";
 import { api, inApp } from "../../lib/api/index";
 import { type AvTrack } from "../../lib/avJob";
-import { ftName, isImageSub } from "../../lib/ftypes";
+import { ftName, isBitmapSub, isImageSub } from "../../lib/ftypes";
 import { langName } from "../../lib/langs";
 import { Keep, Seg } from "../../components/ui";
 import { IbPencil, IbTable, IbWand, IcExtract, IcFile, IcFolder, IcMix, IcSubtitle } from "../../components/icons";
@@ -62,6 +62,8 @@ export function useSubPageView(c: Sp0) {
   // เปิดซับแล้ว จุดลากไฟล์ใหญ่หายไป เหลือแถวบนแถวเดียว ตัวดูซับขึ้นมาอยู่บน · ลากไฟล์มาวางที่หน้ายังได้ จุดลากไฟล์ขึ้นตอนลากผ่าน
   // (BUGS ข้อ 109 พี่กันสั่ง 13 พ.ย. 2569 "เราเปิดซับเเล้ว ย้่ายปุ่มอัปซับไปที่อื่น มันโคตรกินที่")
   const isImage = (t: AvTrack) => isImageSub(t.codec, t.profile);
+  // ซับรูปทุกชนิด รวม DVB กับ XSUB ที่ OCR ไม่ได้ เปิดด้วยตัวดูซับรูป ไม่ไปหน้าแก้ซับตัวหนังสือ (BUGS ข้อ 174.9 · AUDIT ข้อ 94)
+  const isBitmap = (t: AvTrack) => isBitmapSub(t.codec, t.profile);
   // ซับรูปที่ส่งผล OCR ไปหน้าแก้ซับแล้ว (แผน OCR ขั้น 12) · เอกสารของแทร็กนี้เปิดอยู่ จึงแก้กับวิดีโอได้
   const sed = useSubEdit();
   const ocrDoc = !!st && !!sed.doc && sed.meta?.key === st.key;
@@ -97,12 +99,12 @@ export function useSubPageView(c: Sp0) {
         {st && isImage(st) && <span className="subpage-seg" data-sub-mode><Seg small label="งานที่ทำกับซับนี้" value={imgMode} onChange={setImgMode}
           options={[{ value: "view", label: <><IcSubtitle size={14} />ดูซับ</> }, { value: "ocr", label: <><IbWand size={14} />OCR เป็นตัวหนังสือ</> },
             { value: "edit", label: <><IbTable size={14} />แก้ซับกับวิดีโอ</>, off: ocrDoc ? undefined : "ซับรูปต้อง OCR เป็นตัวหนังสือก่อน แล้วกดไปหน้าแก้ซับในหน้า OCR" }]} /></span>}
-        {st && !isImage(st) && <span className="subpage-seg" data-sub-tabs><Seg small label="แบบการดู" value={subTab} onChange={setSubTab}
+        {st && !isBitmap(st) && <span className="subpage-seg" data-sub-tabs><Seg small label="แบบการดู" value={subTab} onChange={setSubTab}
           options={[{ value: "aeg", label: <><IbTable size={14} />แบบ Aegisub</> }, { value: "long", label: <><IcFile size={14} />แบบอ่านยาว</> }, { value: "pad", label: <><IbPencil size={14} />แบบ notepad</> }]} /></span>}
         {!file.movie && <button type="button" className="btn btn-ghost" onClick={() => void addVideo()} title="เพิ่มไฟล์วิดีโอคู่กับซับ แล้วตัวดูซับแสดงภาพหนังกับคลื่นเสียง" data-sub-addvideo-page><IcFile size={14} />{file.video ? "เปลี่ยนไฟล์วิดีโอ" : "เพิ่มไฟล์วิดีโอ"}</button>}
         {file.movie && file.subs.length === 0 && <button type="button" className="btn btn-ghost" onClick={() => void addSub()} title="เพิ่มไฟล์ซับที่แยกจากหนัง มาดูคู่กับหนังเรื่องนี้" data-sub-addsub><IcFile size={14} />เพิ่มไฟล์ซับ</button>}
         <button type="button" className="btn btn-ghost" onClick={() => void pick()} title="เปิดไฟล์หนังหรือไฟล์ซับอื่น หรือลากไฟล์มาวางที่หน้านี้" data-sub-openother><IcFolder size={14} />เปิดไฟล์อื่น</button>
       </>}
     </span>);
-  return { reveal, st, refStream, exportBusy, isImage, sed, ocrDoc, showDrop, many, label, si, item, canExport, expWhy, top };
+  return { reveal, st, refStream, exportBusy, isImage, isBitmap, sed, ocrDoc, showDrop, many, label, si, item, canExport, expWhy, top };
 }
