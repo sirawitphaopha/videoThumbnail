@@ -1,7 +1,7 @@
 {
   "name": "movie-shelf",
   "private": true,
-  "version": "0.11.1",
+  "version": "0.11.2",
   "type": "module",
   "scripts": {
     "dev": "node scripts/line-stats.mjs && vite",

@@ -1,7 +1,10 @@
 // ตัวตรวจในโปรแกรมจริง หัวข้อบรรทัดโค้ดในหน้าตั้งค่า (BUGS ข้อ 160) กับรูปคลื่นในหน้าบิตเรตเสียงกับเพลงยาว (BUGS ข้อ 163.6)
 // ใช้: เปิด scripts/dev-app.ps1 ก่อน แล้ว node scripts/check-lines-wave-real.mjs
 // เพลงยาว D:\dev\tmp\ชั้นเทสไฟล์ค้าง\เพลงยาว.wav (เสียงชมพู 40 นาที สร้างด้วย ffmpeg) · อ่านอย่างเดียว
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+// เลขรุ่นปัจจุบันอ่านจาก package.json ไม่เขียนตายตัว ขยับรุ่นแล้วไม่ต้องแก้ตัวตรวจ
+const VER = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+const VER_RE = new RegExp(VER.split(".").join("\\."));
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
 const SONG = "D:\\dev\\tmp\\ชั้นเทสไฟล์ค้าง\\เพลงยาว.wav";
@@ -19,7 +22,7 @@ const t = await waitFor("return !!document.querySelector('[data-lines-chart] pat
 const info = await q(`const last = document.querySelector('[data-lines-last]')?.innerText.replace(/\\s+/g, ' ') ?? '';
   return { last: last.slice(0, 160), paths: document.querySelectorAll('[data-lines-chart] path').length, groups: document.querySelectorAll('[data-lines-group]').length, rows: document.querySelectorAll('[data-lines] table tbody tr, [data-lines-table] tbody tr, table tbody tr').length };`);
 check("160 โปรแกรมจริง หัวข้อบรรทัดโค้ดขึ้นตัวเลขสรุป กราฟ และกลุ่ม", t >= 0 && /[0-9]/.test(info.last) && info.paths > 0 && info.groups >= 9, JSON.stringify(info));
-check("160 โปรแกรมจริง ตัวเลขล่าสุดเป็นรุ่น 0.11.1", /0\.11\.1/.test(info.last) || /0\.11\.1/.test(await q("return document.querySelector('[data-lines]')?.innerText ?? document.body.innerText;")), info.last);
+check(`160 โปรแกรมจริง ตัวเลขล่าสุดเป็นรุ่น ${VER}`, VER_RE.test(info.last) || VER_RE.test(await q("return document.querySelector('[data-lines]')?.innerText ?? document.body.innerText;")), info.last);
 
 // ---------- 163.6 รูปคลื่นในหน้าบิตเรตเสียง เพลงยาว ----------
 if (existsSync(SONG)) {
