@@ -15,7 +15,7 @@ export type LikeItem = { n: number; ms: number; liked: boolean; saved: SavedOut 
 export function likeItems(rec: Movie | null, saved: SavedOut[]): LikeItem[] {
   const m = new Map<number, LikeItem>();
   for (const l of rec?.likes ?? []) m.set(l.n, { n: l.n, ms: l.ms, liked: true, saved: null });
-  for (const s of saved) { const it = m.get(s.n); if (it) it.saved = s; else m.set(s.n, { n: s.n, ms: -1, liked: false, saved: s }); }
+  for (const s of saved) { const it = m.get(s.n); if (it) { if (!it.saved || (!it.saved.exists && s.exists)) it.saved = s; } else m.set(s.n, { n: s.n, ms: -1, liked: false, saved: s }); }
   return [...m.values()].sort((a, b) => a.n - b.n);
 }
 
@@ -27,7 +27,16 @@ export default function LikesTab(p: { movie: string; rec: Movie | null; table: V
   onOpen: (it: LikeItem) => void; onMenu: (e: React.MouseEvent, it: LikeItem) => void; onSaveAll: (items: LikeItem[]) => void }) {
   const items = useMemo(() => likeItems(p.rec, p.saved), [p.rec?.likes, p.saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const likes = items.filter((x) => x.liked);
-  const full = likes.length <= FULL_LIKES;
+  // ที่ว่างของโฟลเดอร์แคชไม่พอถอดภาพเต็มทุกหัวใจ ใช้ภาพเล็กแทน (BUGS ข้อ 170.5 ③)
+  const [roomy, setRoomy] = useState(true);
+  useEffect(() => {
+    const t = p.table;
+    if (!t || !likes.length || likes.length > FULL_LIKES) return;
+    let live = true;
+    grabApi.space("cache", p.movie, likes.length, t.w, t.h, false).then((sp) => { if (live) setRoomy(sp.ok); }, () => {});
+    return () => { live = false; };
+  }, [p.movie, p.table, likes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const full = likes.length <= FULL_LIKES && roomy;
   const [img, setImg] = useState<Record<number, string>>({});
   const run = useRef(`likes${++likeRun}`);
   // ภาพเล็กแบบ blob คืนหน่วยความจำตอนปิดแท็บหรือเปลี่ยนเรื่อง (ผู้ช่วยตรวจทาน ข้อ 12)
@@ -65,7 +74,7 @@ export default function LikesTab(p: { movie: string; rec: Movie | null; table: V
   return (
     <div className={"glikes" + (p.compact ? " compact" : "")} data-glikes>
       <div className="glikes-head">
-        <span className="small" data-glikes-sum title={p.compact ? "กดภาพเพื่อไปหน้าเฟรม บันทึกได้จากที่นั่น" : undefined}>หัวใจ {likes.length.toLocaleString("en-US")} เฟรม บันทึกแล้ว {items.filter((x) => x.saved?.exists).length.toLocaleString("en-US")} ภาพ{full ? "" : ` ภาพย่อเป็นภาพเล็กเพราะหัวใจเกิน ${FULL_LIKES} ภาพ`}</span>
+        <span className="small" data-glikes-sum title={p.compact ? "กดภาพเพื่อไปหน้าเฟรม บันทึกได้จากที่นั่น" : undefined}>หัวใจ {likes.length.toLocaleString("en-US")} เฟรม บันทึกแล้ว {items.filter((x) => x.saved?.exists).length.toLocaleString("en-US")} ภาพ{full ? "" : likes.length > FULL_LIKES ? ` ภาพย่อเป็นภาพเล็กเพราะหัวใจเกิน ${FULL_LIKES} ภาพ` : " ภาพย่อเป็นภาพเล็กเพราะที่ว่างของโฟลเดอร์แคชไม่พอ"}</span>
         {!p.compact && <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onSaveAll(unsaved)} aria-disabled={!unsaved.length} title={unsaved.length ? `บันทึกเฟรมที่กดหัวใจแต่ยังไม่บันทึก ${unsaved.length} ภาพ` : "เฟรมที่กดหัวใจบันทึกครบแล้ว"} data-glikes-saveall><IbSave size={15} />บันทึกทั้งหมด</button>}
       </div>
       <div className="ggrid glikes-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${p.compact ? 120 : 210}px, 1fr))` }}>

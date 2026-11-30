@@ -4,16 +4,24 @@ import type { Movie } from "./types";
 import type { SubDoc } from "./subs";
 
 export type FrameLike = { n: number; ms: number };
-export type SavedFrame = { n: number; path: string };
-/** ภาพที่บันทึกแล้วของเรื่อง · exists ไฟล์ยังอยู่ · recorded โปรแกรมจดไว้ (ไม่ใช่ = เจอจากชื่อไฟล์ในโฟลเดอร์อย่างเดียว) */
-export type SavedOut = { n: number; path: string; exists: boolean; recorded: boolean };
-/** ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม) */
-export type FrameImg = { format: "png" | "jpg" | "webp" | "heic" | "tiff"; quality: number; dirMode: "beside" | "folder"; dir: string };
-export const FRAME_IMG_DEFAULT: FrameImg = { format: "png", quality: 92, dirMode: "beside", dir: "" };
+export type SavedFrame = { n: number; path: string; tag?: string; track?: string };
+/** ภาพที่บันทึกแล้วของเรื่อง · tag ส่วนต่อท้ายของภาพพร้อมซับ (ว่าง = ไม่มีซับ) · exists ไฟล์ยังอยู่ · recorded โปรแกรมจดไว้ (ไม่ใช่ = เจอจากชื่อไฟล์ในโฟลเดอร์อย่างเดียว) */
+export type SavedOut = { n: number; path: string; tag: string; exists: boolean; recorded: boolean };
+/** ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม) · cacheDir โฟลเดอร์แคชภาพเต็ม ว่าง = ในข้อมูลโปรแกรมบนไดรฟ์ C (BUGS ข้อ 170.5 ③) */
+/** hdrPick คำตอบของหนัง HDR แต่ละเรื่อง heic หรือ sdr กุญแจคือเลขเรื่องหรือที่อยู่ตัวเล็ก (BUGS ข้อ 170.5 ④) */
+export type FrameImg = { format: "png" | "jpg" | "webp" | "heic" | "tiff"; quality: number; dirMode: "beside" | "folder"; dir: string; cacheDir: string; hdrPick?: Record<string, "heic" | "sdr"> };
+export const FRAME_IMG_DEFAULT: FrameImg = { format: "png", quality: 92, dirMode: "beside", dir: "", cacheDir: "" };
+/** ที่ว่างพอไหม · need ไบต์ที่ต้องใช้รวมสำรอง 2 GB · free ไบต์ที่ว่าง · drive อักษรไดรฟ์ · dir โฟลเดอร์ที่เช็ก (space.rs) */
+export type SpaceOut = { ok: boolean; need: number; free: number; drive: string; dir: string };
 /** ตำแหน่งภาพซับรูปบนผืนของซับ */
 export type OvGeo = { x: number; y: number; cw: number; ch: number };
 export type SaveItem = { n: number; ms: number; ss: number; tSub?: number; cache?: string | null; ov?: OvGeo | null };
-export type SaveReq = { movie: string; id: string | null; items: SaveItem[]; dest: "save" | "copy"; ow: number; oh: number; dry?: boolean };
+/** ซับที่วางบนภาพ ใช้ตั้งส่วนต่อท้ายชื่อไฟล์ sub tha (BUGS ข้อ 170.5 ②) · key แทร็ก · lang ภาษาของแทร็กในหนัง · path ไฟล์ซับที่จับคู่ */
+export type SubMark = { key: string; lang: string; path: string };
+/** format ชนิดไฟล์ของรอบนี้แทนค่าตั้ง · hdr บันทึกเป็น HEIC 10 bit พร้อมข้อมูลสีของหนัง (BUGS ข้อ 170.5 ④) */
+export type SaveReq = { movie: string; id: string | null; items: SaveItem[]; dest: "save" | "copy"; ow: number; oh: number; dry?: boolean; sub?: SubMark | null; format?: string | null; hdr?: boolean };
+/** ข้อมูลสีของภาพในหนัง · hdr หนัง PQ หรือ HLG · deep เกิน 8 บิต (hdr.rs) */
+export type ColorInfo = { transfer: string; primaries: string; matrix: string; range: string; bits: number; hdr: boolean; deep: boolean };
 export type SaveOut = { n: number; status: "saved" | "exists" | "copied" | "failed"; path: string | null; w: number; h: number; error: string | null };
 export type FullMsg = { done?: number; end?: boolean; dir?: string };
 
@@ -41,8 +49,17 @@ export const grabApi = {
   save: (req: SaveReq, doc: SubDoc | null, bg: (string | null)[] | null) => call<SaveOut[]>("grab_save", { req, doc, bg }),
   saved: (movie: string, id: string | null) => call<SavedOut[]>("grab_saved", { movie, id }),
   dir: (movie: string) => call<string>("grab_dir", { movie }),
+  /** เรื่องอื่นบนชั้นวางที่ภาพเฟรมจะลงโฟลเดอร์เดียวกับหนังเรื่องนี้ (ชื่อซ้ำ บันทึกไม่ได้ · BUGS ข้อ 170.5 ①) */
+  clash: (movie: string) => call<string[]>("grab_clash", { movie }),
+  /** ที่ว่างก่อนแตกเฟรม (target cache แคชภาพเต็ม) หรือก่อนบันทึก (save โฟลเดอร์ที่เก็บภาพของหนัง) · frames จำนวนภาพ w × h ขนาดภาพ · deep ภาพ 16 บิต */
+  color: (movie: string) => call<ColorInfo>("grab_color", { movie }),
+  space: (target: "cache" | "save", movie: string | null, frames: number, w: number, h: number, deep: boolean) => call<SpaceOut>("grab_space", { target, movie, frames, w, h, deep }),
   like: (id: string, n: number, ms: number, on: boolean) => call<Movie>("set_frame_like", { id, n, ms, on }),
 };
+
+/** ต้นข้อความผิดพลาดของ grab_save ตอนชื่อหนังชนกับเรื่องอื่น ตามด้วยที่อยู่ของเรื่องที่ชนบรรทัดละเรื่อง (save.rs CLASH) */
+export const CLASH = "clash:";
+export const clashOf = (e: unknown): string[] | null => { const s = String(e); return s.startsWith(CLASH) ? s.slice(CLASH.length).split("\n").filter(Boolean) : null; };
 
 /** เลขงานของคำสั่งแตกภาพ ไม่ซ้ำกันทั้งโปรแกรมจนปิด (หยุดงานหนึ่งไม่ตัดงานอื่นที่รันพร้อมกัน) */
 let jobSeq = Math.floor(Date.now() % 1e9);

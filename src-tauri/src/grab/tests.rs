@@ -10,7 +10,7 @@ fn time_label_pads_every_field() {
     assert_eq!(calc::time_label(4_990_417), "01-23-10.417");
     assert_eq!(calc::time_label(-5), "00-00-00.000");
     // ชื่อยาวเท่ากันทุกเฟรม เรียงแบบตัวอักษรได้ลำดับเวลา (28.24.2)
-    let mut names: Vec<String> = [9_000i64, 61_000, 10_000, 5_000, 3_600_000].iter().map(|&ms| calc::frame_name("หนัง", ms, ms as u32 / 40, "png")).collect();
+    let mut names: Vec<String> = [9_000i64, 61_000, 10_000, 5_000, 3_600_000].iter().map(|&ms| calc::frame_name("หนัง", ms, ms as u32 / 40, "", "png")).collect();
     let by_time = names.clone();
     names.sort();
     assert_eq!(names, { let mut v = by_time; v.sort_by_key(|n| calc::parse_frame(n)); v });
@@ -18,12 +18,12 @@ fn time_label_pads_every_field() {
 
 #[test]
 fn frame_name_and_parse_back() {
-    let n = calc::frame_name("ดาวเหนือ (2023)", 4_990_417, 119_583, "png");
+    let n = calc::frame_name("ดาวเหนือ (2023)", 4_990_417, 119_583, "", "png");
     assert_eq!(n, "ดาวเหนือ (2023) 01-23-10.417 frame 119583.png");
     assert_eq!(calc::parse_frame(&n), Some(119_583));
     assert_eq!(calc::parse_frame("ดาวเหนือ (2023) 01-23-10.417 frame 7.webp"), Some(7));
     // ชื่อหนังที่มีคำว่า frame อยู่แล้วก็อ่านตัวท้ายถูก
-    assert_eq!(calc::parse_frame(&calc::frame_name("Freeze frame 2", 0, 3, "jpg")), Some(3));
+    assert_eq!(calc::parse_frame(&calc::frame_name("Freeze frame 2", 0, 3, "", "jpg")), Some(3));
     for bad in ["poster.jpg", "หนัง frame .png", "หนัง frame 12a.png", "หนัง frame12.png", "frame 5.png"] {
         assert_eq!(calc::parse_frame(bad), None, "{bad}");
     }
@@ -72,19 +72,19 @@ fn likes_toggle_sorted_and_saved_merge() {
     toggle_like(&mut l, 120, 5005, false);
     assert_eq!(l.iter().map(|x| x.n).collect::<Vec<_>>(), vec![140]);
     let mut s = vec![];
-    record_saved(&mut s, 9, "D:\\a 9.png");
-    record_saved(&mut s, 3, "D:\\a 3.png");
-    record_saved(&mut s, 9, "D:\\a 9.webp");
+    record_saved(&mut s, 9, "", "", "D:\\a 9.png");
+    record_saved(&mut s, 3, "", "", "D:\\a 3.png");
+    record_saved(&mut s, 9, "", "", "D:\\a 9.webp");
     assert_eq!(s.iter().map(|x| (x.n, x.path.as_str())).collect::<Vec<_>>(), vec![(3, "D:\\a 3.png"), (9, "D:\\a 9.webp")]);
     // ไฟล์ในโฟลเดอร์มาก่อน · ที่จดไว้แต่ไม่มีไฟล์บอกว่าหาย · เจอจากชื่อไฟล์อย่างเดียวบอกว่าไม่ได้จด
-    let found = vec![(9u32, "D:\\x\\a 9.webp".to_string()), (12u32, "D:\\x\\a 12.png".to_string())];
+    let found = vec![(9u32, String::new(), "D:\\x\\a 9.webp".to_string()), (12u32, String::new(), "D:\\x\\a 12.png".to_string())];
     let m = merge_saved(&s, &found);
     assert_eq!(m.iter().map(|o| (o.n, o.exists, o.recorded)).collect::<Vec<_>>(), vec![(3, false, true), (9, true, true), (12, true, false)]);
 }
 
 #[test]
 fn frame_img_sanitized() {
-    let f = FrameImg { format: "bmp".into(), quality: 0, dir_mode: "folder".into(), dir: " ".into() }.sanitized();
+    let f = FrameImg { format: "bmp".into(), quality: 0, dir_mode: "folder".into(), dir: " ".into(), cache_dir: "x".into(), hdr_pick: [("m1".to_string(), "bad".to_string())].into() }.sanitized();
     assert_eq!(f, FrameImg::default());
     assert_eq!(FrameImg::default().format, "png");
     assert_eq!(FrameImg::default().folder(), None);
@@ -109,15 +109,15 @@ fn thumbs_are_jpeg_quality_50() {
 #[test]
 fn ffmpeg_args_seek_and_size() {
     let m = Path::new("D:\\a.mkv");
-    let a: Vec<String> = thumbs::thumb_args(m, 12.5, 120, 480, 270).iter().map(|x| x.to_string_lossy().to_string()).collect();
+    let a: Vec<String> = thumbs::thumb_args(m, 12.5, 120, 480, 270, "").iter().map(|x| x.to_string_lossy().to_string()).collect();
     assert!(a.windows(2).any(|w| w == ["-frames:v", "120"]));
     assert!(a.iter().any(|x| x.starts_with("scale=480:270")));
     assert!(a.windows(2).any(|w| w == ["-f", "rawvideo"]));
-    let p: Vec<String> = thumbs::peek_args(m, 61.0, 135).iter().map(|x| x.to_string_lossy().to_string()).collect();
+    let p: Vec<String> = thumbs::peek_args(m, 61.0, 135, "").iter().map(|x| x.to_string_lossy().to_string()).collect();
     let (ns, i) = (p.iter().position(|x| x == "-noaccurate_seek").unwrap(), p.iter().position(|x| x == "-i").unwrap());
     assert!(ns < i, "-noaccurate_seek ต้องอยู่ก่อน -i");
     let d = Path::new("C:\\cache\\r1");
-    let f: Vec<String> = full::full_args(m, 3.0, 96, 49, d).iter().map(|x| x.to_string_lossy().to_string()).collect();
+    let f: Vec<String> = full::full_args(m, 3.0, 96, 49, d, "").iter().map(|x| x.to_string_lossy().to_string()).collect();
     assert!(f.windows(2).any(|w| w == ["-start_number", "96"]));
     assert!(f.windows(2).any(|w| w == ["-c:v", "png"]));
     assert!(f.iter().any(|x| x.contains("setsar=1")), "ภาพเต็มแก้จุดภาพไม่จัตุรัส");
@@ -141,13 +141,13 @@ fn existing_finds_any_extension() {
     let d = std::env::temp_dir().join(format!("grab-exist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
-    std::fs::write(d.join(calc::frame_name("หนัง", 5005, 120, "webp")), b"x").unwrap();
-    assert!(save::existing(&d, "หนัง", 120).is_some(), "บันทึกเป็นชนิดอื่นไว้แล้วก็นับว่าบันทึกแล้ว (28.28.3)");
-    assert!(save::existing(&d, "หนัง", 121).is_none());
+    std::fs::write(d.join(calc::frame_name("หนัง", 5005, 120, "", "webp")), b"x").unwrap();
+    assert!(save::existing(&d, "หนัง", 120, "").is_some(), "บันทึกเป็นชนิดอื่นไว้แล้วก็นับว่าบันทึกแล้ว (28.28.3)");
+    assert!(save::existing(&d, "หนัง", 121, "").is_none());
     // เฟรมเลขเดียวกันของหนังอีกเรื่องที่อยู่โฟลเดอร์เดียวกัน ไม่นับว่าบันทึกแล้ว (ผู้ช่วยตรวจทาน ข้อ 4)
-    assert!(save::existing(&d, "หนังอื่น", 120).is_none());
-    std::fs::write(d.join(calc::frame_name("หนัง 2", 0, 7, "png")), b"x").unwrap();
-    assert!(save::existing(&d, "หนัง", 7).is_none(), "หนัง 2 ไม่ใช่ หนัง");
+    assert!(save::existing(&d, "หนังอื่น", 120, "").is_none());
+    std::fs::write(d.join(calc::frame_name("หนัง 2", 0, 7, "", "png")), b"x").unwrap();
+    assert!(save::existing(&d, "หนัง", 7, "").is_none(), "หนัง 2 ไม่ใช่ หนัง");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -160,7 +160,7 @@ fn link_matcher_skips_frames_folder() {
     std::fs::create_dir_all(&frames).unwrap();
     let png = { let im = image::RgbImage::new(8, 8); let mut v = std::io::Cursor::new(Vec::new()); im.write_to(&mut v, image::ImageFormat::Png).unwrap(); v.into_inner() };
     std::fs::write(d.join("ดาวเหนือ (2023) poster.png"), &png).unwrap();
-    std::fs::write(frames.join(calc::frame_name("ดาวเหนือ (2023)", 5005, 120, "png")), &png).unwrap();
+    std::fs::write(frames.join(calc::frame_name("ดาวเหนือ (2023)", 5005, 120, "", "png")), &png).unwrap();
     let imgs = crate::cover::link::list_images(&[d.to_string_lossy().to_string()], &[], &d.join("__ไม่มี"));
     assert_eq!(imgs.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), vec!["ดาวเหนือ (2023) poster.png"]);
     let _ = std::fs::remove_dir_all(&d);
@@ -196,7 +196,7 @@ fn full_frames_are_exact_and_full_size() {
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     // ก้อนกลางเรื่อง ±24 เฟรมรอบเฟรม 120 (28.21.1)
-    let o = crate::app::tools::run_tool_timeout(&tools(), "ffmpeg", full::full_args(&m, seek_of(&t, 96), 96, 49, &d), std::time::Duration::from_secs(60)).unwrap();
+    let o = crate::app::tools::run_tool_timeout(&tools(), "ffmpeg", full::full_args(&m, seek_of(&t, 96), 96, 49, &d, ""), std::time::Duration::from_secs(60)).unwrap();
     assert!(crate::app::tools::tool_succeeded("ffmpeg", &o.status));
     for n in [96u32, 120, 144] {
         let img = image::open(d.join(format!("{n}.png"))).unwrap();
@@ -211,7 +211,7 @@ fn full_frames_are_exact_and_full_size() {
 fn thumbs_are_small_and_in_order() {
     let Some(m) = media("ฉากตัด (2025).mkv") else { return };
     let t = crate::video::vidframes::scan(&tools(), &m, &|| false, &mut |_, _| {}).unwrap().unwrap();
-    let o = crate::app::tools::run_tool_timeout(&tools(), "ffmpeg", thumbs::thumb_args(&m, seek_of(&t, 37), 10, 320, 180), std::time::Duration::from_secs(60)).unwrap();
+    let o = crate::app::tools::run_tool_timeout(&tools(), "ffmpeg", thumbs::thumb_args(&m, seek_of(&t, 37), 10, 320, 180, ""), std::time::Duration::from_secs(60)).unwrap();
     let size = 320 * 180 * 3;
     assert_eq!(o.stdout.len(), size * 10, "ได้ 10 ภาพพอดี");
     for (i, c) in o.stdout.chunks(size).enumerate() {
@@ -223,11 +223,11 @@ fn thumbs_are_small_and_in_order() {
 
 #[test]
 fn frame_name_belongs_to_movie() {
-    let n = calc::frame_name("Movie", 5005, 120, "png");
+    let n = calc::frame_name("Movie", 5005, 120, "", "png");
     assert_eq!(calc::parse_frame_of("Movie", &n), Some(120));
     assert_eq!(calc::parse_frame_of("Movie 2", &n), None);
     assert_eq!(calc::parse_frame_of("Movi", &n), None);
-    assert_eq!(calc::parse_frame_of("Movie", &calc::frame_name("Movie 2", 0, 3, "png")), None);
+    assert_eq!(calc::parse_frame_of("Movie", &calc::frame_name("Movie 2", 0, 3, "", "png")), None);
 }
 
 #[test]

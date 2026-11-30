@@ -13,7 +13,10 @@ use crate::app::store::SettingsStore;
 
 pub mod calc;
 pub mod full;
+pub mod hdr;
+pub mod names;
 pub mod save;
+pub mod space;
 pub mod thumbs;
 
 /// ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม · ROADMAP 28.15 28.17)
@@ -27,10 +30,15 @@ pub struct FrameImg {
     /// "beside" โฟลเดอร์ย่อยข้างไฟล์หนัง (ตั้งต้น) | "folder" โฟลเดอร์ที่เลือก แยกโฟลเดอร์ละเรื่อง
     pub dir_mode: String,
     pub dir: String,
+    /// โฟลเดอร์แคชภาพเต็ม ว่าง = ในข้อมูลโปรแกรมบนไดรฟ์ C (BUGS ข้อ 170.5 ③)
+    pub cache_dir: String,
+    /// คำตอบของหนัง HDR หรือ 10 บิตแต่ละเรื่อง "heic" เปลี่ยนเป็น HEIC เก็บ HDR · "sdr" ไม่เปลี่ยน บันทึกเป็นภาพธรรมดา · กุญแจคือเลขเรื่องบนชั้นวาง หรือที่อยู่ไฟล์ตัวเล็ก (BUGS ข้อ 170.5 ④)
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub hdr_pick: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for FrameImg {
-    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new() } }
+    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new(), cache_dir: String::new(), hdr_pick: Default::default() } }
 }
 
 impl FrameImg {
@@ -41,6 +49,13 @@ impl FrameImg {
         if !(1..=100).contains(&self.quality) { self.quality = d.quality; }
         if !["beside", "folder"].contains(&self.dir_mode.as_str()) { self.dir_mode = d.dir_mode; }
         if self.dir.trim().is_empty() { self.dir = String::new(); if self.dir_mode == "folder" { self.dir_mode = "beside".into(); } }
+        // โฟลเดอร์แคชต้องเป็นที่อยู่เต็มแบบมีไดรฟ์ (C:\... หรือ \\server\...) ที่อยู่แบบอื่นกลับเป็นค่าตั้งต้น
+        let c = self.cache_dir.trim();
+        let full = c.len() >= 3 && c.as_bytes()[1] == b':' && (c.as_bytes()[2] == b'\\' || c.as_bytes()[2] == b'/') || c.starts_with("\\\\");
+        self.cache_dir = if full && !c.contains("..") { c.to_string() } else { String::new() };
+        // คำตอบ HDR รับแค่สองค่า ไม่เกิน 5,000 เรื่อง
+        self.hdr_pick.retain(|k, v| !k.is_empty() && k.len() <= 1024 && (v == "heic" || v == "sdr"));
+        while self.hdr_pick.len() > 5000 { let k = self.hdr_pick.keys().next().cloned().unwrap_or_default(); self.hdr_pick.remove(&k); }
         self
     }
     /// โฟลเดอร์ที่เลือก · None = ข้างไฟล์หนัง
@@ -63,19 +78,23 @@ pub struct FrameLike {
     pub ms: i64,
 }
 
-/// ภาพเฟรมที่บันทึกจากโปรแกรม
+/// ภาพเฟรมที่บันทึกจากโปรแกรม · tag ส่วนต่อท้ายของภาพพร้อมซับ (ว่าง = ไม่มีซับ) · track แทร็กซับที่ใช้ (f:<เลข> ซับในหนัง หรือ p:<ที่อยู่> ไฟล์ที่จับคู่) แยกซับภาษาเดียวกันคนละแทร็ก (BUGS ข้อ 170.5 ②)
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct SavedFrame {
     pub n: u32,
     pub path: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub tag: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub track: String,
 }
 
-/// จดภาพที่บันทึก เฟรมเดียวกันจดที่อยู่ล่าสุดแทนของเดิม เรียงตามเลขเฟรม
-pub fn record_saved(list: &mut Vec<SavedFrame>, n: u32, path: &str) {
-    list.retain(|s| s.n != n);
-    list.push(SavedFrame { n, path: path.to_string() });
-    list.sort_by_key(|s| s.n);
+/// จดภาพที่บันทึก เฟรมเดียวกันแบบเดียวกัน (tag) จดที่อยู่ล่าสุดแทนของเดิม เรียงตามเลขเฟรมแล้วตามแบบ
+pub fn record_saved(list: &mut Vec<SavedFrame>, n: u32, tag: &str, track: &str, path: &str) {
+    list.retain(|s| !(s.n == n && s.tag == tag));
+    list.push(SavedFrame { n, path: path.to_string(), tag: tag.to_string(), track: track.to_string() });
+    list.sort_by(|a, b| a.n.cmp(&b.n).then(a.tag.cmp(&b.tag)));
 }
 
 /// เปิดหรือปิดหัวใจของเฟรม เรียงตามเลขเฟรม
@@ -102,23 +121,33 @@ pub fn set_frame_like(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: Str
 pub struct SavedOut {
     pub n: u32,
     pub path: String,
+    /// ส่วนต่อท้ายของภาพพร้อมซับ ว่าง = ไม่มีซับ
+    pub tag: String,
     /// ไฟล์ยังอยู่
     pub exists: bool,
     /// โปรแกรมจดไว้ (ไม่ใช่ = เจอจากชื่อไฟล์ในโฟลเดอร์อย่างเดียว)
     pub recorded: bool,
 }
 
-/// รวมรายการที่จดไว้กับไฟล์ที่เจอในโฟลเดอร์ (ชื่อบอกเลขเฟรม 28.28.2) · เฟรมเดียวกันเอาไฟล์ที่ยังอยู่ก่อน
-pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String)]) -> Vec<SavedOut> {
-    let mut out: Vec<SavedOut> = found.iter().map(|(n, p)| SavedOut { n: *n, path: p.clone(), exists: true, recorded: recorded.iter().any(|r| r.n == *n) }).collect();
+/// รวมรายการที่จดไว้กับไฟล์ที่เจอในโฟลเดอร์ (ชื่อบอกเลขเฟรม 28.28.2) · นับภาพละแบบ (เลขเฟรมกับส่วนต่อท้าย) · แบบเดียวกันเอาไฟล์ที่ยังอยู่ก่อน
+/// เรียงตามเลขเฟรม ภาพไม่มีซับขึ้นก่อนภาพพร้อมซับ
+pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String, String)]) -> Vec<SavedOut> {
+    let mut out: Vec<SavedOut> = found.iter().map(|(n, tag, p)| SavedOut { n: *n, path: p.clone(), tag: tag.clone(), exists: true,
+        recorded: recorded.iter().any(|r| r.n == *n && r.tag == *tag) }).collect();
     for r in recorded {
-        if !out.iter().any(|o| o.n == r.n) {
-            out.push(SavedOut { n: r.n, path: r.path.clone(), exists: std::path::Path::new(&r.path).is_file(), recorded: true });
+        if !out.iter().any(|o| o.n == r.n && o.tag == r.tag) {
+            out.push(SavedOut { n: r.n, path: r.path.clone(), tag: r.tag.clone(), exists: std::path::Path::new(&r.path).is_file(), recorded: true });
         }
     }
-    out.sort_by(|a, b| a.n.cmp(&b.n).then(a.path.cmp(&b.path)));
-    out.dedup_by_key(|o| o.n);
+    out.sort_by(|a, b| a.n.cmp(&b.n).then(a.tag.cmp(&b.tag)).then(b.exists.cmp(&a.exists)).then(a.path.cmp(&b.path)));
+    out.dedup_by(|b, a| a.n == b.n && a.tag == b.tag);
     out
+}
+
+/// ไฟล์ภาพเฟรมของหนังเรื่องนี้ในโฟลเดอร์ (เลขเฟรม ส่วนต่อท้าย ที่อยู่)
+pub fn found_in(dir: &std::path::Path, stem: &str) -> Vec<(u32, String, String)> {
+    std::fs::read_dir(dir).into_iter().flatten().flatten()
+        .filter_map(|e| calc::parse_frame_tag_of(stem, &e.file_name().to_string_lossy()).map(|(n, t)| (n, t, e.path().to_string_lossy().to_string()))).collect()
 }
 
 /// ภาพที่บันทึกแล้วของหนัง (แท็บเฟรมของเรื่อง 28.24.8) · id ว่าง = ไฟล์ที่ไม่อยู่บนชั้นวาง ดูจากโฟลเดอร์อย่างเดียว
@@ -128,8 +157,7 @@ pub fn grab_saved(settings: State<'_, SettingsStore>, lib: State<'_, Arc<Library
     let mp = std::path::Path::new(&movie);
     let dir = calc::save_dir(mp, fi.folder().as_deref());
     let stem = mp.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    let found: Vec<(u32, String)> = std::fs::read_dir(&dir).into_iter().flatten().flatten()
-        .filter_map(|e| calc::parse_frame_of(&stem, &e.file_name().to_string_lossy()).map(|n| (n, e.path().to_string_lossy().to_string()))).collect();
+    let found = found_in(&dir, &stem);
     let recorded = id.and_then(|id| lib.movies.lock().ok()?.iter().find(|m| m.id == id).map(|m| m.frames_saved.clone())).unwrap_or_default();
     Ok(merge_saved(&recorded, &found))
 }

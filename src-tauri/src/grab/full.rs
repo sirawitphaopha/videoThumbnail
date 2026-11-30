@@ -24,9 +24,26 @@ static STOPPED: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
 fn stopped(job: u64) -> bool { STOPPED.lock().ok().and_then(|s| s.as_ref().map(|s| s.contains(&job))).unwrap_or(false) }
 fn running(job: u64) -> bool { RUNNING.lock().ok().and_then(|r| r.as_ref().map(|r| r.contains(&job))).unwrap_or(false) }
 
-/// โฟลเดอร์แคชทั้งหมดของระบบเฟรม (asset protocol เปิดให้หน้าจออ่าน tauri.conf.json)
-pub fn cache_root(app: &AppHandle) -> Result<PathBuf, String> {
+/// โฟลเดอร์แคชตั้งต้นในข้อมูลโปรแกรม (asset protocol เปิดให้หน้าจออ่าน tauri.conf.json)
+pub fn default_cache_root(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("grab"))
+}
+
+/// โฟลเดอร์แคชทั้งหมดของระบบเฟรม · ตั้งในหน้าตั้งค่าหัวข้อเฟรมได้ (ที่ว่างไดรฟ์ C น้อย ย้ายไปไดรฟ์อื่น BUGS ข้อ 170.5 ③) ต่อท้ายด้วย grab เสมอ
+/// โฟลเดอร์ที่ตั้งเองเปิดสิทธิ์ให้หน้าจออ่านภาพผ่าน asset protocol ตอนใช้ครั้งแรก (แบบโฟลเดอร์จริงใน lib.rs)
+pub fn cache_root(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app.try_state::<crate::app::store::SettingsStore>().and_then(|st| st.current.lock().ok().map(|s| s.frame_img.cache_dir.trim().to_string())).unwrap_or_default();
+    if dir.is_empty() { return default_cache_root(app); }
+    let root = PathBuf::from(dir).join("grab");
+    static ALLOWED: Mutex<Option<PathBuf>> = Mutex::new(None);
+    if let Ok(mut a) = ALLOWED.lock() {
+        if a.as_deref() != Some(root.as_path()) {
+            let _ = std::fs::create_dir_all(&root);
+            let _ = app.asset_protocol_scope().allow_directory(&root, true);
+            *a = Some(root.clone());
+        }
+    }
+    Ok(root)
 }
 
 fn run_dir(app: &AppHandle, run: &str) -> Result<PathBuf, String> {
@@ -35,9 +52,10 @@ fn run_dir(app: &AppHandle, run: &str) -> Result<PathBuf, String> {
 }
 
 /// ตัวเลือก ffmpeg ถอด count เฟรมจาก ss เป็น PNG ขนาดเต็ม ชื่อไฟล์เป็นเลขเฟรมตั้งแต่ n0
-pub(crate) fn full_args(movie: &Path, ss: f64, n0: u32, count: u32, dir: &Path) -> Vec<OsString> {
+/// pre ตัวกรองหน้าสุด (แปลงแสงของหนัง HDR ให้ภาพบนจอไม่ซีด hdr::sdr_pre · หนังธรรมดาว่าง)
+pub(crate) fn full_args(movie: &Path, ss: f64, n0: u32, count: u32, dir: &Path, pre: &str) -> Vec<OsString> {
     let mut a = seek_args(movie, ss, count);
-    a.extend(["-an".into(), "-sn".into(), "-vf".into(), calc::full_filter().into(), "-c:v".into(), "png".into(),
+    a.extend(["-an".into(), "-sn".into(), "-vf".into(), format!("{pre}{},format=rgb24", calc::full_filter()).into(), "-c:v".into(), "png".into(),
         "-start_number".into(), n0.to_string().into(), "-progress".into(), "pipe:1".into(), "-nostats".into(),
         // เขียนชื่อชั่วคราวแล้วเปลี่ยนชื่อทีเดียว หน้าจอไม่เห็นไฟล์ที่เขียนไม่จบ (ผู้ช่วยตรวจทาน ข้อ 3)
         "-f".into(), "image2".into(), "-atomic_writing".into(), "1".into(), dir.join("%d.png").into_os_string()]);
@@ -56,7 +74,7 @@ pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss:
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
         std::fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์แคชไม่ได้ {e}"))?;
         let count = count.clamp(1, calc::MAX_FRAMES);
-        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", full_args(&p, ss, n0, count, &dir))
+        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", full_args(&p, ss, n0, count, &dir, super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))))
             .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
         let stdout = child.stdout.take().ok_or("อ่านความคืบหน้าจาก ffmpeg ไม่ได้")?;

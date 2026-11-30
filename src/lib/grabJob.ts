@@ -1,7 +1,7 @@
 /* ที่เก็บงานของหน้าเฟรม (BUGS ข้อ 170 ขั้น 4) · คำขอแตกเฟรมจากหน้าอื่น หนังที่เปิด ช่วงที่แตกอยู่ ภาพเล็ก ตัวหาร ขนาด ที่เลือก ภาพที่ขยาย
    ระดับไฟล์ ไปหน้าอื่นแล้วกลับมาตารางเดิม · แตกช่วงใหม่แทนที่ช่วงเดิม (ROADMAP 28.28.4) */
 import { useSyncExternalStore } from "react";
-import type { VidTable } from "./api";
+import type { SpaceOut, VidTable } from "./api";
 import type { Div, Range } from "../pages/framegrab/grabCalc";
 
 /** คำขอแตกเฟรม · range ช่วงที่เลือกแล้ว (โหมดเลือกช่วงของตัวเล่น) · ask ขึ้นหน้าต่างเลือกเวลา โดยตั้งช่วงรอบ aroundMs ไว้ให้ก่อน
@@ -39,6 +39,8 @@ export type GrabSt = {
   ask: AskSt;
   /** ภาพซับตอนขยาย · null ปิดซับ · ค่าเป็นรหัสแทร็ก "f:<ff>" ในหนัง หรือ "p:<ที่อยู่>" ซับที่จับคู่ */
   subTrack: string | null;
+  /** ที่ว่างของโฟลเดอร์แคชภาพเต็ม ไม่พอแตกเฟรมไม่ได้ (BUGS ข้อ 170.5 ③) · null ยังไม่ได้เช็ก */
+  space: SpaceOut | null;
 };
 
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -47,7 +49,7 @@ const divInit = Number(lsGet("grab-div"));
 const sizeInit = lsGet("grab-size");
 
 let st: GrabSt = { movie: null, id: null, table: null, load: "idle", err: "", range: null, thumbs: {}, thumbBusy: false, thumbErr: "",
-  div: ([1, 2, 4, 8].includes(divInit) ? divInit : 1) as Div, size: (sizeInit === "s" || sizeInit === "l" ? sizeInit : "m") as GrabSize, tab: "grid", sel: [], view: null, ask: null, subTrack: null };
+  div: ([1, 2, 4, 8].includes(divInit) ? divInit : 1) as Div, size: (sizeInit === "s" || sizeInit === "l" ? sizeInit : "m") as GrabSize, tab: "grid", sel: [], view: null, ask: null, subTrack: null, space: null };
 const subs = new Set<() => void>();
 export const setGrab = (p: Partial<GrabSt>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 export const getGrab = () => st;

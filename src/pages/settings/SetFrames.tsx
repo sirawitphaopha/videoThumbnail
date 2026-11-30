@@ -1,10 +1,11 @@
 /* หัวข้อเฟรมในหน้าตั้งค่า ภาพเฟรมที่บันทึกจากหน้าเฟรมกับหน้าดูหนัง (BUGS ข้อ 170 ขั้น 8 · ROADMAP 28.15 28.17)
    ชนิดไฟล์ PNG ตั้งต้น เปลี่ยนเป็น JPG WebP HEIC TIFF ได้ ตามตัวแปลงเดียวกับรูปกราฟ · ที่เก็บ โฟลเดอร์ย่อย <ชื่อหนัง> frames ข้างไฟล์หนัง (ตั้งต้น)
    หรือในโฟลเดอร์ที่เลือก แยกโฟลเดอร์ละเรื่องเหมือนกัน · ค่าเก็บในไฟล์ตั้งค่า (store.rs frame_img) */
+import { useEffect, useState } from "react";
 import InfoTip from "../../components/InfoTip";
 import { Phr, Range, Seg } from "../../components/ui";
 import { IcFolder } from "../../components/icons";
-import { FRAME_IMG_DEFAULT, pickFolder, type FrameImg } from "../../lib/api";
+import { FRAME_IMG_DEFAULT, grabApi, pickFolder, type FrameImg, type SpaceOut } from "../../lib/api";
 import { useSettings } from "../../lib/settings";
 import type { Tip } from "../../lib/codecAdv";
 import type { SetOpen } from "./setCtx";
@@ -17,6 +18,16 @@ const FMT_TIP: Tip = { w: "ชนิดไฟล์ของภาพเฟร�
   ["TIFF", "ไม่เสียคุณภาพ", "โปรแกรมแต่งภาพรับได้หมด", "ไฟล์ใหญ่ที่สุด"],
 ] };
 
+const CACHE_TIP: Tip = { w: "ตอนขยายดูภาพในหน้าเฟรม โปรแกรมถอดภาพเต็มของช่วง 1 วินาทีก่อนและหลังเฟรมที่ดูเก็บไว้ในโฟลเดอร์นี้ แล้วลบเองตอนเปลี่ยนเรื่องและตอนเปิดโปรแกรมใหม่", o: [
+  ["ใช้แค่ไหน", "หนัง 1080p ใช้ราว 150 MB ส่วนหนัง 4K ที่ 60 เฟรมต่อวินาทีใช้ได้ถึงราว 3 GB", "", ""],
+  ["ที่ว่างไม่พอ", "ที่ว่างน้อยกว่าที่ต้องใช้รวมกับ 2 GB ที่เหลือไว้ให้ Windows โปรแกรมไม่ให้แตกเฟรม ย้ายโฟลเดอร์นี้ไปไดรฟ์ที่ว่างเยอะกว่าแล้วแตกได้ตามปกติ", "", ""],
+] };
+
+const HDR_TIP: Tip = { w: "หนัง HDR กับหนัง 10 บิตเก็บสีได้มากกว่าภาพธรรมดา บันทึกเฟรมของหนังพวกนี้โปรแกรมถามหนึ่งครั้งต่อเรื่อง", o: [
+  ["เปลี่ยนเป็น HEIC", "บันทึกเป็น HEIC 10 บิตพร้อมข้อมูลสีของหนัง เฉพาะหนังเรื่องนั้น", "เปิดบนจอ HDR เห็นสีจริง", "จอธรรมดาเห็นสีซีดกว่าในหนัง"],
+  ["ไม่เปลี่ยน", "บันทึกตามชนิดที่ตั้งไว้ โปรแกรมแปลงสีเป็นภาพธรรมดา 8 บิตให้", "เปิดได้ทุกที่ สีไม่ซีด", "ไม่มีข้อมูลสี HDR"],
+] };
+
 export default function SetFrames({ pg }: { pg: SetOpen }) {
   const { sec } = pg;
   const { settings, update } = useSettings();
@@ -24,6 +35,12 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
   const up = (p: Partial<FrameImg>) => void update({ frameImg: { ...fi, ...p } });
   const lossy = fi.format === "jpg" || fi.format === "heic";
   const pickDir = async () => { const d = await pickFolder("เลือกโฟลเดอร์เก็บภาพเฟรม"); if (d) up({ dirMode: "folder", dir: d }); };
+  const pickCache = async () => { const d = await pickFolder("เลือกโฟลเดอร์แคชภาพเต็มของหน้าเฟรม"); if (d) up({ cacheDir: d }); };
+  // ที่ว่างของไดรฟ์ที่เก็บแคช (BUGS ข้อ 170.5 ③)
+  const [space, setSpace] = useState<SpaceOut | null>(null);
+  useEffect(() => { if (sec === "frames") grabApi.space("cache", null, 0, 0, 0, false).then(setSpace, () => setSpace(null)); }, [sec, fi.cacheDir]);
+  const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
+  const hdrN = Object.keys(fi.hdrPick ?? {}).length;
   return (
     <div className="setcard" data-setcard="frames" hidden={sec !== "frames"}>
       <h3>เฟรม</h3>
@@ -39,6 +56,16 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
             options={[{ value: "beside", label: "ข้างไฟล์หนัง" }, { value: "folder", label: "โฟลเดอร์ที่เลือก" }]} />
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pickDir()} data-frames-pick><IcFolder size={15} />เลือกโฟลเดอร์</button>
         </span></div>
+      <div className="setrow" data-frames-row="cache"><div className="lbl">แคชภาพเต็ม<span className="small" data-frames-cache-at><Phr>{`${fi.cacheDir ? `โฟลเดอร์ ${fi.cacheDir} บนไดรฟ์ ${fi.cacheDir[0].toUpperCase()}` : "ในข้อมูลโปรแกรมบนไดรฟ์ C"}${space && space.free < Number.MAX_SAFE_INTEGER ? ` ซึ่งเหลือที่ว่าง ${gb(space.free)}` : ""}`}</Phr></span></div>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pickCache()} data-frames-cache-pick><IcFolder size={15} />เลือกโฟลเดอร์</button>
+          <button type="button" className={"btn btn-sm " + (fi.cacheDir ? "btn-ghost" : "btn-wait")} onClick={() => { if (fi.cacheDir) up({ cacheDir: "" }); }} aria-disabled={!fi.cacheDir || undefined} title={fi.cacheDir ? "กลับไปเก็บในข้อมูลโปรแกรมบนไดรฟ์ C" : "ใช้ที่ตั้งต้นอยู่แล้ว"} data-frames-cache-reset>ที่ตั้งต้น</button>
+          <InfoTip title="แคชภาพเต็มของหน้าเฟรม" tip={CACHE_TIP} /></span></div>
+      <div className="setrow" data-frames-row="hdr"><div className="lbl">หนัง HDR<span className="small" data-frames-hdr-count><Phr>{hdrN ? `จำคำตอบไว้ ${hdrN} เรื่อง ว่าจะเปลี่ยนเป็น HEIC หรือบันทึกเป็นภาพธรรมดา` : "ยังไม่มีคำตอบที่จำไว้ บันทึกเฟรมของหนัง HDR ครั้งแรกโปรแกรมจะถามก่อน"}</Phr></span></div>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <button type="button" className={"btn btn-sm " + (hdrN ? "btn-ghost" : "btn-wait")} aria-disabled={!hdrN || undefined} title={hdrN ? "ลืมคำตอบทุกเรื่อง บันทึกครั้งหน้าโปรแกรมถามใหม่" : "ยังไม่มีคำตอบที่จำไว้"}
+            onClick={() => { if (hdrN) up({ hdrPick: {} }); }} data-frames-hdr-clear>ลืมคำตอบ</button>
+          <InfoTip title="บันทึกเฟรมของหนัง HDR" tip={HDR_TIP} /></span></div>
     </div>
   );
 }

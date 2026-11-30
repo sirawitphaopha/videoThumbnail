@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CheckReq } from "../check/CheckPage";
 import type { Page } from "../../components/Sidebar";
-import RenameBox from "./RenameBox";
+import RenameBox from "../../components/RenameBox";
 import { CardIcon, J, Keep, Phr, Seg, Skel } from "../../components/ui";
 import Dialog from "../../components/Dialog";
 import { IcBitrate, IcLink } from "../../components/icons";

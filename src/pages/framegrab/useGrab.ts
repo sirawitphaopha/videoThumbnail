@@ -32,10 +32,25 @@ async function loadTable(movie: string): Promise<VidTable | null> {
   }
 }
 
-/** แตกภาพเล็กของช่วง r · ภาพขึ้นทีละภาพตามที่แตกเสร็จ · ช่วงใหม่แทนที่ช่วงเดิม */
+/** ภาพในหน้าต่างแคชภาพเต็ม ±1 วินาที (useFullCache) */
+export const cacheFrames = (t: VidTable) => { const fps = t.times.length > 1 ? 1000 * (t.times.length - 1) / Math.max(1, t.times[t.times.length - 1] - t.times[0]) : 24; return 2 * Math.round(fps) + 1; };
+
+/** ที่ว่างของโฟลเดอร์แคชพอไหม เช็กตอนเปิดหนัง เปลี่ยนโฟลเดอร์แคช และก่อนแตกเฟรมทุกครั้ง (BUGS ข้อ 170.5 ③) · คืน true ถ้าพอหรือเช็กไม่ได้ */
+export async function checkSpace(): Promise<boolean> {
+  const g = getGrab(), t = g.table;
+  if (!g.movie || !t) return true;
+  try {
+    const sp = await grabApi.space("cache", g.movie, cacheFrames(t), t.w, t.h, false);
+    if (getGrab().movie === g.movie) setGrab({ space: sp });
+    return sp.ok;
+  } catch { return true; }
+}
+
+/** แตกภาพเล็กของช่วง r · ภาพขึ้นทีละภาพตามที่แตกเสร็จ · ช่วงใหม่แทนที่ช่วงเดิม · ที่ว่างไม่พอไม่แตก หน้าต่างเลือกเวลาค้างไว้บอกเหตุผล */
 export async function extract(r: Range) {
   const g = getGrab(), t = g.table;
   if (!g.movie || !t) return;
+  if (!(await checkSpace())) return;
   const my = ++run;
   if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {});
   const job = thumbJob = nextGrabJob();
@@ -60,10 +75,11 @@ export async function extract(r: Range) {
 /** รับคำขอจากหน้าดูหนังหรือชั้นวาง */
 async function handle(req: GrabReq) {
   const same = getGrab().movie === req.movie;
-  if (!same) { if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {}); run++; dropThumbs(); setGrab({ movie: req.movie, id: req.id, table: null, range: null, sel: [], view: null, ask: null, subTrack: null }); }
+  if (!same) { if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {}); run++; dropThumbs(); setGrab({ movie: req.movie, id: req.id, table: null, range: null, sel: [], view: null, ask: null, subTrack: null, space: null }); }
   else setGrab({ id: req.id ?? getGrab().id });
   const t = await loadTable(req.movie);
   if (!t || getGrab().movie !== req.movie) return;
+  void checkSpace();
   const fr = watchRate(t)!, count = t.times.length;
   if (req.view != null) {
     const n = Math.max(0, Math.min(count - 1, req.view));

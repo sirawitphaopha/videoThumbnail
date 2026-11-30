@@ -27,6 +27,8 @@ import CheckPage, { type CheckReq } from "./pages/check/CheckPage";
 import GraphPage, { GraphBoundary, type GraphReq } from "./pages/graph/GraphPage";
 import WatchPage from "./pages/watch/WatchPage";
 import FrameGrabPage from "./pages/framegrab/FrameGrabPage";
+import RenameAsk from "./components/RenameAsk";
+import HdrAsk from "./components/HdrAsk";
 import { requestGrab, type GrabReq } from "./lib/grabJob";
 import { watchOpen } from "./lib/watchJob";
 import { CheckHost } from "./lib/check";
@@ -132,7 +134,7 @@ function Frame() {
                 {slot("shelf", infoMovie ? <FileInfoPage m={infoMovie} onBack={() => setInfoId(null)} onAv={(path) => { setInfoId(null); setAvPath(path); setPage("av"); }} />
                   : <ShelfPage onWatch={(path, id) => openWatch(path, id)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} sel={shelfSel} setSel={setShelfSel} />)}
                 {slot("watch", <WatchPage onGrab={openGrab} />)}
-                {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage({ path: image }); setPage("poster"); }} />)}
+                {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage({ path: image }); setPage("poster"); }} onSettings={() => { requestSettingsSec("frames"); setPage("settings"); }} />)}
                 {slot("poster", <PosterPage initialPath={posterPath} initialImage={posterImage} onPage={goPage} onConsumed={() => { setPosterPath(null); setPosterImage(null); }} />)}
                 {slot("link", <LinkPage />)}
                 {slot("av", <AvPage initialPath={avPath} onConsumed={() => setAvPath(null)} onPage={goPage} onGraph={(path, track) => openGraph({ path, track })} />)}
@@ -148,6 +150,8 @@ function Frame() {
           </main>
         </div>
       ))}
+      <RenameAsk />
+      <HdrAsk />
       <CloseGuard onGoLink={() => { setLinkJob({ view: "table" }); setInfoId(null); setPage("link"); }} onGoSub={() => { setInfoId(null); setPage("subtitle"); }} />
       <OverlayScrollbar />
     </div>

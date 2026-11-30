@@ -185,6 +185,7 @@ pub fn rename_movie(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: Strin
     if app.try_state::<Arc<crate::cover::link::LinkStore>>().is_some_and(|s| s.is_busy()) {
         return Err(problem("inuse", "กำลังยืนยันปกจับคู่อยู่ รอให้เสร็จก่อน", None));
     }
+    let old_path = lib.movies.lock().unwrap().iter().find(|m| m.id == id).map(|m| PathBuf::from(&m.path));
     let res = rename_in_library(&lib, &id, &stem);
     // คำสั่งอ่านโฟลเดอร์ที่มาระหว่างเปลี่ยนชื่อ (เช่นงานห่อเป็น MKV จบพอดี) สั่งอ่านต่อที่นี่ ทั้งเปลี่ยนชื่อสำเร็จและไม่สำเร็จ (AUDIT ข้อ 51)
     if lib.take_rescan() {
@@ -196,6 +197,16 @@ pub fn rename_movie(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: Strin
         if !m.linked.is_empty() {
             let new_path = PathBuf::from(&m.path);
             if let Some(up) = lib.update_movie(&id, |x| crate::cover::link::rename_beside(x, &new_path)) { m = up; }
+        }
+        // ภาพเฟรมที่บันทึกไว้เปลี่ยนชื่อตาม (BUGS ข้อ 170.5 ① พี่กันเลือกให้เปลี่ยนตาม) · เปลี่ยนไม่ได้ก็ไม่ทำให้การเปลี่ยนชื่อหนังล้ม
+        if let (Some(old), Some(settings)) = (old_path.as_ref(), app.try_state::<crate::app::store::SettingsStore>()) {
+            let folder = crate::grab::names::folder_now(&settings);
+            let mv = |a: &Path, b: &Path| move_no_replace(a, b).map_err(|e| e.title);
+            if let Ok(r) = crate::grab::names::rename_frames(old, Path::new(&m.path), folder.as_deref(), &mv) {
+                if !r.moved.is_empty() {
+                    if let Some(up) = lib.update_movie(&id, |x| crate::grab::names::remap_saved(&mut x.frames_saved, &r.moved)) { m = up; }
+                }
+            }
         }
         let _ = app.emit("movie-updated", &m);
         // ไฟล์เปลี่ยนชื่อแล้วจริง · บันทึกคลังไม่สำเร็จก็ยังนับว่าเปลี่ยนชื่อสำเร็จ อ่านโฟลเดอร์ครั้งหน้าคลังตามทันเอง (จำด้วยเลขประจำไฟล์)

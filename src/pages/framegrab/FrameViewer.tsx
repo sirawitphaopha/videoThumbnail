@@ -8,6 +8,7 @@ import { thumbUrl } from "../../lib/api";
 import { useEscClose } from "../../lib/popup";
 import type { Framerate } from "../../lib/vidFrames";
 import { clock } from "./grabCalc";
+import SaveFormat from "./SaveFormat";
 import type { SubOpt } from "./useGrabSubs";
 
 export type ViewerProps = {
@@ -51,9 +52,10 @@ export default function FrameViewer(p: ViewerProps) {
         <span className="gvsize small" data-gvsize>{p.full ? `ภาพเต็ม ${p.natW} × ${p.natH}` : "ภาพเล็ก กำลังโหลดภาพเต็ม"}</span>
         <span className="gvspace" />
         {p.subOpts.length > 0 && <Dropdown label="ซับ" value={p.subId ?? ""} options={opts} onChange={(v) => p.onSub(v || null)} />}
-        <button type="button" className={"btn btn-ghost btn-sm" + (p.liked ? " on" : "")} onClick={p.onLike} aria-pressed={p.liked} aria-disabled={!!p.likeWhy} title={p.likeWhy ?? (p.liked ? "เลิกหัวใจ (H)" : "กดหัวใจ (H)")} data-gvlike><IcLike size={15} fill={p.liked} />{p.liked ? "ชอบแล้ว" : "หัวใจ"}</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={p.onCopy} title="คัดลอกภาพเต็มลงคลิปบอร์ด (Ctrl+C)" data-gvcopy><IcCopy size={15} />คัดลอก</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={p.onCover} title="ใช้เฟรมนี้เป็นปกของหนัง ไปหน้าใส่โปสเตอร์เพื่อครอปก่อน" data-gvcover><IcPoster size={15} />เป็นปก</button>
+        <button type="button" className={"btn btn-ghost btn-sm" + (p.liked ? " on" : "")} onClick={p.onLike} aria-pressed={p.liked} aria-disabled={!!p.likeWhy} title={p.likeWhy ?? (p.liked ? "เลิกหัวใจ (H)" : "กดหัวใจ (H)")} aria-label={p.liked ? "ชอบแล้ว" : "หัวใจ"} data-gvlike><IcLike size={15} fill={p.liked} /><span className="gvlbl">{p.liked ? "ชอบแล้ว" : "หัวใจ"}</span></button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={p.onCopy} title="คัดลอกภาพเต็มลงคลิปบอร์ด (Ctrl+C)" aria-label="คัดลอก" data-gvcopy><IcCopy size={15} /><span className="gvlbl">คัดลอก</span></button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={p.onCover} title="ใช้เฟรมนี้เป็นปกของหนัง ไปหน้าใส่โปสเตอร์เพื่อครอปก่อน" aria-label="เป็นปก" data-gvcover><IcPoster size={15} /><span className="gvlbl">เป็นปก</span></button>
+        <SaveFormat />
         <button type="button" className="btn btn-main btn-sm" onClick={p.onSave} title={p.saved ? "เฟรมนี้บันทึกไว้แล้ว กดแล้วโปรแกรมบอกที่อยู่ไฟล์เดิม" : `บันทึกเป็นไฟล์ ${p.fmt} (Ctrl+S)`} data-gvsave><IbSave size={15} />{p.saved ? "บันทึกแล้ว" : `บันทึก ${p.fmt}`}</button>
         <button type="button" className="btn btn-ghost gvicon" onClick={p.onClose} aria-label="ปิดภาพขยาย" title="ปิดภาพขยาย (Esc)"><IcClose /></button>
       </div>

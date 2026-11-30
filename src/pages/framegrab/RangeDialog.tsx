@@ -10,7 +10,7 @@ import { fileSec } from "../../lib/watchJob";
 import Timeline from "../watch/Timeline";
 import { clock, countOf, MAX_SPAN_MS, parseClock, rangeLength, rangeOf, spanMs, type Range } from "./grabCalc";
 
-export default function RangeDialog(p: { movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; onGo: (r: Range) => void; onClose: () => void }) {
+export default function RangeDialog(p: { movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; blockWhy?: string | null; onGo: (r: Range) => void; onClose: () => void }) {
   const count = p.table.times.length, durMs = p.fr.timeAt(count);
   const [r, setR] = useState<Range>(p.init);
   const [aTxt, setATxt] = useState(clock(p.fr.timeAt(p.init.a)));
@@ -36,12 +36,12 @@ export default function RangeDialog(p: { movie: string; table: VidTable; fr: Fra
   };
   const len = spanMs(p.fr, r);
   // พิมพ์ช่วงเกิน 10 วินาทีแล้วกดแตกเฟรมเลย ครั้งแรกตัดแล้วบอกก่อน ไม่ปิดหน้าต่างทันที (ผู้ช่วยตรวจทาน ข้อ 14)
-  const go = () => { const c = commit(); if (!c) return; if (cutJust.current) { cutJust.current = false; return; } p.onGo(c.x); };
+  const go = () => { if (p.blockWhy) return; const c = commit(); if (!c) return; if (cutJust.current) { cutJust.current = false; return; } p.onGo(c.x); };
   return (
     <Dialog open onClose={p.onClose} kind="menu" width={760} title="เลือกช่วงเวลาที่จะแตกเฟรม"
       actions={<>
         <button type="button" className="btn btn-ghost" onClick={p.onClose}>ยกเลิก</button>
-        <button type="button" className="btn btn-main" onClick={go} data-rangego><IcFrames size={15} />แตกเฟรม {countOf(r).toLocaleString("en-US")} ภาพ</button>
+        <button type="button" className={"btn " + (p.blockWhy ? "btn-wait" : "btn-main")} onClick={go} aria-disabled={!!p.blockWhy || undefined} title={p.blockWhy ?? undefined} data-rangego><IcFrames size={15} />แตกเฟรม {countOf(r).toLocaleString("en-US")} ภาพ</button>
       </>}>
       <div className="grd" data-rangedlg>
         <div className="small" style={{ whiteSpace: "pre-line" }} data-range-help>{"กดบนเส้นเวลาเพื่อเลือกช่วงที่เริ่มก่อนจุดนั้น 1 วินาทีและจบหลังจุดนั้น 4 วินาที\nแล้วลากปลายแถบสีหรือพิมพ์เวลาเพื่อปรับ แต่ยาวได้ไม่เกิน 10 วินาที"}</div>
@@ -55,6 +55,7 @@ export default function RangeDialog(p: { movie: string; table: VidTable; fr: Fra
         </div>
         {p.cut && <div className="grd-warn" data-range-cut>ฉากนี้ยาว {(spanMs(p.fr, p.full!) / 1000).toFixed(1)} วินาที เกิน 10 วินาทีที่แตกได้ โปรแกรมจึงตั้ง 10 วินาทีแรกของฉากไว้ให้ ลากแถบสีไปช่วงอื่นในฉากได้</div>}
         {bad && <div className="grd-warn" data-range-bad>{bad}</div>}
+        {p.blockWhy && <div className="grd-warn" data-range-space>{p.blockWhy} ย้ายโฟลเดอร์แคชไปไดรฟ์อื่นได้ในหน้าตั้งค่าหัวข้อเฟรม</div>}
         <div className="small" data-range-sum>ช่วง {clock(p.fr.timeAt(r.a))} ถึง {clock(p.fr.timeAt(r.b + 1))} มี {countOf(r).toLocaleString("en-US")} เฟรม หนังเรื่องนี้ {p.fr.value.toFixed(3).replace(/\.?0+$/, "")} เฟรมต่อวินาที</div>
       </div>
     </Dialog>

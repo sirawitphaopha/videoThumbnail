@@ -65,3 +65,20 @@
 .grd-f .inp { height: 36px; font-variant-numeric: tabular-nums; }
 .grd-len input { width: 100%; accent-color: var(--accent); }
 .grd-warn { font-size: 13px; color: var(--warn-ink); background: var(--warn-soft); border-radius: 8px; padding: 8px 10px; }
+
+/* แถบเตือนที่ว่างไม่พอของหน้าเฟรม (BUGS ข้อ 170.5 ③) บรรทัดเดียว ปุ่มย้ายโฟลเดอร์ชิดขวา */
+.gp .gspace-note { display: flex; align-items: center; gap: 10px; }
+.gp .gspace-note > span { flex: 1; min-width: 0; }
+.gp .gspace-note .btn { flex: none; }
+
+/* ดรอปดาวน์ชนิดไฟล์กับแถบเลื่อนคุณภาพข้างปุ่มบันทึก (SaveFormat.tsx · BUGS ข้อ 170.6) */
+.gp .gfmt { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.gp .gqual { display: inline-flex; align-items: center; gap: 6px; }
+.gp .gqual .range { width: 84px; }
+.gp .gqual .small { min-width: 34px; font-variant-numeric: tabular-nums; }
+
+/* แถบบนของภาพขยายแคบ (มีแถบเลื่อนคุณภาพของ JPG HEIC ที่หน้าต่าง 1280 × 800 · BUGS ข้อ 170.6) ซ่อนขนาดภาพกับคำบนปุ่มหัวใจ คัดลอก เป็นปก เหลือไอคอน ชี้แล้วขึ้นชื่อปุ่ม */
+.gp .gview { container-type: inline-size; }
+@container (max-width: 1180px) {
+  .gp .gvtop:has([data-gqual]) .gvsize, .gp .gvtop:has([data-gqual]) .gvlbl { display: none; }
+}

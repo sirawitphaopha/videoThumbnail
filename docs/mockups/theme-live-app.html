@@ -261,6 +261,9 @@
     poster_view: (a) => { const hit = T.find(([t, y, c]) => c && String(a.path).includes(slug(t, y))) ?? T[0]; const [t, y, c1, c2, c3] = hit; return { preview: poster(t, y, c1, c2, c3, 2000, 3000), width: 2000, height: 3000, fileSize: 1840000, ext: "jpg" }; },
     get_settings: () => ({ settings, loadedFrom: "file" }),
     set_settings: (a) => { if (a.patch.tone) { try { localStorage.setItem("theme-pink", a.patch.tone); } catch { /* ไม่จำก็ได้ */ } } return Object.assign(settings, a.patch); },
+    // เปลี่ยนชื่อหนังในระบบจำลอง (หน้าต่างเปลี่ยนชื่อของหน้าดูหนังกับหน้าเฟรม BUGS ข้อ 170.5 ①) · ชื่อ ชน ใช้ไม่ได้
+    check_rename: (a) => (/ชน/.test(a.stem) ? { kind: "duplicate", title: "มีไฟล์ชื่อนี้อยู่แล้ว", detail: null } : null),
+    rename_movie: (a) => { const m = movies.find((x) => x.id === a.id); if (!m) throw { kind: "missing", title: "ไม่เจอเรื่องนี้ในชั้น", detail: null }; const ext = m.path.slice(m.path.lastIndexOf(".")); m.path = m.path.slice(0, m.path.lastIndexOf("\\") + 1) + a.stem + ext; m.name = a.stem; setTimeout(() => window.__emit("movie-updated", structuredClone(m)), 0); return structuredClone(m); },
     get_library: () => ({ movies, folders: [{ path: "D:\\หนัง", ok: true, count: 12, error: null }, { path: "E:\\หนังเก่า", ok: true, count: 2, error: null }], scanning: false }),
     check_tools: () => [["mkvmerge", "mkvmerge v103.0 ('The Darkness') 64-bit"], ["mkvextract", "mkvextract v103.0 ('The Darkness') 64-bit"], ["mkvpropedit", "mkvpropedit v103.0 ('The Darkness') 64-bit"], ["ffmpeg", "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"], ["ffprobe", "ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers"], ["MediaInfo", "MediaInfo Command line, MediaInfoLib - v26.10"]].map(([name, version]) => ({ name, ok: true, version })),
     check_icaros: () => false, running_jobs: () => 0, check_running: () => false, extract_running: () => false, hash_running: () => false, convert_running: () => false,
@@ -339,8 +342,36 @@
     grab_thumbs_stop: () => null,
     grab_full: async (a) => { await new Promise((r) => setTimeout(r, window.__grabFullMs ?? 120)); await chSend(a.out, 0, { done: a.count, dir: "/__simgrab" }); await chSend(a.out, 1, { end: true, dir: "/__simgrab" }); return a.count; },
     grab_full_stop: () => null, grab_clean: () => 0,
-    grab_save: (a) => a.req.items.map((it) => ({ n: it.n, status: a.req.dest === "copy" ? "copied" : WATCH.likes["s" + it.n] ? "exists" : (WATCH.likes["s" + it.n] = 1, "saved"), path: a.req.dest === "copy" ? null : `D:\\หนัง\\ฉากตัด (2025) frames\\ฉากตัด (2025) ${it.n} frame ${it.n}.png`, w: 1280, h: 720, error: null })),
-    grab_saved: () => Object.keys(WATCH.likes).filter((k) => k.startsWith("s")).map((k) => ({ n: Number(k.slice(1)), path: `D:\\หนัง\\ฉากตัด (2025) frames\\f ${k.slice(1)}.png`, exists: true, recorded: true })),
+    // ภาพที่บันทึกจำแยกตามเฟรมกับส่วนต่อท้ายของซับ (BUGS ข้อ 170.5 ②) · window.__grabClash ตั้งรายชื่อเรื่องที่ชื่อชน จำลองบันทึกไม่ได้ (ข้อ ①)
+    grab_save: (a) => {
+      window.__lastSaveReq = a.req;
+      if (window.__grabClash?.length) throw "clash:" + window.__grabClash.join("\n");
+      const lang = a.req.sub ? (/^[a-z]{3}$/i.test(a.req.sub.lang || "") && a.req.sub.lang !== "und" ? a.req.sub.lang.toLowerCase() : /\.th\./.test(a.req.sub.path || "") ? "tha" : "") : null;
+      WATCH.saved ??= {};
+      const mk = a.req.movie + "|";
+      return a.req.items.map((it) => {
+        if (a.req.dest === "copy") return { n: it.n, status: "copied", path: null, w: 1280, h: 720, error: null };
+        let tag = "", k = 1;
+        if (lang != null) for (;; k++) { tag = (lang ? "sub " + lang : "sub") + (k > 1 ? ` (${k})` : ""); const had = WATCH.saved[mk + it.n + "|" + tag]; if (!had) break; if (had.track === a.req.sub.key) return { n: it.n, status: "exists", path: had.path, w: 0, h: 0, error: null }; }
+        const had = WATCH.saved[mk + it.n + "|" + tag];
+        if (had) return { n: it.n, status: "exists", path: had.path, w: 0, h: 0, error: null };
+        const ext = a.req.hdr ? "heic" : ({ jpg: "jpg", tiff: "tif" }[a.req.format || settings.frameImg?.format] ?? (a.req.format || settings.frameImg?.format || "png"));
+        const path = `D:\\หนัง\\ฉากตัด (2025) frames\\ฉากตัด (2025) 00-00-00.000 frame ${it.n}${tag ? " " + tag : ""}.${ext}`;
+        WATCH.saved[mk + it.n + "|" + tag] = { path, track: a.req.sub?.key ?? "" };
+        return { n: it.n, status: "saved", path, w: 1280, h: 720, error: null };
+      });
+    },
+    grab_saved: (a) => Object.entries(WATCH.saved ?? {}).filter(([k]) => k.startsWith(a.movie + "|")).map(([k, v]) => ({ n: Number(k.split("|")[1]), tag: k.split("|")[2], path: v.path, exists: true, recorded: true })),
+    grab_clash: () => window.__grabClash ?? [],
+    // ข้อมูลสีของหนัง (BUGS ข้อ 170.5 ④) · window.__grabColor ตั้งเป็นหนัง HDR ได้ · ตั้งต้นเป็นหนังธรรมดา
+    grab_color: () => window.__grabColor ?? { transfer: "bt709", primaries: "bt709", matrix: "bt709", range: "tv", bits: 8, hdr: false, deep: false },
+    // ที่ว่างก่อนแตกเฟรม (BUGS ข้อ 170.5 ③) · window.__grabFree ไบต์ที่ว่างของไดรฟ์ C ตั้งน้อยไว้จำลองที่ว่างไม่พอ · ไดรฟ์อื่นว่างพอเสมอ
+    grab_space: (a) => {
+      const dir = a.target === "cache" ? (settings.frameImg?.cacheDir || "C:\\Users\\PKH\\AppData\\Local\\com.pkh.movieshelf") + "\\grab" : "D:\\หนัง\\frames";
+      const drive = dir[0].toUpperCase(), free = drive === "C" ? (window.__grabFree ?? 4e11) : 9e11;
+      const need = a.frames * Math.floor(a.w * a.h * 3 * (a.deep ? 2 : 1) / 2) + 2 * 1024 ** 3;
+      return { ok: free >= need, need, free, drive, dir };
+    },
     grab_dir: () => "D:\\หนัง\\ฉากตัด (2025) frames",
     vid_scenes: async () => { await new Promise((r) => setTimeout(r, 300)); return Array.from({ length: 20 }, (_, i) => 30 + i * 170); },
     vid_scenes_stop: () => null,

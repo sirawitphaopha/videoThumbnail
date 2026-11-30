@@ -186,7 +186,12 @@ mod heif {
     const COMPRESSION_HEVC: c_int = 1;
     const COLORSPACE_RGB: c_int = 1;
     const CHROMA_INTERLEAVED_RGB: c_int = 10;
+    /// heif_chroma_interleaved_RRGGBB_LE ค่าละ 16 bit ใช้ 10 bit ล่าง (ภาพ HDR ของหน้าเฟรม BUGS ข้อ 170.5 ④)
+    const CHROMA_INTERLEAVED_RRGGBB_LE: c_int = 14;
     const CHANNEL_INTERLEAVED: c_int = 10;
+    /// heif_color_profile_nclx รุ่น 1 (heif_color.h) · libheif อ่านรหัสสามตัวกับ full_range ตอนเข้ารหัส ค่าพิกัดสีเป็นข้อมูลประกอบ
+    #[repr(C)]
+    struct Nclx { version: u8, primaries: c_int, transfer: c_int, matrix: c_int, full_range: u8, xy: [f32; 8] }
 
     struct Lib {
         ctx_alloc: unsafe extern "C" fn() -> *mut c_void,
@@ -200,6 +205,9 @@ mod heif {
         image_release: unsafe extern "C" fn(*mut c_void),
         encode_image: unsafe extern "C" fn(*mut c_void, *const c_void, *mut c_void, *const c_void, *mut *mut c_void) -> HeifError,
         write: unsafe extern "C" fn(*mut c_void, *const Writer, *mut c_void) -> HeifError,
+        nclx_alloc: unsafe extern "C" fn() -> *mut Nclx,
+        nclx_free: unsafe extern "C" fn(*mut Nclx),
+        set_nclx: unsafe extern "C" fn(*mut c_void, *const Nclx) -> HeifError,
     }
 
     // เปิดครั้งเดียวแล้วค้างไว้จนปิดโปรแกรม ไม่เปิดจนกว่าจะบันทึก HEIC ครั้งแรก · ถอด DLL ตัวเข้ารหัสออกระหว่างทำงานไม่ปลอดภัย
@@ -233,6 +241,9 @@ mod heif {
                 image_release: std::mem::transmute(need("heif_image_release")?),
                 encode_image: std::mem::transmute(need("heif_context_encode_image")?),
                 write: std::mem::transmute(need("heif_context_write")?),
+                nclx_alloc: std::mem::transmute(need("heif_nclx_color_profile_alloc")?),
+                nclx_free: std::mem::transmute(need("heif_nclx_color_profile_free")?),
+                set_nclx: std::mem::transmute(need("heif_image_set_nclx_color_profile")?),
             }
         };
         Ok(LIB.get_or_init(|| l))
@@ -286,6 +297,45 @@ mod heif {
         Ok(out)
     }
 
+    /// รูป RGB ค่าละ 10 bit (0 ถึง 1023) พร้อมรหัสสี CICP (สี การแปลงแสง เมทริกซ์ ช่วงเต็ม) คืนไฟล์ HEIC 10 bit ที่จอ HDR อ่านสีได้ (BUGS ข้อ 170.5 ④)
+    pub fn encode10(dir: &Path, rgb10: &[u16], w: u32, h: u32, quality: i32, cicp: (u8, u8, u8, bool)) -> Result<Vec<u8>, String> {
+        if rgb10.len() != w as usize * h as usize * 3 { return Err("ขนาดข้อมูลรูปไม่ตรงกับความกว้างและความสูง".into()); }
+        let l = lib(dir)?;
+        let mut out: Vec<u8> = Vec::new();
+        unsafe {
+            let ctx = (l.ctx_alloc)();
+            if ctx.is_null() { return Err("เปิด libheif ไม่สำเร็จ".into()); }
+            let (mut enc, mut img) = (null_mut(), null_mut());
+            let nclx = (l.nclx_alloc)();
+            let r = (|| -> Result<(), String> {
+                if nclx.is_null() { return Err("เตรียมข้อมูลสีไม่สำเร็จ".into()); }
+                (*nclx).primaries = cicp.0 as c_int; (*nclx).transfer = cicp.1 as c_int; (*nclx).matrix = cicp.2 as c_int; (*nclx).full_range = cicp.3 as u8;
+                check((l.get_encoder)(ctx, COMPRESSION_HEVC, &mut enc), "เปิดตัวเข้ารหัส x265")?;
+                check((l.set_quality)(enc, quality), "ตั้งคุณภาพ")?;
+                check((l.image_create)(w as c_int, h as c_int, COLORSPACE_RGB, CHROMA_INTERLEAVED_RRGGBB_LE, &mut img), "เตรียมรูป")?;
+                check((l.add_plane)(img, CHANNEL_INTERLEAVED, w as c_int, h as c_int, 10), "เตรียมพื้นที่รูป")?;
+                check((l.set_nclx)(img, nclx), "ใส่ข้อมูลสี HDR")?;
+                let mut stride: c_int = 0;
+                let plane = (l.get_plane)(img, CHANNEL_INTERLEAVED, &mut stride);
+                if plane.is_null() { return Err("เตรียมพื้นที่รูปไม่สำเร็จ".into()); }
+                let row = w as usize * 3;
+                for y in 0..h as usize {
+                    let dst = plane.add(y * stride as usize);
+                    for (i, v) in rgb10[y * row..(y + 1) * row].iter().enumerate() { let b = v.min(&1023).to_le_bytes(); *dst.add(i * 2) = b[0]; *dst.add(i * 2 + 1) = b[1]; }
+                }
+                check((l.encode_image)(ctx, img as *const c_void, enc, null(), null_mut()), "เข้ารหัส HEIC")?;
+                let writer = Writer { api_version: 1, write: collect };
+                check((l.write)(ctx, &writer, &mut out as *mut Vec<u8> as *mut c_void), "เขียนไฟล์ HEIC")
+            })();
+            if !nclx.is_null() { (l.nclx_free)(nclx); }
+            if !img.is_null() { (l.image_release)(img); }
+            if !enc.is_null() { (l.encoder_release)(enc); }
+            (l.ctx_free)(ctx);
+            r?;
+        }
+        Ok(out)
+    }
+
     /// รับรูป RGB 8 bit คืนไฟล์ HEIC ทั้งไฟล์ · libheif แปลงเป็น YCbCr 4:2:0 กับจัดการด้านคี่เอง
     pub fn encode(dir: &Path, rgb: &[u8], w: u32, h: u32, quality: i32) -> Result<Vec<u8>, String> {
         if rgb.len() != w as usize * h as usize * 3 { return Err("ขนาดข้อมูลรูปไม่ตรงกับความกว้างและความสูง".into()); }
@@ -304,11 +354,16 @@ mod heif {
 }
 
 /// 8 bit 4:2:0 โปรแกรมดูรูปทั่วไปเปิดได้ · ขาวดำเก็บเป็นสีที่ทุกช่องเท่ากัน เพราะ HEVC แบบขาวดำล้วนหลายโปรแกรมเปิดไม่ได้
-fn encode_heic(tools: &Path, png: &[u8], o: &GraphImg) -> Result<(Vec<u8>, u32, u32), String> {
+pub(crate) fn encode_heic(tools: &Path, png: &[u8], o: &GraphImg) -> Result<(Vec<u8>, u32, u32), String> {
     let src = image::load_from_memory_with_format(png, ImageFormat::Png).map_err(|e| format!("อ่านรูปจากหน้าจอไม่ได้: {e}"))?;
     let (w, h) = (src.width(), src.height());
     let rgb = if o.gray { src.grayscale().to_rgb8() } else { src.to_rgb8() };
     Ok((heif::encode(tools, rgb.as_raw(), w, h, o.quality.clamp(1, 100) as i32)?, w, h))
+}
+
+/// HEIC 10 bit พร้อมรหัสสี CICP ของภาพเฟรมจากหนัง HDR (grab/hdr.rs · BUGS ข้อ 170.5 ④)
+pub fn encode_heic10(tools: &Path, rgb10: &[u16], w: u32, h: u32, quality: u8, cicp: (u8, u8, u8, bool)) -> Result<Vec<u8>, String> {
+    heif::encode10(tools, rgb10, w, h, quality.clamp(1, 100) as i32, cicp)
 }
 
 #[tauri::command]

@@ -15,6 +15,7 @@ import type { GrabReq } from "../../lib/grabJob";
 import { copyFrame, itemOf, saveFrames, setLike } from "../framegrab/grabActions";
 import { PlayerBar } from "./PlayerBar";
 import WatchMenu, { type WatchAct } from "./WatchMenu";
+import { askRename } from "../../lib/renameAsk";
 import { watchStartView } from "./WatchStart";
 import { useWatch } from "./useWatch";
 import { scenesOf, sceneStep } from "../../lib/sceneJob";
@@ -76,6 +77,7 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
     else if (a === "grabScene") grab(true);
     else if (a === "save") void saveFrames(gm, [itemOf(gm.table, at)], toast);
     else if (a === "copy") void copyFrame(gm, itemOf(gm.table, at), toast);
+    else if (a === "rename") askRename(gm.movie);
     else if (a === "like") void setLike(w.id, [{ n: at, ms: gm.table.times[at] ?? 0 }], !pg.movieRec?.likes?.some((l) => l.n === at), toast);
   };
   const outside = (pl: PlayerInfo | null) => {
@@ -128,7 +130,7 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
         {w.mpvErr && <div className="wwait bad" data-wmpverr>เปิดหนังด้วย mpv ไม่ได้ {w.mpvErr}</div>}
       </div>
       {fr && durMs > 0 && <PlayerBar pg={pg} full={full} onFull={() => setFull(!full)} onGrab={() => grab()} />}
-      {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
+      {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} onShelf={!!pg.movieRec} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
     </div>
   );
 }

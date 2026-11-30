@@ -30,9 +30,10 @@ fn end(job: u64) {
 pub const THUMB_QUALITY: u8 = 50;
 
 /// ตัวเลือก ffmpeg แตก count เฟรมจาก ss เป็นภาพดิบ rgb24 ขนาด w × h
-pub(crate) fn thumb_args(movie: &Path, ss: f64, count: u32, w: u32, h: u32) -> Vec<OsString> {
+/// pre ตัวกรองหน้าสุด (แปลงแสงของหนัง HDR hdr::sdr_pre · หนังธรรมดาว่าง)
+pub(crate) fn thumb_args(movie: &Path, ss: f64, count: u32, w: u32, h: u32, pre: &str) -> Vec<OsString> {
     let mut a = seek_args(movie, ss, count);
-    a.extend(["-an".into(), "-sn".into(), "-vf".into(), format!("scale={w}:{h}:flags=bilinear,setsar=1,format=rgb24").into(),
+    a.extend(["-an".into(), "-sn".into(), "-vf".into(), format!("{pre}scale={w}:{h}:flags=bilinear,setsar=1,format=rgb24").into(),
         "-f".into(), "rawvideo".into(), "-".into()]);
     a
 }
@@ -58,7 +59,7 @@ pub async fn grab_thumbs(app: AppHandle, movie: String, job: u64, ss: f64, count
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
         let (w, h) = (even(w), even(h));
         let count = count.clamp(1, super::calc::MAX_FRAMES);
-        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", thumb_args(&p, ss, count, w, h))
+        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", thumb_args(&p, ss, count, w, h, super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))))
             .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
         let mut stdout = child.stdout.take().ok_or("อ่านภาพจาก ffmpeg ไม่ได้")?;
@@ -88,10 +89,10 @@ pub fn grab_thumbs_stop(job: u64) {
 }
 
 /// ภาพเล็กตอนชี้เส้นเวลา กระโดดไป keyframe ใกล้ที่สุดก่อนเวลานั้นแล้วเอาภาพแรก ขึ้นเร็วแต่อาจคลาดจากจุดที่ชี้นิดหน่อย (28.22.5)
-pub(crate) fn peek_args(movie: &Path, t: f64, h: u32) -> Vec<OsString> {
+pub(crate) fn peek_args(movie: &Path, t: f64, h: u32, pre: &str) -> Vec<OsString> {
     vec!["-v".into(), "error".into(), "-nostdin".into(), "-noaccurate_seek".into(), "-ss".into(), format!("{:.3}", t.max(0.0)).into(),
         "-i".into(), movie.into(), "-map".into(), "0:V:0".into(), "-frames:v".into(), "1".into(), "-an".into(), "-sn".into(),
-        "-vf".into(), format!("scale=-2:{}", even(h)).into(), "-f".into(), "image2pipe".into(), "-c:v".into(), "mjpeg".into(), "-q:v".into(), "6".into(), "-".into()]
+        "-vf".into(), format!("{pre}scale=-2:{}", even(h)).into(), "-f".into(), "image2pipe".into(), "-c:v".into(), "mjpeg".into(), "-q:v".into(), "6".into(), "-".into()]
 }
 
 /// ภาพเล็กตอนชี้เส้นเวลา t วินาทีของไฟล์ สูง h จุด เป็น data URL
@@ -101,7 +102,7 @@ pub async fn grab_peek(app: AppHandle, movie: String, t: f64, h: u32) -> Result<
     tauri::async_runtime::spawn_blocking(move || {
         let p = PathBuf::from(&movie);
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
-        let o = run_tool_timeout(&tools, "ffmpeg", peek_args(&p, t, h), Duration::from_secs(15))?;
+        let o = run_tool_timeout(&tools, "ffmpeg", peek_args(&p, t, h, super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))), Duration::from_secs(15))?;
         if !tool_succeeded("ffmpeg", &o.status) || o.stdout.len() < 4 { return Err("ดึงภาพตัวอย่างไม่ได้".into()); }
         Ok(format!("data:image/jpeg;base64,{}", crate::audio::audiograph::b64(&o.stdout)))
     }).await.map_err(|e| e.to_string())?

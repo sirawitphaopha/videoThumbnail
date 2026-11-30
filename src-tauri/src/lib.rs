@@ -87,9 +87,12 @@ pub fn run() {
                 }
             }
             // แคชภาพเต็มของหน้าเฟรมจากรอบก่อน ลบทิ้งทั้งหมด (BUGS ข้อ 170 · grab/full.rs) · โฟลเดอร์ว่างไว้ให้ asset protocol
-            if let Ok(g) = app.path().app_local_data_dir().map(|d| d.join("grab")) {
+            // โฟลเดอร์แคชที่ตั้งเองในหน้าตั้งค่า (BUGS ข้อ 170.5 ③) ลบเฉพาะโฟลเดอร์รอบข้างในโฟลเดอร์ grab ของมัน
+            let mut roots: Vec<std::path::PathBuf> = app.path().app_local_data_dir().map(|d| d.join("grab")).into_iter().collect();
+            if let Ok(c) = grab::full::cache_root(&app.handle().clone()) { roots.push(c); }
+            for g in roots {
                 for e in std::fs::read_dir(&g).into_iter().flatten().flatten() {
-                    if e.path().is_dir() { let _ = std::fs::remove_dir_all(e.path()); }
+                    if e.path().is_dir() && e.file_name().to_str().is_some_and(grab::calc::run_ok) { let _ = std::fs::remove_dir_all(e.path()); }
                 }
             }
             // หน้าต่างตั้งไว้ไม่แสดงตอนสร้าง (tauri.conf.json visible:false) แสดงที่นี่
@@ -155,7 +158,7 @@ pub fn run() {
         subtitle::subdoc::subdoc_open, subtitle::subdoc::subdoc_stamp, subtitle::subdoc::subdoc_save, subtitle::subdoc::subdoc_convert, subtitle::subdoc::subdoc_free_name, subtitle::subdoc::subdoc_render, subtitle::subdoc::subdoc_parse_text, subtitle::subdoc::subdoc_temp, subtitle::subshot::sub_overlay, subtitle::subshot::vid_snapshot, video::vidframes::vid_colorspace,
         subtitle::subdoc::subdoc_set_dirty, subtitle::subdoc::subdoc_autosave, subtitle::subdoc::subdoc_autosaves, subtitle::subdoc::subdoc_open_autosave, subtitle::fonts::font_families,
         video::vidframes::vid_table, video::vidframes::vid_table_stop, video::vidframes::vid_frames, video::vidframes::vid_scenes, video::vidframes::vid_scenes_stop, video::vidframes::vid_keys_load, video::vidframes::vid_keys_save, video::vidplay::vid_play, video::vidplay::vid_play_stop, video::mpvplay::mpv_play, video::mpvplay::mpv_state, video::mpvplay::mpv_rect, video::mpvplay::mpv_sub, video::mpvplay::mpv_volume, video::mpvplay::mpv_stop, video::mpvplay::mpv_available, video::mpvplay::mpv_dev_props, video::mpvplay::mpv_dev_shot,
-        grab::thumbs::grab_thumbs, grab::thumbs::grab_thumbs_stop, grab::thumbs::grab_peek, grab::full::grab_full, grab::full::grab_full_stop, grab::full::grab_clean, grab::save::grab_save, grab::grab_saved, grab::grab_dir, grab::set_frame_like,
+        grab::thumbs::grab_thumbs, grab::thumbs::grab_thumbs_stop, grab::thumbs::grab_peek, grab::full::grab_full, grab::full::grab_full_stop, grab::full::grab_clean, grab::save::grab_save, grab::grab_saved, grab::grab_dir, grab::set_frame_like, grab::names::grab_clash, grab::space::grab_space, grab::hdr::grab_color,
         video::mpvwatch::mpv_watch_open, video::mpvwatch::mpv_watch_tracks, video::mpvwatch::mpv_watch_track, video::mpvwatch::mpv_watch_pause, video::mpvwatch::mpv_watch_seek, video::mpvwatch::mpv_watch_step, video::mpvwatch::mpv_still,
         subtitle::subaudio::sub_pcm, subtitle::subaudio::sub_audio_save, subtitle::subaudio::sub_peaks, subtitle::pgs::pgs_export, subtitle::pgs::pgs_cancel, subtitle::pgs::pgs_preview, subtitle::pgs::pgs_engines, subtitle::pgs::pgs_estimate, subtitle::imgconv::imgsub_convert, subtitle::imgconv::imgsub_cancel, subtitle::imgconv::imgsub_tools, subtitle::imgconv::imgsub_preview,
         cover::pairs::pair_set, cover::pairs::pair_check, cover::pairs::pair_play,
@@ -182,7 +185,7 @@ pub fn run() {
         subtitle::subdoc::subdoc_open, subtitle::subdoc::subdoc_stamp, subtitle::subdoc::subdoc_save, subtitle::subdoc::subdoc_convert, subtitle::subdoc::subdoc_free_name, subtitle::subdoc::subdoc_render, subtitle::subdoc::subdoc_parse_text, subtitle::subdoc::subdoc_temp, subtitle::subshot::sub_overlay, subtitle::subshot::vid_snapshot, video::vidframes::vid_colorspace,
         subtitle::subdoc::subdoc_set_dirty, subtitle::subdoc::subdoc_autosave, subtitle::subdoc::subdoc_autosaves, subtitle::subdoc::subdoc_open_autosave, subtitle::fonts::font_families,
         video::vidframes::vid_table, video::vidframes::vid_table_stop, video::vidframes::vid_frames, video::vidframes::vid_scenes, video::vidframes::vid_scenes_stop, video::vidframes::vid_keys_load, video::vidframes::vid_keys_save, video::vidplay::vid_play, video::vidplay::vid_play_stop, video::mpvplay::mpv_play, video::mpvplay::mpv_state, video::mpvplay::mpv_rect, video::mpvplay::mpv_sub, video::mpvplay::mpv_volume, video::mpvplay::mpv_stop, video::mpvplay::mpv_available, video::mpvplay::mpv_dev_props, video::mpvplay::mpv_dev_shot,
-        grab::thumbs::grab_thumbs, grab::thumbs::grab_thumbs_stop, grab::thumbs::grab_peek, grab::full::grab_full, grab::full::grab_full_stop, grab::full::grab_clean, grab::save::grab_save, grab::grab_saved, grab::grab_dir, grab::set_frame_like,
+        grab::thumbs::grab_thumbs, grab::thumbs::grab_thumbs_stop, grab::thumbs::grab_peek, grab::full::grab_full, grab::full::grab_full_stop, grab::full::grab_clean, grab::save::grab_save, grab::grab_saved, grab::grab_dir, grab::set_frame_like, grab::names::grab_clash, grab::space::grab_space, grab::hdr::grab_color,
         video::mpvwatch::mpv_watch_open, video::mpvwatch::mpv_watch_tracks, video::mpvwatch::mpv_watch_track, video::mpvwatch::mpv_watch_pause, video::mpvwatch::mpv_watch_seek, video::mpvwatch::mpv_watch_step, video::mpvwatch::mpv_still,
         subtitle::subaudio::sub_pcm, subtitle::subaudio::sub_audio_save, subtitle::subaudio::sub_peaks, subtitle::pgs::pgs_export, subtitle::pgs::pgs_cancel, subtitle::pgs::pgs_preview, subtitle::pgs::pgs_engines, subtitle::pgs::pgs_estimate, subtitle::imgconv::imgsub_convert, subtitle::imgconv::imgsub_cancel, subtitle::imgconv::imgsub_tools, subtitle::imgconv::imgsub_preview,
         cover::pairs::pair_set, cover::pairs::pair_check, cover::pairs::pair_play,

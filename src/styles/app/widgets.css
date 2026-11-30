@@ -89,3 +89,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .clr:hover { background-color: #f6e2e9; color: var(--accent-ink); }
 .hl { background: #fbe9ef; color: #875666; font-weight: 700; border-radius: 3px; padding: 0 1px; }
 
+
+/* หน้าต่างชื่อหนังซ้ำของหน้าดูหนังกับหน้าเฟรม (components/RenameAsk.tsx · BUGS ข้อ 170.5 ①) */
+[data-clash-ask] .clashlist { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+[data-clash-ask] .clashrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+[data-clash-ask] .clashname { flex: 1; min-width: 0; }
+[data-clash-ask] .clashpath { color: var(--muted); overflow-wrap: anywhere; text-align: left; }
+[data-clash-ask] .clashrow .btn { flex: none; }

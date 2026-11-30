@@ -126,6 +126,13 @@ export function parseClock(s: string): number | null {
   return Math.round((hrs * 3600 + mins * 60 + sec) * 1000);
 }
 
+/** เหตุผลที่แตกเฟรมไม่ได้เพราะที่ว่างไม่พอ ประโยคสั้นบรรทัดเดียว · พอหรือยังไม่ได้เช็กได้ null (BUGS ข้อ 170.5 ③) */
+export function spaceWhy(sp: { ok: boolean; need: number; free: number; drive: string } | null): string | null {
+  if (!sp || sp.ok) return null;
+  const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
+  return `ไดรฟ์ ${sp.drive} เหลือ ${gb(sp.free)} แต่ต้องใช้ ${gb(sp.need)} จึงแตกเฟรมไม่ได้`;
+}
+
 // ทางลัดให้ตัวตรวจ check-framegrab ทดสอบตัวคิด เฉพาะรุ่นทดสอบ
 if (import.meta.env.DEV) {
   void import("../../lib/vidFrames").then(({ Framerate }) => Object.assign(window as unknown as Record<string, unknown>, {

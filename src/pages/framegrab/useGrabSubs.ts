@@ -3,9 +3,10 @@
    ซับตัวหนังสือ เปิดเป็นเอกสารแล้ววาดด้วยตัววาดของหน้าแก้ซับ (sub_overlay ภาพซับพื้นโปร่งใส) · ซับภาพ (PGS VobSub) ดึงภาพซับของเวลานั้น
    ตอนบันทึกหรือคัดลอกส่งเอกสารหรือภาพซับไปด้วย ฝั่ง Rust วางลงภาพเต็ม */
 import { useEffect, useState } from "react";
-import { mergeApi, subApi, subDocApi, vidApi, type Movie, type OvGeo, type SubDoc, type SubImg, type VidTable } from "../../lib/api";
+import { mergeApi, subApi, subDocApi, vidApi, type Movie, type OvGeo, type SubDoc, type SubImg, type SubMark, type VidTable } from "../../lib/api";
 
-export type SubOpt = { id: string; label: string; image: boolean; path: string; inMovie: boolean; tid: number; ff: number };
+/** แทร็กซับ · lang ภาษาของแทร็กในหนัง (ไฟล์ที่จับคู่ว่าง ฝั่ง Rust หาจากชื่อไฟล์) ใช้ตั้งชื่อไฟล์ภาพ sub tha */
+export type SubOpt = { id: string; label: string; image: boolean; path: string; inMovie: boolean; tid: number; ff: number; lang: string };
 const IMAGE_CODEC = /pgs|hdmv|dvd_sub|vobsub|dvb_sub|S_HDMV|S_VOBSUB/i;
 const IMAGE_EXT = /\.(sup|idx|sub)$/i;
 
@@ -22,9 +23,9 @@ export function useSubOpts(movie: string | null, rec: Movie | null) {
       if (!live) return;
       const inner: SubOpt[] = mm.tracks.filter((t) => t.kind === "subtitle" && t.ff != null).map((t, i) => ({
         id: `f:${t.ff}`, label: [t.name || `ซับแทร็ก ${i + 1}`, t.lang && t.lang !== "und" ? t.lang.toUpperCase() : ""].filter(Boolean).join(" "),
-        image: IMAGE_CODEC.test(t.codec), path: movie, inMovie: true, tid: t.tid, ff: t.ff! }));
+        image: IMAGE_CODEC.test(t.codec), path: movie, inMovie: true, tid: t.tid, ff: t.ff!, lang: t.lang ?? "" }));
       const pairs: SubOpt[] = (rec?.pairs ?? []).filter((p) => p.kind === "subtitle").map((p) => ({
-        id: `p:${p.path}`, label: `${p.name} (ไฟล์ที่จับคู่)`, image: IMAGE_EXT.test(p.path), path: p.path, inMovie: false, tid: 0, ff: 0 }));
+        id: `p:${p.path}`, label: `${p.name} (ไฟล์ที่จับคู่)`, image: IMAGE_EXT.test(p.path), path: p.path, inMovie: false, tid: 0, ff: 0, lang: "" }));
       setOpts([...inner, ...pairs]);
     }, () => { if (live) setOpts([]); });
     return () => { live = false; };
@@ -81,9 +82,10 @@ export function useSubLayer(opt: SubOpt | null, movie: string | null, t: VidTabl
 }
 
 /** ของที่ส่งไปตอนบันทึกหรือคัดลอกพร้อมซับ · items เฟรมเรียงตามที่จะบันทึก */
-export async function subForSave(opt: SubOpt | null, t: VidTable, ns: number[], delay: number): Promise<{ doc: SubDoc | null; bg: (string | null)[] | null; ov: (OvGeo | null)[] }> {
-  if (!opt) return { doc: null, bg: null, ov: ns.map(() => null) };
-  if (!opt.image) return { doc: await docOf(opt), bg: null, ov: ns.map(() => null) };
+export async function subForSave(opt: SubOpt | null, t: VidTable, ns: number[], delay: number): Promise<{ doc: SubDoc | null; bg: (string | null)[] | null; ov: (OvGeo | null)[]; mark: SubMark | null }> {
+  if (!opt) return { doc: null, bg: null, ov: ns.map(() => null), mark: null };
+  const mark = markOf(opt);
+  if (!opt.image) return { doc: await docOf(opt), bg: null, ov: ns.map(() => null), mark };
   const list = await timesOf(opt);
   const bg: (string | null)[] = [], ov: (OvGeo | null)[] = [];
   for (const n of ns) {
@@ -94,8 +96,11 @@ export async function subForSave(opt: SubOpt | null, t: VidTable, ns: number[], 
     bg.push(img?.png ?? null);
     ov.push(img ? { x: img.at[0], y: img.at[1], cw: img.canvas[0], ch: img.canvas[1] } : null);
   }
-  return { doc: null, bg, ov };
+  return { doc: null, bg, ov, mark };
 }
+
+/** แทร็กกับภาษาที่ส่งไปตั้งชื่อไฟล์ภาพพร้อมซับ (BUGS ข้อ 170.5 ②) */
+export const markOf = (o: SubOpt): SubMark => ({ key: o.id, lang: o.lang, path: o.inMovie ? "" : o.path });
 
 // ทางลัดให้ตัวตรวจ check-framegrab เฉพาะรุ่นทดสอบ
 if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __grabSubs: { subTime, subImgSec } });

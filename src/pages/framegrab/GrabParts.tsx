@@ -3,7 +3,8 @@ import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { Seg } from "../../components/ui";
-import { IbSave, IcCopy, IcFolder, IcFrames, IcLike, IcPoster, IcWatch, IbEye } from "../../components/icons";
+import SaveFormat from "./SaveFormat";
+import { IbPencil, IbSave, IcCopy, IcFolder, IcFrames, IcLike, IcPoster, IcWatch, IbEye } from "../../components/icons";
 import { setDiv, setGrab, setSize, type GrabSize, type GrabTab } from "../../lib/grabJob";
 import type { Framerate } from "../../lib/vidFrames";
 import { clock, countOf, DIVS, shownFrames, spanMs, type Div } from "./grabCalc";
@@ -40,6 +41,7 @@ export function GrabTop({ pg, acts, likes, onAsk }: { pg: GrabCtx; acts: GrabAct
         {g.tab === "grid" && g.sel.length > 0 && <>
           <span className="small" data-gselcount>เลือก {g.sel.length.toLocaleString("en-US")} ภาพ</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={acts.clearSel} data-gselclear>เลิกเลือก</button>
+          <SaveFormat />
           <button type="button" className="btn btn-main btn-sm" onClick={() => void acts.save(g.sel)} data-gselsave><IbSave size={15} />บันทึก {g.sel.length.toLocaleString("en-US")} ภาพ ({acts.fmt})</button>
         </>}
       </div>
@@ -54,12 +56,13 @@ export function FrameMenu(p: { menu: "grabFrame" | "likes"; x: number; y: number
   const liked = acts.likedSet.has(n);
   const groups: CtxItem[][] = [
     [{ id: "open", label: "ขยายดู", icon: <IbEye size={15} />, why: p.viewing ? "ขยายอยู่แล้ว" : null, run: go(p.onOpen) }],
-    [{ id: "save", label: acts.savedSet.has(n) ? "บันทึกแล้ว" : `บันทึก ${acts.fmt}`, icon: <IbSave size={15} />, run: go(() => void acts.save([n], p.withSub)) },
+    [{ id: "save", label: acts.isSaved(n, p.withSub) ? "บันทึกแล้ว" : `บันทึก ${acts.fmt}`, icon: <IbSave size={15} />, run: go(() => void acts.save([n], p.withSub)) },
       ...(p.menu === "grabFrame" ? [{ id: "copy", label: "คัดลอกภาพ", icon: <IcCopy size={15} />, run: go(() => void acts.copy(n, p.withSub)) },
         { id: "cover", label: "ส่งไปเป็นปก", icon: <IcPoster size={15} />, why: acts.coverWhy(n), run: go(() => acts.cover(n)) }] : []),
       p.menu === "likes" ? { id: "unlike", label: "เลิกหัวใจ", icon: <IcLike size={15} />, why: liked ? acts.likeWhy : "เฟรมนี้ไม่ได้กดหัวใจ", run: go(() => acts.like([n], false)) }
         : { id: "like", label: liked ? "เลิกหัวใจ" : "กดหัวใจ", icon: <IcLike size={15} fill={liked} />, why: acts.likeWhy, run: go(() => acts.toggleLike(n)) }],
-    [{ id: "watch", label: "ดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, run: go(() => acts.watch(n)) }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ", icon: <IcFolder size={15} />, run: go(() => void acts.reveal()) }],
+    [{ id: "watch", label: "ดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, run: go(() => acts.watch(n)) }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ", icon: <IcFolder size={15} />, run: go(() => void acts.reveal()) },
+      { id: "rename", label: "เปลี่ยนชื่อหนัง", icon: <IbPencil size={15} />, why: acts.renameWhy, run: go(acts.rename) }],
   ];
   return <CtxMenu menu={p.menu} title={`เฟรม ${n.toLocaleString("en-US")} เวลา ${clock(p.fr.timeAt(n))}`} x={p.x} y={p.y} groups={groups} onClose={p.onClose} attrs={{ "data-gmenu": p.menu }} />;
 }

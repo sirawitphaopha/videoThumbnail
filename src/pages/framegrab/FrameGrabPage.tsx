@@ -16,7 +16,9 @@ import LikesTab from "./LikesTab";
 import ScenesTab from "./ScenesTab";
 import RangeDialog from "./RangeDialog";
 import { FrameMenu, GrabTop, MultiMenu } from "./GrabParts";
-import { aspectOf, extract, useGrab } from "./useGrab";
+import { aspectOf, checkSpace, extract, useGrab } from "./useGrab";
+import { useSettings } from "../../lib/settings";
+import { spaceWhy } from "./grabCalc";
 import { useFullCache } from "./useFullCache";
 import { useGrabActs } from "./useGrabActs";
 import { useSubLayer, useSubOpts } from "./useGrabSubs";
@@ -24,7 +26,7 @@ import { sceneRange } from "./grabCalc";
 import { scenesOf } from "../../lib/sceneJob";
 import "../../styles/framegrab.css";
 
-export default function FrameGrabPage(p: { onWatch: (movie: string, id: string | null, ms: number) => void; onCover: (movie: string, image: string) => void }) {
+export default function FrameGrabPage(p: { onWatch: (movie: string, id: string | null, ms: number) => void; onCover: (movie: string, image: string) => void; onSettings: () => void }) {
   const active = usePageActive(), activeRef = usePageActiveRef();
   const pg = useGrab();
   const { g, fr, count } = pg;
@@ -39,6 +41,12 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
   const acts = useGrabActs(pg, rec, cache.files, subOpt, delay, { onWatch: p.onWatch, onCover: p.onCover });
   const [menu, setMenu] = useState<{ kind: "grabFrame" | "likes" | "grabMulti"; x: number; y: number; n: number } | null>(null);
   const aspect = g.table ? aspectOf(g.table) : 16 / 9;
+  // เปลี่ยนชื่อหนังจากที่ไหนก็ตาม (แผงขวาของชั้นวาง หน้าต่างชื่อซ้ำ) หน้านี้ตามชื่อใหม่ (BUGS ข้อ 170.5 ①)
+  useEffect(() => { if (rec && g.movie && rec.path !== g.movie) setGrab({ movie: rec.path }); }, [rec?.path]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ย้ายโฟลเดอร์แคชในหน้าตั้งค่าแล้วกลับมา เช็กที่ว่างใหม่ (BUGS ข้อ 170.5 ③)
+  const { settings } = useSettings();
+  useEffect(() => { if (active && g.table) void checkSpace(); }, [active, settings?.frameImg?.cacheDir, g.table]); // eslint-disable-line react-hooks/exhaustive-deps
+  const noSpace = spaceWhy(g.space);
 
   // ลากไฟล์จาก Explorer มาวาง
   const openRef = useRef(pg.openMovie); openRef.current = pg.openMovie;
@@ -91,6 +99,7 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
         {g.load === "busy" && <div className="small gnote" data-gload>กำลังอ่านเวลาของทุกเฟรม…</div>}
         {g.load === "err" && <div className="small gnote bad" data-gerr>อ่านเวลาของเฟรมไม่ได้ {g.err}</div>}
         {g.thumbErr && <div className="small gnote bad" data-gthumberr>แตกเฟรมไม่สำเร็จ {g.thumbErr}</div>}
+        {noSpace && <div className="small gnote bad gspace-note" data-gspace><span>{noSpace}</span><button type="button" className="btn btn-ghost btn-sm" onClick={p.onSettings} data-gspace-move>ย้ายโฟลเดอร์แคช</button></div>}
         {g.tab === "grid" && fr && (g.range ? <FrameGrid range={g.range} div={g.div} size={g.size} thumbs={g.thumbs} aspect={aspect} fr={fr} sel={g.sel} liked={acts.likedSet} saved={acts.savedSet} busy={g.thumbBusy}
             onOpen={(n) => view(n)} onMenu={(e, n) => setMenu({ kind: g.sel.length > 1 && g.sel.includes(n) ? "grabMulti" : "grabFrame", x: e.clientX, y: e.clientY, n })} />
           : <div className="small gnote" data-gnorange>ยังไม่ได้เลือกช่วงเวลา กดปุ่มเลือกช่วงเวลาด้านบน</div>)}
@@ -98,14 +107,14 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
           onOpen={(it) => view(it.n)} onMenu={(e, it) => setMenu({ kind: "likes", x: e.clientX, y: e.clientY, n: it.n })} onSaveAll={(its) => void acts.save(its.map((x) => x.n))} />}
         {g.tab === "scenes" && g.table && fr && <ScenesTab movie={g.movie} table={g.table} fr={fr} aspect={aspect} onPick={pickScene} />}
         {vn != null && fr && g.table && <FrameViewer n={vn} fr={fr} aspect={aspect} natW={g.table.w} natH={g.table.h} thumb={g.thumbs[vn] ?? null} full={cache.files[vn] ?? null} left={cache.left}
-          liked={acts.likedSet.has(vn)} saved={acts.savedSet.has(vn)} likeWhy={acts.likeWhy} fmt={acts.fmt} subOpts={subOpts} subId={g.subTrack} overlay={sub.overlay?.url ?? null} subErr={sub.err}
+          liked={acts.likedSet.has(vn)} saved={acts.isSaved(vn, !!subOpt)} likeWhy={acts.likeWhy} fmt={acts.fmt} subOpts={subOpts} subId={g.subTrack} overlay={sub.overlay?.url ?? null} subErr={sub.err}
           first={0} last={count - 1} onStep={step} onClose={() => view(null)} onSub={(id) => setGrab({ subTrack: id })}
           onSave={() => void acts.save([vn], withSub)} onCopy={() => void acts.copy(vn, withSub)} onCover={() => acts.cover(vn)} onLike={() => acts.toggleLike(vn)}
           onMenu={(e) => setMenu({ kind: "grabFrame", x: e.clientX, y: e.clientY, n: vn })} onSize={(w, h) => setOvSize({ w, h })} />}
       </div>
       {menu && fr && (menu.kind === "grabMulti" ? <MultiMenu x={menu.x} y={menu.y} ns={g.sel} acts={acts} onClose={() => setMenu(null)} />
         : <FrameMenu menu={menu.kind} x={menu.x} y={menu.y} n={menu.n} fr={fr} acts={acts} viewing={vn === menu.n} withSub={withSub} onOpen={() => view(menu.n)} onClose={() => setMenu(null)} />)}
-      {g.ask && g.table && fr && <RangeDialog movie={g.movie} table={g.table} fr={fr} init={g.ask.range} cut={g.ask.cut} full={g.ask.full} onGo={(r) => void extract(r)} onClose={() => setGrab({ ask: null })} />}
+      {g.ask && g.table && fr && <RangeDialog movie={g.movie} table={g.table} fr={fr} init={g.ask.range} cut={g.ask.cut} full={g.ask.full} blockWhy={noSpace} onGo={(r) => void extract(r)} onClose={() => setGrab({ ask: null })} />}
     </div>
   );
 }

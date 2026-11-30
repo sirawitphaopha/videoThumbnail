@@ -1,14 +1,14 @@
-/* เปลี่ยนชื่อไฟล์ในแผงรายละเอียด (สเปกข้อ 2 · ต้นแบบบรรทัด 430–457 · แผนขั้น 3)
+/* เปลี่ยนชื่อไฟล์ในแผงรายละเอียดของชั้นวาง กับหน้าต่างเปลี่ยนชื่อของหน้าดูหนังและหน้าเฟรม (RenameDialog · BUGS ข้อ 170.5 ①) (สเปกข้อ 2 · ต้นแบบบรรทัด 430–457 · แผนขั้น 3)
    ② ช่องพิมพ์ นามสกุลล็อกขวา บอกชื่อใหม่ · ③ ชื่อซ้ำ ④ ชื่อผิดกติกา (ช่องแดง บอกเหตุใต้ช่อง ปุ่มบันทึกกดไม่ได้)
    ⑥ ไม่สำเร็จ (ไฟล์ถูกเปิดอยู่ ฯลฯ) การ์ดแดงไม่หายเอง ปุ่มลองใหม่ ยกเลิก · ① กับ ⑤ อยู่ใน Detail
    Enter บันทึก · Esc ยกเลิก · ชื่อเหมือนเดิมกดบันทึกแค่ปิดช่องพิมพ์
    ตัวเช็กชื่อมีที่เดียวฝั่ง Rust (rename.rs) เรียกทุกครั้งที่พิมพ์ · ตอนบันทึกฝั่ง Rust เช็กซ้ำอีกรอบก่อนย้ายจริง
    ปุ่มบันทึก 4 สถานะ (สกิล save-status) กดได้ · กำลังเปลี่ยนชื่อ (ล็อกปุ่มยกเลิกด้วย) · กดไม่ได้พร้อมเหตุผลใต้ช่อง */
 import { useEffect, useRef, useState } from "react";
-import { api, type Movie, type RenameProblem } from "../../lib/api/index";
-import ThaiInput from "../../components/ThaiInput";
-import { CardIcon, Phr } from "../../components/ui";
-import { IcRefresh, IbTick } from "../../components/icons";
+import { api, type Movie, type RenameProblem } from "../lib/api/index";
+import ThaiInput from "./ThaiInput";
+import { CardIcon, Phr } from "./ui";
+import { IcRefresh, IbTick } from "./icons";
 
 const CARD_KINDS = new Set(["inuse", "denied", "missing", "busy", "other"]);
 
