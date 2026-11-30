@@ -1,12 +1,13 @@
 /* แถบแจ้งผล ลอยกลางล่าง (สกิล save-status ข้อ 3)
-   🔴 สำเร็จหายเองใน 3 วินาที (ต้นแบบ: แถบนี้หายเองใน 3 วินาที) · ผิดพลาดไม่หายเอง ต้องกดปิด
+   🔴 สำเร็จหายเองใน 1.5 วินาที · ผิดพลาดไม่หายเอง ต้องกดปิด
+      (เดิม 3 วินาทีตามต้นแบบในสกิล · แถบลอยกลางล่างทับปุ่มแตกเฟรมกับกลางแถบปุ่มของตัวเล่น พี่กันสั่ง 30 พ.ย. 2569 "เอา 1.5 วิ" BUGS ข้อ 174.6)
    🔴 ข้อความหลายท่อนคั่นด้วย " · " แยกเป็นบรรทัดจริง คำไทยไม่ถูกตัดกลาง
    🔴 ปิดเองได้เสมอ */
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { IcClose } from "./icons";
 import { Phr, StatIcon } from "./ui";
 
-/** ok หายเองใน 3 วินาที · bad warn info ไม่หายเอง ต้องกดปิด · warn ใช้กับเรื่องที่ต้องรู้แต่ไม่ใช่ความผิดพลาด (เช่น ใช้ไฟล์สำรอง) */
+/** ok หายเองใน 1.5 วินาที · bad warn info ไม่หายเอง ต้องกดปิด · warn ใช้กับเรื่องที่ต้องรู้แต่ไม่ใช่ความผิดพลาด (เช่น ใช้ไฟล์สำรอง) */
 export type ToastKind = "ok" | "bad" | "warn" | "info";
 /** ms หายเองหลังเวลานี้ ใช้กับแถบบอกผลการลากวางหรือสถานะชั่วคราว ไม่ใช่ความผิดพลาดของการบันทึก (พี่กันทัก 15 พ.ย. 2569 "มันจะค้างไปถึงไหน")
     key แถบที่ key ซ้ำแทนแถบเดิม ไม่ซ้อนกันหลายแถบ */
@@ -23,7 +24,7 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
   const push = useCallback<Push>((t) => {
     const id = next.current++;
     setList((l) => [...l.filter((x) => !t.key || x.key !== t.key).slice(-3), { ...t, id }]);
-    if (t.kind === "ok" || t.ms) setTimeout(() => remove(id), t.ms ?? 3000);
+    if (t.kind === "ok" || t.ms) setTimeout(() => remove(id), t.ms ?? 1500);
   }, [remove]);
 
   return (

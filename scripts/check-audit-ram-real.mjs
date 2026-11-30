@@ -22,7 +22,7 @@ const sampler = () => { try { rmSync(SAMPLE, { force: true }); } catch {} return
 const peak = () => { try { return Math.max(...readFileSync(SAMPLE, "utf8").split(/\r?\n/).map(Number).filter((x) => x > 0)); } catch { return 0; } };
 const MB = (b) => (b / 1048576).toFixed(0) + " MB";
 const saveOnce = async () => {
-  const n0 = readdirSync(OUT).length;
+  const before0 = new Set(readdirSync(OUT)), n0 = before0.size;
   const base = (await ev(() => 0), Number((await new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process movie-shelf -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(s.trim())); }))));
   const sp = sampler(); await sleep(400);
   const t0 = Date.now();
@@ -31,7 +31,7 @@ const saveOnce = async () => {
   for (let i = 0; i < 100 && readdirSync(OUT).length <= n0; i++) await sleep(300);
   await sleep(600); sp.kill();
   const files = readdirSync(OUT);
-  return { done, secs: (Date.now() - t0) / 1000, base, peak: peak(), added: files.length - n0, file: files[files.length - 1] };
+  return { done, secs: (Date.now() - t0) / 1000, base, peak: peak(), added: files.length - n0, file: files.find((f) => !before0.has(f)) };
 };
 
 const before = (await inv("get_settings")).settings;
@@ -62,6 +62,17 @@ try {
   const r2 = await saveOnce();
   console.log(`   บันทึก TIFF 16 บิตกว้าง 8,192 จุด แรมก่อน ${MB(r2.base)} สูงสุด ${MB(r2.peak)} เพิ่ม ${MB(r2.peak - r2.base)} ใช้ ${r2.secs.toFixed(1)} วินาที ไฟล์ ${r2.file}`);
   check("AUDIT 113 บันทึก TIFF 16 บิตกว้าง 8,192 จุดได้ไฟล์ (ข้อนี้แก้เป็นคำเตือนในหน้าตั้งค่า จดแรมที่ใช้จริงไว้)", r2.added === 1, MB(r2.peak - r2.base));
+  check("174.12 บันทึก TIFF 16 บิตกว้าง 8,192 จุด เขียนทีละแถบลงไฟล์ตรง แรมเพิ่มไม่เกิน 250 MB (เดิม 937 MB)", r2.added === 1 && r2.peak - r2.base < 250 * 1048576, MB(r2.peak - r2.base));
+  // BUGS ข้อ 174.12 PNG 16 บิตกว้าง 8,192 จุด เดิมถอดทั้งรูป แปลงเป็นก้อน 16 บิต แล้วคัดลอกอีกสองรอบ ตอนนี้อ่านเขียนทีละแถว
+  await inv("set_settings", { patch: { graphImg: { ...gi0, width: 8192, format: "png", bits: 16, ask: false, dirMode: "folder", dir: OUT } } });
+  await c.evaluate("location.reload(); true"); await sleep(2500); await waitFor(() => !!document.querySelector("[data-navbar]"), 30000);
+  await nav("กราฟเสียง"); await sleep(800);
+  await c.click('[data-graphrecentpick="เสียง 7.1.flac"]');
+  await waitFor(() => { const b = document.querySelector("[data-graphsave]"); return !!b && b.getAttribute("aria-disabled") !== "true"; }, 180000);
+  const r3 = await saveOnce();
+  console.log(`   บันทึก PNG 16 บิตกว้าง 8,192 จุด แรมก่อน ${MB(r3.base)} สูงสุด ${MB(r3.peak)} เพิ่ม ${MB(r3.peak - r3.base)} ใช้ ${r3.secs.toFixed(1)} วินาที ไฟล์ ${r3.file}`);
+  check("174.12 บันทึก PNG 16 บิตกว้าง 8,192 จุดได้ไฟล์ แรมเพิ่มไม่เกิน 250 MB", r3.added === 1 && r3.peak - r3.base < 250 * 1048576, MB(r3.peak - r3.base));
+  check("174.12 บันทึกรูปคลื่น PNG 8 บิตกว้าง 8,192 จุด แรมเพิ่มไม่เกิน 200 MB (เดิม 379 MB)", r1.peak - r1.base < 200 * 1048576, MB(r1.peak - r1.base));
 } finally {
   await inv("set_settings", { patch: { graphImg: gi0 } });
   await c.evaluate(`${recent0 == null ? `localStorage.removeItem("graph-recent")` : `localStorage.setItem("graph-recent", ${JSON.stringify(recent0)})`}; location.reload(); true`); await sleep(2000);

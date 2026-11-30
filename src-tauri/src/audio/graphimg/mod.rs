@@ -9,6 +9,9 @@ use std::path::Path;
 use image::{DynamicImage, ImageFormat};
 use serde::{Deserialize, Serialize};
 
+mod rows;
+use rows::*;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct GraphImg {
@@ -55,80 +58,29 @@ pub struct SavedImg {
     pub height: u32,
 }
 
-fn crc32(data: &[u8]) -> u32 {
-    let mut c = 0xffff_ffffu32;
-    for &b in data {
-        c ^= b as u32;
-        for _ in 0..8 {
-            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
-        }
-    }
-    !c
-}
-
-/// แทรกช่อง pHYs ต่อจาก IHDR · หน่วยจุดต่อเมตร
-fn png_set_dpi(png: Vec<u8>, dpi: u32) -> Vec<u8> {
-    let ppm = (dpi as f64 / 0.0254).round() as u32;
-    let mut body = b"pHYs".to_vec();
-    body.extend(ppm.to_be_bytes());
-    body.extend(ppm.to_be_bytes());
-    body.push(1);
-    let mut out = Vec::with_capacity(png.len() + 21);
-    out.extend(&png[..33]); // ลายเซ็น 8 ไบต์ กับ IHDR 25 ไบต์
-    out.extend(9u32.to_be_bytes());
-    out.extend(&body);
-    out.extend(crc32(&body).to_be_bytes());
-    out.extend(&png[33..]);
-    out
-}
-
-/// แก้ค่า XResolution YResolution ResolutionUnit ที่ตัวเข้ารหัส TIFF เขียนไว้ 1/1 ไม่มีหน่วย
-fn tiff_set_dpi(tif: &mut [u8], dpi: u32) -> Result<(), String> {
-    let bad = || "อ่านโครงไฟล์ TIFF ไม่ได้".to_string();
-    let u16at = |b: &[u8], i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes([x[0], x[1]]));
-    let u32at = |b: &[u8], i: usize| b.get(i..i + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]));
-    if tif.get(0..2) != Some(b"II") { return Err(bad()); }
-    let ifd = u32at(tif, 4).ok_or_else(bad)? as usize;
-    let n = u16at(tif, ifd).ok_or_else(bad)? as usize;
-    let mut done = 0;
-    for k in 0..n {
-        let e = ifd + 2 + k * 12;
-        match u16at(tif, e).ok_or_else(bad)? {
-            282 | 283 => {
-                let at = u32at(tif, e + 8).ok_or_else(bad)? as usize;
-                let cell = tif.get_mut(at..at + 8).ok_or_else(bad)?;
-                cell[..4].copy_from_slice(&dpi.to_le_bytes());
-                cell[4..].copy_from_slice(&1u32.to_le_bytes());
-                done += 1;
-            }
-            296 => {
-                tif.get_mut(e + 8..e + 10).ok_or_else(bad)?.copy_from_slice(&2u16.to_le_bytes());
-                done += 1;
-            }
-            _ => {}
-        }
-    }
-    if done == 3 { Ok(()) } else { Err(bad()) }
-}
-
 /// แปลง PNG จากหน้าจอเป็นไฟล์ตามค่าที่ตั้ง
+/// ไม่ถือรูปหลายก้อนพร้อมกัน (BUGS ข้อ 174.12 · เดิมทำก้อนตามความลึกสีทุกชนิดไฟล์ไว้ก่อนแม้ JPG กับ WebP ไม่ได้ใช้ และถือก้อนรูปจากหน้าจอไว้ตลอดการเข้ารหัส
+/// รูปกว้าง 8,192 จุดของไฟล์ 7.1 แบบ TIFF 16 bit แรมเพิ่ม 937 MB รูปคลื่น PNG 8 bit เพิ่ม 379 MB)
+/// · PNG กับ TIFF อ่านทีละแถวแล้วเขียนทีละแถว (rows.rs) · JPG กับ WebP แปลงด้วย into_* ที่ปล่อยก้อนเดิมทันทีที่แปลงเสร็จ
 pub fn encode_image(png: &[u8], o: &GraphImg) -> Result<(Vec<u8>, u32, u32), String> {
-    let src = image::load_from_memory_with_format(png, ImageFormat::Png).map_err(|e| format!("อ่านรูปจากหน้าจอไม่ได้: {e}"))?;
-    let (w, h) = (src.width(), src.height());
+    encode_parts(&[png], o)
+}
+
+/// รูปที่ต่อจากหลายไฟล์บนลงล่าง (แถบหัวรูปแล้วตัวกราฟ · BUGS ข้อ 174.12) · ไฟล์เดียวก็ได้
+pub fn encode_parts(srcs: &[&[u8]], o: &GraphImg) -> Result<(Vec<u8>, u32, u32), String> {
     let dpi = o.dpi.clamp(1, 9600);
-    let deep = o.bits == 16;
-    // พื้นโปร่งใส หน้าจอทำช่องโปร่งใสมาแล้ว ที่นี่เก็บไว้ ไม่ทิ้ง
+    // พื้นโปร่งใส เก็บช่องโปร่งใส ไม่ทิ้ง · สีขาวกลายเป็นโปร่งใสคิดที่นี่ (fix_row) แทน alphaOf ของหน้าจอเดิม
     let alpha = o.transparent && matches!(o.format.as_str(), "png" | "webp" | "tiff");
-    let img = match (o.gray, deep, alpha) {
-        (true, true, true) => DynamicImage::ImageLumaA16(src.to_luma_alpha16()),
-        (true, false, true) => DynamicImage::ImageLumaA8(src.to_luma_alpha8()),
-        (false, true, true) => DynamicImage::ImageRgba16(src.to_rgba16()),
-        (false, false, true) => DynamicImage::ImageRgba8(src.to_rgba8()),
-        (true, true, false) => DynamicImage::ImageLuma16(src.to_luma16()),
-        (true, false, false) => DynamicImage::ImageLuma8(src.to_luma8()),
-        (false, true, false) => DynamicImage::ImageRgb16(src.to_rgb16()),
-        (false, false, false) => DynamicImage::ImageRgb8(src.to_rgb8()),
-    };
+    if !matches!(o.format.as_str(), "jpg" | "webp" | "tiff") {
+        return png_rows(srcs, o, alpha);
+    }
+    if o.format == "tiff" {
+        let mut out = Cursor::new(Vec::new());
+        let (w, h) = tiff_rows(srcs, o, alpha, &mut out)?;
+        return Ok((out.into_inner(), w, h));
+    }
+    let src = load_full(srcs, fix_of(srcs, o)?)?;
+    let (w, h) = (src.width(), src.height());
     let mut buf = Vec::new();
     match o.format.as_str() {
         "jpg" => {
@@ -138,32 +90,23 @@ pub fn encode_image(png: &[u8], o: &GraphImg) -> Result<(Vec<u8>, u32, u32), Str
             enc.set_sampling_factor(if o.subsampling == "420" { jpeg_encoder::SamplingFactor::R_4_2_0 } else { jpeg_encoder::SamplingFactor::R_4_4_4 });
             enc.set_optimized_huffman_tables(true);
             let res = if o.gray {
-                enc.encode(src.to_luma8().as_raw(), w as u16, h as u16, jpeg_encoder::ColorType::Luma)
+                enc.encode(src.into_luma8().as_raw(), w as u16, h as u16, jpeg_encoder::ColorType::Luma)
             } else {
-                enc.encode(src.to_rgb8().as_raw(), w as u16, h as u16, jpeg_encoder::ColorType::Rgb)
+                enc.encode(src.into_rgb8().as_raw(), w as u16, h as u16, jpeg_encoder::ColorType::Rgb)
             };
             res.map_err(|e| format!("เข้ารหัส JPG ไม่สำเร็จ: {e}"))?;
         }
         "webp" => {
             // WebP ในตัวเป็นแบบไม่เสียคุณภาพ 8 bit เท่านั้น
             let eight = match (o.gray, alpha) {
-                (true, true) => DynamicImage::ImageLumaA8(src.to_luma_alpha8()),
-                (false, true) => DynamicImage::ImageRgba8(src.to_rgba8()),
-                (true, false) => DynamicImage::ImageLuma8(src.to_luma8()),
-                (false, false) => DynamicImage::ImageRgb8(src.to_rgb8()),
+                (true, true) => DynamicImage::ImageLumaA8(src.into_luma_alpha8()),
+                (false, true) => DynamicImage::ImageRgba8(src.into_rgba8()),
+                (true, false) => DynamicImage::ImageLuma8(src.into_luma8()),
+                (false, false) => DynamicImage::ImageRgb8(src.into_rgb8()),
             };
             eight.write_with_encoder(image::codecs::webp::WebPEncoder::new_lossless(&mut buf)).map_err(|e| format!("เข้ารหัส WebP ไม่สำเร็จ: {e}"))?;
         }
-        "tiff" => {
-            img.write_with_encoder(image::codecs::tiff::TiffEncoder::new(Cursor::new(&mut buf))).map_err(|e| format!("เข้ารหัส TIFF ไม่สำเร็จ: {e}"))?;
-            tiff_set_dpi(&mut buf, dpi)?;
-        }
-        _ => {
-            use image::codecs::png::{CompressionType, FilterType, PngEncoder};
-            let level = match o.compress.as_str() { "fast" => CompressionType::Fast, "best" => CompressionType::Best, _ => CompressionType::Default };
-            img.write_with_encoder(PngEncoder::new_with_quality(&mut buf, level, FilterType::Adaptive)).map_err(|e| format!("เข้ารหัส PNG ไม่สำเร็จ: {e}"))?;
-            buf = png_set_dpi(buf, dpi);
-        }
+        _ => unreachable!("TIFF เขียนทีละแถบใน tiff_rows"),
     }
     Ok((buf, w, h))
 }
@@ -355,9 +298,15 @@ mod heif {
 
 /// 8 bit 4:2:0 โปรแกรมดูรูปทั่วไปเปิดได้ · ขาวดำเก็บเป็นสีที่ทุกช่องเท่ากัน เพราะ HEVC แบบขาวดำล้วนหลายโปรแกรมเปิดไม่ได้
 pub(crate) fn encode_heic(tools: &Path, png: &[u8], o: &GraphImg) -> Result<(Vec<u8>, u32, u32), String> {
-    let src = image::load_from_memory_with_format(png, ImageFormat::Png).map_err(|e| format!("อ่านรูปจากหน้าจอไม่ได้: {e}"))?;
+    encode_heic_parts(tools, &[png], o)
+}
+
+/// HEIC ของรูปที่ต่อจากหลายไฟล์ (แถบหัวรูปแล้วตัวกราฟ · BUGS ข้อ 174.12) · HEIC ไม่มีช่องโปร่งใส
+pub(crate) fn encode_heic_parts(tools: &Path, srcs: &[&[u8]], o: &GraphImg) -> Result<(Vec<u8>, u32, u32), String> {
+    let src = load_full(srcs, false)?;
     let (w, h) = (src.width(), src.height());
-    let rgb = if o.gray { src.grayscale().to_rgb8() } else { src.to_rgb8() };
+    // into_rgb8 ปล่อยก้อนรูปจากหน้าจอทันทีที่แปลงเสร็จ ไม่ถือสองก้อนระหว่างเข้ารหัส (BUGS ข้อ 174.12)
+    let rgb = if o.gray { src.grayscale().into_rgb8() } else { src.into_rgb8() };
     Ok((heif::encode(tools, rgb.as_raw(), w, h, o.quality.clamp(1, 100) as i32)?, w, h))
 }
 
@@ -367,11 +316,29 @@ pub fn encode_heic10(tools: &Path, rgb10: &[u16], w: u32, h: u32, quality: u8, c
 }
 
 #[tauri::command]
-pub async fn graph_save_image(app: tauri::AppHandle, path: String, b64: String, opt: GraphImg) -> Result<SavedImg, String> {
+pub async fn graph_save_image(app: tauri::AppHandle, path: String, b64: String, opt: GraphImg, head: Option<String>) -> Result<SavedImg, String> {
     let tools = crate::app::tools::tools_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let png = crate::audio::audiograph::unb64(b64.split(',').next_back().unwrap_or(""))?;
-        let (data, width, height) = if opt.format == "heic" { encode_heic(&tools, &png, &opt)? } else { encode_image(&png, &opt)? };
+        let unb64 = |s: &str| crate::audio::audiograph::unb64(s.split(',').next_back().unwrap_or(""));
+        let body = unb64(&b64)?;
+        drop(b64); // ข้อความ base64 ใหญ่กว่าไฟล์ราวหนึ่งในสาม ถอดแล้วปล่อยก่อนเข้ารหัส (BUGS ข้อ 174.12)
+        // แถบหัวรูปเป็นไฟล์เล็กแยก ต่อไว้บนสุด (BUGS ข้อ 174.12 · เดิมหน้าจอทำผ้าใบผืนใหม่เท่ารูปทั้งรูปเพื่อใส่หัว)
+        let top = head.as_deref().map(unb64).transpose()?;
+        let srcs: Vec<&[u8]> = top.as_deref().into_iter().chain(std::iter::once(&body[..])).collect();
+        let png = &srcs[..];
+        // TIFF ไม่บีบอัด ไฟล์ใหญ่เท่ารูปทั้งรูป เขียนทีละแถบลงไฟล์ตรง ไม่กองทั้งไฟล์ในหน่วยความจำ (BUGS ข้อ 174.12)
+        if opt.format == "tiff" {
+            let alpha = opt.transparent;
+            let mut wh = (0, 0);
+            let saved = crate::audio::audiograph::write_out_with(Path::new(&path), opt.ask, |f| {
+                let mut bw = std::io::BufWriter::new(f);
+                wh = tiff_rows(png, &opt, alpha, &mut bw)?;
+                std::io::Write::flush(&mut bw).map_err(|e| format!("บันทึกไม่ได้: {e}"))
+            })?;
+            let size = std::fs::metadata(&saved).map(|m| m.len()).unwrap_or(0);
+            return Ok(SavedImg { path: saved, size, width: wh.0, height: wh.1 });
+        }
+        let (data, width, height) = if opt.format == "heic" { encode_heic_parts(&tools, png, &opt)? } else { encode_parts(png, &opt)? };
         // ถามที่บันทึกทุกครั้ง = ผ่านกล่องของ Windows ที่ถามเขียนทับแล้ว เขียนตามชื่อที่เลือก · ไม่ถาม ชื่อชนต่อท้าย (2) (AUDIT ข้อ 112)
         let saved = crate::audio::audiograph::write_out(Path::new(&path), &data, opt.ask)?;
         Ok(SavedImg { path: saved, size: data.len() as u64, width, height })
@@ -379,5 +346,4 @@ pub async fn graph_save_image(app: tauri::AppHandle, path: String, b64: String, 
 }
 
 #[cfg(test)]
-#[path = "graphimg_tests.rs"]
 mod tests;

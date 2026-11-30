@@ -99,7 +99,7 @@ export default function FileInfoPage({ m, onBack, onAv, backLabel = "กลั�
     // คัดลอกไม่สำเร็จต้องบอก ไม่เงียบ (Windows ไม่ให้คัดลอกถ้าหน้าต่างไม่ได้โฟกัสอยู่)
     try {
       await navigator.clipboard.writeText(info.text);
-      toast({ kind: "ok", title: "คัดลอกข้อมูลไฟล์แล้ว", detail: "วางในแชทหรือโน้ตได้เลย และแถบนี้จะหายเองใน 3 วินาที" });
+      toast({ kind: "ok", title: "คัดลอกข้อมูลไฟล์แล้ว", detail: "วางในแชทหรือโน้ตได้เลย และแถบนี้จะหายเองใน 1.5 วินาที" });
     } catch (e) {
       toast({ kind: "bad", title: "คัดลอกไม่สำเร็จ", detail: copyFail(e) });
     }
@@ -223,7 +223,7 @@ function HashCard({ m }: { m: Movie }) {
   const copy = async (t: string, what: string) => {
     try {
       await navigator.clipboard.writeText(t);
-      toast({ kind: "ok", title: `คัดลอก${what}แล้ว`, detail: "แถบนี้หายเองใน 3 วินาที" });
+      toast({ kind: "ok", title: `คัดลอก${what}แล้ว`, detail: "แถบนี้หายเองใน 1.5 วินาที" });
     } catch (e) {
       toast({ kind: "bad", title: "คัดลอกไม่สำเร็จ", detail: copyFail(e) });
     }

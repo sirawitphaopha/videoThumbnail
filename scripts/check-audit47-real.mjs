@@ -23,6 +23,8 @@ try {
   const m = await find();
   console.log("   ช่องของเรื่อง", JSON.stringify({ error: m?.error ?? null, cover_error: m?.cover_error ?? m?.coverError ?? null, cover: m?.cover ?? null, poster: m?.poster ?? null }).slice(0, 300));
   check("AUDIT 47 คลังจดว่าปกเสียในช่อง cover_error แยกจาก error ของไฟล์", !!m && !m.error && !!(m.cover_error ?? m.coverError), JSON.stringify({ error: m?.error, cover_error: m?.cover_error ?? m?.coverError }));
+  const ce = String(m?.cover_error ?? m?.coverError ?? "");
+  check("174.10 ข้อความปกเสียพูดถึงรูปปก ไม่บอกว่าไฟล์หนังเสีย", /รูปปก/.test(ce) && !/ไฟล์หนังเสีย/.test(ce), ce);
   await c.evaluate("location.reload(); true"); await sleep(2500);
   await c.evaluate(`[...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ชั้นวางหนัง")?.click(); true`); await sleep(1200);
   await c.click(`[data-mid="${m.id}"]`).catch(() => {}); await sleep(1200);

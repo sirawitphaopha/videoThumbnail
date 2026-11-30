@@ -99,13 +99,22 @@ fn write_new(target: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// ชื่อที่ย้ายปกรุ่นก่อนไปหลบ ลงท้ายด้วยนามสกุลเดิม ลงถังขยะแล้วกู้คืนได้เป็นรูปที่เปิดได้
+/// (BUGS ข้อ 174.13 · เดิมแทนนามสกุลเป็น .old กู้คืนแล้ว Windows เปิดไม่ได้) · ตัวคืนไฟล์ค้างของ inflight ดูคำว่า .old ในชื่อ ยังเจอเหมือนเดิม
+pub(crate) fn old_name(target: &Path) -> PathBuf {
+    match target.extension().map(|e| e.to_string_lossy().into_owned()) {
+        Some(ext) if !ext.is_empty() => target.with_extension(format!("{}.old.{ext}", pi::unique())),
+        _ => target.with_extension(format!("{}.old", pi::unique())),
+    }
+}
+
 /// แทนไฟล์ของโปรแกรมเอง · ไฟล์ใหม่เขียนเสร็จก่อน ค่อยเอาของเก่าออก พังกลางทางของเก่ากลับที่เดิม
 pub(crate) fn replace_own(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let temp = target.with_extension(format!("{}.partial", pi::unique()));
     let t = inflight::track(&temp, Some(target), inflight::Kind::Temp);
     fs::write(&temp, bytes).map_err(|e| e.to_string())?;
     t.ready();
-    let old = target.with_extension(format!("{}.old", pi::unique()));
+    let old = old_name(target);
     // ปกรุ่นก่อนที่ย้ายหลบ ไฟดับก่อนไฟล์ใหม่เข้าที่ ตอนเปิดครั้งหน้าย้ายกลับ (BUGS ข้อ 162.4)
     let _o = inflight::track(&old, Some(target), inflight::Kind::Old);
     if let Err(p) = crate::cover::rename::move_no_replace(target, &old) {

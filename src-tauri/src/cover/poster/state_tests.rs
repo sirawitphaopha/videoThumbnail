@@ -18,9 +18,8 @@ fn cancel_after_open_restores_chosen() {
     *st.chosen.lock().unwrap() = Some((vec![1, 2, 3], "jpg".into()));
     st.keep_preview("src", old_prev.clone());
     // เปิดรูปใหม่ (ลำดับเดียวกับ poster_open)
-    st.stash_for_open();
+    st.open_source(img(200));
     st.keep_preview("src", new_prev.clone());
-    *st.source.lock().unwrap() = Some(img(200));
     assert!(st.chosen.lock().unwrap().is_none(), "เปิดรูปใหม่แล้วยังไม่มีรูปที่กดใช้");
     assert!(old_prev.exists(), "ภาพตัวอย่างของรูปเดิมต้องยังอยู่ ไว้คืนหน้าครอป");
     assert!(st.restore_prev());
@@ -38,10 +37,8 @@ fn second_open_keeps_last_chosen() {
     let st = PosterState::default();
     *st.source.lock().unwrap() = Some(img(10));
     *st.chosen.lock().unwrap() = Some((vec![9], "png".into()));
-    st.stash_for_open();
-    *st.source.lock().unwrap() = Some(img(50));
-    st.stash_for_open();
-    *st.source.lock().unwrap() = Some(img(90));
+    st.open_source(img(50));
+    st.open_source(img(90));
     assert!(st.restore_prev());
     assert_eq!(st.chosen.lock().unwrap().as_ref().unwrap().0, vec![9]);
     assert_eq!(st.source.lock().unwrap().as_ref().unwrap().img.get_pixel(0, 0).0, [10, 10, 10]);
@@ -52,11 +49,34 @@ fn second_open_keeps_last_chosen() {
 fn nothing_to_restore_without_chosen_or_after_clear() {
     let st = PosterState::default();
     *st.source.lock().unwrap() = Some(img(10));
-    st.stash_for_open();
+    st.open_source(img(20));
     assert!(!st.restore_prev());
     *st.chosen.lock().unwrap() = Some((vec![1], "jpg".into()));
-    *st.source.lock().unwrap() = Some(img(10));
-    st.stash_for_open();
+    st.open_source(img(30));
     st.drop_prev();
     assert!(!st.restore_prev());
+}
+
+/// BUGS ข้อ 174.14 · เปิดรูปใหม่ระหว่างที่คำสั่งทำรูปวิ่งอยู่ ช่องรูปต้องไม่ว่างแม้ชั่วขณะ
+/// อ่านแบบเดียวกับ poster_render (กุญแจ rendered แล้ว source) วนอ่านพร้อมกับเปิดรูปใหม่ 2,000 รอบ · โค้ดเดิมยกรูปออกก่อนใส่ เจอช่องว่างภายในไม่กี่รอบ
+#[test]
+fn open_never_leaves_slot_empty() {
+    let st = PosterState::default();
+    *st.source.lock().unwrap() = Some(img(1));
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let empty = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                let _cache = st.rendered.lock().unwrap();
+                if st.source.lock().unwrap().is_none() { empty.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+            }
+        });
+        for i in 0..2000u32 {
+            *st.chosen.lock().unwrap() = Some((vec![1], "jpg".into()));
+            st.open_source(img((i % 250) as u8));
+        }
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+    assert_eq!(empty.load(std::sync::atomic::Ordering::Relaxed), 0, "คำสั่งทำรูปเห็นช่องรูปว่าง");
 }

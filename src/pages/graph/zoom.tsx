@@ -5,7 +5,7 @@ import { type GOverview, type GWindow } from "../../lib/api";
 import { IcChevronDown } from "../../components/icons";
 import { useOvFold } from "../../lib/ovFold";
 import { Theme, dec, tfmt } from "./common";
-import { HiCanvas, Src, drawMatrix, drawRuler, hiCopy, sample, screenK, useCanvas } from "./draw";
+import { HiCanvas, Src, drawMatrix, drawRuler, exportCanvas, hiCopy, sample, screenK, useCanvas } from "./draw";
 
 
 /** แถบทั้งไฟล์ · กดเพื่อกระโดด */
@@ -227,7 +227,8 @@ export function composeLanes(box: HTMLDivElement | null, outW: number): HTMLCanv
   if (!lanes.length) return null;
   const ruler = box.closest("[data-plot]")?.querySelector(".ruler"), axis = ruler ? 24 : 0;
   const W = box.clientWidth, H = lanes.reduce((sum, l) => sum + l.clientHeight + 6, 8) + axis, k = outW ? outW / W : screenK();
-  const out = document.createElement("canvas"); out.width = Math.round(W * k); out.height = Math.round(H * k);
+  // ผ้าใบในแรม ไม่ต้องดึงภาพจากการ์ดจอกลับตอนแปลงเป็น PNG (BUGS ข้อ 174.12)
+  const out = exportCanvas(Math.round(W * k), Math.round(H * k));
   const g = out.getContext("2d"); if (!g) return null;
   g.scale(k, k); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
   let y = 4, cvX = 0, cvW = W;

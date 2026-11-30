@@ -3,7 +3,7 @@
 // ② ชี้ทุกปุ่มด้วยเมาส์จำลอง อ่านสีที่เบราว์เซอร์คำนวณก่อนและหลัง (สกิล button-feedback ห้ามเทียบภาพ)
 // ③ รายการกางใกล้ขอบล่างพลิกขึ้น · ใกล้ขอบบนกางลง · ลูกศรกับ Enter เลือกได้
 // ④ หน้าต่างซ้อน กดข้างนอกไม่ปิด Esc ปิด · ปุ่มยืนยันลบอยู่ซ้าย โฟกัสแรกไม่ใช่ปุ่มลบ · Enter Space กดปุ่มได้
-// ⑤ แถบแจ้งผลสำเร็จหายเองใน 3 วินาที ผิดพลาดไม่หาย
+// ⑤ แถบแจ้งผลสำเร็จหายเองใน 1.5 วินาที ผิดพลาดไม่หาย (เดิม 3 วินาที พี่กันสั่ง 30 พ.ย. 2569 "เอา 1.5 วิ" BUGS ข้อ 174.6)
 // ⑥ ย่อเมนูเหลือ 64 ขึ้นกล่องชื่อเมนู ค่าบันทึกลงไฟล์
 // ⑦ กดปิดตอนมีงาน ขึ้นหน้าต่างถาม กดทำงานต่อแล้วโปรแกรมยังอยู่
 // ⑧ ปิดภาพเคลื่อนไหวในเครื่องแล้วไม่มีแอนิเมชัน
@@ -193,9 +193,11 @@ const t0 = await c.evaluate("[...document.querySelectorAll('.toast')].map(t => t
 // ทุกแถบกว้างเท่ากัน ไม่ยาวสั้นตามข้อความ (BUGS ข้อ 138 · พี่กันทัก 15 พ.ย. 2569 "มันควร popup ขนาดเท่ากัน")
 const tw = await c.evaluate("[...document.querySelectorAll('.toast')].map(t => Math.round(t.getBoundingClientRect().width))");
 check("แถบสำเร็จกับแถบผิดพลาดกว้างเท่ากัน", tw.length === 2 && tw[0] === tw[1], JSON.stringify(tw));
-await sleep(3300);
+await sleep(800);
+const tMid = await c.evaluate("[...document.querySelectorAll('.toast')].map(t => t.className).join(' ')");
+await sleep(1000);
 const t1 = await c.evaluate("[...document.querySelectorAll('.toast')].map(t => t.className).join(' ')");
-check("แถบสำเร็จหายเองใน 3 วินาที แถบผิดพลาดยังอยู่", t0.includes("ok") && t0.includes("bad") && !t1.includes("ok") && t1.includes("bad"), `ก่อน [${t0}] · หลัง 3.7 วินาที [${t1}]`);
+check("แถบสำเร็จยังอยู่ที่ราว 1.2 วินาที แล้วหายเองก่อน 2.2 วินาที (1.5 วินาที) แถบผิดพลาดยังอยู่", t0.includes("ok") && t0.includes("bad") && tMid.includes("ok") && !t1.includes("ok") && t1.includes("bad"), `ก่อน [${t0}] · หลัง 3.7 วินาที [${t1}]`);
 await c.click(".toast.bad .x"); await sleep(200);
 check("กดปิดแถบผิดพลาดได้", !(await c.evaluate("!!document.querySelector('.toast')")));
 

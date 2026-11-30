@@ -63,7 +63,7 @@ export function RowView(p: {
             {second && <Thumb p={second} wide />}
             <div className="lname">
               <span className="fn" title={main!.path}>{main!.name}</span>
-              <span className="small">{main!.folder ? <span className="lfolder" title={main!.folder}>{pathNodes(main!.folder)}</span> : null}<span className="nw">{main!.width} × {main!.height} เป็น{r.tall && !r.derivedTall ? "ปกตั้ง" : "ปกนอน"}</span>{second ? <> <span className="nw">และมีปกนอนด้วย</span></> : null}</span>
+              <span className="small">{main!.folder ? <span className="lfolder" title={main!.folder}>{pathNodes(main!.folder)}</span> : null}<span className="nw">{main!.width} × {main!.height}</span> <span className="nw">เป็น{r.tall && !r.derivedTall ? "ปกตั้ง" : "ปกนอน"}</span>{second ? <> <span className="nw">และมีปกนอนด้วย</span></> : null}</span>
               {(r.tall?.geo || r.wide?.geo) && !r.derivedTall && <span className="small" data-link-cropped>ครอปแล้ว</span>}
               {r.candidates.length > 0 && !saved && candThumbs}
             </div>
@@ -83,7 +83,8 @@ export function RowView(p: {
           </div>
         )}
       </div>
-      <div><span className={"pill " + PILL[r.status]} data-link-reason style={{ whiteSpace: "normal" }}>{pillText}</span></div>
+      {/* เหตุผลสองท่อน (… แต่อีกแนว…) ขึ้นบรรทัดใหม่ตรงคำว่า แต่ ไม่ตัดกลางวลี (BUGS ข้อ 174.15 · เดิมตัดเป็น แต่อีกแนว / ไม่มีปีในชื่อรูป) */}
+      <div><span className={"pill " + PILL[r.status]} data-link-reason style={{ whiteSpace: "pre-line" }}>{pillText.replace(" แต่", "\nแต่")}</span></div>
       <div className="lacts">
         {saved ? (
           <><span /><span className="pill p-ok">บันทึกแล้ว</span><button type="button" className={ghost} {...dis} data-link-unsave onClick={g(p.onUnsave)}>เอาปกออก</button></>

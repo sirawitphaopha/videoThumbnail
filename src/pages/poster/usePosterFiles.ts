@@ -15,6 +15,9 @@ export function usePosterFiles(c: Po0) {
   const cur = useRef({ poster: c.poster, choice: c.choice, userCrop: c.userCrop });
   cur.current = { poster: c.poster, choice: c.choice, userCrop: c.userCrop };
   const prev = useRef<typeof cur.current | null>(null);
+  // เลขรอบของการโหลดรูป รอบที่เก่ากว่าทิ้งผลและข้อผิดพลาด ไม่ทับรูปของรอบล่าสุด
+  // (BUGS ข้อ 174.14 · โหลดรูปจากปกจับคู่ซ้อนสองรอบ รอบแรกล้มแล้วข้อความยังไม่ได้เลือกรูปโปสเตอร์ค้างทับรูปที่โหลดสำเร็จ)
+  const imgSeq = useRef(0);
   useEffect(() => { if (c.choice) prev.current = null; }, [c.choice]);
   // ---------- ไฟล์หนัง ----------
   const loadMovie = useCallback(async (path: string) => {
@@ -46,6 +49,7 @@ export function usePosterFiles(c: Po0) {
 
   // ---------- รูป ----------
   const loadPoster = useCallback(async (path: string) => {
+    const seq = ++imgSeq.current;
     setPosterErr(null);
     if (getPosterJob().run.state !== "working") setRun({ state: "idle" });
     const ext = extOf(path);
@@ -54,16 +58,18 @@ export function usePosterFiles(c: Po0) {
     const before = cur.current;
     try {
       const info = await posterApi.open(path);
+      if (seq !== imgSeq.current) return;
       // จำเฉพาะตอนมีรูปที่กดใช้ เปิดรูปใหม่ซ้อนจากหน้าครอปที่ยังไม่กดใช้ คงของที่จำไว้เดิม (ฝั่ง Rust จำแบบเดียวกัน stash_for_open)
       if (before.choice) prev.current = before;
       setPoster(info);
       setChoice(null);
       setCropOpen(true); // วางรูปแล้วหน้าต่างครอปขึ้นเองทุกครั้ง (สเปกข้อ 7)
     } catch (e) {
+      if (seq !== imgSeq.current) return;
       setCropOpen(false); // เลือกรูปใหม่จากหน้าต่างครอปแล้วเปิดไม่ได้ ปิดให้เห็นเหตุผลบนการ์ดรูป
       setPosterErr(String(e));
     } finally {
-      setLoading(null);
+      if (seq === imgSeq.current) setLoading(null);
     }
   }, []);
 
@@ -82,20 +88,23 @@ export function usePosterFiles(c: Po0) {
 
   /** รูปที่ครอปไว้แล้วจากปกจับคู่ · ทำรูปด้วยค่าเดิม ไม่เปิดหน้าครอป */
   const loadChosen = async (img: PosterStart) => {
+    const seq = ++imgSeq.current;
     setPosterErr(null);
     setLoading("poster");
     try {
       const format = (settings?.posterFormat ?? "jpg") as "jpg" | "png", quality = settings?.jpgQuality ?? 90;
       const info = await posterApi.open(img.path);
+      if (seq !== imgSeq.current) return;
       const render = await posterApi.render(img.geo!, format, quality, { choose: true });
+      if (seq !== imgSeq.current) return;
       setPoster(info);
       setChoice({ geo: img.geo!, format, quality, render });
       setUserCrop(false);
       setCropOpen(false);
     } catch (e) {
-      setPosterErr(String(e));
+      if (seq === imgSeq.current) setPosterErr(String(e));
     } finally {
-      setLoading(null);
+      if (seq === imgSeq.current) setLoading(null);
     }
   };
 

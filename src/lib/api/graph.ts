@@ -41,7 +41,8 @@ export const bitrateApi = {
 };
 
 export const graphApi = {
-  saveImage: (path: string, b64: string, opt: GraphImg) => call<SavedImg>("graph_save_image", { path, b64, opt }),
+  /** head แถบหัวรูปเป็น PNG แยก กว้างเท่ารูป ฝั่ง Rust ต่อไว้บนสุด (BUGS ข้อ 174.12) */
+  saveImage: (path: string, b64: string, opt: GraphImg, head: string | null = null) => call<SavedImg>("graph_save_image", { path, b64, opt, head }),
   info: (path: string) => call<GInfo>("graph_info", { path }),
   /** รายละเอียด codec ของแทร็กเสียงจาก MediaInfo เช่น MPEG-1 Layer 3 (LAME 3.99r) เรียงตามแทร็กเสียง */
   codecDetail: (path: string) => call<(string | null)[]>("audio_codec_detail", { path }),

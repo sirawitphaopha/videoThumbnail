@@ -1,7 +1,7 @@
 /* หน้ากราฟเสียง ตัววาดบนผืนภาพ · ตารางสี ผืนภาพความละเอียดสูง ชื่อไฟล์รูปที่บันทึก หัวรูป ปุ่มบันทึกรูป ตัววาดคลื่นสี่แบบ ไม้บรรทัดแอมพลิจูด ตารางสีความถี่
    แยกจาก GraphPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 1.3) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
-import { GRAPH_IMG_DEFAULT, pickFolder, pickSave, type GraphImg } from "../../lib/api";
+import { GRAPH_IMG_DEFAULT, graphApi, pickFolder, pickSave, type GraphImg } from "../../lib/api";
 import { useToast } from "../../components/Toasts";
 import { Keep } from "../../components/ui";
 import { useSettings } from "../../lib/settings";
@@ -21,11 +21,19 @@ export function lut(ramp: string[]) {
 
 export type HiCanvas = HTMLCanvasElement & { __draw?: (g: CanvasRenderingContext2D, w: number, h: number, r: number) => void };
 export const screenK = () => window.devicePixelRatio || 1;
+/** ผ้าใบของรูปที่บันทึก เก็บภาพในแรมตั้งแต่แรก (willReadFrequently) ไม่ใช้การ์ดจอ ตอนแปลงเป็น PNG ไม่ต้องดึงภาพทั้งรูปจากการ์ดจอกลับมาเข้าแรมอีกก้อน
+    (BUGS ข้อ 174.12 · วัดในโปรเซสสะอาด รูป 8,192 × 6,430 จุด ผ้าใบการ์ดจอกับผ้าใบที่สองใส่หัวรูปแล้ว toDataURL แรมเพิ่ม 1,241 MB
+     ผ้าใบในแรมทั้งสองผืนกับ toBlob เพิ่ม 424 MB ผ้าใบในแรมผืนเดียวกับ toBlob เพิ่ม 224 MB เท่าตัวผ้าใบ) */
+export function exportCanvas(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  c.getContext("2d", { willReadFrequently: true });
+  return c;
+}
 /** วาดกราฟใหม่บนผ้าใบใหม่ที่ k เท่าของขนาดบนจอ ตัวหนังสือกับเส้นคม ไม่ใช่ขยายภาพ
     แถบรูปคลื่นกับความถี่ (data-rawdraw) ไม่มีตัวหนังสือ วาดเต็มพิกเซลจริงตรง ๆ ได้รายละเอียดครบทุกคอลัมน์ */
 export function hiCopy(cv: HiCanvas, k: number): HTMLCanvasElement {
-  const cw = cv.clientWidth, ch = cv.clientHeight, out = document.createElement("canvas");
-  out.width = Math.max(1, Math.round(cw * k)); out.height = Math.max(1, Math.round(ch * k));
+  const cw = cv.clientWidth, ch = cv.clientHeight, out = exportCanvas(Math.max(1, Math.round(cw * k)), Math.max(1, Math.round(ch * k)));
   const g = out.getContext("2d");
   if (!g) return out;
   if (!cv.__draw) { g.drawImage(cv, 0, 0, out.width, out.height); return out; }
@@ -44,35 +52,12 @@ export async function imgTarget(file: string, name: string, o: GraphImg): Promis
   return o.ask ? pickSave(full, IMG_EXT[o.format], IMG_LABEL[o.format]) : full;
 }
 export const waitPaint = () => new Promise((r) => setTimeout(r, 40));
-/** แถบหัวรูป ชื่อไฟล์ ช่วงเวลา สีของแต่ละไฟล์ · ปิดได้ในหน้าตั้งค่า */
-/** พื้นหลังโปร่งใสตอนบันทึก (พี่กันสั่ง 10 พ.ย. 2569 ตั้งในหน้าตั้งค่า) · พื้นขาวกับพื้นอ่อนของกราฟ (ทุกช่องสีตั้งแต่ 245) โปร่งใสหมด
-    สีอ่อนรอบเส้นกับขอบตัวหนังสือ (ตั้งแต่ 200) ถอดสีขาวออกเป็นความโปร่งใสบางส่วน ขอบจึงเนียน · สีที่เข้มกว่านั้นทึบเหมือนเดิม
-    JPG กับ HEIC เก็บความโปร่งใสไม่ได้ ส่งรูปเดิม */
-export function alphaOf(cv: HTMLCanvasElement, o: GraphImg): HTMLCanvasElement {
-  if (!o.transparent || o.format === "jpg" || o.format === "heic") return cv;
-  const g = cv.getContext("2d"); if (!g) return cv;
-  const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
-  // กราฟพื้นมืด (หน้าความถี่) เก็บพื้นทึบตามที่หน้าตั้งค่าบอก ไม่เจาะตัวหนังสือสีขาวเป็นรูใส (AUDIT ข้อ 111)
-  // นับจุดมืดทุก 16 จุด ถ้าเกินสี่ในสิบถือว่าพื้นมืด
-  let dark = 0, seen = 0;
-  for (let i = 0; i < d.length; i += 64) { seen++; if (Math.max(d[i], d[i + 1], d[i + 2]) < 60) dark++; }
-  if (seen && dark / seen > 0.4) return cv;
-  for (let i = 0; i < d.length; i += 4) {
-    const lo = Math.min(d[i], d[i + 1], d[i + 2]);
-    if (lo >= 245) { d[i + 3] = 0; continue; }
-    if (lo < 200) continue;
-    const a = Math.max(255 - d[i], 255 - d[i + 1], 255 - d[i + 2]) / 255;
-    for (let c = 0; c < 3; c++) d[i + c] = Math.round(255 - (255 - d[i + c]) / a);
-    d[i + 3] = Math.round(a * d[i + 3]);
-  }
-  const out = document.createElement("canvas"); out.width = cv.width; out.height = cv.height;
-  out.getContext("2d")?.putImageData(im, 0, 0);
-  return out;
-}
-export function withHeader(cv: HTMLCanvasElement, title: string, sub: string, legend: [string, string][] = []): HTMLCanvasElement {
-  const k = Math.max(1, cv.width / 1000), band = Math.round(50 * k), out = document.createElement("canvas");
-  out.width = cv.width; out.height = cv.height + band;
-  const g = out.getContext("2d"); if (!g) return cv;
+/** แถบหัวรูป ชื่อไฟล์ ช่วงเวลา สีของแต่ละไฟล์ · ปิดได้ในหน้าตั้งค่า
+    เป็นผ้าใบเล็กแยก กว้างเท่ารูป สูงแค่แถบ ฝั่ง Rust ต่อแถวของแถบไว้บนสุดตอนเขียนไฟล์ทีละแถว
+    (BUGS ข้อ 174.12 · เดิม withHeader ทำผ้าใบผืนใหม่เท่ารูปทั้งรูปบวกแถบแล้ววาดกราฟลงไปอีกรอบ ได้ภาพเหมือนกันแต่ถือสองผืน) */
+export function headerBand(width: number, title: string, sub: string, legend: [string, string][] = []): HTMLCanvasElement | null {
+  const k = Math.max(1, width / 1000), band = Math.round(50 * k), out = exportCanvas(width, band);
+  const g = out.getContext("2d"); if (!g) return null;
   g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, out.height);
   g.textBaseline = "alphabetic"; g.textAlign = "left";
   g.fillStyle = "#4a2b38"; g.font = "700 " + 15 * k + "px Sarabun, sans-serif"; g.fillText(title, 10 * k, 22 * k);
@@ -84,8 +69,19 @@ export function withHeader(cv: HTMLCanvasElement, title: string, sub: string, le
     g.fillStyle = "#4a2b38"; g.fillText(txt, x, 28 * k); x -= tw + 6 * k;
     g.fillStyle = col; g.fillRect(x - 14 * k, 21 * k, 14 * k, 4 * k); x -= 14 * k + 14 * k;
   }
-  g.drawImage(cv, 0, band);
   return out;
+}
+/** ผ้าใบเป็นไฟล์ PNG แบบข้อความ base64 · toBlob เข้ารหัสจากภาพในแรมตรง ไม่ทำสำเนาภาพอีกก้อนแบบ toDataURL ของผ้าใบการ์ดจอ */
+const pngB64 = (cv: HTMLCanvasElement) => new Promise<string>((ok, bad) => cv.toBlob((b) => {
+  if (!b) { bad(new Error("ทำรูปจากผ้าใบไม่ได้")); return; }
+  const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("อ่านรูปจากผ้าใบไม่ได้")); r.readAsDataURL(b);
+}, "image/png"));
+/** ส่งรูปกราฟให้ฝั่ง Rust เขียนไฟล์ · หัวรูปส่งแยกเป็นผ้าใบเล็ก ฝั่ง Rust ต่อไว้บนสุด
+    พื้นโปร่งใสคิดฝั่ง Rust ทีละแถวด้วยสูตรเดิมของ alphaOf ไม่ต้องอ่านภาพทั้งรูปออกมาแล้วทำผ้าใบผืนใหม่ (BUGS ข้อ 174.12) */
+export async function saveGraphImage(where: string, cv: HTMLCanvasElement, head: { title: string; sub: string; legend?: [string, string][] } | null, o: GraphImg) {
+  const band = head ? headerBand(cv.width, head.title, head.sub, head.legend) : null;
+  const top = band ? await pngB64(band) : null;
+  return graphApi.saveImage(where, await pngB64(cv), o, top);
 }
 /** ป้ายแกนเวลาจากแถบเวลาบนจอ */
 export function drawRuler(g: CanvasRenderingContext2D, ruler: Element | null | undefined, x: number, w: number, y: number) {

@@ -18,12 +18,24 @@ impl PosterState {
             }
         }
     }
+    /// ใส่รูปที่เปิดใหม่ลงช่องของหน้าใส่โปสเตอร์ แล้วจำรูปเดิมไว้คืน
+    /// สลับทีเดียวใต้กุญแจของรูปที่ทำแล้ว ลำดับกุญแจเดียวกับ poster_render (rendered แล้ว source) คำสั่งทำรูปที่วิ่งอยู่จึงเห็นรูปเดิมหรือรูปใหม่เสมอ
+    /// เดิมยกรูปเดิมออกก่อนแล้วค่อยใส่รูปใหม่ คำสั่งทำรูปที่วิ่งตรงช่วงนั้นเห็นช่องว่าง ตอบว่ายังไม่ได้เลือกรูปโปสเตอร์ (BUGS ข้อ 174.14)
+    pub(super) fn open_source(&self, new: Source) {
+        let old = {
+            let mut cache = self.rendered.lock().unwrap();
+            let old = self.source.lock().unwrap().replace(new);
+            *cache = None;
+            old
+        };
+        self.stash_for_open(old);
+    }
     /// ก่อนเปิดรูปใหม่ในหน้าใส่โปสเตอร์ · มีรูปที่กดใช้อยู่ จำทั้งรูปเดิม ไบต์ และภาพตัวอย่างไว้คืน
     /// ไม่มีรูปที่กดใช้ (เปิดรูปใหม่ซ้อนจากหน้าครอปที่ยังไม่กดใช้) คงของที่จำไว้เดิม ทิ้งรูปที่ยังไม่ได้ใช้
-    pub(super) fn stash_for_open(&self) {
+    /// old คือรูปเดิมที่ poster_open สลับออกจากช่องแล้ว (BUGS ข้อ 174.14 · เดิมยกออกจากช่องเองตรงนี้ ช่องว่างอยู่ชั่วขณะ)
+    fn stash_for_open(&self, old: Option<Source>) {
         let chosen = self.chosen.lock().unwrap().take();
-        let source = self.source.lock().unwrap().take();
-        if let (Some(chosen), Some(source)) = (chosen, source) {
+        if let (Some(chosen), Some(source)) = (chosen, old) {
             self.drop_prev();
             let src_preview = self.previews.lock().unwrap().remove("src");
             *self.prev.lock().unwrap() = Some(Prev { source, chosen, src_preview });

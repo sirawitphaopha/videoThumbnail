@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { type GInfo, type GOverview, type GWindow } from "../../lib/api";
 import { FixedTime, Phr } from "../../components/ui";
 import { THEMES, Theme, dec, minus, rulerTicks } from "./common";
-import { HiCanvas, drawMatrix, drawRuler, hiCopy, sample, screenK, useCanvas } from "./draw";
+import { HiCanvas, drawMatrix, drawRuler, exportCanvas, hiCopy, sample, screenK, useCanvas } from "./draw";
 import { Draw, Grab, VRange, axisY, vWindow } from "./parts";
 import { edgeOf } from "./SpekView";
 
@@ -124,7 +124,8 @@ export function composeAll(box: HTMLElement | null, outW: number): HTMLCanvasEle
   const top = Math.min(...rs.map((r) => r.top)), right = Math.max(...rs.map((r) => r.right));
   const ruler = box.querySelector(".ruler"), head = ruler ? 24 : 0;
   const W = Math.round(right - bx.left + 6), H = Math.round(Math.max(...rs.map((r) => r.bottom)) - top + 6 + head), k = outW ? outW / W : screenK();
-  const out = document.createElement("canvas"); out.width = Math.round(W * k); out.height = Math.round(H * k);
+  // ผ้าใบในแรม ไม่ต้องดึงภาพจากการ์ดจอกลับตอนแปลงเป็น PNG (BUGS ข้อ 174.12)
+  const out = exportCanvas(Math.round(W * k), Math.round(H * k));
   const g = out.getContext("2d"); if (!g) return null;
   g.scale(k, k); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
   g.textBaseline = "middle";

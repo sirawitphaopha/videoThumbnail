@@ -760,3 +760,15 @@ fn replace_own_moves_old_out_of_folder() {
     assert_eq!(left, vec!["หนัง-poster.jpg".to_string()], "ไม่มีไฟล์ .old หรือ .partial ค้าง");
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// BUGS ข้อ 174.13 · ชื่อที่ย้ายปกรุ่นก่อนไปหลบ (แล้วลงถังขยะ) ลงท้ายด้วยนามสกุลเดิม และมีคำว่า .old ให้ตัวคืนไฟล์ค้างหาเจอ
+#[test]
+fn old_cover_name_keeps_extension() {
+    let dir = std::env::temp_dir();
+    for ext in ["jpg", "png", "webp"] {
+        let n = old_name(&dir.join(format!("หนัง-poster.{ext}"))).file_name().unwrap().to_string_lossy().to_string();
+        assert!(n.starts_with("หนัง-poster.") && n.ends_with(&format!(".old.{ext}")), "{n}");
+    }
+    let n = old_name(&dir.join("หนัง-poster")).file_name().unwrap().to_string_lossy().to_string();
+    assert!(n.starts_with("หนัง-poster.") && n.ends_with(".old"), "{n}");
+}

@@ -1,6 +1,6 @@
 /* หน้ากราฟเสียง มุมมองความถี่แบบโปรแกรม Spek (SpekView) · ขอบความถี่สูงสุดที่มีเสียง ผลตรวจไฟล์ไม่เสียคุณภาพ แกนความถี่
    แยกจาก GraphPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 1.7) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type GOverview, type GTrack, type GWindow } from "../../lib/api";
 import Dropdown from "../../components/Dropdown";
 import { FixedTime } from "../../components/ui";
@@ -9,9 +9,10 @@ import type { Tip } from "../../lib/codecAdv";
 import { SPEK_RES_TIP } from "../../lib/graphTips";
 import { IbPlay } from "../../components/icons";
 import { Prefs, ASK, OKI, Theme, WARN, dec, label, minus, noteOf, rulerTicks, spanDigits, spekRamp, tfmt, tfmtD } from "./common";
-import { SaveBtn, drawMatrix, lut, screenK, useCanvas } from "./draw";
+import { SaveBtn, drawMatrix, exportCanvas, lut, screenK, useCanvas } from "./draw";
 import { Fragment2 } from "./parts";
 import { FZoom } from "./zoom";
+import { useFootFit } from "./useFootFit";
 import { CommonProps } from "./LoudView";
 import { PlayHead } from "./playBar";
 
@@ -195,7 +196,8 @@ export function SpekView({ onBusy, held, resetN, tools, light, onPanT, scroller,
   const ref = useCanvas((g, w, h) => drawSpek(g, w, h, false), [ov, W, H, t0, t1, ch, scmap, th, light, fz, fb, axis, res, names.length]);
   exportRef.current = (outW) => {
     const cv = ref.current; if (!cv) return null;
-    const out = document.createElement("canvas"), r = outW ? outW / cv.clientWidth : screenK(); out.width = Math.round(cv.clientWidth * r); out.height = Math.round(cv.clientHeight * r);
+    // ผ้าใบในแรม ไม่ต้องดึงภาพจากการ์ดจอกลับตอนแปลงเป็น PNG (BUGS ข้อ 174.12)
+    const r = outW ? outW / cv.clientWidth : screenK(), out = exportCanvas(Math.round(cv.clientWidth * r), Math.round(cv.clientHeight * r));
     const g = out.getContext("2d"); if (!g) return null;
     g.setTransform(r, 0, 0, r, 0, 0); drawSpek(g, cv.clientWidth, cv.clientHeight, true);
     return out;
@@ -217,32 +219,8 @@ export function SpekView({ onBusy, held, resetN, tools, light, onPanT, scroller,
   const verdict = spekVerdict(track?.codec ?? "", rate, edge);
   // คำอธิบายเต็มในปุ่ม ⓘ ต่อหัวเรื่องกับเนื้อความด้วยคำเชื่อม อ่านเป็นประโยคเดียว · หน้าคำอังกฤษเว้นวรรคหนึ่งช่อง
   const vFull = `${verdict.b} ${verdict.c ?? "โดย"}${/^[A-Za-z]/.test(verdict.d) ? " " : ""}${verdict.d}`;
-  // คำสั้นของผลตรวจแสดงเมื่อแถบล่างมีที่พอ ไม่พอ (เช่นไฟล์หนังที่มีปุ่มเปิดเล่นเพิ่ม) ซ่อนคำ เหลือไอคอนสีกับปุ่ม ⓘ แถบล่างบรรทัดเดียวเสมอ
-  // วัดที่ว่างจริงทุกครั้งที่แถบหรือปุ่มเปลี่ยนขนาด · คำที่ซ่อนยังอยู่ในหน้าแบบมองไม่เห็น จึงวัดความกว้างได้ ไม่สลับไปมา
-  const footRef = useRef<HTMLDivElement>(null);
-  const [tight, setTight] = useState(false);
-  useLayoutEffect(() => {
-    const foot = footRef.current;
-    if (!foot) return;
-    const fit = () => {
-      const chip = foot.querySelector<HTMLElement>("[data-spekverdict]");
-      const word = chip?.querySelector<HTMLElement>(":scope > b");
-      const rest = foot.children[1] as HTMLElement | undefined;
-      if (!chip || !word || !rest) return;
-      const cs = getComputedStyle(foot), chipGap = parseFloat(getComputedStyle(chip).columnGap) || 0;
-      const room = foot.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - rest.getBoundingClientRect().width - (parseFloat(cs.columnGap) || 0);
-      const wordW = word.getBoundingClientRect().width;
-      const hidden = word.classList.contains("hid");
-      const need = chip.getBoundingClientRect().width + (hidden ? wordW + chipGap : 0);
-      const next = need > room + 0.5;
-      if (next !== hidden) setTight(next);
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(foot);
-    if (foot.children[1]) ro.observe(foot.children[1]);
-    return () => ro.disconnect();
-  }, [verdict.s, verdict.b]);
+  // คำสั้นของผลตรวจซ่อนเมื่อแถบล่างที่ว่างไม่พอ (useFootFit.ts)
+  const { footRef, tight } = useFootFit([verdict.s, verdict.b]);
   const chOpts: [string, string][] = [["-1", "รวมทุกช่อง"], ...names.map((c, i) => [String(i), `${label(names, c).code} ${label(names, c).th}`] as [string, string]), ...(names.length > 1 ? [["-2", "แสดงทุกช่อง"] as [string, string]] : [])];
   const segBox = <T extends string>(opts: [T, React.ReactNode][], v: T, on: (x: T) => void, data: string) => <div className="seg" {...{ [data]: "" }}>{opts.map(([k, l]) => <button key={k} type="button" className={v === k ? "on" : ""} onClick={() => on(k)} data-k={k}>{l}</button>)}</div>;
   return (

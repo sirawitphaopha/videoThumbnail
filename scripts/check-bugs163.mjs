@@ -287,8 +287,13 @@ T[7] = async (p, check) => {
   // แผงขวาของเรื่องนั้นเปิด ปุ่มในแผงเรียงแบบเดียวกับเมนู
   const panel = await p.evaluate(() => [...document.querySelectorAll(".detail .actions .btn")].map((b) => b.innerText.trim()));
   check("163.7 คลิกขวาที่ปกขึ้นเมนูของเรื่องนั้น และเลือกเรื่องนั้นให้แผงขวาเปิด", !!a && a.name === first.name && panel.length > 0, JSON.stringify({ a, first }));
-  const sameAsPanel = panel.every((t) => a.items.includes(t)) && JSON.stringify(a.items.filter((t) => PANEL.includes(t))) === JSON.stringify(panel.filter((t) => PANEL.includes(t)));
-  check("163.7 ส่วนแรกของเมนูเป็นปุ่มชุดเดียวกับแผงขวา ชื่อและลำดับเดียวกัน", sameAsPanel, JSON.stringify({ menu: a.items, panel }));
+  // ปุ่มเล่นสามปุ่มของแผงขวา (ดูหนัง เล่นด้วย แยกเฟรม) ชื่อและลำดับไม่ตรงกับเมนู (ดูในชั้นหนัง แยกเฟรม เปิดเล่นด้วย…) ตั้งแต่รุ่น 0.11.0
+  // พี่กันตอบ 30 พ.ย. 2569 "ไม่เป็นไร" (BUGS ข้อ 174.11) · ปุ่มที่เหลือยังต้องอยู่ในเมนูชื่อและลำดับเดียวกับแผงขวา
+  const PLAY_BTNS = ["ดูหนัง", "เล่นด้วย", "แยกเฟรม"];
+  const rest = panel.filter((t) => !PLAY_BTNS.includes(t));
+  const sameAsPanel = rest.every((t) => a.items.includes(t)) && JSON.stringify(a.items.filter((t) => PANEL.includes(t))) === JSON.stringify(rest.filter((t) => PANEL.includes(t)))
+    && JSON.stringify(a.items.slice(0, 2)) === JSON.stringify(["ดูในชั้นหนัง", "แยกเฟรม"]);
+  check("163.7 เมนูขึ้นต้นด้วยดูในชั้นหนังกับแยกเฟรม และปุ่มอื่นของแผงขวาอยู่ในเมนูชื่อและลำดับเดียวกัน", sameAsPanel, JSON.stringify({ menu: a.items, panel }));
   check("163.7 ใต้เส้นคั่นมีให้ดาว คัดลอกที่อยู่ไฟล์ คัดลอกชื่อเรื่อง", a.items.includes("คัดลอกที่อยู่ไฟล์") && a.items.includes("คัดลอกชื่อเรื่อง") && a.stars != null, JSON.stringify(a.items));
   check("163.7 เมนูอยู่ในจอทั้งหมด และโฟกัสอยู่ที่ข้อแรกของเมนู", a.r.l >= 0 && a.r.t >= 0 && a.r.rr <= a.W && a.r.b <= a.H && a.focus === a.ids[0], JSON.stringify(a));
   // ลูกศรลงเลื่อนข้อ Esc ปิด

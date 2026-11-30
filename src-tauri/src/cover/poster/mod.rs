@@ -112,10 +112,9 @@ pub async fn poster_open(app: AppHandle, path: String, target: Option<String>) -
             *st.m_source.lock().unwrap() = Some(Source { img: dec.img });
         } else {
             // เดิมล้างรูปที่กดใช้ทันที ยกเลิกหน้าครอปของรูปใหม่แล้วรูปเดิมหายด้วย (AUDIT ข้อ 42)
-            st.stash_for_open();
+            // สลับรูปใหม่เข้าช่องทีเดียว ไม่มีช่วงที่ช่องว่าง (BUGS ข้อ 174.14 · open_source ใน prev.rs)
+            st.open_source(Source { img: dec.img });
             st.keep_preview("src", preview.clone());
-            *st.rendered.lock().unwrap() = None;
-            *st.source.lock().unwrap() = Some(Source { img: dec.img });
         }
         let ext = pi::ext_of(&p);
         let (x, y, cw, ch) = pi::default_crop(w, h);

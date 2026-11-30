@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { GRAPH_IMG_DEFAULT, checkApi, graphApi, pickFile } from "../../lib/api";
 import { fmtSize } from "../../lib/format";
 import { VIEWS, tfmt } from "./common";
-import { alphaOf, imgName, imgTarget, screenK, waitPaint, withHeader } from "./draw";
+import { imgName, imgTarget, saveGraphImage, screenK, waitPaint } from "./draw";
 import { Mark } from "./parts";
 import type { G3 } from "./graphCtx";
 
@@ -66,11 +66,11 @@ export function useGraphActions(c: G3) {
         if (!w) throw new Error("การอ่านถูกยกเลิก เพราะมีการเลื่อนหรือซูมกราฟระหว่างบันทึก");
         flushSync(() => setHiWin(w));
       }
-      let cv = exportRef.current(o.width);
+      const cv = exportRef.current(o.width);
       if (!cv) throw new Error("ยังไม่มีกราฟให้บันทึก");
-      if (o.title && view !== "spek") cv = withHeader(cv, fileName + " " + vName, tfmt(t0) + " ถึง " + tfmt(t1));
       await waitPaint();
-      const saved = await graphApi.saveImage(where, alphaOf(cv, o).toDataURL("image/png"), o);
+      // หัวรูปส่งแยก ฝั่ง Rust ต่อไว้บนสุด พื้นโปร่งใสคิดฝั่ง Rust (BUGS ข้อ 174.12)
+      const saved = await saveGraphImage(where, cv, o.title && view !== "spek" ? { title: fileName + " " + vName, sub: tfmt(t0) + " ถึง " + tfmt(t1) } : null, o);
       toast({ kind: "ok", title: `บันทึกรูปแล้ว ${saved.width.toLocaleString("en-US")} × ${saved.height.toLocaleString("en-US")} ขนาด ${fmtSize(saved.size)}`, detail: saved.path });
     } catch (e) { toast({ kind: "bad", title: "บันทึกรูปไม่ได้", detail: e instanceof Error ? e.message : String(e) }); }
     finally { setHiWin(null); setSaving(false); }

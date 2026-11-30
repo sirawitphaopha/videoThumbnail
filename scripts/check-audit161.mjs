@@ -580,7 +580,8 @@ T[113] = async (p, check) => {
   await clickText(p, "1920"); await wait(p, 300);
   const t2 = await p.evaluate(() => document.querySelector("[data-img-bits-note]")?.innerText ?? null);
   await clickText(p, "8 bit"); await clickText(p, "PNG"); await clickText(p, "ตามจอ");
-  check("113 TIFF 16 bit กว้าง 7680 เตือนแรมตอนบันทึก กว้าง 1920 ไม่เตือน", !!t && /แรม/.test(t) && /MB/.test(t) && t2 === null, `${t} | ${t2}`);
+  // BUGS ข้อ 174.12 บันทึก PNG กับ TIFF ทีละแถวแล้ว 16 bit กว้าง 8,192 จุดแรมเพิ่มราว 20 MB คำเตือนแรมเอาออก ทุกขนาดขึ้นคำอธิบายปกติ
+  check("113 กับ 174.12 TIFF 16 bit กว้าง 7680 ไม่เตือนแรมแล้ว ขึ้นคำอธิบายความลึกสีเหมือนกว้าง 1920", !!t && !/แรม/.test(t) && t === t2, `${t} | ${t2}`);
 };
 T[139] = async (p, check) => {
   await p.evaluate(() => [...document.querySelectorAll(".book")][0]?.click()); await wait(p, 300);

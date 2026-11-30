@@ -312,7 +312,7 @@ pub fn make_thumb(tools: &Path, file: &Path, cover: &CoverSource, work: &Path, t
         ], PROBE_TIMEOUT);
         match out {
             Ok(o) if tool_succeeded("ffmpeg", &o.status) && thumb.exists() => Ok(()),
-            Ok(o) => Err(format!("ย่อปกไม่ได้ {}", fail_line("ffmpeg", &o, thumb.exists()))),
+            Ok(o) => Err(cover_fail(&fail_line("ffmpeg", &o, thumb.exists()))),
             Err(e) => Err(e),
         }
     };
@@ -320,6 +320,12 @@ pub fn make_thumb(tools: &Path, file: &Path, cover: &CoverSource, work: &Path, t
     made?;
     let aspect = image::image_dimensions(&thumb).map(|(w, h)| w as f32 / h.max(1) as f32).unwrap_or(2.0 / 3.0);
     Ok(Thumb { path: thumb, cover_sha256: sha, cover_name, aspect })
+}
+
+/// ข้อความตอนย่อปกไม่ได้ · ตัวที่ ffmpeg อ่านคือไฟล์รูปปกที่ดึงออกมา ไม่ใช่ไฟล์หนัง
+/// ตัวแปลข้อความกลาง (app/tools.rs) เขียนว่าไฟล์หนังเสีย คนอ่านจะเข้าใจว่าหนังเสียทั้งที่หนังเล่นได้ปกติ (BUGS ข้อ 174.10 พี่กันสั่ง "แก้")
+pub(crate) fn cover_fail(why: &str) -> String {
+    if why.contains("ไฟล์หนังเสีย") { "ย่อปกไม่ได้ รูปปกที่แนบในไฟล์เสียหรือไม่ใช่ไฟล์รูป หนังยังเล่นได้ตามปกติ".into() } else { format!("ย่อปกไม่ได้ {why}") }
 }
 
 /// ภาพเล็กรุ่นปัจจุบัน (คงสัดส่วน) ไหม · รุ่นเก่าที่ตัดเป็น 2:3 ต้องสร้างใหม่

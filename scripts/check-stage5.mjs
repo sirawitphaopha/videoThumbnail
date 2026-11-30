@@ -231,7 +231,7 @@ check("ไฟล์ MP4 แยกเสียงเป็น .aac ด้วย f
   await c.evaluate("[...document.querySelectorAll('button')].find(b => b.innerText === 'คัดลอกข้อมูลเป็นข้อความ').click()"); await sleep(400);
   const toast = await q("return document.querySelector('.toast')?.innerText ?? ''");
   await shot("10-คัดลอกข้อมูล.png", ".toast", 6);
-  check("คัดลอกข้อมูลเป็นข้อความ ขึ้นแถบ คัดลอกข้อมูลไฟล์แล้ว วางในแชทหรือโน้ตได้เลย แถบนี้หายเองใน 3 วินาที", toast.includes("คัดลอกข้อมูลไฟล์แล้ว") && toast.includes("วางในแชทหรือโน้ตได้เลย"), toast.split("\n").join(" / "));
+  check("คัดลอกข้อมูลเป็นข้อความ ขึ้นแถบ คัดลอกข้อมูลไฟล์แล้ว วางในแชทหรือโน้ตได้เลย แถบนี้หายเองใน 1.5 วินาที", toast.includes("คัดลอกข้อมูลไฟล์แล้ว") && toast.includes("วางในแชทหรือโน้ตได้เลย"), toast.split("\n").join(" / "));
 }
 
 await inv("set_settings", { patch: { hashSaveAsk: askBefore ?? true } });
