@@ -5,6 +5,7 @@ import { colorOf, hdrKey, richDecide } from "../../lib/hdrAsk";
 import { useToast } from "../../components/Toasts";
 import { useSettings } from "../../lib/settings";
 import { getGrab, setGrab } from "../../lib/grabJob";
+import { getWatch } from "../../lib/watchJob";
 import { askRename } from "../../lib/renameAsk";
 import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "./grabActions";
 import { subForSave, type SubOpt } from "./useGrabSubs";
@@ -50,11 +51,19 @@ export function useGrabActs(pg: GrabCtx, rec: Movie | null, files: Record<number
   const coverWhy = (n: number) => (files[n] ? null : "รอภาพเต็มของเฟรมนี้โหลดเสร็จก่อน");
   const cover = (n: number) => { if (g.movie && files[n]) o.onCover(g.movie, files[n]); };
   const watch = (n: number) => { if (gm) o.onWatch(gm.movie, gm.id, gm.table.times[n] ?? 0); };
+  /** ปุ่มดูหนังตรงนี้ · มีช่วงไปที่จุดเริ่มของช่วง ยังไม่เลือกช่วงไปที่ตำแหน่งที่ดูค้างไว้ในหน้าดูหนัง (เรื่องเดียวกัน) ไม่งั้นต้นเรื่อง
+      เดิมยังไม่เลือกช่วงแล้วปุ่มกดไม่ได้ กดยกเลิกหน้าต่างเลือกช่วงแล้วไม่มีทางไปดูหนัง (BUGS ข้อ 175.7) */
+  const watchHere = () => {
+    if (!g.movie) return;
+    if (g.range && gm) { watch(g.range.a); return; }
+    const w = getWatch();
+    o.onWatch(g.movie, g.id, w.movie === g.movie ? w.posMs : 0);
+  };
   const reveal = async () => { if (!g.movie) return; const d = await grabApi.dir(g.movie).catch(() => ""); const s = saved.find((x) => x.exists); (s ? api.revealMovie(s.path) : api.revealMovie(g.movie)).catch(() => toast({ kind: "warn", title: "เปิดโฟลเดอร์ไม่ได้", detail: d ? `ยังไม่มีภาพในโฟลเดอร์ ${d}` : undefined })); };
   const clearSel = () => setGrab({ sel: [] });
   /** เปลี่ยนชื่อหนัง (คลิกขวา) · ไฟล์ที่ไม่อยู่บนชั้นวางเปลี่ยนในโปรแกรมไม่ได้ (BUGS ข้อ 170.5 ①) */
   const renameWhy = rec ? null : "ไฟล์นี้ไม่อยู่บนชั้นวาง จึงเปลี่ยนชื่อในโปรแกรมไม่ได้";
   const rename = () => { if (rec) askRename(rec.path); };
-  return { fmt, color, saved, savedSet, isSaved, renameWhy, rename, likedSet, save, copy, like, toggleLike, cover, coverWhy, watch, reveal, clearSel, likeWhy: likeWhy(g.id), refresh, sel: () => getGrab().sel };
+  return { fmt, color, saved, savedSet, isSaved, renameWhy, rename, likedSet, save, copy, like, toggleLike, cover, coverWhy, watch, watchHere, reveal, clearSel, likeWhy: likeWhy(g.id), refresh, sel: () => getGrab().sel };
 }
 export type GrabActs = ReturnType<typeof useGrabActs>;

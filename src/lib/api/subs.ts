@@ -74,9 +74,14 @@ export const subDocApi = {
 export type VidTable = { key: string; times: number[]; keys: number[]; base: number; start: number; w: number; h: number; sar: string; dar: string; codec: string; rate: string; fps: number; duration: number; partial: boolean };
 export type MpvRect = { x: number; y: number; w: number; h: number; show: boolean; zoom: number; panX: number; panY: number };
 /** แทร็กของหนังที่หน้าดูหนังเปิด · id เลขของ mpv · image ซับภาพ (PGS VobSub) */
-export type WatchTrack = { id: number; kind: "audio" | "sub"; title: string; lang: string; codec: string; external: boolean; selected: boolean; image: boolean };
+export type WatchTrack = { id: number; kind: "audio" | "sub"; title: string; lang: string; codec: string; external: boolean; selected: boolean; image: boolean;
+  channels?: number; samplerate?: number; bitrate?: number; default?: boolean; forced?: boolean };
 export type WatchOpenReq = { movie: string; t0: number; subs: string[]; aid: number | null; sid: number | null; x: number; y: number; w: number; h: number; volume: number; play: boolean };
 export type MpvPlayReq = Omit<MpvRect, "show"> & { movie: string; t0: number; audioFf: number | null; audioFile: string | null; sub: string | null; subDelay: number; volume: number };
+/** คำสั่งปิดไฟล์ใน mpv ตัวล่าสุด คำสั่งเปิดหนังรอให้เสร็จก่อน ไม่งั้นคำสั่งปิดที่ส่งไว้ไปถึง mpv หลังคำสั่งเปิดแล้วปิดไฟล์ที่กำลังเปิดทิ้ง
+ * (BUGS ข้อ 175.99 โหมดพัฒนาถอดหน้าดูหนังแล้วใส่ใหม่ ขึ้นว่า mpv เปิดไฟล์หนังไม่สำเร็จ) */
+let stopping: Promise<unknown> = Promise.resolve();
+
 export const vidApi = {
   /** อ่านครั้งเดียวต่อไฟล์ เก็บไว้ในเครื่อง · ระหว่างอ่านส่ง vid-table-progress · หยุดแล้วตอบ "stopped" */
   table: (movie: string) => call<VidTable>("vid_table", { movie }),
@@ -96,16 +101,18 @@ export const vidApi = {
   playStop: () => call<void>("vid_play_stop"),
   /** ตัวเล่น mpv (mpvplay.rs) เวลาเป็นวินาทีแบบ ffmpeg -ss · ตำแหน่งกรอบเป็นจุดจริงของจอ */
   mpvPlay: (a: MpvPlayReq) => call<void>("mpv_play", a),
-  mpvState: () => call<{ t: number | null; eof: boolean; paused: boolean }>("mpv_state"),
+  /** เจาะช่องในหน้าต่างภาพของ mpv ตรงของที่ทับ [x, y, กว้าง, สูง] จุดจริงของจอ เทียบมุมซ้ายบนของภาพ (BUGS ข้อ 175.67) */
+  mpvHoles: (holes: [number, number, number, number, number][]) => call<void>("mpv_holes", { holes }),
+  mpvState: () => call<{ t: number | null; eof: boolean; paused: boolean; drop?: number }>("mpv_state"),
   mpvRect: (r: MpvRect) => call<void>("mpv_rect", r),
   mpvSub: (sub: string | null, subDelay: number) => call<void>("mpv_sub", { sub, subDelay }),
   mpvVolume: (volume: number) => call<void>("mpv_volume", { volume }),
-  mpvStop: (unload: boolean) => call<number | null>("mpv_stop", { unload }),
+  mpvStop: (unload: boolean) => { const p = call<number | null>("mpv_stop", { unload }); stopping = p.catch(() => null); return p; },
   mpvAvailable: () => call<boolean>("mpv_available"),
   /** ภาพนิ่งของเฟรมที่ mpv แสดงอยู่ (ที่อยู่ไฟล์ในแคชของหน้าเฟรม) ขึ้นแทนตอนมีของทับกรอบ (BUGS ข้อ 134 ข้อ ②) */
   mpvStill: () => call<string>("mpv_still"),
   /** หน้าดูหนัง (BUGS ข้อ 170 ขั้น 2 · mpvwatch.rs) */
-  watchOpen: (a: WatchOpenReq) => call<WatchTrack[]>("mpv_watch_open", a),
+  watchOpen: async (a: WatchOpenReq) => { await stopping; return call<WatchTrack[]>("mpv_watch_open", a); },
   watchTracks: () => call<WatchTrack[]>("mpv_watch_tracks"),
   watchTrack: (kind: "audio" | "sub", id: number) => call<void>("mpv_watch_track", { kind, id }),
   watchPause: (paused: boolean) => call<void>("mpv_watch_pause", { paused }),

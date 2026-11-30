@@ -39,7 +39,8 @@ export function useMovieMenu(o: Opts) {
     e.preventDefault();
     const id = el.dataset.mid;
     const inMulti = multi.size > 1 && multi.has(id);
-    if (!inMulti) { setMulti(new Set()); o.setSel(id); }
+    // คลิกขวาเปิดแค่เมนู ไม่เปิดแผงรายละเอียดไฟล์ คำสั่งที่ต้องใช้แผง (เปลี่ยนชื่อ เอาปกจับคู่ออก) เปิดแผงเองตอนกด (BUGS ข้อ 175.61 "คลิกขวาเเล้ว เเถบรายละเอียดไฟล์ไม่ควรขึ้นมา")
+    if (!inMulti) setMulti(new Set());
     setMenu({ id, x: e.clientX, y: e.clientY, multi: inMulti });
     // รายการโปรแกรมเล่นของเครื่อง ใช้ในเมนูย่อย เปิดเล่นด้วยโปรแกรมอื่น
     if (!inMulti) playerApi.list().then((l) => setPlayers(l.players)).catch(() => setPlayers([]));

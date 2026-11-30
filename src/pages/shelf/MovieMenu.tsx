@@ -20,7 +20,8 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
     it("grab", "แยกเฟรม", <IcFrames size={15} />, gone),
     it("play", "เปิดเล่นด้วยโปรแกรมที่ตั้งไว้", <IbPlay size={15} />, gone),
     { id: "playWith", label: "เปิดเล่นด้วยโปรแกรมอื่น", icon: <IbPlay size={15} />, why: gone ?? (players == null ? "กำลังหาโปรแกรมเล่นในเครื่อง" : others.length === 0 ? "ไม่เจอโปรแกรมเล่นอื่นในเครื่อง เพิ่มได้ในหน้าตั้งค่าหัวข้อเปิดเล่นหนัง" : null),
-      sub: others.map((p) => ({ id: `with:${p.name}`, label: p.name, run: () => playWith(p) })) },
+      // ไอคอนของแต่ละโปรแกรมแบบหน้าตั้งค่า (BUGS ข้อ 175.62)
+      sub: others.map((p) => ({ id: `with:${p.name}`, label: p.name, icon: p.icon ? <img className="plicon" src={p.icon} alt="" width={15} height={15} /> : <IbPlay size={15} />, run: () => playWith(p) })) },
     it("rename", "เปลี่ยนชื่อ", <IbPencil size={15} />, gone ?? (scanning ? "กำลังอ่านโฟลเดอร์อยู่ รอให้เสร็จก่อน" : null)),
     it("poster", "เปลี่ยนโปสเตอร์", <IcPoster size={15} />, gone),
     it("check", "ตรวจไฟล์", <IcCheck size={15} />),

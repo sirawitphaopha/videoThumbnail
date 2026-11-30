@@ -2,6 +2,9 @@
    ภาพจาก mpv (หน้าต่างลูกวางทับกล่อง data-vframe) · แถบปุ่ม เส้นเวลา โหมดเลือกช่วง · คลิกขวาบนภาพ ตั้งจุด แตกเฟรม บันทึก คัดลอก หัวใจ
    แตกเฟรม ไปหน้าเฟรม ถ้าเปิดโหมดเลือกช่วงและมีช่วงแล้วแตกเลย ไม่งั้นหน้าเฟรมถามช่วงเวลาอีกครั้ง */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import RangeDialog from "../framegrab/RangeDialog";
+import { rangeAround, type Range } from "../framegrab/grabCalc";
 import { api, inApp, pickFile, playerApi, thumbUrl, type PlayerInfo } from "../../lib/api";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { useLibrary } from "../../lib/library";
@@ -31,6 +34,23 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
   const { movies } = useLibrary();
   const toast = useToast();
   const [full, setFull] = useFullscreen();
+  /** ช่องเสียบบนแถบชื่อโปรแกรม (TitleBar.tsx data-ttl-slot) */
+  const [ttl, setTtl] = useState<HTMLElement | null>(null);
+  useEffect(() => { setTtl(document.querySelector<HTMLElement>("[data-ttl-slot]")); }, []);
+  // เต็มจอแล้วแถบล่างซ่อน เมาส์ไปใกล้ขอบล่าง 140 จุดแถบขึ้น ออกห่างแล้วซ่อนหลัง 0.8 วินาที
+  // เปิดเมนูหรือดรอปดาวน์ค้างอยู่แถบไม่ซ่อน (BUGS ข้อ 175.52 "ฟูลสกรีนบ้านเธอมีเเถบข้างล่าง มันควรหายไปไหม")
+  const [barOn, setBarOn] = useState(false);
+  useEffect(() => {
+    if (!full) { setBarOn(false); return; }
+    let t = 0;
+    const mv = (e: MouseEvent) => {
+      const near = e.clientY > innerHeight - 140 || !!document.querySelector("[data-watch] .wbar :is([role=listbox], [role=menu], .infotip)");
+      window.clearTimeout(t);
+      if (near) setBarOn(true); else t = window.setTimeout(() => setBarOn(false), 800);
+    };
+    window.addEventListener("mousemove", mv);
+    return () => { window.removeEventListener("mousemove", mv); window.clearTimeout(t); };
+  }, [full]);
   /** n เฟรมที่เห็นตอนคลิกขวา งานในเมนูใช้เฟรมนี้ ไม่ใช่เฟรมที่หนังเล่นไปถึง (ผู้ช่วยตรวจทาน ข้อ 6) */
   const [menu, setMenu] = useState<{ x: number; y: number; n: number } | null>(null);
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
@@ -63,21 +83,27 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
 
   const gm = w.movie && w.table ? { movie: w.movie, id: w.id, table: w.table } : null;
   /** แตกเฟรม · scene แตกทั้งฉากที่เฟรมนี้อยู่ · มีช่วงในโหมดเลือกช่วงแตกเลย ไม่งั้นหน้าเฟรมถามช่วงเวลา (28.28.5) */
-  const grab = (scene = false) => {
+  // at เฟรมที่คลิกขวา หนังเล่นต่อระหว่างเปิดเมนู ช่วงต้องอยู่รอบเฟรมที่คลิก ไม่ใช่ตำแหน่งที่เล่นไปถึงแล้ว (BUGS ข้อ 175.47)
+  const grab = (scene = false, at = frame) => {
     if (!w.movie) return;
     pg.pause();
     const r = getWatch().rangeMode ? getWatch().range : null;
-    onGrab(scene ? { movie: w.movie, id: w.id, range: null, ask: true, scene: frame } : { movie: w.movie, id: w.id, range: r, ask: !r, aroundMs: w.posMs });
+    // ยังไม่มีช่วง ขึ้นหน้าต่างเลือกช่วงในหน้าดูหนังเลย หนังหยุดแล้ว กดแตกเฟรมในหน้าต่างค่อยไปหน้าเฟรม
+    // (BUGS ข้อ 175.55 "กดแตกเฟรมหน้าดูหนัง ก็ให้มันขึ้น popup เเตกเฟรมตรงนี้เลย เเละหนังจะหยุดเอง" · เดิมไปหน้าเฟรมก่อนแล้วค่อยถาม)
+    if (!scene && !r && fr && w.table) { setAsk(rangeAround(fr, pg.count, at === frame ? w.posMs : fr.timeAt(at))); return; }
+    onGrab(scene ? { movie: w.movie, id: w.id, range: null, ask: true, scene: at } : { movie: w.movie, id: w.id, range: r, ask: !r, aroundMs: at === frame || !fr ? w.posMs : fr.timeAt(at) });
   };
+  const [ask, setAsk] = useState<Range | null>(null);
   const act = (a: WatchAct, at = frame) => {
     if (!gm) return;
     if (a === "markIn") pg.mark("a", at);
     else if (a === "markOut") pg.mark("b", at);
-    else if (a === "grab") grab();
-    else if (a === "grabScene") grab(true);
+    else if (a === "grab") grab(false, at);
+    else if (a === "grabScene") grab(true, at);
     else if (a === "save") void saveFrames(gm, [itemOf(gm.table, at)], toast);
     else if (a === "copy") void copyFrame(gm, itemOf(gm.table, at), toast);
     else if (a === "rename") askRename(gm.movie);
+    else if (a === "exitFull") setFull(false);
     else if (a === "like") void setLike(w.id, [{ n: at, ms: gm.table.times[at] ?? 0 }], !pg.movieRec?.likes?.some((l) => l.n === at), toast);
   };
   const outside = (pl: PlayerInfo | null) => {
@@ -85,10 +111,10 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
     pg.pause();
     (pl ? api.playMovieWith(w.movie, pl.path) : api.playMovie(w.movie)).catch((e) => toast({ kind: "bad", title: "เปิดโปรแกรมเล่นไม่ได้", detail: String(e) }));
   };
+  // คลิกขวาไม่หยุดหนัง เลขเฟรมที่คลิกจำไว้ใน menu.n คำสั่งในเมนูทำกับเฟรมนั้น (BUGS ข้อ 175.47 "คลิกขวาเเล้วหนังหยุดทำไมมมม")
   const openMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     if (!gm) return;
-    pg.pause();
     setMenu({ x: e.clientX, y: e.clientY, n: frame });
     if (!players) playerApi.list().then((l) => setPlayers(l.players)).catch(() => setPlayers([]));
   };
@@ -106,22 +132,28 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
   const name = (w.movie.split(/[\\/]/).pop() ?? w.movie);
   const th = pg.movieRec ? pg.movieRec.thumb ?? pg.movieRec.linked?.[0]?.thumb ?? null : null;
   const imgSrc = w.still ? thumbUrl(w.still) : pg.simImg;
-  return (
-    <div className={"wp" + (full ? " wfull" : "")} data-watch data-watchmovie={name}>
-      <div className="wtop">
-        <div className="fchip">
-          {th ? <img className="fthumb" src={thumbUrl(th) ?? ""} alt="" /> : <div className="fnote"><IcWatch size={22} /></div>}
-          <div style={{ minWidth: 0 }}>
-            <div className="nm" title={w.movie}>{name.replace(/\.[^.]+$/, "")}<span className="ext">{name.match(/\.[^.]+$/)?.[0] ?? ""}</span></div>
-            <div className="meta" data-wmeta>{w.table ? `${w.table.w} × ${w.table.h} ${w.table.fps ? `${w.table.fps.toFixed(3).replace(/\.?0+$/, "")} เฟรมต่อวินาที` : ""}` : w.load === "err" ? "อ่านเวลาของเฟรมไม่ได้" : "กำลังอ่านเวลาของทุกเฟรม…"}</div>
-          </div>
+  const topBar = (
+    <div className="wtop wtop-bar" data-wtopbar>
+      <div className="fchip">
+        {th ? <img className="fthumb" src={thumbUrl(th) ?? ""} alt="" /> : <div className="fnote"><IcWatch size={22} /></div>}
+        <div style={{ minWidth: 0 }}>
+          <div className="nm" title={w.movie}>{name.replace(/\.[^.]+$/, "")}<span className="ext">{name.match(/\.[^.]+$/)?.[0] ?? ""}</span></div>
+          <div className="meta" data-wmeta>{w.table ? `${w.table.w} × ${w.table.h} ${w.table.fps ? `${w.table.fps.toFixed(3).replace(/\.?0+$/, "")} เฟรมต่อวินาที` : ""}` : w.load === "err" ? "อ่านเวลาของเฟรมไม่ได้" : "กำลังอ่านเวลาของทุกเฟรม…"}</div>
         </div>
-        <span className="wspace" />
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => outside(null)} title="เปิดด้วยโปรแกรมเล่นที่ตั้งไว้ในหน้าตั้งค่าหัวข้อเปิดเล่นหนัง คลิกขวาบนภาพเลือกโปรแกรมอื่นได้" data-woutside><IbPlay size={15} />ดูในโปรแกรมข้างนอก</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pick()} data-wopen><IcFile size={15} />เปิดไฟล์อื่น</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={watchClose} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-wclose>ปิดหนัง</button>
       </div>
-      <div className="wframe" ref={frameRef} data-vframe onContextMenu={openMenu}>
+      <span className="wspace" />
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => outside(null)} title="เปิดด้วยโปรแกรมเล่นที่ตั้งไว้ในหน้าตั้งค่าหัวข้อเปิดเล่นหนัง คลิกขวาบนภาพเลือกโปรแกรมอื่นได้" data-woutside><IbPlay size={15} />ดูในโปรแกรมข้างนอก</button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pick()} data-wopen><IcFile size={15} />เปิดไฟล์อื่น</button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={watchClose} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-wclose>ปิดหนัง</button>
+    </div>
+  );
+  return (
+    <div className={"wp" + (full ? " wfull" : "") + (full && barOn ? " wbar-on" : "")} data-watch data-watchmovie={name}>
+      {/* ชื่อหนังกับปุ่มดูข้างนอก เปิดไฟล์อื่น ปิดหนัง ขึ้นไปอยู่บนแถบชื่อโปรแกรม ไม่กินแถวของตัวเอง (BUGS ข้อ 175.79 "เอาทั้งหมด ไปอยู่บนบาร์") */}
+      {active && ttl && !full && createPortal(topBar, ttl)}
+      {/* คลิกซ้ายที่ภาพหนังหยุดหรือเล่นสลับกัน ปุ่มหรือของที่กดได้ในกรอบไม่นับ (BUGS ข้อ 175.50 "เอาเมาส์คลิกที่จอก็คือการหยุดเเละเล่น") */}
+      <div className="wframe" ref={frameRef} data-vframe onContextMenu={openMenu}
+        onClick={(e) => { if (e.button !== 0 || !gm || (e.target as HTMLElement).closest("button, a, input, [role=menu], [role=listbox]")) return; pg.toggle(); }}>
         <div className="wbox" ref={pg.box} style={{ width: fit.w, height: fit.h }} data-wbox>
           {imgSrc && <img src={imgSrc} alt="" className="wstill" data-mpvstill={w.still ? "1" : undefined} />}
         </div>
@@ -130,7 +162,9 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
         {w.mpvErr && <div className="wwait bad" data-wmpverr>เปิดหนังด้วย mpv ไม่ได้ {w.mpvErr}</div>}
       </div>
       {fr && durMs > 0 && <PlayerBar pg={pg} full={full} onFull={() => setFull(!full)} onGrab={() => grab()} />}
-      {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} onShelf={!!pg.movieRec} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
+      {ask && w.movie && w.table && fr && <RangeDialog movie={w.movie} table={w.table} fr={fr} init={ask} cut={false}
+        onGo={(x) => { setAsk(null); onGrab({ movie: w.movie!, id: w.id, range: x, ask: false }); }} onClose={() => setAsk(null)} />}
+      {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} onShelf={!!pg.movieRec} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} full={full} tracks={w.tracks} bounds={frameRef.current?.getBoundingClientRect() ?? null} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
     </div>
   );
 }

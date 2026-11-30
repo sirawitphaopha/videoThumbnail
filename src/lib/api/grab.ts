@@ -38,6 +38,10 @@ export const grabApi = {
     call<number>("grab_thumbs", { movie, job, ss, count, w, h, out: await channel(onThumb) }),
   thumbsStop: (job: number) => call<void>("grab_thumbs_stop", { job }),
   /** ภาพตอนชี้เส้นเวลา t วินาทีของไฟล์ (keyframe ใกล้สุด) เป็น data URL */
+  /** ภาพตัวอย่างทั้งเรื่องทุก 2 วินาทีที่ถอดล่วงหน้า (BUGS ข้อ 175.71) · ภาพลำดับที่ i อยู่ dirปปปปป.jpg คือวินาทีที่ i × interval นับจากต้นไฟล์ */
+  trickStart: (movie: string) => call<TrickInfo>("trick_start", { movie }),
+  /** ปิดหนังแล้วลบภาพตัวอย่างที่ถอดไว้ (BUGS ข้อ 175.72) */
+  trickDrop: (movie: string) => call<void>("trick_drop", { movie }),
   peek: (movie: string, t: number, h: number) => call<string>("grab_peek", { movie, t, h }),
   /** ภาพเต็ม PNG count เฟรมจากเฟรม n0 ลงโฟลเดอร์แคชของรอบ run · on ได้ความคืบหน้า */
   full: async (movie: string, run: string, job: number, ss: number, n0: number, count: number, on: (m: FullMsg) => void) =>
@@ -64,3 +68,7 @@ export const clashOf = (e: unknown): string[] | null => { const s = String(e); r
 /** เลขงานของคำสั่งแตกภาพ ไม่ซ้ำกันทั้งโปรแกรมจนปิด (หยุดงานหนึ่งไม่ตัดงานอื่นที่รันพร้อมกัน) */
 let jobSeq = Math.floor(Date.now() % 1e9);
 export const nextGrabJob = () => ++jobSeq;
+
+/** ภาพตัวอย่างทั้งเรื่องที่ถอดล่วงหน้า (BUGS ข้อ 175.71) */
+/** times เวลาของภาพที่ถอดแล้ว มิลลิวินาทีนับจากต้นไฟล์ เรียงน้อยไปมาก ชื่อไฟล์คือเวลานั้น (BUGS ข้อ 175.101) */
+export type TrickInfo = { movie: string; dir: string; times: number[]; done: boolean };

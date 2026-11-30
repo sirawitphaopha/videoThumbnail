@@ -2,7 +2,7 @@
    ตัวประกอบ · ชุดค่า useGrab (คำขอ ตาราง ภาพเล็ก) useFullCache (ภาพเต็ม ±1 วินาที) useGrabActs (บันทึก คัดลอก หัวใจ) useGrabSubs (ซับของภาพขยาย)
    ส่วนของหน้า GrabTop FrameGrid FrameViewer LikesTab ScenesTab RangeDialog เมนู GrabParts */
 import { useEffect, useRef, useState } from "react";
-import { inApp, pickFile } from "../../lib/api";
+import { inApp, pickFile, thumbUrl } from "../../lib/api";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { useLibrary } from "../../lib/library";
 import { useHotkeys } from "../../lib/hotkeys";
@@ -15,7 +15,7 @@ import FrameViewer from "./FrameViewer";
 import LikesTab from "./LikesTab";
 import ScenesTab from "./ScenesTab";
 import RangeDialog from "./RangeDialog";
-import { FrameMenu, GrabTop, MultiMenu } from "./GrabParts";
+import { FrameMenu, GrabTop, MultiMenu, NoRange } from "./GrabParts";
 import { aspectOf, checkSpace, extract, useGrab } from "./useGrab";
 import { useSettings } from "../../lib/settings";
 import { spaceWhy } from "./grabCalc";
@@ -78,15 +78,18 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
 
   if (!g.movie) return (
     <div className="gp gstart" data-grab data-grabstart>
-      <div className="drop" style={{ minHeight: 200 }} onClick={dropClick(() => void pickFile("movie").then((x) => x && pg.openMovie(x, null)))} data-gdrop>
+      <div className="drop" style={{ minHeight: 180 }} onClick={dropClick(() => void pickFile("movie").then((x) => x && pg.openMovie(x, null)))} data-gdrop>
+        {/* ลำดับและความสูงเดียวกับหน้าเริ่มดูหนัง หัวข้อ หรือ ปุ่ม แล้วคำอธิบาย (BUGS ข้อ 175.58 "มันสูงไม่เท่ากัน ปุ่มอัปโหลดก็ไม่ตำแหน่งเดียวกัน") */}
         <IcFrames size={28} />
-        <b style={{ color: "var(--txt2)" }}>ลากไฟล์หนังมาวางตรงนี้</b>
-        <span className="small">เลือกช่วงเวลาไม่เกิน 10 วินาที แล้วโปรแกรมแตกทุกเฟรมในช่วงนั้นให้ดูเป็นตาราง กดภาพเพื่อขยายดู บันทึกเฟรมที่ชอบ หรือกดหัวใจเก็บไว้</span>
+        <b style={{ color: "var(--txt2)" }}>ลากไฟล์หนังมาวางตรงนี้</b><span>หรือ</span>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pickFile("movie").then((x) => x && pg.openMovie(x, null))}><IcFile size={15} />เลือกไฟล์จากเครื่อง</button>
+        <span className="small">เลือกช่วงเวลาไม่เกิน 10 วินาที แล้วโปรแกรมแตกทุกเฟรมในช่วงนั้นให้ดูเป็นตาราง กดภาพเพื่อขยายดู บันทึกเฟรมที่ชอบ หรือกดหัวใจเก็บไว้</span>
       </div>
       {movies.length > 0 && <><div className="small">หรือเลือกจากชั้นวาง</div>
         <div className="graph-recent">{movies.filter((m) => !m.missing).slice(0, 8).map((m) => (
-          <button key={m.id} type="button" className="dd" onClick={() => pg.openMovie(m.path, m.id)} data-gshelf={m.name}><span style={{ overflow: "hidden", whiteSpace: "nowrap" }}>{m.name}</span>
+          <button key={m.id} type="button" className="dd" onClick={() => pg.openMovie(m.path, m.id)} data-gshelf={m.name}>
+            {/* ปกเล็กหรือไอคอนหน้าชื่อแบบรายการของหน้าดูหนัง (BUGS ข้อ 175.65 "หน้าชื่อหนังทำไมไม่มี icon") */}
+            <span className="wrow-name">{(m.thumb ?? m.linked?.[0]?.thumb) ? <img src={thumbUrl((m.thumb ?? m.linked?.[0]?.thumb)!) ?? ""} alt="" className="wthumb" /> : <i className="rnote"><IcFrames size={14} /></i>}<span>{m.name}</span></span>
             {(m.likes?.length ?? 0) > 0 && <span className="small">หัวใจ {m.likes!.length}</span>}</button>))}</div></>}
     </div>
   );
@@ -102,7 +105,7 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
         {noSpace && <div className="small gnote bad gspace-note" data-gspace><span>{noSpace}</span><button type="button" className="btn btn-ghost btn-sm" onClick={p.onSettings} data-gspace-move>ย้ายโฟลเดอร์แคช</button></div>}
         {g.tab === "grid" && fr && (g.range ? <FrameGrid range={g.range} div={g.div} size={g.size} thumbs={g.thumbs} aspect={aspect} fr={fr} sel={g.sel} liked={acts.likedSet} saved={acts.savedSet} busy={g.thumbBusy}
             onOpen={(n) => view(n)} onMenu={(e, n) => setMenu({ kind: g.sel.length > 1 && g.sel.includes(n) ? "grabMulti" : "grabFrame", x: e.clientX, y: e.clientY, n })} />
-          : <div className="small gnote" data-gnorange>ยังไม่ได้เลือกช่วงเวลา กดปุ่มเลือกช่วงเวลาด้านบน</div>)}
+          : <NoRange ready={!!g.table} onAsk={openAsk} onWatch={acts.watchHere} />)}
         {g.tab === "likes" && <LikesTab key={g.movie} movie={g.movie} rec={rec} table={g.table} saved={acts.saved} aspect={aspect}
           onOpen={(it) => view(it.n)} onMenu={(e, it) => setMenu({ kind: "likes", x: e.clientX, y: e.clientY, n: it.n })} onSaveAll={(its) => void acts.save(its.map((x) => x.n))} />}
         {g.tab === "scenes" && g.table && fr && <ScenesTab movie={g.movie} table={g.table} fr={fr} aspect={aspect} onPick={pickScene} />}

@@ -1,7 +1,10 @@
 /* หน้าเฟรม (BUGS ข้อ 170) · ทุกกฎอยู่ใต้ [data-grab] ไม่ชนชื่อคลาสของหน้าอื่น · แท็บเฟรมที่ชอบในแผงขวาของชั้นวางใช้ .glikes ใต้ [data-glikes-host] */
 [data-grab].gp { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; padding: 12px 18px 14px; }
-[data-grab].gstart { overflow: auto; }
+/* หน้าเริ่มขอบบน 6 จุดเท่าหน้าซับไตเติลกับหน้าดูหนัง (BUGS ข้อ 175.63) */
+[data-grab].gstart { overflow: auto; padding-top: 6px; }
 [data-grab] .gtop { display: flex; flex-direction: column; gap: 8px; flex: none; }
+/* เส้นแบ่งใต้หัวหน้าเฟรม ยาวจากขอบซ้ายถึงขอบขวาของพื้นที่เนื้อหา แบบแถบหัวของหน้าอื่น (BUGS ข้อ 175.6 กับ 175.33) */
+[data-grab].gp > .gtop { margin: 0 -18px; padding: 0 18px 10px; border-bottom: 1px solid var(--line); }
 [data-grab] .gtop-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: nowrap; }
 [data-grab] .gname { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 15px; }
 [data-grab] .gname b { overflow: hidden; text-overflow: clip; }
@@ -59,7 +62,10 @@
 .glikes.compact .ggrid { max-height: 360px; }
 
 /* หน้าต่างเลือกเวลา */
-[data-rangedlg].grd { display: flex; flex-direction: column; gap: 12px; padding-top: 22px; }
+/* ไม่เว้นที่เพิ่มใต้หัวหน้าต่าง ภาพตอนชี้ขึ้นในกรอบของตัวเองแล้ว (BUGS ข้อ 175.31 "เว้นระยะห่างไว้ทำไม" เดิมเว้นบน 22 จุด) */
+[data-rangedlg].grd { display: flex; flex-direction: column; gap: 12px; }
+/* ป้ายเหนือเส้นเวลาสองเส้นของหน้าต่างเลือกช่วง (BUGS ข้อ 175.3) ชิดเส้นที่อยู่ใต้ป้าย */
+.grd-cap { display: flex; align-items: center; gap: 6px; margin-bottom: -6px; color: var(--txt2); }
 .grd-row { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px; align-items: end; }
 .grd-f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--txt2); }
 .grd-f .inp { height: 36px; font-variant-numeric: tabular-nums; }
@@ -82,3 +88,15 @@
 @container (max-width: 1180px) {
   .gp .gvtop:has([data-gqual]) .gvsize, .gp .gvtop:has([data-gqual]) .gvlbl { display: none; }
 }
+
+/* แท็บตารางเฟรมตอนยังไม่เลือกช่วง (BUGS ข้อ 175.5) กล่องกลางพื้นที่ว่าง มีปุ่มไปต่อสามทาง */
+[data-grab] .gempty { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--txt3); }
+[data-grab] .gempty b { color: var(--txt2); font-size: 15px; }
+[data-grab] .gempty .small { max-width: 560px; text-align: center; }
+[data-grab] .gempty-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+/* ปุ่มช่วงก่อนหน้ากับช่วงถัดไป ชิดขวาของป้ายเส้นใกล้ช่วงที่เลือก (BUGS ข้อ 175.25) */
+.grd-step { margin-left: auto; display: inline-flex; gap: 6px; }
+
+/* รายการหนังจากชั้นวางในหน้าเริ่ม ปกเล็กหรือไอคอนหน้าชื่อ เหมือนรายการของหน้าดูหนัง (BUGS ข้อ 175.65) */
+[data-grab] .wrow-name { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; }
+[data-grab] .wthumb { width: 18px; height: 27px; object-fit: cover; flex: none; }

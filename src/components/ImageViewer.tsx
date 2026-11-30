@@ -99,6 +99,12 @@ export default function ImageViewer({
     setCurSrc(src); setBytes(info?.sizeBytes ?? null); setNoteEditing(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
+  // 🆕 ต่างจากต้นฉบับ — รูปที่โหลดเสร็จก่อนเอฟเฟกต์ข้างบนรีเซ็ต (data URL โหลดเสร็จทันที) onLoad ยิงไปแล้วไม่ยิงอีก
+  // รูปเต็มค้างความทึบศูนย์ เห็นแต่รูปย่อเบลอตลอดไป (BUGS ข้อ 175.20 ภาพเฟรมขนาดเต็มจากหน้าต่างเลือกช่วง) · โหลดเสร็จแล้วตั้งเป็นโหลดแล้วเลย
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) { setDim({ w: el.naturalWidth, h: el.naturalHeight }); setFullLoaded(true); }
+  }, [curSrc]);
 
   useEffect(() => {
     try {

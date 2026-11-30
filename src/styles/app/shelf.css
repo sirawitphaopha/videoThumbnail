@@ -2,7 +2,8 @@
    แยกจาก app.css ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 8.5) ย้ายมาทั้งก้อน กฎไม่เปลี่ยน ลำดับใน app.css ตามลำดับเดิม */
 /* ---------- ชั้นวาง (ต้นแบบบรรทัด 72–105 249–270) ---------- */
 .content { display: flex; flex: 1; min-height: 0; }
-.shelfwrap { flex: 1; padding: 18px 18px 24px; min-width: 0; overflow-y: auto; background: var(--bg); }
+/* ขอบบน 10 จุด เดิม 18 จุดห่างจากแถบตัวเลือกมากเกิน (BUGS ข้อ 175.66 "ลดระยะห่าง") */
+.shelfwrap { flex: 1; padding: 10px 18px 24px; min-width: 0; overflow-y: auto; background: var(--bg); }
 .legend { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--txt2); margin: 6px 0 16px; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 [data-shelf], .size-s, .size-m, .size-l { padding-top: 0; }
@@ -146,7 +147,8 @@
 /* หน้าตั้งค่า เมนูหัวข้อซ้าย เปิดทีละหัวข้อ แถวเรียงคอลัมน์เดียว (พี่กันส่งภาพหน้าการตั้งค่าของโปรแกรม Claude เป็นแบบ 8 พ.ย. 2569) */
 .setpage { display: flex; min-height: 100%; background: var(--win); }
 .setnav { width: 196px; flex: none; border-right: 1px solid var(--line); }
-.setnav-in { position: sticky; top: 0; padding: 14px 10px; }
+/* รายการหัวข้อเลื่อนในกรอบของตัวเอง สูงเท่าพื้นที่เนื้อหา เลื่อนสุดแล้วไม่ส่งต่อให้เนื้อหาขวาเลื่อนตาม (BUGS ข้อ 175.64 "เราเลื่อนเเถบซ้าย เเล้วทำไมเเถบขวามันเลื่อนด้วย") */
+.setnav-in { position: sticky; top: 0; padding: 14px 10px; max-height: calc(100vh - var(--titlebar-h)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .setnav-g + .setnav-g { margin-top: 14px; }
 .setnav-t { font-size: 12px; color: var(--txt3); padding: 0 10px 4px; }
 .setnav-b { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--txt); font: inherit; font-size: 14px; text-align: left; cursor: pointer; white-space: nowrap; transition: background-color .15s, color .15s; }
@@ -229,7 +231,8 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 .mm-stars .star:hover, .mm-stars .star:focus-visible { background-color: #faedf1; outline: none; }
 .mm-stars .star svg { width: 15px; height: 15px; }
 /* เมนูคลิกขวากลาง (BUGS ข้อ 164.5) ข้อย่อยเยื้องเข้า ลูกศรบอกว่ามีข้อย่อย ข้อความเมื่อซ่อนทุกข้อ */
-.mm-item.sub { padding-left: 36px; font-size: 13.5px; }
+/* ข้อในกล่องย่อยไม่เยื้อง เดิมเยื้อง 36 จุดตอนกางต่อใต้แถว ย้ายเป็นกล่องลอยด้านขวาแล้วเหลือเป็นช่องว่าง (BUGS ข้อ 175.91 "เว้นช่องไฟไว้ทำไม") */
+.mm-item.sub { font-size: 13.5px; }
 .mm-more { margin-left: auto; flex: none; color: var(--txt3); }
 .mm-empty { padding: 6px 10px; color: var(--txt3); max-width: 260px; }
 /* เลือกหลายเรื่องบนชั้นวาง กด Ctrl ค้างแล้วคลิก (BUGS ข้อ 164.5) กรอบเส้นประแยกจากเรื่องที่เปิดแผงขวาอยู่ */
@@ -243,3 +246,13 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 .likeb { display: inline-flex; align-items: center; gap: 2px; vertical-align: -2px; margin-left: 4px; font-size: 11.5px; color: #c2304f; font-variant-numeric: tabular-nums; }
 .likeb b { font-weight: 600; }
 .dframes { display: flex; flex-direction: column; gap: 6px; }
+
+/* กล่องย่อยของเมนูคลิกขวากว้างพอดีข้อความ ช่องเครื่องหมายถูกแคบลง ไม่โล่ง (BUGS ข้อ 175.89 "มันโล่งไปไหม บอกรอบสอง") */
+.mm.mm-fly { min-width: 0; }
+.mm.mm-fly .mm-item { gap: 6px; padding-right: 14px; }
+.mm.mm-fly .mm-ic { width: 16px; }
+.mm .mm-on { flex: none; margin-left: auto; padding-left: 12px; box-sizing: content-box; color: var(--accent-ink); }
+/* เส้นคั่นระหว่างข้อในกล่องย่อย ไม่โล่ง (BUGS ข้อ 175.93 "มันยังโล่ง … ใส่ขีดสิ") */
+.mm.mm-fly { gap: 0; }
+.mm.mm-fly .mm-item { border-radius: 0; }
+.mm.mm-fly .mm-item + .mm-item { border-top: 1px solid var(--line); }

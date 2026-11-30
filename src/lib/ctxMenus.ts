@@ -38,8 +38,9 @@ export const MENUS: MenuDef[] = [
   ] },
   // หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170 · ROADMAP 28.19 28.20 28.24.6 28.25.3)
   { id: "watch", title: "ภาพของหน้าดูหนัง", where: "คลิกขวาบนภาพหนังในหน้าดูหนัง", items: [
+    { id: "exitFull", label: "ออกจากเต็มจอ (ขึ้นเฉพาะตอนเต็มจอ)" },
     { id: "markIn", label: "ตั้งจุดเริ่มตรงนี้" }, { id: "markOut", label: "ตั้งจุดจบตรงนี้" }, { id: "grab", label: "แตกเฟรมช่วงนี้" }, { id: "grabScene", label: "แตกเฟรมทั้งฉากนี้" },
-    { id: "save", label: "บันทึกเฟรมนี้" }, { id: "copy", label: "คัดลอกเฟรมนี้" }, { id: "like", label: "กดหัวใจเฟรมนี้" }, { id: "outside", label: "ดูในโปรแกรมข้างนอก" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
+    { id: "save", label: "บันทึกเฟรมนี้" }, { id: "copy", label: "คัดลอกเฟรมนี้" }, { id: "like", label: "กดหัวใจเฟรมนี้" }, { id: "audio", label: "เลือกแทร็กเสียง" }, { id: "sub", label: "เลือกซับ" }, { id: "outside", label: "ดูในโปรแกรมข้างนอก" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
   ] },
   { id: "grabFrame", title: "ภาพในหน้าเฟรม", where: "คลิกขวาที่ภาพเล็กในตาราง หรือที่ภาพขยาย", items: [
     { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" },

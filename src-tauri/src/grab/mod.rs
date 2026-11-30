@@ -18,6 +18,7 @@ pub mod names;
 pub mod save;
 pub mod space;
 pub mod thumbs;
+pub mod trick;
 
 /// ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม · ROADMAP 28.15 28.17)
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

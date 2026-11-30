@@ -26,6 +26,12 @@ pub struct WatchTrack {
     pub selected: bool,
     /// ภาพซับ (PGS VobSub) · ซับตัวหนังสือเป็น false
     pub image: bool,
+    /// รายละเอียดที่ขึ้นในเมนูเลือกแทร็ก (BUGS ข้อ 175.86 175.88) · ไฟล์ไม่บอกเป็น 0
+    pub channels: i64,
+    pub samplerate: i64,
+    pub bitrate: i64,
+    pub default: bool,
+    pub forced: bool,
 }
 
 /// ซับที่เป็นภาพ อ่านชนิดจาก codec ของ mpv
@@ -40,7 +46,9 @@ fn tracks_of(m: &Mpv) -> Vec<WatchTrack> {
         let kind = g("type");
         if kind != "audio" && kind != "sub" { return None; }
         let codec = g("codec");
-        Some(WatchTrack { id: g("id").parse().ok()?, image: image_codec(&codec), kind, title: g("title"), lang: g("lang"), codec, external: g("external") == "yes", selected: g("selected") == "yes" })
+        Some(WatchTrack { id: g("id").parse().ok()?, image: image_codec(&codec), kind, title: g("title"), lang: g("lang"), codec, external: g("external") == "yes", selected: g("selected") == "yes",
+            channels: g("demux-channel-count").parse().unwrap_or(0), samplerate: g("demux-samplerate").parse().unwrap_or(0), bitrate: g("demux-bitrate").parse().unwrap_or(0),
+            default: g("default") == "yes", forced: g("forced") == "yes" })
     }).collect()
 }
 
@@ -123,10 +131,16 @@ pub async fn mpv_still(app: AppHandle) -> Result<String, String> {
         for e in std::fs::read_dir(&root).into_iter().flatten().flatten() {
             if e.file_name().to_string_lossy().starts_with("still-") { let _ = std::fs::remove_file(e.path()); }
         }
-        let p = root.join(format!("still-{}.png", crate::cover::poster_image::unique()));
+        // ภาพนิ่งเป็น JPG เล็กและเขียนเร็วกว่า PNG ราว 7.8 MB ของหนัง 1080p (BUGS ข้อ 175.34)
+        let p = root.join(format!("still-{}.jpg", crate::cover::poster_image::unique()));
         m.command(&["screenshot-to-file", &p.to_string_lossy(), "subtitles"])?;
         let t = Instant::now();
-        while !p.is_file() { if t.elapsed() > Duration::from_secs(3) { return Err("ถ่ายภาพจาก mpv ไม่ได้".into()); } std::thread::sleep(Duration::from_millis(20)); }
+        // รอจน mpv เขียนไฟล์ครบ ไฟล์ JPG จบด้วย FF D9 · เดิมส่งกลับทันทีที่ไฟล์โผล่ หน้าจอได้ไฟล์ครึ่งเดียวแล้วกรอบดำ
+        loop {
+            if std::fs::read(&p).map(|b| b.len() > 4 && b.ends_with(&[0xFF, 0xD9])).unwrap_or(false) { break; }
+            if t.elapsed() > Duration::from_secs(3) { return Err("ถ่ายภาพจาก mpv ไม่ได้".into()); }
+            std::thread::sleep(Duration::from_millis(15));
+        }
         Ok(p.to_string_lossy().to_string())
     }).await.map_err(|e| e.to_string())?
 }

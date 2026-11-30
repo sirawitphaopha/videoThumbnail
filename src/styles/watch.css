@@ -1,8 +1,21 @@
 /* หน้าดูหนัง (BUGS ข้อ 170 ขั้น 3) · ทุกกฎอยู่ใต้ [data-watch] ไม่ชนชื่อคลาสของหน้าอื่น */
-[data-watch].wp { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; padding: 12px 18px 14px; }
-[data-watch].wstart { overflow: auto; }
+/* ขอบล่างของหน้า 6 จุด เดิม 14 จุดเหลือที่ว่างใต้แถวปุ่มมาก (BUGS ข้อ 175.57 "ลดระยะห่าง") */
+[data-watch].wp { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; padding: 12px 18px 6px; }
+/* หน้าเริ่มขอบบน 6 จุดเท่าหน้าซับไตเติล กรอบลากไฟล์กับปุ่มอัปโหลดอยู่ระดับเดียวกันทุกหน้า (BUGS ข้อ 175.63 "ปุ่มอัป สูงไม่เท่ากัน") */
+[data-watch].wstart { overflow: auto; padding-top: 6px; }
 [data-watch] .wtop { display: flex; align-items: center; gap: 8px; flex: none; }
+/* เส้นแบ่งเหนือแถบเส้นเวลากับปุ่มล่าง ยาวเต็มพื้นที่เนื้อหาเหมือนเส้นใต้หัว (BUGS ข้อ 175.37) · ตอนเต็มจอไม่มีขอบให้ยืด เดิมแถบล้นออกซ้ายขวา ปุ่มซ้ายสุดโดนตัด */
+[data-watch].wp:not(.wfull) > .wbar { padding: 10px 18px 6px; border-top: 1px solid var(--line); }
+/* เส้นแบ่งใต้หัวหน้าดูหนัง ยาวจากขอบซ้ายถึงขอบขวาของพื้นที่เนื้อหา แบบแถบหัวของหน้าอื่น (BUGS ข้อ 175.33) */
+[data-watch].wp:not(.wfull) > .wtop { margin: 0 -18px; padding: 0 18px 10px; border-bottom: 1px solid var(--line); }
 [data-watch] .wtop .fchip { flex: 0 1 auto; max-width: 520px; }
+/* ป้ายชื่อหนังบรรทัดเดียว ชื่อกับขนาดภาพอยู่แถวเดียวกัน กล่องไอคอนเล็กลงให้ป้ายสูงเท่าปุ่มข้างขวา (BUGS ข้อ 175.54 "ทำให้มันบรรทัดเดียว เปลืองที่") */
+[data-watch] .wtop .fchip { padding-top: 3px; padding-bottom: 3px; }
+[data-watch] .wtop .fchip > div:last-child { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+[data-watch] .wtop .fchip .nm { flex: 0 1 auto; min-width: 0; }
+[data-watch] .wtop .fchip .meta { flex: none; white-space: nowrap; }
+[data-watch] .wtop .fchip .fnote { width: 28px; height: 28px; }
+[data-watch] .wtop .fchip .fthumb { width: 20px; height: 30px; }
 [data-watch] .wspace { flex: 1; }
 [data-watch] .wframe { position: relative; flex: 1; min-height: 120px; background: #0b0b0d; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 [data-watch] .wbox { position: relative; flex: none; }
@@ -13,7 +26,7 @@
 [data-watch] .wrow { display: flex; align-items: center; gap: 12px; min-width: 0; }
 [data-watch] .wgrp { display: flex; align-items: center; gap: 6px; min-width: 0; }
 [data-watch] .wfill { flex: 1; }
-[data-watch] .wrinfo { white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; height: 20px; line-height: 20px; }
+[data-watch] .wrinfo { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; height: 20px; line-height: 20px; }
 [data-watch] .btn-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 [data-watch] .btn.on { background-color: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
 [data-watch] .wtime { font-variant-numeric: tabular-nums; font-size: 13px; display: inline-flex; gap: 6px; margin-left: 6px; color: var(--txt2); }
@@ -26,6 +39,8 @@
 [data-watch].wfull .wtop { display: none; }
 [data-watch].wfull .wframe { border-radius: 0; }
 [data-watch].wfull .wbar { padding: 6px 12px 8px; background: var(--win); }
+/* เต็มจอแล้วแถบล่างซ่อน เมาส์ไปใกล้ขอบล่างแถบขึ้น (BUGS ข้อ 175.52 useWatch ไม่ต้องแก้ กรอบภาพสูงขึ้นแล้ว mpv ตามเอง) */
+[data-watch].wfull:not(.wbar-on) .wbar { display: none; }
 html[data-full] [data-pageslot=watch] { display: contents; }
 
 /* เส้นเวลา ใช้ทั้งหน้าดูหนังและหน้าต่างเลือกเวลาของหน้าเฟรม */
@@ -40,7 +55,85 @@ html[data-full] [data-pageslot=watch] { display: contents; }
 .wtl-hand.a { left: -5px; }
 .wtl-hand.b { right: -5px; }
 .wtl.ranging .wtl-bar { cursor: crosshair; }
-.wtl-peek { position: absolute; bottom: 26px; translate: -50% 0; background: #111; color: #fff; border-radius: 6px; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; z-index: 5; }
-.wtl-peek img { display: block; height: 108px; width: auto; border-radius: 4px; }
-.wtl-peek b { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.wtl-peekwait { display: block; width: 192px; height: 108px; border-radius: 4px; background: #222; }
+/* ภาพตอนชี้ มุมเหลี่ยม ไม่มีกรอบดำรอบภาพ เหมือนภาพหนังจริง (BUGS ข้อ 175.18 "ไม่เอาขอบมน ไม่เอาขอบสีดำ") */
+.wtl-peek { position: absolute; bottom: 26px; translate: -50% 0; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; z-index: 5; }
+.wtl-peek img { display: block; height: 108px; width: auto; object-fit: contain; background: #000; }
+.wtl-peek b { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+/* ในที่ว่างของหน้าต่างเลือกช่วง เวลาใต้ภาพเป็นตัวหนังสือบนพื้นหน้าต่าง */
+.wtl-band .wtl-peek b { color: var(--txt2); text-shadow: none; }
+.wtl-peekwait { display: flex; align-items: center; justify-content: center; width: 192px; height: 108px; background: #222; }
+/* เว้นที่เหนือเส้นเวลาไว้ให้ภาพตอนชี้ (หน้าต่างเลือกช่วง BUGS ข้อ 175.2) ภาพสูง 135 จุดรวมกรอบกับแถวเวลา เว้นห่างเส้นเวลา 6 จุด
+   ตอนยังไม่ชี้ขึ้นกรอบเส้นประบอกว่าภาพจะขึ้นตรงนี้ */
+/* ตัวหมุนระหว่างรอภาพตอนชี้ ขาวบนพื้นมืด ใหญ่พอเห็นชัด (BUGS ข้อ 175.1) */
+.wtl-peekwait .spinner { width: 28px; height: 28px; border-width: 3px; border-color: rgba(255,255,255,.22); border-top-color: #fff; }
+/* ที่ว่างของภาพมีเส้นกั้นเป็นกรอบ มุมเหลี่ยมเพราะเป็นกรอบของภาพ ภาพห่างขอบบน 6 จุด (BUGS ข้อ 175.30 "เอาเส้นมาเเบ่งเป็นกรอบ" · "ไม่เอากรอบมน") */
+.wtl-band { position: relative; flex: none; height: 144px; border: 1px solid var(--line); }
+.wtl-band .wtl-peek { top: 6px; bottom: auto; }
+.wtl-hint { position: absolute; left: 0; right: 0; top: 0; height: 135px; display: flex; align-items: center; justify-content: center; border: 1px dashed color-mix(in srgb, var(--txt3) 45%, transparent); border-radius: 8px; color: var(--txt3); pointer-events: none; }
+
+/* เวลากำกับใต้เส้นเวลา (BUGS ข้อ 175.9) ตัวเลขวางตรงเวลาจริง ขีดสั้นชี้ขึ้นเส้น ตัวแรกชิดซ้าย ตัวท้ายชิดขวา */
+.wtl.scaled { padding-bottom: 17px; }
+/* แถวตัวเลขเวลาเป็นส่วนของพื้นที่รับเมาส์ด้วย เคอร์เซอร์เหมือนบนเส้น (BUGS ข้อ 175.42) */
+.wtl.scaled { cursor: pointer; }
+.wtl.scaled.ranging { cursor: crosshair; }
+.wtl-scale { position: absolute; left: 0; right: 0; bottom: 0; height: 15px; pointer-events: none; }
+.wtl-scale span { position: absolute; top: 2px; translate: -50% 0; font-size: 11px; line-height: 13px; color: var(--txt3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wtl-scale span::before { content: ""; position: absolute; left: 50%; top: -5px; width: 1px; height: 4px; background: color-mix(in srgb, var(--txt3) 60%, transparent); }
+.wtl-scale span.first { translate: 0 0; }
+.wtl-scale span.first::before { left: 0; }
+.wtl-scale span.last { translate: -100% 0; }
+.wtl-scale span.last::before { left: auto; right: 0; }
+/* เส้นบางที่คีย์เฟรม (BUGS ข้อ 175.3) อยู่ใต้แถบช่วง */
+.wtl-key { position: absolute; top: 5px; width: 1px; height: 12px; margin-left: -0.5px; background: color-mix(in srgb, var(--txt3) 55%, transparent); pointer-events: none; }
+/* ช่วงที่แคบกว่า 18 จุดบนเส้นทั้งเรื่อง วาดเป็นขีดสีเดียว ไม่มีปุ่มจับ (BUGS ข้อ 175.4) */
+.wtl-range.tiny { top: 3px; height: 16px; border: none; border-radius: 2px; background: var(--accent); }
+/* ขีดตรงจุดที่เมาส์ชี้บนเส้นเวลา (BUGS ข้อ 175.10) สีเข้มกว่าเส้นคีย์เฟรม สูงกว่าแถบช่วง */
+/* เส้นบอกเฟรมกว้าง 4 จุด ยาวเลยเส้นขึ้นลงอย่างละ 6 จุด เมาส์รูปกากบาทกับลูกศรบังไม่มิด ขอบขาวให้เห็นบนแถบสีของช่วง (BUGS ข้อ 175.28 175.32) */
+.wtl-hover { position: absolute; top: -6px; width: 4px; height: 34px; margin-left: -2px; border-radius: 2px; background: var(--txt); box-shadow: 0 0 0 1px #fff; pointer-events: none; z-index: 2; }
+/* แถบช่วงในโหมดเลือกช่วงกดค้างแล้วลากเลื่อนได้ทั้งช่วง (BUGS ข้อ 175.11) เคอร์เซอร์รูปมือบอกว่าลากได้ */
+.wtl.ranging .wtl-range { cursor: grab; }
+.wtl.ranging .wtl-range:active { cursor: grabbing; }
+/* ระหว่างลากแถบช่วงหรือปุ่มจับ เคอร์เซอร์ค้างทั้งหน้าจนปล่อยเมาส์ ไม่เลือกข้อความโดยไม่ตั้งใจ (BUGS ข้อ 175.13) */
+html.wtl-drag-grab, html.wtl-drag-grab * { cursor: grabbing !important; user-select: none; }
+html.wtl-drag-ew, html.wtl-drag-ew * { cursor: ew-resize !important; user-select: none; }
+/* ภาพที่ใกล้ที่สุดแทนไปก่อน ระหว่างรอภาพตรงจุด ตัวหมุนเล็กที่มุมขวาบน (BUGS ข้อ 175.14) */
+.wtl-peekimg { position: relative; display: block; }
+.wtl-peekimg .spinner { position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; border-width: 2px; border-color: rgba(255,255,255,.3); border-top-color: #fff; }
+/* ภาพจุดเริ่มของช่วงที่ค้างในที่ว่างตอนไม่ได้ชี้ (BUGS ข้อ 175.15) กดแล้วเปิดภาพขนาดเต็ม (BUGS ข้อ 175.16) */
+.wtl-peek.rest { pointer-events: auto; cursor: zoom-in; }
+.wtl-peek.rest:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ระหว่างรอภาพนิ่งของหนัง ของที่ทับกรอบภาพซ่อนไว้ทั้งก้อน แล้วขึ้นพร้อมกันตอนภาพของ mpv ถูกซ่อน (BUGS ข้อ 175.48 useWatch.ts)
+   ใช้ความทึบ ไม่ใช้ visibility เพราะตัวตรวจของทับต้องยังหาเจอ */
+html:is(.mpv-cover-wait, .mpv-hole-wait) :is(.mm, .menu, .infotip, [data-overmpv], [role=dialog], [role=listbox], [role=menu], [role=tooltip]) { opacity: 0 !important; }
+
+/* เฟรมที่ตกตอนเล่น มีตกเป็นสีส้ม (BUGS ข้อ 175.59) */
+[data-watch] .wdrop { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-watch] .wdrop.bad { color: color-mix(in srgb, darkorange 80%, black); }
+
+/* แถบความดังมีไอคอนกับตัวเลขแล้ว หดเส้นเลื่อนเหลือ 66 จุด แถวปุ่มล่างพอดีหน้าต่าง 1280 (BUGS ข้อ 175.51 เดิม 110 จุดแถวล้นขวา 25 จุด) */
+[data-watch] .gp-vol input.wvol { width: 110px; }
+/* เลขเฟรมกับจำนวนเฟรมตกตัวเลขกว้างเท่ากัน จองที่ให้เฟรมตกถึง 9,999 (BUGS ข้อ 175.68) */
+[data-watch] .wfno { display: inline-block; font-variant-numeric: tabular-nums; }
+[data-watch] .wdropn { display: inline-block; min-width: 7ch; }
+
+/* เวลาใต้ภาพตอนชี้ของหน้าดูหนังอยู่บนเส้นเวลาสีอ่อน ใส่พื้นมืดให้ตัวขาวอ่านออก (BUGS ข้อ 175.71) · ในหน้าต่างเลือกช่วงเป็นตัวหนังสือบนพื้นหน้าต่างตามเดิม */
+.wtl-peek > b { background: rgba(0, 0, 0, .72); padding: 0 6px; border-radius: 4px; text-shadow: none; }
+.wtl-band .wtl-peek > b { background: none; padding: 0; }
+
+/* แถวหัวของหน้าดูหนังบนแถบชื่อโปรแกรม สูง 34 จุด ป้ายชื่อหนังไม่มีกรอบ บรรทัดเดียว ปุ่มเตี้ย (BUGS ข้อ 175.79 "เอาทั้งหมด ไปอยู่บนบาร์") */
+.titlebar .wtop-bar { display: flex; align-items: center; gap: 6px; height: 100%; min-width: 0; flex: 1; padding-left: 10px; }
+.titlebar .wtop-bar .fchip { flex: 0 1 auto; min-width: 0; max-width: 560px; height: 26px; padding: 0 4px; gap: 8px; border: 0; background: transparent; box-shadow: none; }
+.titlebar .wtop-bar .fchip > div:last-child { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.titlebar .wtop-bar .fchip .nm { font-size: 13px; line-height: 1.3; }
+.titlebar .wtop-bar .fchip .meta { flex: none; white-space: nowrap; font-size: 12px; }
+.titlebar .wtop-bar .fnote { width: 18px; height: 18px; }
+.titlebar .wtop-bar .fthumb { width: 14px; height: 21px; }
+.titlebar .wtop-bar .wspace { flex: 1; }
+.titlebar .wtop-bar .btn { height: 26px; padding-top: 0; padding-bottom: 0; font-size: 12.5px; }
+
+/* หน้าดูหนังเปิดอยู่ เมนู ดรอปดาวน์ กล่อง ⓘ ขึ้นครบทั้งก้อนทันที ไม่มีแอนิเมชันค่อย ๆ ขยาย (BUGS ข้อ 175.80 "ให้ขึ้นทันที") */
+html.mpv-live :is(.mm, .menu, .infotip, .pop-in) { animation: none !important; }
+
+/* ภาพหนังเต็มพื้นที่ ไม่มีขอบขาวรอบกรอบ ชิดแถบชื่อ เมนูซ้าย และขอบขวา แถบล่างเว้นขอบของตัวเอง (BUGS ข้อ 175.82 "เอาขอบออกให้หมด") */
+[data-watch].wp:not(.wstart) { padding: 0; gap: 0; }

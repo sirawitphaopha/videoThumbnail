@@ -116,6 +116,10 @@ fn ffmpeg_args_seek_and_size() {
     let p: Vec<String> = thumbs::peek_args(m, 61.0, 135, "").iter().map(|x| x.to_string_lossy().to_string()).collect();
     let (ns, i) = (p.iter().position(|x| x == "-noaccurate_seek").unwrap(), p.iter().position(|x| x == "-i").unwrap());
     assert!(ns < i, "-noaccurate_seek ต้องอยู่ก่อน -i");
+    // ภาพตอนชี้อ่านหัวไฟล์สั้นและถอดแค่คีย์เฟรม ตัวเลือกของไฟล์ต้นทางอยู่ก่อน -i (BUGS ข้อ 175.49)
+    let sk = p.iter().position(|x| x == "-skip_frame").unwrap();
+    assert!(sk < i && p[sk + 1] == "nokey");
+    assert!(p.iter().position(|x| x == "-analyzeduration").unwrap() < i);
     let d = Path::new("C:\\cache\\r1");
     let f: Vec<String> = full::full_args(m, 3.0, 96, 49, d, "").iter().map(|x| x.to_string_lossy().to_string()).collect();
     assert!(f.windows(2).any(|w| w == ["-start_number", "96"]));

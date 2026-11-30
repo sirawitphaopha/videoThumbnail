@@ -18,10 +18,11 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
-use windows_sys::Win32::Foundation::{HMODULE, HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Foundation::{HMODULE, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF};
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_WITH_ALTERED_SEARCH_PATH};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, EnumChildWindows, GetWindowLongPtrW, RegisterClassW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, HTTRANSPARENT, HWND_TOP,
+    CreateWindowExW, DefWindowProcW, EnumChildWindows, GetClientRect, GetWindowLongPtrW, RegisterClassW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, HTTRANSPARENT, HWND_TOP,
     SWP_ASYNCWINDOWPOS, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_SHOWWINDOW, WM_NCHITTEST, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_DISABLED,
 };
 
@@ -164,12 +165,17 @@ pub(crate) fn load(app: &AppHandle) -> Result<Mpv, String> {
     for (k, v) in [
         ("config", "no"), ("terminal", "no"), ("idle", "yes"), ("keep-open", "yes"), ("osc", "no"), ("osd-level", "0"),
         ("input-default-bindings", "no"), ("input-vo-keyboard", "no"), ("input-cursor", "no"), ("input-cursor-passthrough", "yes"), ("cursor-autohide", "no"),
+        // ห้ามตั้ง d3d11-flip=no หน้าต่างของโปรแกรมไม่มีพื้นให้วาดแบบส่งผ่านหน้าต่างแม่ mpv วาดภาพแต่ไม่ขึ้นจอ กรอบหนังว่างทั้งกรอบ
+        // (BUGS ข้อ 175.99 พี่กัน "ไม่มีภาพโว้ย" หลังแคลร์ใส่ค่านี้แก้ข้อ 175.84 จอหรี่ตอนจับภาพหน้าจอ ข้อ 175.84 ยังต้องหาทางอื่น)
         ("hwdec", "auto-safe"), ("sub-auto", "no"), ("audio-file-auto", "no"), ("cover-art-auto", "no"), ("save-position-on-quit", "no"),
         ("ytdl", "no"), ("embeddedfonts", "yes"), ("keepaspect", "yes"), ("background-color", "#000000"), ("volume-max", "200"),
         // ซับที่กำลังแก้แสดงทุกบรรทัดตามเวลาในไฟล์ ไม่ย้ายหนีขอบภาพเอง (ตรงกับที่ผู้แก้เห็นในโปรแกรมเล่นทั่วไป)
         ("sub-visibility", "yes"),
     ] { opt(k, v); }
     opt("wid", &wnd.to_string());
+    // รุ่นทดสอบเขียนบันทึกการทำงานของ mpv ไว้ไล่ตอนเกิดเหตุ (BUGS ข้อ 175.84 จอรอบโปรแกรมดำ เมาส์หาย กดอะไรไม่ได้)
+    #[cfg(debug_assertions)]
+    { let log = std::env::temp_dir().join("movie-shelf-mpv.log"); opt("log-file", &log.to_string_lossy()); opt("msg-level", "all=v"); }
     let r = unsafe { init(h) };
     if r < 0 { return Err(format!("เริ่ม mpv ไม่ได้ {}", mpv_reason(r))); }
     Ok(Mpv { h, set_prop, cmd, get, free, wnd })
@@ -205,7 +211,8 @@ fn put_sub(m: &Mpv, text: Option<&str>) -> Result<(), String> {
 }
 
 #[derive(Serialize)]
-pub struct MpvState { t: Option<f64>, eof: bool, paused: bool }
+/// drop เฟรมที่ตกตั้งแต่เปิดไฟล์ วาดไม่ทันจึงข้าม (frame-drop-count) รวมที่ตัวถอดข้าม (decoder-frame-drop-count) (BUGS ข้อ 175.59)
+pub struct MpvState { t: Option<f64>, eof: bool, paused: bool, drop: u64 }
 
 /// เล่นหนังจาก t0 วินาที (นับแบบ ffmpeg -ss จาก start_time ของไฟล์) · ภาพวาดในหน้าต่างลูกตรงตำแหน่ง x y w h
 /// audio_ff เลขสตรีมเสียงในไฟล์หนัง (แทร็กเดียวกับคลื่นเสียงของหน้าแก้ซับ) · audio_file ไฟล์เสียงแยกที่เปิดไว้
@@ -284,8 +291,10 @@ pub(crate) fn open_new(m: &Mpv, movie: &str) -> bool {
 /// เวลาที่เล่นถึง (วินาทีของไฟล์ นับจาก start_time) จบเรื่องหรือยัง หยุดอยู่ไหม · รันนอกเธรดหลัก หน้าจอถามถี่ได้
 #[tauri::command(async)]
 pub fn mpv_state() -> MpvState {
-    let Some(m) = cur() else { return MpvState { t: None, eof: false, paused: true } };
-    MpvState { t: m.get("time-pos").and_then(|v| v.parse().ok()), eof: m.get("eof-reached").as_deref() == Some("yes"), paused: m.get("pause").as_deref() != Some("no") }
+    let Some(m) = cur() else { return MpvState { t: None, eof: false, paused: true, drop: 0 } };
+    let n = |k: &str| m.get(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+    MpvState { t: m.get("time-pos").and_then(|v| v.parse().ok()), eof: m.get("eof-reached").as_deref() == Some("yes"), paused: m.get("pause").as_deref() != Some("no"),
+        drop: n("frame-drop-count") + n("decoder-frame-drop-count") }
 }
 
 /// ย้ายหรือซ่อนกรอบภาพ (หน้าจอส่งมาเมื่อกรอบวิดีโอขยับ เปลี่ยนขนาด ซูม หรือมีของอื่นเปิดทับ)
@@ -293,6 +302,27 @@ pub fn mpv_state() -> MpvState {
 #[tauri::command]
 pub fn mpv_rect(x: i32, y: i32, w: i32, h: i32, show: bool, zoom: f64, pan_x: f64, pan_y: f64) {
     if let Some(m) = cur() { m.view(zoom, pan_x, pan_y); place(m.wnd, x, y, w, h, show); }
+}
+
+/// เจาะช่องในหน้าต่างภาพของ mpv ตรงเมนู ดรอปดาวน์ กล่องคำอธิบาย หรือภาพตอนชี้ที่ทับกรอบภาพ หน้าจอข้างใต้เห็นผ่านช่อง หนังเล่นต่อรอบ ๆ
+/// holes เป็นจุดจริงของจอ [x, y, กว้าง, สูง, รัศมีมุม] เทียบมุมซ้ายบนของหน้าต่างภาพ · มุมมนเท่ามุมของเมนู มุมจึงเห็นภาพหนัง ไม่เห็นพื้นมืด (BUGS ข้อ 175.75) · ว่าง = เลิกเจาะ (BUGS ข้อ 175.67 เดิมขึ้นภาพนิ่งแทน ภาพค้างทั้งที่เวลาเดิน)
+#[tauri::command]
+pub fn mpv_holes(holes: Vec<[i32; 5]>) {
+    let Some(m) = cur() else { return };
+    unsafe {
+        let hwnd = m.wnd as HWND;
+        if holes.is_empty() { SetWindowRgn(hwnd, std::ptr::null_mut(), 1); return; }
+        let mut rc: RECT = std::mem::zeroed();
+        GetClientRect(hwnd, &mut rc);
+        let rgn = CreateRectRgn(0, 0, rc.right.max(1), rc.bottom.max(1));
+        for h in &holes {
+            let hr = if h[4] > 0 { CreateRoundRectRgn(h[0], h[1], h[0] + h[2] + 1, h[1] + h[3] + 1, h[4] * 2, h[4] * 2) } else { CreateRectRgn(h[0], h[1], h[0] + h[2], h[1] + h[3]) };
+            CombineRgn(rgn, rgn, hr, RGN_DIFF);
+            DeleteObject(hr as _);
+        }
+        // ระบบเป็นเจ้าของพื้นที่นี้หลังตั้งแล้ว ห้ามลบเอง
+        SetWindowRgn(hwnd, rgn, 1);
+    }
 }
 
 /// ซับที่กำลังแก้เปลี่ยนระหว่างเล่น ใส่ฉบับใหม่
@@ -337,6 +367,19 @@ pub fn mpv_dev_props(names: Vec<String>) -> Vec<Option<String>> {
     let Some(m) = cur() else { return names.iter().map(|_| None).collect() };
     names.iter().map(|n| {
         if n == "@visible" { return Some(unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible(m.wnd as HWND) != 0 }.to_string()); }
+        // @in:x,y จุดจริงของจอเทียบมุมซ้ายบนของหน้าต่างภาพ ภาพของ mpv วาดตรงจุดนี้ไหม · false = เป็นช่องที่เจาะ (BUGS ข้อ 175.77 ตัวตรวจคลิกขวารัว ๆ)
+        if let Some(xy) = n.strip_prefix("@in:") {
+            let mut it = xy.split(',').filter_map(|v| v.trim().parse::<i32>().ok());
+            let (x, y) = (it.next()?, it.next()?);
+            return Some(unsafe {
+                use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, PtInRegion, ERROR};
+                let rgn = CreateRectRgn(0, 0, 0, 0);
+                let kind = GetWindowRgn(m.wnd as HWND, rgn);
+                let inside = if kind == ERROR as i32 { true } else { PtInRegion(rgn, x, y) != 0 };
+                DeleteObject(rgn as _);
+                inside
+            }.to_string());
+        }
         if n == "@rect" {
             // ตำแหน่งเทียบมุมซ้ายบนของพื้นที่หน้าต่างโปรแกรม (จุดจริงของจอ) ให้เทียบกับกรอบบนหน้าจอได้ตรง
             use windows_sys::Win32::Foundation::{POINT, RECT};

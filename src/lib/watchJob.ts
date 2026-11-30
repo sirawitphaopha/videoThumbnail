@@ -7,6 +7,8 @@ import { listen } from "@tauri-apps/api/event";
 import { inApp, vidApi, type VidTable, type WatchTrack } from "./api";
 import { Framerate } from "./vidFrames";
 import type { Range } from "../pages/framegrab/grabCalc";
+import { dropTrick } from "../pages/watch/peekCache";
+import { getGrab } from "./grabJob";
 
 export type WatchSt = {
   movie: string | null;
@@ -29,6 +31,8 @@ export type WatchSt = {
   volume: number;
   /** ภาพนิ่งตอนมีของทับกรอบ (mpvView.ts) */
   still: string | null;
+  /** เฟรมที่ตกตอนเล่นตั้งแต่เปิดไฟล์ (mpv frame-drop-count กับ decoder-frame-drop-count BUGS ข้อ 175.59) */
+  drop: number;
   /** เปิดด้วย mpv ไม่ได้ */
   mpvErr: string;
   /** เพิ่มทุกครั้งที่สั่งดูเรื่องเดิมตรงเวลาใหม่ หน้าสั่ง mpv ไปเวลานั้น */
@@ -36,7 +40,7 @@ export type WatchSt = {
 };
 
 let st: WatchSt = { movie: null, id: null, table: null, load: "idle", err: "", readTo: 0, dur: 0, tracks: [], playing: false, posMs: 0, startMs: 0,
-  rangeMode: false, range: null, volume: lsNum("watch-vol", 100), still: null, mpvErr: "", seekReq: 0 };
+  rangeMode: false, range: null, volume: lsNum("watch-vol", 100), still: null, drop: 0, mpvErr: "", seekReq: 0 };
 const subs = new Set<() => void>();
 export const setWatch = (p: Partial<WatchSt>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 export const getWatch = () => st;
@@ -64,12 +68,16 @@ export const firstMs = (t: VidTable, sec: number) => sec * 1000 + t.start * 1000
 export function watchOpen(movie: string, id: string | null = null, startMs = 0) {
   remember(movie);
   if (st.movie === movie && st.load !== "err") { setWatch({ id: id ?? st.id, startMs, posMs: startMs, seekReq: st.seekReq + 1 }); return; }
-  setWatch({ movie, id, table: null, load: "idle", err: "", readTo: 0, dur: 0, tracks: [], playing: false, posMs: startMs, startMs, range: null, still: null, mpvErr: "" });
+  // เปลี่ยนเรื่อง ลบภาพตัวอย่างของเรื่องเดิม หน้าเฟรมยังเปิดเรื่องนั้นอยู่ไม่ลบ (BUGS ข้อ 175.72)
+  dropTrick(st.movie, getGrab().movie === st.movie);
+  setWatch({ movie, id, table: null, load: "idle", err: "", readTo: 0, dur: 0, tracks: [], playing: false, posMs: startMs, startMs, range: null, still: null, drop: 0, mpvErr: "" });
   void loadTable();
 }
 
 export function watchClose() {
-  setWatch({ movie: null, id: null, table: null, load: "idle", err: "", tracks: [], playing: false, posMs: 0, startMs: 0, range: null, still: null, mpvErr: "" });
+  // ปิดหนังแล้วลบภาพตัวอย่างที่ถอดไว้ หน้าเฟรมยังเปิดเรื่องเดียวกันอยู่ไม่ลบ (BUGS ข้อ 175.72 "ถ้าปิดหนังก็ลบเเคชไปเลย เปลือง")
+  dropTrick(st.movie, getGrab().movie === st.movie);
+  setWatch({ movie: null, id: null, table: null, load: "idle", err: "", tracks: [], playing: false, posMs: 0, startMs: 0, range: null, still: null, drop: 0, mpvErr: "" });
 }
 
 async function loadTable() {
@@ -84,6 +92,12 @@ async function loadTable() {
   }
 }
 export const watchRetry = () => { if (st.movie && st.load !== "busy") void loadTable(); };
+
+// หน้าโปรแกรมโหลดขึ้นใหม่ (โหมดพัฒนาโหลดหน้าใหม่) mpv ที่เปิดค้างจากหน้าเดิมยังแสดงทับอยู่ ปิดทิ้งก่อนครั้งเดียว (BUGS ข้อ 175.78)
+if (inApp) void vidApi.mpvStop(true).catch(() => {});
+// โหมดพัฒนาแก้ไฟล์นี้หรือไฟล์ที่มันใช้ ให้โหลดหน้าใหม่ทั้งหน้า ห้ามรันไฟล์นี้ซ้ำในหน้าเดิม ไม่งั้นได้ตัวเก็บสถานะสองชุด
+// หน้าจออ่านชุดเก่า ตัวจับเวลาเขียนชุดใหม่ เวลาค้าง 0:00 ภาพดำ ทั้งที่ mpv เล่นอยู่ (BUGS ข้อ 175.99 "เห้นั้มยโปรแกรมที่เปิดอยู่มใันเล่นหนังไม่ได้") · ตัวติดตั้งจริงไม่มี import.meta.hot
+import.meta.hot?.accept(() => location.reload());
 
 let listening = false;
 export function watchListen() {

@@ -39,6 +39,10 @@ export function capRange(fr: Framerate, count: number, r: Range): Range {
 /** ช่วงรอบจุดที่กด ย้อน 1 วินาที ไปข้างหน้า 4 วินาที (28.24.3) */
 export const rangeAround = (fr: Framerate, count: number, ms: number) => rangeOf(fr, count, ms - BEFORE_MS, ms + AFTER_MS);
 
+/** เส้นหลักของช่วง คือจุดที่กดเลือก · กดแล้วช่วงเริ่มก่อนจุดที่กด 1 วินาที เส้นหลักจึงอยู่ห่างหัวช่วง 1 วินาที ไม่เลยปลายช่วง
+    ลากทั้งแถบแล้วเส้นตามไปด้วย (BUGS ข้อ 175.45 "เเล้วจะเอาเส้นหลักมาไว้ซ้ายสุดทำซากอะไร") */
+export const focusOf = (fr: Framerate, r: Range) => Math.min(r.b, Math.max(r.a, fr.frameAt(fr.timeAt(r.a) + BEFORE_MS)));
+
 /** ปรับความยาวช่วงจากจุดเริ่มเดิม · ms ระหว่าง 1 ถึง 10 วินาที */
 export const rangeLength = (fr: Framerate, count: number, r: Range, ms: number) =>
   rangeOf(fr, count, fr.timeAt(r.a), fr.timeAt(r.a) + Math.max(1_000, Math.min(MAX_SPAN_MS, ms)));
