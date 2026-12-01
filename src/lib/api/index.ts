@@ -58,6 +58,8 @@ export type LogInfo = { dir: string; monthLines: number };
 /** เปิดรากไดรฟ์ใน Explorer จากคำเตือนไดรฟ์ใกล้เต็ม เปิดได้เฉพาะไดรฟ์ในรายการความจุ (BUGS ข้อ 88) */
 export const driveApi = {
   open: (root: string) => call<void>("drive_open", { root }),
+  /** เปิดโฟลเดอร์หนังใน Explorer เฉพาะโฟลเดอร์ในรายการโฟลเดอร์หนัง (BUGS ข้อ 178.19) */
+  openFolder: (path: string) => call<void>("folder_open", { path }),
   /** ที่ว่างของไดรฟ์ที่ไฟล์หรือโฟลเดอร์นี้อยู่ ตัวเลขเดียวกับที่งานเช็กตอนเริ่ม (BUGS ข้อ 94) */
   free: (path: string) => call<FreeInfo>("drive_free", { path }),
 };

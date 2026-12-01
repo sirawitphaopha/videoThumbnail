@@ -22,7 +22,8 @@ export type CtxItem = {
 const STAR = "M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6.2-.9z";
 
 /** bounds กรอบที่เมนูต้องอยู่ข้างใน ไม่ส่ง = ทั้งหน้าต่าง · center วางเมนูข้างเมาส์ ให้จุดที่คลิกอยู่กลางความสูงของเมนู ไม่ชิดบนไม่ชิดล่าง (เมนูบนภาพหนัง BUGS ข้อ 175.97 "กึ่งกลางก็ข้างๆเมาส์สิวะ") */
-export default function CtxMenu({ menu, title, x, y, groups, onClose, attrs, bounds, center }: { menu: string; title: string; x: number; y: number; groups: CtxItem[][]; onClose: () => void; attrs?: Record<string, string>; bounds?: { left: number; top: number; right: number; bottom: number } | null; center?: boolean }) {
+/** minWidth ความกว้างขั้นต่ำของเมนู เมนูที่กางจากแถบให้กว้างเท่าแถบ (BUGS ข้อ 178.18) */
+export default function CtxMenu({ menu, title, x, y, groups, onClose, attrs, bounds, center, minWidth }: { menu: string; title: string; x: number; y: number; groups: CtxItem[][]; onClose: () => void; attrs?: Record<string, string>; bounds?: { left: number; top: number; right: number; bottom: number } | null; center?: boolean; minWidth?: number }) {
   useCtxHidden();
   const ref = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -108,7 +109,7 @@ export default function CtxMenu({ menu, title, x, y, groups, onClose, attrs, bou
   return (
     <div ref={ref} style={{ display: "contents" }}>
     <div ref={boxRef} className="mm pop-in" role="menu" aria-label={`เมนูของ ${title}`} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}
-      style={{ left: pos?.left ?? x, top: pos?.top ?? y, visibility: pos ? "visible" : "hidden" }} data-ctxmenu={menu} {...attrs}>
+      style={{ left: pos?.left ?? x, top: pos?.top ?? y, visibility: pos ? "visible" : "hidden", minWidth }} data-ctxmenu={menu} {...attrs}>
       <div className="mm-head" title={title}>{title}</div>
       {shown.length === 0
         ? <div className="mm-empty small" data-mmempty>ซ่อนทุกข้อของเมนูนี้ไว้ เปิดได้ในหน้าตั้งค่าหัวข้อเมนูคลิกขวา</div>

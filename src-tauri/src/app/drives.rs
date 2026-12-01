@@ -99,6 +99,18 @@ pub fn drive_open(app: tauri::AppHandle, store: tauri::State<'_, crate::app::sto
     app.opener().open_path(&root, None::<&str>).map_err(|e| format!("เปิดไดรฟ์ไม่ได้: {e}"))
 }
 
+/// เปิดโฟลเดอร์หนังใน Explorer จากเมนูโฟลเดอร์บนแถบชื่อของชั้นวาง (BUGS ข้อ 178.19)
+/// เปิดได้เฉพาะโฟลเดอร์ที่อยู่ในรายการโฟลเดอร์หนังของค่าตั้ง หน้าจอส่งที่อยู่อื่นมาเปิดไม่ได้ (แบบ drive_open)
+#[tauri::command]
+pub fn folder_open(app: tauri::AppHandle, store: tauri::State<'_, crate::app::store::SettingsStore>, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let key = |s: &str| s.trim_end_matches(['\\', '/']).replace('/', "\\").to_lowercase();
+    let ok = store.current.lock().unwrap().folders.iter().any(|f| key(f) == key(&path));
+    if !ok { return Err("โฟลเดอร์นี้ไม่ได้อยู่ในรายการโฟลเดอร์หนัง".into()); }
+    if !Path::new(&path).is_dir() { return Err("หาโฟลเดอร์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into()); }
+    app.opener().open_path(&path, None::<&str>).map_err(|e| format!("เปิดโฟลเดอร์ไม่ได้: {e}"))
+}
+
 /// ข้อผิดพลาดตอนเขียนไฟล์ที่เกิดจากไดรฟ์เต็ม (ERROR_DISK_FULL 112 · ERROR_HANDLE_DISK_FULL 39) · ใช้บอกผู้ใช้ตรง ๆ ว่าไดรฟ์เต็ม (BUGS ข้อ 88 ①)
 pub fn is_disk_full(e: &std::io::Error) -> bool {
     matches!(e.raw_os_error(), Some(112) | Some(39)) || e.kind() == std::io::ErrorKind::StorageFull

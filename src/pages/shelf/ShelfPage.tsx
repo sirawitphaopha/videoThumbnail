@@ -3,10 +3,10 @@
    ชั้นไม้ แถวละกี่เรื่องคิดจากความกว้างจริง · ตารางกดหัวคอลัมน์เรียง · แผงรายละเอียด การ์ดสถานะทุกแบบ ปุ่ม 6 ปุ่ม
    ไดรฟ์ที่ถอดออก หนังยังอยู่บนชั้นแบบจาง เปิดเล่นไม่ได้ · กำลังอ่านมีโครงจาง ปกขึ้นทีละเรื่อง */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CheckReq } from "../check/CheckPage";
 import type { Page } from "../../components/Sidebar";
 import SearchBox from "../../components/SearchBox";
-import Dropdown from "../../components/Dropdown";
 import { Badge, CardIcon, Phr, Seg, Switch } from "../../components/ui";
 import { IcClock, IcFolder, IcLink, IcCoverL, IcCoverM, IcCoverS, IcTall, IcWide } from "../../components/icons";
 import { setLinkJob, useLinkJob } from "../../lib/linkJob";
@@ -23,12 +23,15 @@ import { useClickOutside, useEscClose } from "../../lib/popup";
 import { useSkelPreview } from "../../lib/skelPreview";
 import { driveName, freePct, isLow, requestSettingsSec, sizeNb, useDriveSpace } from "../../lib/drives";
 import { IbNext, IcRefresh, IcSettings } from "../../components/icons";
-import { CoverFilter, LinkMark, SORTS, STAR_FILTERS, StarFilter, coverFrom, passStars, sortMovies } from "./common";
+import { CoverFilter, LinkMark, StarFilter, coverFrom, passStars, sortMovies } from "./common";
 import { ShelfGrid, SkeletonShelf, withCover } from "./ShelfGrid";
 import { ShelfTable } from "./ShelfTable";
 import { Detail } from "./Detail";
 import { emptyNote } from "./ShelfEmpty";
 import { useMovieMenu } from "./useMovieMenu";
+import SortMenu from "./SortMenu";
+import FolderMenu, { isHiddenMovie, useHiddenFolders } from "./FolderMenu";
+import { useTtlAlign } from "./useTtlAlign";
 import type { Movie } from "../../lib/api";
 
 
@@ -44,6 +47,8 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
   const toast = useToast();
   const skelPreview = useSkelPreview();
   const [query, setQuery] = useState("");
+  // แถวบนขึ้นแถบชื่อโปรแกรมตอนหน้าชั้นวางเปิดอยู่ ช่องค้นหากับปุ่มเรียงตรงแนวปุ่มในแถวล่าง (BUGS ข้อ 178 178.5 · useTtlAlign.ts)
+  const ttl = useTtlAlign(movies.length);
   const reminder = settings?.recheckReminderDays ?? 30;
   const sort = settings?.sort ?? "name-asc";
   const view = settings?.viewMode ?? "grid";
@@ -61,7 +66,10 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
   useEffect(() => { wrapRef.current?.scrollTo({ top: 0 }); }, [view]);
 
   const orient = settings?.coverOrient ?? "tall";
-  const found = useMemo(() => searchByName(movies, query, (m) => m.name), [movies, query]);
+  // โฟลเดอร์ที่ซ่อนจากชั้นวาง จัดการในเมนูโฟลเดอร์บนแถบชื่อ (BUGS ข้อ 178.19)
+  const hidFolders = useHiddenFolders();
+  const inScope = useMemo(() => (hidFolders.length ? movies.filter((m) => !isHiddenMovie(m, settings?.folders ?? [], hidFolders)) : movies), [movies, hidFolders, settings?.folders]);
+  const found = useMemo(() => searchByName(inScope, query, (m) => m.name), [inScope, query]);
   const covered = useMemo(() => sortMovies(found.items, sort, reminder).map((m) => withCover(m, orient)), [found.items, sort, reminder, orient]);
   const [filter, setFilterNow] = useState<CoverFilter>(filterMemo);
   const setFilter = (v: CoverFilter) => { filterMemo = v; setFilterNow(v); };
@@ -100,32 +108,25 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
     : "";
 
 
+  const top = (
+      <div className="topbar shelf-ttl" data-shelfttl>
+        <div className="tbleft">
+          <FolderMenu onSettings={() => { requestSettingsSec("folders"); onPage("settings"); }} />
+        </div>
+        {/* ช่องค้นหาพื้นชมพูเข้มขึ้นนิดหน่อย · ทุกดาวกับเรียงตามรวมเป็นปุ่มเดียว · อ่านโฟลเดอร์ใหม่เหลือไอคอนเดียว (BUGS ข้อ 178.4) */}
+        <SearchBox value={query} onChange={setQuery} placeholder="ค้นหาชื่อหนัง" label="ค้นหาชื่อหนัง" swapLabel={found.swapped ? found.used : ""} width="100%" />
+        <SortMenu sort={sort} onSort={(v) => update({ sort: v as typeof sort })} star={star} onStar={setStar} showStar={movies.length > 0} />
+      </div>
+  );
   return (
     <>
-      <div className="topbar">
-        <div className="tbleft">
-          <div className="path" title={settings?.folders.join("\n")}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
-            <span>{pathText}</span>
-          </div>
-          {movies.length > 0 && <div className="tbstar" data-star-filter><Dropdown label="กรองคะแนนดาวและหัวใจ" value={star} options={STAR_FILTERS} onChange={setStar} stretch /></div>}
-        </div>
-        <SearchBox value={query} onChange={setQuery} placeholder="ค้นหาชื่อหนัง" label="ค้นหาชื่อหนัง" swapLabel={found.swapped ? found.used : ""} width="100%" />
-        <Dropdown label="เรียง" value={sort} options={SORTS} onChange={(v) => update({ sort: v })} display={(o) => `เรียงตาม${o?.label ?? ""}`} />
-        {scanning ? (
-          <button type="button" className="btn btn-wait" aria-disabled="true" title="กำลังอ่านโฟลเดอร์อยู่ รอให้เสร็จก่อน">
-            <RefreshIcon />กำลังอ่านโฟลเดอร์
-          </button>
-        ) : (
-          <button type="button" className="btn btn-ghost" onClick={scan}><RefreshIcon />อ่านโฟลเดอร์ใหม่</button>
-        )}
-      </div>
+      {ttl && createPortal(top, ttl)}
       {/* แถบที่สองอยู่นอกกล่องเลื่อน ใช้คอลัมน์เดียวกับแถบบน ปุ่มภาพปกกว้างเท่าแถบค้นหา ตรงแนวกันเสมอ แม้แผงขวาเปิดอยู่ (พี่กันสั่ง 8 พ.ย. 2569) */}
-      <div className="topbar shelfhead">
+      <div className="topbar shelfhead solo">
         {movies.length > 0 ? (
           <div className="seg sm shelffilter" role="tablist" aria-label="กรองตามที่มาของปก" data-shelf-filter>
             {([["all", "ทั้งหมด"], ["file", "ปกในไฟล์"], ["linked", "ปกจับคู่"], ["none", "ยังไม่มีปก"]] as const).map(([v, label]) => (
-              <button key={v} type="button" role="tab" aria-selected={filter === v} className={filter === v ? "on" : ""} data-shelf-tab={v} onClick={() => setFilter(v)}>{v === "linked" && <IcLink size={13} />}{label} {counts[v]}</button>
+              <button key={v} type="button" role="tab" aria-selected={filter === v} className={filter === v ? "on" : ""} data-shelf-tab={v} onClick={() => setFilter(v)}>{v === "linked" && <IcLink size={13} />}{label} <b className="cnt">{counts[v]}</b></button>
             ))}
           </div>
         ) : <div />}
@@ -139,6 +140,12 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
           <Seg small label="ดูปก" value={orient} onChange={(v) => update({ coverOrient: v })}
             options={[{ value: "tall", label: <><IcTall />ปกตั้ง</> }, { value: "wide", label: <><IcWide />ปกนอน</> }]} />
           <DisplayMenu />
+          {/* อ่านโฟลเดอร์ใหม่อยู่ข้างปุ่มการแสดงผล ท้ายแถวล่าง (BUGS ข้อ 178.16 "เอาไปไว้ปุ่มตั้งค่า") */}
+          {scanning ? (
+            <button type="button" className="btn btn-ghost btn-icon shelf-reload" aria-disabled="true" aria-label="กำลังอ่านโฟลเดอร์" title="กำลังอ่านโฟลเดอร์อยู่ รอให้เสร็จก่อน" data-shelf-reload><span className="spinner" /></button>
+          ) : (
+            <button type="button" className="btn btn-ghost btn-icon shelf-reload" onClick={scan} aria-label="อ่านโฟลเดอร์ใหม่" title="อ่านโฟลเดอร์ใหม่" data-shelf-reload><RefreshIcon /></button>
+          )}
         </div>
       </div>
       <div className="content">

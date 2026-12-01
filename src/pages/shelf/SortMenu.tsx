@@ -1,0 +1,37 @@
+/* ปุ่มเรียงและกรองดาวของชั้นวาง รวมทุกดาวกับเรียงตามเป็นปุ่มเดียวบนแถบชื่อโปรแกรม (BUGS ข้อ 178.4 พี่กันสั่ง "รวมปุ่ม ทุกดาว กับเรียง เอาไว้อันเดียวกันเพราะมันคือการเรียง
+   เเต่พอดรอปดาวน์เเล้วมันจะกดเลือกย่อยได้เหมือนตามรูป") กดแล้วกางเมนู ข้อเรียงตามกับกรองดาว ชี้แล้วกางเมนูย่อยด้านข้าง เครื่องหมายถูกตรงที่เลือกอยู่
+   ใช้ตัวเมนูกลาง CtxMenu ตัวเดียวกับเมนูคลิกขวา (เมนูย่อย ลูกศร Esc กดข้างนอกปิด) */
+import { useRef, useState } from "react";
+import CtxMenu from "../../components/CtxMenu";
+import { SORTS, STAR_FILTERS, type StarFilter } from "./common";
+
+export default function SortMenu({ sort, onSort, star, onStar, showStar }: { sort: string; onSort: (v: string) => void; star: StarFilter; onStar: (v: StarFilter) => void; showStar: boolean }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  /** เวลาที่เมนูปิดเพราะกดข้างนอก กดปุ่มเดิมเพื่อปิดแล้วเมนูไม่เปิดกลับมา */
+  const closedAt = useRef(0);
+  const sortLabel = SORTS.find((o) => o.value === sort)?.label ?? "";
+  const starLabel = STAR_FILTERS.find((o) => o.value === star)?.label ?? "";
+  const text = `เรียงตาม${sortLabel}` + (showStar && star !== "all" ? ` และ${/^[0-9]/.test(starLabel) ? " " : ""}${starLabel}` : "");
+  // ปุ่มกว้างเท่าปุ่มขนาดปก กรองดาวอยู่แสดงเป็นป้ายสั้น ชี้แล้วขึ้นข้อความเต็ม (BUGS ข้อ 178.5)
+  const badge = !showStar || star === "all" ? "" : star === "likes" ? "♥" : star === "none" ? "☆" : star === "5" ? "★5" : `★${star}+`;
+  const open = () => {
+    if (at || performance.now() - closedAt.current < 250) return;
+    const r = btn.current!.getBoundingClientRect();
+    setAt({ x: Math.round(r.left), y: Math.round(r.bottom + 4) });
+  };
+  const close = () => { closedAt.current = performance.now(); setAt(null); };
+  return (
+    <>
+      <button ref={btn} type="button" className={"dd shelfsort" + (at ? " open" : "")} aria-haspopup="menu" aria-expanded={!!at} onClick={open} title={text} data-shelfsort>
+        <span className="shelfsort-t">เรียงตาม{sortLabel}</span>
+        {badge && <span className="ssbadge" data-ssbadge>{badge}</span>}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {at && <CtxMenu menu="shelfSort" title="เรียงและกรอง" x={at.x} y={at.y} onClose={close} attrs={{ "data-shelfsortmenu": "1" }} groups={[[
+        { id: "sort", label: "เรียงตาม", sub: SORTS.map((o) => ({ id: `sort:${o.value}`, label: o.label, on: o.value === sort, run: () => { close(); onSort(o.value); } })) },
+        ...(showStar ? [{ id: "star", label: "กรองดาว", sub: STAR_FILTERS.map((o) => ({ id: `star:${o.value}`, label: o.label, on: o.value === star, run: () => { close(); onStar(o.value); } })) }] : []),
+      ]]} />}
+    </>
+  );
+}

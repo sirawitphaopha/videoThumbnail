@@ -146,7 +146,7 @@ pub fn run() {
     #[cfg(debug_assertions)]
     let handler = typed(tauri::generate_handler![
         app::actlog::actlog_info, app::actlog::actlog_open_dir,
-        app::tools::check_tools, app::tools::check_icaros, app::tools::open_icaros_page, app::store::get_settings, app::store::set_settings, app::drives::drive_space, app::drives::drive_open, app::drives::drive_free, media::chapters::chapters_read,
+        app::tools::check_tools, app::tools::check_icaros, app::tools::open_icaros_page, app::store::get_settings, app::store::set_settings, app::drives::drive_space, app::drives::drive_open, app::drives::folder_open, app::drives::drive_free, media::chapters::chapters_read,
         app::jobs::running_jobs, app::jobs::force_close, app::jobs::dev_fake_job, cover::poster::dev_fake_free, app::library::dev_set_check, app::library::dev_clear_parked,
         app::library::get_library, app::library::scan_library, app::library::play_movie, app::library::play_movie_with, app::library::reveal_movie, app::library::set_rating,
         cover::rename::check_rename, cover::rename::rename_movie,
@@ -173,7 +173,7 @@ pub fn run() {
     #[cfg(not(debug_assertions))]
     let handler = typed(tauri::generate_handler![
         app::actlog::actlog_info, app::actlog::actlog_open_dir,
-        app::tools::check_tools, app::tools::check_icaros, app::tools::open_icaros_page, app::store::get_settings, app::store::set_settings, app::drives::drive_space, app::drives::drive_open, app::drives::drive_free, media::chapters::chapters_read,
+        app::tools::check_tools, app::tools::check_icaros, app::tools::open_icaros_page, app::store::get_settings, app::store::set_settings, app::drives::drive_space, app::drives::drive_open, app::drives::folder_open, app::drives::drive_free, media::chapters::chapters_read,
         app::jobs::running_jobs, app::jobs::force_close,
         app::library::get_library, app::library::scan_library, app::library::play_movie, app::library::play_movie_with, app::library::reveal_movie, app::library::set_rating,
         cover::rename::check_rename, cover::rename::rename_movie,

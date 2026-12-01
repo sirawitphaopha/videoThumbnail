@@ -108,4 +108,82 @@
 .path { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 9px; height: 38px; padding: 0 12px; color: var(--txt2); font-size: 14px; flex: 1; min-width: 0; }
 .path span { white-space: nowrap; }
 .pagewrap { flex: 1; min-height: 0; overflow-y: auto; }
-
+/* แถวบนของชั้นวางบนแถบชื่อโปรแกรม (BUGS ข้อ 178) ปุ่มสูง 26 จุดพอดีแถบชื่อ · แถวที่สองเหลือแถวเดียวใต้แถบชื่อ */
+.titlebar .topbar.shelf-ttl { flex: 1; min-width: 0; height: 100%; padding: 0 0 0 10px; grid-template-columns: minmax(0, 1fr) var(--ttl-sw, 230px) var(--ttl-zw, 200px) var(--ttl-tail, 30px); column-gap: var(--ttl-gap, 8px); }
+.titlebar .topbar.shelf-ttl .ttl-ic { justify-self: end; }
+/* 178.9 "เอาตรงบาร์เอาขอบมนออกดู" ช่องบนแถบชื่อมุมเหลี่ยม */
+.titlebar .topbar.shelf-ttl :is(.path, .search, .shelfsort) { border-radius: 0; }
+/* 178.10 "เอาเส้นให้เเนบขอบเลย" ช่องบนแถบชื่อสูงเต็มแถบ ไม่มีเส้นบนล่าง ใช้เส้นของแถบชื่อแทน */
+.titlebar .topbar.shelf-ttl { align-items: stretch; }
+.titlebar .topbar.shelf-ttl.shelf-ttl :is(.tbleft, .path, .search, .shelfsort) { height: 100%; }
+.titlebar .topbar.shelf-ttl :is(.path, .search, .shelfsort) { border-top: 0; border-bottom: 0; }
+.titlebar .topbar.shelf-ttl .ttl-ic { align-self: center; }
+/* 178.11 "เอาเเค่ค้นหาที่มน" ช่องค้นหาช่องเดียวมุมมน มีกรอบรอบ สูง 26 จุดอยู่กลางแถบ ที่อยู่กับปุ่มเรียงยังเหลี่ยมแนบขอบ */
+.titlebar .topbar.shelf-ttl.shelf-ttl .search { height: 26px; align-self: center; border-radius: 9px; border-top: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.titlebar .topbar.shelf-ttl.shelf-ttl .search.focus { border-color: var(--accent); }
+/* BUGS ข้อ 178.4 ช่องค้นหาพื้นชมพูเข้มกว่าช่องอื่นนิดหน่อย · ปุ่มเรียงและกรองกว้างตามข้อความ · ปุ่มไอคอนอ่านโฟลเดอร์ใหม่ไม่มีกรอบ */
+.titlebar .topbar.shelf-ttl .search { background: color-mix(in srgb, var(--accent) 9%, #fff); border-color: color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.titlebar .topbar.shelf-ttl .shelfsort { width: 100%; min-width: 0; height: 26px; padding: 0 10px; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+.titlebar .topbar.shelf-ttl .shelfsort .shelfsort-t { flex: 1; min-width: 0; overflow: hidden; text-align: left; }
+.titlebar .topbar.shelf-ttl .shelfsort .ssbadge { flex: none; padding: 0 6px; border-radius: 8px; font-weight: 700; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.titlebar .topbar.shelf-ttl .shelfsort.open { border-color: var(--accent); }
+.titlebar .topbar.shelf-ttl .ttl-ic { width: 30px; min-width: 30px; height: 26px; padding: 0; justify-content: center; border-color: transparent; background-color: transparent; box-shadow: none; }
+.titlebar .topbar.shelf-ttl .ttl-ic:hover { background-color: #f6e0e7; color: var(--accent-ink); }
+.titlebar .topbar.shelf-ttl .ttl-ic svg { flex: none; width: 16px; height: 16px; }
+.titlebar .topbar.shelf-ttl :is(.path, .search, .dd), .titlebar .topbar.shelf-ttl > .btn { height: 26px; font-size: 12.5px; }
+.titlebar .topbar.shelf-ttl .tbleft { gap: 6px; }
+.titlebar .topbar.shelf-ttl > .btn { width: auto; padding: 0 10px; }
+/* แถวแถบกรองปกไม่มีระยะบนล่าง ปุ่มทุกชุดสูงเต็มแถว ขอบชนเส้นใต้แถบชื่อกับเส้นใต้แถว มุมเหลี่ยม (BUGS ข้อ 178.6 "ลองเอาระยะห่างออกดูหน่อย แบบให้ขอบมันติดบนล่างเลย") */
+/* 178.7 "ลองบีบบนล่าเข้าอีกดู" 36 เหลือ 30 จุด */
+.topbar.shelfhead.solo { height: 30px; padding: 0 18px; align-items: stretch; border-bottom: 1px solid var(--line); }
+.topbar.shelfhead.solo .seg { height: 100%; border-top: 0; border-bottom: 0; border-radius: 0; }
+.topbar.shelfhead.solo .seg button { height: 100%; }
+/* 178.8 รอยต่อระหว่างกลุ่มปุ่มเป็นเส้นตั้งสองเส้นมีช่องขาวคั่น ("เรารู้สึกแปลกๆตรงนี้") ไม่เว้นช่อง กลุ่มถัดไปซ้อนเส้นซ้าย 1 จุด เหลือเส้นเดียว */
+.topbar.shelfhead.solo, .topbar.shelfhead.solo .tborient { gap: 0; }
+.topbar.shelfhead.solo > * + *, .topbar.shelfhead.solo .tborient > * + * { margin-left: -1px; }
+.topbar.shelfhead.solo .tborient { align-self: stretch; align-items: stretch; }
+.topbar.shelfhead.solo .tborient > .btn, .topbar.shelfhead.solo .tborient > div > .btn { height: 100%; border-top: 0; border-bottom: 0; border-radius: 0; }
+/* 178.12 แบบ 1 ลดความเป็นบล็อก ("เราแปลกตรการแบ่งบล็อกๆจัง" "ลอง 1") ที่อยู่โฟลเดอร์เป็นตัวหนังสือไม่มีกล่อง ปุ่มเรียงไม่มีกรอบ ชี้แล้วขึ้นพื้นสี
+   แถวล่างไม่มีกรอบรอบกลุ่มและไม่คั่นทุกปุ่ม เหลือเส้นคั่นเฉพาะระหว่างกลุ่ม ปุ่มที่เลือกอยู่บอกด้วยพื้นสีชมพู */
+.titlebar .topbar.shelf-ttl.shelf-ttl .path { border: 0; background: transparent; }
+.titlebar .topbar.shelf-ttl.shelf-ttl .shelfsort { border: 0; background-color: transparent; }
+.titlebar .topbar.shelf-ttl.shelf-ttl .shelfsort:hover, .titlebar .topbar.shelf-ttl.shelf-ttl .shelfsort.open { background-color: #f6e0e7; color: var(--accent-ink); }
+.topbar.shelfhead.solo .seg { border: 0; background: transparent; }
+.topbar.shelfhead.solo .seg button { background-color: transparent; }
+.topbar.shelfhead.solo .seg button + button { border-left: 0; }
+.topbar.shelfhead.solo .seg button.on { background-color: var(--accent-soft); }
+.topbar.shelfhead.solo.solo > * + *, .topbar.shelfhead.solo.solo .tborient > * + * { margin-left: 0; border-left: 1px solid var(--line); }
+.topbar.shelfhead.solo .tborient > .btn, .topbar.shelfhead.solo .tborient > div > .btn { border: 0; background-color: transparent; }
+/* 178.13 "ไฮไลต์ขอมน" ปุ่มเรียงกับปุ่มไอคอนบนแถบชื่อ ไฮไลต์เป็นพื้นมุมมนสูง 26 จุดอยู่กลางแถบ */
+.titlebar .topbar.shelf-ttl.shelf-ttl .shelfsort { height: 26px; align-self: center; border-radius: 8px; }
+.titlebar .topbar.shelf-ttl.shelf-ttl .ttl-ic { border-radius: 8px; }
+/* 178.14 "เธอเอาตอนที่เอามาส์ไปชี้เเล้วเข้มออก" กฎพื้นใสของ 178.12 ทับสีตอนชี้ คืนสีตอนชี้ตามปุ่มกลาง (controls.css .seg button:hover) */
+.topbar.shelfhead.solo .seg button:hover { background-color: #faedf1; color: var(--accent-ink); }
+.topbar.shelfhead.solo .seg button.on:hover { background-color: #f8dde7; color: var(--accent-d); }
+.topbar.shelfhead.solo .tborient > .btn:hover, .topbar.shelfhead.solo .tborient > div > .btn:hover { background-color: #faedf1; color: var(--accent-ink); }
+/* 178.15 "ขอมน" ไฮไลต์ปุ่มแถวล่าง (ตอนชี้และปุ่มที่เลือก) เป็นพื้นมุมมนสูง 24 จุดอยู่กลางแถว */
+.topbar.shelfhead.solo .seg { align-items: center; padding: 0 3px; gap: 2px; }
+.topbar.shelfhead.solo.solo .seg button { height: 24px; border-radius: 7px; }
+.topbar.shelfhead.solo .tborient > .btn, .topbar.shelfhead.solo .tborient > div > .btn { align-self: center; height: 24px; border-radius: 7px; margin: 0 3px; }
+/* 178.16 ปุ่มอ่านโฟลเดอร์ใหม่ข้างปุ่มการแสดงผล ขนาดและไฮไลต์มนเท่าปุ่มการแสดงผล */
+.topbar.shelfhead.solo .tborient > .shelf-reload { align-self: center; width: 30px; min-width: 30px; height: 24px; padding: 0; margin: 0 3px; border: 0; border-radius: 7px; background-color: transparent; justify-content: center; }
+.topbar.shelfhead.solo.solo .tborient > .shelf-reload { border-left: 0; }
+.topbar.shelfhead.solo .tborient > .shelf-reload:hover { background-color: #faedf1; color: var(--accent-ink); }
+.topbar.shelfhead.solo .tborient > .shelf-reload svg { flex: none; width: 16px; height: 16px; }
+.topbar.shelfhead.solo { grid-template-columns: minmax(0, 1fr) var(--tbcol) var(--tbcol) auto; }
+/* 178.16 ต่อ "บีบเกิน" ปุ่มปกตั้งกับปกนอนห่างกัน 6 จุด ระยะในปุ่ม 10 จุด */
+.topbar.shelfhead.solo .tborient .seg { gap: 6px; }
+.topbar.shelfhead.solo.solo .tborient .seg button { padding: 0 10px; }
+/* 178.16 ต่อ "ไฮไลต์มันไม่เหมือนกัน" ปุ่มการแสดงผลกับปุ่มอ่านโฟลเดอร์ใหม่ขนาดและสีตอนชี้เท่ากัน */
+.topbar.shelfhead.solo.solo .tborient :is(.shelf-reload, div > .btn) { width: 32px; min-width: 32px; height: 24px; padding: 0; margin: 0 3px; border: 0; border-radius: 7px; justify-content: center; background-color: transparent; color: var(--txt2); }
+.topbar.shelfhead.solo.solo .tborient :is(.shelf-reload, div > .btn):hover { background-color: #f6e0e7; color: var(--accent-ink); }
+/* 178.17 ที่อยู่โฟลเดอร์เป็นปุ่มกางเมนูเมื่อมีหลายโฟลเดอร์ ไม่มีกรอบ ชี้แล้วไฮไลต์มนแบบปุ่มเรียง */
+.titlebar .topbar.shelf-ttl.shelf-ttl .shelffolder { align-self: center; height: 26px; max-width: 100%; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 8px; background-color: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
+.titlebar .topbar.shelf-ttl.shelf-ttl .shelffolder:hover, .titlebar .topbar.shelf-ttl.shelf-ttl .shelffolder.open { background-color: #f6e0e7; color: var(--accent-ink); }
+.titlebar .topbar.shelf-ttl .shelffolder .shelffolder-t { min-width: 0; overflow: hidden; white-space: nowrap; }
+.titlebar .topbar.shelf-ttl .shelffolder svg { flex: none; }
+/* 178.16 ต่อ "ไฮไลต์มันติดขอบบน" กล่องห่อปุ่มการแสดงผลเป็นบล็อก ปุ่มชิดบน จัดกล่องห่อให้วางปุ่มกลางแนวตั้ง */
+.topbar.shelfhead.solo .tborient > div:has(> .btn) { display: flex; align-items: center; }
+/* ปุ่มโฟลเดอร์เต็มช่องที่อยู่ ลูกศรชิดขวาสุด (BUGS ข้อ 178.21 พี่กันสั่ง "เอา v เครื่องหมายนี้ไปไว้ขวาสุด") */
+.titlebar .topbar.shelf-ttl.shelf-ttl .shelffolder { width: 100%; }
+.titlebar .topbar.shelf-ttl .shelffolder .shelffolder-t { flex: 1 1 auto; }
