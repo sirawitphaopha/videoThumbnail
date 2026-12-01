@@ -94,7 +94,10 @@ async function handle(req: GrabReq) {
   if (!same) dropTrick(getGrab().movie, getWatch().movie === getGrab().movie);
   if (!same) { if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {}); run++; dropThumbs(); setGrab({ movie: req.movie, id: req.id, table: null, range: null, sel: [], view: null, ask: null, subTrack: null, space: null }); }
   else setGrab({ id: req.id ?? getGrab().id });
+  // คำขอนี้จบที่หน้าเลือกช่วง (ไม่ได้สั่งขยายภาพหรือแตกช่วงทันที) ระหว่างอ่านเวลาเฟรมขึ้นโครงจางของหน้าเลือกช่วง (BUGS ข้อ 184.1 "โครงจางยังไม่ขึ้นเลย")
+  setGrab({ askNext: req.view == null && !(req.range && !req.ask) });
   const t = await loadTable(req.movie);
+  if (getGrab().movie === req.movie) setGrab({ askNext: false });
   if (!t || getGrab().movie !== req.movie) return;
   void checkSpace();
   const fr = watchRate(t)!, count = t.times.length;

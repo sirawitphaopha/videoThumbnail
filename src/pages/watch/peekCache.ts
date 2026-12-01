@@ -143,18 +143,29 @@ export function startTrick(movie: string) {
   }
   grabApi.trickStart(movie).then((t) => { tricks.set(movie, t); notifySoon(); }, () => { tricks.delete(movie); });
 }
-/** ภาพตัวอย่างที่ถอดล่วงหน้าของวินาทีที่ fileSec (นับแบบ ffmpeg จากต้นไฟล์) · ยังไม่มี = null · ภาพท้ายสุดที่อาจเขียนไม่ครบไม่ใช้จนถอดครบ */
-export function trickPeek(movie: string, fileSec: number): string | null {
+/** ภาพตัวอย่างที่เลือกให้จุดนี้ ตัวเดียวที่ทั้ง trickPeek กับ trickTime ใช้ ภาพที่เห็นกับเวลาที่กดจึงเป็นภาพเดียวกันเสมอ (BUGS ข้อ 186) */
+function trickPick(movie: string, fileSec: number): { dir: string; ms: number; x: boolean } | null {
   const t = tricks.get(movie);
   if (!t?.dir) return null;
   // คีย์เฟรมที่เวลาใกล้ที่สุดทั้งก่อนและหลังจุดที่ชี้ · หนังบางเรื่องตัดช็อตโดยไม่มีคีย์เฟรมตรงจุดตัด เอาแค่ตัวก่อนหน้าแล้วได้ช็อตก่อนหน้า
   // (shin godzilla ที่ 40:00 คีย์เฟรมก่อนหน้าห่าง 6 วินาทีเป็นคนละช็อต คีย์เฟรมถัดไปห่าง 23 มิลลิวินาที) · ยังถอดไม่ถึงเวลานั้นคืน null ใช้ภาพแบบอื่นแทน (BUGS ข้อ 175.101)
-  const ms = Math.max(0, fileSec * 1000), ts = t.times;
+  const ms = Math.max(0, fileSec * 1000);
   // รอบสองถอดทุกเฟรมเก็บเฟรมแรกของทุกช่วง 2 วินาที ห่างจากจุดที่ชี้ไม่เกินราว 1 วินาที ไม่ขึ้นกับว่าคีย์เฟรมอยู่ตรงไหน ถอดมาถึงแล้วใช้ภาพนี้ก่อน (BUGS ข้อ 177.2)
   const xi = nearestTime(t.exact, ms, t.exactDone);
-  if (xi !== null) return thumbUrl(t.dir + "\\x\\" + t.exact[xi] + ".jpg");
-  const i = nearestTime(ts, ms, t.done);
-  return i === null ? null : thumbUrl(t.dir + "\\" + ts[i] + ".jpg");
+  if (xi !== null) return { dir: t.dir, ms: t.exact[xi], x: true };
+  const i = nearestTime(t.times, ms, t.done);
+  return i === null ? null : { dir: t.dir, ms: t.times[i], x: false };
+}
+/** ภาพตัวอย่างที่ถอดล่วงหน้าของวินาทีที่ fileSec (นับแบบ ffmpeg จากต้นไฟล์) · ยังไม่มี = null · ภาพท้ายสุดที่อาจเขียนไม่ครบไม่ใช้จนถอดครบ */
+export function trickPeek(movie: string, fileSec: number): string | null {
+  const k = trickPick(movie, fileSec);
+  return k ? thumbUrl(k.dir + (k.x ? "\\x\\" : "\\") + k.ms + ".jpg") : null;
+}
+/** เวลาของไฟล์ (มิลลิวินาที) ของภาพตัวอย่างที่ trickPeek เลือกให้จุดนี้ · ยังไม่มีภาพคืน null
+    กดบนเส้นเวลาแล้วไปเฟรมของภาพที่เห็นตอนชี้ ไม่ใช่เฟรมตรงเมาส์ ภาพตัวอย่างห่างจุดที่ชี้ได้ราว 1 วินาที ถ้ามีจุดตัดฉากคั่นจะได้คนละฉาก
+    (BUGS ข้อ 186 "เอาเมาส์ไปจิ้มที่เเถบเวลา ได้รูปหัวเหลือง เเต่พอกดเเล้วเอาเมาส์ออกกลับได้อีกรูป") */
+export function trickTime(movie: string, fileSec: number): number | null {
+  return trickPick(movie, fileSec)?.ms ?? null;
 }
 /** ลำดับของเวลาใน ts (เรียงน้อยไปมาก) ที่ใกล้ ms ที่สุดทั้งก่อนและหลัง · ยังถอดไม่ครบและ ms เลยภาพท้ายสุดคืน null ภาพท้ายสุดของงานที่ยังวิ่งอาจเขียนไฟล์ไม่จบ ใช้ไม่ได้ */
 export function nearestTime(ts: number[], ms: number, done: boolean): number | null {

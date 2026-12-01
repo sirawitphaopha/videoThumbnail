@@ -157,3 +157,7 @@ html.mpv-live :is(.mm, .menu, .infotip, .pop-in) { animation: none !important; }
 /* หน้าดูหนังเปิดหนังอยู่ เมนูซ้ายเปลี่ยนขนาดทันทีพร้อมกรอบภาพหนัง ไม่ค่อย ๆ หดขยาย ภาพของ mpv อยู่หน้าต่างแยกตามทุกเฟรมไม่ทัน
    เดิมกรอบภาพเปลี่ยนทีเดียวแต่เมนูเลื่อน 0.2 วินาที มีช่องว่างเลื่อนระหว่างเมนูกับภาพ และภาพ mpv ตามช้ากว่าหนึ่งถึงสองเฟรม (BUGS ข้อ 177.16 "ตอนเปิดหนังเเล้วย่อขยายเเถบเมนู มันกระตุก") */
 html.mpv-live :is(.side, .side .brand) { transition: none; }
+
+/* หัวใจตรงเฟรมที่กดหัวใจไว้ อยู่บนเส้น ขอบขาวให้เห็นบนแถบช่วงสี กดผ่านได้ (BUGS ข้อ 188.2) */
+.wtl-like { position: absolute; top: 5px; margin-left: -6px; line-height: 0; pointer-events: none; z-index: 3; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.wtl.mpc .wtl-like { top: 5px; }

@@ -8,6 +8,7 @@ import { type Geometry } from "../../lib/api/index";
 import { usePosterBase, type PoProps } from "./usePosterBase";
 import { usePosterFiles } from "./usePosterFiles";
 import { usePosterRun } from "./usePosterRun";
+import { usePosterLink } from "./usePosterLink";
 import PosterCards from "./PosterCards";
 import PosterOptions from "./PosterOptions";
 import PosterDialogs from "./PosterDialogs";
@@ -23,7 +24,7 @@ export default function PosterPage(p: PoProps) {
   const c0 = usePosterBase(p);
   const c1 = { ...c0, ...usePosterFiles(c0) };
   const c2 = { ...c1, ...usePosterRun(c1) };
-  const pg = c2;
+  const pg = { ...c2, ...usePosterLink(c2) };
   return (
     <div className="pagewrap" data-poster-page>
       <div className="wrapin">

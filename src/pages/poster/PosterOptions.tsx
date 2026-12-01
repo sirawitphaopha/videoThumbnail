@@ -4,10 +4,12 @@ import { CardIcon, Keep, Phr, Seg } from "../../components/ui";
 import { fmtSize } from "../../lib/format";
 import { IbStop, IbTrash, IcPoster, IcRefresh } from "../../components/icons";
 import { Check, DoneCard, Radio, fmtEta } from "./parts";
-import type { PoCtx } from "./posterCtx";
+import type { PoAll } from "./posterCtx";
 
-export default function PosterOptions({ pg }: { pg: PoCtx }) {
-  const { blocked, checkOutput, checkSource, clearAll, mode, movie, original, output, p, pct, posterShort, pressStart, run, runBox, runMode, setAck, setAskMp4, setAskStop, setDrop, setOne, setRun, setRunMore, startLabel, working } = pg;
+export default function PosterOptions({ pg }: { pg: PoAll }) {
+  const { blocked, checkOutput, checkSource, clearAll, mode, movie, original, output, p, pct, posterShort, pressStart, run, runBox, runMode, setAck, setAskMp4, setAskStop, setDrop, setOne, setRun, setRunMore, startLabel, working, linkOn, setLinkOn, linkWhy, linkBusy, linkBlocked, linkStart } = pg;
+  // ติ๊กจับคู่ปกแทนแล้ว ปุ่มหลักจับคู่ ไม่ฝังรูปลงไฟล์ (BUGS ข้อ 183)
+  const goBlocked = linkOn ? linkBlocked : blocked, goBusy = linkOn ? linkBusy : working, goLabel = linkOn ? "จับคู่ปกนี้" : startLabel;
   return (
     <>
         {/* ตัวเลือก 3 กลุ่ม ตรงแนวกับ 3 ช่องข้างบน · ชื่อกลุ่มแคลร์ตั้ง */}
@@ -32,9 +34,13 @@ export default function PosterOptions({ pg }: { pg: PoCtx }) {
           <h3>ไฟล์ที่ได้</h3>
           <div>
             <Seg label="ไฟล์ที่ได้" value={output} onChange={(v) => { setDrop([]); setAck([]); setOne({ outputFormat: v }); if (v === "mp4" && movie?.streams.some((x) => x.mp4 === "no" || x.mp4 === "style")) setAskMp4("pick"); }}
-              disabledReason={working ? "รอให้งานที่ทำอยู่เสร็จก่อน" : undefined}
+              disabledReason={working ? "รอให้งานที่ทำอยู่เสร็จก่อน" : linkOn ? "จับคู่ปกไม่เขียนไฟล์หนัง จึงไม่ต้องเลือกชนิดไฟล์" : undefined}
               options={[{ value: "mkv", label: "MKV (แนะนำ)" }, { value: "mp4", label: "MP4" }]} />
             <div className="small" style={{ marginTop: 8 }}><Phr>{"MKV ใส่ซับและเสียงได้ทุกแบบ ส่วน MP4 ปกขึ้นเป็นไอคอนใน Windows ได้เลยโดยไม่ต้องลง Icaros แต่ใส่ซับบางแบบไม่ได้"}</Phr></div>
+            {/* จับคู่ปกแทนการฝังรูปลงไฟล์ ติ๊กแล้วปุ่ม MKV MP4 จางลง (BUGS ข้อ 183 "เราขอปุ่มติ๊กเปลี่ยนเป็นจับคู่ ตรงนี้เลยได้ไหม เเล้วปุ่ม mkv mp4 จะจางลง") */}
+            <div style={{ marginTop: 10 }} title={linkWhy ?? undefined} data-poster-link>
+              <Check on={linkOn} onChange={setLinkOn} disabled={!!linkWhy || working || linkBusy} title="จับคู่ปกแทน ไม่แตะไฟล์หนัง" note={linkWhy ?? "เก็บรูปตามที่ตั้งในหน้าตั้งค่า แบบหน้าจับคู่ปก"} />
+            </div>
           </div>
           </div>
         </div>
@@ -76,8 +82,8 @@ export default function PosterOptions({ pg }: { pg: PoCtx }) {
           </div>
           <div className="pact-btns">
           <button type="button" className={"btn " + (working ? "btn-wait" : "btn-ghost")} style={{ height: 44 }} aria-disabled={working || undefined} title={working ? "รอให้งานที่ทำอยู่เสร็จก่อน" : undefined} onClick={clearAll}><IbTrash size={15} />ล้างทั้งหมด</button>
-          <button type="button" className={"btn " + (blocked || working ? "btn-wait" : "btn-main")} style={{ height: 44, padding: "0 9px", fontSize: 14, flex: 1 }}
-            aria-disabled={!!blocked || working || undefined} title={blocked ?? undefined} onClick={() => pressStart()} data-start><Keep icon={<IcPoster size={15} />} all={["กำลังทำ…", startLabel]}>{working ? "กำลังทำ…" : startLabel}</Keep></button>
+          <button type="button" className={"btn " + (goBlocked || goBusy ? "btn-wait" : "btn-main")} style={{ height: 44, padding: "0 9px", fontSize: 14, flex: 1 }}
+            aria-disabled={!!goBlocked || goBusy || undefined} title={goBlocked ?? undefined} onClick={() => (linkOn ? void linkStart() : pressStart())} data-start><Keep icon={<IcPoster size={15} />} all={["กำลังทำ…", startLabel, "จับคู่ปกนี้"]}>{goBusy ? "กำลังทำ…" : goLabel}</Keep></button>
           </div>
         </div>
     </>

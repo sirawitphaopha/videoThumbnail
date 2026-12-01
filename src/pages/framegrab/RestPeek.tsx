@@ -13,8 +13,8 @@ import RestSides, { COS, LAP, SIDE, TUCK } from "./RestSides";
 import CtxMenu from "../../components/CtxMenu";
 import { useToast } from "../../components/Toasts";
 import { useLibrary } from "../../lib/library";
-import { IbSave, IcCopy, IcExpand, IcFolder } from "../../components/icons";
-import { api, grabApi, FRAME_IMG_DEFAULT, type FrameImg } from "../../lib/api";
+import { IbSave, IcCopy, IcExpand, IcFolder, IcLike, LIKE_PINK, IcPoster } from "../../components/icons";
+import { api, grabApi, nextGrabJob, FRAME_IMG_DEFAULT, type FrameImg } from "../../lib/api";
 import { useSettings } from "../../lib/settings";
 import { colorOf, hdrKey } from "../../lib/hdrAsk";
 
@@ -23,7 +23,7 @@ const FORMATS: { value: FrameImg["format"]; label: string; note: string }[] = [
   { value: "png", label: "PNG", note: "ไม่เสียคุณภาพ" }, { value: "jpg", label: "JPG", note: "ไฟล์เล็ก" }, { value: "webp", label: "WebP", note: "ไม่เสียคุณภาพ" },
   { value: "heic", label: "HEIC", note: "เก็บ HDR ได้" }, { value: "tiff", label: "TIFF", note: "ไม่เสียคุณภาพ" },
 ];
-import { copyFrame, itemOf, saveFrames } from "./grabActions";
+import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "./grabActions";
 
 /** ห้าระดับคุณภาพของ JPG ในเมนูบันทึก (BUGS ข้อ 179.11) */
 const JPG_Q: [number, string][] = [[100, "ใกล้ต้นฉบับที่สุด"], [95, "ละเอียดมาก"], [90, "ละเอียด ไฟล์กลาง"], [80, "ไฟล์เล็ก"], [70, "ไฟล์เล็กที่สุด"]];
@@ -31,7 +31,7 @@ const PEEK_H = 108;
 /** ภาพค้างสูงตามที่ว่าง ไม่ต่ำกว่าภาพตอนชี้ ไม่เกิน 720 จุด (ขอภาพจากหนังตามความสูงนี้ ภาพไม่แตก BUGS ข้อ 179) */
 const REST_MAX = 720;
 
-export default function RestPeek(p: { movie: string; table: VidTable; fr: Framerate; n: number; durMs: number; aspect: number; band: HTMLDivElement | null; hidden?: boolean; onStep?: (d: number) => void }) {
+export default function RestPeek(p: { movie: string; table: VidTable; fr: Framerate; n: number; durMs: number; aspect: number; band: HTMLDivElement | null; hidden?: boolean; onStep?: (d: number) => void; onCover?: (image: string) => void }) {
   const [, setVer] = useState(0);
   const [bw, setBw] = useState(0);
   const [bh, setBh] = useState(0);
@@ -51,6 +51,18 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
   const restRef = useRef<HTMLDivElement>(null);
   /** ไฟล์ที่เพิ่งบันทึกจากเมนูนี้ เปิดโฟลเดอร์แล้วเลือกไฟล์นั้นให้ */
   const lastSaved = useRef<string | null>(null);
+  /** ส่งไปเป็นปก ถอดภาพเต็ม PNG ของเฟรมนั้นลงแคชของรอบนี้ด้วยคำสั่งเดียวกับภาพขยายในหน้าเฟรม (grab_full) แล้วส่งไฟล์ให้หน้าใส่โปสเตอร์ (BUGS ข้อ 179.31 "หน้าเลือกช่วง ขอกดไปทำเป็นปกได้ เหมือนในคลังรูป") */
+  const coverRun = useRef(`rp${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const toCover = (n: number) => {
+    if (!p.onCover || coverBusy) return;
+    setCoverBusy(true);
+    let file: string | null = null;
+    void grabApi.full(p.movie, coverRun.current, nextGrabJob(), seekOf(p.table, n), n, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${n}.png`; })
+      .then(() => { if (file) p.onCover?.(file); else toast({ kind: "bad", title: "เตรียมภาพเต็มไม่สำเร็จ", detail: "ลองอีกครั้ง" }); })
+      .catch((e) => toast({ kind: "bad", title: "เตรียมภาพเต็มไม่สำเร็จ", detail: String(e) }))
+      .finally(() => setCoverBusy(false));
+  };
   const toast = useToast();
   const { movies } = useLibrary();
   const { settings, update } = useSettings();
@@ -145,7 +157,10 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
   // บันทึกกับคัดลอกใช้คำสั่งเดียวกับภาพในหน้าเฟรม ได้ภาพขนาดจริงของเฟรมนั้น ชื่อไฟล์แบบเดียวกัน
   // ชนิดไฟล์ที่จะได้ ตามค่าตั้ง หรือคำตอบ HEIC ที่จำไว้ของเรื่องนี้ (BUGS ข้อ 179.9 "ใส่นามสกุลด้วยไหม เเละมีให้เลือกนามสกุลตรงนี้ลเลย")
   const fi: FrameImg = { ...FRAME_IMG_DEFAULT, ...(settings?.frameImg ?? {}) };
-  const gm = { movie: p.movie, id: movies.find((m) => m.path.toLowerCase() === p.movie.toLowerCase())?.id ?? null, table: p.table };
+  const rec = movies.find((m) => m.path.toLowerCase() === p.movie.toLowerCase()) ?? null;
+  const gm = { movie: p.movie, id: rec?.id ?? null, table: p.table };
+  /** กดหัวใจภาพนี้ ตัวเดียวกับหน้าเฟรม จดในคลังของเรื่อง (BUGS ข้อ 188 "เพิ่มการใส่หัวใจให้รูปที่หน้านี้ด้วย") */
+  const liked = (n: number) => !!rec?.likes?.some((l) => l.n === n);
   const size = `${p.table.w} × ${p.table.h}`;
   // บันทึกเป็นชนิดที่เลือก จำชนิดไฟล์กับคุณภาพเป็นค่าตั้งก่อน ตัวบันทึกฝั่งโปรแกรมอ่านคุณภาพจากค่าตั้ง
   // เลือกจากเมนูแล้วเปลี่ยนคำตอบ HDR ที่จำไว้ของเรื่องนี้ด้วย HEIC เก็บสีเต็ม ชนิดอื่นแปลงเป็น 8 บิต ป้ายนามสกุลกับปุ่มบันทึกอื่นตามที่เลือก (BUGS ข้อ 179.15)
@@ -182,6 +197,8 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
         // ในตัวดูรูปเต็มจอไม่มีข้อดูภาพขนาดเต็ม เปิดอยู่แล้ว
         ...(menu.view ? [] : [[{ id: "open", label: "ดูภาพขนาดเต็ม", hint: `${p.table.w} × ${p.table.h}`, icon: <IcExpand size={15} />, why: img ? null : "ภาพยังโหลดไม่เสร็จ", run: open }]]),
         [...saveItems,          { id: "copy", label: "คัดลอกภาพ", hint: `${p.table.w} × ${p.table.h}`, icon: <IcCopy size={15} />, run: () => { void copyFrame(gm, itemOf(p.table, mn), toast); } }],
+        [{ id: "like", label: liked(mn) ? "เลิกหัวใจ" : "กดหัวใจ", icon: <IcLike size={15} fill={liked(mn)} stroke={liked(mn) ? LIKE_PINK : undefined} />, why: likeWhy(gm.id), run: () => { void setLike(gm.id, [{ n: mn, ms: p.table.times[mn] ?? 0 }], !liked(mn), toast); } }],
+        ...(p.onCover ? [[{ id: "cover", label: "ส่งไปเป็นปก", hint: size, icon: <IcPoster size={15} />, why: coverBusy ? "กำลังเตรียมภาพเต็ม" : null, run: () => toCover(mn) }]] : []),
         // เปิดโฟลเดอร์ที่เก็บภาพ บันทึกไปแล้วเลือกไฟล์นั้นให้ (BUGS ข้อ 182)
         [{ id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ", icon: <IcFolder size={15} />, run: () => { void (lastSaved.current ? api.revealMovie(lastSaved.current) : grabApi.dir(p.movie).then((d) => api.revealMovie(d))).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) })); } }],
       ]} />}

@@ -43,11 +43,11 @@ export const MENUS: MenuDef[] = [
     { id: "save", label: "บันทึกเฟรมนี้" }, { id: "copy", label: "คัดลอกเฟรมนี้" }, { id: "like", label: "กดหัวใจเฟรมนี้" }, { id: "chapter", label: "ไปบท" }, { id: "speed", label: "ความเร็ว" }, { id: "audio", label: "เลือกแทร็กเสียง" }, { id: "sub", label: "เลือกซับ" }, { id: "goto", label: "เปิดในหน้าอื่น" }, { id: "outside", label: "ดูในโปรแกรมข้างนอก" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
   ] },
   { id: "grabFrame", title: "ภาพในหน้าเฟรม", where: "คลิกขวาที่ภาพเล็กในตาราง หรือที่ภาพขยาย", items: [
-    { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" },
+    { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "like", label: "กดหรือเลิกหัวใจ" }, { id: "cover", label: "ส่งไปเป็นปก" },
     { id: "like", label: "กดหรือเลิกหัวใจ" }, { id: "watch", label: "ดูหนังตรงเฟรมนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
   ] },
   { id: "rangePeek", title: "ภาพในส่วนเลือกช่วงเวลา", where: "คลิกขวาที่ภาพของจุดที่เลือกในส่วนเลือกช่วงเวลาที่จะแตกเฟรม", items: [
-    { id: "open", label: "ดูภาพขนาดเต็ม" }, { id: "saveHeic", label: "บันทึกภาพ 10 บิต (หนัง HDR)" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
+    { id: "open", label: "ดูภาพขนาดเต็ม" }, { id: "saveHeic", label: "บันทึกภาพ 10 บิต (หนัง HDR)" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
   ] },
   { id: "grabMulti", title: "หลายภาพในหน้าเฟรม", where: "เลือกหลายภาพในตารางแล้วคลิกขวา", items: [
     { id: "save", label: "บันทึกทุกภาพที่เลือก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "like", label: "กดหัวใจทุกภาพที่เลือก" }, { id: "unlike", label: "เลิกหัวใจทุกภาพที่เลือก" }, { id: "clear", label: "เลิกเลือก" },

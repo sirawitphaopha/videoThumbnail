@@ -9,7 +9,8 @@ import { createPortal } from "react-dom";
 import type { Framerate } from "../../lib/vidFrames";
 import { capRange, clock, MAX_SPAN_MS, rangeAround, spanMs, type Range } from "../framegrab/grabCalc";
 import { marks, niceStep, spreadTicks, TICK_GAP } from "./timelineCalc";
-import { cachedPeek, framePeek, onPeekCached, startTrick, trickPeek, wantPeek } from "./peekCache";
+import { IcLike, LIKE_PINK } from "../../components/icons";
+import { cachedPeek, framePeek, onPeekCached, startTrick, trickPeek, trickTime, wantPeek } from "./peekCache";
 import { chapterAt } from "./useChapters";
 
 
@@ -21,6 +22,8 @@ export type TimelineProps = {
   ticks?: number[];
   /** บทของหนัง เวลาเริ่มนับจากเฟรมแรก (มิลลิวินาที) ขีดเต็มความสูงแถบ ชี้แล้วภาพตอนชี้บอกชื่อบท แบบ MPC-HC (BUGS ข้อ 177.3) */
   chapters?: { ms: number; title: string }[];
+  /** เฟรมที่กดหัวใจไว้ (เลขเฟรม) หัวใจสีชมพูบนเส้นตรงเฟรมนั้น (BUGS ข้อ 188.2 "ในเส้นเวลา ห้มีรูปหัวใจด้วย") */
+  likes?: number[];
   range: Range | null; rangeMode: boolean;
   onSeek?: (ms: number, exact: boolean) => void;
   onRange: (r: Range) => void;
@@ -111,6 +114,16 @@ export default function Timeline(p: TimelineProps) {
   // ภาพตรงจุดยังไม่มา ขึ้นกล่องรอพร้อมตัวหมุน ไม่เอาภาพของจุดอื่นที่ใกล้ที่สุดมาแทน ภาพนั้นอาจเป็นคนละฉาก ดูแล้วเข้าใจผิด
   // (BUGS ข้อ 175.43 "ซีนที่มีวงกลมหมุนโหลด ไม่ใช่ซีนที่กำลังดูอยู่ตอนนี้ มันจะเข้าใจผิด")
   const img = exact;
+  /** เวลาบนเส้นของภาพที่ขึ้นตอนชี้จุด ms · กดแล้วไปเฟรมของภาพนั้น ภาพหลังกดตรงกับภาพตอนชี้ (BUGS ข้อ 186)
+      ภาพตัวอย่างใช้เวลาของภาพบวกครึ่งเฟรมให้ตกในเฟรมนั้นแน่นอน · ภาพคีย์เฟรมใช้เวลาของคีย์เฟรม · ภาพตรงเฟรมหรือยังไม่มีภาพใช้จุดที่ชี้ */
+  const shownMs = (ms: number) => {
+    if (p.exactFrames) return ms;
+    const off = p.toFile(ms) * 1000 - ms, tf = trickTime(p.movie, p.toFile(ms));
+    const half = 500 / (p.fr.value || 24);
+    if (tf != null) return Math.max(0, Math.min(p.durMs, tf - off + half));
+    const k = keyBefore(frameAt(ms));
+    return cachedPeek(p.movie, k) ? p.fr.timeAt(k) + half : ms;
+  };
   const peeking = !!hover;
   useEffect(() => { p.onPeek?.(peeking); }, [peeking]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -147,7 +160,7 @@ export default function Timeline(p: TimelineProps) {
   const down = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
-    const ms = msAt(e.clientX);
+    const ms = shownMs(msAt(e.clientX));
     if (p.rangeMode) {
       // กดบนแถบช่วงแล้วลาก ช่วงเลื่อนตามเมาส์ ความยาวเท่าเดิม · กดที่อื่นได้ช่วงรอบจุดนั้นแล้วลากต่อได้ (BUGS ข้อ 175.11 เดิมกดได้อย่างเดียว ลากไม่ไป)
       const onRange = p.range && ms >= p.fr.timeAt(p.range.a) && ms <= p.fr.timeAt(p.range.b + 1);
@@ -176,7 +189,7 @@ export default function Timeline(p: TimelineProps) {
     // เดิมกดลงสั่งไปคีย์เฟรมก่อนแล้วปล่อยสั่งไปเฟรมตรงอีกรอบ ภาพขึ้นสองภาพติดกัน)
     const x0 = e.clientX; let dragged = false;
     const mv = (m: MouseEvent) => { if (!dragged && Math.abs(m.clientX - x0) < 3) return; dragged = true; p.onSeek?.(msAt(m.clientX), false); };
-    const up = (m: MouseEvent) => { window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); p.onSeek?.(msAt(m.clientX), true); };
+    const up = (m: MouseEvent) => { window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); p.onSeek?.(dragged ? msAt(m.clientX) : shownMs(msAt(m.clientX)), true); };
     window.addEventListener("mousemove", mv);
     window.addEventListener("mouseup", up);
   };
@@ -226,6 +239,7 @@ export default function Timeline(p: TimelineProps) {
         {!p.plain && <div className="wtl-done" style={{ width: pct(p.posMs) }} />}
         {showKeys && keyMs.map((ms) => <i key={ms} className="wtl-key" style={{ left: pct(ms) }} data-wtlkey />)}
         {tickNs.map((n) => <i key={n} className="wtl-tick" style={{ left: pct(p.fr.timeAt(n)) }} data-wtltick={n} />)}
+        {(p.likes ?? []).map((n) => p.fr.timeAt(n)).filter(inWin).map((ms) => <span key={ms} className="wtl-like" style={{ left: pct(ms) }} data-wtllike={Math.round(ms)}><IcLike size={12} fill stroke={LIKE_PINK} /></span>)}
         {chaps.map((c) => <i key={c.ms} className="wtl-chap" style={{ left: pct(c.ms) }} data-wtlchap={Math.round(c.ms)} />)}
         {rangeOn && p.range && (tiny
           ? <div className="wtl-range tiny" style={{ left: pct(ra), width: `max(4px, calc(${pct(rb)} - ${pct(ra)}))` }} data-wtlrange={`${p.range.a}-${p.range.b}`} data-wtltiny />

@@ -15,7 +15,7 @@ export const SIDE = 2;
 /** สัดส่วนที่สอดหลังขอบภาพกลาง กับที่ซ้อนกันเองของภาพข้างเคียง และความกว้างหลังเอียง ใช้คิดขนาดใน RestPeek ด้วย */
 export const TUCK = 0.35, LAP = 0.45, COS = 0.74;
 /** โหลดค้างไว้ข้างละกี่เฟรม และเหลือไม่ถึงเท่าไหร่จึงโหลดเติม (179.29) */
-const WIN = 24, NEAR = 12;
+const WIN = 24, NEAR = 12, CHUNK = 8;
 
 export default function RestSides(p: { movie: string; table: VidTable; n: number; count: number; mainW: number; mainH: number; mainImg: string | null; imgH: number; sideH: number; aspect: number; hidden?: boolean; onStep: (d: number) => void }) {
   // โหลดภาพค้างไว้ ±24 เฟรมรอบจุดที่เลือก แบบภาพขยายในตารางเฟรม (useFullCache · แผน 28.21) เลื่อนแล้วขึ้นทันที ไม่โหลดใหม่ทุกครั้ง
@@ -25,15 +25,21 @@ export default function RestSides(p: { movie: string; table: VidTable; n: number
   const cache = useRef<{ movie: string; map: Map<number, string> }>({ movie: p.movie, map: new Map() });
   if (cache.current.movie !== p.movie) cache.current = { movie: p.movie, map: new Map() };
   const busy = useRef(false);
+  /** เริ่มเติมแล้ว เติมต่อจนครบ ±24 ไม่หยุดตอนช่วง ±12 ครบ */
+  const filling = useRef(false);
   const [ver, setVer] = useState(0);
   useEffect(() => {
     const m = cache.current.map;
     const near = Array.from({ length: NEAR * 2 + 1 }, (_, i) => p.n - NEAR + i).filter((k) => k >= 0 && k < p.count);
-    if (busy.current || near.every((k) => m.has(k))) return;
+    if (busy.current) return;
+    if (!filling.current && near.every((k) => m.has(k))) return;
+    filling.current = true;
     const lo = Math.max(0, p.n - WIN), hi = Math.min(p.count - 1, p.n + WIN);
-    let a0 = -1, a1 = -1;
-    for (let k = lo; k <= hi; k++) if (!m.has(k)) { if (a0 < 0) a0 = k; a1 = k; }
-    if (a0 < 0) return;
+    // ตัวถอดภาพคืนได้ครั้งละไม่เกิน 8 เฟรม (vid_frames) ขอทีละก้อน เริ่มจากเฟรมที่ขาดซึ่งใกล้จุดที่เลือกที่สุด ก้อนต่อไปตามมาเองจนครบ ±24 (BUGS ข้อ 179.32)
+    let near0 = -1;
+    for (let d = 0; d <= WIN && near0 < 0; d++) for (const k of [p.n + d, p.n - d]) if (k >= lo && k <= hi && !m.has(k)) { near0 = k; break; }
+    if (near0 < 0) { filling.current = false; return; }
+    const a0 = near0 >= p.n ? near0 : Math.max(lo, near0 - (CHUNK - 1)), a1 = Math.min(hi, a0 + CHUNK - 1);
     let live = true;
     const tm = setTimeout(() => {
       busy.current = true;

@@ -189,3 +189,10 @@
 .rpk-arrow.r { right: 0; }
 [data-grab] .grd-page .rpk-arrow.l { left: -14px; }
 [data-grab] .grd-page .rpk-arrow.r { right: -14px; }
+/* โครงจางของหน้าเลือกช่วงตอนอ่านเวลาเฟรม (BUGS ข้อ 184) ภาพกลางแถบสัดส่วน 16 : 9 สูงเกือบเต็มแถบ เส้นเวลาสูงเท่าเส้นจริง */
+.grd-skelband { display: flex; align-items: center; justify-content: center; }
+.grd-skelband .grd-skelimg { width: 52%; max-height: 86%; aspect-ratio: 16 / 9; border-radius: 0; }
+.grd-skeltl { height: 39px; display: flex; flex-direction: column; justify-content: space-between; padding-top: 7px; }
+.grd-skeltl .skel:first-child { height: 8px; }
+.grd-skeltl .skel:last-child { height: 10px; opacity: .6; }
+.grd-skelcap { margin-bottom: -6px; }

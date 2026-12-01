@@ -23,6 +23,7 @@ import { fitsWindow, windowFor } from "../watch/timelineCalc";
 import { loadFramePeeks, prefetchPeeks, stopFramePeeks, stopPrefetch } from "../watch/peekCache";
 import { seekOf } from "../../lib/vidFrames";
 import RestPeek from "./RestPeek";
+import { useLibrary } from "../../lib/library";
 
 const NEAR_TIP: Tip = { w: "เส้นนี้ขยายเฉพาะราว 30 ถึง 90 วินาทีรอบช่วงที่เลือก เพื่อให้เห็นคีย์เฟรมและลากปลายช่วงได้ละเอียด ย้ายช่วงไปไกลให้กดบนเส้นทั้งเรื่องข้างบน", o: [
   ["เส้นบางสีเทา", "คือคีย์เฟรมของหนัง จุดที่หนังเก็บภาพไว้เต็มภาพ ภาพเล็กตอนชี้ใช้ภาพที่คีย์เฟรมก่อนจุดที่ชี้ จึงขึ้นเร็วแต่อาจคลาดจากจุดที่ชี้ไม่กี่วินาที ส่วนเฟรมที่แตกจริงตรงทุกเฟรม", "", ""],
@@ -35,7 +36,7 @@ const HELP_TIP: Tip = { w: "", o: [
 ] };
 const Help = () => <span className="grd-help" data-range-help><InfoTip title="วิธีเลือกช่วงเวลา" tip={HELP_TIP} /></span>;
 
-export default function RangeDialog(p: { inline?: boolean; movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; blockWhy?: string | null; onGo: (r: Range) => void; onClose: () => void }) {
+export default function RangeDialog(p: { inline?: boolean; onCover?: (image: string) => void; movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; blockWhy?: string | null; onGo: (r: Range) => void; onClose: () => void }) {
   const count = p.table.times.length, durMs = p.fr.timeAt(count);
   const [r, setR] = useState<Range>(p.init);
   const [aTxt, setATxt] = useState(clock(p.fr.timeAt(p.init.a)));
@@ -105,7 +106,9 @@ export default function RangeDialog(p: { inline?: boolean; movie: string; table:
   const peeking = peeks > 0;
   // เส้นหลักตรงจุดที่กด ห่างหัวช่วง 1 วินาที ภาพที่ค้างในกรอบด้านบนเป็นเฟรมตรงเส้นนี้ (BUGS ข้อ 175.45)
   const focus = focusOf(p.fr, r);
-  const tl = { movie: p.movie, fr: p.fr, count, durMs, posMs: p.fr.timeAt(r.a), toFile: (ms: number) => fileSec(p.table, ms), keys: p.table.keys,
+  const { movies } = useLibrary();
+  const likes = movies.find((m) => m.path.toLowerCase() === p.movie.toLowerCase())?.likes?.map((l) => l.n);
+  const tl = { movie: p.movie, likes, fr: p.fr, count, durMs, posMs: p.fr.timeAt(r.a), toFile: (ms: number) => fileSec(p.table, ms), keys: p.table.keys,
     ticks: p.full ? [p.full.a, p.full.b + 1] : undefined, range: r, rangeMode: true, onRange: show, peekIn: band, aspect: aspectOf(p.table),
     onPeek: (on: boolean) => setPeeks((n) => Math.max(0, n + (on ? 1 : -1))) };
   // พิมพ์ช่วงเกิน 10 วินาทีแล้วกดแตกเฟรมเลย ครั้งแรกตัดแล้วบอกก่อน ไม่ปิดหน้าต่างทันที (ผู้ช่วยตรวจทาน ข้อ 14)
@@ -127,7 +130,7 @@ export default function RangeDialog(p: { inline?: boolean; movie: string; table:
           {/* ไม่ได้ชี้ ขึ้นภาพตรงจุดเริ่มของช่วงที่เลือกค้างไว้ (BUGS ข้อ 175.15 เดิมเป็นกรอบคำแนะนำ เอาเมาส์ออกแล้วภาพหาย) */}
           {/* ชี้เส้นอยู่แค่ซ่อนไว้ ไม่ถอดออก เมาส์ผ่านเส้นแล้วกลับมาภาพขึ้นทันที ไม่โหลดใหม่ (BUGS ข้อ 175.26) */}
           <RestPeek movie={p.movie} table={p.table} fr={p.fr} n={focus} durMs={durMs} aspect={aspectOf(p.table)} band={band} hidden={peeking}
-            onStep={stepBy} />
+            onStep={stepBy} onCover={p.onCover} />
         </div>
         <div className="grd-cap small" data-grd-cap="all">ทั้งเรื่อง ยาว {clock(durMs, false)} กดตรงไหนก็ได้เพื่อย้ายช่วงไปที่นั่น</div>
         <Timeline {...tl} label="เลือกช่วงบนเส้นเวลาทั้งเรื่อง" markFrame={focus} scale plain onDrag={(on) => setDragging(on ? "all" : null)} />
@@ -170,5 +173,29 @@ export default function RangeDialog(p: { inline?: boolean; movie: string; table:
     <Dialog open onClose={p.onClose} kind="work" width={Math.max(760, Math.min(1100, window.innerWidth - 160))} title={<>เลือกช่วงเวลาที่จะแตกเฟรม<Help /></>}>
       <div className="grd-dlg">{body}</div>
     </Dialog>
+  );
+}
+
+/** โครงจางของหน้าเลือกช่วงตอนยังอ่านเวลาของทุกเฟรมไม่เสร็จ ใช้กล่องและคลาสเดียวกับหน้าจริง ข้อมูลมาแล้วหน้าไม่กระโดด
+    (BUGS ข้อ 184 "กำลังอ่านเฟรม มันแบบ โล่งมากกกกกก" เดิมขึ้นแค่บรรทัดกำลังอ่านบนหน้าว่าง) */
+export function RangeSkel() {
+  return (
+    <section className="grd-page" aria-label="เลือกช่วงเวลาที่จะแตกเฟรม" aria-busy="true" data-rangeskel>
+      <div className="grd-title">เลือกช่วงเวลาที่จะแตกเฟรม</div>
+      <div className="grd" data-rangedlg>
+        <div className="wtl-band grd-skelband"><span className="skel grd-skelimg" /></div>
+        <div className="grd-cap small grd-skelcap" style={{ minHeight: 19 }}><span className="skel" style={{ width: 260, height: 12 }} /></div>
+        <div className="grd-skeltl"><span className="skel" /><span className="skel" /></div>
+        <div className="grd-cap small grd-skelcap" style={{ minHeight: 32 }}><span className="skel" style={{ width: 320, height: 12 }} /></div>
+        <div className="grd-skeltl"><span className="skel" /><span className="skel" /></div>
+        <div className="grd-row">
+          {["เวลาเริ่ม", "เวลาจบ", "ความยาว"].map((t, i) => <div key={t} className={"grd-f" + (i === 2 ? " grd-len" : "")}><span>{t}</span><span className="skel" style={{ height: 36 }} /></div>)}
+        </div>
+        <div className="grd-foot">
+          <div className="small" style={{ flex: 1 }}>กำลังอ่านเวลาของทุกเฟรม…</div>
+          <span className="skel" style={{ width: 72, height: 38 }} /><span className="skel" style={{ width: 150, height: 38 }} />
+        </div>
+      </div>
+    </section>
   );
 }

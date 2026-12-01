@@ -267,6 +267,8 @@ export const IcWatch = ({ size = 18, stroke = "currentColor" }: P) =>
 export const IcFrames = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <><rect x="2.5" y="6" width="5.5" height="12" rx="1" /><rect x="9.25" y="6" width="5.5" height="12" rx="1" /><rect x="16" y="6" width="5.5" height="12" rx="1" /><path d="M2.5 3.5h19M2.5 20.5h19" strokeWidth={1.4} /></>);
 /** หัวใจของเฟรมที่ชอบ · fill เติมสีเมื่อกดแล้ว (BUGS ข้อ 170) */
+/** สีหัวใจที่กดแล้ว สีเดียวกับป้ายหัวใจบนชั้นวาง (BUGS ข้อ 188.1 "กดแล้วหัวใจสีชมพู") */
+export const LIKE_PINK = "#c2304f";
 export const IcLike = ({ size = 16, stroke = "currentColor", fill = false }: P & { fill?: boolean }) =>
   svg(size, 2, stroke, <path d="M12 20s-7.5-4.6-9.2-9.1C1.7 7.8 3.6 5 6.6 5c2.1 0 3.9 1.1 5.4 3 1.5-1.9 3.3-3 5.4-3 3 0 4.9 2.8 3.8 5.9C19.5 15.4 12 20 12 20z" fill={fill ? stroke : "none"} strokeLinejoin="round" />);
 /** โหมดเลือกช่วงบนเส้นเวลา วงเล็บเหลี่ยมสองข้าง (BUGS ข้อ 170) */

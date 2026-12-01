@@ -46,7 +46,7 @@ export function PlayerBar({ pg, onFull, full, onGrab }: { pg: WatchCtx; onFull: 
   return (
     <div className="wbar" data-wbar>
       <Timeline movie={w.movie} fr={fr} count={count} durMs={durMs} posMs={w.posMs} toFile={(ms) => fileSec(t, ms)} keys={t.keys}
-        ticks={ticks} chapters={chapters} snap={snap} range={r} rangeMode={w.rangeMode} onSeek={seekMs} onRange={setRange} label="ตำแหน่งในหนัง"
+        ticks={ticks} chapters={chapters} likes={pg.movieRec?.likes?.map((l) => l.n)} snap={snap} range={r} rangeMode={w.rangeMode} onSeek={seekMs} onRange={setRange} label="ตำแหน่งในหนัง"
         aspect={t.w && t.h ? t.w / t.h : undefined} />{/* สัดส่วนของหนัง กรอบภาพตัวอย่างกว้างเท่าภาพจริง เดิมใช้ 16:9 หนังจอกว้างโดนย่อมีขอบดำ (BUGS ข้อ 175.70) */}
       <div className="wrow">
         <div className="wgrp">

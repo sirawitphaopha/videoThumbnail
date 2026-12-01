@@ -7,7 +7,7 @@ import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { Keep, Seg } from "../../components/ui";
 import SaveFormat from "./SaveFormat";
-import { IbPencil, IbSave, IcCopy, IcCoverL, IcCoverM, IcCoverS, IcFolder, IcFrames, IcLike, IcPoster, IcWatch, IbEye, IbRange, IcClose } from "../../components/icons";
+import { IbPencil, IbSave, IcCopy, IcCoverL, IcCoverM, IcCoverS, IcFolder, IcFrames, IcLike, LIKE_PINK, IcPoster, IcWatch, IbEye, IbRange, IcClose } from "../../components/icons";
 import { setDiv, setGrab, setSize, type GrabSize, type GrabTab } from "../../lib/grabJob";
 import { pickFile } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
@@ -98,7 +98,7 @@ export function FrameMenu(p: { menu: "grabFrame" | "likes"; x: number; y: number
       ...(p.menu === "grabFrame" ? [{ id: "copy", label: "คัดลอกภาพ", icon: <IcCopy size={15} />, run: go(() => void acts.copy(n, p.withSub)) },
         { id: "cover", label: "ส่งไปเป็นปก", icon: <IcPoster size={15} />, why: acts.coverWhy(n), run: go(() => acts.cover(n)) }] : []),
       p.menu === "likes" ? { id: "unlike", label: "เลิกหัวใจ", icon: <IcLike size={15} />, why: liked ? acts.likeWhy : "เฟรมนี้ไม่ได้กดหัวใจ", run: go(() => acts.like([n], false)) }
-        : { id: "like", label: liked ? "เลิกหัวใจ" : "กดหัวใจ", icon: <IcLike size={15} fill={liked} />, why: acts.likeWhy, run: go(() => acts.toggleLike(n)) }],
+        : { id: "like", label: liked ? "เลิกหัวใจ" : "กดหัวใจ", icon: <IcLike size={15} fill={liked} stroke={liked ? LIKE_PINK : undefined} />, why: acts.likeWhy, run: go(() => acts.toggleLike(n)) }],
     [{ id: "watch", label: "ดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, run: go(() => acts.watch(n)) }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ", icon: <IcFolder size={15} />, run: go(() => void acts.reveal()) },
       { id: "rename", label: "เปลี่ยนชื่อหนัง", icon: <IbPencil size={15} />, why: acts.renameWhy, run: go(acts.rename) }],
   ];
@@ -111,7 +111,7 @@ export function MultiMenu(p: { x: number; y: number; ns: number[]; acts: GrabAct
   const groups: CtxItem[][] = [
     [{ id: "save", label: `บันทึกทุกภาพที่เลือก ${p.ns.length} ภาพ`, icon: <IbSave size={15} />, run: go(() => void p.acts.save(p.ns)) },
       { id: "copy", label: "คัดลอกภาพ", icon: <IcCopy size={15} />, why: "คัดลอกได้ทีละภาพ เลือกภาพเดียวแล้วคลิกขวาอีกครั้ง", run: () => {} }],
-    [{ id: "like", label: "กดหัวใจทุกภาพที่เลือก", icon: <IcLike size={15} fill />, why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, true)) },
+    [{ id: "like", label: "กดหัวใจทุกภาพที่เลือก", icon: <IcLike size={15} fill stroke={LIKE_PINK} />, why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, true)) },
       { id: "unlike", label: "เลิกหัวใจทุกภาพที่เลือก", icon: <IcLike size={15} />, why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, false)) }],
     [{ id: "clear", label: "เลิกเลือก", run: go(p.acts.clearSel) }],
   ];

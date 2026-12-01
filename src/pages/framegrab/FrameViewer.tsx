@@ -3,7 +3,7 @@
    เปิดซับได้ เลือกแทร็ก · ปุ่มบันทึกบอกชนิดไฟล์ คัดลอก ส่งไปเป็นปก หัวใจ อยู่แถบบน · คลิกขวาบนภาพได้เมนูเดียวกัน · Esc กลับตาราง */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Dropdown from "../../components/Dropdown";
-import { IbBack, IbFrameNext, IbFramePrev, IbSave, IcCopy, IcLike, IcPoster, IcClose } from "../../components/icons";
+import { IbBack, IbFrameNext, IbFramePrev, IbSave, IcCopy, IcLike, LIKE_PINK, IcPoster, IcClose } from "../../components/icons";
 import { thumbUrl } from "../../lib/api";
 import { useEscClose } from "../../lib/popup";
 import type { Framerate } from "../../lib/vidFrames";
@@ -52,7 +52,7 @@ export default function FrameViewer(p: ViewerProps) {
         <span className="gvsize small" data-gvsize>{p.full ? `ภาพเต็ม ${p.natW} × ${p.natH}` : "ภาพเล็ก กำลังโหลดภาพเต็ม"}</span>
         <span className="gvspace" />
         {p.subOpts.length > 0 && <Dropdown label="ซับ" value={p.subId ?? ""} options={opts} onChange={(v) => p.onSub(v || null)} />}
-        <button type="button" className={"btn btn-ghost btn-sm" + (p.liked ? " on" : "")} onClick={p.onLike} aria-pressed={p.liked} aria-disabled={!!p.likeWhy} title={p.likeWhy ?? (p.liked ? "เลิกหัวใจ (H)" : "กดหัวใจ (H)")} aria-label={p.liked ? "ชอบแล้ว" : "หัวใจ"} data-gvlike><IcLike size={15} fill={p.liked} /><span className="gvlbl">{p.liked ? "ชอบแล้ว" : "หัวใจ"}</span></button>
+        <button type="button" className={"btn btn-ghost btn-sm" + (p.liked ? " on" : "")} onClick={p.onLike} aria-pressed={p.liked} aria-disabled={!!p.likeWhy} title={p.likeWhy ?? (p.liked ? "เลิกหัวใจ (H)" : "กดหัวใจ (H)")} aria-label={p.liked ? "ชอบแล้ว" : "หัวใจ"} data-gvlike><IcLike size={15} fill={p.liked} stroke={p.liked ? LIKE_PINK : undefined} /><span className="gvlbl">{p.liked ? "ชอบแล้ว" : "หัวใจ"}</span></button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={p.onCopy} title="คัดลอกภาพเต็มลงคลิปบอร์ด (Ctrl+C)" aria-label="คัดลอก" data-gvcopy><IcCopy size={15} /><span className="gvlbl">คัดลอก</span></button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={p.onCover} title="ใช้เฟรมนี้เป็นปกของหนัง ไปหน้าใส่โปสเตอร์เพื่อครอปก่อน" aria-label="เป็นปก" data-gvcover><IcPoster size={15} /><span className="gvlbl">เป็นปก</span></button>
         <SaveFormat />

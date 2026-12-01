@@ -14,7 +14,7 @@ import FrameGrid from "./FrameGrid";
 import FrameViewer from "./FrameViewer";
 import LikesTab from "./LikesTab";
 import ScenesTab from "./ScenesTab";
-import RangeDialog from "./RangeDialog";
+import RangeDialog, { RangeSkel } from "./RangeDialog";
 import { FrameMenu, GrabTop, MultiMenu, NoRange } from "./GrabParts";
 import { aspectOf, checkSpace, extract, useGrab } from "./useGrab";
 import { useSettings } from "../../lib/settings";
@@ -100,13 +100,16 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
     <div className="gp" data-grab data-grabmovie={g.movie.split(/[\\/]/).pop()}>
       <GrabTop pg={pg} acts={acts} likes={likes} onAsk={openAsk} />
       <div className="gbody">
-        {g.load === "busy" && <div className="small gnote" data-gload>กำลังอ่านเวลาของทุกเฟรม…</div>}
+        {g.load === "busy" && !g.ask && !g.askNext && <div className="small gnote" data-gload>กำลังอ่านเวลาของทุกเฟรม…</div>}
         {g.load === "err" && <div className="small gnote bad" data-gerr>อ่านเวลาของเฟรมไม่ได้ {g.err}</div>}
         {g.thumbErr && <div className="small gnote bad" data-gthumberr>แตกเฟรมไม่สำเร็จ {g.thumbErr}</div>}
         {noSpace && <div className="small gnote bad gspace-note" data-gspace><span>{noSpace}</span><button type="button" className="btn btn-ghost btn-sm" onClick={p.onSettings} data-gspace-move>ย้ายโฟลเดอร์แคช</button></div>}
         {/* เลือกช่วงขึ้นแทนเนื้อหาของแท็บ เต็มพื้นที่ (BUGS ข้อ 179) */}
-        {g.ask && g.table && fr && <RangeDialog inline movie={g.movie} table={g.table} fr={fr} init={g.ask.range} cut={g.ask.cut} full={g.ask.full} blockWhy={noSpace} onGo={(r) => void extract(r)} onClose={() => setGrab({ ask: null })} />}
-        {!g.ask && g.tab === "grid" && fr && (g.range ? <FrameGrid range={g.range} div={g.div} size={g.size} thumbs={g.thumbs} aspect={aspect} fr={fr} sel={g.sel} liked={acts.likedSet} saved={acts.savedSet} busy={g.thumbBusy}
+        {/* ยังอ่านเวลาเฟรมไม่เสร็จ ขึ้นโครงจางรูปเดียวกับหน้าเลือกช่วง ไม่ปล่อยหน้าโล่ง (BUGS ข้อ 184) */}
+        {(g.ask || g.askNext) && !g.table && g.load === "busy" && <RangeSkel />}
+        {g.ask && g.table && fr && <RangeDialog inline onCover={(img) => { setGrab({ ask: null }); p.onCover(g.movie!, img); }} movie={g.movie} table={g.table} fr={fr} init={g.ask.range} cut={g.ask.cut} full={g.ask.full} blockWhy={noSpace} onGo={(r) => void extract(r)} onClose={() => setGrab({ ask: null })} />}
+        {/* แผงยังไม่ได้เลือกช่วงขึ้นตั้งแต่ตอนเริ่มอ่านเวลาเฟรม ปุ่มเลือกช่วงจางพร้อมบอกว่ากำลังอ่าน (BUGS ข้อ 184) */}
+        {!g.ask && !(g.askNext && g.load === "busy") && g.tab === "grid" && (g.range && fr ? <FrameGrid range={g.range} div={g.div} size={g.size} thumbs={g.thumbs} aspect={aspect} fr={fr} sel={g.sel} liked={acts.likedSet} saved={acts.savedSet} busy={g.thumbBusy}
             onOpen={(n) => view(n)} onMenu={(e, n) => setMenu({ kind: g.sel.length > 1 && g.sel.includes(n) ? "grabMulti" : "grabFrame", x: e.clientX, y: e.clientY, n })} />
           : <NoRange ready={!!g.table} onAsk={openAsk} onWatch={acts.watchHere} />)}
         {!g.ask && g.tab === "likes" && <LikesTab key={g.movie} movie={g.movie} rec={rec} table={g.table} saved={acts.saved} aspect={aspect}

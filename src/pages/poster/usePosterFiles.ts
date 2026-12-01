@@ -48,7 +48,12 @@ export function usePosterFiles(c: Po0) {
   }, []);
 
   // ---------- รูป ----------
+  const opening = useRef<string | null>(null);
   const loadPoster = useCallback(async (path: string) => {
+    // รูปเดียวกันกำลังเปิดอยู่ ไม่เปิดซ้อน ฝั่ง Rust ลบภาพตัวอย่างของรอบก่อนทุกครั้งที่เปิดรูป รอบที่เสร็จทีหลังลบภาพที่หน้าต่างครอปแสดงอยู่ ภาพเสียแต่ขนาดยังขึ้น
+    // (BUGS ข้อ 187 "กดมาเป็นปกเเล้วภาพไม่ขึ้นอ่ะ" โหมดพัฒนาเรียกโค้ดตอนเปิดหน้าสองรอบ รูปที่ส่งมาจากหน้าเฟรมจึงถูกเปิดซ้อน)
+    if (opening.current === path) return;
+    opening.current = path;
     const seq = ++imgSeq.current;
     setPosterErr(null);
     if (getPosterJob().run.state !== "working") setRun({ state: "idle" });
@@ -70,8 +75,10 @@ export function usePosterFiles(c: Po0) {
       setPosterErr(String(e));
     } finally {
       if (seq === imgSeq.current) setLoading(null);
+      if (opening.current === path) opening.current = null;
     }
   }, []);
+
 
   /** ยกเลิกหน้าครอปของรูปที่ยังไม่กดใช้ · มีรูปเดิมให้คืนก็คืน ไม่มีล้างรูป */
   const cancelCrop = async () => {
@@ -109,8 +116,12 @@ export function usePosterFiles(c: Po0) {
   };
 
   // มาจากปุ่มเปลี่ยนโปสเตอร์บนชั้นวาง · ไฟล์หนังใส่ให้แล้ว
+  const took = useRef<unknown>(null);
   useEffect(() => {
     if (!p.initialPath) return;
+    // คำขอเดียวกันรับครั้งเดียว โหมดพัฒนาเรียกโค้ดตอนเปิดหน้าสองรอบ (BUGS ข้อ 187)
+    if (took.current === p.initialImage && p.initialImage) return;
+    took.current = p.initialImage ?? null;
     if (getPosterJob().run.state === "working") {
       toast({ kind: "warn", ms: 6000, key: "poster-busy", title: "กำลังใส่โปสเตอร์อีกเรื่องอยู่", detail: "รอให้เสร็จก่อน แล้วค่อยกดใหม่" });
       p.onConsumed();
