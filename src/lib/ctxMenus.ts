@@ -52,6 +52,9 @@ export const MENUS: MenuDef[] = [
   { id: "grabMulti", title: "หลายภาพในหน้าเฟรม", where: "เลือกหลายภาพในตารางแล้วคลิกขวา", items: [
     { id: "save", label: "บันทึกทุกภาพที่เลือก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "like", label: "กดหัวใจทุกภาพที่เลือก" }, { id: "unlike", label: "เลิกหัวใจทุกภาพที่เลือก" }, { id: "clear", label: "เลิกเลือก" },
   ] },
+  { id: "detailFrames", title: "การ์ดเฟรมที่ชอบในแผงรายละเอียด", where: "คลิกขวาที่ภาพในการ์ดเฟรมที่ชอบของแผงรายละเอียดบนชั้นวาง", items: [
+    { id: "open", label: "ดูภาพเต็มจอ" }, { id: "grab", label: "แตกเฟรมรอบภาพนี้" },
+  ] },
   { id: "likes", title: "แท็บเฟรมของเรื่อง", where: "คลิกขวาที่ภาพในแท็บเฟรมที่ชอบของหน้าเฟรม", items: [
     { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "unlike", label: "เลิกหัวใจ" }, { id: "watch", label: "ดูหนังตรงเฟรมนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
   ] },

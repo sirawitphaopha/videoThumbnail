@@ -24,7 +24,7 @@ const ssOf = (t: VidTable | null, it: LikeItem) => t ? Math.max(0, (t.times[it.n
 let likeRun = 0;
 
 export default function LikesTab(p: { movie: string; rec: Movie | null; table: VidTable | null; saved: SavedOut[]; aspect: number; compact?: boolean;
-  onOpen: (it: LikeItem) => void; onMenu: (e: React.MouseEvent, it: LikeItem) => void; onSaveAll: (items: LikeItem[]) => void }) {
+  onOpen: (it: LikeItem, imgs: Record<number, string>, rect: DOMRect) => void; onMenu: (e: React.MouseEvent, it: LikeItem, imgs: Record<number, string>) => void; onSaveAll: (items: LikeItem[]) => void }) {
   const items = useMemo(() => likeItems(p.rec, p.saved), [p.rec?.likes, p.saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const likes = items.filter((x) => x.liked);
   // ที่ว่างของโฟลเดอร์แคชไม่พอถอดภาพเต็มทุกหัวใจ ใช้ภาพเล็กแทน (BUGS ข้อ 170.5 ③)
@@ -74,12 +74,12 @@ export default function LikesTab(p: { movie: string; rec: Movie | null; table: V
   return (
     <div className={"glikes" + (p.compact ? " compact" : "")} data-glikes>
       <div className="glikes-head">
-        <span className="small" data-glikes-sum title={p.compact ? "กดภาพเพื่อไปหน้าเฟรม บันทึกได้จากที่นั่น" : undefined}>หัวใจ {likes.length.toLocaleString("en-US")} เฟรม บันทึกแล้ว {items.filter((x) => x.saved?.exists).length.toLocaleString("en-US")} ภาพ{full ? "" : likes.length > FULL_LIKES ? ` ภาพย่อเป็นภาพเล็กเพราะหัวใจเกิน ${FULL_LIKES} ภาพ` : " ภาพย่อเป็นภาพเล็กเพราะที่ว่างของโฟลเดอร์แคชไม่พอ"}</span>
+        <span className="small" data-glikes-sum title={p.compact ? "กดภาพเพื่อดูเต็มจอ คลิกขวาเพื่อแตกเฟรมรอบภาพนั้น" : undefined}>หัวใจ {likes.length.toLocaleString("en-US")} เฟรม บันทึกแล้ว {items.filter((x) => x.saved?.exists).length.toLocaleString("en-US")} ภาพ{full ? "" : likes.length > FULL_LIKES ? ` ภาพย่อเป็นภาพเล็กเพราะหัวใจเกิน ${FULL_LIKES} ภาพ` : " ภาพย่อเป็นภาพเล็กเพราะที่ว่างของโฟลเดอร์แคชไม่พอ"}</span>
         {!p.compact && <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onSaveAll(unsaved)} aria-disabled={!unsaved.length} title={unsaved.length ? `บันทึกเฟรมที่กดหัวใจแต่ยังไม่บันทึก ${unsaved.length} ภาพ` : "เฟรมที่กดหัวใจบันทึกครบแล้ว"} data-glikes-saveall><IbSave size={15} />บันทึกทั้งหมด</button>}
       </div>
       <div className="ggrid glikes-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${p.compact ? 120 : 210}px, 1fr))` }}>
         {items.map((it) => (
-          <button key={it.n} type="button" className="gcell" onClick={() => p.onOpen(it)} onContextMenu={(e) => { e.preventDefault(); p.onMenu(e, it); }} data-glike={it.n}>
+          <button key={it.n} type="button" className="gcell" onClick={(e) => p.onOpen(it, img, e.currentTarget.querySelector("img")?.getBoundingClientRect() ?? e.currentTarget.getBoundingClientRect())} onContextMenu={(e) => { e.preventDefault(); p.onMenu(e, it, img); }} data-glike={it.n}>
             <span className="gimg" style={{ aspectRatio: String(p.aspect) }}>{img[it.n] ? <img src={img[it.n]} alt="" draggable={false} /> : <span className="gwait" />}</span>
             <span className="gcap"><b>{it.ms >= 0 ? clock(it.ms) : `เฟรม ${it.n.toLocaleString("en-US")}`}</b><span>{it.ms >= 0 ? `เฟรม ${it.n.toLocaleString("en-US")}` : ""}</span></span>
             {it.liked && <span className="gmark like" title="กดหัวใจไว้" data-gliked><IcLike size={13} fill stroke="#fff" /></span>}

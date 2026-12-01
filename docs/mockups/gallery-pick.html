@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เลือกแบบ หน้าคลังภาพ</title>
+<!--
+  มอคอัปให้พี่กันเลือกแบบ BUGS ข้อ 191 เมนูซ้ายใหม่ คลังภาพ รวมภาพที่บันทึกกับภาพที่กดหัวใจจากทุกเรื่อง (1 ธ.ค. 2569 พี่กันตอบ "ได้" กับข้อเสนอ และ "ได้" กับทำมอคอัปให้เลือกก่อน)
+  ทุกกรอบเป็นหน้าจอจริงของโปรแกรม (src/main.tsx) ผ่าน theme-live-app.html แถบชื่อ เมนูซ้าย ไอคอน เลขรุ่น เป็นของจริง
+  หน้าคลังภาพยังไม่มีในโปรแกรม สคริปต์ท้ายไฟล์เปิดหน้าเฟรมแล้วแทนเนื้อหาด้วยหน้าคลังภาพที่ใช้คลาสจริงของโปรแกรม (การ์ดเฟรม .gcell ปุ่มแถว .seg ปุ่ม .btn ช่องค้นหา .search)
+  และเพิ่มปุ่มคลังภาพในเมนูซ้ายต่อจากเฟรม ไอคอนคลังภาพวาดใหม่ (ภาพซ้อนสองใบ) · ภาพเฟรมเป็นภาพตัวอย่างสีตามเรื่อง ชื่อเรื่องกับปกมาจากชั้นวางตัวอย่าง
+  กรอบเท่าหน้าต่างตอนยังไม่กดขยาย 1280 × 800 (width height ใน src-tauri/tauri.conf.json) ไม่ย่อ
+  เปิดด้วยเซิร์ฟเวอร์ทดสอบ npm run dev แล้วเข้า http://127.0.0.1:1420/docs/mockups/gallery-pick.html
+-->
+<style>
+  :root { --font: Sarabun, "Noto Sans Thai", Tahoma, sans-serif; --ink: #3a252c; --ink2: #7a5a66; --line: #ecd3dc; --acc: #a8456b; }
+  body { margin: 0; background: #fbf5f7; color: var(--ink); font-family: var(--font); }
+  .page { padding: 24px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { color: var(--ink2); margin: 0 0 22px; font-size: 15px; max-width: 1280px; }
+  .opt { margin: 26px 0 44px; }
+  .opt h3 { font-size: 18px; margin: 0 0 4px; }
+  .opt > p { margin: 0 0 12px; color: var(--ink2); font-size: 15px; max-width: 1280px; }
+  .frame { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 22px rgba(60, 25, 40, .12); background: #fff; display: block; width: 1280px; height: 800px; }
+  .state { font-size: 13px; color: #b0303f; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>เลือกแบบ หน้าคลังภาพ</h1>
+  <p class="lead">หน้าใหม่ในเมนูซ้ายต่อจากเฟรม รวมภาพที่บันทึกไว้กับภาพที่กดหัวใจจากทุกเรื่องไว้ที่เดียว ทุกแบบกรองได้ว่าดูทั้งหมด เฉพาะหัวใจ หรือเฉพาะที่บันทึกแล้ว ค้นชื่อเรื่องได้ กดภาพแล้วเปิดเต็มจอ คลิกขวาแล้วบันทึก คัดลอก ส่งไปเป็นปก หรือไปดูหนังตรงเฟรมนั้น ทุกกรอบเป็นหน้าจอจริงของโปรแกรมขนาดหน้าต่างตอนยังไม่กดขยาย 1280 × 800 กรอบแรกคือหน้าตาตอนนี้ซึ่งดูภาพได้ทีละเรื่องในแผงรายละเอียดของชั้นวาง ภาพเฟรมในกรอบเป็นภาพตัวอย่างสีตามเรื่อง</p>
+  <div id="opts"></div>
+</div>
+
+<script>
+const OPTS = [
+  { mode: "now", name: "ตอนนี้ ดูได้ทีละเรื่องในแผงรายละเอียดของชั้นวาง", desc: "ภาพที่กดหัวใจหรือบันทึกไว้อยู่ในการ์ดเฟรมที่ชอบของแผงรายละเอียด ต้องเลือกเรื่องบนชั้นวางทีละเรื่อง ยังไม่มีหน้าที่รวมภาพจากทุกเรื่อง" },
+  { mode: "stack", name: "แบบ 1 เรียงทีละเรื่องลงมา", desc: "หัวหน้ามีปุ่มกรองกับช่องค้นหา ใต้นั้นเป็นกลุ่มของแต่ละเรื่อง หัวกลุ่มมีปกเล็ก ชื่อเรื่อง จำนวนหัวใจกับภาพที่บันทึก และปุ่มไปหน้าเฟรม ภาพของเรื่องนั้นเรียงเป็นตารางใต้หัวกลุ่ม ข้อดีคือเลื่อนดูทุกเรื่องได้ต่อกัน ข้อเสียคือเรื่องที่มีภาพเยอะดันเรื่องอื่นลงไปไกล" },
+  { mode: "side", name: "แบบ 2 รายชื่อเรื่องด้านซ้าย ภาพด้านขวา", desc: "คอลัมน์ซ้ายเป็นรายชื่อเรื่องที่มีภาพ พร้อมปกเล็กและจำนวน กดเรื่องไหนภาพของเรื่องนั้นขึ้นด้านขวา ข้อแรกของรายชื่อคือทุกเรื่อง ข้อดีคือเห็นรายชื่อเรื่องทั้งหมดตลอด สลับเรื่องเร็ว ข้อเสียคือที่ของภาพแคบลงตามความกว้างคอลัมน์ซ้าย" },
+  { mode: "date", name: "แบบ 3 รวมทุกภาพเรียงตามวันที่เก็บ", desc: "ไม่แยกเรื่อง ภาพล่าสุดอยู่บนสุด แบ่งหัวข้อตามวันที่ใต้ภาพบอกชื่อเรื่องกับเวลาในหนัง ข้อดีคือหาภาพที่เพิ่งเก็บได้เร็วเหมือนแกลเลอรีของมือถือ ข้อเสียคืออยากดูภาพของเรื่องเดียวต้องพิมพ์ค้นชื่อเรื่อง" },
+];
+
+const host = document.getElementById("opts");
+for (const o of OPTS) {
+  const box = document.createElement("div");
+  box.className = "opt";
+  box.innerHTML = `<h3></h3><p></p><iframe class="frame" title=""></iframe><div class="state" data-state></div>`;
+  box.querySelector("h3").textContent = o.name;
+  box.querySelector("p").textContent = o.desc;
+  const f = box.querySelector("iframe");
+  f.title = o.name; f.dataset.v = o.mode;
+  host.appendChild(box);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 10000) { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) { /* ยังโหลด */ } await sleep(120); } return null; }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// เส้นไอคอนยกจาก src/components/icons.tsx · ไอคอนคลังภาพวาดใหม่
+const svg = (size, w, body, extra = "") => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${body}</svg>`;
+const IC = {
+  gallery: (s = 18) => svg(s, 2, `<rect x="2.5" y="6.5" width="15" height="12" rx="1.5"/><path d="M6.5 3.5h13a2 2 0 0 1 2 2v10"/><path d="M5.5 16l3.5-3.5 2.5 2.5 2-2 2.5 2.5"/><circle cx="7.5" cy="10" r="1.2"/>`),
+  like: (s = 13, c = "#fff") => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.2-9.1C1.7 7.8 3.6 5 6.6 5c2.1 0 3.9 1.1 5.4 3 1.5-1.9 3.3-3 5.4-3 3 0 4.9 2.8 3.8 5.9C19.5 15.4 12 20 12 20z" fill="${c}" stroke-linejoin="round"/></svg>`,
+  tick: (s = 12) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  search: (s = 16) => svg(s, 2.5, `<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>`),
+  frames: (s = 15) => svg(s, 2, `<rect x="2.5" y="6" width="5.5" height="12" rx="1"/><rect x="9.25" y="6" width="5.5" height="12" rx="1"/><rect x="16" y="6" width="5.5" height="12" rx="1"/><path d="M2.5 3.5h19M2.5 20.5h19" stroke-width="1.4"/>`),
+  down: (s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#b07a90" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`,
+};
+
+// ภาพตัวอย่างของเฟรม สีตามเรื่อง เข้มอ่อนตามเฟรม
+const HUES = [205, 160, 25, 280, 340, 45, 190];
+const frameImg = (mi, k) => {
+  const h = HUES[mi % HUES.length], l1 = 22 + (k * 7) % 18, l2 = 48 + (k * 11) % 20;
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},45%,${l1}%)"/><stop offset="1" stop-color="hsl(${(h + 30) % 360},55%,${l2}%)"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="${80 + (k * 53) % 180}" cy="${60 + (k * 31) % 70}" r="${18 + (k * 7) % 22}" fill="hsla(${(h + 180) % 360},60%,70%,.55)"/></svg>`);
+};
+const clockOf = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = (s % 60).toFixed(3).padStart(6, "0"); return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${x}`; };
+
+// ข้อมูลตัวอย่าง ห้าเรื่องจากชั้นวาง ภาพละเรื่อง 3 ถึง 9 ภาพ
+const COUNTS = [9, 5, 7, 3, 4];
+const DATES = ["วันนี้", "เมื่อวาน", "28 พ.ย. 2569", "25 พ.ย. 2569"];
+function galleryData(movies) {
+  return movies.slice(0, COUNTS.length).map((m, mi) => ({
+    m, mi,
+    frames: Array.from({ length: COUNTS[mi] }, (_, k) => {
+      const sec = 300 + mi * 911 + k * 137.417;
+      return { k, sec, n: Math.round(sec * 23.976), liked: (k + mi) % 3 !== 2, saved: (k + mi) % 2 === 0, day: DATES[(mi + Math.floor(k / 3)) % DATES.length], img: frameImg(mi, k) };
+    }),
+  }));
+}
+const cell = (g, f, withName) => `<button type="button" class="gcell" data-gal-cell>
+  <span class="gimg" style="aspect-ratio:16/9;border-radius:0"><img src="${f.img}" alt="" draggable="false"></span>
+  <span class="gcap">${withName ? `<b class="galname">${esc(g.m.name.replace(/\s*\(\d{4}\)$/, ""))}</b><span>${clockOf(f.sec).replace(/\.\d+$/, "")}</span>` : `<b>${clockOf(f.sec)}</b><span>เฟรม ${f.n.toLocaleString("en-US")}</span>`}</span>
+  ${f.liked ? `<span class="gmark like" title="กดหัวใจไว้">${IC.like()}</span>` : ""}
+  ${f.saved ? `<span class="gmark saved" title="บันทึกแล้ว">${IC.tick()}</span>` : ""}
+</button>`;
+const counts = (fs) => `หัวใจ ${fs.filter((f) => f.liked).length} บันทึกแล้ว ${fs.filter((f) => f.saved).length}`;
+const head = (all) => `<div class="galhead">
+  <div class="galttl">คลังภาพ<span class="small">${all.length} เรื่อง ${all.reduce((a, g) => a + g.frames.length, 0)} ภาพ</span></div>
+  <div class="seg" role="group" aria-label="กรองภาพ"><button type="button" class="on">ทั้งหมด</button><button type="button">หัวใจ</button><button type="button">บันทึกแล้ว</button></div>
+  <div class="search galsearch" style="width:220px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a0768a" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex:none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><div class="sb-field"><div class="sb-draw" aria-hidden="true"><span class="ph">ค้นชื่อเรื่อง</span></div><input aria-label="ค้นชื่อเรื่อง" spellcheck="false"></div></div>
+  <button type="button" class="dd galsort"><span>ล่าสุดก่อน</span>${IC.down()}</button>
+</div>`;
+const poster = (g, w) => g.m.thumb ? `<img class="galposter" src="${g.m.thumb}" alt="" style="width:${w}px">` : `<span class="galposter galnopost" style="width:${w}px"></span>`;
+
+function build(mode, all) {
+  if (mode === "stack") return `<div class="galpage">${head(all)}<div class="galscroll">${all.map((g) => `<section class="galgroup">
+    <div class="galgh">${poster(g, 30)}<b>${esc(g.m.name)}</b><span class="small">${counts(g.frames)}</span><span style="flex:1"></span><button type="button" class="btn btn-ghost btn-sm">${IC.frames()}ไปหน้าเฟรม</button></div>
+    <div class="galgrid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">${g.frames.map((f) => cell(g, f, false)).join("")}</div></section>`).join("")}</div></div>`;
+  if (mode === "side") {
+    const sel = all[0];
+    const total = all.reduce((a, g) => a + g.frames.length, 0);
+    return `<div class="galpage galside">
+      <aside class="gallist">
+        <button type="button" class="galitem"><span class="galposter galall" style="width:30px">${IC.gallery(16)}</span><span class="galit"><b>ทุกเรื่อง</b><span class="small">${total} ภาพ</span></span></button>
+        ${all.map((g, i) => `<button type="button" class="galitem${i === 0 ? " on" : ""}">${poster(g, 30)}<span class="galit"><b>${esc(g.m.name)}</b><span class="small">${counts(g.frames)}</span></span></button>`).join("")}
+      </aside>
+      <div class="galright">${head(all).replace('class="galttl">คลังภาพ', `class="galttl"><span>${esc(sel.m.name)}</span>`).replace(/<span class="small">\d+ เรื่อง \d+ ภาพ<\/span>/, `<span class="small">${counts(sel.frames)}</span>`)}
+        <div class="galscroll"><div class="galgrid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">${sel.frames.map((f) => cell(sel, f, false)).join("")}</div></div></div>
+    </div>`;
+  }
+  // date
+  const flat = all.flatMap((g) => g.frames.map((f) => ({ g, f })));
+  return `<div class="galpage">${head(all)}<div class="galscroll">${DATES.map((d) => {
+    const xs = flat.filter((x) => x.f.day === d);
+    return xs.length ? `<section class="galgroup"><div class="galgh"><b>${d}</b><span class="small">${xs.length} ภาพ</span></div>
+      <div class="galgrid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">${xs.map((x) => cell(x.g, x.f, true)).join("")}</div></section>` : "";
+  }).join("")}</div></div>`;
+}
+
+// สไตล์เฉพาะมอคอัป ใช้ตัวแปรสีของโปรแกรม จะย้ายไปไฟล์สไตล์ของหน้าเมื่อทำจริง
+const CSS = `
+.galpage { display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; padding:14px 18px 0; box-sizing:border-box; }
+.galhead { display:flex; align-items:center; gap:10px; flex:none; }
+.galttl { font-size:16px; font-weight:600; color:var(--txt); display:flex; align-items:baseline; gap:10px; min-width:0; flex:1; white-space:nowrap; overflow:hidden; }
+.galttl .small { font-weight:400; color:var(--txt3); }
+.galsearch { width:220px; flex:none; }
+.galsort { flex:none; min-width:130px; }
+.galscroll { flex:1; min-height:0; overflow:auto; padding-bottom:16px; }
+.galgroup + .galgroup { margin-top:18px; }
+.galgh { display:flex; align-items:center; gap:10px; margin:0 2px 8px; font-size:14px; color:var(--txt); }
+.galgh .small { color:var(--txt3); }
+.galgrid { display:grid; gap:8px; }
+.galgrid .gcell { position:relative; }
+.galposter { display:block; aspect-ratio:2/3; object-fit:cover; flex:none; border-radius:0; }
+.galnopost { background:repeating-linear-gradient(135deg,#f3dce4 0 6px,#faf0f3 6px 12px); }
+.galall { display:flex; align-items:center; justify-content:center; background:var(--accent-soft); color:var(--accent); }
+.galname { overflow:hidden; text-overflow:clip; white-space:nowrap; min-width:0; }
+.galname.ovf, .galit b.ovf { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); }
+.galside { flex-direction:row; gap:0; padding:0; }
+.gallist { width:260px; flex:none; border-right:1px solid var(--line); overflow:auto; padding:10px 8px; display:flex; flex-direction:column; gap:2px; }
+.galitem { display:flex; align-items:center; gap:10px; padding:6px 8px; border:0; border-radius:9px; background:transparent; font:inherit; text-align:left; cursor:pointer; color:var(--txt); }
+.galitem:hover { background:var(--accent-soft); }
+.galitem.on { background:var(--accent-soft); box-shadow:inset 3px 0 0 var(--accent); }
+.galit { display:flex; flex-direction:column; min-width:0; flex:1; }
+.galit .small, .galttl .small, .galgh .small { white-space:nowrap; text-align:left; }
+.galit b { font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; }
+.galit .small { color:var(--txt3); }
+.galside .galttl { flex-direction:column; align-items:flex-start; gap:0; line-height:1.35; }
+.galside .galttl > :first-child { max-width:100%; overflow:hidden; }
+.galright { flex:1; min-width:0; display:flex; flex-direction:column; gap:12px; padding:14px 18px 0; }
+.gmark.like { left:8px; background:color-mix(in srgb, crimson 85%, white); }
+.gmark.saved { right:8px; left:auto; background:color-mix(in srgb, seagreen 85%, white); }
+`;
+
+async function drive(f) {
+  const mode = f.dataset.v;
+  const state = f.parentElement.querySelector("[data-state]");
+  if (!f.contentWindow || !String(f.contentWindow.location.href).includes("theme-live-app")) return;
+  try {
+    await until(() => f.contentDocument.querySelector("[data-navbar] .nav"));
+    const lib = await f.contentWindow.__TAURI_INTERNALS__.invoke("get_library");
+    const movies = lib.movies.filter((m) => !m.missing);
+    const navBtn = (t) => [...f.contentDocument.querySelectorAll("[data-navbar] .nav")].find((b) => b.querySelector(".navtxt")?.textContent.trim() === t);
+    await sleep(500);
+    [...f.contentDocument.querySelectorAll(".btn")].find((b) => b.innerText.trim() === "ไว้ทีหลัง")?.click();
+    if (mode === "now") {
+      // เรื่องแรกมีหัวใจ 4 ภาพ เปิดแผงรายละเอียดแล้วเลื่อนไปการ์ดเฟรมที่ชอบ
+      const m0 = movies[0];
+      f.contentWindow.__emit("movie-updated", { ...m0, likes: [0, 1, 2, 3].map((k) => ({ n: 7200 + k * 3300, ms: (7200 + k * 3300) * 41.708, at: 0 })) });
+      await sleep(300);
+      (await until(() => f.contentDocument.querySelector(".book")))?.click();
+      const card = await until(() => f.contentDocument.querySelector("[data-detail-frames]"));
+      await sleep(1200);
+      card?.scrollIntoView({ block: "center" });
+      state.textContent = "";
+      return;
+    }
+    navBtn("เฟรม")?.click();
+    const slot = await until(() => f.contentDocument.querySelector("[data-grab]")?.parentElement);
+    // ปุ่มคลังภาพในเมนูซ้ายต่อจากเฟรม
+    const fr = navBtn("เฟรม");
+    const nb = fr.cloneNode(true);
+    nb.setAttribute("aria-label", "คลังภาพ");
+    nb.querySelector("svg").outerHTML = IC.gallery();
+    nb.querySelector(".navtxt").textContent = "คลังภาพ";
+    nb.querySelector(".naven").textContent = "Gallery";
+    fr.classList.remove("on"); fr.removeAttribute("aria-current");
+    fr.after(nb);
+    const ttl = f.contentDocument.querySelector("[data-ttl-slot]"); if (ttl) ttl.innerHTML = "";
+    const st = f.contentDocument.createElement("style"); st.textContent = CSS; f.contentDocument.head.appendChild(st);
+    // แทนเนื้อหาหน้าเฟรม ซ่อนของเดิมไว้ ไม่ลบ ให้ React ยังถือ DOM ของตัวเอง
+    for (const c of slot.children) c.style.display = "none";
+    const box = f.contentDocument.createElement("div"); box.style.height = "100%"; box.dataset.galleryMock = mode;
+    box.innerHTML = build(mode, galleryData(movies));
+    slot.appendChild(box);
+    await sleep(150);
+    for (const el of box.querySelectorAll(".galname, .galit b")) el.classList.toggle("ovf", el.scrollWidth > el.clientWidth + 1);
+    state.textContent = "";
+  } catch (e) { state.textContent = "จัดหน้าไม่สำเร็จ " + e.message; }
+}
+
+const io = new IntersectionObserver((ents) => {
+  for (const e of ents) {
+    const f = e.target;
+    if (e.isIntersecting && !f.dataset.on) { f.dataset.on = "1"; f.src = "theme-live-app.html"; }
+    else if (!e.isIntersecting && f.dataset.on) { delete f.dataset.on; f.src = "about:blank"; }
+  }
+}, { rootMargin: "900px 0px" });
+document.querySelectorAll("iframe[data-v]").forEach((f) => { f.addEventListener("load", () => drive(f)); io.observe(f); });
+</script>
+</body>
+</html>
