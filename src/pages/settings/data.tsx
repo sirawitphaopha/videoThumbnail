@@ -41,6 +41,8 @@ export const THANKS: { title: string; note: string; rows: { name: string; ver?: 
     { icon: <IcExtract />, name: "gMKVExtractGUI", ver: "2.15.0", what: "วิธีแยกไฟล์ในหน้าเสียงและซับ\nทั้งแท็ก chapter แบบ OGM CUE sheet และเวลาของเฟรม\nดีเลย์ในชื่อไฟล์ และรูปแบบชื่อไฟล์ที่ตั้งเอง", tag: "ไอเดีย, Unlicense", url: "github.com/Gpower2/gMKVExtractGUI" },
     { icon: <IcMix />, name: "Audacity", ver: "4.0.2", what: "รูปคลื่นแบบ Audacity ในกราฟเสียง", tag: "ไอเดีย", url: "audacityteam.org" },
     { icon: <IcPoster />, name: "Kodi", ver: "21.3", what: "ชื่อไฟล์รูปลงท้าย -poster กับ -landscape ในหน้าจับคู่ปก", tag: "ไอเดีย", url: "kodi.tv" },
+    // BUGS ข้อ 175.71 กับ 177.5 · วิธีถอดภาพเล็กของทั้งเรื่องล่วงหน้า (trickplay) ไม่ได้ใช้โค้ด · README รายการขอบคุณแถวเดียวกัน
+    { icon: <IcFrames />, name: "Jellyfin", ver: "10.10", what: "ภาพเล็กตอนชี้เส้นเวลาในหน้าดูหนัง\nที่ถอดทั้งเรื่องล่วงหน้าครั้งเดียว", tag: "ไอเดีย", url: "jellyfin.org" },
     { icon: <IcSettings />, name: "Claude Desktop", ver: "4.23118.0", what: "รูปแบบเมนูหัวข้อของหน้าตั้งค่า", tag: "ไอเดีย", url: "claude.ai" },
   ] },
   { title: "เครื่องมือที่แนบมาทำงานจริง", note: "ใช้ตามสัญญาอนุญาตของแต่ละตัว ข้อความเต็มอยู่ในโฟลเดอร์ tools\\licenses", rows: [

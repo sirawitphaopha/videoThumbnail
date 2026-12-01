@@ -23,11 +23,20 @@ import { watchStartView } from "./WatchStart";
 import { useWatch } from "./useWatch";
 import { scenesOf, sceneStep } from "../../lib/sceneJob";
 import "../../styles/watch.css";
+import { useChapters } from "./useChapters";
+import { useSpeed } from "./speed";
+import { firstMs } from "../../lib/watchJob";
+import MiPop from "./MiPop";
 
 /** อัตราส่วนภาพที่แสดง จาก DAR ของไฟล์ ไม่มีใช้กว้างหารสูง */
-const aspectOf = (dar: string, w: number, h: number) => { const m = /^(\d+):(\d+)$/.exec(dar); const v = m ? Number(m[1]) / Number(m[2]) : 0; return v > 0.2 && v < 5 ? v : w / Math.max(1, h) || 16 / 9; };
+/** ของที่กางค้างอยู่ เมนูคลิกขวา ดรอปดาวน์ กล่อง ⓘ · มีอยู่ตอนกดเมาส์ลงบนภาพหนัง คลิกนั้นไม่หยุดหนัง (BUGS ข้อ 177.7) */
+const POPS = ".mm, .menu, [role=menu], [role=listbox], .infotip";
+const aspectOf =(dar: string, w: number, h: number) => { const m = /^(\d+):(\d+)$/.exec(dar); const v = m ? Number(m[1]) / Number(m[2]) : 0; return v > 0.2 && v < 5 ? v : w / Math.max(1, h) || 16 / 9; };
 
-export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) {
+/** เปิดหนังเรื่องนี้ในหน้าอื่นของโปรแกรม (BUGS ข้อ 177.8) · onInfo ส่งเลขเรื่องบนชั้นวางมาด้วยถ้ามี */
+export type WatchGo = { onAv: (path: string) => void; onSubPage: (path: string) => void; onInfo: (path: string, id: string | null) => void };
+
+export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void; go: WatchGo }) {
   const active = usePageActive(), activeRef = usePageActiveRef();
   const pg = useWatch(active);
   const { w, fr, frame, durMs } = pg;
@@ -54,7 +63,13 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
   /** n เฟรมที่เห็นตอนคลิกขวา งานในเมนูใช้เฟรมนี้ ไม่ใช่เฟรมที่หนังเล่นไปถึง (ผู้ช่วยตรวจทาน ข้อ 6) */
   const [menu, setMenu] = useState<{ x: number; y: number; n: number } | null>(null);
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
+  // บทของหนังกับความเร็วการเล่นสำหรับเมนูคลิกขวา · รายละเอียดไฟล์แบบหน้าต่างซ้อน (BUGS ข้อ 177.8)
+  const chs = useChapters(w.movie);
+  const speed = useSpeed();
+  const [infoPop, setInfoPop] = useState(false);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  /** ตอนกดเมาส์ลงบนภาพหนัง มีเมนูคลิกขวาหรือของที่กางค้างอยู่ไหม (BUGS ข้อ 177.7) */
+  const popAtDown = useRef(false);
   const [fit, setFit] = useState({ w: 0, h: 0 });
 
   // กล่องภาพพอดีกรอบตามอัตราส่วนของหนัง
@@ -104,6 +119,10 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
     else if (a === "copy") void copyFrame(gm, itemOf(gm.table, at), toast);
     else if (a === "rename") askRename(gm.movie);
     else if (a === "exitFull") setFull(false);
+    else if (a === "infoPage") go.onInfo(gm.movie, w.id);
+    else if (a === "infoPop") setInfoPop(true);
+    else if (a === "av") go.onAv(gm.movie);
+    else if (a === "subPage") go.onSubPage(gm.movie);
     else if (a === "like") void setLike(w.id, [{ n: at, ms: gm.table.times[at] ?? 0 }], !pg.movieRec?.likes?.some((l) => l.n === at), toast);
   };
   const outside = (pl: PlayerInfo | null) => {
@@ -152,8 +171,13 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
       {/* ชื่อหนังกับปุ่มดูข้างนอก เปิดไฟล์อื่น ปิดหนัง ขึ้นไปอยู่บนแถบชื่อโปรแกรม ไม่กินแถวของตัวเอง (BUGS ข้อ 175.79 "เอาทั้งหมด ไปอยู่บนบาร์") */}
       {active && ttl && !full && createPortal(topBar, ttl)}
       {/* คลิกซ้ายที่ภาพหนังหยุดหรือเล่นสลับกัน ปุ่มหรือของที่กดได้ในกรอบไม่นับ (BUGS ข้อ 175.50 "เอาเมาส์คลิกที่จอก็คือการหยุดเเละเล่น") */}
+      {/* กดเมาส์ลงตอนเมนูคลิกขวาหรือของที่กางค้างอยู่ คลิกนั้นแค่ปิดเมนู หนังเล่นต่อ เมนูปิดตัวเองตอนกดลงก่อนตัวคลิกทำงาน จึงจำไว้ตั้งแต่ตอนกดลง
+          (BUGS ข้อ 177.7 "ตั้งเงื่อนไขว่าคลิกซ้ายที่จอเเล้วหยุดจะต้องไม่มี popup คลิกขวา") */}
       <div className="wframe" ref={frameRef} data-vframe onContextMenu={openMenu}
-        onClick={(e) => { if (e.button !== 0 || !gm || (e.target as HTMLElement).closest("button, a, input, [role=menu], [role=listbox]")) return; pg.toggle(); }}>
+        onMouseDownCapture={() => { popAtDown.current = !!menu || !!document.querySelector(POPS); }}
+        onClick={(e) => { if (e.button !== 0 || !gm || popAtDown.current || (e.target as HTMLElement).closest("button, a, input, [role=menu], [role=listbox]")) return; pg.toggle(); }}>
+        {/* MediaInfo ทับครึ่งขวาของภาพหนัง (BUGS ข้อ 177.13) */}
+        {infoPop && w.movie && <MiPop path={w.movie} frame={frameRef.current} onClose={() => setInfoPop(false)} />}
         <div className="wbox" ref={pg.box} style={{ width: fit.w, height: fit.h }} data-wbox>
           {imgSrc && <img src={imgSrc} alt="" className="wstill" data-mpvstill={w.still ? "1" : undefined} />}
         </div>
@@ -164,7 +188,9 @@ export default function WatchPage({ onGrab }: { onGrab: (r: GrabReq) => void }) 
       {fr && durMs > 0 && <PlayerBar pg={pg} full={full} onFull={() => setFull(!full)} onGrab={() => grab()} />}
       {ask && w.movie && w.table && fr && <RangeDialog movie={w.movie} table={w.table} fr={fr} init={ask} cut={false}
         onGo={(x) => { setAsk(null); onGrab({ movie: w.movie!, id: w.id, range: x, ask: false }); }} onClose={() => setAsk(null)} />}
-      {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} onShelf={!!pg.movieRec} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} full={full} tracks={w.tracks} bounds={frameRef.current?.getBoundingClientRect() ?? null} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
+      {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} onShelf={!!pg.movieRec} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} full={full} tracks={w.tracks} bounds={frameRef.current?.getBoundingClientRect() ?? null}
+        chapters={w.table ? chs.map((c) => ({ ms: firstMs(w.table!, c.start - w.table!.start), title: c.title })) : []} posMs={w.posMs} playing={w.playing} speed={speed} onChapter={(ms) => pg.seekMs(ms)} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
+      {/* รายละเอียดไฟล์เปิดซ้อนบนหน้าดูหนัง หนังหยุดระหว่างอ่าน (BUGS ข้อ 177.8 พี่กัน "ให้อ่านเลย เเต่จะขัดหนังหน่อย") */}
     </div>
   );
 }

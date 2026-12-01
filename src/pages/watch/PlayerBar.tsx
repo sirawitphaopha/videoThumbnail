@@ -6,7 +6,8 @@ import type { Tip } from "../../lib/codecAdv";
 import { FixedTime } from "../../components/ui";
 import { IbJumpEnd, IbJumpStart, IbFrameNext, IbFramePrev, IbPause, IbPlay, IbRange, IcExpand, IcFrames } from "../../components/icons";
 import { keyLabel } from "../../lib/keymap";
-import { setRange, setRangeMode, setVolume, fileSec } from "../../lib/watchJob";
+import { setRange, setRangeMode, setVolume, fileSec, firstMs } from "../../lib/watchJob";
+import { useChapters } from "./useChapters";
 import { clock, spanMs } from "../framegrab/grabCalc";
 import { scenesOf, sceneStep, snapTo, useSceneSt } from "../../lib/sceneJob";
 import Timeline from "./Timeline";
@@ -25,8 +26,11 @@ export function PlayerBar({ pg, onFull, full, onGrab }: { pg: WatchCtx; onFull: 
   const { w, fr, count, durMs, frame, ready, seekMs, toggle, step } = pg;
   // hook ต้องเรียกก่อนบรรทัดออกก่อน (ผู้ช่วยตรวจทาน ข้อ 16)
   void useSceneSt().ver;
+  const chs = useChapters(w.movie);
   if (!fr || !w.table || !w.movie) return null;
   const t = w.table;
+  // เวลาบทจาก ffprobe เป็นเวลาจริงในไฟล์ แปลงเป็นเวลานับจากเฟรมแรกของเส้นเวลา (BUGS ข้อ 177.3)
+  const chapters = chs.map((c) => ({ ms: firstMs(t, c.start - t.start), title: c.title }));
   const auds = w.tracks.filter((x) => x.kind === "audio");
   const audOpts: DdOption<string>[] = auds.map((x, i) => ({ value: String(x.id), label: trackName(x, i), note: codecLabel(x.codec) }));
   const audSel = String(auds.find((x) => x.selected)?.id ?? auds[0]?.id ?? "");
@@ -42,7 +46,7 @@ export function PlayerBar({ pg, onFull, full, onGrab }: { pg: WatchCtx; onFull: 
   return (
     <div className="wbar" data-wbar>
       <Timeline movie={w.movie} fr={fr} count={count} durMs={durMs} posMs={w.posMs} toFile={(ms) => fileSec(t, ms)} keys={t.keys}
-        ticks={ticks} snap={snap} range={r} rangeMode={w.rangeMode} onSeek={seekMs} onRange={setRange} label="ตำแหน่งในหนัง"
+        ticks={ticks} chapters={chapters} snap={snap} range={r} rangeMode={w.rangeMode} onSeek={seekMs} onRange={setRange} label="ตำแหน่งในหนัง"
         aspect={t.w && t.h ? t.w / t.h : undefined} />{/* สัดส่วนของหนัง กรอบภาพตัวอย่างกว้างเท่าภาพจริง เดิมใช้ 16:9 หนังจอกว้างโดนย่อมีขอบดำ (BUGS ข้อ 175.70) */}
       <div className="wrow">
         <div className="wgrp">

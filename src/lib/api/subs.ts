@@ -118,6 +118,8 @@ export const vidApi = {
   watchPause: (paused: boolean) => call<void>("mpv_watch_pause", { paused }),
   watchSeek: (t: number, exact: boolean) => call<void>("mpv_watch_seek", { t, exact }),
   watchStep: (dir: 1 | -1) => call<void>("mpv_watch_step", { dir }),
+  /** ความเร็วการเล่น (BUGS ข้อ 177.8) */
+  watchSpeed: (speed: number) => call<void>("mpv_watch_speed", { speed }),
   keysLoad: (path: string) => call<number[]>("vid_keys_load", { path }),
   keysSave: (path: string, keys: number[]) => call<string>("vid_keys_save", { path, keys }),
   /** ค่า YCbCr Matrix จากชนิดสีของหนัง แบบ Aegisub (TV.709 TV.601 PC.709 PC.601 หรือ None) · หน้าต่างคุณสมบัติสคริปต์ */

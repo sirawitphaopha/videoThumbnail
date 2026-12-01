@@ -202,6 +202,7 @@ const THANK_LINKS: &[(&str, &str)] = &[
     // วิธีแยกไฟล์แบบ gMKVExtractGUI (BUGS ข้อ 130 พี่กันสั่ง "เอาอันนี้เข้าขอบคุณด้วยนะ")
     ("github.com/Gpower2/gMKVExtractGUI", "https://github.com/Gpower2/gMKVExtractGUI"),
     ("kodi.tv", "https://kodi.tv/"),
+    ("jellyfin.org", "https://jellyfin.org/"),
     ("claude.ai", "https://claude.ai/"),
     ("ffmpeg.org", "https://ffmpeg.org/"),
     ("mkvtoolnix.download", "https://mkvtoolnix.download/"),

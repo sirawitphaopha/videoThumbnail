@@ -331,6 +331,10 @@
   Object.assign(FX, {
     mpv_watch_open: (a) => { WATCH.t = a.t0; WATCH.paused = !a.play; WATCH.at = performance.now(); return [{ id: 1, kind: "audio", title: "ไทย", lang: "tha", codec: "aac", external: false, selected: true, image: false }, { id: 2, kind: "audio", title: "English 5.1", lang: "eng", codec: "ac3", external: false, selected: false, image: false }, { id: 1, kind: "sub", title: "ไทย", lang: "tha", codec: "subrip", external: false, selected: true, image: false }, { id: 2, kind: "sub", title: "English", lang: "eng", codec: "hdmv_pgs_subtitle", external: false, selected: false, image: true }]; },
     mpv_watch_tracks: () => [], mpv_watch_track: () => null,
+    // บทของหนังบนเส้นเวลาหน้าดูหนัง (BUGS ข้อ 177.3) ค่าตั้งต้นไม่มีบท ตัวตรวจ check-watch-chapters ตั้งเองผ่าน __fxOver
+    chapters_read: () => [],
+    // ความเร็วการเล่นหน้าดูหนัง (BUGS ข้อ 177.8) ระบบจำลองเก็บค่าล่าสุดไว้ให้ตัวตรวจอ่าน
+    mpv_watch_speed: (a) => { window.__lastSpeed = a.speed; return null; },
     mpv_watch_pause: (a) => { WATCH.t = wNow(); WATCH.paused = a.paused; WATCH.at = performance.now(); return null; },
     mpv_watch_seek: (a) => { WATCH.t = a.t; WATCH.at = performance.now(); return null; },
     mpv_watch_step: (a) => { WATCH.t = Math.max(0, wNow() + a.dir / SE_FPS); WATCH.paused = true; return null; },

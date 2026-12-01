@@ -41,6 +41,8 @@ export function useSubPageView(c: Sp0) {
     })).then((u) => { if (live) off = u; else u(); });
     return () => { live = false; off?.(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // มาจากเมนูคลิกขวาของหน้าดูหนัง เปิดไฟล์หนังนั้นให้เลย (BUGS ข้อ 177.8)
+  useEffect(() => { if (c.initialPath) { openRef.current(c.initialPath); c.onConsumed?.(); } }, [c.initialPath]); // eslint-disable-line react-hooks/exhaustive-deps
   // ตัวตรวจเปิดไฟล์ได้โดยไม่ต้องเปิดกล่องเลือกไฟล์ (กล่องจะเด้งขึ้นจอ)
   useEffect(() => {
     const w = window as unknown as { __subOpen?: (p: string) => void; __subVideo?: (p: string) => void; __subAddSub?: (p: string) => void };

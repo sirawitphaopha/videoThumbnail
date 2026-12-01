@@ -10,6 +10,7 @@ import type { Framerate } from "../../lib/vidFrames";
 import { capRange, clock, MAX_SPAN_MS, rangeAround, spanMs, type Range } from "../framegrab/grabCalc";
 import { marks, niceStep, spreadTicks, TICK_GAP } from "./timelineCalc";
 import { cachedPeek, framePeek, onPeekCached, startTrick, trickPeek, wantPeek } from "./peekCache";
+import { chapterAt } from "./useChapters";
 
 
 export type TimelineProps = {
@@ -18,6 +19,8 @@ export type TimelineProps = {
   toFile: (ms: number) => number;
   keys: number[];
   ticks?: number[];
+  /** บทของหนัง เวลาเริ่มนับจากเฟรมแรก (มิลลิวินาที) ขีดเต็มความสูงแถบ ชี้แล้วภาพตอนชี้บอกชื่อบท แบบ MPC-HC (BUGS ข้อ 177.3) */
+  chapters?: { ms: number; title: string }[];
   range: Range | null; rangeMode: boolean;
   onSeek?: (ms: number, exact: boolean) => void;
   onRange: (r: Range) => void;
@@ -204,15 +207,18 @@ export default function Timeline(p: TimelineProps) {
   const scaleMs = p.scale && bw ? marks(v0, v1, niceStep(v1 - v0, bw)) : [];
   // ขีดจุดเปลี่ยนฉาก ถี่จนชนกันเว้นให้ห่างอย่างน้อย TICK_GAP จุดบนจอ ไม่กลายเป็นแถบทึบ (BUGS ข้อ 175.100)
   const tickNs = spreadTicks((p.ticks ?? []).filter((n) => inWin(p.fr.timeAt(n))), (n) => frac(p.fr.timeAt(n)) * bw, TICK_GAP);
+  const chaps = (p.chapters ?? []).filter((c) => inWin(c.ms) && c.ms > v0);
+  const chapName = hover ? chapterAt(p.chapters ?? [], hover.ms) : "";
   const peek = hover && <div className="wtl-peek" style={{ left: peekX }} data-wtlpeek data-overmpv>
     {/* ภาพยังไม่มา ขึ้นกล่องขนาดเท่าภาพพร้อมตัวหมุน (BUGS ข้อ 175.1 เดิมเป็นกล่องดำเปล่า ดูเหมือนค้าง) */}
     {img ? <span className="wtl-peekimg"><img src={img} alt="" style={{ width: peekW }} data-wtlexact={exact ? "1" : "0"} />{!exact && <span className="spinner" role="status" aria-label="กำลังโหลดภาพตรงจุด" />}</span>
       : <span className="wtl-peekwait" style={{ width: peekW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait><span className="spinner" /></span>}
     <b>{clock(hover.ms, false)}</b>
+    {chapName && <span className="wtl-chapname" data-wtlchapname>{chapName}</span>}
   </div>;
   return (
     // เมาส์อยู่ใกล้เส้น ลงไปถึงแถวตัวเลขเวลา ภาพตอนชี้ขึ้นเหมือนชี้บนเส้น กดและลากได้เหมือนกัน (BUGS ข้อ 175.42 "ให้เนื้อที่ที่เอาเมาส์ไปอยู่ใกล้เเล้วมันขึ้นเฟรม ไม่เกินเลข")
-    <div ref={root} className={"wtl" + (p.rangeMode ? " ranging" : "") + (scaleMs.length ? " scaled" : "")} data-wtl data-range-mode={p.rangeMode ? "1" : "0"}
+    <div ref={root} className={"wtl" + (p.plain ? "" : " mpc") + (p.rangeMode ? " ranging" : "") + (scaleMs.length ? " scaled" : "")} data-wtl data-range-mode={p.rangeMode ? "1" : "0"}
       onMouseMove={move} onMouseLeave={leave} onMouseDown={down}>
       <div ref={bar} className="wtl-bar" role="slider" aria-label={p.label} aria-valuemin={Math.round(v0)} aria-valuemax={Math.round(v1)} aria-valuenow={Math.round(p.posMs)}
         aria-valuetext={clock(p.posMs)} tabIndex={-1} data-wtlbar>
@@ -220,6 +226,7 @@ export default function Timeline(p: TimelineProps) {
         {!p.plain && <div className="wtl-done" style={{ width: pct(p.posMs) }} />}
         {showKeys && keyMs.map((ms) => <i key={ms} className="wtl-key" style={{ left: pct(ms) }} data-wtlkey />)}
         {tickNs.map((n) => <i key={n} className="wtl-tick" style={{ left: pct(p.fr.timeAt(n)) }} data-wtltick={n} />)}
+        {chaps.map((c) => <i key={c.ms} className="wtl-chap" style={{ left: pct(c.ms) }} data-wtlchap={Math.round(c.ms)} />)}
         {rangeOn && p.range && (tiny
           ? <div className="wtl-range tiny" style={{ left: pct(ra), width: `max(4px, calc(${pct(rb)} - ${pct(ra)}))` }} data-wtlrange={`${p.range.a}-${p.range.b}`} data-wtltiny />
           : <div className="wtl-range" style={{ left: pct(ra), width: `calc(${pct(rb)} - ${pct(ra)})` }} data-wtlrange={`${p.range.a}-${p.range.b}`}>

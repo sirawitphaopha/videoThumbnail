@@ -1,14 +1,17 @@
-//! ภาพตัวอย่างตอนชี้เส้นเวลาของทั้งเรื่อง ถอดล่วงหน้าทุก 2 วินาทีเป็นงานเบื้องหลังครั้งเดียวต่อหนังหนึ่งเรื่อง แบบที่ Plex กับ Jellyfin ทำ (BUGS ข้อ 175.71)
-//! ffmpeg ถอดเฉพาะคีย์เฟรม เก็บทุกคีย์เฟรม ชื่อไฟล์คือเวลาของภาพนั้นหน่วยมิลลิวินาทีนับจากต้นไฟล์ หน้าจอเลือกคีย์เฟรมสุดท้ายที่ไม่เกินเวลาที่ชี้ · สูง 108 จุด JPEG ภาพละไม่กี่ KB
-//! เดิมใช้ตัวกรอง fps ออกภาพทุก 2 วินาที แต่ตัวถอด x265 บางไฟล์ส่งคีย์เฟรมออกมาสลับลำดับ ตัวกรองทิ้งภาพแล้วเอาภาพที่ล้ำหน้ามาเติม ภาพเล็กเป็นคนละฉากกับหนัง
-//! (BUGS ข้อ 175.101 "ทำไมภาพในจอเล็กกับจอใหญ่ไม่ใช่ภาพเดียวกัน" shin godzilla ที่ 29:33)
-//! เก็บที่โฟลเดอร์แคชของหน้าเฟรม trick2/<รหัสของไฟล์> ไฟล์หนังเปลี่ยนขนาดหรือเวลาแก้แล้วรหัสเปลี่ยน ถอดใหม่ · ถอดครบแล้วมีไฟล์ done
-//! ใช้ 3 เธรด ความสำคัญต่ำกว่าปกติ คอมไม่ค้าง · ส่งเหตุการณ์ trick-progress ทุกวินาทีบอกจำนวนภาพที่ถอดแล้ว · อ่านไฟล์หนังอย่างเดียว
+//! ภาพตัวอย่างตอนชี้เส้นเวลาของทั้งเรื่อง ถอดล่วงหน้าเป็นงานเบื้องหลังครั้งเดียวต่อหนังหนึ่งเรื่อง แบบที่ Plex กับ Jellyfin ทำ (BUGS ข้อ 175.71) · สูง 108 จุด JPEG ภาพละไม่กี่ KB
+//! ถอดสองรอบ ชื่อไฟล์ทุกภาพคือเวลาของภาพนั้นหน่วยมิลลิวินาทีนับจากต้นไฟล์
+//! รอบแรก ถอดเฉพาะคีย์เฟรม เร็ว ได้ภาพทั้งเรื่องในไม่กี่นาที แต่คีย์เฟรมบางเรื่องห่างกันถึง 10 วินาที ภาพที่ใกล้ที่สุดอาจเป็นคนละช็อตกับจุดที่ชี้
+//! รอบสอง ถอดทุกเฟรมแล้วเก็บเฟรมแรกของทุกช่วง 2 วินาทีลงโฟลเดอร์ x ภาพตรงฉากเสมอ หนังสองชั่วโมง 1080p ราว 12 นาทีที่ 3 เธรด (BUGS ข้อ 177.2)
+//! เลือกเฟรมด้วยตัวกรอง select ที่ดูเวลาจริงของเฟรม ห้ามใช้ตัวกรอง fps ลองกับ shin godzilla แล้วภาพเลื่อนจากเวลาจริงหลายวินาที คนละฉากกับที่ mpv เล่น
+//! (BUGS ข้อ 175.101 "ทำไมภาพในจอเล็กกับจอใหญ่ไม่ใช่ภาพเดียวกัน" ที่ 29:33 · วัด 30 จุดช่วง 28:40 ถึง 29:38 แบบ select ตรงกับเฟรมจริงทุกจุด)
+//! เก็บที่โฟลเดอร์แคชของหน้าเฟรม trick2/<รหัสของไฟล์> ไฟล์หนังเปลี่ยนขนาดหรือเวลาแก้แล้วรหัสเปลี่ยน ถอดใหม่ · รอบแรกครบมีไฟล์ done รอบสองครบมีไฟล์ xdone
+//! ใช้ 3 เธรด รอบแรกความสำคัญต่ำกว่าปกติ รอบสองความสำคัญต่ำสุด ไม่แย่งเครื่องตอนดูหนัง · ส่งเหตุการณ์ trick-progress ทุกวินาที · อ่านไฟล์หนังอย่างเดียว
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::hash::{Hash, Hasher};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -19,13 +22,16 @@ use crate::app::tools::{tool_command, tools_dir, CREATE_NO_WINDOW};
 
 /// โฟลเดอร์ในแคช · ภาพชุดเดิม (trick ตั้งชื่อตามลำดับ) ภาพผิดเวลา ไม่ใช้ต่อ
 const SUB: &str = "trick2";
+/// โฟลเดอร์ย่อยของภาพตรงฉากรอบสอง
+const EXACT: &str = "x";
 /// ความสูงของภาพ เท่าภาพตอนชี้ (PEEK_H ใน Timeline.tsx)
 pub const HEIGHT: u32 = 108;
 const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+const IDLE_PRIORITY_CLASS: u32 = 0x0000_0040;
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct TrickInfo { movie: String, dir: String, times: Vec<u64>, done: bool }
+pub struct TrickInfo { movie: String, dir: String, times: Vec<u64>, done: bool, exact: Vec<u64>, exact_done: bool }
 
 static RUNNING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 /// หนังที่ปิดระหว่างยังถอดอยู่ งานถอดเห็นแล้วหยุด ffmpeg แล้วลบโฟลเดอร์เอง (BUGS ข้อ 175.72)
@@ -42,13 +48,27 @@ pub(crate) fn key_of(movie: &Path) -> String {
     format!("{:016x}", h.finish())
 }
 
-/// คำสั่ง ffmpeg ถอดทุกคีย์เฟรมทั้งเรื่อง ชื่อไฟล์คือเวลาของภาพหน่วยมิลลิวินาที (ส่งภาพตามลำดับที่ถอดได้ ไม่เรียงใหม่ ไม่ทิ้ง ไม่เติม)
-pub(crate) fn trick_args(movie: &Path, dir: &Path, pre: &str) -> Vec<OsString> {
-    let fps = format!("{pre}scale=-2:{HEIGHT}:flags=fast_bilinear");
-    vec!["-v".into(), "error".into(), "-nostdin".into(), "-threads".into(), "3".into(), "-skip_frame".into(), "nokey".into(),
-        "-i".into(), movie.into(), "-map".into(), "0:V:0".into(), "-an".into(), "-sn".into(), "-dn".into(),
-        "-vf".into(), fps.into(), "-fps_mode".into(), "passthrough".into(), "-enc_time_base".into(), "1:1000".into(), "-frame_pts".into(), "1".into(),
+/// ส่วนท้ายที่เหมือนกันของสองรอบ ส่งภาพตามลำดับที่ถอดได้ ไม่เรียงใหม่ ไม่ทิ้ง ไม่เติม ชื่อไฟล์คือเวลาของภาพหน่วยมิลลิวินาที
+fn tail_args(vf: String, dir: &Path) -> Vec<OsString> {
+    vec!["-map".into(), "0:V:0".into(), "-an".into(), "-sn".into(), "-dn".into(),
+        "-vf".into(), vf.into(), "-fps_mode".into(), "passthrough".into(), "-enc_time_base".into(), "1:1000".into(), "-frame_pts".into(), "1".into(),
         "-c:v".into(), "mjpeg".into(), "-q:v".into(), "6".into(), dir.join("%d.jpg").into_os_string()]
+}
+
+/// คำสั่ง ffmpeg รอบแรก ถอดทุกคีย์เฟรมทั้งเรื่อง
+/// ข้ามคีย์เฟรมที่เวลาถอยหลังจากภาพก่อนหน้า หนัง x265 บางเรื่องส่งคีย์เฟรมสลับลำดับ ตัวเข้ารหัส JPEG ไม่รับภาพเวลาถอยหลังแล้ว ffmpeg หยุดทั้งงาน
+/// (BUGS ข้อ 177.9 shin godzilla ล้มที่ 1:26:55 ภาพเล็กหลังจากนั้นไม่มี) ช่วงที่ข้าม รอบสองเติมภาพตรงฉากให้
+pub(crate) fn trick_args(movie: &Path, dir: &Path, pre: &str) -> Vec<OsString> {
+    let mut a: Vec<OsString> = vec!["-v".into(), "error".into(), "-nostdin".into(), "-threads".into(), "3".into(), "-skip_frame".into(), "nokey".into(), "-i".into(), movie.into()];
+    a.extend(tail_args(format!("select='isnan(prev_selected_t)+gt(t\\,prev_selected_t)',{pre}scale=-2:{HEIGHT}:flags=fast_bilinear"), dir));
+    a
+}
+
+/// คำสั่ง ffmpeg รอบสอง ถอดทุกเฟรม เก็บเฟรมแรกของทุกช่วง 2 วินาที (ช่วงที่ floor(t/2) เปลี่ยน) · เลือกก่อนแปลงแสงกับย่อ เฟรมที่ทิ้งไม่ต้องทำต่อ
+pub(crate) fn exact_args(movie: &Path, dir: &Path, pre: &str) -> Vec<OsString> {
+    let mut a: Vec<OsString> = vec!["-v".into(), "error".into(), "-nostdin".into(), "-threads".into(), "3".into(), "-i".into(), movie.into()];
+    a.extend(tail_args(format!("select='isnan(prev_selected_t)+gte(floor(t/2)\\,floor(prev_selected_t/2)+1)',{pre}scale=-2:{HEIGHT}:flags=fast_bilinear"), dir));
+    a
 }
 
 /// เวลาของภาพที่ถอดแล้ว (มิลลิวินาที เรียงน้อยไปมาก) อ่านจากชื่อไฟล์
@@ -58,7 +78,32 @@ pub(crate) fn times_of(dir: &Path) -> Vec<u64> {
     v
 }
 
-/// เริ่มถอดภาพตัวอย่างของทั้งเรื่องถ้ายังไม่มี · คืนโฟลเดอร์ เวลาของภาพที่ถอดแล้ว และถอดครบหรือยัง
+fn info_of(movie: &str, dir: &Path) -> TrickInfo {
+    let x = dir.join(EXACT);
+    TrickInfo { movie: movie.to_string(), dir: dir.to_string_lossy().to_string(), times: times_of(dir), done: dir.join("done").is_file(), exact: times_of(&x), exact_done: dir.join("xdone").is_file() }
+}
+
+fn is_dropped(movie: &str) -> bool { DROPPED.lock().ok().is_some_and(|d| d.as_ref().is_some_and(|s| s.contains(movie))) }
+
+/// รัน ffmpeg จนจบ ระหว่างนั้นส่งความคืบหน้าทุกวินาที · Some(สำเร็จไหม) · None = ปิดหนังระหว่างถอด หยุด ffmpeg แล้ว
+fn run_ff(mut cmd: Command, movie: &str, send: &dyn Fn()) -> Option<bool> {
+    let Ok(mut child) = cmd.spawn() else { return Some(false) };
+    loop {
+        match child.try_wait() {
+            Ok(Some(st)) => return Some(st.success()),
+            Ok(None) => {
+                if is_dropped(movie) { let _ = child.kill(); let _ = child.wait(); return None; }
+                send(); std::thread::sleep(Duration::from_secs(1));
+            }
+            Err(_) => return Some(false),
+        }
+    }
+}
+
+/// ลบไฟล์ภาพในโฟลเดอร์ (ไม่แตะโฟลเดอร์ย่อย) ภาพที่ค้างจากรอบที่ถูกปิดกลางทางอาจเขียนไม่ครบ
+fn clear_files(dir: &Path) { for e in std::fs::read_dir(dir).into_iter().flatten().flatten() { if e.path().is_file() { let _ = std::fs::remove_file(e.path()); } } }
+
+/// เริ่มถอดภาพตัวอย่างของทั้งเรื่องถ้ายังไม่มี · รอบแรกถอดครบแล้วเริ่มรอบสองต่อเลย · คืนโฟลเดอร์ เวลาของภาพที่ถอดแล้ว และถอดครบหรือยัง
 #[tauri::command]
 pub async fn trick_start(app: AppHandle, movie: String) -> Result<TrickInfo, String> {
     let root = super::full::cache_root(&app)?;
@@ -67,41 +112,36 @@ pub async fn trick_start(app: AppHandle, movie: String) -> Result<TrickInfo, Str
         let p = PathBuf::from(&movie);
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
         let dir = root.join(SUB).join(key_of(&p));
-        let info = |done: bool| TrickInfo { movie: movie.clone(), dir: dir.to_string_lossy().to_string(), times: times_of(&dir), done };
-        if dir.join("done").is_file() { return Ok(info(true)); }
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        if dir.join("xdone").is_file() { return Ok(info_of(&movie, &dir)); }
+        std::fs::create_dir_all(dir.join(EXACT)).map_err(|e| e.to_string())?;
         let mut run = RUNNING.lock().map_err(|e| e.to_string())?;
         let set = run.get_or_insert_with(HashSet::new);
-        if !set.insert(movie.clone()) { return Ok(info(false)); }
+        if !set.insert(movie.clone()) { return Ok(info_of(&movie, &dir)); }
         drop(run);
-        // ถอดใหม่ตั้งแต่ต้น ภาพที่ค้างจากรอบที่ถูกปิดกลางทางอาจเขียนไม่ครบ
-        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() { let _ = std::fs::remove_file(e.path()); }
+        let key_done = dir.join("done").is_file();
+        if !key_done { clear_files(&dir); }
+        clear_files(&dir.join(EXACT));
         let pre = super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p));
-        let mut cmd = tool_command(&tools, "ffmpeg", trick_args(&p, &dir, pre));
-        cmd.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
+        let mut key_cmd = tool_command(&tools, "ffmpeg", trick_args(&p, &dir, pre));
+        key_cmd.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
+        let mut x_cmd = tool_command(&tools, "ffmpeg", exact_args(&p, &dir.join(EXACT), pre));
+        x_cmd.creation_flags(CREATE_NO_WINDOW | IDLE_PRIORITY_CLASS);
         let (m2, d2, app2) = (movie.clone(), dir.clone(), app.clone());
         std::thread::spawn(move || {
-            let send = |done: bool| { let _ = app2.emit("trick-progress", TrickInfo { movie: m2.clone(), dir: d2.to_string_lossy().to_string(), times: times_of(&d2), done }); };
-            let ok = match cmd.spawn() {
-                Ok(mut child) => loop {
-                    match child.try_wait() {
-                        Ok(Some(st)) => break st.success(),
-                        Ok(None) => {
-                            if DROPPED.lock().ok().is_some_and(|d| d.as_ref().is_some_and(|s| s.contains(&m2))) { let _ = child.kill(); let _ = child.wait(); break false; }
-                            send(false); std::thread::sleep(Duration::from_secs(1));
-                        }
-                        Err(_) => break false,
-                    }
-                },
-                Err(_) => false,
-            };
+            let send = || { let _ = app2.emit("trick-progress", info_of(&m2, &d2)); };
+            let mut res = if key_done { Some(true) } else { run_ff(key_cmd, &m2, &send) };
+            if res == Some(true) && !key_done { let _ = std::fs::write(d2.join("done"), b"1"); }
+            if res.is_some() {
+                send();
+                res = run_ff(x_cmd, &m2, &send);
+                if res == Some(true) { let _ = std::fs::write(d2.join("xdone"), b"1"); }
+            }
             let dropped = DROPPED.lock().ok().and_then(|mut d| d.as_mut().map(|s| s.remove(&m2))).unwrap_or(false);
-            if dropped { let _ = std::fs::remove_dir_all(&d2); } else if ok { let _ = std::fs::write(d2.join("done"), b"1"); }
+            if dropped { let _ = std::fs::remove_dir_all(&d2); }
             if let Ok(mut r) = RUNNING.lock() { if let Some(s) = r.as_mut() { s.remove(&m2); } }
-            if dropped { return; }
-            send(ok);
+            if !dropped { send(); }
         });
-        Ok(info(false))
+        Ok(info_of(&movie, &dir))
     }).await.map_err(|e| e.to_string())?
 }
 

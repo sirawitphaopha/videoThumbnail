@@ -107,6 +107,12 @@ pub fn mpv_watch_pause(paused: bool) -> Result<(), String> {
     cur().ok_or("ยังไม่ได้เปิดหนัง")?.set("pause", if paused { "yes" } else { "no" })
 }
 
+/// ความเร็วการเล่น 0.25 ถึง 2 เท่า จากเมนูคลิกขวาหน้าดูหนัง (BUGS ข้อ 177.8)
+#[tauri::command(async)]
+pub fn mpv_watch_speed(speed: f64) -> Result<(), String> {
+    cur().ok_or("ยังไม่ได้เปิดหนัง")?.set("speed", &format!("{:.2}", speed.clamp(0.1, 4.0)))
+}
+
 /// ไปเวลา t วินาทีของไฟล์ · exact ตรงเฟรม (ช้ากว่า) ไม่งั้นไป keyframe ใกล้สุด ตอนลากเส้นเวลา
 #[tauri::command(async)]
 pub fn mpv_watch_seek(t: f64, exact: bool) -> Result<(), String> {

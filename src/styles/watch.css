@@ -50,6 +50,23 @@ html[data-full] [data-pageslot=watch] { display: contents; }
 .wtl-done { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--accent); }
 .wtl-head { position: absolute; top: 4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); pointer-events: none; }
 .wtl-tick { position: absolute; top: 6px; width: 1px; height: 10px; background: color-mix(in srgb, var(--txt3) 70%, transparent); pointer-events: none; }
+/* ขีดบทของหนังเต็มความสูงแถบ เข้มกว่าขีดจุดเปลี่ยนฉาก แบบแถบเลื่อนของ MPC-HC (BUGS ข้อ 177.3) */
+.wtl-chap { position: absolute; top: 0; width: 2px; height: 22px; margin-left: -1px; background: var(--txt2); pointer-events: none; }
+/* แถบหน้าดูหนังแบบแถบเลื่อนของ MPC-HC (BUGS ข้อ 177.6 "มันเหมือน mpc ตรงไหน") แถบสี่เหลี่ยมหนามีเส้นกรอบ ส่วนที่ดูแล้วถมสีเต็มความสูง
+   ตำแหน่งเป็นเส้นตั้งบาง ขีดบทเส้นบางเต็มความสูง ขีดจุดเปลี่ยนฉากเป็นขีดสั้นที่ขอบล่าง · หน้าต่างเลือกช่วง (plain) ใช้แบบเดิม */
+.wtl.mpc .wtl-track { top: 2px; height: 18px; border-radius: 0; background: color-mix(in srgb, var(--txt3) 10%, var(--win)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--txt3) 60%, transparent); }
+.wtl.mpc .wtl-done { top: 3px; height: 16px; margin-left: 1px; border-radius: 0; background: color-mix(in srgb, var(--accent) 45%, var(--win)); }
+.wtl.mpc .wtl-head { top: 2px; width: 2px; height: 18px; margin-left: -1px; border: 0; border-radius: 0; box-shadow: none; background: var(--accent); }
+.wtl.mpc .wtl-chap { top: 3px; width: 1px; height: 16px; margin-left: 0; background: color-mix(in srgb, var(--txt) 45%, transparent); }
+.wtl.mpc .wtl-tick { top: 15px; height: 4px; background: color-mix(in srgb, var(--txt3) 55%, transparent); }
+/* MediaInfo ทับครึ่งขวาของภาพหนัง กรอบเดียว ข้อความไม่มีกรอบซ้อน (BUGS ข้อ 177.13 177.14) */
+.mipane { position: fixed; z-index: 30; display: flex; flex-direction: column; background: var(--win); border-left: 1px solid var(--line); cursor: default; }
+.mipane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.mipane-body { flex: 1; min-height: 0; overflow: auto; }
+.mipane .mi { border: 0; border-radius: 0; background: transparent; padding: 0 16px 16px; }
+.mipane .mir { grid-template-columns: calc(var(--mik, 24ch) + 8px) 14px 1fr; }
+.mipane .mir > span:first-child { padding-right: 8px; }
+.wtl-peek .wtl-chapname { font-size: 12px; max-width: 260px; text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
 .wtl-range { position: absolute; top: 5px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 35%, transparent); border: 1px solid var(--accent); min-width: 4px; }
 .wtl-hand { position: absolute; top: -4px; width: 8px; height: 18px; border-radius: 3px; background: var(--accent); cursor: ew-resize; }
 .wtl-hand.a { left: -5px; }
@@ -137,3 +154,6 @@ html.mpv-live :is(.mm, .menu, .infotip, .pop-in) { animation: none !important; }
 
 /* ภาพหนังเต็มพื้นที่ ไม่มีขอบขาวรอบกรอบ ชิดแถบชื่อ เมนูซ้าย และขอบขวา แถบล่างเว้นขอบของตัวเอง (BUGS ข้อ 175.82 "เอาขอบออกให้หมด") */
 [data-watch].wp:not(.wstart) { padding: 0; gap: 0; }
+/* หน้าดูหนังเปิดหนังอยู่ เมนูซ้ายเปลี่ยนขนาดทันทีพร้อมกรอบภาพหนัง ไม่ค่อย ๆ หดขยาย ภาพของ mpv อยู่หน้าต่างแยกตามทุกเฟรมไม่ทัน
+   เดิมกรอบภาพเปลี่ยนทีเดียวแต่เมนูเลื่อน 0.2 วินาที มีช่องว่างเลื่อนระหว่างเมนูกับภาพ และภาพ mpv ตามช้ากว่าหนึ่งถึงสองเฟรม (BUGS ข้อ 177.16 "ตอนเปิดหนังเเล้วย่อขยายเเถบเมนู มันกระตุก") */
+html.mpv-live :is(.side, .side .brand) { transition: none; }

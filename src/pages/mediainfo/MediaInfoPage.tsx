@@ -20,6 +20,8 @@ const readRecent = (): string[] => { try { const v = JSON.parse(localStorage.get
 const saveRecent = (l: string[]) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(l)); } catch { /* เก็บไม่ได้ก็ใช้ในหน้าไป */ } };
 
 /** ไฟล์ที่ไม่อยู่ในชั้นวาง · หน้า MediaInfo ใช้แค่ที่อยู่ ชื่อ นามสกุล ปก */
+/** ข้อมูลเรื่องเปล่าของไฟล์ที่ไม่อยู่บนชั้นวาง · หน้าดูหนังใช้ตอนเปิดรายละเอียดไฟล์ซ้อน (BUGS ข้อ 177.8) */
+export const bareMovie = (path: string) => bare(path);
 function bare(path: string): Movie {
   const file = nameOf(path);
   const ext = extOf(file);
@@ -34,7 +36,7 @@ function bare(path: string): Movie {
 const film = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>;
 const music = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>;
 
-export default function MediaInfoPage({ onAv, onShelf }: { onAv: (path: string) => void; onShelf: () => void }) {
+export default function MediaInfoPage({ onAv, onShelf, initialPath = null, onConsumed }: { onAv: (path: string) => void; onShelf: () => void; initialPath?: string | null; onConsumed?: () => void }) {
   const { movies } = useLibrary();
   const [path, setPath] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -55,6 +57,8 @@ export default function MediaInfoPage({ onAv, onShelf }: { onAv: (path: string) 
   const forget = (p: string) => setRecent((l) => { const n = l.filter((x) => x !== p); saveRecent(n); return n; });
   const pick = async () => { const p = await pickFile("media"); if (p) open(p); };
   const openRef = useRef(open); openRef.current = open;
+  // มาจากเมนูคลิกขวาของหน้าดูหนัง เปิดไฟล์นั้นให้เลย (BUGS ข้อ 177.8)
+  useEffect(() => { if (initialPath) { openRef.current(initialPath); onConsumed?.(); } }, [initialPath]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ลากไฟล์จาก Explorer มาวาง · หน้านี้ซ่อนอยู่ไม่รับ (BUGS ข้อ 9) · เปิดไฟล์อยู่แล้วลากไฟล์ใหม่มาก็เปลี่ยนเป็นไฟล์นั้น
   useEffect(() => {

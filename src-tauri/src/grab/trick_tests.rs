@@ -6,12 +6,59 @@ fn trick_args_every_keyframe_named_by_time() {
     let i = a.iter().position(|x| x == "-i").unwrap();
     let sk = a.iter().position(|x| x == "-skip_frame").unwrap();
     assert!(sk < i && a[sk + 1] == "nokey", "ถอดแค่คีย์เฟรม ตัวเลือกต้องอยู่ก่อน -i");
-    assert!(a.iter().any(|x| x == "scale=-2:108:flags=fast_bilinear"));
+    let vf = &a[a.iter().position(|x| x == "-vf").unwrap() + 1];
+    assert_eq!(vf, "select='isnan(prev_selected_t)+gt(t\\,prev_selected_t)',scale=-2:108:flags=fast_bilinear", "ข้ามคีย์เฟรมที่เวลาถอยหลัง ไม่งั้นตัวเข้ารหัส JPEG ล้มทั้งงาน (BUGS ข้อ 177.9)");
     assert!(!a.iter().any(|x| x.contains("fps=")), "ห้ามใช้ตัวกรอง fps คีย์เฟรมที่ส่งออกมาสลับลำดับถูกทิ้งแล้วภาพผิดฉาก (BUGS ข้อ 175.101)");
     assert!(a.windows(2).any(|w| w == ["-fps_mode", "passthrough"]));
     assert!(a.windows(2).any(|w| w == ["-enc_time_base", "1:1000"]) && a.windows(2).any(|w| w == ["-frame_pts", "1"]), "ชื่อไฟล์คือเวลามิลลิวินาที");
     assert!(a.windows(2).any(|w| w == ["-threads", "3"]), "จำกัดเธรดไม่ให้คอมค้าง");
     assert!(a.last().unwrap().ends_with("%d.jpg"));
+}
+
+#[test]
+fn exact_args_every_2s_by_real_time() {
+    let a: Vec<String> = exact_args(Path::new("D:\\a.mkv"), Path::new("C:\\cache\\trick2\\k\\x"), "").iter().map(|x| x.to_string_lossy().to_string()).collect();
+    assert!(!a.iter().any(|x| x == "-skip_frame"), "รอบสองถอดทุกเฟรม ไม่ข้ามเฟรมที่ไม่ใช่คีย์เฟรม");
+    let vf = &a[a.iter().position(|x| x == "-vf").unwrap() + 1];
+    assert!(vf.starts_with("select='isnan(prev_selected_t)+gte(floor(t/2)\\,floor(prev_selected_t/2)+1)'"), "เลือกเฟรมแรกของทุกช่วง 2 วินาทีจากเวลาจริง ได้ {vf}");
+    assert!(!vf.contains("fps="), "ห้ามใช้ตัวกรอง fps ภาพเลื่อนจากเวลาจริง (BUGS ข้อ 177.2)");
+    assert!(vf.ends_with("scale=-2:108:flags=fast_bilinear"));
+    assert!(a.windows(2).any(|w| w == ["-frame_pts", "1"]) && a.windows(2).any(|w| w == ["-enc_time_base", "1:1000"]), "ชื่อไฟล์คือเวลามิลลิวินาที");
+    assert!(a.windows(2).any(|w| w == ["-threads", "3"]));
+    assert!(a.last().unwrap().ends_with("x\\%d.jpg"));
+    let hdr: Vec<String> = exact_args(Path::new("D:\\a.mkv"), Path::new("C:\\x"), "zscale=t=linear,").iter().map(|x| x.to_string_lossy().to_string()).collect();
+    let vf2 = &hdr[hdr.iter().position(|x| x == "-vf").unwrap() + 1];
+    assert!(vf2.contains("',zscale=t=linear,scale="), "เลือกเฟรมก่อนแปลงแสง HDR ได้ {vf2}");
+}
+
+/// รันคำสั่งรอบสองจริงกับหนังทดสอบ ฉากตัด (20 วินาที 24 เฟรมต่อวินาที กล่องกลางภาพของเฟรม n สว่าง (n × 8) หาร 256 เหลือเศษ แบบ grab/tests.rs)
+/// ได้ภาพทุก 2 วินาที ชื่อไฟล์เป็นเวลาจริง และภาพเป็นเฟรมของเวลานั้นจริง ไม่เลื่อนแบบตัวกรอง fps (BUGS ข้อ 177.2)
+#[test]
+fn exact_pass_real_file_frames_match_time() {
+    if std::env::var("MOVIE_SHELF_SKIP_MEDIA").is_ok() { return; }
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let movie = root.join("..").join("test-media").join("สร้าง").join("แก้ซับ").join("ฉากตัด (2025).mkv");
+    assert!(movie.exists(), "ไม่มีไฟล์ทดสอบ {} · รัน node scripts/make-test-media.mjs ก่อน (หรือตั้ง MOVIE_SHELF_SKIP_MEDIA=1)", movie.display());
+    let dir = std::env::temp_dir().join(format!("trick-exact-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let st = std::process::Command::new(root.join("tools").join("ffmpeg.exe")).args(exact_args(&movie, &dir, "")).status().unwrap();
+    assert!(st.success());
+    let ts = times_of(&dir);
+    assert_eq!(ts.len(), 10, "20 วินาทีได้ 10 ภาพ ได้ {ts:?}");
+    for (k, &ms) in ts.iter().enumerate() {
+        assert!(ms >= k as u64 * 2000 && ms < k as u64 * 2000 + 42, "ภาพที่ {k} ต้องเป็นเฟรมแรกของช่วง {}-{} วินาที ได้ {ms} ms", k * 2, k * 2 + 2);
+        let n = ((ms as f64) * 24.0 / 1000.0).round() as u32;
+        let img = image::open(dir.join(format!("{ms}.jpg"))).unwrap().to_rgb8();
+        let p = img.get_pixel(img.width() / 2, img.height() / 2).0;
+        let tv = (0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64) * 219.0 / 255.0 + 16.0;
+        let v = ((n * 8) % 256) as f64;
+        // กล่องมืดสุดของหนังทดสอบมีสีอม JPEG แปลงเป็น RGB แล้วค่าติดลบถูกตัด คิดกลับได้ 26 ถึง 30 ภาพมืดเช็กแค่ว่ามืดจริง (ห่างจาก 128 ชัด)
+        // ภาพที่ 128 (ครึ่งหนึ่งของทั้งหมด) คลาดได้ไม่เกิน 6 เฟรมข้าง ๆ เป็น 120 กับ 136 คลาดหนึ่งเฟรมก็จับได้
+        let ok = if v <= 16.0 { tv < 64.0 } else if v >= 235.0 { tv >= 229.0 } else { (tv - v).abs() <= 6.0 };
+        assert!(ok, "ภาพ {ms} ms ต้องเป็นเฟรม {n} (ความสว่างราว {v}) ได้ {tv:.1}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

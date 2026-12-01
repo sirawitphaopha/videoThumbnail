@@ -79,6 +79,9 @@ function Frame() {
   const openWatch = (path: string, id: string | null, ms = 0) => { watchOpen(path, id, ms); setPage("watch"); };
   /** มาจากปุ่มบิตเรตวิดีโอในแผงขวาของชั้นวาง · หน้าบิตเรตเปิดไฟล์นี้ให้เลย */
   const [bitratePath, setBitratePath] = useState<string | null>(null);
+  /** มาจากเมนูคลิกขวาของหน้าดูหนัง · หน้า MediaInfo กับหน้าซับไตเติลเปิดไฟล์หนังนั้นให้เลย (BUGS ข้อ 177.8) */
+  const [miPath, setMiPath] = useState<string | null>(null);
+  const [subPath, setSubPath] = useState<string | null>(null);
   /** แทร็กที่ส่งมาด้วย (หน้ากราฟเสียงส่งแทร็กเสียงที่ดูอยู่) · ไม่ส่ง หน้าบิตเรตถามเองถ้ามีหลายแทร็ก */
   const [bitrateTrack, setBitrateTrack] = useState<string | null>(null);
   const [hash, setHash] = useState(location.hash);
@@ -133,7 +136,12 @@ function Frame() {
               <>
                 {slot("shelf", infoMovie ? <FileInfoPage m={infoMovie} onBack={() => setInfoId(null)} onAv={(path) => { setInfoId(null); setAvPath(path); setPage("av"); }} />
                   : <ShelfPage onWatch={(path, id) => openWatch(path, id)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} sel={shelfSel} setSel={setShelfSel} />)}
-                {slot("watch", <WatchPage onGrab={openGrab} />)}
+                {slot("watch", <WatchPage onGrab={openGrab} go={{
+                  onAv: (path) => { setAvPath(path); setPage("av"); },
+                  onSubPage: (path) => { setSubPath(path); setPage("subtitle"); },
+                  // หนังบนชั้นวางไปหน้าข้อมูลไฟล์ของชั้นวาง ได้ปกกับค่า hash ที่จดไว้ ไม่อยู่บนชั้นวางไปหน้า MediaInfo
+                  onInfo: (path, id) => { if (id && movies.some((m) => m.id === id)) { setInfoId(id); setPage("shelf"); } else { setMiPath(path); setPage("mediainfo"); } },
+                }} />)}
                 {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage({ path: image }); setPage("poster"); }} onSettings={() => { requestSettingsSec("frames"); setPage("settings"); }} />)}
                 {slot("poster", <PosterPage initialPath={posterPath} initialImage={posterImage} onPage={goPage} onConsumed={() => { setPosterPath(null); setPosterImage(null); }} />)}
                 {slot("link", <LinkPage />)}
@@ -142,8 +150,8 @@ function Frame() {
                 {/* หน้ากราฟอยู่ในกล่องเลื่อน แถบสูงขึ้นหรือลากขยายจนยาวกว่าหน้าต่างแล้วเลื่อนลงไปถึงแถวปุ่มล่างได้ (เดิมแถวปุ่มล่างโดนตัดใต้จอ เจอตอนตรวจภาพ) */}
                 {slot("graph", <div className="pagewrap" data-graphscroll><GraphBoundary><GraphPage req={graphReq} onConsumed={() => setGraphReq(null)} onBitrate={(path, track) => { setBitratePath(path); setBitrateTrack(track ?? null); setPage("bitrate"); }} /></GraphBoundary></div>)}
                 {slot("bitrate", <BitratePage initialPath={bitratePath} initialTrack={bitrateTrack} onConsumed={() => { setBitratePath(null); setBitrateTrack(null); }} onGraph={(path, track) => openGraph({ path, track })} />)}
-                {slot("subtitle", <SubtitlePage onAv={() => setPage("av")} onSettings={() => { requestSettingsSec("av"); setPage("settings"); }} />)}
-                {slot("mediainfo", <MediaInfoPage onAv={(path) => { setAvPath(path); setPage("av"); }} onShelf={() => goPage("shelf")} />)}
+                {slot("subtitle", <SubtitlePage initialPath={subPath} onConsumed={() => setSubPath(null)} onAv={() => setPage("av")} onSettings={() => { requestSettingsSec("av"); setPage("settings"); }} />)}
+                {slot("mediainfo", <MediaInfoPage initialPath={miPath} onConsumed={() => setMiPath(null)} onAv={(path) => { setAvPath(path); setPage("av"); }} onShelf={() => goPage("shelf")} />)}
                 {slot("settings", <div className="pagewrap" data-settingsscroll><SettingsPage /></div>)}
               </>
             )}

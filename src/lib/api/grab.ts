@@ -71,4 +71,5 @@ export const nextGrabJob = () => ++jobSeq;
 
 /** ภาพตัวอย่างทั้งเรื่องที่ถอดล่วงหน้า (BUGS ข้อ 175.71) */
 /** times เวลาของภาพที่ถอดแล้ว มิลลิวินาทีนับจากต้นไฟล์ เรียงน้อยไปมาก ชื่อไฟล์คือเวลานั้น (BUGS ข้อ 175.101) */
-export type TrickInfo = { movie: string; dir: string; times: number[]; done: boolean };
+/** times เวลาของคีย์เฟรมที่ถอดแล้ว (มิลลิวินาที) · exact เวลาของภาพตรงฉากในโฟลเดอร์ x เฟรมแรกของทุกช่วง 2 วินาที · exactDone ถอดภาพตรงฉากครบ (BUGS ข้อ 177.2) */
+export type TrickInfo = { movie: string; dir: string; times: number[]; done: boolean; exact: number[]; exactDone: boolean };

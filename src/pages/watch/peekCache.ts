@@ -136,7 +136,7 @@ let trickListen = false;
 /** เริ่มถอดภาพตัวอย่างทั้งเรื่อง เรียกซ้ำได้ ถอดแล้วไม่ถอดใหม่ */
 export function startTrick(movie: string) {
   if (!inApp || tricks.has(movie)) return;
-  tricks.set(movie, { movie, dir: "", times: [], done: false });
+  tricks.set(movie, { movie, dir: "", times: [], done: false, exact: [], exactDone: false });
   if (!trickListen) {
     trickListen = true;
     void listen<TrickInfo>("trick-progress", (e) => { if (tricks.has(e.payload.movie)) { tricks.set(e.payload.movie, e.payload); notifySoon(); } });
@@ -150,11 +150,19 @@ export function trickPeek(movie: string, fileSec: number): string | null {
   // คีย์เฟรมที่เวลาใกล้ที่สุดทั้งก่อนและหลังจุดที่ชี้ · หนังบางเรื่องตัดช็อตโดยไม่มีคีย์เฟรมตรงจุดตัด เอาแค่ตัวก่อนหน้าแล้วได้ช็อตก่อนหน้า
   // (shin godzilla ที่ 40:00 คีย์เฟรมก่อนหน้าห่าง 6 วินาทีเป็นคนละช็อต คีย์เฟรมถัดไปห่าง 23 มิลลิวินาที) · ยังถอดไม่ถึงเวลานั้นคืน null ใช้ภาพแบบอื่นแทน (BUGS ข้อ 175.101)
   const ms = Math.max(0, fileSec * 1000), ts = t.times;
-  if (!ts.length || (!t.done && ms > ts[ts.length - 1])) return null;
-  let lo = 0, hi = ts.length;
+  // รอบสองถอดทุกเฟรมเก็บเฟรมแรกของทุกช่วง 2 วินาที ห่างจากจุดที่ชี้ไม่เกินราว 1 วินาที ไม่ขึ้นกับว่าคีย์เฟรมอยู่ตรงไหน ถอดมาถึงแล้วใช้ภาพนี้ก่อน (BUGS ข้อ 177.2)
+  const xi = nearestTime(t.exact, ms, t.exactDone);
+  if (xi !== null) return thumbUrl(t.dir + "\\x\\" + t.exact[xi] + ".jpg");
+  const i = nearestTime(ts, ms, t.done);
+  return i === null ? null : thumbUrl(t.dir + "\\" + ts[i] + ".jpg");
+}
+/** ลำดับของเวลาใน ts (เรียงน้อยไปมาก) ที่ใกล้ ms ที่สุดทั้งก่อนและหลัง · ยังถอดไม่ครบและ ms เลยภาพท้ายสุดคืน null ภาพท้ายสุดของงานที่ยังวิ่งอาจเขียนไฟล์ไม่จบ ใช้ไม่ได้ */
+export function nearestTime(ts: number[], ms: number, done: boolean): number | null {
+  const n = done ? ts.length : ts.length - 1;
+  if (n <= 0 || (!done && ms > ts[n - 1] + 1000)) return null;
+  let lo = 0, hi = n;
   while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] <= ms) lo = m + 1; else hi = m; }
-  const i = lo === 0 ? 0 : lo >= ts.length || ms - ts[lo - 1] <= ts[lo] - ms ? lo - 1 : lo;
-  return thumbUrl(t.dir + "\\" + ts[i] + ".jpg");
+  return lo === 0 ? 0 : lo >= n || ms - ts[lo - 1] <= ts[lo] - ms ? lo - 1 : lo;
 }
 /** ปิดหนังแล้วลบภาพตัวอย่างของเรื่องนั้น · stillOpen อีกหน้า (ดูหนังหรือเฟรม) ยังเปิดเรื่องเดียวกันอยู่ ไม่ลบ (BUGS ข้อ 175.72) */
 export function dropTrick(movie: string | null | undefined, stillOpen: boolean) {

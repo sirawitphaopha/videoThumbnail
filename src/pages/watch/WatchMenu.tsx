@@ -2,34 +2,51 @@
    ตั้งจุดเริ่ม ตั้งจุดจบ แตกเฟรมช่วงนี้ แตกเฟรมทั้งฉากนี้ บันทึก คัดลอก กดหัวใจ ดูในโปรแกรมข้างนอก เปลี่ยนชื่อหนัง (BUGS ข้อ 170.5 ①)
    เมนูเปิดแล้วภาพของ mpv ซ่อน ขึ้นภาพนิ่งแทน (mpvView.ts) ปิดเมนูแล้วกลับมาแสดง */
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
-import { IbPencil, IbPlay, IcCopy, IcExpand, IcFrames, IcLike, IbSave } from "../../components/icons";
+import { IbPencil, IbPlay, IcCopy, IcExpand, IcFrames, IcLike, IbSave, IcInfo, IcMix } from "../../components/icons";
 import type { PlayerInfo } from "../../lib/api";
 import { likeWhy } from "../framegrab/grabActions";
 
 import type { WatchTrack } from "../../lib/api";
 import { pickTrack, trackDetail, trackName } from "./tracks";
+import { clock } from "../framegrab/grabCalc";
+import { setSpeed, SPEEDS, speedLabel } from "./speed";
 
-export type WatchAct = "markIn" | "markOut" | "grab" | "grabScene" | "save" | "copy" | "like" | "rename" | "exitFull";
+export type WatchAct = "markIn" | "markOut" | "grab" | "grabScene" | "save" | "copy" | "like" | "rename" | "exitFull" | "infoPage" | "infoPop" | "av" | "subPage";
 
 export default function WatchMenu(p: { x: number; y: number; title: string; id: string | null; onShelf: boolean; liked: boolean; ready: boolean; players: PlayerInfo[] | null; full: boolean; tracks: WatchTrack[]; bounds?: { left: number; top: number; right: number; bottom: number } | null;
+  /** บทของหนัง เวลาเริ่มนับจากเฟรมแรก (มิลลิวินาที) กับเวลาที่ภาพอยู่ ความเร็วที่เล่นอยู่ (BUGS ข้อ 177.8) */
+  chapters: { ms: number; title: string }[]; posMs: number;
+  /** หนังกำลังเล่น บันทึกเฟรมกดไม่ได้ (BUGS ข้อ 177.11 "ตอนหนังเล่นอยู่ ให้บันทึกเฟรมไม่ได้") */
+  playing: boolean; speed: number; onChapter: (ms: number) => void;
   onAct: (a: WatchAct) => void; onPlayer: (pl: PlayerInfo | null) => void; onClose: () => void }) {
   const run = (a: WatchAct) => () => { p.onClose(); p.onAct(a); };
   const it = (id: WatchAct, label: string, icon?: React.ReactNode, why?: string | null): CtxItem => ({ id, label, icon, why, run: run(id) });
   const wait = p.ready ? null : "กำลังเปิดหนัง รอสักครู่";
   const others = (p.players ?? []).filter((x) => x.exists);
   const auds = p.tracks.filter((x) => x.kind === "audio"), subs = p.tracks.filter((x) => x.kind === "sub");
+  // บทที่กำลังดู บทสุดท้ายที่เริ่มไม่เกินเวลาที่ภาพอยู่
+  let curCh = -1; p.chapters.forEach((c, i) => { if (c.ms <= p.posMs + 1) curCh = i; });
   const groups: CtxItem[][] = [
     // เต็มจออยู่ ข้อแรกของเมนูคือออกจากเต็มจอ (BUGS ข้อ 175.53 "คลิกขวาก็ต้องออกจากฟูลสกรีนด้วยสิ")
     ...(p.full ? [[it("exitFull", "ออกจากเต็มจอ", <IcExpand size={15} />)]] : []),
     // ไอคอนวงเล็บเปิดกับวงเล็บปิดตรงขีดเฟรม บอกจุดเริ่มกับจุดจบของช่วง (BUGS ข้อ 175.92 "ไหน icon")
     [it("markIn", "ตั้งจุดเริ่มตรงนี้", <IcMarkIn />), it("markOut", "ตั้งจุดจบตรงนี้", <IcMarkOut />)],
     [it("grab", "แตกเฟรมช่วงนี้", <IcFrames size={15} />), it("grabScene", "แตกเฟรมทั้งฉากนี้", <IcFrames size={15} />)],
-    [it("save", "บันทึกเฟรมนี้", <IbSave size={15} />, wait), it("copy", "คัดลอกเฟรมนี้", <IcCopy size={15} />, wait),
+    [it("save", "บันทึกเฟรมนี้", <IbSave size={15} />, wait ?? (p.playing ? "หนังกำลังเล่นอยู่ หยุดหนังก่อนจึงจะบันทึกเฟรมได้" : null)), it("copy", "คัดลอกเฟรมนี้", <IcCopy size={15} />, wait),
       it("like", p.liked ? "เลิกหัวใจเฟรมนี้" : "กดหัวใจเฟรมนี้", <IcLike size={15} fill={p.liked} />, likeWhy(p.id))],
+    // ไปบทกับความเร็วการเล่น (BUGS ข้อ 177.8 พี่กันเลือก "เอา") · หนังไม่มีบท ข้อไปบทกดไม่ได้พร้อมเหตุผล
+    [{ id: "chapter", label: "ไปบท", icon: <IcChapter />, why: p.chapters.length ? null : "หนังเรื่องนี้ไม่มีบท",
+      sub: p.chapters.map((c, i) => ({ id: `chapter:${i}`, label: `${c.title || `บทที่ ${i + 1}`}  ${clock(c.ms, false)}`, on: i === curCh, run: () => { p.onClose(); p.onChapter(c.ms); } })) },
+      { id: "speed", label: "ความเร็ว", icon: <IcSpeed />, sub: SPEEDS.map((v) => ({ id: `speed:${v}`, label: speedLabel(v), on: v === p.speed, run: () => { p.onClose(); setSpeed(v); } })) }],
     // เลือกแทร็กเสียงกับซับจากเมนูได้เลย ไม่ต้องลงไปที่แถบล่าง กางรายการออกด้านขวา เครื่องหมายถูกตรงแทร็กที่เลือกอยู่ (BUGS ข้อ 175.83 "เลือกเสียง เลือกซับตรงนี้ได้ด้วยสิ")
     [...(auds.length ? [{ id: "audio", label: "เสียง", icon: <IcSpeaker />, sub: auds.map((x, i) => ({ id: `audio:${x.id}`, label: `${trackName(x, i)}  ${trackDetail(x)}`, on: x.selected || (!auds.some((a) => a.selected) && i === 0), run: () => { p.onClose(); pickTrack("audio", String(x.id)); } })) }] : []),
       ...(subs.length ? [{ id: "sub", label: "ซับ", icon: <IcSubBox />, sub: [{ id: "sub:0", label: "ปิดซับ", on: !subs.some((x) => x.selected), run: () => { p.onClose(); pickTrack("sub", "0"); } },
         ...subs.map((x, i) => ({ id: `sub:${x.id}`, label: `${trackName(x, i)}  ${trackDetail(x)}`, on: x.selected, run: () => { p.onClose(); pickTrack("sub", String(x.id)); } }))] }] : [])],
+    // เปิดหนังเรื่องนี้ในหน้าอื่นของโปรแกรม รายละเอียดไฟล์เลือกได้ว่าไปหน้านั้นหรือเปิดเป็นหน้าต่างซ้อนบนหน้านี้ (BUGS ข้อ 177.8 "อยากให้เลือกได้ว่าจะไปหน้านั้นเลยไหม หรือจะขึ้น popup")
+    [{ id: "goto", label: "เปิดในหน้าอื่น", icon: <IcGoto />, sub: [
+      it("infoPage", "ไปหน้า MediaInfo", <IcInfo size={15} />), it("infoPop", "ดู MediaInfo บนหน้านี้", <IcInfo size={15} />),
+      it("av", "ไปหน้าเสียงและซับ", <IcMix size={15} />), it("subPage", "ไปหน้าซับไตเติล", <IcSubBox />),
+    ] }],
     [{ id: "outside", label: "ดูในโปรแกรมข้างนอก", icon: <IbPlay size={15} />, sub: [
       { id: "outside:default", label: "โปรแกรมที่ตั้งไว้", icon: <IbPlay size={15} />, run: () => { p.onClose(); p.onPlayer(null); } },
       ...others.map((pl) => ({ id: `outside:${pl.name}`, label: pl.name, icon: pl.icon ? <img className="plicon" src={pl.icon} alt="" width={15} height={15} /> : <IbPlay size={15} />, run: () => { p.onClose(); p.onPlayer(pl); } })),
@@ -43,6 +60,12 @@ const svg = (d: React.ReactNode) => <svg width="15" height="15" viewBox="0 0 24 
 const IcSpeaker = () => svg(<><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></>);
 /** กล่องซับ */
 const IcSubBox = () => svg(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 15h4M13 15h4M7 11h10" /></>);
+/** บทของหนัง ขีดตั้งบนเส้นเวลา */
+const IcChapter = () => svg(<><path d="M3 12h18" /><path d="M7 7v10M14 7v10" /></>);
+/** ความเร็ว หน้าปัด */
+const IcSpeed = () => svg(<><path d="M4 16a8 8 0 1 1 16 0" /><path d="m12 16 4-5" /></>);
+/** ไปหน้าอื่น ลูกศรออกจากกล่อง */
+const IcGoto = () => svg(<><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>);
 /** ตั้งจุดเริ่ม วงเล็บเปิดกับขีดเฟรม */
 const IcMarkIn = () => svg(<><path d="M10 5H6v14h4" /><path d="M14 8v8" /></>);
 /** ตั้งจุดจบ ขีดเฟรมกับวงเล็บปิด */

@@ -265,10 +265,11 @@ check("175.41 กดค่อนขวาของแถบสีแล้วป
 // ---------- 175.33 175.37 175.38 เส้นแบ่งของหน้าดูหนัง ภาพหนังมุมเหลี่ยม เส้นใต้แถบชื่อโปรแกรมกับเส้นขอบขวาของเมนูซ้าย ----------
 const lines = await p.evaluate(() => {
   const cs = (sel, prop) => { const e = document.querySelector(sel); return e ? getComputedStyle(e)[prop] : null; };
-  return { titlebar: cs(".titlebar", "borderBottomWidth"), side: cs(".side", "borderRightWidth"), wtop: cs("[data-watch].wp > .wtop", "borderBottomWidth"), wbar: cs("[data-watch].wp > .wbar", "borderTopWidth"), wframe: cs("[data-watch] .wframe", "borderTopLeftRadius") };
+  return { titlebar: cs(".titlebar", "borderBottomWidth"), side: cs(".side", "borderRightWidth"), wtop: cs("[data-watch].wp > .wtop", "borderBottomWidth"), topInTitle: !!document.querySelector(".titlebar [data-wtopbar]"), wbar: cs("[data-watch].wp > .wbar", "borderTopWidth"), wframe: cs("[data-watch] .wframe", "borderTopLeftRadius") };
 });
 check("175.6 เส้นใต้แถบชื่อโปรแกรมกับเส้นขอบขวาของเมนูซ้ายกลับมาแล้ว", lines.titlebar === "1px" && lines.side === "1px", JSON.stringify(lines));
-check("175.33 175.37 หน้าดูหนังมีเส้นแบ่งใต้หัวและเหนือแถบปุ่มล่าง", lines.wtop === "1px" && lines.wbar === "1px", JSON.stringify(lines));
+check("175.33 175.37 หน้าดูหนังมีเส้นแบ่งใต้หัวและเหนือแถบปุ่มล่าง", (lines.wtop === "1px" || (lines.topInTitle && lines.titlebar === "1px")) && lines.wbar === "1px", JSON.stringify(lines));
+// หัวหน้าดูหนังย้ายเข้าแถบชื่อโปรแกรมแล้ว เส้นใต้หัวคือเส้นใต้แถบชื่อโปรแกรม
 check("175.38 กรอบภาพหนังของหน้าดูหนังมุมเหลี่ยม", lines.wframe === "0px", JSON.stringify(lines));
 // ---------- 175.33 175.40 หน้าเฟรม เส้นแบ่งใต้หัว กดชื่อหนังเลือกเรื่องใหม่ได้ ----------
 await p.click("[data-rangego]"); await sleep(1200);

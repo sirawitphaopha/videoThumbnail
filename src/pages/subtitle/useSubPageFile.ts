@@ -8,7 +8,8 @@ import { trackFrom } from "../../lib/avJob";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { MOVIE_EXT, extOf, type Loaded, type Exp, vidOf, refOf } from "./subPageShared";
 
-export type SpProps = { onAv: () => void; onSettings?: () => void };
+/** initialPath มาจากเมนูคลิกขวาของหน้าดูหนัง เปิดไฟล์นั้นให้เลย แล้วเรียก onConsumed (BUGS ข้อ 177.8) */
+export type SpProps = { onAv: () => void; onSettings?: () => void; initialPath?: string | null; onConsumed?: () => void };
 
 export function useSubPageFile(p: SpProps) {
   const { onAv, onSettings } = p;
@@ -107,5 +108,5 @@ export function useSubPageFile(p: SpProps) {
     } catch (e) { setExp({ key, label, item, s: "failed", err: String(e) }); }
   };
   // ผลสำเร็จหายเอง ผิดพลาดกับชื่อชนค้างไว้จนกว่าจะกด (สกิล save-status)
-  return { file, setFile, busy, setBusy, err, setErr, over, setOver, view, setView, videoErr, setVideoErr, exp, setExp, subTab, setSubTab, imgMode, setImgMode, pageOn, active, ttl, setTtl, guard, setGuard, whenSaved, openNow, open, pick, openRef, fileRef, viewRef, pickTrack, setVideo, addSubFile, addSub, subRef, addVideo, videoRef, doExport, onAv, onSettings };
+  return { file, setFile, busy, setBusy, err, setErr, over, setOver, view, setView, videoErr, setVideoErr, exp, setExp, subTab, setSubTab, imgMode, setImgMode, pageOn, active, ttl, setTtl, guard, setGuard, whenSaved, openNow, open, pick, openRef, fileRef, viewRef, pickTrack, setVideo, addSubFile, addSub, subRef, addVideo, videoRef, doExport, onAv, onSettings, initialPath: p.initialPath ?? null, onConsumed: p.onConsumed };
 }
