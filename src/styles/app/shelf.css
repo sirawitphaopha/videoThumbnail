@@ -262,3 +262,34 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 /* ข้อที่มีทั้งเครื่องหมายถูกและลูกศรเมนูย่อย ลูกศรชิดถัดจากเครื่องหมายถูก · ข้อที่มีถูกแต่ไม่มีลูกศรในเมนูเดียวกันเว้นที่เท่าลูกศร เครื่องหมายถูกตรงแนวกันทุกข้อ (เมนูโฟลเดอร์ BUGS ข้อ 178.19) */
 .mm .mm-on + .mm-more { margin-left: 8px; }
 .mm:has(.mm-on + .mm-more) .mm-item:has(.mm-on):not(:has(.mm-more))::after { content: ""; flex: none; width: 20px; }
+/* ชื่อในข้อเมนูยาวเกินกล่องหดได้ ไม่ดันลูกศรเมนูย่อยตกขอบ ชื่อล้นจางท้ายด้วยตัวกลาง longName (BUGS ข้อ 178.22) · เครื่องหมายถูกในช่องไอคอนสีเข้ม */
+.mm-item .mm-lbl { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.mm-item .mm-ic .mm-check { color: var(--accent-ink); }
+/* จำนวนเรื่องท้ายข้อเมนู ชิดขวาเรียงตรงกันทุกข้อ ข้อที่มีลูกศรเมนูย่อยกับข้อที่ไม่มีตรงแนวกัน (BUGS ข้อ 178.23) */
+.mm-hint { flex: none; margin-left: auto; padding-left: 16px; color: var(--txt3); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mm .mm-hint + .mm-more { margin-left: 8px; }
+.mm:has(.mm-hint + .mm-more) .mm-item:has(.mm-hint):not(:has(.mm-more))::after { content: ""; flex: none; width: 20px; }
+/* ป้ายนามสกุลมีกรอบอยู่หน้าขนาดภาพ (BUGS ข้อ 179.10) · ป้ายที่ตามด้วยข้อความท้ายข้อ ข้อความเลิกดันตัวเองไปขวา ป้ายดันแทน */
+.mm-tag { flex: none; margin-left: auto; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 16px; color: var(--accent-ink); }
+.mm .mm-tag + .mm-hint { margin-left: 0; padding-left: 8px; }
+/* ขนาดภาพในเมนูภาพของส่วนเลือกช่วงกว้างพอสำหรับ 3840 × 2160 ชิดขวาตรงกันทุกข้อ ไม่ทับกัน */
+[data-rangepeekmenu] .mm-hint { min-width: 11ch; text-align: right; }
+/* ข้อที่มีทั้งข้อความท้ายข้อและเครื่องหมายถูก เครื่องหมายถูกชิดต่อจากข้อความ · ข้อที่ไม่มีเครื่องหมายถูกในเมนูเดียวกันเว้นที่เท่ากัน ข้อความท้ายข้อตรงแนวทุกข้อ (BUGS ข้อ 179.12 "เว้นที่ให้ลูกษร") */
+.mm .mm-hint + .mm-on { margin-left: 0; padding-left: 8px; }
+/* ข้อที่มีข้อความท้ายข้อกับลูกศรเมนูย่อย ลูกศรชิดต่อจากข้อความ กว้างเท่าเครื่องหมายถูก ข้อความตรงแนวกับข้อที่มีเครื่องหมายถูก (BUGS ข้อ 179.14) */
+.mm .mm-hint ~ .mm-more { margin-left: 0; padding-left: 10px; box-sizing: content-box; }
+/* ช่องว่างแทนเครื่องหมายถูกในข้อที่ไม่ได้เลือก ขนาดเท่าเครื่องหมายถูก ลูกศรเมนูย่อยกว้างเท่ากัน ข้อความท้ายข้อตรงแนวทุกข้อ (BUGS ข้อ 179.12) */
+.mm .mm-onslot { display: inline-block; width: 14px; height: 14px; }
+.mm .mm-hint ~ .mm-more { padding-left: 8px; padding-right: 2px; }
+/* ลูกศรเมนูย่อยหลังข้อความท้ายข้อกว้างเท่าเครื่องหมายถูกพอดี ข้อ JPG ตรงแนวกับข้ออื่น (BUGS ข้อ 179.12 ต่อ) */
+.mm.mm .mm-hint ~ .mm-more { margin-left: 0; padding-left: 8px; padding-right: 0; width: 14px; height: 14px; }
+/* ข้อที่มีช่องเครื่องหมายถูกอยู่แล้ว ไม่ต้องเว้นที่ลูกศรเพิ่มตามกฎเมนูโฟลเดอร์ (178.23) เดิมข้ออื่นได้ที่ว่างเกิน 20 จุด ข้อ JPG ไม่ตรงแนว (BUGS ข้อ 179.12 ต่อ) */
+.mm:has(.mm-hint + .mm-more) .mm-item:has(.mm-hint):has(.mm-on):not(:has(.mm-more))::after { display: none; }
+/* เมนูคลิกขวาที่เปิดจากในตัวดูรูปเต็มจออยู่เหนือตัวดูรูป รวมกล่องย่อย (BUGS ข้อ 179.18) */
+body:has([data-onviewer]) .mm { z-index: calc(var(--z-viewer) + 1); }
+/* ช่องว่างแทนลูกศรของข้อที่ไม่มีเมนูย่อยกว้างเท่าลูกศรตอนนี้ 22 จุด ขนาดภาพตรงแนวทุกข้อ (BUGS ข้อ 179.17 ต่อ เดิมเหลื่อม 2 จุด) */
+.mm:has(.mm-hint + .mm-more) .mm-item:has(.mm-hint):not(:has(.mm-more))::after { width: 22px; }
+/* เมนูภาพของส่วนเลือกช่วงกว้างได้ 440 จุด ป้ายนามสกุลกับขนาดภาพ 4K ไม่ดันชื่อข้อจนโดนตัดแล้ววิ่ง (BUGS ข้อ 179.20) */
+.mm[data-rangepeekmenu] { max-width: 440px; }
+/* ไฮไลต์ข้อในกล่องย่อยมุมมนเหมือนเมนูหลัก เส้นคั่นระหว่างข้อยังอยู่ (BUGS ข้อ 179.22 "ไฮไลต์ไม่ขอบมนเลย" · เดิม 175.93 ตั้งมุมเหลี่ยม) */
+.mm.mm-fly .mm-item { border-radius: 7px; }

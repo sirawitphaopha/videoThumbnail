@@ -30,7 +30,10 @@ export default function HdrAsk() {
         <div className="stat info" style={{ marginTop: 0 }}><CardIcon kind="info" /><div>
           <Phr>{`เก็บสี ${what} ได้เฉพาะไฟล์ HEIC ซึ่งเปิดดูสีจริงได้บนจอที่รองรับ HDR\nถ้าไม่เปลี่ยน ภาพจะเป็นภาพธรรมดา 8 บิตที่แปลงสีให้แล้ว เปิดได้ทุกที่`}</Phr>
         </div></div>
-        <div className="small" style={{ marginTop: 8 }}><Phr>{`โปรแกรมจำคำตอบของ ${req.name} ไว้ ไม่ถามซ้ำ\nคำตอบนี้ใช้เฉพาะเรื่องนี้ หนังเรื่องอื่นยังใช้ชนิดเดิม`}</Phr></div>
+        {/* ชื่อไฟล์อยู่บรรทัดของตัวเอง ตัดบรรทัดในชื่อได้ ไม่อยู่กลางประโยค (BUGS ข้อ 181 เดิมชื่อยาวตกบรรทัดทั้งก้อน บรรทัดบนเหลือคำไทยไม่กี่คำแล้วโดนกระจายจนถ่าง) */}
+        <div className="small hdr-file" style={{ marginTop: 8, wordBreak: "break-all", textAlign: "left", color: "var(--txt2)" }} title={req.name} data-hdr-file>{req.name}</div>
+        {/* บรรทัดเดียว (BUGS ข้อ 181.1 "เอาเเค่บรรทัดเดียว") */}
+        <div className="small" style={{ marginTop: 4 }} data-hdr-note><Phr>{"โปรแกรมจำคำตอบไว้เฉพาะเรื่องนี้ ครั้งหน้าไม่ถามซ้ำ"}</Phr></div>
       </div>
     </Dialog>
   );

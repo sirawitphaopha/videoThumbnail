@@ -1,10 +1,13 @@
 /* ส่วนของหน้าเฟรม แถบบน กับเมนูคลิกขวา (BUGS ข้อ 170 ขั้น 4 5 6) */
+import { useEffect as useEffectTtl, useState as useStateTtl } from "react";
+import { createPortal } from "react-dom";
+import { usePageActive } from "../../lib/pageActive";
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { Keep, Seg } from "../../components/ui";
 import SaveFormat from "./SaveFormat";
-import { IbPencil, IbSave, IcCopy, IcCoverL, IcCoverM, IcCoverS, IcFolder, IcFrames, IcLike, IcPoster, IcWatch, IbEye } from "../../components/icons";
+import { IbPencil, IbSave, IcCopy, IcCoverL, IcCoverM, IcCoverS, IcFolder, IcFrames, IcLike, IcPoster, IcWatch, IbEye, IbRange, IcClose } from "../../components/icons";
 import { setDiv, setGrab, setSize, type GrabSize, type GrabTab } from "../../lib/grabJob";
 import { pickFile } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
@@ -20,6 +23,10 @@ const DIV_TIP ={ w: "เลือกว่าจะให้ตารางแ�
 export function GrabTop({ pg, acts, likes, onAsk }: { pg: GrabCtx; acts: GrabActs; likes: number; onAsk: () => void }) {
   const { g, fr } = pg;
   const shelf = useLibrary().movies.filter((m) => !m.missing);
+  // แถวชื่อไฟล์กับปุ่มขึ้นแถบชื่อโปรแกรมตอนหน้าเฟรมเปิดอยู่ แบบหน้าดูหนัง (BUGS ข้อ 180 พี่กันสั่ง "ย้ายไปบาร์")
+  const active = usePageActive();
+  const [ttl, setTtl] = useStateTtl<HTMLElement | null>(null);
+  useEffectTtl(() => { setTtl(document.querySelector<HTMLElement>("[data-ttl-slot]")); }, []);
   if (!g.movie) return null;
   const name = g.movie.split(/[\\/]/).pop() ?? g.movie;
   const r = g.range;
@@ -28,21 +35,22 @@ export function GrabTop({ pg, acts, likes, onAsk }: { pg: GrabCtx; acts: GrabAct
   const tabs: { value: GrabTab; label: string }[] = [{ value: "grid", label: "ตารางเฟรม" }, { value: "likes", label: likes ? `เฟรมที่ชอบ ${likes}` : "เฟรมที่ชอบ" }, { value: "scenes", label: "ฉากทั้งเรื่อง" }];
   return (
     <div className="gtop" data-gtop>
-      <div className="gtop-row">
+      {active && ttl && createPortal(<div className="gtop-row gtop-bar" data-gtopbar>
         {/* กดชื่อหนังแล้วเลือกเรื่องใหม่จากชั้นวางหรือจากเครื่องได้เลย ไม่ต้องปิดหนังก่อน (BUGS ข้อ 175.40 "ให้มันเลือกเรื่องใหม่จากตรงนี้ด้วยสิ") */}
-        <div className="gname" title={g.movie} data-gname><IcFrames size={18} />
-          <Dropdown label="หนังที่เปิด" search hint="พิมพ์ค้นชื่อหนัง" value={g.movie} display={() => name}
+        <div className="gname" title={g.movie} data-gname><IcFolder size={18} />
+          <Dropdown label="หนังที่เปิด" search stretch hint="พิมพ์ค้นชื่อหนัง" value={g.movie} display={() => name}
             options={[{ value: PICK, label: "เลือกไฟล์จากเครื่อง" }, ...(shelf.some((m) => m.path === g.movie) ? [] : [{ value: g.movie, label: name }]),
               ...shelf.map((m) => ({ value: m.path, label: m.name, note: m.likes?.length ? `หัวใจ ${m.likes.length}` : undefined }))]}
             onChange={(v) => { if (v === PICK) void pickFile("movie").then((x) => x && pg.openMovie(x, null)); else if (v !== g.movie) pg.openMovie(v, shelf.find((m) => m.path === v)?.id ?? null); }} />
         </div>
         {r && fr && <span className="small grange" data-grange>{clock(fr.timeAt(r.a))} ถึง {clock(fr.timeAt(r.b + 1))} ยาว {(spanMs(fr, r) / 1000).toFixed(1)} วินาที {countOf(r).toLocaleString("en-US")} เฟรม</span>}
         <span className="gspace" />
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onAsk} aria-disabled={!g.table} title={g.table ? "เลือกช่วงเวลาใหม่ ช่วงเดิมถูกแทนที่" : "กำลังอ่านเวลาของเฟรม"} data-gask><Keep all={["เปลี่ยนช่วง", "เลือกช่วงเวลา"]}>{r ? "เปลี่ยนช่วง" : "เลือกช่วงเวลา"}</Keep></button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onAsk} aria-disabled={!g.table} title={g.table ? "เลือกช่วงเวลาใหม่ ช่วงเดิมถูกแทนที่" : "กำลังอ่านเวลาของเฟรม"} data-gask><Keep all={["เปลี่ยนช่วง", "เลือกช่วงเวลา"]} icon={<IbRange size={15} />}>{r ? "เปลี่ยนช่วง" : "เลือกช่วงเวลา"}</Keep></button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={acts.watchHere} title={r ? "ดูหนังที่จุดเริ่มของช่วงนี้ในหน้าดูหนัง" : "ดูหนังเรื่องนี้ในหน้าดูหนัง แล้วกดแตกเฟรมตรงฉากที่ต้องการ"} data-gwatch><Keep all={["ดูหนังตรงนี้", "ดูหนัง"]} icon={<IcWatch size={15} />}>{r ? "ดูหนังตรงนี้" : "ดูหนัง"}</Keep></button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={closeGrab} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-gclose>ปิดหนัง</button>
-      </div>
-      <div className="gtop-row">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={closeGrab} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-gclose><IcClose size={15} />ปิดหนัง</button>
+      </div>, ttl)}
+      {/* ตอนอยู่ในส่วนเลือกช่วง แถวแท็บกับขนาดภาพซ่อนไว้ ยังไม่มีเฟรมให้ใช้ (BUGS ข้อ 180.5 "ตอนอยู่ในหน้าเลือกเเตกเฟรม เอาปุ่มนี้ยังไม่เเสดง ซ้อนไว้") */}
+      {!g.ask && <div className="gtop-row">
         <Seg small label="แท็บของหน้าเฟรม" value={g.tab} onChange={(v) => setGrab({ tab: v as GrabTab, view: null })} options={tabs} />
         {g.tab === "grid" && <>
           <span className="gdiv"><Dropdown label="เฟรมที่แสดง" value={String(g.div)} options={divOpts} onChange={(v) => setDiv(Number(v) as Div)} /><InfoTip title="เฟรมที่แสดงในตาราง" tip={DIV_TIP} /></span>
@@ -57,7 +65,7 @@ export function GrabTop({ pg, acts, likes, onAsk }: { pg: GrabCtx; acts: GrabAct
           <SaveFormat />
           <button type="button" className="btn btn-main btn-sm" onClick={() => void acts.save(g.sel)} data-gselsave><IbSave size={15} />บันทึก {g.sel.length.toLocaleString("en-US")} ภาพ ({acts.fmt})</button>
         </>}
-      </div>
+      </div>}
     </div>
   );
 }

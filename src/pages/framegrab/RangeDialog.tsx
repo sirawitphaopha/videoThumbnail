@@ -1,8 +1,15 @@
 /* หน้าต่างเลือกเวลาก่อนแตกเฟรม (BUGS ข้อ 170 ขั้น 4 · ROADMAP 28.10 28.11 28.24.3 28.25.1 28.25.3)
    เลือกได้สามทาง พิมพ์เวลาเริ่มกับเวลาจบ กดบนเส้นเวลา (ย้อน 1 วินาที ไปข้างหน้า 4 วินาที) หรือปรับความยาว 1 ถึง 10 วินาที
-   ช่วงทั้งฉากที่ยาวเกิน 10 วินาที บอกในหน้าต่างว่าตัดเหลือ 10 วินาทีแรก ลากแถบสีไปช่วงอื่นในฉากได้ */
+   ช่วงทั้งฉากที่ยาวเกิน 10 วินาที บอกในหน้าต่างว่าตัดเหลือ 10 วินาทีแรก ลากแถบสีไปช่วงอื่นในฉากได้
+   inline ขึ้นเต็มพื้นที่เนื้อหาของหน้าเฟรมแทนหน้าต่างซ้อน ภาพของจุดที่เลือกใหญ่ตามที่ว่าง (BUGS ข้อ 179 พี่กันถาม "ทำไมหน้านี้เราไม่ทำใหญ่ๆเลย ไม่ต้อง popup ให้มันอยู่ในหน้านี้เลย" "เพราะเรารู้สึกว่าภาพมันเล็ก")
+   ไม่ส่ง inline เป็นหน้าต่างซ้อนของหน้าดูหนังตามข้อ 175.55 แต่กว้างและภาพสูงตามขนาดจอ (พี่กันเลือก "หน้าดูหนังคงเป็นหน้าต่างเดิม")
+   ปิดได้ทางปุ่มยกเลิกกับ Esc ทั้งสองแบบ */
 import { useEffect, useRef, useState } from "react";
 import Dialog from "../../components/Dialog";
+import { useEscClose } from "../../lib/popup";
+import { useHotkeys } from "../../lib/hotkeys";
+import { hk } from "../../lib/keymap";
+import { usePageActiveRef } from "../../lib/pageActive";
 import { IbFrameNext, IbFramePrev, IcFrames } from "../../components/icons";
 import type { VidTable } from "../../lib/api";
 import type { Framerate } from "../../lib/vidFrames";
@@ -21,8 +28,14 @@ const NEAR_TIP: Tip = { w: "เส้นนี้ขยายเฉพาะร�
   ["เส้นบางสีเทา", "คือคีย์เฟรมของหนัง จุดที่หนังเก็บภาพไว้เต็มภาพ ภาพเล็กตอนชี้ใช้ภาพที่คีย์เฟรมก่อนจุดที่ชี้ จึงขึ้นเร็วแต่อาจคลาดจากจุดที่ชี้ไม่กี่วินาที ส่วนเฟรมที่แตกจริงตรงทุกเฟรม", "", ""],
   ["แถบสี", "คือช่วงที่จะแตกเฟรม ลากปุ่มที่ปลายสองข้างเพื่อปรับจุดเริ่มกับจุดจบ ยาวได้ไม่เกิน 10 วินาที", "", ""],
 ] };
+/* วิธีเลือกช่วง เดิมเป็นข้อความสองบรรทัดใต้หัวข้อ ย้ายเข้าปุ่ม ⓘ ข้างหัวข้อ กดแล้วค่อยอ่าน (BUGS ข้อ 179.1 พี่กันสั่ง "เอาคำอธบิบายเป็นปุ่มกดดู") */
+const HELP_TIP: Tip = { w: "", o: [
+  ["กดบนเส้นเวลา", "ได้ช่วงที่เริ่มก่อนจุดนั้น 1 วินาทีและจบหลังจุดนั้น 4 วินาที", "", ""],
+  ["ปรับช่วง", "ลากปลายแถบสี พิมพ์เวลาเริ่มกับเวลาจบ หรือเลื่อนแถบความยาว โดยยาวได้ไม่เกิน 10 วินาที", "", ""],
+] };
+const Help = () => <span className="grd-help" data-range-help><InfoTip title="วิธีเลือกช่วงเวลา" tip={HELP_TIP} /></span>;
 
-export default function RangeDialog(p: { movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; blockWhy?: string | null; onGo: (r: Range) => void; onClose: () => void }) {
+export default function RangeDialog(p: { inline?: boolean; movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; blockWhy?: string | null; onGo: (r: Range) => void; onClose: () => void }) {
   const count = p.table.times.length, durMs = p.fr.timeAt(count);
   const [r, setR] = useState<Range>(p.init);
   const [aTxt, setATxt] = useState(clock(p.fr.timeAt(p.init.a)));
@@ -97,20 +110,24 @@ export default function RangeDialog(p: { movie: string; table: VidTable; fr: Fra
     onPeek: (on: boolean) => setPeeks((n) => Math.max(0, n + (on ? 1 : -1))) };
   // พิมพ์ช่วงเกิน 10 วินาทีแล้วกดแตกเฟรมเลย ครั้งแรกตัดแล้วบอกก่อน ไม่ปิดหน้าต่างทันที (ผู้ช่วยตรวจทาน ข้อ 14)
   const go = () => { if (p.blockWhy) return; const c = commit(); if (!c) return; if (cutJust.current) { cutJust.current = false; return; } p.onGo(c.x); };
-  // แบบ work กดนอกหน้าต่างแล้วไม่ปิด ปิดได้ทางปุ่มยกเลิกกับ Esc (BUGS ข้อ 175.17 "ห้ามกดข้างนอกเเล้วpopup หาย")
-  return (
-    <Dialog open onClose={p.onClose} kind="work" width={760} title="เลือกช่วงเวลาที่จะแตกเฟรม"
-      actions={<>
-        <button type="button" className="btn btn-ghost" onClick={p.onClose}>ยกเลิก</button>
-        <button type="button" className={"btn " + (p.blockWhy ? "btn-wait" : "btn-main")} onClick={go} aria-disabled={!!p.blockWhy || undefined} title={p.blockWhy ?? undefined} data-rangego><IcFrames size={15} />แตกเฟรม {countOf(r).toLocaleString("en-US")} ภาพ</button>
-      </>}>
+  // ปิดได้ทางปุ่มยกเลิกกับ Esc · ไม่มีข้างนอกให้กดพลาดแล้ว เพราะเป็นส่วนของหน้า (BUGS ข้อ 175.17 179)
+  // แบบหน้าต่างให้หน้าต่างกลางจัดการ Esc เอง
+  useEscClose(!!p.inline, p.onClose);
+  // เลื่อนช่วงทั้งช่วงไป d เฟรม ความยาวเท่าเดิม ใช้ทั้งลูกศรข้างแถบภาพกับคีย์ลัด (BUGS ข้อ 179.19 179.25)
+  const stepBy = (d: number) => { const n = r.b - r.a + 1, a = Math.max(0, Math.min(count - n, r.a + d)); if (a !== r.a) show({ a, b: a + n - 1 }); };
+  const sec = Math.max(1, Math.round(p.fr.value));
+  const activeRef = usePageActiveRef();
+  // แบบหน้าต่างของหน้าดูหนัง คีย์ลัดของหน้าถูกปิดตอนหน้าต่างเปิด จึงบอกว่าใช้กับหน้าต่างนี้ได้
+  const dlgSel = p.inline ? undefined : { dialog: "[data-rangedlg]" };
+  useHotkeys([hk("range.next", () => stepBy(1), dlgSel), hk("range.prev", () => stepBy(-1), dlgSel), hk("range.fwd", () => stepBy(sec), dlgSel), hk("range.back", () => stepBy(-sec), dlgSel)], activeRef);
+  const body = (
       <div className="grd" data-rangedlg>
-        <div className="small" style={{ whiteSpace: "pre-line" }} data-range-help>{"กดบนเส้นเวลาเพื่อเลือกช่วงที่เริ่มก่อนจุดนั้น 1 วินาทีและจบหลังจุดนั้น 4 วินาที\nแล้วลากปลายแถบสีหรือพิมพ์เวลาเพื่อปรับ แต่ยาวได้ไม่เกิน 10 วินาที"}</div>
         {/* ที่ว่างของภาพตอนชี้ ภาพของทั้งสองเส้นขึ้นตรงนี้ ไม่ทับข้อความ ไม่โดนกรอบตัด (BUGS ข้อ 175.2) */}
         <div className="wtl-band" ref={setBand} data-wtlband>
           {/* ไม่ได้ชี้ ขึ้นภาพตรงจุดเริ่มของช่วงที่เลือกค้างไว้ (BUGS ข้อ 175.15 เดิมเป็นกรอบคำแนะนำ เอาเมาส์ออกแล้วภาพหาย) */}
           {/* ชี้เส้นอยู่แค่ซ่อนไว้ ไม่ถอดออก เมาส์ผ่านเส้นแล้วกลับมาภาพขึ้นทันที ไม่โหลดใหม่ (BUGS ข้อ 175.26) */}
-          <RestPeek movie={p.movie} table={p.table} fr={p.fr} n={focus} durMs={durMs} aspect={aspectOf(p.table)} band={band} hidden={peeking} />
+          <RestPeek movie={p.movie} table={p.table} fr={p.fr} n={focus} durMs={durMs} aspect={aspectOf(p.table)} band={band} hidden={peeking}
+            onStep={stepBy} />
         </div>
         <div className="grd-cap small" data-grd-cap="all">ทั้งเรื่อง ยาว {clock(durMs, false)} กดตรงไหนก็ได้เพื่อย้ายช่วงไปที่นั่น</div>
         <Timeline {...tl} label="เลือกช่วงบนเส้นเวลาทั้งเรื่อง" markFrame={focus} scale plain onDrag={(on) => setDragging(on ? "all" : null)} />
@@ -134,8 +151,24 @@ export default function RangeDialog(p: { movie: string; table: VidTable; fr: Fra
         {p.cut && <div className="grd-warn" data-range-cut>ฉากนี้ยาว {(spanMs(p.fr, p.full!) / 1000).toFixed(1)} วินาที เกิน 10 วินาทีที่แตกได้ โปรแกรมจึงตั้ง 10 วินาทีแรกของฉากไว้ให้ ลากแถบสีไปช่วงอื่นในฉากได้</div>}
         {bad && <div className="grd-warn" data-range-bad>{bad}</div>}
         {p.blockWhy && <div className="grd-warn" data-range-space>{p.blockWhy} ย้ายโฟลเดอร์แคชไปไดรฟ์อื่นได้ในหน้าตั้งค่าหัวข้อเฟรม</div>}
-        <div className="small" data-range-sum>ช่วง {clock(p.fr.timeAt(r.a))} ถึง {clock(p.fr.timeAt(r.b + 1))} มี {countOf(r).toLocaleString("en-US")} เฟรม หนังเรื่องนี้ {p.fr.value.toFixed(3).replace(/\.?0+$/, "")} เฟรมต่อวินาที</div>
+        {/* สรุปช่วงอยู่แถวเดียวกับปุ่ม ปุ่มชิดขวาแบบท้ายหน้าต่างเดิม */}
+        <div className="grd-foot">
+          <div className="small" data-range-sum>ช่วง {clock(p.fr.timeAt(r.a))} ถึง {clock(p.fr.timeAt(r.b + 1))} มี {countOf(r).toLocaleString("en-US")} เฟรม หนังเรื่องนี้ {p.fr.value.toFixed(3).replace(/\.?0+$/, "")} เฟรมต่อวินาที</div>
+          <button type="button" className="btn btn-ghost" onClick={p.onClose} data-rangecancel>ยกเลิก</button>
+          <button type="button" className={"btn " + (p.blockWhy ? "btn-wait" : "btn-main")} onClick={go} aria-disabled={!!p.blockWhy || undefined} title={p.blockWhy ?? undefined} data-rangego><IcFrames size={15} />แตกเฟรม {countOf(r).toLocaleString("en-US")} ภาพ</button>
+        </div>
       </div>
+  );
+  if (p.inline) return (
+    <section className="grd-page" aria-label="เลือกช่วงเวลาที่จะแตกเฟรม" data-rangepage>
+      <div className="grd-title">เลือกช่วงเวลาที่จะแตกเฟรม<Help /></div>
+      {body}
+    </section>
+  );
+  // แบบ work กดนอกหน้าต่างแล้วไม่ปิด (BUGS ข้อ 175.17) · กว้างตามจอ ไม่เกิน 1,100 จุด ที่ว่างของภาพสูงตามความสูงจอใน grd-dlg (BUGS ข้อ 179)
+  return (
+    <Dialog open onClose={p.onClose} kind="work" width={Math.max(760, Math.min(1100, window.innerWidth - 160))} title={<>เลือกช่วงเวลาที่จะแตกเฟรม<Help /></>}>
+      <div className="grd-dlg">{body}</div>
     </Dialog>
   );
 }

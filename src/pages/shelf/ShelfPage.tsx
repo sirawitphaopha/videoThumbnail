@@ -32,6 +32,7 @@ import { useMovieMenu } from "./useMovieMenu";
 import SortMenu from "./SortMenu";
 import FolderMenu, { isHiddenMovie, useHiddenFolders } from "./FolderMenu";
 import { useTtlAlign } from "./useTtlAlign";
+import { useKeepSel } from "./useKeepSel";
 import type { Movie } from "../../lib/api";
 
 
@@ -64,6 +65,8 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
   const reveal = (m: Movie) => api.revealMovie(m.path).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
   const mm = useMovieMenu({ movies, scanning, selId: sel, setSel, onPage, onPoster, onInfo, onCheck, onGraph, onBitrate, onAv, play, reveal, onWatch: (m) => onWatch(m.path, m.id), onGrab: (m) => onGrab(m.path, m.id) });
   useEffect(() => { wrapRef.current?.scrollTo({ top: 0 }); }, [view]);
+  // เรื่องที่กดอยู่ระดับเดิมตอนแผงขวาเปิดปิดแล้วชั้นวางเรียงใหม่ (BUGS ข้อ 178.24 · useKeepSel.ts)
+  useKeepSel(wrapRef, sel);
 
   const orient = settings?.coverOrient ?? "tall";
   // โฟลเดอร์ที่ซ่อนจากชั้นวาง จัดการในเมนูโฟลเดอร์บนแถบชื่อ (BUGS ข้อ 178.19)

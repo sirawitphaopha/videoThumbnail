@@ -13,6 +13,10 @@ export type CtxItem = {
   run?: () => void;
   /** ข้อที่เลือกอยู่ ขึ้นเครื่องหมายถูกท้ายข้อ (เมนูย่อยเลือกแทร็ก BUGS ข้อ 175.90) */
   on?: boolean;
+  /** ข้อความสั้นท้ายข้อ ชิดขวาตรงแนวกันทุกข้อ เช่นจำนวนเรื่อง (BUGS ข้อ 178.23) */
+  hint?: string;
+  /** ป้ายมีกรอบหน้าข้อความท้ายข้อ เช่นนามสกุลไฟล์ (BUGS ข้อ 179.10) */
+  tag?: string;
   /** ข้อย่อย กดข้อนี้แล้วกาง */
   sub?: CtxItem[];
   /** แถวให้ดาวห้าดวง */
@@ -22,13 +26,17 @@ export type CtxItem = {
 const STAR = "M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6.2-.9z";
 
 /** bounds กรอบที่เมนูต้องอยู่ข้างใน ไม่ส่ง = ทั้งหน้าต่าง · center วางเมนูข้างเมาส์ ให้จุดที่คลิกอยู่กลางความสูงของเมนู ไม่ชิดบนไม่ชิดล่าง (เมนูบนภาพหนัง BUGS ข้อ 175.97 "กึ่งกลางก็ข้างๆเมาส์สิวะ") */
-/** minWidth ความกว้างขั้นต่ำของเมนู เมนูที่กางจากแถบให้กว้างเท่าแถบ (BUGS ข้อ 178.18) */
+/** minWidth ความกว้างขั้นต่ำของเมนู เมนูที่กางจากแถบให้กว้างเท่าแถบ (BUGS ข้อ 178.18) · ส่งแล้วเมนูกว้างตามชื่อได้ถึงขอบหน้าต่าง ไม่ติดเพดาน 320 จุด (BUGS ข้อ 178.22 ชื่อโฟลเดอร์ยาวดันลูกศรตกขอบ) */
 export default function CtxMenu({ menu, title, x, y, groups, onClose, attrs, bounds, center, minWidth }: { menu: string; title: string; x: number; y: number; groups: CtxItem[][]; onClose: () => void; attrs?: Record<string, string>; bounds?: { left: number; top: number; right: number; bottom: number } | null; center?: boolean; minWidth?: number }) {
   useCtxHidden();
   const ref = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
   const [fly, setFly] = useState<{ left: number; top: number } | null>(null);
+  /** เมนูย่อยชั้นที่สอง กางจากข้อในกล่องย่อย (BUGS ข้อ 179.14 พี่กันสั่ง "เราหมายถึงให้มี > เลื่อกการบีบอัด") */
+  const fly2Ref = useRef<HTMLDivElement>(null);
+  const [fly2, setFly2] = useState<{ left: number; top: number } | null>(null);
+  const [open2, setOpen2] = useState<string | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   useEscClose(true, onClose);
@@ -57,6 +65,16 @@ export default function CtxMenu({ menu, title, x, y, groups, onClose, attrs, bou
     const top = Math.max(T + pad, Math.min(r.top - 6, H - h - pad));
     setFly((f) => (f && f.left === left && f.top === top ? f : { left, top }));
   }, [open, pos]);
+  // กล่องย่อยชั้นที่สองข้างขวาของข้อในกล่องย่อย ชิดขอบขวาของจอแล้วไปข้างซ้าย ล้นล่างแล้วดันขึ้น
+  useLayoutEffect(() => {
+    const fl = fly2Ref.current, item = open2 ? flyRef.current?.querySelector<HTMLElement>(`[data-mm="${CSS.escape(open2)}"]`) : null;
+    if (!fl || !item) { setFly2(null); return; }
+    const r = item.getBoundingClientRect(), w = fl.offsetWidth, h = fl.offsetHeight, pad = 8;
+    const L = bounds ? bounds.left : 0, T = bounds ? bounds.top : 0, W = bounds ? bounds.right : window.innerWidth, H = bounds ? bounds.bottom : window.innerHeight;
+    const left = r.right - 2 + w + pad > W ? Math.max(L + pad, r.left - w + 2) : r.right - 2;
+    const top = Math.max(T + pad, Math.min(r.top - 6, H - h - pad));
+    setFly2((f) => (f && f.left === left && f.top === top ? f : { left, top }));
+  }, [open2, fly]);
   // โฟกัสข้อแรกที่กดได้หลังเมนูขึ้นจอแล้ว (ตอนวัดขนาดเมนูยังซ่อนอยู่ โฟกัสไม่ได้)
   const focused = useRef(false);
   useLayoutEffect(() => { if (pos && !focused.current) { focused.current = true; ref.current?.querySelector<HTMLButtonElement>("[role=menuitem]:not([aria-disabled=true])")?.focus(); } }, [pos]);
@@ -73,7 +91,10 @@ export default function CtxMenu({ menu, title, x, y, groups, onClose, attrs, bou
     const j = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length;
     all[j]?.focus();
   };
-  const btn = (it: CtxItem, sub = false): ReactNode => {
+  /** lvl 0 เมนูหลัก 1 กล่องย่อย 2 กล่องย่อยชั้นที่สอง */
+  /** slot รายการนี้มีเครื่องหมายถูกอย่างน้อยหนึ่งข้อ ข้อที่ไม่มีวางช่องว่างเท่าเครื่องหมายถูก ข้อความท้ายข้อตรงแนวทุกข้อ (BUGS ข้อ 179.12 "เราบอกให้เว้นที่ให้ icon") */
+  const btn = (it: CtxItem, lvl = 0, slot = false): ReactNode => {
+    const sub = lvl > 0;
     if (it.stars) {
       const v = it.stars.value, rate = it.stars.onRate;
       return (
@@ -89,34 +110,40 @@ export default function CtxMenu({ menu, title, x, y, groups, onClose, attrs, bou
       );
     }
     const hasSub = !!it.sub?.length;
-    const isOpen = open === it.id;
+    const isOpen = lvl === 0 ? open === it.id : lvl === 1 ? open2 === it.id : false;
     return (
       <Fragment key={it.id}>
         <button type="button" role="menuitem" className={"mm-item" + (it.why ? " off" : "") + (sub ? " sub" : "")} aria-disabled={it.why ? true : undefined} aria-expanded={hasSub ? isOpen : undefined}
           title={it.why ? `${it.label}ไม่ได้ ${it.why}` : undefined}
           // ชี้ข้อที่มีเมนูย่อยแล้วกางเลย ไม่ต้องกด (BUGS ข้อ 175.62 "เอาไปชี้ที่เครื่องเล่นอื่นทำไมมันไม่มี icon โปรแกรมอื่นออกมาให้เลือก")
-          onMouseEnter={() => { if (!sub) setOpen(hasSub && !it.why ? it.id : null); }}
-          onClick={() => { if (it.why) return; if (hasSub) { setOpen(isOpen ? null : it.id); return; } onClose(); it.run?.(); }} data-mm={it.id}>
+          onMouseEnter={() => { if (lvl === 0) { setOpen(hasSub && !it.why ? it.id : null); setOpen2(null); } else if (lvl === 1) setOpen2(hasSub && !it.why ? it.id : null); }}
+          onClick={() => { if (it.why) return; if (hasSub && lvl < 2) { if (lvl === 0) setOpen(isOpen ? null : it.id); else setOpen2(isOpen ? null : it.id); return; } onClose(); it.run?.(); }} data-mm={it.id}>
           {/* ข้อในกล่องย่อยที่ไม่มีไอคอน ไม่เว้นช่องไอคอนด้านหน้า (BUGS ข้อ 175.90 "เว้นช่องไฟไว้ทำไม") */}
           {(!sub || it.icon) && <span className="mm-ic">{it.icon}</span>}<span className="mm-lbl">{it.label}</span>
+          {it.tag && <span className="mm-tag">{it.tag}</span>}
+          {it.hint && <span className="mm-hint">{it.hint}</span>}
           {it.on && <svg className="mm-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="เลือกอยู่"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+          {slot && !it.on && !hasSub && <span className="mm-on mm-onslot" aria-hidden="true" />}
           {hasSub && <svg className="mm-more" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>}
         </button>
       </Fragment>
     );
   };
   const openItem = shown.flat().find((it) => it.id === open && it.sub?.length);
+  const openItem2 = openItem?.sub?.find((it) => it.id === open2 && it.sub?.length);
   return (
     <div ref={ref} style={{ display: "contents" }}>
     <div ref={boxRef} className="mm pop-in" role="menu" aria-label={`เมนูของ ${title}`} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}
-      style={{ left: pos?.left ?? x, top: pos?.top ?? y, visibility: pos ? "visible" : "hidden", minWidth }} data-ctxmenu={menu} {...attrs}>
+      style={{ left: pos?.left ?? x, top: pos?.top ?? y, visibility: pos ? "visible" : "hidden", minWidth, maxWidth: minWidth ? "calc(100vw - 16px)" : undefined }} data-ctxmenu={menu} {...attrs}>
       <div className="mm-head" title={title}>{title}</div>
       {shown.length === 0
         ? <div className="mm-empty small" data-mmempty>ซ่อนทุกข้อของเมนูนี้ไว้ เปิดได้ในหน้าตั้งค่าหัวข้อเมนูคลิกขวา</div>
-        : shown.map((g, i) => <Fragment key={i}>{i > 0 && <div className="mm-sep" role="separator" />}{g.map((it) => btn(it))}</Fragment>)}
+        : shown.map((g, i) => <Fragment key={i}>{i > 0 && <div className="mm-sep" role="separator" />}{g.map((it) => btn(it, 0, shown.flat().some((x) => x.on)))}</Fragment>)}
     </div>
     {openItem && <div ref={flyRef} className="mm mm-fly" role="menu" aria-label={openItem.label} onMouseEnter={() => setOpen(openItem.id)}
-      style={{ left: fly?.left ?? 0, top: fly?.top ?? 0, visibility: fly ? "visible" : "hidden" }} data-mmfly={openItem.id}>{openItem.sub!.map((s2) => btn(s2, true))}</div>}
+      style={{ left: fly?.left ?? 0, top: fly?.top ?? 0, visibility: fly ? "visible" : "hidden" }} data-mmfly={openItem.id}>{openItem.sub!.map((s2) => btn(s2, 1, openItem.sub!.some((x) => x.on)))}</div>}
+    {openItem && openItem2 && <div ref={fly2Ref} className="mm mm-fly" role="menu" aria-label={openItem2.label} onMouseEnter={() => { setOpen(openItem.id); setOpen2(openItem2.id); }}
+      style={{ left: fly2?.left ?? 0, top: fly2?.top ?? 0, visibility: fly2 ? "visible" : "hidden" }} data-mmfly={openItem2.id}>{openItem2.sub!.map((s3) => btn(s3, 2, openItem2.sub!.some((x) => x.on)))}</div>}
     </div>
   );
 }

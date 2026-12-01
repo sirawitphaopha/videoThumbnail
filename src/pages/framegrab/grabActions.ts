@@ -2,7 +2,7 @@
    ข้อความแจ้งผลเป็นประโยคเดียวอ่านจบ บอกชื่อไฟล์หรือจำนวน · เฟรมที่บันทึกไว้แล้วบอกว่าบันทึกไว้แล้ว ไม่บันทึกซ้ำ */
 import { clashOf, grabApi, type SaveItem, type SaveOut, type SubDoc, type SubMark, type VidTable } from "../../lib/api";
 import { askClash } from "../../lib/renameAsk";
-import { planRich } from "../../lib/hdrAsk";
+import { colorOf, planRich } from "../../lib/hdrAsk";
 import type { ToastKind } from "../../components/Toasts";
 import { seekOf } from "../../lib/vidFrames";
 
@@ -17,13 +17,21 @@ export const itemOf = (t: VidTable, n: number, cache?: string | null, tSub?: num
 const fileOf = (p: string | null) => (p ?? "").split(/[\\/]/).pop() ?? "";
 const dry = () => import.meta.env.DEV && !!(window as unknown as { __grabDry?: boolean }).__grabDry;
 
+/** โฟลเดอร์ที่เก็บไฟล์ · ไม่มีที่อยู่คืนค่าว่าง */
+const dirOf = (p: string | null) => { const s = p ?? ""; const i = Math.max(s.lastIndexOf("\\"), s.lastIndexOf("/")); return i > 0 ? s.slice(0, i) : ""; };
+/** ชื่อไฟล์กับโฟลเดอร์ที่เก็บ บอกในแถบแจ้งผลว่าภาพไปอยู่ไหน (BUGS ข้อ 182 "เราบันทึกเเล้วเราไม่รุ้เลยมันลวโฟลเด้อไหน") */
+const where = (p: string | null) => { const d = dirOf(p); return d ? `${fileOf(p)} อยู่ในโฟลเดอร์ ${d}` : fileOf(p); };
+/** แถบแจ้งผลบันทึกที่สำเร็จหายเองหลัง 5 วินาที อ่านโฟลเดอร์ทัน ไม่ค้างจนต้องกดปิด (BUGS ข้อ 182 "มันจะค้างไว้กี่ชาติ") · บันทึกไม่สำเร็จยังค้างไว้ (สกิล save-status) */
+const SAVED_MS = 5000;
+
 /** ข้อความสรุปผลบันทึก */
-export function saveSummary(outs: SaveOut[]): { kind: ToastKind; title: string; detail?: string } {
+export function saveSummary(outs: SaveOut[]): { kind: ToastKind; title: string; detail?: string; ms?: number } {
   const ok = outs.filter((o) => o.status === "saved"), had = outs.filter((o) => o.status === "exists"), bad = outs.filter((o) => o.status === "failed");
   if (bad.length) return { kind: "bad", title: `บันทึกไม่สำเร็จ ${bad.length} ภาพ`, detail: bad[0].error ?? undefined };
-  if (ok.length === 1 && !had.length) return { kind: "ok", title: "บันทึกเฟรมแล้ว", detail: fileOf(ok[0].path) };
-  if (!ok.length && had.length) return { kind: "info", title: had.length === 1 ? "เฟรมนี้บันทึกไว้แล้ว" : `ทั้ง ${had.length} เฟรมบันทึกไว้แล้ว`, detail: had.length === 1 ? fileOf(had[0].path) : "โปรแกรมไม่บันทึกซ้ำ" };
-  return { kind: "ok", title: `บันทึก ${ok.length} ภาพแล้ว`, detail: had.length ? `อีก ${had.length} เฟรมบันทึกไว้แล้วจึงไม่บันทึกซ้ำ` : undefined };
+  if (ok.length === 1 && !had.length) return { kind: "ok", title: "บันทึกเฟรมแล้ว", detail: where(ok[0].path), ms: SAVED_MS };
+  if (!ok.length && had.length) return { kind: "info", title: had.length === 1 ? "เฟรมนี้บันทึกไว้แล้ว" : `ทั้ง ${had.length} เฟรมบันทึกไว้แล้ว`, detail: had.length === 1 ? where(had[0].path) : `โปรแกรมไม่บันทึกซ้ำ ภาพอยู่ในโฟลเดอร์ ${dirOf(had[0].path)}`, ms: SAVED_MS };
+  const d = dirOf((ok[0] ?? had[0])?.path ?? null);
+  return { kind: "ok", title: `บันทึก ${ok.length} ภาพแล้ว`, detail: [had.length ? `อีก ${had.length} เฟรมบันทึกไว้แล้วจึงไม่บันทึกซ้ำ` : "", d ? `ภาพอยู่ในโฟลเดอร์ ${d}` : ""].filter(Boolean).join(" ") || undefined, ms: SAVED_MS };
 }
 
 /** ชื่อหนังชนกับเรื่องอื่น ขึ้นหน้าต่างให้เปลี่ยนชื่อแทนข้อความผิดพลาด (BUGS ข้อ 170.5 ①) · คืน true ถ้าเป็นกรณีนี้ */
@@ -34,10 +42,11 @@ function clashed(gm: GrabMovie, e: unknown) {
   return true;
 }
 
-export async function saveFrames(gm: GrabMovie, items: SaveItem[], toast: ToastFn, sub?: SaveSub) {
+/** pick ชนิดไฟล์ที่เลือกเองจากเมนู (BUGS ข้อ 179.9) ไม่ถามเรื่อง HDR ซ้ำ HEIC กับหนัง HDR หรือ 10 บิตเก็บสีเต็ม ชนิดอื่นแปลงเป็นภาพ 8 บิต */
+export async function saveFrames(gm: GrabMovie, items: SaveItem[], toast: ToastFn, sub?: SaveSub, pick?: string) {
   if (!items.length) return [];
   // หนัง HDR หรือ 10 บิต ถามก่อนว่าเปลี่ยนเป็น HEIC ไหม (เคยตอบแล้วหรือตั้ง HEIC อยู่แล้วไม่ถาม) · ปิดหน้าต่างไม่บันทึก (BUGS ข้อ 170.5 ④)
-  const plan = await planRich(gm.movie, gm.id);
+  const plan = pick ? await colorOf(gm.movie).then((c) => ({ format: pick, hdr: pick === "heic" && !!(c?.hdr || c?.deep) })) : await planRich(gm.movie, gm.id);
   if (!plan) return [];
   try {
     const outs = await grabApi.save({ movie: gm.movie, id: gm.id, items, dest: "save", ow: gm.table.w, oh: gm.table.h, dry: dry(), sub: sub?.mark ?? null, format: plan.format ?? null, hdr: plan.hdr }, sub?.doc ?? null, sub?.bg ?? null);

@@ -65,7 +65,8 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
   const viewing = g.view != null;
   const withSub = viewing && !!subOpt;
   useHotkeys([
-    hk("grab.next", () => step(1)), hk("grab.prev", () => step(-1)),
+    // ตอนอยู่ในส่วนเลือกช่วง ลูกศรเป็นของคีย์ลัดเลื่อนช่วง (range.next range.prev) คีย์ภาพขยายไม่รับไปก่อน (BUGS ข้อ 179.25)
+    ...(g.ask ? [] : [hk("grab.next", () => step(1)), hk("grab.prev", () => step(-1))]),
     hk("grab.like", () => { const v = getGrab().view; if (v != null) acts.toggleLike(v); else if (getGrab().sel.length) acts.like(getGrab().sel, true); }),
     hk("grab.save", () => { const v = getGrab().view; void acts.save(v != null ? [v] : getGrab().sel, v != null && !!subOpt); }),
     hk("grab.copy", () => { const v = getGrab().view; if (v != null) void acts.copy(v, !!subOpt); else if (getGrab().sel.length === 1) void acts.copy(getGrab().sel[0]); }),
@@ -103,12 +104,14 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
         {g.load === "err" && <div className="small gnote bad" data-gerr>อ่านเวลาของเฟรมไม่ได้ {g.err}</div>}
         {g.thumbErr && <div className="small gnote bad" data-gthumberr>แตกเฟรมไม่สำเร็จ {g.thumbErr}</div>}
         {noSpace && <div className="small gnote bad gspace-note" data-gspace><span>{noSpace}</span><button type="button" className="btn btn-ghost btn-sm" onClick={p.onSettings} data-gspace-move>ย้ายโฟลเดอร์แคช</button></div>}
-        {g.tab === "grid" && fr && (g.range ? <FrameGrid range={g.range} div={g.div} size={g.size} thumbs={g.thumbs} aspect={aspect} fr={fr} sel={g.sel} liked={acts.likedSet} saved={acts.savedSet} busy={g.thumbBusy}
+        {/* เลือกช่วงขึ้นแทนเนื้อหาของแท็บ เต็มพื้นที่ (BUGS ข้อ 179) */}
+        {g.ask && g.table && fr && <RangeDialog inline movie={g.movie} table={g.table} fr={fr} init={g.ask.range} cut={g.ask.cut} full={g.ask.full} blockWhy={noSpace} onGo={(r) => void extract(r)} onClose={() => setGrab({ ask: null })} />}
+        {!g.ask && g.tab === "grid" && fr && (g.range ? <FrameGrid range={g.range} div={g.div} size={g.size} thumbs={g.thumbs} aspect={aspect} fr={fr} sel={g.sel} liked={acts.likedSet} saved={acts.savedSet} busy={g.thumbBusy}
             onOpen={(n) => view(n)} onMenu={(e, n) => setMenu({ kind: g.sel.length > 1 && g.sel.includes(n) ? "grabMulti" : "grabFrame", x: e.clientX, y: e.clientY, n })} />
           : <NoRange ready={!!g.table} onAsk={openAsk} onWatch={acts.watchHere} />)}
-        {g.tab === "likes" && <LikesTab key={g.movie} movie={g.movie} rec={rec} table={g.table} saved={acts.saved} aspect={aspect}
+        {!g.ask && g.tab === "likes" && <LikesTab key={g.movie} movie={g.movie} rec={rec} table={g.table} saved={acts.saved} aspect={aspect}
           onOpen={(it) => view(it.n)} onMenu={(e, it) => setMenu({ kind: "likes", x: e.clientX, y: e.clientY, n: it.n })} onSaveAll={(its) => void acts.save(its.map((x) => x.n))} />}
-        {g.tab === "scenes" && g.table && fr && <ScenesTab movie={g.movie} table={g.table} fr={fr} aspect={aspect} onPick={pickScene} />}
+        {!g.ask && g.tab === "scenes" && g.table && fr && <ScenesTab movie={g.movie} table={g.table} fr={fr} aspect={aspect} onPick={pickScene} />}
         {vn != null && fr && g.table && <FrameViewer n={vn} fr={fr} aspect={aspect} natW={g.table.w} natH={g.table.h} thumb={g.thumbs[vn] ?? null} full={cache.files[vn] ?? null} left={cache.left}
           liked={acts.likedSet.has(vn)} saved={acts.isSaved(vn, !!subOpt)} likeWhy={acts.likeWhy} fmt={acts.fmt} subOpts={subOpts} subId={g.subTrack} overlay={sub.overlay?.url ?? null} subErr={sub.err}
           first={0} last={count - 1} onStep={step} onClose={() => view(null)} onSub={(id) => setGrab({ subTrack: id })}
@@ -117,7 +120,6 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
       </div>
       {menu && fr && (menu.kind === "grabMulti" ? <MultiMenu x={menu.x} y={menu.y} ns={g.sel} acts={acts} onClose={() => setMenu(null)} />
         : <FrameMenu menu={menu.kind} x={menu.x} y={menu.y} n={menu.n} fr={fr} acts={acts} viewing={vn === menu.n} withSub={withSub} onOpen={() => view(menu.n)} onClose={() => setMenu(null)} />)}
-      {g.ask && g.table && fr && <RangeDialog movie={g.movie} table={g.table} fr={fr} init={g.ask.range} cut={g.ask.cut} full={g.ask.full} blockWhy={noSpace} onGo={(r) => void extract(r)} onClose={() => setGrab({ ask: null })} />}
     </div>
   );
 }

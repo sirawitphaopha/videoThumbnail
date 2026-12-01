@@ -324,7 +324,7 @@ function StatusCard({ m, reminder, onCheck, onPoster }: { m: Movie; reminder: nu
   }
   return (
     <div className="stat ok"><CardIcon kind="ok" /><div><b>ไฟล์สมบูรณ์</b>
-      {m.check ? <>{m.check.mode === "full" ? "ตรวจละเอียด" : "ตรวจแบบเร็ว"}เมื่อ <span className="nw">{fmtDateTime(m.check.at)}</span><br /></> : null}
+      {m.check ? <>{m.check.mode === "full" ? "ตรวจละเอียด" : "ตรวจแบบเร็ว"}เมื่อ{/* ขึ้นบรรทัดตรงที่วันที่ตกบรรทัดอยู่แล้ว แผงแคบใส่วันที่ต่อท้ายไม่พอ บรรทัดบนเหลือคำเดียวแล้วโดนกระจายจนถ่าง (BUGS ข้อ 178.24 ต่อ) */}<br /><span className="nw">{fmtDateTime(m.check.at)}</span><br /></> : null}
       {m.check?.mode === "full" ? "ไม่พบภาพหรือเสียงเสีย" : "โครงไฟล์ครบ ค่า hash ตรงกับที่จดไว้"}
     </div></div>
   );

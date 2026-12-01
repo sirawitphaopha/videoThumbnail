@@ -100,3 +100,92 @@
 /* รายการหนังจากชั้นวางในหน้าเริ่ม ปกเล็กหรือไอคอนหน้าชื่อ เหมือนรายการของหน้าดูหนัง (BUGS ข้อ 175.65) */
 [data-grab] .wrow-name { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; }
 [data-grab] .wthumb { width: 18px; height: 27px; object-fit: cover; flex: none; }
+/* เลือกช่วงที่จะแตกเฟรมเป็นส่วนของหน้าเต็มพื้นที่เนื้อหา ไม่ใช่หน้าต่างซ้อน ที่ว่างของภาพยืดรับความสูงที่เหลือ (BUGS ข้อ 179) */
+[data-grab] .grd-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 14px 18px; overflow-y: auto; }
+[data-grab] .grd-page .grd-title { font-size: 16px; font-weight: 600; color: var(--txt); }
+[data-grab] .grd-page [data-rangedlg].grd { flex: 1; min-height: 0; }
+[data-grab] .grd-page .wtl-band { flex: 1 1 auto; height: auto; min-height: 160px; }
+[data-grab] .grd-page .wtl-band .wtl-peek.rest img { height: auto; }
+[data-grab] .grd-foot { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+[data-grab] .grd-foot [data-range-sum] { flex: 1; min-width: 0; }
+[data-grab] .grd-foot .btn { flex: none; }
+/* หน้าต่างเลือกช่วงของหน้าดูหนัง ที่ว่างของภาพสูงตามความสูงจอ 144 ถึง 420 จุด ทั้งหน้าต่างยังอยู่ในจอ 1280 × 800 (BUGS ข้อ 179) */
+.grd-dlg .wtl-band { height: clamp(144px, calc(100vh - 560px), 420px); }
+.grd-dlg .grd-foot { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.grd-dlg .grd-foot [data-range-sum] { flex: 1; min-width: 0; }
+.grd-dlg .grd-foot .btn { flex: none; }
+/* แถวชื่อไฟล์กับปุ่มของหน้าเฟรมบนแถบชื่อโปรแกรม ขนาดเดียวกับแถวบนของหน้าดูหนัง (BUGS ข้อ 180 · watch.css .wtop-bar) */
+.titlebar .gtop-bar { display: flex; align-items: center; gap: 6px; height: 100%; min-width: 0; flex: 1; padding-left: 10px; }
+.titlebar .gtop-bar .gname { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 13px; }
+.titlebar .gtop-bar .gname .dd { height: 26px; font-size: 13px; }
+.titlebar .gtop-bar .grange { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12px; }
+.titlebar .gtop-bar .gspace { flex: 1; }
+.titlebar .gtop-bar .btn { height: 26px; padding-top: 0; padding-bottom: 0; font-size: 12.5px; }
+/* ปุ่ม ⓘ วิธีเลือกช่วงข้างหัวข้อ (BUGS ข้อ 179.1) */
+.grd-help { display: inline-flex; vertical-align: middle; margin-left: 6px; font-size: 13px; font-weight: 400; }
+[data-grab] .grd-page .grd-title { display: flex; align-items: center; }
+/* แถวแท็บของหน้าเฟรมเหมือนแถวหัวชั้นของชั้นวาง (BUGS ข้อ 180.1 "ทำจุดนี้ให้เหมือนหน้าเเรก" · layout.css .shelfhead.solo)
+   สูง 30 จุดเต็มความกว้าง เส้นใต้แถว กลุ่มปุ่มไม่มีกรอบ เส้นคั่นเฉพาะระหว่างกลุ่ม ปุ่มสูง 24 จุดมุมมน 7 จุดอยู่กลางแถว */
+[data-grab].gp > .gtop { padding: 0 18px; gap: 0; }
+[data-grab] .gtop > .gtop-row { height: 30px; align-items: stretch; gap: 0; }
+[data-grab] .gtop > .gtop-row > :is(.seg, .gdiv) + :is(.seg, .gdiv) { border-left: 1px solid var(--line); }
+[data-grab] .gtop > .gtop-row > :is(.seg, .gdiv) + :is(.seg, .gdiv):last-of-type, [data-grab] .gtop > .gtop-row > .gdiv + .seg { border-left: 1px solid var(--line); }
+[data-grab] .gtop > .gtop-row .seg { height: 100%; border: 0; border-radius: 0; background: transparent; align-items: center; padding: 0 3px; gap: 2px; }
+[data-grab] .gtop > .gtop-row .seg button { height: 24px; border: 0; border-radius: 7px; background-color: transparent; }
+[data-grab] .gtop > .gtop-row .seg button:hover { background-color: #faedf1; color: var(--accent-ink); }
+[data-grab] .gtop > .gtop-row .seg button.on { background-color: var(--accent-soft); }
+[data-grab] .gtop > .gtop-row .seg button.on:hover { background-color: #f8dde7; color: var(--accent-d); }
+[data-grab] .gtop > .gtop-row .gdiv { display: flex; align-items: center; gap: 2px; padding: 0 3px; }
+[data-grab] .gtop > .gtop-row .gdiv .dd { height: 24px; border: 0; border-radius: 7px; background-color: transparent; box-shadow: none; }
+[data-grab] .gtop > .gtop-row .gdiv .dd:hover { background-color: #faedf1; color: var(--accent-ink); }
+[data-grab] .gtop > .gtop-row > :is(.small, .btn, .gfmt, .gqual) { align-self: center; }
+[data-grab] .gtop > .gtop-row > .btn { height: 24px; margin-left: 6px; }
+/* แถวชื่อไฟล์บนแถบชื่อเหมือนแถบชื่อของชั้นวาง (BUGS ข้อ 180.2 "ทำตรงนี้ให้เหมือนหน้าเเรก") ชื่อไฟล์กับปุ่มไม่มีกรอบ ไฮไลต์มุมมน 8 จุด ช่องชื่อไฟล์กว้าง ลูกศรอยู่ขวาสุด */
+.titlebar .gtop-bar .gname { flex: 1 1 0; max-width: 560px; overflow: visible; }
+.titlebar .gtop-bar .gname > :last-child { flex: 1; min-width: 0; }
+.titlebar .gtop-bar .gname .dd { width: 100%; border: 0; border-radius: 8px; background-color: transparent; box-shadow: none; }
+.titlebar .gtop-bar :is(.gname .dd, .btn):hover, .titlebar .gtop-bar .gname .dd.open { background-color: #f6e0e7; color: var(--accent-ink); }
+.titlebar .gtop-bar .btn { border: 0; border-radius: 8px; background-color: transparent; box-shadow: none; padding: 0 10px; }
+/* ภาพตอนชี้เส้นเวลากับภาพค้างอยู่กลางที่ว่างแนวตั้ง ที่ว่างสูงขึ้นแล้วภาพไม่ชิดบน (BUGS ข้อ 179.2 "รูปตัวอย่างมันดันขึ้นบนสุด" · เดิม watch.css ตั้ง top 6 จุด) */
+:is([data-grab] .grd-page, .grd-dlg) .wtl-band .wtl-peek { top: 50%; bottom: auto; translate: -50% -50%; }
+/* ภาพตอนชี้เส้นเวลาสูงเท่าภาพค้างของที่ว่าง (BUGS ข้อ 179.4) ทับความกว้างที่ตัวเส้นเวลาตั้งให้ภาพ 108 จุด */
+:is([data-grab] .grd-page, .grd-dlg) .wtl-band .wtl-peek:not(.rest) img { height: var(--peek-h, 108px) !important; width: auto !important; }
+:is([data-grab] .grd-page, .grd-dlg) .wtl-band .wtl-peek:not(.rest) .wtl-peekwait { height: var(--peek-h, 108px); }
+/* แถวแท็บชิดใต้แถบชื่อแบบชั้นวาง ไม่มีระยะบนของหน้า ปุ่มอยู่กลางระหว่างเส้นบนกับเส้นล่าง (BUGS ข้อ 180.3 "มันยังไม่กึ่งกลาง") */
+[data-grab].gp > .gtop { margin-top: -12px; }
+/* ชื่อไฟล์ยาวไม่ทับลูกศร ตัดที่ขอบแล้วจางท้ายด้วยตัวกลาง longName (BUGS ข้อ 180.4) */
+.titlebar .gtop-bar .gname .dd > span:first-child { overflow: hidden; }
+/* ช่องชื่อไฟล์กว้างได้ถึง 560 จุดก่อนที่ว่างอื่น ชื่อยาวไม่โดนตัดตั้งแต่ 230 จุด (BUGS ข้อ 180.4 ต่อ) */
+.titlebar .gtop-bar .gname { flex: 0 1 560px; }
+/* แถวแท็บซ่อนตอนอยู่ในส่วนเลือกช่วง กล่องว่างไม่เหลือเส้นใต้ (BUGS ข้อ 180.5) */
+[data-grab].gp > .gtop:empty { display: none; }
+/* เอากรอบมนรอบส่วนเลือกช่วงทั้งก้อนออก เนื้อหาอยู่บนพื้นของหน้า (BUGS ข้อ 179.6 "เอากรอบออกดู" · "เราบอกให้เอากรอบออกกกกกกก" แคลร์อ่านผิดรอบแรก ไปเอากรอบรอบที่ว่างของภาพออก คืนแล้ว) */
+[data-grab] .grd-page { border: 0; border-radius: 0; background: transparent; padding: 10px 0 0; }
+/* หัวข้อส่วนเลือกช่วงชิดใต้แถบชื่อขึ้น ไม่เว้นซ้อนสองชั้น (BUGS ข้อ 179.8 "ขยับขึ้น") */
+[data-grab] .grd-page { padding-top: 0; margin-top: -6px; }
+/* ภาพตอนชี้อยู่กลางที่ว่างเสมอแบบภาพค้าง ไม่ตามเมาส์ ภาพใหญ่แล้วตามเมาส์ไปปลายเส้นจะล้นที่ว่างโดนตัด (BUGS ข้อ 179.13 "ภาพมันโดนตัด ตอนที่เลื่อนไปซ้ายสุดขวาสุด") · ทับตำแหน่งที่ตัวเส้นเวลาตั้งให้ */
+:is([data-grab] .grd-page, .grd-dlg) .wtl-band .wtl-peek:not(.rest) { left: 50% !important; }
+/* ส่วนเลือกช่วงไม่เลื่อนแนวนอน (179.16 "เเถบเลื่อนมาจากไหน") เว้นซ้ายขวา 14 จุดให้ลูกศรออกไปชิดขอบหน้า (179.29 "ขยับลูกศรไปอีกได้นะ") */
+[data-grab] .grd-page { overflow-x: hidden; padding-left: 14px; padding-right: 14px; }
+/* ที่ว่างของภาพไม่มีเส้นกรอบซ้ายขวา (BUGS ข้อ 179.27 "เอาเส้นกรอบเเนวตั้งออก") */
+:is([data-grab] .grd-page, .grd-dlg) .wtl-band { border-left: 0; border-right: 0; }
+/* ป้ายเวลาวางแยกจากภาพ อยู่กลางช่องว่างใต้ภาพ ทั้งภาพจุดที่เลือกและภาพตอนชี้ ภาพสองแบบจัดกลางเฉพาะภาพ อยู่ระดับเดียวกัน
+   (BUGS ข้อ 179.26 179.28 "ขอกึ่งกลา" 179.30) · --lab-gap ตั้งบนที่ว่างโดย RestPeek */
+:is([data-grab] .grd-page, .grd-dlg) .wtl-band :is(.wtl-peek.rest [data-rest-label], .wtl-peek:not(.rest) > b) { position: absolute; left: 50%; top: calc(100% + (var(--lab-gap, 24px) - 18px) / 2); translate: -50% 0; margin: 0; white-space: nowrap; line-height: 18px; }
+/* แถบภาพเฟรมข้างเคียงหมุนต่อกัน (BUGS ข้อ 179.19 179.21 179.23 179.24 · RestSides.tsx)
+   ทุกชิ้นวางจากจุดกลางของภาพจุดที่เลือก เลื่อนช่องด้วยการเปลี่ยนตำแหน่ง ขนาด มุมเอียง ค่อย ๆ เปลี่ยน 0.32 วินาที ("มันไม่เห้นอนิเมชั่นเลย มันเเค่ภาพกระตุก") */
+.rpk-sides { position: absolute; inset: 0; pointer-events: none; }
+.rpk-stage { position: absolute; left: 50%; top: 50%; width: 0; height: 0; perspective: 1700px; }
+.rpk-card { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: #000; cursor: pointer; pointer-events: auto; box-shadow: 0 8px 22px rgba(40,10,25,.22);
+  transition: transform .32s cubic-bezier(.2,.7,.3,1), width .32s cubic-bezier(.2,.7,.3,1), height .32s cubic-bezier(.2,.7,.3,1), opacity .32s ease, filter .15s; }
+.rpk-card.mid { box-shadow: none; cursor: default; }
+.rpk-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rpk-card .spinner { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 16px; height: 16px; border-width: 2px; border-color: rgba(255,255,255,.3); border-top-color: #fff; }
+.rpk-card:not(.mid):hover { filter: brightness(1.12); }
+@media (prefers-reduced-motion: reduce) { .rpk-card { transition: none; } }
+/* ลูกศรเลื่อนทีละเฟรม 44 จุด อยู่ระดับกลางเดียวกับภาพ ชิดขอบซ้ายขวา แบบเต็มหน้าเลยขอบที่ว่างออกไปถึงขอบหน้า (179.21 179.27 179.29) */
+.rpk-arrow { position: absolute; top: 50%; translate: 0 -50%; pointer-events: auto; width: 44px; min-width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; background-color: #fff; box-shadow: 0 2px 8px rgba(60,25,40,.14); z-index: 4; }
+.rpk-arrow.l { left: 0; }
+.rpk-arrow.r { right: 0; }
+[data-grab] .grd-page .rpk-arrow.l { left: -14px; }
+[data-grab] .grd-page .rpk-arrow.r { right: -14px; }

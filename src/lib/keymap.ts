@@ -32,6 +32,7 @@ export const KEY_GROUPS: { id: string; title: string; scope: string; note?: stri
   { id: "graph", title: "หน้ากราฟเสียง", scope: "graph" },
   { id: "watch", title: "หน้าดูหนัง", scope: "watch" },
   { id: "grab", title: "หน้าเฟรม", scope: "grab", note: "ลูกศรใช้กับภาพขยาย" },
+  { id: "range", title: "ส่วนเลือกช่วงเวลาที่จะแตกเฟรม", scope: "range", note: "ใช้ตอนไม่ได้พิมพ์ในช่องเวลา" },
 ];
 
 export const ACTIONS: KeyAction[] = [
@@ -143,6 +144,11 @@ export const ACTIONS: KeyAction[] = [
   { id: "watch.scene-next", group: "watch", label: "ไปฉากถัดไป", keys: ["PageDown"] },
   { id: "watch.scene-prev", group: "watch", label: "ไปฉากก่อนหน้า", keys: ["PageUp"] },
   // หน้าเฟรม
+  // ส่วนเลือกช่วงเวลาที่จะแตกเฟรม เลื่อนช่วงแบบลูกศรข้างแถบภาพ (BUGS ข้อ 179.25 "ถ้ามีลูกษรกดได้ ต้องเพิ่มหน้าคีย์ลัดหมวดนี้ด้วยนะ" · แคลร์ตั้งคีย์)
+  { id: "range.next", group: "range", label: "เลื่อนช่วงไปหลัง 1 เฟรม", keys: ["ArrowRight"] },
+  { id: "range.prev", group: "range", label: "เลื่อนช่วงไปก่อนหน้า 1 เฟรม", keys: ["ArrowLeft"] },
+  { id: "range.fwd", group: "range", label: "เลื่อนช่วงไปหลัง 1 วินาที", keys: ["Shift+ArrowRight"] },
+  { id: "range.back", group: "range", label: "เลื่อนช่วงไปก่อนหน้า 1 วินาที", keys: ["Shift+ArrowLeft"] },
   { id: "grab.next", group: "grab", label: "ภาพขยาย เฟรมถัดไป", keys: ["ArrowRight"] },
   { id: "grab.prev", group: "grab", label: "ภาพขยาย เฟรมก่อนหน้า", keys: ["ArrowLeft"] },
   { id: "grab.like", group: "grab", label: "กดหรือเลิกหัวใจ", keys: ["KeyH"] },

@@ -12,7 +12,7 @@ import { useFullscreen } from "../../lib/fullscreen";
 import { useHotkeys } from "../../lib/hotkeys";
 import { hk } from "../../lib/keymap";
 import { useToast } from "../../components/Toasts";
-import { IcFile, IbPlay, IcWatch } from "../../components/icons";
+import { IcClose, IcFile, IbPlay, IcWatch } from "../../components/icons";
 import { getWatch, setRangeMode, watchClose, watchOpen, watchRetry } from "../../lib/watchJob";
 import type { GrabReq } from "../../lib/grabJob";
 import { copyFrame, itemOf, saveFrames, setLike } from "../framegrab/grabActions";
@@ -163,7 +163,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       <span className="wspace" />
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => outside(null)} title="เปิดด้วยโปรแกรมเล่นที่ตั้งไว้ในหน้าตั้งค่าหัวข้อเปิดเล่นหนัง คลิกขวาบนภาพเลือกโปรแกรมอื่นได้" data-woutside><IbPlay size={15} />ดูในโปรแกรมข้างนอก</button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pick()} data-wopen><IcFile size={15} />เปิดไฟล์อื่น</button>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={watchClose} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-wclose>ปิดหนัง</button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={watchClose} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-wclose><IcClose size={15} />ปิดหนัง</button>
     </div>
   );
   return (
