@@ -50,7 +50,8 @@ export function GrabTop({ pg, acts, likes, onAsk }: { pg: GrabCtx; acts: GrabAct
         <button type="button" className="btn btn-ghost btn-sm" onClick={closeGrab} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-gclose><IcClose size={15} />ปิดหนัง</button>
       </div>, ttl)}
       {/* ตอนอยู่ในส่วนเลือกช่วง แถวแท็บกับขนาดภาพซ่อนไว้ ยังไม่มีเฟรมให้ใช้ (BUGS ข้อ 180.5 "ตอนอยู่ในหน้าเลือกเเตกเฟรม เอาปุ่มนี้ยังไม่เเสดง ซ้อนไว้") */}
-      {!g.ask && <div className="gtop-row">
+      {/* ตอนโครงจางของส่วนเลือกช่วงก็ซ่อน เดิมแถวนี้ขึ้นแล้วโครงจางต่ำกว่าหน้าจริง 29 จุด ข้อมูลมาแล้วหน้ากระโดด (BUGS ข้อ 201.2.1 เจอตอนเขียนข้อตรวจข้อ 184) */}
+      {!g.ask && !(g.askNext && g.load === "busy") && <div className="gtop-row">
         <Seg small label="แท็บของหน้าเฟรม" value={g.tab} onChange={(v) => setGrab({ tab: v as GrabTab, view: null })} options={tabs} />
         {g.tab === "grid" && <>
           <span className="gdiv"><Dropdown label="เฟรมที่แสดง" value={String(g.div)} options={divOpts} onChange={(v) => setDiv(Number(v) as Div)} /><InfoTip title="เฟรมที่แสดงในตาราง" tip={DIV_TIP} /></span>
