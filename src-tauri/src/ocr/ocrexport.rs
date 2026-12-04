@@ -4,6 +4,7 @@
 //! ③ เอกสารให้หน้าแก้ซับ (ASS ขนาดภาพตามจอของซับรูป เก็บตำแหน่ง)
 //! ④ ภาพทุกภาพพร้อมหน้า HTML ค้นคำได้ แปลจาก OcrHtmlExporter.cs
 //! Subtitle Edit · Copyright (c) Nikolaj Olsson · MIT License (ข้อความเต็มใน tools/licenses)
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use crate::subtitle::subdoc::{self, Enc, Event, Item, SubDoc};
 use crate::app::tools::tools_dir;

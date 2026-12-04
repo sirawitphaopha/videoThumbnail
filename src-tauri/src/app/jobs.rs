@@ -4,6 +4,7 @@
 //! ผู้ใช้กดยืนยันแล้วค่อยเรียก `force_close`
 //! 🔴 หน้าจอไม่มีสิทธิ์ destroy หน้าต่าง ทางเดียวที่ปิดตอนมีงานได้คือ `force_close` ฝั่งนี้
 
+use crate::app::lock::LockExt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -95,7 +96,7 @@ pub fn guard_close(app: &AppHandle) -> bool {
         return true;
     }
     // ซับที่แก้ในหน้าแก้ซับแล้วยังไม่บันทึก ถาม บันทึก ไม่บันทึก หรือยกเลิก (แผนหน้าแก้ซับ ขั้น 2)
-    if let Some(name) = crate::subtitle::subdoc::DIRTY.lock().unwrap().clone() {
+    if let Some(name) = crate::subtitle::subdoc::DIRTY.lock_or_recover().clone() {
         let _ = app.emit("close-subdirty", name);
         return true;
     }

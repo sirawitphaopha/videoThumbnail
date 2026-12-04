@@ -6,6 +6,7 @@
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ต่างจากต้นฉบับ วาดด้วย libass ใน ffmpeg ที่โปรแกรมใช้วาดซับอยู่แล้ว แทน SkiaSharp · ขนาดฟอนต์ของ ASS คิดจากความสูงบรรทัด
 //! ตัวอักษรที่ขนาดเลขเดียวกันจึงเล็กกว่าของ Subtitle Edit ราวหนึ่งในห้า ผลต่อการฝึกไม่มี เพราะตัวจับคู่ย่อขยายตามภาพอยู่แล้ว
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 #![allow(dead_code)]
 

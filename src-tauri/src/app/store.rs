@@ -5,7 +5,9 @@
 //!   ③ เปลี่ยนชื่อไฟล์ชั่วคราวเป็นไฟล์จริง
 //! เปิดโปรแกรมแล้วไฟล์เสีย อ่านจาก .bak แทน · .bak ก็เสีย ใช้ค่าตั้งต้น แล้วบอกหน้าจอว่าใช้ตัวไหน
 //! ค่าที่บันทึกเป็นรหัสภาษาอังกฤษ ไม่ใช่ข้อความที่โชว์บนจอ (data-integrity ข้อ ③)
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
+use crate::app::lock::LockExt;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -318,7 +320,7 @@ impl SettingsStore {
     /// เก็บในหน่วยความจำ ไม่เขียนไฟล์ ครั้งแรกที่พี่กันเปลี่ยนค่าใด ๆ รายชื่อนี้จะลงไฟล์ไปด้วย · คืนจำนวนโฟลเดอร์ที่ได้คืน
     pub fn recover_folders(&self, roots: impl IntoIterator<Item = String>) -> usize {
         if self.loaded_from != LoadedFrom::Defaults { return 0; }
-        let mut cur = self.current.lock().unwrap();
+        let mut cur = self.current.lock_or_recover();
         if !cur.folders.is_empty() { return 0; }
         let mut next = cur.clone();
         next.folders = roots.into_iter().collect();
@@ -343,7 +345,7 @@ impl SettingsStore {
 
     /// จำว่าปิดตอนขยายเต็มจอไหม (BUGS ข้อ 89) · ค่าเดิมเท่ากันไม่เขียนไฟล์ · บันทึกไม่ได้ก็ปล่อยไป ไม่ขวางการปิดโปรแกรม
     pub fn remember_maximized(&self, v: bool) {
-        let mut cur = self.current.lock().unwrap();
+        let mut cur = self.current.lock_or_recover();
         if cur.window_maximized == v { return; }
         let mut next = cur.clone();
         next.window_maximized = v;
@@ -372,7 +374,7 @@ pub struct SettingsReply {
 #[tauri::command]
 pub fn get_settings(store: State<'_, SettingsStore>) -> SettingsReply {
     SettingsReply {
-        settings: store.current.lock().unwrap().clone(),
+        settings: store.current.lock_or_recover().clone(),
         loaded_from: store.source_now(),
         recovered_folders: store.recovered_folders.load(std::sync::atomic::Ordering::Relaxed),
     }
@@ -383,7 +385,7 @@ pub fn get_settings(store: State<'_, SettingsStore>) -> SettingsReply {
 #[tauri::command]
 pub fn set_settings(store: State<'_, SettingsStore>, patch: Value) -> Result<Settings, String> {
     let Value::Object(patch) = patch else { return Err("ค่าที่ส่งมาไม่ใช่ชุดการตั้งค่า".into()) };
-    let mut cur = store.current.lock().unwrap();
+    let mut cur = store.current.lock_or_recover();
     let mut merged = serde_json::to_value(&*cur).map_err(|e| e.to_string())?;
     let obj = merged.as_object_mut().unwrap();
     for (k, v) in patch {

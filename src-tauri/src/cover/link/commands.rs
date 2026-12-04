@@ -1,5 +1,7 @@
 //! จับคู่รูปปก คำสั่งที่หน้าจอเรียกหลังยืนยัน ยืนยัน ยกเลิก เลือกที่เก็บ เลิกแก้ เอาออก เปิดแถว เลือกปก ย้ายที่เก็บ
 //! แยกจาก link/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+use crate::app::lock::LockExt;
 use super::*;
 
 // ---------- คำสั่ง ----------
@@ -48,7 +50,7 @@ pub async fn link_confirm(app: AppHandle, which: String) -> Result<ConfirmResult
         let (tools, work, thumbs, covers) = write_env_dirs(&app)?;
         let (mode, shrink, format, quality, also_app) = {
             let s = app.state::<crate::app::store::SettingsStore>();
-            let s = s.current.lock().unwrap();
+            let s = s.current.lock_or_recover();
             (s.link_store.clone(), s.shrink_large_posters, s.poster_format.clone(), s.jpg_quality, s.also_app())
         };
         let env = WriteEnv { tools: &tools, work: &work, thumbs: &thumbs, covers: &covers, shrink, format: &format, quality, also_app };
@@ -272,7 +274,7 @@ pub async fn link_migrate(app: AppHandle, to: String) -> Result<MigrateResult, S
         let (tools, work, thumbs, covers) = write_env_dirs(&app)?;
         let (shrink, format, quality, also_app) = {
             let s = app.state::<crate::app::store::SettingsStore>();
-            let s = s.current.lock().unwrap();
+            let s = s.current.lock_or_recover();
             (s.shrink_large_posters, s.poster_format.clone(), s.jpg_quality, s.also_app())
         };
         let env = WriteEnv { tools: &tools, work: &work, thumbs: &thumbs, covers: &covers, shrink, format: &format, quality, also_app };

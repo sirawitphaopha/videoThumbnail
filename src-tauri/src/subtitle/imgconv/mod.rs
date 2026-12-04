@@ -12,6 +12,7 @@
 //!
 //! ไฟล์ต้นทางถูกอ่านอย่างเดียว · ซับในหนังดึงออกมาเป็นไฟล์ชั่วคราวก่อน (MKV ใช้ mkvextract ไฟล์อื่นใช้ ffmpeg เฉพาะ PGS)
 //! ผลทำในโฟลเดอร์ชั่วคราวข้างปลายทาง ตรวจแล้วย้ายแบบไม่เขียนทับ (rename::move_no_replace) · ปลายทางมีอยู่แล้วตอบ exists
+#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};

@@ -1,5 +1,7 @@
 //! ไล่หาไฟล์หนังในโฟลเดอร์ อ่านข้อมูลทีละเรื่อง คืนปกที่จำไว้
 //! แยกจาก library/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+use crate::app::lock::LockExt;
 use super::*;
 
 /// ไฟล์ที่เจอในโฟลเดอร์
@@ -161,7 +163,7 @@ pub fn scan_core(env: &ScanEnv, existing: Vec<Movie>, on_movie: &(dyn Fn(&Movie,
     }
     let done = Mutex::new(keep.len());
     for m in &keep {
-        on_movie(m, *done.lock().unwrap(), total);
+        on_movie(m, *done.lock_or_recover(), total);
     }
 
     // อ่านข้อมูลไฟล์ใหม่หรือไฟล์ที่เปลี่ยน หลายไฟล์พร้อมกัน
@@ -170,11 +172,11 @@ pub fn scan_core(env: &ScanEnv, existing: Vec<Movie>, on_movie: &(dyn Fn(&Movie,
     std::thread::scope(|sc| {
         for _ in 0..env.workers.max(1) {
             sc.spawn(|| loop {
-                let Some((f, fid, old)) = queue.lock().unwrap().pop_front() else { break };
+                let Some((f, fid, old)) = queue.lock_or_recover().pop_front() else { break };
                 let m = read_one(env, &f, &fid, old);
-                let n = { let mut d = done.lock().unwrap(); *d += 1; *d };
+                let n = { let mut d = done.lock_or_recover(); *d += 1; *d };
                 on_movie(&m, n, total);
-                fresh.lock().unwrap().push(m);
+                fresh.lock_or_recover().push(m);
             });
         }
     });

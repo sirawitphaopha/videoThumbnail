@@ -15,6 +15,7 @@
 //!   of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
 //! ตัวถอดภาพแบบ RLE เขียนตามแบบมาตรฐานของ DVD (http://www.mpucoder.com/DVD/spu.html) แบบเดียวกับตัวถอดของ ffmpeg
 //! ไม่แตะไฟล์หนังและไฟล์ซับต้นฉบับ อ่านอย่างเดียว ไฟล์ชั่วคราวอยู่ในโฟลเดอร์ทำงานของโปรแกรม ลบเมื่อจบ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use crate::app::tools::{run_tool_timeout, tool_command, tool_succeeded};
 use std::ffi::OsString;

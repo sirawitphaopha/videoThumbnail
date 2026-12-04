@@ -5,6 +5,7 @@
 //!
 //! แปลจาก src/libuilogic/Ocr/FixEngine/OcrFixReplaceList2.cs SpellCheckRegex.cs และ Utilities.AddSpaceBeforeFrenchPunctuation
 //! ของ Subtitle Edit สัญญา MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 #![allow(dead_code)]
 

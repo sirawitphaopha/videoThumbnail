@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "check:size": "node scripts/file-size.mjs",
+    "check:rust": "node scripts/check-rust-guard.mjs",
+    "check:clippy": "node scripts/check-clippy.mjs",
     "stats:lines": "node scripts/line-stats.mjs",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },

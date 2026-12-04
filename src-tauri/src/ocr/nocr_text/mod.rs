@@ -9,6 +9,7 @@
 
 #![allow(dead_code)]
 
+use crate::app::lock::LockExt;
 use crate::ocr::nocr::{Bmp, NOcrDb, Piece};
 use crate::ocr::nocr_split::split_letters;
 use std::collections::{HashMap, HashSet};
@@ -104,7 +105,7 @@ impl SpaceDetector {
             let ratio = high / low.max(0.02);
             if ratio > best_ratio { best_ratio = ratio; best = (low + high) / 2.0; }
         }
-        let mut h = self.history.lock().unwrap();
+        let mut h = self.history.lock_or_recover();
         if best_ratio >= MIN_JUMP_RATIO {
             if h.len() >= MAX_HISTORY { h.remove(0); }
             h.push(best);
@@ -138,6 +139,7 @@ fn get_lines(letters: &[Piece]) -> Vec<(usize, usize, i32)> {
 
 /// ความกว้างช่องของบรรทัดหนึ่ง บวกส่วนหนึ่งของที่ว่างระหว่างเนื้อตัวอักษรสองข้าง · หาง y j ขอ f คาน T ยื่นเข้าไปในช่อง กรอบจึงบอกช่องแคบกว่าจริง
 /// นับหนึ่งในสี่ ตัวที่จิกกันในคำ (To Ty) จึงยังเป็นช่องระหว่างตัว · กรอบห่างเกินครึ่งเกณฑ์แล้วและมีตัวยื่นจริง นับครึ่ง · ตาม GetEffectiveGaps
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 fn effective_gaps(letters: &[Piece], start: usize, end: usize, height: i32, threshold: i32) -> Vec<f64> {
     let mut gaps = vec![0.0; end - start];
     for i in start..end {
@@ -195,6 +197,7 @@ fn letter_sized(b: &Bmp, line_h: i32) -> bool {
 }
 
 /// ระยะแนวนอนที่ใกล้ที่สุดระหว่างหมึกของสองชิ้นในแถวที่มีหมึกทั้งคู่ ไม่มีแถวร่วมได้ −1 · ตาม BodyGap
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 fn body_gap(l: &Piece, r: &Piece) -> i32 {
     let (a, b) = (l.bmp.as_ref().unwrap(), r.bmp.as_ref().unwrap());
     let top = l.top.max(r.top);
@@ -314,16 +317,16 @@ impl Default for LineHeightTracker { fn default() -> Self { LineHeightTracker { 
 impl LineHeightTracker {
     const MAX_SAMPLES: i32 = 1000;
     pub fn update(&self, letters: &[Piece]) {
-        let mut s = self.sum.lock().unwrap();
+        let mut s = self.sum.lock_or_recover();
         if s.1 >= Self::MAX_SAMPLES { return; }
         for p in letters { if let Some(b) = &p.bmp { s.0 += b.height() as i64; s.1 += 1; } }
     }
     pub fn min_line_height(&self) -> i32 {
-        let s = self.sum.lock().unwrap();
+        let s = self.sum.lock_or_recover();
         if s.1 > 20 { (s.0 as f64 / s.1 as f64 * 0.9).round_ties_even() as i32 } else { self.fallback_min }
     }
     /// ความสูงเฉลี่ย ยังเห็นไม่พอได้ −1
-    pub fn average(&self) -> f64 { let s = self.sum.lock().unwrap(); if s.1 > 20 { s.0 as f64 / s.1 as f64 } else { -1.0 } }
+    pub fn average(&self) -> f64 { let s = self.sum.lock_or_recover(); if s.1 > 20 { s.0 as f64 / s.1 as f64 } else { -1.0 } }
 }
 
 // ---------------------------------------------------------------- เส้นฐาน
@@ -337,6 +340,7 @@ pub fn baseline_descent(img: &Bmp, min_h: i32) -> i32 {
     d.max(0)
 }
 
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 fn descent_at(img: &Bmp, min_rgb: u32, min_h: i32) -> i32 {
     let two = crate::ocr::ocrprep::make_two_color(img, min_rgb);
     let letters = split_letters(&two, 1, false, true, min_h, true, -1.0);
@@ -456,7 +460,7 @@ impl NOcrReader {
                     let raw = Hit { text: c.text.clone(), italic: c.italic, expand_count: c.expand_count, piece: Some(i), margin_top: c.margin_top, height: c.height };
                     // ตัวแก้ตัวพิมพ์ดูชิ้นแรกของกลุ่มที่ขยายจับ แบบ Subtitle Edit ที่ส่ง splitterItem ตัวแรก
                     let first = i + 1 - c.expand_count.max(1) as usize;
-                    let text = self.case.lock().unwrap().fix(&letters[first], &raw);
+                    let text = self.case.lock_or_recover().fix(&letters[first], &raw);
                     hits.push(Hit { text, piece: Some(first), ..raw });
                 }
             }

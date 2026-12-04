@@ -14,6 +14,8 @@ use tauri::{AppHandle, Manager};
 
 /// ไม่ให้หน้าต่างดำของเครื่องมือเด้งขึ้นมาทุกครั้งที่เรียก
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// ความสำคัญต่ำกว่าปกติ เครื่องมือยังใช้ซีพียูเต็มตอนเครื่องว่าง แต่หลีกให้หน้าจอกับโปรแกรมอื่นเมื่อมีงานแย่ง (BUGS ข้อ 196.2)
+pub const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
 
 /// ชื่อเครื่องมือทั้ง 6 ตัว กับคำสั่งถามเลขรุ่น
 pub const TOOLS: [(&str, &str); 6] = [
@@ -48,13 +50,14 @@ pub fn tools_dir(app: &AppHandle) -> Result<PathBuf, String> {
 /// ส่งที่อยู่ไฟล์แบบเต็มเสมอ (ชื่อที่ขึ้นต้นด้วย @ หรือ - เครื่องมือจะอ่านเป็นคำสั่ง · TECH-REVIEW ข้อ 9)
 /// ไม่ตั้งโฟลเดอร์ทำงานเป็นโฟลเดอร์เครื่องมือ ไม่งั้นที่อยู่แบบสั้นที่ส่งพลาดไป จะไปเขียนไฟล์ลงโฟลเดอร์ติดตั้ง
 /// (MediaInfo หา LIBCURL.DLL ข้างตัวมันเองได้อยู่แล้ว ไม่ต้องพึ่งโฟลเดอร์ทำงาน)
+/// รันความสำคัญต่ำกว่าปกติทุกตัว (BUGS ข้อ 196.2) · งานเล่นภาพหรือเสียงทันทีที่ต้องไม่สะดุด ตั้ง creation_flags(CREATE_NO_WINDOW) ทับคืนเป็นปกติเอง
 pub fn tool_command<I, S>(dir: &Path, name: &str, args: I) -> Command
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
     let mut cmd = Command::new(dir.join(format!("{name}.exe")));
-    cmd.args(args).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW);
+    cmd.args(args).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
     cmd
 }
 
@@ -82,8 +85,9 @@ where
         .map_err(|e| format!("เปิด {name} ไม่ได้: {e}"))?;
     // โปรแกรมปิดหรือพังเมื่อไหร่ เครื่องมือตายตาม ไม่ค้างถือไฟล์ (TECH-REVIEW ข้อ 9)
     crate::app::winutil::kill_with_app(&child);
-    let mut out_pipe = child.stdout.take().expect("ท่อผล");
-    let mut err_pipe = child.stderr.take().expect("ท่อข้อผิดพลาด");
+    // ราวกั้น BUGS ข้อ 195.4 เดิม expect ล้มทั้งโปรแกรม · ท่อตั้งเป็น piped ข้างบนแล้วจึงไม่ควรว่าง ว่างเมื่อไหร่ส่งข้อความกลับแทน
+    let mut out_pipe = child.stdout.take().ok_or_else(|| format!("อ่านผลจาก {name} ไม่ได้"))?;
+    let mut err_pipe = child.stderr.take().ok_or_else(|| format!("อ่านข้อผิดพลาดจาก {name} ไม่ได้"))?;
     let out_reader = std::thread::spawn(move || { let mut b = Vec::new(); let _ = out_pipe.read_to_end(&mut b); b });
     let err_reader = std::thread::spawn(move || { let mut b = Vec::new(); let _ = err_pipe.read_to_end(&mut b); b });
     let start = Instant::now();

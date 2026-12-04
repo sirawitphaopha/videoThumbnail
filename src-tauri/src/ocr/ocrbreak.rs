@@ -12,6 +12,7 @@
 //! AutoBreakPreferBottomHeavy เปิด 5% UseNoLineBreakAfter ปิด (จึงเหลือเช็กแค่ mr. กับ dr.) DialogStyle ไม่มีผลกับการตัด
 //! ความกว้างพิกเซล Subtitle Edit วัดด้วย SKFont ขนาด 12 ฟอนต์ตั้งต้นของ Skia ซึ่งบน Windows คือ Segoe UI
 //! ชั้นหนังวัดด้วย GDI ฟอนต์ Segoe UI สูง 12 จุด ได้ความกว้างเป็นจำนวนเต็มต่อบรรทัด (Skia ได้ทศนิยม) จุดตัดที่สองแบบเท่ากันพอดีอาจต่างกันได้
+#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
 
 use std::collections::HashMap;
 

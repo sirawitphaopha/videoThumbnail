@@ -53,3 +53,14 @@ opt-level = 3
 # ไม่เปิดตัวนี้ หน้าต่างครอปคิดขนาดไฟล์ช้า 1.5 วินาทีต่อครั้งในโหมดทดสอบ (วัดแล้ว ขั้น 4)
 [profile.dev.package.movie-shelf]
 opt-level = 2
+
+# ราวกั้นให้คอมไพเลอร์คุมโค้ดที่ AI เขียน (BUGS ข้อ 195.4 · แผน docs/PLAN-2026-12-02-Rust-ราวกั้น.md)
+# unsafe_code คุมทุกการสร้าง ไฟล์ที่เรียก Win32 หรือ DLL ภายนอกตรงมี #![allow(unsafe_code, reason = ...)] หัวไฟล์
+# unwrap_used กับ expect_used คุมตอนรัน cargo clippy · ไฟล์เดิมที่ยังมี .unwrap() มี allow หัวไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม (scripts/check-rust-guard.mjs)
+# ห้ามถอด ห้ามลดระดับ ห้ามเติม allow ในไฟล์ใหม่โดยไม่บอกพี่กัน
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

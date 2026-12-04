@@ -1,7 +1,9 @@
 //! เครื่องช่วยของงานที่ทำไฟล์ใหม่ข้างไฟล์หนัง ใช้ร่วมกันระหว่างหน้าใส่โปสเตอร์ (poster.rs) กับหน้าเสียงและซับ (merge.rs)
 //! ย้ายมาจาก poster.rs ทั้งก้อนตอนเริ่มงานเสียงและซับ (แผนขั้น 0) ไม่ได้แก้พฤติกรรม
 //! อ่านแทร็กด้วย ffprobe · ที่ว่างในไดรฟ์ · ไฟล์ถูกเปิดอยู่ไหม · ถังขยะ · ชื่อไม่ชน · โฟลเดอร์ไฟล์เดิม · เรียกเครื่องมือพร้อมความคืบหน้าและตัวหยุด
+#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
 
+use crate::app::lock::LockExt;
 use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader, Read};
 use std::os::windows::ffi::OsStrExt;
@@ -205,6 +207,7 @@ pub fn replace_often(partial: &Path, target: &Path) -> Result<(), String> {
 }
 
 /// ที่เก็บไฟล์เดิมที่ชื่อไม่ชนใคร · ชื่อซ้ำต่อท้าย (2) (3) ไม่เขียนทับ
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn free_name(dir: &Path, file: &Path) -> PathBuf {
     let stem = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let ext = file.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
@@ -228,6 +231,7 @@ pub enum Run {
 }
 
 /// เรียกเครื่องมือ อ่านทีละบรรทัดจากช่องผลปกติ · กดหยุดแล้วฆ่าเครื่องมือทันที · อ่านช่องข้อผิดพลาดพร้อมกันไม่ให้ท่อเต็ม
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn run_live(tools: &Path, name: &str, args: &[OsString], stop: &dyn Fn() -> bool, on_line: &mut dyn FnMut(&str)) -> Result<Run, String> {
     let mut child = tool_command(tools, name, args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("เรียก {name} ไม่ได้: {e}"))?;
@@ -282,7 +286,7 @@ pub fn eta(t0: Instant, pct: f64) -> Option<f64> {
 
 /// โฟลเดอร์เก็บไฟล์เดิม · ตั้งไว้ในหน้าตั้งค่า (ต้องอยู่ไดรฟ์เดียวกัน ย้ายข้ามไดรฟ์ = คัดลอกแล้วลบ พังกลางทางได้) · ไม่ตั้ง = ไฟล์เดิม ข้างไฟล์หนัง
 pub fn originals_dir(app: &AppHandle, dir: &Path) -> PathBuf {
-    let set = app.state::<crate::app::store::SettingsStore>().current.lock().unwrap().originals_folder.clone();
+    let set = app.state::<crate::app::store::SettingsStore>().current.lock_or_recover().originals_folder.clone();
     if !set.trim().is_empty() && drive_letter(Path::new(&set)) == drive_letter(dir) {
         PathBuf::from(set)
     } else {
@@ -400,6 +404,8 @@ pub fn finish_output(
         if let Err(mut p) = finish_partial() {
             if let Some(to) = &original_to {
                 if move_no_replace(Path::new(to), src).is_ok() { p.detail.push("ไฟล์เดิมย้ายกลับที่เดิมแล้ว".into()); }
+                // ย้ายกลับไม่สำเร็จ บอกที่อยู่ไฟล์เดิมในโฟลเดอร์ไฟล์เดิม คนใช้ไม่ต้องไปหาเอง (BUGS ข้อ 194.1 จากรายงาน Copilot ข้อ 2)
+                else { p.detail.push(format!("ย้ายไฟล์เดิมกลับที่เดิมไม่สำเร็จ ไฟล์เดิมอยู่ที่ {to}")); }
             } else if original == "trash" {
                 // ส่งลงถังขยะแล้วย้ายกลับเองไม่ได้ · บอกให้รู้ว่าไฟล์เดิมอยู่ไหน (ผู้ช่วยตรวจขั้น 10 ข้อ 23)
                 p.detail.push("ไฟล์เดิมอยู่ในถังขยะของ Windows อย่าเพิ่งล้างถังขยะ  กู้คืนจากถังขยะ หรือเปลี่ยนชื่อไฟล์ .partial ที่ตรวจผ่านแล้วเป็นชื่อจริงเอง".into());

@@ -10,6 +10,7 @@ mod video;
 mod ocr;
 mod grab;
 
+use crate::app::lock::LockExt;
 use std::sync::Arc;
 
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
@@ -18,6 +19,7 @@ use app::jobs::Jobs;
 use app::store::SettingsStore;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn run() {
     let builder = tauri::Builder::default()
         // เปิดได้ทีละหน้าต่าง สองหน้าต่างจะเขียนทับคลังหนังของกันและกัน (TECH-REVIEW ข้อ 12)
@@ -108,7 +110,7 @@ pub fn run() {
                 }
                 Some(w) => {
                     // ปิดครั้งก่อนตอนขยายเต็มจอ เปิดมาขยายเต็มจอเลย (BUGS ข้อ 89) · ตัวเทสที่เปิดอยู่หลังสุดไม่ขยาย ไม่ไปกินทั้งจอของคนที่ใช้คอม
-                    if app.state::<SettingsStore>().current.lock().unwrap().window_maximized { let _ = w.maximize(); }
+                    if app.state::<SettingsStore>().current.lock_or_recover().window_maximized { let _ = w.maximize(); }
                     w.show()?;
                     w.set_focus()?;
                 }
@@ -202,6 +204,7 @@ pub fn run() {
         handler(invoke)
     });
 
+    #[allow(clippy::expect_used, reason = "สร้างหน้าต่างโปรแกรมไม่ได้ ไม่มีอะไรให้ทำต่อ ล้มพร้อมข้อความดีกว่าเงียบ (ราวกั้น BUGS ข้อ 195.4)")]
     builder
         .build(tauri::generate_context!())
         .expect("เปิดโปรแกรมชั้นหนังไม่สำเร็จ")

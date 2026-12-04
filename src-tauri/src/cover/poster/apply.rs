@@ -1,5 +1,6 @@
 //! ใส่โปสเตอร์ลงไฟล์ ตั้งชื่อไฟล์ใหม่ สั่ง mkvmerge หรือ ffmpeg ตรวจปกที่ใส่แล้ว
 //! แยกจาก poster/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+use crate::app::lock::LockExt;
 use super::*;
 
 // ---------------------------------------------------------------- ใส่โปสเตอร์
@@ -98,7 +99,7 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     let untouched = format!("ไฟล์เดิม {src_name} ไม่ถูกแตะ");
     let dir = src.parent().map(Path::to_path_buf).unwrap_or_default();
     let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let Some((poster, pformat)) = st.chosen.lock().unwrap().clone() else {
+    let Some((poster, pformat)) = st.chosen.lock_or_recover().clone() else {
         return Err(fail("nocover", "ยังไม่ได้ใส่รูปโปสเตอร์", vec!["ใส่รูปแล้วกด ใช้รูปนี้ ในหน้าต่างครอปก่อน".into()]));
     };
     let src_size = std::fs::metadata(&src).map_err(|_| fail("other", "หาไฟล์หนังไม่เจอ", vec!["ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()]))?.len();

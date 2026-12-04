@@ -309,6 +309,7 @@ pub async fn pgs_export(app: AppHandle, doc: SubDoc, req: PgsReq) -> Result<PgsO
 enum Step { Pal(Vec<[u8; 4]>), Show(Image), Clear }
 
 /// ตัวทำไฟล์ .sup · แยกจากคำสั่งของหน้าจอ เทสเรียกตรงได้ · progress ได้ (ภาพที่วาดแล้ว, ภาพทั้งหมด)
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn export(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, progress: &dyn Fn(usize, usize, &str)) -> Result<PgsOut, String> {
     {
         let target = PathBuf::from(&req.target);

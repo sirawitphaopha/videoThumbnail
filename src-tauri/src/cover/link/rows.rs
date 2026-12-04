@@ -1,5 +1,7 @@
 //! จับคู่รูปปก คำสั่งให้หน้าจอ อ่านสถานะ รูป จับคู่อัตโนมัติ จับคู่เอง เลิกทำ ครอป แก้แถว
 //! แยกจาก link/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+use crate::app::lock::LockExt;
 use super::*;
 
 // ---------------------------------------------------------------- คำสั่งให้หน้าจอเรียก
@@ -109,7 +111,7 @@ fn start_thumbs(app: &AppHandle) {
             std::thread::scope(|sc| {
                 for _ in 0..3 {
                     sc.spawn(|| loop {
-                        let Some(img) = queue.lock().unwrap().pop() else { break };
+                        let Some(img) = queue.lock_or_recover().pop() else { break };
                         let done = make_src_thumb(&d.tools, &d.work, &d.thumbs, Path::new(&img.path));
                         let msg = match done {
                             Ok((t, w, h)) => LinkImage { path: img.path, name: img.name, folder: img.folder, width: w, height: h, thumb: Some(t.to_string_lossy().to_string()), used: false, error: None },

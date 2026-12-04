@@ -6,6 +6,7 @@
 //! สูตรตัวกรอง K-weighting ที่คิดตามอัตราสุ่ม ค่าน้ำหนักช่อง และตัวกรองขยาย 4 เท่าของ true peak
 //! ยกวิธีจาก libebur128 (Copyright (c) 2011 Jan Kokemüller · สัญญา MIT)
 //! ค่าที่ได้เทียบกับตัววัด ebur128 ของ ffmpeg ใน cargo test (loudness_matches_ffmpeg)
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use std::f64::consts::PI;
 

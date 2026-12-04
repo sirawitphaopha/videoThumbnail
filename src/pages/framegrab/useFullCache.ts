@@ -22,6 +22,9 @@ export function useFullCache(movie: string | null, table: VidTable | null, fr: F
   const live = useRef<{ job: number; a: number; b: number }[]>([]);
   /** ช่วงที่ต้องเก็บตอนนี้ ภาพที่ ffmpeg รายงานมาทีหลังแต่อยู่นอกช่วง ไม่รับ (ไฟล์อาจถูกลบไปแล้ว ผู้ช่วยตรวจทาน ข้อ 9) */
   const keepNow = useRef<{ a: number; b: number } | null>(null);
+  /** เฟรมที่ถอดภาพเต็มไม่ได้กับเหตุผล (BUGS ข้อ 194.1) เดิมคำตอบผิดพลาดถูกทิ้ง เฟรมนั้นขึ้นวงหมุนค้างไม่จบ · ขอถอดเฟรมนั้นใหม่แล้วล้างออก */
+  const failed = useRef<Record<number, string>>({});
+  const [, setFailTick] = useState(0);
   const count = table?.times.length ?? 0;
   const w = fr ? perSecond(fr) : 24;
 
@@ -31,7 +34,7 @@ export function useFullCache(movie: string | null, table: VidTable | null, fr: F
     live.current = [];
     void grabApi.clean(run.current, null).catch(() => {});
     run.current = `r${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-    loading.current.clear(); segOf.current.clear(); have.current = {}; setFiles({});
+    loading.current.clear(); segOf.current.clear(); have.current = {}; failed.current = {}; setFiles({});
   };
   useEffect(() => reset, [movie]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -50,7 +53,7 @@ export function useFullCache(movie: string | null, table: VidTable | null, fr: F
     for (const seg of segs) {
       const job = nextGrabJob(), r = run.current, t0 = performance.now();
       live.current.push({ job, a: seg.a, b: seg.b });
-      for (let n = seg.a; n <= seg.b; n++) { loading.current.add(n); segOf.current.set(n, { a: seg.a, t0 }); }
+      for (let n = seg.a; n <= seg.b; n++) { loading.current.add(n); segOf.current.set(n, { a: seg.a, t0 }); delete failed.current[n]; }
       let first = true;
       void grabApi.full(movie, r, job, seekOf(table, seg.a), seg.a, countOf(seg), (m) => {
         if (r !== run.current || !m.dir || !m.done) return;
@@ -61,7 +64,13 @@ export function useFullCache(movie: string | null, table: VidTable | null, fr: F
         const add: Record<number, string> = {};
         for (let k = 0; k < m.done; k++) { const n = seg.a + k; if (!have.current[n] && (!kp || (n >= kp.a && n <= kp.b))) add[n] = `${m.dir}${sep}${n}.png`; loading.current.delete(n); segOf.current.delete(n); }
         if (Object.keys(add).length) { have.current = { ...have.current, ...add }; setFiles(have.current); }
-      }).catch(() => {}).finally(() => {
+      }).catch((e) => {
+        // เฟรมในก้อนที่ยังไม่มีไฟล์ จำว่าถอดไม่ได้ หน้าจอขึ้นแถบบอกแทนวงหมุน · รอบเก่าที่เปลี่ยนเรื่องไปแล้วไม่จำ
+        if (r !== run.current) return;
+        const why = String(e ?? "");
+        for (let n = seg.a; n <= seg.b; n++) if (!have.current[n]) failed.current[n] = why;
+        setFailTick((x) => x + 1);
+      }).finally(() => {
         for (let n = seg.a; n <= seg.b; n++) { loading.current.delete(n); segOf.current.delete(n); }
         live.current = live.current.filter((j) => j.job !== job);
       });
@@ -86,5 +95,6 @@ export function useFullCache(movie: string | null, table: VidTable | null, fr: F
   }, [waiting, cur]);
   const sg = cur != null ? segOf.current.get(cur) : undefined;
   const left = waiting && sg && table ? Math.max(0, sg.t0 + etaMs(table.keys, sg.a, cur!, msPer) - performance.now()) : null;
-  return { files, left, run: run.current, loadingNow: cur != null && loading.current.has(cur) };
+  const fail = cur != null && !files[cur] && !loading.current.has(cur) ? failed.current[cur] ?? null : null;
+  return { files, left: fail ? null : left, fail, run: run.current, loadingNow: cur != null && loading.current.has(cur) };
 }

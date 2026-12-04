@@ -5,6 +5,7 @@
 //! 🔴 ไฟล์เดิมไม่ถูกแตะจนกว่าไฟล์ใหม่ตรวจผ่าน · ไม่เขียนทับไฟล์ใด · กดหยุด ไฟล์ทำค้างถูกลบ · ffmpeg ใช้ -n ไม่ใช้ -y
 //! 🔴 ดีเลย์ติดลบ = เสียงหรือซับมาเร็วขึ้น (ชื่อไฟล์แบบ eac3to "DELAY -120ms" = ต้องเลื่อน −120 ms) · mkvmerge --sync ใช้เครื่องหมายเดียวกัน
 
+use crate::app::lock::LockExt;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -81,7 +82,7 @@ pub async fn merge_cover_preview(app: AppHandle, path: String, id: u64, slot: St
         }
         let bytes = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
         let (width, height) = image::ImageReader::open(&out).ok().and_then(|r| r.with_guessed_format().ok()).and_then(|r| r.into_dimensions().ok()).unwrap_or((0, 0));
-        if let Some(old) = app.state::<MergeState>().previews.lock().unwrap().insert(slot, out.clone()) {
+        if let Some(old) = app.state::<MergeState>().previews.lock_or_recover().insert(slot, out.clone()) {
             let _ = std::fs::remove_file(old);
         }
         Ok(CoverPreview { preview: out.to_string_lossy().to_string(), width, height, bytes })
@@ -91,7 +92,7 @@ pub async fn merge_cover_preview(app: AppHandle, path: String, id: u64, slot: St
 /// เอารูปปกใหม่ที่ครอปไว้ในช่องนั้นออก (ปุ่มเอาออกของรูปใหม่ · ล้างทั้งหมด)
 #[tauri::command]
 pub fn merge_cover_drop(st: State<'_, MergeState>, slot: Option<String>) {
-    let mut c = st.covers.lock().unwrap();
+    let mut c = st.covers.lock_or_recover();
     match slot {
         Some(s) => { c.remove(&s); }
         None => c.clear(),
@@ -142,6 +143,7 @@ fn movie_path(p: &str) -> PathBuf {
     PathBuf::from(p.replace('/', "\\"))
 }
 
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) -> Result<MergeResult, ApplyProblem> {
     let st = app.state::<MergeState>();
     let (tools, work) = tools_of(app).map_err(|e| fail("other", "รวมไฟล์ไม่สำเร็จ", vec![e]))?;
@@ -193,7 +195,7 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
     }
     // ที่ว่าง · ราวขนาดหนัง บวกไฟล์ที่เพิ่ม บวกรูปปก บวกเสียงที่แปลง
     let added: u64 = inputs_of(&req.movie, &req.tracks).iter().skip(1).filter_map(|s| std::fs::metadata(s).ok()).map(|m| m.len()).sum();
-    let cover_bytes: u64 = st.covers.lock().unwrap().values().map(|c| c.0.len() as u64).sum::<u64>()
+    let cover_bytes: u64 = st.covers.lock_or_recover().values().map(|c| c.0.len() as u64).sum::<u64>()
         + req.fonts.iter().filter_map(|f| std::fs::metadata(f).ok()).map(|m| m.len()).sum::<u64>();
     let conv: u64 = req.tracks.iter().filter(|t| t.keep && t.kind == "audio").filter_map(conv_estimate).sum();
     let need = src_size + added + cover_bytes + conv + 64 * 1024 * 1024;
@@ -246,7 +248,7 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
     }
 
     let mut notes = vec![];
-    let new_covers = st.covers.lock().unwrap().clone();
+    let new_covers = st.covers.lock_or_recover().clone();
     let made = produce(&tools, &work, req, &new_covers, &partial, &stop, &emit, &mut notes, &untouched)?;
     // กดหยุดระหว่างตรวจไฟล์ใหม่ · หยุดจริงก่อนแตะไฟล์เดิม ตามที่ข้อความยืนยันหยุดบอก (ผู้ช่วยตรวจขั้น 10 ข้อ 9)
     if stop() {
@@ -269,7 +271,7 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
         crate::app::library::refresh_own_edit(app, &target, &|pct| emit_final("กำลังจดค่า hash ใหม่", pct));
     }
     // ใส่รูปปกใหม่เข้าไฟล์แล้ว ล้างช่องรูป ไม่ให้ติดไปเรื่องถัดไป
-    st.covers.lock().unwrap().clear();
+    st.covers.lock_or_recover().clear();
     let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
     let _ = crate::app::library::scan_library(app.clone(), lib);
     Ok(MergeResult {

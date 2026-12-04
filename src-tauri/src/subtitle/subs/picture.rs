@@ -1,5 +1,7 @@
 //! ซับรูป ถอดภาพจาก PGS VobSub และทางเดิมที่ให้ ffmpeg วาด เขียนภาพ ตัดหมึก
 //! แยกจาก subs/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+use crate::app::lock::LockExt;
 use super::*;
 
 // ---------------------------------------------------------------- ซับรูป
@@ -53,7 +55,7 @@ pub(crate) fn cache_key(path: &Path, ff: u64) -> String {
 static IMG_BUSY: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
 struct BusyGuard(String);
 impl Drop for BusyGuard {
-    fn drop(&mut self) { IMG_BUSY.get_or_init(Default::default).lock().unwrap().remove(&self.0); }
+    fn drop(&mut self) { IMG_BUSY.get_or_init(Default::default).lock_or_recover().remove(&self.0); }
 }
 
 /// ภาพซับหนึ่งภาพที่อ่านจากไฟล์ .sup · ตำแหน่งบนจอกับภาพเฉพาะกรอบที่มีตัวหนังสือ
@@ -367,7 +369,7 @@ pub fn images_with(tools: &Path, work: &Path, path: &Path, ff: u64, on: &dyn Fn(
     let _busy = loop {
         if let Some(v) = cached() { return Ok(v); }
         if crate::subtitle::vobsub::img_stopped() { return Err(crate::subtitle::vobsub::IMG_CANCELLED.into()); }
-        let mut set = IMG_BUSY.get_or_init(Default::default).lock().unwrap();
+        let mut set = IMG_BUSY.get_or_init(Default::default).lock_or_recover();
         if set.insert(key.clone()) { break BusyGuard(key.clone()); }
         drop(set);
         std::thread::sleep(Duration::from_millis(300));

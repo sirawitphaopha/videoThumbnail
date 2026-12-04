@@ -2,6 +2,7 @@
 //! ข้อความเป็นภาษาอังกฤษแบบหน้า Text ของ MediaInfo (สเปก) · แต่ละหัวข้อบอกนามสกุลที่จะได้ถ้าแยกออกมา
 //! ไฟล์แนบใน MKV MediaInfo ไม่แยกหัวข้อให้ อ่านจาก mkvmerge -J เพิ่มเอง
 //! 🔴 อ่านอย่างเดียว ไฟล์หนังเดิมไม่ถูกแตะ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

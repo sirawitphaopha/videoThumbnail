@@ -1,5 +1,7 @@
 //! ผลตรวจ ตรวจเร็วด้วย SHA-256 ตรวจละเอียดด้วย ffmpeg รอบหยาบแล้วรอบละเอียด
 //! แยกจาก check/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+use crate::app::lock::LockExt;
 use super::*;
 
 // ---------- ผลตรวจ ----------
@@ -148,7 +150,8 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let args: Vec<OsString> = vec![
         "-nostdin".into(), "-hide_banner".into(), "-n".into(), "-v".into(), "error".into(), "-progress".into(), "pipe:2".into(),
-        "-stats_period".into(), "0.05".into(), "-i".into(), path.into(), "-map".into(), "0:V?".into(), "-map".into(), "0:a?".into(),
+        // 4 เธรด ไม่กินทั้ง 12 เธรดเป็นชั่วโมง · รายงาน 5 ครั้งต่อวินาทีจาก 20 เวลาคร่าวยังคลาดไม่กี่วินาที อยู่ในช่วงที่รอบสองหา (ก่อน 5 หลัง 15 วินาที) · BUGS ข้อ 196.2
+        "-stats_period".into(), "0.2".into(), "-threads".into(), "4".into(), "-i".into(), path.into(), "-map".into(), "0:V?".into(), "-map".into(), "0:a?".into(),
         "-f".into(), "null".into(), "-".into(),
     ];
     let mut child = crate::app::tools::tool_command(tools, "ffmpeg", &args).stdout(Stdio::null()).stderr(Stdio::piped())
@@ -159,7 +162,7 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
     let st = state.clone();
     let reader = std::thread::spawn(move || {
         for l in BufReader::new(err).lines().map_while(Result::ok) {
-            let mut g = st.lock().unwrap();
+            let mut g = st.lock_or_recover();
             let (r, tail) = &mut *g;
             if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok()) {
                 r.last = r.last.max(us / 1_000_000.0);
@@ -195,13 +198,13 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
             break st;
         }
         if let Some(d) = total {
-            let last = state.lock().unwrap().0.last;
+            let last = state.lock_or_recover().0.last;
             on((last / d * 100.0).min(100.0));
         }
         std::thread::sleep(Duration::from_millis(100));
     };
     let _ = reader.join();
-    let (rough, tail) = std::mem::take(&mut *state.lock().unwrap());
+    let (rough, tail) = std::mem::take(&mut *state.lock_or_recover());
     if !rough.progressed || (rough.last <= 0.0 && !crate::app::tools::tool_succeeded("ffmpeg", &status)) {
         // สาเหตุเป็นประโยคไทย ไม่ใช่แค่รหัส (BUGS ข้อ 150)
         let why = crate::app::tools::explain_fail("ffmpeg", &crate::app::tools::tool_lines(&tail.iter().cloned().collect::<Vec<_>>().join("\n")), Some(&status)).line();

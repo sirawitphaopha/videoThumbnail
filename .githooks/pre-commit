@@ -1,4 +1,7 @@
 #!/bin/sh
 # ตัวเฝ้าขนาดไฟล์ก่อน commit (แบ่งไฟล์ทั้งโปรเจกต์ BUGS ข้อ 153 ขั้น 13) · ตั้งอัตโนมัติตอน npm install (สคริปต์ prepare ใน package.json ตั้ง core.hooksPath เป็น .githooks)
 # เตือนอย่างเดียว ไม่กัน commit (พี่กันเคาะ 24 พ.ย. 2569 ครอบข้อ 600 ยืนยัน 26 พ.ย. 2569) · ไฟล์เกิน 450 600 และก้อนเกิน 200 บรรทัด ขึ้นรายการให้เห็น แล้วแบ่งเองตอนแตะไฟล์นั้น ไม่ต้องถามก่อน (BUGS ข้อ 173 พี่กันสั่ง 30 พ.ย. 2569)
-exec node scripts/file-size.mjs --staged
+node scripts/file-size.mjs --staged
+# ราวกั้น Rust (BUGS ข้อ 195.4) นับ unwrap unsafe ป้าย allow ต่อไฟล์เทียบรายการฐาน เตือนอย่างเดียวเหมือนตัวเฝ้าขนาดไฟล์ ไม่กัน commit
+node scripts/check-rust-guard.mjs --staged
+exit 0

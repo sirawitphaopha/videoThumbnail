@@ -6,6 +6,7 @@
 //! 🔴 กดหยุดกลางทาง ไฟล์ที่ทำค้างถูกลบ ไฟล์เดิมไม่ถูกแตะ · เครื่องมือตายตามโปรแกรมด้วย Job Object
 //! 🔴 MKVToolNix ตอบรหัส 1 = สำเร็จแต่มีคำเตือน · ffmpeg ใช้ -n ไม่ใช้ -y (TECH-REVIEW ข้อ 2 ข้อ 3)
 
+use crate::app::lock::LockExt;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -55,7 +56,7 @@ pub struct PosterState {
 
 impl PosterState {
     fn keep_preview(&self, kind: &str, p: PathBuf) {
-        if let Some(old) = self.previews.lock().unwrap().insert(kind.to_string(), p) {
+        if let Some(old) = self.previews.lock_or_recover().insert(kind.to_string(), p) {
             let _ = std::fs::remove_file(old);
         }
     }
@@ -108,8 +109,8 @@ pub async fn poster_open(app: AppHandle, path: String, target: Option<String>) -
         if target.is_some() {
             // ช่องปกของหน้าเสียงและซับ · ไม่แตะรูปที่เลือกไว้ในหน้าใส่โปสเตอร์
             st.keep_preview("msrc", preview.clone());
-            *st.m_rendered.lock().unwrap() = None;
-            *st.m_source.lock().unwrap() = Some(Source { img: dec.img });
+            *st.m_rendered.lock_or_recover() = None;
+            *st.m_source.lock_or_recover() = Some(Source { img: dec.img });
         } else {
             // เดิมล้างรูปที่กดใช้ทันที ยกเลิกหน้าครอปของรูปใหม่แล้วรูปเดิมหายด้วย (AUDIT ข้อ 42)
             // สลับรูปใหม่เข้าช่องทีเดียว ไม่มีช่วงที่ช่องว่าง (BUGS ข้อ 174.14 · open_source ใน prev.rs)
@@ -163,16 +164,17 @@ pub struct RenderInfo {
 
 /// หมุน ครอป ย่อ แล้วเข้ารหัสจริง · บอกขนาดไฟล์จริง
 #[tauri::command]
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let d = dirs(&app)?;
         let st = app.state::<PosterState>();
         // สวิตช์ ย่อรูปโปสเตอร์ที่ใหญ่เกิน ในหน้าตั้งค่า (เดิมไม่มีโค้ดอ่านค่านี้ ย่อเป็น 1000 × 1500 ทุกครั้ง ผู้ช่วยตรวจสเปกเจอ)
-        let shrink = app.state::<crate::app::store::SettingsStore>().current.lock().unwrap().shrink_large_posters;
+        let shrink = app.state::<crate::app::store::SettingsStore>().current.lock_or_recover().shrink_large_posters;
         let merge = req.target.is_some();
-        let mut cache = if merge { st.m_rendered.lock().unwrap() } else { st.rendered.lock().unwrap() };
+        let mut cache = if merge { st.m_rendered.lock_or_recover() } else { st.rendered.lock_or_recover() };
         if cache.as_ref().map(|c| c.0 != req.geo || c.3 != shrink).unwrap_or(true) {
-            let src = if merge { st.m_source.lock().unwrap() } else { st.source.lock().unwrap() };
+            let src = if merge { st.m_source.lock_or_recover() } else { st.source.lock_or_recover() };
             let Some(src) = src.as_ref() else { return Err("ยังไม่ได้เลือกรูปโปสเตอร์".to_string()) };
             let (img, crop) = pi::render(&src.img, &req.geo, shrink);
             *cache = Some((req.geo.clone(), img, crop, shrink));
@@ -211,9 +213,9 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
                 if slot != "cover" && slot != "cover_land" {
                     return Err(format!("ไม่รู้จักช่องปก {slot}"));
                 }
-                app.state::<crate::merge::MergeState>().covers.lock().unwrap().insert(slot.clone(), (bytes, format.to_string()));
+                app.state::<crate::merge::MergeState>().covers.lock_or_recover().insert(slot.clone(), (bytes, format.to_string()));
             } else {
-                *st.chosen.lock().unwrap() = Some((bytes, format.to_string()));
+                *st.chosen.lock_or_recover() = Some((bytes, format.to_string()));
                 // กดใช้รูปใหม่แล้ว ไม่ต้องจำรูปเดิมไว้คืน
                 st.drop_prev();
             }
@@ -255,13 +257,13 @@ pub async fn poster_view(app: AppHandle, path: String, geo: Option<pi::Geometry>
 #[tauri::command]
 pub fn poster_clear(st: State<'_, PosterState>, target: Option<String>) {
     if target.is_some() {
-        *st.m_source.lock().unwrap() = None;
-        *st.m_rendered.lock().unwrap() = None;
+        *st.m_source.lock_or_recover() = None;
+        *st.m_rendered.lock_or_recover() = None;
         return;
     }
-    *st.source.lock().unwrap() = None;
-    *st.rendered.lock().unwrap() = None;
-    *st.chosen.lock().unwrap() = None;
+    *st.source.lock_or_recover() = None;
+    *st.rendered.lock_or_recover() = None;
+    *st.chosen.lock_or_recover() = None;
     st.drop_prev();
 }
 
@@ -299,7 +301,7 @@ pub async fn poster_folder_images(app: AppHandle, movie: String) -> Result<Vec<F
         for p in files {
             let md = std::fs::metadata(&p).ok();
             let key = format!("{}|{}|{:?}", p.display(), md.as_ref().map(|m| m.len()).unwrap_or(0), md.and_then(|m| m.modified().ok()));
-            if let Some(hit) = st.thumbs.lock().unwrap().get(&key) {
+            if let Some(hit) = st.thumbs.lock_or_recover().get(&key) {
                 out.push(hit.clone());
                 continue;
             }
@@ -315,7 +317,7 @@ pub async fn poster_folder_images(app: AppHandle, movie: String) -> Result<Vec<F
                 }
                 Err(e) => item.error = Some(e),
             }
-            st.thumbs.lock().unwrap().insert(key, item.clone());
+            st.thumbs.lock_or_recover().insert(key, item.clone());
             out.push(item);
         }
         Ok(out)

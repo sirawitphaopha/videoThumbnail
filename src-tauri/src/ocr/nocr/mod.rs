@@ -11,6 +11,7 @@
 // ตัวคุมงาน OCR (ขั้น 10) เป็นคนเรียก ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
 #![allow(dead_code)]
 
+use crate::app::lock::LockExt;
 use image::RgbaImage;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -284,7 +285,7 @@ impl NOcrDb {
         let part = PathBuf::from(format!("{}.partial", self.file.display()));
         std::fs::write(&part, gz).map_err(|e| format!("เขียนไฟล์ฐาน nOCR ไม่ได้ {e}"))?;
         crate::app::outfile::replace_often(&part, &self.file)?;
-        self.cache.lock().unwrap().clear();
+        self.cache.lock_or_recover().clear();
         Ok(())
     }
 
@@ -293,16 +294,16 @@ impl NOcrDb {
     /// เพิ่มตัวอักษรไว้หน้าสุด (ตัวที่สอนล่าสุดชนะเมื่อดีเท่ากัน) · ตาม Add
     pub fn add(&mut self, c: NChar) {
         if c.expand_count > 0 { self.expanded.insert(0, c); } else { self.chars.insert(0, c); }
-        self.cache.lock().unwrap().clear();
+        self.cache.lock_or_recover().clear();
     }
 
     pub fn remove(&mut self, c: &NChar) {
         let list = if c.expand_count > 0 { &mut self.expanded } else { &mut self.chars };
         if let Some(i) = list.iter().position(|x| x == c) { list.remove(i); }
-        self.cache.lock().unwrap().clear();
+        self.cache.lock_or_recover().clear();
     }
 
-    pub fn clear_cache(&self) { self.cache.lock().unwrap().clear(); }
+    pub fn clear_cache(&self) { self.cache.lock_or_recover().clear(); }
 
     // ------------------------------------------------------------ จับคู่ตัวอักษรหลายชิ้น
 
@@ -348,11 +349,12 @@ impl NOcrDb {
         place_mark(m, place, item)
     }
 
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     fn match_inner(&self, parent: &Bmp, list: &[Piece], idx: usize, top: i32, deep: bool, max_wrong: i32, last_ditch: bool, italic: f64, place: Placement) -> Option<NChar> {
         let item = &list[idx];
         let bmp = item.bmp.as_ref().unwrap();
         let key = CacheKey { px: bmp.as_raw().clone(), w: bmp.width(), top, max: max_wrong, deep, last: last_ditch, italic: italic.to_bits(), place: place as u8 };
-        if let Some((exact, single)) = self.cache.lock().unwrap().get(&key).cloned() {
+        if let Some((exact, single)) = self.cache.lock_or_recover().get(&key).cloned() {
             if let Some(e) = exact { return self.compose_yery(Some(e), list, idx, deep, max_wrong, last_ditch); }
             return self.match_expanded(parent, list, idx).or_else(|| self.compose_yery(single, list, idx, deep, max_wrong, last_ditch));
         }
@@ -395,7 +397,7 @@ impl NOcrDb {
     }
 
     fn cache_put(&self, k: CacheKey, v: (Option<NChar>, Option<NChar>)) {
-        let mut c = self.cache.lock().unwrap();
+        let mut c = self.cache.lock_or_recover();
         if c.len() >= MATCH_CACHE_MAX { c.clear(); }
         c.insert(k, v);
     }
@@ -551,6 +553,7 @@ impl NOcrDb {
 }
 
 /// ฐานที่มีในโฟลเดอร์ (ชื่อไม่มีนามสกุล เรียงตามชื่อ) · ตาม GetDatabases
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn databases(dir: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
         let p = e.path();

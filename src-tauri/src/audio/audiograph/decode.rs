@@ -1,5 +1,7 @@
 //! กราฟเสียง ถอดเสียงด้วย ffmpeg เป็นตัวเลขทีละช่อง
 //! แยกจาก audiograph/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+use crate::app::lock::LockExt;
 use super::*;
 
 // ---------- ถอดเสียงด้วย ffmpeg ----------
@@ -48,7 +50,7 @@ pub(crate) fn decode(tools: &Path, path: &Path, track: usize, ch: usize, start: 
     let reader = std::thread::spawn(move || {
         let mut summary = false;
         for l in BufReader::new(err).lines().map_while(Result::ok) {
-            let mut g = st.lock().unwrap();
+            let mut g = st.lock_or_recover();
             if l.contains("Parsed_ebur128") && l.contains(" t:") {
                 if let (Some(t), Some(m)) = (after_num(&l, " t:"), after_num(&l, " M:")) { g.loud.push((t, m)); }
                 continue;
@@ -87,7 +89,7 @@ pub(crate) fn decode(tools: &Path, path: &Path, track: usize, ch: usize, start: 
     let status = child.wait().map_err(|e| e.to_string())?;
     let _ = reader.join();
     if stopped { return Ok(None); }
-    let run = std::mem::replace(&mut *state.lock().unwrap(), Run { tail: Vec::new(), loud: Vec::new(), integrated: None, lra: None, true_peak: None });
+    let run = std::mem::replace(&mut *state.lock_or_recover(), Run { tail: Vec::new(), loud: Vec::new(), integrated: None, lra: None, true_peak: None });
     if !tool_succeeded("ffmpeg", &status) && run.loud.is_empty() {
         return Err(format!("ffmpeg อ่านเสียงไม่ได้  {}", crate::app::tools::explain_fail("ffmpeg", &crate::app::tools::tool_lines(&run.tail.join("\n")), Some(&status)).line()));
     }

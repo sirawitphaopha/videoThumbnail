@@ -5,6 +5,7 @@
 //! - ช่วงที่ซูม (graph_window) อ่านเฉพาะช่วงนั้น เร็ว · ความถี่เฉลี่ย (graph_psd) แบบ Plot Spectrum ของ Audacity
 //! - ความถี่คิดด้วย FFT ที่เขียนเอง ไม่เพิ่มห้องสมุด · หน้าต่าง Hann · เสียงเต็มสเกลเป็น 0 dB
 
+use crate::app::lock::LockExt;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader, Read};
@@ -228,7 +229,7 @@ pub fn graph_cache_info(app: AppHandle) -> CacheInfo {
 /// ล้างผลที่เก็บไว้ทั้งหมด ทั้งในเครื่องและในหน่วยความจำ · ไฟล์หนังไม่ถูกแตะ
 #[tauri::command]
 pub fn graph_cache_clear(app: AppHandle) -> CacheInfo {
-    OVERVIEWS.get_or_init(Default::default).lock().unwrap().clear();
+    OVERVIEWS.get_or_init(Default::default).lock_or_recover().clear();
     if let Some(d) = cache_dir(&app) {
         if let Ok(rd) = std::fs::read_dir(&d) {
             for e in rd.flatten().filter(|e| e.path().extension().map(|x| x == "json" || x == "tmp").unwrap_or(false)) {
@@ -244,7 +245,7 @@ pub fn graph_cache_clear(app: AppHandle) -> CacheInfo {
 #[cfg(debug_assertions)]
 #[tauri::command]
 pub fn graph_dev_forget() {
-    OVERVIEWS.get_or_init(Default::default).lock().unwrap().clear();
+    OVERVIEWS.get_or_init(Default::default).lock_or_recover().clear();
 }
 
 fn rms_db(sq: f64, n: u64) -> f32 {
@@ -338,7 +339,7 @@ pub async fn graph_exist(paths: Vec<String>) -> Result<Vec<bool>, String> {
 pub async fn graph_overview(app: AppHandle, path: String, track: usize) -> Result<Option<Overview>, String> {
     let tools = tools_dir(&app)?;
     let key = cache_key(Path::new(&path), track);
-    if let Some(o) = OVERVIEWS.get_or_init(Default::default).lock().unwrap().get(&key) {
+    if let Some(o) = OVERVIEWS.get_or_init(Default::default).lock_or_recover().get(&key) {
         return Ok(Some((*o).clone()));
     }
     // ผลที่เก็บไว้ในเครื่องจากครั้งก่อน (ปิดเปิดโปรแกรมแล้วก็ยังใช้ได้)
@@ -346,7 +347,7 @@ pub async fn graph_overview(app: AppHandle, path: String, track: usize) -> Resul
     if let Some(d) = dir.clone() {
         let k = key.clone();
         if let Ok(Some(o)) = tauri::async_runtime::spawn_blocking(move || disk_load(&d, &k)).await {
-            OVERVIEWS.get_or_init(Default::default).lock().unwrap().insert(key, Arc::new(o.clone()));
+            OVERVIEWS.get_or_init(Default::default).lock_or_recover().insert(key, Arc::new(o.clone()));
             return Ok(Some(o));
         }
     }
@@ -363,7 +364,7 @@ pub async fn graph_overview(app: AppHandle, path: String, track: usize) -> Resul
         overview(&tools, p, &t, g.duration, &on, &stop)
     }).await.map_err(|e| e.to_string())??;
     if let Some(o) = &res {
-        OVERVIEWS.get_or_init(Default::default).lock().unwrap().insert(key.clone(), Arc::new(o.clone()));
+        OVERVIEWS.get_or_init(Default::default).lock_or_recover().insert(key.clone(), Arc::new(o.clone()));
         // อ่านไม่ครบเพราะไฟล์ขาดท้ายก็เก็บ (ผลเหมือนเดิมทุกครั้ง) · ไฟล์เปลี่ยนแล้วชื่อไม่ตรงเอง
         if let Some(d) = dir {
             let o = o.clone();

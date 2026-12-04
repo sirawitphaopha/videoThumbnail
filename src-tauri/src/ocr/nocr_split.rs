@@ -6,6 +6,7 @@
 //! SplitToLinesNew SplitHorizontalNew RemoveCrumbs IsVerticalLineTransparent CropTopAndBottom IsBitmapsAlike) กับตัวช่วยใน NikseBitmap2.cs
 //! ของ Subtitle Edit สัญญา MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ตัวแบ่งบรรทัดตามแถวใส (SplitToLines) อยู่ใน ocrprep::split_lines_se
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 #![allow(dead_code)]
 

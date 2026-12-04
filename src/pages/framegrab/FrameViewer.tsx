@@ -14,6 +14,8 @@ import type { SubOpt } from "./useGrabSubs";
 export type ViewerProps = {
   n: number; fr: Framerate; aspect: number; natW: number; natH: number;
   thumb: string | null; full: string | null; left: number | null;
+  /** ถอดภาพเต็มของเฟรมนี้ไม่ได้ เหตุผลจากฝั่ง Rust (BUGS ข้อ 194.1) · มีค่าแล้วไม่ขึ้นวงหมุน */
+  fail?: string | null;
   liked: boolean; saved: boolean; likeWhy: string | null; fmt: string;
   subOpts: SubOpt[]; subId: string | null; overlay: string | null; subErr: string;
   first: number; last: number;
@@ -63,12 +65,13 @@ export default function FrameViewer(p: ViewerProps) {
         <div className="gvbox" style={{ width: box.w, height: box.h }}>
           {src && <img src={src} alt="" className={"gvimg" + (p.full ? "" : " blur")} draggable={false} data-gvimg={p.full ? "full" : "thumb"} />}
           {p.overlay && <img src={p.overlay} alt="" className="gvsub" draggable={false} data-gvsub />}
-          {!p.full && p.left != null && <span className="gvring" role="status" aria-label={`อีกราว ${Math.ceil(p.left / 1000)} วินาที`} data-gvring={Math.ceil(p.left / 1000)}>
+          {!p.full && !p.fail && p.left != null && <span className="gvring" role="status" aria-label={`อีกราว ${Math.ceil(p.left / 1000)} วินาที`} data-gvring={Math.ceil(p.left / 1000)}>
             <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="23" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.25)" strokeWidth="4" /><circle cx="27" cy="27" r="23" fill="none" stroke="#fff" strokeWidth="4" strokeDasharray="36 108" className="gvspin" /></svg>
             <b>{p.left < 1000 ? "เกือบเสร็จ" : `${Math.ceil(p.left / 1000)} วิ`}</b></span>}
-          {!p.full && p.left == null && <span className="gvring" role="status" aria-label="กำลังโหลดภาพเต็ม" data-gvring="0"><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="23" fill="rgba(0,0,0,.55)" stroke="#fff" strokeWidth="4" strokeDasharray="36 108" className="gvspin" /></svg></span>}
+          {!p.full && !p.fail && p.left == null && <span className="gvring" role="status" aria-label="กำลังโหลดภาพเต็ม" data-gvring="0"><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="23" fill="rgba(0,0,0,.55)" stroke="#fff" strokeWidth="4" strokeDasharray="36 108" className="gvspin" /></svg></span>}
         </div>
         {p.subErr && <div className="gvwarn small" data-gvsuberr>เปิดซับไม่ได้ {p.subErr}</div>}
+        {!p.full && p.fail && <div className="gvwarn small" style={p.subErr ? { bottom: 40 } : undefined} title={p.fail} data-gvfullerr>ถอดภาพเต็มของเฟรมนี้ไม่ได้ ภาพที่เห็นเป็นภาพเล็กขยาย ไฟล์หนังช่วงนี้อาจเสีย</div>}
       </div>
     </div>
   );

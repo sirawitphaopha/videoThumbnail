@@ -5,6 +5,7 @@
 //! เปลี่ยนชื่อใน Explorer แล้วยังเป็นเรื่องเดิม ประวัติไม่หาย (TECH-REVIEW ข้อ 12)
 //! ไดรฟ์ที่ถอดออก หนังยังอยู่บนชั้นแบบจาง (missing) ไม่ลบทิ้ง
 
+use crate::app::lock::LockExt;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -148,6 +149,7 @@ impl LibraryStore {
         Self { path, movies: Mutex::new(lib.movies), parked: Mutex::new(lib.parked), folders: Mutex::new(vec![]), scanning: AtomicBool::new(false), save_lock: Mutex::new(()), rescan: AtomicBool::new(false) }
     }
 
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     pub fn save(&self) -> Result<(), String> {
         // ถ่ายสำเนาในล็อกเดียวกับที่เขียน · ทางที่เขียนทีหลังถือสำเนาที่ใหม่กว่าเสมอ
         let _one_at_a_time = self.save_lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -184,6 +186,7 @@ impl LibraryStore {
     }
 
     /// แก้หนังหนึ่งเรื่องในคลัง (ในหน่วยความจำ) แล้วคืนของที่แก้แล้ว · บันทึกลงไฟล์ด้วย save
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     pub fn update_movie(&self, id: &str, f: impl FnOnce(&mut Movie)) -> Option<Movie> {
         let mut list = self.movies.lock().unwrap();
         let m = list.iter_mut().find(|m| m.id == id)?;
@@ -195,6 +198,7 @@ impl LibraryStore {
 /// โปรแกรมแก้ไฟล์เอง (เปลี่ยนรูปแนบ ขั้น 4) · อ่านข้อมูลไฟล์ใหม่ จดขนาดกับเวลาใหม่ ปกใหม่ ภาพเล็กใหม่
 /// ประวัติตรวจคงเดิม ไม่ขึ้นว่าไฟล์ถูกเปลี่ยน (แผนขั้น 4 หลังโปรแกรมแก้ไฟล์เอง จดค่า hash ใหม่)
 /// ค่า hash ทั้งไฟล์ที่จดไว้คิดใหม่จากไฟล์จริง ไม่งั้นตรวจแบบเร็วครั้งหน้าจะบอกว่าไฟล์ถูกแก้
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn refresh_own_edit(app: &AppHandle, path: &Path, on_hash: &dyn Fn(f64)) {
     let lib = app.state::<Arc<LibraryStore>>();
     let key = path.to_string_lossy().to_lowercase();
@@ -202,7 +206,7 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, on_hash: &dyn Fn(f64)) {
     let (Ok(tools), Ok(local), Ok(md)) = (crate::app::tools::tools_dir(app), app.path().app_local_data_dir(), fs::metadata(path)) else { return };
     let (folders, originals) = {
         let s = app.state::<SettingsStore>();
-        let s = s.current.lock().unwrap();
+        let s = s.current.lock_or_recover();
         (s.folders.clone(), s.originals_folder.clone())
     };
     let env = ScanEnv { tools: &tools, thumbs: &local.join("thumbs"), work: &local.join("tmp"), folders: &folders, originals: &originals, workers: 1 };
@@ -224,6 +228,7 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, on_hash: &dyn Fn(f64)) {
 /// ตั้งสถานะตรวจกับค่า hash ให้หนังหนึ่งเรื่อง ใช้ในเทสหน้าจอขั้น 4 (ยังไม่มีหน้าตรวจไฟล์) · ตัวติดตั้งจริงไม่มีคำสั่งนี้
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn dev_set_check(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, path: String, status: String, sha256: Option<String>, check_at: Option<i64>, spans: Option<serde_json::Value>) -> Result<(), String> {
     let id = lib.movies.lock().unwrap().iter().find(|m| m.path.eq_ignore_ascii_case(&path)).map(|m| m.id.clone()).ok_or("ไม่เจอเรื่องนี้ในคลัง")?;
     // check_at ใช้เทสเตือนตรวจซ้ำ (ขั้น 6) ตั้งเวลาตรวจครั้งล่าสุดย้อนหลังได้
@@ -269,6 +274,7 @@ pub fn library_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn get_library(lib: State<'_, Arc<LibraryStore>>) -> LibraryReply {
     LibraryReply {
         movies: lib.movies.lock().unwrap().clone(),
@@ -281,6 +287,7 @@ pub fn get_library(lib: State<'_, Arc<LibraryStore>>) -> LibraryReply {
 /// ส่งเหตุการณ์ scan-started · scan-progress · movie-updated (ทีละเรื่อง) · scan-finished (คลังทั้งก้อน)
 /// อ่านอย่างเดียว ไม่แตะไฟล์หนัง จึงไม่ถือตัวกันปิด · เครื่องมือที่เปิดอยู่ตายตามโปรแกรมด้วย Job Object
 #[tauri::command]
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result<(), String> {
     if lib.scanning.swap(true, Ordering::SeqCst) {
         lib.mark_rescan();
@@ -291,7 +298,7 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
     let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     let (folders, originals) = {
         let s = app.state::<SettingsStore>();
-        let s = s.current.lock().unwrap();
+        let s = s.current.lock_or_recover();
         (s.folders.clone(), s.originals_folder.clone())
     };
     let _ = app.emit("scan-started", &folders);
@@ -302,7 +309,7 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
         let last = Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1));
         let r = scan_core(&env, existing, &|m, done, total| {
             let _ = app.emit("movie-updated", m);
-            let mut l = last.lock().unwrap();
+            let mut l = last.lock_or_recover();
             // ความคืบหน้าไม่เกินราว 10 ครั้งต่อวินาที (TECH-REVIEW ข้อ 8)
             if l.elapsed().as_millis() >= 100 || done == total {
                 *l = std::time::Instant::now();
@@ -344,6 +351,7 @@ fn check_at(m: &Movie) -> i64 {
 /// ล้างปกที่จำไว้ของหนังที่หาย มีเฉพาะตอนทดสอบ · ตัวตรวจลบชุดทดสอบแล้วลอกกลับที่อยู่เดิม ปกรอบก่อนต้องไม่กลับมา
 #[cfg(debug_assertions)]
 #[tauri::command]
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn dev_clear_parked(lib: State<'_, Arc<LibraryStore>>) -> Result<(), String> {
     lib.parked.lock().unwrap().clear();
     lib.save()

@@ -1,0 +1,83 @@
+// ตัวตรวจราวกั้น Rust (BUGS ข้อ 195.4 · แผน docs/PLAN-2026-12-02-Rust-ราวกั้น.md ข้อ 7)
+// ราวกั้นจริงอยู่ src-tauri/Cargo.toml [lints] กับ src-tauri/clippy.toml · ตัวนี้กันสองช่องที่คอมไพเลอร์กันไม่ได้
+//   ① ใครถอดหรือลดระดับราวกั้นใน Cargo.toml clippy.toml
+//   ② ไฟล์เดิมที่ติดป้าย allow หัวไฟล์ไว้ AI เติม .unwrap() unsafe หรือป้าย allow เพิ่มได้โดย clippy เงียบ จึงนับต่อไฟล์เทียบรายการฐาน
+// ใช้
+//   node scripts/check-rust-guard.mjs              ตรวจ ไม่ต้องสร้างโปรแกรม ไม่กี่วินาที
+//   node scripts/check-rust-guard.mjs --staged     แบบเตือนอย่างเดียว ใช้ใน .githooks/pre-commit
+//   node scripts/check-rust-guard.mjs --update     เขียนรายการฐานใหม่ ใช้ตอนจำนวนลดลง หรือพี่กันอนุญาตให้เพิ่ม · บอกพี่กันทุกครั้งที่เพิ่ม
+// รายการฐาน scripts/rust-guard-baseline.json · ไฟล์เทส (*_tests.rs tests.rs) ไม่นับ clippy.toml ปล่อยให้ใช้ unwrap ได้
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SRC = path.join(ROOT, "src-tauri", "src");
+const BASE = path.join(ROOT, "scripts", "rust-guard-baseline.json");
+const args = process.argv.slice(2);
+const update = args.includes("--update"), staged = args.includes("--staged");
+
+const walk = (d) => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".rs") ? [p] : []; });
+const isTest = (p) => /_tests\.rs$|[\\/]tests\.rs$/.test(p);
+/** ตัดคอมเมนต์บรรทัดเดียวกับสตริงทิ้งก่อนนับ ไม่ให้คำในคอมเมนต์หรือข้อความนับเป็นโค้ด */
+const strip = (t) => t.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/[^\n]*/g, "");
+const count = (t, re) => (t.match(re) ?? []).length;
+
+export function measure(text) {
+  const t = strip(text);
+  return {
+    unwrap: count(t, /\.unwrap\(\)/g),
+    expect: count(t, /\.expect\(/g),
+    unsafe: count(t, /\bunsafe\s*(\{|fn\b|impl\b|extern\b)/g),
+    allowFile: count(text, /^#!\[(allow|expect)\(/gm),
+    allowLine: count(text, /^\s*#\[(allow|expect)\((clippy::|unsafe_code)/gm),
+  };
+}
+
+function scan() {
+  const out = {};
+  for (const p of walk(SRC)) {
+    if (isTest(p)) continue;
+    const m = measure(readFileSync(p, "utf8"));
+    if (Object.values(m).some((v) => v > 0)) out[path.relative(SRC, p).split(path.sep).join("/")] = m;
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+function checkConfig() {
+  const bad = [];
+  const cargo = readFileSync(path.join(ROOT, "src-tauri", "Cargo.toml"), "utf8");
+  const rust = /\[lints\.rust\]([\s\S]*?)(\n\[|$)/.exec(cargo)?.[1] ?? "";
+  const clippy = /\[lints\.clippy\]([\s\S]*?)(\n\[|$)/.exec(cargo)?.[1] ?? "";
+  if (!/^\s*unsafe_code\s*=\s*"(deny|forbid)"/m.test(rust)) bad.push('Cargo.toml [lints.rust] ต้องมี unsafe_code = "deny"');
+  for (const k of ["unwrap_used", "expect_used"]) if (!new RegExp(`^\\s*${k}\\s*=\\s*"(deny|forbid)"`, "m").test(clippy)) bad.push(`Cargo.toml [lints.clippy] ต้องมี ${k} = "deny"`);
+  const ct = path.join(ROOT, "src-tauri", "clippy.toml");
+  const c = existsSync(ct) ? readFileSync(ct, "utf8") : "";
+  if (!/^allow-unwrap-in-tests\s*=\s*true/m.test(c)) bad.push("src-tauri/clippy.toml ต้องมี allow-unwrap-in-tests = true");
+  return bad;
+}
+
+const now = scan();
+if (update) {
+  writeFileSync(BASE, JSON.stringify({ note: "รายการฐานของ scripts/check-rust-guard.mjs (BUGS ข้อ 195.4) จำนวนต่อไฟล์ห้ามเพิ่ม · เขียนใหม่ด้วย --update เมื่อจำนวนลดลงหรือพี่กันอนุญาต", files: now }, null, 1) + "\n");
+  console.log(`เขียนรายการฐานแล้ว ${Object.keys(now).length} ไฟล์`);
+  process.exit(0);
+}
+const base = existsSync(BASE) ? JSON.parse(readFileSync(BASE, "utf8")).files : {};
+const fail = [...checkConfig()], down = [];
+const LABEL = { unwrap: ".unwrap()", expect: ".expect(", unsafe: "unsafe", allowFile: "ป้าย allow หัวไฟล์", allowLine: "ป้าย allow ในไฟล์" };
+for (const [f, m] of Object.entries(now)) {
+  const b = base[f] ?? {};
+  for (const k of Object.keys(LABEL)) {
+    const was = b[k] ?? 0;
+    if (m[k] > was) fail.push(`${f} ${LABEL[k]} ${was} → ${m[k]}${base[f] ? "" : " (ไฟล์ใหม่หรือไฟล์ที่เคยสะอาด)"}`);
+    else if (m[k] < was) down.push(`${f} ${LABEL[k]} ${was} → ${m[k]}`);
+  }
+}
+for (const f of Object.keys(base)) if (!now[f]) down.push(`${f} สะอาดแล้วหรือไม่มีไฟล์แล้ว`);
+if (fail.length) {
+  console.log(`❌ ราวกั้น Rust ${fail.length} ข้อ (BUGS ข้อ 195.4) · แก้โค้ดให้ไม่ต้องใช้ หรือบอกพี่กันก่อนแล้วค่อย --update`);
+  for (const x of fail) console.log("  " + x);
+}
+if (down.length) { console.log(`ℹ️ ลดลง ${down.length} รายการ รัน --update ให้รายการฐานตามของจริง`); for (const x of down) console.log("  " + x); }
+if (!fail.length) console.log(`✅ ราวกั้น Rust ผ่าน · ${Object.keys(now).length} ไฟล์ในรายการฐาน`);
+process.exit(fail.length && !staged ? 1 : 0);

@@ -21,6 +21,7 @@
 //! ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 //! OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
+use crate::app::lock::LockExt;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -180,7 +181,7 @@ fn cache_dir(app: &AppHandle) -> Option<PathBuf> {
 }
 
 fn mem_get(key: &str) -> Option<Arc<VidTable>> {
-    let mut m = MEM.get_or_init(Default::default).lock().unwrap();
+    let mut m = MEM.get_or_init(Default::default).lock_or_recover();
     let i = m.iter().position(|t| t.key == key)?;
     let t = m.remove(i);
     m.push(t.clone());
@@ -188,7 +189,7 @@ fn mem_get(key: &str) -> Option<Arc<VidTable>> {
 }
 
 fn mem_put(t: Arc<VidTable>) {
-    let mut m = MEM.get_or_init(Default::default).lock().unwrap();
+    let mut m = MEM.get_or_init(Default::default).lock_or_recover();
     m.retain(|x| x.key != t.key);
     m.push(t);
     while m.len() > MEM_MAX { m.remove(0); }

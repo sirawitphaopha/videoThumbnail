@@ -1,5 +1,7 @@
 //! แยกแทร็กทีละรายการ นามสกุลตาม codec ชื่อไฟล์ที่ว่าง หาแทร็กใน MKV VobSub ไฟล์ชั่วคราว
 //! แยกจาก extract/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+use crate::app::lock::LockExt;
 use super::*;
 
 /// รหัสภาษาสามตัวของ mkvmerge เป็นสองตัวแบบที่หน้า MediaInfo ส่งมา · und ไม่ใส่
@@ -137,7 +139,7 @@ pub fn partial_of(target: &Path, vobsub: bool) -> PathBuf {
 
 /// ข้อความที่เครื่องมือพิมพ์ เก็บไว้ 60 บรรทัดท้าย ใช้บอกสาเหตุตอนไม่สำเร็จ
 fn keep_tail(buf: &std::sync::Mutex<Vec<String>>, text: &str) {
-    let mut b = buf.lock().unwrap();
+    let mut b = buf.lock_or_recover();
     b.extend(crate::app::tools::tool_lines(text));
     let n = b.len();
     if n > 60 { b.drain(..n - 60); }
@@ -252,7 +254,7 @@ pub fn extract_one(tools: &Path, file: &Path, it: &Item, partial: &Path, on: &dy
         if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
             let _ = reader.join();
             let _ = err_reader.join();
-            let lines = msgs.lock().unwrap().clone();
+            let lines = msgs.lock_or_recover().clone();
             if !tool_succeeded(tool, &st) {
                 clean(&outs);
                 return Err(crate::app::tools::explain_fail(tool, &lines, Some(&st)));

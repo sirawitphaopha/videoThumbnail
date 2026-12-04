@@ -6,6 +6,7 @@
 //! MPC-HC MPC-BE  /dub /sub · ใส่ดีเลย์จากคำสั่งไม่ได้
 //! PotPlayer  /sub= (ไฟล์เดียว) · ใส่เสียงแยกกับดีเลย์จากคำสั่งไม่ได้
 //! โปรแกรมหลักของ Windows (ภาพยนตร์และทีวี) รับไฟล์แยกไม่ได้ เปิดได้เฉพาะหนัง
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use crate::app::library::LibraryStore;
 use serde::{Deserialize, Serialize};

@@ -42,6 +42,7 @@
 //! copyright notice and this permission notice appear in all copies.
 //! (ไฟล์ ass_parser.cpp กับ time.cpp ของ Thomas Goyne ใช้สัญญาแบบ ISC ข้างบนนี้)
 
+use crate::app::lock::LockExt;
 use crate::subtitle::subs::{cp1252, cp874, guess_charset};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -333,7 +334,7 @@ pub static DIRTY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None)
 
 #[tauri::command]
 pub fn subdoc_set_dirty(name: Option<String>) {
-    *DIRTY.lock().unwrap() = name;
+    *DIRTY.lock_or_recover() = name;
 }
 
 fn autosave_dir(app: &AppHandle) -> Result<PathBuf, String> {

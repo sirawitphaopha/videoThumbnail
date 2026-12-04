@@ -13,10 +13,12 @@
 //! โมเดลหมุนบรรทัด (PP-LCNet textline_ori) บอกว่าบรรทัดกลับหัวไหม (0 หรือ 180 องศา) เปิดได้เป็นตัวเลือก
 //!
 //! ห้องสมุด ort แบบ load-dynamic เรียก onnxruntime.dll ที่แนบมา ไม่ดาวน์โหลดอะไรตอนสร้างหรือตอนใช้
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 // ตัวคุมงาน OCR (ขั้น 10) เป็นคนเรียก ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
 #![allow(dead_code)]
 
+use crate::app::lock::LockExt;
 use image::{Rgba, RgbaImage};
 use ort::session::Session;
 use ort::session::builder::GraphOptimizationLevel;
@@ -69,7 +71,7 @@ pub fn det_dir(paddle: &Path, size: &str) -> PathBuf {
 static ENV: Mutex<bool> = Mutex::new(false);
 
 fn ensure_env(ocr: &Path) -> Result<(), String> {
-    let mut ok = ENV.lock().unwrap();
+    let mut ok = ENV.lock_or_recover();
     if *ok { return Ok(()); }
     let dll = ocr.join("onnxruntime").join("onnxruntime.dll");
     if !dll.is_file() { return Err("ไม่มี onnxruntime.dll ในโฟลเดอร์เครื่องมือ ลองติดตั้งโปรแกรมใหม่".into()); }
@@ -191,7 +193,7 @@ impl Rec {
             for (c, v) in [p[2], p[1], p[0]].into_iter().enumerate() { data[c * plane + i] = (v as f32 / 255.0 - 0.5) / 0.5; }
         }
         let input = Tensor::from_array(([1usize, 3, 48, nw as usize], data)).map_err(|e| e.to_string())?;
-        let mut s = self.session.lock().unwrap();
+        let mut s = self.session.lock_or_recover();
         let out = s.run(ort::inputs![input]).map_err(|e| format!("PaddleOCR อ่านภาพไม่สำเร็จ ({e})"))?;
         let (shape, probs) = out[0].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
         let (t, c) = (shape[1] as usize, shape[2] as usize);
@@ -256,7 +258,7 @@ impl Det {
             for (c, v) in [p[2], p[1], p[0]].into_iter().enumerate() { data[c * plane + i] = (v as f32 / 255.0 - mean[c]) / std[c]; }
         }
         let input = Tensor::from_array(([1usize, 3, h as usize, w as usize], data)).map_err(|e| e.to_string())?;
-        let mut s = self.session.lock().unwrap();
+        let mut s = self.session.lock_or_recover();
         let out = s.run(ort::inputs![input]).map_err(|e| format!("ตัวหาบรรทัดของ PaddleOCR ทำงานไม่สำเร็จ ({e})"))?;
         let (shape, prob) = out[0].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
         let (ph, pw) = (shape[shape.len() - 2] as usize, shape[shape.len() - 1] as usize);
@@ -331,7 +333,7 @@ impl Ori {
             for (c, v) in [p[2], p[1], p[0]].into_iter().enumerate() { data[c * plane + i] = (v as f32 / 255.0 - mean[c]) / std[c]; }
         }
         let input = Tensor::from_array(([1usize, 3, 80, 160], data)).map_err(|e| e.to_string())?;
-        let mut s = self.session.lock().unwrap();
+        let mut s = self.session.lock_or_recover();
         let out = s.run(ort::inputs![input]).map_err(|e| e.to_string())?;
         let (_, p) = out[0].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
         Ok(p.len() >= 2 && p[1] > p[0] && p[1] > 0.9)

@@ -18,7 +18,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use crate::app::tools::{tool_command, tools_dir, CREATE_NO_WINDOW};
+use crate::app::tools::{tool_command, tools_dir, BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
 
 /// โฟลเดอร์ในแคช · ภาพชุดเดิม (trick ตั้งชื่อตามลำดับ) ภาพผิดเวลา ไม่ใช้ต่อ
 const SUB: &str = "trick2";
@@ -26,7 +26,6 @@ const SUB: &str = "trick2";
 const EXACT: &str = "x";
 /// ความสูงของภาพ เท่าภาพตอนชี้ (PEEK_H ใน Timeline.tsx)
 pub const HEIGHT: u32 = 108;
-const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
 const IDLE_PRIORITY_CLASS: u32 = 0x0000_0040;
 
 #[derive(Serialize, Clone)]

@@ -2,7 +2,9 @@
 //!
 //! หาจาก โฟลเดอร์ติดตั้งมาตรฐาน ลึกสองชั้น · ทะเบียน App Paths ผ่าน AssocQueryString · โปรแกรมหลักของไฟล์วิดีโอ · PATH
 //! แอปแบบ Store หาไม่ได้ เพราะไม่มีไฟล์ exe ให้สั่ง ใช้ผ่านแถวโปรแกรมหลักของ Windows
+#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
 
+use crate::app::lock::LockExt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -168,7 +170,7 @@ fn rows(found: &[PathBuf], added: &[String], set: &str, auto: Option<&Path>, exi
 /// รายการในหน้าตั้งค่า · async ไม่ให้หน้าต่างค้างระหว่างเดินโฟลเดอร์
 #[tauri::command(async)]
 pub fn list_players(app: AppHandle) -> PlayerList {
-    let s = app.state::<SettingsStore>().current.lock().unwrap().clone();
+    let s = app.state::<SettingsStore>().current.lock_or_recover().clone();
     let found = scan();
     let auto = crate::media::check::auto_player(&found, Path::new("x.mkv"));
     let mut players = rows(&found, &s.players, &s.player_path, auto.as_deref(), &|p| p.is_file());

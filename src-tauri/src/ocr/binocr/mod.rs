@@ -9,6 +9,7 @@
 
 #![allow(dead_code)]
 
+use crate::app::lock::LockExt;
 use crate::ocr::nocr::{copy_rect, Bmp, Piece};
 use crate::ocr::nocr_split::split_letters;
 use crate::ocr::nocr_text::{crop_top, merge_italic, Fallback, Hit, LineHeightTracker, LineRead, ReadOut};
@@ -320,11 +321,11 @@ impl BinDb {
         Ok(db)
     }
 
-    fn reset_order(&self) { *self.order.lock().unwrap() = Order { list: (0..self.images.len() as u32).collect(), by_size: None }; }
+    fn reset_order(&self) { *self.order.lock_or_recover() = Order { list: (0..self.images.len() as u32).collect(), by_size: None }; }
 
     pub fn save(&self) -> Result<(), String> {
         let mut raw = vec![];
-        for i in self.order.lock().unwrap().list.iter() { self.images[*i as usize].write(&mut raw); }
+        for i in self.order.lock_or_recover().list.iter() { self.images[*i as usize].write(&mut raw); }
         for b in &self.expanded {
             b.write(&mut raw);
             for s in &b.expanded { s.write(&mut raw); }
@@ -341,8 +342,9 @@ impl BinDb {
     pub fn total(&self) -> usize { self.images.len() + self.expanded.len() }
 
     /// ภาพในฐานที่ขนาดตรงนี้ ตามลำดับปัจจุบัน · ตาม GetCompareImagesBySize
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     fn by_size(&self, w: i32, h: i32) -> Vec<u32> {
-        let mut o = self.order.lock().unwrap();
+        let mut o = self.order.lock_or_recover();
         if o.by_size.is_none() {
             let mut m: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
             for &i in &o.list { let b = &self.images[i as usize]; m.entry((b.w, b.h)).or_default().push(i); }
@@ -358,7 +360,7 @@ impl BinDb {
 
     /// อยู่ใน 201 ภาพแรกไหม ไม่อยู่เลื่อนขึ้นหน้าสุด · ตาม MoveToFront ที่ FindBestMatch เรียก
     fn hot(&self, i: u32) {
-        let mut o = self.order.lock().unwrap();
+        let mut o = self.order.lock_or_recover();
         let n = o.list.len().min(201);
         if o.list[..n].contains(&i) { return; }
         if let Some(p) = o.list.iter().position(|x| *x == i) { o.list.remove(p); o.list.insert(0, i); o.by_size = None; }
@@ -375,7 +377,7 @@ impl BinDb {
         } else {
             if self.images.iter().any(|e| e.hash == b.hash && e.w == b.w && e.h == b.h && e.colored == b.colored && allow_equal(e, &b)) { return Err("ภาพนี้มีในฐานแล้ว".into()); }
             self.images.push(b);
-            let mut o = self.order.lock().unwrap();
+            let mut o = self.order.lock_or_recover();
             o.list.push(self.images.len() as u32 - 1);
             o.by_size = None;
         }
@@ -393,6 +395,7 @@ impl BinDb {
 }
 
 /// ฐานที่มีในโฟลเดอร์ (ไฟล์ .db) · ตาม GetDatabases
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn databases(dir: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
         let p = e.path();
@@ -437,7 +440,7 @@ impl BinReader {
                 i += 1;
                 continue;
             }
-            let (m, _) = self.matcher.lock().unwrap().compare(&letters, i, db, o.max_err);
+            let (m, _) = self.matcher.lock_or_recover().compare(&letters, i, db, o.max_err);
             if m.is_none() {
                 if let Some((text, italic, expand)) = fallback.and_then(|f| f(&parent, &letters, i)).filter(|r| !r.0.is_empty()) {
                     hits.push(Hit { text, italic, expand_count: expand, piece: Some(i), ..Default::default() });
@@ -504,7 +507,7 @@ pub fn nocr_fallback<'a>(db: &'a crate::ocr::nocr::NOcrDb, case: &'a Mutex<crate
         let m = db.get_match(parent, list, i, list[i].top, true, max_wrong, true, italic)?;
         if m.text.is_empty() { return None; }
         let hit = Hit { text: m.text.clone(), italic: m.italic, expand_count: m.expand_count, piece: Some(i), margin_top: m.margin_top, height: m.height };
-        let text = case.lock().unwrap().fix(&list[i], &hit);
+        let text = case.lock_or_recover().fix(&list[i], &hit);
         Some((text, m.italic, m.expand_count))
     }
 }
@@ -512,7 +515,7 @@ pub fn nocr_fallback<'a>(db: &'a crate::ocr::nocr::NOcrDb, case: &'a Mutex<crate
 /// Binary OCR เป็นฐานสำรองของ nOCR · จุดผิดตามที่ตั้งของ Binary OCR · ตาม RunNOcrLoop
 pub fn binary_fallback<'a>(db: &'a BinDb, matcher: &'a Mutex<Matcher>, max_err: f64) -> impl Fn(&Bmp, &[Piece], usize) -> Option<(String, bool, i32)> + 'a {
     move |_, list, i| {
-        let (m, _) = matcher.lock().unwrap().compare(list, i, db, max_err);
+        let (m, _) = matcher.lock_or_recover().compare(list, i, db, max_err);
         m.filter(|m| !m.text.is_empty()).map(|m| (m.text, m.italic, m.expand))
     }
 }

@@ -1,5 +1,7 @@
 //! งาน OCR ตรวจบรรทัด ดูตัวอักษรทีละตัวกับตัวที่ตรงในฐาน
 //! แยกจาก ocrjob/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+use crate::app::lock::LockExt;
 use super::*;
 
 // ---------------------------------------------------------------- ตรวจบรรทัด
@@ -83,7 +85,7 @@ impl Session {
                 let r = self.breader.as_ref().ok_or("ยังไม่ได้เตรียมตัวอ่าน Binary OCR")?;
                 for i in 0..n {
                     if p.letters[i].bmp.is_none() { continue; }
-                    p.bm[i] = r.matcher.lock().unwrap().compare(&p.letters, i, db, cfg.bin_max_err).0;
+                    p.bm[i] = r.matcher.lock_or_recover().compare(&p.letters, i, db, cfg.bin_max_err).0;
                 }
             }
             "own" => {

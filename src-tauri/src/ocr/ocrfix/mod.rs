@@ -238,6 +238,7 @@ impl FixEngine {
     }
 
     /// บรรทัดที่ตามหลังประโยคที่จบแล้วขึ้นต้นด้วยตัวใหญ่ เฉพาะเมื่อมั่นใจ · ตาม FixStartWithUppercaseLetterAfterSentenceEnd
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     fn upper_after_sentence_end(&self, text: &str, prev: Option<&str>) -> String {
         if text.is_empty() { return text.into(); }
         let Some(prev) = prev else { return text.into() };
@@ -263,6 +264,7 @@ impl FixEngine {
         format!("{}{}{}{}", st.pre, fixed, tail, st.post)
     }
 
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     fn confident_end(&self, prev: &str) -> bool {
         if prev.trim().is_empty() { return false; }
         let last = remove_tags(prev);
@@ -347,6 +349,7 @@ impl FixEngine {
         res.parts[idx].ok = Some(ok);
     }
 
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     fn split_at_overhang(&self, word: &str) -> Option<String> {
         let c: Vec<char> = word.chars().collect();
         if c.len() < 4 || !c.iter().all(|x| is_letter(*x)) { return None; }
@@ -389,6 +392,7 @@ impl FixEngine {
         None
     }
 
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     fn dutch_capital_accent(&self, word: &str) -> bool {
         let c: Vec<char> = word.chars().collect();
         if self.lang2 != "nl" || c.len() < 3 || !"AEIOU".contains(c[0]) || (c[1] as u32) <= 127 || !c[1].is_lowercase() { return false; }
@@ -434,6 +438,7 @@ impl FixEngine {
     }
 
     /// * กลางคำลองทุกตัวอักษร เปลี่ยนเมื่อมีคำในพจนานุกรมคำเดียว · * ท้ายคำไม่แตะ ช่องเกินสองหรืออักษรน้อยกว่าสามไม่แตะ · ตาม FillUnknownCharactersInWords
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     pub fn fill_unknown_chars(&self, text: &str) -> String {
         if !text.contains('*') { return text.into(); }
         let c: Vec<char> = text.chars().collect();
@@ -563,6 +568,7 @@ impl FixEngine {
             |token, at| self.slash_token(token, &cs, &snapshot, at))
     }
 
+    #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
     fn slash_token(&self, token: &str, _cs: &[char], text: &str, at: usize) -> String {
         // ตำแหน่งไบต์ของชิ้นนี้จริง ไม่ใช่ของคำแรกที่หน้าตาเหมือนกัน (ผู้ช่วยตรวจทาน R22)
         let idx = text.char_indices().nth(at).map(|(b, _)| b).unwrap_or(text.len());

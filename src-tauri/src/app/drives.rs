@@ -1,7 +1,9 @@
 //! ความจุไดรฟ์ที่โฟลเดอร์หนังอยู่ กับไดรฟ์ที่โปรแกรมเก็บข้อมูลของตัวเอง (BUGS ข้อ 88 พี่กันแทรก 13 พ.ย. 2569
 //! "เราขอเพิ่มที่หน้าตั้งค่า หัวข้อโฟลเด้อหนัง เเสดงความจุของไดรฟ์ที่ฟลเด้ออหนังใช้อยู่ด้วย เเละถ้าเนื้อที่เหลือ 10% ไปเตือนที่หน้าชั้นวาง")
 //! อ่านอย่างเดียว ไม่เขียนอะไรลงไดรฟ์ · ไดรฟ์ที่ถอดออกอยู่ข้ามไป หน้าจอบอกเรื่องโฟลเดอร์หายเองอยู่แล้ว
+#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
 
+use crate::app::lock::LockExt;
 use std::path::Path;
 
 use serde::Serialize;
@@ -92,7 +94,7 @@ pub fn drive_free(path: String) -> FreeInfo {
 #[tauri::command]
 pub fn drive_open(app: tauri::AppHandle, store: tauri::State<'_, crate::app::store::SettingsStore>, root: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let folders = store.current.lock().unwrap().folders.clone();
+    let folders = store.current.lock_or_recover().folders.clone();
     let app_dir = app.path().app_data_dir().ok();
     let ok = drives_for(&folders, app_dir.as_deref()).into_iter().any(|d| d.root.eq_ignore_ascii_case(&root));
     if !ok { return Err("ไดรฟ์นี้ไม่ได้อยู่ในรายการความจุไดรฟ์".into()); }
@@ -105,7 +107,7 @@ pub fn drive_open(app: tauri::AppHandle, store: tauri::State<'_, crate::app::sto
 pub fn folder_open(app: tauri::AppHandle, store: tauri::State<'_, crate::app::store::SettingsStore>, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let key = |s: &str| s.trim_end_matches(['\\', '/']).replace('/', "\\").to_lowercase();
-    let ok = store.current.lock().unwrap().folders.iter().any(|f| key(f) == key(&path));
+    let ok = store.current.lock_or_recover().folders.iter().any(|f| key(f) == key(&path));
     if !ok { return Err("โฟลเดอร์นี้ไม่ได้อยู่ในรายการโฟลเดอร์หนัง".into()); }
     if !Path::new(&path).is_dir() { return Err("หาโฟลเดอร์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into()); }
     app.opener().open_path(&path, None::<&str>).map_err(|e| format!("เปิดโฟลเดอร์ไม่ได้: {e}"))

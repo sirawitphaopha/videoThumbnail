@@ -97,7 +97,13 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
     const mo = new MutationObserver((list) => {
       if (!ready()) return;
       // ของลอยปิดก็ปิดช่องทันที ไม่รอรอบ 80 ms ตรงที่ของลอยเคยอยู่จะได้ไม่เห็นพื้นมืด (BUGS ข้อ 175.77)
-      for (const m of list) for (const n of [...m.addedNodes, ...m.removedNodes]) if (n instanceof Element && (n.matches(OVER) || n.querySelector(OVER))) { place(); return; }
+      // ไล่ทีละชิ้นโดยไม่สร้างรายการใหม่ทุกครั้ง · ค้นข้างในเฉพาะชิ้นที่มีลูก ตอนเล่นหนังส่วนใหญ่เปลี่ยนแค่ตัวหนังสือเวลากับภาพตอนชี้ (BUGS ข้อ 196.2)
+      // ยังเฝ้าทั้งหน้า เพราะของลอยบางชนิด (กล่อง ⓘ data-overmpv) อยู่ในหน้าตรงที่มันเกิด ไม่ได้ลอยที่ body เฝ้าเฉพาะส่วนจะพลาด
+      const hit = (n: Node) => n instanceof Element && (n.matches(OVER) || (n.childElementCount > 0 && n.querySelector(OVER) !== null));
+      for (const m of list) {
+        for (const n of m.addedNodes) if (hit(n)) { place(); return; }
+        for (const n of m.removedNodes) if (hit(n)) { place(); return; }
+      }
     });
     mo.observe(document.body, { childList: true, subtree: true });
     const id = window.setInterval(() => {

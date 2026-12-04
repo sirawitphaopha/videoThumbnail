@@ -6,6 +6,7 @@
 //!              ffmpeg -progress ใช้ไม่ได้ เวลาหยาบเกิน (ลองแล้ว ไฟล์ 60 วินาทีส่งความคืบหน้ามาแค่ 2 ครั้ง)
 //! ผลตรวจเก็บลงคลังแบบรวม เขียนไฟล์คลังทุกราว 2 วินาทีกับตอนจบชุด ห้ามเขียนทีละเรื่อง (TECH-REVIEW ข้อ 12)
 
+use crate::app::lock::LockExt;
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::fs::File;
@@ -196,6 +197,7 @@ pub fn check_start(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, ids: Vec<S
     Ok(())
 }
 
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 fn run_batch(app: &AppHandle, lib: &LibraryStore, tools: &Path, ids: &[String], mode: &str) -> CheckFinished {
     let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
     let _guard = jobs.start();
@@ -233,7 +235,7 @@ fn run_batch(app: &AppHandle, lib: &LibraryStore, tools: &Path, ids: &[String], 
         let last_emit = Mutex::new(Instant::now() - Duration::from_secs(1));
         let total = ids.len();
         let on = |percent: f64| {
-            let mut l = last_emit.lock().unwrap();
+            let mut l = last_emit.lock_or_recover();
             if l.elapsed() >= Duration::from_millis(100) {
                 *l = Instant::now();
                 let _ = app.emit("check-progress", CheckProgress { id: id.clone(), percent: percent.clamp(0.0, 100.0), index, total });
@@ -329,7 +331,7 @@ pub fn auto_player(found: &[PathBuf], file: &Path) -> Option<PathBuf> {
 /// โปรแกรมเล่นที่จะใช้เปิดไฟล์ · ตั้งไว้ในหน้าตั้งค่าใช้ตัวนั้น ไม่ได้ตั้งเลือกเอง (auto_player) · None = ใช้โปรแกรมหลักของ Windows
 /// ใช้ร่วมกับปุ่มเปิดเล่นบนชั้นวาง (library.rs) และปุ่มลองฟัง 20 วินาทีของตัวช่วยหาดีเลย์ (delay.rs)
 pub fn player_for(app: &AppHandle, file: &Path) -> Result<Option<PathBuf>, String> {
-    let set = app.state::<SettingsStore>().current.lock().unwrap().player_path.clone();
+    let set = app.state::<SettingsStore>().current.lock_or_recover().player_path.clone();
     if set.trim() == crate::media::players::SYSTEM {
         Ok(None)
     } else if set.trim().is_empty() {

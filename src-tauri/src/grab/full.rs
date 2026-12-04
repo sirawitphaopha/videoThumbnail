@@ -55,7 +55,11 @@ fn run_dir(app: &AppHandle, run: &str) -> Result<PathBuf, String> {
 /// pre ตัวกรองหน้าสุด (แปลงแสงของหนัง HDR ให้ภาพบนจอไม่ซีด hdr::sdr_pre · หนังธรรมดาว่าง)
 pub(crate) fn full_args(movie: &Path, ss: f64, n0: u32, count: u32, dir: &Path, pre: &str) -> Vec<OsString> {
     let mut a = seek_args(movie, ss, count);
+    // ถอดด้วย 4 เธรดแทนทุกเธรดของเครื่อง (ใส่ก่อน -i คือเธรดของตัวถอด) · BUGS ข้อ 196.2
+    if let Some(i) = a.iter().position(|x| x == "-i") { a.splice(i..i, ["-threads".into(), "4".into()]); }
+    // PNG ระดับบีบ 1 ภาพยังครบทุกจุดภาพเหมือนเดิม (PNG ไม่เสียคุณภาพทุกระดับ) ไฟล์ใหญ่ขึ้นบ้างแต่บีบเร็วกว่ามาก · ตัวบีบใช้ 4 เธรด
     a.extend(["-an".into(), "-sn".into(), "-vf".into(), format!("{pre}{},format=rgb24", calc::full_filter()).into(), "-c:v".into(), "png".into(),
+        "-compression_level".into(), "1".into(), "-threads".into(), "4".into(),
         "-start_number".into(), n0.to_string().into(), "-progress".into(), "pipe:1".into(), "-nostats".into(),
         // เขียนชื่อชั่วคราวแล้วเปลี่ยนชื่อทีเดียว หน้าจอไม่เห็นไฟล์ที่เขียนไม่จบ (ผู้ช่วยตรวจทาน ข้อ 3)
         "-f".into(), "image2".into(), "-atomic_writing".into(), "1".into(), dir.join("%d.png").into_os_string()]);
@@ -85,9 +89,12 @@ pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss:
                 if v != done { done = v; let _ = out.send(json!({ "done": done, "dir": dir.to_string_lossy() })); }
             }
         }
-        let _ = child.wait();
+        let ok = child.wait().map(|s| s.success()).unwrap_or(false);
         let _ = out.send(json!({ "end": true, "dir": dir.to_string_lossy() }));
         if done == 0 && !stopped(job) { return Err("ถอดภาพเต็มจากไฟล์หนังไม่ได้".into()); }
+        // ffmpeg ล้มกลางทางหลังเขียนไปบางเฟรม เดิมทิ้งรหัสจบแล้วตอบว่าสำเร็จ เฟรมที่เหลือค้างวงหมุนบนจอไม่จบ (BUGS ข้อ 194.1 จากรายงาน Copilot ข้อ 1)
+        // ถอดจนจบไฟล์ก่อนครบจำนวน ffmpeg จบแบบสำเร็จ ไม่นับว่าล้ม · ถูกสั่งหยุดแล้ว kill ไม่นับว่าล้ม
+        if !ok && !stopped(job) { return Err(format!("ถอดภาพเต็มได้ {done} จาก {count} เฟรม แล้ว ffmpeg หยุดกลางทาง ไฟล์หนังช่วงนี้อาจเสีย")); }
         Ok(done)
     }).await.map_err(|e| e.to_string());
     if let Ok(mut r) = RUNNING.lock() { if let Some(r) = r.as_mut() { r.remove(&job); } }

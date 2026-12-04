@@ -2,6 +2,8 @@
 //! ชุด SDK ของ Monkey's Audio ไม่มีตัวแปลงแบบคำสั่ง มีแต่ MACDll64.dll · ตัว DLL รุ่น 13.46 ดึงจากตัวติดตั้งของผู้ทำ (ตัวในชุด SDK เป็นไฟล์เก่า 12.36 · vendor/README.md)
 //! โปรแกรมเรียก DLL ตรง ffmpeg ถอดเสียงเป็น WAV ส่งทางท่อ อ่านหัว WAV เอาช่อง อัตราสุ่ม ความลึกบิต แล้วป้อนเสียงดิบเข้า c_APECompress_AddData
 //! แท็ก APEv2 เขียนเองที่ท้ายไฟล์ ใช้กับ .ape .wv .tak (ทั้งสามชนิดเก็บแท็กแบบเดียวกัน) · DLL มีแค่ตัวเขียนแท็กแบบ ANSI ภาษาไทยเพี้ยน
+#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use std::ffi::{c_char, c_void, OsStr};
 use std::io::{BufRead, BufReader, Read};

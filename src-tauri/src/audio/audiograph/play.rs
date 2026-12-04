@@ -7,16 +7,18 @@
 //! ④ lame.exe กับ Takc.exe ข้ามไปกลางไฟล์ไม่ได้ ถอดทั้งไฟล์เป็น WAV ชั่วคราวครั้งเดียว (tmp/play-*.wav กวาดทิ้งตอนเปิดโปรแกรม) แล้วตัดทีละก้อนจากไฟล์นั้น
 //! ตัวถอดของ codec ใช้ได้เฉพาะไฟล์ชนิดนั้นตรง ๆ (.flac .wv .ape .tak .mp3 แทร็กแรก) · ถอดไม่ได้คืนข้อความขึ้นต้น DECODER: หน้าจอลอง ffmpeg แล้วบอกผู้ใช้
 //! ไม่แตะไฟล์ของผู้ใช้
+#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
 
 use std::ffi::{OsStr, OsString};
 use std::io::{Read, Write};
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
-use crate::app::tools::{tool_command, tool_succeeded, tools_dir};
+use crate::app::tools::{tool_command, tool_succeeded, tools_dir, CREATE_NO_WINDOW};
 use crate::subtitle::subaudio::{need, pcm_ch, PCM_RATE};
 
 /// ตัวถอดที่รู้จัก กับนามสกุลไฟล์ที่ใช้ได้
@@ -55,7 +57,7 @@ fn to_pcm(tools: &Path, input: &[&str], feed: impl FnOnce(&mut std::process::Chi
     let mut a: Vec<OsString> = ["-v", "error", "-nostdin"].iter().map(OsString::from).collect();
     a.extend(input.iter().map(OsString::from));
     a.extend(["-i", "pipe:0", "-ac", &ch.to_string(), "-ar", &PCM_RATE.to_string(), "-f", "s16le", "-"].iter().map(OsString::from));
-    let mut ff = tool_command(tools, "ffmpeg", &a).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("DECODER: เปิด ffmpeg ไม่ได้ {e}"))?;
+    let mut ff = tool_command(tools, "ffmpeg", &a).creation_flags(CREATE_NO_WINDOW).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("DECODER: เปิด ffmpeg ไม่ได้ {e}"))?;
     let mut sin = ff.stdin.take().ok_or("DECODER: ต่อท่อไม่ได้")?;
     let w = std::thread::spawn(move || { let r = feed(&mut sin); drop(sin); r });
     let mut out = Vec::new();
@@ -71,7 +73,7 @@ fn to_pcm(tools: &Path, input: &[&str], feed: impl FnOnce(&mut std::process::Chi
 
 /// flac หรือ wvunpack ถอดช่วงหนึ่งเป็น WAV ทาง stdout แล้วส่งต่อให้ ffmpeg
 fn stream(tools: &Path, dec: &str, path: &Path, t0: f64, dur: f64, ch: u32) -> Result<Vec<u8>, String> {
-    let mut d = tool_command(tools, dec, stream_args(dec, path, t0, dur)).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
+    let mut d = tool_command(tools, dec, stream_args(dec, path, t0, dur)).creation_flags(CREATE_NO_WINDOW).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
         .map_err(|e| format!("DECODER: เปิด {dec} ไม่ได้ {e}"))?;
     let mut dout = d.stdout.take().ok_or("DECODER: ต่อท่อไม่ได้")?;
     let name = dec.to_string();

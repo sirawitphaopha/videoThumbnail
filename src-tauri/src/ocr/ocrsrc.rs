@@ -7,6 +7,7 @@
 //! ตำแหน่งแบบ ASS แปลจาก OcrAssaAlignment.cs ของ Subtitle Edit (MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson
 //! and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs) · ภาพสูงที่มีหลายก้อนห่างกันแยกตำแหน่งทีละบรรทัดในขั้น 2 ที่มีตัวแบ่งบรรทัดแล้ว
 //! อ่านอย่างเดียว ไม่แตะไฟล์หนังและไฟล์ซับ ภาพที่ได้อยู่ในโฟลเดอร์ทำงานของโปรแกรม
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use crate::subtitle::subs::SubImg;
 use crate::app::tools::tools_dir;

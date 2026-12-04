@@ -11,6 +11,7 @@
 //! BitmapInkBounds.cs NikseBitmap2.cs NikseBitmapImageSplitter2.cs) สัญญา MIT
 //!   Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ตัวหาเส้นฐาน (ImageBaselineFinder.cs) ใช้ตัวแยกตัวอักษรของ nOCR จึงทำในขั้น 5 พร้อมตัวแยกตัวอักษร
+#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 // ตัวอ่านทุกตัว (ขั้น 3 ถึง 7) กับตัวคุมงาน (ขั้น 10) เป็นคนเรียก ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
 #![allow(dead_code)]

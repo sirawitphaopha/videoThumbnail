@@ -124,6 +124,11 @@ fn ffmpeg_args_seek_and_size() {
     let f: Vec<String> = full::full_args(m, 3.0, 96, 49, d, "").iter().map(|x| x.to_string_lossy().to_string()).collect();
     assert!(f.windows(2).any(|w| w == ["-start_number", "96"]));
     assert!(f.windows(2).any(|w| w == ["-c:v", "png"]));
+    // ถอดและบีบด้วย 4 เธรด PNG ระดับบีบ 1 ไม่กินทุกเธรดของเครื่อง (BUGS ข้อ 196.2)
+    let fi = f.iter().position(|x| x == "-i").unwrap();
+    assert!(f[..fi].windows(2).any(|w| w == ["-threads", "4"]), "ตัวถอดต้องจำกัด 4 เธรด ก่อน -i");
+    assert!(f[fi..].windows(2).any(|w| w == ["-threads", "4"]), "ตัวบีบ PNG ต้องจำกัด 4 เธรด");
+    assert!(f.windows(2).any(|w| w == ["-compression_level", "1"]));
     assert!(f.iter().any(|x| x.contains("setsar=1")), "ภาพเต็มแก้จุดภาพไม่จัตุรัส");
     assert!(!f.iter().any(|x| x.starts_with("scale=-2") || x.contains(":-2")), "ภาพเต็มห้ามย่อ");
 }

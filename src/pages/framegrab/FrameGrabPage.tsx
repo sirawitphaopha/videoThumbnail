@@ -115,7 +115,7 @@ export default function FrameGrabPage(p: { onWatch: (movie: string, id: string |
         {!g.ask && g.tab === "likes" && <LikesTab key={g.movie} movie={g.movie} rec={rec} table={g.table} saved={acts.saved} aspect={aspect}
           onOpen={(it) => view(it.n)} onMenu={(e, it) => setMenu({ kind: "likes", x: e.clientX, y: e.clientY, n: it.n })} onSaveAll={(its) => void acts.save(its.map((x) => x.n))} />}
         {!g.ask && g.tab === "scenes" && g.table && fr && <ScenesTab movie={g.movie} table={g.table} fr={fr} aspect={aspect} onPick={pickScene} />}
-        {vn != null && fr && g.table && <FrameViewer n={vn} fr={fr} aspect={aspect} natW={g.table.w} natH={g.table.h} thumb={g.thumbs[vn] ?? null} full={cache.files[vn] ?? null} left={cache.left}
+        {vn != null && fr && g.table && <FrameViewer n={vn} fr={fr} aspect={aspect} natW={g.table.w} natH={g.table.h} thumb={g.thumbs[vn] ?? null} full={cache.files[vn] ?? null} left={cache.left} fail={cache.fail}
           liked={acts.likedSet.has(vn)} saved={acts.isSaved(vn, !!subOpt)} likeWhy={acts.likeWhy} fmt={acts.fmt} subOpts={subOpts} subId={g.subTrack} overlay={sub.overlay?.url ?? null} subErr={sub.err}
           first={0} last={count - 1} onStep={step} onClose={() => view(null)} onSub={(id) => setGrab({ subTrack: id })}
           onSave={() => void acts.save([vn], withSub)} onCopy={() => void acts.copy(vn, withSub)} onCover={() => acts.cover(vn)} onLike={() => acts.toggleLike(vn)}

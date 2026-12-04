@@ -7,6 +7,7 @@
 //! หยุด เปลี่ยนตำแหน่ง เล่นใหม่ = รุ่นเปลี่ยน ffmpeg ตัวเดิมถูกปิด · ปิดโปรแกรมแล้ว ffmpeg ปิดตาม (kill_with_app)
 
 use std::io::Read;
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -49,7 +50,9 @@ pub async fn vid_play(app: AppHandle, movie: String, ss: f64, h: u32, out: Chann
     let my = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
         if !PathBuf::from(&movie).exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
+        // เล่นภาพทันที คืนความสำคัญปกติ ไม่ให้ภาพสะดุดตอนเครื่องมีงานอื่น (BUGS ข้อ 196.2)
         let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", play_args(&movie, ss, h))
+            .creation_flags(crate::app::tools::CREATE_NO_WINDOW)
             .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
         let mut stdout = child.stdout.take().ok_or("อ่านภาพจาก ffmpeg ไม่ได้")?;
