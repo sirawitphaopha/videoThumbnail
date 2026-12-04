@@ -1,0 +1,279 @@
+// ตัวตรวจถาวรของหน้าคลังภาพ (BUGS ข้อ 191 · 202.2 · มอคอัป docs/mockups/gallery-pick.html) ในระบบจำลองหน้าโปรแกรม (theme-live-app.html)
+// เมนูซ้าย → คลังว่าง → ใส่หัวใจกับภาพที่บันทึก → แบบรายชื่อเรื่อง (ค่าตั้งต้น) → ตัวกรอง → ช่องค้น → แบบแยกตามเรื่อง → แบบตามวันที่เก็บ
+// → ภาพย่อถอดเฉพาะที่เห็น → กดภาพดูเต็มจอ → คลิกขวา บันทึก คัดลอก ส่งไปเป็นปก ไปดูหนัง แตกเฟรม → ไฟล์หนังหาย → โครงจาง
+// เบราว์เซอร์ไม่มีหน้าต่าง ไม่ขึ้นจอ · ใช้: npx vite --port 1420 แล้ว node scripts/check-gallery.mjs · SHOTS=1 ถ่ายภาพลงโฟลเดอร์ในอาร์กิวเมนต์แรก
+import { createRequire } from "module";
+import { mkdirSync } from "fs";
+const require = createRequire(import.meta.url);
+if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
+const { chromium } = require("playwright");
+const URL = "http://127.0.0.1:1420/docs/mockups/theme-live-app.html";
+const OUT = process.argv[2] ?? "docs/report-2026-12-04/คลังภาพ";
+const SHOTS = !!process.env.SHOTS;
+if (SHOTS) mkdirSync(OUT, { recursive: true });
+let pass = 0, fail = 0;
+const check = (name, ok, info = "") => { if (ok) pass++; else fail++; console.log(`${ok ? "✓" : "✗"} ${name}${info ? `  · ${info}` : ""}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const FPS = 24;
+
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
+await p.goto(URL); await p.waitForTimeout(2200);
+await p.evaluate(() => {
+  localStorage.removeItem("ms.galLayout");
+  const ti = window.__TAURI_INTERNALS__, orig = ti.invoke.bind(ti);
+  window.__log = []; window.__delay = {};
+  ti.invoke = async (cmd, args) => {
+    window.__log.push({ cmd, args: structuredClone(args ?? {}, { transfer: [] }) });
+    const d = window.__delay[cmd]; if (d) await new Promise((r) => setTimeout(r, d));
+    return orig(cmd, args);
+  };
+});
+const log = (cmd) => p.evaluate((c) => window.__log.filter((x) => x.cmd === c).map((x) => { const { out, ...rest } = x.args; return rest; }), cmd);
+const clearLog = () => p.evaluate(() => { window.__log = []; });
+const navOn = () => p.evaluate(() => document.querySelector("[data-navbar] .nav.on .navtxt")?.textContent.trim() ?? "");
+const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await fn(); if (v) return v; await sleep(120); } return null; };
+const goNav = (label) => p.evaluate((l) => [...document.querySelectorAll("[data-navbar] .nav")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === l)?.click(), label);
+const shot = async (name, sel) => { if (!SHOTS) return; const el = sel ? await p.$(sel) : null; await (el ?? p).screenshot({ path: `${OUT}/${name}.png` }); };
+const cells = () => p.$$eval("[data-gallery] [data-gal-cell]", (xs) => xs.map((x) => x.getAttribute("data-gal-cell")));
+const txt = (sel) => p.$eval(sel, (e) => e.textContent.trim()).catch(() => null);
+
+// ---------- เมนูซ้าย ----------
+const navs = await p.$$eval("[data-navbar] .nav", (xs) => xs.map((x) => ({ t: x.querySelector(".navtxt")?.textContent.trim(), en: x.textContent })));
+const iF = navs.findIndex((x) => x.t === "เฟรม"), iG = navs.findIndex((x) => x.t === "คลังภาพ");
+check("เมนูซ้ายมีคลังภาพต่อจากเฟรม", iG > 0 && iG === iF + 1, `เฟรมลำดับ ${iF} คลังภาพลำดับ ${iG}`);
+check("เมนูคลังภาพมีคำอังกฤษ Gallery ใต้ไอคอน", /Gallery/.test(navs[iG]?.en ?? ""));
+
+// ---------- คลังว่าง ----------
+await goNav("คลังภาพ");
+await until(() => p.$("[data-gallery]"));
+check("เปิดครั้งแรกเป็นแบบรายชื่อเรื่องด้านซ้าย", (await p.getAttribute("[data-gallery]", "data-gallery")) === "side");
+const emp = await until(() => txt("[data-gal-empty]"));
+check("ยังไม่มีหัวใจหรือภาพที่บันทึก บอกว่าคลังว่างพร้อมวิธีเก็บภาพ", /ยังไม่มีภาพในคลัง.*หน้าเฟรม/.test(emp ?? ""), emp ?? "ไม่ขึ้น");
+
+// ---------- ใส่หัวใจกับภาพที่บันทึก ----------
+const lib = await p.evaluate(() => window.__TAURI_INTERNALS__.invoke("get_library"));
+const [A, B] = lib.movies.filter((m) => !m.missing).slice(0, 2);
+const ms = (n) => Math.round(n * 1000 / FPS);
+const likesA = [120, 480, 960], likesB = [240, 720];
+await p.evaluate(async ({ A, B, likesA, likesB }) => {
+  const inv = window.__TAURI_INTERNALS__.invoke;
+  for (const n of likesA) await inv("set_frame_like", { id: A.id, n, ms: Math.round(n * 1000 / 24), on: true });
+  for (const n of likesB) await inv("set_frame_like", { id: B.id, n, ms: Math.round(n * 1000 / 24), on: true });
+  // เรื่อง A บันทึกเฟรม 120 (มีหัวใจ) กับเฟรม 1500 (บันทึกโดยไม่ได้กดหัวใจ รู้แค่เลขเฟรม) · เฟรม 960 เคยบันทึกแต่ไฟล์หายไปแล้ว
+  const it = (n) => ({ n, ms: Math.round(n * 1000 / 24), ss: n / 24, tSub: Math.round(n * 1000 / 24), cache: null });
+  await inv("grab_save", { req: { movie: A.path, id: A.id, items: [it(120), it(1500)], dest: "save", ow: 1280, oh: 720, format: "png", hdr: false }, doc: null, bg: null });
+  window.__savedExtra = { [A.path]: [{ n: 960, path: "D:/หาย/960.png", tag: "", exists: false, recorded: true }] };
+}, { A, B, likesA, likesB });
+await sleep(400);
+const lib2 = await p.evaluate(() => window.__TAURI_INTERNALS__.invoke("get_library"));
+const a2 = lib2.movies.find((m) => m.id === A.id);
+check("ระบบจำลองจดหัวใจของเรื่อง A ครบ 3 เฟรม และภาพที่บันทึก 2 ภาพ", a2?.likes?.length === 3 && a2?.framesSaved?.length === 2, `หัวใจ ${a2?.likes?.length} บันทึก ${a2?.framesSaved?.length}`);
+
+// ---------- แบบรายชื่อเรื่อง (ค่าตั้งต้น) ----------
+await until(() => p.$("[data-gal-list] [data-gal-item]"));
+await sleep(600);
+const listItems = await p.$$eval("[data-gal-list] [data-gal-item]", (xs) => xs.map((x) => ({ k: x.getAttribute("data-gal-item"), t: x.querySelector(".galit b")?.textContent.trim(), sub: x.querySelector(".galit .small")?.textContent.trim(), on: x.classList.contains("on") })));
+check("รายชื่อด้านซ้ายข้อแรกคือทุกเรื่อง ตามด้วยสองเรื่องที่มีภาพ", listItems.length === 3 && listItems[0].t === "ทุกเรื่อง", listItems.map((x) => x.t).join(" | "));
+check("ทุกเรื่องบอกจำนวนภาพรวม 6 ภาพ (A 4 ภาพ B 2 ภาพ)", listItems[0]?.sub === "6 ภาพ", listItems[0]?.sub);
+const rowA = listItems.find((x) => x.k === A.path);
+check("แถวของเรื่อง A บอกหัวใจ 3 บันทึกแล้ว 2", rowA?.sub === "หัวใจ 3 บันทึกแล้ว 2", rowA?.sub);
+check("เปิดมาเลือกเรื่องแรกในรายชื่อไว้", listItems[1]?.on === true);
+const firstKey = listItems[1]?.k;
+let cs = await cells();
+check("ทางขวาแสดงเฉพาะภาพของเรื่องที่เลือก", cs.length > 0 && cs.every((k) => k.startsWith(firstKey + "|")), `${cs.length} ภาพ`);
+check("หัวทางขวาเป็นชื่อเรื่องที่เลือก", (await txt("[data-gal-title]")) === listItems[1]?.t, await txt("[data-gal-title]"));
+await p.click(`[data-gal-list] [data-gal-item="${A.path.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`);
+await sleep(300);
+cs = await cells();
+check("กดเรื่อง A ทางขวาเหลือภาพของ A 4 ภาพ เรียงตามเวลาในหนัง", cs.join(",") === [120, 480, 960, 1500].map((n) => `${A.path}|${n}`).join(","), cs.map((k) => k.split("|")[1]).join(","));
+const marks = await p.$$eval("[data-gallery] [data-gal-cell]", (xs) => xs.map((x) => ({ n: x.getAttribute("data-gal-cell").split("|")[1], like: !!x.querySelector("[data-gal-liked]"), saved: !!x.querySelector("[data-gal-saved]"), lost: !!x.querySelector("[data-gal-lost]"), cap: x.querySelector(".gcap")?.textContent })));
+const mk = Object.fromEntries(marks.map((m) => [m.n, m]));
+check("เฟรม 120 มีทั้งป้ายหัวใจและป้ายบันทึกแล้ว", mk[120]?.like && mk[120]?.saved);
+check("เฟรม 480 มีป้ายหัวใจอย่างเดียว", mk[480]?.like && !mk[480]?.saved && !mk[480]?.lost);
+check("เฟรม 960 ไฟล์ที่บันทึกหายไปแล้ว ขึ้นป้ายไฟล์หาย", mk[960]?.lost === true);
+check("เฟรม 1500 บันทึกโดยไม่ได้กดหัวใจ ใต้ภาพบอกเลขเฟรม", mk[1500]?.saved && !mk[1500]?.like && /เฟรม 1,500/.test(mk[1500]?.cap ?? ""), mk[1500]?.cap);
+check("ใต้ภาพที่กดหัวใจบอกเวลาในหนังกับเลขเฟรม", /0:05\.000.*เฟรม 120/.test(mk[120]?.cap ?? ""), mk[120]?.cap);
+await shot("1-แบบรายชื่อเรื่อง");
+await p.click('[data-gal-list] [data-gal-item=""]');
+await sleep(300);
+cs = await cells();
+check("กดทุกเรื่อง ทางขวาแสดงภาพทุกเรื่อง 6 ภาพ หัวเป็นทุกเรื่อง", cs.length === 6 && (await txt("[data-gal-title]")) === "ทุกเรื่อง", `${cs.length} ภาพ`);
+
+// ---------- ภาพย่อ ----------
+const thumbs = await until(async () => { const n = await p.$$eval("[data-gallery] [data-gal-cell] img", (xs) => xs.length); return n === 6 ? n : 0; }, 6000);
+check("ภาพย่อขึ้นครบทั้ง 6 ภาพ", thumbs === 6);
+const fr = await log("vid_frames");
+check("ภาพย่อถอดจากหนังทีละภาพ สูง 216 จุด", fr.length >= 5 && fr.every((x) => x.count === 1 && x.h === 216), `${fr.length} ครั้ง`);
+check("ภาพย่อของเฟรม 480 ถอดที่เวลา 20 วินาที", fr.some((x) => Math.abs(x.ss - 20) < 0.01 && x.movie === A.path));
+check("เฟรม 1500 ที่รู้แค่เลขเฟรม อ่านตารางเวลาของหนังก่อนถอด", (await log("vid_table")).some((x) => x.movie === A.path) && fr.some((x) => Math.abs(x.ss - 62.5) < 0.01));
+const radius = await p.$eval("[data-gallery] .gimg", (e) => getComputedStyle(e).borderTopLeftRadius);
+check("ภาพในคลังมุมเหลี่ยม", radius === "0px", radius);
+
+// ---------- ตัวกรอง ----------
+const segClick = (group, label) => p.evaluate(({ group, label }) => [...document.querySelectorAll(`[data-gal-head] [aria-label="${group}"] button`)].find((x) => x.textContent.trim() === label)?.click(), { group, label });
+await segClick("กรองภาพ", "หัวใจ"); await sleep(200);
+cs = await cells();
+check("กรองหัวใจ เหลือ 5 ภาพที่กดหัวใจ", cs.length === 5 && !cs.includes(`${A.path}|1500`), `${cs.length} ภาพ`);
+await segClick("กรองภาพ", "บันทึกแล้ว"); await sleep(200);
+cs = await cells();
+check("กรองบันทึกแล้ว เหลือ 2 ภาพที่ไฟล์ยังอยู่ ไม่นับไฟล์หาย", cs.length === 2 && cs.includes(`${A.path}|120`) && cs.includes(`${A.path}|1500`), cs.map((k) => k.split("|")[1]).join(","));
+check("กรองบันทึกแล้ว รายชื่อด้านซ้ายเหลือเฉพาะเรื่องที่มีภาพผ่านตัวกรอง", (await p.$$("[data-gal-list] [data-gal-item]")).length === 2);
+await segClick("กรองภาพ", "ทั้งหมด"); await sleep(200);
+
+// ---------- ช่องค้น ----------
+const nameB = B.name.replace(/\s*\(\d{4}\)$/, "");
+await p.fill("[data-gal-head] .search input", nameB.split(/\s+/)[0]); await sleep(300);
+cs = await cells();
+check(`ค้นชื่อเรื่อง ${nameB.split(/\s+/)[0]} เหลือภาพของเรื่อง B`, cs.length === 2 && cs.every((k) => k.startsWith(B.path + "|")), `${cs.length} ภาพ`);
+await p.fill("[data-gal-head] .search input", "ไม่มีเรื่องนี้แน่นอน"); await sleep(300);
+const noHit = await txt("[data-gal-empty]");
+check("ค้นไม่เจอ บอกว่าไม่เจอเรื่องที่ชื่อมีคำนั้น ไม่ใช่คลังว่าง", /ไม่เจอเรื่องที่ชื่อมีคำว่า ไม่มีเรื่องนี้แน่นอน/.test(noHit ?? ""), noHit);
+await p.fill("[data-gal-head] .search input", ""); await sleep(200);
+
+// ---------- เรียงภาพ ----------
+const ddOff = await p.$eval('[data-gal-head] [aria-label="เรียงภาพ"], [data-gal-head] .dd', (e) => ({ dis: e.getAttribute("aria-disabled") ?? e.closest("[aria-disabled]")?.getAttribute("aria-disabled"), title: e.getAttribute("title") ?? e.closest("[title]")?.getAttribute("title"), t: e.textContent.trim() })).catch(() => null);
+check("ยังไม่มีภาพที่จดวันที่ ปุ่มเรียงกดไม่ได้พร้อมบอกเหตุผล และแสดงตามเวลาในหนัง", !!ddOff && /ตามเวลาในหนัง/.test(ddOff.t) && /จดวันที่/.test(ddOff.title ?? ""), JSON.stringify(ddOff));
+
+// ---------- แบบแยกตามเรื่อง ----------
+await segClick("แบบหน้า", "แยกตามเรื่อง"); await sleep(300);
+check("สลับเป็นแบบแยกตามเรื่อง", (await p.getAttribute("[data-gallery]", "data-gallery")) === "stack");
+const grp = await p.$$eval("[data-gal-group]", (xs) => xs.map((x) => ({ k: x.getAttribute("data-gal-group"), name: x.querySelector(".galgname")?.textContent.trim(), sub: x.querySelector(".galgh .small")?.textContent.trim(), btn: !!x.querySelector("[data-gal-grabpage]"), poster: !!x.querySelector(".galposter"), n: x.querySelectorAll("[data-gal-cell]").length })));
+check("แบบแยกตามเรื่อง มีสองกลุ่ม ภาพของทุกเรื่องเรียงต่อกันลงมา", grp.length === 2 && grp.reduce((a, g) => a + g.n, 0) === 6, grp.map((g) => `${g.name} ${g.n}`).join(" | "));
+check("หัวกลุ่มมีปก ชื่อเรื่อง ตัวนับ และปุ่มไปหน้าเฟรม", grp.every((g) => g.poster && g.btn && /^หัวใจ \d+ บันทึกแล้ว \d+$/.test(g.sub ?? "")));
+check("ไม่มีรายชื่อเรื่องด้านซ้ายในแบบนี้", !(await p.$("[data-gal-list]")));
+check("หัวหน้าเป็นคลังภาพ บอกจำนวนเรื่องกับจำนวนภาพ", (await txt("[data-gal-title]")) === "คลังภาพ" && (await txt("[data-gal-sub]")) === "2 เรื่อง 6 ภาพ", await txt("[data-gal-sub]"));
+await shot("2-แบบแยกตามเรื่อง");
+check("จำแบบที่เลือกไว้ในเครื่อง", (await p.evaluate(() => localStorage.getItem("ms.galLayout"))) === "stack");
+
+// ---------- แบบตามวันที่เก็บ ----------
+await segClick("แบบหน้า", "ตามวันที่เก็บ"); await sleep(300);
+const dgrp = await p.$$eval("[data-gal-group]", (xs) => xs.map((x) => ({ k: x.getAttribute("data-gal-group"), info: !!x.querySelector(".galgh button:not([data-gal-grabpage])"), n: x.querySelectorAll("[data-gal-cell]").length, names: [...x.querySelectorAll(".gcap .galname")].map((e) => e.textContent.trim()) })));
+check("แบบตามวันที่เก็บ ภาพที่ยังไม่มีวันที่รวมกลุ่มเดียว มีปุ่ม ⓘ อธิบาย", dgrp.length === 1 && dgrp[0].k === "ภาพที่เก็บก่อนโปรแกรมจดวันที่" && dgrp[0].info && dgrp[0].n === 6, JSON.stringify(dgrp.map((g) => [g.k, g.n])));
+check("ใต้ภาพในแบบตามวันที่บอกชื่อเรื่อง ตัดปีท้ายชื่อ", dgrp[0]?.names.length === 6 && dgrp[0].names.every((s) => s && !/[(]\d{4}[)]$/.test(s)), dgrp[0]?.names.slice(0, 2).join(" | "));
+await shot("3-แบบตามวันที่เก็บ");
+// ภาพที่ฝั่งโปรแกรมส่งวันที่มา แบ่งกลุ่มวันนี้กับเมื่อวาน และปุ่มเรียงกดได้ (รอ Rust จดวันที่ BUGS ข้อ 202.5)
+await p.evaluate(({ A }) => { const now = Date.now(); window.__savedExtra = { [A.path]: [{ n: 960, path: "D:/หาย/960.png", tag: "", exists: false, recorded: true, at: now - 86_400_000 }] }; }, { A });
+// ล้างรายการที่หน้าจำไว้ แล้วสลับตัวกรองให้หน้าอ่านรายการใหม่
+await p.evaluate(() => window.__galForget());
+await segClick("กรองภาพ", "หัวใจ"); await sleep(100); await segClick("กรองภาพ", "ทั้งหมด");
+await until(() => p.$('[data-gal-group="เมื่อวาน"]'), 5000);
+const dg2 = await p.$$eval("[data-gal-group]", (xs) => xs.map((x) => [x.getAttribute("data-gal-group"), x.querySelectorAll("[data-gal-cell]").length]));
+check("ภาพที่มีวันที่เก็บ แบ่งกลุ่มตามวัน กลุ่มเมื่อวานอยู่ก่อนกลุ่มที่ไม่มีวันที่", dg2.length === 2 && dg2[0][0] === "เมื่อวาน" && dg2[0][1] === 1 && dg2[1][0] === "ภาพที่เก็บก่อนโปรแกรมจดวันที่" && dg2[1][1] === 5, JSON.stringify(dg2));
+const ddOn = await p.$eval("[data-gal-head] .dd", (e) => ({ dis: e.getAttribute("aria-disabled"), t: e.textContent.trim() })).catch(() => null);
+check("มีภาพที่จดวันที่แล้ว ปุ่มเรียงกดได้ ค่าตั้งต้นล่าสุดก่อน", !!ddOn && ddOn.dis !== "true" && /ล่าสุดก่อน/.test(ddOn.t), JSON.stringify(ddOn));
+await p.evaluate(({ A }) => { window.__savedExtra = { [A.path]: [{ n: 960, path: "D:/หาย/960.png", tag: "", exists: false, recorded: true }] }; window.__galForget(); }, { A });
+await segClick("กรองภาพ", "หัวใจ"); await sleep(100); await segClick("กรองภาพ", "ทั้งหมด"); await sleep(600);
+
+// ---------- กลับแบบรายชื่อ เลือกเรื่อง A ไม่มีหัวกลุ่มซ้ำ ----------
+const esc = (s) => s.replace(/\\/g, "\\\\");
+await segClick("แบบหน้า", "รายชื่อเรื่อง"); await sleep(200);
+await p.click(`[data-gal-list] [data-gal-item="${esc(A.path)}"]`); await sleep(300);
+check("เลือกเรื่องเดียวในแบบรายชื่อ ทางขวาไม่มีหัวกลุ่มซ้ำชื่อเรื่อง", (await p.$$("[data-gal-scroll] [data-gal-group]")).length === 0 && (await cells()).length === 4);
+const cellOf = (n, m = A) => `[data-gal-cell="${esc(m.path)}|${n}"]`;
+
+// ---------- กดภาพดูเต็มจอ ----------
+await clearLog();
+await p.click(cellOf(480));
+const viewer = await until(() => p.$('button.ivw-btn[title="ปิด (Esc)"]'), 5000);
+check("กดภาพที่กดหัวใจแต่ยังไม่บันทึก เปิดตัวดูรูปเต็มจอ", !!viewer);
+const full = await until(async () => (await log("grab_full")).find((x) => x.n0 === 480), 4000);
+check("ภาพเต็มถอดขนาดจริงลงแคชรอบ gallery ที่เวลา 20 วินาที", full?.run === "gallery" && Math.abs(full.ss - 20) < 0.01 && full.count === 1, JSON.stringify(full));
+await sleep(300);
+const imgSrc = await p.evaluate(() => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src")).find((s) => s && s.includes("__simgrab")) ?? null);
+check("ตัวดูรูปสลับไปใช้ภาพเต็มที่ถอดแล้ว", /__simgrab.480\.png$/.test(imgSrc ?? ""), imgSrc ?? "ไม่เจอ");
+await shot("4-ดูเต็มจอ");
+await p.keyboard.press("Escape"); await sleep(500);
+check("กด Esc ปิดตัวดูรูป", !(await p.$('button.ivw-btn[title="ปิด (Esc)"]')));
+await clearLog();
+await p.click(cellOf(120)); await sleep(500);
+const savedSrc = await p.evaluate(() => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src")).find((s) => s && /frame 120\.png$/.test(s)) ?? null);
+check("ภาพที่บันทึกแล้วเปิดไฟล์ที่บันทึก ไม่ถอดใหม่", !!savedSrc && !(await log("grab_full")).length, savedSrc ?? "ไม่เจอ");
+await p.keyboard.press("Escape"); await sleep(500);
+
+// ---------- คลิกขวา ----------
+const ITEMS = "[data-gal-menu] [role=menuitem], [data-gal-menu] button";
+const readMenu = () => p.$$eval(ITEMS, (xs) => xs.map((x) => ({ t: x.textContent.trim(), dis: x.getAttribute("aria-disabled") === "true" || x.disabled, why: x.getAttribute("title") })));
+const menuOf = async (n, m = A) => { await p.click(cellOf(n, m), { button: "right" }); await until(() => p.$("[data-gal-menu]"), 3000); return readMenu(); };
+const pickMenu = (label) => p.evaluate(({ l, sel }) => [...document.querySelectorAll(sel)].find((x) => x.textContent.trim().startsWith(l))?.click(), { l: label, sel: ITEMS });
+let mi = await menuOf(480);
+const want = ["ดูภาพเต็มจอ", "บันทึกภาพ", "คัดลอกภาพ", "ส่งไปเป็นปก", "ไปดูหนังตรงเฟรมนี้", "แตกเฟรมรอบภาพนี้", "เปิดโฟลเดอร์ที่เก็บภาพ"];
+check("คลิกขวามีเจ็ดข้อ ดูเต็มจอ บันทึก คัดลอก ส่งไปเป็นปก ไปดูหนัง แตกเฟรม เปิดโฟลเดอร์", want.every((w) => mi.some((x) => x.t.startsWith(w))), mi.map((x) => x.t).join(" | "));
+const rv = mi.find((x) => x.t.startsWith("เปิดโฟลเดอร์"));
+check("ภาพที่ยังไม่บันทึก เปิดโฟลเดอร์กดไม่ได้พร้อมเหตุผล", !!rv?.dis && /ยังไม่ได้บันทึก/.test(rv.why ?? ""), JSON.stringify(rv));
+await sleep(400); await shot("5-คลิกขวา");
+await clearLog();
+await pickMenu("บันทึกภาพ");
+const sv = await until(async () => (await log("grab_save")).find((x) => x.req?.dest === "save"), 5000);
+check("บันทึกจากคลังภาพ ส่งเฟรม 480 ไปบันทึกด้วยตัวบันทึกของหน้าเฟรม", sv?.req.items?.[0]?.n === 480 && sv.req.ow === 1280, JSON.stringify(sv?.req?.items?.[0]));
+check("บันทึกใช้ภาพเต็มที่ถอดไว้แล้ว ไม่ถอดซ้ำ", /__simgrab.480\.png$/.test(sv?.req.items?.[0]?.cache ?? ""), sv?.req.items?.[0]?.cache);
+const savedMark = await until(() => p.$(`${cellOf(480)} [data-gal-saved]`), 4000);
+check("บันทึกเสร็จ ภาพนั้นขึ้นป้ายบันทึกแล้วเอง", !!savedMark);
+const toastTxt = await until(() => p.evaluate(() => document.body.innerText.includes("บันทึกเฟรมแล้ว")), 3000);
+check("บันทึกเสร็จขึ้นแถบแจ้งผลบันทึกเฟรมแล้ว", !!toastTxt);
+mi = await menuOf(480);
+const sv2 = mi.find((x) => x.t.startsWith("บันทึก"));
+check("ภาพที่บันทึกแล้ว ข้อบันทึกเป็นบันทึกแล้วและกดไม่ได้", sv2?.t === "บันทึกแล้ว" && !!sv2.dis, JSON.stringify(sv2));
+await clearLog();
+await pickMenu("คัดลอกภาพ");
+const cp = await until(async () => (await log("grab_save")).find((x) => x.req?.dest === "copy"), 5000);
+check("คัดลอกภาพส่งเฟรม 480 ไปคัดลอก", cp?.req.items?.[0]?.n === 480);
+await sleep(300);
+await menuOf(1500);
+await clearLog();
+await pickMenu("ส่งไปเป็นปก");
+await until(async () => (await navOn()) === "ใส่โปสเตอร์", 5000);
+check("ส่งไปเป็นปก ไปหน้าใส่โปสเตอร์", (await navOn()) === "ใส่โปสเตอร์", await navOn());
+const fc = (await log("grab_full")).find((x) => x.n0 === 1500);
+check("ภาพที่รู้แค่เลขเฟรม ถอดภาพเต็มที่เวลาจากตาราง 62.5 วินาที", !!fc && Math.abs(fc.ss - 62.5) < 0.01, JSON.stringify(fc));
+await goNav("คลังภาพ"); await sleep(400);
+await menuOf(480);
+await pickMenu("ไปดูหนังตรงเฟรมนี้");
+await until(async () => (await navOn()) === "ดูหนัง", 5000);
+check("ไปดูหนังตรงเฟรมนี้ ไปหน้าดูหนัง", (await navOn()) === "ดูหนัง");
+await goNav("คลังภาพ"); await sleep(400);
+await menuOf(480);
+await pickMenu("แตกเฟรมรอบภาพนี้");
+await until(async () => (await navOn()) === "เฟรม", 5000);
+check("แตกเฟรมรอบภาพนี้ ไปหน้าเฟรม", (await navOn()) === "เฟรม");
+await goNav("คลังภาพ"); await sleep(400);
+
+// ---------- ไฟล์หนังหาย ----------
+await p.evaluate(({ B }) => { window.__galThumbForget(); window.__emit("movie-updated", { ...B, likes: [{ n: 240, ms: 10000 }, { n: 720, ms: 30000 }], missing: true }); }, { B });
+await sleep(300);
+await p.click(`[data-gal-list] [data-gal-item="${esc(B.path)}"]`);
+const failCell = await until(() => p.$("[data-gal-fail]"), 4000);
+check("ไฟล์หนังหายและไม่มีภาพที่บันทึก ช่องภาพบอกว่าดึงภาพไม่ได้ ไม่หมุนรอค้าง", !!failCell);
+const mm = await menuOf(240, B);
+const cpM = mm.find((x) => x.t.startsWith("คัดลอก"));
+check("ไฟล์หนังหาย คัดลอกภาพกดไม่ได้พร้อมเหตุผลไดรฟ์อาจถอดออก", !!cpM?.dis && /ไดรฟ์อาจถอดออก/.test(cpM.why ?? ""), JSON.stringify(cpM));
+await p.keyboard.press("Escape"); await sleep(200);
+
+// ---------- โครงจาง ----------
+await p.evaluate(() => { window.__delay.grab_saved = 1500; window.__galForget(); });
+await segClick("กรองภาพ", "หัวใจ"); await sleep(250);
+const sk = await p.$("[data-gal-skel]");
+const skCells = await p.$$eval("[data-gal-skel] .gcell", (xs) => xs.length).catch(() => 0);
+const loadingWord = await p.evaluate(() => /กำลังโหลด/.test(document.querySelector("[data-gallery]")?.textContent ?? ""));
+check("ระหว่างอ่านรายการภาพที่บันทึก ขึ้นโครงจางรูปช่องภาพ ไม่ใช่คำว่ากำลังโหลด", !!sk && skCells >= 8 && !loadingWord, `${skCells} ช่อง`);
+const headSk = { t: await txt("[data-gal-title]"), sk: !!(await p.$("[data-gal-subskel]")), sub: await txt("[data-gal-sub]") };
+check("ระหว่างอ่านรายการ หัวหน้าเป็นคลังภาพกับตัวนับเป็นโครงจาง ไม่ขึ้นเลขที่ยังไม่ครบ", headSk.t === "คลังภาพ" && headSk.sk && headSk.sub === null, JSON.stringify(headSk));
+await shot("6-โครงจาง");
+await until(() => p.$("[data-gal-cell]"), 6000);
+check("อ่านเสร็จ โครงจางหายแล้วภาพขึ้น", !(await p.$("[data-gal-skel]")) && !!(await p.$("[data-gal-cell]")));
+await p.evaluate(() => { window.__delay.grab_saved = 0; });
+await segClick("กรองภาพ", "ทั้งหมด"); await sleep(200);
+
+// ---------- ระยะและข้อความบนจอ ----------
+const fit = await p.evaluate(() => [...document.querySelectorAll("[data-gal-head] .galrow")].map((r) => ({ sw: r.scrollWidth, cw: r.clientWidth })));
+check("หัวหน้าทั้งสองแถวไม่ล้นที่จอ 1280 × 800 เมนูกาง", fit.length === 2 && fit.every((x) => x.sw <= x.cw), JSON.stringify(fit));
+const dots = await p.evaluate(() => (document.querySelector("[data-gallery]")?.innerText ?? "").includes("·"));
+check("ข้อความบนหน้าคลังภาพไม่มีจุดกลาง", !dots);
+const hs = await p.evaluate(() => { const h = (s) => Math.round(document.querySelector(s)?.getBoundingClientRect().height ?? 0); return { seg: h('[data-gal-head] [aria-label="กรองภาพ"]'), search: h("[data-gal-head] .search"), dd: h("[data-gal-head] .dd") }; });
+check("ตัวกรอง ช่องค้น ปุ่มเรียง แถวเดียวกันสูงเท่ากัน", hs.seg === hs.search && hs.search === hs.dd, JSON.stringify(hs));
+
+check("ไม่มีข้อผิดพลาดในหน้า", !errs.length, errs.slice(0, 3).join(" | "));
+await b.close();
+console.log(`\nผ่าน ${pass} ไม่ผ่าน ${fail}`);
+process.exit(fail ? 1 : 0);

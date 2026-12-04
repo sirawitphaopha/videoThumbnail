@@ -362,10 +362,14 @@
         const ext = a.req.hdr ? "heic" : ({ jpg: "jpg", tiff: "tif" }[a.req.format || settings.frameImg?.format] ?? (a.req.format || settings.frameImg?.format || "png"));
         const path = `D:\\หนัง\\ฉากตัด (2025) frames\\ฉากตัด (2025) 00-00-00.000 frame ${it.n}${tag ? " " + tag : ""}.${ext}`;
         WATCH.saved[mk + it.n + "|" + tag] = { path, track: a.req.sub?.key ?? "" };
+        // จดลงรายการภาพที่บันทึกของเรื่องแล้วแจ้งหน้าจอ แบบ save.rs ของจริง (หน้าคลังภาพอ่านรายการใหม่จากตรงนี้ BUGS ข้อ 202.2)
+        const mv = movies.find((x) => x.id === a.req.id);
+        if (mv && !a.req.dry) { mv.framesSaved = [...(mv.framesSaved ?? []).filter((f) => !(f.n === it.n && (f.tag ?? "") === tag)), { n: it.n, path, tag }]; setTimeout(() => window.__emit("movie-updated", structuredClone(mv)), 0); }
         return { n: it.n, status: "saved", path, w: 1280, h: 720, error: null };
       });
     },
-    grab_saved: (a) => Object.entries(WATCH.saved ?? {}).filter(([k]) => k.startsWith(a.movie + "|")).map(([k, v]) => ({ n: Number(k.split("|")[1]), tag: k.split("|")[2], path: v.path, exists: true, recorded: true })),
+    // __savedExtra[เรื่อง] ภาพเพิ่มที่ตัวตรวจตั้งเอง เช่นไฟล์ที่บันทึกแล้วหายไป (check-gallery)
+    grab_saved: (a) => [...Object.entries(WATCH.saved ?? {}).filter(([k]) => k.startsWith(a.movie + "|")).map(([k, v]) => ({ n: Number(k.split("|")[1]), tag: k.split("|")[2], path: v.path, exists: true, recorded: true })), ...(window.__savedExtra?.[a.movie] ?? [])],
     grab_clash: () => window.__grabClash ?? [],
     // ข้อมูลสีของหนัง (BUGS ข้อ 170.5 ④) · window.__grabColor ตั้งเป็นหนัง HDR ได้ · ตั้งต้นเป็นหนังธรรมดา
     grab_color: () => window.__grabColor ?? { transfer: "bt709", primaries: "bt709", matrix: "bt709", range: "tv", bits: 8, hdr: false, deep: false },

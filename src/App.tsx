@@ -27,6 +27,7 @@ import CheckPage, { type CheckReq } from "./pages/check/CheckPage";
 import GraphPage, { GraphBoundary, type GraphReq } from "./pages/graph/GraphPage";
 import WatchPage from "./pages/watch/WatchPage";
 import FrameGrabPage from "./pages/framegrab/FrameGrabPage";
+import GalleryPage from "./pages/gallery/GalleryPage";
 import RenameAsk from "./components/RenameAsk";
 import HdrAsk from "./components/HdrAsk";
 import { requestGrab, type GrabReq } from "./lib/grabJob";
@@ -143,6 +144,7 @@ function Frame() {
                   onInfo: (path, id) => { if (id && movies.some((m) => m.id === id)) { setInfoId(id); setPage("shelf"); } else { setMiPath(path); setPage("mediainfo"); } },
                 }} />)}
                 {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage({ path: image }); setPage("poster"); }} onSettings={() => { requestSettingsSec("frames"); setPage("settings"); }} />)}
+                {slot("gallery", <GalleryPage onWatch={openWatch} onGrab={openGrab} onCover={(movie, image) => { setPosterPath(movie); setPosterImage({ path: image }); setPage("poster"); }} />)}
                 {slot("poster", <PosterPage initialPath={posterPath} initialImage={posterImage} onPage={goPage} onShelf={(id) => { setShelfSel(id); setPage("shelf"); }} onConsumed={() => { setPosterPath(null); setPosterImage(null); }} />)}
                 {slot("link", <LinkPage />)}
                 {slot("av", <AvPage initialPath={avPath} onConsumed={() => setAvPath(null)} onPage={goPage} onGraph={(path, track) => openGraph({ path, track })} />)}

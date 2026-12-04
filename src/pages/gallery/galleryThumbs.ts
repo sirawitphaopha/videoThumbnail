@@ -1,0 +1,83 @@
+/* ภาพย่อของหน้าคลังภาพ ถอดเฉพาะภาพที่เลื่อนมาเห็น ทีละสองภาพ (BUGS ข้อ 202.2)
+   ทุกภาพถอดจากไฟล์หนังสูง 216 จุด ไม่โหลดไฟล์ภาพที่บันทึกขนาดเต็มมาวางในตาราง กันแรมพุ่งตอนมีภาพหลายร้อยภาพ (BUGS ข้อ 196)
+   ภาพที่บันทึกโดยไม่ได้กดหัวใจรู้แค่เลขเฟรม ต้องอ่านตารางเวลาของหนังก่อน (อ่านครั้งเดียวต่อเรื่อง ฝั่งโปรแกรมเก็บไว้ในเครื่อง)
+   ไฟล์หนังหาย (ไดรฟ์ถอด) หรือถอดไม่ได้ ใช้ไฟล์ภาพที่บันทึกแทน ไม่มีทั้งสองอย่างบอกว่าดึงภาพไม่ได้ */
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { thumbUrl, vidApi, type VidTable } from "../../lib/api";
+import { seekOf } from "../../lib/vidFrames";
+import type { GalItem } from "./galleryCalc";
+
+const H = 216;
+const LIMIT = 400;
+const got = new Map<string, string>();
+const bad = new Set<string>();
+const queue: GalItem[] = [];
+const queued = new Set<string>();
+let running = 0;
+const BAD = "!bad";
+const subs = new Set<() => void>();
+const ping = () => { subs.forEach((f) => f()); };
+const tables = new Map<string, Promise<VidTable>>();
+const tableOf = (movie: string) => { let p = tables.get(movie); if (!p) { p = vidApi.table(movie); p.catch(() => tables.delete(movie)); tables.set(movie, p); } return p; };
+
+/** ไฟล์ที่บันทึกที่เบราว์เซอร์เปิดได้ (HEIC กับ TIFF เปิดไม่ได้) */
+export const viewable = (it: GalItem) => !!it.saved?.exists && !/\.(heic|heif|tif|tiff)$/i.test(it.saved.path);
+const fileUrl = (it: GalItem) => (viewable(it) ? thumbUrl(it.saved!.path) : null);
+/** เวลาที่สั่ง ffmpeg ไปหาเฟรม · มีเวลาที่จดไว้ใช้เวลานั้น ไม่มีอ่านจากตาราง */
+export async function ssOf(it: GalItem): Promise<number> {
+  if (it.ms >= 0) return Math.max(0, it.ms / 1000 - 0.0005);
+  return seekOf(await tableOf(it.m.path), it.n);
+}
+export { tableOf };
+
+async function work(it: GalItem): Promise<void> {
+  try {
+    if (it.m.missing) throw new Error("missing");
+    const [u] = await vidApi.frames(it.m.path, await ssOf(it), 1, H);
+    if (!u) throw new Error("empty");
+    got.set(it.key, u);
+    for (const k of got.keys()) { if (got.size <= LIMIT) break; got.delete(k); }
+  } catch {
+    const f = fileUrl(it);
+    if (f) got.set(it.key, f); else bad.add(it.key);
+  }
+}
+function pump() {
+  while (running < 2 && queue.length) {
+    const it = queue.shift()!;
+    queued.delete(it.key);
+    if (got.has(it.key) || bad.has(it.key)) continue;
+    running++;
+    void work(it).finally(() => { running--; ping(); pump(); });
+  }
+}
+function want(it: GalItem) {
+  if (got.has(it.key) || bad.has(it.key) || queued.has(it.key)) return;
+  queued.add(it.key); queue.push(it); pump();
+}
+function unwant(key: string) {
+  if (!queued.delete(key)) return;
+  const i = queue.findIndex((x) => x.key === key);
+  if (i >= 0) queue.splice(i, 1);
+}
+
+/** ภาพย่อของภาพนี้ · ref ผูกกับกล่องภาพ เห็นบนจอแล้วค่อยถอด เลื่อนพ้นก่อนถึงคิวก็เอาออกจากคิว */
+export function useThumb(it: GalItem) {
+  // สมัครรับเฉพาะภาพของช่องนี้ ภาพอื่นถอดเสร็จช่องนี้ไม่วาดใหม่
+  const snap = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => got.get(it.key) ?? (bad.has(it.key) ? BAD : ""));
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || got.has(it.key) || bad.has(it.key)) return;
+    const io = new IntersectionObserver((es) => { for (const e of es) { if (e.isIntersecting) want(it); else unwant(it.key); } }, { rootMargin: "300px 0px" });
+    io.observe(el);
+    return () => { io.disconnect(); unwant(it.key); };
+  }, [it.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { ref, src: snap && snap !== BAD ? snap : null, failed: snap === BAD };
+}
+
+/** ช่องทางทดสอบ ล้างภาพที่จำไว้ (ตัวตรวจ check-gallery) */
+if (import.meta.env.DEV) (window as unknown as { __galThumbForget?: () => void }).__galThumbForget = () => { got.clear(); bad.clear(); tables.clear(); ping(); };
+
+/** ภาพย่อที่ถอดแล้วของภาพนี้ ใช้ขึ้นก่อนตอนเปิดดูเต็มจอระหว่างรอภาพเต็ม */
+export const thumbOf = (key: string) => got.get(key) ?? null;

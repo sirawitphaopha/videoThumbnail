@@ -266,6 +266,9 @@ export const IcWatch = ({ size = 18, stroke = "currentColor" }: P) =>
 /** เมนูเฟรม ภาพสามช่องเรียงกันแบบแถบฟิล์ม (BUGS ข้อ 170) */
 export const IcFrames = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <><rect x="2.5" y="6" width="5.5" height="12" rx="1" /><rect x="9.25" y="6" width="5.5" height="12" rx="1" /><rect x="16" y="6" width="5.5" height="12" rx="1" /><path d="M2.5 3.5h19M2.5 20.5h19" strokeWidth={1.4} /></>);
+/** เมนูคลังภาพ ภาพซ้อนสองใบมีภูเขากับดวงอาทิตย์ (BUGS ข้อ 191 · มอคอัป docs/mockups/gallery-pick.html) */
+export const IcGallery = ({ size = 18, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><rect x="2.5" y="6.5" width="15" height="12" rx="1.5" /><path d="M6.5 3.5h13a2 2 0 0 1 2 2v10" /><path d="M5.5 16l3.5-3.5 2.5 2.5 2-2 2.5 2.5" /><circle cx="7.5" cy="10" r="1.2" /></>);
 /** หัวใจของเฟรมที่ชอบ · fill เติมสีเมื่อกดแล้ว (BUGS ข้อ 170) */
 /** สีหัวใจที่กดแล้ว สีเดียวกับป้ายหัวใจบนชั้นวาง (BUGS ข้อ 188.1 "กดแล้วหัวใจสีชมพู") */
 export const LIKE_PINK = "#c2304f";

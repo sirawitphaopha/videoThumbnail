@@ -1,0 +1,37 @@
+/* หน้าคลังภาพ (BUGS ข้อ 202.2 · ยกจากมอคอัป docs/mockups/gallery-pick.html) · ช่องภาพใช้ .gcell ของ framegrab.css */
+.galpage { display: flex; height: 100%; min-height: 0; box-sizing: border-box; }
+.galright { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 18px 0; }
+.galhead { display: flex; flex-direction: column; gap: 10px; flex: none; }
+.galrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.galttl { font-size: 16px; font-weight: 600; color: var(--txt); display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1; white-space: nowrap; }
+.galttl-t { overflow: hidden; min-width: 0; }
+.galttl .small { font-weight: 400; color: var(--txt3); flex: none; }
+.galscroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 16px; }
+.galgroup + .galgroup { margin-top: 18px; }
+.galgh { display: flex; align-items: center; gap: 10px; margin: 0 2px 8px; font-size: 14px; color: var(--txt); min-width: 0; }
+.galgh .small { color: var(--txt3); white-space: nowrap; flex: none; }
+.galgname { white-space: nowrap; overflow: hidden; min-width: 0; }
+.galgrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-content: start; user-select: none; }
+[data-gallery] .gimg { border-radius: 0; }
+[data-gallery] .gmark.saved, [data-gallery] .gmark.lost { left: auto; right: 8px; }
+.galfail { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #c9c9cf; }
+.galname { overflow: hidden; white-space: nowrap; min-width: 0; }
+.galposter { display: block; aspect-ratio: 2 / 3; object-fit: cover; flex: none; border-radius: 0; }
+.galnopost { background: repeating-linear-gradient(135deg, #f3dce4 0 6px, #faf0f3 6px 12px); }
+.galall { display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); }
+.galside .galright { padding-left: 16px; }
+.gallist { width: 260px; flex: none; border-right: 1px solid var(--line); overflow: auto; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; }
+.galitem { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 9px; background: transparent; font: inherit; text-align: left; cursor: pointer; color: var(--txt); flex: none; }
+.galitem:hover { background: var(--accent-soft); }
+.galitem.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.galitem.galskel { cursor: default; }
+.galitem.galskel:hover { background: transparent; }
+.galit { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
+.galit b { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; }
+.galit .small { color: var(--txt3); white-space: nowrap; }
+.gcell.galskel { cursor: default; }
+.gcell.galskel:hover { border-color: transparent; }
+.galempty { padding: 48px 16px; text-align: center; color: var(--txt3); }
+.galfailnote { color: var(--warn, #b45309); flex: none; }
+/* ปุ่มแบ่งช่องในหัวหน้าสูงเท่าช่องค้นกับปุ่มเรียง 38 จุด (สกิล form-input ⑥ ของแถวเดียวกันสูงเท่ากัน) */
+.galhead .seg button { height: 36px; }
