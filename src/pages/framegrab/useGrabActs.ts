@@ -9,6 +9,8 @@ import { getWatch } from "../../lib/watchJob";
 import { askRename } from "../../lib/renameAsk";
 import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "./grabActions";
 import { subForSave, type SubOpt } from "./useGrabSubs";
+import { useFrameSave, type SaveFormat } from "../../components/saveMenu";
+import { FORMATS, formatOfPath } from "./saveFormats";
 import type { GrabCtx } from "./useGrab";
 
 export function useGrabActs(pg: GrabCtx, rec: Movie | null, files: Record<number, string>, subOpt: SubOpt | null, delay: number,
@@ -32,12 +34,17 @@ export function useGrabActs(pg: GrabCtx, rec: Movie | null, files: Record<number
   const likedSet = new Set((rec?.likes ?? []).map((l) => l.n));
   const gm = g.movie && g.table ? { movie: g.movie, id: g.id, table: g.table } : null;
 
-  /** บันทึกเฟรมเหล่านี้ · เปิดซับในภาพขยายอยู่ ส่งซับไปด้วย */
-  const save = async (ns: number[], withSub = false) => {
+  // เลือกชนิดไฟล์จากข้อบันทึกภาพตัวกลาง จำเป็นค่าตั้งก่อนบันทึก (components/saveMenu.tsx BUGS ข้อ 203.49)
+  const fsave = useFrameSave();
+  /** ชนิดที่บันทึกไว้แล้วของเฟรมนี้ กดซ้ำชนิดเดิมไม่ได้ ชนิดอื่นบันทึกซ้ำได้ (แบบหน้าคลังภาพ ข้อ 203.45) */
+  const fmtWhy = (n: number, withSub: boolean, f: SaveFormat) => saved.some((s) => s.exists && s.n === n && (withSub ? s.tag.startsWith("sub") : !s.tag) && formatOfPath(s.path) === f) ? `บันทึกเป็น ${FORMATS.find((x) => x.value === f)?.label ?? f} ไว้แล้ว` : null;
+  /** บันทึกเฟรมเหล่านี้ · เปิดซับในภาพขยายอยู่ ส่งซับไปด้วย · format เลือกจากเมนู ไม่ส่ง = ตามค่าตั้ง */
+  const save = async (ns: number[], withSub = false, format?: SaveFormat, q?: number) => {
     if (!gm || !ns.length) return;
+    if (format) await fsave.prepare(gm.movie, gm.id, format, q);
     const sub = withSub ? await subForSave(subOpt, gm.table, ns, delay).catch(() => null) : null;
     const items = ns.map((n, i) => ({ ...itemOf(gm.table, n, files[n] ?? null), ov: sub?.ov[i] ?? null }));
-    await saveFrames(gm, items, toast, sub ? { doc: sub.doc, bg: sub.bg, mark: sub.mark } : undefined);
+    await saveFrames(gm, items, toast, sub ? { doc: sub.doc, bg: sub.bg, mark: sub.mark } : undefined, format);
     refresh();
   };
   const copy = async (n: number, withSub = false) => {
@@ -64,6 +71,6 @@ export function useGrabActs(pg: GrabCtx, rec: Movie | null, files: Record<number
   /** เปลี่ยนชื่อหนัง (คลิกขวา) · ไฟล์ที่ไม่อยู่บนชั้นวางเปลี่ยนในโปรแกรมไม่ได้ (BUGS ข้อ 170.5 ①) */
   const renameWhy = rec ? null : "ไฟล์นี้ไม่อยู่บนชั้นวาง จึงเปลี่ยนชื่อในโปรแกรมไม่ได้";
   const rename = () => { if (rec) askRename(rec.path); };
-  return { fmt, color, saved, savedSet, isSaved, renameWhy, rename, likedSet, save, copy, like, toggleLike, cover, coverWhy, watch, watchHere, reveal, clearSel, likeWhy: likeWhy(g.id), refresh, sel: () => getGrab().sel };
+  return { fmt, fi: fsave.fi, fmtWhy, color, saved, savedSet, isSaved, renameWhy, rename, likedSet, save, copy, like, toggleLike, cover, coverWhy, watch, watchHere, reveal, clearSel, likeWhy: likeWhy(g.id), refresh, sel: () => getGrab().sel };
 }
 export type GrabActs = ReturnType<typeof useGrabActs>;

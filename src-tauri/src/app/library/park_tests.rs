@@ -41,7 +41,7 @@ fn parked_covers_come_back() {
 /// หัวใจของเฟรมกลับมาพร้อมเรื่อง และเรื่องที่มีปกจับคู่อยู่แล้วได้หัวใจคืนโดยปกที่จำไว้ไม่ถูกแตะ (BUGS ข้อ 170)
 #[test]
 fn parked_likes_come_back() {
-    let like = crate::grab::FrameLike { n: 120, ms: 5005 };
+    let like = crate::grab::FrameLike { n: 120, ms: 5005, at: None };
     let mut parked = vec![ParkedCovers { id: "9".into(), path: "D:\\A.mkv".into(), likes: vec![like.clone()], ..Default::default() }];
     let mut movies = vec![Movie { id: "9".into(), path: "D:\\A.mkv".into(), ..Default::default() }];
     restore_parked(&mut movies, &mut parked);

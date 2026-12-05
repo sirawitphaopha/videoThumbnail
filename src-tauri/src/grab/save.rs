@@ -280,7 +280,9 @@ pub async fn grab_save(app: AppHandle, req: SaveReq, doc: Option<SubDoc>, bg: Op
         }
         // จดไว้ในคลังด้วย (28.28.2 "มี 26.1 บันทึกไว้ด้วยแหละ")
         if let (Some(id), false) = (req.id.as_deref(), saved.is_empty()) {
-            if let Some(m) = lib.update_movie(id, |m| for (n, t, p) in &saved { super::record_saved(&mut m.frames_saved, *n, t, if t.is_empty() { "" } else { &key }, p); }) {
+            // เวลาที่บันทึก หน้าคลังภาพแบบตามวันที่เก็บใช้แบ่งกลุ่ม (BUGS ข้อ 202.5)
+            let now = super::now_ms();
+            if let Some(m) = lib.update_movie(id, |m| for (n, t, p) in &saved { super::record_saved(&mut m.frames_saved, *n, t, if t.is_empty() { "" } else { &key }, p, now); }) {
                 let _ = lib.save();
                 let _ = app2.emit("movie-updated", &m);
             }

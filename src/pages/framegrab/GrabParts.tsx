@@ -3,11 +3,13 @@ import { useEffect as useEffectTtl, useState as useStateTtl } from "react";
 import { createPortal } from "react-dom";
 import { usePageActive } from "../../lib/pageActive";
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
+import { saveMenuItems } from "../../components/saveMenu";
+import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../components/menuItems";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { Keep, Seg } from "../../components/ui";
 import SaveFormat from "./SaveFormat";
-import { IbPencil, IbSave, IcCopy, IcCoverL, IcCoverM, IcCoverS, IcFolder, IcFrames, IcLike, LIKE_PINK, IcPoster, IcWatch, IbEye, IbRange, IcClose } from "../../components/icons";
+import { IbPencil, IbSave, IcCoverL, IcCoverM, IcCoverS, IcFolder, IcFrames, IcWatch, IbRange, IcClose } from "../../components/icons";
 import { setDiv, setGrab, setSize, type GrabSize, type GrabTab } from "../../lib/grabJob";
 import { pickFile } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
@@ -94,13 +96,14 @@ export function FrameMenu(p: { menu: "grabFrame" | "likes"; x: number; y: number
   const go = (f: () => void) => () => { p.onClose(); f(); };
   const liked = acts.likedSet.has(n);
   const groups: CtxItem[][] = [
-    [{ id: "open", label: "ขยายดู", icon: <IbEye size={15} />, why: p.viewing ? "ขยายอยู่แล้ว" : null, run: go(p.onOpen) }],
-    [{ id: "save", label: acts.isSaved(n, p.withSub) ? "บันทึกแล้ว" : `บันทึก ${acts.fmt}`, icon: <IbSave size={15} />, run: go(() => void acts.save([n], p.withSub)) },
-      ...(p.menu === "grabFrame" ? [{ id: "copy", label: "คัดลอกภาพ", icon: <IcCopy size={15} />, run: go(() => void acts.copy(n, p.withSub)) },
-        { id: "cover", label: "ส่งไปเป็นปก", icon: <IcPoster size={15} />, why: acts.coverWhy(n), run: go(() => acts.cover(n)) }] : []),
-      p.menu === "likes" ? { id: "unlike", label: "เลิกหัวใจ", icon: <IcLike size={15} />, why: liked ? acts.likeWhy : "เฟรมนี้ไม่ได้กดหัวใจ", run: go(() => acts.like([n], false)) }
-        : { id: "like", label: liked ? "เลิกหัวใจ" : "กดหัวใจ", icon: <IcLike size={15} fill={liked} stroke={liked ? LIKE_PINK : undefined} />, why: acts.likeWhy, run: go(() => acts.toggleLike(n)) }],
-    [{ id: "watch", label: "ดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, run: go(() => acts.watch(n)) }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ", icon: <IcFolder size={15} />, run: go(() => void acts.reveal()) },
+    [openItem({ why: p.viewing ? "ขยายอยู่แล้ว" : null, run: go(p.onOpen) })],
+    // ข้อบันทึกภาพตัวกลาง components/saveMenu.tsx เลือกชนิดไฟล์ได้ทุกจุด (BUGS ข้อ 203.49) · หนัง HDR หรือ 10 บิตมีข้อ 10 บิตแยก
+    [...saveMenuItems({ fi: acts.fi, rich: !!(acts.color?.hdr || acts.color?.deep), fmtWhy: (f) => acts.fmtWhy(n, p.withSub, f), onSave: (f, q) => { p.onClose(); void acts.save([n], p.withSub, f, q); } }),
+      // คัดลอก ส่งไปเป็นปก หัวใจ เปิดโฟลเดอร์ ตัวกลาง components/menuItems.tsx (BUGS ข้อ 203.53)
+      ...(p.menu === "grabFrame" ? [copyItem({ run: go(() => void acts.copy(n, p.withSub)) }), coverItem({ why: acts.coverWhy(n), run: go(() => acts.cover(n)) })] : []),
+      p.menu === "likes" ? likeItem({ id: "unlike", liked: true, why: liked ? acts.likeWhy : "เฟรมนี้ไม่ได้กดหัวใจ", run: go(() => acts.like([n], false)) })
+        : likeItem({ liked, why: acts.likeWhy, run: go(() => acts.toggleLike(n)) })],
+    [{ id: "watch", label: "ดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, run: go(() => acts.watch(n)) }, revealItem({ run: go(() => void acts.reveal()) }),
       { id: "rename", label: "เปลี่ยนชื่อหนัง", icon: <IbPencil size={15} />, why: acts.renameWhy, run: go(acts.rename) }],
   ];
   return <CtxMenu menu={p.menu} title={`เฟรม ${n.toLocaleString("en-US")} เวลา ${clock(p.fr.timeAt(n))}`} x={p.x} y={p.y} groups={groups} onClose={p.onClose} attrs={{ "data-gmenu": p.menu }} />;
@@ -110,10 +113,10 @@ export function FrameMenu(p: { menu: "grabFrame" | "likes"; x: number; y: number
 export function MultiMenu(p: { x: number; y: number; ns: number[]; acts: GrabActs; onClose: () => void }) {
   const go = (f: () => void) => () => { p.onClose(); f(); };
   const groups: CtxItem[][] = [
-    [{ id: "save", label: `บันทึกทุกภาพที่เลือก ${p.ns.length} ภาพ`, icon: <IbSave size={15} />, run: go(() => void p.acts.save(p.ns)) },
-      { id: "copy", label: "คัดลอกภาพ", icon: <IcCopy size={15} />, why: "คัดลอกได้ทีละภาพ เลือกภาพเดียวแล้วคลิกขวาอีกครั้ง", run: () => {} }],
-    [{ id: "like", label: "กดหัวใจทุกภาพที่เลือก", icon: <IcLike size={15} fill stroke={LIKE_PINK} />, why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, true)) },
-      { id: "unlike", label: "เลิกหัวใจทุกภาพที่เลือก", icon: <IcLike size={15} />, why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, false)) }],
+    [...saveMenuItems({ fi: p.acts.fi, label: `บันทึกทุกภาพที่เลือก ${p.ns.length} ภาพ`, onSave: (f, q) => { p.onClose(); void p.acts.save(p.ns, false, f, q); } }), // ตัวกลาง เลือกชนิดไฟล์ได้ (BUGS ข้อ 203.49)
+      copyItem({ why: "คัดลอกได้ทีละภาพ เลือกภาพเดียวแล้วคลิกขวาอีกครั้ง", run: () => {} })],
+    [likeItem({ liked: false, label: "กดหัวใจทุกภาพที่เลือก", why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, true)) }),
+      likeItem({ id: "unlike", liked: true, label: "เลิกหัวใจทุกภาพที่เลือก", why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, false)) })],
     [{ id: "clear", label: "เลิกเลือก", run: go(p.acts.clearSel) }],
   ];
   return <CtxMenu menu="grabMulti" title={`เลือก ${p.ns.length} ภาพ`} x={p.x} y={p.y} groups={groups} onClose={p.onClose} attrs={{ "data-gmenu": "grabMulti" }} />;

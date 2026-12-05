@@ -128,7 +128,7 @@ const noHScroll = (p) => p.evaluate(() => { const m = document.querySelector(".m
   const wb = await (await p.$("[data-wbox]")).boundingBox();
   await p.mouse.click(wb.x + wb.width / 2, wb.y + wb.height / 2, { button: "right" }); await sleep(500);
   const menu = await p.evaluate(() => [...document.querySelectorAll("[data-watchmenu] [role=menuitem], [data-watchmenu] button")].map((x) => x.textContent.trim()).filter(Boolean));
-  check("คลิกขวาบนภาพมีตั้งจุด แตกเฟรม แตกทั้งฉาก บันทึก คัดลอก หัวใจ ดูในโปรแกรมข้างนอก", ["ตั้งจุดเริ่มตรงนี้", "ตั้งจุดจบตรงนี้", "แตกเฟรมช่วงนี้", "แตกเฟรมทั้งฉากนี้", "บันทึกเฟรมนี้", "คัดลอกเฟรมนี้", "ดูในโปรแกรมข้างนอก"].every((x) => menu.some((m) => m.includes(x))), menu.join("|"));
+  check("คลิกขวาบนภาพมีตั้งจุด แตกเฟรม แตกทั้งฉาก บันทึก คัดลอก หัวใจ ดูในโปรแกรมข้างนอก", ["ตั้งจุดเริ่มตรงนี้", "ตั้งจุดจบตรงนี้", "แตกเฟรมช่วงนี้", "แตกเฟรมทั้งฉากนี้", "บันทึกเฟรมนี้", "คัดลอกภาพ", "ดูในโปรแกรมข้างนอก"].every((x) => menu.some((m) => m.includes(x))), menu.join("|"));
   check("BUGS ข้อ 134 ข้อ ② เมนูทับภาพแล้วขึ้นภาพนิ่งของ mpv แทน", !!(await p.$("[data-wbox] img[data-mpvstill='1']")));
   await shot(p, "03-ดูหนัง-คลิกขวา");
   check("ไฟล์ที่ไม่อยู่บนชั้นวาง ข้อกดหัวใจจางพร้อมเหตุผล", await p.evaluate(() => [...document.querySelectorAll("[data-watchmenu] *")].some((x) => /หัวใจ/.test(x.textContent) && (x.getAttribute("aria-disabled") === "true" || x.title?.includes("ชั้นวาง")))));

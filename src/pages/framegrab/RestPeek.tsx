@@ -13,20 +13,14 @@ import RestSides, { COS, LAP, SIDE, TUCK } from "./RestSides";
 import CtxMenu from "../../components/CtxMenu";
 import { useToast } from "../../components/Toasts";
 import { useLibrary } from "../../lib/library";
-import { IbSave, IcCopy, IcExpand, IcFolder, IcLike, LIKE_PINK, IcPoster } from "../../components/icons";
 import { api, grabApi, nextGrabJob, FRAME_IMG_DEFAULT, type FrameImg } from "../../lib/api";
 import { useSettings } from "../../lib/settings";
-import { colorOf, hdrKey } from "../../lib/hdrAsk";
+import { colorOf } from "../../lib/hdrAsk";
 
-/** ชนิดไฟล์ที่เลือกได้ในเมนูบันทึก เรียงแบบดรอปดาวน์ข้างปุ่มบันทึกของหน้าเฟรม (SaveFormat.tsx) */
-const FORMATS: { value: FrameImg["format"]; label: string; note: string }[] = [
-  { value: "png", label: "PNG", note: "ไม่เสียคุณภาพ" }, { value: "jpg", label: "JPG", note: "ไฟล์เล็ก" }, { value: "webp", label: "WebP", note: "ไม่เสียคุณภาพ" },
-  { value: "heic", label: "HEIC", note: "เก็บ HDR ได้" }, { value: "tiff", label: "TIFF", note: "ไม่เสียคุณภาพ" },
-];
+import { saveMenuItems, useFrameSave } from "../../components/saveMenu";
+import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../components/menuItems";
 import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "./grabActions";
 
-/** ห้าระดับคุณภาพของ JPG ในเมนูบันทึก (BUGS ข้อ 179.11) */
-const JPG_Q: [number, string][] = [[100, "ใกล้ต้นฉบับที่สุด"], [95, "ละเอียดมาก"], [90, "ละเอียด ไฟล์กลาง"], [80, "ไฟล์เล็ก"], [70, "ไฟล์เล็กที่สุด"]];
 const PEEK_H = 108;
 /** ภาพค้างสูงตามที่ว่าง ไม่ต่ำกว่าภาพตอนชี้ ไม่เกิน 720 จุด (ขอภาพจากหนังตามความสูงนี้ ภาพไม่แตก BUGS ข้อ 179) */
 const REST_MAX = 720;
@@ -65,7 +59,8 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
   };
   const toast = useToast();
   const { movies } = useLibrary();
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
+  const fsave = useFrameSave();
   /** หนัง HDR หรือ 10 บิต อ่านจากข้อมูลสีของหนังที่จำไว้ (lib/hdrAsk.ts) */
   const [rich, setRich] = useState(false);
   useEffect(() => { let live = true; void colorOf(p.movie).then((c) => { if (live) setRich(!!(c?.hdr || c?.deep)); }); return () => { live = false; }; }, [p.movie]);
@@ -162,27 +157,12 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
   /** กดหัวใจภาพนี้ ตัวเดียวกับหน้าเฟรม จดในคลังของเรื่อง (BUGS ข้อ 188 "เพิ่มการใส่หัวใจให้รูปที่หน้านี้ด้วย") */
   const liked = (n: number) => !!rec?.likes?.some((l) => l.n === n);
   const size = `${p.table.w} × ${p.table.h}`;
-  // บันทึกเป็นชนิดที่เลือก จำชนิดไฟล์กับคุณภาพเป็นค่าตั้งก่อน ตัวบันทึกฝั่งโปรแกรมอ่านคุณภาพจากค่าตั้ง
-  // เลือกจากเมนูแล้วเปลี่ยนคำตอบ HDR ที่จำไว้ของเรื่องนี้ด้วย HEIC เก็บสีเต็ม ชนิดอื่นแปลงเป็น 8 บิต ป้ายนามสกุลกับปุ่มบันทึกอื่นตามที่เลือก (BUGS ข้อ 179.15)
+  // บันทึกเป็นชนิดที่เลือก ข้อบันทึกภาพกับตัวเตรียมค่าตั้งเป็นตัวกลางของทั้งโปรแกรม components/saveMenu.tsx (BUGS ข้อ 203.49) เดิมเขียนในไฟล์นี้ (BUGS ข้อ 179.11 179.14 179.15 179.17 179.20)
   const mn = menu?.n ?? p.n;
   const saveAs = (format: FrameImg["format"], q?: number) => {
-    const key = hdrKey(p.movie, gm.id), pick: "heic" | "sdr" = format === "heic" ? "heic" : "sdr";
-    const want = { ...fi, format, ...(q ? { quality: q } : {}), hdrPick: { ...(fi.hdrPick ?? {}), [key]: pick } };
-    const ready = want.format !== fi.format || want.quality !== fi.quality || fi.hdrPick?.[key] !== pick ? update({ frameImg: want }) : Promise.resolve(true);
-    void ready.then(() => saveFrames(gm, [itemOf(p.table, mn)], toast, undefined, format)).then((o) => { const x = o.find((y) => y.path); if (x?.path) lastSaved.current = x.path; });
+    void fsave.prepare(p.movie, gm.id, format, q).then(() => saveFrames(gm, [itemOf(p.table, mn)], toast, undefined, format)).then((o) => { const x = o.find((y) => y.path); if (x?.path) lastSaved.current = x.path; });
   };
-  // ชนิดไฟล์ในเมนูย่อย JPG ข้อเดียวมีลูกศร ชี้แล้วกางห้าระดับการบีบอัดอีกชั้น (BUGS ข้อ 179.11 179.14 "เราหมายถึงให้มี > เลื่อกการบีบอัด")
-  const fmtItems = (list: typeof FORMATS) => list.map((f) => f.value === "jpg"
-    ? { id: "save:jpg", label: "บันทึกเป็น JPG", hint: f.note, sub: JPG_Q.map(([q, note]) => ({ id: `save:jpg:${q}`, label: `คุณภาพ ${q}%`, hint: note, on: fi.format === "jpg" && fi.quality === q, run: () => saveAs("jpg", q) })) }
-    : { id: `save:${f.value}`, label: `บันทึกเป็น ${f.label}`, hint: f.note, on: fi.format === f.value, run: () => saveAs(f.value) });
-  // หนัง HDR หรือ 10 บิตมีสองข้อ บันทึกเป็น HEIC เก็บสีเต็มกดทีเดียว กับบันทึกเป็นชนิดอื่นที่แปลงเป็น 8 บิต (BUGS ข้อ 179.17 พี่กันเสนอ "อันนึงขึ้น HEIC เเละอีกอันเป็นตัวเลือกอื่นๆ" แล้วเลือกสองข้อในเมนูคลิกขวา)
-  // ชื่อข้อ บันทึกภาพ 10 บิต กับ บันทึกภาพ ไม่ซ้ำคำกับป้าย HEIC และไม่ยาวจนตัวอักษรวิ่ง (BUGS ข้อ 179.20)
-  // หนังธรรมดาข้อเดียว ป้ายบอกชนิดที่ตั้งไว้ ชี้แล้วกางทุกชนิด
-  const other = fi.format === "heic" ? "png" : fi.format;
-  const saveItems = rich
-    ? [{ id: "saveHeic", label: "บันทึกภาพ 10 บิต", tag: "HEIC", hint: size, icon: <IbSave size={15} />, run: () => saveAs("heic") },
-      { id: "save", label: "บันทึกภาพ", tag: other.toUpperCase(), hint: size, icon: <IbSave size={15} />, sub: fmtItems(FORMATS.filter((f) => f.value !== "heic")) }]
-    : [{ id: "save", label: "บันทึกภาพ", tag: fi.format.toUpperCase(), hint: size, icon: <IbSave size={15} />, sub: fmtItems(FORMATS) }];
+  const saveItems = saveMenuItems({ fi, rich, hint: size, onSave: saveAs });
   return (
     <>
       <div ref={restRef} className="wtl-peek rest" onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (shown) setMenu({ x: e.clientX, y: e.clientY, n: p.n }); }} style={{ left: x, visibility: p.hidden ? "hidden" : undefined, ["--lab-gap" as string]: `${Math.max(0, Math.round((bh - restH) / 2))}px` }} aria-hidden={p.hidden || undefined} role="button" tabIndex={0} aria-label="ดูภาพขนาดเต็มของจุดเริ่มของช่วงที่เลือก"
@@ -195,12 +175,13 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
       {p.onStep && <RestSides movie={p.movie} table={p.table} n={p.n} count={count} mainW={Math.round(restH * ar)} mainH={restH} mainImg={img ?? null} imgH={reqH} sideH={sideH} aspect={ar} hidden={p.hidden} onStep={p.onStep} />}
       {menu && <CtxMenu menu="rangePeek" title={`ภาพที่ ${clock(p.fr.timeAt(mn))}`} x={menu.x} y={menu.y} onClose={() => setMenu(null)} attrs={{ "data-rangepeekmenu": "1", ...(menu.view ? { "data-onviewer": "1" } : {}) }} groups={[
         // ในตัวดูรูปเต็มจอไม่มีข้อดูภาพขนาดเต็ม เปิดอยู่แล้ว
-        ...(menu.view ? [] : [[{ id: "open", label: "ดูภาพขนาดเต็ม", hint: `${p.table.w} × ${p.table.h}`, icon: <IcExpand size={15} />, why: img ? null : "ภาพยังโหลดไม่เสร็จ", run: open }]]),
-        [...saveItems,          { id: "copy", label: "คัดลอกภาพ", hint: `${p.table.w} × ${p.table.h}`, icon: <IcCopy size={15} />, run: () => { void copyFrame(gm, itemOf(p.table, mn), toast); } }],
-        [{ id: "like", label: liked(mn) ? "เลิกหัวใจ" : "กดหัวใจ", icon: <IcLike size={15} fill={liked(mn)} stroke={liked(mn) ? LIKE_PINK : undefined} />, why: likeWhy(gm.id), run: () => { void setLike(gm.id, [{ n: mn, ms: p.table.times[mn] ?? 0 }], !liked(mn), toast); } }],
-        ...(p.onCover ? [[{ id: "cover", label: "ส่งไปเป็นปก", hint: size, icon: <IcPoster size={15} />, why: coverBusy ? "กำลังเตรียมภาพเต็ม" : null, run: () => toCover(mn) }]] : []),
+        ...(menu.view ? [] : [[openItem({ hint: `${p.table.w} × ${p.table.h}`, why: img ? null : "ภาพยังโหลดไม่เสร็จ", run: open })]]),
+        // คัดลอก หัวใจ ส่งไปเป็นปก เปิดโฟลเดอร์ ตัวกลาง components/menuItems.tsx (BUGS ข้อ 203.53)
+        [...saveItems, copyItem({ hint: `${p.table.w} × ${p.table.h}`, run: () => { void copyFrame(gm, itemOf(p.table, mn), toast); } })],
+        [likeItem({ liked: liked(mn), why: likeWhy(gm.id), run: () => { void setLike(gm.id, [{ n: mn, ms: p.table.times[mn] ?? 0 }], !liked(mn), toast); } })],
+        ...(p.onCover ? [[coverItem({ hint: size, why: coverBusy ? "กำลังเตรียมภาพเต็ม" : null, run: () => toCover(mn) })]] : []),
         // เปิดโฟลเดอร์ที่เก็บภาพ บันทึกไปแล้วเลือกไฟล์นั้นให้ (BUGS ข้อ 182)
-        [{ id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ", icon: <IcFolder size={15} />, run: () => { void (lastSaved.current ? api.revealMovie(lastSaved.current) : grabApi.dir(p.movie).then((d) => api.revealMovie(d))).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) })); } }],
+        [revealItem({ run: () => { void (lastSaved.current ? api.revealMovie(lastSaved.current) : grabApi.dir(p.movie).then((d) => api.revealMovie(d))).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) })); } })],
       ]} />}
       {big && <ImageViewer src={big.src} thumb={big.thumb} originRect={big.rect} onClose={() => setBig(null)}
         info={{ name: `${name} ${clock(p.fr.timeAt(big.n))} เฟรม ${big.n.toLocaleString("en-US")}`, origDimText: `${p.table.w} × ${p.table.h}` }}

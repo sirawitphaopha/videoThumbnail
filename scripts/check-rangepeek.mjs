@@ -49,12 +49,14 @@ for (const [name, fx] of [["ปลายซ้ายสุด", 0.002], ["กล
   await sleep(250);
   const wait = await p.$eval("[data-rangedlg] [data-wtlpeek]", (e) => { const w = e.querySelector("[data-wtlwait]"); return w ? { spinner: !!w.querySelector(".spinner"), w: Math.round(w.getBoundingClientRect().width), h: Math.round(w.getBoundingClientRect().height) } : null; }).catch(() => null);
   if (name === "ปลายซ้ายสุด") {
-    check("③ ระหว่างรอภาพ ขึ้นกล่องขนาดเท่าภาพพร้อมตัวหมุน", !!wait?.spinner && wait.h === 108 && wait.w >= 150, JSON.stringify(wait));
+    var wait0 = wait;
     if (SHOTS) await p.screenshot({ path: `${OUT}/2-รอภาพ.png`, clip: { x: help.l - 20, y: help.t - 12, width: help.w + 40, height: bar.b - help.t + 120 } });
   }
   await sleep(3400);
   const pk = await box("[data-rangedlg] [data-wtlpeek]");
   const img = await p.$eval("[data-rangedlg] [data-wtlpeek] img", (e) => e.complete && e.naturalWidth > 0).catch(() => false);
+  // ③ กล่องรอต้องเท่าภาพที่ขึ้นจริง ภาพในหน้าเลือกช่วงสูงเท่าภาพค้าง (--peek-h ข้อ 179.4) ไม่ใช่ 108 ตายตัว · ข้อ 201.2.2 กล่องเคยกว้าง 192 สูง 198
+  if (name === "ปลายซ้ายสุด") { const ib = await p.$eval("[data-rangedlg] [data-wtlpeek] img", (e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; }).catch(() => null); check("③ ระหว่างรอภาพ ขึ้นกล่องขนาดเท่าภาพพร้อมตัวหมุน", !!wait0?.spinner && !!ib && Math.abs(wait0.w - ib.w) <= 2 && Math.abs(wait0.h - ib.h) <= 2, JSON.stringify({ wait: wait0, img: ib })); }
   check(`② ชี้${name} ภาพขึ้นครบ อยู่ในกรอบเนื้อหาของหน้าต่างทั้งภาพ ไม่โดนตัด`, img && !!pk && pk.l >= body.l - 0.5 && pk.r <= body.r + 0.5 && pk.t >= body.t - 0.5 && pk.b <= body.b + 0.5, JSON.stringify({ pk, body }));
   check(`① ชี้${name} ภาพไม่ทับข้อความวิธีใช้ และไม่ทับเส้นเวลา`, !!pk && pk.t >= help.b - 0.5 && pk.b <= bar.t, JSON.stringify({ peekTop: pk?.t, peekBottom: pk?.b, helpBottom: help.b, barTop: bar.t }));
   if (SHOTS) await p.screenshot({ path: `${OUT}/3-ชี้${name}.png`, clip: { x: help.l - 20, y: help.t - 12, width: help.w + 40, height: bar.b - help.t + 120 } });

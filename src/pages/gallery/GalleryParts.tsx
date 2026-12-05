@@ -1,10 +1,13 @@
 /* ส่วนของหน้าคลังภาพ ช่องภาพ ตารางภาพ หัวหน้า รายชื่อเรื่องด้านซ้าย โครงจาง (BUGS ข้อ 202.2 · มอคอัป docs/mockups/gallery-pick.html)
    ช่องภาพใช้คลาสเดียวกับแท็บเฟรมที่ชอบของหน้าเฟรม (.gcell .gimg .gcap .gmark) ภาพมุมเหลี่ยม */
+import { useEffect, useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import SearchBox from "../../components/SearchBox";
+import { usePageActive } from "../../lib/pageActive";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { Seg } from "../../components/ui";
-import { IbTick, IcFrames, IcGallery, IcLike } from "../../components/icons";
+import { IbRows, IbSave, IbSwap, IbTable, IcClock, IcFrames, IcGallery, IcLike, LIKE_PINK } from "../../components/icons";
 import { thumbUrl, type Movie } from "../../lib/api";
 import { clock } from "../framegrab/grabCalc";
 import { useThumb } from "./galleryThumbs";
@@ -24,13 +27,18 @@ export function GalCell({ it, withName, ev }: { it: GalItem; withName: boolean; 
       <span ref={th.ref} className="gimg galimg" style={{ aspectRatio: "16 / 9" }}>
         {th.src ? <img src={th.src} alt="" draggable={false} /> : th.failed ? <span className="galfail small" data-gal-fail>ดึงภาพไม่ได้</span> : <span className="gwait" />}
       </span>
+      {/* ป้ายหัวใจกับบันทึกแล้วอยู่ใต้ภาพ ไม่ลอยทับภาพ (BUGS ข้อ 203.19 "เอาหัวใจเเละปุ่มเขียวออก มันบัง ไปหาที่ใส่ ใต้รูปภาพก็ได้") */}
       <span className="gcap">
+        {/* ช่องคงที่ทุกภาพ หัวใจ | บันทึก | เวลาหรือชื่อเรื่อง | เลขเฟรมชิดขวา ช่องที่ไม่มีเว้นว่าง ของทุกภาพตรงแนวกัน (BUGS ข้อ 203.37)
+            บันทึกแล้วใช้ไอคอนบันทึกสีเขียว ไฟล์หายสีส้ม (ข้อ 203.34 "เอาเป็น icon ที่สื่อถึงการบันทึก เเละให้มันสีเขียว") */}
+        <span className="galmk">{it.liked ? <span title="กดหัวใจไว้" data-gal-liked><IcLike size={13} fill stroke={LIKE_PINK} /></span>
+          : <span className="galmk-off" title="ยังไม่ได้กดหัวใจ" data-gal-noliked><IcLike size={13} /></span>}</span>
+        <span className="galmk">{it.saved && (it.saved.exists ? <span className="saved" title={`บันทึกแล้ว ${it.saved.path}`} data-gal-saved><IbSave size={13} stroke="seagreen" /></span>
+          : <span className="lost" title={`ไฟล์ที่บันทึกไว้หายไปแล้ว ${it.saved.path}`} aria-label="ไฟล์หาย" data-gal-lost><IbSave size={13} stroke="#c4610a" /></span>)}
+          {!it.saved && <span className="galmk-off" title="ยังไม่ได้บันทึกเป็นไฟล์" data-gal-nosaved><IbSave size={13} /></span>}</span>
         {withName ? <><b className="galname">{shortName(it.m.name)}</b><span>{it.ms >= 0 ? clock(it.ms, false) : `เฟรม ${n2(it.n)}`}</span></>
-          : <><b>{it.ms >= 0 ? clock(it.ms) : `เฟรม ${n2(it.n)}`}</b><span>{it.ms >= 0 ? `เฟรม ${n2(it.n)}` : ""}</span></>}
+          : <><b>{it.ms >= 0 ? clock(it.ms) : ""}</b><span>{`เฟรม ${n2(it.n)}`}</span></>}
       </span>
-      {it.liked && <span className="gmark like" title="กดหัวใจไว้" data-gal-liked><IcLike size={13} fill stroke="#fff" /></span>}
-      {it.saved && (it.saved.exists ? <span className="gmark saved" title={`บันทึกแล้ว ${it.saved.path}`} data-gal-saved><IbTick size={12} stroke="#fff" /></span>
-        : <span className="gmark lost" title={`ไฟล์ที่บันทึกไว้หายไปแล้ว ${it.saved.path}`} data-gal-lost>ไฟล์หาย</span>)}
     </button>
   );
 }
@@ -58,23 +66,53 @@ export function GalSection({ g, withName, ev, onGrabPage }: { g: GalGroup; withN
   );
 }
 
-const LAYOUTS: { value: GalLayout; label: string }[] = [{ value: "side", label: "รายชื่อเรื่อง" }, { value: "stack", label: "แยกตามเรื่อง" }, { value: "date", label: "ตามวันที่เก็บ" }];
-const FILTERS: { value: GalFilter; label: string }[] = [{ value: "all", label: "ทั้งหมด" }, { value: "like", label: "หัวใจ" }, { value: "saved", label: "บันทึกแล้ว" }];
-const SORTS: { value: GalSort; label: string }[] = [{ value: "new", label: "ล่าสุดก่อน" }, { value: "old", label: "เก่าสุดก่อน" }, { value: "time", label: "ตามเวลาในหนัง" }];
+// ไอคอนหน้าปุ่มทุกปุ่มของหัวหน้า (BUGS ข้อ 203.33 "ใส่ icon เท่าที่ได้") ข้อความคงเดิม
+const LAYOUTS: { value: GalLayout; label: React.ReactNode }[] = [{ value: "side", label: <><IbRows size={14} />รายชื่อเรื่อง</> }, { value: "stack", label: <><IbTable size={14} />แยกตามเรื่อง</> }, { value: "date", label: <><IcClock size={14} />ตามวันที่เก็บ</> }];
+const FILTERS: { value: GalFilter; label: React.ReactNode }[] = [{ value: "all", label: <><IcGallery size={14} />ทั้งหมด</> }, { value: "like", label: <><IcLike size={14} />หัวใจ</> }, { value: "saved", label: <><IbSave size={14} />บันทึกแล้ว</> }];
+// ขึ้นต้นด้วยคำว่า เรียง แบบปุ่มเรียงของชั้นวาง (BUGS ข้อ 203.28 "เขียนตั้งต้นว่า เรียง")
+const SORTS: { value: GalSort; label: string }[] = [{ value: "new", label: "เรียงล่าสุดก่อน" }, { value: "old", label: "เรียงเก่าสุดก่อน" }, { value: "time", label: "เรียงตามเวลาในหนัง" }];
 
 export function GalHead(p: { title: string; sub: string; layout: GalLayout; onLayout: (v: GalLayout) => void; filter: GalFilter; onFilter: (v: GalFilter) => void;
   q: string; onQ: (v: string) => void; swapLabel: string; sort: GalSort; onSort: (v: GalSort) => void; sortWhy: string | undefined }) {
+  // ชื่อหน้ากับช่องค้นหาขึ้นแถบชื่อโปรแกรมตอนหน้าคลังภาพเปิดอยู่ แบบหน้าชั้นวางกับหน้าเฟรม (BUGS ข้อ 203.21 "ย้ายเฉพาะค้นหา เเละชื่อไฟล์ไปที่บาร์")
+  const active = usePageActive();
+  const [ttl, setTtl] = useState<HTMLElement | null>(null);
+  useEffect(() => { setTtl(document.querySelector<HTMLElement>("[data-ttl-slot]")); }, []);
+  // ขอบซ้ายช่องค้นหาตรงขอบซ้ายกลุ่มตัวเรียงแถวล่าง ยาวถึงขวาสุด อยู่ในแนวปุ่ม วัดของจริงแบบชั้นวาง useTtlAlign (BUGS ข้อ 203.25 "เรียงให้ตรงงกัน" · 203.41 "เราบอกว่าอยู่เเนวปุ่ม นี่เกินมาทำไม")
+  useLayoutEffect(() => {
+    if (!active || !ttl) return;
+    const fit = () => {
+      const bar = ttl.querySelector<HTMLElement>("[data-gal-bar]"), sort = document.querySelector<HTMLElement>("[data-gal-head] [data-gal-sortgrp]");
+      const search = bar?.querySelector<HTMLElement>(".search");
+      if (!bar || !sort || !search) return;
+      // ปลายขวาตรงขอบไฮไลต์ของปุ่มแถวล่างที่อยู่ขวาสุดแต่ไม่เลยขอบแถบ (BUGS ข้อ 203.43 "ปลายปุ่มค้นหา ยังไม่ตรงเเนวกับกรอบไฮไลต์เลย")
+      // วัดขอบจากช่องบนแถบชื่อ (คงที่) ไม่ใช่ตัวแถบที่ยื่นตามค่าที่ตั้ง ไม่งั้นวัดวนกันเองแล้วค้างที่ไม่ยื่น (BUGS ข้อ 203.43)
+      const barR = ttl.getBoundingClientRect().right;
+      const ends = [...document.querySelectorAll<HTMLElement>("[data-gal-head] .seg button")].map((b) => b.getBoundingClientRect().right).filter((r) => r <= barR + 10); // ยื่นเลยขอบแถบได้ 10 จุด ไฮไลต์ปุ่มแยกตามเรื่องจบ 1139 แถบจบ 1134
+      const end = ends.length ? Math.max(...ends) : barR - 8;
+      bar.style.setProperty("--gal-pr", `${Math.round(barR - end)}px`);
+      const w = Math.round(end - sort.getBoundingClientRect().left);
+      if (w > 120) bar.style.setProperty("--gal-sw", `${w}px`);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    const head = document.querySelector("[data-gal-head]"); if (head) ro.observe(head);
+    ro.observe(ttl);
+    return () => ro.disconnect();
+  }, [active, ttl]);
   return (
     <div className="galhead" data-gal-head>
+      {/* โครงเดียวกับแถบบนของชั้นวาง (topbar shelf-ttl) ช่องค้นหาพื้นชมพูตรงแนวเดียวกัน (BUGS ข้อ 203.22 "ทำให้เหมือนกัน") */}
+      {active && ttl && createPortal(<div className="topbar shelf-ttl galbar" data-gal-bar>
+        <div className="tbleft"><span className="path galttl"><IcGallery size={16} /><span className="galttl-t" data-gal-title>{p.title}</span>{p.sub ? <span className="small" data-gal-sub>{p.sub}</span> : <span className="skel" style={{ width: 120, height: 12, alignSelf: "center" }} data-gal-subskel />}</span></div>
+        <SearchBox value={p.q} onChange={p.onQ} placeholder="ค้นชื่อเรื่อง" label="ค้นชื่อเรื่อง" swapLabel={p.swapLabel} width="100%" />
+      </div>, ttl)}
       <div className="galrow">
-        <div className="galttl"><span className="galttl-t" data-gal-title>{p.title}</span>{p.sub ? <span className="small" data-gal-sub>{p.sub}</span> : <span className="skel" style={{ width: 120, height: 12, alignSelf: "center" }} data-gal-subskel />}</div>
-        <Seg label="แบบหน้า" options={LAYOUTS} value={p.layout} onChange={p.onLayout} />
-      </div>
-      <div className="galrow">
+        {/* แถวเตี้ยเหลือตัวกรอง ตัวเรียง ปุ่มแบบหน้า (BUGS ข้อ 203.18 203.20) */}
         <Seg label="กรองภาพ" options={FILTERS} value={p.filter} onChange={p.onFilter} />
-        <SearchBox value={p.q} onChange={p.onQ} placeholder="ค้นชื่อเรื่อง" label="ค้นชื่อเรื่อง" swapLabel={p.swapLabel} width={220} />
         <span style={{ flex: 1 }} />
-        <Dropdown label="เรียงภาพ" options={SORTS} value={p.sortWhy ? "time" : p.sort} onChange={p.onSort} disabled={p.sortWhy} />
+        <div className="gdiv" data-gal-sortgrp><Dropdown label="เรียงภาพ" icon={<IbSwap size={14} />} options={SORTS} value={p.sortWhy ? "time" : p.sort} onChange={p.onSort} disabled={p.sortWhy} /></div>
+        <Seg label="แบบหน้า" options={LAYOUTS} value={p.layout} onChange={p.onLayout} />
       </div>
     </div>
   );

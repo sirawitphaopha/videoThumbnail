@@ -59,12 +59,15 @@ const ms = (n) => Math.round(n * 1000 / FPS);
 const likesA = [120, 480, 960], likesB = [240, 720];
 await p.evaluate(async ({ A, B, likesA, likesB }) => {
   const inv = window.__TAURI_INTERNALS__.invoke;
+  // ข้อมูลตั้งต้นจำลองของที่เก็บก่อนโปรแกรมจดวันที่ (ไม่มี at) · ข้อ 202.5 ปิดธงแล้วกดหัวใจจริงทีหลัง
+  window.__noAt = true;
   for (const n of likesA) await inv("set_frame_like", { id: A.id, n, ms: Math.round(n * 1000 / 24), on: true });
   for (const n of likesB) await inv("set_frame_like", { id: B.id, n, ms: Math.round(n * 1000 / 24), on: true });
   // เรื่อง A บันทึกเฟรม 120 (มีหัวใจ) กับเฟรม 1500 (บันทึกโดยไม่ได้กดหัวใจ รู้แค่เลขเฟรม) · เฟรม 960 เคยบันทึกแต่ไฟล์หายไปแล้ว
   const it = (n) => ({ n, ms: Math.round(n * 1000 / 24), ss: n / 24, tSub: Math.round(n * 1000 / 24), cache: null });
   await inv("grab_save", { req: { movie: A.path, id: A.id, items: [it(120), it(1500)], dest: "save", ow: 1280, oh: 720, format: "png", hdr: false }, doc: null, bg: null });
   window.__savedExtra = { [A.path]: [{ n: 960, path: "D:/หาย/960.png", tag: "", exists: false, recorded: true }] };
+  window.__noAt = false;
 }, { A, B, likesA, likesB });
 await sleep(400);
 const lib2 = await p.evaluate(() => window.__TAURI_INTERNALS__.invoke("get_library"));
@@ -124,13 +127,13 @@ await segClick("กรองภาพ", "ทั้งหมด"); await sleep(20
 
 // ---------- ช่องค้น ----------
 const nameB = B.name.replace(/\s*\(\d{4}\)$/, "");
-await p.fill("[data-gal-head] .search input", nameB.split(/\s+/)[0]); await sleep(300);
+await p.fill("[data-gal-bar] .search input", nameB.split(/\s+/)[0]); await sleep(300);
 cs = await cells();
 check(`ค้นชื่อเรื่อง ${nameB.split(/\s+/)[0]} เหลือภาพของเรื่อง B`, cs.length === 2 && cs.every((k) => k.startsWith(B.path + "|")), `${cs.length} ภาพ`);
-await p.fill("[data-gal-head] .search input", "ไม่มีเรื่องนี้แน่นอน"); await sleep(300);
+await p.fill("[data-gal-bar] .search input", "ไม่มีเรื่องนี้แน่นอน"); await sleep(300);
 const noHit = await txt("[data-gal-empty]");
 check("ค้นไม่เจอ บอกว่าไม่เจอเรื่องที่ชื่อมีคำนั้น ไม่ใช่คลังว่าง", /ไม่เจอเรื่องที่ชื่อมีคำว่า ไม่มีเรื่องนี้แน่นอน/.test(noHit ?? ""), noHit);
-await p.fill("[data-gal-head] .search input", ""); await sleep(200);
+await p.fill("[data-gal-bar] .search input", ""); await sleep(200);
 
 // ---------- เรียงภาพ ----------
 const ddOff = await p.$eval('[data-gal-head] [aria-label="เรียงภาพ"], [data-gal-head] .dd', (e) => ({ dis: e.getAttribute("aria-disabled") ?? e.closest("[aria-disabled]")?.getAttribute("aria-disabled"), title: e.getAttribute("title") ?? e.closest("[title]")?.getAttribute("title"), t: e.textContent.trim() })).catch(() => null);
@@ -153,17 +156,20 @@ const dgrp = await p.$$eval("[data-gal-group]", (xs) => xs.map((x) => ({ k: x.ge
 check("แบบตามวันที่เก็บ ภาพที่ยังไม่มีวันที่รวมกลุ่มเดียว มีปุ่ม ⓘ อธิบาย", dgrp.length === 1 && dgrp[0].k === "ภาพที่เก็บก่อนโปรแกรมจดวันที่" && dgrp[0].info && dgrp[0].n === 6, JSON.stringify(dgrp.map((g) => [g.k, g.n])));
 check("ใต้ภาพในแบบตามวันที่บอกชื่อเรื่อง ตัดปีท้ายชื่อ", dgrp[0]?.names.length === 6 && dgrp[0].names.every((s) => s && !/[(]\d{4}[)]$/.test(s)), dgrp[0]?.names.slice(0, 2).join(" | "));
 await shot("3-แบบตามวันที่เก็บ");
-// ภาพที่ฝั่งโปรแกรมส่งวันที่มา แบ่งกลุ่มวันนี้กับเมื่อวาน และปุ่มเรียงกดได้ (รอ Rust จดวันที่ BUGS ข้อ 202.5)
-await p.evaluate(({ A }) => { const now = Date.now(); window.__savedExtra = { [A.path]: [{ n: 960, path: "D:/หาย/960.png", tag: "", exists: false, recorded: true, at: now - 86_400_000 }] }; }, { A });
+// BUGS ข้อ 202.5 กดหัวใจตอนนี้ โปรแกรมจดเวลา ภาพขึ้นกลุ่มวันนี้ · ภาพที่บันทึกเมื่อวาน (วันที่จาก grab_saved) อยู่กลุ่มเมื่อวาน · ปุ่มเรียงกดได้
+await p.evaluate(async ({ A, B }) => { const now = Date.now(); window.__savedExtra = { [A.path]: [{ n: 960, path: "D:/หาย/960.png", tag: "", exists: false, recorded: true, at: now - 86_400_000 }] }; await window.__TAURI_INTERNALS__.invoke("set_frame_like", { id: B.id, n: 1200, ms: 50000, on: true }); }, { A, B });
+const likeAt = await p.evaluate(async ({ B }) => (await window.__TAURI_INTERNALS__.invoke("get_library")).movies.find((m) => m.id === B.id)?.likes?.find((l) => l.n === 1200)?.at ?? null, { B });
+check("202.5 กดหัวใจแล้วจดเวลาที่กด (ใกล้ตอนนี้)", typeof likeAt === "number" && Math.abs(Date.now() - likeAt) < 60_000, String(likeAt));
 // ล้างรายการที่หน้าจำไว้ แล้วสลับตัวกรองให้หน้าอ่านรายการใหม่
 await p.evaluate(() => window.__galForget());
 await segClick("กรองภาพ", "หัวใจ"); await sleep(100); await segClick("กรองภาพ", "ทั้งหมด");
 await until(() => p.$('[data-gal-group="เมื่อวาน"]'), 5000);
+await until(() => p.$('[data-gal-group="วันนี้"]'), 5000);
 const dg2 = await p.$$eval("[data-gal-group]", (xs) => xs.map((x) => [x.getAttribute("data-gal-group"), x.querySelectorAll("[data-gal-cell]").length]));
-check("ภาพที่มีวันที่เก็บ แบ่งกลุ่มตามวัน กลุ่มเมื่อวานอยู่ก่อนกลุ่มที่ไม่มีวันที่", dg2.length === 2 && dg2[0][0] === "เมื่อวาน" && dg2[0][1] === 1 && dg2[1][0] === "ภาพที่เก็บก่อนโปรแกรมจดวันที่" && dg2[1][1] === 5, JSON.stringify(dg2));
+check("ภาพที่มีวันที่เก็บ แบ่งกลุ่มตามวัน วันนี้ เมื่อวาน แล้วกลุ่มที่ไม่มีวันที่", dg2.length === 3 && dg2[0][0] === "วันนี้" && dg2[0][1] === 1 && dg2[1][0] === "เมื่อวาน" && dg2[1][1] === 1 && dg2[2][0] === "ภาพที่เก็บก่อนโปรแกรมจดวันที่" && dg2[2][1] === 5, JSON.stringify(dg2));
 const ddOn = await p.$eval("[data-gal-head] .dd", (e) => ({ dis: e.getAttribute("aria-disabled"), t: e.textContent.trim() })).catch(() => null);
 check("มีภาพที่จดวันที่แล้ว ปุ่มเรียงกดได้ ค่าตั้งต้นล่าสุดก่อน", !!ddOn && ddOn.dis !== "true" && /ล่าสุดก่อน/.test(ddOn.t), JSON.stringify(ddOn));
-await p.evaluate(({ A }) => { window.__savedExtra = { [A.path]: [{ n: 960, path: "D:/หาย/960.png", tag: "", exists: false, recorded: true }] }; window.__galForget(); }, { A });
+await p.evaluate(async ({ A, B }) => { window.__savedExtra = { [A.path]: [{ n: 960, path: "D:/หาย/960.png", tag: "", exists: false, recorded: true }] }; await window.__TAURI_INTERNALS__.invoke("set_frame_like", { id: B.id, n: 1200, ms: 50000, on: false }); window.__galForget(); }, { A, B });
 await segClick("กรองภาพ", "หัวใจ"); await sleep(100); await segClick("กรองภาพ", "ทั้งหมด"); await sleep(600);
 
 // ---------- กลับแบบรายชื่อ เลือกเรื่อง A ไม่มีหัวกลุ่มซ้ำ ----------
@@ -193,7 +199,7 @@ check("ภาพที่บันทึกแล้วเปิดไฟล์�
 await p.keyboard.press("Escape"); await sleep(500);
 
 // ---------- คลิกขวา ----------
-const ITEMS = "[data-gal-menu] [role=menuitem], [data-gal-menu] button";
+const ITEMS = "[data-gal-menu] [role=menuitem], [data-gal-menu] button, [data-mmfly] [role=menuitem]"; // เมนูย่อยอยู่กล่องลอยแยก (203.36)
 const readMenu = () => p.$$eval(ITEMS, (xs) => xs.map((x) => ({ t: x.textContent.trim(), dis: x.getAttribute("aria-disabled") === "true" || x.disabled, why: x.getAttribute("title") })));
 const menuOf = async (n, m = A) => { await p.click(cellOf(n, m), { button: "right" }); await until(() => p.$("[data-gal-menu]"), 3000); return readMenu(); };
 const pickMenu = (label) => p.evaluate(({ l, sel }) => [...document.querySelectorAll(sel)].find((x) => x.textContent.trim().startsWith(l))?.click(), { l: label, sel: ITEMS });
@@ -204,7 +210,11 @@ const rv = mi.find((x) => x.t.startsWith("เปิดโฟลเดอร์")
 check("ภาพที่ยังไม่บันทึก เปิดโฟลเดอร์กดไม่ได้พร้อมเหตุผล", !!rv?.dis && /ยังไม่ได้บันทึก/.test(rv.why ?? ""), JSON.stringify(rv));
 await sleep(400); await shot("5-คลิกขวา");
 await clearLog();
-await pickMenu("บันทึกภาพ");
+// ข้อบันทึกภาพกางเมนูย่อยชนิดไฟล์ (203.36) กดแล้วเลือก บันทึกเป็น PNG
+await pickMenu("บันทึกภาพ"); await sleep(200);
+const subList = await readMenu();
+check("203.36 ข้อบันทึกภาพกางเมนูย่อยทุกชนิดไฟล์ PNG JPG WebP HEIC TIFF", ["PNG", "JPG", "WebP", "HEIC", "TIFF"].every((k) => subList.some((x) => x.t.startsWith(`บันทึกเป็น ${k}`))), subList.map((x) => x.t).join(" | "));
+await pickMenu("บันทึกเป็น PNG");
 const sv = await until(async () => (await log("grab_save")).find((x) => x.req?.dest === "save"), 5000);
 check("บันทึกจากคลังภาพ ส่งเฟรม 480 ไปบันทึกด้วยตัวบันทึกของหน้าเฟรม", sv?.req.items?.[0]?.n === 480 && sv.req.ow === 1280, JSON.stringify(sv?.req?.items?.[0]));
 check("บันทึกใช้ภาพเต็มที่ถอดไว้แล้ว ไม่ถอดซ้ำ", /__simgrab.480\.png$/.test(sv?.req.items?.[0]?.cache ?? ""), sv?.req.items?.[0]?.cache);
@@ -213,8 +223,28 @@ check("บันทึกเสร็จ ภาพนั้นขึ้นป้
 const toastTxt = await until(() => p.evaluate(() => document.body.innerText.includes("บันทึกเฟรมแล้ว")), 3000);
 check("บันทึกเสร็จขึ้นแถบแจ้งผลบันทึกเฟรมแล้ว", !!toastTxt);
 mi = await menuOf(480);
-const sv2 = mi.find((x) => x.t.startsWith("บันทึก"));
-check("ภาพที่บันทึกแล้ว ข้อบันทึกเป็นบันทึกแล้วและกดไม่ได้", sv2?.t === "บันทึกแล้ว" && !!sv2.dis, JSON.stringify(sv2));
+await pickMenu("บันทึกภาพ"); await sleep(200);
+const sub2 = await readMenu();
+const png2 = sub2.find((x) => x.t.startsWith("บันทึกเป็น PNG")), jpg2 = sub2.find((x) => x.t.startsWith("บันทึกเป็น JPG"));
+check("203.45 ภาพที่บันทึกเป็น PNG แล้ว ข้อ PNG กดไม่ได้พร้อมเหตุผล ชนิดอื่นยังบันทึกซ้ำได้", !!png2?.dis && /บันทึกเป็น PNG ไว้แล้ว/.test(png2.why ?? "") && !!jpg2 && !jpg2.dis, JSON.stringify({ png2, jpg2 }));
+await clearLog();
+await pickMenu("บันทึกเป็น JPG"); await sleep(200);
+await pickMenu("คุณภาพ 90%");
+const sv3 = await until(async () => (await log("grab_save")).find((x) => x.req?.dest === "save"), 5000);
+check("203.45 บันทึกซ้ำเป็น JPG คุณภาพ 90 ส่งชนิด jpg ไปตัวบันทึก", sv3?.req.format === "jpg" && sv3.req.items?.[0]?.n === 480, JSON.stringify(sv3?.req && { format: sv3.req.format, n: sv3.req.items?.[0]?.n }));
+await sleep(400);
+// เลิกหัวใจ กดหัวใจ (203.36)
+mi = await menuOf(480);
+check("203.36 ภาพที่มีหัวใจ เมนูมีข้อเลิกหัวใจ", mi.some((x) => x.t === "เลิกหัวใจ" && !x.dis), mi.map((x) => x.t).join(" | "));
+await clearLog();
+await pickMenu("เลิกหัวใจ");
+const unl = await until(async () => (await log("set_frame_like")).find((x) => x.n === 480 && x.on === false), 4000);
+check("203.36 กดเลิกหัวใจ ส่งเลิกหัวใจเฟรม 480", !!unl, JSON.stringify(unl));
+await until(() => p.evaluate((sel) => !document.querySelector(sel + " [data-gal-liked]"), cellOf(480)), 4000);
+mi = await menuOf(480);
+check("203.36 เลิกหัวใจแล้ว เมนูกลับเป็นกดหัวใจ", mi.some((x) => x.t === "กดหัวใจ"), mi.map((x) => x.t).join(" | "));
+await pickMenu("กดหัวใจ"); await until(() => p.$(cellOf(480) + " [data-gal-liked]"), 4000);
+await sleep(300); mi = await menuOf(480);
 await clearLog();
 await pickMenu("คัดลอกภาพ");
 const cp = await until(async () => (await log("grab_save")).find((x) => x.req?.dest === "copy"), 5000);
@@ -266,12 +296,99 @@ await p.evaluate(() => { window.__delay.grab_saved = 0; });
 await segClick("กรองภาพ", "ทั้งหมด"); await sleep(200);
 
 // ---------- ระยะและข้อความบนจอ ----------
-const fit = await p.evaluate(() => [...document.querySelectorAll("[data-gal-head] .galrow")].map((r) => ({ sw: r.scrollWidth, cw: r.clientWidth })));
-check("หัวหน้าทั้งสองแถวไม่ล้นที่จอ 1280 × 800 เมนูกาง", fit.length === 2 && fit.every((x) => x.sw <= x.cw), JSON.stringify(fit));
+// หัวหน้าแถวเดียวเตี้ย 30 จุด เส้นใต้แถว ชื่อหน้ากับช่องค้นหาบนแถบชื่อโปรแกรม ตรงแนวตัวเรียง (BUGS ข้อ 203.17 ถึง 203.25 203.28)
+const fit = await p.evaluate(() => [...document.querySelectorAll("[data-gal-head] .galrow")].map((r) => ({ sw: r.scrollWidth, cw: r.clientWidth, h: Math.round(r.getBoundingClientRect().height) })));
+check("203.18 203.20 หัวหน้าแถวเดียว สูง 30 จุด ไม่ล้นที่จอ 1280 × 800", fit.length === 1 && fit[0].sw <= fit[0].cw && fit[0].h === 30, JSON.stringify(fit));
+const line = await p.$eval("[data-gal-head]", (e) => getComputedStyle(e).borderBottomWidth + " " + getComputedStyle(e).borderBottomStyle);
+check("203.17 เส้นแบ่งแนวนอนใต้หัวหน้า", line === "1px solid", line);
 const dots = await p.evaluate(() => (document.querySelector("[data-gallery]")?.innerText ?? "").includes("·"));
 check("ข้อความบนหน้าคลังภาพไม่มีจุดกลาง", !dots);
-const hs = await p.evaluate(() => { const h = (s) => Math.round(document.querySelector(s)?.getBoundingClientRect().height ?? 0); return { seg: h('[data-gal-head] [aria-label="กรองภาพ"]'), search: h("[data-gal-head] .search"), dd: h("[data-gal-head] .dd") }; });
-check("ตัวกรอง ช่องค้น ปุ่มเรียง แถวเดียวกันสูงเท่ากัน", hs.seg === hs.search && hs.search === hs.dd, JSON.stringify(hs));
+const hs = await p.evaluate(() => { const h = (s) => Math.round(document.querySelector(s)?.getBoundingClientRect().height ?? 0); return { btn: h('[data-gal-head] [aria-label="กรองภาพ"] button'), dd: h("[data-gal-head] .dd"), lay: h('[data-gal-head] [aria-label="แบบหน้า"] button') }; });
+check("203.20 ปุ่มกรอง ตัวเรียง ปุ่มแบบหน้า สูง 24 จุดเท่ากัน", hs.btn === 24 && hs.dd === 24 && hs.lay === 24, JSON.stringify(hs));
+const bar = await p.evaluate(() => { const b = document.querySelector("[data-ttl-slot] [data-gal-bar]"); const s = b?.querySelector(".search"); const g = document.querySelector("[data-gal-sortgrp]"); const br = b?.getBoundingClientRect(), sr = s?.getBoundingClientRect(), gr = g?.getBoundingClientRect();
+  return b && s && g ? { shelf: b.classList.contains("shelf-ttl"), title: !!b.querySelector("[data-gal-title]"), bg: getComputedStyle(s).backgroundColor, radius: getComputedStyle(s).borderTopLeftRadius, sL: Math.round(sr.left * 10) / 10, gL: Math.round(gr.left * 10) / 10, gapR: Math.round(br.right - sr.right) } : null; });
+check("203.21 203.22 ชื่อหน้ากับช่องค้นหาอยู่บนแถบชื่อโปรแกรม ใช้โครงแถบบนของชั้นวาง", !!bar && bar.shelf && bar.title, JSON.stringify(bar));
+check("203.22 ช่องค้นหาพื้นชมพู มุมมน แบบชั้นวาง", !!bar && !["rgb(255, 255, 255)", "rgba(0, 0, 0, 0)", "transparent"].includes(bar.bg) && bar.radius !== "0px", bar && bar.bg + " " + bar.radius);
+check("203.24 ช่องค้นหาชิดขวาสุดของแถบ (ห่างขอบไม่เกิน 10 จุด)", !!bar && bar.gapR <= 10, bar && String(bar.gapR));
+check("203.25 ขอบซ้ายช่องค้นหาตรงกลุ่มตัวเรียง (ต่างไม่เกิน 1 จุด)", !!bar && Math.abs(bar.sL - bar.gL) <= 1, bar && `${bar.sL} กับ ${bar.gL}`);
+const sortT = await txt("[data-gal-head] .dd");
+check("203.28 ตัวเรียงขึ้นต้นด้วยคำว่า เรียง", /^เรียง/.test(sortT ?? ""), sortT);
+// ป้ายหัวใจ บันทึกแล้ว อยู่ใต้ภาพ ไม่ทับภาพ (203.19) · เส้นแบ่งระหว่างกลุ่ม (203.23)
+await segClick("แบบหน้า", "แยกตามเรื่อง"); await sleep(300);
+const mk2 = await p.evaluate(() => [...document.querySelectorAll("[data-gallery] [data-gal-cell]")].map((c) => { const img = c.querySelector(".gimg").getBoundingClientRect(); return { over: !!c.querySelector(".gmark"), below: [...c.querySelectorAll("[data-gal-liked], [data-gal-saved], [data-gal-lost]")].every((m) => m.getBoundingClientRect().top >= img.bottom - 0.5 && !!m.closest(".gcap")), n: c.querySelectorAll("[data-gal-liked], [data-gal-saved], [data-gal-lost]").length }; }));
+check("203.19 ป้ายหัวใจ บันทึกแล้ว ไฟล์หาย อยู่ในบรรทัดใต้ภาพ ไม่ลอยทับภาพ", mk2.length > 0 && mk2.some((x) => x.n) && mk2.every((x) => !x.over && x.below), JSON.stringify(mk2.slice(0, 4)));
+const sep = await p.evaluate(() => [...document.querySelectorAll("[data-gal-group]")].map((g) => getComputedStyle(g).borderTopWidth));
+check("203.23 เส้นแบ่งระหว่างหนังแต่ละเรื่อง กลุ่มแรกไม่มีเส้น กลุ่มถัดไปมีเส้น 1 จุด", sep.length >= 2 && sep[0] === "0px" && sep.slice(1).every((w) => w === "1px"), JSON.stringify(sep));
+
+// ไอคอนบนปุ่มหัวหน้า (203.33)
+const ic = await p.evaluate(() => ({ btn: [...document.querySelectorAll("[data-gal-head] .seg button")].map((b) => !!b.querySelector("svg")), dd: !!document.querySelector("[data-gal-head] .dd svg:first-child") }));
+check("203.33 ทุกปุ่มกรอง ปุ่มแบบหน้า และตัวเรียงมีไอคอน", ic.btn.length === 6 && ic.btn.every(Boolean) && ic.dd, JSON.stringify(ic));
+// บรรทัดใต้ภาพช่องคงที่ ไอคอนบันทึกสีเขียว (203.34 203.37)
+const capA = await p.evaluate(() => [...document.querySelectorAll("[data-gallery] [data-gal-cell]")].map((c) => { const cap = c.querySelector(".gcap"); const t = cap.children[2]?.getBoundingClientRect(), img = c.querySelector(".gimg").getBoundingClientRect(); return { cols: getComputedStyle(cap).gridTemplateColumns.split(" ").length, tX: Math.round(t.left - img.left), sv: c.querySelector("[data-gal-saved] svg")?.getAttribute("stroke") ?? null }; }));
+check("203.37 บรรทัดใต้ภาพ 4 ช่อง เวลาเริ่มแนวเดียวกันทุกภาพ", capA.length > 0 && capA.every((x) => x.cols === 4) && new Set(capA.map((x) => x.tX)).size === 1, JSON.stringify(capA.slice(0, 4)));
+check("203.34 ไอคอนบันทึกแล้วสีเขียว", capA.some((x) => x.sv) && capA.filter((x) => x.sv).every((x) => x.sv === "seagreen"), JSON.stringify(capA.map((x) => x.sv)));
+// หัวเมนูชื่อยาววิ่งวนด้วย transform เมนูไม่หด (203.35 203.42)
+await p.click(cellOf(480), { button: "right" }); await until(() => p.$("[data-gal-menu]"), 3000);
+await p.evaluate(() => { const r = document.querySelector("[data-gal-menu] .mm-run"); if (r) r.textContent = "ชื่อเรื่องยาวมากสำหรับทดสอบการวิ่งของหัวเมนู ".repeat(3); });
+await sleep(1200);
+const run1 = await p.evaluate(() => { const m = document.querySelector("[data-gal-menu]"); const h = m?.querySelector(".mm-head"), r = h?.querySelector(".mm-run"); return m && r ? { w: Math.round(m.getBoundingClientRect().width), x: new DOMMatrix(getComputedStyle(r).transform).m41, anim: getComputedStyle(r).animationName, ov: h.dataset.ov ?? "", indent: getComputedStyle(h).textIndent } : null; });
+await sleep(1500);
+const run2 = await p.evaluate(() => { const m = document.querySelector("[data-gal-menu]"); const r = m?.querySelector(".mm-run"); return m && r ? { w: Math.round(m.getBoundingClientRect().width), x: new DOMMatrix(getComputedStyle(r).transform).m41 } : null; });
+check("203.35 ชื่อยาวบนหัวเมนูวิ่งเองด้วย transform ไม่ใช้ text-indent", !!run1 && run1.anim === "mm-head-run" && !!run1.ov && run1.indent === "0px", JSON.stringify(run1));
+check("203.42 ระหว่างชื่อวิ่ง เมนูกว้างเท่าเดิม และชื่อเลื่อนต่อ ไม่หยุด", !!run1 && !!run2 && run1.w === run2.w && Math.abs(run2.x - run1.x) > 1, JSON.stringify({ run1, run2 }));
+await p.keyboard.press("Escape"); await sleep(200);
+
+// ปลายขวาช่องค้นหาตรงขอบไฮไลต์ปุ่มแถวล่าง (203.43)
+const endR = await p.evaluate(() => { const s = document.querySelector("[data-gal-bar] .search")?.getBoundingClientRect().right ?? 0; const b = [...document.querySelectorAll("[data-gal-head] .seg button")].map((x) => x.getBoundingClientRect().right); return { s: Math.round(s * 10) / 10, near: Math.min(...b.map((r) => Math.abs(r - s))) }; });
+check("203.43 ปลายขวาช่องค้นหาตรงขอบปุ่มแถวล่าง (ต่างไม่เกิน 1 จุด)", endR.near <= 1, JSON.stringify(endR));
+// กดดูภาพเต็มจอจากเมนูหลังรายการคำนวณใหม่ระหว่างเมนูเปิด (203.44 ภาพที่เมนูจำไว้เป็นชิ้นเก่า หาด้วยรหัสแทน)
+await p.click(cellOf(480), { button: "right" }); await until(() => p.$("[data-gal-menu]"), 3000);
+await p.evaluate(async ({ A }) => { const lib = await window.__TAURI_INTERNALS__.invoke("get_library"); const m = lib.movies.find((x) => x.id === A.id); window.__emit("movie-updated", structuredClone(m)); }, { A });
+await sleep(400);
+await pickMenu("ดูภาพเต็มจอ");
+const bigOk = await until(() => p.$(".ivw-btn"), 3000);
+check("203.44 รายการคำนวณใหม่ระหว่างเมนูเปิด กดดูภาพเต็มจอแล้วตัวดูรูปยังเปิด", !!bigOk);
+await p.keyboard.press("Escape"); await sleep(400);
+
+// ภาพเต็มจอคลิกขวาได้ เมนูลอยทับตัวดูรูป ไม่มีข้อดูภาพเต็มจอ (203.39)
+await p.click(cellOf(480)); await until(() => p.$(".ivw-btn"), 4000); await sleep(400);
+await p.mouse.click(640, 400, { button: "right" }); await sleep(400);
+const vm = await p.evaluate(() => { const m = document.querySelector("[data-gal-menu]"); const v = [...document.querySelectorAll("*")].find((e) => e.querySelector?.(".ivw-btn") && getComputedStyle(e).position === "fixed"); return m ? { onv: m.hasAttribute("data-onviewer"), items: [...m.querySelectorAll("[role=menuitem]")].map((x) => x.textContent.trim()), mz: +getComputedStyle(m).zIndex || 0, vz: v ? +getComputedStyle(v).zIndex || 0 : -1, top: document.elementFromPoint(m.getBoundingClientRect().left + 20, m.getBoundingClientRect().top + 40)?.closest("[data-gal-menu]") === m } : null; });
+check("203.39 คลิกขวาในภาพเต็มจอขึ้นเมนูของภาพนั้น ลอยทับตัวดูรูป", !!vm && vm.onv && vm.top, JSON.stringify(vm));
+check("203.39 เมนูในภาพเต็มจอไม่มีข้อดูภาพเต็มจอ แต่มีบันทึก คัดลอก หัวใจ", !!vm && !vm.items.some((t) => t.startsWith("ดูภาพเต็มจอ")) && vm.items.some((t) => t.startsWith("บันทึกภาพ")) && vm.items.some((t) => t.startsWith("คัดลอก")), vm && vm.items.join(" | "));
+await p.keyboard.press("Escape"); await sleep(200); await p.keyboard.press("Escape"); await sleep(300);
+
+// ช่องที่ยังไม่มี ใส่หัวใจเปล่ากับไอคอนบันทึกสีจาง (203.40)
+const slots = await p.evaluate(() => [...document.querySelectorAll("[data-gallery] [data-gal-cell]")].map((c) => { const k = c.querySelectorAll(".gcap .galmk"); return { a: k[0]?.querySelector("svg") ? (k[0].querySelector("[data-gal-liked]") ? "หัวใจ" : k[0].querySelector("[data-gal-noliked]") ? "หัวใจเปล่า" : "?") : "ว่าง", b: k[1]?.querySelector("svg") ? (k[1].querySelector("[data-gal-saved]") ? "บันทึก" : k[1].querySelector("[data-gal-lost]") ? "หาย" : k[1].querySelector("[data-gal-nosaved]") ? "ยังไม่บันทึก" : "?") : "ว่าง", op: +(getComputedStyle(c.querySelector(".galmk-off") ?? c).opacity) }; }));
+check("203.40 ทุกภาพช่องหัวใจกับช่องบันทึกไม่ว่าง ที่ยังไม่มีเป็นไอคอนจาง", slots.length > 0 && slots.every((x) => x.a !== "ว่าง" && x.b !== "ว่าง" && x.a !== "?" && x.b !== "?") && slots.some((x) => x.a === "หัวใจเปล่า" || x.b === "ยังไม่บันทึก") && slots.filter((x) => x.a === "หัวใจเปล่า" || x.b === "ยังไม่บันทึก").every((x) => x.op < 0.6), JSON.stringify(slots));
+
+// แผงข้อมูลรูปของภาพที่บันทึกแล้วมีขนาดไฟล์กับฟอร์แมต อ่านผ่าน MediaInfo (203.46)
+await p.click(cellOf(120)); await until(() => p.$(".ivw-btn"), 4000); await sleep(500);
+await p.evaluate(() => document.querySelector('.ivw-btn[title="ข้อมูลรูป"]')?.click()); await sleep(500);
+const ivInfo = await p.evaluate(() => { const t = document.body.innerText; const after = (k) => { const i = t.indexOf(k); return i < 0 ? null : t.slice(i + k.length, i + k.length + 30).trim().split("\n")[0]; }; return { size: after("ขนาดไฟล์"), fmt: after("ฟอร์แมต"), folder: after("โฟลเดอร์") }; });
+check("203.46 ภาพที่บันทึกแล้ว แผงข้อมูลรูปขึ้นขนาดไฟล์ ฟอร์แมต และโฟลเดอร์ ไม่เป็นขีด", !!ivInfo.size && ivInfo.size !== "—" && !!ivInfo.fmt && ivInfo.fmt !== "—" && !!ivInfo.folder, JSON.stringify(ivInfo));
+await p.keyboard.press("Escape"); await sleep(200); await p.keyboard.press("Escape"); await sleep(300);
+// คลิกขวา ดูรายละเอียดภาพ คล้าย MediaInfo (203.47)
+mi = await menuOf(120);
+check("203.47 เมนูมีข้อดูรายละเอียดภาพ", mi.some((x) => x.t === "ดูรายละเอียดภาพ" && !x.dis), mi.map((x) => x.t).join(" | "));
+await pickMenu("ดูรายละเอียดภาพ");
+await until(() => p.$("[data-galinfo] .mih"), 4000); await sleep(800);
+const gi = await p.evaluate(() => { const d = document.querySelector("[data-galinfo]"); return d ? { heads: [...d.querySelectorAll(".mih")].map((x) => x.textContent.trim()), keys: [...d.querySelectorAll(".mir > span:first-child")].map((x) => x.textContent.trim()) } : null; });
+check("203.47 หน้าต่างรายละเอียดมีส่วนภาพในคลัง (เรื่อง เฟรม บันทึกเป็นไฟล์ ที่อยู่ไฟล์) และ MediaInfo ของไฟล์", !!gi && gi.heads[0] === "ภาพในคลัง" && ["เรื่อง", "เฟรม", "บันทึกเป็นไฟล์", "ที่อยู่ไฟล์"].every((k) => gi.keys.includes(k)) && gi.heads.length >= 2, JSON.stringify(gi && { heads: gi.heads, keys: gi.keys.slice(0, 8) }));
+// หน้าต่างรายละเอียด หัวตรึง เส้นใต้หัวไม่เลื่อนหาย ปุ่มปิด กดข้างนอกปิด Esc ปิด (203.48 203.48.1 · web-craft 6.24)
+const st = await p.evaluate(async () => { const h = document.querySelector(".dlg:has(.galinfo-scroll) > h4"), sc = document.querySelector("[data-galinfo-scroll]"); if (!h || !sc) return null; const t0 = h.getBoundingClientRect().top, b0 = sc.getBoundingClientRect().top; sc.scrollTop = 300; await new Promise((z) => setTimeout(z, 200)); return { moved: sc.scrollTop, headDy: Math.round(h.getBoundingClientRect().top - t0), boxDy: Math.round(sc.getBoundingClientRect().top - b0), line: getComputedStyle(sc).borderTopWidth, close: !!document.querySelector("[data-galinfo-close]") }; });
+check("203.48 เลื่อนเนื้อหาแล้วหัวรายละเอียดภาพไม่ขยับ มีปุ่มปิด", !!st && st.moved > 0 && st.headDy === 0 && st.close, JSON.stringify(st));
+check("203.48.1 เส้นใต้หัวอยู่ที่กรอบของกล่องที่เลื่อน ไม่เลื่อนหาย", !!st && st.line === "1px" && st.boxDy === 0, JSON.stringify(st));
+await p.click("[data-galinfo-close]"); await sleep(300);
+check("203.48 กดปุ่มปิดแล้วหน้าต่างรายละเอียดหาย", !(await p.$("[data-galinfo]")));
+await menuOf(120); await pickMenu("ดูรายละเอียดภาพ"); await until(() => p.$("[data-galinfo]"), 3000);
+await p.mouse.click(30, 400); await sleep(300);
+check("203.48 กดพื้นข้างนอกแล้วหน้าต่างรายละเอียดหาย", !(await p.$("[data-galinfo]")));
+await menuOf(120); await pickMenu("ดูรายละเอียดภาพ"); await until(() => p.$("[data-galinfo]"), 3000);
+await p.keyboard.press("Escape"); await sleep(300);
+check("203.48 กด Esc แล้วหน้าต่างรายละเอียดหาย", !(await p.$("[data-galinfo]")));
+mi = await menuOf(1500, A).catch(() => []);
+await p.keyboard.press("Escape"); await sleep(200);
 
 check("ไม่มีข้อผิดพลาดในหน้า", !errs.length, errs.slice(0, 3).join(" | "));
 await b.close();

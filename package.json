@@ -11,6 +11,8 @@
     "check:size": "node scripts/file-size.mjs",
     "check:rust": "node scripts/check-rust-guard.mjs",
     "check:clippy": "node scripts/check-clippy.mjs",
+    "test:rust": "node scripts/heavy-guard.mjs -- cargo test --manifest-path src-tauri/Cargo.toml",
+    "guard": "node scripts/heavy-guard.mjs",
     "stats:lines": "node scripts/line-stats.mjs",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },

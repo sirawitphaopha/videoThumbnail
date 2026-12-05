@@ -56,7 +56,7 @@ export const MENUS: MenuDef[] = [
     { id: "open", label: "ดูภาพเต็มจอ" }, { id: "grab", label: "แตกเฟรมรอบภาพนี้" },
   ] },
   { id: "gallery", title: "ภาพในหน้าคลังภาพ", where: "คลิกขวาที่ภาพในหน้าคลังภาพ", items: [
-    { id: "open", label: "ดูภาพเต็มจอ" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" },
+    { id: "open", label: "ดูภาพเต็มจอ" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" }, { id: "like", label: "กดหัวใจหรือเอาหัวใจออก" }, { id: "info", label: "ดูรายละเอียดภาพ" },
     { id: "watch", label: "ไปดูหนังตรงเฟรมนี้" }, { id: "grab", label: "แตกเฟรมรอบภาพนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
   ] },
   { id: "likes", title: "แท็บเฟรมของเรื่อง", where: "คลิกขวาที่ภาพในแท็บเฟรมที่ชอบของหน้าเฟรม", items: [

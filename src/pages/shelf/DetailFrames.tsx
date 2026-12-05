@@ -2,6 +2,8 @@
    ปุ่มเล่น ดูในชั้นหนัง หรือเลือกโปรแกรมข้างนอก (ไม่ใช้ดับเบิลคลิก) · การ์ดเฟรมที่ชอบของเรื่อง แท็บเดียวกับหน้าเฟรม */
 import { useEffect, useState } from "react";
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
+// ข้อดูภาพตัวกลาง ไอคอนลูกศรขยาย (BUGS ข้อ 203.59)
+import { openItem } from "../../components/menuItems";
 import { IbPlay, IcChevronDown, IcFrames, IcWatch } from "../../components/icons";
 import { api, grabApi, playerApi, type Movie, type PlayerInfo, type SavedOut } from "../../lib/api";
 import { useToast } from "../../components/Toasts";
@@ -9,7 +11,6 @@ import { requestGrab } from "../../lib/grabJob";
 import LikesTab, { likeItems, type LikeItem } from "../framegrab/LikesTab";
 import ImageViewer from "../../components/ImageViewer";
 import { thumbUrl } from "../../lib/api";
-import { IbEye } from "../../components/icons";
 import { clock } from "../framegrab/grabCalc";
 
 export function PlayButtons({ m, onWatch, onGrab, onPlay }: { m: Movie; onWatch: () => void; onGrab: () => void; onPlay: () => void }) {
@@ -56,7 +57,7 @@ export function FramesCard({ m, onGrabPage }: { m: Movie; onGrabPage: () => void
       <div className="small" style={{ fontWeight: 600, color: "var(--txt2)" }}>เฟรมที่ชอบ</div>
       <LikesTab key={m.path} movie={m.path} rec={m} table={null} saved={saved} aspect={16 / 9} compact onOpen={(it, imgs, rect) => open(it, imgs, rect)} onMenu={(e, it, imgs) => setMenu({ x: e.clientX, y: e.clientY, it, imgs })} onSaveAll={() => onGrabPage()} />
       {menu && <CtxMenu menu="detailFrames" title={menu.it.ms >= 0 ? `ภาพที่ ${clock(menu.it.ms)}` : `เฟรม ${menu.it.n.toLocaleString("en-US")}`} x={menu.x} y={menu.y} onClose={() => setMenu(null)} attrs={{ "data-detailframemenu": "1" }} groups={[
-        [{ id: "open", label: "ดูภาพเต็มจอ", icon: <IbEye size={15} />, why: srcOf(menu.it, menu.imgs) ? null : "ภาพยังโหลดไม่เสร็จ", run: () => { const x = menu; setMenu(null); open(x.it, x.imgs, null); } }],
+        [openItem({ why: srcOf(menu.it, menu.imgs) ? null : "ภาพยังโหลดไม่เสร็จ", run: () => { const x = menu; setMenu(null); open(x.it, x.imgs, null); } })],
         [{ id: "grab", label: "แตกเฟรมรอบภาพนี้", hint: "5 วินาที", icon: <IcFrames size={15} />, run: () => { const x = menu; setMenu(null); go(x.it.n, x.it.ms); } }],
       ] satisfies CtxItem[][]} />}
       {big && cur && <ImageViewer src={srcOf(cur, big.imgs)} thumb={big.imgs[cur.n]} originRect={big.rect ?? undefined} onClose={() => setBig(null)}

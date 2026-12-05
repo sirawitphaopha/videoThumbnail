@@ -191,7 +191,8 @@ export default function ImageViewer({
   const onWheel = (e: React.WheelEvent) => { zoomAt(e.clientX, e.clientY, clamp(scale * (e.deltaY < 0 ? 1.12 : 0.89))); };
   /** ดับเบิลคลิก → ซูมเข้า (อย่างน้อย 200% หรือ 100% พิกเซลจริง) ↔ พอดีจอ */
   const onDblClick = (e: React.MouseEvent) => { stop(e); if (scale > 1.05) fit(); else zoomAt(e.clientX, e.clientY, clamp(Math.max(2, 1 / fitRatio))); };
-  const onMouseDown = (e: React.MouseEvent) => { e.preventDefault(); closeMenus(); drag.current = { x: e.clientX, y: e.clientY, tx, ty }; setDragging(true); };
+  // ลากเลื่อนภาพด้วยคลิกซ้ายเท่านั้น คลิกขวาไม่ลาก (ชั้นหนัง BUGS ข้อ 203.50 "ปุ่มที่เอาไว้เลื่อนภาพคือคลิกซ้ายค้าเท่านั้น ไม่รวมกดคลิกขวา")
+  const onMouseDown = (e: React.MouseEvent) => { if (e.button !== 0) return; e.preventDefault(); closeMenus(); drag.current = { x: e.clientX, y: e.clientY, tx, ty }; setDragging(true); };
   const onMouseMove = (e: React.MouseEvent) => {
     if (!drag.current) return;
     const [nx, ny] = clampPan(drag.current.tx + (e.clientX - drag.current.x), drag.current.ty + (e.clientY - drag.current.y), scale);

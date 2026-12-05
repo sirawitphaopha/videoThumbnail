@@ -504,7 +504,7 @@ T[95] = async (p, check) => {
   await nav(p, "ตั้งค่า"); await wait(p, 400);
   await p.evaluate(() => [...document.querySelectorAll("button,a,li")].filter((x) => !x.closest("[data-navbar]")).find((x) => x.textContent.trim() === "เมนูคลิกขวา")?.click()); await wait(p, 400);
   const sets = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((x) => x.dataset.ctxset));
-  check("164.5 หัวข้อเมนูคลิกขวามีทุกเมนู ชั้นวาง หลายเรื่อง เปิดล่าสุด คิวแปลง หน้าตรวจไฟล์ ตารางจับคู่ปก หน้าดูหนัง หน้าเฟรม (รุ่น 0.11.0 เพิ่มสี่เมนู)", sets.join() === "shelf,shelfMulti,recent,queue,checkRow,linkRow,watch,grabFrame,grabMulti,likes", JSON.stringify(sets));
+  check("164.5 หัวข้อเมนูคลิกขวามีทุกเมนู ชั้นวาง หลายเรื่อง เปิดล่าสุด คิวแปลง หน้าตรวจไฟล์ ตารางจับคู่ปก หน้าดูหนัง หน้าเฟรม (รุ่น 0.11.0 เพิ่มสี่เมนู)", sets.join() === "shelf,shelfMulti,recent,queue,checkRow,linkRow,watch,grabFrame,rangePeek,grabMulti,detailFrames,gallery,likes" /* รุ่น 0.11.3 เพิ่ม rangePeek detailFrames (1 ธ.ค.) gallery (BUGS ข้อ 202.2) */, JSON.stringify(sets));
   await click(p, '[data-ctxitem="shelf:copyName"]'); await wait(p, 150);
   await snap(p, "164-5-หน้าตั้งค่า");
   const saved = await p.evaluate(() => localStorage.getItem("ms.ctxHidden"));

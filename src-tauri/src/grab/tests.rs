@@ -65,21 +65,52 @@ fn clean_keeps_only_window() {
 #[test]
 fn likes_toggle_sorted_and_saved_merge() {
     let mut l = vec![];
-    toggle_like(&mut l, 140, 5839, true);
-    toggle_like(&mut l, 120, 5005, true);
-    toggle_like(&mut l, 140, 5839, true);
+    toggle_like(&mut l, 140, 5839, true, 1000);
+    toggle_like(&mut l, 120, 5005, true, 2000);
+    toggle_like(&mut l, 140, 5839, true, 3000);
     assert_eq!(l.iter().map(|x| x.n).collect::<Vec<_>>(), vec![120, 140]);
-    toggle_like(&mut l, 120, 5005, false);
+    // BUGS ข้อ 202.5 จดเวลาที่กดหัวใจ · กดเปิดซ้ำเฟรมเดิมคงเวลาครั้งแรก
+    assert_eq!(l.iter().map(|x| x.at).collect::<Vec<_>>(), vec![Some(2000), Some(1000)]);
+    toggle_like(&mut l, 120, 5005, false, 4000);
     assert_eq!(l.iter().map(|x| x.n).collect::<Vec<_>>(), vec![140]);
+    // หัวใจที่กดก่อนโปรแกรมจดวันที่ (ไม่มี at) กดเปิดซ้ำได้เวลาตอนนั้น
+    let mut old = vec![FrameLike { n: 5, ms: 200, at: None }];
+    toggle_like(&mut old, 5, 200, true, 7000);
+    assert_eq!(old[0].at, Some(7000));
     let mut s = vec![];
-    record_saved(&mut s, 9, "", "", "D:\\a 9.png");
-    record_saved(&mut s, 3, "", "", "D:\\a 3.png");
-    record_saved(&mut s, 9, "", "", "D:\\a 9.webp");
+    record_saved(&mut s, 9, "", "", "D:\\a 9.png", 10);
+    record_saved(&mut s, 3, "", "", "D:\\a 3.png", 20);
+    record_saved(&mut s, 9, "", "", "D:\\a 9.webp", 30);
     assert_eq!(s.iter().map(|x| (x.n, x.path.as_str())).collect::<Vec<_>>(), vec![(3, "D:\\a 3.png"), (9, "D:\\a 9.webp")]);
+    // บันทึกซ้ำได้เวลาใหม่
+    assert_eq!(s.iter().map(|x| x.at).collect::<Vec<_>>(), vec![Some(20), Some(30)]);
     // ไฟล์ในโฟลเดอร์มาก่อน · ที่จดไว้แต่ไม่มีไฟล์บอกว่าหาย · เจอจากชื่อไฟล์อย่างเดียวบอกว่าไม่ได้จด
     let found = vec![(9u32, String::new(), "D:\\x\\a 9.webp".to_string()), (12u32, String::new(), "D:\\x\\a 12.png".to_string())];
     let m = merge_saved(&s, &found);
     assert_eq!(m.iter().map(|o| (o.n, o.exists, o.recorded)).collect::<Vec<_>>(), vec![(3, false, true), (9, true, true), (12, true, false)]);
+    // เวลาที่จดไว้มาก่อน · เจอจากชื่ออย่างเดียวและไม่มีไฟล์จริงให้อ่านวันที่ = ไม่มีเวลา
+    assert_eq!(m.iter().map(|o| o.at).collect::<Vec<_>>(), vec![Some(20), Some(30), None]);
+}
+
+/// BUGS ข้อ 202.5 ภาพที่เจอในโฟลเดอร์แต่โปรแกรมไม่ได้จด ใช้วันที่แก้ไฟล์ · ข้อมูลเก่าที่ไม่มี at อ่านได้ และเขียนออกไม่มีช่อง at
+#[test]
+fn saved_at_falls_back_to_file_time() {
+    let d = std::env::temp_dir().join(format!("ms-grab-at-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("a 12.png");
+    std::fs::write(&f, b"x").unwrap();
+    let before = now_ms() - 5_000;
+    let m = merge_saved(&[], &[(12u32, String::new(), f.to_string_lossy().to_string())]);
+    let at = m[0].at.unwrap();
+    assert!(at >= before && at <= now_ms() + 5_000, "วันที่แก้ไฟล์ใกล้ตอนนี้ ได้ {at}");
+    // จดไว้แล้วแต่เวลาเก่าไม่มี ใช้วันที่แก้ไฟล์ด้วย
+    let rec = vec![SavedFrame { n: 12, path: f.to_string_lossy().to_string(), ..Default::default() }];
+    assert!(merge_saved(&rec, &[]).first().and_then(|o| o.at).is_some());
+    std::fs::remove_dir_all(&d).unwrap();
+    let old: FrameLike = serde_json::from_str(r#"{"n":3,"ms":120}"#).unwrap();
+    assert_eq!(old.at, None);
+    assert_eq!(serde_json::to_string(&old).unwrap(), r#"{"n":3,"ms":120}"#);
+    assert!(serde_json::to_string(&FrameLike { n: 3, ms: 120, at: Some(9) }).unwrap().contains(r#""at":9"#));
 }
 
 #[test]

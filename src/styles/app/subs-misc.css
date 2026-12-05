@@ -142,3 +142,9 @@
 .ttl-sub .sv-sep { flex: none; width: 1px; height: 18px; background: color-mix(in srgb, var(--accent) 30%, white); }
 /* แถวบนเดิมย้ายขึ้นแถบชื่อโปรแกรมแล้ว (BUGS ข้อ 149) ระยะบนของหน้าซับไตเติลเหลือ 6 จุดเท่ากันทุกงาน กดสลับดูซับกับ OCR ของไม่ขยับ (มอคอัปพี่กันทัก "ทำไมกดอันนึ ที่ว่างมันขยับ") */
 [data-subtitle-page] .ag { padding-top: 6px; }
+/* หัวเมนูคลิกขวา ชื่อยาววิ่งเองไปกลับวนไม่หยุด ไม่ต้องชี้ (BUGS ข้อ 203.35 "ชื่อมันควรวิ่งๆไปสิ อันไหนชื่อยาวๆ เเต่อยู่ๆมันหยุดเอง") · ที่อื่นยังเลื่อนตอนชี้ตามค่าตั้ง
+   วิ่งด้วย transform ของ .mm-run ไม่ใช่ text-indent เดิมเมนูหดตามจังหวะวิ่ง และตัววัดได้ระยะสั้นลงจนชื่อหยุด เมาส์ที่ค้างบนหัวตอนคลิกขวาไม่หยุดการวิ่ง (BUGS ข้อ 203.42) */
+@keyframes mm-head-run { 0%, 12% { transform: translateX(0); } 88%, 100% { transform: translateX(calc(-1 * var(--ov, 0px))); } }
+.mm-head .mm-run { display: inline-block; white-space: nowrap; }
+:root[data-longname] .mm-head:is([data-ov="m"], [data-ov="c"]), :root[data-longname] .mm-head:is([data-ov="m"], [data-ov="c"]):hover { text-indent: 0; transition: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+:root[data-longname] .mm-head:is([data-ov="m"], [data-ov="c"]) .mm-run { animation: mm-head-run calc(var(--ovt, 2s) * 1.3 + 1.5s) linear infinite alternate; }

@@ -93,6 +93,10 @@ await section(async () => {
   await p.click("[data-gcell]:nth-child(4)", { button: "right" }); await sleep(400);
   const ren = await menuItem(p, "[data-gmenu='grabFrame']", "เปลี่ยนชื่อหนัง");
   check("170.5 ① คลิกขวาภาพในตารางมีข้อเปลี่ยนชื่อหนัง กดได้", !!ren && !ren.off, JSON.stringify(ren));
+  // ข้อบันทึกภาพตัวกลาง (BUGS ข้อ 203.49) ตารางเฟรมกางชนิดไฟล์ได้เหมือนทุกจุด
+  await p.hover("[data-gmenu='grabFrame'] [data-mm='save']"); await sleep(300);
+  const gsv = await p.$$eval("[data-mmfly] [data-mm]", (es) => es.map((e) => e.dataset.mm));
+  check("203.49 คลิกขวาภาพในตาราง ข้อบันทึกภาพกาง PNG JPG WebP HEIC TIFF", ["save:png", "save:jpg", "save:webp", "save:heic", "save:tiff"].every((x) => gsv.includes(x)), JSON.stringify(gsv));
   await clickText(p, "[data-gmenu='grabFrame']", "เปลี่ยนชื่อหนัง"); await sleep(400);
   check("170.5 ① กดแล้วขึ้นหน้าต่างเปลี่ยนชื่อ ช่องพิมพ์มีชื่อเดิม", /\S/.test(await p.$eval("[data-rename-ask=rename] [data-rename] input", (e) => e.value).catch(() => "")));
   check("170.5 ① หน้าต่างเปลี่ยนชื่อไม่ล้นขอบ", (await fits(p, "[data-rename-ask]")) === "", await fits(p, "[data-rename-ask]"));

@@ -165,6 +165,11 @@
 .topbar.shelfhead.solo .seg { align-items: center; padding: 0 3px; gap: 2px; }
 .topbar.shelfhead.solo.solo .seg button { height: 24px; border-radius: 7px; }
 .topbar.shelfhead.solo .tborient > .btn, .topbar.shelfhead.solo .tborient > div > .btn { align-self: center; height: 24px; border-radius: 7px; margin: 0 3px; }
+/* / คั่นระหว่างปุ่มตัวเลือกแบบไม่มีกรอบ แถวหัวชั้นของชั้นวาง หัวหน้าคลังภาพ แถวแท็บหน้าเฟรม (BUGS ข้อ 203.26 "เธอลองใส่ / กั้นดู" · 203.27 "สวยดี ไปใส่ทุกปุ่มที่เป็นตัวเลือกคล้ายๆแบบนี้เลย")
+   ตัวสีจางอยู่ในช่องว่าง 14 จุดนอกปุ่ม ไม่โดนพื้นปุ่มตอนชี้หรือเลือก · .seg.seg ให้ชนะ gap 2px ของแต่ละหน้า */
+:is(.topbar.shelfhead.solo, .galhead, [data-grab] .gtop > .gtop-row) .seg.seg { gap: 14px; }
+:is(.topbar.shelfhead.solo, .galhead, [data-grab] .gtop > .gtop-row) .seg.seg button { position: relative; overflow: visible; }
+:is(.topbar.shelfhead.solo, .galhead, [data-grab] .gtop > .gtop-row) .seg.seg button + button::before { content: "/"; position: absolute; left: -7px; top: 50%; transform: translate(-50%, -50%); /* กลางช่องว่าง 14 จุดเสมอ ไม่ถอยไปทับไฮไลต์ปุ่มก่อนหน้า (BUGS ข้อ 203.29) */ color: var(--txt3); opacity: .55; font-weight: 400; pointer-events: none; }
 /* 178.16 ปุ่มอ่านโฟลเดอร์ใหม่ข้างปุ่มการแสดงผล ขนาดและไฮไลต์มนเท่าปุ่มการแสดงผล */
 .topbar.shelfhead.solo .tborient > .shelf-reload { align-self: center; width: 30px; min-width: 30px; height: 24px; padding: 0; margin: 0 3px; border: 0; border-radius: 7px; background-color: transparent; justify-content: center; }
 .topbar.shelfhead.solo.solo .tborient > .shelf-reload { border-left: 0; }
@@ -172,7 +177,7 @@
 .topbar.shelfhead.solo .tborient > .shelf-reload svg { flex: none; width: 16px; height: 16px; }
 .topbar.shelfhead.solo { grid-template-columns: minmax(0, 1fr) var(--tbcol) var(--tbcol) auto; }
 /* 178.16 ต่อ "บีบเกิน" ปุ่มปกตั้งกับปกนอนห่างกัน 6 จุด ระยะในปุ่ม 10 จุด */
-.topbar.shelfhead.solo .tborient .seg { gap: 6px; }
+.topbar.shelfhead.solo .tborient .seg { gap: 14px; } /* เดิม 6 จุด / ทับไฮไลต์ปุ่มปกตั้ง (BUGS ข้อ 203.29) */
 .topbar.shelfhead.solo.solo .tborient .seg button { padding: 0 10px; }
 /* 178.16 ต่อ "ไฮไลต์มันไม่เหมือนกัน" ปุ่มการแสดงผลกับปุ่มอ่านโฟลเดอร์ใหม่ขนาดและสีตอนชี้เท่ากัน */
 .topbar.shelfhead.solo.solo .tborient :is(.shelf-reload, div > .btn) { width: 32px; min-width: 32px; height: 24px; padding: 0; margin: 0 3px; border: 0; border-radius: 7px; justify-content: center; background-color: transparent; color: var(--txt2); }

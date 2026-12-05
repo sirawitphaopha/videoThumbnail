@@ -77,6 +77,9 @@ pub struct FrameLike {
     pub n: u32,
     /// เวลาเริ่มของเฟรม มิลลิวินาที นับจากเฟรมแรก
     pub ms: i64,
+    /// เวลาที่กดหัวใจ มิลลิวินาทีนับจาก 1970 · ไม่มี = กดก่อนโปรแกรมจดวันที่ (หน้าคลังภาพแบบตามวันที่เก็บ BUGS ข้อ 202.5)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<i64>,
 }
 
 /// ภาพเฟรมที่บันทึกจากโปรแกรม · tag ส่วนต่อท้ายของภาพพร้อมซับ (ว่าง = ไม่มีซับ) · track แทร็กซับที่ใช้ (f:<เลข> ซับในหนัง หรือ p:<ที่อยู่> ไฟล์ที่จับคู่) แยกซับภาษาเดียวกันคนละแทร็ก (BUGS ข้อ 170.5 ②)
@@ -89,19 +92,35 @@ pub struct SavedFrame {
     pub tag: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub track: String,
+    /// เวลาที่บันทึก มิลลิวินาทีนับจาก 1970 · ไม่มี = บันทึกก่อนโปรแกรมจดวันที่ (BUGS ข้อ 202.5)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<i64>,
 }
 
-/// จดภาพที่บันทึก เฟรมเดียวกันแบบเดียวกัน (tag) จดที่อยู่ล่าสุดแทนของเดิม เรียงตามเลขเฟรมแล้วตามแบบ
-pub fn record_saved(list: &mut Vec<SavedFrame>, n: u32, tag: &str, track: &str, path: &str) {
+/// เวลาตอนนี้ มิลลิวินาทีนับจาก 1970 (นาฬิกาเครื่องเพี้ยนก่อน 1970 ได้ 0)
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)).unwrap_or(0)
+}
+
+/// วันที่แก้ไฟล์ล่าสุด มิลลิวินาทีนับจาก 1970 · ใช้กับภาพที่เจอในโฟลเดอร์แต่โปรแกรมไม่ได้จดเวลาไว้
+pub fn file_ms(path: &str) -> Option<i64> {
+    let t = std::fs::metadata(path).ok()?.modified().ok()?;
+    let d = t.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(d.as_millis()).ok()
+}
+
+/// จดภาพที่บันทึก เฟรมเดียวกันแบบเดียวกัน (tag) จดที่อยู่ล่าสุดแทนของเดิม เรียงตามเลขเฟรมแล้วตามแบบ · at เวลาที่บันทึก (บันทึกซ้ำได้เวลาใหม่)
+pub fn record_saved(list: &mut Vec<SavedFrame>, n: u32, tag: &str, track: &str, path: &str, at: i64) {
     list.retain(|s| !(s.n == n && s.tag == tag));
-    list.push(SavedFrame { n, path: path.to_string(), tag: tag.to_string(), track: track.to_string() });
+    list.push(SavedFrame { n, path: path.to_string(), tag: tag.to_string(), track: track.to_string(), at: Some(at) });
     list.sort_by(|a, b| a.n.cmp(&b.n).then(a.tag.cmp(&b.tag)));
 }
 
-/// เปิดหรือปิดหัวใจของเฟรม เรียงตามเลขเฟรม
-pub fn toggle_like(list: &mut Vec<FrameLike>, n: u32, ms: i64, on: bool) {
+/// เปิดหรือปิดหัวใจของเฟรม เรียงตามเลขเฟรม · at เวลาที่กด · เฟรมที่มีหัวใจอยู่แล้วกดเปิดซ้ำคงเวลาเดิม
+pub fn toggle_like(list: &mut Vec<FrameLike>, n: u32, ms: i64, on: bool, at: i64) {
+    let was = list.iter().find(|l| l.n == n).and_then(|l| l.at);
     list.retain(|l| l.n != n);
-    if on { list.push(FrameLike { n, ms }); list.sort_by_key(|l| l.n); }
+    if on { list.push(FrameLike { n, ms, at: Some(was.unwrap_or(at)) }); list.sort_by_key(|l| l.n); }
 }
 
 /// กดหรือเลิกหัวใจเฟรม n ของหนังเรื่อง id (ไม่เกิน 5,000 เฟรมต่อเรื่อง)
@@ -110,7 +129,7 @@ pub fn set_frame_like(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: Str
     let mut full = false;
     let m = lib.update_movie(&id, |m| {
         if on && m.likes.len() >= 5000 && !m.likes.iter().any(|l| l.n == n) { full = true; return; }
-        toggle_like(&mut m.likes, n, ms, on);
+        toggle_like(&mut m.likes, n, ms, on, now_ms());
     }).ok_or("หาหนังในคลังไม่เจอ")?;
     if full { return Err("กดหัวใจได้ไม่เกิน 5,000 เฟรมต่อเรื่อง".into()); }
     lib.save()?;
@@ -128,16 +147,21 @@ pub struct SavedOut {
     pub exists: bool,
     /// โปรแกรมจดไว้ (ไม่ใช่ = เจอจากชื่อไฟล์ในโฟลเดอร์อย่างเดียว)
     pub recorded: bool,
+    /// เวลาที่บันทึก มิลลิวินาทีนับจาก 1970 · เวลาที่จดไว้ก่อน ไม่มีใช้วันที่แก้ไฟล์ · ไม่มีทั้งสอง (ไฟล์หายและจดก่อนมีวันที่) = None (BUGS ข้อ 202.5)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<i64>,
 }
 
 /// รวมรายการที่จดไว้กับไฟล์ที่เจอในโฟลเดอร์ (ชื่อบอกเลขเฟรม 28.28.2) · นับภาพละแบบ (เลขเฟรมกับส่วนต่อท้าย) · แบบเดียวกันเอาไฟล์ที่ยังอยู่ก่อน
 /// เรียงตามเลขเฟรม ภาพไม่มีซับขึ้นก่อนภาพพร้อมซับ
 pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String, String)]) -> Vec<SavedOut> {
-    let mut out: Vec<SavedOut> = found.iter().map(|(n, tag, p)| SavedOut { n: *n, path: p.clone(), tag: tag.clone(), exists: true,
-        recorded: recorded.iter().any(|r| r.n == *n && r.tag == *tag) }).collect();
+    let mut out: Vec<SavedOut> = found.iter().map(|(n, tag, p)| {
+        let rec = recorded.iter().find(|r| r.n == *n && r.tag == *tag);
+        SavedOut { n: *n, path: p.clone(), tag: tag.clone(), exists: true, recorded: rec.is_some(), at: rec.and_then(|r| r.at).or_else(|| file_ms(p)) }
+    }).collect();
     for r in recorded {
         if !out.iter().any(|o| o.n == r.n && o.tag == r.tag) {
-            out.push(SavedOut { n: r.n, path: r.path.clone(), tag: r.tag.clone(), exists: std::path::Path::new(&r.path).is_file(), recorded: true });
+            out.push(SavedOut { n: r.n, path: r.path.clone(), tag: r.tag.clone(), exists: std::path::Path::new(&r.path).is_file(), recorded: true, at: r.at.or_else(|| file_ms(&r.path)) });
         }
     }
     out.sort_by(|a, b| a.n.cmp(&b.n).then(a.tag.cmp(&b.tag)).then(b.exists.cmp(&a.exists)).then(a.path.cmp(&b.path)));

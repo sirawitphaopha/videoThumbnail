@@ -16,12 +16,15 @@ export const PORT = process.env.CDP_PORT ?? "9222";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function connect() {
-  let list;
-  try {
-    list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-  } catch {
-    throw new Error(`ต่อพอร์ตดีบัก ${PORT} ไม่ได้ · เปิดโปรแกรมด้วย scripts/dev-app.ps1 ก่อน`);
+  // ลองทั้ง 127.0.0.1 กับ ::1 · โครมของพี่กันเปิดพอร์ตดีบัก 9222 ที่ 127.0.0.1 ด้วย (ตอบ 404) ส่วนหน้าต่างชั้นหนังฟังที่ ::1 (เจอ 5 ธ.ค. 2569 BUGS ข้อ 203.16)
+  let list = [];
+  for (const host of ["127.0.0.1", "[::1]"]) {
+    try {
+      const r = await fetch(`http://${host}:${PORT}/json`);
+      if (r.ok) list = list.concat(await r.json());
+    } catch { /* ที่อยู่นี้ไม่มีใครฟัง */ }
   }
+  if (!list.length) throw new Error(`ต่อพอร์ตดีบัก ${PORT} ไม่ได้ · เปิดโปรแกรมด้วย scripts/dev-app.ps1 ก่อน`);
   // เลือกเฉพาะหน้าของชั้นหนัง ห้ามหยิบหน้าแรกที่เจอ พอร์ต 9222 อาจเป็นของโปรแกรมอื่น (ผลตรวจขั้น 0 โค้ดข้อ 7)
   const ours = (t) => t.type === "page" && (t.title === "ชั้นหนัง" ||
     /^http:\/\/(localhost:1420|tauri\.localhost)\//.test(t.url));

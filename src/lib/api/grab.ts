@@ -3,10 +3,11 @@ import { call } from "./core";
 import type { Movie } from "./types";
 import type { SubDoc } from "./subs";
 
-export type FrameLike = { n: number; ms: number };
-export type SavedFrame = { n: number; path: string; tag?: string; track?: string };
+/** at เวลาที่กดหัวใจ มิลลิวินาทีนับจาก 1970 ไม่มี = กดก่อนโปรแกรมจดวันที่ (BUGS ข้อ 202.5) */
+export type FrameLike = { n: number; ms: number; at?: number };
+export type SavedFrame = { n: number; path: string; tag?: string; track?: string; at?: number };
 /** ภาพที่บันทึกแล้วของเรื่อง · tag ส่วนต่อท้ายของภาพพร้อมซับ (ว่าง = ไม่มีซับ) · exists ไฟล์ยังอยู่ · recorded โปรแกรมจดไว้ (ไม่ใช่ = เจอจากชื่อไฟล์ในโฟลเดอร์อย่างเดียว) */
-export type SavedOut = { n: number; path: string; tag: string; exists: boolean; recorded: boolean };
+export type SavedOut = { n: number; path: string; tag: string; exists: boolean; recorded: boolean; at?: number };
 /** ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม) · cacheDir โฟลเดอร์แคชภาพเต็ม ว่าง = ในข้อมูลโปรแกรมบนไดรฟ์ C (BUGS ข้อ 170.5 ③) */
 /** hdrPick คำตอบของหนัง HDR แต่ละเรื่อง heic หรือ sdr กุญแจคือเลขเรื่องหรือที่อยู่ตัวเล็ก (BUGS ข้อ 170.5 ④) */
 export type FrameImg = { format: "png" | "jpg" | "webp" | "heic" | "tiff"; quality: number; dirMode: "beside" | "folder"; dir: string; cacheDir: string; hdrPick?: Record<string, "heic" | "sdr"> };

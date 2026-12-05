@@ -2,10 +2,12 @@
    ใช้ตัวบันทึกกับตัวคัดลอกชุดเดียวกับหน้าเฟรม (grabActions.ts) ข้อความแจ้งผลจึงเหมือนกัน
    ภาพเต็มขนาดจริงถอดลงแคชรอบ gallery ครั้งเดียวต่อภาพ ใช้ทั้งดูเต็มจอ ส่งไปเป็นปก และบันทึก (ไม่ถอดซ้ำ) */
 import { useEffect } from "react";
-import { api, grabApi, nextGrabJob, thumbUrl, type Movie } from "../../lib/api";
+import { api, grabApi, nextGrabJob, thumbUrl, type FrameImg, type Movie } from "../../lib/api";
+import { useFrameSave } from "../../components/saveMenu";
 import { useToast } from "../../components/Toasts";
 import type { GrabReq } from "../../lib/grabJob";
-import { copyFrame, itemOf, saveFrames } from "../framegrab/grabActions";
+import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "../framegrab/grabActions";
+import { FORMATS, formatOfPath } from "../framegrab/saveFormats";
 import { ssOf, tableOf, viewable } from "./galleryThumbs";
 import type { GalItem } from "./galleryCalc";
 
@@ -32,6 +34,8 @@ function fullOf(it: GalItem): Promise<string> {
 export function useGalleryActs(o: { onWatch: (movie: string, id: string | null, ms: number) => void; onGrab: (r: GrabReq) => void;
   onCover: (movie: string, image: string) => void; refresh: (m: Movie) => void }) {
   const toast = useToast();
+  // ค่าตั้งภาพเฟรมกับตัวเตรียมค่าตั้งก่อนบันทึก ตัวกลาง components/saveMenu.tsx (BUGS ข้อ 203.49)
+  const { fi, prepare } = useFrameSave();
   useEffect(() => () => { fulls.clear(); void grabApi.clean(RUN, null).catch(() => {}); }, []);
   /** เหตุผลที่ทำงานกับไฟล์หนังไม่ได้ · null = ทำได้ */
   const goneWhy = (it: GalItem) => (it.m.missing ? "หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่" : null);
@@ -42,16 +46,27 @@ export function useGalleryActs(o: { onWatch: (movie: string, id: string | null, 
   const bigSrc = async (it: GalItem) => (viewable(it) ? thumbUrl(it.saved!.path) : thumbUrl(await fullOf(it))) ?? "";
   const bigWhy = (it: GalItem) => (viewable(it) ? null : goneWhy(it));
 
-  const saveWhy = (it: GalItem) => (it.saved?.exists ? "ภาพนี้บันทึกไว้แล้ว" : goneWhy(it));
-  const save = async (it: GalItem) => {
-    if (saveWhy(it)) return;
+  // บันทึกแบบละเอียดเหมือนส่วนเลือกช่วงของหน้าเฟรม เลือกชนิดไฟล์ JPG เลือกคุณภาพ ภาพที่บันทึกแล้วบันทึกซ้ำเป็นชนิดอื่นได้ (BUGS ข้อ 203.36 203.45)
+  /** ชนิดไฟล์ของภาพที่บันทึกไว้ · null = ยังไม่บันทึกหรือไฟล์หาย */
+  const savedFmt = (it: GalItem) => (it.saved?.exists ? formatOfPath(it.saved.path) : null);
+  /** เหตุผลที่บันทึกเป็นชนิดนี้ไม่ได้ · null = ได้ */
+  const fmtWhy = (it: GalItem, f: FrameImg["format"]) => goneWhy(it) ?? (savedFmt(it) === f ? `บันทึกเป็น ${FORMATS.find((x) => x.value === f)?.label ?? f} ไว้แล้ว` : null);
+  const saveWhy = (it: GalItem) => goneWhy(it);
+  /** บันทึกเป็นชนิดที่เลือก จำชนิดกับคุณภาพเป็นค่าตั้งก่อน (ตัวบันทึกฝั่งโปรแกรมอ่านคุณภาพจากค่าตั้ง) แบบ RestPeek saveAs */
+  const saveAs = async (it: GalItem, format: FrameImg["format"], q?: number) => {
+    if (fmtWhy(it, format)) return;
     try {
+      await prepare(it.m.path, it.m.id, format, q);
       const gm = await gmOf(it);
       const cache = await fullOf(it).catch(() => null);
-      await saveFrames(gm, [itemOf(gm.table, it.n, cache)], toast);
+      await saveFrames(gm, [itemOf(gm.table, it.n, cache)], toast, undefined, format);
       o.refresh(it.m);
     } catch (e) { fail("บันทึกเฟรมไม่สำเร็จ")(e); }
   };
+  const save = (it: GalItem) => saveAs(it, fmtWhy(it, fi.format) ? (FORMATS.find((x) => !fmtWhy(it, x.value))?.value ?? fi.format) : fi.format);
+  /** กดหรือเลิกหัวใจ ตัวเดียวกับหน้าเฟรม (ข้อ 203.36 "ให้มีปุ่มกดหัวใจออก") */
+  const like = async (it: GalItem, on: boolean) => { try { await setLike(it.m.id, [{ n: it.n, ms: await msOf(it) }], on, toast); } catch (e) { fail("กดหัวใจไม่สำเร็จ")(e); } };
+  const likeOff = (it: GalItem) => likeWhy(it.m.id);
   const copy = async (it: GalItem) => {
     if (goneWhy(it)) return;
     try {
@@ -63,13 +78,13 @@ export function useGalleryActs(o: { onWatch: (movie: string, id: string | null, 
     if (goneWhy(it)) return;
     try { o.onCover(it.m.path, await fullOf(it)); } catch (e) { fail("ส่งไปเป็นปกไม่สำเร็จ")(e); }
   };
-  const msOf = async (it: GalItem) => (it.ms >= 0 ? it.ms : (await tableOf(it.m.path)).times[it.n] ?? 0);
+  async function msOf(it: GalItem) { return it.ms >= 0 ? it.ms : (await tableOf(it.m.path)).times[it.n] ?? 0; }
   const watch = async (it: GalItem) => { if (!goneWhy(it)) try { o.onWatch(it.m.path, it.m.id, await msOf(it)); } catch (e) { fail("เปิดหน้าดูหนังไม่สำเร็จ")(e); } };
   const grab = async (it: GalItem) => { if (!goneWhy(it)) try { const ms = await msOf(it); o.onGrab({ movie: it.m.path, id: it.m.id, range: null, ask: false, aroundMs: ms, view: it.n }); } catch (e) { fail("เปิดหน้าเฟรมไม่สำเร็จ")(e); } };
   const revealWhy = (it: GalItem) => (it.saved?.exists ? null : "ภาพนี้ยังไม่ได้บันทึกเป็นไฟล์");
   const reveal = (it: GalItem) => { if (it.saved?.exists) api.revealMovie(it.saved.path).catch(fail("เปิดโฟลเดอร์ไม่ได้")); };
   /** ไปหน้าเฟรมของเรื่อง ถามช่วงที่จะแตกเหมือนปุ่มแยกเฟรมบนชั้นวาง */
   const grabPage = (m: Movie) => o.onGrab({ movie: m.path, id: m.id, range: null, ask: true });
-  return { goneWhy, bigSrc, bigWhy, save, saveWhy, copy, cover, watch, grab, reveal, revealWhy, grabPage };
+  return { goneWhy, bigSrc, bigWhy, save, saveAs, saveWhy, savedFmt, fmtWhy, fi, like, likeOff, copy, cover, watch, grab, reveal, revealWhy, grabPage };
 }
 export type GalleryActs = ReturnType<typeof useGalleryActs>;

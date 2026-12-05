@@ -2,8 +2,11 @@
    ตั้งจุดเริ่ม ตั้งจุดจบ แตกเฟรมช่วงนี้ แตกเฟรมทั้งฉากนี้ บันทึก คัดลอก กดหัวใจ ดูในโปรแกรมข้างนอก เปลี่ยนชื่อหนัง (BUGS ข้อ 170.5 ①)
    เมนูเปิดแล้วภาพของ mpv ซ่อน ขึ้นภาพนิ่งแทน (mpvView.ts) ปิดเมนูแล้วกลับมาแสดง */
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
-import { IbPencil, IbPlay, IcCopy, IcExpand, IcFrames, IcLike, LIKE_PINK, IbSave, IcInfo, IcMix } from "../../components/icons";
-import type { PlayerInfo } from "../../lib/api";
+import { saveMenuItems, type SaveFormat } from "../../components/saveMenu";
+// คัดลอก หัวใจ ตัวกลาง ชื่อเดียวกันทุกหน้า (BUGS ข้อ 203.53)
+import { copyItem, likeItem } from "../../components/menuItems";
+import { IbPencil, IbPlay, IcExpand, IcFrames, IcInfo, IcMix } from "../../components/icons";
+import type { FrameImg, PlayerInfo } from "../../lib/api";
 import { likeWhy } from "../framegrab/grabActions";
 
 import type { WatchTrack } from "../../lib/api";
@@ -18,6 +21,8 @@ export default function WatchMenu(p: { x: number; y: number; title: string; id: 
   chapters: { ms: number; title: string }[]; posMs: number;
   /** หนังกำลังเล่น บันทึกเฟรมกดไม่ได้ (BUGS ข้อ 177.11 "ตอนหนังเล่นอยู่ ให้บันทึกเฟรมไม่ได้") */
   playing: boolean; speed: number; onChapter: (ms: number) => void;
+  /** ข้อบันทึกภาพตัวกลาง เลือกชนิดไฟล์ได้ (components/saveMenu.tsx BUGS ข้อ 203.49) */
+  saveFi: FrameImg; onSaveAs: (format: SaveFormat, q?: number) => void;
   onAct: (a: WatchAct) => void; onPlayer: (pl: PlayerInfo | null) => void; onClose: () => void }) {
   const run = (a: WatchAct) => () => { p.onClose(); p.onAct(a); };
   const it = (id: WatchAct, label: string, icon?: React.ReactNode, why?: string | null): CtxItem => ({ id, label, icon, why, run: run(id) });
@@ -32,8 +37,8 @@ export default function WatchMenu(p: { x: number; y: number; title: string; id: 
     // ไอคอนวงเล็บเปิดกับวงเล็บปิดตรงขีดเฟรม บอกจุดเริ่มกับจุดจบของช่วง (BUGS ข้อ 175.92 "ไหน icon")
     [it("markIn", "ตั้งจุดเริ่มตรงนี้", <IcMarkIn />), it("markOut", "ตั้งจุดจบตรงนี้", <IcMarkOut />)],
     [it("grab", "แตกเฟรมช่วงนี้", <IcFrames size={15} />), it("grabScene", "แตกเฟรมทั้งฉากนี้", <IcFrames size={15} />)],
-    [it("save", "บันทึกเฟรมนี้", <IbSave size={15} />, wait ?? (p.playing ? "หนังกำลังเล่นอยู่ หยุดหนังก่อนจึงจะบันทึกเฟรมได้" : null)), it("copy", "คัดลอกเฟรมนี้", <IcCopy size={15} />, wait),
-      it("like", p.liked ? "เลิกหัวใจเฟรมนี้" : "กดหัวใจเฟรมนี้", <IcLike size={15} fill={p.liked} stroke={p.liked ? LIKE_PINK : undefined} />, likeWhy(p.id))],
+    [...saveMenuItems({ fi: p.saveFi, label: "บันทึกเฟรมนี้", why: wait ?? (p.playing ? "หนังกำลังเล่นอยู่ หยุดหนังก่อนจึงจะบันทึกเฟรมได้" : null), onSave: (f, q) => { p.onClose(); p.onSaveAs(f, q); } }), copyItem({ why: wait, run: run("copy") }),
+      likeItem({ liked: p.liked, why: likeWhy(p.id), run: run("like") })],
     // ไปบทกับความเร็วการเล่น (BUGS ข้อ 177.8 พี่กันเลือก "เอา") · หนังไม่มีบท ข้อไปบทกดไม่ได้พร้อมเหตุผล
     [{ id: "chapter", label: "ไปบท", icon: <IcChapter />, why: p.chapters.length ? null : "หนังเรื่องนี้ไม่มีบท",
       sub: p.chapters.map((c, i) => ({ id: `chapter:${i}`, label: `${c.title || `บทที่ ${i + 1}`}  ${clock(c.ms, false)}`, on: i === curCh, run: () => { p.onClose(); p.onChapter(c.ms); } })) },

@@ -15,13 +15,15 @@ export function useTtlAlign(again: number): HTMLElement | null {
     if (!active || !ttl) return;
     const fit = () => {
       const row = ttl.querySelector<HTMLElement>("[data-shelfttl]"), head = document.querySelector<HTMLElement>(".shelfhead.solo");
-      const view = head?.children[1] as HTMLElement | undefined, size = head?.children[2] as HTMLElement | undefined;
-      if (!row || !view || !size) return;
-      const v = view.getBoundingClientRect(), z = size.getBoundingClientRect(), r = row.getBoundingClientRect(), gap = Math.max(0, Math.round(z.left - v.right));
-      row.style.setProperty("--ttl-sw", `${Math.round(v.width)}px`);
-      row.style.setProperty("--ttl-zw", `${Math.round(z.width)}px`);
+      // ช่องค้นหายาวครอบกลุ่มภาพปก/ตารางถึงกลุ่มเล็ก/กลาง/ใหญ่ ปุ่มเรียงชิดขวาสุดตรงกลุ่มปกตั้ง/ปกนอน (BUGS ข้อ 203.31 "ย้ายอันนี้ขยับไปขวาสุดหน่อย เเละขยายเเถบค้นหาห้ยาวขึ้น เเต่ก็ต้องยังเรียงเป็นเเนวด้วย")
+      const view = head?.children[1] as HTMLElement | undefined, size = head?.children[2] as HTMLElement | undefined, orient = head?.children[3] as HTMLElement | undefined;
+      if (!row || !view || !size || !orient) return;
+      const v = view.getBoundingClientRect(), z = size.getBoundingClientRect(), o = orient.getBoundingClientRect(), r = row.getBoundingClientRect();
+      const gap = Math.max(0, Math.round(o.left - z.right));
+      row.style.setProperty("--ttl-sw", `${Math.round(z.right - v.left)}px`);
+      row.style.setProperty("--ttl-zw", `${Math.max(120, Math.round(r.right - gap - o.left))}px`);
       row.style.setProperty("--ttl-gap", `${gap}px`);
-      row.style.setProperty("--ttl-tail", `${Math.max(30, Math.round(r.right - z.right - gap))}px`);
+      row.style.setProperty("--ttl-tail", "0px");
     };
     fit();
     const ro = new ResizeObserver(fit);

@@ -104,7 +104,7 @@ fn sub_lang_from_track_or_file() {
 #[test]
 fn pick_tag_separates_tracks() {
     let f = |n: u32, t: &str| (n, t.to_string(), format!("D:\\f\\{n} {t}.png"));
-    let rec = |n: u32, t: &str, track: &str| SavedFrame { n, tag: t.into(), track: track.into(), path: format!("D:\\f\\{n} {t}.png") };
+    let rec = |n: u32, t: &str, track: &str| SavedFrame { n, tag: t.into(), track: track.into(), path: format!("D:\\f\\{n} {t}.png"), at: None };
     // ภาพไม่มีซับ มีแล้วไม่บันทึกซ้ำ ไม่ไล่ (2)
     assert_eq!(pick_tag(5, None, "", &[f(5, "")], &[]), Err("D:\\f\\5 .png".into()));
     assert_eq!(pick_tag(5, None, "", &[f(5, "sub tha")], &[]), Ok(String::new()), "มีแค่ภาพพร้อมซับ ภาพไม่มีซับยังบันทึกได้");
@@ -139,8 +139,8 @@ fn saved_list_counts_each_variant() {
 }
 
 fn record_saved_t(s: &mut Vec<SavedFrame>) {
-    crate::grab::record_saved(s, 7, "", "", "D:\\x\\7.png");
-    crate::grab::record_saved(s, 5, "sub tha", "f:3", "D:\\x\\5 sub tha.png");
-    crate::grab::record_saved(s, 5, "", "", "D:\\x\\5.png");
-    crate::grab::record_saved(s, 5, "", "", "D:\\x\\5.png");
+    crate::grab::record_saved(s, 7, "", "", "D:\\x\\7.png", 1);
+    crate::grab::record_saved(s, 5, "sub tha", "f:3", "D:\\x\\5 sub tha.png", 1);
+    crate::grab::record_saved(s, 5, "", "", "D:\\x\\5.png", 1);
+    crate::grab::record_saved(s, 5, "", "", "D:\\x\\5.png", 1);
 }

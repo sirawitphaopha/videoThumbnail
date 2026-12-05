@@ -156,6 +156,7 @@ export default function Timeline(p: TimelineProps) {
   };
   // กล่องภาพตอนชี้กว้างเท่าภาพจริง ใกล้ปลายเส้นเวลาไม่เลื่อนออกนอกขอบ (ภาพโดนตัดครึ่ง BUGS ข้อ 175.2)
   const peekW = Math.round(PEEK_H * (p.aspect && p.aspect > 0.2 && p.aspect < 5 ? p.aspect : 16 / 9));
+  const waitW = `calc(var(--peek-h, ${PEEK_H}px) * ${(peekW / PEEK_H).toFixed(4)})`; // กล่องรอภาพกว้างตามความสูงจริง หน้าเลือกช่วงตั้ง --peek-h (ข้อ 179.4) เดิมกว้าง 108 ตายตัวได้แท่งแคบ 192 × 198 (BUGS ข้อ 201.2.2)
   const peekX = !hover ? 0 : p.peekFixed ? hover.w / 2 : Math.max(peekW / 2 + 4, Math.min(hover.w - peekW / 2 - 4, hover.x));
   const down = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -225,7 +226,7 @@ export default function Timeline(p: TimelineProps) {
   const peek = hover && <div className="wtl-peek" style={{ left: peekX }} data-wtlpeek data-overmpv>
     {/* ภาพยังไม่มา ขึ้นกล่องขนาดเท่าภาพพร้อมตัวหมุน (BUGS ข้อ 175.1 เดิมเป็นกล่องดำเปล่า ดูเหมือนค้าง) */}
     {img ? <span className="wtl-peekimg"><img src={img} alt="" style={{ width: peekW }} data-wtlexact={exact ? "1" : "0"} />{!exact && <span className="spinner" role="status" aria-label="กำลังโหลดภาพตรงจุด" />}</span>
-      : <span className="wtl-peekwait" style={{ width: peekW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait><span className="spinner" /></span>}
+      : <span className="wtl-peekwait" style={{ width: waitW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait><span className="spinner" /></span>}
     <b>{clock(hover.ms, false)}</b>
     {chapName && <span className="wtl-chapname" data-wtlchapname>{chapName}</span>}
   </div>;

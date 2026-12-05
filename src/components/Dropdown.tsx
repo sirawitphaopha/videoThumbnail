@@ -23,6 +23,8 @@ export default function Dropdown<T extends string>(p: {
   label: string;
   /** ข้อความบนปุ่ม · ไม่ส่ง = ใช้ป้ายของตัวเลือกที่เลือกอยู่ */
   display?: (opt: DdOption<T> | undefined) => string;
+  /** ไอคอนหน้าข้อความบนปุ่ม (ไม่ส่ง = ไม่มี หน้าตาเดิม) · หัวหน้าคลังภาพ BUGS ข้อ 203.33 */
+  icon?: React.ReactNode;
   /** ปุ่มยืดเต็มช่องไหม · ไม่ยืด = กว้างเท่าตัวเลือกที่ยาวที่สุด */
   stretch?: boolean;
   /** ช่องพิมพ์ค้นบนสุดของรายการ ค้นทั้งป้าย หัวกลุ่ม หัวย่อย (BUGS ข้อ 27 พี่กัน "ดีเลยย เอา") */
@@ -117,6 +119,7 @@ export default function Dropdown<T extends string>(p: {
         onKeyDown={onKey}
         style={{ width: p.stretch ? "100%" : undefined }}
       >
+        {p.icon}
         {p.stretch ? (
           // ตัดที่ขอบปุ่มที่เดียว ตัวหนังสือห้ามตัดเอง ไม่งั้นหัว ไ ใ โ ที่ยื่นซ้ายโดนเฉือน (สกิล form-input ⑧ · พี่กันทัก 11 พ.ย. 2569 "หัว ไ ขาด")
           <span style={{ whiteSpace: "nowrap", minWidth: 0, flex: "1 1 auto" }}>{text}</span>

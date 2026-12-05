@@ -247,7 +247,7 @@
     convert_expand: (a) => a.paths,
     graph_exist: (a) => a.paths.map(() => true),
     set_rating: (a) => { const m = movies.find((x) => x.id === a.id); if (m) m.rating = a.stars; return m; },
-    set_frame_like: (a) => { const m = movies.find((x) => x.id === a.id); if (!m) throw "หาหนังในคลังไม่เจอ"; m.likes = (m.likes ?? []).filter((l) => l.n !== a.n); if (a.on) m.likes.push({ n: a.n, ms: a.ms }); m.likes.sort((x, y) => x.n - y.n); if (!m.likes.length) delete m.likes; setTimeout(() => window.__emit("movie-updated", structuredClone(m)), 0); return m; },
+    set_frame_like: (a) => { const m = movies.find((x) => x.id === a.id); if (!m) throw "หาหนังในคลังไม่เจอ"; const was = (m.likes ?? []).find((l) => l.n === a.n)?.at; m.likes = (m.likes ?? []).filter((l) => l.n !== a.n); if (a.on) m.likes.push({ n: a.n, ms: a.ms, at: window.__noAt ? undefined : was ?? Date.now() }); /* จดเวลาที่กดแบบ toggle_like ของจริง BUGS ข้อ 202.5 · __noAt จำลองข้อมูลก่อนโปรแกรมจดวันที่ */ m.likes.sort((x, y) => x.n - y.n); if (!m.likes.length) delete m.likes; setTimeout(() => window.__emit("movie-updated", structuredClone(m)), 0); return m; },
     // เปิดเล่นด้วยโปรแกรมที่เลือกจากเมนูคลิกขวา (BUGS ข้อ 164.5) จดไว้ให้ตัวตรวจอ่าน
     play_movie_with: (a) => { window.__playedWith = a; return null; },
     list_players: () => ({ players: [{ path: "C:\\Program Files (x86)\\K-Lite Codec Pack\\MPC-HC64\\mpc-hc64.exe", name: "MPC-HC", exists: true, added: false, isDefault: true }, { path: "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe", name: "VLC", exists: true, added: false, isDefault: false }], systemDefault: false }),
@@ -361,15 +361,15 @@
         if (had) return { n: it.n, status: "exists", path: had.path, w: 0, h: 0, error: null };
         const ext = a.req.hdr ? "heic" : ({ jpg: "jpg", tiff: "tif" }[a.req.format || settings.frameImg?.format] ?? (a.req.format || settings.frameImg?.format || "png"));
         const path = `D:\\หนัง\\ฉากตัด (2025) frames\\ฉากตัด (2025) 00-00-00.000 frame ${it.n}${tag ? " " + tag : ""}.${ext}`;
-        WATCH.saved[mk + it.n + "|" + tag] = { path, track: a.req.sub?.key ?? "" };
+        WATCH.saved[mk + it.n + "|" + tag] = { path, track: a.req.sub?.key ?? "", at: window.__noAt ? undefined : Date.now() };
         // จดลงรายการภาพที่บันทึกของเรื่องแล้วแจ้งหน้าจอ แบบ save.rs ของจริง (หน้าคลังภาพอ่านรายการใหม่จากตรงนี้ BUGS ข้อ 202.2)
         const mv = movies.find((x) => x.id === a.req.id);
-        if (mv && !a.req.dry) { mv.framesSaved = [...(mv.framesSaved ?? []).filter((f) => !(f.n === it.n && (f.tag ?? "") === tag)), { n: it.n, path, tag }]; setTimeout(() => window.__emit("movie-updated", structuredClone(mv)), 0); }
+        if (mv && !a.req.dry) { mv.framesSaved = [...(mv.framesSaved ?? []).filter((f) => !(f.n === it.n && (f.tag ?? "") === tag)), { n: it.n, path, tag, at: window.__noAt ? undefined : Date.now() }]; setTimeout(() => window.__emit("movie-updated", structuredClone(mv)), 0); }
         return { n: it.n, status: "saved", path, w: 1280, h: 720, error: null };
       });
     },
     // __savedExtra[เรื่อง] ภาพเพิ่มที่ตัวตรวจตั้งเอง เช่นไฟล์ที่บันทึกแล้วหายไป (check-gallery)
-    grab_saved: (a) => [...Object.entries(WATCH.saved ?? {}).filter(([k]) => k.startsWith(a.movie + "|")).map(([k, v]) => ({ n: Number(k.split("|")[1]), tag: k.split("|")[2], path: v.path, exists: true, recorded: true })), ...(window.__savedExtra?.[a.movie] ?? [])],
+    grab_saved: (a) => [...Object.entries(WATCH.saved ?? {}).filter(([k]) => k.startsWith(a.movie + "|")).map(([k, v]) => ({ n: Number(k.split("|")[1]), tag: k.split("|")[2], path: v.path, exists: true, recorded: true, at: v.at })), ...(window.__savedExtra?.[a.movie] ?? [])],
     grab_clash: () => window.__grabClash ?? [],
     // ข้อมูลสีของหนัง (BUGS ข้อ 170.5 ④) · window.__grabColor ตั้งเป็นหนัง HDR ได้ · ตั้งต้นเป็นหนังธรรมดา
     grab_color: () => window.__grabColor ?? { transfer: "bt709", primaries: "bt709", matrix: "bt709", range: "tv", bits: 8, hdr: false, deep: false },

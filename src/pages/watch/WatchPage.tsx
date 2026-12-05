@@ -18,6 +18,7 @@ import type { GrabReq } from "../../lib/grabJob";
 import { copyFrame, itemOf, saveFrames, setLike } from "../framegrab/grabActions";
 import { PlayerBar } from "./PlayerBar";
 import WatchMenu, { type WatchAct } from "./WatchMenu";
+import { useFrameSave } from "../../components/saveMenu";
 import { askRename } from "../../lib/renameAsk";
 import { watchStartView } from "./WatchStart";
 import { useWatch } from "./useWatch";
@@ -42,6 +43,8 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   const { w, fr, frame, durMs } = pg;
   const { movies } = useLibrary();
   const toast = useToast();
+  // ข้อบันทึกภาพตัวกลาง เลือกชนิดแล้วจำเป็นค่าตั้งก่อนบันทึก (components/saveMenu.tsx BUGS ข้อ 203.49)
+  const fsave = useFrameSave();
   const [full, setFull] = useFullscreen();
   /** ช่องเสียบบนแถบชื่อโปรแกรม (TitleBar.tsx data-ttl-slot) */
   const [ttl, setTtl] = useState<HTMLElement | null>(null);
@@ -189,7 +192,8 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       {ask && w.movie && w.table && fr && <RangeDialog movie={w.movie} table={w.table} fr={fr} init={ask} cut={false}
         onGo={(x) => { setAsk(null); onGrab({ movie: w.movie!, id: w.id, range: x, ask: false }); }} onClose={() => setAsk(null)} />}
       {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} onShelf={!!pg.movieRec} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} full={full} tracks={w.tracks} bounds={frameRef.current?.getBoundingClientRect() ?? null}
-        chapters={w.table ? chs.map((c) => ({ ms: firstMs(w.table!, c.start - w.table!.start), title: c.title })) : []} posMs={w.posMs} playing={w.playing} speed={speed} onChapter={(ms) => pg.seekMs(ms)} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
+        chapters={w.table ? chs.map((c) => ({ ms: firstMs(w.table!, c.start - w.table!.start), title: c.title })) : []} saveFi={fsave.fi} onSaveAs={(f, q) => { const at = menu.n; if (gm) void fsave.prepare(gm.movie, gm.id, f, q).then(() => saveFrames(gm, [itemOf(gm.table, at)], toast, undefined, f)); }}
+        posMs={w.posMs} playing={w.playing} speed={speed} onChapter={(ms) => pg.seekMs(ms)} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
       {/* รายละเอียดไฟล์เปิดซ้อนบนหน้าดูหนัง หนังหยุดระหว่างอ่าน (BUGS ข้อ 177.8 พี่กัน "ให้อ่านเลย เเต่จะขัดหนังหน่อย") */}
     </div>
   );

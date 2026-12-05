@@ -1,10 +1,10 @@
 {
   "note": "คำเตือน clippy ไม่ซ้ำต่อกฎ ห้ามเพิ่ม · node scripts/check-clippy.mjs --update",
-  "total": 302,
+  "total": 301,
   "warn": {
     "clippy::chunks_exact_to_as_chunks": 28,
     "clippy::cloned_ref_to_slice_refs": 1,
-    "clippy::collapsible_if": 117,
+    "clippy::collapsible_if": 116,
     "clippy::comparison_to_empty": 1,
     "clippy::doc_lazy_continuation": 2,
     "clippy::double_ended_iterator_last": 9,

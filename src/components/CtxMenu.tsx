@@ -135,7 +135,8 @@ export default function CtxMenu({ menu, title, x, y, groups, onClose, attrs, bou
     <div ref={ref} style={{ display: "contents" }}>
     <div ref={boxRef} className="mm pop-in" role="menu" aria-label={`เมนูของ ${title}`} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}
       style={{ left: pos?.left ?? x, top: pos?.top ?? y, visibility: pos ? "visible" : "hidden", minWidth, maxWidth: minWidth ? "calc(100vw - 16px)" : undefined }} data-ctxmenu={menu} {...attrs}>
-      <div className="mm-head" title={title}>{title}</div>
+      {/* ชื่อวิ่งด้วย transform ของกล่องลูก ไม่ใช่ text-indent ความกว้างเมนูกับระยะที่วัดจึงไม่เปลี่ยนระหว่างวิ่ง (BUGS ข้อ 203.42) */}
+      <div className="mm-head" title={title}><span className="mm-run">{title}</span></div>
       {shown.length === 0
         ? <div className="mm-empty small" data-mmempty>ซ่อนทุกข้อของเมนูนี้ไว้ เปิดได้ในหน้าตั้งค่าหัวข้อเมนูคลิกขวา</div>
         : shown.map((g, i) => <Fragment key={i}>{i > 0 && <div className="mm-sep" role="separator" />}{g.map((it) => btn(it, 0, shown.flat().some((x) => x.on)))}</Fragment>)}
