@@ -1,6 +1,7 @@
 /* หน้าเฟรม แตกภาพหนังทีละเฟรม ดูเป็นตาราง ขยายดูทีละเฟรม บันทึก กดหัวใจ (BUGS ข้อ 170 ขั้น 4 ถึง 7 · ROADMAP ข้อ 28 · docs/PLAN-2026-11-29-เฟรม.md)
    ตัวประกอบ · ชุดค่า useGrab (คำขอ ตาราง ภาพเล็ก) useFullCache (ภาพเต็ม ±1 วินาที) useGrabActs (บันทึก คัดลอก หัวใจ) useGrabSubs (ซับของภาพขยาย)
    ส่วนของหน้า GrabTop FrameGrid FrameViewer LikesTab ScenesTab RangeDialog เมนู GrabParts */
+import type { CoverImage } from "../poster/PosterPage";
 import { useEffect, useRef, useState } from "react";
 import { inApp, pickFile, thumbUrl } from "../../lib/api";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
@@ -26,7 +27,7 @@ import { sceneRange } from "./grabCalc";
 import { scenesOf } from "../../lib/sceneJob";
 import "../../styles/framegrab.css";
 
-export default function FrameGrabPage(p: { onWatch: (movie: string, id: string | null, ms: number) => void; onCover: (movie: string, image: string) => void; onSettings: () => void }) {
+export default function FrameGrabPage(p: { onWatch: (movie: string, id: string | null, ms: number) => void; onCover: (movie: string, image: CoverImage) => void; onSettings: () => void }) {
   const active = usePageActive(), activeRef = usePageActiveRef();
   const pg = useGrab();
   const { g, fr, count } = pg;

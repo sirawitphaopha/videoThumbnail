@@ -505,7 +505,30 @@ T[95] = async (p, check) => {
   await p.evaluate(() => [...document.querySelectorAll("button,a,li")].filter((x) => !x.closest("[data-navbar]")).find((x) => x.textContent.trim() === "เมนูคลิกขวา")?.click()); await wait(p, 400);
   const sets = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((x) => x.dataset.ctxset));
   check("164.5 หัวข้อเมนูคลิกขวามีทุกเมนู ชั้นวาง หลายเรื่อง เปิดล่าสุด คิวแปลง หน้าตรวจไฟล์ ตารางจับคู่ปก หน้าดูหนัง หน้าเฟรม (รุ่น 0.11.0 เพิ่มสี่เมนู)", sets.join() === "shelf,shelfMulti,recent,queue,checkRow,linkRow,watch,grabFrame,rangePeek,grabMulti,detailFrames,gallery,likes" /* รุ่น 0.11.3 เพิ่ม rangePeek detailFrames (1 ธ.ค.) gallery (BUGS ข้อ 202.2) */, JSON.stringify(sets));
+  // ตัวอย่างเมนูข้างรายการติ๊ก (BUGS ข้อ 203.54) ทุกเมนูมีตัวอย่าง ข้อตรงกับช่องติ๊กเรียงเดียวกัน ทุกข้อมีไอคอน ยกเว้นแถวดาว กับเลิกเลือก ข้ามเรื่องนี้ ที่เมนูจริงไม่มีไอคอน
+  // วางนิ่งในการ์ดทางขวาของช่องติ๊ก ไม่ล้นการ์ด ไม่ทับช่องติ๊ก ไม่รับเมาส์
+  const prev = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((s) => {
+    const pv = s.querySelector("[data-ctxpreview]"), g = s.querySelector(".ctxgrid"), card = s.closest("[data-setcard]");
+    const ticks = [...new Set([...s.querySelectorAll("[data-ctxitem]")].map((b) => b.dataset.ctxitem.split(":")[1]))];
+    if (!pv) return { id: s.dataset.ctxset, none: true };
+    const r = pv.getBoundingClientRect(), gr = g.getBoundingClientRect(), cr = card.getBoundingClientRect(), cs = getComputedStyle(pv);
+    const items = [...pv.querySelectorAll("[data-mm]")].map((x) => x.dataset.mm);
+    const noIcon = [...pv.querySelectorAll(".mm-item")].filter((x) => !x.querySelector(".mm-ic svg") && !["clear", "skip"].includes(x.dataset.mm)).map((x) => x.dataset.mm); // เลิกเลือก ข้ามเรื่องนี้ เมนูจริงไม่มีไอคอน
+    return { id: s.dataset.ctxset, same: items.join() === ticks.join(), noIcon, right: r.left >= gr.right, inCard: r.right <= cr.right + 0.5, pos: cs.position, pe: cs.pointerEvents, head: pv.querySelector(".mm-head")?.textContent };
+  }));
+  const bad = prev.filter((x) => x.none || !x.same || x.noIcon.length || !x.right || !x.inCard || x.pos !== "static" || x.pe !== "none");
+  check("203.54 หน้าตั้งค่าเมนูคลิกขวา ทุกเมนู 13 เมนูมีตัวอย่างข้างช่องติ๊ก ข้อเรียงตรงกับช่องติ๊ก ทุกข้อมีไอคอน วางนิ่งในการ์ดไม่รับเมาส์", prev.length === 13 && bad.length === 0, JSON.stringify(bad.length ? bad : prev.map((x) => x.id)));
+  // เส้นแบ่งระหว่างแต่ละเมนู เมนูแรกไม่มีเส้น เมนูถัดไปมีเส้น 1 จุดด้านบน (203.54.2)
+  const seps = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((x) => getComputedStyle(x).borderTopWidth));
+  check("203.54.2 เส้นแบ่งระหว่างแต่ละเมนูในหัวข้อเมนูคลิกขวา", seps[0] === "0px" && seps.slice(1).every((w) => w === "1px"), JSON.stringify(seps));
+  // ชื่อข้อในตัวอย่างไม่มีวงเล็บ เมนูจริงไม่มี หมายเหตุอยู่นอกเมนูทางซ้าย ลูกศรชี้ตรงแถวข้อนั้น (203.54.1)
+  const notes = await p.evaluate(() => ({ paren: [...document.querySelectorAll("[data-ctxpreview] .mm-lbl")].map((x) => x.textContent).filter((t) => /[()]/.test(t)),
+    n: [...document.querySelectorAll("[data-ctxnote]")].map((nt) => { const pv = nt.parentElement.querySelector("[data-ctxpreview]"), it = pv.querySelector(`[data-mm="${nt.dataset.ctxnote}"]`), r = nt.getBoundingClientRect(), ir = it.getBoundingClientRect(), pr = pv.getBoundingClientRect();
+      return { id: nt.dataset.ctxnote, row: Math.abs((r.top + r.bottom) / 2 - (ir.top + ir.bottom) / 2) < 3, out: r.right <= pr.left, arrow: !!nt.querySelector("svg"), t: nt.textContent }; }) }));
+  check("203.54.1 ตัวอย่างเมนูไม่มีวงเล็บในชื่อข้อ หมายเหตุสองข้อ (ออกจากเต็มจอ บันทึกภาพ 10 บิต) อยู่นอกเมนู ลูกศรชี้ตรงแถว", notes.paren.length === 0 && notes.n.length === 2 && notes.n.every((x) => x.row && x.out && x.arrow), JSON.stringify(notes));
   await click(p, '[data-ctxitem="shelf:copyName"]'); await wait(p, 150);
+  const pvHid = await p.evaluate(() => [...document.querySelectorAll('[data-ctxpreview="shelf"] [data-mm]')].map((x) => x.dataset.mm));
+  check("203.54 ติ๊กออกแล้วข้อนั้นหายจากตัวอย่างทันที ข้ออื่นยังอยู่", !pvHid.includes("copyName") && pvHid.includes("copyPath"), JSON.stringify(pvHid));
   await snap(p, "164-5-หน้าตั้งค่า");
   const saved = await p.evaluate(() => localStorage.getItem("ms.ctxHidden"));
   await nav(p, "ชั้นวางหนัง"); await wait(p, 300);

@@ -7,6 +7,8 @@
   padding: 0 0 0 14px; background: var(--win); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--txt2); user-select: none;
 }
 .titlebar .ttl-text { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; }
+/* เลขรุ่นต่อท้ายชื่อโปรแกรม (BUGS ข้อ 203.68) */
+.titlebar .ttl-ver { margin-left: 6px; font-size: 11px; color: var(--txt3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .titlebar .ctl { display: flex; }
 .titlebar .ctl button {
   width: 46px; height: var(--titlebar-h); display: flex; align-items: center; justify-content: center;
@@ -42,6 +44,10 @@
 .navtxt { white-space: nowrap; transition: opacity .15s ease; }
 .side .foot { margin-top: auto; font-size: 12px; color: var(--txt3); padding: 8px; white-space: nowrap; transition: opacity .15s ease; }
 .navtoggle { margin-top: 8px; }
+/* รายการเมนูกินที่ที่เหลือ เตี้ยไม่พอเลื่อนในตัว ส่วนท้ายตรึงล่าง (BUGS ข้อ 203.66 หน้าต่างสูง 800 ปุ่มย่อเมนูโดนตัด เลขรุ่นมองไม่เห็น)
+   เผื่อขอบบน 4 จุดให้จุดตัวเลขมุมขวาบนตอนย่อเมนูไม่โดนตัด */
+.navlist { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; display: flex; flex-direction: column; gap: 4px; padding-top: 4px; margin-top: -4px; }
+.navlist > .nav { flex: none; }
 .side:not(:has(.foot)) .navtoggle { margin-top: auto; }
 .side.mini-nav { width: 64px; padding: 16px 8px; }
 /* ไอคอนอยู่ตำแหน่งเดิมตอนย่อ ไม่สลับไปจัดกลางทีเดียว เดิมกระโดด 70 จุด · ตัวหนังสือแค่จางลง ถูกขอบแถบตัดเอง · เลื่อนไอคอนเล็กน้อยด้วยระยะข้างให้อยู่กลางแถบ */
@@ -192,3 +198,12 @@
 /* ปุ่มโฟลเดอร์เต็มช่องที่อยู่ ลูกศรชิดขวาสุด (BUGS ข้อ 178.21 พี่กันสั่ง "เอา v เครื่องหมายนี้ไปไว้ขวาสุด") */
 .titlebar .topbar.shelf-ttl.shelf-ttl .shelffolder { width: 100%; }
 .titlebar .topbar.shelf-ttl .shelffolder .shelffolder-t { flex: 1 1 auto; }
+/* หน้าต่างเตี้ยกว่า 860 จุด (อยู่ท้ายไฟล์ ให้ชนะกฎตอนย่อเมนูข้างบน) ลดระยะบนล่างของปุ่มเมนู หน้าต่างสูง 800 ไม่ต้องเลื่อน */
+@media (max-height: 860px) {
+  .side { padding-block: 10px; }
+  .brand { padding-bottom: 8px; }
+  .navlist, .side { gap: 2px; }
+  .nav { padding-block: 7px; }
+  .side.mini-nav { padding-block: 10px; }
+  .side.mini-nav .nav { padding-top: 2px; padding-bottom: 11px; }
+}

@@ -2,6 +2,7 @@
    เดิมเมาส์ออกจากเส้นแล้วภาพหาย กลับเป็นกรอบคำแนะนำ · ตอนนี้ขึ้นภาพตรงเฟรมเริ่มของช่วงที่เลือกค้างไว้ วางเหนือจุดนั้นบนเส้นทั้งเรื่อง
    เลือกหรือลากช่วงใหม่แล้วภาพเปลี่ยนตาม · ภาพตรงเฟรมยังไม่มา ใช้ภาพตอนชี้ของคีย์เฟรมก่อนจุดนั้นหรือภาพที่ใกล้ที่สุดไปก่อน (peekCache.ts)
    กดภาพแล้วเปิดตัวดูรูปเต็มจอ เป็นภาพขนาดจริงของหนังตรงเฟรมเริ่มของช่วง (BUGS ข้อ 175.16 "ให้กดขยายได้") */
+import type { CoverImage } from "../poster/PosterPage";
 import { useEffect, useRef, useState } from "react";
 import ImageViewer from "../../components/ImageViewer";
 import { vidApi, type VidTable } from "../../lib/api";
@@ -25,7 +26,7 @@ const PEEK_H = 108;
 /** ภาพค้างสูงตามที่ว่าง ไม่ต่ำกว่าภาพตอนชี้ ไม่เกิน 720 จุด (ขอภาพจากหนังตามความสูงนี้ ภาพไม่แตก BUGS ข้อ 179) */
 const REST_MAX = 720;
 
-export default function RestPeek(p: { movie: string; table: VidTable; fr: Framerate; n: number; durMs: number; aspect: number; band: HTMLDivElement | null; hidden?: boolean; onStep?: (d: number) => void; onCover?: (image: string) => void }) {
+export default function RestPeek(p: { movie: string; table: VidTable; fr: Framerate; n: number; durMs: number; aspect: number; band: HTMLDivElement | null; hidden?: boolean; onStep?: (d: number) => void; onCover?: (image: CoverImage) => void }) {
   const [, setVer] = useState(0);
   const [bw, setBw] = useState(0);
   const [bh, setBh] = useState(0);
@@ -52,10 +53,11 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
     if (!p.onCover || coverBusy) return;
     setCoverBusy(true);
     let file: string | null = null;
-    void grabApi.full(p.movie, coverRun.current, nextGrabJob(), seekOf(p.table, n), n, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${n}.png`; })
-      .then(() => { if (file) p.onCover?.(file); else toast({ kind: "bad", title: "เตรียมภาพเต็มไม่สำเร็จ", detail: "ลองอีกครั้ง" }); })
-      .catch((e) => toast({ kind: "bad", title: "เตรียมภาพเต็มไม่สำเร็จ", detail: String(e) }))
-      .finally(() => setCoverBusy(false));
+    // ไปหน้าใส่โปสเตอร์ทันที ส่งภาพที่กำลังถอดไปด้วย หน้านั้นรอเอง (BUGS ข้อ 203.61 เดิมรอถอดเสร็จก่อนค่อยไป)
+    const job = grabApi.full(p.movie, coverRun.current, nextGrabJob(), seekOf(p.table, n), n, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${n}.png`; })
+      .then(() => { if (!file) throw new Error("ลองอีกครั้ง"); return file; });
+    job.catch(() => {}).finally(() => setCoverBusy(false));
+    p.onCover(job);
   };
   const toast = useToast();
   const { movies } = useLibrary();

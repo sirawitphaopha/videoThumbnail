@@ -161,3 +161,6 @@ html.mpv-live :is(.side, .side .brand) { transition: none; }
 /* หัวใจตรงเฟรมที่กดหัวใจไว้ อยู่บนเส้น ขอบขาวให้เห็นบนแถบช่วงสี กดผ่านได้ (BUGS ข้อ 188.2) */
 .wtl-like { position: absolute; top: 5px; margin-left: -6px; line-height: 0; pointer-events: none; z-index: 3; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
 .wtl.mpc .wtl-like { top: 5px; }
+/* แถบสีอ่านภาพตัวอย่างทั้งเรื่องถึงไหนแล้ว ทับบนเส้นพื้น ใต้แถบช่วงที่เลือก ครบแล้วจางหาย (BUGS ข้อ 203.64) */
+.wtl-load { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 45%, transparent); transition: width .4s linear, opacity .8s ease .4s; pointer-events: none; }
+.wtl-load.done { opacity: 0; }

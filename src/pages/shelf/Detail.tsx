@@ -86,7 +86,7 @@ export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () =>
       {/* ปกเสียไม่ใช่อ่านไฟล์ไม่ได้ การ์ดสภาพไฟล์ยังอยู่ บอกสั้น ๆ ต่อใต้ (AUDIT ข้อ 47) · ข้อความจากเครื่องมืออยู่ใน title */}
       {m.coverError && !m.missing && !m.error && <div className="stat warn" data-cover-error title={m.coverError}><CardIcon kind="warn" /><div><b>ทำภาพปกไม่ได้</b><Phr>{"รูปปกที่แนบในไฟล์อาจเสีย\nส่วนภาพ เสียง และซับอ่านได้ครบ"}</Phr></div></div>}
       {(m.pairs?.length ?? 0) > 0 && <PairCard m={m} onEdit={() => p.onAv(m.path)} />}
-      <FramesCard m={m} onGrabPage={() => p.onPage("framegrab")} />
+      <FramesCard m={m} onPage={p.onPage} onMerge={p.onMerge} />
       {(m.linked?.length ?? 0) > 0 && <LinkCard m={m} onPage={p.onPage} onMerge={p.onMerge} removeAsk={p.unlinkAsk} onRemoveAsked={p.onUnlinkAsked} />}
       <div className="actions">
         {/* ปุ่มเล่นในแผงรายละเอียด เลือกได้ว่าดูในโปรแกรมหรือโปรแกรมข้างนอก ไม่ใช้ดับเบิลคลิก (BUGS ข้อ 170 · ROADMAP 28.27.3) */}

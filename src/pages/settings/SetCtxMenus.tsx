@@ -5,6 +5,8 @@ import { Phr } from "../../components/ui";
 import { IcRefresh } from "../../components/icons";
 import { MENUS, isShown, resetShown, setShown, useCtxHidden } from "../../lib/ctxMenus";
 import type { SetOpen } from "./setCtx";
+// ตัวอย่างเมนูข้างรายการติ๊ก (BUGS ข้อ 203.54)
+import CtxPreview from "./CtxPreview";
 
 export default function SetCtxMenus({ pg }: { pg: SetOpen }) {
   const { sec } = pg;
@@ -20,16 +22,19 @@ export default function SetCtxMenus({ pg }: { pg: SetOpen }) {
         <div key={m.id} className="ctxset" data-ctxset={m.id}>
           <div className="imghead">{m.title}</div>
           <div className="small" style={{ marginBottom: 6 }}><Phr>{m.where}</Phr></div>
+          <div className="ctxbody">
           <div className="ctxgrid">
             {m.items.map((it) => {
               const on = isShown(m.id, it.id);
               return (
                 <button key={it.id} type="button" role="checkbox" aria-checked={on} className="chk ctxchk" onClick={() => setShown(m.id, it.id, !on)} data-ctxitem={`${m.id}:${it.id}`}>
                   <span className={"box" + (on ? " on" : "")} aria-hidden="true">{on && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
-                  <span>{it.label}</span>
+                  <span>{it.label}{it.note && <span className="ctxnote-in"> {it.note}</span>}</span>
                 </button>
               );
             })}
+          </div>
+          <CtxPreview m={m} />
           </div>
         </div>
       ))}

@@ -216,6 +216,9 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 /* เมนูคลิกขวาที่หนังบนชั้นวาง (BUGS ข้อ 163.7 · ROADMAP ข้อ 39) หน้าตาแบบรายการของดรอปดาวน์ (.menu .opt) ลอยเหนือทุกชั้นที่ตำแหน่งเมาส์ */
 .mm { position: fixed; z-index: var(--z-pop); min-width: 220px; max-width: 320px; max-height: calc(100vh - 16px); background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 26px rgba(60,25,40,.18); padding: 6px; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; overscroll-behavior: contain; }
 .mm-head { padding: 4px 10px 6px; font-size: 12.5px; font-weight: 700; color: var(--txt3); white-space: nowrap; overflow: hidden; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+/* บรรทัดที่สองใต้หัวเมนู ตรึงไม่วิ่ง เวลาและเฟรมของภาพ เส้นใต้หัวย้ายมาใต้บรรทัดนี้ (BUGS ข้อ 203.56) */
+.mm-head:has(+ .mm-headsub) { border-bottom: 0; margin-bottom: 0; padding-bottom: 1px; }
+.mm-headsub { padding: 0 10px 6px; font-size: 12px; color: var(--txt3); white-space: pre; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .mm-item { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 0; border-radius: 7px; background-color: transparent; color: var(--txt); font: inherit; font-size: 14px; line-height: 1.5; text-align: left; cursor: pointer; transition: background-color .12s, color .12s; }
 .mm-item:hover, .mm-item:focus-visible { background-color: #faedf1; color: var(--accent-ink); outline: none; }
 .mm-ic { flex: none; width: 16px; display: inline-flex; justify-content: center; color: var(--txt2); }
@@ -239,9 +242,20 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 .book.multi .cover { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .lv tr.multi td { background: #fbeef2; box-shadow: inset 0 1px 0 #ecc7d4, inset 0 -1px 0 #ecc7d4; }
 /* หัวข้อเมนูคลิกขวาในหน้าตั้งค่า (BUGS ข้อ 164.5) ช่องติ๊กเรียงเป็นตาราง ข้อหนึ่งช่อง */
-.ctxset + .ctxset { margin-top: 12px; }
+/* เส้นแบ่งระหว่างแต่ละเมนู (BUGS ข้อ 203.54.2 "ใส่เส้นเเบ่งเเต่ละเรื่อด้วย") */
+.ctxset + .ctxset { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .ctxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; padding: 4px 0 6px; }
 .ctxchk { border: 0; background: none; padding: 4px 0; font: inherit; color: var(--txt); text-align: left; align-items: center; }
+/* ตัวอย่างเมนูข้างรายการติ๊ก (BUGS ข้อ 203.54) เมนูจริงวางนิ่งในการ์ด ไม่ลอย ไม่มีเงา ไม่กดได้ */
+.ctxbody { display: flex; align-items: flex-start; gap: 18px; }
+.ctxbody > .ctxgrid { flex: 1 1 auto; min-width: 0; }
+.mm.mm-demo { position: static; z-index: auto; flex: none; max-height: none; overflow: visible; box-shadow: 0 4px 12px rgba(60,25,40,.08); pointer-events: none; user-select: none; }
+.mm.mm-demo .mm-item { cursor: default; }
+/* หมายเหตุนอกตัวอย่างเมนู ลูกศรชี้ข้อ (BUGS ข้อ 203.54.1) กันที่ทางซ้ายไว้ให้หมายเหตุ ไม่ทับช่องติ๊ก */
+.ctxpv { position: relative; flex: none; }
+.ctxpv.withnote { padding-left: 150px; }
+.ctxnote { position: absolute; right: calc(100% - 150px + 6px); transform: translateY(-50%); display: flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--accent-ink); }
+.ctxnote-in { color: var(--txt3); font-size: 12.5px; }
 /* หัวใจพร้อมจำนวนเฟรมที่ชอบ (BUGS ข้อ 170 · ROADMAP 28.24.10) */
 .likeb { display: inline-flex; align-items: center; gap: 2px; vertical-align: -2px; margin-left: 4px; font-size: 11.5px; color: #c2304f; font-variant-numeric: tabular-nums; }
 .likeb b { font-weight: 600; }

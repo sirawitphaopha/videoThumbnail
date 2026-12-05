@@ -11,6 +11,7 @@ import { capRange, clock, MAX_SPAN_MS, rangeAround, spanMs, type Range } from ".
 import { marks, niceStep, spreadTicks, TICK_GAP } from "./timelineCalc";
 import { IcLike, LIKE_PINK } from "../../components/icons";
 import { cachedPeek, framePeek, onPeekCached, startTrick, trickPeek, trickTime, wantPeek } from "./peekCache";
+import { TlLoadBar, TlPeek, TlRange } from "./TimelineParts";
 import { chapterAt } from "./useChapters";
 
 
@@ -38,6 +39,8 @@ export type TimelineProps = {
   keyLines?: boolean;
   /** ไม่วาดแถบที่ดูไปแล้วกับวงกลมตำแหน่ง (หน้าต่างเลือกเวลาบอกช่วงด้วยแถบสีของช่วงอย่างเดียว BUGS ข้อ 175.4) */
   plain?: boolean;
+  /** แถบสีบนเส้นบอกว่าอ่านภาพตัวอย่างทั้งเรื่องถึงไหนแล้ว ค่อย ๆ เพิ่มจนเต็มแล้วจางหาย (BUGS ข้อ 203.64) */
+  loadBar?: boolean;
   /** ที่ว่างที่ภาพตอนชี้ขึ้น ไม่ส่ง = ลอยเหนือเส้น */
   peekIn?: HTMLElement | null;
   /** เริ่มชี้หรือเลิกชี้ (ที่ว่างของภาพซ่อนคำแนะนำตอนมีภาพ) */
@@ -120,6 +123,8 @@ export default function Timeline(p: TimelineProps) {
     if (p.exactFrames) return ms;
     const off = p.toFile(ms) * 1000 - ms, tf = trickTime(p.movie, p.toFile(ms));
     const half = 500 / (p.fr.value || 24);
+    // เส้นชี้ตำแหน่งตอนชี้อยู่ตรงเวลาของภาพที่เห็น (ไม่ใช่ตรงเมาส์) กดแล้วช่วงตกตรงเส้นนั้น ขีดไม่เลื่อนหลังกด และภาพหลังกดตรงภาพตอนชี้
+    // (BUGS ข้อ 203.60.3 รอบก่อนแก้ข้อ 203.60 ด้วยการกดไปตรงเมาส์เมื่อภาพห่างเกิน 2 จุด ได้ภาพจริงคนละภาพกับภาพตอนชี้ ปัญหาข้อ 186 กลับมา)
     if (tf != null) return Math.max(0, Math.min(p.durMs, tf - off + half));
     const k = keyBefore(frameAt(ms));
     return cachedPeek(p.movie, k) ? p.fr.timeAt(k) + half : ms;
@@ -134,11 +139,16 @@ export default function Timeline(p: TimelineProps) {
   };
   /** กำลังลากแถบช่วงหรือปุ่มจับ เมาส์ออกนอกเส้นแล้วภาพตอนชี้ยังอยู่ (BUGS ข้อ 175.13) */
   const dragging = useRef(false);
+  /** เวลาของเส้นชี้ตำแหน่งกับเวลาบนป้ายภาพตอนชี้ ตรงภาพที่เห็น · ระหว่างลากใช้เวลาตามช่วงที่ลาก (BUGS ข้อ 203.60.3) */
+  /** ลากจริงแล้ว (ขยับเกินเกณฑ์ หรือลากปลายช่วง) · กดค้างเฉย ๆ ยังไม่นับ เส้นอยู่ตรงภาพที่เห็นเหมือนตอนชี้ */
+  const dragMoved = useRef(false);
+  const hoverAt = !hover ? 0 : dragging.current && dragMoved.current ? hover.ms : shownMs(hover.ms);
   const move = (e: React.MouseEvent) => { if (!dragging.current) peekAt(e.clientX, msAt(e.clientX)); };
   const leave = () => { if (!dragging.current) setHover(null); };
   /** เริ่มลาก เคอร์เซอร์ค้างทั้งหน้าจนปล่อยเมาส์ ไม่หายตอนเมาส์ออกนอกแถบสี (BUGS ข้อ 175.13) · kind grab ลากทั้งช่วง ew ลากปุ่มจับปลายช่วง */
   const startDrag = (kind: "grab" | "ew", mv: (m: MouseEvent) => void, onUp?: (m: MouseEvent) => void) => {
     dragging.current = true;
+    dragMoved.current = false;
     const cls = kind === "grab" ? "wtl-drag-grab" : "wtl-drag-ew";
     document.documentElement.classList.add(cls);
     p.onDrag?.(true);
@@ -175,14 +185,15 @@ export default function Timeline(p: TimelineProps) {
       // ระหว่างลาก ภาพตอนชี้เป็นภาพที่จุดเริ่มของช่วง ตามไปทุกจังหวะ
       const mv = (m: MouseEvent) => {
         if (Math.abs(m.clientX - x0) < 3 && !moved) return;
-        moved = true;
+        moved = true; dragMoved.current = true;
         const a = Math.max(0, Math.min(p.count - 1 - len, snapKey(frameAt(msAt(m.clientX) - off))));
         p.onRange({ a, b: a + len });
         peekAt(m.clientX, p.fr.timeAt(a + lead));
       };
       // กดบนแถบสีแล้วปล่อยโดยไม่ลาก ช่วงย้ายไปรอบจุดที่กดเหมือนกดที่อื่นบนเส้น (BUGS ข้อ 175.41 "ทำไมเรากดตรงกลางเเล้วเเถบมันไม่เลื่อน")
       const click = () => { if (onRange && !moved) p.onRange(fresh); };
-      peekAt(e.clientX, p.fr.timeAt(r0.a + lead));
+      // กดลงแล้วเส้นชี้ตำแหน่งอยู่ที่เมาส์เหมือนเดิม ย้ายไปตามช่วงเฉพาะตอนลากจริง (ใน mv) · เดิมกดลงแล้วเส้นสีเข้มกระโดดไปที่จุดหลักของช่วง ปล่อยแล้วกลับ
+      // เห็นขีดขยับ 1 ถึง 3 จุดทุกครั้งที่กด (BUGS ข้อ 203.60.2 "ยังขยับเหมือนเดิมตอนเมาส์รูปมือมันกำลงไป")
       startDrag("grab", mv, click);
       return;
     }
@@ -208,7 +219,8 @@ export default function Timeline(p: TimelineProps) {
       // ยาวเกิน 10 วินาที ปลายอีกข้างตามมา (ลากจุดเริ่มถอยหลัง จุดจบหดตาม · ลากจุดจบไปข้างหน้า จุดเริ่มเลื่อนตาม)
       if (side === "a") p.onRange(capRange(p.fr, p.count, r));
       else { let a = r.a; while (a < r.b && spanMs(p.fr, { a, b: r.b }) > MAX_SPAN_MS) a++; p.onRange({ a, b: r.b }); }
-      // ภาพตอนชี้เป็นภาพตรงปลายที่ลากอยู่
+      // ภาพตอนชี้เป็นภาพตรงปลายที่ลากอยู่ · นับว่าลากจริงแล้ว เส้นตามปลายที่ลาก
+      dragMoved.current = true;
       peekAt(m.clientX, p.fr.timeAt(n));
     };
     startDrag("ew", mv);
@@ -223,13 +235,7 @@ export default function Timeline(p: TimelineProps) {
   const tickNs = spreadTicks((p.ticks ?? []).filter((n) => inWin(p.fr.timeAt(n))), (n) => frac(p.fr.timeAt(n)) * bw, TICK_GAP);
   const chaps = (p.chapters ?? []).filter((c) => inWin(c.ms) && c.ms > v0);
   const chapName = hover ? chapterAt(p.chapters ?? [], hover.ms) : "";
-  const peek = hover && <div className="wtl-peek" style={{ left: peekX }} data-wtlpeek data-overmpv>
-    {/* ภาพยังไม่มา ขึ้นกล่องขนาดเท่าภาพพร้อมตัวหมุน (BUGS ข้อ 175.1 เดิมเป็นกล่องดำเปล่า ดูเหมือนค้าง) */}
-    {img ? <span className="wtl-peekimg"><img src={img} alt="" style={{ width: peekW }} data-wtlexact={exact ? "1" : "0"} />{!exact && <span className="spinner" role="status" aria-label="กำลังโหลดภาพตรงจุด" />}</span>
-      : <span className="wtl-peekwait" style={{ width: waitW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait><span className="spinner" /></span>}
-    <b>{clock(hover.ms, false)}</b>
-    {chapName && <span className="wtl-chapname" data-wtlchapname>{chapName}</span>}
-  </div>;
+  const peek = hover && <TlPeek x={peekX} img={img} exact={!!exact} peekW={peekW} waitW={waitW} at={hoverAt} chapName={chapName} />;
   return (
     // เมาส์อยู่ใกล้เส้น ลงไปถึงแถวตัวเลขเวลา ภาพตอนชี้ขึ้นเหมือนชี้บนเส้น กดและลากได้เหมือนกัน (BUGS ข้อ 175.42 "ให้เนื้อที่ที่เอาเมาส์ไปอยู่ใกล้เเล้วมันขึ้นเฟรม ไม่เกินเลข")
     <div ref={root} className={"wtl" + (p.plain ? "" : " mpc") + (p.rangeMode ? " ranging" : "") + (scaleMs.length ? " scaled" : "")} data-wtl data-range-mode={p.rangeMode ? "1" : "0"}
@@ -237,20 +243,16 @@ export default function Timeline(p: TimelineProps) {
       <div ref={bar} className="wtl-bar" role="slider" aria-label={p.label} aria-valuemin={Math.round(v0)} aria-valuemax={Math.round(v1)} aria-valuenow={Math.round(p.posMs)}
         aria-valuetext={clock(p.posMs)} tabIndex={-1} data-wtlbar>
         <div className="wtl-track" />
+        {p.loadBar && <TlLoadBar movie={p.movie} durMs={p.durMs} fileOff={p.toFile(0) * 1000} pct={pct} />}
         {!p.plain && <div className="wtl-done" style={{ width: pct(p.posMs) }} />}
         {showKeys && keyMs.map((ms) => <i key={ms} className="wtl-key" style={{ left: pct(ms) }} data-wtlkey />)}
         {tickNs.map((n) => <i key={n} className="wtl-tick" style={{ left: pct(p.fr.timeAt(n)) }} data-wtltick={n} />)}
         {(p.likes ?? []).map((n) => p.fr.timeAt(n)).filter(inWin).map((ms) => <span key={ms} className="wtl-like" style={{ left: pct(ms) }} data-wtllike={Math.round(ms)}><IcLike size={12} fill stroke={LIKE_PINK} /></span>)}
         {chaps.map((c) => <i key={c.ms} className="wtl-chap" style={{ left: pct(c.ms) }} data-wtlchap={Math.round(c.ms)} />)}
-        {rangeOn && p.range && (tiny
-          ? <div className="wtl-range tiny" style={{ left: pct(ra), width: `max(4px, calc(${pct(rb)} - ${pct(ra)}))` }} data-wtlrange={`${p.range.a}-${p.range.b}`} data-wtltiny />
-          : <div className="wtl-range" style={{ left: pct(ra), width: `calc(${pct(rb)} - ${pct(ra)})` }} data-wtlrange={`${p.range.a}-${p.range.b}`}>
-            {ra >= v0 && <span className="wtl-hand a" onMouseDown={drag("a")} role="slider" aria-label="จุดเริ่มของช่วง" aria-valuenow={p.range.a} tabIndex={-1} data-wtlhand="a" />}
-            {rb <= v1 && <span className="wtl-hand b" onMouseDown={drag("b")} role="slider" aria-label="จุดจบของช่วง" aria-valuenow={p.range.b} tabIndex={-1} data-wtlhand="b" />}
-          </div>)}
+        {rangeOn && p.range && <TlRange r={p.range} left={pct(ra)} right={pct(rb)} tiny={tiny} handA={ra >= v0} handB={rb <= v1} onHand={drag} />}
         {!p.plain && inWin(p.posMs) && <div className="wtl-head" style={{ left: pct(p.posMs) }} />}
         {/* ขีดตรงจุดที่เมาส์ชี้ บอกว่าภาพตอนชี้เป็นของตรงไหนบนเส้น (BUGS ข้อ 175.10) */}
-        {hover && <div className="wtl-hover" style={{ left: pct(hover.ms) }} data-wtlhover />}
+        {hover && <div className="wtl-hover" style={{ left: pct(hoverAt) }} data-wtlhover />}
         {/* ตอนไม่ได้ชี้ เส้นเดียวกันอยู่ตรงเฟรมที่ภาพในที่ว่างแสดงอยู่ (BUGS ข้อ 175.28) */}
         {!hover && p.markFrame != null && inWin(p.fr.timeAt(p.markFrame)) && <div className="wtl-hover wtl-mark" style={{ left: pct(p.fr.timeAt(p.markFrame)) }} data-wtlmark={p.markFrame} />}
       </div>

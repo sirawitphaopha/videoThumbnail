@@ -2,9 +2,16 @@
    ปุ่มเล่น ดูในชั้นหนัง หรือเลือกโปรแกรมข้างนอก (ไม่ใช้ดับเบิลคลิก) · การ์ดเฟรมที่ชอบของเรื่อง แท็บเดียวกับหน้าเฟรม */
 import { useEffect, useState } from "react";
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
-// ข้อดูภาพตัวกลาง ไอคอนลูกศรขยาย (BUGS ข้อ 203.59)
-import { openItem } from "../../components/menuItems";
-import { IbPlay, IcChevronDown, IcFrames, IcWatch } from "../../components/icons";
+import { IbPlay, IcChevronDown, IcFrames, IcGallery, IcWatch } from "../../components/icons";
+// เมนูคลิกขวาชุดเดียวกับหน้าคลังภาพ เพิ่มข้อเปิดในคลังภาพ (BUGS ข้อ 203.57)
+import { galleryMenuGroups, galMenuSub } from "../gallery/galleryMenu";
+import { useGalleryActs } from "../gallery/useGalleryActs";
+import { itemsOf, type GalItem } from "../gallery/galleryCalc";
+import GalInfoDialog from "../gallery/GalInfoDialog";
+import { requestGalleryJump } from "../../lib/galleryJump";
+import { watchOpen } from "../../lib/watchJob";
+import type { Page } from "../../components/Sidebar";
+import { posterStartOf, type PosterStart } from "../poster/PosterPage";
 import { api, grabApi, playerApi, type Movie, type PlayerInfo, type SavedOut } from "../../lib/api";
 import { useToast } from "../../components/Toasts";
 import { requestGrab } from "../../lib/grabJob";
@@ -37,17 +44,24 @@ export function PlayButtons({ m, onWatch, onGrab, onPlay }: { m: Movie; onWatch:
   </>;
 }
 
-/** การ์ดเฟรมที่ชอบกับเฟรมที่บันทึกแล้วของเรื่อง · กดภาพไปหน้าเฟรมแล้วขยายเฟรมนั้น */
-export function FramesCard({ m, onGrabPage }: { m: Movie; onGrabPage: () => void }) {
+/** การ์ดเฟรมที่ชอบกับเฟรมที่บันทึกแล้วของเรื่อง · กดภาพดูเต็มจอ · คลิกขวาได้เมนูแบบหน้าคลังภาพ */
+export function FramesCard({ m, onPage, onMerge }: { m: Movie; onPage: (pg: Page) => void; onMerge: (path: string, image: PosterStart) => void }) {
   const [saved, setSaved] = useState<SavedOut[]>([]);
-  useEffect(() => { grabApi.saved(m.path, m.id).then(setSaved, () => setSaved([])); }, [m.path, m.id, m.framesSaved?.length]);
+  const reload = () => { grabApi.saved(m.path, m.id).then(setSaved, () => setSaved([])); };
+  useEffect(reload, [m.path, m.id, m.framesSaved?.length]);
+  // งานบนภาพตัวเดียวกับหน้าคลังภาพ แคชภาพเต็มแยกรอบ detail ไม่ชนกับหน้าคลังภาพ
+  const acts = useGalleryActs({ onWatch: (movie, id, ms) => { watchOpen(movie, id, ms); onPage("watch"); }, onGrab: (r) => { requestGrab(r); onPage("framegrab"); },
+    onCover: (movie, image) => onMerge(movie, posterStartOf(image)), refresh: reload }, "detail");
+  const [info, setInfo] = useState<GalItem | null>(null);
   // กดภาพแล้วเปิดตัวดูรูปเต็มจอ ไม่ไปหน้าเฟรม ไม่แตกเฟรม · แตกเฟรมรอบภาพย้ายไปเมนูคลิกขวา
   // (BUGS ข้อ 190 เดิมกดแล้วไปหน้าเฟรมและแตกให้ 5 วินาทีทั้งที่ไม่ได้สั่ง พี่กันตอบ "ได้" กับข้อเสนอนี้)
   const [big, setBig] = useState<{ i: number; rect: DOMRect | null; imgs: Record<number, string> } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; it: LikeItem; imgs: Record<number, string> } | null>(null);
   if (!m.likes?.length && !saved.length) return null;
   const items = likeItems(m, saved);
-  const go = (n: number, ms: number) => { requestGrab({ movie: m.path, id: m.id, range: null, ask: false, aroundMs: ms >= 0 ? ms : undefined, view: n }); onGrabPage(); };
+  const go = (n: number, ms: number) => { requestGrab({ movie: m.path, id: m.id, range: null, ask: false, aroundMs: ms >= 0 ? ms : undefined, view: n }); onPage("framegrab"); };
+  const galOf = (it: LikeItem) => itemsOf(m, saved).find((x) => x.n === it.n) ?? null;
+  const mi = menu ? galOf(menu.it) : null;
   /** ภาพที่บันทึกไว้ใช้ไฟล์ที่บันทึก ยังไม่บันทึกใช้ภาพที่การ์ดถอดไว้ */
   const srcOf = (it: LikeItem, imgs: Record<number, string>) => (it.saved?.exists ? thumbUrl(it.saved.path) : null) ?? imgs[it.n] ?? "";
   const open = (it: LikeItem, imgs: Record<number, string>, rect: DOMRect | null) => { const i = items.findIndex((x) => x.n === it.n); if (i >= 0 && srcOf(it, imgs)) setBig({ i, rect, imgs }); };
@@ -55,11 +69,13 @@ export function FramesCard({ m, onGrabPage }: { m: Movie; onGrabPage: () => void
   return (
     <div className="card dframes" data-glikes-host data-detail-frames>
       <div className="small" style={{ fontWeight: 600, color: "var(--txt2)" }}>เฟรมที่ชอบ</div>
-      <LikesTab key={m.path} movie={m.path} rec={m} table={null} saved={saved} aspect={16 / 9} compact onOpen={(it, imgs, rect) => open(it, imgs, rect)} onMenu={(e, it, imgs) => setMenu({ x: e.clientX, y: e.clientY, it, imgs })} onSaveAll={() => onGrabPage()} />
-      {menu && <CtxMenu menu="detailFrames" title={menu.it.ms >= 0 ? `ภาพที่ ${clock(menu.it.ms)}` : `เฟรม ${menu.it.n.toLocaleString("en-US")}`} x={menu.x} y={menu.y} onClose={() => setMenu(null)} attrs={{ "data-detailframemenu": "1" }} groups={[
-        [openItem({ why: srcOf(menu.it, menu.imgs) ? null : "ภาพยังโหลดไม่เสร็จ", run: () => { const x = menu; setMenu(null); open(x.it, x.imgs, null); } })],
-        [{ id: "grab", label: "แตกเฟรมรอบภาพนี้", hint: "5 วินาที", icon: <IcFrames size={15} />, run: () => { const x = menu; setMenu(null); go(x.it.n, x.it.ms); } }],
-      ] satisfies CtxItem[][]} />}
+      <LikesTab key={m.path} movie={m.path} rec={m} table={null} saved={saved} aspect={16 / 9} compact onOpen={(it, imgs, rect) => open(it, imgs, rect)} onMenu={(e, it, imgs) => setMenu({ x: e.clientX, y: e.clientY, it, imgs })} onSaveAll={() => onPage("framegrab")} />
+      {menu && mi && <CtxMenu menu="detailFrames" title={m.name} sub={galMenuSub(mi)} x={menu.x} y={menu.y} onClose={() => setMenu(null)} attrs={{ "data-detailframemenu": "1" }}
+        groups={galleryMenuGroups(mi, acts, { close: () => setMenu(null), info: () => setInfo(mi),
+          open: { why: srcOf(menu.it, menu.imgs) ? null : "ภาพยังโหลดไม่เสร็จ", run: () => open(menu.it, menu.imgs, null) },
+          // เปิดหน้าคลังภาพแล้วเลื่อนไปหาภาพนี้ กะพริบบอก ไม่เปิดภาพใหญ่ (พี่กันสั่ง "พอกดเเล้วมันจะเปิดแกลเลอรี่ เเล้วก็เลื่อนหาภาพนั้นเเล้วกนะพริบบอก เเต่มันจะไม่เปิดรูปใหญ่จึ้นมานะ")
+          extra: [{ id: "inGallery", label: "เปิดในคลังภาพ", icon: <IcGallery size={15} />, run: () => { setMenu(null); requestGalleryJump(mi.key); onPage("gallery"); } }] })} />}
+      {info && <GalInfoDialog it={info} onClose={() => setInfo(null)} />}
       {big && cur && <ImageViewer src={srcOf(cur, big.imgs)} thumb={big.imgs[cur.n]} originRect={big.rect ?? undefined} onClose={() => setBig(null)}
         info={{ name: `${m.name} ${cur.ms >= 0 ? clock(cur.ms) : ""} เฟรม ${cur.n.toLocaleString("en-US")}` }}
         hasPrev={big.i > 0} hasNext={big.i < items.length - 1}

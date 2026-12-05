@@ -4,6 +4,7 @@
    inline ขึ้นเต็มพื้นที่เนื้อหาของหน้าเฟรมแทนหน้าต่างซ้อน ภาพของจุดที่เลือกใหญ่ตามที่ว่าง (BUGS ข้อ 179 พี่กันถาม "ทำไมหน้านี้เราไม่ทำใหญ่ๆเลย ไม่ต้อง popup ให้มันอยู่ในหน้านี้เลย" "เพราะเรารู้สึกว่าภาพมันเล็ก")
    ไม่ส่ง inline เป็นหน้าต่างซ้อนของหน้าดูหนังตามข้อ 175.55 แต่กว้างและภาพสูงตามขนาดจอ (พี่กันเลือก "หน้าดูหนังคงเป็นหน้าต่างเดิม")
    ปิดได้ทางปุ่มยกเลิกกับ Esc ทั้งสองแบบ */
+import type { CoverImage } from "../poster/PosterPage";
 import { useEffect, useRef, useState } from "react";
 import Dialog from "../../components/Dialog";
 import { useEscClose } from "../../lib/popup";
@@ -36,7 +37,7 @@ const HELP_TIP: Tip = { w: "", o: [
 ] };
 const Help = () => <span className="grd-help" data-range-help><InfoTip title="วิธีเลือกช่วงเวลา" tip={HELP_TIP} /></span>;
 
-export default function RangeDialog(p: { inline?: boolean; onCover?: (image: string) => void; movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; blockWhy?: string | null; onGo: (r: Range) => void; onClose: () => void }) {
+export default function RangeDialog(p: { inline?: boolean; onCover?: (image: CoverImage) => void; movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; blockWhy?: string | null; onGo: (r: Range) => void; onClose: () => void }) {
   const count = p.table.times.length, durMs = p.fr.timeAt(count);
   const [r, setR] = useState<Range>(p.init);
   const [aTxt, setATxt] = useState(clock(p.fr.timeAt(p.init.a)));
@@ -133,7 +134,7 @@ export default function RangeDialog(p: { inline?: boolean; onCover?: (image: str
             onStep={stepBy} onCover={p.onCover} />
         </div>
         <div className="grd-cap small" data-grd-cap="all">ทั้งเรื่อง ยาว {clock(durMs, false)} กดตรงไหนก็ได้เพื่อย้ายช่วงไปที่นั่น</div>
-        <Timeline {...tl} label="เลือกช่วงบนเส้นเวลาทั้งเรื่อง" markFrame={focus} scale plain onDrag={(on) => setDragging(on ? "all" : null)} />
+        <Timeline {...tl} label="เลือกช่วงบนเส้นเวลาทั้งเรื่อง" markFrame={focus} scale plain loadBar onDrag={(on) => setDragging(on ? "all" : null)} />
         {/* เส้นใกล้ช่วงที่เลือก ขยายราว 30 ถึง 90 วินาทีรอบช่วง ขีดคีย์เฟรม ปุ่มจับปลายช่วงลากได้ (BUGS ข้อ 175.3 175.4) */}
         <div className="grd-cap small" data-grd-cap="near">ใกล้ช่วงที่เลือก {clock(win.from, false)} ถึง {clock(win.to, false)} ลากปลายแถบสีเพื่อปรับ
           <InfoTip title="เส้นใกล้ช่วงที่เลือก" tip={NEAR_TIP} />

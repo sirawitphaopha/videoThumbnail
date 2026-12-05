@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { inApp } from "../lib/api";
+import { appVersion } from "../lib/appVersion";
 import { TbClose, TbMax, TbMin, TbRestore } from "./icons";
 
 export default function TitleBar() {
@@ -22,7 +23,8 @@ export default function TitleBar() {
 
   return (
     <header className="titlebar" data-tauri-drag-region>
-      <span className="ttl-text" data-tauri-drag-region>ชั้นหนัง</span>
+      {/* เลขรุ่นต่อท้ายชื่อ ตัวเล็กสีจาง (BUGS ข้อ 203.68 "เอาเวอ่์ชั่นต่อท้ายชื่อบนบาร์") */}
+      <span className="ttl-text" data-tauri-drag-region>ชั้นหนัง<span className="ttl-ver" data-tauri-drag-region data-ttl-ver>v{appVersion}</span></span>
       {/* ช่องให้หน้าเสียบของขึ้นแถบชื่อ (หน้าซับไตเติล BUGS ข้อ 149) · ว่างแล้วไม่กินที่ */}
       <span className="ttl-slot" data-ttl-slot data-tauri-drag-region />
       <div className="ctl">

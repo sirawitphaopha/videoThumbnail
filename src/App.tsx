@@ -15,7 +15,7 @@ import SettingsPage from "./pages/settings/SettingsPage";
 import BitratePage from "./pages/bitrate/BitratePage";
 import DevParts from "./pages/dev/DevParts";
 import ShelfPage from "./pages/shelf/ShelfPage";
-import PosterPage, { type PosterStart } from "./pages/poster/PosterPage";
+import PosterPage, { posterStartOf, type PosterStart } from "./pages/poster/PosterPage";
 import LinkPage from "./pages/link/LinkPage";
 import { setLinkJob, useLinkJob } from "./lib/linkJob";
 import AvPage from "./pages/av/AvPage";
@@ -104,9 +104,8 @@ function Frame() {
 
   const parts = import.meta.env.DEV && hash === "#parts";
   // กดแล้วเมนูขยับทันที ไม่รอบันทึกลงไฟล์ · บันทึกไม่สำเร็จ แถบแจ้งขึ้นแล้วกลับค่าเดิม
-  const [navNow, setNavNow] = useState<boolean | null>(null);
-  const navSeq = useRef(0), navChain = useRef<Promise<unknown>>(Promise.resolve());
-  const collapsed = navNow ?? settings?.sidebarCollapsed ?? false;
+  const navChain = useRef<Promise<unknown>>(Promise.resolve());
+  const collapsed = settings?.sidebarCollapsed ?? false;
   const reminder = settings?.recheckReminderDays ?? 30;
   const checkCount = useMemo(() => movies.filter((m) => { const k = kindOf(m, reminder); return k === "warn" || k === "bad"; }).length, [movies, reminder]);
   const totalSize = useMemo(() => movies.filter((m) => !m.missing).reduce((s, m) => s + m.size, 0), [movies]);
@@ -122,10 +121,10 @@ function Frame() {
             page={page}
             onPage={(p) => { goPage(p); if (parts) location.hash = ""; }}
             collapsed={collapsed}
-            onToggle={() => {
-              // กดเร็วสองครั้ง ค่าที่จะโชว์ล้างเฉพาะเมื่อคำสั่งที่จบเป็นคำสั่งล่าสุด และส่งคำสั่งต่อกันตามลำดับ ค่าที่บันทึกเป็นค่าสุดท้ายเสมอ (AUDIT ข้อ 140)
-              const next = !collapsed, my = ++navSeq.current; setNavNow(next);
-              navChain.current = navChain.current.catch(() => {}).then(() => update({ sidebarCollapsed: next })).finally(() => { if (my === navSeq.current) setNavNow(null); });
+            onToggle={(next) => {
+              // แถบเมนูเปลี่ยนเองทันที (Sidebar.tsx) ที่นี่บันทึกอย่างเดียวหลังเมนูเลื่อนจบ ส่งคำสั่งต่อกันตามลำดับ ค่าที่บันทึกเป็นค่าสุดท้ายเสมอ (AUDIT ข้อ 140 · BUGS ข้อ 203.67)
+              navChain.current = navChain.current.catch(() => {}).then(() => update({ sidebarCollapsed: next }));
+              return navChain.current;
             }}
             shelfCount={movies.length}
             checkCount={checkCount}
@@ -143,8 +142,8 @@ function Frame() {
                   // หนังบนชั้นวางไปหน้าข้อมูลไฟล์ของชั้นวาง ได้ปกกับค่า hash ที่จดไว้ ไม่อยู่บนชั้นวางไปหน้า MediaInfo
                   onInfo: (path, id) => { if (id && movies.some((m) => m.id === id)) { setInfoId(id); setPage("shelf"); } else { setMiPath(path); setPage("mediainfo"); } },
                 }} />)}
-                {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage({ path: image }); setPage("poster"); }} onSettings={() => { requestSettingsSec("frames"); setPage("settings"); }} />)}
-                {slot("gallery", <GalleryPage onWatch={openWatch} onGrab={openGrab} onCover={(movie, image) => { setPosterPath(movie); setPosterImage({ path: image }); setPage("poster"); }} />)}
+                {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPage("poster"); }} onSettings={() => { requestSettingsSec("frames"); setPage("settings"); }} />)}
+                {slot("gallery", <GalleryPage onWatch={openWatch} onGrab={openGrab} onCover={(movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPage("poster"); }} />)}
                 {slot("poster", <PosterPage initialPath={posterPath} initialImage={posterImage} onPage={goPage} onShelf={(id) => { setShelfSel(id); setPage("shelf"); }} onConsumed={() => { setPosterPath(null); setPosterImage(null); }} />)}
                 {slot("link", <LinkPage />)}
                 {slot("av", <AvPage initialPath={avPath} onConsumed={() => setAvPath(null)} onPage={goPage} onGraph={(path, track) => openGraph({ path, track })} />)}

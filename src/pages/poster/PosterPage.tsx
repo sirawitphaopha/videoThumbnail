@@ -18,7 +18,11 @@ import PosterDialogs from "./PosterDialogs";
 
 /** ปุ่มรวมเข้าไฟล์ของปกจับคู่ · รูปกับค่าครอปที่ทำไว้แล้ว ไม่ต้องครอปซ้ำ · เปิดหน้าครอปแก้ต่อได้จากการ์ดรูป */
 /** geo ค่าครอปที่ทำไว้แล้ว · ไม่มี = เปิดรูปแล้วให้ครอปเอง (เฟรมที่ส่งมาเป็นปกจากหน้าเฟรม BUGS ข้อ 170 · ROADMAP 28.19) */
-export type PosterStart = { path: string; geo?: Geometry | null };
+/** pending ภาพที่ยังถอดไม่เสร็จ พาไปหน้านี้ทันที แล้วการ์ดรูปขึ้นสถานะกำลังเปิดจนได้ไฟล์ (BUGS ข้อ 203.61 "ตอนกดใส่เป็นปก มันควรเด้งไปหน้าทำปกเลยทันทีทันได ไม่ใช่รอแวบนึง") */
+export type PosterStart = { path: string; geo?: Geometry | null; pending?: Promise<string> };
+/** รูปที่ส่งมาเป็นปก เป็นไฟล์แล้วหรือยังถอดอยู่ */
+export type CoverImage = string | Promise<string>;
+export const posterStartOf = (image: CoverImage): PosterStart => (typeof image === "string" ? { path: image } : { path: "", pending: image });
 
 export default function PosterPage(p: PoProps) {
   const c0 = usePosterBase(p);

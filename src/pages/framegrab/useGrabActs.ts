@@ -1,4 +1,5 @@
 /* งานบนภาพของหน้าเฟรม บันทึก คัดลอก หัวใจ ส่งไปเป็นปก ดูหนังตรงเฟรม เปิดโฟลเดอร์ (BUGS ข้อ 170 ขั้น 5 6) */
+import type { CoverImage } from "../poster/PosterPage";
 import { useEffect, useState } from "react";
 import { api, grabApi, type ColorInfo, type Movie, type SavedOut } from "../../lib/api";
 import { colorOf, hdrKey, richDecide } from "../../lib/hdrAsk";
@@ -14,7 +15,7 @@ import { FORMATS, formatOfPath } from "./saveFormats";
 import type { GrabCtx } from "./useGrab";
 
 export function useGrabActs(pg: GrabCtx, rec: Movie | null, files: Record<number, string>, subOpt: SubOpt | null, delay: number,
-  o: { onWatch: (movie: string, id: string | null, ms: number) => void; onCover: (movie: string, image: string) => void }) {
+  o: { onWatch: (movie: string, id: string | null, ms: number) => void; onCover: (movie: string, image: CoverImage) => void }) {
   const { g } = pg;
   const toast = useToast();
   const { settings } = useSettings();
@@ -37,7 +38,7 @@ export function useGrabActs(pg: GrabCtx, rec: Movie | null, files: Record<number
   // เลือกชนิดไฟล์จากข้อบันทึกภาพตัวกลาง จำเป็นค่าตั้งก่อนบันทึก (components/saveMenu.tsx BUGS ข้อ 203.49)
   const fsave = useFrameSave();
   /** ชนิดที่บันทึกไว้แล้วของเฟรมนี้ กดซ้ำชนิดเดิมไม่ได้ ชนิดอื่นบันทึกซ้ำได้ (แบบหน้าคลังภาพ ข้อ 203.45) */
-  const fmtWhy = (n: number, withSub: boolean, f: SaveFormat) => saved.some((s) => s.exists && s.n === n && (withSub ? s.tag.startsWith("sub") : !s.tag) && formatOfPath(s.path) === f) ? `บันทึกเป็น ${FORMATS.find((x) => x.value === f)?.label ?? f} ไว้แล้ว` : null;
+  const fmtWhy = (n: number, withSub: boolean, f: SaveFormat) => saved.some((s) => s.exists && s.n === n && (withSub ? s.tag.startsWith("sub") : !s.tag) && formatOfPath(s.path) === f) ? `ภาพนี้มีไฟล์ ${FORMATS.find((x) => x.value === f)?.label ?? f} อยู่แล้ว` : null;
   /** บันทึกเฟรมเหล่านี้ · เปิดซับในภาพขยายอยู่ ส่งซับไปด้วย · format เลือกจากเมนู ไม่ส่ง = ตามค่าตั้ง */
   const save = async (ns: number[], withSub = false, format?: SaveFormat, q?: number) => {
     if (!gm || !ns.length) return;

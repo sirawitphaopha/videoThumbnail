@@ -119,27 +119,76 @@ const lanes = await p.$$eval("[data-rangedlg] [data-wtl]", (ls) => ls.map((l) =>
 check("188.2 เส้นเวลาทั้งสองเส้นมีหัวใจตรงเฟรมที่กดหัวใจ สีชมพูแดงสีเดียวกับหัวใจในเมนู", lanes.length === 2 && lanes.every((l) => l.some((x) => Math.abs(x.ms - want) <= 1 && x.fill === menuPink && pinkish(x.fill))), JSON.stringify({ want, menuPink, lanes }));
 if (SHOTS) await p.screenshot({ path: `${OUT}/4-หัวใจบนเส้นเวลา.png` });
 
-// ---------- กดเส้นเวลาทั้งเรื่องแล้วได้เฟรมของภาพที่เห็นตอนชี้ ----------
-// ระบบจำลองไม่มีภาพตัวอย่างทั้งเรื่อง ภาพตอนชี้เส้นบนเป็นภาพคีย์เฟรม (ทุก 96 เฟรม) · ชี้ห่างคีย์เฟรม 60 เฟรม กดแล้วต้องได้คีย์เฟรมนั้น ไม่ใช่เฟรมตรงเมาส์
+// ---------- แถบสีอ่านภาพตัวอย่างทั้งเรื่อง (BUGS ข้อ 203.64) ----------
+// ป้อนความคืบหน้าเองผ่านช่องทางทดสอบ __trickSet · ถึง 30% ของเรื่อง แถบกว้าง 30% ของเส้น · ครบแล้วจางหายในไม่ถึง 1.5 วินาที · เส้นใกล้ช่วงที่เลือกไม่มีแถบนี้
+const lmv = await p.evaluate(() => document.querySelector("[data-rangedlg]") && window.__trickSet ? true : false);
+const movPath = mv?.path;
+await p.evaluate(([m, d]) => window.__trickSet(m, Array.from({ length: 30 }, (_, i) => Math.round((d * 0.3 * (i + 1)) / 30)), false), [movPath, DUR_MS]);
+await sleep(700);
+const lb = await p.evaluate(() => { const ls = [...document.querySelectorAll("[data-rangedlg] [data-wtl]")]; const l = ls[0].querySelector("[data-wtlload]"), t = ls[0].querySelector("[data-wtlbar]").getBoundingClientRect(); return { n0: !!l, n1: !!ls[1]?.querySelector("[data-wtlload]"), frac: l ? Math.round((l.getBoundingClientRect().width / t.width) * 100) : null, op: l ? getComputedStyle(l).opacity : null }; });
+check("203.64 อ่านภาพตัวอย่างถึง 30% ของเรื่อง แถบสีบนเส้นทั้งเรื่องกว้าง 30% เส้นใกล้ช่วงไม่มีแถบ", lmv && lb.n0 && !lb.n1 && Math.abs(lb.frac - 30) <= 2 && lb.op === "1", JSON.stringify(lb));
+await p.evaluate(([m, d]) => window.__trickSet(m, Array.from({ length: 60 }, (_, i) => Math.round((d * (i + 1)) / 60)), true), [movPath, DUR_MS]);
+await sleep(1600);
+const lb2 = await p.evaluate(() => { const l = document.querySelector("[data-rangedlg] [data-wtl] [data-wtlload]"); return l ? { s: l.dataset.wtlload, op: getComputedStyle(l).opacity } : null; });
+check("203.64 อ่านครบแล้วแถบเต็มเส้นแล้วจางหาย", !!lb2 && lb2.s === "done" && lb2.op === "0", JSON.stringify(lb2));
+
+// ---------- กดเส้นเวลาทั้งเรื่อง ขีดตกตรงจุดที่กด (BUGS ข้อ 203.60) ----------
+// ระบบจำลองไม่มีภาพตัวอย่างทั้งเรื่อง ภาพตอนชี้เส้นบนเป็นภาพคีย์เฟรม (ทุก 96 เฟรม)
+// ① ภาพที่เห็นห่างจุดที่ชี้ไม่เกิน 2 จุดบนจอ กดแล้วได้เฟรมของภาพนั้น (ข้อ 186) ② ห่างเกิน 2 จุด ขีดตกตรงจุดที่กด ไม่ไหลไปที่ภาพก่อนหน้า
+// ③ กดซ้ำที่ขีดเดิมห้าครั้ง ขีดไม่ขยับ (วิดีโอของพี่กัน ขีดไหลซ้าย 11 จุดแล้วกระดิก 1 จุดทุกครั้งที่กด)
 const topBar = await box(await p.$("[data-rangedlg] [data-wtl] [data-wtlbar]"));
-const k = 20, mouseFrame = k * KEY_EVERY + 60;
-const x = topBar.l + (topBar.w * ((mouseFrame * 1000) / FPS)) / DUR_MS, y = topBar.t + topBar.h / 2;
-await p.mouse.move(x - 30, y); await sleep(150);
-await p.mouse.move(x, y);
-const peek = await until(() => p.$("[data-wtlpeek] img"), 6000);
-check("186 ชี้เส้นเวลาทั้งเรื่องแล้วภาพตอนชี้ขึ้น", !!peek);
+const pxOf = (fr) => (topBar.w * ((fr * 1000) / FPS)) / DUR_MS;
+const fr1px = Math.max(1, Math.floor((DUR_MS / topBar.w) * FPS / 1000));
+const markNow = () => p.$eval("[data-rangedlg] [data-wtl] [data-wtlmark]", (e) => Number(e.getAttribute("data-wtlmark"))).catch(() => NaN);
+const clickAt = async (fr) => {
+  const x = topBar.l + pxOf(fr), y = topBar.t + topBar.h / 2;
+  await p.mouse.move(x - 30, y); await sleep(150); await p.mouse.move(x, y);
+  await until(() => p.$("[data-wtlpeek] img"), 6000);
+  await p.mouse.down(); await p.mouse.up(); await sleep(400);
+  return x;
+};
+const k = 20;
+await clickAt(k * KEY_EVERY + fr1px);
+await p.mouse.move(640, 60); await sleep(500);
+const markNear = await markNow();
+check("186 ภาพที่เห็นห่างจุดที่ชี้ไม่ถึง 2 จุดบนจอ กดแล้วได้เฟรมของภาพนั้น (คีย์เฟรม)", markNear === k * KEY_EVERY, JSON.stringify({ mouseFrame: k * KEY_EVERY + fr1px, keyframe: k * KEY_EVERY, markNear, fr1px }));
+const far = k * KEY_EVERY + 60, farPx = pxOf(60);
+// 203.60.3 ชี้ห่างภาพที่เห็นเกิน 2 จุด เส้นชี้ตำแหน่งกับป้ายเวลาอยู่ตรงภาพที่เห็นตั้งแต่ตอนชี้ กดแล้วได้เฟรมของภาพนั้น ขีดหลังกดอยู่ตรงเส้นตอนชี้ ไม่เลื่อน
+const xFar = topBar.l + pxOf(far), yFar = topBar.t + topBar.h / 2;
+await p.mouse.move(xFar - 30, yFar); await sleep(150); await p.mouse.move(xFar, yFar);
+await until(() => p.$("[data-wtlpeek] img"), 6000);
+const hvFar = await p.$eval("[data-rangedlg] [data-wtl] [data-wtlhover]", (e) => e.getBoundingClientRect().left);
 await p.mouse.down(); await p.mouse.up(); await sleep(400);
 await p.mouse.move(640, 60); await sleep(500);
-const mark = await p.$eval("[data-rangedlg] [data-wtl] [data-wtlmark]", (e) => Number(e.getAttribute("data-wtlmark"))).catch(() => NaN);
-check("186 กดแล้วได้เฟรมของภาพที่เห็นตอนชี้ (คีย์เฟรมก่อนจุดที่ชี้) ไม่ใช่เฟรมตรงเมาส์", mark === k * KEY_EVERY, JSON.stringify({ mouseFrame, keyframe: k * KEY_EVERY, mark }));
+const markFar = await markNow();
+const mkLeft = await p.$eval("[data-rangedlg] [data-wtl] [data-wtlmark]", (e) => e.getBoundingClientRect().left);
+check("203.60.3 ชี้ห่างภาพที่เห็น 60 เฟรม เส้นตอนชี้อยู่ตรงภาพนั้น กดแล้วได้เฟรมของภาพนั้น ขีดหลังกดอยู่ตรงเส้นตอนชี้", farPx > 2 && markFar === k * KEY_EVERY && Math.abs(hvFar - mkLeft) <= 0.6 && hvFar < xFar - 2, JSON.stringify({ far, markFar, keyframe: k * KEY_EVERY, hvFar, mkLeft, xFar, farPx: Math.round(farPx * 10) / 10 }));
+const marks = [];
+for (let i = 0; i < 5; i++) { await p.mouse.move(xFar, topBar.t + topBar.h / 2); await sleep(200); await p.mouse.down(); await p.mouse.up(); await sleep(300); marks.push(await markNow()); }
+check("203.60 กดซ้ำที่ขีดเดิมห้าครั้ง ขีดอยู่ที่เดิมทุกครั้ง", marks.every((m) => m === markFar), JSON.stringify({ markFar, marks }));
+// เส้นชี้ตำแหน่งสีเข้มอยู่ที่เมาส์ทั้งตอนชี้ ตอนกดค้าง และตอนปล่อย ชี้ห่างจุดหลักของช่วง 2 จุด (203.60.2 เดิมกดลงแล้วเส้นกระโดดไปจุดหลักของช่วง ปล่อยแล้วกลับ)
+const hv = () => p.$eval("[data-rangedlg] [data-wtl] .wtl-hover", (e) => Math.round(e.getBoundingClientRect().left * 10) / 10).catch(() => null);
+const rl = await p.$eval("[data-rangedlg] [data-wtl] .wtl-range", (e) => e.getBoundingClientRect().left);
+const hx = Math.round(rl) + 3, hy = topBar.t + topBar.h / 2;
+await p.mouse.move(hx, hy); await sleep(400);
+const h0 = await hv(); await p.mouse.down(); await sleep(300); const h1 = await hv(); await p.mouse.up(); await sleep(400); const h2 = await hv();
+check("203.60.2 กดค้างที่แถบช่วงแล้วปล่อย เส้นชี้ตำแหน่งสีเข้มไม่ขยับ", h0 != null && h0 === h1 && h1 === h2, JSON.stringify({ h0, h1, h2 }));
+await p.mouse.move(640, 60); await sleep(300);
 
 // ---------- ส่งไปเป็นปก ----------
 await until(() => p.$("[data-rangedlg] [data-wtlrest] img"));
 await openRestMenu();
 await clearLog();
+// ถอดภาพเต็มช้า 2 วินาที หน้ายังต้องไปหน้าใส่โปสเตอร์ทันที การ์ดรูปขึ้นกำลังเปิดระหว่างรอ (BUGS ข้อ 203.61 เดิมรอถอดเสร็จก่อนค่อยไป)
+await p.evaluate(() => { window.__grabFullMs = 2000; });
+const t0 = Date.now();
 await p.click('[data-rangepeekmenu] [data-mm="cover"]');
 const onPoster = await until(async () => (await navOn()) === "ใส่โปสเตอร์", 8000);
-await sleep(1500);
+const navMs = Date.now() - t0;
+const opensEarly = (await log("poster_open")).length;
+check("203.61 กดส่งไปเป็นปก ไปหน้าใส่โปสเตอร์ทันทีไม่รอถอดภาพเต็ม (ถอดช้า 2 วินาที ไปถึงหน้าในไม่ถึง 600 ms ยังไม่เปิดรูป)", !!onPoster && navMs < 600 && opensEarly === 0, JSON.stringify({ navMs, opensEarly }));
+await sleep(2800);
+await p.evaluate(() => { delete window.__grabFullMs; });
 const opens = await log("poster_open");
 check("187 ส่งภาพไปเป็นปกแล้วไปหน้าใส่โปสเตอร์ เปิดรูปที่ส่งมาครั้งเดียว (เดิมสองครั้งซ้อน ภาพย่อในหน้าต่างครอปโดนลบ)", !!onPoster && opens.length === 1, JSON.stringify({ page: await navOn(), poster_open: opens.length }));
 
@@ -204,7 +253,19 @@ if (card) {
   const dm = await until(() => p.$("[data-detailframemenu]"), 3000);
   const items = dm ? await p.$$eval("[data-detailframemenu] [data-mm]", (l) => l.map((x) => `${x.getAttribute("data-mm")}:${x.innerText.replace(/\s+/g, " ").trim()}`)) : [];
   check("190 คลิกขวาที่ภาพในการ์ดมีข้อ ดูภาพเต็มจอ กับ แตกเฟรมรอบภาพนี้", items.some((s) => s.startsWith("open:") && /ดูภาพเต็มจอ/.test(s)) && items.some((s) => s.startsWith("grab:") && /แตกเฟรมรอบภาพนี้/.test(s)), JSON.stringify(items));
-  await p.keyboard.press("Escape");
+  // เมนูชุดเดียวกับหน้าคลังภาพ เพิ่มข้อเปิดในคลังภาพต่อจากดูภาพเต็มจอ หัวเมนูบอกเวลาและเฟรม (BUGS ข้อ 203.57)
+  const ids = items.map((s) => s.split(":")[0]);
+  const sub = await p.$eval("[data-detailframemenu] [data-mmheadsub]", (e) => e.textContent).catch(() => "");
+  check("203.57 เมนูการ์ดเฟรมที่ชอบเหมือนคลังภาพ เพิ่มเปิดในคลังภาพ เรียง open inGallery info save copy cover like watch grab reveal", ids.join() === "open,inGallery,info,save,copy,cover,like,watch,grab,reveal" && /เฟรม [\d,]+$/.test(sub), JSON.stringify({ ids, sub }));
+  const fr = /เฟรม ([\d,]+)$/.exec(sub)?.[1]?.replace(/,/g, "");
+  await p.click("[data-detailframemenu] [data-mm=inGallery]");
+  const fl = await until(() => p.$("[data-gal-flash]"), 4000);
+  const flInfo = fl ? await fl.evaluate((c) => { const r = c.getBoundingClientRect(); return { key: c.dataset.galCell, anim: getComputedStyle(c.querySelector(".gimg")).animationName, inView: r.top >= 0 && r.bottom <= innerHeight }; }) : null;
+  const viewer2 = await p.$('button.ivw-btn[title="ปิด (Esc)"]');
+  check("203.57 กดเปิดในคลังภาพ ไปหน้าคลังภาพ ภาพนั้นอยู่ในจอและกะพริบ ไม่เปิดภาพใหญ่", (await navOn()) === "คลังภาพ" && !!flInfo && flInfo.key.endsWith(`|${fr}`) && flInfo.anim === "galflash" && flInfo.inView && !viewer2, JSON.stringify({ page: await navOn(), flInfo, fr, viewer: !!viewer2 }));
+  if (SHOTS) await p.screenshot({ path: `${OUT}/8-เปิดในคลังภาพ.png` });
+  await sleep(2600);
+  check("203.57 กะพริบแล้วหยุดเอง", !(await p.$("[data-gal-flash]")));
 }
 
 check("ไม่มีข้อผิดพลาดของหน้า", errs.length === 0, errs.slice(0, 3).join(" | "));

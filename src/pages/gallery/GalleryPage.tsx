@@ -2,13 +2,13 @@
    พี่กันเคาะ 1 ธ.ค. 2569 ทำทั้งสามแบบ สลับแบบได้ในหน้า เปิดมาเป็นแบบรายชื่อเรื่องด้านซ้าย จำแบบที่เลือกไว้ในเครื่อง
    แบบรายชื่อเรื่อง เลือกเรื่องทางซ้าย ภาพของเรื่องนั้นทางขวา · แบบแยกตามเรื่อง ภาพทุกเรื่องเรียงต่อกันลงมา · แบบตามวันที่เก็บ รวมทุกภาพแบ่งกลุ่มตามวันที่
    กดภาพดูเต็มจอ · คลิกขวาบันทึก คัดลอก ส่งไปเป็นปก ไปดูหนังตรงเฟรมนั้น */
+import type { CoverImage } from "../poster/PosterPage";
 import { useEffect, useMemo, useState } from "react";
-import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
+import CtxMenu from "../../components/CtxMenu";
 import ImageViewer from "../../components/ImageViewer";
-import { IcFrames, IcInfo, IcWatch } from "../../components/icons";
 import GalInfoDialog from "./GalInfoDialog";
-import { saveMenuItems } from "../../components/saveMenu";
-import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../components/menuItems";
+import { galleryMenuGroups, galMenuSub } from "./galleryMenu";
+import { takeGalleryJump, useGalleryJump } from "../../lib/galleryJump";
 import { usePageActive } from "../../lib/pageActive";
 import type { GrabReq } from "../../lib/grabJob";
 import { clock } from "../framegrab/grabCalc";
@@ -24,7 +24,7 @@ const LAYOUT_KEY = "ms.galLayout";
 const readLayout = (): GalLayout => { try { const v = localStorage.getItem(LAYOUT_KEY); return v === "stack" || v === "date" ? v : "side"; } catch { return "side"; } };
 const n2 = (v: number) => v.toLocaleString("en-US");
 
-export default function GalleryPage(p: { onWatch: (movie: string, id: string | null, ms: number) => void; onGrab: (r: GrabReq) => void; onCover: (movie: string, image: string) => void }) {
+export default function GalleryPage(p: { onWatch: (movie: string, id: string | null, ms: number) => void; onGrab: (r: GrabReq) => void; onCover: (movie: string, image: CoverImage) => void }) {
   const active = usePageActive();
   const data = useGalleryData(active);
   const acts = useGalleryActs({ ...p, refresh: data.refresh });
@@ -68,6 +68,28 @@ export default function GalleryPage(p: { onWatch: (movie: string, id: string | n
     onMenu: (e, it) => setMenu({ x: e.clientX, y: e.clientY, it }),
   };
   useEffect(() => { if (!active) { setMenu(null); setBig(null); setInfo(null); } }, [active]);
+  // เปิดในคลังภาพจากการ์ดเฟรมที่ชอบ เลื่อนไปหาภาพแล้วกะพริบบอก ไม่เปิดภาพใหญ่ (BUGS ข้อ 203.57)
+  // ภาพโดนตัวกรองหรือคำค้นซ่อนอยู่ ล้างให้เห็นก่อน · แบบรายชื่อเรื่องเลือกเรื่องของภาพนั้น
+  const jump = useGalleryJump();
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    if (!jump || !active || !data.ready) return;
+    const key = takeGalleryJump(), it = key ? data.items.find((x) => x.key === key) : null;
+    if (!it) return;
+    if (!passFilter(it, filter)) setFilter("all");
+    if (q.trim() && !searchItems([it], q).items.length) setQ("");
+    if (layout === "side") setSel(it.m.path);
+    setFlash(it.key);
+  }, [jump, active, data.ready, data.items]);
+  useEffect(() => {
+    if (!flash) return;
+    const el = document.querySelector<HTMLElement>(`[data-gal-cell="${CSS.escape(flash)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.setAttribute("data-gal-flash", "1");
+    const t = window.setTimeout(() => { el.removeAttribute("data-gal-flash"); setFlash(null); }, 2400);
+    return () => { window.clearTimeout(t); el.removeAttribute("data-gal-flash"); };
+  }, [flash, shown.length, layout, selKey]);
   // ภาพเต็มจอคลิกขวาได้ เมนูของภาพที่กำลังดูลอยทับตัวดูรูป แบบส่วนเลือกช่วงของหน้าเฟรม RestPeek (BUGS ข้อ 203.39 "ขยายเเล้ว ขอคลิกขวาได้ด้วย")
   const bigCur = big ? big.list[big.i] ?? null : null;
   useEffect(() => {
@@ -77,24 +99,9 @@ export default function GalleryPage(p: { onWatch: (movie: string, id: string | n
     return () => window.removeEventListener("contextmenu", on, true);
   }, [bigCur]);
 
-  const menuGroups = (it: GalItem, view = false): CtxItem[][] => {
-    const go = (f: () => void) => () => { setMenu(null); f(); };
-    const gone = acts.goneWhy(it);
-    return [
-      // ในตัวดูรูปเต็มจอไม่มีข้อดูภาพเต็มจอ เปิดอยู่แล้ว
-      ...(view ? [] : [[openItem({ why: acts.bigWhy(it), run: go(() => show(shown, shown.findIndex((x) => x.key === it.key), null)) })]]),
-      // ดูรายละเอียดภาพ คล้าย MediaInfo (ข้อ 203.47)
-      [{ id: "info", label: "ดูรายละเอียดภาพ", icon: <IcInfo size={15} />, run: go(() => setInfo(it)) }],
-      // ข้อบันทึกภาพตัวกลาง components/saveMenu.tsx ชนิดที่บันทึกไว้แล้วกดไม่ได้พร้อมเหตุผล (BUGS ข้อ 203.36 203.45 203.49)
-      [...saveMenuItems({ fi: acts.fi, why: acts.saveWhy(it), fmtWhy: (f) => acts.fmtWhy(it, f), onSave: (f, q) => { setMenu(null); void acts.saveAs(it, f, q); } }),
-        copyItem({ why: gone, run: go(() => void acts.copy(it)) }), coverItem({ why: gone, run: go(() => void acts.cover(it)) })],
-      // เลิกหัวใจ หรือกดหัวใจให้ภาพที่บันทึกโดยไม่ได้กดหัวใจ (ข้อ 203.36 "ให้มีปุ่มกดหัวใจออก") ชื่อตามตัวกลาง components/menuItems.tsx (ข้อ 203.53)
-      [likeItem({ liked: it.liked, why: acts.likeOff(it), run: go(() => void acts.like(it, !it.liked)) })],
-      [{ id: "watch", label: "ไปดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, why: gone, run: go(() => void acts.watch(it)) },
-        { id: "grab", label: "แตกเฟรมรอบภาพนี้", hint: "5 วินาที", icon: <IcFrames size={15} />, why: gone, run: go(() => void acts.grab(it)) },
-        revealItem({ why: acts.revealWhy(it), run: go(() => acts.reveal(it)) })],
-    ];
-  };
+  // ชุดเมนูกลาง galleryMenu.tsx ใช้ร่วมกับการ์ดเฟรมที่ชอบในแผงรายละเอียด (BUGS ข้อ 203.57) · ในตัวดูรูปเต็มจอไม่มีข้อดูภาพเต็มจอ เปิดอยู่แล้ว
+  const menuGroups = (it: GalItem, view = false) => galleryMenuGroups(it, acts, { close: () => setMenu(null), info: () => setInfo(it),
+    open: view ? undefined : { why: acts.bigWhy(it), run: () => show(shown, shown.findIndex((x) => x.key === it.key), null) } });
 
   const head = <GalHead title={title} sub={sub} layout={layout} onLayout={setLayout} filter={filter} onFilter={setFilter} q={q} onQ={setQ} swapLabel={found.swapLabel} sort={eff} onSort={setSort} sortWhy={sortWhy} />;
   const empty = !data.items.length ? "ยังไม่มีภาพในคลัง กดหัวใจหรือบันทึกเฟรมจากหน้าเฟรมหรือหน้าดูหนัง แล้วภาพจะมาอยู่ที่นี่"
@@ -118,7 +125,7 @@ export default function GalleryPage(p: { onWatch: (movie: string, id: string | n
       </div>
       </div>
       {info && <GalInfoDialog it={info} onClose={() => setInfo(null)} />}
-      {menu && <CtxMenu menu="gallery" title={`${menu.it.m.name} ${menu.it.ms >= 0 ? clock(menu.it.ms, false) : `เฟรม ${n2(menu.it.n)}`}`} x={menu.x} y={menu.y} groups={menuGroups(menu.it, menu.view)} onClose={() => setMenu(null)} attrs={{ "data-gal-menu": "1", ...(menu.view ? { "data-onviewer": "1" } : {}) }} />}
+      {menu && <CtxMenu menu="gallery" title={menu.it.m.name} sub={galMenuSub(menu.it)} x={menu.x} y={menu.y} groups={menuGroups(menu.it, menu.view)} onClose={() => setMenu(null)} attrs={{ "data-gal-menu": "1", ...(menu.view ? { "data-onviewer": "1" } : {}) }} />}
       {big && cur && big.src && <ImageViewer src={big.src} thumb={thumbOf(cur.key) ?? undefined} originRect={big.rect ?? undefined} onClose={() => setBig(null)}
         info={{ name: `${cur.m.name} ${cur.ms >= 0 ? clock(cur.ms) : ""} เฟรม ${n2(cur.n)}`, ...(big.facts ? { sizeBytes: big.facts.bytes ?? undefined, format: big.facts.format, storage: big.facts.folder } : {}), ...(cur.at ? { updatedAt: new Date(cur.at).toISOString() } : {}) }}
         hasPrev={big.i > 0} hasNext={big.i < big.list.length - 1} onPrev={() => show(big.list, big.i - 1, null)} onNext={() => show(big.list, big.i + 1, null)}

@@ -78,3 +78,6 @@ body:has(.ivw-btn) .dlg-back:has([data-galinfo]) { z-index: calc(var(--z-viewer)
 /* กรอบอยู่ที่กล่องที่เลื่อน ไม่ใช่กล่องข้อความ เส้นบนใต้หัวจึงไม่เลื่อนหาย (BUGS ข้อ 203.48.1 "ขีดแบ่งหายไปไหน") */
 .galinfo-scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .galinfo-scroll > .mi { border: 0; border-radius: 0; }
+/* เปิดในคลังภาพจากการ์ดเฟรมที่ชอบ ภาพที่หาเจอกะพริบกรอบสามครั้ง (BUGS ข้อ 203.57) */
+@keyframes galflash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 2px color-mix(in srgb, var(--accent) 45%, transparent); } }
+[data-gal-flash] .gimg { animation: galflash .8s ease-in-out 3; }

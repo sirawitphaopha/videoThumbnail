@@ -1,10 +1,9 @@
 /* เมนูซ้าย กาง 200 · ย่อ 64 เหลือไอคอน (ต้นแบบบรรทัด 460–489 · web-craft 6.22 ③)
    ย่ออยู่ ชี้ไอคอนแล้วขึ้นกล่องชื่อเมนูข้างไอคอนทางขวา ไม่บังเมนูอื่น · เลขนับกลายเป็นจุดชมพูที่มุมไอคอน
    ค่าย่อกางจำไว้ในการตั้งค่า (sidebarCollapsed) เปิดครั้งหน้ายังเหมือนเดิม */
-import { useState } from "react";
-import { version } from "../../package.json";
+import { useEffect, useRef, useState } from "react";
+import { appVersion as shownVersion } from "../lib/appVersion";
 /** เลขรุ่นบนจอ · ไฟล์ตั้งค่าของ npm cargo tauri บังคับเลขสามหลัก รุ่นย่อยจึงเก็บเป็น 0.10.1-1 แล้วแสดงเป็น 0.10.1.1 ตามที่พี่กันเรียก (BUGS ข้อ 153 · 22 พ.ย. 2569) */
-const shownVersion = version.replace("-", ".");
 import { IcFrames, IcGallery, IcWatch, IcBitrate, IcBrand, IcCheck, IcCollapse, IcGraph, IcInfo, IcLink, IcMix, IcSubtitle, IcPoster, IcSettings, IcShelf } from "./icons";
 
 export type Page = "shelf" | "watch" | "framegrab" | "gallery" | "poster" | "link" | "av" | "subtitle" | "check" | "graph" | "bitrate" | "mediainfo" | "settings";
@@ -16,7 +15,8 @@ type Props = {
   page: Page;
   onPage: (p: Page) => void;
   collapsed: boolean;
-  onToggle: () => void;
+  /** บันทึกค่าย่อเมนู เรียกหลังเมนูเลื่อนจบ · คืน Promise ที่ปฏิเสธเมื่อบันทึกไม่สำเร็จ แถบกลับค่าเดิม */
+  onToggle: (next: boolean) => Promise<unknown> | void;
   shelfCount?: number;
   checkCount?: number;
   /** คู่รูปปกที่รอยืนยัน */
@@ -25,7 +25,18 @@ type Props = {
   foot?: { folders: number; totalSize: string } | null;
 };
 
-export default function Sidebar({ page, onPage, collapsed, onToggle, shelfCount, checkCount, linkCount, foot }: Props) {
+export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shelfCount, checkCount, linkCount, foot }: Props) {
+  // กดย่อขยายแล้วเปลี่ยนเฉพาะแถบเมนู ไม่ให้โปรแกรมหลักวาดใหม่ทุกหน้าระหว่างเมนูเลื่อน บันทึกค่าตั้งหลังเลื่อนจบ 320 ms
+  // (BUGS ข้อ 203.67 "ตอนกดยุบขยายมัน lag มากๆ" เดิมทุกหน้าที่เปิดค้างวาดใหม่สามรอบระหว่างเลื่อน เฟรมช้าสุด 150 ถึง 267 ms)
+  const [collapsed, setCollapsed] = useState(saved);
+  useEffect(() => { setCollapsed(saved); }, [saved]);
+  const saveT = useRef(0);
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    window.clearTimeout(saveT.current);
+    saveT.current = window.setTimeout(() => { void Promise.resolve(onToggle(next)).catch(() => setCollapsed(saved)); }, 320);
+  };
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
 
   const items: Item[] = [
@@ -69,6 +80,8 @@ export default function Sidebar({ page, onPage, collapsed, onToggle, shelfCount,
     <div className={"sidewrap" + (collapsed ? " mini" : "")}>
     <aside className={"side" + (collapsed ? " mini-nav" : "")} data-navbar role="navigation" aria-label="เมนูหลัก">
       <div className="brand"><IcBrand /><span className="navtxt">ชั้นหนัง</span></div>
+      {/* รายการเมนูเลื่อนได้ในตัวเมื่อหน้าต่างเตี้ย ส่วนท้าย (พื้นที่ ปุ่มย่อเมนู เลขรุ่น) ตรึงล่างไม่โดนตัด (BUGS ข้อ 203.66) */}
+      <div className="navlist" data-navlist>
       {items.map((it) => (
         <button
           key={it.id}
@@ -88,6 +101,7 @@ export default function Sidebar({ page, onPage, collapsed, onToggle, shelfCount,
           {it.count != null && <span className="count">{it.count}</span>}
         </button>
       ))}
+      </div>
       {foot && (
         <div className="foot">
           โฟลเดอร์หนัง {foot.folders} โฟลเดอร์<br />ใช้พื้นที่รวม <span className="nw">{foot.totalSize}</span>
@@ -98,7 +112,7 @@ export default function Sidebar({ page, onPage, collapsed, onToggle, shelfCount,
         className="nav navtoggle"
         aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
         aria-expanded={!collapsed}
-        onClick={() => { hideTip(); onToggle(); }}
+        onClick={() => { hideTip(); toggle(); }}
         onMouseEnter={(e) => showTip(e, "ขยายเมนู")}
         onMouseLeave={hideTip}
       >

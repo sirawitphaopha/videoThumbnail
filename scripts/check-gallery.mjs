@@ -226,7 +226,7 @@ mi = await menuOf(480);
 await pickMenu("บันทึกภาพ"); await sleep(200);
 const sub2 = await readMenu();
 const png2 = sub2.find((x) => x.t.startsWith("บันทึกเป็น PNG")), jpg2 = sub2.find((x) => x.t.startsWith("บันทึกเป็น JPG"));
-check("203.45 ภาพที่บันทึกเป็น PNG แล้ว ข้อ PNG กดไม่ได้พร้อมเหตุผล ชนิดอื่นยังบันทึกซ้ำได้", !!png2?.dis && /บันทึกเป็น PNG ไว้แล้ว/.test(png2.why ?? "") && !!jpg2 && !jpg2.dis, JSON.stringify({ png2, jpg2 }));
+check("203.45 ภาพที่บันทึกเป็น PNG แล้ว ข้อ PNG กดไม่ได้พร้อมเหตุผล ชนิดอื่นยังบันทึกซ้ำได้", !!png2?.dis && png2.why === "บันทึกเป็น PNG ไม่ได้ ภาพนี้มีไฟล์ PNG อยู่แล้ว" /* 203.45.1 เดิม "บันทึกเป็น PNGไม่ได้ บันทึกเป็น PNG ไว้แล้ว" */ && !!jpg2 && !jpg2.dis, JSON.stringify({ png2, jpg2 }));
 await clearLog();
 await pickMenu("บันทึกเป็น JPG"); await sleep(200);
 await pickMenu("คุณภาพ 90%");
@@ -329,6 +329,14 @@ check("203.37 บรรทัดใต้ภาพ 4 ช่อง เวลา�
 check("203.34 ไอคอนบันทึกแล้วสีเขียว", capA.some((x) => x.sv) && capA.filter((x) => x.sv).every((x) => x.sv === "seagreen"), JSON.stringify(capA.map((x) => x.sv)));
 // หัวเมนูชื่อยาววิ่งวนด้วย transform เมนูไม่หด (203.35 203.42)
 await p.click(cellOf(480), { button: "right" }); await until(() => p.$("[data-gal-menu]"), 3000);
+// หัวเมนูมีบรรทัดที่สองบอกเวลาและเฟรมของภาพ ตรึงไม่วิ่ง เส้นใต้หัวอยู่ใต้บรรทัดนี้ (203.56)
+const mhs = await p.evaluate(() => {
+  const m = document.querySelector("[data-gal-menu]"), h = m.querySelector(".mm-head"), s = m.querySelector("[data-mmheadsub]");
+  return { head: h.textContent, sub: s?.textContent ?? null, anim: s ? getComputedStyle(s).animationName : null, hb: getComputedStyle(h).borderBottomWidth, sb: s ? getComputedStyle(s).borderBottomWidth : null, below: s ? s.getBoundingClientRect().top >= h.getBoundingClientRect().bottom - 0.5 : false };
+});
+const cellCap = await p.evaluate((sel) => document.querySelector(sel)?.closest("[data-gal-cell]")?.querySelector(".gcap")?.textContent ?? "", cellOf(480));
+const hsFrame = /เฟรม ([\d,]+)$/.exec(mhs.sub ?? "")?.[1];
+check("203.56 หัวเมนูคลังภาพบรรทัดที่สองบอกเวลาและเฟรมของภาพที่คลิก ตรึงไม่วิ่ง เส้นใต้หัวย้ายมาใต้บรรทัดนี้", !!mhs.sub && /^(เวลา \d+:\d\d(:\d\d)?\.\d{3}\s+)?เฟรม [\d,]+$/.test(mhs.sub) && !!hsFrame && cellCap.includes(hsFrame) && !/เฟรม|\d:\d\d/.test(mhs.head) && mhs.anim === "none" && mhs.hb === "0px" && mhs.sb === "1px" && mhs.below, JSON.stringify({ hs: mhs, cellCap }));
 await p.evaluate(() => { const r = document.querySelector("[data-gal-menu] .mm-run"); if (r) r.textContent = "ชื่อเรื่องยาวมากสำหรับทดสอบการวิ่งของหัวเมนู ".repeat(3); });
 await sleep(1200);
 const run1 = await p.evaluate(() => { const m = document.querySelector("[data-gal-menu]"); const h = m?.querySelector(".mm-head"), r = h?.querySelector(".mm-run"); return m && r ? { w: Math.round(m.getBoundingClientRect().width), x: new DOMMatrix(getComputedStyle(r).transform).m41, anim: getComputedStyle(r).animationName, ov: h.dataset.ov ?? "", indent: getComputedStyle(h).textIndent } : null; });

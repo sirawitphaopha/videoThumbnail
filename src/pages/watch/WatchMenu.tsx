@@ -62,16 +62,16 @@ export default function WatchMenu(p: { x: number; y: number; title: string; id: 
 
 const svg = (d: React.ReactNode) => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 /** ลำโพง แบบไอคอนแถบความดัง */
-const IcSpeaker = () => svg(<><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></>);
+export const IcSpeaker = () => svg(<><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></>);
 /** กล่องซับ */
-const IcSubBox = () => svg(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 15h4M13 15h4M7 11h10" /></>);
+export const IcSubBox = () => svg(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 15h4M13 15h4M7 11h10" /></>);
 /** บทของหนัง ขีดตั้งบนเส้นเวลา */
-const IcChapter = () => svg(<><path d="M3 12h18" /><path d="M7 7v10M14 7v10" /></>);
+export const IcChapter = () => svg(<><path d="M3 12h18" /><path d="M7 7v10M14 7v10" /></>);
 /** ความเร็ว หน้าปัด */
-const IcSpeed = () => svg(<><path d="M4 16a8 8 0 1 1 16 0" /><path d="m12 16 4-5" /></>);
+export const IcSpeed = () => svg(<><path d="M4 16a8 8 0 1 1 16 0" /><path d="m12 16 4-5" /></>);
 /** ไปหน้าอื่น ลูกศรออกจากกล่อง */
-const IcGoto = () => svg(<><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>);
+export const IcGoto = () => svg(<><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>);
 /** ตั้งจุดเริ่ม วงเล็บเปิดกับขีดเฟรม */
-const IcMarkIn = () => svg(<><path d="M10 5H6v14h4" /><path d="M14 8v8" /></>);
+export const IcMarkIn = () => svg(<><path d="M10 5H6v14h4" /><path d="M14 8v8" /></>);
 /** ตั้งจุดจบ ขีดเฟรมกับวงเล็บปิด */
-const IcMarkOut = () => svg(<><path d="M14 5h4v14h-4" /><path d="M10 8v8" /></>);
+export const IcMarkOut = () => svg(<><path d="M14 5h4v14h-4" /><path d="M10 8v8" /></>);

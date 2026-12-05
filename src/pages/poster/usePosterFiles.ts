@@ -131,7 +131,14 @@ export function usePosterFiles(c: Po0) {
     // รูปของเรื่องก่อนค้างอยู่ กดเริ่มแล้วรูปผิดเรื่องถูกแนบ (เจอตอนรันตัวตรวจ 11 พ.ย. 2569)
     setPoster(null); setChoice(null); setPosterErr(null); setUserCrop(false); setCropOpen(false); setOnce({});
     loadMovie(p.initialPath);
-    if (p.initialImage) void (p.initialImage.geo ? loadChosen(p.initialImage) : loadPoster(p.initialImage.path));
+    const img = p.initialImage;
+    if (img?.pending) {
+      // ภาพยังถอดไม่เสร็จ การ์ดรูปขึ้นกำลังเปิดทันที ได้ไฟล์แล้วเปิดต่อ · ระหว่างรอผู้ใช้เลือกรูปอื่น ทิ้งภาพนี้ (BUGS ข้อ 203.61)
+      const seq = imgSeq.current;
+      setLoading("poster");
+      img.pending.then((path) => { if (seq === imgSeq.current) void loadPoster(path); },
+        (e) => { if (seq === imgSeq.current) { setLoading(null); setPosterErr(`เตรียมภาพเต็มไม่สำเร็จ ${String(e)}`); } });
+    } else if (img) void (img.geo ? loadChosen(img) : loadPoster(img.path));
     p.onConsumed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.initialPath, loadMovie, p]);

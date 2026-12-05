@@ -175,6 +175,14 @@ export function nearestTime(ts: number[], ms: number, done: boolean): number | n
   while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] <= ms) lo = m + 1; else hi = m; }
   return lo === 0 ? 0 : lo >= n || ms - ts[lo - 1] <= ts[lo] - ms ? lo - 1 : lo;
 }
+/** ความคืบหน้าของรอบถอดภาพตัวอย่างทั้งเรื่องรอบแรก (ภาพของคีย์เฟรม) · ms เวลาของไฟล์ที่ถอดถึงแล้ว · done ถอดครบ · ยังไม่เริ่มคืน null (BUGS ข้อ 203.64) */
+export function trickProgress(movie: string): { ms: number; done: boolean } | null {
+  const t = tricks.get(movie);
+  if (!t) return null;
+  return { ms: t.times.length ? t.times[t.times.length - 1] : 0, done: t.done };
+}
+// ช่องทางทดสอบ ระบบจำลองไม่มีรอบถอดภาพตัวอย่าง ตัวตรวจป้อนความคืบหน้าเอง (BUGS ข้อ 203.64) · ไม่มีภาพจริง ไม่ตั้ง dir ภาพตอนชี้จึงไม่ใช้
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __trickSet: (movie: string, times: number[], done: boolean) => { tricks.set(movie, { movie, dir: "", times, done, exact: [], exactDone: false }); notifySoon(); } });
 /** ปิดหนังแล้วลบภาพตัวอย่างของเรื่องนั้น · stillOpen อีกหน้า (ดูหนังหรือเฟรม) ยังเปิดเรื่องเดียวกันอยู่ ไม่ลบ (BUGS ข้อ 175.72) */
 export function dropTrick(movie: string | null | undefined, stillOpen: boolean) {
   if (!movie || stillOpen || !tricks.has(movie)) return;

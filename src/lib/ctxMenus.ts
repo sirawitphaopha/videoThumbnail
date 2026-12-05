@@ -4,7 +4,8 @@
    เมนูใหม่ เพิ่มที่นี่แล้วใช้ CtxMenu ส่งรหัสเมนู ข้อที่ซ่อนจะไม่ขึ้นเอง */
 import { useSyncExternalStore } from "react";
 
-export type MenuItemDef = { id: string; label: string };
+/** note หมายเหตุที่ไม่ได้อยู่ในเมนูจริง เช่นข้อที่ขึ้นเฉพาะบางตอน หน้าตั้งค่าเขียนไว้นอกตัวอย่างเมนูพร้อมลูกศรชี้ (BUGS ข้อ 203.54.1) */
+export type MenuItemDef = { id: string; label: string; note?: string };
 export type MenuDef = { id: string; title: string; where: string; items: MenuItemDef[] };
 
 export const MENUS: MenuDef[] = [
@@ -38,22 +39,23 @@ export const MENUS: MenuDef[] = [
   ] },
   // หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170 · ROADMAP 28.19 28.20 28.24.6 28.25.3)
   { id: "watch", title: "ภาพของหน้าดูหนัง", where: "คลิกขวาบนภาพหนังในหน้าดูหนัง", items: [
-    { id: "exitFull", label: "ออกจากเต็มจอ (ขึ้นเฉพาะตอนเต็มจอ)" },
+    { id: "exitFull", label: "ออกจากเต็มจอ", note: "ขึ้นเฉพาะตอนเต็มจอ" },
     { id: "markIn", label: "ตั้งจุดเริ่มตรงนี้" }, { id: "markOut", label: "ตั้งจุดจบตรงนี้" }, { id: "grab", label: "แตกเฟรมช่วงนี้" }, { id: "grabScene", label: "แตกเฟรมทั้งฉากนี้" },
     { id: "save", label: "บันทึกเฟรมนี้" }, { id: "copy", label: "คัดลอกเฟรมนี้" }, { id: "like", label: "กดหัวใจเฟรมนี้" }, { id: "chapter", label: "ไปบท" }, { id: "speed", label: "ความเร็ว" }, { id: "audio", label: "เลือกแทร็กเสียง" }, { id: "sub", label: "เลือกซับ" }, { id: "goto", label: "เปิดในหน้าอื่น" }, { id: "outside", label: "ดูในโปรแกรมข้างนอก" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
   ] },
   { id: "grabFrame", title: "ภาพในหน้าเฟรม", where: "คลิกขวาที่ภาพเล็กในตาราง หรือที่ภาพขยาย", items: [
     { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "like", label: "กดหรือเลิกหัวใจ" }, { id: "cover", label: "ส่งไปเป็นปก" },
-    { id: "like", label: "กดหรือเลิกหัวใจ" }, { id: "watch", label: "ดูหนังตรงเฟรมนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
+    { id: "watch", label: "ดูหนังตรงเฟรมนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
   ] },
   { id: "rangePeek", title: "ภาพในส่วนเลือกช่วงเวลา", where: "คลิกขวาที่ภาพของจุดที่เลือกในส่วนเลือกช่วงเวลาที่จะแตกเฟรม", items: [
-    { id: "open", label: "ดูภาพขนาดเต็ม" }, { id: "saveHeic", label: "บันทึกภาพ 10 บิต (หนัง HDR)" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
+    { id: "open", label: "ดูภาพขนาดเต็ม" }, { id: "saveHeic", label: "บันทึกภาพ 10 บิต", note: "ขึ้นเฉพาะหนัง HDR" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
   ] },
   { id: "grabMulti", title: "หลายภาพในหน้าเฟรม", where: "เลือกหลายภาพในตารางแล้วคลิกขวา", items: [
     { id: "save", label: "บันทึกทุกภาพที่เลือก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "like", label: "กดหัวใจทุกภาพที่เลือก" }, { id: "unlike", label: "เลิกหัวใจทุกภาพที่เลือก" }, { id: "clear", label: "เลิกเลือก" },
   ] },
   { id: "detailFrames", title: "การ์ดเฟรมที่ชอบในแผงรายละเอียด", where: "คลิกขวาที่ภาพในการ์ดเฟรมที่ชอบของแผงรายละเอียดบนชั้นวาง", items: [
-    { id: "open", label: "ดูภาพเต็มจอ" }, { id: "grab", label: "แตกเฟรมรอบภาพนี้" },
+    { id: "open", label: "ดูภาพเต็มจอ" }, { id: "inGallery", label: "เปิดในคลังภาพ" }, { id: "info", label: "ดูรายละเอียดภาพ" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" },
+    { id: "like", label: "กดหัวใจหรือเอาหัวใจออก" }, { id: "watch", label: "ไปดูหนังตรงเฟรมนี้" }, { id: "grab", label: "แตกเฟรมรอบภาพนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
   ] },
   { id: "gallery", title: "ภาพในหน้าคลังภาพ", where: "คลิกขวาที่ภาพในหน้าคลังภาพ", items: [
     { id: "open", label: "ดูภาพเต็มจอ" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" }, { id: "like", label: "กดหัวใจหรือเอาหัวใจออก" }, { id: "info", label: "ดูรายละเอียดภาพ" },
