@@ -1,8 +1,9 @@
 /* หน้าต่างย้ายที่เก็บ การ์ดโฟลเดอร์หนัง และการ์ดใส่โปสเตอร์
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
 import Dialog from "../../components/Dialog";
+import QualityRange from "../../components/QualityRange";
 import { IcFolder, IbTrash, IbTick } from "../../components/icons";
-import { CardIcon, Keep, Phr, Range, Seg, Skel, Switch } from "../../components/ui";
+import { CardIcon, Keep, Phr, Seg, Skel, Switch } from "../../components/ui";
 import { fmtSize } from "../../lib/format";
 import { driveName, freePct, isLow } from "../../lib/drives";
 import { FolderIcon } from "./data";
@@ -11,6 +12,7 @@ import type { SetOpen } from "./setCtx";
 export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
   const { addFolder, askMigrate, changeOriginals, countOf, drives, folderCount, jpgNow, migrate, migrateCount, migrateProg, migrating, modeName, onJpg, sec, set, setAskMigrate, setRemoving } = pg;
   const settings = pg.settings!;
+  // คุณภาพ JPG เลื่อนทีละ 5 ขีดบอกขั้นทุก 10 พิมพ์เลขเองได้ ชิ้นกลาง QualityRange (BUGS ข้อ 203.72)
   return (
     <>
       <Dialog open={askMigrate} onClose={() => { if (!migrating) setAskMigrate(false); }} kind="work" confirm title={<>ย้าย <span className="nw">{migrateCount} เรื่อง</span>ไปแบบ {modeName}</>}
@@ -82,8 +84,7 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
           <Seg label="รูปโปสเตอร์ที่แนบ" value={settings.posterFormat} onChange={(v) => set({ posterFormat: v })} options={[{ value: "jpg", label: "JPG" }, { value: "png", label: "PNG" }]} /></div>
         <div className="setrow" style={{ display: "block" }}><div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ fontSize: 14, whiteSpace: "nowrap" }}>คุณภาพ JPG</span>
-          <Range value={jpgNow} min={50} max={100} onChange={onJpg} label="คุณภาพ JPG" format={(v) => `${v}%`} />
-          <span className="small" style={{ whiteSpace: "nowrap", minWidth: 36, textAlign: "right" }} data-jpgq>{jpgNow}%</span></div></div>
+          <QualityRange value={jpgNow} onChange={onJpg} label="คุณภาพ JPG" attrs={{ "data-jpgq": "1" }} /></div></div>
         <div className="setrow"><div className="lbl">ย่อรูปโปสเตอร์ที่ใหญ่เกิน<span className="small"><Phr>ย่อเหลือ</Phr> <span className="nw">1000 × 1500 px</span> <Phr>เพื่อไม่ให้ไฟล์หนังบวม  และเปิดปิดที่หน้าครอปได้ด้วย</Phr></span></div>
           <Switch on={settings.shrinkLargePosters} onChange={(v) => set({ shrinkLargePosters: v })} label="ย่อรูปโปสเตอร์ที่ใหญ่เกิน" /></div>
       </div>

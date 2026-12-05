@@ -10,6 +10,11 @@ import { IbBack, IbNext, IbStop } from "../../components/icons";
 import { FolderImages, baseName, kindWord, trackTitle } from "./parts";
 import type { PoCtx } from "./posterCtx";
 
+/** ชนิดไฟล์เริ่มต้นของหน้าต่างครอป ตามรูปต้นทาง PNG TIFF BMP WebP เริ่มที่ PNG · JPG เริ่มที่ JPG · ชนิดอื่นใช้ค่าตั้ง
+    ตรงกับฝั่ง Rust out_format ของปกจับคู่ (BUGS ข้อ 203.76 เดิมเริ่มที่ค่าตั้ง JPG ทุกรูป รูป PNG ที่แคปจากเฟรมจึงได้ JPG) */
+const formatFor = (ext: string, setting: "jpg" | "png"): "jpg" | "png" =>
+  ["png", "tif", "tiff", "bmp", "webp"].includes(ext.toLowerCase()) ? "png" : ["jpg", "jpeg"].includes(ext.toLowerCase()) ? "jpg" : setting;
+
 export default function PosterDialogs({ pg }: { pg: PoCtx }) {
   const { ack, askDelete, askMp4, askStop, big, cancelCrop, choice, cropOpen, drop, listOpen, loadPoster, loading, movie, moviePath, mp4Bad, mp4VideoBad, pct, pendingDrop, poster, pressStart, rendering, run, runMode, runMore, setAck, setAskDelete, setAskMp4, setAskStop, setBig, setChoice, setCropOpen, setDrop, setListOpen, setOne, setRunMore, setUserCrop, settings, start } = pg;
   return (
@@ -24,7 +29,7 @@ export default function PosterDialogs({ pg }: { pg: PoCtx }) {
         </Dialog>
       )}
       {cropOpen && poster && (
-        <CropDialog key={poster.path} info={poster} start={choice} defaultFormat={(settings?.posterFormat ?? "jpg") as "jpg" | "png"} defaultQuality={settings?.jpgQuality ?? 90}
+        <CropDialog key={poster.path} info={poster} start={choice} defaultFormat={formatFor(poster.ext, (settings?.posterFormat ?? "jpg") as "jpg" | "png")} defaultQuality={settings?.jpgQuality ?? 90}
           onCancel={() => { if (choice) setCropOpen(false); else void cancelCrop(); }}
           onUse={(c) => { setChoice(c); setUserCrop(true); setCropOpen(false); }}
           onPickImage={loadPoster} />

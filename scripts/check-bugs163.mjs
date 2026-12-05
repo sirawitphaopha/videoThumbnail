@@ -539,6 +539,18 @@ T[95] = async (p, check) => {
   await nav(p, "ตั้งค่า"); await wait(p, 300);
   await click(p, "[data-ctx-reset]"); await wait(p, 150);
   check("164.5 ปุ่มแสดงทุกข้อ ล้างที่ซ่อนไว้ แล้วปุ่มกลับเป็นกดไม่ได้", await p.evaluate(() => localStorage.getItem("ms.ctxHidden") == null && document.querySelector("[data-ctx-reset]").getAttribute("aria-disabled") === "true"), "");
+  // หน้าตั้งค่าใส่โปสเตอร์ แถบคุณภาพ JPG เลื่อนทีละ 5 มีขีดบอกขั้นหกขีด พิมพ์เลขเองได้ 50 ถึง 100 (BUGS ข้อ 203.72)
+  await nav(p, "ตั้งค่า"); await wait(p, 300);
+  await click(p, "[data-setnav=poster]"); await wait(p, 300);
+  const jq = await p.evaluate(() => { const r = document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]'); const inp = document.querySelector("[data-jpgq-input]"); return { ticks: [...r.querySelectorAll("[data-rtick]")].map((t) => t.dataset.rtick).join(), v: r.getAttribute("aria-valuenow"), inp: inp?.value }; });
+  await p.focus('[role=slider][aria-label="คุณภาพ JPG"]'); await p.keyboard.press("ArrowRight"); await wait(p, 200);
+  const jqStep = await p.evaluate(() => document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]').getAttribute("aria-valuenow"));
+  await p.click("[data-jpgq-input]"); await p.keyboard.type("62"); await wait(p, 200);
+  const jq62 = await p.evaluate(() => ({ v: document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]').getAttribute("aria-valuenow"), inp: document.querySelector("[data-jpgq-input]").value }));
+  await p.click("[data-jpgq-input]"); await p.keyboard.type("40"); await p.keyboard.press("Enter"); await wait(p, 200);
+  const jq40 = await p.evaluate(() => ({ v: document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]').getAttribute("aria-valuenow"), inp: document.querySelector("[data-jpgq-input]").value }));
+  check("203.72 แถบคุณภาพ JPG มีขีดบอกขั้น 50 ถึง 100 ทุก 10 ช่องพิมพ์ตรงค่าแถบ ลูกศรขวาเลื่อนทีละ 5", jq.ticks === "50,60,70,80,90,100" && jq.inp === jq.v && Number(jqStep) === Math.min(100, Math.round(Number(jq.v) / 5) * 5 + 5), JSON.stringify({ jq, jqStep }));
+  check("203.72 พิมพ์ 62 แถบไปที่ 62 · พิมพ์ 40 (ต่ำกว่า 50) ไม่รับ กด Enter แล้วช่องกลับเป็นค่าเดิม", jq62.v === "62" && jq62.inp === "62" && jq40.v === "62" && jq40.inp === "62", JSON.stringify({ jq62, jq40 }));
   // ④ หน้าตรวจไฟล์ คลิกขวาที่แถว
   await nav(p, "ตรวจไฟล์"); await wait(p, 500);
   const row = await p.evaluate(() => { const r = document.querySelector("[data-ckrow]").getBoundingClientRect(); return { x: r.left + 260, y: r.top + r.height / 2 }; });

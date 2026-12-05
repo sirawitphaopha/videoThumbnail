@@ -43,6 +43,10 @@ await p.mouse.move(640, 380); await p.mouse.down({ button: "left" }); await p.mo
 const t2 = await tf(); const still = await p.evaluate(() => !!document.querySelector(".ivw-btn"));
 check("⑤ ลากด้วยคลิกซ้ายแล้วตัวดูรูปยังเปิดอยู่", still);
 check("⑤ ภาพเต็มจอ ลากด้วยคลิกซ้ายภาพเลื่อนตาม", !!t2 && !!t1 && t2 !== t1, `${t1} → ${t2}`);
+// เมนูพื้นฐานของเบราว์เซอร์ไม่ขึ้นทั้งโปรแกรม ทั้งรูป ตัวหนังสือ ช่องพิมพ์ (BUGS ข้อ 203.78) · คลิกขวาที่ส่งถึงหน้าต้องถูกกันค่าตั้งต้นทุกชิ้น
+await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+const nat = await p.evaluate(() => ["img", "h3, .lbl, b", "input, textarea", "aside", "main"].map((q) => { const el = document.querySelector(q) ?? document.body; const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }); el.dispatchEvent(ev); return [q, ev.defaultPrevented]; }));
+check("203.78 คลิกขวาที่รูป ตัวหนังสือ ช่องพิมพ์ แถบเมนู เนื้อหน้า เมนูพื้นฐานของเบราว์เซอร์ไม่ขึ้น", nat.every(([, d]) => d), JSON.stringify(nat));
 await b.close();
 console.log(`\nผ่าน ${pass} ไม่ผ่าน ${fail}`);
 process.exit(fail ? 1 : 0);

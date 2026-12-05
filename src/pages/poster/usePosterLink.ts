@@ -25,7 +25,8 @@ export function usePosterLink(c: PoCtx) {
     setLinkBusy(true);
     try {
       await linkApi.pair(inLib.id, [poster.path], "shelf");
-      await linkApi.setCrop(inLib.id, choice.geo.aspect === "wide" ? "wide" : "tall", choice.geo);
+      // ชนิดไฟล์กับคุณภาพที่เลือกในหน้าต่างครอปไปด้วย ปกที่ได้เป็นชนิดนั้น (BUGS ข้อ 203.79)
+      await linkApi.setCrop(inLib.id, choice.geo.aspect === "wide" ? "wide" : "tall", choice.geo, choice.format, choice.quality);
       const r = await linkApi.confirm(inLib.id);
       if (r.done) {
         toast({ kind: "ok", ms: 5000, title: "จับคู่ปกแล้ว ไฟล์หนังไม่ถูกแตะ", detail: inLib.name });

@@ -307,3 +307,5 @@ body:has([data-onviewer]) .mm { z-index: calc(var(--z-viewer) + 1); }
 .mm[data-rangepeekmenu] { max-width: 440px; }
 /* ไฮไลต์ข้อในกล่องย่อยมุมมนเหมือนเมนูหลัก เส้นคั่นระหว่างข้อยังอยู่ (BUGS ข้อ 179.22 "ไฮไลต์ไม่ขอบมนเลย" · เดิม 175.93 ตั้งมุมเหลี่ยม) */
 .mm.mm-fly .mm-item { border-radius: 7px; }
+/* หัวข้อเฟรม ปุ่มที่ตั้งต้นกับปุ่มลืมคำตอบกว้างเท่ากัน ขอบขวาตรงกันอยู่แล้ว (BUGS ข้อ 203.75 "ที่ตั้งต้น ยาวเท่ากับ ลืมคำตอบ") ความกว้างขั้นต่ำ ไม่ล็อกตายตัว */
+[data-frames-cache-reset], [data-frames-hdr-clear] { min-width: 82px; justify-content: center; }

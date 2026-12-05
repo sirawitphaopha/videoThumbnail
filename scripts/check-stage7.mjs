@@ -77,7 +77,7 @@ await pressText("shelf", "ใหญ่");
 await pressText("shelf", "ปกนอน");
 await pressSwitch("ชื่อไฟล์ใต้ปก");
 await pressSwitch("จุดสีบอกสภาพไฟล์");
-// คุณภาพ JPG ลูกศรซ้ายสามครั้ง 90 → 87 · เก็บตอนหยุด 0.3 วินาที
+// คุณภาพ JPG ลูกศรซ้ายสามครั้ง 90 → 75 (เลื่อนทีละ 5 ตั้งแต่ BUGS ข้อ 203.72) · เก็บตอนหยุด 0.3 วินาที
 await c.setNav("poster");
 await c.evaluate("document.querySelector('[role=slider][aria-label=\"คุณภาพ JPG\"]').focus()");
 for (let i = 0; i < 3; i++) await c.key("ArrowLeft");
@@ -88,7 +88,7 @@ await c.evaluate("[...document.querySelectorAll('[role=option]')].find((o) => o.
 await sleep(900);
 const s1 = await getS(), f1 = fileS();
 const want = { rescanOnStart: false, checkSourceBefore: false, checkOutputAfter: false, outputFormat: "mp4", originalAfter: "trash", posterFormat: "png", shrinkLargePosters: false,
-  defaultCheck: "full", quickCheckOnStart: true, coverSize: "l", coverOrient: "wide", showNames: false, showDots: false, jpgQuality: 87, recheckReminderDays: 7 };
+  defaultCheck: "full", quickCheckOnStart: true, coverSize: "l", coverOrient: "wide", showNames: false, showDots: false, jpgQuality: 75, recheckReminderDays: 7 };
 const bad = Object.entries(want).filter(([k, v]) => s1[k] !== v || f1[k] !== v).map(([k]) => `${k} โปรแกรม ${s1[k]} ไฟล์ ${f1[k]}`);
 check("กดเปลี่ยนทุกค่า 15 ค่า มีผลทันทีและเก็บลงไฟล์ค่าตั้งในเครื่องครบ ไม่ต้องกดบันทึก", bad.length === 0, bad.join(" · ") || `ไฟล์ ${SETTINGS_FILE.split("\\").slice(-2).join("\\")}`);
 await shot("03-เปลี่ยนค่าแล้ว.png");
@@ -102,8 +102,8 @@ await waitFor("return document.querySelectorAll('.book').length >= 2", 60000);
 await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-settings]')", 10000); await sleep(400);
 const ui = await q(`const on = (l) => document.querySelector('[role=switch][aria-label="' + l + '"]')?.getAttribute('aria-checked');
   const seg = (k) => [...document.querySelectorAll('[data-setcard="' + k + '"] .seg button.on')].map((b) => b.innerText.trim());
-  return { rescan: on('อ่านโฟลเดอร์ใหม่ทุกครั้งที่เปิดโปรแกรม'), names: on('ชื่อไฟล์ใต้ปก'), poster: seg('poster'), check: seg('check'), shelf: seg('shelf'), jpg: document.querySelector('[data-jpgq]')?.innerText, recheck: document.querySelector('[data-recheck] button')?.innerText.trim() };`);
-check("โหลดหน้าใหม่แล้วหน้าตั้งค่าขึ้นค่าที่ตั้งไว้", ui.rescan === "false" && ui.names === "false" && ui.poster.join(" ") === "MP4 ลบเมื่อตรวจผ่าน PNG" && ui.check.join(" ") === "ตรวจละเอียด" && ui.shelf.join(" ") === "ใหญ่ ปกนอน" && ui.jpg === "87%" && ui.recheck.includes("7 วัน"), JSON.stringify(ui));
+  return { rescan: on('อ่านโฟลเดอร์ใหม่ทุกครั้งที่เปิดโปรแกรม'), names: on('ชื่อไฟล์ใต้ปก'), poster: seg('poster'), check: seg('check'), shelf: seg('shelf'), jpg: (document.querySelector('[data-jpgq-input]')?.value ?? '') + '%', recheck: document.querySelector('[data-recheck] button')?.innerText.trim() };`);
+check("โหลดหน้าใหม่แล้วหน้าตั้งค่าขึ้นค่าที่ตั้งไว้", ui.rescan === "false" && ui.names === "false" && ui.poster.join(" ") === "MP4 ลบเมื่อตรวจผ่าน PNG" && ui.check.join(" ") === "ตรวจละเอียด" && ui.shelf.join(" ") === "ใหญ่ ปกนอน" && ui.jpg === "75%" && ui.recheck.includes("7 วัน"), JSON.stringify(ui));
 await inv("set_settings", { patch: DEFAULTS });
 await c.evaluate("location.reload()"); await sleep(2500);
 await waitFor("return document.querySelectorAll('.book').length >= 2", 60000);

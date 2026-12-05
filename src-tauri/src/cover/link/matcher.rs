@@ -19,7 +19,7 @@ impl ImgIn {
         Path::new(&self.name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
     }
     fn pick(&self) -> Pick {
-        Pick { path: self.path.clone(), name: self.name.clone(), folder: self.folder.clone(), width: self.width, height: self.height, thumb: self.thumb.clone(), geo: None, crop_thumb: None }
+        Pick { path: self.path.clone(), name: self.name.clone(), folder: self.folder.clone(), width: self.width, height: self.height, thumb: self.thumb.clone(), geo: None, crop_thumb: None, format: None, quality: None }
     }
 }
 

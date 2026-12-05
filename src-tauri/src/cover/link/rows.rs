@@ -285,7 +285,7 @@ pub(crate) fn pick_of(d: &Dirs, path: &str) -> Result<Pick, String> {
         let (t, w, h) = make_src_thumb(&d.tools, &d.work, &d.thumbs, p)?;
         width = w; height = h; thumb = Some(t.to_string_lossy().to_string());
     }
-    Ok(Pick { path: path.to_string(), name: p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), folder: p.parent().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(), width, height, thumb, geo: None, crop_thumb: None })
+    Ok(Pick { path: path.to_string(), name: p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), folder: p.parent().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(), width, height, thumb, geo: None, crop_thumb: None, format: None, quality: None })
 }
 
 pub(crate) fn blank_row(m: &Movie) -> Row {
@@ -336,7 +336,8 @@ pub struct RowPatch {
 /// ใส่ค่าครอปจากหน้าครอปลงแถว ยังไม่เขียนรูปจริง · ทำภาพเล็กหลังครอปให้ตารางโชว์
 /// ช่องนี้ยังไม่มีรูป ใช้รูปของอีกช่อง (รูปเดียวทำได้ทั้งปกตั้งและปกนอน มอคอัปหน้า 4)
 #[tauri::command]
-pub async fn link_set_crop(app: AppHandle, id: String, orient: String, geo: Geometry) -> Result<LinkReply, String> {
+/// format quality ชนิดไฟล์กับคุณภาพที่เลือกในหน้าต่างครอป ไม่ส่ง = ใช้ชนิดตามรูปต้นทางตอนบันทึก (BUGS ข้อ 203.79)
+pub async fn link_set_crop(app: AppHandle, id: String, orient: String, geo: Geometry, format: Option<String>, quality: Option<u8>) -> Result<LinkReply, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let d = dirs(&app)?;
         let store = app.state::<Arc<LinkStore>>().inner().clone();
@@ -363,7 +364,9 @@ pub async fn link_set_crop(app: AppHandle, id: String, orient: String, geo: Geom
         {
             let mut x = store.data.lock().unwrap();
             let r = x.rows.iter_mut().find(|r| r.id == id).ok_or("ไม่เจอแถวนี้")?;
-            let pick = Pick { geo: Some(geo), crop_thumb: Some(out.to_string_lossy().to_string()), ..base };
+            let format = format.filter(|f| f == "jpg" || f == "png");
+            let quality = quality.filter(|q| (1..=100).contains(q));
+            let pick = Pick { geo: Some(geo), crop_thumb: Some(out.to_string_lossy().to_string()), format, quality, ..base };
             if wide { r.wide = Some(pick); } else { r.tall = Some(pick); r.derived_tall = false; }
             r.error = None;
             r.conflict = None;

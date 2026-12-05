@@ -29,7 +29,8 @@ export const linkApi = {
   pair: (id: string, paths: string[], via: "board" | "explorer" | "shelf") => call<LinkReplyData>("link_pair", { id, paths, via }),
   undo: (id: string) => call<LinkReplyData>("link_undo", { id }),
   update: (id: string, patch: RowPatch) => call<LinkReplyData>("link_row_update", { id, patch }),
-  setCrop: (id: string, orient: "tall" | "wide", geo: Geometry) => call<LinkReplyData>("link_set_crop", { id, orient, geo }),
+  /** format quality ชนิดไฟล์กับคุณภาพที่เลือกในหน้าต่างครอป ไม่ส่ง = ใช้ชนิดตามรูปต้นทาง (BUGS ข้อ 203.79) */
+  setCrop: (id: string, orient: "tall" | "wide", geo: Geometry, format?: "jpg" | "png", quality?: number) => call<LinkReplyData>("link_set_crop", { id, orient, geo, format: format ?? null, quality: quality ?? null }),
   /** ticked ที่ติ๊กไว้ · all ทั้งหมด · ไม่งั้นเป็นเลขแถว */
   confirm: (which: string) => call<ConfirmResult>("link_confirm", { which }),
   cancel: () => call<void>("link_cancel"),

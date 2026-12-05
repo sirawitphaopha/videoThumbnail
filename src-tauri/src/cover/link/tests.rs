@@ -772,3 +772,32 @@ fn old_cover_name_keeps_extension() {
     let n = old_name(&dir.join("หนัง-poster")).file_name().unwrap().to_string_lossy().to_string();
     assert!(n.starts_with("หนัง-poster.") && n.ends_with(".old"), "{n}");
 }
+
+/// BUGS ข้อ 203.76 ปกจับคู่ใช้ชนิดตามรูปต้นทาง ไม่แปลง PNG เป็น JPG ตามค่าตั้ง
+#[test]
+fn cover_format_follows_source() {
+    use std::path::Path;
+    let f = |p: &str, set: &str| save::out_format(Path::new(p), set).to_string();
+    assert_eq!(f("D:/a/frame 8894.png", "jpg"), "png", "แคปจากเฟรมเป็น PNG ต้องได้ PNG แม้ค่าตั้งเป็น JPG");
+    assert_eq!(f("D:/a/x.TIFF", "jpg"), "png");
+    assert_eq!(f("D:/a/x.webp", "jpg"), "png");
+    assert_eq!(f("D:/a/x.JPEG", "png"), "jpg", "JPG ไม่แปลงเป็น PNG ให้ไฟล์ใหญ่ขึ้นเปล่า ๆ");
+    assert_eq!(f("D:/a/x.heic", "png"), "png", "ชนิดที่แนบตรงไม่ได้ใช้ค่าตั้ง");
+    assert_eq!(f("D:/a/x.heic", "jpg"), "jpg");
+}
+
+/// BUGS ข้อ 203.79 ชนิดไฟล์ที่เลือกในหน้าต่างครอปชนะ ค่าตั้งเป็นแค่ค่าเริ่ม · ไม่ได้เลือกใช้ชนิดตามรูปต้นทาง
+#[test]
+fn crop_choice_wins_over_source() {
+    use std::path::Path;
+    let e = Path::new("");
+    let env = save::WriteEnv { tools: e, work: e, thumbs: e, covers: e, shrink: true, format: "jpg", quality: 90, also_app: false };
+    let png = Pick { path: "D:/a/11031.png".into(), ..Default::default() };
+    assert_eq!(save::pick_format(&png, &env), "png", "ไม่ได้เลือก ต้นทาง PNG ได้ PNG");
+    let chose_jpg = Pick { format: Some("jpg".into()), ..png.clone() };
+    assert_eq!(save::pick_format(&chose_jpg, &env), "jpg", "เลือก JPG ในหน้าต่างครอป ต้องได้ JPG");
+    let jpg = Pick { path: "D:/a/x.jpg".into(), format: Some("png".into()), ..Default::default() };
+    assert_eq!(save::pick_format(&jpg, &env), "png", "เลือก PNG ต้องได้ PNG แม้ต้นทางเป็น JPG");
+    let bad = Pick { path: "D:/a/x.jpg".into(), format: Some("exe".into()), ..Default::default() };
+    assert_eq!(save::pick_format(&bad, &env), "jpg", "ชนิดแปลกไม่รับ ใช้ชนิดตามต้นทาง");
+}

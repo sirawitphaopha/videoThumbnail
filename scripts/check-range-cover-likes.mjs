@@ -201,8 +201,11 @@ const startLabel = () => p.$eval("[data-start]", (e) => ({ t: e.innerText.trim()
 // รูปที่ส่งมาเปิดหน้าต่างครอป กดใช้ภาพนี้ให้ได้รูปโปสเตอร์ (ทางเดียวกับคนใช้)
 const crop = await until(() => p.$("[data-use]"), 5000);
 const cropImg = await until(() => p.evaluate(() => { const l = [...document.querySelectorAll("[data-crop] img")]; return l.length > 0 && l.every((i) => i.complete && i.naturalWidth > 0) ? l.length : 0; }), 5000);
+// เฟรมที่ส่งมาเป็น PNG หน้าต่างครอปเริ่มที่ไฟล์รูปที่ได้ PNG ไม่ใช่ JPG ตามค่าตั้ง (BUGS ข้อ 203.76)
+const cropFmt = await p.evaluate(() => { const row = document.querySelector("[data-crop-format]"); const on = row && [...row.querySelectorAll("button")].find((b) => b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-checked") === "true" || b.classList.contains("on")); return on?.textContent.trim() ?? null; });
 if (crop) { await crop.click(); await sleep(600); }
 check("187 หน้าต่างครอปขึ้นพร้อมภาพที่ส่งมา ภาพทุกรูปในหน้าต่างโหลดได้ ไม่เป็นไอคอนภาพเสีย", !!crop && !!cropImg, `ภาพ ${cropImg}`);
+check("203.76 ส่งเฟรม PNG ไปเป็นปก หน้าต่างครอปเริ่มที่ PNG", cropFmt === "PNG", String(cropFmt));
 const start0 = (await startLabel())?.t ?? "";
 const out0 = await outState();
 check("183 หน้าใส่โปสเตอร์มีติ๊ก จับคู่ปกแทน ไม่แตะไฟล์หนัง ในการ์ดไฟล์ที่ได้", !!linkBox && /จับคู่ปกแทน/.test(await linkBox.textContent()));
@@ -223,6 +226,8 @@ check("183 กดจับคู่ปกนี้ เรียกจับค�
   pairs.length === 1 && crops.length === 1 && confirms.length === 1 && pairs[0].args.id === mv?.id && pairs[0].args.via === "shelf" && crops[0].args.id === mv?.id && confirms[0].args.which === mv?.id
   && !(await p.evaluate(() => window.__log.some((x) => /^poster_(apply|run|start|write)/.test(x.cmd)))),
   JSON.stringify({ pair: pairs.map((x) => x.args), crop: crops.map((x) => x.args.id), confirm: confirms.map((x) => x.args) }));
+// ชนิดไฟล์กับคุณภาพที่เลือกในหน้าต่างครอปส่งไปกับค่าครอป (BUGS ข้อ 203.79) · เฟรม PNG หน้าต่างครอปเริ่มที่ PNG ต้องส่ง png
+check("203.79 จับคู่ปกส่งชนิดไฟล์กับคุณภาพที่เลือกในหน้าต่างครอปไปด้วย", crops.length >= 1 && crops[0].args.format === "png" && typeof crops[0].args.quality === "number", JSON.stringify(crops.map((x) => ({ format: x.args.format, quality: x.args.quality }))));
 
 // ---------- จับคู่เสร็จแล้วกลับชั้นวาง ----------
 await sleep(500);
@@ -268,6 +273,13 @@ if (card) {
   check("203.57 กะพริบแล้วหยุดเอง", !(await p.$("[data-gal-flash]")));
 }
 
+// ปกจับคู่จากเฟรม บอกเลขเฟรมกับเวลาจากชื่อรูปต้นทาง (BUGS ข้อ 203.77) เรียกตัวอ่านจากโมดูลของหน้าตรง ๆ
+const fo = await p.evaluate(async () => { const m = await import('/src/pages/shelf/Detail.tsx'); return [
+  m.frameOfSource(String.raw`D:\หนัง\a frames\a 00-06-10.954 frame 8894.heic`),
+  m.frameOfSource(String.raw`C:\Users\x\AppData\Local\com.pkh.movieshelf\grab\abc\rp12\11031.png`),
+  m.frameOfSource(String.raw`D:\หนัง\a 01-02-03.004 frame 99.png`),
+  m.frameOfSource(String.raw`D:\รูป\poster.png`)]; });
+check("203.77 อ่านเลขเฟรมจากชื่อรูป เฟรมที่บันทึกได้เวลาด้วย แคชได้เลขเฟรม รูปทั่วไปไม่ใช่เฟรม", JSON.stringify(fo) === JSON.stringify([{ n: 8894, time: "6:10.954" }, { n: 11031, time: null }, { n: 99, time: "1:02:03.004" }, null]), JSON.stringify(fo));
 check("ไม่มีข้อผิดพลาดของหน้า", errs.length === 0, errs.slice(0, 3).join(" | "));
 console.log(`ผ่าน ${pass} จาก ${pass + fail} ข้อ`);
 await b.close();

@@ -1,5 +1,7 @@
 /* ชั้นวาง แผงรายละเอียดด้านขวา (Detail) · ปุ่มจับคู่ปก การ์ดปกที่จับคู่ การ์ดคู่ที่จับไว้ การ์ดสถานะไฟล์
    แยกจาก ShelfPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 4.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
+import { tableOf } from "../gallery/galleryThumbs";
+import { clock } from "../framegrab/grabCalc";
 import { useEffect, useState } from "react";
 import type { CheckReq } from "../check/CheckPage";
 import type { Page } from "../../components/Sidebar";
@@ -151,6 +153,15 @@ const whereShort = (c: LinkedCover) => c.store === "app" ? "เก็บใน�
 
 /** ปกที่จับคู่ไว้ (มอคอัปหน้า 5) · บอกที่มา ไม่ได้อยู่ในไฟล์ ไอคอนใน Windows ไม่เปลี่ยน · ครอปใหม่กับเปลี่ยนรูปพาไปตาราง แก้แล้วยืนยันอีกครั้งถึงเปลี่ยนบนชั้น
     เอาปกออก รูปที่โปรแกรมคัดลอกเองลงถังขยะ (พี่กันตอบตอนทำแผน) · รวมเข้าไฟล์พาไปหน้าใส่โปสเตอร์พร้อมรูปกับค่าครอป · เรื่องที่มีสองปก เลือกปกที่แสดงได้ */
+/** ปกที่มาจากเฟรมหนัง อ่านเลขเฟรมกับเวลาจากชื่อรูปต้นทาง (BUGS ข้อ 203.77 "ภาพปกที่มาจากเฟรม จะต้องเขียนบอกรายละเอียดด้วยว่ามาจากเฟรมที่เท่าไหน่")
+    เฟรมที่บันทึกจากหน้าเฟรม ชื่อ … 00-06-10.954 frame 8894.png · เฟรมที่ส่งจากส่วนเลือกช่วงหรือคลังภาพ อยู่ในแคช …\grab\…\8894.png ไม่มีเวลา · ไม่ใช่เฟรม คืน null */
+export function frameOfSource(src: string): { n: number; time: string | null } | null {
+  const sv = /(\d{2})-(\d{2})-(\d{2})\.(\d{3}) frame (\d+)\.[a-z0-9]+$/i.exec(src);
+  if (sv) { const h = Number(sv[1]); return { n: Number(sv[5]), time: `${h ? `${h}:${sv[2]}` : String(Number(sv[2]))}:${sv[3]}.${sv[4]}` }; }
+  const cache = /[\\/]grab[\\/](?:.*[\\/])?(\d+)\.(?:png|jpg|tiff?)$/i.exec(src);
+  return cache ? { n: Number(cache[1]), time: null } : null;
+}
+
 function LinkCard({ m, onPage, onMerge, removeAsk, onRemoveAsked }: { m: Movie; onPage: (pg: Page) => void; onMerge: (path: string, image: PosterStart) => void; removeAsk?: boolean; onRemoveAsked?: () => void }) {
   const toast = useToast();
   const linked = m.linked ?? [];
@@ -161,6 +172,15 @@ function LinkCard({ m, onPage, onMerge, removeAsk, onRemoveAsked }: { m: Movie; 
   // กดเอาปกจับคู่ออกจากเมนูคลิกขวา (BUGS ข้อ 164.7) เปิดหน้าต่างยืนยันเดียวกับปุ่มในการ์ดแล้วบอกให้ล้างค่า
   useEffect(() => { if (removeAsk) { setAsk(true); onRemoveAsked?.(); } });
   const shownFile = c.file ?? c.source;
+  // ปกจากเฟรม บอกเลขเฟรมกับเวลา · รูปจากแคชไม่มีเวลาในชื่อ อ่านจากตารางเวลาเฟรมของเรื่อง (ตารางเดียวกับคลังภาพ จำไว้รอบเดียว) (BUGS ข้อ 203.77)
+  const frame = frameOfSource(c.source);
+  const [frameTime, setFrameTime] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setFrameTime(null);
+    if (frame && !frame.time) tableOf(m.path).then((t) => { const ms = t.times[frame.n]; if (live && ms != null) setFrameTime(clock(ms)); }, () => {});
+    return () => { live = false; };
+  }, [c.source, m.path]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let live = true;
     pairApi.check([shownFile, c.source]).then(([f, s]) => { if (live) setFound({ file: f, source: s }); }).catch(() => {});
@@ -197,6 +217,7 @@ function LinkCard({ m, onPage, onMerge, removeAsk, onRemoveAsked }: { m: Movie; 
         <div style={{ overflowWrap: "anywhere" }} data-link-where title={`จากรูป ${baseName(c.source)}${c.cropped ? " และครอปแล้ว" : ""}
 ${whereAll(c)}
 ไอคอนไฟล์ใน Windows ไม่เปลี่ยน เพราะ Icaros อ่านปกจากในไฟล์`}>{whereShort(c)}</div>
+        {frame && <div className="small" style={{ color: "var(--txt2)" }} data-link-frame={frame.n}>{`จากเฟรม ${frame.n.toLocaleString("en-US")}${frame.time ?? frameTime ? ` เวลา ${frame.time ?? frameTime}` : ""}`}</div>}
       </div></div>
       {lost && (
         <div className="stat warn" style={{ marginTop: 8 }} data-link-lost><CardIcon kind="warn" /><div><b>หารูปไม่เจอ</b><Phr>รูปถูกย้ายหรือลบไปแล้ว ปกที่เห็นเป็นภาพเล็กที่โปรแกรมจำไว้ กดเปลี่ยนรูปเพื่อจับคู่ใหม่</Phr></div></div>

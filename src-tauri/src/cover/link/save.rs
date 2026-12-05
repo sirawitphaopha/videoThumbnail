@@ -139,10 +139,26 @@ fn is_existing_art(movie: &Path, orient: &str, pick: &Pick, target: &Path, w: u3
         && same_file(Path::new(src.file_stem().unwrap_or_default()), Path::new(target.file_stem().unwrap_or_default()))
 }
 
+/// ชนิดไฟล์ของปกที่เขียน ตามรูปต้นทาง ไม่แปลงข้ามชนิดให้เสียคุณภาพ (BUGS ข้อ 203.76 พี่กันว่า "ใครมันตั้งให้เลือกนามสกุลPNG เเต่ได้ jpg วะ" · "MKV รอรับเเค่ jpg รึไง")
+/// ต้นทางไม่เสียคุณภาพ (PNG TIFF BMP WebP) ออก PNG · ต้นทาง JPG ออก JPG · ชนิดอื่นที่แนบใน MKV ตรง ๆ ไม่ได้ (HEIC AVIF GIF) ใช้ค่าตั้ง รูปโปสเตอร์ที่แนบ
+/// เดิมใช้ค่าตั้งทุกรูป ค่าตั้งต้น JPG รูป PNG ที่แคปจากเฟรมจึงกลายเป็น JPG
+pub(crate) fn out_format<'a>(src: &Path, setting: &'a str) -> &'a str {
+    match pi::ext_of(src).to_ascii_lowercase().as_str() {
+        "png" | "tif" | "tiff" | "bmp" | "webp" => "png",
+        "jpg" | "jpeg" => "jpg",
+        _ => setting,
+    }
+}
+
+/// ชนิดไฟล์ของปกช่องนี้ ชนิดที่เลือกในหน้าต่างครอปก่อน (BUGS ข้อ 203.79) ไม่ได้เลือกใช้ชนิดตามรูปต้นทาง
+pub(crate) fn pick_format<'a>(pick: &'a Pick, env: &'a WriteEnv) -> &'a str {
+    pick.format.as_deref().filter(|f| *f == "jpg" || *f == "png").unwrap_or_else(|| out_format(Path::new(&pick.path), env.format))
+}
+
 /// ไฟล์ปลายทางมีอยู่แล้วและไม่ใช่ของโปรแกรม · เช็กทุกช่องก่อนเขียนช่องแรก แถวจะได้ไม่ครึ่ง ๆ กลาง ๆ
 fn conflict_of(env: &WriteEnv, movie: &Path, orient: &str, pick: &Pick, store: &str, old: Option<&LinkedCover>) -> Option<CoverProblem> {
     if store != "beside" && store != "" { return None; }
-    let target = beside_target(movie, orient, env.format);
+    let target = beside_target(movie, orient, pick_format(pick, env));
     if !target.exists() || is_existing_art(movie, orient, pick, &target, pick.width, pick.height) { return None; }
     let mine = old.is_some_and(|o| o.owned && o.file.as_deref().is_some_and(|f| same_file(Path::new(f), &target)) && o.sha256 == file_sha(&target));
     if mine { return None; }
@@ -202,7 +218,8 @@ pub fn write_cover(env: &WriteEnv, id: &str, movie: &Path, orient: &str, pick: &
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     let dec = pi::decode(env.tools, env.work, src).map_err(fail)?;
     let (w, h) = dec.img.dimensions();
-    let target = beside_target(movie, orient, env.format);
+    let fmt = pick_format(pick, env);
+    let target = beside_target(movie, orient, fmt);
     if store == "beside" && is_existing_art(movie, orient, pick, &target, w, h) {
         let sha = file_sha(src).ok_or_else(|| fail(format!("อ่าน {} ไม่ได้", pick.name)))?;
         let (thumb, aspect) = write_thumb(env, id, orient, &dec.img, &sha).map_err(fail)?;
@@ -214,13 +231,13 @@ pub fn write_cover(env: &WriteEnv, id: &str, movie: &Path, orient: &str, pick: &
     }
     let geo = pick.geo.clone().unwrap_or_else(|| default_geo(orient, w, h));
     let (img, _) = pi::render(&dec.img, &geo, env.shrink);
-    let bytes = pi::encode(&img, env.format, env.quality).map_err(fail)?;
+    let bytes = pi::encode(&img, fmt, pick.quality.unwrap_or(env.quality)).map_err(fail)?;
     let sha = sha_of(&bytes);
     // ทำสำเนาในโปรแกรมก่อน ชื่อไม่มีวันชน · ไฟล์ข้างหนังเขียนไม่ได้ เอาสำเนาออกเฉพาะที่เพิ่งทำในรอบนี้ ไม่ค้างครึ่ง ๆ กลาง ๆ
     // ไฟล์ชื่อนี้มีอยู่ก่อนแล้วคือไฟล์ที่ปกเดิมใช้อยู่ เช่นไฟล์หลักของปกแบบในโปรแกรม ห้ามลบ (AUDIT 12 พ.ย. 2569 ข้อ 1)
-    let copy_was_there = env.also_app && store == "beside" && app_file(env, id, orient, env.format, &sha).exists();
-    let app_copy = app_copy_of(env, id, movie, orient, env.format, &bytes, &sha, store)?;
-    let (file, owned) = match place_bytes(env, id, movie, orient, env.format, &bytes, &sha, store, old) {
+    let copy_was_there = env.also_app && store == "beside" && app_file(env, id, orient, fmt, &sha).exists();
+    let app_copy = app_copy_of(env, id, movie, orient, fmt, &bytes, &sha, store)?;
+    let (file, owned) = match place_bytes(env, id, movie, orient, fmt, &bytes, &sha, store, old) {
         Ok(x) => x,
         Err(e) => {
             if let Some(f) = app_copy.as_ref().filter(|_| !copy_was_there) { let _ = fs::remove_file(f); }

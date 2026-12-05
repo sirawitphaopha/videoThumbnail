@@ -11,9 +11,13 @@
 // ④ ดิสก์ (พี่กันสั่ง "ดูเรื่องดิืสด้วยนี่ ถ้ามันรันผิดปกติ ยกเลิกทันที" ข้อ 203.9) อ่านจาก typeperf ทุก 2 วินาที
 //    ดิสก์ว่างต่ำกว่า --disk-idle % (ตั้งต้น 5) หรือแรมถูกย้ายลงดิสก์เกิน --pages ต่อวินาที (ตั้งต้น 2500) คู่กับดิสก์ว่างต่ำกว่า 20% ติดกัน 3 รอบ หยุดงานของตัวเองทั้งชุด
 //    ห้ามครอบโหมดพัฒนา (tauri dev) ที่เปิดค้างยาว ตัวคุมใช้กับงานที่จบเอง cargo test clippy build
+// ⑥ เฝ้าแบบลำดับเวลา (BUGS ข้อ 203.70 พี่กันสั่ง "เธอควรดูดิส cpu ram แบบเรียงไทม์ตอนทำพวกนี้ด้วยสิ มารอให้มันกระตุกก่อนทำไม")
+//    ทุก 2 วินาทีเก็บ เวลา แรมว่าง CPU ดิสก์ว่าง ย้ายแรมลงดิสก์ ลงไฟล์ %TEMP%/movie-shelf-guard/last-run.csv
+//    เข้าเขตเตือน (แรมว่างต่ำกว่า 700 MB · ดิสก์ว่างต่ำกว่า 30% · CPU เกิน 90%) พิมพ์ ⚠️ พร้อมตัวเลขทันที ก่อนถึงเกณฑ์หยุด
+//    --watch-only ไม่กันตอนเริ่มเรื่องแรม (ใช้ตอนพี่กันสั่งให้รันเลย) ยังเฝ้าและหยุดเองเมื่อถึงเกณฑ์เหมือนเดิม
 // ⑤ จบแล้วบอกแรมว่างต่ำสุด ดิสก์ว่างต่ำสุด การย้ายแรมลงดิสก์สูงสุด · ออกรหัสเดียวกับคำสั่ง · หยุดเพราะแรมหรือดิสก์ออกรหัส 75
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, appendFileSync } from "node:fs";
 import { freemem, totalmem, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -27,6 +31,7 @@ const KILL_BELOW = num("--kill-below", 400);
 const TICK = num("--tick", 1500);
 const DISK_IDLE = num("--disk-idle", 5);
 const PAGES = num("--pages", 2500);
+const WATCH_ONLY = opts.includes("--watch-only");
 if (!cmd.length) { console.error("ใช้: node scripts/heavy-guard.mjs [--min-start MB] [--kill-below MB] -- <คำสั่ง>"); process.exit(2); }
 
 const mb = (b) => Math.round(b / 1048576);
@@ -57,7 +62,7 @@ if (existsSync(LOCK)) {
 
 // ① แรมก่อนเริ่ม
 const f0 = free();
-if (f0 < MIN_START) {
+if (f0 < MIN_START && !WATCH_ONLY) {
   console.error(`🛑 ไม่เริ่ม แรมว่าง ${f0} MB น้อยกว่า ${MIN_START} MB (ทั้งเครื่อง ${mb(totalmem())} MB) · โปรแกรมที่กินแรมมากสุด\n${topProcs()}`);
   process.exit(73);
 }
@@ -93,18 +98,26 @@ const timer = setInterval(() => {
   }
 }, TICK);
 // ④ ตัวเฝ้าดิสก์ typeperf ตัวเดียวรันยาว เบากว่าเรียก powershell ทุกรอบ
-let minIdle = 100, maxPages = 0, diskBad = 0, perf = null;
+let minIdle = 100, maxPages = 0, maxCpu = 0, diskBad = 0, perf = null, warned = 0;
+const CSV = join(LOCK_DIR, "last-run.csv");
+writeFileSync(CSV, "เวลา,แรมว่าง MB,CPU %,ดิสก์ว่าง %,ย้ายแรมลงดิสก์ ต่อวินาที\n");
 if (process.platform === "win32") {
-  perf = spawn("typeperf", ["\\PhysicalDisk(_Total)\\% Idle Time", "\\Memory\\Pages/sec", "-si", "2"], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+  perf = spawn("typeperf", ["\\PhysicalDisk(_Total)\\% Idle Time", "\\Memory\\Pages/sec", "\\Processor(_Total)\\% Processor Time", "-si", "2"], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
   let buf = "";
   perf.stdout.on("data", (d) => {
     buf += d.toString();
     const lines = buf.split(/\r?\n/); buf = lines.pop() ?? "";
     for (const l of lines) {
-      const m = l.match(/^"[^"]+","([\d.]+)","([\d.]+)"$/);
+      const m = l.match(/^"([^"]+)","([\d.]+)","([\d.]+)","([\d.]+)"$/);
       if (!m) continue;
-      const idle = Number(m[1]), pages = Number(m[2]);
-      minIdle = Math.min(minIdle, idle); maxPages = Math.max(maxPages, pages);
+      const idle = Number(m[2]), pages = Number(m[3]), cpu = Number(m[4]), f = free();
+      minIdle = Math.min(minIdle, idle); maxPages = Math.max(maxPages, pages); maxCpu = Math.max(maxCpu, cpu);
+      try { appendFileSync(CSV, `${m[1].split(" ")[1] ?? m[1]},${f},${cpu.toFixed(0)},${idle.toFixed(0)},${pages.toFixed(0)}\n`); } catch { /* เขียนไม่ได้ ไม่หยุดงาน */ }
+      // เขตเตือนก่อนถึงเกณฑ์หยุด เตือนไม่ถี่กว่า 10 วินาทีครั้ง
+      if ((f < 700 || idle < 30 || cpu > 90) && Date.now() - warned > 10000) {
+        warned = Date.now();
+        console.error(`⚠️ เครื่องเริ่มหนัก แรมว่าง ${f} MB · CPU ${cpu.toFixed(0)}% · ดิสก์ว่าง ${idle.toFixed(0)}% · ย้ายแรมลงดิสก์ ${pages.toFixed(0)} ต่อวินาที`);
+      }
       // ย้ายแรมลงดิสก์สูงอย่างเดียวไม่นับ ตอนคอมไพล์ค่านี้ขึ้นถึง 26,504 ทั้งที่ดิสก์ยังว่าง 42% เครื่องไม่ค้าง (เตือนผิด 5 ธ.ค. 2569 ข้อ 203.14) ต้องคู่กับดิสก์ว่างต่ำกว่า 20%
       diskBad = idle < DISK_IDLE || (pages > PAGES && idle < 20) ? diskBad + 1 : 0;
       if (diskBad >= 3 && !killed) {
@@ -120,6 +133,6 @@ process.on("SIGINT", stopAll); process.on("SIGTERM", stopAll);
 
 child.on("exit", (code) => {
   clearInterval(timer); unlock(); perf?.kill();
-  console.error(`ℹ️ ตัวคุมงานหนัก แรมว่างตอนเริ่ม ${f0} MB ต่ำสุด ${minFree} MB · ดิสก์ว่างต่ำสุด ${minIdle.toFixed(0)}% · ย้ายแรมลงดิสก์สูงสุด ${maxPages.toFixed(0)} หน้าต่อวินาที${killed ? " · หยุดเพราะแรมหรือดิสก์" : ""}`);
+  console.error(`ℹ️ ตัวคุมงานหนัก แรมว่างตอนเริ่ม ${f0} MB ต่ำสุด ${minFree} MB · ดิสก์ว่างต่ำสุด ${minIdle.toFixed(0)}% · ย้ายแรมลงดิสก์สูงสุด ${maxPages.toFixed(0)} หน้าต่อวินาที · CPU สูงสุด ${maxCpu.toFixed(0)}% · ค่าทุก 2 วินาทีอยู่ ${CSV}${killed ? " · หยุดเพราะแรมหรือดิสก์" : ""}`);
   process.exit(killed ? 75 : code ?? 1);
 });

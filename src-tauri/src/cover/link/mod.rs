@@ -38,6 +38,9 @@ pub struct Pick {
     pub geo: Option<Geometry>,
     /// ภาพเล็กหลังครอป ตารางโชว์ตัวนี้ก่อน คนเห็นว่าครอปแล้วได้อะไร
     pub crop_thumb: Option<String>,
+    /// ชนิดไฟล์กับคุณภาพที่เลือกในหน้าต่างครอป ไม่มี = ใช้ชนิดตามรูปต้นทาง (BUGS ข้อ 203.79 "เราเลือกเเล้วมันก็ต้องเปลี่ยน")
+    pub format: Option<String>,
+    pub quality: Option<u8>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]

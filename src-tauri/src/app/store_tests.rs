@@ -193,3 +193,27 @@ fn hotkeys_are_cleaned() {
     let old: Settings = serde_json::from_str(r#"{"folders":[]}"#).unwrap();
     assert!(old.hotkeys.is_empty());
 }
+
+/// BUGS ข้อ 203.71 รหัสโทนฝั่ง Rust ต้องครบทุกโทนในหน้าตั้งค่า (src/lib/tones.ts) ไม่งั้นกดโทนนั้นแล้วค่าตั้งกลับเป็นโทนตั้งต้น
+#[test]
+fn tone_ids_match_screen() {
+    let ts = include_str!("../../../src/lib/tones.ts");
+    let list = ts.split("export const TONES").nth(1).and_then(|x| x.split("];").next()).unwrap_or_default();
+    let screen: Vec<&str> = list.split("{ id: \"").skip(1).filter_map(|x| x.split('"').next()).collect();
+    assert!(screen.len() >= 7, "อ่านรายการโทนจาก tones.ts ไม่ได้ ได้ {screen:?}");
+    for id in &screen { assert!(TONE_IDS.contains(id), "โทน {id} มีในหน้าตั้งค่าแต่ไม่มีใน TONE_IDS"); }
+    for id in TONE_IDS { assert!(screen.contains(id), "โทน {id} มีใน TONE_IDS แต่ไม่มีในหน้าตั้งค่า"); }
+}
+
+/// BUGS ข้อ 203.71 บันทึกโทนเทลกับฟ้าน้ำทะเลแล้วโหลดกลับต้องได้ค่าเดิม ไม่กลับเป็นโรสควอตซ์
+#[test]
+fn teal_and_ocean_tones_are_kept() {
+    for id in ["teal", "ocean"] {
+        let d = tmp_dir(&format!("โทน-{id}"));
+        let p = d.join("settings.json");
+        fs::write(&p, format!("{{\"tone\":\"{id}\"}}")).unwrap();
+        let st = SettingsStore::load(p);
+        let s = st.current.lock().unwrap().clone();
+        assert_eq!(s.tone, id, "โทน {id} ต้องจำไว้");
+    }
+}

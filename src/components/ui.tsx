@@ -49,11 +49,12 @@ export function Switch(p: { on: boolean; onChange: (v: boolean) => void; label: 
 }
 
 /* ---------- แถบเลื่อนค่า (ซูม คุณภาพ JPG) ---------- */
-export function Range(p: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void; label: string; format?: (v: number) => string }) {
+/** ticks ขีดบอกขั้นใต้แถบ ตรงค่าที่ส่ง (BUGS ข้อ 203.72 "เเถบ % ขอเป็นชั้นๆ") */
+export function Range(p: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void; label: string; format?: (v: number) => string; ticks?: number[]; disabled?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const step = p.step ?? 1;
   const pct = ((p.value - p.min) / (p.max - p.min)) * 100;
-  const set = (v: number) => p.onChange(Math.min(p.max, Math.max(p.min, Math.round(v / step) * step)));
+  const set = (v: number) => { if (!p.disabled) p.onChange(Math.min(p.max, Math.max(p.min, Math.round(v / step) * step))); };
   const fromX = (x: number) => {
     const r = ref.current!.getBoundingClientRect();
     set(p.min + ((x - r.left) / r.width) * (p.max - p.min));
@@ -61,9 +62,10 @@ export function Range(p: { value: number; min: number; max: number; step?: numbe
   return (
     <div
       ref={ref}
-      className="range"
+      className={"range" + (p.disabled ? " off" : "")}
       role="slider"
-      tabIndex={0}
+      tabIndex={p.disabled ? -1 : 0}
+      aria-disabled={p.disabled || undefined}
       aria-label={p.label}
       aria-valuemin={p.min}
       aria-valuemax={p.max}
@@ -78,6 +80,7 @@ export function Range(p: { value: number; min: number; max: number; step?: numbe
         if (e.key === "End") { e.preventDefault(); set(p.max); }
       }}
     >
+      {p.ticks?.map((t) => <span key={t} className="rtick" style={{ left: `${((t - p.min) / (p.max - p.min)) * 100}%` }} data-rtick={t} />)}
       <i style={{ width: `${pct}%` }} />
       <b style={{ left: `${pct}%` }} />
     </div>

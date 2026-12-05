@@ -3,7 +3,9 @@
    หรือในโฟลเดอร์ที่เลือก แยกโฟลเดอร์ละเรื่องเหมือนกัน · ค่าเก็บในไฟล์ตั้งค่า (store.rs frame_img) */
 import { useEffect, useState } from "react";
 import InfoTip from "../../components/InfoTip";
-import { Phr, Range, Seg } from "../../components/ui";
+import { Phr, Seg } from "../../components/ui";
+// แถบคุณภาพขั้นบันไดคู่ช่องพิมพ์ ชนิดที่ไม่เสียคุณภาพจางกดไม่ได้ (BUGS ข้อ 203.74)
+import QualityRange from "../../components/QualityRange";
 import { IcFolder } from "../../components/icons";
 import { FRAME_IMG_DEFAULT, grabApi, pickFolder, type FrameImg, type SpaceOut } from "../../lib/api";
 import { useSettings } from "../../lib/settings";
@@ -49,7 +51,7 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Seg small label="ชนิดไฟล์ภาพเฟรม" value={fi.format} onChange={(format) => up({ format })}
           options={[{ value: "png", label: "PNG" }, { value: "jpg", label: "JPG" }, { value: "webp", label: "WebP" }, { value: "heic", label: "HEIC" }, { value: "tiff", label: "TIFF" }]} /><InfoTip title="ชนิดไฟล์ภาพเฟรม" tip={FMT_TIP} /></span></div>
       <div className="setrow" data-frames-row="quality"><div className="lbl">คุณภาพ<span className="small"><Phr>{lossy ? "ใช้กับ JPG และ HEIC ยิ่งสูงภาพยิ่งใกล้ต้นฉบับแต่ไฟล์ใหญ่ขึ้น" : "ใช้กับ JPG และ HEIC เท่านั้น ชนิดที่เลือกอยู่ไม่เสียคุณภาพ"}</Phr></span></div>
-        <span style={{ minWidth: 260, opacity: lossy ? 1 : 0.5 }} title={lossy ? undefined : "ชนิดที่เลือกอยู่ไม่เสียคุณภาพ ไม่ต้องตั้งคุณภาพ"}><Range value={fi.quality} min={50} max={100} onChange={(quality) => { if (lossy) up({ quality }); }} label="คุณภาพภาพเฟรม" format={(v) => `${v}%`} /></span></div>
+        <QualityRange value={fi.quality} onChange={(quality) => up({ quality })} label="คุณภาพภาพเฟรม" why={lossy ? null : `${fi.format.toUpperCase()} ไม่เสียคุณภาพ ไม่ต้องตั้งคุณภาพ ใช้กับ JPG และ HEIC เท่านั้น`} attrs={{ "data-frames-q": "1" }} /></div>
       <div className="setrow" data-frames-row="dir"><div className="lbl">ที่เก็บ<span className="small"><Phr>{fi.dirMode === "folder" && fi.dir ? `โฟลเดอร์ ${fi.dir} แล้วแยกโฟลเดอร์ย่อยละเรื่อง` : "โฟลเดอร์ย่อยชื่อหนังตามด้วย frames ข้างไฟล์หนัง"}</Phr></span></div>
         <span style={{ display: "inline-flex", gap: 6 }}>
           <Seg small label="ที่เก็บภาพเฟรม" value={fi.dirMode === "folder" && fi.dir ? "folder" : "beside"} onChange={(v) => { if (v === "beside") up({ dirMode: "beside" }); else if (fi.dir) up({ dirMode: "folder" }); else void pickDir(); }}

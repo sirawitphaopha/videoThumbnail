@@ -222,6 +222,19 @@ await section(async () => {
   await p.click("[data-frames-hdr-clear]"); await sleep(400);
   check("170.5 ④ กดลืมคำตอบแล้วไม่เหลือคำตอบ ปุ่มกดไม่ได้พร้อมเหตุผล", /ยังไม่มีคำตอบ/.test(await p.$eval("[data-frames-hdr-count]", (e) => e.textContent)) && (await p.$eval("[data-frames-hdr-clear]", (e) => e.getAttribute("aria-disabled"))) === "true");
   await shot(p, "09-ตั้งค่า-HDR");
+  // ปุ่มที่ตั้งต้นกับปุ่มลืมคำตอบกว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 203.75)
+  const bw = await p.evaluate(() => ["[data-frames-cache-reset]", "[data-frames-hdr-clear]"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.left * 10) / 10]; }));
+  check("203.75 ปุ่มที่ตั้งต้นกับปุ่มลืมคำตอบกว้างเท่ากัน ขอบซ้ายตรงกัน", bw[0][0] === bw[1][0] && bw[0][1] === bw[1][1] && bw[0][0] > 0, JSON.stringify(bw));
+  // แถบคุณภาพภาพเฟรม ขั้นบันไดคู่ช่องพิมพ์ · PNG จางกดไม่ได้พร้อมเหตุผล · JPG กดได้ พิมพ์ 70 แล้วแถบไป 70 (BUGS ข้อ 203.74)
+  const fqOf = () => p.evaluate(() => { const q = document.querySelector("[data-frames-q]"), r = q.querySelector(".range"), i = q.querySelector("input"); return { off: q.getAttribute("aria-disabled"), op: getComputedStyle(r).opacity, dis: i.disabled, v: r.getAttribute("aria-valuenow"), ticks: q.querySelectorAll("[data-rtick]").length, why: q.title }; });
+  await p.evaluate(() => [...document.querySelectorAll("[data-frames-row=format] button")].find((x) => x.textContent.trim() === "PNG")?.click()); await sleep(300);
+  const fqPng = await fqOf();
+  await p.evaluate(() => [...document.querySelectorAll("[data-frames-row=format] button")].find((x) => x.textContent.trim() === "JPG")?.click()); await sleep(300);
+  const fqJpg = await fqOf();
+  await p.click("[data-frames-q] input"); await p.keyboard.type("70"); await sleep(400);
+  const fq70 = await fqOf();
+  check("203.74 ภาพเฟรม PNG แถบคุณภาพกับช่องพิมพ์จางกดไม่ได้ ชี้แล้วบอกเหตุผล", fqPng.off === "true" && Number(fqPng.op) < 0.6 && fqPng.dis && /PNG ไม่เสียคุณภาพ/.test(fqPng.why) && fqPng.ticks === 6, JSON.stringify(fqPng));
+  check("203.74 ภาพเฟรม JPG แถบกดได้ พิมพ์ 70 แล้วแถบไป 70", fqJpg.off === null && !fqJpg.dis && fq70.v === "70", JSON.stringify({ fqJpg, fq70 }));
   await p.evaluate(() => [...document.querySelectorAll("[data-frames-row=format] button")].find((x) => x.textContent.trim() === "PNG")?.click()); await sleep(300);
   check("ไม่มีข้อผิดพลาดในหน้า", p.errs.length === 0, p.errs.join(" | "));
   await p.close();

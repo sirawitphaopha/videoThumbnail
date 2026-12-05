@@ -17,4 +17,8 @@ export function startRightClickGuard() {
     const held = performance.now() - d.t > HOLD_MS, moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > MOVE_PX;
     if (held || moved) { e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation(); }
   }, true);
+  // เมนูคลิกขวาพื้นฐานของเบราว์เซอร์ (บันทึกรูปเป็น คัดลอกรูป ตรวจสอบ) ไม่ขึ้นทั้งโปรแกรม ทุกชิ้น รวมช่องพิมพ์ (BUGS ข้อ 203.78
+  // พี่กันสั่ง "เอาคลิกขวาพื้นฐานของเว็บอันนี้เอาออกจากโปรแกรมให้หมด") · ฟังขาออกหลังตัวฟังของทุกหน้า เมนูของหน้าเองยังขึ้นตามปกติ
+  // ตัวจริงที่ติดตั้งปิดเมนูนี้อยู่แล้ว ที่เห็นคือโหมดพัฒนา ตัวนี้ทำให้สองแบบเหมือนกัน
+  window.addEventListener("contextmenu", (e) => { e.preventDefault(); });
 }

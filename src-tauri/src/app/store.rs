@@ -17,6 +17,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 
+/// รหัสโทนสีที่ยอมรับ ต้องตรงกับรายการ TONES ใน src/lib/tones.ts ทุกตัว (เทส tone_ids_match_screen ตรวจให้)
+/// BUGS ข้อ 203.71 เดิมรายชื่อนี้มีห้าโทน ไม่มีเทลกับฟ้าน้ำทะเลที่เพิ่มฝั่งหน้าจอ 28 พ.ย. 2569 กดสองโทนนี้แล้วค่าตั้งกลับเป็นโรสควอตซ์
+pub(crate) const TONE_IDS: &[&str] = &["quartz", "wine", "night", "sage", "mauve", "teal", "ocean"];
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -161,7 +165,7 @@ impl Settings {
         self.cover_orient = pick(&self.cover_orient, &["tall", "wide"], &d.cover_orient);
         self.link_store = pick(&self.link_store, &["beside", "app", "link"], &d.link_store);
         self.normalize_link_stores();
-        self.tone = pick(&self.tone, &["quartz", "wine", "night", "sage", "mauve"], &d.tone);
+        self.tone = pick(&self.tone, TONE_IDS, &d.tone);
         self.link_board_images = pick(&self.link_board_images, &["list", "only"], &d.link_board_images);
         self.link_board_movies = pick(&self.link_board_movies, &["list", "only"], &d.link_board_movies);
         self.sub_player = pick(&self.sub_player, &["mpv", "aegisub"], &d.sub_player);

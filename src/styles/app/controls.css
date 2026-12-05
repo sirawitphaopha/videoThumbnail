@@ -64,6 +64,15 @@
 .range { position: relative; height: 6px; border-radius: 3px; background: #eed8df; flex: 1; cursor: pointer; }
 .range i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; }
 .range b { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 2px solid var(--accent-d); box-shadow: 0 1px 3px rgba(60,25,40,.3); transition: background-color .15s, border-color .15s; }
+/* แถบกดไม่ได้ จาง เคอร์เซอร์ห้าม (BUGS ข้อ 203.74) · กลุ่มแถบคู่ช่องพิมพ์ QualityRange */
+.range.off { cursor: not-allowed; opacity: .45; }
+.range.off:hover b { background: #fff; border-color: var(--accent-d); }
+.qrange { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 260px; }
+.qrange.off { cursor: not-allowed; }
+.qrange.off .qnum { opacity: .5; }
+.qrange.off .qnum input { cursor: not-allowed; }
+/* ขีดบอกขั้นใต้แถบ (BUGS ข้อ 203.72) */
+.range .rtick { position: absolute; top: 9px; width: 1px; height: 5px; margin-left: -0.5px; background: var(--txt3); opacity: .55; pointer-events: none; }
 .range:hover b { background: #faedf1; border-color: var(--accent-ink); }
 
 /* ช่องติ๊ก ปุ่มเลือก */

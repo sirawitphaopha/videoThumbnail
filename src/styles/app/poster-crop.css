@@ -82,9 +82,10 @@ div.avthumb { background: repeating-linear-gradient(135deg, #fff 0 5px, #fbf2f5 
 /* แบบเตี้ยของหน้าครอปเอาออกแล้ว กล่องเลือกสีขนาดเดียวทั้งโปรแกรม (ขนาดอยู่ที่ [data-colorpick] ข้างล่าง) */
 :is([data-crop], [data-colorpick]) .padfields input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 /* ช่องพิมพ์คุณภาพ JPG */
-[data-crop] .qnum { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--txt2); }
-[data-crop] .qnum input { width: 42px; height: 28px; padding: 0 6px; text-align: right; border: 1px solid var(--line); border-radius: 7px; background: var(--win); color: var(--txt); font: inherit; outline: 0; }
-[data-crop] .qnum input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+/* ช่องพิมพ์คุณภาพ JPG ใช้ทั้งหน้าต่างครอปกับหน้าตั้งค่า (BUGS ข้อ 203.72) */
+.qnum { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--txt2); }
+.qnum input { width: 42px; height: 28px; padding: 0 6px; text-align: right; border: 1px solid var(--line); border-radius: 7px; background: var(--win); color: var(--txt); font: inherit; outline: 0; }
+.qnum input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 [data-crop-tools] .btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
 [data-poster-page] .three:has(> [data-card="movie"]) > .card > .small { min-height: 98px; }
 /* ข้อความชิดล่างสุดของพื้นที่จอง ตรงแนวกันทั้งสามคอลัมน์ */
