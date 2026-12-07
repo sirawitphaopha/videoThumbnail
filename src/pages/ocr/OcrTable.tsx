@@ -32,7 +32,7 @@ export function EngineRow({ busy, dbs, tess, onDb }: { busy: boolean; dbs: OcrDb
       <span className="ocr-f">ตัวอ่าน<InfoTip title="ตัวอ่าน" tip={ENGINE_TIP} /></span>
       <Dropdown label="ตัวอ่าน" value={cfg.engine} onChange={(v) => setCfg({ engine: v })} disabled={why} stretch options={[
         { value: "paddle", label: "PaddleOCR" }, { value: "tesseract", label: "Tesseract 5.5.3" }, { value: "nocr", label: "nOCR สอนเอง" },
-        { value: "binary", label: "Binary OCR สอนเอง" }, { value: "own", label: "ตัวสอนเองของชั้นหนัง" }]} />
+        { value: "binary", label: "Binary OCR สอนเอง" }, { value: "own", label: "ตัวสอนเองของ Medikammer" }]} />
       {matcher ? <>
         <span className="ocr-f">ฐาน</span>
         <Dropdown label="ฐานตัวอักษร" value={cfg[dbKey]} onChange={(v) => setCfg({ [dbKey]: v } as Partial<OcrCfg>)} disabled={why} stretch options={dbOpts} />
@@ -66,7 +66,7 @@ export function EngineRow({ busy, dbs, tess, onDb }: { busy: boolean; dbs: OcrDb
       <Dropdown label="ตัวช่วยตรวจ" value={helper} onChange={(v) => setCfg({ helpers: v === "none" ? [] : [v] })} disabled={why} stretch options={[
         { value: "none", label: "ไม่ใช้" }, { value: "tesseract", label: "Tesseract 5.5.3" },
         { value: "paddle:medium", label: "PaddleOCR medium" }, { value: "paddle:small", label: "PaddleOCR small" }, { value: "paddle:tiny", label: "PaddleOCR tiny" },
-        { value: "nocr", label: "nOCR" }, { value: "own", label: "ตัวสอนเองของชั้นหนัง" }]} />
+        { value: "nocr", label: "nOCR" }, { value: "own", label: "ตัวสอนเองของ Medikammer" }]} />
     </div>
   );
 }

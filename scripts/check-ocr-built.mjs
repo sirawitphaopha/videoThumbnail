@@ -10,7 +10,7 @@ import { connect, sleep } from "./lib/cdp-client.mjs";
 
 if (process.env.NOGATE !== "1") {
   try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", resolve("scripts", "fg-gate.ps1")], { stdio: "inherit" }); }
-  catch { console.log("หน้าต่างชั้นหนังอยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); }
+  catch { console.log("หน้าต่าง Medikammer อยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); }
 }
 const TH = resolve("test-media", "สร้าง", "ocr", "th.sup").replace(/\\/g, "/");
 const SHOT = "docs/report-2026-11-17/OCR-ขั้น13";

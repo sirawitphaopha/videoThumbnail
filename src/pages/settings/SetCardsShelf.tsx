@@ -1,5 +1,6 @@
 /* การ์ดโทนสี ชั้นวาง โปรแกรมเล่น เครื่องมือเบื้องหลัง และบันทึกการใช้งาน
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
+import { NAME_FONTS, DEFAULT_NAME_FONT, setNameFont, useNameFont } from "../../lib/nameFont";
 import LogViewer from "./LogViewer";
 import { logApi } from "../../lib/api";
 import { IcCoverL, IcCoverM, IcCoverS, IcTall, IcWide, IcFolder, IcRefresh, IbTick, IcClose, IcPlus } from "../../components/icons";
@@ -10,6 +11,24 @@ import { DEFAULT_TONE, TONES } from "../../lib/tones";
 import { IcPlayBox, TOOL_ROLE, verOf } from "./data";
 import { LongNameRow } from "./rows";
 import type { SetOpen } from "./setCtx";
+
+/** ฟอนต์ชื่อโปรแกรม Fraunces ตั้งต้น เลือก Gloock หรือ DM Serif Display ได้ (BUGS ข้อ 301) */
+function NameFontPick() {
+  const cur = useNameFont();
+  return (
+    <div data-namefont>
+      <h4 className="imghead">ฟอนต์ชื่อโปรแกรม</h4>
+      <div className="small" style={{ marginBottom: 8 }}><Phr>ใช้กับชื่อ Medikammer บนแถบชื่อ เมนูซ้าย และหน้าอธิบายชื่อ ตัวหนังสืออื่นทั้งโปรแกรมยังเป็นฟอนต์เดิม</Phr></div>
+      <div className="nfcards" role="radiogroup" aria-label="ฟอนต์ชื่อโปรแกรม">
+        {NAME_FONTS.map((f) => <button key={f.id} type="button" role="radio" aria-checked={cur === f.id} className={"nfcard" + (cur === f.id ? " on" : "")} data-namefont-pick={f.id} onClick={() => setNameFont(f.id)}>
+          <span className="nfword" style={{ fontFamily: f.family, fontWeight: f.weight, fontVariationSettings: f.vars }}>Medikammer</span>
+          <span className="nflabel"><b>{f.label}</b>{f.id === DEFAULT_NAME_FONT && <span className="small">ตั้งต้น</span>}</span>
+          <span className="small">{f.note}</span>
+        </button>)}
+      </div>
+    </div>
+  );
+}
 
 export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
   const { addPlayer, checking, icaros, logInfo, players, recheck, removePlayer, sec, set, setIcarosHelp, skel, toast, tools } = pg;
@@ -22,6 +41,7 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
         <div className="tncards" role="radiogroup" aria-label="โทนสี">
           {TONES.map((t) => <ToneCard key={t.id} t={t} on={(settings.tone || DEFAULT_TONE) === t.id} onPick={() => void set({ tone: t.id })} />)}
         </div>
+        <NameFontPick />
       </div>
 
       <div className="setcard" data-setcard="shelf" hidden={sec !== "shelf"}><h3>ชั้นวาง</h3>

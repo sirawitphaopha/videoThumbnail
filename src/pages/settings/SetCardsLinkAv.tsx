@@ -40,7 +40,7 @@ export default function SetCardsLinkAv({ pg }: { pg: SetOpen }) {
             );
           })}
         </div>
-        <div className="small" style={{ marginTop: 10 }}><Phr>ย้ายหรือเปลี่ยนชื่อไฟล์หนังผ่านชั้นหนัง ปกจะตามไปด้วย ถ้าย้ายด้วย Explorer ในไดรฟ์เดียวกัน โปรแกรมยังตามเจอ แต่ย้ายข้ามไดรฟ์ต้องจับคู่ใหม่ และการเปลี่ยนแบบทีหลังมีผลเฉพาะเรื่องที่จับคู่ใหม่</Phr></div>
+        <div className="small" style={{ marginTop: 10 }}><Phr>ย้ายหรือเปลี่ยนชื่อไฟล์หนังผ่าน Medikammer ปกจะตามไปด้วย ถ้าย้ายด้วย Explorer ในไดรฟ์เดียวกัน โปรแกรมยังตามเจอ แต่ย้ายข้ามไดรฟ์ต้องจับคู่ใหม่ และการเปลี่ยนแบบทีหลังมีผลเฉพาะเรื่องที่จับคู่ใหม่</Phr></div>
         {migrateCount > 0 && (
           <div className="minirow" style={{ marginTop: 10 }} data-link-migrate>
             <span className="small" style={{ alignSelf: "center" }}>มี <span className="nw">{migrateCount} เรื่อง</span>ที่จับคู่ไว้แบบอื่น</span>

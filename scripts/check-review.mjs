@@ -92,7 +92,7 @@ const dlg = await q("return document.querySelector('.dlg')?.innerText ?? ''");
 await shot("04-ถามก่อนปิด.png", ".dlg", 8);
 check("กดปิดตอนมีงาน หน้าต่างถามบอกว่าโปรแกรมรอลบไฟล์ที่ทำค้างก่อนปิด และรอการเขียนรูปแนบ", dlg.includes("โปรแกรมรอลบไฟล์ใหม่ที่ทำค้างไว้ก่อนปิด") && dlg.includes("ถ้ากำลังเปลี่ยนรูปแนบ รอให้เขียนเสร็จก่อน") && dlg.includes("ไฟล์หนังเดิมไม่ถูกแตะ"), dlg.split("\n").join(" / "));
 await c.evaluate("[...document.querySelectorAll('.dlg button')].find(b => b.innerText === 'ทำงานต่อ').click()"); await sleep(300);
-check("กดทำงานต่อ โปรแกรมยังอยู่", (await c.evaluate("document.title")) === "ชั้นหนัง");
+check("กดทำงานต่อ โปรแกรมยังอยู่", (await c.evaluate("document.title")) === "Medikammer");
 
 // ⑤ การ์ดชื่อชนตอนแยกไฟล์บอกชื่อไฟล์ที่มีอยู่แล้ว (สเปกข้อ 10) · หน้าข้อมูลไฟล์ของข้อ ③ ยังเปิดอยู่ กดกลับไปชั้นวางก่อน
 // แยกไฟล์ย้ายไปหน้าเสียงและซับแล้ว (BUGS ข้อ 35) เปิดจากปุ่มเสียงและซับในหน้า MediaInfo แล้วเลือกวิธีแยกออกจากหนัง

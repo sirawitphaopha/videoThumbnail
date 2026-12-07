@@ -1,7 +1,7 @@
 // ตัวตรวจแรมตอนบันทึกรูปกราฟเสียงในโปรแกรมจริง (AUDIT ข้อ 108 113 · BUGS ข้อ 174)
 // ใช้: เปิดโปรแกรม (dev-app.ps1 หรือ -Built) แล้ว node scripts/check-audit-ram-real.mjs
 // เปิดไฟล์ D:\dev\tmp\ชั้นเทสแรม\เสียง 7.1.flac (เสียงชมพู 8 ช่อง 10 นาที สร้างด้วย ffmpeg) ผ่านรายการเปิดล่าสุดของหน้ากราฟ
-// ตั้งบันทึกรูปไม่ถามที่เก็บชั่วคราว ลงโฟลเดอร์ทดสอบ แล้วคืนค่าตั้ง graphImg เดิมตอนจบ · วัดแรมของ movie-shelf.exe ทุก 150 ms ระหว่างบันทึก
+// ตั้งบันทึกรูปไม่ถามที่เก็บชั่วคราว ลงโฟลเดอร์ทดสอบ แล้วคืนค่าตั้ง graphImg เดิมตอนจบ · วัดแรมของ medikammer.exe ทุก 150 ms ระหว่างบันทึก
 import { existsSync, mkdirSync, rmSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
@@ -16,14 +16,14 @@ let pass = 0, fail = 0;
 const check = (name, ok, info = "") => { if (ok) { pass++; console.log("✅ " + name + (info ? "  ·  " + info : "")); } else { fail++; console.log("❌ " + name + (info ? "  →  " + info : "")); } };
 const waitFor = async (f, ms = 20000, ...a) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(f, ...a).catch(() => false)) return true; await sleep(200); } return false; };
 const nav = (t) => ev((t) => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === t)?.click(), t);
-// ตัววัดแรม PowerShell แยกโปรเซส จดค่า WorkingSet สูงสุดของ movie-shelf.exe (หน้าต่างใหญ่สุดคือตัวโปรแกรม รวมทุกตัวที่ชื่อนี้)
+// ตัววัดแรม PowerShell แยกโปรเซส จดค่า WorkingSet สูงสุดของ medikammer.exe (หน้าต่างใหญ่สุดคือตัวโปรแกรม รวมทุกตัวที่ชื่อนี้)
 const SAMPLE = `${D}\\ram.txt`;
-const sampler = () => { try { rmSync(SAMPLE, { force: true }); } catch {} return spawn("powershell", ["-NoProfile", "-Command", `while ($true) { $m = (Get-Process movie-shelf -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum; Add-Content -Path '${SAMPLE}' -Value $m; Start-Sleep -Milliseconds 150 }`], { stdio: "ignore" }); };
+const sampler = () => { try { rmSync(SAMPLE, { force: true }); } catch {} return spawn("powershell", ["-NoProfile", "-Command", `while ($true) { $m = (Get-Process medikammer -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum; Add-Content -Path '${SAMPLE}' -Value $m; Start-Sleep -Milliseconds 150 }`], { stdio: "ignore" }); };
 const peak = () => { try { return Math.max(...readFileSync(SAMPLE, "utf8").split(/\r?\n/).map(Number).filter((x) => x > 0)); } catch { return 0; } };
 const MB = (b) => (b / 1048576).toFixed(0) + " MB";
 const saveOnce = async () => {
   const before0 = new Set(readdirSync(OUT)), n0 = before0.size;
-  const base = (await ev(() => 0), Number((await new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process movie-shelf -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(s.trim())); }))));
+  const base = (await ev(() => 0), Number((await new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process medikammer -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(s.trim())); }))));
   const sp = sampler(); await sleep(400);
   const t0 = Date.now();
   await c.click("[data-graphsave]");
@@ -49,7 +49,7 @@ try {
   console.log(`   บันทึกรูปคลื่นกว้าง 8,192 จุด แรมก่อน ${MB(r1.base)} สูงสุด ${MB(r1.peak)} เพิ่ม ${MB(r1.peak - r1.base)} ใช้ ${r1.secs.toFixed(1)} วินาที ไฟล์ ${r1.file}`);
   check("AUDIT 108 บันทึกรูปคลื่นกว้าง 8,192 จุดของไฟล์ 7.1 ได้ไฟล์ (แรมรวมการวาดและเข้ารหัสภาพ จดไว้)", r1.added === 1, MB(r1.peak - r1.base));
   // ตัวแก้ของข้อ 108 คือ graph_window ไม่จองภาพความถี่ตอนบันทึกรูปคลื่น (nospec) เทียบแรมสองแบบตรง ๆ
-  const win = async (nospec) => { rmSync(SAMPLE, { force: true }); const base = Number((await new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process movie-shelf | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(s.trim())); }))); const sp = sampler(); await sleep(400);
+  const win = async (nospec) => { rmSync(SAMPLE, { force: true }); const base = Number((await new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process medikammer | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(s.trim())); }))); const sp = sampler(); await sleep(400);
     await c.evaluate(`window.__TAURI_INTERNALS__.invoke("graph_window", { path: ${JSON.stringify(F)}, track: 0, t0: 0, t1: 600, cols: 8192, bins: 512, log: false, full: true, nospec: ${nospec} }).then(() => 1, () => 0)`);
     await sleep(600); sp.kill(); await sleep(2000); return peak() - base; };
   const withSpec = await win(false), noSpec = await win(true);

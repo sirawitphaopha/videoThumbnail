@@ -15,3 +15,4 @@ pub mod latest;
 pub mod hashes;
 pub mod inflight;
 pub mod lock;
+pub mod rename;

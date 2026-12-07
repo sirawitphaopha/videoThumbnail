@@ -39,7 +39,7 @@ export function lineText(st: LineStats, pick: Picks): string {
   const kindsTxt = (ids: Group[]) => { const k = kindsOf(cur.n, ids.map((g) => g.id)); return `${KIND_NAMES[0]} ${fmt(k[0])} ${KIND_NAMES[1]} ${fmt(k[1])} ${KIND_NAMES[2]} ${fmt(k[2])}`; };
   const vers = rows.filter((r) => !r.now && !r.first);
   const head = cur.now ? (vers[0] ? `รุ่น ${shownVer(vers[0].label)} กับงานที่ยังไม่ขึ้นรุ่น` : "งานในเครื่องตอนนี้") : `รุ่น ${shownVer(cur.label)}`;
-  const out: string[] = [`จำนวนบรรทัดโค้ดของโปรแกรมชั้นหนัง (นับเมื่อ ${thFull(cur.date)} ที่${head})`];
+  const out: string[] = [`จำนวนบรรทัดโค้ดของโปรแกรม Medikammer (นับเมื่อ ${thFull(cur.date)} ที่${head})`];
   const block = (lines: (string | null)[]) => { const l = lines.filter((x): x is string => !!x); if (l.length) out.push("", ...l); };
   let no = 0;
   if (pick.total) block([`รวมทั้งโปรเจกต์ ${fmt(sum(st.groups))} บรรทัด ใน ${fmt(filesOf(cur.n, all))} ไฟล์`, pick.kinds ? (() => { const k = kindsOf(cur.n, all); return `แบ่งเป็น ${KIND_NAMES[0]} ${fmt(k[0])} บรรทัด ${KIND_NAMES[1]} ${fmt(k[1])} บรรทัด และ${KIND_NAMES[2]} ${fmt(k[2])} บรรทัด`; })() : null]);

@@ -1,4 +1,4 @@
-//! ชั้นหนัง · ฝั่งทำงานหนักของโปรแกรม
+//! Medikammer (ชื่อเดิม ชั้นหนัง) · ฝั่งทำงานหนักของโปรแกรม
 
 mod app;
 mod audio;
@@ -21,6 +21,8 @@ use app::store::SettingsStore;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn run() {
+    // ย้ายข้อมูลจากชื่อเดิม ชั้นหนัง ก่อน Tauri สร้างโฟลเดอร์ของชื่อใหม่ (BUGS ข้อ 297) ข้อความจดลงบันทึกหลังตั้งบันทึกแล้ว
+    let renamed = app::rename::migrate_from_env();
     let builder = tauri::Builder::default()
         // เปิดได้ทีละหน้าต่าง สองหน้าต่างจะเขียนทับคลังหนังของกันและกัน (TECH-REVIEW ข้อ 12)
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -35,11 +37,12 @@ pub fn run() {
         .manage(cover::poster::PosterState::default())
         .manage(merge::MergeState::default())
         .manage(audio::convert::ConvertState::default())
-        .setup(|app| {
+        .setup(move |app| {
             // บันทึกการใช้งาน ตั้งก่อนอย่างอื่น งานที่ตามมาจะได้จดลงไฟล์ได้ (พี่กันเสนอ 12 พ.ย. 2569)
             if let Ok(local) = app.path().app_local_data_dir() {
                 app::actlog::init(local.join("logs"));
                 app::actlog::note("เปิดโปรแกรม", &format!("รุ่น {}", app.package_info().version));
+                for m in &renamed { app::actlog::note("เปลี่ยนชื่อโปรแกรมเป็น Medikammer", m); }
             }
             let path = app::store::settings_path(app.handle())?;
             let settings = SettingsStore::load(path);
@@ -106,7 +109,7 @@ pub fn run() {
             match app.get_webview_window("main") {
                 Some(w) if std::env::var("MOVIE_SHELF_BACKGROUND").as_deref() == Ok("1") => {
                     app::winutil::show_behind(&w);
-                    eprintln!("ชั้นหนัง: หน้าต่างเทสเปิดแบบไม่แย่งโฟกัส อยู่หลังสุด");
+                    eprintln!("Medikammer: หน้าต่างเทสเปิดแบบไม่แย่งโฟกัส อยู่หลังสุด");
                 }
                 Some(w) => {
                     // ปิดครั้งก่อนตอนขยายเต็มจอ เปิดมาขยายเต็มจอเลย (BUGS ข้อ 89) · ตัวเทสที่เปิดอยู่หลังสุดไม่ขยาย ไม่ไปกินทั้งจอของคนที่ใช้คอม
@@ -114,7 +117,7 @@ pub fn run() {
                     w.show()?;
                     w.set_focus()?;
                 }
-                None => eprintln!("ชั้นหนัง: ยังไม่มีหน้าต่าง main ตอน setup"),
+                None => eprintln!("Medikammer: ยังไม่มีหน้าต่าง main ตอน setup"),
             }
             Ok(())
         })
@@ -207,7 +210,7 @@ pub fn run() {
     #[allow(clippy::expect_used, reason = "สร้างหน้าต่างโปรแกรมไม่ได้ ไม่มีอะไรให้ทำต่อ ล้มพร้อมข้อความดีกว่าเงียบ (ราวกั้น BUGS ข้อ 195.4)")]
     builder
         .build(tauri::generate_context!())
-        .expect("เปิดโปรแกรมชั้นหนังไม่สำเร็จ")
+        .expect("เปิดโปรแกรม Medikammer ไม่สำเร็จ")
         // กันปิดตอนมีงาน ทางที่ 2 โปรแกรมกำลังจะออก (หน้าต่างสุดท้ายหายไปด้วยทางอื่น) · ผลตรวจขั้น 0 โค้ดข้อ 6
         // ทางนี้ไม่กันเรื่องคู่รูปปก หน้าต่างหายไปแล้วถามไม่ได้ โปรแกรมจะค้างโดยไม่มีหน้าต่าง · คู่ที่รอจดลงไฟล์ไว้แล้ว ไม่หาย
         .run(|app, event| {

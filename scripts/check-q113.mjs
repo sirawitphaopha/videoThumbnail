@@ -17,7 +17,7 @@ let gateAt = 0;
 const guard = () => {
   if (process.env.NOGATE === "1" || Date.now() - gateAt < 3000) return;
   try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/fg-gate.ps1"], { stdio: "ignore" }); }
-  catch { console.log("หน้าต่างชั้นหนังอยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); }
+  catch { console.log("หน้าต่าง Medikammer อยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); }
   gateAt = Date.now();
 };
 guard();

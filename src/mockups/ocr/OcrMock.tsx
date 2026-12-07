@@ -1,7 +1,7 @@
 /* หน้าจอ OCR ของมอคอัป (BUGS ข้อ 143) · ยังไม่ได้ลงโปรแกรม ใช้ชิ้นส่วนจริงของโปรแกรมทั้งหมด (ปุ่ม การ์ด Dropdown Seg Switch InfoTip Dialog)
    ไอเดียยกจากหน้าต่าง OCR ของ Subtitle Edit (ซอร์ส se5 src/UI/Features/Ocr/OcrWindow.cs NOcrCharacterAddWindow.cs PromptUnknownWordWindow.cs PreProcessingWindow.cs)
    แถวเลือกตัวอ่านบนสุด ตารางเลข เวลา ภาพ ข้อความ ช่องแก้ข้อความกับแท็บคำที่ไม่รู้จัก รายการที่แก้ให้ คำที่เดา แถบความคืบหน้ากับปุ่มเริ่ม หยุดชั่วคราว ตรวจบรรทัด ส่งออก
-   ของชั้นหนังที่เพิ่มจาก Subtitle Edit ระบบชี้จุดที่น่าสงสัยสามแบบ (ข้อ 143 ㉝) ตัวช่วยตรวจ ป้ายตำแหน่งบนจอ (ข้อ ⑭)
+   ของ Medikammer ที่เพิ่มจาก Subtitle Edit ระบบชี้จุดที่น่าสงสัยสามแบบ (ข้อ 143 ㉝) ตัวช่วยตรวจ ป้ายตำแหน่งบนจอ (ข้อ ⑭)
    สภาพ (state) มาจาก ?ocr= ของหน้า · ข้อมูลภาพซับมาจาก window.__ocrSample ใน theme-live-app.html */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -48,7 +48,7 @@ const ENGINE_TIP: Tip = { w: "ตัวอ่านคือโปรแกร�
   ["PaddleOCR", "อ่านจากภาพทั้งบรรทัดด้วยโมเดลที่ฝึกมาแล้ว อ่านอังกฤษ ญี่ปุ่น จีน และภาษาไทยได้", "แม่นที่สุดตอนเทสซับอังกฤษ 439 ภาพ ถูก 436–437 ภาพ", "ต้องโหลดโมเดลแยกตามภาษา"],
   ["Tesseract", "ตัวอ่านเก่าแก่ที่ Subtitle Edit ใช้เป็นหลัก มีชุดภาษาให้โหลดกว่าร้อยภาษา", "อ่านภาษาแปลก ๆ ได้", "ซับชุดเทสถูก 360 จาก 439 ภาพ อ่านตัว I เป็นขีดตั้งบ่อย"],
   ["nOCR และ Binary OCR", "ตัวสอนเอง จำรูปร่างตัวอักษรของซับเรื่องนั้นแล้วอ่านเองครั้งต่อไป", "บอกได้ว่าบรรทัดไหนเป็นตัวเอียง", "ต้องสอนก่อนถึงจะใช้ได้"],
-  ["ตัวสอนเองของชั้นหนัง", "ตัวสอนเองที่รู้จักสระและวรรณยุกต์ไทยที่ซ้อนบนล่าง", "ใช้กับ VobSub ไทยความละเอียดต่ำได้", "ต้องสอนทีละตัวอักษร"],
+  ["ตัวสอนเองของ Medikammer", "ตัวสอนเองที่รู้จักสระและวรรณยุกต์ไทยที่ซ้อนบนล่าง", "ใช้กับ VobSub ไทยความละเอียดต่ำได้", "ต้องสอนทีละตัวอักษร"],
 ], r: "PaddleOCR ขนาด small" };
 const SIZE_TIP: Tip = { w: "ขนาดของโมเดล PaddleOCR ยิ่งใหญ่ยิ่งแม่นแต่ช้ากว่า เวลาที่บอกวัดจากซับ 24 นาทีบนเครื่องนี้", o: [
   ["tiny", "โมเดลเล็กสุด 4.4 MB", "เร็วสุด ราว 12 วินาที", "ถูก 410 จาก 439 ภาพ"],
@@ -192,7 +192,7 @@ function EngineRow({ phase, manual }: { phase: Phase; manual?: boolean }) {
       {/* ดรอปดาวน์ยืดเต็มแถวซ้ายถึงขวา (พี่กันสั่ง "ขยายให้เต็มซ้ายขวา") */}
       <Dropdown label="ตัวอ่าน" value={eng} onChange={setEng} disabled={why} stretch options={[
         { value: "paddle", label: "PaddleOCR PP-OCRv6" }, { value: "tess", label: "Tesseract 5.5.3" }, { value: "nocr", label: "nOCR สอนเอง" },
-        { value: "bin", label: "Binary OCR สอนเอง" }, { value: "own", label: "ตัวสอนเองของชั้นหนัง" }]} />
+        { value: "bin", label: "Binary OCR สอนเอง" }, { value: "own", label: "ตัวสอนเองของ Medikammer" }]} />
       {/* ตัวสอนเองมีฐานตัวอักษรกับค่าเทียบ แทนขนาดโมเดล (แถวบนของหน้าต่าง OCR ใน Subtitle Edit) */}
       {eng === "nocr" || eng === "bin" || eng === "own" ? <>
         <span className="ocm-f">ฐาน</span>
@@ -677,7 +677,7 @@ function Dialogs({ open, setOpen, rows, running }: { open: string | null; setOpe
           ["PaddleOCR PP-OCRv6", "ตัวรัน ONNX Runtime 1.32 แนบมากับโปรแกรม", [["tiny อังกฤษ ญี่ปุ่น จีน", "4.4 MB", true], ["small อังกฤษ ญี่ปุ่น จีน", "21 MB", true], ["medium อังกฤษ ญี่ปุ่น จีน", "74 MB", false], ["ไทย PP-OCRv5 mobile", "โหลดเพิ่ม", false]]],
           ["Tesseract 5.5.3", "รุ่นเดียวกับที่ Subtitle Edit ใช้", [["อังกฤษ eng", "15 MB", true], ["ไทย tha", "โหลดเพิ่ม", false], ["ญี่ปุ่น jpn", "โหลดเพิ่ม", false]]],
           ["nOCR และ Binary OCR", "ฐานตัวอักษรจาก Subtitle Edit และฐานที่สอนเอง", [["Latin.nocr", "มีแล้ว", true], ["Latin.db", "มีแล้ว", true], ["อังกฤษ-Segoe.nocr ที่สอนเอง", "86 ตัว", true]]],
-          ["ตัวสอนเองของชั้นหนัง", "ฐานที่สอนจากซับไทย", [["ยังไม่มีฐาน", "สอนจากหน้าสอนตัวอักษร", null]]],
+          ["ตัวสอนเองของ Medikammer", "ฐานที่สอนจากซับไทย", [["ยังไม่มีฐาน", "สอนจากหน้าสอนตัวอักษร", null]]],
         ] as [string, string, [string, string, boolean | null][]][]).map(([name, what, items]) => (
           <div key={name} className="ocm-mcard">
             <div className="ocm-mhead"><b>{name}</b><span className="small">{what}</span></div>

@@ -311,7 +311,7 @@ const HTML: &str = r#"<!DOCTYPE html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{TITLE} - ภาพซับกับข้อความ OCR</title>
-<!-- ทำจากชั้นหนัง โครงหน้าแปลจาก OcrHtmlExporter ของ Subtitle Edit (MIT License, Copyright (c) Nikolaj Olsson) -->
+<!-- ทำจาก Medikammer โครงหน้าแปลจาก OcrHtmlExporter ของ Subtitle Edit (MIT License, Copyright (c) Nikolaj Olsson) -->
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{color-scheme:light dark;--bg:#f4f6f9;--surface:#fff;--surface-2:#eef1f6;--border:#dde2ea;--text:#141922;--muted:#5b6575;--accent:#2f6fd0;--warn-bg:#fdf3e2;--warn-border:#efd9ad;--warn-text:#8a5a08;--shadow:0 1px 2px rgba(16,24,40,.06),0 10px 26px rgba(16,24,40,.07)}
@@ -379,7 +379,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:0 20px 34px}
 <main id="list">
 {ROWS}<p id="noMatches" class="no-matches" hidden>ไม่มีภาพที่ตรงกับคำค้น</p>
 </main>
-<footer>ทำจากชั้นหนัง โครงหน้าจาก Subtitle Edit</footer>
+<footer>ทำจาก Medikammer โครงหน้าจาก Subtitle Edit</footer>
 <dialog id="lightbox"><img id="lightboxImg" alt="" /></dialog>
 <script>
 (function(){

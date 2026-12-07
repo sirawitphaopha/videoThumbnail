@@ -37,7 +37,7 @@ export function brStartView({ pg }: { pg: BrCtx }) {
     return (
       <div className="ag brn" data-brn>
         <div className="gmodebar">
-          <div className="seg" role="group" aria-label="แบบหน้า"><button type="button" className="on" aria-pressed>แบบชั้นหนัง</button><button type="button" onClick={() => onClassic?.(null)} data-brnclassic style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><img src={bvIcon} alt="" width={16} height={16} style={{ display: "block", flex: "none" }} />แบบ Bitrate Viewer</button></div>
+          <div className="seg" role="group" aria-label="แบบหน้า"><button type="button" className="on" aria-pressed>แบบ Medikammer</button><button type="button" onClick={() => onClassic?.(null)} data-brnclassic style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><img src={bvIcon} alt="" width={16} height={16} style={{ display: "block", flex: "none" }} />แบบ Bitrate Viewer</button></div>
           <span className="small">ดูว่าแต่ละช่วงของวิดีโอหรือเสียงใช้ข้อมูลมากแค่ไหน โดยอ่านอย่างเดียว ไฟล์จึงไม่ถูกแตะ</span>
         </div>
         <div className="drop" style={{ minHeight: 180 }} onClick={dropClick(pick)} data-brndrop>

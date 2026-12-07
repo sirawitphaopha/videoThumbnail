@@ -108,7 +108,7 @@ pub fn produce(
     let total_conv = tracks.iter().filter(|t| t.keep && t.kind == "audio" && t.convert.is_some()).count();
     if total_conv > 0 {
         // ตัวแปลงที่ใส่เองในโฟลเดอร์ตัวแปลง (qaac fdkaac หรือรุ่นใหม่กว่า) · ไม่มีโฟลเดอร์ก็ใช้ตัวที่แนบมา
-        let user = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("ชั้นหนัง").join("ตัวแปลง")).unwrap_or_default();
+        let user = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(crate::app::rename::NEW_NAME).join(crate::app::rename::ENC_DIR)).unwrap_or_default();
         let encs = crate::audio::encode::status(tools, &user);
         let mut n = 0;
         let mut list = vec![];

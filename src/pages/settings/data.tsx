@@ -2,7 +2,7 @@
    แยกจาก SettingsPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 5.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    หัวข้อล่าสุด lastSec กับผลเช็กรุ่น latestMemo อยู่ SettingsPage.tsx เพราะหน้าตั้งค่ากำหนดค่าใหม่ */
 import { type Settings } from "../../lib/api";
-import { IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcFrames, IcSubtitle, IcWatch } from "../../components/icons";
+import { IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcFrames, IcSubtitle, IcWatch, IcBrand } from "../../components/icons";
 import { type TrackPanel } from "../../lib/trackPanel";
 import tpUnder from "../../assets/track-panel/under.png";
 import tpDialog from "../../assets/track-panel/dialog.png";
@@ -97,6 +97,9 @@ export const THANKS: { title: string; note: string; files?: string[]; rows: { na
     { icon: <b>ค</b>, name: "nlpo3", ver: "1.4.0", what: "ตัวตัดคำไทยของทีม PyThaiNLP\nเลือกแทน kham ได้ในตัวเลือกการอ่าน", tag: "Apache-2.0", url: "github.com/PyThaiNLP/nlpo3" },
     { icon: <IcSettings />, name: "ห้องสมุด Rust อื่น ๆ", what: "อ่านเขียนข้อมูล แปลงรูป คิดค่า hash และ OCR\nรายชื่อทุกตัวอยู่ในไฟล์รวมสัญญา", tag: "MIT, Apache-2.0, MPL-2.0", url: "crates.io", file: "THIRD-PARTY-Rust.txt" },
     { icon: <b>ก</b>, name: "ฟอนต์ Sarabun", what: "ตัวหนังสือทั้งโปรแกรม ออกแบบโดย Cadson Demak ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Sarabun" },
+    { icon: <b style={{ fontFamily: "'Fraunces Variable'", fontVariationSettings: "'SOFT' 100, 'WONK' 1" }}>M</b>, name: "ฟอนต์ Fraunces", what: "ฟอนต์ชื่อโปรแกรมตั้งต้น ออกแบบโดย Undercase Type ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Fraunces" },
+    { icon: <b style={{ fontFamily: "Gloock", fontWeight: 400 }}>M</b>, name: "ฟอนต์ Gloock", what: "ฟอนต์ชื่อที่เลือกได้ ออกแบบโดย Duarte Pires ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Gloock" },
+    { icon: <b style={{ fontFamily: "'DM Serif Display'", fontWeight: 400 }}>M</b>, name: "ฟอนต์ DM Serif Display", what: "ฟอนต์ชื่อที่เลือกได้ ออกแบบโดย Colophon\u00A0Foundry ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/DM+Serif+Display" },
     { icon: <IcPalette />, name: "ไอคอนในหน้านี้", what: "Simple Icons กับ SVG Logos (CC0) Icons8 Wikimedia Commons และไอคอนจากตัวโปรแกรมของแต่ละโครงการ", tag: "ตามแต่ละรูป", url: "simpleicons.org, icons8.com, commons.wikimedia.org" },
   ] },
 ];
@@ -112,7 +115,7 @@ export const TECH_STACK: [string, string[], string][] = [
   ["แปลงเสียง", ["FLAC", "LAME กับ libmpg123", "opus-tools", "WavPack", "Monkey's Audio", "TAK"], "FLAC LAME opus-tools WavPack qaac Monkey's Audio และ TAK"],
   ["รูป HEIC AVIF", ["libheif กับ libde265"], "libheif libde265 x265 aom และ dav1d"],
   ["ซับรูปและ OCR", ["PaddleOCR", "ONNX Runtime", "Subtitle Edit", "BDSup2Sub++"], "PaddleOCR บน ONNX Runtime 1.32.0 · Tesseract 5.5.3 · Hunspell ตรวจคำ · SUPer กับ BDSup2Sub++ สร้างซับ PGS"],
-  ["ฟอนต์", [], "Sarabun ออกแบบโดย Cadson Demak"],
+  ["ฟอนต์", [], "Sarabun ออกแบบโดย Cadson Demak ชื่อโปรแกรมใช้ Fraunces Gloock DM Serif Display"],
   ["ตัวช่วยเขียนโปรแกรม", ["Claude"], "Claude Code กับโมเดล Claude Opus 5.5 ของ Anthropic"],
 ];
 
@@ -126,9 +129,9 @@ export const LICENSE_TIP: { w: string; o: [string, string, string, string][]; p:
     ["ISC", "แบบ MIT ฉบับสั้น ใช้กับซอร์สบางส่วนของ Aegisub", "", ""],
     ["MPL-2.0", "ไฟล์ของห้องสมุดที่เอาไปแก้ต้องเปิดซอร์สไฟล์นั้น ส่วนโค้ดของเราเองไม่ต้อง ใช้กับห้องสมุด Rust บางตัว", "", ""],
     ["LGPL, LGPLv3", "ใช้เป็น DLL แยกได้โดยไม่ต้องเปิดซอร์สโปรแกรมของเรา ผู้ใช้ต้องเปลี่ยนไฟล์ DLL เองได้ แก้ตัวห้องสมุดต้องเปิดซอร์สส่วนนั้น ใช้กับ LAME libmpg123 libheif libde265", "", ""],
-    ["GPLv2, GPLv3", "แจกต่อต้องให้ซอร์สด้วย และงานที่รวมเป็นโปรแกรมเดียวกันต้องเป็น GPL ทั้งหมด ชั้นหนังเรียกเครื่องมือพวกนี้เป็นโปรแกรมแยก จึงไม่ต้องเป็น GPL แต่ต้องบอกว่าหาซอร์สได้ที่ไหน ใช้กับ FFmpeg MKVToolNix x265 SUPer และตัวโปรแกรมของ FLAC", "", ""],
+    ["GPLv2, GPLv3", "แจกต่อต้องให้ซอร์สด้วย และงานที่รวมเป็นโปรแกรมเดียวกันต้องเป็น GPL ทั้งหมด Medikammer เรียกเครื่องมือพวกนี้เป็นโปรแกรมแยก จึงไม่ต้องเป็น GPL แต่ต้องบอกว่าหาซอร์สได้ที่ไหน ใช้กับ FFmpeg MKVToolNix x265 SUPer และตัวโปรแกรมของ FLAC", "", ""],
     ["GPLv2 ขึ้นไป", "เลือกใช้ GPL รุ่น 2 หรือรุ่นที่ใหม่กว่าก็ได้ ใช้กับ mpv", "", ""],
-    ["OFL", "สัญญาของฟอนต์ ฝังในโปรแกรมและแจกต่อได้ ห้ามขายตัวฟอนต์เดี่ยว ๆ ใช้กับฟอนต์ Sarabun", "", ""],
+    ["OFL", "สัญญาของฟอนต์ ฝังในโปรแกรมและแจกต่อได้ ห้ามขายตัวฟอนต์เดี่ยว ๆ ใช้กับฟอนต์ Sarabun Fraunces Gloock DM Serif Display", "", ""],
     ["Public Domain, CC0", "สละลิขสิทธิ์ ใช้ได้ทุกอย่างโดยไม่ต้องให้เครดิต ใช้กับ qaac กับ refalac (ส่วนถอด ALAC เป็น Apache-2.0) และไอคอนจาก Simple Icons", "", ""],
     ["Unlicense", "สละลิขสิทธิ์แบบ Public Domain สำหรับโค้ด ใช้กับ gMKVExtractGUI", "", ""],
     ["ข้อตกลง MS", "ข้อตกลงของ Microsoft แจกไฟล์ Visual C++ Runtime ไปกับโปรแกรมได้ตามเงื่อนไข ไม่ใช่โอเพนซอร์ส", "", ""],
@@ -147,7 +150,7 @@ export const verOf = (s: string) => s.match(/\d+(?:\.\d+)+/)?.[0] ?? "";
 
 /* เมนูหัวข้อซ้าย เปิดดูทีละหัวข้อ (พี่กันส่งภาพหน้าการตั้งค่าของโปรแกรม Claude เป็นแบบ 8 พ.ย. 2569) · ชื่อกลุ่มแคลร์ตั้ง */
 export const SET_GROUPS: { title: string; items: { id: string; label: string; icon: React.ReactNode }[] }[] = [
-  { title: "ชั้นหนัง", items: [
+  { title: "Medikammer", items: [
     { id: "folders", label: "โฟลเดอร์หนัง", icon: <IcFolder /> },
     { id: "shelf", label: "ชั้นวาง", icon: <IcShelf /> },
     { id: "tone", label: "โทนสี", icon: <IcPalette /> },
@@ -177,6 +180,8 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
     { id: "ctxmenu", label: "เมนูคลิกขวา", icon: <IcCtxMenu /> },
   ] },
   { title: "เกี่ยวกับ", items: [
+    // ความหมายของชื่อ Medikammer อีสเตอร์เอ้ก หัวใจของโปรแกรม (BUGS ข้อ 298)
+    { id: "name", label: "ชื่อ Medikammer", icon: <IcBrand size={18} /> },
     { id: "types", label: "ชนิดไฟล์", icon: <IcFile /> },
     { id: "thanks", label: "ขอบคุณ", icon: <IcHeart /> },
     { id: "lines", label: "บรรทัดโค้ด", icon: <IcBitrate /> },
@@ -195,10 +200,10 @@ export const TOOL_ROLE: Record<string, string> = {
 /** เก็บรูปที่จับคู่ไว้ที่ไหน 3 แบบ (พี่กันเคาะข้อ 1 · มอคอัปจับคู่ปกหัวข้อหน้าตั้งค่า) */
 export const LINK_MODES: { v: Settings["linkStore"]; title: string; rec?: string; lines: string[]; sample?: string[] }[] = [
   { v: "beside", title: "คัดลอกไปไว้ข้างไฟล์หนัง", rec: "ค่าตั้งต้น",
-    lines: ["คัดลอกรูปที่ครอปแล้วไปไว้โฟลเดอร์เดียวกับหนัง ใช้ชื่อเหมือนไฟล์หนัง ส่วนรูปต้นฉบับอยู่ที่เดิมไม่ถูกแก้ กลับมาครอปใหม่ได้", "ชื่อลงท้ายแบบที่ Kodi อ่านได้ เปลี่ยนรูปทีหลังไฟล์นี้ก็เปลี่ยนตาม เปลี่ยนชื่อหนังในชั้นหนังรูปก็เปลี่ยนชื่อตาม และถ้ามีไฟล์ชื่อนี้อยู่แล้วที่โปรแกรมไม่ได้สร้าง จะถามก่อนโดยไม่เขียนทับ"],
+    lines: ["คัดลอกรูปที่ครอปแล้วไปไว้โฟลเดอร์เดียวกับหนัง ใช้ชื่อเหมือนไฟล์หนัง ส่วนรูปต้นฉบับอยู่ที่เดิมไม่ถูกแก้ กลับมาครอปใหม่ได้", "ชื่อลงท้ายแบบที่ Kodi อ่านได้ เปลี่ยนรูปทีหลังไฟล์นี้ก็เปลี่ยนตาม เปลี่ยนชื่อหนังใน Medikammer รูปก็เปลี่ยนชื่อตาม และถ้ามีไฟล์ชื่อนี้อยู่แล้วที่โปรแกรมไม่ได้สร้าง จะถามก่อนโดยไม่เขียนทับ"],
     sample: ["ดาวเหนือ (2023).mkv", "ดาวเหนือ (2023)-poster.jpg", "ดาวเหนือ (2023)-landscape.jpg"] },
   { v: "app", title: "เก็บสำเนาไว้ในโปรแกรม",
-    lines: ["คัดลอกรูปที่ครอปแล้วไปไว้โฟลเดอร์ข้อมูลของโปรแกรม ไม่มีไฟล์เพิ่มในโฟลเดอร์หนัง ลบหรือย้ายรูปต้นฉบับแล้วปกก็ไม่หาย แต่มีแต่ชั้นหนังที่เห็น โปรแกรมอื่นไม่เห็น"] },
+    lines: ["คัดลอกรูปที่ครอปแล้วไปไว้โฟลเดอร์ข้อมูลของโปรแกรม ไม่มีไฟล์เพิ่มในโฟลเดอร์หนัง ลบหรือย้ายรูปต้นฉบับแล้วปกก็ไม่หาย แต่มีแต่ Medikammer ที่เห็น โปรแกรมอื่นไม่เห็น"] },
   { v: "link", title: "จับคู่อย่างเดียว",
     lines: ["ไม่คัดลอก รูปอยู่ชื่อเดิมที่เดิม โปรแกรมจำแค่ที่อยู่รูปแล้วดึงมาแสดง จึงไม่ใช้ที่เพิ่มเลย แต่ถ้าย้ายหรือลบรูปต้นฉบับ ชั้นวางจะขึ้นว่าหารูปไม่เจอและต้องจับคู่ใหม่"] },
 ];

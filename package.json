@@ -1,7 +1,7 @@
 {
-  "name": "movie-shelf",
+  "name": "medikammer",
   "private": true,
-  "version": "0.11.9",
+  "version": "0.12.0",
   "type": "module",
   "scripts": {
     "dev": "node scripts/line-stats.mjs && vite",
@@ -17,6 +17,9 @@
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource/dm-serif-display": "^5.3.1",
+    "@fontsource/gloock": "^5.3.1",
     "@fontsource/sarabun": "^5.3.0",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-dialog": "^2.8.4",

@@ -26,10 +26,10 @@ export async function connect() {
   }
   if (!list.length) throw new Error(`ต่อพอร์ตดีบัก ${PORT} ไม่ได้ · เปิดโปรแกรมด้วย scripts/dev-app.ps1 ก่อน`);
   // เลือกเฉพาะหน้าของชั้นหนัง ห้ามหยิบหน้าแรกที่เจอ พอร์ต 9222 อาจเป็นของโปรแกรมอื่น (ผลตรวจขั้น 0 โค้ดข้อ 7)
-  const ours = (t) => t.type === "page" && (t.title === "ชั้นหนัง" ||
+  const ours = (t) => t.type === "page" && (t.title === "Medikammer" ||
     /^http:\/\/(localhost:1420|tauri\.localhost)\//.test(t.url));
   const page = list.find(ours);
-  if (!page) throw new Error(`ไม่เจอหน้าต่างชั้นหนังในพอร์ต ${PORT} · เจอ: ${list.map((t) => `${t.title} (${t.url})`).join(" · ") || "ไม่มีหน้าไหนเลย"}`);
+  if (!page) throw new Error(`ไม่เจอหน้าต่าง Medikammer ในพอร์ต ${PORT} · เจอ: ${list.map((t) => `${t.title} (${t.url})`).join(" · ") || "ไม่มีหน้าไหนเลย"}`);
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; });
   let id = 0;

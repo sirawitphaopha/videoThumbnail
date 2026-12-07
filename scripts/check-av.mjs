@@ -217,7 +217,7 @@ const audOk = await waitFor("return !!document.querySelector('[data-aud]')", 200
 await c.evaluate("document.querySelectorAll('[data-sub-table] tbody tr')[1].click()");
 await waitFor("return document.querySelector('[data-vframe] .vsub')?.innerText.includes('ไฟล์ทดสอบ')", 8000);
 const vsub = await q("return document.querySelector('[data-vframe] .vsub').innerText + ' · ' + document.querySelector('[data-vframe] .vtime').innerText + ' · ' + document.querySelectorAll('[data-sub-table] tr.on').length");
-check("ภาพหนังตรงเวลานั้นขึ้น คลื่นเสียงช่วงนั้นขึ้น · กดบรรทัด 2 ซับที่ทับภาพกับเวลาเปลี่ยนเป็นบรรทัด 2", frameOk && audOk && vsub.startsWith("ไฟล์ทดสอบของโปรแกรมชั้นหนัง") && vsub.includes("0:00:05.50 · 1"), vsub);
+check("ภาพหนังตรงเวลานั้นขึ้น คลื่นเสียงช่วงนั้นขึ้น · กดบรรทัด 2 ซับที่ทับภาพกับเวลาเปลี่ยนเป็นบรรทัด 2", frameOk && audOk && vsub.startsWith("ไฟล์ทดสอบของโปรแกรม Medikammer") && vsub.includes("0:00:05.50 · 1"), vsub);
 await sleep(800);
 await shot("17-ดูซับ-Aegisub.png", "[role=dialog]", 8);
 const findH = await q("return [...new Set([...document.querySelectorAll('[data-sub-q], [data-sub-q] ~ button')].map(e => Math.round(e.getBoundingClientRect().height)))]");
@@ -467,7 +467,7 @@ const encRows = await q("return [...document.querySelectorAll('[data-setcard=enc
 const encText = await q("return document.querySelector('[data-setcard=encoders]').innerText");
 check("หน้าตั้งค่ามีการ์ดตัวแปลงเสียง flac 1.5.0 · libopus 1.6.1 · LAME 4.0 · wavpack 5.9.0 แนบมากับโปรแกรม พร้อมใช้งาน · qaac refalac แนบมา · fdkaac ยังไม่ได้ใส่ · บอกโฟลเดอร์ตัวแปลง",
   encRows.some((r) => r.includes("flac") && r.includes("1.5.0") && r.includes("แนบมากับโปรแกรม") && r.includes("พร้อมใช้งาน")) && encRows.some((r) => r.includes("libopus 1.6.1")) && encRows.some((r) => r.startsWith("lame") && r.includes("4.0"))
-  && encRows.some((r) => r.includes("wavpack") && r.includes("5.9.0")) && encRows.some((r) => r.includes("refalac64") && r.includes("3.07")) && encRows.some((r) => r.includes("fdkaac") && r.includes("ยังไม่ได้ใส่")) && encText.includes(String.raw`ชั้นหนัง\ตัวแปลง`), encRows.join(" | "));
+  && encRows.some((r) => r.includes("wavpack") && r.includes("5.9.0")) && encRows.some((r) => r.includes("refalac64") && r.includes("3.07")) && encRows.some((r) => r.includes("fdkaac") && r.includes("ยังไม่ได้ใส่")) && encText.includes(String.raw`Medikammer\ตัวแปลง`), encRows.join(" | "));
 await c.evaluate("document.querySelector('[data-setcard=encoders]').scrollIntoView({ block: 'center' })");
 await shot("09-การ์ดตัวแปลงเสียง.png", "[data-setcard=encoders]", 6);
 

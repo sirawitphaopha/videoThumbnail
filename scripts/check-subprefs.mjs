@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const DIR = path.join(tmpdir(), "movie-shelf-check-subprefs").replace(/\\/g, "/");
+const DIR = path.join(tmpdir(), "medikammer-check-subprefs").replace(/\\/g, "/");
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
 const SRC = `${DIR}/prefs-test.srt`;

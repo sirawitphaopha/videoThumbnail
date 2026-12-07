@@ -18,7 +18,7 @@ const titles = Array.from({ length: NM }, (_, i) => `เรื่องทดส
 for (const t of titles) copyFileSync(`${ROOT}\\สั้น.mkv`, `${MOV}\\${t}.mkv`);
 const jpg = readFileSync(`${ROOT}\\รูป.jpg`);
 // ใส่ช่องความเห็น (FF FE) หลังหัวไฟล์ ค่า hash ของแต่ละรูปต่างกัน ภาพเหมือนเดิม
-const variant = (n) => { const tx = Buffer.from("ชั้นหนัง " + n, "utf8"); const seg = Buffer.alloc(4 + tx.length); seg[0] = 0xff; seg[1] = 0xfe; seg.writeUInt16BE(tx.length + 2, 2); tx.copy(seg, 4); return Buffer.concat([jpg.subarray(0, 2), seg, jpg.subarray(2)]); };
+const variant = (n) => { const tx = Buffer.from("Medikammer " + n, "utf8"); const seg = Buffer.alloc(4 + tx.length); seg[0] = 0xff; seg[1] = 0xfe; seg.writeUInt16BE(tx.length + 2, 2); tx.copy(seg, 4); return Buffer.concat([jpg.subarray(0, 2), seg, jpg.subarray(2)]); };
 for (let i = 0; i < NI; i++) writeFileSync(`${IMG}\\${i < NM ? titles[i] : `ภาพไม่มีชื่อเรื่อง ${i}`}.jpg`, variant(i));
 const c = await connect();
 const ev = (f, ...a) => c.evaluate(`(${f})(${a.map((x) => JSON.stringify(x)).join(",")})`);

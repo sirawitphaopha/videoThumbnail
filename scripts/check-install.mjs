@@ -22,9 +22,9 @@ const VERSION = JSON.parse(readFileSync("package.json", "utf8")).version;
 const installer = readdirSync(NSIS).filter((f) => f.endsWith(`_${VERSION}_x64-setup.exe`)).map((f) => join(NSIS, f))[0];
 if (!installer) { console.error(`ไม่มีตัวติดตั้งรุ่น ${VERSION} สั่ง npm run tauri build ก่อน`); process.exit(1); }
 const TMP = "D:\\dev\\tmp";
-for (const d of readdirSync(TMP)) if (d.startsWith("ชั้นหนังติดตั้งเทส") || d.startsWith("ชั้นหนังโฟลเดอร์เทส")) rmSync(join(TMP, d), { recursive: true, force: true });
-const DEST = join(TMP, `ชั้นหนังติดตั้งเทส-${Date.now()}`);
-const MOVIES = join(TMP, `ชั้นหนังโฟลเดอร์เทส-${Date.now()}`);
+for (const d of readdirSync(TMP)) if (d.startsWith("Medikammer ติดตั้งเทส") || d.startsWith("Medikammer โฟลเดอร์เทส")) rmSync(join(TMP, d), { recursive: true, force: true });
+const DEST = join(TMP, `Medikammer ติดตั้งเทส-${Date.now()}`);
+const MOVIES = join(TMP, `Medikammer โฟลเดอร์เทส-${Date.now()}`);
 mkdirSync(MOVIES, { recursive: true });
 copyFileSync(resolve("test-media", "สร้าง", "หนัง", "Harbor Lights (2021).mkv"), join(MOVIES, "Harbor Lights (2021).mkv"));
 const movieSha = () => createHash("sha256").update(readFileSync(join(MOVIES, "Harbor Lights (2021).mkv"))).digest("hex");
@@ -35,17 +35,18 @@ const check = (name, pass, detail = "") => { results.push({ name, pass: !!pass, 
 const fileSha = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
 // ตัวติดตั้งกับตัวโปรแกรมที่มันเปิดเอง (ถ้ามี) ได้ตัวแปรนี้ไปด้วย หน้าต่างอยู่หลังสุด ไม่เด้ง
 // Takc.exe ที่แตกจาก zip ของ TAK ไว้แล้ว (จากโปรแกรมทดสอบ) ลบก่อน ให้ตัวที่ติดตั้งแตกจาก zip ของตัวเองจริง (encode.rs ensure_tak)
-const TAK_DIR = join(process.env.LOCALAPPDATA, "ชั้นหนัง", "TAK 2.3.3");
+const TAK_DIR = join(process.env.LOCALAPPDATA, "Medikammer", "TAK 2.3.3");
 const TAKC_SHA = "a78a96a6fb7c0a83dfa6d2ed9156f11a51a5f1deed97187c18b24def82dbc195";
 rmSync(TAK_DIR, { recursive: true, force: true });
-const env = { ...process.env, MOVIE_SHELF_BACKGROUND: "1",
+// MEDIKAMMER_NO_MIGRATE ตัวทดสอบไม่ย้ายข้อมูลชื่อเดิม com.pkh.movieshelf ของพี่กัน (BUGS ข้อ 305 · src-tauri/src/app/rename.rs)
+const env = { ...process.env, MOVIE_SHELF_BACKGROUND: "1", MEDIKAMMER_NO_MIGRATE: "1",
   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding" };
 
 // 🛑 มีชั้นหนังตัวไหนเปิดอยู่ หยุดก่อนแตะอะไร · ตัวกันเปิดซ้อน (single instance) ส่งต่อให้ตัวที่เปิดอยู่แล้วดึงหน้าต่างนั้นขึ้นจอ
 //   ตัวที่ติดตั้งปิดตัวเองทันที ต่อพอร์ตดีบักไม่ได้ และหน้าต่างของคนอื่นเด้ง (เจอ 11 พ.ย. 2569 ตัว debug ที่เปิดค้างไว้ตรวจชุด 2)
-const running0 = spawnSync("powershell", ["-NoProfile", "-Command", "@(Get-CimInstance Win32_Process -Filter \"Name='movie-shelf.exe'\" | ForEach-Object { $_.ExecutablePath }) -join ' | '"], { encoding: "utf8" }).stdout.trim();
+const running0 = spawnSync("powershell", ["-NoProfile", "-Command", "@(Get-CimInstance Win32_Process -Filter \"Name='medikammer.exe'\" | ForEach-Object { $_.ExecutablePath }) -join ' | '"], { encoding: "utf8" }).stdout.trim();
 if (running0) {
-  console.log(`🛑 หยุด ไม่ได้ติดตั้ง มีชั้นหนังเปิดอยู่ ${running0}`);
+  console.log(`🛑 หยุด ไม่ได้ติดตั้ง มี Medikammer เปิดอยู่ ${running0}`);
   console.log("ตัวกันเปิดซ้อนจะดึงหน้าต่างนั้นขึ้นจอ · ตัวทดสอบของแคลร์ปิดเองได้ ตัวที่พี่กันเปิดใช้อยู่ต้องบอกพี่กันแล้วรอ");
   process.exit(2);
 }
@@ -54,7 +55,8 @@ if (running0) {
 const PRODUCT = JSON.parse(readFileSync(resolve("src-tauri", "tauri.conf.json"), "utf8")).productName;
 const REG_KEYS = [`HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${PRODUCT}`, `HKCU\\Software\\pkh\\${PRODUCT}`];
 const LINKS = [join(process.env.APPDATA, "Microsoft", "Windows", "Start Menu", "Programs", `${PRODUCT}.lnk`), join(process.env.USERPROFILE, "Desktop", `${PRODUCT}.lnk`)];
-const BAK = join(TMP, `ชั้นหนังสำรองก่อนเทส-${Date.now()}`);
+const BAK = join(TMP, `Medikammer สำรองก่อนเทส-${Date.now()}`);
+const OLD_DATA = [join(process.env.APPDATA, "com.pkh.movieshelf"), join(process.env.LOCALAPPDATA, "com.pkh.movieshelf")].map((p) => ({ p, had: existsSync(p) }));
 mkdirSync(BAK, { recursive: true });
 const regBak = REG_KEYS.map((k, i) => { const file = join(BAK, `reg${i}.reg`); return { k, file, had: spawnSync("reg", ["export", k, file, "/y"], { stdio: "ignore" }).status === 0 }; });
 // ไฟล์ตั้งค่าของโปรแกรมใช้ร่วมกันทุกตัวที่ติดตั้ง (identifier เดียวกัน) · ตัวตรวจเปลี่ยนโฟลเดอร์หนังเป็นชุดทดสอบ ต้องคืนของเดิม
@@ -85,7 +87,7 @@ const restore = async () => {
 };
 // ปิดหรือนับเฉพาะโปรแกรมที่รันจากโฟลเดอร์ทดสอบ · ส่งที่อยู่ผ่านตัวแปร ไม่ใส่ภาษาไทยในคำสั่ง
 const testProcs = (kill) => spawnSync("powershell", ["-NoProfile", "-Command",
-  "$p = @(Get-CimInstance Win32_Process -Filter \"Name='movie-shelf.exe'\" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($env:CI_DEST, [StringComparison]::OrdinalIgnoreCase) }); " +
+  "$p = @(Get-CimInstance Win32_Process -Filter \"Name='medikammer.exe'\" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($env:CI_DEST, [StringComparison]::OrdinalIgnoreCase) }); " +
   (kill ? "$p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; " : "") + "$p.Count"],
   { env: { ...process.env, CI_DEST: DEST }, encoding: "utf8" }).stdout.trim();
 
@@ -211,6 +213,8 @@ if (uninst) {
 }
 
 /* ---------- 4 คืนทางลัดกับรายการของตัวที่ติดตั้งไว้ ---------- */
+// ข้อมูลชื่อเดิมของพี่กันต้องอยู่ที่เดิมครบ ตัวทดสอบห้ามย้าย (BUGS ข้อ 305)
+check("ข้อมูลชื่อเดิม com.pkh.movieshelf ของพี่กันอยู่ที่เดิม ตัวทดสอบไม่ได้ย้าย", OLD_DATA.every((d) => existsSync(d.p) === d.had), OLD_DATA.map((d) => `${d.p} ${d.had ? "มีก่อนเทส" : "ไม่มีก่อนเทส"} ${existsSync(d.p) ? "ยังอยู่" : "ไม่อยู่"}`).join(" · "));
 const lnkOut = await restore();
 const regBack = regBak.every((r) => (spawnSync("reg", ["query", r.k], { stdio: "ignore" }).status === 0) === r.had);
 const confBack = confBak.every((x) => existsSync(x.p) === x.had && (!x.had || fileSha(x.p) === fileSha(x.file)));

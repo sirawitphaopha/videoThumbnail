@@ -7,6 +7,11 @@ import "@fontsource/sarabun/latin-400.css";
 import "@fontsource/sarabun/latin-500.css";
 import "@fontsource/sarabun/latin-600.css";
 import "@fontsource/sarabun/latin-700.css";
+// ฟอนต์ชื่อโปรแกรม Medikammer สามตัวที่พี่กันเลือก (BUGS ข้อ 301) Fraunces แบบปรับแกนได้ครบ SOFT WONK
+import "@fontsource-variable/fraunces/full.css";
+import "@fontsource/gloock/latin.css";
+import "@fontsource/dm-serif-display/latin-400.css";
+import { applyNameFont } from "./lib/nameFont";
 import "./styles/app.css";
 import { StrictMode } from "react";
 import { installUiLog } from "./lib/uilog";
@@ -15,6 +20,7 @@ import { installHoverTitle } from "./lib/hoverTitle";
 installUiLog();
 // กล่องข้อความตอนชี้ที่วาดในหน้า แทนกล่อง title ของ Windows ที่ทำให้หน้าหยุดวาด (BUGS ข้อ 257.6)
 installHoverTitle();
+applyNameFont();
 import { createRoot } from "react-dom/client";
 import { browserBlocked } from "./lib/browserKeys";
 import App from "./App";

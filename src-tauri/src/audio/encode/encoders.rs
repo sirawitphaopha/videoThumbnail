@@ -38,7 +38,7 @@ pub fn ensure_tak(tools: &Path, dir: &Path) -> Result<(), String> {
     if dir.join("Takc.exe").exists() { return Ok(()); }
     let zip = tools.join(TAK_ZIP);
     if !zip.exists() { return Err("missing".into()); }
-    let tmp = std::env::temp_dir().join(format!("movie-shelf-tak-{}", crate::cover::poster_image::unique()));
+    let tmp = std::env::temp_dir().join(format!("medikammer-tak-{}", crate::cover::poster_image::unique()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     struct Clean(PathBuf);
     impl Drop for Clean { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
@@ -64,7 +64,7 @@ pub fn ensure_tak(tools: &Path, dir: &Path) -> Result<(), String> {
 /// โฟลเดอร์ตัวแปลงที่ใส่เอง · AppData\Local\ชั้นหนัง\ตัวแปลง (มอคอัปหน้าตั้งค่า)
 pub fn user_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     use tauri::Manager;
-    Ok(app.path().local_data_dir().map_err(|e| e.to_string())?.join("ชั้นหนัง").join("ตัวแปลง"))
+    Ok(app.path().local_data_dir().map_err(|e| e.to_string())?.join(crate::app::rename::NEW_NAME).join(crate::app::rename::ENC_DIR))
 }
 
 /// เลขรุ่นจากข้อความที่ตัวแปลงตอบ · opusenc บอกรุ่นของ libopus ข้างใน

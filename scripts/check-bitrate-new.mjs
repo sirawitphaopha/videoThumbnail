@@ -99,7 +99,7 @@ await q(`document.querySelector('.brn-ctl [data-brnclassic]').click()`); await s
 check("สลับแบบเดิม ไฟล์ตามไป", /ตัวอย่างหนัง \(2026\)\.mkv/.test(await q(`return document.querySelector('[data-bv-title]')?.innerText ?? ''`)));
 await shot("09-แบบเดิม");
 await q(`document.querySelector('[data-bvmodern]').click()`); await sleep(1500);
-check("กลับแบบชั้นหนัง ไฟล์ตามมา", /ตัวอย่างหนัง/.test((await st()).chip ?? ""));
+check("กลับแบบ Medikammer ไฟล์ตามมา", /ตัวอย่างหนัง/.test((await st()).chip ?? ""));
 
 // แทร็กเสียงของไฟล์หนัง · แผงซ้ายเป็นข้อมูลเสียง วิธีคิดต่อวินาทีอย่างเดียว · สลับกลับวิดีโอได้จากปุ่มแทร็ก
 await q(`window.__brnOpen(${JSON.stringify(FILE)}, "a0")`);

@@ -47,7 +47,7 @@ const bulletFiles = (text) => text.split("\n").map((l) => ((l.match(/\.(ttf|otf)
 function render(title, intro, pkgs, notes) {
   const byText = new Map();
   const lines = [title, "=".repeat(60), ...intro, "", `ห้องสมุดทั้งหมด ${pkgs.length} ตัว`, ""];
-  if (notes) lines.push("ดาวบอกความสำคัญต่อชั้นหนัง ★★★★★ หัวใจของโปรแกรม · ★★★★☆ ชั้นหนังเรียกตรงทำงานหลักของหน้าใดหน้าหนึ่ง · ★★★☆☆ ชิ้นสำคัญที่ห้องสมุดหลักเรียกต่อ · ★★☆☆☆ ตัวช่วยทั่วไป · ★☆☆☆☆ ใช้แค่ตอนคอมไพล์หรือเป็นชิ้นย่อยภายใน", "");
+  if (notes) lines.push("ดาวบอกความสำคัญต่อ Medikammer ★★★★★ หัวใจของโปรแกรม · ★★★★☆ Medikammer เรียกตรงทำงานหลักของหน้าใดหน้าหนึ่ง · ★★★☆☆ ชิ้นสำคัญที่ห้องสมุดหลักเรียกต่อ · ★★☆☆☆ ตัวช่วยทั่วไป · ★☆☆☆☆ ใช้แค่ตอนคอมไพล์หรือเป็นชิ้นย่อยภายใน", "");
   for (const p of pkgs) { lines.push(`• ${p.name} ${p.version} · ${p.license || "ไม่ระบุสัญญาใน manifest"}${p.repo ? ` · ${p.repo}` : ""}${p.files.length ? "" : " · ไม่มีไฟล์สัญญาในแพ็กเกจ ใช้ข้อความมาตรฐานของสัญญาที่ระบุ"}`);
     const n = notes?.[p.name]; if (n) lines.push(`    ${stars(n[0])} ${n[1]} · ใช้ตั้งแต่ ${thDay(SINCE.get(p.name) ?? TODAY)}`); }
   for (const p of pkgs) for (const { f, text } of p.files) {
@@ -82,7 +82,7 @@ while (stack.length) {
 const rustPkgs = [...seen].map((id) => pkgById.get(id)).filter((p) => p && p.source) // ไม่นับแพ็กเกจในเครื่อง (ตัวโปรแกรมเอง)
   .map((p) => ({ name: p.name, version: p.version, license: p.license ?? (p.license_file ? `ดูไฟล์ ${p.license_file}` : ""), repo: p.repository ?? "", files: licenseFiles(dirname(p.manifest_path)) }))
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
-writeFileSync(join(OUT, "THIRD-PARTY-Rust.txt"), render("ห้องสมุด Rust ที่คอมไพล์รวมในชั้นหนัง", [
+writeFileSync(join(OUT, "THIRD-PARTY-Rust.txt"), render("ห้องสมุด Rust ที่คอมไพล์รวมใน Medikammer", [
   "ไฟล์นี้สร้างด้วย scripts/third-party.mjs จาก cargo metadata ของโปรแกรมรุ่นนี้",
   "รวมข้อความลิขสิทธิ์และสัญญาอนุญาตของห้องสมุดทุกตัวที่ตัวโปรแกรมใช้ตอนทำงาน ตามที่สัญญาแต่ละแบบกำหนดให้แนบไปกับโปรแกรมที่แจก",
 ], rustPkgs, CRATE_NOTES));
@@ -100,7 +100,7 @@ const walk = (name) => {
 };
 for (const d of Object.keys(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies ?? {})) walk(d);
 const npmPkgs = [...npmSeen.values()].sort((a, b) => a.name.localeCompare(b.name));
-writeFileSync(join(OUT, "THIRD-PARTY-npm.txt"), render("ห้องสมุด JavaScript ที่รวมในหน้าโปรแกรมชั้นหนัง", [
+writeFileSync(join(OUT, "THIRD-PARTY-npm.txt"), render("ห้องสมุด JavaScript ที่รวมในหน้าโปรแกรม Medikammer", [
   "ไฟล์นี้สร้างด้วย scripts/third-party.mjs จาก dependencies ใน package.json และ node_modules",
   "รวมข้อความลิขสิทธิ์และสัญญาอนุญาตของห้องสมุดทุกตัวที่รวมเข้าไปในหน้าโปรแกรม",
 ], npmPkgs));

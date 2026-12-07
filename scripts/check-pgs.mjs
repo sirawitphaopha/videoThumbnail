@@ -11,7 +11,7 @@ import { linesOf } from "./lib/lines.mjs";
 
 const NOGATE = process.env.NOGATE === "1";
 const DUMP = process.env.DUMP === "1";
-const gate = () => { if (NOGATE) return; try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/fg-gate.ps1"], { stdio: "ignore" }); } catch { console.log("หน้าต่างชั้นหนังอยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); } };
+const gate = () => { if (NOGATE) return; try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/fg-gate.ps1"], { stdio: "ignore" }); } catch { console.log("หน้าต่าง Medikammer อยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); } };
 gate();
 
 const SRC = "D:/movie-shelf/test-media/สร้าง/แก้ซับ";
@@ -80,9 +80,9 @@ const tipLines = async (title) => {
 // จุดตัดบรรทัดที่คาดไว้ของทุกกล่อง ⓘ ในหน้าต่าง ที่หน้าต่าง 1280 × 800 (อ่านเองทุกบรรทัดแล้ว 14 และ 15 พ.ย. 2569)
 const TIPS = {
   "PGS": ["PGS คือซับแบบภาพของแผ่น Blu-ray เก็บเป็นไฟล์ .sup ⏎ โปรแกรมวาดซับทุกบรรทัดเป็นภาพด้วยตัววาดเดียวกับตอนเล่น ⏎ หน้าตาจึงเหมือนในตัวเล่น แต่แก้ข้อความทีหลังไม่ได้", "ใช้ทำอะไร ใส่ในหนังสำหรับเครื่องเล่นหรือทีวีที่ไม่รองรับซับ ASS ⏎ หรือทำแผ่น Blu-ray ⏎ ข้อดีฟอนต์ สี ตำแหน่ง ขึ้นเหมือนกันทุกเครื่อง", "ข้อจำกัด ภาพละไม่เกิน 255 สี และขึ้นพร้อมกันได้ไม่เกินสองกรอบ ⏎ ส่วนเอฟเฟกต์เคลื่อนไหวต้องวาดใหม่ทุกเฟรม ⏎ ข้อเสียขอบเบลอหรือสีไล่โทนอาจเห็นเป็นขั้น ⏎ และไฟล์ใหญ่ขึ้นตามจำนวนภาพ", "แนะนำเก็บไฟล์ ASS ไว้ด้วยเสมอ ⏎ ถ้าต้องแก้ซับให้แก้ที่ไฟล์ ASS แล้วส่งออกใหม่"],
-  "ตัวสร้าง PGS": ["ตัวสร้าง PGS ทำภาพซับเป็นไฟล์ .sup และมีให้เลือกสามตัว ⏎ โดยชั้นหนังกับ SUPer วาดซับด้วย libass ตัวเดียวกับตอนเล่น","ชั้นหนัง ffmpeg (Fast Forward MPEG) วาดซับด้วย libass ⏎ แล้วโปรแกรมนี้ลดสีและเขียนไฟล์ .sup เอง ⏎ ข้อดีเหมือนต้นฉบับที่สุดทั้งสีและขอบโปร่งใส ⏎ รวมถึงภาพเฟด ข้อความเลื่อน และย่อขยาย อีกทั้งทำเสร็จเร็ว ⏎ โดยภาพเฟดเปลี่ยนแค่จานสี ไฟล์จึงเล็กกว่า SUPer ⏎ และข้ามชุดที่ขึ้นจอสั้นจนเครื่องเล่น Blu-ray ถอดไม่ทัน ⏎ ข้อเสียข้อความเลื่อนเขียนเต็มทุกเฟรม ไฟล์จึงใหญ่กว่า SUPer","SUPer โปรแกรมของ cubicibo ที่ทำไฟล์ตามมาตรฐาน Blu-ray ⏎ โดยรับภาพที่ชั้นหนังวาดไว้ ⏎ ข้อดีไฟล์เล็กและตรวจว่าเครื่องเล่น Blu-ray ถอดทัน ⏎ ส่วนการลดสีใช้ libimagequant ซึ่งเก่งกับขอบเรืองแสง ⏎ ข้อเสียช้ากว่าหลายเท่า ภาพเฟดกับข้อความเลื่อนเพี้ยนกว่า ⏎ และรับเฉพาะขนาดภาพของ Blu-ray","Subtitle Edit ตัวแปลง SeConv วาดซับด้วยตัววาดของตัวเอง ⏎ ตามหน้าตาที่ตั้งในหน้าต่างนี้ ⏎ ข้อดีไฟล์เล็ก เพราะทำหนึ่งภาพต่อหนึ่งบรรทัด ⏎ และมีกล่องพื้นหลังกับระยะบรรทัดให้ตั้ง ⏎ ข้อเสียสไตล์ ตำแหน่ง และเอฟเฟกต์ของซับ ASS หายหมด ⏎ จึงเหมาะกับซับ SRT เท่านั้น","ตัวที่ไม่ได้ใส่ ass2bdnxml วาดภาพได้แต่ทำไฟล์ .sup เองไม่ได้ ⏎ ส่วน BDSup2Sub แปลงได้เฉพาะซับที่เป็นภาพอยู่แล้ว ⏎ และ avs2bdnxml กับ Spp2Pgs ต้องลง AviSynth ก่อน","แนะนำชั้นหนัง เพราะเหมือนต้นฉบับที่สุด ⏎ ส่วน SUPer ใช้ตอนทำแผ่น Blu-ray ⏎ และ Subtitle Edit ใช้กับซับ SRT"],
+  "ตัวสร้าง PGS": ["ตัวสร้าง PGS ทำภาพซับเป็นไฟล์ .sup และมีให้เลือกสามตัว ⏎ โดย Medikammer กับ SUPer วาดซับด้วย libass ตัวเดียวกับตอนเล่น","Medikammer ffmpeg (Fast Forward MPEG) วาดซับด้วย libass ⏎ แล้วโปรแกรมนี้ลดสีและเขียนไฟล์ .sup เอง ⏎ ข้อดีเหมือนต้นฉบับที่สุดทั้งสีและขอบโปร่งใส ⏎ รวมถึงภาพเฟด ข้อความเลื่อน และย่อขยาย อีกทั้งทำเสร็จเร็ว ⏎ โดยภาพเฟดเปลี่ยนแค่จานสี ไฟล์จึงเล็กกว่า SUPer ⏎ และข้ามชุดที่ขึ้นจอสั้นจนเครื่องเล่น Blu-ray ถอดไม่ทัน ⏎ ข้อเสียข้อความเลื่อนเขียนเต็มทุกเฟรม ไฟล์จึงใหญ่กว่า SUPer","SUPer โปรแกรมของ cubicibo ที่ทำไฟล์ตามมาตรฐาน Blu-ray ⏎ โดยรับภาพที่ Medikammer วาดไว้ ⏎ ข้อดีไฟล์เล็กและตรวจว่าเครื่องเล่น Blu-ray ถอดทัน ⏎ ส่วนการลดสีใช้ libimagequant ซึ่งเก่งกับขอบเรืองแสง ⏎ ข้อเสียช้ากว่าหลายเท่า ภาพเฟดกับข้อความเลื่อนเพี้ยนกว่า ⏎ และรับเฉพาะขนาดภาพของ Blu-ray","Subtitle Edit ตัวแปลง SeConv วาดซับด้วยตัววาดของตัวเอง ⏎ ตามหน้าตาที่ตั้งในหน้าต่างนี้ ⏎ ข้อดีไฟล์เล็ก เพราะทำหนึ่งภาพต่อหนึ่งบรรทัด ⏎ และมีกล่องพื้นหลังกับระยะบรรทัดให้ตั้ง ⏎ ข้อเสียสไตล์ ตำแหน่ง และเอฟเฟกต์ของซับ ASS หายหมด ⏎ จึงเหมาะกับซับ SRT เท่านั้น","ตัวที่ไม่ได้ใส่ ass2bdnxml วาดภาพได้แต่ทำไฟล์ .sup เองไม่ได้ ⏎ ส่วน BDSup2Sub แปลงได้เฉพาะซับที่เป็นภาพอยู่แล้ว ⏎ และ avs2bdnxml กับ Spp2Pgs ต้องลง AviSynth ก่อน","แนะนำ Medikammer เพราะเหมือนต้นฉบับที่สุด ⏎ ส่วน SUPer ใช้ตอนทำแผ่น Blu-ray ⏎ และ Subtitle Edit ใช้กับซับ SRT"],
   "ขนาดภาพของ PGS": ["ขนาดภาพของ PGS ต้องเท่าภาพของหนังที่จะใส่ ⏎ ซับจึงอยู่ตรงตำแหน่ง", "ตามหนัง ขนาดภาพของหนังที่เปิดอยู่ ⏎ ข้อดีตรงกับหนังเสมอ ⏎ ข้อเสียถ้าหนังไม่ใช่ขนาดของ Blu-ray ⏎ เครื่องเล่น Blu-ray อาจไม่รับ", "ขนาดของ Blu-ray 1920 × 1080 1280 × 720 720 × 576 ⏎ หรือ 720 × 480 ⏎ ข้อดีเครื่องเล่น Blu-ray รับแน่นอน", "แนะนำตามหนัง"],
-  "ขนาดไฟล์ที่คาด": ["โปรแกรมวาดภาพจริงไม่เกินแปดภาพกระจายทั้งเรื่อง ⏎ แล้วเอาขนาดเฉลี่ยคูณจำนวนภาพ ไฟล์จริงจึงอาจต่างจากที่คาดได้", "ชั้นหนัง ภาพเฟดเปลี่ยนแค่จานสี ส่วนเอฟเฟกต์อื่นเขียนทุกเฟรม", "SUPer ตอนเอฟเฟกต์เปลี่ยนแค่สีของภาพเดิม ไฟล์จึงเล็กกว่า", "Subtitle Edit ทำหนึ่งภาพต่อหนึ่งบรรทัด เพราะไม่วาดเอฟเฟกต์"],
+  "ขนาดไฟล์ที่คาด": ["โปรแกรมวาดภาพจริงไม่เกินแปดภาพกระจายทั้งเรื่อง ⏎ แล้วเอาขนาดเฉลี่ยคูณจำนวนภาพ ไฟล์จริงจึงอาจต่างจากที่คาดได้", "Medikammer ภาพเฟดเปลี่ยนแค่จานสี ส่วนเอฟเฟกต์อื่นเขียนทุกเฟรม", "SUPer ตอนเอฟเฟกต์เปลี่ยนแค่สีของภาพเดิม ไฟล์จึงเล็กกว่า", "Subtitle Edit ทำหนึ่งภาพต่อหนึ่งบรรทัด เพราะไม่วาดเอฟเฟกต์"],
   "จำนวนสีต่อภาพ": ["PGS เก็บได้ไม่เกิน 255 สีต่อหนึ่งภาพ ภาพที่มีสีเกินจำนวนที่ตั้ง ⏎ โปรแกรมเลือกสีที่ใกล้ที่สุดในจานสีแทน", "ค่ามาก เก็บสีได้ละเอียด ⏎ ข้อดีขอบเบลอกับสีไล่โทนเรียบ ⏎ ข้อเสียไฟล์ใหญ่ขึ้นเล็กน้อย", "ค่าน้อย ใช้สีน้อยลง ⏎ ข้อดีไฟล์เล็กลง ⏎ ข้อเสียขอบเบลอเห็นเป็นขั้น", "แนะนำ255"],
   "ความสดของสี": ["ดันสีให้สดขึ้นโดยความสว่างเท่าเดิม ส่วนสีขาว ดำ และเทาไม่เปลี่ยน ⏎ สีหม่นที่เคยเจอแก้ที่ตัวสร้างแล้ว ค่านี้มีไว้ตอนอยากให้สดกว่าต้นฉบับ", "แนะนำ0% ได้สีตรงต้นฉบับ"],
   "สีตามบรรทัด YCbCr Matrix": ["ซับ ASS มีบรรทัด YCbCr Matrix บอกตารางสีที่คนทำซับใช้ ⏎ แล้วตัวเล่นอย่าง mpv ใช้บรรทัดนี้ปรับสีให้เข้ากับภาพหนัง", "เปิด สีของ PGS ตรงกับที่เห็นตอนเล่นซับ ASS ใน mpv ⏎ ข้อดีป้ายที่คนทำซับจับสีให้เข้ากับภาพหนังยังเข้ากันเหมือนเดิม", "ปิด ใช้สีตามสไตล์ตรงตัว ⏎ ข้อดีสีตรงตัวเลขในสไตล์ ⏎ ข้อเสียซับ TV.601 บนหนัง HD สีจะต่างจากตอนเล่นเล็กน้อย", "แนะนำเปิด"],
@@ -137,13 +137,13 @@ try {
   /* ---------------------------------------------------------------- ตัวสร้าง PGS */
   const engs = () => q(`return [...document.querySelectorAll('[data-pgs-engine]')].map((b) => ({ k: b.dataset.pgsEngine, on: b.getAttribute('aria-checked'), off: b.getAttribute('aria-disabled'), t: b.innerText.replace(/\\s+/g, ' '), why: b.title, h: Math.round(b.getBoundingClientRect().height) }));`);
   const eng = await engs();
-  check("มีตัวสร้างให้เลือกสามตัว ชั้นหนังติดป้ายแนะนำและเลือกไว้ ต่อด้วย SUPer กับ Subtitle Edit", eng.length === 3 && eng[0].k === "shelf" && eng[0].on === "true" && eng[0].t.includes("แนะนำ") && eng[1].k === "super" && eng[2].k === "seconv" && eng[2].t.includes("Subtitle Edit"), JSON.stringify(eng));
+  check("มีตัวสร้างให้เลือกสามตัว Medikammer ติดป้ายแนะนำและเลือกไว้ ต่อด้วย SUPer กับ Subtitle Edit", eng.length === 3 && eng[0].k === "shelf" && eng[0].on === "true" && eng[0].t.includes("แนะนำ") && eng[1].k === "super" && eng[2].k === "seconv" && eng[2].t.includes("Subtitle Edit"), JSON.stringify(eng));
   check("การ์ดชั้นหนังบอกว่าใช้ ffmpeg กับ libass วาดภาพ (พี่กันถาม \"มันคือตัวไหน ffmpeg หรือตัวไหน\")", eng[0].t.includes("ffmpeg กับ libass"), eng[0].t);
   check("การ์ดสามใบสูงเท่ากัน", new Set(eng.map((e) => e.h)).size === 1, eng.map((e) => e.h).join(" "));
   check("หนัง 640 × 360 ไม่ใช่ขนาดของ Blu-ray SUPer กดไม่ได้พร้อมเหตุผล", eng[1].off === "true" && eng[1].why.includes("Blu-ray"), eng[1].why);
   check("Subtitle Edit เลือกได้ (มี SeConv ในโฟลเดอร์เครื่องมือ)", eng[2].off !== "true", eng[2].why);
   check("หัวข้อตัวสร้างบอกว่ามีสามตัว และมีปุ่ม ⓘ", await q("return [...document.querySelectorAll('[data-pgs] .se-pgshead')].some((h) => h.innerText.includes('มีให้เลือกสามตัว') && h.querySelector('.infob[data-info=\"ตัวสร้าง PGS\"]'))"));
-  check("ซับ ASS กับตัวสร้างชั้นหนัง ไม่มีแผงหน้าตาซับ (ใช้สไตล์ในไฟล์)", !(await left()).includes("หน้าตาซับ"));
+  check("ซับ ASS กับตัวสร้าง Medikammer ไม่มีแผงหน้าตาซับ (ใช้สไตล์ในไฟล์)", !(await left()).includes("หน้าตาซับ"));
 
   /* ---------------------------------------------------------------- ป้ายภาพกับเทียบสี ASS กับ PGS */
   check("ภาพตัวอย่างขึ้น ทั้งภาพ ASS ตอนเล่นกับภาพ PGS", await prevDone() && await q("return !!document.querySelector('[data-pgs-img-ass]') && !!document.querySelector('[data-pgs-img-pgs]')"), await q("return document.querySelector('[data-pgs-prev-err]')?.innerText ?? ''"));
@@ -189,7 +189,7 @@ try {
   const vivTab = await q("return [...document.querySelectorAll('[data-pgs-crow]')].map((r) => r.dataset.pgsCrow)");
   check("ความสด 50% สีใน PGS ต่างจาก ASS ตามที่ตั้ง ตารางบอกว่าต่าง", vivTab.some((k) => k !== "ok"), vivTab.join(" "));
   await click("[data-pgs-opts-reset]"); await sleep(200);
-  check("หัวข้อเฉพาะตัวสร้างชั้นหนัง มีกระจายจุดสีกับกรอบพร้อมกัน", await q("return document.querySelector('[data-pgs-left]').innerText.includes('กระจายจุดสี') && document.querySelector('[data-pgs-left]').innerText.includes('กรอบพร้อมกัน') && !document.querySelector('[data-pgs-left]').innerText.includes('ระดับบีบอัด')"));
+  check("หัวข้อเฉพาะตัวสร้าง Medikammer มีกระจายจุดสีกับกรอบพร้อมกัน", await q("return document.querySelector('[data-pgs-left]').innerText.includes('กระจายจุดสี') && document.querySelector('[data-pgs-left]').innerText.includes('กรอบพร้อมกัน') && !document.querySelector('[data-pgs-left]').innerText.includes('ระดับบีบอัด')"));
   await q("const l = document.querySelector('[data-pgs-left]'); l.scrollTop = l.scrollHeight; return 1;"); await sleep(200);
   await c.shot(`${SHOT}/03-ASS-ปรับแต่ง.png`, ".dlg", 6);
   await q("document.querySelector('[data-pgs-left]').scrollTop = 0; return 1;");
@@ -200,12 +200,12 @@ try {
   await q(`window.__pgsTarget = ${JSON.stringify(supA)}; return 1;`);
   await click("[data-pgs-browse]"); await sleep(200);
   await click("[data-pgs-go]");
-  check("ส่งออกด้วยตัวสร้างชั้นหนังเสร็จ", await waitFor("return !!document.querySelector('[data-pgs-done]')", 120000), await q("return (document.querySelector('[data-pgs-done]') ?? document.querySelector('[data-pgs-err]'))?.innerText?.replace(/\\s+/g, ' ')"));
+  check("ส่งออกด้วยตัวสร้าง Medikammer เสร็จ", await waitFor("return !!document.querySelector('[data-pgs-done]')", 120000), await q("return (document.querySelector('[data-pgs-done]') ?? document.querySelector('[data-pgs-err]'))?.innerText?.replace(/\\s+/g, ' ')"));
   const prA = execFileSync(FP, ["-v", "error", "-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0", supA]).toString().trim();
   check("ffprobe อ่านไฟล์ได้ เป็น PGS ขนาดเท่าหนัง", prA.startsWith("hdmv_pgs_subtitle"), prA);
   const realA = statSync(supA).size;
   // BUGS ข้อ 126 ไฟล์จริงเล็กลงได้มากกว่าที่คาด (บรรทัดที่หายขณะป้ายยังอยู่ ส่งแค่จานสีที่ทำให้บรรทัดนั้นใส) ตัวคาดคิดเผื่อเป็นภาพเต็ม ยอมให้คาดเกินได้ถึงสองเท่าครึ่ง
-  check("ขนาดที่คาดของชั้นหนังใกล้ไฟล์จริง ไม่น้อยกว่าครึ่งหนึ่งและไม่เกินสองเท่าครึ่ง", !!estShelf && estShelf.bytes / realA > 0.5 && estShelf.bytes / realA < 2.5, `คาด ${Math.round((estShelf?.bytes ?? 0) / 1024)} KB จริง ${Math.round(realA / 1024)} KB`);
+  check("ขนาดที่คาดของ Medikammer ใกล้ไฟล์จริง ไม่น้อยกว่าครึ่งหนึ่งและไม่เกินสองเท่าครึ่ง", !!estShelf && estShelf.bytes / realA > 0.5 && estShelf.bytes / realA < 2.5, `คาด ${Math.round((estShelf?.bytes ?? 0) / 1024)} KB จริง ${Math.round(realA / 1024)} KB`);
   await closeDlg();
 
   /* ---------------------------------------------------------------- ASS กับ Subtitle Edit เตือนว่าสไตล์หาย */
@@ -230,7 +230,7 @@ try {
   await sleep(800);
   check("เปิดหน้าต่างส่งออกของ SRT", await openDlg());
   check("SRT มีหัวข้อหน้าตาซับ ฟอนต์ ขนาด หนา เอียง สีสามสี ขอบหนา เงา ตำแหน่ง ห่างขอบบนล่างกับซ้ายขวา", await q(`const t = document.querySelector('[data-pgs-left]').innerText; return ['หน้าตาซับ SRT', 'ฟอนต์', 'ขนาด', 'หนา', 'เอียง', 'ตัวอักษร', 'ขอบหนา', 'เงา', 'ตำแหน่ง', 'ห่างขอบ', 'บนล่าง', 'ซ้ายขวา'].every((x) => t.includes(x)) && document.querySelectorAll('[data-pgs-color]').length === 3 && document.querySelectorAll('[data-pgs-align-n]').length === 9`));
-  check("ตัวสร้างชั้นหนังไม่มีตัวเลือกเฉพาะ Subtitle Edit", !(await left()).includes("เฉพาะ Subtitle Edit"));
+  check("ตัวสร้าง Medikammer ไม่มีตัวเลือกเฉพาะ Subtitle Edit", !(await left()).includes("เฉพาะ Subtitle Edit"));
   await rowsOk("ซับ SRT");
   check("SRT เริ่มที่ดูบรรทัดในไฟล์ มีปุ่มเลือกบรรทัด ไม่มีช่องพิมพ์", await q("return !!document.querySelector('[data-pgs-src]') && !!document.querySelector('[data-pgs-line]') && !document.querySelector('[data-pgs-sample]')"));
   check("SRT ไม่มีภาพ ASS แต่มีภาพ PGS บนพื้นมืดกับพื้นสว่าง", await prevDone() && await q("return !document.querySelector('[data-pgs-img-ass]') && !!document.querySelector('[data-pgs-img-pgs=dark]') && !!document.querySelector('[data-pgs-img-pgs=light]')"));

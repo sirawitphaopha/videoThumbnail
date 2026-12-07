@@ -1,5 +1,5 @@
 /* ส่วนของแผงขวาชั้นวางจากระบบเฟรม (BUGS ข้อ 170 ขั้น 6 · ROADMAP 28.24.7 28.27.2 28.27.3)
-   ปุ่มเล่น ดูในชั้นหนัง หรือเลือกโปรแกรมข้างนอก (ไม่ใช้ดับเบิลคลิก) · การ์ดเฟรมที่ชอบของเรื่อง แท็บเดียวกับหน้าเฟรม */
+   ปุ่มเล่น ดูใน Medikammer หรือเลือกโปรแกรมข้างนอก (ไม่ใช้ดับเบิลคลิก) · การ์ดเฟรมที่ชอบของเรื่อง แท็บเดียวกับหน้าเฟรม */
 import { useEffect, useState } from "react";
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import { IbPlay, IcChevronDown, IcFrames, IcGallery, IcWatch } from "../../components/icons";

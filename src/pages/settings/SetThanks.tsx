@@ -24,7 +24,7 @@ export default function SetThanks({ pg }: { pg: SetOpen }) {
     <>
       {/* ---------- ขอบคุณ ---------- */}
       <div className="setcard" data-setcard="thanks" hidden={sec !== "thanks"}><h3>ขอบคุณ</h3>
-        <div className="small thanksintro">ชั้นหนังพัฒนาขึ้นได้ด้วยผลงานของโครงการและผู้พัฒนาต่อไปนี้ ขอขอบคุณทุกท่าน<button type="button" className="btn btn-ghost btn-sm" data-tech-open onClick={() => setTech(true)}><IcSettings />ชุดเทคโนโลยีที่ใช้ทำโปรแกรม</button><span className="thanksnote" data-license-note>สัญญาอนุญาตแต่ละแบบหมายถึงอะไร <InfoTip title="สัญญาอนุญาตแต่ละแบบ" tip={LICENSE_TIP} noAbbr wide /></span></div>
+        <div className="small thanksintro">Medikammer พัฒนาขึ้นได้ด้วยผลงานของโครงการและผู้พัฒนาต่อไปนี้ ขอขอบคุณทุกท่าน<button type="button" className="btn btn-ghost btn-sm" data-tech-open onClick={() => setTech(true)}><IcSettings />ชุดเทคโนโลยีที่ใช้ทำโปรแกรม</button><span className="thanksnote" data-license-note>สัญญาอนุญาตแต่ละแบบหมายถึงอะไร <InfoTip title="สัญญาอนุญาตแต่ละแบบ" tip={LICENSE_TIP} noAbbr wide /></span></div>
         {THANKS.map((g) => <div key={g.title} data-thanks-group>
           <h4 className="imghead">{g.title}</h4>
           <div className="small" style={{ marginBottom: 4 }}>{g.note}</div>
@@ -63,7 +63,7 @@ export default function SetThanks({ pg }: { pg: SetOpen }) {
       <Dialog open={icarosHelp} onClose={() => setIcarosHelp(false)} kind="menu" title="วิธีลง Icaros"
         actions={<><button type="button" className="btn btn-ghost btn-sm" onClick={() => setIcarosHelp(false)}>ปิด</button>
           <button type="button" className="btn btn-main btn-sm" onClick={() => api.openIcarosPage().catch((e) => toast({ kind: "bad", title: "เปิดหน้าเว็บไม่ได้", detail: String(e) }))} data-openicaros>เปิดหน้าเว็บ Icaros</button></>}>
-        <div className="small"><Phr>ลงครั้งเดียวแล้วไอคอนไฟล์ MKV ในหน้าต่างโฟลเดอร์จะเป็นโปสเตอร์ ถ้าไม่ลงก็ยังใช้โปรแกรมชั้นหนังได้ครบ</Phr></div>
+        <div className="small"><Phr>ลงครั้งเดียวแล้วไอคอนไฟล์ MKV ในหน้าต่างโฟลเดอร์จะเป็นโปสเตอร์ ถ้าไม่ลงก็ยังใช้โปรแกรม Medikammer ได้ครบ</Phr></div>
         <ol className="steps">
           <li>กดปุ่มข้างล่าง เปิดหน้าเว็บของผู้พัฒนา Icaros แล้วโหลดตัวติดตั้ง</li>
           <li>ติดตั้ง แล้วเปิดโปรแกรม Icaros Config</li>

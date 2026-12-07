@@ -8,7 +8,7 @@ import { clock } from "../framegrab/grabCalc";
 /** run(true) ดูตั้งแต่ต้น · run(false) ต่อจากที่ค้าง */
 export function watchItem(path: string, why: string | null | undefined, run: (fromStart: boolean) => void): CtxItem {
   const at = resumeAt(path);
-  return { id: "watch", label: "ดูในชั้นหนัง", icon: <IcWatch size={15} />, why: why ?? null, sub: [
+  return { id: "watch", label: "ดูใน Medikammer", icon: <IcWatch size={15} />, why: why ?? null, sub: [
     { id: "watch:resume", label: at ? `ต่อจากที่ค้าง ${clock(at, false)}` : "ต่อจากที่ค้าง", why: at ? null : "ยังไม่เคยดูเรื่องนี้ค้างไว้ หรือปิดการจำตำแหน่งในหน้าตั้งค่า", run: () => run(false) },
     { id: "watch:start", label: "ตั้งแต่ต้น", run: () => run(true) },
   ] };

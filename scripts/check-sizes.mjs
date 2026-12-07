@@ -14,7 +14,7 @@ import { connect, sleep } from "./lib/cdp-client.mjs";
 // ด่านหน้าต่างหน้าสุดใช้เฉพาะตอนพี่กันเลิกงานหรือลงเวร · ตอนพี่กันทำงานอยู่ส่ง NOGATE=1 (CLAUDE.md กฎกันหน้าจอเด้งข้อ ② พี่กันสั่ง 14 พ.ย. 2569)
 if (process.env.NOGATE !== "1") {
   try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", resolve("scripts", "fg-gate.ps1")], { stdio: "inherit" }); }
-  catch { console.log("หน้าต่างชั้นหนังอยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); }
+  catch { console.log("หน้าต่าง Medikammer อยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); }
 }
 
 const OUT = process.argv[2] ?? "docs/report-2026-11-13/ขนาดจอ";

@@ -219,7 +219,7 @@ check("กดปิดตอนมีงาน ขึ้นหน้าต่า
 await c.shot(`${OUT}/09-ถามก่อนปิด.png`);
 await c.click(".dlg .btn-main"); await sleep(300);
 const alive = await c.evaluate("document.title");
-check("กดทำงานต่อ หน้าต่างถามหาย โปรแกรมยังอยู่", alive === "ชั้นหนัง" && !(await c.evaluate("!!document.querySelector('.dlg')")));
+check("กดทำงานต่อ หน้าต่างถามหาย โปรแกรมยังอยู่", alive === "Medikammer" && !(await c.evaluate("!!document.querySelector('.dlg')")));
 const jobs = await c.evaluate("window.__TAURI_INTERNALS__.invoke('running_jobs')");
 check("งานยังรันอยู่ ไม่โดนตัด", jobs >= 1, `${jobs} งาน (งานปลอมของรอบก่อนที่ยังไม่ครบ 2 นาทีนับรวมด้วย)`);
 

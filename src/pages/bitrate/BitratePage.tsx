@@ -31,7 +31,7 @@ export default function BitratePage({ initialPath = null, initialTrack = null, o
     <div style={{ flex: 1, minHeight: 0, height: "100%", display: "flex", flexDirection: "column" }} data-bvwrap>
       <div className="gmodebar" style={{ position: "static", margin: 0, flex: "none", display: "flex", alignItems: "center", gap: 12 }}>
         <div className="seg" role="group" aria-label="แบบหน้า">
-          <button type="button" onClick={() => go("new", classicCur.current.path, classicCur.current.track)} title="สลับไปหน้าตาแบบชั้นหนัง ไฟล์กับแทร็กที่เปิดอยู่ตามไปด้วย" data-bvmodern>แบบชั้นหนัง</button>
+          <button type="button" onClick={() => go("new", classicCur.current.path, classicCur.current.track)} title="สลับไปหน้าตาแบบ Medikammer ไฟล์กับแทร็กที่เปิดอยู่ตามไปด้วย" data-bvmodern>แบบ Medikammer</button>
           <button type="button" className="on" aria-pressed style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><img src={bvIcon} alt="" width={16} height={16} style={{ display: "block", flex: "none" }} />แบบ Bitrate Viewer</button>
         </div>
         <span className="small">หน้าตาแบบโปรแกรม Bitrate Viewer เดิม อ่านอย่างเดียว ไฟล์จึงไม่ถูกแตะ</span>

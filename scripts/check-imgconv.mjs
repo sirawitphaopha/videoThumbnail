@@ -14,7 +14,7 @@ import { linesOf } from "./lib/lines.mjs";
 
 const NOGATE = process.env.NOGATE === "1";
 const DUMP = process.env.DUMP === "1";
-const gate = () => { if (NOGATE) return; try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/fg-gate.ps1"], { stdio: "ignore" }); } catch { console.log("หน้าต่างชั้นหนังอยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); } };
+const gate = () => { if (NOGATE) return; try { execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/fg-gate.ps1"], { stdio: "ignore" }); } catch { console.log("หน้าต่าง Medikammer อยู่หน้าสุดของจอ หยุดตรวจ"); process.exit(2); } };
 gate();
 
 const SRC = "D:/movie-shelf/test-media/ซับตัวอย่าง-ffmpeg";

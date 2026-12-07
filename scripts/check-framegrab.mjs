@@ -253,11 +253,11 @@ const noHScroll = (p) => p.evaluate(() => { const m = document.querySelector(".m
   check("28.27.3 แผงขวามีปุ่มดูหนัง เล่นด้วย และแยกเฟรม", !!(await p.$("[data-detail-watch]")) && !!(await p.$("[data-detail-playwith]")) && !!(await p.$("[data-detail-grab]")));
   await p.click("[data-detail-playwith]"); await sleep(400);
   const pw = await p.evaluate(() => document.querySelector("[data-playwith-menu]")?.textContent ?? "");
-  check("28.27.3 ปุ่มเล่นด้วยเลือกได้ว่าเล่นด้วยโปรแกรมไหน", /ดูในชั้นหนัง/.test(pw) && /โปรแกรมที่ตั้งไว้/.test(pw), pw);
+  check("28.27.3 ปุ่มเล่นด้วยเลือกได้ว่าเล่นด้วยโปรแกรมไหน", /ดูใน Medikammer/.test(pw) && /โปรแกรมที่ตั้งไว้/.test(pw), pw);
   await p.keyboard.press("Escape"); await sleep(200);
   await p.click(`[data-mid='${m}']`, { button: "right" }); await sleep(400);
   const sm = await p.evaluate(() => document.querySelector("[data-moviemenu]")?.textContent ?? "");
-  check("28.25.1 เมนูคลิกขวาของชั้นวางมี ดูในชั้นหนัง กับ แยกเฟรม", /ดูในชั้นหนัง/.test(sm) && /แยกเฟรม/.test(sm), sm.slice(0, 80));
+  check("28.25.1 เมนูคลิกขวาของชั้นวางมี ดูใน Medikammer กับ แยกเฟรม", /ดูใน Medikammer/.test(sm) && /แยกเฟรม/.test(sm), sm.slice(0, 80));
   await p.evaluate(() => [...document.querySelectorAll("[data-moviemenu] *")].find((x) => x.textContent.trim() === "แยกเฟรม" && x.closest("button,[role=menuitem]"))?.closest("button,[role=menuitem]")?.click()); await sleep(1500);
   check("28.25.1 แยกเฟรมจากชั้นวาง พาเข้าหน้าเฟรมพร้อมหน้าต่างเลือกเวลา", !!(await p.$("[data-rangedlg]")));
   await p.click("[data-rangego]"); await sleep(2500);

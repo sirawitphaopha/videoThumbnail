@@ -79,7 +79,7 @@ export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shel
     /* กรอบนอกเปลี่ยนความกว้างทันที เนื้อหาจัดแถวครั้งเดียวตอนกด · แถบเมนูข้างในค่อย ๆ เลื่อนทับ */
     <div className={"sidewrap" + (collapsed ? " mini" : "")}>
     <aside className={"side" + (collapsed ? " mini-nav" : "")} data-navbar role="navigation" aria-label="เมนูหลัก">
-      <div className="brand"><IcBrand /><span className="navtxt">ชั้นหนัง</span></div>
+      <div className="brand"><IcBrand /><span className="navtxt">Medikammer</span></div>
       {/* รายการเมนูเลื่อนได้ในตัวเมื่อหน้าต่างเตี้ย ส่วนท้าย (พื้นที่ ปุ่มย่อเมนู เลขรุ่น) ตรึงล่างไม่โดนตัด (BUGS ข้อ 203.66) */}
       <div className="navlist" data-navlist>
       {items.map((it) => (
@@ -120,7 +120,7 @@ export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shel
         <span className="navtxt">{collapsed ? "ขยายเมนู" : "ย่อเมนู"}</span>
         <span className="naven" aria-hidden="true">Expand</span>
       </button>
-      <div className="navver" title={"ชั้นหนัง รุ่น " + shownVersion} data-version>v{shownVersion}</div>
+      <div className="navver" title={"Medikammer รุ่น " + shownVersion} data-version>v{shownVersion}</div>
       {tip && (
         <div className="navtip" role="tooltip" style={{ left: tip.x, top: tip.y, translate: "0 -50%" }}>
           {tip.text}

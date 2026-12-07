@@ -76,7 +76,7 @@ fn ensure_env(ocr: &Path) -> Result<(), String> {
     let dll = ocr.join("onnxruntime").join("onnxruntime.dll");
     if !dll.is_file() { return Err("ไม่มี onnxruntime.dll ในโฟลเดอร์เครื่องมือ ลองติดตั้งโปรแกรมใหม่".into()); }
     let b = ort::init_from(&dll).map_err(|e| format!("เปิด ONNX Runtime ไม่ได้ ลองติดตั้งโปรแกรมใหม่ ({e:?})"))?;
-    b.with_name("movie-shelf").commit();
+    b.with_name("medikammer").commit();
     *ok = true;
     Ok(())
 }

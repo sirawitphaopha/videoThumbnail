@@ -1,0 +1,24 @@
+/* หน้าอธิบายชื่อ Medikammer ในหน้าตั้งค่า (BUGS ข้อ 298) · ฟอนต์ของชื่อรอพี่กันเลือก (BUGS ข้อ 299) */
+.nm-hero { margin: 4px 0 12px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); }
+.nm-word { font-size: 34px; font-weight: 700; letter-spacing: .02em; color: var(--accent-ink); line-height: 1.25; }
+.nm-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 6px; }
+.nm-part { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--win); }
+.nm-parthead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.nm-parthead b { font-size: 15px; color: var(--accent-ink); }
+.nm-ask { margin-top: 10px; font-weight: 700; color: var(--accent-ink); }
+/* ข้อความในการ์ดไม่กระจายเต็มบรรทัด คำอังกฤษยาวอย่าง Wunderkammer ทำให้ช่องไฟไทยยืดห่าง (แบบการ์ดหน้าขอบคุณ .thankwhat) */
+.nm-text { font-size: 12.5px; line-height: 1.5; color: var(--txt2); }
+/* ความหมายกับอีสเตอร์เอ้กเรียงสองคอลัมน์กว้างเท่ากัน ไม่ให้ข้อสุดท้ายตกแถวล่างคนเดียว (BUGS ข้อ 300.1) */
+.nm-eggs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* ฟอนต์ชื่อโปรแกรม (BUGS ข้อ 301) ค่ามาจาก lib/nameFont.ts ตั้งที่ราก · เลขรุ่นบนแถบชื่อยังเป็นฟอนต์ปกติ */
+:root { --name-font: 'Fraunces Variable', Georgia, serif; --name-weight: 600; --name-var: 'SOFT' 100, 'WONK' 1; }
+.brand .navtxt, .titlebar .ttl-text, .nm-word { font-family: var(--name-font); font-weight: var(--name-weight); font-variation-settings: var(--name-var); letter-spacing: .01em; }
+.titlebar .ttl-ver { font-family: var(--font); font-weight: 400; font-variation-settings: normal; letter-spacing: 0; }
+.nfcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nfcard { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--win); text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.nfcard:hover { border-color: var(--accent); background: var(--accent-soft); }
+.nfcard.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft) inset; background: var(--accent-soft); }
+.nfword { font-size: 26px; line-height: 1.2; color: var(--accent-ink); }
+.nflabel { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
+/* อีสเตอร์เอ้กห้าข้อ การ์ดสุดท้ายที่เหลือเดี่ยวยืดเต็มแถว (BUGS ข้อ 302) */
+.nm-eggs > .nm-part:last-child:nth-child(odd) { grid-column: 1 / -1; }

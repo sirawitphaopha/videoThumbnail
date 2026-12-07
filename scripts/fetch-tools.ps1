@@ -48,7 +48,7 @@ foreach ($a in @($mkv, $ff, $mi, $fl, $op, $lm, $wv, $ma, $mai, $tk, $qa, $mpv, 
   Write-Host "SHA-256 ตรง: $($a.path)"
 }
 
-$work = Join-Path $env:TEMP 'movie-shelf-tools'
+$work = Join-Path $env:TEMP 'medikammer-tools'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 New-Item -ItemType Directory -Force $work | Out-Null
 foreach ($d in @('mediainfo', 'opus', 'lame', 'wavpack')) { New-Item -ItemType Directory -Force (Join-Path $work $d) | Out-Null }

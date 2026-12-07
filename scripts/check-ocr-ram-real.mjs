@@ -1,6 +1,6 @@
 // ตัวตรวจแรมของ OCR ในโปรแกรมจริง (BUGS ข้อ 162.7 โมเดล PaddleOCR เก็บไม่เกินสองตัวล่าสุดต่อชนิด ไม่ได้ใช้ครบสามนาทีปล่อยทุกโมเดล)
 // ใช้: เปิด scripts/dev-app.ps1 ก่อน แล้ว node scripts/check-ocr-ram-real.mjs
-// อ่านซับไทยทดสอบ test-media/สร้าง/ocr/th.sup ด้วย PaddleOCR ไทย สลับขนาดโมเดล tiny small medium แล้ว tiny อีกรอบ วัดแรมของ movie-shelf.exe หลังแต่ละรอบ
+// อ่านซับไทยทดสอบ test-media/สร้าง/ocr/th.sup ด้วย PaddleOCR ไทย สลับขนาดโมเดล tiny small medium แล้ว tiny อีกรอบ วัดแรมของ medikammer.exe หลังแต่ละรอบ
 // แล้วรอว่าง 200 วินาที แรมต้องลดลง · คืนค่าตั้ง OCR เดิมตอนจบ · ไม่เขียนไฟล์ผลลัพธ์
 import { spawn } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
@@ -11,7 +11,7 @@ const q = (js) => c.evaluate(`(async () => { ${js} })()`);
 let pass = 0, fail = 0;
 const check = (name, ok, info = "") => { if (ok) { pass++; console.log("✅ " + name + (info ? "  ·  " + info : "")); } else { fail++; console.log("❌ " + name + (info ? "  →  " + info : "")); } };
 const waitFor = async (js, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await q(js).catch(() => false)) return true; await sleep(300); } return false; };
-const mem = () => new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process movie-shelf -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(Number(s.trim()) || 0)); });
+const mem = () => new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process medikammer -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(Number(s.trim()) || 0)); });
 const MB = (b) => (b / 1048576).toFixed(0) + " MB";
 
 const cfg0 = await q("return JSON.stringify(window.__ocrJob.get().cfg);");

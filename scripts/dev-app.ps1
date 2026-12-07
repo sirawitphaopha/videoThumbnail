@@ -1,4 +1,4 @@
-﻿# เปิดโปรแกรมชั้นหนังแบบทดสอบ พร้อมเปิดพอร์ตดีบัก (debug port) ของ WebView2 ที่พอร์ต 9222
+﻿# เปิดโปรแกรม Medikammer แบบทดสอบ พร้อมเปิดพอร์ตดีบัก (debug port) ของ WebView2 ที่พอร์ต 9222
 # ใช้คู่กับ scripts/cdp.mjs ถ่ายภาพและกดปุ่มในหน้าต่างจริง
 #   scripts/dev-app.ps1          เปิดแบบ tauri dev แก้โค้ดแล้วสร้างใหม่เอง
 #   scripts/dev-app.ps1 -Built   สร้างโปรแกรมจริง (debug ไม่ทำตัวติดตั้ง) แล้วเปิดไฟล์ exe นั้น
@@ -20,8 +20,8 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --dis
 if (-not $Front) { $env:MOVIE_SHELF_BACKGROUND = '1' }
 try {
   if ($Built) {
-    Write-Host 'เปิดโปรแกรมที่สร้างจริง src-tauri\target\debug\movie-shelf.exe'
-    & (Join-Path $root 'src-tauri\target\debug\movie-shelf.exe')
+    Write-Host 'เปิดโปรแกรมที่สร้างจริง src-tauri\target\debug\medikammer.exe'
+    & (Join-Path $root 'src-tauri\target\debug\medikammer.exe')
   } else {
     # เซิร์ฟเวอร์หน้าจอ 1420 เปิดค้างอยู่แล้ว ใช้ตัวนั้น ไม่เปิดซ้ำจนพอร์ตชนกัน
     if (Get-NetTCPConnection -LocalPort 1420 -State Listen -ErrorAction SilentlyContinue) {

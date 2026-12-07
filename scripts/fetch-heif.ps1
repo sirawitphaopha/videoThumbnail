@@ -28,7 +28,7 @@ foreach ($p in $pkgs) {
   Write-Host "SHA-256 ตรง: $($p.file)"
 }
 
-$work = Join-Path $env:TEMP 'movie-shelf-heif'
+$work = Join-Path $env:TEMP 'medikammer-heif'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 New-Item -ItemType Directory -Force $work | Out-Null
 New-Item -ItemType Directory -Force $dest | Out-Null

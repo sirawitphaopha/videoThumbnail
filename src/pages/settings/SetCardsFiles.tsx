@@ -43,7 +43,7 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
         {/* ความจุไดรฟ์ (BUGS ข้อ 88 พี่กันแทรก 13 พ.ย. 2569 "เเสดงความจุของไดรฟ์ที่โฟลเดอร์หนังใช้อยู่ด้วย") · ไดรฟ์ของโปรแกรมรวมด้วย เพราะบันทึกค่าตั้งไม่ได้ตอนไดรฟ์นั้นเต็ม */}
         {/* คำอธิบายเป็นตัวเล็กใต้หัวข้อแบบแถวอื่นในหน้าตั้งค่า ไม่ซ่อนใน ⓘ (พี่กันทัก 13 พ.ย. 2569 "ปกติ หน้าตั้งค่า พวกคำอธิบาย มันอยู่ใต้หัวข้อนี่นา") */}
         <h4 className="imghead" style={{ marginTop: 16 }}>ความจุไดรฟ์</h4>
-        <div className="small" style={{ marginBottom: 2 }}><Phr>{"ไดรฟ์ที่โฟลเดอร์หนังอยู่ และไดรฟ์ที่ชั้นหนังเก็บค่าตั้ง คลังหนัง และภาพปก  ถ้าไดรฟ์ไหนเหลือที่ว่างไม่ถึง 10% ชั้นวางจะเตือน"}</Phr></div>
+        <div className="small" style={{ marginBottom: 2 }}><Phr>{"ไดรฟ์ที่โฟลเดอร์หนังอยู่ และไดรฟ์ที่ Medikammer เก็บค่าตั้ง คลังหนัง และภาพปก  ถ้าไดรฟ์ไหนเหลือที่ว่างไม่ถึง 10% ชั้นวางจะเตือน"}</Phr></div>
         <div data-drives>
           {drives.list == null
             ? (drives.failed
@@ -56,7 +56,7 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
                   <span className="small">ว่าง <span className="nw">{fmtSize(d.free)}</span> จาก <span className="nw">{fmtSize(d.total)}</span>{!low && <> เหลือ <span className="nw" data-drive-pct>{freePct(d)}</span></>}</span>
                   {low && <span className="drivewarn" data-drive-low title="ไดรฟ์ที่เหลือที่ว่างไม่ถึง 10% จะเตือนที่ชั้นวาง"><CardIcon kind="warn" />เหลือ {freePct(d)}</span>}</div>
                 <div className="drivebar" role="img" aria-label={`ใช้ไป ${used}%`}><i style={{ width: `${used}%` }} /></div>
-                <div className="small"><Phr>{[d.folders.length ? `มีโฟลเดอร์หนัง ${d.folders.length} โฟลเดอร์` : "", d.app ? "ชั้นหนังเก็บค่าตั้ง คลังหนัง และภาพปกไว้ที่ไดรฟ์นี้" : ""].filter(Boolean).join(" และ")}</Phr></div>
+                <div className="small"><Phr>{[d.folders.length ? `มีโฟลเดอร์หนัง ${d.folders.length} โฟลเดอร์` : "", d.app ? "Medikammer เก็บค่าตั้ง คลังหนัง และภาพปกไว้ที่ไดรฟ์นี้" : ""].filter(Boolean).join(" และ")}</Phr></div>
               </div>;
             })}
         </div>

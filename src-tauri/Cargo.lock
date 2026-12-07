@@ -2155,6 +2155,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "medikammer"
+version = "0.12.0"
+dependencies = [
+ "crc32fast",
+ "dunce",
+ "fancy-regex",
+ "flate2",
+ "image",
+ "jpeg-encoder",
+ "kham-core",
+ "md-5",
+ "nlpo3",
+ "ort",
+ "png",
+ "qcms",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "spellbook",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tiff",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2203,36 +2233,6 @@ checksum = "1788edb87fdc09c7e26304471e2f5be8cdefb1b6930d6e3985fc02ff53bf86ee"
 dependencies = [
  "libc",
  "wasi",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "movie-shelf"
-version = "0.11.9"
-dependencies = [
- "crc32fast",
- "dunce",
- "fancy-regex",
- "flate2",
- "image",
- "jpeg-encoder",
- "kham-core",
- "md-5",
- "nlpo3",
- "ort",
- "png",
- "qcms",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "spellbook",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tiff",
  "windows-sys 0.61.2",
 ]
 

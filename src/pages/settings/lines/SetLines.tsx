@@ -31,7 +31,7 @@ export default function SetLines({ pg }: { pg: SetOpen }) {
   return (
     <div className="setcard" data-setcard="lines" data-keepcolor hidden={sec !== "lines"}>
       {/* คำอธิบายต่อท้ายหัวข้อในแถบเดียวกัน (BUGS ข้อ 219) */}
-      <h3 style={{ display: "flex", alignItems: "center", gap: 10 }}><span>บรรทัดโค้ด <InfoTip title="บรรทัดโค้ดนับอะไรบ้าง" tip={LINES_TIP} /></span><span className="small lst-hdesc" data-lines-desc>ทุกบรรทัดของโปรแกรมชั้นหนัง นับเองทุกครั้งที่สร้างโปรแกรม ย้อนไปถึงวันแรกที่เริ่มเขียน</span></h3>
+      <h3 style={{ display: "flex", alignItems: "center", gap: 10 }}><span>บรรทัดโค้ด <InfoTip title="บรรทัดโค้ดนับอะไรบ้าง" tip={LINES_TIP} /></span><span className="small lst-hdesc" data-lines-desc>ทุกบรรทัดของโปรแกรม Medikammer นับเองทุกครั้งที่สร้างโปรแกรม ย้อนไปถึงวันแรกที่เริ่มเขียน</span></h3>
       {!st ? <div className="lst-empty" data-lines-empty>
         <b>ยังไม่มีตัวเลข</b>
         <div className="small">{STATS?.why ? `นับไม่สำเร็จเพราะ${STATS.why}` : "ตัวนับยังไม่ได้รัน ซึ่งจะรันเองตอนเปิดโหมดพัฒนาหรือสร้างโปรแกรม หรือสั่ง npm run stats:lines เอง"}</div>

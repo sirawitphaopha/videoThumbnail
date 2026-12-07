@@ -11,7 +11,7 @@ export type MenuDef = { id: string; title: string; where: string; items: MenuIte
 
 export const MENUS: MenuDef[] = [
   { id: "shelf", title: "หนังบนชั้นวาง", where: "คลิกขวาที่ปกหรือแถวในตารางของชั้นวาง", items: [
-    { id: "watch", label: "ดูในชั้นหนัง", subs: "ต่อจากที่ค้าง ตั้งแต่ต้น" }, { id: "grab", label: "แยกเฟรม" },
+    { id: "watch", label: "ดูใน Medikammer", subs: "ต่อจากที่ค้าง ตั้งแต่ต้น" }, { id: "grab", label: "แยกเฟรม" },
     { id: "play", label: "เปิดเล่นด้วยโปรแกรมที่ตั้งไว้" }, { id: "playWith", label: "เปิดเล่นด้วยโปรแกรมอื่น", subs: "โปรแกรมเล่นหนังอื่นในเครื่อง" }, { id: "rename", label: "เปลี่ยนชื่อ" },
     { id: "poster", label: "เปลี่ยนโปสเตอร์" }, { id: "check", label: "ตรวจไฟล์" }, { id: "info", label: "MediaInfo" }, { id: "reveal", label: "เปิดโฟลเดอร์" },
     { id: "link", label: "จับคู่รูปปก" }, { id: "graph", label: "กราฟเสียง" }, { id: "av", label: "เสียงและซับ" }, { id: "bitrate", label: "Bitrate" },

@@ -157,7 +157,7 @@ const bp = await c.box("[data-bv-plot]");
 await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: bp.x, y: bp.y, deltaX: 0, deltaY: 120 }); await sleep(500);
 await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: bp.x - 100, y: bp.y, deltaX: 0, deltaY: 120 }); await sleep(500);
 const head1 = await q(`const b = document.querySelector('[data-bvmodern]').getBoundingClientRect(), p = document.querySelector('[data-bv-panel]').children[1].getBoundingClientRect(); return { btn: Math.round(b.left), avg: Math.round(p.top), stat: document.querySelector('[data-bv-zoomstat]').innerText, flag: document.querySelector('[data-bv-zoomflag]').innerText }`);
-check("ข้อ 45 ซูมแล้ว Average Bitrate ไม่ถูกดันลง ปุ่มแบบชั้นหนังไม่ขยับ", head0.avg === head1.avg && head0.btn === head1.btn, `${JSON.stringify(head0)} → ${JSON.stringify(head1)}`);
+check("ข้อ 45 ซูมแล้ว Average Bitrate ไม่ถูกดันลง ปุ่มแบบ Medikammer ไม่ขยับ", head0.avg === head1.avg && head0.btn === head1.btn, `${JSON.stringify(head0)} → ${JSON.stringify(head1)}`);
 await c.shot(`${OUT}/45-46-แผงขวาตอนซูม.png`, "[data-bv-panel]", 4);
 // ลากแถบสีส้ม
 const zl = () => q(`return document.querySelector('[data-bv-zoombar] > div')?.style.left`);
@@ -168,7 +168,7 @@ await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: zb.x + 180,
 const l1 = await zl();
 check("ข้อ 47 ลากแถบสีส้มแล้วช่วงที่ดูเลื่อนตาม", parseFloat(l1) > parseFloat(l0) + 3, `${l0} → ${l1}`);
 const head2 = await q(`return Math.round(document.querySelector('[data-bvmodern]').getBoundingClientRect().left)`);
-check("ข้อ 45 เลื่อนช่วงแล้วปุ่มแบบชั้นหนังยังอยู่ที่เดิม", head2 === head0.btn, `${head0.btn} → ${head2}`);
+check("ข้อ 45 เลื่อนช่วงแล้วปุ่มแบบ Medikammer ยังอยู่ที่เดิม", head2 === head0.btn, `${head0.btn} → ${head2}`);
 await c.click("[data-bv-reset]"); await sleep(400);
 const after = await q(`return { zoom: !!document.querySelector('[data-bv-zoombar] > div'), vis: getComputedStyle(document.querySelector('[data-bv-zoomflag]').parentElement).visibility, avg: Math.round(document.querySelector('[data-bv-panel]').children[1].getBoundingClientRect().top) }`);
 check("ข้อ 46 กดปุ่ม Reset กลับดูทั้งไฟล์ บรรทัด ZOOM ซ่อนแต่ยังจองที่", !after.zoom && after.vis === "hidden" && after.avg === head0.avg, JSON.stringify(after));

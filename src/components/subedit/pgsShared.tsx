@@ -17,7 +17,7 @@ export const STYLE0: SrtStyle = { font: "Tahoma", size: 64, bold: false, italic:
   align: 2, marginH: 60, lineSpacing: 0, contentAlign: "center", boxType: "none", boxColor: "#000000", boxOpacity: 70, boxPadding: 5, boxRadius: 0 };
 /** ตำแหน่งเก้าจุดแบบเลขของ ASS เรียงจากแถวบน */
 export const ALIGN: [number, string][] = [[7, "ซ้ายบน"], [8, "กลางบน"], [9, "ขวาบน"], [4, "ซ้ายกลางภาพ"], [5, "กลางภาพ"], [6, "ขวากลางภาพ"], [1, "ซ้ายล่าง"], [2, "กลางล่าง"], [3, "ขวาล่าง"]];
-export const ENG_NAME: Record<Engine, string> = { shelf: "ชั้นหนัง", super: "SUPer", seconv: "Subtitle Edit" };
+export const ENG_NAME: Record<Engine, string> = { shelf: "Medikammer", super: "SUPer", seconv: "Subtitle Edit" };
 export const SAMPLE0 = "ตัวอย่างซับไตเติลภาษาไทย ABC 123";
 export const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? { ...d, ...JSON.parse(v) } : d; } catch { return d; } };
 export const keep = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ไม่มีที่เก็บ */ } };

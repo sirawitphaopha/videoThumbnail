@@ -285,7 +285,7 @@ function ModelsDialog({ open, onClose }: { open: boolean; onClose: () => void })
             <div className="small ocr-mlist">{(dbs?.nocr ?? []).map((d) => `${d}.nocr`).join(" ")}</div>
             {row("b", "ฐาน Binary OCR", `${dbs?.binary.length ?? 0} ฐาน`)}
             <div className="small ocr-mlist">{(dbs?.binary ?? []).map((d) => `${d}.db`).join(" ")}</div></div>
-          <div className="ocr-mcard"><div className="ocr-mhead"><b>ตัวสอนเองของชั้นหนัง</b><span className="small">ฐานที่สอนหรือฝึกจากฟอนต์</span></div>
+          <div className="ocr-mcard"><div className="ocr-mhead"><b>ตัวสอนเองของ Medikammer</b><span className="small">ฐานที่สอนหรือฝึกจากฟอนต์</span></div>
             {dbs?.own.length ? dbs.own.map((d) => row(d, `${d}.nocr`, "")) : row("none", "ยังไม่มีฐาน", "สอนจากหน้าต่างสอนตัวอักษร", <span />)}</div>
         </div>
       </div>
@@ -294,7 +294,7 @@ function ModelsDialog({ open, onClose }: { open: boolean; onClose: () => void })
 }
 
 const PADDLE_TIP: Tip = { w: "PaddleOCR เป็นโมเดล AI อ่านตัวหนังสือจากภาพ\nและทำงานในเครื่องทั้งหมด", o: [
-  ["ONNX Runtime", "ตัวรันโมเดล AI บนซีพียูของ Microsoft\nชั้นหนังใช้ตัวนี้รันโมเดลของ PaddleOCR", "", ""],
+  ["ONNX Runtime", "ตัวรันโมเดล AI บนซีพียูของ Microsoft\nMedikammer ใช้ตัวนี้รันโมเดลของ PaddleOCR", "", ""],
   ["PP-OCRv6", "รุ่นล่าสุด อ่านอังกฤษ ญี่ปุ่น และจีนได้ในโมเดลเดียว\nมีสามขนาด tiny small และ medium", "", ""],
   ["PP-OCRv5", "โมเดลแยกตามภาษา ใช้กับภาษาที่ PP-OCRv6 ไม่มี\nเช่นไทย เกาหลี และรัสเซีย", "", ""],
 ] };

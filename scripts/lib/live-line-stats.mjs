@@ -35,7 +35,7 @@ export function counts(rel) {
 
 export default function liveLineStats(root) {
   return {
-    name: "movie-shelf-live-line-stats",
+    name: "medikammer-live-line-stats",
     apply: "serve",
     configureServer(server) {
       const log = (m) => server.config.logger.info(m, { timestamp: true });

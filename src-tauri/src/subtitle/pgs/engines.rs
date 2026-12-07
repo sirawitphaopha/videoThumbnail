@@ -52,7 +52,7 @@ pub(crate) fn write_png(dir: &Path, name: &str, px: &[u8], w: usize, h: usize) -
 
 pub(crate) fn write_bdn(dir: &Path, ev: &[BdnEvent], vf: &str, rate: &str, base: u32, num: u32, den: u32) -> Result<PathBuf, String> {
     let tc = |t: i64| bdn_tc(frame_no(t, num, den), base);
-    let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<BDN Version=\"0.93\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"BD-03-006-0093b BDN File Format.xsd\">\n  <Description>\n    <Name Title=\"movie-shelf\" Content=\"\"/>\n    <Language Code=\"und\"/>\n");
+    let mut x = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<BDN Version=\"0.93\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"BD-03-006-0093b BDN File Format.xsd\">\n  <Description>\n    <Name Title=\"Medikammer\" Content=\"\"/>\n    <Language Code=\"und\"/>\n");
     x.push_str(&format!("    <Format VideoFormat=\"{vf}\" FrameRate=\"{rate}\" DropFrame=\"False\"/>\n"));
     let (first, last) = (ev.first().map(|e| tc(e.start)).unwrap_or_default(), ev.last().map(|e| tc(e.end)).unwrap_or_default());
     x.push_str(&format!("    <Events LastEventOutTC=\"{last}\" FirstEventInTC=\"{first}\" ContentInTC=\"{first}\" ContentOutTC=\"{last}\" NumberofEvents=\"{}\" Type=\"Graphic\"/>\n  </Description>\n  <Events>\n", ev.len()));

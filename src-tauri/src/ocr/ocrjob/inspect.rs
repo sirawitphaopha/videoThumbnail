@@ -125,7 +125,7 @@ impl Session {
 
 /// เปิดหน้าต่างตรวจบรรทัดของภาพลำดับ index · แต่งภาพตามที่ตั้งแล้วแบ่งชิ้นแบบเดียวกับตอนอ่าน · ตาม InspectLine ของ OcrViewModel
 pub fn inspect(s: &mut Session, d: &Dirs, cfg: &OcrCfg, index: usize) -> Result<InspView, String> {
-    if !MATCHERS.contains(&cfg.engine.as_str()) { return Err("ตรวจบรรทัดได้เฉพาะตัวอ่านที่สอนเอง nOCR Binary OCR และตัวสอนเองของชั้นหนัง".into()); }
+    if !MATCHERS.contains(&cfg.engine.as_str()) { return Err("ตรวจบรรทัดได้เฉพาะตัวอ่านที่สอนเอง nOCR Binary OCR และตัวสอนเองของ Medikammer".into()); }
     let item = s.items.get(index).ok_or("ไม่มีภาพลำดับนี้ เปิดซับรูปใหม่")?.clone();
     let raw = image::open(&item.img.file).map_err(|e| format!("เปิดภาพซับลำดับที่ {} ไม่ได้ {e}", index + 1))?.to_rgba8();
     let img = crate::ocr::ocrprep::preprocess(&raw, &cfg.prep);

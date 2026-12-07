@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ฟอนต์ชื่อ Medikammer</title>
+<!-- BUGS ข้อ 299 พี่กันสั่ง 7 ธ.ค. 2569 หาฟอนต์อังกฤษสำหรับชื่อโปรแกรม สมัยใหม่ มั่นคง แข็งแรง อ่อนโยน อีโรติกนิด ๆ
+     ทุกตัวเป็นฟอนต์สัญญา SIL Open Font License แนบไปกับโปรแกรมได้ ไม่ต้องต่อเน็ตตอนใช้จริง -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Instrument+Serif&family=Bodoni+Moda:opsz,wght@6..96,600&family=Gloock&family=Syne:wght@700&family=Outfit:wght@600&family=DM+Serif+Display&family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Sarabun:wght@400;600;700&display=swap">
+<style>
+  :root { --accent: #c8406f; --ink: #b0355f; --soft: #fbe9ef; --line: #f6e6ec; --txt2: #6b5a62; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 28px; font-family: Sarabun, sans-serif; background: #fdf6f8; color: #3b2a33; width: 1280px; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: var(--ink); }
+  .lead { font-size: 13px; color: var(--txt2); margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px 12px; }
+  .num { font-size: 12px; font-weight: 700; color: var(--accent); }
+  .word { font-size: 46px; line-height: 1.15; color: var(--ink); margin: 2px 0 6px; }
+  .side { display: flex; gap: 14px; align-items: center; margin-bottom: 6px; }
+  .side .bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--soft); font-size: 18px; color: var(--ink); }
+  .side .dot { width: 18px; height: 18px; border-radius: 4px; background: var(--accent); }
+  .meta { font-size: 13px; color: var(--txt2); }
+  .meta b { color: #3b2a33; }
+</style>
+</head>
+<body>
+<h1>ฟอนต์ชื่อ Medikammer เทียบแปดแบบ</h1>
+<p class="lead">ใช้เฉพาะชื่อโปรแกรม (แถบชื่อ เมนูซ้าย หน้าอธิบายชื่อ) ตัวหนังสือไทยทั้งโปรแกรมยังเป็น Sarabun เหมือนเดิม ทุกตัวสัญญา SIL Open Font License แนบไปกับโปรแกรมได้</p>
+<div class="grid" id="g"></div>
+<script>
+const F = [
+  ["Fraunces", "font-family: Fraunces; font-weight: 600; font-variation-settings: 'SOFT' 100, 'WONK' 1;", "เซริฟหัวมน ขอบนุ่ม เส้นโค้งอวบ", "มั่นคงแต่ปลายมนอ่อนโยน เส้นโค้งเย้ายวน"],
+  ["Instrument Serif", "font-family: 'Instrument Serif';", "เซริฟผอมสูง ทันสมัย", "หรู บาง เพรียว อีโรติกแบบนิตยสารแฟชั่น แต่ความแข็งแรงน้อยกว่าตัวอื่น"],
+  ["Bodoni Moda", "font-family: 'Bodoni Moda'; font-weight: 600;", "เส้นหนาบางตัดกันจัด แบบ Vogue", "เซ็กซี่ หรูหรา มั่นใจ ให้ความรู้สึกแฟชั่นและภาพยนตร์"],
+  ["Gloock", "font-family: Gloock;", "เซริฟหนาคอนทราสต์สูง", "แข็งแรงที่สุดในกลุ่มเซริฟ เส้นโค้งหนาอวบ ดุและเย้ายวนพร้อมกัน"],
+  ["DM Serif Display", "font-family: 'DM Serif Display';", "เซริฟหัวเรื่อง เรียบหรู", "มั่นคง คลาสสิก อ่อนโยน อีโรติกน้อยกว่า Bodoni"],
+  ["Syne", "font-family: Syne; font-weight: 700;", "ซานเซริฟสมัยใหม่ กว้าง มีบุคลิก", "ทันสมัยและแข็งแรง ตัวอักษรกว้างแปลกตา เป็นงานศิลปะร่วมสมัย"],
+  ["Bricolage Grotesque", "font-family: 'Bricolage Grotesque'; font-weight: 700;", "ซานเซริฟร่วมสมัย ปลายมีลูกเล่น", "แข็งแรง ทันสมัย มีความขี้เล่นในรายละเอียด อ่อนโยนกว่ากรอเทสก์ทั่วไป"],
+  ["Outfit", "font-family: Outfit; font-weight: 600;", "ซานเซริฟเรขาคณิต กลมมน", "เรียบ สะอาด มั่นคง อ่อนโยนด้วยความกลม แต่ความอีโรติกน้อยที่สุด"],
+];
+document.getElementById("g").innerHTML = F.map(([n, css, kind, feel], i) => `
+  <div class="card">
+    <div class="num">${i + 1}. ${n}</div>
+    <div class="word" style="${css}">Medikammer</div>
+    <div class="side"><span class="bar"><span class="dot"></span><span style="${css} font-size:18px">Medikammer</span></span><span class="meta">ขนาดบนเมนูซ้าย</span></div>
+    <div class="meta"><b>${kind}</b> ${feel}</div>
+  </div>`).join("");
+</script>
+</body>
+</html>

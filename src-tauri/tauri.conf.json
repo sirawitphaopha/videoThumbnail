@@ -1,9 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "ชั้นหนัง",
-  "mainBinaryName": "movie-shelf",
-  "version": "0.11.9",
-  "identifier": "com.pkh.movieshelf",
+  "productName": "Medikammer",
+  "mainBinaryName": "medikammer",
+  "version": "0.12.0",
+  "identifier": "com.pkh.medikammer",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "ชั้นหนัง",
+        "title": "Medikammer",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,

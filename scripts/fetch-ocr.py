@@ -7,7 +7,7 @@ import hashlib, json, os, sys, urllib.request
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "vendor", "ocr")
-UA = {"User-Agent": "movie-shelf-fetch"}
+UA = {"User-Agent": "medikammer-fetch"}
 
 PADDLE = ["PP-OCRv6_tiny_rec", "PP-OCRv6_small_rec", "PP-OCRv6_medium_rec", "PP-OCRv6_tiny_det", "PP-OCRv6_small_det", "PP-OCRv6_medium_det",
           "th_PP-OCRv5_mobile_rec", "en_PP-OCRv5_mobile_rec", "latin_PP-OCRv5_mobile_rec", "korean_PP-OCRv5_mobile_rec", "cyrillic_PP-OCRv5_mobile_rec",

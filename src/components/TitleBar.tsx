@@ -24,7 +24,7 @@ export default function TitleBar() {
   return (
     <header className="titlebar" data-tauri-drag-region>
       {/* เลขรุ่นต่อท้ายชื่อ ตัวเล็กสีจาง (BUGS ข้อ 203.68 "เอาเวอ่์ชั่นต่อท้ายชื่อบนบาร์") */}
-      <span className="ttl-text" data-tauri-drag-region>ชั้นหนัง<span className="ttl-ver" data-tauri-drag-region data-ttl-ver>v{appVersion}</span></span>
+      <span className="ttl-text" data-tauri-drag-region>Medikammer<span className="ttl-ver" data-tauri-drag-region data-ttl-ver>v{appVersion}</span></span>
       {/* ช่องให้หน้าเสียบของขึ้นแถบชื่อ (หน้าซับไตเติล BUGS ข้อ 149) · ว่างแล้วไม่กินที่ */}
       <span className="ttl-slot" data-ttl-slot data-tauri-drag-region />
       <div className="ctl">

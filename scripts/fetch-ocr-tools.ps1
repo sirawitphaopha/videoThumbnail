@@ -7,7 +7,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $tar  = Join-Path $env:WINDIR 'System32\tar.exe'
 $dest = Join-Path $root 'src-tauri\tools'
 $lic  = Join-Path $dest 'licenses'
-$work = 'D:\dev\tmp\movie-shelf-ocr-tools'
+$work = 'D:\dev\tmp\medikammer-ocr-tools'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 New-Item -ItemType Directory -Force $work, $lic | Out-Null
 # ระบบ OCR ซับรูป (แผน OCR ขั้น 0 · BUGS ข้อ 143) ของทั้งหมดอยู่ vendor\ocr โหลดด้วย scripts\fetch-ocr.py จด sha256 ใน vendor\ocr\manifest.json

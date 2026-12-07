@@ -1,12 +1,12 @@
 [package]
-name = "movie-shelf"
-version = "0.11.9"
+name = "medikammer"
+version = "0.12.0"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"
 edition = "2024"
 rust-version = "1.90"
 
 [lib]
-name = "movie_shelf_lib"
+name = "medikammer_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -54,7 +54,7 @@ opt-level = 3
 
 # โค้ดย่อรูปกับเข้ารหัส JPG เป็นแบบทั่วไป (generic) ถูกสร้างในตัวโปรแกรมเอง ไม่ใช่ในส่วนประกอบ
 # ไม่เปิดตัวนี้ หน้าต่างครอปคิดขนาดไฟล์ช้า 1.5 วินาทีต่อครั้งในโหมดทดสอบ (วัดแล้ว ขั้น 4)
-[profile.dev.package.movie-shelf]
+[profile.dev.package.medikammer]
 opt-level = 2
 
 # ราวกั้นให้คอมไพเลอร์คุมโค้ดที่ AI เขียน (BUGS ข้อ 195.4 · แผน docs/PLAN-2026-12-02-Rust-ราวกั้น.md)

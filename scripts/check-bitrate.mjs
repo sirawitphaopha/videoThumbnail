@@ -126,7 +126,7 @@ check("Ctrl+S กลับเป็นต่อวินาที", (await st())
 
 // ---------- ไฟล์ยาว ----------
 // หาไฟล์ยาวด้วย node ตรง ๆ · ผ่าน PowerShell ชื่อไทยเพี้ยน
-const big = readdirSync("D:/dev/tmp").filter((d) => d.startsWith("ชั้นหนังโฟลเดอร์เทส-")).flatMap((d) => readdirSync(`D:/dev/tmp/${d}`).filter((x) => x.startsWith("หนังยาว")).map((x) => `D:/dev/tmp/${d}/${x}`))[0];
+const big = readdirSync("D:/dev/tmp").filter((d) => d.startsWith("Medikammer โฟลเดอร์เทส-")).flatMap((d) => readdirSync(`D:/dev/tmp/${d}`).filter((x) => x.startsWith("หนังยาว")).map((x) => `D:/dev/tmp/${d}/${x}`))[0];
 if (big) {
   await q(`window.__bitrateOpen(${JSON.stringify(big)}, "v")`);
   let mid = false; const t = Date.now();

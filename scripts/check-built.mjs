@@ -50,7 +50,7 @@ await sleep(400);
 const poster = await q("const i = document.querySelector('img.dposter'); return i ? { w: i.naturalWidth, ok: i.complete } : null");
 check("โปสเตอร์ในแผงขวาโหลดได้", poster && poster.w === 300, JSON.stringify(poster));
 
-const font = await q("return document.fonts.ready.then(() => ({ th: document.fonts.check('600 15px Sarabun', 'ชั้นหนัง'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family + ' ' + f.weight) }))");
+const font = await q("return document.fonts.ready.then(() => ({ th: document.fonts.check('600 15px Sarabun', 'Medikammer'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family + ' ' + f.weight) }))");
 check("ฟอนต์ Sarabun ที่ฝังในโปรแกรมโหลดได้", font.th && font.loaded.length > 0, font.loaded.join(" · "));
 
 const before = await q("return window.__csp.slice()");

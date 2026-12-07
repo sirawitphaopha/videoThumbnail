@@ -15,7 +15,7 @@ export function PgsTune({ pg }: { pg: PgCtx }) {
     <>
               <div className="se-pgshead">ปรับแต่ง PGS
                 {!seconv && <button type="button" className="btn btn-ghost btn-sm se-pgsreset" onClick={() => setOpts(OPTS0)} data-pgs-opts-reset><IbRevert size={14} />ค่าตั้งต้น</button>}</div>
-              {seconv ? <div className="small se-pgsnote" data-pgs-seconv-opts><Phr>Subtitle Edit ทำจานสีและกรอบของ PGS เอง ตัวเลือกส่วนนี้จึงใช้กับตัวสร้างชั้นหนังและ SUPer เท่านั้น</Phr></div> : <>
+              {seconv ? <div className="small se-pgsnote" data-pgs-seconv-opts><Phr>Subtitle Edit ทำจานสีและกรอบของ PGS เอง ตัวเลือกส่วนนี้จึงใช้กับตัวสร้าง Medikammer และ SUPer เท่านั้น</Phr></div> : <>
               <div className="se-drow"><span className="se-dlbl">สีต่อภาพ<InfoTip title="จำนวนสีต่อภาพ" tip={COLORS_TIP} /></span>
                 <div className="se-pgsrange" data-pgs-colors><Range value={opts.colors} min={16} max={255} step={1} onChange={(v) => setO("colors", v)} label="จำนวนสีต่อภาพ" /></div><span className="se-pgsval">{opts.colors} สี</span></div>
               <div className="se-drow"><span className="se-dlbl">ความสด<InfoTip title="ความสดของสี" tip={VIVID_TIP} /></span>
@@ -25,7 +25,7 @@ export function PgsTune({ pg }: { pg: PgCtx }) {
               <div className="se-drow"><span className="se-dlbl">ตารางสี<InfoTip title="ตารางสีของจานสี" tip={MATRIX_TIP} /></span>
                 <Seg small label="ตารางสี" value={opts.matrix} onChange={(v) => setO("matrix", v)} options={[{ value: "auto", label: "อัตโนมัติ" }, { value: "709", label: "BT.709" }, { value: "601", label: "BT.601" }]} /></div>
 
-              <div className="se-pgssubhead">{engine === "super" ? "เฉพาะ SUPer" : "เฉพาะตัวสร้างชั้นหนัง"}</div>
+              <div className="se-pgssubhead">{engine === "super" ? "เฉพาะ SUPer" : "เฉพาะตัวสร้าง Medikammer"}</div>
               {engine === "shelf" ? <>
                 <div className="se-drow"><span className="se-dlbl">กระจายจุดสี<InfoTip title="กระจายจุดสี" tip={DITHER_TIP} /></span>
                   <Switch on={opts.dither} onChange={(v) => setO("dither", v)} label="กระจายจุดสีตอนลดสี" /><span className="small">ใช้เมื่อภาพมีสีเกินจำนวนที่ตั้ง</span></div>

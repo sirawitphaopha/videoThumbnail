@@ -37,8 +37,8 @@ public static class WinShot {
   }
 }
 "@
-# หน้าต่างของตัวทดสอบ (target\debug\movie-shelf.exe) ไม่แตะตัวที่พี่กันเปิดใช้
-$p = Get-Process movie-shelf -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\target\debug\*' } | Select-Object -First 1
+# หน้าต่างของตัวทดสอบ (target\debug\medikammer.exe) ไม่แตะตัวที่พี่กันเปิดใช้
+$p = Get-Process medikammer -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\target\debug\*' } | Select-Object -First 1
 if (-not $p) { Write-Output 'ไม่เจอหน้าต่างโปรแกรมทดสอบ'; exit 2 }
 $hwnd = [WinShot]::Biggest([uint32]$p.Id)
 if ($hwnd -eq [IntPtr]::Zero) { Write-Output 'ไม่เจอหน้าต่างโปรแกรมทดสอบ'; exit 2 }

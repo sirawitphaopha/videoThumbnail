@@ -41,7 +41,7 @@ check("ปุ่มสีครบ 4 พร้อมชื่อ มีปุ่
 const dark = await pixel(5, 5);
 check("ค่าตั้งต้นพื้นดำ", dark.join() === "0,0,0", dark.join());
 const wm = await pixel(g1.canvasW - 30, 18);
-check("ไม่มีคำว่าชั้นหนังมุมขวาบน", wm.join() === "0,0,0", wm.join());
+check("ไม่มีคำว่า Medikammer มุมขวาบน", wm.join() === "0,0,0", wm.join());
 await q("document.querySelector('[data-speklight]').blur?.();");
 await c.shot(`${OUT}/01-พื้นดำ.png`, "[data-plot]", 0);
 

@@ -32,10 +32,10 @@ pub(crate) fn run_log_path() -> PathBuf {
     let dir = std::env::temp_dir();
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     if let Ok(rd) = std::fs::read_dir(&dir) {
-        let mut old: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("movie-shelf-mpv-") && n.ends_with(".log"))).collect();
+        let mut old: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| (n.starts_with("medikammer-mpv-") || n.starts_with("movie-shelf-mpv-")) && n.ends_with(".log"))).collect();
         old.sort();
         let extra = old.len().saturating_sub(4);
         for p in old.into_iter().take(extra) { let _ = std::fs::remove_file(p); }
     }
-    dir.join(format!("movie-shelf-mpv-{stamp}.log"))
+    dir.join(format!("medikammer-mpv-{stamp}.log"))
 }

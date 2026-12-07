@@ -292,8 +292,8 @@ T[7] = async (p, check) => {
   const PLAY_BTNS = ["ดูหนัง", "เล่นด้วย", "แยกเฟรม"];
   const rest = panel.filter((t) => !PLAY_BTNS.includes(t));
   const sameAsPanel = rest.every((t) => a.items.includes(t)) && JSON.stringify(a.items.filter((t) => PANEL.includes(t))) === JSON.stringify(rest.filter((t) => PANEL.includes(t)))
-    && JSON.stringify(a.items.slice(0, 2)) === JSON.stringify(["ดูในชั้นหนัง", "แยกเฟรม"]);
-  check("163.7 เมนูขึ้นต้นด้วยดูในชั้นหนังกับแยกเฟรม และปุ่มอื่นของแผงขวาอยู่ในเมนูชื่อและลำดับเดียวกัน", sameAsPanel, JSON.stringify({ menu: a.items, panel }));
+    && JSON.stringify(a.items.slice(0, 2)) === JSON.stringify(["ดูใน Medikammer", "แยกเฟรม"]);
+  check("163.7 เมนูขึ้นต้นด้วยดูใน Medikammer กับแยกเฟรม และปุ่มอื่นของแผงขวาอยู่ในเมนูชื่อและลำดับเดียวกัน", sameAsPanel, JSON.stringify({ menu: a.items, panel }));
   check("163.7 ใต้เส้นคั่นมีให้ดาว คัดลอกที่อยู่ไฟล์ คัดลอกชื่อเรื่อง", a.items.includes("คัดลอกที่อยู่ไฟล์") && a.items.includes("คัดลอกชื่อเรื่อง") && a.stars != null, JSON.stringify(a.items));
   check("163.7 เมนูอยู่ในจอทั้งหมด และโฟกัสอยู่ที่ข้อแรกของเมนู", a.r.l >= 0 && a.r.t >= 0 && a.r.rr <= a.W && a.r.b <= a.H && a.focus === a.ids[0], JSON.stringify(a));
   // ลูกศรลงเลื่อนข้อ Esc ปิด
