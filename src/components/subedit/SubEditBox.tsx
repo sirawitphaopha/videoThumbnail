@@ -6,11 +6,12 @@
    ความยาวพิมพ์แก้ได้ เปลี่ยนเวลาจบอย่างเดียวแบบ Aegisub (พี่กันเคาะว่าเอาตามที่แคลร์เสนอ)
    พิมพ์ข้อความแล้วบรรทัดในตารางเปลี่ยนตามทันที พิมพ์ต่อกันนับเป็นการแก้ขั้นเดียว เลิกทำทีเดียวได้ทั้งคำ (subEdit.ts) */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useThaiCheck } from "./useThaiCheck";
 import type { SubDoc, SubEvent } from "../../lib/api";
 import type { Tip } from "../../lib/codecAdv";
 import { getSubEdit, updateEvent, edit } from "../../lib/subEdit";
 import { assToCss, cps, cssToAss, fmtTime, fromBox, insertAss, isAss, lastTag, parseTime, snapMs, styleField, toBox, wrapTag } from "../../lib/subText";
-import { CPS_MAX } from "./SubGrid";
+import { cpsMax } from "./SubGrid";
 import { highlight, isTemplateLine } from "../../lib/subSyntax";
 import type { Framerate } from "../../lib/vidFrames";
 import Dropdown from "../Dropdown";
@@ -47,7 +48,7 @@ const CPS_TIP: Tip = {
   // สองเรื่องแยกหัวข้อ วิธีนับแบบ Aegisub (BUGS ข้อ 162.1) กับเกณฑ์เตือน
   o: [
     ["นับแบบที่ตาเห็น", "สระบนล่างกับวรรณยุกต์นับรวมกับพยัญชนะ\nส่วนแท็ก ช่องว่าง วรรคตอน และตัวขึ้นบรรทัดไม่นับ", "", ""],
-    ["เกณฑ์เตือน", `เกิน ${CPS_MAX} ตัวต่อวินาทีคนส่วนใหญ่อ่านไม่ทัน\nช่องนี้กับช่องในตารางจะเป็นสีเตือน`, "", ""],
+    ["เกณฑ์เตือน", `เกิน ${cpsMax()} ตัวต่อวินาทีคนส่วนใหญ่อ่านไม่ทัน\nช่องนี้กับช่องในตารางจะเป็นสีเตือน`, "", ""],
   ],
   r: "ยืดเวลาจบ ตัดคำ หรือแยกเป็นสองบรรทัด",
 };
@@ -183,6 +184,8 @@ export default function SubEditBox(p: Props) {
     });
   };
   const c = cps(ev);
+  // คำไทยที่ไม่อยู่ในรายการคำ (BUGS ข้อ 241.6)
+  const unk = useThaiCheck(ev.text);
   const actors = [...new Set(doc.events.map((e) => e.actor).filter(Boolean))].sort();
   const reverted = !p.savedEv || p.savedEv === ev;
 
@@ -256,7 +259,8 @@ export default function SubEditBox(p: Props) {
         <button type="button" className={"btn btn-sm " + (p.why?.join ? "btn-wait" : "btn-ghost")} aria-disabled={!!p.why?.join || undefined} onClick={() => { if (!p.why?.join) p.onJoin(); }} title={p.why?.join ?? "รวมบรรทัดที่เลือกไว้ (เลือกบรรทัดเดียวรวมกับบรรทัดถัดไป) ต่อข้อความด้วยเว้นวรรคแบบ Aegisub เวลาตั้งแต่เริ่มบรรทัดแรกถึงจบบรรทัดสุดท้าย"} data-se-join><IbMerge size={15} />รวมกับถัดไป</button>
         <button type="button" className={"btn btn-sm " + (p.why?.del ? "btn-wait" : "btn-bad")} aria-disabled={!!p.why?.del || undefined} onClick={() => { if (!p.why?.del) p.onDelete(); }} title={p.why?.del ?? "ลบบรรทัดที่เลือก เลิกทำได้"} data-se-delete><IbTrash size={15} />ลบ</button>
         <span style={{ flex: 1 }} />
-        <span className={"se-cps" + (c > CPS_MAX ? " bad" : "")} data-se-cps><span className="nw">{Math.round(c)} ตัวต่อวินาที</span></span>
+        {unk.length > 0 && <span className="se-unk" data-se-thaiunk title={"คำไทยที่ไม่อยู่ในรายการคำ อาจพิมพ์ผิด: " + unk.join(" ")}><b>คำที่ไม่รู้จัก</b>{unk.join(" ")}</span>}
+        <span className={"se-cps" + (c > cpsMax() ? " bad" : "")} data-se-cps><span className="nw">{Math.round(c)} ตัวต่อวินาที</span></span>
         <InfoTip title="ตัวอักษรต่อวินาที" tip={CPS_TIP} />
       </div>
     </div>

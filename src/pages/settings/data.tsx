@@ -2,7 +2,7 @@
    แยกจาก SettingsPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 5.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    หัวข้อล่าสุด lastSec กับผลเช็กรุ่น latestMemo อยู่ SettingsPage.tsx เพราะหน้าตั้งค่ากำหนดค่าใหม่ */
 import { type Settings } from "../../lib/api";
-import { IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcFrames } from "../../components/icons";
+import { IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcFrames, IcSubtitle } from "../../components/icons";
 import { type TrackPanel } from "../../lib/trackPanel";
 import tpUnder from "../../assets/track-panel/under.png";
 import tpDialog from "../../assets/track-panel/dialog.png";
@@ -157,6 +157,8 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
     { id: "poster", label: "ใส่โปสเตอร์", icon: <IcPoster /> },
     { id: "link", label: "เก็บรูปที่จับคู่", icon: <IcLink /> },
     { id: "av", label: "เสียงและซับ", icon: <IcMix /> },
+    // ตัวตัดคำไทยของหน้า OCR กับหน้าแก้ซับ (BUGS ข้อ 241.1)
+    { id: "subtitle", label: "ซับไตเติล", icon: <IcSubtitle /> },
     { id: "check", label: "ตรวจไฟล์", icon: <IcCheck /> },
     { id: "graph", label: "กราฟเสียง", icon: <IcGraph /> },
     // ตัวเล่นเสียงในหน้ากราฟ ตัวถอด ความดัง แถบวัด (BUGS ข้อ 164.3)

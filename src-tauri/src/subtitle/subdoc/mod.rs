@@ -345,7 +345,9 @@ fn autosave_dir(app: &AppHandle) -> Result<PathBuf, String> {
 
 // ฉบับบันทึกอัตโนมัติ (เขียน ตัดฉบับเก่า เปิดคืน) อยู่ autosave.rs · คำสั่งของหน้าจออยู่ที่นี่
 #[tauri::command]
-pub fn subdoc_autosave(app: AppHandle, doc: SubDoc, name: String) -> Result<AutoItem, String> {
+pub fn subdoc_autosave(app: AppHandle, doc: SubDoc, name: String, keep: Option<usize>) -> Result<AutoItem, String> {
+    // จำนวนฉบับที่เก็บต่อไฟล์ตามค่าตั้ง (BUGS ข้อ 242.2) · หน้าจอเก่าไม่ส่งมาใช้ค่าเดิม
+    if let Some(k) = keep { autosave::set_keep(k); }
     autosave_to(&autosave_dir(&app)?, &doc, &name)
 }
 

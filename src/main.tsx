@@ -9,6 +9,9 @@ import "@fontsource/sarabun/latin-600.css";
 import "@fontsource/sarabun/latin-700.css";
 import "./styles/app.css";
 import { StrictMode } from "react";
+import { installUiLog } from "./lib/uilog";
+// บันทึกการกด การเปลี่ยนหน้า และข้อผิดพลาดของหน้าจอ (BUGS ข้อ 241.7)
+installUiLog();
 import { createRoot } from "react-dom/client";
 import { browserBlocked } from "./lib/browserKeys";
 import App from "./App";

@@ -34,7 +34,7 @@ fn save_detail_skips_document() {
     assert!(!s.contains("สวัสดีค่ะ"), "{s}");
 }
 
-/// เขียนต่อท้ายไฟล์ของเดือน · ลบเฉพาะไฟล์บันทึกที่เกินจำนวนเดือน ไฟล์อื่นในโฟลเดอร์ไม่โดน
+/// เขียนต่อท้ายไฟล์ของวัน (BUGS ข้อ 241.7 เดิมรายเดือน) · ลบเฉพาะไฟล์บันทึกที่เก่ากว่าจำนวนเดือน ไฟล์อื่นในโฟลเดอร์ไม่โดน
 #[test]
 fn append_and_prune() {
     let dir = std::env::temp_dir().join(format!("ชั้นหนัง-บันทึก-{}", std::process::id()));
@@ -42,17 +42,26 @@ fn append_and_prune() {
     fs::create_dir_all(&dir).unwrap();
     append(&dir, T, "หนึ่ง", "a").unwrap();
     append(&dir, T, "สอง", "b").unwrap();
-    let text = fs::read_to_string(dir.join("2026-11.log")).unwrap();
+    let text = fs::read_to_string(dir.join("2026-11-12.log")).unwrap();
     assert_eq!(text.lines().count(), 2);
     assert!(text.lines().nth(1).unwrap().contains("สอง  b"));
     for m in 1..=10 { fs::write(dir.join(format!("2025-{m:02}.log")), "").unwrap(); }
+    fs::write(dir.join("2026-08-30.log"), "").unwrap();
+    fs::write(dir.join("2026-09-01.log"), "").unwrap();
     fs::write(dir.join("อื่น.txt"), "").unwrap();
     fs::write(dir.join("2025-1.log"), "").unwrap();
-    prune(&dir, 3);
+    prune(&dir, T, 3);
     let mut left: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
     left.sort();
-    assert_eq!(left, vec!["2025-09.log", "2025-1.log", "2025-10.log", "2026-11.log", "อื่น.txt"]);
+    assert_eq!(left, vec!["2025-1.log", "2026-09-01.log", "2026-11-12.log", "อื่น.txt"]);
     let _ = fs::remove_dir_all(&dir);
+}
+
+/// ชื่อไฟล์บันทึกรับทั้งรายเดือนของเดิมกับรายวัน · ชื่อแปลกไม่รับ
+#[test]
+fn log_names() {
+    for n in ["2026-11.log", "2026-12-07.log"] { assert!(is_log_name(n), "{n}"); }
+    for n in ["2026-1.log", "2026-12-7.log", "x2026-12-07.log", "2026-12-07.txt", "อื่น.log", "../2026-12-07.log"] { assert!(!is_log_name(n), "{n}"); }
 }
 
 /// ทางเข้ากลางจดเฉพาะคำสั่งที่เขียนหรือลบไฟล์ · คำสั่งอ่านอย่างเดียวไม่อยู่ในรายการ
@@ -61,4 +70,13 @@ fn watch_list_is_write_only() {
     let has = |c: &str| WATCH.iter().any(|(x, _)| *x == c);
     assert!(has("link_migrate") && has("set_settings") && has("poster_apply") && has("rename_movie"));
     assert!(!has("get_library") && !has("get_settings") && !has("link_state") && !has("actlog_info"));
+}
+
+/// คำสั่งที่เรียกถี่ไม่จด คำสั่งทั่วไปจด (BUGS ข้อ 241.7)
+#[test]
+fn noisy_commands_are_skipped() {
+    let noisy = |c: &str| NOISY.iter().any(|n| c.contains(n));
+    assert!(noisy("actlog_ui") && noisy("check_running") && noisy("graph_window") && noisy("mpv_state") && noisy("thai_check"));
+    assert!(!noisy("get_library") && !noisy("licenses_open") && !noisy("poster_open") && !noisy("mpv_watch_open"));
+    assert_eq!(KINDS.len(), 6);
 }

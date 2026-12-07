@@ -63,7 +63,7 @@ export const subDocApi = {
   parseText: (text: string, kind: SubDoc["kind"], enc: SubEnc, source: SubSource | null) => call<SubDoc>("subdoc_parse_text", { text, kind, enc, source }),
   /** บอกฝั่ง Rust ว่ามีซับที่แก้แล้วยังไม่บันทึก ตัวกันปิดจะถามก่อนปิดโปรแกรม · null = ไม่มี */
   setDirty: (name: string | null) => call<void>("subdoc_set_dirty", { name }),
-  autosave: (doc: SubDoc, name: string) => call<SubAutosave>("subdoc_autosave", { doc, name }),
+  autosave: (doc: SubDoc, name: string, keep?: number) => call<SubAutosave>("subdoc_autosave", { doc, name, keep: keep ?? null }),
   autosaves: () => call<SubAutosave[]>("subdoc_autosaves"),
   openAutosave: (path: string) => call<SubDoc>("subdoc_open_autosave", { path }),
   /** ชื่อตระกูลฟอนต์ที่ลงในเครื่อง (ปุ่ม fn) */

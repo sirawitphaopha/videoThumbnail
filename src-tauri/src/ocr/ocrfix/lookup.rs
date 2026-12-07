@@ -9,10 +9,17 @@ impl FixEngine {
     /// ไม่ได้เลือกตัวตัดคำ หรือเป็นอักษรญี่ปุ่น จีน เกาหลี ยังนับว่ารู้จักแบบเดิม (no_dict_script)
     pub(super) fn known(&self, w: &str, line: &str) -> bool {
         let script_ok = match self.thai {
-            Some(e) if thaiseg::has_thai(w) => thaiseg::unknown_words(e, w, &|p| self.skip.contains(p) || self.spell.correct(p) || self.lists.has_name(p) || self.lists.has_user_word(p)).is_empty(),
+            Some(e) if thaiseg::has_thai(w) => self.thai_known(e, w),
             _ => no_dict_script(w),
         };
         script_ok || self.skip.contains(w) || self.spelled(w) || self.lists.has_name(w) || self.lists.has_user_word(w) || self.lists.has_name_extended(w, line)
+    }
+
+    /// คำไทยที่ทุกชิ้นหลังตัดคำอยู่ในรายการคำไทย พจนานุกรม รายชื่อ คำที่ข้าม หรือคำของผู้ใช้ (BUGS ข้อ 236.11 242.4)
+    /// คำทั้งวลีที่ผู้ใช้เพิ่มหรือข้ามไว้ก็นับว่ารู้จัก
+    pub(super) fn thai_known(&self, e: thaiseg::ThaiEngine, w: &str) -> bool {
+        if self.skip.contains(w) || self.lists.has_user_word(w) || self.lists.has_name(w) { return true; }
+        thaiseg::unknown_words(e, w, &|p| self.skip.contains(p) || self.spell.correct(p) || self.lists.has_name(p) || self.lists.has_user_word(p)).is_empty()
     }
 
     pub(super) fn misplaced_upper(&self, split: &str) -> bool {

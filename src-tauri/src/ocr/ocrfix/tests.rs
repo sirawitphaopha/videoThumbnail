@@ -110,3 +110,26 @@ fn small_rules() {
     assert_eq!(words, vec!["ที่นี่", "เที่ยว", "ก็", "ศุกร์", "น้ำ"]);
     assert_eq!(first_word("น้ำใจ ดี"), "น้ำใจ");
 }
+
+/// BUGS ข้อ 242.4 เปิดตัวตัดคำไทยแล้ว วลีไทยที่ถูกไม่ขึ้นไม่รู้จัก วลีที่ OCR อ่านผิดขึ้นไม่รู้จัก ทั้งตอนไม่มีพจนานุกรมกับตอนมี th_TH
+/// เดิมตัวตัดคำต่อไว้แค่ known ซึ่งใช้ตอนเลือกแทนคำ ทางชี้คำไม่รู้จักไม่ผ่านตัวตัดคำ
+#[test]
+fn thai_words_marked_by_segmenter() {
+    let tmp = std::env::temp_dir().join("movie-shelf-ocrfix-th-seg");
+    let hun = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/ocr/hunspell");
+    let with_dict: Box<dyn Spell> = match Hunspell::open(&hun.join("th_TH.aff"), &hun.join("th_TH.dic")) { Ok(h) => Box::new(h), Err(_) => Box::new(NoSpell) };
+    for (dict, spell) in [("", Box::new(NoSpell) as Box<dyn Spell>), ("th_TH", with_dict)] {
+        let mut th = FixEngine::new(&tmp, &tmp, "tha", dict, spell);
+        th.thai = Some(crate::ocr::thaiseg::ThaiEngine::Kham);
+        let ok = th.fix(0, "ฉันกินข้าว ที่บ้าน", &Ctx::default(), true);
+        assert!(ok.unknown().is_empty(), "{dict} {:?}", ok.unknown().iter().map(|p| &p.word).collect::<Vec<_>>());
+        let bad = th.fix(0, "ฉันกินขัาว ที่บ้าน", &Ctx::default(), true);
+        assert_eq!(bad.unknown().len(), 1, "{dict}");
+        assert_eq!(bad.text(), "ฉันกินขัาว ที่บ้าน", "{dict} ไม่เดาแก้วลีไทย");
+    }
+    // ไม่เลือกตัวตัดคำแต่มีพจนานุกรม th_TH คำไทยนับว่ารู้จักแบบเดิม ไม่ส่งให้ Hunspell ตรวจทั้งวลี (ลอง OCR จริงแล้วขึ้นไม่รู้จักทุกภาพ)
+    if let Ok(h) = Hunspell::open(&hun.join("th_TH.aff"), &hun.join("th_TH.dic")) {
+        let off = FixEngine::new(&tmp, &tmp, "tha", "th_TH", Box::new(h));
+        assert!(off.fix(0, "ฉันกินขัาว ที่บ้าน", &Ctx::default(), true).unknown().is_empty());
+    }
+}

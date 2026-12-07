@@ -72,6 +72,8 @@ pub struct OcrCfg {
     pub auto_break: bool,
     /// ตัวตัดคำไทยของตัวแก้คำ kham nlpo3 · ว่างคือไม่ตรวจคำไทย (BUGS ข้อ 236.11 ค่าตั้งต้น kham แคลร์ตั้ง)
     pub thai_seg: String,
+    /// ความยาวบรรทัดสูงสุดของตัวตัดบรรทัดเอง (BUGS ข้อ 242.2 ค่าตั้งต้น 43 แบบ Subtitle Edit)
+    pub break_max: usize,
 }
 
 impl Default for OcrCfg {
@@ -84,6 +86,7 @@ impl Default for OcrCfg {
             fix: true, lang3: "eng".into(), dict: "en_US".into(), guess: true, conf_min: crate::ocr::suspect::CONF_MIN,
             auto_break: true,
             thai_seg: "kham".into(),
+            break_max: 43,
         }
     }
 }

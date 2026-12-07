@@ -4,6 +4,7 @@
    การแก้ตั้งแต่เข้าแบบนี้จนออกรวมเป็นขั้นเลิกทำเดียว (edit sticky) · Ctrl+Z ในช่องพิมพ์เป็นเลิกทำของช่องพิมพ์เอง
    บรรทัดที่อ่านไม่ออก (เวลาผิดรูปแบบ) ไม่หาย ตัวอ่านเก็บไว้ทั้งบรรทัดและเขียนกลับตามเดิม · รหัสบรรทัดที่ข้อความไม่เปลี่ยนคงเดิม ตารางจึงยังจำแถวที่แก้
    ด้านขวา ภาพหนังของบรรทัดที่เคอร์เซอร์อยู่ กับรายการปัญหา (เวลาผิดรูปแบบ เวลาจบก่อนเริ่ม เวลาซ้อน อ่านไม่ทัน) กดแล้วไปบรรทัดนั้น */
+import { getSubPrefs } from "../../lib/subPrefs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { subDocApi, type SubDoc, type SubEvent } from "../../lib/api";
 import { edit, getSubEdit, setTyping } from "../../lib/subEdit";
@@ -11,7 +12,7 @@ import { isAss, parseTime, plain } from "../../lib/subText";
 import type { Tip } from "../../lib/codecAdv";
 import InfoTip from "../InfoTip";
 import { Skel } from "../ui";
-import { CPS_MAX } from "./SubGrid";
+import { cpsMax } from "./SubGrid";
 
 let pending: (() => Promise<void>) | null = null;
 /** งานแปลงกลับที่กำลังรอฝั่ง Rust อยู่ (ตัวจับเวลาเริ่มไปแล้ว) */
@@ -77,7 +78,7 @@ const assTimeOk = (s: string) => /^\s*\d+:\d{1,2}:\d{1,2}([.,]\d+)?\s*$/.test(s)
 const hms = (ms: number) => `${Math.floor(ms / 3_600_000)}:${String(Math.floor(ms / 60_000) % 60).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}.${String(Math.floor((ms % 1000) / 10)).padStart(2, "0")}`;
 
 /** detail บรรทัดที่สองของรายการ (เช่นเวลาที่อ่านได้) แสดงเป็นก้อนเดียวไม่ตัดกลางตัวเลข */
-export type Prob = { line: number; kind: "time" | "order" | "overlap" | "fast" | "cut"; msg: string; detail?: string };
+export type Prob = { line: number; kind: "time" | "order" | "overlap" | "fast" | "cut" | "short" | "long" | "gap"; msg: string; detail?: string };
 /** ปัญหาในข้อความทั้งไฟล์ · line เริ่มที่ 1
     ASS เวลาที่เขียนผิดรูปแบบ ตัวอ่านแบบ Aegisub ยังอ่านได้ (ข้ามตัวที่ไม่ใช่ตัวเลข) บรรทัดยังอยู่ในตาราง จึงบอกเวลาที่อ่านได้ แล้วตรวจข้ออื่นต่อด้วยเวลานั้น
     SRT บรรทัดเวลาที่ผิดรูปแบบตัวอ่านไม่รับ บล็อกนั้นไม่ขึ้นในตาราง แต่ยังอยู่ในไฟล์ */
@@ -91,9 +92,14 @@ export function problems(text: string, ass: boolean): Prob[] {
     if (comment) return;
     const p = prevEnd.get(layer);
     if (p != null && start < p) out.push({ line: i + 1, kind: "overlap", msg: "เวลาเริ่มซ้อนกับบรรทัดก่อน" });
+    // ความยาวบรรทัดกับช่องว่างตามค่าตั้งซับไตเติล (BUGS ข้อ 242.2)
+    const pr = getSubPrefs(), len = end - start;
+    if (p != null && start >= p && start - p < pr.minGapMs) out.push({ line: i + 1, kind: "gap", msg: `ห่างจากบรรทัดก่อน ${start - p} ms น้อยกว่า ${pr.minGapMs} ms` });
+    if (len < pr.minDurMs) out.push({ line: i + 1, kind: "short", msg: `ขึ้นสั้นไป ${(len / 1000).toFixed(2)} วินาที` });
+    else if (len > pr.maxDurMs) out.push({ line: i + 1, kind: "long", msg: `ขึ้นนานไป ${(len / 1000).toFixed(1)} วินาที` });
     prevEnd.set(layer, end);
     const c = plain(body).length / (Math.max(10, end - start) / 1000);
-    if (c > CPS_MAX) out.push({ line: i + 1, kind: "fast", msg: `อ่านไม่ทัน ${Math.round(c)} ตัวต่อวินาที` });
+    if (c > cpsMax()) out.push({ line: i + 1, kind: "fast", msg: `อ่านไม่ทัน ${Math.round(c)} ตัวต่อวินาที` });
   };
   if (ass) {
     let inEv = false;
@@ -132,7 +138,9 @@ const PAD_TIP: Tip = {
   o: [
     ["รูปแบบเวลาผิด", "ไฟล์ ASS อ่านแบบ Aegisub โดยข้ามตัวที่ไม่ใช่ตัวเลข บรรทัดยังอยู่ในตารางด้วยเวลาที่อ่านได้ ซึ่งอาจไม่ใช่เวลาที่ตั้งใจ ส่วนไฟล์ SRT บล็อกที่อ่านเวลาไม่ออกไม่ขึ้นในตาราง แต่ยังอยู่ในไฟล์ตอนบันทึก ไม่หาย", "", ""],
     ["เวลาซ้อน", "เวลาเริ่มอยู่ก่อนเวลาจบของบรรทัดก่อนในชั้นเดียวกัน ซับสองบรรทัดขึ้นพร้อมกัน", "", ""],
-    ["อ่านไม่ทัน", `ตัวอักษรต่อวินาทีเกิน ${CPS_MAX} คนดูอ่านไม่ทันก่อนซับหาย`, "", ""],
+    ["อ่านไม่ทัน", `ตัวอักษรต่อวินาทีเกิน ${cpsMax()} คนดูอ่านไม่ทันก่อนซับหาย`, "", ""],
+    ["ขึ้นสั้นไปหรือนานไป", "สั้นกว่าหรือนานกว่าที่ตั้งไว้ในหน้าตั้งค่าหัวข้อซับไตเติล", "", ""],
+    ["ห่างจากบรรทัดก่อน", "ช่องว่างระหว่างบรรทัดน้อยกว่าที่ตั้งไว้ ซับกระพริบติดกัน", "", ""],
   ],
   r: "กดปัญหาในรายการเพื่อไปบรรทัดนั้น",
 };

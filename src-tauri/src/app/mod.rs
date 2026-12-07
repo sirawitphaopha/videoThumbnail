@@ -6,6 +6,7 @@ pub mod store;
 pub mod library;
 pub mod jobs;
 pub mod actlog;
+pub mod actlog_view;
 pub mod tools;
 pub mod outfile;
 pub mod drives;

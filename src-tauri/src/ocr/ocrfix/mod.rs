@@ -217,6 +217,18 @@ impl FixEngine {
                 res.parts[i].ok = Some(true);
                 continue;
             }
+            // คำไทยตัดคำแล้วเทียบรายการคำทีละชิ้น ทำก่อนทางพจนานุกรม เพราะ Hunspell ตรวจวลีไทยที่ไม่เว้นวรรคไม่ได้ (BUGS ข้อ 242.4)
+            // ใช้ได้ทั้งตอนมีและไม่มีพจนานุกรม th_TH · ไม่ลองเดาคำ วลีไทยยาวเดาช้าและเดาผิด
+            // อักษรไทย ญี่ปุ่น จีน เกาหลี ไม่ส่งให้ Hunspell ตรวจทั้งวลี · ไม่เลือกตัวตัดคำ นับว่ารู้จักแบบเดิม
+            // (เจอตอนลอง OCR ซับไทยจริง 17 ภาพ ตั้งไม่ตรวจคำไทยคู่ th_TH แล้วขึ้นไม่รู้จัก 29 คำครบทุกภาพ)
+            if no_dict_script(&res.parts[i].word) {
+                let w = res.parts[i].word.clone();
+                let fixed = self.change_all.get(&w).cloned().unwrap_or_else(|| self.replace.fix_common_word_errors(&w));
+                if fixed != w { res.parts[i].replacement = Some((w, fixed.clone())); }
+                res.parts[i].ok = Some(match self.thai { Some(e) if crate::ocr::thaiseg::has_thai(&fixed) => self.thai_known(e, &fixed), _ => true });
+                res.parts[i].fixed = fixed;
+                continue;
+            }
             // ภาษาที่ไม่มีพจนานุกรม (ไทย) แก้ได้แค่รายการแก้คำ ไม่ชี้คำที่ไม่รู้จัก (คำเคาะ ㉘ ตรวจคำผิดไทยทำทีหลัง)
             if !self.dictionary {
                 res.parts[i].fixed = self.replace.fix_common_word_errors(&res.parts[i].word);

@@ -4,6 +4,7 @@
    บันทึกอัตโนมัติทุก 60 วินาทีที่มีการแก้ ลงโฟลเดอร์ autosave ของโปรแกรม (subdoc.rs เก็บ 10 ฉบับล่าสุดต่อไฟล์)
    ค่าอยู่ระดับโมดูล สลับหน้าแล้วไม่หาย แบบ avJob.ts
    เอกสารไม่แก้ทับของเดิม ทุกการแก้สร้างเอกสารใหม่ บรรทัดที่ไม่ได้แก้คงเป็นตัวเดิม ใช้เทียบได้ว่าบรรทัดไหนแก้แล้ว */
+import { getSubPrefs } from "./subPrefs";
 import { useSyncExternalStore } from "react";
 import { inApp, subDocApi, type SubAutosave, type SubDoc, type SubEvent } from "./api";
 import { setOwnAudio, setPend } from "./subTiming";
@@ -39,7 +40,6 @@ export type SubEditState = {
 const LIMIT = 200;
 /** พิมพ์ต่อกันในช่องเดียวกันภายในเวลานี้ นับเป็นการแก้ขั้นเดียว เลิกทำทีเดียวได้ทั้งคำ (แคลร์ตั้ง) */
 const MERGE_MS = 1500;
-const AUTOSAVE_MS = 60_000;
 
 const START: SubEditState = { doc: null, meta: null, saved: null, orig: {}, sel: [], active: null, undo: [], redo: [], dirty: false, autosave: { at: null, err: null } };
 let st: SubEditState = START;
@@ -249,7 +249,7 @@ export async function autosaveNow(): Promise<SubAutosave | null> {
   const d = st.doc, m = st.meta;
   if (!d || !m || !st.dirty || d === autosaved) return null;
   try {
-    const r = await subDocApi.autosave(d, m.name);
+    const r = await subDocApi.autosave(d, m.name, getSubPrefs().autosaveKeep);
     autosaved = d;
     set({ autosave: { at: r.at, err: null } });
     return r;
@@ -258,7 +258,9 @@ export async function autosaveNow(): Promise<SubAutosave | null> {
     return null;
   }
 }
-if (inApp) setInterval(() => { void autosaveNow(); }, AUTOSAVE_MS);
+// ทุกกี่วินาทีตามค่าตั้งซับไตเติล 0 คือปิด (BUGS ข้อ 242.2 เดิมตายตัว AUTOSAVE_MS) · เช็กทุก 5 วินาที เปลี่ยนค่าแล้วมีผลทันที
+let lastAuto = Date.now();
+if (inApp) setInterval(() => { const sec = getSubPrefs().autosaveSec; if (sec > 0 && Date.now() - lastAuto >= sec * 1000) { lastAuto = Date.now(); void autosaveNow(); } }, 5_000);
 
 /** เก็บที่แก้เป็นฉบับบันทึกอัตโนมัติก่อนทิ้งเอกสาร (ไม่บันทึก เปิดฉบับอัตโนมัติ ปิดโปรแกรมแบบไม่บันทึก)
     เก็บไม่ได้โยนข้อผิดพลาด ทางเรียกต้องหยุดและบอกคน ไม่ทิ้งที่แก้ทั้งที่ยังไม่มีฉบับให้เปิดคืน (ผู้ช่วยตรวจทาน F7) */
@@ -266,7 +268,7 @@ export async function autosaveStrict(): Promise<void> {
   const d = st.doc, m = st.meta;
   if (!d || !m || !st.dirty || d === autosaved) return;
   try {
-    const r = await subDocApi.autosave(d, m.name);
+    const r = await subDocApi.autosave(d, m.name, getSubPrefs().autosaveKeep);
     autosaved = d;
     set({ autosave: { at: r.at, err: null } });
   } catch (e) {

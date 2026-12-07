@@ -12,11 +12,11 @@ import { driveName, freePct } from "../../lib/drives";
 import { TRACK_PANEL_DEFAULT, setTrackPanel } from "../../lib/trackPanel";
 import ImageViewer from "../../components/ImageViewer";
 import { LINK_MODES, TP_OPTS } from "./data";
-import { PATTERN_TIP, PatternRow, SUB_PLAYER_TIP } from "./rows";
+import { PATTERN_TIP, PatternRow } from "./rows";
 import type { SetOpen } from "./setCtx";
 
 export default function SetCardsLinkAv({ pg }: { pg: SetOpen }) {
-  const { appLow, migrateCount, migrateProg, migrating, mpvOk, sec, set, setAskMigrate, setTpBig, stores, toggleStore, tpBig, trackPanel } = pg;
+  const { appLow, migrateCount, migrateProg, migrating, sec, set, setAskMigrate, setTpBig, stores, toggleStore, tpBig, trackPanel } = pg;
   const settings = pg.settings!;
   return (
     <>
@@ -66,10 +66,6 @@ export default function SetCardsLinkAv({ pg }: { pg: SetOpen }) {
               </div>); })}
           </div></div>
         {tpBig && <ImageViewer src={tpBig.src} thumb={tpBig.src} originRect={tpBig.rect} info={{ name: tpBig.name }} onClose={() => setTpBig(null)} />}
-        {/* BUGS ข้อ 111 พี่กันสั่ง 14 พ.ย. 2569 "ทำตอนนี้เลย เเต่ระบบเล่นของ aegi ที่ทำมาไม่ลบ เเต่เอาไว้เปิดตอนตั้งค่าได้" · ค่าตั้งต้น mpv (แคลร์ตั้ง) */}
-        <div className="setrow" data-subplayer-set><div className="lbl"><span>ตัวเล่นหนังในหน้าแก้ซับ <InfoTip title="ตัวเล่นหนังสองแบบ" tip={SUB_PLAYER_TIP} /></span>
-          <span className="small"><Phr>{mpvOk === false ? "ไม่พบไฟล์ libmpv-2.dll ในโฟลเดอร์เครื่องมือ โปรแกรมจึงเล่นแบบ Aegisub แทน" : "กดปุ่มเล่นใต้ภาพหนังหรือกด Ctrl+P แล้วโปรแกรมเล่นด้วยตัวที่เลือก"}</Phr></span></div>
-          <Seg label="ตัวเล่นหนังในหน้าแก้ซับ" value={settings.subPlayer === "aegisub" ? "aegisub" : "mpv"} onChange={(v) => set({ subPlayer: v })} options={[{ value: "mpv", label: "mpv" }, { value: "aegisub", label: "แบบ Aegisub" }]} /></div>
         {/* รูปแบบชื่อไฟล์ที่แยก แบบ gMKVExtractGUI (BUGS ข้อ 130 พี่กันสั่ง "เอาเข้าคิว") · ค่าตั้งต้นได้ชื่อแบบเดิม (แคลร์ตั้ง) */}
         <div className="setrow" data-extract-pattern-set style={{ display: "block" }}><div className="lbl"><span>รูปแบบชื่อไฟล์ที่แยก <InfoTip title="รูปแบบชื่อไฟล์ที่แยก" tip={PATTERN_TIP} /></span>
           <span className="small"><Phr>ใช้ตั้งชื่อไฟล์แทร็กภาพ เสียง และซับ ตอนแยกออกจากหนังในหน้าเสียงและซับ</Phr></span></div>

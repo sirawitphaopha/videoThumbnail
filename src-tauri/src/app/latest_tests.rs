@@ -112,7 +112,7 @@ fn license_open_only_known_files() {
     assert_eq!(license_name(""), Some(""));
     assert_eq!(license_name("THIRD-PARTY-Rust.txt"), Some("THIRD-PARTY-Rust.txt"));
     assert_eq!(license_name("THIRD-PARTY-npm.txt"), Some("THIRD-PARTY-npm.txt"));
-    for bad in ["..\..\Windows\win.ini", "C:\Windows\win.ini", "SOURCES.txt", "third-party-rust.txt"] { assert_eq!(license_name(bad), None, "{bad}"); }
+    for bad in [r"..\..\Windows\win.ini", r"C:\Windows\win.ini", "SOURCES.txt", "third-party-rust.txt"] { assert_eq!(license_name(bad), None, "{bad}"); }
     // ไฟล์ที่ปุ่มชี้ต้องมีอยู่จริงในโฟลเดอร์ที่ตัวติดตั้งแนบไป
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools").join("licenses");
     for f in LICENSE_FILES.iter().filter(|f| !f.is_empty()) { assert!(dir.join(f).is_file(), "ไม่มีไฟล์ {f}"); }

@@ -57,6 +57,52 @@ pub fn unknown_words(engine: ThaiEngine, text: &str, extra: &dyn Fn(&str) -> boo
     segment(engine, text).into_iter().filter(|(p, k)| !k && !extra(p)).map(|(p, _)| p).collect()
 }
 
+/// คำที่ไม่รู้จักแบบที่คนอ่านรู้เรื่อง ใช้ขึ้นป้ายในหน้าแก้ซับ (BUGS ข้อ 242.6)
+/// ชิ้นไม่รู้จักที่ติดกันรวมเป็นก้อนเดียว ก้อนที่สั้นกว่า 3 ตัวอักษร (เช่น "ง" จาก พรุ/ง/นี้) รวมชิ้นไทยข้างหน้าและข้างหลังเข้าด้วย
+pub fn unknown_spans(engine: ThaiEngine, text: &str) -> Vec<String> {
+    let segs = segment(engine, text);
+    let thai_piece = |i: usize| segs.get(i).is_some_and(|(p, _)| has_thai(p) && !p.trim().is_empty());
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < segs.len() {
+        if segs[i].1 { i += 1; continue; }
+        let (mut a, mut b) = (i, i);
+        while b + 1 < segs.len() && !segs[b + 1].1 { b += 1; }
+        let n: usize = segs[a..=b].iter().map(|(p, _)| base_len(p)).sum();
+        if n < 3 {
+            if a > 0 && thai_piece(a - 1) { a -= 1; }
+            if thai_piece(b + 1) { b += 1; }
+        }
+        let w: String = segs[a..=b].iter().map(|(p, _)| p.as_str()).collect();
+        let w = w.trim().to_string();
+        if !w.is_empty() && !out.contains(&w) { out.push(w); }
+        i = b + 1;
+    }
+    out
+}
+
+/// ตำแหน่งไบต์ที่ตัดคำได้ (ท้ายของแต่ละชิ้น) ใช้ตัดบรรทัดซับตรงรอยคำ (BUGS ข้อ 241.6)
+/// หาชิ้นในข้อความทีละชิ้นจากซ้ายไปขวา ตัวตัดคำบางตัวทิ้งช่องว่าง ตำแหน่งจึงอิงข้อความจริงเสมอ
+pub fn boundaries(engine: ThaiEngine, text: &str) -> Vec<usize> {
+    let pieces: Vec<String> = match engine {
+        ThaiEngine::Kham => kham().segment(text).iter().map(|t| t.text.to_string()).collect(),
+        ThaiEngine::Nlpo3 => newmm().segment_to_string(text, true, false),
+    };
+    let mut out = Vec::new();
+    let mut at = 0usize;
+    for p in pieces.iter().filter(|p| !p.is_empty()) {
+        let Some(rel) = text.get(at..).and_then(|rest| rest.find(p.as_str())) else { continue };
+        at += rel + p.len();
+        out.push(at);
+    }
+    out
+}
+
+/// จำนวนตัวอักษรที่ไม่ลอย ไม่นับสระบน สระล่าง วรรณยุกต์ การันต์ ไม้ไต่คู้ ("ลร์" นับ 2)
+fn base_len(s: &str) -> usize {
+    s.chars().filter(|c| !matches!(*c, '\u{0E31}' | '\u{0E34}'..='\u{0E3A}' | '\u{0E47}'..='\u{0E4E}')).count()
+}
+
 /// มีอักษรไทยไหม
 pub fn has_thai(s: &str) -> bool { s.chars().any(|c| ('\u{0E00}'..='\u{0E7F}').contains(&c)) }
 

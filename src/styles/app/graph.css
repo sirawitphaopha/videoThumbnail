@@ -228,6 +228,38 @@
 .licth > b { font-size: 13.5px; color: var(--accent-ink); }
 .liccr { white-space: pre-wrap; color: var(--txt3); font-size: 12px; overflow-wrap: anywhere; }
 .licthtext { white-space: pre-wrap; color: var(--txt); font-size: 13px; line-height: 1.75; text-align: left; }
+/* ตัวดูบันทึกการใช้งาน หัวข้อบันทึกการใช้งานในหน้าตั้งค่า (BUGS ข้อ 241.7) · ตารางเลื่อนในกรอบ หัวตารางตรึง แถวผิดพลาดพื้นแดงจาง */
+.logview { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.logbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.logerrn { color: var(--bad-ink); }
+.logtbl { max-height: 460px; overflow: auto; }
+.logtbl table { font-size: 12.5px; }
+.logtbl th { position: sticky; top: 0; z-index: 1; padding: 7px 10px; }
+.logtbl td { padding: 6px 10px; vertical-align: top; }
+.logtbl .logtime { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--txt3); }
+.logtbl .logwhat { white-space: nowrap; color: var(--txt); font-weight: 600; }
+.logtbl .logdetail { color: var(--txt2); overflow-wrap: anywhere; text-align: left; }
+.logtbl tr.logbad td { background: var(--bad-soft); }
+.logkind { display: inline-block; padding: 0 7px; border-radius: 6px; font-size: 11.5px; white-space: nowrap; background: var(--win2); color: var(--txt2); }
+.logkind.k-ผิดพลาด { background: var(--bad-ink); color: #fff; }
+.logkind.k-งาน { background: color-mix(in srgb, var(--accent) 14%, white); color: var(--accent-ink); }
+.logkind.k-กด, .logkind.k-หน้า { background: #eef4fb; color: #3c5f86; }
+/* หัวข้อซับไตเติลในหน้าตั้งค่า ช่องตัวเลขกับหน้าต่างคำที่ผู้ใช้เพิ่ม (BUGS ข้อ 242.2) */
+.subctl { display: inline-flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.subnum { display: inline-flex; align-items: center; gap: 6px; }
+.subnum .inp { width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+.udict { display: flex; flex-direction: column; gap: 12px; max-height: 60vh; overflow: auto; }
+.udfile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.udhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.udhead b { color: var(--accent-ink); }
+.udwords { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.udword { display: inline-flex; align-items: center; border: 1px solid #e8cdd6; border-radius: 8px; background: #fff; overflow: hidden; }
+.udword .inp { height: 30px; width: 160px; border: 0; }
+.udtext { border: 0; background: none; font: inherit; font-size: 13.5px; padding: 3px 4px 3px 10px; cursor: text; color: var(--txt); }
+.udtext:hover { background-color: #faedf1; color: var(--accent-ink); }
+.udx { border: 0; background: none; width: 26px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: var(--txt3); cursor: pointer; }
+.udx:hover { background-color: var(--bad-soft); color: var(--bad-ink); }
+.udadd { width: 170px; height: 30px; }
 /* ปุ่มเปิดไฟล์สัญญาใต้คำอธิบายกลุ่ม (BUGS ข้อ 236.2) */
 .thanksfiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 2px; }
 .thanksfiles .btn { gap: 6px; }

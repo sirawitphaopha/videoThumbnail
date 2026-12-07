@@ -1,6 +1,8 @@
 /* บรรทัดที่เลือก เหตุผลที่กดไม่ได้ และคำสั่งทุกตัวของบรรทัด ใช้หลังมีเอกสารแล้ว (ฟังก์ชันธรรมดา ไม่ใช่ hook)
    แยกจาก LineCmds.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 10) เนื้อโค้ดยกมาทั้งก้อน */
-import { infoApi, type SubDoc, type SubEvent } from "../../lib/api";
+import { getSubPrefs } from "../../lib/subPrefs";
+import { infoApi, ocrApi, type SubDoc, type SubEvent } from "../../lib/api";
+import { getOcrJob } from "../../lib/ocrJob";
 import { deleteEvents, edit, getSubEdit, select } from "../../lib/subEdit";
 import { adjoin, adjoinable, copyText, duplicate, insertLine, join, moveLines, parsePaste, pasteOver, shiftToFrame, snapScene, snapVideo, splitAt, swapLines, visibleAt, type OverField } from "../../lib/subCmds";
 import { fromBox, isAss } from "../../lib/subText";
@@ -92,6 +94,17 @@ export function lineRun(hk: Ln0) {
       // วางก่อนบรรทัดที่กำลังแก้ แล้วเลือกบรรทัดที่วาง (edit_line_paste ของ Aegisub)
       edit(`วาง ${lines.length} บรรทัด`, (d) => { const k = d.events.findIndex((e) => e.id === c.active); const events = d.events.slice(); events.splice(k < 0 ? events.length : k, 0, ...lines); return { ...d, events }; }, { sel: lines.map((l) => l.id), active: lines[0].id });
       setNote({ t: `วาง ${n0(lines.length)} บรรทัดแล้ว`, bad: false });
+    },
+    /** บรรทัดที่เลือกยาวเกินความยาวที่ตั้ง (ค่าตั้งต้น 42 ตัว) แบ่งเป็นสองบรรทัดตรงรอยคำไทยที่ใกล้กึ่งกลาง (BUGS ข้อ 241.6) · ใช้ตัวตัดคำตามหัวข้อซับไตเติลในหน้าตั้งค่า */
+    thaiWrap: async () => {
+      if (noSel) return;
+      const d0 = cur(), ids = d0.events.filter((e) => selSet.has(e.id));
+      try {
+        const out = await ocrApi.thaiWrap(ids.map((e) => e.text), getOcrJob().cfg.thaiSeg ?? "kham", getSubPrefs().maxLine, ass ? "\\N" : "\n");
+        const changed = new Map(ids.map((e, i) => [e.id, out[i]] as const).filter(([id, t]) => t !== ids.find((e) => e.id === id)?.text));
+        if (changed.size) edit("ตัดบรรทัดตรงรอยคำ", (d) => ({ ...d, events: d.events.map((e) => changed.has(e.id) ? { ...e, text: changed.get(e.id) ?? e.text } : e) }));
+        setNote({ t: changed.size ? `ตัดบรรทัดตรงรอยคำ ${n0(changed.size)} บรรทัด` : `ไม่มีบรรทัดที่ยาวเกิน ${getSubPrefs().maxLine} ตัวให้ตัด (บรรทัดที่มีแท็กหรือขึ้นบรรทัดแล้วข้าม)`, bad: false });
+      } catch (e) { setNote({ t: `ตัดบรรทัดไม่สำเร็จ ${String(e)}`, bad: true }); }
     },
     pasteOver: async () => {
       if (noLine) return;

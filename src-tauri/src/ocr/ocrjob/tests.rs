@@ -191,14 +191,14 @@ fn bundled_db_saves_to_user_dir() {
 }
 
 /// ซับไทย ตัวหลัก PaddleOCR th ตัวช่วย PaddleOCR th ขนาดอื่นไม่มี จึงใช้ตัวสอนเองฐานว่างเป็นตัวช่วย (อ่านได้ * ทุกตัว ต้องถูกชี้)
-/// ตัวแก้คำไทยไม่มีพจนานุกรม ไม่มีคำที่ไม่รู้จัก · ตำแหน่งแบบ ASS ของภาพที่มีป้ายบนจอกับบทพูดแยกทีละบรรทัด
+/// ตัวแก้คำไทยไม่มีพจนานุกรมและปิดตัวตัดคำ ไม่มีคำที่ไม่รู้จัก (เปิดตัวตัดคำแล้วชี้คำที่อ่านผิด ดู ocrfix thai_words_marked_by_segmenter BUGS ข้อ 242.4) · ตำแหน่งแบบ ASS ของภาพที่มีป้ายบนจอกับบทพูดแยกทีละบรรทัด
 #[test]
 fn paddle_thai_with_helper_and_fix() {
     let d = dirs("thai");
     let Some(items) = th_items(&d) else { return };
     let n = items.len();
     let mut s = Session::with_items(items);
-    let cfg = OcrCfg { paddle: PaddleOpts { lang: "th".into(), ..Default::default() }, helpers: vec!["own".into(), "paddle:small".into()], lang3: "tha".into(), dict: String::new(), ..Default::default() };
+    let cfg = OcrCfg { paddle: PaddleOpts { lang: "th".into(), ..Default::default() }, helpers: vec!["own".into(), "paddle:small".into()], lang3: "tha".into(), dict: String::new(), thai_seg: String::new(), ..Default::default() };
     let mut any_split = false;
     for i in 0..n {
         let ReadResult::Done(o) = read(&mut s, &d, &cfg, i).unwrap() else { panic!("PaddleOCR ไม่หยุดสอน") };

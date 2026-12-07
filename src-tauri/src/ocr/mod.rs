@@ -25,3 +25,4 @@ pub mod paddle_cache;
 pub mod paddle_dl;
 pub mod tesseract;
 pub mod thaiseg;
+pub mod userdict;

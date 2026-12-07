@@ -14,9 +14,9 @@
 [data-subedit] .se-dhist > .small { padding: 0 8px 2px; }
 [data-subedit] .se-grid { border: 1px solid var(--line); border-radius: 10px; overflow: auto; background: #fff; overscroll-behavior: contain; outline: none; }
 [data-subedit] .se-grid:focus-visible { box-shadow: 0 0 0 3px rgba(200,64,111,.18); }
-[data-subedit] .se-grid table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; }
+[data-subedit] .se-grid table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: calc(var(--se-fs, 16px) - 2.5px); }
 [data-subedit] .se-grid th { position: sticky; top: 0; z-index: 1; background: #f7f7f7; color: var(--txt2); font-size: 12px; font-weight: 600; padding: 0 8px; height: 28px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
-[data-subedit] .se-grid td { height: 30px; padding: 0 8px; border-bottom: 1px solid #f7e4ea; cursor: pointer; white-space: nowrap; overflow: hidden; }
+[data-subedit] .se-grid td { height: max(30px, calc(var(--se-fs, 16px) + 14px)); padding: 0 8px; border-bottom: 1px solid #f7e4ea; cursor: pointer; white-space: nowrap; overflow: hidden; }
 [data-subedit] .se-grid .num { text-align: right; font-variant-numeric: tabular-nums; }
 [data-subedit] .se-grid th.num { text-align: right; }
 [data-subedit] .se-grid .se-cut { text-overflow: ellipsis; }

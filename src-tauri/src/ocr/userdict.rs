@@ -1,0 +1,107 @@
+//! คำที่ผู้ใช้เพิ่มลงพจนานุกรมของตัวแก้คำ OCR ดู แก้ ลบได้จากหน้าตั้งค่า (BUGS ข้อ 242.2 ค่าตั้งซับไตเติลข้อ 9)
+//! ไฟล์อยู่โฟลเดอร์ของผู้ใช้ dict · <ภาษา>_user.xml เก็บ <word> · <ภาษา>_names_user.xml เก็บ <name> (รูปแบบเดียวกับ Subtitle Edit ocrfix_words.rs)
+//! แก้ได้เฉพาะไฟล์ชื่อลงท้าย _user.xml ในโฟลเดอร์นี้ · เขียนผ่านไฟล์ชั่วคราวแล้วแทนที่ แบบตัวแก้คำ
+
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use crate::ocr::ocrfix_words::{xml_escape, xml_tags};
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct UserDictFile {
+    /// ชื่อไฟล์ เช่น th_TH_user.xml
+    pub file: String,
+    /// words หรือ names
+    pub kind: String,
+    /// ภาษาจากชื่อไฟล์ เช่น th_TH th en_US
+    pub lang: String,
+    pub entries: Vec<String>,
+}
+
+fn tag_of(file: &str) -> &'static str { if file.ends_with("_names_user.xml") { "name" } else { "word" } }
+
+/// ชื่อไฟล์ที่แก้ได้ · ลงท้าย _user.xml ไม่มีตัวคั่นโฟลเดอร์
+pub fn valid_file(file: &str) -> bool {
+    file.ends_with("_user.xml") && file.len() > 9 && !file.contains(['/', '\\', ':']) && !file.contains("..")
+}
+
+/// อ่านทุกไฟล์ของผู้ใช้ในโฟลเดอร์ เรียงตามชื่อไฟล์ คำเรียงตามตัวอักษร
+pub fn list_in(dir: &Path) -> Vec<UserDictFile> {
+    let mut out: Vec<UserDictFile> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
+        let file = e.file_name().to_string_lossy().to_string();
+        if !valid_file(&file) { return None; }
+        let doc = std::fs::read_to_string(e.path()).ok()?.trim_start_matches('\u{feff}').to_string();
+        let tag = tag_of(&file);
+        let mut entries = xml_tags(&doc, tag);
+        entries.sort();
+        entries.dedup();
+        let lang = file.trim_end_matches("_user.xml").trim_end_matches("_names").to_string();
+        Some(UserDictFile { kind: if tag == "name" { "names".into() } else { "words".into() }, lang, file, entries })
+    }).collect();
+    out.sort_by(|a, b| a.file.cmp(&b.file));
+    out
+}
+
+/// คำและชื่อในไฟล์ภาษาไทยของผู้ใช้ (ชื่อไฟล์ขึ้นต้น th) ยาวก่อนสั้น ให้ตัดคำยาวออกจากข้อความก่อน
+pub fn thai_entries(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = list_in(dir).into_iter().filter(|f| f.lang.starts_with("th")).flat_map(|f| f.entries).collect();
+    out.sort_by_key(|w| std::cmp::Reverse(w.chars().count()));
+    out.dedup();
+    out
+}
+
+fn write(file: &Path, doc: &str) -> Result<(), String> {
+    if let Some(d) = file.parent() { std::fs::create_dir_all(d).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?; }
+    let part = PathBuf::from(format!("{}.partial", file.display()));
+    std::fs::write(&part, doc).map_err(|e| format!("เขียนไฟล์ {} ไม่ได้ {e}", file.display()))?;
+    crate::app::outfile::replace_often(&part, file)
+}
+
+/// ลบคำออกจากไฟล์ · คืนว่าเจอและลบไหม
+pub fn remove_in(dir: &Path, file: &str, entry: &str) -> Result<bool, String> {
+    if !valid_file(file) { return Err("ชื่อไฟล์พจนานุกรมไม่ถูกต้อง".into()); }
+    let p = dir.join(file);
+    let doc = std::fs::read_to_string(&p).map_err(|e| format!("อ่านไฟล์ไม่ได้ {e}"))?;
+    let tag = tag_of(file);
+    let one = format!("<{tag}>{}</{tag}>", xml_escape(entry));
+    if !doc.contains(&one) { return Ok(false); }
+    write(&p, &doc.replace(&one, ""))?;
+    Ok(true)
+}
+
+/// เพิ่มคำลงไฟล์ (สร้างไฟล์ใหม่ถ้ายังไม่มี) · มีอยู่แล้วไม่เพิ่มซ้ำ
+pub fn add_in(dir: &Path, file: &str, entry: &str) -> Result<(), String> {
+    if !valid_file(file) { return Err("ชื่อไฟล์พจนานุกรมไม่ถูกต้อง".into()); }
+    let entry = entry.trim();
+    if entry.is_empty() { return Err("คำว่างเพิ่มไม่ได้".into()); }
+    let p = dir.join(file);
+    let tag = tag_of(file);
+    let root = if tag == "name" { "names" } else { "words" };
+    let mut doc = std::fs::read_to_string(&p).unwrap_or_else(|_| if tag == "name" { "<names><blacklist></blacklist></names>".into() } else { "<words></words>".into() });
+    if xml_tags(&doc, tag).iter().any(|x| x == entry) { return Ok(()); }
+    let close = format!("</{root}>");
+    let Some(at) = doc.rfind(&close) else { return Err("ไฟล์พจนานุกรมผิดรูปแบบ".into()) };
+    doc.insert_str(at, &format!("<{tag}>{}</{tag}>", xml_escape(entry)));
+    write(&p, &doc)
+}
+
+fn dir_of(app: &tauri::AppHandle) -> Result<PathBuf, String> { Ok(crate::ocr::ocrjob::Dirs::of(app)?.user.join("dict")) }
+
+#[tauri::command]
+pub fn user_dict_list(app: tauri::AppHandle) -> Result<Vec<UserDictFile>, String> { Ok(list_in(&dir_of(&app)?)) }
+
+#[tauri::command]
+pub fn user_dict_remove(app: tauri::AppHandle, file: String, entry: String) -> Result<bool, String> { remove_in(&dir_of(&app)?, &file, &entry) }
+
+/// แก้คำ = ลบคำเดิมแล้วเพิ่มคำใหม่ · from ว่างคือเพิ่มอย่างเดียว
+#[tauri::command]
+pub fn user_dict_set(app: tauri::AppHandle, file: String, from: String, to: String) -> Result<(), String> {
+    let d = dir_of(&app)?;
+    if !from.is_empty() { remove_in(&d, &file, &from)?; }
+    add_in(&d, &file, &to)
+}
+
+#[cfg(test)]
+#[path = "userdict_tests.rs"]
+mod tests;

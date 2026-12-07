@@ -4,6 +4,7 @@
    กดเลือกแถวเดียว Ctrl เลือกเพิ่มหรือเอาออก Shift เลือกเป็นช่วง · ลูกศรบนล่าง Home End PageUp PageDown ย้ายบรรทัด Ctrl+A เลือกทั้งหมด
    แถวที่แก้แล้วยังไม่บันทึกมีแถบสีหน้าแถว · บรรทัดความคิดเห็นของ ASS จาง มีป้าย
    เวลาเริ่มซ้อนบรรทัดก่อน กับอ่านไม่ทัน (เกิน 20 ตัวต่อวินาที) ช่องนั้นเป็นสีเตือนแบบตัวดูซับเดิม */
+import { getSubPrefs } from "../../lib/subPrefs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SubDoc, SubEvent } from "../../lib/api";
 import { isEdited } from "../../lib/subEdit";
@@ -14,7 +15,8 @@ const ROW = 30;
 /** เผื่อแถวบนล่างนอกกรอบ ราวหนึ่งกรอบ (สกิล sidebar-slide เผื่ออย่างน้อย 400 จุด) */
 const PAD = 16;
 /** ตัวอักษรต่อวินาทีที่เกินแล้วอ่านไม่ทัน แบบตัวดูซับเดิม */
-export const CPS_MAX = 20;
+/** ตัวอักษรต่อวินาทีที่ขึ้นแดง ตามค่าตั้งซับไตเติล (BUGS ข้อ 242.2 เดิมตายตัว 20) */
+export const cpsMax = () => getSubPrefs().cpsMax;
 
 /** แท็กในตารางเป็นสีจาง แยกจากข้อความที่คนอ่าน (ฟอนต์ Sarabun วาดปีกกาคล้ายวงเล็บ อ่านปนกับข้อความ) · ↵ กับ ☀ ก็จางด้วย */
 function tagged(t: string, ass: boolean) {
@@ -126,7 +128,7 @@ export default function SubGrid(p: {
           {ev.slice(first, last).map((x, k) => {
             const i = first + k;
             const overlap = overlaps.has(x.id);
-            const c = cps(x), fast = !x.comment && c > CPS_MAX;
+            const c = cps(x), fast = !x.comment && c > cpsMax();
             const cls = [i === at ? "on" : sel.has(x.id) ? "sel" : "", x.comment ? "se-cmt" : "", isEdited(x) ? "se-edited" : ""].filter(Boolean).join(" ");
             return (
               <tr key={x.id} className={cls} data-i={i} data-id={x.id} onMouseDown={(e) => { if (e.button === 0) { box.current?.focus({ preventScroll: true }); pick(i, e); } }}>
@@ -135,7 +137,7 @@ export default function SubGrid(p: {
                 <td className={"num" + (overlap ? " bad" : "")} title={overlap ? "เวลาเริ่มซ้อนกับบรรทัดก่อน" : undefined}>{tStart(x)}</td>
                 <td className="num">{tEnd(x)}</td>
                 <td className="num">{tDur(x)}</td>
-                <td className={"num" + (fast ? " bad" : "")} title={fast ? `อ่านไม่ทัน เกิน ${CPS_MAX} ตัวอักษรต่อวินาที` : undefined}>{Math.round(c)}</td>
+                <td className={"num" + (fast ? " bad" : "")} title={fast ? `อ่านไม่ทัน เกิน ${cpsMax()} ตัวอักษรต่อวินาที` : undefined}>{Math.round(c)}</td>
                 {ass && <><td className="se-cut" title={x.style}>{x.style}</td><td className="se-cut" title={x.actor}>{x.actor}</td></>}
                 <td className="se-cut se-txt">{x.comment && <span className="se-cmtpill">ความคิดเห็น</span>}{tagged(gridText(x.text, p.doc, p.tags), ass)}</td>
               </tr>

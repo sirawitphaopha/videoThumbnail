@@ -1,5 +1,6 @@
 /* การ์ดโทนสี ชั้นวาง โปรแกรมเล่น เครื่องมือเบื้องหลัง และบันทึกการใช้งาน
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
+import LogViewer from "./LogViewer";
 import { logApi } from "../../lib/api";
 import { IcCoverL, IcCoverM, IcCoverS, IcTall, IcWide, IcFolder, IcRefresh, IbTick, IcClose, IcPlus } from "../../components/icons";
 import { J, Keep, Phr, Seg, Skel, Switch } from "../../components/ui";
@@ -87,14 +88,16 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
       <div className="setcard" data-setcard="log" hidden={sec !== "log"}>
         <h3 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span>บันทึกการใช้งาน</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => logApi.openDir().catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์บันทึกไม่ได้", detail: String(e) }))} data-actlog-open><IcFolder size={15} />เปิดโฟลเดอร์บันทึก</button></h3>
-        <div className="small" style={{ marginBottom: 6 }}><Phr>{"โปรแกรมจดงานที่เขียน ย้าย หรือลบไฟล์ไว้ในเครื่องนี้ ใช้ย้อนดูว่ากดอะไรไปก่อนเจอปัญหา  บันทึกไม่ถูกส่งออกไปที่ไหน และเก็บไว้ 12 เดือนล่าสุด"}</Phr></div>
+        <div className="small" style={{ marginBottom: 6 }}><Phr>{"โปรแกรมจดทุกอย่างที่ทำไว้ในเครื่องนี้ ทั้งงาน คำสั่ง การกด การเปลี่ยนหน้า และข้อผิดพลาด ใช้ย้อนดูว่ากดอะไรไปก่อนเจอปัญหา  บันทึกไม่ถูกส่งออกไปที่ไหน และเก็บไว้ 12 เดือนล่าสุด"}</Phr></div>
         {/* คำอธิบายเป็นตัวเล็กใต้หัวข้อแบบแถวอื่นในหน้าตั้งค่า ไม่ซ่อนใน ⓘ (BUGS ข้อ 95 พี่กันทัก 13 พ.ย. 2569 "ปกติ หน้าตั้งค่า พวกคำอธิบาย มันอยู่ใต้หัวข้อนี่นา") */}
-        <div className="setrow" data-actlog-count><div className="lbl">เดือนนี้จดไว้<span className="small" data-actlog-what><Phr>{`จดวันเวลา ชื่องาน และค่าที่ส่งไป ของงานที่เขียน ย้าย หรือลบไฟล์ เช่นใส่โปสเตอร์ รวมไฟล์ แปลงเสียง  รวมทั้งค่า${J}ตั้งที่เปลี่ยนและไฟล์ที่ลงถังขยะ  ส่วน${J}การ${J}เปิดดู การเล่นหนัง และการเลื่อนหน้าไม่จด  บันทึกแยกเดือนละไฟล์ เปิดด้วย Notepad ได้`}</Phr></span></div>
+        <div className="setrow" data-actlog-count><div className="lbl">วันนี้จดไว้<span className="small" data-actlog-what><Phr>{`จดวันเวลา ชนิด ชื่องาน และรายละเอียด  งานที่เขียน ย้าย หรือลบไฟล์จดค่าที่ส่งไปเต็ม คำสั่งอื่น การกดปุ่ม การเปลี่ยนหน้า คำสั่งที่พังพร้อมข้อความผิดพลาด และข้อผิดพลาดของหน้าจอก็จดด้วย  สิ่งที่พิมพ์ในช่องกรอกไม่จด  บันทึกแยกวันละไฟล์ เปิดด้วย Notepad ได้`}</Phr></span></div>
           {logInfo == null ? <Skel w={90} h={20} r={10} /> : logInfo === "bad" ? <span className="toolbad">อ่านบันทึกไม่ได้</span> : <span className="setver" style={{ whiteSpace: "nowrap", flex: "none" }} data-actlog-lines>{logInfo.monthLines.toLocaleString("en-US")} รายการ</span>}</div>
         {/* กดที่อยู่แล้วเปิดโฟลเดอร์ใน Explorer (BUGS ข้อ 96 พี่กันทัก 13 พ.ย. 2569 "กดไปไม่ได้อ่ะ" · เดิมเป็นตัวหนังสือธรรมดา ต้องไปกดปุ่มที่หัวการ์ด) */}
         <div className="setrow"><div className="lbl">ที่เก็บ{logInfo && logInfo !== "bad"
           ? <button type="button" className="pathlink" title="กดเพื่อเปิดโฟลเดอร์นี้" onClick={() => logApi.openDir().catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์บันทึกไม่ได้", detail: String(e) }))} data-actlog-dir>{logInfo.dir}</button>
           : <span className="small" data-actlog-dir>—</span>}</div></div>
+        {/* ดูบันทึกในโปรแกรม แบ่งตามวัน (BUGS ข้อ 241.7) */}
+        {sec === "log" && <LogViewer toast={toast} />}
       </div>
 
     </>

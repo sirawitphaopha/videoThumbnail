@@ -1,5 +1,6 @@
 /* บันทึก บันทึกเป็นชนิดอื่น ไปบรรทัด เพิ่ม ลบ และแปลงเป็น ASS
    แยกจาก SubEditor.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 5) เนื้อโค้ดยกมาทั้งก้อน */
+import { getSubPrefs } from "../../lib/subPrefs";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { pickSave, subDocApi, type SubDoc } from "../../lib/api";
 import { deleteEvents, edit, getSubEdit, markSaved, openDoc, setSaver, type SaveResult } from "../../lib/subEdit";
@@ -51,7 +52,10 @@ export function useSeSave(c: E3) {
     if (!d) return;
     setSave({ s: "saving" });
     try {
-      const conv = to === d.kind ? d : to === "srt" || to === "ass" ? (await subDocApi.convert(d, to, p.playRes ?? undefined)).doc : d;
+      const conv0 = to === d.kind ? d : to === "srt" || to === "ass" ? (await subDocApi.convert(d, to, p.playRes ?? undefined)).doc : d;
+      // รหัสอักษรตามค่าตั้งซับไตเติล (BUGS ข้อ 242.2) · ตามไฟล์เดิมไม่เปลี่ยน
+      const se = getSubPrefs().saveEnc;
+      const conv = se === "keep" ? conv0 : { ...conv0, enc: { ...conv0.enc, charset: "UTF-8" as const, bom: se === "utf8bom" } };
       const r = await subDocApi.save(conv, target, "new");
       setAsk(null);
       if (conv === d) markSaved(d, { source: r.source, enc: r.enc, exact: true }, { ...getSubEdit().meta!, name: nameOf(r.path), base: r.path.replace(/\.[^.\\/]+$/, "") });

@@ -68,5 +68,13 @@ export type FreeInfo = { free: number; drive: string };
 export const logApi = {
   info: () => call<LogInfo>("actlog_info"),
   openDir: () => call<string>("actlog_open_dir"),
+  /** ไฟล์บันทึกรายวัน ใหม่สุดก่อน (BUGS ข้อ 241.7) */
+  days: () => call<LogDay[]>("actlog_days"),
+  /** บรรทัดของวันนั้นแยกเป็นช่อง ใหม่สุดก่อน */
+  read: (name: string) => call<LogRow[]>("actlog_read", { name }),
+  /** เปิดไฟล์บันทึกของวันนั้นด้วยโปรแกรมที่ Windows ผูกไว้ */
+  openFile: (name: string) => call<void>("actlog_open_file", { name }),
 };
+export type LogDay = { name: string; lines: number; bytes: number };
+export type LogRow = { time: string; kind: string; what: string; detail: string };
 

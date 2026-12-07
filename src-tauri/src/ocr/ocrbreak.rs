@@ -477,8 +477,16 @@ pub fn auto_break_line_private(input: &str, max_len: usize, merge_shorter: usize
 }
 
 /// ตัดบรรทัดตามค่าตั้งต้นของ Subtitle Edit (43 ตัว รวมเมื่อสั้นกว่า 33 ตัว ไม่ตัดหลังจบประโยคก่อน)
+/// งานจริงใช้ auto_break_line_max ตามค่าตั้งซับไตเติล (BUGS ข้อ 242.2) ตัวนี้เหลือให้เทสเทียบกับค่าตั้งต้นของ Subtitle Edit
+#[cfg(test)]
 pub fn auto_break_line(text: &str, lang: &str) -> String {
     auto_break_line_private(&text.replace("\r\n", "\n"), MAX_LEN, MERGE_SHORTER, lang, false)
+}
+
+/// ตัดบรรทัดด้วยความยาวสูงสุดตามค่าตั้งซับไตเติล (BUGS ข้อ 242.2) · ค่าน้อยกว่า 20 ใช้ค่าตั้งต้นของ Subtitle Edit
+pub fn auto_break_line_max(text: &str, lang: &str, max: usize) -> String {
+    let max = if max < 20 { MAX_LEN } else { max };
+    auto_break_line_private(&text.replace("\r\n", "\n"), max, MERGE_SHORTER.min(max), lang, false)
 }
 
 /// ภาษาสองตัวจากชื่อพจนานุกรม (en_US → en) แบบ GetAutoBreakLanguage · ไม่มีพจนานุกรมคือว่าง

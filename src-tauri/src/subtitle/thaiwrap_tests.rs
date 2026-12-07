@@ -1,0 +1,61 @@
+//! เทสของ thaiwrap.rs (BUGS ข้อ 241.6)
+use super::*;
+
+const LONG: &str = "วันนี้ฉันจะไปเที่ยวทะเลกับครอบครัวตอนเช้าแล้วกลับบ้านตอนเย็น";
+
+#[test]
+fn long_thai_line_breaks_at_word_near_middle() {
+    for e in [ThaiEngine::Kham, ThaiEngine::Nlpo3] {
+        let out = wrap_one(LONG, Some(e), 20, "\\N");
+        let parts: Vec<&str> = out.split("\\N").collect();
+        assert_eq!(parts.len(), 2, "{e:?} {out}");
+        assert_eq!(parts.concat(), LONG, "{e:?} ตัดแล้วตัวอักษรต้องครบ");
+        let (a, b) = (parts[0].chars().count() as i64, parts[1].chars().count() as i64);
+        assert!((a - b).abs() <= 8, "{e:?} สองบรรทัดยาวไม่ห่างกันมาก {a} {b}");
+        // จุดตัดต้องเป็นรอยคำ ไม่ตัดกลางคำ เทียบกับรอยคำของตัวตัดคำเดียวกัน
+        assert!(crate::ocr::thaiseg::boundaries(e, LONG).contains(&parts[0].len()), "{e:?} ตัดกลางคำ {out}");
+    }
+}
+
+#[test]
+fn short_tagged_or_already_broken_lines_stay() {
+    let e = Some(ThaiEngine::Kham);
+    assert_eq!(wrap_one("สวัสดีครับ", e, 20, "\\N"), "สวัสดีครับ");
+    assert_eq!(wrap_one(&format!("{{\\i1}}{LONG}"), e, 20, "\\N"), format!("{{\\i1}}{LONG}"));
+    let two = format!("วันนี้ฉันจะไป\\N{LONG}");
+    assert_eq!(wrap_one(&two, e, 20, "\\N"), two);
+    // ไม่เลือกตัวตัดคำ ไม่มีเว้นวรรค ตัดไม่ได้ คืนเดิม
+    assert_eq!(wrap_one(LONG, None, 20, "\\N"), LONG);
+    // ไม่เลือกตัวตัดคำ แต่มีเว้นวรรค ตัดตรงเว้นวรรค
+    assert_eq!(wrap_one("This is a fairly long English subtitle line", None, 20, "\n"), "This is a fairly long\nEnglish subtitle line");
+}
+
+#[test]
+fn check_lists_unknown_thai_words_once() {
+    let u = check_with("{\\b1}ฉันกินขัาว\\Nฉันกินขัาว", "kham", &[]);
+    assert!(!u.is_empty(), "{u:?}");
+    assert_eq!(u.len(), u.iter().collect::<std::collections::HashSet<_>>().len(), "ไม่ซ้ำ {u:?}");
+    assert!(check_with("ฉันกินข้าว", "kham", &[]).is_empty());
+    assert!(check_with("ฉันกินขัาว", "", &[]).is_empty(), "ไม่เลือกตัวตัดคำ ไม่ตรวจ");
+}
+
+/// ป้ายคำไม่รู้จักต้องบอกทั้งคำ ไม่ใช่เศษ "ง" ตัวเดียว (BUGS ข้อ 242.6)
+#[test]
+fn unknown_fragment_shows_whole_word() {
+    for e in ["kham", "nlpo3"] {
+        let w = check_with("พรุงนี้ไปไหม", e, &[]);
+        assert!(w.iter().any(|x| x.contains("พรุง")), "{e} {w:?}");
+        assert!(w.iter().all(|x| x.chars().count() >= 3), "{e} ไม่มีเศษสั้น {w:?}");
+        assert!(check_with("พรุ่งนี้ไปไหม", e, &[]).is_empty(), "{e} สะกดถูกต้องไม่มีป้าย");
+    }
+}
+
+/// เศษที่มีการันต์ ("ลร์") นับแค่ตัวที่ไม่ลอย ต้องรวมกับชิ้นข้าง ๆ · คำที่ผู้ใช้เพิ่มไว้ไม่ขึ้นป้าย (BUGS ข้อ 242.6)
+#[test]
+fn karan_fragment_merges_and_user_words_are_known() {
+    for e in ["kham", "nlpo3"] {
+        let w = check_with("ทดสอบแคลร์", e, &[]);
+        assert!(w.iter().all(|x| super::thaiseg::has_thai(x) && x.contains("ลร์") && x.chars().count() > 3), "{e} {w:?}");
+        assert!(check_with("ทดสอบแคลร์", e, &["แคลร์".to_string()]).is_empty(), "{e} คำของผู้ใช้ต้องรู้จัก");
+    }
+}

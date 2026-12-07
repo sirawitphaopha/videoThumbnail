@@ -8,6 +8,11 @@ use super::*;
 
 /// เก็บฉบับบันทึกอัตโนมัติกี่ฉบับต่อไฟล์ (แผนหน้าแก้ซับ แคลร์ตั้ง)
 pub(crate) const KEEP_AUTOSAVES: usize = 10;
+/// จำนวนฉบับต่อไฟล์ที่ผู้ใช้ตั้งในหน้าตั้งค่าหัวข้อซับไตเติล (BUGS ข้อ 242.2) · หน้าจอส่งมากับคำสั่งบันทึกอัตโนมัติทุกครั้ง
+static KEEP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(KEEP_AUTOSAVES);
+/// ตั้งจำนวนฉบับที่เก็บต่อไฟล์ 2 ถึง 50
+pub fn set_keep(n: usize) { KEEP.store(n.clamp(2, 50), std::sync::atomic::Ordering::Relaxed); }
+fn keep_n() -> usize { KEEP.load(std::sync::atomic::Ordering::Relaxed) }
 /// เพดานรวมทั้งโฟลเดอร์ (BUGS ข้อ 162.10 แคลร์เสนอ พี่กันเคาะ)
 pub(crate) const MAX_AUTOSAVES: usize = 200;
 pub(crate) const MAX_AUTOSAVE_BYTES: u64 = 100 * 1024 * 1024;
@@ -110,8 +115,9 @@ fn prune(dir: &Path, item: &AutoItem, max_n: usize, max_bytes: u64) {
     let rest: Vec<AutoItem> = list_autosaves(dir).into_iter().filter(|a| a.path != item.path).collect();
     // ① ฉบับของไฟล์เดียวกันเกิน 10 ฉบับรวมฉบับใหม่ ตัดเก่าสุดออก
     let same: Vec<&AutoItem> = rest.iter().filter(|a| a.quota_key() == item.quota_key()).collect();
-    if same.len() >= KEEP_AUTOSAVES {
-        for old in &same[KEEP_AUTOSAVES - 1..] { remove(old); }
+    let keep = keep_n();
+    if same.len() >= keep {
+        for old in &same[keep - 1..] { remove(old); }
     }
     // ③ เพดานรวมทั้งโฟลเดอร์ นับฉบับใหม่ก่อน แล้วเก็บจากใหม่ไปเก่าจนเต็มเพดาน ที่เหลือลบ
     let mut count = 1;

@@ -109,7 +109,7 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
     }
     // ตัดบรรทัดเองก่อนตัวแก้คำ เมื่อเกินสองบรรทัดและไม่ใช่ภาพที่มีก้อนบนกับก้อนล่างแยกกัน · AutoBreakIfNeeded ของ OcrViewModel
     let broke = if cfg.auto_break && crate::ocr::ocrbreak::number_of_lines(&raw) > crate::ocr::ocrbreak::MAX_LINES && !crate::ocr::ocrsrc::has_separated_blocks(&raw_img, &item.img) {
-        Some(crate::ocr::ocrbreak::auto_break_line(&raw, &crate::ocr::ocrbreak::lang_of_text(&raw, &crate::ocr::ocrbreak::lang_of_dict(&cfg.dict))))
+        Some(crate::ocr::ocrbreak::auto_break_line_max(&raw, &crate::ocr::ocrbreak::lang_of_text(&raw, &crate::ocr::ocrbreak::lang_of_dict(&cfg.dict)), cfg.break_max))
     } else { None };
     let src = broke.as_deref().unwrap_or(&raw);
     // ตัวแก้คำ · แก้ภาพที่ตัวจับคู่ภาพพลาด (# / |) เฉพาะตัวอ่านแบบเทียบภาพ แบบ Subtitle Edit
@@ -125,7 +125,7 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
             // ตัวเอียงที่เว้นวรรคหาย ลองใส่เว้นวรรคเพิ่ม ใช้เมื่อคำที่ไม่รู้จักน้อยกว่า · ตาม Subtitle Edit
             if let Some(alt) = lr.as_ref().and_then(|r| if cfg.engine == "binary" { crate::ocr::binocr::italic_retry(r) } else if cfg.engine == "nocr" { crate::ocr::nocr_text::italic_retry(r) } else { None }) {
                 if !lf.unknown().is_empty() {
-                    let alt = if broke.is_some() { crate::ocr::ocrbreak::auto_break_line(&alt, &crate::ocr::ocrbreak::lang_of_dict(&cfg.dict)) } else { alt };
+                    let alt = if broke.is_some() { crate::ocr::ocrbreak::auto_break_line_max(&alt, &crate::ocr::ocrbreak::lang_of_dict(&cfg.dict), cfg.break_max) } else { alt };
                     let lf2 = fx.fix(i, &alt, &ctx, cfg.guess);
                     if lf2.unknown().len() < lf.unknown().len() { lf = lf2; }
                 }

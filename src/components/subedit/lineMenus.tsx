@@ -38,6 +38,8 @@ export function lineMenus(hk: Ln2) {
       { label: "แยกตรงเคอร์เซอร์ ที่เฟรมที่แสดง", why: noLine ?? noVid, run: () => run.split("video"), data: "splitvid" },
       [{ label: "รวม ต่อข้อความ", why: joinWhy, run: () => run.join(false), data: "joincat" },
         { label: "รวม เก็บข้อความบรรทัดแรก", why: joinWhy, run: () => run.join(true), data: "joinfirst" }],
+      // บรรทัดยาวแบ่งสองบรรทัดตรงรอยคำไทย (BUGS ข้อ 241.6)
+      { label: "ตัดบรรทัดยาวตรงรอยคำ", why: noSel, run: () => void run.thaiWrap(), data: "thaiwrap" },
     ],
     [
       [{ label: "ย้ายขึ้น", key: keyLabel("sub.move-up"), why: noSel, run: () => run.move(-1), data: "moveup" },

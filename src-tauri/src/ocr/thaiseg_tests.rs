@@ -3,12 +3,15 @@ use super::*;
 
 #[test]
 fn both_engines_split_thai_into_known_words() {
+    // รายการคำมี กินข้าว ทั้งสองตัวจึงได้ ฉัน กินข้าว (วัด 7 ธ.ค. 2569) · ตรวจว่าต่อกลับได้ข้อความเดิมและทุกชิ้นอยู่ในรายการคำ
     for e in [ThaiEngine::Kham, ThaiEngine::Nlpo3] {
         let s = segment(e, "ฉันกินข้าว");
-        let words: Vec<&str> = s.iter().map(|(p, _)| p.as_str()).collect();
-        assert_eq!(words, ["ฉัน", "กิน", "ข้าว"], "{e:?}");
+        assert_eq!(s.iter().map(|(p, _)| p.as_str()).collect::<String>(), "ฉันกินข้าว", "{e:?}");
+        assert!(s.len() >= 2, "{e:?} {s:?}");
         assert!(s.iter().all(|(_, k)| *k), "{e:?} {s:?}");
     }
+    let n: Vec<String> = segment(ThaiEngine::Nlpo3, "ฉันไปโรงเรียน").into_iter().map(|(p, _)| p).collect();
+    assert!(n.len() >= 2 && n.concat() == "ฉันไปโรงเรียน", "{n:?}");
 }
 
 #[test]

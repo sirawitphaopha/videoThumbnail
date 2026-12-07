@@ -22,6 +22,8 @@ export type OcrCfg = {
   fix: boolean; lang3: string; dict: string; guess: boolean; confMin: number; autoBreak: boolean;
   /** ตัวตัดคำไทยของตัวแก้คำ kham nlpo3 · ว่างคือไม่ตรวจคำไทย (BUGS ข้อ 236.11) */
   thaiSeg: string;
+  /** ความยาวบรรทัดสูงสุดของตัวตัดบรรทัดเอง (BUGS ข้อ 242.2) */
+  breakMax: number;
 };
 /** เหตุที่บรรทัดน่าสงสัย (suspect.rs Reason) */
 export type OcrReason =
@@ -78,7 +80,19 @@ export type OcrDbList = { nocr: string[]; binary: string[]; own: string[] };
 export type OcrTessLang = { code: string; name: string; have: "" | "bundled" | "downloaded" };
 /** โมเดลภาษาของ PaddleOCR ที่โหลดเพิ่มได้ (BUGS ข้อ 152) · mb ขนาดที่ต้องโหลด · have มีในเครื่องแล้ว */
 export type OcrPaddleLang = { code: string; name: string; mb: number; have: boolean };
+/** ไฟล์คำของผู้ใช้หนึ่งไฟล์ (BUGS ข้อ 242.2) */
+export type UserDictFile = { file: string; kind: "words" | "names"; lang: string; entries: string[] };
+
 export const ocrApi = {
+  /** คำที่ผู้ใช้เพิ่มลงพจนานุกรมของตัวแก้คำ ทุกไฟล์ (BUGS ข้อ 242.2) */
+  userDictList: () => call<UserDictFile[]>("user_dict_list"),
+  userDictRemove: (file: string, entry: string) => call<boolean>("user_dict_remove", { file, entry }),
+  /** แก้คำ from เป็น to · from ว่างคือเพิ่ม */
+  userDictSet: (file: string, from: string, to: string) => call<void>("user_dict_set", { file, from, to }),
+  /** ตัดบรรทัดยาวตรงรอยคำไทย คืนข้อความใหม่เรียงตามที่ส่ง (BUGS ข้อ 241.6) · engine kham nlpo3 หรือว่าง */
+  thaiWrap: (texts: string[], engine: string, max: number, sep: string) => call<string[]>("thai_wrap", { texts, engine, max, sep }),
+  /** คำไทยที่ไม่อยู่ในรายการคำ ไม่ซ้ำ (BUGS ข้อ 241.6) */
+  thaiCheck: (text: string, engine: string) => call<string[]>("thai_check", { text, engine }),
   paddleLangs: () => call<OcrPaddleLang[]>("ocr_paddle_langs"),
   /** โหลดโมเดลภาษา · ความคืบหน้าทางเหตุการณ์ ocr-paddle-progress { code percent } */
   paddleDownload: (code: string) => call<void>("ocr_paddle_download", { code }),

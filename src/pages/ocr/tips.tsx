@@ -52,7 +52,7 @@ export const FlagChips = ({ rs }: { rs: OcrReason[] }) => <>{kinds(rs).map((k) =
 
 /* ---------- ภาษา ---------- */
 export const PADDLE_LANGS: { value: string; label: string; fix: [string, string] }[] = [
-  { value: "", label: "อังกฤษ ญี่ปุ่น จีน", fix: ["eng", "en_US"] }, { value: "th", label: "ไทย", fix: ["tha", ""] }, { value: "ko", label: "เกาหลี", fix: ["kor", ""] },
+  { value: "", label: "อังกฤษ ญี่ปุ่น จีน", fix: ["eng", "en_US"] }, { value: "th", label: "ไทย", fix: ["tha", "th_TH"] }, { value: "ko", label: "เกาหลี", fix: ["kor", ""] },
   { value: "latin", label: "ภาษาอักษรละตินอื่น", fix: ["", ""] }, { value: "ru", label: "รัสเซีย", fix: ["rus", ""] }, { value: "uk", label: "ยูเครน", fix: ["ukr", ""] },
   { value: "ar", label: "อาหรับ", fix: ["ara", ""] }, { value: "hi", label: "ฮินดี", fix: ["hin", ""] }, { value: "el", label: "กรีก", fix: ["ell", ""] },
   { value: "ta", label: "ทมิฬ", fix: ["tam", ""] }, { value: "te", label: "เตลูกู", fix: ["tel", ""] },
@@ -60,8 +60,9 @@ export const PADDLE_LANGS: { value: string; label: string; fix: [string, string]
 /** ภาษาของตัวแก้คำกับพจนานุกรมตามตัวอ่านและภาษาที่เลือก · พจนานุกรมที่แนบมามีอังกฤษ ไทยยังไม่ตรวจคำ (㉘) */
 export function fixLangOf(c: OcrCfg): [string, string] {
   if (c.engine === "paddle") return PADDLE_LANGS.find((l) => l.value === c.paddle.lang)?.fix ?? ["eng", "en_US"];
-  if (c.engine === "tesseract") { const l = c.tess.lang.split("+")[0]; return [l, l === "eng" ? "en_US" : ""]; }
-  if (c.engine === "own") return ["tha", ""];
+  // ภาษาไทยใช้พจนานุกรม th_TH ที่แนบมา (BUGS ข้อ 242.4 เดิมเป็นค่าว่าง)
+  if (c.engine === "tesseract") { const l = c.tess.lang.split("+")[0]; return [l, l === "eng" ? "en_US" : l === "tha" ? "th_TH" : ""]; }
+  if (c.engine === "own") return ["tha", "th_TH"];
   return ["eng", "en_US"];
 }
 export function setCfg(patch: Partial<OcrCfg>) {

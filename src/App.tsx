@@ -1,6 +1,7 @@
 /* กรอบหน้าต่างโปรแกรมชั้นหนัง (ต้นแบบ docs/mockups/poster-shelf.html · สเปกข้อ 1 กรอบหน้าต่าง และข้อ 3 เมนูซ้าย)
    แถบชื่อทำเอง · เมนูซ้ายกาง 200 ย่อ 64 จำค่าไว้ · 5 หน้า (กราฟเสียงเพิ่ม 7 พ.ย. 2569) · แถบแจ้งผล · หน้าต่างถามตอนปิดขณะมีงาน · แถบเลื่อนลอย
    ยังไม่ได้เลือกโฟลเดอร์ = ชั้นว่าง ไม่มีเมนู (สเปกข้อ 10) */
+import { logPage } from "./lib/uilog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import TitleBar from "./components/TitleBar";
 import Sidebar, { type Page } from "./components/Sidebar";
@@ -90,6 +91,8 @@ function Frame() {
   // ซ่อนด้วย display none แทนการถอดหน้าออก · ตอนเปิดใช้ display contents กรอบหน้าเหมือนเดิมทุกจุด
   const [visited, setVisited] = useState<Set<Page>>(() => new Set<Page>(["shelf"]));
   useEffect(() => { setVisited((v) => (v.has(page) ? v : new Set(v).add(page))); }, [page]);
+  // เปลี่ยนหน้าจดลงบันทึกการใช้งาน (BUGS ข้อ 241.7)
+  useEffect(() => { logPage(page); }, [page]);
   const slot = (id: Page, node: React.ReactNode) => (visited.has(id) || page === id) ? (
     <PageActiveCtx.Provider key={id} value={page === id}>
       <div style={{ display: page === id ? "contents" : "none" }} data-pageslot={id}>{node}</div>

@@ -15,7 +15,7 @@ const update = process.argv.includes("--update");
 
 const ps = `. '${path.join(ROOT, "dev.ps1")}' | Out-Null; Set-Location '${path.join(ROOT, "src-tauri")}'; cargo clippy --all-targets --message-format=json`;
 // รันผ่านตัวคุมงานหนัก แรมว่างไม่พอไม่เริ่ม แรมหรือดิสก์ผิดปกติหยุดเอง (BUGS ข้อ 203.7 203.9)
-const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "heavy-guard.mjs"), "--", "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps], { encoding: "utf8", windowsHide: true, maxBuffer: 512 * 1024 * 1024 });
+const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "heavy-guard.mjs"), ...(process.env.GUARD_ARGS ? process.env.GUARD_ARGS.split(" ").filter(Boolean) : []), "--", "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps], { encoding: "utf8", windowsHide: true, maxBuffer: 512 * 1024 * 1024 });
 if (r.error) { console.error(`❌ เรียก cargo clippy ไม่ได้ ${r.error.message}`); process.exit(2); }
 const guardMsg = (r.stderr ?? "").split(/\r?\n/).filter((l) => /^(🛑|ℹ️|  )/.test(l)).join("\n");
 if ([73, 74, 75].includes(r.status)) { console.error(guardMsg); process.exit(r.status); }
