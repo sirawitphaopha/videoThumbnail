@@ -17,7 +17,10 @@ const measure = () => p.evaluate(() => {
   const tg = r(s.querySelector(".navtoggle")), ver = r(s.querySelector("[data-version]")), foot = r(s.querySelector(".foot")), lb = r(l);
   const badge = r(s.querySelector(".nav .count"));
   return { sideB: Math.round(sb.bottom), tgB: tg && Math.round(tg.bottom), verB: ver && Math.round(ver.bottom), verVis: ver ? getComputedStyle(s.querySelector("[data-version]")).visibility : null,
-    listB: lb && Math.round(lb.bottom), next: Math.round((foot ?? tg).top), sh: l?.scrollHeight, ch: l?.clientHeight, badgeT: badge && Math.round(badge.top), listT: lb && Math.round(lb.top) };
+    listB: lb && Math.round(lb.bottom), next: Math.round((foot ?? tg).top), sh: l?.scrollHeight, ch: l?.clientHeight, badgeT: badge && Math.round(badge.top), listT: lb && Math.round(lb.top),
+    // ขอบขวาของป้ายกับรายการ (BUGS ข้อ 249) · กึ่งกลางข้อความเลขรุ่นเทียบกึ่งกลางแถบ (BUGS ข้อ 250)
+    badgeR: badge && Math.round(badge.right), listR: lb && Math.round(lb.right),
+    verMid: (() => { const v = s.querySelector("[data-version]"); if (!v) return null; const g = document.createRange(); g.selectNodeContents(v); const t = g.getBoundingClientRect(); return Math.round((t.left + t.right) / 2 - (sb.left + sb.right) / 2); })() };
 });
 for (const [w, h] of [[1024, 640], [1280, 800], [1280, 1000]]) {
   await p.setViewportSize({ width: w, height: h });
@@ -35,7 +38,8 @@ for (const [w, h] of [[1024, 640], [1280, 800], [1280, 1000]]) {
       check(`${tag} รายการเตี้ยกว่าเมนู เลื่อนในตัวได้ถึงเมนูสุดท้าย`, last, JSON.stringify({ sh: m.sh, ch: m.ch }));
     }
     if (h >= 800) check(`${tag} ไม่ต้องเลื่อนรายการเมนู`, m.sh <= m.ch, JSON.stringify({ sh: m.sh, ch: m.ch }));
-    if (mini && m.badgeT != null) check(`${tag} จุดตัวเลขมุมขวาบนไม่โดนขอบรายการตัด`, m.badgeT >= m.listT, JSON.stringify({ badgeT: m.badgeT, listT: m.listT }));
+    if (mini && m.badgeT != null) check(`${tag} จุดตัวเลขมุมขวาบนไม่โดนขอบรายการตัดทั้งขอบบนและขอบขวา (BUGS ข้อ 249)`, m.badgeT >= m.listT && m.badgeR <= m.listR, JSON.stringify({ badgeT: m.badgeT, listT: m.listT, badgeR: m.badgeR, listR: m.listR }));
+    if (mini) check(`${tag} เลขรุ่นอยู่กึ่งกลางแถบเมนู (BUGS ข้อ 250)`, m.verMid != null && Math.abs(m.verMid) <= 1, JSON.stringify({ verMid: m.verMid }));
   }
   if (await p.evaluate(() => !!document.querySelector(".side.mini-nav"))) { await p.click(".navtoggle"); await p.waitForTimeout(500); }
 }

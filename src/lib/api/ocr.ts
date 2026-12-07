@@ -1,6 +1,6 @@
 /* คำสั่งของระบบ OCR ซับรูป (ocrApi) กับชนิดข้อมูล
    แยกจาก src/lib/api.ts ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 6.1) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน · ไฟล์อื่น import ผ่าน src/lib/api (index.ts ส่งต่อทุกชื่อ) */
-import type { SubDoc, SubImg } from "./subs";
+import { forgetSubImages, type SubDoc, type SubImg } from "./subs";
 import { call } from "./core";
 
 /* ---------- OCR ซับรูป (แผน OCR ขั้น 1 กับขั้น 10 · ocrsrc.rs ocrjob.rs suspect.rs) ---------- */
@@ -133,7 +133,7 @@ export const ocrApi = {
   /** ย่อฐาน nOCR สำรองไฟล์เดิมก่อน · ความคืบหน้าส่งทาง ocr-optimize-progress */
   dbOptimize: (name: string, maxWrong: number) => call<OcrOptimizeDone>("ocr_db_optimize", { name, maxWrong }),
   /** วาดภาพ VobSub ทั้งไฟล์ใหม่ด้วยสีสี่ช่อง (null ใช้จานสีของไฟล์) · ข้อความที่อ่านไว้ไม่หาย */
-  vobsubRecolor: (path: string, ff: number, colors: [number, number, number, number][] | null) => call<SubImg[]>("ocr_vobsub_recolor", { path, ff, colors }),
+  vobsubRecolor: (path: string, ff: number, colors: [number, number, number, number][] | null) => call<SubImg[]>("ocr_vobsub_recolor", { path, ff, colors }).finally(() => forgetSubImages(path, ff)),
   /** ลบภาพลำดับที่ระบุออกจากงาน OCR */
   removeItems: (idx: number[]) => call<void>("ocr_remove_items", { idx }),
   exportFormats: () => call<OcrExpFormat[]>("ocr_export_formats"),

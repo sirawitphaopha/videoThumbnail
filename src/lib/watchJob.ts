@@ -9,6 +9,7 @@ import { Framerate } from "./vidFrames";
 import type { Range } from "../pages/framegrab/grabCalc";
 import { dropTrick } from "../pages/watch/peekCache";
 import { getGrab } from "./grabJob";
+import { getWatchPrefs, resumeAt, saveResume } from "./watchPrefs";
 
 export type WatchSt = {
   movie: string | null;
@@ -65,16 +66,43 @@ export const firstMs = (t: VidTable, sec: number) => sec * 1000 + t.start * 1000
 /* ---------------------------------------------------------------- เปิดหนัง */
 
 /** เปิดหนังในหน้าดูหนัง · startMs เวลาเริ่ม (ดูหนังตรงเฟรมจากหน้าเฟรม) · เรื่องเดิมที่เปิดอยู่แค่ย้ายเวลา */
-export function watchOpen(movie: string, id: string | null = null, startMs = 0) {
+/** เปิดแล้วเล่นเลย ใช้ครั้งเดียวตอน mpv เปิดไฟล์ (BUGS ข้อ 270 พี่กันสั่ง "เราเปิดเล่นในชั้นหนัง มันควรเช่นเลย ไม่ใช่ต้องกดเล่นเอง") */
+let autoPlay = false;
+export function takeAutoPlay() { const a = autoPlay; autoPlay = false; return a; }
+
+/** play เปิดแล้วเล่นเลย (กดดูหนังจากชั้นวาง) · ไม่ส่งคือเปิดแล้วหยุดไว้แบบเดิม (หน้าเฟรม คลังภาพ ดูตรงเฟรม) */
+export function watchOpen(movie: string, id: string | null = null, startMs = 0, play = false, fromStart = false) {
   remember(movie);
-  if (st.movie === movie && st.load !== "err") { setWatch({ id: id ?? st.id, startMs, posMs: startMs, seekReq: st.seekReq + 1 }); return; }
+  autoPlay = play;
+  if (st.movie === movie && st.load !== "err") {
+    setWatch({ id: id ?? st.id, startMs, posMs: startMs, seekReq: st.seekReq + 1 });
+    // เรื่องเดิมเปิดอยู่แล้ว เล่นต่อเลย
+    // ออกจากหน้าดูหนังแล้ว mpv ปิดไฟล์ กลับมาเปิดใหม่ จึงคงคำสั่งเล่นเลยไว้ให้รอบเปิดใหม่ใช้ (BUGS ข้อ 271.1)
+    if (play) void vidApi.watchPause(false).catch(() => {});
+    return;
+  }
+  // ค่าตั้งการเล่นวิดีโอ จำตำแหน่งเรื่องเดิม เปิดเรื่องใหม่ต่อจากที่ดูค้าง (ไม่ได้สั่งดูตรงเฟรม) ความดังตั้งต้น (BUGS ข้อ 256.1)
+  keepResume();
+  // ดูตั้งแต่ต้นจากเมนูชั้นวาง ไม่ใช้ตำแหน่งที่จำไว้ (BUGS ข้อ 279)
+  if (!startMs && !fromStart) startMs = resumeAt(movie);
+  const vp = getWatchPrefs().volume;
+  if (vp >= 0) setWatch({ volume: vp });
   // เปลี่ยนเรื่อง ลบภาพตัวอย่างของเรื่องเดิม หน้าเฟรมยังเปิดเรื่องนั้นอยู่ไม่ลบ (BUGS ข้อ 175.72)
   dropTrick(st.movie, getGrab().movie === st.movie);
   setWatch({ movie, id, table: null, load: "idle", err: "", readTo: 0, dur: 0, tracks: [], playing: false, posMs: startMs, startMs, range: null, still: null, drop: 0, mpvErr: "" });
   void loadTable();
 }
 
+/** จำตำแหน่งที่ดูถึงของเรื่องที่เปิดอยู่ (BUGS ข้อ 256.1) */
+function keepResume() {
+  if (!st.movie || !st.table) return;
+  saveResume(st.movie, st.posMs, st.table.times[st.table.times.length - 1] ?? 0);
+}
+// เล่นอยู่จำทุก 5 วินาที โปรแกรมปิดกลางเรื่องก็ยังดูต่อได้
+if (inApp) setInterval(() => { if (st.playing) keepResume(); }, 5_000);
+
 export function watchClose() {
+  keepResume();
   // ปิดหนังแล้วลบภาพตัวอย่างที่ถอดไว้ หน้าเฟรมยังเปิดเรื่องเดียวกันอยู่ไม่ลบ (BUGS ข้อ 175.72 "ถ้าปิดหนังก็ลบเเคชไปเลย เปลือง")
   dropTrick(st.movie, getGrab().movie === st.movie);
   setWatch({ movie: null, id: null, table: null, load: "idle", err: "", tracks: [], playing: false, posMs: 0, startMs: 0, range: null, still: null, drop: 0, mpvErr: "" });

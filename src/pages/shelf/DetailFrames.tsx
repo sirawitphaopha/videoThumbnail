@@ -13,6 +13,7 @@ import { watchOpen } from "../../lib/watchJob";
 import type { Page } from "../../components/Sidebar";
 import { posterStartOf, type PosterStart } from "../poster/PosterPage";
 import { api, grabApi, playerApi, type Movie, type PlayerInfo, type SavedOut } from "../../lib/api";
+import { watchItem } from "./watchItems";
 import { useToast } from "../../components/Toasts";
 import { requestGrab } from "../../lib/grabJob";
 import LikesTab, { likeItems, type LikeItem } from "../framegrab/LikesTab";
@@ -20,7 +21,7 @@ import ImageViewer from "../../components/ImageViewer";
 import { thumbUrl } from "../../lib/api";
 import { clock } from "../framegrab/grabCalc";
 
-export function PlayButtons({ m, onWatch, onGrab, onPlay }: { m: Movie; onWatch: () => void; onGrab: () => void; onPlay: () => void }) {
+export function PlayButtons({ m, onWatch, onGrab, onPlay }: { m: Movie; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onPlay: () => void }) {
   const toast = useToast();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
@@ -32,7 +33,7 @@ export function PlayButtons({ m, onWatch, onGrab, onPlay }: { m: Movie; onWatch:
     if (!players) playerApi.list().then((l) => setPlayers(l.players), () => setPlayers([]));
   };
   const items: CtxItem[][] = [[
-    { id: "watch", label: "ดูในชั้นหนัง", icon: <IcWatch size={15} />, run: () => { setMenu(null); onWatch(); } },
+    watchItem(m.path, null, (fs) => { setMenu(null); onWatch(fs); }),
     { id: "play", label: "โปรแกรมที่ตั้งไว้ในหน้าตั้งค่า", icon: <IbPlay size={15} />, run: () => { setMenu(null); onPlay(); } },
   ], (players ?? []).filter((x) => x.exists).map((x) => ({ id: `with:${x.name}`, label: x.name, icon: <IbPlay size={15} />,
     run: () => { setMenu(null); api.playMovieWith(m.path, x.path).catch((e) => toast({ kind: "bad", title: `เปิดด้วย ${x.name} ไม่ได้`, detail: String(e) })); } }))];

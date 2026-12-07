@@ -1,0 +1,49 @@
+/* กล่องข้อความตอนชี้ที่วาดในหน้าโปรแกรม แทนกล่อง title ของ Windows (BUGS ข้อ 257.5 257.6 พี่กันสั่ง "เปลี่ยนเลย")
+   กล่อง title ของ Windows ขึ้นแล้วหน้าโปรแกรมหยุดวาดภาพใหม่ ชื่อบนการ์ดที่กำลังวิ่งค้างที่ต้นชื่อ (เห็นในวิดีโอของพี่กัน)
+   ใช้: ใส่ data-htitle="ข้อความ" แทน title · ขึ้นหลังชี้ 600 ms ใกล้เมาส์ วัดขอบจอก่อนวาง (สกิล popup-fit) ไม่รับเมาส์ ของข้างใต้ยังนับว่าถูกชี้
+   ซ่อนเมื่อเมาส์ออก กดเมาส์ เลื่อนหน้า หรือกดแป้น */
+const DELAY = 600;
+let tip: HTMLDivElement | null = null;
+let cur: HTMLElement | null = null;
+let timer = 0;
+let mx = 0, my = 0;
+
+function hide() {
+  window.clearTimeout(timer);
+  cur = null;
+  if (tip) tip.hidden = true;
+}
+
+function place() {
+  if (!tip) return;
+  const gap = 8, r = tip.getBoundingClientRect();
+  // ใต้ขวาของเมาส์ ล้นขวาย้ายไปซ้าย ล้นล่างย้ายขึ้นเหนือเมาส์ ไม่ทับขอบจอ
+  let x = mx + 12, y = my + 20;
+  if (x + r.width > innerWidth - gap) x = Math.max(gap, mx - 12 - r.width);
+  if (y + r.height > innerHeight - gap) y = Math.max(gap, my - 12 - r.height);
+  tip.style.left = `${Math.round(x)}px`;
+  tip.style.top = `${Math.round(y)}px`;
+}
+
+function show(el: HTMLElement) {
+  const text = el.dataset.htitle;
+  if (!text) return;
+  if (!tip) { tip = document.createElement("div"); tip.className = "htip"; tip.setAttribute("role", "tooltip"); tip.dataset.htip = ""; document.body.appendChild(tip); }
+  tip.textContent = text;
+  tip.hidden = false;
+  place();
+}
+
+export function installHoverTitle() {
+  document.addEventListener("mouseover", (e) => {
+    const el = (e.target as Element | null)?.closest?.<HTMLElement>("[data-htitle]") ?? null;
+    if (el === cur) return;
+    hide();
+    if (!el) return;
+    cur = el;
+    timer = window.setTimeout(() => { if (cur === el && el.isConnected) show(el); }, DELAY);
+  }, true);
+  document.addEventListener("mousemove", (e) => { mx = e.clientX; my = e.clientY; }, true);
+  document.addEventListener("mouseleave", hide);
+  for (const ev of ["mousedown", "wheel", "keydown", "scroll", "blur"]) window.addEventListener(ev, hide, true);
+}

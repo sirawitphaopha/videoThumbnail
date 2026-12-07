@@ -1,13 +1,28 @@
 /* แทร็กเสียงกับซับของหน้าดูหนัง ใช้ร่วมระหว่างแถบปุ่มล่างกับเมนูคลิกขวา (BUGS ข้อ 175.83) */
 import { setWatch, getWatch } from "../../lib/watchJob";
-import { vidApi } from "../../lib/api";
+import { pickFile, vidApi } from "../../lib/api";
 
 const lang = (l: string) => (l && l !== "und" ? l.toUpperCase() : "");
 /** ชื่อแทร็กที่ขึ้นในรายการ · ชื่อในไฟล์ ภาษา หรือแทร็กที่ n · ไฟล์ซับที่จับคู่ไว้บอกด้วย */
-export const trackName = (t: { title: string; lang: string; codec: string; external: boolean }, i: number) =>
-  [t.title || lang(t.lang) || `แทร็ก ${i + 1}`, t.external ? "ไฟล์ที่จับคู่" : ""].filter(Boolean).join(" ");
+export const trackName = (t: { title: string; lang: string; codec: string; external: boolean; ext?: string }, i: number) => {
+  const name = t.title || lang(t.lang) || `แทร็ก ${i + 1}`;
+  // ไฟล์ข้างนอกบอกนามสกุล เช่น 5.1ch .mka · ชื่อที่ลงท้ายนามสกุลอยู่แล้ว (JPSC.ass) ไม่เติมซ้ำ (BUGS ข้อ 274 พี่กันสั่ง "เขียนนามสกุลด้วย mka นี่นา")
+  return t.external && t.ext && !name.toLowerCase().endsWith(`.${t.ext}`) ? `${name} .${t.ext}` : name;
+};
+/** ไฟล์เสียงหรือซับที่อยู่นอกไฟล์หนัง ป้าย จับคู่ ซ้ายสุดของแถว (BUGS ข้อ 272 พี่กันสั่ง "เอาคำว่า จับคู่ พอ เเละอยู่ซ้ายสุด เเละใส่เป้นการ์ดเล็กๆ เหมือนคำว่า PNG") */
+export const pairLead = (t: { external: boolean }) => (t.external ? "จับคู่" : undefined);
 
 /** เลือกแทร็กเสียงหรือซับ · id 0 ของซับคือปิดซับ */
+/** เปิดไฟล์ซับจากเครื่อง ใส่หนังที่เล่นอยู่ แล้วเลือกซับนั้น (BUGS ข้อ 269 พี่กันถาม "ทำไมไม่มีเมนูเปิดซับ") · คืนข้อความผิดพลาด ไม่มีคือสำเร็จหรือกดยกเลิก */
+export async function openSubFile(): Promise<string | null> {
+  const p = await pickFile("subtitle");
+  if (!p) return null;
+  try { setWatch({ tracks: await vidApi.watchSubAdd(p) }); return null; } catch (e) { return String(e); }
+}
+
+/** ขอรายการแทร็กใหม่ ซับกับเสียงข้างไฟล์หนังโหลดตามมาหลังเปิดไฟล์ไม่กี่วินาที (BUGS ข้อ 269.3 พี่กันบอก "ใน mpc มันจับคู่ได้สองไฟล์นี่") */
+export function refreshTracks() { void vidApi.watchTracks().then((t) => { if (t.length) setWatch({ tracks: t }); }, () => {}); }
+
 export function pickTrack(kind: "audio" | "sub", id: string) {
   setWatch({ tracks: getWatch().tracks.map((x) => (x.kind === kind ? { ...x, selected: String(x.id) === id } : x)) });
   void vidApi.watchTrack(kind, Number(id)).catch(() => {});

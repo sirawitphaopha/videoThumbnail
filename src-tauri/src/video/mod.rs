@@ -6,3 +6,4 @@ pub mod vidframes;
 pub mod vidplay;
 pub mod mpvplay;
 pub mod mpvwatch;
+pub mod mpvtools;

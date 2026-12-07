@@ -2208,7 +2208,7 @@ dependencies = [
 
 [[package]]
 name = "movie-shelf"
-version = "0.11.8"
+version = "0.11.9"
 dependencies = [
  "crc32fast",
  "dunce",

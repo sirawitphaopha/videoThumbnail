@@ -166,6 +166,8 @@ pub(crate) fn load(app: &AppHandle) -> Result<Mpv, String> {
     for (k, v) in [
         ("config", "no"), ("terminal", "no"), ("idle", "yes"), ("keep-open", "yes"), ("osc", "no"), ("osd-level", "0"),
         ("input-default-bindings", "no"), ("input-vo-keyboard", "no"), ("input-cursor", "no"), ("input-cursor-passthrough", "yes"), ("cursor-autohide", "no"),
+        // ไม่ให้ mpv เขียนความคืบหน้าลงปุ่มบนแถบงานของ Windows ลองปิดเป็นค่าแรกของการหาต้นเหตุแถบงานดำ เมาส์หายตอนเล่น (BUGS ข้อ 271.5 175.84 พี่กันสั่ง "ลองเลย")
+        ("taskbar-progress", "no"),
         // ห้ามตั้ง d3d11-flip=no หน้าต่างของโปรแกรมไม่มีพื้นให้วาดแบบส่งผ่านหน้าต่างแม่ mpv วาดภาพแต่ไม่ขึ้นจอ กรอบหนังว่างทั้งกรอบ
         // (BUGS ข้อ 175.99 พี่กัน "ไม่มีภาพโว้ย" หลังแคลร์ใส่ค่านี้แก้ข้อ 175.84 จอหรี่ตอนจับภาพหน้าจอ ข้อ 175.84 ยังต้องหาทางอื่น)
         ("hwdec", "auto-safe"), ("sub-auto", "no"), ("audio-file-auto", "no"), ("cover-art-auto", "no"), ("save-position-on-quit", "no"),
@@ -176,16 +178,41 @@ pub(crate) fn load(app: &AppHandle) -> Result<Mpv, String> {
     opt("wid", &wnd.to_string());
     // รุ่นทดสอบเขียนบันทึกการทำงานของ mpv ไว้ไล่ตอนเกิดเหตุ (BUGS ข้อ 175.84 จอรอบโปรแกรมดำ เมาส์หาย กดอะไรไม่ได้)
     #[cfg(debug_assertions)]
-    { let log = std::env::temp_dir().join("movie-shelf-mpv.log"); opt("log-file", &log.to_string_lossy()); opt("msg-level", "all=v"); }
+    {
+        let log = super::mpvtools::run_log_path();
+        opt("log-file", &log.to_string_lossy()); opt("msg-level", "all=v");
+    }
     let r = unsafe { init(h) };
     if r < 0 { return Err(format!("เริ่ม mpv ไม่ได้ {}", mpv_reason(r))); }
     Ok(Mpv { h, set_prop, cmd, get, free, wnd })
 }
 
 /// วางหน้าต่างภาพ (จุดจริงของจอ เทียบมุมซ้ายบนของหน้าต่างโปรแกรม) · เรียกจากเธรดไหนก็ได้ ไม่รอเธรดหลัก
+/// กรอบล่าสุดที่สั่งวางหน้าต่างภาพ mpv กับเวลา · ตัวเฝ้าหน้าดูหนังจดลงบันทึก (BUGS ข้อ 271.2)
+/// x y กว้าง สูง แสดงไหม เวลาที่สั่ง
+pub(crate) type Placed = (i32, i32, i32, i32, bool, std::time::Instant);
+pub(crate) static LAST_PLACE: std::sync::Mutex<Option<Placed>> = std::sync::Mutex::new(None);
+
+/// มีช่องเจาะจากเมนูหรือกล่องอยู่ (mpv_holes) · ไม่มีเจาะรูเล็กที่มุมแทน
+static HOLES_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// ขนาดที่ตั้งรูมุมไว้ล่าสุด (กว้าง << 32 | สูง) · ตั้งใหม่เฉพาะตอนขนาดเปลี่ยน place ถูกเรียกทุกเฟรมตอนตามกรอบ · 0 = ต้องตั้งใหม่
+static CORNER_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 pub(crate) fn place(wnd: isize, x: i32, y: i32, w: i32, h: i32, show: bool) {
+    if let Ok(mut l) = LAST_PLACE.lock() { *l = Some((x, y, w, h, show, std::time::Instant::now())); }
+    let key = ((w.max(1) as u64) << 32) | h.max(1) as u64;
+    let corner = show && !HOLES_ON.load(std::sync::atomic::Ordering::SeqCst) && CORNER_AT.swap(key, std::sync::atomic::Ordering::SeqCst) != key;
     unsafe {
         SetWindowPos(wnd as HWND, HWND_TOP, x, y, w.max(1), h.max(1), SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | if show { SWP_SHOWWINDOW } else { SWP_HIDEWINDOW });
+        // รูเล็ก 1 จุดที่มุมซ้ายบน หน้าต่างภาพไม่เป็นสี่เหลี่ยมเต็ม Windows จึงไม่ยกไปวาดบนชั้นพิเศษของการ์ดจอ
+        // ลองหาต้นเหตุแถบงานดำ เมาส์หายตอนเล่น อาการหายตอนเปิดเมนูที่เจาะหรือซ่อนหน้าต่างภาพ (BUGS ข้อ 271.6 175.84)
+        if corner {
+            let rgn = CreateRectRgn(0, 0, w.max(1), h.max(1));
+            let dot = CreateRectRgn(0, 0, 1, 1);
+            CombineRgn(rgn, rgn, dot, RGN_DIFF);
+            DeleteObject(dot as _);
+            SetWindowRgn(wnd as HWND, rgn, 1);
+        }
         EnumChildWindows(wnd as HWND, Some(disable_one), 0);
     }
 }
@@ -234,6 +261,8 @@ pub async fn mpv_play(
         };
         m.set("pause", "yes")?;
         m.set("volume", &format!("{:.1}", volume.clamp(0.0, 200.0)))?;
+        // ค่าตั้งการเล่นวิดีโอของหน้าดูหนังไม่ติดมาหน้าแก้ซับ (ขนาดซับ ตัดขอบ ภาษา) mpv ตัวเดียวกัน (BUGS ข้อ 256.1)
+        for (k, v) in super::mpvwatch::default_props() { let _ = m.set(k, &v); }
         m.view(zoom, pan_x, pan_y);
         let t0 = t0.max(0.0);
         // รอไฟล์เปิดเสร็จ (รายการแทร็กมาแล้ว) ไม่เกิน 10 วินาที
@@ -292,6 +321,7 @@ pub(crate) fn open_new(m: &Mpv, movie: &str) -> bool {
 /// เวลาที่เล่นถึง (วินาทีของไฟล์ นับจาก start_time) จบเรื่องหรือยัง หยุดอยู่ไหม · รันนอกเธรดหลัก หน้าจอถามถี่ได้
 #[tauri::command(async)]
 pub fn mpv_state() -> MpvState {
+    super::mpvwatch::poll_seen();
     let Some(m) = cur() else { return MpvState { t: None, eof: false, paused: true, drop: 0 } };
     let n = |k: &str| m.get(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
     MpvState { t: m.get("time-pos").and_then(|v| v.parse().ok()), eof: m.get("eof-reached").as_deref() == Some("yes"), paused: m.get("pause").as_deref() != Some("no"),
@@ -312,10 +342,19 @@ pub fn mpv_holes(holes: Vec<[i32; 5]>) {
     let Some(m) = cur() else { return };
     unsafe {
         let hwnd = m.wnd as HWND;
-        if holes.is_empty() { SetWindowRgn(hwnd, std::ptr::null_mut(), 1); return; }
+        HOLES_ON.store(!holes.is_empty(), std::sync::atomic::Ordering::SeqCst);
+        CORNER_AT.store(0, std::sync::atomic::Ordering::SeqCst);
         let mut rc: RECT = std::mem::zeroed();
         GetClientRect(hwnd, &mut rc);
         let rgn = CreateRectRgn(0, 0, rc.right.max(1), rc.bottom.max(1));
+        // ไม่มีช่องเจาะ เหลือรูเล็ก 1 จุดที่มุมซ้ายบนแทนการคืนเป็นสี่เหลี่ยมเต็ม (BUGS ข้อ 271.6)
+        if holes.is_empty() {
+            let dot = CreateRectRgn(0, 0, 1, 1);
+            CombineRgn(rgn, rgn, dot, RGN_DIFF);
+            DeleteObject(dot as _);
+            SetWindowRgn(hwnd, rgn, 1);
+            return;
+        }
         for h in &holes {
             let hr = if h[4] > 0 { CreateRoundRectRgn(h[0], h[1], h[0] + h[2] + 1, h[1] + h[3] + 1, h[4] * 2, h[4] * 2) } else { CreateRectRgn(h[0], h[1], h[0] + h[2], h[1] + h[3]) };
             CombineRgn(rgn, rgn, hr, RGN_DIFF);
@@ -344,6 +383,7 @@ pub fn mpv_volume(volume: f64) {
 /// หยุดเล่น ซ่อนกรอบภาพ คืนเวลาที่เล่นถึง · unload ปิดไฟล์ด้วย (เปลี่ยนหนังหรือออกจากหน้า) ไม่งั้นไฟล์ยังเปิดค้างไว้ กดเล่นต่อได้ทันที
 #[tauri::command]
 pub fn mpv_stop(unload: bool) -> Option<f64> {
+    super::mpvwatch::watch_off();
     let m = cur()?;
     let _ = m.set("pause", "yes");
     let t = m.get("time-pos").and_then(|v| v.parse().ok());
@@ -353,12 +393,6 @@ pub fn mpv_stop(unload: bool) -> Option<f64> {
         if let Ok(mut id) = SUB_ID.lock() { *id = None; }
     }
     t
-}
-
-/// มี libmpv-2.dll ให้ใช้ไหม (หน้าตั้งค่าบอก และหน้าแก้ซับเลือกตัวเล่น)
-#[tauri::command]
-pub fn mpv_available(app: AppHandle) -> bool {
-    tools_dir(&app).map(|d| d.join("libmpv-2.dll").exists()).unwrap_or(false)
 }
 
 /// รุ่นทดสอบเท่านั้น ให้ตัวตรวจอ่านค่าของ mpv ตรง ๆ (แทร็กเสียงที่เลือก ซับ ซูม หน้าต่างแสดงอยู่ไหม)
@@ -399,17 +433,6 @@ pub fn mpv_dev_props(names: Vec<String>) -> Vec<Option<String>> {
 #[cfg(not(debug_assertions))]
 #[tauri::command]
 pub fn mpv_dev_props(names: Vec<String>) -> Vec<Option<String>> { names.iter().map(|_| None).collect() }
-
-/// รุ่นทดสอบเท่านั้น ให้ตัวตรวจถ่ายภาพที่ mpv วาดอยู่ (ภาพกับซับ) ลงไฟล์ในโฟลเดอร์ทดสอบ · ภาพหน้าจอผ่าน CDP มองไม่เห็นหน้าต่างของ mpv
-#[cfg(debug_assertions)]
-#[tauri::command(async)]
-pub fn mpv_dev_shot(path: String) -> Result<(), String> {
-    let m = cur().ok_or("ยังไม่ได้เปิด mpv")?;
-    m.command(&["screenshot-to-file", &path, "subtitles"])
-}
-#[cfg(not(debug_assertions))]
-#[tauri::command]
-pub fn mpv_dev_shot(_path: String) -> Result<(), String> { Err("ใช้ได้เฉพาะรุ่นทดสอบ".into()) }
 
 #[cfg(test)]
 #[path = "mpvplay_tests.rs"]

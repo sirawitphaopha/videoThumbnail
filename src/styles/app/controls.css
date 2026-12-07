@@ -128,3 +128,8 @@
 .clear-text:hover:not(:disabled) { background: var(--win2); }
 .clear-text:disabled { color: var(--txt3); cursor: not-allowed; }
 .clear-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* หัวข้อเฟรมในหน้าตั้งค่า แถบคุณภาพยาว 320 เท่าแถบของหัวข้อกราฟเสียง (.imgslide) ไม่ยืดเต็มที่ว่าง (BUGS ข้อ 254)
+   เว้นที่ทางขวาเท่าปุ่ม ⓘ กับระยะห่าง ช่องตัวเลขตรงแนวเดียวกับปุ่มของแถวที่มี ⓘ (BUGS ข้อ 255) */
+[data-setcard="frames"] [data-frames-row="quality"] .qrange { flex: none; min-width: 0; width: 390px; margin-right: 32px; }
+/* หัวข้อเฟรม ปุ่มเดี่ยวทุกปุ่มกว้างเท่าปุ่มเลือกโฟลเดอร์ ปุ่มที่ตั้งต้นกับลืมคำตอบขอบซ้ายตรงปุ่มเลือกโฟลเดอร์ของแถวที่เก็บ (BUGS ข้อ 255.1) */
+[data-setcard="frames"] :is([data-frames-pick], [data-frames-cache-pick], [data-frames-cache-reset], [data-frames-hdr-clear]) { width: 126px; box-sizing: border-box; justify-content: center; }

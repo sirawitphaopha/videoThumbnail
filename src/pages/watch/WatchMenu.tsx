@@ -4,17 +4,17 @@
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import { saveMenuItems, type SaveFormat } from "../../components/saveMenu";
 // คัดลอก หัวใจ ตัวกลาง ชื่อเดียวกันทุกหน้า (BUGS ข้อ 203.53)
-import { copyItem, likeItem } from "../../components/menuItems";
-import { IbPencil, IbPlay, IcExpand, IcFrames, IcInfo, IcMix } from "../../components/icons";
+import { copyItem, coverItem, likeItem } from "../../components/menuItems";
+import { IbPencil, IbPlay, IcClose, IcExpand, IcFile, IcFrames, IcInfo, IcMix } from "../../components/icons";
 import type { FrameImg, PlayerInfo } from "../../lib/api";
 import { likeWhy } from "../framegrab/grabActions";
 
 import type { WatchTrack } from "../../lib/api";
-import { pickTrack, trackDetail, trackName } from "./tracks";
+import { pairLead, pickTrack, trackDetail, trackName } from "./tracks";
 import { clock } from "../framegrab/grabCalc";
 import { setSpeed, SPEEDS, speedLabel } from "./speed";
 
-export type WatchAct = "markIn" | "markOut" | "grab" | "grabScene" | "save" | "copy" | "like" | "rename" | "exitFull" | "infoPage" | "infoPop" | "av" | "subPage";
+export type WatchAct = "markIn" | "markOut" | "grab" | "grabScene" | "save" | "copy" | "like" | "rename" | "exitFull" | "infoPage" | "infoPop" | "av" | "subPage" | "cover" | "subFile" | "openOther" | "closeMovie";
 
 export default function WatchMenu(p: { x: number; y: number; title: string; id: string | null; onShelf: boolean; liked: boolean; ready: boolean; players: PlayerInfo[] | null; full: boolean; tracks: WatchTrack[]; bounds?: { left: number; top: number; right: number; bottom: number } | null;
   /** บทของหนัง เวลาเริ่มนับจากเฟรมแรก (มิลลิวินาที) กับเวลาที่ภาพอยู่ ความเร็วที่เล่นอยู่ (BUGS ข้อ 177.8) */
@@ -27,6 +27,7 @@ export default function WatchMenu(p: { x: number; y: number; title: string; id: 
   const run = (a: WatchAct) => () => { p.onClose(); p.onAct(a); };
   const it = (id: WatchAct, label: string, icon?: React.ReactNode, why?: string | null): CtxItem => ({ id, label, icon, why, run: run(id) });
   const wait = p.ready ? null : "กำลังเปิดหนัง รอสักครู่";
+  const stopFirst = (what: string) => (p.playing ? `หนังกำลังเล่นอยู่ หยุดหนังก่อนจึงจะ${what}ได้` : null);
   const others = (p.players ?? []).filter((x) => x.exists);
   const auds = p.tracks.filter((x) => x.kind === "audio"), subs = p.tracks.filter((x) => x.kind === "sub");
   // บทที่กำลังดู บทสุดท้ายที่เริ่มไม่เกินเวลาที่ภาพอยู่
@@ -37,16 +38,20 @@ export default function WatchMenu(p: { x: number; y: number; title: string; id: 
     // ไอคอนวงเล็บเปิดกับวงเล็บปิดตรงขีดเฟรม บอกจุดเริ่มกับจุดจบของช่วง (BUGS ข้อ 175.92 "ไหน icon")
     [it("markIn", "ตั้งจุดเริ่มตรงนี้", <IcMarkIn />), it("markOut", "ตั้งจุดจบตรงนี้", <IcMarkOut />)],
     [it("grab", "แตกเฟรมช่วงนี้", <IcFrames size={15} />), it("grabScene", "แตกเฟรมทั้งฉากนี้", <IcFrames size={15} />)],
-    [...saveMenuItems({ fi: p.saveFi, label: "บันทึกเฟรมนี้", why: wait ?? (p.playing ? "หนังกำลังเล่นอยู่ หยุดหนังก่อนจึงจะบันทึกเฟรมได้" : null), onSave: (f, q) => { p.onClose(); p.onSaveAs(f, q); } }), copyItem({ why: wait, run: run("copy") }),
-      likeItem({ liked: p.liked, why: likeWhy(p.id), run: run("like") })],
+    [...saveMenuItems({ fi: p.saveFi, label: "บันทึกเฟรมนี้", why: wait ?? (p.playing ? "หนังกำลังเล่นอยู่ หยุดหนังก่อนจึงจะบันทึกเฟรมได้" : null), onSave: (f, q) => { p.onClose(); p.onSaveAs(f, q); } }), copyItem({ why: wait ?? stopFirst("คัดลอกภาพ"), run: run("copy") }),
+      // ส่งไปเป็นปก หัวใจ คัดลอก กดได้เฉพาะตอนหยุดเล่น แบบบันทึกเฟรม (BUGS ข้อ 267 267.1 พี่กันสั่ง "เพิ่มส่งไปปกที เเต่จะส่งได้ต้องกดหยุดก่อน" · "กดหัวใจกับคัดลอกภาพต้องกดหยุดก่อนถึงทำได้")
+      coverItem({ why: wait ?? stopFirst("ส่งไปเป็นปก"), run: run("cover") }),
+      likeItem({ liked: p.liked, why: likeWhy(p.id) ?? stopFirst("กดหัวใจ"), run: run("like") })],
     // ไปบทกับความเร็วการเล่น (BUGS ข้อ 177.8 พี่กันเลือก "เอา") · หนังไม่มีบท ข้อไปบทกดไม่ได้พร้อมเหตุผล
     [{ id: "chapter", label: "ไปบท", icon: <IcChapter />, why: p.chapters.length ? null : "หนังเรื่องนี้ไม่มีบท",
       sub: p.chapters.map((c, i) => ({ id: `chapter:${i}`, label: `${c.title || `บทที่ ${i + 1}`}  ${clock(c.ms, false)}`, on: i === curCh, run: () => { p.onClose(); p.onChapter(c.ms); } })) },
       { id: "speed", label: "ความเร็ว", icon: <IcSpeed />, sub: SPEEDS.map((v) => ({ id: `speed:${v}`, label: speedLabel(v), on: v === p.speed, run: () => { p.onClose(); setSpeed(v); } })) }],
     // เลือกแทร็กเสียงกับซับจากเมนูได้เลย ไม่ต้องลงไปที่แถบล่าง กางรายการออกด้านขวา เครื่องหมายถูกตรงแทร็กที่เลือกอยู่ (BUGS ข้อ 175.83 "เลือกเสียง เลือกซับตรงนี้ได้ด้วยสิ")
-    [...(auds.length ? [{ id: "audio", label: "เสียง", icon: <IcSpeaker />, sub: auds.map((x, i) => ({ id: `audio:${x.id}`, label: `${trackName(x, i)}  ${trackDetail(x)}`, on: x.selected || (!auds.some((a) => a.selected) && i === 0), run: () => { p.onClose(); pickTrack("audio", String(x.id)); } })) }] : []),
-      ...(subs.length ? [{ id: "sub", label: "ซับ", icon: <IcSubBox />, sub: [{ id: "sub:0", label: "ปิดซับ", on: !subs.some((x) => x.selected), run: () => { p.onClose(); pickTrack("sub", "0"); } },
-        ...subs.map((x, i) => ({ id: `sub:${x.id}`, label: `${trackName(x, i)}  ${trackDetail(x)}`, on: x.selected, run: () => { p.onClose(); pickTrack("sub", String(x.id)); } }))] }] : [])],
+    [...(auds.length ? [{ id: "audio", label: "เสียง", icon: <IcSpeaker />, sub: [{ id: "audio:0", label: "ปิดเสียง", on: !auds.some((x) => x.selected), run: () => { p.onClose(); pickTrack("audio", "0"); } }, ...auds.map((x, i) => ({ id: `audio:${x.id}`, label: `${trackName(x, i)}  ${trackDetail(x)}`, lead: pairLead(x), on: x.selected, run: () => { p.onClose(); pickTrack("audio", String(x.id)); } }))] }] : []),
+      // ข้อซับมีเสมอ ไม่มีซับในไฟล์ก็เปิดไฟล์ซับจากเครื่องได้ (BUGS ข้อ 269 พี่กันถาม "ทำไมไม่มีเมนูเปิดซับ")
+      { id: "sub", label: "ซับ", icon: <IcSubBox />, sub: [{ id: "sub:0", label: "ปิดซับ", on: !subs.some((x) => x.selected), run: () => { p.onClose(); pickTrack("sub", "0"); } },
+        ...subs.map((x, i) => ({ id: `sub:${x.id}`, label: `${trackName(x, i)}  ${trackDetail(x)}`, lead: pairLead(x), on: x.selected, run: () => { p.onClose(); pickTrack("sub", String(x.id)); } })),
+        { id: "subFile", label: "เปิดไฟล์ซับ", icon: <IcSubBox />, why: wait, run: run("subFile") }] }],
     // เปิดหนังเรื่องนี้ในหน้าอื่นของโปรแกรม รายละเอียดไฟล์เลือกได้ว่าไปหน้านั้นหรือเปิดเป็นหน้าต่างซ้อนบนหน้านี้ (BUGS ข้อ 177.8 "อยากให้เลือกได้ว่าจะไปหน้านั้นเลยไหม หรือจะขึ้น popup")
     [{ id: "goto", label: "เปิดในหน้าอื่น", icon: <IcGoto />, sub: [
       it("infoPage", "ไปหน้า MediaInfo", <IcInfo size={15} />), it("infoPop", "ดู MediaInfo บนหน้านี้", <IcInfo size={15} />),
@@ -56,6 +61,8 @@ export default function WatchMenu(p: { x: number; y: number; title: string; id: 
       { id: "outside:default", label: "โปรแกรมที่ตั้งไว้", icon: <IbPlay size={15} />, run: () => { p.onClose(); p.onPlayer(null); } },
       ...others.map((pl) => ({ id: `outside:${pl.name}`, label: pl.name, icon: pl.icon ? <img className="plicon" src={pl.icon} alt="" width={15} height={15} /> : <IbPlay size={15} />, run: () => { p.onClose(); p.onPlayer(pl); } })),
     ] }, it("rename", "เปลี่ยนชื่อหนัง", <IbPencil size={15} />, p.onShelf ? null : "ไฟล์นี้ไม่อยู่บนชั้นวาง จึงเปลี่ยนชื่อในโปรแกรมไม่ได้")],
+    // ปุ่มบนแถบชื่อ เปิดไฟล์อื่น ปิดหนัง อยู่ท้ายเมนูด้วย (BUGS ข้อ 276 พี่กันสั่ง "เปิดไฟล์อื่น กับปิดหนังเอาใส่คลิกขวาด้วย")
+    [it("openOther", "เปิดไฟล์อื่น", <IcFile size={15} />), it("closeMovie", "ปิดหนัง", <IcClose size={15} />)],
   ];
   return <CtxMenu menu="watch" title={p.title} x={p.x} y={p.y} groups={groups} onClose={p.onClose} attrs={{ "data-watchmenu": "1" }} bounds={p.bounds} center />;
 }

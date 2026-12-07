@@ -8,13 +8,30 @@ import { flushPad } from "./PadView";
 import { Ask, KIND_EXT, nameOf } from "./editorParts";
 import type { E3 } from "./seCtx";
 
+/** ซับใหม่ที่ยังไม่เคยบันทึกที่อื่น · ชื่อ ซับภาพใหม่ คือซับภาพ (subtitle/subdoc/newdoc.rs) */
+export function isNewSub(path: string | undefined | null): "text" | "image" | null {
+  if (!path || !/[\\/]new-subs[\\/]/i.test(path)) return null;
+  return /[\\/]ซับภาพใหม่[^\\/]*$/.test(path) ? "image" : "text";
+}
+
 export function useSeSave(c: E3) {
-  const { base, key, p, sameKind, save, setAsk, setRemux, setSave, st } = c;
+  const { base, key, p, sameKind, save, setAsk, setRemux, setSave, setPgs, st } = c;
   const doSave = async (force = false, inexactOk = false): Promise<SaveResult> => {
     await flushPad();
     const d = getSubEdit().doc;
     if (!d || save.s === "saving") return false;
     if (!sameKind(d)) { if (d.source?.inMovie) setRemux(true); else openSaveAs(d.kind); return "choose"; }
+    // ซับใหม่จากปุ่มเปิดหน้าแก้ซับ (ไฟล์ในโฟลเดอร์ new-subs ของโปรแกรม) บันทึกครั้งแรกถามที่เก็บ ซับภาพเปิดหน้าต่างส่งออก PGS (BUGS ข้อ 251)
+    const np = isNewSub(d.source?.path);
+    if (np === "image") { setPgs(true); return "choose"; }
+    if (np === "text") {
+      // เปิดกล่องเลือกที่เก็บของ Windows ทันที ไม่เสนอโฟลเดอร์ภายในของโปรแกรมเป็นที่เก็บ · ตัวตรวจตั้ง __subSaveAs ไม่ให้กล่องเด้ง
+      const ext = KIND_EXT[d.kind], w = window as unknown as { __subSaveAs?: string };
+      const r = import.meta.env.DEV && w.__subSaveAs ? w.__subSaveAs : await pickSave(nameOf(d.source?.path ?? ""), ext, `ซับ ${ext.toUpperCase()}`);
+      if (!r) return "choose";
+      await saveNew(d.kind, /\.[^.\\/]+$/.test(nameOf(r)) ? r : `${r}.${ext}`);
+      return isNewSub(getSubEdit().doc?.source?.path) ? "choose" : true;
+    }
     if (!d.exact && !inexactOk) { setAsk({ k: "inexact" }); return "choose"; }
     setSave({ s: "saving" });
     try {

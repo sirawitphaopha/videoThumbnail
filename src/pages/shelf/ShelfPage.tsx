@@ -42,7 +42,7 @@ let starMemo: StarFilter = "all";
 const driveLater = new Set<string>();
 
 /** sel เก็บที่ตัวโปรแกรม (App) ไม่ใช่ในหน้านี้ · ไปหน้าข้อมูลไฟล์หรือใส่โปสเตอร์แล้วกลับมา ต้องยังเลือกเรื่องเดิมอยู่ */
-export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, onGraph, onBitrate, onAv, onWatch, onGrab, sel, setSel }: { onWatch: (path: string, id: string) => void; onGrab: (path: string, id: string) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: (id: string) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; sel: string | null; setSel: (id: string | null) => void }) {
+export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, onGraph, onBitrate, onAv, onWatch, onGrab, sel, setSel }: { onWatch: (path: string, id: string, fromStart?: boolean) => void; onGrab: (path: string, id: string) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: (id: string) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; sel: string | null; setSel: (id: string | null) => void }) {
   const { settings, update } = useSettings();
   const { movies, folders, scanning, progress, scan } = useLibrary();
   const toast = useToast();
@@ -63,7 +63,7 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
     if (String(e).includes("หาโปรแกรมเล่นหนัง")) onPage("settings");
   });
   const reveal = (m: Movie) => api.revealMovie(m.path).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
-  const mm = useMovieMenu({ movies, scanning, selId: sel, setSel, onPage, onPoster, onInfo, onCheck, onGraph, onBitrate, onAv, play, reveal, onWatch: (m) => onWatch(m.path, m.id), onGrab: (m) => onGrab(m.path, m.id) });
+  const mm = useMovieMenu({ movies, scanning, selId: sel, setSel, onPage, onPoster, onInfo, onCheck, onGraph, onBitrate, onAv, play, reveal, onWatch: (m, fs) => onWatch(m.path, m.id, fs), onGrab: (m) => onGrab(m.path, m.id) });
   useEffect(() => { wrapRef.current?.scrollTo({ top: 0 }); }, [view]);
   // เรื่องที่กดอยู่ระดับเดิมตอนแผงขวาเปิดปิดแล้วชั้นวางเรียงใหม่ (BUGS ข้อ 178.24 · useKeepSel.ts)
   useKeepSel(wrapRef, sel);
@@ -217,7 +217,7 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
         {selected && (
           <Detail key={selected.id} m={selected} showFrames={settings?.showFrames ?? false} scanning={scanning} reminder={reminder} onPage={onPage} onCheck={onCheck} onGraph={onGraph} onBitrate={onBitrate} onAv={onAv} onPoster={onPoster} onMerge={onMerge} onInfo={() => onInfo(selected.id)} onClose={() => setSel(null)}
             renameAsk={mm.renameFor === selected.id} onRenameAsked={mm.renameDone} unlinkAsk={mm.unlinkFor === selected.id} onUnlinkAsked={mm.unlinkDone}
-            onPlay={() => play(selected)} onWatch={() => onWatch(selected.path, selected.id)} onGrab={() => onGrab(selected.path, selected.id)} onReveal={() => reveal(selected)} />
+            onPlay={() => play(selected)} onWatch={(fs) => onWatch(selected.path, selected.id, fs)} onGrab={() => onGrab(selected.path, selected.id)} onReveal={() => reveal(selected)} />
         )}
       </div>
       {mm.node}

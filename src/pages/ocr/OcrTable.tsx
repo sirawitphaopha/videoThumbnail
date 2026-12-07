@@ -72,7 +72,7 @@ export function EngineRow({ busy, dbs, tess, onDb }: { busy: boolean; dbs: OcrDb
 }
 
 /* ---------- ตาราง ---------- */
-export function OcrTable({ rows, sel, setSel, onlyFlag, onlyForced, imgs, need, current, multi, setMulti }: { rows: OcrRow[]; sel: number; setSel: (i: number) => void; onlyFlag: boolean; onlyForced: boolean; imgs: Map<number, SubImg>; need: (n: number) => void; current: number | null; multi: Set<number>; setMulti: (s: Set<number>) => void }) {
+export function OcrTable({ rows, sel, setSel, onlyFlag, onlyForced, imgs, need, current, multi, setMulti, empty }: { empty?: string; rows: OcrRow[]; sel: number; setSel: (i: number) => void; onlyFlag: boolean; onlyForced: boolean; imgs: Map<number, SubImg>; need: (n: number) => void; current: number | null; multi: Set<number>; setMulti: (s: Set<number>) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const list = rows.map((r, i) => ({ r, i })).filter(({ r }) => (!onlyFlag || rowReasons(r).length) && (!onlyForced || r.item.forced));
   // ขอภาพของแถวที่เห็นในกรอบ
@@ -93,7 +93,7 @@ export function OcrTable({ rows, sel, setSel, onlyFlag, onlyForced, imgs, need, 
       <table>
         <colgroup><col style={{ width: 52 }} /><col style={{ width: 120 }} /><col style={{ width: 240 }} /><col style={{ width: 40 }} /><col /><col style={{ width: 176 }} /></colgroup>
         <thead><tr><th className="num">#</th><th>เวลา</th><th><span className="ocr-th">ภาพ<BgPick /></span></th><th aria-label="ขยายภาพ" /><th>ข้อความ</th><th><span className="ocr-th">ตรวจ<InfoTip title="จุดที่ต้องตรวจ" tip={FLAG_TIP} /></span></th></tr></thead>
-        <tbody>{list.map(({ r, i }) => {
+        <tbody>{/* หน้า OCR แบบเปล่า แถวว่างเต็มตาราง (BUGS ข้อ 261.8 พี่กันสั่ง "ใส่เเถวว่างไปเลย") */}{empty && !list.length && Array.from({ length: 30 }, (_, k) => <tr key={`e${k}`} className="ocr-blankrow" data-ocr-empty aria-label={k === 0 ? empty : undefined}><td /><td /><td /><td /><td /><td /></tr>)}{list.map(({ r, i }) => {
           const rs = rowReasons(r);
           return (
             <tr key={i} data-n={r.item.n} data-i={i} className={(sel === i || multi.has(i) ? "on" : "") + (rs.length ? " flag" : "")} aria-selected={sel === i || multi.has(i)}
@@ -138,6 +138,10 @@ function wrapTag(ta: HTMLTextAreaElement | null, text: string, tag: "i" | "b"): 
   }
   const a = ta.selectionStart, b = ta.selectionEnd, mid = text.slice(a, b);
   return text.slice(0, a) + (mid.startsWith(open) && mid.endsWith(close) ? mid.slice(open.length, -close.length) : `${open}${mid}${close}`) + text.slice(b);
+}
+/** วงหมุนตอนกำลังดึงภาพหนัง ลอกจากวงโหลดภาพเต็มของหน้าแตกเฟรม (FrameViewer.tsx gvring) */
+function FrameRing() {
+  return <span className="ocr-frring" role="status" aria-label="กำลังดึงภาพหนัง" data-ocr-frring><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="23" fill="rgba(0,0,0,.55)" stroke="rgba(255,255,255,.25)" strokeWidth="4" /><circle cx="27" cy="27" r="23" fill="none" stroke="#fff" strokeWidth="4" strokeDasharray="36 108" className="ocr-frspin" /></svg></span>;
 }
 function useFrame(movie: string, r: OcrRow | undefined, on: boolean) {
   const [f, setF] = useState<string | null>(null);
@@ -196,7 +200,8 @@ export function EditArea({ i, rows, movie, imgs, setSel, onTeach, onUnknown, onI
         <div className="ocr-edhead"><b title={`${ts(r.item.start)}${r.item.end != null ? `–${ts(r.item.end)}` : ""}`} data-ocr-edtitle>ภาพ {r.item.n}</b><span style={{ flex: 1 }} />
           <ImgOut i={i} n={r.item.n} />
           <label className={"sv-frame" + (movie ? "" : " off")} title={movie ? undefined : "ซับที่เปิดจากไฟล์ซับ ไม่มีไฟล์หนังให้ดึงภาพ"}><Switch on={frameOn && !!movie} onChange={(v) => { if (movie) setFrameOn(v); }} label="ภาพจากหนังข้างหลังซับ" /><span>ภาพหนัง</span></label></div>
-        <ScreenImg img={imgs.get(r.item.n)} n={r.item.n} frame={frameOn ? frame : null} />
+        {/* ระหว่างดึงภาพหนังข้างหลังซับ วงหมุนทับช่องภาพแบบหน้าแตกเฟรม (BUGS ข้อ 264 พี่กันสั่ง "ถ้ามันรันอยู่ ก็ใส่บาร์บอกหน่อยยย") */}
+        <div className="ocr-scrwrap"><ScreenImg img={imgs.get(r.item.n)} n={r.item.n} frame={frameOn ? frame : null} />{frameOn && !!movie && !frame && <FrameRing />}</div>
       </div>
       <div className="ocr-editm">
         <div className="ocr-edhead"><b>ข้อความ</b><span style={{ flex: 1 }} />

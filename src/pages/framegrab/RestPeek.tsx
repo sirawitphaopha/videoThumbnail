@@ -19,7 +19,7 @@ import { useSettings } from "../../lib/settings";
 import { colorOf } from "../../lib/hdrAsk";
 
 import { saveMenuItems, useFrameSave } from "../../components/saveMenu";
-import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../components/menuItems";
+import { rangePeekGroups } from "./rangePeekMenu";
 import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "./grabActions";
 
 const PEEK_H = 108;
@@ -175,16 +175,9 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
         <b data-rest-label>{p.onStep ? `${clock(p.fr.timeAt(p.n))} เฟรม ${p.n.toLocaleString("en-US")} จุดที่เลือก` : `${clock(ms, false)} จุดที่เลือก`}</b>
       </div>
       {p.onStep && <RestSides movie={p.movie} table={p.table} n={p.n} count={count} mainW={Math.round(restH * ar)} mainH={restH} mainImg={img ?? null} imgH={reqH} sideH={sideH} aspect={ar} hidden={p.hidden} onStep={p.onStep} />}
-      {menu && <CtxMenu menu="rangePeek" title={`ภาพที่ ${clock(p.fr.timeAt(mn))}`} x={menu.x} y={menu.y} onClose={() => setMenu(null)} attrs={{ "data-rangepeekmenu": "1", ...(menu.view ? { "data-onviewer": "1" } : {}) }} groups={[
-        // ในตัวดูรูปเต็มจอไม่มีข้อดูภาพขนาดเต็ม เปิดอยู่แล้ว
-        ...(menu.view ? [] : [[openItem({ hint: `${p.table.w} × ${p.table.h}`, why: img ? null : "ภาพยังโหลดไม่เสร็จ", run: open })]]),
-        // คัดลอก หัวใจ ส่งไปเป็นปก เปิดโฟลเดอร์ ตัวกลาง components/menuItems.tsx (BUGS ข้อ 203.53)
-        [...saveItems, copyItem({ hint: `${p.table.w} × ${p.table.h}`, run: () => { void copyFrame(gm, itemOf(p.table, mn), toast); } })],
-        [likeItem({ liked: liked(mn), why: likeWhy(gm.id), run: () => { void setLike(gm.id, [{ n: mn, ms: p.table.times[mn] ?? 0 }], !liked(mn), toast); } })],
-        ...(p.onCover ? [[coverItem({ hint: size, why: coverBusy ? "กำลังเตรียมภาพเต็ม" : null, run: () => toCover(mn) })]] : []),
-        // เปิดโฟลเดอร์ที่เก็บภาพ บันทึกไปแล้วเลือกไฟล์นั้นให้ (BUGS ข้อ 182)
-        [revealItem({ run: () => { void (lastSaved.current ? api.revealMovie(lastSaved.current) : grabApi.dir(p.movie).then((d) => api.revealMovie(d))).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) })); } })],
-      ]} />}
+      {menu && <CtxMenu menu="rangePeek" title={`ภาพที่ ${clock(p.fr.timeAt(mn))}`} x={menu.x} y={menu.y} onClose={() => setMenu(null)} attrs={{ "data-rangepeekmenu": "1", ...(menu.view ? { "data-onviewer": "1" } : {}) }} groups={rangePeekGroups({ view: !!menu.view, size, imgReady: !!img, saveItems, liked: liked(mn), likeWhy: likeWhy(gm.id), cover: !!p.onCover, coverBusy,
+        onOpen: open, onCopy: () => { void copyFrame(gm, itemOf(p.table, mn), toast); }, onLike: () => { void setLike(gm.id, [{ n: mn, ms: p.table.times[mn] ?? 0 }], !liked(mn), toast); }, onCover: () => toCover(mn),
+        onReveal: () => { void (lastSaved.current ? api.revealMovie(lastSaved.current) : grabApi.dir(p.movie).then((d) => api.revealMovie(d))).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) })); } })} />}
       {big && <ImageViewer src={big.src} thumb={big.thumb} originRect={big.rect} onClose={() => setBig(null)}
         info={{ name: `${name} ${clock(p.fr.timeAt(big.n))} เฟรม ${big.n.toLocaleString("en-US")}`, origDimText: `${p.table.w} × ${p.table.h}` }}
         hasPrev={big.n > 0} hasNext={big.n < count - 1} onPrev={() => go((bigRef.current?.n ?? p.n) - 1, -1)} onNext={() => go((bigRef.current?.n ?? p.n) + 1, 1)}

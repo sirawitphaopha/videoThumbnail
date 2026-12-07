@@ -28,7 +28,7 @@ try {
   check("เมนูซ้ายมีซับไตเติลต่อจากเสียงและซับ (BUGS 101)", ia >= 0 && is === ia + 1, JSON.stringify(items));
   await nav("ซับไตเติล"); await sleep(500);
   const sp = await q("const p = document.querySelector('[data-subtitle-page]'); return p ? { t: p.innerText.replace(/\\s+/g, ' ').slice(0, 80), btn: !!document.querySelector('.titlebar [data-subtitle-go-av]'), vis: p.getBoundingClientRect().width > 0 } : null;");
-  check("หน้าซับไตเติลมีปุ่มไปหน้าเสียงและซับ", sp?.vis && sp.btn, JSON.stringify(sp));
+  check("หน้าซับไตเติลตอนยังไม่เปิดไฟล์ไม่มีปุ่มไปหน้าเสียงและซับ (BUGS 266)", sp?.vis && !sp.btn, JSON.stringify(sp));
   await c.shot(`${OUT}/20b-เมนูซับไตเติล.png`, "[data-navbar]", 0);
   // ---------- 104 ใส่ไฟล์แล้วดูซับในหน้านี้ ----------
   await q("window.__subClear?.()"); await sleep(300);
@@ -110,8 +110,8 @@ try {
   // ล้างหน้ากลับเป็นว่าง ไม่ทิ้งจุดลากไฟล์สีแดงหรือไฟล์ทดสอบค้างให้พี่กันเห็น (พี่กันทัก "เราใช้สีนี้เหรอ")
   await q("window.__subClear?.()"); await sleep(300);
   check("ตัวตรวจล้างหน้าซับไตเติลกลับเป็นว่าง ไม่มีสีแดงค้าง", await q("return !document.querySelector('[data-drop=subtitle].bad') && !document.querySelector('[data-sub-name]');"));
-  await c.click("[data-subtitle-go-av]"); await sleep(500);
-  check("กดไปหน้าเสียงและซับแล้วไปจริง", await q("return document.querySelector('.side .nav.on')?.innerText.trim().split('\\n')[0] === 'เสียงและซับ';"));
+  await nav("เสียงและซับ"); await sleep(500);
+  check("ไปหน้าเสียงและซับด้วยเมนูซ้าย (ปุ่มบนแถบชื่อถอดแล้ว BUGS 266)",await q("return document.querySelector('.side .nav.on')?.innerText.trim().split('\\n')[0] === 'เสียงและซับ';"));
 
   // ---------- 98 ปุ่มดูซับ ----------
   await q(`window.__avDrop([${JSON.stringify(MOVIE)}], 400, 300)`);

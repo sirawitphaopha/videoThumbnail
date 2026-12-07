@@ -10,8 +10,11 @@ import "@fontsource/sarabun/latin-700.css";
 import "./styles/app.css";
 import { StrictMode } from "react";
 import { installUiLog } from "./lib/uilog";
+import { installHoverTitle } from "./lib/hoverTitle";
 // บันทึกการกด การเปลี่ยนหน้า และข้อผิดพลาดของหน้าจอ (BUGS ข้อ 241.7)
 installUiLog();
+// กล่องข้อความตอนชี้ที่วาดในหน้า แทนกล่อง title ของ Windows ที่ทำให้หน้าหยุดวาด (BUGS ข้อ 257.6)
+installHoverTitle();
 import { createRoot } from "react-dom/client";
 import { browserBlocked } from "./lib/browserKeys";
 import App from "./App";

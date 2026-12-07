@@ -25,7 +25,7 @@ import { Hl, baseName, tracks } from "./common";
 import { Stars } from "./ShelfGrid";
 
 /* ---------- แผงรายละเอียด (ต้นแบบบรรทัด 388–426) ---------- */
-export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: () => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
+export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
   const { m } = p;
   const src = thumbUrl(m.thumb);
   const [imgOk, setImgOk] = useState(true);

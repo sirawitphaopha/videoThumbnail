@@ -6,9 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import InfoTip from "../../components/InfoTip";
 import { CardIcon, Keep, Phr, Seg, Switch } from "../../components/ui";
 import { IbCrop, IbNext, IbPlay, IbStop, IbTable, IbWand, IcRefresh, IcSearch, IcSettings, IcFile, IcPalette, IcExtract, IcClose } from "../../components/icons";
-import { infoApi, ocrApi, pickFile, subApi, type OcrDbList, type OcrTessLang } from "../../lib/api";
+import { infoApi, ocrApi, pickFile, subApi } from "../../lib/api";
 import type { AvTrack } from "../../lib/avJob";
-import { clearWordErr, fillRows, importRowText, getOcrJob, ocrElapsed, removeRows, openSource, pauseOcr, resumeOcr, rowReasons, startOcr, stopOcr, useOcrJob } from "../../lib/ocrJob";
+import { fillRows, importRowText, getOcrJob, ocrElapsed, removeRows, openSource, pauseOcr, resumeOcr, rowReasons, startOcr, stopOcr, useOcrJob } from "../../lib/ocrJob";
 import { OcrDialogs, type OcrDlg } from "./OcrDialogs";
 import { InspectDialog } from "./OcrInspectDialog";
 import { VobColorDialog, storedVobColors } from "./OcrVobColorDialog";
@@ -17,17 +17,20 @@ import Dialog from "../../components/Dialog";
 import { autosaveStrict, getSubEdit, openDoc } from "../../lib/subEdit";
 import { useHotkeys } from "../../lib/hotkeys";
 import { usePageActiveRef } from "../../lib/pageActive";
-import { cancelPaddleLang, clearPaddleErr, downloadPaddleLang, loadPaddleLangs, usePaddleLangs } from "../../lib/paddleLangs";
+import { loadPaddleLangs, usePaddleLangs } from "../../lib/paddleLangs";
 import "../../styles/ocr.css";
 import { EditArea, EngineRow, MATCH, OcrTable, ReviewOne, baseName } from "./OcrTable";
 import { hasTop, useSubImgs } from "./images";
 import { FLAG_TIP, FORCED_TIP, dur } from "./tips";
 import { hk } from "../../lib/keymap";
 import { OcrOpenError, OcrOpening } from "./OcrOpening";
+import { EmptyEdit } from "./OcrEmptyEdit";
+import { OcrAlerts, OcrOtherCard, useOcrDbs, useOcrOther } from "./OcrOther";
 
 /* ---------- หน้า OCR ---------- */
 const VIEW_KEY = "ms.ocrView";
-export default function OcrPage({ track, movie, onEdit }: { track: AvTrack; movie: string; onEdit?: () => void }) {
+/** blank = ซับภาพใหม่ที่ยังไม่มีภาพ หน้าเดียวกันแบบเปล่า ไม่เปิดซับเข้าตัวคุมงาน (BUGS ข้อ 261.3 พี่กันสั่ง "หน้าที่เราต้องการมันคือหน้า ocr ที่เป้นแบบเปล่า") */
+export default function OcrPage({ track, movie, onEdit, blank = false }: { track: AvTrack; movie: string; onEdit?: () => void; blank?: boolean }) {
   const job = useOcrJob();
   // โมเดลภาษาของ PaddleOCR ที่ต้องโหลดก่อนอ่าน (BUGS ข้อ 152)
   const plang = usePaddleLangs();
@@ -58,34 +61,13 @@ export default function OcrPage({ track, movie, onEdit }: { track: AvTrack; movi
   const [view, setView] = useState<"table" | "one">(() => { try { return localStorage.getItem(VIEW_KEY) === "one" ? "one" : "table"; } catch { return "table"; } });
   const [dlg, setDlg] = useState<OcrDlg>(null);
   const [ask, setAsk] = useState<{ word: string; i: number } | null>(null);
-  const [dbs, setDbs] = useState<OcrDbList | null>(null);
+  const { dbs, tess } = useOcrDbs(dlg);
   const [impMsg, setImpMsg] = useState<string | null>(null);
-  const [tess, setTess] = useState<OcrTessLang[]>([]);
   const [, tick] = useState(0);
-  // เปิดซับรูปนี้ในตัวคุมงาน · กลับมาที่หน้าเดิม งานเดิมยังอยู่
-  // ตัวคุมงานเก็บได้ทีละซับ · ซับอื่นยังอ่านอยู่หรืออ่านไว้แล้ว ไม่เปิดทับเงียบ ๆ ถามก่อน (ผู้ช่วยตรวจทาน U1 U4 · เดิมเปลี่ยนแทร็กแล้วผลที่อ่านกับที่แก้หายทันที และระหว่างอ่านอยู่หน้าค้างเป็นโครงจาง)
-  const [other, setOther] = useState<{ name: string; done: number; total: number; running: boolean } | null>(null);
-  useEffect(() => {
-    const j = getOcrJob();
-    if (j.path === path && j.ff === ff) { setOther(null); return; }
-    const done = j.rows.filter((r) => r.state === "done").length;
-    if (j.running || done > 0) { setOther({ name: baseName(j.path ?? ""), done, total: j.rows.length, running: j.running }); return; }
-    setOther(null);
-    void openSource(path, ff);
-  }, [path, ff]);
-  const openHere = async () => {
-    if (getOcrJob().running) {
-      stopOcr();
-      for (let k = 0; k < 100 && getOcrJob().running; k++) await new Promise((r) => setTimeout(r, 100));
-    }
-    if (getOcrJob().running) return;
-    setOther(null);
-    void openSource(path, ff);
-  };
-  useEffect(() => { ocrApi.dbs().then(setDbs, () => {}); ocrApi.tessLangs().then(setTess, () => {}); }, [dlg]);
+  const { other, openHere } = useOcrOther(path, ff, blank);
   useEffect(() => { if (!job.running) return; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, [job.running]);
   useEffect(() => { try { localStorage.setItem(VIEW_KEY, view); } catch { /* จำไม่ได้ก็ไม่เป็นไร */ } }, [view]);
-  const rows = job.path === path && job.ff === ff ? job.rows : [];
+  const rows = !blank && job.path === path && job.ff === ff ? job.rows : [];
   const total = rows.length;
   const done = rows.filter((r) => r.state === "done").length;
   const flagged = rows.filter((r) => rowReasons(r).length).length;
@@ -175,21 +157,14 @@ export default function OcrPage({ track, movie, onEdit }: { track: AvTrack; movi
     } catch (e) { setImpMsg(String(e)); }
   };
 
-  if (other) return (
-    <section className="card ocr-page" data-ocr-page>
-      <div className="stat warn" data-ocr-other><CardIcon kind="warn" /><div style={{ flex: 1, minWidth: 0 }}>
-        <b>{other.running ? `กำลังอ่าน ${other.name} อยู่` : `ผล OCR ของ ${other.name} ยังค้างอยู่`}</b>
-        <Phr>{`${other.running ? "อ่านไปแล้ว" : "อ่านแล้ว"} ${other.done.toLocaleString("en-US")} จาก ${other.total.toLocaleString("en-US")} ภาพ  ตัวคุมงานเก็บผลได้ทีละซับ เปิดซับนี้แล้วผลเดิมจะหาย ถ้ายังไม่ได้ส่งออก ให้เลือกแทร็กเดิมแล้วส่งออกก่อน`}</Phr>
-        <div className="minirow"><button type="button" className="btn btn-ghost btn-sm" onClick={() => void openHere()} data-ocr-other-open>{other.running ? "หยุดอ่านแล้วเปิดซับนี้" : "เปิดซับนี้ ทิ้งผลเดิม"}</button></div>
-      </div></div>
-    </section>);
-  if (job.openError && job.path === path) return <OcrOpenError error={job.openError} onRetry={() => void openSource(path, ff)} />;
-  if (!rows.length) return <OcrOpening percent={job.openPercent} />;
+  if (other && !blank) return <OcrOtherCard other={other} onOpen={() => void openHere()} />;
+  if (!blank && job.openError && job.path === path) return <OcrOpenError error={job.openError} onRetry={() => void openSource(path, ff)} />;
+  if (!blank && !rows.length) return <OcrOpening percent={job.openPercent} />;
   return (
     <section className="card ocr-page" data-ocr-page>
       <EngineRow busy={job.running} dbs={dbs} tess={tess} onDb={() => setDlg("db")} />
-      {done > 0 && <div className="ocr-sum" data-ocr-sum>
-        <CardIcon kind={flagged ? "warn" : "ok"} /><Phr>{sum ?? `อ่านแล้ว ${done.toLocaleString("en-US")} จาก ${total.toLocaleString("en-US")} ภาพ มี ${flagged.toLocaleString("en-US")} ภาพที่ควรตรวจ`}</Phr>
+      {(done > 0 || blank) && <div className="ocr-sum" data-ocr-sum>
+        <CardIcon kind={blank ? "info" : flagged ? "warn" : "ok"} /><Phr>{blank ? "ซับภาพใหม่ยังไม่มีภาพ ยังไม่มีจุดที่ต้องตรวจ" : sum ?? `อ่านแล้ว ${done.toLocaleString("en-US")} จาก ${total.toLocaleString("en-US")} ภาพ มี ${flagged.toLocaleString("en-US")} ภาพที่ควรตรวจ`}</Phr>
         <InfoTip title="จุดที่ต้องตรวจ" tip={FLAG_TIP} />
         <span style={{ flex: 1 }} />
         {view === "table" && forcedCount > 0 && <label className="ocr-only" data-ocr-forced><Switch on={forcedOnly} onChange={setForcedOnly} label="แสดงเฉพาะซับบังคับ" /><span>{`เฉพาะซับบังคับ ${forcedCount}`}</span><InfoTip title="ซับบังคับ" tip={FORCED_TIP} /></label>}
@@ -201,24 +176,16 @@ export default function OcrPage({ track, movie, onEdit }: { track: AvTrack; movi
         : <>
           {delAsk && <div className="ocr-delask" data-ocr-del-ask><Phr>{picked.length > 1 ? `ลบ ${picked.length} บรรทัดที่เลือกออกจากรายการ ภาพเหล่านี้จะไม่ถูกส่งออก` : `ลบภาพที่ ${rows[picked[0]]?.item.n ?? ""} ออกจากรายการ ภาพนี้จะไม่ถูกส่งออก`}</Phr>
             <button type="button" className="btn btn-danger btn-sm" onClick={() => void doDelete()} data-ocr-del-ok>ลบ</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setDelAsk(false)}>ยกเลิก</button></div>}
-          <OcrTable rows={rows} sel={sel} setSel={setSel} onlyFlag={only} onlyForced={forcedOnly} imgs={imgs} need={need} current={job.current} multi={multi} setMulti={setMulti} />
+          <OcrTable empty={blank ? "ซับภาพใหม่ยังไม่มีภาพ" : undefined} rows={rows} sel={sel} setSel={setSel} onlyFlag={only} onlyForced={forcedOnly} imgs={imgs} need={need} current={job.current} multi={multi} setMulti={setMulti} />
+          {blank && <EmptyEdit />}
           <EditArea i={Math.min(sel, rows.length - 1)} rows={rows} movie={movie} imgs={imgs} setSel={setSel} onTeach={teachRow} onUnknown={(word, i) => setAsk({ word, i })} onInspect={() => setInsp(Math.min(sel, rows.length - 1))} picked={picked.length} onDelete={() => setDelAsk(true)} onFill={() => void fillClip()} clipMsg={clipMsg} />
         </>}
-      {editErr && <div className="stat bad" data-ocr-edit-err><CardIcon kind="bad" /><div style={{ flex: 1 }}><b>ส่งไปหน้าแก้ซับไม่ได้</b><Phr>{editErr}</Phr><div className="minirow"><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditErr(null)}>ปิด</button></div></div></div>}
-      {needLang && <div className="stat warn" data-ocr-need-lang><CardIcon kind="warn" /><div style={{ flex: 1 }}><b>{`โมเดลภาษา${needLang.name}ยังไม่ได้โหลด`}</b>
-        <Phr>{`ภาษานี้ไม่ได้แนบมากับตัวติดตั้ง ต้องโหลดก่อนอ่าน ขนาดราว ${needLang.mb} MB และโหลดครั้งเดียวใช้ได้ตลอด`}</Phr>
-        <div className="minirow">{plang.dl?.code === needLang.code
-          ? <><span className="small" data-ocr-need-pct>{`กำลังโหลด ${Math.round(plang.dl.pct)}%`}</span><button type="button" className="btn btn-ghost btn-sm" onClick={cancelPaddleLang}>หยุดโหลด</button></>
-          : <button type="button" className={"btn btn-sm " + (plang.dl ? "btn-wait" : "btn-main")} aria-disabled={!!plang.dl || undefined} title={plang.dl ? "กำลังโหลดภาษาอื่นอยู่ รอให้เสร็จก่อน" : undefined}
-              onClick={() => { if (!plang.dl) void downloadPaddleLang(needLang.code); }} data-ocr-need-get>{`โหลดโมเดลภาษา${needLang.name}`}</button>}</div></div></div>}
-      {plang.err && <div className="stat bad" data-ocr-lang-err><CardIcon kind="bad" /><div style={{ flex: 1 }}><b>โหลดโมเดลภาษาไม่สำเร็จ</b><Phr>{plang.err}</Phr><div className="minirow"><button type="button" className="btn btn-ghost btn-sm" onClick={clearPaddleErr}>ปิด</button></div></div></div>}
-      {job.wordErr && <div className="stat bad" data-ocr-word-err><CardIcon kind="bad" /><div style={{ flex: 1 }}><b>บันทึกรายการคำไม่ได้</b><Phr>{job.wordErr}</Phr><div className="minirow"><button type="button" className="btn btn-ghost btn-sm" onClick={clearWordErr}>ปิด</button></div></div></div>}
-      {impMsg && <div className="stat bad" data-ocr-import-err><CardIcon kind="bad" /><div style={{ flex: 1 }}><b>นำข้อความจากไฟล์ซับไม่ได้</b><Phr>{impMsg}</Phr><div className="minirow"><button type="button" className="btn btn-ghost btn-sm" onClick={() => setImpMsg(null)}>ปิด</button></div></div></div>}
+      <OcrAlerts editErr={editErr} clearEditErr={() => setEditErr(null)} needLang={needLang} impMsg={impMsg} clearImpMsg={() => setImpMsg(null)} />
       <div className="ocr-foot" data-ocr-foot>
         {!job.running && <>
           <button type="button" className="btn btn-ghost btn-sm ocr-tool" onClick={() => setDlg("prep")} title="แต่งภาพก่อนส่งให้ตัวอ่าน" aria-label="แต่งภาพ" data-ocr-prep-open><IbCrop size={14} /><span className="ocr-tl">แต่งภาพ</span></button>
           <button type="button" className="btn btn-ghost btn-sm ocr-tool" onClick={() => setDlg("models")} title="ดูโมเดล ชุดภาษา และฐานตัวอักษรที่มี โหลดชุดภาษาเพิ่ม" aria-label="ตัวอ่านและชุดภาษา" data-ocr-models-open><IcSettings size={14} /><span className="ocr-tl">ตัวอ่านและชุดภาษา</span></button>
-          {job.kind === "vobsub" && <button type="button" className="btn btn-ghost btn-sm ocr-tool" onClick={() => setVob(true)} title="ตั้งสีที่ใช้วาดภาพซับ DVD แทนจานสีของไฟล์" aria-label="สีของ VobSub" data-ocr-vob-open><IcPalette size={14} /><span className="ocr-tl">สีของ VobSub</span></button>}
+          {job.kind === "vobsub" && !blank && <button type="button" className="btn btn-ghost btn-sm ocr-tool" onClick={() => setVob(true)} title="ตั้งสีที่ใช้วาดภาพซับ DVD แทนจานสีของไฟล์" aria-label="สีของ VobSub" data-ocr-vob-open><IcPalette size={14} /><span className="ocr-tl">สีของ VobSub</span></button>}
           <button type="button" className="btn btn-ghost btn-sm ocr-tool" onClick={() => setDlg("options")} title="แก้คำ OCR ถามคำที่ไม่รู้จัก ตัดบรรทัดเอง หยุดสอน ฐานสำรอง" aria-label="ตัวเลือก" data-ocr-options-open><IbWand size={14} /><span className="ocr-tl">ตัวเลือก</span></button>
           <span className="sv-sep" aria-hidden />
         </>}
@@ -226,7 +193,7 @@ export default function OcrPage({ track, movie, onEdit }: { track: AvTrack; movi
           <span className="small">{job.teach ? `อ่านไป ${job.runDone.toLocaleString("en-US")} จาก ${job.runIds.length.toLocaleString("en-US")} ภาพ หยุดรอสอนตัวอักษรของภาพที่ ${rows[job.teach.index]?.item.n ?? ""}`
             : job.paused ? `หยุดชั่วคราวที่ ${job.runDone.toLocaleString("en-US")} จาก ${job.runIds.length.toLocaleString("en-US")} ภาพ ใช้ไป ${dur(ms)}`
             : `อ่านไป ${job.runDone.toLocaleString("en-US")} จาก ${job.runIds.length.toLocaleString("en-US")} ภาพ ${pct}% ใช้ไป ${dur(ms)}${eta != null ? ` เหลือราว ${dur(eta)}` : ""}`}</span></div>
-          : <span className="small"><Phr>{done ? `อ่าน ${done.toLocaleString("en-US")} ภาพ ใช้เวลา ${dur(job.elapsedMs)}` : `ซับรูป ${total.toLocaleString("en-US")} ภาพ ยังไม่ได้อ่าน กดเริ่มอ่านแล้วตรวจทานได้ทีละภาพ`}</Phr></span>}
+          : <span className="small" data-ocr-foot-msg><Phr>{blank ? "ยังไม่มีภาพให้อ่าน กดเปิดไฟล์ซับภาพบนแถบชื่อ เลือกหนังที่มีซับ PGS หรือไฟล์ .sup" : done ? `อ่าน ${done.toLocaleString("en-US")} ภาพ ใช้เวลา ${dur(job.elapsedMs)}` : `ซับรูป ${total.toLocaleString("en-US")} ภาพ ยังไม่ได้อ่าน กดเริ่มอ่านแล้วตรวจทานได้ทีละภาพ`}</Phr></span>}
         <span style={{ flex: 1 }} />
         {job.running ? <>
           {job.paused
@@ -234,10 +201,12 @@ export default function OcrPage({ track, movie, onEdit }: { track: AvTrack; movi
             : <button type="button" className="btn btn-ghost" onClick={pauseOcr} data-ocr-pause><Keep all={["อ่านต่อ", "หยุดชั่วคราว"]} icon={<IbStop size={15} />}>หยุดชั่วคราว</Keep></button>}
           <button type="button" className="btn btn-ghost" onClick={stopOcr} data-ocr-stop>หยุด</button>
         </> : <>
-          <button type="button" className="btn btn-ghost ocr-tool" onClick={() => void importText()} title="นำข้อความจากไฟล์ซับตัวหนังสือที่เวลาตรงกัน แทนการอ่านภาพ" aria-label="นำข้อความจากไฟล์ซับ" data-ocr-import><IcFile size={15} /><span className="ocr-tl">นำข้อความจากไฟล์ซับ</span></button>
+          {blank ? <button type="button" className="btn btn-wait ocr-tool" aria-disabled="true" title="ยังไม่มีภาพให้นำข้อความไปใส่" aria-label="นำข้อความจากไฟล์ซับ" data-ocr-import><IcFile size={15} /><span className="ocr-tl">นำข้อความจากไฟล์ซับ</span></button>
+          : <button type="button" className="btn btn-ghost ocr-tool" onClick={() => void importText()} title="นำข้อความจากไฟล์ซับตัวหนังสือที่เวลาตรงกัน แทนการอ่านภาพ" aria-label="นำข้อความจากไฟล์ซับ" data-ocr-import><IcFile size={15} /><span className="ocr-tl">นำข้อความจากไฟล์ซับ</span></button>}
           {done > 0 && <button type="button" className="btn btn-ghost ocr-tool" onClick={() => setDlg("find")} title="ค้นและแทนที่ข้อความในทุกบรรทัด" aria-label="ค้นและแทนที่" data-ocr-find-open><IcSearch size={15} /><span className="ocr-tl">ค้นและแทนที่</span></button>}
           {done > 0 && <button type="button" className="btn btn-ghost" onClick={() => void startOcr([sel])} title={`อ่านภาพที่ ${rows[sel]?.item.n ?? ""} ใหม่ด้วยค่าที่ตั้งตอนนี้${rows[sel]?.edited ? " ข้อความที่แก้เองจะถูกแทนด้วยผลอ่านใหม่" : ""}`} data-ocr-reread><IcRefresh size={15} />อ่านใหม่เฉพาะที่เลือก</button>}
-          {!allDone && <button type="button" className={"btn " + (needLang ? "btn-wait" : done ? "btn-ghost" : "btn-main")} aria-disabled={!!needLang || undefined}
+          {blank && <button type="button" className="btn btn-wait" aria-disabled="true" title="ยังไม่มีภาพให้อ่าน" data-ocr-start><Keep all={["อ่านต่อที่เหลือ", "เริ่มอ่าน"]} icon={<IbPlay size={15} />}>เริ่มอ่าน</Keep></button>}
+          {!allDone && !blank && <button type="button" className={"btn " + (needLang ? "btn-wait" : done ? "btn-ghost" : "btn-main")} aria-disabled={!!needLang || undefined}
             title={needLang ? `โหลดโมเดลภาษา${needLang.name}ก่อนจึงจะอ่านได้` : undefined} onClick={() => { if (!needLang) void startOcr(); }} data-ocr-start><Keep all={["อ่านต่อที่เหลือ", "เริ่มอ่าน"]} icon={<IbPlay size={15} />}>{done ? "อ่านต่อที่เหลือ" : "เริ่มอ่าน"}</Keep></button>}
           {/* อ่านแล้วตรวจทานในหน้านี้ แล้วเลือกไปหน้าแก้ซับหรือส่งออก (ข้อ 143 ㉕) */}
           {done > 0 && <>

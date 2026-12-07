@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AUDIO_EXT, MOVIE_EXT, convertApi, graphApi, inApp, pickFile, thumbUrl, type Movie } from "../../lib/api/index";
 import { useLibrary } from "../../lib/library";
+import { withCover } from "../shelf/ShelfGrid";
 import { usePageActiveRef } from "../../lib/pageActive";
 import { Phr, dropClick } from "../../components/ui";
 import { IcFile, IcShelf } from "../../components/icons";
@@ -45,7 +46,8 @@ export default function MediaInfoPage({ onAv, onShelf, initialPath = null, onCon
   /** ปกที่ฝังในไฟล์ (เพลง MP4 M4A) ใช้เมื่อไม่มีปกจากคลัง · อ่านอย่างเดียวผ่านคำสั่งเดียวกับหน้ากราฟเสียง (convert_cover) */
   const [cover, setCover] = useState<{ path: string; url: string | null } | null>(null);
   const pageOn = usePageActiveRef();
-  const libOf = (p: string) => movies.find((x) => x.path.toLowerCase() === p.toLowerCase()) ?? null;
+  // ปกที่จับคู่ไว้ขึ้นด้วย ผ่าน withCover แบบชั้นวาง (BUGS ข้อ 259)
+  const libOf = (p: string) => { const m = movies.find((x) => x.path.toLowerCase() === p.toLowerCase()); return m ? withCover(m, "tall") : null; };
 
   const open = (p: string) => {
     const ext = extOf(p);

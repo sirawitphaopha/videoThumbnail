@@ -11,12 +11,27 @@ export const frameApi = {
   movie: (path: string, duration: number) => call<string | null>("movie_frame", { path, duration }),
 };
 
+/** ภาพซับรูปที่โหลดแล้ว จำไว้ตามไฟล์ แทร็ก หน้า · สลับดูซับกับ OCR ของไฟล์เดิมแล้วได้ภาพทันที ไม่ต้องรอฝั่ง Rust อ่านใหม่
+   (BUGS ข้อ 263 พี่กันถาม "กดกลับไปมา ทำไมมันโหลดตลอดเลย ทั้งที่ไฟล์เดียวกัน") · เก็บล่าสุด 16 ชุด · วาดสีใหม่ของ VobSub ล้างของไฟล์นั้น · คำขอที่ล้มไม่จำ */
+const imgMemo = new Map<string, Promise<unknown>>();
+function memo<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const hit = imgMemo.get(key);
+  if (hit) { imgMemo.delete(key); imgMemo.set(key, hit); return hit as Promise<T>; }
+  const p = run();
+  imgMemo.set(key, p);
+  p.catch(() => { if (imgMemo.get(key) === p) imgMemo.delete(key); });
+  while (imgMemo.size > 16) { const old = imgMemo.keys().next().value; if (old === undefined) break; imgMemo.delete(old); }
+  return p;
+}
+/** ล้างภาพที่จำไว้ของไฟล์และแทร็กนี้ (ภาพถูกวาดใหม่) */
+export function forgetSubImages(path: string, ff: number) { for (const k of [...imgMemo.keys()]) if (k.startsWith(`${path}|${ff}|`)) imgMemo.delete(k); }
+
 export const subApi = {
   text: (path: string, inMovie: boolean, tid: number, ff: number) => call<SubText>("sub_text", { path, inMovie, tid, ff }),
   frame: (movie: string, t: number, h?: number) => call<string>("sub_frame", { movie, t, h: h ?? null }),
   wave: (movie: string, stream: number, t0: number, t1: number, cols: number) => call<number[]>("sub_wave", { movie, stream, t0, t1, cols }),
-  images: (path: string, ff: number, page: number, per: number) => call<{ total: number; items: SubImg[] }>("sub_images", { path, ff, page, per }),
-  imageTimes: (path: string, ff: number) => call<SubImg[]>("sub_image_times", { path, ff }),
+  images: (path: string, ff: number, page: number, per: number) => memo(`${path}|${ff}|img|${page}|${per}`, () => call<{ total: number; items: SubImg[] }>("sub_images", { path, ff, page, per })),
+  imageTimes: (path: string, ff: number) => memo(`${path}|${ff}|times`, () => call<SubImg[]>("sub_image_times", { path, ff })),
   /** ยกเลิกการเปิดซับรูปที่ค้างอยู่ คำสั่งที่รอตอบว่า IMG_CANCELLED (BUGS ข้อ 162.8) */
   cancelImages: () => call<void>("sub_images_cancel"),
 };
@@ -60,6 +75,8 @@ export const subDocApi = {
   stamp: (path: string) => call<[number, number]>("subdoc_stamp", { path }),
   /** ซับเป็นไฟล์ชั่วคราวในโฟลเดอร์ tmp ของโปรแกรม ใช้ใส่กลับเข้าหนัง (ขั้น 9) */
   temp: (doc: SubDoc) => call<string>("subdoc_temp", { doc }),
+  /** ซับ ASS เปล่าในโฟลเดอร์ new-subs ของโปรแกรม · image ซับภาพ (บันทึกเป็น PGS) คืนที่อยู่ไฟล์ (BUGS ข้อ 251) */
+  newDoc: (image: boolean) => call<string>("subdoc_new", { image }),
   parseText: (text: string, kind: SubDoc["kind"], enc: SubEnc, source: SubSource | null) => call<SubDoc>("subdoc_parse_text", { text, kind, enc, source }),
   /** บอกฝั่ง Rust ว่ามีซับที่แก้แล้วยังไม่บันทึก ตัวกันปิดจะถามก่อนปิดโปรแกรม · null = ไม่มี */
   setDirty: (name: string | null) => call<void>("subdoc_set_dirty", { name }),
@@ -74,9 +91,11 @@ export const subDocApi = {
 export type VidTable = { key: string; times: number[]; keys: number[]; base: number; start: number; w: number; h: number; sar: string; dar: string; codec: string; rate: string; fps: number; duration: number; partial: boolean };
 export type MpvRect = { x: number; y: number; w: number; h: number; show: boolean; zoom: number; panX: number; panY: number };
 /** แทร็กของหนังที่หน้าดูหนังเปิด · id เลขของ mpv · image ซับภาพ (PGS VobSub) */
-export type WatchTrack = { id: number; kind: "audio" | "sub"; title: string; lang: string; codec: string; external: boolean; selected: boolean; image: boolean;
+export type WatchTrack = { id: number; kind: "audio" | "sub"; title: string; lang: string; codec: string; external: boolean; /** นามสกุลไฟล์ข้างนอก (BUGS ข้อ 274) */ ext?: string; selected: boolean; image: boolean;
   channels?: number; samplerate?: number; bitrate?: number; default?: boolean; forced?: boolean };
-export type WatchOpenReq = { movie: string; t0: number; subs: string[]; aid: number | null; sid: number | null; x: number; y: number; w: number; h: number; volume: number; play: boolean };
+export type WatchOpenReq = { movie: string; t0: number; subs: string[]; aid: number | null; sid: number | null; x: number; y: number; w: number; h: number; volume: number; play: boolean;
+  /** ค่าตั้งการเล่นวิดีโอ (BUGS ข้อ 256.1 lib/watchPrefs.ts) */
+  prefs?: { alang: string; slang: string; subOff: boolean; hwdec: boolean; hdrPass: boolean; subScale: number; fill: boolean } };
 export type MpvPlayReq = Omit<MpvRect, "show"> & { movie: string; t0: number; audioFf: number | null; audioFile: string | null; sub: string | null; subDelay: number; volume: number };
 /** คำสั่งปิดไฟล์ใน mpv ตัวล่าสุด คำสั่งเปิดหนังรอให้เสร็จก่อน ไม่งั้นคำสั่งปิดที่ส่งไว้ไปถึง mpv หลังคำสั่งเปิดแล้วปิดไฟล์ที่กำลังเปิดทิ้ง
  * (BUGS ข้อ 175.99 โหมดพัฒนาถอดหน้าดูหนังแล้วใส่ใหม่ ขึ้นว่า mpv เปิดไฟล์หนังไม่สำเร็จ) */
@@ -115,6 +134,8 @@ export const vidApi = {
   watchOpen: async (a: WatchOpenReq) => { await stopping; return call<WatchTrack[]>("mpv_watch_open", a); },
   watchTracks: () => call<WatchTrack[]>("mpv_watch_tracks"),
   watchTrack: (kind: "audio" | "sub", id: number) => call<void>("mpv_watch_track", { kind, id }),
+  /** เปิดไฟล์ซับจากเครื่องใส่หนังที่เล่นอยู่ เลือกแทร็กนั้นเลย ได้รายการแทร็กใหม่ (BUGS ข้อ 269) */
+  watchSubAdd: (path: string) => call<WatchTrack[]>("mpv_watch_sub_add", { path }),
   watchPause: (paused: boolean) => call<void>("mpv_watch_pause", { paused }),
   watchSeek: (t: number, exact: boolean) => call<void>("mpv_watch_seek", { t, exact }),
   watchStep: (dir: 1 | -1) => call<void>("mpv_watch_step", { dir }),

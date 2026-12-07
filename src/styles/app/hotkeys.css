@@ -4,7 +4,8 @@
 .hk-grp { margin-top: 12px; }
 .hk-grp > h4 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .hk-note { font-weight: 400; color: var(--txt3); }
-.hk-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; align-items: center; gap: 6px 14px; min-height: 40px; padding: 4px 8px; margin: 0 -8px; border-radius: 6px; border-top: 1px solid var(--line); }
+.hk-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; align-items: center; gap: 6px 14px; min-height: 40px; padding: 4px 8px; margin: 0 -8px; border-radius: 0; border-top: 1px solid var(--line); }
+/* แถวมุมเหลี่ยม เดิมขอบมน 6 จุดคู่เส้นขอบบน เส้นโค้งลงที่ปลาย (BUGS ข้อ 283 พี่กันบอก "อันนี้ด้วย มันเส้นดูโค้งๆๆ") */
 .hk-row:hover { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .hk-fixrow { grid-template-columns: minmax(0, 1fr) auto; }
 .hk-name { font-size: 14px; color: var(--txt); display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }

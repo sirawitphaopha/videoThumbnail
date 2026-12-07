@@ -217,6 +217,10 @@ const start1 = await startLabel();
 check("183 ติ๊กแล้วปุ่ม MKV MP4 จางและกดไม่ได้ บอกเหตุผลว่าจับคู่ปกไม่เขียนไฟล์หนัง", out1.length === 2 && out1.every((o) => o.dis === "true" && o.off && o.cur === "not-allowed") && out1.every((o) => /จับคู่ปกไม่เขียนไฟล์หนัง/.test(o.title)), JSON.stringify(out1));
 check("183 ติ๊กแล้วปุ่มหลักเปลี่ยนเป็น จับคู่ปกนี้ และกดได้", !!start1 && start1.t === "จับคู่ปกนี้" && start1.dis !== "true", JSON.stringify(start1));
 check("183 ค่าติ๊กจำในเครื่อง", (await p.evaluate(() => localStorage.getItem("poster-link-on"))) === "1");
+// ติ๊กจับคู่แล้วไม่มีแถบเปอร์เซ็นต์ บอกสถานะบรรทัดเดียวกลางแถวตรงกับปุ่ม กรอบสูงเท่าตอนไม่ติ๊ก (BUGS ข้อ 252)
+const ls = await p.evaluate(() => { const r = document.querySelector("[data-run-idle]"), t = r?.querySelector(".runl1")?.getBoundingClientRect(), b = document.querySelector("[data-start]").getBoundingClientRect();
+  return { txt: r?.querySelector("[data-link-status]")?.textContent ?? null, bar: !!r?.querySelector(".bar"), h: Math.round(document.querySelector(".pact-msg").getBoundingClientRect().height), dmid: t ? Math.round((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2) : null }; });
+check("252 ติ๊กจับคู่แล้วไม่มีแถบเปอร์เซ็นต์ ขึ้น จับคู่ปกแทน ไฟล์หนังไม่ถูกแตะ กลางแถวตรงกับปุ่ม", ls.txt === "จับคู่ปกแทน ไฟล์หนังไม่ถูกแตะ" && !ls.bar && Math.abs(ls.dmid ?? 9) <= 1, JSON.stringify(ls));
 if (SHOTS) await p.screenshot({ path: `${OUT}/5-ติ๊กจับคู่ปก.png` });
 await clearLog();
 await p.click("[data-start]");

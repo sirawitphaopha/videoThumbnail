@@ -2,9 +2,11 @@
    แยกจาก lib/watchJob.ts เพราะแก้ไฟล์นั้นแล้วหน้าโหลดใหม่ทั้งหน้า · ความเร็วค้างข้ามเรื่องแบบ MPC-HC เปิดหนังใหม่แล้ว useWatch สั่ง mpv ซ้ำ */
 import { useSyncExternalStore } from "react";
 import { inApp, vidApi } from "../../lib/api";
+import { getWatchPrefs } from "../../lib/watchPrefs";
 
 export const SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
-let speed = 1;
+// ความเร็วตอนเปิดโปรแกรมตามค่าตั้งการเล่นวิดีโอ (BUGS ข้อ 256.1 เดิมเริ่มที่ 1 เสมอ)
+let speed = getWatchPrefs().speed;
 const subs = new Set<() => void>();
 export const getSpeed = () => speed;
 export const useSpeed = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => speed);

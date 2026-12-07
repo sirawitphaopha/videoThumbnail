@@ -53,8 +53,11 @@ export default function PosterOptions({ pg }: { pg: PoAll }) {
               <div className="runline idle" data-run-idle>
                 <div className="runtxt">
                   {/* ที่ว่างไม่พอขึ้นแทนคำว่ายังไม่เริ่ม บรรทัดเดียวเท่าเดิม แถบไม่สูงขึ้น (BUGS ข้อ 94) */}
-                  <div className="runl1" style={posterShort ? { color: "#94680f" } : undefined} data-space-short={posterShort ? "" : undefined}>{posterShort ?? "ยังไม่เริ่ม 0%"}</div>
-                  <div className="bar" role="progressbar" aria-label="ความคืบหน้า" aria-valuenow={0} aria-valuemin={0} aria-valuemax={100}><i style={{ width: 0 }} /></div>
+                  {/* ติ๊กจับคู่ปกแทน ไม่มีงานเขียนไฟล์ จึงไม่มีแถบเปอร์เซ็นต์ บอกสถานะเป็นบรรทัดเดียวกลางแถว ความสูงแถวมาจากปุ่มด้านขวา (BUGS ข้อ 252) */}
+                  {linkOn
+                    ? <div className="runl1" data-link-status>{linkBusy ? "กำลังจับคู่ปก…" : "จับคู่ปกแทน ไฟล์หนังไม่ถูกแตะ"}</div>
+                    : <div className="runl1" style={posterShort ? { color: "#94680f" } : undefined} data-space-short={posterShort ? "" : undefined}>{posterShort ?? "ยังไม่เริ่ม 0%"}</div>}
+                  {!linkOn && <div className="bar" role="progressbar" aria-label="ความคืบหน้า" aria-valuenow={0} aria-valuemin={0} aria-valuemax={100}><i style={{ width: 0 }} /></div>}
                 </div>
               </div>
             )}

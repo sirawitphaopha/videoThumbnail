@@ -120,3 +120,14 @@
 .ocr-bar2 { height: 8px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
 .ocr-bar2 span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .ocr-opening { display: flex; align-items: center; gap: 10px; }
+
+/* แถวว่างของหน้า OCR แบบเปล่า สูงเท่าแถวมีภาพแบบเตี้ย ไม่มีสีตอนชี้ (BUGS ข้อ 261.8) */
+.ocr-grid tr.ocr-blankrow td { height: 36px; background: transparent; }
+.ocr-grid tr.ocr-blankrow { pointer-events: none; }
+
+/* วงหมุนตอนดึงภาพหนังข้างหลังซับ ลอกจาก .gvring ของหน้าแตกเฟรม (framegrab.css) (BUGS ข้อ 264) */
+.ocr-scrwrap { position: relative; }
+.ocr-frring { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 54px; height: 54px; pointer-events: none; }
+.ocr-frring svg { position: absolute; inset: 0; }
+.ocr-frspin { transform-origin: 27px 27px; animation: ocr-frspin 1s linear infinite; }
+@keyframes ocr-frspin { to { transform: rotate(360deg); } }

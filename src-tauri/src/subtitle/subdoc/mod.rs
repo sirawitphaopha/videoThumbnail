@@ -364,6 +364,8 @@ pub fn subdoc_open_autosave(app: AppHandle, path: String) -> Result<SubDoc, Stri
 // ---------------------------------------------------------------- เทส
 
 mod autosave;
+// ซับเปล่าของปุ่มเปิดหน้าแก้ซับ (BUGS ข้อ 251)
+pub mod newdoc;
 pub use autosave::*;
 
 mod convert;

@@ -249,8 +249,8 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 /* ตัวอย่างเมนูข้างรายการติ๊ก (BUGS ข้อ 203.54) เมนูจริงวางนิ่งในการ์ด ไม่ลอย ไม่มีเงา ไม่กดได้ */
 .ctxbody { display: flex; align-items: flex-start; gap: 18px; }
 .ctxbody > .ctxgrid { flex: 1 1 auto; min-width: 0; }
-.mm.mm-demo { position: static; z-index: auto; flex: none; max-height: none; overflow: visible; box-shadow: 0 4px 12px rgba(60,25,40,.08); pointer-events: none; user-select: none; }
-.mm.mm-demo .mm-item { cursor: default; }
+.mm.mm-demo { position: static; z-index: auto; flex: none; max-height: none; overflow: visible; box-shadow: 0 4px 12px rgba(60,25,40,.08); user-select: none; }
+/* ตัวอย่างรับเมาส์เหมือนของจริง ชี้แล้วแถวเปลี่ยนสี กางเมนูย่อย (BUGS ข้อ 286.1 286.3 เดิมไม่รับเมาส์) */
 /* หมายเหตุนอกตัวอย่างเมนู ลูกศรชี้ข้อ (BUGS ข้อ 203.54.1) กันที่ทางซ้ายไว้ให้หมายเหตุ ไม่ทับช่องติ๊ก */
 .ctxpv { position: relative; flex: none; }
 .ctxpv.withnote { padding-left: 150px; }
@@ -266,10 +266,7 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 .mm.mm-fly .mm-item { gap: 6px; padding-right: 14px; }
 .mm.mm-fly .mm-ic { width: 16px; }
 .mm .mm-on { flex: none; margin-left: auto; padding-left: 12px; box-sizing: content-box; color: var(--accent-ink); }
-/* เส้นคั่นระหว่างข้อในกล่องย่อย ไม่โล่ง (BUGS ข้อ 175.93 "มันยังโล่ง … ใส่ขีดสิ") */
-.mm.mm-fly { gap: 0; }
-.mm.mm-fly .mm-item { border-radius: 0; }
-.mm.mm-fly .mm-item + .mm-item { border-top: 1px solid var(--line); }
+/* กล่องย่อยไม่มีเส้นคั่นระหว่างข้อแล้ว ข้อขอบมนเหมือนเมนูหลัก (BUGS ข้อ 280 พี่กันถาม "เส้นมันแปลกๆนะ ทำไมมันไม่ตรง เเละไม่ต้องมีก็ได้ไหม เส้น" · เดิมใส่ตามข้อ 175.93 เส้นยาวเต็มกล่องแต่ข้อมีขอบมนกับระยะเว้นข้าง ตาเห็นเส้นเลยข้อ) */
 /* ตัวเลขในแถบกรองปกเป็นป้ายตัวหนาสีเข้ม (BUGS ข้อ 178.1 "ตัวเลข ทำให้มันเด่นที") · ระยะห่างระหว่างแถวปก 26 เหลือ 14 จุด (178.2 "ลดระยะห่างหย่อย") */
 .shelffilter .cnt { margin-left: 6px; padding: 0 7px; border-radius: 9px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .shelffilter button.on .cnt { background: color-mix(in srgb, var(--accent) 24%, transparent); }
@@ -278,6 +275,8 @@ ol.steps { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height:
 .mm:has(.mm-on + .mm-more) .mm-item:has(.mm-on):not(:has(.mm-more))::after { content: ""; flex: none; width: 20px; }
 /* ชื่อในข้อเมนูยาวเกินกล่องหดได้ ไม่ดันลูกศรเมนูย่อยตกขอบ ชื่อล้นจางท้ายด้วยตัวกลาง longName (BUGS ข้อ 178.22) · เครื่องหมายถูกในช่องไอคอนสีเข้ม */
 .mm-item .mm-lbl { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+/* ชื่อข้อตัดส่วนที่ล้น กล่องสูงเท่าบรรทัดพอดี สระบนกับวรรณยุกต์ซ้อน (ตั้ง ที่) โดนตัดด้านบน ขยายที่ว่างในกล่องขึ้นลงอย่างละ 4 จุดแล้วหักคืนด้วยขอบติดลบ แถวสูงเท่าเดิม (BUGS ข้อ 281 พี่กันสั่ง "ตั้ง ไม่โทหาย ฝากดูเรื่องวรรณยุกในคลิกขวาให้หมด") */
+.mm-item .mm-lbl, .mm-head { padding-block: 4px; margin-block: -4px; }
 .mm-item .mm-ic .mm-check { color: var(--accent-ink); }
 /* จำนวนเรื่องท้ายข้อเมนู ชิดขวาเรียงตรงกันทุกข้อ ข้อที่มีลูกศรเมนูย่อยกับข้อที่ไม่มีตรงแนวกัน (BUGS ข้อ 178.23) */
 .mm-hint { flex: none; margin-left: auto; padding-left: 16px; color: var(--txt3); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -309,3 +308,16 @@ body:has([data-onviewer]) .mm { z-index: calc(var(--z-viewer) + 1); }
 .mm.mm-fly .mm-item { border-radius: 7px; }
 /* หัวข้อเฟรม ปุ่มที่ตั้งต้นกับปุ่มลืมคำตอบกว้างเท่ากัน ขอบขวาตรงกันอยู่แล้ว (BUGS ข้อ 203.75 "ที่ตั้งต้น ยาวเท่ากับ ลืมคำตอบ") ความกว้างขั้นต่ำ ไม่ล็อกตายตัว */
 [data-frames-cache-reset], [data-frames-hdr-clear] { min-width: 82px; justify-content: center; }
+.mm-tag.mm-lead { margin-left: 0; margin-right: 6px; }
+/* รายการติ๊กของหน้าตั้งค่าเมนูคลิกขวา คำอธิบายข้อย่อยใต้ชื่อ ข้อที่ต้องคงไว้ล็อก (BUGS ข้อ 286.2) */
+.ctxchk { align-items: flex-start; }
+.ctxchk .box { margin-top: 2px; }
+.ctxlbl { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+.ctxsubs { color: var(--txt3); font-size: 12px; line-height: 1.5; }
+.ctxlock { color: var(--accent-ink); font-size: 12px; }
+.ctxchk.lock { cursor: not-allowed; }
+.ctxchk.lock .box { opacity: .55; }
+/* ช่องติ๊กข้อย่อยเยื้องเข้าใต้ข้อหลัก ตัวเล็กกว่า (BUGS ข้อ 286.4) */
+.ctxcell { display: flex; flex-direction: column; min-width: 0; }
+.ctxsubchks { display: flex; flex-direction: column; margin-left: 28px; }
+.ctxchk.ctxsubchk { padding: 2px 0; font-size: 13px; }

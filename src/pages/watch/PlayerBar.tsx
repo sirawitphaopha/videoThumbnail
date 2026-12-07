@@ -1,6 +1,5 @@
 /* แถบปุ่มใต้ภาพของหน้าดูหนัง (BUGS ข้อ 170 ขั้น 3) เส้นเวลา ปุ่มเล่น เดินทีละเฟรม เวลา ความดัง แทร็ก โหมดเลือกช่วง เต็มจอ
    โหมดเลือกช่วงอยู่ข้างเส้นเวลา (ROADMAP 28.28.5) เปิดแล้วกดเส้นเวลาได้ช่วงย้อน 1 วินาที ไปข้างหน้า 4 วินาที */
-import Dropdown, { type DdOption } from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import type { Tip } from "../../lib/codecAdv";
 import { FixedTime } from "../../components/ui";
@@ -12,7 +11,6 @@ import { clock, spanMs } from "../framegrab/grabCalc";
 import { scenesOf, sceneStep, snapTo, useSceneSt } from "../../lib/sceneJob";
 import Timeline from "./Timeline";
 import type { WatchCtx } from "./useWatch";
-import { codecLabel, pickTrack, trackName } from "./tracks";
 
 const DROP_TIP: Tip = { w: "จำนวนเฟรมที่โปรแกรมข้ามไปตั้งแต่เปิดหนัง เพราะเครื่องถอดหรือวาดภาพไม่ทันเวลา ภาพจึงกระตุก\nเป็นศูนย์คือเล่นครบทุกเฟรม ตัวเลขขึ้นเรื่อย ๆ ตอนเล่นแปลว่าเครื่องทำงานหนักเกิน ลองปิดโปรแกรมอื่นที่เปิดค้างไว้", o: [] };
 const rangeTip = (): Tip => ({ w: "", o: [
@@ -31,10 +29,6 @@ export function PlayerBar({ pg, onFull, full, onGrab }: { pg: WatchCtx; onFull: 
   const t = w.table;
   // เวลาบทจาก ffprobe เป็นเวลาจริงในไฟล์ แปลงเป็นเวลานับจากเฟรมแรกของเส้นเวลา (BUGS ข้อ 177.3)
   const chapters = chs.map((c) => ({ ms: firstMs(t, c.start - t.start), title: c.title }));
-  const auds = w.tracks.filter((x) => x.kind === "audio");
-  const audOpts: DdOption<string>[] = auds.map((x, i) => ({ value: String(x.id), label: trackName(x, i), note: codecLabel(x.codec) }));
-  const audSel = String(auds.find((x) => x.selected)?.id ?? auds[0]?.id ?? "");
-  const pick = (kind: "audio" | "sub") => (v: string) => pickTrack(kind, v);
   const wait = ready ? undefined : "กำลังเปิดหนัง รอสักครู่";
   // จุดเปลี่ยนฉาก keyframe ในหนังก่อน แบบละเอียดถ้าหาไว้แล้ว (ROADMAP 28.25.3 28.25.4) · ส่งทุกจุด เส้นเวลาเว้นขีดที่ชิดกันเอง
   // (BUGS ข้อ 175.100 "ทำไมหนังเราไม่มีเเถบคีย์เฟรมแบบนี้" เดิมเกิน 1,500 จุดไม่วาดเลย หนังยาวสองชั่วโมงไม่มีขีด)
@@ -77,7 +71,7 @@ export function PlayerBar({ pg, onFull, full, onGrab }: { pg: WatchCtx; onFull: 
               <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" fillOpacity=".15" />{w.volume > 0 ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m16 9 5 6M21 9l-5 6" />}</svg>
             <input type="range" className="wvol" min={0} max={150} step={1} value={w.volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="ความดัง" title={`ความดัง ${w.volume}%`} data-wvol />
           </label>
-          {auds.length > 1 && <Dropdown label="แทร็กเสียง" value={audSel} options={audOpts} onChange={pick("audio")} />}
+          {/* ดรอปดาวน์เลือกเสียงเอาออก เลือกเสียงจากเมนูคลิกขวา (BUGS ข้อ 277 พี่กันสั่ง "ปุ่มเลือกเสียงตรงนี้เอาออก") */}
           {/* ปุ่มเลือกซับย้ายไปอยู่เมนูคลิกขวาบนภาพหนัง ไม่กินที่แถบล่าง (BUGS ข้อ 175.87 "เอาปุ่มซับนี้ออก") */}
           <button type="button" className="btn btn-ghost btn-icon" onClick={onFull} aria-pressed={full} aria-label={full ? "ออกจากเต็มจอ" : "เต็มจอ"} title={`${full ? "ออกจากเต็มจอ" : "เต็มจอ"} (${keyLabel("watch.full")})`} data-wfull><IcExpand /></button>
         </div>

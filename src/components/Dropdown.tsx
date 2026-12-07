@@ -13,6 +13,8 @@ import { IcChevronDown, IcSearch } from "./icons";
 export type DdOption<T extends string> = { value: T; label: string; group?: string; sub?: string;
   /** คำสั้นจาง ๆ ท้ายแถว เช่น ดูภาพรวม (BUGS ข้อ 42 "เน้นเนียน เน้นเนิร์ด") */
   note?: string;
+  /** ป้ายเล็กหน้าชื่อ แบบป้าย PNG ของเมนูคลิกขวา เช่น จับคู่ (BUGS ข้อ 272) */
+  lead?: string;
   /** เหตุผลที่เลือกแถวนี้ไม่ได้ · แถวจาง ชี้แล้วขึ้นเหตุผล กดไม่เลือก */
   off?: string };
 
@@ -167,7 +169,7 @@ export default function Dropdown<T extends string>(p: {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(o.value)}
             >
-              <span style={{ whiteSpace: "nowrap" }}>{o.label}</span>
+              {o.lead && <span className="mm-tag mm-lead">{o.lead}</span>}<span style={{ whiteSpace: "nowrap" }}>{o.label}</span>
               {o.note && <span className="note">{o.note}</span>}
               {o.value === p.value && (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>

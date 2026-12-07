@@ -3,6 +3,7 @@
 // ออกด้วย Esc หรือ F11 หรือปุ่มเดิม · ตัวตรวจตั้ง window.__fullDry ไม่ให้หน้าต่างเต็มจอจริง (กฎห้ามเด้งขึ้นจอตอนพี่กันลงเวร)
 import { useEffect, useState } from "react";
 import { inApp } from "./api";
+import { uiLog } from "./uilog";
 
 let on = false;
 const subs = new Set<(v: boolean) => void>();
@@ -10,6 +11,8 @@ const subs = new Set<(v: boolean) => void>();
 export async function setFull(v: boolean) {
   if (v === on) return;
   on = v;
+  // จดทุกครั้งที่สั่งเต็มจอ รวมที่สั่งจากคีย์ลัด ไม่ใช่แค่กดปุ่ม (BUGS ข้อ 271.3 จอดำรอบหน้าต่าง แถบงานหาย)
+  uiLog("กด", v ? "สั่งเข้าเต็มจอ" : "สั่งออกจากเต็มจอ", `หน้าต่าง ${innerWidth}×${innerHeight}`);
   document.documentElement.toggleAttribute("data-full", v);
   subs.forEach((f) => f(v));
   const dry = (window as unknown as { __fullDry?: (v: boolean) => void }).__fullDry;

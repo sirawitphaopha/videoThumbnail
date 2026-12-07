@@ -116,12 +116,20 @@
 :root[data-longname="slide"] :is([data-ov="m"], [data-ov="c"]) { transition: text-indent .25s ease; }
 :root[data-longname="slide"] :is([data-ov="m"], [data-ov="c"]):hover { text-indent: calc(-1 * var(--ov, 0px)); transition: text-indent var(--ovt, 2s) linear .3s; }
 :root[data-longname="slide"] [data-ov="m"]:hover { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
-/* แบบ 3 ชื่อใต้ปกจางกลางชื่อ ปีในวงเล็บอยู่ท้ายเสมอ (ShelfPage แยกชื่อกับปี) */
-:root[data-longname="year"] .bn1:has(> .bn1-t) { display: flex; min-width: 0; }
-.bn1 > .bn1-t { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
-.bn1 > .bn1-y { flex: none; padding-left: 4px; }
+/* ชื่อใต้ปกบนชั้นวาง ชี้ตรงไหนของการ์ดก็ได้ ชื่อวิ่งไปกลับวนไม่หยุดตลอดที่ชี้ แบบหัวเมนูคลิกขวา (BUGS ข้อ 257.1 "มันต้องไม่หยุดวิ่งสิ") */
+/* วิ่งด้วย transform ของกล่องลูก .bn1-run (BUGS ข้อ 257.6) · เดิมวิ่งด้วย text-indent ค่าที่วัดได้เปลี่ยนแต่จอไม่วาดใหม่ ชื่อค้างที่ต้นชื่อ (วัด -150 จุดแต่ภาพยังอยู่ที่ 0)
+   ชื่อใต้ปกบนการ์ดไม่ใช้ text-indent ของแบบ 4 ทั่วไป ไม่งั้นเลื่อนซ้อนสองชั้น */
+@keyframes bn1-run { 0%, 10% { transform: translateX(0); } 90%, 100% { transform: translateX(calc(-1 * var(--ov, 0px))); } }
+:root[data-longname="slide"] .book .bn1:is([data-ov="m"], [data-ov="c"]), :root[data-longname="slide"] .book .bn1:is([data-ov="m"], [data-ov="c"]):hover { text-indent: 0; transition: none; }
+:root[data-longname="slide"] .book:hover .bn1[data-ov="m"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+:root[data-longname="slide"] .book:hover .bn1[data-ov="m"] > .bn1-run { display: inline-block; white-space: nowrap; animation: bn1-run calc(var(--ovt, 2s) + 1.2s) linear .3s infinite alternate; }
+/* แบบ 3 ชื่อใต้ปกจางกลางชื่อ ปีในวงเล็บอยู่ท้ายเสมอ (ShelfPage แยกชื่อกับปี) · กล่องลูก .bn1-run ไม่มีกรอบของตัวเองในแบบนี้ ชื่อกับปีเป็นชิ้นของ flex ตรง */
+:root[data-longname="year"] .bn1:has(.bn1-t) { display: flex; min-width: 0; }
+:root[data-longname="year"] .bn1 > .bn1-run { display: contents; }
+.bn1 .bn1-t { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+.bn1 .bn1-y { flex: none; padding-left: 4px; }
 :root[data-longname="year"] .bn1[data-ov="m"] { -webkit-mask-image: none; mask-image: none; }
-:root[data-longname="year"] .bn1[data-ov="m"] > .bn1-t { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+:root[data-longname="year"] .bn1[data-ov="m"] .bn1-t { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
 /* แบบ 1 ชื่อใต้ปกขึ้นได้สองบรรทัด ทุกเรื่องจองสองบรรทัดเท่ากัน ปกแถวเดียวกันตรงแนว · ยาวเกินสองบรรทัดจางท้ายบรรทัดที่สอง */
 :root[data-longname="two"] .bn1 { white-space: normal; height: calc(1.6em * 2); overflow: hidden; }
 :root[data-longname="two"] .bn1[data-ov="t"] { -webkit-mask-image: linear-gradient(180deg, #000 50%, transparent 50%), linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(180deg, #000 50%, transparent 50%), linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
@@ -148,3 +156,5 @@
 .mm-head .mm-run { display: inline-block; white-space: nowrap; }
 :root[data-longname] .mm-head:is([data-ov="m"], [data-ov="c"]), :root[data-longname] .mm-head:is([data-ov="m"], [data-ov="c"]):hover { text-indent: 0; transition: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
 :root[data-longname] .mm-head:is([data-ov="m"], [data-ov="c"]) .mm-run { animation: mm-head-run calc(var(--ovt, 2s) * 1.3 + 1.5s) linear infinite alternate; }
+/* กล่องข้อความตอนชี้ที่วาดในหน้า (lib/hoverTitle.ts BUGS ข้อ 257.6) ไม่รับเมาส์ ขึ้นบรรทัดใหม่ตามข้อความ */
+.htip { position: fixed; z-index: 96; max-width: 420px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--txt); font-size: 12.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; box-shadow: 0 6px 18px rgba(80, 30, 50, .14); pointer-events: none; }

@@ -16,6 +16,7 @@ import SettingsPage from "./pages/settings/SettingsPage";
 import BitratePage from "./pages/bitrate/BitratePage";
 import DevParts from "./pages/dev/DevParts";
 import ShelfPage from "./pages/shelf/ShelfPage";
+import { withCover } from "./pages/shelf/ShelfGrid";
 import PosterPage, { posterStartOf, type PosterStart } from "./pages/poster/PosterPage";
 import LinkPage from "./pages/link/LinkPage";
 import { setLinkJob, useLinkJob } from "./lib/linkJob";
@@ -62,11 +63,15 @@ function Frame() {
   const [posterPath, setPosterPath] = useState<string | null>(null);
   /** มาจากปุ่มรวมเข้าไฟล์บนชั้นวาง · ใส่รูปกับค่าครอปของปกจับคู่ให้ด้วย */
   const [posterImage, setPosterImage] = useState<PosterStart | null>(null);
+  /** หน้าใส่โปสเตอร์เปิดจากเมนูส่งไปเป็นปกของหน้าดูหนัง มีปุ่มกลับหน้าดูหนัง (BUGS ข้อ 268) */
+  const [posterFromWatch, setPosterFromWatch] = useState(false);
   /** มาจากปุ่มเสียงและซับบนชั้นวาง · หน้าเสียงและซับใส่ไฟล์หนังให้เลย */
   const [avPath, setAvPath] = useState<string | null>(null);
   /** หน้าข้อมูลไฟล์ เปิดจากปุ่มข้อมูลไฟล์ในแผงขวาของชั้นวาง */
   const [infoId, setInfoId] = useState<string | null>(null);
-  const infoMovie = infoId ? movies.find((m) => m.id === infoId) ?? null : null;
+  // ผ่าน withCover แบบชั้นวาง ปกที่จับคู่ไว้ขึ้นในหน้า MediaInfo ด้วย (BUGS ข้อ 259 เดิมส่งข้อมูลจากคลังตรง ช่อง thumb ว่าง)
+  const infoRaw = infoId ? movies.find((m) => m.id === infoId) ?? null : null;
+  const infoMovie = infoRaw ? withCover(infoRaw, "tall") : null;
   /** เรื่องที่เลือกบนชั้นวาง เก็บไว้ตรงนี้ ไปหน้าอื่นแล้วกลับมาต้องยังเลือกเรื่องเดิม */
   const [shelfSel, setShelfSel] = useState<string | null>(null);
   /** มาจากปุ่มบนการ์ดสถานะของชั้นวาง · หน้าตรวจไฟล์ตรวจเรื่องนั้นเลย หรือเปิดผลตรวจ */
@@ -78,7 +83,9 @@ function Frame() {
   const goPage = (p: Page) => { setPage(p); if (p === "shelf") setInfoId(null); };
   /** หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170) · แตกเฟรมจากหน้าไหนก็ได้ ส่งคำขอแล้วไปหน้าเฟรม · ดูหนังตรงเวลา ไปหน้าดูหนัง */
   const openGrab = (r: GrabReq) => { requestGrab(r); setPage("framegrab"); };
-  const openWatch = (path: string, id: string | null, ms = 0) => { watchOpen(path, id, ms); setPage("watch"); };
+  /** หน้าดูหนังเปิดจากชั้นวาง ปิดหนังแล้วกลับชั้นวาง (BUGS ข้อ 278 พี่กันสั่ง "เราเปิดดูจากชั้นหนัง พอปิดเเล้วมันต้องกลับไปชั้นหนัง") */
+  const watchFromShelf = useRef(false);
+  const openWatch = (path: string, id: string | null, ms = 0, play = false, fromShelf = false, fromStart = false) => { watchFromShelf.current = fromShelf; watchOpen(path, id, ms, play, fromStart); setPage("watch"); };
   /** มาจากปุ่มบิตเรตวิดีโอในแผงขวาของชั้นวาง · หน้าบิตเรตเปิดไฟล์นี้ให้เลย */
   const [bitratePath, setBitratePath] = useState<string | null>(null);
   /** มาจากเมนูคลิกขวาของหน้าดูหนัง · หน้า MediaInfo กับหน้าซับไตเติลเปิดไฟล์หนังนั้นให้เลย (BUGS ข้อ 177.8) */
@@ -138,16 +145,18 @@ function Frame() {
             {parts ? <DevParts /> : (
               <>
                 {slot("shelf", infoMovie ? <FileInfoPage m={infoMovie} onBack={() => setInfoId(null)} onAv={(path) => { setInfoId(null); setAvPath(path); setPage("av"); }} />
-                  : <ShelfPage onWatch={(path, id) => openWatch(path, id)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} sel={shelfSel} setSel={setShelfSel} />)}
+                  : <ShelfPage onWatch={(path, id, fs) => openWatch(path, id, 0, true, true, !!fs)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPosterFromWatch(false); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} sel={shelfSel} setSel={setShelfSel} />)}
                 {slot("watch", <WatchPage onGrab={openGrab} go={{
+                  onClosed: () => { if (watchFromShelf.current) { watchFromShelf.current = false; setPage("shelf"); } },
+                  onCover: (movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPosterFromWatch(true); setPage("poster"); },
                   onAv: (path) => { setAvPath(path); setPage("av"); },
                   onSubPage: (path) => { setSubPath(path); setPage("subtitle"); },
                   // หนังบนชั้นวางไปหน้าข้อมูลไฟล์ของชั้นวาง ได้ปกกับค่า hash ที่จดไว้ ไม่อยู่บนชั้นวางไปหน้า MediaInfo
                   onInfo: (path, id) => { if (id && movies.some((m) => m.id === id)) { setInfoId(id); setPage("shelf"); } else { setMiPath(path); setPage("mediainfo"); } },
                 }} />)}
-                {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPage("poster"); }} onSettings={() => { requestSettingsSec("frames"); setPage("settings"); }} />)}
-                {slot("gallery", <GalleryPage onWatch={openWatch} onGrab={openGrab} onCover={(movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPage("poster"); }} />)}
-                {slot("poster", <PosterPage initialPath={posterPath} initialImage={posterImage} onPage={goPage} onShelf={(id) => { setShelfSel(id); setPage("shelf"); }} onConsumed={() => { setPosterPath(null); setPosterImage(null); }} />)}
+                {slot("framegrab", <FrameGrabPage onWatch={openWatch} onCover={(movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPosterFromWatch(false); setPage("poster"); }} onSettings={() => { requestSettingsSec("frames"); setPage("settings"); }} />)}
+                {slot("gallery", <GalleryPage onWatch={openWatch} onGrab={openGrab} onCover={(movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPosterFromWatch(false); setPage("poster"); }} />)}
+                {slot("poster", <PosterPage back={posterFromWatch ? { label: "กลับหน้าดูหนัง", run: () => { setPosterFromWatch(false); setPage("watch"); } } : null} initialPath={posterPath} initialImage={posterImage} onPage={goPage} onShelf={(id) => { setShelfSel(id); setPage("shelf"); }} onConsumed={() => { setPosterPath(null); setPosterImage(null); }} />)}
                 {slot("link", <LinkPage />)}
                 {slot("av", <AvPage initialPath={avPath} onConsumed={() => setAvPath(null)} onPage={goPage} onGraph={(path, track) => openGraph({ path, track })} />)}
                 {slot("check", <CheckPage req={checkReq} onConsumed={() => setCheckReq(null)} onGraph={openGraph} onPage={goPage} onInfo={setInfoId} />)}

@@ -11,7 +11,7 @@ import { IcExpand } from "../../components/icons";
 import { type Page } from "../../components/Sidebar";
 import { type PosterStart } from "./PosterPage";
 
-export type PoProps = { initialPath: string | null; initialImage?: PosterStart | null; onPage: (pg: Page) => void; onConsumed: () => void; /** ไปชั้นวางพร้อมเลือกเรื่องนั้น (BUGS ข้อ 185) */ onShelf?: (id: string) => void };
+export type PoProps = { /** มาจากหน้าอื่นที่ส่งภาพมาเป็นปก ปุ่มกลับบนแถบชื่อ (BUGS ข้อ 268) */ back?: { label: string; run: () => void } | null; initialPath: string | null; initialImage?: PosterStart | null; onPage: (pg: Page) => void; onConsumed: () => void; /** ไปชั้นวางพร้อมเลือกเรื่องนั้น (BUGS ข้อ 185) */ onShelf?: (id: string) => void };
 
 export function usePosterBase(p: PoProps) {
   const { settings } = useSettings();

@@ -246,8 +246,19 @@
 .logkind.k-กด, .logkind.k-หน้า { background: #eef4fb; color: #3c5f86; }
 /* หัวข้อซับไตเติลในหน้าตั้งค่า ช่องตัวเลขกับหน้าต่างคำที่ผู้ใช้เพิ่ม (BUGS ข้อ 242.2) */
 .subctl { display: inline-flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
-.subnum { display: inline-flex; align-items: center; gap: 6px; }
-.subnum .inp { width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+/* ช่องตัวเลขหัวข้อซับไตเติล กรอบ .imgnum กว้าง 60 สูงเท่าปุ่มตัวเลือก (BUGS ข้อ 248) · หน่วยอยู่นอกกรอบ (BUGS ข้อ 248.2 พี่กันสั่ง "เอาหน่วยออกจากปุ่ม")
+   ช่องหน่วยกว้างคงที่พอหน่วยที่ยาวสุด (ตัวต่อวินาที มิลลิวินาที) กรอบทุกแถวจึงตรงแนวเดียวกัน หน่วยชิดซ้ายเป็นแนวเดียวกัน */
+.subnum { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.imgnum.subbox { width: 60px; height: 32px; }
+.subunit { width: 60px; font-size: 12.5px; color: var(--txt3); text-align: left; white-space: nowrap; }
+/* ปุ่มของหัวข้อซับไตเติลเรียงเป็นแนวเดียวกันแบบหัวข้ออื่น (BUGS ข้อ 248.1) · แนว 260 แบบหัวข้อใส่โปสเตอร์ แนว 391 แบบหัวข้อกราฟเสียง
+   ปุ่มในกลุ่มกว้างเท่ากัน ช่วงเวลาสองช่องรวมกันกว้าง 260 · ปุ่มเดี่ยวกว้างเท่าช่องตัวเลขรวมหน่วย 126 */
+[data-setcard="subtitle"] :is([data-sub-row="thaiseg"], [data-sub-row="player"], [data-sub-row="autosave"], [data-sub-row="enc"], [data-sub-row="font"]) .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; box-sizing: border-box; width: 260px; }
+[data-setcard="subtitle"] :is([data-sub-row="thaiseg"], [data-sub-row="autosave"], [data-sub-row="enc"], [data-sub-row="font"]) .seg { width: 391px; }
+[data-setcard="subtitle"] [data-sub-row="ocrlang"] .dd { width: 260px; box-sizing: border-box; }
+[data-setcard="subtitle"] [data-sub-row="dur"] .subctl { width: 260px; flex-wrap: nowrap; justify-content: space-between; gap: 6px; }
+[data-setcard="subtitle"] [data-sub-row="dur"] .subnum:first-child .subunit { width: auto; }
+[data-setcard="subtitle"] [data-sub-row="dict"] .btn { width: 126px; justify-content: center; }
 .udict { display: flex; flex-direction: column; gap: 12px; max-height: 60vh; overflow: auto; }
 .udfile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .udhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
@@ -394,3 +405,16 @@
 /* ตาราง ภาพเล็กอยู่กลางช่องทั้งปกตั้งและปกแนวนอน (พี่กัน 7 พ.ย. 2569 *"ตอนปรับเป็นมุมมองตารา เราอยากห้รู้มันอยู่เเนวกลาง"*) */
 .lv td .th { margin-left: auto; margin-right: auto; }
 
+/* หัวข้อการเล่นวิดีโอ เรียงแนวแบบหัวข้อซับไตเติล (BUGS ข้อ 256.1 · 248.1) ปุ่มในกลุ่มกว้างเท่ากัน สองปุ่มกับดรอปดาวน์แนว 260 ห้าปุ่มแนว 391 */
+[data-setcard="video"] [data-vid-row] .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; box-sizing: border-box; width: 260px; }
+[data-setcard="video"] :is([data-vid-row="subscale"], [data-vid-row="volume"], [data-vid-row="seek"], [data-vid-row="speed"]) .seg { width: 391px; }
+[data-setcard="video"] [data-vid-row] .dd { width: 260px; box-sizing: border-box; }
+/* หน้าต่างเปิดหน้าแก้ซับเปล่า สองตัวเลือกเรียงคู่กัน (BUGS ข้อ 251) */
+.subnew { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.subnew-opt { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; height: auto; padding: 12px 14px; text-align: left; white-space: normal; }
+.subnew-opt b { font-size: 14px; }
+.subnew-opt .small { font-weight: 400; text-align: left; color: var(--txt2); }
+/* ตัวเลือกเปิดหน้าแก้ซับเปล่าวางใต้กรอบลากไฟล์ในหน้าซับ (BUGS ข้อ 251.2) สองตัวเลือกกว้างไม่เกิน 720 */
+.subnew-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.subnew-head { display: flex; flex-direction: column; gap: 2px; }
+.subnew-head b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--txt); }

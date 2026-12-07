@@ -198,7 +198,8 @@ function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel
     <div
       className={"book" + (wide ? " wide" : "") + (p.sel ? " sel" : "") + (p.multi ? " multi" : "") + (m.missing ? " missing" : "")}
       style={wide ? { width: p.width } : undefined}
-      title={[full, m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : ""].filter(Boolean).join("\n") || undefined}
+      // กล่องชื่อเต็มวาดในหน้า (lib/hoverTitle.ts) แทน title ของ Windows ที่ทำให้หน้าหยุดวาด ชื่อที่วิ่งค้าง (BUGS ข้อ 257.6)
+      data-htitle={[full, m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : ""].filter(Boolean).join("\n") || undefined}
       aria-label={full + ", " + labelOf(m, p.reminder) + (m.shownLink ? ", ปกจับคู่" : "") + (m.missing ? ", หาไฟล์ไม่เจอ" : "")}
       aria-pressed={p.sel}
       data-movie={m.name}
@@ -219,7 +220,8 @@ function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel
       {(p.showNames || p.showDots || m.shownLink) && (
         <div className="bname">
           {/* สามบรรทัด ชื่อ · เครื่องหมาย · ป้าย ตรงแนวกันทุกเรื่อง (พี่กันสั่ง 9 พ.ย. 2569 "ให้มันเป้นระเบีบย" · เลือกแบบ ค จากมอคอัป pick-ui แท็บ 5) · ชื่อยาวตัดท้าย ชี้ดูชื่อเต็ม */}
-          {p.showNames && <div className="bn1">{ym ? <><span className="bn1-t"><Hl text={ym[1]} used={p.used} /></span><span className="bn1-y">{ym[2]}</span></> : <Hl text={m.name} used={p.used} />}</div>}
+          {/* เนื้อชื่ออยู่ในกล่องลูก bn1-run ชื่อวิ่งด้วย transform ของกล่องลูก จอวาดแน่นอน เดิมวิ่งด้วย text-indent ค่าเปลี่ยนแต่จอไม่วาด ชื่อค้าง (BUGS ข้อ 257.6) */}
+          {p.showNames && <div className="bn1"><span className="bn1-run">{ym ? <><span className="bn1-t"><Hl text={ym[1]} used={p.used} /></span><span className="bn1-y">{ym[2]}</span></> : <Hl text={m.name} used={p.used} />}</span></div>}
           {(p.showNames || p.showDots || m.shownLink || !!m.likes?.length) && <div className="bn2">{p.showDots && <Badge kind={k} title={labelOf(m, p.reminder)} />}{m.shownLink && <LinkMark />}{p.showNames && <Stars m={m} />}<LikeMark m={m} /></div>}
           {p.showNames && <BookTags m={m} />}
         </div>

@@ -1,6 +1,7 @@
 /* ตัวดูซับรูป ภาพทีละหน้า แถบเวลา ความคืบหน้าตอนถอดครั้งแรก (แยกจาก SubViewer.tsx BUGS ข้อ 161 ชุด 6) */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardIcon, FixedTime, Keep, Phr, Skel, Switch } from "../ui";
+import { BgPick } from "../../pages/ocr/images";
 import { listen } from "@tauri-apps/api/event";
 import { isImgCancelled, subApi, type SubImg } from "../../lib/api";
 import type { AvTrack } from "../../lib/avJob";
@@ -84,6 +85,39 @@ function SimgProgress(p: { pct: number | null; since: number; onCancel: () => vo
   );
 }
 
+/** ภาพจากหนังตรงเวลาของซับ เป็นพื้นหลังของภาพเต็ม กับปุ่มเปิดปิดที่จำไว้ในเครื่อง · แยกจาก ImageView ตอนก้อนหลักยาวเกิน 200 บรรทัด (BUGS ข้อ 290 กฎแบ่งไฟล์ข้อ 173) */
+/** ล้อเมาส์หมุนลงไปถัดไป หมุนขึ้นย้อนกลับ เว้นระยะ 250 ms ต่อครั้ง · แยกจาก ImageView (BUGS ข้อ 290) */
+function useWheelStep(step: (dir: number) => void) {
+  const wheelAt = useRef(0);
+  return (e: React.WheelEvent) => {
+    if (Math.abs(e.deltaY) < 4) return;
+    const now = performance.now();
+    if (now - wheelAt.current < 250) return;
+    wheelAt.current = now;
+    step(e.deltaY > 0 ? 1 : -1);
+  };
+}
+
+function useBigFrame(big: SubImg | null, movie: string | undefined, d: number) {
+  const frames = useRef(new Map<number, string>());
+  const [bg, setBg] = useState<{ n: number; src: string } | null>(null);
+  // ปุ่มเปิดปิดภาพจากหนัง จำไว้ในเครื่อง (BUGS ข้อ 142 พี่กันขอ 16 พ.ย. 2569 "ขอปุ่มปิดภาพได้")
+  const [frameOn, setFrameOn] = useState(() => { try { return localStorage.getItem("sv-frame") !== "0"; } catch { return true; } });
+  const toggleFrame = () => setFrameOn((v) => { try { localStorage.setItem("sv-frame", v ? "0" : "1"); } catch { /* ไม่มีที่เก็บก็ใช้ค่าในหน้า */ } return !v; });
+  useEffect(() => {
+    if (!big || !movie || !frameOn) return;
+    const n = big.n;
+    const got = frames.current.get(n);
+    if (got) { setBg({ n, src: got }); return; }
+    let live = true;
+    // กลางช่วงที่ซับขึ้น ไม่เกินครึ่งวินาทีจากเวลาเริ่ม (ซับบางภาพไม่มีเวลาจบ)
+    const at = big.start + d + Math.min(0.5, big.end != null ? (big.end - big.start) / 2 : 0.2);
+    subApi.frame(movie, at, 720).then((src) => { frames.current.set(n, src); if (live) setBg({ n, src }); }, () => {});
+    return () => { live = false; };
+  }, [big, movie, d, frameOn]);
+  return { bg, frameOn, toggleFrame };
+}
+
 export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?: string; onClose?: () => void; onTotal?: (n: number) => void }) {
   const d = p.track.delay / 1000;
   // ภาพแรกของหน้า (นับจาก 0) แทนเลขหน้า เพราะจำนวนภาพต่อหน้าเปลี่ยนตามความสูงหน้าต่าง
@@ -155,23 +189,8 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
   // บอกจำนวนภาพรวมให้บรรทัดคำอธิบายใต้หัวหน้าต่าง (พี่กันขอ 16 พ.ย. 2569 "หาจุดเขียนจำนวนภาพรวมหน่อย")
   // ภาพจากหนังตรงเวลาของซับ เป็นพื้นหลังของภาพเต็ม ดึงจากไฟล์หนังทีละภาพแล้วจำไว้ ดึงไม่ได้ขึ้นพื้นตารางหมากรุกตามเดิม
   // (BUGS ข้อ 142 พี่กันขอ 16 พ.ย. 2569 "รอระบบ ที่ดึงเฟรมภาพจาดหลังมาได้")
-  const frames = useRef(new Map<number, string>());
-  const [bg, setBg] = useState<{ n: number; src: string } | null>(null);
-  // ปุ่มเปิดปิดภาพจากหนัง จำไว้ในเครื่อง (BUGS ข้อ 142 พี่กันขอ 16 พ.ย. 2569 "ขอปุ่มปิดภาพได้")
-  const [frameOn, setFrameOn] = useState(() => { try { return localStorage.getItem("sv-frame") !== "0"; } catch { return true; } });
-  const toggleFrame = () => setFrameOn((v) => { try { localStorage.setItem("sv-frame", v ? "0" : "1"); } catch { /* ไม่มีที่เก็บก็ใช้ค่าในหน้า */ } return !v; });
+  const { bg, frameOn, toggleFrame } = useBigFrame(big, p.movie, d);
   const movie = p.movie;
-  useEffect(() => {
-    if (!big || !movie || !frameOn) return;
-    const n = big.n;
-    const got = frames.current.get(n);
-    if (got) { setBg({ n, src: got }); return; }
-    let live = true;
-    // กลางช่วงที่ซับขึ้น ไม่เกินครึ่งวินาทีจากเวลาเริ่ม (ซับบางภาพไม่มีเวลาจบ)
-    const at = big.start + d + Math.min(0.5, big.end != null ? (big.end - big.start) / 2 : 0.2);
-    subApi.frame(movie, at, 720).then((src) => { frames.current.set(n, src); if (live) setBg({ n, src }); }, () => {});
-    return () => { live = false; };
-  }, [big, movie, d, frameOn]);
   const onTotal = p.onTotal;
   useEffect(() => { if (data) onTotal?.(data.total); }, [data, onTotal]);
   // ดึงภาพเดียวตามเลขภาพ (หน้าละ 1 ภาพ) ภาพเดิมค้างไว้จนภาพใหม่มา ไม่กระพริบ · กดรัวได้ ใช้ผลของครั้งล่าสุด
@@ -204,14 +223,7 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [big, total, start, per]);
   // ล้อเมาส์บนตารางหรือภาพเต็ม หมุนลงไปถัดไป หมุนขึ้นย้อนกลับ ครั้งละหนึ่งก้าว เว้นช่วง 250 ms กันหมุนทีเดียวข้ามหลายหน้า (พี่กันขอ 16 พ.ย. 2569 "สฎคลเมาส์ต้องเลื่อนลงได้")
-  const wheelAt = useRef(0);
-  const onWheel = (e: React.WheelEvent) => {
-    if (Math.abs(e.deltaY) < 4) return;
-    const now = performance.now();
-    if (now - wheelAt.current < 250) return;
-    wheelAt.current = now;
-    step(e.deltaY > 0 ? 1 : -1);
-  };
+  const onWheel = useWheelStep(step);
   const pages = Math.max(1, Math.ceil(total / per));
   const page = start / per;
 
@@ -261,6 +273,7 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
             <span className="small">{`ภาพที่ ${big.n} เวลา ${short(big.start + d)}${big.end != null ? `–${short(big.end + d)}` : ""} บนจอ ${big.canvas[0]} × ${big.canvas[1]}`}</span>
             <div style={{ display: "flex", gap: 6, flex: "none" }}>
               {/* สวิตช์ภาพหนัง ตัวเลื่อนบอกว่าเปิดหรือปิดอยู่ (พี่กันทัก 16 พ.ย. 2569 "กดเปิดกดปิดก็มีอะไรบอกหน่อยสิ") · ยังไม่มีวิดีโอ กดไม่ได้พร้อมเหตุผล */}
+              <BgPick />
               <label className={"sv-frame" + (movie ? "" : " off")} title={!movie ? "เพิ่มไฟล์วิดีโอก่อน จึงจะมีภาพจากหนัง" : frameOn ? "ปิดเพื่อซ่อนภาพจากหนัง เหลือพื้นตารางหมากรุก" : "เปิดเพื่อแสดงภาพจากหนังข้างหลังซับ"} data-bigsub-frame-toggle>
                 <Switch on={!!movie && frameOn} onChange={() => { if (movie) toggleFrame(); }} label="ภาพจากหนังข้างหลังซับ" />
                 <span>ภาพหนัง</span>
@@ -289,6 +302,8 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
             <span className="small" data-simg-count>{!data ? <Phr>กำลังถอดซับรูปเป็นภาพ ครั้งแรกต้องอ่านทั้งไฟล์ หนังยาวจึงใช้เวลาสักครู่ แต่ครั้งต่อไปจะเปิดได้ทันที</Phr>
               : total ? <>{`ภาพที่ ${start + 1}–${Math.min(total, start + per)} จาก ${total.toLocaleString("en-US")} ภาพ กดภาพเพื่อดูเต็ม`} <InfoTip title="ดูซับรูป" tip={SIMG_TIP} /></> : ""}</span>
             <div style={{ display: "flex", gap: 6, flex: "none" }}>
+              {/* สีพื้นหลังของภาพซับ ค่าเดียวกับหน้า OCR ตั้งต้นพื้นเทา ซับสีขาวไม่มีขอบมองเห็น (BUGS ข้อ 265 พี่กันสั่ง "บางซับมันมองไม่เห้น อันนี้แก้ที") */}
+              <BgPick />
               <button type="button" className={"btn btn-sm " + (page > 0 ? "btn-ghost" : "btn-wait")} aria-disabled={page === 0 || undefined} onClick={() => step(-1)}><IbBack size={15} />หน้าก่อน</button>
               <button type="button" className={"btn btn-sm " + (page < pages - 1 ? "btn-ghost" : "btn-wait")} aria-disabled={page >= pages - 1 || undefined} onClick={() => step(1)} data-simg-next><IbNext size={15} />หน้าถัดไป</button>
               {close}

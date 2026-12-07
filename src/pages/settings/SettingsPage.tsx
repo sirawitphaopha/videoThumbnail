@@ -17,6 +17,7 @@ import SetSubtitle from "./SetSubtitle";
 import SetLines from "./lines/SetLines";
 import SetKeys from "./keys/SetKeys";
 import SetPlayback from "./SetPlayback";
+import SetVideo from "./SetVideo";
 import SetFrames from "./SetFrames";
 import SetCtxMenus from "./SetCtxMenus";
 
@@ -36,6 +37,7 @@ export default function SettingsPage() {
       <SetCardsShelf pg={pg} />
       <SetCardsMedia pg={pg} />
       <SetPlayback pg={pg} />
+      <SetVideo pg={pg} />
       <SetFrames pg={pg} />
       <SetSubtitle pg={pg} />
       <SetThanks pg={pg} />

@@ -5,7 +5,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import RangeDialog from "../framegrab/RangeDialog";
 import { rangeAround, type Range } from "../framegrab/grabCalc";
-import { api, inApp, pickFile, playerApi, thumbUrl, type PlayerInfo } from "../../lib/api";
+import { api, grabApi, inApp, nextGrabJob, pickFile, playerApi, thumbUrl, type PlayerInfo } from "../../lib/api";
+import { seekOf } from "../../lib/vidFrames";
+import type { CoverImage } from "../poster/PosterPage";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { useLibrary } from "../../lib/library";
 import { useFullscreen } from "../../lib/fullscreen";
@@ -18,6 +20,7 @@ import type { GrabReq } from "../../lib/grabJob";
 import { copyFrame, itemOf, saveFrames, setLike } from "../framegrab/grabActions";
 import { PlayerBar } from "./PlayerBar";
 import WatchMenu, { type WatchAct } from "./WatchMenu";
+import { openSubFile, refreshTracks } from "./tracks";
 import { useFrameSave } from "../../components/saveMenu";
 import { askRename } from "../../lib/renameAsk";
 import { watchStartView } from "./WatchStart";
@@ -28,14 +31,16 @@ import { useChapters } from "./useChapters";
 import { useSpeed } from "./speed";
 import { firstMs } from "../../lib/watchJob";
 import MiPop from "./MiPop";
+import { getWatchPrefs } from "../../lib/watchPrefs";
 
 /** อัตราส่วนภาพที่แสดง จาก DAR ของไฟล์ ไม่มีใช้กว้างหารสูง */
 /** ของที่กางค้างอยู่ เมนูคลิกขวา ดรอปดาวน์ กล่อง ⓘ · มีอยู่ตอนกดเมาส์ลงบนภาพหนัง คลิกนั้นไม่หยุดหนัง (BUGS ข้อ 177.7) */
+// นับเฉพาะของที่แสดงบนจอ ตัวอย่างเมนูในหน้าตั้งค่าใช้คลาส mm ฝังในหน้าตลอดแม้ซ่อน เดิมคลิกซ้ายบนภาพจึงไม่หยุดหนังเลย (BUGS ข้อ 285 พี่กันถาม "ทำไมเรากดคลิกซ้ายที่หนัง เเล้วมันไม่หยุดให้นะ")
 const POPS = ".mm, .menu, [role=menu], [role=listbox], .infotip";
 const aspectOf =(dar: string, w: number, h: number) => { const m = /^(\d+):(\d+)$/.exec(dar); const v = m ? Number(m[1]) / Number(m[2]) : 0; return v > 0.2 && v < 5 ? v : w / Math.max(1, h) || 16 / 9; };
 
 /** เปิดหนังเรื่องนี้ในหน้าอื่นของโปรแกรม (BUGS ข้อ 177.8) · onInfo ส่งเลขเรื่องบนชั้นวางมาด้วยถ้ามี */
-export type WatchGo = { onAv: (path: string) => void; onSubPage: (path: string) => void; onInfo: (path: string, id: string | null) => void };
+export type WatchGo = { /** ปิดหนังแล้ว เปิดมาจากชั้นวางกลับชั้นวาง (BUGS ข้อ 278) */ onClosed?: () => void; onCover: (movie: string, image: CoverImage) => void; onAv: (path: string) => void; onSubPage: (path: string) => void; onInfo: (path: string, id: string | null) => void };
 
 export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void; go: WatchGo }) {
   const active = usePageActive(), activeRef = usePageActiveRef();
@@ -120,6 +125,17 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
     else if (a === "grabScene") grab(true, at);
     else if (a === "save") void saveFrames(gm, [itemOf(gm.table, at)], toast);
     else if (a === "copy") void copyFrame(gm, itemOf(gm.table, at), toast);
+    else if (a === "openOther") void pick();
+    else if (a === "closeMovie") { watchClose(); go.onClosed?.(); }
+    else if (a === "subFile") void openSubFile().then((err) => { if (err) toast({ kind: "bad", title: "เปิดไฟล์ซับไม่สำเร็จ", detail: err }); });
+    // ส่งไปเป็นปก ถอดภาพเต็ม PNG ของเฟรมนั้นแบบส่วนเลือกช่วง (RestPeek toCover) ไปหน้าใส่โปสเตอร์ทันที หน้านั้นรอภาพเอง (BUGS ข้อ 267)
+    else if (a === "cover") {
+      let file: string | null = null;
+      const job = grabApi.full(gm.movie, `wc${Date.now().toString(36)}`, nextGrabJob(), seekOf(gm.table, at), at, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${at}.png`; })
+        .then(() => { if (!file) throw new Error("ลองอีกครั้ง"); return file; });
+      job.catch(() => {});
+      go.onCover(gm.movie, job);
+    }
     else if (a === "rename") askRename(gm.movie);
     else if (a === "exitFull") setFull(false);
     else if (a === "infoPage") go.onInfo(gm.movie, w.id);
@@ -138,13 +154,15 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
     e.preventDefault();
     if (!gm) return;
     setMenu({ x: e.clientX, y: e.clientY, n: frame });
+    refreshTracks();
     if (!players) playerApi.list().then((l) => setPlayers(l.players)).catch(() => setPlayers([]));
   };
 
   const sceneJump = (d: 1 | -1) => { if (!w.table) return; const n = sceneStep(scenesOf(w.table).list, frame, d); if (n != null) pg.seekFrame(n); };
   useHotkeys([
     hk("watch.play", () => pg.toggle()), hk("watch.next", () => pg.step(1)), hk("watch.prev", () => pg.step(-1)),
-    hk("watch.fwd", () => pg.seekMs(w.posMs + 10_000)), hk("watch.back", () => pg.seekMs(w.posMs - 10_000)),
+    // ข้ามทีละกี่วินาทีตามค่าตั้งการเล่นวิดีโอ (BUGS ข้อ 256.1 เดิมตายตัว 10 วินาที)
+    hk("watch.fwd", () => pg.seekMs(w.posMs + getWatchPrefs().seekSec * 1000)), hk("watch.back", () => pg.seekMs(w.posMs - getWatchPrefs().seekSec * 1000)),
     hk("watch.mark-in", () => pg.mark("a")), hk("watch.mark-out", () => pg.mark("b")),
     hk("watch.range", () => setRangeMode(!getWatch().rangeMode)), hk("watch.grab", () => grab()), hk("watch.full", () => setFull(!full)),
     hk("watch.scene-next", () => sceneJump(1)), hk("watch.scene-prev", () => sceneJump(-1)),
@@ -166,7 +184,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       <span className="wspace" />
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => outside(null)} title="เปิดด้วยโปรแกรมเล่นที่ตั้งไว้ในหน้าตั้งค่าหัวข้อเปิดเล่นหนัง คลิกขวาบนภาพเลือกโปรแกรมอื่นได้" data-woutside><IbPlay size={15} />ดูในโปรแกรมข้างนอก</button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pick()} data-wopen><IcFile size={15} />เปิดไฟล์อื่น</button>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={watchClose} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-wclose><IcClose size={15} />ปิดหนัง</button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { watchClose(); go.onClosed?.(); }} title="ปิดหนังเรื่องนี้ กลับหน้าเลือกเรื่อง" data-wclose><IcClose size={15} />ปิดหนัง</button>
     </div>
   );
   return (
@@ -177,7 +195,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       {/* กดเมาส์ลงตอนเมนูคลิกขวาหรือของที่กางค้างอยู่ คลิกนั้นแค่ปิดเมนู หนังเล่นต่อ เมนูปิดตัวเองตอนกดลงก่อนตัวคลิกทำงาน จึงจำไว้ตั้งแต่ตอนกดลง
           (BUGS ข้อ 177.7 "ตั้งเงื่อนไขว่าคลิกซ้ายที่จอเเล้วหยุดจะต้องไม่มี popup คลิกขวา") */}
       <div className="wframe" ref={frameRef} data-vframe onContextMenu={openMenu}
-        onMouseDownCapture={() => { popAtDown.current = !!menu || !!document.querySelector(POPS); }}
+        onMouseDownCapture={() => { popAtDown.current = !!menu || [...document.querySelectorAll(POPS)].some((el) => el.getClientRects().length > 0); }}
         onClick={(e) => { if (e.button !== 0 || !gm || popAtDown.current || (e.target as HTMLElement).closest("button, a, input, [role=menu], [role=listbox]")) return; pg.toggle(); }}>
         {/* MediaInfo ทับครึ่งขวาของภาพหนัง (BUGS ข้อ 177.13) */}
         {infoPop && w.movie && <MiPop path={w.movie} frame={frameRef.current} onClose={() => setInfoPop(false)} />}

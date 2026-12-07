@@ -1,10 +1,14 @@
-/* ตัวอย่างเมนูคลิกขวาข้างรายการติ๊กในหน้าตั้งค่า (BUGS ข้อ 203.54 พี่กันสั่ง "เเละที่ปุ่มตั้งค่า เราอยากให้เอาตัวอย่างเเถบเมนูคลิกขวามาใส่ด้วย")
+/* ตัวอย่างเมนูคลิกขวาข้างรายการติ๊กในหน้าตั้งค่า ใช้ตัวเมนูกลางตัวเดียวกับเมนูจริงแบบตัวอย่าง (demo) ชี้แล้วกางเมนูย่อยได้จริง
+   ข้อ กลุ่ม เมนูย่อย ป้าย เหตุผลที่กดไม่ได้ โคลนจากภาพรวมที่เมนูจริงเก็บไว้ตอนเปิดครั้งล่าสุด (ctxMenus.ts snapOf · BUGS ข้อ 286 286.1 พี่กันสั่ง "หน้าตั้งค่า คือร่างโคลนจากขของจริงทุกแบบ")
+   ยังไม่เคยเปิดเมนูนั้นในรอบไหนเลย ใช้รายการในทะเบียนกับไอคอนในตารางนี้แทน · เดิม (BUGS ข้อ 203.54 พี่กันสั่ง "เเละที่ปุ่มตั้งค่า เราอยากให้เอาตัวอย่างเเถบเมนูคลิกขวามาใส่ด้วย")
    หน้าตาเดียวกับเมนูจริง (คลาส mm ของ CtxMenu) วางนิ่งในการ์ด ไม่ลอย ไม่กดได้ · ข้อที่ติ๊กออกหายจากตัวอย่างทันที
    ไอคอนตามรหัสข้อ ตรงกับที่แต่ละหน้าใช้ · ข้อที่ของจริงกางเมนูย่อยมีลูกศร > ข้อให้ดาวเป็นแถวดาว */
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { IbCrop, IbPencil, IbPlay, IbSave, IbTick, IbTrash, IcBitrate, IcCheck, IcCopy, IcExpand, IcFolder, IcFrames, IcGallery, IcGraph, IcInfo, IcLike, IcLink, IcMix, IcPoster, IcWatch } from "../../components/icons";
+import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
+import { CtxSample } from "./ctxSamples";
+import { IbCrop, IbPencil, IbPlay, IbSave, IbTick, IbTrash, IcBitrate, IcCheck, IcClose, IcCopy, IcExpand, IcFile, IcFolder, IcFrames, IcGallery, IcGraph, IcInfo, IcLike, IcLink, IcMix, IcPoster, IcWatch } from "../../components/icons";
 import { IcChapter, IcGoto, IcMarkIn, IcMarkOut, IcSpeaker, IcSpeed, IcSubBox } from "../watch/WatchMenu";
-import { isShown, useCtxHidden, type MenuDef } from "../../lib/ctxMenus";
+import { iconSeen, isShown, itemsOf, snapOf, useCtxHidden, useCtxSeen, type MenuDef, type SnapItem } from "../../lib/ctxMenus";
 
 const s = 15;
 const ICON: Record<string, ReactNode> = {
@@ -18,42 +22,59 @@ const ICON: Record<string, ReactNode> = {
   inGallery: <IcGallery size={s} />, open: <IcExpand size={s} />, exitFull: <IcExpand size={s} />, save: <IbSave size={s} />, saveHeic: <IbSave size={s} />,
   like: <IcLike size={s} />, unlike: <IcLike size={s} />, markIn: <IcMarkIn />, markOut: <IcMarkOut />,
   chapter: <IcChapter />, speed: <IcSpeed />, audio: <IcSpeaker />, sub: <IcSubBox />, goto: <IcGoto />,
+  // เปิดไฟล์อื่น ปิดหนัง ของหน้าดูหนัง (BUGS ข้อ 284 พี่กันบอก "เปิดไฟล์ เเละปิด ไม่มี icon")
+  openOther: <IcFile size={s} />, closeMovie: <IcClose size={s} />,
 };
 /** ไอคอนที่ต่างจากรหัสเดียวกันในเมนูอื่น · รายการเปิดล่าสุดของหน้ากราฟเสียง ข้อ open คือดูกราฟ */
 const ICON_IN: Record<string, Record<string, ReactNode>> = { recent: { open: <IcGraph size={s} /> } };
 /** ข้อที่ของจริงกางเมนูย่อย */
 const SUB = new Set(["save", "playWith", "chapter", "speed", "audio", "sub", "goto", "outside"]);
-const STAR = "M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6.2-.9z";
 
-export default function CtxPreview({ m }: { m: MenuDef }) {
+/** ข้อในทะเบียนเป็นข้อของตัวเมนูกลาง ไอคอนจากเมนูจริงก่อน แล้วค่อยตาราง */
+const iconFor = (menu: string, id: string, fromSnap?: ReactNode) => fromSnap ?? ICON_IN[menu]?.[id] ?? ICON[id] ?? iconSeen(menu, id);
+const fromSnap = (menu: string, x: SnapItem, top: boolean): CtxItem => ({ id: x.id, label: x.label, icon: top ? iconFor(menu, x.id, x.icon) : x.icon, why: x.why ?? null, on: x.on, hint: x.hint, tag: x.tag, lead: x.lead,
+  sub: x.sub?.map((y) => fromSnap(menu, y, false)), stars: x.stars ? { value: x.stars.value, onRate: () => {} } : undefined });
+/** ยังไม่เคยเห็นเมนูจริง ข้อที่มีเมนูย่อยใส่ข้อบอกให้ไปเปิดเมนูจริงก่อน */
+const NO_SUB: CtxItem[] = [{ id: "_wait", label: "ข้อย่อยขึ้นหลังเปิดเมนูนี้ในหน้าจริงหนึ่งครั้ง", why: "ยังไม่เคยเปิดเมนูนี้ในหน้าจริง" }];
+
+function groupsOf(m: MenuDef): CtxItem[][] {
+  const reg = itemsOf(m).filter((it, i, a) => a.findIndex((x) => x.id === it.id) === i);
+  const regItem = (it: { id: string; label: string }): CtxItem => it.id === "rate" ? { id: it.id, label: it.label, stars: { value: 0, onRate: () => {} } }
+    : { id: it.id, label: it.label, icon: iconFor(m.id, it.id), sub: SUB.has(it.id) ? NO_SUB : undefined };
+  const snap = snapOf(m.id);
+  if (!snap) return [reg.map(regItem)];
+  const groups = snap.map((g) => g.map((x) => fromSnap(m.id, x, true)));
+  // ข้อในทะเบียนที่เมนูจริงยังไม่เคยแสดง (ขึ้นเฉพาะบางตอน เช่นออกจากเต็มจอ) เป็นกลุ่มของตัวเอง วางก่อนข้อถัดไปในทะเบียน
+  const has = (id: string) => groups.some((g) => g.some((x) => x.id === id));
+  reg.forEach((it, i) => {
+    if (has(it.id)) return;
+    const next = reg.slice(i + 1).find((x) => has(x.id));
+    const at = next ? groups.findIndex((g) => g.some((x) => x.id === next.id)) : groups.length;
+    groups.splice(at, 0, [regItem(it)]);
+  });
+  return groups;
+}
+
+export default function CtxPreview({ m, report }: { m: MenuDef; report?: (g: CtxItem[][]) => void }) {
   useCtxHidden();
-  // รหัสซ้ำในทะเบียน (ข้อเดียวกันสองตำแหน่ง) ขึ้นครั้งเดียว
-  const items = m.items.filter((it, i) => isShown(m.id, it.id) && m.items.findIndex((x) => x.id === it.id) === i);
-  // หมายเหตุของข้อที่ขึ้นเฉพาะบางตอน เขียนนอกเมนูทางซ้าย ลูกศรชี้ข้อนั้น ไม่ใส่วงเล็บในชื่อข้อเพราะเมนูจริงไม่มี (BUGS ข้อ 203.54.1)
-  const notes = items.filter((it) => it.note);
+  useCtxSeen();
+  const groups = groupsOf(m);
+  // หมายเหตุของข้อที่ขึ้นเฉพาะบางตอน เขียนนอกเมนูทางซ้าย ลูกศรชี้ข้อนั้น ไม่ใส่วงเล็บในชื่อ
+  const notes = itemsOf(m).filter((it) => it.note && isShown(m.id, it.id));
   const box = useRef<HTMLDivElement>(null);
   const [tops, setTops] = useState<Record<string, number>>({});
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
     const t: Record<string, number> = {};
-    for (const it of notes) { const r = el.querySelector<HTMLElement>(`[data-mm="${it.id}"]`); if (r) t[it.id] = r.offsetTop + r.offsetHeight / 2; }
+    const base = el.getBoundingClientRect().top;
+    for (const it of notes) { const r = el.querySelector<HTMLElement>(`.mm-demo [data-mm="${it.id}"]`); if (r) { const q = r.getBoundingClientRect(); t[it.id] = q.top - base + q.height / 2; } }
     setTops((p) => (JSON.stringify(p) === JSON.stringify(t) ? p : t));
   });
   return (
-    <div className={"ctxpv" + (notes.length ? " withnote" : "")}>
+    <div ref={box} className={"ctxpv" + (notes.length ? " withnote" : "")} data-ctxpreview={m.id}>
     {notes.map((it) => tops[it.id] != null && <div key={it.id} className="ctxnote small" style={{ top: tops[it.id] }} data-ctxnote={it.id}>{it.note}<svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1 6h19M15 1l5 5-5 5" /></svg></div>)}
-    <div ref={box} className="mm mm-demo" aria-hidden="true" inert data-ctxpreview={m.id}>
-      <div className="mm-head"><span className="mm-run">{m.title}</span></div>
-      {items.length === 0
-        ? <div className="mm-empty small" data-mmempty>ซ่อนทุกข้อของเมนูนี้ไว้</div>
-        : items.map((it) => it.id === "rate"
-          ? <div key={it.id} className="mm-stars" data-mm={it.id}><span className="mm-lbl">{it.label}</span>
-              {[1, 2, 3, 4, 5].map((n) => <span key={n} className="star"><svg width="14" height="14" viewBox="0 0 24 24" strokeWidth="2" strokeLinejoin="round"><path d={STAR} /></svg></span>)}</div>
-          : <div key={it.id} className="mm-item" data-mm={it.id}>
-              <span className="mm-ic">{ICON_IN[m.id]?.[it.id] ?? ICON[it.id]}</span><span className="mm-lbl">{it.label}</span>
-              {SUB.has(it.id) && <svg className="mm-more" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>}
-            </div>)}
-    </div>
+    {/* ชิ้นเมนูจริงของหน้านั้นทั้งชิ้น (ctxSamples.tsx BUGS ข้อ 286.3) · ชั้นวางว่างใช้รายการทะเบียน */}
+    <CtxSample id={m.id} report={report} fallback={<CtxMenu demo menu={m.id} title={m.title} x={0} y={0} groups={groups} onClose={() => {}} />} />
     </div>
   );
 }

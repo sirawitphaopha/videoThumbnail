@@ -236,6 +236,14 @@ await section(async () => {
   check("203.74 ภาพเฟรม PNG แถบคุณภาพกับช่องพิมพ์จางกดไม่ได้ ชี้แล้วบอกเหตุผล", fqPng.off === "true" && Number(fqPng.op) < 0.6 && fqPng.dis && /PNG ไม่เสียคุณภาพ/.test(fqPng.why) && fqPng.ticks === 6, JSON.stringify(fqPng));
   check("203.74 ภาพเฟรม JPG แถบกดได้ พิมพ์ 70 แล้วแถบไป 70", fqJpg.off === null && !fqJpg.dis && fq70.v === "70", JSON.stringify({ fqJpg, fq70 }));
   await p.evaluate(() => [...document.querySelectorAll("[data-frames-row=format] button")].find((x) => x.textContent.trim() === "PNG")?.click()); await sleep(300);
+  // ปุ่มทุกแถวขอบขวาตรงกัน แถวที่ไม่มี ⓘ เว้นที่เท่า ⓘ · ⓘ ทุกตัวอยู่แนวเดียวกัน (BUGS ข้อ 255) · แถบคุณภาพยาว 320 เท่าหัวข้อกราฟเสียง (BUGS ข้อ 254)
+  const fa = await p.evaluate(() => [...document.querySelectorAll("[data-setcard=frames] [data-frames-row]")].map((r) => { const kids = [...r.children[1].querySelectorAll(":scope > *")], ib = kids.find((k) => k.classList.contains("infob")), ctl = kids.filter((k) => k !== ib);
+    return { row: r.dataset.framesRow, ctlR: Math.round(Math.max(...ctl.map((k) => k.getBoundingClientRect().right))), ibL: ib ? Math.round(ib.getBoundingClientRect().left) : null }; }));
+  const sliderW = await p.evaluate(() => Math.round(document.querySelector("[data-frames-row=quality] .qrange > :first-child").getBoundingClientRect().width));
+  check("255 หัวข้อเฟรม ปุ่มทุกแถวขอบขวาตรงกัน ⓘ ทุกตัวอยู่แนวเดียวกัน", new Set(fa.map((x) => x.ctlR)).size === 1 && new Set(fa.filter((x) => x.ibL != null).map((x) => x.ibL)).size === 1, JSON.stringify(fa));
+  check("254 หัวข้อเฟรม แถบคุณภาพยาว 320 เท่าแถบของหัวข้อกราฟเสียง", sliderW === 320, `${sliderW}`);
+  const pk = await p.evaluate(() => ["[data-frames-pick]", "[data-frames-cache-reset]", "[data-frames-hdr-clear]"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
+  check("255.1 ปุ่มที่ตั้งต้นกับลืมคำตอบกว้างเท่าปุ่มเลือกโฟลเดอร์ ขอบซ้ายตรงกัน", pk.every((x) => x[0] === pk[0][0] && x[1] === pk[0][1]), JSON.stringify(pk));
   check("ไม่มีข้อผิดพลาดในหน้า", p.errs.length === 0, p.errs.join(" | "));
   await p.close();
 });

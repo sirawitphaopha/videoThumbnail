@@ -3,14 +3,17 @@
    ② ทุก 80 ms วางกรอบภาพให้ตรงกล่อง ถามเวลาที่เล่นถึง ส่งความดัง · ของทับกรอบขึ้นภาพนิ่งแทน (mpvView.ts)
    ③ ออกจากหน้า หยุด ซ่อนภาพ ปิดไฟล์ กลับมาเปิดใหม่ที่ตำแหน่งเดิม · หน้าแก้ซับเอา mpv ไปใช้ หน้านี้เปิดใหม่ตอนกลับมา */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { uiLog } from "../../lib/uilog";
+import { refreshTracks } from "./tracks";
 import { inApp, vidApi, type MpvRect } from "../../lib/api";
 import { claimMpv, mpvGeomOf, releaseMpv } from "../../lib/mpvView";
-import { fileSec, getWatch, setWatch, useWatchSt, watchListen, watchRate } from "../../lib/watchJob";
+import { fileSec, getWatch, setWatch, takeAutoPlay, useWatchSt, watchListen, watchRate } from "../../lib/watchJob";
 import { frameImage } from "../../lib/vidFrames";
 import { useLibrary } from "../../lib/library";
 import { useMpvFollow } from "./useMpvFollow";
 import { watchActions } from "./watchActions";
 import { getSpeed } from "./speed";
+import { mpvPrefs } from "../../lib/watchPrefs";
 
 /** รอบเปิดหนังล่าสุด รอบเก่าที่เปิดเสร็จทีหลังรู้ว่ามีรอบใหม่ ไม่ปิดไฟล์ของรอบใหม่ (BUGS ข้อ 175.99) */
 let openGen = 0;
@@ -48,14 +51,18 @@ export function useWatch(active: boolean) {
       for (let i = 0; i < 40 && live && !(g = mpvGeomOf(box.current)); i++) await new Promise((r) => requestAnimationFrame(() => r(null)));
       if (!live || !g) { setOpening(false); return; }
       claimMpv("watch", lose);
+      const autoPlayNow = takeAutoPlay();
       const subs = (movieRec?.pairs ?? []).filter((p) => p.kind === "subtitle").map((p) => p.path);
       try {
-        const tracks = await vidApi.watchOpen({ movie, t0: fileSec(t, getWatch().startMs), subs, aid: null, sid: null, ...g, volume: getWatch().volume, play: false });
+        const played = autoPlayNow;
+        const tracks = await vidApi.watchOpen({ movie, t0: fileSec(t, getWatch().startMs), subs, aid: null, sid: null, ...g, volume: getWatch().volume, play: played, prefs: mpvPrefs() });
         // ระหว่างเปิด หน้าถูกซ่อนหรือเปลี่ยนเรื่อง กรอบภาพที่ mpv แสดงแล้วต้องซ่อนและปิดไฟล์ ไม่งั้นค้างทับหน้าอื่น (ผู้ช่วยตรวจทาน ข้อ 3)
         // หน้าใส่กลับแล้วเปิดรอบใหม่อยู่ ไม่ปิดไฟล์ทับรอบใหม่ (BUGS ข้อ 175.99)
         if (!live) { if (my === openGen) { void vidApi.mpvStop(true).catch(() => {}); releaseMpv("watch"); } return; }
         opened.current = movie; geo.current = g;
-        setWatch({ tracks, mpvErr: "", playing: false });
+        setWatch({ tracks, mpvErr: "", playing: played });
+        // ซับกับเสียงข้างไฟล์หนังโหลดตามมาทีหลัง ขอรายการแทร็กซ้ำ (BUGS ข้อ 269.3)
+        for (const ms of [1000, 3000]) setTimeout(() => { if (opened.current === movie) refreshTracks(); }, ms);
         // ความเร็วที่เลือกไว้ค้างข้ามเรื่อง สั่ง mpv ซ้ำหลังเปิดไฟล์ (BUGS ข้อ 177.8)
         if (getSpeed() !== 1) void vidApi.watchSpeed(getSpeed()).catch(() => {});
       } catch (e) { if (live) setWatch({ mpvErr: String(e) }); }
@@ -63,6 +70,30 @@ export function useWatch(active: boolean) {
     })();
     return () => { live = false; document.documentElement.classList.remove("mpv-live"); };
   }, [active, w.movie, w.table, mountTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ตัวเฝ้าการวาด ระหว่างเปิดหน้าดูหนัง หน้าหยุดวาดเกิน 1.5 วินาทีทั้งที่มองเห็นอยู่ จดลงบันทึก (BUGS ข้อ 271.2 จอดำรอบหน้าต่าง หน้าเหมือนค้าง)
+  // ฝั่ง Rust เฝ้าอีกชั้น หน้าเงียบไม่ถามเวลาเกิน 3 วินาที จดสถานะหน้าต่าง (mpvwatch.rs start_dog)
+  useEffect(() => {
+    if (!active) return;
+    let id = 0, last = performance.now(), live = true;
+    const tick = (t: number) => {
+      if (!live) return;
+      const gap = t - last;
+      if (gap > 1500 && document.visibilityState === "visible")
+        uiLog("ผิดพลาด", "หน้าดูหนังหยุดวาด", `${Math.round(gap)} ms · หน้าต่าง ${innerWidth}×${innerHeight} ที่ ${screenX},${screenY} · จอ ${screen.width}×${screen.height} · โฟกัส ${document.hasFocus()} · เต็มจอ ${!!document.fullscreenElement} · กำลังเล่น ${getWatch().playing}`);
+      last = t;
+      id = requestAnimationFrame(tick);
+    };
+    // หน้าต่างเปลี่ยนขนาดระหว่างเปิดหน้าดูหนัง จดขนาดใหม่หลังนิ่ง 600 ms (BUGS ข้อ 271.3 ถ้าจอดำมาจากหน้าต่างขยายเองจะเห็นตรงนี้)
+    let rz = 0;
+    const onResize = () => { clearTimeout(rz); rz = window.setTimeout(() => uiLog("หน้า", "หน้าต่างเปลี่ยนขนาด", `${innerWidth}×${innerHeight} ที่ ${screenX},${screenY} · จอ ${screen.width}×${screen.height} พื้นที่ใช้ได้ ${screen.availWidth}×${screen.availHeight} · เต็มจอ ${!!document.fullscreenElement}`), 600); };
+    window.addEventListener("resize", onResize);
+    // หน้าต่างถูกย่อหรือซ่อน การวาดหยุดตามปกติ เริ่มนับใหม่ตอนกลับมา
+    const vis = () => { last = performance.now(); };
+    document.addEventListener("visibilitychange", vis);
+    id = requestAnimationFrame(tick);
+    return () => { live = false; cancelAnimationFrame(id); clearTimeout(rz); window.removeEventListener("resize", onResize); document.removeEventListener("visibilitychange", vis); };
+  }, [active]);
 
   // ② วางกรอบ ถามเวลา ความดัง (useMpvFollow.ts)
   useMpvFollow(active, box, opened, geo);

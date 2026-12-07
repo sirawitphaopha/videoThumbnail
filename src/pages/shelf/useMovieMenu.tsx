@@ -16,7 +16,7 @@ type Opts = {
   movies: Movie[]; scanning: boolean; selId: string | null; setSel: (id: string | null) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onInfo: (id: string) => void;
   onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; play: (m: Movie) => void; reveal: (m: Movie) => void;
   /** ดูในชั้นหนัง กับแยกเฟรม (BUGS ข้อ 170) */
-  onWatch: (m: Movie) => void; onGrab: (m: Movie) => void;
+  onWatch: (m: Movie, fromStart?: boolean) => void; onGrab: (m: Movie) => void;
 };
 
 export function useMovieMenu(o: Opts) {
@@ -69,6 +69,7 @@ export function useMovieMenu(o: Opts) {
     if (!m) return;
     switch (a) {
       case "watch": o.onWatch(m); break;
+      case "watchStart": o.onWatch(m, true); break;
       case "grab": o.onGrab(m); break;
       case "play": o.play(m); break;
       case "rename": o.setSel(m.id); setRenameFor(m.id); break;

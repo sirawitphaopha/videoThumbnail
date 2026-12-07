@@ -48,12 +48,12 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
       <h3>เฟรม</h3>
       <div className="small" style={{ marginBottom: 6 }}><Phr>ภาพที่บันทึกจากหน้าเฟรมกับหน้าดูหนัง ชื่อไฟล์บอกชื่อหนัง เวลา และเลขเฟรม เฟรมที่บันทึกไว้แล้วโปรแกรมไม่บันทึกซ้ำ</Phr></div>
       <div className="setrow" data-frames-row="format"><div className="lbl">ชนิดไฟล์<span className="small"><Phr>PNG ไม่เสียคุณภาพจึงเป็นค่าตั้งต้น เมนูคลิกขวาบอกชนิดที่ตั้งไว้</Phr></span></div>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Seg small label="ชนิดไฟล์ภาพเฟรม" value={fi.format} onChange={(format) => up({ format })}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Seg small label="ชนิดไฟล์ภาพเฟรม" value={fi.format} onChange={(format) => up({ format })}
           options={[{ value: "png", label: "PNG" }, { value: "jpg", label: "JPG" }, { value: "webp", label: "WebP" }, { value: "heic", label: "HEIC" }, { value: "tiff", label: "TIFF" }]} /><InfoTip title="ชนิดไฟล์ภาพเฟรม" tip={FMT_TIP} /></span></div>
       <div className="setrow" data-frames-row="quality"><div className="lbl">คุณภาพ<span className="small"><Phr>{lossy ? "ใช้กับ JPG และ HEIC ยิ่งสูงภาพยิ่งใกล้ต้นฉบับแต่ไฟล์ใหญ่ขึ้น" : "ใช้กับ JPG และ HEIC เท่านั้น ชนิดที่เลือกอยู่ไม่เสียคุณภาพ"}</Phr></span></div>
         <QualityRange value={fi.quality} onChange={(quality) => up({ quality })} label="คุณภาพภาพเฟรม" why={lossy ? null : `${fi.format.toUpperCase()} ไม่เสียคุณภาพ ไม่ต้องตั้งคุณภาพ ใช้กับ JPG และ HEIC เท่านั้น`} attrs={{ "data-frames-q": "1" }} /></div>
       <div className="setrow" data-frames-row="dir"><div className="lbl">ที่เก็บ<span className="small"><Phr>{fi.dirMode === "folder" && fi.dir ? `โฟลเดอร์ ${fi.dir} แล้วแยกโฟลเดอร์ย่อยละเรื่อง` : "โฟลเดอร์ย่อยชื่อหนังตามด้วย frames ข้างไฟล์หนัง"}</Phr></span></div>
-        <span style={{ display: "inline-flex", gap: 6 }}>
+        <span style={{ display: "inline-flex", gap: 6, marginRight: 32 }}>
           <Seg small label="ที่เก็บภาพเฟรม" value={fi.dirMode === "folder" && fi.dir ? "folder" : "beside"} onChange={(v) => { if (v === "beside") up({ dirMode: "beside" }); else if (fi.dir) up({ dirMode: "folder" }); else void pickDir(); }}
             options={[{ value: "beside", label: "ข้างไฟล์หนัง" }, { value: "folder", label: "โฟลเดอร์ที่เลือก" }]} />
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pickDir()} data-frames-pick><IcFolder size={15} />เลือกโฟลเดอร์</button>

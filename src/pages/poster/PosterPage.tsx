@@ -12,6 +12,7 @@ import { usePosterLink } from "./usePosterLink";
 import PosterCards from "./PosterCards";
 import PosterOptions from "./PosterOptions";
 import PosterDialogs from "./PosterDialogs";
+import PosterBack from "./PosterBack";
 
 
 
@@ -31,6 +32,7 @@ export default function PosterPage(p: PoProps) {
   const pg = { ...c2, ...usePosterLink(c2) };
   return (
     <div className="pagewrap" data-poster-page>
+      {p.back && <PosterBack label={p.back.label} onBack={p.back.run} />}
       <div className="wrapin">
         <PosterCards pg={pg} />
         <PosterOptions pg={pg} />

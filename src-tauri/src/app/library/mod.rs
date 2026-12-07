@@ -388,7 +388,7 @@ pub fn play_movie(app: AppHandle, path: String) -> Result<(), String> {
         return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
     }
     match crate::media::check::player_for(&app, p)? {
-        Some(exe) => std::process::Command::new(&exe).arg(p).spawn().map(|_| ()).map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}")),
+        Some(exe) => crate::app::winutil::spawn_free(&exe, p).map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}")),
         None => {
             use tauri_plugin_opener::OpenerExt;
             app.opener().open_path(path, None::<&str>).map_err(|e| format!("เปิดเล่นไม่ได้: {e}"))
@@ -405,7 +405,7 @@ pub fn play_movie_with(app: AppHandle, path: String, player: String) -> Result<(
     if !p.exists() { return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into()); }
     let ok = crate::media::players::list_players(app).players.iter().any(|x| x.exists && x.path.eq_ignore_ascii_case(&player));
     if !ok { return Err("โปรแกรมนี้ไม่อยู่ในรายการโปรแกรมเล่นของเครื่อง".into()); }
-    std::process::Command::new(&player).arg(p).spawn().map(|_| ()).map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}"))
+    crate::app::winutil::spawn_free(&player, p).map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}"))
 }
 
 /// ให้คะแนนดาว 0 ถึง 5 · 0 = ล้างคะแนน

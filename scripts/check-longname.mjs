@@ -40,11 +40,25 @@ try {
   // ④ แบบเลื่อน ชี้ชื่อที่ล้นแล้วชื่อค่อย ๆ เลื่อน เอาเมาส์ออกกลับที่เดิม
   const pt = await q("const e = [...document.querySelectorAll('.bn1')].find((x) => x.dataset.ov === 'm'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: e.textContent };");
   await sleep(300);
-  await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt.x, y: pt.y }); await sleep(2500);
-  const hov = await q(`const e = [...document.querySelectorAll('.bn1')].find((x) => x.textContent === ${JSON.stringify(pt.t)}); return { ti: parseFloat(getComputedStyle(e).textIndent), ov: parseFloat(e.style.getPropertyValue('--ov')) };`);
+  // ชี้ค้างจนครบเวลาเลื่อน ชื่อต้องเลื่อนถึงท้าย ระยะเป้าหมายไม่หดระหว่างเลื่อน (BUGS ข้อ 257 เดิมตัววัดวัดใหม่ระหว่างเลื่อน เป้าหดจนชื่อหยุดที่ราว 20 จุด)
+  const pre = await q(`const e = [...document.querySelectorAll('.bn1')].find((x) => x.textContent === ${JSON.stringify(pt.t)}); return { ov: parseFloat(e.style.getPropertyValue('--ov')), ovt: parseFloat(e.style.getPropertyValue('--ovt')) };`);
+  // หน้าจอเปลี่ยนเล็กน้อยระหว่างชี้แบบตอนใช้จริง (ตัวนับเวลา ภาพที่โหลดเสร็จ) ตัววัดชื่อยาวทำงานซ้ำ
+  await q("window.__lnTick = setInterval(() => { const d = document.createElement('i'); document.body.appendChild(d); d.remove(); }, 300); return 1;");
+  // ชี้ไว้ราวสองรอบ วัดทุก 250 ms · ชื่อต้องวิ่งถึงท้าย แล้ววนกลับไม่หยุด (BUGS ข้อ 257.1 "มันต้องไม่หยุดวิ่งสิ")
+  await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt.x, y: pt.y });
+  const tis = [];
+  for (let i = 0; i < Math.round((pre.ovt + 1.5) * 2 * 4); i++) { await sleep(250); tis.push(await q(`const e = [...document.querySelectorAll('.bn1')].find((x) => x.textContent === ${JSON.stringify(pt.t)}); return Math.round(new DOMMatrix(getComputedStyle(e.querySelector('.bn1-run') ?? e).transform).m41 + parseFloat(getComputedStyle(e).textIndent)); /* ชื่อวิ่งด้วย transform ของกล่องลูก (BUGS 257.6) */`)); }
+  await q("clearInterval(window.__lnTick); return 1;");
+  // กล่องชื่อเต็มวาดในหน้าแทน title ของ Windows ขึ้นระหว่างชี้ ข้อความตรงชื่อเต็ม การ์ดไม่มี title แล้ว ไม่รับเมาส์ (BUGS ข้อ 257.6)
+  const ht = await q(`const e = [...document.querySelectorAll(".bn1")].find((x) => x.textContent === ${JSON.stringify(pt.t)}); const b = e.closest(".book"), t = document.querySelector("[data-htip]"), r = t?.getBoundingClientRect();
+    return { shown: !!t && !t.hidden, same: !!t && t.textContent === b.dataset.htitle, noTitle: !b.hasAttribute("title"), pe: t ? getComputedStyle(t).pointerEvents : null, inView: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };`);
+  check("ชี้การ์ดแล้วกล่องชื่อเต็มที่วาดในหน้าขึ้น ข้อความตรงชื่อเต็ม อยู่ในจอ ไม่รับเมาส์ การ์ดไม่ใช้ title ของ Windows (BUGS 257.6)", ht.shown && ht.same && ht.noTitle && ht.pe === "none" && ht.inView, JSON.stringify(ht));
+  const hov = await q(`const e = [...document.querySelectorAll('.bn1')].find((x) => x.textContent === ${JSON.stringify(pt.t)}); return { ov: parseFloat(e.style.getPropertyValue('--ov')) };`);
   await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 }); await sleep(800);
-  const back = await q(`const e = [...document.querySelectorAll('.bn1')].find((x) => x.textContent === ${JSON.stringify(pt.t)}); return parseFloat(getComputedStyle(e).textIndent);`);
-  check("แบบเลื่อน ชี้ชื่อที่ล้นแล้วชื่อเลื่อนไปทางซ้าย เอาเมาส์ออกกลับที่เดิม", hov.ti < -10 && back === 0, JSON.stringify({ ...hov, back, t: pt.t }));
+  const back = await q(`const e = [...document.querySelectorAll('.bn1')].find((x) => x.textContent === ${JSON.stringify(pt.t)}); return Math.round(new DOMMatrix(getComputedStyle(e.querySelector('.bn1-run') ?? e).transform).m41 + parseFloat(getComputedStyle(e).textIndent));`);
+  const endAt = tis.findIndex((v) => Math.abs(v + pre.ov) <= 2);
+  const backAfter = endAt >= 0 && tis.slice(endAt).some((v) => v > -pre.ov / 2);
+  check("แบบเลื่อน ชี้ค้างไว้ ชื่อวิ่งถึงท้ายชื่อแล้ววนกลับไม่หยุด ระยะเป้าหมายไม่หด เอาเมาส์ออกกลับที่เดิม (BUGS 257 257.1)", endAt >= 0 && backAfter && hov.ov === pre.ov && back === 0, JSON.stringify({ pre, ov: hov.ov, back, tis: tis.join(" "), t: pt.t }));
 
   // ⑤ แบบจางท้าย ชี้แล้วไม่เลื่อน ยังจางท้าย
   await q("window.__longName.set('fade'); return 1;"); await sleep(400);

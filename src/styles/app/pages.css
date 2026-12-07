@@ -85,7 +85,7 @@
 .swatch { width: 26px; height: 26px; border-radius: 7px; border: 1px solid #e4c4cf; cursor: pointer; padding: 0; transition: box-shadow .15s; }
 .swatch:hover { box-shadow: 0 0 0 3px rgba(200,64,111,.25); }
 .swatch.on { outline: 3px solid var(--accent); outline-offset: 2px; }
-.imgrow { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 7px 6px; border-top: 1px solid #f7e4ea; font-size: 13.5px; border-radius: 8px; cursor: pointer; transition: background-color .15s; }
+.imgrow { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 7px 6px; border-top: 1px solid #f7e4ea; font-size: 13.5px; border-radius: 0; cursor: pointer; transition: background-color .15s; } /* มุมเหลี่ยม เส้นขอบบนไม่โค้งที่ปลาย (BUGS ข้อ 283) */
 .imgrow:first-child { border-top: 0; }
 .imgrow:hover { background-color: #faedf1; }
 .imgth { width: 34px; height: 50px; border-radius: 4px; object-fit: cover; background: #fbf0f4; }

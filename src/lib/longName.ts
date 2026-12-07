@@ -52,6 +52,9 @@ function scan() {
   for (const el of document.querySelectorAll<HTMLElement>(LONG_SEL)) {
     if (!watched.has(el)) { watched.add(el); sizeObs?.observe(el); }
     if (!el.isConnected || el.clientWidth === 0) continue;
+    // กำลังชี้ ชื่อกำลังเลื่อน ไม่วัดใหม่ · เดิมวัดระหว่างเลื่อนได้ความกว้างสั้นลงตามระยะที่เลื่อนไปแล้ว ระยะเป้าหมายหดเรื่อย ๆ
+    // ชื่อบนการ์ดชั้นวางเลื่อนไปนิดเดียวแล้วหยุด (BUGS ข้อ 257 "เอาเมาส์ไปชี้เเล้วมันไม่วิ่งๆเลย" · ต้นเหตุเดียวกับหัวเมนู 203.35)
+    if (el.dataset.ov && (el.matches(":hover") || !!el.closest(".book:hover"))) continue;
     const tall = two && el.classList.contains("bn1");
     // แบบเก็บปีไว้ท้าย ส่วนชื่อเรื่องเป็นกล่องลูกที่ล้นแทนตัวกล่องเอง
     const inner = el.querySelector<HTMLElement>(".bn1-t");
@@ -62,7 +65,9 @@ function scan() {
     const kind = tall ? "t" : cs.direction === "rtl" ? "r" : hasBox(cs) ? "c" : "m";
     if (el.dataset.ov !== kind) el.dataset.ov = kind;
     // ระยะที่ต้องเลื่อนให้เห็นท้ายชื่อ ความเร็วราว 60 จุดต่อวินาที
-    const dist = box.scrollWidth - box.clientWidth + 16;
+    // ระยะที่เลื่อนไปแล้ว (text-indent ติดลบ) บวกกลับ ความกว้างที่วัดได้ไม่หดตามจังหวะเลื่อน (BUGS ข้อ 257)
+    const moved = Math.max(0, -parseFloat(cs.textIndent) || 0);
+    const dist = box.scrollWidth - box.clientWidth + moved + 16;
     el.style.setProperty("--ov", dist + "px");
     el.style.setProperty("--ovt", Math.max(1.2, dist / 60).toFixed(2) + "s");
   }

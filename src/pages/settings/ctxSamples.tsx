@@ -1,0 +1,105 @@
+/* เมนูคลิกขวาตัวอย่างของหน้าตั้งค่า วางชิ้นเมนูจริงของแต่ละหน้าทั้งชิ้น ไม่ได้สร้างรายการใหม่ (BUGS ข้อ 286.3 พี่กันสั่ง "บอกเเล้ว หน้าตั้งค่า คือร่างโคลนจากขของจริงทุกแบบ" · "คือยกมาหมด" · "ก็ทำไป")
+   ครอบด้วย CtxDemo ตัวเมนูกลางเข้าโหมดตัวอย่างเอง ชี้แล้วกางเมนูย่อยได้จริง กดแล้วไม่ทำงาน
+   ข้อมูลใช้หนังบนชั้นวางของผู้ใช้ เรื่องแรก (เมนูภาพใช้เรื่องที่มีหัวใจถ้ามี) ส่วนที่ไม่มีข้อมูลจริงในหน้านี้ (แทร็ก บท คิวแปลง แถวจับคู่) ใส่ค่าตัวอย่าง
+   แก้เมนูจริงเมื่อไหร่ ตัวอย่างเปลี่ยนตามเอง เพราะเป็นชิ้นเดียวกัน */
+import { useEffect, useState, type ReactNode } from "react";
+import CtxMenu, { CtxDemo, type CtxItem } from "../../components/CtxMenu";
+import { useFrameSave } from "../../components/saveMenu";
+import { playerApi, type LinkRow, type Movie, type PlayerInfo, type WatchTrack } from "../../lib/api";
+import { useLibrary } from "../../lib/library";
+import { Framerate } from "../../lib/vidFrames";
+import type { QItem } from "../../lib/convertJob";
+import MovieMenu, { MultiMenu as ShelfMulti } from "../shelf/MovieMenu";
+import { CheckRowMenu } from "../check/checkMenu";
+import { QueueMenu, RecentMenu } from "../graph/graphMenus";
+import { LinkRowMenu } from "../link/linkMenu";
+import WatchMenu from "../watch/WatchMenu";
+import { FrameMenu, MultiMenu as GrabMulti } from "../framegrab/GrabParts";
+import type { GrabActs } from "../framegrab/useGrabActs";
+import { rangePeekGroups } from "../framegrab/rangePeekMenu";
+import { saveMenuItems } from "../../components/saveMenu";
+import { galleryMenuGroups, galMenuSub } from "../gallery/galleryMenu";
+import { useGalleryActs } from "../gallery/useGalleryActs";
+import { itemsOf as galItemsOf } from "../gallery/galleryCalc";
+
+const noop = () => {};
+const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
+
+/** เมนูไหนมีตัวอย่างจากชิ้นจริง */
+export const SAMPLE_MENUS = new Set(["shelf", "shelfMulti", "recent", "queue", "checkRow", "linkRow", "watch", "grabFrame", "rangePeek", "grabMulti", "detailFrames", "gallery", "likes"]);
+
+function usePlayers() {
+  const [p, setP] = useState<PlayerInfo[] | null>(null);
+  useEffect(() => { playerApi.list().then((l) => setP(l.players), () => setP([])); }, []);
+  return p;
+}
+
+/** แทร็กตัวอย่างของหน้าดูหนัง เสียงในไฟล์ เสียงไฟล์แยก ซับไฟล์แยก */
+const TRACKS: WatchTrack[] = [
+  { id: 1, kind: "audio", title: "2.0ch", lang: "jpn", codec: "flac", external: false, selected: true, image: false, channels: 2, samplerate: 48000 },
+  { id: 2, kind: "audio", title: "5.1ch", lang: "jpn", codec: "flac", external: true, ext: "mka", selected: false, image: false, channels: 6, samplerate: 48000 },
+  { id: 3, kind: "sub", title: "JPSC.ass", lang: "", codec: "ass", external: true, ext: "ass", selected: true, image: false },
+];
+
+/** ตัวทำงานของหน้าเฟรมแบบตัวอย่าง ข้อในเมนูคิดเหตุผลจากค่านี้ กดแล้วไม่ทำงาน */
+function useDemoGrabActs(likes: number[]): GrabActs {
+  const { fi } = useFrameSave();
+  return { fi, color: null, likedSet: new Set(likes), likeWhy: null, renameWhy: null, fmtWhy: () => null, coverWhy: () => null,
+    save: async () => {}, copy: async () => {}, cover: noop, like: noop, toggleLike: noop, watch: noop, reveal: async () => {}, rename: noop, clearSel: noop } as unknown as GrabActs;
+}
+
+function GalSample({ menu, m }: { menu: "gallery" | "detailFrames"; m: Movie }) {
+  const acts = useGalleryActs({ onWatch: noop, onGrab: noop, onCover: noop, refresh: noop }, "ctx-demo");
+  const it = galItemsOf(m, [])[0] ?? { key: "demo", m, n: 1200, ms: 50050, liked: true, saved: null, at: null };
+  return <CtxMenu menu={menu} title={m.name} sub={galMenuSub(it)} x={0} y={0} onClose={noop}
+    groups={galleryMenuGroups(it, acts, { close: noop, info: noop, open: { why: null, run: noop } })} />;
+}
+
+function GrabSample({ menu, m }: { menu: "grabFrame" | "likes" | "grabMulti" | "rangePeek"; m: Movie }) {
+  const likes = (m.likes ?? []).map((l) => l.n);
+  const acts = useDemoGrabActs(likes);
+  const fr = Framerate.fps(24000 / 1001, 40000);
+  const n = likes[0] ?? 1200;
+  if (!fr) return null;
+  if (menu === "grabMulti") return <GrabMulti x={0} y={0} ns={[n, n + 1, n + 2]} acts={acts} onClose={noop} />;
+  if (menu === "rangePeek") return <CtxMenu menu="rangePeek" title={`ภาพที่ 0:50.050`} x={0} y={0} onClose={noop}
+    groups={rangePeekGroups({ view: false, size: "1920 × 1080", imgReady: true, saveItems: saveMenuItems({ fi: acts.fi, hint: "1920 × 1080", onSave: noop }), liked: likes.length > 0, likeWhy: null,
+      cover: true, coverBusy: false, onOpen: noop, onCopy: noop, onLike: noop, onCover: noop, onReveal: noop })} />;
+  return <FrameMenu menu={menu} x={0} y={0} n={n} fr={fr} acts={acts} viewing={false} withSub={false} onOpen={noop} onClose={noop} />;
+}
+
+function Sample({ id, m, m2 }: { id: string; m: Movie; m2: Movie }) {
+  const players = usePlayers();
+  const { fi } = useFrameSave();
+  switch (id) {
+    case "shelf": return <MovieMenu m={m} x={0} y={0} scanning={false} players={players} noSource={false} onAct={noop} onPlayWith={noop} onRate={noop} onClose={noop} />;
+    case "shelfMulti": return <ShelfMulti list={[m, m2]} x={0} y={0} onAct={noop} onRate={noop} onClose={noop} />;
+    case "checkRow": return <CheckRowMenu m={m} x={0} y={0} running={false} onClose={noop} start={noop} onGraph={noop} onInfo={noop} />;
+    case "recent": return <RecentMenu r={{ path: m.path, name: base(m.path) }} lost={false} x={0} y={0} onClose={noop} open={noop} bitrate={noop} convert={noop} forget={noop} toast={noop} />;
+    case "queue": {
+      const it = { id: "demo", path: m.path, track: 0, file: null, bad: null, spec: {}, state: "done", picked: false, progress: null, result: { out: m.path }, problem: null } as unknown as QItem;
+      return <QueueMenu it={it} x={0} y={0} onClose={noop} openGraph={noop} compare={noop} toast={noop} remove={noop} />;
+    }
+    case "linkRow": {
+      const r = { id: "demo", movie: m.path, title: m.name, hasCover: false, status: "ready", reason: "", via: "auto", tall: { path: m.path }, wide: null, derivedTall: false, candidates: [], score: 1, ticked: true,
+        error: null, prev: null, conflict: null, storeOverride: null } as unknown as LinkRow;
+      return <LinkRowMenu r={r} x={0} y={0} busyWhy={null} onClose={noop} confirm={noop} crop={noop} change={noop} skip={noop} />;
+    }
+    // เต็มจอ ข้อออกจากเต็มจอขึ้นด้วย ครบทุกข้อของเมนู
+    case "watch": return <WatchMenu x={0} y={0} title={m.name} id={m.id} onShelf liked={false} ready players={players} full tracks={TRACKS} bounds={null}
+      chapters={[{ ms: 0, title: "Opening" }, { ms: 90000, title: "Part A" }, { ms: 720000, title: "Part B" }]} posMs={100000} playing={false} speed={1}
+      onChapter={noop} saveFi={fi} onSaveAs={noop} onAct={noop} onPlayer={noop} onClose={noop} />;
+    case "gallery": case "detailFrames": return <GalSample menu={id} m={m} />;
+    case "grabFrame": case "likes": case "grabMulti": case "rangePeek": return <GrabSample menu={id} m={m} />;
+  }
+  return null;
+}
+
+/** เมนูตัวอย่างจากชิ้นจริง · ชั้นวางยังว่างคืน null หน้าตั้งค่าใช้รายการทะเบียนแทน */
+export function CtxSample({ id, fallback, report }: { id: string; fallback: ReactNode; report?: (g: CtxItem[][]) => void }) {
+  const { movies } = useLibrary();
+  if (!SAMPLE_MENUS.has(id) || !movies.length) return <CtxDemo.Provider value={{ report }}>{fallback}</CtxDemo.Provider>;
+  const liked = movies.find((x) => x.likes?.length) ?? movies[0];
+  const m = id === "gallery" || id === "detailFrames" || id === "grabFrame" || id === "likes" || id === "rangePeek" || id === "grabMulti" ? liked : movies[0];
+  return <CtxDemo.Provider value={{ report }}><Sample id={id} m={m} m2={movies[1] ?? m} /></CtxDemo.Provider>;
+}

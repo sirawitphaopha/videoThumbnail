@@ -37,6 +37,18 @@ pub fn kill_with_app(child: &std::process::Child) -> bool {
     unsafe { AssignProcessToJobObject(tool_job(), child.as_raw_handle() as HANDLE) != 0 }
 }
 
+/// เปิดโปรแกรมเล่นหนังที่ผู้ใช้ดูเอง ขอแยกออกจาก Job Object ของโปรเซสแม่ก่อน
+/// โหมดพัฒนา cargo ครอบชั้นหนังไว้ใน Job ที่ปิดลูกทั้งหมดตอน cargo หยุด สร้าง Rust ใหม่แล้ว MPC-HC ที่ดูอยู่ปิดตาม
+/// (BUGS ข้อ 269.2 พี่กันถาม "ตอนปิด dev เเล้วทำไมไปปิด mpc hc เราด้วยล่ะ") · Job ไม่ยอมให้แยก เปิดแบบเดิม
+pub fn spawn_free(exe: impl AsRef<std::ffi::OsStr>, arg: impl AsRef<std::ffi::OsStr>) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+    match std::process::Command::new(exe.as_ref()).arg(arg.as_ref()).creation_flags(CREATE_BREAKAWAY_FROM_JOB).spawn() {
+        Ok(_) => Ok(()),
+        Err(_) => std::process::Command::new(exe.as_ref()).arg(arg.as_ref()).spawn().map(|_| ()),
+    }
+}
+
 /// เลขประจำไฟล์ของ Windows (เลขไดรฟ์ + เลขไฟล์) คงเดิมแม้เปลี่ยนชื่อหรือย้ายในไดรฟ์เดียวกัน
 /// ใช้จำว่าไฟล์ที่ชื่อเปลี่ยนใน Explorer คือเรื่องเดิม ประวัติไม่หาย (TECH-REVIEW ข้อ 12)
 /// เปิดแบบขออ่านแค่ข้อมูลไฟล์ ยอมให้โปรแกรมอื่นอ่าน เขียน ลบ ไม่ไปกันใคร
