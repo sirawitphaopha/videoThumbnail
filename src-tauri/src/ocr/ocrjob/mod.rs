@@ -70,6 +70,8 @@ pub struct OcrCfg {
     pub conf_min: f32,
     /// ตัดบรรทัดเองเมื่ออ่านได้เกินสองบรรทัด (DoAutoBreak ของ Subtitle Edit ค่าตั้งต้นเปิด · ocrbreak.rs)
     pub auto_break: bool,
+    /// ตัวตัดคำไทยของตัวแก้คำ kham nlpo3 · ว่างคือไม่ตรวจคำไทย (BUGS ข้อ 236.11 ค่าตั้งต้น kham แคลร์ตั้ง)
+    pub thai_seg: String,
 }
 
 impl Default for OcrCfg {
@@ -81,6 +83,7 @@ impl Default for OcrCfg {
             fallback: false, teach: true, lines: 60, algo: Algo::Random, helpers: vec![], prep: Prep::default(),
             fix: true, lang3: "eng".into(), dict: "en_US".into(), guess: true, conf_min: crate::ocr::suspect::CONF_MIN,
             auto_break: true,
+            thai_seg: "kham".into(),
         }
     }
 }

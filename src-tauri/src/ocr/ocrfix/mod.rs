@@ -173,6 +173,8 @@ pub struct FixEngine {
     pub word_split: bool,
     /// มีพจนานุกรม (ไม่ใช่ NoSpell) · ไม่มีไม่ชี้คำที่ไม่รู้จัก
     pub dictionary: bool,
+    /// ตัวตัดคำไทยที่ใช้ตรวจคำไทย (BUGS ข้อ 236.11) · None ข้ามคำไทยแบบเดิม
+    pub thai: Option<crate::ocr::thaiseg::ThaiEngine>,
 }
 
 impl FixEngine {
@@ -186,7 +188,7 @@ impl FixEngine {
             replace: ReplaceList::from_lang(dict_dir, user_dir, lang3),
             split_list, abbreviations: crate::ocr::ocrfix_words::load_abbreviations(dict_dir, five),
             skip: HashSet::new(), change_all: HashMap::new(),
-            fill_unknown: false, image_misreads: false, hardcoded: true, word_split: false, dictionary: !five.is_empty(),
+            fill_unknown: false, image_misreads: false, hardcoded: true, word_split: false, dictionary: !five.is_empty(), thai: None,
         }
     }
 
@@ -225,10 +227,6 @@ impl FixEngine {
             self.check_word(&mut res, i, guess);
         }
         res
-    }
-
-    fn known(&self, w: &str, line: &str) -> bool {
-        no_dict_script(w) || self.skip.contains(w) || self.spelled(w) || self.lists.has_name(w) || self.lists.has_user_word(w) || self.lists.has_name_extended(w, line)
     }
 
     fn replace_line(&self, index: usize, text: &str, next_soon_lower: bool, ignore: &mut Vec<String>) -> String {
@@ -483,55 +481,6 @@ impl FixEngine {
         true
     }
 
-    fn misplaced_upper(&self, split: &str) -> bool {
-        split.split(' ').skip(1).any(|p| p.chars().next().is_some_and(|c| c.is_uppercase()) && p != "I" && !p.starts_with("I'") && !self.lists.has_name(p))
-    }
-
-    fn hyphenated_parts_ok(&self, word: &str, line: &str) -> bool {
-        if word.find('-').is_none_or(|i| i == 0) { return false; }
-        let parts: Vec<&str> = word.split('-').filter(|p| !p.is_empty()).collect();
-        parts.len() >= 2 && parts.iter().all(|p| self.skip.contains(*p) || self.spell.correct(p) || self.lists.has_name(p) || self.lists.has_name_extended(p, line))
-    }
-
-    /// คำ หรือหลายคำที่คั่นด้วยเว้นวรรคหรือขีด ผ่านพจนานุกรมทุกส่วน · ตาม IsSpelledCorrect
-    pub fn spelled(&self, s: &str) -> bool {
-        if self.spell.correct(s) { return true; }
-        if s.contains(' ') || s.contains('\n') {
-            const TRIM: &[char] = &['¡', '¿', ',', '.', '!', '?', ':', ';', '(', ')', '[', ']', '{', '}', '+', '-', '£', '\\', '"', '”', '„', '“', '«', '»', '#', '&', '%', '\r', '\n', '؟'];
-            return s.split([' ', '\r', '\n']).filter(|p| !p.is_empty()).all(|p| self.spell.correct(p.trim_matches(TRIM)));
-        }
-        if s.contains('-') { return s.split('-').filter(|p| !p.is_empty()).all(|p| self.spell.correct(p)); }
-        false
-    }
-
-    fn word_or_name(&self, cand: &str) -> bool {
-        let bare = cand.trim_matches(|c| matches!(c, '\'' | '’'));
-        bare.chars().count() > 1 && (self.spelled(bare) || self.lists.has_name(bare))
-    }
-
-    pub fn do_spell(&self, w: &str) -> bool { self.spell.correct(w) }
-
-    /// คำแนะนำ · คำที่ตัวใหญ่เกินครึ่งใส่คำแนะนำแรกแบบตัวใหญ่ไว้หน้า · ตาม GetSpellCheckSuggestions
-    pub fn suggestions(&self, w: &str) -> Vec<String> {
-        let mut s = self.spell.suggest(w);
-        let letters = w.chars().filter(|c| is_letter(*c)).count();
-        let upper = w.chars().filter(|c| c.is_uppercase()).count();
-        if !s.is_empty() && upper > letters / 2 {
-            let uc = s[0].to_uppercase();
-            if !s.contains(&uc) { s.insert(0, uc); }
-        }
-        s
-    }
-
-    /// คู่ใหม่ของคำเดิมแทนคู่เก่า · ใช้ในงานนี้ก่อน แล้วค่อยบันทึกลงไฟล์ของผู้ใช้ เขียนไม่ได้คืนผิดพลาด (ผู้ช่วยตรวจทาน R13)
-    pub fn change_all(&mut self, from: &str, to: &str) -> Result<(), String> {
-        self.change_all.insert(from.into(), to.into());
-        self.replace.add_word_or_partial(from, to).map(|_| ())
-    }
-    pub fn skip_all(&mut self, w: &str) { if !w.trim().is_empty() { self.skip.insert(w.into()); } }
-    pub fn add_name(&mut self, n: &str) -> Result<(), String> { if n.trim().is_empty() { Ok(()) } else { self.lists.add_name(n.trim()).map(|_| ()) } }
-    /// เพิ่มคำลงพจนานุกรมของผู้ใช้ (บันทึกลงไฟล์ของผู้ใช้) · ตาม AddToUserDictionary
-    pub fn add_user_word(&mut self, w: &str) -> Result<bool, String> { self.lists.add_user_word(w) }
 
     // ---- ที่ตัวจับคู่ภาพพลาด
 
@@ -597,6 +546,7 @@ impl FixEngine {
     }
 }
 
+mod lookup;
 mod words;
 pub use words::*;
 

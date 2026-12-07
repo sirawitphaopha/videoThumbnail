@@ -128,6 +128,11 @@ export const IcKeyboard = ({ size = 16, stroke = "currentColor", width = 2 }: P)
   svg(size, width, stroke, <><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8" /></>);
 export const IcClose = ({ size = 14, stroke = "currentColor" }: P) =>
   svg(size, 2.4, stroke, <path d="M6 6l12 12M18 6L6 18" />);
+/** ขึ้นบนสุด กับ ลงล่างสุด ปุ่มลอยของกล่องที่เลื่อนยาว (BUGS ข้อ 236.10.1) */
+export const IcToTop = ({ size = 18, stroke = "currentColor" }: P) =>
+  svg(size, 2.4, stroke, <path d="M5 4h14M7 13l5-5 5 5M12 8v12" />);
+export const IcToBottom = ({ size = 18, stroke = "currentColor" }: P) =>
+  svg(size, 2.4, stroke, <path d="M5 20h14M7 11l5 5 5-5M12 16V4" />);
 
 /* ปุ่มของแถบชื่อ ขนาด 10 ตามต้นแบบ · เส้นใช้สีของปุ่ม จะได้เปลี่ยนตามตอนชี้ */
 export const TbMin = () => (

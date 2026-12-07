@@ -89,8 +89,9 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 }
 
 /** children กับ btnClass ใช้ของอื่นเป็นปุ่มเปิดแทนไอคอน ⓘ เช่นป้ายนามสกุลในหัวข้อชนิดไฟล์ · noAbbr ไม่ขยายตัวย่อ (BUGS ข้อ 127)
-    plain จัดย่อหน้าชิดซ้ายแทนกระจายแบบไทย ใช้กับข้อความดิบของเครื่องมือที่มีชื่อไฟล์ยาว ไม่งั้นตัวอักษรถ่าง (BUGS ข้อ 150) */
-export default function InfoTip({ title, tip, children, btnClass, noAbbr, plain }: { title: string; tip: Tip; children?: ReactNode; btnClass?: string; noAbbr?: boolean; plain?: boolean }) {
+    plain จัดย่อหน้าชิดซ้ายแทนกระจายแบบไทย ใช้กับข้อความดิบของเครื่องมือที่มีชื่อไฟล์ยาว ไม่งั้นตัวอักษรถ่าง (BUGS ข้อ 150)
+    wide กล่องกว้างจากปุ่มไปจนชนขอบขวาของหน้าต่าง ใช้กับคำอธิบายยาวหลายหัวข้อ เลื่อนน้อยลง (BUGS ข้อ 236.4.1) */
+export default function InfoTip({ title, tip, children, btnClass, noAbbr, plain, wide }: { title: string; tip: Tip; children?: ReactNode; btnClass?: string; noAbbr?: boolean; plain?: boolean; wide?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; max: number; up: boolean } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -101,6 +102,8 @@ export default function InfoTip({ title, tip, children, btnClass, noAbbr, plain 
   const place = (allowScroll: boolean) => {
     const b = btn.current?.getBoundingClientRect(), el = box.current;
     if (!b || !el) return;
+    // กว้างจากปุ่มถึงขอบขวาหน้าต่าง ตั้งก่อนวัดความสูง เพราะกว้างขึ้นแล้วสูงลดลง
+    if (wide) el.style.width = `${Math.max(380, window.innerWidth - Math.max(b.left - 18, 8) - 8)}px`;
     const H = el.scrollHeight, W = el.offsetWidth;
     const top0 = visibleTop() + 8, bot0 = window.innerHeight - 8, gap = 6;
     const below = bot0 - b.bottom - gap, above = b.top - gap - top0;

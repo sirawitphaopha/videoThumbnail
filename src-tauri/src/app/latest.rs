@@ -238,6 +238,9 @@ const THANK_LINKS: &[(&str, &str)] = &[
     ("onnxruntime.ai", "https://onnxruntime.ai/"),
     ("github.com/tesseract-ocr/tesseract", "https://github.com/tesseract-ocr/tesseract"),
     ("github.com/LibreOffice/dictionaries", "https://github.com/LibreOffice/dictionaries"),
+    // ตัวตัดคำไทย (BUGS ข้อ 236.11)
+    ("github.com/preedep/kham", "https://github.com/preedep/kham"),
+    ("github.com/PyThaiNLP/nlpo3", "https://github.com/PyThaiNLP/nlpo3"),
 ];
 
 fn thank_url(link: &str) -> Option<&'static str> {
@@ -250,6 +253,48 @@ pub fn thanks_open(app: tauri::AppHandle, link: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let url = thank_url(&link).ok_or("ไม่รู้จักลิงก์นี้")?;
     app.opener().open_url(url, None::<&str>).map_err(|e| format!("เปิดหน้าเว็บไม่ได้: {e}"))
+}
+
+/// ไฟล์รวมสัญญาอนุญาตที่หน้าขอบคุณเปิดได้ (BUGS ข้อ 236.2) · "" คือเปิดโฟลเดอร์ licenses ทั้งโฟลเดอร์
+/// หน้าจอส่งชื่ออื่นมาเปิดไม่ได้ กันส่งที่อยู่ไฟล์อื่นในเครื่องมาเปิด
+pub const LICENSE_FILES: [&str; 3] = ["", "THIRD-PARTY-Rust.txt", "THIRD-PARTY-npm.txt"];
+
+pub fn license_name(name: &str) -> Option<&'static str> {
+    LICENSE_FILES.iter().find(|f| **f == name).copied()
+}
+
+/// เปิดไฟล์รวมสัญญาด้วยโปรแกรมที่ Windows ผูกกับ .txt (ปกติคือ Notepad) หรือเปิดโฟลเดอร์ licenses ใน Explorer
+#[tauri::command]
+pub fn licenses_open(app: tauri::AppHandle, name: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let file = license_name(&name).ok_or("ไม่รู้จักไฟล์นี้")?;
+    let dir = crate::app::tools::tools_dir(&app)?.join("licenses");
+    let path = if file.is_empty() { dir } else { dir.join(file) };
+    if !path.exists() { return Err(format!("หาไฟล์ไม่เจอ {}", path.display())); }
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))
+}
+
+/// อ่านไฟล์รวมสัญญาส่งเป็นข้อความ ให้หน้าขอบคุณเปิดอ่านในหน้าต่างของโปรแกรม (BUGS ข้อ 236.2.1) · เปิดได้แค่ไฟล์ในรายการ ไม่รับโฟลเดอร์
+#[tauri::command]
+pub fn licenses_read(app: tauri::AppHandle, name: String) -> Result<String, String> {
+    let file = license_name(&name).filter(|f| !f.is_empty()).ok_or("ไม่รู้จักไฟล์นี้")?;
+    let path = crate::app::tools::tools_dir(&app)?.join("licenses").join(file);
+    std::fs::read_to_string(&path).map_err(|e| format!("อ่านไฟล์ {} ไม่ได้: {e}", path.display()))
+}
+
+/// ลิงก์ที่เปิดได้จากหน้าต่างอ่านไฟล์สัญญา ต้องขึ้นต้น https:// ไม่มีช่องว่าง และอยู่ในข้อความไฟล์จริง (BUGS ข้อ 236.2.2)
+pub fn license_link_ok(url: &str, texts: &[String]) -> bool {
+    url.starts_with("https://") && url.len() > 8 && !url.chars().any(char::is_whitespace) && texts.iter().any(|t| t.contains(url))
+}
+
+/// เปิดลิงก์จากหน้าต่างอ่านไฟล์สัญญาในเบราว์เซอร์หลัก · หน้าจอส่งลิงก์ที่ไม่อยู่ในไฟล์สัญญามาเปิดไม่ได้
+#[tauri::command]
+pub fn licenses_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = crate::app::tools::tools_dir(&app)?.join("licenses");
+    let texts: Vec<String> = LICENSE_FILES.iter().filter(|f| !f.is_empty()).filter_map(|f| std::fs::read_to_string(dir.join(f)).ok()).collect();
+    if !license_link_ok(&url, &texts) { return Err("ลิงก์นี้ไม่ได้อยู่ในไฟล์สัญญา".into()); }
+    app.opener().open_url(&url, None::<&str>).map_err(|e| format!("เปิดหน้าเว็บไม่ได้: {e}"))
 }
 
 #[cfg(test)]

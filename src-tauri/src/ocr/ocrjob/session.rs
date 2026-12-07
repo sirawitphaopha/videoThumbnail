@@ -153,13 +153,14 @@ impl Session {
         if uses("own") && self.own.as_ref().is_none_or(|x| x.0 != cfg.own_db) {
             self.own = Some((cfg.own_db.clone(), load_nocr(d, "own", &cfg.own_db)?));
         }
-        let key = format!("{}|{}", cfg.lang3, cfg.dict);
+        let key = format!("{}|{}|{}", cfg.lang3, cfg.dict, cfg.thai_seg);
         if cfg.fix && self.fix.as_ref().is_none_or(|x| x.0 != key) {
             let spell = open_spell(d, &cfg.dict);
             let has = spell.is_some();
             let mut fx = FixEngine::new(&d.ocr.join("Dictionaries"), &d.user.join("dict"), &cfg.lang3, &cfg.dict, spell.unwrap_or_else(|| Box::new(NoSpell)));
             // ไม่มีพจนานุกรมของภาษานี้ ไม่ชี้คำที่ไม่รู้จัก (ไม่งั้นทุกคำไม่รู้จัก)
             if !has { fx.dictionary = false; }
+            fx.thai = crate::ocr::thaiseg::ThaiEngine::from_cfg(&cfg.thai_seg);
             self.fix = Some((key, fx));
         }
         if self.rng.is_none() { self.rng = Some(Rng::from_time()); }

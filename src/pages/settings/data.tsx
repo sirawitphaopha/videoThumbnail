@@ -26,27 +26,28 @@ const IcHeart = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none
    ข้อความเช็กกับของจริง · ที่อยู่เว็บกดเปิดในเบราว์เซอร์หลัก รายการตายตัวอยู่ฝั่ง Rust โปรแกรมไม่ออกเน็ตเอง */
 /* พี่กันบอก 9 พ.ย. 2569 "เราหมายถึง icon โปรแกรมนั้น ๆ ของจริงนะ" · ใช้แบบเวกเตอร์จากคลังเปิดก่อน (SVG Logos กับ Simple Icons CC0 · Wikimedia Commons) ไม่มีค่อยใช้จากเว็บทางการหรือไฟล์โปรแกรม เก็บในโปรแกรม เปิดหน้านี้ไม่ออกเน็ต · ตัวที่หาไม่ได้ใช้ไอคอนกลาง */
 const THANK_FILES = import.meta.glob("../../assets/thanks/*", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
-const THANK_ICON: Record<string, string> = { "Spek": "spek.png", "FFBitrateViewer": "ffbitrateviewer.ico", "Claude": "claude.svg", "TypeScript": "typescript.svg", "Vite": "vite.svg", "ห้องสมุด Rust อื่น ๆ": "rust.svg", "ไอคอนในหน้านี้": "simpleicons.svg", "Bitrate Viewer": "bitrateviewer.ico", "Audacity": "audacity.svg", "Aegisub": "aegisub.svg", "Subtitle Edit": "subtitleedit.svg", "mpv (libmpv)": "mpv.svg", "SUPer": "super.png", "BDSup2Sub++": "bdsup2sub.png", "Kodi": "kodi.svg", "Claude Desktop": "claude.svg", "FFmpeg": "ffmpeg.png", "MKVToolNix": "mkvtoolnix.png", "MediaInfo": "mediainfo.svg", "FLAC": "flac.svg", "LAME กับ libmpg123": "lame.ico", "opus-tools": "opus.svg", "WavPack": "wavpack.svg", "Monkey's Audio": "monkeys.ico", "TAK": "tak.png", "libheif กับ libde265": "libheif.png", "Visual C++ Runtime": "microsoft.svg", "Rust": "rust.svg", "Tauri": "tauri.svg", "React": "react.svg", "image (Rust)": "image-rs.png" };
+// gMKVExtractGUI PaddleOCR ONNX Runtime รูปที่พี่กันส่งมา · Jellyfin จาก dashboard-icons ที่พี่กันส่งลิงก์ (BUGS ข้อ 235 239 240)
+const THANK_ICON: Record<string, string> = { "gMKVExtractGUI": "gmkvextractgui.png", "Jellyfin": "jellyfin.svg", "PaddleOCR": "paddleocr.jpg", "ONNX Runtime": "onnxruntime.png", "Spek": "spek.png", "FFBitrateViewer": "ffbitrateviewer.ico", "Claude": "claude.svg", "TypeScript": "typescript.svg", "Vite": "vite.svg", "ห้องสมุด Rust อื่น ๆ": "rust.svg", "ไอคอนในหน้านี้": "simpleicons.svg", "Bitrate Viewer": "bitrateviewer.ico", "Audacity": "audacity.svg", "Aegisub": "aegisub.svg", "Subtitle Edit": "subtitleedit.svg", "mpv (libmpv)": "mpv.svg", "SUPer": "super.png", "BDSup2Sub++": "bdsup2sub.png", "Kodi": "kodi.svg", "Claude Desktop": "claude.svg", "FFmpeg": "ffmpeg.png", "MKVToolNix": "mkvtoolnix.png", "MediaInfo": "mediainfo.svg", "FLAC": "flac.svg", "LAME กับ libmpg123": "lame.ico", "opus-tools": "opus.svg", "WavPack": "wavpack.svg", "Monkey's Audio": "monkeys.ico", "TAK": "tak.png", "libheif กับ libde265": "libheif.png", "Visual C++ Runtime": "microsoft.svg", "Rust": "rust.svg", "Tauri": "tauri.svg", "React": "react.svg", "image (Rust)": "image-rs.png" };
 /** MKVToolNix ใช้สองไอคอน พื้นหลังขาว (พี่กันสั่ง 10 พ.ย. 2569 "เอาใส่ทั้งสอง icon แต่ขอพื้นหลังขาว" · ยืนยันว่าเป็นของ MKVToolNix ทั้งคู่) */
 export const WHITE_ICON = new Set(["MKVToolNix"]);
 const THANK_ICON2: Record<string, string> = { "MKVToolNix": "mkvtoolnix-2.png" };
 export const thankImg2 = (name: string) => { const f = THANK_ICON2[name]; return f ? THANK_FILES["../../assets/thanks/" + f] : undefined; };
 export const thankImg = (name: string) => { const f = THANK_ICON[name]; return f ? THANK_FILES["../../assets/thanks/" + f] : undefined; };
 
-export const THANKS: { title: string; note: string; rows: { name: string; ver?: string; what: string; tag: string; url: string; icon: React.ReactNode }[] }[] = [
+export const THANKS: { title: string; note: string; files?: string[]; rows: { name: string; ver?: string; what: string; tag: string; url: string; icon: React.ReactNode; file?: string }[] }[] = [
   { title: "ไอเดียและหน้าตา", note: "ดูเป็นแบบแล้วเขียนเอง ไม่ได้ใช้โค้ดของโปรแกรมเหล่านี้", rows: [
-    { icon: <IcGraph />, name: "Spek", ver: "0.8.5", what: "หน้าความถี่ในกราฟเสียง หน้าตากราฟกับการบันทึกเป็นรูป", tag: "ไอเดีย", url: "github.com/alexkay/spek" },
+    { icon: <IcGraph />, name: "Spek", ver: "0.8.5", what: "หน้าความถี่ในกราฟเสียงกับการบันทึกรูป", tag: "ไอเดีย", url: "github.com/alexkay/spek" },
     { icon: <IcGraph />, name: "Bitrate Viewer", ver: "2.3", what: "หน้าบิตเรตวิดีโอ หน้าตา สี วิธีคิด 4 แบบ ซูม เส้นค่าเฉลี่ย", tag: "ไอเดีย", url: "videohelp.com/software/Bitrate-Viewer" },
     { icon: <IcGraph />, name: "FFBitrateViewer", ver: "0.9.7.2", what: "วิธีอ่านบิตเรตด้วย ffprobe ทีละแพ็กเก็ต ในหน้าบิตเรต", tag: "ไอเดีย, MIT", url: "github.com/fifonik/FFBitrateViewer" },
-    { icon: <IcExtract />, name: "gMKVExtractGUI", ver: "2.15.0", what: "วิธีแยกไฟล์ในหน้าเสียงและซับ\nทั้งแท็ก chapter แบบ OGM CUE sheet และเวลาของเฟรม\nดีเลย์ในชื่อไฟล์ และรูปแบบชื่อไฟล์ที่ตั้งเอง", tag: "ไอเดีย, Unlicense", url: "github.com/Gpower2/gMKVExtractGUI" },
+    { icon: <IcExtract />, name: "gMKVExtractGUI", ver: "2.15.0", what: "วิธีแยกไฟล์ในหน้าเสียงและซับ\nchapter แบบ OGM CUE ดีเลย์และรูปแบบชื่อไฟล์", tag: "ไอเดีย, Unlicense", url: "github.com/Gpower2/gMKVExtractGUI" },
     { icon: <IcMix />, name: "Audacity", ver: "4.0.2", what: "รูปคลื่นแบบ Audacity ในกราฟเสียง", tag: "ไอเดีย", url: "audacityteam.org" },
     { icon: <IcPoster />, name: "Kodi", ver: "21.3", what: "ชื่อไฟล์รูปลงท้าย -poster กับ -landscape ในหน้าจับคู่ปก", tag: "ไอเดีย", url: "kodi.tv" },
     // BUGS ข้อ 175.71 กับ 177.5 · วิธีถอดภาพเล็กของทั้งเรื่องล่วงหน้า (trickplay) ไม่ได้ใช้โค้ด · README รายการขอบคุณแถวเดียวกัน
     { icon: <IcFrames />, name: "Jellyfin", ver: "10.10", what: "ภาพเล็กตอนชี้เส้นเวลาในหน้าดูหนัง\nที่ถอดทั้งเรื่องล่วงหน้าครั้งเดียว", tag: "ไอเดีย", url: "jellyfin.org" },
     { icon: <IcSettings />, name: "Claude Desktop", ver: "4.23118.0", what: "รูปแบบเมนูหัวข้อของหน้าตั้งค่า", tag: "ไอเดีย", url: "claude.ai" },
   ] },
-  { title: "เครื่องมือที่แนบมาทำงานจริง", note: "ใช้ตามสัญญาอนุญาตของแต่ละตัว ข้อความเต็มอยู่ในโฟลเดอร์ tools\\licenses", rows: [
-    { icon: <IbPlay />, name: "FFmpeg", ver: "9.1", what: "ถอด แปลง ตรวจไฟล์เสีย อ่านเสียงมาวาดกราฟ และอ่านบิตเรตวิดีโอ ใช้ชุดจาก gyan.dev และไอคอนจาก Icons8", tag: "GPLv3", url: "ffmpeg.org" },
+  { title: "เครื่องมือที่แนบมาทำงานจริง", note: "ใช้ตามสัญญาอนุญาตของแต่ละตัว ข้อความเต็มอยู่ในโฟลเดอร์ tools\\licenses", files: [""], rows: [
+    { icon: <IbPlay />, name: "FFmpeg", ver: "9.1", what: "ถอด แปลง ตรวจไฟล์เสีย วาดกราฟเสียง อ่านบิตเรต\nใช้ชุดจาก gyan.dev ไอคอนจาก Icons8", tag: "GPLv3", url: "ffmpeg.org" },
     { icon: <IcFile />, name: "MKVToolNix", ver: "103.0", what: "ห่อเป็น MKV แนบปก แยกแทร็ก", tag: "GPLv2", url: "mkvtoolnix.download" },
     { icon: <IbEye />, name: "MediaInfo", ver: "26.10", what: "รายละเอียดไฟล์", tag: "BSD-2", url: "mediaarea.net" },
     { icon: <IcMix />, name: "FLAC", ver: "1.5.0", what: "แปลงเสียง FLAC", tag: "GPLv2, BSD", url: "xiph.org/flac" },
@@ -81,21 +82,63 @@ export const THANKS: { title: string; note: string; rows: { name: string; ver?: 
     // พจนานุกรม en_US en_GB th_TH จาก LibreOffice/dictionaries (ลิงก์เดียวกับ Subtitle Edit) · สัญญาตาม tools\licenses\Hunspell-README_*.txt
     { icon: <IbWand />, name: "Hunspell", what: "พจนานุกรมตรวจคำที่ไม่รู้จักในหน้า OCR\nทั้ง en_US en_GB และ th_TH\nโดยใช้ชุดจาก LibreOffice", tag: "ตามแต่ละชุด", url: "github.com/LibreOffice/dictionaries" },
   ] },
-  { title: "ใช้สร้างโปรแกรม", note: "ซอร์สโค้ดของห้องสมุดเหล่านี้รวมอยู่ในตัวโปรแกรมตอนสร้าง", rows: [
+  { title: "ใช้สร้างโปรแกรม", note: "ซอร์สโค้ดของห้องสมุดเหล่านี้รวมอยู่ในตัวโปรแกรมตอนสร้าง สัญญาอนุญาตของห้องสมุดทุกตัวอยู่ในไฟล์ tools\\licenses\\THIRD-PARTY-Rust.txt กับ THIRD-PARTY-npm.txt", files: ["", "THIRD-PARTY-Rust.txt", "THIRD-PARTY-npm.txt"], rows: [
     { icon: <IcSettings />, name: "Claude", what: "ตัวช่วยเขียนโปรแกรม คือ Claude Code กับโมเดล Claude Opus 5.5 ของ Anthropic", tag: "Anthropic", url: "claude.com/claude-code" },
     // BUGS ข้อ 122 · เดิมอยู่กลุ่มไอเดียว่า ตัวดูซับแบบตารางบรรทัด แต่หน้าแก้ซับแปลวิธีจากซอร์ส Aegisub มาใช้จริง ใส่ประกาศลิขสิทธิ์เดิมไว้หัวไฟล์ (subdoc.rs vidframes.rs และไฟล์หน้าแก้ซับ)
-    { icon: <IbTable />, name: "Aegisub", ver: "3.5.1", what: "หน้าแก้ซับแปลวิธีจากซอร์สของ Aegisub\nทั้งอ่านเขียนซับ ตั้งเวลา และเครื่องมือบนภาพ\nโดยใส่ประกาศลิขสิทธิ์เดิมไว้หัวไฟล์", tag: "BSD, ISC", url: "aegisub.org" },
+    { icon: <IbTable />, name: "Aegisub", ver: "3.5.1", what: "หน้าแก้ซับแปลวิธีจากซอร์สของ Aegisub\nอ่านเขียนซับ ตั้งเวลา และเครื่องมือบนภาพ", tag: "BSD, ISC", url: "aegisub.org" },
     { icon: <IcSettings />, name: "Rust", ver: "1.99.1", what: "ฝั่งหลังบ้านทั้งหมด ทั้งอ่านไฟล์ เรียกเครื่องมือ และเขียนไฟล์ (รุ่นที่ใช้สร้างโปรแกรม)", tag: "MIT, Apache-2.0", url: "rust-lang.org" },
     { icon: <IcShelf />, name: "Tauri", ver: "2.12.5", what: "โครงโปรแกรมบน Windows", tag: "MIT, Apache-2.0", url: "tauri.app" },
     { icon: <IbTable />, name: "TypeScript", ver: "7.0.2", what: "ภาษาที่เขียนหน้าจอทั้งหมด", tag: "Apache-2.0", url: "typescriptlang.org" },
     { icon: <IbTable />, name: "Vite", ver: "8.3.6", what: "ตัวสร้างหน้าจอ รวมไฟล์ตอนสร้างโปรแกรม", tag: "MIT", url: "vite.dev" },
     { icon: <IbTable />, name: "React", ver: "19.3.1", what: "หน้าจอทั้งหมด", tag: "MIT", url: "react.dev" },
     { icon: <IbCrop />, name: "image (Rust)", ver: "0.25.10", what: "อ่าน ครอป และเข้ารหัสรูป", tag: "MIT, Apache-2.0", url: "github.com/image-rs/image" },
-    { icon: <IcSettings />, name: "ห้องสมุด Rust อื่น ๆ", what: "serde อ่านเขียนข้อมูล qcms แปลงสีรูป jpeg-encoder เข้ารหัสรูป sha2 md-5 sha1 crc32fast คิดค่า hash windows-sys ort เรียก ONNX Runtime spellbook อ่านพจนานุกรม Hunspell และ fancy-regex นิพจน์ของรายการแก้คำ OCR", tag: "MIT, Apache-2.0, MPL-2.0", url: "crates.io" },
+    // ตัวตัดคำไทยของตัวแก้คำ OCR (BUGS ข้อ 236.11) · ลิงก์ต้องอยู่ใน THANK_LINKS ของ latest.rs
+    { icon: <b>ข</b>, name: "kham", ver: "0.8.2", what: "ตัดคำไทยให้หน้า OCR ชี้คำไทยที่อ่านผิด\nพร้อมรายการคำไทย 62,102 คำที่ฝังมาในตัว", tag: "MIT, Apache-2.0", url: "github.com/preedep/kham" },
+    { icon: <b>ค</b>, name: "nlpo3", ver: "1.4.0", what: "ตัวตัดคำไทยของทีม PyThaiNLP\nเลือกแทน kham ได้ในตัวเลือกการอ่าน", tag: "Apache-2.0", url: "github.com/PyThaiNLP/nlpo3" },
+    { icon: <IcSettings />, name: "ห้องสมุด Rust อื่น ๆ", what: "อ่านเขียนข้อมูล แปลงรูป คิดค่า hash และ OCR\nรายชื่อทุกตัวอยู่ในไฟล์รวมสัญญา", tag: "MIT, Apache-2.0, MPL-2.0", url: "crates.io", file: "THIRD-PARTY-Rust.txt" },
     { icon: <b>ก</b>, name: "ฟอนต์ Sarabun", what: "ตัวหนังสือทั้งโปรแกรม ออกแบบโดย Cadson Demak ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Sarabun" },
     { icon: <IcPalette />, name: "ไอคอนในหน้านี้", what: "Simple Icons กับ SVG Logos (CC0) Icons8 Wikimedia Commons และไอคอนจากตัวโปรแกรมของแต่ละโครงการ", tag: "ตามแต่ละรูป", url: "simpleicons.org, icons8.com, commons.wikimedia.org" },
   ] },
 ];
+
+
+/** ชุดเทคโนโลยีที่ใช้ทำโปรแกรม แสดงในหน้าต่างที่กดเปิดจากหน้าขอบคุณ (BUGS ข้อ 236.3.1) · แถวละ ส่วน ชื่อการ์ดที่ใช้ไอคอน คำอธิบาย · รุ่นตรงกับการ์ด */
+export const TECH_STACK: [string, string[], string][] = [
+  ["โครงโปรแกรม", ["Tauri"], "Tauri 2.12.5 สร้างโปรแกรมบน Windows 64 บิต หน้าจอแสดงผ่าน Microsoft Edge WebView2 ที่มากับ Windows"],
+  ["หน้าจอ", ["React", "TypeScript", "Vite"], "React 19.3.1 เขียนด้วย TypeScript 7.0.2 รวมไฟล์ด้วย Vite 8.3.6"],
+  ["หลังบ้าน", ["Rust", "image (Rust)"], "Rust 1.99.1 อ่านเขียนไฟล์ เรียกเครื่องมือ คิดค่า hash และแปลงรูป"],
+  ["ไฟล์หนัง", ["MKVToolNix", "FFmpeg", "MediaInfo"], "MKVToolNix 103.0 แก้ไฟล์ MKV · FFmpeg 9.1 แปลงและอ่านภาพเสียง · MediaInfo 26.10 อ่านข้อมูลไฟล์"],
+  ["ดูหนัง", ["mpv (libmpv)"], "mpv 0.42.0 ฝังในหน้าต่างโปรแกรม ถอดภาพด้วยการ์ดจอ"],
+  ["แปลงเสียง", ["FLAC", "LAME กับ libmpg123", "opus-tools", "WavPack", "Monkey's Audio", "TAK"], "FLAC LAME opus-tools WavPack qaac Monkey's Audio และ TAK"],
+  ["รูป HEIC AVIF", ["libheif กับ libde265"], "libheif libde265 x265 aom และ dav1d"],
+  ["ซับรูปและ OCR", ["PaddleOCR", "ONNX Runtime", "Subtitle Edit", "BDSup2Sub++"], "PaddleOCR บน ONNX Runtime 1.32.0 · Tesseract 5.5.3 · Hunspell ตรวจคำ · SUPer กับ BDSup2Sub++ สร้างซับ PGS"],
+  ["ฟอนต์", [], "Sarabun ออกแบบโดย Cadson Demak"],
+  ["ตัวช่วยเขียนโปรแกรม", ["Claude"], "Claude Code กับโมเดล Claude Opus 5.5 ของ Anthropic"],
+];
+
+/** ความหมายของชื่อสัญญาอนุญาตบนป้ายการ์ด (BUGS ข้อ 236.4) · แถวละ ชื่อ กับ ความหมายและที่ใช้ในโปรแกรมนี้ */
+export const LICENSE_TIP: { w: string; o: [string, string, string, string][]; p: string } = {
+  w: "สัญญาอนุญาตบอกว่าเอาผลงานของคนอื่นไปใช้ แก้ หรือแจกต่อได้แค่ไหน และต้องทำอะไรแลกบ้าง",
+  o: [
+    ["MIT", "ใช้ แก้ แจกต่อ หรือขายได้ แม้ไม่เปิดซอร์สของเรา ขอแค่แนบข้อความลิขสิทธิ์กับสัญญาไปด้วย ใช้กับ React Vite ONNX Runtime Subtitle Edit และห้องสมุด Rust ส่วนใหญ่", "", ""],
+    ["Apache-2.0", "แบบ MIT แต่ให้สิทธิบัตรที่เกี่ยวกับโค้ดมาด้วย ต้องแนบไฟล์ NOTICE ถ้ามี และบอกว่าแก้ไฟล์ไหน ใช้กับ Rust Tauri TypeScript PaddleOCR Tesseract BDSup2Sub++", "", ""],
+    ["BSD, BSD-2, BSD-3", "แบบ MIT แนบข้อความลิขสิทธิ์ไปด้วย BSD-3 เพิ่มข้อห้ามเอาชื่อผู้ทำไปโฆษณาโดยไม่ได้รับอนุญาต ใช้กับ Aegisub MediaInfo opus-tools WavPack Monkey's Audio aom dav1d และห้องสมุดของ FLAC", "", ""],
+    ["ISC", "แบบ MIT ฉบับสั้น ใช้กับซอร์สบางส่วนของ Aegisub", "", ""],
+    ["MPL-2.0", "ไฟล์ของห้องสมุดที่เอาไปแก้ต้องเปิดซอร์สไฟล์นั้น ส่วนโค้ดของเราเองไม่ต้อง ใช้กับห้องสมุด Rust บางตัว", "", ""],
+    ["LGPL, LGPLv3", "ใช้เป็น DLL แยกได้โดยไม่ต้องเปิดซอร์สโปรแกรมของเรา ผู้ใช้ต้องเปลี่ยนไฟล์ DLL เองได้ แก้ตัวห้องสมุดต้องเปิดซอร์สส่วนนั้น ใช้กับ LAME libmpg123 libheif libde265", "", ""],
+    ["GPLv2, GPLv3", "แจกต่อต้องให้ซอร์สด้วย และงานที่รวมเป็นโปรแกรมเดียวกันต้องเป็น GPL ทั้งหมด ชั้นหนังเรียกเครื่องมือพวกนี้เป็นโปรแกรมแยก จึงไม่ต้องเป็น GPL แต่ต้องบอกว่าหาซอร์สได้ที่ไหน ใช้กับ FFmpeg MKVToolNix x265 SUPer และตัวโปรแกรมของ FLAC", "", ""],
+    ["GPLv2 ขึ้นไป", "เลือกใช้ GPL รุ่น 2 หรือรุ่นที่ใหม่กว่าก็ได้ ใช้กับ mpv", "", ""],
+    ["OFL", "สัญญาของฟอนต์ ฝังในโปรแกรมและแจกต่อได้ ห้ามขายตัวฟอนต์เดี่ยว ๆ ใช้กับฟอนต์ Sarabun", "", ""],
+    ["Public Domain, CC0", "สละลิขสิทธิ์ ใช้ได้ทุกอย่างโดยไม่ต้องให้เครดิต ใช้กับ qaac กับ refalac (ส่วนถอด ALAC เป็น Apache-2.0) และไอคอนจาก Simple Icons", "", ""],
+    ["Unlicense", "สละลิขสิทธิ์แบบ Public Domain สำหรับโค้ด ใช้กับ gMKVExtractGUI", "", ""],
+    ["ข้อตกลง MS", "ข้อตกลงของ Microsoft แจกไฟล์ Visual C++ Runtime ไปกับโปรแกรมได้ตามเงื่อนไข ไม่ใช่โอเพนซอร์ส", "", ""],
+    ["ฟรีใช้ส่วนตัว", "ใช้ฟรีแต่ไม่ใช่โอเพนซอร์ส ไม่มีซอร์สให้แก้ ใช้กับ TAK", "", ""],
+    ["ตามแต่ละชุด, ตามแต่ละรูป", "แต่ละชิ้นในกลุ่มมีสัญญาของตัวเอง เช่นพจนานุกรม Hunspell แต่ละภาษา ไอคอนแต่ละรูป", "", ""],
+    ["Anthropic", "ข้อตกลงการใช้บริการของ Anthropic ไม่ใช่สัญญาของโค้ด Claude ใช้ตอนเขียนโปรแกรม ไม่ได้ติดไปกับตัวโปรแกรม", "", ""],
+    ["ไอเดีย", "ไม่ใช่สัญญา แปลว่าดูเป็นแบบแล้วเขียนเอง ไม่ได้เอาโค้ดมาใช้", "", ""],
+  ],
+  p: "ข้อความสัญญาเต็มของทุกตัวอยู่ในโฟลเดอร์ tools\\licenses ข้างตัวโปรแกรม กดปุ่มใต้หัวข้อเพื่อเปิดอ่านได้",
+};
 
 export const IcPlayBox = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M10 9l5 3-5 3z" fill="currentColor" /></svg>;
 

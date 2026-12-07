@@ -43,6 +43,12 @@ export const encodeApi = {
   /** เปิดหน้าโหลด iTunes (qaac ต้องใช้ไฟล์ของ Apple) · ที่อยู่ตายตัวฝั่ง Rust */
   openItunes: () => call<void>("open_itunes_page"),
   thanksOpen: (link: string) => call<void>("thanks_open", { link }),
+  /** เปิดไฟล์รวมสัญญาใน tools\licenses · "" เปิดทั้งโฟลเดอร์ (BUGS ข้อ 236.2) */
+  licensesOpen: (name: string) => call<void>("licenses_open", { name }),
+  /** อ่านไฟล์รวมสัญญาเป็นข้อความ เปิดในหน้าต่างของโปรแกรม (BUGS ข้อ 236.2.1) */
+  licensesRead: (name: string) => call<string>("licenses_read", { name }),
+  /** เปิดลิงก์ที่อยู่ในไฟล์สัญญา (BUGS ข้อ 236.2.2) */
+  licensesLink: (url: string) => call<void>("licenses_link", { url }),
 };
 /* ---------- แปลงเสียงเป็นคิว หน้ากราฟเสียง (convert.rs · แผนเสียงและซับ ขั้น 8) ---------- */
 /** ข้อมูลเพลงหนึ่งช่อง · key ชื่อกลาง title artist album album_artist date track disc genre composer comment replaygain_* */

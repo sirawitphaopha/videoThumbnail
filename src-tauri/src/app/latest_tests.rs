@@ -105,3 +105,25 @@ fn every_encoder_has_a_source() {
     for (n, ..) in crate::audio::encode::ENCODERS { assert!(SOURCES.iter().any(|s| s.name == n), "ไม่มีที่เช็กรุ่นของ {n}"); }
     assert!(SOURCES.iter().any(|s| s.name == "MACDll64"));
 }
+
+#[test]
+fn license_open_only_known_files() {
+    // BUGS ข้อ 236.2 เปิดได้แค่โฟลเดอร์ licenses กับไฟล์รวมสัญญาสองไฟล์ ชื่ออื่นหรือที่อยู่ไฟล์อื่นเปิดไม่ได้
+    assert_eq!(license_name(""), Some(""));
+    assert_eq!(license_name("THIRD-PARTY-Rust.txt"), Some("THIRD-PARTY-Rust.txt"));
+    assert_eq!(license_name("THIRD-PARTY-npm.txt"), Some("THIRD-PARTY-npm.txt"));
+    for bad in ["..\..\Windows\win.ini", "C:\Windows\win.ini", "SOURCES.txt", "third-party-rust.txt"] { assert_eq!(license_name(bad), None, "{bad}"); }
+    // ไฟล์ที่ปุ่มชี้ต้องมีอยู่จริงในโฟลเดอร์ที่ตัวติดตั้งแนบไป
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools").join("licenses");
+    for f in LICENSE_FILES.iter().filter(|f| !f.is_empty()) { assert!(dir.join(f).is_file(), "ไม่มีไฟล์ {f}"); }
+}
+
+#[test]
+fn license_link_only_from_files() {
+    // BUGS ข้อ 236.2.2 เปิดได้แค่ลิงก์ https ที่อยู่ในไฟล์สัญญา
+    let t = vec!["- serde 1.0 · MIT · https://github.com/serde-rs/serde".to_string()];
+    assert!(license_link_ok("https://github.com/serde-rs/serde", &t));
+    for bad in ["https://evil.example.com", "http://github.com/serde-rs/serde", "file:///C:/Windows/win.ini", "https://", "https://github.com/serde-rs/serde x"] {
+        assert!(!license_link_ok(bad, &t), "{bad}");
+    }
+}

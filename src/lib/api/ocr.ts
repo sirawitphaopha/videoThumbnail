@@ -20,6 +20,8 @@ export type OcrCfg = {
   /** ตัวช่วยตรวจ paddle:tiny paddle:small paddle:medium tesseract nocr binary own */
   helpers: string[]; prep: OcrPrep;
   fix: boolean; lang3: string; dict: string; guess: boolean; confMin: number; autoBreak: boolean;
+  /** ตัวตัดคำไทยของตัวแก้คำ kham nlpo3 · ว่างคือไม่ตรวจคำไทย (BUGS ข้อ 236.11) */
+  thaiSeg: string;
 };
 /** เหตุที่บรรทัดน่าสงสัย (suspect.rs Reason) */
 export type OcrReason =

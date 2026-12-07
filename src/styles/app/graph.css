@@ -137,6 +137,10 @@
 /* หน้าขอบคุณ การ์ดเรียงเป็นตาราง พี่กันสั่ง 9 พ.ย. 2569 "ใส่ icon ด้วย และทำเป็นการ์ดหน่อย" */
 .thanksgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin: 8px 0 18px; }
 .thankcard { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+/* การ์ดขอบคุณเด้งตอนชี้ แบบการ์ดตัวเลขหน้าบรรทัดโค้ด ลอยขึ้น 3 จุดขยาย 1.02 เท่า (BUGS ข้อ 238 พี่กันสั่ง "เเต่ละการ์ด เด้งได้ที") */
+.thankcard { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease, border-color .2s ease; }
+.thankcard:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 6px 16px color-mix(in srgb, var(--txt) 12%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+@media (prefers-reduced-motion: reduce) { .thankcard, .thankcard:hover { transition: none; transform: none; } }
 .thankhead { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 9px; min-width: 0; font-size: 14px; }
 .thankhead b { font-weight: 600; overflow-wrap: anywhere; }
 /* พื้นหลังขาวทุกไอคอน (พี่กันสั่ง 10 พ.ย. 2569 "พื้นหลังขาวให้หมด") */
@@ -160,9 +164,73 @@
 .thankurl { min-width: 0; flex: 1; display: flex; flex-wrap: wrap; gap: 0 10px; }
 .thanklink { padding: 0; border: 0; background: none; font: inherit; color: var(--accent-ink); text-align: left; cursor: pointer; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thanklink:hover { text-decoration: underline; }
+/* ปุ่มเล็กดูไฟล์รวมสัญญาในการ์ด (BUGS ข้อ 236.13) */
+.thankfile { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid #e8cdd6; background-color: #fff; color: var(--accent-ink); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.thankfile:hover { background-color: #faedf1; border-color: #d8a9b9; }
 .thanklink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 /* ป้ายสัญญาอยู่มุมขวาบน ข้างชื่อ (พี่กันสั่ง 10 พ.ย. 2569 "ย้ายไฮไลต์ไปบนขวา") */
 .thanktag { flex: 0 0 auto; margin-left: auto; align-self: flex-start; max-width: 100%; text-align: right; font-size: 11.5px; line-height: 1.6; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 10%, white); color: var(--accent-ink); white-space: normal; }
+/* แถวคำนำหน้าขอบคุณ ปุ่มหมายเหตุอธิบายสัญญาอยู่ท้ายบรรทัด (BUGS ข้อ 236.4) */
+.thanksintro { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
+.thanksnote { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); }
+/* หน้าต่างชุดเทคโนโลยี แถวละไอคอนซ้าย ชื่อส่วนกับคำอธิบายขวา (BUGS ข้อ 236.3.1) */
+.techlist { display: flex; flex-direction: column; }
+.techrow { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px dashed #f4d8e1; }
+.techrow:last-child { border-bottom: 0; }
+.techicons { display: flex; flex-wrap: wrap; gap: 4px; }
+.techtext { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.techtext b { font-size: 14px; color: var(--accent-ink); }
+.techtext .small { text-align: left; text-justify: auto; }
+/* หน้าต่างอ่านไฟล์รวมสัญญา ข้อความตามบรรทัดเดิมของไฟล์ ยาวเกินกล่องตัดบรรทัด (BUGS ข้อ 236.2.1) */
+.lictext { margin: 0; font: inherit; font-size: 12.5px; line-height: 1.6; color: var(--txt2); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
+.liclink { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--accent-ink); cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.liclink:hover { text-decoration: underline; }
+.liclink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.licskel { display: flex; flex-direction: column; gap: 10px; padding: 6px 0; }
+/* แถบแท็บของหน้าต่างอ่านไฟล์สัญญา ตรึงบนสุดตอนเลื่อน (BUGS ข้อ 236.10) · หน้าต่างมีระยะใน 20 จุด จึงตรึงที่ -20 แล้วยืดเต็มกว้าง */
+.lictabs { position: sticky; top: -20px; z-index: 2; display: flex; gap: 6px; margin: -6px -20px 10px; padding: 8px 20px; background: #fff; border-bottom: 1px solid var(--line); }
+.lictab { height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid #e8cdd6; background: #fff; color: var(--txt2); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: background-color .15s, color .15s, border-color .15s; }
+.lictab:hover { background: #faedf1; color: var(--accent-ink); border-color: #d8a9b9; }
+.lictab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lictab.on:hover { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
+.lictabn { font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 999px; line-height: 1.6; background: color-mix(in srgb, currentColor 14%, transparent); }
+/* ตัวกรองดาวกับตัวเรียงห้องสมุด อยู่ท้ายแถบแท็บที่ตรึงไว้ (BUGS ข้อ 236.12) */
+.licfilt { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.licsegstar { color: inherit; letter-spacing: .5px; }
+.licfiltn { min-width: 110px; text-align: right; }
+/* คำแปลตรึงข้างต้นฉบับตอนเลื่อนอ่านสัญญายาว ยาวกว่าจอเลื่อนในกล่องเอง (เจอในภาพตรวจ BUGS ข้อ 236.10 คำแปล Apache เลื่อนหายเหลือที่ว่าง) */
+.licth { position: sticky; top: 31px; align-self: start; max-height: calc(100vh - 230px); overflow-y: auto; overscroll-behavior: contain; }
+/* ตัวแสดงไฟล์รวมสัญญา รายชื่อเป็นบูลเล็ต ดาวเยื้องใต้ชื่อ (BUGS ข้อ 236.6 236.8) ข้อความสัญญาสองคอลัมน์ ซ้ายต้นฉบับ ขวาคำแปลไทย (BUGS ข้อ 236.9) */
+.licview { font-size: 12.5px; line-height: 1.6; color: var(--txt2); }
+.licp { overflow-wrap: anywhere; }
+.licgap { height: 8px; }
+.licrule { border: 0; border-top: 1px solid var(--line); margin: 4px 0 8px; }
+.licli { display: grid; grid-template-columns: 7px minmax(200px, 260px) minmax(200px, 260px) minmax(0, 1fr); align-items: baseline; column-gap: 12px; margin-top: 7px; color: var(--txt); }
+/* ชื่อ สัญญา ลิงก์ เป็นคอลัมน์ ลิงก์ตรงแนวกัน (BUGS ข้อ 236.17) */
+.licname, .liclic { overflow-wrap: anywhere; }
+.liclic { color: var(--txt2); }
+.licurl { min-width: 0; overflow-wrap: anywhere; }
+.licextra { grid-column: 2 / -1; color: var(--txt3); font-size: 12px; }
+.licdot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); transform: translateY(-1px); }
+.licnote { margin: 1px 0 0 19px; color: var(--txt2); }
+.licstars { color: #d9a21b; letter-spacing: 1px; margin-right: 8px; }
+/* วันที่เริ่มใช้ห้องสมุด ต่อท้ายคำอธิบาย สีจาง (BUGS ข้อ 236.16) */
+.licsince { margin-left: 10px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; background: var(--win2); color: var(--txt3); white-space: nowrap; }
+.licblock { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 10px; overflow: clip; }
+.licused { padding: 6px 12px; background: var(--win2); border-bottom: 1px solid var(--line); font-weight: 600; color: var(--txt); overflow-wrap: anywhere; }
+.licused > b { display: block; margin-bottom: 4px; color: var(--accent-ink); }
+/* รายชื่อใช้กับเรียงเป็นคอลัมน์ (BUGS ข้อ 236.9.1) */
+.licusedgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1px 16px; font-weight: 400; font-size: 12px; color: var(--txt2); }
+.licusedgrid > span { overflow-wrap: anywhere; }
+.licpair { display: grid; grid-template-columns: 1fr 1fr; }
+.licpair > .lictext { padding: 10px 12px; border-right: 1px solid var(--line); min-width: 0; }
+.licth { padding: 10px 14px; min-width: 0; display: flex; flex-direction: column; gap: 6px; background: #fffafc; }
+.licth > b { font-size: 13.5px; color: var(--accent-ink); }
+.liccr { white-space: pre-wrap; color: var(--txt3); font-size: 12px; overflow-wrap: anywhere; }
+.licthtext { white-space: pre-wrap; color: var(--txt); font-size: 13px; line-height: 1.75; text-align: left; }
+/* ปุ่มเปิดไฟล์สัญญาใต้คำอธิบายกลุ่ม (BUGS ข้อ 236.2) */
+.thanksfiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 2px; }
+.thanksfiles .btn { gap: 6px; }
 /* ตั้งค่ารูปกราฟ */
 .imghead { margin: 14px 0 2px; font-size: 14px; font-weight: 700; color: var(--accent-ink); }
 .imgctl { display: inline-flex; align-items: center; gap: 8px; flex: none; }

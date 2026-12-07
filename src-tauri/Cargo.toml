@@ -1,6 +1,6 @@
 [package]
 name = "movie-shelf"
-version = "0.11.6"
+version = "0.11.7"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"
 edition = "2024"
 rust-version = "1.90"
@@ -43,6 +43,9 @@ flate2 = "1.1"
 spellbook = "0.3"
 # นิพจน์ของรายการแก้คำ OCR แบบ .NET (มองหน้า มองหลัง)
 fancy-regex = "0.20"
+# ตัดคำไทยให้ตัวแก้คำ OCR ตรวจคำผิดภาษาไทย (BUGS ข้อ 236.11) · kham-core มีรายการคำไทย CC0 ฝังมา nlpo3 ใช้รายการเดียวกัน
+kham-core = "0.8"
+nlpo3 = "1.4"
 ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "load-dynamic", "api-22"] }
 
 # งานรูปและ hash ช้าลง 10–30 เท่าในโหมดทดสอบ ถ้าไม่เปิดตัวเลือกนี้ (TECH-REVIEW ข้อ 10)
