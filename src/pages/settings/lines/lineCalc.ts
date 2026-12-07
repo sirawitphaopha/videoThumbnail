@@ -17,17 +17,28 @@ export function kindsOf(n: Point["n"], groups: GroupId[]): [number, number, numb
 export const filesOf = (n: Point["n"], groups: GroupId[]) => groups.reduce((s, g) => s + (n[g]?.[3] ?? 0), 0);
 
 /** แถวของตาราง รุ่นที่ขยับเลข จากล่าสุดลงไป · แถวแรกคืองานในเครื่องที่ยังไม่ขึ้นรุ่น · แถวท้ายคือ commit แรกของโปรเจกต์ */
-export type Row = { key: string; label: string; date: string; n: Point["n"]; now?: boolean; first?: boolean; h?: string };
+export type Row = { key: string; label: string; date: string; n: Point["n"]; now?: boolean; first?: boolean; h?: string; i?: number };
 export function versionRows(st: LineStats): Row[] {
   const pts = st.points;
   const rows: Row[] = [];
   if (st.now) rows.push({ key: "now", label: "ตอนนี้", date: st.now.d.slice(0, 10), n: st.now.n, now: true });
   for (let i = pts.length - 1; i >= 0; i--) {
     const p = pts[i];
-    if (p.vm) rows.push({ key: p.h, label: p.v ?? "", date: p.d.slice(0, 10), n: p.n, h: p.h });
+    if (p.vm) rows.push({ key: p.h, label: p.v ?? "", date: p.d.slice(0, 10), n: p.n, h: p.h, i });
   }
-  if (pts.length) rows.push({ key: "first", label: pts[0].v ?? "", date: pts[0].d.slice(0, 10), n: pts[0].n, first: true, h: pts[0].h });
+  if (pts.length) rows.push({ key: "first", label: pts[0].v ?? "", date: pts[0].d.slice(0, 10), n: pts[0].n, first: true, h: pts[0].h, i: 0 });
   return rows;
+}
+
+/** commit ย่อยของแถว ใหม่ไปเก่า (BUGS ข้อ 209) · รุ่น = หลังรุ่นก่อนหน้าจนถึง commit ที่ขยับเลข · ตอนนี้ = หลังรุ่นล่าสุด · แถวเริ่มโปรเจกต์ไม่มี */
+export function commitsOf(st: LineStats, rows: Row[], ri: number): number[] {
+  const r = rows[ri], older = rows[ri + 1];
+  if (!r || r.first) return [];
+  const hi = r.now ? st.points.length - 1 : r.i ?? -1;
+  const lo = older?.i ?? -1;
+  const out: number[] = [];
+  for (let j = hi; j > lo; j--) out.push(j);
+  return out;
 }
 
 /** ตัวเลขแกนตั้งที่อ่านง่าย 0 10,000 20,000 … ไม่เกินราว 5 เส้น */

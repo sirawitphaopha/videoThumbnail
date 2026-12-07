@@ -2,10 +2,11 @@
    สีใช้ตัวแปรของโทนทั้งหมด ไม่เขียนรหัสสี สีของกลุ่มในกราฟอยู่ในโค้ด lineData.ts ตัวแปลงโทนจะได้ไม่เปลี่ยน */
 .lst-empty { padding: 16px 18px; border: 1px dashed var(--line); border-radius: 10px; background: var(--win2); display: grid; gap: 4px; }
 
-.lst-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
-.lst-tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: var(--win2); display: flex; flex-direction: column; min-width: 0; }
+/* การ์ดกว้างตามข้อความ ไม่ยืดเต็มแถว (BUGS ข้อ 204 พี่กันสั่ง "ลดขนาดการ์ด") */
+.lst-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.lst-tile { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; background: var(--win); display: flex; flex-direction: column; min-width: 150px; }
 .lst-tile > span { font-size: 13px; color: var(--txt2); }
-.lst-tile > b { font-size: 24px; font-weight: 700; line-height: 1.35; color: var(--txt); font-variant-numeric: tabular-nums; }
+.lst-tile > b { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--txt); font-variant-numeric: tabular-nums; }
 .lst-tile > em { font-style: normal; font-size: 12.5px; color: var(--txt3); }
 .lst-up { color: var(--ok-ink) !important; }
 .lst-down { color: var(--bad-ink) !important; }
@@ -29,7 +30,7 @@
 .lst-chip.on:hover { background: color-mix(in srgb, var(--accent) 16%, var(--win)); }
 .lst-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.lst-chart { position: relative; margin: 4px 0 6px; }
+.lst-chart { position: relative; margin: 4px 0 4px; }
 .lst-chart svg { display: block; font-family: var(--font); }
 .lst-grid { stroke: var(--line); stroke-width: 1; }
 .lst-base { stroke: var(--txt3); stroke-width: 1; opacity: .5; }
@@ -38,15 +39,16 @@
 .lst-mark { stroke: var(--txt2); stroke-width: 1; stroke-dasharray: 3 3; opacity: .55; }
 .lst-mlab { fill: var(--txt2); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .lst-cross { stroke: var(--txt); stroke-width: 1; opacity: .6; pointer-events: none; }
-.lst-tip { position: absolute; top: 24px; min-width: 190px; max-width: 280px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--win); box-shadow: 0 6px 20px color-mix(in srgb, var(--txt) 16%, transparent); font-size: 12px; color: var(--txt); pointer-events: none; z-index: var(--z-float); }
+.lst-tip { position: absolute; top: 24px; width: 280px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--win); box-shadow: 0 6px 20px color-mix(in srgb, var(--txt) 16%, transparent); font-size: 12px; color: var(--txt); pointer-events: none; z-index: var(--z-float); }
 .lst-tip-h { font-weight: 700; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .lst-tip-v { font-weight: 600; color: var(--accent-ink); }
-.lst-tip-s { color: var(--txt3); margin: 1px 0 4px; line-height: 1.4; overflow-wrap: anywhere; }
+/* ชื่องานสูงสองบรรทัดพอดีทุกกล่อง ยาวกว่านั้นตัดด้วย … กล่องจะได้ขนาดเท่ากัน (BUGS ข้อ 204.4) */
+.lst-tip-s { color: var(--txt3); margin: 1px 0 4px; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; height: 2.8em; }
 .lst-tip-r { display: flex; width: 100%; color: var(--txt2); line-height: 1.45; }
 .lst-tip-r > b { margin-left: auto; padding-left: 12px; font-weight: 600; color: var(--txt); font-variant-numeric: tabular-nums; }
 .lst-tip-t { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 3px; font-weight: 600; color: var(--txt); }
 
-.lst-tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; }
+.lst-tablewrap { overflow: clip; border: 1px solid var(--line); border-radius: 10px; margin-top: 0; } /* ไม่มีหัวข้อทุกรุ่นแล้ว ตารางชิดใต้กราฟ (BUGS ข้อ 210) */
 .lst-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .lst-table th { text-align: left; font-weight: 600; color: var(--txt2); background: var(--win2); padding: 7px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .lst-table td { padding: 6px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--txt); }
@@ -57,3 +59,59 @@
 /* หน้าต่างข้อความไว้คัดลอก (BUGS ข้อ 166) ช่องติ๊กเรียงสามคอลัมน์ ข้อความตัวอักษรกว้างเท่ากันแบบหน้า MediaInfo ตัดบรรทัดยาวในกรอบ ไม่มีแถบเลื่อนแนวนอน */
 .lst-copypick { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 14px; margin-bottom: 10px; }
 .lst-copytext { margin: 0; padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; user-select: text; }
+
+/* ปุ่มเดียวกางชิปกรอง (BUGS ข้อ 204.1) */
+.lst-fpop { position: relative; display: inline-flex; }
+.lst-fpanel { width: 470px; max-width: calc(100vw - 32px); padding: 10px; display: grid; gap: 8px; }
+/* ในแผง เรียงสามคอลัมน์กว้างเท่ากัน ชิปไม่มีกรอบ ไม่มีพื้นสีตอนเลือก บอกด้วยสีจุดกับสีตัวหนังสือ (BUGS ข้อ 204.1.1) */
+.lst-fhead { display: flex; align-items: center; gap: 6px; color: var(--txt2); padding: 0 4px; }
+.lst-fhead:not(:first-child) { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lst-fpanel .lst-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 6px; }
+.lst-fpanel .lst-chip, .lst-fpanel .lst-chip.on { border-color: transparent; background: transparent; justify-content: flex-start; min-width: 0; }
+.lst-fpanel .lst-chip > em { margin-left: auto; }
+.lst-fpanel .lst-chip:hover { border-color: transparent; background: var(--win2); }
+/* ชิปที่เลือกอยู่มีการ์ดครอบแค่กรอบ ไม่มีพื้นหลัง (BUGS ข้อ 204.1.2) */
+.lst-fpanel .lst-chip.on { border-color: var(--line); background: transparent; }
+.lst-fpanel .lst-chip.on:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: transparent; }
+/* พื้นการ์ดขาว เลขรวมเทาเข้ม (สีตัวหนังสือของโทนที่ดึงสีออกเหลือแต่ความสว่าง) ให้เข้ากับเลขสีเขียว (BUGS ข้อ 204.3.1 พี่กันเลือก) */
+.lst-tile > b.lst-all { color: var(--txt); color: oklch(from var(--txt) l 0 h); }
+/* หัวส่วนสองคอลัมน์ การ์ดซ้ายสูงตามเนื้อไม่ยืด แถบสัดส่วน คำอธิบายสี แถวตัวกรองขวา ระยะของแต่ละชิ้นคงค่าเดิม (BUGS ข้อ 205 205.1 205.2) */
+.lst-head { display: flex; gap: 16px; align-items: flex-start; }
+.lst-head > .lst-tiles { flex: none; flex-wrap: nowrap; }
+.lst-side { flex: 1; min-width: 0; }
+/* หัวตารางทุกรุ่น ชื่อซ้าย ปุ่มคัดลอกขวา (BUGS ข้อ 206) */
+/* ปุ่มต่อท้ายหัวข้อชิดซ้าย ไม่อยู่มุมขวาล่างที่ลายน้ำของ Windows ทับ (BUGS ข้อ 206.1) */
+.lst-thead { display: flex; align-items: center; justify-content: flex-start; gap: 12px; margin: 14px 0 6px; }
+.lst-thead > .imghead { margin: 0; }
+/* ป้ายกราฟซ้อนตามอยู่บรรทัดเดียวกับปุ่มของมันเสมอ (BUGS ข้อ 205.2) */
+.lst-fpair { display: inline-flex; align-items: center; gap: 8px; }
+/* ปุ่มชุดกลุ่มเต็มความกว้างแผง ปุ่มสี่ตัวกว้างเท่ากันจนเต็มกรอบ ไม่มีที่ว่างฝั่งขวา (BUGS ข้อ 205.3.1 กับ 205.3.2) */
+.lst-fpanel > .seg { display: flex; width: 100%; }
+.lst-fpanel > .seg > button { flex: 1 1 0; justify-content: center; }
+/* ไอคอนนำหน้าชื่อในปุ่มแบ่งช่อง (BUGS ข้อ 208) */
+.lst-ic { display: inline-flex; align-items: center; gap: 5px; }
+/* ปุ่มคัดลอกชิดขวาสุดของแถวตัวกรอง (BUGS ข้อ 206.2) */
+.lst-frow > .lst-copy { margin-left: auto; }
+/* การ์ดสามใบกว้างเท่ากัน ล็อก 156 จุด ไม่ขยายตามข้อความ ยาวเกินตัดด้วย … (BUGS ข้อ 204.5) */
+.lst-tile { width: 156px; min-width: 0; flex: none; }
+.lst-tile > span, .lst-tile > em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* กางดู commit ย่อยของแต่ละรุ่น (BUGS ข้อ 209) */
+.lst-open { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 6px; vertical-align: middle; border: 0; border-radius: 6px; background: transparent; color: var(--txt3); cursor: pointer; transform: rotate(-90deg); transition: transform .15s, background .15s; }
+.lst-open.on { transform: none; }
+.lst-open:hover { background: var(--win2); color: var(--accent-ink); }
+.lst-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lst-open-sp { display: inline-block; width: 28px; }
+.lst-table tr.sub td { color: var(--txt2); font-size: 12.5px; background: color-mix(in srgb, var(--win2) 50%, var(--win)); }
+/* แถวย่อยมีแค่รหัส commit ชื่องานอยู่ในปุ่ม ⓘ วันเวลาไม่ตัดบรรทัด (BUGS ข้อ 209.1) */
+.lst-hash { display: inline-flex; align-items: center; gap: 6px; padding-left: 28px; font-variant-numeric: tabular-nums; }
+.lst-table td .small { white-space: nowrap; }
+/* นับบางส่วน จุดสีหลักของโทนที่มุมขวาบนของปุ่ม (BUGS ข้อ 205.4.2) */
+.lst-fbtn { position: relative; }
+.lst-fbtn.partial::after { content: ""; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+/* ช่องรหัส commit กว้างเท่ากันทุกแถว ปุ่ม ⓘ เรียงตรงแนวเดียว (BUGS ข้อ 209.2) */
+.lst-hid { display: inline-block; width: 60px; }
+/* หัวคอลัมน์ตรึงใต้แถบหัวข้อ 34 จุดตอนเลื่อนลง กล่องครอบตัดขอบมนแบบ clip ไม่เป็นกล่องเลื่อน หัวจึงตรึงกับหน้าได้ (BUGS ข้อ 211) */
+.lst-table thead th { position: sticky; top: 34px; z-index: 1; }
+/* เส้น commit บางครึ่งหนึ่งของเส้นรุ่น จางกว่า จุดสีหลักของโทนที่หัวเส้น (BUGS ข้อ 212) */
+.lst-cline { stroke: var(--txt2); stroke-width: .5; opacity: .3; }
+.lst-cdot { fill: var(--accent); opacity: .8; }

@@ -60,8 +60,79 @@ export async function uiChecks(check) {
       check(`${tag} ไม่ล้นแนวนอน ปุ่มกรองไม่ซ้อนกัน ป้ายรุ่นไม่ซ้อนกัน ตัวเลขสามช่องสูงเท่ากัน`, st.overflow <= 0 && !pairs(st.chips) && !pairs(st.labels) && new Set(st.tiles).size === 1, JSON.stringify({ o: st.overflow, t: st.tiles }));
       check(`${tag} คำอธิบายใต้หัวข้ออยู่บรรทัดเดียว และไม่มีจุดกลางในข้อความ`, st.descLines === 1 && st.dots === 0, `${st.descLines} บรรทัด จุดกลาง ${st.dots}`);
 
+      // BUGS ข้อ 204 ถึง 204.3 การ์ดไม่ยืด ปุ่มเดียวกางแผงชิป สามคอลัมน์ ชิปไม่มีพื้นสี หัวข้อสูงเท่าแท็บแรก เลขรวมสีหลักของโทน
+      const openPop = async () => { if (!(await p.$("[data-lines-filterpanel]"))) await p.click("[data-lines-filterbtn]"); await p.waitForTimeout(150); };
+      const fb = await p.evaluate(() => { const b = document.querySelector("[data-lines-filterbtn]"); return { t: b.textContent.trim(), partial: b.classList.contains("partial"), ic: !!b.querySelector("svg") }; });
+      check(`${tag} 204.1 205.4.1 205.4.2 208 ปิดแผงอยู่ไม่เห็นชิป ปุ่มเดียวชื่อ ส่วนที่นับ มีไอคอน นับครบไม่มีจุดสี`, st.chips.length === 0 && fb.t === "ส่วนที่นับ" && !fb.partial && fb.ic, JSON.stringify({ chips: st.chips.length, ...fb }));
+      await openPop();
+      const pop = await p.evaluate(() => {
+        const pn = document.querySelector("[data-lines-filterpanel]"), r = pn.getBoundingClientRect();
+        const gl = [...pn.querySelectorAll("[data-lines-group]")].map((c) => Math.round(c.getBoundingClientRect().left));
+        const kl = [...pn.querySelectorAll("[data-lines-kind]")].map((c) => Math.round(c.getBoundingClientRect().left));
+        const on = getComputedStyle(pn.querySelector(".lst-chip.on")); const vars = getComputedStyle(document.documentElement);
+        pn.querySelector("[data-lines-group=style]").click(); const off = getComputedStyle(pn.querySelector("[data-lines-group=style]")); const offBg = off.backgroundColor, offBd = off.borderTopColor; pn.querySelector("[data-lines-group=style]").click();
+        const chips = [...pn.querySelectorAll(".lst-chip")].map((c) => { const q = c.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; });
+        return { inView: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, cols: [...new Set(gl)].length, kcols: [...new Set(kl)].length, sameCols: kl.every((x) => gl.includes(x)), bg: on.backgroundColor, bd: on.borderTopColor, offBg, offBd, win2: vars.getPropertyValue("--win2").trim(), soft: vars.getPropertyValue("--accent-soft").trim(), heads: [...pn.querySelectorAll(".lst-fhead")].map((h) => h.textContent.trim()), chips, segW: Math.round(pn.querySelector(".seg").getBoundingClientRect().width), innerW: Math.round(pn.clientWidth - parseFloat(getComputedStyle(pn).paddingLeft) - parseFloat(getComputedStyle(pn).paddingRight)) };
+      });
+      check(`${tag} 204.1.1 แผงอยู่ในจอ ชิปกลุ่มสามคอลัมน์ ชิปชนิดอยู่คอลัมน์เดียวกัน ไม่ซ้อนกัน มีหัวสองส่วน`, pop.inView && pop.cols === 3 && pop.kcols === 3 && pop.sameCols && !pairs(pop.chips) && pop.heads.join() === "ชุดกลุ่ม,กลุ่มที่นับ,ชนิดบรรทัด", JSON.stringify({ ...pop, chips: pop.chips.length }));
+      check(`${tag} 205.3 205.3.2 ปุ่มชุดกลุ่มอยู่บนสุดของแผง กว้างเต็มแผง ไม่เว้นที่ฝั่งขวา`, Math.abs(pop.segW - pop.innerW) <= 1, `${pop.segW} กับ ${pop.innerW}`);
+      const clear = (c) => /rgba\(0, 0, 0, 0\)|transparent/.test(c);
+      const hx = (c) => "#" + (c.match(/\d+/g) ?? []).slice(0, 3).map((x) => (+x).toString(16).padStart(2, "0")).join("");
+      check(`${tag} 204.1.2.1 ชิปที่เลือกมีแค่กรอบ ไม่มีพื้นหลัง ชิปที่ไม่ได้เลือกโปร่งทั้งกรอบและพื้น`, !clear(pop.bd) && clear(pop.bg) && clear(pop.offBg) && clear(pop.offBd), JSON.stringify({ bg: pop.bg, bd: pop.bd, off: pop.offBg }));
+      await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+      check(`${tag} 204.1 กด Esc แผงหุบ`, !(await p.$("[data-lines-filterpanel]")), "");
+      const look = await p.evaluate(() => {
+        const tw = [...document.querySelectorAll(".lst-tile")].map((t) => Math.round(t.getBoundingClientRect().width));
+        const h3 = (k) => Math.round(document.querySelector(`[data-setcard=${k}] h3`).getBoundingClientRect().height);
+        const lines = h3("lines");
+        document.querySelector("[data-setnav=folders]")?.click();
+        const tile = document.querySelector(".lst-tile"), win = getComputedStyle(document.documentElement).getPropertyValue("--win").trim();
+        const fr = document.querySelector(".lst-frow");
+        return { tw, lines, tb: Math.round(document.querySelector(".titlebar")?.getBoundingClientRect().height ?? 0), color: getComputedStyle(document.querySelector("[data-lines-total] b")).color, tileBg: getComputedStyle(tile).backgroundColor, win,
+          copyInRow: !!fr.querySelector("[data-lines-copy]"), copyRight: Math.abs(fr.querySelector("[data-lines-copy]").getBoundingClientRect().right - fr.getBoundingClientRect().right) <= 1, rowH: Math.round(fr.getBoundingClientRect().height),
+          noHead: ![...document.querySelectorAll("[data-setcard=lines] .imghead")].some((h) => h.textContent.trim() === "ทุกรุ่น"),
+          stackIcons: [...fr.querySelectorAll(".seg button")].every((b) => !!b.querySelector("svg")) };
+      });
+      await p.waitForTimeout(150);
+      const foldersH = await p.evaluate(() => Math.round(document.querySelector("[data-setcard=folders] h3").getBoundingClientRect().height));
+      await p.click("[data-setnav=lines]"); await p.waitForTimeout(200);
+      const hex = (c) => "#" + (c.match(/\d+/g) ?? []).slice(0, 3).map((x) => (+x).toString(16).padStart(2, "0")).join("");
+      check(`${tag} 204.5 การ์ดสามใบกว้าง 156 จุดเท่ากัน ล็อกไม่ขยาย`, look.tw.length === 3 && look.tw.every((w) => w === 156), look.tw.join());
+      check(`${tag} 204.2.2 แถบหัวข้อสูงเท่าแถบชื่อโปรแกรม 34 จุด และเท่าแท็บแรก`, look.lines === look.tb && look.lines === 34 && look.lines === foldersH, `${look.lines} แถบชื่อ ${look.tb} แท็บแรก ${foldersH}`);
+      const rgb = (look.color.match(/[\d.]+/g) ?? []).map(Number);
+      const gray = look.color.startsWith("oklch") ? Math.abs(rgb[1] ?? 1) < 0.001 : Math.max(...rgb.slice(0, 3)) - Math.min(...rgb.slice(0, 3)) <= 2;
+      check(`${tag} 204.3.1 พื้นการ์ดขาว เลขรวมเทาเข้ม (ไม่มีสี)`, hex(look.tileBg) === look.win.toLowerCase() && gray, `${look.tileBg} ${look.color}`);
+      check(`${tag} 206.2 208 ปุ่มคัดลอกอยู่ขวาสุดของแถวตัวกรอง แถวอยู่บรรทัดเดียว ปุ่มซ้อนตามมีไอคอน`, look.copyInRow && look.copyRight && look.rowH <= 34 && look.stackIcons, JSON.stringify(look));
+      check(`${tag} 210 ไม่มีหัวข้อทุกรุ่นเหนือตาราง`, look.noHead, "");
+      // 207.1 211 ตอนเลื่อนอยู่บนสุดเห็นหัวคอลัมน์ เลื่อนลงแล้วหัวคอลัมน์ตรึงใต้แถบหัวข้อ
+      const stick = await p.evaluate(async () => {
+        let sc = document.querySelector(".lst-chart").parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+        sc.scrollTop = 0; await new Promise((r) => setTimeout(r, 120));
+        const top0 = document.querySelector("[data-lines-table] thead").getBoundingClientRect().bottom;
+        sc.scrollTop = 900; await new Promise((r) => setTimeout(r, 120));
+        const th = document.querySelector("[data-lines-table] thead th").getBoundingClientRect().top, h3 = document.querySelector("[data-setcard=lines] h3").getBoundingClientRect().bottom;
+        sc.scrollTop = 0; return { top0: Math.round(top0), ih: innerHeight, th: Math.round(th), h3: Math.round(h3) };
+      });
+      check(`${tag} 207.1 211 เลื่อนบนสุดเห็นหัวคอลัมน์ในจอ เลื่อนลงหัวคอลัมน์ตรึงใต้แถบหัวข้อ`, stick.top0 <= stick.ih && Math.abs(stick.th - stick.h3) <= 1, JSON.stringify(stick));
+      // 212 เส้น commit ทุกตัวที่ไม่ใช่รุ่น บางกว่าเส้นรุ่น มีจุดสี
+      const cl = await p.evaluate(() => { const c = document.querySelector("[data-lines-commit] line"), m = document.querySelector("[data-lines-mark] line"); return { n: document.querySelectorAll("[data-lines-commit]").length, m: document.querySelectorAll("[data-lines-mark]").length, dots: document.querySelectorAll("[data-lines-commit] circle").length, cw: parseFloat(getComputedStyle(c).strokeWidth), mw: parseFloat(getComputedStyle(m).strokeWidth) }; });
+      const ptsN = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8")).points.length;
+      check(`${tag} 212 เส้น commit กับเส้นรุ่นรวมเท่าจำนวน commit ทั้งหมด เส้น commit บางกว่า ทุกเส้นมีจุดสี`, cl.n + cl.m === ptsN && cl.dots === cl.n && cl.cw < cl.mw, JSON.stringify({ ...cl, ptsN }));
+      // 209 209.1 209.2 กางรุ่นดู commit ย่อย แถวย่อยมีรหัส 7 ตัวกับปุ่ม ⓘ ตรงแนวเดียว วันเวลาไม่ตกบรรทัด
+      const sub = await p.evaluate(async () => {
+        const b = [...document.querySelectorAll("[data-lines-open]")].find((x) => x.dataset.linesOpen !== "now"); if (!b) return null;
+        b.click(); await new Promise((r) => setTimeout(r, 150));
+        const rows = [...document.querySelectorAll("[data-lines-sub]")];
+        const xs = rows.map((t) => Math.round(t.querySelector(".lst-hash button").getBoundingClientRect().left));
+        const out = { n: rows.length, ids: rows.every((t) => /^[0-9a-f]{7}$/.test(t.querySelector(".lst-hid").textContent)), x: [...new Set(xs)].length, oneLine: rows.every((t) => t.cells[1].getBoundingClientRect().height < 40), label: b.getAttribute("aria-label") };
+        b.click(); await new Promise((r) => setTimeout(r, 100)); out.closed = !document.querySelector("[data-lines-sub]"); return out;
+      });
+      check(`${tag} 209 กางรุ่นได้ commit ย่อยมากกว่าหนึ่งตัว แถวย่อยมีรหัส 7 ตัว ปุ่ม ⓘ ตรงแนวเดียว วันเวลาบรรทัดเดียว กดอีกครั้งหุบ`, !!sub && sub.n > 1 && sub.ids && sub.x === 1 && sub.oneLine && sub.closed, JSON.stringify(sub));
+
       // ปุ่มลัด ใช้งานจริง เหลือสี่กลุ่ม ยอดรวมเท่าผลรวมของสี่ปุ่ม กราฟเหลือสี่ชั้น
-      await p.locator(".seg button", { hasText: "ใช้งานจริง" }).click(); await p.waitForTimeout(150);
+      await openPop();
+      await p.locator("[data-lines-filterpanel] .seg button", { hasText: "ใช้งานจริง" }).click(); await p.waitForTimeout(150);
+      check(`${tag} 205.4.2 นับบางส่วนมีจุดสีที่ปุ่ม ชื่อปุ่มไม่ยาวขึ้น`, await p.evaluate(() => { const b = document.querySelector("[data-lines-filterbtn]"); return b.classList.contains("partial") && b.textContent.trim() === "ส่วนที่นับ"; }), "");
       const live = await p.evaluate(() => ({ on: [...document.querySelectorAll(".lst-chip.on[data-lines-group]")].map((c) => [c.dataset.linesGroup, c.querySelector("em").textContent]), total: document.querySelector("[data-lines-total] b").textContent, areas: document.querySelectorAll("[data-lines-area]").length }));
       const liveSum = live.on.reduce((s, [, v]) => s + n(v), 0);
       check(`${tag} ปุ่มใช้งานจริงเลือกหน้าจอ สไตล์ Rust ข้อมูลภาษา ยอดรวมเท่าผลรวมสี่กลุ่ม กราฟสี่ชั้น`, live.on.map((x) => x[0]).join() === "ui,style,rust,langs" && liveSum === n(live.total) && live.areas === 4, JSON.stringify(live));
@@ -88,12 +159,20 @@ export async function uiChecks(check) {
       await p.mouse.move(r.x + (di / (N - 1)) * r.width, r.y + 10); await p.waitForTimeout(150);
       const dotTip = await p.evaluate(() => document.querySelector("[data-lines-tip] .lst-tip-s")?.textContent ?? null);
       check(`${tag} ชื่องานในกล่องตัวเลขไม่มีจุดกลาง (commit ${pts[di]?.h} ที่ข้อความมีจุดกลาง)`, di >= 0 && !!dotTip && !dotTip.includes("·") && dotTip.includes(","), dotTip ?? "ไม่มีกล่อง");
+      // BUGS ข้อ 204.4 กล่องตัวเลขทุกตำแหน่งกว้างเท่ากัน บรรทัดชื่องานสูงสองบรรทัดพอดี
+      const tips = [];
+      for (const f of [0.3, 0.42, 0.55, 0.7]) {
+        await p.mouse.move(r.x + r.width * f, r.y + 10); await p.waitForTimeout(120);
+        tips.push(await p.evaluate(() => { const t = document.querySelector("[data-lines-tip]"), s = t?.querySelector(".lst-tip-s"); if (!s) return null; const lh = parseFloat(getComputedStyle(s).lineHeight); return [Math.round(t.getBoundingClientRect().width), Math.round(s.getBoundingClientRect().height), Math.round(lh * 2)]; }));
+      }
+      check(`${tag} 204.4 กล่องตัวเลขสี่ตำแหน่งกว้าง 280 เท่ากัน บรรทัดชื่องานสูงสองบรรทัดเท่ากันทุกกล่อง`, tips.every((t) => t && t[0] === 280 && Math.abs(t[1] - t[2]) <= 1) && new Set(tips.map((t) => t?.[1])).size === 1, JSON.stringify(tips));
       await p.mouse.move(0, 0);
 
       // จำตัวกรองข้ามการโหลดหน้าใหม่ แล้วคืนค่าตั้งต้น
       await p.goto(URL); await p.waitForTimeout(2200);
       await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า").click());
       await p.click("[data-setnav=lines]"); await p.waitForTimeout(300);
+      await openPop();
       const kept = await p.evaluate(() => ({ live: document.querySelector(".seg button.on")?.textContent, stack: [...document.querySelectorAll(".seg button.on")].map((b) => b.textContent).join() }));
       check(`${tag} จำตัวกรองกับแบบกราฟไว้ในเครื่องหลังโหลดหน้าใหม่`, kept.stack.includes("ใช้งานจริง") && kept.stack.includes("ชนิดบรรทัด"), JSON.stringify(kept));
 

@@ -6,7 +6,7 @@ import { KIND_NAMES, groupColor, kindColor, shownVer, type Group, type Point } f
 import { cntOf, fmt, niceTicks, type Filter } from "./lineCalc";
 import type { Stack } from "./useLineFilter";
 
-const H = 284, ML = 58, MR = 14, MT = 38, MB = 28;
+const H0 = 284, ML = 58, MR = 14, MT = 38, MB = 28;
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 /** 2026-11-24 เป็น 24 พ.ย. */
 export const thDate = (d: string) => { const [, m, day] = d.slice(0, 10).split("-").map(Number); return `${day} ${MONTHS[m - 1] ?? ""}`; };
@@ -20,11 +20,26 @@ type Pt = { d: string; v: string | null; vm: 0 | 1; s: string; n: Point["n"]; no
 export default function LineChart({ points, now, groups, filter, stack, dark }: { points: Point[]; now?: Pt; groups: Group[]; filter: Filter; stack: Stack; dark: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(760);
+  const [H, setH] = useState(H0);
   const [hover, setHover] = useState<number | null>(null);
   useEffect(() => {
     const el = box.current; if (!el) return;
-    const ro = new ResizeObserver(() => setW(Math.max(320, Math.round(el.clientWidth))));
-    ro.observe(el); return () => ro.disconnect();
+    // สูงยาวถึงขอบล่างหน้าต่างตอนเลื่อนอยู่บนสุด ไม่เตี้ยกว่า 284 เดิม (BUGS ข้อ 207 พี่กันสั่ง "ขยายกราฟให้เต็มจอ")
+    const fit = () => {
+      setW(Math.max(320, Math.round(el.clientWidth)));
+      // กล่องที่เลื่อนจริงคือกล่องแรกที่ครอบอยู่และเลื่อนแนวตั้งได้ (.setcard ไม่ได้เลื่อนเอง BUGS ข้อ 207.1)
+      let sc: HTMLElement | null = el.parentElement;
+      while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+      const r = el.getBoundingClientRect(), top = r.top + (sc?.scrollTop ?? 0);
+      // เผื่อที่ให้หัวข้อทุกรุ่นกับหัวคอลัมน์ตารางโผล่ที่ขอบล่าง (BUGS ข้อ 207.1) วัดจากขอบล่างกราฟถึงขอบล่างหัวคอลัมน์
+      const th = el.closest(".setcard")?.querySelector("[data-lines-table] thead")?.getBoundingClientRect();
+      const below = th ? Math.max(0, th.bottom - r.bottom) : 0;
+      setH(Math.max(H0, Math.round(window.innerHeight - top - below - 8)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el); window.addEventListener("resize", fit);
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
   }, []);
 
   const pts: Pt[] = useMemo(() => (now ? [...points, now] : points), [points, now]);
@@ -75,6 +90,11 @@ export default function LineChart({ points, now, groups, filter, stack, dark }: 
         {ticks.map((t) => <g key={t}><line x1={ML} x2={w - MR} y1={Y(t)} y2={Y(t)} className="lst-grid" /><text x={ML - 8} y={Y(t) + 4} textAnchor="end" className="lst-axis">{fmt(t)}</text></g>)}
         {areas.map((a) => <path key={a.s.key} d={a.d} fill={a.s.color} opacity={hover != null ? 0.92 : 1} data-lines-area={a.s.key} />)}
         {areas.map((a) => <path key={a.s.key + "e"} d={a.edge} className="lst-edge" />)}
+        {/* เส้น commit ที่ไม่ใช่รุ่น บางกว่าเส้นรุ่น มีจุดสีที่หัวเส้นแทนเลขรุ่น วาดก่อนเส้นรุ่น (BUGS ข้อ 212) */}
+        {pts.map((p, i) => (p.vm || p.now ? null : <g key={"c" + i} data-lines-commit={i}>
+          <line x1={X(i)} x2={X(i)} y1={MT - 4} y2={MT + ph} className="lst-cline" />
+          <circle cx={X(i)} cy={MT - 6} r={2} className="lst-cdot" />
+        </g>))}
         {marks.map((m) => <g key={m.label + m.x} data-lines-mark={m.label}>
           <line x1={m.x} x2={m.x} y1={MT - 4} y2={MT + ph} className="lst-mark" />
           {m.row >= 0 && <text x={m.x} y={m.row === 0 ? 12 : 29} textAnchor="middle" className="lst-mlab">{m.label}</text>}

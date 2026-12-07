@@ -277,3 +277,13 @@ export const IcLike = ({ size = 16, stroke = "currentColor", fill = false }: P &
 /** โหมดเลือกช่วงบนเส้นเวลา วงเล็บเหลี่ยมสองข้าง (BUGS ข้อ 170) */
 export const IbRange = ({ size = 15, stroke = "currentColor" }: P) =>
   svg(size, 2.2, stroke, <><path d="M8 5H5v14h3M16 5h3v14h-3" /><path d="M9 12h6" strokeWidth={1.6} /></>);
+
+/** ตัวกรอง กรวย (BUGS ข้อ 208 ปุ่มเลือกส่วนที่นับ) */
+export const IcFilter = ({ size = 14, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <path d="M3 5h18l-7 8.5V19l-4 2v-7.5L3 5z" strokeLinejoin="round" />);
+/** ชั้นซ้อน (BUGS ข้อ 208 กราฟซ้อนตามกลุ่ม) */
+export const IcLayers = ({ size = 14, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><path d="M12 3l9 5-9 5-9-5 9-5z" strokeLinejoin="round" /><path d="M3 13l9 5 9-5" strokeLinejoin="round" /></>);
+/** บรรทัดข้อความ (BUGS ข้อ 208 กราฟซ้อนตามชนิดบรรทัด) */
+export const IcLines = ({ size = 14, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <path d="M4 6h16M4 12h11M4 18h14" strokeLinecap="round" />);

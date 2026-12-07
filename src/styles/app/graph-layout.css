@@ -63,7 +63,8 @@
 .gmodebar { position: sticky; top: 0; z-index: var(--z-bar); background: var(--win); margin: -16px -18px 0; padding: 12px 18px; border-bottom: 1px solid var(--line); }
 [data-poster-page] .three.pactions { position: sticky; bottom: 0; z-index: var(--z-bar); background: var(--win); padding-bottom: 12px; }
 /* หัวหัวข้อตั้งค่าตรึงไว้ มีเส้นแบ่งเต็มความกว้างการ์ด ของที่เลื่อนเข้าใต้หัวไม่ดูขาดกลางอากาศ (BUGS ข้อ 5) */
-.setcard > h3 { position: sticky; top: 0; z-index: 2; background: var(--win); margin: -20px -28px 10px; padding: 20px 28px 8px; border-bottom: 1px solid var(--line); }
+/* แถบหัวข้อเตี้ยเท่าแถบชื่อโปรแกรม 34 จุด (BUGS ข้อ 204.2.2 พี่กันสั่ง "บีบระยะห่างให้เหมือนเเทบเเรก") */
+.setcard > h3 { position: sticky; top: 0; z-index: 2; background: var(--win); margin: -20px -28px 10px; padding: 3px 28px; border-bottom: 1px solid var(--line); }
 /* ปุ่มท้ายกราฟชิดขวาเสมอ แม้แถวตกบรรทัด (พี่กันสั่ง 8 พ.ย. 2569 "ปุ่ม จะขวา ก็ขวาให้หมด") */
 .agfoot > :last-child { margin-left: auto; }
 /* แถวหัวกราฟบรรทัดเดียว ปุ่มเวลาชิดขวาทุกมุมมอง แถบซูมหดตามที่เหลือ (พี่กันถาม 8 พ.ย. 2569 "ปุ่มเวลา จะอยู่ซ้ายหรือขวา") */
