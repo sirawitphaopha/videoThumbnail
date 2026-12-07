@@ -211,3 +211,28 @@
 @container agfoot (max-width: 860px) { .vzlbl svg { display: block; } .vzlbl-t { display: none; } }
 /* ตัวถอดที่เลือกถอดไม่ได้ กลับไปใช้ ffmpeg แล้วบอกในแถบเล่น (BUGS ข้อ 164.3) คำเต็มอยู่ตอนชี้ */
 .gp-note { min-width: 0; color: var(--warn-ink); font-size: 13px; white-space: nowrap; overflow: hidden; }
+/* แถวเล่นขึ้นไปอยู่แถวปุ่มเลือกกราฟกับวงสี เมื่อหัวหน้ากว้างพอ (BUGS ข้อ 225 พี่กันสั่ง "ย้ายจุดเล่น ไปที่เเถวกรองเเละสี")
+   แคบกว่าเกณฑ์ แถวเล่นอยู่บรรทัดล่างเหมือนเดิม ระยะห่างเท่าช่องของ .agstick 12 จุด */
+.agstick { container: agstick / inline-size; }
+.agctlrow { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* วัดจริงที่จอ 1600 ทั้งแถวใช้ราว 1,277 จุด · จอ 1280 หัวหน้ากว้าง 1,180 (BUGS ข้อ 225.2 พี่กันสั่ง "จอเล็ก ก็เอาส่วนเล่นเพลงขึ้นไปด้วย")
+   ตั้งแต่ 1,100 จุดขึ้นไปอยู่บรรทัดเดียว แคบกว่า 1,290 บีบ แถบระดับเสียงสั้นลง ซ่อนตัวเลขระดับเสียง ปุ่มเลือกกราฟระยะในแคบ เส้นแบ่งเว้นข้างละ 12 */
+@container agstick (min-width: 1100px) {
+  .agctlrow { flex-direction: row; align-items: center; gap: 8px; }
+  .agctlrow > .agctl { display: contents; }
+  .agctlrow .agviews { order: -2; }
+  /* เส้นแบ่งบางสีจางกั้นปุ่มเลือกกราฟกับแถวเล่น เว้นข้างละ 16 จุด (BUGS ข้อ 225.1 พี่กันสั่ง "ขอเว้นเเบ่ง") */
+  .agctlrow > .gp-bar { order: -1; margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--line); }
+  /* เส้นแบ่งแบบเดียวกันกั้นแถวเล่นกับวงสี (BUGS ข้อ 225.4 พี่กันสั่ง "ขอเส้นเเบ่งกับปุ่มสีด้วย") */
+  .agctlrow .sws { padding-left: 16px; border-left: 1px solid var(--line); }
+}
+@container agstick (min-width: 1100px) and (max-width: 1289.98px) {
+  .agctlrow > .gp-bar { margin-left: 4px; padding-left: 12px; }
+  .agctlrow .sws { padding-left: 10px; }
+  /* บีบระยะห่างในแถวเล่น 10 เป็น 6 เอาที่ไปยืดแถบระดับเสียง 56 เป็น 96 (BUGS ข้อ 225.3) */
+  .agctlrow > .gp-bar { gap: 6px; }
+  .agctlrow .gp-vol { gap: 4px; }
+  .agctlrow .gp-vol input { width: 96px; }
+  .agctlrow .gp-volv { display: none; }
+  .agctlrow .agviews button { padding: 0 5px; font-size: 12.5px; gap: 3px; }
+}

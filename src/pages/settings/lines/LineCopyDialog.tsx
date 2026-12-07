@@ -5,7 +5,7 @@ import { useState } from "react";
 import Dialog from "../../../components/Dialog";
 import { copyText } from "../../../components/CtxMenu";
 import { useToast } from "../../../components/Toasts";
-import { IcCopy } from "../../../components/icons";
+import { IcClose, IcCopy } from "../../../components/icons";
 import type { LineStats } from "./lineData";
 import { ALL_PICKS, PARTS, lineText, type PartId, type Picks } from "./lineText";
 
@@ -23,7 +23,7 @@ export default function LineCopyDialog({ st, open, onClose }: { st: LineStats; o
   return (
     <Dialog open={open} onClose={onClose} kind="menu" width={760} height="min(640px, calc(100vh - 80px))" title="ข้อความสรุปจำนวนบรรทัด"
       actions={<>
-        <button type="button" className="btn btn-ghost" onClick={onClose}>ปิด</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}><IcClose size={15} />ปิด</button>
         <button type="button" className="btn btn-main" onClick={() => void copy()} data-lines-copy-ok><IcCopy size={15} />คัดลอกข้อความ</button>
       </>}>
       <div className="small" style={{ marginBottom: 6 }}>ติ๊กส่วนที่อยากใส่ ข้อความข้างล่างเปลี่ยนตามทันที แล้วกดคัดลอกไปวางคุยต่อได้</div>

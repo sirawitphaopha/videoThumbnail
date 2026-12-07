@@ -6,7 +6,8 @@ import { Keep, Seg } from "../../components/ui";
 import { fmtSize } from "../../lib/format";
 import { kb } from "../../lib/popup";
 import { setAv } from "../../lib/avJob";
-import { IcExtract, IbTrash, IcLink, IcMix } from "../../components/icons";
+import { IcExtract, IcLink, IcMix } from "../../components/icons";
+import ClearAllBtn from "../../components/ClearAllBtn";
 import { BUSY } from "./parts";
 import type { AvCtx } from "./avCtx";
 
@@ -37,7 +38,7 @@ export default function AvDock({ pg }: { pg: AvCtx }) {
           {method === "pair" ? (<>
             {pairBlocked && <div className="hint" style={{ color: "#94680f", margin: 0 }} data-blocked>{pairBlocked}</div>}
             {/* ล้างทั้งหมดมีทุกวิธี ไม่ใช่แค่วิธีรวม (พี่กันทัก 15 พ.ย. 2569 "ปุ่มล้างทั้งหมด ในหน้าเสียงเเละซับ มันอยู่เเค่ merge น่ะ มันควรอยู่ทั้งหมดนะ") */}
-            <button type="button" className={"btn " + (working ? "btn-wait" : "btn-ghost")} style={{ height: 44 }} aria-disabled={working || undefined} title={working ? BUSY : undefined} onClick={clearAll} data-clear-all><IbTrash size={15} />ล้างทั้งหมด</button>
+            <ClearAllBtn style={{ height: 44 }} busy={working} busyWhy={BUSY} onClick={clearAll} data-clear-all />
             <button type="button" className={"btn " + (pairBlocked || pairSaving ? "btn-wait" : "btn-main")} style={{ height: 44, padding: "0 26px", fontSize: 15 }}
               aria-disabled={!!pairBlocked || pairSaving || undefined} title={pairBlocked ?? undefined} onClick={savePairs} data-pair-save><Keep icon={<IcLink size={15} />} all={["จับคู่ไว้กับหนังเรื่องนี้", "กำลังจับคู่…"]}>{pairSaving ? "กำลังจับคู่…" : "จับคู่ไว้กับหนังเรื่องนี้"}</Keep></button>
           </>) : (<>
@@ -63,7 +64,7 @@ export default function AvDock({ pg }: { pg: AvCtx }) {
           {/* ขนาดไฟล์ที่คาดอยู่ข้างปุ่มรวมเมื่อกดได้ ตอนกดไม่ได้เหตุผลขึ้นแทนที่ตรงนี้ */}
           {!blocked && !working && <div className="small avfoot-sum" data-summary title={`ไฟล์ใหม่ ${movie.name}.${output} ขนาดราว ${fmtSize(Math.max(0, estimate))} ${(settings?.checkOutputAfter ?? true) ? "และจะตรวจไฟล์ใหม่หลังรวมเสร็จ" : "และไม่ได้ตั้งให้ตรวจไฟล์ใหม่ ตั้งได้ที่หน้าตั้งค่า"}`}>{`ไฟล์ใหม่ .${output} ราว ${fmtSize(Math.max(0, estimate))}${changed ? "" : fontOnly ? ` ฝังฟอนต์เพิ่ม ${fontFiles.length} ไฟล์` : " แทร็กเหมือนไฟล์เดิม"}`}</div>}
           {blocked && !working && <div className="hint" style={{ color: "#94680f", margin: 0 }} data-blocked>{blocked}</div>}
-          <button type="button" className={"btn " + (working ? "btn-wait" : "btn-ghost")} style={{ height: 44 }} aria-disabled={working || undefined} title={working ? BUSY : undefined} onClick={clearAll}><IbTrash size={15} />ล้างทั้งหมด</button>
+          <ClearAllBtn style={{ height: 44 }} busy={working} busyWhy={BUSY} onClick={clearAll} />
           <button type="button" className={"btn " + (blocked || working ? "btn-wait" : "btn-main")} style={{ height: 44, padding: "0 26px", fontSize: 15 }}
             aria-disabled={!!blocked || working || undefined} title={blocked ?? undefined} onClick={() => pressStart()} data-start><Keep icon={<IcMix size={15} />} all={["กำลังรวม…", "รวมเป็น MP4", "รวมเข้าไฟล์หนัง"]}>{working ? "กำลังรวม…" : output === "mp4" ? "รวมเป็น MP4" : "รวมเข้าไฟล์หนัง"}</Keep></button>
           </>)}

@@ -2,7 +2,8 @@
    แยกจาก PosterPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
 import { CardIcon, Keep, Phr, Seg } from "../../components/ui";
 import { fmtSize } from "../../lib/format";
-import { IbStop, IbTrash, IcPoster, IcRefresh } from "../../components/icons";
+import { IbStop, IcPoster, IcRefresh } from "../../components/icons";
+import ClearAllBtn from "../../components/ClearAllBtn";
 import { Check, DoneCard, Radio, fmtEta } from "./parts";
 import type { PoAll } from "./posterCtx";
 
@@ -81,7 +82,7 @@ export default function PosterOptions({ pg }: { pg: PoAll }) {
             )}
           </div>
           <div className="pact-btns">
-          <button type="button" className={"btn " + (working ? "btn-wait" : "btn-ghost")} style={{ height: 44 }} aria-disabled={working || undefined} title={working ? "รอให้งานที่ทำอยู่เสร็จก่อน" : undefined} onClick={clearAll}><IbTrash size={15} />ล้างทั้งหมด</button>
+          <ClearAllBtn style={{ height: 44 }} busy={working} busyWhy="รอให้งานที่ทำอยู่เสร็จก่อน" onClick={clearAll} />
           <button type="button" className={"btn " + (goBlocked || goBusy ? "btn-wait" : "btn-main")} style={{ height: 44, padding: "0 9px", fontSize: 14, flex: 1 }}
             aria-disabled={!!goBlocked || goBusy || undefined} title={goBlocked ?? undefined} onClick={() => (linkOn ? void linkStart() : pressStart())} data-start><Keep icon={<IcPoster size={15} />} all={["กำลังทำ…", startLabel, "จับคู่ปกนี้"]}>{goBusy ? "กำลังทำ…" : goLabel}</Keep></button>
           </div>

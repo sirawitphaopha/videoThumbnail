@@ -9,7 +9,7 @@ export const PARTS = [
   { id: "total", label: "รวมทั้งโปรเจกต์" },
   { id: "live", label: "ตัวโปรแกรมจริงแยกกลุ่ม" },
   { id: "dev", label: "งานเบื้องหลังแยกกลุ่ม" },
-  { id: "kinds", label: "แยกชนิดบรรทัด", title: "บอกโค้ดจริง คอมเมนต์ และบรรทัดว่างแยกกัน" },
+  { id: "kinds", label: "แยกชนิดบรรทัด", title: "บอก Code, Comment และบรรทัดว่างแยกกัน" },
   { id: "versions", label: "ทุกรุ่น" },
   { id: "growth", label: "เพิ่มจากรุ่นก่อน" },
   { id: "commits", label: "จำนวน commit กับจำนวนวัน" },
@@ -42,17 +42,17 @@ export function lineText(st: LineStats, pick: Picks): string {
   const out: string[] = [`จำนวนบรรทัดโค้ดของโปรแกรมชั้นหนัง (นับเมื่อ ${thFull(cur.date)} ที่${head})`];
   const block = (lines: (string | null)[]) => { const l = lines.filter((x): x is string => !!x); if (l.length) out.push("", ...l); };
   let no = 0;
-  if (pick.total) block([`รวมทั้งโปรเจกต์ ${fmt(sum(st.groups))} บรรทัด ใน ${fmt(filesOf(cur.n, all))} ไฟล์`, pick.kinds ? (() => { const k = kindsOf(cur.n, all); return `แบ่งเป็น${KIND_NAMES[0]} ${fmt(k[0])} บรรทัด ${KIND_NAMES[1]} ${fmt(k[1])} บรรทัด และ${KIND_NAMES[2]} ${fmt(k[2])} บรรทัด`; })() : null]);
+  if (pick.total) block([`รวมทั้งโปรเจกต์ ${fmt(sum(st.groups))} บรรทัด ใน ${fmt(filesOf(cur.n, all))} ไฟล์`, pick.kinds ? (() => { const k = kindsOf(cur.n, all); return `แบ่งเป็น ${KIND_NAMES[0]} ${fmt(k[0])} บรรทัด ${KIND_NAMES[1]} ${fmt(k[1])} บรรทัด และ${KIND_NAMES[2]} ${fmt(k[2])} บรรทัด`; })() : null]);
   if (pick.live) block([`ส่วนที่เป็นตัวโปรแกรมจริง ${fmt(sum(live))} บรรทัด ใน ${fmt(filesOf(cur.n, live.map((g) => g.id)))} ไฟล์${pick.kinds ? ` (${kindsTxt(live)})` : ""}`, ...live.map((g) => groupLine(++no, g, cur.n, pick.kinds))]);
   if (pick.dev) block([`ส่วนที่ไม่ได้ติดไปกับตัวโปรแกรม ${fmt(sum(dev))} บรรทัด ใน ${fmt(filesOf(cur.n, dev.map((g) => g.id)))} ไฟล์`, ...dev.map((g) => groupLine(++no, g, cur.n, pick.kinds && g.id !== "doc"))]);
   if (pick.versions) {
     const liveF: Filter = { groups: live.map((g) => g.id), kinds: [true, false, false] };
     const list = rows.filter((r) => !r.now).reverse();
-    block([`บรรทัดรวมทั้งโปรเจกต์${pick.kinds ? " กับโค้ดจริงของตัวโปรแกรม" : ""} ในแต่ละรุ่น`, ...list.map((r, i) => {
+    block([`บรรทัดรวมทั้งโปรเจกต์${pick.kinds ? " กับ Code ของตัวโปรแกรม" : ""} ในแต่ละรุ่น`, ...list.map((r, i) => {
       const t = totalOf(r.n, { groups: all, kinds: ALL_KINDS });
       const prev = list[i - 1] ? totalOf(list[i - 1].n, { groups: all, kinds: ALL_KINDS }) : null;
       const g = pick.growth && prev != null ? ` เพิ่ม ${fmt(t - prev)}` : "";
-      return `${shownVer(r.label)} (${thFull(r.date)}${r.first ? " เริ่มโปรเจกต์" : ""}) รวม ${fmt(t)}${g}${pick.kinds ? ` โค้ดจริง ${fmt(liveF.groups.reduce((s, id) => s + cntOf(r.n[id], liveF), 0))}` : ""}`;
+      return `${shownVer(r.label)} (${thFull(r.date)}${r.first ? " เริ่มโปรเจกต์" : ""}) รวม ${fmt(t)}${g}${pick.kinds ? ` Code ${fmt(liveF.groups.reduce((s, id) => s + cntOf(r.n[id], liveF), 0))}` : ""}`;
     })]);
   }
   if (pick.commits && st.points.length) {

@@ -38,6 +38,8 @@ export function useLineFilter(groups: Group[]) {
     const next = [...s.kinds] as [boolean, boolean, boolean]; next[k] = !next[k];
     if (next.some(Boolean)) save({ ...s, kinds: next });
   };
+  /** ล้างกลุ่มที่ติ๊กไว้ทั้งหมด ไว้เลือกใหม่ทีละกลุ่ม · ชนิดบรรทัดคงไว้ (BUGS ข้อ 216) · โหลดหน้าใหม่ตอนว่างกลับเป็นทุกกลุ่ม */
+  const clearGroups = () => save({ ...s, groups: [] });
   const filter: Filter = { groups: s.groups, kinds: s.kinds };
-  return { filter, preset, setPreset, toggleGroup, toggleKind, stack: s.stack, setStack: (v: Stack) => save({ ...s, stack: v }) };
+  return { filter, preset, setPreset, toggleGroup, toggleKind, clearGroups, stack: s.stack, setStack: (v: Stack) => save({ ...s, stack: v }) };
 }

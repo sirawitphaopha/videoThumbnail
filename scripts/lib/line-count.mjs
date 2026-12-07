@@ -7,13 +7,13 @@
 /** กลุ่มทั้งหมด เรียงตามที่แสดง · live คือส่วนที่อยู่ในโปรแกรมที่ติดตั้ง (ปุ่มลัด ใช้งานจริง) */
 export const GROUPS = [
   { id: "ui", name: "หน้าจอ", live: true },
-  { id: "style", name: "สไตล์", live: true },
+  { id: "style", name: "Style", live: true },
   { id: "rust", name: "Rust", live: true },
   { id: "langs", name: "ข้อมูลภาษา", live: true },
-  { id: "rtest", name: "เทส Rust", live: false },
+  { id: "rtest", name: "Rust test", live: false },
   { id: "check", name: "ตัวตรวจ", live: false },
-  { id: "script", name: "สคริปต์อื่น", live: false },
-  { id: "mock", name: "มอคอัป", live: false },
+  { id: "script", name: "Other scripts", live: false },
+  { id: "mock", name: "Mockup", live: false },
   { id: "doc", name: "เอกสาร", live: false },
 ];
 
@@ -22,6 +22,8 @@ const CODE_EXT = /\.(mjs|cjs|js|ts|ps1|sh|py)$/;
 /** กลุ่มของไฟล์จากที่อยู่ (ใช้ / เสมอ) · ไม่นับ คืน null */
 export function groupOf(p) {
   if (p.startsWith("node_modules/") || /(^|\/)generated\//.test(p)) return null;
+  // สกิลกับบันทึกคำด่าที่คัดลอกจากสกิลกลางของพี่กัน ไม่ใช่งานของโปรแกรมนี้ ไม่นับ (BUGS ข้อ 229 พี่กันสั่ง "ไม่นับสกิล กับคำด่า")
+  if (p.startsWith(".claude/")) return null;
   if ((p.startsWith("vendor/") || p.startsWith("test-media/")) && !p.endsWith(".md")) return null;
   if (p.endsWith(".md")) return "doc";
   if (p.startsWith("src/mockups/") && /\.(tsx?|jsx?|css|html)$/.test(p)) return "mock";

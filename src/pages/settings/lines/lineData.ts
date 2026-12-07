@@ -32,6 +32,7 @@ export function darkBg(): boolean {
 }
 export const groupColor = (id: GroupId, dark: boolean) => (dark ? DARK : LIGHT)[id];
 export const kindColor = (k: 0 | 1 | 2, dark: boolean) => (dark ? KIND_DARK : KIND_LIGHT)[k];
-export const KIND_NAMES = ["โค้ดจริง", "คอมเมนต์", "บรรทัดว่าง"] as const;
+/** คำทับศัพท์ใช้ภาษาอังกฤษ (BUGS ข้อ 217 พี่กันสั่ง "อันไหนภาษษอังกิดได้ เอาอังกิด") */
+export const KIND_NAMES = ["Code", "Comment", "บรรทัดว่าง"] as const;
 /** 0.10.1-3 เก็บแบบ semver แสดงเป็น 0.10.1.3 แบบเดียวกับป้ายรุ่นใต้เมนู (Sidebar.tsx shownVersion) */
 export const shownVer = (v: string | null) => (v ? v.replace("-", ".") : "");

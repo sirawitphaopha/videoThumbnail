@@ -7,7 +7,8 @@ import { api, infoApi, inApp, pickFolder, pickMkvFiles, type ExtractItem, type E
 import { useElsewhere } from "../../lib/elsewhere";
 import { CardIcon, Phr } from "../../components/ui";
 import { spaceShort, useFree } from "../../lib/drives";
-import { IbEraser, IbNext, IbPencil, IbStop, IbTrash, IcExtract, IcFolder, IcRefresh } from "../../components/icons";
+import { IbEraser, IbNext, IbPencil, IbStop, IcExtract, IcFolder, IcRefresh } from "../../components/icons";
+import ClearAllBtn from "../../components/ClearAllBtn";
 import InfoTip from "../../components/InfoTip";
 
 /** แยกหลายไฟล์ (BUGS ข้อ 130 แบบ gMKVExtractGUI) */
@@ -148,7 +149,7 @@ export default function ExtractCard({ path, picks, busy, srcSize, pattern, batch
             <IcFolder size={16} /><span>เก็บที่</span><b>{folder ? midPath(folder) : "—"}</b>
             <i className="xdest-chg" aria-hidden="true"><IbPencil size={14} />เปลี่ยน</i></button>
           {/* ล้างทั้งหมดแบบเดียวกับวิธีรวมและวิธีจับคู่ เอาไฟล์หนังออกจากหน้า (พี่กันทัก 15 พ.ย. 2569 "มันควรอยู่ทั้งหมดนะ") */}
-          {onClearAll && <button type="button" className="btn btn-ghost" style={{ height: 44, flex: "none" }} onClick={onClearAll} data-clear-all><IbTrash size={15} />ล้างทั้งหมด</button>}
+          {onClearAll && <ClearAllBtn style={{ height: 44, flex: "none" }} onClick={onClearAll} data-clear-all />}
           {/* ขนาดเท่าปุ่มจับคู่กับปุ่มรวมในแถบล่างเดียวกัน (พี่กันสั่ง 13 พ.ย. 2569 "ขอเเยกไฟล์ ใหญ่เท่าปุ่มจับคู่") */}
           <button type="button" className={"btn " + (why ? "btn-wait" : "btn-main")} style={{ height: 44, padding: "0 26px", fontSize: 15, flex: "none" }} aria-disabled={!!why || undefined} title={why}
             onClick={() => { if (!why) run(picks.map((p) => p.item), picks.map((p) => p.rowLabel), picks.map(() => "ask")); }} data-extract-start><IcExtract size={15} />แยกไฟล์ที่เลือก</button>

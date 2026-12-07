@@ -14,7 +14,7 @@ import { GROUPS, countFile, groupOf } from "./lib/line-count.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "src/generated/lineStats.json");
 const CACHE = join(ROOT, "node_modules/.cache/line-stats.json");
-const RULES = 1; // เปลี่ยนกติกาการนับแล้วขยับเลขนี้ ผลที่เก็บไว้ทิ้งทั้งหมด
+const RULES = 2; // 2 = ไม่นับ .claude/ (BUGS ข้อ 229) · เปลี่ยนกติกาการนับแล้วขยับเลขนี้ ผลที่เก็บไว้ทิ้งทั้งหมด
 const STRICT = process.argv.includes("--strict");
 const git = (...a) => execFileSync("git", ["-c", "core.quotepath=off", ...a], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
 

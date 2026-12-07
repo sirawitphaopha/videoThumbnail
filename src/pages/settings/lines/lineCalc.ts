@@ -45,12 +45,16 @@ export function commitsOf(st: LineStats, rows: Row[], ri: number): number[] {
 export function niceTicks(max: number, want = 5): number[] {
   if (max <= 0) return [0];
   const raw = max / want, mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
+  // ขีดห่างอย่างน้อย 1 บรรทัด ยอดน้อย ๆ (เช่น ล้างทุกกลุ่มจนเหลือ 0) จะได้ไม่มีขีดเศษส่วนที่ปัดแล้วซ้ำกัน ขีดซ้ำทำให้ชื่อประจำตัวของ React ซ้ำ ตัวหนังสือแกนเก่าค้างทับเลขอื่น (BUGS ข้อ 231)
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag);
   const out: number[] = [];
   for (let v = 0; v <= max + step * 0.001; v += step) out.push(Math.round(v));
   if (out[out.length - 1] < max) out.push(out[out.length - 1] + Math.round(step));
   return out;
 }
+const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+/** 2026-11-24 เป็น 24 พ.ย. · ย้ายจาก LineChart.tsx ไฟล์กราฟจะได้ส่งออกแค่คอมโพเนนต์ Fast Refresh ใช้ได้ (BUGS ข้อ 214) */
+export const thDate = (d: string) => { const [, m, day] = d.slice(0, 10).split("-").map(Number); return `${day} ${MONTHS[m - 1] ?? ""}`; };
 export const fmt = (n: number) => n.toLocaleString("en-US");
 /** เพิ่มหรือลด มีเครื่องหมาย + − เสมอ ศูนย์เป็น 0 */
 export const signed = (n: number) => (n > 0 ? "+" + fmt(n) : n < 0 ? "−" + fmt(-n) : "0");

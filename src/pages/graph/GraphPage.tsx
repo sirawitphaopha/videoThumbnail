@@ -40,7 +40,8 @@ export default function GraphPage(props: GraphProps) {
   const { ctl, head, panel, plot, prefs, saving, tagDlg, view, viewSlow, gplay, dur, playStart } = g;
   return (
     <SavingCtx.Provider value={saving}><div className="ag" data-graph data-graphview={view}>
-      <div className="agstick">{head}{ctl}<PlayBar ctl={gplay.ctl} dur={dur} at={playStart} /></div>
+      {/* แถวเล่นอยู่ระหว่างปุ่มเลือกกราฟกับวงสีเมื่อหัวหน้ากว้างพอ แคบกว่านั้นอยู่บรรทัดล่างเหมือนเดิม (BUGS ข้อ 225 · graph-layout.css @container agstick) */}
+      <div className="agstick">{head}<div className="agctlrow">{ctl}<PlayBar ctl={gplay.ctl} dur={dur} at={playStart} /></div></div>
       <div className={"agb" + (prefs.wide ? " wide" : "")}>{prefs.wide ? null : panel}{plot}{viewSlow && !saving && <LoadPill text="กำลังโหลดกราฟ…" />}</div>
       {tagDlg}
     </div></SavingCtx.Provider>

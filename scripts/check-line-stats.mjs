@@ -46,6 +46,8 @@ check("ขึ้นบรรทัดใหม่ท้ายไฟล์ไม�
 
 // ---------------------------------------------------------------- กลุ่มของไฟล์
 const WANT = {
+  // BUGS ข้อ 229 สกิลกับบันทึกคำด่าไม่นับ
+  ".claude/skills/working-with-gun/SCOLDING-LOG.md": null, ".claude/skills/web-craft/SKILL.md": null, ".claude/hooks/thai-guard.mjs": null,
   "src/pages/settings/SettingsPage.tsx": "ui", "src/lib/api/core.ts": "ui", "src/styles/app/base.css": "style", "src/lib/langs.ts": "langs",
   "src-tauri/src/lib.rs": "rust", "src-tauri/build.rs": "rust", "src-tauri/src/app/latest_tests.rs": "rtest", "src-tauri/src/cover/link/tests.rs": "rtest",
   "scripts/check-ocr.mjs": "check", "scripts/web-shots.mjs": "script", "scripts/fetch-tools.ps1": "script", "scripts/run-av-all.sh": "script", "scripts/nsis-extract.py": "script", "vite.config.ts": "script",
