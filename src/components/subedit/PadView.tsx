@@ -4,7 +4,7 @@
    การแก้ตั้งแต่เข้าแบบนี้จนออกรวมเป็นขั้นเลิกทำเดียว (edit sticky) · Ctrl+Z ในช่องพิมพ์เป็นเลิกทำของช่องพิมพ์เอง
    บรรทัดที่อ่านไม่ออก (เวลาผิดรูปแบบ) ไม่หาย ตัวอ่านเก็บไว้ทั้งบรรทัดและเขียนกลับตามเดิม · รหัสบรรทัดที่ข้อความไม่เปลี่ยนคงเดิม ตารางจึงยังจำแถวที่แก้
    ด้านขวา ภาพหนังของบรรทัดที่เคอร์เซอร์อยู่ กับรายการปัญหา (เวลาผิดรูปแบบ เวลาจบก่อนเริ่ม เวลาซ้อน อ่านไม่ทัน) กดแล้วไปบรรทัดนั้น */
-import { getSubPrefs } from "../../lib/subPrefs";
+import { getSubPrefs, useSubPrefs } from "../../lib/subPrefs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { subDocApi, type SubDoc, type SubEvent } from "../../lib/api";
 import { edit, getSubEdit, setTyping } from "../../lib/subEdit";
@@ -239,7 +239,9 @@ export default function PadView(p: { doc: SubDoc; delay: number; video: React.Re
 
   const lines = useMemo(() => (text ?? "").split(/\r\n|\r|\n/), [text]);
   const [probs, setProbs] = useState<Prob[]>([]);
-  useEffect(() => { const t = window.setTimeout(() => setProbs(problems(text ?? "", ass)), 250); return () => window.clearTimeout(t); }, [text, ass]);
+  // ค่าตั้งซับไตเติลเปลี่ยน (เวลาขึ้น ช่องว่าง ตัวอักษรต่อวินาที) คำนวณใหม่ทันที (BUGS ข้อ 244.2)
+  const prefs = useSubPrefs();
+  useEffect(() => { const t = window.setTimeout(() => setProbs(problems(text ?? "", ass)), 250); return () => window.clearTimeout(t); }, [text, ass, prefs]);
   const nums = useMemo(() => lines.map((_, i) => i + 1).join("\n"), [lines.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const where = () => {

@@ -58,7 +58,8 @@ export function useSeSave(c: E3) {
       const conv = se === "keep" ? conv0 : { ...conv0, enc: { ...conv0.enc, charset: "UTF-8" as const, bom: se === "utf8bom" } };
       const r = await subDocApi.save(conv, target, "new");
       setAsk(null);
-      if (conv === d) markSaved(d, { source: r.source, enc: r.enc, exact: true }, { ...getSubEdit().meta!, name: nameOf(r.path), base: r.path.replace(/\.[^.\\/]+$/, "") });
+      // ชนิดเดิม (เปลี่ยนแค่รหัสอักษรก็ยังนับ) เก็บประวัติเลิกทำไว้ · รหัสใหม่มาจาก r.enc (BUGS ข้อ 244.2)
+      if (conv0 === d) markSaved(d, { source: r.source, enc: r.enc, exact: true }, { ...getSubEdit().meta!, name: nameOf(r.path), base: r.path.replace(/\.[^.\\/]+$/, "") });
       else {
         // เปลี่ยนชนิดแล้ว เปิดไฟล์ใหม่ที่บันทึกแทน ประวัติเลิกทำเริ่มใหม่ (คนละชนิดไฟล์)
         const nd = await subDocApi.open(r.path, false, 0, 0);

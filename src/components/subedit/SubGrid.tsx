@@ -4,7 +4,7 @@
    กดเลือกแถวเดียว Ctrl เลือกเพิ่มหรือเอาออก Shift เลือกเป็นช่วง · ลูกศรบนล่าง Home End PageUp PageDown ย้ายบรรทัด Ctrl+A เลือกทั้งหมด
    แถวที่แก้แล้วยังไม่บันทึกมีแถบสีหน้าแถว · บรรทัดความคิดเห็นของ ASS จาง มีป้าย
    เวลาเริ่มซ้อนบรรทัดก่อน กับอ่านไม่ทัน (เกิน 20 ตัวต่อวินาที) ช่องนั้นเป็นสีเตือนแบบตัวดูซับเดิม */
-import { getSubPrefs } from "../../lib/subPrefs";
+import { getSubPrefs, useSubPrefs } from "../../lib/subPrefs";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SubDoc, SubEvent } from "../../lib/api";
 import { isEdited } from "../../lib/subEdit";
@@ -38,6 +38,9 @@ export default function SubGrid(p: {
   /** ลูกศรซ้ายขวาในตาราง เดินภาพหนังทีละเฟรม (ตารางของ Aegisub ใช้ปุ่มชุดเดียวกับกรอบวิดีโอ) */
   onSideKey: (e: React.KeyboardEvent) => void;
 }) {
+  // ตัวอักษรต่อวินาทีสูงสุดเปลี่ยน สีแดงในตารางตามทันที · ตัวหนังสือใหญ่กว่า 16 คอลัมน์ขนาดตายตัวกว้างตาม เลขเวลาไม่โดนตัด (BUGS ข้อ 244.2)
+  const fs = useSubPrefs().fontSize;
+  const w = (px: number) => Math.round(px * Math.max(1, fs / 16));
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const ev = p.doc.events;
@@ -113,10 +116,10 @@ export default function SubGrid(p: {
     <div className="se-grid" ref={box} style={{ height: p.height }} tabIndex={0} onKeyDown={onKey} onScroll={(e) => setTop(e.currentTarget.scrollTop)} data-sub-table aria-label="ตารางบรรทัดซับ">
       <table>
         <colgroup>
-          <col style={{ width: 52 }} />
-          {ass && <col style={{ width: 34 }} />}
-          <col style={{ width: ass ? 86 : 104 }} /><col style={{ width: ass ? 86 : 104 }} /><col style={{ width: 58 }} /><col style={{ width: 54 }} />
-          {ass && <><col style={{ width: 110 }} /><col style={{ width: 96 }} /></>}
+          <col style={{ width: w(52) }} />
+          {ass && <col style={{ width: w(34) }} />}
+          <col style={{ width: w(ass ? 86 : 104) }} /><col style={{ width: w(ass ? 86 : 104) }} /><col style={{ width: w(58) }} /><col style={{ width: w(54) }} />
+          {ass && <><col style={{ width: w(110) }} /><col style={{ width: w(96) }} /></>}
           <col />
         </colgroup>
         <thead><tr>

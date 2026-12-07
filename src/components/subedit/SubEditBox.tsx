@@ -12,6 +12,7 @@ import type { Tip } from "../../lib/codecAdv";
 import { getSubEdit, updateEvent, edit } from "../../lib/subEdit";
 import { assToCss, cps, cssToAss, fmtTime, fromBox, insertAss, isAss, lastTag, parseTime, snapMs, styleField, toBox, wrapTag } from "../../lib/subText";
 import { cpsMax } from "./SubGrid";
+import { useSubPrefs } from "../../lib/subPrefs";
 import { highlight, isTemplateLine } from "../../lib/subSyntax";
 import type { Framerate } from "../../lib/vidFrames";
 import Dropdown from "../Dropdown";
@@ -110,6 +111,7 @@ function TimeField(p: { label: string; ms: number; doc: SubDoc; fio: FrameIO | n
 }
 
 export default function SubEditBox(p: Props) {
+  useSubPrefs(); // ตัวอักษรต่อวินาทีสูงสุดเปลี่ยน ป้ายแดงตามทันที (BUGS ข้อ 244.2)
   const { doc, ev } = p;
   const ass = isAss(doc);
   const ta = useRef<HTMLTextAreaElement>(null);

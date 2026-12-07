@@ -274,28 +274,7 @@ try {
     check("คำสั่ง licenses_open ไม่ยอมเปิดไฟล์ที่ไม่อยู่ในรายการ", deny.includes("ไม่รู้จักไฟล์นี้"), deny);
   }
 
-  // ---------- BUGS 241.1 กับ 242.2 หัวข้อซับไตเติล ค่าตั้ง 10 ข้อ ----------
-  {
-    for (let i = 0; i < 3 && await q("return !!document.querySelector('.dlg, .infotip');"); i++) { await c.key("Escape"); await sleep(250); }
-    await c.setNav("subtitle"); await sleep(400);
-    const rows = await q("return [...document.querySelectorAll('[data-setcard=subtitle] [data-sub-row]')].map((r) => r.dataset.subRow);");
-    check("หัวข้อซับไตเติลมีแถวค่าตั้งครบ 10 แถว (BUGS 242.2)", JSON.stringify(rows) === JSON.stringify(["thaiseg", "ocrlang", "dict", "maxline", "cps", "dur", "gap", "autosave", "enc", "player", "font"].filter((k) => k !== "player" || rows.includes("player"))) && rows.length >= 10, JSON.stringify(rows));
-    check("แถวตัวเล่นหนังย้ายจากหัวข้อเสียงและซับมาหัวข้อซับไตเติล ไม่มีซ้ำสองที่", await q("return !document.querySelector('[data-setcard=av] [data-subplayer-set]') && !!document.querySelector('[data-setcard=subtitle] [data-sub-row=player]');"));
-    // ช่องตัวเลขบีบค่าให้อยู่ในช่วง แล้วเก็บลงค่าตั้งของหน้าแก้ซับ
-    const before = await q("return localStorage.getItem('movieShelf.subPrefs');");
-    await q("const i = document.querySelector('[data-sub-num=cps]'); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '99'); i.dispatchEvent(new Event('input', { bubbles: true })); return 1;");
-    await sleep(100);
-    await q("document.querySelector('[data-sub-num=cps]').blur(); return 1;"); await sleep(200);
-    const cps = await q("return { box: document.querySelector('[data-sub-num=cps]').value, saved: JSON.parse(localStorage.getItem('movieShelf.subPrefs') || '{}').cpsMax };");
-    check("ช่องตัวอักษรต่อวินาทีพิมพ์ 99 แล้วบีบเป็น 40 และเก็บลงค่าตั้ง", cps.box === "40" && cps.saved === 40, JSON.stringify(cps));
-    await q(before == null ? "localStorage.removeItem('movieShelf.subPrefs'); return 1;" : `localStorage.setItem('movieShelf.subPrefs', ${JSON.stringify(before)}); return 1;`);
-    await c.click("[data-sub-dict]"); await sleep(500);
-    const ud = await q("return { open: !!document.querySelector('[data-udict]'), files: [...document.querySelectorAll('[data-udict-file]')].map((f) => f.dataset.udictFile) };");
-    check("ปุ่มดูและแก้คำเปิดหน้าต่างคำที่ผู้ใช้เพิ่ม มีไฟล์คำไทยกับอังกฤษเสมอ", ud.open && ud.files.includes("th_TH_user.xml") && ud.files.includes("en_US_user.xml"), JSON.stringify(ud));
-    await c.key("Escape"); await sleep(250);
-    const deny = await q("try { await window.__TAURI_INTERNALS__.invoke('user_dict_set', { file: '..\\\\settings.json', from: '', to: 'x' }); return 'เขียนได้'; } catch (e) { return String(e); }");
-    check("คำสั่งพจนานุกรมผู้ใช้ไม่ยอมเขียนไฟล์นอกรายการ", deny.includes("ไม่ถูกต้อง"), deny);
-  }
+  // ---------- BUGS 241.1 242.2 หัวข้อซับไตเติล ย้ายไป check-subprefs.mjs ให้รันเฉพาะส่วนนั้นได้ (BUGS ข้อ 244.3) ----------
 
   // ---------- BUGS 127 หัวข้อชนิดไฟล์ที่รองรับ (พี่กันสั่ง 15 พ.ย. 2569 "เขียนชนิดไฟล์ทั้งหมดที่โปรแกรมเรารองรับ เเล้วรายละเอียดคร่าวๆ เพราะเราจำไม่ได้") ----------
   // ป้ายนามสกุลต้องตรงกับรายการใน api.ts ที่ทุกหน้าใช้ (cargo test file_types_match_frontend ตรวจว่า api.ts ตรงกับฝั่ง Rust) · คำอธิบายบรรทัดเดียวทุกแถว ไม่ถ่าง
