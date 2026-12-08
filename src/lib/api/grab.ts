@@ -10,8 +10,8 @@ export type SavedFrame = { n: number; path: string; tag?: string; track?: string
 export type SavedOut = { n: number; path: string; tag: string; exists: boolean; recorded: boolean; at?: number };
 /** ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม) · cacheDir โฟลเดอร์แคชภาพเต็ม ว่าง = ในข้อมูลโปรแกรมบนไดรฟ์ C (BUGS ข้อ 170.5 ③) */
 /** hdrPick คำตอบของหนัง HDR แต่ละเรื่อง heic หรือ sdr กุญแจคือเลขเรื่องหรือที่อยู่ตัวเล็ก (BUGS ข้อ 170.5 ④) */
-export type FrameImg = { format: "png" | "jpg" | "webp" | "heic" | "tiff"; quality: number; dirMode: "beside" | "folder"; dir: string; cacheDir: string; hdrPick?: Record<string, "heic" | "sdr"> };
-export const FRAME_IMG_DEFAULT: FrameImg = { format: "png", quality: 92, dirMode: "beside", dir: "", cacheDir: "" };
+export type FrameImg = { format: "png" | "jpg" | "webp" | "heic" | "tiff"; quality: number; dirMode: "beside" | "folder"; dir: string; cacheDir: string; hdrPick?: Record<string, "heic" | "sdr">; /** บีบไฟล์ PNG ด้วย oxipng ภาพเหมือนเดิมทุกพิกเซล ตั้งต้นปิด (BUGS ข้อ 309) */ pngOptimize?: boolean };
+export const FRAME_IMG_DEFAULT: FrameImg = { format: "png", quality: 92, dirMode: "beside", dir: "", cacheDir: "", pngOptimize: false };
 /** ที่ว่างพอไหม · need ไบต์ที่ต้องใช้รวมสำรอง 2 GB · free ไบต์ที่ว่าง · drive อักษรไดรฟ์ · dir โฟลเดอร์ที่เช็ก (space.rs) */
 export type SpaceOut = { ok: boolean; need: number; free: number; drive: string; dir: string };
 /** ตำแหน่งภาพซับรูปบนผืนของซับ */

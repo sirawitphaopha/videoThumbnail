@@ -4,11 +4,16 @@
 //! ตัวตัดคำ kham หรือ nlpo3 ตามค่าตั้ง (ocr/thaiseg.rs) · ไม่เลือกตัวตัดคำ ตัดได้เฉพาะตรงเว้นวรรค
 
 use crate::ocr::thaiseg::{self, ThaiEngine};
+use unicode_segmentation::UnicodeSegmentation;
+
+/// จำนวนตัวอักษรที่ตาเห็น สระบนล่างกับวรรณยุกต์รวมกับพยัญชนะเป็นตัวเดียว ที่ ได้ 1 (BUGS ข้อ 309 · ROADMAP 64.3)
+/// ตรงกับหน้าจอ readChars ใน subText.ts ที่ใช้ Intl.Segmenter แบบเดียวกัน · เดิมนับทีละรหัส ซับวรรณยุกต์เยอะถูกนับว่ายาวเกินจริง
+pub fn seen(s: &str) -> usize { s.graphemes(true).count() }
 
 /// แบ่งข้อความหนึ่งบรรทัดเป็นสองบรรทัด · sep ตัวขึ้นบรรทัดของชนิดซับ (\N ของ ASS หรือขึ้นบรรทัดจริง)
 /// ไม่แตะบรรทัดที่สั้นกว่า max ตัว มีขึ้นบรรทัดอยู่แล้ว หรือมีแท็ก {…} <…> (ตำแหน่งตัดอาจไปตกกลางแท็ก)
 pub fn wrap_one(text: &str, engine: Option<ThaiEngine>, max: usize, sep: &str) -> String {
-    let n = text.chars().count();
+    let n = seen(text);
     if n <= max || text.contains(sep) || text.contains('\n') || text.contains("\\N") || text.contains('{') || text.contains('<') { return text.into(); }
     // ตำแหน่งที่ตัดได้ รอยคำของตัวตัดคำ และหลังช่องว่าง
     let mut cuts: Vec<usize> = engine.map(|e| thaiseg::boundaries(e, text)).unwrap_or_default();
@@ -19,7 +24,7 @@ pub fn wrap_one(text: &str, engine: Option<ThaiEngine>, max: usize, sep: &str) -
     for &b in &cuts {
         if b == 0 || b >= text.len() || !text.is_char_boundary(b) { continue; }
         let (a, z) = text.split_at(b);
-        let (n1, n2) = (a.trim_end().chars().count() as i64, z.trim_start().chars().count() as i64);
+        let (n1, n2) = (seen(a.trim_end()) as i64, seen(z.trim_start()) as i64);
         if n1 == 0 || n2 == 0 { continue; }
         // ห่างจากกึ่งกลางยิ่งน้อยยิ่งดี · บรรทัดบนยาวกว่าเสียคะแนนเพิ่มนิดหน่อย
         let score = (n2 - n1).abs() * 2 + i64::from(n1 > n2);

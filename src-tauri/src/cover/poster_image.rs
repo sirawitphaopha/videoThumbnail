@@ -230,7 +230,7 @@ pub fn render(src: &RgbImage, g: &Geometry, shrink: bool) -> (RgbImage, (u32, u3
         if side == w.max(h) { return (turned, (w, h)); }
         let scale = side as f64 / w.max(h) as f64;
         let (nw, nh) = (((w as f64 * scale).round() as u32).max(1), ((h as f64 * scale).round() as u32).max(1));
-        return (imageops::resize(&turned, nw, nh, imageops::FilterType::Lanczos3), (w, h));
+        return (crate::app::imgresize::rgb(&turned, nw, nh, crate::app::imgresize::Q::Sharp), (w, h));
     }
     if g.mode == "pad" {
         // ทั้งรูปอยู่ในกรอบ 2 : 3 ไม่ตัดส่วนไหนเลย ที่ว่างเติมสีขอบ · ไม่ย่อ กรอบใหญ่ตามรูปเดิม
@@ -238,7 +238,7 @@ pub fn render(src: &RgbImage, g: &Geometry, shrink: bool) -> (RgbImage, (u32, u3
         let (cw, ch) = ((OUT_W as f64 * k).round() as u32, (OUT_H as f64 * k).round() as u32);
         let scale = (cw as f64 / w as f64).min(ch as f64 / h as f64);
         let (nw, nh) = (((w as f64 * scale).round() as u32).clamp(1, cw), ((h as f64 * scale).round() as u32).clamp(1, ch));
-        let small = if (nw, nh) == (w, h) { turned } else { imageops::resize(&turned, nw, nh, imageops::FilterType::Lanczos3) };
+        let small = if (nw, nh) == (w, h) { turned } else { crate::app::imgresize::rgb(&turned, nw, nh, crate::app::imgresize::Q::Sharp) };
         let mut canvas = RgbImage::from_pixel(cw, ch, parse_color(&g.pad));
         imageops::overlay(&mut canvas, &small, ((cw - nw) / 2) as i64, ((ch - nh) / 2) as i64);
         return (canvas, (w, h));
@@ -253,7 +253,7 @@ pub fn render(src: &RgbImage, g: &Geometry, shrink: bool) -> (RgbImage, (u32, u3
     let wide = g.aspect == "wide" && ((cw as f64 / ch as f64) / (WIDE_W as f64 / WIDE_H as f64) - 1.0).abs() < 0.03;
     let (bw, bh) = if wide { (WIDE_W, WIDE_H) } else { (OUT_W, OUT_H) };
     let (ow, oh) = if !shrink && cw > bw { (cw, ((cw as f64) * bh as f64 / bw as f64).round() as u32) } else { (bw, bh) };
-    (imageops::resize(&part, ow, oh, imageops::FilterType::Lanczos3), (cw, ch))
+    (crate::app::imgresize::rgb(&part, ow, oh, crate::app::imgresize::Q::Sharp), (cw, ch))
 }
 
 /// กรอบ 16 : 9 ใหญ่สุดที่อยู่กลางรูป · ค่าเป็นสัดส่วนของรูปหลังหมุน
@@ -326,7 +326,7 @@ pub fn write_preview(img: &RgbImage, max: u32, dir: &Path, prefix: &str) -> Resu
     let (w, h) = img.dimensions();
     let scale = (max as f64 / w.max(h) as f64).min(1.0);
     let small = if scale < 1.0 {
-        imageops::resize(img, ((w as f64 * scale).round() as u32).max(1), ((h as f64 * scale).round() as u32).max(1), imageops::FilterType::Triangle)
+        crate::app::imgresize::rgb(img, ((w as f64 * scale).round() as u32).max(1), ((h as f64 * scale).round() as u32).max(1), crate::app::imgresize::Q::Smooth)
     } else {
         img.clone()
     };

@@ -59,3 +59,15 @@ fn karan_fragment_merges_and_user_words_are_known() {
         assert!(check_with("ทดสอบแคลร์", e, &["แคลร์".to_string()]).is_empty(), "{e} คำของผู้ใช้ต้องรู้จัก");
     }
 }
+
+/// นับความยาวแบบตาเห็น สระบนล่างกับวรรณยุกต์ไม่นับแยก (BUGS ข้อ 309 · ROADMAP 64.3)
+/// บรรทัดนี้ 27 รหัสแต่ตาเห็น 11 ตัว ตั้งสูงสุด 20 ต้องไม่ตัด · เดิมนับทีละรหัสแล้วตัดทั้งที่ตาเห็นสั้น
+#[test]
+fn counts_what_eyes_see() {
+    assert_eq!(seen("ที่"), 1);
+    assert_eq!(seen("เที่ยว"), 4);
+    let line = "ที่นี่ ที่นี่ ที่นี่ ที่นี่";
+    assert_eq!(line.chars().count(), 27);
+    assert_eq!(seen(line), 11);
+    assert_eq!(wrap_one(line, None, 20, "\\N"), line);
+}

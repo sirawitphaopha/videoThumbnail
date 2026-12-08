@@ -41,7 +41,34 @@ pub fn guess_charset(b: &[u8]) -> &'static str {
         if (0xA1..=0xDA).contains(&c) || (0xDF..=0xFB).contains(&c) { thai += 1; }
         if (0xA1..=0xCE).contains(&c) { cons += 1; }
     }
-    if high > 0 && thai * 10 >= high * 9 && cons * 10 >= high * 3 { "CP874" } else { "CP1252" }
+    // ข้อความสั้นมาก chardetng เดาไม่แม่น (สวัสดี 6 ไบต์ถอดเป็น GBK ได้พอดี) ถามซ้ำเฉพาะไฟล์ที่มีไบต์ภาษาเอเชียตั้งแต่ 32 ตัว
+    if high > 0 && thai * 10 >= high * 9 && cons * 10 >= high * 3 { if high >= 32 { thai_or_cjk(b) } else { "CP874" } } else { sniff(b) }
+}
+
+/// ไบต์ช่วงไทยทับกับช่วงของ GBK Big5 EUC-KR ตัวนับข้างบนจึงเหมาซับจีนเป็นไทย (BUGS ข้อ 309)
+/// ถาม chardetng ซ้ำ ได้รหัสจีน ญี่ปุ่น เกาหลี และถอดได้ไม่มีไบต์เสีย จึงเชื่อ chardetng · นอกนั้นคงไทย
+fn thai_or_cjk(b: &[u8]) -> &'static str {
+    let s = sniff(b);
+    let cjk = ["GBK", "gb18030", "Big5", "Shift_JIS", "EUC-JP", "EUC-KR"].contains(&s);
+    if !cjk { return "CP874"; }
+    let e = encoding_rs::Encoding::for_label(s.as_bytes()).unwrap_or(encoding_rs::WINDOWS_874);
+    if e.decode_without_bom_handling_and_without_replacement(b).is_some() { s } else { "CP874" }
+}
+
+/// รหัสอักษรอื่นนอกจาก UTF-8 กับไทยชัด ๆ เดาด้วย chardetng ตัวเดียวกับ Firefox (BUGS ข้อ 309 · ROADMAP 64.2)
+/// ได้ชื่อแบบ WHATWG เช่น Shift_JIS GBK Big5 EUC-KR windows-1251 · ยุโรปตะวันตกคืน CP1252 ไทยคืน CP874 ชื่อเดิมของโปรแกรม
+/// เดิมทุกไฟล์ที่ไม่ใช่ไทยถูกอ่านเป็น Windows-1252 ซับจีน ญี่ปุ่น เกาหลีรหัสเก่ากลายเป็นตัวต่างดาว
+pub(crate) fn sniff(b: &[u8]) -> &'static str {
+    let mut d = chardetng::EncodingDetector::new();
+    d.feed(b, true);
+    let e = d.guess(None, true);
+    if e == encoding_rs::WINDOWS_874 { "CP874" } else if e == encoding_rs::WINDOWS_1252 || e == encoding_rs::UTF_8 { "CP1252" } else { e.name() }
+}
+
+/// ไบต์เป็นข้อความตามชื่อรหัสแบบ WHATWG (ชื่อที่ sniff ให้) · ไม่รู้จักชื่ออ่านเป็น Windows-1252
+pub(crate) fn decode_named(b: &[u8], name: &str) -> String {
+    let e = encoding_rs::Encoding::for_label(name.as_bytes()).unwrap_or(encoding_rs::WINDOWS_1252);
+    e.decode_without_bom_handling(b).0.into_owned()
 }
 
 /// Windows-1252 ช่วง 0x80–0x9F (นอกนั้นตรงกับ Latin-1)
@@ -64,7 +91,8 @@ pub fn decode_text(b: &[u8]) -> (String, String) {
     match guess_charset(b) {
         "UTF-8" => (String::from_utf8_lossy(b).into_owned(), "UTF-8".into()),
         "CP874" => (b.iter().map(|&x| cp874(x)).collect(), "TIS-620".into()),
-        _ => (b.iter().map(|&x| cp1252(x)).collect(), "Windows-1252".into()),
+        "CP1252" => (b.iter().map(|&x| cp1252(x)).collect(), "Windows-1252".into()),
+        other => (decode_named(b, other), other.into()),
     }
 }
 

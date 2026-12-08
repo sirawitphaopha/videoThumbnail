@@ -1,0 +1,5 @@
+# ธงคอมไพเลอร์ C ของห้องสมุดที่มีโค้ด C (BUGS ข้อ 309)
+# libdeflate ที่ oxipng ใช้ เรียก stdatomic.h ซึ่ง MSVC 14.51 ขึ้นไปบังคับให้สั่งมาตรฐาน C11
+# ใช้เฉพาะเป้าหมาย Windows MSVC เครื่องอื่นไม่โดน
+[env]
+CFLAGS_x86_64_pc_windows_msvc = "/std:c11"

@@ -283,7 +283,21 @@ const noHScroll = (p) => p.evaluate(() => { const m = document.querySelector(".m
   await p.click("[data-setnav=frames]"); await sleep(300);
   check("หน้าตั้งค่ามีหัวข้อเฟรม ชนิดไฟล์ คุณภาพ ที่เก็บ", !!(await p.$("[data-setcard=frames] [data-frames-row=format]")) && !!(await p.$("[data-frames-row=quality]")) && !!(await p.$("[data-frames-row=dir]")));
   await shot(p, "13-ตั้งค่า-เฟรม");
+  // สวิตช์บีบไฟล์ PNG (BUGS ข้อ 309) ตั้งต้นปิด กดแล้วค่าตั้งจำ คำอธิบายบอกว่าภาพเหมือนเดิม
+  const sw = () => p.$eval("[data-frames-row=pngopt] [role=switch]", (e) => e.getAttribute("aria-checked")).catch(() => null);
+  const swTxt = () => p.$eval("[data-frames-row=pngopt] .small", (e) => e.textContent).catch(() => "");
+  check("309 แถวบีบไฟล์ PNG อยู่ใต้คุณภาพ สวิตช์ตั้งต้นปิด", (await sw()) === "false" && (await p.evaluate(() => { const r = [...document.querySelectorAll("[data-setcard=frames] .setrow")].map((x) => x.dataset.framesRow); return r.indexOf("pngopt") === r.indexOf("quality") + 1; })), String(await sw()));
+  check("309 คำอธิบายตอนเลือก PNG บอกว่าภาพเหมือนเดิมทุกพิกเซล", /ทุกพิกเซล/.test(await swTxt()), await swTxt());
+  check("309.1 คำอธิบายบอกว่าบีบด้วย oxipng ให้เครดิต", /บีบด้วย oxipng/.test(await swTxt()), await swTxt());
+  await p.click("[data-frames-row=pngopt] [role=switch]"); await sleep(400);
+  check("309 กดสวิตช์แล้วเปิด ค่าตั้งจำไว้", (await sw()) === "true", String(await sw()));
+  const swBox = await p.$eval("[data-frames-row=pngopt]", (r) => { const a = r.getBoundingClientRect(), b = r.querySelector("[role=switch]").getBoundingClientRect(); return b.right <= a.right + 0.5 && b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5; });
+  check("309 สวิตช์อยู่ในกรอบแถว ไม่ล้น", swBox);
+  const swEdge = await p.evaluate(() => { const s = document.querySelector("[data-frames-row=pngopt] [role=switch]").getBoundingClientRect(), f = document.querySelector("[data-frames-row=format] [role=radiogroup], [data-frames-row=format] .seg")?.getBoundingClientRect(); return { s: Math.round(s.right), f: f ? Math.round(f.right) : null, tip: !!document.querySelector("[data-frames-row=pngopt] [data-info]") }; });
+  check("309 สวิตช์ขอบขวาตรงแนวแถบชนิดไฟล์ และมีปุ่ม ⓘ", swEdge.f !== null && Math.abs(swEdge.s - swEdge.f) <= 2 && swEdge.tip, JSON.stringify(swEdge));
+  await shot(p, "13b-ตั้งค่า-เฟรม-บีบPNG");
   await p.evaluate(() => [...document.querySelectorAll("[data-frames-row=format] button")].find((x) => x.textContent.trim() === "JPG")?.click()); await sleep(400);
+  check("309 เปลี่ยนเป็น JPG คำอธิบายบอกว่าใช้กับ PNG เท่านั้น", /ใช้กับ PNG เท่านั้น/.test(await swTxt()), await swTxt());
   await nav(p, "เฟรม"); await sleep(300);
   await p.evaluate(() => window.__setGrab({ tab: "grid" })); await sleep(200);
   await p.click("[data-gcell]:nth-child(2)"); await sleep(300);

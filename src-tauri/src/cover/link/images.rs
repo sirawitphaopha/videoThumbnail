@@ -64,7 +64,7 @@ pub(crate) fn make_src_thumb(tools: &Path, work: &Path, dir: &Path, path: &Path)
     let (w, h) = dec.img.dimensions();
     let scale = (360.0 / w.max(h) as f64).min(1.0);
     let small = if scale < 1.0 {
-        imageops::resize(&dec.img, ((w as f64 * scale).round() as u32).max(1), ((h as f64 * scale).round() as u32).max(1), imageops::FilterType::Triangle)
+        crate::app::imgresize::rgb(&dec.img, ((w as f64 * scale).round() as u32).max(1), ((h as f64 * scale).round() as u32).max(1), crate::app::imgresize::Q::Smooth)
     } else {
         dec.img
     };

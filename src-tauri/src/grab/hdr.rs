@@ -126,7 +126,7 @@ pub fn overlay16(base: &mut image::ImageBuffer<image::Rgb<u16>, Vec<u16>>, sub: 
     let (w, h) = (base.width(), base.height());
     let (sx, sy) = (w as f64 / g.cw.max(1) as f64, h as f64 / g.ch.max(1) as f64);
     let (nw, nh) = (((sub.width() as f64 * sx).round() as u32).max(1), ((sub.height() as f64 * sy).round() as u32).max(1));
-    let sub = if (nw, nh) != (sub.width(), sub.height()) { image::imageops::resize(&sub, nw, nh, image::imageops::FilterType::Triangle) } else { sub };
+    let sub = if (nw, nh) != (sub.width(), sub.height()) { crate::app::imgresize::rgba(&sub, nw, nh, crate::app::imgresize::Q::Smooth) } else { sub };
     let (ox, oy) = ((g.x as f64 * sx).round() as i64, (g.y as f64 * sy).round() as i64);
     let mut memo: HashMap<[u8; 3], [u16; 3]> = HashMap::new();
     for (x, y, s) in sub.enumerate_pixels() {

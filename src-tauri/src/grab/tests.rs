@@ -115,8 +115,13 @@ fn saved_at_falls_back_to_file_time() {
 
 #[test]
 fn frame_img_sanitized() {
-    let f = FrameImg { format: "bmp".into(), quality: 0, dir_mode: "folder".into(), dir: " ".into(), cache_dir: "x".into(), hdr_pick: [("m1".to_string(), "bad".to_string())].into() }.sanitized();
+    let f = FrameImg { format: "bmp".into(), quality: 0, dir_mode: "folder".into(), dir: " ".into(), cache_dir: "x".into(), hdr_pick: [("m1".to_string(), "bad".to_string())].into(), png_optimize: false }.sanitized();
     assert_eq!(f, FrameImg::default());
+    // ช่องบีบไฟล์ PNG (BUGS ข้อ 309) ค่าตั้งเก่าที่ไม่มีช่องนี้ได้ปิด · เปิดแล้วผ่านตัวคัดค่าไม่หาย
+    let old: FrameImg = serde_json::from_str(r#"{"format":"png","quality":92,"dirMode":"beside","dir":"","cacheDir":""}"#).unwrap_or_default();
+    assert!(!old.png_optimize);
+    let on: FrameImg = serde_json::from_str(r#"{"format":"png","quality":92,"dirMode":"beside","dir":"","cacheDir":"","pngOptimize":true}"#).unwrap_or_default();
+    assert!(on.clone().sanitized().png_optimize);
     assert_eq!(FrameImg::default().format, "png");
     assert_eq!(FrameImg::default().folder(), None);
     let f = FrameImg { dir_mode: "folder".into(), dir: "E:\\ภาพ".into(), ..Default::default() };

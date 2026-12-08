@@ -79,7 +79,7 @@ fn write_thumb(env: &WriteEnv, id: &str, orient: &str, img: &image::RgbImage, sh
     fs::create_dir_all(env.thumbs).map_err(|e| e.to_string())?;
     let (w, h) = img.dimensions();
     let nw = ((w as f64 * 450.0 / h.max(1) as f64).round() as u32).max(1);
-    let small = imageops::resize(img, nw, 450, imageops::FilterType::Triangle);
+    let small = crate::app::imgresize::rgb(img, nw, 450, crate::app::imgresize::Q::Smooth);
     let out = env.thumbs.join(format!("{}-l{orient}-{}-a.jpg", safe_id(id), &sha[..12]));
     fs::write(&out, pi::encode(&small, "jpg", 85)?).map_err(|e| e.to_string())?;
     Ok((out, w as f32 / h.max(1) as f32))

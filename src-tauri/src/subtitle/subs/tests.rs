@@ -291,3 +291,31 @@ fn real_files() {
     assert!(f.starts_with("data:image/jpeg;base64,") && f.len() > 2000);
     let _ = std::fs::remove_dir_all(&w);
 }
+
+/// ซับรหัสเก่าภาษาจีน ญี่ปุ่น เกาหลี อ่านถูกด้วย chardetng (BUGS ข้อ 309) · เดิมทุกไฟล์ที่ไม่ใช่ไทยอ่านเป็น Windows-1252 ได้ตัวต่างดาว
+#[test]
+fn legacy_cjk_subtitles_decode() {
+    let jp = "こんにちは、世界。今日はいい天気ですね。字幕のテストです。";
+    let zh = "你好，世界。今天天气很好。这是字幕测试。我们去看电影吧。";
+    let ko = "안녕하세요 세계. 오늘 날씨가 좋네요. 자막 테스트입니다.";
+    for (text, enc, name) in [(jp, encoding_rs::SHIFT_JIS, "Shift_JIS"), (zh, encoding_rs::GBK, "GBK"), (ko, encoding_rs::EUC_KR, "EUC-KR")] {
+        let bytes = enc.encode(text).0.into_owned();
+        assert_eq!(guess_charset(&bytes), name, "{name}");
+        let (s, cs) = decode_text(&bytes);
+        assert_eq!((s.as_str(), cs.as_str()), (text, name));
+        // หน้าแก้ซับเปิดแล้วบันทึกกลับได้ไบต์เดิม
+        let (s2, e) = crate::subtitle::subdoc::decode(&bytes);
+        assert_eq!(e.charset, name);
+        assert_eq!(crate::subtitle::subdoc::encode(&s2, &e).ok(), Some(bytes.clone()), "{name} บันทึกกลับต้องได้ไบต์เดิม");
+    }
+    // ตัวที่ Shift_JIS เก็บไม่ได้ ส่งตัวนั้นกลับมาให้ผู้ใช้รู้
+    let e = crate::subtitle::subdoc::Enc { charset: "Shift_JIS".into(), bom: false };
+    assert_eq!(crate::subtitle::subdoc::encode("日本ไทย", &e), Err('ไ'));
+    // ซับไทยกับฝรั่งเศสยังได้ผลเดิม
+    assert_eq!(guess_charset(&[0xCA, 0xC7, 0xD1, 0xCA, 0xB4, 0xD5, 0x20, 0xA4, 0xC3, 0xD1, 0xBA]), "CP874");
+    // ซับไทยหลายบรรทัดแบบไฟล์จริง ไบต์ช่วงไทยทับช่วง GBK ต้องยังได้ไทย
+    let th = "1\r\n00:00:01,000 --> 00:00:03,000\r\nก็อตซิลล่าขึ้นฝั่งที่คามาตะแล้วครับ\r\n\r\n2\r\n00:00:03,500 --> 00:00:06,000\r\nนายกรัฐมนตรีสั่งให้อพยพประชาชนทันที\r\n";
+    let tb = encoding_rs::WINDOWS_874.encode(th).0.into_owned();
+    assert_eq!(guess_charset(&tb), "CP874");
+    assert_eq!(decode_text(&tb).0, th);
+}

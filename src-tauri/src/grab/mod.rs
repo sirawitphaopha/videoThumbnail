@@ -19,6 +19,7 @@ pub mod save;
 pub mod space;
 pub mod thumbs;
 pub mod trick;
+pub mod pngopt;
 
 /// ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม · ROADMAP 28.15 28.17)
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -36,10 +37,12 @@ pub struct FrameImg {
     /// คำตอบของหนัง HDR หรือ 10 บิตแต่ละเรื่อง "heic" เปลี่ยนเป็น HEIC เก็บ HDR · "sdr" ไม่เปลี่ยน บันทึกเป็นภาพธรรมดา · กุญแจคือเลขเรื่องบนชั้นวาง หรือที่อยู่ไฟล์ตัวเล็ก (BUGS ข้อ 170.5 ④)
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub hdr_pick: std::collections::BTreeMap<String, String>,
+    /// บีบไฟล์ PNG ด้วย oxipng ภาพไม่เปลี่ยนสักจุด ไฟล์เล็กลง บันทึกช้าลง ตั้งต้นปิด (BUGS ข้อ 309 · ROADMAP 64.6)
+    pub png_optimize: bool,
 }
 
 impl Default for FrameImg {
-    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new(), cache_dir: String::new(), hdr_pick: Default::default() } }
+    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new(), cache_dir: String::new(), hdr_pick: Default::default(), png_optimize: false } }
 }
 
 impl FrameImg {

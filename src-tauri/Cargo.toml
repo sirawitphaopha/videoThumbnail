@@ -1,6 +1,6 @@
 [package]
 name = "medikammer"
-version = "0.12.0"
+version = "0.12.1"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"
 edition = "2024"
 rust-version = "1.90"
@@ -47,6 +47,22 @@ fancy-regex = "0.20"
 kham-core = "0.8"
 nlpo3 = "1.4"
 ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "load-dynamic", "api-22"] }
+# ห้องสมุดที่คนเขียนไว้แทนโค้ดที่แคลร์เขียนเอง (BUGS ข้อ 309 พี่กันสั่ง "7 ข้อแรก ทำเลย" · ROADMAP ข้อ 61 64)
+# เทียบชื่อปกกับชื่อหนัง ระยะพิมพ์ต่างกับคู่ตัวอักษรร่วม แทน levenshtein ที่เขียนเอง (ROADMAP 61.9)
+strsim = "0.11"
+# ส่งไฟล์ลงถังขยะของ Windows ผ่าน IFileOperation ได้ที่อยู่ยาวเกิน 260 ตัว แทน SHFileOperationW รุ่นเก่า (ROADMAP 61.6)
+trash = "5"
+# เดารหัสอักษรของซับเก่าแบบที่ Firefox ใช้ (จีน ญี่ปุ่น เกาหลี รัสเซีย) แล้วแปลงเป็นข้อความ (ROADMAP 64.2)
+chardetng = "0.1"
+encoding_rs = "0.8"
+# นับตัวอักษรแบบที่ตาเห็น สระบนล่างกับวรรณยุกต์ไม่นับแยก ในตัวตัดบรรทัดซับ (ROADMAP 64.3)
+unicode-segmentation = "1"
+# ย่อภาพด้วยชุดคำสั่ง SIMD ของซีพียู ปกกับซับที่วางบนเฟรม (ROADMAP 64.5)
+fast_image_resize = { version = "5", features = ["image"] }
+# บีบไฟล์ PNG ของเฟรมที่บันทึกโดยภาพไม่เปลี่ยน เป็นตัวเลือกในหัวข้อเฟรม (ROADMAP 64.6) · ไม่เอาตัวทำงานหลายเธรดตามกฎจำกัดเธรด
+oxipng = { version = "9", default-features = false }
+# ข้อความผิดพลาดเป็นชนิด เริ่มที่ระบบถังขยะ (ROADMAP 64.9)
+thiserror = "2"
 
 # งานรูปและ hash ช้าลง 10–30 เท่าในโหมดทดสอบ ถ้าไม่เปิดตัวเลือกนี้ (TECH-REVIEW ข้อ 10)
 [profile.dev.package."*"]

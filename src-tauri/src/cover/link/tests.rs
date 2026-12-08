@@ -61,6 +61,8 @@ fn name_similarity() {
     assert!(similarity("เมืองในหมอก", "เมืองในหมอกภาค2") >= UNSURE_MIN);
     assert!(similarity("paperkites", "img") < UNSURE_MIN);
     assert_eq!(similarity("", "x"), 0.0);
+    // คู่ตัวอักษรนับเป็นตัวอักษร ไม่ใช่ไบต์ (BUGS ข้อ 309) strsim::sorensen_dice ให้ชื่อไทยสลับคำราว 0.2 ต่ำกว่าเกณฑ์
+    assert!(strsim::sorensen_dice("เมืองในหมอก", "หมอกเมือง2") < UNSURE_MIN);
 }
 
 fn img(name: &str, w: u32, h: u32) -> ImgIn {
@@ -332,9 +334,12 @@ fn three_store_modes() {
     assert_eq!(cov[0].source, l.tall.to_string_lossy());
     assert_eq!(l.originals(), before);
 
-    // PNG ตามค่าในหน้าตั้งค่า นามสกุลเปลี่ยนตาม
+    // ชนิดที่เลือกในหน้าต่างครอปชนะค่าตั้งและรูปต้นทาง (BUGS ข้อ 203.79) เลือก PNG ได้ PNG นามสกุลเปลี่ยนตาม
+    // เดิมข้อนี้คาดว่าค่าตั้ง PNG ทำให้ได้ PNG เลยพังตั้งแต่ 0.11.5 ที่เปลี่ยนเป็นชนิดตามรูปต้นทาง (พบตอนรัน cargo test ข้อ 309)
     let env = WriteEnv { format: "png", ..l.env() };
-    let cov = apply_row(&env, &a, &l.row(), "beside").unwrap();
+    let mut row = l.row();
+    for p in [row.tall.as_mut(), row.wide.as_mut()].into_iter().flatten() { p.format = Some("png".into()); }
+    let cov = apply_row(&env, &a, &row, "beside").unwrap();
     assert!(cov[0].file.as_ref().unwrap().ends_with("ดาวตก (2024)-poster.png"), "{:?}", cov[0].file);
 }
 

@@ -130,20 +130,10 @@ pub fn movie_title(path: &Path) -> Title {
     parse_name(&stem, false)
 }
 
-fn levenshtein(a: &[char], b: &[char]) -> usize {
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.iter().enumerate() {
-        let mut cur = vec![i + 1];
-        for (j, cb) in b.iter().enumerate() {
-            cur.push((prev[j] + usize::from(ca != cb)).min(prev[j + 1] + 1).min(cur[j] + 1));
-        }
-        prev = cur;
-    }
-    prev[b.len()]
-}
-
 /// ชื่อคล้ายกันแค่ไหน 0 ถึง 1 · เอาค่ามากกว่าของ พิมพ์ต่างกันกี่ตัว กับ มีคู่ตัวอักษรร่วมกันกี่คู่
 /// อย่างหลังจับชื่อที่สลับคำได้ เช่น เมืองในหมอก กับ หมอกเมือง 2
+/// พิมพ์ต่างกันกี่ตัวใช้ strsim::normalized_levenshtein แทนตัวที่เขียนเอง (BUGS ข้อ 309 · ROADMAP 61.9) นับทีละตัวอักษรเท่าเดิม
+/// คู่ตัวอักษรคงตัวเขียนเอง เพราะ strsim::sorensen_dice หารด้วยจำนวนไบต์ อักษรไทยตัวละ 3 ไบต์ คะแนนชื่อไทยหายราวสองในสาม
 pub fn similarity(a: &str, b: &str) -> f64 {
     if a.is_empty() || b.is_empty() {
         return 0.0;
@@ -151,14 +141,21 @@ pub fn similarity(a: &str, b: &str) -> f64 {
     if a == b {
         return 1.0;
     }
-    let (ca, cb): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let lev = 1.0 - levenshtein(&ca, &cb) as f64 / ca.len().max(cb.len()) as f64;
+    let lev = strsim::normalized_levenshtein(a, b);
     // ชื่อหนึ่งเป็นต้นของอีกชื่อ มักเป็นภาคต่อ คนละเรื่อง (เมืองในหมอก กับ เมืองในหมอก ภาค 2) ไม่ให้คู่ตัวอักษรดันคะแนนขึ้นเหนือชื่อที่คล้ายจริง
     if a.starts_with(b) || b.starts_with(a) {
         return lev;
     }
-    let pairs = |v: &[char]| v.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>();
-    let (pa, mut pb) = (pairs(&ca), pairs(&cb));
+    lev.max(dice(a, b))
+}
+
+/// สัดส่วนคู่ตัวอักษรที่มีร่วมกัน นับเป็นตัวอักษร ไม่ใช่ไบต์
+fn dice(a: &str, b: &str) -> f64 {
+    let pairs = |s: &str| {
+        let v: Vec<char> = s.chars().collect();
+        v.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()
+    };
+    let (pa, mut pb) = (pairs(a), pairs(b));
     let total = pa.len() + pb.len();
     let mut same = 0;
     for p in &pa {
@@ -167,8 +164,7 @@ pub fn similarity(a: &str, b: &str) -> f64 {
             same += 1;
         }
     }
-    let dice = if total == 0 { 0.0 } else { 2.0 * same as f64 / total as f64 };
-    lev.max(dice)
+    if total == 0 { 0.0 } else { 2.0 * same as f64 / total as f64 }
 }
 
 // ---------------------------------------------------------------- ปกที่ยืนยันแล้ว เก็บในคลังหนัง

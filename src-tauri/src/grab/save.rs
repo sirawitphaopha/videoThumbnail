@@ -147,7 +147,7 @@ pub fn overlay_sub(base: &[u8], sub: &[u8], g: OvGeo) -> Result<Vec<u8>, String>
     let (w, h) = (bg.width(), bg.height());
     let (sx, sy) = (w as f64 / g.cw.max(1) as f64, h as f64 / g.ch.max(1) as f64);
     let (nw, nh) = (((sub.width() as f64 * sx).round() as u32).max(1), ((sub.height() as f64 * sy).round() as u32).max(1));
-    let sub = if (nw, nh) != (sub.width(), sub.height()) { image::imageops::resize(&sub, nw, nh, image::imageops::FilterType::Triangle) } else { sub };
+    let sub = if (nw, nh) != (sub.width(), sub.height()) { crate::app::imgresize::rgba(&sub, nw, nh, crate::app::imgresize::Q::Smooth) } else { sub };
     let (ox, oy) = ((g.x as f64 * sx).round() as i64, (g.y as f64 * sy).round() as i64);
     for (x, y, s) in sub.enumerate_pixels() {
         let (px, py) = (ox + x as i64, oy + y as i64);
@@ -267,7 +267,8 @@ pub async fn grab_save(app: AppHandle, req: SaveReq, doc: Option<SubDoc>, bg: Op
             }
             // HEIC ใช้ตัวเข้ารหัส libheif (เดิมส่งเข้า encode_image ที่ไม่รู้จัก HEIC ได้ข้อมูล PNG ในไฟล์ชื่อ .heic BUGS ข้อ 170.5)
             let (data, ext) = match fmt.as_str() {
-                "png" => (png, "png"),
+                // บีบ PNG ตามค่าตั้ง บีบไม่สำเร็จใช้ไฟล์เดิม ไม่ทำให้บันทึกล้ม (BUGS ข้อ 309)
+                "png" => (if fi.png_optimize { super::pngopt::optimize(&png) } else { png }, "png"),
                 "heic" => match crate::audio::graphimg::encode_heic(&tools, &png, &enc.graph_img()) { Ok((b, _, _)) => (b, "heic"), Err(e) => { outs.push(fail(e)); continue; } },
                 f => match crate::audio::graphimg::encode_image(&png, &enc.graph_img()) { Ok((b, _, _)) => (b, if f == "jpg" { "jpg" } else if f == "tiff" { "tif" } else { f }), Err(e) => { outs.push(fail(e)); continue; } },
             };

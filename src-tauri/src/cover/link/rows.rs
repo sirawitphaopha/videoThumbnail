@@ -356,7 +356,7 @@ pub async fn link_set_crop(app: AppHandle, id: String, orient: String, geo: Geom
         let (img, _) = pi::render(&dec.img, &geo, true);
         let (w, h) = img.dimensions();
         let nh = 240u32;
-        let small = imageops::resize(&img, ((w as f64 * nh as f64 / h.max(1) as f64).round() as u32).max(1), nh, imageops::FilterType::Triangle);
+        let small = crate::app::imgresize::rgb(&img, ((w as f64 * nh as f64 / h.max(1) as f64).round() as u32).max(1), nh, crate::app::imgresize::Q::Smooth);
         let bytes = pi::encode(&small, "jpg", 85)?;
         fs::create_dir_all(&d.thumbs).map_err(|e| e.to_string())?;
         let out = d.thumbs.join(format!("crop-{}-{}x{}.jpg", &sha_of(&bytes)[..16], w, h));

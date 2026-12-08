@@ -3,7 +3,7 @@
    หรือในโฟลเดอร์ที่เลือก แยกโฟลเดอร์ละเรื่องเหมือนกัน · ค่าเก็บในไฟล์ตั้งค่า (store.rs frame_img) */
 import { useEffect, useState } from "react";
 import InfoTip from "../../components/InfoTip";
-import { Phr, Seg } from "../../components/ui";
+import { Phr, Seg, Switch } from "../../components/ui";
 // แถบคุณภาพขั้นบันไดคู่ช่องพิมพ์ ชนิดที่ไม่เสียคุณภาพจางกดไม่ได้ (BUGS ข้อ 203.74)
 import QualityRange from "../../components/QualityRange";
 import { IcFolder } from "../../components/icons";
@@ -18,6 +18,11 @@ const FMT_TIP: Tip = { w: "ชนิดไฟล์ของภาพเฟร�
   ["WebP", "บีบแบบไม่เสียคุณภาพ", "เล็กกว่า PNG", "โปรแกรมเก่าบางตัวเปิดไม่ได้"],
   ["HEIC", "บีบแบบเสียคุณภาพตามที่ตั้ง", "เล็กกว่า JPG ที่คุณภาพเท่ากัน", "Windows ต้องมีส่วนขยาย HEIF จึงเปิดดูได้"],
   ["TIFF", "ไม่เสียคุณภาพ", "โปรแกรมแต่งภาพรับได้หมด", "ไฟล์ใหญ่ที่สุด"],
+] };
+
+const PNGOPT_TIP: Tip = { w: "ใช้ oxipng ระดับ 2 ซึ่งบีบด้วย libdeflate ลองตัวกรองแถวกับระดับบีบหลายแบบแล้วเก็บแบบที่ไฟล์เล็กที่สุด พิกเซลไม่เปลี่ยนแม้แต่จุดเดียว", o: [
+  ["เปิด", "บีบหลังเข้ารหัส PNG ทุกภาพ ไฟล์ที่บีบแล้วไม่เล็กลงเก็บแบบเดิม", "ไฟล์เล็กลง ภาพเหมือนเดิม", "บันทึกแต่ละภาพนานขึ้น"],
+  ["ปิด", "เก็บ PNG ตามที่ตัวเข้ารหัสให้มา", "บันทึกเร็วที่สุด", "ไฟล์ใหญ่กว่า"],
 ] };
 
 const CACHE_TIP: Tip = { w: "ตอนขยายดูภาพในหน้าเฟรม โปรแกรมถอดภาพเต็มของช่วง 1 วินาทีก่อนและหลังเฟรมที่ดูเก็บไว้ในโฟลเดอร์นี้ แล้วลบเองตอนเปลี่ยนเรื่องและตอนเปิดโปรแกรมใหม่", o: [
@@ -52,6 +57,9 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
           options={[{ value: "png", label: "PNG" }, { value: "jpg", label: "JPG" }, { value: "webp", label: "WebP" }, { value: "heic", label: "HEIC" }, { value: "tiff", label: "TIFF" }]} /><InfoTip title="ชนิดไฟล์ภาพเฟรม" tip={FMT_TIP} /></span></div>
       <div className="setrow" data-frames-row="quality"><div className="lbl">คุณภาพ<span className="small"><Phr>{lossy ? "ใช้กับ JPG และ HEIC ยิ่งสูงภาพยิ่งใกล้ต้นฉบับแต่ไฟล์ใหญ่ขึ้น" : "ใช้กับ JPG และ HEIC เท่านั้น ชนิดที่เลือกอยู่ไม่เสียคุณภาพ"}</Phr></span></div>
         <QualityRange value={fi.quality} onChange={(quality) => up({ quality })} label="คุณภาพภาพเฟรม" why={lossy ? null : `${fi.format.toUpperCase()} ไม่เสียคุณภาพ ไม่ต้องตั้งคุณภาพ ใช้กับ JPG และ HEIC เท่านั้น`} attrs={{ "data-frames-q": "1" }} /></div>
+      {/* บีบไฟล์ PNG ด้วย oxipng ไม่เสียคุณภาพ (BUGS ข้อ 309 · ROADMAP 64.6) */}
+      <div className="setrow" data-frames-row="pngopt"><div className="lbl">บีบไฟล์ PNG<span className="small"><Phr>{fi.format === "png" ? "บีบด้วย oxipng ไฟล์เล็กลงโดยภาพเหมือนเดิมทุกพิกเซล บันทึกช้าลงเล็กน้อย" : "ใช้กับ PNG เท่านั้น ชนิดที่เลือกอยู่ไม่ใช้ค่านี้"}</Phr></span></div>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Switch on={!!fi.pngOptimize} onChange={(pngOptimize) => up({ pngOptimize })} label="บีบไฟล์ PNG" /><InfoTip title="บีบไฟล์ PNG" tip={PNGOPT_TIP} /></span></div>
       <div className="setrow" data-frames-row="dir"><div className="lbl">ที่เก็บ<span className="small"><Phr>{fi.dirMode === "folder" && fi.dir ? `โฟลเดอร์ ${fi.dir} แล้วแยกโฟลเดอร์ย่อยละเรื่อง` : "โฟลเดอร์ย่อยชื่อหนังตามด้วย frames ข้างไฟล์หนัง"}</Phr></span></div>
         <span style={{ display: "inline-flex", gap: 6, marginRight: 32 }}>
           <Seg small label="ที่เก็บภาพเฟรม" value={fi.dirMode === "folder" && fi.dir ? "folder" : "beside"} onChange={(v) => { if (v === "beside") up({ dirMode: "beside" }); else if (fi.dir) up({ dirMode: "folder" }); else void pickDir(); }}

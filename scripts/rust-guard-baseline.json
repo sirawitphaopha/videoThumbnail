@@ -39,7 +39,7 @@
   "app/outfile.rs": {
    "unwrap": 3,
    "expect": 0,
-   "unsafe": 4,
+   "unsafe": 2,
    "allowFile": 1,
    "allowLine": 2
   },

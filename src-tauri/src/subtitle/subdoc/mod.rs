@@ -50,7 +50,7 @@ use tauri::{AppHandle, Manager};
 
 // ---------------------------------------------------------------- รหัสอักษร
 
-/// รหัสอักษรของไฟล์ · charset คือ UTF-8 UTF-16LE UTF-16BE TIS-620 Windows-1252
+/// รหัสอักษรของไฟล์ · charset คือ UTF-8 UTF-16LE UTF-16BE TIS-620 Windows-1252 หรือชื่อแบบ WHATWG ที่ chardetng เดาได้ เช่น Shift_JIS GBK Big5 EUC-KR (BUGS ข้อ 309)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Enc {
@@ -71,7 +71,8 @@ pub fn decode(b: &[u8]) -> (String, Enc) {
     match guess_charset(b) {
         "UTF-8" => (String::from_utf8_lossy(b).into_owned(), enc("UTF-8", false)),
         "CP874" => (b.iter().map(|&x| cp874(x)).collect(), enc("TIS-620", false)),
-        _ => (b.iter().map(|&x| cp1252(x)).collect(), enc("Windows-1252", false)),
+        "CP1252" => (b.iter().map(|&x| cp1252(x)).collect(), enc("Windows-1252", false)),
+        other => (crate::subtitle::subs::decode_named(b, other), enc(other, false)),
     }
 }
 
@@ -84,7 +85,21 @@ pub fn decode_as(b: &[u8], charset: &str) -> (String, Enc) {
             let (r, bom) = match b.strip_prefix(&[0xEF, 0xBB, 0xBF]) { Some(r) => (r, true), None => (b, false) };
             (String::from_utf8_lossy(r).into_owned(), Enc { charset: "UTF-8".into(), bom })
         }
+        // รหัสอื่นที่ encoding_rs รู้จัก เช่น Shift_JIS GBK Big5 EUC-KR (BUGS ข้อ 309)
+        c if c != "UTF-16LE" && c != "UTF-16BE" && encoding_rs::Encoding::for_label(c.as_bytes()).is_some() => (crate::subtitle::subs::decode_named(b, c), Enc { charset: c.into(), bom: false }),
         _ => decode(b),
+    }
+}
+
+/// ข้อความเป็นไบต์ด้วยรหัสเก่าของ encoding_rs · ตัวที่รหัสนี้เก็บไม่ได้ส่งตัวนั้นกลับมา ผู้ใช้จะได้รู้ว่าต้องบันทึกเป็น UTF-8
+fn encode_legacy(e: &'static encoding_rs::Encoding, s: &str) -> Result<Vec<u8>, char> {
+    let mut enc = e.new_encoder();
+    let mut out = vec![0u8; enc.max_buffer_length_from_utf8_without_replacement(s.len()).unwrap_or(s.len() * 4 + 16)];
+    let (res, _read, written) = enc.encode_from_utf8_without_replacement(s, &mut out, true);
+    match res {
+        encoding_rs::EncoderResult::InputEmpty => { out.truncate(written); Ok(out) }
+        encoding_rs::EncoderResult::Unmappable(c) => Err(c),
+        encoding_rs::EncoderResult::OutputFull => Err('\u{FFFD}'),
     }
 }
 
@@ -118,6 +133,11 @@ pub fn encode(s: &str, enc: &Enc) -> Result<Vec<u8>, char> {
         }
         "TIS-620" => for c in s.chars() { out.push(to_cp874(c).ok_or(c)?); },
         "Windows-1252" => for c in s.chars() { out.push(to_cp1252(c).ok_or(c)?); },
+        // รหัสเก่าภาษาอื่นที่เปิดมา บันทึกกลับเป็นรหัสเดิม (BUGS ข้อ 309)
+        c if c != "UTF-8" && encoding_rs::Encoding::for_label(c.as_bytes()).is_some() => {
+            let e = encoding_rs::Encoding::for_label(c.as_bytes()).unwrap_or(encoding_rs::UTF_8);
+            return encode_legacy(e, s);
+        }
         _ => {
             if enc.bom { out.extend_from_slice(&[0xEF, 0xBB, 0xBF]); }
             out.extend_from_slice(s.as_bytes());
