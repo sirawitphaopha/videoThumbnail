@@ -13,6 +13,106 @@ fn av(name: &str) -> Option<PathBuf> {
     }
 }
 
+// FFT กับ cross-correlation แบบเดิมก่อนเปลี่ยนเป็น crate realfft ที่ครอบ rustfft (BUGS ข้อ 313.4) เก็บไว้เทียบผล
+/// FFT แบบ radix-2 ในที่ · ความยาวต้องเป็นกำลังของ 2
+fn old_fft(re: &mut [f32], im: &mut [f32]) {
+    let n = re.len();
+    let mut j = 0usize;
+    for i in 1..n {
+        let mut bit = n >> 1;
+        while j & bit != 0 {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j |= bit;
+        if i < j {
+            re.swap(i, j);
+            im.swap(i, j);
+        }
+    }
+    let mut len = 2;
+    while len <= n {
+        let ang = -2.0 * std::f64::consts::PI / len as f64;
+        let (wr, wi) = (ang.cos(), ang.sin());
+        let half = len / 2;
+        for start in (0..n).step_by(len) {
+            let (mut cr, mut ci) = (1.0f64, 0.0f64);
+            for k in 0..half {
+                let (a, b) = (start + k, start + k + half);
+                let (br, bi) = (re[b] as f64 * cr - im[b] as f64 * ci, re[b] as f64 * ci + im[b] as f64 * cr);
+                let (ar, ai) = (re[a] as f64, im[a] as f64);
+                re[a] = (ar + br) as f32;
+                im[a] = (ai + bi) as f32;
+                re[b] = (ar - br) as f32;
+                im[b] = (ai - bi) as f32;
+                let ncr = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = ncr;
+            }
+        }
+        len <<= 1;
+    }
+}
+
+fn old_xcorr(a: &[f32], b: &[f32]) -> Option<(f64, f64)> {
+    if a.len() < 64 || b.len() < a.len() { return None; }
+    let n = (a.len() + b.len()).next_power_of_two();
+    let (mut ar, mut ai) = (vec![0f32; n], vec![0f32; n]);
+    let (mut br, mut bi) = (vec![0f32; n], vec![0f32; n]);
+    ar[..a.len()].copy_from_slice(a);
+    br[..b.len()].copy_from_slice(b);
+    old_fft(&mut ar, &mut ai);
+    old_fft(&mut br, &mut bi);
+    // conj(A) × B แล้วถอดกลับ · ได้ r[k] = Σ a[i] b[i + k]
+    for i in 0..n {
+        let (xr, xi, yr, yi) = (ar[i], -ai[i], br[i], bi[i]);
+        ar[i] = xr * yr - xi * yi;
+        ai[i] = -(xr * yi + xi * yr);
+    }
+    old_fft(&mut ar, &mut ai);
+    let ea: f64 = a.iter().map(|&v| (v as f64) * (v as f64)).sum();
+    let mut pre = vec![0f64; b.len() + 1];
+    for (i, &v) in b.iter().enumerate() { pre[i + 1] = pre[i] + (v as f64) * (v as f64); }
+    let last = b.len() - a.len();
+    let score = |k: usize| {
+        let eb = pre[k + a.len()] - pre[k];
+        if ea <= 0.0 || eb <= 0.0 { 0.0 } else { (ar[k] as f64 / n as f64) / (ea * eb).sqrt() }
+    };
+    let (mut bk, mut bs) = (0usize, f64::MIN);
+    for k in 0..=last {
+        let s = score(k);
+        if s > bs { bs = s; bk = k; }
+    }
+    // ยอดระหว่างตัวอย่าง จากพาราโบลาสามจุด
+    let mut pos = bk as f64;
+    if bk > 0 && bk < last {
+        let (l, c, r) = (score(bk - 1), bs, score(bk + 1));
+        let d = l - 2.0 * c + r;
+        if d.abs() > 1e-12 { pos += (0.5 * (l - r) / d).clamp(-0.5, 0.5); }
+    }
+    Some((pos, bs.max(0.0)))
+}
+
+fn noise(seed: u32, n: usize) -> Vec<f32> {
+    let mut x = seed;
+    (0..n).map(|_| { x ^= x << 13; x ^= x >> 17; x ^= x << 5; (x as f32 / u32::MAX as f32) - 0.5 }).collect()
+}
+
+/// ตัวหาเสียงช้าเร็วได้ตำแหน่งกับคะแนนเท่าตัวเดิม · เสียงซ่าเลื่อนหลายระยะ ความยาวหลายแบบ
+#[test]
+fn xcorr_same_as_old_code() {
+    for (seed, total, start, len) in [(1u32, 20000usize, 5037usize, 8000usize), (2, 50000, 123, 4096), (3, 33333, 20000, 9000), (4, 9000, 0, 64)] {
+        let b = noise(seed, total);
+        let mut a = b[start..start + len].to_vec();
+        // ใส่เสียงรบกวนเล็กน้อยให้ยอดไม่ตรงพอดีตัวอย่าง
+        for (v, e) in a.iter_mut().zip(noise(seed + 100, len)) { *v += 0.05 * e; }
+        let (pn, sn) = xcorr(&a, &b).unwrap();
+        let (po, so) = old_xcorr(&a, &b).unwrap();
+        assert!((pn - po).abs() < 1e-3 && (sn - so).abs() < 1e-4, "seed {seed} ตัวใหม่ {pn} {sn} ตัวเดิม {po} {so}");
+        assert!((pn - start as f64).abs() < 0.6, "seed {seed} ได้ {pn} ต้องได้ราว {start}");
+    }
+}
+
 /// cross-correlation หาตำแหน่งได้ละเอียดกว่าหนึ่งตัวอย่าง · เสียงซ่าที่เลื่อน 37 ตัวอย่าง
 #[test]
 fn xcorr_finds_shift() {

@@ -54,7 +54,7 @@ export default function LicenseView({ text, open }: { text: string; open: (u: st
   return (
     <div className="licview" ref={root}>
       {blocks.length > 0 && <div className="lictabs" role="tablist" data-lic-tabs>
-        <button type="button" role="tab" aria-selected={tab === "list"} className={"lictab" + (tab === "list" ? " on" : "")} data-lic-tab="list" onClick={() => pick("list")}>รายชื่อห้องสมุด <span className="lictabn">{items}</span></button>
+        <button type="button" role="tab" aria-selected={tab === "list"} className={"lictab" + (tab === "list" ? " on" : "")} data-lic-tab="list" onClick={() => pick("list")}>{text.startsWith("crate") ? "รายชื่อ crate (ห้องสมุด Rust)" : "รายชื่อห้องสมุด"} <span className="lictabn">{items}</span></button>
         <button type="button" role="tab" aria-selected={tab === "text"} className={"lictab" + (tab === "text" ? " on" : "")} data-lic-tab="text" onClick={() => pick("text")}>ข้อความสัญญาและคำแปล <span className="lictabn">{blocks.length}</span></button>
         {tab === "list" && items > 0 && <div className="licfilt" data-lic-filter>
           <span className="small">กรองดาว</span>

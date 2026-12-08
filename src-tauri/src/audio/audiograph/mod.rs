@@ -410,20 +410,18 @@ pub async fn graph_psd(app: AppHandle, path: String, track: usize, t0: f64, t1: 
     }).await.map_err(|e| e.to_string())?
 }
 
+/// ถอดรหัส base64 ด้วย crate base64 (ห้องสมุด Rust) แทนตัวที่เขียนเอง (BUGS ข้อ 313.1)
+/// ยอมเหมือนตัวเดิม เว้นวรรคหรือขึ้นบรรทัดในข้อความ ไม่มี = ปิดท้าย บิตเศษท้ายไม่เป็นศูนย์
 pub(crate) fn unb64(s: &str) -> Result<Vec<u8>, String> {
-    let val = |c: u8| -> Option<u32> {
-        match c { b'A'..=b'Z' => Some((c - b'A') as u32), b'a'..=b'z' => Some((c - b'a' + 26) as u32), b'0'..=b'9' => Some((c - b'0' + 52) as u32), b'+' => Some(62), b'/' => Some(63), _ => None }
-    };
-    let clean: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=').collect();
-    let mut out = Vec::with_capacity(clean.len() * 3 / 4);
-    for ch in clean.chunks(4) {
-        let mut v = 0u32;
-        for (i, &c) in ch.iter().enumerate() { v |= val(c).ok_or("ข้อมูลรูปเพี้ยน")? << (18 - 6 * i); }
-        out.push((v >> 16) as u8);
-        if ch.len() > 2 { out.push((v >> 8) as u8); }
-        if ch.len() > 3 { out.push(v as u8); }
-    }
-    Ok(out)
+    use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
+    use base64::engine::DecodePaddingMode;
+    use base64::{alphabet, Engine};
+    const LOOSE: GeneralPurpose = GeneralPurpose::new(
+        &alphabet::STANDARD,
+        GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent).with_decode_allow_trailing_bits(true),
+    );
+    let clean: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
+    LOOSE.decode(clean).map_err(|_| "ข้อมูลรูปเพี้ยน".to_string())
 }
 
 /// บันทึกรูปกราฟ (PNG แบบ base64) หรือตาราง (ข้อความ) · ชื่อซ้ำไม่เขียนทับ ต่อท้าย (2) (3) · คืนที่อยู่ที่บันทึกจริง
@@ -448,7 +446,8 @@ mod decode;
 pub(crate) use decode::*;
 
 mod dsp;
-pub use dsp::*;
+// fft ตัวเดียวที่เคยเป็น pub ย้ายไป crate realfft แล้ว (BUGS ข้อ 313.4)
+pub(crate) use dsp::*;
 mod range;
 pub use range::*;
 /// เสียงสำหรับเล่นในหน้ากราฟ เลือกตัวถอดได้ (BUGS ข้อ 163.4 164.3) · คำสั่ง graph_pcm ลงทะเบียนเป็น audio::audiograph::play::graph_pcm

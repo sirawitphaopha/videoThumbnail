@@ -21,6 +21,83 @@ fn media(name: &str) -> Option<PathBuf> {
     }
 }
 
+// FFT แบบ radix-2 ที่แคลร์เขียนเองก่อนเปลี่ยนเป็น crate realfft ที่ครอบ rustfft (BUGS ข้อ 313.4) เก็บไว้เทียบผล
+/// FFT แบบ radix-2 ในที่ · ความยาวต้องเป็นกำลังของ 2
+fn old_fft(re: &mut [f32], im: &mut [f32]) {
+    let n = re.len();
+    let mut j = 0usize;
+    for i in 1..n {
+        let mut bit = n >> 1;
+        while j & bit != 0 {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j |= bit;
+        if i < j {
+            re.swap(i, j);
+            im.swap(i, j);
+        }
+    }
+    let mut len = 2;
+    while len <= n {
+        let ang = -2.0 * std::f64::consts::PI / len as f64;
+        let (wr, wi) = (ang.cos(), ang.sin());
+        let half = len / 2;
+        for start in (0..n).step_by(len) {
+            let (mut cr, mut ci) = (1.0f64, 0.0f64);
+            for k in 0..half {
+                let (a, b) = (start + k, start + k + half);
+                let (br, bi) = (re[b] as f64 * cr - im[b] as f64 * ci, re[b] as f64 * ci + im[b] as f64 * cr);
+                let (ar, ai) = (re[a] as f64, im[a] as f64);
+                re[a] = (ar + br) as f32;
+                im[a] = (ai + bi) as f32;
+                re[b] = (ar - br) as f32;
+                im[b] = (ai - bi) as f32;
+                let ncr = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = ncr;
+            }
+        }
+        len <<= 1;
+    }
+}
+
+fn noise(seed: u32, n: usize) -> Vec<f32> {
+    let mut x = seed;
+    (0..n).map(|_| { x ^= x << 13; x ^= x >> 17; x ^= x << 5; (x as f32 / u32::MAX as f32) - 0.5 }).collect()
+}
+
+/// กำลังเสียงทุกช่องความถี่จากตัวใหม่เท่าตัวเดิม · เสียงซ่า คลื่นไซน์ผสม เงียบ ขนาด FFT ตั้งแต่ 256 ถึง 16384
+#[test]
+fn spectrum_same_as_old_fft() {
+    let mut worst = 0.0f32;
+    for (si, &n) in [256usize, 1024, 2048, 4096, 8192, 16384].iter().enumerate() {
+        let win: Vec<f32> = (0..n).map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / n as f32).cos()).collect();
+        let norm = (n as f32 / 4.0).powi(2);
+        let sine: Vec<f32> = (0..n).map(|i| { let t = i as f32 / 48000.0; 0.5 * (2.0 * std::f32::consts::PI * 1000.0 * t).sin() + 0.01 * (2.0 * std::f32::consts::PI * 15000.0 * t).sin() }).collect();
+        for x in [noise(7 + si as u32, n), sine, vec![0.0; n]] {
+            let mut sp = Spectrum::new(n);
+            let mut new = vec![0.0f32; n / 2];
+            sp.add_power(&x, &mut new);
+            let (mut re, mut im): (Vec<f32>, Vec<f32>) = (x.iter().zip(&win).map(|(a, w)| a * w).collect(), vec![0.0; n]);
+            old_fft(&mut re, &mut im);
+            for k in 0..n / 2 {
+                let old = (re[k] * re[k] + im[k] * im[k]) / norm;
+                // ช่องที่ดังกว่า −80 dB ต่างกันไม่ถึง 0.001 dB · ช่องที่เบากว่านั้นเศษทศนิยมของเลข 32 บิตมีผลเป็นสัดส่วนมากขึ้น
+                // (เจอ −108 dB ต่าง 0.012 dB) ให้กำลังต่างกันไม่ถึงระดับ −100 dB ซึ่งต่ำกว่าพื้นของกราฟ
+                if db(old).max(db(new[k])) > -80.0 {
+                    let d = (db(old) - db(new[k])).abs();
+                    worst = worst.max(d);
+                    assert!(d < 0.001, "n {n} ช่อง {k} ตัวเดิม {} ตัวใหม่ {} dB", db(old), db(new[k]));
+                } else {
+                    assert!((old - new[k]).abs() < 1e-10, "n {n} ช่อง {k} ตัวเดิม {} ตัวใหม่ {} dB", db(old), db(new[k]));
+                }
+            }
+        }
+    }
+    eprintln!("ช่องที่ดังกว่า −80 dB ต่างจากตัวเดิมมากสุด {worst:.6} dB");
+}
+
 #[test]
 fn fft_finds_a_sine_at_full_scale() {
     // คลื่นไซน์เต็มสเกลที่ช่องความถี่ 64 ของ FFT 1024 ต้องได้ราว 0 dB ที่ช่องนั้น ช่องอื่นต่ำกว่ามาก
@@ -40,6 +117,55 @@ fn channel_names_follow_ffmpeg_order() {
     assert_eq!(layout_names("stereo", 2), ["FL", "FR"]);
     assert_eq!(layout_names("", 1), ["FC"]);
     assert_eq!(layout_names("weird", 3), ["CH1", "CH2", "CH3"]);
+}
+
+// ตัวเข้ารหัสและถอดรหัส base64 ที่แคลร์เขียนเองก่อนเปลี่ยนเป็น crate base64 (BUGS ข้อ 313.1) เก็บไว้เทียบผล
+fn old_b64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let v = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        s.push(T[(v >> 18) as usize & 63] as char);
+        s.push(T[(v >> 12) as usize & 63] as char);
+        s.push(if c.len() > 1 { T[(v >> 6) as usize & 63] as char } else { '=' });
+        s.push(if c.len() > 2 { T[v as usize & 63] as char } else { '=' });
+    }
+    s
+}
+
+fn old_unb64(s: &str) -> Result<Vec<u8>, String> {
+    let val = |c: u8| -> Option<u32> {
+        match c { b'A'..=b'Z' => Some((c - b'A') as u32), b'a'..=b'z' => Some((c - b'a' + 26) as u32), b'0'..=b'9' => Some((c - b'0' + 52) as u32), b'+' => Some(62), b'/' => Some(63), _ => None }
+    };
+    let clean: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=').collect();
+    let mut out = Vec::with_capacity(clean.len() * 3 / 4);
+    for ch in clean.chunks(4) {
+        let mut v = 0u32;
+        for (i, &c) in ch.iter().enumerate() { v |= val(c).ok_or("ข้อมูลรูปเพี้ยน")? << (18 - 6 * i); }
+        out.push((v >> 16) as u8);
+        if ch.len() > 2 { out.push((v >> 8) as u8); }
+        if ch.len() > 3 { out.push(v as u8); }
+    }
+    Ok(out)
+}
+
+#[test]
+fn base64_same_as_old_code() {
+    // ข้อมูลสุ่มแบบกำหนดเมล็ด ยาว 0 ถึง 300 ไบต์ ครบทุกเศษหาร 3
+    let mut x: u32 = 0x1234_5678;
+    for n in 0..=300usize {
+        let data: Vec<u8> = (0..n).map(|_| { x ^= x << 13; x ^= x >> 17; x ^= x << 5; (x >> 24) as u8 }).collect();
+        let enc = b64(&data);
+        assert_eq!(enc, old_b64(&data), "เข้ารหัสยาว {n} ไบต์ไม่ตรงตัวเดิม");
+        assert_eq!(unb64(&enc).unwrap(), data, "ถอดรหัสยาว {n} ไบต์ไม่ได้ของเดิม");
+        assert_eq!(unb64(&enc).unwrap(), old_unb64(&enc).unwrap());
+        // ไม่มี = ปิดท้าย กับขึ้นบรรทัดทุก 76 ตัวแบบอีเมล ตัวเดิมรับได้ ตัวใหม่ต้องรับได้
+        let bare = enc.trim_end_matches('=');
+        assert_eq!(unb64(bare).unwrap(), data, "ไม่มี = ยาว {n}");
+        let wrapped: String = enc.as_bytes().chunks(76).map(|c| String::from_utf8_lossy(c).to_string()).collect::<Vec<_>>().join("\r\n");
+        assert_eq!(unb64(&wrapped).unwrap(), data, "ขึ้นบรรทัด ยาว {n}");
+    }
+    assert!(unb64("TW*u").is_err() && old_unb64("TW*u").is_err(), "ตัวอักษรนอกชุดต้องผิดทั้งคู่");
 }
 
 #[test]

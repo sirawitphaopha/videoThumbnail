@@ -5,7 +5,7 @@
 //! ลองฟัง 20 วินาที ทำไฟล์ MKV ชั่วคราวช่วงนั้น ภาพจากหนัง เสียงใหม่ใส่ดีเลย์แล้ว เปิดด้วยโปรแกรมเล่นที่ตั้งไว้ · ไฟล์หนังไม่ถูกแก้
 #![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
-use crate::audio::audiograph::fft;
+use realfft::RealFftPlanner;
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 use serde::Serialize;
 use std::ffi::OsString;
@@ -90,19 +90,24 @@ fn prep(x: &mut [f32]) {
 pub fn xcorr(a: &[f32], b: &[f32]) -> Option<(f64, f64)> {
     if a.len() < 64 || b.len() < a.len() { return None; }
     let n = (a.len() + b.len()).next_power_of_two();
-    let (mut ar, mut ai) = (vec![0f32; n], vec![0f32; n]);
-    let (mut br, mut bi) = (vec![0f32; n], vec![0f32; n]);
-    ar[..a.len()].copy_from_slice(a);
-    br[..b.len()].copy_from_slice(b);
-    fft(&mut ar, &mut ai);
-    fft(&mut br, &mut bi);
-    // conj(A) × B แล้วถอดกลับ · ได้ r[k] = Σ a[i] b[i + k]
-    for i in 0..n {
-        let (xr, xi, yr, yi) = (ar[i], -ai[i], br[i], bi[i]);
-        ar[i] = xr * yr - xi * yi;
-        ai[i] = -(xr * yi + xi * yr);
+    // FFT ด้วย crate realfft ที่ครอบ rustfft (ห้องสมุด Rust) แทนตัวที่เขียนเอง (BUGS ข้อ 313.4)
+    let mut planner = RealFftPlanner::<f32>::new();
+    let (fwd, inv) = (planner.plan_fft_forward(n), planner.plan_fft_inverse(n));
+    let (mut xa, mut xb) = (fwd.make_input_vec(), fwd.make_input_vec());
+    xa[..a.len()].copy_from_slice(a);
+    xb[..b.len()].copy_from_slice(b);
+    let (mut sa, mut sb) = (fwd.make_output_vec(), fwd.make_output_vec());
+    fwd.process(&mut xa, &mut sa).ok()?;
+    fwd.process(&mut xb, &mut sb).ok()?;
+    // conj(A) × B แล้วถอดกลับ · ได้ r[k] = Σ a[i] b[i + k] คูณ n (ถอดกลับแบบไม่หาร เท่ากับตัวเดิม)
+    for (x, y) in sa.iter_mut().zip(&sb) {
+        *x = x.conj() * y;
     }
-    fft(&mut ar, &mut ai);
+    // ช่อง DC กับช่องกลางของสัญญาณจริงต้องไม่มีส่วนจินตภาพ เศษทศนิยมที่เหลือตัดทิ้ง ตัวถอดกลับถึงยอม
+    if let Some(f) = sa.first_mut() { f.im = 0.0; }
+    if let Some(l) = sa.last_mut() { l.im = 0.0; }
+    let mut ar = inv.make_output_vec();
+    inv.process(&mut sa, &mut ar).ok()?;
     let ea: f64 = a.iter().map(|&v| (v as f64) * (v as f64)).sum();
     let mut pre = vec![0f64; b.len() + 1];
     for (i, &v) in b.iter().enumerate() { pre[i + 1] = pre[i] + (v as f64) * (v as f64); }

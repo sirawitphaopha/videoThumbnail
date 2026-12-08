@@ -5,6 +5,7 @@ import type { Settings } from "./api";
 const defaults: Settings = {
   folders: ["D:\\หนัง"],
   rescanOnStart: true,
+  watchFolders: true,
   checkSourceBefore: true,
   checkOutputAfter: true,
   outputFormat: "mkv",

@@ -62,6 +62,9 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
         </div>
         <div className="setrow setmain" style={{ marginTop: 10, borderTop: "1px solid var(--line)" }}><div className="lbl">อ่านโฟลเดอร์ใหม่ทุกครั้งที่เปิดโปรแกรม<span className="small"><Phr>หนังที่โหลดมาเพิ่มจะขึ้นชั้นเอง</Phr></span></div>
           <Switch on={settings.rescanOnStart} onChange={(v) => set({ rescanOnStart: v })} label="อ่านโฟลเดอร์ใหม่ทุกครั้งที่เปิดโปรแกรม" /></div>
+        {/* เฝ้าโฟลเดอร์หนัง (BUGS ข้อ 312.1 · ROADMAP 61.2) */}
+        <div className="setrow" data-files-row="watch"><div className="lbl">เฝ้าโฟลเดอร์หนัง<span className="small"><Phr>มีหนังใหม่ ย้าย หรือลบ ชั้นวางอัปเดตเอง ไฟล์ที่กำลังคัดลอกรอให้เสร็จก่อน เฝ้าด้วย crate notify (ห้องสมุด Rust)</Phr></span></div>
+          <Switch on={settings.watchFolders} onChange={(v) => set({ watchFolders: v })} label="เฝ้าโฟลเดอร์หนัง" /></div>
       </div>
 
       {/* ---------- ใส่โปสเตอร์ ---------- */}

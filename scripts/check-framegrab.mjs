@@ -288,7 +288,7 @@ const noHScroll = (p) => p.evaluate(() => { const m = document.querySelector(".m
   const swTxt = () => p.$eval("[data-frames-row=pngopt] .small", (e) => e.textContent).catch(() => "");
   check("309 แถวบีบไฟล์ PNG อยู่ใต้คุณภาพ สวิตช์ตั้งต้นปิด", (await sw()) === "false" && (await p.evaluate(() => { const r = [...document.querySelectorAll("[data-setcard=frames] .setrow")].map((x) => x.dataset.framesRow); return r.indexOf("pngopt") === r.indexOf("quality") + 1; })), String(await sw()));
   check("309 คำอธิบายตอนเลือก PNG บอกว่าภาพเหมือนเดิมทุกพิกเซล", /ทุกพิกเซล/.test(await swTxt()), await swTxt());
-  check("309.1 คำอธิบายบอกว่าบีบด้วย oxipng ให้เครดิต", /บีบด้วย oxipng/.test(await swTxt()), await swTxt());
+  check("309.1 311.1 คำอธิบายบอกว่าบีบด้วย crate oxipng (ห้องสมุด Rust) ให้เครดิต", (await swTxt()).replace(/[​⁠]/g, "").replace(/\s+/g, " ").includes("บีบด้วย crate oxipng (ห้องสมุด Rust)"), await swTxt());
   await p.click("[data-frames-row=pngopt] [role=switch]"); await sleep(400);
   check("309 กดสวิตช์แล้วเปิด ค่าตั้งจำไว้", (await sw()) === "true", String(await sw()));
   const swBox = await p.$eval("[data-frames-row=pngopt]", (r) => { const a = r.getBoundingClientRect(), b = r.querySelector("[role=switch]").getBoundingClientRect(); return b.right <= a.right + 0.5 && b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5; });

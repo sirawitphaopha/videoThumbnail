@@ -11,34 +11,20 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// ถอดตัวหนีของ XML
-pub fn xml_unescape(s: &str) -> String {
-    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
-}
+/// ถอดตัวหนีของ XML · ใช้ตัวอ่านกลาง crate quick-xml (BUGS ข้อ 313.2)
+pub fn xml_unescape(s: &str) -> String { crate::app::xml::unescape(s) }
 
-pub fn xml_escape(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") }
+pub fn xml_escape(s: &str) -> String { crate::app::xml::escape(s) }
 
-/// ข้อความในทุกแท็กชื่อนี้ (<name>…</name>) ตามลำดับ · ตัวอ่าน XML อย่างง่ายสำหรับรายการคำ
+/// ข้อความในทุกแท็กชื่อนี้ (<name>…</name>) ตามลำดับ · อ่านด้วย crate quick-xml (BUGS ข้อ 313.2) เดิมหาข้อความ <แท็ก> เอง
 pub fn xml_tags(doc: &str, tag: &str) -> Vec<String> {
-    let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
-    let mut out = vec![];
-    let mut rest = doc;
-    while let Some(a) = rest.find(&open) {
-        let after = &rest[a + open.len()..];
-        let Some(b) = after.find(&close) else { break };
-        out.push(xml_unescape(after[..b].trim()));
-        rest = &after[b + close.len()..];
-    }
-    out
+    crate::app::xml::elements(doc).into_iter().filter(|e| e.name == tag).map(|e| e.text).collect()
 }
 
-/// ส่วนของเอกสารระหว่างแท็กเปิดปิด (ไม่มีคืนว่าง) กับเอกสารที่เอาส่วนนั้นออก
-fn xml_section<'a>(doc: &'a str, tag: &str) -> (&'a str, String) {
-    let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
-    match (doc.find(&open), doc.find(&close)) {
-        (Some(a), Some(b)) if b > a => (&doc[a + open.len()..b], format!("{}{}", &doc[..a], &doc[b + close.len()..])),
-        _ => ("", doc.to_string()),
-    }
+/// ข้อความของแท็ก tag แยกเป็นที่อยู่ในหมวด section กับที่อยู่นอกหมวด (บัญชีดำ คำที่ถอดออก) · เดิมตัดหมวดออกจากข้อความทั้งก้อน
+fn xml_tags_split(doc: &str, tag: &str, section: &str) -> (Vec<String>, Vec<String>) {
+    let (inside, outside): (Vec<_>, Vec<_>) = crate::app::xml::elements(doc).into_iter().filter(|e| e.name == tag).partition(|e| e.inside(section));
+    (inside.into_iter().map(|e| e.text).collect(), outside.into_iter().map(|e| e.text).collect())
 }
 
 fn read(p: &Path) -> Option<String> { std::fs::read_to_string(p).ok().map(|s| s.trim_start_matches('\u{feff}').to_string()) }
@@ -70,9 +56,9 @@ impl NameList {
         let files = [n.user_file.clone(), dict_dir.join(format!("{two}_names.xml")), dict_dir.join(format!("{five}_names.xml")), dict_dir.join("names.xml")];
         for f in files.iter() {
             let Some(doc) = read(f) else { continue };
-            let (black, rest) = xml_section(&doc, "blacklist");
-            n.black.extend(xml_tags(black, "name"));
-            for name in xml_tags(&rest, "name") {
+            let (black, rest) = xml_tags_split(&doc, "name", "blacklist");
+            n.black.extend(black);
+            for name in rest {
                 if name.is_empty() { continue; }
                 if name.contains(' ') { n.multi.insert(name); } else { n.names.insert(name); }
             }
@@ -152,11 +138,11 @@ impl WordLists {
         for p in &paths {
             let Some(doc) = read(p) else { continue };
             let is_user = p.to_string_lossy().to_lowercase().ends_with("_user.xml");
-            let (removed, rest) = xml_section(&doc, "removed");
-            for word in xml_tags(&rest, "word") {
+            let (removed, rest) = xml_tags_split(&doc, "word", "removed");
+            for word in rest {
                 if word.contains(' ') { w.user_phrases.insert(word); } else { if is_user { user_file_words.insert(word.clone()); } w.user_words.insert(word); }
             }
-            let r: HashSet<String> = xml_tags(removed, "word").into_iter().collect();
+            let r: HashSet<String> = removed.into_iter().collect();
             if is_user { user_removed.extend(r) } else { shipped_removed.extend(r) }
         }
         for u in &user_file_words { shipped_removed.remove(u); }

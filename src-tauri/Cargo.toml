@@ -63,6 +63,10 @@ fast_image_resize = { version = "5", features = ["image"] }
 oxipng = { version = "9", default-features = false }
 # ข้อความผิดพลาดเป็นชนิด เริ่มที่ระบบถังขยะ (ROADMAP 64.9)
 thiserror = "2"
+notify = { version = "9", default-features = false }
+base64 = "0.22"
+quick-xml = "0.42"
+realfft = "3"
 
 # งานรูปและ hash ช้าลง 10–30 เท่าในโหมดทดสอบ ถ้าไม่เปิดตัวเลือกนี้ (TECH-REVIEW ข้อ 10)
 [profile.dev.package."*"]

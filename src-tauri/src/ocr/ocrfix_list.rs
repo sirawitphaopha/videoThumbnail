@@ -15,63 +15,15 @@ use std::path::{Path, PathBuf};
 
 // ---------------------------------------------------------------- XML
 
-/// ถอดตัวหนีของค่าใน XML รวมเลขอักขระ (&#10; &#xD;)
-fn unescape(s: &str) -> String {
-    let mut out = String::new();
-    let mut rest = s;
-    while let Some(a) = rest.find('&') {
-        out.push_str(&rest[..a]);
-        let after = &rest[a..];
-        let Some(semi) = after.find(';') else { out.push_str(after); return out };
-        let ent = &after[1..semi];
-        let rep = match ent {
-            "amp" => Some('&'), "lt" => Some('<'), "gt" => Some('>'), "quot" => Some('"'), "apos" => Some('\''),
-            _ if ent.starts_with("#x") || ent.starts_with("#X") => u32::from_str_radix(&ent[2..], 16).ok().and_then(char::from_u32),
-            _ if ent.starts_with('#') => ent[1..].parse::<u32>().ok().and_then(char::from_u32),
-            _ => None,
-        };
-        match rep { Some(c) => { out.push(c); rest = &after[semi + 1..]; } None => { out.push('&'); rest = &after[1..]; } }
-    }
-    out.push_str(rest);
-    out
-}
-
-/// ค่าของคุณสมบัติในแท็ก (find="…" หรือ find='…')
+/// ค่าของคุณสมบัติในข้อความแท็กเปิด (find="…" หรือ find='…') · ใช้ตอนแก้ไฟล์ของผู้ใช้ทีละแท็ก
+/// อ่านด้วย crate quick-xml (BUGS ข้อ 313.2) เดิมหาชื่อคุณสมบัติกับเครื่องหมายคำพูดเอง
 fn attr(tag: &str, name: &str) -> Option<String> {
-    let mut i = 0;
-    while let Some(p) = tag[i..].find(name) {
-        let at = i + p;
-        let before_ok = at == 0 || tag.as_bytes()[at - 1].is_ascii_whitespace();
-        let rest = tag[at + name.len()..].trim_start();
-        if before_ok && rest.starts_with('=') {
-            let v = rest[1..].trim_start();
-            let q = v.chars().next()?;
-            if q == '"' || q == '\'' { let end = v[1..].find(q)?; return Some(unescape(&v[1..1 + end])); }
-        }
-        i = at + name.len();
-    }
-    None
+    crate::app::xml::elements(&format!("<{tag}/>")).first()?.attr(name)
 }
 
-/// แท็กลูกทุกตัวในหมวดชื่อนี้ (ทุกหมวดชื่อซ้ำ) เป็นข้อความของแท็กเปิด
-fn section_items(doc: &str, section: &str) -> Vec<String> {
-    let (open, close) = (format!("<{section}>"), format!("</{section}>"));
-    let mut out = vec![];
-    let mut rest = doc;
-    while let Some(a) = rest.find(&open) {
-        let after = &rest[a + open.len()..];
-        let Some(b) = after.find(&close) else { break };
-        let body = &after[..b];
-        let mut r = body;
-        while let Some(lt) = r.find('<') {
-            let Some(gt) = r[lt..].find('>') else { break };
-            let tag = &r[lt + 1..lt + gt];
-            if !tag.starts_with('/') && !tag.starts_with('!') { out.push(tag.trim_end_matches('/').to_string()); }
-            r = &r[lt + gt + 1..];
-        }
-        rest = &after[b + close.len()..];
-    }
-    out
+/// แท็กลูกทุกตัวของหมวดชื่อนี้ (ทุกหมวดชื่อซ้ำ) ตามลำดับในไฟล์ · อ่านด้วย crate quick-xml (BUGS ข้อ 313.2)
+fn section_items(doc: &str, section: &str) -> Vec<crate::app::xml::Elem> {
+    crate::app::xml::elements(doc).into_iter().filter(|e| e.parent() == Some(section)).collect()
 }
 
 fn has_section(doc: &str, section: &str) -> bool { doc.contains(&format!("<{section}>")) || doc.contains(&format!("<{section} ")) }
@@ -102,7 +54,7 @@ fn load_pairs(doc: &str, section: &str, unique_key: bool) -> Vec<(String, String
     let mut v: Vec<(String, String)> = vec![];
     if !has_section(doc, section) { return v; }
     for t in section_items(doc, section) {
-        let (Some(f), Some(to)) = (attr(&t, "from"), attr(&t, "to")) else { continue };
+        let (Some(f), Some(to)) = (t.attr("from"), t.attr("to")) else { continue };
         if f == to { continue; }
         let dup = if unique_key { v.iter().any(|p| p.0 == f) } else { v.iter().any(|p| p.0 == f && p.1 == to) };
         if !dup { v.push((f, to)); }
@@ -142,7 +94,7 @@ fn load_regex_list(doc: &str, section: &str) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = vec![];
     if !has_section(doc, section) { return v; }
     for t in section_items(doc, section) {
-        let (Some(f), Some(r)) = (attr(&t, "find"), attr(&t, "replaceWith")) else { continue };
+        let (Some(f), Some(r)) = (t.attr("find"), t.attr("replaceWith")) else { continue };
         if f.is_empty() || !valid_regex(&f) { continue; }
         if !v.iter().any(|p| p.0 == f) { v.push((f, r)); }
     }
@@ -186,10 +138,10 @@ impl SpellRegex {
     fn load(doc: &str, section: &str) -> Vec<SpellRegex> {
         let mut v = vec![];
         for t in section_items(doc, section) {
-            let (Some(f), Some(s), Some(r)) = (attr(&t, "find"), attr(&t, "spellCheck"), attr(&t, "replaceWith")) else { continue };
+            let (Some(f), Some(s), Some(r)) = (t.attr("find"), t.attr("spellCheck"), t.attr("replaceWith")) else { continue };
             if f.is_empty() || s.is_empty() || r.is_empty() { continue; }
             let Ok(re) = Regex::new(&f) else { continue };
-            v.push(SpellRegex { find: f, re, spell: s, replace_with: r, all_from: attr(&t, "replaceAllFrom").unwrap_or_default(), all_to: attr(&t, "replaceAllTo").unwrap_or_default() });
+            v.push(SpellRegex { find: f, re, spell: s, replace_with: r, all_from: t.attr("replaceAllFrom").unwrap_or_default(), all_to: t.attr("replaceAllTo").unwrap_or_default() });
         }
         v
     }
@@ -254,7 +206,7 @@ impl ReplaceList {
         l.regex = rx.into_iter().filter_map(|(f, r)| Regex::new(&format!("(?m){f}")).ok().map(|re| (f, net_replacement(&r), re))).collect();
         let mut sr = SpellRegex::load(&doc, "RegularExpressionsIfSpelledCorrectly");
         for s in SpellRegex::load(&user, "RegularExpressionsIfSpelledCorrectly") { if !sr.iter().any(|x| x.find == s.find) { sr.push(s); } }
-        let removed: Vec<String> = section_items(&user, "RemovedRegularExpressionsIfSpelledCorrectly").iter().filter_map(|t| attr(t, "find")).collect();
+        let removed: Vec<String> = section_items(&user, "RemovedRegularExpressionsIfSpelledCorrectly").iter().filter_map(|t| t.attr("find")).collect();
         sr.retain(|s| !removed.contains(&s.find));
         l.spell_regex = sr;
         l

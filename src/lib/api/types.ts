@@ -11,6 +11,8 @@ export type Settings = {
   hotkeys?: Record<string, string[]>;
   folders: string[];
   rescanOnStart: boolean;
+  /** เฝ้าโฟลเดอร์หนัง ชั้นวางอัปเดตเองเมื่อมีหนังใหม่ ย้าย หรือลบ (BUGS ข้อ 312.1) */
+  watchFolders: boolean;
   checkSourceBefore: boolean;
   checkOutputAfter: boolean;
   outputFormat: "mkv" | "mp4";

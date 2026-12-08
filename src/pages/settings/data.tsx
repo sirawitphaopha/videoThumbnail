@@ -34,7 +34,7 @@ const THANK_ICON2: Record<string, string> = { "MKVToolNix": "mkvtoolnix-2.png" }
 export const thankImg2 = (name: string) => { const f = THANK_ICON2[name]; return f ? THANK_FILES["../../assets/thanks/" + f] : undefined; };
 export const thankImg = (name: string) => { const f = THANK_ICON[name]; return f ? THANK_FILES["../../assets/thanks/" + f] : undefined; };
 
-export const THANKS: { title: string; note: string; files?: string[]; rows: { name: string; ver?: string; what: string; tag: string; url: string; icon: React.ReactNode; file?: string }[] }[] = [
+export const THANKS: { title: string; note: string; files?: string[]; rows: { name: string; ver?: string; sub?: string; what: string; tag: string; url: string; icon: React.ReactNode; file?: string }[] }[] = [
   { title: "ไอเดียและหน้าตา", note: "ดูเป็นแบบแล้วเขียนเอง ไม่ได้ใช้โค้ดของโปรแกรมเหล่านี้", rows: [
     { icon: <IcGraph />, name: "Spek", ver: "0.8.5", what: "หน้าความถี่ในกราฟเสียงกับการบันทึกรูป", tag: "ไอเดีย", url: "github.com/alexkay/spek" },
     { icon: <IcGraph />, name: "Bitrate Viewer", ver: "2.3", what: "หน้าบิตเรตวิดีโอ หน้าตา สี วิธีคิด 4 แบบ ซูม เส้นค่าเฉลี่ย", tag: "ไอเดีย", url: "videohelp.com/software/Bitrate-Viewer" },
@@ -76,7 +76,7 @@ export const THANKS: { title: string; note: string; files?: string[]; rows: { na
     // แผน OCR ขั้น 0 กับขั้น 3 · โมเดลชุด *_onnx บน Hugging Face ของ PaddlePaddle รุ่นตาม vendor/README.md · สัญญา tools\licenses\PaddleOCR-models-Apache-2.0.txt
     { icon: <IbWand />, name: "PaddleOCR", what: "โมเดล PP-OCRv6 กับ PP-OCRv5 อ่านซับรูป\nเป็นตัวหนังสือในหน้า OCR หลายภาษา\nโดยทำงานในเครื่อง ไม่ส่งภาพออกเน็ต", tag: "Apache-2.0", url: "github.com/PaddlePaddle/PaddleOCR" },
     // onnxruntime.dll 1.32.0 (vendor/README.md) · สัญญา tools\licenses\onnxruntime-MIT.txt
-    { icon: <IbWand />, name: "ONNX Runtime", ver: "1.32.0", what: "ตัวรันโมเดล PaddleOCR ในเครื่อง\nโดยห้องสมุด ort ของ Rust เรียกใช้", tag: "MIT", url: "onnxruntime.ai" },
+    { icon: <IbWand />, name: "ONNX Runtime", ver: "1.32.0", what: "ตัวรันโมเดล PaddleOCR ในเครื่อง\nโดย crate ort (ห้องสมุด Rust) เรียกใช้", tag: "MIT", url: "onnxruntime.ai" },
     // Tesseract553.zip ชุดที่ Subtitle Edit ใช้ กับชุดภาษา tessdata_best · สัญญา tools\licenses\Tesseract-Apache-2.0.txt กับ tessdata_best-Apache-2.0.txt
     { icon: <IbWand />, name: "Tesseract", ver: "5.5.3", what: "ตัวอ่าน OCR อีกตัวในหน้า OCR\nพร้อมชุดภาษาแบบ best ของ tessdata\nโดยใช้ชุดเดียวกับ Subtitle Edit", tag: "Apache-2.0", url: "github.com/tesseract-ocr/tesseract" },
     // พจนานุกรม en_US en_GB th_TH จาก LibreOffice/dictionaries (ลิงก์เดียวกับ Subtitle Edit) · สัญญาตาม tools\licenses\Hunspell-README_*.txt
@@ -95,7 +95,7 @@ export const THANKS: { title: string; note: string; files?: string[]; rows: { na
     // ตัวตัดคำไทยของตัวแก้คำ OCR (BUGS ข้อ 236.11) · ลิงก์ต้องอยู่ใน THANK_LINKS ของ latest.rs
     { icon: <b>ข</b>, name: "kham", ver: "0.8.2", what: "ตัดคำไทยให้หน้า OCR ชี้คำไทยที่อ่านผิด\nพร้อมรายการคำไทย 62,102 คำที่ฝังมาในตัว", tag: "MIT, Apache-2.0", url: "github.com/preedep/kham" },
     { icon: <b>ค</b>, name: "nlpo3", ver: "1.4.0", what: "ตัวตัดคำไทยของทีม PyThaiNLP\nเลือกแทน kham ได้ในตัวเลือกการอ่าน", tag: "Apache-2.0", url: "github.com/PyThaiNLP/nlpo3" },
-    { icon: <IcSettings />, name: "ห้องสมุด Rust อื่น ๆ", what: "อ่านเขียนข้อมูล แปลงรูป คิดค่า hash และ OCR\nรายชื่อทุกตัวอยู่ในไฟล์รวมสัญญา", tag: "MIT, Apache-2.0, MPL-2.0", url: "crates.io", file: "THIRD-PARTY-Rust.txt" },
+    { icon: <IcSettings />, name: "crate อื่น ๆ", sub: "(ห้องสมุด Rust)", what: "อ่านเขียนข้อมูล แปลงรูป คิดค่า hash และ OCR\nรายชื่อทุกตัวอยู่ในไฟล์รวมสัญญา", tag: "MIT, Apache-2.0, MPL-2.0", url: "crates.io", file: "THIRD-PARTY-Rust.txt" },
     { icon: <b>ก</b>, name: "ฟอนต์ Sarabun", what: "ตัวหนังสือทั้งโปรแกรม ออกแบบโดย Cadson Demak ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Sarabun" },
     { icon: <b style={{ fontFamily: "'Fraunces Variable'", fontVariationSettings: "'SOFT' 100, 'WONK' 1" }}>M</b>, name: "ฟอนต์ Fraunces", what: "ฟอนต์ชื่อโปรแกรมตั้งต้น ออกแบบโดย Undercase Type ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Fraunces" },
     { icon: <b style={{ fontFamily: "Gloock", fontWeight: 400 }}>M</b>, name: "ฟอนต์ Gloock", what: "ฟอนต์ชื่อที่เลือกได้ ออกแบบโดย Duarte Pires ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Gloock" },

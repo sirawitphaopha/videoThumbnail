@@ -126,6 +126,8 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     if mode != "cover" && !same_name && target.exists() {
         return Err(fail("exists", "มีไฟล์ชื่อนี้อยู่แล้ว ไม่เขียนทับ", vec![target.to_string_lossy().to_string(), untouched]));
     }
+    // ตัวเฝ้าโฟลเดอร์ข้ามไฟล์ต้นทางกับปลายทางของงานนี้จนงานจบ (BUGS ข้อ 312.1)
+    let _own = crate::app::library::watch::own(&[&src, &target]);
     let partial = PathBuf::from(format!("{}.partial", target.to_string_lossy()));
     // ไฟล์ใหม่ต่อท้าย .partial (8 ตัว) · เปลี่ยนรูปแนบแก้ในไฟล์เดิม ไม่มีไฟล์ใหม่ ไม่ต้องบวก (เดิมบวกทุกโหมด ไฟล์ที่ที่อยู่ยาว 252–259 ใส่ปกไม่ได้)
     if target.to_string_lossy().encode_utf16().count() + if mode == "cover" { 0 } else { 8 } > MAX_PATH_LEN {

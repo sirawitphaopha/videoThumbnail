@@ -435,5 +435,8 @@ mod park_tests;
 mod scan;
 pub use scan::*;
 
+/// เฝ้าโฟลเดอร์หนัง (BUGS ข้อ 312.1)
+pub mod watch;
+
 #[cfg(test)]
 mod tests;

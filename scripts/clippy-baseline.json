@@ -1,6 +1,6 @@
 {
   "note": "คำเตือน clippy ไม่ซ้ำต่อกฎ ห้ามเพิ่ม · node scripts/check-clippy.mjs --update",
-  "total": 301,
+  "total": 300,
   "warn": {
     "clippy::chunks_exact_to_as_chunks": 28,
     "clippy::cloned_ref_to_slice_refs": 1,
@@ -22,7 +22,7 @@
     "clippy::missing_transmute_annotations": 32,
     "clippy::needless_borrow": 1,
     "clippy::needless_borrows_for_generic_args": 1,
-    "clippy::needless_range_loop": 9,
+    "clippy::needless_range_loop": 8,
     "clippy::no_effect_replace": 1,
     "clippy::possible_missing_else": 2,
     "clippy::question_mark": 1,

@@ -20,7 +20,7 @@ const FMT_TIP: Tip = { w: "ชนิดไฟล์ของภาพเฟร�
   ["TIFF", "ไม่เสียคุณภาพ", "โปรแกรมแต่งภาพรับได้หมด", "ไฟล์ใหญ่ที่สุด"],
 ] };
 
-const PNGOPT_TIP: Tip = { w: "ใช้ oxipng ระดับ 2 ซึ่งบีบด้วย libdeflate ลองตัวกรองแถวกับระดับบีบหลายแบบแล้วเก็บแบบที่ไฟล์เล็กที่สุด พิกเซลไม่เปลี่ยนแม้แต่จุดเดียว", o: [
+const PNGOPT_TIP: Tip = { w: "ใช้ crate oxipng (ห้องสมุด Rust) ระดับ 2 ซึ่งบีบด้วย libdeflate ลองตัวกรองแถวกับระดับบีบหลายแบบแล้วเก็บแบบที่ไฟล์เล็กที่สุด พิกเซลไม่เปลี่ยนแม้แต่จุดเดียว", o: [
   ["เปิด", "บีบหลังเข้ารหัส PNG ทุกภาพ ไฟล์ที่บีบแล้วไม่เล็กลงเก็บแบบเดิม", "ไฟล์เล็กลง ภาพเหมือนเดิม", "บันทึกแต่ละภาพนานขึ้น"],
   ["ปิด", "เก็บ PNG ตามที่ตัวเข้ารหัสให้มา", "บันทึกเร็วที่สุด", "ไฟล์ใหญ่กว่า"],
 ] };
@@ -58,7 +58,7 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
       <div className="setrow" data-frames-row="quality"><div className="lbl">คุณภาพ<span className="small"><Phr>{lossy ? "ใช้กับ JPG และ HEIC ยิ่งสูงภาพยิ่งใกล้ต้นฉบับแต่ไฟล์ใหญ่ขึ้น" : "ใช้กับ JPG และ HEIC เท่านั้น ชนิดที่เลือกอยู่ไม่เสียคุณภาพ"}</Phr></span></div>
         <QualityRange value={fi.quality} onChange={(quality) => up({ quality })} label="คุณภาพภาพเฟรม" why={lossy ? null : `${fi.format.toUpperCase()} ไม่เสียคุณภาพ ไม่ต้องตั้งคุณภาพ ใช้กับ JPG และ HEIC เท่านั้น`} attrs={{ "data-frames-q": "1" }} /></div>
       {/* บีบไฟล์ PNG ด้วย oxipng ไม่เสียคุณภาพ (BUGS ข้อ 309 · ROADMAP 64.6) */}
-      <div className="setrow" data-frames-row="pngopt"><div className="lbl">บีบไฟล์ PNG<span className="small"><Phr>{fi.format === "png" ? "บีบด้วย oxipng ไฟล์เล็กลงโดยภาพเหมือนเดิมทุกพิกเซล บันทึกช้าลงเล็กน้อย" : "ใช้กับ PNG เท่านั้น ชนิดที่เลือกอยู่ไม่ใช้ค่านี้"}</Phr></span></div>
+      <div className="setrow" data-frames-row="pngopt"><div className="lbl">บีบไฟล์ PNG<span className="small"><Phr>{fi.format === "png" ? "บีบด้วย crate oxipng (ห้องสมุด Rust) ไฟล์เล็กลงโดยภาพเหมือนเดิมทุกพิกเซล บันทึกช้าลงเล็กน้อย" : "ใช้กับ PNG เท่านั้น ชนิดที่เลือกอยู่ไม่ใช้ค่านี้"}</Phr></span></div>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Switch on={!!fi.pngOptimize} onChange={(pngOptimize) => up({ pngOptimize })} label="บีบไฟล์ PNG" /><InfoTip title="บีบไฟล์ PNG" tip={PNGOPT_TIP} /></span></div>
       <div className="setrow" data-frames-row="dir"><div className="lbl">ที่เก็บ<span className="small"><Phr>{fi.dirMode === "folder" && fi.dir ? `โฟลเดอร์ ${fi.dir} แล้วแยกโฟลเดอร์ย่อยละเรื่อง` : "โฟลเดอร์ย่อยชื่อหนังตามด้วย frames ข้างไฟล์หนัง"}</Phr></span></div>
         <span style={{ display: "inline-flex", gap: 6, marginRight: 32 }}>

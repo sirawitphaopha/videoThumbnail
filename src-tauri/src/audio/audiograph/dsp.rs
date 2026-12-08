@@ -2,70 +2,42 @@
 //! แยกจาก audiograph/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 
 // ---------- FFT ----------
-
-/// FFT แบบ radix-2 ในที่ · ความยาวต้องเป็นกำลังของ 2
-pub fn fft(re: &mut [f32], im: &mut [f32]) {
-    let n = re.len();
-    let mut j = 0usize;
-    for i in 1..n {
-        let mut bit = n >> 1;
-        while j & bit != 0 {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j |= bit;
-        if i < j {
-            re.swap(i, j);
-            im.swap(i, j);
-        }
-    }
-    let mut len = 2;
-    while len <= n {
-        let ang = -2.0 * std::f64::consts::PI / len as f64;
-        let (wr, wi) = (ang.cos(), ang.sin());
-        let half = len / 2;
-        for start in (0..n).step_by(len) {
-            let (mut cr, mut ci) = (1.0f64, 0.0f64);
-            for k in 0..half {
-                let (a, b) = (start + k, start + k + half);
-                let (br, bi) = (re[b] as f64 * cr - im[b] as f64 * ci, re[b] as f64 * ci + im[b] as f64 * cr);
-                let (ar, ai) = (re[a] as f64, im[a] as f64);
-                re[a] = (ar + br) as f32;
-                im[a] = (ai + bi) as f32;
-                re[b] = (ar - br) as f32;
-                im[b] = (ai - bi) as f32;
-                let ncr = cr * wr - ci * wi;
-                ci = cr * wi + ci * wr;
-                cr = ncr;
-            }
-        }
-        len <<= 1;
-    }
-}
+// ใช้ crate realfft ที่ครอบ rustfft (ห้องสมุด Rust) แทน FFT แบบ radix-2 ที่แคลร์เขียนเอง (BUGS ข้อ 313.4 · ROADMAP 62.5.1)
+// rustfft เลือกวิธีคิดตามขนาดและใช้ชุดคำสั่ง SIMD ของซีพียู (AVX SSE) · realfft คิดเฉพาะสัญญาณจริง งานลดลงราวครึ่ง
+// ผลเท่าตัวเดิมถึงทศนิยมที่หูและตามองไม่เห็น (เทส spectrum_same_as_old_fft ใน tests.rs เก็บตัวเดิมไว้เทียบ)
+use realfft::num_complex::Complex;
+use realfft::{RealFftPlanner, RealToComplex};
+use std::sync::Arc;
 
 /// ตัวคิดกำลังเสียงแต่ละความถี่ ใช้หน้าต่าง Hann · ผลเป็นกำลังที่หารให้คลื่นไซน์เต็มสเกลได้ 1 (0 dB)
 pub(crate) struct Spectrum {
     n: usize,
     win: Vec<f32>,
-    re: Vec<f32>,
-    im: Vec<f32>,
+    fft: Arc<dyn RealToComplex<f32>>,
+    inp: Vec<f32>,
+    spec: Vec<Complex<f32>>,
+    scratch: Vec<Complex<f32>>,
     norm: f32,
 }
 
 impl Spectrum {
     pub(crate) fn new(n: usize) -> Self {
         let win = (0..n).map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / n as f32).cos()).collect();
-        Spectrum { n, win, re: vec![0.0; n], im: vec![0.0; n], norm: (n as f32 / 4.0).powi(2) }
+        let fft = RealFftPlanner::<f32>::new().plan_fft_forward(n);
+        let (inp, spec, scratch) = (fft.make_input_vec(), fft.make_output_vec(), fft.make_scratch_vec());
+        Spectrum { n, win, fft, inp, spec, scratch, norm: (n as f32 / 4.0).powi(2) }
     }
     /// ใส่ตัวอย่างเสียง n ตัว (−1 ถึง 1) บวกกำลังของแต่ละช่องความถี่ลง out (ยาว n/2)
     pub(crate) fn add_power(&mut self, samples: &[f32], out: &mut [f32]) {
-        for i in 0..self.n {
-            self.re[i] = samples[i] * self.win[i];
-            self.im[i] = 0.0;
+        for ((x, s), w) in self.inp.iter_mut().zip(samples).zip(&self.win) {
+            *x = s * w;
         }
-        fft(&mut self.re, &mut self.im);
-        for (k, o) in out.iter_mut().enumerate().take(self.n / 2) {
-            *o += (self.re[k] * self.re[k] + self.im[k] * self.im[k]) / self.norm;
+        // ความยาวทุกช่องสร้างจากตัวคิดเอง ผิดพลาดไม่ได้ ถ้าเกิดขึ้นข้ามรอบนี้ไป กราฟขาดหนึ่งรอบดีกว่าโปรแกรมล้ม
+        if self.fft.process_with_scratch(&mut self.inp, &mut self.spec, &mut self.scratch).is_err() {
+            return;
+        }
+        for (o, c) in out.iter_mut().zip(&self.spec).take(self.n / 2) {
+            *o += c.norm_sqr() / self.norm;
         }
     }
 }
@@ -79,17 +51,11 @@ fn q8(d: f32) -> u8 {
     (((d + 120.0) / 120.0) * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
+/// เข้ารหัส base64 ด้วย crate base64 (ห้องสมุด Rust) แทนตัวที่เขียนเอง (BUGS ข้อ 313.1)
+/// ใช้ส่งภาพทุกภาพจากฝั่ง Rust ไปหน้าจอแบบ data URL · ผลเหมือนตัวเดิมทุกไบต์ (เทส base64_same_as_old_code)
 pub(crate) fn b64(data: &[u8]) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut s = String::with_capacity(data.len().div_ceil(3) * 4);
-    for c in data.chunks(3) {
-        let v = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
-        s.push(T[(v >> 18) as usize & 63] as char);
-        s.push(T[(v >> 12) as usize & 63] as char);
-        s.push(if c.len() > 1 { T[(v >> 6) as usize & 63] as char } else { '=' });
-        s.push(if c.len() > 2 { T[v as usize & 63] as char } else { '=' });
-    }
-    s
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.encode(data)
 }
 
 // ---------- ตัวคิดระหว่างอ่าน ----------

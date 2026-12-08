@@ -57,6 +57,8 @@ pub fn run() {
             if n > 0 { app::actlog::note("ไฟล์ตั้งค่าเสียทั้งสองชุด", &format!("เอารายชื่อโฟลเดอร์หนังคืนจากคลังหนัง {n} โฟลเดอร์")); }
             app.manage(settings);
             app.manage(Arc::new(library));
+            // เฝ้าโฟลเดอร์หนัง หลังที่เก็บการตั้งค่ากับคลังพร้อม (BUGS ข้อ 312.1)
+            app::library::watch::start(app.handle());
             let pending = cover::link::link_path(app.handle())?;
             app.manage(Arc::new(cover::link::LinkStore::load(pending)));
             // โฟลเดอร์รูปที่หน้าจอเปิดผ่าน asset protocol (thumbs previews frames grab ใน tauri.conf.json)

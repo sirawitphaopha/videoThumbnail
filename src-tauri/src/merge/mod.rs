@@ -189,6 +189,8 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
     if !same_name && target.exists() {
         return Err(fail("exists", "มีไฟล์ชื่อนี้อยู่แล้ว ไม่เขียนทับ", vec![target.to_string_lossy().to_string(), untouched]));
     }
+    // ตัวเฝ้าโฟลเดอร์ข้ามไฟล์ต้นทางกับปลายทางของงานนี้จนงานจบ (BUGS ข้อ 312.1)
+    let _own = crate::app::library::watch::own(&[&src, &target]);
     let partial = PathBuf::from(format!("{}.partial", target.to_string_lossy()));
     if target.to_string_lossy().encode_utf16().count() + 8 > MAX_PATH_LEN {
         return Err(fail("other", "ที่อยู่ไฟล์ยาวเกินไป", vec!["เปลี่ยนชื่อไฟล์ให้สั้นลงก่อน".into(), untouched]));

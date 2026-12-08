@@ -28,36 +28,30 @@ pub struct ImgPreview {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BdnEvent { pub start: i64, pub end: i64, pub forced: bool, pub graphics: Vec<(String, u32, u32, u32, u32)> }
 
-fn attr(tag: &str, k: &str) -> Option<String> {
-    let i = tag.find(&format!("{k}=\""))? + k.len() + 2;
-    Some(tag[i..].split('"').next()?.to_string())
-}
-
 /// อ่าน BDN XML ที่ BDSup2Sub++ เขียน · ขนาดจอจาก VideoFormat · เวลา HH:MM:SS:FF คิดด้วย FrameRate
+/// อ่านด้วย crate quick-xml (BUGS ข้อ 313.2) เดิมหาข้อความ <Event กับชื่อคุณสมบัติเอง อ่านเครื่องหมายคำพูดเดี่ยวและชื่อไฟล์ที่มี &amp; ไม่ได้
 pub fn parse_bdn(xml: &str) -> ((u32, u32), Vec<BdnEvent>) {
-    let fmt = xml.find("<Format").map(|i| &xml[i..xml[i..].find('>').map_or(xml.len(), |j| i + j)]).unwrap_or("");
-    let canvas = match attr(fmt, "VideoFormat").unwrap_or_default().to_ascii_lowercase().as_str() {
+    let els = crate::app::xml::elements(xml);
+    let fmt = els.iter().find(|e| e.name == "Format");
+    let get = |k: &str| fmt.and_then(|f| f.attr(k));
+    let canvas = match get("VideoFormat").unwrap_or_default().to_ascii_lowercase().as_str() {
         "1080p" | "1080i" => (1920, 1080), "720p" => (1280, 720), "576i" | "576p" => (720, 576), "480i" | "480p" => (720, 480), "1440x1080" => (1440, 1080), _ => (0, 0),
     };
-    let fps: f64 = attr(fmt, "FrameRate").and_then(|v| v.parse().ok()).filter(|v: &f64| *v > 1.0).unwrap_or(25.0);
+    let fps: f64 = get("FrameRate").and_then(|v| v.parse().ok()).filter(|v: &f64| *v > 1.0).unwrap_or(25.0);
     let tc = |s: &str| -> i64 {
         let p: Vec<f64> = s.split(':').filter_map(|x| x.parse().ok()).collect();
         if p.len() != 4 { return 0; }
         // เฟรมเรตแบบ 23.976 ใช้นาฬิกา 24 เฟรมต่อวินาทีตามที่ BDN นับ แล้วคูณ 1.001 กลับเป็นเวลาจริง
         let nominal = fps.round().max(1.0);
-        let frames = ((p[0] * 3600.0 + p[1] * 60.0 + p[2]) * nominal + p[3]) as f64;
+        let frames = (p[0] * 3600.0 + p[1] * 60.0 + p[2]) * nominal + p[3];
         (frames * 1000.0 / fps).round() as i64
     };
     let mut out = vec![];
-    for chunk in xml.split("<Event ").skip(1) {
-        let head = &chunk[..chunk.find('>').unwrap_or(0)];
-        let mut ev = BdnEvent { start: tc(&attr(head, "InTC").unwrap_or_default()), end: tc(&attr(head, "OutTC").unwrap_or_default()), forced: attr(head, "Forced").is_some_and(|v| v.eq_ignore_ascii_case("true")), graphics: vec![] };
-        let body = &chunk[..chunk.find("</Event>").unwrap_or(chunk.len())];
-        for g in body.split("<Graphic").skip(1) {
-            let gh = &g[..g.find('>').unwrap_or(0)];
-            let file = g[g.find('>').map_or(0, |i| i + 1)..].split('<').next().unwrap_or("").trim().to_string();
-            let n = |k: &str| attr(gh, k).and_then(|v| v.parse().ok()).unwrap_or(0u32);
-            if !file.is_empty() { ev.graphics.push((file, n("X"), n("Y"), n("Width"), n("Height"))); }
+    for (i, e) in els.iter().enumerate().filter(|(_, e)| e.name == "Event") {
+        let mut ev = BdnEvent { start: tc(&e.attr("InTC").unwrap_or_default()), end: tc(&e.attr("OutTC").unwrap_or_default()), forced: e.attr("Forced").is_some_and(|v| v.eq_ignore_ascii_case("true")), graphics: vec![] };
+        for g in els.iter().filter(|g| g.name == "Graphic" && g.up == Some(i)) {
+            let n = |k: &str| g.attr(k).and_then(|v| v.parse().ok()).unwrap_or(0u32);
+            if !g.text.is_empty() { ev.graphics.push((g.text.clone(), n("X"), n("Y"), n("Width"), n("Height"))); }
         }
         out.push(ev);
     }

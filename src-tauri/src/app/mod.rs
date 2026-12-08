@@ -10,6 +10,8 @@ pub mod actlog_view;
 pub mod tools;
 pub mod outfile;
 pub mod trash;
+/// ตัวอ่าน XML กลาง ใช้ crate quick-xml (BUGS ข้อ 313.2)
+pub mod xml;
 pub mod drives;
 pub mod winutil;
 pub mod latest;

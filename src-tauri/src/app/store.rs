@@ -27,6 +27,8 @@ pub struct Settings {
     // การ์ดโฟลเดอร์หนัง
     pub folders: Vec<String>,
     pub rescan_on_start: bool,
+    /// เฝ้าโฟลเดอร์หนัง มีหนังใหม่ ย้าย หรือลบ อ่านโฟลเดอร์เอง (BUGS ข้อ 312.1 · ค่าตั้งต้นเปิด แคลร์ตั้ง)
+    pub watch_folders: bool,
     // การ์ดใส่โปสเตอร์
     pub check_source_before: bool,
     pub check_output_after: bool,
@@ -100,6 +102,7 @@ impl Default for Settings {
         Self {
             folders: vec![],
             rescan_on_start: true,
+            watch_folders: true,
             check_source_before: true,
             check_output_after: true,
             output_format: "mkv".into(),
@@ -387,7 +390,7 @@ pub fn get_settings(store: State<'_, SettingsStore>) -> SettingsReply {
 /// แก้การตั้งค่าเฉพาะช่องที่ส่งมา ช่องอื่นคงเดิม (ไม่ล้างช่องที่ไม่ได้ส่ง · data-integrity ข้อ ①)
 /// บันทึกลงไฟล์ทันที บันทึกไม่สำเร็จ = ค่าในหน่วยความจำไม่เปลี่ยน แล้วส่งข้อผิดพลาดกลับไปบอกหน้าจอ
 #[tauri::command]
-pub fn set_settings(store: State<'_, SettingsStore>, patch: Value) -> Result<Settings, String> {
+pub fn set_settings(app: tauri::AppHandle, store: State<'_, SettingsStore>, patch: Value) -> Result<Settings, String> {
     let Value::Object(patch) = patch else { return Err("ค่าที่ส่งมาไม่ใช่ชุดการตั้งค่า".into()) };
     let mut cur = store.current.lock_or_recover();
     let mut merged = serde_json::to_value(&*cur).map_err(|e| e.to_string())?;
@@ -399,7 +402,11 @@ pub fn set_settings(store: State<'_, SettingsStore>, patch: Value) -> Result<Set
     let next: Settings = serde_json::from_value(merged).map_err(|e| format!("ค่าที่ส่งมาผิดชนิด: {e}"))?;
     let next = next.sanitize();
     store.save(&next)?;
+    // รายชื่อโฟลเดอร์หรือสวิตช์เฝ้าโฟลเดอร์เปลี่ยน ตั้งตัวเฝ้าใหม่ (BUGS ข้อ 312.1)
+    let rewatch = cur.folders != next.folders || cur.watch_folders != next.watch_folders;
     *cur = next.clone();
+    drop(cur);
+    if rewatch { crate::app::library::watch::refresh(&app); }
     Ok(next)
 }
 
