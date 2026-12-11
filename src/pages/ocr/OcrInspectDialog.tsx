@@ -47,8 +47,11 @@ export function InspectDialog({ open, index, onClose }: { open: boolean; index: 
   };
   useEffect(() => {
     if (!open) return;
+    // ผลของบรรทัดเก่าที่มาช้าไม่เขียนทับบรรทัดที่เลือกใหม่ (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 20)
+    let live = true;
     setV(null); setErr(null); setMsg(null); setDel(false); setNLines(getOcrJob().cfg.lines);
-    ocrApi.inspect(index, getOcrJob().cfg).then((view) => { setV(view); pickFirst(view, -1); }, (e) => setErr(String(e)));
+    ocrApi.inspect(index, getOcrJob().cfg).then((view) => { if (live) { setV(view); pickFirst(view, -1); } }, (e) => { if (live) setErr(String(e)); });
+    return () => { live = false; };
   }, [open, index]);
   const cur = v && li >= 0 ? v.letters[li] : null;
   const m = cur?.m ?? null;

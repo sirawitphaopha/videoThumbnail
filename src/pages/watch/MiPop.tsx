@@ -9,12 +9,15 @@ import { createPortal } from "react-dom";
 import { CardIcon, Phr, Skel } from "../../components/ui";
 import { infoApi, type MiSection } from "../../lib/api";
 import { useEscClose } from "../../lib/popup";
+import { usePageActive } from "../../lib/pageActive";
 
 export default function MiPop({ path, frame, onClose }: { path: string; frame: HTMLElement | null; onClose: () => void }) {
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  // แผงวาดที่ body จึงไม่ถูกซ่อนตามหน้าดูหนัง ไปหน้าอื่นแล้วซ่อนแผงและหยุดวัดทุกเฟรม (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 13 เดิมวัด 60 ครั้งต่อวินาทีค้างตลอด)
+  const active = usePageActive();
   // ตามกรอบภาพหนังทุกครั้งที่ขนาดหรือตำแหน่งเปลี่ยน (เมนูซ้ายย่อขยาย หน้าต่างเปลี่ยนขนาด เต็มจอ)
   useLayoutEffect(() => {
-    if (!frame) return;
+    if (!frame || !active) return;
     // กว้าง 40% ของกรอบ อย่างน้อย 420 จุด ชิดขวา (BUGS ข้อ 177.17 "ย่อเเถบมีเดียอินโฟลงอีก" เดิมครึ่งกรอบ)
     const fit = () => {
       const r = frame.getBoundingClientRect(), w = Math.min(r.width, Math.max(420, Math.round(r.width * 0.4))), l = r.right - w;
@@ -25,7 +28,7 @@ export default function MiPop({ path, frame, onClose }: { path: string; frame: H
     window.addEventListener("resize", fit);
     let raf = 0; const loop = () => { fit(); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop);
     return () => { ro.disconnect(); window.removeEventListener("resize", fit); cancelAnimationFrame(raf); };
-  }, [frame]);
+  }, [frame, active]);
   const [info, setInfo] = useState<MiSection[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEscClose(true, onClose);
@@ -39,7 +42,7 @@ export default function MiPop({ path, frame, onClose }: { path: string; frame: H
     return () => { live = false; };
   }, [path]);
   return (
-    box && createPortal(<aside className="mipane" style={{ ...box, "--mik": `${keyCh}ch` } as React.CSSProperties} data-overmpv data-winfopop aria-label="MediaInfo"
+    box && active && createPortal(<aside className="mipane" style={{ ...box, "--mik": `${keyCh}ch` } as React.CSSProperties} data-overmpv data-winfopop aria-label="MediaInfo"
       // แผงอยู่ใน React ใต้กรอบภาพหนัง คลิกบนแผงไม่ส่งต่อไปสั่งหยุดหรือเล่น คลิกขวาไม่เปิดเมนูของภาพ
       onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
       <div className="mipane-head">

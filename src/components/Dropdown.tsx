@@ -80,10 +80,18 @@ export default function Dropdown<T extends string>(p: {
   const text = p.display ? p.display(cur) : cur?.label ?? "";
   const shown = [...new Set([...(p.display ? p.options.map((o) => p.display!(o)) : p.options.map((o) => o.label)), ...(p.sizes ?? [])])];
 
+  // ล้างคำค้นเฉพาะตอนเพิ่งกาง ไม่ผูกกับรายการตัวเลือก หน้าที่ส่งรายการเป็นอาร์เรย์ใหม่ทุกครั้งที่วาด เดิมล้างคำที่กำลังพิมพ์ค้น (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 14)
   useEffect(() => {
     if (open) { setQy(""); setHi(Math.max(0, p.options.findIndex((o) => o.value === p.value))); }
-  }, [open, p.options, p.value]);
-  useEffect(() => { if (open && words.length) setHi(list.length ? 0 : -1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [qy]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  // คำค้นเปลี่ยน ไฮไลต์ตัวแรกที่เจอ · ลบคำค้นจนว่างกลับไปตัวที่เลือกอยู่ (เดิมค้างค่าเดิม ถ้าเป็น NaN ลูกศรใช้ไม่ได้อีก)
+  useEffect(() => {
+    if (!open) return;
+    if (words.length) setHi(list.length ? 0 : -1);
+    else setHi(Math.max(0, p.options.findIndex((o) => o.value === p.value)));
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [qy]);
 
   useEffect(() => {
     if (!open || hi < 0) return;
@@ -102,6 +110,8 @@ export default function Dropdown<T extends string>(p: {
       e.preventDefault(); setOpen(true); return;
     }
     if (!open) return;
+    // ค้นไม่เจอ ไม่มีตัวให้เลื่อน เดิม (h + 1) % 0 ได้ NaN ไฮไลต์ค้าง ลูกศรใช้ไม่ได้อีก (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 14)
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !n) { e.preventDefault(); return; }
     if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => (h + 1) % n); }
     if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => (h <= 0 ? n - 1 : h - 1)); }
     if (e.key === "Enter" || (e.key === " " && !p.search)) { e.preventDefault(); if (hi >= 0 && list[hi]) pick(list[hi].value); }

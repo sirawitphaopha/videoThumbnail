@@ -394,3 +394,17 @@ fn autosave_keeps_ten_and_reopens_to_the_original() {
     assert_eq!(list_autosaves(&auto).iter().filter(|a| a.name == "เดิม.th.srt").count(), 10);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// เลือก UTF-16 เองกับไฟล์ที่ไม่มี BOM ถอดตามที่เลือก (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 4)
+#[test]
+fn decode_as_utf16_without_bom() {
+    let le: Vec<u8> = "ซับ ab".encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+    let be: Vec<u8> = "ซับ ab".encode_utf16().flat_map(|u| u.to_be_bytes()).collect();
+    let (s, e) = decode_as(&le, "UTF-16LE");
+    assert_eq!((s.as_str(), e.charset.as_str(), e.bom), ("ซับ ab", "UTF-16LE", false));
+    let (s, e) = decode_as(&be, "UTF-16BE");
+    assert_eq!((s.as_str(), e.charset.as_str(), e.bom), ("ซับ ab", "UTF-16BE", false));
+    let mut bom = vec![0xFF, 0xFE]; bom.extend_from_slice(&le);
+    let (s, e) = decode_as(&bom, "UTF-16LE");
+    assert_eq!((s.as_str(), e.bom), ("ซับ ab", true), "มี BOM ฝั่งเดียวกัน ตัด BOM ออก จำว่ามี");
+}

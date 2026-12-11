@@ -171,7 +171,10 @@ function HashCard({ m }: { m: Movie }) {
   }, []);
   useEffect(() => {
     if (!h || !paste.trim()) { setCmp(null); return; }
-    infoApi.compare(paste, h).then(setCmp).catch(() => setCmp(null));
+    // ผลเทียบของค่าที่วางก่อนหน้าที่มาช้าไม่เขียนทับค่าล่าสุด (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 20)
+    let live = true;
+    infoApi.compare(paste, h).then((c) => { if (live) setCmp(c); }).catch(() => { if (live) setCmp(null); });
+    return () => { live = false; };
   }, [paste, h]);
   const running = prog !== null && h === null;
   const elsewhere = useElsewhere(infoApi.hashRunning, running);

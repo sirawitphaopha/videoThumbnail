@@ -95,6 +95,9 @@ pub(crate) fn judge(st: &mut Pending, now: Instant, probe: Probe, own: bool, kno
                 return Verdict::Wait;
             }
             if busy {
+                // เริ่มนับช่วงเงียบใหม่ ไฟล์ที่โปรแกรมอื่นถืออยู่เช็กซ้ำทุก QUIET ไม่ใช่ทุกวินาที
+                // เดิมไม่เลื่อน ตัวทำงานเช็กไฟล์กับคลังทุกวินาทีนานถึง 6 ชั่วโมง (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 6)
+                st.last_event = now;
                 let since = *st.busy_since.get_or_insert(now);
                 return if now.duration_since(since) > GIVE_UP { Verdict::Drop } else { Verdict::Wait };
             }
@@ -159,16 +162,43 @@ type Ev = notify::Result<notify::Event>;
 struct Ctrl {
     watcher: Option<notify::RecommendedWatcher>,
     tx: Sender<Ev>,
+    /// โฟลเดอร์ทั้งหมดที่ตั้งให้เฝ้า กับโฟลเดอร์ที่ยังเฝ้าไม่ได้ (ไดรฟ์ถอดอยู่) พร้อมเหตุผล
+    total: usize,
+    failed: Vec<(String, String)>,
+    /// รายชื่อโฟลเดอร์ที่เฝ้าไม่ได้ตอนจดบันทึกครั้งล่าสุด · ผลเหมือนเดิมไม่จดซ้ำ
+    noted: Option<Vec<String>>,
 }
 
 static CTRL: Mutex<Option<Ctrl>> = Mutex::new(None);
-/// มีโฟลเดอร์ที่เฝ้าไม่ได้ ตัวทำงานลองใหม่ทุก RETRY
+/// มีโฟลเดอร์ที่เฝ้าไม่ได้ ตัวทำงานลองเฉพาะโฟลเดอร์นั้นใหม่ทุก RETRY
 static FAILED: AtomicBool = AtomicBool::new(false);
+/// Windows แจ้งว่าตัวเฝ้ามีปัญหา (โฟลเดอร์ที่เฝ้าอยู่หายไป) ตั้งตัวเฝ้าใหม่ทั้งชุดรอบหน้า
+static REBUILD: AtomicBool = AtomicBool::new(false);
+
+/// ข้อความบันทึกของผลตั้งตัวเฝ้า
+pub(crate) fn watch_note(total: usize, failed: &[(String, String)]) -> String {
+    let bad: Vec<String> = failed.iter().map(|(f, e)| format!("{f} ({e})")).collect();
+    format!("เฝ้า {} จาก {} โฟลเดอร์{}", total - failed.len().min(total), total, if bad.is_empty() { String::new() } else { format!(" · เฝ้าไม่ได้ {}", bad.join(", ")) })
+}
+
+/// ควรจดบันทึกไหม · จดเมื่อรายชื่อโฟลเดอร์ที่เฝ้าไม่ได้เปลี่ยนจากครั้งที่จดล่าสุด
+/// เดิมจดทุกรอบที่ลองใหม่ ถอดไดรฟ์ไว้วันเดียวได้บันทึกราว 1,440 บรรทัด (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 5)
+pub(crate) fn should_note(noted: &Option<Vec<String>>, failed: &[(String, String)]) -> bool {
+    let now: Vec<String> = failed.iter().map(|(f, _)| f.clone()).collect();
+    noted.as_ref() != Some(&now)
+}
+
+fn note_if_changed(c: &mut Ctrl) {
+    if should_note(&c.noted, &c.failed) {
+        note("เฝ้าโฟลเดอร์หนัง", &watch_note(c.total, &c.failed));
+        c.noted = Some(c.failed.iter().map(|(f, _)| f.clone()).collect());
+    }
+}
 
 /// เริ่มตัวทำงานเบื้องหลังหนึ่งตัว แล้วตั้งตัวเฝ้าตามการตั้งค่า (lib.rs เรียกตอนเปิดโปรแกรม)
 pub fn start(app: &AppHandle) {
     let (tx, rx) = channel();
-    *CTRL.lock_or_recover() = Some(Ctrl { watcher: None, tx });
+    *CTRL.lock_or_recover() = Some(Ctrl { watcher: None, tx, total: 0, failed: vec![], noted: None });
     let a = app.clone();
     if let Err(e) = std::thread::Builder::new().name("watch-folders".into()).spawn(move || worker(a, rx)) {
         note("เฝ้าโฟลเดอร์หนังไม่ได้", &e.to_string());
@@ -187,8 +217,12 @@ pub fn refresh(app: &AppHandle) {
     let mut g = CTRL.lock_or_recover();
     let Some(c) = g.as_mut() else { return };
     c.watcher = None;
+    c.failed.clear();
+    c.total = 0;
     FAILED.store(false, Ordering::SeqCst);
+    REBUILD.store(false, Ordering::SeqCst);
     if !on || folders.is_empty() {
+        c.noted = None;
         return;
     }
     let mut w = match notify::recommended_watcher(c.tx.clone()) {
@@ -198,17 +232,36 @@ pub fn refresh(app: &AppHandle) {
             return;
         }
     };
-    let mut bad = vec![];
     for f in &folders {
         if let Err(e) = w.watch(Path::new(f), RecursiveMode::Recursive) {
-            bad.push(format!("{f} ({e})"));
+            c.failed.push((f.clone(), e.to_string()));
         }
     }
-    if !bad.is_empty() {
-        FAILED.store(true, Ordering::SeqCst);
-    }
-    note("เฝ้าโฟลเดอร์หนัง", &format!("เฝ้า {} จาก {} โฟลเดอร์{}", folders.len() - bad.len(), folders.len(), if bad.is_empty() { String::new() } else { format!(" · เฝ้าไม่ได้ {}", bad.join(", ")) }));
+    c.total = folders.len();
+    FAILED.store(!c.failed.is_empty(), Ordering::SeqCst);
+    note_if_changed(c);
     c.watcher = Some(w);
+}
+
+/// ลองเฝ้าเฉพาะโฟลเดอร์ที่ยังเฝ้าไม่ได้ เพิ่มเข้าตัวเฝ้าเดิม โฟลเดอร์ที่เฝ้าอยู่แล้วไม่ถูกถอดออก
+/// เดิมทิ้งตัวเฝ้าทุกโฟลเดอร์แล้วตั้งใหม่ทุก 60 วินาที ช่วงนั้นโฟลเดอร์ปกติไม่มีใครเฝ้า (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 5)
+fn retry_failed(app: &AppHandle) {
+    let mut g = CTRL.lock_or_recover();
+    let Some(c) = g.as_mut() else { return };
+    let Some(w) = c.watcher.as_mut() else {
+        drop(g);
+        refresh(app);
+        return;
+    };
+    let mut still = vec![];
+    for (f, _) in std::mem::take(&mut c.failed) {
+        if let Err(e) = w.watch(Path::new(&f), RecursiveMode::Recursive) {
+            still.push((f, e.to_string()));
+        }
+    }
+    c.failed = still;
+    FAILED.store(!c.failed.is_empty(), Ordering::SeqCst);
+    note_if_changed(c);
 }
 
 fn probe_of(p: &Path) -> Probe {
@@ -273,14 +326,14 @@ fn worker(app: AppHandle, rx: Receiver<Ev>) {
                     }
                 }
             }
-            // ข้อผิดพลาดจาก Windows (ไดรฟ์ถอด โฟลเดอร์ที่เฝ้าถูกลบ) ลองตั้งตัวเฝ้าใหม่รอบหน้า
-            Ok(Err(_)) => FAILED.store(true, Ordering::SeqCst),
+            // ข้อผิดพลาดจาก Windows (ไดรฟ์ถอด โฟลเดอร์ที่เฝ้าถูกลบ) ไม่รู้ว่าโฟลเดอร์ไหน ตั้งตัวเฝ้าใหม่ทั้งชุดรอบหน้าครั้งเดียว
+            Ok(Err(_)) => REBUILD.store(true, Ordering::SeqCst),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        if FAILED.load(Ordering::SeqCst) && last_retry.elapsed() >= RETRY {
+        if (REBUILD.load(Ordering::SeqCst) || FAILED.load(Ordering::SeqCst)) && last_retry.elapsed() >= RETRY {
             last_retry = Instant::now();
-            refresh(&app);
+            if REBUILD.swap(false, Ordering::SeqCst) { refresh(&app) } else { retry_failed(&app) }
         }
         if pending.is_empty() {
             continue;

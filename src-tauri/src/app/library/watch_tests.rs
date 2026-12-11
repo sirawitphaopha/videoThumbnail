@@ -22,8 +22,42 @@ fn copying_file_waits_until_size_stops_and_nobody_writes() {
     // ขนาดนิ่งแล้ว แต่ยังมีโปรแกรมเปิดเขียนอยู่ รอ
     let t3 = t2 + QUIET;
     assert_eq!(judge(&mut st, t3, file(50, true), false, Known::No), Verdict::Wait);
+    // ไฟล์ที่ยังมีคนถือ เช็กซ้ำหลังเงียบครบหนึ่งช่วง ไม่ใช่ทุกวินาที (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 6 · เดิมเทสนี้สั่งอ่านที่ t3 + 1 วินาที)
+    assert_eq!(judge(&mut st, t3 + Duration::from_secs(1), file(50, false), false, Known::No), Verdict::Wait);
     // ขนาดนิ่ง ไม่มีใครเปิดแล้ว สั่งอ่าน
-    assert_eq!(judge(&mut st, t3 + Duration::from_secs(1), file(50, false), false, Known::No), Verdict::Scan);
+    assert_eq!(judge(&mut st, t3 + QUIET, file(50, false), false, Known::No), Verdict::Scan);
+}
+
+/// ไฟล์ที่โปรแกรมอื่นถือค้าง ทุกครั้งที่เช็กแล้วยังถืออยู่ เลื่อนเวลาเช็กครั้งถัดไปออกไปอีกหนึ่งช่วงเงียบ (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 6)
+#[test]
+fn busy_file_rechecked_every_quiet_not_every_second() {
+    let t0 = Instant::now();
+    let mut st = Pending::new(t0);
+    st.last_size = Some(50);
+    assert_eq!(judge(&mut st, t0 + QUIET, file(50, true), false, Known::No), Verdict::Wait);
+    assert_eq!(st.last_event, t0 + QUIET, "เช็กแล้วยังถืออยู่ เริ่มนับช่วงเงียบใหม่");
+    for s in 1..3 {
+        assert_eq!(judge(&mut st, t0 + QUIET + Duration::from_secs(s), file(50, true), false, Known::No), Verdict::Wait);
+        assert_eq!(st.last_event, t0 + QUIET, "ระหว่างช่วงเงียบไม่ได้เช็กไฟล์ เวลาไม่เลื่อน");
+    }
+    assert_eq!(judge(&mut st, t0 + QUIET * 2, file(50, true), false, Known::No), Verdict::Wait);
+    assert_eq!(st.last_event, t0 + QUIET * 2);
+    assert_eq!(st.busy_since, Some(t0 + QUIET), "นับเวลาถือค้างจากครั้งแรก ยังเลิกรอได้ตาม GIVE_UP");
+}
+
+/// จดบันทึกเฉพาะตอนรายชื่อโฟลเดอร์ที่เฝ้าไม่ได้เปลี่ยน ไม่จดทุกรอบที่ลองใหม่ (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 5)
+#[test]
+fn watch_note_only_when_failed_list_changes() {
+    let off = vec![(r"E:\หนัง".to_string(), "ไม่พบไดรฟ์".to_string())];
+    assert!(should_note(&None, &[]), "ครั้งแรกจดเสมอ");
+    assert!(should_note(&None, &off));
+    let noted = Some(vec![r"E:\หนัง".to_string()]);
+    assert!(!should_note(&noted, &off), "ไดรฟ์ยังถอดอยู่ ผลเหมือนเดิม ไม่จดซ้ำ");
+    let other_err = vec![(r"E:\หนัง".to_string(), "ข้อความอื่น".to_string())];
+    assert!(!should_note(&noted, &other_err), "เหตุผลเปลี่ยนแต่โฟลเดอร์เดิม ไม่จดซ้ำ");
+    assert!(should_note(&noted, &[]), "เสียบไดรฟ์กลับมาแล้ว จดว่าเฝ้าได้ครบ");
+    assert_eq!(watch_note(2, &off), r"เฝ้า 1 จาก 2 โฟลเดอร์ · เฝ้าไม่ได้ E:\หนัง (ไม่พบไดรฟ์)");
+    assert_eq!(watch_note(2, &[]), "เฝ้า 2 จาก 2 โฟลเดอร์");
 }
 
 #[test]

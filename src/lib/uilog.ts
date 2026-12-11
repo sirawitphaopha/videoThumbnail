@@ -14,7 +14,16 @@ const flush = () => {
   const rows = queue.splice(0, 200);
   // เรียก invoke ตรง ไม่ผ่าน call ไม่งั้นคำสั่งบันทึกที่พังจะวนกลับมาจดตัวเอง
   invoke("actlog_ui", { rows }).catch(() => { /* บันทึกไม่ได้ก็ปล่อยผ่าน งานหลักต้องไม่ล้ม */ });
+  // เหลือเกิน 200 แถว นัดส่งส่วนที่เหลือต่อ เดิมรอจนมีบันทึกใหม่ (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 16)
+  if (queue.length) timer = window.setTimeout(flush, 1000);
 };
+
+/** ของที่ส่งเข้า console.error เป็นข้อความ · แปลงไม่ได้ (อ้างตัวเองวนกลับ BigInt) ใช้ String แทน ไม่ให้ตัวจดบันทึกพังซ้อน (ข้อ 16) */
+export function errText(x: unknown): string {
+  if (x instanceof Error) return x.stack ?? x.message;
+  if (typeof x === "string") return x;
+  try { return JSON.stringify(x) ?? String(x); } catch { try { return String(x); } catch { return "[แปลงเป็นข้อความไม่ได้]"; } }
+}
 
 export function uiLog(kind: Row["kind"], what: string, detail = "") {
   queue.push({ kind, what: what.slice(0, 120), detail: detail.slice(0, 600) });
@@ -56,7 +65,7 @@ export function installUiLog() {
   window.addEventListener("unhandledrejection", (e) => uiLog("ผิดพลาด", "งานที่ไม่ได้ดักผิดพลาด", String((e.reason as Error)?.stack ?? e.reason)));
   const orig = console.error.bind(console);
   console.error = (...a: unknown[]) => {
-    uiLog("ผิดพลาด", "console.error", a.map((x) => (x instanceof Error ? x.stack ?? x.message : typeof x === "string" ? x : JSON.stringify(x))).join(" ").slice(0, 600));
+    try { uiLog("ผิดพลาด", "console.error", a.map(errText).join(" ").slice(0, 600)); } catch { /* จดไม่ได้ก็ยังพิมพ์ข้อความเดิม */ }
     orig(...a);
   };
   window.addEventListener("beforeunload", flush);

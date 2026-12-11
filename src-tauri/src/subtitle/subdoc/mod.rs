@@ -59,12 +59,14 @@ pub struct Enc {
 }
 
 /// ไบต์เป็นข้อความ พร้อมรหัสอักษรที่ใช้ · เดาแบบเดียวกับตัวดูซับ (subs::guess_charset) แต่แยก UTF-16 สองแบบและจำ BOM
+/// ไบต์ UTF-16 ไม่มี BOM เป็นข้อความ · le = ไบต์ต่ำก่อน
+fn u16s(r: &[u8], le: bool) -> String {
+    let v: Vec<u16> = r.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+    String::from_utf16_lossy(&v)
+}
+
 pub fn decode(b: &[u8]) -> (String, Enc) {
     let enc = |c: &str, bom: bool| Enc { charset: c.into(), bom };
-    let u16s = |r: &[u8], le: bool| -> String {
-        let v: Vec<u16> = r.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
-        String::from_utf16_lossy(&v)
-    };
     if let Some(r) = b.strip_prefix(&[0xEF, 0xBB, 0xBF]) { return (String::from_utf8_lossy(r).into_owned(), enc("UTF-8", true)); }
     if let Some(r) = b.strip_prefix(&[0xFF, 0xFE]) { return (u16s(r, true), enc("UTF-16LE", true)); }
     if let Some(r) = b.strip_prefix(&[0xFE, 0xFF]) { return (u16s(r, false), enc("UTF-16BE", true)); }
@@ -85,8 +87,16 @@ pub fn decode_as(b: &[u8], charset: &str) -> (String, Enc) {
             let (r, bom) = match b.strip_prefix(&[0xEF, 0xBB, 0xBF]) { Some(r) => (r, true), None => (b, false) };
             (String::from_utf8_lossy(r).into_owned(), Enc { charset: "UTF-8".into(), bom })
         }
+        // UTF-16 ที่ผู้ใช้เลือกเอง ถอดตามฝั่งที่เลือกแม้ไฟล์ไม่มี BOM · มี BOM ฝั่งเดียวกันตัดออก
+        // เดิมตกไป decode ที่ดู BOM อย่างเดียว ไฟล์ไม่มี BOM ค่าที่เลือกถูกเมิน ตัวหนังสือเพี้ยน (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 4)
+        "UTF-16LE" | "UTF-16BE" => {
+            let le = charset == "UTF-16LE";
+            let mark: &[u8] = if le { &[0xFF, 0xFE] } else { &[0xFE, 0xFF] };
+            let (r, bom) = match b.strip_prefix(mark) { Some(r) => (r, true), None => (b, false) };
+            (u16s(r, le), Enc { charset: charset.into(), bom })
+        }
         // รหัสอื่นที่ encoding_rs รู้จัก เช่น Shift_JIS GBK Big5 EUC-KR (BUGS ข้อ 309)
-        c if c != "UTF-16LE" && c != "UTF-16BE" && encoding_rs::Encoding::for_label(c.as_bytes()).is_some() => (crate::subtitle::subs::decode_named(b, c), Enc { charset: c.into(), bom: false }),
+        c if encoding_rs::Encoding::for_label(c.as_bytes()).is_some() => (crate::subtitle::subs::decode_named(b, c), Enc { charset: c.into(), bom: false }),
         _ => decode(b),
     }
 }

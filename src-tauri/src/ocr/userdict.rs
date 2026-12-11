@@ -64,10 +64,21 @@ pub fn remove_in(dir: &Path, file: &str, entry: &str) -> Result<bool, String> {
     let p = dir.join(file);
     let doc = std::fs::read_to_string(&p).map_err(|e| format!("อ่านไฟล์ไม่ได้ {e}"))?;
     let tag = tag_of(file);
-    let one = format!("<{tag}>{}</{tag}>", xml_escape(entry));
-    if !doc.contains(&one) { return Ok(false); }
-    write(&p, &doc.replace(&one, ""))?;
+    let mut out = doc.clone();
+    for form in entry_forms(entry) {
+        out = out.replace(&format!("<{tag}>{form}</{tag}>"), "");
+    }
+    if out == doc { return Ok(false); }
+    write(&p, &out)?;
     Ok(true)
+}
+
+/// รูปที่คำหนึ่งคำอาจถูกเขียนไว้ในไฟล์ · แบบปัจจุบัน (quick-xml แปลง ' กับ " ด้วย) และแบบก่อนรุ่น 0.12.2 กับของ Subtitle Edit ที่แปลงแค่ & < >
+/// เดิมเทียบแบบเดียว คำเก่าอย่าง don't ลบไม่ได้ กดแก้คำแล้วได้คำซ้อนสองคำ (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 3)
+pub(crate) fn entry_forms(entry: &str) -> Vec<String> {
+    let now = xml_escape(entry);
+    let old = entry.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    if now == old { vec![now] } else { vec![now, old] }
 }
 
 /// เพิ่มคำลงไฟล์ (สร้างไฟล์ใหม่ถ้ายังไม่มี) · มีอยู่แล้วไม่เพิ่มซ้ำ

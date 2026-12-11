@@ -29,8 +29,20 @@ export default function LogViewer({ toast }: { toast: SetOpen["toast"] }) {
   const [q, setQ] = useState("");
   const [tick, setTick] = useState(0);
 
-  useEffect(() => { logApi.days().then((d) => { setDays(d); setDay((cur) => (cur && d.some((x) => x.name === cur) ? cur : d[0]?.name ?? "")); }, () => setDays("bad")); }, [tick]);
-  useEffect(() => { if (!day) return; setRows(null); logApi.read(day).then(setRows, () => setRows("bad")); }, [day, tick]);
+  // ผลที่มาช้าของวันเดิมไม่เขียนทับวันที่เลือกใหม่ (live) · ไม่มีวันให้อ่าน ตารางว่างแทนโครงจางค้าง (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 15)
+  useEffect(() => {
+    let live = true;
+    logApi.days().then((d) => { if (!live) return; setDays(d); setDay((cur) => (cur && d.some((x) => x.name === cur) ? cur : d[0]?.name ?? "")); if (!d.length) setRows([]); },
+      () => { if (live) { setDays("bad"); setRows("bad"); } });
+    return () => { live = false; };
+  }, [tick]);
+  useEffect(() => {
+    if (!day) return;
+    let live = true;
+    setRows(null);
+    logApi.read(day).then((r) => { if (live) setRows(r); }, () => { if (live) setRows("bad"); });
+    return () => { live = false; };
+  }, [day, tick]);
 
   const shown = useMemo(() => {
     if (!Array.isArray(rows)) return [];
