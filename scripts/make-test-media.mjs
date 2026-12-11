@@ -415,6 +415,24 @@ mkdirSync(SE, { recursive: true });
   }
 }
 
+// ชุดคลังหนังผู้ใหญ่ (BUGS ข้อ 364.3 ตรวจระบบของ Gemini) · สำเนาหนังทดสอบเล็ก ตั้งชื่อแบบรหัสหนัง ไม่มีเนื้อหาผู้ใหญ่จริง
+//   หนังปกติ/ กับ หนังปกติ/ผู้ใหญ่/ ใช้ลองโฟลเดอร์หนังผู้ใหญ่ที่อยู่ข้างในโฟลเดอร์หนังปกติ (รายงาน REVIEW-2026-12-12-คลังหนังผู้ใหญ่ ข้อ 1)
+//   ผู้ใหญ่แยก/ ใช้ลองตัวแกะรหัส (standard mgs fc2 uncensored) กับไฟล์ข้างเคียงตอนเปลี่ยนชื่อ .srt กับ .th.srt (ข้อ 3)
+{
+  const JAV = join(OUT, "คลังหนังผู้ใหญ่"), seed = join(MOV, "Vorbis Test (2010).mkv");
+  if (!existsSync(seed)) { console.log("พัง  คลังหนังผู้ใหญ่ ต้องสร้าง หนัง/Vorbis Test (2010).mkv ก่อน"); process.exitCode = 1; }
+  else {
+    const reg = join(JAV, "หนังปกติ"), nest = join(reg, "ผู้ใหญ่"), alone = join(JAV, "ผู้ใหญ่แยก");
+    for (const d of [nest, alone]) mkdirSync(d, { recursive: true });
+    copyFileSync(seed, join(reg, "Normal Movie (2020).mkv"));
+    copyFileSync(seed, join(nest, "SSIS-001.mkv"));
+    for (const n of ["ABP-123 ซับไทย", "FC2-PPV-1234567", "HEYZO-0123"]) copyFileSync(seed, join(alone, `${n}.mkv`));
+    writeFileSync(join(alone, "ABP-123 ซับไทย.srt"), "1\n00:00:01,000 --> 00:00:02,000\ntest\n");
+    writeFileSync(join(alone, "ABP-123 ซับไทย.th.srt"), "1\n00:00:01,000 --> 00:00:02,000\nทดสอบ\n");
+    console.log("สร้างแล้ว  คลังหนังผู้ใหญ่ 5 เรื่อง ซับ 2 ไฟล์");
+  }
+}
+
 // ไฟล์ของพี่กัน
 const fromGun = join(root, "test-media", "จากพี่กัน");
 if (existsSync(join(fromGun, "IMG_4149.HEIC"))) copyFileSync(join(fromGun, "IMG_4149.HEIC"), join(IMG, "IMG_4149.HEIC"));

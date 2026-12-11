@@ -11,6 +11,8 @@ import { useEscClose } from "../../lib/popup";
 import { useToast } from "../../components/Toasts";
 import { copyText } from "../../components/CtxMenu";
 import { saveCoverAs, useJavMeta } from "../../lib/javMeta";
+import { useSettings } from "../../lib/settings";
+import { moveScope } from "../../lib/adultScope";
 import MovieMenu, { MultiMenu, type MenuAct, type MultiAct } from "./MovieMenu";
 
 type Opts = {
@@ -26,6 +28,7 @@ type Opts = {
 export function useMovieMenu(o: Opts) {
   const toast = useToast();
   const jav = useJavMeta();
+  const { settings, update } = useSettings();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number; multi: boolean } | null>(null);
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
   /** เรื่องที่เลือกหลายเรื่อง (Ctrl คลิก) */
@@ -99,6 +102,17 @@ export function useMovieMenu(o: Opts) {
         void saveCoverAs(meta.coverUrl, meta.code || m.name)
           .then((saved) => { if (saved) done("บันทึกรูปปกแล้ว", saved); })
           .catch(fail("ดาวน์โหลดรูปปกไม่สำเร็จ"));
+        break;
+      }
+      // ย้ายเรื่องระหว่างชั้นวางปกติกับคลังหนังผู้ใหญ่ ติดป้าย ไม่ย้ายไฟล์ (BUGS ข้อ 365.5 พี่กันเลือก "ติดป้าย ไม่ย้ายไฟล์")
+      // ย้ายกลับไปคลังที่โฟลเดอร์ตรงอยู่แล้ว ป้ายถูกลบทิ้ง · แจ้งผลบอกว่าไปอยู่ไหน เรื่องหายจากหน้านี้ทันที
+      case "toAdult": case "toRegular": {
+        const to = a === "toAdult" ? "adult" : "regular";
+        void update({ javScopeOverride: moveScope(m, to, settings) }).then((ok) => {
+          if (!ok) return;
+          o.setSel(null);
+          done(to === "adult" ? "ย้ายไปคลังหนังผู้ใหญ่แล้ว" : "ย้ายไปชั้นวางหนังปกติแล้ว", `${m.name} ไฟล์อยู่ที่เดิม ย้ายกลับได้จากเมนูคลิกขวาของอีกหน้า`);
+        });
         break;
       }
     }

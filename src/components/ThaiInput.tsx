@@ -19,6 +19,8 @@ export default function ThaiInput(p: {
   placeholder?: string;
   /** ปุ่มทางขวาในช่อง เช่น วาง ล้าง (BUGS ข้อ 31) */
   actions?: React.ReactNode;
+  /** ออกจากช่อง ใช้กับช่องที่บันทึกตอนพิมพ์เสร็จ (หน้าตั้งค่าคลังหนังผู้ใหญ่ BUGS ข้อ 369.6) */
+  onBlur?: () => void;
 }) {
   const draw = useRef<HTMLDivElement>(null);
   const own = useRef<HTMLInputElement>(null);
@@ -47,7 +49,7 @@ export default function ThaiInput(p: {
           onKeyUp={sync}
           onSelect={sync}
           onFocus={(e) => { setFocus(true); const el = e.currentTarget; el.setSelectionRange(el.value.length, el.value.length); el.scrollLeft = el.scrollWidth; sync(); }}
-          onBlur={() => setFocus(false)}
+          onBlur={() => { setFocus(false); p.onBlur?.(); }}
           onKeyDown={p.onKeyDown}
         />
       </div>

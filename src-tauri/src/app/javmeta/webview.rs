@@ -188,7 +188,7 @@ struct WebTarget {
 
 static WEB_TARGET: Mutex<Option<WebTarget>> = Mutex::new(None);
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct GrabPayload {
     blocked: String,
@@ -203,25 +203,6 @@ struct GrabPayload {
     tags: Vec<String>,
     cover_url: String,
     source: String,
-}
-
-impl Default for GrabPayload {
-    fn default() -> Self {
-        Self {
-            blocked: String::new(),
-            code: String::new(),
-            title_orig: String::new(),
-            release_date: String::new(),
-            studio: String::new(),
-            label: String::new(),
-            series: String::new(),
-            director: String::new(),
-            actresses: vec![],
-            tags: vec![],
-            cover_url: String::new(),
-            source: String::new(),
-        }
-    }
 }
 
 fn site_url(site: &str, code: &str) -> Result<(String, &'static str), String> {
@@ -321,11 +302,11 @@ pub async fn jav_web_grab(
     let deadline = Instant::now() + Duration::from_secs(3);
     let mut raw_json: Option<String> = None;
     while Instant::now() < deadline {
-        if let Ok(t) = w.title() {
-            if let Some(rest) = t.strip_prefix(TITLE_PREFIX) {
-                raw_json = Some(rest.to_string());
-                break;
-            }
+        if let Ok(t) = w.title()
+            && let Some(rest) = t.strip_prefix(TITLE_PREFIX)
+        {
+            raw_json = Some(rest.to_string());
+            break;
         }
         std::thread::sleep(Duration::from_millis(80));
     }
@@ -445,8 +426,11 @@ pub fn jav_web_close(app: AppHandle) {
 }
 
 /// ล้างคุกกี้/เซสชันของหน้าต่าง WebView2
+/// ปิดหน้าต่างแล้วรอให้โปรแกรมเว็บปล่อยไฟล์ ลองลบซ้ำทุก 250 ms นานสุด 6 วินาที ลบไม่ได้บอกผู้ใช้ ไม่จดว่าล้างแล้ว
+/// (BUGS ข้อ 365.4 · เดิมปิดหน้าต่างแล้วลบทันที WebView2 ยังจับไฟล์ ลบไม่สำเร็จแต่คืนสำเร็จและจดว่าล้างแล้ว)
+/// เป็นคำสั่ง async รอบนเธรดแยก หน้าต่างจะปิดได้ระหว่างรอ (คำสั่งแบบ sync รันบนเธรดหลัก รอแล้วหน้าต่างปิดไม่ได้)
 #[tauri::command]
-pub fn jav_web_clear_profile(app: AppHandle) -> Result<(), String> {
+pub async fn jav_web_clear_profile(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(WIN_LABEL) {
         let _ = w.close();
     }
@@ -457,9 +441,27 @@ pub fn jav_web_clear_profile(app: AppHandle) -> Result<(), String> {
         .join("cache")
         .join("javmeta")
         .join("webview_profile");
-    if dir.exists() {
-        let _ = std::fs::remove_dir_all(&dir);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let deadline = Instant::now() + Duration::from_secs(6);
+        loop {
+            if !dir.exists() {
+                return Ok(());
+            }
+            let err = match std::fs::remove_dir_all(&dir) {
+                Ok(()) => return Ok(()),
+                Err(e) => e,
+            };
+            if Instant::now() >= deadline {
+                return Err(format!("ล้างคุกกี้ไม่สำเร็จ โปรแกรมเว็บยังใช้ไฟล์อยู่ ปิดโปรแกรมแล้วเปิดใหม่ แล้วกดล้างอีกครั้ง ({err})"));
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    match &res {
+        Ok(()) => actlog::note("ล้างเซสชัน WebView2", "คลังหนังผู้ใหญ่"),
+        Err(e) => actlog::note("ล้างเซสชัน WebView2 ไม่สำเร็จ", e),
     }
-    actlog::note("ล้างเซสชัน WebView2", "คลังหนังผู้ใหญ่");
-    Ok(())
+    res
 }

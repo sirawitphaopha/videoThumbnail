@@ -1,6 +1,7 @@
 //! จับคู่รูปปก ตัวจับคู่อัตโนมัติ (match_core)
 //! แยกจาก link/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
+use crate::media::javcode::{parse_code, Confidence, ParsedCode};
 
 // ---------------------------------------------------------------- ตัวจับคู่อัตโนมัติ (ฟังก์ชันล้วน เทสได้โดยไม่ต้องอ่านดิสก์)
 
@@ -106,6 +107,19 @@ pub fn match_core(movies: &[MovieIn], shelf: &[Title], images: &[ImgIn], taken: 
         for (img, t) in images.iter().zip(&titles) {
             if t.imdb.as_ref() == Some(id) && !used.contains(&lower(&img.path)) {
                 give(r, img, "เลข IMDb ตรงกัน", true, &mut used);
+            }
+        }
+    }
+    // ②ข รหัสหนังผู้ใหญ่ตรงกัน เช่น หนัง SNOS-145.mkv กับรูปปก snos145pl.jpg (BUGS ข้อ 370.2 พี่กันตอบ "ใช่" ให้จับคู่ด้วยรหัส ไม่ต้องพึ่งชื่อใกล้กัน)
+    // ติ๊กให้เฉพาะตอนแกะได้แน่ทั้งสองฝั่ง ฝั่งไหนเดา ใส่รูปแต่ไม่ติ๊ก ให้กดยืนยันเอง
+    let img_codes: Vec<ParsedCode> = images.iter().map(|i| parse_code(&i.name)).collect();
+    for (r, m) in rows.iter_mut().zip(movies) {
+        let mc = parse_code(&m.stem);
+        if mc.code.is_empty() { continue; }
+        for (img, ic) in images.iter().zip(&img_codes) {
+            if ic.code == mc.code && !used.contains(&lower(&img.path)) {
+                let sure = mc.confidence == Confidence::Exact && ic.confidence == Confidence::Exact;
+                give(r, img, &format!("รหัส {} ตรงกัน", mc.code), sure, &mut used);
             }
         }
     }

@@ -78,6 +78,8 @@ export type Settings = {
   javFavActresses?: string[];
   /** รูปนักแสดงที่ผู้ใช้เลือกเอง (ชื่อนักแสดง -> ที่อยู่ไฟล์รูป) */
   javActressPhotos?: Record<string, string>;
+  /** ป้ายคลังของแต่ละเรื่อง (รหัสเรื่อง -> "adult" | "regular") ชนะโฟลเดอร์ · คลิกขวาย้ายเรื่อง ไม่ย้ายไฟล์ (BUGS ข้อ 365.5 · lib/adultScope.ts) */
+  javScopeOverride?: Record<string, string>;
 };
 
 export type LoadedFrom = "file" | "backup" | "defaults" | "new" | "partial";

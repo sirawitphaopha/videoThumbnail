@@ -69,11 +69,7 @@ pub fn parse_nfo(xml: &str, movie_id: &str) -> Result<JavMeta, String> {
             "label" if meta.label.is_empty() => meta.label = text.to_string(),
             "set" if meta.series.is_empty() => meta.series = text.to_string(),
             "director" if meta.director.is_empty() => meta.director = text.to_string(),
-            "tag" | "genre" => {
-                if !meta.tags.iter().any(|t| t == text) {
-                    meta.tags.push(text.to_string());
-                }
-            }
+            "tag" | "genre" if !meta.tags.iter().any(|t| t == text) => meta.tags.push(text.to_string()),
             _ => {}
         }
     }

@@ -1,10 +1,11 @@
-use super::fetch::{parse_fanza_json, parse_r18dev_json};
+use super::fetch::{parse_fanza_json, parse_r18dev_json, r18_checked};
 use super::fetch_html::{
     parse_javbus_detail, parse_javdb_detail, parse_javdb_search, parse_javlibrary_detail,
     parse_javlibrary_search, parse_mgstage_detail,
 };
 use super::nfo::{parse_nfo, render_nfo};
-use super::rename::{format_pattern, sanitize_filename};
+use super::rename::{format_pattern, is_sidecar_tail, sanitize_filename};
+use super::fetch::photo_key;
 use super::{Actress, JavMeta, JavMetaStore};
 
 #[test]
@@ -223,4 +224,55 @@ fn parse_javdb_and_mgstage_fixtures() {
     assert_eq!(jlm.cover_url, "https://pics.dmm.co.jp/mono/movie/adult/ssis001/ssis001pl.jpg");
     assert_eq!(jlm.actresses[0].romaji, "Aoi Tsukasa");
     assert_eq!(jlm.source, "JavLibrary");
+}
+
+/// BUGS ข้อ 365.3 ซับที่มีภาษาในชื่อต้องนับเป็นไฟล์ข้างเคียง (เดิมรับแค่ .srt ตรง ๆ .th.srt หลุดคู่ตอนเปลี่ยนชื่อ)
+#[test]
+fn sidecar_tail_accepts_language_tagged_subs() {
+    for ok in [".srt", ".th.srt", ".Text1.th.srt", ".forced.en.ass", ".nfo", "-poster.jpg", "-landscape.png", ".ja.sup", ".th.vtt"] {
+        assert!(is_sidecar_tail(ok), "{ok} ต้องนับเป็นไฟล์ข้างเคียง");
+    }
+    for bad in [".mkv", ".jpg", " part 2.srt", ".a.b.c.d.srt", ".this-label-is-too-long.srt", ".txt", ""] {
+        assert!(!is_sidecar_tail(bad), "{bad} ต้องไม่นับ");
+    }
+}
+
+/// BUGS ข้อ 365.2 ชื่อนักแสดงคันจิคนละคนต้องได้ชื่อไฟล์รูปต่างกัน (เดิม 試験一号 กับ 試験二号 ได้ ____ เหมือนกัน)
+#[test]
+fn actress_photo_key_keeps_names_apart() {
+    let a = photo_key("試験一号");
+    let b = photo_key("試験二号");
+    assert_ne!(a, b);
+    assert!(a.starts_with("試験一号_"), "{a}");
+    assert_eq!(photo_key("試験一号"), a, "ชื่อเดิมต้องได้ชื่อไฟล์เดิมทุกครั้ง");
+    assert!(!photo_key("a/b:c*?").contains(['/', ':', '*', '?']));
+    assert!(photo_key("   ").starts_with("actress_"));
+}
+
+/// r18.dev ส่งเรื่องอื่นมาต้องไม่รับ · ปก JavDB อยู่ใน div column-video-cover ก็ต้องหาเจอ (BUGS ข้อ 370.7)
+#[test]
+fn r18_wrong_movie_rejected_and_javdb_cover_in_column() {
+    let wrong = r#"{ "content_id": "cawb00004", "dvd_id": "", "title_en": "Other", "jacket_full_url": "https://pics.dmm.co.jp/digital/video/cawb00004/cawb00004pl.jpg" }"#;
+    assert!(r18_checked(wrong, "m", "CAWB-040").is_err(), "ขอ CAWB-040 ได้ cawb00004 ต้องไม่รับ");
+    let right = r#"{ "content_id": "cawb00040", "dvd_id": "", "title_en": "Right", "jacket_full_url": "https://pics.dmm.co.jp/digital/video/cawb00040/cawb00040pl.jpg" }"#;
+    let m = r18_checked(right, "m", "CAWB-040").ok().unwrap_or_default();
+    assert_eq!((m.code.as_str(), m.title_en.as_str()), ("CAWB-040", "Right"));
+    let by_dvd = r#"{ "content_id": "", "dvd_id": "SSIS-001", "title_en": "X" }"#;
+    assert!(r18_checked(by_dvd, "m", "SSIS-001").is_ok());
+
+    let detail = r#"
+        <div class="video-detail">
+            <h2><strong class="current-title">テスト</strong></h2>
+            <div class="column column-video-cover">
+                <a data-fancybox="gallery" href="https://c0.jdbstatic.com/covers/ab/AbCd.jpg">
+                    <img src="https://c0.jdbstatic.com/covers/ab/AbCd.jpg" class="video-cover">
+                </a>
+            </div>
+            <nav class="panel movie-panel-info">
+                <div class="panel-block"><strong>ID:</strong><span class="value"><a href="/video_codes/ABF">ABF</a>-387</span></div>
+            </nav>
+        </div>
+    "#;
+    let jm = parse_javdb_detail(detail, "m", "ABF-387").ok().unwrap_or_default();
+    assert_eq!(jm.cover_url, "https://c0.jdbstatic.com/covers/ab/AbCd.jpg", "เดิมได้ลิงก์ว่างเพราะหยุดที่ div");
 }

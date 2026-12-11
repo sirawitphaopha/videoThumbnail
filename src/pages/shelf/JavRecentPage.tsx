@@ -9,6 +9,7 @@ import { useToast } from "../../components/Toasts";
 import { api, type Movie } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
 import { actressLabel, isFavActress, javMetaTime, useJavMeta } from "../../lib/javMeta";
+import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { useSettings } from "../../lib/settings";
 import { searchByName } from "../../lib/thaiSearch";
 import type { PosterStart } from "../poster/PosterPage";
@@ -17,6 +18,7 @@ import type { Page } from "../../components/Sidebar";
 import { withCover } from "./ShelfGrid";
 import { Detail } from "./Detail";
 import JavRecentView from "./JavRecentView";
+import JavBatchDialog from "./JavBatchDialog";
 import { type JavFilter } from "./JavParts";
 import { useTtlAlign } from "./useTtlAlign";
 
@@ -48,11 +50,27 @@ export default function JavRecentPage(p: {
   const orient = settings?.coverOrient ?? "tall";
   const reminder = settings?.recheckReminderDays ?? 30;
 
+  // แยกคลังด้วยตัวช่วยกลาง โฟลเดอร์ที่ยาวที่สุดกับป้ายที่ติดเอง (BUGS ข้อ 365.1 365.5 · lib/adultScope.ts)
   const adultMovies = useMemo(() => {
-    const roots = (settings?.adultFolders ?? []).map((f) => f.toLowerCase());
-    if (!roots.length) return [];
-    return allMovies.filter((m) => roots.includes(m.root.toLowerCase()) && !!jav.map[m.id]);
-  }, [allMovies, settings?.adultFolders, jav.map]);
+    const rules = scopeRules(settings);
+    return allMovies.filter((m) => scopeOf(m, rules) === "adult" && !!jav.map[m.id]);
+  }, [allMovies, settings?.folders, settings?.adultFolders, settings?.javScopeOverride, jav.map]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // เรื่องในคลังหนังผู้ใหญ่ทั้งหมด (รวมที่ยังไม่มีข้อมูล) ใช้กับปุ่มดึงข้อมูลและนำเข้า .nfo ในหน้าว่าง (BUGS ข้อ 369.1 พี่กันทัก "ไหนปุ่มดึงรหัส")
+  const allAdult = useMemo(() => {
+    const rules = scopeRules(settings);
+    return allMovies.filter((m) => scopeOf(m, rules) === "adult");
+  }, [allMovies, settings?.folders, settings?.adultFolders, settings?.javScopeOverride]); // eslint-disable-line react-hooks/exhaustive-deps
+  const noMeta = useMemo(() => allAdult.filter((m) => !jav.map[m.id]), [allAdult, jav.map]);
+  const [batch, setBatch] = useState<Movie[] | null>(null);
+  const [importing, setImporting] = useState(false);
+  const importAll = async () => {
+    setImporting(true);
+    let ok = 0;
+    try { for (const m of allAdult) { try { if (await jav.importNfo(m.id, m.path)) ok++; } catch { /* ข้ามเรื่องที่อ่านไม่ได้ */ } } }
+    finally { setImporting(false); }
+    toast({ kind: ok > 0 ? "ok" : "info", title: ok > 0 ? `นำเข้า .nfo แล้ว ${ok} เรื่อง` : "ไม่พบไฟล์ .nfo ในโฟลเดอร์ของคลังหนังผู้ใหญ่" });
+  };
 
   const ttl = useTtlAlign(adultMovies.length);
 
@@ -142,7 +160,7 @@ export default function JavRecentPage(p: {
       </div>
 
       <div className="javbar" data-jav-bar>
-        <Dropdown search label="กรองนักแสดง" value={javFilter.actress} onChange={(v) => setJavFilter({ ...javFilter, actress: v })}
+        <Dropdown label="กรองนักแสดง" value={javFilter.actress} onChange={(v) => setJavFilter({ ...javFilter, actress: v })}
           options={[{ value: "", label: `นักแสดงทั้งหมด (${actresses.length})` }, ...actresses.map((a) => ({ value: a, label: isFavActress(favs, a) ? `♥ ${a}` : a }))]} />
         <button
           type="button"
@@ -153,9 +171,9 @@ export default function JavRecentPage(p: {
           <IcLike size={14} fill={javFilter.favOnly || favs.length > 0} stroke={javFilter.favOnly ? "#fff" : LIKE_PINK} />
           นักแสดงที่ชอบ{favs.length > 0 ? ` (${favs.length})` : ""}
         </button>
-        <Dropdown search label="กรองสตูดิโอ" value={javFilter.studio} onChange={(v) => setJavFilter({ ...javFilter, studio: v })}
+        <Dropdown label="กรองสตูดิโอ" value={javFilter.studio} onChange={(v) => setJavFilter({ ...javFilter, studio: v })}
           options={[{ value: "", label: `สตูดิโอทั้งหมด (${studios.length})` }, ...studios.map((s) => ({ value: s, label: s }))]} />
-        <Dropdown search label="กรองแท็ก" value={javFilter.tag} onChange={(v) => setJavFilter({ ...javFilter, tag: v })}
+        <Dropdown label="กรองแท็ก" value={javFilter.tag} onChange={(v) => setJavFilter({ ...javFilter, tag: v })}
           options={[{ value: "", label: `แท็กทั้งหมด (${tags.length})` }, ...tags.map((t) => ({ value: t, label: `#${t}` }))]} />
         {hasAnyFilter && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setJavFilter({ actress: "", studio: "", tag: "", state: "all", favOnly: false })}>ล้างตัวกรอง</button>
@@ -178,6 +196,8 @@ export default function JavRecentPage(p: {
             onFilterStudio={(name) => setJavFilter((f) => ({ ...f, studio: name }))}
             onFilterTag={(tag) => setJavFilter((f) => ({ ...f, tag }))}
             onCoverCrop={p.onMerge}
+            adultTotal={allAdult.length} noMeta={noMeta.length} importing={importing}
+            onOpenBatch={() => setBatch(noMeta.length ? noMeta : allAdult)} onImportAll={() => void importAll()}
           />
         </div>
         {selected && (
@@ -192,6 +212,7 @@ export default function JavRecentPage(p: {
             onGrab={() => p.onGrab(selected.path, selected.id)} onReveal={() => reveal(selected)} />
         )}
       </div>
+      {batch && <JavBatchDialog open movies={batch} onClose={() => setBatch(null)} onCoverCrop={p.onMerge} />}
     </>
   );
 }

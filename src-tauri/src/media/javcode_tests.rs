@@ -1,3 +1,4 @@
+use super::{same_code, split_cid};
 use super::{parse_code, Confidence};
 
 #[test]
@@ -101,4 +102,56 @@ fn legacy_tokyohot_dmm_and_sod_codes() {
     let sod = parse_code("1STARS-123.mkv");
     assert_eq!(sod.code, "STARS-123");
     assert_eq!(sod.dmm_cid.as_deref(), Some("stars00123"));
+}
+
+/// ชื่อรูปปกที่โหลดจาก FANZA แกะรหัสได้ (BUGS ข้อ 370 · เดิมแกะได้ 0 จาก 118 ไฟล์ในโฟลเดอร์ดาวน์โหลดของพี่กัน)
+#[test]
+fn fanza_cover_image_names() {
+    let cases = [
+        ("snos145pl.jpg", "SNOS-145", "standard"),
+        ("1start290pl.jpg", "START-290", "standard"),
+        ("118abf387pl.jpg", "ABF-387", "mgs"),
+        ("13dsvr02036pl.jpg", "DSVR-2036", "standard"),
+        ("h_346rebd1086pl.jpg", "REBD-1086", "standard"),
+        ("h_346rebdb1072pl.jpg", "REBDB-1072", "standard"),
+        ("h_1814nmsl030pl.jpg", "NMSL-030", "standard"),
+        ("n_707mbdd2202pl.jpg", "MBDD-2202", "standard"),
+        ("mida882pl (1).jpg", "MIDA-882", "standard"),
+        ("1murikuri021pl.jpg", "MURIKURI-021", "standard"),
+        ("ssis00001ps.jpg", "SSIS-001", "standard"),
+        ("ipzz942jp-3.jpg", "IPZZ-942", "standard"),
+    ];
+    for (name, code, kind) in cases {
+        let r = parse_code(name);
+        assert_eq!(r.code, code, "{name}");
+        assert_eq!(r.kind, kind, "{name}");
+        assert_eq!(r.confidence, Confidence::Exact, "{name}");
+    }
+    // 118ABF ห้ามกลายเป็นรหัส MGS แบบมีเลขนำหน้า 118ABF-387
+    assert_ne!(parse_code("118abf387pl.jpg").code, "118ABF-387");
+    assert_eq!(parse_code("snos145pl.jpg").dmm_cid.as_deref(), Some("snos145"));
+    // รหัส MGS ที่มีเลขนำหน้าจริงยังแกะแบบเดิม
+    assert_eq!(parse_code("200GANA-2814.mp4").code, "200GANA-2814");
+    // รูปที่ไม่ใช่ปก FANZA ไม่ถูกเดาเป็นรหัส
+    assert_eq!(parse_code("Gemini_Generated_Image_1534361534361534.png").confidence, Confidence::None);
+    assert_eq!(parse_code("493287966_10018336424845586_7173808950126191519_n.jpg").confidence, Confidence::None);
+}
+
+/// content id ของ FANZA แยกเป็นรหัสได้ และเทียบรหัสสองแบบว่าเรื่องเดียวกันไหม (BUGS ข้อ 370.7)
+#[test]
+fn split_cid_and_same_code() {
+    assert_eq!(split_cid("cawb00040"), Some(("CAWB".into(), "040".into())));
+    assert_eq!(split_cid("118abf387"), Some(("ABF".into(), "387".into())));
+    assert_eq!(split_cid("h_346rebd01086"), Some(("REBD".into(), "1086".into())));
+    assert_eq!(split_cid("1start00608"), Some(("START".into(), "608".into())));
+    assert_eq!(split_cid("hello"), None);
+    assert!(same_code("cawb00040", "CAWB-040"));
+    assert!(same_code("SSIS-001", "ssis00001"));
+    assert!(same_code("h_346rebd01086", "REBD-1086"));
+    assert!(same_code("FC2-PPV-1234567", "fc2-ppv-1234567"));
+    // ของที่ r18.dev ส่งผิดมาจริง ต้องไม่ผ่าน
+    assert!(!same_code("cawb00004", "CAWB-040"));
+    assert!(!same_code("fway00015", "FWAY-105"));
+    assert!(!same_code("snos00024", "SNOS-240"));
+    assert!(!same_code("SSIS-001", "SSNI-001"));
 }

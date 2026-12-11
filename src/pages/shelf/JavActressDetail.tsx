@@ -89,7 +89,8 @@ export default function JavActressDetail(p: {
         </div>
 
         <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-main btn-sm" style={{ flex: 1 }} disabled={list.length === 0} onClick={() => p.onViewShelf(p.name)}>
+          {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล (BUGS ข้อ 369.6) */}
+          <button type="button" className={"btn btn-sm " + (list.length === 0 ? "btn-wait" : "btn-main")} style={{ flex: 1 }} aria-disabled={list.length === 0 || undefined} title={list.length === 0 ? "ยังไม่มีหนังของนักแสดงคนนี้ในคลัง" : undefined} onClick={() => { if (list.length) p.onViewShelf(p.name); }}>
             ดูบนชั้นวาง ({list.length})
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pickPhoto()}>
@@ -129,12 +130,12 @@ export default function JavActressDetail(p: {
                   </div>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
+                    className={"btn btn-sm " + (m.missing ? "btn-wait" : "btn-ghost")}
                     style={{ padding: "0 7px", flex: "none" }}
-                    disabled={m.missing}
-                    title="เปิดเล่น"
+                    aria-disabled={m.missing || undefined}
+                    title={m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : "เปิดเล่น"}
                     aria-label="เปิดเล่น"
-                    onClick={(e) => { e.stopPropagation(); p.onPlay(m); }}
+                    onClick={(e) => { e.stopPropagation(); if (!m.missing) p.onPlay(m); }}
                   >
                     <IbPlay size={13} />
                   </button>

@@ -35,6 +35,7 @@ import { useTtlAlign } from "./useTtlAlign";
 import { useKeepSel } from "./useKeepSel";
 import type { Movie } from "../../lib/api";
 import { actressLabel, isFavActress, useJavMeta } from "../../lib/javMeta";
+import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { JavFilterBar, type JavFilter } from "./JavParts";
 import JavBatchDialog from "./JavBatchDialog";
 import JavRenameDialog from "./JavRenameDialog";
@@ -58,10 +59,13 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
   const [batchMovies, setBatchMovies] = useState<Movie[] | null>(null);
   const [renameMovies, setRenameMovies] = useState<Movie[] | null>(null);
   const scopeFolders = useMemo(() => (adult ? settings?.adultFolders ?? [] : settings?.folders ?? []).map((f) => f.toLowerCase()), [adult, settings?.adultFolders, settings?.folders]);
+  // แยกคลังด้วยโฟลเดอร์ที่ยาวที่สุดที่ครอบไฟล์กับป้ายที่ติดเองจากเมนูคลิกขวา (BUGS ข้อ 365.1 365.5 · lib/adultScope.ts)
+  // เดิมเทียบ root โฟลเดอร์หนังผู้ใหญ่ที่อยู่ข้างในโฟลเดอร์ปกติ หนังผู้ใหญ่ไปขึ้นชั้นวางปกติ
+  const rules = useMemo(() => scopeRules(settings), [settings?.folders, settings?.adultFolders, settings?.javScopeOverride]); // eslint-disable-line react-hooks/exhaustive-deps
   const movies = useMemo(() => {
-    if (!scopeFolders.length) return [];
-    return allMovies.filter((m) => scopeFolders.includes(m.root.toLowerCase()));
-  }, [allMovies, scopeFolders]);
+    const want = adult ? "adult" : "regular";
+    return allMovies.filter((m) => scopeOf(m, rules) === want);
+  }, [allMovies, rules, adult]);
   const toast = useToast();
   const skelPreview = useSkelPreview();
   const [query, setQuery] = useState("");
@@ -275,7 +279,8 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
               </div>
             </div>
           ))}
-          {adult && scopeFolders.length === 0 ? (
+          {/* ยังไม่ตั้งโฟลเดอร์ แต่มีเรื่องที่ติดป้ายย้ายมา ขึ้นชั้นวางตามปกติ (BUGS ข้อ 365.5) */}
+          {adult && scopeFolders.length === 0 && movies.length === 0 ? (
             <div className="empty-search" data-shelf-nomovies>
               <div style={{ fontSize: 14 }}>ยังไม่ได้ตั้งค่าโฟลเดอร์สำหรับคลังหนังผู้ใหญ่</div>
               <div className="small">แยกโฟลเดอร์และข้อมูลออกจากชั้นวางหนังปกติ เพิ่มโฟลเดอร์ได้ในหน้าตั้งค่า</div>

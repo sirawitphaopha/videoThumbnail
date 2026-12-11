@@ -1,7 +1,7 @@
 /* แท็บ "ดึงล่าสุด" ของคลังหนังผู้ใหญ่ — แสดงปกคู่กับรายละเอียด AV เต็มใบ เรียงจากเรื่องที่ดึง/อัปเดตล่าสุด */
 import { useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
-import { IbPlay, IbSave, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
+import { IbPlay, IbSave, IcFile, IcLike, IcPoster, IcSearch, LIKE_PINK } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel, isFavActress, javMetaTime, saveCoverAs, toggleFavActress } from "../../lib/javMeta";
@@ -34,6 +34,9 @@ export default function JavRecentView(p: {
   onFilterStudio: (name: string) => void;
   onFilterTag: (tag: string) => void;
   onCoverCrop?: (moviePath: string, image: PosterStart) => void;
+  /** ปุ่มในหน้าว่าง (BUGS ข้อ 369.1 พี่กันทัก "ไหนปุ่มดึงรหัส" เดิมข้อความบอกให้กดสองปุ่มนี้ แต่หน้านี้ไม่มี) · adultTotal เรื่องในคลังหนังผู้ใหญ่ทั้งหมด noMeta ที่ยังไม่มีข้อมูล */
+  adultTotal?: number; noMeta?: number; importing?: boolean;
+  onOpenBatch?: () => void; onImportAll?: () => void;
 }) {
   const { settings, update } = useSettings();
   const toast = useToast();
@@ -46,7 +49,16 @@ export default function JavRecentView(p: {
     return (
       <div className="empty-search" data-jav-recent-empty>
         <div style={{ fontSize: 14 }}>ยังไม่มีเรื่องที่ดึงข้อมูลในตัวกรองนี้</div>
-        <div className="small">กด “ดึงข้อมูลจากรหัส” หรือ “นำเข้า .nfo ทั้งหมด” เพื่อเริ่มสะสมข้อมูล</div>
+        <div className="small">{p.adultTotal ? "กด “ดึงข้อมูลจากรหัส” หรือ “นำเข้า .nfo ทั้งหมด” เพื่อเริ่มสะสมข้อมูล" : "ยังไม่มีเรื่องในคลังหนังผู้ใหญ่ ตั้งโฟลเดอร์ในหน้าตั้งค่าหัวข้อคลังหนังผู้ใหญ่ก่อน"}</div>
+        {(p.onOpenBatch || p.onImportAll) && (
+          <div className="minirow">
+            {p.onOpenBatch && <button type="button" className={"btn btn-sm " + (!p.adultTotal ? "btn-wait" : "btn-main")} aria-disabled={!p.adultTotal || undefined} title={!p.adultTotal ? "ยังไม่มีเรื่องในคลังหนังผู้ใหญ่" : undefined}
+              onClick={() => { if (p.adultTotal) p.onOpenBatch?.(); }} data-jav-recent-batch><IcSearch size={14} />ดึงข้อมูลจากรหัส ({p.noMeta || p.adultTotal || 0})</button>}
+            {p.onImportAll && <button type="button" className={"btn btn-sm " + (!p.adultTotal || p.importing ? "btn-wait" : "btn-ghost")} aria-disabled={!p.adultTotal || p.importing || undefined}
+              title={p.importing ? "กำลังอ่าน .nfo รอให้เสร็จก่อน" : !p.adultTotal ? "ยังไม่มีเรื่องในคลังหนังผู้ใหญ่" : undefined} onClick={() => { if (p.adultTotal && !p.importing) p.onImportAll?.(); }} data-jav-recent-nfo>
+              <IcFile size={14} />{p.importing ? "กำลังอ่าน .nfo…" : "นำเข้า .nfo ทั้งหมด"}</button>}
+          </div>
+        )}
       </div>
     );
   }
@@ -130,7 +142,7 @@ export default function JavRecentView(p: {
               </div>
 
               <div className="javrecent-acts" onClick={(e) => e.stopPropagation()}>
-                <button type="button" className="btn btn-main btn-sm" disabled={m.missing} onClick={() => p.onPlay(m)}><IbPlay size={13} />เปิดเล่น</button>
+                <button type="button" className={"btn btn-sm " + (m.missing ? "btn-wait" : "btn-main")} aria-disabled={m.missing || undefined} title={m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : undefined} onClick={() => { if (!m.missing) p.onPlay(m); }}><IbPlay size={13} />เปิดเล่น</button>
                 {meta.coverUrl && p.onCoverCrop && (
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openCrop(m, meta)}><IcPoster size={13} />ตั้งค่าปก</button>
                 )}

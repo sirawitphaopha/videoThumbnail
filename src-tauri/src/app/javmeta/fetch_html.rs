@@ -121,12 +121,19 @@ pub fn parse_javdb_detail(html: &str, movie_id: &str, fallback_code: &str) -> Re
         .map(strip_tags)
         .unwrap_or_default();
 
+    // ปก · ไล่ทุกจุดที่มีคำ video-cover เอา src ของแท็กนั้น ถ้าแท็กนั้นไม่มี src (เช่น div column-video-cover) เอารูปตัวถัดไป
+    // (BUGS ข้อ 370.7 เดิมหยุดที่จุดแรกซึ่งเป็น div ปกว่างทุกเรื่องที่ได้จาก JavDB 9 จาก 9 เรื่องในรายงาน)
     let cover_url = detail
-        .find("video-cover")
-        .and_then(|i| {
+        .match_indices("video-cover")
+        .find_map(|(i, _)| {
             let start = detail[..i].rfind('<')?;
             let end = detail[i..].find('>')? + i + 1;
-            attr_value(&detail[start..end], "src")
+            attr_value(&detail[start..end], "src").filter(|u| !u.is_empty()).or_else(|| {
+                let rest = &detail[end..detail.len().min(end + 800)];
+                let j = rest.find("<img")?;
+                let k = rest[j..].find('>')? + j + 1;
+                attr_value(&rest[j..k], "src").filter(|u| !u.is_empty())
+            })
         })
         .unwrap_or_default();
 
@@ -446,10 +453,10 @@ pub fn parse_javlibrary_search(html: &str, code: &str) -> Option<String> {
         let path = &after[..q];
         let chunk_end = after.find("</a>").unwrap_or_else(|| after.len().min(600));
         let chunk = &after[..chunk_end];
-        if let Some(id_raw) = between(chunk, "class=\"id\">", "</div>") {
-            if norm_code(&strip_tags(id_raw)) == target {
-                return Some(path.trim_start_matches('.').to_string());
-            }
+        if let Some(id_raw) = between(chunk, "class=\"id\">", "</div>")
+            && norm_code(&strip_tags(id_raw)) == target
+        {
+            return Some(path.trim_start_matches('.').to_string());
         }
         rest = &after[q + 1..];
     }

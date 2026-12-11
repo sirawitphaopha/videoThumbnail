@@ -113,6 +113,9 @@ pub struct Settings {
     pub jav_fav_actresses: Vec<String>,
     /// รูปนักแสดงที่ผู้ใช้เลือกเอง (ชื่อนักแสดง -> ที่อยู่ไฟล์รูป)
     pub jav_actress_photos: std::collections::BTreeMap<String, String>,
+    /// ป้ายคลังของแต่ละเรื่อง (รหัสเรื่อง -> "adult" หรือ "regular") ชนะโฟลเดอร์ · คลิกขวาย้ายเรื่องระหว่างชั้นวางปกติกับคลังหนังผู้ใหญ่ ไม่ย้ายไฟล์
+    /// (BUGS ข้อ 365.5 พี่กันเลือกติดป้าย ไม่ย้ายไฟล์) · รหัสเรื่องคือรหัสไฟล์ของ Windows ไม่เปลี่ยนตอนเปลี่ยนชื่อ
+    pub jav_scope_override: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -167,6 +170,7 @@ impl Default for Settings {
             jav_rename_pattern: "{code} [{actress}] {title}".into(),
             jav_fav_actresses: vec![],
             jav_actress_photos: Default::default(),
+            jav_scope_override: Default::default(),
         }
     }
 }
@@ -195,6 +199,8 @@ impl Settings {
         self.cover_size = pick(&self.cover_size, &["s", "m", "l"], &d.cover_size);
         self.view_mode = pick(&self.view_mode, &["grid", "table"], &d.view_mode);
         self.jav_name_mode = pick(&self.jav_name_mode, &["romaji", "kanji", "both"], &d.jav_name_mode);
+        // ป้ายคลังรับแค่สองค่า ค่าอื่นทิ้ง (เรื่องนั้นกลับไปแยกตามโฟลเดอร์)
+        self.jav_scope_override.retain(|k, v| !k.trim().is_empty() && (v == "adult" || v == "regular"));
         self.cover_orient = pick(&self.cover_orient, &["tall", "wide"], &d.cover_orient);
         self.link_store = pick(&self.link_store, &["beside", "app", "link"], &d.link_store);
         self.normalize_link_stores();

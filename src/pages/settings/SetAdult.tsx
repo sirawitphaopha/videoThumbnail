@@ -2,19 +2,43 @@
    แยกโฟลเดอร์ การออกเน็ต ชื่อนักแสดง DMM API Proxy และแพตเทิร์นตั้งชื่อไฟล์ออกจากชั้นวางหนังปกติชัดเจน */
 import Dropdown from "../../components/Dropdown";
 import { IbTrash, IcFolder, IcLike, LIKE_PINK } from "../../components/icons";
-import { Switch } from "../../components/ui";
+import { useEffect, useState } from "react";
+import ThaiInput from "../../components/ThaiInput";
+import { Keep, Switch } from "../../components/ui";
 import { javApi, pickFolder } from "../../lib/api";
 import { isNetOffline, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { scopeOf, scopeRules } from "../../lib/adultScope";
 import type { SetOpen } from "./setCtx";
 import { FolderIcon } from "./data";
+
+/** ช่องข้อความของหน้าตั้งค่านี้ ใช้ช่องกรอกมาตรฐาน ThaiInput (BUGS ข้อ 369.6 เดิม Gemini ใช้ input คลาส input ที่ไม่มีสไตล์ ขอบดำเหลี่ยม)
+    บันทึกตอนออกจากช่องหรือกด Enter เฉพาะค่าที่เปลี่ยน · keepNonEmpty ลบจนว่างแล้วไม่บันทึก กลับเป็นค่าเดิม */
+function SetText(p: { value: string; label: string; placeholder?: string; width: number; keepNonEmpty?: boolean; onSave: (v: string) => void }) {
+  const [v, setV] = useState(p.value);
+  useEffect(() => setV(p.value), [p.value]);
+  const commit = () => {
+    const t = v.trim();
+    if (p.keepNonEmpty && !t) { setV(p.value); return; }
+    if (t !== p.value) p.onSave(t);
+  };
+  return (
+    <div style={{ width: p.width, flex: "none" }}>
+      <ThaiInput value={v} onChange={setV} label={p.label} placeholder={p.placeholder} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+    </div>
+  );
+}
 
 export default function SetAdult({ pg }: { pg: SetOpen }) {
   const { sec, set, toast, scan, movies } = pg;
   const s = pg.settings!;
+  // ปุ่มล้างคุกกี้รอโปรแกรมเว็บปล่อยไฟล์ได้ถึง 6 วินาที ระหว่างรอปุ่มบอกว่ากำลังล้าง กดซ้ำไม่ได้ (BUGS ข้อ 365.4)
+  const [clearing, setClearing] = useState(false);
   if (sec !== "adult") return null;
 
   const folders = s.adultFolders ?? [];
-  const countIn = (f: string) => movies.filter((m) => m.root.toLowerCase() === f.toLowerCase()).length;
+  // นับเรื่องที่อยู่ใต้โฟลเดอร์นี้และอยู่คลังหนังผู้ใหญ่จริง (BUGS ข้อ 365.1 · เดิมเทียบ root โฟลเดอร์ที่อยู่ข้างในโฟลเดอร์ปกตินับได้ 0)
+  const rules = scopeRules(s);
+  const countIn = (f: string) => { const k = f.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase() + "\\"; return movies.filter((m) => m.path.replace(/\//g, "\\").toLowerCase().startsWith(k) && scopeOf(m, rules) === "adult").length; };
 
   const addFolder = async () => {
     const picked = await pickFolder("เลือกโฟลเดอร์คลังหนังผู้ใหญ่");
@@ -100,20 +124,8 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span className="small">สมัครฟรีที่ affiliate.dmm.com/api/ ใช้ดึงค่ายหลักแบบทางการ</span>
           </div>
           <div style={{ display: "flex", gap: 6 }}>
-            <input
-              className="input"
-              style={{ width: 135, height: 32 }}
-              placeholder="api_id"
-              defaultValue={s.javDmmApiId ?? ""}
-              onBlur={(e) => { if (e.target.value !== (s.javDmmApiId ?? "")) void set({ javDmmApiId: e.target.value.trim() }); }}
-            />
-            <input
-              className="input"
-              style={{ width: 135, height: 32 }}
-              placeholder="affiliate_id"
-              defaultValue={s.javDmmAffId ?? ""}
-              onBlur={(e) => { if (e.target.value !== (s.javDmmAffId ?? "")) void set({ javDmmAffId: e.target.value.trim() }); }}
-            />
+            <SetText width={150} label="DMM api_id" placeholder="api_id" value={s.javDmmApiId ?? ""} onSave={(v) => void set({ javDmmApiId: v })} />
+            <SetText width={150} label="DMM affiliate_id" placeholder="affiliate_id" value={s.javDmmAffId ?? ""} onSave={(v) => void set({ javDmmAffId: v })} />
           </div>
         </div>
         <div className="setrow">
@@ -121,25 +133,14 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span>Proxy (ไม่บังคับ)</span>
             <span className="small">ใช้กรณีบางแหล่งจำกัดโซน IP ญี่ปุ่น เช่น http://127.0.0.1:7890</span>
           </div>
-          <input
-            className="input"
-            style={{ width: 240, height: 32 }}
-            placeholder="เว้นว่าง = ต่อตรง"
-            defaultValue={s.javProxy ?? ""}
-            onBlur={(e) => { if (e.target.value !== (s.javProxy ?? "")) void set({ javProxy: e.target.value.trim() }); }}
-          />
+          <SetText width={240} label="Proxy" placeholder="เว้นว่าง = ต่อตรง" value={s.javProxy ?? ""} onSave={(v) => void set({ javProxy: v })} />
         </div>
         <div className="setrow">
           <div className="lbl">
             <span>แพตเทิร์นตั้งชื่อไฟล์ตั้งต้น</span>
             <span className="small">ใช้กับระบบตั้งชื่อไฟล์ตามรหัส (ไม่เขียนทับ ย้าย .srt/.nfo/ปกตาม)</span>
           </div>
-          <input
-            className="input"
-            style={{ width: 240, height: 32 }}
-            defaultValue={s.javRenamePattern ?? "{code} [{actress}] {title}"}
-            onBlur={(e) => { if (e.target.value.trim() && e.target.value !== s.javRenamePattern) void set({ javRenamePattern: e.target.value.trim() }); }}
-          />
+          <SetText width={240} label="แพตเทิร์นตั้งชื่อไฟล์ตั้งต้น" value={s.javRenamePattern ?? "{code} [{actress}] {title}"} keepNonEmpty onSave={(v) => void set({ javRenamePattern: v })} />
         </div>
         <div className="setrow">
           <div className="lbl">
@@ -162,8 +163,9 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span>เซสชันหน้าต่างเว็บ (WebView2)</span>
             <span className="small">ล้างคุกกี้ยืนยันอายุ / Cloudflare ของ JavBus, JavLibrary, JavDB</span>
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void javApi.webClearProfile().then(() => toast({ kind: "ok", title: "ล้างเซสชันหน้าต่างเว็บแล้ว" }), (e) => toast({ kind: "bad", title: "ล้างเซสชันไม่สำเร็จ", detail: String(e) }))}>
-            <IbTrash size={14} />ล้างคุกกี้เว็บ
+          <button type="button" className={"btn btn-sm " + (clearing ? "btn-wait" : "btn-ghost")} aria-disabled={clearing || undefined} title={clearing ? "กำลังรอหน้าต่างเว็บปิดแล้วลบคุกกี้" : undefined}
+            onClick={() => { if (clearing) return; setClearing(true); void javApi.webClearProfile().then(() => toast({ kind: "ok", title: "ล้างเซสชันหน้าต่างเว็บแล้ว" }), (e) => toast({ kind: "bad", title: "ล้างเซสชันไม่สำเร็จ", detail: String(e) })).finally(() => setClearing(false)); }} data-jav-clearweb>
+            <Keep icon={<IbTrash size={14} />} all={["ล้างคุกกี้เว็บ", "กำลังล้าง…"]}>{clearing ? "กำลังล้าง…" : "ล้างคุกกี้เว็บ"}</Keep>
           </button>
         </div>
       </div>

@@ -96,6 +96,23 @@ fn matcher_rules() {
     assert_eq!(r2[3].tall.as_ref().unwrap().name, "tidal_alt.jpg");
 }
 
+/// รหัสหนังผู้ใหญ่ตรงกัน จับคู่ได้แม้ชื่อไม่ใกล้กัน (BUGS ข้อ 370.2) · ฝั่งไหนเดา ใส่รูปแต่ไม่ติ๊ก · หนังปกติไม่โดน
+#[test]
+fn matcher_by_adult_code() {
+    let ms = vec![mv("a", "SNOS-145 ซับไทย"), mv("b", "ABF-387"), mv("c", "ssis00001"), mv("d", "Normal Movie (2020)")];
+    let shelf: Vec<Title> = ms.iter().map(|m| m.title.clone()).collect();
+    let imgs = vec![img("snos145pl.jpg", 800, 538), img("118abf387pl.jpg", 800, 538), img("ssis00001pl.jpg", 800, 538), img("1start290pl.jpg", 800, 538)];
+    let r = match_core(&ms, &shelf, &imgs, &HashSet::new());
+    assert_eq!((r[0].status.as_str(), r[0].reason.as_str()), ("sure", "รหัส SNOS-145 ตรงกัน"));
+    assert_eq!(r[0].wide.as_ref().unwrap().name, "snos145pl.jpg");
+    assert!(r[0].ticked);
+    assert_eq!(r[1].wide.as_ref().unwrap().name, "118abf387pl.jpg", "เลขค่าย 118 ต้องไม่ทำให้รหัสเพี้ยน");
+    assert!(r[1].ticked);
+    assert_eq!(r[2].wide.as_ref().unwrap().name, "ssis00001pl.jpg");
+    assert!(!r[2].ticked, "ชื่อหนังแบบเดา ssis00001 ใส่รูปให้แต่ไม่ติ๊ก");
+    assert_eq!(r[3].status, "none", "หนังปกติไม่มีรหัส ห้ามได้รูปปกหนังผู้ใหญ่");
+}
+
 /// จับคู่เอง หลายรูปแยกแนว · ย้อนได้ · รูปแนวตั้งจริงไม่โดนครอปทับ
 #[test]
 fn manual_pair_and_undo() {

@@ -2,6 +2,8 @@
    รองรับทั้งอ่านทั้งหน้า และลากกรอบเลือกเฉพาะส่วนบนหน้าเว็บ (เหมือนแคปภาพ) */
 import { useEffect, useState } from "react";
 import Dialog from "../../components/Dialog";
+import Dropdown from "../../components/Dropdown";
+import ThaiInput from "../../components/ThaiInput";
 import { IbCrop, IbTick, IcLink, IcRefresh } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type Movie } from "../../lib/api";
@@ -100,14 +102,15 @@ export default function JavWebDialog(p: {
   return (
     <Dialog open={p.open} onClose={() => { setSniping(false); void javApi.webClose(); p.onClose(); }} kind="work" width={580} title="เปิดเว็บหาข้อมูล (WebView2 บล็อกโฆษณา)" actions={
       <>
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setSniping(false); void javApi.webClose(); p.onClose(); }}>ปิด</button>
-        <button type="button" className="btn btn-ghost" disabled={busy || !code.trim()} onClick={() => void openWeb()}>
+        {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล (BUGS ข้อ 369.6 เดิมใช้ disabled เฉย ๆ) */}
+        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) { setSniping(false); void javApi.webClose(); p.onClose(); } }}>ปิด</button>
+        <button type="button" className={"btn " + (busy || !code.trim() ? "btn-wait" : "btn-ghost")} aria-disabled={busy || !code.trim() || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : !code.trim() ? "กรอกรหัสหนังก่อน" : undefined} onClick={() => { if (!busy && code.trim()) void openWeb(); }}>
           <IcLink size={14} />1. เปิดหน้าต่างเว็บ
         </button>
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void startRegion()}>
+        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) void startRegion(); }}>
           <IbCrop size={14} />{sniping ? "กำลังรอลากกรอบ…" : "ลากกรอบเลือกส่วน"}
         </button>
-        <button type="button" className="btn btn-main" disabled={busy} onClick={() => void grab()}>
+        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-main")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) void grab(); }}>
           <IbTick size={14} />2. อ่านทั้งหน้า
         </button>
       </>
@@ -119,16 +122,17 @@ export default function JavWebDialog(p: {
         <div className="javgrid2">
           <label className="javfld">
             <span>เลือกเว็บ</span>
-            <select className="input" value={site} onChange={(e) => setSite(e.target.value as typeof site)}>
-              <option value="javbus">JavBus (javbus.com)</option>
-              <option value="javlibrary">JavLibrary (javlibrary.com)</option>
-              <option value="javdb">JavDB (javdb.com)</option>
-            </select>
+            {/* ดรอปดาวน์มาตรฐานของโปรแกรม (BUGS ข้อ 369.6 เดิมเป็น select ดิบของเบราว์เซอร์) */}
+            <Dropdown stretch label="เลือกเว็บ" value={site} onChange={(v) => setSite(v)} options={[
+              { value: "javbus" as const, label: "JavBus (javbus.com)" },
+              { value: "javlibrary" as const, label: "JavLibrary (javlibrary.com)" },
+              { value: "javdb" as const, label: "JavDB (javdb.com)" },
+            ]} />
           </label>
           <label className="javfld">
             <span>รหัสหนัง</span>
             <div style={{ display: "flex", gap: 6 }}>
-              <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="เช่น SSIS-001" style={{ flex: 1 }} />
+              <div style={{ flex: 1, minWidth: 0 }}><ThaiInput label="รหัสหนัง" value={code} onChange={setCode} placeholder="เช่น SSIS-001" /></div>
               <button type="button" className="btn btn-ghost btn-sm" title="แกะรหัสจากชื่อไฟล์" onClick={async () => {
                 const r = await javApi.parseCode(p.m.name + "." + p.m.ext).catch(() => null);
                 if (r?.code) setCode(r.code);

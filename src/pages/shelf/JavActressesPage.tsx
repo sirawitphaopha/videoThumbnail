@@ -8,6 +8,7 @@ import { useToast } from "../../components/Toasts";
 import { api, type Movie } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
 import { actressLabel, useJavMeta } from "../../lib/javMeta";
+import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { useSettings } from "../../lib/settings";
 import { ShelfGrid, withCover } from "./ShelfGrid";
 import { ShelfTable } from "./ShelfTable";
@@ -36,11 +37,11 @@ export default function JavActressesPage(p: {
   const orient = settings?.coverOrient ?? "tall";
   const reminder = settings?.recheckReminderDays ?? 30;
 
+  // แยกคลังด้วยตัวช่วยกลาง โฟลเดอร์ที่ยาวที่สุดกับป้ายที่ติดเอง (BUGS ข้อ 365.1 365.5 · lib/adultScope.ts)
   const adultMovies = useMemo(() => {
-    const roots = (settings?.adultFolders ?? []).map((f) => f.toLowerCase());
-    if (!roots.length) return [];
-    return allMovies.filter((m) => roots.includes(m.root.toLowerCase()));
-  }, [allMovies, settings?.adultFolders]);
+    const rules = scopeRules(settings);
+    return allMovies.filter((m) => scopeOf(m, rules) === "adult");
+  }, [allMovies, settings?.folders, settings?.adultFolders, settings?.javScopeOverride]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ttl = useTtlAlign(adultMovies.length);
 

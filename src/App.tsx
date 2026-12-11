@@ -19,6 +19,7 @@ import ShelfPage from "./pages/shelf/ShelfPage";
 import JavRecentPage from "./pages/shelf/JavRecentPage";
 import JavActressesPage from "./pages/shelf/JavActressesPage";
 import { useJavMeta } from "./lib/javMeta";
+import { scopeOf, scopeRules } from "./lib/adultScope";
 import { withCover } from "./pages/shelf/ShelfGrid";
 import PosterPage, { posterStartOf, type PosterStart } from "./pages/poster/PosterPage";
 import LinkPage from "./pages/link/LinkPage";
@@ -142,10 +143,11 @@ function Frame() {
   const navChain = useRef<Promise<unknown>>(Promise.resolve());
   const collapsed = settings?.sidebarCollapsed ?? false;
   const reminder = settings?.recheckReminderDays ?? 30;
-  const adultRoots = useMemo(() => new Set((settings?.adultFolders ?? []).map((f) => f.toLowerCase())), [settings?.adultFolders]);
+  // แยกคลังด้วยโฟลเดอร์ที่ยาวที่สุดที่ครอบไฟล์กับป้ายที่ติดเอง แทน root (BUGS ข้อ 365.1 365.5 · lib/adultScope.ts)
+  const rules = useMemo(() => scopeRules(settings), [settings?.folders, settings?.adultFolders, settings?.javScopeOverride]); // eslint-disable-line react-hooks/exhaustive-deps
   const jav = useJavMeta();
-  const adultCount = useMemo(() => (adultRoots.size ? movies.filter((m) => adultRoots.has(m.root.toLowerCase())).length : 0), [movies, adultRoots]);
-  const recentCount = useMemo(() => (adultRoots.size ? movies.filter((m) => adultRoots.has(m.root.toLowerCase()) && !!jav.map[m.id]).length : 0), [movies, adultRoots, jav.map]);
+  const adultCount = useMemo(() => (rules.hasAdult ? movies.filter((m) => scopeOf(m, rules) === "adult").length : 0), [movies, rules]);
+  const recentCount = useMemo(() => (rules.hasAdult ? movies.filter((m) => scopeOf(m, rules) === "adult" && !!jav.map[m.id]).length : 0), [movies, rules, jav.map]);
   const actressCount = settings?.javFavActresses?.length ?? 0;
   const regularCount = movies.length - adultCount;
   const checkCount = useMemo(() => movies.filter((m) => { const k = kindOf(m, reminder); return k === "warn" || k === "bad"; }).length, [movies, reminder]);

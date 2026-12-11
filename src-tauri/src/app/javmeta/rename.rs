@@ -85,33 +85,70 @@ pub fn format_pattern(pattern: &str, m: &JavMeta, name_mode: &str) -> String {
     sanitize_filename(&rendered)
 }
 
-/// หาไฟล์ข้างเคียงที่ชื่อขึ้นต้นตรงกับ stem ของไฟล์หนัง (เช่น .srt .ass .nfo -poster.jpg -landscape.jpg)
+const SUB_EXTS: [&str; 7] = ["srt", "ass", "ssa", "sup", "idx", "sub", "vtt"];
+const VIDEO_EXTS: [&str; 12] = ["mkv", "mp4", "m4v", "avi", "mov", "wmv", "ts", "m2ts", "webm", "flv", "mpg", "mpeg"];
+
+/// ส่วนท้ายชื่อไฟล์ (ต่อจากชื่อหนัง) ที่นับเป็นไฟล์ข้างเคียง
+/// .nfo · ซับ .srt .ass ฯลฯ มีส่วนภาษาหรือป้ายคั่นจุดข้างหน้าได้ เช่น .th.srt .Text1.th.srt .forced.en.ass · -poster.* -landscape.*
+/// (BUGS ข้อ 365.3 · เดิมรับแค่ .srt ตรง ๆ ซับ .th.srt ที่โปรแกรมนี้ส่งออกเองไม่ถูกย้ายตอนเปลี่ยนชื่อ ลองแล้วตัวอย่างขึ้นแค่ .srt)
+pub(crate) fn is_sidecar_tail(tail: &str) -> bool {
+    let low = tail.to_lowercase();
+    if low == ".nfo" || low.starts_with("-poster.") || low.starts_with("-landscape.") {
+        return true;
+    }
+    let Some(rest) = low.strip_prefix('.') else { return false };
+    let parts: Vec<&str> = rest.split('.').collect();
+    let Some((ext, mid)) = parts.split_last() else { return false };
+    if !SUB_EXTS.contains(ext) {
+        return false;
+    }
+    // ป้ายข้างหน้าสั้น ไม่มีช่องว่าง ไม่เกิน 3 ช่วง กันไปจับไฟล์ของหนังเรื่องอื่นที่ชื่อขึ้นต้นเหมือนกัน
+    mid.len() <= 3 && mid.iter().all(|m| !m.is_empty() && m.len() <= 12 && m.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_'))
+}
+
+/// หาไฟล์ข้างเคียงที่ชื่อขึ้นต้นตรงกับ stem ของไฟล์หนัง (เช่น .srt .th.srt .ass .nfo -poster.jpg -landscape.jpg)
+/// เทียบหัวชื่อแบบไม่สนตัวพิมพ์ทีละตัวอักษร (เดิมตัดด้วยความยาวไบต์หลังแปลงตัวเล็ก ชื่อที่ตัวเล็กยาวไม่เท่าเดิมอาจตัดผิดหรือพัง รายงานข้อ 8)
+/// ซับของหนังอีกเรื่องที่ชื่อต่อจากเรื่องนี้ (มีไฟล์วิดีโอชื่อ stem + ป้าย อยู่ในโฟลเดอร์) ไม่นับ
 fn find_sidecars(movie_path: &Path) -> Vec<(PathBuf, String)> {
     let Some(dir) = movie_path.parent() else { return vec![] };
     let Some(stem) = movie_path.file_stem().and_then(|s| s.to_str()) else { return vec![] };
-    let stem_low = stem.to_lowercase();
+    let stem_chars = stem.chars().count();
+    let names: Vec<(PathBuf, String)> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            let n = p.file_name().and_then(|s| s.to_str())?.to_string();
+            p.is_file().then_some((p, n))
+        })
+        .collect();
+    let videos: HashSet<String> = names
+        .iter()
+        .filter_map(|(p, n)| {
+            let ext = p.extension()?.to_str()?.to_lowercase();
+            VIDEO_EXTS.contains(&ext.as_str()).then(|| n[..n.len() - ext.len() - 1].to_lowercase())
+        })
+        .collect();
     let mut out = Vec::new();
-    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        let p = entry.path();
-        if !p.is_file() || p == movie_path {
+    for (p, fname) in names {
+        if p == movie_path {
             continue;
         }
-        let Some(fname) = p.file_name().and_then(|s| s.to_str()) else { continue };
-        let low = fname.to_lowercase();
-        if !low.starts_with(&stem_low) {
+        let head: String = fname.chars().take(stem_chars).collect();
+        if head.len() >= fname.len() || head.to_lowercase() != stem.to_lowercase() {
             continue;
         }
-        let tail = &fname[stem.len()..];
-        let tail_low = tail.to_lowercase();
-        let is_sidecar = matches!(
-            tail_low.as_str(),
-            ".nfo" | ".srt" | ".ass" | ".ssa" | ".sup" | ".idx" | ".sub"
-        ) || tail_low.starts_with("-poster.")
-            || tail_low.starts_with("-landscape.");
-        if is_sidecar {
-            let tail_owned = tail.to_string();
-            out.push((p, tail_owned));
+        let tail = &fname[head.len()..];
+        if !is_sidecar_tail(tail) {
+            continue;
         }
+        // ".5.srt" ของหนัง "<stem>.5.mkv" เป็นของเรื่องนั้น ไม่ใช่ของเรื่องนี้
+        let label = tail.rsplit_once('.').map(|(a, _)| a).unwrap_or("");
+        if !label.is_empty() && !tail.starts_with('-') && videos.contains(&format!("{stem}{label}").to_lowercase()) {
+            continue;
+        }
+        out.push((p, tail.to_string()));
     }
     out
 }

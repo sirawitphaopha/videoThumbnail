@@ -8,7 +8,7 @@ import { watchItem } from "./watchItems";
 import type { Movie, PlayerInfo } from "../../lib/api";
 import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcSearch } from "../../components/icons";
 
-export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover";
+export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "toRegular";
 
 /** รายการในเมนูของหนังเรื่องนี้ · why คือเหตุผลที่กดไม่ได้ (null = กดได้) */
 export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false, adult = false, hasJavCover = false): CtxItem[][] {
@@ -47,6 +47,8 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
   );
   more.push({ id: "rate", label: "ให้ดาว", stars: { value: m.rating ?? 0, onRate: rate } },
     it("copyPath", "คัดลอกที่อยู่ไฟล์", <IcCopy size={15} />), it("copyName", "คัดลอกชื่อเรื่อง", <IcCopy size={15} />));
+  // ย้ายเรื่องที่อยู่ผิดคลัง ติดป้าย ไม่ย้ายไฟล์ (BUGS ข้อ 365.5 พี่กันสั่ง "เราสามารถคลิกขวาย้ายไปที่คลังหนังผู้ใหญ่ได้ เเละกลับกัน")
+  more.push(adult ? it("toRegular", "ย้ายไปชั้นวางหนังปกติ", <IcFolder size={15} />) : it("toAdult", "ย้ายไปคลังหนังผู้ใหญ่", <IcFolder size={15} />));
   if (!adult) return [main, more];
   const javGroup: CtxItem[] = [
     it("javBatch", "ดึงข้อมูลจากรหัส", <IcSearch size={15} />),

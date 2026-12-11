@@ -36,7 +36,7 @@ pub fn run() {
         .manage(merge::MergeState::default())
         .manage(audio::convert::ConvertState::default())
         .setup(move |app| app::boot::setup(app, &renamed))
-        .on_window_event(|window, event| app::boot::on_window_event(window, event));
+        .on_window_event(app::boot::on_window_event);
 
     // ทางเข้ากลางของคำสั่งจากหน้าจอ จดงานที่เขียน ย้าย หรือลบไฟล์ลงบันทึกการใช้งานก่อนส่งต่อ (actlog.rs WATCH)
     // typed บอกชนิดของรายการคำสั่งตั้งแต่ตอนสร้าง ไม่งั้นตัวคอมไพล์เดาชนิดไม่ได้เมื่อห่อด้วยตัวจด

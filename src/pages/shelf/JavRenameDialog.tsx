@@ -2,6 +2,7 @@
    แสดงชื่อเดิม → ชื่อใหม่ และไฟล์ข้างเคียง (.nfo .srt .ass -poster.* -landscape.*) ก่อนยืนยัน · ไม่เขียนทับไฟล์เดิม */
 import { useEffect, useState } from "react";
 import Dialog from "../../components/Dialog";
+import ThaiInput from "../../components/ThaiInput";
 import { IbTick } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type Movie, type RenamePreview } from "../../lib/api";
@@ -50,14 +51,18 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
   return (
     <Dialog open={p.open} onClose={p.onClose} kind="work" width={880} title="ตั้งชื่อไฟล์ตามแพตเทิร์น (Safe Renamer)" actions={
       <>
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={p.onClose}>ยกเลิก</button>
-        <button type="button" className="btn btn-main" disabled={busy || ready.length === 0} onClick={() => void apply()}>
+        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังเปลี่ยนชื่อ รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) p.onClose(); }}>ยกเลิก</button>
+        {/* ไม่มีเรื่องที่พร้อมเปลี่ยนชื่อหรือกำลังทำงาน ปุ่มจางและบอกเหตุผลตอนชี้ (BUGS ข้อ 368 เดิมใช้ disabled ปุ่มยังเป็นสีชมพูเข้มเหมือนกดได้) */}
+        <button type="button" className={"btn " + (busy || ready.length === 0 ? "btn-wait" : "btn-main")} aria-disabled={busy || ready.length === 0 || undefined}
+          title={busy ? "กำลังเปลี่ยนชื่อ รอให้เสร็จก่อน" : ready.length === 0 ? (rows.length ? "ไม่มีเรื่องที่พร้อมเปลี่ยนชื่อ ดูเหตุผลในช่องสถานะของแต่ละแถว" : "กำลังคิดชื่อใหม่") : undefined}
+          onClick={() => { if (!busy && ready.length > 0) void apply(); }} data-jav-rename-confirm>
           <IbTick size={14} />ยืนยันเปลี่ยนชื่อ ({ready.length})
         </button>
       </>
     }>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-        <input className="input" style={{ width: 290, height: 32, fontWeight: 600 }} value={pattern} onChange={(e) => setPattern(e.target.value)} />
+        {/* ช่องกรอกมาตรฐาน (BUGS ข้อ 369.6 เดิมคลาส input ไม่มีสไตล์ ขอบดำเหลี่ยม) */}
+        <div style={{ width: 290, flex: "none" }}><ThaiInput label="แพตเทิร์นตั้งชื่อไฟล์" value={pattern} onChange={setPattern} /></div>
         {PRESETS.map((pr) => (
           <button key={pr} type="button" className="btn btn-ghost btn-sm" onClick={() => setPattern(pr)}>{pr}</button>
         ))}
