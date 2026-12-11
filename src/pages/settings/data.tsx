@@ -2,7 +2,7 @@
    แยกจาก SettingsPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 5.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    หัวข้อล่าสุด lastSec กับผลเช็กรุ่น latestMemo อยู่ SettingsPage.tsx เพราะหน้าตั้งค่ากำหนดค่าใหม่ */
 import { type Settings } from "../../lib/api";
-import { IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcFrames, IcSubtitle, IcWatch, IcBrand } from "../../components/icons";
+import { IcAdult, IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSearch, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcFrames, IcSubtitle, IcWatch, IcBrand } from "../../components/icons";
 import { type TrackPanel } from "../../lib/trackPanel";
 import tpUnder from "../../assets/track-panel/under.png";
 import tpDialog from "../../assets/track-panel/dialog.png";
@@ -45,6 +45,12 @@ export const THANKS: { title: string; note: string; files?: string[]; rows: { na
     // BUGS ข้อ 175.71 กับ 177.5 · วิธีถอดภาพเล็กของทั้งเรื่องล่วงหน้า (trickplay) ไม่ได้ใช้โค้ด · README รายการขอบคุณแถวเดียวกัน
     { icon: <IcFrames />, name: "Jellyfin", ver: "10.10", what: "ภาพเล็กตอนชี้เส้นเวลาในหน้าดูหนัง\nที่ถอดทั้งเรื่องล่วงหน้าครั้งเดียว", tag: "ไอเดีย", url: "jellyfin.org" },
     { icon: <IcSettings />, name: "Claude Desktop", ver: "4.23118.0", what: "รูปแบบเมนูหัวข้อของหน้าตั้งค่า", tag: "ไอเดีย", url: "claude.ai" },
+  ] },
+  { title: "คลังหนังผู้ใหญ่ — ไอเดียและแหล่งข้อมูล", note: "นำแนวคิดสถาปัตยกรรม การแกะรหัส มาตรฐาน .nfo และสูตรดึงข้อมูลมาเขียนใหม่เป็น Rust ล้วน ไม่ได้คัดลอกโค้ดโดยตรง", rows: [
+    { icon: <IcAdult />, name: "Stash / CommunityScrapers", what: "แนวคิดระบบนักแสดง สตูดิโอ แท็ก และสูตรดึงข้อมูลจากหลายแหล่ง (r18.dev, JavDB, JavBus, JavLibrary, MGStage, DMM)", tag: "ไอเดีย, AGPL-3.0", url: "github.com/stashapp/CommunityScrapers" },
+    { icon: <IcSearch />, name: "MetaTube (SDK Go)", what: "แนวคิดโครงสร้าง Provider + Fallback และตัวแกะ/แปลงรหัสหนัง (เช่น SSIS-001 ↔ ssis00001, MGS, SOD, FC2)", tag: "ไอเดีย, MIT", url: "github.com/metatube-community/metatube-sdk-go" },
+    { icon: <IcFile />, name: "Javinizer", what: "แนวคิดการจัดระเบียบชื่อไฟล์ตามแพตเทิร์น มาตรฐาน .nfo ของ Kodi/Jellyfin และการรวมข้อมูลหลายแหล่ง", tag: "ไอเดีย, GPL-3.0", url: "github.com/jvlflame/Javinizer" },
+    { icon: <IcPoster />, name: "r18.dev, JavDB, JavBus, JavLibrary, MGStage", what: "แหล่งข้อมูลและมาตรฐานรหัสหนังญี่ปุ่นสำหรับโหมดดึงข้อมูลออนไลน์แบบ Opt-in", tag: "แหล่งข้อมูล", url: "r18.dev, javdb.com, javbus.com, javlibrary.com, mgstage.com" },
   ] },
   { title: "เครื่องมือที่แนบมาทำงานจริง", note: "ใช้ตามสัญญาอนุญาตของแต่ละตัว ข้อความเต็มอยู่ในโฟลเดอร์ tools\\licenses", files: [""], rows: [
     { icon: <IbPlay />, name: "FFmpeg", ver: "9.1", what: "ถอด แปลง ตรวจไฟล์เสีย วาดกราฟเสียง อ่านบิตเรต\nใช้ชุดจาก gyan.dev ไอคอนจาก Icons8", tag: "GPLv3", url: "ffmpeg.org" },
@@ -153,6 +159,7 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
   { title: "Medikammer", items: [
     { id: "folders", label: "โฟลเดอร์หนัง", icon: <IcFolder /> },
     { id: "shelf", label: "ชั้นวาง", icon: <IcShelf /> },
+    { id: "adult", label: "คลังหนังผู้ใหญ่", icon: <IcAdult /> },
     { id: "tone", label: "โทนสี", icon: <IcPalette /> },
     { id: "player", label: "เปิดเล่นหนัง", icon: <IcPlayBox /> },
   ] },

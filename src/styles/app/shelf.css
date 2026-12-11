@@ -62,6 +62,90 @@
 .empty-search { text-align: center; padding: 40px 6px 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 /* โฟลเดอร์ที่ตั้งไว้ไม่มีไฟล์หนังเลย ข้อความกับปุ่มอยู่กลางพื้นที่ชั้นวาง ไม่ชิดบน (BUGS ข้อ 318 พี่กันสั่ง "ปุ่มต้องอยู่ตรงกลาง") */
 .empty-search[data-shelf-nomovies] { min-height: 100%; justify-content: center; padding-top: 0; }
+/* คลังหนังผู้ใหญ่ (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md) */
+.javbar { display: flex; align-items: center; gap: 8px; padding: 7px 18px; border-bottom: 1px solid var(--line); background: var(--win2); flex-wrap: wrap; }
+.javbn1 { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; width: 100%; }
+.javbn1-code { font-weight: 700; color: var(--txt); white-space: nowrap; flex: none; }
+.javbn1-act { font-size: 12px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; min-width: 0; }
+.javmeta-row { display: flex; align-items: center; gap: 5px; margin: 2px 0 3px; min-height: 18px; overflow: hidden; }
+.javmeta-studio { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); white-space: nowrap; flex: none; }
+.javmeta-empty { font-size: 11px; color: var(--txt3); }
+.javcard { background: var(--win2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0 12px; display: flex; flex-direction: column; gap: 7px; }
+.javcard-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.javcard-ttl { font-weight: 700; font-size: 13px; line-height: 1.35; }
+.javchips { display: flex; flex-wrap: wrap; gap: 5px; }
+.javchip { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); background: #fff; color: var(--txt); font-family: inherit; }
+.javchip.act { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
+.javchip.act:hover { background: var(--accent-soft); }
+.javchip.act.fav { background: #fdf0f4; border-color: #d98aa3; }
+.javchip-wrap { padding: 0; overflow: hidden; }
+.javchip-btn { background: none; border: 0; color: inherit; font: inherit; padding: 2px 6px 2px 9px; cursor: pointer; }
+.javchip-heart { display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-left: 1px solid var(--line); color: var(--txt3); padding: 3px 7px 3px 6px; cursor: pointer; }
+.javchip-heart:hover { background: rgba(194, 48, 79, .08); color: #c2304f; }
+.javrecent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 14px; }
+.javrecent-grid.size-s { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
+.javrecent-grid.size-l { grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); gap: 16px; }
+.javrecent-card { display: grid; grid-template-columns: 120px 1fr; gap: 14px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--win2); cursor: pointer; transition: border-color .15s, background-color .15s; }
+.javrecent-grid.size-s .javrecent-card { grid-template-columns: 86px 1fr; gap: 10px; padding: 10px; }
+.javrecent-grid.size-l .javrecent-card { grid-template-columns: 164px 1fr; gap: 16px; padding: 14px; }
+.javrecent-card.has-wide { grid-template-columns: 190px 1fr; }
+.javrecent-grid.size-s .javrecent-card.has-wide { grid-template-columns: 140px 1fr; }
+.javrecent-grid.size-l .javrecent-card.has-wide { grid-template-columns: 245px 1fr; }
+.javrecent-card:hover { border-color: #d8a9b9; }
+.javrecent-card.sel { border-color: var(--accent); background: #fdf4f7; }
+.javrecent-cover { width: 100%; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: var(--win); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
+.javrecent-cover.wide { aspect-ratio: 16 / 10; align-self: start; }
+.javrecent-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.javrecent-grid.only { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+.javrecent-grid.only.size-s { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; }
+.javrecent-grid.only.size-l { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 18px; }
+.javrecent-grid.only.orient-wide { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.javrecent-grid.only.orient-wide.size-s { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+.javrecent-grid.only.orient-wide.size-l { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.javrecent-grid.only .javrecent-card { grid-template-columns: 1fr !important; padding: 4px; gap: 0; }
+.javrecent-body { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.javrecent-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.javrecent-ttl { font-weight: 700; font-size: 13.5px; line-height: 1.4; color: var(--txt); }
+.javrecent-acts { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
+.javact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 14px; }
+.javact-grid.size-s { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.javact-grid.size-l { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+.javact-grid.only { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.javact-grid.only.size-s { grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); }
+.javact-grid.only.size-l { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.javact-card { display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--line); background: var(--win2); overflow: hidden; cursor: pointer; transition: border-color .15s; }
+.javact-card:hover { border-color: #d8a9b9; }
+.javact-card.sel { outline: 2px solid var(--accent); border-color: var(--accent); }
+.javact-detail-photo { width: 100%; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--win); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.javact-detail-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.javact-movies { display: flex; flex-direction: column; gap: 6px; }
+.javact-mrow { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--win2); cursor: pointer; }
+.javact-mrow:hover { border-color: #d8a9b9; background: #fdf4f7; }
+.javact-mthumb { width: 34px; height: 50px; border-radius: 4px; overflow: hidden; background: var(--win); border: 1px solid var(--line); flex: none; display: flex; align-items: center; justify-content: center; }
+.javact-mthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.javact-minfo { flex: 1; min-width: 0; }
+.javact-mcode { font-weight: 700; font-size: 12px; color: var(--accent-ink); }
+.javact-mttl { font-size: 12px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.javact-photo { position: relative; aspect-ratio: 3 / 4; background: var(--win); border-bottom: 1px solid var(--line); cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.javact-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.javact-none { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--txt3); font-size: 12px; }
+.javact-heart { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255, 255, 255, .92); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.javact-heart:hover { background: #fff; }
+.javact-info { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.javact-name { font-weight: 700; font-size: 14px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.javact-acts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.javact-acts .btn { padding: 0 8px; min-width: 0; }
+.javchip.studio { background: var(--info-soft); border-color: var(--info); color: var(--info-ink); font-weight: 600; cursor: pointer; }
+.javpill { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 700; }
+.javpill.code { background: var(--accent-soft); color: var(--accent-ink); }
+.javpill.ok { background: var(--ok-soft); color: var(--ok-ink); }
+.javpill.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.javcard-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.javcard-acts .btn { height: 29px; min-width: 0; }
+.javform { display: flex; flex-direction: column; gap: 10px; }
+.javgrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.javfld { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--txt2); }
+.javfld .input { height: 34px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--txt); font: inherit; font-weight: 400; padding: 0 10px; }
 .minirow { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .btn-ghost.pressed { background-color: #faedf1; border: 1px solid #d8a9b9; color: var(--accent-ink); }
 

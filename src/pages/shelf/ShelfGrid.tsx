@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Skel, chText } from "../../components/ui";
 import { useToast } from "../../components/Toasts";
 import { useMovieFrame } from "../../lib/frames";
-import { api, thumbUrl, type Movie } from "../../lib/api";
+import { api, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
+import { IcLike, LIKE_PINK } from "../../components/icons";
+import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { kindOf, labelOf } from "../../lib/status";
 import { kb } from "../../lib/popup";
 import { useLongName } from "../../lib/longName";
@@ -66,7 +68,7 @@ function packRows(items: (Movie | null)[], avail: number, bw: number, gap: numbe
 }
 
 /** pending = เรื่องที่เจอในโฟลเดอร์แต่ยังอ่านไม่เสร็จ · ขึ้นเป็นโครงจางต่อท้ายชั้น เต็มแถวที่ค้างกับอีกหนึ่งแถว (ไม่วาดครบทุกเรื่อง ชั้น 500 เรื่องจะหนัก) */
-export function ShelfGrid(p: { multi?: Set<string>; list: Movie[]; size: "s" | "m" | "l"; selId: string | null; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean; pending: number }) {
+export function ShelfGrid(p: { multi?: Set<string>; list: Movie[]; size: "s" | "m" | "l"; selId: string | null; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean; pending: number; adult?: boolean; javMap?: Record<string, JavMeta>; javNameMode?: "romaji" | "kanji" | "both"; javFavActresses?: string[] }) {
   const { ref, w, perRow } = usePerRow(p.size);
   const { w: base, gap } = SIZES[p.size];
   const skel = Math.min(p.pending, ((perRow - (p.list.length % perRow)) % perRow) + perRow);
@@ -84,7 +86,7 @@ export function ShelfGrid(p: { multi?: Set<string>; list: Movie[]; size: "s" | "
       {rows.map((row, i) => (
         <div key={i} className="shelf">
           {row.map((m, j) => m
-            ? <Book key={m.id} m={m} width={bookWidth(m, bw)} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} onSel={p.onSel} used={p.used} reminder={p.reminder} showNames={p.showNames} showDots={p.showDots} showFrames={p.showFrames} />
+            ? <Book key={m.id} m={m} width={bookWidth(m, bw)} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} onSel={p.onSel} used={p.used} reminder={p.reminder} showNames={p.showNames} showDots={p.showDots} showFrames={p.showFrames} adult={p.adult} jav={p.javMap?.[m.id]} javNameMode={p.javNameMode} javFavActresses={p.javFavActresses} />
             : <SkelBook key={"skel" + j} size={p.size} i={j} />)}
         </div>
       ))}
@@ -184,9 +186,12 @@ export function Stars({ m }: { m: Movie }) {
   );
 }
 
-function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean }) {
-  const { m } = p;
+function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean; adult?: boolean; jav?: JavMeta; javNameMode?: "romaji" | "kanji" | "both"; javFavActresses?: string[] }) {
+  const { m, adult, jav } = p;
   const k = kindOf(m, p.reminder);
+  const actNames = adult && jav?.actresses.length ? jav.actresses.map((a) => actressLabel(a, p.javNameMode ?? "romaji")).filter(Boolean) : [];
+  const actText = actNames.join(", ");
+  const hasFavAct = actNames.some((n) => isFavActress(p.javFavActresses, n));
   // แบบเก็บปีไว้ท้าย แยกชื่อเรื่องกับปีในวงเล็บ ส่วนชื่อจางตรงที่ล้น ปีอยู่ท้ายเสมอ (BUGS ข้อ 51 · lib/longName.ts)
   const ln = useLongName();
   const ym = ln === "year" ? m.name.match(/^(.*?)\s*(\(\d{4}\))$/) : null;
@@ -221,8 +226,22 @@ function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel
         <div className="bname">
           {/* สามบรรทัด ชื่อ · เครื่องหมาย · ป้าย ตรงแนวกันทุกเรื่อง (พี่กันสั่ง 9 พ.ย. 2569 "ให้มันเป้นระเบีบย" · เลือกแบบ ค จากมอคอัป pick-ui แท็บ 5) · ชื่อยาวตัดท้าย ชี้ดูชื่อเต็ม */}
           {/* เนื้อชื่ออยู่ในกล่องลูก bn1-run ชื่อวิ่งด้วย transform ของกล่องลูก จอวาดแน่นอน เดิมวิ่งด้วย text-indent ค่าเปลี่ยนแต่จอไม่วาด ชื่อค้าง (BUGS ข้อ 257.6) */}
-          {p.showNames && <div className="bn1"><span className="bn1-run">{ym ? <><span className="bn1-t"><Hl text={ym[1]} used={p.used} /></span><span className="bn1-y">{ym[2]}</span></> : <Hl text={m.name} used={p.used} />}</span></div>}
+          {p.showNames && (adult ? (
+            <div className="bn1">
+              <span className="javbn1">
+                <span className="javbn1-code"><Hl text={jav?.code || m.name} used={p.used} /></span>
+                {actText && <span className="javbn1-act" title={actText}>{hasFavAct && <IcLike size={11} fill stroke={LIKE_PINK} />}<Hl text={actText} used={p.used} /></span>}
+              </span>
+            </div>
+          ) : (
+            <div className="bn1"><span className="bn1-run">{ym ? <><span className="bn1-t"><Hl text={ym[1]} used={p.used} /></span><span className="bn1-y">{ym[2]}</span></> : <Hl text={m.name} used={p.used} />}</span></div>
+          ))}
           {(p.showNames || p.showDots || m.shownLink || !!m.likes?.length) && <div className="bn2">{p.showDots && <Badge kind={k} title={labelOf(m, p.reminder)} />}{m.shownLink && <LinkMark />}{p.showNames && <Stars m={m} />}<LikeMark m={m} /></div>}
+          {p.showNames && adult && (
+            <div className="javmeta-row">
+              {jav?.studio ? <span className="javmeta-studio">{jav.studio}</span> : <span className="javmeta-empty">ยังไม่มีข้อมูล</span>}
+            </div>
+          )}
           {p.showNames && <BookTags m={m} />}
         </div>
       )}

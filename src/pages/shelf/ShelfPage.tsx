@@ -34,6 +34,10 @@ import FolderMenu, { isHiddenMovie, useHiddenFolders } from "./FolderMenu";
 import { useTtlAlign } from "./useTtlAlign";
 import { useKeepSel } from "./useKeepSel";
 import type { Movie } from "../../lib/api";
+import { actressLabel, isFavActress, useJavMeta } from "../../lib/javMeta";
+import { JavFilterBar, type JavFilter } from "./JavParts";
+import JavBatchDialog from "./JavBatchDialog";
+import JavRenameDialog from "./JavRenameDialog";
 
 
 let filterMemo: CoverFilter = "all";
@@ -42,9 +46,22 @@ let starMemo: StarFilter = "all";
 const driveLater = new Set<string>();
 
 /** sel เก็บที่ตัวโปรแกรม (App) ไม่ใช่ในหน้านี้ · ไปหน้าข้อมูลไฟล์หรือใส่โปสเตอร์แล้วกลับมา ต้องยังเลือกเรื่องเดิมอยู่ */
-export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, onGraph, onBitrate, onAv, onWatch, onGrab, sel, setSel }: { onWatch: (path: string, id: string, fromStart?: boolean) => void; onGrab: (path: string, id: string) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: (id: string) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; sel: string | null; setSel: (id: string | null) => void }) {
+export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, onInfo, onCheck, onGraph, onBitrate, onAv, onWatch, onGrab, sel, setSel }: { adult?: boolean; onWatch: (path: string, id: string, fromStart?: boolean) => void; onGrab: (path: string, id: string) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: (id: string) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; sel: string | null; setSel: (id: string | null) => void }) {
   const { settings, update } = useSettings();
-  const { movies, folders, scanning, progress, scan } = useLibrary();
+  const { movies: allMovies, folders, scanning, progress, scan } = useLibrary();
+  const jav = useJavMeta();
+  const javNameMode = settings?.javNameMode ?? "romaji";
+  const javFavs = settings?.javFavActresses ?? [];
+  const [javFilter, setJavFilter] = useState<JavFilter>({ actress: "", studio: "", tag: "", state: "all", favOnly: false });
+  const [onlyImages, setOnlyImages] = useState(false);
+  const [importingNfo, setImportingNfo] = useState(false);
+  const [batchMovies, setBatchMovies] = useState<Movie[] | null>(null);
+  const [renameMovies, setRenameMovies] = useState<Movie[] | null>(null);
+  const scopeFolders = useMemo(() => (adult ? settings?.adultFolders ?? [] : settings?.folders ?? []).map((f) => f.toLowerCase()), [adult, settings?.adultFolders, settings?.folders]);
+  const movies = useMemo(() => {
+    if (!scopeFolders.length) return [];
+    return allMovies.filter((m) => scopeFolders.includes(m.root.toLowerCase()));
+  }, [allMovies, scopeFolders]);
   const toast = useToast();
   const skelPreview = useSkelPreview();
   const [query, setQuery] = useState("");
@@ -63,7 +80,7 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
     if (String(e).includes("หาโปรแกรมเล่นหนัง")) onPage("settings");
   });
   const reveal = (m: Movie) => api.revealMovie(m.path).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
-  const mm = useMovieMenu({ movies, scanning, selId: sel, setSel, onPage, onPoster, onInfo, onCheck, onGraph, onBitrate, onAv, play, reveal, onWatch: (m, fs) => onWatch(m.path, m.id, fs), onGrab: (m) => onGrab(m.path, m.id) });
+  const mm = useMovieMenu({ adult, onJavBatch: (m) => setBatchMovies([m]), onJavRename: (m) => setRenameMovies([m]), movies, scanning, selId: sel, setSel, onPage, onPoster, onInfo, onCheck, onGraph, onBitrate, onAv, play, reveal, onWatch: (m, fs) => onWatch(m.path, m.id, fs), onGrab: (m) => onGrab(m.path, m.id) });
   // เลือกเรื่องไว้ สลับแล้วเลื่อนให้เรื่องนั้นอยู่กลางจอ (BUGS ข้อ 359.9 ลองแล้ว เลือกเรื่องที่เลื่อนไว้ 1,447 จุด สลับแล้วกลับบนสุด เรื่องที่เลือกหลุดจอทั้งไปและกลับ)
   useEffect(() => {
     const w = wrapRef.current;
@@ -86,9 +103,27 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
   const orient = settings?.coverOrient ?? "tall";
   // โฟลเดอร์ที่ซ่อนจากชั้นวาง จัดการในเมนูโฟลเดอร์บนแถบชื่อ (BUGS ข้อ 178.19)
   const hidFolders = useHiddenFolders();
-  const inScope = useMemo(() => (hidFolders.length ? movies.filter((m) => !isHiddenMovie(m, settings?.folders ?? [], hidFolders)) : movies), [movies, hidFolders, settings?.folders]);
-  const found = useMemo(() => searchByName(inScope, query, (m) => m.name), [inScope, query]);
-  const covered = useMemo(() => sortMovies(found.items, sort, reminder).map((m) => withCover(m, orient)), [found.items, sort, reminder, orient]);
+  const inScope = useMemo(() => (hidFolders.length && !adult ? movies.filter((m) => !isHiddenMovie(m, settings?.folders ?? [], hidFolders)) : movies), [movies, hidFolders, settings?.folders, adult]);
+  const found = useMemo(() => searchByName(inScope, query, (m) => {
+    if (!adult) return m.name;
+    const x = jav.map[m.id];
+    if (!x) return m.name;
+    return [m.name, x.code, x.titleOrig, x.titleEn, x.studio, ...x.actresses.map((a) => `${a.name} ${a.romaji} ${a.kanji}`), ...x.tags].filter(Boolean).join(" ");
+  }), [inScope, query, adult, jav.map]);
+  const javFiltered = useMemo(() => {
+    if (!adult) return found.items;
+    return found.items.filter((m) => {
+      const x = jav.map[m.id];
+      if (javFilter.state === "has" && !x) return false;
+      if (javFilter.state === "none" && x) return false;
+      if (javFilter.actress && !(x?.actresses ?? []).some((a) => actressLabel(a, javNameMode) === javFilter.actress)) return false;
+      if (javFilter.favOnly && !(x?.actresses ?? []).some((a) => isFavActress(javFavs, actressLabel(a, javNameMode)))) return false;
+      if (javFilter.studio && x?.studio !== javFilter.studio) return false;
+      if (javFilter.tag && !(x?.tags ?? []).includes(javFilter.tag)) return false;
+      return true;
+    });
+  }, [adult, found.items, jav.map, javFilter, javNameMode, javFavs]);
+  const covered = useMemo(() => sortMovies(javFiltered, sort, reminder).map((m) => withCover(m, orient)), [javFiltered, sort, reminder, orient]);
   const [filter, setFilterNow] = useState<CoverFilter>(filterMemo);
   const setFilter = (v: CoverFilter) => { filterMemo = v; setFilterNow(v); };
   const [star, setStarNow] = useState<StarFilter>(starMemo);
@@ -129,12 +164,12 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
   const top = (
       <div className="topbar shelf-ttl" data-shelfttl>
         <div className="tbleft">
-          <FolderMenu onSettings={() => { requestSettingsSec("folders"); onPage("settings"); }} />
+          <FolderMenu adult={adult} onSettings={() => { requestSettingsSec(adult ? "adult" : "folders"); onPage("settings"); }} />
           {/* ที่ว่างให้จับลากหน้าต่าง ระหว่างปุ่มโฟลเดอร์กับช่องค้นหา (BUGS ข้อ 347 พี่กันสั่ง "ขอที่ว่างขนาดพอประมาณ เอาตรงกลางเลย") */}
           <span className="ttl-drag" data-tauri-drag-region data-shelf-drag />
         </div>
         {/* ช่องค้นหาพื้นชมพูเข้มขึ้นนิดหน่อย · ทุกดาวกับเรียงตามรวมเป็นปุ่มเดียว · อ่านโฟลเดอร์ใหม่เหลือไอคอนเดียว (BUGS ข้อ 178.4) */}
-        <SearchBox value={query} onChange={setQuery} placeholder="ค้นหาชื่อหนัง" label="ค้นหาชื่อหนัง" swapLabel={found.swapped ? found.used : ""} width="100%" />
+        <SearchBox value={query} onChange={setQuery} placeholder={adult ? "ค้นหารหัส ชื่อเรื่อง นักแสดง สตูดิโอ" : "ค้นหาชื่อหนัง"} label={adult ? "ค้นหาคลังหนังผู้ใหญ่" : "ค้นหาชื่อหนัง"} swapLabel={found.swapped ? found.used : ""} width="100%" />
         <SortMenu sort={sort} onSort={(v) => update({ sort: v as typeof sort })} star={star} onStar={setStar} showStar={movies.length > 0} />
       </div>
   );
@@ -168,6 +203,27 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
           )}
         </div>
       </div>
+      {adult && scopeFolders.length > 0 && (
+        <JavFilterBar
+          movies={movies}
+          onlyImages={onlyImages}
+          onOnlyImages={() => setOnlyImages((v) => !v)}
+          filter={javFilter}
+          onChange={setJavFilter}
+          importing={importingNfo}
+          onOpenBatch={() => setBatchMovies(list.length ? list : movies)}
+          onOpenRename={() => setRenameMovies(list.length ? list : movies)}
+          onImportAll={async () => {
+            setImportingNfo(true);
+            let ok = 0;
+            for (const m of movies) {
+              try { if (await jav.importNfo(m.id, m.path)) ok++; } catch { /* ข้ามเรื่องที่อ่านไม่ได้ */ }
+            }
+            setImportingNfo(false);
+            toast({ kind: ok > 0 ? "ok" : "info", title: ok > 0 ? `นำเข้า .nfo แล้ว ${ok} เรื่อง` : "ไม่พบไฟล์ .nfo ในโฟลเดอร์" });
+          }}
+        />
+      )}
       <div className="content">
         <div className="shelfwrap" ref={wrapRef} onContextMenu={mm.onContextMenu} onClickCapture={mm.onClickCapture}>
           {resume > 0 && (
@@ -219,25 +275,42 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
               </div>
             </div>
           ))}
-          {emptyNote({ scanning, skelPreview, movies, folders, missingFolders, query, setQuery, list, found, filter, setFilter, star, setStar, scan,
-            goFolders: () => { requestSettingsSec("folders"); onPage("settings"); } }) ?? ((scanning && movies.length === 0) || skelPreview ? (
+          {adult && scopeFolders.length === 0 ? (
+            <div className="empty-search" data-shelf-nomovies>
+              <div style={{ fontSize: 14 }}>ยังไม่ได้ตั้งค่าโฟลเดอร์สำหรับคลังหนังผู้ใหญ่</div>
+              <div className="small">แยกโฟลเดอร์และข้อมูลออกจากชั้นวางหนังปกติ เพิ่มโฟลเดอร์ได้ในหน้าตั้งค่า</div>
+              <div className="minirow">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { requestSettingsSec("adult"); onPage("settings"); }}><IcSettings size={15} />ไปตั้งค่าโฟลเดอร์</button>
+              </div>
+            </div>
+          ) : (emptyNote({ scanning, skelPreview, movies, folders, missingFolders, query, setQuery, list, found, filter, setFilter, star, setStar, scan,
+            goFolders: () => { requestSettingsSec(adult ? "adult" : "folders"); onPage("settings"); } }) ?? ((scanning && movies.length === 0) || skelPreview ? (
             <SkeletonShelf size={size} />
           ) : view === "grid" ? (
             <ShelfGrid multi={mm.multi} list={list} size={size} selId={selected?.id ?? null} onSel={(id) => setSel(selected?.id === id ? null : id)} used={found.used} reminder={reminder}
-              showNames={settings?.showNames ?? true} showDots={settings?.showDots ?? true} showFrames={settings?.showFrames ?? false}
-              pending={scanning && !query && progress ? Math.max(0, progress.total - movies.length) : 0} />
+              showNames={onlyImages ? false : (settings?.showNames ?? true)} showDots={onlyImages ? false : (settings?.showDots ?? true)} showFrames={settings?.showFrames ?? false}
+              pending={scanning && !query && progress ? Math.max(0, progress.total - movies.length) : 0}
+              adult={adult} javMap={adult ? jav.map : undefined} javNameMode={javNameMode} javFavActresses={javFavs} />
           ) : (
             <ShelfTable multi={mm.multi} size={size} list={list} selId={selected?.id ?? null} onSel={(id) => setSel(selected?.id === id ? null : id)} used={found.used} reminder={reminder} showFrames={settings?.showFrames ?? false} />
-          ))}
+          )))}
         </div>
         {/* key ต่อเรื่อง สลับเรื่องแล้วสร้างแผงกับปุ่มใหม่ ไม่ใช้ปุ่มเดิมซ้ำ (เดิมปุ่มชมพูค่อย ๆ เปลี่ยนเป็นเขียวตอนสลับเรื่อง) */}
         {selected && (
-          <Detail key={selected.id} m={selected} showFrames={settings?.showFrames ?? false} scanning={scanning} reminder={reminder} onPage={onPage} onCheck={onCheck} onGraph={onGraph} onBitrate={onBitrate} onAv={onAv} onPoster={onPoster} onMerge={onMerge} onInfo={() => onInfo(selected.id)} onClose={() => setSel(null)}
+          <Detail key={selected.id} m={selected} adult={adult}
+            onFilterActress={adult ? (name) => setJavFilter((f) => ({ ...f, actress: name })) : undefined}
+            onFilterStudio={adult ? (name) => setJavFilter((f) => ({ ...f, studio: name })) : undefined}
+            onFilterTag={adult ? (tag) => setJavFilter((f) => ({ ...f, tag })) : undefined}
+            onOpenBatch={adult ? () => setBatchMovies([selected]) : undefined}
+            onOpenRename={adult ? () => setRenameMovies([selected]) : undefined}
+            showFrames={settings?.showFrames ?? false} scanning={scanning} reminder={reminder} onPage={onPage} onCheck={onCheck} onGraph={onGraph} onBitrate={onBitrate} onAv={onAv} onPoster={onPoster} onMerge={onMerge} onInfo={() => onInfo(selected.id)} onClose={() => setSel(null)}
             renameAsk={mm.renameFor === selected.id} onRenameAsked={mm.renameDone} unlinkAsk={mm.unlinkFor === selected.id} onUnlinkAsked={mm.unlinkDone}
             onPlay={() => play(selected)} onWatch={(fs) => onWatch(selected.path, selected.id, fs)} onGrab={() => onGrab(selected.path, selected.id)} onReveal={() => reveal(selected)} />
         )}
       </div>
       {mm.node}
+      {adult && batchMovies && <JavBatchDialog open movies={batchMovies} onClose={() => setBatchMovies(null)} onCoverCrop={onMerge} />}
+      {adult && renameMovies && <JavRenameDialog open movies={renameMovies} onClose={() => setRenameMovies(null)} />}
       {/* แถบสถานะล่างแบบโปรแกรม บอกจำนวนเรื่องกับความหมายเครื่องหมาย ไม่กินที่ด้านบน · ใช้รูปเดียวกับบนชั้น (พี่กันสั่ง 9 พ.ย. 2569 "มันมีเเค่สี มันควรเป้นรูปเดียวกัน") */}
       <div className="statusbar" data-statusbar>
         <span className="sbleft"><span>{query || filter !== "all" || star !== "all" ? <>เจอ {list.length} จาก <span className="nw">{movies.length} เรื่อง</span></> : <>หนังทั้งหมด <span className="nw">{movies.length} เรื่อง</span></>}</span>

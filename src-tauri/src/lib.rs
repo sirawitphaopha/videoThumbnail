@@ -67,6 +67,10 @@ pub fn run() {
         media::check::check_start, media::check::check_cancel, media::check::check_running, media::check::play_at, media::players::list_players,
         audio::audiograph::graph_info, audio::audiograph::graph_exist, audio::audiograph::graph_overview, audio::audiograph::graph_window, audio::audiograph::play::graph_pcm, audio::audiograph::graph_psd, audio::audiograph::graph_cancel, audio::audiograph::graph_save, audio::graphimg::graph_save_image,
         audio::audiograph::graph_cache_info, audio::audiograph::graph_cache_clear, audio::audiograph::graph_dev_forget,
+        app::javmeta::jav_parse_code, app::javmeta::jav_meta_list, app::javmeta::jav_meta_save, app::javmeta::jav_meta_remove, app::javmeta::jav_nfo_import, app::javmeta::jav_nfo_export,
+        app::javmeta::fetch::jav_fetch_one, app::javmeta::fetch::jav_download_cover, app::javmeta::fetch::jav_download_cover_to, app::javmeta::fetch::jav_save_actress_photo, app::javmeta::fetch::jav_cache_clear,
+        app::javmeta::webview::jav_web_open, app::javmeta::webview::jav_web_grab, app::javmeta::webview::jav_web_region_start, app::javmeta::webview::jav_web_region_poll, app::javmeta::webview::jav_web_close, app::javmeta::webview::jav_web_clear_profile,
+        app::javmeta::rename::jav_rename_preview, app::javmeta::rename::jav_rename_apply,
     ]);
     #[cfg(not(debug_assertions))]
     let handler = typed(tauri::generate_handler![
@@ -94,6 +98,10 @@ pub fn run() {
         media::check::check_start, media::check::check_cancel, media::check::check_running, media::check::play_at, media::players::list_players,
         audio::audiograph::graph_info, audio::audiograph::graph_exist, audio::audiograph::graph_overview, audio::audiograph::graph_window, audio::audiograph::play::graph_pcm, audio::audiograph::graph_psd, audio::audiograph::graph_cancel, audio::audiograph::graph_save, audio::graphimg::graph_save_image,
         audio::audiograph::graph_cache_info, audio::audiograph::graph_cache_clear,
+        app::javmeta::jav_parse_code, app::javmeta::jav_meta_list, app::javmeta::jav_meta_save, app::javmeta::jav_meta_remove, app::javmeta::jav_nfo_import, app::javmeta::jav_nfo_export,
+        app::javmeta::fetch::jav_fetch_one, app::javmeta::fetch::jav_download_cover, app::javmeta::fetch::jav_download_cover_to, app::javmeta::fetch::jav_save_actress_photo, app::javmeta::fetch::jav_cache_clear,
+        app::javmeta::webview::jav_web_open, app::javmeta::webview::jav_web_grab, app::javmeta::webview::jav_web_region_start, app::javmeta::webview::jav_web_region_poll, app::javmeta::webview::jav_web_close, app::javmeta::webview::jav_web_clear_profile,
+        app::javmeta::rename::jav_rename_preview, app::javmeta::rename::jav_rename_apply,
     ]);
     let builder = builder.invoke_handler(move |invoke| {
         app::actlog::invoke(invoke.message.command(), invoke.message.payload());

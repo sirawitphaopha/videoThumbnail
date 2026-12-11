@@ -207,7 +207,13 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, on_hash: &dyn Fn(f64)) {
     let (folders, originals) = {
         let s = app.state::<SettingsStore>();
         let s = s.current.lock_or_recover();
-        (s.folders.clone(), s.originals_folder.clone())
+        let mut all = s.folders.clone();
+        for f in &s.adult_folders {
+            if !all.iter().any(|x| x.eq_ignore_ascii_case(f)) {
+                all.push(f.clone());
+            }
+        }
+        (all, s.originals_folder.clone())
     };
     let env = ScanEnv { tools: &tools, thumbs: &local.join("thumbs"), work: &local.join("tmp"), folders: &folders, originals: &originals, workers: 1 };
     let mtime = md.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
@@ -300,7 +306,13 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
     let (folders, originals) = {
         let s = app.state::<SettingsStore>();
         let s = s.current.lock_or_recover();
-        (s.folders.clone(), s.originals_folder.clone())
+        let mut all = s.folders.clone();
+        for f in &s.adult_folders {
+            if !all.iter().any(|x| x.eq_ignore_ascii_case(f)) {
+                all.push(f.clone());
+            }
+        }
+        (all, s.originals_folder.clone())
     };
     let _ = app.emit("scan-started", &folders);
     std::thread::spawn(move || {

@@ -63,6 +63,9 @@ export const IcBrand = ({ size = 24 }: P) =>
   svg(size, 2, "#e07a9f", <><rect x="3" y="3" width="5" height="18" rx="1" /><rect x="10" y="3" width="5" height="18" rx="1" /><path d="M17.5 4.5l3.5 1-4 15.5-3.4-1" /></>);
 export const IcShelf = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <path d="M3 20h18M5 20V6h4v14M11 20V4h4v16M17 20l2-12 3 .6-2 11.4" />);
+/** คลังหนังผู้ใหญ่ (ROADMAP ข้อ 20.8 · แยกจากชั้นวางหนังปกติ) */
+export const IcAdult = ({ size = 18, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></>);
 export const IcPoster = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 15l3-3 2 2 3-3 2 2" /><circle cx="9" cy="8" r="1.5" /></>);
 export const IcCheck = ({ size = 18, stroke = "currentColor" }: P) =>

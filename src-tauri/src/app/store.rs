@@ -96,6 +96,23 @@ pub struct Settings {
     /// คีย์ลัดที่ตั้งเอง รหัสคำสั่งในทะเบียน src/lib/keymap.ts ไปเป็นรายการคีย์ เช่น "Ctrl+Shift+KeyS" · คำสั่งที่ไม่มีในนี้ใช้คีย์ตั้งต้น
     /// รายการว่างคือไม่ใช้คีย์ใดเลย (BUGS ข้อ 162.3 พี่กันสั่ง 28 พ.ย. 2569 "หน้าตั้งค่าที่เขียนคีย์ลัดทั้งหมด ในทุกฟังชั่น และสามารถปรับได้")
     pub hotkeys: std::collections::BTreeMap<String, Vec<String>>,
+    /// โฟลเดอร์ของหน้าคลังหนังผู้ใหญ่ แยกจาก folders ของชั้นวางหนังปกติ (ROADMAP ข้อ 20.8)
+    pub adult_folders: Vec<String>,
+    /// อนุญาตออกเน็ตดึงข้อมูลหนังผู้ใหญ่ตามรหัส · ตั้งต้นปิดเพื่อคงหลักการออฟไลน์เป็นหลัก (ROADMAP ข้อ 20.7)
+    pub jav_online_enabled: bool,
+    /// ชื่อนักแสดงที่แสดงบนชั้นวาง "romaji" | "kanji" | "both"
+    pub jav_name_mode: String,
+    /// DMM / FANZA Affiliate API v3 (ไม่บังคับ)
+    pub jav_dmm_api_id: String,
+    pub jav_dmm_aff_id: String,
+    /// Proxy สำหรับดึงข้อมูลหนัง (ไม่บังคับ)
+    pub jav_proxy: String,
+    /// แพตเทิร์นตั้งชื่อไฟล์ตามรหัสตั้งต้น
+    pub jav_rename_pattern: String,
+    /// รายชื่อนักแสดงที่กดหัวใจไว้ในคลังหนังผู้ใหญ่
+    pub jav_fav_actresses: Vec<String>,
+    /// รูปนักแสดงที่ผู้ใช้เลือกเอง (ชื่อนักแสดง -> ที่อยู่ไฟล์รูป)
+    pub jav_actress_photos: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -141,6 +158,15 @@ impl Default for Settings {
             sub_player: "mpv".into(),
             extract_pattern: crate::media::extract::DEFAULT_PATTERN.into(),
             hotkeys: Default::default(),
+            adult_folders: vec![],
+            jav_online_enabled: false,
+            jav_name_mode: "romaji".into(),
+            jav_dmm_api_id: String::new(),
+            jav_dmm_aff_id: String::new(),
+            jav_proxy: String::new(),
+            jav_rename_pattern: "{code} [{actress}] {title}".into(),
+            jav_fav_actresses: vec![],
+            jav_actress_photos: Default::default(),
         }
     }
 }
@@ -168,6 +194,7 @@ impl Settings {
         self.default_check = pick(&self.default_check, &["quick", "full"], &d.default_check);
         self.cover_size = pick(&self.cover_size, &["s", "m", "l"], &d.cover_size);
         self.view_mode = pick(&self.view_mode, &["grid", "table"], &d.view_mode);
+        self.jav_name_mode = pick(&self.jav_name_mode, &["romaji", "kanji", "both"], &d.jav_name_mode);
         self.cover_orient = pick(&self.cover_orient, &["tall", "wide"], &d.cover_orient);
         self.link_store = pick(&self.link_store, &["beside", "app", "link"], &d.link_store);
         self.normalize_link_stores();
@@ -405,8 +432,8 @@ pub fn set_settings(app: tauri::AppHandle, store: State<'_, SettingsStore>, patc
     let next: Settings = serde_json::from_value(merged).map_err(|e| format!("ค่าที่ส่งมาผิดชนิด: {e}"))?;
     let next = next.sanitize();
     store.save(&next)?;
-    // รายชื่อโฟลเดอร์หรือสวิตช์เฝ้าโฟลเดอร์เปลี่ยน ตั้งตัวเฝ้าใหม่ (BUGS ข้อ 312.1)
-    let rewatch = cur.folders != next.folders || cur.watch_folders != next.watch_folders;
+    // รายชื่อโฟลเดอร์หรือสวิตช์เฝ้าโฟลเดอร์เปลี่ยน ตั้งตัวเฝ้าใหม่ (BUGS ข้อ 312.1 · รวมโฟลเดอร์คลังหนังผู้ใหญ่ข้อ 20.8)
+    let rewatch = cur.folders != next.folders || cur.adult_folders != next.adult_folders || cur.watch_folders != next.watch_folders;
     *cur = next.clone();
     drop(cur);
     if rewatch { crate::app::library::watch::refresh(&app); }

@@ -16,6 +16,9 @@ import SettingsPage from "./pages/settings/SettingsPage";
 import BitratePage from "./pages/bitrate/BitratePage";
 import DevParts from "./pages/dev/DevParts";
 import ShelfPage from "./pages/shelf/ShelfPage";
+import JavRecentPage from "./pages/shelf/JavRecentPage";
+import JavActressesPage from "./pages/shelf/JavActressesPage";
+import { useJavMeta } from "./lib/javMeta";
 import { withCover } from "./pages/shelf/ShelfGrid";
 import PosterPage, { posterStartOf, type PosterStart } from "./pages/poster/PosterPage";
 import LinkPage from "./pages/link/LinkPage";
@@ -95,6 +98,7 @@ function Frame() {
   const infoMovie = infoRaw ? withCover(infoRaw, "tall") : null;
   /** เรื่องที่เลือกบนชั้นวาง เก็บไว้ตรงนี้ ไปหน้าอื่นแล้วกลับมาต้องยังเลือกเรื่องเดิม */
   const [shelfSel, setShelfSel] = useState<string | null>(null);
+  const [adultSel, setAdultSel] = useState<string | null>(null);
   /** มาจากปุ่มบนการ์ดสถานะของชั้นวาง · หน้าตรวจไฟล์ตรวจเรื่องนั้นเลย หรือเปิดผลตรวจ */
   const [checkReq, setCheckReq] = useState<CheckReq | null>(null);
   /** มาจากปุ่มกราฟเสียงในแผงขวาของชั้นวาง หรือปุ่มดูกราฟเสียงช่วงนี้ในหน้าต่างผลตรวจ */
@@ -138,9 +142,15 @@ function Frame() {
   const navChain = useRef<Promise<unknown>>(Promise.resolve());
   const collapsed = settings?.sidebarCollapsed ?? false;
   const reminder = settings?.recheckReminderDays ?? 30;
+  const adultRoots = useMemo(() => new Set((settings?.adultFolders ?? []).map((f) => f.toLowerCase())), [settings?.adultFolders]);
+  const jav = useJavMeta();
+  const adultCount = useMemo(() => (adultRoots.size ? movies.filter((m) => adultRoots.has(m.root.toLowerCase())).length : 0), [movies, adultRoots]);
+  const recentCount = useMemo(() => (adultRoots.size ? movies.filter((m) => adultRoots.has(m.root.toLowerCase()) && !!jav.map[m.id]).length : 0), [movies, adultRoots, jav.map]);
+  const actressCount = settings?.javFavActresses?.length ?? 0;
+  const regularCount = movies.length - adultCount;
   const checkCount = useMemo(() => movies.filter((m) => { const k = kindOf(m, reminder); return k === "warn" || k === "bad"; }).length, [movies, reminder]);
   const totalSize = useMemo(() => movies.filter((m) => !m.missing).reduce((s, m) => s + m.size, 0), [movies]);
-  const firstRun = !!settings && settings.folders.length === 0 && !parts;
+  const firstRun = !!settings && settings.folders.length === 0 && (settings.adultFolders?.length ?? 0) === 0 && !parts;
 
   return (
     <div className="app">
@@ -157,7 +167,10 @@ function Frame() {
               navChain.current = navChain.current.catch(() => {}).then(() => update({ sidebarCollapsed: next }));
               return navChain.current;
             }}
-            shelfCount={movies.length}
+            shelfCount={regularCount}
+            adultCount={adultCount}
+            recentCount={recentCount}
+            actressCount={actressCount}
             checkCount={checkCount}
             linkCount={linkWaiting}
             foot={settings.folders.length ? { folders: settings.folders.length, totalSize: fmtSize(totalSize) } : null}
@@ -167,6 +180,9 @@ function Frame() {
               <>
                 {slot("shelf", infoMovie ? <FileInfoPage m={infoMovie} onBack={() => setInfoId(null)} onAv={(path) => { setInfoId(null); setAvPath(path); setPage("av"); }} />
                   : <ShelfPage onWatch={(path, id, fs) => openWatch(path, id, 0, true, true, !!fs)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPosterFromWatch(false); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} sel={shelfSel} setSel={setShelfSel} />)}
+                {slot("adult", <ShelfPage adult onWatch={(path, id, fs) => openWatch(path, id, 0, true, true, !!fs)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPosterFromWatch(false); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} sel={adultSel} setSel={setAdultSel} />)}
+                {slot("recent", <JavRecentPage onWatch={(path, id, fs) => openWatch(path, id, 0, true, true, !!fs)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPosterFromWatch(false); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} />)}
+                {slot("actresses", <JavActressesPage onPage={goPage} onOpenMovie={(id) => { setAdultSel(id); goPage("adult"); }} />)}
                 {slot("watch", <WatchPage onGrab={openGrab} go={{
                   onClosed: () => { if (watchFromShelf.current) { watchFromShelf.current = false; setPage("shelf"); } },
                   onCover: (movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPosterFromWatch(true); setPage("poster"); },

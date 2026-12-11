@@ -10,9 +10,13 @@ import { openLinkRow } from "../../lib/linkJob";
 import { useEscClose } from "../../lib/popup";
 import { useToast } from "../../components/Toasts";
 import { copyText } from "../../components/CtxMenu";
+import { saveCoverAs, useJavMeta } from "../../lib/javMeta";
 import MovieMenu, { MultiMenu, type MenuAct, type MultiAct } from "./MovieMenu";
 
 type Opts = {
+  adult?: boolean;
+  onJavBatch?: (m: Movie) => void;
+  onJavRename?: (m: Movie) => void;
   movies: Movie[]; scanning: boolean; selId: string | null; setSel: (id: string | null) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onInfo: (id: string) => void;
   onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; play: (m: Movie) => void; reveal: (m: Movie) => void;
   /** ดูในชั้นหนัง กับแยกเฟรม (BUGS ข้อ 170) */
@@ -21,6 +25,7 @@ type Opts = {
 
 export function useMovieMenu(o: Opts) {
   const toast = useToast();
+  const jav = useJavMeta();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number; multi: boolean } | null>(null);
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
   /** เรื่องที่เลือกหลายเรื่อง (Ctrl คลิก) */
@@ -86,6 +91,16 @@ export function useMovieMenu(o: Opts) {
       case "unlink": o.setSel(m.id); setUnlinkFor(m.id); break;
       case "copyPath": copyText(m.path).then(() => done("คัดลอกที่อยู่ไฟล์แล้ว", m.path)).catch(fail("คัดลอกไม่ได้")); break;
       case "copyName": copyText(m.name).then(() => done("คัดลอกชื่อเรื่องแล้ว", m.name)).catch(fail("คัดลอกไม่ได้")); break;
+      case "javBatch": o.onJavBatch?.(m); break;
+      case "javRename": o.onJavRename?.(m); break;
+      case "javDownloadCover": {
+        const meta = jav.map[m.id];
+        if (!meta?.coverUrl) break;
+        void saveCoverAs(meta.coverUrl, meta.code || m.name)
+          .then((saved) => { if (saved) done("บันทึกรูปปกแล้ว", saved); })
+          .catch(fail("ดาวน์โหลดรูปปกไม่สำเร็จ"));
+        break;
+      }
     }
   };
   const playWith = (p: PlayerInfo) => { if (m) api.playMovieWith(m.path, p.path).catch(fail(`เปิดด้วย ${p.name} ไม่ได้`)); };
@@ -102,6 +117,6 @@ export function useMovieMenu(o: Opts) {
   const multiRate = (n: number) => { Promise.all(list.map((x) => api.setRating(x.id, n))).then(() => done(`ให้ ${n} ดาว ${list.length} เรื่องแล้ว`)).catch(fail("ให้คะแนนไม่สำเร็จ")); };
   const node = !menu ? null : menu.multi
     ? <MultiMenu list={list} x={menu.x} y={menu.y} onAct={multiAct} onRate={multiRate} onClose={close} />
-    : m ? <MovieMenu m={m} x={menu.x} y={menu.y} scanning={o.scanning} players={players} noSource={noSource} onAct={act} onPlayWith={playWith} onRate={rate} onClose={close} /> : null;
+    : m ? <MovieMenu m={m} x={menu.x} y={menu.y} scanning={o.scanning} players={players} noSource={noSource} adult={o.adult} hasJavCover={!!jav.map[m.id]?.coverUrl} onAct={act} onPlayWith={playWith} onRate={rate} onClose={close} /> : null;
   return { onContextMenu, onClickCapture, multi, node, renameFor, renameDone: () => setRenameFor(null), unlinkFor, unlinkDone: () => setUnlinkFor(null) };
 }

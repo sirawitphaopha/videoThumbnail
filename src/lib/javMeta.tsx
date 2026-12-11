@@ -1,0 +1,132 @@
+/* สถานะกลางของข้อมูลหนังผู้ใหญ่ (AppData/jav_meta.json) ใช้ร่วมกันระหว่างชั้นวาง แผงรายละเอียด และหน้าต่างแก้ข้อมูล */
+import { useEffect, useState } from "react";
+import { javApi, pickSave, type Actress, type JavMeta } from "./api";
+
+type State = Record<string, JavMeta>;
+let state: State = {};
+let loaded = false;
+const subs = new Set<() => void>();
+const notify = () => subs.forEach((f) => f());
+
+async function ensureLoaded() {
+  if (loaded) return;
+  loaded = true;
+  try {
+    const list = await javApi.list();
+    const next: State = {};
+    for (const m of list) next[m.movieId] = m;
+    state = next;
+    notify();
+  } catch {
+    loaded = false;
+  }
+}
+
+export function actressLabel(a: Actress, mode: "romaji" | "kanji" | "both" = "romaji"): string {
+  if (mode === "kanji") return a.kanji || a.name || a.romaji;
+  if (mode === "both") {
+    const r = a.romaji || a.name;
+    return a.kanji && r && a.kanji !== r ? `${r} · ${a.kanji}` : (r || a.kanji);
+  }
+  return a.romaji || a.name || a.kanji;
+}
+
+const normAct = (s: string) => s.trim().toLowerCase();
+
+export function isFavActress(favs: string[] | undefined, name: string): boolean {
+  const k = normAct(name);
+  return !!k && (favs ?? []).some((x) => normAct(x) === k);
+}
+
+export function toggleFavActress(favs: string[] | undefined, name: string): string[] {
+  const clean = name.trim();
+  if (!clean) return favs ?? [];
+  const k = normAct(clean);
+  const cur = favs ?? [];
+  return cur.some((x) => normAct(x) === k) ? cur.filter((x) => normAct(x) !== k) : [...cur, clean];
+}
+
+export function javMetaTime(m?: JavMeta): number {
+  const s = m?.updatedAt?.trim();
+  if (!s) return 0;
+  if (/^\d+$/.test(s)) return Number(s);
+  const t = Date.parse(s);
+  return Number.isNaN(t) ? 0 : t;
+}
+
+export function getActressPhoto(photos: Record<string, string> | undefined, name: string): string | undefined {
+  if (!photos) return undefined;
+  const k = normAct(name);
+  if (!k) return undefined;
+  for (const [key, val] of Object.entries(photos)) {
+    if (normAct(key) === k && val) return val;
+  }
+  return undefined;
+}
+
+export function withActressPhoto(photos: Record<string, string> | undefined, name: string, path: string | null): Record<string, string> {
+  const next: Record<string, string> = {};
+  const k = normAct(name);
+  for (const [key, val] of Object.entries(photos ?? {})) {
+    if (normAct(key) !== k && val) next[key] = val;
+  }
+  if (path && name.trim()) next[name.trim()] = path;
+  return next;
+}
+
+export function isNetOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+export async function saveCoverAs(url: string, code: string): Promise<string | null> {
+  if (isNetOffline()) throw new Error("คอมพิวเตอร์ไม่ได้เชื่อมต่ออินเทอร์เน็ต");
+  const dest = await pickSave((code || "cover").replace(/[\\/:*?"<>|]/g, "_"), "jpg", "บันทึกรูปปก");
+  if (!dest) return null;
+  return javApi.downloadCoverTo(url, dest);
+}
+
+export function useJavMeta() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const f = () => setTick((t) => t + 1);
+    subs.add(f);
+    void ensureLoaded();
+    return () => { subs.delete(f); };
+  }, []);
+
+  const save = async (meta: JavMeta) => {
+    const saved = await javApi.save(meta);
+    state = { ...state, [saved.movieId]: saved };
+    notify();
+    return saved;
+  };
+
+  const remove = async (movieId: string) => {
+    const ok = await javApi.remove(movieId);
+    if (ok) {
+      const next = { ...state };
+      delete next[movieId];
+      state = next;
+      notify();
+    }
+    return ok;
+  };
+
+  const importNfo = async (movieId: string, moviePath: string) => {
+    const got = await javApi.nfoImport(movieId, moviePath);
+    if (got) {
+      state = { ...state, [got.movieId]: got };
+      notify();
+    }
+    return got;
+  };
+
+  const exportNfo = (movieId: string, moviePath: string) => javApi.nfoExport(movieId, moviePath);
+
+  const put = (meta: JavMeta) => {
+    state = { ...state, [meta.movieId]: meta };
+    notify();
+  };
+
+  return { map: state, save, remove, importNfo, exportNfo, put };
+}

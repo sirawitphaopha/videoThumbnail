@@ -212,7 +212,13 @@ pub fn refresh(app: &AppHandle) {
     let (folders, on) = {
         let s = app.state::<SettingsStore>();
         let s = s.current.lock_or_recover();
-        (s.folders.clone(), s.watch_folders)
+        let mut all = s.folders.clone();
+        for f in &s.adult_folders {
+            if !all.iter().any(|x| x.eq_ignore_ascii_case(f)) {
+                all.push(f.clone());
+            }
+        }
+        (all, s.watch_folders)
     };
     let mut g = CTRL.lock_or_recover();
     let Some(c) = g.as_mut() else { return };

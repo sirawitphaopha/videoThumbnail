@@ -1,0 +1,192 @@
+/* หน้า "นักแสดงที่ชอบ" (เมนูแยกในแถบซ้าย) — กดที่นักแสดงแล้วแสดงรูปฝั่งขวา + ลิสต์หนังของนักแสดงคนนั้นฝั่งซ้าย */
+import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import SearchBox from "../../components/SearchBox";
+import { Seg } from "../../components/ui";
+import { IbBack, IcCoverL, IcCoverM, IcCoverS, IcLike, IcPoster, IcTall, IcWide, LIKE_PINK } from "../../components/icons";
+import { useToast } from "../../components/Toasts";
+import { api, type Movie } from "../../lib/api";
+import { useLibrary } from "../../lib/library";
+import { actressLabel, useJavMeta } from "../../lib/javMeta";
+import { useSettings } from "../../lib/settings";
+import { ShelfGrid, withCover } from "./ShelfGrid";
+import { ShelfTable } from "./ShelfTable";
+import JavActressesView from "./JavActressesView";
+import JavActressDetail from "./JavActressDetail";
+import { useTtlAlign } from "./useTtlAlign";
+
+export default function JavActressesPage(p: {
+  onOpenMovie: (id: string) => void;
+  onPage: (pg: "settings") => void;
+}) {
+  const { settings, update } = useSettings();
+  const { movies: allMovies } = useLibrary();
+  const jav = useJavMeta();
+  const toast = useToast();
+
+  const [query, setQuery] = useState("");
+  const [selActress, setSelActress] = useState<string | null>(null);
+  const [selMovie, setSelMovie] = useState<string | null>(null);
+  const [onlyImages, setOnlyImages] = useState(false);
+
+  const mode = settings?.javNameMode ?? "romaji";
+  const favs = settings?.javFavActresses ?? [];
+  const size = settings?.coverSize ?? "m";
+  const view = settings?.viewMode ?? "grid";
+  const orient = settings?.coverOrient ?? "tall";
+  const reminder = settings?.recheckReminderDays ?? 30;
+
+  const adultMovies = useMemo(() => {
+    const roots = (settings?.adultFolders ?? []).map((f) => f.toLowerCase());
+    if (!roots.length) return [];
+    return allMovies.filter((m) => roots.includes(m.root.toLowerCase()));
+  }, [allMovies, settings?.adultFolders]);
+
+  const ttl = useTtlAlign(adultMovies.length);
+
+  const actressMovies = useMemo(() => {
+    if (!selActress) return [];
+    const k = selActress.trim().toLowerCase();
+    const matched = adultMovies.filter((m) =>
+      (jav.map[m.id]?.actresses ?? []).some((a) => {
+        const lbl = actressLabel(a, mode).trim().toLowerCase();
+        return lbl === k || a.name.trim().toLowerCase() === k || a.romaji.trim().toLowerCase() === k || a.kanji.trim().toLowerCase() === k;
+      }),
+    );
+    const q = query.trim().toLowerCase();
+    const filtered = !q ? matched : matched.filter((m) => {
+      const x = jav.map[m.id];
+      const hay = [m.name, x?.code, x?.titleOrig, x?.titleEn, x?.studio].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    return filtered.map((m) => withCover(m, orient));
+  }, [selActress, adultMovies, jav.map, mode, query, orient]);
+
+  const play = (m: Movie) => api.playMovie(m.path).catch((e) => {
+    toast({ kind: "bad", title: "เปิดเล่นไม่ได้", detail: String(e) });
+    if (String(e).includes("หาโปรแกรมเล่นหนัง")) p.onPage("settings");
+  });
+
+  const top = (
+    <div className="topbar shelf-ttl" data-shelfttl>
+      <div className="tbleft">
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 700, fontSize: 13.5, color: "var(--txt)" }}>
+          <IcLike size={15} fill stroke={LIKE_PINK} />นักแสดงที่ชอบ ({favs.length})
+        </span>
+        <span className="ttl-drag" data-tauri-drag-region />
+      </div>
+      <SearchBox
+        value={query}
+        onChange={setQuery}
+        placeholder={selActress ? `ค้นหาหนังของ ${selActress}` : "ค้นหาชื่อนักแสดงที่ชอบ"}
+        label="ค้นหานักแสดงที่ชอบ"
+        width="100%"
+      />
+      <div />
+    </div>
+  );
+
+  return (
+    <>
+      {ttl && createPortal(top, ttl)}
+      <div className="topbar shelfhead solo">
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {selActress ? (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setSelActress(null); setSelMovie(null); }}>
+              <IbBack size={14} />กลับหน้านักแสดงทั้งหมด
+            </button>
+          ) : (
+            <span className="small" style={{ color: "var(--txt2)", paddingLeft: 4 }}>กดที่การ์ดนักแสดงเพื่อดูรูปและลิสต์หนังทั้งหมด</span>
+          )}
+        </div>
+        <Seg small label="มุมมอง" value={view} onChange={(v) => void update({ viewMode: v })} options={[
+          { value: "grid", label: "ภาพปก" },
+          { value: "table", label: "ตาราง" },
+        ]} />
+        <Seg small label="ขนาดปก" value={size} onChange={(v) => void update({ coverSize: v })}
+          options={[{ value: "s", label: <><IcCoverS />เล็ก</> }, { value: "m", label: <><IcCoverM />กลาง</> }, { value: "l", label: <><IcCoverL />ใหญ่</> }]} />
+        <div className="tborient">
+          <Seg small label="ดูปก" value={orient} onChange={(v) => void update({ coverOrient: v })}
+            options={[{ value: "tall", label: <><IcTall />ปกตั้ง</> }, { value: "wide", label: <><IcWide />ปกนอน</> }]} />
+          <button
+            type="button"
+            className={onlyImages ? "btn btn-main btn-sm" : "btn btn-ghost btn-sm"}
+            style={{ margin: "0 4px" }}
+            aria-pressed={onlyImages}
+            onClick={() => setOnlyImages((v) => !v)}
+          >
+            <IcPoster size={14} />ดูแค่รูป
+          </button>
+        </div>
+      </div>
+
+      <div className="content">
+        <div className="shelfwrap">
+          {selActress ? (
+            <>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <b style={{ fontSize: 15 }}>{selActress}</b>
+                <span className="small" style={{ color: "var(--txt2)" }}>({actressMovies.length} เรื่อง)</span>
+              </div>
+              {actressMovies.length === 0 ? (
+                <div className="empty-search">
+                  <div style={{ fontSize: 14 }}>ไม่พบหนังของ {selActress} ในคลังหนังผู้ใหญ่</div>
+                </div>
+              ) : view === "grid" ? (
+                <ShelfGrid
+                  list={actressMovies}
+                  size={size}
+                  selId={selMovie}
+                  onSel={(id) => { setSelMovie(id); p.onOpenMovie(id); }}
+                  used={query}
+                  reminder={reminder}
+                  showNames={!onlyImages}
+                  showDots={!onlyImages}
+                  showFrames={settings?.showFrames ?? false}
+                  pending={0}
+                  adult
+                  javMap={jav.map}
+                  javNameMode={mode}
+                  javFavActresses={favs}
+                />
+              ) : (
+                <ShelfTable
+                  size={size}
+                  list={actressMovies}
+                  selId={selMovie}
+                  onSel={(id) => { setSelMovie(id); p.onOpenMovie(id); }}
+                  used={query}
+                  reminder={reminder}
+                  showFrames={settings?.showFrames ?? false}
+                />
+              )}
+            </>
+          ) : (
+            <JavActressesView
+              movies={adultMovies}
+              javMap={jav.map}
+              query={query}
+              size={size}
+              onlyImages={onlyImages}
+              selActress={selActress}
+              onSelActress={(name) => { setSelActress(name); setSelMovie(null); }}
+              onSelectActress={(name) => { setSelActress(name); setSelMovie(null); }}
+            />
+          )}
+        </div>
+
+        {selActress && (
+          <JavActressDetail
+            name={selActress}
+            movies={adultMovies}
+            javMap={jav.map}
+            onClose={() => setSelActress(null)}
+            onPlay={play}
+            onOpenMovie={p.onOpenMovie}
+            onViewShelf={() => { /* อยู่ในหน้าลิสต์หนังของนักแสดงนี้แล้ว */ }}
+          />
+        )}
+      </div>
+    </>
+  );
+}

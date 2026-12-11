@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>มอคอัปข้อ 20 — คลังหนังผู้ใหญ่ (ดึงหน้าจอจริง 1:1)</title>
+<!--
+  มอคอัปข้อ 20 ระบบคลังหนังผู้ใหญ่ (แยกคลังและแยกหัวข้อตั้งค่าจากชั้นวางหลัก)
+  ทุกกรอบเป็นหน้าจอจริงของ Medikammer (src/main.tsx) ผ่าน theme-live-app.html
+  แถบชื่อ เมนูซ้าย ไอคอน ฟอนต์ การ์ดปก แผงรายละเอียดขวา แถบสถานะล่าง และหน้าตั้งค่า เป็นของจริง 1:1 ทั้งหมด
+  เพิ่มเฉพาะส่วนที่เกี่ยวกับคลังหนังผู้ใหญ่เข้าไปบน DOM จริงด้วยคลาสจริงของโปรแกรม (.btn .seg .setcard .setrow .stat ฯลฯ)
+  เปิดด้วย npm run dev แล้วเข้า http://127.0.0.1:1420/docs/mockups/jav-metadata.html
+-->
+<style>
+  :root { --font: Sarabun, "Noto Sans Thai", Tahoma, sans-serif; --ink: #3a252c; --ink2: #7a5a66; --line: #ecd3dc; }
+  body { margin: 0; background: #fbf5f7; color: var(--ink); font-family: var(--font); }
+  .page { padding: 24px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { color: var(--ink2); margin: 0 0 22px; font-size: 15px; max-width: 1280px; }
+  .opt { margin: 26px 0 44px; }
+  .opt h3 { font-size: 18px; margin: 0 0 4px; }
+  .opt > p { margin: 0 0 12px; color: var(--ink2); font-size: 14.5px; max-width: 1280px; }
+  .frame { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 22px rgba(60, 25, 40, .12); background: #fff; display: block; width: 1280px; height: 800px; }
+  .state { font-size: 13px; color: #b0303f; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>มอคอัปข้อ 20 — คลังหนังผู้ใหญ่ (หน้าจอจริง 1:1)</h1>
+  <p class="lead">ทุกกรอบดึงหน้าจอจริงของ Medikammer (<code>theme-live-app.html</code>) ขนาด 1280 × 800 · แยกเมนู <b>คลังหนังผู้ใหญ่</b> ออกจาก <b>ชั้นวางหนัง</b> ปกติ · ใช้หน้าตาและฟีเจอร์ทุกอย่างของชั้นวางหลัก (รูปปกสะอาดไม่มีอะไรทับ, ใต้ปก 3 บรรทัด, แผงรายละเอียดขวาแบบจริง) แล้วเพิ่มเฉพาะส่วนข้อมูลตามรหัส นักแสดง สตูดิโอ แท็ก และแยกหัวข้อตั้งค่าของตัวเองชัดเจน</p>
+  <div id="opts"></div>
+</div>
+
+<script>
+const OPTS = [
+  { mode: "shelf", name: "1. หน้าคลังหนังผู้ใหญ่ (แยกเมนูซ้ายชัดเจน ไม่ปนแท็บอื่น)", desc: "แยกเมนูซ้ายเป็น คลังหนังผู้ใหญ่ / ดึงล่าสุด / นักแสดงที่ชอบ · แถบกรองมี นักแสดง / นักแสดงที่ชอบ / สตูดิโอ / แท็ก / สถานะข้อมูล / ดูแค่รูป" },
+  { mode: "recent", name: "2. เมนูแยก “ดึงล่าสุด” (ดูปกคู่รายละเอียด AV เรียงจากที่ดึงล่าสุด)", desc: "แยกเป็นเมนูย่อยในแถบซ้ายต่อจาก คลังหนังผู้ใหญ่ · แสดงปกคู่รายละเอียดครบ + ปุ่ม เล็ก / กลาง / ใหญ่ / ปกตั้ง / ปกนอน / ดูแค่รูป + กรองได้ทั้งหมด" },
+  { mode: "actresses", name: "3. เมนูแยก “นักแสดงที่ชอบ” (กดนักแสดงแล้วขึ้นรูปฝั่งขวา + ลิสต์หนังฝั่งซ้าย)", desc: "แยกเป็นเมนูย่อยในแถบซ้ายต่อจาก คลังหนังผู้ใหญ่ · หน้ารวมการ์ดนักแสดง 3:4 ใส่/เปลี่ยน/ลบรูปได้ · เมื่อกดที่นักแสดง ฝั่งซ้ายจะขึ้นลิสต์หนังทั้งหมดของคนนั้น และฝั่งขวาแสดงรูปนักแสดงคู่กัน" },
+  { mode: "batch", name: "4. ตารางตรวจผลดึงข้อมูลจากรหัส (ก่อนยืนยัน)", desc: "แกะรหัสจากชื่อไฟล์หลายเรื่องพร้อมกัน ตรวจรหัสที่แกะได้ (แก้เฉพาะแถวได้) พรีวิวปกนอน + ครอปฝั่งขวาเป็นปกตั้ง 2:3 · แสดงลำดับแหล่ง MGStage / FANZA → r18.dev → JavDB" },
+  { mode: "settings", name: "5. หน้าตั้งค่า — หัวข้อแยกเฉพาะ “คลังหนังผู้ใหญ่”", desc: "แยกหัวข้อ คลังหนังผู้ใหญ่ ออกจาก ชั้นวางหนัง ในเมนูซ้ายของหน้าตั้งค่า รวมโฟลเดอร์คลังหนังผู้ใหญ่ สวิตช์อนุญาตออกเน็ต (ตั้งต้นปิด) ชื่อนักแสดง DMM API Proxy และแคชไว้ในหัวข้อเดียว" },
+];
+
+const host = document.getElementById("opts");
+for (const o of OPTS) {
+  const box = document.createElement("div");
+  box.className = "opt";
+  box.innerHTML = `<h3></h3><p></p><iframe class="frame" title=""></iframe><div class="state" data-state></div>`;
+  box.querySelector("h3").textContent = o.name;
+  box.querySelector("p").textContent = o.desc;
+  const f = box.querySelector("iframe");
+  f.title = o.name; f.dataset.v = o.mode;
+  host.appendChild(box);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 12000) { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(120); } return null; }
+
+const IC_LOCK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>`;
+const IC_SEARCH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
+const IC_FILE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/></svg>`;
+const IC_REFRESH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`;
+const IC_TICK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const IC_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+const IC_FOLDER = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>`;
+const IC_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+const IC_SHELF = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V5M9 19V5M14 19l5-13"/></svg>`;
+const IC_CLOCK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+const IC_PLAY = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor"/></svg>`;
+const IC_POSTER = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 15l3-3 2 2 3-3 2 2"/></svg>`;
+const icHeart = (sz = 13, fill = false, stroke = "currentColor") => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="${fill ? stroke : "none"}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.2-9.1C1.7 7.8 3.6 5 6.6 5c2.1 0 3.9 1.1 5.4 3 1.5-1.9 3.3-3 5.4-3 3 0 4.9 2.8 3.8 5.9C19.5 15.4 12 20 12 20z"/></svg>`;
+const PINK = "#c2304f";
+
+const CSS = `
+.javbar { display:flex; align-items:center; gap:8px; padding:7px 18px; border-bottom:1px solid var(--line); background:var(--win2); flex-wrap:wrap; }
+.javsel { height:30px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--txt); font:inherit; font-size:13px; padding:0 10px; }
+.javcard { background:var(--win2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:10px 0 12px; display:flex; flex-direction:column; gap:7px; }
+.javchips { display:flex; flex-wrap:wrap; gap:5px; }
+.javchip { display:inline-flex; align-items:center; padding:2px 9px; border-radius:99px; font-size:12px; border:1px solid var(--line); background:#fff; color:var(--txt); cursor:pointer; font-family:inherit; }
+.javchip.act { border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+.javchip.act.fav { background:#fdf0f4; border-color:#d98aa3; }
+.javchip-wrap { padding:0; overflow:hidden; }
+.javchip-btn { background:none; border:0; color:inherit; font:inherit; padding:2px 6px 2px 9px; cursor:pointer; }
+.javchip-heart { display:inline-flex; align-items:center; justify-content:center; background:none; border:0; border-left:1px solid var(--line); color:var(--txt3); padding:3px 7px 3px 6px; cursor:pointer; }
+.javchip-heart:hover { background:rgba(194,48,79,.08); color:#c2304f; }
+.javchip.studio { background:var(--info-soft); border-color:var(--info); color:var(--info-ink); font-weight:600; }
+.javrecent-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(430px, 1fr)); gap:14px; }
+.javrecent-grid.size-s { grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:10px; }
+.javrecent-grid.size-l { grid-template-columns:repeat(auto-fill, minmax(520px, 1fr)); gap:16px; }
+.javrecent-card { display:grid; grid-template-columns:114px 1fr; gap:14px; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--win2); cursor:pointer; }
+.javrecent-grid.size-s .javrecent-card { grid-template-columns:86px 1fr; gap:10px; padding:10px; }
+.javrecent-grid.size-l .javrecent-card { grid-template-columns:160px 1fr; gap:16px; padding:14px; }
+.javrecent-card.has-wide { grid-template-columns:185px 1fr; }
+.javrecent-card.sel { border-color:var(--accent); background:#fdf4f7; }
+.javrecent-cover { width:100%; aspect-ratio:2/3; border-radius:8px; overflow:hidden; border:1px solid var(--line); }
+.javrecent-cover.wide { aspect-ratio:16/10; align-self:start; }
+.javrecent-cover img { width:100%; height:100%; object-fit:cover; display:block; }
+.javrecent-grid.only { grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:14px; }
+.javrecent-grid.only.size-s { grid-template-columns:repeat(auto-fill, minmax(105px, 1fr)); gap:10px; }
+.javrecent-grid.only.size-l { grid-template-columns:repeat(auto-fill, minmax(185px, 1fr)); gap:18px; }
+.javrecent-grid.only.orient-wide { grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); }
+.javrecent-grid.only .javrecent-card { grid-template-columns:1fr !important; padding:4px; gap:0; }
+.javrecent-body { display:flex; flex-direction:column; gap:7px; min-width:0; }
+.javrecent-top { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.javrecent-ttl { font-weight:700; font-size:13.5px; line-height:1.4; color:var(--txt); }
+.javrecent-acts { display:flex; gap:6px; margin-top:auto; padding-top:4px; flex-wrap:wrap; }
+.javact-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(225px, 1fr)); gap:14px; }
+.javact-card { display:flex; flex-direction:column; border-radius:12px; border:1px solid var(--line); background:var(--win2); overflow:hidden; cursor:pointer; }
+.javact-card.sel { outline:2px solid var(--accent); border-color:var(--accent); }
+.javact-detail-photo { width:100%; aspect-ratio:3/4; border-radius:10px; overflow:hidden; border:1px solid var(--line); background:var(--win); display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.javact-detail-photo img { width:100%; height:100%; object-fit:cover; object-position:top; display:block; }
+.javact-movies { display:flex; flex-direction:column; gap:6px; }
+.javact-mrow { display:flex; align-items:center; gap:8px; padding:6px; border-radius:8px; border:1px solid var(--line); background:var(--win2); cursor:pointer; }
+.javact-mthumb { width:34px; height:50px; border-radius:4px; overflow:hidden; background:var(--win); border:1px solid var(--line); flex:none; }
+.javact-mthumb img { width:100%; height:100%; object-fit:cover; display:block; }
+.javact-minfo { flex:1; min-width:0; }
+.javact-mcode { font-weight:700; font-size:12px; color:var(--accent-ink); }
+.javact-mttl { font-size:12px; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.javact-photo { position:relative; aspect-ratio:3/4; background:var(--win); border-bottom:1px solid var(--line); cursor:pointer; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+.javact-photo img { width:100%; height:100%; object-fit:cover; object-position:top; display:block; }
+.javact-none { display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--txt3); font-size:12px; }
+.javact-heart { position:absolute; top:8px; right:8px; width:28px; height:28px; border-radius:99px; border:1px solid var(--line); background:rgba(255,255,255,.92); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+.javact-info { padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+.javact-name { font-weight:700; font-size:14px; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.javact-acts { display:flex; flex-wrap:wrap; gap:5px; margin-top:2px; }
+.javact-acts .btn { padding:0 8px; min-width:0; }
+.javpill { display:inline-flex; align-items:center; padding:1px 7px; border-radius:6px; font-size:11.5px; font-weight:700; }
+.javpill.code { background:var(--accent-soft); color:var(--accent-ink); }
+.javpill.ok { background:var(--ok-soft); color:var(--ok-ink); }
+.javpill.warn { background:var(--warn-soft); color:var(--warn-ink); }
+.javpill.info { background:var(--info-soft); color:var(--info-ink); }
+.javbatch { padding:16px 20px; overflow:auto; height:100%; }
+.javtbl { width:100%; border-collapse:collapse; font-size:13px; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.javtbl th { text-align:left; padding:9px 10px; background:var(--win2); color:var(--txt2); border-bottom:1px solid var(--line); font-weight:600; }
+.javtbl td { padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+.javcodein { width:126px; height:28px; padding:0 8px; border-radius:7px; border:1px solid var(--line); font:inherit; font-weight:700; font-size:12.5px; color:var(--txt); }
+.javbn1 { display:flex; align-items:baseline; justify-content:space-between; gap:6px; width:100%; }
+.javbn1-code { font-weight:700; color:var(--txt); white-space:nowrap; flex:none; }
+.javbn1-act { font-size:12px; font-weight:600; color:var(--accent-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; min-width:0; }
+.javmeta-row { display:flex; align-items:center; gap:5px; margin:2px 0 3px; min-height:18px; overflow:hidden; }
+.javmeta-studio { font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:4px; background:var(--accent-soft); color:var(--accent-ink); white-space:nowrap; flex:none; }
+.javpair { display:inline-flex; align-items:center; gap:5px; padding:4px 6px; border-radius:8px; border:1px solid transparent; background:transparent; cursor:pointer; font:inherit; color:var(--txt2); transition:.15s; }
+.javpair:hover { background:var(--accent-soft); border-color:var(--accent); color:var(--accent-ink); }
+.javland { width:52px; height:34px; border-radius:4px; position:relative; border:1px solid var(--line); }
+.javland i { position:absolute; right:0; top:0; bottom:0; width:46%; border:1.5px dashed #fff; background:rgba(255,255,255,.15); }
+.javport { width:22px; height:34px; border-radius:4px; border:1px solid var(--line); }
+`;
+
+function addAdultNav(doc, active) {
+  const navs = [...doc.querySelectorAll("[data-navbar] .nav")];
+  const sh = navs.find((b) => b.querySelector(".navtxt")?.textContent.trim() === "ชั้นวางหนัง");
+  let nb = navs.find((b) => b.querySelector(".navtxt")?.textContent.trim() === "คลังหนังผู้ใหญ่");
+  if (!nb) {
+    if (!sh) return null;
+    nb = sh.cloneNode(true);
+    nb.setAttribute("aria-label", "คลังหนังผู้ใหญ่");
+    nb.querySelector("svg").outerHTML = IC_LOCK;
+    nb.querySelector(".navtxt").textContent = "คลังหนังผู้ใหญ่";
+    const en = nb.querySelector(".naven"); if (en) en.textContent = "Adult";
+    sh.after(nb);
+  }
+  const cnt = nb.querySelector(".count"); if (cnt) cnt.textContent = "8";
+
+  let rb = [...doc.querySelectorAll("[data-navbar] .nav")].find((b) => b.querySelector(".navtxt")?.textContent.trim() === "ดึงล่าสุด");
+  if (!rb) {
+    rb = nb.cloneNode(true);
+    rb.setAttribute("aria-label", "ดึงล่าสุด");
+    rb.querySelector("svg").outerHTML = IC_CLOCK.replace('width="13" height="13"', 'width="18" height="18"');
+    rb.querySelector(".navtxt").textContent = "ดึงล่าสุด";
+    const enR = rb.querySelector(".naven"); if (enR) enR.textContent = "Recent";
+    nb.after(rb);
+  }
+  const cntR = rb.querySelector(".count"); if (cntR) cntR.textContent = "7";
+
+  let ab = [...doc.querySelectorAll("[data-navbar] .nav")].find((b) => b.querySelector(".navtxt")?.textContent.trim() === "นักแสดงที่ชอบ");
+  if (!ab) {
+    ab = nb.cloneNode(true);
+    ab.setAttribute("aria-label", "นักแสดงที่ชอบ");
+    ab.querySelector("svg").outerHTML = icHeart(18, false, "currentColor");
+    ab.querySelector(".navtxt").textContent = "นักแสดงที่ชอบ";
+    const en2 = ab.querySelector(".naven"); if (en2) en2.textContent = "Actresses";
+    rb.after(ab);
+  }
+  const cnt2 = ab.querySelector(".count"); if (cnt2) cnt2.textContent = "3";
+
+  const all = [...doc.querySelectorAll("[data-navbar] .nav")];
+  all.forEach((b) => { b.classList.remove("on"); b.removeAttribute("aria-current"); });
+  if (active === "adult" || active === true) { nb.classList.add("on"); nb.setAttribute("aria-current", "page"); }
+  else if (active === "recent") { rb.classList.add("on"); rb.setAttribute("aria-current", "page"); }
+  else if (active === "actresses") { ab.classList.add("on"); ab.setAttribute("aria-current", "page"); }
+  return nb;
+}
+
+async function drive(f) {
+  const mode = f.dataset.v;
+  const state = f.parentElement.querySelector("[data-state]");
+  if (!f.contentWindow || !String(f.contentWindow.location.href).includes("theme-live-app")) return;
+  try {
+    const doc = f.contentDocument;
+    await until(() => doc.querySelector("[data-navbar] .nav"));
+    await sleep(450);
+    // ปิดการ์ดเตือนชั่วคราวถ้ามี
+    [...doc.querySelectorAll(".btn")].find((b) => b.innerText.trim() === "ไว้ทีหลัง")?.click();
+    const st = doc.createElement("style"); st.textContent = CSS; doc.head.appendChild(st);
+
+    if (mode === "shelf" || mode === "recent" || mode === "actresses") {
+      addAdultNav(doc, mode === "actresses" ? "actresses" : mode === "recent" ? "recent" : "adult");
+      // เปลี่ยนข้อความโฟลเดอร์บนแถบชื่อ + ช่องค้นหา
+      const folderTxt = doc.querySelector(".shelf-ttl .tbleft button");
+      if (folderTxt) {
+        const sp = folderTxt.querySelector("span");
+        if (sp) sp.textContent = "E:\\Collection\\Adult (1 โฟลเดอร์)";
+      }
+      const searchPh = doc.querySelector(".shelf-ttl .sb-draw .ph");
+      if (searchPh) searchPh.textContent = "ค้นหารหัส ชื่อเรื่อง นักแสดง สตูดิโอ";
+      // แทรกแถบแท็บย่อย + แถบกรองเฉพาะคลังหนังผู้ใหญ่ใต้ .shelfhead จริง (ไม่ยัดใน .shelffilter เพื่อไม่ให้ชน ปก/ตาราง)
+      const head = await until(() => doc.querySelector(".shelfhead"));
+      const favSet = new Set(["Aoi Sakura", "Hina Takahashi", "Narumi Koyuki"]);
+      const actPhotos = {
+        "Aoi Sakura": ["#f6a5c0", "#a13d66"],
+        "Hina Takahashi": ["#9ec5f8", "#3d5fa1"],
+      };
+      const bar = doc.createElement("div");
+      bar.className = "javbar";
+      bar.innerHTML = `
+        <select class="javsel"><option>นักแสดงทั้งหมด (7)</option><option>♥ Aoi Sakura</option><option>♥ Hina Takahashi</option><option>Rin Fujimoto</option></select>
+        <button type="button" class="btn btn-ghost btn-sm" data-fav-btn>${icHeart(14, true, PINK)} นักแสดงที่ชอบ (3)</button>
+        <select class="javsel"><option>สตูดิโอทั้งหมด (6)</option><option>S1 NO.1 STYLE</option><option>Prestige</option><option>MOODYZ</option><option>IdeaPocket</option></select>
+        <select class="javsel"><option>แท็กทั้งหมด (8)</option><option>#เดี่ยว</option><option>#ดราม่า</option><option>#ซับไทย</option></select>
+        <select class="javsel"><option>ข้อมูลทั้งหมด</option><option>มีข้อมูลแล้ว</option><option>ยังไม่มีข้อมูล</option></select>
+        <span style="flex:1"></span>
+        <button type="button" class="btn btn-ghost btn-sm" data-only-btn>${IC_POSTER} ดูแค่รูป</button>
+        <button type="button" class="btn btn-ghost btn-sm">${IC_FILE} นำเข้า .nfo ทั้งหมด</button>
+        <button type="button" class="btn btn-ghost btn-sm">${IC_PENCIL} ตั้งชื่อตามรหัส</button>
+        <button type="button" class="btn btn-main btn-sm">${IC_SEARCH} ดึงข้อมูลจากรหัส (8)</button>
+      `;
+      head.after(bar);
+
+      const tShelf = bar.querySelector('[data-atab="shelf"]');
+      const tRecent = bar.querySelector('[data-atab="recent"]');
+      const tAct = bar.querySelector('[data-atab="actresses"]');
+      const tabBar = bar.querySelector("[data-adult-tabs]");
+
+      // กดเรื่องแรกก่อนให้ React วาดแผงรายละเอียดขวาและเรียงชั้นวางเสร็จ แล้วค่อยแทนชื่อ/ปก/ป้ายหนังผู้ใหญ่ไม่ให้ React เขียนทับ
+      const firstBook = await until(() => doc.querySelector(".book"));
+      firstBook?.click();
+      const detail = await until(() => doc.querySelector("[data-detail]"));
+      await sleep(250);
+
+      const samples = [
+        { code: "HEZ-945", act: "Narumi Koyuki", studio: "ホットエンターテイメント", file: "HEZ-945_1080p", ext: "MP4", audio: "AAC 2.0 ch", sub: "", titleJp: "夫が単身赴任中、子持ちなのに恋愛SEXしまくる人妻…", titleEn: "Married Woman Affair", date: "2026-12-11", when: "12 ธ.ค. 00:40", src: "JavDB", tags: ["#Married Woman","#Solowork"], c1: "#e87aa4", c2: "#8d3f6b" },
+        { code: "SSIS-001", act: "Aoi Sakura", studio: "S1 NO.1 STYLE", file: "hhd800.com@SSIS-001-C", ext: "MKV", audio: "AAC 2.0 ch", sub: "ASS", titleJp: "夜明けの静かな部屋で", titleEn: "In the Quiet Room at Dawn", date: "2024-03-12", when: "11 ธ.ค. 23:55", src: "r18.dev", tags: ["#เดี่ยว","#ดราม่า","#ซับไทย"], c1: "#d86b97", c2: "#7d355a" },
+        { code: "ABW-312", act: "Hina Takahashi", studio: "Prestige", file: "[FHD] ABW-312_uncensored", ext: "MP4", audio: "AAC 2.0 ch", sub: "", titleJp: "雨上がりの午後", titleEn: "Afternoon After the Rain", date: "2024-05-24", when: "11 ธ.ค. 23:50", src: "MGStage", tags: ["#เดี่ยว","#กลางแจ้ง"], c1: "#7aa8e8", c2: "#3f548d" },
+        { code: "MIDV-408", act: "Aoi Sakura, Rin Fujimoto", studio: "MOODYZ", file: "4k2.me@MIDV408_ch", ext: "MKV", audio: "AAC 2.0 ch", sub: "SRT", titleJp: "週末の温泉旅行", titleEn: "Weekend Hot Spring Trip", date: "2024-07-02", when: "11 ธ.ค. 23:42", src: "FANZA", tags: ["#คู่","#ท่องเที่ยว"], c1: "#e8a67a", c2: "#8d4e3f" },
+        { code: "200GANA-2814", act: "Mio (22)", studio: "Prestige Amateur", file: "200GANA-2814", ext: "MP4", audio: "AAC 2.0 ch", sub: "", titleJp: "渋谷で見つけたカフェ店員", titleEn: "Cafe Staff Met in Shibuya", date: "2024-08-19", when: "11 ธ.ค. 23:30", src: "MGStage", tags: ["#Amateur","#สัมภาษณ์"], c1: "#7ac9a8", c2: "#2f7058" },
+        { code: "FC2-PPV-3910421", act: "Yui", studio: "FC2 Indie", file: "FC2-PPV-3910421", ext: "MP4", audio: "AAC 2.0 ch", sub: "", titleJp: "個人撮影・夏の海辺", titleEn: "Indie Summer Seaside", date: "2024-09-05", when: "11 ธ.ค. 22:18", src: ".nfo", tags: ["#อิสระ"], c1: "#b58ae8", c2: "#5d3f8d" },
+        { code: "SONE-215", act: "Yuna", studio: "S1 NO.1 STYLE", file: "SONE-215-C", ext: "MKV", audio: "AAC 2.0 ch", sub: "SRT", titleJp: "静かな夏の記憶", titleEn: "Quiet Summer Memories", date: "2024-10-11", when: "11 ธ.ค. 21:05", src: "r18.dev", tags: ["#เดี่ยว","#ซับไทย"], c1: "#e88a8a", c2: "#8d3f4a" },
+        { code: "IPZZ-199", act: "", studio: "", file: "IPZZ-199_1080p", ext: "MP4", audio: "AAC 2.0 ch", sub: "", titleJp: "", titleEn: "", date: "", when: "", src: "", tags: [], c1: "", c2: "" },
+      ];
+      const gradImg = (c1, c2) => `data:image/svg+xml;utf8,` + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="240" height="360" fill="url(#g)"/></svg>`);
+      const portraitImg = (c1, c2, label) => `data:image/svg+xml;utf8,` + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320"><defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="240" height="320" fill="url(#p)"/><circle cx="120" cy="112" r="44" fill="rgba(255,255,255,.32)"/><path d="M56 266c0-40 28-68 64-68s64 28 64 68" fill="rgba(255,255,255,.28)"/><text x="120" y="298" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="14" font-weight="700">${label}</text></svg>`);
+
+      const paintBooks = () => {
+        const books = [...doc.querySelectorAll(".book")];
+        books.forEach((b, i) => {
+          const s = samples[i];
+          if (!s) { b.style.display = "none"; return; }
+          b.dataset.javIdx = String(i);
+          const img = b.querySelector(".cover img");
+          if (img && s.c1) img.src = gradImg(s.c1, s.c2);
+          // บรรทัด 1: รหัสชิดซ้าย · ชื่อนักแสดงชิดขวา (+ หัวใจถ้ากดชอบไว้)
+          const bn1 = b.querySelector(".bn1");
+          if (bn1) {
+            const hasFav = s.act && s.act.split(",").some((x) => favSet.has(x.trim()));
+            bn1.innerHTML = `<span class="javbn1"><span class="javbn1-code">${s.code}</span>${s.act ? `<span class="javbn1-act" title="${s.act}">${hasFav ? icHeart(11, true, PINK) + " " : ""}${s.act}</span>` : ""}</span>`;
+          }
+          // บรรทัดค่าย แยกแถวชัดเจนก่อนบรรทัดป้ายไฟล์/เสียง/ซับ
+          const tags = b.querySelector("[data-booktags]");
+          if (tags) {
+            let mrow = b.querySelector("[data-javmeta-row]");
+            if (!mrow) {
+              mrow = doc.createElement("div");
+              mrow.className = "javmeta-row";
+              mrow.dataset.javmetaRow = "1";
+              tags.before(mrow);
+            }
+            mrow.innerHTML = s.studio
+              ? `<span class="javmeta-studio">${s.studio}</span>`
+              : `<span style="font-size:11.5px;color:var(--txt3)">ยังไม่มีข้อมูล</span>`;
+            tags.innerHTML =
+              `<span class="bt f">${s.ext}</span>` +
+              `<span class="bt a">${s.audio}</span>` +
+              (s.sub ? `<span class="bt s">${s.sub}</span>` : "");
+          }
+        });
+      };
+
+      const paintDetail = (idx) => {
+        const s = samples[idx] || samples[0];
+        const det = doc.querySelector("[data-detail]");
+        if (!det) return;
+        const dImg = det.querySelector("img.dposter");
+        if (dImg && s.c1) dImg.src = gradImg(s.c1, s.c2);
+        const dNm = det.querySelector(".fname .nm");
+        if (dNm) dNm.innerHTML = `${s.file}<span class="ext">.${s.ext.toLowerCase()}</span>`;
+        const dds = [...det.querySelectorAll("dl.kv dd")];
+        if (dds[3]) dds[3].textContent = `ญี่ปุ่น ${s.audio}`;
+        if (dds[4]) dds[4].textContent = s.sub ? `ไทย ${s.sub}` : "ไม่มี";
+        const kv = det.querySelector("dl.kv");
+        if (kv) {
+          det.querySelector(".javcard")?.remove();
+          const card = doc.createElement("div");
+          card.className = "javcard";
+          const acts = s.act ? s.act.split(",").map((x) => {
+            const nm = x.trim();
+            const fav = favSet.has(nm);
+            return `<span class="javchip act javchip-wrap${fav ? " fav" : ""}"><button type="button" class="javchip-btn">${nm}</button><button type="button" class="javchip-heart" data-toggle-fav="${nm}">${icHeart(12, fav, fav ? PINK : "currentColor")}</button></span>`;
+          }).join("") : `<span class="small" style="color:var(--txt3)">ยังไม่ระบุนักแสดง</span>`;
+          card.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <div style="display:flex;align-items:center;gap:5px"><span class="javpill code">${s.code}</span>${s.src ? `<span class="javpill ok">${s.src}</span>` : `<span class="javpill warn">ยังไม่ดึง</span>`}</div>
+              <button type="button" class="btn btn-ghost btn-sm" style="height:24px;padding:0 8px;font-size:12px">${IC_PENCIL} แก้ข้อมูล</button>
+            </div>
+            ${s.titleJp ? `<div style="font-weight:700;font-size:13px;line-height:1.35">${s.titleJp}</div>` : `<div class="small" style="color:var(--txt3)">ยังไม่มีชื่อเรื่อง (กดดึงจากรหัสหรือกรอกเอง)</div>`}
+            ${s.titleEn ? `<div class="small" style="color:var(--txt2)">${s.titleEn}${s.date ? ` · วางขาย <span class="nw">${s.date}</span>` : ""}</div>` : ""}
+            <div class="javchips">
+              ${acts}
+              ${s.studio ? `<button type="button" class="javchip studio">${s.studio}</button>` : ""}
+              ${s.tags.map((t) => `<span class="javchip">${t}</span>`).join("")}
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <button type="button" class="btn btn-main btn-sm" style="grid-column:1 / -1;height:29px">${IC_SEARCH} ดึงข้อมูลจากรหัส</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="height:29px;min-width:0">${IC_PENCIL} ตั้งชื่อตามรหัส</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="height:29px;min-width:0">${IC_FILE} ส่งออก .nfo</button>
+            </div>
+          `;
+          kv.after(card);
+        }
+      };
+
+      const shelfWrap = doc.querySelector(".shelfwrap");
+      let curIdx = 0;
+      let onlyImages = false;
+      let curSize = "m";
+      let curOrient = "tall";
+      const syncFavUI = () => {
+        const fb = bar.querySelector("[data-fav-btn]");
+        if (fb) fb.innerHTML = `${icHeart(14, true, PINK)} นักแสดงที่ชอบ (${favSet.size})`;
+        if (tAct) tAct.innerHTML = `${icHeart(13, tAct.classList.contains("on") || favSet.size > 0, tAct.classList.contains("on") ? "currentColor" : PINK)} นักแสดงที่ชอบ <b class="cnt">${favSet.size}</b>`;
+      };
+      const showRecent = () => {
+        if (!shelfWrap) return;
+        tabBar?.querySelectorAll("button").forEach((b) => b.classList.remove("on"));
+        tRecent?.classList.add("on");
+        const grid = doc.createElement("div");
+        grid.className = `javrecent-grid size-${curSize}${onlyImages ? " only" : ""}${curOrient === "wide" ? " orient-wide" : ""}`;
+        samples.filter((s) => s.src).forEach((s, idx) => {
+          const card = doc.createElement("div");
+          const wide = curOrient === "wide";
+          card.className = "javrecent-card" + (wide ? " has-wide" : "") + (idx === curIdx ? " sel" : "");
+          const acts = s.act ? s.act.split(",").map((x) => {
+            const nm = x.trim();
+            const fav = favSet.has(nm);
+            return `<span class="javchip act javchip-wrap${fav ? " fav" : ""}"><button type="button" class="javchip-btn">${nm}</button><button type="button" class="javchip-heart" data-toggle-fav="${nm}">${icHeart(12, fav, fav ? PINK : "currentColor")}</button></span>`;
+          }).join("") : "";
+          card.innerHTML = `
+            <div class="javrecent-cover${wide ? " wide" : ""}"><img src="${gradImg(s.c1, s.c2)}" alt=""></div>
+            ${onlyImages ? "" : `<div class="javrecent-body">
+              <div class="javrecent-top"><span class="javpill code">${s.code}</span><span class="javpill ok">${s.src}</span><span class="small" style="color:var(--txt2)">วางขาย ${s.date}</span><span class="small" style="color:var(--txt3);margin-left:auto">ดึงเมื่อ ${s.when}</span></div>
+              <div class="javrecent-ttl">${s.titleJp}</div>
+              <div class="small" style="color:var(--txt2)">${s.titleEn}</div>
+              <div class="javchips">${acts}<span class="javchip studio">${s.studio}</span>${s.tags.map((t) => `<span class="javchip">${t}</span>`).join("")}</div>
+              <div class="javrecent-acts"><button type="button" class="btn btn-main btn-sm">${IC_PLAY} เปิดเล่น</button><button type="button" class="btn btn-ghost btn-sm">${IC_POSTER} ตั้งค่าปก</button><button type="button" class="btn btn-ghost btn-sm">รายละเอียด</button></div>
+            </div>`}
+          `;
+          card.addEventListener("click", () => { curIdx = idx; paintDetail(idx); grid.querySelectorAll(".javrecent-card").forEach((c, j) => c.classList.toggle("sel", j === idx)); });
+          grid.appendChild(card);
+        });
+        shelfWrap.dataset.savedBooks = shelfWrap.dataset.savedBooks || shelfWrap.innerHTML;
+        shelfWrap.innerHTML = "";
+        shelfWrap.appendChild(grid);
+      };
+      let selActress = "Aoi Sakura";
+      const paintActressDetail = (name) => {
+        const det = doc.querySelector("[data-detail]");
+        if (!det) return;
+        const matched = samples.filter((s) => s.act.split(",").map((x) => x.trim()).includes(name));
+        const cols = actPhotos[name];
+        const fav = favSet.has(name);
+        const studios = [...new Set(matched.map((x) => x.studio).filter(Boolean))].join(", ");
+        const headEl = det.querySelector(".dhead");
+        const hdTxt = headEl?.querySelector("span"); if (hdTxt) hdTxt.textContent = "ข้อมูลนักแสดง";
+        while (headEl && headEl.nextSibling) headEl.nextSibling.remove();
+        const wrap = doc.createElement("div");
+        wrap.innerHTML = `
+          <div class="javact-detail-photo">${cols ? `<img src="${portraitImg(cols[0], cols[1], name)}" alt="${name}">` : `<div class="javact-none"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg><span>กดเพื่อใส่รูปนักแสดง</span></div>`}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px">
+            <div style="font-weight:700;font-size:16px">${name}</div>
+            <button type="button" class="btn btn-ghost btn-sm" data-toggle-fav="${name}">${icHeart(14, fav, fav ? PINK : "currentColor")}</button>
+          </div>
+          <div class="small" style="color:var(--txt2);margin-top:2px">${matched.length} เรื่องในคลัง${studios ? ` · ${studios}` : ""}</div>
+          <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+            <button type="button" class="btn btn-main btn-sm" style="flex:1">ดูบนชั้นวาง (${matched.length})</button>
+            <button type="button" class="btn btn-ghost btn-sm">${IC_POSTER} ${cols ? "เปลี่ยนรูป" : "ใส่รูป"}</button>
+            ${cols ? `<button type="button" class="btn btn-ghost btn-sm" title="ลบรูป">${IC_TRASH}</button>` : ""}
+          </div>
+          <div style="font-weight:700;font-size:13px;margin-top:14px;margin-bottom:6px;color:var(--txt2)">รายการหนัง (${matched.length})</div>
+          <div class="javact-movies">
+            ${matched.map((m) => `
+              <div class="javact-mrow">
+                <div class="javact-mthumb"><img src="${gradImg(m.c1, m.c2)}" alt=""></div>
+                <div class="javact-minfo">
+                  <div class="javact-mcode">${m.code}</div>
+                  <div class="javact-mttl">${m.titleJp || m.titleEn}</div>
+                  <div class="small" style="color:var(--txt3)">${m.studio}</div>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" style="padding:0 7px;flex:none">${IC_PLAY}</button>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        det.appendChild(wrap);
+      };
+      if (mode === "actresses") {
+        bar.style.display = "none";
+        const hd = head.querySelector(".shelffilter");
+        if (hd) hd.innerHTML = `<button type="button" class="btn btn-ghost btn-sm" data-back-acts>← กลับหน้านักแสดงทั้งหมด</button>`;
+        const ttl = doc.querySelector(".shelf-ttl .tbleft button span");
+        if (ttl) ttl.textContent = "นักแสดงที่ชอบ (3)";
+      }
+      const showActressMovies = (name) => {
+        if (!shelfWrap) return;
+        const matched = samples.filter((s) => s.act.split(",").map((x) => x.trim()).includes(name));
+        shelfWrap.dataset.savedBooks = shelfWrap.dataset.savedBooks || shelfWrap.innerHTML;
+        shelfWrap.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+            <b style="font-size:15px">${name}</b>
+            <span class="small" style="color:var(--txt2)">(${matched.length} เรื่อง)</span>
+          </div>
+          <div class="shelf">
+            ${matched.map((s) => `
+              <div class="book" style="width:140px">
+                <div class="cover has-img"><img src="${gradImg(s.c1, s.c2)}" alt=""></div>
+                <div class="bname">
+                  <div class="bn1"><span class="javbn1"><span class="javbn1-code">${s.code}</span><span class="javbn1-act">${s.act}</span></span></div>
+                  <div class="bn2"><span class="badge b-ok"></span></div>
+                  <div class="javmeta-row"><span class="javmeta-studio">${s.studio}</span></div>
+                  <div class="bn3"><span class="bt f">${s.ext}</span><span class="bt a">${s.audio}</span>${s.sub ? `<span class="bt s">${s.sub}</span>` : ""}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        paintActressDetail(name);
+      };
+      const showActresses = () => {
+        if (!shelfWrap) return;
+        const grid = doc.createElement("div");
+        grid.className = `javact-grid size-${curSize}${onlyImages ? " only" : ""}`;
+        for (const name of favSet) {
+          const matched = samples.filter((s) => s.act.split(",").map((x) => x.trim()).includes(name));
+          const cols = actPhotos[name];
+          const card = doc.createElement("div");
+          card.className = "javact-card";
+          card.innerHTML = `
+            <div class="javact-photo" title="กดเพื่อดูรูปฝั่งขวาและลิสต์หนังฝั่งซ้าย">
+              ${cols ? `<img src="${portraitImg(cols[0], cols[1], name)}" alt="${name}">` : `<div class="javact-none"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg><span>ยังไม่มีรูป</span></div>`}
+              <button type="button" class="javact-heart" data-toggle-fav="${name}">${icHeart(14, true, PINK)}</button>
+            </div>
+            ${onlyImages ? "" : `<div class="javact-info">
+              <div class="javact-name">${name}</div>
+              <div class="small" style="color:var(--txt2)">${matched.length} เรื่อง · ${[...new Set(matched.map((x) => x.studio))].join(", ") || "—"}</div>
+              <div class="javact-acts">
+                <button type="button" class="btn btn-main btn-sm" style="flex:1">ดูหนัง (${matched.length})</button>
+                <button type="button" class="btn btn-ghost btn-sm">${IC_POSTER} ${cols ? "เปลี่ยนรูป" : "ใส่รูป"}</button>
+                ${cols ? `<button type="button" class="btn btn-ghost btn-sm" title="ลบรูป">${IC_TRASH}</button>` : ""}
+              </div>
+            </div>`}
+          `;
+          card.addEventListener("click", () => showActressMovies(name));
+          grid.appendChild(card);
+        }
+        shelfWrap.dataset.savedBooks = shelfWrap.dataset.savedBooks || shelfWrap.innerHTML;
+        shelfWrap.innerHTML = "";
+        shelfWrap.appendChild(grid);
+      };
+      const onlyBtn = bar.querySelector("[data-only-btn]");
+      onlyBtn?.addEventListener("click", () => {
+        onlyImages = !onlyImages;
+        onlyBtn.className = onlyImages ? "btn btn-main btn-sm" : "btn btn-ghost btn-sm";
+        if (tRecent?.classList.contains("on")) showRecent();
+        else if (tAct?.classList.contains("on")) showActresses();
+        else doc.querySelectorAll(".bname").forEach((el) => { el.style.display = onlyImages ? "none" : ""; });
+      });
+      head.querySelectorAll(".seg button").forEach((b) => {
+        b.addEventListener("click", () => {
+          const txt = b.textContent.trim();
+          if (txt === "เล็ก") curSize = "s";
+          else if (txt === "กลาง") curSize = "m";
+          else if (txt === "ใหญ่") curSize = "l";
+          else if (txt === "ปกตั้ง") curOrient = "tall";
+          else if (txt === "ปกนอน") curOrient = "wide";
+          else return;
+          setTimeout(() => {
+            if (tRecent?.classList.contains("on")) showRecent();
+            else if (tAct?.classList.contains("on")) showActresses();
+          }, 40);
+        });
+      });
+
+      paintBooks();
+      paintDetail(0);
+      if (mode === "recent") showRecent();
+      if (mode === "actresses") showActressMovies("Aoi Sakura");
+      head.querySelector("[data-back-acts]")?.addEventListener("click", showActresses);
+
+      tRecent?.addEventListener("click", showRecent);
+      tAct?.addEventListener("click", showActresses);
+      tShelf?.addEventListener("click", () => {
+        tabBar?.querySelectorAll("button").forEach((x) => x.classList.remove("on"));
+        tShelf.classList.add("on");
+        if (shelfWrap?.dataset.savedBooks) {
+          shelfWrap.innerHTML = shelfWrap.dataset.savedBooks;
+          delete shelfWrap.dataset.savedBooks;
+          paintBooks();
+        }
+      });
+
+      doc.addEventListener("click", (ev) => {
+        const hb = ev.target.closest?.("[data-toggle-fav]");
+        if (hb) {
+          ev.stopPropagation();
+          const nm = hb.dataset.toggleFav;
+          if (favSet.has(nm)) favSet.delete(nm); else favSet.add(nm);
+          syncFavUI();
+          paintDetail(curIdx);
+          if (tRecent?.classList.contains("on")) showRecent();
+          else if (tAct?.classList.contains("on")) showActresses();
+          else paintBooks();
+        }
+      });
+
+      // กดเรื่องไหนบนชั้นวาง อัปเดตแผงขวาและคงชื่อ/ปกหนังผู้ใหญ่ทุกเรื่องไม่ให้ React เขียนทับ
+      shelfWrap?.addEventListener("click", (ev) => {
+        const bk = ev.target.closest?.(".book");
+        if (!bk) return;
+        curIdx = Number(bk.dataset.javIdx ?? 0);
+        setTimeout(() => { paintBooks(); paintDetail(curIdx); }, 60);
+      });
+      state.textContent = "";
+      return;
+    }
+
+    if (mode === "batch") {
+      addAdultNav(doc, true);
+      const ttl = doc.querySelector("[data-ttl-slot]"); if (ttl) ttl.innerHTML = "";
+      const main = await until(() => doc.querySelector(".main"));
+      for (const c of main.children) c.style.display = "none";
+      const wrap = doc.createElement("div");
+      wrap.className = "javbatch";
+      wrap.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <h2 style="margin:0;font-size:18px">ดึงข้อมูลจากรหัส · ตารางตรวจผลก่อนยืนยัน</h2>
+          <span class="javpill info">โหมดออฟไลน์: แกะรหัส + อ่าน .nfo</span>
+          <span style="flex:1"></span>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" checked> จับคู่ปกอัตโนมัติ (ปกนอน + ครอปฝั่งขวาเป็นปกตั้ง 2:3)</label>
+          <button type="button" class="btn btn-main btn-sm">${IC_TICK} ยืนยันที่เลือก (4)</button>
+        </div>
+        <div class="stat info" style="margin:0 0 12px"><div><b>Provider Router ตามรูปแบบรหัส:</b> ค่ายหลัก (<code>SSIS</code> <code>MIDV</code>) → <b>r18.dev / FANZA</b> · Prestige/Amateur (<code>ABW</code> <code>200GANA</code>) → <b>MGStage</b> · <code>FC2-PPV</code> → สายเฉพาะ / <code>.nfo</code> · หน่วง 1.5 วิ/เรื่อง + แคชในเครื่อง</div></div>
+        <table class="javtbl">
+          <thead><tr><th style="width:32px"><input type="checkbox" checked></th><th>ไฟล์ต้นทาง</th><th style="width:155px">รหัสที่แกะได้</th><th style="width:96px">ปก (นอน → ตั้ง)</th><th>ข้อมูลที่จะบันทึก</th><th style="width:100px">แหล่งที่มา</th><th style="width:96px"></th></tr></thead>
+          <tbody>
+            <tr><td><input type="checkbox" checked></td><td><b>hhd800.com@SSIS-001-C.mkv</b></td><td><input class="javcodein" value="SSIS-001"><div style="margin-top:3px"><span class="javpill ok">แกะได้แม่นยำ</span></div></td><td><button type="button" class="javpair" title="กดเพื่อเปิดหน้าต่างครอป/ตั้งค่าปกของเรื่องนี้"><div class="javland" style="background:linear-gradient(135deg,#e87aa4,#8d3f6b)"><i></i></div>→<div class="javport" style="background:linear-gradient(135deg,#e87aa4,#8d3f6b)"></div></button></td><td><b>In the Quiet Room at Dawn</b><div class="small">Aoi Sakura · S1 NO.1 STYLE</div></td><td><span class="javpill info">r18.dev</span></td><td><button class="btn btn-ghost btn-sm">${IC_REFRESH} ดึงซ้ำ</button></td></tr>
+            <tr><td><input type="checkbox" checked></td><td><b>[FHD] ABW-312_uncensored.mp4</b></td><td><input class="javcodein" value="ABW-312"><div style="margin-top:3px"><span class="javpill ok">แกะได้แม่นยำ</span></div></td><td><button type="button" class="javpair" title="กดเพื่อเปิดหน้าต่างครอป/ตั้งค่าปกของเรื่องนี้"><div class="javland" style="background:linear-gradient(135deg,#7aa8e8,#3f548d)"><i></i></div>→<div class="javport" style="background:linear-gradient(135deg,#7aa8e8,#3f548d)"></div></button></td><td><b>Afternoon After the Rain</b><div class="small">Hina Takahashi · Prestige</div></td><td><span class="javpill info">MGStage</span></td><td><button class="btn btn-ghost btn-sm">${IC_REFRESH} ดึงซ้ำ</button></td></tr>
+            <tr><td><input type="checkbox" checked></td><td><b>4k2.me@MIDV408_ch.mkv</b></td><td><input class="javcodein" value="MIDV-408"><div style="margin-top:3px"><span class="javpill warn">เดาจากชื่อ · ตรวจด้วย</span></div></td><td><button type="button" class="javpair" title="กดเพื่อเปิดหน้าต่างครอป/ตั้งค่าปกของเรื่องนี้"><div class="javland" style="background:linear-gradient(135deg,#e8a67a,#8d4e3f)"><i></i></div>→<div class="javport" style="background:linear-gradient(135deg,#e8a67a,#8d4e3f)"></div></button></td><td><b>Weekend Hot Spring Trip</b><div class="small">Aoi Sakura, Rin Fujimoto · MOODYZ</div></td><td><span class="javpill info">FANZA</span></td><td><button class="btn btn-ghost btn-sm">${IC_REFRESH} ดึงซ้ำ</button></td></tr>
+            <tr><td><input type="checkbox" checked></td><td><b>FC2-PPV-3910421.mp4</b></td><td><input class="javcodein" value="FC2-PPV-3910421"><div style="margin-top:3px"><span class="javpill ok">แกะได้แม่นยำ</span></div></td><td><button type="button" class="javpair" title="กดเพื่อเปิดหน้าต่างครอป/ตั้งค่าปกของเรื่องนี้"><div class="javland" style="background:linear-gradient(135deg,#b58ae8,#5d3f8d)"><i></i></div>→<div class="javport" style="background:linear-gradient(135deg,#b58ae8,#5d3f8d)"></div></button></td><td><b>Indie Summer Seaside</b><div class="small">Yui · FC2 Indie</div></td><td><span class="javpill ok">.nfo ในเครื่อง</span></td><td><button class="btn btn-ghost btn-sm">${IC_REFRESH} อ่านซ้ำ</button></td></tr>
+          </tbody>
+        </table>
+      `;
+      main.appendChild(wrap);
+      state.textContent = "";
+      return;
+    }
+
+    if (mode === "settings") {
+      addAdultNav(doc, false);
+      const setBtn = [...doc.querySelectorAll("[data-navbar] .nav")].find((b) => b.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า");
+      setBtn?.click();
+      const setNav = await until(() => doc.querySelector(".setnav button"));
+      const setNavs = [...doc.querySelectorAll(".setnav button")];
+      const shelfSecBtn = setNavs.find((b) => b.textContent.includes("ชั้นวาง")) || setNav;
+      let adultSecBtn = setNavs.find((b) => b.textContent.includes("คลังหนังผู้ใหญ่"));
+      if (!adultSecBtn) {
+        adultSecBtn = shelfSecBtn.cloneNode(true);
+        adultSecBtn.innerHTML = `${IC_LOCK}<span>คลังหนังผู้ใหญ่</span>`;
+        shelfSecBtn.after(adultSecBtn);
+      }
+      doc.querySelectorAll(".setnav button").forEach((b) => b.classList.remove("on"));
+      adultSecBtn.classList.add("on");
+
+      const pane = await until(() => doc.querySelector(".setwrap"));
+      pane.innerHTML = `
+        <div class="setcard">
+          <h2>คลังหนังผู้ใหญ่ · โฟลเดอร์หนัง (แยกจากชั้นวางหลัก)</h2>
+          <div class="setrow"><div class="lbl"><span>โฟลเดอร์ที่เฝ้าดู</span><span class="small">แยกโฟลเดอร์และข้อมูลออกจากชั้นวางหนังปกติโดยสิ้นเชิง ไม่ปะปนกัน</span></div><div style="display:flex;gap:8px;align-items:center"><code>E:\\Collection\\Adult</code><button class="btn btn-ghost btn-sm">${IC_FOLDER} เพิ่มโฟลเดอร์</button></div></div>
+        </div>
+        <div class="setcard">
+          <h2>การออกเน็ตและแหล่งข้อมูล</h2>
+          <div class="setrow"><div class="lbl"><span>อนุญาตออกเน็ตดึงข้อมูลหนังตามรหัส</span><span class="small">ตั้งต้นปิดไว้เพื่อคงหลักการออฟไลน์เป็นหลัก · ปิดอยู่ยังแกะรหัส อ่าน/เขียน .nfo และกรอกเองได้ครบ</span></div><button type="button" class="sw" role="switch" aria-checked="false"></button></div>
+          <div class="setrow"><div class="lbl"><span>ชื่อนักแสดงที่แสดงบนชั้นวาง</span><span class="small">เลือกแสดงเป็นโรมันจิ ญี่ปุ่น หรือทั้งคู่</span></div><select class="javsel"><option>โรมันจิ (Aoi Sakura)</option><option>ญี่ปุ่น (葵さくら)</option><option>ทั้งคู่</option></select></div>
+          <div class="setrow"><div class="lbl"><span>DMM / FANZA Affiliate API v3 (ไม่บังคับ)</span><span class="small">สมัครฟรีที่ affiliate.dmm.com/api/ ใช้ดึงค่ายหลักแบบทางการ</span></div><div style="display:flex;gap:6px"><input class="javcodein" placeholder="api_id"><input class="javcodein" placeholder="affiliate_id"></div></div>
+          <div class="setrow"><div class="lbl"><span>Proxy (ไม่บังคับ)</span><span class="small">ใช้กรณีบางแหล่งจำกัดโซน IP ญี่ปุ่น</span></div><input class="javcodein" style="width:220px" placeholder="เว้นว่าง = ต่อตรง"></div>
+          <div class="setrow"><div class="lbl"><span>แพตเทิร์นตั้งชื่อไฟล์ตั้งต้น</span><span class="small">ใช้ในหน้าต่างตั้งชื่อไฟล์ตามรหัส (ไม่เขียนทับ ย้าย .srt/.nfo/ปกตาม)</span></div><input class="javcodein" style="width:240px" value="{code} [{actress}] {title}"></div>
+          <div class="setrow"><div class="lbl"><span>แคชข้อมูลในเครื่อง</span><span class="small">AppData/cache/javmeta (12 เรื่อง · 148 KB) ไม่ยิงซ้ำเรื่องเดิม</span></div><button class="btn btn-ghost btn-sm">${IC_TRASH} ล้างแคช</button></div>
+        </div>
+      `;
+      state.textContent = "";
+    }
+  } catch (e) { state.textContent = "จัดหน้าไม่สำเร็จ " + e.message; }
+}
+
+const io = new IntersectionObserver((ents) => {
+  for (const e of ents) {
+    const f = e.target;
+    if (e.isIntersecting && !f.dataset.on) { f.dataset.on = "1"; f.src = "theme-live-app.html"; }
+    else if (!e.isIntersecting && f.dataset.on) { delete f.dataset.on; f.src = "about:blank"; }
+  }
+}, { rootMargin: "900px 0px" });
+document.querySelectorAll("iframe[data-v]").forEach((f) => { f.addEventListener("load", () => drive(f)); io.observe(f); });
+</script>
+</body>
+</html>

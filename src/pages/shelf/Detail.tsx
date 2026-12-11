@@ -20,15 +20,32 @@ import { kindOf } from "../../lib/status";
 import HoverBig from "../../components/HoverBig";
 import { usePageActive } from "../../lib/pageActive";
 import { FramesCard, PlayButtons } from "./DetailFrames";
-import { IcSearch, IbTrash, IbNext, IcCheck, IbPencil, IcMix, IbPlay, IcPoster, IbCrop } from "../../components/icons";
+import { IcSearch, IbSave, IbTrash, IbNext, IcCheck, IbPencil, IcMix, IbPlay, IcPoster, IbCrop, IcLike } from "../../components/icons";
+import { useSettings } from "../../lib/settings";
+import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { Hl, baseName, tracks } from "./common";
 import { Stars } from "./ShelfGrid";
+import CtxMenu from "../../components/CtxMenu";
+import { actressLabel, saveCoverAs, useJavMeta } from "../../lib/javMeta";
+import { JavDetailCard } from "./JavParts";
 
 /* ---------- แผงรายละเอียด (ต้นแบบบรรทัด 388–426) ---------- */
-export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
+export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: string) => void; onFilterStudio?: (name: string) => void; onFilterTag?: (tag: string) => void; onOpenBatch?: () => void; onOpenRename?: () => void; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
   const { m } = p;
+  const toast = useToast();
   const src = thumbUrl(m.thumb);
   const [imgOk, setImgOk] = useState(true);
+  const [coverCtx, setCoverCtx] = useState<{ x: number; y: number } | null>(null);
+  const [actCrop, setActCrop] = useState<{ name: string; path: string } | null>(null);
+  const { settings } = useSettings();
+  const jav = useJavMeta();
+  const javMeta = p.adult ? jav.map[m.id] : undefined;
+  const actNames = (javMeta?.actresses ?? []).map((a) => actressLabel(a, settings?.javNameMode ?? "romaji")).filter(Boolean);
+  const startActCrop = async (name: string) => {
+    const path = await resolveMovieCoverPath(m, javMeta);
+    if (!path) { toast({ kind: "info", title: "ยังไม่มีรูปปกของเรื่องนี้" }); return; }
+    setActCrop({ name, path });
+  };
   useEffect(() => setImgOk(true), [src]);
   const frame = useMovieFrame(m, p.showFrames && !src);
   // เปลี่ยนชื่อ (สเปกข้อ 2) · ⑤ สำเร็จ การ์ดเขียวหายเองใน 3 วินาที
@@ -50,7 +67,9 @@ export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () =>
         </button>
       </div>
       {src && imgOk ? (
-        <HoverBig noPop className="dpbig" src={src} name={m.name} view={linkedView}><img className={"dposter" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt={"โปสเตอร์ " + m.name} onError={() => setImgOk(false)} /></HoverBig>
+        <div onContextMenu={(e) => { if (p.adult && (javMeta?.coverUrl || actNames.length > 0)) { e.preventDefault(); setCoverCtx({ x: e.clientX, y: e.clientY }); } }}>
+          <HoverBig noPop className="dpbig" src={src} name={m.name} view={linkedView}><img className={"dposter" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt={"โปสเตอร์ " + m.name} onError={() => setImgOk(false)} /></HoverBig>
+        </div>
       ) : frame.url ? (
         <div data-frame><img className="dposter wide" src={thumbUrl(frame.url) ?? undefined} alt="" /><div className="small" style={{ textAlign: "center", marginTop: 6 }}>ภาพจากหนัง ยังไม่ใช่ปก</div></div>
       ) : (
@@ -84,6 +103,7 @@ export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () =>
         <dt>Subtitle</dt><dd>{tracks(m.subs, false) || "ไม่มี"}</dd>
         <dt>Attachment</dt><dd>{m.images ? `${m.hasCover ? "โปสเตอร์" : "รูป"} ${m.images} รูป` : "ไม่มี"}</dd>
       </dl>
+      {p.adult && <JavDetailCard m={m} onFilterActress={p.onFilterActress} onFilterStudio={p.onFilterStudio} onFilterTag={p.onFilterTag} onOpenBatch={p.onOpenBatch} onOpenRename={p.onOpenRename} />}
       <StatusCard m={m} reminder={p.reminder} onCheck={p.onCheck} onPoster={() => p.onPoster(m.path)} />
       {/* ปกเสียไม่ใช่อ่านไฟล์ไม่ได้ การ์ดสภาพไฟล์ยังอยู่ บอกสั้น ๆ ต่อใต้ (AUDIT ข้อ 47) · ข้อความจากเครื่องมืออยู่ใน title */}
       {m.coverError && !m.missing && !m.error && <div className="stat warn" data-cover-error title={m.coverError}><CardIcon kind="warn" /><div><b>ทำภาพปกไม่ได้</b><Phr>{"รูปปกที่แนบในไฟล์อาจเสีย\nส่วนภาพ เสียง และซับอ่านได้ครบ"}</Phr></div></div>}
@@ -122,6 +142,18 @@ export function Detail(p: { m: Movie; renameAsk?: boolean; onRenameAsked?: () =>
             <IcBitrate size={15} />Bitrate
           </button>); })()}
       </div>
+      {p.adult && coverCtx && (
+        <CtxMenu menu="jav-detail-cover" title={javMeta?.code || m.name} x={coverCtx.x} y={coverCtx.y} onClose={() => setCoverCtx(null)} groups={[[
+          ...(actNames.length === 1
+            ? [{ id: "act-photo", label: `สร้างรูปนักแสดง (${actNames[0]})…`, icon: <IcLike size={15} />, run: () => void startActCrop(actNames[0]) }]
+            : actNames.length > 1
+              ? [{ id: "act-photo", label: "สร้างรูปนักแสดงจากปกนี้", icon: <IcLike size={15} />, sub: actNames.map((nm) => ({ id: `act:${nm}`, label: nm, run: () => void startActCrop(nm) })) }]
+              : []),
+          ...(javMeta?.coverUrl ? [{ id: "dl", label: "ดาวน์โหลดรูปปก…", icon: <IbSave size={15} />, run: () => void saveCoverAs(javMeta.coverUrl, javMeta.code || m.name).then((s) => { if (s) toast({ kind: "ok", title: "บันทึกรูปปกแล้ว", detail: s }); }, (e) => toast({ kind: "bad", title: "ดาวน์โหลดรูปปกไม่สำเร็จ", detail: String(e) })) }] : []),
+          ...(p.onOpenBatch ? [{ id: "fetch", label: "ดึงข้อมูลจากรหัส", icon: <IcSearch size={15} />, run: p.onOpenBatch }] : []),
+        ]]} />
+      )}
+      {actCrop && <JavActressCrop actressName={actCrop.name} imagePath={actCrop.path} onClose={() => setActCrop(null)} />}
     </aside>
   );
 }

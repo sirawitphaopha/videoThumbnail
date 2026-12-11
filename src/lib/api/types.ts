@@ -61,6 +61,23 @@ export type Settings = {
   extractPattern?: string;
   /** ภาพเฟรมที่บันทึกจากหน้าเฟรม (BUGS ข้อ 170 · grab/mod.rs FrameImg) */
   frameImg?: import("./grab").FrameImg;
+  /** โฟลเดอร์ของหน้าคลังหนังผู้ใหญ่ แยกจาก folders ของชั้นวางปกติ (ROADMAP ข้อ 20.8) */
+  adultFolders?: string[];
+  /** อนุญาตออกเน็ตดึงข้อมูลหนังผู้ใหญ่ตามรหัส · ตั้งต้นปิด (ROADMAP ข้อ 20.7) */
+  javOnlineEnabled?: boolean;
+  /** ชื่อนักแสดงที่แสดงบนชั้นวาง */
+  javNameMode?: "romaji" | "kanji" | "both";
+  /** DMM / FANZA Affiliate API v3 (ไม่บังคับ) */
+  javDmmApiId?: string;
+  javDmmAffId?: string;
+  /** Proxy สำหรับดึงข้อมูลหนัง (ไม่บังคับ) */
+  javProxy?: string;
+  /** แพตเทิร์นตั้งชื่อไฟล์ตามรหัสตั้งต้น */
+  javRenamePattern?: string;
+  /** รายชื่อนักแสดงที่กดหัวใจไว้ในคลังหนังผู้ใหญ่ */
+  javFavActresses?: string[];
+  /** รูปนักแสดงที่ผู้ใช้เลือกเอง (ชื่อนักแสดง -> ที่อยู่ไฟล์รูป) */
+  javActressPhotos?: Record<string, string>;
 };
 
 export type LoadedFrom = "file" | "backup" | "defaults" | "new" | "partial";

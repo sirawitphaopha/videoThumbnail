@@ -42,7 +42,7 @@ export const useHiddenFolders = () => useSyncExternalStore((f) => { subs.add(f);
 /** หนังเรื่องนี้อยู่ในโฟลเดอร์ที่ซ่อนไหม */
 export const isHiddenMovie = (m: Movie, folders: string[], hid: string[]) => hid.length > 0 && folders.some((f) => hid.includes(folderKey(f)) && inFolder(m, f));
 
-export default function FolderMenu({ onSettings }: { onSettings: () => void }) {
+export default function FolderMenu({ onSettings, adult = false }: { onSettings: () => void; adult?: boolean }) {
   const { settings, update } = useSettings();
   const { movies, scan } = useLibrary();
   const toast = useToast();
@@ -51,7 +51,8 @@ export default function FolderMenu({ onSettings }: { onSettings: () => void }) {
   const [at, setAt] = useState<{ x: number; y: number; w: number } | null>(null);
   const [ask, setAsk] = useState<string | null>(null);
   const closedAt = useRef(0);
-  const folders = settings?.folders ?? [];
+  const folders = adult ? (settings?.adultFolders ?? []) : (settings?.folders ?? []);
+  const otherFolders = adult ? (settings?.folders ?? []) : (settings?.adultFolders ?? []);
   const isHid = (f: string) => hid.includes(folderKey(f));
   const shown = folders.filter((f) => !isHid(f));
   const count = (f: string) => movies.filter((m) => inFolder(m, f)).length;
@@ -71,17 +72,19 @@ export default function FolderMenu({ onSettings }: { onSettings: () => void }) {
   const only = (f: string) => setHidden(folders.filter((x) => x !== f).map(folderKey));
   /** เพิ่มโฟลเดอร์ ใช้เงื่อนไขเดียวกับหน้าตั้งค่า (settings/setBits.ts addFolder) */
   const add = async () => {
-    const f = await pickFolder("เลือกโฟลเดอร์หนัง");
+    const f = await pickFolder(adult ? "เลือกโฟลเดอร์คลังหนังผู้ใหญ่" : "เลือกโฟลเดอร์หนัง");
     if (!f) return;
     if (folders.some((x) => folderKey(x) === folderKey(f))) { toast({ kind: "warn", ms: 6000, key: "set-folder", title: "โฟลเดอร์นี้อยู่บนชั้นแล้ว", detail: f }); return; }
-    if (!(await update({ folders: [...folders, f] }))) return;
+    if (otherFolders.some((x) => folderKey(x) === folderKey(f))) { toast({ kind: "warn", ms: 6000, key: "set-folder", title: adult ? "โฟลเดอร์นี้อยู่ในชั้นวางหนังปกติแล้ว" : "โฟลเดอร์นี้อยู่ในคลังหนังผู้ใหญ่แล้ว", detail: f }); return; }
+    if (!(await update(adult ? { adultFolders: [...folders, f] } : { folders: [...folders, f] }))) return;
     scan();
     toast({ kind: "ok", title: "เพิ่มโฟลเดอร์แล้ว กำลังอ่านขึ้นชั้น", detail: f });
   };
   /** เอาโฟลเดอร์ออกจากรายการ ไฟล์ในเครื่องไม่ถูกลบ (settings/setBits.ts removeFolder) */
   const remove = async (f: string) => {
     setAsk(null);
-    if (!(await update({ folders: folders.filter((x) => x !== f) }))) return;
+    const next = folders.filter((x) => x !== f);
+    if (!(await update(adult ? { adultFolders: next } : { folders: next }))) return;
     setHidden(hid.filter((x) => x !== folderKey(f)));
     scan();
     toast({ kind: "ok", title: "เอาออกจากชั้นแล้ว", detail: `${f} ไฟล์ในเครื่องยังอยู่ครบ ไม่ถูกลบ` });

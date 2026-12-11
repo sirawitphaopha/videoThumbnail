@@ -21,6 +21,7 @@ import SetPlayback from "./SetPlayback";
 import SetVideo from "./SetVideo";
 import SetFrames from "./SetFrames";
 import SetCtxMenus from "./SetCtxMenus";
+import SetAdult from "./SetAdult";
 
 export default function SettingsPage() {
   const c0 = useSetBase();
@@ -36,6 +37,7 @@ export default function SettingsPage() {
       <SetCardsFiles pg={pg} />
       <SetCardsLinkAv pg={pg} />
       <SetCardsShelf pg={pg} />
+      <SetAdult pg={pg} />
       <SetCardsMedia pg={pg} />
       <SetPlayback pg={pg} />
       <SetVideo pg={pg} />

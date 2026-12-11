@@ -1,0 +1,155 @@
+/* หน้าต่างช่วยเปิดเว็บ JavBus / JavLibrary / JavDB ผ่าน WebView2 (บล็อกป๊อปอัป/โฆษณา + จำคุกกี้)
+   รองรับทั้งอ่านทั้งหน้า และลากกรอบเลือกเฉพาะส่วนบนหน้าเว็บ (เหมือนแคปภาพ) */
+import { useEffect, useState } from "react";
+import Dialog from "../../components/Dialog";
+import { IbCrop, IbTick, IcLink, IcRefresh } from "../../components/icons";
+import { useToast } from "../../components/Toasts";
+import { javApi, type Movie } from "../../lib/api";
+import { isNetOffline, useJavMeta } from "../../lib/javMeta";
+
+type RegionPick = { text: string; links: string[]; imageUrl: string };
+
+export default function JavWebDialog(p: {
+  open: boolean;
+  onClose: () => void;
+  m: Movie;
+  initialCode: string;
+}) {
+  const { map, put, save } = useJavMeta();
+  const toast = useToast();
+  const [site, setSite] = useState<"javbus" | "javlibrary" | "javdb">("javbus");
+  const [code, setCode] = useState(p.initialCode || p.m.name);
+  const [busy, setBusy] = useState(false);
+  const [sniping, setSniping] = useState(false);
+  const [pick, setPick] = useState<RegionPick | null>(null);
+
+  useEffect(() => {
+    if (!sniping) return;
+    const t = window.setInterval(async () => {
+      try {
+        const res = await javApi.webRegionPoll();
+        if (res) {
+          setSniping(false);
+          setPick(res);
+          toast({ kind: "ok", title: "จับข้อมูลในกรอบที่ลากแล้ว" });
+        }
+      } catch { /* รอรอบถัดไป */ }
+    }, 300);
+    return () => window.clearInterval(t);
+  }, [sniping, toast]);
+
+  const openWeb = async () => {
+    if (isNetOffline()) {
+      toast({ kind: "warn", title: "คอมพิวเตอร์ไม่ได้เชื่อมต่ออินเทอร์เน็ต", detail: "กรุณาเชื่อมต่อ Wi-Fi หรือสาย LAN ก่อนเปิดเว็บ" });
+      return;
+    }
+    setBusy(true);
+    try {
+      await javApi.webOpen(site, code.trim(), p.m.id);
+      toast({ kind: "info", title: "เปิดหน้าต่างเว็บแล้ว", detail: "กดยืนยันอายุ/Cloudflare ในหน้าต่างนั้น แล้วกดอ่านทั้งหน้า หรือลากกรอบเลือกส่วน" });
+    } catch (e) {
+      toast({ kind: "bad", title: "เปิดหน้าต่างเว็บไม่ได้", detail: String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const grab = async () => {
+    setBusy(true);
+    try {
+      const saved = await javApi.webGrab();
+      put(saved);
+      toast({ kind: "ok", title: `บันทึก ${saved.code} แล้ว`, detail: `ดึงจาก ${saved.source}` });
+      p.onClose();
+    } catch (e) {
+      toast({ kind: "warn", title: "ยังอ่านข้อมูลไม่ได้", detail: String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startRegion = async () => {
+    try {
+      await javApi.webRegionStart();
+      setSniping(true);
+      toast({ kind: "info", title: "ลากกรอบบนหน้าต่างเว็บได้เลย", detail: "ลากคลุมส่วนที่ต้องการดึงข้อมูลแล้วปล่อยเมาส์" });
+    } catch (e) {
+      toast({ kind: "bad", title: "เริ่มลากกรอบไม่ได้", detail: String(e) });
+    }
+  };
+
+  const applyRegion = async (kind: "title" | "actresses" | "studio" | "cover") => {
+    if (!pick) return;
+    const cur = map[p.m.id] ?? {
+      movieId: p.m.id, code: code.trim().toUpperCase(), titleOrig: "", titleEn: "", releaseDate: "",
+      studio: "", label: "", series: "", director: "", actresses: [], tags: [], coverUrl: "",
+      source: "WebView", updatedAt: new Date().toISOString(),
+    };
+    const next = { ...cur, updatedAt: new Date().toISOString() };
+    if (kind === "title") next.titleOrig = pick.text;
+    else if (kind === "studio") next.studio = pick.links[0] || pick.text;
+    else if (kind === "cover") next.coverUrl = pick.imageUrl;
+    else if (kind === "actresses") {
+      const list = (pick.links.length ? pick.links : pick.text.split(/[,\s]+/)).map((s) => s.trim()).filter(Boolean);
+      next.actresses = list.map((name) => ({ name, romaji: /^[\x00-\x7F]+$/.test(name) ? name : "", kanji: /^[\x00-\x7F]+$/.test(name) ? "" : name, aliases: [] }));
+    }
+    await save(next);
+    toast({ kind: "ok", title: "บันทึกส่วนที่เลือกแล้ว" });
+  };
+
+  return (
+    <Dialog open={p.open} onClose={() => { setSniping(false); void javApi.webClose(); p.onClose(); }} kind="work" width={580} title="เปิดเว็บหาข้อมูล (WebView2 บล็อกโฆษณา)" actions={
+      <>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setSniping(false); void javApi.webClose(); p.onClose(); }}>ปิด</button>
+        <button type="button" className="btn btn-ghost" disabled={busy || !code.trim()} onClick={() => void openWeb()}>
+          <IcLink size={14} />1. เปิดหน้าต่างเว็บ
+        </button>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void startRegion()}>
+          <IbCrop size={14} />{sniping ? "กำลังรอลากกรอบ…" : "ลากกรอบเลือกส่วน"}
+        </button>
+        <button type="button" className="btn btn-main" disabled={busy} onClick={() => void grab()}>
+          <IbTick size={14} />2. อ่านทั้งหน้า
+        </button>
+      </>
+    }>
+      <div className="javform">
+        <div className="small" style={{ color: "var(--txt2)", lineHeight: 1.55 }}>
+          หน้าต่างเว็บจะบล็อกป๊อปอัปโฆษณา, ล็อกโดเมน, และจำคุกกี้ยืนยันไว้ให้ · เลือกได้ทั้ง <b>อ่านทั้งหน้า</b> หรือกด <b>ลากกรอบเลือกส่วน</b> เพื่อลากครอบเฉพาะชื่อเรื่อง/นักแสดง/รูปปกบนหน้าเว็บเหมือนแคปภาพ
+        </div>
+        <div className="javgrid2">
+          <label className="javfld">
+            <span>เลือกเว็บ</span>
+            <select className="input" value={site} onChange={(e) => setSite(e.target.value as typeof site)}>
+              <option value="javbus">JavBus (javbus.com)</option>
+              <option value="javlibrary">JavLibrary (javlibrary.com)</option>
+              <option value="javdb">JavDB (javdb.com)</option>
+            </select>
+          </label>
+          <label className="javfld">
+            <span>รหัสหนัง</span>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="เช่น SSIS-001" style={{ flex: 1 }} />
+              <button type="button" className="btn btn-ghost btn-sm" title="แกะรหัสจากชื่อไฟล์" onClick={async () => {
+                const r = await javApi.parseCode(p.m.name + "." + p.m.ext).catch(() => null);
+                if (r?.code) setCode(r.code);
+              }}><IcRefresh size={13} /></button>
+            </div>
+          </label>
+        </div>
+        {pick && (
+          <div className="javcard" style={{ margin: 0 }}>
+            <div className="small" style={{ fontWeight: 700 }}>ข้อมูลในกรอบที่ลาก:</div>
+            {pick.text && <div className="small" style={{ color: "var(--txt)" }}>{pick.text}</div>}
+            {pick.imageUrl && <div className="small" style={{ color: "var(--txt2)", overflowWrap: "anywhere" }}>รูป: {pick.imageUrl}</div>}
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {pick.text && <button type="button" className="btn btn-ghost btn-sm" onClick={() => void applyRegion("title")}>ใส่เป็นชื่อเรื่อง</button>}
+              {(pick.links.length > 0 || pick.text) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => void applyRegion("actresses")}>ใส่เป็นนักแสดง</button>}
+              {(pick.links.length > 0 || pick.text) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => void applyRegion("studio")}>ใส่เป็นค่าย</button>}
+              {pick.imageUrl && <button type="button" className="btn btn-ghost btn-sm" onClick={() => void applyRegion("cover")}>ใส่เป็นลิงก์ปก</button>}
+            </div>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+}

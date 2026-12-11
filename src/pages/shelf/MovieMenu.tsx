@@ -6,12 +6,12 @@
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import { watchItem } from "./watchItems";
 import type { Movie, PlayerInfo } from "../../lib/api";
-import { IbCrop, IbPencil, IbPlay, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames } from "../../components/icons";
+import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcSearch } from "../../components/icons";
 
-export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink";
+export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover";
 
 /** รายการในเมนูของหนังเรื่องนี้ · why คือเหตุผลที่กดไม่ได้ (null = กดได้) */
-export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false): CtxItem[][] {
+export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false, adult = false, hasJavCover = false): CtxItem[][] {
   const gone = m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : null;
   const it = (a: MenuAct, label: string, icon: React.ReactNode, why: string | null = null): CtxItem => ({ id: a, label, icon, why, run: () => act(a) });
   const others = (players ?? []).filter((p) => p.exists && !p.isDefault);
@@ -47,11 +47,17 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
   );
   more.push({ id: "rate", label: "ให้ดาว", stars: { value: m.rating ?? 0, onRate: rate } },
     it("copyPath", "คัดลอกที่อยู่ไฟล์", <IcCopy size={15} />), it("copyName", "คัดลอกชื่อเรื่อง", <IcCopy size={15} />));
-  return [main, more];
+  if (!adult) return [main, more];
+  const javGroup: CtxItem[] = [
+    it("javBatch", "ดึงข้อมูลจากรหัส", <IcSearch size={15} />),
+    it("javRename", "ตั้งชื่อตามรหัส", <IbPencil size={15} />),
+    it("javDownloadCover", "ดาวน์โหลดรูปปก…", <IbSave size={15} />, hasJavCover ? null : "ยังไม่มีลิงก์รูปปก (ดึงข้อมูลจากรหัสก่อน)"),
+  ];
+  return [main, javGroup, more];
 }
 
-export default function MovieMenu({ m, x, y, scanning, players, noSource, onAct, onPlayWith, onRate, onClose }: { m: Movie; x: number; y: number; scanning: boolean; players: PlayerInfo[] | null; noSource: boolean; onAct: (a: MenuAct) => void; onPlayWith: (p: PlayerInfo) => void; onRate: (n: number) => void; onClose: () => void }) {
-  return <CtxMenu menu="shelf" title={m.name} x={x} y={y} groups={menuItems(m, scanning, onAct, players, onPlayWith, onRate, noSource)} onClose={onClose} attrs={{ "data-moviemenu": m.name }} />;
+export default function MovieMenu({ m, x, y, scanning, players, noSource, adult, hasJavCover, onAct, onPlayWith, onRate, onClose }: { m: Movie; x: number; y: number; scanning: boolean; players: PlayerInfo[] | null; noSource: boolean; adult?: boolean; hasJavCover?: boolean; onAct: (a: MenuAct) => void; onPlayWith: (p: PlayerInfo) => void; onRate: (n: number) => void; onClose: () => void }) {
+  return <CtxMenu menu="shelf" title={m.name} x={x} y={y} groups={menuItems(m, scanning, onAct, players, onPlayWith, onRate, noSource, adult, hasJavCover)} onClose={onClose} attrs={{ "data-moviemenu": m.name }} />;
 }
 
 export type MultiAct = "check" | "checkFull" | "copyPath" | "copyName" | "clear";

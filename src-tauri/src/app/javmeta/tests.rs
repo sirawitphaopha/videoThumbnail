@@ -1,0 +1,226 @@
+use super::fetch::{parse_fanza_json, parse_r18dev_json};
+use super::fetch_html::{
+    parse_javbus_detail, parse_javdb_detail, parse_javdb_search, parse_javlibrary_detail,
+    parse_javlibrary_search, parse_mgstage_detail,
+};
+use super::nfo::{parse_nfo, render_nfo};
+use super::rename::{format_pattern, sanitize_filename};
+use super::{Actress, JavMeta, JavMetaStore};
+
+#[test]
+fn nfo_roundtrip_preserves_fields() {
+    let m = JavMeta {
+        movie_id: "m1".into(),
+        code: "SSIS-001".into(),
+        title_orig: "夜明けの静かな部屋で".into(),
+        title_en: "In the Quiet Room at Dawn".into(),
+        release_date: "2024-03-12".into(),
+        studio: "S1 NO.1 STYLE".into(),
+        label: "S1".into(),
+        series: "Dawn Collection".into(),
+        director: "K. Sato".into(),
+        actresses: vec![Actress {
+            name: "Aoi Sakura".into(),
+            romaji: "Aoi Sakura".into(),
+            kanji: "葵さくら".into(),
+            aliases: vec![],
+        }],
+        tags: vec!["เดี่ยว".into(), "ดราม่า".into()],
+        cover_url: String::new(),
+        source: "nfo".into(),
+        updated_at: String::new(),
+    };
+    let xml = render_nfo(&m);
+    let parsed = parse_nfo(&xml, "m1").ok().unwrap_or_default();
+    assert_eq!(parsed.code, "SSIS-001");
+    assert_eq!(parsed.title_orig, "夜明けの静かな部屋で");
+    assert_eq!(parsed.title_en, "In the Quiet Room at Dawn");
+    assert_eq!(parsed.release_date, "2024-03-12");
+    assert_eq!(parsed.studio, "S1 NO.1 STYLE");
+    assert_eq!(parsed.series, "Dawn Collection");
+    assert_eq!(parsed.director, "K. Sato");
+    assert_eq!(parsed.actresses.len(), 1);
+    assert_eq!(parsed.actresses[0].romaji, "Aoi Sakura");
+    assert_eq!(parsed.actresses[0].kanji, "葵さくら");
+    assert_eq!(parsed.tags, vec!["เดี่ยว", "ดราม่า"]);
+}
+
+#[test]
+fn store_upsert_reload_and_remove() {
+    let dir = std::env::temp_dir().join(format!("medikammer-javmeta-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("jav_meta.json");
+    let store = JavMetaStore::load(path.clone());
+    let saved = store.upsert(JavMeta {
+        movie_id: "id-1".into(),
+        code: "abw-312".into(),
+        studio: "Prestige".into(),
+        ..Default::default()
+    });
+    assert!(saved.is_ok());
+    let reloaded = JavMetaStore::load(path);
+    let got = reloaded.get("id-1");
+    assert_eq!(got.as_ref().map(|x| x.code.as_str()), Some("ABW-312"));
+    assert_eq!(got.as_ref().map(|x| x.studio.as_str()), Some("Prestige"));
+    assert_eq!(reloaded.remove("id-1"), Ok(true));
+    assert_eq!(reloaded.get("id-1"), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn parse_r18dev_and_fanza_fixtures() {
+    let r18 = r#"{
+        "dvd_id": "SSIS-001",
+        "title_ja": "夜明けの静かな部屋で",
+        "title_en": "In the Quiet Room at Dawn",
+        "release_date": "2024-03-12",
+        "maker": { "name_romaji": "S1 NO.1 STYLE" },
+        "actresses": [{ "name_romaji": "Aoi Sakura", "name_kanji": "葵さくら" }],
+        "categories": [{ "name_en": "Drama" }],
+        "jacket_full_url": "https://example.com/ssis001pl.jpg"
+    }"#;
+    let m = parse_r18dev_json(r18, "m1", "SSIS-001").ok().unwrap_or_default();
+    assert_eq!(m.code, "SSIS-001");
+    assert_eq!(m.studio, "S1 NO.1 STYLE");
+    assert_eq!(m.actresses.len(), 1);
+    assert_eq!(m.actresses[0].romaji, "Aoi Sakura");
+    assert_eq!(m.cover_url, "https://example.com/ssis001pl.jpg");
+
+    let fanza = r#"{
+        "result": {
+            "items": [{
+                "title": "週末の温泉旅行",
+                "date": "2024-07-02 10:00:00",
+                "imageURL": { "large": "https://example.com/midv408pl.jpg" },
+                "iteminfo": {
+                    "maker": [{ "name": "MOODYZ" }],
+                    "actress": [{ "name": "葵さくら", "ruby": "Aoi Sakura" }],
+                    "genre": [{ "name": "温泉" }]
+                }
+            }]
+        }
+    }"#;
+    let m2 = parse_fanza_json(fanza, "m2", "MIDV-408").ok().unwrap_or_default();
+    assert_eq!(m2.code, "MIDV-408");
+    assert_eq!(m2.studio, "MOODYZ");
+    assert_eq!(m2.release_date, "2024-07-02");
+    assert_eq!(m2.actresses.len(), 1);
+    assert_eq!(m2.actresses[0].kanji, "葵さくら");
+}
+
+#[test]
+fn format_pattern_and_sanitize() {
+    let m = JavMeta {
+        code: "SSIS-001".into(),
+        title_en: "Dawn: Quiet / Room?".into(),
+        release_date: "2024-03-12".into(),
+        studio: "S1 NO.1 STYLE".into(),
+        actresses: vec![Actress { name: "Aoi Sakura".into(), romaji: "Aoi Sakura".into(), kanji: "葵さくら".into(), aliases: vec![] }],
+        ..Default::default()
+    };
+    let name = format_pattern("{code} [{actress}] {title}", &m, "romaji");
+    assert_eq!(name, "SSIS-001 [Aoi Sakura] Dawn Quiet Room");
+    assert_eq!(sanitize_filename("a:b*c?d<>|... "), "a b c d");
+}
+
+#[test]
+fn parse_javdb_and_mgstage_fixtures() {
+    let search = r#"
+        <div class="movie-list">
+            <div class="item">
+                <a href="/v/YwRbJp" class="box">
+                    <div class="video-title"><strong>HEZ-945</strong> タイトル</div>
+                </a>
+            </div>
+        </div>
+    "#;
+    assert_eq!(parse_javdb_search(search, "HEZ-945").as_deref(), Some("/v/YwRbJp"));
+    assert_eq!(parse_javdb_search(search, "hez945").as_deref(), Some("/v/YwRbJp"));
+
+    let detail = r#"
+        <div class="video-detail">
+            <h2><strong class="current-title">夫が単身赴任中 &amp; テスト</strong></h2>
+            <img class="video-cover" src="https://c0.jdbstatic.com/covers/yw/YwRbJp.jpg" />
+            <nav class="panel movie-panel-info">
+                <div class="panel-block"><strong>ID:</strong><span class="value"><a href="/video_codes/HEZ">HEZ</a>-945</span></div>
+                <div class="panel-block"><strong>Released Date:</strong><span class="value">2026-12-11</span></div>
+                <div class="panel-block"><strong>Director:</strong><span class="value"><a href="/d/1">MYZ</a></span></div>
+                <div class="panel-block"><strong>Maker:</strong><span class="value"><a href="/m/1">ホットエンターテイメント</a></span></div>
+                <div class="panel-block"><strong>Tags:</strong><span class="value"><a href="/t/1">Married Woman</a>, <a href="/t/2">Solowork</a></span></div>
+                <div class="panel-block"><strong>Actor(s):</strong><span class="value"><a class="actor-female" href="/a/1">鳴海小雪</a>, <a href="/a/2">男優A</a></span></div>
+            </nav>
+        </div>
+    "#;
+    let jm = parse_javdb_detail(detail, "m3", "HEZ-945").ok().unwrap_or_default();
+    assert_eq!(jm.code, "HEZ-945");
+    assert_eq!(jm.title_orig, "夫が単身赴任中 & テスト");
+    assert_eq!(jm.release_date, "2026-12-11");
+    assert_eq!(jm.director, "MYZ");
+    assert_eq!(jm.studio, "ホットエンターテイメント");
+    assert_eq!(jm.tags, vec!["Married Woman", "Solowork"]);
+    assert_eq!(jm.actresses.len(), 1);
+    assert_eq!(jm.actresses[0].kanji, "鳴海小雪");
+    assert_eq!(jm.cover_url, "https://c0.jdbstatic.com/covers/yw/YwRbJp.jpg");
+    assert_eq!(jm.source, "JavDB");
+
+    let mgs = r#"
+        <h1 class="tag">プレステージ作品</h1>
+        <a class="link_magnify" href="https://image.mgstage.com/images/prestige/abw/312/pb_e_abw-312.jpg"></a>
+        <table class="detail_data">
+            <tr><th>出演：</th><td><a href="/a">八掛うみ</a></td></tr>
+            <tr><th>メーカー：</th><td><a href="/m">プレステージ</a></td></tr>
+            <tr><th>レーベル：</th><td><a href="/l">ABSOLUTELY WONDERFUL</a></td></tr>
+            <tr><th>配信開始日：</th><td>2024/01/15</td></tr>
+            <tr><th>ジャンル：</th><td><a href="/g1">単体作品</a><a href="/g2">美少女</a></td></tr>
+        </table>
+    "#;
+    let mm = parse_mgstage_detail(mgs, "m4", "ABW-312").ok().unwrap_or_default();
+    assert_eq!(mm.code, "ABW-312");
+    assert_eq!(mm.title_orig, "プレステージ作品");
+    assert_eq!(mm.studio, "プレステージ");
+    assert_eq!(mm.label, "ABSOLUTELY WONDERFUL");
+    assert_eq!(mm.release_date, "2024-01-15");
+    assert_eq!(mm.actresses.len(), 1);
+    assert_eq!(mm.actresses[0].kanji, "八掛うみ");
+    assert_eq!(mm.tags, vec!["単体作品", "美少女"]);
+    assert_eq!(mm.source, "MGStage");
+
+    let jb = r#"
+        <h3>SSIS-001 夜明けの部屋</h3>
+        <a class="bigImage" href="/pics/cover/ssis001.jpg"></a>
+        <div class="col-md-3 info">
+            <p><span class="header">識別碼:</span> SSIS-001</p>
+            <p><span class="header">發行日期:</span> 2024-03-12</p>
+            <p><span class="header">製作商:</span> <a href="/studio/1">S1 NO.1 STYLE</a></p>
+            <span class="genre"><label><a href="/g/1">単体作品</a></label></span>
+            <div class="star-name"><a href="/star/1">葵つかさ</a></div>
+        </div>
+    "#;
+    let jbm = parse_javbus_detail(jb, "m5", "SSIS-001").ok().unwrap_or_default();
+    assert_eq!(jbm.code, "SSIS-001");
+    assert_eq!(jbm.title_orig, "夜明けの部屋");
+    assert_eq!(jbm.studio, "S1 NO.1 STYLE");
+    assert_eq!(jbm.cover_url, "https://www.javbus.com/pics/cover/ssis001.jpg");
+    assert_eq!(jbm.actresses[0].kanji, "葵つかさ");
+    assert_eq!(jbm.source, "JavBus");
+
+    let jls = r#"<div class="videos"><div class="video"><a href="./?v=javli12345"><div class="id">SSIS-001</div></a></div></div>"#;
+    assert_eq!(parse_javlibrary_search(jls, "SSIS-001").as_deref(), Some("/?v=javli12345"));
+
+    let jl = r##"
+        <div id="video_title"><h3 class="post-title text"><a href="#">SSIS-001 Quiet Room</a></h3></div>
+        <img id="video_jacket_img" src="//pics.dmm.co.jp/mono/movie/adult/ssis001/ssis001pl.jpg" />
+        <div id="video_id"><table><tr><td class="text">SSIS-001</td></tr></table></div>
+        <div id="video_date"><table><tr><td class="text">2024-03-12</td></tr></table></div>
+        <div id="video_maker"><table><tr><td class="text"><span class="maker"><a href="#">S1 NO.1 STYLE</a></span></td></tr></table></div>
+        <div id="video_genres"><table><tr><td class="text"><span class="genre"><a href="#">Drama</a></span></td></tr></table></div>
+        <div id="video_cast"><table><tr><td class="text"><span class="star"><a href="#">Aoi Tsukasa</a></span></td></tr></table></div>
+    "##;
+    let jlm = parse_javlibrary_detail(jl, "m6", "SSIS-001").ok().unwrap_or_default();
+    assert_eq!(jlm.code, "SSIS-001");
+    assert_eq!(jlm.title_orig, "Quiet Room");
+    assert_eq!(jlm.studio, "S1 NO.1 STYLE");
+    assert_eq!(jlm.cover_url, "https://pics.dmm.co.jp/mono/movie/adult/ssis001/ssis001pl.jpg");
+    assert_eq!(jlm.actresses[0].romaji, "Aoi Tsukasa");
+    assert_eq!(jlm.source, "JavLibrary");
+}

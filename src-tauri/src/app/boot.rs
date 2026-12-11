@@ -34,6 +34,8 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     app::library::watch::start(app.handle());
     let pending = cover::link::link_path(app.handle())?;
     app.manage(Arc::new(cover::link::LinkStore::load(pending)));
+    let jav_path = app::javmeta::meta_path(app.handle())?;
+    app.manage(Arc::new(app::javmeta::JavMetaStore::load(jav_path)));
     // โฟลเดอร์รูปที่หน้าจอเปิดผ่าน asset protocol (thumbs previews frames grab ใน tauri.conf.json)
     // เปิดโปรแกรมจากโปรแกรมแบบแพ็กเกจของ Windows (เช่นตอนแคลร์เปิดโหมดพัฒนาจากโปรแกรม Claude) Windows เก็บไฟล์ใหม่ไว้ในโฟลเดอร์ของแพ็กเกจแทน
     // Tauri เทียบที่อยู่จริงของไฟล์หลังคลี่ (canonicalize) กับกติกา ไม่ตรง รูปขึ้น 403 · เจอ 11 พ.ย. 2569 รูปในหน้าครอปของโหมดพัฒนาเป็นรูปเสีย

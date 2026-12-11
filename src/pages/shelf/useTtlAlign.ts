@@ -13,8 +13,9 @@ export function useTtlAlign(again: number): HTMLElement | null {
   useEffect(() => { setTtl(document.querySelector<HTMLElement>("[data-ttl-slot]")); }, []);
   useLayoutEffect(() => {
     if (!active || !ttl) return;
+    const findHead = () => [...document.querySelectorAll<HTMLElement>(".shelfhead.solo")].find((el) => el.getBoundingClientRect().width > 0) ?? null;
     const fit = () => {
-      const row = ttl.querySelector<HTMLElement>("[data-shelfttl]"), head = document.querySelector<HTMLElement>(".shelfhead.solo");
+      const row = ttl.querySelector<HTMLElement>("[data-shelfttl]"), head = findHead();
       // ช่องค้นหายาวครอบกลุ่มภาพปก/ตารางถึงกลุ่มเล็ก/กลาง/ใหญ่ ปุ่มเรียงชิดขวาสุดตรงกลุ่มปกตั้ง/ปกนอน (BUGS ข้อ 203.31 "ย้ายอันนี้ขยับไปขวาสุดหน่อย เเละขยายเเถบค้นหาห้ยาวขึ้น เเต่ก็ต้องยังเรียงเป็นเเนวด้วย")
       const view = head?.children[1] as HTMLElement | undefined, size = head?.children[2] as HTMLElement | undefined, orient = head?.children[3] as HTMLElement | undefined;
       if (!row || !view || !size || !orient) return;
@@ -27,7 +28,7 @@ export function useTtlAlign(again: number): HTMLElement | null {
     };
     fit();
     const ro = new ResizeObserver(fit);
-    const head = document.querySelector(".shelfhead.solo"), row = ttl.querySelector("[data-shelfttl]");
+    const head = findHead(), row = ttl.querySelector("[data-shelfttl]");
     if (head) ro.observe(head);
     if (row) ro.observe(row);
     window.addEventListener("resize", fit);
