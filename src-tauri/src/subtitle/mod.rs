@@ -10,5 +10,6 @@ pub mod subconv;
 pub mod pgs;
 pub mod imgconv;
 pub mod fonts;
+pub mod vobidx;
 pub mod vobsub;
 pub mod thaiwrap;

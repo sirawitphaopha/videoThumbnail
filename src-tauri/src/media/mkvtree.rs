@@ -57,6 +57,21 @@ fn element(id: u32) -> Option<(&'static str, T)> {
         0xF1 => ("CueClusterPosition", U), 0xF0 => ("CueRelativePosition", U), 0xB2 => ("CueDuration", U), 0x5378 => ("CueBlockNumber", U),
         0x1F43B675 => ("Cluster", M), 0xE7 => ("Timestamp", U), 0xA7 => ("Position", U), 0xAB => ("PrevSize", U), 0xA3 => ("SimpleBlock", B),
         0xA0 => ("BlockGroup", M), 0xA1 => ("Block", B), 0x9B => ("BlockDuration", U), 0xFB => ("ReferenceBlock", I), 0x75A2 => ("DiscardPadding", I),
+        // 40 ชั้นที่ crate matroska-demuxer รู้จักแต่ตารางนี้ยังไม่มี (BUGS ข้อ 326.3 พี่กันสั่ง "ทำเลยทั้งหมด") · ชื่อกับชนิดตามมาตรฐาน Matroska RFC 9559
+        // ข้อมูล HDR ของจอต้นฉบับ ความสว่างสูงสุด สีย่อย
+        0x55B2 => ("BitsPerChannel", U), 0x55B3 => ("ChromaSubsamplingHorz", U), 0x55B4 => ("ChromaSubsamplingVert", U), 0x55B5 => ("CbSubsamplingHorz", U), 0x55B6 => ("CbSubsamplingVert", U),
+        0x55B7 => ("ChromaSitingHorz", U), 0x55B8 => ("ChromaSitingVert", U), 0x55BC => ("MaxCLL", U), 0x55BD => ("MaxFALL", U),
+        0x55D0 => ("MasteringMetadata", M), 0x55D1 => ("PrimaryRChromaticityX", F), 0x55D2 => ("PrimaryRChromaticityY", F), 0x55D3 => ("PrimaryGChromaticityX", F), 0x55D4 => ("PrimaryGChromaticityY", F),
+        0x55D5 => ("PrimaryBChromaticityX", F), 0x55D6 => ("PrimaryBChromaticityY", F), 0x55D7 => ("WhitePointChromaticityX", F), 0x55D8 => ("WhitePointChromaticityY", F),
+        0x55D9 => ("LuminanceMax", F), 0x55DA => ("LuminanceMin", F),
+        // ครอปภาพ ภาพสามมิติ ความโปร่งใส สัดส่วนจอ
+        0x54AA => ("PixelCropBottom", U), 0x54BB => ("PixelCropTop", U), 0x54CC => ("PixelCropLeft", U), 0x54DD => ("PixelCropRight", U), 0x54B3 => ("AspectRatioType", U),
+        0x53B8 => ("StereoMode", U), 0x53C0 => ("AlphaMode", U), 0x55AD => ("FlagTextDescriptions", U),
+        // การบีบอัดและเข้ารหัสแทร็ก · ContentEncKeyID เป็นข้อมูลดิบตามมาตรฐาน (crate นั้นจดเป็นตัวเลข)
+        0x5031 => ("ContentEncodingOrder", U), 0x5032 => ("ContentEncodingScope", U), 0x5033 => ("ContentEncodingType", U), 0x5035 => ("ContentEncryption", M),
+        0x47E1 => ("ContentEncAlgo", U), 0x47E2 => ("ContentEncKeyID", B), 0x47E7 => ("ContentEncAESSettings", M), 0x47E8 => ("AESSettingsCipherMode", U),
+        // ข้อมูลเสริมของก้อนภาพเสียง
+        0x75A1 => ("BlockAdditions", M), 0xA6 => ("BlockMore", M), 0xEE => ("BlockAddID", U), 0xA5 => ("BlockAdditional", B),
         _ => return None,
     })
 }

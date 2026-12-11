@@ -22,3 +22,13 @@ fn sine_reference_levels() {
     for _ in 0..48_000 * 2 { q.push(&[0.5]); }
     assert!(q.finish().1.is_none());
 }
+
+/// BUGS ข้อ 326.1 · เสียงดังแล้วเงียบสนิทยาว ค่าในตัวกรองต้องปัดเป็นศูนย์ ไม่ค้างเป็นเลขทศนิยมเล็กมาก (subnormal)
+#[test]
+fn long_silence_flushes_filter_state() {
+    let names = vec!["FL".to_string()];
+    let mut r = R128::new(&names, 48_000);
+    for n in 0..48_000 { r.push(&[(0.5 * (2.0 * PI * 1000.0 * n as f64 / 48_000.0).sin()) as f32]); }
+    for _ in 0..48_000 * 30 { r.push(&[0.0]); }
+    assert!(r.z[0].iter().all(|v| *v == 0.0 || v.is_normal()), "ค่าในตัวกรองหลังเงียบ 30 วินาที {:?}", r.z[0]);
+}

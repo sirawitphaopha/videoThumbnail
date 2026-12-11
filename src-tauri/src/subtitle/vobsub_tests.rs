@@ -1,5 +1,6 @@
 //! เทสของ vobsub.rs · แยกออกจากท้ายไฟล์ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 11) เนื้อเทสไม่เปลี่ยน
 use super::*;
+use crate::subtitle::vobidx::{idx_from_sub, parse_idx};
 
 #[test]
 fn idx_reads_size_palette_langs_and_delay() {
@@ -101,4 +102,26 @@ fn real_vobsub_file() {
     if let Ok(out) = std::env::var("MOVIE_SHELF_VOBSUB_DUMP") {
         for s in shows.iter().take(40) { let _ = s.img.save(Path::new(&out).join(format!("{:08.3}.png", s.start))); }
     }
+}
+
+/// BUGS ข้อ 326.4 · ไฟล์ .sub ที่ไม่มี .idx อ่านเวลาจาก PTS ของแพ็กแรกได้ ตำแหน่งชี้หัวแพ็ก MPEG-2 ภาพเดียวกันที่ใส่ PTS ซ้ำนับครั้งเดียว
+#[test]
+fn idx_from_sub_reads_pts() {
+    fn pes(pts: u64, sid: u8) -> Vec<u8> {
+        let mut v = vec![0, 0, 1, 0xBA, 0x44, 0, 4, 0, 4, 1, 1, 0x89, 0xC3, 0xF8];
+        let p = [0x21 | ((pts >> 29) & 0x0E) as u8, (pts >> 22) as u8, (((pts >> 14) & 0xFE) | 1) as u8, (pts >> 7) as u8, (((pts << 1) & 0xFE) | 1) as u8];
+        let body = [&[0x81, 0x80, 5][..], &p[..], &[sid, 0, 4, 0, 0][..]].concat();
+        v.extend_from_slice(&[0, 0, 1, 0xBD, 0, body.len() as u8]);
+        v.extend_from_slice(&body);
+        v
+    }
+    let mut sub = pes(90_000, 0x20);
+    let second = sub.len() as u64;
+    sub.extend(pes(270_000, 0x20));
+    sub.extend(pes(270_000, 0x20));
+    sub.extend(pes(90_000, 0x21));
+    let f = idx_from_sub(&sub);
+    assert_eq!(f.langs.len(), 2);
+    assert_eq!(f.langs[0].entries, vec![(1.0, 0), (3.0, second)]);
+    assert_eq!(f.langs[1].entries.len(), 1);
 }

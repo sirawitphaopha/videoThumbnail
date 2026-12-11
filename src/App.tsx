@@ -36,6 +36,7 @@ import { requestGrab, type GrabReq } from "./lib/grabJob";
 import { watchOpen } from "./lib/watchJob";
 import { CheckHost } from "./lib/check";
 import { applyTone } from "./lib/tones";
+import { inApp } from "./lib/api";
 import { requestSettingsSec } from "./lib/drives";
 import { PageActiveCtx } from "./lib/pageActive";
 
@@ -56,6 +57,21 @@ export default function App() {
 function Frame() {
   const { settings, update } = useSettings();
   useEffect(() => { if (settings?.tone) applyTone(settings.tone); }, [settings?.tone]);
+  // ล็อกขนาดเล็กสุดของหน้าต่างตามสวิตช์ในหน้าตั้งค่า ไม่มีค่าถือว่าเปิด (BUGS ข้อ 322) · ฝั่ง Rust ตั้งให้แล้วตอนเปิดโปรแกรม ที่นี่ตามตอนสลับสวิตช์
+  const minLock = settings ? settings.windowMinLock !== false : null;
+  useEffect(() => {
+    if (minLock === null || !inApp) return;
+    // บวกขอบลากที่มองไม่เห็นแบบเดียวกับฝั่ง Rust (lib.rs) พื้นที่ด้านในจึงได้ขนาดที่ล็อกพอดี
+    void import("@tauri-apps/api/window").then(async ({ getCurrentWindow, LogicalSize }) => {
+      const w = getCurrentWindow();
+      const [o, i, s] = await Promise.all([w.outerSize(), w.innerSize(), w.scaleFactor()]);
+      const dw = Math.max(0, o.width - i.width) / s, dh = Math.max(0, o.height - i.height) / s;
+      await w.setMinSize(minLock ? new LogicalSize(1280 + dw, 800 + dh) : new LogicalSize(1024 + dw, 640 + dh));
+      // เปิดล็อกตอนหน้าต่างเล็กอยู่ ขยายเป็นขนาดล็อกทันที แม้จอเล็กกว่าก็ไม่สน (พี่กันสั่ง "พอเปิด lock หน้าจอ คือ lock เลย เเม้จอจะเล็กก็ตาม ไม่สน")
+      const iw = i.width / s, ih = i.height / s;
+      if (minLock && (iw < 1280 || ih < 800) && !(await w.isMaximized())) await w.setSize(new LogicalSize(Math.max(iw, 1280), Math.max(ih, 800)));
+    }).catch(() => { /* สั่งหน้าต่างไม่ได้ ค่าตอนเปิดโปรแกรมยังใช้อยู่ */ });
+  }, [minLock]);
   const { movies } = useLibrary();
   const linkWaiting = useLinkJob().reply.waiting;
   const [page, setPage] = useState<Page>("shelf");

@@ -24,71 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-/// ภาษาหนึ่งในไฟล์ .idx กับเวลาและตำแหน่งในไฟล์ .sub ของทุกภาพ
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct IdxLang {
-    /// รหัสภาษาสองตัวจากบรรทัด id: เช่น ja en
-    pub code: String,
-    /// (เวลาเป็นวินาทีรวมดีเลย์แล้ว, ตำแหน่งในไฟล์ .sub)
-    pub entries: Vec<(f64, u64)>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct IdxFile {
-    /// ขนาดจอจากบรรทัด size: · ไม่มีเป็น 0
-    pub size: (u32, u32),
-    /// สี 16 สีจากบรรทัด palette:
-    pub palette: Vec<[u8; 3]>,
-    pub langs: Vec<IdxLang>,
-}
-
-/// เวลาแบบ hh:mm:ss:ms ของไฟล์ .idx เป็นวินาที · ขึ้นต้นด้วย - คือติดลบ (ใช้กับบรรทัด delay:)
-fn idx_time(s: &str) -> Option<f64> {
-    let s = s.trim();
-    let (neg, s) = s.strip_prefix('-').map(|r| (true, r)).unwrap_or((false, s));
-    let p: Vec<f64> = s.split(':').map(|x| x.trim().parse::<f64>()).collect::<Result<_, _>>().ok()?;
-    if p.len() != 4 { return None; }
-    let v = p[0] * 3600.0 + p[1] * 60.0 + p[2] + p[3] / 1000.0;
-    Some(if neg { -v } else { v })
-}
-
-/// อ่านไฟล์ .idx ตาม Idx.cs ของ Subtitle Edit · บรรทัด delay: เลื่อนเวลาของภาพที่ตามมาในภาษาเดียวกัน (ตามที่ VobSub ของ DVD เขียน)
-pub fn parse_idx(text: &str) -> IdxFile {
-    let mut f = IdxFile::default();
-    let mut delay = 0.0;
-    for line in text.lines() {
-        let l = line.trim();
-        let low = l.to_ascii_lowercase();
-        if let Some(rest) = low.strip_prefix("timestamp:") {
-            // timestamp: 00:00:01:401, filepos: 000000000
-            let mut it = rest.split(',');
-            let t = it.next().and_then(idx_time);
-            let pos = it.next().and_then(|p| p.trim().strip_prefix("filepos:")).and_then(|h| u64::from_str_radix(h.trim(), 16).ok());
-            if let (Some(t), Some(pos)) = (t, pos) {
-                if f.langs.is_empty() { f.langs.push(IdxLang::default()); }
-                f.langs.last_mut().unwrap().entries.push(((t + delay).max(0.0), pos));
-            }
-        } else if let Some(rest) = low.strip_prefix("palette:") {
-            f.palette = rest.split(|c| c == ',' || c == ' ').filter(|h| !h.is_empty()).filter_map(|h| {
-                let h = h.trim_start_matches('#');
-                let v = u32::from_str_radix(h, 16).ok()?;
-                Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
-            }).collect();
-        } else if let Some(rest) = low.strip_prefix("size:") {
-            let p: Vec<u32> = rest.split(|c: char| c == 'x' || c == ',' || c == ' ').filter_map(|x| x.trim().parse().ok()).collect();
-            if p.len() >= 2 && p[0] > 0 && p[1] > 0 { f.size = (p[0], p[1]); }
-        } else if let Some(rest) = low.strip_prefix("id:") {
-            // id: en, index: 0 · เริ่มภาษาใหม่ ดีเลย์กลับเป็นศูนย์
-            let code = rest.split(',').next().unwrap_or("").trim().to_string();
-            // ไฟล์ที่มีเวลาก่อนบรรทัด id: แรก ให้ภาษาแรกรับไป ไม่สร้างภาษาว่างซ้อน
-            if f.langs.len() == 1 && f.langs[0].code.is_empty() { f.langs[0].code = code; } else { f.langs.push(IdxLang { code, entries: vec![] }); }
-            delay = 0.0;
-        } else if let Some(rest) = low.strip_prefix("delay:") {
-            if let Some(d) = idx_time(rest) { delay = d; }
-        }
-    }
-    f
-}
+pub use super::vobidx::{idx_or_sub, IdxFile};
 
 /// ภาพหนึ่งหน่วยของ DVD (SPU) ที่อ่านคำสั่งแล้ว · ตาม SubPicture.cs
 #[derive(Debug, Clone, PartialEq)]
@@ -106,7 +42,7 @@ pub struct Spu {
     pub contrast: Option<[u8; 4]>,
 }
 
-fn be16(d: &[u8], i: usize) -> usize { d.get(i..i + 2).map(|b| ((b[0] as usize) << 8) | b[1] as usize).unwrap_or(0) }
+pub(super) fn be16(d: &[u8], i: usize) -> usize { d.get(i..i + 2).map(|b| ((b[0] as usize) << 8) | b[1] as usize).unwrap_or(0) }
 
 /// อ่านลำดับคำสั่งของภาพ · ตาม ParseDisplayControlCommands ของ SubPicture.cs
 /// ภาพที่มีคำสั่งหยุดแสดงหลายครั้ง ใช้ค่าตอนหยุดแสดงที่นานที่สุดแบบ Subtitle Edit
@@ -342,12 +278,13 @@ pub fn is_vobsub_file(sub: &Path) -> bool {
 }
 
 /// คู่ .idx กับ .sub ของไฟล์ที่เปิด (เปิดไฟล์ไหนของคู่ก็ได้) · ไม่ใช่ VobSub คืน None
+/// ไฟล์ .sub ที่ไม่มี .idx คู่ก็คืนคู่ ที่อยู่ .idx เป็นไฟล์ที่ไม่มีจริง ตัวอ่านใช้เวลาจาก PTS ใน .sub แทน (idx_or_sub · BUGS ข้อ 326.4)
 pub fn pair_of(path: &Path) -> Option<(PathBuf, PathBuf)> {
     let ext = path.extension()?.to_string_lossy().to_lowercase();
     if ext != "idx" && ext != "sub" { return None; }
     let idx = path.with_extension("idx");
     let sub = path.with_extension("sub");
-    (idx.is_file() && sub.is_file() && is_vobsub_file(&sub)).then_some((idx, sub))
+    (sub.is_file() && is_vobsub_file(&sub)).then_some((idx, sub))
 }
 
 /// ชนิดของสตรีมที่ ff กับความยาวไฟล์ (วินาที) จาก ffprobe

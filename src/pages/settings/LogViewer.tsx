@@ -1,7 +1,7 @@
 /* ดูบันทึกการใช้งานในโปรแกรม แบ่งตามวัน (BUGS ข้อ 241.7 พี่กันสั่ง "มีกดที่อยู่ไฟล์ เเบ่งตามวันได้ เเละดูในโปรแกรมได้")
    เลือกวันจากดรอปดาวน์ กรองตามชนิด ค้นคำ กดเปิดไฟล์ของวันนั้นได้ · ตารางเลื่อนในกรอบ หัวตารางตรึง ใหม่สุดก่อน
    ไฟล์รายเดือนของเดิม (ก่อน 7 ธ.ค. 2569) ขึ้นเป็นเดือน บรรทัดเก่าไม่มีชนิด นับเป็น งาน */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Dropdown from "../../components/Dropdown";
 import SearchBox from "../../components/SearchBox";
 import { IcFile, IcRefresh } from "../../components/icons";
@@ -39,11 +39,34 @@ export default function LogViewer({ toast }: { toast: SetOpen["toast"] }) {
   }, [rows, kind, q]);
   const errs = Array.isArray(rows) ? rows.filter((r) => r.kind === "ผิดพลาด").length : 0;
 
+  // ตารางสูงลงไปจนถึงขอบล่างของพื้นที่หน้าตั้งค่า ไม่เหลือที่ว่างใต้ตาราง (BUGS ข้อ 319 พี่กันสั่ง "ตารางยังเหลือที่ว่างอีกยอะด้านล่าง ให้เอาออก")
+  // เดิมสูงสุดตายตัว 460 · วัดใหม่ทุกครั้งที่พื้นที่เลื่อนเปลี่ยนขนาด เพราะคำอธิบายข้างบนตัดบรรทัดต่างกันตามความกว้าง
+  const tblRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const t = tblRef.current;
+    let sc = t?.parentElement ?? null;
+    while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    if (!t || !sc) return;
+    const box = sc;
+    const fit = () => {
+      const top = t.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      // ชิดขอบล่างของพื้นที่ ไม่เว้นระยะการ์ด (ข้อ 319.1 พี่กันสั่ง "เอาไม่ให้มีขอบเลย") · การ์ดนี้ไม่มีระยะล่าง (SetCardsShelf.tsx)
+      t.style.maxHeight = `${Math.max(240, Math.floor(box.clientHeight - top) - 1)}px`;  // หัก 1 กันเศษจุดภาพทำให้หน้าเลื่อนได้ 1 จุด
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    // ข้อความข้างบนเปลี่ยนความสูงได้โดยพื้นที่เลื่อนไม่เปลี่ยนขนาด วัดใหม่ตามการ์ดด้วย
+    const card = t.closest(".setcard");
+    if (card) ro.observe(card);
+    return () => ro.disconnect();
+  }, []);
+
   return (
     <div className="logview" data-logview>
       <div className="logbar">
         {Array.isArray(days) && days.length > 0
-          ? <Dropdown label="วันของบันทึก" value={day} onChange={setDay} options={days.map((d) => ({ value: d.name, label: `${dayLabel(d.name)} (${d.lines.toLocaleString("en-US")} รายการ)` }))} />
+          ? <Dropdown fit label="วันของบันทึก" value={day} onChange={setDay} options={days.map((d) => ({ value: d.name, label: `${dayLabel(d.name)} (${d.lines.toLocaleString("en-US")} รายการ)` }))} />
           : <span className="small">{days === "bad" ? "อ่านรายการวันไม่ได้" : days == null ? "กำลังอ่านรายการวัน" : "ยังไม่มีบันทึก"}</span>}
         <Seg small label="ชนิดของบันทึก" value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: k === "ผิดพลาด" && errs ? <span>ผิดพลาด <b className="logerrn">{errs}</b></span> : k }))} />
         <SearchBox value={q} onChange={setQ} placeholder="ค้นในบันทึก" label="ค้นในบันทึก" width={200} />
@@ -51,7 +74,7 @@ export default function LogViewer({ toast }: { toast: SetOpen["toast"] }) {
         <button type="button" className="btn btn-ghost btn-sm" title="อ่านบันทึกใหม่" onClick={() => setTick((t) => t + 1)} data-log-reload><IcRefresh size={14} />อ่านใหม่</button>
         <button type="button" className="btn btn-ghost btn-sm" disabled={!day} title={day ? `เปิดไฟล์ ${day}` : "ยังไม่มีไฟล์บันทึก"} onClick={() => logApi.openFile(day).catch((e: unknown) => toast({ kind: "bad", title: "เปิดไฟล์บันทึกไม่ได้", detail: String(e) }))} data-log-openfile><IcFile size={14} />เปิดไฟล์ {day}</button>
       </div>
-      <div className="tblwrap logtbl" data-log-table>
+      <div className="tblwrap logtbl" data-log-table ref={tblRef}>
         <table>
           <thead><tr><th>เวลา</th><th>ชนิด</th><th>งาน</th><th>รายละเอียด</th></tr></thead>
           <tbody>

@@ -53,6 +53,8 @@ export type Settings = {
   hashSaveAsk: boolean;
   /** ปิดโปรแกรมตอนขยายเต็มจอ เปิดครั้งหน้าขยายเต็มจอ ฝั่ง Rust จำเองตอนกดปิด (BUGS ข้อ 89) */
   windowMaximized?: boolean;
+  /** ล็อกหน้าต่างไม่ให้ย่อเล็กกว่า 1,280 × 800 · ไม่มีค่า = เปิด (BUGS ข้อ 322) */
+  windowMinLock?: boolean;
   /** ตัวเล่นหนังในหน้าแก้ซับ mpv ฝัง libmpv (ค่าตั้งต้น) · aegisub อ่านภาพทีละเฟรมเดินตามเสียง (BUGS ข้อ 111) */
   subPlayer?: "mpv" | "aegisub";
   /** รูปแบบชื่อไฟล์แทร็กที่แยกออกจากหนัง แบบ gMKVExtractGUI (BUGS ข้อ 130 · lib/extractName.ts) */

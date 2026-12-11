@@ -119,6 +119,9 @@ impl R128 {
             // K-weighting
             let z = &mut self.z[i];
             let w0 = x - self.a[1] * z[1] - self.a[2] * z[2] - self.a[3] * z[3] - self.a[4] * z[4];
+            // ช่วงเงียบนาน ค่าในตัวกรองหดลงจนเป็นเลขทศนิยมเล็กมาก (subnormal) ที่ CPU คิดช้าลงหลายสิบเท่า · ปัดเป็นศูนย์ตั้งแต่ต่ำกว่า 1e-20 (−400 dB เงียบสนิท ผลวัดไม่เปลี่ยน)
+            // crate ebur128 กันเรื่องเดียวกันด้วยการตั้งค่า CPU แบบ flush-to-zero ซึ่งต้องใช้โค้ด unsafe ที่ราวกั้นห้ามในไฟล์นี้ จึงปัดเองแทน (BUGS ข้อ 326.1)
+            let w0 = if w0.abs() < 1e-20 { 0.0 } else { w0 };
             let y = self.b[0] * w0 + self.b[1] * z[1] + self.b[2] * z[2] + self.b[3] * z[3] + self.b[4] * z[4];
             z[4] = z[3]; z[3] = z[2]; z[2] = z[1]; z[1] = w0;
             e += self.weight[i] * y * y;
@@ -178,7 +181,8 @@ impl R128 {
             let abs: Vec<f64> = v.iter().copied().filter(|&e| lufs(e) > ABS_GATE).collect();
             if abs.is_empty() { return None; }
             let th = lufs(abs.iter().sum::<f64>() / abs.len() as f64) + rel;
-            let keep: Vec<f64> = abs.into_iter().filter(|&e| lufs(e) > th).collect();
+            // ค่าที่เท่ากับเส้นตัดพอดีนับเข้า ตรงกับ libebur128 (BUGS ข้อ 326.2 · เปอร์เซ็นไทล์ของ LRA ข้างล่างเป็นสูตรเดียวกับ libebur128 อยู่แล้ว)
+            let keep: Vec<f64> = abs.into_iter().filter(|&e| lufs(e) >= th).collect();
             if keep.is_empty() { return None; }
             Some((lufs(keep.iter().sum::<f64>() / keep.len() as f64), keep))
         };

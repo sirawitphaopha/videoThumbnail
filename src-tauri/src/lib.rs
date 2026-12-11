@@ -107,7 +107,18 @@ pub fn run() {
             // รุ่นจริงที่ติดตั้งแล้วก็ใช้ได้เมื่อคนเปิดตั้งตัวแปรนี้เอง ใช้เทสตัวติดตั้งตอนพี่กันลงเวร ไม่ให้หน้าต่างเด้งขึ้นหน้าจอคนอื่น (ขั้น 8)
             // ตัวแปรนี้แค่วางหน้าต่างไว้หลังสุด ไม่เปิดสิทธิ์หรือคำสั่งอะไรเพิ่ม
             // หน้าต่างใหญ่กว่าจอ (จอเล็ก หรือจำขนาดจากจอใหญ่) ย่อให้พอดีก่อนแสดง
-            if let Some(w) = app.get_webview_window("main") { app::winutil::fit_monitor(&w); }
+            // ล็อกขนาดเล็กสุด 1,280 × 800 ตามค่าตั้ง ตั้งก่อนแสดงหน้าต่าง (BUGS ข้อ 322) · หน้าจอสั่งซ้ำตอนสลับสวิตช์ในหน้าตั้งค่า
+            if let Some(w) = app.get_webview_window("main") {
+                let lock = app.state::<SettingsStore>().current.lock_or_recover().window_min_lock;
+                let (mw, mh) = if lock { (1280.0, 800.0) } else { (1024.0, 640.0) };
+                // ขนาดเล็กสุดที่ Windows ใช้นับรวมขอบลากที่มองไม่เห็น บวกขอบเพิ่มให้พื้นที่ด้านในได้ 1,280 × 800 พอดี (วัดได้ขอบ 16 × 8 ไม่บวกแล้วเหลือ 1,264 × 792)
+                let (dw, dh) = match (w.outer_size(), w.inner_size(), w.scale_factor()) {
+                    (Ok(o), Ok(i), Ok(s)) => (f64::from(o.width.saturating_sub(i.width)) / s, f64::from(o.height.saturating_sub(i.height)) / s),
+                    _ => (0.0, 0.0),
+                };
+                let _ = w.set_min_size(Some(tauri::LogicalSize::new(mw + dw, mh + dh)));
+                app::winutil::fit_monitor(&w);
+            }
             match app.get_webview_window("main") {
                 Some(w) if std::env::var("MOVIE_SHELF_BACKGROUND").as_deref() == Ok("1") => {
                     app::winutil::show_behind(&w);

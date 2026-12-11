@@ -39,6 +39,8 @@ export default function Dropdown<T extends string>(p: {
   sizes?: string[];
   /** ขอบขวาของรายการต้องไม่เลยจุดนี้ (พิกัดบนจอ) · ใช้กันรายการบังของสำคัญทางขวา เช่นแถบสีของกราฟความถี่ (BUGS ข้อ 77 ต่อ) */
   keepLeftOf?: () => number | null;
+  /** รายการกว้างเท่าปุ่มพอดี ขอบซ้ายขวาตรงปุ่ม ปุ่มกันที่เผื่อเครื่องหมายถูกท้ายแถวไว้ 14 จุด (BUGS ข้อ 320 พี่กันสั่ง "ทำให้ปุ่มมันตรงกัน") */
+  fit?: boolean;
   /** คำแนะนำในช่องค้นหา · ไม่ส่ง = "พิมพ์ค้น" (เดิมเขียนตัวอย่างของเสียงตายตัว ทุกดรอปดาวน์ที่ค้นได้ขึ้น alac 5.1 320 · BUGS ข้อ 143) */
   hint?: string;
 }) {
@@ -128,7 +130,7 @@ export default function Dropdown<T extends string>(p: {
         ) : (
           <span style={{ display: "grid", minWidth: 0 }}>
             {shown.map((s) => (
-              <span key={s} aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden", whiteSpace: "nowrap" }}>{s}</span>
+              <span key={s} aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden", whiteSpace: "nowrap", paddingRight: p.fit ? 14 : undefined }}>{s}</span>
             ))}
             <span style={{ gridArea: "1 / 1", whiteSpace: "nowrap", minWidth: 0 }}>{text}</span>
           </span>
@@ -144,7 +146,7 @@ export default function Dropdown<T extends string>(p: {
           style={p.portal && fixedPos
             ? { position: "fixed", left: fixedPos.left, minWidth: fixedPos.width, maxWidth: window.innerWidth - fixedPos.left - 8, zIndex: "var(--z-pop)" as unknown as number, maxHeight: place.max, ...(place.up ? { bottom: window.innerHeight - fixedPos.top + 6 } : { top: fixedPos.bottom + 6 }) }
             // แบบยืดเต็มช่อง รายการกว้างเท่าช่องพอดี ขอบซ้ายขวาตรงช่อง (พี่กันทัก "มันไม่เท่ากัน" สองรอบ · เดิมกว้างตามช่องค้นหาแล้วยึดขอบขวา ยื่นไม่ตรงช่อง)
-            : p.stretch
+            : p.stretch || p.fit
               ? { position: "absolute", left: 0, right: 0, zIndex: "var(--z-menu)" as unknown as number, ...dropStyle(place) }
               : { position: "absolute", ...sideStyle(side, "right"), minWidth: "100%", zIndex: "var(--z-menu)" as unknown as number, ...dropStyle(place) }}
         >

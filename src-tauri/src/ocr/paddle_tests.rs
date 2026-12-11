@@ -108,7 +108,7 @@ fn acca_accuracy() {
 fn godzilla_japanese_accuracy() {
     let (Ok(idx), Ok(srt)) = (std::env::var("MOVIE_SHELF_VOB_IDX"), std::env::var("MOVIE_SHELF_GODZILLA_SRT")) else { eprintln!("ข้าม ไม่ได้ตั้งไฟล์ Godzilla"); return };
     let idx = PathBuf::from(idx);
-    let file = crate::subtitle::vobsub::parse_idx(&crate::subtitle::subs::decode_text(&std::fs::read(&idx).unwrap()).0);
+    let file = crate::subtitle::vobidx::parse_idx(&crate::subtitle::subs::decode_text(&std::fs::read(&idx).unwrap()).0);
     let shows = crate::subtitle::vobsub::read(&file, &std::fs::read(idx.with_extension("sub")).unwrap(), 0, &|_| {});
     let text = crate::subtitle::subs::decode_text(&std::fs::read(srt).unwrap()).0.replace("\r\n", "\n");
     let tag = |s: &str| { let mut o = String::new(); let mut inside = false; for ch in s.chars() { match ch { '<' | '{' => inside = true, '>' | '}' => inside = false, _ if !inside => o.push(ch), _ => {} } } o };

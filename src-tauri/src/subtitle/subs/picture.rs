@@ -265,9 +265,9 @@ fn images_from_vobsub(tools: &Path, dir: &Path, path: &Path, ff: u64, on: &dyn F
     } else {
         return Ok(None);
     };
-    let text = std::fs::read(&idx).map_err(|e| format!("อ่านไฟล์ .idx ไม่ได้ {e}"))?;
     let data = std::fs::read(&sub).map_err(|e| format!("อ่านไฟล์ .sub ไม่ได้ {e}"))?;
-    let file = crate::subtitle::vobsub::parse_idx(&decode_text(&text).0);
+    // ไม่มี .idx หรือ .idx ไม่มีเวลา ใช้เวลาจากในไฟล์ .sub (BUGS ข้อ 326.4)
+    let file = crate::subtitle::vobsub::idx_or_sub(&idx, &data, |t| decode_text(t).0);
     let t0 = std::time::Instant::now();
     let shows = crate::subtitle::vobsub::read(&file, &data, 0, &|p| on(80.0 + p * 0.05));
     if shows.is_empty() { return Err("อ่านภาพในซับ VobSub ไม่ได้สักภาพ ไฟล์ .sub อาจไม่ตรงกับไฟล์ .idx".into()); }
@@ -311,14 +311,15 @@ fn vob_pair(work: &Path, path: &Path, ff: u64) -> Result<(PathBuf, PathBuf, Path
         (Some(p), 0) => p,
         _ => (dir.join("track.idx"), dir.join("track.sub")),
     };
-    if !i.is_file() || !s.is_file() { return Err("ซับนี้ไม่ใช่ VobSub หรือยังไม่ได้อ่านภาพ เปิดซับใหม่ในหน้า OCR".into()); }
+    // ไฟล์ .sub ที่ไม่มี .idx คู่ใช้ได้ (BUGS ข้อ 326.4) จึงเช็กแค่ไฟล์ .sub
+    if !s.is_file() { return Err("ซับนี้ไม่ใช่ VobSub หรือยังไม่ได้อ่านภาพ เปิดซับใหม่ในหน้า OCR".into()); }
     Ok((i, s, dir))
 }
 
 pub(crate) fn vob_shows(idx: &Path, sub: &Path) -> Result<Vec<crate::subtitle::vobsub::VobShow>, String> {
-    let text = std::fs::read(idx).map_err(|e| format!("อ่านไฟล์ .idx ไม่ได้ {e}"))?;
     let data = std::fs::read(sub).map_err(|e| format!("อ่านไฟล์ .sub ไม่ได้ {e}"))?;
-    Ok(crate::subtitle::vobsub::read(&crate::subtitle::vobsub::parse_idx(&decode_text(&text).0), &data, 0, &|_| {}))
+    let file = crate::subtitle::vobsub::idx_or_sub(idx, &data, |t| decode_text(t).0);
+    Ok(crate::subtitle::vobsub::read(&file, &data, 0, &|_| {}))
 }
 
 /// วาดภาพทั้งไฟล์ของ VobSub ใหม่ด้วยสีที่เลือก (None กลับไปใช้จานสีของไฟล์) เขียนทับภาพชั่วคราวกับรายการภาพ · ตาม PickVobSubColors แล้ว RefreshOcrSubtitleItemBitmaps

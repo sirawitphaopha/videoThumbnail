@@ -61,7 +61,7 @@ export function LongNameRow() {
   const v = useLongName();
   return (
     <div className="setrow" data-longname-set><div className="lbl"><span>ชื่อที่ยาวเกินช่อง <InfoTip title="ชื่อที่ยาวเกินช่อง" tip={LONG_NAME_TIP} /></span><span className="small">ใช้กับชื่อเรื่องและชื่อไฟล์ทุกจุดในโปรแกรม</span></div>
-      <span data-seg260><Dropdown label="ชื่อที่ยาวเกินช่อง" value={v} onChange={(n) => setLongName(n as LongName)}
+      <span data-seg-cover><Dropdown fit label="ชื่อที่ยาวเกินช่อง" value={v} onChange={(n) => setLongName(n as LongName)}
         options={[{ value: "slide", label: "เลื่อนให้อ่านจบตอนชี้" }, { value: "fade", label: "จางท้าย" }, { value: "year", label: "เก็บปีไว้ท้าย" }, { value: "two", label: "ขึ้นสองบรรทัด" }]} /></span></div>
   );
 }

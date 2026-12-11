@@ -86,8 +86,13 @@ try {
   await q("[...document.querySelectorAll('.menu .opt')].find((o) => o.innerText.trim() === 'เลื่อนให้อ่านจบตอนชี้')?.click(); return 1;"); await sleep(400);
   const picked = await q("return { mode: document.documentElement.dataset.longname, saved: localStorage.getItem('long-name'), dd: document.querySelector('[data-longname-set] .dd')?.innerText.trim() };");
   check("เลือกเลื่อนให้อ่านจบตอนชี้จากดรอปดาวน์ แบบเปลี่ยนและจำไว้", picked.mode === "slide" && picked.saved === "slide" && picked.dd.includes("เลื่อนให้อ่านจบตอนชี้"), JSON.stringify(picked));
-  const ddw = await q("return Math.round(document.querySelector('[data-longname-set] .dd').getBoundingClientRect().width);");
-  check("ดรอปดาวน์กว้าง 260 เท่าแถวอื่นของหน้าตั้งค่า", ddw === 260, ddw);
+  // BUGS ข้อ 323 พี่กันสั่ง "ปรับดรอปดาวให้ตรงกับปุ่มปก" · ขอบซ้ายขวาและความสูงเท่าปุ่มดูปกแถวบน (เดิมกว้าง 260 เท่าแถวอื่น)
+  const ddv = await q("const R = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.height)]; }; return { dd: R(document.querySelector('[data-longname-set] .dd')), seg: R(document.querySelector('[data-setcard=shelf] [data-seg-cover] .seg')) };");
+  check("ดรอปดาวน์ขอบซ้ายขวาและความสูงตรงกับปุ่มดูปก", JSON.stringify(ddv.dd) === JSON.stringify(ddv.seg), JSON.stringify(ddv));
+  await q("document.querySelector('[data-longname-set] .dd').click(); return 1;"); await sleep(300);
+  const ddm = await q("const a = document.querySelector('[data-longname-set] .dd').getBoundingClientRect(), m = document.querySelector('.menu.pop-in').getBoundingClientRect(), o = [...document.querySelectorAll('.menu.pop-in .opt')]; return { l: Math.round(m.left - a.left), r: Math.round(m.right - a.right), over: o.filter((x) => x.scrollWidth > x.clientWidth).length };");
+  check("รายการที่กางกว้างเท่าปุ่ม ข้อความทุกตัวเลือกไม่ล้น", ddm.l === 0 && ddm.r === 0 && ddm.over === 0, JSON.stringify(ddm));
+  await q("document.querySelector('[data-longname-set] .dd').click(); return 1;"); await sleep(200);
 
   // ⑨ กล่อง ⓘ ตัดบรรทัดตรงความหมาย
   await q("document.querySelector('[data-longname-set] .lbl button').click(); return 1;"); await sleep(400);

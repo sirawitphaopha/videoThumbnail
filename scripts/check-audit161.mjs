@@ -52,6 +52,13 @@ T[38] = async (p, check) => {
   const t = await text(p, "[data-shelf-nomovies]");
   const go = await p.evaluate(() => !!document.querySelector("[data-shelf-nomovies-go]"));
   check("38 โฟลเดอร์ไม่มีไฟล์หนัง ชั้นวางบอกเหตุพร้อมปุ่มไปตั้งค่าโฟลเดอร์และปุ่มอ่านใหม่", !!t && t.includes("ยังไม่มีไฟล์หนัง") && t.includes("อ่านโฟลเดอร์ใหม่") && go, t);
+  // BUGS ข้อ 318 พี่กันสั่ง "ปุ่มต้องอยู่ตรงกลาง" · ข้อความกับปุ่มอยู่กลางพื้นที่ชั้นวางทั้งแนวตั้งและแนวนอน ไม่มีแถบเลื่อน (วัดจริง 1280 × 800 เหนือ 294 ใต้ 314)
+  const mid = await p.evaluate(() => {
+    const w = document.querySelector(".shelfwrap").getBoundingClientRect(), n = document.querySelector("[data-shelf-nomovies]");
+    const top = n.firstElementChild.getBoundingClientRect(), row = n.querySelector(".minirow").getBoundingClientRect(), s = document.querySelector(".shelfwrap");
+    return { above: Math.round(top.top - w.top), below: Math.round(w.bottom - row.bottom), left: Math.round(row.left - w.left), right: Math.round(w.right - row.right), scroll: s.scrollHeight > s.clientHeight };
+  });
+  check("38 ข้อความกับปุ่มอยู่กลางพื้นที่ชั้นวาง ไม่ชิดบน", Math.abs(mid.above - mid.below) <= 30 && Math.abs(mid.left - mid.right) <= 2 && mid.above > 100 && !mid.scroll, JSON.stringify(mid));
   // ทุกโฟลเดอร์หาไม่เจอ มีการ์ดโฟลเดอร์หายบอกอยู่แล้ว ไม่ขึ้นซ้ำ
   await p.evaluate(() => window.__emit("scan-finished", { movies: [], folders: [{ path: "E:\\ไม่มี", ok: false, count: 0, error: "หาไม่เจอ" }], scanning: false })); await wait(p, 300);
   const t2 = await text(p, "[data-shelf-nomovies]");

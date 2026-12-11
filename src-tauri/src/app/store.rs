@@ -86,6 +86,8 @@ pub struct Settings {
     pub hash_save_ask: bool,
     /// ปิดโปรแกรมตอนขยายเต็มจออยู่ เปิดครั้งหน้าขยายเต็มจอเลย (BUGS ข้อ 89 พี่กันแทรก 13 พ.ย. 2569 "จำค่าหน้าต่างหน่อย เเบบตอนขยายจอเเล้วปิด ถ้าเปิดมาเเล้วมันก็จะขยายจอเลย")
     pub window_maximized: bool,
+    /// ล็อกหน้าต่างไม่ให้ย่อเล็กกว่า 1,280 × 800 · ปิด = ย่อได้ถึง 1,024 × 640 ตาม tauri.conf.json (BUGS ข้อ 322 พี่กันสั่ง "fix เอาไว้เลย ย่อเล็กกว่านี้ไม่ได้ เเละเอาปุ่มตั้งค่าไว้ที่ตั้งค่าด้วย เปิดปิดได้")
+    pub window_min_lock: bool,
     /// ตัวเล่นหนังในหน้าแก้ซับ "mpv" ฝัง libmpv แบบ Subtitle Edit (ค่าตั้งต้น) | "aegisub" อ่านภาพทีละเฟรมเดินตามเสียงแบบ Aegisub
     /// (BUGS ข้อ 111 พี่กันสั่ง 14 พ.ย. 2569 "ทำตอนนี้เลย เเต่ระบบเล่นของ aegi ที่ทำมาไม่ลบ เเต่เอาไว้เปิดตอนตั้งค่าได้")
     pub sub_player: String,
@@ -135,6 +137,7 @@ impl Default for Settings {
             link_board_movies: "list".into(),
             hash_save_ask: true,
             window_maximized: false,
+            window_min_lock: true,
             sub_player: "mpv".into(),
             extract_pattern: crate::media::extract::DEFAULT_PATTERN.into(),
             hotkeys: Default::default(),

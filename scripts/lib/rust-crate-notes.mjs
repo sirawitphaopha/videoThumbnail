@@ -336,3 +336,11 @@ export const CRATE_NOTES = {
   "document-features": [1, "อ่านคำอธิบายตัวเลือกของ fast_image_resize ใช้ตอนคอมไพล์"],
   "litrs": [1, "ชิ้นย่อยของ document-features ใช้ตอนคอมไพล์"],
 };
+
+// crate ที่ไม่ได้ใช้ในโปรแกรม แต่อ่านซอร์สเทียบแล้วเขียนเองตามแนวคิด (BUGS ข้อ 326 · ข้อ 331 พี่กันสั่ง "ไม่เอาเด่นน เอาไปไว้ที่ห้องสะมุด rust ไปรวมกันตรงนั้น")
+// scripts/third-party.mjs ใส่ท้ายรายชื่อใน THIRD-PARTY-Rust.txt ไม่มีดาว ไม่แนบข้อความสัญญาเพราะไม่ได้รวมโค้ดในโปรแกรม
+export const INSPIRED_CRATES = [
+  { name: "ebur128", version: "0.1.11", license: "MIT", repo: "https://github.com/sdroege/ebur128", note: "ตัววัดความดังในกราฟเสียงปัดค่าเล็กมากตอนเสียงเงียบนานเป็นศูนย์ตามแบบนี้" },
+  { name: "matroska-demuxer", version: "0.8.1", license: "Zlib OR MIT OR Apache-2.0", repo: "https://github.com/hasenbanck/matroska-demuxer", note: "ชื่อข้อมูล 40 ชนิดที่หน้าโครงสร้างไฟล์ MKV เพิ่มตามรายการนี้ เช่นข้อมูล HDR ครอปภาพ การบีบอัดแทร็ก" },
+  { name: "vobsub", version: "0.2.3", license: "CC0-1.0", repo: "https://github.com/emk/subtitles-rs", note: "อ่านเวลาซับ VobSub จากในไฟล์ .sub ตอนไม่มีไฟล์ .idx ตามแนวคิดนี้" },
+];
