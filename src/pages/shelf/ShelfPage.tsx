@@ -115,6 +115,8 @@ export default function ShelfPage({ onPage, onPoster, onMerge, onInfo, onCheck, 
       <div className="topbar shelf-ttl" data-shelfttl>
         <div className="tbleft">
           <FolderMenu onSettings={() => { requestSettingsSec("folders"); onPage("settings"); }} />
+          {/* ที่ว่างให้จับลากหน้าต่าง ระหว่างปุ่มโฟลเดอร์กับช่องค้นหา (BUGS ข้อ 347 พี่กันสั่ง "ขอที่ว่างขนาดพอประมาณ เอาตรงกลางเลย") */}
+          <span className="ttl-drag" data-tauri-drag-region data-shelf-drag />
         </div>
         {/* ช่องค้นหาพื้นชมพูเข้มขึ้นนิดหน่อย · ทุกดาวกับเรียงตามรวมเป็นปุ่มเดียว · อ่านโฟลเดอร์ใหม่เหลือไอคอนเดียว (BUGS ข้อ 178.4) */}
         <SearchBox value={query} onChange={setQuery} placeholder="ค้นหาชื่อหนัง" label="ค้นหาชื่อหนัง" swapLabel={found.swapped ? found.used : ""} width="100%" />

@@ -26,6 +26,7 @@
 - สเปกทุกหน้าทุกสถานะ [docs/MOCKUP-SPEC.md](docs/MOCKUP-SPEC.md) · หน้าตาต้นแบบ [docs/mockups/poster-shelf.html](docs/mockups/poster-shelf.html)
 - ต้นแบบหน้าเสียงและซับ แปลงเสียง ดูซับ เทียบกราฟ [docs/mockups/audio-merge.html](docs/mockups/audio-merge.html) เป็นที่มาของข้อมูลจริงทุกตาราง (`FT_GROUPS` `LANG_*` `CODECS` `TIPS` `ABBR` `CMD`) · รายงานมอคอัป [docs/REPORT-2026-11-07-มอคอัปเสียงและซับ.md](docs/REPORT-2026-11-07-มอคอัปเสียงและซับ.md) · ค้นคว้า codec [docs/research/codec-เสียง.md](docs/research/codec-เสียง.md)
 - ไฟล์ทดสอบชุดเสียงซับและแหล่งไฟล์ซับตัวอย่าง [test-media/README.md](test-media/README.md)
+- 📎 **พิมพ์เขียวไฟล์ทดสอบทั้งหมด [docs/TEST-MEDIA-BLUEPRINT.md](docs/TEST-MEDIA-BLUEPRINT.md)** (BUGS ข้อ 351) · เปลี่ยนเครื่องแล้วไม่มีไฟล์ทดสอบ ทำตามขั้นในไฟล์นั้นสร้างใหม่ (ไฟล์ทดสอบไม่ขึ้น git เพราะที่เก็บสาธารณะและมีไฟล์ส่วนตัวปน ข้อ 350) · 🔴 **เพิ่มไฟล์ทดสอบใหม่เมื่อไหร่ เขียนวิธีสร้างลง scripts/make-test-media.mjs กับแถวในพิมพ์เขียวในงานเดียวกัน** (พี่กันสั่ง 12 ธ.ค. 2569 *"เผื่ออนาคตต้องมีการเทสอีกมากก็มาอัปเดตวิธีสร้างไฟล์เหล่านั้นในนี้ เพื่อพอเปลี่ยนเครื่องจะเอาพิมเขียวนี้ไปใช้สร้างไฟล์ทดสอบเลย"* · *"อย่าลืมเอาไปบันทึกใน claude md"*)
 - หลุมทางเทคนิคกับผลที่ลองจริง [docs/TECH-REVIEW.md](docs/TECH-REVIEW.md)
 - เครื่องมือที่โหลดมาและค่า hash [vendor/README.md](vendor/README.md)
 - งานที่พี่กันสั่งไว้ทำหลังขั้นที่ทำอยู่ [docs/ROADMAP.md](docs/ROADMAP.md)

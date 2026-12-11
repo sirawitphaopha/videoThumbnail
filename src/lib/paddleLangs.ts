@@ -16,13 +16,18 @@ export function usePaddleLangs(): State {
 }
 export function getPaddleLangs() { return s; }
 
-/** อ่านรายชื่อภาษาที่โหลดได้กับสถานะว่ามีแล้วหรือยัง */
-export async function loadPaddleLangs() {
+/** อ่านรายชื่อภาษาที่โหลดได้กับสถานะว่ามีแล้วหรือยัง
+    อ่านได้แล้วไม่อ่านซ้ำตอนหน้า OCR ถูกสร้างใหม่ (BUGS ข้อ 346.1 ⑨) · โหลดภาษาเพิ่มเสร็จสั่ง force อ่านใหม่ให้สถานะ มีแล้ว ตรงของจริง */
+let langAsk: Promise<void> | null = null;
+export async function loadPaddleLangs(force = false) {
   if (inApp && !listening) {
     listening = true;
     void listen<{ code: string; percent: number }>("ocr-paddle-progress", (e) => { if (s.dl) set({ dl: { code: e.payload.code, pct: e.payload.percent } }); });
   }
-  try { set({ langs: await ocrApi.paddleLangs(), loaded: true }); } catch { set({ loaded: true }); }
+  if (!force && (s.loaded && s.langs.length)) return;
+  if (!force && langAsk) return langAsk;
+  langAsk = (async () => { try { set({ langs: await ocrApi.paddleLangs(), loaded: true }); } catch { set({ loaded: true }); } })();
+  try { await langAsk; } finally { langAsk = null; }
 }
 
 /** ภาษานี้ยังต้องโหลดไหม (ภาษาที่แนบมาไม่อยู่ในรายชื่อ คืน null) */
@@ -37,7 +42,7 @@ export async function downloadPaddleLang(code: string) {
   try { await ocrApi.paddleDownload(code); }
   catch (e) { set({ err: String(e instanceof Error ? e.message : e) }); }
   set({ dl: null });
-  await loadPaddleLangs();
+  await loadPaddleLangs(true);
 }
 export function cancelPaddleLang() { void ocrApi.paddleCancel(); }
 export function clearPaddleErr() { set({ err: null }); }

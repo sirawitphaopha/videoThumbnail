@@ -1,6 +1,6 @@
 /* หน้า OCR ภาพซับ ภาพแบบชิดกัน ภาพเต็มจอ ข้อความในแถว สีพื้นหลังของภาพ
    แยกจาก OcrPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 7.1) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Dropdown from "../../components/Dropdown";
 import { Skel } from "../../components/ui";
@@ -11,25 +11,44 @@ import { useEscClose } from "../../lib/popup";
 
 /* ---------- ภาพซับ ---------- */
 const PER = 40;
+/* ภาพเล็กที่ได้แล้ว จำไว้นอกหน้า OCR ต่อไฟล์และแทร็ก (BUGS ข้อ 346.1 ⑧) · หน้า OCR ถูกถอดทิ้งทุกครั้งที่สลับไปดูซับ
+   เดิมกลับมาแล้วภาพเล็กทุกแถวว่าง ขึ้นโครงจางก่อนแล้วค่อยขอใหม่ทีละชุด · จำล่าสุด 4 ไฟล์
+   เก็บเป็นที่เก็บกลางมีตัวแจ้ง คำตอบที่มาถึงหลังหน้าถูกถอดยังลงที่เก็บ หน้าที่สร้างใหม่เห็นทันที
+   (ถ้าเก็บในหน้า คำตอบที่มาช้าหายไปกับหน้าเก่า แต่ชุดนั้นถูกนับว่าขอแล้ว ภาพไม่มาอีกเลย) */
+type ImgKeep = { imgs: Map<number, SubImg>; asked: Set<number>; gen: number; subs: Set<() => void> };
+const imgKeep = new Map<string, ImgKeep>();
+function keepOf(k: string): ImgKeep {
+  let v = imgKeep.get(k);
+  if (v) { imgKeep.delete(k); imgKeep.set(k, v); return v; }
+  v = { imgs: new Map(), asked: new Set(), gen: 0, subs: new Set() };
+  imgKeep.set(k, v);
+  // ทิ้งเฉพาะชุดที่ไม่มีหน้าไหนใช้อยู่
+  for (const [o, ov] of imgKeep) { if (imgKeep.size <= 4) break; if (o !== k && !ov.subs.size) imgKeep.delete(o); }
+  return v;
+}
+const bump = (v: ImgKeep) => v.subs.forEach((f) => f());
 /** ภาพซับทีละหน้า ใช้ผลถอดชุดเดียวกับตัวดูซับรูป · need(n) ขอหน้าที่มีภาพ n (นับจาก 1) */
 export function useSubImgs(path: string, ff: number) {
-  const [imgs, setImgs] = useState<Map<number, SubImg>>(() => new Map());
-  const asked = useRef(new Set<number>());
-  // รุ่นของชุดภาพ · คำขอที่ส่งก่อนวาดสีใหม่หรือก่อนเปลี่ยนซับ ตอบทีหลังแล้วทิ้ง ไม่ให้ภาพสีเดิมกลับมาทับ (ผู้ช่วยตรวจทาน U21)
-  const gen = useRef(0);
-  useEffect(() => { gen.current++; setImgs(new Map()); asked.current = new Set(); }, [path, ff]);
+  const k = `${path}|${ff}`;
+  const v = useMemo(() => keepOf(k), [k]);
+  const imgs = useSyncExternalStore((f) => { v.subs.add(f); return () => { v.subs.delete(f); }; }, () => v.imgs);
   const need = (n: number) => {
     const page = Math.floor((n - 1) / PER);
-    if (asked.current.has(page)) return;
-    asked.current.add(page);
-    const my = gen.current;
-    subApi.images(path, ff, page, PER).then((r) => { if (my === gen.current) setImgs((m) => { const x = new Map(m); r.items.forEach((it) => x.set(it.n, it)); return x; }); }, () => { if (my === gen.current) asked.current.delete(page); });
+    if (v.asked.has(page)) return;
+    v.asked.add(page);
+    // รุ่นของชุดภาพ · คำขอที่ส่งก่อนวาดสีใหม่ ตอบทีหลังแล้วทิ้ง ไม่ให้ภาพสีเดิมกลับมาทับ (ผู้ช่วยตรวจทาน U21)
+    const my = v.gen;
+    subApi.images(path, ff, page, PER).then((r) => {
+      if (my !== v.gen) return;
+      const x = new Map(v.imgs); r.items.forEach((it) => x.set(it.n, it)); v.imgs = x; bump(v);
+    }, () => { if (my === v.gen) v.asked.delete(page); });
   };
   /** ภาพถูกวาดใหม่ (สีของ VobSub) ล้างที่จำไว้แล้วขอใหม่ */
-  const reload = () => { gen.current++; setImgs(new Map()); asked.current = new Set(); };
+  const reload = () => { v.gen++; v.imgs = new Map(); v.asked = new Set(); bump(v); };
   return { imgs, need, reload };
 }
-
+// ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ · จำนวนภาพที่จำไว้ต่อไฟล์
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __ocrImgKeep: () => [...imgKeep].map(([k, x]) => ({ k, imgs: x.imgs.size, pages: x.asked.size })) });
 /** ภาพบรรทัดซับบนพื้นเทา · ปุ่มขยายมุมขวาล่างแบบ .bigbtn ของโปรแกรม (ซ่อนได้ในตารางที่ปุ่มอยู่อีกคอลัมน์) */
 /** ภาพที่ตัดช่องว่างแนวตั้งกว้างออกแล้ว จำตามภาพต้นฉบับ */
 const compactCache = new Map<string, string>();

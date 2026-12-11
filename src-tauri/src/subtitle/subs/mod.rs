@@ -159,6 +159,9 @@ pub async fn sub_image_times(app: AppHandle, path: String, ff: u64) -> Result<Ve
 
 mod picture;
 pub use picture::*;
+// ซับรูป VobSub แยกจาก picture.rs (BUGS ข้อ 342)
+mod picture_vob;
+pub use picture_vob::*;
 
 mod text;
 pub use text::*;

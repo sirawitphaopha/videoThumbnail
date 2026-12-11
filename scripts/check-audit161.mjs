@@ -64,6 +64,31 @@ T[38] = async (p, check) => {
   const t2 = await text(p, "[data-shelf-nomovies]");
   check("38 ทุกโฟลเดอร์หาไม่เจอ ไม่ขึ้นคำว่าโฟลเดอร์ไม่มีหนังซ้อนกับการ์ดโฟลเดอร์หาย", t2 === null, t2);
   await p.evaluate((f) => window.__emit("scan-finished", { movies: [], folders: f, scanning: false }), folders); await wait(p, 300);
+  // BUGS ข้อ 347 พี่กันสั่ง "ขอที่ว่างขนาดพอประมาณ เอาตรงกลางเลย" · แถบชื่อของชั้นวางมีที่ว่างให้ลากหน้าต่างระหว่างปุ่มโฟลเดอร์กับช่องค้นหา
+  // กว้าง 30% ของช่องซ้าย อย่างน้อย 96 ไม่เกิน 200 สูงเต็มแถบชื่อ ติดป้ายลากหน้าต่าง ไม่ทับปุ่มโฟลเดอร์กับช่องค้นหา (วัดจริง 1280 × 800 กว้าง 124 สูง 33 หลังข้อ 348)
+  // BUGS ข้อ 348 พี่กันสั่ง "ขยับปุ่มโฟลเด้อ ให้ตรงกับตัวแบ่งเมนุ" · เมนูซ้ายกางอยู่ ขอบซ้ายของปุ่มโฟลเดอร์ตรงขอบขวาของเมนูซ้าย (เส้นแบ่ง) พอดี (วัดจริง 200 กับ 200)
+  const drag = await p.evaluate(() => {
+    const t = document.querySelector("[data-shelfttl]"), d = t?.querySelector("[data-shelf-drag]");
+    if (!t || !d) return null;
+    const f = t.querySelector(".shelffolder").getBoundingClientRect(), s = t.querySelector(".search").getBoundingClientRect(), g = d.getBoundingClientRect(), bar = document.querySelector(".titlebar").getBoundingClientRect();
+    const side = document.querySelector(".side").getBoundingClientRect(), mini = !!document.querySelector(".sidewrap.mini");
+    return { w: Math.round(g.width), h: Math.round(g.height), barH: Math.round(bar.height), afterFolder: Math.round(g.left - f.right), beforeSearch: Math.round(s.left - g.right), attr: d.hasAttribute("data-tauri-drag-region"), folderLeft: Math.round(f.left), sideRight: Math.round(side.right), mini };
+  });
+  check("38 แถบชื่อมีที่ว่างลากหน้าต่าง 96 ถึง 200 จุดระหว่างปุ่มโฟลเดอร์กับช่องค้นหา", !!drag && drag.attr && drag.w >= 96 && drag.w <= 200 && drag.afterFolder >= 0 && drag.beforeSearch >= 0 && drag.beforeSearch <= 1 && drag.h >= drag.barH - 2, JSON.stringify(drag));
+  check("38 ปุ่มโฟลเดอร์เริ่มตรงเส้นแบ่งเมนูซ้าย (เมนูกางอยู่)", !!drag && (drag.mini || drag.folderLeft === drag.sideRight), JSON.stringify(drag));
+  // BUGS ข้อ 352 พี่กันสั่ง "ต้องยาวให้เท่ากัน" · เมนูที่กางจากปุ่มโฟลเดอร์กว้างเท่าปุ่มพอดี ไม่มีข้อไหนล้นออกนอกเมนู (วัดจริง 200–482 ทั้งคู่)
+  // BUGS ข้อ 354 พี่กันสั่ง "ควรมี tooltip" · ชี้ข้อที่ชื่อถูกตัดแล้วขึ้นชื่อเต็ม ข้อที่ชื่อไม่ถูกตัดไม่มี tooltip
+  await p.click("[data-shelffolder]"); await wait(p, 400);
+  const fm = await p.evaluate(() => {
+    const b = document.querySelector("[data-shelffolder]").getBoundingClientRect(), m = document.querySelector("[data-shelffoldermenu]");
+    if (!m) return null;
+    const r = m.getBoundingClientRect();
+    const items = [...m.querySelectorAll(".mm-item")].map((it) => { it.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); const l = it.querySelector(".mm-lbl"); const cut = !!l && l.scrollWidth > l.clientWidth + 1; return { cut, title: it.title, label: l?.textContent ?? "", over: it.scrollWidth - it.clientWidth }; });
+    return { dl: Math.round(r.left - b.left), dr: Math.round(r.right - b.right), items };
+  });
+  check("38 เมนูโฟลเดอร์กว้างเท่าปุ่มพอดี ไม่มีข้อล้น", !!fm && fm.dl === 0 && fm.dr === 0 && fm.items.every((x) => x.over <= 0), JSON.stringify(fm));
+  check("38 ชื่อที่ถูกตัดในเมนูชี้แล้วมี tooltip ชื่อเต็ม ชื่อเต็มไม่มี tooltip", !!fm && fm.items.every((x) => (x.cut ? x.title === x.label : x.title === "")), JSON.stringify(fm?.items));
+  await p.keyboard.press("Escape"); await wait(p, 200);
 };
 T[39] = async (p, check) => {
   const name = await p.evaluate(() => [...document.querySelectorAll(".book")].find((b) => b.getAttribute("aria-label")?.includes("ปกจับคู่"))?.dataset.movie);

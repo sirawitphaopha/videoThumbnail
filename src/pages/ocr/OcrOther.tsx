@@ -1,6 +1,6 @@
 /* ส่วนของหน้า OCR ที่ทำงานแยกตัว แยกจาก OcrPage.tsx ตอนก้อนหลักยาวเกิน 200 บรรทัด (BUGS ข้อ 290 กฎแบ่งไฟล์ข้อ 173) เนื้อโค้ดยกมาทั้งก้อน
    ① ตัวคุมงานมีซับอื่นอ่านอยู่หรืออ่านค้าง ถามก่อนเปิดซับนี้ ② กล่องเตือนข้อผิดพลาดชุดล่างของหน้า */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CardIcon, Phr } from "../../components/ui";
 import { getOcrJob, openSource, stopOcr, clearWordErr, useOcrJob } from "../../lib/ocrJob";
 import { cancelPaddleLang, clearPaddleErr, downloadPaddleLang, usePaddleLangs } from "../../lib/paddleLangs";
@@ -8,10 +8,24 @@ import { baseName } from "./OcrTable";
 import { ocrApi, type OcrDbList, type OcrTessLang } from "../../lib/api";
 
 /** ฐานตัวอักษรกับชุดภาษาของ Tesseract ที่มีในเครื่อง โหลดใหม่ทุกครั้งที่หน้าต่างย่อยเปลี่ยน (เพิ่มหรือลบฐานในหน้าต่างแล้วรายการตาม) */
+/* รายการล่าสุดที่ได้ จำไว้นอกหน้า (BUGS ข้อ 346.1 ⑨) · เดิมหน้า OCR ถูกสร้างใหม่ทุกครั้งที่สลับจากหน้าดูซับ แถวเลือกตัวอ่านเริ่มว่าง
+   รอฝั่ง Rust ไล่ไฟล์ฐานตัวอักษรกับชุดภาษาใหม่ ตอนนี้ขึ้นรายการเดิมทันที แล้วอ่านใหม่เฉพาะตอนหน้าต่างย่อยเปลี่ยน (เพิ่มหรือลบฐาน) */
+let dbsKeep: OcrDbList | null = null;
+let tessKeep: OcrTessLang[] = [];
+let dbsAsked = false;
 export function useOcrDbs(dlg: unknown) {
-  const [dbs, setDbs] = useState<OcrDbList | null>(null);
-  const [tess, setTess] = useState<OcrTessLang[]>([]);
-  useEffect(() => { ocrApi.dbs().then(setDbs, () => {}); ocrApi.tessLangs().then(setTess, () => {}); }, [dlg]);
+  const [dbs, setDbs] = useState<OcrDbList | null>(dbsKeep);
+  const [tess, setTess] = useState<OcrTessLang[]>(tessKeep);
+  // ครั้งแรกของโปรแกรมอ่านทันที · หลังจากนั้นอ่านใหม่เมื่อหน้าต่างย่อยเปิดหรือปิด (ค่า dlg เปลี่ยนหลังวาดครั้งแรก) ไม่อ่านซ้ำแค่เพราะหน้าถูกสร้างใหม่
+  const firstRun = useRef(true);
+  useEffect(() => {
+    const again = !firstRun.current;
+    firstRun.current = false;
+    if (dbsAsked && !again) return;
+    dbsAsked = true;
+    ocrApi.dbs().then((v) => { dbsKeep = v; setDbs(v); }, () => {});
+    ocrApi.tessLangs().then((v) => { tessKeep = v; setTess(v); }, () => {});
+  }, [dlg]);
   return { dbs, tess };
 }
 

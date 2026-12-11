@@ -26,6 +26,20 @@ const SIMG_TIP: Tip = {
 // การ์ดภาพซับสูง 116 จุด (กรอบภาพ 74 ระยะใน 16 เวลา 18 ช่องไฟ 6 เส้นขอบ 2) ช่องห่าง 10 · ใช้คิดจำนวนแถวที่พอดีกรอบก่อนวาดการ์ดจริง
 const SIMG_H = 116, SIMG_GAP = 10, SIMG_COLS = 3;
 
+/* ของที่จำไว้นอกตัวดู ตัวดูถูกถอดทิ้งทุกครั้งที่สลับไปหน้า OCR แล้วสร้างใหม่ตอนกลับมา (BUGS ข้อ 346.1 พี่กันสั่ง "เราต้องการความละเอียด")
+   ② จำนวนภาพต่อหน้ากับความสูงกรอบภาพที่วัดได้ล่าสุด · เดิมเริ่ม 40 ภาพทุกครั้ง ขอภาพสองรอบแล้วตารางกระโดดเมื่อวัดกรอบได้
+   ④ ภาพแรกของหน้าที่ดูอยู่กับภาพที่ขยายอยู่ ต่อไฟล์และแทร็ก · เดิมกลับมาแล้วไปหน้าแรก ภาพที่ขยายหาย
+   ⑤ ภาพจากหนังที่ใช้เป็นพื้นหลังของภาพเต็ม · เดิมจำในตัวดู หายทุกครั้ง ffmpeg ถอดใหม่ */
+const lastFit = { per: PER, picH: 74 };
+const VIEW_KEEP = 24;
+const viewKeep = new Map<string, { first: number; big: SubImg | null }>();
+const keepView = (k: string, v: { first: number; big: SubImg | null }) => { viewKeep.delete(k); viewKeep.set(k, v); while (viewKeep.size > VIEW_KEEP) { const o = viewKeep.keys().next().value; if (o === undefined) break; viewKeep.delete(o); } };
+const FRAME_KEEP = 120;
+const frameKeep = new Map<string, string>();
+const keepFrame = (k: string, src: string) => { frameKeep.delete(k); frameKeep.set(k, src); while (frameKeep.size > FRAME_KEEP) { const o = frameKeep.keys().next().value; if (o === undefined) break; frameKeep.delete(o); } };
+// ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ (scripts/check-sub-ocr-switch.mjs)
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __simgKeep: () => ({ fit: { ...lastFit }, views: viewKeep.size, frames: frameKeep.size }) });
+
 /** แถบเวลาของตัวดูซับรูป · ขีดเล็กทุกภาพตามเวลาจริง ช่วงสีคือภาพที่เห็นอยู่ หมุดคือภาพแรกที่เห็น
  *  กดหรือลากบนแถบ ปล่อยแล้วไปภาพที่ขึ้นก่อนหรือตรงเวลานั้น ระหว่างลากขึ้นเวลากับเลขภาพที่จะไป */
 function SimgSeek(p: { times: SubImg[] | null; d: number; at: number; upto: number; onSeek: (x: SubImg) => void }) {
@@ -100,34 +114,42 @@ function useWheelStep(step: (dir: number) => void) {
 }
 
 function useBigFrame(big: SubImg | null, movie: string | undefined, d: number) {
-  const frames = useRef(new Map<number, string>());
-  const [bg, setBg] = useState<{ n: number; src: string } | null>(null);
+  // จำนอกตัวดู ตามหนัง ภาพ ดีเลย์ (ข้อ 346.1 ⑤) · ภาพที่จำไว้ขึ้นทันทีตั้งแต่วาดครั้งแรก ไม่แวบพื้นตารางหมากรุก
+  const keyOf = (n: number) => `${movie ?? ""}|${n}|${d}`;
+  const [bg, setBg] = useState<{ n: number; src: string } | null>(() => { const s = big && movie ? frameKeep.get(keyOf(big.n)) : undefined; return s && big ? { n: big.n, src: s } : null; });
   // ปุ่มเปิดปิดภาพจากหนัง จำไว้ในเครื่อง (BUGS ข้อ 142 พี่กันขอ 16 พ.ย. 2569 "ขอปุ่มปิดภาพได้")
   const [frameOn, setFrameOn] = useState(() => { try { return localStorage.getItem("sv-frame") !== "0"; } catch { return true; } });
   const toggleFrame = () => setFrameOn((v) => { try { localStorage.setItem("sv-frame", v ? "0" : "1"); } catch { /* ไม่มีที่เก็บก็ใช้ค่าในหน้า */ } return !v; });
   useEffect(() => {
     if (!big || !movie || !frameOn) return;
-    const n = big.n;
-    const got = frames.current.get(n);
-    if (got) { setBg({ n, src: got }); return; }
+    const n = big.n, k = keyOf(n);
+    const got = frameKeep.get(k);
+    if (got) { setBg((b) => (b && b.n === n && b.src === got ? b : { n, src: got })); return; }
     let live = true;
     // กลางช่วงที่ซับขึ้น ไม่เกินครึ่งวินาทีจากเวลาเริ่ม (ซับบางภาพไม่มีเวลาจบ)
     const at = big.start + d + Math.min(0.5, big.end != null ? (big.end - big.start) / 2 : 0.2);
-    subApi.frame(movie, at, 720).then((src) => { frames.current.set(n, src); if (live) setBg({ n, src }); }, () => {});
+    subApi.frame(movie, at, 720).then((src) => { keepFrame(k, src); if (live) setBg({ n, src }); }, () => {});
     return () => { live = false; };
-  }, [big, movie, d, frameOn]);
+  }, [big, movie, d, frameOn]); // eslint-disable-line react-hooks/exhaustive-deps
   return { bg, frameOn, toggleFrame };
 }
 
 export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?: string; onClose?: () => void; onTotal?: (n: number) => void }) {
   const d = p.track.delay / 1000;
-  // ภาพแรกของหน้า (นับจาก 0) แทนเลขหน้า เพราะจำนวนภาพต่อหน้าเปลี่ยนตามความสูงหน้าต่าง
-  const [first, setFirst] = useState(0);
+  const vk = `${p.path}|${p.ff}`;
+  // ภาพแรกของหน้า (นับจาก 0) แทนเลขหน้า เพราะจำนวนภาพต่อหน้าเปลี่ยนตามความสูงหน้าต่าง · เริ่มจากหน้าที่ดูค้างไว้ (ข้อ 346.1 ④)
+  const [first, setFirst] = useState(() => viewKeep.get(vk)?.first ?? 0);
   // ภาพต่อหน้าเท่าที่วางได้เต็มความสูงกรอบ ไม่เหลือที่ว่างข้างล่าง (BUGS ข้อ 141 พี่กันทัก 15 พ.ย. 2569 "เว้นที่ไว้ข้างล่างทำไมเยอะเเยะ")
-  const [per, setPer] = useState(PER);
-  const [picH, setPicH] = useState(74);
-  const [data, setData] = useState<{ first: number; per: number; total: number; items: SubImg[] } | null>(null);
-  const [times, setTimes] = useState<SubImg[] | null>(null);
+  // เริ่มจากค่าที่วัดได้ล่าสุด ไม่ใช่ 40 ทุกครั้ง (ข้อ 346.1 ②)
+  const [per, setPer] = useState(lastFit.per);
+  const [picH, setPicH] = useState(lastFit.picH);
+  // ผลที่จำไว้แล้วใช้ตั้งแต่วาดครั้งแรก ไม่ขึ้นโครงจาง (ข้อ 346.1 ① ③)
+  const [data, setData] = useState<{ first: number; per: number; total: number; items: SubImg[] } | null>(() => {
+    const f0 = viewKeep.get(vk)?.first ?? 0, s0 = Math.floor(f0 / lastFit.per) * lastFit.per;
+    const r = subApi.peekImages(p.path, p.ff, s0 / lastFit.per, lastFit.per);
+    return r ? { ...r, first: s0, per: lastFit.per } : null;
+  });
+  const [times, setTimes] = useState<SubImg[] | null>(() => subApi.peekImageTimes(p.path, p.ff) ?? null);
   const [pick, setPick] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   // กดเปิดใหม่หลังยกเลิก ขอภาพหน้าเดิมอีกรอบ (BUGS ข้อ 162.8)
@@ -135,17 +157,23 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
   // ยกเลิกแล้วหยุดจริง ตารางภาพหายแล้วจำนวนภาพต่อหน้าเปลี่ยน ห้ามขอภาพใหม่เองจนกว่าจะกดเปิดใหม่ (เดิมขอใหม่แล้ววิ่งอ่านต่อ เจอตอนตรวจด้วยเมาส์จริง)
   const stopped = useRef(false);
   useEffect(() => { stopped.current = false; }, [p.path, p.ff]);
-  const [big, setBig] = useState<SubImg | null>(null);
+  // ภาพที่ขยายดูอยู่ก่อนสลับไปหน้า OCR (ข้อ 346.1 ④)
+  const [big, setBig] = useState<SubImg | null>(() => viewKeep.get(vk)?.big ?? null);
+  useEffect(() => { keepView(vk, { first, big }); }, [vk, first, big]);
   const fit = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = fit.current;
     if (!el || big) return;
     const ro = new ResizeObserver(() => {
+      // กรอบที่ยังไม่มีขนาด (หน้าถูกซ่อน) ไม่วัด ไม่งั้นได้ 1 แถวแล้วจำค่าผิดไว้ใช้รอบหน้า
+      if (el.clientHeight <= 0) return;
       const rows = Math.max(1, Math.floor((el.clientHeight + SIMG_GAP) / (SIMG_H + SIMG_GAP)));
-      setPer(Math.min(48, rows * SIMG_COLS));
+      lastFit.per = Math.min(48, rows * SIMG_COLS);
       // ที่เหลือใต้แถวสุดท้ายแบ่งให้กรอบภาพทุกแถวสูงขึ้น ตารางเต็มกรอบพอดี
-      setPicH(Math.max(74, Math.floor((el.clientHeight - (rows - 1) * SIMG_GAP) / rows) - (SIMG_H - 74) - 2));
+      lastFit.picH = Math.max(74, Math.floor((el.clientHeight - (rows - 1) * SIMG_GAP) / rows) - (SIMG_H - 74) - 2);
+      setPer(lastFit.per);
+      setPicH(lastFit.picH);
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -168,13 +196,18 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
     setErr(null);
     // window.__simgHold ให้ตัวตรวจค้างหน้ากำลังอ่านไว้วัดแถบความคืบหน้า (รุ่นทดสอบเท่านั้น)
     const hold = () => import.meta.env.DEV && (window as unknown as { __simgHold?: boolean }).__simgHold;
+    // หน้านี้จำไว้แล้ว ใช้ทันทีไม่รอรอบคำตอบ (ข้อ 346.1 ①) · ชุดเดียวกับที่ตั้งไว้ตอนวาดครั้งแรกไม่ตั้งซ้ำ
+    const hit = hold() ? undefined : subApi.peekImages(p.path, p.ff, start / per, per);
+    if (hit) { setData((o) => (o && o.first === start && o.per === per && o.items === hit.items ? o : { ...hit, first: start, per })); return; }
     subApi.images(p.path, p.ff, start / per, per).then((r) => { if (live && !hold()) setData({ ...r, first: start, per }); }, (e) => { if (isImgCancelled(e)) stopped.current = true; if (live || stopped.current) setErr(String(e)); });
     return () => { live = false; };
   }, [p.path, p.ff, start, per, retry]);
-  // รายการเวลาทั้งไฟล์ ขอหลังหน้าแรกมาแล้ว ไม่ให้สองคำสั่งถอดไฟล์เดียวกันพร้อมกันตอนเปิดครั้งแรก
+  // รายการเวลาทั้งไฟล์ ขอหลังหน้าแรกมาแล้ว ไม่ให้สองคำสั่งถอดไฟล์เดียวกันพร้อมกันตอนเปิดครั้งแรก · จำไว้แล้วตั้งตั้งแต่วาดครั้งแรก ไม่ขอซ้ำ (ข้อ 346.1 ③)
   const ready = data != null;
   useEffect(() => {
     if (!ready) return;
+    const hit = subApi.peekImageTimes(p.path, p.ff);
+    if (hit) { setTimes((o) => (o === hit ? o : hit)); return; }
     let live = true;
     subApi.imageTimes(p.path, p.ff).then((r) => { if (live) setTimes(r); }, () => { if (live) setTimes([]); });
     return () => { live = false; };

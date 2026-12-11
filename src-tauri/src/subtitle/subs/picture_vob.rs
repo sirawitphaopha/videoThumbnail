@@ -1,0 +1,92 @@
+//! ซับรูป VobSub อ่านเอง เก็บภาพ วาดสีใหม่ ภาพตัวอย่างสีของหน้าต่าง OCR
+//! แยกจาก subs/picture.rs ที่ยาว 456 บรรทัด (BUGS ข้อ 342 กฎแบ่งไฟล์ข้อ 173) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน · images_from_vobsub เปิดเป็น pub(crate) ให้ picture.rs เรียก
+use super::*;
+
+/// ซับรูป VobSub อ่านเอง (vobsub.rs) · ไฟล์ .idx กับ .sub ที่เปิดตรงอ่านทันที · ซับในหนังดึงคู่ไฟล์ออกมาเก็บในโฟลเดอร์ของผลก่อน
+/// คู่ไฟล์ที่ดึงมาเก็บไว้กับภาพ (track.idx track.sub) ให้ OCR วาดภาพใหม่ด้วยสีที่เลือกได้ ไม่ต้องดึงจากหนังซ้ำ · ไม่ใช่ VobSub คืน Ok(None)
+pub(crate) fn images_from_vobsub(tools: &Path, dir: &Path, path: &Path, ff: u64, on: &dyn Fn(f64)) -> Result<Option<Vec<SubImg>>, String> {
+    let (idx, sub) = if let (Some(pair), 0) = (crate::subtitle::vobsub::pair_of(path), ff) {
+        pair
+    } else if crate::subtitle::vobsub::is_vobsub_stream(tools, path, ff) {
+        crate::subtitle::vobsub::extract_pair(tools, dir, path, ff, &|p| on(p * 0.8))?
+    } else {
+        return Ok(None);
+    };
+    let data = std::fs::read(&sub).map_err(|e| format!("อ่านไฟล์ .sub ไม่ได้ {e}"))?;
+    // ไม่มี .idx หรือ .idx ไม่มีเวลา ใช้เวลาจากในไฟล์ .sub (BUGS ข้อ 326.4)
+    let file = crate::subtitle::vobsub::idx_or_sub(&idx, &data, |t| decode_text(t).0);
+    let t0 = std::time::Instant::now();
+    let shows = crate::subtitle::vobsub::read(&file, &data, 0, &|p| on(80.0 + p * 0.05));
+    if shows.is_empty() { return Err("อ่านภาพในซับ VobSub ไม่ได้สักภาพ ไฟล์ .sub อาจไม่ตรงกับไฟล์ .idx".into()); }
+    let t1 = t0.elapsed();
+    let out = save_vob_shows(dir, &shows, None, None, &|f| on(85.0 + f * 15.0));
+    // เวลาของแต่ละช่วงไว้ไล่ข้อ 151 ตอนพี่กันลองกับไฟล์จริง (ขึ้นในบันทึกของโหมดพัฒนา)
+    eprintln!("[ซับรูป VobSub] {} ภาพ อ่าน {:?} เก็บภาพ {:?}", shows.len(), t1, t0.elapsed() - t1);
+    out.map(Some)
+}
+
+/// เก็บภาพของ VobSub ทีละภาพเป็น c000001.png · ภาพที่ครอปด้วยสีจากจานสีแล้วว่างตัดทิ้ง (ลำดับภาพจึงตรงกันทุกครั้ง)
+/// custom สีสี่ช่องที่ผู้ใช้เลือก (พื้น ตัว เน้น 1 เน้น 2) วาดใหม่จากข้อมูลดิบ ครอปแล้วว่างใช้ทั้งกรอบ · only เก็บเฉพาะภาพลำดับนั้น ไม่เขียนไฟล์
+pub(crate) fn save_vob_shows(dir: &Path, shows: &[crate::subtitle::vobsub::VobShow], custom: Option<[[u8; 4]; 4]>, only: Option<usize>, on: &dyn Fn(f64)) -> Result<Vec<SubImg>, String> {
+    let mut out = Vec::with_capacity(shows.len());
+    let mut pics = Vec::with_capacity(shows.len());
+    let mut n = 0usize;
+    for s in shows {
+        let Some((at0, img0)) = crop_ink(&s.img, s.at, s.canvas) else { continue };
+        n += 1;
+        if only.is_some_and(|k| k != n) { continue; }
+        let (at, img) = match (custom, crate::subtitle::vobsub::parse_spu(&s.spu)) {
+            (Some(c), Some(spu)) => {
+                let full = crate::subtitle::vobsub::render(&s.spu, &spu, c);
+                crop_ink(&full, s.at, s.canvas).unwrap_or((s.at, full))
+            }
+            _ => (at0, img0),
+        };
+        let f = dir.join(format!("c{n:06}.png"));
+        let r = |v: f64| (v * 1000.0).round() / 1000.0;
+        out.push(SubImg { n, start: r(s.start), end: s.end.map(r), w: img.width(), h: img.height(), canvas: [s.canvas.0, s.canvas.1], at: [at.0, at.1], forced: s.forced, file: f.clone() });
+        if only.is_some() { img.save(&f).ok(); } else { pics.push((f, img)); }
+    }
+    save_pngs(pics, on)?;
+    Ok(out)
+}
+
+/// คู่ไฟล์ .idx .sub กับโฟลเดอร์ภาพของซับรูปที่เปิด · ไฟล์ .idx ที่เปิดตรงใช้คู่เดิม ซับในหนังใช้คู่ที่ดึงเก็บไว้ตอนถอดภาพ (ไม่ดึงจากหนังซ้ำ)
+fn vob_pair(work: &Path, path: &Path, ff: u64) -> Result<(PathBuf, PathBuf, PathBuf), String> {
+    let dir = work.join(format!("subimg-v3-{}", cache_key(path, ff)));
+    let (i, s) = match (crate::subtitle::vobsub::pair_of(path), ff) {
+        (Some(p), 0) => p,
+        _ => (dir.join("track.idx"), dir.join("track.sub")),
+    };
+    // ไฟล์ .sub ที่ไม่มี .idx คู่ใช้ได้ (BUGS ข้อ 326.4) จึงเช็กแค่ไฟล์ .sub
+    if !s.is_file() { return Err("ซับนี้ไม่ใช่ VobSub หรือยังไม่ได้อ่านภาพ เปิดซับใหม่ในหน้า OCR".into()); }
+    Ok((i, s, dir))
+}
+
+pub(crate) fn vob_shows(idx: &Path, sub: &Path) -> Result<Vec<crate::subtitle::vobsub::VobShow>, String> {
+    let data = std::fs::read(sub).map_err(|e| format!("อ่านไฟล์ .sub ไม่ได้ {e}"))?;
+    let file = crate::subtitle::vobsub::idx_or_sub(idx, &data, |t| decode_text(t).0);
+    Ok(crate::subtitle::vobsub::read(&file, &data, 0, &|_| {}))
+}
+
+/// วาดภาพทั้งไฟล์ของ VobSub ใหม่ด้วยสีที่เลือก (None กลับไปใช้จานสีของไฟล์) เขียนทับภาพชั่วคราวกับรายการภาพ · ตาม PickVobSubColors แล้ว RefreshOcrSubtitleItemBitmaps
+pub fn vobsub_recolor(work: &Path, path: &Path, ff: u64, custom: Option<[[u8; 4]; 4]>) -> Result<Vec<SubImg>, String> {
+    let (i, s, dir) = vob_pair(work, path, ff)?;
+    let shows = vob_shows(&i, &s)?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let out = save_vob_shows(&dir, &shows, custom, None, &|_| {})?;
+    std::fs::write(dir.join("index.json"), serde_json::to_string(&out).unwrap_or_default()).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// ภาพตัวอย่างลำดับ n ที่วาดด้วยสีที่เลือก ไม่เขียนทับรายการ · หน้าต่างสีของ VobSub
+pub fn vobsub_preview(work: &Path, path: &Path, ff: u64, n: usize, custom: Option<[[u8; 4]; 4]>) -> Result<String, String> {
+    let (i, s, _) = vob_pair(work, path, ff)?;
+    let shows = vob_shows(&i, &s)?;
+    let tmp = work.join("vobcolor-preview");
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let v = save_vob_shows(&tmp, &shows, custom, Some(n.max(1)), &|_| {})?;
+    let f = v.first().ok_or("ไม่มีภาพลำดับนี้")?.file.clone();
+    let b = std::fs::read(&f).map_err(|e| e.to_string())?;
+    Ok(format!("data:image/png;base64,{}", crate::audio::audiograph::b64(&b)))
+}

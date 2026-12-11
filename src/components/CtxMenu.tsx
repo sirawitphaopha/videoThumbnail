@@ -35,7 +35,8 @@ const STAR = "M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6
 /** minWidth ความกว้างขั้นต่ำของเมนู เมนูที่กางจากแถบให้กว้างเท่าแถบ (BUGS ข้อ 178.18) · ส่งแล้วเมนูกว้างตามชื่อได้ถึงขอบหน้าต่าง ไม่ติดเพดาน 320 จุด (BUGS ข้อ 178.22 ชื่อโฟลเดอร์ยาวดันลูกศรตกขอบ) */
 /** sub บรรทัดที่สองใต้หัวเมนู ตรึงไม่วิ่ง เช่นเวลาและเฟรมของภาพ (BUGS ข้อ 203.56) */
 /** demo ตัวอย่างในหน้าตั้งค่า วางนิ่งในการ์ด ชี้แล้วกางเมนูย่อยได้จริง กดแล้วไม่ทำงาน ไม่ปิดเอง ไม่จดลงทะเบียน (BUGS ข้อ 286.1 พี่กันสั่ง "เราอยากให้มันกดได้จริงๆ มีตัวเลือกออกมาได้" · "คือยกมาหมด") */
-export default function CtxMenu({ menu, title, sub, x, y, groups, onClose, attrs, bounds, center, minWidth, demo: demoProp = false }: { menu: string; title: string; sub?: string; x: number; y: number; groups: CtxItem[][]; onClose: () => void; attrs?: Record<string, string>; bounds?: { left: number; top: number; right: number; bottom: number } | null; center?: boolean; minWidth?: number; demo?: boolean }) {
+/** width ความกว้างตายตัว เมนูที่ต้องกว้างเท่าปุ่มที่กางพอดี (BUGS ข้อ 352 พี่กันสั่ง "ต้องยาวให้เท่ากัน") ชื่อยาวกว่าที่ว่างถูกตัด ป้ายจำนวนกับลูกศรยังอยู่ */
+export default function CtxMenu({ menu, title, sub, x, y, groups, onClose, attrs, bounds, center, minWidth, width, demo: demoProp = false }: { menu: string; title: string; sub?: string; x: number; y: number; groups: CtxItem[][]; onClose: () => void; attrs?: Record<string, string>; bounds?: { left: number; top: number; right: number; bottom: number } | null; center?: boolean; minWidth?: number; width?: number; demo?: boolean }) {
   useCtxHidden();
   const demoCtx = useContext(CtxDemo);
   const demo = demoProp || !!demoCtx;
@@ -134,7 +135,12 @@ export default function CtxMenu({ menu, title, sub, x, y, groups, onClose, attrs
           // ชื่อลงท้ายตัวอังกฤษ เว้นวรรคก่อนคำว่าไม่ได้ ไม่งั้นติดกันเป็น HEICไม่ได้ (BUGS ข้อ 203.45.1)
           title={it.why ? `${it.label}${/[!-~]$/.test(it.label) ? " " : ""}ไม่ได้ ${it.why}` : undefined}
           // ชี้ข้อที่มีเมนูย่อยแล้วกางเลย ไม่ต้องกด (BUGS ข้อ 175.62 "เอาไปชี้ที่เครื่องเล่นอื่นทำไมมันไม่มี icon โปรแกรมอื่นออกมาให้เลือก")
-          onMouseEnter={() => { if (lvl === 0) { setOpen(hasSub && !it.why ? it.id : null); setOpen2(null); } else if (lvl === 1) setOpen2(hasSub && !it.why ? it.id : null); }}
+          onMouseEnter={(e) => {
+            // ชื่อที่ถูกตัดเพราะเมนูแคบ (เช่นเมนูโฟลเดอร์ที่กว้างเท่าปุ่ม) ชี้แล้วขึ้นชื่อเต็ม (BUGS ข้อ 354 พี่กันสั่ง "ควรมี tooltip") · ข้อที่กดไม่ได้ใช้คำอธิบายเหตุผลเดิม
+            const lb = e.currentTarget.querySelector<HTMLElement>(".mm-lbl");
+            if (!it.why && lb) e.currentTarget.title = lb.scrollWidth > lb.clientWidth + 1 ? it.label : "";
+            if (lvl === 0) { setOpen(hasSub && !it.why ? it.id : null); setOpen2(null); } else if (lvl === 1) setOpen2(hasSub && !it.why ? it.id : null);
+          }}
           onClick={() => { if (it.why) return; if (hasSub && lvl < 2) { if (lvl === 0) setOpen(isOpen ? null : it.id); else setOpen2(isOpen ? null : it.id); return; } if (demo) return; onClose(); it.run?.(); }} data-mm={it.id}>
           {/* ข้อในกล่องย่อยที่ไม่มีไอคอน ไม่เว้นช่องไอคอนด้านหน้า (BUGS ข้อ 175.90 "เว้นช่องไฟไว้ทำไม") */}
           {(!sub || it.icon) && <span className="mm-ic">{it.icon}</span>}{it.lead && <span className="mm-tag mm-lead">{it.lead}</span>}<span className="mm-lbl">{it.label}</span>
@@ -152,7 +158,7 @@ export default function CtxMenu({ menu, title, sub, x, y, groups, onClose, attrs
   return (
     <div ref={ref} style={{ display: "contents" }}>
     <div ref={boxRef} className={demo ? "mm mm-demo" : "mm pop-in"} role="menu" aria-label={`เมนูของ ${title}`} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}
-      style={demo ? undefined : { left: pos?.left ?? x, top: pos?.top ?? y, visibility: pos ? "visible" : "hidden", minWidth, maxWidth: minWidth ? "calc(100vw - 16px)" : undefined }} data-ctxmenu={demo ? undefined : menu} {...attrs}>
+      style={demo ? undefined : { left: pos?.left ?? x, top: pos?.top ?? y, visibility: pos ? "visible" : "hidden", ...(width ? { width, minWidth: width, maxWidth: width } : { minWidth, maxWidth: minWidth ? "calc(100vw - 16px)" : undefined }) }} data-ctxmenu={demo ? undefined : menu} {...attrs}>
       {/* ชื่อวิ่งด้วย transform ของกล่องลูก ไม่ใช่ text-indent ความกว้างเมนูกับระยะที่วัดจึงไม่เปลี่ยนระหว่างวิ่ง (BUGS ข้อ 203.42) */}
       <div className="mm-head" title={title}><span className="mm-run">{title}</span></div>
       {sub && <div className="mm-headsub" data-mmheadsub>{sub}</div>}

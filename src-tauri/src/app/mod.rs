@@ -20,3 +20,4 @@ pub mod inflight;
 pub mod lock;
 pub mod rename;
 pub mod imgresize;
+pub mod boot;

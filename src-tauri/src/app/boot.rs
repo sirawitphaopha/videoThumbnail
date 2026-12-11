@@ -1,0 +1,133 @@
+//! ตอนเปิดโปรแกรม ตั้งบันทึก ค่าตั้ง คลังหนัง ตัวเฝ้าโฟลเดอร์ กวาดไฟล์ค้าง แล้วแสดงหน้าต่าง กับเหตุการณ์ของหน้าต่าง (ย้ายจอ กดปิด)
+//! แยกจากฟังก์ชัน run ใน lib.rs ที่ยาว 216 บรรทัด (BUGS ข้อ 342 กฎแบ่งไฟล์ข้อ 173) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
+//! ยกเว้นอ่านรายชื่อโฟลเดอร์จากคลังหนังใช้ lock_or_recover แทน lock().unwrap() ตอนนี้คลังเพิ่งโหลด ล็อกเป็นพิษไม่ได้ ผลเท่าเดิม
+use std::sync::Arc;
+
+use tauri::{Manager, WindowEvent};
+
+use crate::app::lock::LockExt;
+use crate::app::store::SettingsStore;
+use crate::{app, cover, grab};
+
+/// ตั้งของทุกอย่างตอนเปิดโปรแกรม (Builder::setup) · renamed ข้อความจากตัวย้ายข้อมูลชื่อเดิม จดลงบันทึกหลังตั้งบันทึก
+pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+    // บันทึกการใช้งาน ตั้งก่อนอย่างอื่น งานที่ตามมาจะได้จดลงไฟล์ได้ (พี่กันเสนอ 12 พ.ย. 2569)
+    if let Ok(local) = app.path().app_local_data_dir() {
+        app::actlog::init(local.join("logs"));
+        app::actlog::note("เปิดโปรแกรม", &format!("รุ่น {}", app.package_info().version));
+        for m in renamed { app::actlog::note("เปลี่ยนชื่อโปรแกรมเป็น Medikammer", m); }
+    }
+    let path = app::store::settings_path(app.handle())?;
+    let settings = SettingsStore::load(path);
+    if settings.loaded_from == app::store::LoadedFrom::Partial {
+        app::actlog::note("ไฟล์ตั้งค่าเสียบางช่อง", &format!("กลับเป็นค่าตั้งต้นเฉพาะ {}", settings.reset_fields.join(", ")));
+    }
+    let lib = app::library::library_path(app.handle())?;
+    let library = app::library::LibraryStore::load(lib);
+    // ไฟล์ตั้งค่าเสียทั้งสองชุด รายชื่อโฟลเดอร์คืนจากคลังหนัง ชั้นวางกับประวัติตรวจไม่หาย (AUDIT ข้อ 129)
+    let roots: Vec<String> = library.movies.lock_or_recover().iter().map(|m| m.root.clone()).filter(|r| !r.is_empty()).collect();
+    let n = settings.recover_folders(roots);
+    if n > 0 { app::actlog::note("ไฟล์ตั้งค่าเสียทั้งสองชุด", &format!("เอารายชื่อโฟลเดอร์หนังคืนจากคลังหนัง {n} โฟลเดอร์")); }
+    app.manage(settings);
+    app.manage(Arc::new(library));
+    // เฝ้าโฟลเดอร์หนัง หลังที่เก็บการตั้งค่ากับคลังพร้อม (BUGS ข้อ 312.1)
+    app::library::watch::start(app.handle());
+    let pending = cover::link::link_path(app.handle())?;
+    app.manage(Arc::new(cover::link::LinkStore::load(pending)));
+    // โฟลเดอร์รูปที่หน้าจอเปิดผ่าน asset protocol (thumbs previews frames grab ใน tauri.conf.json)
+    // เปิดโปรแกรมจากโปรแกรมแบบแพ็กเกจของ Windows (เช่นตอนแคลร์เปิดโหมดพัฒนาจากโปรแกรม Claude) Windows เก็บไฟล์ใหม่ไว้ในโฟลเดอร์ของแพ็กเกจแทน
+    // Tauri เทียบที่อยู่จริงของไฟล์หลังคลี่ (canonicalize) กับกติกา ไม่ตรง รูปขึ้น 403 · เจอ 11 พ.ย. 2569 รูปในหน้าครอปของโหมดพัฒนาเป็นรูปเสีย
+    // ทางแก้ เขียนไฟล์ทดลองในแต่ละโฟลเดอร์ ดูว่าไฟล์ใหม่ไปอยู่ที่ไหนจริง แล้วเพิ่มโฟลเดอร์จริงนั้นเข้ากติกา · เปิดตามปกติได้โฟลเดอร์เดิม ไม่มีอะไรเปลี่ยน
+    if let Ok(local) = app.path().app_local_data_dir() {
+        for sub in ["thumbs", "previews", "frames", "grab"] {
+            let d = local.join(sub);
+            let _ = std::fs::create_dir_all(&d);
+            let probe = d.join(".scope-probe");
+            if std::fs::write(&probe, b"").is_ok() {
+                if let Some(real) = std::fs::canonicalize(&probe).ok().and_then(|p| p.parent().map(|x| x.to_path_buf())) {
+                    let _ = app.asset_protocol_scope().allow_directory(&real, true);
+                }
+                let _ = std::fs::remove_file(&probe);
+            }
+        }
+    }
+    // ไฟล์ทำค้างข้างไฟล์ของผู้ใช้ที่จดไว้รอบก่อน ลบหรือย้ายเข้าชื่อจริง แล้วจดลงบันทึกการใช้งาน (BUGS ข้อ 162.4 · app/inflight.rs)
+    if let Ok(local) = app.path().app_local_data_dir() {
+        let _ = std::fs::create_dir_all(&local);
+        for n in crate::app::inflight::init(local.join("inflight.json")) { crate::app::actlog::note("เก็บกวาดไฟล์ทำค้าง", &n); }
+    }
+    // กวาดไฟล์ชั่วคราวที่ค้างจากงานที่โดนปิดกลางทางหรือไฟดับ (โปรแกรมเปิดได้ทีละตัว ตอนนี้ยังไม่มีงานไหนถือไฟล์)
+    // ไดรฟ์ C ที่ว่างน้อย เสียงที่แปลงตอนรวมค้างได้หลาย GB (ผู้ช่วยตรวจขั้น 10 ข้อ 11) · ภาพซับรูป subimg- เป็นของที่เก็บไว้ใช้ซ้ำ ไม่ลบ
+    if let Ok(tmp) = app.path().app_local_data_dir().map(|d| d.join("tmp")) {
+        for e in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if crate::app::tools::TMP_SWEEP.iter().any(|p| n.starts_with(p)) && e.path().is_file() {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    // แคชภาพเต็มของหน้าเฟรมจากรอบก่อน ลบทิ้งทั้งหมด (BUGS ข้อ 170 · grab/full.rs) · โฟลเดอร์ว่างไว้ให้ asset protocol
+    // โฟลเดอร์แคชที่ตั้งเองในหน้าตั้งค่า (BUGS ข้อ 170.5 ③) ลบเฉพาะโฟลเดอร์รอบข้างในโฟลเดอร์ grab ของมัน
+    let mut roots: Vec<std::path::PathBuf> = app.path().app_local_data_dir().map(|d| d.join("grab")).into_iter().collect();
+    if let Ok(c) = grab::full::cache_root(&app.handle().clone()) { roots.push(c); }
+    for g in roots {
+        for e in std::fs::read_dir(&g).into_iter().flatten().flatten() {
+            if e.path().is_dir() && e.file_name().to_str().is_some_and(grab::calc::run_ok) { let _ = std::fs::remove_dir_all(e.path()); }
+        }
+    }
+    // หน้าต่างตั้งไว้ไม่แสดงตอนสร้าง (tauri.conf.json visible:false) แสดงที่นี่
+    // ตอนเทสผ่าน scripts/dev-app.ps1 เปิดแบบไม่แย่งโฟกัส อยู่หลังหน้าต่างอื่น · เปิดปกติขึ้นหน้าตามปกติ
+    // รุ่นจริงที่ติดตั้งแล้วก็ใช้ได้เมื่อคนเปิดตั้งตัวแปรนี้เอง ใช้เทสตัวติดตั้งตอนพี่กันลงเวร ไม่ให้หน้าต่างเด้งขึ้นหน้าจอคนอื่น (ขั้น 8)
+    // ตัวแปรนี้แค่วางหน้าต่างไว้หลังสุด ไม่เปิดสิทธิ์หรือคำสั่งอะไรเพิ่ม
+    // หน้าต่างใหญ่กว่าจอ (จอเล็ก หรือจำขนาดจากจอใหญ่) ย่อให้พอดีก่อนแสดง
+    // ล็อกขนาดเล็กสุด 1,280 × 800 ตามค่าตั้ง ตั้งก่อนแสดงหน้าต่าง (BUGS ข้อ 322) · หน้าจอสั่งซ้ำตอนสลับสวิตช์ในหน้าตั้งค่า
+    if let Some(w) = app.get_webview_window("main") {
+        let lock = app.state::<SettingsStore>().current.lock_or_recover().window_min_lock;
+        let (mw, mh) = if lock { (1280.0, 800.0) } else { (1024.0, 640.0) };
+        // ขนาดเล็กสุดที่ Windows ใช้นับรวมขอบลากที่มองไม่เห็น บวกขอบเพิ่มให้พื้นที่ด้านในได้ 1,280 × 800 พอดี (วัดได้ขอบ 16 × 8 ไม่บวกแล้วเหลือ 1,264 × 792)
+        let (dw, dh) = match (w.outer_size(), w.inner_size(), w.scale_factor()) {
+            (Ok(o), Ok(i), Ok(s)) => (f64::from(o.width.saturating_sub(i.width)) / s, f64::from(o.height.saturating_sub(i.height)) / s),
+            _ => (0.0, 0.0),
+        };
+        let _ = w.set_min_size(Some(tauri::LogicalSize::new(mw + dw, mh + dh)));
+        app::winutil::fit_monitor(&w);
+    }
+    match app.get_webview_window("main") {
+        Some(w) if std::env::var("MOVIE_SHELF_BACKGROUND").as_deref() == Ok("1") => {
+            app::winutil::show_behind(&w);
+            eprintln!("Medikammer: หน้าต่างเทสเปิดแบบไม่แย่งโฟกัส อยู่หลังสุด");
+        }
+        Some(w) => {
+            // ปิดครั้งก่อนตอนขยายเต็มจอ เปิดมาขยายเต็มจอเลย (BUGS ข้อ 89) · ตัวเทสที่เปิดอยู่หลังสุดไม่ขยาย ไม่ไปกินทั้งจอของคนที่ใช้คอม
+            if app.state::<SettingsStore>().current.lock_or_recover().window_maximized { let _ = w.maximize(); }
+            w.show()?;
+            w.set_focus()?;
+        }
+        None => eprintln!("Medikammer: ยังไม่มีหน้าต่าง main ตอน setup"),
+    }
+    Ok(())
+}
+
+/// เหตุการณ์ของหน้าต่าง (Builder::on_window_event)
+pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
+    // ลากหน้าต่างไปจอที่เล็กกว่า ย่อให้พอดีพื้นที่ใช้ได้ของจอนั้น · รอหยุดลาก 0.4 วินาทีก่อน ไม่สู้มือคนที่ลากอยู่
+    if let WindowEvent::Moved(_) = event {
+        static MOVES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = MOVES.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        if let Some(w) = window.app_handle().get_webview_window(window.label()) {
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                if MOVES.load(std::sync::atomic::Ordering::SeqCst) == n { app::winutil::fit_monitor(&w); }
+            });
+        }
+    }
+    if let WindowEvent::CloseRequested { api, .. } = event {
+        // จำว่ากดปิดตอนขยายเต็มจอไหม (BUGS ข้อ 89) · ปิดจากแถบงานตอนย่ออยู่ ไม่รู้ว่าก่อนย่อเป็นแบบไหน จึงคงค่าเดิม
+        if !window.is_minimized().unwrap_or(false) {
+            window.app_handle().state::<SettingsStore>().remember_maximized(window.is_maximized().unwrap_or(false));
+        }
+        if app::jobs::guard_close(window.app_handle()) {
+            api.prevent_close();
+        }
+    }
+}

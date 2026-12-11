@@ -13,18 +13,39 @@ export const frameApi = {
 
 /** ภาพซับรูปที่โหลดแล้ว จำไว้ตามไฟล์ แทร็ก หน้า · สลับดูซับกับ OCR ของไฟล์เดิมแล้วได้ภาพทันที ไม่ต้องรอฝั่ง Rust อ่านใหม่
    (BUGS ข้อ 263 พี่กันถาม "กดกลับไปมา ทำไมมันโหลดตลอดเลย ทั้งที่ไฟล์เดียวกัน") · เก็บล่าสุด 16 ชุด · วาดสีใหม่ของ VobSub ล้างของไฟล์นั้น · คำขอที่ล้มไม่จำ */
-const imgMemo = new Map<string, Promise<unknown>>();
+/* จำผลตามขนาดจริงแทนจำนวนชุด (BUGS ข้อ 346.1 ⑪) · เดิมเก็บ 16 ชุด หน้า OCR ขอทีละ 40 ภาพ ซับพันภาพมี 25 ชุด
+   ชุดแรก ๆ ถูกทิ้งก่อนสลับกลับมา ต้องให้ฝั่ง Rust อ่านใหม่ · ตอนนี้เก็บได้ถึงราว 96 MB ของข้อความภาพ (ภาพซับบรรทัดหนึ่งราว 5 ถึง 30 KB)
+   ผลที่ได้แล้วอ่านได้ทันทีด้วย peekSub ตัวดูซับรูปตั้งค่าเริ่มจากผลนี้ ไม่ขึ้นโครงจางก่อน (ข้อ 346.1 ①) */
+type MemoEnt = { p: Promise<unknown>; v?: unknown; size: number };
+const imgMemo = new Map<string, MemoEnt>();
+const MEMO_MAX_BYTES = 96 * 1024 * 1024, MEMO_MAX_SETS = 400;
+let memoBytes = 0;
+/** ขนาดคร่าว ๆ ของผล นับความยาวข้อความภาพ (data URL) · รายการเวลาไม่มีภาพ นับตามจำนวนรายการ */
+function memoSize(v: unknown): number {
+  const items = Array.isArray(v) ? v : (v as { items?: unknown[] } | null)?.items;
+  if (!Array.isArray(items)) return 64;
+  return items.reduce<number>((a, it) => a + 96 + ((it as { png?: string }).png?.length ?? 0), 64);
+}
+function memoDrop(key: string) { const e = imgMemo.get(key); if (!e) return; memoBytes -= e.size; imgMemo.delete(key); }
+function memoTrim() {
+  while ((memoBytes > MEMO_MAX_BYTES || imgMemo.size > MEMO_MAX_SETS) && imgMemo.size > 1) { const old = imgMemo.keys().next().value; if (old === undefined) break; memoDrop(old); }
+}
 function memo<T>(key: string, run: () => Promise<T>): Promise<T> {
   const hit = imgMemo.get(key);
-  if (hit) { imgMemo.delete(key); imgMemo.set(key, hit); return hit as Promise<T>; }
+  if (hit) { imgMemo.delete(key); imgMemo.set(key, hit); return hit.p as Promise<T>; }
   const p = run();
-  imgMemo.set(key, p);
-  p.catch(() => { if (imgMemo.get(key) === p) imgMemo.delete(key); });
-  while (imgMemo.size > 16) { const old = imgMemo.keys().next().value; if (old === undefined) break; imgMemo.delete(old); }
+  const ent: MemoEnt = { p, size: 0 };
+  imgMemo.set(key, ent);
+  p.then((v) => { if (imgMemo.get(key) !== ent) return; ent.v = v; ent.size = memoSize(v); memoBytes += ent.size; memoTrim(); },
+    () => { if (imgMemo.get(key) === ent) imgMemo.delete(key); });
   return p;
 }
+/** ผลที่ได้แล้วของคำขอนี้ ยังไม่ได้หรือไม่เคยขอคืน undefined · ไม่นับเป็นการใช้ล่าสุด */
+function peekSub<T>(key: string): T | undefined { return imgMemo.get(key)?.v as T | undefined; }
 /** ล้างภาพที่จำไว้ของไฟล์และแทร็กนี้ (ภาพถูกวาดใหม่) */
-export function forgetSubImages(path: string, ff: number) { for (const k of [...imgMemo.keys()]) if (k.startsWith(`${path}|${ff}|`)) imgMemo.delete(k); }
+export function forgetSubImages(path: string, ff: number) { for (const k of [...imgMemo.keys()]) if (k.startsWith(`${path}|${ff}|`)) memoDrop(k); }
+// ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ · จำนวนชุดกับขนาดที่จำอยู่
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __subMemo: () => ({ sets: imgMemo.size, bytes: memoBytes }) });
 
 export const subApi = {
   text: (path: string, inMovie: boolean, tid: number, ff: number) => call<SubText>("sub_text", { path, inMovie, tid, ff }),
@@ -32,6 +53,9 @@ export const subApi = {
   wave: (movie: string, stream: number, t0: number, t1: number, cols: number) => call<number[]>("sub_wave", { movie, stream, t0, t1, cols }),
   images: (path: string, ff: number, page: number, per: number) => memo(`${path}|${ff}|img|${page}|${per}`, () => call<{ total: number; items: SubImg[] }>("sub_images", { path, ff, page, per })),
   imageTimes: (path: string, ff: number) => memo(`${path}|${ff}|times`, () => call<SubImg[]>("sub_image_times", { path, ff })),
+  /** ผลของ images กับ imageTimes ที่ได้แล้ว อ่านทันทีไม่รอ (BUGS ข้อ 346.1) · ยังไม่มีคืน undefined */
+  peekImages: (path: string, ff: number, page: number, per: number) => peekSub<{ total: number; items: SubImg[] }>(`${path}|${ff}|img|${page}|${per}`),
+  peekImageTimes: (path: string, ff: number) => peekSub<SubImg[]>(`${path}|${ff}|times`),
   /** ยกเลิกการเปิดซับรูปที่ค้างอยู่ คำสั่งที่รอตอบว่า IMG_CANCELLED (BUGS ข้อ 162.8) */
   cancelImages: () => call<void>("sub_images_cancel"),
 };

@@ -5,7 +5,7 @@
    ③ เพิ่มโฟลเดอร์ ④ ตั้งค่าโฟลเดอร์หนัง · โฟลเดอร์ที่ซ่อนจำในเครื่อง (localStorage shelf-hidden-folders) ไม่แตะไฟล์หนัง
    ใช้ตัวเมนูกลาง CtxMenu แบบปุ่มเรียง (SortMenu.tsx) */
 import { useRef, useState, useSyncExternalStore } from "react";
-import CtxMenu from "../../components/CtxMenu";
+import CtxMenu, { copyText } from "../../components/CtxMenu";
 import Dialog from "../../components/Dialog";
 import { useToast } from "../../components/Toasts";
 import { driveApi, pickFolder, type Movie } from "../../lib/api";
@@ -94,12 +94,14 @@ export default function FolderMenu({ onSettings }: { onSettings: () => void }) {
         <FolderIcon /><span className="shelffolder-t">{text}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
-      {at && <CtxMenu menu="shelfFolder" title="โฟลเดอร์หนัง" x={at.x} y={at.y} minWidth={at.w} onClose={close} attrs={{ "data-shelffoldermenu": "1" }} groups={[
+      {at && <CtxMenu menu="shelfFolder" title="โฟลเดอร์หนัง" x={at.x} y={at.y} width={at.w} onClose={close} attrs={{ "data-shelffoldermenu": "1" }} groups={[
         ...(many ? [[{ id: "all", label: "แสดงทุกโฟลเดอร์", hint: `${movies.length} เรื่อง`, icon: shown.length === folders.length ? <Check /> : undefined, run: () => setHidden([]) }]] : []),
         folders.map((f, i) => ({ id: `f:${i}`, label: f, hint: `${count(f)} เรื่อง`, icon: isHid(f) ? undefined : <Check />, sub: [
           ...(many ? [{ id: `f:${i}:only`, label: "แสดงเฉพาะโฟลเดอร์นี้", run: () => only(f) }] : []),
           ...(many || isHid(f) ? [{ id: `f:${i}:toggle`, label: isHid(f) ? "แสดงโฟลเดอร์นี้บนชั้นวาง" : "ซ่อนโฟลเดอร์นี้จากชั้นวาง", run: () => toggle(f) }] : []),
           { id: `f:${i}:open`, label: "เปิดใน Explorer", run: () => reveal(f) },
+          // คัดลอกที่อยู่โฟลเดอร์ แบบเมนูของหน้าตรวจไฟล์กับกราฟเสียง (BUGS ข้อ 356 พี่กันสั่ง "ขอเพิ่มคัดลอก path ด้วย")
+          { id: `f:${i}:copy`, label: "คัดลอกที่อยู่", run: () => { copyText(f).then(() => toast({ kind: "ok", title: "คัดลอกที่อยู่โฟลเดอร์แล้ว", detail: f }), (e) => toast({ kind: "bad", title: "คัดลอกไม่ได้", detail: String(e) })); } },
           { id: `f:${i}:remove`, label: "เอาโฟลเดอร์นี้ออก", run: () => setAsk(f) },
         ] })),
         [{ id: "add", label: "เพิ่มโฟลเดอร์", icon: <IcPlus size={16} />, run: () => { void add(); } },
