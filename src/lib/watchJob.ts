@@ -75,6 +75,9 @@ export function watchOpen(movie: string, id: string | null = null, startMs = 0, 
   remember(movie);
   autoPlay = play;
   if (st.movie === movie && st.load !== "err") {
+    // เรื่องเดิมที่ยังเปิดค้าง ไม่ได้สั่งเวลา และไม่ได้สั่งดูตั้งแต่ต้น ดูต่อจากที่ภาพอยู่ตอนนี้
+    // เดิมใช้ startMs ที่เป็น 0 กด ต่อจากที่ค้าง บนชั้นวางแล้วหนังย้อนไป 0:00 (BUGS ข้อ 334.1 รายงาน Gemini ข้อ 10)
+    if (!startMs && !fromStart) startMs = st.posMs;
     setWatch({ id: id ?? st.id, startMs, posMs: startMs, seekReq: st.seekReq + 1 });
     // เรื่องเดิมเปิดอยู่แล้ว เล่นต่อเลย
     // ออกจากหน้าดูหนังแล้ว mpv ปิดไฟล์ กลับมาเปิดใหม่ จึงคงคำสั่งเล่นเลยไว้ให้รอบเปิดใหม่ใช้ (BUGS ข้อ 271.1)

@@ -61,6 +61,18 @@ fn exact_pass_real_file_frames_match_time() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// ffmpeg ที่ถอดภาพตัวอย่างต้องผูกให้ตายตามโปรแกรม (BUGS ข้อ 334.1 รายงาน Gemini ข้อ 1)
+/// เปิดโปรแกรมจริงแล้วปิดกลางทางในเทสทำไม่ได้ ตรวจที่ซอร์สว่า run_ff ผูกทันทีหลังเปิด ลบบรรทัดนั้นแล้วเทสนี้แดง
+#[test]
+fn run_ff_binds_ffmpeg_to_app() {
+    let src = include_str!("trick.rs");
+    let at = src.find("fn run_ff(").expect("มีฟังก์ชัน run_ff");
+    let body = &src[at..at + src[at..].find("\n}").expect("ท้ายฟังก์ชัน")];
+    let spawn = body.find("cmd.spawn()").expect("เปิด ffmpeg");
+    let bind = body.find("kill_with_app(&child)").expect("ต้องผูก ffmpeg เข้า Job Object");
+    assert!(bind > spawn, "ผูกหลังเปิด ffmpeg");
+}
+
 #[test]
 fn key_changes_with_path() {
     assert_ne!(key_of(Path::new("D:\\a.mkv")), key_of(Path::new("D:\\b.mkv")));

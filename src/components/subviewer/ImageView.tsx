@@ -11,6 +11,7 @@ import InfoTip from "../InfoTip";
 import type { Tip } from "../../lib/codecAdv";
 import { PER, short } from "./svShared";
 import { isKey } from "../../lib/keymap";
+import { usePageActiveRef } from "../../lib/pageActive";
 
 // หมายเหตุของตัวดูซับรูป เดิมเป็นบรรทัดใต้แถวปุ่ม ย้ายเข้า ⓘ ให้แถวปุ่มเป็นแถวล่างสุด (BUGS ข้อ 141 พี่กันทัก 16 พ.ย. 2569 "จะเว้นที่ไว้ด้านล่าทำไม")
 const SIMG_TIP: Tip = {
@@ -209,11 +210,16 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
     if (f >= 0 && f < total) { setFirst(f); setPick(null); }
   };
   // ลูกศรซ้ายขวาบนแป้นใช้ได้ทั้งตอนดูทีละหน้าและตอนดูภาพเต็ม (BUGS ข้อ 141 พี่กันขอ 16 พ.ย. 2569 "ให้สามารุใช้ปุ่มลูกศรกดได้")
+  // หน้าซับที่ซ่อนอยู่ (ไปหน้าอื่นแล้ว) ไม่รับแป้น เดิมรับแล้วสั่ง preventDefault ลูกศรในหน้าอื่นเช่นเลื่อนเวลาหน้าดูหนังใช้ไม่ได้ (BUGS ข้อ 334.1 รายงาน Gemini ข้อ 12)
+  // ตัวดูฝังในหน้า (ไม่มีปุ่มปิด) มีหน้าต่างใดเปิดทับอยู่ไม่รับ · ตัวดูในหน้าต่าง รับเมื่อไม่มีหน้าต่างอื่นซ้อนบนอีกชั้น
+  const pageOn = usePageActiveRef();
+  const inDlg = !!p.onClose;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!pageOn.current) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-      if (document.querySelector(".infotip") || document.querySelectorAll(".dlg").length > 1) return;
+      if (document.querySelector(".infotip") || document.querySelectorAll(".dlg").length > (inDlg ? 1 : 0)) return;
       // คีย์มาจากทะเบียนกลาง keymap.ts (BUGS ข้อ 162.3)
       if (isKey(e, "subimg.prev")) { e.preventDefault(); step(-1); }
       else if (isKey(e, "subimg.next")) { e.preventDefault(); step(1); }
@@ -221,7 +227,7 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [big, total, start, per]);
+  }, [big, total, start, per, inDlg]);
   // ล้อเมาส์บนตารางหรือภาพเต็ม หมุนลงไปถัดไป หมุนขึ้นย้อนกลับ ครั้งละหนึ่งก้าว เว้นช่วง 250 ms กันหมุนทีเดียวข้ามหลายหน้า (พี่กันขอ 16 พ.ย. 2569 "สฎคลเมาส์ต้องเลื่อนลงได้")
   const onWheel = useWheelStep(step);
   const pages = Math.max(1, Math.ceil(total / per));

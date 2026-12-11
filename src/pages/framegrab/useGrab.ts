@@ -48,8 +48,9 @@ export async function checkSpace(): Promise<boolean> {
   } catch { return true; }
 }
 
-/** แตกภาพเล็กของช่วง r · ภาพขึ้นทีละภาพตามที่แตกเสร็จ · ช่วงใหม่แทนที่ช่วงเดิม · ที่ว่างไม่พอไม่แตก หน้าต่างเลือกเวลาค้างไว้บอกเหตุผล */
-export async function extract(r: Range) {
+/** แตกภาพเล็กของช่วง r · ภาพขึ้นทีละภาพตามที่แตกเสร็จ · ช่วงใหม่แทนที่ช่วงเดิม · ที่ว่างไม่พอไม่แตก หน้าต่างเลือกเวลาค้างไว้บอกเหตุผล
+    keepView ไม่ปิดภาพขยายที่เปิดไว้ (เปิดเฟรมที่กดหัวใจจากชั้นวางหรือคลังภาพ ตั้งภาพขยายระหว่างรอเช็กที่ว่าง) */
+export async function extract(r: Range, keepView = false) {
   const g = getGrab(), t = g.table;
   if (!g.movie || !t) return;
   if (!(await checkSpace())) return;
@@ -57,7 +58,8 @@ export async function extract(r: Range) {
   if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {});
   const job = thumbJob = nextGrabJob();
   dropThumbs();
-  setGrab({ range: r, thumbBusy: true, thumbErr: "", sel: [], view: null, ask: null, tab: "grid" });
+  // เดิมตั้ง view เป็น null ทุกครั้ง ภาพขยายที่ตั้งไว้ระหว่างรอ checkSpace ถูกปิดทันที เปิดแวบเดียว (BUGS ข้อ 334.1 รายงาน Gemini ข้อ 11)
+  setGrab({ range: r, thumbBusy: true, thumbErr: "", sel: [], view: keepView ? getGrab().view : null, ask: null, tab: "grid" });
   const a = aspectOf(t), w = THUMB_W, h = Math.max(2, Math.round(w / a / 2) * 2);
   let i = 0;
   try {
@@ -103,7 +105,7 @@ async function handle(req: GrabReq) {
   const fr = watchRate(t)!, count = t.times.length;
   if (req.view != null) {
     const n = Math.max(0, Math.min(count - 1, req.view));
-    void extract(rangeAround(fr, count, fr.timeAt(n))).then(() => {});
+    void extract(rangeAround(fr, count, fr.timeAt(n)), true);
     setGrab({ view: n, tab: "grid" });
     return;
   }

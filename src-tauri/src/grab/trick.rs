@@ -87,6 +87,8 @@ fn is_dropped(movie: &str) -> bool { DROPPED.lock().ok().is_some_and(|d| d.as_re
 /// รัน ffmpeg จนจบ ระหว่างนั้นส่งความคืบหน้าทุกวินาที · Some(สำเร็จไหม) · None = ปิดหนังระหว่างถอด หยุด ffmpeg แล้ว
 fn run_ff(mut cmd: Command, movie: &str, send: &dyn Fn()) -> Option<bool> {
     let Ok(mut child) = cmd.spawn() else { return Some(false) };
+    // ผูก ffmpeg ให้ตายตามโปรแกรมแบบทุกจุดที่เปิดเครื่องมือ เดิมไม่ผูก ปิดโปรแกรมกลางการถอด ffmpeg ค้างทำงานต่อ ถือไฟล์หนังไว้ (BUGS ข้อ 334.1 รายงาน Gemini ข้อ 1)
+    crate::app::winutil::kill_with_app(&child);
     loop {
         match child.try_wait() {
             Ok(Some(st)) => return Some(st.success()),
