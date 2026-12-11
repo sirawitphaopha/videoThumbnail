@@ -1,6 +1,6 @@
 [package]
 name = "medikammer"
-version = "0.12.3"
+version = "0.13.0"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"
 edition = "2024"
 rust-version = "1.90"
