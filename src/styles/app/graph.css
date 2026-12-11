@@ -229,8 +229,12 @@
 .liccr { white-space: pre-wrap; color: var(--txt3); font-size: 12px; overflow-wrap: anywhere; }
 .licthtext { white-space: pre-wrap; color: var(--txt); font-size: 13px; line-height: 1.75; text-align: left; }
 /* ตัวดูบันทึกการใช้งาน หัวข้อบันทึกการใช้งานในหน้าตั้งค่า (BUGS ข้อ 241.7) · ตารางเลื่อนในกรอบ หัวตารางตรึง แถวผิดพลาดพื้นแดงจาง */
-.logview { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+/* ไม่มีระยะบน ชิดแถว ที่เก็บ ข้างบน ระยะระหว่างแถวกับแถบเครื่องมือเท่าระยะในกล่อง 8 จุด (BUGS ข้อ 336 พี่กันสั่ง "ลดระยะห่างที" เดิม 23 จุด) */
+.logview { display: flex; flex-direction: column; gap: 8px; margin-top: 0; }
 .logbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* ทุกช่องในแถบสูง 38 เท่าดรอปดาวน์กับช่องค้น (BUGS ข้อ 338 พี่กันสั่ง "ทำให้การฺดสูงเท่ากัน" · เดิมปุ่มชนิดกับปุ่มสูง 32) · ปุ่มชนิดสูง 36 บวกขอบ 2 */
+.logbar .seg.sm button { height: 36px; }
+.logbar > .btn-sm { height: 38px; }
 .logerrn { color: var(--bad-ink); }
 .logtbl { max-height: 460px; overflow: auto; }
 .logtbl table { font-size: 12.5px; }

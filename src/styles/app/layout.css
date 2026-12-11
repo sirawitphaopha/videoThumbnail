@@ -102,6 +102,10 @@
 /* ที่อยู่โฟลเดอร์ที่กดเปิดได้ในหน้าตั้งค่า (BUGS ข้อ 96) · ตัวเล็กแบบเดิม ชี้แล้วขีดเส้นใต้สีโทน เคอร์เซอร์รูปมือ */
 .pathlink { display: block; padding: 0; margin-top: 2px; border: 0; background: none; font: inherit; font-family: var(--mono); font-size: 12.5px; color: var(--txt2); text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: color .15s; }
 .pathlink:hover { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+/* ที่อยู่โฟลเดอร์แบบการ์ดในแถวเดียวกับชื่อแถว กดแล้วเปิดโฟลเดอร์ (BUGS ข้อ 337 แถว ที่เก็บ ของบันทึกการใช้งาน) */
+.pathcard { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 12px; border: 1px solid #f3d9e2; border-radius: 9px; background: var(--win2); font: inherit; font-family: var(--mono); font-size: 12.5px; color: var(--txt2); text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.pathcard svg { flex: none; }
+.pathcard:hover { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft, #fdf0f4); }
 .statusbar .sbleft { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
 .drivechip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px 0 5px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--warn-soft) 70%, transparent); color: color-mix(in srgb, var(--warn-ink) 75%, var(--win)); font: inherit; font-size: 12px; cursor: pointer; transition: background-color .15s, color .15s; }
 .drivechip svg { width: 13px; height: 13px; }
