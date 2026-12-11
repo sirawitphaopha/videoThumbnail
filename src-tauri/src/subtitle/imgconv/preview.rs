@@ -71,7 +71,9 @@ fn sup_sets(data: &[u8]) -> Vec<(usize, usize, bool, bool, f64)> {
     while i + 13 <= data.len() && &data[i..i + 2] == b"PG" {
         let kind = data[i + 10];
         let size = ((data[i + 11] as usize) << 8) | data[i + 12] as usize;
-        let p = data.get(i + 13..i + 13 + size).unwrap_or(&[]);
+        // ชุดที่ถูกตัดกลางทาง หยุดอ่าน · เดิมนับต่อ ตำแหน่งท้ายชุดเลยท้ายไฟล์ sup_cut ตัดไฟล์เกินขนาดแล้วล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 18)
+        if i + 13 + size > data.len() { break; }
+        let p = &data[i + 13..i + 13 + size];
         if kind == 0x16 {
             let pts = u32::from_be_bytes([data[i + 2], data[i + 3], data[i + 4], data[i + 5]]) as f64 / 90000.0;
             // สถานะ 0x80 เริ่มยุคใหม่ 0x40 จุดเริ่มอ่าน ทั้งสองแบบมีวัตถุครบในตัว ไม่พึ่งชุดก่อนหน้า

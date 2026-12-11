@@ -162,7 +162,12 @@ fn temp_of(work: &Path, dec: &str, path: &Path) -> PathBuf {
     work.join(format!("play-{:016x}.wav", h.finish()))
 }
 
+/// ถอดทั้งไฟล์ทีละงาน คำขอที่สองของไฟล์เดียวกันรอให้ครั้งแรกเสร็จแล้วใช้ไฟล์ที่ได้
+/// เดิมสองคำขอพร้อมกันลบและเขียนไฟล์ .partial.wav ชื่อเดียวกัน ชนกันบน Windows (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 19)
+static WHOLE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn whole(tools: &Path, user: &Path, work: &Path, dec: &str, path: &Path) -> Result<PathBuf, String> {
+    let _one = crate::app::lock::LockExt::lock_or_recover(&WHOLE);
     let out = temp_of(work, dec, path);
     if out.exists() { return Ok(out); }
     std::fs::create_dir_all(work).map_err(|e| format!("DECODER: {e}"))?;

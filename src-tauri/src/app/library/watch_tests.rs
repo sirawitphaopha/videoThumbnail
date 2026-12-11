@@ -132,3 +132,24 @@ fn skipped_folders_follow_scanner() {
     assert!(!skipped(Path::new(r"E:\เก็บไว้2\a.mkv"), r"E:\เก็บไว้"));
     assert!(!skipped(Path::new(r"D:\หนัง\a.mkv"), r"D:\ไฟล์เดิม"));
 }
+
+/// ไล่หาไฟล์หนังในโฟลเดอร์ใหม่ ไม่ตามทางลัดโฟลเดอร์ที่วนกลับหาตัวเอง และข้ามโฟลเดอร์ไฟล์เดิม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 17)
+#[test]
+fn videos_in_skips_junction_loop_and_originals() {
+    let d = std::env::temp_dir().join(format!("ชั้นหนัง-watch-loop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("ภาค 2")).unwrap();
+    std::fs::create_dir_all(d.join("ไฟล์เดิม")).unwrap();
+    for f in ["a.mkv", "ภาค 2\\b.mp4", "ไฟล์เดิม\\c.mkv", "ปก.jpg"] { std::fs::write(d.join(f), b"1").unwrap(); }
+    // ทางลัดโฟลเดอร์ (junction) ชี้กลับไปโฟลเดอร์แม่ สร้างด้วย mklink /J ไม่ต้องใช้สิทธิ์ผู้ดูแล
+    let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(d.join("ภาค 2").join("วน")).arg(&d).output().unwrap();
+    assert!(st.status.success(), "สร้าง junction ไม่ได้ {}", String::from_utf8_lossy(&st.stderr));
+    let mut out = vec![];
+    videos_in(&d, 2000, &d.join("ไฟล์เดิม").to_string_lossy(), &mut out);
+    let mut names: Vec<String> = out.iter().map(|p| p.strip_prefix(&d).unwrap().to_string_lossy().to_string()).collect();
+    names.sort();
+    assert_eq!(names, vec!["a.mkv".to_string(), "ภาค 2\\b.mp4".to_string()], "ไม่เข้า junction ไม่เข้าโฟลเดอร์ไฟล์เดิม ไม่นับรูป");
+    // ลบ junction ก่อน ไม่งั้น remove_dir_all อาจตามเข้าไป
+    let _ = std::fs::remove_dir(d.join("ภาค 2").join("วน"));
+    let _ = std::fs::remove_dir_all(&d);
+}

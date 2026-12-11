@@ -18,6 +18,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
+use crate::app::lock::LockExt;
 use crate::app::tools::{tool_command, tools_dir, BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
 
 /// โฟลเดอร์ในแคช · ภาพชุดเดิม (trick ตั้งชื่อตามลำดับ) ภาพผิดเวลา ไม่ใช้ต่อ
@@ -32,9 +33,36 @@ const IDLE_PRIORITY_CLASS: u32 = 0x0000_0040;
 #[serde(rename_all = "camelCase")]
 pub struct TrickInfo { movie: String, dir: String, times: Vec<u64>, done: bool, exact: Vec<u64>, exact_done: bool }
 
-static RUNNING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
-/// หนังที่ปิดระหว่างยังถอดอยู่ งานถอดเห็นแล้วหยุด ffmpeg แล้วลบโฟลเดอร์เอง (BUGS ข้อ 175.72)
-static DROPPED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+/// หนังที่กำลังถอด กับหนังที่ปิดระหว่างยังถอดอยู่ (งานถอดเห็นแล้วหยุด ffmpeg แล้วลบโฟลเดอร์เอง BUGS ข้อ 175.72)
+/// อยู่ใต้ล็อกเดียวกัน เดิมแยกสองล็อก ปิดหนังตรงช่องว่างตอนงานจบ ชื่อค้างในรายการปิด เปิดเรื่องเดิมรอบหน้าภาพตัวอย่างถูกลบทันที (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 2)
+#[derive(Default)]
+pub(crate) struct Jobs { pub running: HashSet<String>, pub dropped: HashSet<String> }
+
+impl Jobs {
+    /// เริ่มงานของหนังเรื่องนี้ · กำลังถอดอยู่แล้วคืน false · ล้างชื่อที่อาจค้างในรายการปิดจากรอบก่อน
+    pub(crate) fn start(&mut self, movie: &str) -> bool {
+        if !self.running.insert(movie.to_string()) { return false; }
+        self.dropped.remove(movie);
+        true
+    }
+    /// งานจบ · คืนว่าหนังถูกปิดระหว่างถอดไหม (ต้องลบโฟลเดอร์)
+    pub(crate) fn finish(&mut self, movie: &str) -> bool {
+        self.running.remove(movie);
+        self.dropped.remove(movie)
+    }
+    /// ปิดหนัง · กำลังถอดอยู่ บอกงานให้หยุดแล้วคืน true · ไม่ได้ถอดอยู่คืน false ให้ผู้เรียกลบโฟลเดอร์เอง
+    pub(crate) fn drop_movie(&mut self, movie: &str) -> bool {
+        if !self.running.contains(movie) { return false; }
+        self.dropped.insert(movie.to_string());
+        true
+    }
+}
+
+static JOBS: Mutex<Option<Jobs>> = Mutex::new(None);
+
+fn with_jobs<R>(f: impl FnOnce(&mut Jobs) -> R) -> R {
+    f(JOBS.lock_or_recover().get_or_insert_with(Jobs::default))
+}
 
 /// รหัสโฟลเดอร์ของหนังหนึ่งเรื่อง จากที่อยู่ ขนาด และเวลาแก้ไฟล์
 pub(crate) fn key_of(movie: &Path) -> String {
@@ -82,7 +110,7 @@ fn info_of(movie: &str, dir: &Path) -> TrickInfo {
     TrickInfo { movie: movie.to_string(), dir: dir.to_string_lossy().to_string(), times: times_of(dir), done: dir.join("done").is_file(), exact: times_of(&x), exact_done: dir.join("xdone").is_file() }
 }
 
-fn is_dropped(movie: &str) -> bool { DROPPED.lock().ok().is_some_and(|d| d.as_ref().is_some_and(|s| s.contains(movie))) }
+fn is_dropped(movie: &str) -> bool { with_jobs(|j| j.dropped.contains(movie)) }
 
 /// รัน ffmpeg จนจบ ระหว่างนั้นส่งความคืบหน้าทุกวินาที · Some(สำเร็จไหม) · None = ปิดหนังระหว่างถอด หยุด ffmpeg แล้ว
 fn run_ff(mut cmd: Command, movie: &str, send: &dyn Fn()) -> Option<bool> {
@@ -115,10 +143,7 @@ pub async fn trick_start(app: AppHandle, movie: String) -> Result<TrickInfo, Str
         let dir = root.join(SUB).join(key_of(&p));
         if dir.join("xdone").is_file() { return Ok(info_of(&movie, &dir)); }
         std::fs::create_dir_all(dir.join(EXACT)).map_err(|e| e.to_string())?;
-        let mut run = RUNNING.lock().map_err(|e| e.to_string())?;
-        let set = run.get_or_insert_with(HashSet::new);
-        if !set.insert(movie.clone()) { return Ok(info_of(&movie, &dir)); }
-        drop(run);
+        if !with_jobs(|j| j.start(&movie)) { return Ok(info_of(&movie, &dir)); }
         let key_done = dir.join("done").is_file();
         if !key_done { clear_files(&dir); }
         clear_files(&dir.join(EXACT));
@@ -137,9 +162,8 @@ pub async fn trick_start(app: AppHandle, movie: String) -> Result<TrickInfo, Str
                 res = run_ff(x_cmd, &m2, &send);
                 if res == Some(true) { let _ = std::fs::write(d2.join("xdone"), b"1"); }
             }
-            let dropped = DROPPED.lock().ok().and_then(|mut d| d.as_mut().map(|s| s.remove(&m2))).unwrap_or(false);
+            let dropped = with_jobs(|j| j.finish(&m2));
             if dropped { let _ = std::fs::remove_dir_all(&d2); }
-            if let Ok(mut r) = RUNNING.lock() { if let Some(s) = r.as_mut() { s.remove(&m2); } }
             if !dropped { send(); }
         });
         Ok(info_of(&movie, &dir))
@@ -152,11 +176,7 @@ pub async fn trick_start(app: AppHandle, movie: String) -> Result<TrickInfo, Str
 pub async fn trick_drop(app: AppHandle, movie: String) -> Result<(), String> {
     let root = super::full::cache_root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let running = RUNNING.lock().ok().is_some_and(|r| r.as_ref().is_some_and(|s| s.contains(&movie)));
-        if running {
-            if let Ok(mut d) = DROPPED.lock() { d.get_or_insert_with(HashSet::new).insert(movie); }
-            return Ok(());
-        }
+        if with_jobs(|j| j.drop_movie(&movie)) { return Ok(()); }
         let dir = root.join(SUB).join(key_of(Path::new(&movie)));
         if dir.exists() { std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())?; }
         // ภาพชุดเดิมที่ตั้งชื่อตามลำดับ (เวลาผิด) ลบทิ้งด้วย

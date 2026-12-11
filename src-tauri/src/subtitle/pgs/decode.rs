@@ -100,6 +100,8 @@ pub fn first_shown(b: &[u8]) -> Option<i64> {
     let mut i = 0;
     while i + 13 <= b.len() && &b[i..i + 2] == b"PG" {
         let n = u16::from_be_bytes([b[i + 11], b[i + 12]]) as usize;
+        // ไฟล์ที่ถูกตัดกลางชุด ความยาวที่หัวบอกเกินท้ายไฟล์ หยุดอ่าน เดิมอ่านเลยท้ายไฟล์แล้วล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 18)
+        if i + 13 + n > b.len() { break; }
         if b[i + 10] == 0x16 && n >= 11 && b[i + 13 + 10] > 0 { return Some(u32::from_be_bytes([b[i + 2], b[i + 3], b[i + 4], b[i + 5]]) as i64 / 90); }
         i += 13 + n;
     }

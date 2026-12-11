@@ -270,3 +270,20 @@ fn pgs_inside_mkv() {
     assert!(o.images >= 1 && dir.join("จากหนัง.sup").exists(), "{o:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// ไฟล์ .sup ที่ถูกตัดหรือหัวชุดบอกความยาวเกินท้ายไฟล์ ไม่ล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 18)
+#[test]
+fn truncated_sup_does_not_panic() {
+    let head = |kind: u8, size: u16| -> Vec<u8> {
+        let mut v = b"PG".to_vec(); v.extend_from_slice(&90000u32.to_be_bytes()); v.extend_from_slice(&[0; 4]); v.push(kind); v.extend_from_slice(&size.to_be_bytes()); v
+    };
+    // PCS บอกยาว 19 ไบต์ แต่ไฟล์เหลือ 5 ไบต์ · เดิม first_shown อ่านไบต์ที่ 10 ของชุดซึ่งเลยท้ายไฟล์
+    let mut cut = head(0x16, 19); cut.extend_from_slice(&[0x07, 0x80, 0x04, 0x38, 0x10]);
+    assert_eq!(crate::subtitle::pgs::first_shown(&cut), None);
+    // ชุดครบมีภาพ ตามด้วย END ที่หัวบอกยาว 5 ไบต์แต่ไฟล์จบแล้ว · เดิม sup_cut ตัดไฟล์เลยขนาดแล้วล้ม
+    let pcs = [0x07, 0x80, 0x04, 0x38, 0x10, 0, 0, 0x80, 0, 0, 1, 0, 0, 0, 0, 0, 10, 0, 10];
+    let mut all = head(0x16, pcs.len() as u16); all.extend_from_slice(&pcs);
+    all.extend(head(0x80, 5));
+    assert!(super::sup_cut(&all, 1.0, None).is_none(), "ชุดที่จบไม่ครบไม่นับ ไม่ตัดเลยท้ายไฟล์");
+    assert_eq!(crate::subtitle::pgs::first_shown(&all), Some(1000), "ชุดแรกที่ครบยังอ่านเวลาได้");
+}

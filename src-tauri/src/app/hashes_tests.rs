@@ -93,3 +93,19 @@ fn save_never_overwrites() {
     let c2 = save_sha256(&p, "dd", Some(&pick), true).unwrap();
     assert!(c2.path.ends_with("เลือกเอง (2).sha256"), "{}", c2.path);
 }
+
+/// ข้อความที่ไม่ใช่เลขฐานสิบหก ไม่นับเป็นค่า hash และไม่ล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 7)
+/// เดิมอีโมจิสองตัวยาว 8 ไบต์ถูกนับเป็น CRC32 แล้ว a.len() - 3 ติดลบ ล้มในโหมดพัฒนา
+#[test]
+fn non_hex_paste_is_not_a_hash() {
+    let h = run(&tmp("abc-emoji.txt", b"abc"));
+    for bad in ["😀😀", "ก่ข้ค", "zzzzzzzz", "", "   "] {
+        let c = compare(bad, &h);
+        assert_eq!((c.algo, c.same, c.diff), (None, false, None), "{bad:?}");
+    }
+    // ค่าจริงยังเทียบได้ตามเดิม
+    let c = compare("352441c2", &h);
+    assert_eq!((c.algo.as_deref(), c.same), (Some("CRC32"), true));
+    let c = compare("352441c3", &h);
+    assert_eq!((c.algo.as_deref(), c.same, c.diff.as_deref()), (Some("CRC32"), false, Some("ต่างกันที่ 1 ตัวท้าย")));
+}

@@ -95,7 +95,9 @@ pub fn label(a: &str) -> &'static str {
 /// เทียบค่าที่วางมากับค่าที่คิดได้ · เลือกแบบจากความยาว · ไม่สนตัวพิมพ์เล็กใหญ่ ช่องว่าง ชื่อไฟล์ที่ติดมา
 pub fn compare(pasted: &str, h: &Hashes) -> Compare {
     let p: String = pasted.split_whitespace().next().unwrap_or("").trim_start_matches('*').to_lowercase();
-    let algo = match p.len() { 32 => "md5", 40 => "sha1", 64 => "sha256", 8 => "crc32", 128 => "sha512", _ => "" };
+    // นับเฉพาะข้อความที่เป็นเลขฐานสิบหกล้วน เดิมนับความยาวเป็นไบต์ อีโมจิสองตัว (8 ไบต์ 2 ตัวอักษร) ถูกนับเป็น CRC32 แล้วลบเลขติดลบล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 7)
+    let hex = !p.is_empty() && p.bytes().all(|b| b.is_ascii_hexdigit());
+    let algo = if !hex { "" } else { match p.len() { 32 => "md5", 40 => "sha1", 64 => "sha256", 8 => "crc32", 128 => "sha512", _ => "" } };
     let mine = match algo { "md5" => &h.md5, "sha1" => &h.sha1, "sha256" => &h.sha256, "crc32" => &h.crc32, "sha512" => &h.sha512, _ => &None };
     let Some(mine) = mine.as_ref().map(|m| m.to_lowercase()) else {
         return Compare { algo: (!algo.is_empty()).then(|| label(algo).to_string()), same: false, diff: None };
@@ -110,9 +112,10 @@ pub fn compare(pasted: &str, h: &Hashes) -> Compare {
     let count = a.iter().zip(&b).filter(|(x, y)| x != y).count();
     // ช่วงที่ต่างกับจำนวนที่ต่างไม่เท่ากัน บอกทั้งสองอย่าง (AUDIT ข้อ 128 · เดิมต่างที่ตัว 62 กับ 64 บอกว่าต่างกันที่ 3 ตัวท้าย)
     let near = |span: usize, side: &str| if count == span { format!("ต่างกันที่ {span} ตัว{side}") } else { format!("ต่างกัน {count} ตัว อยู่ใน {span} ตัว{side}") };
-    let diff = if count <= 3 && first >= a.len() - 3 {
+    let tail = a.len().saturating_sub(3);
+    let diff = if count <= 3 && first >= tail {
         near(a.len() - first, "ท้าย")
-    } else if count <= 3 && last >= a.len() - 3 {
+    } else if count <= 3 && last >= tail {
         near(a.len() - last, "แรก")
     } else {
         format!("ต่างกัน {count} ตัว เริ่มต่างที่ตัวที่ {}", first + 1)

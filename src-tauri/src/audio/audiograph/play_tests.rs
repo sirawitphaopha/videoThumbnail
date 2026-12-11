@@ -36,3 +36,15 @@ fn whole_file_temp_is_swept() {
     assert!(crate::app::tools::TMP_SWEEP.iter().any(|p| n.starts_with(p)));
     assert_ne!(a, b);
 }
+
+/// ถอดทั้งไฟล์ด้วย lame หรือ Takc ทีละงาน คำขอซ้อนของไฟล์เดียวกันไม่เขียนไฟล์ .partial.wav ชื่อเดียวกันพร้อมกัน (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 19)
+/// สองคำขอพร้อมกันกับตัวถอดจริงทำในเทสไม่ได้ ตรวจที่ซอร์สว่า whole ถือล็อกก่อนเช็กไฟล์ ลบบรรทัดนั้นแล้วเทสนี้แดง
+#[test]
+fn whole_decode_holds_lock_before_touching_files() {
+    let src = include_str!("play.rs");
+    let at = src.find("fn whole(").expect("มีฟังก์ชัน whole");
+    let body = &src[at..at + src[at..].find("\n}").expect("ท้ายฟังก์ชัน")];
+    let lock = body.find("lock_or_recover(&WHOLE)").expect("ต้องถือล็อก WHOLE");
+    let exists = body.find("out.exists()").expect("เช็กไฟล์ที่ถอดแล้ว");
+    assert!(lock < exists, "ถือล็อกก่อนเช็กและเขียนไฟล์");
+}

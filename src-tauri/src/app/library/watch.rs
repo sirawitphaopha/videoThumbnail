@@ -294,19 +294,22 @@ fn skipped(p: &Path, originals: &str) -> bool {
     p.components().any(|c| is_skipped_dir(&c.as_os_str().to_string_lossy()))
 }
 
-/// ไฟล์หนังใต้โฟลเดอร์ ไม่เกิน limit ไฟล์
-fn videos_in(dir: &Path, limit: usize, out: &mut Vec<PathBuf>) {
+/// ไฟล์หนังใต้โฟลเดอร์ ไม่เกิน limit ไฟล์ · ข้ามโฟลเดอร์แบบเดียวกับตัวอ่านโฟลเดอร์ (scan.rs)
+/// ดูชนิดจาก file_type ที่ไม่ตามทางลัดโฟลเดอร์ (junction symlink) และข้ามโฟลเดอร์ไฟล์เดิม
+/// เดิมใช้ is_dir ที่ตามทางลัด ทางลัดที่วนกลับหาตัวเองเรียกซ้ำไม่จบจนตัวเฝ้าตาย (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 17)
+pub(crate) fn videos_in(dir: &Path, limit: usize, originals: &str, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         if out.len() >= limit {
             return;
         }
+        let Ok(ft) = e.file_type() else { continue };
         let p = e.path();
-        if p.is_dir() {
-            if !is_skipped_dir(&e.file_name().to_string_lossy()) {
-                videos_in(&p, limit, out);
+        if ft.is_dir() {
+            if !is_skipped_dir(&e.file_name().to_string_lossy()) && !skipped(&p.join("x"), originals) {
+                videos_in(&p, limit, originals, out);
             }
-        } else if is_video(&p) {
+        } else if ft.is_file() && is_video(&p) {
             out.push(p);
         }
     }
@@ -357,9 +360,10 @@ fn worker(app: AppHandle, rx: Receiver<Ev>) {
                 Verdict::Expand => { expand.push(p.clone()); false }
             }
         });
+        let originals = if expand.is_empty() { String::new() } else { app.state::<SettingsStore>().current.lock_or_recover().originals_folder.clone() };
         for d in expand {
             let mut found = vec![];
-            videos_in(&d, 2000, &mut found);
+            videos_in(&d, 2000, &originals, &mut found);
             for f in found {
                 pending.entry(f).or_insert_with(|| Pending::new(now));
             }

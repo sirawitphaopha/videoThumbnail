@@ -127,10 +127,10 @@ fn ttml_text(body: &str) -> String {
             } else if !tag.ends_with('/') {
                 let it = attr(tag, "fontStyle").is_some_and(|v| v.eq_ignore_ascii_case("italic"));
                 let bo = attr(tag, "fontWeight").is_some_and(|v| v.eq_ignore_ascii_case("bold"));
-                let mut close = String::new();
-                if it { out.push_str("<i>"); close.insert_str(0, "</i>"); }
-                if bo { out.push_str("<b>"); close.insert_str(0, "</b>"); }
-                stack.push(Box::leak(close.into_boxed_str()));
+                if it { out.push_str("<i>"); }
+                if bo { out.push_str("<b>"); }
+                // แท็กปิดมีได้สี่แบบ ใช้ข้อความคงที่ เดิมสร้างข้อความใหม่แล้ว Box::leak หน่วยความจำรั่วทุก <span> (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 9)
+                stack.push(match (it, bo) { (true, true) => "</b></i>", (true, false) => "</i>", (false, true) => "</b>", (false, false) => "" });
             }
         }
         rest = &rest[i + j + 1..];
@@ -155,6 +155,8 @@ pub fn ttml_to_srt(text: &str) -> Result<String, String> {
         let Some(open_end) = after.find('>') else { break };
         let tag = &after[2..open_end];
         let Some(close) = after.find("</p>") else { break };
+        // แท็ก <p ที่ไม่มี > ก่อน </p> (ไฟล์ผิดรูป) ข้ามไป เดิมตัดข้อความกลับด้านแล้วโปรแกรมล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 9)
+        if open_end > close { rest = &after[close + 4..]; continue; }
         let body = &after[open_end + 1..close];
         let b = attr(tag, "begin").and_then(|v| ttml_time(v, fps, tick));
         let e = attr(tag, "end").and_then(|v| ttml_time(v, fps, tick)).or_else(|| Some(b? + attr(tag, "dur").and_then(|v| ttml_time(v, fps, tick))?));

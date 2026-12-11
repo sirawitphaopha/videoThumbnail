@@ -289,13 +289,14 @@ pub fn get_library(lib: State<'_, Arc<LibraryStore>>) -> LibraryReply {
 #[tauri::command]
 #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result<(), String> {
+    // หาโฟลเดอร์ก่อนตั้งว่ากำลังอ่าน · เดิมตั้งก่อนแล้วหาไม่เจอคืนข้อผิดพลาด สถานะค้าง กำลังอ่าน ชั้นวางอ่านใหม่ไม่ได้จนปิดเปิดโปรแกรม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 8)
+    let tools = crate::app::tools::tools_dir(&app)?;
+    let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     if lib.scanning.swap(true, Ordering::SeqCst) {
         lib.mark_rescan();
         return Ok(());
     }
     let lib = lib.inner().clone();
-    let tools = crate::app::tools::tools_dir(&app)?;
-    let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     let (folders, originals) = {
         let s = app.state::<SettingsStore>();
         let s = s.current.lock_or_recover();

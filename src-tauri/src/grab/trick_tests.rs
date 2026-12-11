@@ -73,6 +73,24 @@ fn run_ff_binds_ffmpeg_to_app() {
     assert!(bind > spawn, "ผูกหลังเปิด ffmpeg");
 }
 
+/// ปิดหนังตรงจังหวะที่งานถอดจบพอดี ชื่อต้องไม่ค้างในรายการปิด เปิดเรื่องเดิมรอบหน้าต้องถอดได้ปกติ (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 2)
+#[test]
+fn jobs_drop_and_restart_do_not_leave_stale_names() {
+    let mut j = Jobs::default();
+    assert!(j.start("a.mkv"));
+    assert!(!j.start("a.mkv"), "กำลังถอดอยู่ ไม่เริ่มซ้ำ");
+    assert!(j.drop_movie("a.mkv"), "ปิดหนังระหว่างถอด บอกงานให้หยุด");
+    assert!(j.finish("a.mkv"), "งานเห็นว่าถูกปิด ลบโฟลเดอร์");
+    assert!(j.running.is_empty() && j.dropped.is_empty());
+    assert!(!j.drop_movie("a.mkv"), "งานจบแล้ว ผู้เรียกลบโฟลเดอร์เอง ไม่ใส่ชื่อค้าง");
+    assert!(j.dropped.is_empty());
+    // ชื่อค้างจากรอบเก่า (ล็อกแยกสองตัวแบบเดิม) เริ่มรอบใหม่แล้วต้องล้าง
+    j.dropped.insert("a.mkv".into());
+    assert!(j.start("a.mkv"));
+    assert!(!j.dropped.contains("a.mkv"), "เริ่มรอบใหม่ล้างชื่อค้าง ไม่หยุด ffmpeg ทันที");
+    assert!(!j.finish("a.mkv"));
+}
+
 #[test]
 fn key_changes_with_path() {
     assert_ne!(key_of(Path::new("D:\\a.mkv")), key_of(Path::new("D:\\b.mkv")));
