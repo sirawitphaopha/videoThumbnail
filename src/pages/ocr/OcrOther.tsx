@@ -16,12 +16,14 @@ let dbsAsked = false;
 export function useOcrDbs(dlg: unknown) {
   const [dbs, setDbs] = useState<OcrDbList | null>(dbsKeep);
   const [tess, setTess] = useState<OcrTessLang[]>(tessKeep);
-  // ครั้งแรกของโปรแกรมอ่านทันที · หลังจากนั้นอ่านใหม่เมื่อหน้าต่างย่อยเปิดหรือปิด (ค่า dlg เปลี่ยนหลังวาดครั้งแรก) ไม่อ่านซ้ำแค่เพราะหน้าถูกสร้างใหม่
-  const firstRun = useRef(true);
+  // ครั้งแรกของโปรแกรมอ่านทันที · หลังจากนั้นอ่านใหม่เมื่อหน้าต่างย่อยปิดลง (เพิ่มหรือลบฐานในหน้าต่างแล้ว) ไม่อ่านซ้ำแค่เพราะหน้าถูกสร้างใหม่
+  // เดิมนับว่ารอบที่สองของ effect คือหน้าต่างย่อยเปลี่ยน แต่รุ่นพัฒนามี StrictMode รัน effect สองรอบตอนสร้างหน้า กลับหน้า OCR จึงถาม ocr_dbs ocr_tess_langs ใหม่
+  // (ตัวนับคำสั่งจริงเจอ BUGS ข้อ 361.3 · ตัวนับเดิมนับไม่ได้ ข้อตรวจนี้เคยผ่านแบบโกหก)
+  const wasOpen = useRef(false);
   useEffect(() => {
-    const again = !firstRun.current;
-    firstRun.current = false;
-    if (dbsAsked && !again) return;
+    const open = !!dlg, closedNow = wasOpen.current && !open;
+    wasOpen.current = open;
+    if (dbsAsked && !closedNow) return;
     dbsAsked = true;
     ocrApi.dbs().then((v) => { dbsKeep = v; setDbs(v); }, () => {});
     ocrApi.tessLangs().then((v) => { tessKeep = v; setTess(v); }, () => {});

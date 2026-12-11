@@ -16,6 +16,7 @@ import { IbBack, IbStop, IcRefresh, IcMix, IcFolder, IbSave, IbTick, IcSideHide,
 import { useElsewhere } from "../../lib/elsewhere";
 import { glideBox } from "../../lib/glide";
 import MkvTree from "./MkvTree";
+import { miCheck, miPeek, miPut, miStamp } from "./miKeep";
 
 const ALGOS: [string, string][] = [["md5", "MD5"], ["sha1", "SHA-1"], ["sha256", "SHA-256"], ["crc32", "CRC32"], ["sha512", "SHA-512"]];
 
@@ -32,7 +33,7 @@ const copyFail = (e: unknown) => {
 export default function FileInfoPage({ m, onBack, onAv, backLabel = "กลับไปชั้นวาง", cover = null }: { m: Movie; onBack: () => void; onAv?: (path: string) => void; backLabel?: string; cover?: string | null }) {
   const pic = m.thumb ? { url: thumbUrl(m.thumb) ?? undefined, free: false } : cover ? { url: cover, free: true } : null;
   const toast = useToast();
-  const [info, setInfo] = useState<{ text: string; sections: MiSection[] } | null>(null);
+  const [info, setInfo] = useState<{ text: string; sections: MiSection[] } | null>(() => miPeek(m.path)?.info ?? null);
   const [err, setErr] = useState<string | null>(null);
   const dir = m.path.replace(/[\\/][^\\/]+$/, "");
   /* แผงสรุปด้านขวา (BUGS ข้อ 29 · พี่กันเลือก 12 พ.ย. 2569 จอเล็กแบบ 2.1 จอขยายแบบ 3.2 ย่อแผงแล้วเหลือรายชื่อหมวด เป็นแบบ 1.1 กับ 1.2)
@@ -88,9 +89,18 @@ export default function FileInfoPage({ m, onBack, onAv, backLabel = "กลั�
     glideBox(sc, el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - headH() - 12, flash);
   };
 
+  // กลับมาไฟล์เดิม ข้อความ MediaInfo ที่จำไว้ขึ้นทันที แล้วเช็กขนาดกับเวลาแก้ไฟล์ตาม ตรงกันไม่อ่านใหม่ (BUGS ข้อ 359.5 miKeep.ts)
+  const [gen, setGen] = useState(0);
   useEffect(() => {
     let live = true;
-    infoApi.mediaInfo(m.path).then((r) => { if (live) setInfo(r); }).catch((e) => { if (live) setErr(String(e)); });
+    void (async () => {
+      const before = miPeek(m.path);
+      const ok = await miCheck(m.path);
+      if (!live) return;
+      if (before && ok !== before) { setGen((g) => g + 1); setInfo(null); }
+      if (ok?.info) { setInfo(ok.info); return; }
+      infoApi.mediaInfo(m.path).then((r) => { miPut(m.path, { info: r }); if (live) setInfo(r); }).catch((e) => { if (live) setErr(String(e)); });
+    })();
     return () => { live = false; };
   }, [m.path]);
 
@@ -138,8 +148,9 @@ export default function FileInfoPage({ m, onBack, onAv, backLabel = "กลั�
         )}
 
         {/* โครงสร้างไฟล์ MKV แบบ mkvinfo ต่อจากข้อมูลไฟล์ (BUGS ข้อ 131 · ตำแหน่งแคลร์ตั้ง) */}
-        {!m.missing && ["mkv", "mka", "mks", "webm"].includes(m.ext.toLowerCase()) && <MkvTree key={m.path} path={m.path} />}
-        <HashCard m={m} />
+        {/* gen เปลี่ยนเมื่อเช็กแล้วไฟล์ถูกแก้หลังจำไว้ การ์ดสร้างใหม่จากชุดว่าง ไม่ค้างค่าของไฟล์ก่อนแก้ (BUGS ข้อ 359.5) */}
+        {!m.missing && ["mkv", "mka", "mks", "webm"].includes(m.ext.toLowerCase()) && <MkvTree key={`${m.path}|${gen}`} path={m.path} />}
+        <HashCard key={gen} m={m} />
         <Kinds />
       </div>
     </div>
@@ -152,13 +163,16 @@ function HashCard({ m }: { m: Movie }) {
   // ค่า SHA-256 จดลงคลังเฉพาะเรื่องที่อยู่บนชั้นวาง (fileinfo.rs) ไฟล์นอกชั้นวางกับไฟล์เสียงไม่บอกว่าจำไว้ (AUDIT ข้อ 31)
   const { movies } = useLibrary();
   const inLib = movies.some((x) => x.path.toLowerCase() === m.path.toLowerCase());
-  const [algos, setAlgos] = useState<string[]>(["md5", "sha256", "crc32"]);
-  const [h, setH] = useState<Hashes | null>(null);
-  const [at, setAt] = useState<number | null>(null);
+  // ค่า hash ที่คำนวณไว้ แบบที่ติ๊ก ค่าที่วางเทียบ เริ่มจากที่จำของไฟล์นี้ (BUGS ข้อ 359.5 miKeep.ts) · ไฟล์ถูกแก้หลังจำ การ์ดนี้ถูกสร้างใหม่จากชุดว่าง
+  const kept = miPeek(m.path);
+  const [algos, setAlgos] = useState<string[]>(() => kept?.hash?.algos ?? ["md5", "sha256", "crc32"]);
+  const [h, setH] = useState<Hashes | null>(() => kept?.hash?.h ?? null);
+  const [at, setAt] = useState<number | null>(() => kept?.hash?.at ?? null);
   /** ค่า SHA-256 ที่จดไว้ในคลังตอนกดคำนวณ · ไม่ตรงกับที่คิดได้ = ไฟล์ถูกเปลี่ยนหรือเสีย ค่าเดิมไม่ถูกทับ (fileinfo.rs hash_file) */
-  const [stored, setStored] = useState<string | null>(null);
+  const [stored, setStored] = useState<string | null>(() => kept?.hash?.stored ?? null);
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
-  const [paste, setPaste] = useState("");
+  const [paste, setPasteS] = useState(() => kept?.paste ?? "");
+  const setPaste = (v: string) => { setPasteS(v); miPut(m.path, { paste: v }); };
   const [cmp, setCmp] = useState<HashCompare | null>(null);
   /** หน้านี้เป็นคนกดคำนวณเอง · ความคืบหน้าของงานที่เริ่มไว้ก่อนเปลี่ยนหน้าไปแสดงในการ์ดเหลืองแทน
       (เดิมรับมาแสดงเป็นงานของหน้านี้ พองานจบหน้านี้ไม่รู้ผล ค้างที่เปอร์เซ็นต์สุดท้าย เจอตอนตรวจภาพ) */
@@ -209,9 +223,16 @@ function HashCard({ m }: { m: Movie }) {
     setH(null); setProg({ done: 0, total: m.size }); setStored(m.sha256 ?? null);
     mine.current = true;
     try {
+      // จำค่าเฉพาะเมื่อขนาดกับเวลาแก้ไฟล์ก่อนและหลังคำนวณตรงกัน ไฟล์ถูกเขียนระหว่างคำนวณไม่จำ (BUGS ข้อ 359.5)
+      const st0 = await miStamp(m.path);
       const r = await infoApi.hash(m.path, algos);
       setProg(null);
-      if (r) { setH(r); setAt(Date.now() / 1000); }
+      if (r) {
+        const now = Date.now() / 1000;
+        setH(r); setAt(now);
+        const st1 = await miStamp(m.path);
+        if (st0 && st0 === st1) miPut(m.path, { hash: { h: r, at: now, algos, stored: m.sha256 ?? null } }, st1);
+      }
     } catch (e) {
       setProg(null);
       toast({ kind: "bad", title: "คำนวณค่า hash ไม่สำเร็จ", detail: String(e) });

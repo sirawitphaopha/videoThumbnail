@@ -42,6 +42,10 @@ try {
   const tr = await q("return { ...window.__subTracks(), shown: document.querySelector('.titlebar [data-sub-list] button').innerText.trim() };");
   check("ใส่ไฟล์หนังแล้วดรอปดาวน์แทร็กในแถบชื่อโปรแกรมมีทุกแทร็ก แทร็กแรกเลือกอยู่ (BUGS 149)", tr.list.length >= 2 && tr.cur === 0 && tr.shown === tr.list[0], JSON.stringify(tr));
   check("แถวบนเดิมกับแถวแทร็กเดิมไม่อยู่ในหน้าแล้ว (BUGS 149)", await q("return !document.querySelector('.ag [data-sub-bar]') && !document.querySelector('.subpage-tracks');"));
+  // BUGS ข้อ 362 พี่กันสั่ง "จอเล็กมันทับกัน เเก้เเค่จอเล็ก จอใหญ่ไม่แก้" · ของในแถบซับไตเติลไม่ทับกัน ดรอปดาวน์แทร็กไม่ล้นกล่องของมัน ไม่ทับปุ่ม Export
+  // วัดจริง 1280 เดิมดรอปดาวน์ 406–585 ทับปุ่ม Export ที่เริ่ม 547 · หลังแก้ 374–553 ปุ่ม Export เริ่ม 559
+  const bar = await q("const b = document.querySelector('[data-sub-bar]'); const ks = [...b.children].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }); let over = 0; for (let i = 1; i < ks.length; i++) over = Math.max(over, ks[i - 1][1] - ks[i][0]); const l = document.querySelector('[data-sub-list]').getBoundingClientRect(), d = document.querySelector('[data-sub-list] button').getBoundingClientRect(); return { win: innerWidth, over, ddOut: Math.round(d.right - l.right) };");
+  check("แถบซับไตเติลของไม่ทับกัน ดรอปดาวน์แทร็กไม่ล้นทับปุ่ม Export (BUGS 362)", bar.over <= 0 && bar.ddOut <= 0, JSON.stringify(bar));
   // เปิดซับแล้วจุดลากไฟล์ใหญ่หายไป ตัวดูซับขึ้นมาใกล้บน (BUGS ข้อ 109 "ย้ายปุ่มอัปซับไปที่อื่น มันโคตรกินที่")
   const lay = await q("const v = document.querySelector('[data-subedit]'); return { drop: !!document.querySelector('[data-drop=subtitle]'), other: !!document.querySelector('[data-sub-openother]'), top: v ? Math.round(v.getBoundingClientRect().top) : null };");
   check("เปิดซับแล้วจุดลากไฟล์ใหญ่หายไป แถวบนมีปุ่มเปิดไฟล์อื่น หน้าแก้ซับเริ่มที่ครึ่งบนของจอ (BUGS 109)", !lay.drop && lay.other && lay.top != null && lay.top < 260, JSON.stringify(lay));

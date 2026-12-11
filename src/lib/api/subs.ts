@@ -47,8 +47,42 @@ export function forgetSubImages(path: string, ff: number) { for (const k of [...
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ · จำนวนชุดกับขนาดที่จำอยู่
 if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __subMemo: () => ({ sets: imgMemo.size, bytes: memoBytes }) });
 
+/* ซับตัวหนังสือที่อ่านแล้ว จำตามไฟล์ แทร็ก ขนาด เวลาแก้ไฟล์ (BUGS ข้อ 359.3 รายงานข้อ 346.3 ข้อ 3)
+   เดิมเปิดตัวดูซับซ้ำหรือสลับแทร็กไปกลับ ฝั่ง Rust ดึงแทร็กออกจากหนังแล้วอ่านใหม่ทุกครั้ง หนังใหญ่หลายวินาทีถึงนาที
+   ตอนนี้เช็กขนาดกับเวลาแก้ไฟล์ก่อน (subdoc_stamp ไม่อ่านไฟล์) ตรงกับที่จำไว้ใช้ผลเดิม ไฟล์ถูกแก้หรือบันทึกทับอ่านใหม่
+   เช็กไม่ได้ (ไฟล์หาย หรือคำสั่งล้ม) ไม่ใช้ที่จำ · จำ 24 ชุดหรือราว 64 MB ทิ้งชุดที่ใช้นานสุดก่อน */
+type TextEnt = { stamp: string; p: Promise<SubText>; v?: SubText; size: number };
+const textMemo = new Map<string, TextEnt>();
+const TEXT_MAX_SETS = 24, TEXT_MAX_BYTES = 64 * 1024 * 1024;
+let textBytes = 0;
+const textKey = (path: string, inMovie: boolean, tid: number, ff: number) => `${path}|${inMovie ? 1 : 0}|${tid}|${ff}`;
+function textDrop(k: string) { const e = textMemo.get(k); if (!e) return; textBytes -= e.size; textMemo.delete(k); }
+async function textOf(path: string, inMovie: boolean, tid: number, ff: number): Promise<SubText> {
+  const key = textKey(path, inMovie, tid, ff);
+  let stamp = "";
+  try { const [s, m] = await call<[number, number]>("subdoc_stamp", { path }); if (s || m) stamp = `${s}|${m}`; } catch { /* เช็กไม่ได้ อ่านใหม่ */ }
+  const hit = textMemo.get(key);
+  if (stamp && hit && hit.stamp === stamp) { textMemo.delete(key); textMemo.set(key, hit); return hit.p; }
+  textDrop(key);
+  const p = call<SubText>("sub_text", { path, inMovie, tid, ff });
+  if (!stamp) return p;
+  const ent: TextEnt = { stamp, p, size: 0 };
+  textMemo.set(key, ent);
+  p.then((v) => {
+    if (textMemo.get(key) !== ent) return;
+    ent.v = v; ent.size = v.raw.length * 2 + v.cues.reduce((a, c) => a + 48 + c.text.length * 2, 0); textBytes += ent.size;
+    while ((textBytes > TEXT_MAX_BYTES || textMemo.size > TEXT_MAX_SETS) && textMemo.size > 1) { const o = textMemo.keys().next().value; if (o === undefined) break; textDrop(o); }
+  }, () => { if (textMemo.get(key) === ent) textMemo.delete(key); });
+  return p;
+}
+/** ล้างซับตัวหนังสือที่จำไว้ของไฟล์นี้ (หน้าแก้ซับบันทึกทับ) · ไม่ล้างก็ปลอดภัย เพราะเช็กเวลาแก้ไฟล์ทุกครั้ง แต่เวลาแก้ไฟล์ของ Windows ละเอียดไม่ถึงทุกกรณี */
+export function forgetSubText(path: string) { for (const k of [...textMemo.keys()]) if (k.startsWith(`${path}|`)) textDrop(k); }
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __subTextMemo: () => ({ sets: textMemo.size, bytes: textBytes }) });
+
 export const subApi = {
-  text: (path: string, inMovie: boolean, tid: number, ff: number) => call<SubText>("sub_text", { path, inMovie, tid, ff }),
+  text: textOf,
+  /** ซับตัวหนังสือที่จำไว้ อ่านทันทีไม่รอ ยังไม่ได้เช็กเวลาแก้ไฟล์ ใช้วาดก่อนแล้วให้ text เช็กตาม (BUGS ข้อ 359.3) */
+  peekText: (path: string, inMovie: boolean, tid: number, ff: number) => textMemo.get(textKey(path, inMovie, tid, ff))?.v,
   frame: (movie: string, t: number, h?: number) => call<string>("sub_frame", { movie, t, h: h ?? null }),
   wave: (movie: string, stream: number, t0: number, t1: number, cols: number) => call<number[]>("sub_wave", { movie, stream, t0, t1, cols }),
   images: (path: string, ff: number, page: number, per: number) => memo(`${path}|${ff}|img|${page}|${per}`, () => call<{ total: number; items: SubImg[] }>("sub_images", { path, ff, page, per })),
@@ -88,10 +122,37 @@ export type SubDoc = {
 /** สิ่งที่หายตอนเปลี่ยน ASS เป็น SRT · key comment actor layer style effect margin tags fonts settings */
 export type SubLost = { key: string; n: number };
 export type SubSaved = { path: string; enc: SubEnc; badChar: string | null; source: SubSource };
+/* เอกสารซับต้นฉบับที่เปิดแล้ว จำตามไฟล์ แทร็ก รหัสอักษร ขนาด เวลาแก้ไฟล์ (BUGS ข้อ 361.3 ตัวนับจริงเจอ)
+   หน้าซับไตเติลเปิดซับตัวหนังสือในตัวแก้ซับ ซึ่งเก็บเอกสารทีละชุด สลับแทร็กไปแล้วกลับมา ส่ง subdoc_open ดึงแทร็กออกจากหนังใหม่
+   ข้อ 359.3 แก้แค่ตัวดูซับของหน้าเสียงและซับ ไม่ครอบจุดนี้ · ตอนนี้เช็กขนาดกับเวลาแก้ไฟล์ (มิลลิวินาที) ตรงกันใช้ของเดิม
+   ทุกคนได้สำเนาใหม่ (structuredClone) ตัวแก้ซับแก้เอกสารที่ได้ไป ของที่จำเป็นต้นฉบับจากไฟล์เสมอ · จำ 8 ชุด บันทึกทับล้างของไฟล์นั้น */
+type DocEnt = { stamp: string; p: Promise<SubDoc> };
+const docMemo = new Map<string, DocEnt>();
+async function docOf(path: string, inMovie: boolean, tid: number, ff: number, charset?: string): Promise<SubDoc> {
+  const key = `${path}|${inMovie ? 1 : 0}|${tid}|${ff}|${charset ?? ""}`;
+  let stamp = "";
+  try { const [s, m] = await call<[number, number]>("subdoc_stamp", { path }); if (s || m) stamp = `${s}|${m}`; } catch { /* เช็กไม่ได้ เปิดใหม่ */ }
+  const hit = docMemo.get(key);
+  if (stamp && hit && hit.stamp === stamp) { docMemo.delete(key); docMemo.set(key, hit); return structuredClone(await hit.p); }
+  docMemo.delete(key);
+  const p = call<SubDoc>("subdoc_open", { path, inMovie, tid, ff, charset: charset ?? null });
+  if (stamp) {
+    const ent: DocEnt = { stamp, p };
+    docMemo.set(key, ent);
+    while (docMemo.size > 8) { const o = docMemo.keys().next().value; if (o === undefined) break; docMemo.delete(o); }
+    p.catch(() => { if (docMemo.get(key) === ent) docMemo.delete(key); });
+  }
+  return structuredClone(await p);
+}
+/** ล้างเอกสารซับที่จำไว้ของไฟล์นี้ (บันทึกทับ) */
+export function forgetSubDoc(path: string) { for (const k of [...docMemo.keys()]) if (k.startsWith(`${path}|`)) docMemo.delete(k); }
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __subDocMemo: () => docMemo.size });
+
 export const subDocApi = {
-  open: (path: string, inMovie: boolean, tid: number, ff: number, charset?: string) => call<SubDoc>("subdoc_open", { path, inMovie, tid, ff, charset: charset ?? null }),
+  open: docOf,
   /** mode replace เขียนทับไฟล์ที่เปิด (ไฟล์เดิมลงถังขยะ) · new ไฟล์ใหม่ · ข้อผิดพลาด "exists" "changed" "missing" ให้หน้าจอถาม */
-  save: (doc: SubDoc, target: string, mode: "replace" | "new", force?: boolean) => call<SubSaved>("subdoc_save", { doc, target, mode, force: force ?? null }),
+  // บันทึกทับแล้วล้างซับตัวหนังสือที่ตัวดูซับจำไว้ของไฟล์นั้น (BUGS ข้อ 359.3)
+  save: (doc: SubDoc, target: string, mode: "replace" | "new", force?: boolean) => call<SubSaved>("subdoc_save", { doc, target, mode, force: force ?? null }).then((r) => { forgetSubText(target); forgetSubText(r.path); forgetSubDoc(target); forgetSubDoc(r.path); return r; }),
   convert: (doc: SubDoc, to: "srt" | "ass", playRes?: [number, number]) => call<{ doc: SubDoc; lost: SubLost[] }>("subdoc_convert", { doc, to, playRes: playRes ?? null }),
   freeName: (path: string) => call<string>("subdoc_free_name", { path }),
   render: (doc: SubDoc) => call<string>("subdoc_render", { doc }),

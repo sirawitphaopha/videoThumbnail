@@ -56,9 +56,11 @@ T[38] = async (p, check) => {
   const mid = await p.evaluate(() => {
     const w = document.querySelector(".shelfwrap").getBoundingClientRect(), n = document.querySelector("[data-shelf-nomovies]");
     const top = n.firstElementChild.getBoundingClientRect(), row = n.querySelector(".minirow").getBoundingClientRect(), s = document.querySelector(".shelfwrap");
-    return { above: Math.round(top.top - w.top), below: Math.round(w.bottom - row.bottom), left: Math.round(row.left - w.left), right: Math.round(w.right - row.right), scroll: s.scrollHeight > s.clientHeight };
+    // มีการ์ดอยู่บน (ทำต่อจับคู่ปก เตือนไดรฟ์) วัดจากใต้การ์ดใบล่างสุด (BUGS ข้อ 361.2 · เดิมกล่องสูงเต็มชั้น การ์ดดันข้อความลงล่าง เหนือ 526 ใต้ 82 หน้าเลื่อน)
+    const cards = [...s.children].filter((e) => e !== n), top0 = cards.length ? cards[cards.length - 1].getBoundingClientRect().bottom : w.top;
+    return { cards: cards.length, above: Math.round(top.top - top0), below: Math.round(w.bottom - row.bottom), left: Math.round(row.left - w.left), right: Math.round(w.right - row.right), scroll: s.scrollHeight > s.clientHeight };
   });
-  check("38 ข้อความกับปุ่มอยู่กลางพื้นที่ชั้นวาง ไม่ชิดบน", Math.abs(mid.above - mid.below) <= 30 && Math.abs(mid.left - mid.right) <= 2 && mid.above > 100 && !mid.scroll, JSON.stringify(mid));
+  check("38 ข้อความกับปุ่มอยู่กลางพื้นที่ชั้นวางใต้การ์ด ไม่ชิดบน ไม่ดันลงล่าง หน้าไม่เลื่อน", Math.abs(mid.above - mid.below) <= 30 && Math.abs(mid.left - mid.right) <= 2 && mid.above > 100 && !mid.scroll, JSON.stringify(mid));
   // ทุกโฟลเดอร์หาไม่เจอ มีการ์ดโฟลเดอร์หายบอกอยู่แล้ว ไม่ขึ้นซ้ำ
   await p.evaluate(() => window.__emit("scan-finished", { movies: [], folders: [{ path: "E:\\ไม่มี", ok: false, count: 0, error: "หาไม่เจอ" }], scanning: false })); await wait(p, 300);
   const t2 = await text(p, "[data-shelf-nomovies]");
@@ -89,6 +91,20 @@ T[38] = async (p, check) => {
   check("38 เมนูโฟลเดอร์กว้างเท่าปุ่มพอดี ไม่มีข้อล้น", !!fm && fm.dl === 0 && fm.dr === 0 && fm.items.every((x) => x.over <= 0), JSON.stringify(fm));
   check("38 ชื่อที่ถูกตัดในเมนูชี้แล้วมี tooltip ชื่อเต็ม ชื่อเต็มไม่มี tooltip", !!fm && fm.items.every((x) => (x.cut ? x.title === x.label : x.title === "")), JSON.stringify(fm?.items));
   await p.keyboard.press("Escape"); await wait(p, 200);
+  // BUGS ข้อ 360.2 พี่กันทัก "มันไม่ควรขึ้นงี้" แล้วสั่ง "ไปลกความสูงพอ" · เมนูซ้าย 16 ปุ่มไม่ขึ้นแถบเลื่อนทั้งตอนกางและตอนพับ หน้าต่างสูง 800 ปุ่มสูง 34
+  // ตอนพับ คำอังกฤษใต้ไอคอนไม่ทับไอคอน (ไอคอนจบก่อนกรอบคำ +1 จุดเผื่อช่องว่างบนของตัวอักษร)
+  const navOf = () => p.evaluate(() => {
+    const l = document.querySelector(".navlist"), e = l?.children[1];
+    if (!l || !e) return null;
+    const r = e.getBoundingClientRect(), ic = e.querySelector("svg")?.getBoundingClientRect(), en = e.querySelector(".naven")?.getBoundingClientRect();
+    return { n: l.children.length, sh: l.scrollHeight, ch: l.clientHeight, h: Math.round(r.height), win: innerHeight, mini: !!document.querySelector(".sidewrap.mini"), iconBottom: ic ? Math.round(ic.bottom - r.top) : null, enTop: en ? Math.round(en.top - r.top) : null };
+  });
+  const nv = await navOf();
+  check("38 เมนูซ้ายตอนกางไม่ขึ้นแถบเลื่อน ปุ่มสูง 34 ที่หน้าต่าง 800", !!nv && nv.sh <= nv.ch && (nv.win > 860 || nv.h === 34), JSON.stringify(nv));
+  await p.click(".navtoggle"); await wait(p, 500);
+  const nm = await navOf();
+  check("38 เมนูซ้ายตอนพับไม่ขึ้นแถบเลื่อน คำอังกฤษไม่ทับไอคอน", !!nm && nm.mini && nm.sh <= nm.ch && nm.iconBottom != null && nm.enTop != null && nm.iconBottom <= nm.enTop + 1, JSON.stringify(nm));
+  await p.click(".navtoggle"); await wait(p, 400);
 };
 T[39] = async (p, check) => {
   const name = await p.evaluate(() => [...document.querySelectorAll(".book")].find((b) => b.getAttribute("aria-label")?.includes("ปกจับคู่"))?.dataset.movie);

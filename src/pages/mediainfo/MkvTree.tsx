@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { infoApi, type MkvNode } from "../../lib/api/index";
 import InfoTip from "../../components/InfoTip";
+import { miPeek, miPut } from "./miKeep";
 import { CardIcon, Phr, Skel } from "../../components/ui";
 import type { Tip } from "../../lib/codecAdv";
 
@@ -106,14 +107,18 @@ function Row({ n, depth, path, open, toggle }: { n: MkvNode; depth: number; path
 }
 
 export default function MkvTree({ path }: { path: string }) {
-  const [st, setSt] = useState<{ s: "idle" | "busy" | "done" | "fail"; root?: MkvNode; err?: string }>({ s: "idle" });
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  // โครงสร้างที่อ่านแล้วกับหมวดที่กางไว้ จำต่อไฟล์ กลับมาไฟล์เดิมไม่ต้องกดอ่านใหม่ (BUGS ข้อ 359.5 miKeep.ts) · หน้าข้อมูลไฟล์เช็กเวลาแก้ไฟล์ให้ ไฟล์ถูกแก้การ์ดนี้ถูกสร้างใหม่จากชุดว่าง
+  const kept = miPeek(path);
+  const [st, setSt] = useState<{ s: "idle" | "busy" | "done" | "fail"; root?: MkvNode; err?: string }>(() => (kept?.tree ? { s: "done", root: kept.tree } : { s: "idle" }));
+  const [open, setOpenS] = useState<Set<string>>(() => new Set(kept?.open ?? []));
+  const setOpen = (f: Set<string> | ((o: Set<string>) => Set<string>)) => setOpenS((o) => { const n = typeof f === "function" ? f(o) : f; miPut(path, { open: [...n] }); return n; });
   const load = () => {
     setSt({ s: "busy" });
     infoApi.mkvTree(path).then((root) => {
       const o = new Set<string>(["r"]);
       const walk = (n: MkvNode, p: string) => n.kids.forEach((k, i) => { if (OPEN0.has(k.name)) { o.add(`${p}/${i}`); walk(k, `${p}/${i}`); } });
       walk(root, "r");
+      miPut(path, { tree: root });
       setOpen(o); setSt({ s: "done", root });
     }, (e) => setSt({ s: "fail", err: String(e) }));
   };

@@ -18,8 +18,8 @@ const results = [];
 const check = (name, ok, note = "") => { results.push(!!ok); console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`); };
 const waitFor = async (js, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await q(js)) return true; await sleep(200); } return false; };
 const nav = (label) => q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === ${JSON.stringify(label)})?.click(); return 1;`);
-// ตัวนับคำสั่ง · ครอบ invoke ของหน้า นับตามชื่อคำสั่ง ถอดคืนตอนจบ
-const COUNT = `const w = window, I = w.__TAURI_INTERNALS__; if (!w.__cmdOrig) { w.__cmdOrig = I.invoke; I.invoke = (cmd, ...a) => { w.__cmdCount[cmd] = (w.__cmdCount[cmd] ?? 0) + 1; return w.__cmdOrig.call(I, cmd, ...a); }; } w.__cmdCount = {}; return 1;`;
+// ตัวนับอยู่ใน call ของ src/lib/api/core.ts (รุ่นทดสอบ) ตั้งค่าว่างแล้วอ่าน · เดิมครอบ __TAURI_INTERNALS__.invoke ซึ่ง Tauri ล็อกไว้ ครอบไม่ได้ นับได้ศูนย์ทุกครั้ง (BUGS ข้อ 361)
+const COUNT = "window.__cmdCount = {}; return 1;";
 const counts = () => q("return { ...window.__cmdCount };");
 const frame = "await new Promise((r) => requestAnimationFrame(() => r(0)));";
 const mode = (t) => q(`[...document.querySelectorAll('[data-sub-mode] button')].find((b) => b.innerText.trim().includes(${JSON.stringify(t)}))?.click(); return 1;`);
@@ -27,9 +27,13 @@ const mode = (t) => q(`[...document.querySelectorAll('[data-sub-mode] button')].
 try {
   await nav("ซับไตเติล"); await sleep(600);
   await q(`window.__subClear(); window.__subOpen(${JSON.stringify(TH)}); return 1;`);
+  // หน้าซับไตเติลจำโหมดของรอบก่อน (จบรอบที่หน้า OCR) เลือกโหมดดูซับก่อนเสมอ (BUGS ข้อ 361.3 รอบสองของตัวตรวจแดงเพราะเปิดมาที่หน้า OCR)
+  await waitFor("return !!document.querySelector('[data-sub-mode] button');", 30000);
+  await q("[...document.querySelectorAll('[data-sub-mode] button')].find((b) => b.innerText.trim() === 'ดูซับ')?.click(); return 1;");
   check("เปิด th.sup แล้วตัวดูซับรูปขึ้นภาพ", await waitFor("return document.querySelectorAll('[data-subviewer-inline] .simg img').length > 0;"));
   // ④ ไปหน้าที่สองก่อน แล้วจำภาพแรกของหน้า
-  await q("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); return 1;"); await sleep(600);
+  // กดปุ่มหน้าถัดไปจริง (เดิมส่งลูกศรขวาที่ window ไม่เปลี่ยนหน้า ค่าก่อนสลับเป็นหน้า 1 ข้อ ④ ตรวจอะไรไม่ได้ BUGS ข้อ 361.3)
+  await q("document.querySelector('[data-subviewer-inline] [data-simg-next]')?.click(); return 1;"); await sleep(800);
   const page2 = await q("return document.querySelector('[data-subviewer-inline] .simg')?.innerText.match(/\\d+/)?.[0] ?? '';");
   // ครั้งแรกที่เปิด OCR โหลดตามปกติ
   await mode("OCR");
@@ -73,7 +77,7 @@ try {
   // ⑤ กับ ⑩ ต้องมีหนังคู่กับซับ th.sup ไม่มีหนัง ข้ามและบอกไว้
   console.log("ℹ️ ⑤ ⑩ ภาพจากหนัง ต้องเปิดซับในหนัง ไฟล์ทดสอบนี้ไม่มีหนังคู่ ตรวจด้วยมือหรือเพิ่มไฟล์ทดสอบ");
 } finally {
-  await q("const w = window; if (w.__cmdOrig) { w.__TAURI_INTERNALS__.invoke = w.__cmdOrig; delete w.__cmdOrig; } w.__subClear?.(); return 1;").catch(() => null);
+  await q("delete window.__cmdCount; window.__subClear?.(); return 1;").catch(() => null);
 }
 const pass = results.filter(Boolean).length;
 console.log(`\nผ่าน ${pass} จาก ${results.length} ข้อ`);

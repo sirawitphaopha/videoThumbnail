@@ -9,3 +9,13 @@ export const PER = 6;
 export const RAMP = ["#160c22", "#4a1d5c", "#a8327a", "#ef6f6c", "#fde3a7"];
 export const LUT = (() => { const o = new Uint8ClampedArray(256 * 3); for (let i = 0; i < 256; i++) { const p = (i / 255) * (RAMP.length - 1), k = Math.min(RAMP.length - 2, Math.floor(p)), f = p - k; for (let j = 0; j < 3; j++) { const a = parseInt(RAMP[k].slice(1 + j * 2, 3 + j * 2), 16), b = parseInt(RAMP[k + 1].slice(1 + j * 2, 3 + j * 2), 16); o[i * 3 + j] = a * (1 - f) + b * f; } } return o; })();
 export const dec = (b64: string) => Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+
+/** ที่จำนอกตัวดู จำได้ไม่เกิน max รายการ ทิ้งรายการที่ใช้นานสุดก่อน (BUGS ข้อ 359.3 359.6) · get นับเป็นการใช้ล่าสุด */
+export function keepLru<V>(max: number) {
+  const m = new Map<string, V>();
+  return {
+    get(k: string): V | undefined { const v = m.get(k); if (v !== undefined) { m.delete(k); m.set(k, v); } return v; },
+    set(k: string, v: V) { m.delete(k); m.set(k, v); while (m.size > max) { const o = m.keys().next().value; if (o === undefined) break; m.delete(o); } },
+    get size() { return m.size; },
+  };
+}

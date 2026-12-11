@@ -6,6 +6,15 @@ import { setVolume, usePlay } from "../../lib/audioPlay";
 import { cube, getTiming, msPerPx, rangeOf, scrollIntoView, setPend, setViewW, useTiming } from "../../lib/subTiming";
 import { useVid, vidRate } from "../../lib/vidFrames";
 import { LUT, TILE, tiles, inflight, putTile, type Props, type Drag } from "./audShared";
+import { keepLru } from "../subviewer/svShared";
+
+/* ภาพความถี่จำนอกหน้า (BUGS ข้อ 359.7 รายงานข้อ 346.3 ข้อ 7)
+   เดิมจำในหน้า หน้าแก้ซับถูกทิ้งตอนไปหน้า OCR หรือหน้าดูซับ กลับมาแล้วพื้นที่ภาพว่างระหว่างขอใหม่
+   specKeep ภาพของแต่ละช่วงที่เคยเห็น ช่วงเดิมขึ้นทันทีไม่รอ · lastSpec ภาพล่าสุดของไฟล์และแทร็กนั้น ใช้วาดก่อนตอนกลับมา (วาดตามเวลาของภาพเอง ช่วงขยับนิดหน่อยก็ตรงที่)
+   ภาพหนึ่งช่วงราว 100 ถึง 600 KB จึงจำ 16 ช่วง */
+type Spec = { key: string; t0: number; t1: number; w: GWindow };
+const specKeep = keepLru<Spec>(16);
+const lastSpec = keepLru<Spec>(8);
 
 export function useAudData(p: Props) {
   const tm = useTiming();
@@ -18,7 +27,8 @@ export function useAudData(p: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [w, setW] = useState(600);
-  const [spec, setSpec] = useState<{ key: string; t0: number; t1: number; w: GWindow } | null>(null);
+  const [spec, setSpecS] = useState<Spec | null>(() => (src ? lastSpec.get(`${src.path}|${src.idx}`) ?? null : null));
+  const setSpec = (s: Spec | null) => { if (s && src) { specKeep.set(s.key, s); lastSpec.set(`${src.path}|${src.idx}`, s); } setSpecS(s); };
   const [, bump] = useState(0);
   const [mouse, setMouse] = useState<number | null>(null);
   const [cursor, setCursor] = useState("default");
@@ -79,6 +89,8 @@ export function useAudData(p: Props) {
     if (!src || !o.spectrum) return;
     const key = `${src.path}|${src.idx}|${Math.round(left)}|${Math.round(right)}|${w}`;
     if (spec?.key === key) return;
+    const got = specKeep.get(key);
+    if (got) { setSpec(got); return; }
     let live = true;
     const t = setTimeout(() => graphApi.window(src.path, src.idx, Math.max(0, left) / 1000, right / 1000, Math.min(1200, w), 128, true)
       .then((g) => { if (live && g) setSpec({ key, t0: left, t1: right, w: g }); }, () => {}), 200);

@@ -1,6 +1,5 @@
 /* หน้าบิตเรตแบบเดิม (แบบ Bitrate Viewer) ส่วนกลาง · สีของตัวจริง วิธีคิดต่อเฟรม ตัวเก็บผล ตัวคิดค่าต่อช่วง ตัวจัดรูปตัวเลข คำอธิบายเมนู สไตล์ปุ่มกับเมนู
    แยกจาก BitrateClassic.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 3.3) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
-import { type BrInfo } from "../../lib/api";
 
 export const C = {
   win: "rgb(240,240,240)", plot: "rgb(255,255,255)", frame: "rgb(160,160,160)",
@@ -23,10 +22,11 @@ export const srcOf = (m: Mode): Src => (m === "frm" ? "frm" : "pkt");
 
 /** ผลที่อ่านจากไฟล์ เรียงตามลำดับในไฟล์ · k เป็นชนิดต่อเฟรม K _ (แพ็กเก็ต) หรือ I P B ? (ถอดภาพ) */
 export type Raw = { t: number[]; s: number[]; k: string; tmin: number; readTo: number; done: boolean; partial?: boolean };
-type Entry = { info: BrInfo; raw: Partial<Record<Src, Raw>> };
-/** จำผลไว้ตลอดที่โปรแกรมเปิด ไม่เกิน 8 ไฟล์ (ตัวจริงเรียก Bitrate Viewer Cache) */
-export const CACHE = new Map<string, Entry>();
-export const remember = (p: string, e: Entry) => { CACHE.delete(p); CACHE.set(p, e); while (CACHE.size > 8) CACHE.delete(CACHE.keys().next().value as string); };
+/* จำผลไว้ตลอดที่โปรแกรมเปิด ไม่เกิน 8 ไฟล์ (ตัวจริงเรียก Bitrate Viewer Cache)
+   ใช้ที่จำชุดเดียวกับแบบ Medikammer (common.tsx) (BUGS ข้อ 359.4 รายงานข้อ 346.3 ข้อ 4)
+   เดิมสองแบบจำแยกกัน ไฟล์เดียวกันสลับไปอีกแบบครั้งแรก สั่ง bitrate_start อ่านบิตเรตทั้งไฟล์ใหม่ หนังใหญ่หลายนาที ทั้งที่อีกแบบอ่านไว้แล้ว
+   เช็กแล้วข้อมูลรูปเดียวกันทุกช่อง Raw ตรงกัน ชื่อที่จำ ไฟล์#แทร็ก ตรงกัน เรียกคำสั่งเดียวกันด้วยชนิดแหล่ง pkt กับ frm ตามวิธีคิดเหมือนกัน */
+export { CACHE, remember } from "./common";
 
 export type Prog = { run: number; from: number; t: number[]; s: number[]; k: string; readTo: number };
 export type Done = { run: number; ok: boolean; stopped?: boolean; error?: string; frames?: number; partial?: boolean };

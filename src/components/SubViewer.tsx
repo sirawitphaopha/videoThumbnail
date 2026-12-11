@@ -45,6 +45,8 @@ function InlineCard(p: { image: boolean; children: React.ReactNode }) {
   return <section ref={el} className={"card subviewer-inline" + (p.image ? " fitimg" : "")} style={h ? { height: h } : undefined} data-subviewer-inline>{p.children}</section>;
 }
 
+let lastTab: "aeg" | "long" | "pad" = "aeg";
+
 export default function SubViewer(p: { track: AvTrack; movie: string; refStream: number | null; refIdx: number | null; onClose: () => void; onAddMovie?: () => void; inline?: boolean;
   /** ปุ่ม OCR เป็นตัวหนังสือข้างปุ่มแปลงซับภาพ (แผน OCR ขั้น 11 · ข้อ 143 ㉔) · ไม่ส่งไม่มีปุ่ม */
   onOcr?: () => void;
@@ -55,16 +57,24 @@ export default function SubViewer(p: { track: AvTrack; movie: string; refStream:
   // ซับรูปทุกชนิดเปิดด้วยตัวถอดภาพ · แปลงซับภาพกับ OCR เฉพาะชนิดที่เครื่องมือแปลงรองรับ (AUDIT ข้อ 94 · เดิม DVB ไปทางตัวหนังสือแล้วอ่านไม่ได้)
   const image = isBitmapSub(t.codec, t.profile), convOk = isImageSub(t.codec, t.profile);
   const ff = t.ff ?? t.tid;
-  const [tabS, setTab] = useState<"aeg" | "long" | "pad">("aeg");
+  // แบบการดูที่เลือกล่าสุด เปิดหน้าต่างดูซับซ้ำแล้วได้แบบเดิม (BUGS ข้อ 359.3)
+  const [tabS, setTabS] = useState<"aeg" | "long" | "pad">(() => lastTab);
+  const setTab = (v: "aeg" | "long" | "pad") => { lastTab = v; setTabS(v); };
   const tab = p.tab ?? tabS;
-  const [data, setData] = useState<SubText | null>(null);
+  const textPath = t.inMovie ? p.movie : t.src;
+  // ซับที่เคยอ่านแล้วขึ้นทันทีตั้งแต่วาดครั้งแรก ไม่ขึ้นโครงจาง แล้ว subApi.text เช็กเวลาแก้ไฟล์ตามหลัง (BUGS ข้อ 359.3)
+  const [data, setData] = useState<SubText | null>(() => (image ? null : subApi.peekText(textPath, t.inMovie, t.tid, ff) ?? null));
   const [err, setErr] = useState<string | null>(null);
   const [conv, setConv] = useState(false);
   const [imgTotal, setImgTotal] = useState<number | null>(null);
   useEffect(() => {
     if (image) return;
-    subApi.text(t.inMovie ? p.movie : t.src, t.inMovie, t.tid, ff).then(setData, (e) => setErr(String(e)));
-  }, [image, t.inMovie, t.src, t.tid, ff, p.movie]);
+    // เปลี่ยนแทร็กโดยตัวดูไม่ถูกสร้างใหม่ ใช้ที่จำของแทร็กนั้นก่อน · คำตอบของแทร็กเก่าที่มาช้าไม่ทับ (เดิมไม่มีตัวกัน)
+    let live = true;
+    setData(subApi.peekText(textPath, t.inMovie, t.tid, ff) ?? null); setErr(null);
+    subApi.text(textPath, t.inMovie, t.tid, ff).then((v) => { if (live) setData(v); }, (e) => { if (live) setErr(String(e)); });
+    return () => { live = false; };
+  }, [image, t.inMovie, textPath, t.tid, ff]);
   const name = t.inMovie ? `${t.name || "ซับในหนัง"} (${ft})` : baseName(t.src);
   // เขียนเป็นประโยค (เดิมเป็นวลีคั่นจุลภาค "ดีเลย์ +500 ms เวลาที่แสดงเลื่อนแล้ว" อ่านกำกวม เจอตอนอ่านภาพ 11 พ.ย. 2569)
   const sub = `${t.inMovie ? "ซับที่อยู่ในไฟล์หนัง" : "ซับที่เพิ่มเข้ามา"}เป็น${image ? "ซับรูปภาพ" : "ซับตัวหนังสือ"}แบบ ${ft}${data ? ` มี ${data.cues.length.toLocaleString("en-US")} บรรทัด` : image && imgTotal != null ? ` มี ${imgTotal.toLocaleString("en-US")} ภาพ` : ""}${t.delay ? `  ตั้งดีเลย์ ${sign(t.delay)} ms ไว้ เวลาที่แสดงจึงเลื่อนตามดีเลย์แล้ว` : ""}`;

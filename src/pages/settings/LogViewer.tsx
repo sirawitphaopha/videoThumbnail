@@ -21,28 +21,52 @@ export function dayLabel(name: string) {
 const KINDS = ["ทั้งหมด", "งาน", "คำสั่ง", "กด", "หน้า", "ผิดพลาด", "ระบบ"] as const;
 type K = (typeof KINDS)[number];
 
+/* ที่จำนอกหน้า (BUGS ข้อ 359.8 รายงานข้อ 346.3 ข้อ 8)
+   เดิมเปิดหัวข้อบันทึกการใช้งานทุกครั้ง วันที่เลือก ชนิดที่กรอง คำค้น หาย และอ่านไฟล์ของวันใหม่ทั้งไฟล์ (ไฟล์ 40 MB อ่าน 371 ms ข้อ 334.4)
+   ตอนนี้จำวัน ชนิด คำค้น ตำแหน่งเลื่อน · ผลอ่านของแต่ละวันจำคู่จำนวนบรรทัดกับขนาดไฟล์จากรายการวัน ไม่เปลี่ยนไม่อ่านใหม่
+   วันเก่าไม่มีบรรทัดเพิ่มแล้ว อ่านครั้งเดียว · วันนี้มีบรรทัดเพิ่มอ่านใหม่ทั้งไฟล์ (อ่านเฉพาะส่วนที่เพิ่มต้องแก้ฝั่ง Rust ยังไม่ทำ)
+   ปุ่มอ่านใหม่ข้ามที่จำ อ่านจากไฟล์ทุกครั้ง · จำผลไม่เกิน 3 วัน */
+const lv = { day: "", kind: "ทั้งหมด" as K, q: "", scroll: 0, days: null as LogDay[] | null };
+const rowsKeep = new Map<string, { stamp: string; rows: LogRow[] }>();
+const stampOf = (d: LogDay | undefined) => (d ? `${d.lines}|${d.bytes}` : "");
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __logKeep: () => ({ ...lv, days: lv.days?.length ?? null, kept: [...rowsKeep.keys()] }) });
+
 export default function LogViewer({ toast }: { toast: SetOpen["toast"] }) {
-  const [days, setDays] = useState<LogDay[] | null | "bad">(null);
-  const [day, setDay] = useState("");
-  const [rows, setRows] = useState<LogRow[] | null | "bad">(null);
-  const [kind, setKind] = useState<K>("ทั้งหมด");
-  const [q, setQ] = useState("");
+  const [days, setDays] = useState<LogDay[] | null | "bad">(() => lv.days);
+  const [day, setDayS] = useState(() => lv.day);
+  const [rows, setRows] = useState<LogRow[] | null | "bad">(() => (lv.day ? rowsKeep.get(lv.day)?.rows ?? null : null));
+  const [kind, setKindS] = useState<K>(() => lv.kind);
+  const [q, setQS] = useState(() => lv.q);
+  const setDay = (v: string | ((c: string) => string)) => setDayS((c) => { const n = typeof v === "function" ? v(c) : v; lv.day = n; return n; });
+  const setKind = (v: K) => { lv.kind = v; setKindS(v); };
+  const setQ = (v: string) => { lv.q = v; setQS(v); };
   const [tick, setTick] = useState(0);
 
   // ผลที่มาช้าของวันเดิมไม่เขียนทับวันที่เลือกใหม่ (live) · ไม่มีวันให้อ่าน ตารางว่างแทนโครงจางค้าง (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 15)
   useEffect(() => {
     let live = true;
-    logApi.days().then((d) => { if (!live) return; setDays(d); setDay((cur) => (cur && d.some((x) => x.name === cur) ? cur : d[0]?.name ?? "")); if (!d.length) setRows([]); },
+    logApi.days().then((d) => { if (!live) return; lv.days = d; setDays(d); setDay((cur) => (cur && d.some((x) => x.name === cur) ? cur : d[0]?.name ?? "")); if (!d.length) setRows([]); },
       () => { if (live) { setDays("bad"); setRows("bad"); } });
     return () => { live = false; };
   }, [tick]);
+  // อ่านผลของวันที่เลือก · รอรายการวันก่อนรู้ว่าไฟล์เปลี่ยนไหม · ที่จำยังตรงใช้เลย ไม่ขึ้นโครงจาง
+  const dayInfo = Array.isArray(days) ? days.find((x) => x.name === day) : undefined;
+  const force = useRef(0);
   useEffect(() => {
-    if (!day) return;
+    if (!day || !dayInfo) return;
+    const stamp = stampOf(dayInfo), got = rowsKeep.get(day);
+    if (got && got.stamp === stamp && force.current === tick) { setRows(got.rows); return; }
+    force.current = tick;
     let live = true;
-    setRows(null);
-    logApi.read(day).then((r) => { if (live) setRows(r); }, () => { if (live) setRows("bad"); });
+    // ระหว่างอ่าน วันที่มีผลเก่าแสดงผลเก่าของวันนั้นไว้ก่อน วันที่ไม่เคยอ่านขึ้นโครงจาง
+    setRows(got ? got.rows : null);
+    logApi.read(day).then((r) => {
+      rowsKeep.delete(day); rowsKeep.set(day, { stamp, rows: r });
+      while (rowsKeep.size > 3) { const o = rowsKeep.keys().next().value; if (o === undefined) break; rowsKeep.delete(o); }
+      if (live) setRows(r);
+    }, () => { if (live) setRows("bad"); });
     return () => { live = false; };
-  }, [day, tick]);
+  }, [day, stampOf(dayInfo), tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => {
     if (!Array.isArray(rows)) return [];
@@ -73,6 +97,20 @@ export default function LogViewer({ toast }: { toast: SetOpen["toast"] }) {
     if (card) ro.observe(card);
     return () => ro.disconnect();
   }, []);
+  // ตำแหน่งเลื่อนของตาราง จำตอนเลื่อน คืนครั้งแรกที่มีแถว (BUGS ข้อ 359.8)
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    const t = tblRef.current;
+    if (!t) return;
+    const on = () => { if (restored.current) lv.scroll = t.scrollTop; };
+    t.addEventListener("scroll", on, { passive: true });
+    return () => t.removeEventListener("scroll", on);
+  }, []);
+  useLayoutEffect(() => {
+    if (restored.current || !Array.isArray(rows)) return;
+    restored.current = true;
+    if (tblRef.current) tblRef.current.scrollTop = lv.scroll;
+  }, [rows]);
 
   return (
     <div className="logview" data-logview>

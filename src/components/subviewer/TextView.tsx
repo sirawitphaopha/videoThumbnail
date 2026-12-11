@@ -5,7 +5,7 @@ import { checkApi, graphApi, subApi, type GWindow, type SubText } from "../../li
 import type { AvTrack } from "../../lib/avJob";
 import { IbBack, IbNext, IbPlay } from "../icons";
 import { IcGraph, IbEye, IcFile } from "../icons";
-import { LUT, dec, short, ts } from "./svShared";
+import { LUT, dec, keepLru, short, ts } from "./svShared";
 import { readChars } from "../../lib/subText";
 
 /** ข้อความพร้อมไฮไลต์คำที่ค้น */
@@ -35,16 +35,36 @@ function Find(p: { q: string; setQ: (v: string) => void; n: number; at: number; 
   );
 }
 
+/* ที่จำนอกตัวดู (BUGS ข้อ 359.3 359.6 รายงานข้อ 346.3 ข้อ 3 กับ 6)
+   viewKeep บรรทัดที่เลือก คำค้น แบบคลื่น ต่อไฟล์และแทร็ก · เปิดตัวดูซ้ำหรือสลับแทร็กไปกลับแล้วอยู่ที่เดิม
+   frameKeep waveKeep specKeep ภาพหนัง คลื่น ภาพความถี่ ต่อบรรทัด · กลับไปบรรทัดที่เคยดูขึ้นทันที ไม่ถอดใหม่
+   ภาพหนังราว 30 KB ต่อภาพ คลื่น 600 ค่า ภาพความถี่ราว 100 ถึง 300 KB จึงจำความถี่น้อยกว่า */
+type ViewKeep = { sel: number; q: string; look: "wave" | "spec" };
+const viewKeep = keepLru<ViewKeep>(40);
+const frameKeep = keepLru<string>(120);
+const waveKeep = keepLru<number[]>(200);
+const specKeep = keepLru<GWindow>(30);
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __tvKeep: () => ({ views: viewKeep.size, frames: frameKeep.size, waves: waveKeep.size, specs: specKeep.size }) });
+
 export function TextView(p: { track: AvTrack; movie: string; refStream: number | null; refIdx: number | null; data: SubText; tab: "aeg" | "long" | "pad"; onAddMovie?: () => void }) {
   const { data, tab } = p;
   const d = p.track.delay / 1000;
   const cues = data.cues;
-  const [sel, setSel] = useState(0);
-  const [q, setQ] = useState("");
+  const vk = `${p.track.inMovie ? p.movie : p.track.src}|${p.track.tid}|${p.track.ff ?? p.track.tid}`;
+  const kept = useMemo(() => viewKeep.get(vk), [vk]);
+  const [sel, setSel] = useState(() => Math.min(kept?.sel ?? 0, Math.max(0, cues.length - 1)));
+  const [q, setQ] = useState(() => kept?.q ?? "");
   const [hit, setHit] = useState(0);
-  const [frame, setFrame] = useState<string | null>(null);
-  const [wave, setWave] = useState<{ t0: number; t1: number; v: number[] } | null>(null);
-  const [look, setLook] = useState<"wave" | "spec">("wave");
+  const [look, setLook] = useState<"wave" | "spec">(() => kept?.look ?? "wave");
+  useEffect(() => { viewKeep.set(vk, { sel, q, look }); }, [vk, sel, q, look]);
+  const c0 = cues[sel];
+  // ค่าเริ่มของภาพหนัง คลื่น ความถี่ จากที่จำของบรรทัดที่เลือก ไม่ขึ้นโครงจางก่อน
+  const [frame, setFrame] = useState<string | null>(() => (c0 && p.movie ? frameKeep.get(`${p.movie}|${(c0.start + d + Math.min(0.3, (c0.end - c0.start) / 2)).toFixed(3)}`) ?? null : null));
+  const [wave, setWave] = useState<{ t0: number; t1: number; v: number[] } | null>(() => {
+    if (!c0 || !p.movie || p.refStream == null) return null;
+    const t0 = Math.max(0, c0.start + d - 3), t1 = c0.end + d + 3, v = waveKeep.get(`${p.movie}|${p.refStream}|${t0.toFixed(3)}|${t1.toFixed(3)}`);
+    return v ? { t0, t1, v } : null;
+  });
   const [spec, setSpec] = useState<{ t0: number; t1: number; w: GWindow } | null>(null);
   const [playErr, setPlayErr] = useState<string | null>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -52,9 +72,14 @@ export function TextView(p: { track: AvTrack; movie: string; refStream: number |
   const lines = useMemo(() => data.raw.replace(/\r\n?/g, "\n").split("\n"), [data.raw]);
   const k = q.trim().toLowerCase();
   const hits = useMemo(() => !k ? [] : tab === "pad" ? lines.flatMap((l, i) => (l.toLowerCase().includes(k) ? [i] : [])) : cues.flatMap((c, i) => (c.text.toLowerCase().includes(k) ? [i] : [])), [k, tab, lines, cues]);
-  useEffect(() => setHit(0), [k, tab]);
+  // รอบแรกที่มีค่าจำไว้ ไม่กระโดดไปคำที่ค้นเจออันแรก ใช้บรรทัดที่เลือกไว้ แล้วนับตำแหน่งคำค้นจากบรรทัดนั้น (BUGS ข้อ 359.3)
+  const first = useRef(true);
+  useEffect(() => { if (!first.current) setHit(0); }, [k, tab]);
   const go = (dir: number) => { if (!hits.length) return; const n = (hit + dir + hits.length) % hits.length; setHit(n); if (tab !== "pad") setSel(hits[n]); };
-  useEffect(() => { if (hits.length && tab !== "pad") setSel(hits[Math.min(hit, hits.length - 1)]); }, [hits]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (first.current) { first.current = false; if (kept) { const i = hits.indexOf(sel); if (i > 0) setHit(i); return; } }
+    if (hits.length && tab !== "pad") setSel(hits[Math.min(hit, hits.length - 1)]);
+  }, [hits]); // eslint-disable-line react-hooks/exhaustive-deps
   // เลื่อนไปแถวที่เลือกหรือบรรทัดที่ค้นเจอ
   useEffect(() => {
     const target = tab === "pad" ? hits[hit] : sel;
@@ -63,23 +88,44 @@ export function TextView(p: { track: AvTrack; movie: string; refStream: number |
   }, [sel, hit, tab, hits]);
 
   const c = cues[sel];
-  // ภาพหนังกับคลื่นเสียงของบรรทัดที่เลือก (แบบ Aegisub) · รอนิดหนึ่ง กดเลื่อนเร็ว ๆ ไม่ถอดทุกแถว
+  // ภาพหนัง คลื่น ภาพความถี่ ของบรรทัดที่เลือก (แบบ Aegisub) แยกเป็นสามส่วน (BUGS ข้อ 359.6)
+  // เดิมรวมในตัวเดียวที่ผูกกับแบบคลื่น สลับรูปคลื่นกับความถี่แล้วถอดภาพหนังกับคลื่นใหม่ด้วย ทั้งที่สองอย่างนี้ไม่ขึ้นกับแบบ
+  // ที่จำไว้ขึ้นทันที · ที่ยังไม่มีรอนิดหนึ่ง กดเลื่อนเร็ว ๆ ไม่ถอดทุกแถว
+  const ft = c ? c.start + d + Math.min(0.3, (c.end - c.start) / 2) : 0;
+  const w0 = c ? Math.max(0, c.start + d - 3) : 0, w1 = c ? c.end + d + 3 : 0;
   useEffect(() => {
     if (tab !== "aeg" || !c) return;
     // เปิดไฟล์ซับอย่างเดียวจากหน้าซับไตเติล ไม่มีหนังให้ดึงภาพกับคลื่น (BUGS ข้อ 104)
     if (!p.movie) { setFrame(""); return; }
+    const k = `${p.movie}|${ft.toFixed(3)}`, got = frameKeep.get(k);
+    if (got) { setFrame(got); return; }
     let live = true;
     const tm = setTimeout(() => {
-      subApi.frame(p.movie, c.start + d + Math.min(0.3, (c.end - c.start) / 2), 360).then((f) => { if (live) setFrame(f); }, () => { if (live) setFrame(""); });
-      if (p.refStream != null) {
-        const t0 = Math.max(0, c.start + d - 3), t1 = c.end + d + 3;
-        subApi.wave(p.movie, p.refStream, t0, t1, 600).then((v) => { if (live) setWave({ t0, t1, v }); }, () => {});
-        // ภาพความถี่ใช้คำสั่งเดียวกับหน้ากราฟเสียง
-        if (look === "spec" && p.refIdx != null) graphApi.window(p.movie, p.refIdx, t0, t1, 600, 128, true).then((w) => { if (live && w) setSpec({ t0, t1, w }); }, () => {});
-      }
+      subApi.frame(p.movie, ft, 360).then((f) => { frameKeep.set(k, f); if (live) setFrame(f); }, () => { if (live) setFrame(""); });
     }, 120);
     return () => { live = false; clearTimeout(tm); };
-  }, [tab, sel, c, d, p.movie, p.refStream, p.refIdx, look]);
+  }, [tab, c, ft, p.movie]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (tab !== "aeg" || !c || !p.movie || p.refStream == null) return;
+    const k = `${p.movie}|${p.refStream}|${w0.toFixed(3)}|${w1.toFixed(3)}`, got = waveKeep.get(k);
+    if (got) { setWave((x) => (x && x.v === got ? x : { t0: w0, t1: w1, v: got })); return; }
+    let live = true;
+    const tm = setTimeout(() => {
+      subApi.wave(p.movie, p.refStream!, w0, w1, 600).then((v) => { waveKeep.set(k, v); if (live) setWave({ t0: w0, t1: w1, v }); }, () => {});
+    }, 120);
+    return () => { live = false; clearTimeout(tm); };
+  }, [tab, c, w0, w1, p.movie, p.refStream]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ภาพความถี่ใช้คำสั่งเดียวกับหน้ากราฟเสียง ขอเฉพาะตอนเลือกแบบความถี่
+  useEffect(() => {
+    if (tab !== "aeg" || !c || !p.movie || p.refStream == null || look !== "spec" || p.refIdx == null) return;
+    const k = `${p.movie}|${p.refIdx}|${w0.toFixed(3)}|${w1.toFixed(3)}`, got = specKeep.get(k);
+    if (got) { setSpec((x) => (x && x.w === got ? x : { t0: w0, t1: w1, w: got })); return; }
+    let live = true;
+    const tm = setTimeout(() => {
+      graphApi.window(p.movie, p.refIdx!, w0, w1, 600, 128, true).then((w) => { if (!w) return; specKeep.set(k, w); if (live) setSpec({ t0: w0, t1: w1, w }); }, () => {});
+    }, 120);
+    return () => { live = false; clearTimeout(tm); };
+  }, [tab, c, w0, w1, p.movie, p.refStream, p.refIdx, look]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     const el = cv.current;

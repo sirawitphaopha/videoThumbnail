@@ -147,6 +147,13 @@
 .ttl-sub .seg { flex: none; }
 .ttl-sub .seg button { height: 26px; font-size: 12.5px; }
 .ttl-sub .ttl-gap { flex: 1; align-self: stretch; min-width: 8px; }
+/* จอเล็ก ดรอปดาวน์เลือกแทร็กไม่หด ชื่อไฟล์หดแทน (ชี้แล้วขึ้นชื่อเต็มจาก title) ระยะห่างในแถบเหลือ 6 (BUGS ข้อ 362 พี่กันสั่ง "จอเล็กมันทับกัน เเก้เเค่จอเล็ก จอใหญ่ไม่แก้")
+   เดิมที่ 1280 แถบมีที่ 983 ของรวมเกินราว 48 จุด กล่องครอบดรอปดาวน์ถูกบีบเหลือ 131 แต่ดรอปดาวน์กว้าง 179 ล้นไปทับปุ่ม Export · จอกว้างเกิน 1440 ไม่เปลี่ยน */
+@media (max-width: 1440px) {
+  .ttl-sub.subpage-bar { gap: 6px; }
+  .ttl-sub .ttl-dd { flex: none; min-width: 0; }
+  .ttl-sub.subpage-bar .subpage-name { min-width: 40px; }
+}
 .ttl-sub .sv-sep { flex: none; width: 1px; height: 18px; background: color-mix(in srgb, var(--accent) 30%, white); }
 /* แถวบนเดิมย้ายขึ้นแถบชื่อโปรแกรมแล้ว (BUGS ข้อ 149) ระยะบนของหน้าซับไตเติลเหลือ 6 จุดเท่ากันทุกงาน กดสลับดูซับกับ OCR ของไม่ขยับ (มอคอัปพี่กันทัก "ทำไมกดอันนึ ที่ว่างมันขยับ") */
 [data-subtitle-page] .ag { padding-top: 6px; }
