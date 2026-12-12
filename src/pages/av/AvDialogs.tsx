@@ -22,7 +22,7 @@ export default function AvDialogs({ pg }: { pg: AvCtx }) {
     <>
       {codecFor && (() => { const ct = tracks.find((t) => t.key === codecFor); return ct ? (
         <CodecPanel track={ct} encoders={encs} speed={codecSpeed} onClose={() => { setCodecFor(null); setCodecSpeed(null); }}
-          onApply={(convert, pair, convName) => { patch(ct.key, { convert, pair, convName }); setCodecFor(null); setCodecSpeed(null); }} />) : null; })()}
+          onApply={(convert, pair, convName, est) => { patch(ct.key, { convert, pair, convName, convEst: convert ? est ?? null : null }); setCodecFor(null); setCodecSpeed(null); }} />) : null; })()}
       {chapOpen && <ChapterDialog open path={movie.path} duration={movie.duration ?? null} edited={av.chapters}
         onClose={() => setChapOpen(false)} onSave={(chapters) => setAv({ chapters })} />}
       {subFor && (() => { const st = tracks.find((t) => t.key === subFor); return st ? (

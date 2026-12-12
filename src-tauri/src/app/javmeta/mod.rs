@@ -17,6 +17,7 @@ pub mod names;
 pub mod localcovers;
 pub mod fetch_json;
 pub mod fetch_cache;
+pub mod fetch_files;
 pub mod webview_js;
 pub mod covers_img;
 pub mod jsonfile;
@@ -229,3 +230,7 @@ pub fn jav_nfo_export(
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "audit_tests.rs"]
+mod audit_tests;

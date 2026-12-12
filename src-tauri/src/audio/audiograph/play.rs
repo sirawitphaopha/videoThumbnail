@@ -4,7 +4,7 @@
 //! ① ffmpeg ถอดได้ทุกชนิด (ค่าตั้งต้น)
 //! ② flac.exe กับ wvunpack.exe ข้ามไปกลางไฟล์ได้ (--skip --until) ถอดทีละก้อน ส่งเป็น WAV ทางท่อให้ ffmpeg แปลงอัตราสุ่มกับช่อง
 //! ③ Monkey's Audio เรียก MACDll64.dll ตรง ข้ามไปกลางไฟล์ได้ (c_APEDecompress_Seek) ส่งเสียงดิบทางท่อให้ ffmpeg แปลง
-//! ④ lame.exe กับ Takc.exe ข้ามไปกลางไฟล์ไม่ได้ ถอดทั้งไฟล์เป็น WAV ชั่วคราวครั้งเดียว (tmp/play-*.wav กวาดทิ้งตอนเปิดโปรแกรม) แล้วตัดทีละก้อนจากไฟล์นั้น
+//! ④ lame.exe กับ Takc.exe ข้ามไปกลางไฟล์ไม่ได้ ถอดทั้งไฟล์เป็น WAV ชั่วคราวครั้งเดียว (tmp/play-*.wav กวาดทิ้งตอนเปิดโปรแกรม เก็บไว้ไม่เกิน 2 ไฟล์ เช็กที่ว่างก่อนถอด) แล้วตัดทีละก้อนจากไฟล์นั้น
 //! ตัวถอดของ codec ใช้ได้เฉพาะไฟล์ชนิดนั้นตรง ๆ (.flac .wv .ape .tak .mp3 แทร็กแรก) · ถอดไม่ได้คืนข้อความขึ้นต้น DECODER: หน้าจอลอง ffmpeg แล้วบอกผู้ใช้
 //! ไม่แตะไฟล์ของผู้ใช้
 #![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
@@ -166,11 +166,41 @@ fn temp_of(work: &Path, dec: &str, path: &Path) -> PathBuf {
 /// เดิมสองคำขอพร้อมกันลบและเขียนไฟล์ .partial.wav ชื่อเดียวกัน ชนกันบน Windows (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 19)
 static WHOLE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// ไฟล์ WAV ที่ถอดทั้งไฟล์เก็บไว้ไม่เกินเท่านี้ (ไฟล์ที่ฟังอยู่กับไฟล์ก่อนหน้า) · เดิมไม่จำกัด ฟังทั้งอัลบั้มค้าง 1 ถึง 2 GB ในไดรฟ์ C จนปิดโปรแกรม (AUDIT 2026-12-12 ข้อ 58)
+pub const PLAY_KEEP: usize = 2;
+
+/// ที่ว่างที่ต้องมีก่อนถอดทั้งไฟล์ · WAV ใหญ่กว่า MP3 ราว 11 เท่าที่ 128 kbps เผื่อเป็น 12 · TAK ราวสองเท่า เผื่อเป็น 3 · บวกเผื่อ 64 MB
+pub fn whole_need(dec: &str, src_bytes: u64) -> u64 {
+    src_bytes.saturating_mul(if dec == "lame" { 12 } else { 3 }).saturating_add(64 * 1024 * 1024)
+}
+
+/// ลบไฟล์ play-*.wav เก่าในโฟลเดอร์ชั่วคราว เหลือไฟล์ keep กับไฟล์ที่ใช้ล่าสุดรวม PLAY_KEEP ไฟล์ · ไฟล์ที่ยังเปิดอ่านอยู่ Windows ไม่ให้ลบ ข้ามไป · คืนจำนวนที่ลบ
+pub fn prune_play(work: &Path, keep: &Path) -> usize {
+    let mut old: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work).into_iter().flatten().flatten()
+        .filter(|e| { let n = e.file_name().to_string_lossy().to_string(); n.starts_with("play-") && n.ends_with(".wav") && !n.ends_with(".partial.wav") })
+        .map(|e| e.path()).filter(|p| p != keep)
+        .map(|p| (std::fs::metadata(&p).and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), p)).collect();
+    old.sort_by_key(|x| std::cmp::Reverse(x.0));
+    old.into_iter().skip(PLAY_KEEP.saturating_sub(1)).filter(|(_, p)| std::fs::remove_file(p).is_ok()).count()
+}
+
+/// ไฟล์ที่ถอดไว้แล้วถูกใช้อีก ขยับเวลาแก้เป็นตอนนี้ ตัวลบของเก่าจะได้เก็บไว้
+fn touch(p: &Path) {
+    let _ = std::fs::File::options().write(true).open(p).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+}
+
 fn whole(tools: &Path, user: &Path, work: &Path, dec: &str, path: &Path) -> Result<PathBuf, String> {
     let _one = crate::app::lock::LockExt::lock_or_recover(&WHOLE);
     let out = temp_of(work, dec, path);
-    if out.exists() { return Ok(out); }
+    if out.exists() { touch(&out); return Ok(out); }
     std::fs::create_dir_all(work).map_err(|e| format!("DECODER: {e}"))?;
+    // ถอดไฟล์ใหม่ ลบของเก่าก่อน แล้วเช็กที่ว่าง · ไม่พอคืน DECODER: หน้าจอเล่นด้วย ffmpeg ที่ถอดทีละก้อนแทน ไม่ต้องใช้ไฟล์ชั่วคราว
+    prune_play(work, &out);
+    let need = whole_need(dec, std::fs::metadata(path).map(|m| m.len()).unwrap_or(0));
+    let free = crate::app::outfile::free_space(work);
+    if free < need {
+        return Err(format!("DECODER: ที่ว่างในโฟลเดอร์ชั่วคราวไม่พอถอดทั้งไฟล์ ต้องใช้ราว {} MB มีว่าง {} MB", need / 1_048_576, free / 1_048_576));
+    }
     let part = out.with_extension("partial.wav");
     let _ = std::fs::remove_file(&part);
     let (dir, name, args): (PathBuf, &str, Vec<OsString>) = if dec == "lame" {
@@ -187,6 +217,7 @@ fn whole(tools: &Path, user: &Path, work: &Path, dec: &str, path: &Path) -> Resu
         return Err(format!("DECODER: {name} ถอดไม่ได้  {why}"));
     }
     std::fs::rename(&part, &out).map_err(|e| format!("DECODER: {e}"))?;
+    prune_play(work, &out);
     Ok(out)
 }
 

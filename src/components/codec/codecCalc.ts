@@ -99,7 +99,19 @@ export function lameRate(v: Vals): number | null {
   if (v.stereo === "Mono") return b <= 32 ? 22050 : b <= 40 ? 24000 : b <= 56 ? 32000 : null;
   return b <= 40 ? 16000 : b <= 48 ? 22050 : b <= 64 ? 24000 : b <= 96 ? 32000 : b <= 112 ? 44100 : null;
 }
-export function outFormat(id: string, eng: string, v: Vals, src: { ch: number; rate: number | null; bits: number | null }) {
+/** ค่าในการ์ดทำให้ตัวอย่างเสียงเปลี่ยนไหม · กติกาเดียวกับ alters_samples ใน src-tauri/src/audio/encode/depth.rs */
+export function alters(spec: EncodeSpec, srcCh: number | null): boolean {
+  const sp = spec.speed && spec.speed[0] > 0 && spec.speed[1] > 0 && Math.abs(spec.speed[0] - spec.speed[1]) > 1e-6;
+  return !!sp || Math.abs(spec.gain ?? 0) > 1e-9 || !!spec.loudnorm || spec.rate != null || (spec.channels != null && (srcCh == null || spec.channels < srcCh));
+}
+/** ความลึกบิตที่ตัวแปลงแบบไม่เสียคุณภาพได้รับ เมื่อการ์ดตั้งบิตเป็นตามต้นฉบับ · กติกาเดียวกับ depth::plan (AUDIT 2026-12-12 ข้อ 51 52 56)
+ *  ต้นทาง 16 บิตที่แต่งเสียงได้ 24 · ต้นทาง 32 บิตจำนวนเต็ม flac กับ wavpack ตัวต้นฉบับได้ 32 · WavPack ของ ffmpeg เก็บตามต้นทาง · ที่เหลือ 24 */
+export function pipeBits(id: string, eng: string, srcBits: number | null | undefined, float: boolean, altered: boolean): number {
+  if (srcBits && srcBits <= 16) return altered ? 24 : 16;
+  if (srcBits && srcBits > 24) return (eng === "native" && !float && (id === "flac" || id === "wv")) || (id === "wv" && eng === "ffmpeg") ? 32 : 24;
+  return 24;
+}
+export function outFormat(id: string, eng: string, v: Vals, src: { ch: number; rate: number | null; bits: number | null; float?: boolean; altered?: boolean }) {
   let ch = v.channels && v.channels !== "src" ? Math.min(Number(v.channels), src.ch) : src.ch;
   let rate = v.rate && v.rate !== "src" ? Number(v.rate) : src.rate;
   let bits: number | null = null;
@@ -117,7 +129,7 @@ export function outFormat(id: string, eng: string, v: Vals, src: { ch: number; r
     else if (id === "aac") rate = eng === "ffmpeg" ? Math.min(rate, 96000) : Math.min(rate, 48000); // qaac ลดเป็น 48 kHz (HE-AAC ลดที่ ffmpeg ก่อน encode.rs)
   }
   if (id === "flac" || id === "alac" || id === "wv" || id === "ape" || id === "tak") {
-    bits = v.bits && v.bits !== "src" ? Number(v.bits) : src.bits && src.bits <= 16 ? 16 : 24;
+    bits = v.bits && v.bits !== "src" ? Number(v.bits) : pipeBits(id, eng, src.bits, !!src.float, !!src.altered);
     // WavPack ของ ffmpeg เขียนเสียง 24 บิตเป็น 32 บิต ตัวอย่างเสียงตรงกันทุกตัว ไฟล์เล็กกว่าแบบ 24 บิต
     if (id === "wv" && eng === "ffmpeg" && bits > 16) bits = 32;
   }

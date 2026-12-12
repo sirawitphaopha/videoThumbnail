@@ -9,7 +9,7 @@ import { SPEC_KEYS, engines, presetVals, matchPreset, loadLast, valsOf, chName }
 export type CpProps = {
   track: MergeTrack;
   encoders: EncoderInfo[] | null;
-  onApply: (convert: EncodeSpec | null, pair: boolean, convName: string) => void;
+  onApply: (convert: EncodeSpec | null, pair: boolean, convName: string, est?: number | null) => void;
   onClose: () => void;
   /** ความเร็วเสียงตั้งต้น เช่น 25>23.976 จากตัวช่วยหาดีเลย์ · ไม่ส่ง = ตามค่าที่ตั้งไว้ของแทร็ก */
   speed?: string | null;

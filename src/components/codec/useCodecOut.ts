@@ -5,17 +5,19 @@ import { convertApi, encodeApi, inApp } from "../../lib/api";
 import { advSize, type SizeCtx, type Vals } from "../../lib/codecAdv";
 import { ftName, isLossless } from "../../lib/ftypes";
 import { fmtSize } from "../../lib/format";
-import { baseName, saveLast, outFormat } from "./codecCalc";
+import { alters, baseName, pipeBits, saveLast, outFormat } from "./codecCalc";
 import type { Cp0 } from "./codecCtx";
 
 export function useCodecOut(cx: Cp0) {
   const { blocked, c, eng, engUse, live, p, pair, setPlan, setPlanErr, spec, speed, srcCh, t, tab, vals } = cx;
+  // ต้นทาง float ตัวแปลงส่ง 32 บิตไม่ได้ ฝั่ง Rust ต้องรู้ก่อนสร้างคำสั่ง (AUDIT 2026-12-12 ข้อ 52)
+  const srcFloat = /^pcm_f/.test(t.codec || "");
   useEffect(() => {
     let alive = true;
     setPlanErr(null);
-    encodeApi.preview(spec, baseName(t.src), t.ff ?? t.tid, t.channels, t.bits, t.rate).then((r) => { if (alive) setPlan(r); }, (e) => { if (alive) { setPlan(null); setPlanErr(String(e)); } });
+    encodeApi.preview({ ...spec, srcFloat }, baseName(t.src), t.ff ?? t.tid, t.channels, t.bits, t.rate).then((r) => { if (alive) setPlan(r); }, (e) => { if (alive) { setPlan(null); setPlanErr(String(e)); } });
     return () => { alive = false; };
-  }, [spec, t.src, t.ff, t.tid, t.channels, t.bits, t.rate]);
+  }, [spec, srcFloat, t.src, t.ff, t.tid, t.channels, t.bits, t.rate]);
 
   // ขนาดที่คาด · ความยาวหลังเปลี่ยนความเร็ว ช่องกับอัตราสุ่มของไฟล์ใหม่ ความลึกบิตที่ตัวแปลงได้รับ
   const ctxOf = (v: Vals): SizeCtx | null => {
@@ -24,7 +26,7 @@ export function useCodecOut(cx: Cp0) {
     let ch = v.channels && v.channels !== "src" ? Number(v.channels) : srcCh ?? 2;
     if (c.id === "mp3") ch = v.stereo === "Mono" ? 1 : Math.min(2, ch);
     if (c.id === "ac3") ch = Math.min(6, ch);
-    const bits = v.bits && v.bits !== "src" ? Number(v.bits) : t.bits && t.bits <= 16 ? 16 : 24;
+    const bits = v.bits && v.bits !== "src" ? Number(v.bits) : pipeBits(c.id, engUse, t.bits, srcFloat, alters(spec, srcCh));
     return { secs: t.duration * (sp ? sp[0] / sp[1] : 1), ch, rate: v.rate && v.rate !== "src" ? Number(v.rate) : t.rate ?? 48000, bits };
   };
   const ctx = ctxOf(live);
@@ -37,15 +39,15 @@ export function useCodecOut(cx: Cp0) {
     if (!inApp || !t.duration || !t.src) return;
     let alive = true;
     const tm = setTimeout(() => {
-      convertApi.sizeProbe(t.src, t.ff ?? t.tid, spec, t.channels, t.bits, t.rate, t.duration!, !!p.convertPage)
-        .then((r) => { if (alive) setProbe({ key: probeKey, bytes: r.bytes, cover: r.cover }); }, () => {});
+      convertApi.sizeProbe(t.src, t.ff ?? t.tid, { ...spec, srcFloat }, t.channels, t.bits, t.rate, t.duration!, !!p.convertPage)
+        .then((r) => { if (alive && r) setProbe({ key: probeKey, bytes: r.bytes, cover: r.cover }); }, () => {});
     }, 500);
     return () => { alive = false; clearTimeout(tm); };
   }, [probeKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const probed = probe && probe.key === probeKey ? probe : null;
   // ระหว่างรอ ต้นทางกับปลายทางไม่เสียคุณภาพทั้งคู่และรูปแบบเสียงเท่าเดิม คิดจากขนาดเสียงของต้นทางจริงคูณสัดส่วนระดับ (สูตร ① ผลเทสใน ROADMAP)
   const srcAudio = t.bitrate && t.duration ? (t.bitrate * t.duration) / 8 : t.bytes ?? null;
-  const sameFmt = !!ctx && ctx.ch === (srcCh ?? 2) && ctx.rate === (t.rate ?? ctx.rate) && (!t.bits || ctx.bits === (t.bits <= 16 ? 16 : 24)) && !speed;
+  const sameFmt = !!ctx && ctx.ch === (srcCh ?? 2) && ctx.rate === (t.rate ?? ctx.rate) && (!t.bits || ctx.bits === (t.bits <= 16 ? 16 : t.bits > 24 ? 32 : 24)) && !speed;
   const rawBytes = ctx ? (ctx.secs * ctx.rate * ctx.bits * ctx.ch) / 8 : 0;
   const est1 = srcAudio && formulaBytes && rawBytes && c.lossless && isLossless(ftName("audio", t.codec, t.profile)) && sameFmt ? (srcAudio * formulaBytes) / (rawBytes * 0.55) : null;
   const headAudio = probed ? probed.bytes : est1 ?? formulaBytes;
@@ -63,7 +65,7 @@ export function useCodecOut(cx: Cp0) {
     : !srcLossless && c.lossless ? `ต้นทาง ${srcFt} เป็นแบบเสียคุณภาพ การแปลงเป็น ${c.name} ทำให้ไฟล์ใหญ่ขึ้น${upTimes ? `ราว ${upTimes} เท่า` : ""} แต่คุณภาพเสียงไม่ดีขึ้น` : null;
   const name = `${t.name || ""} ${c.name}`.trim();
   // การ์ดเทียบต้นฉบับกับไฟล์ที่จะได้ แถวที่เปลี่ยนเน้นสี (พี่กันสั่ง 11 พ.ย. 2569 "อยากให้มันเป้นการ์ด … เทียบต้นฉบับกับตัวที่กำลังจะแปลง ว่าอะไรเปลี่ยน")
-  const { ch: outCh, rate: outRate, bits: outBits } = outFormat(c.id, engUse, live, { ch: srcCh ?? 2, rate: t.rate ?? null, bits: t.bits ?? null });
+  const { ch: outCh, rate: outRate, bits: outBits } = outFormat(c.id, engUse, live, { ch: srcCh ?? 2, rate: t.rate ?? null, bits: t.bits ?? null, float: srcFloat, altered: alters(spec, srcCh) });
   const outSecs = t.duration ? t.duration * (speed ? Number(speed.split(">")[0]) / Number(speed.split(">")[1]) : 1) : null;
   const outKbps = headAudio && outSecs ? headAudio * 8 / outSecs / 1000 : null;
   const chTxt = (n: number | null | undefined) => (n ? (n === 1 ? "โมโน" : n === 2 ? "2.0 ch" : n === 6 ? "5.1 ch" : n === 8 ? "7.1 ch" : `${n} ช่อง`) : "—");
@@ -84,7 +86,8 @@ export function useCodecOut(cx: Cp0) {
   const apply = () => {
     if (blocked) return;
     saveLast(c.id, { eng, vals, tab });
-    p.onApply(spec, pair, pair && t.inMovie ? name : "");
+    // ส่งขนาดที่ลองแปลงได้ไปด้วย ตัวเลขข้างปุ่มรวมใช้ตัวเดียวกับหัวแผง (AUDIT 2026-12-12 ข้อ 56)
+    p.onApply(spec, pair, pair && t.inMovie ? name : "", probed ? probed.bytes : null);
   };
   return { ctxOf, ctx, formulaBytes, probeKey, probe, setProbe, probed, srcAudio, sameFmt, rawBytes, est1, headAudio, headBytes, sizeFix, srcFt, srcLossless, upTimes, warn, name, outCh, outRate, outBits, outSecs, outKbps, chTxt, khz, kbps, mins, cols, sizePct, apply };
 }

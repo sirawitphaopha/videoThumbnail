@@ -183,3 +183,12 @@ fn tmp_sweep_covers_attachments() {
     assert!(TMP_SWEEP.iter().any(|p| "att-123-0".starts_with(p)));
     assert!(!TMP_SWEEP.iter().any(|p| "subimg-abc".starts_with(p)), "ภาพซับรูปที่เก็บไว้ใช้ซ้ำห้ามโดนกวาด");
 }
+
+/// AUDIT ข้อ 54 · ไฟล์ชั่วคราวของงานรวมกับตัวประเมินขนาดอยู่ในรายชื่อกวาด
+#[test]
+fn sweep_has_merge_and_probe_temps() {
+    for n in ["merge-cover-1-2.jpg", "merge-cover_land-1-2.png", "merge-verify-123", "sizeprobe-9.flac", "delay-preview-3.mkv"] {
+        assert!(TMP_SWEEP.iter().any(|p| n.starts_with(p)), "{n}");
+    }
+    assert!(!TMP_SWEEP.iter().any(|p| "subimg-v3-abc".starts_with(p)));
+}

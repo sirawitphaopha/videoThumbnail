@@ -54,14 +54,34 @@ pub fn conv_estimate(t: &Track) -> Option<u64> {
     let ch = spec.channels.map(|c| c as u64).or(t.channels).unwrap_or(2) as f64;
     let rate = spec.rate.map(|r| r as u64).or(t.rate).unwrap_or(48000) as f64;
     let secs = match spec.speed { Some([a, b]) if a > 0.0 && b > 0.0 => secs * a / b, _ => secs };
+    // แผงตั้งค่าเสียงลองแปลงจริงแล้ว ใช้ตัวเลขนั้น ตัวเลขข้างปุ่มรวมกับในแผงตรงกัน (AUDIT 2026-12-12 ข้อ 56)
+    if let Some(b) = t.conv_est.filter(|b| *b > 0) { return Some(b); }
     let bytes = match spec.codec.as_str() {
-        "flac" | "alac" | "wv" => secs * rate * ch * 3.0 * 0.6,
+        // ความลึกบิตที่ตัวแปลงได้รับจริง 16 24 หรือ 32 (depth.rs) · เดิมคิด 24 บิตทุกไฟล์ ต้นทาง 16 บิตเกินจริงครึ่งเท่า
+        "flac" | "alac" | "wv" => secs * rate * ch * lossless_bytes_per_sample(t, spec) * 0.6,
         _ => {
             let kbps = spec.p.get("bitrate").and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse().ok()))).unwrap_or(320.0);
             secs * kbps * 1000.0 / 8.0
         }
     };
     Some(bytes as u64)
+}
+
+/// ไบต์ต่อตัวอย่างเสียงที่ตัวแปลงแบบไม่เสียคุณภาพได้รับ · ตัดช่องที่ไม่ได้ลดออกก่อนแบบเดียวกับ encode::build
+fn lossless_bytes_per_sample(t: &Track, spec: &crate::audio::encode::EncodeSpec) -> f64 {
+    let mut s = spec.clone();
+    s.src_rate = t.rate.map(|r| r as u32);
+    s.src_float = t.codec.starts_with("pcm_f");
+    if let (Some(c), Some(sc)) = (s.channels, t.channels) && c as u64 >= sc { s.channels = None; }
+    crate::audio::encode::depth::plan(&s, t.bits.map(|b| b as u32)).pipe as f64 / 8.0
+}
+
+/// ธงของแทร็กที่ส่งให้ตัวเขียน MP4 ของ ffmpeg · ffmpeg เขียนธง forced กับป้ายพิเศษลงกล่อง kind ของ MP4 ได้ (ลองกับ ffmpeg 6.1 อ่านกลับครบ)
+/// ป้ายภาษาต้นฉบับ MP4 เก็บไม่ได้ งานรวมเขียนบอกในผล · เดิมส่งแค่ default ธง forced ของซับหายเงียบ (AUDIT 2026-12-12 ข้อ 53)
+pub fn mp4_disposition(t: &Track) -> String {
+    let d: Vec<&str> = [(t.default, "default"), (t.forced, "forced"), (t.hearing_impaired, "hearing_impaired"), (t.visual_impaired, "visual_impaired"), (t.text_descriptions, "descriptions"), (t.commentary, "comment")]
+        .iter().filter(|(on, _)| *on).map(|(_, w)| *w).collect();
+    if d.is_empty() { "0".into() } else { d.join("+") }
 }
 
 /// ไฟล์รูปปกใหม่ที่เขียนลงโฟลเดอร์ชั่วคราวแล้ว
@@ -237,7 +257,7 @@ pub fn mp4_args(movie: &str, tracks: &[Track], cover: Option<&Mp4Cover>, chap: O
         a.push(format!("handler_name={}", t.name).into());
         if t.kind != "video" {
             a.push(format!("-disposition:{i}").into());
-            a.push((if t.default { "default" } else { "0" }).into());
+            a.push(mp4_disposition(t).into());
         }
     }
     if cover.is_some() {

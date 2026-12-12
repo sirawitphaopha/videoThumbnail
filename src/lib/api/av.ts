@@ -18,6 +18,8 @@ export type MergeTrack = {
   mp4: "ok" | "style" | "no"; why: string | null; charset: string | null; delay: number; keep: boolean; inMovie: boolean;
   /** แปลงชนิดเสียงตอนรวม · null = ไม่แปลง · pair แทร็กในหนังแปลงแล้วเพิ่มคู่กับแทร็กเดิม (ค่าตั้งต้นที่พี่กันเคาะ) · convName ชื่อแทร็กใหม่แบบเพิ่มคู่ */
   convert?: EncodeSpec | null; pair?: boolean; convName?: string;
+  /** ขนาดเสียงหลังแปลงที่แผงตั้งค่าเสียงลองแปลงจริงได้ ไบต์ · ตัวเลขข้างปุ่มรวมกับฝั่ง Rust ใช้ค่านี้ก่อนสูตร (AUDIT 2026-12-12 ข้อ 56) */
+  convEst?: number | null;
 };
 /* ---------- ตัวแปลงเสียง (encode.rs · แผนเสียงและซับ ขั้น 3) ---------- */
 /** ค่าในแผงตั้งค่าเสียง · codec opus aac mp3 ac3 eac3 flac wv · encoder native ffmpeg qaac fdkaac · p ค่าของการ์ดแต่ละใบ ชื่อเดียวกับมอคอัป */
@@ -26,6 +28,8 @@ export type EncodeSpec = {
   gain?: number; loudnorm?: boolean; speed?: [number, number] | null; p: Record<string, string | number | boolean>;
   /** เปลี่ยนความเร็วแล้วคงระดับเสียงแบบในไฟล์ · ไม่ส่งหรือ false = คืนระดับเสียง (ข้อ 29) */
   keepPitch?: boolean;
+  /** ต้นทางเป็นเสียง float (pcm_f32 pcm_f64) · ใช้ตัดสินว่าตัวแปลงส่ง 32 บิตได้ไหม (AUDIT 2026-12-12 ข้อ 52) */
+  srcFloat?: boolean;
 };
 export type EncodeStep = { tool: string; args: string[] };
 /** คำสั่งที่จะรันจริง · text แบบพิมพ์ใน Command Prompt ได้ */

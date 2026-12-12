@@ -42,3 +42,26 @@ fn finds_folder_fonts_first_then_windows() {
     assert_eq!(mime_of(Path::new("a.otf")), "font/otf");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// ซับใช้ตัวหนาตัวเอียงจากสไตล์และคำสั่ง \b \i ในบรรทัด เก็บครบทุกแบบ (AUDIT-2026-12-12 ข้อ 24 · BUGS ข้อ 447.2)
+#[test]
+fn reads_bold_italic_wants_from_styles_and_tags() {
+    let ass = "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic\nStyle: Default,Tahoma,48,&H0,&H0,&H0,&H0,0,0\nStyle: Title,Georgia,60,&H0,&H0,&H0,&H0,-1,0\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\i1}เอียง{\\i0\\b1}หนา{\\b0\\blur2}ปกติ\nDialogue: 0,0:00:03.00,0:00:04.00,Title,,0,0,0,,{\\fnComic Sans MS\\b0}ป้าย{\\r}ชื่อเรื่อง\n";
+    let got: Vec<String> = ass_font_wants(ass).iter().map(|w| w.label()).collect();
+    assert_eq!(got, ["Tahoma", "Georgia Bold", "Tahoma Italic", "Tahoma Bold", "Comic Sans MS"], "{got:?}");
+    let w = FontWant { name: "Tahoma".into(), bold: true, italic: false };
+    assert!(w.matches(&Face { names: vec!["Tahoma".into()], weight: 700, italic: false }));
+    assert!(!w.matches(&Face { names: vec!["Tahoma".into()], weight: 400, italic: false }), "ตัวปกติไม่นับเป็นตัวหนา");
+}
+
+/// มีไฟล์ตัวหนาอยู่ด้วย หาเจอทั้งตัวปกติและตัวหนา เป็นคนละไฟล์ · ไม่มีไฟล์ตัวหนา ไม่ขึ้นซ้ำ (AUDIT-2026-12-12 ข้อ 24 · BUGS ข้อ 447.2)
+#[test]
+fn finds_bold_file_beside_regular() {
+    let win = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into())).join("Fonts");
+    if !win.join("tahomabd.ttf").exists() { return; }
+    let hits = find_styled(Path::new(""), &[FontWant::regular("Tahoma"), FontWant { name: "Tahoma".into(), bold: true, italic: false }]);
+    assert_eq!(hits.len(), 2, "{hits:?}");
+    assert!(hits[1].file.as_deref().unwrap_or("").to_lowercase().ends_with("tahomabd.ttf"), "{hits:?}");
+    let only = find_styled(Path::new(""), &[FontWant::regular("Georgia"), FontWant { name: "Georgia".into(), bold: false, italic: true }]);
+    assert!(only.iter().all(|h| h.file.is_some()), "{only:?}");
+}

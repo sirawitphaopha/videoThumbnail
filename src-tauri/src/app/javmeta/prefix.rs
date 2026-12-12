@@ -58,7 +58,7 @@ fn file_of(app: &AppHandle) -> Option<PathBuf> {
 }
 
 fn read(path: &Path) -> BTreeMap<String, Learned> {
-    fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    super::jsonfile::read_or_default(path)
 }
 
 /// แยกเลขค่ายจากรหัสภายใน 1start00608 → (START, "1") · h_346rebd01086 → (REBD, "h_346") · ไม่มีเลขค่ายคืน None
@@ -111,10 +111,9 @@ pub fn learn(app: &AppHandle, label: &str, prefix: &str, source: &str) -> bool {
     if lookup(app, &up).as_deref() == Some(prefix) { return false; }
     let Some(path) = file_of(app) else { return false };
     let _one = LOCK.lock_or_recover();
-    let mut map = read(&path);
-    map.insert(up.clone(), Learned { prefix: prefix.to_string(), source: source.to_string(), at: chrono_now() });
-    if let Some(dir) = path.parent() { let _ = fs::create_dir_all(dir); }
-    let ok = serde_json::to_vec_pretty(&map).ok().map(|b| fs::write(&path, b).is_ok()).unwrap_or(false);
+    // บันทึกแบบปลอดภัย อ่านของเดิมไม่ได้ไม่ทับ (AUDIT-2026-12-12 ข้อ 35 · BUGS ข้อ 450.8)
+    let rec = Learned { prefix: prefix.to_string(), source: source.to_string(), at: chrono_now() };
+    let ok = super::jsonfile::update::<BTreeMap<String, Learned>>(&path, |map| { map.insert(up.clone(), rec); }).is_ok();
     if ok { actlog::note("เรียนเลขค่าย FANZA", &format!("{up} ใช้ {prefix} · จาก{source}")); }
     ok
 }

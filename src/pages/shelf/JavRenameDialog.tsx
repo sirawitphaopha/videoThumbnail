@@ -80,6 +80,8 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
           <button key={pr} type="button" className="btn btn-ghost btn-sm" onClick={() => setPattern(pr)}>{pr}</button>
         ))}
       </div>
+      {/* ป้ายฉบับกับเลขแผ่นจากชื่อเดิมไม่หาย (AUDIT-2026-12-12 ข้อ 13 · BUGS ข้อ 447.1) */}
+      <div className="small" style={{ marginBottom: 8 }} data-jav-rename-tail>ป้ายจากชื่อเดิม เช่น -UC -C -4K และเลขแผ่น -cd1 -cd2 ต่อท้ายชื่อใหม่ให้เอง หรือใส่ {"{edition}"} กับ {"{part}"} ในแพตเทิร์นเพื่อวางตำแหน่งเอง</div>
       <div className="tblwrap" style={{ maxHeight: 380 }}>
         <table>
           <thead>

@@ -80,6 +80,15 @@ pub(super) fn nav_ok(url: &Url) -> bool {
         || TABS.lock_or_recover().allowed.iter().any(|a| host_ok(&h, a))
 }
 
+/// จำเว็บที่อนุญาตเพิ่มเป็นชุด ไม่แทนที่ · เปิดอีกเว็บจากรหัสแล้วแท็บเดิมของเว็บแรกยังกดลิงก์ในหน้าได้
+/// เดิมจำเว็บที่เปิดจากรหัสได้ทีละเว็บ แท็บเดิมกดลิงก์ไม่ไปเงียบ ๆ (AUDIT-2026-12-12 ข้อ 28 · BUGS ข้อ 450.1)
+pub(super) fn allow_host(host: &str) {
+    let h = host.trim().trim_start_matches("www.").to_ascii_lowercase();
+    if h.is_empty() { return; }
+    let mut t = TABS.lock_or_recover();
+    if !t.allowed.contains(&h) { t.allowed.push(h); }
+}
+
 fn window(app: &AppHandle) -> Option<Window> {
     app.get_window(WIN_LABEL)
 }
@@ -312,12 +321,7 @@ fn typed_url(input: &str) -> Result<Url, String> {
         return Err("เปิดได้เฉพาะลิงก์ http กับ https".into());
     }
     if let Some(h) = url.host_str() {
-        let h = h.to_ascii_lowercase();
-        let h = h.trim_start_matches("www.").to_string();
-        let mut t = TABS.lock_or_recover();
-        if !t.allowed.contains(&h) {
-            t.allowed.push(h);
-        }
+        allow_host(h);
     }
     Ok(url)
 }

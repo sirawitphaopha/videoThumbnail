@@ -26,7 +26,24 @@ export type Row = {
   /** ปกที่ดึงมาพร้อมข้อมูล ครอปและเทียบแล้ว ยังไม่จับคู่ (BUGS ข้อ 369.7.1) */
   cover: CoverRec | null;
   coverBusy: boolean;
+  /** ข้อมูลเดิมที่แก้เองไว้ (source manual) · ดึงซ้ำแล้วบันทึก เติมเฉพาะช่องที่ว่าง ไม่ทับ (AUDIT-2026-12-12 ข้อ 34) */
+  manual?: JavMeta | null;
 };
+
+/** รหัสเดียวกันไหม ไม่สนตัวพิมพ์ ขีด ช่องว่าง */
+export const sameCode = (a: string, b: string) => a.replace(/[-\s]/g, "").toUpperCase() === b.replace(/[-\s]/g, "").toUpperCase();
+
+/** บันทึกทับข้อมูลที่แก้เอง · ช่องที่แก้เองไว้คงเดิม เติมเฉพาะช่องที่ว่างจากข้อมูลที่ดึงมา (AUDIT-2026-12-12 ข้อ 34 · BUGS ข้อ 450.7) */
+export function keepManual(manual: JavMeta, got: JavMeta): JavMeta {
+  const pick = (a: string, b: string) => (a.trim() ? a : b);
+  return {
+    ...got,
+    titleOrig: pick(manual.titleOrig, got.titleOrig), titleEn: pick(manual.titleEn, got.titleEn), releaseDate: pick(manual.releaseDate, got.releaseDate),
+    studio: pick(manual.studio, got.studio), label: pick(manual.label, got.label), series: pick(manual.series, got.series), director: pick(manual.director, got.director),
+    actresses: manual.actresses.length ? manual.actresses : got.actresses, tags: manual.tags.length ? manual.tags : got.tags,
+    coverUrl: pick(manual.coverUrl, got.coverUrl), source: "manual",
+  };
+}
 
 /** ช่องติ๊กแบบเดียวกับตารางแทร็กในหน้าเสียงและซับ (BUGS ข้อ 369.6 เดิมช่องติ๊กดิบของเบราว์เซอร์กับปุ่มป้าย ดึง/ไม่ดึง) */
 const Cbx = ({ on }: { on: boolean }) => <span className={"cbx " + (on ? "on" : "off")}>{on && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>;
@@ -73,7 +90,7 @@ export default function JavBatchDialog(p: {
         const existing = map[movie.id] ?? null;
         const parsed = await javApi.parseCode(movie.name + "." + movie.ext).catch(() => ({ code: "", confidence: "none" as CodeConfidence, tags: [] as string[] }));
         const code = existing?.code || parsed.code;
-        return { movie, code, confidence: existing?.code ? "exact" : parsed.confidence, checked: !!code, busy: false, meta: existing, err: "", tags: parsed.tags ?? [], cover: null, coverBusy: false };
+        return { movie, code, confidence: existing?.code ? "exact" : parsed.confidence, checked: !!code, busy: false, meta: existing, err: "", tags: parsed.tags ?? [], cover: null, coverBusy: false, manual: existing?.source === "manual" ? existing : null };
       }),
     ).then(async (list) => {
       // ปกที่เตรียมไว้แล้วจากรอบก่อน โชว์ตั้งแต่เปิดหน้าต่าง (BUGS ข้อ 386 เดิมเปิดใหม่แล้วเห็นแต่ปุ่มตั้งค่าปก)
@@ -141,7 +158,9 @@ export default function JavBatchDialog(p: {
       try {
         // ป้ายเวอร์ชันจากชื่อไฟล์เก็บเป็นแท็ก กรองได้ (BUGS ข้อ 374 "สำคัญคือสิ่งที่บอกว่าอันเซ็นแหละ")
         const extra = r.tags.map((t) => EDITION_LABEL[t] ?? t).filter((t) => !r.meta!.tags.includes(t));
-        await save({ ...r.meta, tags: [...extra, ...r.meta.tags], code: r.code.trim().toUpperCase() || r.meta.code, updatedAt: new Date().toISOString() });
+        // ข้อมูลเดิมแก้เองไว้ และรหัสยังตรงกัน เติมเฉพาะช่องที่ว่าง ไม่ทับทั้งเรื่อง
+        const base = r.manual && r.meta !== r.manual && sameCode(r.manual.code, r.code) ? keepManual(r.manual, r.meta) : r.meta;
+        await save({ ...base, tags: [...extra.filter((t) => !base.tags.includes(t)), ...base.tags], code: r.code.trim().toUpperCase() || base.code, updatedAt: new Date().toISOString() });
         ok++;
       } catch { /* ข้ามรายการที่พัง */ }
       // ยืนยันแล้วจับคู่ปกทันที แบบจับคู่อย่างเดียว ไม่เขียนไฟล์ · ปกเดิมในเครื่องไม่ตรงกับปกจากเว็บ ไม่จับคู่เอง ส่งไปตรวจในตั้งค่า

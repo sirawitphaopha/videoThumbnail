@@ -64,6 +64,8 @@ pub struct Track {
     pub pair: bool,
     /// ชื่อแทร็กใหม่ที่ได้จากการแปลงแบบเพิ่มคู่ · ว่าง = ชื่อเดิมต่อด้วยชนิดใหม่
     pub conv_name: String,
+    /// ขนาดเสียงหลังแปลงที่แผงตั้งค่าเสียงลองแปลงจริงได้ (ไบต์) · ไม่มี = ใช้สูตร (AUDIT 2026-12-12 ข้อ 56)
+    pub conv_est: Option<u64>,
 }
 
 /// ffprobe codec_name จากรหัส codec ของ mkvmerge · ใช้ตอนจับคู่ ffprobe ไม่ได้
@@ -180,6 +182,7 @@ pub fn probe_source(tools: &Path, file: &Path, in_movie: bool) -> Result<Vec<Tra
             convert: None,
             pair: true,
             conv_name: String::new(),
+            conv_est: None,
         }
     }).collect())
 }

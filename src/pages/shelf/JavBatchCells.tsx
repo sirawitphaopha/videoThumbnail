@@ -8,14 +8,20 @@ import { CoverCard, METHOD_LABEL, TallPreview } from "../settings/SetAdultCovers
 import Dialog from "../../components/Dialog";
 import { useToast } from "../../components/Toasts";
 import { actressLabel } from "../../lib/javMeta";
-import type { Row } from "./JavBatchDialog";
+import { sameCode, type Row } from "./JavBatchDialog";
 
 export type Step = { code: string; source: string; n: number; total: number; t0: number };
+
+/** แก้รหัสหลังดึงแล้ว ข้อมูลกับปกของรหัสเดิมล้างทิ้ง ต้องดึงใหม่ ไม่เอาข้อมูลเรื่องเดิมไปลงรหัสใหม่ (AUDIT-2026-12-12 ข้อ 34 · BUGS ข้อ 450.7) */
+export function codeChanged(x: Row, v: string): Row {
+  const keep = !x.meta || !v.trim() || sameCode(x.meta.code, v);
+  return keep ? { ...x, code: v } : { ...x, code: v, meta: null, cover: null, err: "" };
+}
 
 export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispatch<SetStateAction<Row[]>> }) {
   return (
     <td>
-      <div style={{ width: 140 }}><ThaiInput label={`รหัสของ ${r.movie.name}`} value={r.code} onChange={(v) => setRows((prev) => prev.map((x, k) => (k === i ? { ...x, code: v } : x)))} /></div>
+      <div style={{ width: 140 }}><ThaiInput label={`รหัสของ ${r.movie.name}`} value={r.code} onChange={(v) => setRows((prev) => prev.map((x, k) => (k === i ? codeChanged(x, v) : x)))} /></div>
       <div style={{ marginTop: 3 }} className="jedit">
         <span className={"javpill " + (r.confidence === "exact" ? "ok" : "warn")}>
           {r.confidence === "exact" ? "แม่นยำ" : r.confidence === "guess" ? "เดาจากชื่อ" : "กรอกเอง"}
@@ -34,6 +40,7 @@ export function InfoCell({ r, mode, step, onSettings }: { r: Row; mode: "romaji"
         : `กำลังเริ่มดึงข้อมูล · ${step ? Math.round((Date.now() - step.t0) / 1000) : 0} วินาที`}</span> : r.err ? <OnlineOffHint err={r.err} onSettings={onSettings} /> : r.meta ? (
         <>
           <div className="small">{r.meta.actresses.length ? r.meta.actresses.map((a) => actressLabel(a, mode)).join(", ") : <span style={{ color: "var(--txt3)" }}>ไม่ระบุนักแสดง</span>} {r.meta.studio ? `· ${r.meta.studio}` : ""}</div>
+          {r.manual && r.meta !== r.manual && <div style={{ marginTop: 3 }}><span className="javpill warn" data-jav-manual-keep title="ข้อมูลเดิมของเรื่องนี้แก้เองไว้ บันทึกแล้วคงช่องที่แก้เอง เติมเฉพาะช่องที่ว่าง">แก้เองไว้ เติมเฉพาะช่องที่ว่าง</span></div>}
         </>
       ) : <span className="small" style={{ color: "var(--txt3)" }}>ยังไม่ได้ดึง</span>}
     </td>

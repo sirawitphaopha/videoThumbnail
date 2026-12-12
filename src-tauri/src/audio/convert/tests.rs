@@ -294,3 +294,15 @@ fn expand_folder_to_audio_files() {
     assert_eq!(expand_paths(&[root.join("อัลบั้ม").to_string_lossy().to_string()], &exts, 2).len(), 2, "ไม่เกินเพดาน");
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+/// AUDIT ข้อ 55 · ใส่ข้อมูลเพลงรอบสองต้องใช้ที่สองไฟล์
+#[test]
+fn need_doubles_for_remux_meta() {
+    let one = need_bytes("flac", 60.0, 48000, 2, 3.0, false);
+    let two = need_bytes("flac", 60.0, 48000, 2, 3.0, true);
+    let pad = 16 * 1024 * 1024;
+    assert_eq!(two - pad, (one - pad) * 2);
+    assert_eq!(need_bytes("wv", 60.0, 48000, 2, 3.0, true), need_bytes("wv", 60.0, 48000, 2, 3.0, false), "WavPack ใส่แท็กเองในไฟล์เดียว");
+    assert_eq!(need_bytes("opus", 60.0, 48000, 2, 3.0, true), need_bytes("opus", 60.0, 48000, 2, 3.0, false));
+    assert_eq!(need_bytes("mp3", 80.0, 48000, 2, 3.0, true), (80.0 * 1_000_000.0 / 8.0 * 2.0) as u64 + pad);
+}

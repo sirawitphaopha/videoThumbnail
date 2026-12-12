@@ -3,6 +3,7 @@
 import { type FontHit } from "../../lib/api";
 import { type AvTrack } from "../../lib/avJob";
 import { spaceShort, useFree } from "../../lib/drives";
+import { alters, pipeBits } from "../../components/codec/codecCalc";
 import { baseName } from "./parts";
 import type { C1 } from "./avCtx";
 
@@ -31,7 +32,8 @@ export function useAvSummary(c: C1) {
   const mp4Style = output === "mp4" ? kept.filter((t) => t.mp4 === "style") : [];
   const vtts = output === "mkv" ? kept.filter((t) => !t.inMovie && t.codec === "webvtt") : [];
   const longer = kept.filter((t) => !t.inMovie && t.kind === "audio" && t.longerBy != null && Math.abs(t.longerBy) >= 2);
-  const removedBytes = tracks.filter((t) => !t.keep && t.inMovie).reduce((s, t) => s + (t.bytes ?? 0), 0);
+  // แทร็กที่ไม่มีป้ายขนาด (MP4 หลายไฟล์) คิดจากบิตเรตกับความยาว · เดิมนับศูนย์ เอาเสียง 3 GB ออกแล้วขนาดที่คาดไม่ลด (AUDIT 2026-12-12 ข้อ 57)
+  const removedBytes = tracks.filter((t) => !t.keep && t.inMovie).reduce((s, t) => s + rawBytes(t), 0);
   const addedFiles = [...new Set(kept.filter((t) => !t.inMovie).map((t) => t.src))];
   // เสียงที่ตั้งแปลงคิดขนาดใหม่ด้วยสูตรเดียวกับ conv_estimate ฝั่ง Rust (merge/args.rs) · แบบเพิ่มคู่บวกเสียงใหม่ แบบแทนที่ลบเสียงเดิมออก
   // ไฟล์ที่เพิ่มแล้วแปลงใช้ขนาดหลังแปลง (AUDIT ข้อ 80 · เดิมไม่ดูการแปลงเลย และมีบรรทัด addedBytes ที่ได้ศูนย์เสมอ)
@@ -79,13 +81,19 @@ export function useAvSummary(c: C1) {
 /** ขนาดเดิมของแทร็ก ไม่รู้ขนาดคิดจากบิตเรตกับความยาว */
 export const rawBytes = (t: AvTrack) => t.bytes ?? (t.bitrate && t.duration ? t.bitrate / 8 * t.duration : 0);
 
-/** ขนาดเสียงหลังแปลง สูตรเดียวกับ conv_estimate ใน src-tauri/src/merge/args.rs · ไม่ได้ตั้งแปลงหรือไม่รู้ความยาวได้ null */
+/** ขนาดเสียงหลังแปลง สูตรเดียวกับ conv_estimate ใน src-tauri/src/merge/args.rs · ไม่ได้ตั้งแปลงหรือไม่รู้ความยาวได้ null
+ *  แผงตั้งค่าเสียงลองแปลงจริงแล้ว (convEst) ใช้ตัวเลขนั้นก่อน ตรงกับหัวแผง (AUDIT 2026-12-12 ข้อ 56) · สูตรสำรองใช้ความลึกบิตที่ตัวแปลงได้รับจริง */
 export function convBytes(t: AvTrack): number | null {
   const spec = t.convert;
-  if (!spec || !t.duration) return null;
+  if (!spec) return null;
+  if (t.convEst && t.convEst > 0) return t.convEst;
+  if (!t.duration) return null;
   const ch = spec.channels ?? t.channels ?? 2, rate = spec.rate ?? t.rate ?? 48000;
   const secs = spec.speed && spec.speed[0] > 0 && spec.speed[1] > 0 ? t.duration * spec.speed[0] / spec.speed[1] : t.duration;
-  if (spec.codec === "flac" || spec.codec === "alac" || spec.codec === "wv") return secs * rate * ch * 3 * 0.6;
+  if (spec.codec === "flac" || spec.codec === "alac" || spec.codec === "wv") {
+    const fit = { ...spec, rate: spec.rate === t.rate ? null : spec.rate, channels: spec.channels != null && t.channels != null && spec.channels >= t.channels ? null : spec.channels };
+    return secs * rate * ch * pipeBits(spec.codec, spec.encoder || "native", t.bits, /^pcm_f/.test(t.codec), alters(fit, t.channels)) / 8 * 0.6;
+  }
   const kbps = Number(spec.p.bitrate);
   return secs * (Number.isFinite(kbps) && spec.p.bitrate !== "" && spec.p.bitrate != null ? kbps : 320) * 1000 / 8;
 }

@@ -39,6 +39,8 @@ pub struct EncodeSpec {
     pub p: serde_json::Map<String, Value>,
     /// อัตราสุ่มของต้นทาง คนเรียกตั้งก่อนสร้างคำสั่ง (หน้าจอไม่ต้องส่ง) · ใช้คืนอัตราสุ่มหลัง loudnorm
     pub src_rate: Option<u32>,
+    /// ต้นทางเป็นเสียง float (pcm_f32 pcm_f64) · คนเรียกตั้งจาก codec ของต้นทาง · ใช้ตัดสินว่าส่ง 32 บิตได้ไหม (AUDIT 2026-12-12 ข้อ 52)
+    pub src_float: bool,
     /// ALAC 8 ช่อง ติดป้ายช่องเป็น 7.1(wide) ก่อนส่ง (build ตั้งเอง หน้าจอไม่ส่ง)
     #[serde(skip)]
     pub wide71: bool,
@@ -192,9 +194,10 @@ fn ff_head(src: &str, stream: u64, spec: &EncodeSpec, dither16: bool, channels_c
     a
 }
 
-/// ส่วนท้ายของ ffmpeg ที่ส่งเสียงดิบทางท่อ · pcm16 = ส่ง 16 บิต (ลดบิต หรือต้นทาง 16 บิตอยู่แล้ว)
-fn ff_pipe_tail(a: &mut Vec<String>, pcm16: bool) {
-    a.extend(["-c:a".into(), if pcm16 { "pcm_s16le".into() } else { "pcm_s24le".into() }, "-f".into(), "wav".into(), "-".into()]);
+/// ส่วนท้ายของ ffmpeg ที่ส่งเสียงดิบทางท่อ · bits = 16 24 หรือ 32 (depth::plan ตัดสิน)
+fn ff_pipe_tail(a: &mut Vec<String>, bits: u32) {
+    let c = match bits { 16 => "pcm_s16le", 32 => "pcm_s32le", _ => "pcm_s24le" };
+    a.extend(["-c:a".into(), c.into(), "-f".into(), "wav".into(), "-".into()]);
 }
 
 /// ค่า Lowpass ของการ์ด เป็น Hz · Auto หรือไม่ได้ตั้ง = ให้ตัวแปลงเลือกเอง
@@ -219,16 +222,14 @@ pub fn build(spec: &EncodeSpec, src: &str, stream: u64, out: &str, src_channels:
     if capped.codec == "alac" && capped.channels.unwrap_or(src_channels.unwrap_or(2)) > 8 { capped.channels = Some(8); }
     capped.wide71 = capped.codec == "alac" && capped.channels.unwrap_or(src_channels.unwrap_or(2)) == 8;
     let spec = &capped;
-    let lossless = matches!(spec.codec.as_str(), "flac" | "alac" | "wv" | "ape" | "tak");
-    let src16 = src_bits.is_some_and(|b| b > 0 && b <= 16);
-    // ใส่ dither เฉพาะตอนลดบิตจริง · ต้นทาง 16 บิตอยู่แล้วตัดศูนย์ที่เติมไว้ทิ้งได้ตรงทุกตัวอย่าง
-    let dither16 = lossless && spec.bits == Some(16) && !src16;
-    let pcm16 = lossless && (spec.bits == Some(16) || (spec.bits.is_none() && src16));
-    let native = spec.encoder.is_empty() || spec.encoder == "native";
-    let (steps, piped, note): (Vec<Step>, bool, String) = match (spec.codec.as_str(), native, spec.encoder.as_str()) {
+    // ความลึกบิต ใส่ dither เฉพาะตอนลดบิตจริง · ต้นทาง 16 บิตที่แต่งเสียงแล้วส่ง 24 บิต · ต้นทาง 32 บิตส่ง 32 หรือบอกว่าลดเป็น 24 (depth.rs)
+    let depth = depth::plan(spec, src_bits);
+    let native = depth::native(spec);
+    // FLAC ALAC WavPack Monkey's Audio TAK อยู่ lossless.rs (แยกตอนแก้ AUDIT 2026-12-12 ข้อ 51 52 · build ยาวเกิน 200 บรรทัด)
+    let (steps, piped, note): (Vec<Step>, bool, String) = if let Some(x) = lossless::steps(spec, src, stream, out, native, &depth) { x } else { match (spec.codec.as_str(), native, spec.encoder.as_str()) {
         ("opus", true, _) => {
             let mut ff = ff_head(src, stream, spec, false, None);
-            ff_pipe_tail(&mut ff, false);
+            ff_pipe_tail(&mut ff, 24);
             let mode = match spec.s("mode", "VBR").as_str() { "Constrained VBR" => "--cvbr", "Hard CBR" => "--hard-cbr", _ => "--vbr" };
             let mut e = vec!["--quiet".to_string(), "--ignorelength".into(), "--bitrate".into(), fmt_num(spec.n("bitrate", 160.0)), mode.into(), "--comp".into(), fmt_num(spec.n("comp", 10.0)),
                 "--framesize".into(), fmt_num(spec.n("framesize", 20.0))];
@@ -278,82 +279,6 @@ pub fn build(spec: &EncodeSpec, src: &str, stream: u64, out: &str, src_channels:
             ff.extend(["-n".into(), out.into()]);
             (vec![Step { tool: "ffmpeg".into(), args: ff }], false, "ffmpeg ใช้ LAME ข้างใน ค่าเหมือนตัวต้นฉบับ".into())
         }
-        ("flac", true, _) => {
-            let mut ff = ff_head(src, stream, spec, dither16, None);
-            ff_pipe_tail(&mut ff, pcm16);
-            let mut e = vec!["--silent".to_string(), "--ignore-chunk-sizes".into(), format!("-{}", fmt_num(spec.n("level", 8.0))), "-j".into(), fmt_num(spec.n("threads", 4.0))];
-            let block = spec.n("block", 0.0);
-            if block >= 16.0 { e.extend(["-b".into(), fmt_num(block)]); }
-            if spec.on("verify", true) { e.push("-V".into()); }
-            e.extend(["-".into(), "-o".into(), out.into()]);
-            (vec![Step { tool: "ffmpeg".into(), args: ff }, Step { tool: "flac".into(), args: e }], true,
-             if dither16 { "ลดเป็น 16 บิตที่ ffmpeg ก่อน ใส่ dither ให้".into() }
-             else if pcm16 { "ต้นทาง 16 บิต ffmpeg ส่งเสียงดิบ 16 บิตให้ flac ครบทุกบิต".into() }
-             else { "ffmpeg ส่งเสียงดิบ 24 บิตให้ flac ครบทุกบิต".into() })
-        }
-        ("flac", false, _) => {
-            let mut ff = ff_head(src, stream, spec, dither16, None);
-            ff.extend(["-c:a".into(), "flac".into(), "-compression_level".into(), fmt_num(spec.n("level", 8.0))]);
-            let block = spec.n("block", 0.0);
-            if block >= 16.0 { ff.extend(["-frame_size".into(), fmt_num(block)]); }
-            if pcm16 { ff.extend(["-sample_fmt".into(), "s16".into()]); }
-            ff.extend(["-n".into(), out.into()]);
-            (vec![Step { tool: "ffmpeg".into(), args: ff }], false, "FLAC ของ ffmpeg ไม่มีช่อง Threads กับ Verify".into())
-        }
-        // ALAC ด้วย refalac (ชุดเดียวกับ qaac ไม่ต้องใช้ไฟล์ของ Apple) · ไม่มีระดับการบีบ มีแค่โหมดเร็ว (พี่กันสั่ง 10 พ.ย. 2569)
-        ("alac", true, _) => {
-            let mut ff = ff_head(src, stream, spec, dither16, None);
-            ff_pipe_tail(&mut ff, pcm16);
-            let mut e = vec!["--silent".to_string(), "--ignorelength".into()];
-            if spec.s("speed", "Normal") == "Fast" { e.push("--fast".into()); }
-            e.extend(["-".into(), "-o".into(), out.into()]);
-            (vec![Step { tool: "ffmpeg".into(), args: ff }, Step { tool: "refalac64".into(), args: e }], true,
-             if dither16 { "ลดเป็น 16 บิตที่ ffmpeg ก่อน ใส่ dither แล้วส่งให้ refalac".into() } else { "ffmpeg ถอดเสียงส่งทางท่อให้ refalac บีบเป็น ALAC".into() })
-        }
-        ("alac", false, _) => {
-            let mut ff = ff_head(src, stream, spec, dither16, None);
-            ff.extend(["-c:a".into(), "alac".into()]);
-            if spec.s("speed", "Normal") == "Fast" { ff.extend(["-compression_level".into(), "1".into()]); }
-            if pcm16 { ff.extend(["-sample_fmt".into(), "s16p".into()]); }
-            ff.extend(["-n".into(), out.into()]);
-            (vec![Step { tool: "ffmpeg".into(), args: ff }], false, "ALAC ของ ffmpeg ผลเหมือนกัน ไฟล์ใหญ่กว่าเล็กน้อย".into())
-        }
-        ("wv", true, _) => {
-            let mut ff = ff_head(src, stream, spec, dither16, None);
-            ff_pipe_tail(&mut ff, pcm16);
-            let mut e = vec!["-q".to_string(), "-i".into()];
-            match spec.s("mode", "Normal").as_str() { "Fast" => e.push("-f".into()), "High" => e.push("-h".into()), "Very High" => e.push("-hh".into()), _ => {} }
-            let x = spec.n("extra", 0.0) as i64;
-            if x > 0 { e.push(format!("-x{x}")); }
-            if spec.on("verify", false) { e.push("-v".into()); }
-            e.extend(["-".into(), "-o".into(), out.into()]);
-            (vec![Step { tool: "ffmpeg".into(), args: ff }, Step { tool: "wavpack".into(), args: e }], true, "ffmpeg ถอดเสียงส่งทางท่อให้ wavpack บีบ".into())
-        }
-        ("wv", false, _) => {
-            let mut ff = ff_head(src, stream, spec, dither16, None);
-            let cl = match spec.s("mode", "Normal").as_str() { "Fast" => 1, "High" => 3, "Very High" => 4, _ => 2 };
-            ff.extend(["-c:a".into(), "wavpack".into(), "-compression_level".into(), cl.to_string()]);
-            if pcm16 { ff.extend(["-sample_fmt".into(), "s16p".into()]); }
-            ff.extend(["-n".into(), out.into()]);
-            (vec![Step { tool: "ffmpeg".into(), args: ff }], false, "WavPack ของ ffmpeg ไม่มี Hybrid กับ Verify".into())
-        }
-        // Monkey's Audio กับ TAK ใช้เฉพาะหน้าแปลงเสียง (ใส่ในไฟล์หนังไม่ได้) · ไม่มีตัวสำรองของ ffmpeg (ffmpeg อ่านได้อย่างเดียว เขียนไม่ได้)
-        ("ape", _, _) => {
-            let mut ff = ff_head(src, stream, spec, dither16, None);
-            ff_pipe_tail(&mut ff, pcm16);
-            let threads = std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(2);
-            let e = vec!["--level".to_string(), crate::audio::ape::level_of(&spec.s("level", "Normal")).to_string(), "--threads".into(), threads.to_string(), out.into()];
-            (vec![Step { tool: "ffmpeg".into(), args: ff }, Step { tool: "MACDll64".into(), args: e }], true,
-             "ffmpeg ถอดเสียงส่งทางท่อให้ MACDll64.dll (Monkey's Audio) บีบในโปรแกรม  ชุดของผู้ทำไม่มีตัวแปลงแบบคำสั่ง".into())
-        }
-        ("tak", _, _) => {
-            let mut ff = ff_head(src, stream, spec, dither16, None);
-            ff_pipe_tail(&mut ff, pcm16);
-            let ev = match spec.s("eval", "Normal").as_str() { "Extra" => "e", "Max" => "m", _ => "" };
-            let e = vec!["-e".to_string(), format!("-p{}{ev}", fmt_num(spec.n("preset", 2.0))), "-ihs".into(), "-".into(), out.into()];
-            (vec![Step { tool: "ffmpeg".into(), args: ff }, Step { tool: "Takc".into(), args: e }], true,
-             "ffmpeg ถอดเสียงส่งทางท่อให้ Takc บีบ  Takc แตกจากชุด TAK 2.3.3 ที่แนบมา".into())
-        }
         ("ac3" | "eac3", _, _) => {
             let mut ff = ff_head(src, stream, spec, false, Some(6.min(src_channels.unwrap_or(6).max(1))));
             let cm = match spec.s("cmix", "−4.5 dB").as_str() { "−3 dB" => "0.707", "−6 dB" => "0.500", _ => "0.595" };
@@ -370,7 +295,7 @@ pub fn build(spec: &EncodeSpec, src: &str, stream: u64, out: &str, src_channels:
         }
         ("aac", _, "qaac") => {
             let mut ff = ff_head(src, stream, spec, false, None);
-            ff_pipe_tail(&mut ff, false);
+            ff_pipe_tail(&mut ff, 24);
             let mut e = vec!["--silent".to_string(), "--ignorelength".into()];
             match spec.s("mode", "TVBR").as_str() {
                 "CVBR" => e.extend(["--cvbr".into(), fmt_num(spec.n("bitrate", 256.0))]),
@@ -386,7 +311,7 @@ pub fn build(spec: &EncodeSpec, src: &str, stream: u64, out: &str, src_channels:
         }
         ("aac", _, "fdkaac") => {
             let mut ff = ff_head(src, stream, spec, false, None);
-            ff_pipe_tail(&mut ff, false);
+            ff_pipe_tail(&mut ff, 24);
             let mut e = vec!["--silent".to_string(), "--ignorelength".into()];
             match spec.s("mode", "VBR").as_str() {
                 "CBR" => e.extend(["-b".into(), fmt_num(spec.n("bitrate", 256.0))]),
@@ -406,7 +331,8 @@ pub fn build(spec: &EncodeSpec, src: &str, stream: u64, out: &str, src_channels:
             (vec![Step { tool: "ffmpeg".into(), args: ff }], false, "AAC ของ ffmpeg ไม่มี TVBR ใช้บิตเรตเฉลี่ย".into())
         }
         (c, _, _) => return Err(format!("ยังแปลงเป็นชนิด {c} ไม่ได้")),
-    };
+    } };
+    let note = match depth::note(&depth, src_bits, spec.src_float) { Some(d) => format!("{note}  {d}"), None => note };
     let text = text_of(&steps);
     Ok(Plan { steps, piped, text, note })
 }
@@ -420,6 +346,8 @@ fn quote(a: &str) -> String {
     if a.is_empty() || a.contains([' ', '"', '|', '&', '(', ')', ',', ';']) { format!("\"{}\"", a.replace('"', "\\\"")) } else { a.to_string() }
 }
 
+pub mod depth;
+mod lossless;
 mod encoders;
 pub use encoders::*;
 pub mod cmds;

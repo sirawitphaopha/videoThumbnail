@@ -66,7 +66,7 @@ export function trackDetail(pg: AvCtx) {
                 <span style={{ whiteSpace: "nowrap", minWidth: 0 }}>{selected.convert ? convertLabel(selected.convert) + how : "ไม่แปลง"}</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </button>
-              {selected.convert && !why && <button type="button" className="btn btn-ghost btn-sm" onClick={() => patch(selected.key, { convert: null, convName: "" })} data-detail-conv-off>ไม่แปลง</button>}
+              {selected.convert && !why && <button type="button" className="btn btn-ghost btn-sm" onClick={() => patch(selected.key, { convert: null, convName: "", convEst: null })} data-detail-conv-off>ไม่แปลง</button>}
             </div>
             <span className="small"><Phr>{why ?? (selected.convert
               ? `แปลงเป็น ${labText}${selected.inMovie ? (selected.pair ?? true ? " แล้วเพิ่มคู่กับแทร็กเดิม" : " แล้วแทนที่แทร็กเดิม") : ""}  กดปุ่มเพื่อแก้ค่า`

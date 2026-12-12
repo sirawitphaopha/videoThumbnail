@@ -131,6 +131,19 @@ struct Rough {
     last: f64,
     progressed: bool,
     io: Option<String>,
+    /// ffmpeg จบแบบล้ม (รหัสจบไม่ปกติ) หลังถอดไปได้บ้างแล้ว · เหตุผลเป็นประโยคไทย
+    died: Option<String>,
+}
+
+/// ผลของรหัสจบ ffmpeg รอบแรก
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Exit { Unreadable, Died, Clean }
+
+/// ไม่ได้ถอดเลย หรือล้มตั้งแต่ต้น = อ่านไม่ได้ · ถอดไปบ้างแล้วล้ม = ตายกลางทาง · จบปกติ = ปกติ
+/// เดิมดูรหัสจบเฉพาะตอนยังไม่ได้ถอดสักวินาที ตายกลางเรื่องกับไฟล์ TS M2TS MPG VOB หรือไฟล์ที่ไม่รู้ความยาว ขึ้นเขียว ไม่พบที่เสีย
+/// (AUDIT-2026-12-12 ข้อ 4 · BUGS ข้อ 449.1)
+pub(crate) fn exit_kind(progressed: bool, last: f64, ok: bool) -> Exit {
+    if !progressed || (last <= 0.0 && !ok) { Exit::Unreadable } else if !ok { Exit::Died } else { Exit::Clean }
 }
 
 /// อ่านไฟล์ไม่จบเพราะดิสก์หรือไฟล์ ไม่ใช่ไฟล์เสีย · ขึ้นว่าตรวจไม่ได้ ผลเดิมของเรื่องนั้นคงไว้
@@ -204,11 +217,13 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
         std::thread::sleep(Duration::from_millis(100));
     };
     let _ = reader.join();
-    let (rough, tail) = std::mem::take(&mut *state.lock_or_recover());
-    if !rough.progressed || (rough.last <= 0.0 && !crate::app::tools::tool_succeeded("ffmpeg", &status)) {
-        // สาเหตุเป็นประโยคไทย ไม่ใช่แค่รหัส (BUGS ข้อ 150)
-        let why = crate::app::tools::explain_fail("ffmpeg", &crate::app::tools::tool_lines(&tail.iter().cloned().collect::<Vec<_>>().join("\n")), Some(&status)).line();
-        return Err(format!("ffmpeg อ่านภาพเสียงในไฟล์ไม่ได้เลย  {why}"));
+    let (mut rough, tail) = std::mem::take(&mut *state.lock_or_recover());
+    // สาเหตุเป็นประโยคไทย ไม่ใช่แค่รหัส (BUGS ข้อ 150)
+    let why = || crate::app::tools::explain_fail("ffmpeg", &crate::app::tools::tool_lines(&tail.iter().cloned().collect::<Vec<_>>().join("\n")), Some(&status)).line();
+    match exit_kind(rough.progressed, rough.last, crate::app::tools::tool_succeeded("ffmpeg", &status)) {
+        Exit::Unreadable => return Err(format!("ffmpeg อ่านภาพเสียงในไฟล์ไม่ได้เลย  {}", why())),
+        Exit::Died => rough.died = Some(why()),
+        Exit::Clean => {}
     }
     Ok(Some(rough))
 }
@@ -240,6 +255,11 @@ pub(crate) fn exact_pass(tools: &Path, path: &Path, from: f64, to: f64) -> Resul
     Ok(hits)
 }
 
+/// ข้อความเมื่อ ffmpeg ตายกลางเรื่อง · ถอดได้ถึงนาทีไหน กับเหตุผล
+pub(crate) fn died_text(last: f64, why: &str) -> String {
+    format!("ffmpeg หยุดถอดกลางเรื่องที่นาที {} ไฟล์อาจเสียตั้งแต่จุดนี้  {why}", fmt_time(last)).trim_end().to_string()
+}
+
 /// ตรวจละเอียด · สองรอบ หาจุดเสียคร่าวทั้งเรื่องแบบเร็ว แล้วหาเวลาแม่นเฉพาะรอบจุดที่เจอ · ไม่เสียคิด SHA-256 จดไว้
 /// None = กดหยุด · on ได้ 0–100 (รอบแรก 0–85 รอบสอง 85–90 คิด hash 90–100)
 pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Outcome>, String> {
@@ -253,7 +273,10 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
     }
     let short_tail = RELIABLE_LENGTH.contains(&ext_of(path).as_str())
         && total.map(|d| rough.last < d - TAIL_TOLERANCE).unwrap_or(false);
-    let truncated = short_tail || matches!(s, Structure::Truncated(_));
+    // ffmpeg ตายกลางเรื่อง นับเหมือนไฟล์ขาดตรงที่ถอดได้ถึง ไม่ขึ้นว่าไม่พบที่เสีย (AUDIT-2026-12-12 ข้อ 4)
+    let died = rough.died.clone();
+    let truncated = short_tail || matches!(s, Structure::Truncated(_)) || died.is_some();
+    let tail_word = if died.is_some() && !short_tail { "และ ffmpeg หยุดถอดกลางเรื่อง" } else { "และไฟล์ขาดท้าย" };
     let rough_spots = merge_hits(&rough.hits, MERGE_GAP);
     let mut hits = Vec::new();
     for (k, sp) in rough_spots.iter().enumerate() {
@@ -277,8 +300,9 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
     let mut spans: Vec<Value> = spots.iter().map(|s| json!({ "from": s.start, "to": s.end, "what": spot_what(s) })).collect();
     if truncated {
         let from = scan.last;
-        let what = match total {
-            Some(d) if short_tail => format!("ขาดท้าย ภาพเสียงจบที่ {} จากความยาว {}", fmt_time(from), fmt_time(d)),
+        let what = match (total, &died) {
+            (Some(d), _) if short_tail => format!("ขาดท้าย ภาพเสียงจบที่ {} จากความยาว {}", fmt_time(from), fmt_time(d)),
+            (_, Some(w)) => died_text(from, w),
             _ => truncated_text(match s { Structure::Truncated(m) => m, _ => None }),
         };
         spans.push(json!({ "from": from, "to": total.unwrap_or(from), "what": what, "tail": true }));
@@ -288,8 +312,9 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
     }
     if !spots.is_empty() || truncated {
         let summary = match (spots.len(), truncated) {
-            (0, _) => match total {
-                Some(d) if short_tail => format!("ไฟล์ขาดท้าย เล่นได้ถึง {} จากความยาว {}", fmt_time(scan.last), fmt_time(d)),
+            (0, _) => match (total, &died) {
+                (Some(d), _) if short_tail => format!("ไฟล์ขาดท้าย เล่นได้ถึง {} จากความยาว {}", fmt_time(scan.last), fmt_time(d)),
+                (_, Some(w)) => died_text(scan.last, w),
                 _ => truncated_text(match s { Structure::Truncated(m) => m, _ => None }),
             },
             (1, t) => {
@@ -299,9 +324,9 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
                 } else {
                     format!("{}เสียช่วงนาที {} ถึง {}", spot_kind(sp), fmt_time(sp.start), fmt_time(sp.end))
                 };
-                if t { format!("{at} และไฟล์ขาดท้าย") } else { at }
+                if t { format!("{at} {tail_word}") } else { at }
             }
-            (n, t) => format!("เสีย {n} ช่วง ช่วงแรกที่นาที {}{}", fmt_time(spots[0].start), if t { " และไฟล์ขาดท้าย" } else { "" }),
+            (n, t) => format!("เสีย {n} ช่วง ช่วงแรกที่นาที {}{}", fmt_time(spots[0].start), if t { format!(" {tail_word}") } else { String::new() }),
         };
         return Ok(Some(bad(summary, spans)));
     }

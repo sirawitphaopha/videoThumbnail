@@ -146,6 +146,7 @@ export async function startQueue(ids?: string[]) {
   if (!want.length) return;
   if (q.running) { set({ runIds: [...q.runIds, ...want.filter((x) => !q.runIds.includes(x))] }); return; }
   set({ running: true, stopping: false, runIds: want, runDone: 0 });
+  recancelled = null;
   try {
     for (;;) {
       if (q.stopping) break;
@@ -177,9 +178,18 @@ export function stopQueue() {
   convertApi.cancel().catch(() => {});
 }
 
+/** ไฟล์ที่ส่งคำสั่งหยุดซ้ำไปแล้ว · ส่งครั้งเดียวต่อไฟล์ */
+let recancelled: string | null = null;
+
+/** ความคืบหน้าของไฟล์ที่กำลังทำ · กดหยุดในจังหวะที่ไฟล์ถัดไปเพิ่งเริ่ม ฝั่ง Rust ล้างธงหยุดตอนเริ่มไฟล์ใหม่ ไฟล์นั้นเคยแปลงจนจบ
+    ได้ความคืบหน้าแรกของไฟล์ระหว่างที่คิวกำลังหยุด ส่งคำสั่งหยุดซ้ำอีกครั้ง (AUDIT 2026-12-12 ข้อ 60) · แยกเป็นฟังก์ชันให้ตัวตรวจเรียกตรง */
+export function onConvProgress(p: ConvProgress) {
+  const it = q.items.find((x) => x.id === p.id);
+  if (!it || it.state !== "work") return;
+  patchItem(it.id, { progress: p });
+  if (q.stopping && recancelled !== it.id) { recancelled = it.id; convertApi.cancel().catch(() => {}); }
+}
+
 if (inApp) {
-  listen<ConvProgress>("convert-progress", (e) => {
-    const it = q.items.find((x) => x.id === e.payload.id);
-    if (it && it.state === "work") patchItem(it.id, { progress: e.payload });
-  });
+  listen<ConvProgress>("convert-progress", (e) => onConvProgress(e.payload));
 }

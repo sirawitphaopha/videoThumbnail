@@ -18,3 +18,14 @@ fn host_rule_matches_subdomains_only() {
     assert!(!host_ok("evil-javbus.com", "javbus.com"));
     assert!(!host_ok("javbus.com", ""));
 }
+
+/// เปิดเว็บที่สองจากรหัสแล้ว เว็บแรกยังอยู่ในชุดที่อนุญาต (AUDIT-2026-12-12 ข้อ 28 · BUGS ข้อ 450.1)
+#[test]
+fn opened_sites_stay_allowed_as_a_set() {
+    allow_host("www.javbus.com");
+    allow_host("javdb.com");
+    allow_host("javbus.com");
+    let t = TABS.lock_or_recover();
+    assert!(t.allowed.iter().any(|h| h == "javbus.com") && t.allowed.iter().any(|h| h == "javdb.com"));
+    assert_eq!(t.allowed.iter().filter(|h| *h == "javbus.com").count(), 1, "ไม่ซ้ำ");
+}

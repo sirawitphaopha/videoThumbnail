@@ -252,6 +252,8 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
     let mut series = String::new();
     let mut actresses = Vec::new();
     let mut tags = Vec::new();
+    // รหัสที่หน้าเว็บบอก ใช้เช็กว่าเว็บพาไปเรื่องที่ขอจริง (AUDIT-2026-12-12 ข้อ 33 · BUGS ข้อ 450.6)
+    let mut page_code = String::new();
 
     let table_html = match html.find("detail_data") {
         Some(i) => &html[i..],
@@ -270,7 +272,9 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
         let Some(td_end) = after_td.find("</td>") else { break };
         let val_html = &after_td[td_gt + 1..td_end];
 
-        if key.contains("出演") {
+        if key.contains("品番") {
+            page_code = strip_tags(val_html).trim().to_string();
+        } else if key.contains("出演") {
             let names = extract_anchors(val_html, None);
             let list = if !names.is_empty() {
                 names
@@ -312,7 +316,7 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
 
     Ok(JavMeta {
         movie_id: movie_id.to_string(),
-        code: fallback_code.trim().to_ascii_uppercase(),
+        code: if page_code.is_empty() { fallback_code.trim().to_ascii_uppercase() } else { page_code.to_ascii_uppercase() },
         title_orig,
         title_en: String::new(),
         release_date,

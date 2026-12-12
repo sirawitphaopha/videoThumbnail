@@ -48,3 +48,23 @@ fn whole_decode_holds_lock_before_touching_files() {
     let exists = body.find("out.exists()").expect("เช็กไฟล์ที่ถอดแล้ว");
     assert!(lock < exists, "ถือล็อกก่อนเช็กและเขียนไฟล์");
 }
+
+/// AUDIT ข้อ 58 · ไฟล์ WAV ที่ถอดไว้ฟังเก็บไม่เกินสองไฟล์ · ที่ว่างที่ต้องมีก่อนถอด
+#[test]
+fn play_temps_capped() {
+    let dir = std::env::temp_dir().join(format!("t453-play-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+    let mk = |n: &str, age: u64| { let p = dir.join(n); std::fs::write(&p, b"x").unwrap_or_else(|e| panic!("{e}"));
+        let f = std::fs::File::options().write(true).open(&p).unwrap_or_else(|e| panic!("{e}"));
+        f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(age)).unwrap_or_else(|e| panic!("{e}")); p };
+    let a = mk("play-a.wav", 400); let b = mk("play-b.wav", 300); let c = mk("play-c.wav", 200); let keep = mk("play-new.wav", 0);
+    let part = mk("play-x.partial.wav", 500); let other = mk("sub-1.png", 900);
+    assert_eq!(prune_play(&dir, &keep), 2);
+    assert!(keep.exists() && c.exists(), "เหลือไฟล์ใหม่กับไฟล์ที่ใช้ล่าสุด");
+    assert!(!a.exists() && !b.exists());
+    assert!(part.exists() && other.exists(), "ไม่แตะไฟล์กำลังถอดกับไฟล์อื่น");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(whole_need("lame", 100 << 20), (1200 << 20) + (64 << 20));
+    assert_eq!(whole_need("takc", 100 << 20), (300 << 20) + (64 << 20));
+}

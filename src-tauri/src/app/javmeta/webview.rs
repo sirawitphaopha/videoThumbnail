@@ -92,6 +92,7 @@ pub async fn jav_web_open(
             base_host: base_host.to_string(),
         });
     }
+    browser::allow_host(base_host);
 
     // หน้าต่างเบราว์เซอร์ แท็บที่เลือกไปหน้านี้ ยังไม่เปิดก็สร้างพร้อมแถบบน (BUGS ข้อ 394.6)
     browser::open(&app, parsed_url, &format!("Medikammer · {}", code.trim().to_ascii_uppercase())).await
@@ -274,6 +275,8 @@ pub struct RegionPick {
     pub text: String,
     pub links: Vec<String>,
     pub image_url: String,
+    /// ผู้ใช้กด Esc หรือลากกรอบเล็กเกิน · หน้าจอหยุดรอ (AUDIT-2026-12-12 ข้อ 31 · BUGS ข้อ 450.4)
+    pub cancel: bool,
 }
 
 /// ตรวจว่าผู้ใช้ลากกรอบเลือกส่วนบนหน้าต่าง WebView2 เสร็จหรือยัง

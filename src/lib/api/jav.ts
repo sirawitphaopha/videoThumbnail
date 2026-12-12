@@ -100,7 +100,8 @@ export const javApi = {
   remove: (movieId: string) => call<boolean>("jav_meta_remove", { movieId }),
   nfoImport: (movieId: string, moviePath: string) => call<JavMeta | null>("jav_nfo_import", { movieId, moviePath }),
   nfoExport: (movieId: string, moviePath: string) => call<string>("jav_nfo_export", { movieId, moviePath }),
-  fetchOne: (movieId: string, code: string, force = false) => call<JavMeta>("jav_fetch_one", { movieId, code, force }),
+  /** quick = ถาม r18.dev เว็บเดียว ใช้กับชื่อใต้รูปที่ดึงเบื้องหลังในหน้าดึงล่าสุด (AUDIT-2026-12-12 ข้อ 37) */
+  fetchOne: (movieId: string, code: string, force = false, quick = false) => call<JavMeta>("jav_fetch_one", { movieId, code, force, quick }),
   downloadCover: (url: string, code: string) => call<string>("jav_download_cover", { url, code }),
   downloadCoverTo: (url: string, destPath: string) => call<string>("jav_download_cover_to", { url, destPath }),
   saveActressPhoto: (name: string, srcPath: string) => call<string>("jav_save_actress_photo", { name, srcPath }),
@@ -130,7 +131,7 @@ export const javApi = {
   /** ส่งเรื่องกับรหัสของกล่องที่กด ฝั่ง Rust ไม่บันทึกถ้ารหัสบนหน้าเว็บไม่ตรง (AUDIT-2026-12-12 ข้อ 2) */
   webGrab: (movieId: string, code: string) => call<JavMeta>("jav_web_grab", { movieId, code }),
   webRegionStart: () => call<void>("jav_web_region_start"),
-  webRegionPoll: () => call<{ text: string; links: string[]; imageUrl: string } | null>("jav_web_region_poll"),
+  webRegionPoll: () => call<{ text: string; links: string[]; imageUrl: string; cancel?: boolean } | null>("jav_web_region_poll"),
   webClose: () => call<void>("jav_web_close"),
   webClearProfile: () => call<void>("jav_web_clear_profile"),
 };

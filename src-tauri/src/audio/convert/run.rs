@@ -12,6 +12,15 @@ fn remux_kind(codec: &str) -> bool {
     matches!(codec, "flac" | "mp3" | "aac" | "alac")
 }
 
+/// ที่ว่างที่ต้องใช้ของงานแปลงหนึ่งไฟล์ · ไม่เสียคุณภาพคิดจากเสียงดิบ (ไฟล์จริงเล็กกว่านี้) · เสียคุณภาพคิดเผื่อ 1 Mbps · บวกเผื่อ 16 MB
+/// ชนิดที่ใส่ข้อมูลเพลงด้วย ffmpeg รอบสอง มีไฟล์ทำค้างสองไฟล์พร้อมกันจนเสร็จ คิดสองเท่า (AUDIT 2026-12-12 ข้อ 55 · เดิมคิดไฟล์เดียว ที่ว่างหมดกลางทางได้)
+pub fn need_bytes(codec: &str, secs: f64, rate: u32, ch: u32, bytes_per_sample: f64, has_meta: bool) -> u64 {
+    let lossless = matches!(codec, "flac" | "alac" | "wv" | "ape" | "tak");
+    let one = if lossless { secs * rate as f64 * ch as f64 * bytes_per_sample } else { secs * 1_000_000.0 / 8.0 };
+    let copies = if remux_kind(codec) && has_meta { 2.0 } else { 1.0 };
+    (one * copies) as u64 + 16 * 1024 * 1024
+}
+
 /// คำสั่ง ffmpeg ใส่ข้อมูลเพลงกับปกจากไฟล์เดิมลงไฟล์ที่แปลงแล้ว · ไม่แปลงเสียงซ้ำ (-c copy)
 pub fn remux_args(enc: &str, src: &str, out: &str, codec: &str, f: &AudioFile, with_cover: bool) -> Vec<String> {
     let mut a: Vec<String> = ["-hide_banner", "-nostdin", "-v", "error", "-i", enc, "-i", src, "-map", "0:a:0"].iter().map(|s| s.to_string()).collect();
@@ -48,7 +57,7 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
     }
     let ext = spec.ext();
     let stem = src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    // ที่ว่าง · ไม่เสียคุณภาพคิดจากเสียงดิบ 24 บิต (ไฟล์จริงเล็กกว่านี้) · เสียคุณภาพคิดเผื่อ 1 Mbps
+    // ที่ว่าง (need_bytes) · ใส่ข้อมูลเพลงรอบสองคิดสองไฟล์
     let speedk = spec.speed.map(|[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 }).unwrap_or(1.0);
     let secs = f.duration * speedk;
     let mut ch = spec.channels.unwrap_or(f.channels).max(1);
@@ -56,7 +65,13 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
     if codec == "ac3" || codec == "eac3" { ch = ch.min(6); }
     let rate = spec.rate.unwrap_or(f.rate).max(8000);
     let lossless = matches!(codec, "flac" | "alac" | "wv" | "ape" | "tak");
-    let need = if lossless { secs * rate as f64 * ch as f64 * 3.0 } else { secs * 1_000_000.0 / 8.0 } as u64 + 16 * 1024 * 1024;
+    let has_meta = !f.tags.is_empty() || f.cover.is_some();
+    // ไบต์ต่อตัวอย่างตามที่ตัวแปลงได้รับจริง (depth.rs) · ต้นทาง 16 บิตที่แต่งเสียงได้ 24 บิต
+    let mut sd = spec.clone();
+    sd.src_rate = Some(f.rate);
+    sd.src_float = f.codec.starts_with("pcm_f");
+    if sd.channels.is_some_and(|c| c >= f.channels) { sd.channels = None; }
+    let need = need_bytes(codec, secs, rate, ch, encode::depth::plan(&sd, f.bits).pipe as f64 / 8.0, has_meta);
     let free = free_space(&dir);
     if free < need {
         return Err(fail("space", format!("ที่ว่างในไดรฟ์ {} ไม่พอ", drive_letter(&dir)), vec![format!("ต้องใช้ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)), untouched]));
@@ -84,6 +99,7 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
 
     let mut spec_r = spec.clone();
     spec_r.src_rate = Some(f.rate);
+    spec_r.src_float = f.codec.starts_with("pcm_f");
     // ความดังมาตรฐาน วัดทั้งแทร็กก่อนหนึ่งรอบ แล้วรอบแปลงปรับแบบเส้นตรง (BUGS ข้อ 438.4) · แถบความคืบหน้า รอบวัด 0 ถึง 25 รอบแปลง 25 ถึง 96
     let (base, span) = if spec_r.loudnorm { (25.0, 71.0) } else { (0.0, 96.0) };
     let mut loud_note = None;
@@ -141,7 +157,6 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
     let mut cover_ok = false;
     let mut final_tmp = partial.clone();
     let mut _g3 = None;
-    let has_meta = !f.tags.is_empty() || f.cover.is_some();
     if remux_kind(codec) && has_meta {
         let p2 = dir.join(format!("{stem}.partial-{}.{ext}", crate::cover::poster_image::unique()));
         _g3 = Some((scopeguard(p2.clone()), crate::app::inflight::track(&p2, None, crate::app::inflight::Kind::Temp)));
@@ -193,7 +208,7 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
     }
 
     // เสียงเหมือนต้นฉบับทุกบิตไหม (BUGS ข้อ 121) · แปลงแบบไม่เสียคุณภาพแล้วถอดเสียงทั้งสองไฟล์มาเทียบ MD5
-    let (same, same_note) = if lossless { emit("กำลังเทียบเสียงกับต้นฉบับ", 99.5, None); bit_exact(&tools, &src, &f, &final_tmp, &spec) } else { (None, String::new()) };
+    let (same, same_note) = if lossless { emit("กำลังเทียบเสียงกับต้นฉบับ", 99.5, None); bit_exact(&tools, &src, &f, &final_tmp, &spec_r) } else { (None, String::new()) };
 
     // กดหยุดระหว่างใส่ข้อมูลเพลงหรือตรวจ ไม่ตั้งชื่อไฟล์ใหม่ (ผู้ช่วยตรวจขั้น 10 ข้อ 9)
     if stop() { return Err(fail("cancelled", "หยุดแปลงแล้ว", vec!["ไฟล์ที่ทำค้างถูกลบ".into(), untouched])); }
@@ -238,6 +253,10 @@ pub fn bit_exact(tools: &Path, src: &Path, f: &AudioFile, out: &Path, spec: &Enc
     if spec.loudnorm { why.push("ปรับความดังมาตรฐาน"); }
     if spec.speed.is_some() { why.push("เปลี่ยนความเร็ว"); }
     if !why.is_empty() { return (None, format!("ไม่ได้เทียบ เพราะตั้งให้{} เสียงจึงต่างจากต้นฉบับโดยตั้งใจ", why.join(" "))); }
+    // ต้นทาง 32 บิตที่ตัวแปลงเก็บได้แค่ 24 บิต ไม่ใช่ที่ผู้ใช้ตั้ง บอกเหตุตรง ๆ ไม่ขึ้นว่าไม่ตรงเฉย ๆ (AUDIT 2026-12-12 ข้อ 52)
+    if crate::audio::encode::depth::cuts_to_24(spec, f.bits) {
+        return (None, format!("ไม่ได้เทียบ เพราะต้นทาง {} บิต ตัวแปลงนี้เก็บได้ 24 บิต ลดบิตแล้ว", f.bits.unwrap_or(32)));
+    }
     let wide = f.bits.unwrap_or(24) > 16;
     match (pcm_md5(tools, src, &format!("0:{}", f.stream), wide), pcm_md5(tools, out, "0:a:0", wide)) {
         (Ok(a), Ok(b)) if a == b => (Some(true), format!("MD5 ของเสียง {a}")),

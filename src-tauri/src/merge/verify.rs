@@ -34,6 +34,9 @@ pub fn verify_mkv(tools: &Path, work: &Path, file: &Path, tracks: &[Track], att_
         if p["default_track"].as_bool().unwrap_or(false) != t.default {
             why.push(format!("แทร็กที่ {} ธงหลักไม่ตรงที่สั่ง", i + 1));
         }
+        if p["forced_track"].as_bool().unwrap_or(false) != t.forced {
+            why.push(format!("แทร็กที่ {} ธง forced ไม่ตรงที่สั่ง", i + 1));
+        }
         // ภาษาแบบละเอียดกับป้ายพิเศษต้องติดมาครบ (BUGS ข้อ 114)
         let ietf = mkv_lang(t);
         if ietf != t.lang && ietf != "und" && !p["language_ietf"].as_str().unwrap_or("").eq_ignore_ascii_case(ietf) {
@@ -113,6 +116,14 @@ pub fn verify_mp4(tools: &Path, file: &Path, tracks: &[Track], want_cover: bool,
         let want_default = t.default || (first_of_kind && no_main(&t.kind));
         if t.kind != "video" && (s["disposition"]["default"].as_i64() == Some(1)) != want_default {
             why.push(format!("แทร็กที่ {} ธงหลักไม่ตรงที่สั่ง", i + 1));
+        }
+        // ธง forced กับป้ายพิเศษที่ MP4 เก็บได้ต้องติดมาครบ (AUDIT 2026-12-12 ข้อ 53 · ป้ายภาษาต้นฉบับเก็บไม่ได้ ไม่ตรวจ)
+        if t.kind != "video" {
+            for (on, key, word) in [(t.forced, "forced", "ธง forced"), (t.hearing_impaired, "hearing_impaired", "ป้ายคนหูหนวก"), (t.visual_impaired, "visual_impaired", "ป้ายคนตาบอด"), (t.text_descriptions, "descriptions", "ป้ายคำบรรยายภาพ"), (t.commentary, "comment", "ป้ายเสียงบรรยาย")] {
+                if on && s["disposition"][key].as_i64() != Some(1) {
+                    why.push(format!("แทร็กที่ {} {word}หาย", i + 1));
+                }
+            }
         }
     }
     if want_cover && !crate::app::outfile::has_attached_pic(&ff) {

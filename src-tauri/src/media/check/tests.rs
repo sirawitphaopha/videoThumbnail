@@ -306,3 +306,14 @@ fn play_only_media_files() {
     for ok in [r"D:\หนัง\ดาวเหนือ (2023).mkv", r"D:\a.MP4", r"D:\เพลง\x.flac", r"D:\b.m2ts"] { assert!(playable(Path::new(ok)), "{ok}"); }
     for bad in [r"C:\Windows\System32\cmd.exe", r"D:\a.bat", r"D:\a.lnk", r"D:\ไม่มีนามสกุล", r"D:\a.mkv.exe"] { assert!(!playable(Path::new(bad)), "{bad}"); }
 }
+
+/// ffmpeg ตายกลางเรื่องหลังถอดไปแล้ว นับว่าเสีย ไม่ใช่ไม่พบที่เสีย · ไม่ได้ถอดเลยเป็นอ่านไม่ได้ · จบปกติเป็นปกติ (AUDIT-2026-12-12 ข้อ 4 · BUGS ข้อ 449.1)
+#[test]
+fn ffmpeg_dying_midway_is_not_clean() {
+    assert_eq!(exit_kind(true, 3600.0, false), Exit::Died, "ถอดได้ชั่วโมงแล้วล้ม");
+    assert_eq!(exit_kind(true, 3600.0, true), Exit::Clean);
+    assert_eq!(exit_kind(false, 0.0, true), Exit::Unreadable, "ไม่ได้ถอดเลย");
+    assert_eq!(exit_kind(true, 0.0, false), Exit::Unreadable, "ล้มตั้งแต่ต้น");
+    let t = died_text(5025.0, "ข้อมูลภาพเสีย");
+    assert!(t.contains("1:23:45") && t.contains("ข้อมูลภาพเสีย"), "{t}");
+}

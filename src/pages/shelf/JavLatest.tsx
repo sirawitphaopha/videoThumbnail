@@ -61,7 +61,8 @@ export default function JavLatest(p: { onSettings?: () => void }) {
       for (const it of items) {
         if (!live) return;
         if (detail[it.code]) continue;
-        try { const m = await javApi.fetchOne("latest-" + it.code, it.code, false); if (live) setDetail((d) => ({ ...d, [it.code]: m })); }
+        // ถาม r18.dev เว็บเดียว ไม่ไล่ทุกเว็บ 30 เรื่องต่อหน้า ไม่แย่งคิวงานที่สั่งเอง (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
+        try { const m = await javApi.fetchOne("latest-" + it.code, it.code, false, true); if (live) setDetail((d) => ({ ...d, [it.code]: m })); }
         catch (e) { if (live) setDetail((d) => ({ ...d, [it.code]: String(e) })); }
       }
     })();
@@ -82,7 +83,8 @@ export default function JavLatest(p: { onSettings?: () => void }) {
 
   const open = async (code: string) => {
     setSel(code);
-    if (detail[code]) return;
+    // ดึงแบบเร็วไม่เจอ กดแล้วลองทุกเว็บ
+    if (detail[code] && typeof detail[code] !== "string") return;
     try { const m = await javApi.fetchOne("latest-" + code, code, false); setDetail((d) => ({ ...d, [code]: m })); }
     catch (e) { setDetail((d) => ({ ...d, [code]: String(e) })); }
   };

@@ -288,6 +288,9 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
 mod run;
 pub use run::*;
 
+mod convaudio;
+use convaudio::{convert_audio, ConvJob};
+
 mod verify;
 pub use verify::*;
 
@@ -302,3 +305,6 @@ pub use tracks::*;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "audit_tests.rs"]
+mod audit_tests;

@@ -37,7 +37,7 @@ pub(crate) fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(d)
 }
 
-fn safe_key(code: &str) -> String {
+pub(super) fn safe_key(code: &str) -> String {
     code.chars()
         .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_uppercase() } else { '_' })
         .collect()
@@ -108,7 +108,8 @@ fn http_get(url: &str, proxy: &str) -> Result<String, String> {
 fn fetch_mgstage(code: &str, movie_id: &str, proxy: &str) -> Result<JavMeta, String> {
     let url = format!("https://www.mgstage.com/product/product_detail/{code}/");
     match http_get_opts(&url, proxy, Some("adc=1"), BROWSER_UA) {
-        Ok(html) => parse_mgstage_detail(&html, movie_id, code),
+        // หน้าที่ได้ต้องเป็นรหัสที่ขอ เว็บพาไปหน้าอื่นไม่บันทึกข้อมูลขยะ (AUDIT-2026-12-12 ข้อ 33 · BUGS ข้อ 450.6)
+        Ok(html) => parse_mgstage_detail(&html, movie_id, code).and_then(|m| checked_code(m, code, "MGStage")),
         Err(e) if e.contains("403") => Err("MGStage บล็อก IP นอกญี่ปุ่น (ตั้ง Proxy ญี่ปุ่นในตั้งค่าได้)".into()),
         Err(e) => Err(e),
     }
@@ -177,8 +178,29 @@ pub(crate) fn download_with(url: &str, dest: &Path, proxy: &str, ua: &str, refer
     fs::rename(&tmp, dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))
 }
 
+/// วันนี้แบบ YYYY-MM-DD (เวลาสากล)
+pub(crate) fn today_ymd() -> String {
+    let days = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0) as i64;
+    // แปลงวันนับจาก 1970 เป็นวันที่ (Howard Hinnant civil_from_days)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    format!("{:04}-{m:02}-{d:02}", yoe + era * 400 + i64::from(m <= 2))
+}
+
+/// ข้อมูลที่ควรจำไว้ · เรื่องที่ยังไม่ออก (วันออกยังไม่ถึงหรือไม่มีวันออก) หรือยังไม่มีนักแสดง ไม่จำ ดึงครั้งหน้าลองใหม่
+/// เดิมจำข้อมูลไม่ครบของเรื่องที่ยังไม่ออกไว้ตลอด (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
+pub(crate) fn cache_ok(m: &JavMeta, today: &str) -> bool {
+    !m.actresses.is_empty() && !m.release_date.trim().is_empty() && m.release_date.as_str() <= today
+}
+
 /// รหัสที่หน้าเว็บบอกต้องตรงกับที่ขอ ไม่งั้นถือว่าเว็บพาไปเรื่องอื่น (BUGS ข้อ 370.7)
-fn checked_code(m: JavMeta, code: &str, site: &str) -> Result<JavMeta, String> {
+pub(super) fn checked_code(m: JavMeta, code: &str, site: &str) -> Result<JavMeta, String> {
     if m.code.is_empty() || same_code(&m.code, code) { Ok(m) } else { Err(format!("{site} พาไปเรื่อง {} ไม่ใช่ {code}", m.code)) }
 }
 
@@ -190,7 +212,10 @@ pub async fn jav_fetch_one(
     movie_id: String,
     code: String,
     force: bool,
+    quick: Option<bool>,
 ) -> Result<JavMeta, String> {
+    // quick = หน้าดึงล่าสุดดึงชื่อใต้รูปเบื้องหลัง ถาม r18.dev เว็บเดียว ไม่ไล่ทุกเว็บ ไม่แย่งคิวงานที่สั่งเอง (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
+    let quick = quick.unwrap_or(false);
     let (online, api_id, aff_id, proxy) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
@@ -246,14 +271,14 @@ pub async fn jav_fetch_one(
         };
         // ปกชั่วคราว Now Printing ไม่จำข้อมูลไว้ ดึงครั้งหน้าจะได้ลองใหม่ (BUGS ข้อ 375 · ROADMAP ข้อ 20.9.8)
         let save_cache = |m: &JavMeta| {
-            if m.cover_url.contains("now_printing") { return; }
+            if m.cover_url.contains("now_printing") || !cache_ok(m, &today_ymd()) { return; }
             if let Ok(bytes) = serde_json::to_vec_pretty(m) {
                 let _ = fs::write(&cfile, bytes);
             }
         };
 
         // 1) รหัสค่าย MGS / Prestige -> ลอง MGStage ก่อน (ต้องอยู่ญี่ปุ่นหรือตั้ง Proxy ญี่ปุ่น)
-        if parsed.kind == "mgs" {
+        if !quick && parsed.kind == "mgs" {
             step("MGStage");
             match pace::call("MGStage", || fetch_mgstage(&code, &movie_id, &proxy)) {
                 Ok(m) => {
@@ -266,7 +291,7 @@ pub async fn jav_fetch_one(
         }
 
         // 2) ถ้าใส่ DMM/FANZA API key และเป็นรหัสค่ายหลัก ลอง FANZA API v3 ก่อน
-        if !api_id.is_empty() && !aff_id.is_empty() && parsed.kind == "standard" {
+        if !quick && !api_id.is_empty() && !aff_id.is_empty() && parsed.kind == "standard" {
             step("FANZA");
             let kw = parsed.dmm_cid.as_deref().unwrap_or(&code);
             let url = format!(
@@ -325,6 +350,9 @@ pub async fn jav_fetch_one(
             Err(e) => errs.push(format!("r18.dev: {e}")),
         }
 
+        if quick {
+            return Err(format!("r18.dev ไม่มีข้อมูล {code} (ดึงแบบเร็ว กดที่เรื่องเพื่อลองทุกเว็บ)"));
+        }
         // 4) Fallback ไป JavDB → JavBus → JavLibrary
         step("JavDB");
         match pace::call("JavDB", || fetch_javdb(&code, &movie_id, &proxy)).and_then(|m| checked_code(m, &code, "JavDB")) {
@@ -366,64 +394,3 @@ pub async fn jav_fetch_one(
     Ok(got)
 }
 
-/// โหลดรูปปกจาก coverUrl ลงแคชในเครื่อง (ใช้เปิดต่อใน CropDialog หรือจับคู่ปก)
-#[tauri::command]
-pub async fn jav_download_cover(app: AppHandle, url: String, code: String) -> Result<String, String> {
-    let (online, proxy) = {
-        let s = app.state::<SettingsStore>();
-        let g = s.current.lock_or_recover();
-        (g.jav_online_enabled, g.jav_proxy.clone())
-    };
-    if !online {
-        return Err("ปิดการออกเน็ตอยู่ในหน้าตั้งค่าคลังหนังผู้ใหญ่".into());
-    }
-    if !url.starts_with("http://") && !url.starts_with("https://") {
-        return Err("ลิงก์รูปปกไม่ถูกต้อง".into());
-    }
-    let dest = cache_dir(&app)?.join("covers").join(format!("{}.jpg", safe_key(&code)));
-    tauri::async_runtime::spawn_blocking(move || {
-        if !dest.is_file() {
-            download_file(&url, &dest, &proxy)?;
-        }
-        Ok(dest.to_string_lossy().to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// โหลดรูปปกจาก coverUrl ไปยังตำแหน่งที่ผู้ใช้เลือก (คลิกขวา → ดาวน์โหลดรูปปก)
-#[tauri::command]
-pub async fn jav_download_cover_to(app: AppHandle, url: String, dest_path: String) -> Result<String, String> {
-    let (online, proxy) = {
-        let s = app.state::<SettingsStore>();
-        let g = s.current.lock_or_recover();
-        (g.jav_online_enabled, g.jav_proxy.clone())
-    };
-    if !online {
-        return Err("ปิดการออกเน็ตอยู่ในหน้าตั้งค่าคลังหนังผู้ใหญ่".into());
-    }
-    if !url.starts_with("http://") && !url.starts_with("https://") {
-        return Err("ลิงก์รูปปกไม่ถูกต้อง".into());
-    }
-    let dest = PathBuf::from(&dest_path);
-    tauri::async_runtime::spawn_blocking(move || {
-        download_file(&url, &dest, &proxy)?;
-        actlog::note("ดาวน์โหลดรูปปก", &dest.display().to_string());
-        Ok(dest.to_string_lossy().to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// คัดลอกรูปนักแสดงที่ครอปแล้วมาเก็บถาวรใน AppData/cache/javmeta/actresses
-#[tauri::command]
-pub fn jav_save_actress_photo(app: AppHandle, name: String, src_path: String) -> Result<String, String> {
-    let dir = cache_dir(&app)?.join("actresses");
-    fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์รูปนักแสดงไม่ได้ {e}"))?;
-    let src = Path::new(&src_path);
-    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("jpg");
-    let dest = dir.join(format!("{}.{ext}", photo_key(&name)));
-    fs::copy(src, &dest).map_err(|e| format!("บันทึกรูปนักแสดงไม่ได้ {e}"))?;
-    actlog::note("บันทึกรูปนักแสดง", &name);
-    Ok(dest.to_string_lossy().to_string())
-}

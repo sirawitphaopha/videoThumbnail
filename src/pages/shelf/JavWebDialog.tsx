@@ -9,7 +9,7 @@ import { useToast } from "../../components/Toasts";
 import { javApi, type Movie } from "../../lib/api";
 import { isNetOffline, useJavMeta } from "../../lib/javMeta";
 
-type RegionPick = { text: string; links: string[]; imageUrl: string };
+type RegionPick = { text: string; links: string[]; imageUrl: string; cancel?: boolean };
 
 export default function JavWebDialog(p: {
   open: boolean;
@@ -29,7 +29,9 @@ export default function JavWebDialog(p: {
     if (!sniping) return;
     const t = window.setInterval(async () => {
       try {
-        const res = await javApi.webRegionPoll();
+        const res: RegionPick | null = await javApi.webRegionPoll();
+        // กด Esc หรือลากกรอบเล็กเกิน หยุดรอ ปุ่มไม่ค้าง (AUDIT-2026-12-12 ข้อ 31 · BUGS ข้อ 450.4)
+        if (res?.cancel) { setSniping(false); return; }
         if (res) {
           setSniping(false);
           setPick(res);
@@ -108,8 +110,8 @@ export default function JavWebDialog(p: {
         <button type="button" className={"btn " + (busy || !code.trim() ? "btn-wait" : "btn-ghost")} aria-disabled={busy || !code.trim() || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : !code.trim() ? "กรอกรหัสหนังก่อน" : undefined} onClick={() => { if (!busy && code.trim()) void openWeb(); }}>
           <IcLink size={14} />1. เปิดหน้าต่างเว็บ
         </button>
-        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) void startRegion(); }}>
-          <IbCrop size={14} />{sniping ? "กำลังรอลากกรอบ…" : "ลากกรอบเลือกส่วน"}
+        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : sniping ? "กดอีกครั้งเพื่อเลิกรอ" : undefined} onClick={() => { if (sniping) { setSniping(false); return; } if (!busy) void startRegion(); }} data-jav-region>
+          <IbCrop size={14} />{sniping ? "กำลังรอลากกรอบ… กดเพื่อเลิกรอ" : "ลากกรอบเลือกส่วน"}
         </button>
         <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-main")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) void grab(); }}>
           <IbTick size={14} />2. อ่านทั้งหน้า

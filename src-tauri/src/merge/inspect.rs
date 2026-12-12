@@ -71,18 +71,19 @@ pub fn inspect(tools: &Path, p: &Path) -> Result<MergeMovie, String> {
 /// ชื่อฟอนต์ในหนังอ่านจากไฟล์ฟอนต์ที่ดึงออกมาจริง (subshot movie_fonts) ไม่ใช่จากชื่อไฟล์แนบ · หาไฟล์ข้างหนังก่อน แล้วฟอนต์ของผู้ใช้ แล้วของ Windows
 /// คืนทุกชื่อที่ยังไม่มี ทั้งที่หาเจอ (file มีค่า) และหาไม่เจอ ให้หน้าจอบอกก่อนกด
 pub fn missing_fonts(tools: &Path, work: &Path, movie: &Path, sub_text: &str) -> Vec<crate::subtitle::fonts::FontHit> {
-    let wanted = crate::subtitle::fonts::ass_fonts(sub_text);
+    // ทุกแบบที่ซับใช้ ชื่อ หนา เอียง · หนังมีแค่ตัวปกติ แต่ซับใช้ตัวหนา ตัวหนายังนับว่าขาด (AUDIT-2026-12-12 ข้อ 24 · BUGS ข้อ 447.2)
+    let wanted = crate::subtitle::fonts::ass_font_wants(sub_text);
     if wanted.is_empty() { return vec![]; }
-    let mut have: Vec<String> = vec![];
+    let mut have: Vec<crate::subtitle::fonts::Face> = vec![];
     if let Some(dir) = crate::subtitle::subshot::movie_fonts(tools, work, movie) {
         for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
             if e.file_name() == ".ok" { continue; }
-            have.extend(crate::subtitle::fonts::font_names(&e.path()).into_iter().map(|n| n.to_lowercase()));
+            have.extend(crate::subtitle::fonts::font_faces(&e.path()));
         }
     }
-    let missing: Vec<String> = wanted.into_iter().filter(|w| !have.contains(&w.to_lowercase())).collect();
+    let missing: Vec<crate::subtitle::fonts::FontWant> = wanted.into_iter().filter(|w| !have.iter().any(|f| w.matches(f))).collect();
     if missing.is_empty() { return vec![]; }
-    crate::subtitle::fonts::find(movie, &missing)
+    crate::subtitle::fonts::find_styled(movie, &missing)
 }
 
 #[tauri::command]
@@ -210,7 +211,7 @@ pub fn add_file(tools: &Path, path: &Path, movie_duration: Option<f64>) -> Resul
     let longer_by = match (dur, movie_duration) { (Some(a), Some(m)) if m > 0.0 => Some(a - m), _ => None };
     // ซับ ASS บอกแค่ชื่อฟอนต์ · หาไฟล์ฟอนต์ให้ ไว้ฝังไปกับไฟล์ใหม่ (พี่กันสั่ง 8 พ.ย. 2569)
     let fonts = if matches!(ext.as_str(), "ass" | "ssa") {
-        std::fs::read(&p).ok().map(|b| crate::subtitle::fonts::find(&p, &crate::subtitle::fonts::ass_fonts(&crate::subtitle::subs::decode_text(&b).0))).unwrap_or_default()
+        std::fs::read(&p).ok().map(|b| crate::subtitle::fonts::find_styled(&p, &crate::subtitle::fonts::ass_font_wants(&crate::subtitle::subs::decode_text(&b).0))).unwrap_or_default()
     } else {
         vec![]
     };

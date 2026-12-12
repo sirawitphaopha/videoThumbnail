@@ -6,7 +6,6 @@
 //! ชื่อค่ายสองภาษาคั่นจุลภาค เช่น PRESTIGE,プレステージ เก็บแค่ชื่อแรก
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -36,7 +35,10 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
     m.label = clean_studio(&m.label);
     let Some(path) = file_of(app) else { return };
     let _one = LOCK.lock_or_recover();
-    let mut table: BTreeMap<String, String> = fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    // อ่านแบบไฟล์หลักเสียใช้ .bak (AUDIT-2026-12-12 ข้อ 35 · BUGS ข้อ 450.8)
+    let loaded = super::jsonfile::load::<BTreeMap<String, String>>(&path);
+    let can_save = loaded.is_ok();
+    let mut table: BTreeMap<String, String> = loaded.map(|l| l.data).unwrap_or_default();
     let mut changed = false;
     for a in &mut m.actresses {
         let kanji = if !a.kanji.trim().is_empty() && !is_latin(&a.kanji) { a.kanji.trim().to_string() } else if !is_latin(&a.name) { a.name.trim().to_string() } else { String::new() };
@@ -56,10 +58,10 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
             a.romaji.clear();
         }
     }
-    if changed
-        && let Ok(b) = serde_json::to_vec_pretty(&table)
-    {
-        let _ = fs::write(path, b);
+    // บันทึกแบบปลอดภัย · อ่านของเดิมไม่ได้ทั้งไฟล์หลักและสำรอง ไม่บันทึกทับ
+    if changed && can_save {
+        let add = table;
+        let _ = super::jsonfile::update::<BTreeMap<String, String>>(&path, |t| t.extend(add));
     }
 }
 

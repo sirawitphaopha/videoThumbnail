@@ -17,7 +17,9 @@ pub(super) const REGION_JS: &str = r#"
 
   let sx = 0, sy = 0, down = false;
   const cleanup = () => { ov.remove(); window.removeEventListener('keydown', onKey); };
-  const onKey = (e) => { if (e.key === 'Escape') cleanup(); };
+  // ยกเลิก (Esc หรือกรอบเล็กเกิน) บอกโปรแกรมทางชื่อหน้าเว็บ ปุ่มจะได้ไม่ค้างรอ (AUDIT-2026-12-12 ข้อ 31)
+  const cancel = () => { cleanup(); const prev = document.title; document.title = '__MK_JAV_REGION__:{"cancel":true}'; setTimeout(() => { try { document.title = prev; } catch (_) {} }, 1500); };
+  const onKey = (e) => { if (e.key === 'Escape') cancel(); };
   window.addEventListener('keydown', onKey);
 
   ov.addEventListener('mousedown', (e) => {
@@ -37,8 +39,8 @@ pub(super) const REGION_JS: &str = r#"
     if (!down) return;
     down = false;
     const r = { left: Math.min(sx, e.clientX), top: Math.min(sy, e.clientY), right: Math.max(sx, e.clientX), bottom: Math.max(sy, e.clientY) };
+    if (r.right - r.left < 8 || r.bottom - r.top < 8) { cancel(); return; }
     cleanup();
-    if (r.right - r.left < 8 || r.bottom - r.top < 8) return;
     const hit = (el) => {
       const b = el.getBoundingClientRect();
       return b.width > 0 && b.height > 0 && b.right >= r.left && b.left <= r.right && b.bottom >= r.top && b.top <= r.bottom;

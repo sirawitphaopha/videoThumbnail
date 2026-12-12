@@ -100,6 +100,37 @@ pub fn format_pattern(pattern: &str, m: &JavMeta, name_mode: &str) -> String {
     sanitize_filename(&rendered)
 }
 
+/// ป้ายฉบับกับเลขแผ่นจากชื่อไฟล์เดิม · (ป้ายฉบับ เช่น -UC -U -C -leak -4K, เลขแผ่น เช่น -cd2)
+/// ตัวท้ายรหัสพวกนี้ไม่ใช่ส่วนของรหัส ตั้งชื่อใหม่แล้วต้องไม่หาย (AUDIT-2026-12-12 ข้อ 13 · BUGS ข้อ 447.1)
+pub fn edition_parts(old_name: &str) -> (String, String) {
+    let n = crate::media::javname::parse_name(old_name);
+    let has = |t: &str| n.tags.iter().any(|x| x == t);
+    let mut ed = String::new();
+    match (has("uncensored"), has("chinese-sub")) {
+        (true, true) => ed.push_str("-UC"),
+        (true, false) => ed.push_str("-U"),
+        (false, true) => ed.push_str("-C"),
+        _ => {}
+    }
+    if has("leak") { ed.push_str("-leak"); }
+    if has("4k") { ed.push_str("-4K"); }
+    let part = n.disc.map(|d| format!("-cd{d}")).unwrap_or_default();
+    (ed, part)
+}
+
+/// แทน {edition} {part} ในแพตเทิร์นด้วยค่าจากชื่อไฟล์เดิม · แพตเทิร์นที่ไม่มีตัวแทนนั้นได้ส่วนต่อท้ายคืนมาแยก
+/// คนเรียกต่อท้ายหลังตัดความยาว จะได้ไม่โดนตัดทิ้ง (หนังสองแผ่นชื่อใหม่ชนกันจนเปลี่ยนชื่อไม่ได้)
+pub fn split_tail(pattern: &str, old_name: &str) -> (String, String) {
+    let (ed, part) = edition_parts(old_name);
+    let mut tail = String::new();
+    if !pattern.contains("{edition}") { tail.push_str(&ed); }
+    if !pattern.contains("{part}") { tail.push_str(&part); }
+    (pattern.replace("{edition}", &ed).replace("{part}", &part), tail)
+}
+
+/// คำท้ายชื่อไฟล์ข้างเคียงแบบ Jellyfin Kodi (ตามด้วยเลขได้ เช่น -fanart1)
+const JELLYFIN_TAILS: [&str; 9] = ["poster", "fanart", "thumb", "landscape", "banner", "clearart", "clearlogo", "disc", "trailer"];
+
 const SUB_EXTS: [&str; 7] = ["srt", "ass", "ssa", "sup", "idx", "sub", "vtt"];
 const VIDEO_EXTS: [&str; 12] = ["mkv", "mp4", "m4v", "avi", "mov", "wmv", "ts", "m2ts", "webm", "flv", "mpg", "mpeg"];
 
@@ -108,8 +139,16 @@ const VIDEO_EXTS: [&str; 12] = ["mkv", "mp4", "m4v", "avi", "mov", "wmv", "ts", 
 /// (BUGS ข้อ 365.3 · เดิมรับแค่ .srt ตรง ๆ ซับ .th.srt ที่โปรแกรมนี้ส่งออกเองไม่ถูกย้ายตอนเปลี่ยนชื่อ ลองแล้วตัวอย่างขึ้นแค่ .srt)
 pub(crate) fn is_sidecar_tail(tail: &str) -> bool {
     let low = tail.to_lowercase();
-    if low == ".nfo" || low.starts_with("-poster.") || low.starts_with("-landscape.") {
+    if low == ".nfo" {
         return true;
+    }
+    // ไฟล์ภาพกับตัวอย่างหนังแบบ Jellyfin Kodi -poster -fanart -thumb -landscape -banner -clearart -clearlogo -disc -trailer ตามด้วยเลขได้
+    // เดิมรับแค่ -poster -landscape ไฟล์อื่นไม่ย้ายตามตอนตั้งชื่อใหม่ (AUDIT-2026-12-12 ข้อ 30 · BUGS ข้อ 450.3)
+    if let Some(rest) = low.strip_prefix('-')
+        && let Some((kind, ext)) = rest.split_once('.')
+    {
+        let base = kind.trim_end_matches(|c: char| c.is_ascii_digit());
+        return JELLYFIN_TAILS.contains(&base) && !ext.is_empty() && !ext.contains('.') && ext.chars().all(|c| c.is_ascii_alphanumeric());
     }
     let Some(rest) = low.strip_prefix('.') else { return false };
     let parts: Vec<&str> = rest.split('.').collect();
@@ -197,10 +236,14 @@ pub fn jav_rename_preview(
         };
         let sidecars: Vec<String> = find_sidecars(p).into_iter().map(|(_, tail)| tail).collect();
         let longest = sidecars.iter().map(|t| t.chars().count()).chain([ext.chars().count() + 1]).max().unwrap_or(0);
-        let (new_stem, trimmed) = match p.parent() {
-            Some(dir) => fit_stem(dir, &format_pattern(&pattern, &meta, &name_mode), longest),
-            None => (format_pattern(&pattern, &meta, &name_mode), false),
+        // ป้ายฉบับกับเลขแผ่นจากชื่อเดิม ต่อท้ายหลังตัดความยาว (AUDIT-2026-12-12 ข้อ 13)
+        let (pat, tail) = split_tail(&pattern, &old_name);
+        let tail_n = tail.chars().count();
+        let (mut new_stem, trimmed) = match p.parent() {
+            Some(dir) => fit_stem(dir, &format_pattern(&pat, &meta, &name_mode), longest + tail_n),
+            None => (format_pattern(&pat, &meta, &name_mode), false),
         };
+        if !new_stem.is_empty() { new_stem.push_str(&tail); }
         let new_name = if ext.is_empty() { new_stem.clone() } else { format!("{new_stem}.{ext}") };
         let mut conflict = None;
         if new_stem.is_empty() {
@@ -234,45 +277,63 @@ fn undo_file(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_local_data_dir().ok().map(|d| d.join("jav_rename_undo.json"))
 }
 
+/// บันทึกย้อนเปลี่ยนชื่อแบบปลอดภัย (ไฟล์ชั่วคราวแล้วเปลี่ยนชื่อ) · ว่างแล้วลบไฟล์ (AUDIT-2026-12-12 ข้อ 35 · BUGS ข้อ 450.8)
+fn save_undo(f: &Path, log: &[(String, String)]) {
+    if log.is_empty() { let _ = fs::remove_file(f); return; }
+    if let Ok(b) = serde_json::to_vec_pretty(log) { let _ = crate::app::store::write_atomic(f, &b, false); }
+}
+
 /// เปลี่ยนชื่อชุดล่าสุดย้อนกลับได้ ชื่อเดิมกับชื่อใหม่ทุกไฟล์รวมไฟล์ข้างเคียงจดไว้ (BUGS ข้อ 374.1)
+/// จดหลังเปลี่ยนชื่อสำเร็จทุกไฟล์ ไฟดับกลางชุดยังย้อนไฟล์ที่เปลี่ยนไปแล้วได้ (AUDIT-2026-12-12 ข้อ 35)
 #[tauri::command]
 pub fn jav_rename_apply(app: AppHandle, items: Vec<RenameApplyItem>) -> Result<usize, String> {
+    let f = undo_file(&app);
     let mut log: Vec<(String, String)> = vec![];
-    let r = apply_all(items, &mut log);
-    if !log.is_empty()
-        && let Some(f) = undo_file(&app)
-        && let Ok(b) = serde_json::to_vec_pretty(&log)
-    {
-        let _ = fs::write(f, b);
-    }
-    r
+    apply_all(items, &mut log, &mut |l| { if let Some(f) = &f { save_undo(f, l); } })
 }
 
 /// มีชุดที่ย้อนกลับได้กี่ไฟล์
 #[tauri::command]
 pub fn jav_rename_undo_count(app: AppHandle) -> usize {
-    undo_file(&app).and_then(|f| fs::read(f).ok()).and_then(|b| serde_json::from_slice::<Vec<(String, String)>>(&b).ok()).map(|v| v.len()).unwrap_or(0)
+    undo_file(&app).map(|f| super::jsonfile::read_or_default::<Vec<(String, String)>>(&f).len()).unwrap_or(0)
 }
 
 /// ย้อนการเปลี่ยนชื่อชุดล่าสุด ไล่จากท้ายมาหน้า · ไฟล์ที่มีชื่อเดิมอยู่แล้วไม่เขียนทับ ข้ามและบอก
+/// ไฟล์ที่ข้ามยังจดไว้ กดย้อนซ้ำได้หลังปิดโปรแกรมเล่น (AUDIT-2026-12-12 ข้อ 29 · BUGS ข้อ 450.2 · เดิมลบบันทึกทั้งไฟล์)
 #[tauri::command]
 pub fn jav_rename_undo(app: AppHandle) -> Result<usize, String> {
     let f = undo_file(&app).ok_or("หาไฟล์บันทึกการเปลี่ยนชื่อไม่เจอ")?;
-    let log: Vec<(String, String)> = fs::read(&f).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้")?;
-    let (mut done, mut skipped) = (0usize, vec![]);
-    for (from, to) in log.iter().rev() {
-        if Path::new(from).exists() || !Path::new(to).exists() { skipped.push(to.clone()); continue; }
-        match fs::rename(to, from) {
-            Ok(()) => done += 1,
-            Err(_) => skipped.push(to.clone()),
-        }
-    }
-    let _ = fs::remove_file(&f);
+    let log: Vec<(String, String)> = super::jsonfile::read_or_default(&f);
+    if log.is_empty() { return Err("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้".into()); }
+    let (done, left) = undo_all(&log, &|a, b| move_safe(a, b));
+    save_undo(&f, &left);
+    let skipped: Vec<String> = left.iter().map(|(_, to)| to.clone()).collect();
     actlog::note("ย้อนการตั้งชื่อไฟล์ตามรหัส", &format!("คืนชื่อ {done} ไฟล์ ข้าม {}", skipped.len()));
-    if skipped.is_empty() { Ok(done) } else { Err(format!("คืนชื่อได้ {done} ไฟล์ ข้าม {} ไฟล์ (มีชื่อเดิมอยู่แล้วหรือไฟล์หายไป) {}", skipped.len(), skipped.join(" · "))) }
+    if skipped.is_empty() { Ok(done) } else { Err(format!("คืนชื่อได้ {done} ไฟล์ ข้าม {} ไฟล์ (มีชื่อเดิมอยู่แล้ว ไฟล์ถูกเปิดอยู่ หรือไฟล์หายไป) ปิดโปรแกรมที่เปิดไฟล์แล้วกดย้อนอีกครั้งได้ {}", skipped.len(), skipped.join(" · "))) }
 }
 
-fn apply_all(items: Vec<RenameApplyItem>, log: &mut Vec<(String, String)>) -> Result<usize, String> {
+/// ย้อนทุกคู่จากท้ายมาหน้า · คืน (จำนวนที่คืนได้, คู่ที่ยังค้าง ตามลำดับเดิม)
+pub(crate) fn undo_all(log: &[(String, String)], mv: &dyn Fn(&Path, &Path) -> Result<(), String>) -> (usize, Vec<(String, String)>) {
+    let mut done = 0usize;
+    let mut left = vec![];
+    for (from, to) in log.iter().rev() {
+        if Path::new(from).exists() || !Path::new(to).exists() || mv(Path::new(to), Path::new(from)).is_err() { left.push((from.clone(), to.clone())); continue; }
+        done += 1;
+    }
+    left.reverse();
+    (done, left)
+}
+
+/// ย้ายชื่อแบบไม่เขียนทับ · บน Windows ใช้ MoveFileExW ไม่ใส่ตัวเลือกทับ ปลายทางโผล่มาหลังเช็กก็ไม่ทับ
+/// เดิมเช็กชื่อแล้วค่อย fs::rename มีจังหวะที่ Windows เขียนทับได้ (AUDIT-2026-12-12 ข้อ 36 · BUGS ข้อ 450.9)
+fn move_safe(a: &Path, b: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    { crate::cover::rename::move_no_replace(a, b).map_err(|e| e.title) }
+    #[cfg(not(windows))]
+    { if b.exists() { return Err("มีไฟล์ปลายทางอยู่แล้ว".into()); } fs::rename(a, b).map_err(|e| e.to_string()) }
+}
+
+fn apply_all(items: Vec<RenameApplyItem>, log: &mut Vec<(String, String)>, save: &mut dyn FnMut(&[(String, String)])) -> Result<usize, String> {
     let mut done = 0usize;
     for it in items {
         let src = Path::new(&it.movie_path);
@@ -290,14 +351,15 @@ fn apply_all(items: Vec<RenameApplyItem>, log: &mut Vec<(String, String)>) -> Re
             return Err(format!("มีไฟล์ปลายทางอยู่แล้ว ไม่เขียนทับ: {}", dst.display()));
         }
         let sidecars = find_sidecars(src);
-        fs::rename(src, &dst).map_err(|e| format!("เปลี่ยนชื่อ {} ไม่ได้ {e}", src.display()))?;
+        move_safe(src, &dst).map_err(|e| format!("เปลี่ยนชื่อ {} ไม่ได้ {e}", src.display()))?;
         log.push((src.to_string_lossy().to_string(), dst.to_string_lossy().to_string()));
         for (sc_path, tail) in sidecars {
             let sc_dst = dir.join(format!("{stem}{tail}"));
-            if !sc_dst.exists() && fs::rename(&sc_path, &sc_dst).is_ok() {
+            if !sc_dst.exists() && move_safe(&sc_path, &sc_dst).is_ok() {
                 log.push((sc_path.to_string_lossy().to_string(), sc_dst.to_string_lossy().to_string()));
             }
         }
+        save(log);
         actlog::note("ตั้งชื่อไฟล์ตามรหัส", &format!("{} → {}", src.display(), dst.display()));
         done += 1;
     }

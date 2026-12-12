@@ -41,6 +41,8 @@ export function edgeOf(srcs: Uint8Array[], B: number, c0: number, c1: number, ny
     ชื่อชนิดเสียงมาจาก probe.rs audio_name ชนิดที่ไม่มีชื่อเฉพาะเป็นชื่อ ffmpeg ตัวพิมพ์ใหญ่ เช่น WAVPACK APE TAK TTA MLP */
 /** ชนิดเสียงที่ไม่ลดคุณภาพ ใช้ทั้งหน้าความถี่และหน้าความถี่เฉลี่ย (AUDIT 12 พ.ย. 2569 ข้อ 21 ใช้รายชื่อเดียวกัน) */
 export const LOSSLESS_CODECS = ["FLAC", "PCM", "ALAC", "TrueHD", "MLP", "DTS-HD MA", "WAVPACK", "APE", "TAK", "TTA"];
+/** เสียงหนังแบบไม่ลดคุณภาพ ที่ปลอมมักทำจาก AC-3 หรือ DTS ของแผ่น ไม่ใช่แค่ MP3 AAC (AUDIT 2026-12-12 ข้อ 59) */
+export const MOVIE_LOSSLESS = ["TrueHD", "MLP", "DTS-HD MA", "PCM"];
 function spekVerdict(codec: string, rate: number, e: { top: number; cliff: number; full: boolean }): { warn: boolean; b: string; d: string; s?: string; c?: string } {
   const LOSSLESS = LOSSLESS_CODECS;
   const SHOW: Record<string, string> = { WAVPACK: "WavPack", APE: "Monkey's Audio" };
@@ -61,7 +63,9 @@ function spekVerdict(codec: string, rate: number, e: { top: number; cliff: numbe
   // (พี่กันทัก 13 พ.ย. 2569 "บอกแบบนี้จะรู้เรื่องไหมว่าปกติหรือไม่ ก็บอกว่าปกติสิ" · "จะเขียนหยุดที่ 16.8 ทำไม เรารู้เรื่องไหน")
   // c = คำเชื่อมระหว่าง b กับ d ในปุ่ม ⓘ ให้อ่านเป็นประโยคเดียว (พี่กันทัก 13 พ.ย. 2569 "โดย wevpack ต้องเชื่อมแบบนี้สิ" · "ซึ่ง wave pack ใส่คำเชื่อมสิ")
   if (e.top < 10000) return { warn: false, s: "ตรวจไม่ได้", c: "เพราะ", b: `เสียงสูงสุดราว ${k} kHz`, d: "ช่วงนี้แทบไม่มีเสียงสูง เช่น เสียงพูด เสียงทดสอบ หรือช่วงเงียบ จึงดูไม่ได้ว่าไฟล์แปลงมาไหม" };
-  if (sharp && limit && e.top < limit) return { warn: true, s: lossless ? "น่าจะแปลงมาจาก MP3" : "น่าจะแปลงมาจากไฟล์คุณภาพต่ำ", c: "โดย", b: `เป็นไฟล์ ${nm} แต่เสียงหยุดที่ราว ${k} kHz`, d: `${norm} ดังนั้นไฟล์นี้น่าจะ${lossless ? "แปลงมาจาก MP3 หรือ AAC" : "แปลงต่อมาจากไฟล์ที่คุณภาพต่ำกว่า"} และคุณภาพไม่ได้ดีกว่าไฟล์ต้นทาง ${how}` };
+  // เสียงหนังแบบไม่ลดคุณภาพที่ปลอมมักทำจาก AC-3 หรือ DTS ของแผ่น · เดิมบอกแค่ MP3 กับ AAC
+  const movie = MOVIE_LOSSLESS.includes(codec);
+  if (sharp && limit && e.top < limit) return { warn: true, s: !lossless ? "น่าจะแปลงมาจากไฟล์คุณภาพต่ำ" : movie ? "น่าจะแปลงมาจาก AC-3 หรือ DTS" : "น่าจะแปลงมาจาก MP3", c: "โดย", b: `เป็นไฟล์ ${nm} แต่เสียงหยุดที่ราว ${k} kHz`, d: `${norm} ดังนั้นไฟล์นี้น่าจะ${!lossless ? "แปลงต่อมาจากไฟล์ที่คุณภาพต่ำกว่า" : movie ? "แปลงมาจาก AC-3 DTS MP3 หรือ AAC" : "แปลงมาจาก MP3 หรือ AAC"} และคุณภาพไม่ได้ดีกว่าไฟล์ต้นทาง ${how}` };
   if (sharp && lossless && rate >= 88200 && e.top < 25000) return { warn: true, s: "ไม่ใช่ความละเอียดสูงจริง", c: "โดย", b: `ไฟล์ ${(rate / 1000).toLocaleString("en-US")} kHz แต่เสียงหยุดที่ราว ${k} kHz`, d: `ไฟล์ความละเอียดสูงที่อัดมาจริงมักมีเสียงเกิน 24 kHz ดังนั้นไฟล์นี้น่าจะแปลงขึ้นมาจากไฟล์ 44.1 หรือ 48 kHz และคุณภาพไม่ได้ดีกว่าไฟล์ต้นทาง ${how}` };
   const b = `เสียงสูงสุดราว ${k} kHz`, s = "ปกติ";
   if (!lossless) return { warn: false, s, c: "ซึ่ง", b, d: norm ?? (e.full ? "มีเสียงเต็มช่วงถึงขอบบนของไฟล์" : "ดูจากขอบบนของความถี่ที่มีเสียง") };
