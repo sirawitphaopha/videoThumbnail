@@ -298,12 +298,18 @@ pub(crate) fn split_jpegs(b: &[u8]) -> Vec<&[u8]> {
 /// ภาพต่อกัน count เฟรมตั้งแต่เวลา ss สูง h จุด เป็นไบต์ JPEG
 pub fn frames_jpg(tools: &Path, movie: &Path, ss: f64, count: u32, h: u32) -> Result<Vec<Vec<u8>>, String> {
     let mut args = seek_args(movie, ss, count);
-    args.extend(["-vf".into(), format!("scale=-2:{h}").into(), "-f".into(), "image2pipe".into(), "-c:v".into(), "mjpeg".into(), "-q:v".into(), "4".into(), "-".into()]);
+    args.extend(["-vf".into(), frames_filter(&crate::grab::hdr::color_of(tools, movie), h).into(), "-f".into(), "image2pipe".into(), "-c:v".into(), "mjpeg".into(), "-q:v".into(), "4".into(), "-".into()]);
     let o = run_tool_timeout(tools, "ffmpeg", &args, Duration::from_secs(60))?;
     if !tool_succeeded("ffmpeg", &o.status) { return Err("ดึงภาพหนังไม่ได้".into()); }
     let v: Vec<Vec<u8>> = split_jpegs(&o.stdout).into_iter().map(|x| x.to_vec()).collect();
     if v.is_empty() { return Err("ดึงภาพหนังไม่ได้".into()); }
     Ok(v)
+}
+
+/// ตัวกรองของภาพตรงเฟรม · แปลงแสง HDR และเมทริกซ์สีชุดเดียวกับภาพเล็ก แก้สัดส่วนจุดภาพ (SAR) ก่อนย่อ
+/// เดิมย่อตรง ๆ หนัง HDR สีซีด DVD anamorphic ภาพแคบ ต่างจากภาพเล็กในหน้าเดียวกัน (AUDIT-2026-12-12 ข้อ 17 · BUGS ข้อ 444.2)
+pub fn frames_filter(c: &crate::grab::hdr::ColorInfo, h: u32) -> String {
+    format!("{}{},scale=-2:{h}", crate::grab::hdr::sdr_pre(c), crate::grab::calc::full_filter())
 }
 
 /// ภาพตรงเฟรม · ss คือเวลาที่หน้าจอคิดจากตาราง (เวลาเฟรมลบครึ่งมิลลิวินาที) · ได้ภาพเฟรมนั้นกับเฟรมถัดไปรวม count ภาพ ใกล้ท้ายเรื่องได้น้อยกว่า

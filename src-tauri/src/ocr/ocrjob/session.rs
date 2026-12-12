@@ -52,6 +52,12 @@ static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
 pub(crate) fn session() -> MutexGuard<'static, Option<Session>> { SESSION.lock().unwrap_or_else(|e| e.into_inner()) }
 
+/// พจนานุกรมของผู้ใช้ถูกแก้จากหน้าตั้งค่า ปิดตัวแก้คำที่โหลดค้างในงาน OCR ที่เปิดอยู่ อ่านครั้งต่อไปโหลดจากไฟล์ใหม่
+/// เดิมงานที่เปิดอยู่ยังใช้คำเก่า คำผิดที่ลบไปแล้วยังถูกนับว่าถูก (AUDIT-2026-12-12 ข้อ 26 · BUGS ข้อ 443.2)
+pub(crate) fn forget_fix() {
+    if let Some(s) = session().as_mut() { s.forget_fix(); }
+}
+
 /// ภาพของงานถูกวาดใหม่ (สีของ VobSub) · ตั้งภาพ ขนาด ตำแหน่งตามภาพใหม่ ข้อความ คำตอบ และประวัติที่ผูกกับลำดับภาพคงไว้
 /// จับคู่ด้วยที่อยู่ไฟล์ภาพ (โฟลเดอร์ของซับนี้กับเลขภาพ) ไม่ใช่ลำดับ · ลบบรรทัดไปแล้วภาพไม่เลื่อนไปบรรทัดอื่น
 /// และงานเป็นของซับอื่นแล้ว (เปิดไฟล์อื่นระหว่างวาดสีใหม่) ไม่มีไฟล์ไหนตรง จึงไม่แตะ (ผู้ช่วยตรวจทาน R1 · เดิมจับคู่ตามลำดับ)
@@ -132,6 +138,8 @@ pub(crate) const MATCHERS: [&str; 3] = ["nocr", "binary", "own"];
 impl Session {
     #[cfg(test)]
     pub fn with_items(items: Vec<OcrItem>) -> Self { Session { items, ..Default::default() } }
+    /// ปิดตัวแก้คำที่โหลดไว้ ให้ ensure โหลดใหม่ครั้งต่อไป
+    pub(crate) fn forget_fix(&mut self) { self.fix = None; }
 
     /// ภาพของงานตามลำดับบรรทัดในหน้า OCR (บันทึกภาพพร้อมหน้า HTML ขั้น 12)
     pub fn items(&self) -> &[OcrItem] { &self.items }

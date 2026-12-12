@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, imgApi, inApp, pickSave, subApi, type ImgOut, type ImgReq } from "../../lib/api";
-import { EXT, OUT_NAME, PER, type Opts } from "./icvData";
+import { DELAY_SE, EXT, OUT_NAME, PER, type Opts } from "./icvData";
 import { useInk } from "./IcvImages";
 import type { Icv0 } from "./icvCtx";
 
@@ -64,7 +64,10 @@ export function useIcvRun(hk: Icv0) {
   }, [run != null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = run != null;
-  const why = busy ? "กำลังแปลง" : !path ? "ยังไม่ได้เลือกที่เก็บ" : engWhy ?? (ratioBad ? "สัดส่วนภาพของหนังต้องกว้างกว่า 16:9 (1.78)" : undefined);
+  // Subtitle Edit เลื่อนเวลาให้เร็วขึ้นไม่ได้ · ตั้งค่าติดลบไว้แล้วสลับมาใช้ Subtitle Edit (เลือกเองหรือ BDSup2Sub++ อ่านซับนี้ไม่ได้) ปิดปุ่มแปลงพร้อมเหตุผล
+  // เดิมช่องยังโชว์ค่าติดลบ แต่ไฟล์ที่ได้ไม่ได้เลื่อน (AUDIT-2026-12-12 ข้อ 23 · BUGS ข้อ 443.3)
+  const delayBad = se && opts.delay < 0;
+  const why = busy ? "กำลังแปลง" : !path ? "ยังไม่ได้เลือกที่เก็บ" : engWhy ?? (ratioBad ? "สัดส่วนภาพของหนังต้องกว้างกว่า 16:9 (1.78)" : delayBad ? DELAY_SE : undefined);
   const go = async (target = path) => {
     if (busy) return;
     setErr(null); setExists(false); setOut(null); setRun({ done: 0, total: 0 });
@@ -74,6 +77,8 @@ export function useIcvRun(hk: Icv0) {
         if (!(req.engine === "bdsup" && readFail(String(e)))) throw e;
         setBdBad(true);
         if (!tools?.seconvOk) throw e;
+        // สลับตัวแปลงกลางคัน ไม่เขียนไฟล์ด้วยตัวเลือกที่ต่างจากที่ตั้ง หยุดบอกก่อน
+        if (opts.delay < 0) throw `BDSup2Sub++ อ่านซับนี้ไม่ได้ จึงต้องใช้ Subtitle Edit แทน ${DELAY_SE}`;
         setRun({ done: 0, total: 0 });
         r = await imgApi.convert({ ...reqOf("seconv"), target });
       }
@@ -104,5 +109,5 @@ export function useIcvRun(hk: Icv0) {
   const srcInk = useInk(s0 ? [{ png: s0.png, x: s0.at[0], y: s0.at[1], w: s0.w, h: s0.h }] : null);
   const outInk = useInk(d && d.graphics.length ? d.graphics : null);
   const pct = run && run.total ? Math.round((run.done / run.total) * 100) : 0;
-  return { page, reqOf, req, readFail, ratioBad, engWhy, prevKey, lastKey, busy, why, go, browse, reveal, d, ob, total, s0, srcInk, outInk, pct };
+  return { page, reqOf, req, readFail, ratioBad, delayBad, engWhy, prevKey, lastKey, busy, why, go, browse, reveal, d, ob, total, s0, srcInk, outInk, pct };
 }

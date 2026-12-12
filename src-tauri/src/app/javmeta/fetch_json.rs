@@ -137,12 +137,14 @@ pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Res
 /// แปลง JSON จาก DMM / FANZA Affiliate API v3 เป็น JavMeta
 pub fn parse_fanza_json(text: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("อ่าน JSON จาก FANZA ไม่ได้ {e}"))?;
-    let item = v
-        .get("result")
-        .and_then(|r| r.get("items"))
-        .and_then(Value::as_array)
-        .and_then(|arr| arr.first())
+    let items = v.get("result").and_then(|r| r.get("items")).and_then(Value::as_array).filter(|a| !a.is_empty())
         .ok_or_else(|| "ไม่พบข้อมูลรหัสนี้บน FANZA".to_string())?;
+    // ค้นด้วยคำค้น FANZA ตอบได้หลายเรื่อง เอาเรื่องที่รหัสตรงจริง ไม่ตรงสักเรื่องคืนข้อผิดพลาด ให้ไปเว็บถัดไป
+    // เดิมหยิบเรื่องแรกเลย ข้อมูลของเรื่องอื่นลงหนังเรื่องนี้ได้ (AUDIT-2026-12-12 ข้อ 11 · BUGS ข้อ 443.1)
+    let item = items
+        .iter()
+        .find(|it| ["content_id", "product_id"].iter().any(|k| { let c = jstr(it, k); !c.is_empty() && same_code(&c, fallback_code) }))
+        .ok_or_else(|| format!("FANZA ตอบมา {} เรื่อง ไม่มีเรื่องที่รหัสตรงกับ {fallback_code}", items.len()))?;
 
     let info = item.get("iteminfo");
     let first_name = |k: &str| -> String {

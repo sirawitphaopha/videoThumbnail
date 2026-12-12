@@ -293,7 +293,14 @@ try {
 
   /* ---------------------------------------------------------------- Subtitle Edit */
   await openDlg(); await prevDone();
+  // ตั้งเลื่อนเวลาติดลบกับ BDSup2Sub++ แล้วสลับเป็น Subtitle Edit · ช่องบอกว่าใช้ไม่ได้ ปุ่มแปลงกดไม่ได้พร้อมเหตุผล (AUDIT-2026-12-12 ข้อ 23 · BUGS ข้อ 443.3)
+  await click('[data-icv-engine="bdsup"]'); await sleep(200);
+  await num("icv-delay", -500); await sleep(100);
   await click('[data-icv-engine="seconv"]'); await sleep(300);
+  const dneg = await q("const b = document.querySelector('[data-icv-go]'); return { bad: !!document.querySelector('[data-icv-delay-bad]'), dis: b?.getAttribute('aria-disabled') === 'true', why: b?.title ?? '' };");
+  check("ข้อ 23 เลื่อนเวลาติดลบแล้วสลับเป็น Subtitle Edit ช่องบอกว่าใช้ไม่ได้", dneg.bad, JSON.stringify(dneg));
+  check("ข้อ 23 ปุ่มแปลงกดไม่ได้ เหตุผลบอกว่า Subtitle Edit เลื่อนให้เร็วขึ้นไม่ได้", dneg.dis && dneg.why.includes("เลื่อนเวลาให้เร็วขึ้นไม่ได้"), JSON.stringify(dneg));
+  await num("icv-delay", 0); await sleep(100);
   const se = await q("return { note: !!document.querySelector('[data-icv-se-note]'), res: !!document.querySelector('[data-icv-row=res]'), fps: !!document.querySelector('[data-icv-row=fps]'), move: !!document.querySelector('[data-icv-row=move-y]'), forced: [...document.querySelector('[data-icv] .seg[aria-label=\"ภาพที่แปลง\"]').querySelectorAll('button')].map((b) => b.innerText.trim()).join(',') };");
   check("Subtitle Edit ซ่อนขนาดจอ อัตราเฟรม ตำแหน่ง และบอกเหตุผล", se.note && !se.res && !se.fps && !se.move, JSON.stringify(se));
   check("Subtitle Edit เลือกซับบังคับได้สองแบบ", se.forced === "ทุกภาพ,เฉพาะซับบังคับ", se.forced);

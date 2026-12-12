@@ -147,7 +147,7 @@ pub async fn trick_start(app: AppHandle, movie: String) -> Result<TrickInfo, Str
         let key_done = dir.join("done").is_file();
         if !key_done { clear_files(&dir); }
         clear_files(&dir.join(EXACT));
-        let pre = super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p));
+        let pre = &super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p));
         let mut key_cmd = tool_command(&tools, "ffmpeg", trick_args(&p, &dir, pre));
         key_cmd.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
         let mut x_cmd = tool_command(&tools, "ffmpeg", exact_args(&p, &dir.join(EXACT), pre));

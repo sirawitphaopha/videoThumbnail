@@ -12,7 +12,6 @@
 //! วิธีที่ 3 จึงไม่ติดมั่นใจเอง เว้นแต่ตรงกับสัดส่วนปกดีวีดีภายใน 1 เปอร์เซ็นต์
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -55,37 +54,35 @@ fn memory_file(app: &AppHandle) -> Option<PathBuf> {
 }
 
 pub fn memory_all(app: &AppHandle) -> BTreeMap<String, LabelMemory> {
-    memory_file(app).and_then(|p| fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    memory_file(app).map(|p| super::jsonfile::read_or_default(&p)).unwrap_or_default()
 }
 
 /// จดผลครอปของค่ายนี้ · ok คือคนยืนยันหรือเทียบปกเล็กแล้วตรง · ไม่ ok คือคนขยับกรอบไปจากที่ระบบเดา
 pub fn memory_record(app: &AppHandle, label: &str, x: f32, w: f32, ok: bool) {
     let Some(path) = memory_file(app) else { return };
     let _one = LOCK.lock_or_recover();
-    let mut all = memory_all(app);
-    let m = all.entry(label.to_ascii_uppercase()).or_default();
-    if ok {
-        // เฉลี่ยถ่วงตามจำนวนครั้ง ตำแหน่งนิ่งขึ้นเรื่อย ๆ
-        let n = m.hits as f32;
-        m.x = (m.x * n + x) / (n + 1.0);
-        m.w = (m.w * n + w) / (n + 1.0);
-        m.hits += 1;
-    } else {
-        m.misses += 1;
-        m.x = x;
-        m.w = w;
-    }
-    if let Some(dir) = path.parent() { let _ = fs::create_dir_all(dir); }
-    if let Ok(b) = serde_json::to_vec_pretty(&all) { let _ = fs::write(path, b); }
+    // บันทึกแบบปลอดภัย อ่านไฟล์เดิมไม่ได้ไม่ทับ (AUDIT-2026-12-12 ข้อ 10 · BUGS ข้อ 441.1)
+    let _ = super::jsonfile::update::<BTreeMap<String, LabelMemory>>(&path, |all| {
+        let m = all.entry(label.to_ascii_uppercase()).or_default();
+        if ok {
+            // เฉลี่ยถ่วงตามจำนวนครั้ง ตำแหน่งนิ่งขึ้นเรื่อย ๆ
+            let n = m.hits as f32;
+            m.x = (m.x * n + x) / (n + 1.0);
+            m.w = (m.w * n + w) / (n + 1.0);
+            m.hits += 1;
+        } else {
+            m.misses += 1;
+            m.x = x;
+            m.w = w;
+        }
+    });
 }
 
 /// นับว่าระบบเดาพลาดสำหรับค่ายนี้ ไม่เปลี่ยนตำแหน่งที่จำ
 pub fn memory_miss(app: &AppHandle, label: &str) {
     let Some(path) = memory_file(app) else { return };
     let _one = LOCK.lock_or_recover();
-    let mut all = memory_all(app);
-    all.entry(label.to_ascii_uppercase()).or_default().misses += 1;
-    if let Ok(b) = serde_json::to_vec_pretty(&all) { let _ = fs::write(path, b); }
+    let _ = super::jsonfile::update::<BTreeMap<String, LabelMemory>>(&path, |all| { all.entry(label.to_ascii_uppercase()).or_default().misses += 1; });
 }
 
 /// คำตอบที่ถูกที่คนครอปเองหรือกดยืนยัน เก็บเป็นจุดภาพของรูปจริง ไว้วัดตัวครอปอัตโนมัติทุกครั้งที่แก้ (BUGS ข้อ 382 พี่กัน "ข้อมูลการครอปนี้เธอสามารถเอาไปเรียรู้ได้")
@@ -108,9 +105,7 @@ pub struct CropTruth {
 pub fn truth_record(app: &AppHandle, t: CropTruth) {
     let Some(path) = app.path().app_local_data_dir().ok().map(|d| d.join("jav_crop_truth.json")) else { return };
     let _one = LOCK.lock_or_recover();
-    let mut all: BTreeMap<String, CropTruth> = fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    all.insert(t.code.clone(), t);
-    if let Ok(b) = serde_json::to_vec_pretty(&all) { let _ = fs::write(path, b); }
+    let _ = super::jsonfile::update::<BTreeMap<String, CropTruth>>(&path, |all| { all.insert(t.code.clone(), t); });
 }
 
 /// ความแรงของเส้นตั้งต่อคอลัมน์ ในแถบความสูง y0 ถึง y1 · สัดส่วนแถวที่สีต่างกับคอลัมน์ข้างเกิน 30 (ดูช่องสีที่ต่างมากที่สุด)

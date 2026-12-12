@@ -252,8 +252,9 @@ fn safe_id(id: &str) -> String {
 /// โปรแกรมแก้ไฟล์เอง (เปลี่ยนรูปแนบ ขั้น 4) · อ่านข้อมูลไฟล์ใหม่ จดขนาดกับเวลาใหม่ ปกใหม่ ภาพเล็กใหม่
 /// ประวัติตรวจคงเดิม ไม่ขึ้นว่าไฟล์ถูกเปลี่ยน (แผนขั้น 4 หลังโปรแกรมแก้ไฟล์เอง จดค่า hash ใหม่)
 /// ค่า hash ทั้งไฟล์ที่จดไว้คิดใหม่จากไฟล์จริง ไม่งั้นตรวจแบบเร็วครั้งหน้าจะบอกว่าไฟล์ถูกแก้
+/// suspect = ตรวจหลังแก้ไม่ผ่าน (แทร็กหายหรือปกไม่ตรง) ดู own_edit_status
 #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
-pub fn refresh_own_edit(app: &AppHandle, path: &Path, on_hash: &dyn Fn(f64)) {
+pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &dyn Fn(f64)) {
     let lib = app.state::<Arc<LibraryStore>>();
     let key = path.to_string_lossy().to_lowercase();
     let Some(old) = lib.movies.lock().unwrap().iter().find(|m| m.path.to_lowercase() == key).cloned() else { return };
@@ -273,11 +274,10 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, on_hash: &dyn Fn(f64)) {
     let mtime = md.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
     let f = Found { path: path.to_path_buf(), root: old.root.clone(), size: md.len(), mtime };
     let mut m = read_one(&env, &f, &old.id, Some(old.clone()));
-    m.status = old.status.clone();
+    let (status, rehash) = own_edit_status(&old, suspect);
+    m.status = status;
     m.check = old.check.clone();
-    if old.sha256.is_some() {
-        m.sha256 = crate::app::outfile::sha256_file(path, on_hash).ok();
-    }
+    m.sha256 = if rehash && old.sha256.is_some() { crate::app::outfile::sha256_file(path, on_hash).ok() } else { old.sha256.clone() };
     lib.update_movie(&old.id, |x| *x = m.clone());
     let _ = app.emit("movie-updated", &m);
     if let Err(e) = lib.save() {
@@ -386,11 +386,6 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
     Ok(())
 }
 
-/// เวลาที่ตรวจครั้งล่าสุด · ไม่เคยตรวจ = 0
-fn check_at(m: &Movie) -> i64 {
-    m.check.as_ref().and_then(|c| c.get("at")).and_then(|v| v.as_i64()).unwrap_or(0)
-}
-
 /// ล้างปกที่จำไว้ของหนังที่หาย มีเฉพาะตอนทดสอบ · ตัวตรวจลบชุดทดสอบแล้วลอกกลับที่อยู่เดิม ปกรอบก่อนต้องไม่กลับมา
 #[cfg(debug_assertions)]
 #[tauri::command]
@@ -398,25 +393,6 @@ fn check_at(m: &Movie) -> i64 {
 pub fn dev_clear_parked(lib: State<'_, Arc<LibraryStore>>) -> Result<(), String> {
     lib.parked.lock().unwrap().clear();
     lib.save()
-}
-
-/// ผลตรวจที่เสร็จระหว่างอ่านโฟลเดอร์ · เรื่องที่ผลตรวจในคลังตอนนี้ใหม่กว่าสำเนาตอนเริ่มอ่าน ใช้สถานะ ผลตรวจ และค่า hash ในคลัง
-/// เรื่องที่ถูกแก้ในคลังระหว่างอ่านแบบอื่น (จดคลังหลังโปรแกรมเปลี่ยนรูปแนบเอง) ใช้ของในคลังทั้งเรื่อง เพราะใหม่กว่าที่ตัวอ่านเห็น
-/// เดิมตัวอ่านเอาสำเนาตอนเริ่มมาทับ เรื่องที่เพิ่งใส่ปกได้ขนาดเก่า hash เก่า อ่านครั้งหน้าขึ้นว่าไฟล์ถูกเปลี่ยน (ผู้ช่วยตรวจโค้ดข้อ 12
-/// เจอจริงในตัวเทสขั้น 4 หลังให้ตัวอ่านอ่านซ้ำเองเมื่อมีคำสั่งระหว่างอ่าน ช่วงอ่านยาวขึ้นจึงชนบ่อยขึ้น)
-pub fn keep_newer_checks(scanned: &mut [Movie], before: &[Movie], now: &[Movie]) {
-    for m in scanned.iter_mut() {
-        let Some(cur) = now.iter().find(|c| c.id == m.id) else { continue };
-        let old = before.iter().find(|b| b.id == m.id);
-        let was = old.map(check_at).unwrap_or(0);
-        if check_at(cur) > was {
-            m.status = cur.status.clone();
-            m.check = cur.check.clone();
-            m.sha256 = cur.sha256.clone();
-        } else if old.is_some_and(|o| o != cur) {
-            *m = cur.clone();
-        }
-    }
 }
 
 /// ให้คะแนนดาว 0 ถึง 5 · 0 = ล้างคะแนน

@@ -32,6 +32,31 @@ pub struct Item {
     pub of: Option<String>,
 }
 
+/// ขนาดจริงของสิ่งที่จะแยก จาก mkvmerge -J · แทร็กดูสถิติ NUMBER_OF_BYTES ไฟล์แนบดูขนาดไฟล์ · ไม่รู้คืน None
+pub fn known_bytes(j: &Value, it: &Item) -> Option<u64> {
+    let num = |v: &Value| v.as_u64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
+    match it.kind.as_str() {
+        "attachment" => j["attachments"].as_array()?.iter().find(|a| it.name.as_deref().is_some_and(|n| a["file_name"] == n)).and_then(|a| num(&a["size"])),
+        "video" | "audio" | "text" => {
+            let want = match it.kind.as_str() { "text" => "subtitles", k => k };
+            let p = &j["tracks"].as_array()?.iter().filter(|t| t["type"] == want).nth(it.nth.checked_sub(1)?)?["properties"];
+            num(&p["tag_number_of_bytes"]).or_else(|| num(&p["number_of_bytes"]))
+        }
+        _ => None,
+    }
+}
+
+/// ที่ว่างที่ต้องมีก่อนแยก · รู้ขนาดจริง เผื่อ 5% กับ 16 MB · ไม่รู้ ภาพเท่าไฟล์หนัง บท ชิ้นเวลา ซับ ไม่เกิน 256 MB อื่น ๆ สูตรเดิม
+/// เดิมแยกซับไม่กี่ KB จากไฟล์ 40 GB ต้องการที่ว่าง 10 GB ขึ้นว่าที่ว่างไม่พอทั้งที่พอ (AUDIT-2026-12-12 ข้อ 18 · BUGS ข้อ 443.5)
+pub fn need_space(kind: &str, src_size: u64, known: Option<u64>) -> u64 {
+    if let Some(b) = known { return b + b / 20 + (16 << 20); }
+    match kind {
+        "video" => src_size,
+        "text" | "menu" | "timestamps" => (256u64 << 20).min(src_size + (64 << 20)),
+        _ => (src_size / 4).max(64 << 20).min(src_size + (64 << 20)),
+    }
+}
+
 /// รูปแบบชื่อตั้งต้น ได้ชื่อเหมือนเดิม ดาวเหนือ (2023).Audio1.th.ac3 และเติม DELAY 120ms เมื่อเสียงมีดีเลย์
 pub const DEFAULT_PATTERN: &str = "{Filename}.{Type}{Number}.{Language}{Delay}";
 
@@ -346,8 +371,8 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
                     _ => { r.states[i] = "conflict".into(); r.files[i] = Some(hit.to_string_lossy().to_string()); continue; }
                 }
             }
-            // ที่ว่างในไดรฟ์ · ภาพต้องการราวขนาดไฟล์หนัง · เสียง ซับ บท ไฟล์แนบ ไม่เกินขนาดไฟล์หนัง เผื่ออย่างน้อย 64 MB
-            let need = if it.kind == "video" { src_size } else { (src_size / 4).max(64 << 20).min(src_size + (64 << 20)) };
+            // ที่ว่างในไดรฟ์ · ใช้ขนาดจริงจาก mkvmerge ถ้ารู้ (AUDIT-2026-12-12 ข้อ 18 · BUGS ข้อ 443.5)
+            let need = need_space(&it.kind, src_size, j.as_ref().and_then(|j| known_bytes(j, it)));
             let free = crate::app::outfile::free_space(&dir);
             if free < need {
                 let title = title_of(it);

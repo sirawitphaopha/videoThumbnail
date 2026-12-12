@@ -48,3 +48,18 @@ fn png_names_give_times() {
     assert_eq!(png_times("0_00_01_234__0_00_03_456_7"), Some((1.234, 3.456)));
     assert_eq!(png_times("ภาพที่ 1"), None);
 }
+
+/// PNG พื้นดำทึบสองบรรทัด พื้นกลายเป็นใส ตัวแบ่งบรรทัดได้สองบรรทัด · ภาพที่มีส่วนใสอยู่แล้วไม่แตะ (AUDIT-2026-12-12 ข้อ 25 · BUGS ข้อ 444.4)
+#[test]
+fn solid_black_png_splits_into_two_lines() {
+    let mut img = image::RgbaImage::from_pixel(200, 80, image::Rgba([0, 0, 0, 255]));
+    for y in [10u32, 50] { for yy in y..y + 15 { for x in 20..180 { img.put_pixel(x, yy, image::Rgba([255, 255, 255, 255])); } } }
+    assert_eq!(crate::ocr::ocrprep::split_lines(&img).len(), 1, "ก่อนทำพื้นใส ทั้งภาพเป็นบรรทัดเดียว");
+    assert!(clear_solid_bg(&mut img));
+    assert_eq!(img.get_pixel(0, 0)[3], 0, "พื้นใส");
+    assert_eq!(img.get_pixel(30, 15)[3], 255, "ตัวอักษรยังทึบ");
+    assert_eq!(crate::ocr::ocrprep::split_lines(&img).len(), 2, "แบ่งได้สองบรรทัด");
+    let mut clear = image::RgbaImage::from_pixel(50, 20, image::Rgba([0, 0, 0, 0]));
+    clear.put_pixel(10, 10, image::Rgba([255, 255, 255, 255]));
+    assert!(!clear_solid_bg(&mut clear), "ภาพที่มีส่วนใสอยู่แล้วไม่แตะ");
+}

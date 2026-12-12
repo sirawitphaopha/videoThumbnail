@@ -59,7 +59,7 @@ pub async fn grab_thumbs(app: AppHandle, movie: String, job: u64, ss: f64, count
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
         let (w, h) = (even(w), even(h));
         let count = count.clamp(1, super::calc::MAX_FRAMES);
-        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", thumb_args(&p, ss, count, w, h, super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))))
+        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", thumb_args(&p, ss, count, w, h, &super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))))
             .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
         let mut stdout = child.stdout.take().ok_or("อ่านภาพจาก ffmpeg ไม่ได้")?;
@@ -105,7 +105,7 @@ pub async fn grab_peek(app: AppHandle, movie: String, t: f64, h: u32) -> Result<
     tauri::async_runtime::spawn_blocking(move || {
         let p = PathBuf::from(&movie);
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
-        let o = run_tool_timeout(&tools, "ffmpeg", peek_args(&p, t, h, super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))), Duration::from_secs(15))?;
+        let o = run_tool_timeout(&tools, "ffmpeg", peek_args(&p, t, h, &super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))), Duration::from_secs(15))?;
         if !tool_succeeded("ffmpeg", &o.status) || o.stdout.len() < 4 { return Err("ดึงภาพตัวอย่างไม่ได้".into()); }
         Ok(format!("data:image/jpeg;base64,{}", crate::audio::audiograph::b64(&o.stdout)))
     }).await.map_err(|e| e.to_string())?

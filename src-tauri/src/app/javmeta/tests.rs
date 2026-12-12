@@ -90,6 +90,7 @@ fn parse_r18dev_and_fanza_fixtures() {
     let fanza = r#"{
         "result": {
             "items": [{
+                "content_id": "midv00408",
                 "title": "週末の温泉旅行",
                 "date": "2024-07-02 10:00:00",
                 "imageURL": { "large": "https://example.com/midv408pl.jpg" },
@@ -319,4 +320,72 @@ fn web_grab_rejects_other_movie() {
     assert!(code_mismatch("SSIS-001", "").is_none(), "ไม่รู้รหัสที่ขอปล่อยผ่าน");
     let e = code_mismatch("ABF-387", "NHDTC-272").unwrap_or_default();
     assert!(e.contains("ABF-387") && e.contains("NHDTC-272"), "{e}");
+}
+
+/// ดึงข้อมูลซ้ำ กรอบที่คนครอปเองหรือยืนยันแล้วคงอยู่ · เรื่องที่ยังไม่ยืนยันใช้กรอบที่ระบบเดาใหม่ (AUDIT-2026-12-12 ข้อ 8 · BUGS ข้อ 441.2)
+#[test]
+fn refetch_keeps_manual_crop() {
+    use super::covers::CoverRec;
+    use super::covers_keep::keep_manual;
+    let fresh = || CoverRec { code: "ABC-001".into(), digital: Some("d.jpg".into()), dvd: Some("v.jpg".into()), chosen: "dvd".into(), x: 0.5, w: 0.47, method: "spine".into(), ..Default::default() };
+    let old = CoverRec { chosen: "digital".into(), x: 0.52, w: 0.45, method: "manual".into(), confirmed: true, linked: true, geo: Some(Default::default()), ..fresh() };
+    let mut r = fresh();
+    keep_manual(&old, &mut r);
+    assert_eq!((r.chosen.as_str(), r.x, r.w, r.method.as_str(), r.confirmed, r.linked, r.geo.is_some()), ("digital", 0.52, 0.45, "manual", true, true, true));
+    // ยังไม่ยืนยัน ไม่ได้ครอปเอง ใช้ของรอบใหม่
+    let guess = CoverRec { method: "aspect".into(), x: 0.1, ..fresh() };
+    let mut r2 = fresh();
+    keep_manual(&guess, &mut r2);
+    assert_eq!((r2.x, r2.method.as_str()), (0.5, "spine"));
+    // แบบที่เลือกไว้ไม่มีรูปในรอบใหม่ ใช้ของรอบใหม่
+    let mut r3 = CoverRec { digital: None, ..fresh() };
+    keep_manual(&old, &mut r3);
+    assert_eq!(r3.chosen, "dvd");
+}
+
+/// ส่งออก .nfo ทับไฟล์เดิม แท็กที่โปรแกรมไม่ได้ดูแลคงอยู่ แท็กที่ดูแลใช้ค่าใหม่ ไม่ซ้อนสองชุด (AUDIT-2026-12-12 ข้อ 12 · BUGS ข้อ 441.3)
+#[test]
+fn nfo_export_keeps_foreign_tags() {
+    use super::nfo::merge_nfo;
+    let old = "<?xml version=\"1.0\"?>\n<movie>\n  <title>Old title</title>\n  <rating>8.5</rating>\n  <thumb aspect=\"poster\">poster.jpg</thumb>\n  <fileinfo>\n    <streamdetails><video><codec>hevc</codec></video></streamdetails>\n  </fileinfo>\n  <tag>old-tag</tag>\n  <uniqueid type=\"javdb\" default=\"true\"/>\n</movie>\n";
+    let meta = JavMeta { code: "ABC-001".into(), title_en: "New title".into(), tags: vec!["new-tag".into()], ..Default::default() };
+    let out = merge_nfo(old, &render_nfo(&meta));
+    for keep in ["<rating>8.5</rating>", "<thumb aspect=\"poster\">poster.jpg</thumb>", "<codec>hevc</codec>", "<uniqueid type=\"javdb\" default=\"true\"/>", "<title>New title</title>", "<tag>new-tag</tag>"] {
+        assert!(out.contains(keep), "ต้องมี {keep}\n{out}");
+    }
+    assert!(!out.contains("Old title") && !out.contains("old-tag"), "แท็กที่ดูแลใช้ค่าใหม่\n{out}");
+    assert_eq!(out.matches("<fileinfo>").count(), 1);
+    assert!(parse_nfo(&out, "m1").is_ok_and(|m| m.code == "ABC-001"), "ไฟล์ที่ได้อ่านกลับได้");
+    // ไฟล์เดิมไม่ใช่ <movie> หรือพัง ได้ไฟล์ใหม่ล้วน (สำเนา .nfo.bak กันของหาย)
+    assert_eq!(merge_nfo("<episodedetails><rating>1</rating></episodedetails>", &render_nfo(&meta)), render_nfo(&meta));
+}
+
+/// FANZA ตอบหลายเรื่อง เอาเรื่องที่รหัสตรง ไม่ใช่เรื่องแรก · ไม่มีเรื่องที่ตรงคืนข้อผิดพลาด (AUDIT-2026-12-12 ข้อ 11 · BUGS ข้อ 443.1)
+#[test]
+fn fanza_picks_matching_item_not_first() {
+    let two = r#"{ "result": { "items": [
+        { "content_id": "midv00048", "title": "Other movie" },
+        { "content_id": "midv00408", "title": "Right movie" }
+    ] } }"#;
+    let m = parse_fanza_json(two, "m", "MIDV-408").unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(m.title_orig, "Right movie");
+    let none = r#"{ "result": { "items": [ { "content_id": "midv00048", "title": "Other movie" }, { "title": "No id" } ] } }"#;
+    let e = parse_fanza_json(none, "m", "MIDV-408").err().unwrap_or_default();
+    assert!(e.contains("FANZA ตอบมา 2 เรื่อง"), "{e}");
+}
+
+/// หนังรหัสเดียวกันสองไฟล์ รายการปกจำทั้งสองไฟล์ ไม่ทับด้วยไฟล์ล่าสุด (AUDIT-2026-12-12 ข้อ 9 · BUGS ข้อ 444.1)
+#[test]
+fn cover_rec_keeps_every_file_of_code() {
+    use super::covers::CoverRec;
+    use super::covers_keep::{all_ids, merge_ids};
+    let cd1 = CoverRec { code: "ABC-123".into(), movie_id: "cd1".into(), movie_ids: merge_ids(None, "cd1"), ..Default::default() };
+    let ids = merge_ids(Some(&cd1), "cd2");
+    assert_eq!(ids, vec!["cd1".to_string(), "cd2".into()]);
+    let cd2 = CoverRec { movie_id: "cd2".into(), movie_ids: ids, ..cd1.clone() };
+    assert_eq!(all_ids(&cd2), vec!["cd2".to_string(), "cd1".into()], "movie_id ก่อน ไม่ซ้ำ");
+    assert_eq!(merge_ids(Some(&cd2), "cd1").len(), 2, "เตรียมซ้ำไฟล์เดิมไม่เพิ่ม");
+    // รายการเก่าก่อนมีช่อง movie_ids อ่านได้ ใช้ movie_id อย่างเดียว
+    let old: CoverRec = serde_json::from_str(r#"{"code":"ABC-123","movieId":"cd1"}"#).unwrap_or_default();
+    assert_eq!(all_ids(&old), vec!["cd1".to_string()]);
 }

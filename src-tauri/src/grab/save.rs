@@ -93,6 +93,17 @@ pub fn sub_lang(m: &SubMark) -> String {
     String::new()
 }
 
+/// นามสกุลไฟล์ที่ตัวบันทึกจะเขียนตามชนิดที่ขอ · HDR หรือ 10 บิตเป็น HEIC เสมอ
+pub fn out_ext(fmt: &str, rich: bool) -> &str {
+    if rich { return "heic"; }
+    match fmt { "jpg" => "jpg", "tiff" => "tif", "webp" => "webp", "heic" => "heic", _ => "png" }
+}
+
+/// ภาพที่เจอในโฟลเดอร์เฉพาะนามสกุลนี้ · เดิมนับทุกนามสกุล ภาพที่บันทึกเป็น PNG แล้วบันทึกซ้ำเป็น JPG ไม่ได้ ขึ้นว่าเฟรมนี้บันทึกไว้แล้ว
+pub fn same_ext(found: &[(u32, String, String)], ext: &str) -> Vec<(u32, String, String)> {
+    found.iter().filter(|(_, _, p)| Path::new(p).extension().is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case(ext))).cloned().collect()
+}
+
 /// ส่วนต่อท้ายชื่อไฟล์ของภาพเฟรม n · ภาพไม่มีซับได้ว่าง · ภาพพร้อมซับเริ่มที่ `sub <ภาษา>` ชื่อนี้มีภาพของแทร็กอื่นภาษาเดียวกันแล้ว ไล่เป็น (2) (3)
 /// Err = แทร็กนี้บันทึกเฟรมนี้ไว้แล้ว (ไฟล์ที่เจอ) · ไฟล์ที่เจอจากโฟลเดอร์แต่โปรแกรมไม่ได้จดว่าแทร็กไหน นับว่าเป็นแทร็กนี้ ไม่บันทึกซ้ำ
 pub fn pick_tag(n: u32, lang: Option<&str>, key: &str, found: &[(u32, String, String)], recorded: &[SavedFrame]) -> Result<String, String> {
@@ -217,7 +228,7 @@ pub async fn grab_save(app: AppHandle, req: SaveReq, doc: Option<SubDoc>, bg: Op
         let mut found = super::found_in(&dir, &stem);
         let fonts = doc.as_ref().and_then(|_| crate::subtitle::subshot::movie_fonts(&tools, &work, &movie));
         let color = super::hdr::color_of(&tools, &movie);
-        let pre = super::hdr::sdr_pre(&color);
+        let pre = &super::hdr::sdr_pre(&color);
         let fmt = req.format.clone().filter(|f| ["png", "jpg", "webp", "heic", "tiff"].contains(&f.as_str())).unwrap_or_else(|| fi.format.clone());
         let rich = req.hdr && !copy && color.rich();
         let enc = FrameImg { format: fmt.clone(), ..fi.clone() };
@@ -227,7 +238,8 @@ pub async fn grab_save(app: AppHandle, req: SaveReq, doc: Option<SubDoc>, bg: Op
             let fail = |e: String| SaveOut { n: it.n, status: "failed".into(), path: None, w: 0, h: 0, error: Some(e) };
             let mut tag = String::new();
             if !copy {
-                match pick_tag(it.n, lang.as_deref(), &key, &found, &recorded) {
+                // นับว่ามีแล้วเฉพาะไฟล์นามสกุลเดียวกัน บันทึกซ้ำเป็นชนิดอื่นได้ (AUDIT-2026-12-12 ข้อ 20 · BUGS ข้อ 443.4)
+                match pick_tag(it.n, lang.as_deref(), &key, &same_ext(&found, out_ext(&fmt, rich)), &recorded) {
                     Ok(t) => tag = t,
                     Err(p) => { outs.push(SaveOut { n: it.n, status: "exists".into(), path: Some(p), w: 0, h: 0, error: None }); continue; }
                 }

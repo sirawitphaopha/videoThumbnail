@@ -15,8 +15,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use super::autocrop::{guess, memory_all, memory_miss, memory_record, truth_record, CropTruth};
-use super::fetch::download_file;
-use super::{pace, prefix};
+use super::prefix;
 use crate::app::actlog;
 use crate::app::library::LibraryStore;
 use crate::app::lock::LockExt;
@@ -25,12 +24,17 @@ use crate::media::imghash::{compare, open, Compare};
 // ตัวตัดตามค่าครอปเต็มรูปกับตัวตรวจลายน้ำ แยกไป covers_img.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 430)
 pub use super::covers_img::watermark_of;
 use super::covers_img::crop_geo;
+use super::covers_keep::{all_ids, keep_manual, merge_ids};
+// หารหัสภายในกับโหลดรูปปก แยกไป covers_url.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 444.1)
+use super::covers_url::{cid_in_url, dvd_cids, fetch_image, ps_url};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CoverRec {
     pub code: String,
     pub movie_id: String,
+    /// หนังทุกไฟล์ที่รหัสนี้ (แผ่น 1 แผ่น 2 หรือสองความละเอียด) · จับคู่ปกให้ทุกไฟล์ (AUDIT-2026-12-12 ข้อ 9 · BUGS ข้อ 444.1)
+    pub movie_ids: Vec<String>,
     /// ปกฉบับดาวน์โหลด หรือปกจากเว็บอื่น (JavDB)
     pub digital: Option<String>,
     /// ปกกล่องดีวีดี
@@ -76,61 +80,19 @@ fn list_file(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir_of(app)?.join("covers.json"))
 }
 
+/// อ่านทะเบียนปก · ไฟล์หลักเสียใช้ .bak · เสียทั้งคู่ได้ค่าว่าง (ใช้ตอนแสดงหรืออ่านรายการเดียว ไม่บันทึก)
 pub fn read_all(app: &AppHandle) -> BTreeMap<String, CoverRec> {
-    list_file(app).ok().and_then(|p| fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    list_file(app).map(|p| super::jsonfile::read_or_default(&p)).unwrap_or_default()
 }
 
+/// บันทึกแบบปลอดภัย · อ่านทะเบียนเดิมไม่ได้ทั้งไฟล์หลักและสำรอง ไม่บันทึกทับ (AUDIT-2026-12-12 ข้อ 10 · BUGS ข้อ 441.1)
 fn save_rec(app: &AppHandle, rec: &CoverRec) -> Result<(), String> {
     let _one = LOCK.lock_or_recover();
-    let mut all = read_all(app);
-    all.insert(rec.code.clone(), rec.clone());
-    let bytes = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
-    fs::write(list_file(app)?, bytes).map_err(|e| format!("บันทึกรายการปกไม่ได้ {e}"))
+    super::jsonfile::update::<BTreeMap<String, CoverRec>>(&list_file(app)?, |all| { all.insert(rec.code.clone(), rec.clone()); })
 }
 
 fn file_key(code: &str) -> String {
     code.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
-}
-
-/// รหัสภายในจากลิงก์ปกของ FANZA pics.dmm.co.jp/digital/video/<cid>/<cid>pl.jpg
-fn cid_in_url(url: &str) -> Option<String> {
-    for key in ["/digital/video/", "/mono/movie/adult/"] {
-        if let Some(i) = url.find(key) {
-            let rest = &url[i + key.len()..];
-            return rest.split('/').next().filter(|s| !s.is_empty()).map(str::to_string);
-        }
-    }
-    None
-}
-
-/// รหัสภายในของปกกล่องดีวีดีที่จะลอง · ดีวีดีมักใช้เลขเดิมไม่เติมศูนย์ เช่น snos331 · บางค่ายเติมเหมือนฉบับดาวน์โหลด
-fn dvd_cids(app: &AppHandle, code: &str, digital_cid: Option<&str>) -> Vec<String> {
-    let Some((label, num)) = code.trim().to_ascii_uppercase().rsplit_once('-').map(|(l, n)| (l.to_ascii_lowercase(), n.to_string())) else { return vec![] };
-    let p = prefix::lookup(app, &label).unwrap_or_default();
-    let mut out = vec![format!("{p}{label}{num}")];
-    let padded = format!("{p}{label}{num:0>5}");
-    if !out.contains(&padded) { out.push(padded); }
-    if let Some(d) = digital_cid
-        && !out.iter().any(|c| c == d)
-    {
-        out.push(d.to_string());
-    }
-    out
-}
-
-/// โหลดแล้วเช็กว่าเป็นปกจริง · รูปเล็กแนวตั้งตอนขอปกใหญ่คือรูปแทนที่ Now Printing
-fn fetch_image(url: &str, dest: &Path, proxy: &str, want_wide: bool) -> Result<Option<(u32, u32)>, String> {
-    pace::call("pics", || download_file(url, dest, proxy))?;
-    let dims = image::image_dimensions(dest).map_err(|e| format!("อ่านขนาดรูปไม่ได้ {e}"))?;
-    if url.contains("now_printing") || (want_wide && dims.0 < 300 && dims.0 <= dims.1) {
-        let _ = fs::remove_file(dest);
-        return Ok(None);
-    }
-    Ok(Some(dims))
-}
-
-fn ps_url(pl: &str) -> Option<String> {
-    pl.contains("pics.dmm.co.jp").then(|| pl.replace("pl.jpg", "ps.jpg")).filter(|u| u != pl)
 }
 
 /// ดึงปกของเรื่องนี้ ทั้งปกฉบับดาวน์โหลดกับปกกล่องดีวีดี หาจุดครอป เทียบกับปกเดิมในเครื่อง · ยังไม่จับคู่
@@ -152,6 +114,10 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
     let dir = dir_of(app)?;
     let key = file_key(&code);
     let mut rec = CoverRec { code: code.clone(), movie_id: movie_id.to_string(), at: now(), ..Default::default() };
+    // รายการเดิมของรหัสนี้ · ใช้คงกรอบที่คนครอปเองหรือยืนยันแล้ว (AUDIT-2026-12-12 ข้อ 8 · BUGS ข้อ 441.2)
+    let old = read_all(app).remove(&code);
+    // ไฟล์อื่นของรหัสเดียวกันที่เคยเตรียมปกไว้ คงไว้ในรายการ ไม่ทับด้วยไฟล์ล่าสุด
+    rec.movie_ids = merge_ids(old.as_ref(), movie_id);
     let mut notes = vec![];
     let mut np = false;
     // ปกฉบับดาวน์โหลด หรือปกจากเว็บที่ดึงข้อมูลได้
@@ -184,6 +150,13 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
         }
     }
     if rec.digital.is_none() && rec.dvd.is_none() {
+        // ดึงซ้ำแล้วโหลดปกไม่ได้ แต่เคยมีปกแล้ว คงของเดิมทั้งหมด ไม่ล้างปกกับกรอบที่ทำไว้
+        if let Some(mut o) = old.filter(|o| o.digital.is_some() || o.dvd.is_some()) {
+            o.note = format!("ดึงซ้ำแล้วโหลดปกใหม่ไม่ได้ ใช้ปกเดิม {}", notes.join(" · ")).trim().to_string();
+            o.movie_ids = rec.movie_ids.clone();
+            save_rec(app, &o)?;
+            return Ok(o);
+        }
         rec.now_printing = np;
         rec.retry_after = if np { now() + 3 * 86_400 } else { 0 };
         rec.note = if np { "ปกยังเป็นรูปแทนที่ Now Printing จะลองใหม่ทีหลัง".into() } else { format!("โหลดปกไม่ได้ {}", notes.join(" · ")) };
@@ -229,6 +202,7 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
         rec.method = g.method;
         rec.confident = g.confident;
     }
+    if let Some(o) = &old { keep_manual(o, &mut rec); }
     rec.note = notes.join(" · ");
     save_rec(app, &rec)?;
     actlog::note("เตรียมปกหนังผู้ใหญ่", &format!("{code} · ปกดาวน์โหลด {} · ปกดีวีดี {} · ครอปด้วย {} {}", rec.digital.is_some(), rec.dvd.is_some(), rec.method, if rec.confident { "มั่นใจ" } else { "ไม่มั่นใจ" }));
@@ -236,10 +210,12 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
 }
 
 /// ปกของหนังที่ยังอยู่ในคลัง · หนังที่ถอดไดรฟ์ออกยังอยู่ในคลังแบบหาไฟล์ไม่เจอ จึงไม่หาย · ปกของหนังที่เอาออกจากคลังแล้วไม่แสดง
+/// ทะเบียนปกเสียทั้งไฟล์หลักและสำรอง ตอบข้อผิดพลาดให้หน้าจอบอก ไม่ขึ้นเป็นรายการว่างเงียบ ๆ (AUDIT-2026-12-12 ข้อ 10)
 #[tauri::command]
-pub fn jav_cover_list(app: AppHandle) -> Vec<CoverRec> {
+pub fn jav_cover_list(app: AppHandle) -> Result<Vec<CoverRec>, String> {
     let ids: std::collections::HashSet<String> = app.state::<Arc<LibraryStore>>().movies.lock_or_recover().iter().map(|m| m.id.clone()).collect();
-    read_all(&app).into_values().filter(|r| ids.contains(&r.movie_id)).collect()
+    let all = super::jsonfile::load::<BTreeMap<String, CoverRec>>(&list_file(&app)?)?.data;
+    Ok(all.into_values().filter(|r| all_ids(r).iter().any(|i| ids.contains(i))).collect())
 }
 
 /// เปลี่ยนแบบปกที่เลือก ขยับกรอบ หรือกดยืนยัน · ยืนยันแล้วจดลงที่จำตามค่าย กรอบที่คนขยับนับว่าระบบเดาพลาด
@@ -298,22 +274,28 @@ pub async fn jav_cover_link(app: AppHandle, code: String) -> Result<CoverRec, St
     use crate::cover::poster_image::Geometry;
     let mut rec = read_all(&app).remove(&code.to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
     let path = chosen_path(&rec).ok_or("ยังไม่มีรูปปก")?;
-    if rec.movie_id.is_empty() { return Err("ไม่รู้ว่าเป็นปกของหนังเรื่องไหน".into()); }
-    let id = rec.movie_id.clone();
-    link_pair(app.clone(), id.clone(), vec![path], "shelf".into()).await?;
-    {
-        let store = app.state::<Arc<LinkStore>>();
-        let mut d = store.data.lock_or_recover();
-        if let Some(r) = d.rows.iter_mut().find(|r| r.id == id) { r.store_override = Some("link".into()); }
-    }
+    // จับคู่ให้ทุกไฟล์ของรหัสนี้ที่ยังอยู่ในคลัง · เดิมจับคู่แค่ไฟล์ล่าสุด อีกไฟล์ค้างแต่นับว่าทำครบ (AUDIT-2026-12-12 ข้อ 9 · BUGS ข้อ 444.1)
+    let lib_ids: std::collections::HashSet<String> = app.state::<Arc<LibraryStore>>().movies.lock_or_recover().iter().map(|m| m.id.clone()).collect();
+    let ids: Vec<String> = all_ids(&rec).into_iter().filter(|i| lib_ids.contains(i)).collect();
+    if ids.is_empty() { return Err("ไม่รู้ว่าเป็นปกของหนังเรื่องไหน".into()); }
     let geo = match &rec.geo {
         Some(g) => Geometry { mode: "crop".into(), pad: "#f6dbe5".into(), ..g.clone() },
         None => Geometry { mode: "crop".into(), x: f64::from(rec.x), y: 0.0, w: f64::from(rec.w), h: 1.0, pad: "#f6dbe5".into(), ..Default::default() },
     };
-    link_set_crop(app.clone(), id.clone(), "tall".into(), geo, Some("png".into()), None).await?;
-    let res = link_confirm(app.clone(), id.clone()).await?;
-    if res.failed > 0 {
-        return Err(format!("จับคู่ปกไม่สำเร็จ {}", res.notes.join(" · ")));
+    let mut failed = vec![];
+    for id in &ids {
+        link_pair(app.clone(), id.clone(), vec![path.clone()], "shelf".into()).await?;
+        {
+            let store = app.state::<Arc<LinkStore>>();
+            let mut d = store.data.lock_or_recover();
+            if let Some(r) = d.rows.iter_mut().find(|r| &r.id == id) { r.store_override = Some("link".into()); }
+        }
+        link_set_crop(app.clone(), id.clone(), "tall".into(), geo.clone(), Some("png".into()), None).await?;
+        let res = link_confirm(app.clone(), id.clone()).await?;
+        if res.failed > 0 { failed.push(res.notes.join(" · ")); }
+    }
+    if !failed.is_empty() {
+        return Err(format!("จับคู่ปกไม่สำเร็จ {} จาก {} ไฟล์ {}", failed.len(), ids.len(), failed.join(" · ")));
     }
     rec.linked = true;
     save_rec(&app, &rec)?;

@@ -51,7 +51,7 @@ export function IcvLeft({ pg }: { pg: IcvCtx }) {
               <span className="small">เป็น</span>
               <Dropdown label="อัตราเฟรมปลายทาง" value={opts.fpsTarget} disabled={!opts.useFps ? "เปิดสวิตช์ก่อน" : undefined} options={[{ value: "keep", label: "เท่าเดิม" }, ...FPS.map((f) => ({ value: f, label: `${f} fps` }))]} onChange={(v) => set("fpsTarget", v)} /></>, "fps")}
             {row(<>เลื่อนเวลา<InfoTip title="เลื่อนเวลา" tip={DELAY_TIP} /></>, <><NumBox value={opts.delay} onChange={(x) => set("delay", Math.round(Math.max(se ? 0 : -3600000, Math.min(3600000, x))))} width={84} data="icv-delay" />
-              <span className="small">{se ? "มิลลิวินาที และเลื่อนให้ช้าลงได้อย่างเดียว" : "มิลลิวินาที"}</span></>, "delay")}
+              <span className="small">{se ? "มิลลิวินาที และเลื่อนให้ช้าลงได้อย่างเดียว" : "มิลลิวินาที"}</span>{se && opts.delay < 0 && <span className="small icv-bad" data-icv-delay-bad>ค่าติดลบใช้กับ Subtitle Edit ไม่ได้</span>}</>, "delay")}
             {!se && row(<>ภาพที่ขึ้นสั้นไป<InfoTip title="ภาพที่ขึ้นสั้นไป" tip={SHORT_TIP} /></>, <><Switch on={opts.fixShort} onChange={(v) => set("fixShort", v)} label="ยืดภาพที่ขึ้นสั้นไป" />
               <span className="small">ขั้นต่ำ</span><NumBox value={opts.minTime} onChange={(x) => set("minTime", Math.round(Math.max(1, Math.min(60000, x))))} width={72} data="icv-min-time" /><span className="small">มิลลิวินาที</span></>, "short")}
 

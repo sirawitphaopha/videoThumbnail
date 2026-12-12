@@ -276,3 +276,17 @@ fn acca_paddle_tesseract_fix() {
     assert_eq!(ocr_names(lines).len(), 30);
     let _ = std::fs::remove_dir_all(d.user.parent().unwrap());
 }
+
+/// แก้พจนานุกรมจากหน้าตั้งค่าแล้ว ตัวแก้คำที่โหลดค้างในงานถูกปิด ครั้งต่อไปโหลดใหม่ (AUDIT-2026-12-12 ข้อ 26 · BUGS ข้อ 443.2)
+#[test]
+fn user_dict_edit_drops_loaded_fixer() {
+    let tmp = std::env::temp_dir().join(format!("ชั้นหนัง-forgetfix-{}", std::process::id()));
+    let fx = crate::ocr::ocrfix::FixEngine::new(&tmp, &tmp, "eng", "", Box::new(crate::ocr::ocrfix::NoSpell));
+    let mut s = Session { fix: Some(("eng||".into(), fx)), ..Default::default() };
+    s.forget_fix();
+    assert!(s.fix.is_none());
+    let src = include_str!("../userdict.rs");
+    let rm = &src[src.find("pub fn user_dict_remove").unwrap_or(0)..];
+    let set = &src[src.find("pub fn user_dict_set").unwrap_or(0)..];
+    assert!(rm[..rm.find("\n}").unwrap_or(0)].contains("forget_fix()") && set[..set.find("\n}").unwrap_or(0)].contains("forget_fix()"), "คำสั่งแก้และลบคำต้องปิดตัวแก้คำที่โหลดไว้");
+}

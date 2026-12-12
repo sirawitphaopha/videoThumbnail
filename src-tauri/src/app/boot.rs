@@ -124,16 +124,28 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
         }
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
+        // หน้าต่างเว็บ (jav-web) ปิดได้เลย ไม่ถามปิดโปรแกรม ไม่จำขนาดแทนหน้าต่างหลัก
+        // เดิมกดปิดหน้าต่างเว็บตอนมีงานค้าง ขึ้นกล่องถามปิดโปรแกรม กดยืนยันแล้วงานทั้งโปรแกรมถูกยกเลิก (AUDIT-2026-12-12 ข้อ 7 · BUGS ข้อ 441.5)
+        if !guards_close(window.label()) { return; }
         // จำว่ากดปิดตอนขยายเต็มจอไหม (BUGS ข้อ 89) · ปิดจากแถบงานตอนย่ออยู่ ไม่รู้ว่าก่อนย่อเป็นแบบไหน จึงคงค่าเดิม
         if !window.is_minimized().unwrap_or(false) {
             window.app_handle().state::<SettingsStore>().remember_maximized(window.is_maximized().unwrap_or(false));
         }
         if app::jobs::guard_close(window.app_handle()) {
             api.prevent_close();
-        } else if window.label() == "main" {
+        } else {
             // หน้าต่างหลักปิดจริง ปิดหน้าต่างเว็บที่ซ่อนอยู่ตามไปด้วย ไม่งั้นโปรแกรมค้างเบื้องหลัง เปิดใหม่ก็ไม่ขึ้น เพราะตัวกันเปิดซ้อนหาหน้าต่าง main ไม่เจอ
             // (AUDIT-2026-12-12 ข้อ 1 · BUGS ข้อ 436.1) · ใช้ destroy ไม่ผ่านตัวถามปิดโปรแกรมซ้ำอีกรอบ
             app::javmeta::browser::destroy(window.app_handle());
         }
     }
 }
+
+/// หน้าต่างไหนต้องผ่านตัวถามปิดโปรแกรมกับจำขนาดหน้าต่าง · เฉพาะหน้าต่างหลัก
+pub(crate) fn guards_close(label: &str) -> bool {
+    label == "main"
+}
+
+#[cfg(test)]
+#[path = "boot_tests.rs"]
+mod tests;

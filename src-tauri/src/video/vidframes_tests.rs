@@ -105,3 +105,16 @@ fn test_movie_frames_and_keys() {
     assert_eq!(frame_near(&t, 4.02), 96);
     assert_eq!(frame_near(&t, 4.03), 97);
 }
+
+/// ภาพตรงเฟรมใช้แปลงแสง HDR เมทริกซ์สี และแก้สัดส่วนจุดภาพชุดเดียวกับภาพเล็ก (AUDIT-2026-12-12 ข้อ 17 · BUGS ข้อ 444.2)
+#[test]
+fn exact_frames_use_same_color_and_sar_as_thumbs() {
+    use crate::grab::hdr::ColorInfo;
+    let hdr = ColorInfo { transfer: "smpte2084".into(), matrix: "bt2020nc".into(), hdr: true, width: 3840, height: 2160, ..Default::default() };
+    let f = frames_filter(&hdr, 180);
+    assert!(f.starts_with("zscale=t=linear") && f.contains("tonemap=hable"), "HDR แปลงแสงก่อน {f}");
+    assert!(f.contains(crate::grab::calc::full_filter()) && f.ends_with("scale=-2:180"), "แก้ SAR ก่อนย่อ {f}");
+    assert!(f.find("setsar=1").unwrap_or(usize::MAX) < f.rfind("scale=-2:180").unwrap_or(0));
+    let dvd = ColorInfo { width: 720, height: 480, ..Default::default() };
+    assert!(frames_filter(&dvd, 180).starts_with("scale=in_color_matrix=bt601"), "DVD ไม่ติดป้ายใช้ BT.601");
+}

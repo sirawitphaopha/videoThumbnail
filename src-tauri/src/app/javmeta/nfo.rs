@@ -126,3 +126,52 @@ pub fn render_nfo(m: &JavMeta) -> String {
     out.push_str("</movie>\n");
     out
 }
+
+/// แท็กชั้นบนสุดที่โปรแกรมเขียนเอง · แท็กอื่นในไฟล์เดิม (rating thumb fileinfo genre uniqueid ฯลฯ) คงไว้ตามเดิม
+const OWN_TAGS: [&str; 10] = ["num", "title", "originaltitle", "premiered", "studio", "label", "set", "director", "actor", "tag"];
+
+/// แท็กชั้นบนสุดใน <movie> ของไฟล์เดิมที่โปรแกรมไม่ได้ดูแล เป็นข้อความดิบตามไฟล์ · ไฟล์ไม่ใช่ <movie> หรืออ่านพังคืนว่าง
+pub fn foreign_parts(old: &str) -> Vec<String> {
+    use quick_xml::events::Event;
+    let mut r = quick_xml::Reader::from_str(old);
+    r.config_mut().check_end_names = false;
+    let (mut depth, mut in_movie, mut start, mut keep) = (0usize, false, 0usize, false);
+    let mut out = vec![];
+    loop {
+        let before = r.buffer_position() as usize;
+        match r.read_event() {
+            Ok(Event::Start(e)) => {
+                let name = e.name().as_ref().to_string();
+                depth += 1;
+                if depth == 1 { in_movie = name == "movie"; }
+                if depth == 2 && in_movie { start = before; keep = !OWN_TAGS.contains(&name.as_str()); }
+            }
+            Ok(Event::Empty(e)) => {
+                let name = e.name().as_ref().to_string();
+                if depth == 1 && in_movie && !OWN_TAGS.contains(&name.as_str()) {
+                    out.push(old[before..r.buffer_position() as usize].to_string());
+                }
+            }
+            Ok(Event::End(_)) => {
+                if depth == 2 && in_movie && keep { out.push(old[start..r.buffer_position() as usize].to_string()); }
+                depth = depth.saturating_sub(1);
+            }
+            Ok(Event::Eof) => break,
+            Err(_) => return vec![],
+            _ => {}
+        }
+    }
+    out
+}
+
+/// ไฟล์ใหม่ที่คงแท็กที่โปรแกรมไม่ได้ดูแลจากไฟล์เดิม ต่อท้ายก่อน </movie>
+/// เดิมส่งออกทับทั้งไฟล์ แท็กที่ Jellyfin หรือ Javinizer เขียนไว้หายหมด (AUDIT-2026-12-12 ข้อ 12 · BUGS ข้อ 441.3)
+pub fn merge_nfo(old: &str, fresh: &str) -> String {
+    let parts = foreign_parts(old);
+    if parts.is_empty() { return fresh.to_string(); }
+    let Some(at) = fresh.rfind("</movie>") else { return fresh.to_string() };
+    let mut s = fresh[..at].to_string();
+    for p in parts { s.push_str("  "); s.push_str(p.trim()); s.push('\n'); }
+    s.push_str(&fresh[at..]);
+    s
+}

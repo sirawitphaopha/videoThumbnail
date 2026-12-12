@@ -18,7 +18,7 @@ use crate::app::lock::LockExt;
 use super::webview::{base_host, set_doc_title};
 use super::webview_js::{AD_BLOCK_JS, REGION_PREFIX, TITLE_PREFIX};
 
-pub(super) const WIN_LABEL: &str = "jav-web";
+pub(crate) const WIN_LABEL: &str = "jav-web";
 const BAR_LABEL: &str = "jav-bar";
 /// ความสูงแถบบน (แถวแท็บ 34 แถวปุ่มและช่องลิงก์ 43 เส้นล่าง 1) ต้องตรงกับ src/browser/BrowserBar.tsx
 const BAR_H: f64 = 78.0;

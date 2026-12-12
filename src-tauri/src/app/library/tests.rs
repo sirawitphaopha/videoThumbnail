@@ -193,3 +193,13 @@ fn broken_library_is_kept_and_warned() {
     assert!(fresh.load_warning.lock_or_recover().is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// แก้ไฟล์เองแล้วตรวจไม่ผ่าน ชั้นวางขึ้นว่าไฟล์เปลี่ยน ไม่จดค่า hash ใหม่ · ผ่าน คงสถานะเดิม คิด hash ใหม่ (AUDIT-2026-12-12 ข้อ 15 · BUGS ข้อ 441.4)
+#[test]
+fn failed_own_edit_is_not_marked_ok() {
+    let ok = Movie { status: "ok".into(), sha256: Some("เดิม".into()), ..Default::default() };
+    assert_eq!(own_edit_status(&ok, false), ("ok".to_string(), true));
+    assert_eq!(own_edit_status(&ok, true), ("changed".to_string(), false));
+    let bad = Movie { status: "bad".into(), ..Default::default() };
+    assert_eq!(own_edit_status(&bad, true), ("bad".to_string(), false), "เสียหายคงเสียหาย");
+}

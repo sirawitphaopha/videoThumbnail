@@ -78,7 +78,7 @@ pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss:
         if !p.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
         std::fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์แคชไม่ได้ {e}"))?;
         let count = count.clamp(1, calc::MAX_FRAMES);
-        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", full_args(&p, ss, n0, count, &dir, super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))))
+        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", full_args(&p, ss, n0, count, &dir, &super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p))))
             .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
         let stdout = child.stdout.take().ok_or("อ่านความคืบหน้าจาก ffmpeg ไม่ได้")?;

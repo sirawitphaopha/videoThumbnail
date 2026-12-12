@@ -78,7 +78,8 @@ export default function JavBatchDialog(p: {
     ).then(async (list) => {
       // ปกที่เตรียมไว้แล้วจากรอบก่อน โชว์ตั้งแต่เปิดหน้าต่าง (BUGS ข้อ 386 เดิมเปิดใหม่แล้วเห็นแต่ปุ่มตั้งค่าปก)
       const recs = await javApi.coverList().catch(() => [] as CoverRec[]);
-      const byMovie = new Map(recs.map((c) => [c.movieId, c]));
+      // รหัสเดียวกันหลายไฟล์ ทุกไฟล์เห็นปกของรหัสนั้น (AUDIT-2026-12-12 ข้อ 9)
+      const byMovie = new Map(recs.flatMap((c) => [c.movieId, ...(c.movieIds ?? [])].map((id) => [id, c] as const)));
       if (live) setRows(list.map((r) => ({ ...r, cover: byMovie.get(r.movie.id) ?? null })));
     });
     return () => { live = false; };
@@ -134,6 +135,7 @@ export default function JavBatchDialog(p: {
     }
     setRunning(true);
     let ok = 0, linked = 0, review = 0;
+    const linkedCodes = new Set<string>();
     for (const r of picked) {
       if (!r.meta) continue;
       try {
@@ -146,7 +148,9 @@ export default function JavBatchDialog(p: {
       const c = r.cover;
       if (c && !c.nowPrinting && (c.digital || c.dvd)) {
         if (c.existing && c.existing.verdict !== "same") { review++; continue; }
-        try { await javApi.coverLink(c.code); linked++; } catch { review++; }
+        // จับคู่ครั้งเดียวต่อรหัส ฝั่งโปรแกรมจับคู่ให้ทุกไฟล์ของรหัสนั้นแล้ว
+        if (linkedCodes.has(c.code)) { linked++; continue; }
+        try { await javApi.coverLink(c.code); linkedCodes.add(c.code); linked++; } catch { review++; }
       }
     }
     setRunning(false);

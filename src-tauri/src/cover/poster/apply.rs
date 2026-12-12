@@ -266,8 +266,9 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
         match check() {
             Ok(after) => { verified = true; result_counts = after; }
             Err((title, why)) => {
-                // ไฟล์ถูกแก้ไปแล้ว จดขนาดกับ hash ใหม่ลงคลังเสมอ ไม่งั้นอ่านโฟลเดอร์ครั้งหน้าขึ้นว่าไฟล์ถูกเปลี่ยน · บอกตรง ๆ ว่าแนบปกใหม่ไปแล้ว
-                crate::app::library::refresh_own_edit(app, &target, &|pct| emit("กำลังจดค่า hash ใหม่", pct, None, None));
+                // ไฟล์ถูกแก้ไปแล้ว จดขนาดกับปกใหม่ลงคลัง · บอกตรง ๆ ว่าแนบปกใหม่ไปแล้ว
+                // ตรวจไม่ผ่าน ชั้นวางขึ้นว่าไฟล์เปลี่ยนหลังตรวจ ไม่จดค่า hash ของไฟล์ที่น่าสงสัยเป็นฐาน (AUDIT-2026-12-12 ข้อ 15 · BUGS ข้อ 441.4)
+                crate::app::library::refresh_own_edit(app, &target, true, &|pct| emit("กำลังจดค่า hash ใหม่", pct, None, None));
                 return Err(fail("verify", title, vec![why, "แนบปกใหม่ลงไฟล์แล้ว โดยภาพ เสียง และซับไม่ได้ถูกแปลงใหม่  ควรตรวจละเอียดเรื่องนี้".into()]));
             }
         }
@@ -404,7 +405,7 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     // คลังหนัง · แก้ในไฟล์เดิม จดขนาดใหม่ไม่ให้ขึ้นว่าไฟล์ถูกเปลี่ยน · ไฟล์ใหม่ อ่านโฟลเดอร์ใหม่ให้ขึ้นชั้น
     if mode == "cover" {
         emit("กำลังจดข้อมูลไฟล์ใหม่", 100.0, None, None);
-        crate::app::library::refresh_own_edit(app, &target, &|pct| emit("กำลังจดค่า hash ใหม่", pct, None, None));
+        crate::app::library::refresh_own_edit(app, &target, false, &|pct| emit("กำลังจดค่า hash ใหม่", pct, None, None));
     } else {
         let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
         let _ = crate::app::library::scan_library(app.clone(), lib);

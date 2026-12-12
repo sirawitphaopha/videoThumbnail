@@ -1,6 +1,6 @@
 //! เทสชื่อหนังซ้ำ เปลี่ยนชื่อภาพเฟรมตามชื่อหนัง และชื่อไฟล์ภาพพร้อมซับ (BUGS ข้อ 170.5 ① ②) · ไม่ใช้ ffmpeg รันได้ทุกเครื่อง
 use super::*;
-use crate::grab::save::{pick_tag, sub_lang, SubMark};
+use crate::grab::save::{out_ext, pick_tag, same_ext, sub_lang, SubMark};
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("grab-{name}-{}", std::process::id()));
@@ -143,4 +143,13 @@ fn record_saved_t(s: &mut Vec<SavedFrame>) {
     crate::grab::record_saved(s, 5, "sub tha", "f:3", "D:\\x\\5 sub tha.png", 1);
     crate::grab::record_saved(s, 5, "", "", "D:\\x\\5.png", 1);
     crate::grab::record_saved(s, 5, "", "", "D:\\x\\5.png", 1);
+}
+
+/// บันทึกเฟรมที่มี PNG แล้วซ้ำเป็น JPG ได้ · ชนิดเดียวกันยังไม่บันทึกซ้ำ (AUDIT-2026-12-12 ข้อ 20 · BUGS ข้อ 443.4)
+#[test]
+fn save_again_as_other_format() {
+    let found = vec![(5, String::new(), "D:\\f\\5 .png".to_string())];
+    assert_eq!(pick_tag(5, None, "", &same_ext(&found, out_ext("jpg", false)), &[]), Ok(String::new()), "เป็น JPG ได้");
+    assert!(pick_tag(5, None, "", &same_ext(&found, out_ext("png", false)), &[]).is_err(), "PNG ซ้ำไม่ได้");
+    assert_eq!((out_ext("tiff", false), out_ext("png", true)), ("tif", "heic"));
 }

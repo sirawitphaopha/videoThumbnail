@@ -274,7 +274,7 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
     // ไฟล์ใหม่ชื่อเดิม จดขนาดกับค่า hash ใหม่เป็นงานของโปรแกรมเอง ไม่ให้ชั้นวางขึ้นว่าไฟล์ถูกเปลี่ยนหลังตรวจ (ข้อ 14 · แบบหน้าใส่โปสเตอร์)
     if target.to_string_lossy().eq_ignore_ascii_case(&src.to_string_lossy()) {
         emit_final("กำลังจดข้อมูลไฟล์ใหม่", 100.0);
-        crate::app::library::refresh_own_edit(app, &target, &|pct| emit_final("กำลังจดค่า hash ใหม่", pct));
+        crate::app::library::refresh_own_edit(app, &target, false, &|pct| emit_final("กำลังจดค่า hash ใหม่", pct));
     }
     // ใส่รูปปกใหม่เข้าไฟล์แล้ว ล้างช่องรูป ไม่ให้ติดไปเรื่องถัดไป
     st.covers.lock_or_recover().clear();

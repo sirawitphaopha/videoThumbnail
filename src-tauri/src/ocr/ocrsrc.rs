@@ -188,7 +188,8 @@ pub fn from_pngs(work: &Path, files: &[PathBuf]) -> Result<OcrSource, String> {
     let dir = own_dir(work, &key)?;
     let mut out = Vec::new();
     for f in &files {
-        let img = image::open(f).map_err(|e| format!("เปิดภาพ {} ไม่ได้ {e}", f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()))?.to_rgba8();
+        let mut img = image::open(f).map_err(|e| format!("เปิดภาพ {} ไม่ได้ {e}", f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()))?.to_rgba8();
+        clear_solid_bg(&mut img);
         let (st, en) = png_times(&f.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()).unwrap_or((0.0, 0.0));
         let n = out.len() + 1;
         let file = dir.join(format!("c{n:06}.png"));
@@ -196,6 +197,27 @@ pub fn from_pngs(work: &Path, files: &[PathBuf]) -> Result<OcrSource, String> {
         out.push(SubImg { n, start: st, end: (en > st).then_some(en), w: img.width(), h: img.height(), canvas: [0, 0], at: [0, 0], forced: false, file });
     }
     Ok(OcrSource { kind: "png".into(), items: items_of(out), vobsub: None })
+}
+
+/// ภาพ PNG พื้นทึบ (ขอบภาพไม่มีส่วนใส) ทำสีพื้นให้ใส · สีพื้นคือสีที่มากที่สุดตามขอบ ต้องกินขอบอย่างน้อย 60%
+/// ตัวแบ่งบรรทัดดูแค่ส่วนใส ภาพพื้นดำสองบรรทัดเดิมถูกอ่านเป็นบรรทัดเดียว ได้ข้อความเละ (AUDIT-2026-12-12 ข้อ 25 · BUGS ข้อ 444.4)
+/// คืน true เมื่อทำพื้นใส · ภาพที่มีส่วนใสอยู่แล้วไม่แตะ
+pub fn clear_solid_bg(img: &mut image::RgbaImage) -> bool {
+    let (w, h) = img.dimensions();
+    if w < 2 || h < 2 { return false; }
+    let mut edge = Vec::with_capacity(((w + h) * 2) as usize);
+    for x in 0..w { edge.push(*img.get_pixel(x, 0)); edge.push(*img.get_pixel(x, h - 1)); }
+    for y in 1..h - 1 { edge.push(*img.get_pixel(0, y)); edge.push(*img.get_pixel(w - 1, y)); }
+    if edge.iter().any(|p| p[3] < 200) { return false; }
+    let near = |a: &image::Rgba<u8>, b: &image::Rgba<u8>| (0..3).map(|i| (a[i] as i32 - b[i] as i32).abs()).sum::<i32>() <= 24;
+    let mut counts: Vec<(image::Rgba<u8>, usize)> = vec![];
+    for p in &edge {
+        match counts.iter_mut().find(|(c, _)| near(c, p)) { Some(e) => e.1 += 1, None => counts.push((*p, 1)) }
+    }
+    let Some((bg, n)) = counts.into_iter().max_by_key(|e| e.1) else { return false };
+    if n * 10 < edge.len() * 6 { return false; }
+    for p in img.pixels_mut() { if near(p, &bg) { p[3] = 0; } }
+    true
 }
 
 /// เปิดซับรูปให้หน้า OCR · ความคืบหน้าทางเหตุการณ์ subimg-progress ตัวเดียวกับตัวดูซับรูป

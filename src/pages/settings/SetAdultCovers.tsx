@@ -233,9 +233,10 @@ export default function SetAdultCovers({ pg }: { pg: SetOpen }) {
   const removeFolder = async (f: string) => { if (await update({ javCoverFolders: coverFolders.filter((x) => x !== f) })) loadLocal(); };
   const reload = useCallback(() => {
     loadLocal();
-    void javApi.coverList().then(setRecs, () => setRecs([]));
+    // ทะเบียนปกอ่านไม่ได้ บอกตรง ๆ แถบแดงไม่หายเอง ไม่ขึ้นเป็นรายการว่างเงียบ ๆ (AUDIT-2026-12-12 ข้อ 10)
+    void javApi.coverList().then(setRecs, (e) => { setRecs([]); toast({ kind: "bad", title: "อ่านทะเบียนปกไม่ได้", detail: String(e) }); });
     void javApi.prefixList().then(setRows, () => setRows([]));
-  }, [loadLocal]);
+  }, [loadLocal, toast]);
   useEffect(() => { if (sec === "adultCovers") reload(); }, [sec, reload]);
   if (sec !== "adultCovers") return null;
 

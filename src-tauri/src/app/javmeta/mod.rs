@@ -19,6 +19,9 @@ pub mod fetch_json;
 pub mod fetch_cache;
 pub mod webview_js;
 pub mod covers_img;
+pub mod jsonfile;
+pub mod covers_keep;
+pub mod covers_url;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -204,7 +207,17 @@ pub fn jav_nfo_export(
         .get(&movie_id)
         .ok_or_else(|| "ยังไม่มีข้อมูลของเรื่องนี้ในคลัง".to_string())?;
     let nfo_path = nfo::nfo_path_for(Path::new(&movie_path));
-    let xml = nfo::render_nfo(&meta);
+    let mut xml = nfo::render_nfo(&meta);
+    // มีไฟล์ .nfo อยู่แล้ว เก็บสำเนา .nfo.bak ครั้งแรก (ไม่ทับสำเนาเดิม) แล้วคงแท็กที่โปรแกรมไม่ได้ดูแลไว้
+    // เดิมเขียนทับทันที แท็กที่โปรแกรมอื่นเขียนไว้หายหมด (AUDIT-2026-12-12 ข้อ 12 · BUGS ข้อ 441.3)
+    if nfo_path.exists() {
+        let old = fs::read(&nfo_path).map_err(|e| format!("อ่านไฟล์ .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
+        let bak = PathBuf::from(format!("{}.bak", nfo_path.display()));
+        if !bak.exists() {
+            fs::write(&bak, &old).map_err(|e| format!("เก็บสำเนา .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
+        }
+        xml = nfo::merge_nfo(&String::from_utf8_lossy(&old), &xml);
+    }
     let part = PathBuf::from(format!("{}.partial", nfo_path.display()));
     fs::write(&part, xml.as_bytes())
         .map_err(|e| format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display()))?;

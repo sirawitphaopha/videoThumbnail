@@ -28,6 +28,8 @@ export type ImgCompare = { dhash: number; ahash: number; verdict: "same" | "near
 export type CoverRec = {
   code: string;
   movieId: string;
+  /** หนังทุกไฟล์ของรหัสนี้ (แผ่น 1 แผ่น 2) AUDIT-2026-12-12 ข้อ 9 */
+  movieIds?: string[];
   digital: string | null;
   dvd: string | null;
   chosen: "digital" | "dvd" | "";

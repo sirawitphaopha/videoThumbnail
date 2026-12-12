@@ -29,6 +29,9 @@ pub struct ColorInfo {
     pub hdr: bool,
     /// เกิน 8 บิต
     pub deep: bool,
+    /// ขนาดภาพ ใช้เดาเมทริกซ์ของไฟล์ที่ไม่ติดป้าย
+    pub width: u32,
+    pub height: u32,
 }
 
 impl ColorInfo {
@@ -44,7 +47,8 @@ pub fn parse_color(v: &serde_json::Value) -> ColorInfo {
     let bits = st["bits_per_raw_sample"].as_str().and_then(|b| b.parse().ok()).filter(|b: &u32| *b > 0).unwrap_or_else(|| bits_of_pix(&pix));
     let transfer = s("color_transfer");
     let hdr = matches!(transfer.as_str(), "smpte2084" | "arib-std-b67");
-    ColorInfo { primaries: s("color_primaries"), matrix: s("color_space"), range: s("color_range"), bits, deep: bits > 8, hdr, transfer }
+    let n = |k: &str| st[k].as_u64().map(|v| v as u32).unwrap_or(0);
+    ColorInfo { primaries: s("color_primaries"), matrix: s("color_space"), range: s("color_range"), bits, deep: bits > 8, hdr, transfer, width: n("width"), height: n("height") }
 }
 
 /// บิตต่อสีจากชื่อรูปแบบพิกเซลของ ffmpeg (yuv420p10le = 10)
@@ -59,7 +63,7 @@ static CACHE: Mutex<Option<HashMap<String, ColorInfo>>> = Mutex::new(None);
 pub fn color_of(tools: &Path, movie: &Path) -> ColorInfo {
     let key = movie.to_string_lossy().to_string();
     if let Some(c) = CACHE.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(&key).cloned())) { return c; }
-    let a: Vec<OsString> = ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt,bits_per_raw_sample,color_transfer,color_primaries,color_space,color_range", "-of", "json"]
+    let a: Vec<OsString> = ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt,bits_per_raw_sample,color_transfer,color_primaries,color_space,color_range,width,height", "-of", "json"]
         .iter().map(OsString::from).chain(std::iter::once(movie.as_os_str().to_os_string())).collect();
     let c = run_tool_timeout(tools, "ffprobe", &a, std::time::Duration::from_secs(30)).ok()
         .filter(|o| tool_succeeded("ffprobe", &o.status))
@@ -76,9 +80,19 @@ pub async fn grab_color(app: AppHandle, movie: String) -> Result<ColorInfo, Stri
     tauri::async_runtime::spawn_blocking(move || Ok(color_of(&tools, Path::new(&movie)))).await.map_err(|e| e.to_string())?
 }
 
-/// ตัวกรองหน้าสุดของภาพที่ขึ้นบนจอ · หนัง HDR แปลงแสงเป็นภาพธรรมดา BT.709 ด้วย zscale กับ tonemap แบบ hable · หนังธรรมดาได้ว่าง
-pub fn sdr_pre(c: &ColorInfo) -> &'static str {
-    if c.hdr { "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=pc,format=gbrp," } else { "" }
+/// ตัวกรองหน้าสุดของภาพที่ขึ้นบนจอ · หนัง HDR แปลงแสงเป็นภาพธรรมดา BT.709 ด้วย zscale กับ tonemap แบบ hable
+/// หนังธรรมดาที่ไฟล์ไม่ติดป้ายเมทริกซ์ แปลงเป็น RGB ด้วยเมทริกซ์ที่เดาแบบ mpv (guess_matrix) · ติดป้ายแล้วได้ว่าง ffmpeg ใช้ป้ายเอง
+/// เดิมไม่ติดป้ายแล้ว ffmpeg ใช้ BT.601 กับภาพ HD สีเพี้ยนจากที่ mpv เล่น (AUDIT-2026-12-12 ข้อ 19 · BUGS ข้อ 444.3)
+pub fn sdr_pre(c: &ColorInfo) -> String {
+    if c.hdr { return "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=pc,format=gbrp,".into(); }
+    if !matches!(c.matrix.as_str(), "" | "unknown" | "unspecified") { return String::new(); }
+    let range = if c.range == "pc" { "pc" } else { "tv" };
+    format!("scale=in_color_matrix={}:in_range={range},format=rgb24,", guess_matrix(c))
+}
+
+/// เมทริกซ์ของไฟล์ที่ไม่ติดป้าย เดาแบบ mpv · กว้าง 1280 ขึ้นไปหรือสูงเกิน 576 เป็น BT.709 · นอกนั้น (DVD SD) BT.601
+pub fn guess_matrix(c: &ColorInfo) -> &'static str {
+    if c.width >= 1280 || c.height > 576 { "bt709" } else { "bt601" }
 }
 
 /// รหัสสี CICP (ISO/IEC 23091-2) ของไฟล์ HEIC · สี การแปลงแสง เมทริกซ์ ช่วงเต็ม · ภาพ RGB ที่ถอดมาเป็นช่วงเต็มเสมอ

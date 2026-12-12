@@ -419,3 +419,26 @@ fn ffmpeg_progress_lines() {
     assert_eq!(ff_progress("progress=continue", 120.0), None);
     assert_eq!(ff_progress("out_time=00:00:30.000000", 120.0), None);
 }
+
+/// แยกซับไม่กี่ KB จากไฟล์ใหญ่ ไม่ต้องการที่ว่างเป็นสิบ GB · ใช้ขนาดจริงจาก mkvmerge ถ้ามี (AUDIT-2026-12-12 ข้อ 18 · BUGS ข้อ 443.5)
+#[test]
+fn small_track_needs_small_space() {
+    let big: u64 = 40 << 30;
+    let j: Value = serde_json::json!({
+        "tracks": [
+            { "type": "video", "properties": {} },
+            { "type": "subtitles", "properties": { "tag_number_of_bytes": "52000" } },
+            { "type": "audio", "properties": { "tag_number_of_bytes": 1_500_000_000u64 } }
+        ],
+        "attachments": [ { "file_name": "font.ttf", "size": 300000 } ]
+    });
+    let it = |kind: &str, nth: usize, name: Option<&str>| Item { kind: kind.into(), nth, ext: String::new(), lang: None, name: name.map(String::from), of: None };
+    let sub = known_bytes(&j, &it("text", 1, None));
+    assert_eq!(sub, Some(52_000));
+    assert!(need_space("text", big, sub) < 20 << 20, "ซับ 52 KB ต้องการไม่ถึง 20 MB");
+    assert_eq!(known_bytes(&j, &it("audio", 1, None)), Some(1_500_000_000));
+    assert_eq!(known_bytes(&j, &it("attachment", 1, Some("font.ttf"))), Some(300_000));
+    assert_eq!(known_bytes(&j, &it("video", 1, None)), None);
+    assert_eq!(need_space("video", big, None), big, "ภาพไม่รู้ขนาด ใช้ขนาดไฟล์หนัง");
+    assert_eq!(need_space("text", big, None), 256 << 20, "ซับไม่รู้ขนาด เพดาน 256 MB");
+}

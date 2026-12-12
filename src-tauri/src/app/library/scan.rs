@@ -302,3 +302,35 @@ pub(crate) fn read_one(env: &ScanEnv, f: &Found, fid: &str, old: Option<Movie>) 
     m
 }
 
+/// เวลาที่ตรวจครั้งล่าสุด · ไม่เคยตรวจ = 0
+fn check_at(m: &Movie) -> i64 {
+    m.check.as_ref().and_then(|c| c.get("at")).and_then(|v| v.as_i64()).unwrap_or(0)
+}
+
+/// ผลตรวจที่เสร็จระหว่างอ่านโฟลเดอร์ · เรื่องที่ผลตรวจในคลังตอนนี้ใหม่กว่าสำเนาตอนเริ่มอ่าน ใช้สถานะ ผลตรวจ และค่า hash ในคลัง
+/// เรื่องที่ถูกแก้ในคลังระหว่างอ่านแบบอื่น (จดคลังหลังโปรแกรมเปลี่ยนรูปแนบเอง) ใช้ของในคลังทั้งเรื่อง เพราะใหม่กว่าที่ตัวอ่านเห็น
+/// เดิมตัวอ่านเอาสำเนาตอนเริ่มมาทับ เรื่องที่เพิ่งใส่ปกได้ขนาดเก่า hash เก่า อ่านครั้งหน้าขึ้นว่าไฟล์ถูกเปลี่ยน (ผู้ช่วยตรวจโค้ดข้อ 12
+/// เจอจริงในตัวเทสขั้น 4 หลังให้ตัวอ่านอ่านซ้ำเองเมื่อมีคำสั่งระหว่างอ่าน ช่วงอ่านยาวขึ้นจึงชนบ่อยขึ้น)
+pub fn keep_newer_checks(scanned: &mut [Movie], before: &[Movie], now: &[Movie]) {
+    for m in scanned.iter_mut() {
+        let Some(cur) = now.iter().find(|c| c.id == m.id) else { continue };
+        let old = before.iter().find(|b| b.id == m.id);
+        let was = old.map(check_at).unwrap_or(0);
+        if check_at(cur) > was {
+            m.status = cur.status.clone();
+            m.check = cur.check.clone();
+            m.sha256 = cur.sha256.clone();
+        } else if old.is_some_and(|o| o != cur) {
+            *m = cur.clone();
+        }
+    }
+}
+
+/// สถานะหลังโปรแกรมแก้ไฟล์เอง กับควรคิดค่า hash ใหม่ไหม
+/// ตรวจหลังแก้ผ่าน คงสถานะเดิม คิดค่า hash ใหม่เป็นฐาน · ไม่ผ่าน ขึ้นว่าไฟล์เปลี่ยนหลังตรวจ (เสียหายคงเสียหาย) ไม่จดค่า hash ใหม่
+/// ตรวจแบบเร็วครั้งหน้าจะเห็นว่าไฟล์ไม่ตรงค่าเดิม ให้ตรวจละเอียด
+/// เดิมทางที่ตรวจไม่ผ่านยังขึ้นสมบูรณ์และจดค่า hash ของไฟล์ที่น่าสงสัยทับ (AUDIT-2026-12-12 ข้อ 15 · BUGS ข้อ 441.4)
+pub fn own_edit_status(old: &Movie, suspect: bool) -> (String, bool) {
+    if !suspect { return (old.status.clone(), true); }
+    (if old.status == "bad" { "bad".into() } else { "changed".into() }, false)
+}

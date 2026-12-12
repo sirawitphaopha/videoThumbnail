@@ -113,14 +113,21 @@ fn dir_of(app: &tauri::AppHandle) -> Result<PathBuf, String> { Ok(crate::ocr::oc
 pub fn user_dict_list(app: tauri::AppHandle) -> Result<Vec<UserDictFile>, String> { Ok(list_in(&dir_of(&app)?)) }
 
 #[tauri::command]
-pub fn user_dict_remove(app: tauri::AppHandle, file: String, entry: String) -> Result<bool, String> { remove_in(&dir_of(&app)?, &file, &entry) }
+pub fn user_dict_remove(app: tauri::AppHandle, file: String, entry: String) -> Result<bool, String> {
+    let r = remove_in(&dir_of(&app)?, &file, &entry)?;
+    // งาน OCR ที่เปิดอยู่โหลดพจนานุกรมใหม่ (AUDIT-2026-12-12 ข้อ 26)
+    crate::ocr::ocrjob::forget_fix();
+    Ok(r)
+}
 
 /// แก้คำ = ลบคำเดิมแล้วเพิ่มคำใหม่ · from ว่างคือเพิ่มอย่างเดียว
 #[tauri::command]
 pub fn user_dict_set(app: tauri::AppHandle, file: String, from: String, to: String) -> Result<(), String> {
     let d = dir_of(&app)?;
     if !from.is_empty() { remove_in(&d, &file, &from)?; }
-    add_in(&d, &file, &to)
+    let r = add_in(&d, &file, &to);
+    crate::ocr::ocrjob::forget_fix();
+    r
 }
 
 #[cfg(test)]

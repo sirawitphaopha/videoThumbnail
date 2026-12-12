@@ -2,7 +2,7 @@
 use super::*;
 
 fn info(transfer: &str, prim: &str, bits: u32) -> ColorInfo {
-    ColorInfo { transfer: transfer.into(), primaries: prim.into(), matrix: if prim == "bt2020" { "bt2020nc".into() } else { "bt709".into() }, range: "tv".into(), bits, hdr: matches!(transfer, "smpte2084" | "arib-std-b67"), deep: bits > 8 }
+    ColorInfo { transfer: transfer.into(), primaries: prim.into(), matrix: if prim == "bt2020" { "bt2020nc".into() } else { "bt709".into() }, range: "tv".into(), bits, hdr: matches!(transfer, "smpte2084" | "arib-std-b67"), deep: bits > 8, ..Default::default() }
 }
 
 #[test]
@@ -73,4 +73,18 @@ fn overlay16_blends_in_hdr_values() {
     assert_eq!(base.get_pixel(0, 0).0, sub_px([255, 255, 255], &c));
     assert_eq!(base.get_pixel(1, 0).0, [1000, 1000, 1000], "ส่วนโปร่งใสไม่แตะภาพ");
     assert_eq!(base.get_pixel(3, 3).0, [1000, 1000, 1000]);
+}
+
+/// ไฟล์ไม่ติดป้ายเมทริกซ์ เดาแบบ mpv · HD ใช้ BT.709 · DVD SD ใช้ BT.601 · ติดป้ายแล้วไม่ใส่อะไร (AUDIT-2026-12-12 ข้อ 19 · BUGS ข้อ 444.3)
+#[test]
+fn untagged_matrix_guessed_like_mpv() {
+    let hd = ColorInfo { width: 1920, height: 1080, ..Default::default() };
+    assert_eq!(sdr_pre(&hd), "scale=in_color_matrix=bt709:in_range=tv,format=rgb24,");
+    let dvd = ColorInfo { width: 720, height: 480, range: "pc".into(), ..Default::default() };
+    assert_eq!(sdr_pre(&dvd), "scale=in_color_matrix=bt601:in_range=pc,format=rgb24,");
+    let tall = ColorInfo { width: 960, height: 720, matrix: "unknown".into(), ..Default::default() };
+    assert_eq!(guess_matrix(&tall), "bt709", "สูงเกิน 576 นับเป็น HD");
+    assert_eq!(sdr_pre(&ColorInfo { matrix: "bt470bg".into(), width: 1920, height: 1080, ..Default::default() }), "", "ติดป้ายแล้ว ffmpeg ใช้ป้ายเอง");
+    let v: serde_json::Value = serde_json::json!({"streams":[{"pix_fmt":"yuv420p","width":1280,"height":720}]});
+    assert_eq!((parse_color(&v).width, parse_color(&v).height), (1280, 720));
 }
