@@ -17,7 +17,8 @@ t() { if eval "$2" >/dev/null 2>&1; then echo "✅ $1"; pass=$((pass+1)); else e
 t "1. มีโฟลเดอร์สกิลในโปรเจกต์ และทุกตัวมี SKILL.md" '[ -d $P ] && [ $(ls -1 $P | wc -l) -gt 0 ] && [ $(for d in $P/*/; do [ -f "$d/SKILL.md" ] || echo x; done | wc -l) -eq 0 ]'
 t "2. ไม่มีทางลัดในโฟลเดอร์สกิลของโปรเจกต์" '[ $(find $P -type l | wc -l) -eq 0 ]'
 t "3. git เก็บไฟล์สกิลครบเท่าไฟล์ในโฟลเดอร์ เป็นไฟล์ธรรมดาทุกไฟล์" '[ $(git ls-files $P | wc -l) -eq $(find $P -type f | wc -l) ] && [ $(git ls-files -s $P | grep -vc "^100644") -eq 0 ]'
-t "4. ค่าตั้งส่วนตัวของ Claude ถูกกัน ไฟล์สกิลไม่ถูกกัน" 'git check-ignore -q .claude/settings.local.json && git check-ignore -q .claude/settings.json && ! git check-ignore -q $P/working-with-gun/SKILL.md'
+# settings.json ขึ้น git ได้ตั้งแต่ BUGS ข้อ 465 (มีแค่ hook ภาษาไทย) แต่ต้องไม่มีค่าตั้งอื่นนอกจาก hooks
+t "4. ค่าตั้งส่วนตัวของ Claude ถูกกัน ไฟล์สกิลไม่ถูกกัน settings.json มีแค่ hooks" 'git check-ignore -q .claude/settings.local.json && ! git check-ignore -q $P/working-with-gun/SKILL.md && node -e "const k=Object.keys(JSON.parse(require(\"fs\").readFileSync(\".claude/settings.json\",\"utf8\")));process.exit(k.every(x=>x===\"hooks\")?0:1)"'
 t "5. ไม่มีสกิลชุดของ mattpocock ที่รู้จักชื่อ" '[ $(ls -1 $P | grep -cxE "ask-matt|tdd|grilling|grill-me|grill-with-docs|wayfinder|writing-for-agents|diagnosing-bugs|code-review|handoff|claude-handoff|codebase-design|domain-modeling|prototype|research|teach|triage|wizard|implement|to-spec|to-tickets") -eq 0 ]'
 if [ -n "$PAT" ]; then t "6. ไม่มีเลข HN เดิมกับชื่อบัญชีในสกิลของโปรเจกต์" '! grep -rqE "$PAT" $P'; else echo "ℹ️ ไม่มี ~/.claude/private-tokens.txt ข้ามข้อ 6"; fi
 t "7. ไม่มีอีเมลกับกุญแจในสกิลของโปรเจกต์" '! grep -rqE "[A-Za-z0-9._%+-]+@gmail\.com|sb_secret_[A-Za-z0-9]{8}|sbp_[A-Za-z0-9]{10}|eyJhbGciOi[A-Za-z0-9]{20}|sk-[A-Za-z0-9]{20}|ghp_[A-Za-z0-9]{20}" $P'

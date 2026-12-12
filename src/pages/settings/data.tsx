@@ -49,7 +49,7 @@ export const THANKS: { title: string; note: string; files?: string[]; rows: { na
   { title: "คลังหนังผู้ใหญ่ — ไอเดียและแหล่งข้อมูล", note: "นำแนวคิดสถาปัตยกรรม การแกะรหัส มาตรฐาน .nfo และสูตรดึงข้อมูลมาเขียนใหม่เป็น Rust ล้วน ไม่ได้คัดลอกโค้ดโดยตรง", rows: [
     { icon: <IcAdult />, name: "Stash / CommunityScrapers", what: "แนวคิดระบบนักแสดง สตูดิโอ แท็ก และสูตรดึงข้อมูลจากหลายแหล่ง (r18.dev, JavDB, JavBus, JavLibrary, MGStage, DMM)", tag: "ไอเดีย, AGPL-3.0", url: "github.com/stashapp/CommunityScrapers" },
     { icon: <IcSearch />, name: "MetaTube (SDK Go)", what: "แนวคิดโครงสร้าง Provider + Fallback และตัวแกะ/แปลงรหัสหนัง (เช่น SSIS-001 ↔ ssis00001, MGS, SOD, FC2)", tag: "ไอเดีย, MIT", url: "github.com/metatube-community/metatube-sdk-go" },
-    { icon: <IcFile />, name: "Javinizer", what: "แนวคิดการจัดระเบียบชื่อไฟล์ตามแพตเทิร์น มาตรฐาน .nfo ของ Kodi/Jellyfin และการรวมข้อมูลหลายแหล่ง", tag: "ไอเดีย, GPL-3.0", url: "github.com/jvlflame/Javinizer" },
+    { icon: <IcFile />, name: "Javinizer", what: "แนวคิดการจัดระเบียบชื่อไฟล์ตามแพตเทิร์น .nfo ของ Kodi/Jellyfin การรวมข้อมูลหลายแหล่งต่อช่อง\nและรายชื่อนักแสดง 10,520 คน (jvThumbs.csv) ที่ฝังมาเป็นชื่อตั้งต้น", tag: "ไอเดีย, ข้อมูล, MIT", url: "github.com/javinizer/Javinizer" },
     { icon: <IcPoster />, name: "r18.dev, JavDB, JavBus, JavLibrary, MGStage", what: "แหล่งข้อมูลและมาตรฐานรหัสหนังญี่ปุ่นสำหรับโหมดดึงข้อมูลออนไลน์แบบ Opt-in", tag: "แหล่งข้อมูล", url: "r18.dev, javdb.com, javbus.com, javlibrary.com, mgstage.com" },
   ] },
   { title: "เครื่องมือที่แนบมาทำงานจริง", note: "ใช้ตามสัญญาอนุญาตของแต่ละตัว ข้อความเต็มอยู่ในโฟลเดอร์ tools\\licenses", files: [""], rows: [

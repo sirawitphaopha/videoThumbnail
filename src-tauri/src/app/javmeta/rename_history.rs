@@ -1,0 +1,255 @@
+//! ประวัติการตั้งชื่อไฟล์ตามรหัสหลายชุด ย้อนชุดไหนก็ได้ และไฟล์บันทึกที่เปิดอ่านได้
+//! (AUDIT-2026-12-12 ข้อ 73 · BUGS ข้อ 464.4 พี่กันตอบ "ทำ")
+//! เดิมจำได้ชุดเดียว (jav_rename_undo.json) เปลี่ยนชื่อชุดใหม่แล้วชุดก่อนย้อนไม่ได้อีก และไม่มีบันทึกให้ย้อนดูว่าไฟล์ไหนเคยชื่ออะไร
+//! แบบ Javinizer ที่เก็บบันทึกการย้ายทุกครั้งไว้ย้อนดูได้
+//! ทะเบียน AppData/jav_rename_history.json เก็บชุดที่ยังย้อนได้ ล่าสุดอยู่ท้าย ไม่เกิน KEEP ชุด
+//! ไฟล์บันทึก AppData/jav_rename_log.csv จดทุกคู่ที่เปลี่ยนและที่ย้อน ไม่ลบ เปิดด้วย Excel ได้ (UTF-8 มี BOM)
+//! ห้ามใช้ unsafe / unwrap / expect
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::app::actlog;
+use crate::app::lock::LockExt;
+
+/// ชุดที่จำไว้มากสุด ชุดเก่าที่เกินหลุดจากทะเบียน แต่ยังอยู่ในไฟล์บันทึก
+pub const KEEP: usize = 30;
+
+static LOCK: Mutex<()> = Mutex::new(());
+
+/// หนึ่งครั้งที่กดยืนยันเปลี่ยนชื่อ · pairs คือ (ชื่อเดิม, ชื่อใหม่) ทั้งไฟล์หนังและไฟล์ข้างเคียง เรียงตามลำดับที่เปลี่ยน
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Batch {
+    pub id: String,
+    pub at: String,
+    pub pairs: Vec<(String, String)>,
+}
+
+/// ที่หน้าจอเห็นต่อชุด · files คือคู่ที่ยังย้อนได้ · movies คือไฟล์ที่ไม่ใช่ไฟล์ข้างเคียง (นับจากคู่แรกของแต่ละเรื่อง)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchInfo {
+    pub id: String,
+    pub at: String,
+    pub files: usize,
+    pub first_from: String,
+    pub first_to: String,
+}
+
+fn data_dir(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_local_data_dir().ok()
+}
+
+pub(super) fn history_file(app: &AppHandle) -> Option<PathBuf> {
+    data_dir(app).map(|d| d.join("jav_rename_history.json"))
+}
+
+pub(super) fn log_file(app: &AppHandle) -> Option<PathBuf> {
+    data_dir(app).map(|d| d.join("jav_rename_log.csv"))
+}
+
+fn legacy_file(app: &AppHandle) -> Option<PathBuf> {
+    data_dir(app).map(|d| d.join("jav_rename_undo.json"))
+}
+
+pub(crate) fn now_text() -> String {
+    let t = actlog::now_local();
+    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.y, t.mo, t.d, t.h, t.mi, t.s)
+}
+
+/// ชื่อชุดไม่ซ้ำกับที่มีอยู่ · เวลาเดียวกันเติม -2 -3
+pub(crate) fn new_id(at: &str, hist: &[Batch]) -> String {
+    let base: String = at.chars().filter(char::is_ascii_digit).collect();
+    let mut id = base.clone();
+    let mut n = 2;
+    while hist.iter().any(|b| b.id == id) {
+        id = format!("{base}-{n}");
+        n += 1;
+    }
+    id
+}
+
+/// บันทึกชุดเดียวของรุ่นก่อน (jav_rename_undo.json) ย้ายเข้าทะเบียนเป็นชุดแรก ไม่ให้ย้อนไม่ได้หลังอัปเดตโปรแกรม
+pub(crate) fn absorb_legacy(hist: &mut Vec<Batch>, legacy: Vec<(String, String)>) -> bool {
+    if legacy.is_empty() || hist.iter().any(|b| b.id == "legacy") {
+        return false;
+    }
+    hist.insert(0, Batch { id: "legacy".into(), at: "ก่อนมีประวัติหลายชุด".into(), pairs: legacy });
+    true
+}
+
+/// เก็บไม่เกิน KEEP ชุด ชุดที่ย้อนหมดแล้วออกจากทะเบียน
+pub(crate) fn tidy(hist: &mut Vec<Batch>) {
+    hist.retain(|b| !b.pairs.is_empty());
+    if hist.len() > KEEP {
+        let cut = hist.len() - KEEP;
+        hist.drain(..cut);
+    }
+}
+
+pub(crate) fn info_of(hist: &[Batch]) -> Vec<BatchInfo> {
+    // ตัดที่ทั้ง \ และ / ให้ได้ชื่อไฟล์เหมือนกันทุกระบบ
+    let name = |p: &str| p.rsplit(['\\', '/']).next().unwrap_or(p).to_string();
+    hist.iter()
+        .rev()
+        .filter(|b| !b.pairs.is_empty())
+        .map(|b| {
+            let (f, t) = b.pairs.first().cloned().unwrap_or_default();
+            BatchInfo { id: b.id.clone(), at: b.at.clone(), files: b.pairs.len(), first_from: name(&f), first_to: name(&t) }
+        })
+        .collect()
+}
+
+/// ชุดที่จะย้อน · ไม่ระบุคือชุดล่าสุดที่ยังย้อนได้
+pub(crate) fn pick_index(hist: &[Batch], id: Option<&str>) -> Option<usize> {
+    match id {
+        Some(id) => hist.iter().position(|b| b.id == id && !b.pairs.is_empty()),
+        None => hist.iter().rposition(|b| !b.pairs.is_empty()),
+    }
+}
+
+/// หนึ่งบรรทัดของไฟล์บันทึก ช่องที่มีจุลภาค อัญประกาศ หรือขึ้นบรรทัด ครอบด้วยอัญประกาศตามแบบ CSV
+pub(crate) fn csv_line(cols: &[&str]) -> String {
+    let cell = |c: &str| {
+        if c.contains([',', '"', '\n', '\r']) { format!("\"{}\"", c.replace('"', "\"\"")) } else { c.to_string() }
+    };
+    let mut s = cols.iter().map(|c| cell(c)).collect::<Vec<_>>().join(",");
+    s.push_str("\r\n");
+    s
+}
+
+pub(crate) const LOG_HEAD: [&str; 5] = ["เวลา", "ชุด", "การกระทำ", "ชื่อเดิม", "ชื่อใหม่"];
+
+/// ต่อท้ายไฟล์บันทึก ไฟล์ใหม่ใส่ BOM กับหัวตาราง · เขียนไม่ได้ปล่อยผ่าน งานหลักต้องไม่ล้มเพราะบันทึก
+pub(crate) fn append_log(path: &Path, rows: &[[String; 5]]) {
+    if rows.is_empty() {
+        return;
+    }
+    let fresh = !path.exists();
+    let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) else { return };
+    let mut s = String::new();
+    if fresh {
+        s.push('\u{feff}');
+        s.push_str(&csv_line(&LOG_HEAD));
+    }
+    for r in rows {
+        s.push_str(&csv_line(&[&r[0], &r[1], &r[2], &r[3], &r[4]]));
+    }
+    let _ = f.write_all(s.as_bytes());
+}
+
+fn load_all(app: &AppHandle) -> Result<(PathBuf, Vec<Batch>), String> {
+    let f = history_file(app).ok_or("หาไฟล์ประวัติการเปลี่ยนชื่อไม่เจอ")?;
+    let mut hist: Vec<Batch> = super::jsonfile::load(&f)?.data;
+    if let Some(old) = legacy_file(app).filter(|p| p.exists()) {
+        let legacy: Vec<(String, String)> = super::jsonfile::read_or_default(&old);
+        if absorb_legacy(&mut hist, legacy) {
+            save_all(&f, &mut hist)?;
+        }
+        // ย้ายเข้าทะเบียนสำเร็จแล้วค่อยลบไฟล์เดิม บันทึกไม่ได้ ไฟล์เดิมยังอยู่
+        let _ = fs::remove_file(&old);
+    }
+    Ok((f, hist))
+}
+
+fn save_all(f: &Path, hist: &mut Vec<Batch>) -> Result<(), String> {
+    tidy(hist);
+    super::jsonfile::update::<Vec<Batch>>(f, |h| *h = hist.clone())
+}
+
+/// เปิดชุดใหม่ตอนกดยืนยันเปลี่ยนชื่อ คืนชื่อชุด · ทะเบียนอ่านไม่ได้ทั้งไฟล์หลักและสำรอง คืน Err ไม่เปลี่ยนชื่อ (ย้อนไม่ได้ห้ามทำ)
+pub(super) fn begin(app: &AppHandle) -> Result<String, String> {
+    let _one = LOCK.lock_or_recover();
+    // อ่านทะเบียนได้ก่อนถึงจะเปลี่ยนชื่อ · ชุดยังไม่ลงทะเบียน ลงตอนไฟล์แรกเปลี่ยนสำเร็จ (record)
+    let (_, hist) = load_all(app)?;
+    Ok(new_id(&now_text(), &hist))
+}
+
+/// จดคู่ที่เพิ่งเปลี่ยนสำเร็จลงชุด แล้วบันทึกทันที ไฟดับกลางชุดยังย้อนไฟล์ที่เปลี่ยนไปแล้วได้ · ต่อท้ายไฟล์บันทึกด้วย
+pub(super) fn record(app: &AppHandle, id: &str, new_pairs: &[(String, String)]) {
+    if new_pairs.is_empty() {
+        return;
+    }
+    let _one = LOCK.lock_or_recover();
+    let Some(f) = history_file(app) else { return };
+    let at = now_text();
+    let mut added = false;
+    let _ = super::jsonfile::update::<Vec<Batch>>(&f, |h| {
+        match h.iter_mut().find(|b| b.id == id) {
+            Some(b) => b.pairs.extend_from_slice(new_pairs),
+            None => h.push(Batch { id: id.to_string(), at: at.clone(), pairs: new_pairs.to_vec() }),
+        }
+        tidy(h);
+        added = true;
+    });
+    if added && let Some(log) = log_file(app) {
+        let rows: Vec<[String; 5]> = new_pairs.iter().map(|(a, b)| [at.clone(), id.to_string(), "เปลี่ยนชื่อ".into(), a.clone(), b.clone()]).collect();
+        append_log(&log, &rows);
+    }
+}
+
+/// ทุกชุดที่ยังย้อนได้ ล่าสุดก่อน
+#[tauri::command]
+pub fn jav_rename_history(app: AppHandle) -> Result<Vec<BatchInfo>, String> {
+    let _one = LOCK.lock_or_recover();
+    Ok(info_of(&load_all(&app)?.1))
+}
+
+/// ชุดล่าสุดย้อนได้กี่ไฟล์ (ปุ่มย้อนครั้งล่าสุด)
+#[tauri::command]
+pub fn jav_rename_undo_count(app: AppHandle) -> usize {
+    let _one = LOCK.lock_or_recover();
+    load_all(&app).ok().and_then(|(_, h)| pick_index(&h, None).and_then(|i| h.get(i)).map(|b| b.pairs.len())).unwrap_or(0)
+}
+
+/// ย้อนชุดที่เลือก (ไม่ส่งชื่อชุดคือชุดล่าสุด) ไล่จากท้ายมาหน้า · ไฟล์ที่มีชื่อเดิมอยู่แล้วไม่เขียนทับ ข้ามและบอก
+/// คู่ที่ข้ามยังจดไว้ในชุดนั้น กดย้อนซ้ำได้ (AUDIT-2026-12-12 ข้อ 29) · ชุดเก่าที่ชุดหลังเปลี่ยนชื่อไฟล์เดิมอีกรอบ ไฟล์นั้นข้าม ย้อนชุดหลังก่อน
+#[tauri::command]
+pub fn jav_rename_undo(app: AppHandle, id: Option<String>) -> Result<usize, String> {
+    let _one = LOCK.lock_or_recover();
+    let (f, mut hist) = load_all(&app)?;
+    let i = pick_index(&hist, id.as_deref()).ok_or("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้")?;
+    let Some(batch) = hist.get_mut(i) else { return Err("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้".into()) };
+    let (done, left) = super::rename::undo_all(&batch.pairs, &|a, b| super::rename::move_safe(a, b));
+    let bid = batch.id.clone();
+    let back: Vec<(String, String)> = batch.pairs.iter().filter(|p| !left.contains(p)).cloned().collect();
+    batch.pairs = left.clone();
+    save_all(&f, &mut hist)?;
+    if let Some(log) = log_file(&app) {
+        let at = now_text();
+        let rows: Vec<[String; 5]> = back.iter().rev().map(|(a, b)| [at.clone(), bid.clone(), "ย้อนกลับ".into(), b.clone(), a.clone()]).collect();
+        append_log(&log, &rows);
+    }
+    let skipped: Vec<String> = left.iter().map(|(_, to)| to.clone()).collect();
+    actlog::note("ย้อนการตั้งชื่อไฟล์ตามรหัส", &format!("ชุด {bid} คืนชื่อ {done} ไฟล์ ข้าม {}", skipped.len()));
+    if skipped.is_empty() {
+        Ok(done)
+    } else {
+        Err(format!(
+            "คืนชื่อได้ {done} ไฟล์ ข้าม {} ไฟล์ (มีชื่อเดิมอยู่แล้ว ไฟล์ถูกเปิดอยู่ ไฟล์หายไป หรือชุดหลังเปลี่ยนชื่อไฟล์นี้อีกรอบ ให้ย้อนชุดหลังก่อน) ปิดโปรแกรมที่เปิดไฟล์แล้วกดย้อนอีกครั้งได้ {}",
+            skipped.len(),
+            skipped.join(" · ")
+        ))
+    }
+}
+
+/// เปิดไฟล์บันทึกการเปลี่ยนชื่อด้วยโปรแกรมของเครื่อง (Excel หรือ Notepad)
+#[tauri::command]
+pub fn jav_rename_open_log(app: AppHandle) -> Result<(), String> {
+    let p = log_file(&app).ok_or("หาไฟล์บันทึกไม่เจอ")?;
+    if !p.exists() {
+        return Err("ยังไม่มีบันทึกการเปลี่ยนชื่อ เปลี่ยนชื่อครั้งแรกแล้วจะมีไฟล์นี้".into());
+    }
+    app.opener().open_path(p.to_string_lossy(), None::<&str>).map_err(|e| format!("เปิดไฟล์บันทึกไม่ได้: {e}"))
+}
+
+#[cfg(test)]
+#[path = "rename_history_tests.rs"]
+mod tests;

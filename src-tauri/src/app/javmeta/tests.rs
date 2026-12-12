@@ -1,8 +1,9 @@
 use super::fetch_json::{parse_fanza_json, parse_r18dev_json, r18_checked};
 use super::fetch_html::{
-    parse_javbus_detail, parse_javdb_detail, parse_javdb_search, parse_javlibrary_detail,
+    parse_javdb_detail, parse_javdb_search, parse_javlibrary_detail,
     parse_javlibrary_search, parse_mgstage_detail,
 };
+use super::fetch_javbus::parse_javbus_detail;
 use super::nfo::{parse_nfo, render_nfo};
 use super::rename::{fit_stem, format_pattern, is_sidecar_tail, sanitize_filename, MAX_PATH_CHARS};
 use super::fetch::photo_key;
@@ -25,11 +26,15 @@ fn nfo_roundtrip_preserves_fields() {
             romaji: "Aoi Sakura".into(),
             kanji: "葵さくら".into(),
             aliases: vec![],
+            thumb: "https://pics.dmm.co.jp/mono/actjpgs/aoi_sakura.jpg".into(),
         }],
         tags: vec!["เดี่ยว".into(), "ดราม่า".into()],
         cover_url: String::new(),
         source: "nfo".into(),
         updated_at: String::new(),
+        plot: "เรื่องย่อ & ทดสอบ".into(),
+        runtime: "120".into(),
+        rating: "8.7".into(),
     };
     let xml = render_nfo(&m);
     let parsed = parse_nfo(&xml, "m1").ok().unwrap_or_default();
@@ -43,7 +48,20 @@ fn nfo_roundtrip_preserves_fields() {
     assert_eq!(parsed.actresses.len(), 1);
     assert_eq!(parsed.actresses[0].romaji, "Aoi Sakura");
     assert_eq!(parsed.actresses[0].kanji, "葵さくら");
-    assert_eq!(parsed.tags, vec!["เดี่ยว", "ดราม่า"]);
+    assert_eq!(parsed.tags, vec!["เดี่ยว", "ดราม่า"], "แนวกับแท็กชื่อเดียวกันไม่นับซ้ำ");
+    // ช่องแบบ Javinizer ที่ Jellyfin อ่าน (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1)
+    assert_eq!(parsed.plot, "เรื่องย่อ & ทดสอบ");
+    assert_eq!(parsed.runtime, "120");
+    assert_eq!(parsed.rating, "8.7");
+    assert_eq!(parsed.actresses[0].thumb, "https://pics.dmm.co.jp/mono/actjpgs/aoi_sakura.jpg");
+    for want in ["<uniqueid type=\"num\" default=\"true\">SSIS-001</uniqueid>", "<year>2024</year>", "<releasedate>2024-03-12</releasedate>", "<plot>เรื่องย่อ &amp; ทดสอบ</plot>",
+        "<genre>เดี่ยว</genre>", "<tag>เดี่ยว</tag>", "<mpaa>XXX</mpaa>", "<role>Actress</role>", "<thumb>https://pics.dmm.co.jp/mono/actjpgs/aoi_sakura.jpg</thumb>"] {
+        assert!(xml.contains(want), "ต้องมี {want}\n{xml}");
+    }
+    assert!(!xml.contains("aspect=\"poster\""), "ไม่มีลิงก์ปก ไม่เขียนแท็กปกเปล่า");
+    let with_cover = render_nfo(&JavMeta { cover_url: "https://x.test/p.jpg".into(), ..m.clone() });
+    assert!(!with_cover.contains("aspect=\"poster\"") && with_cover.contains("<fanart>\n    <thumb>https://x.test/p.jpg</thumb>"), "ปกเต็มกล่องแนวนอนเป็น fanart เท่านั้น ไม่เขียนเป็นปกตั้ง (BUGS ข้อ 471.7) {with_cover}");
+    assert_eq!(parse_nfo(&with_cover, "m1").ok().map(|x| x.cover_url).as_deref(), Some("https://x.test/p.jpg"), "อ่านปกกลับได้ ไม่สับกับรูปนักแสดง");
 }
 
 #[test]
@@ -117,7 +135,7 @@ fn format_pattern_and_sanitize() {
         title_en: "Dawn: Quiet / Room?".into(),
         release_date: "2024-03-12".into(),
         studio: "S1 NO.1 STYLE".into(),
-        actresses: vec![Actress { name: "Aoi Sakura".into(), romaji: "Aoi Sakura".into(), kanji: "葵さくら".into(), aliases: vec![] }],
+        actresses: vec![Actress { name: "Aoi Sakura".into(), romaji: "Aoi Sakura".into(), kanji: "葵さくら".into(), aliases: vec![], ..Default::default() }],
         ..Default::default()
     };
     let name = format_pattern("{code} [{actress}] {title}", &m, "romaji");

@@ -1,0 +1,114 @@
+//! ตัวแกะหน้าข้อมูลหนังของ JavBus · แยกจาก fetch_html.rs 12 ธ.ค. 2569 ไฟล์นั้นเกิน 450 บรรทัดตอนเติมช่องความยาว (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1)
+//! เนื้อเดิมไม่แก้ นอกจากอ่านช่องความยาว · ห้ามใช้ unsafe / unwrap / expect
+
+use super::fetch_html::{attr_value, between, extract_anchors, push_actress, strip_tags};
+use super::fields::minutes_of;
+use super::JavMeta;
+
+/// แกะหน้าข้อมูลหนังของ JavBus (`https://www.javbus.com/{CODE}`) เป็น `JavMeta`
+pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
+    let title_raw = between(html, "<h3>", "</h3>").map(strip_tags).unwrap_or_default();
+    let mut code = fallback_code.trim().to_ascii_uppercase();
+    let title_orig = if !code.is_empty() && title_raw.to_ascii_uppercase().starts_with(&code) {
+        title_raw[code.len()..].trim().to_string()
+    } else {
+        title_raw
+    };
+
+    let cover_url = html
+        .find("bigImage")
+        .and_then(|i| {
+            let start = html[..i].rfind('<')?;
+            let end = html[i..].find('>')? + i + 1;
+            attr_value(&html[start..end], "href")
+        })
+        .map(|u| if u.starts_with('/') { format!("https://www.javbus.com{u}") } else { u })
+        .unwrap_or_default();
+
+    let mut release_date = String::new();
+    let mut studio = String::new();
+    let mut label = String::new();
+    let mut series = String::new();
+    let mut director = String::new();
+    let mut actresses = Vec::new();
+    let mut tags = Vec::new();
+    let mut runtime = String::new();
+
+    let info = match html.find("class=\"col-md-3 info\"") {
+        Some(i) => &html[i..],
+        None => html,
+    };
+    let mut rest = info;
+    while let Some(pi) = rest.find("<p") {
+        let after = &rest[pi..];
+        let Some(gt) = after.find('>') else { break };
+        let Some(end) = after.find("</p>") else { break };
+        let line = &after[gt + 1..end];
+        let txt = strip_tags(line);
+        if txt.contains("識別碼:") || txt.contains("ID:") {
+            let c = txt.split(':').nth(1).unwrap_or("").trim().to_ascii_uppercase();
+            if !c.is_empty() {
+                code = c;
+            }
+        } else if txt.contains("長度:") || txt.contains("Length:") {
+            // JavBus บอกความยาวเป็น 120分鐘 (AUDIT-2026-12-12 ข้อ 70)
+            runtime = minutes_of(txt.split(':').nth(1).unwrap_or(""));
+        } else if txt.contains("發行日期:") || txt.contains("Release Date:") {
+            release_date = txt.split(':').nth(1).unwrap_or("").trim().chars().take(10).collect();
+        } else if txt.contains("導演:") || txt.contains("Director:") {
+            director = extract_anchors(line, None).into_iter().next().unwrap_or_default();
+        } else if txt.contains("製作商:") || txt.contains("Studio:") {
+            studio = extract_anchors(line, None).into_iter().next().unwrap_or_default();
+        } else if txt.contains("發行商:") || txt.contains("Label:") {
+            label = extract_anchors(line, None).into_iter().next().unwrap_or_default();
+        } else if txt.contains("系列:") || txt.contains("Series:") {
+            series = extract_anchors(line, None).into_iter().next().unwrap_or_default();
+        }
+        rest = &after[end + 4..];
+    }
+
+    let mut grest = info;
+    while let Some(gi) = grest.find("class=\"genre\"") {
+        let after = &grest[gi..];
+        let Some(end) = after.find("</span>") else { break };
+        for t in extract_anchors(&after[..end], None) {
+            if !tags.iter().any(|x| x == &t) {
+                tags.push(t);
+            }
+        }
+        grest = &after[end + 7..];
+    }
+
+    let mut srest = info;
+    while let Some(si) = srest.find("class=\"star-name\"") {
+        let after = &srest[si..];
+        let Some(end) = after.find("</div>") else { break };
+        for name in extract_anchors(&after[..end], None) {
+            push_actress(&mut actresses, name);
+        }
+        srest = &after[end + 6..];
+    }
+
+    if title_orig.is_empty() && studio.is_empty() && actresses.is_empty() {
+        return Err("แกะข้อมูลจากหน้า JavBus ไม่สำเร็จ".into());
+    }
+
+    Ok(JavMeta {
+        movie_id: movie_id.to_string(),
+        code,
+        title_orig,
+        title_en: String::new(),
+        release_date,
+        studio,
+        label,
+        series,
+        director,
+        actresses,
+        tags,
+        cover_url,
+        source: "JavBus".into(),
+        updated_at: String::new(),
+        runtime,
+        ..Default::default()
+    })
+}

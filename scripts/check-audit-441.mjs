@@ -64,8 +64,9 @@ check("ข้อ 8 prepare อ่านรายการเดิมแล้�
 check("ข้อ 8 ดึงซ้ำแล้วโหลดปกไม่ได้ คงของเดิม", prep.includes("ดึงซ้ำแล้วโหลดปกใหม่ไม่ได้ ใช้ปกเดิม"), null);
 const exp = mod.slice(mod.indexOf("pub fn jav_nfo_export("));
 check("ข้อ 12 ส่งออก .nfo เก็บสำเนา .nfo.bak ครั้งแรกและรวมแท็กเดิม", exp.includes("if !bak.exists()") && exp.includes("nfo::merge_nfo("), null);
-const apply = rd("src-tauri/src/cover/poster/apply.rs");
-const calls = [...apply.matchAll(/refresh_own_edit\(app, &target, (true|false)/g)].map((m) => m[1]);
+// ทางเปลี่ยนปกในไฟล์เดิมแยกไป apply_cover.rs ตอนแบ่ง apply.rs (BUGS ข้อ 456) อ่านต่อกันตามลำดับ (แก้ตัวตรวจตาม BUGS ข้อ 464)
+const apply = rd("src-tauri/src/cover/poster/apply_cover.rs") + rd("src-tauri/src/cover/poster/apply.rs");
+const calls = [...apply.matchAll(/refresh_own_edit\(app, &?target, (true|false)/g)].map((m) => m[1]);
 check("ข้อ 15 ทางตรวจไม่ผ่านหลังเปลี่ยนปกส่ง suspect true ทางปกติส่ง false", calls.join(",") === "true,false", calls);
 const boot = rd("src-tauri/src/app/boot.rs");
 check("ข้อ 7 ปิดหน้าต่างที่ไม่ใช่หน้าต่างหลัก ข้ามตัวถามปิดโปรแกรมก่อนจำขนาดและ guard_close", boot.indexOf("if !guards_close(window.label()) { return; }") > 0 && boot.indexOf("if !guards_close(window.label()) { return; }") < boot.indexOf("remember_maximized"), null);

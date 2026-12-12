@@ -22,3 +22,8 @@ body:has(.bbar) { background: var(--win2); }
 .bbar-url { flex: 1; min-width: 0; height: 30px; }
 .bbar-nav > .btn:last-child { flex: none; height: 30px; padding: 0 14px; }
 .bbar-err { position: absolute; top: 5px; right: 10px; max-width: 46%; height: 22px; line-height: 22px; padding: 0 10px; border-radius: 99px; background: #fde7ea; color: #a8243f; font-size: 12px; white-space: nowrap; overflow: hidden; }
+/* ป้ายลิงก์ถูกกัน ลอยมุมขวาของแถวแท็บที่เดียวกับข้อความผิดพลาด ไม่ดันแถบให้สูงขึ้น (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7) */
+.bbar-block { position: absolute; top: 4px; right: 10px; max-width: 62%; height: 24px; display: flex; align-items: center; gap: 4px; padding: 0 3px 0 10px; border-radius: 99px; background: #fff4e0; border: 1px solid #f1d7a8; color: #7a4b00; font-size: 12px; white-space: nowrap; box-sizing: border-box; }
+.bbar-block-t { min-width: 0; overflow: hidden; }
+.bbar-block-b { flex: none; height: 18px; padding: 0 8px; border: 0; border-radius: 99px; background: #fbe3b8; color: #6a4100; font: inherit; font-size: 11.5px; cursor: pointer; }
+.bbar-block-b:hover { background: #f6cf8a; color: #4d2f00; }

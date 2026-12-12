@@ -62,6 +62,8 @@ export type Actress = {
   romaji: string;
   kanji: string;
   aliases: string[];
+  /** ลิงก์รูปนักแสดงจากเว็บ เขียนลง .nfo (AUDIT-2026-12-12 ข้อ 70) */
+  thumb?: string;
 };
 
 export type JavMeta = {
@@ -79,6 +81,10 @@ export type JavMeta = {
   coverUrl: string;
   source: string;
   updatedAt: string;
+  /** เรื่องย่อ ความยาวเป็นนาที คะแนนเต็ม 10 สำหรับ .nfo แบบ Javinizer (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1) */
+  plot?: string;
+  runtime?: string;
+  rating?: string;
 };
 
 export type RenamePreview = {
@@ -93,6 +99,8 @@ export type RenamePreview = {
   trimmed?: boolean;
 };
 
+/** หนึ่งชุดในประวัติการเปลี่ยนชื่อ · files คือไฟล์ที่ยังย้อนได้ รวมไฟล์ข้างเคียง */
+export type RenameBatch = { id: string; at: string; files: number; firstFrom: string; firstTo: string };
 export const javApi = {
   parseCode: (filename: string) => call<ParsedCode>("jav_parse_code", { filename }),
   list: () => call<JavMeta[]>("jav_meta_list"),
@@ -120,8 +128,13 @@ export const javApi = {
   imageCompare: (a: string, b: string) => call<ImgCompare>("image_compare", { a, b }),
   latest: (page: number) => call<LatestItem[]>("jav_latest", { page }),
   latestThumb: (url: string, code: string) => call<string>("jav_latest_thumb", { url, code }),
-  renameUndo: () => call<number>("jav_rename_undo"),
+  /** ย้อนชุดที่เลือก ไม่ส่งคือชุดล่าสุด (ประวัติหลายชุด AUDIT-2026-12-12 ข้อ 73 · BUGS ข้อ 464.4) */
+  renameUndo: (id?: string) => call<number>("jav_rename_undo", { id: id ?? null }),
   renameUndoCount: () => call<number>("jav_rename_undo_count"),
+  renameHistory: () => call<RenameBatch[]>("jav_rename_history"),
+  renameOpenLog: () => call<void>("jav_rename_open_log"),
+  /** เว็บที่จดคุกกี้ผ่านด่าน Cloudflare จากหน้าต่างเว็บไว้ให้ตัวดึง [เว็บ, เวลาที่จด] (AUDIT-2026-12-12 ข้อ 71) */
+  webCookieSites: () => call<[string, string][]>("jav_web_cookie_sites"),
   renamePreview: (items: { movieId: string; moviePath: string }[], pattern: string, nameMode: string) =>
     call<RenamePreview[]>("jav_rename_preview", { items, pattern, nameMode }),
   renameApply: (items: { moviePath: string; newStem: string }[]) =>
@@ -138,7 +151,9 @@ export const javApi = {
 
 /** แท็บของหน้าต่างเว็บแบบเบราว์เซอร์ (BUGS ข้อ 394.6 · src-tauri/src/app/javmeta/browser.rs) */
 export type BrowserTab = { label: string; title: string; url: string; loading: boolean };
-export type BrowserState = { tabs: BrowserTab[]; active: string };
+/** ลิงก์ที่ล็อกโดเมนกัน แถบบนขึ้นป้ายให้อนุญาตหรือเปิดในเบราว์เซอร์จริง (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7) */
+export type BrowserBlocked = { url: string; host: string; tab: string; popup: boolean };
+export type BrowserState = { tabs: BrowserTab[]; active: string; blocked?: BrowserBlocked | null };
 export const browserApi = {
   state: () => call<BrowserState>("jav_browser_state"),
   go: (url: string) => call<void>("jav_browser_go", { url }),
@@ -148,4 +163,7 @@ export const browserApi = {
   newTab: (url?: string) => call<string>("jav_browser_new_tab", { url: url ?? null }),
   switchTo: (label: string) => call<void>("jav_browser_switch", { label }),
   closeTab: (label: string) => call<void>("jav_browser_close_tab", { label }),
+  allowBlocked: () => call<void>("jav_browser_allow_blocked"),
+  dismissBlocked: () => call<void>("jav_browser_dismiss_blocked"),
+  openExternal: (url?: string) => call<void>("jav_browser_open_external", { url: url ?? null }),
 };

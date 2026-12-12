@@ -1,0 +1,34 @@
+//! เทสตัวแปลงความยาวกับคะแนนของแต่ละเว็บ (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1 · fields.rs)
+use super::*;
+
+#[test]
+fn runtime_from_every_site_format() {
+    assert_eq!(minutes_of("120分鐘"), "120", "JavBus");
+    assert_eq!(minutes_of(" 120 minute(s)"), "120", "JavDB JavLibrary");
+    assert_eq!(minutes_of("150min"), "150", "MGStage");
+    assert_eq!(minutes_of("02:00:00"), "120", "ชั่วโมง นาที วินาที");
+    assert_eq!(minutes_of("1:58"), "118", "ชั่วโมง นาที");
+    assert_eq!(minutes_of("120"), "120", "FANZA volume");
+    assert_eq!(minutes_of(""), "");
+    assert_eq!(minutes_of("ไม่ระบุ"), "");
+    assert_eq!(minutes_of("2024"), "", "เกิน 24 ชั่วโมงถือว่าอ่านผิด");
+}
+
+#[test]
+fn rating_scaled_to_ten() {
+    assert_eq!(rating10("4.37, by 120 users", 5.0), "8.7", "JavDB เต็ม 5");
+    assert_eq!(rating10("4.5分, 由120人評價", 5.0), "9.0");
+    assert_eq!(rating10("(7.80)", 10.0), "7.8", "JavLibrary เต็ม 10");
+    assert_eq!(rating10("4.50", 5.0), "9.0", "FANZA เต็ม 5");
+    assert_eq!(rating10("5", 5.0), "10.0");
+    assert_eq!(rating10("", 5.0), "");
+    assert_eq!(rating10("0.00", 5.0), "", "ยังไม่มีคนให้คะแนน");
+    assert_eq!(rating10("8.2", 5.0), "", "เกินคะแนนเต็ม ไม่เดา");
+}
+
+#[test]
+fn year_from_release_date() {
+    assert_eq!(year_of("2024-03-12"), "2024");
+    assert_eq!(year_of(""), "");
+    assert_eq!(year_of("12/03"), "");
+}

@@ -83,8 +83,11 @@ pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Res
             };
             let kanji = jstr(a, "name_kanji");
             let name = if !romaji.is_empty() { romaji.clone() } else { kanji.clone() };
+            // รูปนักแสดงของ r18.dev เป็นชื่อไฟล์ใต้ pics.dmm.co.jp/mono/actjpgs/ หรือลิงก์เต็ม (AUDIT-2026-12-12 ข้อ 70)
+            let img = jstr(a, "image_url");
+            let thumb = if img.is_empty() || img.starts_with("http") { img } else { format!("https://pics.dmm.co.jp/mono/actjpgs/{}", img.trim_start_matches('/')) };
             if !name.is_empty() {
-                actresses.push(Actress { name, romaji, kanji, aliases: vec![] });
+                actresses.push(Actress { name, romaji, kanji, aliases: vec![], thumb });
             }
         }
     }
@@ -131,6 +134,8 @@ pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Res
         cover_url,
         source: "r18.dev".into(),
         updated_at: String::new(),
+        runtime: v.get("runtime_mins").map(|x| x.as_u64().map(|n| n.to_string()).unwrap_or_else(|| jstr(&v, "runtime_mins"))).map(|t| super::fields::minutes_of(&t)).unwrap_or_default(),
+        ..Default::default()
     })
 }
 
@@ -160,7 +165,7 @@ pub fn parse_fanza_json(text: &str, movie_id: &str, fallback_code: &str) -> Resu
             let kanji = jstr(a, "name");
             let romaji = jstr(a, "ruby");
             if !kanji.is_empty() {
-                actresses.push(Actress { name: kanji.clone(), romaji, kanji, aliases: vec![] });
+                actresses.push(Actress { name: kanji.clone(), romaji, kanji, ..Default::default() });
             }
         }
     }
@@ -196,5 +201,9 @@ pub fn parse_fanza_json(text: &str, movie_id: &str, fallback_code: &str) -> Resu
         cover_url,
         source: "FANZA".into(),
         updated_at: String::new(),
+        // ความยาวเป็นนาที (volume) คะแนนรีวิวเต็ม 5 (AUDIT-2026-12-12 ข้อ 70)
+        runtime: super::fields::minutes_of(&jstr(item, "volume")),
+        rating: item.get("review").map(|r| r.get("average").map(|a| a.as_f64().map(|f| f.to_string()).unwrap_or_else(|| jstr(r, "average"))).unwrap_or_default()).map(|t| super::fields::rating10(&t, 5.0)).unwrap_or_default(),
+        ..Default::default()
     })
 }

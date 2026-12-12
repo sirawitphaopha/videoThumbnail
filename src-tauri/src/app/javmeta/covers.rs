@@ -196,7 +196,8 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
     if let Some(fp) = full_path {
         let full = open(&fp)?;
         let small = ps.and_then(|p| open(&p.to_string_lossy()).ok());
-        let g = guess(&full, small.as_ref(), mem.as_ref());
+        // หน้านักแสดงช่วยครอปตอนสันกล่องไม่มั่นใจหรือไม่เจอ (AUDIT-2026-12-12 ข้อ 74 · BUGS ข้อ 464.5)
+        let g = guess(&full, small.as_ref(), mem.as_ref(), &|| super::face::center_of(app, &full, proxy));
         rec.x = g.x;
         rec.w = g.w;
         rec.method = g.method;
@@ -370,7 +371,7 @@ pub async fn jav_crop_learn_folder(app: AppHandle, folder: String) -> Result<Vec
             let Some(cid) = prefix::cid_of_cover_name(&name) else { continue };
             let code = crate::media::javcode::parse_code(&name).code;
             let Ok(full) = open(&Path::new(&folder).join(&name).to_string_lossy()) else { continue };
-            let g = guess(&full, None, None);
+            let g = guess(&full, None, None, &|| if online { super::face::center_of(&app, &full, &proxy) } else { None });
             let mut truth = None;
             if online {
                 let p = tmp.join(format!("{cid}ps.jpg"));

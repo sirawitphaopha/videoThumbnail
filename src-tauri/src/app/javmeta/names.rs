@@ -52,10 +52,23 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
             a.romaji = r.clone();
             a.kanji = kanji.clone();
             a.name = r.clone();
+        } else if let Some(sd) = super::names_seed::by_kanji(&kanji) {
+            // ยังไม่เคยเรียนคนนี้ ใช้รายชื่อตั้งต้นจาก Javinizer (AUDIT-2026-12-12 ข้อ 75 · BUGS ข้อ 469.2) ไม่จดลงตารางที่เรียนเอง
+            a.romaji = sd.romaji.clone();
+            a.kanji = kanji.clone();
+            a.name = sd.romaji;
         } else {
             // ชื่อญี่ปุ่นที่ตัวอ่านใส่ไว้ในช่องอักษรโรมันด้วย (JavDB) ล้างช่องนั้น ให้หน้าจอรู้ว่ายังไม่มีอักษรโรมัน
             a.kanji = kanji.clone();
             a.romaji.clear();
+        }
+    }
+    // ชื่ออักษรโรมันอย่างเดียว (JavLibrary ภาษาอังกฤษ) เติมชื่อญี่ปุ่นจากรายชื่อตั้งต้น · ไม่มีรูปนักแสดง เติมรูปจากรายชื่อตั้งต้น (BUGS ข้อ 469.2)
+    for a in &mut m.actresses {
+        let sd = if a.kanji.trim().is_empty() { super::names_seed::by_romaji(&a.romaji).or_else(|| super::names_seed::by_romaji(&a.name)) } else { super::names_seed::by_kanji(&a.kanji) };
+        if let Some(sd) = sd {
+            if a.kanji.trim().is_empty() && !sd.kanji.is_empty() { a.kanji = sd.kanji.clone(); }
+            if a.thumb.trim().is_empty() && sd.thumb.starts_with("http") { a.thumb = sd.thumb; }
         }
     }
     // บันทึกแบบปลอดภัย · อ่านของเดิมไม่ได้ทั้งไฟล์หลักและสำรอง ไม่บันทึกทับ
@@ -66,21 +79,5 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn studio_first_name_only() {
-        assert_eq!(clean_studio("PRESTIGE,プレステージ"), "PRESTIGE");
-        assert_eq!(clean_studio("S1 NO.1 STYLE"), "S1 NO.1 STYLE");
-        assert_eq!(clean_studio(" ,kawaii"), "kawaii");
-        assert_eq!(clean_studio(""), "");
-    }
-
-    #[test]
-    fn latin_check() {
-        assert!(is_latin("Umi Yatsugake"));
-        assert!(!is_latin("八掛うみ"));
-        assert!(!is_latin(""));
-    }
-}
+#[path = "names_tests.rs"]
+mod tests;

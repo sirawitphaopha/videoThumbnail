@@ -92,6 +92,9 @@ export const IcSideHide = ({ size = 16, stroke = "currentColor" }: P) =>
   svg(size, 2.2, stroke, <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /><path d="M8.5 9.5L11 12l-2.5 2.5" /></>);
 export const IcSideShow = ({ size = 16, stroke = "currentColor" }: P) =>
   svg(size, 2.2, stroke, <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /><path d="M11 9.5L8.5 12l2.5 2.5" /></>);
+/** เปิดในเบราว์เซอร์จริงของเครื่อง กรอบกับลูกศรชี้ออกนอกกรอบ (หน้าต่างเว็บ AUDIT-2026-12-12 ข้อ 76) */
+export const IcExternal = ({ size = 16, stroke = "currentColor" }: P) =>
+  svg(size, 2.1, stroke, <><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" /></>);
 export const IcLink = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1" /><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1" /></>);
 /* ปุ่มขนาดปกกับทิศปก · กรอบปกโตตามขนาด ตั้งกับนอนตามทิศจริง */

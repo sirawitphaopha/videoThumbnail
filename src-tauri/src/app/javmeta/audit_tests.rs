@@ -42,6 +42,20 @@ fn nfo_export_keeps_foreign_tags() {
     assert_eq!(merge_nfo("<episodedetails><rating>1</rating></episodedetails>", &render_nfo(&meta)), render_nfo(&meta));
 }
 
+/// ไฟล์ใหม่ไม่มีค่าช่องไหน แท็กนั้นในไฟล์เดิมยังอยู่ · รหัสอ้างอิงคนละชนิดไม่ทับกัน (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1)
+#[test]
+fn nfo_keeps_old_value_when_new_field_empty() {
+    use super::nfo::merge_nfo;
+    let old = "<movie>\n  <rating>6.0</rating>\n  <plot>เรื่องย่อเดิม</plot>\n  <uniqueid type=\"javdb\">YwRb</uniqueid>\n  <uniqueid type=\"num\">OLD-1</uniqueid>\n  <genre>เก่า</genre>\n</movie>\n";
+    let meta = JavMeta { code: "ABC-001".into(), title_en: "T".into(), rating: "8.0".into(), tags: vec!["ใหม่".into()], ..Default::default() };
+    let out = merge_nfo(old, &render_nfo(&meta));
+    assert!(out.contains("<plot>เรื่องย่อเดิม</plot>"), "ไม่มีเรื่องย่อใหม่ เรื่องย่อเดิมอยู่\n{out}");
+    assert!(out.contains("<rating>8.0</rating>") && !out.contains("<rating>6.0</rating>"), "มีคะแนนใหม่ ใช้คะแนนใหม่\n{out}");
+    assert!(out.contains("<uniqueid type=\"javdb\">YwRb</uniqueid>"), "รหัสของ JavDB อยู่\n{out}");
+    assert!(!out.contains("OLD-1") && out.contains(">ABC-001</uniqueid>"), "รหัสชนิดเดียวกันใช้ค่าใหม่\n{out}");
+    assert!(!out.contains("<genre>เก่า</genre>"), "แนวใช้ชุดใหม่\n{out}");
+}
+
 /// หนังรหัสเดียวกันสองไฟล์ รายการปกจำทั้งสองไฟล์ ไม่ทับด้วยไฟล์ล่าสุด (AUDIT-2026-12-12 ข้อ 9 · BUGS ข้อ 444.1)
 #[test]
 fn cover_rec_keeps_every_file_of_code() {

@@ -18,7 +18,8 @@ check("ข้อ 9 เตรียมปกรวมไฟล์เดิมข�
 const link = slice(cov, "pub async fn jav_cover_link", "\n}\n");
 check("ข้อ 9 จับคู่ปกวนทุกไฟล์ของรหัสที่ยังอยู่ในคลัง", link.includes("for id in &ids") && link.includes("all_ids(&rec)"), null);
 check("ข้อ 9 รายการปกในตั้งค่าเห็นเรื่องที่มีไฟล์ใดไฟล์หนึ่งในคลัง", cov.includes("all_ids(r).iter().any(|i| ids.contains(i))"), null);
-const batch = rd("src/pages/shelf/JavBatchDialog.tsx");
+// ตัวบันทึกแยกไป javBatchSave.ts ตอนแบ่งก้อนยาว (BUGS ข้อ 454.1) อ่านสองไฟล์รวมกัน (แก้ตัวตรวจตาม BUGS ข้อ 464)
+const batch = rd("src/pages/shelf/JavBatchDialog.tsx") + rd("src/pages/shelf/javBatchSave.ts");
 check("ข้อ 9 หน้าดึงหลายเรื่องจับคู่ปกครั้งเดียวต่อรหัส และทุกไฟล์เห็นปก", batch.includes("linkedCodes.has(c.code)") && batch.includes("...(c.movieIds ?? [])"), null);
 
 const hdr = rd("src-tauri/src/grab/hdr.rs");

@@ -1,5 +1,6 @@
 //! เทสของ store.rs · แยกออกจากท้ายไฟล์ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 11) เนื้อเทสไม่เปลี่ยน
 use super::*;
+use std::fs;
 
 fn tmp_dir(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("ชั้นหนัง-ทดสอบ-{name}-{}", std::process::id()));

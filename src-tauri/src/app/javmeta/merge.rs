@@ -1,0 +1,145 @@
+//! รวมข้อมูลหนังผู้ใหญ่จากหลายเว็บ เลือกเว็บต่อช่องข้อมูล (field priority) แทนเว็บแรกที่ได้ชนะทั้งเรื่อง
+//! (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3 พี่กันตอบ "ทำ") แบบ Javinizer ที่ตั้งลำดับแหล่งแยกต่อช่อง
+//! เช่น ชื่อเรื่องจาก r18.dev นักแสดงจาก JavLibrary ปกจาก FANZA แล้วรวมเป็นเรื่องเดียว
+//! ค่าตั้ง jav_field_priority (ช่อง -> เว็บที่ใช้ก่อน) · ช่องที่ไม่ได้ตั้ง ใช้เว็บแรกที่มีค่าตามลำดับที่ดึง
+//! ค่าตั้ง jav_fill_missing เปิดอยู่ ดึงเว็บถัดไปเมื่อช่องหลักยังว่าง (นักแสดง ปก แนว วันออก ค่าย)
+//! ตัวเติมช่องว่างจากหน้าต่างเว็บ (fill_empty) ย้ายมาจาก webview.rs ให้ใช้ร่วมกัน
+//! ห้ามใช้ unsafe / unwrap / expect
+
+use std::collections::BTreeMap;
+
+use super::{Actress, JavMeta};
+
+/// ช่องที่ตั้งเว็บต่อช่องได้ (รหัสภาษาอังกฤษ เก็บลงค่าตั้ง หน้าจอแปลเป็นไทยเอง)
+pub const FIELDS: [&str; 12] = ["title", "actresses", "cover", "tags", "release", "studio", "label", "series", "director", "runtime", "rating", "plot"];
+/// เว็บที่ตัวดึงรู้จัก ชื่อตรงกับ JavMeta.source ของแต่ละตัวอ่าน
+pub const SITES: [&str; 6] = ["MGStage", "FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary"];
+/// ช่องหลัก ยังว่างอยู่ดึงเว็บถัดไปมาเติม (เมื่อเปิด jav_fill_missing)
+const CORE: [&str; 5] = ["actresses", "cover", "tags", "release", "studio"];
+
+fn empty(m: &JavMeta, field: &str) -> bool {
+    match field {
+        "title" => m.title_orig.trim().is_empty() && m.title_en.trim().is_empty(),
+        "actresses" => m.actresses.is_empty(),
+        "cover" => m.cover_url.trim().is_empty(),
+        "tags" => m.tags.is_empty(),
+        "release" => m.release_date.trim().is_empty(),
+        "studio" => m.studio.trim().is_empty(),
+        "label" => m.label.trim().is_empty(),
+        "series" => m.series.trim().is_empty(),
+        "director" => m.director.trim().is_empty(),
+        "runtime" => m.runtime.trim().is_empty(),
+        "rating" => m.rating.trim().is_empty(),
+        "plot" => m.plot.trim().is_empty(),
+        _ => true,
+    }
+}
+
+fn take(dst: &mut JavMeta, src: &JavMeta, field: &str) {
+    match field {
+        "title" => {
+            dst.title_orig = src.title_orig.clone();
+            dst.title_en = src.title_en.clone();
+        }
+        "actresses" => dst.actresses = src.actresses.clone(),
+        "cover" => dst.cover_url = src.cover_url.clone(),
+        "tags" => dst.tags = src.tags.clone(),
+        "release" => dst.release_date = src.release_date.clone(),
+        "studio" => dst.studio = src.studio.clone(),
+        "label" => dst.label = src.label.clone(),
+        "series" => dst.series = src.series.clone(),
+        "director" => dst.director = src.director.clone(),
+        "runtime" => dst.runtime = src.runtime.clone(),
+        "rating" => dst.rating = src.rating.clone(),
+        "plot" => dst.plot = src.plot.clone(),
+        _ => {}
+    }
+}
+
+/// ค่าตั้งที่ใช้ได้ · ช่องหรือเว็บที่ไม่รู้จักทิ้ง
+pub fn clean_priority(p: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    p.iter()
+        .filter(|(f, s)| FIELDS.contains(&f.as_str()) && SITES.contains(&s.as_str()))
+        .map(|(f, s)| (f.clone(), s.clone()))
+        .collect()
+}
+
+/// รวมผลจากหลายเว็บ (เรียงตามลำดับที่ดึง) เป็นเรื่องเดียว · ช่องที่ตั้งเว็บไว้ เว็บนั้นมีค่าใช้ของเว็บนั้น ไม่มีใช้เว็บแรกที่มีค่า
+/// ชื่อนักแสดงอื่นกับรูปนักแสดงจากเว็บอื่นเติมให้คนที่ชื่อตรงกัน · source บอกทุกเว็บที่ได้ข้อมูลมา
+pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<JavMeta> {
+    let first = results.first()?;
+    let mut out = first.clone();
+    for f in FIELDS {
+        let chosen = prio
+            .get(f)
+            .and_then(|site| results.iter().find(|m| &m.source == site && !empty(m, f)))
+            .or_else(|| results.iter().find(|m| !empty(m, f)));
+        if let Some(src) = chosen {
+            take(&mut out, src, f);
+        }
+    }
+    for m in results {
+        out.actresses = merge_actresses(std::mem::take(&mut out.actresses), &m.actresses);
+    }
+    let mut srcs: Vec<&str> = vec![];
+    for m in results {
+        if !m.source.is_empty() && !srcs.contains(&m.source.as_str()) {
+            srcs.push(&m.source);
+        }
+    }
+    out.source = srcs.join(" + ");
+    Some(out)
+}
+
+/// ดึงเว็บถัดไปไหม · ช่องหลักยังว่าง (เปิด fill) หรือช่องที่ตั้งเว็บไว้ยังไม่ได้จากเว็บนั้นทั้งที่เว็บนั้นยังไม่ได้ลอง
+pub fn need_more(results: &[JavMeta], prio: &BTreeMap<String, String>, fill: bool, tried: &[String]) -> bool {
+    let Some(cur) = merge(results, prio) else { return true };
+    if fill && CORE.iter().any(|f| empty(&cur, f)) {
+        return true;
+    }
+    prio.values().any(|site| !tried.iter().any(|t| t == site))
+}
+
+/// ข้อมูลเดิมเป็นหลัก ช่องไหนว่างเอาจากอีกชุด (หน้าต่างเว็บเติมเรื่องที่มีข้อมูลอยู่แล้ว BUGS ข้อ 394.1)
+pub fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
+    let mut out = old.clone();
+    for f in FIELDS {
+        if empty(&out, f) {
+            take(&mut out, &web, f);
+        }
+    }
+    out.actresses = merge_actresses(out.actresses, &web.actresses);
+    out.source = if old.source.trim().is_empty() { web.source } else { format!("{} + {}", old.source, web.source) };
+    out
+}
+
+/// นักแสดงเดิมเป็นหลัก เติมชื่ออื่นและรูปที่อีกชุดบอก ให้คนที่ชื่อตรงกัน (BUGS ข้อ 395 r18.dev ไม่บอกชื่ออื่น JavLibrary บอก)
+pub fn merge_actresses(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
+    let same = |a: &Actress, w: &Actress| {
+        let ks = [&a.name, &a.romaji, &a.kanji];
+        [&w.name, &w.romaji, &w.kanji].iter().any(|n| !n.trim().is_empty() && ks.iter().any(|k| k.trim().eq_ignore_ascii_case(n.trim())))
+    };
+    for a in &mut old {
+        if let Some(w) = web.iter().find(|w| same(a, w)) {
+            for al in &w.aliases {
+                if !a.aliases.iter().any(|x| x.eq_ignore_ascii_case(al)) {
+                    a.aliases.push(al.clone());
+                }
+            }
+            if a.thumb.trim().is_empty() {
+                a.thumb = w.thumb.clone();
+            }
+            if a.kanji.trim().is_empty() && !w.kanji.trim().is_empty() {
+                a.kanji = w.kanji.clone();
+            }
+            if a.romaji.trim().is_empty() && !w.romaji.trim().is_empty() {
+                a.romaji = w.romaji.clone();
+            }
+        }
+    }
+    old
+}
+
+#[cfg(test)]
+#[path = "merge_tests.rs"]
+mod tests;

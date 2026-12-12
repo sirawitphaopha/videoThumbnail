@@ -11,6 +11,8 @@ src-tauri/gen/schemas/
 # เดิมกันทั้งโฟลเดอร์ตามผลตรวจขั้น 0 ข้อ 1 เพราะที่เก็บบน GitHub เป็นแบบสาธารณะ
 .claude/*
 !.claude/skills/
+# settings.json ขึ้น git ได้ ในไฟล์มีแค่ hook กันแคลร์ตอบเป็นภาษาอังกฤษ (BUGS ข้อ 465) ไม่มีค่าตั้งส่วนตัว · ค่าตั้งส่วนตัวอยู่ settings.local.json ที่ยังกันไว้
+!.claude/settings.json
 .claude/settings.local.json
 
 # เครื่องมือแตกจาก vendor ด้วย scripts/fetch-tools.ps1 (ใหญ่ราว 540 MB)

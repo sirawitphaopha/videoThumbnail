@@ -3,6 +3,7 @@
 //! ตามด้วย Mochino Yogi กับ Shitara Yuuhi (BUGS ข้อ 395 พี่กันส่งภาพ) · ห้ามใช้ unsafe / unwrap / expect
 
 use super::fetch_html::{attr_value, between, extract_anchors, norm_code, push_actress, strip_tags};
+use super::fields::{minutes_of, rating10};
 use super::{Actress, JavMeta};
 
 /// ช่องนักแสดงของ JavLibrary คนละ `<span class="cast">` ข้างในมีชื่อหลัก (`class="star"`) กับชื่ออื่น (`class="alias"`)
@@ -39,6 +40,7 @@ pub(super) fn parse_cast(c: &str) -> Vec<Actress> {
                 kanji: if latin { String::new() } else { name.clone() },
                 name,
                 aliases,
+                ..Default::default()
             });
         }
         rest = &after[end..];
@@ -125,6 +127,9 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
         }
     }
     let actresses = between(html, "id=\"video_cast\"", "</tr>").map(parse_cast).unwrap_or_default();
+    // ความยาวกับคะแนนผู้ใช้ (เต็ม 10 เช่น (7.80)) สำหรับ .nfo (AUDIT-2026-12-12 ข้อ 70)
+    let runtime = between(html, "id=\"video_length\"", "</tr>").and_then(|s| between(s, "class=\"text\">", "</span>")).map(|s| minutes_of(&strip_tags(s))).unwrap_or_default();
+    let rating = between(html, "id=\"video_review\"", "</tr>").and_then(|s| between(s, "class=\"score\">", "</span>")).map(|s| rating10(&strip_tags(s), 10.0)).unwrap_or_default();
 
     if title_orig.is_empty() && studio.is_empty() && actresses.is_empty() {
         return Err("แกะข้อมูลจากหน้า JavLibrary ไม่สำเร็จ".into());
@@ -145,5 +150,8 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
         cover_url,
         source: "JavLibrary".into(),
         updated_at: String::new(),
+        runtime,
+        rating,
+        ..Default::default()
     })
 }

@@ -155,3 +155,29 @@ fn split_cid_and_same_code() {
     assert!(!same_code("snos00024", "SNOS-240"));
     assert!(!same_code("SSIS-001", "SSNI-001"));
 }
+
+/// ชื่อไฟล์แบบที่ตัวแกะของ Javinizer (Convert-JVTitle.ps1) รับได้ แต่ของเราเคยแกะไม่ออก (BUGS ข้อ 471.4)
+#[test]
+fn javinizer_style_names() {
+    for (name, code) in [
+        ("SSIS-001A.mp4", "SSIS-001"),       // อักษรแผ่นติดท้ายเลข
+        ("SSIS-001Z.mp4", "SSIS-001Z"),      // Z เป็นส่วนของรหัส
+        ("SSIS-001E.mp4", "SSIS-001E"),      // E เป็นส่วนของรหัส
+        ("t28123.mp4", "T28-123"),           // T28 ไม่มีขีด
+        ("r18456.mp4", "R18-456"),
+        ("SSIS-1.mp4", "SSIS-001"),          // เลขสั้นเติมศูนย์เป็น 3 หลัก
+        ("SSIS-0001.mp4", "SSIS-001"),       // ศูนย์นำหน้าเกินตัดออก
+        ("SSIS-001ch.mp4", "SSIS-001"),      // ซับจีนติดท้ายเลข
+        ("fhdssis001.mp4", "SSIS-001"),      // FHD ติดหน้ารหัส
+        ("FHD-SSIS001.mp4", "SSIS-001"),
+        ("DMM-070807-1.mp4", "DMM-070807"),  // เลข 6 หลักแบบวันที่คงเดิม
+        ("heyzo_hd_1234.mp4", "HEYZO-1234"),
+        ("SSIS-1234.mp4", "SSIS-1234"),      // เลข 4 หลักไม่มีศูนย์นำหน้าคงเดิม
+    ] {
+        assert_eq!(parse_code(name).code, code, "{name}");
+    }
+    assert_eq!(parse_code("SSIS-1.mp4").dmm_cid.as_deref(), Some("ssis00001"));
+    for name in ["Season-1.mkv", "EP-03.mp4", "Track-12.flac", "Scene-2.mp4"] {
+        assert_eq!(parse_code(name).confidence, Confidence::None, "{name} ไม่ใช่รหัสหนัง");
+    }
+}

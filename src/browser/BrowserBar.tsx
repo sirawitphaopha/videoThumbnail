@@ -4,7 +4,7 @@
    คีย์ลัดแบบเบราว์เซอร์ใช้ได้ตอนแถบนี้ได้โฟกัส Ctrl+T แท็บใหม่ Ctrl+W ปิดแท็บ Ctrl+L ช่องลิงก์ F5 โหลดใหม่ Alt+ลูกศร ย้อนกลับหรือไปข้างหน้า */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { IbBack, IbNext, IcClose, IcPlus, IcRefresh } from "../components/icons";
+import { IbBack, IbNext, IcClose, IcExternal, IcPlus, IcRefresh } from "../components/icons";
 import { browserApi, type BrowserState, type BrowserTab } from "../lib/api";
 
 export const BAR_H = 78;
@@ -77,6 +77,7 @@ export default function BrowserBar() {
         <button type="button" className="btn btn-ghost btn-sm bbar-ib" aria-label="ย้อนกลับ" title="ย้อนกลับ (Alt+ลูกศรซ้าย)" data-browser-back onClick={() => void run(() => browserApi.back())}><IbBack size={16} /></button>
         <button type="button" className="btn btn-ghost btn-sm bbar-ib" aria-label="ไปข้างหน้า" title="ไปข้างหน้า (Alt+ลูกศรขวา)" data-browser-forward onClick={() => void run(() => browserApi.forward())}><IbNext size={16} /></button>
         <button type="button" className="btn btn-ghost btn-sm bbar-ib" aria-label="โหลดหน้านี้ใหม่" title="โหลดหน้านี้ใหม่ (F5)" data-browser-reload onClick={() => void run(() => browserApi.reload())}><IcRefresh size={15} /></button>
+        <button type="button" className="btn btn-ghost btn-sm bbar-ib" aria-label="เปิดหน้านี้ในเบราว์เซอร์จริง" title="เปิดหน้านี้ในเบราว์เซอร์จริงของเครื่อง" data-browser-external onClick={() => void run(() => browserApi.openExternal(active?.url))}><IcExternal size={15} /></button>
         <input
           ref={input}
           className="inp bbar-url"
@@ -95,7 +96,15 @@ export default function BrowserBar() {
         />
         <button type="button" className={"btn btn-sm " + (url.trim() ? "btn-main" : "btn-wait")} aria-disabled={!url.trim() || undefined} title={url.trim() ? "เปิดลิงก์นี้ในแท็บที่เลือก" : "พิมพ์ลิงก์ก่อน"} data-browser-go onClick={() => { if (url.trim()) go(); }}>ไป</button>
       </div>
-      {err && <div className="bbar-err" role="alert" title={err} data-browser-err>{err}</div>}
+      {/* ลิงก์ที่ล็อกโดเมนกัน บอกว่าเว็บไหน ให้อนุญาตหรือเปิดในเบราว์เซอร์จริง ไม่กันเงียบ (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7) */}
+      {st.blocked ? (
+        <div className="bbar-block" role="status" data-browser-blocked title={st.blocked.url}>
+          <span className="bbar-block-t">{st.blocked.popup ? "กันหน้าต่างใหม่ไป" : "กันลิงก์ไป"} {st.blocked.host}</span>
+          <button type="button" className="bbar-block-b" data-browser-allow title={`อนุญาต ${st.blocked.host} แล้วเปิดลิงก์นี้ในหน้าต่างเว็บ`} onClick={() => void run(() => browserApi.allowBlocked())}>อนุญาตเว็บนี้</button>
+          <button type="button" className="bbar-block-b" data-browser-blocked-ext title="เปิดลิงก์นี้ในเบราว์เซอร์จริงของเครื่อง" onClick={() => void run(() => browserApi.openExternal())}>เปิดในเบราว์เซอร์</button>
+          <button type="button" className="bbar-tx" aria-label="ปิดป้าย" title="ปิดป้าย" data-browser-blocked-x onClick={() => void run(() => browserApi.dismissBlocked())}><IcClose size={11} /></button>
+        </div>
+      ) : err && <div className="bbar-err" role="alert" title={err} data-browser-err>{err}</div>}
     </div>
   );
 }

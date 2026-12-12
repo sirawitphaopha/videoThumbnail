@@ -84,6 +84,10 @@ export type Settings = {
   javScopeOverride?: Record<string, string>;
   /** โฟลเดอร์รูปปกที่โหลดไว้เอง (BUGS ข้อ 411) */
   javCoverFolders?: string[];
+  /** เว็บที่ใช้ก่อนของแต่ละช่องข้อมูล (ช่อง -> เว็บ) ช่องที่ไม่ได้ตั้งใช้เว็บแรกที่มีค่า (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3) */
+  javFieldPriority?: Record<string, string>;
+  /** ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง (ตั้งต้นเปิด) */
+  javFillMissing?: boolean;
 };
 
 export type LoadedFrom = "file" | "backup" | "defaults" | "new" | "partial";

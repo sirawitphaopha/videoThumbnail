@@ -10,6 +10,7 @@ import { isNetOffline, toggleFavActress, withActressPhoto } from "../../lib/javM
 import { scopeOf, scopeRules } from "../../lib/adultScope";
 import type { SetOpen } from "./setCtx";
 import { FolderIcon } from "./data";
+import SetJavFields from "./SetJavFields";
 
 /** ช่องข้อความของหน้าตั้งค่านี้ ใช้ช่องกรอกมาตรฐาน ThaiInput (BUGS ข้อ 369.6 เดิม Gemini ใช้ input คลาส input ที่ไม่มีสไตล์ ขอบดำเหลี่ยม)
     บันทึกตอนออกจากช่องหรือกด Enter เฉพาะค่าที่เปลี่ยน · keepNonEmpty ลบจนว่างแล้วไม่บันทึก กลับเป็นค่าเดิม */
@@ -36,6 +37,9 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
   // ปุ่มล้างแคชบอกจำนวนไฟล์กับขนาด (BUGS ข้อ 370.12 พี่กันสั่ง "เติมเลย")
   const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
   useEffect(() => { if (sec === "adult") void javApi.cacheInfo().then(setCache, () => setCache(null)); }, [sec]);
+  // เว็บที่ผ่านด่าน Cloudflare ในหน้าต่างเว็บแล้ว ตัวดึงใช้คุกกี้นั้นต่อ (AUDIT-2026-12-12 ข้อ 71 · BUGS ข้อ 464.2)
+  const [cfSites, setCfSites] = useState<[string, string][]>([]);
+  useEffect(() => { if (sec === "adult") void javApi.webCookieSites().then(setCfSites, () => setCfSites([])); }, [sec, clearing]);
   if (sec !== "adult") return null;
 
   const folders = s.adultFolders ?? [];
@@ -166,6 +170,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
           <div className="lbl">
             <span>เซสชันหน้าต่างเว็บ (WebView2)</span>
             <span className="small">ล้างคุกกี้ยืนยันอายุ / Cloudflare ของ JavBus, JavLibrary, JavDB</span>
+            <span className="small" data-jav-cf-sites>{cfSites.length ? `ตัวดึงอัตโนมัติใช้คุกกี้ที่ผ่านด่าน Cloudflare แล้วของ ${cfSites.map(([h]) => h).join(", ")}` : "ยังไม่มีเว็บที่ผ่านด่าน Cloudflare ในหน้าต่างเว็บ เปิดเว็บที่ติดด่านแล้วผ่านครั้งหนึ่ง ตัวดึงอัตโนมัติจะใช้คุกกี้นั้นต่อ"}</span>
           </div>
           <button type="button" className={"btn btn-sm " + (clearing ? "btn-wait" : "btn-ghost")} aria-disabled={clearing || undefined} title={clearing ? "กำลังรอหน้าต่างเว็บปิดแล้วลบคุกกี้" : undefined}
             onClick={() => { if (clearing) return; setClearing(true); void javApi.webClearProfile().then(() => toast({ kind: "ok", title: "ล้างเซสชันหน้าต่างเว็บแล้ว" }), (e) => toast({ kind: "bad", title: "ล้างเซสชันไม่สำเร็จ", detail: String(e) })).finally(() => setClearing(false)); }} data-jav-clearweb>
@@ -173,6 +178,8 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
           </button>
         </div>
       </div>
+
+      <SetJavFields s={s} set={set} />
 
       <div className="setcard">
         <h3>นักแสดงที่ชอบ ({(s.javFavActresses ?? []).length})</h3>

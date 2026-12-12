@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use crate::app::actlog;
 use crate::app::javmeta::{JavMeta, JavMetaStore};
@@ -273,43 +273,17 @@ pub fn jav_rename_preview(
     out
 }
 
-fn undo_file(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_local_data_dir().ok().map(|d| d.join("jav_rename_undo.json"))
-}
-
-/// บันทึกย้อนเปลี่ยนชื่อแบบปลอดภัย (ไฟล์ชั่วคราวแล้วเปลี่ยนชื่อ) · ว่างแล้วลบไฟล์ (AUDIT-2026-12-12 ข้อ 35 · BUGS ข้อ 450.8)
-fn save_undo(f: &Path, log: &[(String, String)]) {
-    if log.is_empty() { let _ = fs::remove_file(f); return; }
-    if let Ok(b) = serde_json::to_vec_pretty(log) { let _ = crate::app::store::write_atomic(f, &b, false); }
-}
-
-/// เปลี่ยนชื่อชุดล่าสุดย้อนกลับได้ ชื่อเดิมกับชื่อใหม่ทุกไฟล์รวมไฟล์ข้างเคียงจดไว้ (BUGS ข้อ 374.1)
-/// จดหลังเปลี่ยนชื่อสำเร็จทุกไฟล์ ไฟดับกลางชุดยังย้อนไฟล์ที่เปลี่ยนไปแล้วได้ (AUDIT-2026-12-12 ข้อ 35)
+/// เปลี่ยนชื่อเป็นชุด จดลงประวัติหลายชุดทันทีหลังเปลี่ยนแต่ละไฟล์สำเร็จ ไฟดับกลางชุดยังย้อนไฟล์ที่เปลี่ยนไปแล้วได้
+/// (BUGS ข้อ 374.1 · AUDIT-2026-12-12 ข้อ 35 · ประวัติหลายชุดย้อนชุดไหนก็ได้ ข้อ 73 BUGS ข้อ 464.4 อยู่ rename_history.rs)
 #[tauri::command]
 pub fn jav_rename_apply(app: AppHandle, items: Vec<RenameApplyItem>) -> Result<usize, String> {
-    let f = undo_file(&app);
+    let id = super::rename_history::begin(&app)?;
     let mut log: Vec<(String, String)> = vec![];
-    apply_all(items, &mut log, &mut |l| { if let Some(f) = &f { save_undo(f, l); } })
-}
-
-/// มีชุดที่ย้อนกลับได้กี่ไฟล์
-#[tauri::command]
-pub fn jav_rename_undo_count(app: AppHandle) -> usize {
-    undo_file(&app).map(|f| super::jsonfile::read_or_default::<Vec<(String, String)>>(&f).len()).unwrap_or(0)
-}
-
-/// ย้อนการเปลี่ยนชื่อชุดล่าสุด ไล่จากท้ายมาหน้า · ไฟล์ที่มีชื่อเดิมอยู่แล้วไม่เขียนทับ ข้ามและบอก
-/// ไฟล์ที่ข้ามยังจดไว้ กดย้อนซ้ำได้หลังปิดโปรแกรมเล่น (AUDIT-2026-12-12 ข้อ 29 · BUGS ข้อ 450.2 · เดิมลบบันทึกทั้งไฟล์)
-#[tauri::command]
-pub fn jav_rename_undo(app: AppHandle) -> Result<usize, String> {
-    let f = undo_file(&app).ok_or("หาไฟล์บันทึกการเปลี่ยนชื่อไม่เจอ")?;
-    let log: Vec<(String, String)> = super::jsonfile::read_or_default(&f);
-    if log.is_empty() { return Err("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้".into()); }
-    let (done, left) = undo_all(&log, &|a, b| move_safe(a, b));
-    save_undo(&f, &left);
-    let skipped: Vec<String> = left.iter().map(|(_, to)| to.clone()).collect();
-    actlog::note("ย้อนการตั้งชื่อไฟล์ตามรหัส", &format!("คืนชื่อ {done} ไฟล์ ข้าม {}", skipped.len()));
-    if skipped.is_empty() { Ok(done) } else { Err(format!("คืนชื่อได้ {done} ไฟล์ ข้าม {} ไฟล์ (มีชื่อเดิมอยู่แล้ว ไฟล์ถูกเปิดอยู่ หรือไฟล์หายไป) ปิดโปรแกรมที่เปิดไฟล์แล้วกดย้อนอีกครั้งได้ {}", skipped.len(), skipped.join(" · "))) }
+    let mut saved = 0usize;
+    apply_all(items, &mut log, &mut |l| {
+        super::rename_history::record(&app, &id, l.get(saved..).unwrap_or_default());
+        saved = l.len();
+    })
 }
 
 /// ย้อนทุกคู่จากท้ายมาหน้า · คืน (จำนวนที่คืนได้, คู่ที่ยังค้าง ตามลำดับเดิม)
@@ -326,7 +300,7 @@ pub(crate) fn undo_all(log: &[(String, String)], mv: &dyn Fn(&Path, &Path) -> Re
 
 /// ย้ายชื่อแบบไม่เขียนทับ · บน Windows ใช้ MoveFileExW ไม่ใส่ตัวเลือกทับ ปลายทางโผล่มาหลังเช็กก็ไม่ทับ
 /// เดิมเช็กชื่อแล้วค่อย fs::rename มีจังหวะที่ Windows เขียนทับได้ (AUDIT-2026-12-12 ข้อ 36 · BUGS ข้อ 450.9)
-fn move_safe(a: &Path, b: &Path) -> Result<(), String> {
+pub(crate) fn move_safe(a: &Path, b: &Path) -> Result<(), String> {
     #[cfg(windows)]
     { crate::cover::rename::move_no_replace(a, b).map_err(|e| e.title) }
     #[cfg(not(windows))]

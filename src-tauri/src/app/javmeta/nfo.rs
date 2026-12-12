@@ -42,6 +42,8 @@ pub fn parse_nfo(xml: &str, movie_id: &str) -> Result<JavMeta, String> {
                     } else {
                         a.kanji = text.to_string();
                     }
+                } else if cur == "thumb" {
+                    a.thumb = text.to_string();
                 } else if cur == "altname" {
                     if text.is_ascii() {
                         a.romaji = text.to_string();
@@ -70,6 +72,11 @@ pub fn parse_nfo(xml: &str, movie_id: &str) -> Result<JavMeta, String> {
             "set" if meta.series.is_empty() => meta.series = text.to_string(),
             "director" if meta.director.is_empty() => meta.director = text.to_string(),
             "tag" | "genre" if !meta.tags.iter().any(|t| t == text) => meta.tags.push(text.to_string()),
+            "plot" | "outline" if meta.plot.is_empty() => meta.plot = text.to_string(),
+            "runtime" if meta.runtime.is_empty() => meta.runtime = super::fields::minutes_of(text),
+            "rating" if meta.rating.is_empty() && parent == "movie" => meta.rating = super::fields::rating10(text, 10.0),
+            // ปกจาก <thumb aspect="poster"> หรือ <fanart><thumb> (ไม่ใช่รูปนักแสดง ซึ่งอยู่ใต้ <actor> ข้างบน)
+            "thumb" if meta.cover_url.is_empty() && text.starts_with("http") => meta.cover_url = text.to_string(),
             _ => {}
         }
     }
@@ -95,19 +102,43 @@ fn elem(tag: &str, val: &str) -> String {
     format!("  <{tag}>{}</{tag}>\n", escape(val.trim()))
 }
 
-/// แปลง JavMeta เป็นข้อความ XML มาตรฐาน Kodi / Jellyfin .nfo
+/// แปลง JavMeta เป็นข้อความ XML มาตรฐาน Kodi / Jellyfin .nfo ครบช่องแบบ Javinizer
+/// (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1 · เดิมไม่มีเรื่องย่อ ความยาว คะแนน แนว รหัสอ้างอิง ปก และรูปนักแสดง Jellyfin ขึ้นไม่ครบ)
+/// ช่องที่ว่างไม่เขียน แท็กเดิมในไฟล์ชื่อเดียวกันจึงยังอยู่ (merge_nfo)
 pub fn render_nfo(m: &JavMeta) -> String {
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<movie>\n");
-    out.push_str(&elem("num", &m.code));
     out.push_str(&elem("title", if !m.title_en.is_empty() { &m.title_en } else { &m.title_orig }));
     out.push_str(&elem("originaltitle", &m.title_orig));
+    out.push_str(&elem("num", &m.code));
+    if !m.code.trim().is_empty() {
+        out.push_str(&format!("  <uniqueid type=\"num\" default=\"true\">{}</uniqueid>\n", escape(m.code.trim())));
+    }
     out.push_str(&elem("premiered", &m.release_date));
+    out.push_str(&elem("releasedate", &m.release_date));
+    out.push_str(&elem("year", &super::fields::year_of(&m.release_date)));
+    out.push_str(&elem("runtime", &m.runtime));
+    out.push_str(&elem("plot", &m.plot));
+    out.push_str(&elem("rating", &m.rating));
+    out.push_str("  <mpaa>XXX</mpaa>\n");
     out.push_str(&elem("studio", &m.studio));
     out.push_str(&elem("label", &m.label));
     if !m.series.trim().is_empty() {
         out.push_str(&format!("  <set>\n    <name>{}</name>\n  </set>\n", escape(m.series.trim())));
     }
     out.push_str(&elem("director", &m.director));
+    // Jellyfin อ่าน <genre> เป็นแนว และ <tag> เป็นแท็ก เขียนทั้งคู่แบบ Javinizer
+    for t in &m.tags {
+        out.push_str(&elem("genre", t));
+    }
+    for t in &m.tags {
+        out.push_str(&elem("tag", t));
+    }
+    // ปกเต็มกล่องเป็นภาพแนวนอน เขียนเป็น fanart อย่างเดียว ไม่เขียน <thumb aspect="poster"> ที่ชี้ภาพแนวนอน
+    // ปกตั้งให้ Jellyfin อ่านจากปกที่โปรแกรมครอปแล้วฝังใน MKV หรือไฟล์ปกข้างหนัง (BUGS ข้อ 471.7)
+    if m.cover_url.trim().starts_with("http") {
+        let u = escape(m.cover_url.trim());
+        out.push_str(&format!("  <fanart>\n    <thumb>{u}</thumb>\n  </fanart>\n"));
+    }
     for a in &m.actresses {
         let name = if !a.name.trim().is_empty() { a.name.trim() } else if !a.romaji.trim().is_empty() { a.romaji.trim() } else { a.kanji.trim() };
         if !name.is_empty() {
@@ -117,57 +148,77 @@ pub fn render_nfo(m: &JavMeta) -> String {
             if !alt.is_empty() && alt != name {
                 out.push_str(&format!("    <altname>{}</altname>\n", escape(alt)));
             }
+            out.push_str("    <role>Actress</role>\n");
+            if a.thumb.trim().starts_with("http") {
+                out.push_str(&format!("    <thumb>{}</thumb>\n", escape(a.thumb.trim())));
+            }
             out.push_str("  </actor>\n");
         }
-    }
-    for t in &m.tags {
-        out.push_str(&elem("tag", t));
     }
     out.push_str("</movie>\n");
     out
 }
 
-/// แท็กชั้นบนสุดที่โปรแกรมเขียนเอง · แท็กอื่นในไฟล์เดิม (rating thumb fileinfo genre uniqueid ฯลฯ) คงไว้ตามเดิม
-const OWN_TAGS: [&str; 10] = ["num", "title", "originaltitle", "premiered", "studio", "label", "set", "director", "actor", "tag"];
+/// ชื่อที่ใช้เทียบแท็กชั้นบนสุด · uniqueid กับ thumb แยกตามชนิด (type aspect) รหัสอ้างอิงของ JavDB กับปกแนวนอนเดิมจึงไม่หาย
+fn key_of(e: &quick_xml::events::BytesStart) -> String {
+    let name = e.name().as_ref().to_string();
+    let attr = match name.as_str() {
+        "uniqueid" => "type",
+        "thumb" => "aspect",
+        _ => return name,
+    };
+    let v = e
+        .attributes()
+        .flatten()
+        .find(|a| a.key.as_ref() == attr)
+        .map(|a| a.value.to_string())
+        .unwrap_or_default();
+    format!("{name}:{v}")
+}
 
-/// แท็กชั้นบนสุดใน <movie> ของไฟล์เดิมที่โปรแกรมไม่ได้ดูแล เป็นข้อความดิบตามไฟล์ · ไฟล์ไม่ใช่ <movie> หรืออ่านพังคืนว่าง
-pub fn foreign_parts(old: &str) -> Vec<String> {
+/// ชื่อแท็กชั้นบนสุดใน <movie> ของไฟล์ (ใช้ทั้งไฟล์ใหม่ที่โปรแกรมเขียน และไฟล์เดิม)
+fn top_parts(xml: &str) -> Option<Vec<(String, String)>> {
     use quick_xml::events::Event;
-    let mut r = quick_xml::Reader::from_str(old);
+    let mut r = quick_xml::Reader::from_str(xml);
     r.config_mut().check_end_names = false;
-    let (mut depth, mut in_movie, mut start, mut keep) = (0usize, false, 0usize, false);
+    let (mut depth, mut in_movie, mut start, mut key) = (0usize, false, 0usize, String::new());
     let mut out = vec![];
     loop {
         let before = r.buffer_position() as usize;
         match r.read_event() {
             Ok(Event::Start(e)) => {
-                let name = e.name().as_ref().to_string();
                 depth += 1;
-                if depth == 1 { in_movie = name == "movie"; }
-                if depth == 2 && in_movie { start = before; keep = !OWN_TAGS.contains(&name.as_str()); }
+                if depth == 1 { in_movie = e.name().as_ref() == "movie"; }
+                if depth == 2 && in_movie { start = before; key = key_of(&e); }
             }
             Ok(Event::Empty(e)) => {
-                let name = e.name().as_ref().to_string();
-                if depth == 1 && in_movie && !OWN_TAGS.contains(&name.as_str()) {
-                    out.push(old[before..r.buffer_position() as usize].to_string());
+                if depth == 1 && in_movie {
+                    out.push((key_of(&e), xml.get(before..r.buffer_position() as usize).unwrap_or_default().to_string()));
                 }
             }
             Ok(Event::End(_)) => {
-                if depth == 2 && in_movie && keep { out.push(old[start..r.buffer_position() as usize].to_string()); }
+                if depth == 2 && in_movie { out.push((key.clone(), xml.get(start..r.buffer_position() as usize).unwrap_or_default().to_string())); }
                 depth = depth.saturating_sub(1);
             }
             Ok(Event::Eof) => break,
-            Err(_) => return vec![],
+            Err(_) => return None,
             _ => {}
         }
     }
-    out
+    if out.is_empty() && !in_movie { None } else { Some(out) }
+}
+
+/// แท็กชั้นบนสุดในไฟล์เดิมที่ไฟล์ใหม่ไม่ได้เขียน เป็นข้อความดิบตามไฟล์ · ไฟล์ไม่ใช่ <movie> หรืออ่านพังคืนว่าง
+/// เดิมเทียบกับรายชื่อแท็กตายตัว ช่องที่โปรแกรมไม่มีค่า (เช่น คะแนนที่ Jellyfin เขียนไว้) ถูกลบทั้งที่ไม่ได้เขียนแทน (AUDIT-2026-12-12 ข้อ 70)
+pub fn foreign_parts(old: &str, fresh: &str) -> Vec<String> {
+    let mine: Vec<String> = top_parts(fresh).unwrap_or_default().into_iter().map(|(k, _)| k).collect();
+    top_parts(old).unwrap_or_default().into_iter().filter(|(k, _)| !mine.contains(k)).map(|(_, raw)| raw).collect()
 }
 
 /// ไฟล์ใหม่ที่คงแท็กที่โปรแกรมไม่ได้ดูแลจากไฟล์เดิม ต่อท้ายก่อน </movie>
 /// เดิมส่งออกทับทั้งไฟล์ แท็กที่ Jellyfin หรือ Javinizer เขียนไว้หายหมด (AUDIT-2026-12-12 ข้อ 12 · BUGS ข้อ 441.3)
 pub fn merge_nfo(old: &str, fresh: &str) -> String {
-    let parts = foreign_parts(old);
+    let parts = foreign_parts(old, fresh);
     if parts.is_empty() { return fresh.to_string(); }
     let Some(at) = fresh.rfind("</movie>") else { return fresh.to_string() };
     let mut s = fresh[..at].to_string();

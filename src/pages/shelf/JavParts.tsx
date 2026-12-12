@@ -243,6 +243,9 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
   const [director, setDirector] = useState("");
   const [acts, setActs] = useState("");
   const [tags, setTags] = useState("");
+  const [runtime, setRuntime] = useState("");
+  const [rating, setRating] = useState("");
+  const [plot, setPlot] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -257,6 +260,9 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
     setDirector(x?.director ?? "");
     setActs((x?.actresses ?? []).map((a) => a.romaji || a.name || a.kanji).join(", "));
     setTags((x?.tags ?? []).join(", "));
+    setRuntime(x?.runtime ?? "");
+    setRating(x?.rating ?? "");
+    setPlot(x?.plot ?? "");
   }, [p.open, p.meta]);
 
   const parseFromName = async () => {
@@ -291,14 +297,17 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
   const submit = async () => {
     setBusy(true);
     try {
-      const actresses = acts.split(",").map((s) => s.trim()).filter(Boolean).map((name) => ({
+      // คนที่มีอยู่แล้วเก็บข้อมูลเดิมไว้ (ชื่อสองภาษา ชื่ออื่น รูปนักแสดง) ไม่ล้างทิ้งตอนบันทึก (AUDIT-2026-12-12 ข้อ 70)
+      const old = p.meta?.actresses ?? [];
+      const actresses = acts.split(",").map((s) => s.trim()).filter(Boolean).map((name) => old.find((a) => [a.romaji, a.name, a.kanji].includes(name)) ?? {
         name,
         romaji: /^[\x00-\x7F]+$/.test(name) ? name : "",
         kanji: /^[\x00-\x7F]+$/.test(name) ? "" : name,
         aliases: [],
-      }));
+      });
       const tagList = tags.split(",").map((s) => s.trim().replace(/^#/, "")).filter(Boolean);
       await save({
+        ...p.meta,
         movieId: p.m.id,
         code: code.trim().toUpperCase(),
         titleOrig: titleOrig.trim(),
@@ -313,6 +322,9 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
         coverUrl: p.meta?.coverUrl ?? "",
         source: "manual",
         updatedAt: new Date().toISOString(),
+        runtime: runtime.replace(/\D/g, ""),
+        rating: rating.trim(),
+        plot: plot.trim(),
       });
       toast({ kind: "ok", title: "บันทึกข้อมูลแล้ว", detail: code.trim().toUpperCase() || p.m.name });
       p.onClose();
@@ -351,6 +363,12 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
           <label className="javfld"><span>ผู้กำกับ</span><ThaiInput label="ผู้กำกับ" value={director} onChange={setDirector} /></label>
         </div>
         <label className="javfld"><span>แท็ก (คั่นด้วยจุลภาค)</span><ThaiInput label="แท็ก (คั่นด้วยจุลภาค)" value={tags} onChange={setTags} placeholder="เช่น เดี่ยว, ดราม่า, ซับไทย" /></label>
+        {/* ช่องที่ .nfo แบบ Javinizer ใช้ Jellyfin ขึ้นเรื่องย่อ ความยาว คะแนน (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1) */}
+        <div className="javgrid2" data-jav-nfo-fields>
+          <label className="javfld"><span>ความยาว (นาที)</span><ThaiInput label="ความยาว (นาที)" value={runtime} onChange={setRuntime} placeholder="เช่น 120" /></label>
+          <label className="javfld"><span>คะแนนเต็ม 10</span><ThaiInput label="คะแนนเต็ม 10" value={rating} onChange={setRating} placeholder="เช่น 8.5" /></label>
+        </div>
+        <label className="javfld"><span>เรื่องย่อ</span><ThaiInput label="เรื่องย่อ" value={plot} onChange={setPlot} /></label>
         {acts.trim() && (
           <div className="javchips" style={{ alignItems: "center" }}>
             <span className="small" style={{ color: "var(--txt2)" }}>กดหัวใจนักแสดงที่ชอบ:</span>

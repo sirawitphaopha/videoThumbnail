@@ -89,7 +89,7 @@ pub(crate) fn clean_name(raw: &str) -> String {
         }
     }
     // แปลงตัวอักษร ASCII เป็นตัวพิมพ์ใหญ่เพื่อให้จับรูปแบบง่าย
-    out.to_ascii_uppercase()
+    strip_fhd(&out.to_ascii_uppercase())
 }
 
 /// สร้าง DMM content_id เช่น ("SSIS", "001") -> Some("ssis00001")
@@ -119,6 +119,8 @@ fn is_noise_prefix(p: &str) -> bool {
         "HD" | "FHD" | "UHD" | "SD" | "MP" | "MKV" | "AVI" | "WMV" | "AVC" | "HEVC"
             | "H264" | "H265" | "X264" | "X265" | "AAC" | "AC3" | "FLAC" | "DTS"
             | "FPS" | "BIT" | "CH" | "CD" | "PART" | "DISC" | "VOL"
+            // รหัสมีขีดรับเลขหลักเดียวแล้ว (BUGS ข้อ 471.4) คำที่มักมีเลขตามในชื่อไฟล์ทั่วไปไม่นับเป็นรหัส
+            | "EP" | "SEASON" | "TRACK" | "DISK" | "SCENE" | "CLIP" | "SAMPLE"
     )
 }
 
@@ -166,6 +168,10 @@ fn match_heyzo(s: &str) -> Option<ParsedCode> {
             let mut j = i + 5;
             while j < b.len() && matches!(b[j], b'-' | b'_' | b' ') {
                 j += 1;
+            }
+            // heyzo_hd_1234 คำว่า HD คั่นกลาง (BUGS ข้อ 471.4)
+            if b[j..].starts_with(b"HD") && matches!(b.get(j + 2), Some(b'-' | b'_' | b' ')) {
+                j += 3;
             }
             let d0 = j;
             while j < b.len() && b[j].is_ascii_digit() {
@@ -313,24 +319,25 @@ fn match_standard(s: &str, require_sep: bool) -> Option<ParsedCode> {
                     k += 1;
                 }
                 let dlen = k - d0;
-                let min_d = if require_sep { 2 } else { 3 };
-                if (min_d..=5).contains(&dlen) {
-                    let trailing_ok = is_boundary_after(b, k)
-                        || (k + 1 == b.len() && matches!(b[k], b'C' | b'R'))
-                        || (k + 1 < b.len() && matches!(b[k], b'C' | b'R') && !b[k + 1].is_ascii_alphanumeric());
-                    if trailing_ok {
+                // มีขีดรับเลข 1 ถึง 6 หลักแบบ Javinizer (SSIS-1 DMM-070807) ไม่มีขีดรับ 3 ถึง 5 หลัก (BUGS ข้อ 471.4)
+                let (min_d, max_d) = if require_sep { (1, 6) } else { (3, 5) };
+                if (min_d..=max_d).contains(&dlen) {
+                    // ตัวท้าย Z E เป็นส่วนของรหัส อักษรแผ่น A ถึง Y กับ CH ซับจีน ไม่ใช่ส่วนของรหัส
+                    if let Some((suf, _)) = id_tail(b, k) {
                         // DMM content_id ดิบ 5 หลักที่มี 00 นำหน้า เช่น ssis00001 -> SSIS-001
                         let raw_num = &s[d0..k];
-                        let num = if !require_sep && raw_num.len() == 5 && raw_num.starts_with("00") {
+                        let num_raw = if !require_sep && raw_num.len() == 5 && raw_num.starts_with("00") {
                             &raw_num[2..]
                         } else {
                             raw_num
                         };
+                        let num_s = norm_num(num_raw);
+                        let num = num_s.as_str();
                         let is_mgs = MGS_PREFIXES.contains(&prefix);
                         let kind = if is_mgs { "mgs" } else { "standard" };
                         let dmm_cid = if is_mgs { None } else { make_dmm_cid(prefix, num) };
                         return Some(ParsedCode {
-                            code: format!("{prefix}-{num}"),
+                            code: format!("{prefix}-{num}{suf}"),
                             kind: kind.into(),
                             confidence: if require_sep { Confidence::Exact } else { Confidence::Guess },
                             dmm_cid,
@@ -376,6 +383,9 @@ pub fn parse_code(filename: &str) -> ParsedCode {
     if let Some(r) = match_standard(&cleaned, true) {
         return r;
     }
+    if let Some(r) = match_t28_r18(&cleaned) {
+        return r;
+    }
     if let Some(r) = match_standard(&cleaned, false) {
         return r;
     }
@@ -387,6 +397,10 @@ pub fn parse_code(filename: &str) -> ParsedCode {
 mod matchers;
 pub use matchers::{same_code, split_cid};
 use matchers::{match_fanza_cover, match_prefixed_cid};
+// ตัวท้ายรหัส เลขแบบ Javinizer FHD ติดหน้า T28 R18 ไม่มีขีด แยกไป javcode_tail.rs ตอนแก้ตามตัวแกะของ Javinizer ไฟล์นี้เกิน 450 บรรทัด (BUGS ข้อ 471.4)
+#[path = "javcode_tail.rs"]
+mod tail;
+use tail::{id_tail, match_t28_r18, norm_num, strip_fhd};
 
 #[cfg(test)]
 #[path = "javcode_tests.rs"]

@@ -1,0 +1,54 @@
+//! ช่องข้อมูลที่ .nfo แบบ Javinizer ต้องใช้ (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1 พี่กันตอบ "ทำ")
+//! แต่ละเว็บเขียนความยาวกับคะแนนคนละแบบ ตัวนี้แปลงเป็นแบบเดียว ความยาวเป็นนาทีล้วน คะแนนเต็ม 10 ทศนิยมหนึ่งตำแหน่ง
+//! ห้ามใช้ unsafe / unwrap / expect
+
+/// ความยาวเป็นนาที · "120分鐘" "120 minute(s)" "120min" "02:00:00" "1:58" (ชั่วโมง:นาที) · อ่านไม่ได้คืนว่าง
+pub fn minutes_of(text: &str) -> String {
+    let t = text.trim();
+    let nums: Vec<u32> = t
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    let colon = t.contains(':');
+    let mins = match (colon, nums.as_slice()) {
+        (true, [h, m, _s, ..]) => h * 60 + m,
+        (true, [h, m]) => h * 60 + m,
+        (_, [m, ..]) => *m,
+        _ => 0,
+    };
+    // หนังยาวเกิน 24 ชั่วโมงถือว่าอ่านผิด (เลขปี เลขรหัส)
+    if mins == 0 || mins > 1440 { String::new() } else { mins.to_string() }
+}
+
+/// คะแนนเต็ม 10 จากเลขแรกในข้อความ เทียบกับคะแนนเต็มของเว็บ (JavDB กับ FANZA เต็ม 5 · JavLibrary เต็ม 10)
+/// "4.37, by 120 users" กับเต็ม 5 ได้ 8.7 · "(7.80)" กับเต็ม 10 ได้ 7.8 · ไม่มีเลข เลขศูนย์ หรือเกินคะแนนเต็ม คืนว่าง
+pub fn rating10(text: &str, full: f32) -> String {
+    let mut num = String::new();
+    let mut seen_dot = false;
+    for c in text.chars() {
+        if c.is_ascii_digit() {
+            num.push(c);
+        } else if c == '.' && !num.is_empty() && !seen_dot {
+            seen_dot = true;
+            num.push(c);
+        } else if !num.is_empty() {
+            break;
+        }
+    }
+    let Ok(v) = num.trim_end_matches('.').parse::<f32>() else { return String::new() };
+    if v <= 0.0 || full <= 0.0 || v > full {
+        return String::new();
+    }
+    format!("{:.1}", v / full * 10.0)
+}
+
+/// ปีจากวันออก YYYY-MM-DD
+pub fn year_of(date: &str) -> String {
+    let y: String = date.trim().chars().take(4).collect();
+    if y.len() == 4 && y.chars().all(|c| c.is_ascii_digit()) { y } else { String::new() }
+}
+
+#[cfg(test)]
+#[path = "fields_tests.rs"]
+mod tests;

@@ -38,6 +38,8 @@ pub struct TabInfo {
 pub struct BrowserState {
     pub tabs: Vec<TabInfo>,
     pub active: String,
+    /// ลิงก์ล่าสุดที่ล็อกโดเมนกัน แถบบนขึ้นป้ายให้กดอนุญาตหรือเปิดในเบราว์เซอร์จริง (AUDIT-2026-12-12 ข้อ 76)
+    pub blocked: Option<super::browser_block::Blocked>,
 }
 
 struct Tabs {
@@ -129,13 +131,14 @@ pub(super) fn close(app: &AppHandle) {
     }
 }
 
-fn notify(app: &AppHandle) {
+pub(super) fn notify(app: &AppHandle) {
     let _ = app.emit_to(BAR_LABEL, EVENT, state());
 }
 
 fn state() -> BrowserState {
+    let blocked = super::browser_block::current();
     let t = TABS.lock_or_recover();
-    BrowserState { tabs: t.list.clone(), active: t.active.clone() }
+    BrowserState { tabs: t.list.clone(), active: t.active.clone(), blocked }
 }
 
 fn logical_size(w: &Window) -> (f64, f64) {
@@ -206,13 +209,16 @@ fn add_tab(app: &AppHandle, win: &Window, url: Url) -> Result<String, String> {
         t.list.push(TabInfo { label: l.clone(), title: String::new(), url: url.to_string(), loading: true });
         l
     };
-    let (a_new, a_title, a_load) = (app.clone(), app.clone(), app.clone());
+    let (a_new, a_title, a_load, a_nav) = (app.clone(), app.clone(), app.clone(), app.clone());
+    let (l_new, l_nav) = (label.clone(), label.clone());
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
         .data_directory(profile_dir(app)?)
+        // User-Agent ตัวเดียวกับ curl ของตัวดึง คุกกี้ cf_clearance ที่ได้จากหน้าต่างนี้จึงใช้กับตัวดึงได้ (AUDIT-2026-12-12 ข้อ 71)
+        .user_agent(super::fetch::BROWSER_UA)
         .initialization_script(AD_BLOCK_JS)
-        // ลิงก์ที่ขอเปิดหน้าต่างใหม่ เปิดเป็นแท็บในหน้าต่างนี้ · เว็บอื่นที่ไม่ผ่านล็อกโดเมน (ป๊อปอัปโฆษณา) ไม่เปิด
+        // ลิงก์ที่ขอเปิดหน้าต่างใหม่ เปิดเป็นแท็บในหน้าต่างนี้ · เว็บอื่นที่ไม่ผ่านล็อกโดเมน (ป๊อปอัปโฆษณา) ไม่เปิด แต่ขึ้นป้ายที่แถบบน (ข้อ 76)
         .on_new_window(move |u, _| {
-            if nav_ok(&u) {
+            if super::browser_block::check(&a_new, &u, &l_new, true) {
                 let a = a_new.clone();
                 tauri::async_runtime::spawn(async move {
                     let _ = new_tab_at(&a, Some(u)).await;
@@ -235,12 +241,17 @@ fn add_tab(app: &AppHandle, win: &Window, url: Url) -> Result<String, String> {
             let label = wv.label().to_string();
             let url = p.url().to_string();
             let loading = p.event() == PageLoadEvent::Started;
+            // หน้าโหลดเสร็จ จดคุกกี้ Cloudflare ของเว็บนั้นให้ตัวดึงอัตโนมัติ (AUDIT-2026-12-12 ข้อ 71 · BUGS ข้อ 464.2)
+            if !loading {
+                super::webcookie::capture(&a_load, wv.clone(), p.url().clone());
+            }
             update_tab(&a_load, &label, |x| {
                 x.url = url;
                 x.loading = loading;
             });
         })
-        .on_navigation(nav_ok);
+        // ล็อกโดเมน ลิงก์ที่ถูกกันขึ้นป้ายที่แถบบน ไม่กันเงียบ (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7)
+        .on_navigation(move |u| super::browser_block::check(&a_nav, u, &l_nav, false));
     let (width, height) = logical_size(win);
     win.add_child(builder, LogicalPosition::new(0.0, BAR_H), LogicalSize::new(width, (height - BAR_H).max(80.0)))
         .map_err(|e| {
@@ -296,7 +307,7 @@ pub(super) async fn open(app: &AppHandle, url: Url, title: &str) -> Result<(), S
     Ok(())
 }
 
-async fn new_tab_at(app: &AppHandle, url: Option<Url>) -> Result<String, String> {
+pub(super) async fn new_tab_at(app: &AppHandle, url: Option<Url>) -> Result<String, String> {
     let w = window(app).ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ".to_string())?;
     let url = match url {
         Some(u) => u,
@@ -385,6 +396,7 @@ pub async fn jav_browser_close_tab(app: AppHandle, label: String) {
             None
         }
     };
+    super::browser_block::forget_tab(&label);
     if let Some(v) = app.get_webview(&label) {
         let _ = v.close();
     }

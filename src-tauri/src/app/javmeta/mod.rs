@@ -5,15 +5,20 @@ pub mod nfo;
 pub mod fetch;
 pub mod fetch_html;
 pub mod fetch_javlibrary;
+pub mod fetch_javbus;
 pub mod rename;
+pub mod rename_history;
 pub mod webview;
 pub mod browser;
+pub mod browser_block;
 pub mod prefix;
 pub mod covers;
 pub mod autocrop;
 pub mod pace;
 pub mod latest;
 pub mod names;
+pub mod names_seed;
+pub mod uncensor;
 pub mod localcovers;
 pub mod fetch_json;
 pub mod fetch_cache;
@@ -23,6 +28,10 @@ pub mod covers_img;
 pub mod jsonfile;
 pub mod covers_keep;
 pub mod covers_url;
+pub mod fields;
+pub mod merge;
+pub mod webcookie;
+pub mod face;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -45,6 +54,8 @@ pub struct Actress {
     pub romaji: String,
     pub kanji: String,
     pub aliases: Vec<String>,
+    /// ลิงก์รูปนักแสดงจากเว็บ เขียนลง .nfo `<actor><thumb>` ให้ Jellyfin ขึ้นรูป (AUDIT-2026-12-12 ข้อ 70)
+    pub thumb: String,
 }
 
 /// ข้อมูลหนังผู้ใหญ่ต่อเรื่อง ผูกกับ movie.id ของคลังหนัง
@@ -63,6 +74,10 @@ pub struct JavMeta {
     pub actresses: Vec<Actress>,
     pub tags: Vec<String>,
     pub cover_url: String,
+    /// เรื่องย่อ ความยาวเป็นนาที คะแนนเต็ม 10 (เขียนลง .nfo `<plot>` `<runtime>` `<rating>` แบบ Javinizer AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1)
+    pub plot: String,
+    pub runtime: String,
+    pub rating: String,
     /// "manual" | "nfo" | "r18dev" | "fanza" | "mgs" | "other"
     pub source: String,
     pub updated_at: String,
@@ -234,3 +249,7 @@ mod tests;
 #[cfg(test)]
 #[path = "audit_tests.rs"]
 mod audit_tests;
+
+#[cfg(test)]
+#[path = "fields_sites_tests.rs"]
+mod fields_sites_tests;

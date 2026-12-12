@@ -31,7 +31,7 @@ pub struct CropGuess {
     /// ขอบซ้ายกับความกว้างของกรอบปกตั้ง เป็นสัดส่วนของความกว้างรูป
     pub x: f32,
     pub w: f32,
-    /// ps · memory · spine · aspect · portrait
+    /// ps · memory · spine · face · aspect · portrait
     pub method: String,
     pub confident: bool,
     /// ต่างเฉลี่ยตอนเทียบกับปกเล็ก (วิธีที่ 1) · ความแรงของขอบ (วิธีที่ 3)
@@ -138,7 +138,8 @@ fn peak(prof: &[f32], lo: usize, hi: usize, expect: f32, scale: f32) -> (usize, 
 }
 
 /// เดาจุดครอป · ps คือปกเล็กของเว็บถ้ามี · mem คือที่จำของค่ายนี้ถ้ามี
-pub fn guess(full: &DynamicImage, ps: Option<&DynamicImage>, mem: Option<&LabelMemory>) -> CropGuess {
+/// face ให้กึ่งกลางแนวนอนของหน้านักแสดง (สัดส่วนความกว้าง) เรียกเฉพาะตอนสันกล่องไม่มั่นใจหรือไม่เจอ ตัวหาใบหน้าช้ากว่าวิธีอื่น (AUDIT-2026-12-12 ข้อ 74)
+pub fn guess(full: &DynamicImage, ps: Option<&DynamicImage>, mem: Option<&LabelMemory>, face: &dyn Fn() -> Option<f32>) -> CropGuess {
     let (fw, fh) = (full.width() as f32, full.height() as f32);
     if fw <= fh {
         return CropGuess { x: 0.0, w: 1.0, method: "portrait".into(), confident: true, score: 0.0 };
@@ -178,17 +179,36 @@ pub fn guess(full: &DynamicImage, ps: Option<&DynamicImage>, mem: Option<&LabelM
         }
         return CropGuess { x, w: w.min(1.0 - x), method: "ps".into(), confident: false, score: err };
     }
-    // 4 สันกล่องที่ไม่มั่นใจ
+    // 4 สันกล่องที่ไม่มั่นใจ · หน้านักแสดงอยู่นอกกรอบที่สันกล่องให้ (เช่นอยู่ฝั่งปกหลัง) แปลว่าสันกล่องจับผิด ใช้กรอบที่มีหน้าอยู่กลาง
+    //   (AUDIT-2026-12-12 ข้อ 74 · BUGS ข้อ 464.5 แบบ JavSP)
     if let Some(g) = sp {
-        return g;
+        return spine_or_face(g, face(), expect_w);
     }
     // 5 ไม่เจอสันกล่อง ใช้ที่จำของค่ายนี้ ติดไม่มั่นใจ
     if let Some(m) = mem_ok {
         return CropGuess { x: m.x, w: m.w, method: "memory".into(), confident: false, score: m.hits as f32 };
     }
-    // 6 ไม่เจอสันกล่อง เช่น ปก VR ภาพเดียวทั้งแผ่น · ใช้สัดส่วนปกดีวีดีชิดขวา ติดป้ายไม่มั่นใจ ให้คนตรวจ
-    //   (Claude chat ใช้ตัวหาหน้าคนจัดกรอบให้หน้าอยู่กลาง ต้องใช้ OpenCV ยังไม่ได้ใส่)
+    // 6 ไม่เจอสันกล่อง เช่น ปก VR ภาพเดียวทั้งแผ่น · เจอหน้านักแสดง วางกรอบให้หน้าอยู่กลาง ติดไม่มั่นใจ ให้คนตรวจ
+    //   (AUDIT-2026-12-12 ข้อ 74 · BUGS ข้อ 464.5 · เดิม Claude chat ใช้ตัวหาหน้าคนของ OpenCV แต่ยังไม่ได้ใส่ ตอนนี้ใช้ YuNet ผ่าน ONNX Runtime face.rs)
+    if let Some(c) = face() {
+        return face_crop(c, expect_w);
+    }
+    // 7 ไม่เจอหน้า ใช้สัดส่วนปกดีวีดีชิดขวา ติดป้ายไม่มั่นใจ ให้คนตรวจ
     CropGuess { x: expect_x, w: expect_w, method: "aspect".into(), confident: false, score: 0.0 }
+}
+
+/// สันกล่องที่ไม่มั่นใจ เทียบกับหน้านักแสดง · หน้าอยู่ในกรอบของสันกล่อง เชื่อสันกล่อง · หน้าอยู่นอกกรอบ สันกล่องจับผิด ใช้กรอบที่มีหน้าอยู่กลาง
+/// แยกจาก guess ให้เทสได้โดยไม่พึ่งตัวหาสันกล่อง ซึ่งพี่กันกำลังทำเป็น crate อีกแชท (BUGS ข้อ 467.4)
+pub(crate) fn spine_or_face(g: CropGuess, face: Option<f32>, expect_w: f32) -> CropGuess {
+    match face {
+        Some(c) if c < g.x || c > g.x + g.w => face_crop(c, expect_w),
+        _ => g,
+    }
+}
+
+/// กรอบปกตั้งกว้างตามสัดส่วนปกดีวีดี มีหน้านักแสดงอยู่กลาง · ติดไม่มั่นใจเสมอ ให้คนตรวจ · score เก็บกึ่งกลางหน้าไว้ดูย้อนหลัง
+fn face_crop(center: f32, w: f32) -> CropGuess {
+    CropGuess { x: super::face::window_for(center, w), w, method: "face".into(), confident: false, score: center }
 }
 
 /// หาสันกล่อง คืน None เมื่อไม่เจอสัน
@@ -224,66 +244,5 @@ fn spine_guess(full: &DynamicImage, fw: f32, _fh: f32, _expect_x: f32) -> Option
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use image::imageops::FilterType;
-    use image::{Rgb, RgbImage};
-
-    fn jacket(spine_at: u32) -> DynamicImage {
-        // ปกหลังลายเฉียง สันกล่องสีเข้มกว้าง 30 จุด ปกหน้าไล่สี
-        DynamicImage::ImageRgb8(RgbImage::from_fn(800, 538, |x, y| {
-            if x < spine_at - 30 { Rgb([((x * 3 + y) % 200) as u8, 90, 120]) }
-            else if x < spine_at { Rgb([20, 20, 20]) }
-            else { Rgb([230, (y / 3) as u8, ((x - spine_at) / 2) as u8]) }
-        }))
-    }
-
-    #[test]
-    fn portrait_is_not_cropped() {
-        let p = DynamicImage::ImageRgb8(RgbImage::new(400, 600));
-        assert_eq!(guess(&p, None, None).method, "portrait");
-    }
-
-    #[test]
-    fn spine_at_search_edge_is_not_confident() {
-        // ขอบปกหน้าติดปลายล่างของช่วงค้นหา (408 จาก 800) ห้ามติดมั่นใจ (BUGS ข้อ 393 JUR-926)
-        let g = guess(&jacket(408), None, None);
-        assert!(!g.confident, "{g:?}");
-    }
-
-    #[test]
-    fn spine_found_near_dvd_aspect() {
-        let g = guess(&jacket(420), None, None);
-        assert_eq!(g.method, "spine");
-        assert!((g.x - 0.525).abs() < 0.01, "{g:?}");
-        assert!(g.confident);
-    }
-
-    #[test]
-    fn ps_beats_everything_and_memory_needs_two_hits() {
-        let full = jacket(440);
-        let ps = full.crop_imm(440, 0, 360, 538).resize_exact(147, 220, FilterType::Triangle);
-        // ภาพทดสอบนี้มีสันกล่องชัด ตัวหาสันกล่องที่มั่นใจมาก่อนปกเล็ก
-        let g = guess(&full, Some(&ps), None);
-        assert!(g.method == "spine" || g.method == "ps", "{g:?}");
-        assert!((g.x - 0.55).abs() < 0.01, "{g:?}");
-        let spine = guess(&full, None, None);
-        let far = LabelMemory { x: spine.x + 0.05, w: 0.4, hits: 3, misses: 0 };
-        let g2 = guess(&full, None, Some(&far));
-        assert_eq!(g2.method, "spine", "ที่จำเป็นด่านตรวจ ไม่ใช่คำตอบ");
-        assert!(!g2.confident, "สันกล่องไม่ตรงกับที่จำ ต้องให้คนตรวจ");
-        let near = LabelMemory { x: spine.x + 0.003, w: 0.4, hits: 3, misses: 0 };
-        assert!(guess(&full, None, Some(&near)).confident, "ตรงกับที่จำ มั่นใจ");
-        let flat = DynamicImage::ImageRgb8(RgbImage::from_pixel(800, 538, Rgb([120, 120, 120])));
-        let m = guess(&flat, None, Some(&near));
-        assert_eq!((m.method.as_str(), m.confident), ("memory", false), "ไม่เจอสัน ใช้ที่จำแบบไม่มั่นใจ");
-    }
-
-    #[test]
-    fn plain_wide_picture_falls_back_to_aspect_unsure() {
-        let flat = DynamicImage::ImageRgb8(RgbImage::from_pixel(800, 538, Rgb([120, 120, 120])));
-        let g = guess(&flat, None, None);
-        assert_eq!(g.method, "aspect");
-        assert!(!g.confident);
-    }
-}
+#[path = "autocrop_tests.rs"]
+mod tests;

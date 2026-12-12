@@ -8,9 +8,7 @@
 #![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use crate::app::lock::LockExt;
-use std::fs;
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -120,6 +118,11 @@ pub struct Settings {
     pub jav_scope_override: std::collections::BTreeMap<String, String>,
     /// โฟลเดอร์รูปปกที่โหลดไว้เอง เช่นโฟลเดอร์ดาวน์โหลด ระบบจับรูปตามรหัสในชื่อไฟล์มาเป็นตัวเลือกเทียบ (BUGS ข้อ 411)
     pub jav_cover_folders: Vec<String>,
+    /// เว็บที่ใช้ก่อนของแต่ละช่องข้อมูล (ช่อง -> เว็บ เช่น actresses -> JavLibrary) ช่องที่ไม่ได้ตั้งใช้เว็บแรกที่มีค่า
+    /// (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3 · app/javmeta/merge.rs)
+    pub jav_field_priority: std::collections::BTreeMap<String, String>,
+    /// ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง · ปิดคือเว็บแรกที่ได้จบเลยแบบเดิม
+    pub jav_fill_missing: bool,
 }
 
 impl Default for Settings {
@@ -177,6 +180,8 @@ impl Default for Settings {
             jav_actress_aliases: Default::default(),
             jav_scope_override: Default::default(),
             jav_cover_folders: vec![],
+            jav_field_priority: Default::default(),
+            jav_fill_missing: true,
         }
     }
 }
@@ -207,6 +212,8 @@ impl Settings {
         self.jav_name_mode = pick(&self.jav_name_mode, &["romaji", "kanji", "both"], &d.jav_name_mode);
         // ป้ายคลังรับแค่สองค่า ค่าอื่นทิ้ง (เรื่องนั้นกลับไปแยกตามโฟลเดอร์)
         self.jav_scope_override.retain(|k, v| !k.trim().is_empty() && (v == "adult" || v == "regular"));
+        // ช่องหรือเว็บที่ตัวดึงไม่รู้จักทิ้ง (AUDIT-2026-12-12 ข้อ 72)
+        self.jav_field_priority = crate::app::javmeta::merge::clean_priority(&self.jav_field_priority);
         self.cover_orient = pick(&self.cover_orient, &["tall", "wide"], &d.cover_orient);
         self.link_store = pick(&self.link_store, &["beside", "app", "link"], &d.link_store);
         self.normalize_link_stores();
@@ -285,60 +292,10 @@ pub struct SettingsStore {
     saved_once: std::sync::atomic::AtomicBool,
 }
 
-/// เขียนไฟล์แบบปลอดภัย ไฟล์ชั่วคราว → ลงดิสก์ → เก็บของเดิมเป็น .bak → เปลี่ยนชื่อ
-/// `backup_current` = ไฟล์ปัจจุบันอ่านได้ถูกต้องไหม · ไฟล์ปัจจุบันเสียอยู่ ห้ามคัดลอกไปทับ .bak ที่ดี
-/// (เดิมคัดลอกเสมอ ไฟล์เสียครึ่งไฟล์แล้วโปรแกรมใช้ .bak พอบันทึกครั้งถัดไป .bak ที่ดีโดนไฟล์เสียทับ)
-pub fn write_atomic(path: &Path, bytes: &[u8], backup_current: bool) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() { fs::create_dir_all(dir)?; }
-    let tmp = path.with_extension("json.tmp");
-    {
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-    }
-    if backup_current && path.exists() {
-        let bak = path.with_extension("json.bak");
-        // ไฟล์ของโปรแกรมเอง ทับ .bak เดิมได้ (คนละเรื่องกับไฟล์หนังของพี่กันที่ห้ามทับเด็ดขาด)
-        fs::copy(path, &bak)?;
-    }
-    fs::rename(&tmp, path)
-}
-
-fn read_settings(path: &Path) -> Option<Settings> {
-    let bytes = fs::read(path).ok()?;
-    let v: Value = serde_json::from_slice(&bytes).ok()?;
-    if !v.is_object() { return None; }
-    serde_json::from_value::<Settings>(v).ok().map(Settings::sanitize)
-}
-
-/// อ่านทีละช่อง ช่องที่ผิดชนิดใช้ค่าตั้งต้นเฉพาะช่องนั้น ช่องอื่นอยู่ครบ (AUDIT ข้อ 129)
-/// เดิมช่องเดียวผิดชนิด (เช่นเลขเกินที่ช่องรับ) ทั้งไฟล์ถูกทิ้ง ไฟล์สำรองที่เขียนจากรุ่นเดียวกันก็ผิดแบบเดียวกัน แล้วรายชื่อโฟลเดอร์หนังหายทั้งหมด
-/// ช่องที่เป็นชุดย่อย (ค่ารูปกราฟ) ลองทีละช่องย่อยด้วย · คืน None เฉพาะไฟล์ที่อ่านเป็น JSON ไม่ได้เลย
-fn read_settings_lenient(path: &Path) -> Option<(Settings, Vec<String>)> {
-    let bytes = fs::read(path).ok()?;
-    let Value::Object(file) = serde_json::from_slice::<Value>(&bytes).ok()? else { return None };
-    let mut cand = serde_json::to_value(Settings::default()).ok()?;
-    let ok = |v: &Value| serde_json::from_value::<Settings>(v.clone()).is_ok();
-    let mut bad = vec![];
-    for (k, v) in file {
-        let Some(dflt) = cand.get(&k).cloned() else { continue }; // ช่องที่รุ่นนี้ไม่รู้จัก ข้ามไป
-        cand[&k] = v.clone();
-        if ok(&cand) { continue; }
-        cand[&k] = dflt.clone();
-        match (v, dflt) {
-            (Value::Object(sub), Value::Object(_)) => {
-                for (k2, v2) in sub {
-                    let Some(d2) = cand[&k].get(&k2).cloned() else { continue };
-                    cand[&k][&k2] = v2;
-                    if !ok(&cand) { cand[&k][&k2] = d2; bad.push(format!("{k}.{k2}")); }
-                }
-            }
-            _ => bad.push(k),
-        }
-    }
-    let s = serde_json::from_value::<Settings>(cand).ok()?.sanitize();
-    Some((s, bad))
-}
+#[path = "store_io.rs"]
+mod io;
+pub use io::write_atomic;
+use io::{read_settings, read_settings_lenient};
 
 impl SettingsStore {
     /// ลำดับอ่าน ไฟล์จริงครบทุกช่อง → ไฟล์จริงอ่านทีละช่อง → ไฟล์สำรองครบ → ไฟล์สำรองทีละช่อง → ค่าตั้งต้น

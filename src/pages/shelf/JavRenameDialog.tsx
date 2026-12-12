@@ -5,7 +5,8 @@ import Dialog from "../../components/Dialog";
 import ThaiInput from "../../components/ThaiInput";
 import { IbTick } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
-import { javApi, type Movie, type RenamePreview } from "../../lib/api";
+import { javApi, type Movie, type RenameBatch, type RenamePreview } from "../../lib/api";
+import JavRenameHistory from "./JavRenameHistory";
 import { useLibrary } from "../../lib/library";
 import { useSettings } from "../../lib/settings";
 
@@ -24,14 +25,19 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
   const [rows, setRows] = useState<RenamePreview[]>([]);
   const [busy, setBusy] = useState(false);
   // ชุดล่าสุดย้อนกลับได้กี่ไฟล์ (BUGS ข้อ 374.1 Claude chat เสนอ พี่กันสั่ง "ทำตามที่เสนอ")
-  const [undoN, setUndoN] = useState(0);
-  useEffect(() => { if (p.open) void javApi.renameUndoCount().then(setUndoN, () => setUndoN(0)); }, [p.open]);
-  const undo = async () => {
+  // ประวัติหลายชุด ย้อนชุดไหนก็ได้ (AUDIT-2026-12-12 ข้อ 73 · BUGS ข้อ 464.4) · ชุดแรกของรายการคือชุดล่าสุด
+  const [hist, setHist] = useState<RenameBatch[]>([]);
+  const [showHist, setShowHist] = useState(false);
+  const loadHist = () => javApi.renameHistory().then(setHist, () => setHist([]));
+  useEffect(() => { if (p.open) void loadHist(); else setShowHist(false); }, [p.open]);
+  const undoN = hist[0]?.files ?? 0;
+  const undo = async (id?: string) => {
     setBusy(true);
-    try { const n = await javApi.renameUndo(); toast({ kind: "ok", title: `คืนชื่อเดิมแล้ว ${n} ไฟล์` }); setUndoN(0); scan(); p.onClose(); }
-    catch (e) { toast({ kind: "bad", title: "ย้อนกลับไม่ครบ", detail: String(e) }); setUndoN(0); }
-    finally { setBusy(false); }
+    try { const n = await javApi.renameUndo(id); toast({ kind: "ok", title: `คืนชื่อเดิมแล้ว ${n} ไฟล์` }); scan(); if (!showHist) p.onClose(); }
+    catch (e) { toast({ kind: "bad", title: "ย้อนกลับไม่ครบ", detail: String(e) }); }
+    finally { setBusy(false); void loadHist(); }
   };
+  const openLog = () => { void javApi.renameOpenLog().catch((e) => toast({ kind: "bad", title: "เปิดไฟล์บันทึกไม่ได้", detail: String(e) })); };
   const nameMode = settings?.javNameMode ?? "romaji";
 
   useEffect(() => {
@@ -61,8 +67,11 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
     <Dialog open={p.open} onClose={p.onClose} kind="work" width={880} title="ตั้งชื่อไฟล์ตามแพตเทิร์น (Safe Renamer)" actions={
       <>
         <button type="button" className={"btn " + (busy || undoN === 0 ? "btn-wait" : "btn-ghost")} style={{ marginRight: "auto" }} aria-disabled={busy || undoN === 0 || undefined}
-          title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undoN === 0 ? "ยังไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้" : `คืนชื่อเดิม ${undoN} ไฟล์ของการเปลี่ยนชื่อครั้งล่าสุด`} onClick={() => { if (!busy && undoN > 0) void undo(); }} data-jav-rename-undo>
+          title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undoN === 0 ? "ยังไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้" : `คืนชื่อเดิม ${undoN} ไฟล์ของการเปลี่ยนชื่อครั้งล่าสุด`} onClick={() => { if (!busy && undoN > 0) void undo(hist[0]?.id); }} data-jav-rename-undo>
           ย้อนการเปลี่ยนชื่อครั้งล่าสุด{undoN ? ` (${undoN})` : ""}
+        </button>
+        <button type="button" className={"btn btn-ghost" + (showHist ? " on" : "")} aria-pressed={showHist} title="ดูการเปลี่ยนชื่อทุกชุดที่ยังย้อนได้ แล้วเลือกย้อนชุดไหนก็ได้" onClick={() => setShowHist((v) => !v)} data-jav-rename-history-toggle>
+          ประวัติ ({hist.length} ชุด)
         </button>
         <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังเปลี่ยนชื่อ รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) p.onClose(); }}>ยกเลิก</button>
         {/* ไม่มีเรื่องที่พร้อมเปลี่ยนชื่อหรือกำลังทำงาน ปุ่มจางและบอกเหตุผลตอนชี้ (BUGS ข้อ 368 เดิมใช้ disabled ปุ่มยังเป็นสีชมพูเข้มเหมือนกดได้) */}
@@ -80,6 +89,7 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
           <button key={pr} type="button" className="btn btn-ghost btn-sm" onClick={() => setPattern(pr)}>{pr}</button>
         ))}
       </div>
+      {showHist && <JavRenameHistory list={hist} busy={busy} onUndo={(id) => void undo(id)} onOpenLog={openLog} />}
       {/* ป้ายฉบับกับเลขแผ่นจากชื่อเดิมไม่หาย (AUDIT-2026-12-12 ข้อ 13 · BUGS ข้อ 447.1) */}
       <div className="small" style={{ marginBottom: 8 }} data-jav-rename-tail>ป้ายจากชื่อเดิม เช่น -UC -C -4K และเลขแผ่น -cd1 -cd2 ต่อท้ายชื่อใหม่ให้เอง หรือใส่ {"{edition}"} กับ {"{part}"} ในแพตเทิร์นเพื่อวางตำแหน่งเอง</div>
       <div className="tblwrap" style={{ maxHeight: 380 }}>

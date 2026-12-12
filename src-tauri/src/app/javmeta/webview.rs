@@ -179,6 +179,7 @@ pub async fn jav_web_grab(
                 romaji: if is_ascii { name.clone() } else { String::new() },
                 kanji: if is_ascii { String::new() } else { name },
                 aliases,
+                ..Default::default()
             }
         })
         .collect();
@@ -198,11 +199,12 @@ pub async fn jav_web_grab(
         cover_url: p.cover_url,
         source: if p.source.is_empty() { "WebView".into() } else { p.source },
         updated_at: String::new(),
+        ..Default::default()
     };
 
     // เรื่องที่มีข้อมูลอยู่แล้ว เติมเฉพาะช่องที่ว่าง ไม่เขียนทับทั้งเรื่อง เช่น r18.dev ไม่บอกนักแสดง อ่านจาก JavLibrary ได้แค่รายชื่อเพิ่ม (BUGS ข้อ 394.1)
     let mut meta = match store.get(&meta.movie_id) {
-        Some(old) => fill_empty(old, meta),
+        Some(old) => super::merge::fill_empty(old, meta),
         None => meta,
     };
     names::fix(&app, &mut meta);
@@ -219,43 +221,6 @@ pub(super) fn code_mismatch(page: &str, want: &str) -> Option<String> {
         return None;
     }
     Some(format!("หน้าเว็บนี้เป็นเรื่อง {} ไม่ใช่ {} จึงไม่ได้บันทึก เปิดหน้าของ {} ก่อนแล้วกดอ่านทั้งหน้าอีกครั้ง", page.to_ascii_uppercase(), want.to_ascii_uppercase(), want.to_ascii_uppercase()))
-}
-
-/// ข้อมูลเดิมเป็นหลัก ช่องไหนว่างเอาจากหน้าเว็บ
-fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
-    let pick = |a: String, b: String| if a.trim().is_empty() { b } else { a };
-    JavMeta {
-        title_orig: pick(old.title_orig, web.title_orig),
-        title_en: pick(old.title_en, web.title_en),
-        release_date: pick(old.release_date, web.release_date),
-        studio: pick(old.studio, web.studio),
-        label: pick(old.label, web.label),
-        series: pick(old.series, web.series),
-        director: pick(old.director, web.director),
-        actresses: if old.actresses.is_empty() { web.actresses } else { merge_aliases(old.actresses, &web.actresses) },
-        tags: if old.tags.is_empty() { web.tags } else { old.tags },
-        cover_url: pick(old.cover_url, web.cover_url),
-        source: if old.source.trim().is_empty() { web.source } else { format!("{} + {}", old.source, web.source) },
-        ..old
-    }
-}
-
-/// นักแสดงเดิมเป็นหลัก เติมชื่ออื่นที่หน้าเว็บบอก ให้คนที่ชื่อตรงกัน (BUGS ข้อ 395 r18.dev ไม่บอกชื่ออื่น JavLibrary บอก)
-fn merge_aliases(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
-    let same = |a: &Actress, w: &Actress| {
-        let ks = [&a.name, &a.romaji, &a.kanji];
-        [&w.name, &w.romaji, &w.kanji].iter().any(|n| !n.trim().is_empty() && ks.iter().any(|k| k.trim().eq_ignore_ascii_case(n.trim())))
-    };
-    for a in &mut old {
-        if let Some(w) = web.iter().find(|w| same(a, w)) {
-            for al in &w.aliases {
-                if !a.aliases.iter().any(|x| x.eq_ignore_ascii_case(al)) {
-                    a.aliases.push(al.clone());
-                }
-            }
-        }
-    }
-    old
 }
 
 /// เริ่มโหมดลากกรอบเลือกส่วนบนหน้าต่าง WebView2 (เหมือนแคปภาพ)
@@ -310,6 +275,8 @@ pub fn jav_web_close(app: AppHandle) {
 #[tauri::command]
 pub async fn jav_web_clear_profile(app: AppHandle) -> Result<(), String> {
     browser::close(&app);
+    // คุกกี้ Cloudflare ที่จดให้ตัวดึงอัตโนมัติ ล้างพร้อมกัน (AUDIT-2026-12-12 ข้อ 71)
+    super::webcookie::delete_file(&app);
     let dir = browser::profile_dir(&app)?;
     let res = tauri::async_runtime::spawn_blocking(move || {
         let deadline = Instant::now() + Duration::from_secs(6);

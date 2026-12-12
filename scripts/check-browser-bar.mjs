@@ -47,6 +47,7 @@ await p.addInitScript(() => {
       window.__calls.push([cmd, args ?? {}]);
       if (window.__fail === cmd) throw "ลิงก์ไม่ถูกต้อง xyz";
       if (cmd === "jav_browser_state") return structuredClone(S);
+      if (cmd === "jav_browser_allow_blocked" || cmd === "jav_browser_dismiss_blocked") { S.blocked = null; setTimeout(() => window.__push(structuredClone(S)), 0); return null; }
       if (cmd === "jav_browser_switch") { S.active = args.label; setTimeout(() => window.__push(structuredClone(S)), 0); return null; }
       if (cmd === "jav_browser_new_tab") { const l = `jav-tab-${S.tabs.length + 1}`; S.tabs.push({ label: l, title: "", url: "https://www.javlibrary.com/", loading: true }); S.active = l; setTimeout(() => window.__push(structuredClone(S)), 0); return l; }
       if (cmd === "jav_browser_close_tab") { const i = S.tabs.findIndex((t) => t.label === args.label); S.tabs.splice(i, 1); if (S.active === args.label) S.active = S.tabs[Math.min(i, S.tabs.length - 1)]?.label ?? ""; setTimeout(() => window.__push(structuredClone(S)), 0); return null; }
@@ -80,7 +81,7 @@ check("แท็บขึ้นชื่อหน้าเว็บ แท็บ
 check("ที่ว่างพอ แท็บกว้างเต็ม 200 จุด ไม่หดเอง", look.widths.every((w) => w === 200), look.widths);
 check("แท็บที่เลือกไฮไลต์แท็บเดียว", JSON.stringify(look.on) === JSON.stringify([true, false]), look.on);
 check("ช่องลิงก์ขึ้นลิงก์ของแท็บที่เลือก", look.url === "https://www.javlibrary.com/en/?v=javme123", look.url);
-check("ปุ่มย้อนกลับ ไปข้างหน้า โหลดใหม่ ช่องลิงก์ ปุ่มไป สูงเท่ากัน 30 จุด", look.heights.length === 5 && look.heights.every((h) => h === 30), look.heights);
+check("ปุ่มย้อนกลับ ไปข้างหน้า โหลดใหม่ เปิดในเบราว์เซอร์จริง ช่องลิงก์ ปุ่มไป สูงเท่ากัน 30 จุด", look.heights.length === 6 && look.heights.every((h) => h === 30), look.heights);
 
 // สลับแท็บ
 await p.click(".bbar-tab:nth-child(2)");
@@ -158,6 +159,40 @@ const many = await p.evaluate(() => {
 check("แท็บ 16 แท็บยังอยู่แถวเดียว ปุ่มแท็บใหม่ยังเห็นครบ แถบสูง 78", many.plusIn && many.oneRow && many.h === 78, many);
 check("แท็บแคบ กากบาทของแท็บที่ไม่ได้เลือกซ่อน แท็บที่เลือกยังมีกากบาท", many.narrowHidden && many.onX !== "none", many);
 
+// ลิงก์ถูกกัน ขึ้นป้าย อนุญาต เปิดในเบราว์เซอร์ ปิดป้าย (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7)
+await p.evaluate(() => { const S = window.__S; S.tabs.splice(3); window.__push(structuredClone(S)); });
+await p.waitForTimeout(150);
+check("ไม่มีลิงก์ถูกกัน ไม่มีป้าย", (await p.$("[data-browser-blocked]")) === null, null);
+await p.evaluate(() => { const S = window.__S; S.blocked = { url: "https://ads.example.net/landing?x=1", host: "ads.example.net", tab: S.active, popup: false }; window.__push(structuredClone(S)); });
+await p.waitForTimeout(150);
+const blk = await p.evaluate(() => {
+  const el = document.querySelector("[data-browser-blocked]"); if (!el) return null;
+  const r = el.getBoundingClientRect(), row = document.querySelector(".bbar-tabs").getBoundingClientRect();
+  const kids = [...el.children].map((k) => k.getBoundingClientRect());
+  return { text: el.querySelector(".bbar-block-t").textContent, title: el.title, err: !!document.querySelector("[data-browser-err]"), h: Math.round(document.querySelector("[data-browser-bar]").getBoundingClientRect().height),
+    inRow: r.top >= row.top && r.bottom <= row.bottom, right: Math.round(window.innerWidth - r.right), kidsIn: kids.every((k) => k.left >= r.left - 0.5 && k.right <= r.right + 0.5), noDot: !el.textContent.includes("·"), clip: (() => { const t = el.querySelector(".bbar-block-t"); return t.scrollWidth > t.clientWidth + 0.5 || getComputedStyle(t).maskImage !== "none"; })() };
+});
+check("ลิงก์ถูกกัน ขึ้นป้ายบอกชื่อเว็บ ชี้แล้วเห็นลิงก์เต็ม ไม่มีจุดกลางคั่น", blk?.text === "กันลิงก์ไป ads.example.net" && blk.title === "https://ads.example.net/landing?x=1" && blk.noDot && !blk.clip, blk);
+check("ป้ายลอยในแถวแท็บมุมขวา 10 จุด ปุ่มอยู่ในป้ายครบ แถบยังสูง 78 และแทนที่ข้อความผิดพลาดเดิม", blk?.inRow && blk.right === 10 && blk.kidsIn && blk.h === 78 && !blk.err, blk);
+await p.evaluate(() => { const S = window.__S; S.blocked = { ...S.blocked, popup: true }; window.__push(structuredClone(S)); });
+await p.waitForTimeout(100);
+check("หน้าเว็บขอเปิดหน้าต่างใหม่ ป้ายบอกว่ากันหน้าต่างใหม่", (await p.textContent(".bbar-block-t")) === "กันหน้าต่างใหม่ไป ads.example.net", await p.textContent(".bbar-block-t"));
+await p.click("[data-browser-blocked-ext]");
+await p.waitForTimeout(100);
+check("ปุ่มเปิดในเบราว์เซอร์ของป้าย ส่ง jav_browser_open_external ไม่ส่งลิงก์ ให้ฝั่ง Rust ใช้ลิงก์ที่ถูกกัน", JSON.stringify(await lastCall()) === JSON.stringify(["jav_browser_open_external", { url: null }]), await lastCall());
+await p.click("[data-browser-allow]");
+await p.waitForTimeout(150);
+check("ปุ่มอนุญาตเว็บนี้ ส่ง jav_browser_allow_blocked แล้วป้ายหาย", JSON.stringify(await lastCall()) === JSON.stringify(["jav_browser_allow_blocked", {}]) && (await p.$("[data-browser-blocked]")) === null, await lastCall());
+await p.evaluate(() => { const S = window.__S; S.blocked = { url: "https://b.example/", host: "b.example", tab: S.active, popup: false }; window.__push(structuredClone(S)); });
+await p.waitForTimeout(150);
+await p.click("[data-browser-blocked-x]");
+await p.waitForTimeout(150);
+check("กากบาทปิดป้าย ส่ง jav_browser_dismiss_blocked แล้วป้ายหาย", JSON.stringify(await lastCall()) === JSON.stringify(["jav_browser_dismiss_blocked", {}]) && (await p.$("[data-browser-blocked]")) === null, await lastCall());
+await p.click("[data-browser-external]");
+await p.waitForTimeout(100);
+const extUrl = await p.evaluate(() => window.__S.tabs.find((t) => t.label === window.__S.active)?.url);
+check("ปุ่มเปิดหน้านี้ในเบราว์เซอร์จริงที่แถวปุ่ม ส่งลิงก์ของแท็บที่เลือก", JSON.stringify(await lastCall()) === JSON.stringify(["jav_browser_open_external", { url: extUrl }]), [await lastCall(), extUrl]);
+
 check("ไม่มีข้อผิดพลาดในหน้า", errs.length === 0, errs);
 if (process.env.SHOTS) {
   await p.evaluate(() => { const S = window.__S; S.tabs.splice(3); window.__push(structuredClone(S)); document.querySelector("[data-browser-err]")?.remove(); });
@@ -165,6 +200,9 @@ if (process.env.SHOTS) {
   await p.locator("body").click({ position: { x: 1000, y: 10 } });
   await p.waitForTimeout(150);
   await p.screenshot({ path: `${process.env.SHOTS}/394.6-แถบเบราว์เซอร์.png` });
+  await p.evaluate(() => { const S = window.__S; S.blocked = { url: "https://ads.example.net/landing", host: "ads.example.net", tab: S.active, popup: false }; window.__push(structuredClone(S)); });
+  await p.waitForTimeout(150);
+  await p.screenshot({ path: `${process.env.SHOTS}/464.7-ป้ายลิงก์ถูกกัน.png` });
 }
 await b.close();
 if (vite) vite.kill();
