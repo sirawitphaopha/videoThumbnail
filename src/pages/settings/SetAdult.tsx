@@ -38,8 +38,9 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
   const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
   useEffect(() => { if (sec === "adult") void javApi.cacheInfo().then(setCache, () => setCache(null)); }, [sec]);
   // เว็บที่ผ่านด่าน Cloudflare ในหน้าต่างเว็บแล้ว ตัวดึงใช้คุกกี้นั้นต่อ (AUDIT-2026-12-12 ข้อ 71 · BUGS ข้อ 464.2)
+  // คำตอบที่ไม่ใช่รายการ (ระบบจำลองตอบว่าง) ถือว่ายังไม่มีเว็บ เดิมหน้าตั้งค่าคลังหนังผู้ใหญ่ล้มทั้งหน้า (BUGS ข้อ 473.1)
   const [cfSites, setCfSites] = useState<[string, string][]>([]);
-  useEffect(() => { if (sec === "adult") void javApi.webCookieSites().then(setCfSites, () => setCfSites([])); }, [sec, clearing]);
+  useEffect(() => { if (sec === "adult") void javApi.webCookieSites().then((x) => setCfSites(Array.isArray(x) ? x : []), () => setCfSites([])); }, [sec, clearing]);
   if (sec !== "adult") return null;
 
   const folders = s.adultFolders ?? [];
@@ -148,6 +149,14 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span className="small">ใช้กับระบบตั้งชื่อไฟล์ตามรหัส (ไม่เขียนทับ ย้าย .srt/.nfo/ปกตาม)</span>
           </div>
           <SetText width={240} label="แพตเทิร์นตั้งชื่อไฟล์ตั้งต้น" value={s.javRenamePattern ?? "{code} [{actress}] {title}"} keepNonEmpty onSave={(v) => void set({ javRenamePattern: v })} />
+        </div>
+        {/* รูปนักแสดงลง .actors ข้างหนังแบบ Javinizer (BUGS ข้อ 471.2 พี่กันสั่ง "เอาด้วย" · src-tauri/src/app/javmeta/actors.rs) */}
+        <div className="setrow" data-jav-actor-thumbs>
+          <div className="lbl">
+            <span>ส่งออก .nfo แล้วโหลดรูปนักแสดงลง .actors</span>
+            <span className="small">เก็บรูปนักแสดงไว้ข้างไฟล์หนังแบบ Javinizer ให้ Kodi กับ Jellyfin ขึ้นรูปได้เอง ไม่ทับรูปเดิม ใช้เมื่อเปิดออกเน็ต</span>
+          </div>
+          <Switch on={s.javActorThumbs ?? true} onChange={(v) => void set({ javActorThumbs: v })} label="ส่งออก .nfo แล้วโหลดรูปนักแสดงลง .actors" />
         </div>
         <div className="setrow">
           <div className="lbl">

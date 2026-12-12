@@ -8,12 +8,13 @@
 
 use std::collections::BTreeMap;
 
-use super::{Actress, JavMeta};
+use super::{Actress, CoverSrc, JavMeta};
 
 /// ช่องที่ตั้งเว็บต่อช่องได้ (รหัสภาษาอังกฤษ เก็บลงค่าตั้ง หน้าจอแปลเป็นไทยเอง)
 pub const FIELDS: [&str; 12] = ["title", "actresses", "cover", "tags", "release", "studio", "label", "series", "director", "runtime", "rating", "plot"];
 /// เว็บที่ตัวดึงรู้จัก ชื่อตรงกับ JavMeta.source ของแต่ละตัวอ่าน
-pub const SITES: [&str; 6] = ["MGStage", "FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary"];
+/// เว็บที่เพิ่มตาม Javinizer ต่อท้าย (BUGS ข้อ 471.3 · fetch_more.rs) ค่ายตระกูล 1Pondo ใส่ชื่อค่ายจริงที่ได้เป็น source
+pub const SITES: [&str; 17] = ["MGStage", "FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary", "Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot", "libredmm", "AVEntertainment", "DLgetchu"];
 /// ช่องหลัก ยังว่างอยู่ดึงเว็บถัดไปมาเติม (เมื่อเปิด jav_fill_missing)
 const CORE: [&str; 5] = ["actresses", "cover", "tags", "release", "studio"];
 
@@ -88,7 +89,34 @@ pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<Jav
         }
     }
     out.source = srcs.join(" + ");
+    out.covers = cover_sources(results);
     Some(out)
+}
+
+/// ปกของทุกเว็บตามลำดับที่ดึง ทั้งปกหลักของเว็บนั้นและรายการปกที่เว็บนั้นเก็บไว้ · ลิงก์ซ้ำรวมชื่อเว็บ (BUGS ข้อ 476.1)
+/// ลิงก์เดียวกันคือไฟล์เดียวกันแน่นอน · ลิงก์ต่างกันแต่ไฟล์เหมือนกันเป๊ะ หน้าตรวจทานปกรวมให้อีกชั้นหลังโหลด (covers_cands.rs)
+pub fn cover_sources(results: &[JavMeta]) -> Vec<CoverSrc> {
+    let mut out: Vec<CoverSrc> = vec![];
+    let mut add = |site: &str, url: &str| {
+        let url = url.trim();
+        if !url.starts_with("http") {
+            return;
+        }
+        match out.iter_mut().find(|c| c.url == url) {
+            Some(c) if !c.site.split(" + ").any(|s| s == site) => c.site = format!("{} + {site}", c.site),
+            Some(_) => {}
+            None => out.push(CoverSrc { site: site.to_string(), url: url.to_string() }),
+        }
+    };
+    for m in results {
+        add(&m.source, &m.cover_url);
+        for c in &m.covers {
+            for s in c.site.split(" + ") {
+                add(s, &c.url);
+            }
+        }
+    }
+    out
 }
 
 /// ดึงเว็บถัดไปไหม · ช่องหลักยังว่าง (เปิด fill) หรือช่องที่ตั้งเว็บไว้ยังไม่ได้จากเว็บนั้นทั้งที่เว็บนั้นยังไม่ได้ลอง
@@ -109,6 +137,9 @@ pub fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
         }
     }
     out.actresses = merge_actresses(out.actresses, &web.actresses);
+    // ปกที่เคยเก็บไว้คงไว้ เติมปกจากหน้าต่างเว็บต่อท้าย · ข้อมูลเก่าที่ยังไม่มีรายการปก ใช้ปกหลักของข้อมูลเดิม (BUGS ข้อ 476.1)
+    let base = if old.covers.is_empty() { JavMeta { cover_url: old.cover_url.clone(), source: old.source.clone(), ..Default::default() } } else { JavMeta { covers: old.covers.clone(), ..Default::default() } };
+    out.covers = cover_sources(&[base, web.clone()]);
     out.source = if old.source.trim().is_empty() { web.source } else { format!("{} + {}", old.source, web.source) };
     out
 }

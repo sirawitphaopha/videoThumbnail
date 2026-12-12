@@ -123,6 +123,14 @@ pub struct Settings {
     pub jav_field_priority: std::collections::BTreeMap<String, String>,
     /// ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง · ปิดคือเว็บแรกที่ได้จบเลยแบบเดิม
     pub jav_fill_missing: bool,
+    /// ส่งออก .nfo แล้วโหลดรูปนักแสดงลงโฟลเดอร์ .actors ข้างหนังแบบ Javinizer · ไม่ทับรูปเดิม (BUGS ข้อ 471.2 · app/javmeta/actors.rs)
+    pub jav_actor_thumbs: bool,
+    /// หาปกความละเอียดสูงจาก XCITY กับ av-channel แทนปก FANZA กว้าง 800 จุด (BUGS ข้อ 475.4 · app/javmeta/fetch_hires.rs)
+    pub jav_hires_covers: bool,
+    /// ดึงครบทุกเว็บเพื่อเก็บปกของทุกเว็บไว้ให้เลือกในหน้าตรวจทานปก ช้าลงแต่ได้ตัวเลือกครบ (BUGS ข้อ 476.5) · ปิดคือหยุดเมื่อช่องหลักครบแบบเดิม
+    pub jav_cover_collect: bool,
+    /// เว็บที่ไม่เอาปก ทั้งปกหลักและตัวเลือก ชื่อตรงกับ merge::SITES กับ XCITY av-channel (BUGS ข้อ 476.5)
+    pub jav_cover_skip: Vec<String>,
 }
 
 impl Default for Settings {
@@ -182,6 +190,10 @@ impl Default for Settings {
             jav_cover_folders: vec![],
             jav_field_priority: Default::default(),
             jav_fill_missing: true,
+            jav_actor_thumbs: true,
+            jav_hires_covers: true,
+            jav_cover_collect: true,
+            jav_cover_skip: vec![],
         }
     }
 }

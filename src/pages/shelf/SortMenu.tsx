@@ -5,12 +5,15 @@ import { useRef, useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
 import { SORTS, STAR_FILTERS, type StarFilter } from "./common";
 
-export default function SortMenu({ sort, onSort, star, onStar, showStar }: { sort: string; onSort: (v: string) => void; star: StarFilter; onStar: (v: StarFilter) => void; showStar: boolean }) {
+/** extra ตัวเรียงเพิ่มของหน้านั้น ต่อท้ายรายการเดิม เช่น วันออกของคลังหนังผู้ใหญ่ (BUGS ข้อ 471.6) */
+export default function SortMenu({ sort, onSort, star, onStar, showStar, extra }: { sort: string; onSort: (v: string) => void; star: StarFilter; onStar: (v: StarFilter) => void; showStar: boolean; extra?: { value: string; label: string }[] }) {
   const btn = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   /** เวลาที่เมนูปิดเพราะกดข้างนอก กดปุ่มเดิมเพื่อปิดแล้วเมนูไม่เปิดกลับมา */
   const closedAt = useRef(0);
-  const sortLabel = SORTS.find((o) => o.value === sort)?.label ?? "";
+  const sorts = extra ? [...SORTS, ...extra] : SORTS;
+  // ค่าเรียงจำร่วมกันทั้งสองชั้นวาง เลือกวันออกไว้ในคลังหนังผู้ใหญ่แล้วมาชั้นวางปกติ ชั้นเรียงตามชื่อ ปุ่มจึงบอกตามชื่อให้ตรงกับที่เห็น
+  const sortLabel = (sorts.find((o) => o.value === sort) ?? SORTS[0]).label;
   const starLabel = STAR_FILTERS.find((o) => o.value === star)?.label ?? "";
   const text = `เรียงตาม${sortLabel}` + (showStar && star !== "all" ? ` และ${/^[0-9]/.test(starLabel) ? " " : ""}${starLabel}` : "");
   // ปุ่มกว้างเท่าปุ่มขนาดปก กรองดาวอยู่แสดงเป็นป้ายสั้น ชี้แล้วขึ้นข้อความเต็ม (BUGS ข้อ 178.5)
@@ -29,7 +32,7 @@ export default function SortMenu({ sort, onSort, star, onStar, showStar }: { sor
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {at && <CtxMenu menu="shelfSort" title="เรียงและกรอง" x={at.x} y={at.y} onClose={close} attrs={{ "data-shelfsortmenu": "1" }} groups={[[
-        { id: "sort", label: "เรียงตาม", sub: SORTS.map((o) => ({ id: `sort:${o.value}`, label: o.label, on: o.value === sort, run: () => { close(); onSort(o.value); } })) },
+        { id: "sort", label: "เรียงตาม", sub: sorts.map((o) => ({ id: `sort:${o.value}`, label: o.label, on: o.value === sort || (o === SORTS[0] && !sorts.some((x) => x.value === sort)), run: () => { close(); onSort(o.value); } })) },
         ...(showStar ? [{ id: "star", label: "กรองดาว", sub: STAR_FILTERS.map((o) => ({ id: `star:${o.value}`, label: o.label, on: o.value === star, run: () => { close(); onStar(o.value); } })) }] : []),
       ]]} />}
     </>

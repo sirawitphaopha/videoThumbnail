@@ -14,7 +14,8 @@ import { IbBack, IbCrop, IbNext, IbSave, IbTick, IbZoomIn, IbZoomOut, IcCompare,
 import { useSettings } from "../../lib/settings";
 import SearchBox from "../../components/SearchBox";
 import { actressLabel, useJavMeta } from "../../lib/javMeta";
-import { javApi, pickFolder, posterApi, thumbUrl, type CoverRec, type PrefixRow } from "../../lib/api";
+import { chosenPath, javApi, pickFolder, posterApi, thumbUrl, type CoverRec, type PrefixRow } from "../../lib/api";
+import JavCoverCands, { candImages } from "./JavCoverCands";
 import type { SetOpen } from "./setCtx";
 
 export const METHOD_LABEL: Record<string, string> = {
@@ -51,7 +52,9 @@ function imagesOf(rec: CoverRec, local: LocalCover[] = []): CompareImg[] {
   const add = (label: string, f?: string | null) => { const u = f ? thumbUrl(f) : null; if (u && !out.some((o) => o.src === u)) out.push({ label, src: u }); };
   const dvd = () => add("ปกกล่องดีวีดี", rec.dvd);
   const dig = () => add(rec.watermark ? "ปกจากเว็บ" : "ปกฉบับดาวน์โหลด", rec.digital);
-  if (rec.chosen === "dvd") { dvd(); dig(); } else { dig(); dvd(); }
+  // ปกจากทุกเว็บ ตัวที่เลือกอยู่ขึ้นก่อน ไฟล์ที่ซ้ำกับปกสองแบบไม่ขึ้นซ้ำ (BUGS ข้อ 476.1)
+  const cands = () => candImages(rec).forEach((c) => { if (!out.some((o) => o.src === c.src)) out.push(c); });
+  if (rec.chosen.startsWith("cand:")) { cands(); dig(); dvd(); } else if (rec.chosen === "dvd") { dvd(); dig(); cands(); } else { dig(); dvd(); cands(); }
   add("ปกเดิมในเครื่อง", rec.existingPath);
   // รูปที่พี่กันโหลดไว้เองในโฟลเดอร์ที่ตั้ง (BUGS ข้อ 411)
   local.forEach((l, i) => add(local.length > 1 ? `รูปที่โหลดไว้ ${i + 1}` : "รูปที่โหลดไว้", l.path));
@@ -61,7 +64,7 @@ const VIEW_NOTE = (rec: CoverRec) => [rec.between ? `ปกสองแบบต
 
 export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r: CoverRec) => void; onView: (imgs: CompareImg[], i: number) => void; toast: SetOpen["toast"] }) {
   const { rec } = p;
-  const path = rec.chosen === "dvd" ? rec.dvd : rec.digital;
+  const path = chosenPath(rec);
   const src = thumbUrl(path) ?? "";
   const [ratio, setRatio] = useState(800 / 538);
   const [busy, setBusy] = useState(false);
@@ -167,6 +170,8 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
           {btn(<IcCompare size={13} />, "เทียบรูป", () => setComparing(true))}
         </div>
       )}
+      {/* ปกจากทุกเว็บ กดดูเต็ม กดเทียบทั้งหมด กดใช้ (BUGS ข้อ 476.1 476.2 476.3 · JavCoverCands.tsx) */}
+      <JavCoverCands rec={rec} busy={busy} run={(f, ok) => void run(f, ok)} onView={p.onView} />
       {differs && rec.existingPath && (
         // ปกเดิมในเครื่องไม่ตรงกับปกจากเว็บ วางข้างกันให้เลือก ไม่ตัดสินเอง (BUGS ข้อ 370.5)
         <div className="jcov-row small" data-jcov-differs>

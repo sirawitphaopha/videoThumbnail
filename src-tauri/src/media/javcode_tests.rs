@@ -69,6 +69,11 @@ fn fc2_and_uncensored_codes() {
     let r4 = parse_code("010123-001_1080p.mp4");
     assert_eq!(r4.code, "010123-001");
     assert_eq!(r4.kind, "uncensored");
+
+    // 1Pondo ใช้ขีดล่าง คงไว้ ไม่แปลงเป็นขีดกลางของ Caribbeancom (เลขเดียวกันคนละเรื่อง BUGS ข้อ 471.3)
+    let r5 = parse_code("1pon 010123_001.mp4");
+    assert_eq!(r5.code, "010123_001");
+    assert_eq!(r5.kind, "uncensored");
 }
 
 #[test]

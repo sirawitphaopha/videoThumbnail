@@ -426,3 +426,4 @@ body:has([data-onviewer]) .mm { z-index: calc(var(--z-viewer) + 1); }
 /* เลือกเว็บต่อช่องข้อมูลในหน้าตั้งค่าคลังหนังผู้ใหญ่ สี่คอลัมน์ ชื่อช่องอยู่บนดรอปดาวน์ (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3) */
 .jfld-grid { flex: none; display: grid; grid-template-columns: repeat(4, 140px); gap: 8px 10px; }
 .jfld { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--txt2); min-width: 0; }
+.jfld-sites { display: flex; flex-wrap: wrap; gap: 6px; max-width: 560px; justify-content: flex-end; }

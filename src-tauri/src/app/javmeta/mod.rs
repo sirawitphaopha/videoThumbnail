@@ -32,6 +32,14 @@ pub mod fields;
 pub mod merge;
 pub mod webcookie;
 pub mod face;
+pub mod actors;
+pub mod fetch_more;
+pub mod fetch_uncensored;
+pub mod fetch_jav321;
+pub mod fetch_extra;
+pub mod fetch_hires;
+pub mod covers_cands;
+pub mod covers_learn;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -81,6 +89,16 @@ pub struct JavMeta {
     /// "manual" | "nfo" | "r18dev" | "fanza" | "mgs" | "other"
     pub source: String,
     pub updated_at: String,
+    /// ปกที่ทุกเว็บให้มา ไว้ให้กดเลือกในหน้าตรวจทานปก (BUGS ข้อ 476.1 พี่กันสั่ง "ตอนเราดึงข้อมูลมาตั้งแต่ต้น ให้ระบบมันดึงภาพมาให้เรากดเลือกได้ไหม")
+    pub covers: Vec<CoverSrc>,
+}
+
+/// ปกหนึ่งรูปกับเว็บที่ให้มา · ลิงก์เดียวกันจากหลายเว็บรวมเป็นรายการเดียว ชื่อเว็บต่อกันด้วย " + "
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CoverSrc {
+    pub site: String,
+    pub url: String,
 }
 
 /// ที่เก็บข้อมูลใน AppData/jav_meta.json
@@ -215,6 +233,7 @@ pub fn jav_nfo_import(
 /// ส่งออกข้อมูลของเรื่องเป็นไฟล์ .nfo ข้างไฟล์หนัง (เขียนผ่านไฟล์ชั่วคราวแล้วค่อยแทนที่)
 #[tauri::command]
 pub fn jav_nfo_export(
+    app: AppHandle,
     store: State<'_, Arc<JavMetaStore>>,
     movie_id: String,
     movie_path: String,
@@ -239,6 +258,8 @@ pub fn jav_nfo_export(
         .map_err(|e| format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display()))?;
     crate::app::outfile::replace_often(&part, &nfo_path)?;
     actlog::note("ส่งออก .nfo", &format!("{} → {}", meta.code, nfo_path.display()));
+    // รูปนักแสดงลง .actors ข้างหนังแบบ Javinizer บนเธรดแยก ปุ่มส่งออกไม่ต้องรอ (BUGS ข้อ 471.2 · actors.rs)
+    actors::spawn(&app, meta, PathBuf::from(&movie_path));
     Ok(nfo_path.to_string_lossy().to_string())
 }
 

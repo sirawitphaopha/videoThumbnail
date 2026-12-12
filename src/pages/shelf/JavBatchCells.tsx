@@ -2,7 +2,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import ThaiInput from "../../components/ThaiInput";
 import { IcPoster } from "../../components/icons";
-import { EDITION_LABEL, thumbUrl, type CoverRec } from "../../lib/api";
+import { EDITION_LABEL, chosenPath, thumbUrl, type CoverRec } from "../../lib/api";
 import OnlineOffHint from "./OnlineOffHint";
 import { CoverCard, METHOD_LABEL, TallPreview } from "../settings/SetAdultCovers";
 import Dialog from "../../components/Dialog";
@@ -53,7 +53,7 @@ export function CoverCell({ r, onView, onSet }: { r: Row; onView: (src: string) 
     <td className="jcov-cell" data-jav-cover>
       {r.coverBusy ? <span className="small">กำลังโหลดปก…</span> : r.cover && (r.cover.nowPrinting
         ? <span className="javpill warn" title={r.cover.note}>ปกยังไม่ออก</span>
-        : (() => { const c = r.cover!; const src = thumbUrl(c.chosen === "dvd" ? c.dvd : c.digital) ?? ""; return src ? (<>
+        : (() => { const c = r.cover!; const src = thumbUrl(chosenPath(c)) ?? ""; return src ? (<>
           <span role="button" tabIndex={0} title="กดดูรูปเต็ม" onClick={() => setView(src)} onKeyDown={(e) => { if (e.key === "Enter") setView(src); }}>
             <TallPreview src={src} x={c.x} w={c.w} height={80} ratio={800 / 538} />
           </span>

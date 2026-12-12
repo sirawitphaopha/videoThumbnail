@@ -1,0 +1,133 @@
+//! ปกความละเอียดสูงจาก XCITY กับ av-channel ตามวิธีของ Javinizer Go 1.8.0 (MIT · internal/scraper/xcity avchannel)
+//! (BUGS ข้อ 475.1 475.4 พี่กันถาม "เว็บไหนนะที่รูปความละเอียดสูง")
+//! สองเว็บนี้ให้แค่รูป ไม่เอาข้อมูลอื่น · XCITY มีสแกนกล่องเต็มหน้าหลัง (package-b) · av-channel มีปกแนวนอนราว 1280 จุด (pac_a.jpg)
+//! ปก FANZA รุ่นเก่ากว้าง 800 จุด จึงรับเฉพาะรูปที่กว้างตั้งแต่ 1000 จุด วัดจากหัวไฟล์ JPEG โดยโหลดแค่ 64 KB แรก
+//! ห้ามใช้ unsafe / unwrap / expect
+
+use super::fetch_html::between;
+
+/// ปกที่แคบกว่านี้ไม่ใช่ความละเอียดสูง (Javinizer ใช้ 1000 จุดทั้งสองเว็บ)
+pub const MIN_WIDTH: u32 = 1000;
+
+/// กว้าง สูง จากหัวไฟล์ JPEG (ช่อง SOF0 ถึง SOF15 ยกเว้น DHT DAC JPG) · ไม่ใช่ JPEG หรือหัวขาดคืน None
+pub fn jpeg_size(b: &[u8]) -> Option<(u32, u32)> {
+    if b.len() < 4 || b[0] != 0xFF || b[1] != 0xD8 {
+        return None;
+    }
+    let mut i = 2;
+    while i + 9 < b.len() {
+        if b[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        let marker = b[i + 1];
+        if marker == 0xFF {
+            i += 1;
+            continue;
+        }
+        // ตัวคั่นที่ไม่มีความยาวตามหลัง
+        if marker == 0xD8 || marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+            i += 2;
+            continue;
+        }
+        let len = usize::from(b[i + 2]) << 8 | usize::from(b[i + 3]);
+        if (0xC0..=0xCF).contains(&marker) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
+            let h = u32::from(b[i + 5]) << 8 | u32::from(b[i + 6]);
+            let w = u32::from(b[i + 7]) << 8 | u32::from(b[i + 8]);
+            return if w > 0 && h > 0 { Some((w, h)) } else { None };
+        }
+        if len < 2 {
+            return None;
+        }
+        i += 2 + len;
+    }
+    None
+}
+
+/// แยกรหัสเป็นชื่อค่ายกับเลข STAR-835 star835 เป็น ("STAR", "835") · เลขตัดศูนย์หน้าไว้เทียบ
+pub fn label_number(code: &str) -> Option<(String, String)> {
+    let c: String = code.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_uppercase();
+    let label: String = c.chars().take_while(char::is_ascii_alphabetic).collect();
+    let number = &c[label.len()..];
+    if label.is_empty() || number.is_empty() || !number.chars().all(|x| x.is_ascii_digit()) {
+        return None;
+    }
+    Some((label, number.to_string()))
+}
+
+fn same_ln(other: &str, label: &str, number: &str) -> bool {
+    label_number(other).is_some_and(|(l, n)| l == label && n.trim_start_matches('0') == number.trim_start_matches('0'))
+}
+
+// ---------------------------------------------------------------- XCITY
+
+/// หน้าค้นหาของ XCITY · ค้นด้วยชื่อค่ายติดเลข
+pub fn xcity_search_url(label: &str, number: &str) -> String {
+    format!("https://xcity.jp/result_published/?genre=%2Fresult_published%2F&q={label}{number}&sg=main&num=30")
+}
+
+/// หน้าเรื่องในกล่องผลค้นหา (ไม่เกิน 3 เรื่องแบบ Javinizer)
+pub fn xcity_detail_links(html: &str) -> Vec<String> {
+    let Some(box_) = between(html, "<div id=\"searchResult\">", "</div>") else { return vec![] };
+    let mut out: Vec<String> = vec![];
+    for part in box_.split("href=\"/avod/detail/?id=").skip(1) {
+        let id: String = part.chars().take_while(char::is_ascii_digit).collect();
+        let url = format!("https://xcity.jp/avod/detail/?id={id}");
+        if !id.is_empty() && !out.contains(&url) {
+            out.push(url);
+        }
+        if out.len() == 3 {
+            break;
+        }
+    }
+    out
+}
+
+/// รูปสแกนกล่องเต็ม (หน้าหลังกับหน้าปก) ของหน้าเรื่องที่เลขสินค้าตรง · ที่อยู่รูปเต็มอยู่ fs.xcity.jp/imgsrc/
+pub fn xcity_spread(html: &str, label: &str, number: &str) -> Option<String> {
+    let hinban = between(html, "<span id=\"hinban\">", "</span>")?.trim();
+    if !same_ln(hinban, label, number) {
+        return None;
+    }
+    let after = html.split("//faws.xcity.jp/package-b/").nth(1)?;
+    let path = after.split(['"', '\'', ' ']).next()?;
+    let image = &path[path.find("image/")?..];
+    let lower = image.to_ascii_lowercase();
+    Some(if lower.ends_with(".jpg") || lower.ends_with(".jpeg") || lower.ends_with(".png") || lower.ends_with(".webp") {
+        format!("https://fs.xcity.jp/imgsrc/{image}")
+    } else {
+        format!("https://faws.xcity.jp/package-b/large/{image}")
+    })
+}
+
+// ---------------------------------------------------------------- av-channel
+
+/// คำค้นของ av-channel · ค้นแบบตรงตัว บางเรื่องเขียนเลขห้าหลักเติมศูนย์ (KMDS-00078) จึงลองทั้งสองแบบ
+pub fn avch_keywords(label: &str, number: &str) -> Vec<String> {
+    let mut k = vec![format!("{label}-{number}")];
+    if number.len() < 5 {
+        k.push(format!("{label}-{number:0>5}"));
+    }
+    k
+}
+
+/// รหัสหน้าเรื่องของ av-channel ที่ตรงรหัส จากลิงก์ /c/<รหัส>/
+pub fn avch_site_id(html: &str, label: &str, number: &str) -> Option<String> {
+    for part in html.split("href=\"/c/").skip(1) {
+        let id = part.split('/').next().unwrap_or("");
+        if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') && same_ln(id, label, number) {
+            return Some(id.to_ascii_uppercase());
+        }
+    }
+    None
+}
+
+/// ปกแนวนอนใหญ่ของ av-channel
+pub fn avch_cover(site_id: &str) -> String {
+    let first = site_id.chars().next().map(String::from).unwrap_or_default();
+    format!("https://img2.av-channel.com/pict/{first}/{site_id}/P/pac_a.jpg")
+}
+
+#[cfg(test)]
+#[path = "fetch_hires_tests.rs"]
+mod fetch_hires_tests;

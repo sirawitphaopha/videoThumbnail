@@ -16,6 +16,11 @@ export const SORTS = [
   { value: "status", label: "สภาพไฟล์ ที่เสียขึ้นก่อน" },
   { value: "rating", label: "ดาวมากไปน้อย" },
 ];
+/** ตัวเรียงตามวันออก เฉพาะคลังหนังผู้ใหญ่ ต่อท้ายเมนูเรียงของหน้านั้น (BUGS ข้อ 471.6 พี่กันสั่ง "ให้เรียงตามวันออกได้") */
+export const JAV_SORTS = [
+  { value: "release", label: "วันออก ใหม่ไปเก่า" },
+  { value: "release-asc", label: "วันออก เก่าไปใหม่" },
+];
 export const SIZES = { s: { w: 100, gap: 14 }, m: { w: 140, gap: 18 }, l: { w: 180, gap: 20 } } as const;
 export const byName = (a: Movie, b: Movie) => a.name.localeCompare(b.name, "th");
 export const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
@@ -34,6 +39,15 @@ export const passStars = (m: Movie, f: StarFilter) => (f === "all" ? true : f ==
 /** หัวใจพร้อมจำนวนเฟรมที่ชอบ (BUGS ข้อ 170 · ROADMAP 28.24.10) · ไม่มีหัวใจไม่แสดง */
 export const LikeMark = ({ m }: { m: Movie }) => (m.likes?.length ? <span className="likeb" title={`กดหัวใจไว้ ${m.likes.length} เฟรม`} data-likeb={m.likes.length}><IcLike size={12} fill stroke="#c2304f" /><b>{m.likes.length}</b></span> : null);
 export const LinkMark = () => <span className="linkb" title="ปกจับคู่ไว้ ไม่ได้อยู่ในไฟล์" data-linkb><IcLink size={13} stroke="#b0355f" /></span>;
+
+/** เรียงตามวันออก (ข้อความแบบ 2024-05-17 เทียบเป็นตัวอักษรได้ตรง) · เรื่องที่ยังไม่มีวันออกไปท้ายเสมอทั้งสองทาง วันเท่ากันเรียงตามชื่อ (BUGS ข้อ 471.6) */
+export function sortByRelease(list: Movie[], dateOf: (m: Movie) => string, asc: boolean): Movie[] {
+  return list.slice().sort((a, b) => {
+    const da = dateOf(a), db = dateOf(b);
+    if (!da || !db) return (da ? 0 : 1) - (db ? 0 : 1) || byName(a, b);
+    return (asc ? da.localeCompare(db) : db.localeCompare(da)) || byName(a, b);
+  });
+}
 
 export function sortMovies(list: Movie[], key: string, reminder: number): Movie[] {
   const l = list.slice();

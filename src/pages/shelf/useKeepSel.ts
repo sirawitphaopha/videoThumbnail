@@ -44,3 +44,23 @@ export function useKeepSel(wrapRef: RefObject<HTMLDivElement | null>, sel: strin
     follow();
   }, [sel]);
 }
+
+/** เลือกเรื่องไว้ สลับภาพปกกับตารางแล้วเลื่อนให้เรื่องนั้นอยู่กลางจอ ไม่ได้เลือกกลับบนสุด · ย้ายมาจาก ShelfPage.tsx ทั้งก้อน (BUGS ข้อ 471.6) */
+export function useCenterOnView(wrapRef: RefObject<HTMLDivElement | null>, sel: string | null, view: string) {
+  // เลือกเรื่องไว้ สลับแล้วเลื่อนให้เรื่องนั้นอยู่กลางจอ (BUGS ข้อ 359.9 ลองแล้ว เลือกเรื่องที่เลื่อนไว้ 1,447 จุด สลับแล้วกลับบนสุด เรื่องที่เลือกหลุดจอทั้งไปและกลับ)
+  useEffect(() => {
+    const w = wrapRef.current;
+    if (!w) return;
+    w.scrollTo({ top: 0 });
+    if (!sel) return;
+    // ชั้นแบบภาพปกวัดความกว้างแล้วจัดแถวใหม่หลังวาดครั้งแรก ตำแหน่งของเรื่องขยับอีกหลายเฟรม จึงเลื่อนตามจนครบ 8 เฟรม (ลองแล้ว เลื่อนครั้งเดียวไปจบล่างสุด เรื่องที่เลือกไม่อยู่บนจอ)
+    let n = 0, raf = 0;
+    const center = () => {
+      const el = w.querySelector<HTMLElement>(`[data-mid="${CSS.escape(sel)}"]`);
+      if (el) { const wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); w.scrollTop = Math.max(0, w.scrollTop + r.top - wr.top - (w.clientHeight - r.height) / 2); }
+      if (++n < 8) raf = requestAnimationFrame(center);
+    };
+    center();
+    return () => cancelAnimationFrame(raf);
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+}

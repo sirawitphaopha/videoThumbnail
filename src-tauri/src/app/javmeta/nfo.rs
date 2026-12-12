@@ -105,6 +105,11 @@ fn elem(tag: &str, val: &str) -> String {
 /// แปลง JavMeta เป็นข้อความ XML มาตรฐาน Kodi / Jellyfin .nfo ครบช่องแบบ Javinizer
 /// (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1 · เดิมไม่มีเรื่องย่อ ความยาว คะแนน แนว รหัสอ้างอิง ปก และรูปนักแสดง Jellyfin ขึ้นไม่ครบ)
 /// ช่องที่ว่างไม่เขียน แท็กเดิมในไฟล์ชื่อเดียวกันจึงยังอยู่ (merge_nfo)
+/// ชื่อนักแสดงที่เขียนลง `<actor><name>` · ชื่อไฟล์รูปใน .actors ต้องตรงชื่อนี้ Kodi กับ Jellyfin จึงจับคู่ได้ (BUGS ข้อ 471.2)
+pub fn nfo_name(a: &Actress) -> &str {
+    if !a.name.trim().is_empty() { a.name.trim() } else if !a.romaji.trim().is_empty() { a.romaji.trim() } else { a.kanji.trim() }
+}
+
 pub fn render_nfo(m: &JavMeta) -> String {
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<movie>\n");
     out.push_str(&elem("title", if !m.title_en.is_empty() { &m.title_en } else { &m.title_orig }));
@@ -140,7 +145,7 @@ pub fn render_nfo(m: &JavMeta) -> String {
         out.push_str(&format!("  <fanart>\n    <thumb>{u}</thumb>\n  </fanart>\n"));
     }
     for a in &m.actresses {
-        let name = if !a.name.trim().is_empty() { a.name.trim() } else if !a.romaji.trim().is_empty() { a.romaji.trim() } else { a.kanji.trim() };
+        let name = nfo_name(a);
         if !name.is_empty() {
             out.push_str("  <actor>\n");
             out.push_str(&format!("    <name>{}</name>\n", escape(name)));

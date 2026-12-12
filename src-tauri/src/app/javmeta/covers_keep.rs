@@ -6,8 +6,8 @@ use super::covers::CoverRec;
 /// เดิมดึงซ้ำแล้วกรอบที่ทำมือหายหมด จับคู่ปกทับด้วยกรอบที่ระบบเดา (AUDIT-2026-12-12 ข้อ 8 · BUGS ข้อ 441.2)
 pub fn keep_manual(old: &CoverRec, rec: &mut CoverRec) {
     let manual = old.confirmed || old.method == "manual" || old.geo.is_some();
-    let has = |c: &str| if c == "dvd" { rec.dvd.is_some() } else { rec.digital.is_some() };
-    if !manual || !has(&old.chosen) { return; }
+    // ตัวเลือกจากทุกเว็บชี้ด้วยรหัสไฟล์ ดึงซ้ำแล้วยังมีไฟล์เดิมก็คงไว้ (BUGS ข้อ 476.1)
+    if !manual || !super::covers::has_choice(rec, &old.chosen) { return; }
     rec.chosen = old.chosen.clone();
     rec.x = old.x;
     rec.w = old.w;

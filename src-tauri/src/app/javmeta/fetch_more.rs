@@ -1,0 +1,193 @@
+//! ต่อสายเว็บดึงข้อมูลที่เพิ่มตาม Javinizer เข้าตัวดึงหลัก (BUGS ข้อ 471.3 พี่กันสั่ง "งั้นทำมาก่อน ค่อยเทสบนคอม")
+//! รหัสไม่เซ็นเซอร์ลองเว็บของค่ายนั้นก่อน r18.dev (r18.dev ไม่มีเรื่องพวกนี้) · รหัสค่ายทั่วไปลอง Jav321 ต่อท้ายเว็บเดิม
+//! ตัวอ่านหน้าเว็บอยู่ fetch_uncensored.rs กับ fetch_jav321.rs · ทุกผลต้องเป็นรหัสที่ขอ (checked_code)
+//! ห้ามใช้ unsafe / unwrap / expect
+
+use super::fetch::{checked_code, http_get_bytes, http_get_head, http_get_opts, BROWSER_UA};
+use super::fetch_extra::{ave_detail_links, dlgetchu_pick, parse_ave, parse_dlgetchu, parse_libredmm, Libre};
+use super::fetch_hires::{avch_cover, avch_keywords, avch_site_id, jpeg_size, label_number, xcity_detail_links, xcity_search_url, xcity_spread, MIN_WIDTH};
+use super::fetch_jav321::parse_jav321;
+use super::fetch_uncensored::{fc2_number, parse_carib, parse_d2pass_json, parse_fc2, parse_tokyohot_detail, parse_tokyohot_search, D2PASS};
+use super::{pace, JavMeta};
+
+pub(super) type Run<'a> = Box<dyn Fn() -> Result<JavMeta, String> + 'a>;
+
+/// รหัสแบบวันที่ 6 หลัก ตามด้วยตัวคั่นที่ให้ แล้วเลข 3 หลัก
+fn date_code(code: &str, sep: char) -> bool {
+    let b: Vec<char> = code.chars().collect();
+    b.len() == 10 && b[..6].iter().all(char::is_ascii_digit) && b[6] == sep && b[7..].iter().all(char::is_ascii_digit)
+}
+
+/// รหัส Tokyo-Hot รุ่นเก่า n1000 k0456
+fn tokyohot_code(code: &str) -> bool {
+    let c = code.to_ascii_lowercase();
+    c.len() == 5 && (c.starts_with('n') || c.starts_with('k')) && c[1..].chars().all(|x| x.is_ascii_digit())
+}
+
+/// ชื่อเว็บที่จะลองก่อน r18.dev ตามชนิดรหัส (ไว้ทดสอบลำดับโดยไม่ต้องออกเน็ต)
+pub fn first_site_names(kind: &str, code: &str) -> Vec<&'static str> {
+    match kind {
+        "fc2" => vec!["FC2"],
+        "uncensored" if date_code(code, '-') => vec!["Caribbeancom"],
+        "uncensored" if date_code(code, '_') => vec!["1Pondo"],
+        "uncensored" if tokyohot_code(code) => vec!["Tokyo-Hot"],
+        _ => vec![],
+    }
+}
+
+fn get(url: &str, proxy: &str) -> Result<String, String> {
+    http_get_opts(url, proxy, None, BROWSER_UA)
+}
+
+/// เว็บของค่ายไม่เซ็นเซอร์ ลองก่อน r18.dev
+pub(super) fn first_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, proxy: &'a str) -> Vec<(&'static str, Run<'a>)> {
+    let mut out: Vec<(&'static str, Run<'a>)> = vec![];
+    for name in first_site_names(kind, code) {
+        let run: Run<'a> = match name {
+            "FC2" => Box::new(move || {
+                let num = fc2_number(code);
+                let html = pace::call("FC2", || get(&format!("https://adult.contents.fc2.com/article/{num}/"), proxy))?;
+                parse_fc2(&html, movie_id, code).and_then(|m| checked_code(m, code, "FC2"))
+            }),
+            "Caribbeancom" => Box::new(move || {
+                // หน้าภาษาญี่ปุ่นเป็น EUC-JP ถอดรหัสเองก่อนอ่าน
+                let bytes = pace::call("Caribbeancom", || http_get_bytes(&format!("https://www.caribbeancom.com/moviepages/{code}/index.html"), proxy, None, BROWSER_UA, 20))?;
+                let (html, _, _) = encoding_rs::EUC_JP.decode(&bytes);
+                parse_carib(&html, movie_id, code)
+            }),
+            "1Pondo" => Box::new(move || {
+                // รหัสขีดล่างใช้ร่วมกันหลายค่ายในตระกูลเดียวกัน ไล่ทีละค่ายจนเจอ
+                let mut why = vec![];
+                for (site, host) in D2PASS {
+                    let url = format!("https://{host}/dyn/phpauto/movie_details/movie_id/{code}.json");
+                    match pace::call(site, || get(&url, proxy)).and_then(|t| parse_d2pass_json(&t, movie_id, code, site)) {
+                        Ok(m) => return Ok(m),
+                        Err(e) => why.push(format!("{site} {e}")),
+                    }
+                }
+                Err(why.join(" · "))
+            }),
+            "Tokyo-Hot" => Box::new(move || {
+                let q = code.to_ascii_lowercase();
+                let list = pace::call("Tokyo-Hot", || get(&format!("https://my.tokyo-hot.com/product/?q={q}&lang=ja"), proxy))?;
+                let id = parse_tokyohot_search(&list, &q).ok_or_else(|| format!("Tokyo-Hot ไม่มีเรื่อง {q}"))?;
+                let html = pace::call("Tokyo-Hot", || get(&format!("https://my.tokyo-hot.com/product/{id}/?lang=ja"), proxy))?;
+                parse_tokyohot_detail(&html, movie_id, &q)
+            }),
+            _ => continue,
+        };
+        out.push((name, run));
+    }
+    out
+}
+
+/// ชื่อเว็บเสริมที่ต่อท้ายเว็บเดิมตามชนิดรหัส (ไว้ทดสอบลำดับโดยไม่ต้องออกเน็ต)
+/// รหัสค่ายทั่วไป Jav321 libredmm DLgetchu · FC2 libredmm (รวม FC2 ไว้ด้วย) · ไม่เซ็นเซอร์ AVEntertainment (ขาย Sky High Tokyo-Hot 1Pondo HEYZO ฉบับดาวน์โหลด)
+pub fn late_site_names(kind: &str, has_cids: bool) -> Vec<&'static str> {
+    match kind {
+        "standard" if has_cids => vec!["Jav321", "libredmm", "DLgetchu"],
+        "standard" => vec!["libredmm", "DLgetchu"],
+        "fc2" => vec!["libredmm"],
+        "uncensored" => vec!["AVEntertainment"],
+        _ => vec![],
+    }
+}
+
+/// เว็บเสริมต่อท้ายเว็บเดิม (BUGS ข้อ 471.3 475.1 ตามวิธีของ Javinizer Go)
+pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, proxy: &'a str, cids: &'a [String]) -> Vec<(&'static str, Run<'a>)> {
+    let mut out: Vec<(&'static str, Run<'a>)> = vec![];
+    for name in late_site_names(kind, !cids.is_empty()) {
+        let run: Run<'a> = match name {
+            // Jav321 เปิดตามรหัสภายใน (รหัสจากตารางเลขค่ายก่อน แล้วแบบไม่มีเลขค่าย)
+            "Jav321" => Box::new(move || {
+                let mut why = vec![];
+                for cid in cids {
+                    match pace::call("Jav321", || get(&format!("https://www.jav321.com/video/{cid}"), proxy)).and_then(|t| parse_jav321(&t, movie_id, code)).and_then(|m| checked_code(m, code, "Jav321")) {
+                        Ok(m) => return Ok(m),
+                        Err(e) => why.push(format!("{cid}: {e}")),
+                    }
+                }
+                Err(why.join(" · "))
+            }),
+            // libredmm ตอบ 202 ตอนยังเตรียมข้อมูล รอแล้วถามซ้ำไม่เกินสามรอบ · มีหลายเรื่องรหัสซ้ำ ถามรหัสที่เว็บแนะนำต่ออีกครั้ง
+            "libredmm" => Box::new(move || {
+                let mut ask = code.to_string();
+                let mut redirected = false;
+                for round in 0..3 {
+                    let text = pace::call("libredmm", || get(&format!("https://www.libredmm.com/api/v1/movies/{ask}"), proxy))?;
+                    match parse_libredmm(&text, movie_id, code)? {
+                        Libre::Found(m) => return checked_code(*m, code, "libredmm"),
+                        Libre::Retry(c) if !redirected => {
+                            ask = c;
+                            redirected = true;
+                        }
+                        Libre::Retry(_) => break,
+                        Libre::Pending if round < 2 => std::thread::sleep(std::time::Duration::from_secs(3)),
+                        Libre::Pending => return Err("libredmm ยังเตรียมข้อมูลไม่เสร็จ ลองดึงใหม่อีกครู่".into()),
+                    }
+                }
+                Err(format!("libredmm ไม่มีเรื่อง {code}"))
+            }),
+            // AVE ต้องใส่ lang กับ v ไม่งั้นพาไปหน้า 404 (ลองแล้ว 12 ธ.ค. 2569 ที่อยู่ในโค้ด Javinizer ตอบ 404)
+            "AVEntertainment" => Box::new(move || {
+                let list = pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/search?keyword={code}&lang=2&v=1"), proxy))?;
+                let mut why = vec![];
+                for pro in ave_detail_links(&list) {
+                    match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code)) {
+                        Ok(m) => return Ok(m),
+                        Err(e) => why.push(e),
+                    }
+                }
+                Err(if why.is_empty() { format!("AVEntertainment ไม่มีเรื่อง {code}") } else { why.join(" · ") })
+            }),
+            // DLgetchu เป็น EUC-JP และไม่มีช่องรหัส รับเฉพาะเรื่องที่ชื่อมีรหัส
+            "DLgetchu" => Box::new(move || {
+                let euc = |url: String| -> Result<String, String> {
+                    let b = pace::call("DLgetchu", || http_get_bytes(&url, proxy, None, BROWSER_UA, 20))?;
+                    Ok(encoding_rs::EUC_JP.decode(&b).0.into_owned())
+                };
+                let list = euc(format!("https://dl.getchu.com/search/search_list.php?search_keyword={code}&action=search"))?;
+                let id = dlgetchu_pick(&list, code).ok_or_else(|| format!("DLgetchu ไม่มีเรื่อง {code}"))?;
+                parse_dlgetchu(&euc(format!("https://dl.getchu.com/i/item{id}"))?, movie_id, code)
+            }),
+            _ => continue,
+        };
+        out.push((name, run));
+    }
+    out
+}
+
+/// ปกความละเอียดสูง ลอง XCITY ก่อน แล้ว av-channel · รับเฉพาะรูปกว้างตั้งแต่ 1000 จุด คืน (ชื่อเว็บ, ที่อยู่รูป)
+pub(super) fn hires_cover(code: &str, proxy: &str, skip: &[String]) -> Option<(&'static str, String)> {
+    let (label, number) = label_number(code)?;
+    // เว็บที่ปิดไว้ในหน้าตั้งค่าไม่ลอง (BUGS ข้อ 476.5)
+    let off = |site: &str| skip.iter().any(|s| s == site);
+    let wide = |url: &str| -> bool { http_get_head(url, proxy, BROWSER_UA).ok().and_then(|b| jpeg_size(&b)).is_some_and(|(w, _)| w >= MIN_WIDTH) };
+    if !off("XCITY")
+        && let Ok(list) = pace::call("XCITY", || get(&xcity_search_url(&label, &number), proxy))
+    {
+        for url in xcity_detail_links(&list) {
+            if let Ok(page) = pace::call("XCITY", || get(&url, proxy))
+                && let Some(img) = xcity_spread(&page, &label, &number)
+            {
+                if wide(&img) {
+                    return Some(("XCITY", img));
+                }
+                break;
+            }
+        }
+    }
+    for kw in avch_keywords(&label, &number).into_iter().filter(|_| !off("av-channel")) {
+        if let Ok(page) = pace::call("av-channel", || get(&format!("https://www.av-channel.com/keyword/?searchKeyword={kw}"), proxy))
+            && let Some(id) = avch_site_id(&page, &label, &number)
+        {
+            let img = avch_cover(&id);
+            return wide(&img).then_some(("av-channel", img));
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+#[path = "fetch_more_tests.rs"]
+mod fetch_more_tests;

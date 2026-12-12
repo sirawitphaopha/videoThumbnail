@@ -1,0 +1,54 @@
+/* ค้นหา ตัวกรอง และตัวเรียงของชั้นวาง รวมของคลังหนังผู้ใหญ่ (ค้นชื่อนักแสดง รหัส ค่าย แท็ก · กรองนักแสดง ค่าย แท็ก ปี สถานะข้อมูล)
+   แยกจาก ShelfPage.tsx ตอนก้อน ShelfPage ยาวเกิน 200 บรรทัด (BUGS ข้อ 471.6)
+   เพิ่ม 471.6 เรียงตามวันออก กรองตามปี วันออกไม่ขึ้นบนการ์ดชั้นวาง อยู่ในแผงรายละเอียดคำว่า วางขาย (พี่กันสั่ง "ให้เรียงตามวันออกได้ กรองตามปีได้ เเต่ไม่อยุ่บนการ์ดบนชั้น เเต่ตอนกดดูรายละเอียดมันจะไปอยู่ตรงนี้") */
+import { useMemo } from "react";
+import type { JavMeta, Movie } from "../../lib/api";
+import { actressLabel, isFavActress } from "../../lib/javMeta";
+import { searchByName } from "../../lib/thaiSearch";
+import { sortMovies, sortByRelease } from "./common";
+import { withCover } from "./ShelfGrid";
+import type { JavFilter } from "./JavParts";
+
+type Args = {
+  inScope: Movie[];
+  query: string;
+  adult: boolean;
+  jav: Record<string, JavMeta>;
+  javFilter: JavFilter;
+  javNameMode: "romaji" | "kanji" | "both";
+  javFavs: string[];
+  sort: string;
+  reminder: number;
+  orient: "tall" | "wide";
+};
+
+/** ผ่านตัวกรองคลังหนังผู้ใหญ่ไหม · ปีเทียบสี่ตัวแรกของวันออก (เว็บส่งแบบ 2024-05-17) เรื่องที่ไม่มีวันออกไม่ผ่านตอนเลือกปี */
+export function passJav(x: JavMeta | undefined, f: JavFilter, mode: Args["javNameMode"], favs: string[]): boolean {
+  if (f.state === "has" && !x) return false;
+  if (f.state === "none" && x) return false;
+  if (f.actress && !(x?.actresses ?? []).some((a) => actressLabel(a, mode) === f.actress)) return false;
+  if (f.favOnly && !(x?.actresses ?? []).some((a) => isFavActress(favs, actressLabel(a, mode)))) return false;
+  // ค่ายเทียบแบบไม่สนตัวพิมพ์ (BUGS ข้อ 424)
+  if (f.studio && (x?.studio ?? "").toLowerCase() !== f.studio.toLowerCase()) return false;
+  if (f.tag && !(x?.tags ?? []).includes(f.tag)) return false;
+  if (f.year && !(x?.releaseDate ?? "").startsWith(f.year)) return false;
+  return true;
+}
+
+export function useJavShelf({ inScope, query, adult, jav, javFilter, javNameMode, javFavs, sort, reminder, orient }: Args) {
+  const found = useMemo(() => searchByName(inScope, query, (m) => {
+    if (!adult) return m.name;
+    const x = jav[m.id];
+    if (!x) return m.name;
+    return [m.name, x.code, x.titleOrig, x.titleEn, x.studio, ...x.actresses.map((a) => `${a.name} ${a.romaji} ${a.kanji}`), ...x.tags].filter(Boolean).join(" ");
+  }), [inScope, query, adult, jav]);
+  const javFiltered = useMemo(() => (adult ? found.items.filter((m) => passJav(jav[m.id], javFilter, javNameMode, javFavs)) : found.items), [adult, found.items, jav, javFilter, javNameMode, javFavs]);
+  const covered = useMemo(() => {
+    // เรียงตามวันออกใช้ได้เฉพาะคลังหนังผู้ใหญ่ ชั้นวางปกติไม่มีวันออก กลับไปเรียงตามชื่อแบบเดิม
+    const sorted = adult && (sort === "release" || sort === "release-asc")
+      ? sortByRelease(javFiltered, (m) => jav[m.id]?.releaseDate ?? "", sort === "release-asc")
+      : sortMovies(javFiltered, sort, reminder);
+    return sorted.map((m) => withCover(m, orient));
+  }, [javFiltered, sort, reminder, orient, adult, jav]);
+  return { found, covered };
+}

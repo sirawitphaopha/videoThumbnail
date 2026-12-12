@@ -33,7 +33,9 @@ check("ข้อ 72 ตัวดึงไล่ทุกเว็บที่ล
 check("ข้อ 72 ค่าตั้ง jav_field_priority กับ jav_fill_missing (ตั้งต้นเปิด) และกรองช่องหรือเว็บที่ไม่รู้จัก", st.includes("pub jav_field_priority:") && st.includes("jav_fill_missing: true,") && st.includes("merge::clean_priority(&self.jav_field_priority)"));
 const sj = rd("src/pages/settings/SetJavFields.tsx");
 const fieldsRs = (mg.match(/pub const FIELDS: \[&str; \d+\] = \[([^\]]+)\]/)?.[1] ?? "").match(/"(\w+)"/g)?.map((x) => x.slice(1, -1)) ?? [];
-const fieldsTs = [...sj.matchAll(/\["(\w+)", "[^"]+"\]/g)].map((m) => m[1]);
+// อ่านเฉพาะรายการ JAV_FIELDS (BUGS ข้อ 476.5 เพิ่ม HIRES_SITES ที่รูปแบบเหมือนกัน ตัวตรวจเดิมนับรวมเป็นช่อง)
+const fieldsBlock = sj.slice(sj.indexOf("export const JAV_FIELDS"), sj.indexOf("];", sj.indexOf("export const JAV_FIELDS")));
+const fieldsTs = [...fieldsBlock.matchAll(/\["(\w+)", "[^"]+"\]/g)].map((m) => m[1]);
 check("ข้อ 72 หน้าตั้งค่ามีทุกช่องตรงกับฝั่ง Rust 12 ช่อง", fieldsRs.length === 12 && JSON.stringify(fieldsRs) === JSON.stringify(fieldsTs));
 check("ข้อ 72 ตัวเติมช่องว่างจากหน้าต่างเว็บใช้ตัวรวมกลาง ไม่มีตัวเดิมซ้ำใน webview.rs", wv.includes("super::merge::fill_empty(old, meta)") && !wv.includes("fn merge_aliases"));
 
@@ -65,6 +67,70 @@ check("ข้อ 75 หน้าขอบคุณบอกว่าใช้ข
 const un = rd(J + "uncensor.rs"), uc = rd("src-tauri/data/javinizer-uncensor.csv");
 check("ข้อ 470.10 ตารางแทนคำของ Javinizer ฝังมา และตัวดึงแทนคำทุกเรื่องหลังรวมผล", uc.startsWith("Original,Replacement") && uc.includes("A*****t,Assault") && un.includes('include_str!("../../../data/javinizer-uncensor.csv")') && fe.includes("super::uncensor::fix(&mut got);") && fe.indexOf("names::fix(&names_app, &mut got);") < fe.indexOf("super::uncensor::fix(&mut got);"));
 check("ข้อ 470.10 แทนเฉพาะช่องภาษาอังกฤษ ไม่แตะชื่อเรื่องญี่ปุ่น", un.includes("m.title_en = fix_text(") && !un.includes("m.title_orig = fix_text("));
+
+// BUGS ข้อ 471.6 เรียงตามวันออก กรองตามปี วันออกไม่ขึ้นบนการ์ด
+const cm = rd("src/pages/shelf/common.tsx"), uj = rd("src/pages/shelf/useJavShelf.ts"), sm = rd("src/pages/shelf/SortMenu.tsx"), sp = rd("src/pages/shelf/ShelfPage.tsx"), grid = rd("src/pages/shelf/ShelfGrid.tsx");
+check("ข้อ 471.6 เมนูเรียงของคลังหนังผู้ใหญ่มีวันออกใหม่ไปเก่ากับเก่าไปใหม่ ชั้นวางปกติไม่มี", cm.includes('{ value: "release", label: "วันออก ใหม่ไปเก่า" }') && cm.includes('{ value: "release-asc", label: "วันออก เก่าไปใหม่" }') && sp.includes("extra={adult ? JAV_SORTS : undefined}") && sm.includes("const sorts = extra ? [...SORTS, ...extra] : SORTS;"));
+check("ข้อ 471.6 ชั้นวางปกติที่ค่าเรียงค้างเป็นวันออก ปุ่มบอกเรียงตามชื่อ ตรงกับที่ชั้นเรียงจริง", sm.includes("(sorts.find((o) => o.value === sort) ?? SORTS[0]).label") && uj.includes('adult && (sort === "release" || sort === "release-asc")'));
+// รันตัวเรียงจริง แปลงจาก TypeScript ด้วยการตัดชนิดออก
+const srcSort = (cm.match(/export function sortByRelease[\s\S]*?\n}\n/) ?? [""])[0].replace(/export /, "").replace(/\(list: Movie\[\], dateOf: \(m: Movie\) => string, asc: boolean\): Movie\[\]/, "(list, dateOf, asc)");
+let sortOk = false;
+try {
+  const byName = (a, b) => a.name.localeCompare(b.name, "th");
+  const fn = new Function("byName", srcSort + "\nreturn sortByRelease;")(byName);
+  const ms = [{ name: "e", d: "" }, { name: "d", d: "2023-01-05" }, { name: "b", d: "2024-11-30" }, { name: "a", d: "2023-01-05" }, { name: "c", d: "" }];
+  const desc = fn(ms, (m) => m.d, false).map((m) => m.name).join(""), asc = fn(ms, (m) => m.d, true).map((m) => m.name).join("");
+  sortOk = desc === "badce" && asc === "adbce";
+} catch { sortOk = false; }
+check("ข้อ 471.6 เรียงตามวันออกจริง ใหม่ไปเก่า badce เก่าไปใหม่ adbce เรื่องไม่มีวันออกไปท้ายทั้งสองทาง วันเท่ากันเรียงตามชื่อ", sortOk);
+check("ข้อ 471.6 กรองปีเทียบสี่ตัวแรกของวันออก และตัวกรองมีช่องปี", uj.includes('if (f.year && !(x?.releaseDate ?? "").startsWith(f.year)) return false;') && parts.includes("year: string;") && sp.includes('year: "", state: "all"'));
+check("ข้อ 471.6 แถบตัวกรองมีดรอปดาวน์กรองปีพร้อมจำนวนเรื่อง ปุ่มล้างตัวกรองล้างปีด้วย", parts.includes('<Dropdown label="กรองปี" value={p.filter.year}') && parts.includes("p.filter.year ||") && parts.includes('tag: "", year: "", state: "all", favOnly: false })') && parts.includes("note: String(yearN.get(y) ?? 0)"));
+check("ข้อ 471.6 วันออกไม่ขึ้นบนการ์ดชั้นวาง แต่ขึ้นในแผงรายละเอียดคำว่า วางขาย", !grid.includes("releaseDate") && parts.includes("วางขาย <span className=\"nw\">{meta.releaseDate}</span>"));
+check("ข้อ 471.6 แบ่งก้อน ShelfPage การ์ดเตือนย้ายไป ShelfNotices data-* เดิมครบ", ["data-link-resume", "data-drive-low-shelf", "data-drive-low-go", "data-drive-low-open", "data-drive-low-later", "data-drive-low-chip", "data-folder-missing"].every((x) => rd("src/pages/shelf/ShelfNotices.tsx").includes(x)) && !sp.includes("driveLater.add"));
+
+// BUGS ข้อ 471.2 รูปนักแสดงลง .actors แบบ Javinizer
+const act = rd(J + "actors.rs"), acT = rd(J + "actors_tests.rs");
+check("ข้อ 471.2 ส่งออก .nfo แล้วโหลดรูปนักแสดงลง .actors บนเธรดแยก หลังเขียน .nfo เสร็จ", mod.includes("pub mod actors;") && mod.indexOf('actlog::note("ส่งออก .nfo"') < mod.indexOf("actors::spawn(&app, meta, PathBuf::from(&movie_path));") && act.includes("std::thread::spawn(move ||"));
+check("ข้อ 471.2 ชื่อไฟล์มาจากชื่อเดียวกับ <actor><name> ใน .nfo ช่องว่างเป็นขีดล่าง ไม่ทับรูปเดิม เฉพาะ http https", nfo.includes("pub fn nfo_name(a: &Actress) -> &str") && nfo.includes("let name = nfo_name(a);") && act.includes("super::nfo::nfo_name(a)") && act.includes("if dest.exists() {") && act.includes('url.starts_with("https://")') && act.includes('pub const DIR: &str = ".actors";'));
+check("ข้อ 471.2 ตรวจค่าตั้งกับสวิตช์ออกเน็ตก่อนโหลด ค่าตั้ง jav_actor_thumbs ตั้งต้นเปิด หน้าตั้งค่ามีสวิตช์", act.includes("if !on || !online {") && st.includes("pub jav_actor_thumbs: bool,") && st.includes("jav_actor_thumbs: true,") && rd("src/pages/settings/SetAdult.tsx").includes("data-jav-actor-thumbs") && rd("src/pages/settings/SetAdult.tsx").includes("s.javActorThumbs ?? true"));
+check("ข้อ 471.2 เทส Rust ครบสี่ข้อ ชื่อไฟล์ ข้ามและตัดซ้ำ ชื่อตรง .nfo ไม่มีโฟลเดอร์", ["fn file_name_kodi_style", "fn plan_skips_and_dedupes", "fn file_name_matches_nfo_actor_name", "fn plan_without_parent_is_empty"].every((x) => acT.includes(x)) && act.includes('#[path = "actors_tests.rs"]'));
+
+// BUGS ข้อ 471.3 เว็บดึงข้อมูลเพิ่มตาม Javinizer
+const fm = rd(J + "fetch_more.rs"), fu = rd(J + "fetch_uncensored.rs"), f321 = rd(J + "fetch_jav321.rs"), jc = rd("src-tauri/src/media/javcode.rs");
+check("ข้อ 471.3 รหัสไม่เซ็นเซอร์ลองเว็บของค่ายก่อน r18.dev และ Jav321 ต่อท้าย JavLibrary ไม่ใช้ตอนดึงแบบเร็ว", fe.includes("sources.extend(fetch_more::first_sources(&parsed.kind, &code, &movie_id, &proxy));") && fe.indexOf("fetch_more::first_sources") < fe.indexOf('sources.push(("r18.dev"') && fe.indexOf('sources.push(("JavLibrary"') < fe.indexOf("fetch_more::late_sources") && /if !quick \{\s*sources\.extend\(fetch_more::first_sources/.test(fe));
+check("ข้อ 471.3 เลือกเว็บตามชนิดรหัส FC2 Caribbeancom (ขีดกลาง) ตระกูล 1Pondo (ขีดล่าง) Tokyo-Hot", ['"fc2" => vec!["FC2"]', `"uncensored" if date_code(code, '-') => vec!["Caribbeancom"]`, `"uncensored" if date_code(code, '_') => vec!["1Pondo"]`, '"uncensored" if tokyohot_code(code) => vec!["Tokyo-Hot"]'].every((x) => fm.includes(x)));
+check("ข้อ 471.3 หน้า Caribbeancom ถอดรหัส EUC-JP ก่อนอ่าน และตัวดึงมีแบบไบต์ดิบ", fm.includes("encoding_rs::EUC_JP.decode(&bytes)") && fe.includes("pub(crate) fn http_get_bytes("));
+check("ข้อ 471.3 ตัวอ่านทุกเว็บเช็กว่าเป็นเรื่องที่ขอ (FC2 twitter:title Caribbeancom รหัสในหน้า 1Pondo MovieID Tokyo-Hot 作品番号 Jav321 checked_code)", fu.includes('!raw_title.contains(&format!("FC2-PPV-{num}"))') && fu.includes("if !html.contains(code) {") && fu.includes("!id.eq_ignore_ascii_case(code)") && fu.includes("if !no.eq_ignore_ascii_case(code) {") && fm.includes('checked_code(m, code, "Jav321")'));
+check("ข้อ 471.3 เลข FC2 เอาหลังขีดสุดท้าย ตัวดึงกับตัวอ่านใช้ฟังก์ชันเดียวกัน", fu.includes("pub fn fc2_number(code: &str) -> String") && fu.includes("let num = fc2_number(code);") && fm.includes("let num = fc2_number(code);") && !fm.includes("code.chars().filter(char::is_ascii_digit)"));
+check("ข้อ 471.3 Jav321 อ่านรูปนักแสดงทีละแท็กรูป ไม่โดนลิงก์สำรองใน onerror", f321.includes('html.split("<img").skip(1)') && rd(J + "fetch_jav321_tests.rs").includes("this.onerror=null;this.src='https://www.jav321.com/mono/actjpgs/joyu_a.jpg'"));
+const sitesRs = (mg.match(/pub const SITES: \[&str; \d+\] = \[([^\]]+)\]/)?.[1] ?? "").match(/"([^"]+)"/g)?.map((x) => x.slice(1, -1)) ?? [];
+const sitesTs = (sj.match(/export const JAV_SITES = \[([^\]]+)\]/)?.[1] ?? "").match(/"([^"]+)"/g)?.map((x) => x.slice(1, -1)) ?? [];
+check("ข้อ 471.3 475.1 รายชื่อเว็บในหน้าตั้งค่าตรงกับฝั่ง Rust 17 เว็บ เว็บใหม่ทุกตัวอยู่ในรายชื่อ", sitesRs.length === 17 && ["libredmm", "AVEntertainment", "DLgetchu"].every((x) => sitesRs.includes(x)) && JSON.stringify(sitesRs) === JSON.stringify(sitesTs) && ["Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot"].every((x) => sitesRs.includes(x)));
+check("ข้อ 471.3 ตัวแกะรหัสคงขีดล่างของ 1Pondo ไม่แปลงเป็นขีดกลางของ Caribbeancom", jc.includes("let sep = if b[i + 6] == b'_' { '_' } else { '-' };") && rd("src-tauri/src/media/javcode_tests.rs").includes('assert_eq!(r5.code, "010123_001");'));
+check("ข้อ 471.3 เทส Rust ของเว็บใหม่ครบ (FC2 Caribbeancom 1Pondo Tokyo-Hot Jav321 ลำดับเว็บ)", ["fn fc2_reads_meta_not_hidden_text", "fn carib_reads_spec_list", "fn d2pass_json_fields_and_site", "fn tokyohot_search_and_detail", "fn mmss_and_date_helpers", "fn fc2_number_is_after_last_dash"].every((x) => rd(J + "fetch_uncensored_tests.rs").includes(x)) && rd(J + "fetch_jav321_tests.rs").includes("fn jav321_fields") && rd(J + "fetch_more_tests.rs").includes("fn first_sites_by_code_kind"));
+
+// BUGS ข้อ 475 เว็บชุดสองตามวิธีของ Javinizer Go กับปกความละเอียดสูง
+const fx = rd(J + "fetch_extra.rs"), fh = rd(J + "fetch_hires.rs"), fmore = rd(J + "fetch_more.rs");
+check("ข้อ 475.1 ลำดับเว็บเสริม รหัสทั่วไป Jav321 libredmm DLgetchu · FC2 libredmm · ไม่เซ็นเซอร์ AVEntertainment", fmore.includes('"standard" if has_cids => vec!["Jav321", "libredmm", "DLgetchu"]') && fmore.includes('"fc2" => vec!["libredmm"]') && fmore.includes('"uncensored" => vec!["AVEntertainment"]'));
+check("ข้อ 475.1 libredmm ใช้ /api/v1/movies รอเมื่อตอบว่ากำลังเตรียม เลือกเรื่องที่เว็บแนะนำเมื่อรหัสซ้ำ", fmore.includes("https://www.libredmm.com/api/v1/movies/{ask}") && fmore.includes("Libre::Pending if round < 2") && fx.includes('w.get("preferred").and_then(Value::as_bool) == Some(true)'));
+check("ข้อ 475.1 AVEntertainment ค้นแบบใส่ lang กับ v (ที่อยู่ของ Javinizer ตอบ 404) ตัด DL หน้าเลขสินค้าแล้วเทียบรหัส", fmore.includes("/ppv/search?keyword={code}&lang=2&v=1") && fx.includes('i.strip_prefix("DL")') && fx.includes("pub fn ave_same(item: &str, code: &str) -> bool"));
+check("ข้อ 475.1 DLgetchu ถอดรหัส EUC-JP และรับเฉพาะเรื่องที่ชื่อมีรหัส", fmore.includes('pace::call("DLgetchu"') && fmore.includes("encoding_rs::EUC_JP.decode(&b)") && fx.includes("norm_code(&text).contains(&want)") && fx.includes("!norm_code(&title).contains(&norm_code(code))"));
+check("ข้อ 475.4 ปกความละเอียดสูง XCITY ก่อน av-channel รับรูปกว้างตั้งแต่ 1000 จุด วัดจากหัวไฟล์ 64 KB", fh.includes("pub const MIN_WIDTH: u32 = 1000;") && fmore.indexOf('pace::call("XCITY"') < fmore.indexOf('pace::call("av-channel"') && fe.includes('&["-r", "0-65535"]') && fh.includes("pub fn jpeg_size(b: &[u8]) -> Option<(u32, u32)>"));
+check("ข้อ 475.4 ตัวดึงใช้ปกความละเอียดสูงเมื่อเปิดค่าตั้ง ไม่ใช่ดึงแบบเร็ว และไม่ได้ตั้งเว็บของช่องปกเอง", fe.includes('if hires && !quick && !prio.contains_key("cover")') && st.includes("pub jav_hires_covers: bool,") && st.includes("jav_hires_covers: true,") && sj.includes("data-jav-hires") && sj.includes("p.s.javHiresCovers ?? true"));
+check("ข้อ 475.2 ให้เครดิต Javinizer Go (MIT) ในหัวไฟล์ตัวอ่านที่ยกวิธีมา", fx.includes("Javinizer Go 1.8.0 (MIT") && fh.includes("Javinizer Go 1.8.0 (MIT"));
+check("ข้อ 475 เทส Rust ครบ (libredmm AVE DLgetchu JPEG XCITY av-channel ลำดับเว็บ)", ["fn libredmm_movie_fields", "fn libredmm_retry_pending_and_missing", "fn ave_search_detail_and_match", "fn dlgetchu_pick_and_detail"].every((x) => rd(J + "fetch_extra_tests.rs").includes(x)) && ["fn jpeg_size_reads_sof", "fn xcity_links_and_spread", "fn avchannel_site_id_and_cover", "fn label_number_and_keywords"].every((x) => rd(J + "fetch_hires_tests.rs").includes(x)) && rd(J + "fetch_more_tests.rs").includes("fn late_sites_by_code_kind"));
+
+// BUGS ข้อ 476 ปกจากทุกเว็บให้กดเลือก
+const cc = rd(J + "covers_cands.rs"), cvr = rd(J + "covers.rs"), ckp = rd(J + "covers_keep.rs");
+check("ข้อ 476.1 ข้อมูลเรื่องเก็บปกของทุกเว็บ ตัวรวมผลรวมลิงก์ซ้ำ หน้าต่างเว็บคงปกเดิม", mod.includes("pub covers: Vec<CoverSrc>,") && mg.includes("out.covers = cover_sources(results);") && mg.includes("out.covers = cover_sources(&[base, web.clone()]);"));
+check("ข้อ 476.3 รวมเฉพาะไฟล์ที่ไบต์เหมือนกันเป๊ะ (sha256) บอกทุกเว็บที่ให้ไฟล์นั้น ขนาดไฟล์ นามสกุล ขนาดภาพ", cc.includes("Sha256::digest(b)") && cc.includes("match out.iter_mut().find(|o| o.id == it.id)") && ["pub sites: Vec<String>,", "pub bytes: u64,", "pub ext: String,", "pub w: u32,"].every((x) => cc.includes(x)));
+check("ข้อ 476.1 เตรียมปกโหลดทุกตัวเลือก ตัวใหญ่กว่า 20% ไม่มีลายน้ำใช้แทน คงแบบที่คนเลือกไว้ก่อนคิดกรอบ", cvr.includes("rec.cands = build_cands(") && cvr.includes("bigger(&rec.cands, cur_w)") && cvr.indexOf("o.picked && has_choice(&rec, &o.chosen)") < cvr.indexOf("let (full_path, ps) = match rec.chosen.as_str()") && cc.includes("u64::from(c.w) * 10 >= u64::from(cur_w) * 12"));
+check("ข้อ 476.1 เลือกตัวเลือกด้วย cand:<รหัสไฟล์> จำไว้ ดึงซ้ำไม่ทับ ใช้ไฟล์ของตัวเลือกทั้งจับคู่และบันทึก PNG", cvr.includes('c.starts_with("cand:")') && cvr.includes("rec.picked = true;") && ckp.includes("super::covers::has_choice(rec, &old.chosen)") && rd("src/lib/api/jav.ts").includes("export function chosenPath(rec: CoverRec)"));
+check("ข้อ 476.1 หน้าดึงข้อมูลส่งรายการปกไปเตรียมปก", rd("src/pages/shelf/JavBatchDialog.tsx").includes("got.coverUrl, got.covers)"));
+check("ข้อ 476.5 ค่าตั้งดึงปกจากทุกเว็บ (ตั้งต้นเปิด) ไล่ครบทุกเว็บเมื่อเปิด เว็บที่ปิดไม่เอาปก", st.includes("jav_cover_collect: true,") && st.includes("pub jav_cover_skip: Vec<String>,") && fe.includes("!(collect && !quick)") && fe.includes("m.cover_url.clear();") && fmore.includes('let off = |site: &str| skip.iter().any(|s| s == site);'));
+check("ข้อ 476.2 หน้าต่างเทียบรูปมีแบบทั้งหมด วางทุกรูปข้างกัน", rd("src/components/ImageCompare.tsx").includes('data-icmp-mode="all"') && rd("src/pages/settings/JavCoverCands.tsx").includes('start="all"'));
+check("ข้อ 476 แบ่ง covers.rs ไม่เกิน 450 บรรทัด ตัวเรียนวิธีครอปไป covers_learn.rs เทสในไฟล์ไป covers_tests.rs", cvr.split("\n").length < 450 && rd(J + "covers_learn.rs").includes("pub async fn jav_crop_learn_folder") && lib.includes("app::javmeta::covers_learn::jav_crop_learn_folder") && !cvr.includes("mod tests {"));
+check("ข้อ 476 เทส Rust ของตัวเลือกปกกับตัวรวมรายการปก", ["fn ext_from_url", "fn sha_is_hex_and_byte_exact", "fn group_merges_only_identical_bytes", "fn bigger_needs_20_percent_and_no_watermark"].every((x) => rd(J + "covers_cands_tests.rs").includes(x)) && rd(J + "merge_tests.rs").includes("fn cover_sources_keep_every_site_and_merge_same_url"));
 
 const bad = results.filter((x) => !x).length;
 console.log(`\nผ่าน ${results.length - bad} ตก ${bad}`);

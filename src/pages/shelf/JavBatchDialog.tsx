@@ -105,7 +105,7 @@ export default function JavBatchDialog(p: {
       setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, busy: false, meta: got, checked: true, err: "", coverBusy: !!got.coverUrl } : x)));
       // ดึงข้อมูลแล้วได้ปกมาด้วย ทั้งปกฉบับดาวน์โหลดกับปกกล่องดีวีดี ครอปปกตั้งให้ (BUGS ข้อ 369.7.1 พี่กัน "มันจะมาทั้งปกเลย")
       if (got.coverUrl) {
-        const rec = await javApi.coverPrepare(r.movie.id, got.code || r.code.trim(), got.coverUrl).catch((e) => { toast({ kind: "warn", title: `โหลดปก ${r.code} ไม่สำเร็จ`, detail: String(e) }); return null; });
+        const rec = await javApi.coverPrepare(r.movie.id, got.code || r.code.trim(), got.coverUrl, got.covers).catch((e) => { toast({ kind: "warn", title: `โหลดปก ${r.code} ไม่สำเร็จ`, detail: String(e) }); return null; });
         setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, cover: rec, coverBusy: false } : x)));
       }
     } catch (e) {

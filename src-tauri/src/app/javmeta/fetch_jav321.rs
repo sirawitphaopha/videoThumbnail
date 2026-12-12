@@ -1,0 +1,105 @@
+//! ตัวอ่านหน้าเรื่องของ Jav321 (BUGS ข้อ 471.3 · เว็บที่ Javinizer ใช้ ดึงข้อมูลมาจาก FANZA ภาษาญี่ปุ่น)
+//! เปิดตรงด้วยรหัสภายใน https://www.jav321.com/video/<รหัสภายใน> เช่น ssis00001 ไม่ต้องส่งฟอร์มค้นหา
+//! ช่องอยู่ใน div col-md-9 เป็น `<b>ชื่อช่อง</b>: ค่า<br>` · มีรูปนักแสดงจาก FANZA ในแผงล่าง เติมให้ .actors ได้
+//! ห้ามใช้ unsafe / unwrap / expect
+
+use super::fetch_html::{between, strip_tags};
+use super::fields::{minutes_of, rating10};
+use super::{Actress, JavMeta};
+
+/// ค่าของช่องในก้อน col-md-9 · ตัดที่ `<br>` ตัวถัดไป
+fn field<'a>(info: &'a str, name: &str) -> Option<&'a str> {
+    let i = info.find(&format!("<b>{name}</b>"))?;
+    let rest = &info[i + name.len() + 7..];
+    let rest = rest.trim_start_matches(|c: char| c == ':' || c.is_whitespace());
+    Some(&rest[..rest.find("<br").unwrap_or(rest.len())])
+}
+
+fn anchors(block: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for part in block.split("<a ").skip(1) {
+        let Some(gt) = part.find('>') else { continue };
+        let t = strip_tags(part[gt + 1..].split("</a>").next().unwrap_or(""));
+        if !t.is_empty() && !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    out
+}
+
+pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
+    let Some(info) = between(html, "<div class=\"col-md-9\">", "</div>") else { return Err(format!("Jav321 ไม่มีเรื่อง {code}")) };
+    let no = field(info, "品番").map(strip_tags).unwrap_or_default();
+    if no.is_empty() {
+        return Err(format!("Jav321 ไม่มีเรื่อง {code}"));
+    }
+    // หัวเรื่องมีชื่อนักแสดงต่อท้าย และ <small> ซ้ำรหัสกับชื่อนักแสดง ตัดทั้งสองออก
+    let head = between(html, "<div class=\"panel-heading\"><h3>", "</h3>").unwrap_or("");
+    let mut title = strip_tags(head.split("<small>").next().unwrap_or(""));
+    let names = field(info, "出演者").map(anchors).unwrap_or_default();
+    for n in names.iter().rev() {
+        if let Some(t) = title.strip_suffix(n.as_str()) {
+            title = t.trim_end().to_string();
+        }
+    }
+    // รูปนักแสดงจากแผงล่าง <img src=".../mono/actjpgs/xxx.jpg" onerror="...ลิงก์สำรอง...">ชื่อ</a> อ่านทีละแท็กรูป
+    // (เดิมตัดข้อความตาม /mono/actjpgs/ ลิงก์สำรองใน onerror ทำให้ไม่เจอชื่อ ลองกับหน้าจริงแล้วรูปว่างทุกคน)
+    let thumb_of = |name: &str| -> String {
+        for part in html.split("<img").skip(1) {
+            let Some(gt) = part.find('>') else { continue };
+            let Some(src) = between(&part[..gt], "src=\"", "\"") else { continue };
+            if !src.contains("/mono/actjpgs/") || !src.ends_with(".jpg") {
+                continue;
+            }
+            if strip_tags(part[gt + 1..].split("</a>").next().unwrap_or("")) == name {
+                return src.replace("http://", "https://");
+            }
+        }
+        String::new()
+    };
+    let actresses = names
+        .iter()
+        .map(|n| {
+            let ascii = n.is_ascii();
+            Actress { name: n.clone(), romaji: if ascii { n.clone() } else { String::new() }, kanji: if ascii { String::new() } else { n.clone() }, aliases: vec![], thumb: thumb_of(n) }
+        })
+        .collect();
+    let cover = between(html, "<div class=\"col-md-3\"><img", ">")
+        .and_then(|t| between(t, "src=\"", "\""))
+        .map(|u| u.replace("http://", "https://").replace("ps.jpg", "pl.jpg"))
+        .unwrap_or_default();
+    // เรื่องย่ออยู่ใน col-md-12 ตัวแรกหลังวิดีโอตัวอย่างที่เป็นข้อความล้วน
+    let plot = html
+        .split("</video>")
+        .nth(1)
+        .map(|rest| {
+            rest.split("<div class=\"col-md-12\">")
+                .skip(1)
+                .map(|b| b.split("</div>").next().unwrap_or(""))
+                .find(|b| !b.trim_start().starts_with('<') && b.chars().count() > 20)
+                .map(strip_tags)
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+    Ok(JavMeta {
+        movie_id: movie_id.into(),
+        code: no.to_ascii_uppercase(),
+        title_orig: title,
+        release_date: field(info, "配信開始日").or_else(|| field(info, "発売日")).map(strip_tags).unwrap_or_default(),
+        studio: field(info, "メーカー").map(strip_tags).unwrap_or_default(),
+        label: field(info, "レーベル").map(strip_tags).unwrap_or_default(),
+        series: field(info, "シリーズ").map(strip_tags).unwrap_or_default(),
+        actresses,
+        tags: field(info, "ジャンル").map(anchors).unwrap_or_default(),
+        cover_url: cover,
+        plot,
+        runtime: field(info, "収録時間").map(|t| minutes_of(&strip_tags(t))).unwrap_or_default(),
+        rating: field(info, "平均評価").map(|t| rating10(&strip_tags(t), 5.0)).unwrap_or_default(),
+        source: "Jav321".into(),
+        ..Default::default()
+    })
+}
+
+#[cfg(test)]
+#[path = "fetch_jav321_tests.rs"]
+mod fetch_jav321_tests;

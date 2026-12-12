@@ -1,0 +1,56 @@
+//! เทสปกความละเอียดสูง XCITY av-channel กับตัวอ่านขนาด JPEG (BUGS ข้อ 475.1 475.4)
+use super::*;
+
+/// หัวไฟล์ JPEG สมมติ SOI APP0 แล้ว SOF ที่บอกกว้าง สูง
+fn jpeg(marker: u8, w: u16, h: u16) -> Vec<u8> {
+    let mut b = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+    b.extend_from_slice(&[0u8; 14]);
+    b.extend_from_slice(&[0xFF, 0xC4, 0x00, 0x04, 0x00, 0x00]);
+    b.extend_from_slice(&[0xFF, marker, 0x00, 0x11, 0x08]);
+    b.extend_from_slice(&h.to_be_bytes());
+    b.extend_from_slice(&w.to_be_bytes());
+    b.extend_from_slice(&[0x03, 0x01, 0x22, 0x00]);
+    b
+}
+
+#[test]
+fn jpeg_size_reads_sof() {
+    assert_eq!(jpeg_size(&jpeg(0xC0, 1600, 1080)), Some((1600, 1080)));
+    assert_eq!(jpeg_size(&jpeg(0xC2, 800, 538)), Some((800, 538)));
+    // DHT (C4) ไม่ใช่ช่องขนาด ต้องข้ามไปเจอ SOF
+    assert_eq!(jpeg_size(&jpeg(0xC1, 1280, 900)), Some((1280, 900)));
+    assert_eq!(jpeg_size(b"\x89PNG\r\n"), None);
+    assert_eq!(jpeg_size(&jpeg(0xC0, 1600, 1080)[..20]), None);
+}
+
+#[test]
+fn label_number_and_keywords() {
+    assert_eq!(label_number("STAR-835"), Some(("STAR".into(), "835".into())));
+    assert_eq!(label_number("kmds00078"), Some(("KMDS".into(), "00078".into())));
+    assert_eq!(label_number("010123-001"), None);
+    assert_eq!(label_number("FC2-PPV-1"), None);
+    assert_eq!(avch_keywords("KMDS", "78"), vec!["KMDS-78", "KMDS-00078"]);
+    assert_eq!(avch_keywords("ABCDE", "12345"), vec!["ABCDE-12345"]);
+}
+
+const XC_LIST: &str = r#"<a href="/avod/detail/?id=888">ranking outside</a><div id="searchResult"><a href="/avod/detail/?id=118151">a</a><a href="/avod/detail/?id=118151">b</a><a href="/avod/detail/?id=2">c</a><a href="/avod/detail/?id=3">d</a><a href="/avod/detail/?id=4">e</a></div><a href="/avod/detail/?id=999">outside</a>"#;
+const XC_PAGE: &str = r#"<span id="hinban">STAR835</span><img src="//faws.xcity.jp/package/medium/image/maker/sod/star835/f_1.jpg"><a href="//faws.xcity.jp/package-b/large/image/maker/sod/star835/b_1.jpg">"#;
+
+#[test]
+fn xcity_links_and_spread() {
+    assert_eq!(xcity_search_url("STAR", "835"), "https://xcity.jp/result_published/?genre=%2Fresult_published%2F&q=STAR835&sg=main&num=30");
+    assert_eq!(xcity_detail_links(XC_LIST), vec!["https://xcity.jp/avod/detail/?id=118151", "https://xcity.jp/avod/detail/?id=2", "https://xcity.jp/avod/detail/?id=3"]);
+    assert!(xcity_detail_links("<div>no result box</div>").is_empty());
+    assert_eq!(xcity_spread(XC_PAGE, "STAR", "835").as_deref(), Some("https://fs.xcity.jp/imgsrc/image/maker/sod/star835/b_1.jpg"));
+    // เลขสินค้าไม่ตรงไม่เอารูป
+    assert_eq!(xcity_spread(XC_PAGE, "STAR", "836"), None);
+    assert_eq!(xcity_spread(&XC_PAGE.replace("b_1.jpg", "b_1"), "STAR", "835").as_deref(), Some("https://faws.xcity.jp/package-b/large/image/maker/sod/star835/b_1"));
+}
+
+#[test]
+fn avchannel_site_id_and_cover() {
+    let page = r#"<a href="/c/KMDS-00079/">x</a><a href="/c/KMDS-00078/">y</a>"#;
+    assert_eq!(avch_site_id(page, "KMDS", "78").as_deref(), Some("KMDS-00078"));
+    assert_eq!(avch_site_id(page, "KMDS", "80"), None);
+    assert_eq!(avch_cover("KMDS-00078"), "https://img2.av-channel.com/pict/K/KMDS-00078/P/pac_a.jpg");
+}

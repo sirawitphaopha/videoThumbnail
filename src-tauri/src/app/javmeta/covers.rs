@@ -27,6 +27,8 @@ use super::covers_img::crop_geo;
 use super::covers_keep::{all_ids, keep_manual, merge_ids};
 // หารหัสภายในกับโหลดรูปปก แยกไป covers_url.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 444.1)
 use super::covers_url::{cid_in_url, dvd_cids, fetch_image, ps_url};
+use super::covers_cands::{bigger, build as build_cands, CandInput, CoverCand};
+use super::CoverSrc;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -62,6 +64,10 @@ pub struct CoverRec {
     pub geo: Option<crate::cover::poster_image::Geometry>,
     pub note: String,
     pub at: u64,
+    /// ปกจากทุกเว็บที่โหลดมาให้เลือก ไฟล์เดียวกันเป๊ะรวมเป็นตัวเดียว (BUGS ข้อ 476.1 476.3 · covers_cands.rs)
+    pub cands: Vec<CoverCand>,
+    /// คนกดเลือกแบบปกเอง ดึงซ้ำไม่เปลี่ยนแบบที่เลือก แม้ยังไม่ยืนยัน (BUGS ข้อ 476 ข้อเสนอ 5)
+    pub picked: bool,
 }
 
 static LOCK: Mutex<()> = Mutex::new(());
@@ -70,7 +76,7 @@ fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-fn dir_of(app: &AppHandle) -> Result<PathBuf, String> {
+pub(super) fn dir_of(app: &AppHandle) -> Result<PathBuf, String> {
     let d = app.path().app_local_data_dir().map_err(|e| format!("หาโฟลเดอร์เก็บข้อมูลไม่ได้ {e}"))?.join("jav_covers");
     fs::create_dir_all(&d).map_err(|e| format!("สร้างโฟลเดอร์ปกไม่ได้ {e}"))?;
     Ok(d)
@@ -97,19 +103,20 @@ fn file_key(code: &str) -> String {
 
 /// ดึงปกของเรื่องนี้ ทั้งปกฉบับดาวน์โหลดกับปกกล่องดีวีดี หาจุดครอป เทียบกับปกเดิมในเครื่อง · ยังไม่จับคู่
 #[tauri::command]
-pub async fn jav_cover_prepare(app: AppHandle, movie_id: String, code: String, cover_url: String) -> Result<CoverRec, String> {
+pub async fn jav_cover_prepare(app: AppHandle, movie_id: String, code: String, cover_url: String, covers: Option<Vec<CoverSrc>>) -> Result<CoverRec, String> {
     let (online, proxy) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
         (g.jav_online_enabled, g.jav_proxy.clone())
     };
     if !online { return Err("ปิดการออกเน็ตอยู่ในหน้าตั้งค่าคลังหนังผู้ใหญ่".into()); }
-    tauri::async_runtime::spawn_blocking(move || prepare(&app, &movie_id, &code, &cover_url, &proxy))
+    let covers = covers.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || prepare(&app, &movie_id, &code, &cover_url, &covers, &proxy))
         .await
         .map_err(|e| e.to_string())?
 }
 
-fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: &str) -> Result<CoverRec, String> {
+fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, covers: &[CoverSrc], proxy: &str) -> Result<CoverRec, String> {
     let code = code.trim().to_ascii_uppercase();
     let dir = dir_of(app)?;
     let key = file_key(&code);
@@ -138,11 +145,13 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
     }
     // ปกกล่องดีวีดี ลองรหัสภายในหลายแบบ เจอแบบแรกหยุด
     let mut dvd_ps = None;
+    let mut dvd_url = String::new();
     for cid in dvd_cids(app, &code, cid_in_url(cover_url).as_deref()) {
         let url = format!("https://pics.dmm.co.jp/mono/movie/adult/{cid}/{cid}pl.jpg");
         let dest = dir.join(format!("{key}-dvd.jpg"));
         if let Ok(Some(_)) = fetch_image(&url, &dest, proxy, true) {
             rec.dvd = Some(dest.to_string_lossy().to_string());
+            dvd_url = url.clone();
             let p = dir.join(format!("{key}-dvd-ps.jpg"));
             if fetch_image(&url.replace("pl.jpg", "ps.jpg"), &p, proxy, false).ok().flatten().is_some() { dvd_ps = Some(p); }
             prefix::learn_from_name(app, &format!("{cid}pl.jpg"), "ปกกล่องดีวีดีที่โหลดได้");
@@ -189,10 +198,25 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
         rec.existing = if pick == "dvd" { cv } else { cd };
     }
     rec.chosen = pick.to_string();
+    // ปกจากทุกเว็บเป็นตัวเลือก ตัวที่ใหญ่กว่าปกที่เลือกชัดเจนและไม่มีลายน้ำใช้แทน (BUGS ข้อ 476.1 · covers_cands.rs)
+    rec.cands = build_cands(&dir, &key, &cand_inputs(cover_url, covers, rec.digital.as_deref(), &dvd_url, rec.dvd.as_deref()), proxy);
+    let cur_w = chosen_path(&rec).and_then(|p| image::image_dimensions(p).ok()).map(|d| d.0).unwrap_or(0);
+    if let Some(c) = bigger(&rec.cands, cur_w) {
+        rec.chosen = format!("cand:{}", c.id);
+    }
+    // คนกดเลือกแบบปกไว้ (ยังไม่ยืนยันก็ตาม) คงแบบที่เลือก ก่อนคิดกรอบ กรอบจึงคิดจากรูปที่เลือก (BUGS ข้อ 476 ข้อเสนอ 5)
+    if let Some(o) = old.as_ref().filter(|o| o.picked && has_choice(&rec, &o.chosen)) {
+        rec.chosen = o.chosen.clone();
+        rec.picked = true;
+    }
     // ครอป
     let label = code.rsplit_once('-').map(|(l, _)| l.to_string()).unwrap_or_default();
     let mem = memory_all(app).get(&label).cloned();
-    let (full_path, ps) = if pick == "dvd" { (rec.dvd.clone(), dvd_ps) } else { (rec.digital.clone(), digital_ps) };
+    let (full_path, ps) = match rec.chosen.as_str() {
+        "dvd" => (rec.dvd.clone(), dvd_ps),
+        "digital" => (rec.digital.clone(), digital_ps),
+        _ => (chosen_path(&rec), None),
+    };
     if let Some(fp) = full_path {
         let full = open(&fp)?;
         let small = ps.and_then(|p| open(&p.to_string_lossy()).ok());
@@ -223,10 +247,10 @@ pub fn jav_cover_list(app: AppHandle) -> Result<Vec<CoverRec>, String> {
 #[tauri::command]
 pub fn jav_cover_update(app: AppHandle, code: String, chosen: Option<String>, x: Option<f32>, w: Option<f32>, confirmed: Option<bool>, geo: Option<crate::cover::poster_image::Geometry>) -> Result<CoverRec, String> {
     let mut rec = read_all(&app).remove(&code.to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
-    if let Some(c) = chosen.filter(|c| c == "digital" || c == "dvd") {
-        let ok = if c == "dvd" { rec.dvd.is_some() } else { rec.digital.is_some() };
-        if !ok { return Err("ไม่มีปกแบบนี้".into()); }
+    if let Some(c) = chosen.filter(|c| c == "digital" || c == "dvd" || c.starts_with("cand:")) {
+        if !has_choice(&rec, &c) { return Err("ไม่มีปกแบบนี้".into()); }
         rec.chosen = c;
+        rec.picked = true;
     }
     // ครอปเต็มรูป (กรอบเล็ก หรือหน้าต่างครอปของโปรแกรม) เก็บทั้งชุด ขอบซ้ายกับความกว้างใช้จดเรียนรู้ · ส่งแค่ x w คือกลับไปสูงเต็มภาพ (BUGS ข้อ 404.1 404.2)
     let (x, w) = match &geo {
@@ -265,7 +289,52 @@ pub fn jav_cover_update(app: AppHandle, code: String, chosen: Option<String>, x:
 }
 
 fn chosen_path(rec: &CoverRec) -> Option<String> {
-    if rec.chosen == "dvd" { rec.dvd.clone() } else { rec.digital.clone() }
+    match rec.chosen.as_str() {
+        "dvd" => rec.dvd.clone(),
+        c if c.starts_with("cand:") => cand_path(rec, c).or_else(|| rec.dvd.clone()).or_else(|| rec.digital.clone()),
+        _ => rec.digital.clone(),
+    }
+}
+
+/// ชื่อแบบปกที่ใช้ บอกในบันทึกการใช้งาน
+fn chosen_label(rec: &CoverRec) -> String {
+    match rec.chosen.as_str() {
+        "dvd" => "กล่องดีวีดี".into(),
+        "digital" => "ฉบับดาวน์โหลด".into(),
+        c => rec.cands.iter().find(|x| Some(x.id.as_str()) == c.strip_prefix("cand:")).map(|x| format!("จาก {}", x.sites.join(" + "))).unwrap_or_else(|| "ฉบับดาวน์โหลด".into()),
+    }
+}
+
+/// มีรูปของแบบนี้ไหม digital dvd หรือ cand:<id>
+pub(super) fn has_choice(rec: &CoverRec, c: &str) -> bool {
+    match c {
+        "dvd" => rec.dvd.is_some(),
+        "digital" => rec.digital.is_some(),
+        _ => cand_path(rec, c).is_some(),
+    }
+}
+
+/// ไฟล์ของตัวเลือก cand:<id>
+pub(super) fn cand_path(rec: &CoverRec, chosen: &str) -> Option<String> {
+    let id = chosen.strip_prefix("cand:")?;
+    rec.cands.iter().find(|c| c.id == id).map(|c| c.path.clone())
+}
+
+/// รูปที่จะโหลดเป็นตัวเลือก · ปกทุกเว็บตามลำดับ (ปกที่โหลดไว้แล้วไม่โหลดซ้ำ) แล้วปกกล่องดีวีดีของ FANZA
+/// ข้อมูลเก่าที่ยังไม่มีรายการปก ใช้ปกหลักเป็นตัวเลือกแรก
+fn cand_inputs(cover_url: &str, covers: &[CoverSrc], digital: Option<&str>, dvd_url: &str, dvd: Option<&str>) -> Vec<CandInput> {
+    let mut v: Vec<CandInput> = covers
+        .iter()
+        .filter(|c| c.url.starts_with("http"))
+        .map(|c| CandInput { site: c.site.clone(), url: c.url.clone(), path: if c.url == cover_url { digital.map(str::to_string) } else { None } })
+        .collect();
+    if v.is_empty() && cover_url.starts_with("http") && digital.is_some() {
+        v.push(CandInput { site: "ปกฉบับดาวน์โหลด".into(), url: cover_url.into(), path: digital.map(str::to_string) });
+    }
+    if let Some(p) = dvd {
+        v.push(CandInput { site: "FANZA กล่องดีวีดี".into(), url: dvd_url.into(), path: Some(p.to_string()) });
+    }
+    v
 }
 
 /// จับคู่ปกกับหนังผ่านระบบจับคู่ปก แบบจับคู่อย่างเดียว ไม่เขียนไฟล์ · ปกนอนคือรูปเต็ม ปกตั้งคือกรอบที่ครอป
@@ -300,7 +369,7 @@ pub async fn jav_cover_link(app: AppHandle, code: String) -> Result<CoverRec, St
     }
     rec.linked = true;
     save_rec(&app, &rec)?;
-    actlog::note("จับคู่ปกหนังผู้ใหญ่", &format!("{} · ปก{} · กรอบ {:.3} {:.3}", rec.code, if rec.chosen == "dvd" { "กล่องดีวีดี" } else { "ฉบับดาวน์โหลด" }, rec.x, rec.w));
+    actlog::note("จับคู่ปกหนังผู้ใหญ่", &format!("{} · ปก{} · กรอบ {:.3} {:.3}", rec.code, chosen_label(&rec), rec.x, rec.w));
     Ok(rec)
 }
 
@@ -336,81 +405,6 @@ pub async fn jav_cover_export_png(app: AppHandle, code: String) -> Result<String
     .map_err(|e| e.to_string())?
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CropEval {
-    pub file: String,
-    pub code: String,
-    /// คำตอบที่ถูกจากการเทียบปกเล็กของ FANZA (None เมื่อโหลดปกเล็กไม่ได้หรือเทียบไม่ผ่าน)
-    pub truth_x: Option<f32>,
-    pub truth_w: Option<f32>,
-    /// ตัวครอปเดาเองโดยไม่มีปกเล็ก
-    pub guess_x: f32,
-    pub guess_method: String,
-    pub guess_confident: bool,
-}
-
-/// เรียนวิธีครอปจากโฟลเดอร์รูปปก FANZA (ชื่อ pl) · โหลดปกเล็กของกล่องดีวีดีมาเทียบเป็นคำตอบที่ถูก จดลงที่จำตามค่าย
-/// และคืนผลที่ตัวครอปเดาเองโดยไม่มีปกเล็ก ไว้วัดว่าเดาถูกแค่ไหน (BUGS ข้อ 370.10 370.13 377 · พี่กันจะโหลดรูปปกจากทุกค่ายมาให้เรียน)
-#[tauri::command]
-pub async fn jav_crop_learn_folder(app: AppHandle, folder: String) -> Result<Vec<CropEval>, String> {
-    let (online, proxy) = {
-        let s = app.state::<SettingsStore>();
-        let g = s.current.lock_or_recover();
-        (g.jav_online_enabled, g.jav_proxy.clone())
-    };
-    tauri::async_runtime::spawn_blocking(move || {
-        let tmp = dir_of(&app)?.join("eval");
-        fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-        let mut names: Vec<String> = fs::read_dir(&folder).map_err(|e| format!("เปิดโฟลเดอร์ไม่ได้ {e}"))?
-            .flatten().map(|e| e.file_name().to_string_lossy().to_string())
-            .filter(|n| { let l = n.to_ascii_lowercase(); l.ends_with(".jpg") && l.contains("pl") }).collect();
-        names.sort();
-        let mut out = vec![];
-        for name in names {
-            let Some(cid) = prefix::cid_of_cover_name(&name) else { continue };
-            let code = crate::media::javcode::parse_code(&name).code;
-            let Ok(full) = open(&Path::new(&folder).join(&name).to_string_lossy()) else { continue };
-            let g = guess(&full, None, None, &|| if online { super::face::center_of(&app, &full, &proxy) } else { None });
-            let mut truth = None;
-            if online {
-                let p = tmp.join(format!("{cid}ps.jpg"));
-                let url = format!("https://pics.dmm.co.jp/mono/movie/adult/{cid}/{cid}ps.jpg");
-                if (p.is_file() || fetch_image(&url, &p, &proxy, false).ok().flatten().is_some())
-                    && let Ok(ps) = open(&p.to_string_lossy())
-                {
-                    // ตำแหน่งที่ปกเล็กชี้ เก็บไว้เทียบ ไม่จดเป็นที่จำของค่าย (ปกเล็กเลยเข้าไปในสัน BUGS ข้อ 382)
-                    if let Some((x, w, err)) = crate::media::imghash::find_horizontal(&full, &ps)
-                        && err < 22.0
-                    {
-                        truth = Some((x, w));
-                    }
-                }
-            }
-            out.push(CropEval { file: name, code, truth_x: truth.map(|t| t.0), truth_w: truth.map(|t| t.1), guess_x: g.x, guess_method: g.method, guess_confident: g.confident });
-        }
-        let n_truth = out.iter().filter(|r| r.truth_x.is_some()).count();
-        actlog::note("เรียนวิธีครอปจากโฟลเดอร์", &format!("{folder} · รูป {} · เทียบปกเล็กได้ {n_truth}", out.len()));
-        Ok(out)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn urls_and_keys() {
-        assert_eq!(cid_in_url("https://pics.dmm.co.jp/digital/video/snos00331/snos00331pl.jpg").as_deref(), Some("snos00331"));
-        assert_eq!(cid_in_url("https://pics.dmm.co.jp/mono/movie/adult/snos331/snos331pl.jpg").as_deref(), Some("snos331"));
-        assert_eq!(cid_in_url("https://c0.jdbstatic.com/covers/yw/Yw84NB.jpg"), None);
-        assert_eq!(ps_url("https://pics.dmm.co.jp/digital/video/a/apl.jpg").as_deref(), Some("https://pics.dmm.co.jp/digital/video/a/aps.jpg"));
-        assert_eq!(ps_url("https://c0.jdbstatic.com/covers/yw/Yw84NB.jpg"), None, "เว็บอื่นไม่มีปกเล็ก");
-        assert_eq!(file_key("SSIS-001"), "SSIS-001");
-        assert_eq!(watermark_of("https://c0.jdbstatic.com/covers/yw/Yw84NB.jpg"), Some("javdb.com"));
-        assert_eq!(watermark_of("https://pics.dmm.co.jp/digital/video/a/apl.jpg"), None);
-        assert_eq!(file_key("FC2-PPV-1/2"), "FC2-PPV-1_2");
-    }
-}
+#[path = "covers_tests.rs"]
+mod tests;

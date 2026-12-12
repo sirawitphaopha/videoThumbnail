@@ -88,6 +88,14 @@ export type Settings = {
   javFieldPriority?: Record<string, string>;
   /** ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง (ตั้งต้นเปิด) */
   javFillMissing?: boolean;
+  /** ส่งออก .nfo แล้วโหลดรูปนักแสดงลงโฟลเดอร์ .actors ข้างหนัง (ตั้งต้นเปิด BUGS ข้อ 471.2) */
+  javActorThumbs?: boolean;
+  /** หาปกความละเอียดสูงจาก XCITY กับ av-channel (ตั้งต้นเปิด BUGS ข้อ 475.4) */
+  javHiresCovers?: boolean;
+  /** ดึงครบทุกเว็บเพื่อเก็บปกไว้ให้เลือก (ตั้งต้นเปิด BUGS ข้อ 476.5) */
+  javCoverCollect?: boolean;
+  /** เว็บที่ไม่เอาปก (BUGS ข้อ 476.5) */
+  javCoverSkip?: string[];
 };
 
 export type LoadedFrom = "file" | "backup" | "defaults" | "new" | "partial";

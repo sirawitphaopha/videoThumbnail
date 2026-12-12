@@ -233,7 +233,7 @@ fn match_mgs_numbered(s: &str) -> Option<ParsedCode> {
     None
 }
 
-/// 4) รหัสแบบวันที่ 6 หลัก-3 หลัก (Caribbeancom / 1Pondo) เช่น 010123-001
+/// 4) รหัสแบบวันที่ 6 หลัก-3 หลัก (Caribbeancom 010123-001 · 1Pondo 010123_001 คงตัวคั่นเดิม)
 fn match_date_uncensored(s: &str) -> Option<ParsedCode> {
     let b = s.as_bytes();
     let mut i = 0;
@@ -244,8 +244,11 @@ fn match_date_uncensored(s: &str) -> Option<ParsedCode> {
             && b[i + 7..i + 10].iter().all(u8::is_ascii_digit)
             && is_boundary_after(b, i + 10)
         {
+            // คงตัวคั่นตามชื่อไฟล์ Caribbeancom ใช้ขีดกลาง ค่ายตระกูล 1Pondo ใช้ขีดล่าง เลขเดียวกันเป็นคนละเรื่อง (BUGS ข้อ 471.3
+            // ลองแล้ว 010123-001 ของ Caribbeancom กับ 010123_001 ของ 1Pondo คนละนักแสดง เดิมแปลงเป็นขีดกลางหมด ดึงผิดค่ายได้)
+            let sep = if b[i + 6] == b'_' { '_' } else { '-' };
             return Some(ParsedCode {
-                code: format!("{}-{}", &s[i..i + 6], &s[i + 7..i + 10]),
+                code: format!("{}{sep}{}", &s[i..i + 6], &s[i + 7..i + 10]),
                 kind: "uncensored".into(),
                 confidence: Confidence::Exact,
                 dmm_cid: None,

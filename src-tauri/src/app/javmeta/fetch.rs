@@ -19,7 +19,7 @@ use super::fetch_html::{
     parse_javlibrary_search, parse_mgstage_detail,
 };
 use super::fetch_javbus::parse_javbus_detail;
-use super::{merge, names, pace, prefix, webcookie, JavMeta};
+use super::{fetch_more, merge, names, pace, prefix, webcookie, JavMeta};
 // ตัวอ่าน JSON ของ r18.dev กับ FANZA แยกไป fetch_json.rs ให้ไฟล์นี้ไม่เกิน 600 บรรทัด (BUGS ข้อ 429 · กฎขนาดไฟล์ BUGS ข้อ 173) ส่งต่อชื่อเดิมให้ที่อื่นเรียกได้เหมือนเดิม
 use super::fetch_json::{parse_fanza_json, r18_checked};
 use super::fetch_json::jstr;
@@ -83,10 +83,25 @@ pub(crate) fn http_get_opts(url: &str, proxy: &str, cookie: Option<&str>, ua: &s
 
 /// เหมือน http_get_opts แต่กำหนดเวลารอเอง · หน้าแรกของ JavBus ตอบช้ากว่า 15 วินาทีบ่อย ลองแล้วได้ใน 40 วินาที (BUGS ข้อ 369.8)
 pub(crate) fn http_get_timeout(url: &str, proxy: &str, cookie: Option<&str>, ua: &str, secs: u32) -> Result<String, String> {
+    String::from_utf8(http_get_bytes(url, proxy, cookie, ua, secs)?).map_err(|e| format!("ข้อมูลที่ได้ไม่ใช่ UTF-8 {e}"))
+}
+
+/// ไบต์ดิบของหน้าเว็บ ไว้ถอดรหัสเองสำหรับเว็บที่ไม่ใช่ UTF-8 เช่น Caribbeancom ใช้ EUC-JP (BUGS ข้อ 471.3)
+pub(crate) fn http_get_bytes(url: &str, proxy: &str, cookie: Option<&str>, ua: &str, secs: u32) -> Result<Vec<u8>, String> {
+    curl_bytes(url, proxy, cookie, ua, secs, &[])
+}
+
+/// 64 KB แรกของไฟล์ ไว้อ่านขนาดรูปจากหัวไฟล์ ไม่โหลดทั้งรูป (ปกความละเอียดสูง BUGS ข้อ 475.4)
+pub(crate) fn http_get_head(url: &str, proxy: &str, ua: &str) -> Result<Vec<u8>, String> {
+    curl_bytes(url, proxy, None, ua, 15, &["-r", "0-65535"])
+}
+
+fn curl_bytes(url: &str, proxy: &str, cookie: Option<&str>, ua: &str, secs: u32, extra: &[&str]) -> Result<Vec<u8>, String> {
     let mut cmd = Command::new("curl.exe");
     cmd.creation_flags(CREATE_NO_WINDOW);
     let t = secs.to_string();
     cmd.args(["-fsSL", "--max-time", t.as_str(), "-A", ua]);
+    cmd.args(extra);
     if let Some(c) = cookie {
         cmd.args(["-b", c]);
     }
@@ -99,7 +114,7 @@ pub(crate) fn http_get_timeout(url: &str, proxy: &str, cookie: Option<&str>, ua:
         let err = String::from_utf8_lossy(&out.stderr);
         return Err(classify_net_err(&err));
     }
-    String::from_utf8(out.stdout).map_err(|e| format!("ข้อมูลที่ได้ไม่ใช่ UTF-8 {e}"))
+    Ok(out.stdout)
 }
 
 fn http_get(url: &str, proxy: &str) -> Result<String, String> {
@@ -218,10 +233,10 @@ pub async fn jav_fetch_one(
 ) -> Result<JavMeta, String> {
     // quick = หน้าดึงล่าสุดดึงชื่อใต้รูปเบื้องหลัง ถาม r18.dev เว็บเดียว ไม่ไล่ทุกเว็บ ไม่แย่งคิวงานที่สั่งเอง (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
     let quick = quick.unwrap_or(false);
-    let (online, api_id, aff_id, proxy, prio, fill) = {
+    let (online, api_id, aff_id, proxy, prio, fill, hires, (collect, skip)) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
-        (g.jav_online_enabled, g.jav_dmm_api_id.clone(), g.jav_dmm_aff_id.clone(), g.jav_proxy.clone(), g.jav_field_priority.clone(), g.jav_fill_missing)
+        (g.jav_online_enabled, g.jav_dmm_api_id.clone(), g.jav_dmm_aff_id.clone(), g.jav_proxy.clone(), g.jav_field_priority.clone(), g.jav_fill_missing, g.jav_hires_covers, (g.jav_cover_collect, g.jav_cover_skip.clone()))
     };
     if !online {
         return Err("ปิดการออกเน็ตอยู่ในหน้าตั้งค่าคลังหนังผู้ใหญ่ (เปิดสวิตช์ก่อนดึงข้อมูล)".into());
@@ -286,8 +301,19 @@ pub async fn jav_fetch_one(
         // ทุกเว็บที่ลองได้ เรียงตามลำดับเดิม (MGStage ของรหัสค่าย MGS · FANZA เมื่อใส่กุญแจ · r18.dev · JavDB · JavBus · JavLibrary)
         // เดิมเว็บแรกที่ได้ชนะทั้งเรื่อง ตอนนี้รวมหลายเว็บ เลือกเว็บต่อช่องตามค่าตั้ง และดึงต่อเมื่อช่องหลักยังว่าง
         // (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3 · app/javmeta/merge.rs)
-        type Run<'a> = Box<dyn Fn() -> Result<JavMeta, String> + 'a>;
+        type Run<'a> = fetch_more::Run<'a>;
+        // รหัสภายในสำหรับ Jav321 ชุดเดียวกับที่ r18.dev ใช้ (BUGS ข้อ 471.3)
+        let mut j321_cids = pre_cids.clone();
+        if let Some(c) = parsed.dmm_cid.clone()
+            && !j321_cids.contains(&c)
+        {
+            j321_cids.push(c);
+        }
         let mut sources: Vec<(&str, Run)> = vec![];
+        // 0) รหัสไม่เซ็นเซอร์ (FC2 Caribbeancom ตระกูล 1Pondo Tokyo-Hot) ลองเว็บของค่ายนั้นก่อน (BUGS ข้อ 471.3 · fetch_more.rs)
+        if !quick {
+            sources.extend(fetch_more::first_sources(&parsed.kind, &code, &movie_id, &proxy));
+        }
         // 1) รหัสค่าย MGS / Prestige -> ลอง MGStage ก่อน (ต้องอยู่ญี่ปุ่นหรือตั้ง Proxy ญี่ปุ่น)
         if !quick && parsed.kind == "mgs" {
             sources.push(("MGStage", Box::new(|| pace::call("MGStage", || fetch_mgstage(&code, &movie_id, &proxy)))));
@@ -339,13 +365,15 @@ pub async fn jav_fetch_one(
             sources.push(("JavDB", Box::new(|| pace::call("JavDB", || fetch_javdb(&code, &movie_id, &proxy, &ck_db)).and_then(|m| checked_code(m, &code, "JavDB")))));
             sources.push(("JavBus", Box::new(|| pace::call("JavBus", || fetch_javbus(&code, &movie_id, &proxy, &ck_bus)).and_then(|m| checked_code(m, &code, "JavBus")))));
             sources.push(("JavLibrary", Box::new(|| pace::call("JavLibrary", || fetch_javlibrary(&code, &movie_id, &proxy, &ck_lib)).and_then(|m| checked_code(m, &code, "JavLibrary")))));
+            // 5) Jav321 เว็บเสริมแบบ Javinizer (BUGS ข้อ 471.3)
+            sources.extend(fetch_more::late_sources(&parsed.kind, &code, &movie_id, &proxy, &j321_cids));
         }
         total.set(sources.len());
         let mut got: Vec<JavMeta> = vec![];
         let mut tried: Vec<String> = vec![];
         for (name, run) in &sources {
-            // ได้ข้อมูลแล้วและช่องที่ต้องการครบ หยุด ไม่ไล่เว็บที่เหลือ
-            if !got.is_empty() && !merge::need_more(&got, &prio, fill && !quick, &tried) {
+            // ได้ข้อมูลแล้วและช่องที่ต้องการครบ หยุด ไม่ไล่เว็บที่เหลือ · เปิดเก็บปกจากทุกเว็บไว้ให้เลือก ไล่ครบทุกเว็บ (BUGS ข้อ 476.5 พี่กัน "ตอนดึงอาจจะช้า ไม่เป็นไร")
+            if !got.is_empty() && !(collect && !quick) && !merge::need_more(&got, &prio, fill && !quick, &tried) {
                 break;
             }
             step(name);
@@ -356,8 +384,21 @@ pub async fn jav_fetch_one(
             }
         }
         let t = took();
+        // เว็บที่ปิดไว้ในหน้าตั้งค่าไม่เอาปก ทั้งปกหลักและตัวเลือก ช่องอื่นของเว็บนั้นยังใช้ (BUGS ข้อ 476.5)
+        for m in got.iter_mut().filter(|m| skip.iter().any(|s| s == &m.source)) {
+            m.cover_url.clear();
+            m.covers.clear();
+        }
         match merge::merge(&got, &prio) {
-            Some(m) => {
+            Some(mut m) => {
+                // ปกความละเอียดสูงจาก XCITY หรือ av-channel แทนปกเดิม เว้นแต่ตั้งเว็บของช่องปกไว้เอง (BUGS ข้อ 475.4 · fetch_hires.rs)
+                if hires && !quick && !prio.contains_key("cover")
+                    && let Some((site, url)) = fetch_more::hires_cover(&code, &proxy, &skip)
+                {
+                    m.covers.push(super::CoverSrc { site: site.to_string(), url: url.clone() });
+                    m.cover_url = url;
+                    m.source = format!("{} + ปกจาก {site}", m.source);
+                }
                 save_cache(&m);
                 actlog::note("ดึงข้อมูลหนัง", &format!("{code} ← {} · {t}", m.source));
                 Ok(m)

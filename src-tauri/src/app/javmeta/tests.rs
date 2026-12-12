@@ -35,6 +35,7 @@ fn nfo_roundtrip_preserves_fields() {
         plot: "เรื่องย่อ & ทดสอบ".into(),
         runtime: "120".into(),
         rating: "8.7".into(),
+        covers: vec![],
     };
     let xml = render_nfo(&m);
     let parsed = parse_nfo(&xml, "m1").ok().unwrap_or_default();

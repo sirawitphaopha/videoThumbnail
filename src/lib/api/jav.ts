@@ -32,7 +32,8 @@ export type CoverRec = {
   movieIds?: string[];
   digital: string | null;
   dvd: string | null;
-  chosen: "digital" | "dvd" | "";
+  /** digital dvd หรือ cand:<รหัสไฟล์> ตัวเลือกปกจากเว็บอื่น (BUGS ข้อ 476.1) */
+  chosen: string;
   x: number;
   w: number;
   method: "ps" | "memory" | "spine" | "aspect" | "portrait" | "manual" | "";
@@ -50,7 +51,23 @@ export type CoverRec = {
   geo?: Geometry | null;
   note: string;
   at: number;
+  /** ปกจากทุกเว็บ ไฟล์เดียวกันเป๊ะรวมเป็นตัวเดียว (BUGS ข้อ 476.1 476.3) */
+  cands?: CoverCand[];
+  /** คนกดเลือกแบบปกเอง ดึงซ้ำไม่เปลี่ยน */
+  picked?: boolean;
 };
+
+/** ตัวเลือกปกหนึ่งไฟล์ · sites คือทุกเว็บที่ให้ไฟล์นี้เป๊ะ ๆ (BUGS ข้อ 476.3) */
+export type CoverCand = { id: string; sites: string[]; urls: string[]; path: string; bytes: number; w: number; h: number; ext: string; watermark: string };
+/** ปกหนึ่งรูปกับเว็บที่ให้มา (BUGS ข้อ 476.1) */
+export type CoverSrc = { site: string; url: string };
+
+/** ไฟล์ของแบบปกที่เลือกอยู่ ใช้ทุกที่ที่เคยเขียน chosen === "dvd" ? dvd : digital */
+export function chosenPath(rec: CoverRec): string | null {
+  if (rec.chosen === "dvd") return rec.dvd;
+  if (rec.chosen.startsWith("cand:")) return rec.cands?.find((c) => c.id === rec.chosen.slice(5))?.path ?? rec.dvd ?? rec.digital;
+  return rec.digital;
+}
 
 /** เรื่องออกใหม่จาก JavBus (BUGS ข้อ 369.8) */
 export type LatestItem = { code: string; title: string; date: string; thumbUrl: string };
@@ -85,6 +102,8 @@ export type JavMeta = {
   plot?: string;
   runtime?: string;
   rating?: string;
+  /** ปกที่ทุกเว็บให้มา (BUGS ข้อ 476.1) */
+  covers?: CoverSrc[];
 };
 
 export type RenamePreview = {
@@ -117,9 +136,9 @@ export const javApi = {
   cacheInfo: () => call<{ files: number; bytes: number }>("jav_cache_info"),
   prefixList: () => call<PrefixRow[]>("jav_prefix_list"),
   prefixLearnFolder: (folder: string) => call<{ files: number; learned: string[] }>("jav_prefix_learn_folder", { folder }),
-  coverPrepare: (movieId: string, code: string, coverUrl: string) => call<CoverRec>("jav_cover_prepare", { movieId, code, coverUrl }),
+  coverPrepare: (movieId: string, code: string, coverUrl: string, covers?: CoverSrc[]) => call<CoverRec>("jav_cover_prepare", { movieId, code, coverUrl, covers: covers ?? null }),
   coverList: () => call<CoverRec[]>("jav_cover_list"),
-  coverUpdate: (code: string, p: { chosen?: "digital" | "dvd"; x?: number; w?: number; confirmed?: boolean; geo?: Geometry }) =>
+  coverUpdate: (code: string, p: { chosen?: string; x?: number; w?: number; confirmed?: boolean; geo?: Geometry }) =>
     call<CoverRec>("jav_cover_update", { code, chosen: p.chosen ?? null, x: p.x ?? null, w: p.w ?? null, confirmed: p.confirmed ?? null, geo: p.geo ?? null }),
   coverLink: (code: string) => call<CoverRec>("jav_cover_link", { code }),
   /** รูปที่โหลดไว้เองในโฟลเดอร์ที่ตั้ง ตามรหัสเรื่อง (BUGS ข้อ 411) */

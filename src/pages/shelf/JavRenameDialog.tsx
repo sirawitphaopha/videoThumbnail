@@ -28,7 +28,8 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
   // ประวัติหลายชุด ย้อนชุดไหนก็ได้ (AUDIT-2026-12-12 ข้อ 73 · BUGS ข้อ 464.4) · ชุดแรกของรายการคือชุดล่าสุด
   const [hist, setHist] = useState<RenameBatch[]>([]);
   const [showHist, setShowHist] = useState(false);
-  const loadHist = () => javApi.renameHistory().then(setHist, () => setHist([]));
+  // คำตอบที่ไม่ใช่รายการถือว่ายังไม่มีประวัติ ไม่ให้หน้าต่างล้ม (BUGS ข้อ 473.1 แบบเดียวกับรายชื่อเว็บในหน้าตั้งค่า)
+  const loadHist = () => javApi.renameHistory().then((x) => setHist(Array.isArray(x) ? x : []), () => setHist([]));
   useEffect(() => { if (p.open) void loadHist(); else setShowHist(false); }, [p.open]);
   const undoN = hist[0]?.files ?? 0;
   const undo = async (id?: string) => {

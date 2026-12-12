@@ -111,3 +111,12 @@ div.jl-cover { padding: 30px 0; text-align: center; cursor: default; }
 [data-jcov-review] .jcov-row .search input { height: 30px; font-size: 13px; }
 /* ข้อความปิดการออกเน็ตกับปุ่มไปตั้งค่า (BUGS ข้อ 427) */
 .jl-offhint { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* ปกจากทุกเว็บในการ์ด (BUGS ข้อ 476.1 · JavCoverCands.tsx) */
+.jcov-cands { display: flex; flex-direction: column; gap: 6px; }
+.jcov-cand-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.jcov-cand { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--win); max-width: 170px; }
+.jcov-cand.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.jcov-cand-img { padding: 0; border: 0; background: none; cursor: zoom-in; line-height: 0; }
+.jcov-cand-img img { height: 76px; max-width: 156px; object-fit: contain; display: block; }
+.jcov-cand-site { font-weight: 600; font-size: 12.5px; color: var(--txt); overflow-wrap: anywhere; }
+.jcov-cand-best { color: var(--accent); font-weight: 700; }

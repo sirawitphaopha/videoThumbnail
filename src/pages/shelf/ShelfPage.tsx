@@ -2,39 +2,39 @@
    แถบบน ที่อยู่โฟลเดอร์ ค้นหา เรียง อ่านโฟลเดอร์ใหม่ · หัวชั้น ภาพปก/ตาราง เล็ก/กลาง/ใหญ่ การแสดงผล
    ชั้นไม้ แถวละกี่เรื่องคิดจากความกว้างจริง · ตารางกดหัวคอลัมน์เรียง · แผงรายละเอียด การ์ดสถานะทุกแบบ ปุ่ม 6 ปุ่ม
    ไดรฟ์ที่ถอดออก หนังยังอยู่บนชั้นแบบจาง เปิดเล่นไม่ได้ · กำลังอ่านมีโครงจาง ปกขึ้นทีละเรื่อง */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CheckReq } from "../check/CheckPage";
 import type { Page } from "../../components/Sidebar";
 import SearchBox from "../../components/SearchBox";
-import { Badge, CardIcon, Phr, Seg, Switch } from "../../components/ui";
-import { IcClock, IcFolder, IcLink, IcCoverL, IcCoverM, IcCoverS, IcTall, IcWide } from "../../components/icons";
-import { setLinkJob, useLinkJob } from "../../lib/linkJob";
+import { Badge, Seg, Switch } from "../../components/ui";
+import { IcLink, IcCoverL, IcCoverM, IcCoverS, IcTall, IcWide } from "../../components/icons";
+import { useLinkJob } from "../../lib/linkJob";
 import type { PosterStart } from "../poster/PosterPage";
 import { useToast } from "../../components/Toasts";
-import { api, driveApi } from "../../lib/api";
+import { api } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
 import { useSettings } from "../../lib/settings";
-import { searchByName } from "../../lib/thaiSearch";
-import { fmtSize } from "../../lib/format";
 import { SHELF_LABEL, type Kind } from "../../lib/status";
 import { dropStyle, sideStyle, useDropPlacement, useSideFit } from "../../lib/popupFit";
 import { useClickOutside, useEscClose } from "../../lib/popup";
 import { useSkelPreview } from "../../lib/skelPreview";
-import { driveName, freePct, isLow, requestSettingsSec, sizeNb, useDriveSpace } from "../../lib/drives";
-import { IbNext, IcRefresh, IcSettings } from "../../components/icons";
-import { CoverFilter, LinkMark, StarFilter, coverFrom, passStars, sortMovies } from "./common";
-import { ShelfGrid, SkeletonShelf, withCover } from "./ShelfGrid";
+import { requestSettingsSec } from "../../lib/drives";
+import { IcSettings } from "../../components/icons";
+import { CoverFilter, JAV_SORTS, LinkMark, StarFilter, coverFrom, passStars } from "./common";
+import { ShelfGrid, SkeletonShelf } from "./ShelfGrid";
 import { ShelfTable } from "./ShelfTable";
 import { Detail } from "./Detail";
 import { emptyNote } from "./ShelfEmpty";
+import ShelfNotices, { LowDriveChip, useLowDrives } from "./ShelfNotices";
+import { useJavShelf } from "./useJavShelf";
 import { useMovieMenu } from "./useMovieMenu";
 import SortMenu from "./SortMenu";
 import FolderMenu, { isHiddenMovie, useHiddenFolders } from "./FolderMenu";
 import { useTtlAlign } from "./useTtlAlign";
-import { useKeepSel } from "./useKeepSel";
+import { useCenterOnView, useKeepSel } from "./useKeepSel";
 import type { Movie } from "../../lib/api";
-import { actressLabel, isFavActress, useJavMeta } from "../../lib/javMeta";
+import { useJavMeta } from "../../lib/javMeta";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { JavFilterBar, type JavFilter } from "./JavParts";
 import JavBatchDialog from "./JavBatchDialog";
@@ -43,8 +43,7 @@ import JavRenameDialog from "./JavRenameDialog";
 
 let filterMemo: CoverFilter = "all";
 let starMemo: StarFilter = "all";
-/** ไดรฟ์ที่กดไว้ทีหลังในคำเตือนไดรฟ์ใกล้เต็ม จำจนปิดโปรแกรม (BUGS ข้อ 88) */
-const driveLater = new Set<string>();
+/* ไดรฟ์ที่กดไว้ทีหลัง (driveLater) ย้ายไป ShelfNotices.tsx (BUGS ข้อ 471.6) */
 
 /** sel เก็บที่ตัวโปรแกรม (App) ไม่ใช่ในหน้านี้ · ไปหน้าข้อมูลไฟล์หรือใส่โปสเตอร์แล้วกลับมา ต้องยังเลือกเรื่องเดิมอยู่ */
 export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, onInfo, onCheck, onGraph, onBitrate, onAv, onWatch, onGrab, sel, setSel }: { adult?: boolean; onWatch: (path: string, id: string, fromStart?: boolean) => void; onGrab: (path: string, id: string) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: (id: string) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; sel: string | null; setSel: (id: string | null) => void }) {
@@ -53,7 +52,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
   const jav = useJavMeta();
   const javNameMode = settings?.javNameMode ?? "romaji";
   const javFavs = settings?.javFavActresses ?? [];
-  const [javFilter, setJavFilter] = useState<JavFilter>({ actress: "", studio: "", tag: "", state: "all", favOnly: false });
+  const [javFilter, setJavFilter] = useState<JavFilter>({ actress: "", studio: "", tag: "", year: "", state: "all", favOnly: false });
   const [onlyImages, setOnlyImages] = useState(false);
   const [importingNfo, setImportingNfo] = useState(false);
   const [batchMovies, setBatchMovies] = useState<Movie[] | null>(null);
@@ -85,22 +84,8 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
   });
   const reveal = (m: Movie) => api.revealMovie(m.path).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
   const mm = useMovieMenu({ adult, onJavBatch: (m) => setBatchMovies([m]), onJavRename: (m) => setRenameMovies([m]), movies, scanning, selId: sel, setSel, onPage, onPoster, onInfo, onCheck, onGraph, onBitrate, onAv, play, reveal, onWatch: (m, fs) => onWatch(m.path, m.id, fs), onGrab: (m) => onGrab(m.path, m.id) });
-  // เลือกเรื่องไว้ สลับแล้วเลื่อนให้เรื่องนั้นอยู่กลางจอ (BUGS ข้อ 359.9 ลองแล้ว เลือกเรื่องที่เลื่อนไว้ 1,447 จุด สลับแล้วกลับบนสุด เรื่องที่เลือกหลุดจอทั้งไปและกลับ)
-  useEffect(() => {
-    const w = wrapRef.current;
-    if (!w) return;
-    w.scrollTo({ top: 0 });
-    if (!sel) return;
-    // ชั้นแบบภาพปกวัดความกว้างแล้วจัดแถวใหม่หลังวาดครั้งแรก ตำแหน่งของเรื่องขยับอีกหลายเฟรม จึงเลื่อนตามจนครบ 8 เฟรม (ลองแล้ว เลื่อนครั้งเดียวไปจบล่างสุด เรื่องที่เลือกไม่อยู่บนจอ)
-    let n = 0, raf = 0;
-    const center = () => {
-      const el = w.querySelector<HTMLElement>(`[data-mid="${CSS.escape(sel)}"]`);
-      if (el) { const wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); w.scrollTop = Math.max(0, w.scrollTop + r.top - wr.top - (w.clientHeight - r.height) / 2); }
-      if (++n < 8) raf = requestAnimationFrame(center);
-    };
-    center();
-    return () => cancelAnimationFrame(raf);
-  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  // เลือกเรื่องไว้ สลับภาพปกกับตารางแล้วเลื่อนให้เรื่องนั้นอยู่กลางจอ (BUGS ข้อ 359.9 · ย้ายไป useKeepSel.ts ตอนแบ่งก้อน BUGS ข้อ 471.6)
+  useCenterOnView(wrapRef, sel, view);
   // เรื่องที่กดอยู่ระดับเดิมตอนแผงขวาเปิดปิดแล้วชั้นวางเรียงใหม่ (BUGS ข้อ 178.24 · useKeepSel.ts)
   useKeepSel(wrapRef, sel);
 
@@ -108,27 +93,8 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
   // โฟลเดอร์ที่ซ่อนจากชั้นวาง จัดการในเมนูโฟลเดอร์บนแถบชื่อ (BUGS ข้อ 178.19)
   const hidFolders = useHiddenFolders();
   const inScope = useMemo(() => (hidFolders.length && !adult ? movies.filter((m) => !isHiddenMovie(m, settings?.folders ?? [], hidFolders)) : movies), [movies, hidFolders, settings?.folders, adult]);
-  const found = useMemo(() => searchByName(inScope, query, (m) => {
-    if (!adult) return m.name;
-    const x = jav.map[m.id];
-    if (!x) return m.name;
-    return [m.name, x.code, x.titleOrig, x.titleEn, x.studio, ...x.actresses.map((a) => `${a.name} ${a.romaji} ${a.kanji}`), ...x.tags].filter(Boolean).join(" ");
-  }), [inScope, query, adult, jav.map]);
-  const javFiltered = useMemo(() => {
-    if (!adult) return found.items;
-    return found.items.filter((m) => {
-      const x = jav.map[m.id];
-      if (javFilter.state === "has" && !x) return false;
-      if (javFilter.state === "none" && x) return false;
-      if (javFilter.actress && !(x?.actresses ?? []).some((a) => actressLabel(a, javNameMode) === javFilter.actress)) return false;
-      if (javFilter.favOnly && !(x?.actresses ?? []).some((a) => isFavActress(javFavs, actressLabel(a, javNameMode)))) return false;
-      // ค่ายเทียบแบบไม่สนตัวพิมพ์ (BUGS ข้อ 424)
-      if (javFilter.studio && (x?.studio ?? "").toLowerCase() !== javFilter.studio.toLowerCase()) return false;
-      if (javFilter.tag && !(x?.tags ?? []).includes(javFilter.tag)) return false;
-      return true;
-    });
-  }, [adult, found.items, jav.map, javFilter, javNameMode, javFavs]);
-  const covered = useMemo(() => sortMovies(javFiltered, sort, reminder).map((m) => withCover(m, orient)), [javFiltered, sort, reminder, orient]);
+  // ค้นหา ตัวกรอง และตัวเรียงของคลังหนังผู้ใหญ่ ย้ายไป useJavShelf.ts (เรียงตามวันออก กรองตามปี BUGS ข้อ 471.6)
+  const { found, covered } = useJavShelf({ inScope, query, adult, jav: jav.map, javFilter, javNameMode, javFavs, sort, reminder, orient });
   const [filter, setFilterNow] = useState<CoverFilter>(filterMemo);
   const setFilter = (v: CoverFilter) => { filterMemo = v; setFilterNow(v); };
   const [star, setStarNow] = useState<StarFilter>(starMemo);
@@ -148,19 +114,8 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
   const selected = list.find((m) => m.id === sel) ?? null;
 
   const missingFolders = folders.filter((f) => !f.ok);
-  // ไดรฟ์ใกล้เต็ม (BUGS ข้อ 88 ③) · ที่กดไว้ทีหลังจำไว้จนปิดโปรแกรม
-  const drives = useDriveSpace();
-  const [, setLaterN] = useState(0);
-  const lowAll = (drives.list ?? []).filter(isLow);
-  const lowDrives = lowAll.filter((d) => !driveLater.has(d.root));
-  /** ไดรฟ์ที่กดไว้ทีหลังแล้วยังใกล้เต็มอยู่ ขึ้นป้ายจาง ๆ ที่แถบล่าง กดแล้วการ์ดเตือนกลับมา (พี่กันเสนอ 13 พ.ย. 2569 "เตือนจางๆข้างล่างดีมั้ย" หลังถามว่ากดไว้ทีหลังแล้วจะเตือนอีกตอนไหน) */
-  const lowLater = lowAll.filter((d) => driveLater.has(d.root));
-  const openDrive = (root: string) => {
-    // รุ่นทดสอบ ตัวตรวจตั้ง window.__openDry ไว้ จดว่ากดแทนการเปิด Explorer ที่จะเด้งขึ้นจอ · ตัวจริงไม่มีทางนี้
-    const w = window as unknown as { __openDry?: boolean; __openDryLog?: string[] };
-    if (import.meta.env.DEV && w.__openDry) { (w.__openDryLog ??= []).push(root); return; }
-    driveApi.open(root).catch((e) => toast({ kind: "bad", title: `เปิด${driveName(root)}ไม่ได้`, detail: String(e) }));
-  };
+  // ไดรฟ์ใกล้เต็ม (BUGS ข้อ 88 ③) ย้ายไป ShelfNotices.tsx ตอนแยกก้อน ShelfPage ที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 471.6)
+  const low = useLowDrives();
   const pathText = settings?.folders.length
     ? settings.folders[0] + (settings.folders.length > 1 ? ` และอีก ${settings.folders.length - 1} โฟลเดอร์` : "")
     : "";
@@ -175,7 +130,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
         </div>
         {/* ช่องค้นหาพื้นชมพูเข้มขึ้นนิดหน่อย · ทุกดาวกับเรียงตามรวมเป็นปุ่มเดียว · อ่านโฟลเดอร์ใหม่เหลือไอคอนเดียว (BUGS ข้อ 178.4) */}
         <SearchBox value={query} onChange={setQuery} placeholder={adult ? "ค้นหารหัส ชื่อเรื่อง นักแสดง สตูดิโอ" : "ค้นหาชื่อหนัง"} label={adult ? "ค้นหาคลังหนังผู้ใหญ่" : "ค้นหาชื่อหนัง"} swapLabel={found.swapped ? found.used : ""} width="100%" />
-        <SortMenu sort={sort} onSort={(v) => update({ sort: v as typeof sort })} star={star} onStar={setStar} showStar={movies.length > 0} />
+        <SortMenu sort={sort} onSort={(v) => update({ sort: v as typeof sort })} star={star} onStar={setStar} showStar={movies.length > 0} extra={adult ? JAV_SORTS : undefined} />
       </div>
   );
   return (
@@ -231,55 +186,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
       )}
       <div className="content">
         <div className="shelfwrap" ref={wrapRef} onContextMenu={mm.onContextMenu} onClickCapture={mm.onClickCapture}>
-          {resume > 0 && (
-            <div className="stat info" style={{ margin: "0 0 12px" }} data-link-resume>
-              <CardIcon kind="info" />
-              <div style={{ flex: 1 }}>
-                <b>ทำต่อ <span className="nw">{resume} คู่</span>ที่ค้างไว้</b>
-                <Phr>จับคู่รูปปกไว้แล้วแต่ยังไม่ได้ยืนยัน โปรแกรมจำไว้ให้ ปกยังไม่ขึ้นชั้นวาง</Phr>
-                <div className="minirow">
-                  <button type="button" className="btn btn-main btn-sm" data-link-resume-go onClick={() => { setLinkJob({ view: "table" }); onPage("link"); }}><IbNext size={15} />ทำต่อ</button>
-                  <button type="button" className="btn btn-ghost btn-sm" data-link-resume-later onClick={() => setLinkJob({ resume: false })}><IcClock size={15} />ไว้ทีหลัง</button>
-                </div>
-              </div>
-            </div>
-          )}
-          {/* ไดรฟ์ที่เหลือไม่ถึง 10% (BUGS ข้อ 88 ③ พี่กันสั่ง "ถ้าเนื้อที่เหลือ 10% ไปเตือนที่หน้าชั้นวาง หาที่ใส่ให้ที") · วางที่เดียวกับการ์ดทำต่อ ซึ่งเป็นที่ชั้นวางใช้บอกเรื่องที่ต้องทำ (แคลร์เลือก)
-              กดไว้ทีหลังแล้วหายจนปิดโปรแกรม ถ้าไดรฟ์อื่นใกล้เต็มเพิ่มจะขึ้นใหม่ */}
-          {lowDrives.length > 0 && (
-            <div className="stat warn" style={{ margin: "0 0 12px" }} data-drive-low-shelf>
-              <CardIcon kind="warn" />
-              <div style={{ flex: 1 }}>
-                <b>{lowDrives.map((d) => `${driveName(d.root)} เหลือที่ว่าง ${freePct(d)}`).join(" และ ")}</b>
-                <Phr>{`${lowDrives.map((d) => `${driveName(d.root)} ว่าง ${sizeNb(fmtSize(d.free))} จาก ${sizeNb(fmtSize(d.total))}`).join(" และ ")}  ถ้าไดรฟ์เต็ม การใส่โปสเตอร์ รวมไฟล์ แปลงเสียง${lowDrives.some((d) => d.app) ? " และการบันทึกค่าตั้ง" : ""}จะทำไม่สำเร็จ`}</Phr>
-                <div className="minirow">
-                  <button type="button" className="btn btn-ghost btn-sm" data-drive-low-go onClick={() => { requestSettingsSec("folders"); onPage("settings"); }}><IcSettings size={15} />ดูความจุไดรฟ์</button>
-                  {/* ปุ่มที่สาม เปิดไดรฟ์ใน Explorer ไปลบหรือย้ายไฟล์ได้ทันที ไดรฟ์ละปุ่ม (พี่กันสั่ง 13 พ.ย. 2569 "ให้กดเเล้วเปิดโฟลเด้อไดรฟื C เลย" · "เพิ่มปุ่มที่สาม") */}
-                  {lowDrives.map((d) => <button key={d.root} type="button" className="btn btn-ghost btn-sm" data-drive-low-open={d.root} onClick={() => openDrive(d.root)}><IcFolder size={15} />เปิด{driveName(d.root)}</button>)}
-                  <button type="button" className="btn btn-ghost btn-sm" data-drive-low-later onClick={() => { lowDrives.forEach((d) => driveLater.add(d.root)); setLaterN((n) => n + 1); }}><IcClock size={15} />ไว้ทีหลัง</button>
-                </div>
-              </div>
-            </div>
-          )}
-          {scanning && (
-            <div className="hint" style={{ marginTop: 2 }}>
-              กำลังอ่าน {pathText} ปกจะขึ้นทีละเรื่องเมื่ออ่านเสร็จ
-              {progress && progress.total > 0 && <> อ่านแล้ว <span className="nw">{progress.done} จาก {progress.total} เรื่อง</span></>}
-            </div>
-          )}
-          {missingFolders.map((f) => (
-            <div key={f.path} className="stat bad" style={{ margin: "10px 0 14px" }} data-folder-missing>
-              <CardIcon kind="bad" />
-              <div style={{ flex: 1 }}>
-                <b>หาโฟลเดอร์ {f.path} ไม่เจอ</b>
-                <div><Phr>ไดรฟ์อาจถอดออกอยู่ หนังในโฟลเดอร์นี้ยังอยู่บนชั้นแบบจาง ๆ แต่เปิดเล่นไม่ได้จนกว่าจะเสียบไดรฟ์</Phr></div>
-                <div className="minirow">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={scan}><IcRefresh size={15} />ลองใหม่</button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => onPage("settings")}><IcSettings size={15} />ไปตั้งค่าโฟลเดอร์</button>
-                </div>
-              </div>
-            </div>
-          ))}
+          <ShelfNotices resume={resume} low={low} scanning={scanning} progress={progress} pathText={pathText} missingFolders={missingFolders} scan={scan} onPage={onPage} />
           {/* ยังไม่ตั้งโฟลเดอร์ แต่มีเรื่องที่ติดป้ายย้ายมา ขึ้นชั้นวางตามปกติ (BUGS ข้อ 365.5) */}
           {adult && scopeFolders.length === 0 && movies.length === 0 ? (
             <div className="empty-search" data-shelf-nomovies>
@@ -320,8 +227,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
       {/* แถบสถานะล่างแบบโปรแกรม บอกจำนวนเรื่องกับความหมายเครื่องหมาย ไม่กินที่ด้านบน · ใช้รูปเดียวกับบนชั้น (พี่กันสั่ง 9 พ.ย. 2569 "มันมีเเค่สี มันควรเป้นรูปเดียวกัน") */}
       <div className="statusbar" data-statusbar>
         <span className="sbleft"><span>{query || filter !== "all" || star !== "all" ? <>เจอ {list.length} จาก <span className="nw">{movies.length} เรื่อง</span></> : <>หนังทั้งหมด <span className="nw">{movies.length} เรื่อง</span></>}</span>
-        {lowLater.length > 0 && <button type="button" className="drivechip" title={`${lowLater.map((d) => `${driveName(d.root)} ว่าง ${fmtSize(d.free)} จาก ${fmtSize(d.total)}`).join(" และ ")} กดเพื่อดูคำเตือนอีกครั้ง`} data-drive-low-chip
-          onClick={() => { lowLater.forEach((d) => driveLater.delete(d.root)); setLaterN((n) => n + 1); wrapRef.current?.scrollTo({ top: 0, behavior: "smooth" }); }}><CardIcon kind="warn" />{lowLater.map((d) => `${driveName(d.root)} เหลือ ${freePct(d)}`).join(" และ ")}</button>}</span>
+        <LowDriveChip low={low} onShow={() => wrapRef.current?.scrollTo({ top: 0, behavior: "smooth" })} /></span>
         {settings?.showDots && view === "grid" && list.length > 0 && (
           <div className="legend">
             {(["ok", "warn", "bad", "info"] as Kind[]).map((k) => <span key={k} data-legend={k}><Badge kind={k} title={SHELF_LABEL[k]} />{SHELF_LABEL[k]}</span>)}

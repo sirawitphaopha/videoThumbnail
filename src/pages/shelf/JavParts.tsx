@@ -12,7 +12,8 @@ import { favPeople } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
 import JavWebDialog from "./JavWebDialog";
 
-export type JavFilter = { actress: string; studio: string; tag: string; state: "all" | "has" | "none"; favOnly: boolean };
+/** year ปีที่วางขาย สี่หลักจากวันออก ว่างคือทุกปี (BUGS ข้อ 471.6) */
+export type JavFilter = { actress: string; studio: string; tag: string; year: string; state: "all" | "has" | "none"; favOnly: boolean };
 
 export function JavFilterBar(p: {
   movies: Movie[];
@@ -71,13 +72,16 @@ export function JavFilterBar(p: {
   ];
   const stuOpts = [{ value: "", label: `สตูดิโอทั้งหมด (${studios.length})` }, ...order(studios, stuN).map((s) => ({ value: s, label: s, note: String(stuN.get(s) ?? 0) }))];
   const tagOpts = [{ value: "", label: `แท็กทั้งหมด (${tags.length})` }, ...order(tags, tagN).map((t) => ({ value: t, label: `#${t}`, note: String(tagN.get(t) ?? 0) }))];
+  // ปีที่วางขาย ใหม่ไปเก่า พร้อมจำนวนเรื่องชิดขวา (BUGS ข้อ 471.6 พี่กันสั่ง "กรองตามปีได้") · เรื่องที่ไม่มีวันออกไม่นับ
+  const yearN = tally(p.movies.map((m) => (map[m.id]?.releaseDate ?? "").slice(0, 4)).filter((y) => /^\d{4}$/.test(y)));
+  const yearOpts = [{ value: "", label: `ทุกปี (${yearN.size})` }, ...[...yearN.keys()].sort((a, b) => b.localeCompare(a)).map((y) => ({ value: y, label: `ปี ${y}`, note: String(yearN.get(y) ?? 0) }))];
   const stOpts: { value: "all" | "has" | "none"; label: string }[] = [
     { value: "all", label: "ข้อมูลทั้งหมด" },
     { value: "has", label: "มีข้อมูลแล้ว" },
     { value: "none", label: "ยังไม่มีข้อมูล" },
   ];
 
-  const hasAny = !!(p.filter.actress || p.filter.studio || p.filter.tag || p.filter.favOnly || p.filter.state !== "all");
+  const hasAny = !!(p.filter.actress || p.filter.studio || p.filter.tag || p.filter.year || p.filter.favOnly || p.filter.state !== "all");
 
   return (
     <div className="javbar" data-jav-bar>
@@ -94,9 +98,10 @@ export function JavFilterBar(p: {
       </button>
       <Dropdown label="กรองสตูดิโอ" search hint="ค้นชื่อค่าย" tools={sortTools} value={p.filter.studio} onChange={(v) => p.onChange({ ...p.filter, studio: v })} options={stuOpts} />
       <Dropdown label="กรองแท็ก" search hint="ค้นแท็ก" tools={sortTools} value={p.filter.tag} onChange={(v) => p.onChange({ ...p.filter, tag: v })} options={tagOpts} />
+      <Dropdown label="กรองปี" value={p.filter.year} onChange={(v) => p.onChange({ ...p.filter, year: v })} options={yearOpts} />
       <Dropdown label="สถานะข้อมูล" value={p.filter.state} onChange={(v) => p.onChange({ ...p.filter, state: v })} options={stOpts} />
       {hasAny && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onChange({ actress: "", studio: "", tag: "", state: "all", favOnly: false })}>ล้างตัวกรอง</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onChange({ actress: "", studio: "", tag: "", year: "", state: "all", favOnly: false })}>ล้างตัวกรอง</button>
       )}
       <span style={{ flex: 1 }} />
       <button

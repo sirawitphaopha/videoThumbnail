@@ -19,3 +19,5 @@
 .ivw-sw { height: 34px; padding: 0 12px; border: 0; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.12); cursor: pointer; transition: background-color .15s; }
 .ivw-sw:hover { background: rgba(255, 255, 255, 0.22); }
 .ivw-sw.on { background: var(--accent); }
+/* แบบทั้งหมด วางทุกรูปข้างกัน แถวละไม่เกินสี่รูป (BUGS ข้อ 476.2) */
+.icmp-all { grid-auto-rows: minmax(0, 1fr); }

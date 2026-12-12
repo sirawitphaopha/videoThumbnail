@@ -81,3 +81,27 @@ fn fill_empty_keeps_old_values() {
     assert_eq!(m.runtime, "90");
     assert_eq!(m.source, "r18.dev + WebView");
 }
+
+#[test]
+fn cover_sources_keep_every_site_and_merge_same_url() {
+    // ปกของทุกเว็บเก็บไว้ให้เลือก ลิงก์เดียวกันรวมชื่อเว็บ (BUGS ข้อ 476.1)
+    let a = JavMeta { source: "r18.dev".into(), cover_url: "https://pics/x.jpg".into(), ..Default::default() };
+    let b = JavMeta { source: "JavDB".into(), cover_url: "https://jdb/x.jpg".into(), ..Default::default() };
+    let c = JavMeta { source: "JavBus".into(), cover_url: "https://pics/x.jpg".into(), ..Default::default() };
+    let d = JavMeta { source: "JavLibrary".into(), cover_url: "".into(), ..Default::default() };
+    let got = cover_sources(&[a.clone(), b.clone(), c.clone(), d]);
+    assert_eq!(got.iter().map(|s| (s.site.as_str(), s.url.as_str())).collect::<Vec<_>>(), vec![("r18.dev + JavBus", "https://pics/x.jpg"), ("JavDB", "https://jdb/x.jpg")]);
+    // ผลรวมเก็บรายการนี้ไว้ ปกหลักยังเป็นของเว็บแรกเหมือนเดิม
+    let m = merge(&[a, b, c], &BTreeMap::new()).unwrap_or_default();
+    assert_eq!(m.cover_url, "https://pics/x.jpg");
+    assert_eq!(m.covers.len(), 2);
+}
+
+#[test]
+fn fill_empty_keeps_old_covers_and_adds_web() {
+    let old = JavMeta { source: "r18.dev".into(), cover_url: "https://pics/x.jpg".into(), ..Default::default() };
+    let web = JavMeta { source: "JavDB".into(), cover_url: "https://jdb/x.jpg".into(), ..Default::default() };
+    let m = fill_empty(old, web);
+    assert_eq!(m.covers.iter().map(|s| s.site.as_str()).collect::<Vec<_>>(), vec!["r18.dev", "JavDB"]);
+    assert_eq!(m.cover_url, "https://pics/x.jpg");
+}
