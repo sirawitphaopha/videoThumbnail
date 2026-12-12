@@ -13,7 +13,7 @@ fn ass_unchanged(e: &Event, format: &[String]) -> bool {
     if e.raw.len() != 1 { return false; }
     match parse_event_line(r.t.trim_start_matches('\u{FEFF}'), format) {
         Some(o) => o.comment == e.comment && o.layer == e.layer && o.start == e.start && o.end == e.end && o.style == e.style && o.actor == e.actor
-            && o.margin_l == e.margin_l && o.margin_r == e.margin_r && o.margin_v == e.margin_v && o.effect == e.effect && o.text == e.text,
+            && o.margin_l == e.margin_l && o.margin_r == e.margin_r && o.margin_v == e.margin_v && o.effect == e.effect && o.text == e.text && o.extra == e.extra,
         None => false,
     }
 }

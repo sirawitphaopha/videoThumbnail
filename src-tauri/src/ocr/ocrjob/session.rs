@@ -214,7 +214,8 @@ impl Session {
     pub(crate) fn helper_text(&self, d: &Dirs, cfg: &OcrCfg, h: &str, img: &Bmp) -> Option<String> {
         if let Some(size) = h.strip_prefix("paddle:") {
             let o = PaddleOpts { size: size.into(), ..cfg.paddle.clone() };
-            return crate::ocr::paddle::read_text(&d.ocr, img, &o).ok().map(|x| x.0);
+            // ผ่าน tidy_free แบบเดียวกับ PaddleOCR ตัวหลัก (AUDIT 2026-12-12 ข้อ 65 · เดิมขนาดที่ระบุไม่ถูกเกลา เทียบแล้วต่างทุกบรรทัด)
+            return crate::ocr::paddle::read_text(&d.ocr, img, &o).ok().map(|x| tidy_free(&x.0));
         }
         match h {
             "paddle" => crate::ocr::paddle::read_text(&d.ocr, img, &cfg.paddle).ok().map(|x| tidy_free(&x.0)),

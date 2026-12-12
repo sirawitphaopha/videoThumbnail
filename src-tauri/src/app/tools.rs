@@ -81,7 +81,12 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let mut child = tool_command(dir, name, args)
+    run_command_timeout(tool_command(dir, name, args), name, timeout)
+}
+
+/// แบบเดียวกับ run_tool_timeout แต่รับคำสั่งที่ตั้งค่าเพิ่มแล้ว เช่นตัวแปรสภาพแวดล้อม (Tesseract จำกัดเธรด AUDIT 2026-12-12 ข้อ 69)
+pub fn run_command_timeout(mut cmd: Command, name: &str, timeout: Duration) -> Result<Output, String> {
+    let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

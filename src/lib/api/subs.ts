@@ -105,6 +105,8 @@ export type SubStyle = { id: number; fields: string[]; pre: SubRaw[]; raw: SubRa
 export type SubEvent = {
   id: number; comment: boolean; layer: number; start: number; end: number; style: string; actor: string;
   marginL: number; marginR: number; marginV: number; effect: string;
+  /** ช่องที่ไม่รู้จักในบรรทัด Format ของ ASS ชื่อกับค่าเดิม เขียนกลับตอนบันทึก (AUDIT 2026-12-12 ข้อ 61) · ไม่มีช่องแปลกไม่ส่งมา */
+  extra?: [string, string][];
   /** ASS ข้อความพร้อมแท็กและ \N · SRT VTT ข้อความพร้อมแท็ก ขึ้นบรรทัดด้วย \n */
   text: string;
   ident: string | null; suffix: string; pre: SubRaw[]; raw: SubRaw[];
@@ -121,7 +123,9 @@ export type SubDoc = {
 };
 /** สิ่งที่หายตอนเปลี่ยน ASS เป็น SRT · key comment actor layer style effect margin tags fonts settings */
 export type SubLost = { key: string; n: number };
-export type SubSaved = { path: string; enc: SubEnc; badChar: string | null; source: SubSource };
+export type SubSaved = { path: string; enc: SubEnc; badChar: string | null; source: SubSource;
+  /** ไดรฟ์ที่ไม่มีถังขยะ ไฟล์เดิมเก็บเป็นไฟล์นี้ข้างกัน (AUDIT 2026-12-12 ข้อ 63) */
+  backup?: string | null };
 /* เอกสารซับต้นฉบับที่เปิดแล้ว จำตามไฟล์ แทร็ก รหัสอักษร ขนาด เวลาแก้ไฟล์ (BUGS ข้อ 361.3 ตัวนับจริงเจอ)
    หน้าซับไตเติลเปิดซับตัวหนังสือในตัวแก้ซับ ซึ่งเก็บเอกสารทีละชุด สลับแทร็กไปแล้วกลับมา ส่ง subdoc_open ดึงแทร็กออกจากหนังใหม่
    ข้อ 359.3 แก้แค่ตัวดูซับของหน้าเสียงและซับ ไม่ครอบจุดนี้ · ตอนนี้เช็กขนาดกับเวลาแก้ไฟล์ (มิลลิวินาที) ตรงกันใช้ของเดิม

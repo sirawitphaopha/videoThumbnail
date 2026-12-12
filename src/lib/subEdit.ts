@@ -277,6 +277,14 @@ export async function autosaveStrict(): Promise<void> {
   }
 }
 
+/** คำอธิบายในหน้าต่างฉบับบันทึกอัตโนมัติ ตามค่าที่ตั้งจริง · ปิดอยู่บอกว่าปิด (AUDIT 2026-12-12 ข้อ 62 · เดิมเขียนทุก 60 วินาที เก็บ 10 ฉบับ ตายตัว)
+ *  ข้อความยาวคงที่ไม่ต้องคิดตัดบรรทัดใหม่ทุกค่า ใช้ Phr ห่อตามเดิม */
+export function autosaveNote(sec: number, keep: number): string {
+  if (sec <= 0) return `บันทึกอัตโนมัติปิดอยู่ ตั้งได้ที่หน้าตั้งค่าซับไตเติล ฉบับที่เห็นข้างล่างเก็บไว้ตอนเปิดอยู่ หรือตอนเปิดฉบับอื่นกับปิดโดยไม่บันทึก เก็บ ${keep} ฉบับล่าสุดต่อไฟล์`;
+  const every = sec >= 120 && sec % 60 === 0 ? `${sec / 60} นาที` : `${sec} วินาที`;
+  return `โปรแกรมบันทึกเองทุก ${every}ระหว่างแก้ เก็บ ${keep} ฉบับล่าสุดต่อไฟล์ เปิดฉบับไหนแล้วกดบันทึก จะเขียนทับไฟล์เดิมที่แก้`;
+}
+
 /* ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ */
 if (import.meta.env.DEV) {
   (window as unknown as { __subEdit: unknown }).__subEdit = { get: getSubEdit, edit, undo, redo, select, updateEvent, insertEvent, deleteEvents, blankEvent, autosaveNow, editedCount, openDoc, closeDoc, markSaved };

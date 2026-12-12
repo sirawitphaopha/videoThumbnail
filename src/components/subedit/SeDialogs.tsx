@@ -1,7 +1,8 @@
 /* หน้าต่างซ้อนของตัวแก้ซับ คำสั่งบรรทัด วิดีโอ ฟอนต์ PGS ใส่กลับ และหน้าต่างถามก่อนบันทึก
    แยกจาก SubEditor.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 5) เนื้อโค้ดยกมาทั้งก้อน */
 import { subDocApi, type SubDoc } from "../../lib/api";
-import { autosaveStrict, getSubEdit, markSaved, openDoc } from "../../lib/subEdit";
+import { autosaveNote, autosaveStrict, getSubEdit, markSaved, openDoc } from "../../lib/subEdit";
+import { getSubPrefs } from "../../lib/subPrefs";
 import { isAss } from "../../lib/subText";
 import { seek, vidKeys } from "../../lib/vidFrames";
 import Dialog from "../Dialog";
@@ -49,7 +50,7 @@ export default function SeDialogs({ pg }: { pg: SeOpen }) {
         </>}>
         {/* สองย่อหน้าละบรรทัดเดียว ไม่ให้บรรทัดบนโดนกระจายแบบไทยจนตัวอักษรถ่าง (CLAUDE.md) */}
         <div className="se-dlgtext"><Phr>{`${nameOf(doc.source?.path ?? "")} ถูกแก้หรือบันทึกจากโปรแกรมอื่นหลังเปิดในหน้านี้`}</Phr></div>
-        <div className="se-dlgtext"><Phr>{`${["ถ้า", "บันทึก", "ทับ สิ่ง", "ที่", "แก้", "จาก", "ที่", "อื่น", "จะ", "หาย"].join(J)}  แต่ไฟล์นั้นยังกู้คืนได้จากถังขยะ`}</Phr></div>
+        <div className="se-dlgtext"><Phr>{`${["ถ้า", "บันทึก", "ทับ สิ่ง", "ที่", "แก้", "จาก", "ที่", "อื่น", "จะ", "หาย"].join(J)}  แต่ไฟล์นั้นยังกู้คืนได้จากถังขยะ ถ้าไฟล์อยู่บนแฟลชไดรฟ์หรือไดรฟ์เครือข่ายที่ไม่มีถังขยะ โปรแกรมเก็บไฟล์เดิมเป็น .bak ข้างกัน`}</Phr></div>
       </Dialog>
       <Dialog open={ask?.k === "inexact"} onClose={() => setAsk(null)} kind="work" title="ไฟล์นี้มีตัวอักษรที่อ่านไม่ออก" width={560}
         actions={<>
@@ -92,7 +93,7 @@ export default function SeDialogs({ pg }: { pg: SeOpen }) {
       </Dialog>
       <Dialog open={!!autoList} onClose={() => setAutoList(null)} kind="menu" title="ฉบับบันทึกอัตโนมัติ" width={640}>
         {autoList && <div className="se-autos" data-se-autolist>
-          <div className="small"><Phr>โปรแกรมบันทึกเองทุก 60 วินาทีระหว่างแก้ เก็บ 10 ฉบับล่าสุดต่อไฟล์ เปิดฉบับไหนแล้วกดบันทึก จะเขียนทับไฟล์เดิมที่แก้</Phr></div>
+          <div className="small" data-se-autonote><Phr>{autosaveNote(getSubPrefs().autosaveSec, getSubPrefs().autosaveKeep)}</Phr></div>
           {st.dirty && <div className="small se-dirty"><Phr>ที่แก้ค้างอยู่ในหน้านี้ โปรแกรมเก็บเป็นฉบับอัตโนมัติให้ก่อนเปิดฉบับอื่น</Phr></div>}
           {autoList.length === 0 ? <div className="small">ยังไม่มีฉบับบันทึกอัตโนมัติ</div> : autoList.slice(0, 40).map((a) => (
             <div key={a.path} className="se-auto">

@@ -138,7 +138,7 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
         _ => (src.to_string(), vec![], vec![], vec![]),
     };
     // ค่าความมั่นใจวัดเกณฑ์ไว้กับ PaddleOCR เท่านั้น (suspect.rs) · Tesseract ส่งค่าไปให้หน้าจอแต่ไม่ใช้ติดเหตุ
-    let reasons = crate::ocr::suspect::check_line(&text, if cfg.engine == "paddle" { conf } else { None }, &helpers, &unknown, cfg.conf_min);
+    let reasons = crate::ocr::suspect::check_line_raw(&text, src, if cfg.engine == "paddle" { conf } else { None }, &helpers, &unknown, cfg.conf_min);
     let an_lines = crate::ocr::ocrsrc::an_lines(&raw_img, &item.img, text.lines().count());
     s.texts.insert(i, text.clone());
     s.skip.remove(&i);

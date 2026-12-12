@@ -88,3 +88,13 @@ fn thai_test_sub_after_font_training() {
     // ผลวันที่เขียน 16 พ.ย. 2569 ถูกทั้งภาพ 9 จาก 17 · ตัวคล้าย (ึ ื, ้ ๊ บนสระ, ช ซ, ก ค ขนาดเล็ก) กับตัวเอียงยังพลาด เกณฑ์กันผลแย่ลง
     assert!(ok >= 9 && cer <= 3.0, "ตัวสอนเองแย่ลง ถูก {ok} อักขระผิด {cer:.2}%");
 }
+
+/// AUDIT 2026-12-12 ข้อ 66 · นิคหิตมาหลังสระอา (ฟอนต์ที่นิคหิตลอยเหนือสระอา) รวมเป็นสระอำ วรรณยุกต์อยู่ก่อนสระอำ
+#[test]
+fn sara_am_with_nikhahit_after_aa() {
+    assert_eq!(normalize_thai("ทา\u{e4d}"), "ทำ");
+    assert_eq!(normalize_thai("น\u{e49}า\u{e4d}"), "น้ำ");
+    assert_eq!(normalize_thai("นา\u{e4d}\u{e49}"), "น้ำ");
+    assert_eq!(normalize_thai("นา\u{e49}\u{e4d}"), "น้ำ");
+    assert_eq!(normalize_thai("มา"), "มา", "สระอาธรรมดาไม่แตะ");
+}

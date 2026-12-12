@@ -168,7 +168,10 @@ pub fn ocr_once(ocr: &Path, data: &Path, work: &Path, img: &RgbaImage, lang: &st
     let args: Vec<OsString> = vec![png.clone().into(), base.clone().into(), "--tessdata-dir".into(), data.into(), "-l".into(), lang.into(),
         "--psm".into(), psm.to_string().into(), "--oem".into(), oem.to_string().into(), "-c".into(), "tessedit_create_hocr=1".into(), "-c".into(), "tessedit_create_txt=0".into()];
     // tesseract.exe อยู่โฟลเดอร์ของตัวเองพร้อม DLL ที่ต้องใช้ · เรียกด้วยที่อยู่เต็ม ไม่ผ่านโฟลเดอร์เครื่องมือหลัก
-    let r = run_tool_timeout(&exe.parent().unwrap_or(Path::new(".")).to_path_buf(), "tesseract", &args, Duration::from_secs(120));
+    // จำกัดเธรดของ OpenMP เท่าที่ PaddleOCR ใช้ ไม่กินทุกเธรดของเครื่อง (AUDIT 2026-12-12 ข้อ 69)
+    let mut cmd = tool_command(&exe.parent().unwrap_or(Path::new(".")).to_path_buf(), "tesseract", &args);
+    cmd.env("OMP_THREAD_LIMIT", omp_threads().to_string());
+    let r = crate::app::tools::run_command_timeout(cmd, "tesseract", Duration::from_secs(120));
     let _ = std::fs::remove_file(&png);
     let o = r?;
     let hocr = ["hocr", "html"].iter().map(|e| base.with_extension(e)).find(|p| p.is_file());
@@ -245,6 +248,9 @@ impl Default for TessOpts {
     fn default() -> Self { TessOpts { lang: "eng".into(), oem: 3, per_line: false, vertical: "auto".into() } }
 }
 
+/// ข้อความเมื่อกดหยุดระหว่างอ่านทีละบรรทัด · หน้าจอคืนบรรทัดนั้นเป็นรออ่าน ไม่นับว่าอ่านพลาด
+pub const STOPPED: &str = "หยุดอ่านแล้ว";
+
 /// อ่านทั้งภาพตามวิธีของ Subtitle Edit พร้อมลองซ้ำ (RetryTesseractIfNeededAsync)
 pub fn read(ocr: &Path, user: &Path, work: &Path, img: &RgbaImage, o: &TessOpts, score: Option<Scorer>) -> Result<TessOut, String> {
     let vertical = crate::ocr::paddle::is_vertical(img, &o.vertical);
@@ -254,6 +260,7 @@ pub fn read(ocr: &Path, user: &Path, work: &Path, img: &RgbaImage, o: &TessOpts,
         let mut lines = vec![];
         let mut conf = f32::INFINITY;
         for l in crate::ocr::ocrprep::split_lines(img) {
+            if stopped() { return Err(STOPPED.into()); }
             let r = retry(ocr, &data, work, &l.img, &lang, o.oem, PSM_LINE, score)?;
             if !r.text.is_empty() { conf = conf.min(r.conf); lines.push(r.text); }
         }
@@ -262,13 +269,25 @@ pub fn read(ocr: &Path, user: &Path, work: &Path, img: &RgbaImage, o: &TessOpts,
     retry(ocr, &data, work, img, &lang, o.oem, if vertical { PSM_VERTICAL } else { PSM_BLOCK }, score)
 }
 
+/// จำนวนเธรดที่ให้ Tesseract ใช้ เท่ากับ PaddleOCR ครึ่งหนึ่งของเครื่อง ไม่เกิน 4
+pub fn omp_threads() -> usize {
+    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).div_ceil(2).clamp(1, 4)
+}
+
+/// กดหยุดงานอ่าน · ตั้งโดย ocr_stop ก่อนรอล็อกของงาน ล้างตอนเริ่มอ่านภาพใหม่ (ocr_read)
+/// รอบลองซ้ำกับการอ่านทีละบรรทัดเช็กก่อนเรียก tesseract ครั้งถัดไป (AUDIT 2026-12-12 ข้อ 69 · เดิมกดหยุดแล้วต้องรอครบทุกรอบ หลายนาที)
+pub static TESS_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn stopped() -> bool { TESS_STOP.load(std::sync::atomic::Ordering::SeqCst) }
+
 fn retry(ocr: &Path, data: &Path, work: &Path, img: &RgbaImage, lang: &str, oem: u32, psm: u32, score: Option<Scorer>) -> Result<TessOut, String> {
     let first = ocr_once(ocr, data, work, img, lang, oem, psm, 1, 1)?;
+    // กดหยุดแล้ว ไม่ลองซ้ำ ใช้ผลรอบแรก
+    if stopped() { return Ok(first); }
     let blank = first.text.trim().is_empty();
     let s1 = if blank { None } else { score.and_then(|f| f(&first.text)) };
     if !blank && s1.as_ref().is_none_or(|s| s.0 == 0 && s.1 > 0) { return Ok(first); }
     let mut again = ocr_once(ocr, data, work, img, lang, oem, PSM_AUTO, 3, 2)?;
-    if again.text.trim().is_empty() { again = ocr_once(ocr, data, work, img, lang, oem, PSM_LINE, 4, 2)?; }
+    if again.text.trim().is_empty() && !stopped() { again = ocr_once(ocr, data, work, img, lang, oem, PSM_LINE, 4, 2)?; }
     if again.text.trim().is_empty() { return Ok(first); }
     if blank { return Ok(again); }
     let (Some(s1), Some(f)) = (s1, score) else { return Ok(first) };

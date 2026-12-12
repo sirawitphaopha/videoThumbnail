@@ -38,7 +38,10 @@ export function useSeSave(c: E3) {
       const r = await subDocApi.save(d, d.source!.path, "replace", force);
       // เอกสารที่เขียนคือ d (ตอนกด) · พิมพ์ต่อระหว่างรอยังนับว่ายังไม่บันทึก (F4)
       markSaved(d, { source: r.source, enc: r.enc, exact: true });
-      setSave({ s: "done", note: r.badChar ? `รหัส ${d.enc.charset} เก็บตัว ${r.badChar} ไม่ได้ จึงบันทึกเป็น UTF-8` : null });
+      // ไดรฟ์ที่ไม่มีถังขยะ บอกว่าไฟล์เดิมอยู่ที่ไหน ไม่ปล่อยให้เชื่อว่ากู้จากถังขยะได้ (AUDIT 2026-12-12 ข้อ 63)
+      const bak = r.backup ? `ไดรฟ์นี้ไม่มีถังขยะ ไฟล์เดิมเก็บเป็น ${nameOf(r.backup)} ข้างกัน` : null;
+      const enc = r.badChar ? `รหัส ${d.enc.charset} เก็บตัว ${r.badChar} ไม่ได้ จึงบันทึกเป็น UTF-8` : null;
+      setSave({ s: "done", note: [enc, bak].filter(Boolean).join("  ") || null });
       return true;
     } catch (e) {
       const m = String(e);

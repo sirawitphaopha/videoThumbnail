@@ -119,6 +119,10 @@ pub struct Event {
     pub margin_v: i32,
     #[serde(default)]
     pub effect: String,
+    /// ช่องที่ไม่รู้จักในบรรทัด Format ของ ASS (เช่น MarginT MarginB ของ v4.00++) ชื่อช่องกับค่าเดิม · เขียนกลับตอนบันทึก
+    /// (AUDIT 2026-12-12 ข้อ 61 · เดิมแก้บรรทัดแล้วบันทึก ช่องนั้นกลายเป็นค่าว่าง)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra: Vec<(String, String)>,
     /// ASS ข้อความพร้อมแท็กและ \N · SRT VTT ข้อความพร้อมแท็ก ขึ้นบรรทัดด้วย \n
     pub text: String,
     /// เลขลำดับของ SRT หรือชื่อบรรทัดของ VTT ตามไฟล์

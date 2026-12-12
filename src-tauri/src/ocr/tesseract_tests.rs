@@ -74,3 +74,13 @@ fn reads_thai_test_sub() {
     assert_eq!(r.text.split_whitespace().collect::<String>(), "สวัสดีครับผู้ใหญ่บ้านอยู่ไหม", "{r:?}");
     assert!(r.conf > 0.5);
 }
+
+/// AUDIT 2026-12-12 ข้อ 69 · จำกัดเธรดของ Tesseract ไม่เกิน 4 · กดหยุดแล้วไม่ลองซ้ำ
+#[test]
+fn tesseract_threads_capped_and_stop_checked() {
+    let n = omp_threads();
+    assert!((1..=4).contains(&n), "{n}");
+    let src = include_str!("tesseract.rs");
+    assert!(src.contains("cmd.env(\"OMP_THREAD_LIMIT\", omp_threads().to_string());"));
+    assert!(src.contains("if stopped() { return Ok(first); }") && src.contains("if stopped() { return Err(STOPPED.into()); }"));
+}

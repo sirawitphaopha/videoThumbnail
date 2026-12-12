@@ -38,7 +38,8 @@ pub(crate) fn parse_event_line(t: &str, format: &[String]) -> Option<Event> {
             "marginv" => e.margin_v = v.trim().parse::<i32>().ok()?.clamp(-9999, 99999),
             "effect" => e.effect = v.trim().into(),
             "text" => e.text = v.into(),
-            _ => {}
+            // ช่องที่ไม่รู้จักเก็บค่าเดิมไว้ เขียนกลับตอนบันทึก (AUDIT 2026-12-12 ข้อ 61)
+            _ => e.extra.push((name.clone(), v.to_string())),
         }
     }
     // SSA เก่า ช่องแรกเป็น Marked=0 แทนเลเยอร์
@@ -62,7 +63,7 @@ pub(crate) fn write_event_line(e: &Event, format: &[String], ssa: bool) -> Strin
         "marginv" => if ssa { format!("{:04}", e.margin_v) } else { e.margin_v.to_string() },
         "effect" => safe(&e.effect),
         "text" => e.text.chars().filter(|c| *c != '\n' && *c != '\r').collect(),
-        _ => String::new(),
+        _ => e.extra.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone()).unwrap_or_default(),
     }).collect();
     out.push_str(&cols.join(","));
     out

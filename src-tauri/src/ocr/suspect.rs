@@ -47,13 +47,19 @@ pub fn same_text(a: &str, b: &str) -> bool { norm(a) == norm(b) }
 
 /// ชี้เหตุของหนึ่งบรรทัด · helpers ผลของตัวช่วยแต่ละตัว (ชื่อ ข้อความ) · unknown คำที่ไม่รู้จักจากตัวแก้คำ · conf ค่าความมั่นใจของตัวหลัก
 pub fn check_line(primary: &str, conf: Option<f32>, helpers: &[(String, String)], unknown: &[String], conf_min: f32) -> Vec<Reason> {
+    check_line_raw(primary, primary, conf, helpers, unknown, conf_min)
+}
+
+/// แบบเดียวกับ check_line แต่เทียบตัวช่วยกับข้อความดิบของตัวหลัก (ก่อนตัวแก้คำ) · ตัวช่วยไม่ผ่านตัวแก้คำ เทียบกับข้อความหลังแก้คำจึงต่างกันเสมอ
+/// (AUDIT 2026-12-12 ข้อ 65 · เดิมซับที่ตัวแก้คำแก้ไปแล้ว ตัวช่วยถูกชี้ว่าอ่านไม่ตรงทั้งที่อ่านเหมือนกัน)
+pub fn check_line_raw(primary: &str, raw: &str, conf: Option<f32>, helpers: &[(String, String)], unknown: &[String], conf_min: f32) -> Vec<Reason> {
     let mut r = vec![];
     if norm(primary).is_empty() { r.push(Reason::Empty); }
     if primary.contains('*') { r.push(Reason::Unreadable); }
     if !unknown.is_empty() { r.push(Reason::Unknown { words: unknown.to_vec() }); }
     if let Some(c) = conf { if c < conf_min { r.push(Reason::LowConf { conf: c }); } }
     for (engine, text) in helpers {
-        if !same_text(primary, text) { r.push(Reason::Disagree { engine: engine.clone(), text: text.clone() }); }
+        if !same_text(raw, text) { r.push(Reason::Disagree { engine: engine.clone(), text: text.clone() }); }
     }
     r
 }

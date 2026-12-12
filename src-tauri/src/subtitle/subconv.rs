@@ -146,22 +146,36 @@ pub fn ttml_to_srt(text: &str) -> Result<String, String> {
     let fps = attr(root, "frameRate").and_then(|v| v.parse::<f64>().ok()).unwrap_or(30.0)
         * attr(root, "frameRateMultiplier").and_then(|v| { let (a, b) = v.split_once(' ')?; Some(a.parse::<f64>().ok()? / b.parse::<f64>().ok()?) }).unwrap_or(1.0);
     let tick = attr(root, "tickRate").and_then(|v| v.parse::<f64>().ok()).unwrap_or(10_000_000.0);
+    // ไล่แท็กตามลำดับ จำเวลาเริ่มของ <body> <div> ที่ครอบอยู่เป็นกองซ้อน · เวลาของ <p> นับต่อจากพ่อ (แบบ TimedText10 ของ Subtitle Edit)
+    // (AUDIT 2026-12-12 ข้อ 64 · เดิมไม่อ่านเวลาของพ่อ ไฟล์ที่แบ่ง <div> ตามฉาก ซับฉากที่สองขึ้นตั้งแต่ต้นเรื่อง) · <p/> เปล่าข้ามไป
     let mut items = vec![];
-    let mut rest = text;
-    while let Some(i) = rest.find("<p") {
-        let after = &rest[i..];
-        // <p ต้องเป็นแท็ก p จริง ไม่ใช่ <param หรือ <pre
-        if !after[2..].starts_with(|c: char| c.is_whitespace() || c == '>') { rest = &after[2..]; continue; }
-        let Some(open_end) = after.find('>') else { break };
-        let tag = &after[2..open_end];
-        let Some(close) = after.find("</p>") else { break };
-        // แท็ก <p ที่ไม่มี > ก่อน </p> (ไฟล์ผิดรูป) ข้ามไป เดิมตัดข้อความกลับด้านแล้วโปรแกรมล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 9)
-        if open_end > close { rest = &after[close + 4..]; continue; }
-        let body = &after[open_end + 1..close];
-        let b = attr(tag, "begin").and_then(|v| ttml_time(v, fps, tick));
-        let e = attr(tag, "end").and_then(|v| ttml_time(v, fps, tick)).or_else(|| Some(b? + attr(tag, "dur").and_then(|v| ttml_time(v, fps, tick))?));
-        if let (Some(b), Some(e)) = (b, e) { items.push((b, e, ttml_text(body))); }
-        rest = &after[close + 4..];
+    let mut stack: Vec<i64> = vec![];
+    let mut pos = 0;
+    while let Some(rel) = text[pos..].find('<') {
+        let at = pos + rel;
+        let Some(gt) = text[at..].find('>') else { break };
+        let tag = &text[at + 1..at + gt];
+        // แท็กที่มี < ข้างใน คือแท็กไม่มีตัวปิด เช่น <p </p> ข้ามไปอ่านแท็กถัดไป
+        if tag.contains('<') { pos = at + 1; continue; }
+        pos = at + gt + 1;
+        let closing = tag.starts_with('/');
+        let self_close = tag.ends_with('/');
+        let name = tag.trim_start_matches('/').split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or("");
+        match (name.rsplit(':').next().unwrap_or(name), closing) {
+            ("body" | "div", false) if !self_close => stack.push(attr(tag, "begin").and_then(|v| ttml_time(v, fps, tick)).unwrap_or(0)),
+            ("body" | "div", true) => { stack.pop(); }
+            ("p", false) if !self_close => {
+                // ปิดด้วยชื่อเดียวกับที่เปิด (</p> หรือ </tt:p>) · ไม่มีตัวปิด (ไฟล์ผิดรูป) หยุด ไม่ล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 9)
+                let Some(close) = text[pos..].find(&format!("</{name}>")) else { break };
+                let body = &text[pos..pos + close];
+                pos += close + name.len() + 3;
+                let base: i64 = stack.iter().sum();
+                let b = attr(tag, "begin").and_then(|v| ttml_time(v, fps, tick));
+                let e = attr(tag, "end").and_then(|v| ttml_time(v, fps, tick)).or_else(|| Some(b? + attr(tag, "dur").and_then(|v| ttml_time(v, fps, tick))?));
+                if let (Some(b), Some(e)) = (b, e) { items.push((base + b, base + e, ttml_text(body))); }
+            }
+            _ => {}
+        }
     }
     if items.is_empty() { return Err("อ่านไฟล์ TTML ไม่ออก ไม่เจอบรรทัด <p> ที่มีเวลา begin กับ end".into()); }
     items.sort_by_key(|x| x.0);

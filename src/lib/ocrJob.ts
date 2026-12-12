@@ -165,7 +165,10 @@ export function setPromptUnknown(on: boolean) {
 
 export function setRowText(i: number, text: string) {
   if (!j.rows[i]) return;
-  patchRow(i, { text, edited: true });
+  // พิมพ์เองในบรรทัดที่ยังไม่อ่านหรืออ่านพลาด นับว่าบรรทัดนี้มีข้อความแล้ว อ่านต่อที่เหลือไม่ทับ แบบ importRowText
+  // บรรทัดที่กำลังอ่านอยู่ไม่เปลี่ยนสถานะ (AUDIT 2026-12-12 ข้อ 68 · เดิมตั้งแค่ป้ายแก้เองแล้วที่ไม่มีใครเช็ก ผลอ่านใหม่ทับข้อความที่พิมพ์)
+  const st = j.rows[i].state;
+  patchRow(i, st === "wait" || st === "fail" ? { text, edited: true, state: "done", error: null } : { text, edited: true });
   namesSoon();
 }
 /** คิดชื่อเขียนสองแบบใหม่หลังผู้ใช้หยุดพิมพ์ครึ่งวินาที · เดิมคิดแค่ตอนจบรอบอ่าน แก้แล้วป้ายไม่เปลี่ยน (ผู้ช่วยตรวจทาน U8) */
@@ -305,6 +308,8 @@ async function readOne(i: number): Promise<boolean> {
   for (;;) {
     const r = await ocrApi.read(i, j.cfg);
     if (r.kind === "teach") {
+      // กดหยุดไปแล้ว ไม่เปิดหน้าต่างสอนถามอีก ตอบหยุดให้ฝั่ง Rust เอง (AUDIT 2026-12-12 ข้อ 67)
+      if (j.stopping) { await ocrApi.teach({ kind: "stop" }, j.cfg); return false; }
       const a = await new Promise<OcrTeachAnswer>((res) => { teachWait = res; set({ teach: r }); });
       await ocrApi.teach(a, j.cfg);
       if (a.kind === "stop") return false;
@@ -341,7 +346,8 @@ export async function startOcr(ids?: number[]) {
         const go = await readOne(i);
         if (!go) { if (j.rows[i].state === "work") patchRow(i, { state: "wait" }); set({ stopping: true }); break; }
       } catch (e) {
-        patchRow(i, { state: "fail", error: String(e) });
+        // กดหยุดระหว่าง Tesseract อ่านทีละบรรทัด ภาพนั้นกลับเป็นรออ่าน ไม่นับว่าอ่านพลาด (AUDIT 2026-12-12 ข้อ 69)
+        patchRow(i, j.stopping ? { state: "wait", error: null } : { state: "fail", error: String(e) });
       }
       set({ runDone: j.runDone + 1 });
     }
@@ -373,6 +379,8 @@ export function resumeOcr() {
 export function stopOcr() {
   if (!j.running) return;
   set({ stopping: true });
+  // บอกฝั่ง Rust ทันที Tesseract ที่อ่านภาพอยู่ไม่ลองซ้ำต่อ (AUDIT 2026-12-12 ข้อ 69 · เดิมเรียกหลังจบรอบเท่านั้น)
+  ocrApi.stop().catch(() => {});
   if (teachWait) answerTeach({ kind: "stop" });
   if (askWait) answerWord({ kind: "stop" });
   if (pauseWait) { const f = pauseWait; pauseWait = null; f(); }

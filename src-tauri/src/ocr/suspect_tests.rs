@@ -91,3 +91,15 @@ fn acca_wrong_lines_are_flagged() {
     let _ = std::fs::remove_dir_all(&work);
     assert_eq!(caught, bad.len(), "ภาพที่ผิดต้องถูกชี้ทุกภาพ");
 }
+
+/// AUDIT 2026-12-12 ข้อ 65 · ตัวช่วยเทียบกับข้อความดิบของตัวหลัก ตัวแก้คำแก้ไปแล้วไม่ชี้ว่าอ่านไม่ตรง
+#[test]
+fn helpers_compare_with_raw_primary() {
+    let fixed = "ผมชื่อสมชาย";
+    let raw = "ผมซื่อสมชาย";
+    let h = [("PaddleOCR server".to_string(), "ผมซื่อ สมชาย".to_string())];
+    assert!(check_line_raw(fixed, raw, None, &h, &[], CONF_MIN).is_empty(), "อ่านเหมือนข้อความดิบ ไม่ชี้");
+    assert!(!check_line(fixed, None, &h, &[], CONF_MIN).is_empty(), "เทียบกับข้อความหลังแก้คำแบบเดิมชี้ว่าไม่ตรง");
+    let other = [("PaddleOCR server".to_string(), "ผมชื่อสมหญิง".to_string())];
+    assert!(matches!(check_line_raw(fixed, raw, None, &other, &[], CONF_MIN).as_slice(), [Reason::Disagree { .. }]));
+}

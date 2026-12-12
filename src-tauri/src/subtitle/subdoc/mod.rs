@@ -211,6 +211,14 @@ pub struct Saved {
     /// ตัวอักษรที่รหัสเดิมเก็บไม่ได้ จึงเปลี่ยนเป็น UTF-8
     pub bad_char: Option<String>,
     pub source: Source,
+    /// ไดรฟ์ที่ไม่มีถังขยะ (แฟลชไดรฟ์ ไดรฟ์เครือข่าย) ไฟล์เดิมเก็บเป็นไฟล์นี้ข้างกัน · ไดรฟ์ในเครื่องลงถังขยะ ได้ None (AUDIT 2026-12-12 ข้อ 63)
+    pub backup: Option<String>,
+}
+
+/// ชื่อไฟล์สำรองของไฟล์เดิมที่ยังไม่มีในโฟลเดอร์ · <ชื่อ>.bak <ชื่อ>.bak2 <ชื่อ>.bak3 ไม่ทับไฟล์สำรองรอบก่อน
+pub fn backup_name(target: &Path) -> PathBuf {
+    let base = target.as_os_str().to_string_lossy().to_string();
+    (1..).map(|n| PathBuf::from(if n == 1 { format!("{base}.bak") } else { format!("{base}.bak{n}") })).find(|p| !p.exists()).unwrap_or_else(|| PathBuf::from(format!("{base}.bak")))
 }
 
 /// บันทึก · mode "replace" เขียนทับไฟล์ที่เปิดอยู่ (ไฟล์เดิมลงถังขยะ) · "new" ไฟล์ใหม่ห้ามมีอยู่แล้ว (ตอบ "exists")
@@ -240,7 +248,14 @@ pub fn save(doc: &SubDoc, target: &Path, mode: &str, force: bool) -> Result<Save
         return Err("เขียนแล้วอ่านกลับไม่ตรง ไฟล์เดิมยังอยู่ครบ".into());
     }
     tracked.ready();
-    if mode == "replace" {
+    let mut backup = None;
+    if mode == "replace" && !crate::app::outfile::drive_is_fixed(target) {
+        // แฟลชไดรฟ์กับไดรฟ์เครือข่ายไม่มีถังขยะ ส่งลงถังแล้วไฟล์หายถาวร · เก็บไฟล์เดิมเป็น .bak ข้างกันแทน แล้วบอกบนจอ (AUDIT 2026-12-12 ข้อ 63)
+        let bak = backup_name(target);
+        crate::cover::rename::move_no_replace(target, &bak).map_err(|p| { let _ = std::fs::remove_file(&partial); format!("เก็บไฟล์เดิมเป็น {} ไม่สำเร็จ {}  ไฟล์เดิมยังอยู่ครบ", bak.display(), p.title) })?;
+        crate::cover::rename::move_no_replace(&partial, target).map_err(|p| format!("เอาไฟล์ใหม่มาแทนไม่สำเร็จ {}  ไฟล์เดิมอยู่ที่ {} ไฟล์ใหม่อยู่ที่ {}", p.title, bak.display(), partial.display()))?;
+        backup = Some(bak.display().to_string());
+    } else if mode == "replace" {
         // ไฟล์เดิมลงถังขยะด้วยชื่อจริง (กู้คืนได้) แล้วเอาไฟล์ใหม่มาแทน · ย้ายไม่สำเร็จ ไฟล์เดิมยังอยู่ในถังขยะ ไฟล์ใหม่อยู่ที่ .partial
         crate::app::outfile::to_trash(target).map_err(|e| { let _ = std::fs::remove_file(&partial); e })?;
         crate::cover::rename::move_no_replace(&partial, target).map_err(|p| format!("เอาไฟล์ใหม่มาแทนไม่สำเร็จ {}  ไฟล์เดิมอยู่ในถังขยะ ไฟล์ใหม่อยู่ที่ {}", p.title, partial.display()))?;
@@ -250,7 +265,7 @@ pub fn save(doc: &SubDoc, target: &Path, mode: &str, force: bool) -> Result<Save
     }
     crate::app::actlog::note("บันทึกไฟล์ซับ", &format!("{} ({}{})", target.display(), enc.charset, if bad.is_some() { " เปลี่ยนรหัสเพราะมีตัวอักษรที่รหัสเดิมเก็บไม่ได้" } else { "" }));
     let (size, mtime) = stamp(target);
-    Ok(Saved { path: target.display().to_string(), enc, bad_char: bad.map(|c| c.to_string()), source: Source { path: target.display().to_string(), in_movie: false, size, mtime, tid: None } })
+    Ok(Saved { path: target.display().to_string(), enc, bad_char: bad.map(|c| c.to_string()), source: Source { path: target.display().to_string(), in_movie: false, size, mtime, tid: None }, backup })
 }
 
 // ---------------------------------------------------------------- คำสั่ง
@@ -412,3 +427,6 @@ pub use model::*;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "audit_tests.rs"]
+mod audit_tests;

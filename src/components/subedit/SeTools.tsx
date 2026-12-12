@@ -36,7 +36,7 @@ export default function SeTools({ pg }: { pg: SeOpen }) {
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => subDocApi.autosaves().then(setAutoList, (e) => setSave({ s: "failed", err: String(e) }))} title="ฉบับที่โปรแกรมบันทึกเองทุก 60 วินาทีระหว่างแก้ เปิดคืนได้" data-se-autos><IcClock size={15} />ฉบับอัตโนมัติ</button>
         <button type="button" className={"btn btn-ghost btn-sm" + (saving ? " btn-wait" : "")} aria-disabled={saving || undefined} onClick={() => !saving && openSaveAs(doc.kind)} title={`บันทึกเป็นไฟล์ใหม่ เลือกชนิดไฟล์ได้ (${keyLabel("sub.save-as")})`} data-se-saveas><IcFile size={15} />บันทึกเป็นไฟล์ใหม่</button>
         <button type="button" className={"btn btn-sm " + (saving || saveWhy ? "btn-wait" : "btn-main")} aria-disabled={saving || !!saveWhy || undefined}
-          title={saveWhy ?? (sameKind(doc) ? `บันทึกทับ ${nameOf(doc.source!.path)} ไฟล์เดิมลงถังขยะ (${keyLabel("sub.save")})` : "ซับนี้ยังไม่มีไฟล์ของตัวเอง ต้องบันทึกเป็นไฟล์ใหม่")}
+          title={saveWhy ?? (sameKind(doc) ? `บันทึกทับ ${nameOf(doc.source!.path)} ไฟล์เดิมลงถังขยะ หรือเก็บเป็น .bak ข้างกันถ้าไดรฟ์ไม่มีถังขยะ (${keyLabel("sub.save")})` : "ซับนี้ยังไม่มีไฟล์ของตัวเอง ต้องบันทึกเป็นไฟล์ใหม่")}
           onClick={() => { if (!saving && (!saveWhy || padBusy())) void doSave(); }} data-se-save>
           <IbSave size={15} /><Keep all={["บันทึก", "กำลังบันทึก…"]}>{saving ? "กำลังบันทึก…" : "บันทึก"}</Keep>
         </button>
