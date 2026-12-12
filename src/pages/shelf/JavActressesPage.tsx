@@ -7,7 +7,8 @@ import { IbBack, IcCoverL, IcCoverM, IcCoverS, IcLike, IcPoster, IcTall, IcWide,
 import { useToast } from "../../components/Toasts";
 import { api, type Movie } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
-import { actressLabel, useJavMeta } from "../../lib/javMeta";
+import { useJavMeta } from "../../lib/javMeta";
+import { actressIs, favPeople } from "../../lib/actressAlias";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { useSettings } from "../../lib/settings";
 import { ShelfGrid, withCover } from "./ShelfGrid";
@@ -47,13 +48,8 @@ export default function JavActressesPage(p: {
 
   const actressMovies = useMemo(() => {
     if (!selActress) return [];
-    const k = selActress.trim().toLowerCase();
-    const matched = adultMovies.filter((m) =>
-      (jav.map[m.id]?.actresses ?? []).some((a) => {
-        const lbl = actressLabel(a, mode).trim().toLowerCase();
-        return lbl === k || a.name.trim().toLowerCase() === k || a.romaji.trim().toLowerCase() === k || a.kanji.trim().toLowerCase() === k;
-      }),
-    );
+    // เทียบทั้งกลุ่มชื่อ คนเดียวหลายชื่อได้หนังทุกชื่อ (BUGS ข้อ 395)
+    const matched = adultMovies.filter((m) => (jav.map[m.id]?.actresses ?? []).some((a) => actressIs(a, selActress)));
     const q = query.trim().toLowerCase();
     const filtered = !q ? matched : matched.filter((m) => {
       const x = jav.map[m.id];
@@ -61,7 +57,7 @@ export default function JavActressesPage(p: {
       return hay.includes(q);
     });
     return filtered.map((m) => withCover(m, orient));
-  }, [selActress, adultMovies, jav.map, mode, query, orient]);
+  }, [selActress, adultMovies, jav.map, query, orient, settings?.javActressAliases]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const play = (m: Movie) => api.playMovie(m.path).catch((e) => {
     toast({ kind: "bad", title: "เปิดเล่นไม่ได้", detail: String(e) });
@@ -72,7 +68,7 @@ export default function JavActressesPage(p: {
     <div className="topbar shelf-ttl" data-shelfttl>
       <div className="tbleft">
         <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 700, fontSize: 13.5, color: "var(--txt)" }}>
-          <IcLike size={15} fill stroke={LIKE_PINK} />นักแสดงที่ชอบ ({favs.length})
+          <IcLike size={15} fill stroke={LIKE_PINK} />นักแสดงที่ชอบ ({favPeople(favs)})
         </span>
         <span className="ttl-drag" data-tauri-drag-region />
       </div>

@@ -1,0 +1,24 @@
+/* แถบบนของหน้าต่างเว็บแบบเบราว์เซอร์ (BUGS ข้อ 394.6 · src/browser/BrowserBar.tsx)
+   สูงคงที่ 78 จุด แถวแท็บ 34 แถวปุ่ม 43 เส้นล่าง 1 ตรงกับ BAR_H ใน src-tauri/src/app/javmeta/browser.rs หน้าเว็บวางใต้แถบพอดี
+   ข้อความผิดพลาดลอยทับมุมขวาของแถวแท็บ ไม่ดันแถบให้สูงขึ้น */
+body:has(.bbar) { background: var(--win2); }
+.bbar { position: relative; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win2); border-bottom: 1px solid var(--line); font-family: Sarabun, sans-serif; overflow: hidden; }
+.bbar-tabs { height: 34px; display: flex; align-items: flex-end; gap: 4px; padding: 0 8px; overflow: hidden; }
+.bbar-tlist { flex: 0 1 auto; min-width: 0; display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.bbar-tab { flex: 0 1 200px; width: 200px; min-width: 40px; height: 28px; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 12px; border: 1px solid var(--line); border-bottom: 0; border-radius: 9px 9px 0 0; background: transparent; color: var(--txt2); font-size: 12.5px; cursor: pointer; }
+.bbar-tab:hover { background: #faedf1; color: var(--accent-ink); }
+.bbar-tab.on { background: var(--win); color: var(--txt); font-weight: 600; border-color: #ecd3dc; }
+.bbar-tab.loading .bbar-tname { color: var(--txt3); }
+/* แท็บแคบ ซ่อนกากบาทของแท็บที่ไม่ได้เลือก กดกลางเมาส์ปิดได้ */
+.bbar-tab { container-type: inline-size; }
+@container (max-width: 72px) { .bbar-tab:not(.on) .bbar-tx { display: none; } }
+.bbar-tname { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, #000 82%, transparent); }
+.bbar-tx { flex: none; width: 20px; height: 20px; border: 0; border-radius: 99px; background: transparent; color: var(--txt3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.bbar-tx:hover { background: #f3d9e2; color: var(--accent-ink); }
+.bbar-new { flex: none; width: 28px; height: 28px; margin-bottom: 0; border: 0; border-radius: 9px; background: transparent; color: var(--txt2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.bbar-new:hover { background: #faedf1; color: var(--accent-ink); }
+.bbar-nav { height: 43px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--win); border-top: 1px solid #ecd3dc; box-sizing: border-box; }
+.bbar-ib { flex: none; width: 32px; height: 30px; padding: 0; justify-content: center; }
+.bbar-url { flex: 1; min-width: 0; height: 30px; }
+.bbar-nav > .btn:last-child { flex: none; height: 30px; padding: 0 14px; }
+.bbar-err { position: absolute; top: 5px; right: 10px; max-width: 46%; height: 22px; line-height: 22px; padding: 0 10px; border-radius: 99px; background: #fde7ea; color: #a8243f; font-size: 12px; white-space: nowrap; overflow: hidden; }

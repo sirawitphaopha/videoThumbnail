@@ -95,7 +95,7 @@ pub(super) const GRAB_JS: &str = r#"
   const prev = document.title;
   const txt = (el) => (el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '');
   const host = location.hostname.toLowerCase();
-  const res = { blocked: '', code: '', titleOrig: '', releaseDate: '', studio: '', label: '', series: '', director: '', actresses: [], tags: [], coverUrl: '', source: '' };
+  const res = { blocked: '', code: '', titleOrig: '', releaseDate: '', studio: '', label: '', series: '', director: '', actresses: [], actressAliases: {}, tags: [], coverUrl: '', source: '' };
 
   if (prev.includes('Just a moment') || document.querySelector('#challenge-running, .cf-browser-verification')) {
     res.blocked = 'หน้าเว็บยังติด Cloudflare อยู่ กรุณากดยืนยันในหน้าต่างให้เรียบร้อยก่อน';
@@ -136,6 +136,12 @@ pub(super) const GRAB_JS: &str = r#"
     res.label = txt(document.querySelector('#video_label .label a'));
     document.querySelectorAll('#video_genres .genre a').forEach((a) => { const s = txt(a); if (s && !res.tags.includes(s)) res.tags.push(s); });
     document.querySelectorAll('#video_cast .star a').forEach((a) => { const s = txt(a); if (s && !res.actresses.includes(s)) res.actresses.push(s); });
+    // ชื่ออื่นของนักแสดงที่ JavLibrary เขียนต่อท้ายชื่อ (BUGS ข้อ 395)
+    document.querySelectorAll('#video_cast .cast').forEach((c) => {
+      const s = txt(c.querySelector('.star a'));
+      const al = [...c.querySelectorAll('.alias')].map((x) => txt(x).replace(/^[(\s]+|[)\s]+$/g, '')).filter((x) => x && x !== s);
+      if (s && al.length) res.actressAliases[s] = [...new Set(al)];
+    });
   } else if (host.includes('javdb')) {
     res.source = 'JavDB';
     res.titleOrig = txt(document.querySelector('.video-detail .current-title')) || txt(document.querySelector('.video-detail .title'));

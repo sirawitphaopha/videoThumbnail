@@ -19,6 +19,7 @@ import ShelfPage from "./pages/shelf/ShelfPage";
 import JavRecentPage from "./pages/shelf/JavRecentPage";
 import JavActressesPage from "./pages/shelf/JavActressesPage";
 import { useJavMeta } from "./lib/javMeta";
+import { favPeople } from "./lib/actressAlias";
 import { scopeOf, scopeRules } from "./lib/adultScope";
 import { withCover } from "./pages/shelf/ShelfGrid";
 import PosterPage, { posterStartOf, type PosterStart } from "./pages/poster/PosterPage";
@@ -148,7 +149,8 @@ function Frame() {
   const jav = useJavMeta();
   const adultCount = useMemo(() => (rules.hasAdult ? movies.filter((m) => scopeOf(m, rules) === "adult").length : 0), [movies, rules]);
   const recentCount = useMemo(() => (rules.hasAdult ? movies.filter((m) => scopeOf(m, rules) === "adult" && !!jav.map[m.id]).length : 0), [movies, rules, jav.map]);
-  const actressCount = settings?.javFavActresses?.length ?? 0;
+  // คนเดียวหลายชื่อนับเป็นคนเดียว (BUGS ข้อ 395)
+  const actressCount = favPeople(settings?.javFavActresses);
   const regularCount = movies.length - adultCount;
   const checkCount = useMemo(() => movies.filter((m) => { const k = kindOf(m, reminder); return k === "warn" || k === "bad"; }).length, [movies, reminder]);
   const totalSize = useMemo(() => movies.filter((m) => !m.missing).reduce((s, m) => s + m.size, 0), [movies]);

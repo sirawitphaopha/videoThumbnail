@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "jav-browser",
+  "description": "แถบบนของหน้าต่างเว็บแบบเบราว์เซอร์ (BUGS ข้อ 394.6 · src/app/javmeta/browser.rs) ฟังเหตุการณ์แท็บเปลี่ยนได้อย่างเดียว · หน้าเว็บข้างนอกในแท็บเป็นลิงก์ภายนอก ไม่ได้สิทธิ์นี้ (ไม่มีรายการ remote)",
+  "windows": ["jav-web"],
+  "permissions": [
+    "core:event:default"
+  ]
+}

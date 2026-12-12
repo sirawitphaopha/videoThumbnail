@@ -23,5 +23,12 @@ export default defineConfig({
     // Vite 8 ใช้ตัวบีบไฟล์ของตัวเอง ไม่ใช้ esbuild แล้ว
     minify: !process.env.TAURI_ENV_DEBUG,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    // สองหน้า หน้าหลักของโปรแกรม กับแถบบนของหน้าต่างเว็บแบบเบราว์เซอร์ (BUGS ข้อ 394.6)
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        browser: fileURLToPath(new URL("./browser.html", import.meta.url)),
+      },
+    },
   },
 });

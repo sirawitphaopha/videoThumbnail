@@ -8,6 +8,7 @@ import { IbPencil, IbTick, IcFile, IcLike, IcLink, IcPoster, IcRefresh, IcSearch
 import { useToast } from "../../components/Toasts";
 import { javApi, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel, isFavActress, toggleFavActress, useJavMeta } from "../../lib/javMeta";
+import { favPeople } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
 import JavWebDialog from "./JavWebDialog";
 
@@ -89,7 +90,7 @@ export function JavFilterBar(p: {
         onClick={() => p.onChange({ ...p.filter, favOnly: !p.filter.favOnly })}
       >
         <IcLike size={14} fill={p.filter.favOnly || favs.length > 0} stroke={p.filter.favOnly ? "#fff" : LIKE_PINK} />
-        นักแสดงที่ชอบ{favs.length > 0 ? ` (${favs.length})` : ""}
+        นักแสดงที่ชอบ{favs.length > 0 ? ` (${favPeople(favs)})` : ""}
       </button>
       <Dropdown label="กรองสตูดิโอ" search hint="ค้นชื่อค่าย" tools={sortTools} value={p.filter.studio} onChange={(v) => p.onChange({ ...p.filter, studio: v })} options={stuOpts} />
       <Dropdown label="กรองแท็ก" search hint="ค้นแท็ก" tools={sortTools} value={p.filter.tag} onChange={(v) => p.onChange({ ...p.filter, tag: v })} options={tagOpts} />

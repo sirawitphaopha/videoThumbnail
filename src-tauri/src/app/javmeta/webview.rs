@@ -5,17 +5,17 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, State};
 
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 
 use super::{names, Actress, JavMeta, JavMetaStore};
 
-const WIN_LABEL: &str = "jav-web";
+// หน้าต่างเว็บเป็นแบบเบราว์เซอร์ แถบบนกับหลายแท็บ อยู่ browser.rs (BUGS ข้อ 394.6)
+use super::browser;
 // สคริปต์ที่ฝังในหน้าเว็บ (ลากกรอบ บล็อกโฆษณา อ่านทั้งหน้า) แยกไป webview_js.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 430)
-use super::webview_js::{AD_BLOCK_JS, GRAB_JS, REGION_JS, REGION_PREFIX, TITLE_PREFIX};
+use super::webview_js::{GRAB_JS, REGION_JS, REGION_PREFIX, TITLE_PREFIX};
 
 #[derive(Default)]
 struct WebTarget {
@@ -29,6 +29,16 @@ static WEB_TARGET: Mutex<Option<WebTarget>> = Mutex::new(None);
 /// เดิมอ่านด้วย w.title() ซึ่งคืนชื่อหน้าต่าง Medikammer · รหัส ไม่ใช่ชื่อหน้าเว็บ อ่านทั้งหน้ากับลากกรอบจึงไม่เคยได้ผล (BUGS ข้อ 394.2)
 static DOC_TITLE: Mutex<String> = Mutex::new(String::new());
 
+/// เว็บที่เปิดจากรหัสล่าสุด ใช้ล็อกโดเมนของหน้าต่างเว็บ
+pub(super) fn base_host() -> String {
+    WEB_TARGET.lock_or_recover().as_ref().map(|t| t.base_host.clone()).unwrap_or_default()
+}
+
+/// ชื่อหน้าเว็บของแท็บที่เลือก (browser.rs ส่งมา)
+pub(super) fn set_doc_title(t: String) {
+    *DOC_TITLE.lock_or_recover() = t;
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct GrabPayload {
@@ -41,6 +51,8 @@ struct GrabPayload {
     series: String,
     director: String,
     actresses: Vec<String>,
+    /// ชื่ออื่นของนักแสดงแต่ละคน ชื่อหลัก -> ชื่ออื่น (BUGS ข้อ 395 JavLibrary)
+    actress_aliases: std::collections::BTreeMap<String, Vec<String>>,
     tags: Vec<String>,
     cover_url: String,
     source: String,
@@ -57,17 +69,6 @@ fn site_url(site: &str, code: &str) -> Result<(String, &'static str), String> {
         "javdb" => Ok((format!("https://javdb.com/search?q={c}&f=all&locale=en"), "javdb.com")),
         _ => Err("ไม่รู้จักเว็บที่เลือก".into()),
     }
-}
-
-fn allowed_nav(url: &tauri::Url, base_host: &str) -> bool {
-    let Some(host) = url.host_str() else {
-        return url.as_str() == "about:blank";
-    };
-    let h = host.to_ascii_lowercase();
-    h == base_host
-        || h.ends_with(&format!(".{base_host}"))
-        || h == "challenges.cloudflare.com"
-        || h.ends_with(".cloudflare.com")
 }
 
 /// เปิดหน้าต่าง WebView2 ของโปรแกรม (บล็อกป๊อปอัป/โฆษณา + ล็อกโดเมน + จำคุกกี้)
@@ -92,40 +93,8 @@ pub async fn jav_web_open(
         });
     }
 
-    if let Some(w) = app.get_webview_window(WIN_LABEL) {
-        let _ = w.show();
-        let _ = w.set_focus();
-        let js = format!("location.href = {};", serde_json::to_string(&url_str).unwrap_or_default());
-        return w.eval(&js).map_err(|e| format!("เปิดหน้าเว็บไม่ได้ {e}"));
-    }
-
-    let profile_dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| format!("หาโฟลเดอร์เก็บเซสชันไม่ได้ {e}"))?
-        .join("cache")
-        .join("javmeta")
-        .join("webview_profile");
-
-    WebviewWindowBuilder::new(&app, WIN_LABEL, WebviewUrl::External(parsed_url))
-        .title(format!("Medikammer · {code}"))
-        .inner_size(1040.0, 740.0)
-        .data_directory(profile_dir)
-        .initialization_script(AD_BLOCK_JS)
-        .on_new_window(|_, _| NewWindowResponse::Deny)
-        .on_document_title_changed(|_, t| *DOC_TITLE.lock_or_recover() = t)
-        .on_navigation(|u| {
-            let host = WEB_TARGET
-                .lock_or_recover()
-                .as_ref()
-                .map(|t| t.base_host.clone())
-                .unwrap_or_default();
-            host.is_empty() || allowed_nav(u, &host)
-        })
-        .build()
-        .map_err(|e| format!("สร้างหน้าต่างเว็บไม่ได้ {e}"))?;
-
-    Ok(())
+    // หน้าต่างเบราว์เซอร์ แท็บที่เลือกไปหน้านี้ ยังไม่เปิดก็สร้างพร้อมแถบบน (BUGS ข้อ 394.6)
+    browser::open(&app, parsed_url, &format!("Medikammer · {}", code.trim().to_ascii_uppercase())).await
 }
 
 /// อ่านข้อมูลหนังจากหน้าที่เปิดอยู่ในหน้าต่าง WebView2 แล้วบันทึกลงคลัง
@@ -134,8 +103,7 @@ pub async fn jav_web_grab(
     app: AppHandle,
     store: State<'_, std::sync::Arc<JavMetaStore>>,
 ) -> Result<JavMeta, String> {
-    let w = app
-        .get_webview_window(WIN_LABEL)
+    let w = browser::active(&app)
         .ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ กด “เปิดหน้าต่างเว็บ” ก่อน".to_string())?;
 
     DOC_TITLE.lock_or_recover().clear();
@@ -191,11 +159,12 @@ pub async fn jav_web_grab(
         .filter(|s| !s.trim().is_empty())
         .map(|name| {
             let is_ascii = name.is_ascii();
+            let aliases = p.actress_aliases.get(&name).cloned().unwrap_or_default();
             Actress {
                 name: name.clone(),
                 romaji: if is_ascii { name.clone() } else { String::new() },
                 kanji: if is_ascii { String::new() } else { name },
-                aliases: vec![],
+                aliases,
             }
         })
         .collect();
@@ -225,7 +194,7 @@ pub async fn jav_web_grab(
     names::fix(&app, &mut meta);
     let saved = store.upsert(meta)?;
     actlog::note("ดึงข้อมูลจากหน้าต่างเว็บ", &format!("{code} ← {}", saved.source));
-    let _ = w.hide();
+    browser::hide(&app);
     Ok(saved)
 }
 
@@ -240,7 +209,7 @@ fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
         label: pick(old.label, web.label),
         series: pick(old.series, web.series),
         director: pick(old.director, web.director),
-        actresses: if old.actresses.is_empty() { web.actresses } else { old.actresses },
+        actresses: if old.actresses.is_empty() { web.actresses } else { merge_aliases(old.actresses, &web.actresses) },
         tags: if old.tags.is_empty() { web.tags } else { old.tags },
         cover_url: pick(old.cover_url, web.cover_url),
         source: if old.source.trim().is_empty() { web.source } else { format!("{} + {}", old.source, web.source) },
@@ -248,13 +217,30 @@ fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
     }
 }
 
+/// นักแสดงเดิมเป็นหลัก เติมชื่ออื่นที่หน้าเว็บบอก ให้คนที่ชื่อตรงกัน (BUGS ข้อ 395 r18.dev ไม่บอกชื่ออื่น JavLibrary บอก)
+fn merge_aliases(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
+    let same = |a: &Actress, w: &Actress| {
+        let ks = [&a.name, &a.romaji, &a.kanji];
+        [&w.name, &w.romaji, &w.kanji].iter().any(|n| !n.trim().is_empty() && ks.iter().any(|k| k.trim().eq_ignore_ascii_case(n.trim())))
+    };
+    for a in &mut old {
+        if let Some(w) = web.iter().find(|w| same(a, w)) {
+            for al in &w.aliases {
+                if !a.aliases.iter().any(|x| x.eq_ignore_ascii_case(al)) {
+                    a.aliases.push(al.clone());
+                }
+            }
+        }
+    }
+    old
+}
+
 /// เริ่มโหมดลากกรอบเลือกส่วนบนหน้าต่าง WebView2 (เหมือนแคปภาพ)
 #[tauri::command]
 pub async fn jav_web_region_start(app: AppHandle) -> Result<(), String> {
-    let w = app
-        .get_webview_window(WIN_LABEL)
+    let w = browser::active(&app)
         .ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ กด “เปิดหน้าต่างเว็บ” ก่อน".to_string())?;
-    let _ = w.show();
+    browser::show(&app);
     let _ = w.set_focus();
     w.eval(REGION_JS)
         .map_err(|e| format!("เริ่มโหมดลากกรอบไม่ได้ {e}"))
@@ -271,7 +257,7 @@ pub struct RegionPick {
 /// ตรวจว่าผู้ใช้ลากกรอบเลือกส่วนบนหน้าต่าง WebView2 เสร็จหรือยัง
 #[tauri::command]
 pub fn jav_web_region_poll(app: AppHandle) -> Result<Option<RegionPick>, String> {
-    if app.get_webview_window(WIN_LABEL).is_none() {
+    if !browser::is_open(&app) {
         return Ok(None);
     }
     let t = {
@@ -289,9 +275,7 @@ pub fn jav_web_region_poll(app: AppHandle) -> Result<Option<RegionPick>, String>
 /// ซ่อน/ปิดหน้าต่าง WebView2
 #[tauri::command]
 pub fn jav_web_close(app: AppHandle) {
-    if let Some(w) = app.get_webview_window(WIN_LABEL) {
-        let _ = w.hide();
-    }
+    browser::hide(&app);
 }
 
 /// ล้างคุกกี้/เซสชันของหน้าต่าง WebView2
@@ -300,16 +284,8 @@ pub fn jav_web_close(app: AppHandle) {
 /// เป็นคำสั่ง async รอบนเธรดแยก หน้าต่างจะปิดได้ระหว่างรอ (คำสั่งแบบ sync รันบนเธรดหลัก รอแล้วหน้าต่างปิดไม่ได้)
 #[tauri::command]
 pub async fn jav_web_clear_profile(app: AppHandle) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window(WIN_LABEL) {
-        let _ = w.close();
-    }
-    let dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| format!("หาโฟลเดอร์เซสชันไม่ได้ {e}"))?
-        .join("cache")
-        .join("javmeta")
-        .join("webview_profile");
+    browser::close(&app);
+    let dir = browser::profile_dir(&app)?;
     let res = tauri::async_runtime::spawn_blocking(move || {
         let deadline = Instant::now() + Duration::from_secs(6);
         loop {

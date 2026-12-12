@@ -1,7 +1,7 @@
 {
   "name": "medikammer",
   "private": true,
-  "version": "0.13.2",
+  "version": "0.13.3",
   "type": "module",
   "scripts": {
     "dev": "node scripts/line-stats.mjs && vite",

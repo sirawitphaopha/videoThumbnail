@@ -131,3 +131,17 @@ export const javApi = {
   webClose: () => call<void>("jav_web_close"),
   webClearProfile: () => call<void>("jav_web_clear_profile"),
 };
+
+/** แท็บของหน้าต่างเว็บแบบเบราว์เซอร์ (BUGS ข้อ 394.6 · src-tauri/src/app/javmeta/browser.rs) */
+export type BrowserTab = { label: string; title: string; url: string; loading: boolean };
+export type BrowserState = { tabs: BrowserTab[]; active: string };
+export const browserApi = {
+  state: () => call<BrowserState>("jav_browser_state"),
+  go: (url: string) => call<void>("jav_browser_go", { url }),
+  back: () => call<void>("jav_browser_back"),
+  forward: () => call<void>("jav_browser_forward"),
+  reload: () => call<void>("jav_browser_reload"),
+  newTab: (url?: string) => call<string>("jav_browser_new_tab", { url: url ?? null }),
+  switchTo: (label: string) => call<void>("jav_browser_switch", { label }),
+  closeTab: (label: string) => call<void>("jav_browser_close_tab", { label }),
+};

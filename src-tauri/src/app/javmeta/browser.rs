@@ -1,0 +1,389 @@
+//! หน้าต่างเว็บแบบเบราว์เซอร์ (BUGS ข้อ 394.6 · 433.3 พี่กันสั่ง "เราขอที่ใส่ url มีปุ่มไปเเละย้อนกลับได้ เปิดเเทปใหม่ในนั้นได้ คือเอาพืเนฐานของเบราเซอร์มาเลย")
+//! หน้าต่างเดียว `jav-web` แบ่งเป็นแถบบน (หน้าจอของโปรแกรม browser.html แท็บ ย้อนกลับ ไปข้างหน้า โหลดใหม่ ช่องใส่ลิงก์)
+//! กับหน้าเว็บแท็บละหนึ่งตัว (`jav-tab-<n>`) วางใต้แถบ แท็บที่เลือกเท่านั้นที่เห็น · ใช้หลายหน้าเว็บในหน้าต่างเดียวของ Tauri (ตัวเลือก unstable)
+//! 🔴 บน Windows สร้างหน้าเว็บย่อยจากคำสั่งแบบ sync หรือตัวรับเหตุการณ์แล้วค้าง (Tauri เขียนไว้ที่ add_child) ทุกคำสั่งที่สร้างแท็บเป็น async
+//!    หน้าเว็บขอเปิดหน้าต่างใหม่ (ลิงก์ target=_blank) สร้างแท็บบนเธรดแยก
+//! ล็อกโดเมนเดิมยังอยู่ หน้าเว็บพาไปเว็บอื่นเองไม่ได้ (กันโฆษณาพาไป) ยกเว้นเว็บที่ผู้ใช้พิมพ์ลิงก์ในช่องเอง
+//! ห้ามใช้ unsafe / unwrap / expect
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use serde::Serialize;
+use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, Webview, WebviewUrl, Window, WindowEvent};
+
+use crate::app::lock::LockExt;
+
+use super::webview::{base_host, set_doc_title};
+use super::webview_js::{AD_BLOCK_JS, REGION_PREFIX, TITLE_PREFIX};
+
+pub(super) const WIN_LABEL: &str = "jav-web";
+const BAR_LABEL: &str = "jav-bar";
+/// ความสูงแถบบน (แถวแท็บ 34 แถวปุ่มและช่องลิงก์ 43 เส้นล่าง 1) ต้องตรงกับ src/browser/BrowserBar.tsx
+const BAR_H: f64 = 78.0;
+const EVENT: &str = "jav-browser";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TabInfo {
+    pub label: String,
+    pub title: String,
+    pub url: String,
+    pub loading: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserState {
+    pub tabs: Vec<TabInfo>,
+    pub active: String,
+}
+
+struct Tabs {
+    list: Vec<TabInfo>,
+    active: String,
+    next: u32,
+    /// เว็บที่ผู้ใช้พิมพ์ลิงก์ไปเอง ปล่อยผ่านล็อกโดเมน
+    allowed: Vec<String>,
+}
+
+static TABS: Mutex<Tabs> = Mutex::new(Tabs { list: Vec::new(), active: String::new(), next: 1, allowed: Vec::new() });
+
+pub(super) fn profile_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| format!("หาโฟลเดอร์เก็บเซสชันไม่ได้ {e}"))?
+        .join("cache")
+        .join("javmeta")
+        .join("webview_profile"))
+}
+
+fn host_ok(h: &str, base: &str) -> bool {
+    !base.is_empty() && (h == base || h.ends_with(&format!(".{base}")))
+}
+
+/// ล็อกโดเมน เว็บที่เปิดจากรหัส เว็บที่ผู้ใช้พิมพ์เอง และ Cloudflare เท่านั้น
+pub(super) fn nav_ok(url: &Url) -> bool {
+    let Some(host) = url.host_str() else {
+        return url.as_str() == "about:blank";
+    };
+    let h = host.to_ascii_lowercase();
+    let base = base_host();
+    if base.is_empty() {
+        return true;
+    }
+    host_ok(&h, &base)
+        || h == "challenges.cloudflare.com"
+        || h.ends_with(".cloudflare.com")
+        || TABS.lock_or_recover().allowed.iter().any(|a| host_ok(&h, a))
+}
+
+fn window(app: &AppHandle) -> Option<Window> {
+    app.get_window(WIN_LABEL)
+}
+
+/// แท็บที่เลือกอยู่ ใช้อ่านทั้งหน้าและลากกรอบ
+pub(super) fn active(app: &AppHandle) -> Option<Webview> {
+    let label = TABS.lock_or_recover().active.clone();
+    if label.is_empty() { None } else { app.get_webview(&label) }
+}
+
+pub(super) fn is_open(app: &AppHandle) -> bool {
+    window(app).is_some()
+}
+
+pub(super) fn hide(app: &AppHandle) {
+    if let Some(w) = window(app) {
+        let _ = w.hide();
+    }
+}
+
+pub(super) fn show(app: &AppHandle) {
+    if let Some(w) = window(app) {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+pub(super) fn close(app: &AppHandle) {
+    if let Some(w) = window(app) {
+        let _ = w.close();
+    }
+}
+
+fn notify(app: &AppHandle) {
+    let _ = app.emit_to(BAR_LABEL, EVENT, state());
+}
+
+fn state() -> BrowserState {
+    let t = TABS.lock_or_recover();
+    BrowserState { tabs: t.list.clone(), active: t.active.clone() }
+}
+
+fn logical_size(w: &Window) -> (f64, f64) {
+    let scale = w.scale_factor().unwrap_or(1.0);
+    w.inner_size()
+        .map(|s| {
+            let l = s.to_logical::<f64>(scale);
+            (l.width, l.height)
+        })
+        .unwrap_or((1040.0, 780.0))
+}
+
+/// วางแถบบนเต็มความกว้าง หน้าเว็บทุกแท็บใต้แถบ (หน้าต่างเปลี่ยนขนาดแล้ววางใหม่ แถบสูงคงที่)
+fn layout(app: &AppHandle) {
+    let Some(w) = window(app) else { return };
+    let (width, height) = logical_size(&w);
+    if let Some(bar) = app.get_webview(BAR_LABEL) {
+        let _ = bar.set_position(LogicalPosition::new(0.0, 0.0));
+        let _ = bar.set_size(LogicalSize::new(width, BAR_H));
+    }
+    let labels: Vec<String> = TABS.lock_or_recover().list.iter().map(|t| t.label.clone()).collect();
+    for l in labels {
+        if let Some(v) = app.get_webview(&l) {
+            let _ = v.set_position(LogicalPosition::new(0.0, BAR_H));
+            let _ = v.set_size(LogicalSize::new(width, (height - BAR_H).max(80.0)));
+        }
+    }
+}
+
+fn activate(app: &AppHandle, label: &str) {
+    let labels: Vec<String> = {
+        let mut t = TABS.lock_or_recover();
+        if !t.list.iter().any(|x| x.label == label) {
+            return;
+        }
+        t.active = label.to_string();
+        t.list.iter().map(|x| x.label.clone()).collect()
+    };
+    for l in labels {
+        if let Some(v) = app.get_webview(&l) {
+            if l == label {
+                let _ = v.show();
+                let _ = v.set_focus();
+            } else {
+                let _ = v.hide();
+            }
+        }
+    }
+    notify(app);
+}
+
+fn update_tab(app: &AppHandle, label: &str, f: impl FnOnce(&mut TabInfo)) {
+    {
+        let mut t = TABS.lock_or_recover();
+        if let Some(x) = t.list.iter_mut().find(|x| x.label == label) {
+            f(x);
+        }
+    }
+    notify(app);
+}
+
+/// เพิ่มแท็บใหม่ใต้แถบแล้วเลือกแท็บนั้น · เรียกจากเธรดที่ไม่ใช่เธรดหลักเท่านั้น
+fn add_tab(app: &AppHandle, win: &Window, url: Url) -> Result<String, String> {
+    let label = {
+        let mut t = TABS.lock_or_recover();
+        let l = format!("jav-tab-{}", t.next);
+        t.next += 1;
+        t.list.push(TabInfo { label: l.clone(), title: String::new(), url: url.to_string(), loading: true });
+        l
+    };
+    let (a_new, a_title, a_load) = (app.clone(), app.clone(), app.clone());
+    let builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
+        .data_directory(profile_dir(app)?)
+        .initialization_script(AD_BLOCK_JS)
+        // ลิงก์ที่ขอเปิดหน้าต่างใหม่ เปิดเป็นแท็บในหน้าต่างนี้ · เว็บอื่นที่ไม่ผ่านล็อกโดเมน (ป๊อปอัปโฆษณา) ไม่เปิด
+        .on_new_window(move |u, _| {
+            if nav_ok(&u) {
+                let a = a_new.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = new_tab_at(&a, Some(u)).await;
+                });
+            }
+            NewWindowResponse::Deny
+        })
+        // ชื่อหน้าเว็บ ส่งต่อให้อ่านทั้งหน้ากับลากกรอบเฉพาะแท็บที่เลือก · ชื่อที่ใช้ส่งข้อมูลไม่เอาไปขึ้นแท็บ
+        .on_document_title_changed(move |wv, title| {
+            let label = wv.label().to_string();
+            let is_active = TABS.lock_or_recover().active == label;
+            if is_active {
+                set_doc_title(title.clone());
+            }
+            if !title.starts_with(TITLE_PREFIX) && !title.starts_with(REGION_PREFIX) {
+                update_tab(&a_title, &label, |x| x.title = title);
+            }
+        })
+        .on_page_load(move |wv, p| {
+            let label = wv.label().to_string();
+            let url = p.url().to_string();
+            let loading = p.event() == PageLoadEvent::Started;
+            update_tab(&a_load, &label, |x| {
+                x.url = url;
+                x.loading = loading;
+            });
+        })
+        .on_navigation(nav_ok);
+    let (width, height) = logical_size(win);
+    win.add_child(builder, LogicalPosition::new(0.0, BAR_H), LogicalSize::new(width, (height - BAR_H).max(80.0)))
+        .map_err(|e| {
+            TABS.lock_or_recover().list.retain(|x| x.label != label);
+            format!("เปิดแท็บใหม่ไม่ได้ {e}")
+        })?;
+    activate(app, &label);
+    Ok(label)
+}
+
+/// เปิดหน้าต่างเว็บ ยังไม่มีสร้างหน้าต่างพร้อมแถบบนกับแท็บแรก · มีแล้วพาแท็บที่เลือกไปลิงก์นี้
+pub(super) async fn open(app: &AppHandle, url: Url, title: &str) -> Result<(), String> {
+    if let Some(w) = window(app) {
+        let _ = w.set_title(title);
+        match active(app) {
+            Some(v) => v.navigate(url).map_err(|e| format!("เปิดหน้าเว็บไม่ได้ {e}"))?,
+            None => {
+                add_tab(app, &w, url)?;
+            }
+        }
+        show(app);
+        return Ok(());
+    }
+    let w = Window::builder(app, WIN_LABEL)
+        .title(title)
+        .inner_size(1040.0, 780.0)
+        .min_inner_size(560.0, 360.0)
+        .build()
+        .map_err(|e| format!("สร้างหน้าต่างเว็บไม่ได้ {e}"))?;
+    {
+        let mut t = TABS.lock_or_recover();
+        t.list.clear();
+        t.active.clear();
+    }
+    let (width, _) = logical_size(&w);
+    w.add_child(
+        WebviewBuilder::new(BAR_LABEL, WebviewUrl::App("browser.html".into())),
+        LogicalPosition::new(0.0, 0.0),
+        LogicalSize::new(width, BAR_H),
+    )
+    .map_err(|e| format!("สร้างแถบเบราว์เซอร์ไม่ได้ {e}"))?;
+    let app_ev = app.clone();
+    w.on_window_event(move |e| match e {
+        WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => layout(&app_ev),
+        WindowEvent::Destroyed => {
+            let mut t = TABS.lock_or_recover();
+            t.list.clear();
+            t.active.clear();
+        }
+        _ => {}
+    });
+    add_tab(app, &w, url)?;
+    Ok(())
+}
+
+async fn new_tab_at(app: &AppHandle, url: Option<Url>) -> Result<String, String> {
+    let w = window(app).ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ".to_string())?;
+    let url = match url {
+        Some(u) => u,
+        None => {
+            let base = base_host();
+            let s = if base.is_empty() { "about:blank".to_string() } else { format!("https://www.{}/", base.trim_start_matches("www.")) };
+            s.parse().map_err(|e| format!("ลิงก์ไม่ถูกต้อง {e}"))?
+        }
+    };
+    add_tab(app, &w, url)
+}
+
+/// ข้อความในช่องลิงก์เป็นลิงก์ ไม่มี https:// เติมให้ · จดเว็บนั้นว่าผู้ใช้ไปเอง ปล่อยผ่านล็อกโดเมน
+fn typed_url(input: &str) -> Result<Url, String> {
+    let s = input.trim();
+    if s.is_empty() {
+        return Err("พิมพ์ลิงก์ก่อน".into());
+    }
+    let full = if s.contains("://") || s == "about:blank" { s.to_string() } else { format!("https://{s}") };
+    let url: Url = full.parse().map_err(|_| format!("ลิงก์ไม่ถูกต้อง {s}"))?;
+    if !matches!(url.scheme(), "https" | "http" | "about") {
+        return Err("เปิดได้เฉพาะลิงก์ http กับ https".into());
+    }
+    if let Some(h) = url.host_str() {
+        let h = h.to_ascii_lowercase();
+        let h = h.trim_start_matches("www.").to_string();
+        let mut t = TABS.lock_or_recover();
+        if !t.allowed.contains(&h) {
+            t.allowed.push(h);
+        }
+    }
+    Ok(url)
+}
+
+#[tauri::command]
+pub async fn jav_browser_state() -> BrowserState {
+    state()
+}
+
+#[tauri::command]
+pub async fn jav_browser_go(app: AppHandle, url: String) -> Result<(), String> {
+    let u = typed_url(&url)?;
+    let v = active(&app).ok_or_else(|| "ยังไม่มีแท็บที่เปิดอยู่".to_string())?;
+    v.navigate(u).map_err(|e| format!("เปิดหน้าเว็บไม่ได้ {e}"))
+}
+
+#[tauri::command]
+pub async fn jav_browser_back(app: AppHandle) -> Result<(), String> {
+    let v = active(&app).ok_or_else(|| "ยังไม่มีแท็บที่เปิดอยู่".to_string())?;
+    v.eval("history.back()").map_err(|e| format!("ย้อนกลับไม่ได้ {e}"))
+}
+
+#[tauri::command]
+pub async fn jav_browser_forward(app: AppHandle) -> Result<(), String> {
+    let v = active(&app).ok_or_else(|| "ยังไม่มีแท็บที่เปิดอยู่".to_string())?;
+    v.eval("history.forward()").map_err(|e| format!("ไปข้างหน้าไม่ได้ {e}"))
+}
+
+#[tauri::command]
+pub async fn jav_browser_reload(app: AppHandle) -> Result<(), String> {
+    let v = active(&app).ok_or_else(|| "ยังไม่มีแท็บที่เปิดอยู่".to_string())?;
+    v.reload().map_err(|e| format!("โหลดใหม่ไม่ได้ {e}"))
+}
+
+/// แท็บใหม่ ไม่ใส่ลิงก์เปิดหน้าแรกของเว็บที่ใช้อยู่
+#[tauri::command]
+pub async fn jav_browser_new_tab(app: AppHandle, url: Option<String>) -> Result<String, String> {
+    let u = match url.filter(|s| !s.trim().is_empty()) {
+        Some(s) => Some(typed_url(&s)?),
+        None => None,
+    };
+    new_tab_at(&app, u).await
+}
+
+#[tauri::command]
+pub async fn jav_browser_switch(app: AppHandle, label: String) {
+    activate(&app, &label);
+}
+
+/// ปิดแท็บ เลือกแท็บข้างกันแทน แท็บสุดท้ายปิดแล้วซ่อนหน้าต่าง (ข้อมูลที่ลากกรอบไว้ยังอยู่ในหน้าต่างหลัก)
+#[tauri::command]
+pub async fn jav_browser_close_tab(app: AppHandle, label: String) {
+    let next = {
+        let mut t = TABS.lock_or_recover();
+        let Some(i) = t.list.iter().position(|x| x.label == label) else { return };
+        t.list.remove(i);
+        if t.active == label {
+            t.active.clear();
+            t.list.get(i).or_else(|| t.list.last()).map(|x| x.label.clone())
+        } else {
+            None
+        }
+    };
+    if let Some(v) = app.get_webview(&label) {
+        let _ = v.close();
+    }
+    match next {
+        Some(l) => activate(&app, &l),
+        None if TABS.lock_or_recover().list.is_empty() => close(&app),
+        None => notify(&app),
+    }
+}
+
+#[cfg(test)]
+#[path = "browser_tests.rs"]
+mod tests;

@@ -4,8 +4,10 @@
 pub mod nfo;
 pub mod fetch;
 pub mod fetch_html;
+pub mod fetch_javlibrary;
 pub mod rename;
 pub mod webview;
+pub mod browser;
 pub mod prefix;
 pub mod covers;
 pub mod autocrop;

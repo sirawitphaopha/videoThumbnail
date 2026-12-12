@@ -223,7 +223,26 @@ fn parse_javdb_and_mgstage_fixtures() {
     assert_eq!(jlm.studio, "S1 NO.1 STYLE");
     assert_eq!(jlm.cover_url, "https://pics.dmm.co.jp/mono/movie/adult/ssis001/ssis001pl.jpg");
     assert_eq!(jlm.actresses[0].romaji, "Aoi Tsukasa");
+    assert!(jlm.actresses[0].aliases.is_empty());
     assert_eq!(jlm.source, "JavLibrary");
+}
+
+/// BUGS ข้อ 395 JavLibrary เขียนชื่ออื่นต่อท้ายชื่อนักแสดง (พี่กันส่งภาพ NHDTC-272 Kurimiya Futaba)
+#[test]
+fn javlibrary_cast_reads_aliases() {
+    let jl = r##"
+        <div id="video_title"><h3 class="post-title text"><a href="#">NHDTC-272 Train</a></h3></div>
+        <div id="video_cast"><table><tr><td class="text">
+          <span id="cast1" class="cast"><span class="star"><a href="vl_star.php?s=a" rel="tag">Mizuki Mei</a></span> <span id="f1" class="icn_favstar"></span></span>
+          <span id="cast2" class="cast"><span class="star"><a href="vl_star.php?s=b" rel="tag">Kurimiya Futaba</a></span> <span id="alias1" class="alias">Mochino Yogi</span> <span id="alias2" class="alias">(Shitara Yuuhi)</span> <span id="f2" class="icn_favstar"></span></span>
+        </td></tr></table></div>
+    "##;
+    let m = parse_javlibrary_detail(jl, "m7", "NHDTC-272").ok().unwrap_or_default();
+    assert_eq!(m.actresses.len(), 2);
+    assert_eq!(m.actresses[0].name, "Mizuki Mei");
+    assert!(m.actresses[0].aliases.is_empty());
+    assert_eq!(m.actresses[1].romaji, "Kurimiya Futaba");
+    assert_eq!(m.actresses[1].aliases, vec!["Mochino Yogi".to_string(), "Shitara Yuuhi".to_string()]);
 }
 
 /// BUGS ข้อ 365.3 ซับที่มีภาษาในชื่อต้องนับเป็นไฟล์ข้างเคียง (เดิมรับแค่ .srt ตรง ๆ .th.srt หลุดคู่ตอนเปลี่ยนชื่อ)

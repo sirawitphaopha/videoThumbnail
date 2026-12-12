@@ -1,12 +1,14 @@
 /* สถานะกลางของข้อมูลหนังผู้ใหญ่ (AppData/jav_meta.json) ใช้ร่วมกันระหว่างชั้นวาง แผงรายละเอียด และหน้าต่างแก้ข้อมูล */
 import { useEffect, useState } from "react";
 import { javApi, pickSave, type Actress, type JavMeta } from "./api";
+import { aliasKey, canonActress, setAliasMeta } from "./actressAlias";
 
 type State = Record<string, JavMeta>;
 let state: State = {};
 let loaded = false;
 const subs = new Set<() => void>();
-const notify = () => subs.forEach((f) => f());
+// ตัวรวมชื่อนักแสดงอ่านข้อมูลทุกเรื่องชุดเดียวกัน (BUGS ข้อ 395)
+const notify = () => { setAliasMeta(state); subs.forEach((f) => f()); };
 
 async function ensureLoaded() {
   if (loaded) return;
@@ -22,7 +24,9 @@ async function ensureLoaded() {
   }
 }
 
-export function actressLabel(a: Actress, mode: "romaji" | "kanji" | "both" = "romaji"): string {
+/** ชื่อนักแสดงบนจอ คนเดียวหลายชื่อขึ้นชื่อหลักของกลุ่ม (BUGS ข้อ 395 · lib/actressAlias.ts) */
+export function actressLabel(a0: Actress, mode: "romaji" | "kanji" | "both" = "romaji"): string {
+  const a = canonActress(a0);
   if (mode === "kanji") return a.kanji || a.name || a.romaji;
   if (mode === "both") {
     const r = a.romaji || a.name;
@@ -31,7 +35,8 @@ export function actressLabel(a: Actress, mode: "romaji" | "kanji" | "both" = "ro
   return a.romaji || a.name || a.kanji;
 }
 
-const normAct = (s: string) => s.trim().toLowerCase();
+// เทียบด้วยกลุ่มชื่อ ชื่อเก่าที่กดหัวใจหรือใส่รูปไว้ยังเป็นคนเดียวกับชื่อหลัก (BUGS ข้อ 395)
+const normAct = (s: string) => aliasKey(s);
 
 export function isFavActress(favs: string[] | undefined, name: string): boolean {
   const k = normAct(name);

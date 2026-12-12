@@ -1,0 +1,149 @@
+//! ตัวแกะหน้าค้นหากับหน้าข้อมูลหนังของ JavLibrary · แยกจาก fetch_html.rs 12 ธ.ค. 2569 เนื้อเดิมไม่แก้ ยกเว้นช่องนักแสดง
+//! ช่องนักแสดงอ่านชื่ออื่นด้วย JavLibrary เขียนชื่ออื่นต่อท้ายชื่อนักแสดงใน `<span class="alias">` เช่น Kurimiya Futaba
+//! ตามด้วย Mochino Yogi กับ Shitara Yuuhi (BUGS ข้อ 395 พี่กันส่งภาพ) · ห้ามใช้ unsafe / unwrap / expect
+
+use super::fetch_html::{attr_value, between, extract_anchors, norm_code, push_actress, strip_tags};
+use super::{Actress, JavMeta};
+
+/// ช่องนักแสดงของ JavLibrary คนละ `<span class="cast">` ข้างในมีชื่อหลัก (`class="star"`) กับชื่ออื่น (`class="alias"`)
+/// หน้าที่ไม่มีโครงนี้ อ่านชื่อจากลิงก์ทั้งช่องแบบเดิม
+pub(super) fn parse_cast(c: &str) -> Vec<Actress> {
+    let mut out: Vec<Actress> = Vec::new();
+    let mut rest = c;
+    let mut found = false;
+    while let Some(i) = rest.find("class=\"cast\"") {
+        found = true;
+        let after = &rest[i + 12..];
+        let end = after.find("class=\"cast\"").unwrap_or(after.len());
+        let one = &after[..end];
+        let name = between(one, "class=\"star\"", "</span>")
+            .and_then(|s| extract_anchors(s, None).into_iter().next())
+            .unwrap_or_default();
+        if !name.is_empty() && !out.iter().any(|a| a.name == name) {
+            let mut aliases = Vec::new();
+            let mut ar = one;
+            while let Some(j) = ar.find("class=\"alias\"") {
+                let tail = &ar[j..];
+                let Some(gt) = tail.find('>') else { break };
+                let Some(close) = tail[gt + 1..].find("</span>") else { break };
+                let al = strip_tags(&tail[gt + 1..gt + 1 + close]);
+                let al = al.trim_matches(|ch: char| ch == '(' || ch == ')' || ch.is_whitespace()).to_string();
+                if !al.is_empty() && al != name && !aliases.contains(&al) {
+                    aliases.push(al);
+                }
+                ar = &tail[gt + 1 + close..];
+            }
+            let latin = name.is_ascii();
+            out.push(Actress {
+                romaji: if latin { name.clone() } else { String::new() },
+                kanji: if latin { String::new() } else { name.clone() },
+                name,
+                aliases,
+            });
+        }
+        rest = &after[end..];
+    }
+    if !found {
+        for name in extract_anchors(c, None) {
+            push_actress(&mut out, name);
+        }
+    }
+    out
+}
+
+/// หาลิงก์ `?v=...` จากหน้าค้นหาของ JavLibrary (ถ้าเจอหน้าผลลัพธ์หลายคน/หลายเรื่อง)
+pub fn parse_javlibrary_search(html: &str, code: &str) -> Option<String> {
+    let target = norm_code(code);
+    if target.is_empty() {
+        return None;
+    }
+    let mut rest = html;
+    while let Some(vi) = rest.find("href=\"./?v=") {
+        let after = &rest[vi + 6..];
+        let Some(q) = after.find('"') else { break };
+        let path = &after[..q];
+        let chunk_end = after.find("</a>").unwrap_or_else(|| after.len().min(600));
+        let chunk = &after[..chunk_end];
+        if let Some(id_raw) = between(chunk, "class=\"id\">", "</div>")
+            && norm_code(&strip_tags(id_raw)) == target
+        {
+            return Some(path.trim_start_matches('.').to_string());
+        }
+        rest = &after[q + 1..];
+    }
+    None
+}
+
+/// แกะหน้าข้อมูลหนังของ JavLibrary (`https://www.javlibrary.com/en/?v=...`) เป็น `JavMeta`
+pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
+    if !html.contains("video_title") && !html.contains("video_id") {
+        return Err("ไม่พบข้อมูลหนังในหน้า JavLibrary".into());
+    }
+    let title_raw = between(html, "id=\"video_title\"", "</h3>")
+        .and_then(|s| extract_anchors(s, None).into_iter().next())
+        .unwrap_or_default();
+    let code = between(html, "id=\"video_id\"", "</tr>")
+        .and_then(|s| between(s, "class=\"text\">", "</td>"))
+        .map(strip_tags)
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| fallback_code.trim().to_ascii_uppercase())
+        .to_ascii_uppercase();
+    let title_orig = if !code.is_empty() && title_raw.to_ascii_uppercase().starts_with(&code) {
+        title_raw[code.len()..].trim().to_string()
+    } else {
+        title_raw
+    };
+    let cover_url = html
+        .find("video_jacket_img")
+        .and_then(|i| {
+            let start = html[..i].rfind('<')?;
+            let end = html[i..].find('>')? + i + 1;
+            attr_value(&html[start..end], "src")
+        })
+        .map(|u| if u.starts_with("//") { format!("https:{u}") } else { u })
+        .unwrap_or_default();
+
+    let release_date = between(html, "id=\"video_date\"", "</tr>")
+        .and_then(|s| between(s, "class=\"text\">", "</td>"))
+        .map(|s| strip_tags(s).chars().take(10).collect())
+        .unwrap_or_default();
+    let director = between(html, "id=\"video_director\"", "</tr>")
+        .and_then(|s| extract_anchors(s, None).into_iter().next())
+        .unwrap_or_default();
+    let studio = between(html, "id=\"video_maker\"", "</tr>")
+        .and_then(|s| extract_anchors(s, None).into_iter().next())
+        .unwrap_or_default();
+    let label = between(html, "id=\"video_label\"", "</tr>")
+        .and_then(|s| extract_anchors(s, None).into_iter().next())
+        .unwrap_or_default();
+    let mut tags = Vec::new();
+    if let Some(g) = between(html, "id=\"video_genres\"", "</tr>") {
+        for t in extract_anchors(g, None) {
+            if !tags.iter().any(|x| x == &t) {
+                tags.push(t);
+            }
+        }
+    }
+    let actresses = between(html, "id=\"video_cast\"", "</tr>").map(parse_cast).unwrap_or_default();
+
+    if title_orig.is_empty() && studio.is_empty() && actresses.is_empty() {
+        return Err("แกะข้อมูลจากหน้า JavLibrary ไม่สำเร็จ".into());
+    }
+
+    Ok(JavMeta {
+        movie_id: movie_id.to_string(),
+        code,
+        title_orig,
+        title_en: String::new(),
+        release_date,
+        studio,
+        label,
+        series: String::new(),
+        director,
+        actresses,
+        tags,
+        cover_url,
+        source: "JavLibrary".into(),
+        updated_at: String::new(),
+    })
+}

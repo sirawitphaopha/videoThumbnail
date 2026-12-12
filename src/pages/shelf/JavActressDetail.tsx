@@ -1,9 +1,11 @@
 /* แผงขวาแสดงรายละเอียดนักแสดงที่ชอบ — รูปใหญ่ ปุ่มใส่/เปลี่ยน/ลบรูป และลิสต์หนังทั้งหมดของนักแสดงคนนั้น */
 import { useState } from "react";
+import JavActressAliases from "./JavActressAliases";
 import { IbPlay, IbTrash, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
-import { actressLabel, getActressPhoto, isFavActress, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { getActressPhoto, isFavActress, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { actressIs } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
 
 export default function JavActressDetail(p: {
@@ -16,7 +18,6 @@ export default function JavActressDetail(p: {
   onViewShelf: (name: string) => void;
 }) {
   const { settings, update } = useSettings();
-  const mode = settings?.javNameMode ?? "romaji";
   const favs = settings?.javFavActresses ?? [];
   const photos = settings?.javActressPhotos ?? {};
   const fav = isFavActress(favs, p.name);
@@ -24,13 +25,8 @@ export default function JavActressDetail(p: {
   const photoUrl = thumbUrl(photoPath);
   const [cropPath, setCropPath] = useState<string | null>(null);
 
-  const k = p.name.trim().toLowerCase();
-  const list = p.movies.filter((m) =>
-    (p.javMap[m.id]?.actresses ?? []).some((a) => {
-      const lbl = actressLabel(a, mode).trim().toLowerCase();
-      return lbl === k || a.name.trim().toLowerCase() === k || a.romaji.trim().toLowerCase() === k || a.kanji.trim().toLowerCase() === k;
-    }),
-  );
+  // เทียบทั้งกลุ่มชื่อ คนเดียวหลายชื่อได้หนังทุกชื่อ (BUGS ข้อ 395)
+  const list = p.movies.filter((m) => (p.javMap[m.id]?.actresses ?? []).some((a) => actressIs(a, p.name)));
   const studios = [...new Set(list.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
 
   const pickPhoto = async () => {
@@ -87,6 +83,8 @@ export default function JavActressDetail(p: {
         <div className="small" style={{ color: "var(--txt2)", marginTop: 2 }}>
           {list.length} เรื่องในคลัง{studios.length > 0 ? ` · ${studios.join(", ")}` : ""}
         </div>
+
+        <JavActressAliases name={p.name} javMap={p.javMap} />
 
         <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
           {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล (BUGS ข้อ 369.6) */}

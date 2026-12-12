@@ -3,7 +3,8 @@ import { useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
 import { IbTrash, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
 import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
-import { actressLabel, getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { actressIs, aliasesOf, aliasKey, canonName } from "../../lib/actressAlias";
 import JavActressCrop from "./JavActressCrop";
 import { useSettings } from "../../lib/settings";
 
@@ -18,23 +19,20 @@ export default function JavActressesView(p: {
   onSelectActress: (name: string) => void;
 }) {
   const { settings, update } = useSettings();
-  const mode = settings?.javNameMode ?? "romaji";
   const favs = settings?.javFavActresses ?? [];
   const photos = settings?.javActressPhotos ?? {};
   const [ctx, setCtx] = useState<{ name: string; count: number; hasPhoto: boolean; x: number; y: number } | null>(null);
   const [cropReq, setCropReq] = useState<{ name: string; path: string } | null>(null);
   const q = p.query.trim().toLowerCase();
 
+  // คนเดียวหลายชื่อที่กดหัวใจไว้ทั้งชื่อเก่าและชื่อใหม่ รวมเป็นการ์ดเดียวชื่อหลักของกลุ่ม · ค้นด้วยชื่ออื่นก็เจอ (BUGS ข้อ 395)
+  const seen = new Set<string>();
   const items = favs
-    .filter((name) => !q || name.toLowerCase().includes(q))
+    .map((name) => canonName(name))
+    .filter((name) => { const k = aliasKey(name); if (seen.has(k)) return false; seen.add(k); return true; })
+    .filter((name) => !q || [name, ...aliasesOf(name).map((x) => x.name)].some((n) => n.toLowerCase().includes(q)))
     .map((name) => {
-      const k = name.trim().toLowerCase();
-      const matched = p.movies.filter((m) =>
-        (p.javMap[m.id]?.actresses ?? []).some((a) => {
-          const lbl = actressLabel(a, mode).trim().toLowerCase();
-          return lbl === k || a.name.trim().toLowerCase() === k || a.romaji.trim().toLowerCase() === k || a.kanji.trim().toLowerCase() === k;
-        }),
-      );
+      const matched = p.movies.filter((m) => (p.javMap[m.id]?.actresses ?? []).some((a) => actressIs(a, name)));
       const studios = [...new Set(matched.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
       const photoPath = getActressPhoto(photos, name) ?? null;
       return { name, count: matched.length, studios, photoUrl: thumbUrl(photoPath), hasPhoto: !!photoPath };
@@ -55,8 +53,7 @@ export default function JavActressesView(p: {
       <div className="empty-search" data-jav-actresses-empty>
         <div style={{ fontSize: 14 }}>ยังไม่มีนักแสดงที่กดหัวใจไว้</div>
         <div className="small">กดปุ่มหัวใจข้างชื่อนักแสดงในแผงรายละเอียดขวา หรือในแท็บ “ดึงล่าสุด” เพื่อเพิ่มเข้าหน้านี้</div>
-        {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
-    </div>
+      </div>
     );
   }
 
@@ -64,15 +61,14 @@ export default function JavActressesView(p: {
     return (
       <div className="empty-search" data-jav-actresses-empty>
         <div style={{ fontSize: 14 }}>ไม่พบนักแสดงที่ตรงกับ “{p.query}”</div>
-        {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
-    </div>
+      </div>
     );
   }
 
   return (
     <div className={"javact-grid size-" + p.size + (p.onlyImages ? " only" : "")} data-jav-actresses>
       {items.map((it) => {
-        const isSel = !!p.selActress && p.selActress.trim().toLowerCase() === it.name.trim().toLowerCase();
+        const isSel = !!p.selActress && aliasKey(p.selActress) === aliasKey(it.name);
         return (
         <div key={it.name} className={"javact-card" + (isSel ? " sel" : "")} onClick={() => p.onSelActress(it.name)} onContextMenu={(e) => { e.preventDefault(); setCtx({ name: it.name, count: it.count, hasPhoto: it.hasPhoto, x: e.clientX, y: e.clientY }); }}>
           <div className="javact-photo" title={p.onlyImages ? it.name : "กดเพื่อดูรูปและรายการหนังฝั่งขวา"}>
@@ -85,7 +81,6 @@ export default function JavActressesView(p: {
                   <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
                 </svg>
                 <span>ยังไม่มีรูป</span>
-                {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
     </div>
             )}
             <button
@@ -97,14 +92,12 @@ export default function JavActressesView(p: {
             >
               <IcLike size={14} fill stroke={LIKE_PINK} />
             </button>
-            {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
     </div>
           {!p.onlyImages && (
             <div className="javact-info" onClick={(e) => e.stopPropagation()}>
               <div className="javact-name" title={it.name}>{it.name}</div>
               <div className="small" style={{ color: "var(--txt2)" }}>
                 {it.count} เรื่อง{it.studios.length > 0 ? ` · ${it.studios.slice(0, 2).join(", ")}` : ""}
-                {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
     </div>
               <div className="javact-acts">
                 <button type="button" className="btn btn-main btn-sm" style={{ flex: 1 }} onClick={() => p.onSelActress(it.name)}>
@@ -118,12 +111,9 @@ export default function JavActressesView(p: {
                     <IbTrash size={13} />
                   </button>
                 )}
-                {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
     </div>
-              {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
     </div>
           )}
-          {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
     </div>
       );})}
       {ctx && (
@@ -134,6 +124,7 @@ export default function JavActressesView(p: {
           { id: "unfav", label: "นำออกจากนักแสดงที่ชอบ", icon: <IbTrash size={15} />, run: () => void update({ javFavActresses: toggleFavActress(favs, ctx.name) }) },
         ]]} />
       )}
+      {/* หน้าต่างครอปรูปนักแสดงมีชุดเดียว เดิมวางซ้ำในทุกการ์ดทุกชั้น เปิดแล้วซ้อนหลายสิบหน้าต่าง (แคลร์เจอตอนทำข้อ 395) */}
       {cropReq && <JavActressCrop actressName={cropReq.name} imagePath={cropReq.path} onClose={() => setCropReq(null)} />}
     </div>
   );

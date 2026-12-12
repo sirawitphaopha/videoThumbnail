@@ -113,6 +113,8 @@ pub struct Settings {
     pub jav_fav_actresses: Vec<String>,
     /// รูปนักแสดงที่ผู้ใช้เลือกเอง (ชื่อนักแสดง -> ที่อยู่ไฟล์รูป)
     pub jav_actress_photos: std::collections::BTreeMap<String, String>,
+    /// ชื่ออื่นของนักแสดงที่ตั้งเอง (ชื่อหลัก -> ชื่ออื่น) คนเดียวหลายชื่อรวมเป็นการ์ดเดียว (BUGS ข้อ 395 · src/lib/actressAlias.ts)
+    pub jav_actress_aliases: std::collections::BTreeMap<String, Vec<String>>,
     /// ป้ายคลังของแต่ละเรื่อง (รหัสเรื่อง -> "adult" หรือ "regular") ชนะโฟลเดอร์ · คลิกขวาย้ายเรื่องระหว่างชั้นวางปกติกับคลังหนังผู้ใหญ่ ไม่ย้ายไฟล์
     /// (BUGS ข้อ 365.5 พี่กันเลือกติดป้าย ไม่ย้ายไฟล์) · รหัสเรื่องคือรหัสไฟล์ของ Windows ไม่เปลี่ยนตอนเปลี่ยนชื่อ
     pub jav_scope_override: std::collections::BTreeMap<String, String>,
@@ -172,6 +174,7 @@ impl Default for Settings {
             jav_rename_pattern: "{code} [{actress}] {title}".into(),
             jav_fav_actresses: vec![],
             jav_actress_photos: Default::default(),
+            jav_actress_aliases: Default::default(),
             jav_scope_override: Default::default(),
             jav_cover_folders: vec![],
         }

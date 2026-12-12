@@ -121,6 +121,17 @@
 .javact-detail-photo { width: 100%; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--win); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .javact-detail-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .javact-movies { display: flex; flex-direction: column; gap: 6px; }
+/* ชื่ออื่นของนักแสดงในแผงขวา (BUGS ข้อ 395) */
+.javact-alias { margin-top: 12px; }
+.javact-alias-h { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; color: var(--txt2); margin-bottom: 6px; }
+.javact-alias-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.javact-alias-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 4px 0 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--win2); font-size: 12.5px; color: var(--txt); }
+.javact-alias-src { font-size: 11px; color: var(--txt3); padding-right: 6px; }
+.javact-alias-x { width: 20px; height: 20px; border-radius: 99px; border: 0; background: transparent; color: var(--txt2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.javact-alias-x:hover { background: #faedf1; color: var(--accent-ink); }
+.javact-alias-add { display: flex; gap: 6px; align-items: center; }
+.javact-alias-add .inp { flex: 1; min-width: 0; height: 30px; }
+.javact-alias-add .btn { flex: none; height: 30px; }
 .javact-mrow { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--win2); cursor: pointer; }
 .javact-mrow:hover { border-color: #d8a9b9; background: #fdf4f7; }
 .javact-mthumb { width: 34px; height: 50px; border-radius: 4px; overflow: hidden; background: var(--win); border: 1px solid var(--line); flex: none; display: flex; align-items: center; justify-content: center; }
