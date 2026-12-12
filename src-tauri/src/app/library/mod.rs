@@ -131,10 +131,25 @@ pub struct LibraryStore {
     /// มีคนสั่งอ่านโฟลเดอร์ระหว่างกำลังอ่าน (เพิ่มหรือเอาโฟลเดอร์ออก ห่อเป็น MKV เสร็จ) · อ่านจบแล้วอ่านอีกรอบเอง
     /// เดิมคำสั่งถูกทิ้งเงียบ ๆ โฟลเดอร์ที่เพิ่งเพิ่มขึ้น 0 เรื่อง ทั้งที่แถบบอกว่ากำลังอ่าน (ผู้ช่วยตรวจโค้ดเจอ)
     rescan: AtomicBool,
+    /// อ่านคลังเดิมไม่ได้ตอนเปิด บอกหน้าจอ (AUDIT-2026-12-12 ข้อ 16) · ไม่มีปัญหาเป็น None
+    pub load_warning: Mutex<Option<String>>,
 }
 
 fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+/// คัดลอกไฟล์คลังที่อ่านไม่ได้ไว้ข้างกัน ชื่อ library.broken-<เวลา>.json กับ .bak · คืนข้อความบอกผู้ใช้
+pub(crate) fn keep_broken(path: &Path, bak: &Path) -> String {
+    let stamp = now();
+    let mut kept = vec![];
+    for (src, tail) in [(path, "json"), (bak, "json.bak")] {
+        if !src.exists() { continue; }
+        let to = src.with_file_name(format!("library.broken-{stamp}.{tail}"));
+        if fs::copy(src, &to).is_ok() { kept.push(to.display().to_string()); }
+    }
+    let at = if kept.is_empty() { "คัดลอกเก็บไม่สำเร็จ".to_string() } else { format!("เก็บไฟล์เดิมไว้ที่ {}", kept.join(" กับ ")) };
+    format!("อ่านคลังหนังเดิมไม่ได้ทั้งไฟล์หลักและไฟล์สำรอง ชั้นวางจึงเริ่มใหม่ หนังจะกลับมาเมื่ออ่านโฟลเดอร์ แต่ประวัติตรวจ ดาว และปกจับคู่ยังไม่กลับ  {at}")
 }
 
 fn read_library(path: &Path) -> Option<LibraryFile> {
@@ -144,9 +159,20 @@ fn read_library(path: &Path) -> Option<LibraryFile> {
 
 impl LibraryStore {
     /// อ่านคลัง · ไฟล์เสียใช้สำรอง · สำรองเสียเริ่มคลังว่าง (หนังกลับมาเมื่ออ่านโฟลเดอร์ใหม่ แต่ประวัติตรวจหาย)
+    /// อ่านไม่ได้ทั้งคู่ คัดลอกไฟล์เสียเก็บไว้ก่อนมีอะไรเขียนทับ แล้วบอกหน้าจอ · ใช้ไฟล์สำรองแทนก็บอก
+    /// เดิมเปิดชั้นว่างเงียบ ๆ แล้วบันทึกทับ ประวัติตรวจ ค่า hash ดาว ปกจับคู่ หายถาวร (AUDIT-2026-12-12 ข้อ 16 · BUGS ข้อ 438.2)
     pub fn load(path: PathBuf) -> Self {
-        let lib = read_library(&path).or_else(|| read_library(&path.with_extension("json.bak"))).unwrap_or_default();
-        Self { path, movies: Mutex::new(lib.movies), parked: Mutex::new(lib.parked), folders: Mutex::new(vec![]), scanning: AtomicBool::new(false), save_lock: Mutex::new(()), rescan: AtomicBool::new(false) }
+        let bak = path.with_extension("json.bak");
+        let (lib, warn) = match read_library(&path) {
+            Some(l) => (l, None),
+            None => match read_library(&bak) {
+                Some(l) if path.exists() => (l, Some("ไฟล์คลังหนังอ่านไม่ได้ จึงใช้ไฟล์สำรองล่าสุดแทน งานที่ทำหลังสำรองครั้งล่าสุดอาจหายบางส่วน".to_string())),
+                Some(l) => (l, None),
+                None if path.exists() || bak.exists() => (LibraryFile::default(), Some(keep_broken(&path, &bak))),
+                None => (LibraryFile::default(), None),
+            },
+        };
+        Self { path, movies: Mutex::new(lib.movies), parked: Mutex::new(lib.parked), folders: Mutex::new(vec![]), scanning: AtomicBool::new(false), save_lock: Mutex::new(()), rescan: AtomicBool::new(false), load_warning: Mutex::new(warn) }
     }
 
     #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
@@ -195,6 +221,34 @@ impl LibraryStore {
     }
 }
 
+
+/// ตั้งสถานะตรวจกับค่า hash ให้หนังหนึ่งเรื่อง ใช้ในเทสหน้าจอขั้น 4 (ยังไม่มีหน้าตรวจไฟล์) · ตัวติดตั้งจริงไม่มีคำสั่งนี้
+#[cfg(debug_assertions)]
+#[tauri::command]
+#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
+pub fn dev_set_check(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, path: String, status: String, sha256: Option<String>, check_at: Option<i64>, spans: Option<serde_json::Value>) -> Result<(), String> {
+    let id = lib.movies.lock().unwrap().iter().find(|m| m.path.eq_ignore_ascii_case(&path)).map(|m| m.id.clone()).ok_or("ไม่เจอเรื่องนี้ในคลัง")?;
+    // check_at ใช้เทสเตือนตรวจซ้ำ (ขั้น 6) ตั้งเวลาตรวจครั้งล่าสุดย้อนหลังได้
+    // spans ใช้เทสหน้ากราฟเสียง ผลตรวจละเอียดที่มีจุดเสียเป็นเสียง (ไฟล์ทดสอบที่ทำเสีย ตัวตรวจจับได้แค่ภาพแตก)
+    let m = lib.update_movie(&id, |m| {
+        if let Some(at) = check_at {
+            m.check = Some(match &spans {
+                Some(sp) => serde_json::json!({ "at": at, "mode": "full", "result": status, "summary": "ตรวจละเอียด เจอจุดเสีย", "spans": sp }),
+                None => serde_json::json!({ "at": at, "mode": "quick", "result": status, "summary": "ตรวจแบบเร็ว โครงไฟล์ครบ ค่า hash ตรงกับครั้งก่อน", "spans": [] }),
+            });
+        }
+        m.status = status;
+        m.sha256 = sha256;
+    }).unwrap();
+    let _ = app.emit("movie-updated", &m);
+    lib.save()
+}
+
+/// เลขประจำไฟล์ที่ใช้เป็นชื่อไฟล์ได้
+fn safe_id(id: &str) -> String {
+    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).take(80).collect()
+}
+
 /// โปรแกรมแก้ไฟล์เอง (เปลี่ยนรูปแนบ ขั้น 4) · อ่านข้อมูลไฟล์ใหม่ จดขนาดกับเวลาใหม่ ปกใหม่ ภาพเล็กใหม่
 /// ประวัติตรวจคงเดิม ไม่ขึ้นว่าไฟล์ถูกเปลี่ยน (แผนขั้น 4 หลังโปรแกรมแก้ไฟล์เอง จดค่า hash ใหม่)
 /// ค่า hash ทั้งไฟล์ที่จดไว้คิดใหม่จากไฟล์จริง ไม่งั้นตรวจแบบเร็วครั้งหน้าจะบอกว่าไฟล์ถูกแก้
@@ -231,33 +285,6 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, on_hash: &dyn Fn(f64)) {
     }
 }
 
-/// ตั้งสถานะตรวจกับค่า hash ให้หนังหนึ่งเรื่อง ใช้ในเทสหน้าจอขั้น 4 (ยังไม่มีหน้าตรวจไฟล์) · ตัวติดตั้งจริงไม่มีคำสั่งนี้
-#[cfg(debug_assertions)]
-#[tauri::command]
-#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
-pub fn dev_set_check(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, path: String, status: String, sha256: Option<String>, check_at: Option<i64>, spans: Option<serde_json::Value>) -> Result<(), String> {
-    let id = lib.movies.lock().unwrap().iter().find(|m| m.path.eq_ignore_ascii_case(&path)).map(|m| m.id.clone()).ok_or("ไม่เจอเรื่องนี้ในคลัง")?;
-    // check_at ใช้เทสเตือนตรวจซ้ำ (ขั้น 6) ตั้งเวลาตรวจครั้งล่าสุดย้อนหลังได้
-    // spans ใช้เทสหน้ากราฟเสียง ผลตรวจละเอียดที่มีจุดเสียเป็นเสียง (ไฟล์ทดสอบที่ทำเสีย ตัวตรวจจับได้แค่ภาพแตก)
-    let m = lib.update_movie(&id, |m| {
-        if let Some(at) = check_at {
-            m.check = Some(match &spans {
-                Some(sp) => serde_json::json!({ "at": at, "mode": "full", "result": status, "summary": "ตรวจละเอียด เจอจุดเสีย", "spans": sp }),
-                None => serde_json::json!({ "at": at, "mode": "quick", "result": status, "summary": "ตรวจแบบเร็ว โครงไฟล์ครบ ค่า hash ตรงกับครั้งก่อน", "spans": [] }),
-            });
-        }
-        m.status = status;
-        m.sha256 = sha256;
-    }).unwrap();
-    let _ = app.emit("movie-updated", &m);
-    lib.save()
-}
-
-/// เลขประจำไฟล์ที่ใช้เป็นชื่อไฟล์ได้
-fn safe_id(id: &str) -> String {
-    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).take(80).collect()
-}
-
 // ---------- คำสั่งให้หน้าจอเรียก ----------
 
 #[derive(Serialize, Clone)]
@@ -266,6 +293,8 @@ pub struct LibraryReply {
     pub movies: Vec<Movie>,
     pub folders: Vec<FolderState>,
     pub scanning: bool,
+    /// อ่านคลังเดิมไม่ได้ตอนเปิด (AUDIT-2026-12-12 ข้อ 16)
+    pub load_warning: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -286,6 +315,7 @@ pub fn get_library(lib: State<'_, Arc<LibraryStore>>) -> LibraryReply {
         movies: lib.movies.lock().unwrap().clone(),
         folders: lib.folders.lock().unwrap().clone(),
         scanning: lib.is_scanning(),
+        load_warning: lib.load_warning.lock_or_recover().clone(),
     }
 }
 
@@ -345,7 +375,7 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
         let saved = lib.save();
         lib.scanning.store(false, Ordering::SeqCst);
         let again = lib.take_rescan();
-        let _ = app.emit("scan-finished", LibraryReply { movies, folders: r.folders, scanning: false });
+        let _ = app.emit("scan-finished", LibraryReply { movies, folders: r.folders, scanning: false, load_warning: None });
         if let Err(e) = saved {
             let _ = app.emit("library-error", e);
         }
@@ -389,38 +419,6 @@ pub fn keep_newer_checks(scanned: &mut [Movie], before: &[Movie], now: &[Movie])
     }
 }
 
-/// เปิดเล่นด้วยโปรแกรมที่ตั้งไว้ ไม่ได้ตั้งใช้ MPC-HC ไม่มีใช้ตัวอื่นที่หาเจอ แล้วค่อยโปรแกรมหลักของ Windows (check::player_for)
-#[tauri::command(async)]
-pub fn play_movie(app: AppHandle, path: String) -> Result<(), String> {
-    let p = Path::new(&path);
-    // กติกาเดียวกับปุ่มเปิดเล่นที่นาทีที่เสีย (AUDIT ข้อ 133)
-    if !crate::media::check::playable(p) {
-        return Err("เปิดเล่นได้เฉพาะไฟล์หนังกับไฟล์เสียง".into());
-    }
-    if !p.exists() {
-        return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
-    }
-    match crate::media::check::player_for(&app, p)? {
-        Some(exe) => crate::app::winutil::spawn_free(&exe, p).map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}")),
-        None => {
-            use tauri_plugin_opener::OpenerExt;
-            app.opener().open_path(path, None::<&str>).map_err(|e| format!("เปิดเล่นไม่ได้: {e}"))
-        }
-    }
-}
-
-/// เปิดเล่นด้วยโปรแกรมที่เลือกจากเมนูคลิกขวา (BUGS ข้อ 164.5 · ROADMAP ข้อ 39 เมนูย่อยเลือกโปรแกรมเล่น)
-/// รับเฉพาะโปรแกรมที่อยู่ในรายการโปรแกรมเล่นของเครื่อง (list_players) ไม่รันไฟล์อื่นตามที่หน้าจอส่งมา
-#[tauri::command]
-pub fn play_movie_with(app: AppHandle, path: String, player: String) -> Result<(), String> {
-    let p = Path::new(&path);
-    if !crate::media::check::playable(p) { return Err("เปิดเล่นได้เฉพาะไฟล์หนังกับไฟล์เสียง".into()); }
-    if !p.exists() { return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into()); }
-    let ok = crate::media::players::list_players(app).players.iter().any(|x| x.exists && x.path.eq_ignore_ascii_case(&player));
-    if !ok { return Err("โปรแกรมนี้ไม่อยู่ในรายการโปรแกรมเล่นของเครื่อง".into()); }
-    crate::app::winutil::spawn_free(&player, p).map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}"))
-}
-
 /// ให้คะแนนดาว 0 ถึง 5 · 0 = ล้างคะแนน
 #[tauri::command]
 pub fn set_rating(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: String, stars: u8) -> Result<Movie, String> {
@@ -431,16 +429,8 @@ pub fn set_rating(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: String,
     Ok(m)
 }
 
-/// เปิดโฟลเดอร์ที่เก็บไฟล์ แล้วเลือกไฟล์นั้นไว้
-#[tauri::command]
-pub fn reveal_movie(app: AppHandle, path: String) -> Result<(), String> {
-    let p = Path::new(&path);
-    if !p.exists() {
-        return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
-    }
-    use tauri_plugin_opener::OpenerExt;
-    app.opener().reveal_item_in_dir(p).map_err(|e| format!("เปิดโฟลเดอร์ไม่ได้: {e}"))
-}
+// เปิดเล่นหนังกับเปิดโฟลเดอร์ แยกไป open.rs ตอนเพิ่มตัวเตือนคลังอ่านไม่ได้ (AUDIT-2026-12-12 ข้อ 16 ไฟล์นี้เกิน 450 บรรทัด)
+pub mod open;
 
 #[cfg(test)]
 mod park_tests;

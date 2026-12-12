@@ -81,6 +81,16 @@ pub(crate) fn entry_forms(entry: &str) -> Vec<String> {
     if now == old { vec![now] } else { vec![now, old] }
 }
 
+/// อ่านไฟล์ของผู้ใช้ก่อนเพิ่มคำ · ไฟล์ยังไม่มีได้เอกสารเปล่า · อ่านไม่ได้ด้วยเหตุอื่น (ไฟล์ถูกโปรแกรมอื่นจับ ไม่ใช่ UTF-8) หยุดและบอก
+/// เดิมอ่านไม่ได้ทุกแบบถือว่าไฟล์ว่าง แล้วเขียนทับเหลือคำเดียว คำที่สะสมไว้หาย (AUDIT-2026-12-12 ข้อ 27 · BUGS ข้อ 438.3)
+pub(crate) fn read_or_new(p: &Path, blank: &str) -> Result<String, String> {
+    match std::fs::read_to_string(p) {
+        Ok(s) => Ok(s),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(blank.to_string()),
+        Err(e) => Err(format!("อ่านไฟล์ {} ไม่ได้ จึงยังไม่เพิ่มคำ เพื่อไม่ให้คำเดิมในไฟล์หาย ปิดโปรแกรมที่เปิดไฟล์นี้อยู่แล้วลองใหม่ ({e})", p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())),
+    }
+}
+
 /// เพิ่มคำลงไฟล์ (สร้างไฟล์ใหม่ถ้ายังไม่มี) · มีอยู่แล้วไม่เพิ่มซ้ำ
 pub fn add_in(dir: &Path, file: &str, entry: &str) -> Result<(), String> {
     if !valid_file(file) { return Err("ชื่อไฟล์พจนานุกรมไม่ถูกต้อง".into()); }
@@ -89,7 +99,7 @@ pub fn add_in(dir: &Path, file: &str, entry: &str) -> Result<(), String> {
     let p = dir.join(file);
     let tag = tag_of(file);
     let root = if tag == "name" { "names" } else { "words" };
-    let mut doc = std::fs::read_to_string(&p).unwrap_or_else(|_| if tag == "name" { "<names><blacklist></blacklist></names>".into() } else { "<words></words>".into() });
+    let mut doc = read_or_new(&p, if tag == "name" { "<names><blacklist></blacklist></names>" } else { "<words></words>" })?;
     if xml_tags(&doc, tag).iter().any(|x| x == entry) { return Ok(()); }
     let close = format!("</{root}>");
     let Some(at) = doc.rfind(&close) else { return Err("ไฟล์พจนานุกรมผิดรูปแบบ".into()) };

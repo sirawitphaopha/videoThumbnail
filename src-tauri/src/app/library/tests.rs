@@ -173,3 +173,23 @@ fn cover_error_does_not_force_reread() {
     let back: Movie = serde_json::from_value(serde_json::to_value(&bad_cover).unwrap()).unwrap();
     assert_eq!(back.cover_error.as_deref(), Some("Invalid data found when processing input"));
 }
+
+/// AUDIT-2026-12-12 ข้อ 16 · BUGS ข้อ 438.2 คลังอ่านไม่ได้ทั้งไฟล์หลักและสำรอง ต้องเตือน และเก็บไฟล์เสียไว้ก่อนมีอะไรเขียนทับ
+#[test]
+fn broken_library_is_kept_and_warned() {
+    let dir = std::env::temp_dir().join(format!("ชั้นหนัง-lib-broken-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).ok();
+    let p = dir.join("library.json");
+    std::fs::write(&p, b"{ this is not json").ok();
+    let lib = LibraryStore::load(p.clone());
+    let warn = lib.load_warning.lock_or_recover().clone().unwrap_or_default();
+    assert!(warn.contains("อ่านคลังหนังเดิมไม่ได้"), "{warn}");
+    let kept: Vec<_> = std::fs::read_dir(&dir).map(|r| r.flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.starts_with("library.broken-")).collect()).unwrap_or_default();
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(std::fs::read(&p).ok().as_deref(), Some(&b"{ this is not json"[..]), "ตอนเปิดยังไม่แตะไฟล์เดิม");
+    // ไม่มีไฟล์เลย คือเครื่องใหม่ ไม่เตือน
+    let fresh = LibraryStore::load(dir.join("ไม่มี").join("library.json"));
+    assert!(fresh.load_warning.lock_or_recover().is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -131,7 +131,7 @@ export type PairPlay = { player: string; cmd: string; notes: string[]; sent: num
 /** ผลตรวจครั้งล่าสุด (ขั้น 6) */
 export type CheckInfo = { at: number; mode: "quick" | "full"; result: "ok" | "bad" | "changed" | "partial"; summary?: string; spans?: CheckSpan[]; basis?: "full" };
 export type FolderState = { path: string; ok: boolean; count: number; error: string | null };
-export type LibraryReply = { movies: Movie[]; folders: FolderState[]; scanning: boolean };
+export type LibraryReply = { movies: Movie[]; folders: FolderState[]; scanning: boolean; /** อ่านคลังเดิมไม่ได้ตอนเปิด (AUDIT-2026-12-12 ข้อ 16) */ loadWarning?: string | null };
 /** ผลเช็กรุ่นล่าสุด · state ok ตรงกับล่าสุด · new มีรุ่นใหม่ · ahead ที่ใช้อยู่ใหม่กว่าหน้าเว็บ · missing ยังไม่ได้ใส่ · error เช็กไม่ได้ */
 export type LatestInfo = { name: string; installed: string | null; latest: string | null; state: "ok" | "new" | "ahead" | "missing" | "error"; from: string; error: string | null };
 /** เหตุที่เปลี่ยนชื่อไม่ได้ · inuse denied missing busy other ขึ้นการ์ดแดงพร้อมปุ่มลองใหม่ · ที่เหลือขึ้นใต้ช่องพิมพ์ */

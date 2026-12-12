@@ -141,9 +141,11 @@ pub async fn sub_images(app: AppHandle, path: String, ff: u64, page: usize, per:
 }
 
 /// กดยกเลิกตอนกำลังเปิดซับรูป เครื่องมือที่อ่านหนังอยู่หยุด คำสั่งที่รออยู่ตอบว่ายกเลิกแล้ว (ผู้ช่วยตรวจทาน R23 · BUGS ข้อ 162.8)
+/// ส่งไฟล์กับแทร็กมา หยุดเฉพาะงานนั้น ไม่กระทบงานของหน้าอื่น · ไม่ส่งมาหยุดทุกงานแบบเดิม (AUDIT-2026-12-12 ข้อ 22 · BUGS ข้อ 438.5)
 #[tauri::command]
-pub fn sub_images_cancel() {
-    crate::subtitle::vobsub::IMG_STOP.store(true, std::sync::atomic::Ordering::SeqCst);
+pub fn sub_images_cancel(path: Option<String>, ff: Option<u64>) {
+    let key = path.map(|p| crate::subtitle::imgstop::key(std::path::Path::new(&p), ff.unwrap_or(0)));
+    crate::subtitle::imgstop::cancel(key.as_deref());
 }
 
 /// เวลาของทุกภาพในซับรูป ไม่มีตัวภาพ ไว้ทำรายการเวลาด้านซ้ายของตัวดูซับรูปให้กดไปภาพนั้น

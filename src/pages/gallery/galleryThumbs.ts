@@ -23,10 +23,20 @@ const tableOf = (movie: string) => { let p = tables.get(movie); if (!p) { p = vi
 /** ไฟล์ที่บันทึกที่เบราว์เซอร์เปิดได้ (HEIC กับ TIFF เปิดไม่ได้) */
 export const viewable = (it: GalItem) => !!it.saved?.exists && !/\.(heic|heif|tif|tiff)$/i.test(it.saved.path);
 const fileUrl = (it: GalItem) => (viewable(it) ? thumbUrl(it.saved!.path) : null);
-/** เวลาที่สั่ง ffmpeg ไปหาเฟรม · มีเวลาที่จดไว้ใช้เวลานั้น ไม่มีอ่านจากตาราง */
+/** เวลาที่สั่ง ffmpeg ไปหาเฟรม · ใช้สูตรเดียวกับ seekOf เสมอ (บวกจุดเริ่มของภาพ base ลบจุดเริ่มของไฟล์ start)
+    เดิมมีเวลาที่จดไว้แล้วใช้ตรง ๆ ไม่บวกจุดเริ่ม ไฟล์ที่ภาพไม่ได้เริ่มที่ต้นไฟล์ (H.264 มีเฟรม B ไฟล์ TS) ได้ภาพคลาดราว 2 เฟรม
+    แต่ชื่อไฟล์บอกเลขเฟรมเดิม (AUDIT-2026-12-12 ข้อ 6 · BUGS ข้อ 436.6) · ตารางเฟรมมีแคชลงดิสก์ หนังที่กดหัวใจเคยเปิดหน้าเฟรมมาแล้ว
+    เปิดตารางไม่ได้จริง ๆ ค่อยใช้เวลาที่จดไว้แบบเดิม */
 export async function ssOf(it: GalItem): Promise<number> {
-  if (it.ms >= 0) return Math.max(0, it.ms / 1000 - 0.0005);
-  return seekOf(await tableOf(it.m.path), it.n);
+  try {
+    const t = await tableOf(it.m.path);
+    if (it.n >= 0 && it.n < t.times.length) return seekOf(t, it.n);
+    if (it.ms >= 0) return Math.max(0, (it.ms + t.base) / 1000 - t.start - 0.0005);
+    return seekOf(t, it.n);
+  } catch (e) {
+    if (it.ms >= 0) return Math.max(0, it.ms / 1000 - 0.0005);
+    throw e;
+  }
 }
 export { tableOf };
 

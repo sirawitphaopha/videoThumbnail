@@ -107,6 +107,13 @@ pub(super) fn show(app: &AppHandle) {
     }
 }
 
+/// ปิดหน้าต่างเว็บทันทีโดยไม่ผ่านเหตุการณ์ขอปิด ใช้ตอนหน้าต่างหลักปิด (AUDIT-2026-12-12 ข้อ 1 · BUGS ข้อ 436.1)
+pub(crate) fn destroy(app: &AppHandle) {
+    if let Some(w) = window(app) {
+        let _ = w.destroy();
+    }
+}
+
 pub(super) fn close(app: &AppHandle) {
     if let Some(w) = window(app) {
         let _ = w.close();

@@ -159,7 +159,7 @@ export default function OcrPage({ track, movie, onEdit, blank = false }: { track
 
   if (other && !blank) return <OcrOtherCard other={other} onOpen={() => void openHere()} />;
   if (!blank && job.openError && job.path === path) return <OcrOpenError error={job.openError} onRetry={() => void openSource(path, ff)} />;
-  if (!blank && !rows.length) return <OcrOpening percent={job.openPercent} />;
+  if (!blank && !rows.length) return <OcrOpening percent={job.openPercent} path={path} ff={ff} />;
   return (
     <section className="card ocr-page" data-ocr-page>
       <EngineRow busy={job.running} dbs={dbs} tess={tess} onDb={() => setDlg("db")} />

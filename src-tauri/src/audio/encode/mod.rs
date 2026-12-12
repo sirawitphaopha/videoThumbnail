@@ -6,16 +6,10 @@
 //! 🔴 ไฟล์ปลายทางเขียนลงโฟลเดอร์ชั่วคราวของโปรแกรมเสมอ ไม่เขียนข้างไฟล์หนัง · ตัวแปลงตายตามโปรแกรมด้วย Job Object
 
 use std::ffi::OsStr;
-use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::sync::mpsc;
-use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-use crate::app::tools::tool_command;
 
 /// ค่าในแผงตั้งค่าเสียงของแทร็กหนึ่งแทร็ก · p เก็บค่าของการ์ดแต่ละใบ ชื่อเดียวกับมอคอัป
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -48,6 +42,9 @@ pub struct EncodeSpec {
     /// ALAC 8 ช่อง ติดป้ายช่องเป็น 7.1(wide) ก่อนส่ง (build ตั้งเอง หน้าจอไม่ส่ง)
     #[serde(skip)]
     pub wide71: bool,
+    /// ผลวัดความดังรอบแรกของทั้งแทร็ก · คนเรียกวัดด้วย loud::measure ก่อนสร้างคำสั่ง (หน้าจอไม่ส่ง) · ไม่มี = loudnorm แบบผ่านเดียว
+    #[serde(skip)]
+    pub loud_measured: Option<loud::LoudMeasured>,
 }
 
 impl EncodeSpec {
@@ -127,8 +124,8 @@ pub struct Plan {
     pub note: String,
 }
 
-/// ตัวกรองเสียงของ ffmpeg ตามลำดับ ความเร็ว ความดัง ความดังมาตรฐาน ลดบิต
-fn filters(spec: &EncodeSpec, dither16: bool) -> Vec<String> {
+/// ตัวกรองก่อนความดังมาตรฐาน ติดป้ายช่อง ความเร็ว ความดัง · รอบวัดความดัง (loud::measure) ใช้ชุดเดียวกัน ค่าที่วัดได้จะตรงกับเสียงที่เข้า loudnorm จริง
+pub(super) fn pre_filters(spec: &EncodeSpec) -> Vec<String> {
     let mut f = vec![];
     // ALAC เก็บ 8 ช่องได้แบบเดียวคือ 7.1 ลำโพงหน้าคู่กลาง (MPEG 7.1 B ของ Apple) · 7.1 ลำโพงข้างที่หนังใช้ refalac ล้ม ffmpeg ตัดเหลือ 6.1 เงียบ ๆ
     // ติดป้ายใหม่ตามลำดับเดิม ไม่ผสมเสียง ตัวอย่างเสียงทั้ง 8 ช่องตรงกับต้นทางทุกตัว (ลองจริง 11 พ.ย. 2569 · พี่กันสั่ง "แก้ด้วย อะไรที่เจอต้องแก้หมด")
@@ -148,13 +145,20 @@ fn filters(spec: &EncodeSpec, dither16: bool) -> Vec<String> {
     if spec.gain.abs() > 1e-9 {
         f.push(format!("volume={}dB", fmt_num(spec.gain)));
     }
+    f
+}
+
+/// ตัวกรองเสียงของ ffmpeg ตามลำดับ ความเร็ว ความดัง ความดังมาตรฐาน ลดบิต
+fn filters(spec: &EncodeSpec, dither16: bool) -> Vec<String> {
+    let mut f = pre_filters(spec);
     if spec.loudnorm {
-        f.push("loudnorm=I=-23:TP=-1".into());
+        // วัดแล้ว = รอบสองแบบเส้นตรง (ปรับทั้งแทร็กเท่ากัน) · ยังไม่วัด = ผ่านเดียว (คำสั่งตัวอย่างในหน้าจอ ตัวลองขนาด)
+        f.push(loud::filter(spec.loud_measured.as_ref()));
     }
     if let Some(r) = spec.rate {
         f.push(format!("aresample={r}"));
     } else if spec.loudnorm {
-        // loudnorm แบบผ่านเดียวบังคับอัตราสุ่มขาออกเป็น 192 kHz · คืนเป็นอัตราของต้นทาง
+        // loudnorm บังคับอัตราสุ่มขาออกเป็น 192 kHz ทั้งแบบผ่านเดียวและรอบสอง · คืนเป็นอัตราของต้นทาง
         // (ผู้ช่วยตรวจขั้น 10 ข้อ 3 · ลองแล้วเสียง 48 kHz ได้ 192 kHz ไฟล์ไม่เสียคุณภาพใหญ่ 4 เท่า fdkaac รับไม่ได้)
         f.push(format!("aresample={}", spec.src_rate.unwrap_or(48000)));
     }
@@ -416,127 +420,12 @@ fn quote(a: &str) -> String {
     if a.is_empty() || a.contains([' ', '"', '|', '&', '(', ')', ',', ';']) { format!("\"{}\"", a.replace('"', "\\\"")) } else { a.to_string() }
 }
 
-// ---------------------------------------------------------------- รัน
-
-pub enum Done {
-    Ok,
-    Cancelled,
-    Failed(String),
-}
-
-/// รันงานแปลง · dir_of = โฟลเดอร์ของตัวแปลงแต่ละตัว (ตัวที่แนบมา หรือโฟลเดอร์ตัวแปลงที่ใส่เอง) · progress รับเปอร์เซ็นต์ (ต้องรู้ความยาวต้นทาง)
-/// stop = กดหยุด · ไฟล์ปลายทางที่ทำค้าง คนเรียกลบเอง
-#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
-pub fn run(dir_of: &dyn Fn(&str) -> PathBuf, plan: &Plan, total_secs: Option<f64>, stop: &dyn Fn() -> bool, progress: &mut dyn FnMut(f64)) -> Result<Done, String> {
-    // Monkey's Audio ไม่ใช่โปรแกรม เป็น DLL ที่โปรแกรมป้อนเสียงให้เอง (ape.rs)
-    if plan.piped && plan.steps.get(1).is_some_and(|s| s.tool == "MACDll64") {
-        return crate::audio::ape::run(&dir_of("MACDll64"), &dir_of(&plan.steps[0].tool), plan, total_secs, stop, progress);
-    }
-    let mut ff =tool_command(&dir_of(&plan.steps[0].tool), &plan.steps[0].tool, plan.steps[0].args.iter().map(OsStr::new))
-        .stdout(if plan.piped { Stdio::piped() } else { Stdio::null() }).stderr(Stdio::piped())
-        .spawn().map_err(|e| format!("เรียก {} ไม่ได้: {e}", plan.steps[0].tool))?;
-    crate::app::winutil::kill_with_app(&ff);
-    let mut enc = if plan.piped {
-        let pipe = ff.stdout.take().ok_or("ต่อท่อเสียงไม่ได้")?;
-        let s = &plan.steps[1];
-        let child = match tool_command(&dir_of(&s.tool), &s.tool, s.args.iter().map(OsStr::new)).stdin(Stdio::from(pipe)).stdout(Stdio::null()).stderr(Stdio::piped()).spawn() {
-            Ok(c) => c,
-            Err(e) => { let _ = ff.kill(); let _ = ff.wait(); return Err(format!("เรียก {} ไม่ได้: {e}", s.tool)); }
-        };
-        crate::app::winutil::kill_with_app(&child);
-        Some(child)
-    } else {
-        None
-    };
-    // ffmpeg เขียนความคืบหน้าลงช่องข้อผิดพลาด (-progress pipe:2) · อ่านทีละบรรทัดอีกเส้นทาง
-    let err = ff.stderr.take().unwrap();
-    let (tx, rx) = mpsc::channel::<String>();
-    let reader = std::thread::spawn(move || {
-        let mut other = String::new();
-        for line in BufReader::new(err).split(b'\n').flatten() {
-            let l = String::from_utf8_lossy(&line).trim_end_matches('\r').to_string();
-            if l.starts_with("out_time_us=") { let _ = tx.send(l); } else if !l.contains('=') || l.starts_with("[") { other.push_str(&l); other.push('\n'); }
-        }
-        other
-    });
-    let enc_err = enc.as_mut().and_then(|c| c.stderr.take()).map(|mut e| std::thread::spawn(move || { let mut s = String::new(); let _ = e.read_to_string(&mut s); s }));
-    let mut last = Instant::now() - Duration::from_secs(1);
-    let status = loop {
-        while let Ok(l) = rx.try_recv() {
-            if let (Some(us), Some(total)) = (l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()), total_secs) {
-                if total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
-                    last = Instant::now();
-                    progress((us / 1e6 / total * 100.0).clamp(0.0, 100.0));
-                }
-            }
-        }
-        if stop() {
-            let _ = ff.kill();
-            if let Some(e) = enc.as_mut() { let _ = e.kill(); }
-            let _ = ff.wait();
-            if let Some(e) = enc.as_mut() { let _ = e.wait(); }
-            return Ok(Done::Cancelled);
-        }
-        let ff_done = ff.try_wait().map_err(|e| e.to_string())?;
-        let enc_done = match enc.as_mut() { Some(e) => e.try_wait().map_err(|e| e.to_string())?.map(Some), None => Some(None) };
-        match (ff_done, enc_done) {
-            (Some(a), Some(b)) => break (a, b),
-            // ตัวแปลงตายก่อน ffmpeg จะค้างเขียนลงท่อที่ไม่มีคนอ่าน · ฆ่า ffmpeg ด้วย
-            (None, Some(Some(b))) if !b.success() => { let _ = ff.kill(); let a = ff.wait().map_err(|e| e.to_string())?; break (a, Some(b)); }
-            _ => std::thread::sleep(Duration::from_millis(40)),
-        }
-    };
-    let ff_msg = reader.join().unwrap_or_default();
-    let enc_msg = enc_err.and_then(|h| h.join().ok()).unwrap_or_default();
-    let (a, b) = status;
-    if !a.success() {
-        return Ok(Done::Failed(format!("ffmpeg ถอดเสียงไม่สำเร็จ {}", ff_msg.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>())));
-    }
-    if let Some(b) = b {
-        if !b.success() {
-            return Ok(Done::Failed(format!("{} บีบเสียงไม่สำเร็จ {}", plan.steps[1].tool, enc_msg.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>())));
-        }
-    }
-    progress(100.0);
-    Ok(Done::Ok)
-}
-
-#[tauri::command]
-pub async fn encoders_status(app: tauri::AppHandle) -> Result<Vec<EncoderInfo>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let tools = crate::app::tools::tools_dir(&app)?;
-        let user = user_dir(&app)?;
-        let _ = std::fs::create_dir_all(&user);
-        Ok(status(&tools, &user))
-    }).await.map_err(|e| e.to_string())?
-}
-
-/// ที่อยู่โฟลเดอร์ตัวแปลงที่ใส่เอง ให้หน้าตั้งค่าแสดง (ไม่เปิด Explorer)
-#[tauri::command]
-pub fn encoders_user_dir(app: tauri::AppHandle) -> Result<String, String> {
-    Ok(user_dir(&app)?.to_string_lossy().to_string())
-}
-
-/// เปิดโฟลเดอร์ตัวแปลงที่ใส่เองใน Explorer (หน้าตั้งค่า) · สร้างให้ก่อนถ้ายังไม่มี
-#[tauri::command]
-pub fn encoders_open_dir(app: tauri::AppHandle) -> Result<String, String> {
-    use tauri_plugin_opener::OpenerExt;
-    let user = user_dir(&app)?;
-    std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
-    app.opener().open_path(user.to_string_lossy().to_string(), None::<&str>).map_err(|e| e.to_string())?;
-    Ok(user.to_string_lossy().to_string())
-}
-
-/// คำสั่งที่จะรันจริงของค่าในการ์ด · หน้าจอแสดงในกล่องคำสั่งพร้อมปุ่มคัดลอก (ชื่อไฟล์เป็นตัวอย่าง ของจริงเป็นที่อยู่เต็มในโฟลเดอร์ชั่วคราว)
-#[tauri::command]
-pub fn encode_preview(mut spec: EncodeSpec, src_name: String, stream: u64, channels: Option<u32>, bits: Option<u32>, rate: Option<u32>) -> Result<Plan, String> {
-    spec.src_rate = rate;
-    let out = format!("เสียง {}.{}", stream, spec.ext());
-    build(&spec, &src_name, stream, &out, channels, bits)
-}
-
 mod encoders;
 pub use encoders::*;
+pub mod cmds;
+pub mod loud;
+mod runner;
+pub use runner::{run, Done};
 
 #[cfg(test)]
 mod tests;

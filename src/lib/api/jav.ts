@@ -125,7 +125,8 @@ export const javApi = {
     call<number>("jav_rename_apply", { items }),
   webOpen: (site: "javbus" | "javlibrary" | "javdb", code: string, movieId: string) =>
     call<void>("jav_web_open", { site, code, movieId }),
-  webGrab: () => call<JavMeta>("jav_web_grab"),
+  /** ส่งเรื่องกับรหัสของกล่องที่กด ฝั่ง Rust ไม่บันทึกถ้ารหัสบนหน้าเว็บไม่ตรง (AUDIT-2026-12-12 ข้อ 2) */
+  webGrab: (movieId: string, code: string) => call<JavMeta>("jav_web_grab", { movieId, code }),
   webRegionStart: () => call<void>("jav_web_region_start"),
   webRegionPoll: () => call<{ text: string; links: string[]; imageUrl: string } | null>("jav_web_region_poll"),
   webClose: () => call<void>("jav_web_close"),

@@ -45,3 +45,19 @@ fn only_user_files_in_folder() {
     for bad in ["..\\settings.json", "th_TH.dic", "a/b_user.xml", "C:\\x_user.xml", "_user.xml", "..user.xml"] { assert!(!valid_file(bad), "{bad}"); }
     for ok in ["th_TH_user.xml", "en_names_user.xml"] { assert!(valid_file(ok), "{ok}"); }
 }
+
+/// AUDIT-2026-12-12 ข้อ 27 · BUGS ข้อ 438.3 ไฟล์ของผู้ใช้อ่านไม่ได้ (ไม่ใช่ UTF-8) เพิ่มคำต้องหยุด ไฟล์เดิมต้องไม่ถูกทับ · ไฟล์ยังไม่มีสร้างใหม่ได้
+#[test]
+fn unreadable_user_file_is_not_overwritten() {
+    let dir = std::env::temp_dir().join(format!("ชั้นหนัง-userdict-bad-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).ok();
+    let p = dir.join("th_TH_user.xml");
+    let bad: Vec<u8> = b"<words><word>\xa1\xa2\xa3</word></words>".to_vec();
+    std::fs::write(&p, &bad).ok();
+    let r = add_in(&dir, "th_TH_user.xml", "ซากุระ");
+    assert!(r.is_err(), "อ่านไม่ได้ต้องหยุด");
+    assert_eq!(std::fs::read(&p).ok(), Some(bad), "ไฟล์เดิมต้องเหมือนเดิมทุกไบต์");
+    assert!(read_or_new(&dir.join("ไม่มี_user.xml"), "<words></words>").is_ok_and(|s| s == "<words></words>"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

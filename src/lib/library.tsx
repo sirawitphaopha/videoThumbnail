@@ -50,6 +50,8 @@ export function LibraryHost({ children }: { children: React.ReactNode }) {
       byId.current = new Map(r.movies.map((m) => [m.id, m]));
       setLib(r);
       setLoaded(true);
+      // อ่านคลังเดิมไม่ได้ บอกตรง ๆ แถบแดงไม่หายเอง (AUDIT-2026-12-12 ข้อ 16 · BUGS ข้อ 438.2)
+      if (r.loadWarning) toast({ kind: "bad", title: "อ่านคลังหนังเดิมไม่ได้", detail: r.loadWarning });
     }).catch((e) => toast({ kind: "bad", title: "อ่านคลังหนังไม่สำเร็จ", detail: String(e) }));
     return () => { live = false; };
   }, [toast]);

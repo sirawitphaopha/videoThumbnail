@@ -286,7 +286,7 @@ export function ImageView(p: { track: AvTrack; path: string; ff: number; movie?:
     <div className="simgwrap">
     {/* แถบเวลาแบบแถบเลื่อนวิดีโอ บอกว่าดูอยู่ที่เวลาเท่าไหร่ กดหรือลากไปภาพตรงเวลานั้น (BUGS ข้อ 141 พี่กันขอ 16 พ.ย. 2569 "ใส่บาร์ข้างบนตรงนี้ เพื่อบ่งบอกว่าตอนนี้เวลาเท่าไหร่") */}
     {data ? <SimgSeek times={times} d={d} at={big ? big.n : start + 1} upto={big ? big.n : Math.min(total, start + per)} onSeek={(x) => go(x)} />
-      : <SimgProgress pct={prog.pct} since={prog.since} onCancel={() => void subApi.cancelImages()} />}
+      : <SimgProgress pct={prog.pct} since={prog.since} onCancel={() => void subApi.cancelImages(p.path, p.ff)} />}
     <div className="simgview" data-simgview>
       {/* เวลาของทุกภาพ กดแล้วไปหน้าที่มีภาพนั้น (พี่กันขอ 15 พ.ย. 2569 "ขอฝั่งซ้าย มีเวลาให้กดได้") */}
       <div className="simglist" ref={list} data-simg-list>

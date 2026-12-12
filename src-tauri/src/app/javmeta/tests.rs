@@ -308,3 +308,15 @@ fn rename_fits_windows_path_length() {
     assert!(dir.to_string_lossy().chars().count() + 1 + s.chars().count() + 7 <= MAX_PATH_CHARS);
     assert!(s.starts_with("SSIS-001"));
 }
+
+/// AUDIT-2026-12-12 ข้อ 2 · BUGS ข้อ 436.2 อ่านทั้งหน้าบันทึกได้เฉพาะเมื่อรหัสบนหน้าเว็บตรงกับรหัสที่ขอ
+#[test]
+fn web_grab_rejects_other_movie() {
+    use super::webview::code_mismatch;
+    assert!(code_mismatch("SSIS-001", "SSIS-001").is_none());
+    assert!(code_mismatch("ssis00001", "SSIS-001").is_none());
+    assert!(code_mismatch("", "SSIS-001").is_none(), "หน้าที่ไม่บอกรหัสปล่อยผ่าน");
+    assert!(code_mismatch("SSIS-001", "").is_none(), "ไม่รู้รหัสที่ขอปล่อยผ่าน");
+    let e = code_mismatch("ABF-387", "NHDTC-272").unwrap_or_default();
+    assert!(e.contains("ABF-387") && e.contains("NHDTC-272"), "{e}");
+}

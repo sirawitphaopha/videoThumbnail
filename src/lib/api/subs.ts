@@ -90,8 +90,8 @@ export const subApi = {
   /** ผลของ images กับ imageTimes ที่ได้แล้ว อ่านทันทีไม่รอ (BUGS ข้อ 346.1) · ยังไม่มีคืน undefined */
   peekImages: (path: string, ff: number, page: number, per: number) => peekSub<{ total: number; items: SubImg[] }>(`${path}|${ff}|img|${page}|${per}`),
   peekImageTimes: (path: string, ff: number) => peekSub<SubImg[]>(`${path}|${ff}|times`),
-  /** ยกเลิกการเปิดซับรูปที่ค้างอยู่ คำสั่งที่รอตอบว่า IMG_CANCELLED (BUGS ข้อ 162.8) */
-  cancelImages: () => call<void>("sub_images_cancel"),
+  /** ยกเลิกการเปิดซับรูปที่ค้างอยู่ คำสั่งที่รอตอบว่า IMG_CANCELLED (BUGS ข้อ 162.8) · หยุดเฉพาะไฟล์กับแทร็กนี้ ไม่กระทบหน้าอื่น (AUDIT-2026-12-12 ข้อ 22) */
+  cancelImages: (path: string, ff: number) => call<void>("sub_images_cancel", { path, ff }),
 };
 /** ข้อความที่ฝั่ง Rust ตอบตอนยกเลิกการเปิดซับรูป (IMG_CANCELLED ใน subtitle/vobsub.rs) */
 export const IMG_CANCELLED = "ยกเลิกการเปิดซับรูปแล้ว";

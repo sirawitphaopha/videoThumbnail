@@ -41,3 +41,12 @@ fn reads_flac_test_output() {
     assert_eq!(st, "bad");
     assert!(d.contains("ไฟล์อาจเสีย"));
 }
+
+/// AUDIT-2026-12-12 ข้อ 5 · BUGS ข้อ 436.5 ไฟล์ไม่ฝัง MD5 แล้ว flac ถอดล้มกลางทาง ต้องขึ้นว่าเสีย ไม่ใช่ถอดผ่าน
+#[test]
+fn flac_without_md5_that_fails_is_bad() {
+    let err = "song.flac: WARNING, cannot check MD5 signature since it was unset in the STREAMINFO\nsong.flac: *** Got error code 0:FLAC__STREAM_DECODER_ERROR_STATUS_LOST_SYNC\n";
+    let (st, d) = read_flac_test(false, err);
+    assert_eq!(st, "bad", "ถอดล้มต้องเป็น bad แม้ไม่มี MD5");
+    assert!(!d.contains("ผ่าน"), "{d}");
+}

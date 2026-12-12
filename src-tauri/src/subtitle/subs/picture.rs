@@ -264,6 +264,9 @@ pub fn images(tools: &Path, work: &Path, path: &Path, ff: u64) -> Result<Vec<Sub
 /// ถอดซับรูปทั้งแทร็กพร้อมบอกความคืบหน้า 0–100 · หนังยาวส่วนที่นานคืออ่านไฟล์หนังทั้งไฟล์ (BUGS ข้อ 144)
 pub fn images_with(tools: &Path, work: &Path, path: &Path, ff: u64, on: &dyn Fn(f64)) -> Result<Vec<SubImg>, String> {
     // ซับ HD DVD ffmpeg อ่านไม่ได้ ถอดจากไฟล์ PGS ที่ BDSup2Sub++ แปลงไว้ในโฟลเดอร์ทำงานแทน (BUGS ข้อ 129)
+    // กุญแจตัวหยุดใช้ไฟล์กับแทร็กที่หน้าจอขอ ก่อนแปลงซับ HD DVD ปุ่มยกเลิกส่งค่าชุดเดียวกันมา
+    let (stop_path, stop_ff) = (path.to_path_buf(), ff);
+    let stop_path = stop_path.as_path();
     let hd;
     let (path, ff) = if crate::subtitle::imgconv::is_hddvd_sup(path) { hd = crate::subtitle::imgconv::hddvd_pgs(tools, work, path)?.0; (hd.as_path(), 0) } else { (path, ff) };
     let key = cache_key(path, ff);
@@ -276,8 +279,8 @@ pub fn images_with(tools: &Path, work: &Path, path: &Path, ff: u64, on: &dyn Fn(
         for i in v.iter_mut() { i.file = dir.join(format!("c{:06}.png", i.n)); }
         Some(v)
     };
-    // คำขอใหม่เริ่มนับใหม่ ตัวหยุดของรอบที่ยกเลิกไปแล้วไม่ค้าง (BUGS ข้อ 162.8)
-    if cached().is_none() { crate::subtitle::vobsub::IMG_STOP.store(false, std::sync::atomic::Ordering::SeqCst); }
+    // คำขอนี้ได้ตัวหยุดของตัวเอง ยกเลิกด้วยไฟล์กับแทร็กเดียวกัน · ไม่ล้างตัวหยุดของรอบที่ยกเลิกไปแล้ว (AUDIT-2026-12-12 ข้อ 22 · BUGS ข้อ 438.5)
+    let _stop = crate::subtitle::imgstop::begin(&crate::subtitle::imgstop::key(stop_path, stop_ff));
     let _busy = loop {
         if let Some(v) = cached() { return Ok(v); }
         if crate::subtitle::vobsub::img_stopped() { return Err(crate::subtitle::vobsub::IMG_CANCELLED.into()); }

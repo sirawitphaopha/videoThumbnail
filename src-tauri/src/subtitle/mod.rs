@@ -12,4 +12,5 @@ pub mod imgconv;
 pub mod fonts;
 pub mod vobidx;
 pub mod vobsub;
+pub mod imgstop;
 pub mod thaiwrap;

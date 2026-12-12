@@ -29,7 +29,9 @@ export default function JavActressCrop(p: {
   const openImg = async (path: string) => {
     setBusy(true);
     try {
-      const opened = await posterApi.open(path);
+      // target "link" ใช้ช่องรูปชุดแยก ไม่แตะรูปที่เลือกไว้ในหน้าใส่โปสเตอร์ และกดใช้แล้วไม่เก็บรูปลงช่องปกใด แค่คืนไฟล์ภาพ
+      // เดิมไม่ส่ง target รูปนักแสดงไปทับรูปที่เตรียมไว้ในหน้าใส่โปสเตอร์ กดใส่ปกแล้วไฟล์หนังได้รูปนักแสดง (AUDIT-2026-12-12 ข้อ 3 · BUGS ข้อ 436.3)
+      const opened = await posterApi.open(path, "link");
       setInfo(opened);
     } catch (e) {
       toast({ kind: "bad", title: "เปิดรูปไม่สำเร็จ", detail: String(e) });
@@ -47,8 +49,8 @@ export default function JavActressCrop(p: {
   const onUse = async (c: CropChoice) => {
     setBusy(true);
     try {
-      const rendered = await posterApi.render(c.geo, c.format, c.quality, { choose: true });
-      const saved = await javApi.saveActressPhoto(p.actressName, rendered.preview);
+      // รูปที่หน้าต่างครอปทำมาแล้ว (target link) ใช้ต่อได้เลย ไม่ต้องทำซ้ำ
+      const saved = await javApi.saveActressPhoto(p.actressName, c.render.preview);
       await update({ javActressPhotos: withActressPhoto(settings?.javActressPhotos, p.actressName, saved) });
       toast({ kind: "ok", title: `บันทึกรูปของ ${p.actressName} แล้ว` });
       p.onClose();
@@ -66,6 +68,7 @@ export default function JavActressCrop(p: {
       key={info.path}
       info={info}
       start={null}
+      target="link"
       defaultFormat={(settings?.posterFormat ?? "jpg") as "jpg" | "png"}
       defaultQuality={settings?.jpgQuality ?? 90}
       onCancel={p.onClose}

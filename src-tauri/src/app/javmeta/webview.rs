@@ -102,6 +102,8 @@ pub async fn jav_web_open(
 pub async fn jav_web_grab(
     app: AppHandle,
     store: State<'_, std::sync::Arc<JavMetaStore>>,
+    movie_id: Option<String>,
+    code: Option<String>,
 ) -> Result<JavMeta, String> {
     let w = browser::active(&app)
         .ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ กด “เปิดหน้าต่างเว็บ” ก่อน".to_string())?;
@@ -129,14 +131,25 @@ pub async fn jav_web_grab(
         return Err(p.blocked);
     }
 
-    let target = {
-        let g = WEB_TARGET.lock_or_recover();
-        g.as_ref()
-            .map(|t| (t.movie_id.clone(), t.code.clone()))
-            .unwrap_or_default()
+    // เรื่องที่จะบันทึกมาจากกล่องที่กดปุ่ม ไม่ใช่ค่ากลางเรื่องล่าสุดที่กดเปิดเว็บ (AUDIT-2026-12-12 ข้อ 2 · BUGS ข้อ 436.2)
+    // ไม่ส่งมาค่อยใช้ค่ากลางแบบเดิม
+    let target = match movie_id.filter(|m| !m.trim().is_empty()) {
+        Some(m) => {
+            let c = code.map(|c| c.trim().to_ascii_uppercase()).filter(|c| !c.is_empty());
+            let fallback = WEB_TARGET.lock_or_recover().as_ref().map(|t| t.code.clone()).unwrap_or_default();
+            (m, c.unwrap_or(fallback))
+        }
+        None => {
+            let g = WEB_TARGET.lock_or_recover();
+            g.as_ref().map(|t| (t.movie_id.clone(), t.code.clone())).unwrap_or_default()
+        }
     };
     if target.0.is_empty() {
         return Err("ไม่พบรหัสเรื่องอ้างอิง".into());
+    }
+    // หน้าเว็บเป็นคนละเรื่องกับที่ขอ ไม่บันทึก หน้าต่างเว็บมีแท็บกับช่องลิงก์ เดินไปหน้าของเรื่องอื่นได้ง่าย
+    if let Some(e) = code_mismatch(&p.code, &target.1) {
+        return Err(e);
     }
 
     let code = if p.code.trim().is_empty() {
@@ -196,6 +209,15 @@ pub async fn jav_web_grab(
     actlog::note("ดึงข้อมูลจากหน้าต่างเว็บ", &format!("{code} ← {}", saved.source));
     browser::hide(&app);
     Ok(saved)
+}
+
+/// รหัสบนหน้าเว็บไม่ตรงกับรหัสที่ขอ คืนข้อความบอกผู้ใช้ · หน้าที่ไม่บอกรหัส หรือไม่รู้รหัสที่ขอ ปล่อยผ่าน (AUDIT-2026-12-12 ข้อ 2)
+pub(super) fn code_mismatch(page: &str, want: &str) -> Option<String> {
+    let (page, want) = (page.trim(), want.trim());
+    if page.is_empty() || want.is_empty() || crate::media::javcode::same_code(page, want) {
+        return None;
+    }
+    Some(format!("หน้าเว็บนี้เป็นเรื่อง {} ไม่ใช่ {} จึงไม่ได้บันทึก เปิดหน้าของ {} ก่อนแล้วกดอ่านทั้งหน้าอีกครั้ง", page.to_ascii_uppercase(), want.to_ascii_uppercase(), want.to_ascii_uppercase()))
 }
 
 /// ข้อมูลเดิมเป็นหลัก ช่องไหนว่างเอาจากหน้าเว็บ

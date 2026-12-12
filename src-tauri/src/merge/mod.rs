@@ -251,6 +251,9 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
 
     let mut notes = vec![];
     let new_covers = st.covers.lock_or_recover().clone();
+    // จดไฟล์ .partial ลงทะเบียนไฟล์ทำค้าง ไฟดับกลางทางเปิดครั้งหน้าลบให้ ทำเสร็จแล้วแต่ยังไม่ทันย้ายเข้าชื่อจริง ย้ายให้
+    // เดิมงานรวมไฟล์ไม่จด ไฟล์ขนาดเท่าหนังค้างข้างหนังตลอดไป (AUDIT-2026-12-12 ข้อ 14 · BUGS ข้อ 438.1)
+    let tracked = crate::app::inflight::track(&partial, Some(&target), crate::app::inflight::Kind::Temp);
     let made = produce(&tools, &work, req, &new_covers, &partial, &stop, &emit, &mut notes, &untouched)?;
     // กดหยุดระหว่างตรวจไฟล์ใหม่ · หยุดจริงก่อนแตะไฟล์เดิม ตามที่ข้อความยืนยันหยุดบอก (ผู้ช่วยตรวจขั้น 10 ข้อ 9)
     if stop() {
@@ -263,6 +266,7 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
     // เดิมปุ่มหยุดยังอยู่จนจบ กล่องยืนยันบอกว่าไฟล์เดิมไม่ถูกแตะ ทั้งที่ไฟล์เดิมย้ายไปแล้วและงานไม่หยุด
     emit_final("กำลังย้ายไฟล์ใหม่เข้าที่", 100.0);
     // เช็กซ้ำก่อนย้ายไฟล์เดิม · ระหว่างรวมผู้ใช้อาจเปิดหนังเรื่องนี้ดู
+    tracked.ready();
     let (original, original_to) = finish_output(app, &src, &target, &partial, &req.original, made.verified, &untouched, &mut notes)?;
     if old_pairs > 0 && !target.to_string_lossy().eq_ignore_ascii_case(&src.to_string_lossy()) {
         notes.push(format!("เรื่องเดิมจับคู่เสียงหรือซับไว้ {old_pairs} ไฟล์  ไฟล์ใหม่ชื่อนามสกุลต่างจากเดิม การจับคู่จึงไม่ตามไป แต่จับคู่ใหม่ได้ที่หน้านี้"));

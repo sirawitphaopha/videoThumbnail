@@ -82,9 +82,10 @@ impl NameList {
 
     /// เพิ่มชื่อลงไฟล์ของผู้ใช้ (ไฟล์เดิมลงถังขยะ) · ตาม NameList.Add · เขียนไฟล์ไม่ได้คืนผิดพลาด (ผู้ช่วยตรวจทาน R13)
     pub fn add(&mut self, name: &str) -> Result<(), String> {
+        // อ่านไฟล์ก่อนแก้ในงาน อ่านไม่ได้แล้วงานกับไฟล์ไม่ต่างกัน
+        let mut doc = crate::ocr::userdict::read_or_new(&self.user_file, "<names><blacklist></blacklist></names>")?.trim_start_matches('\u{feff}').to_string();
         self.black.remove(name);
         if name.contains(' ') { self.multi.insert(name.into()); } else { self.names.insert(name.into()); }
-        let mut doc = read(&self.user_file).unwrap_or_else(|| "<names><blacklist></blacklist></names>".into());
         if !xml_tags(&doc, "name").iter().any(|x| x == name) {
             if let Some(p) = doc.rfind("</names>") { doc.insert_str(p, &format!("<name>{}</name>", xml_escape(name))); }
             write_user(&self.user_file, &doc)?;
@@ -195,9 +196,9 @@ impl WordLists {
     pub fn add_user_word(&mut self, w: &str) -> Result<bool, String> {
         let w = normalize_user_word(w);
         if w.is_empty() || self.user_words.contains(&w) { return Ok(false); }
+        let mut doc = crate::ocr::userdict::read_or_new(&self.user_file, "<words></words>")?.trim_start_matches('\u{feff}').to_string();
         if w.contains(' ') { self.user_phrases.insert(w.clone()); } else { self.user_words.insert(w.clone()); }
         self.removed.remove(&w);
-        let mut doc = read(&self.user_file).unwrap_or_else(|| "<words></words>".into());
         if let Some(p) = doc.rfind("</words>") { doc.insert_str(p, &format!("<word>{}</word>", xml_escape(&w))); }
         write_user(&self.user_file, &doc)?;
         Ok(true)

@@ -343,7 +343,7 @@ impl ReplaceList {
     /// (ผู้ช่วยตรวจทาน R13 · เดิมคู่แรกชนะตลอด และเขียนไม่ได้ก็ตอบว่าสำเร็จ)
     pub fn add_word_or_partial(&mut self, from: &str, to: &str) -> Result<bool, String> {
         let (section, element) = if from.contains(' ') { ("PartialLines", "LinePart") } else { ("WholeWords", "Word") };
-        let mut doc = std::fs::read_to_string(&self.user_file).unwrap_or_else(|_| "<ReplaceList></ReplaceList>".into());
+        let mut doc = crate::ocr::userdict::read_or_new(&self.user_file, "<ReplaceList></ReplaceList>")?;
         match load_pairs(&doc, section, true).into_iter().find(|p| p.0 == from) {
             Some(p) if p.1 == to => return Ok(false),
             Some(_) => remove_items(&mut doc, section, from),

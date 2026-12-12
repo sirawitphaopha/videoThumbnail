@@ -3,13 +3,13 @@
 import { CardIcon, Phr, Skel } from "../../components/ui";
 import { isImgCancelled, subApi } from "../../lib/api";
 
-export function OcrOpening(p: { percent: number }) {
+export function OcrOpening(p: { percent: number; path: string; ff: number }) {
   return (
     <section className="card ocr-page" data-ocr-page aria-busy="true">
       <Skel w="100%" h={38} /><Skel w="100%" h={240} style={{ marginTop: 8 }} />
       <div className="minirow ocr-opening">
         <span className="small"><Phr>{`${p.percent >= 85 ? "กำลังเก็บภาพซับ" : "กำลังอ่านภาพซับจากไฟล์"} ${p.percent}%`}</Phr></span>
-        <button type="button" className="btn btn-ghost btn-sm" title="หยุดอ่านซับรูปจากไฟล์" onClick={() => void subApi.cancelImages()} data-ocr-open-cancel>ยกเลิก</button>
+        <button type="button" className="btn btn-ghost btn-sm" title="หยุดอ่านซับรูปจากไฟล์" onClick={() => void subApi.cancelImages(p.path, p.ff)} data-ocr-open-cancel>ยกเลิก</button>
       </div>
     </section>);
 }

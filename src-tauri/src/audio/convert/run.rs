@@ -84,6 +84,20 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
 
     let mut spec_r = spec.clone();
     spec_r.src_rate = Some(f.rate);
+    // ความดังมาตรฐาน วัดทั้งแทร็กก่อนหนึ่งรอบ แล้วรอบแปลงปรับแบบเส้นตรง (BUGS ข้อ 438.4) · แถบความคืบหน้า รอบวัด 0 ถึง 25 รอบแปลง 25 ถึง 96
+    let (base, span) = if spec_r.loudnorm { (25.0, 71.0) } else { (0.0, 96.0) };
+    let mut loud_note = None;
+    if spec_r.loudnorm {
+        let ph = "กำลังวัดความดังทั้งแทร็ก";
+        emit(ph, 0.0, None);
+        let r = encode::loud::measure(&encode::dir_for(&encs, &tools, "ffmpeg"), &spec_r, &req.path, f.stream, Some(secs), &stop, &mut |p| emit(ph, p * 0.25, None))
+            .map_err(|e| fail("tool", "วัดความดังไม่สำเร็จ", vec![e, untouched.clone()]))?;
+        match r {
+            encode::loud::Measure::Cancelled => return Err(fail("cancelled", "หยุดแปลงแล้ว", vec!["ยังไม่ได้เขียนไฟล์ใหม่".into(), untouched])),
+            encode::loud::Measure::Done(None) => loud_note = Some("แทร็กนี้เงียบ วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน".to_string()),
+            encode::loud::Measure::Done(m) => spec_r.loud_measured = m,
+        }
+    }
     let mut plan = encode::build(&spec_r, &req.path, f.stream, &partial.to_string_lossy(), Some(f.channels), f.bits)
         .map_err(|e| fail("tool", "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.clone()]))?;
     // ชนิดที่โปรแกรมใส่ข้อมูลเพลงเอง ให้ ffmpeg ไม่ส่งต่อข้อมูลเดิม (ไม่ซ้อนสองชุด และ WavPack ไม่เก็บหัว WAV ที่มีข้อมูลเพลงติดไป)
@@ -96,7 +110,8 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
         if let Some((p, _)) = &cover_file { add.extend(["--picture".to_string(), p.to_string_lossy().to_string()]); }
         insert_before(&mut plan.steps[1].args, "-", add);
     }
-    let cmd = encode::text_of(&plan.steps);
+    // ความดังมาตรฐานรันสองรอบ แสดงคำสั่งรอบวัดไว้บรรทัดแรก
+    let cmd = if spec_r.loud_measured.is_some() { format!("{}\n{}", encode::loud::measure_text(&spec_r, &req.path, f.stream), encode::text_of(&plan.steps)) } else { encode::text_of(&plan.steps) };
     let main_tool = plan.steps.get(1).map(|s| s.tool.clone()).unwrap_or_else(|| "ffmpeg".into());
     let tool = match encs.iter().find(|e| e.name == main_tool).and_then(|e| e.version.clone()) {
         Some(v) if main_tool == "opusenc" => format!("opusenc {v}"),
@@ -106,10 +121,10 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
     };
 
     let phase = format!("กำลังแปลงเป็น {}", match codec { "wv" => "WavPack".to_string(), "ape" => "Monkey's Audio".into(), c => c.to_uppercase() });
-    emit(&phase, 0.0, None);
+    emit(&phase, base, None);
     let t0 = Instant::now();
     let eta = |p: f64| if p > 3.0 { Some(t0.elapsed().as_secs_f64() * (100.0 - p) / p) } else { None };
-    let r = encode::run(&|n| encode::dir_for(&encs, &tools, n), &plan, Some(f.duration), &stop, &mut |p| emit(&phase, p * 0.96, eta(p)))
+    let r = encode::run(&|n| encode::dir_for(&encs, &tools, n), &plan, Some(f.duration), &stop, &mut |p| emit(&phase, base + p * span / 100.0, eta(p)))
         .map_err(|e| fail("tool", "แปลงไม่สำเร็จ", vec![e, untouched.clone()]))?;
     match r {
         encode::Done::Ok => {}
@@ -121,6 +136,7 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
     // ข้อมูลเพลงกับปก
     emit("กำลังใส่ข้อมูลเพลง", 97.0, None);
     let mut notes = vec![];
+    if let Some(n) = loud_note { notes.push(n); }
     let mut tags_n = 0usize;
     let mut cover_ok = false;
     let mut final_tmp = partial.clone();

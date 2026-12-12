@@ -60,7 +60,7 @@ export default function JavWebDialog(p: {
     setBusy(true);
     try {
       // อ่านทั้งหน้าเติมเฉพาะช่องที่ว่างของข้อมูลเดิม ทำฝั่ง Rust fill_empty (BUGS ข้อ 394.1 พี่กัน "สามารถดึงมาจากการเปิดเว็บเเล้วดึงมาได้")
-      const saved = await javApi.webGrab();
+      const saved = await javApi.webGrab(p.m.id, code.trim());
       put(saved);
       toast({ kind: "ok", title: `บันทึก ${saved.code} แล้ว`, detail: `ดึงจาก ${saved.source}` });
       p.onClose();

@@ -118,6 +118,19 @@ pub fn produce(
             let out = work.join(format!("merge-conv-{}.{}", crate::cover::poster_image::unique(), spec.ext()));
             let mut spec = spec;
             spec.src_rate = t.rate.map(|r| r as u32);
+            // ความดังมาตรฐาน วัดทั้งแทร็กก่อนหนึ่งรอบ รอบแปลงปรับแบบเส้นตรง (BUGS ข้อ 438.4)
+            if spec.loudnorm {
+                let ph = format!("กำลังวัดความดังเสียง {} จาก {total_conv}", n);
+                emit(&ph, 0.0, None, Some("แปลงเสียง"));
+                let sk = spec.speed.map(|[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 }).unwrap_or(1.0);
+                let r = crate::audio::encode::loud::measure(&crate::audio::encode::dir_for(&encs, tools, "ffmpeg"), &spec, &t.src, t.ff.unwrap_or(t.tid), t.duration.or(movie_duration).map(|d| d * sk), stop, &mut |p| emit(&ph, p, None, Some("แปลงเสียง")))
+                    .map_err(|e| fail("tool", "วัดความดังไม่สำเร็จ", vec![e, untouched.into()]))?;
+                match r {
+                    crate::audio::encode::loud::Measure::Cancelled => return Err(cancelled(untouched, None)),
+                    crate::audio::encode::loud::Measure::Done(None) => notes.push(format!("เสียง {n} เงียบทั้งแทร็ก วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน")),
+                    crate::audio::encode::loud::Measure::Done(m) => spec.loud_measured = m,
+                }
+            }
             let plan = crate::audio::encode::build(&spec, &t.src, t.ff.unwrap_or(t.tid), &out.to_string_lossy(), t.channels.map(|c| c as u32), t.bits.map(|b| b as u32))
                 .map_err(|e| fail("tool", "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.into()]))?;
             let ft = spec.codec.to_uppercase();

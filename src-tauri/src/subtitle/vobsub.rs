@@ -301,11 +301,11 @@ pub(crate) fn stream_codec(tools: &Path, file: &Path, ff: u64) -> (String, f64) 
 /// สตรีมที่ ff ของไฟล์นี้เป็นซับ VobSub ไหม
 pub fn is_vobsub_stream(tools: &Path, file: &Path, ff: u64) -> bool { stream_codec(tools, file, ff).0 == "dvd_subtitle" }
 
-/// ตัวหยุดของการเปิดซับรูป กดยกเลิกในตัวดูซับรูปหรือหน้า OCR แล้วเครื่องมือที่อ่านหนังอยู่หยุดทันที (ผู้ช่วยตรวจทาน R23 · BUGS ข้อ 162.8)
-pub static IMG_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+// ตัวหยุดของการเปิดซับรูป กดยกเลิกในตัวดูซับรูปหรือหน้า OCR แล้วเครื่องมือที่อ่านหนังอยู่หยุดทันที (ผู้ช่วยตรวจทาน R23 · BUGS ข้อ 162.8)
+// แยกตามไฟล์กับแทร็กแล้ว อยู่ subtitle/imgstop.rs (AUDIT-2026-12-12 ข้อ 22 · BUGS ข้อ 438.5)
 /// ข้อความตอนยกเลิก หน้าจอเทียบคำนี้เพื่อขึ้นว่ายกเลิกแล้ว ไม่ใช่เปิดไม่ได้
 pub const IMG_CANCELLED: &str = "ยกเลิกการเปิดซับรูปแล้ว";
-pub fn img_stopped() -> bool { IMG_STOP.load(std::sync::atomic::Ordering::SeqCst) }
+pub fn img_stopped() -> bool { crate::subtitle::imgstop::stopped() }
 
 /// รันเครื่องมือแล้วอ่านความคืบหน้าทีละบรรทัด · mkvextract แบบ --gui-mode บอก #GUI#progress N%
 /// ffmpeg แบบ -progress pipe:1 บอก out_time_us เทียบกับความยาวไฟล์ · คืนบรรทัดผิดพลาดท้าย ๆ ไว้บอกสาเหตุ

@@ -129,6 +129,9 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     // ตัวเฝ้าโฟลเดอร์ข้ามไฟล์ต้นทางกับปลายทางของงานนี้จนงานจบ (BUGS ข้อ 312.1)
     let _own = crate::app::library::watch::own(&[&src, &target]);
     let partial = PathBuf::from(format!("{}.partial", target.to_string_lossy()));
+    // จดไฟล์ .partial ลงทะเบียนไฟล์ทำค้าง ไฟดับหรือโปรแกรมพังกลางทาง เปิดครั้งหน้าลบให้ ไม่ค้างหลาย GB ข้างหนัง
+    // ไฟล์ใหม่ทำเสร็จแล้วแต่ยังไม่ทันย้ายเข้าชื่อจริง ย้ายให้ (AUDIT-2026-12-12 ข้อ 14 · BUGS ข้อ 438.1)
+    let mut tracked: Option<crate::app::inflight::Tracked> = None;
     // ไฟล์ใหม่ต่อท้าย .partial (8 ตัว) · เปลี่ยนรูปแนบแก้ในไฟล์เดิม ไม่มีไฟล์ใหม่ ไม่ต้องบวก (เดิมบวกทุกโหมด ไฟล์ที่ที่อยู่ยาว 252–259 ใส่ปกไม่ได้)
     if target.to_string_lossy().encode_utf16().count() + if mode == "cover" { 0 } else { 8 } > MAX_PATH_LEN {
         return Err(fail("other", "ที่อยู่ไฟล์ยาวเกินไป", vec!["เปลี่ยนชื่อไฟล์ให้สั้นลงก่อน".into(), untouched]));
@@ -271,6 +274,7 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     } else {
         // ② ③ ทำไฟล์ใหม่เป็น .partial ในโฟลเดอร์เดียวกัน
         let _ = std::fs::remove_file(&partial); // .partial ของรอบก่อนที่ค้าง เป็นของโปรแกรมเอง ไม่ใช่ไฟล์หนัง
+        tracked = Some(crate::app::inflight::track(&partial, Some(&target), crate::app::inflight::Kind::Temp));
         let phase = if mode == "mp4" { "กำลังส่งออกเป็น MP4" } else { "กำลังห่อเป็น MKV" };
         let next = if req.check_output { Some("ตรวจไฟล์ใหม่") } else { None };
         emit(phase, 0.0, None, next);
@@ -392,6 +396,7 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     let mut original = "none".to_string();
     let mut original_to = None;
     if mode != "cover" {
+        if let Some(t) = &tracked { t.ready(); }
         (original, original_to) = finish_output(app, &src, &target, &partial, &req.original, verified, &untouched, &mut notes)?;
     }
     drop(cleanup_cover);

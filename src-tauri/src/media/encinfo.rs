@@ -117,7 +117,10 @@ pub struct FlacCheck {
 pub fn read_flac_test(ok: bool, stderr: &str) -> (String, String) {
     let lines: Vec<&str> = stderr.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).collect();
     let low = stderr.to_lowercase();
-    if low.contains("cannot check md5") || low.contains("md5 signature was unset") || low.contains("unset in the streaminfo") {
+    // ดูว่า flac ถอดจบปกติก่อน แล้วค่อยดูเรื่อง MD5 · เดิมเช็กคำเตือนไม่มี MD5 ก่อน ไฟล์ที่ไม่ฝัง MD5 แล้วถอดล้มกลางทาง
+    // ขึ้นว่า ถอดเสียงทั้งไฟล์ผ่าน ผลตรวจโกหก (AUDIT-2026-12-12 ข้อ 5 · BUGS ข้อ 436.5)
+    let no_md5 = low.contains("cannot check md5") || low.contains("md5 signature was unset") || low.contains("unset in the streaminfo");
+    if ok && no_md5 {
         return ("nomd5".into(), "หัวไฟล์ไม่ได้ฝัง MD5 ไว้ ส่วนการถอดเสียงทั้งไฟล์ผ่าน".into());
     }
     if ok { return ("ok".into(), "ถอดเสียงทั้งไฟล์มาเทียบแล้ว".into()); }

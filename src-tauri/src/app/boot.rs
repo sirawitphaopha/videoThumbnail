@@ -130,6 +130,10 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
         }
         if app::jobs::guard_close(window.app_handle()) {
             api.prevent_close();
+        } else if window.label() == "main" {
+            // หน้าต่างหลักปิดจริง ปิดหน้าต่างเว็บที่ซ่อนอยู่ตามไปด้วย ไม่งั้นโปรแกรมค้างเบื้องหลัง เปิดใหม่ก็ไม่ขึ้น เพราะตัวกันเปิดซ้อนหาหน้าต่าง main ไม่เจอ
+            // (AUDIT-2026-12-12 ข้อ 1 · BUGS ข้อ 436.1) · ใช้ destroy ไม่ผ่านตัวถามปิดโปรแกรมซ้ำอีกรอบ
+            app::javmeta::browser::destroy(window.app_handle());
         }
     }
 }
