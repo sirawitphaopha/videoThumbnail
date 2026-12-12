@@ -12,3 +12,5 @@ pub mod check;
 pub mod bitrate;
 pub mod players;
 pub mod javcode;
+pub mod javname;
+pub mod imghash;

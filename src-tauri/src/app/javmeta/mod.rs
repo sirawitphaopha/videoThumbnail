@@ -6,6 +6,17 @@ pub mod fetch;
 pub mod fetch_html;
 pub mod rename;
 pub mod webview;
+pub mod prefix;
+pub mod covers;
+pub mod autocrop;
+pub mod pace;
+pub mod latest;
+pub mod names;
+pub mod localcovers;
+pub mod fetch_json;
+pub mod fetch_cache;
+pub mod webview_js;
+pub mod covers_img;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -18,7 +29,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::app::store::write_atomic;
-use crate::media::javcode::{parse_code, ParsedCode};
+use crate::media::javcode::parse_code;
 
 /// ข้อมูลนักแสดง (เก็บทั้งชื่อหลัก โรมันจิ ญี่ปุ่น และชื่อรอง)
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +86,12 @@ impl JavMetaStore {
         let map = read_map(&path)
             .or_else(|| read_map(&bak))
             .unwrap_or_default();
+        // ชื่อค่ายสองภาษาที่ดึงไว้ก่อนมีตัวล้าง เช่น PRESTIGE,プレステージ เหลือชื่อแรก (BUGS ข้อ 394.1 ข้อ 399)
+        let mut map = map;
+        for m in map.values_mut() {
+            m.studio = names::clean_studio(&m.studio);
+            m.label = names::clean_studio(&m.label);
+        }
         Self { path, items: Mutex::new(map) }
     }
 
@@ -92,6 +109,8 @@ impl JavMetaStore {
             return Err("ไม่มีรหัสอ้างอิงเรื่อง (movieId)".into());
         }
         meta.code = meta.code.trim().to_ascii_uppercase();
+        meta.studio = names::clean_studio(&meta.studio);
+        meta.label = names::clean_studio(&meta.label);
         if meta.source.is_empty() {
             meta.source = "manual".into();
         }
@@ -119,9 +138,11 @@ impl JavMetaStore {
     }
 }
 
+/// แกะรหัสพร้อมป้ายเวอร์ชันกับเลขแผ่น (BUGS ข้อ 374) · ชื่อรูปปก FANZA สอนเลขค่ายให้ตารางเลขค่ายด้วย (ข้อ 373.1)
 #[tauri::command]
-pub fn jav_parse_code(filename: String) -> ParsedCode {
-    parse_code(&filename)
+pub fn jav_parse_code(app: AppHandle, filename: String) -> crate::media::javname::ParsedName {
+    prefix::learn_from_name(&app, &filename, "ชื่อไฟล์");
+    crate::media::javname::parse_name(&filename)
 }
 
 #[tauri::command]

@@ -122,7 +122,8 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
       if (javFilter.state === "none" && x) return false;
       if (javFilter.actress && !(x?.actresses ?? []).some((a) => actressLabel(a, javNameMode) === javFilter.actress)) return false;
       if (javFilter.favOnly && !(x?.actresses ?? []).some((a) => isFavActress(javFavs, actressLabel(a, javNameMode)))) return false;
-      if (javFilter.studio && x?.studio !== javFilter.studio) return false;
+      // ค่ายเทียบแบบไม่สนตัวพิมพ์ (BUGS ข้อ 424)
+      if (javFilter.studio && (x?.studio ?? "").toLowerCase() !== javFilter.studio.toLowerCase()) return false;
       if (javFilter.tag && !(x?.tags ?? []).includes(javFilter.tag)) return false;
       return true;
     });
@@ -314,7 +315,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
         )}
       </div>
       {mm.node}
-      {adult && batchMovies && <JavBatchDialog open movies={batchMovies} onClose={() => setBatchMovies(null)} onCoverCrop={onMerge} />}
+      {adult && batchMovies && <JavBatchDialog open movies={batchMovies} onClose={() => setBatchMovies(null)} onSettings={() => { requestSettingsSec("adult"); onPage("settings"); }} />}
       {adult && renameMovies && <JavRenameDialog open movies={renameMovies} onClose={() => setRenameMovies(null)} />}
       {/* แถบสถานะล่างแบบโปรแกรม บอกจำนวนเรื่องกับความหมายเครื่องหมาย ไม่กินที่ด้านบน · ใช้รูปเดียวกับบนชั้น (พี่กันสั่ง 9 พ.ย. 2569 "มันมีเเค่สี มันควรเป้นรูปเดียวกัน") */}
       <div className="statusbar" data-statusbar>

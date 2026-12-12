@@ -26,6 +26,12 @@
 .menu .ddsearch { display: flex; align-items: center; }
 .menu .ddsearch svg { position: absolute; left: 16px; color: var(--txt3); pointer-events: none; }
 .menu .ddsearch input { padding-left: 30px; }
+/* ปุ่มเสริมใต้ช่องค้นหา ตรึงไว้ใต้ช่องค้นหาตอนเลื่อนรายการ (BUGS ข้อ 399.1) */
+.menu .ddtools { position: sticky; top: 37px; z-index: 1; margin: -4px -6px 4px; padding: 4px 6px 6px; background: var(--win); border-bottom: 1px solid var(--line); }
+.menu .ddsearch + .ddtools { margin-top: -4px; }
+.menu .ddtools:first-child { top: -6px; margin-top: -6px; }
+.ddsort { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ddsort .small { color: var(--txt3); }
 
 /* หน้าต่างตั้งค่าแปลงเสียง · เส้นแบ่งระหว่างส่วน (พี่กันสั่ง "เส้นเเบ่งหน่อย") */
 /* หน้าต่างตั้งค่าแปลงเสียง ขอบบนล่าง 16 จุดคงที่ทุกขนาดจอ หน้าต่างสูงตามจอ กล่องคำสั่งยืดรับที่เหลือ (พี่กันสั่ง "ขอบบนล่าง ลดกว่านี้ที เเละให้มัน fix ไว้") */

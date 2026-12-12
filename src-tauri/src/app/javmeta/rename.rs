@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::app::actlog;
 use crate::app::javmeta::{JavMeta, JavMetaStore};
@@ -29,6 +29,8 @@ pub struct RenamePreview {
     pub new_name: String,
     pub sidecars: Vec<String>,
     pub conflict: Option<String>,
+    /// ตัดชื่อให้สั้นลงเพราะที่อยู่ไฟล์ทั้งเส้นยาวเกินขีดของ Windows
+    pub trimmed: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -51,6 +53,19 @@ pub fn sanitize_filename(raw: &str) -> String {
     let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
     let trimmed = collapsed.trim_matches([' ', '.']);
     trimmed.chars().take(150).collect::<String>().trim_end_matches([' ', '.']).to_string()
+}
+
+/// ที่อยู่ไฟล์ทั้งเส้นยาวได้ไม่เกินนี้ (ขีดของ Windows 260 เผื่อตัวท้ายไว้) (BUGS ข้อ 374.1 Claude chat เสนอ พี่กันสั่ง "ทำตามที่เสนอ")
+pub const MAX_PATH_CHARS: usize = 250;
+
+/// ตัดชื่อไฟล์ให้ที่อยู่ทั้งเส้น (โฟลเดอร์ ชื่อ และตัวท้ายที่ยาวที่สุด เช่น .th.srt) ไม่เกิน MAX_PATH_CHARS · คืน (ชื่อ, ตัดไหม)
+pub fn fit_stem(dir: &Path, stem: &str, longest_tail: usize) -> (String, bool) {
+    let dir_len = dir.to_string_lossy().chars().count() + 1;
+    let room = MAX_PATH_CHARS.saturating_sub(dir_len + longest_tail);
+    let n = stem.chars().count();
+    if n <= room { return (stem.to_string(), false); }
+    let cut: String = stem.chars().take(room.max(8)).collect();
+    (cut.trim_end_matches([' ', '.', '-', '_']).to_string(), true)
 }
 
 /// สร้างชื่อไฟล์ใหม่ (ไม่รวมนามสกุล) จากแพตเทิร์น เช่น "{code} [{actress}] {title}"
@@ -176,12 +191,17 @@ pub fn jav_rename_preview(
                 new_name: String::new(),
                 sidecars: vec![],
                 conflict: Some("ยังไม่มีข้อมูลรหัสของเรื่องนี้".into()),
+                trimmed: false,
             });
             continue;
         };
-        let new_stem = format_pattern(&pattern, &meta, &name_mode);
-        let new_name = if ext.is_empty() { new_stem.clone() } else { format!("{new_stem}.{ext}") };
         let sidecars: Vec<String> = find_sidecars(p).into_iter().map(|(_, tail)| tail).collect();
+        let longest = sidecars.iter().map(|t| t.chars().count()).chain([ext.chars().count() + 1]).max().unwrap_or(0);
+        let (new_stem, trimmed) = match p.parent() {
+            Some(dir) => fit_stem(dir, &format_pattern(&pattern, &meta, &name_mode), longest),
+            None => (format_pattern(&pattern, &meta, &name_mode), false),
+        };
+        let new_name = if ext.is_empty() { new_stem.clone() } else { format!("{new_stem}.{ext}") };
         let mut conflict = None;
         if new_stem.is_empty() {
             conflict = Some("ชื่อใหม่ว่าง".into());
@@ -204,13 +224,55 @@ pub fn jav_rename_preview(
             new_name,
             sidecars,
             conflict,
+            trimmed,
         });
     }
     out
 }
 
+fn undo_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_local_data_dir().ok().map(|d| d.join("jav_rename_undo.json"))
+}
+
+/// เปลี่ยนชื่อชุดล่าสุดย้อนกลับได้ ชื่อเดิมกับชื่อใหม่ทุกไฟล์รวมไฟล์ข้างเคียงจดไว้ (BUGS ข้อ 374.1)
 #[tauri::command]
-pub fn jav_rename_apply(items: Vec<RenameApplyItem>) -> Result<usize, String> {
+pub fn jav_rename_apply(app: AppHandle, items: Vec<RenameApplyItem>) -> Result<usize, String> {
+    let mut log: Vec<(String, String)> = vec![];
+    let r = apply_all(items, &mut log);
+    if !log.is_empty()
+        && let Some(f) = undo_file(&app)
+        && let Ok(b) = serde_json::to_vec_pretty(&log)
+    {
+        let _ = fs::write(f, b);
+    }
+    r
+}
+
+/// มีชุดที่ย้อนกลับได้กี่ไฟล์
+#[tauri::command]
+pub fn jav_rename_undo_count(app: AppHandle) -> usize {
+    undo_file(&app).and_then(|f| fs::read(f).ok()).and_then(|b| serde_json::from_slice::<Vec<(String, String)>>(&b).ok()).map(|v| v.len()).unwrap_or(0)
+}
+
+/// ย้อนการเปลี่ยนชื่อชุดล่าสุด ไล่จากท้ายมาหน้า · ไฟล์ที่มีชื่อเดิมอยู่แล้วไม่เขียนทับ ข้ามและบอก
+#[tauri::command]
+pub fn jav_rename_undo(app: AppHandle) -> Result<usize, String> {
+    let f = undo_file(&app).ok_or("หาไฟล์บันทึกการเปลี่ยนชื่อไม่เจอ")?;
+    let log: Vec<(String, String)> = fs::read(&f).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้")?;
+    let (mut done, mut skipped) = (0usize, vec![]);
+    for (from, to) in log.iter().rev() {
+        if Path::new(from).exists() || !Path::new(to).exists() { skipped.push(to.clone()); continue; }
+        match fs::rename(to, from) {
+            Ok(()) => done += 1,
+            Err(_) => skipped.push(to.clone()),
+        }
+    }
+    let _ = fs::remove_file(&f);
+    actlog::note("ย้อนการตั้งชื่อไฟล์ตามรหัส", &format!("คืนชื่อ {done} ไฟล์ ข้าม {}", skipped.len()));
+    if skipped.is_empty() { Ok(done) } else { Err(format!("คืนชื่อได้ {done} ไฟล์ ข้าม {} ไฟล์ (มีชื่อเดิมอยู่แล้วหรือไฟล์หายไป) {}", skipped.len(), skipped.join(" · "))) }
+}
+
+fn apply_all(items: Vec<RenameApplyItem>, log: &mut Vec<(String, String)>) -> Result<usize, String> {
     let mut done = 0usize;
     for it in items {
         let src = Path::new(&it.movie_path);
@@ -229,10 +291,11 @@ pub fn jav_rename_apply(items: Vec<RenameApplyItem>) -> Result<usize, String> {
         }
         let sidecars = find_sidecars(src);
         fs::rename(src, &dst).map_err(|e| format!("เปลี่ยนชื่อ {} ไม่ได้ {e}", src.display()))?;
+        log.push((src.to_string_lossy().to_string(), dst.to_string_lossy().to_string()));
         for (sc_path, tail) in sidecars {
             let sc_dst = dir.join(format!("{stem}{tail}"));
-            if !sc_dst.exists() {
-                let _ = fs::rename(&sc_path, &sc_dst);
+            if !sc_dst.exists() && fs::rename(&sc_path, &sc_dst).is_ok() {
+                log.push((sc_path.to_string_lossy().to_string(), sc_dst.to_string_lossy().to_string()));
             }
         }
         actlog::note("ตั้งชื่อไฟล์ตามรหัส", &format!("{} → {}", src.display(), dst.display()));

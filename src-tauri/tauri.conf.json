@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Medikammer",
   "mainBinaryName": "medikammer",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "identifier": "com.pkh.medikammer",
   "build": {
     "frontendDist": "../dist",
@@ -32,7 +32,7 @@
       "devCsp": "default-src 'self' http://localhost:1420; script-src 'self' 'unsafe-inline' http://localhost:1420; img-src 'self' asset: http://asset.localhost blob: data: http://localhost:1420; style-src 'self' 'unsafe-inline' http://localhost:1420; font-src 'self' data: http://localhost:1420; connect-src ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420",
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPLOCALDATA/thumbs/**", "$APPLOCALDATA/previews/**", "$APPLOCALDATA/frames/**", "$APPLOCALDATA/grab/**"]
+        "scope": ["$APPLOCALDATA/thumbs/**", "$APPLOCALDATA/previews/**", "$APPLOCALDATA/frames/**", "$APPLOCALDATA/grab/**", "$APPLOCALDATA/jav_covers/**", "$APPLOCALDATA/cache/javmeta/actresses/**", "$APPLOCALDATA/cache/javmeta/covers/**"]
       }
     }
   },

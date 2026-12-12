@@ -1,0 +1,198 @@
+//! แปลง JSON จาก r18.dev กับ FANZA เป็น JavMeta และเช็กว่าเป็นเรื่องที่ขอจริง
+//! แยกจาก fetch.rs 12 ธ.ค. 2569 ไฟล์นั้นยาวเกิน 600 บรรทัด (BUGS ข้อ 429 · กฎขนาดไฟล์ BUGS ข้อ 173) เนื้อโค้ดย้ายมาตรง ๆ ไม่ได้แก้
+
+use serde_json::Value;
+
+use super::{Actress, JavMeta};
+use crate::media::javcode::same_code;
+
+pub(crate) fn jstr(v: &Value, key: &str) -> String {
+    v.get(key).and_then(Value::as_str).unwrap_or("").trim().to_string()
+}
+
+/// แปลง JSON จาก r18.dev เป็น JavMeta (ใช้ทดสอบได้แบบออฟไลน์ด้วย)
+/// อ่าน JSON ของ r18.dev แล้วเช็กว่าเป็นเรื่องที่ขอจริง (content_id หรือ dvd_id ต้องตรงกับรหัส) (BUGS ข้อ 370.7)
+pub fn r18_checked(text: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("อ่าน JSON จาก r18.dev ไม่ได้ {e}"))?;
+    let (cid, dvd) = (jstr(&v, "content_id"), jstr(&v, "dvd_id"));
+    let ok = (!dvd.is_empty() && same_code(&dvd, code)) || (!cid.is_empty() && same_code(&cid, code));
+    if !ok {
+        return Err(format!("r18.dev ส่งเรื่องอื่นมา ({}) ไม่ใช่ {code}", if cid.is_empty() { dvd } else { cid }));
+    }
+    parse_r18dev_json(text, movie_id, code)
+}
+
+pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("อ่าน JSON จาก r18.dev ไม่ได้ {e}"))?;
+    let code = {
+        let c = jstr(&v, "dvd_id");
+        if c.is_empty() { fallback_code.to_ascii_uppercase() } else { c.to_ascii_uppercase() }
+    };
+    let title_orig = {
+        let ja = jstr(&v, "title_ja");
+        if ja.is_empty() { jstr(&v, "title") } else { ja }
+    };
+    let title_en = jstr(&v, "title_en");
+    let release_date = jstr(&v, "release_date").chars().take(10).collect();
+    let studio = {
+        let m_en = jstr(&v, "maker_name_en");
+        let m_ja = jstr(&v, "maker_name_ja");
+        if !m_en.is_empty() {
+            m_en
+        } else if !m_ja.is_empty() {
+            m_ja
+        } else {
+            v.get("maker")
+                .map(|m| {
+                    let r = jstr(m, "name_romaji");
+                    if !r.is_empty() { r } else { let n = jstr(m, "name"); if !n.is_empty() { n } else { jstr(m, "name_ja") } }
+                })
+                .unwrap_or_default()
+        }
+    };
+    let label = v
+        .get("label")
+        .map(|m| {
+            let r = jstr(m, "name_romaji");
+            if r.is_empty() { jstr(m, "name_ja") } else { r }
+        })
+        .unwrap_or_default();
+    let series = v
+        .get("series")
+        .map(|m| {
+            let r = jstr(m, "name_romaji");
+            if r.is_empty() { jstr(m, "name_ja") } else { r }
+        })
+        .unwrap_or_default();
+    let director = v
+        .get("directors")
+        .and_then(Value::as_array)
+        .and_then(|arr| arr.first())
+        .map(|d| {
+            let r = jstr(d, "name_romaji");
+            if r.is_empty() { jstr(d, "name_kanji") } else { r }
+        })
+        .unwrap_or_default();
+
+    let mut actresses = Vec::new();
+    if let Some(arr) = v.get("actresses").and_then(Value::as_array) {
+        for a in arr {
+            let romaji = {
+                let r = jstr(a, "name_romaji");
+                if r.is_empty() { jstr(a, "name") } else { r }
+            };
+            let kanji = jstr(a, "name_kanji");
+            let name = if !romaji.is_empty() { romaji.clone() } else { kanji.clone() };
+            if !name.is_empty() {
+                actresses.push(Actress { name, romaji, kanji, aliases: vec![] });
+            }
+        }
+    }
+
+    let mut tags = Vec::new();
+    if let Some(arr) = v.get("categories").and_then(Value::as_array) {
+        for c in arr {
+            let t = {
+                let en = jstr(c, "name_en");
+                if !en.is_empty() { en } else { let n = jstr(c, "name"); if !n.is_empty() { n } else { jstr(c, "name_ja") } }
+            };
+            if !t.is_empty() && !tags.iter().any(|x| x == &t) {
+                tags.push(t);
+            }
+        }
+    }
+
+    let cover_url = {
+        let u = jstr(&v, "jacket_full_url");
+        if !u.is_empty() {
+            u
+        } else {
+            v.get("images")
+                .and_then(|im| im.get("jacket_image"))
+                .map(|ji| {
+                    let l2 = jstr(ji, "large2");
+                    if !l2.is_empty() { l2 } else { jstr(ji, "large") }
+                })
+                .unwrap_or_default()
+        }
+    };
+    Ok(JavMeta {
+        movie_id: movie_id.to_string(),
+        code,
+        title_orig,
+        title_en,
+        release_date,
+        studio,
+        label,
+        series,
+        director,
+        actresses,
+        tags,
+        cover_url,
+        source: "r18.dev".into(),
+        updated_at: String::new(),
+    })
+}
+
+/// แปลง JSON จาก DMM / FANZA Affiliate API v3 เป็น JavMeta
+pub fn parse_fanza_json(text: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("อ่าน JSON จาก FANZA ไม่ได้ {e}"))?;
+    let item = v
+        .get("result")
+        .and_then(|r| r.get("items"))
+        .and_then(Value::as_array)
+        .and_then(|arr| arr.first())
+        .ok_or_else(|| "ไม่พบข้อมูลรหัสนี้บน FANZA".to_string())?;
+
+    let info = item.get("iteminfo");
+    let first_name = |k: &str| -> String {
+        info.and_then(|x| x.get(k))
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.first())
+            .map(|o| jstr(o, "name"))
+            .unwrap_or_default()
+    };
+    let mut actresses = Vec::new();
+    if let Some(arr) = info.and_then(|x| x.get("actress")).and_then(Value::as_array) {
+        for a in arr {
+            let kanji = jstr(a, "name");
+            let romaji = jstr(a, "ruby");
+            if !kanji.is_empty() {
+                actresses.push(Actress { name: kanji.clone(), romaji, kanji, aliases: vec![] });
+            }
+        }
+    }
+    let mut tags = Vec::new();
+    if let Some(arr) = info.and_then(|x| x.get("genre")).and_then(Value::as_array) {
+        for g in arr {
+            let n = jstr(g, "name");
+            if !n.is_empty() && !tags.iter().any(|x| x == &n) {
+                tags.push(n);
+            }
+        }
+    }
+    let cover_url = item
+        .get("imageURL")
+        .map(|u| {
+            let l = jstr(u, "large");
+            if l.is_empty() { jstr(u, "small") } else { l }
+        })
+        .unwrap_or_default();
+
+    Ok(JavMeta {
+        movie_id: movie_id.to_string(),
+        code: fallback_code.to_ascii_uppercase(),
+        title_orig: jstr(item, "title"),
+        title_en: String::new(),
+        release_date: jstr(item, "date").chars().take(10).collect(),
+        studio: first_name("maker"),
+        label: first_name("label"),
+        series: first_name("series"),
+        director: first_name("director"),
+        actresses,
+        tags,
+        cover_url,
+        source: "FANZA".into(),
+        updated_at: String::new(),
+    })
+}

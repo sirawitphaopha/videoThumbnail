@@ -230,7 +230,9 @@ function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel
             <div className="bn1">
               <span className="javbn1">
                 <span className="javbn1-code"><Hl text={jav?.code || m.name} used={p.used} /></span>
-                {actText && <span className="javbn1-act" title={actText}>{hasFavAct && <IcLike size={11} fill stroke={LIKE_PINK} />}<Hl text={actText} used={p.used} /></span>}
+                {/* เรื่องที่มีข้อมูลแต่เว็บไม่บอกนักแสดง ขึ้นว่าไม่ระบุนักแสดง แยกจากยังไม่ได้ดึง (BUGS ข้อ 394.1) */}
+            {!actText && adult && jav && <span className="javbn1-act" style={{ color: "var(--txt3)", fontWeight: 400 }} title="เว็บไม่บอกชื่อนักแสดง หาเพิ่มได้จากเปิดเว็บหาข้อมูลในแผงขวา" data-jav-noact>ไม่ระบุนักแสดง</span>}
+            {actText && <span className="javbn1-act" title={actText}>{hasFavAct && <IcLike size={11} fill stroke={LIKE_PINK} />}<Hl text={actText} used={p.used} /></span>}
               </span>
             </div>
           ) : (

@@ -23,6 +23,15 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
   const [pattern, setPattern] = useState(settings?.javRenamePattern || PRESETS[0]);
   const [rows, setRows] = useState<RenamePreview[]>([]);
   const [busy, setBusy] = useState(false);
+  // ชุดล่าสุดย้อนกลับได้กี่ไฟล์ (BUGS ข้อ 374.1 Claude chat เสนอ พี่กันสั่ง "ทำตามที่เสนอ")
+  const [undoN, setUndoN] = useState(0);
+  useEffect(() => { if (p.open) void javApi.renameUndoCount().then(setUndoN, () => setUndoN(0)); }, [p.open]);
+  const undo = async () => {
+    setBusy(true);
+    try { const n = await javApi.renameUndo(); toast({ kind: "ok", title: `คืนชื่อเดิมแล้ว ${n} ไฟล์` }); setUndoN(0); scan(); p.onClose(); }
+    catch (e) { toast({ kind: "bad", title: "ย้อนกลับไม่ครบ", detail: String(e) }); setUndoN(0); }
+    finally { setBusy(false); }
+  };
   const nameMode = settings?.javNameMode ?? "romaji";
 
   useEffect(() => {
@@ -40,7 +49,7 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
     setBusy(true);
     try {
       const n = await javApi.renameApply(ready.map((r) => ({ moviePath: r.moviePath, newStem: r.newStem })));
-      toast({ kind: "ok", title: `เปลี่ยนชื่อไฟล์แล้ว ${n} เรื่อง`, detail: "ย้ายไฟล์ข้างเคียงและจดลงบันทึกการใช้งานแล้ว" });
+      toast({ kind: "ok", title: `เปลี่ยนชื่อไฟล์แล้ว ${n} เรื่อง`, detail: "ย้ายไฟล์ข้างเคียงและจดลงบันทึกการใช้งานแล้ว เปิดหน้าต่างนี้อีกครั้งกดย้อนกลับได้" });
       scan();
       p.onClose();
     } catch (e) {
@@ -51,6 +60,10 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
   return (
     <Dialog open={p.open} onClose={p.onClose} kind="work" width={880} title="ตั้งชื่อไฟล์ตามแพตเทิร์น (Safe Renamer)" actions={
       <>
+        <button type="button" className={"btn " + (busy || undoN === 0 ? "btn-wait" : "btn-ghost")} style={{ marginRight: "auto" }} aria-disabled={busy || undoN === 0 || undefined}
+          title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undoN === 0 ? "ยังไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้" : `คืนชื่อเดิม ${undoN} ไฟล์ของการเปลี่ยนชื่อครั้งล่าสุด`} onClick={() => { if (!busy && undoN > 0) void undo(); }} data-jav-rename-undo>
+          ย้อนการเปลี่ยนชื่อครั้งล่าสุด{undoN ? ` (${undoN})` : ""}
+        </button>
         <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังเปลี่ยนชื่อ รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) p.onClose(); }}>ยกเลิก</button>
         {/* ไม่มีเรื่องที่พร้อมเปลี่ยนชื่อหรือกำลังทำงาน ปุ่มจางและบอกเหตุผลตอนชี้ (BUGS ข้อ 368 เดิมใช้ disabled ปุ่มยังเป็นสีชมพูเข้มเหมือนกดได้) */}
         <button type="button" className={"btn " + (busy || ready.length === 0 ? "btn-wait" : "btn-main")} aria-disabled={busy || ready.length === 0 || undefined}
@@ -83,7 +96,7 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
                 <td style={{ color: "var(--txt2)", overflowWrap: "anywhere" }}>{r.oldName}</td>
                 <td style={{ fontWeight: 600, color: r.conflict ? "var(--txt3)" : "var(--accent-ink)", overflowWrap: "anywhere" }}>{r.newName || "—"}</td>
                 <td>{r.sidecars.length ? r.sidecars.map((s) => <span key={s} className="javpill code" style={{ marginRight: 4 }}>{s}</span>) : <span className="small">—</span>}</td>
-                <td>{r.conflict ? <span className="javpill warn">{r.conflict}</span> : <span className="javpill ok">พร้อมเปลี่ยนชื่อ</span>}</td>
+                <td>{r.conflict ? <span className="javpill warn">{r.conflict}</span> : <span className="javpill ok">พร้อมเปลี่ยนชื่อ</span>}{r.trimmed && <span className="javpill warn" title="ที่อยู่ไฟล์ทั้งเส้นยาวเกินขีดของ Windows ระบบตัดชื่อเรื่องให้สั้นลง">ตัดชื่อให้สั้นลง</span>}</td>
               </tr>
             ))}
           </tbody>

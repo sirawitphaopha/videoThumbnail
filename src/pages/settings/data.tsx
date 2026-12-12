@@ -160,6 +160,7 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
     { id: "folders", label: "โฟลเดอร์หนัง", icon: <IcFolder /> },
     { id: "shelf", label: "ชั้นวาง", icon: <IcShelf /> },
     { id: "adult", label: "คลังหนังผู้ใหญ่", icon: <IcAdult /> },
+      { id: "adultCovers", label: "ปกหนังผู้ใหญ่", icon: <IcPoster /> },
     { id: "tone", label: "โทนสี", icon: <IcPalette /> },
     { id: "player", label: "เปิดเล่นหนัง", icon: <IcPlayBox /> },
   ] },

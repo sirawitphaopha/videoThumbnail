@@ -1,0 +1,113 @@
+/* ปกหนังผู้ใหญ่ หน้าตรวจทานปกในตั้งค่า กับภาพปกในหน้าต่างดึงข้อมูล (BUGS ข้อ 370.11 369.7.1 · SetAdultCovers.tsx JavBatchDialog.tsx) */
+
+.jcov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-top: 10px; }
+.jcov-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--win); display: flex; flex-direction: column; gap: 8px; }
+.jcov-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.jcov-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* รูปเต็มกับกรอบส่วนที่ครอป นอกกรอบมืดลง */
+.jcov-frame { position: relative; display: inline-block; padding: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; border-radius: 6px; line-height: 0; }
+.jcov-frame img { display: block; width: auto; }
+.jcov-box { position: absolute; top: 0; bottom: 0; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgba(20, 8, 14, 0.5); border-radius: 2px; pointer-events: none; }
+
+/* ปกตั้งจากรูปเดียว ไม่มีไฟล์ใหม่ */
+.jcov-tall { display: inline-block; border-radius: 6px; background-repeat: no-repeat; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); flex: none; }
+.jcov-old { height: 72px; border-radius: 4px; flex: none; }
+
+/* ภาพปกเล็กในตารางหน้าต่างดึงข้อมูล */
+/* ช่องปกในหน้าต่างดึงข้อมูล รูปซ้าย ป้ายกับปุ่มขวา (BUGS ข้อ 407) */
+.jcov-cell { display: grid; grid-template-columns: auto auto; grid-auto-flow: column; grid-template-rows: auto auto; column-gap: 8px; row-gap: 4px; align-items: start; justify-content: start; }
+.jcov-cell > span[role=button] { grid-row: 1 / span 2; }
+.jcov-cell > .btn { grid-column: 2; align-self: end; justify-self: start; }
+.jcov-side { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.jcov-side .javpill, .jcov-cell .javpill { white-space: nowrap; text-align: left; text-justify: auto; }
+.jcov-cell .jcov-tall { cursor: zoom-in; }
+.jedit { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.jedit .javpill.uc { background: var(--accent); color: #fff; }
+
+/* หน้าดึงล่าสุด รายการเรื่องออกใหม่จากเว็บ (BUGS ข้อ 369.8 · JavLatest.tsx) */
+.jl-page { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px 16px; gap: 8px; }
+.jl-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--line); }  /* เส้นแบ่งใต้แถบหัว (BUGS ข้อ 390 พี่กัน "ขอเส้นแบ่ง") */
+.jl-body { display: flex; gap: 12px; flex: 1; min-height: 0; }
+.jl-grid { flex: 1; min-width: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
+.jl-card { display: flex; flex-direction: column; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--win); text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.jl-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+.jl-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.jl-thumb { aspect-ratio: 147 / 200; border-radius: 6px; overflow: hidden; background: var(--win2); display: flex; align-items: center; justify-content: center; }
+.jl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.jl-code { font-weight: 700; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.jl-date { color: var(--txt2); }
+.jl-title { color: var(--txt2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.jl-side { width: 300px; flex: none; overflow: auto; border-left: 1px solid var(--line); padding-left: 12px; display: flex; flex-direction: column; gap: 6px; }
+.jl-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* หน้าต่างดึงข้อมูล ชื่อเรื่องเต็มอยู่แถวที่สองกว้างเต็มตาราง ชิดซ้าย ไม่ยืดตัวอักษร (BUGS ข้อ 378) */
+tr.jrow-top > td { border-bottom: 0; padding-bottom: 2px; }
+tr.jrow-title > td { padding-top: 0; text-align: left; text-justify: auto; word-break: normal; overflow-wrap: break-word; }
+
+/* หน้าต่างครอปปกตั้งเอง แม่นระดับ 1 จุดภาพ (BUGS ข้อ 382 · AdultCropEditor.tsx) */
+.jce { display: flex; flex-direction: column; gap: 8px; }
+.jce-over { position: relative; overflow: hidden; border-radius: 6px; cursor: crosshair; line-height: 0; align-self: center; }
+.jce-over img { display: block; height: 240px; width: auto; }  /* สูงคงที่ หน้าต่างพอดีจอ 1280 × 800 (BUGS ข้อ 382) */
+.jce-cy { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed rgba(255, 255, 255, 0.7); pointer-events: none; }
+.jce-read b { color: var(--accent-ink); }
+.jce-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.jce-mags { display: flex; gap: 14px; flex-wrap: wrap; }
+.jce-mag { display: flex; flex-direction: column; gap: 4px; }
+.jce-mag-t { font-weight: 700; color: var(--txt2); }
+.jce-mag.on .jce-mag-t { color: var(--accent-ink); }
+.jce-mag-view { position: relative; background-repeat: no-repeat; image-rendering: pixelated; border: 2px solid var(--line); border-radius: 6px; cursor: crosshair; background-color: #111; }
+.jce-mag.on .jce-mag-view { border-color: var(--accent); }
+.jce-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; border-left: 2px solid var(--accent); pointer-events: none; }
+.jl-act { color: var(--accent-ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jl-meta { color: var(--txt2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jl-cover { width: 100%; border-radius: 6px; cursor: zoom-in; display: block; }
+div.jl-cover { padding: 30px 0; text-align: center; cursor: default; }
+/* ลูกศรจากภาพเต็มไปปกตั้ง (BUGS ข้อ 400) */
+.jcov-arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; align-self: center; color: var(--accent); flex: none; }
+.jcov-arrow .small { color: var(--txt3); white-space: nowrap; }
+/* ลากกรอบบนภาพรวมแบบแอปถ่ายเอกสาร (BUGS ข้อ 404) จุดจับกลมกลางขอบ ชี้แล้วเมาส์บอกว่าจับอะไรได้ */
+.jce-over { touch-action: none; user-select: none; }
+.jce-over.h-left, .jce-over.h-right { cursor: ew-resize; }
+.jce-over.h-move { cursor: grab; }
+.jce-over.h-move:active { cursor: grabbing; }
+.jce-h { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
+.jce-h::before { content: ""; position: absolute; top: 0; bottom: 0; left: -2px; width: 4px; background: var(--accent); }
+.jce-h i { position: absolute; top: 50%; left: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
+.jce-h.on i { background: var(--accent); border-color: #fff; }
+.jce-loupe { position: fixed; z-index: 9999; width: 140px; height: 140px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); background-repeat: no-repeat; background-color: #111; image-rendering: pixelated; pointer-events: none; overflow: hidden; }
+/* เครื่องหมาย + กลางแว่นขยายกลม เส้นตั้งคือขอบที่ลาก เส้นนอนสั้นคือจุดที่ชี้ ขอบขาวบางให้เห็นบนภาพมืด (BUGS ข้อ 404.4) */
+.jce-loupe .jce-line { border-left-width: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
+.jce-cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 2px; margin: -1px 0 0 -13px; background: var(--accent); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); pointer-events: none; }
+/* จุดจับขอบบนล่าง ครอปกรอบเล็ก (BUGS ข้อ 404.1) */
+.jce-hv { position: absolute; height: 0; pointer-events: none; }
+.jce-hv::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 4px; background: var(--accent); }
+.jce-hv i { position: absolute; left: 50%; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
+.jce-over.h-top, .jce-over.h-bottom { cursor: ns-resize; }
+.jce-h { top: 0; bottom: 0; }
+/* แถวปุ่มชิดล่างการ์ด การ์ดในแถวเดียวกันสูงเท่ากันอยู่แล้ว ปุ่มจึงอยู่แนวเดียวกัน (BUGS ข้อ 408) */
+.jcov-acts { margin-top: auto; }
+/* คำบอกปกสองแบบขึ้นบรรทัดเอง ปุ่มสามปุ่มอยู่แถวเดียวกัน (BUGS ข้อ 409) */
+.jcov-two-t { flex-basis: 100%; }
+/* แท็บบนสุดของหน้าตั้งค่าปกหนังผู้ใหญ่ (BUGS ข้อ 413) */
+/* หัวการ์ดกับแท็บแถวเดียวกัน แท็บชิดขวา (BUGS ข้อ 413.1) · ข้อ 415 ระยะขอบใช้ระยะของการ์ดเอง */
+.jcov-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.jcov-cardhead h3 { margin: 0; }
+.jcov-cardhead + .small { margin-top: 8px; }
+/* ความละเอียดรูปใต้ภาพเต็มกับปกตั้ง (BUGS ข้อ 414) */
+.jcov-fig { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.jcov-res { color: var(--txt2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* ปุ่มเลื่อนพิกเซลกึ่งกลางใต้แว่นขยาย (BUGS ข้อ 416 พี่กัน "ปุ่มเลื่อนพิกเซล อยู่กึ่งกลาฃง") */
+.jce-nudge { justify-content: center; }
+/* ขอบบนการ์ดที่มีแท็บในหัว ลด 20 → 12 แท็บเตี้ย 30 → 28 (BUGS ข้อ 417 พี่กัน "ขอบบนน ที่ว่างเยอะไปป") */
+.setcard[data-jcov-review], .setcard[data-jprefix] { padding-top: 12px; }
+.jcov-cardhead .tabchip { height: 28px; }
+/* ปุ่มเอาโฟลเดอร์รูปที่โหลดไว้ออก (BUGS ข้อ 411) */
+.jcov-x { border: 0; background: none; color: var(--txt3); cursor: pointer; font: inherit; padding: 0 0 0 6px; }
+.jcov-x:hover { color: var(--accent-ink); }
+/* แถวบนหน้าตรวจทานปก ดรอปดาวน์ ช่องค้นหา ปุ่ม สูง 32 เท่ากัน ตัวหนังสือ 13 (BUGS ข้อ 421 พี่กัน "ปุ่มต้องสูงเท่ากัน") */
+[data-jcov-review] .jcov-row .dd { height: 32px; font-size: 13px; }
+[data-jcov-review] .jcov-row .search { height: 32px; font-size: 13px; }
+[data-jcov-review] .jcov-row .search input { height: 30px; font-size: 13px; }
+/* ข้อความปิดการออกเน็ตกับปุ่มไปตั้งค่า (BUGS ข้อ 427) */
+.jl-offhint { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }

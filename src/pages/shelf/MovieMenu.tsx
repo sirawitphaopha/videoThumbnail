@@ -8,7 +8,7 @@ import { watchItem } from "./watchItems";
 import type { Movie, PlayerInfo } from "../../lib/api";
 import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcSearch } from "../../components/icons";
 
-export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "toRegular";
+export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "javExportPng" | "toRegular" | "javWeb";
 
 /** รายการในเมนูของหนังเรื่องนี้ · why คือเหตุผลที่กดไม่ได้ (null = กดได้) */
 export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false, adult = false, hasJavCover = false): CtxItem[][] {
@@ -53,7 +53,11 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
   const javGroup: CtxItem[] = [
     it("javBatch", "ดึงข้อมูลจากรหัส", <IcSearch size={15} />),
     it("javRename", "ตั้งชื่อตามรหัส", <IbPencil size={15} />),
+    // เปิดหน้าต่างเว็บหาข้อมูล JavBus JavLibrary แบบปุ่มในการ์ดข้อมูล (BUGS ข้อ 394.4 พี่กัน "และ คลิกขวาเปิดได้ไหม")
+    it("javWeb", "เปิดเว็บหาข้อมูล…", <IcLink size={15} />),
     it("javDownloadCover", "ดาวน์โหลดรูปปก…", <IbSave size={15} />, hasJavCover ? null : "ยังไม่มีลิงก์รูปปก (ดึงข้อมูลจากรหัสก่อน)"),
+        // ครอปปกตั้งเป็นไฟล์จริง PNG ความละเอียดเต็มข้างไฟล์หนัง (BUGS ข้อ 370.11 พี่กัน "ถ้าอยากครอบจริงๆก็สามารุคลิปขวากดได้ ก็จะได้ PNG")
+        it("javExportPng", "บันทึกปกตั้งเป็น PNG", <IbSave size={15} />, hasJavCover ? null : "ยังไม่มีปก (ดึงข้อมูลจากรหัสก่อน)"),
   ];
   return [main, javGroup, more];
 }

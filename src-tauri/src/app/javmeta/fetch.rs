@@ -18,12 +18,15 @@ use super::fetch_html::{
     parse_javbus_detail, parse_javdb_detail, parse_javdb_search, parse_javlibrary_detail,
     parse_javlibrary_search, parse_mgstage_detail,
 };
-use super::{Actress, JavMeta};
+use super::{names, pace, prefix, JavMeta};
+// ตัวอ่าน JSON ของ r18.dev กับ FANZA แยกไป fetch_json.rs ให้ไฟล์นี้ไม่เกิน 600 บรรทัด (BUGS ข้อ 429 · กฎขนาดไฟล์ BUGS ข้อ 173) ส่งต่อชื่อเดิมให้ที่อื่นเรียกได้เหมือนเดิม
+use super::fetch_json::{parse_fanza_json, r18_checked};
+use super::fetch_json::jstr;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+pub(crate) const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let d = app
         .path()
         .app_local_data_dir()
@@ -73,10 +76,16 @@ fn classify_net_err(stderr: &str) -> String {
     if err.is_empty() { "ดึงข้อมูลไม่สำเร็จ".into() } else { err.to_string() }
 }
 
-fn http_get_opts(url: &str, proxy: &str, cookie: Option<&str>, ua: &str) -> Result<String, String> {
+pub(crate) fn http_get_opts(url: &str, proxy: &str, cookie: Option<&str>, ua: &str) -> Result<String, String> {
+    http_get_timeout(url, proxy, cookie, ua, 15)
+}
+
+/// เหมือน http_get_opts แต่กำหนดเวลารอเอง · หน้าแรกของ JavBus ตอบช้ากว่า 15 วินาทีบ่อย ลองแล้วได้ใน 40 วินาที (BUGS ข้อ 369.8)
+pub(crate) fn http_get_timeout(url: &str, proxy: &str, cookie: Option<&str>, ua: &str, secs: u32) -> Result<String, String> {
     let mut cmd = Command::new("curl.exe");
     cmd.creation_flags(CREATE_NO_WINDOW);
-    cmd.args(["-fsSL", "--max-time", "15", "-A", ua]);
+    let t = secs.to_string();
+    cmd.args(["-fsSL", "--max-time", t.as_str(), "-A", ua]);
     if let Some(c) = cookie {
         cmd.args(["-b", c]);
     }
@@ -137,14 +146,23 @@ fn fetch_javlibrary(code: &str, movie_id: &str, proxy: &str) -> Result<JavMeta, 
     parse_javlibrary_detail(&detail_html, movie_id, code)
 }
 
-fn download_file(url: &str, dest: &Path, proxy: &str) -> Result<(), String> {
+pub(crate) fn download_file(url: &str, dest: &Path, proxy: &str) -> Result<(), String> {
+    download_with(url, dest, proxy, "Medikammer/0.12", None)
+}
+
+/// โหลดไฟล์แบบกำหนดตัวตนเบราว์เซอร์กับหน้าที่อ้างอิง · รูปของ JavBus ต้องบอกว่ามาจากหน้าเว็บของเขา ไม่งั้น Cloudflare ตอบ 403 (BUGS ข้อ 369.8)
+pub(crate) fn download_with(url: &str, dest: &Path, proxy: &str, ua: &str, referer: Option<&str>) -> Result<(), String> {
     if let Some(p) = dest.parent() {
         fs::create_dir_all(p).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
     }
     let tmp = PathBuf::from(format!("{}.partial", dest.display()));
     let mut cmd = Command::new("curl.exe");
     cmd.creation_flags(CREATE_NO_WINDOW);
-    cmd.args(["-fsSL", "--max-time", "25", "-A", "Medikammer/0.12", "-o"]);
+    cmd.args(["-fsSL", "--max-time", "25", "-A", ua]);
+    if let Some(r) = referer {
+        cmd.args(["-e", r]);
+    }
+    cmd.arg("-o");
     cmd.arg(&tmp);
     if !proxy.trim().is_empty() {
         cmd.args(["--proxy", proxy.trim()]);
@@ -159,201 +177,11 @@ fn download_file(url: &str, dest: &Path, proxy: &str) -> Result<(), String> {
     fs::rename(&tmp, dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))
 }
 
-fn jstr(v: &Value, key: &str) -> String {
-    v.get(key).and_then(Value::as_str).unwrap_or("").trim().to_string()
-}
-
-/// แปลง JSON จาก r18.dev เป็น JavMeta (ใช้ทดสอบได้แบบออฟไลน์ด้วย)
 /// รหัสที่หน้าเว็บบอกต้องตรงกับที่ขอ ไม่งั้นถือว่าเว็บพาไปเรื่องอื่น (BUGS ข้อ 370.7)
 fn checked_code(m: JavMeta, code: &str, site: &str) -> Result<JavMeta, String> {
     if m.code.is_empty() || same_code(&m.code, code) { Ok(m) } else { Err(format!("{site} พาไปเรื่อง {} ไม่ใช่ {code}", m.code)) }
 }
 
-/// อ่าน JSON ของ r18.dev แล้วเช็กว่าเป็นเรื่องที่ขอจริง (content_id หรือ dvd_id ต้องตรงกับรหัส) (BUGS ข้อ 370.7)
-pub fn r18_checked(text: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
-    let v: Value = serde_json::from_str(text).map_err(|e| format!("อ่าน JSON จาก r18.dev ไม่ได้ {e}"))?;
-    let (cid, dvd) = (jstr(&v, "content_id"), jstr(&v, "dvd_id"));
-    let ok = (!dvd.is_empty() && same_code(&dvd, code)) || (!cid.is_empty() && same_code(&cid, code));
-    if !ok {
-        return Err(format!("r18.dev ส่งเรื่องอื่นมา ({}) ไม่ใช่ {code}", if cid.is_empty() { dvd } else { cid }));
-    }
-    parse_r18dev_json(text, movie_id, code)
-}
-
-pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
-    let v: Value = serde_json::from_str(text).map_err(|e| format!("อ่าน JSON จาก r18.dev ไม่ได้ {e}"))?;
-    let code = {
-        let c = jstr(&v, "dvd_id");
-        if c.is_empty() { fallback_code.to_ascii_uppercase() } else { c.to_ascii_uppercase() }
-    };
-    let title_orig = {
-        let ja = jstr(&v, "title_ja");
-        if ja.is_empty() { jstr(&v, "title") } else { ja }
-    };
-    let title_en = jstr(&v, "title_en");
-    let release_date = jstr(&v, "release_date").chars().take(10).collect();
-    let studio = {
-        let m_en = jstr(&v, "maker_name_en");
-        let m_ja = jstr(&v, "maker_name_ja");
-        if !m_en.is_empty() {
-            m_en
-        } else if !m_ja.is_empty() {
-            m_ja
-        } else {
-            v.get("maker")
-                .map(|m| {
-                    let r = jstr(m, "name_romaji");
-                    if !r.is_empty() { r } else { let n = jstr(m, "name"); if !n.is_empty() { n } else { jstr(m, "name_ja") } }
-                })
-                .unwrap_or_default()
-        }
-    };
-    let label = v
-        .get("label")
-        .map(|m| {
-            let r = jstr(m, "name_romaji");
-            if r.is_empty() { jstr(m, "name_ja") } else { r }
-        })
-        .unwrap_or_default();
-    let series = v
-        .get("series")
-        .map(|m| {
-            let r = jstr(m, "name_romaji");
-            if r.is_empty() { jstr(m, "name_ja") } else { r }
-        })
-        .unwrap_or_default();
-    let director = v
-        .get("directors")
-        .and_then(Value::as_array)
-        .and_then(|arr| arr.first())
-        .map(|d| {
-            let r = jstr(d, "name_romaji");
-            if r.is_empty() { jstr(d, "name_kanji") } else { r }
-        })
-        .unwrap_or_default();
-
-    let mut actresses = Vec::new();
-    if let Some(arr) = v.get("actresses").and_then(Value::as_array) {
-        for a in arr {
-            let romaji = {
-                let r = jstr(a, "name_romaji");
-                if r.is_empty() { jstr(a, "name") } else { r }
-            };
-            let kanji = jstr(a, "name_kanji");
-            let name = if !romaji.is_empty() { romaji.clone() } else { kanji.clone() };
-            if !name.is_empty() {
-                actresses.push(Actress { name, romaji, kanji, aliases: vec![] });
-            }
-        }
-    }
-
-    let mut tags = Vec::new();
-    if let Some(arr) = v.get("categories").and_then(Value::as_array) {
-        for c in arr {
-            let t = {
-                let en = jstr(c, "name_en");
-                if !en.is_empty() { en } else { let n = jstr(c, "name"); if !n.is_empty() { n } else { jstr(c, "name_ja") } }
-            };
-            if !t.is_empty() && !tags.iter().any(|x| x == &t) {
-                tags.push(t);
-            }
-        }
-    }
-
-    let cover_url = {
-        let u = jstr(&v, "jacket_full_url");
-        if !u.is_empty() {
-            u
-        } else {
-            v.get("images")
-                .and_then(|im| im.get("jacket_image"))
-                .map(|ji| {
-                    let l2 = jstr(ji, "large2");
-                    if !l2.is_empty() { l2 } else { jstr(ji, "large") }
-                })
-                .unwrap_or_default()
-        }
-    };
-    Ok(JavMeta {
-        movie_id: movie_id.to_string(),
-        code,
-        title_orig,
-        title_en,
-        release_date,
-        studio,
-        label,
-        series,
-        director,
-        actresses,
-        tags,
-        cover_url,
-        source: "r18.dev".into(),
-        updated_at: String::new(),
-    })
-}
-
-/// แปลง JSON จาก DMM / FANZA Affiliate API v3 เป็น JavMeta
-pub fn parse_fanza_json(text: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
-    let v: Value = serde_json::from_str(text).map_err(|e| format!("อ่าน JSON จาก FANZA ไม่ได้ {e}"))?;
-    let item = v
-        .get("result")
-        .and_then(|r| r.get("items"))
-        .and_then(Value::as_array)
-        .and_then(|arr| arr.first())
-        .ok_or_else(|| "ไม่พบข้อมูลรหัสนี้บน FANZA".to_string())?;
-
-    let info = item.get("iteminfo");
-    let first_name = |k: &str| -> String {
-        info.and_then(|x| x.get(k))
-            .and_then(Value::as_array)
-            .and_then(|arr| arr.first())
-            .map(|o| jstr(o, "name"))
-            .unwrap_or_default()
-    };
-    let mut actresses = Vec::new();
-    if let Some(arr) = info.and_then(|x| x.get("actress")).and_then(Value::as_array) {
-        for a in arr {
-            let kanji = jstr(a, "name");
-            let romaji = jstr(a, "ruby");
-            if !kanji.is_empty() {
-                actresses.push(Actress { name: kanji.clone(), romaji, kanji, aliases: vec![] });
-            }
-        }
-    }
-    let mut tags = Vec::new();
-    if let Some(arr) = info.and_then(|x| x.get("genre")).and_then(Value::as_array) {
-        for g in arr {
-            let n = jstr(g, "name");
-            if !n.is_empty() && !tags.iter().any(|x| x == &n) {
-                tags.push(n);
-            }
-        }
-    }
-    let cover_url = item
-        .get("imageURL")
-        .map(|u| {
-            let l = jstr(u, "large");
-            if l.is_empty() { jstr(u, "small") } else { l }
-        })
-        .unwrap_or_default();
-
-    Ok(JavMeta {
-        movie_id: movie_id.to_string(),
-        code: fallback_code.to_ascii_uppercase(),
-        title_orig: jstr(item, "title"),
-        title_en: String::new(),
-        release_date: jstr(item, "date").chars().take(10).collect(),
-        studio: first_name("maker"),
-        label: first_name("label"),
-        series: first_name("series"),
-        director: first_name("director"),
-        actresses,
-        tags,
-        cover_url,
-        source: "FANZA".into(),
-        updated_at: String::new(),
-    })
-}
 
 /// ดึงข้อมูล 1 เรื่องตามรหัส (ตรวจสวิตช์ jav_online_enabled + แคช + Fallback)
 #[tauri::command]
@@ -382,7 +210,10 @@ pub async fn jav_fetch_one(
     let ev_app = app.clone();
     let ev_code = code.clone();
 
-    tauri::async_runtime::spawn_blocking(move || {
+    let pre_cids = prefix::candidates(&app, &code);
+    let learn_app = app.clone();
+    let names_app = app.clone();
+    let mut got = tauri::async_runtime::spawn_blocking(move || {
         if !force
             && cfile.is_file()
             && let Ok(bytes) = fs::read(&cfile)
@@ -413,7 +244,9 @@ pub async fn jav_fetch_one(
             }).collect();
             format!("{} วินาที", parts.join(" · "))
         };
+        // ปกชั่วคราว Now Printing ไม่จำข้อมูลไว้ ดึงครั้งหน้าจะได้ลองใหม่ (BUGS ข้อ 375 · ROADMAP ข้อ 20.9.8)
         let save_cache = |m: &JavMeta| {
+            if m.cover_url.contains("now_printing") { return; }
             if let Ok(bytes) = serde_json::to_vec_pretty(m) {
                 let _ = fs::write(&cfile, bytes);
             }
@@ -422,7 +255,7 @@ pub async fn jav_fetch_one(
         // 1) รหัสค่าย MGS / Prestige -> ลอง MGStage ก่อน (ต้องอยู่ญี่ปุ่นหรือตั้ง Proxy ญี่ปุ่น)
         if parsed.kind == "mgs" {
             step("MGStage");
-            match fetch_mgstage(&code, &movie_id, &proxy) {
+            match pace::call("MGStage", || fetch_mgstage(&code, &movie_id, &proxy)) {
                 Ok(m) => {
                     save_cache(&m);
                     actlog::note("ดึงข้อมูลหนัง", &format!("{code} ← MGStage · {}", took()));
@@ -439,7 +272,7 @@ pub async fn jav_fetch_one(
             let url = format!(
                 "https://api.dmm.com/affiliate/v3/ItemList?api_id={api_id}&affiliate_id={aff_id}&site=FANZA&service_code=digital&floor_code=videoa&keyword={kw}&hits=5&output=json"
             );
-            match http_get(&url, &proxy).and_then(|t| parse_fanza_json(&t, &movie_id, &code)) {
+            match pace::call("FANZA", || http_get(&url, &proxy)).and_then(|t| parse_fanza_json(&t, &movie_id, &code)) {
                 Ok(m) => {
                     save_cache(&m);
                     actlog::note("ดึงข้อมูลหนัง", &format!("{code} ← FANZA · {}", took()));
@@ -455,16 +288,26 @@ pub async fn jav_fetch_one(
         step("r18.dev");
         let r18_res = (|| -> Result<JavMeta, String> {
             let comb = |cid: &str| -> Result<JavMeta, String> {
-                let text = http_get(&format!("https://r18.dev/videos/vod/movies/detail/-/combined={cid}/json"), &proxy)?;
-                r18_checked(&text, &movie_id, &code)
+                let text = pace::call("r18.dev", || http_get(&format!("https://r18.dev/videos/vod/movies/detail/-/combined={cid}/json"), &proxy))?;
+                let m = r18_checked(&text, &movie_id, &code)?;
+                // ได้ด้วยรหัสภายในแบบมีเลขค่าย จดเลขค่ายไว้ (BUGS ข้อ 373.1)
+                prefix::learn_from_name(&learn_app, &format!("{cid}pl.jpg"), "ผลดึงจาก r18.dev");
+                Ok(m)
             };
             let mut why = vec![];
-            if let Some(cid) = parsed.dmm_cid.as_deref() {
+            // รหัสภายในแบบมีเลขค่ายจากตารางเลขค่ายก่อน แล้วแบบไม่มีเลขค่าย (BUGS ข้อ 373.1 เดิมไม่รู้เลขค่าย 16 เรื่องดึงไม่ได้)
+            let mut cids = pre_cids.clone();
+            if let Some(c) = parsed.dmm_cid.clone()
+                && !cids.contains(&c)
+            {
+                cids.push(c);
+            }
+            for cid in &cids {
                 match comb(cid) { Ok(m) => return Ok(m), Err(e) => why.push(format!("{cid}: {e}")) }
             }
-            let dvd_text = http_get(&format!("https://r18.dev/videos/vod/movies/detail/-/dvd_id={code}/json"), &proxy)?;
+            let dvd_text = pace::call("r18.dev", || http_get(&format!("https://r18.dev/videos/vod/movies/detail/-/dvd_id={code}/json"), &proxy))?;
             let cid = serde_json::from_str::<Value>(&dvd_text).ok().map(|v| jstr(&v, "content_id")).unwrap_or_default();
-            if !cid.is_empty() && Some(cid.as_str()) != parsed.dmm_cid.as_deref() {
+            if !cid.is_empty() && !cids.contains(&cid) {
                 if !same_code(&cid, &code) {
                     why.push(format!("ส่งเรื่องอื่นมา ({cid}) ไม่ใช่ {code}"));
                     return Err(why.join(" · "));
@@ -484,7 +327,7 @@ pub async fn jav_fetch_one(
 
         // 4) Fallback ไป JavDB → JavBus → JavLibrary
         step("JavDB");
-        match fetch_javdb(&code, &movie_id, &proxy).and_then(|m| checked_code(m, &code, "JavDB")) {
+        match pace::call("JavDB", || fetch_javdb(&code, &movie_id, &proxy)).and_then(|m| checked_code(m, &code, "JavDB")) {
             Ok(m) => {
                 save_cache(&m);
                 actlog::note("ดึงข้อมูลหนัง", &format!("{code} ← JavDB · {}", took()));
@@ -493,7 +336,7 @@ pub async fn jav_fetch_one(
             Err(e) => errs.push(format!("JavDB: {e}")),
         }
         step("JavBus");
-        match fetch_javbus(&code, &movie_id, &proxy).and_then(|m| checked_code(m, &code, "JavBus")) {
+        match pace::call("JavBus", || fetch_javbus(&code, &movie_id, &proxy)).and_then(|m| checked_code(m, &code, "JavBus")) {
             Ok(m) => {
                 save_cache(&m);
                 actlog::note("ดึงข้อมูลหนัง", &format!("{code} ← JavBus · {}", took()));
@@ -502,7 +345,7 @@ pub async fn jav_fetch_one(
             Err(e) => errs.push(format!("JavBus: {e}")),
         }
         step("JavLibrary");
-        match fetch_javlibrary(&code, &movie_id, &proxy).and_then(|m| checked_code(m, &code, "JavLibrary")) {
+        match pace::call("JavLibrary", || fetch_javlibrary(&code, &movie_id, &proxy)).and_then(|m| checked_code(m, &code, "JavLibrary")) {
             Ok(m) => {
                 save_cache(&m);
                 actlog::note("ดึงข้อมูลหนัง", &format!("{code} ← JavLibrary · {}", took()));
@@ -517,7 +360,10 @@ pub async fn jav_fetch_one(
         }
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    // ชื่อนักแสดงสองภาษา ล้างชื่อค่าย ทั้งข้อมูลที่ดึงใหม่และที่จำไว้ (BUGS ข้อ 394.1)
+    names::fix(&names_app, &mut got);
+    Ok(got)
 }
 
 /// โหลดรูปปกจาก coverUrl ลงแคชในเครื่อง (ใช้เปิดต่อใน CropDialog หรือจับคู่ปก)
@@ -580,20 +426,4 @@ pub fn jav_save_actress_photo(app: AppHandle, name: String, src_path: String) ->
     fs::copy(src, &dest).map_err(|e| format!("บันทึกรูปนักแสดงไม่ได้ {e}"))?;
     actlog::note("บันทึกรูปนักแสดง", &name);
     Ok(dest.to_string_lossy().to_string())
-}
-
-/// ล้างแคชข้อมูลและรูปปกที่ดึงมาในเครื่อง
-#[tauri::command]
-pub fn jav_cache_clear(app: AppHandle) -> Result<usize, String> {
-    let dir = cache_dir(&app)?;
-    let mut removed = 0usize;
-    for sub in [dir.clone(), dir.join("covers")] {
-        for e in fs::read_dir(&sub).into_iter().flatten().flatten() {
-            if e.path().is_file() && fs::remove_file(e.path()).is_ok() {
-                removed += 1;
-            }
-        }
-    }
-    actlog::note("ล้างแคชข้อมูลหนังผู้ใหญ่", &format!("ลบ {removed} ไฟล์"));
-    Ok(removed)
 }

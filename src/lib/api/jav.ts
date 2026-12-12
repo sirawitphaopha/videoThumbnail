@@ -1,5 +1,6 @@
 /* คำสั่งฝั่ง Rust สำหรับคลังหนังผู้ใหญ่ตามรหัส (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md) */
 import { call } from "./core";
+import type { Geometry } from "./poster";
 
 export type CodeConfidence = "exact" | "guess" | "none";
 
@@ -8,7 +9,51 @@ export type ParsedCode = {
   kind: "standard" | "mgs" | "fc2" | "uncensored" | "";
   confidence: CodeConfidence;
   dmmCid: string | null;
+  /** ป้ายเวอร์ชันจากชื่อไฟล์ uncensored leak chinese-sub 4k 1080p 720p thai-sub (BUGS ข้อ 374) */
+  tags?: string[];
+  /** เลขแผ่นเมื่อชื่อบอกชัด */
+  disc?: number | null;
+  /** ตัวท้าย -C ตัวเดียว เป็นได้ทั้งซับจีนกับแผ่นที่ 3 */
+  cAmbiguous?: boolean;
 };
+
+/** ชื่อป้ายเวอร์ชันบนจอ · ไม่เซ็นเซอร์สำคัญสุด (พี่กัน "สำคัญคือสิ่งที่บอกว่าอันเซ็นแหละ") */
+export const EDITION_LABEL: Record<string, string> = {
+  uncensored: "ไม่เซ็นเซอร์", leak: "หลุด", "chinese-sub": "ซับจีน", "thai-sub": "ซับไทย", "4k": "4K", "1080p": "1080p", "720p": "720p",
+};
+
+export type ImgCompare = { dhash: number; ahash: number; verdict: "same" | "near" | "different" };
+
+/** ปกของเรื่องหนึ่งที่ดึงมา (AppData/jav_covers) · ค่ากรอบปกตั้งเป็นสัดส่วนของความกว้างรูป */
+export type CoverRec = {
+  code: string;
+  movieId: string;
+  digital: string | null;
+  dvd: string | null;
+  chosen: "digital" | "dvd" | "";
+  x: number;
+  w: number;
+  method: "ps" | "memory" | "spine" | "aspect" | "portrait" | "manual" | "";
+  confident: boolean;
+  confirmed: boolean;
+  linked: boolean;
+  nowPrinting: boolean;
+  retryAfter: number;
+  between: ImgCompare | null;
+  existing: ImgCompare | null;
+  existingPath: string | null;
+  /** ลายน้ำบนปกฉบับดาวน์โหลดหรือปกจากเว็บ เช่น javdb.com ว่างคือไม่มี (BUGS ข้อ 391.1) */
+  watermark: string;
+  /** ค่าครอปเต็มรูปที่คนตั้งเอง ขอบสี่ด้าน หมุน พลิก เอียง ว่างคือสูงเต็มภาพตาม x w (BUGS ข้อ 404.1 404.2) */
+  geo?: Geometry | null;
+  note: string;
+  at: number;
+};
+
+/** เรื่องออกใหม่จาก JavBus (BUGS ข้อ 369.8) */
+export type LatestItem = { code: string; title: string; date: string; thumbUrl: string };
+
+export type PrefixRow = { label: string; prefix: string; source: string; builtin: boolean };
 
 export type Actress = {
   name: string;
@@ -42,6 +87,8 @@ export type RenamePreview = {
   newName: string;
   sidecars: string[];
   conflict: string | null;
+  /** ตัดชื่อให้สั้นลงเพราะที่อยู่ไฟล์ยาวเกินขีดของ Windows */
+  trimmed?: boolean;
 };
 
 export const javApi = {
@@ -56,6 +103,22 @@ export const javApi = {
   downloadCoverTo: (url: string, destPath: string) => call<string>("jav_download_cover_to", { url, destPath }),
   saveActressPhoto: (name: string, srcPath: string) => call<string>("jav_save_actress_photo", { name, srcPath }),
   cacheClear: () => call<number>("jav_cache_clear"),
+  cacheInfo: () => call<{ files: number; bytes: number }>("jav_cache_info"),
+  prefixList: () => call<PrefixRow[]>("jav_prefix_list"),
+  prefixLearnFolder: (folder: string) => call<{ files: number; learned: string[] }>("jav_prefix_learn_folder", { folder }),
+  coverPrepare: (movieId: string, code: string, coverUrl: string) => call<CoverRec>("jav_cover_prepare", { movieId, code, coverUrl }),
+  coverList: () => call<CoverRec[]>("jav_cover_list"),
+  coverUpdate: (code: string, p: { chosen?: "digital" | "dvd"; x?: number; w?: number; confirmed?: boolean; geo?: Geometry }) =>
+    call<CoverRec>("jav_cover_update", { code, chosen: p.chosen ?? null, x: p.x ?? null, w: p.w ?? null, confirmed: p.confirmed ?? null, geo: p.geo ?? null }),
+  coverLink: (code: string) => call<CoverRec>("jav_cover_link", { code }),
+  /** รูปที่โหลดไว้เองในโฟลเดอร์ที่ตั้ง ตามรหัสเรื่อง (BUGS ข้อ 411) */
+  localCovers: () => call<Record<string, { path: string; vsChosen: ImgCompare | null }[]>>("jav_local_covers"),
+  coverExportPng: (code: string) => call<string>("jav_cover_export_png", { code }),
+  imageCompare: (a: string, b: string) => call<ImgCompare>("image_compare", { a, b }),
+  latest: (page: number) => call<LatestItem[]>("jav_latest", { page }),
+  latestThumb: (url: string, code: string) => call<string>("jav_latest_thumb", { url, code }),
+  renameUndo: () => call<number>("jav_rename_undo"),
+  renameUndoCount: () => call<number>("jav_rename_undo_count"),
   renamePreview: (items: { movieId: string; moviePath: string }[], pattern: string, nameMode: string) =>
     call<RenamePreview[]>("jav_rename_preview", { items, pattern, nameMode }),
   renameApply: (items: { moviePath: string; newStem: string }[]) =>

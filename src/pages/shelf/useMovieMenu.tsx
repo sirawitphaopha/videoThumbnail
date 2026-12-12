@@ -5,7 +5,7 @@
 import { useCallback, useState } from "react";
 import type { CheckReq } from "../check/CheckPage";
 import type { Page } from "../../components/Sidebar";
-import { api, linkApi, pairApi, playerApi, type Movie, type PlayerInfo } from "../../lib/api";
+import { api, javApi, linkApi, pairApi, playerApi, type Movie, type PlayerInfo } from "../../lib/api";
 import { openLinkRow } from "../../lib/linkJob";
 import { useEscClose } from "../../lib/popup";
 import { useToast } from "../../components/Toasts";
@@ -14,6 +14,7 @@ import { saveCoverAs, useJavMeta } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
 import { moveScope } from "../../lib/adultScope";
 import MovieMenu, { MultiMenu, type MenuAct, type MultiAct } from "./MovieMenu";
+import JavWebDialog from "./JavWebDialog";
 
 type Opts = {
   adult?: boolean;
@@ -39,6 +40,8 @@ export function useMovieMenu(o: Opts) {
   const [unlinkFor, setUnlinkFor] = useState<string | null>(null);
   /** รูปต้นฉบับของปกจับคู่หาไม่เจอ ข้อครอปใหม่จาง (เช็กแบบการ์ดปกจับคู่ ระหว่างเช็กถือว่าเจอ) */
   const [noSource, setNoSource] = useState(false);
+  /** เรื่องที่กดเปิดเว็บหาข้อมูลจากเมนู (BUGS ข้อ 394.4) */
+  const [webFor, setWebFor] = useState<Movie | null>(null);
   const close = useCallback(() => setMenu(null), []);
   useEscClose(multi.size > 0 && !menu, () => setMulti(new Set()));
   const onContextMenu = (e: React.MouseEvent) => {
@@ -96,12 +99,19 @@ export function useMovieMenu(o: Opts) {
       case "copyName": copyText(m.name).then(() => done("คัดลอกชื่อเรื่องแล้ว", m.name)).catch(fail("คัดลอกไม่ได้")); break;
       case "javBatch": o.onJavBatch?.(m); break;
       case "javRename": o.onJavRename?.(m); break;
+      case "javWeb": setWebFor(m); break;
       case "javDownloadCover": {
         const meta = jav.map[m.id];
         if (!meta?.coverUrl) break;
         void saveCoverAs(meta.coverUrl, meta.code || m.name)
           .then((saved) => { if (saved) done("บันทึกรูปปกแล้ว", saved); })
           .catch(fail("ดาวน์โหลดรูปปกไม่สำเร็จ"));
+        break;
+      }
+      case "javExportPng": {
+        const meta = jav.map[m.id];
+        void javApi.coverExportPng(meta?.code || m.name).then((f) => done("บันทึกปกตั้งเป็น PNG แล้ว", f))
+          .catch((e) => toast({ kind: "bad", title: "บันทึก PNG ไม่สำเร็จ", detail: String(e).includes("ไม่เจอปก") ? "ยังไม่ได้โหลดปกของเรื่องนี้ ดึงข้อมูลจากรหัสใหม่ก่อน" : String(e) }));
         break;
       }
       // ย้ายเรื่องระหว่างชั้นวางปกติกับคลังหนังผู้ใหญ่ ติดป้าย ไม่ย้ายไฟล์ (BUGS ข้อ 365.5 พี่กันเลือก "ติดป้าย ไม่ย้ายไฟล์")
@@ -129,8 +139,10 @@ export function useMovieMenu(o: Opts) {
     if (a !== "copyPath" && a !== "copyName") setMulti(new Set());
   };
   const multiRate = (n: number) => { Promise.all(list.map((x) => api.setRating(x.id, n))).then(() => done(`ให้ ${n} ดาว ${list.length} เรื่องแล้ว`)).catch(fail("ให้คะแนนไม่สำเร็จ")); };
-  const node = !menu ? null : menu.multi
+  const web = webFor ? <JavWebDialog open onClose={() => setWebFor(null)} m={webFor} initialCode={jav.map[webFor.id]?.code || ""} /> : null;
+  const menuNode = !menu ? null : menu.multi
     ? <MultiMenu list={list} x={menu.x} y={menu.y} onAct={multiAct} onRate={multiRate} onClose={close} />
     : m ? <MovieMenu m={m} x={menu.x} y={menu.y} scanning={o.scanning} players={players} noSource={noSource} adult={o.adult} hasJavCover={!!jav.map[m.id]?.coverUrl} onAct={act} onPlayWith={playWith} onRate={rate} onClose={close} /> : null;
+  const node = <>{menuNode}{web}</>;
   return { onContextMenu, onClickCapture, multi, node, renameFor, renameDone: () => setRenameFor(null), unlinkFor, unlinkDone: () => setUnlinkFor(null) };
 }

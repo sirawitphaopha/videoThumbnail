@@ -80,6 +80,8 @@ export type Settings = {
   javActressPhotos?: Record<string, string>;
   /** ป้ายคลังของแต่ละเรื่อง (รหัสเรื่อง -> "adult" | "regular") ชนะโฟลเดอร์ · คลิกขวาย้ายเรื่อง ไม่ย้ายไฟล์ (BUGS ข้อ 365.5 · lib/adultScope.ts) */
   javScopeOverride?: Record<string, string>;
+  /** โฟลเดอร์รูปปกที่โหลดไว้เอง (BUGS ข้อ 411) */
+  javCoverFolders?: string[];
 };
 
 export type LoadedFrom = "file" | "backup" | "defaults" | "new" | "partial";

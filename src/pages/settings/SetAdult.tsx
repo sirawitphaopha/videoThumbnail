@@ -33,6 +33,9 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
   const s = pg.settings!;
   // ปุ่มล้างคุกกี้รอโปรแกรมเว็บปล่อยไฟล์ได้ถึง 6 วินาที ระหว่างรอปุ่มบอกว่ากำลังล้าง กดซ้ำไม่ได้ (BUGS ข้อ 365.4)
   const [clearing, setClearing] = useState(false);
+  // ปุ่มล้างแคชบอกจำนวนไฟล์กับขนาด (BUGS ข้อ 370.12 พี่กันสั่ง "เติมเลย")
+  const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
+  useEffect(() => { if (sec === "adult") void javApi.cacheInfo().then(setCache, () => setCache(null)); }, [sec]);
   if (sec !== "adult") return null;
 
   const folders = s.adultFolders ?? [];
@@ -63,7 +66,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
   return (
     <div data-set-adult>
       <div className="setcard">
-        <h2>คลังหนังผู้ใหญ่ · โฟลเดอร์หนัง</h2>
+        <h3>คลังหนังผู้ใหญ่ · โฟลเดอร์หนัง</h3>
         <div className="small" style={{ marginBottom: 10 }}>
           แยกโฟลเดอร์และข้อมูลออกจากชั้นวางหนังปกติโดยสิ้นเชิง หนังในโฟลเดอร์เหล่านี้จะขึ้นเฉพาะหน้าคลังหนังผู้ใหญ่
         </div>
@@ -93,7 +96,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
       </div>
 
       <div className="setcard">
-        <h2>การออกเน็ตและแหล่งข้อมูล</h2>
+        <h3>การออกเน็ตและแหล่งข้อมูล</h3>
         <div className="setrow">
           <div className="lbl">
             <span>อนุญาตออกเน็ตดึงข้อมูลหนังตามรหัส</span>
@@ -154,8 +157,9 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span>แคชข้อมูลและรูปปกในเครื่อง</span>
             <span className="small">เก็บไว้ใน AppData/cache/javmeta ไม่ยิงซ้ำเรื่องเดิม</span>
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void javApi.cacheClear().then((n) => toast({ kind: "ok", title: `ล้างแคชแล้ว ${n} ไฟล์` }), (e) => toast({ kind: "bad", title: "ล้างแคชไม่สำเร็จ", detail: String(e) }))}>
-            <IbTrash size={14} />ล้างแคช
+          <button type="button" className={"btn btn-sm " + (cache && cache.files === 0 ? "btn-wait" : "btn-ghost")} aria-disabled={(cache && cache.files === 0) || undefined} title={cache && cache.files === 0 ? "แคชว่างอยู่" : "ลบข้อมูลที่จำไว้ ดึงครั้งหน้าจะถามเว็บใหม่ ปกที่จับคู่แล้วไม่หาย"} data-jav-cache
+            onClick={() => { if (cache && cache.files === 0) return; void javApi.cacheClear().then((n) => { toast({ kind: "ok", title: `ล้างแคชแล้ว ${n} ไฟล์` }); setCache({ files: 0, bytes: 0 }); }, (e) => toast({ kind: "bad", title: "ล้างแคชไม่สำเร็จ", detail: String(e) })); }}>
+            <IbTrash size={14} />ล้างแคช{cache ? ` (${cache.files.toLocaleString("en-US")} ไฟล์ ${(cache.bytes / 1048576).toFixed(1)} MB)` : ""}
           </button>
         </div>
         <div className="setrow">
@@ -171,7 +175,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
       </div>
 
       <div className="setcard">
-        <h2>นักแสดงที่ชอบ ({(s.javFavActresses ?? []).length})</h2>
+        <h3>นักแสดงที่ชอบ ({(s.javFavActresses ?? []).length})</h3>
         <div className="small" style={{ marginBottom: 10 }}>
           รายชื่อนักแสดงที่กดหัวใจไว้ในคลังหนังผู้ใหญ่ (จัดการรูปและดูลิสต์หนังเต็มได้ที่เมนู “นักแสดงที่ชอบ”)
         </div>

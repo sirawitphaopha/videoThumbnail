@@ -116,6 +116,8 @@ pub struct Settings {
     /// ป้ายคลังของแต่ละเรื่อง (รหัสเรื่อง -> "adult" หรือ "regular") ชนะโฟลเดอร์ · คลิกขวาย้ายเรื่องระหว่างชั้นวางปกติกับคลังหนังผู้ใหญ่ ไม่ย้ายไฟล์
     /// (BUGS ข้อ 365.5 พี่กันเลือกติดป้าย ไม่ย้ายไฟล์) · รหัสเรื่องคือรหัสไฟล์ของ Windows ไม่เปลี่ยนตอนเปลี่ยนชื่อ
     pub jav_scope_override: std::collections::BTreeMap<String, String>,
+    /// โฟลเดอร์รูปปกที่โหลดไว้เอง เช่นโฟลเดอร์ดาวน์โหลด ระบบจับรูปตามรหัสในชื่อไฟล์มาเป็นตัวเลือกเทียบ (BUGS ข้อ 411)
+    pub jav_cover_folders: Vec<String>,
 }
 
 impl Default for Settings {
@@ -171,6 +173,7 @@ impl Default for Settings {
             jav_fav_actresses: vec![],
             jav_actress_photos: Default::default(),
             jav_scope_override: Default::default(),
+            jav_cover_folders: vec![],
         }
     }
 }

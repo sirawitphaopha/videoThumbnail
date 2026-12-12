@@ -59,6 +59,8 @@ export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: 
   // รูปต้นทางของตัวดูรูป · ปกจับคู่เปิดไฟล์ที่โปรแกรมเก็บไว้ หรือรูปต้นฉบับพร้อมค่าครอป · ปกในไฟล์หนังใช้ภาพที่มี
   const shownCover = m.shownLink ? (m.linked ?? []).find((c) => c.thumb === m.thumb) ?? null : null;
   const linkedView = shownCover ? { path: shownCover.file ?? shownCover.source, geo: shownCover.file ? null : shownCover.geo, name: m.name, folder: null } : undefined;
+  // รูปต้นฉบับทั้งใบของปกที่จับคู่ สลับดูกับภาพครอปในตัวดูรูป (BUGS ข้อ 403)
+  const originalView = shownCover?.source ? { path: shownCover.source, geo: null, name: m.name + " ภาพจริง", folder: null } : undefined;
   return (
     <aside className="detail" aria-label="รายละเอียดไฟล์" data-detail>
       <div className="dhead"><span>รายละเอียดไฟล์</span>
@@ -68,7 +70,7 @@ export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: 
       </div>
       {src && imgOk ? (
         <div onContextMenu={(e) => { if (p.adult && (javMeta?.coverUrl || actNames.length > 0)) { e.preventDefault(); setCoverCtx({ x: e.clientX, y: e.clientY }); } }}>
-          <HoverBig noPop className="dpbig" src={src} name={m.name} view={linkedView}><img className={"dposter" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt={"โปสเตอร์ " + m.name} onError={() => setImgOk(false)} /></HoverBig>
+          <HoverBig noPop clickOpen className="dpbig" src={src} name={m.name} view={linkedView} original={originalView}><img className={"dposter" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt={"โปสเตอร์ " + m.name} onError={() => setImgOk(false)} /></HoverBig>
         </div>
       ) : frame.url ? (
         <div data-frame><img className="dposter wide" src={thumbUrl(frame.url) ?? undefined} alt="" /><div className="small" style={{ textAlign: "center", marginTop: 6 }}>ภาพจากหนัง ยังไม่ใช่ปก</div></div>

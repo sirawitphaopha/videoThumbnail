@@ -43,6 +43,8 @@ export default function Dropdown<T extends string>(p: {
   fit?: boolean;
   /** คำแนะนำในช่องค้นหา · ไม่ส่ง = "พิมพ์ค้น" (เดิมเขียนตัวอย่างของเสียงตายตัว ทุกดรอปดาวน์ที่ค้นได้ขึ้น alac 5.1 320 · BUGS ข้อ 143) */
   hint?: string;
+  /** ปุ่มเสริมใต้ช่องค้นหา เช่น ปุ่มเรียงตามชื่อหรือจำนวน (BUGS ข้อ 399.1) */
+  tools?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
@@ -166,6 +168,7 @@ export default function Dropdown<T extends string>(p: {
               <input ref={searchRef} value={qy} onChange={(e) => setQy(e.target.value)} onKeyDown={onKey} placeholder={p.hint ?? "พิมพ์ค้น"} style={{ minWidth: 0, width: "100%" }} aria-label={"ค้นใน" + p.label} data-ddsearch />
             </div>
           )}
+          {p.tools && <div className="ddtools" onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}>{p.tools}</div>}
           {p.search && !list.length && <div className="ddempty">ไม่เจอตัวเลือกที่ตรงกับ “{qy}”</div>}
           {list.map((o, i) => (<div key={o.value} style={{ display: "contents" }}>
             {o.group && o.group !== list[i - 1]?.group && <div className="ddgroup" role="presentation">{o.group}</div>}

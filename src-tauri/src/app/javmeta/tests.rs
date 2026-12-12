@@ -1,10 +1,10 @@
-use super::fetch::{parse_fanza_json, parse_r18dev_json, r18_checked};
+use super::fetch_json::{parse_fanza_json, parse_r18dev_json, r18_checked};
 use super::fetch_html::{
     parse_javbus_detail, parse_javdb_detail, parse_javdb_search, parse_javlibrary_detail,
     parse_javlibrary_search, parse_mgstage_detail,
 };
 use super::nfo::{parse_nfo, render_nfo};
-use super::rename::{format_pattern, is_sidecar_tail, sanitize_filename};
+use super::rename::{fit_stem, format_pattern, is_sidecar_tail, sanitize_filename, MAX_PATH_CHARS};
 use super::fetch::photo_key;
 use super::{Actress, JavMeta, JavMetaStore};
 
@@ -275,4 +275,17 @@ fn r18_wrong_movie_rejected_and_javdb_cover_in_column() {
     "#;
     let jm = parse_javdb_detail(detail, "m", "ABF-387").ok().unwrap_or_default();
     assert_eq!(jm.cover_url, "https://c0.jdbstatic.com/covers/ab/AbCd.jpg", "เดิมได้ลิงก์ว่างเพราะหยุดที่ div");
+}
+
+/// ที่อยู่ไฟล์ทั้งเส้นไม่เกินขีดของ Windows ตัดชื่อเรื่องให้สั้นลง (BUGS ข้อ 374.1)
+#[test]
+fn rename_fits_windows_path_length() {
+    let dir = std::path::Path::new("D:\\หนัง\\คลังหนังผู้ใหญ่");
+    let (short, cut) = fit_stem(dir, "SSIS-001 [Aoi] Title", 7);
+    assert_eq!((short.as_str(), cut), ("SSIS-001 [Aoi] Title", false));
+    let long = "SSIS-001 ".to_string() + &"夜明けの静かな部屋で".repeat(30);
+    let (s, cut) = fit_stem(dir, &long, 7);
+    assert!(cut);
+    assert!(dir.to_string_lossy().chars().count() + 1 + s.chars().count() + 7 <= MAX_PATH_CHARS);
+    assert!(s.starts_with("SSIS-001"));
 }

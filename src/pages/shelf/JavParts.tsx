@@ -29,6 +29,16 @@ export function JavFilterBar(p: {
   const mode = settings?.javNameMode ?? "romaji";
   const favs = settings?.javFavActresses ?? [];
 
+  // จำนวนเรื่องของแต่ละนักแสดง ค่าย แท็ก ชิดขวาสุดของแถวในดรอปดาวน์ (BUGS ข้อ 399 พี่กัน "ใส่จำนวน" · 399.2 "เอาเลข ฝั่งขวาสุด")
+  const tally = (list: string[]) => { const c = new Map<string, number>(); for (const x of list) c.set(x, (c.get(x) ?? 0) + 1); return c; };
+  const actN = tally(p.movies.flatMap((m) => [...new Set((map[m.id]?.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean))]));
+  // ค่ายเดียวกันตัวพิมพ์ต่างตามเว็บ (Prestige กับ PRESTIGE) นับเป็นค่ายเดียว ชื่อที่ขึ้นใช้แบบที่เจอบ่อยสุด (BUGS ข้อ 424 พี่กัน "ต้องตัวเดียวกัน")
+  const stuRaw = tally(p.movies.map((m) => map[m.id]?.studio ?? "").filter(Boolean));
+  const stuName = new Map<string, string>();
+  for (const [name, n] of stuRaw) { const k = name.toLowerCase(), cur = stuName.get(k); if (!cur || (stuRaw.get(cur) ?? 0) < n) stuName.set(k, name); }
+  const stuN = new Map<string, number>();
+  for (const [name, n] of stuRaw) { const show = stuName.get(name.toLowerCase()) ?? name; stuN.set(show, (stuN.get(show) ?? 0) + n); }
+  const tagN = tally(p.movies.flatMap((m) => [...new Set(map[m.id]?.tags ?? [])]).filter(Boolean));
   const actresses = [...new Set(
     p.movies.flatMap((m) => (map[m.id]?.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean)),
   )].sort((a, b) => {
@@ -37,20 +47,29 @@ export function JavFilterBar(p: {
     return fa !== fb ? fa - fb : a.localeCompare(b);
   });
 
-  const studios = [...new Set(
-    p.movies.map((m) => map[m.id]?.studio ?? "").filter(Boolean),
-  )].sort((a, b) => a.localeCompare(b));
+  const studios = [...stuN.keys()].sort((a, b) => a.localeCompare(b));
 
   const tags = [...new Set(
     p.movies.flatMap((m) => map[m.id]?.tags ?? []).filter(Boolean),
   )].sort((a, b) => a.localeCompare(b));
 
+  // เรียงตามชื่อหรือตามจำนวนเรื่อง ใช้ร่วมกันทั้งสามดรอปดาวน์ จำไว้ในเครื่อง (BUGS ข้อ 399.1 พี่กัน "กดเรียง เเละค้นหาได้")
+  const [sortBy, setSortBy] = useState<"name" | "count">(() => (localStorage.getItem("javFilterSort") === "count" ? "count" : "name"));
+  const setSort = (v: "name" | "count") => { setSortBy(v); localStorage.setItem("javFilterSort", v); };
+  const order = (list: string[], n: Map<string, number>) => (sortBy === "count" ? [...list].sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0) || a.localeCompare(b)) : list);
+  const sortTools = (
+    <div className="ddsort" role="group" aria-label="เรียงรายการ">
+      <span className="small">เรียง</span>
+      <button type="button" className={"btn btn-sm " + (sortBy === "name" ? "btn-main" : "btn-ghost")} aria-pressed={sortBy === "name"} onClick={() => setSort("name")} data-ddsort="name">ตามชื่อ</button>
+      <button type="button" className={"btn btn-sm " + (sortBy === "count" ? "btn-main" : "btn-ghost")} aria-pressed={sortBy === "count"} onClick={() => setSort("count")} data-ddsort="count">ตามจำนวนเรื่อง</button>
+    </div>
+  );
   const actOpts = [
     { value: "", label: `นักแสดงทั้งหมด (${actresses.length})` },
-    ...actresses.map((a) => ({ value: a, label: isFavActress(favs, a) ? `♥ ${a}` : a })),
+    ...order(actresses, actN).map((a) => ({ value: a, label: `${isFavActress(favs, a) ? "♥ " : ""}${a}`, note: String(actN.get(a) ?? 0) })),
   ];
-  const stuOpts = [{ value: "", label: `สตูดิโอทั้งหมด (${studios.length})` }, ...studios.map((s) => ({ value: s, label: s }))];
-  const tagOpts = [{ value: "", label: `แท็กทั้งหมด (${tags.length})` }, ...tags.map((t) => ({ value: t, label: `#${t}` }))];
+  const stuOpts = [{ value: "", label: `สตูดิโอทั้งหมด (${studios.length})` }, ...order(studios, stuN).map((s) => ({ value: s, label: s, note: String(stuN.get(s) ?? 0) }))];
+  const tagOpts = [{ value: "", label: `แท็กทั้งหมด (${tags.length})` }, ...order(tags, tagN).map((t) => ({ value: t, label: `#${t}`, note: String(tagN.get(t) ?? 0) }))];
   const stOpts: { value: "all" | "has" | "none"; label: string }[] = [
     { value: "all", label: "ข้อมูลทั้งหมด" },
     { value: "has", label: "มีข้อมูลแล้ว" },
@@ -61,7 +80,7 @@ export function JavFilterBar(p: {
 
   return (
     <div className="javbar" data-jav-bar>
-      <Dropdown label="กรองนักแสดง" value={p.filter.actress} onChange={(v) => p.onChange({ ...p.filter, actress: v })} options={actOpts} />
+      <Dropdown label="กรองนักแสดง" search hint="ค้นชื่อนักแสดง" tools={sortTools} value={p.filter.actress} onChange={(v) => p.onChange({ ...p.filter, actress: v })} options={actOpts} />
       <button
         type="button"
         className={p.filter.favOnly ? "btn btn-main btn-sm" : "btn btn-ghost btn-sm"}
@@ -72,8 +91,8 @@ export function JavFilterBar(p: {
         <IcLike size={14} fill={p.filter.favOnly || favs.length > 0} stroke={p.filter.favOnly ? "#fff" : LIKE_PINK} />
         นักแสดงที่ชอบ{favs.length > 0 ? ` (${favs.length})` : ""}
       </button>
-      <Dropdown label="กรองสตูดิโอ" value={p.filter.studio} onChange={(v) => p.onChange({ ...p.filter, studio: v })} options={stuOpts} />
-      <Dropdown label="กรองแท็ก" value={p.filter.tag} onChange={(v) => p.onChange({ ...p.filter, tag: v })} options={tagOpts} />
+      <Dropdown label="กรองสตูดิโอ" search hint="ค้นชื่อค่าย" tools={sortTools} value={p.filter.studio} onChange={(v) => p.onChange({ ...p.filter, studio: v })} options={stuOpts} />
+      <Dropdown label="กรองแท็ก" search hint="ค้นแท็ก" tools={sortTools} value={p.filter.tag} onChange={(v) => p.onChange({ ...p.filter, tag: v })} options={tagOpts} />
       <Dropdown label="สถานะข้อมูล" value={p.filter.state} onChange={(v) => p.onChange({ ...p.filter, state: v })} options={stOpts} />
       {hasAny && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onChange({ actress: "", studio: "", tag: "", state: "all", favOnly: false })}>ล้างตัวกรอง</button>
@@ -166,6 +185,10 @@ export function JavDetailCard(p: {
         {!meta && <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่มีข้อมูลเรื่องนี้ กดแก้ข้อมูลหรืออ่านจากไฟล์ .nfo</div>}
         {(meta?.actresses.length || meta?.studio || meta?.tags.length) ? (
           <div className="javchips">
+            {meta && meta.actresses.length === 0 && (
+              // เว็บไม่บอกชื่อนักแสดง กดแล้วเปิดเว็บหาข้อมูล ลากกรอบตรงรายชื่อหรืออ่านทั้งหน้า เติมเฉพาะช่องที่ว่าง (BUGS ข้อ 394.1)
+              <button type="button" className="javchip act" title="เว็บที่ดึงข้อมูลไม่บอกชื่อนักแสดง กดเพื่อเปิดเว็บหาชื่อ" onClick={() => setWebOpen(true)} data-jav-noact>ไม่ระบุนักแสดง · หาจากเว็บ</button>
+            )}
             {meta?.actresses.map((a, i) => {
               const lbl = actressLabel(a, mode);
               const fav = isFavActress(favs, lbl);

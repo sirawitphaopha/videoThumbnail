@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import ImageViewer, { type ImageInfo } from "./ImageViewer";
+import ViewerSwitch from "./ViewerSwitch";
 import { posterApi, thumbUrl, type Geometry } from "../lib/api";
 import { useToast } from "./Toasts";
 import { IcExpand } from "./icons";
@@ -54,9 +55,11 @@ function readCorner(src: string): Promise<number[] | null> {
   });
 }
 
-export default function HoverBig({ src, ratio = 2 / 3, view, name, noPop, className, children }: { src: string | null | undefined; ratio?: number; view?: BigView; name?: string; /** รูปใหญ่อยู่แล้ว มีแค่ปุ่มขยาย ไม่ขึ้นรูปใหญ่ตอนชี้ */ noPop?: boolean; className?: string; children: React.ReactNode }) {
+export default function HoverBig({ src, ratio = 2 / 3, view, name, noPop, className, children, original, clickOpen }: { src: string | null | undefined; ratio?: number; view?: BigView; name?: string; /** รูปใหญ่อยู่แล้ว มีแค่ปุ่มขยาย ไม่ขึ้นรูปใหญ่ตอนชี้ */ noPop?: boolean; className?: string; children: React.ReactNode;
+  /** รูปต้นฉบับทั้งใบของปกที่ครอป ตัวดูรูปมีปุ่มสลับ ภาพครอป กับ ภาพจริง (BUGS ข้อ 403) */ original?: BigView;
+  /** กดตัวรูปแล้วขยายเต็มจอ ไม่ต้องกดปุ่มมุม (BUGS ข้อ 403 พี่กัน "รูปต้องขยายได้") */ clickOpen?: boolean }) {
   const [box, setBox] = useState<Box | null>(null);
-  const [full, setFull] = useState<{ rect: DOMRect; url: string; info: ImageInfo } | null>(null);
+  const [full, setFull] = useState<{ rect: DOMRect; url: string; info: ImageInfo; which: number } | null>(null);
   const toast = useToast();
   const [tone, setTone] = useState<Tone | null>(null);
   useEffect(() => {
@@ -79,20 +82,26 @@ export default function HoverBig({ src, ratio = 2 / 3, view, name, noPop, classN
     const top = Math.max(EDGE, Math.min(r.top + r.height / 2 - h / 2, window.innerHeight - h - EDGE));
     setBox({ left: Math.round(left), top: Math.round(top), w: Math.round(w), h: Math.round(h) });
   };
-  const openFull = (e: React.MouseEvent<HTMLElement>) => {
-    e.stopPropagation();
-    const rect = (e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect();
-    setBox(null);
-    if (!view) { setFull({ rect, url: src, info: { name: name ?? "ปกในไฟล์หนัง" } }); return; }
-    setFull({ rect, url: "", info: { name: view.name, storage: view.folder ?? undefined } });
-    posterApi.view(view.path, view.geo ?? null).then(
-      (r) => setFull((f) => f && { ...f, url: thumbUrl(r.preview) ?? src, info: { ...f.info, sizeBytes: r.fileSize, format: r.ext.toUpperCase(), origDimText: `${r.width} × ${r.height} px` } }),
+  // which 0 ภาพครอป (หรือภาพเดียว) · 1 ภาพจริงทั้งใบ
+  const load = (rect: DOMRect, which: number) => {
+    const v = which === 1 && original ? original : view;
+    if (!v) { setFull({ rect, url: src, info: { name: name ?? "ปกในไฟล์หนัง" }, which }); return; }
+    setFull((f) => ({ rect, url: f?.url ?? "", info: { name: v.name, storage: v.folder ?? undefined }, which }));
+    posterApi.view(v.path, v.geo ?? null).then(
+      (r) => setFull((f) => f && f.which === which ? { ...f, url: thumbUrl(r.preview) ?? src, info: { ...f.info, sizeBytes: r.fileSize, format: r.ext.toUpperCase(), origDimText: `${r.width} × ${r.height} px` } } : f),
       (err) => { setFull(null); toast({ kind: "bad", title: "เปิดรูปไม่ได้", detail: String(err) }); },
     );
   };
+  const openFull = (e: React.MouseEvent<HTMLElement>) => {
+    e.stopPropagation();
+    const el = e.currentTarget.closest(".hoverbig") ?? e.currentTarget;
+    setBox(null);
+    load(el.getBoundingClientRect(), 0);
+  };
   return (
     <>
-      <span className={"hoverbig" + (className ? " " + className : "")} onMouseEnter={noPop ? undefined : show} onMouseLeave={noPop ? undefined : () => setBox(null)}>
+      <span className={"hoverbig" + (className ? " " + className : "")} onMouseEnter={noPop ? undefined : show} onMouseLeave={noPop ? undefined : () => setBox(null)}
+        onClick={clickOpen ? openFull : undefined} style={clickOpen ? { cursor: "zoom-in" } : undefined} data-clickopen={clickOpen ? "1" : undefined}>
         {children}
         <button type="button" className="bigbtn" title="ขยายดูเต็มจอ" aria-label="ขยายดูเต็มจอ" data-bigbtn style={tone ? { background: tone.bg, color: tone.fg } : undefined} onClick={openFull}><IcExpand size={11} /></button>
         {box && createPortal(
@@ -101,6 +110,8 @@ export default function HoverBig({ src, ratio = 2 / 3, view, name, noPop, classN
         )}
       </span>
       {full && <ImageViewer src={full.url} thumb={src} originRect={full.rect} info={full.info} onClose={() => setFull(null)} />}
+      {/* สลับภาพครอปกับภาพจริง ลอยเหนือตัวดูรูป (BUGS ข้อ 403) */}
+      {full && original && view && <ViewerSwitch options={["ภาพครอป", "ภาพจริง"]} index={full.which} onChange={(i) => load(full.rect, i)} />}
     </>
   );
 }
