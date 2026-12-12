@@ -170,7 +170,7 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
         rec.between = Some(compare(&ia, &ib));
     }
     // ปกเดิมของหนังในเครื่อง
-    let existing = app.state::<Arc<LibraryStore>>().movies.lock_or_recover().iter().find(|m| m.id == movie_id).and_then(|m| m.thumb.clone());
+    let existing = app.state::<Arc<LibraryStore>>().movies.lock_peek().iter().find(|m| m.id == movie_id).and_then(|m| m.thumb.clone());
     rec.existing_path = existing.clone();
     rec.watermark = watermark_of(cover_url).unwrap_or_default().to_string();
     // ลำดับ ปกที่ไม่มีลายน้ำก่อน ในบรรดาที่ไม่มีลายน้ำ ปกกล่องดีวีดีก่อน เป็นแบบที่พี่กันโหลดเก็บไว้ (BUGS ข้อ 391 391.1 พี่กัน "ดูที่ลลายน้ำ ถ้ามีจะเป้นตัวเลือกรอง")
@@ -213,7 +213,7 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, proxy: 
 /// ทะเบียนปกเสียทั้งไฟล์หลักและสำรอง ตอบข้อผิดพลาดให้หน้าจอบอก ไม่ขึ้นเป็นรายการว่างเงียบ ๆ (AUDIT-2026-12-12 ข้อ 10)
 #[tauri::command]
 pub fn jav_cover_list(app: AppHandle) -> Result<Vec<CoverRec>, String> {
-    let ids: std::collections::HashSet<String> = app.state::<Arc<LibraryStore>>().movies.lock_or_recover().iter().map(|m| m.id.clone()).collect();
+    let ids: std::collections::HashSet<String> = app.state::<Arc<LibraryStore>>().movies.lock_peek().iter().map(|m| m.id.clone()).collect();
     let all = super::jsonfile::load::<BTreeMap<String, CoverRec>>(&list_file(&app)?)?.data;
     Ok(all.into_values().filter(|r| all_ids(r).iter().any(|i| ids.contains(i))).collect())
 }
@@ -275,7 +275,7 @@ pub async fn jav_cover_link(app: AppHandle, code: String) -> Result<CoverRec, St
     let mut rec = read_all(&app).remove(&code.to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
     let path = chosen_path(&rec).ok_or("ยังไม่มีรูปปก")?;
     // จับคู่ให้ทุกไฟล์ของรหัสนี้ที่ยังอยู่ในคลัง · เดิมจับคู่แค่ไฟล์ล่าสุด อีกไฟล์ค้างแต่นับว่าทำครบ (AUDIT-2026-12-12 ข้อ 9 · BUGS ข้อ 444.1)
-    let lib_ids: std::collections::HashSet<String> = app.state::<Arc<LibraryStore>>().movies.lock_or_recover().iter().map(|m| m.id.clone()).collect();
+    let lib_ids: std::collections::HashSet<String> = app.state::<Arc<LibraryStore>>().movies.lock_peek().iter().map(|m| m.id.clone()).collect();
     let ids: Vec<String> = all_ids(&rec).into_iter().filter(|i| lib_ids.contains(i)).collect();
     if ids.is_empty() { return Err("ไม่รู้ว่าเป็นปกของหนังเรื่องไหน".into()); }
     let geo = match &rec.geo {
@@ -287,7 +287,7 @@ pub async fn jav_cover_link(app: AppHandle, code: String) -> Result<CoverRec, St
         link_pair(app.clone(), id.clone(), vec![path.clone()], "shelf".into()).await?;
         {
             let store = app.state::<Arc<LinkStore>>();
-            let mut d = store.data.lock_or_recover();
+            let mut d = store.data.lock_strict()?;
             if let Some(r) = d.rows.iter_mut().find(|r| &r.id == id) { r.store_override = Some("link".into()); }
         }
         link_set_crop(app.clone(), id.clone(), "tall".into(), geo.clone(), Some("png".into()), None).await?;
@@ -308,7 +308,7 @@ pub async fn jav_cover_link(app: AppHandle, code: String) -> Result<CoverRec, St
 pub async fn jav_cover_export_png(app: AppHandle, code: String) -> Result<String, String> {
     let rec = read_all(&app).remove(&code.to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
     let src = chosen_path(&rec).ok_or("ยังไม่มีรูปปก")?;
-    let movie = app.state::<Arc<LibraryStore>>().movies.lock_or_recover().iter().find(|m| m.id == rec.movie_id).map(|m| m.path.clone()).ok_or("หาหนังในคลังไม่เจอ")?;
+    let movie = app.state::<Arc<LibraryStore>>().movies.lock_peek().iter().find(|m| m.id == rec.movie_id).map(|m| m.path.clone()).ok_or("หาหนังในคลังไม่เจอ")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = open(&src)?;
         let out = match &rec.geo {

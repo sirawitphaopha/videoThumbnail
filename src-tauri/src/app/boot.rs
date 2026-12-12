@@ -6,6 +6,9 @@ use std::sync::Arc;
 use tauri::{Manager, WindowEvent};
 
 use crate::app::lock::LockExt;
+
+/// โฟลเดอร์ภาพตัวอย่างที่ล้างทุกครั้งที่เปิดโปรแกรม (AUDIT 2026-12-12 ข้อ 44)
+pub const PREVIEWS_SWEEP: &str = "previews";
 use crate::app::store::SettingsStore;
 use crate::{app, cover, grab};
 
@@ -25,7 +28,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     let lib = app::library::library_path(app.handle())?;
     let library = app::library::LibraryStore::load(lib);
     // ไฟล์ตั้งค่าเสียทั้งสองชุด รายชื่อโฟลเดอร์คืนจากคลังหนัง ชั้นวางกับประวัติตรวจไม่หาย (AUDIT ข้อ 129)
-    let roots: Vec<String> = library.movies.lock_or_recover().iter().map(|m| m.root.clone()).filter(|r| !r.is_empty()).collect();
+    let roots: Vec<String> = library.movies.lock_peek().iter().map(|m| m.root.clone()).filter(|r| !r.is_empty()).collect();
     let n = settings.recover_folders(roots);
     if n > 0 { app::actlog::note("ไฟล์ตั้งค่าเสียทั้งสองชุด", &format!("เอารายชื่อโฟลเดอร์หนังคืนจากคลังหนัง {n} โฟลเดอร์")); }
     app.manage(settings);
@@ -43,6 +46,8 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     if let Ok(local) = app.path().app_local_data_dir() {
         for sub in ["thumbs", "previews", "frames", "grab"] {
             let d = local.join(sub);
+            // ภาพตัวอย่างของหน้าใส่โปสเตอร์ ภาพเล็กของรายการรูปในโฟลเดอร์ และปกเดิมของงานรวม ไม่มีอะไรต้องเก็บข้ามรอบ ล้างทิ้งก่อนตั้งกติกา (AUDIT 2026-12-12 ข้อ 44 · เดิมสะสมไม่มีวันลบ)
+            if sub == PREVIEWS_SWEEP { let _ = std::fs::remove_dir_all(&d); }
             let _ = std::fs::create_dir_all(&d);
             let probe = d.join(".scope-probe");
             if std::fs::write(&probe, b"").is_ok() {

@@ -7,11 +7,12 @@ import Dialog from "../../components/Dialog";
 import { Switch } from "../../components/ui";
 import { IbTick, IcRefresh, IcSearch } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
-import { EDITION_LABEL, javApi, type CodeConfidence, type CoverRec, type JavMeta, type Movie } from "../../lib/api";
+import { javApi, type CodeConfidence, type CoverRec, type JavMeta, type Movie } from "../../lib/api";
 import ImageViewer from "../../components/ImageViewer";
 import { isNetOffline, useJavMeta } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
 import { CodeCell, CoverCell, CoverSetDialog, InfoCell, TitleRow, type Step } from "./JavBatchCells";
+import { saveRows } from "./javBatchSave";
 
 export type Row = {
   movie: Movie;
@@ -30,20 +31,7 @@ export type Row = {
   manual?: JavMeta | null;
 };
 
-/** รหัสเดียวกันไหม ไม่สนตัวพิมพ์ ขีด ช่องว่าง */
-export const sameCode = (a: string, b: string) => a.replace(/[-\s]/g, "").toUpperCase() === b.replace(/[-\s]/g, "").toUpperCase();
-
-/** บันทึกทับข้อมูลที่แก้เอง · ช่องที่แก้เองไว้คงเดิม เติมเฉพาะช่องที่ว่างจากข้อมูลที่ดึงมา (AUDIT-2026-12-12 ข้อ 34 · BUGS ข้อ 450.7) */
-export function keepManual(manual: JavMeta, got: JavMeta): JavMeta {
-  const pick = (a: string, b: string) => (a.trim() ? a : b);
-  return {
-    ...got,
-    titleOrig: pick(manual.titleOrig, got.titleOrig), titleEn: pick(manual.titleEn, got.titleEn), releaseDate: pick(manual.releaseDate, got.releaseDate),
-    studio: pick(manual.studio, got.studio), label: pick(manual.label, got.label), series: pick(manual.series, got.series), director: pick(manual.director, got.director),
-    actresses: manual.actresses.length ? manual.actresses : got.actresses, tags: manual.tags.length ? manual.tags : got.tags,
-    coverUrl: pick(manual.coverUrl, got.coverUrl), source: "manual",
-  };
-}
+export { keepManual, sameCode } from "./javBatchSave";
 
 /** ช่องติ๊กแบบเดียวกับตารางแทร็กในหน้าเสียงและซับ (BUGS ข้อ 369.6 เดิมช่องติ๊กดิบของเบราว์เซอร์กับปุ่มป้าย ดึง/ไม่ดึง) */
 const Cbx = ({ on }: { on: boolean }) => <span className={"cbx " + (on ? "on" : "off")}>{on && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>;
@@ -151,27 +139,7 @@ export default function JavBatchDialog(p: {
       return;
     }
     setRunning(true);
-    let ok = 0, linked = 0, review = 0;
-    const linkedCodes = new Set<string>();
-    for (const r of picked) {
-      if (!r.meta) continue;
-      try {
-        // ป้ายเวอร์ชันจากชื่อไฟล์เก็บเป็นแท็ก กรองได้ (BUGS ข้อ 374 "สำคัญคือสิ่งที่บอกว่าอันเซ็นแหละ")
-        const extra = r.tags.map((t) => EDITION_LABEL[t] ?? t).filter((t) => !r.meta!.tags.includes(t));
-        // ข้อมูลเดิมแก้เองไว้ และรหัสยังตรงกัน เติมเฉพาะช่องที่ว่าง ไม่ทับทั้งเรื่อง
-        const base = r.manual && r.meta !== r.manual && sameCode(r.manual.code, r.code) ? keepManual(r.manual, r.meta) : r.meta;
-        await save({ ...base, tags: [...extra.filter((t) => !base.tags.includes(t)), ...base.tags], code: r.code.trim().toUpperCase() || base.code, updatedAt: new Date().toISOString() });
-        ok++;
-      } catch { /* ข้ามรายการที่พัง */ }
-      // ยืนยันแล้วจับคู่ปกทันที แบบจับคู่อย่างเดียว ไม่เขียนไฟล์ · ปกเดิมในเครื่องไม่ตรงกับปกจากเว็บ ไม่จับคู่เอง ส่งไปตรวจในตั้งค่า
-      const c = r.cover;
-      if (c && !c.nowPrinting && (c.digital || c.dvd)) {
-        if (c.existing && c.existing.verdict !== "same") { review++; continue; }
-        // จับคู่ครั้งเดียวต่อรหัส ฝั่งโปรแกรมจับคู่ให้ทุกไฟล์ของรหัสนั้นแล้ว
-        if (linkedCodes.has(c.code)) { linked++; continue; }
-        try { await javApi.coverLink(c.code); linkedCodes.add(c.code); linked++; } catch { review++; }
-      }
-    }
+    const { ok, linked, review } = await saveRows(picked, save);
     setRunning(false);
     toast({ kind: "ok", title: `บันทึกข้อมูลแล้ว ${ok} เรื่อง · จับคู่ปก ${linked} เรื่อง`, detail: review ? `อีก ${review} เรื่องรอตรวจในตั้งค่า หัวข้อปกหนังผู้ใหญ่` : undefined });
     p.onClose();

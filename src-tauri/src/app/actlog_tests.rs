@@ -80,3 +80,14 @@ fn noisy_commands_are_skipped() {
     assert!(!noisy("get_library") && !noisy("licenses_open") && !noisy("poster_open") && !noisy("mpv_watch_open"));
     assert_eq!(KINDS.len(), 6);
 }
+
+/// AUDIT 2026-12-12 ข้อ 43 · บันทึกการใช้งานไม่จดกุญแจ DMM API กับ proxy เต็ม ๆ
+#[test]
+fn secrets_are_masked_in_log() {
+    let v = serde_json::json!({"patch": {"javDmmApiId": "abc123", "javDmmAffId": "aff-999", "javProxy": "http://u:pw@host:8080", "fanzaToken": "", "folders": ["D:\\หนัง"], "javNameMode": "romaji"}});
+    let d = json_detail(&v);
+    for leak in ["abc123", "aff-999", "pw@host"] { assert!(!d.contains(leak), "{leak} หลุดลงบันทึก {d}"); }
+    assert!(d.contains("javDmmApiId: •••") && d.contains("javProxy: •••"), "{d}");
+    assert!(d.contains("fanzaToken: ") && !d.contains("fanzaToken: •••"), "ค่าว่างคงว่าง {d}");
+    assert!(d.contains("romaji") && d.contains("D:\\หนัง"), "ช่องอื่นจดตามเดิม {d}");
+}

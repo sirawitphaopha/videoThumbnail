@@ -192,3 +192,12 @@ fn sweep_has_merge_and_probe_temps() {
     }
     assert!(!TMP_SWEEP.iter().any(|p| "subimg-v3-abc".starts_with(p)));
 }
+
+/// AUDIT 2026-12-12 ข้อ 44 · ไฟล์ชั่วคราวของหน้าใส่โปสเตอร์อยู่ในรายชื่อกวาด · โฟลเดอร์ภาพตัวอย่างล้างตอนเปิดโปรแกรม
+#[test]
+fn sweep_has_poster_temps() {
+    for n in ["poster-12-3.png", "verify-45", "decode-9-1.png"] {
+        assert!(TMP_SWEEP.iter().any(|p| n.starts_with(p)), "{n}");
+    }
+    assert_eq!(crate::app::boot::PREVIEWS_SWEEP, "previews");
+}

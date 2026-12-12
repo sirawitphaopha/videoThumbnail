@@ -149,6 +149,15 @@ pub fn not_in_use(p: &Path) -> bool {
     std::fs::OpenOptions::new().read(true).share_mode(0).open(p).is_ok()
 }
 
+/// ไม่มีโปรแกรมไหนถือสิทธิ์เขียนไฟล์นี้อยู่ · เปิดอ่านแบบยอมให้คนอื่นอ่านและลบ แต่ไม่ยอมให้เขียน · ไม่ขวางโปรแกรมอื่นที่เปิดอ่าน
+/// ตัวเฝ้าโฟลเดอร์ใช้ตัวนี้ (AUDIT 2026-12-12 ข้อ 41 · เดิมใช้ not_in_use ที่ห้ามทุกคนแตะ ทุก 3 วินาที โปรแกรมโหลดไฟล์ที่เปิดซ้ำจังหวะนั้นเจอไฟล์ถูกใช้อยู่)
+/// not_in_use ที่ห้ามทุกคนแตะ เก็บไว้ใช้เฉพาะจังหวะก่อนแก้ไฟล์จริง
+pub fn no_writer(p: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    const SHARE_READ_DELETE: u32 = 0x1 | 0x4; // FILE_SHARE_READ | FILE_SHARE_DELETE
+    std::fs::OpenOptions::new().read(true).share_mode(SHARE_READ_DELETE).open(p).is_ok()
+}
+
 // ส่งไฟล์ลงถังขยะย้ายไป app/trash.rs (BUGS ข้อ 309) ส่งต่อชื่อเดิมให้ผู้เรียกทุกที่
 pub use crate::app::trash::to_trash;
 #[cfg(test)]
@@ -157,6 +166,10 @@ use crate::app::trash::trash_reason;
 #[cfg(test)]
 #[path = "outfile_trash_tests.rs"]
 mod trash_tests;
+
+#[cfg(test)]
+#[path = "outfile_lock_tests.rs"]
+mod lock_tests;
 
 /// เอาไฟล์ใหม่ที่เขียนเสร็จแล้ว (partial) มาแทน target · target เดิมลงถังขยะก่อน (กู้คืนได้ด้วยชื่อจริง)
 /// ย้ายไม่สำเร็จหลังไฟล์เดิมลงถังขยะไปแล้ว ห้ามลบไฟล์ใหม่ บอกที่อยู่ของทั้งสองไฟล์ · เดิมลบไฟล์ใหม่ทิ้ง ทั้งเดิมทั้งใหม่หาย (ผู้ช่วยตรวจทาน R10)

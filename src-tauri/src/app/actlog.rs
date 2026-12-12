@@ -141,10 +141,27 @@ pub fn invoke(cmd: &str, body: &tauri::ipc::InvokeBody) {
 /// ค่าที่ส่งมาของคำสั่ง · เอกสารซับ (doc) ยาวทั้งไฟล์ กับภาพวิดีโอจำลอง (bg ของ vid_snapshot) ตัดออกก่อนจด เหลือที่อยู่ไฟล์กับแบบบันทึก
 /// เดิมเนื้อซับยาวจนบรรทัดถูกตัดก่อนถึงที่อยู่ไฟล์ บันทึกที่ล้มไม่มีที่อยู่ไฟล์เลย (ผู้ช่วยตรวจทาน R13)
 fn json_detail(v: &serde_json::Value) -> String {
-    if v.get("doc").is_none() && v.get("bg").is_none() { return brief(v); }
     let mut v = v.clone();
     if let Some(o) = v.as_object_mut() { o.remove("doc"); o.remove("bg"); }
+    mask_secrets(&mut v);
     brief(&v)
+}
+
+/// ช่องที่ชื่อมี api aff proxy token password จดแค่ว่าเปลี่ยน ค่าเป็น ••• · ค่าว่างคงว่าง
+/// (AUDIT 2026-12-12 ข้อ 43 · เดิมจดกุญแจ DMM API กับ proxy ที่อาจมีรหัสผ่านเต็ม ๆ ลงไฟล์ข้อความธรรมดา)
+pub fn mask_secrets(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::Object(o) => for (k, x) in o.iter_mut() {
+            let lk = k.to_lowercase();
+            if ["api", "aff", "proxy", "token", "password"].iter().any(|w| lk.contains(w)) && !matches!(x, serde_json::Value::Null) && x.as_str() != Some("") {
+                *x = serde_json::Value::String("•••".into());
+            } else {
+                mask_secrets(x);
+            }
+        },
+        serde_json::Value::Array(a) => a.iter_mut().for_each(mask_secrets),
+        _ => {}
+    }
 }
 
 fn append(dir: &Path, t: Stamp, what: &str, detail: &str) -> std::io::Result<()> {

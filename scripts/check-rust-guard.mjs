@@ -74,6 +74,14 @@ for (const [f, m] of Object.entries(now)) {
   }
 }
 for (const f of Object.keys(base)) if (!now[f]) down.push(`${f} สะอาดแล้วหรือไม่มีไฟล์แล้ว`);
+// ข้อมูลที่ห้ามล้างพิษ คลังหนัง คู่รอจับคู่ปก ทะเบียนไฟล์ทำค้าง ห้ามใช้ lock_or_recover อ่านใช้ lock_peek แก้ใช้ lock_strict หรือ .lock().unwrap() เดิม
+// (AUDIT 2026-12-12 ข้อ 40 · เดิมตัวเฝ้าโฟลเดอร์ล้างพิษของล็อกคลังภายในไม่กี่วินาที)
+const POISON_RE = /\b(movies|parked|folders)\.lock_or_recover\(|LinkStore>\(\)\.data\.lock_or_recover\(|\bstore\.data\.lock_or_recover\(|\bSTATE\.lock_or_recover\(/;
+for (const p of walk(SRC)) {
+  if (isTest(p)) continue;
+  const t = strip(readFileSync(p, "utf8"));
+  t.split("\n").forEach((l, i) => { if (POISON_RE.test(l)) fail.push(`${path.relative(SRC, p).split(path.sep).join("/")} บรรทัด ${i + 1} ล้างพิษของล็อกที่ห้ามล้าง ใช้ lock_peek หรือ lock_strict`); });
+}
 if (fail.length) {
   console.log(`❌ ราวกั้น Rust ${fail.length} ข้อ (BUGS ข้อ 195.4) · แก้โค้ดให้ไม่ต้องใช้ หรือบอกพี่กันก่อนแล้วค่อย --update`);
   for (const x of fail) console.log("  " + x);

@@ -20,6 +20,8 @@ pub(crate) fn ext_of_codec(kind: &str, codec_id: &str, raw_video: Option<&str>) 
     let e = if c.starts_with("A_AC3") { "ac3" } else if c.starts_with("A_EAC3") { "eac3" } else if c.starts_with("A_DTS") { "dts" } else if c.starts_with("A_TRUEHD") { "thd" }
         else if c.starts_with("A_MLP") { "mlp" } else if c.starts_with("A_FLAC") { "flac" } else if c.starts_with("A_AAC") { "aac" } else if c.starts_with("A_OPUS") { "opus" }
         else if c.starts_with("A_VORBIS") { "ogg" } else if c == "A_MPEG/L3" { "mp3" } else if c == "A_MPEG/L2" { "mp2" } else if c.starts_with("A_PCM") { "wav" } else if c.starts_with("A_WAVPACK") { "wv" } else if c.starts_with("A_TTA") { "tta" }
+        // mkvextract เขียน ALAC เป็น CAF (AUDIT 2026-12-12 ข้อ 45 · เดิมตั้งชื่อ .mka)
+        else if c == "A_ALAC" { "caf" }
         else if c == "S_TEXT/UTF8" || c == "S_TEXT/ASCII" { "srt" } else if c == "S_TEXT/ASS" { "ass" } else if c == "S_TEXT/SSA" { "ssa" } else if c == "S_TEXT/WEBVTT" { "vtt" }
         else if c == "S_HDMV/PGS" { "sup" } else if c == "S_VOBSUB" { "sub" } else if kind == "audio" { "mka" } else { "mks" };
     e.into()
@@ -43,6 +45,8 @@ pub(crate) fn ff_format(ext: &str) -> Option<&'static str> {
     Some(match ext {
         "mkv" | "mka" | "mks" => "matroska", "aac" => "adts", "ac3" => "ac3", "eac3" => "eac3", "mp3" => "mp3", "dts" => "dts", "flac" => "flac",
         "thd" => "truehd", "wav" => "wav", "ogg" | "opus" => "ogg", "wma" => "asf",
+        // AUDIT 2026-12-12 ข้อ 45 · ไฟล์ที่ไม่ใช่ MKV แยกเป็นนามสกุลของชนิดนั้นจริง
+        "mp2" => "mp2", "wv" => "wv", "tta" => "tta", "m4a" => "ipod", "caf" => "caf",
         "srt" => "srt", "ass" | "ssa" => "ass", "sup" => "sup", "vtt" => "webvtt",
         // ภาพแบบสตรีมล้วน ไม่มีกล่องไฟล์ (BUGS ข้อ 35 ต่อ) · ffmpeg ใส่ตัวแปลงรูปแบบสตรีมจาก MP4 เป็นแบบ Annex B ให้เองตอนเขียน
         "h264" => "h264", "h265" | "hevc" => "hevc",

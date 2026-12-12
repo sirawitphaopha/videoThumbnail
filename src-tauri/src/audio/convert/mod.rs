@@ -25,20 +25,8 @@ pub struct ConvertState {
     running: AtomicBool,
 }
 
-/// ถือธงกำลังแปลง · ออกจากขอบเขตแล้วคืนธงเสมอ รวมตอนโค้ดแปลงพังกลางทาง (panic)
-/// (AUDIT ข้อ 116 · เดิมคืนธงหลังบรรทัดแปลง พังครั้งเดียวแล้วคิวขึ้นว่ากำลังแปลงไฟล์อื่นอยู่ทุกไฟล์จนปิดโปรแกรม)
-pub(crate) struct Running<'a>(&'a AtomicBool);
-impl<'a> Running<'a> {
-    /// จองธง · มีงานถืออยู่แล้วได้ None
-    pub(crate) fn take(flag: &'a AtomicBool) -> Option<Self> {
-        (!flag.swap(true, Ordering::SeqCst)).then_some(Running(flag))
-    }
-}
-impl Drop for Running<'_> {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
-    }
-}
+/// ถือธงกำลังแปลง · ย้ายไป app/lock.rs ให้งานใส่ปกใช้ด้วย (AUDIT ข้อ 116 · AUDIT 2026-12-12 ข้อ 39)
+pub(crate) use crate::app::lock::Running;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]

@@ -88,3 +88,10 @@ fn untagged_matrix_guessed_like_mpv() {
     let v: serde_json::Value = serde_json::json!({"streams":[{"pix_fmt":"yuv420p","width":1280,"height":720}]});
     assert_eq!((parse_color(&v).width, parse_color(&v).height), (1280, 720));
 }
+
+/// AUDIT 2026-12-12 ข้อ 48 · อ่านชนิดสีจากสตรีมภาพแรกที่ไม่ใช่รูปปก
+#[test]
+fn color_probe_skips_cover_art() {
+    assert_eq!(COLOR_STREAM, "V:0");
+    assert!(include_str!("hdr.rs").contains("\"-select_streams\", COLOR_STREAM,"));
+}

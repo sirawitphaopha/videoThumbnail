@@ -395,20 +395,28 @@ pub fn poster_cancel(st: State<'_, PosterState>) {
 pub async fn poster_apply(app: AppHandle, req: ApplyReq) -> Result<ApplyResult, ApplyProblem> {
     tauri::async_runtime::spawn_blocking(move || {
         let st = app.state::<PosterState>();
-        if st.running.swap(true, Ordering::SeqCst) {
+        // ธงคืนเองตอนออกจากขอบเขต รวมตอนงานใส่ปกพังกลางทาง (AUDIT 2026-12-12 ข้อ 39 · เดิมคืนหลังบรรทัด apply พังครั้งเดียวปุ่มค้างจนปิดโปรแกรม)
+        let Some(_running) = crate::app::lock::Running::take(&st.running) else {
             return Err(fail("other", "กำลังใส่โปสเตอร์อีกเรื่องอยู่", vec!["รอให้เสร็จก่อน".into()]));
-        }
+        };
         st.cancel.store(false, Ordering::SeqCst);
         let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
         let _guard = jobs.start();
-        let r = apply(&app, &req, &jobs);
-        st.running.store(false, Ordering::SeqCst);
-        r
+        apply(&app, &req, &jobs)
     }).await.map_err(|e| fail("other", "ใส่โปสเตอร์ไม่สำเร็จ", vec![e.to_string()]))?
 }
 
+/// เวลารอ mkvpropedit ตอนแก้ไฟล์ต้นฉบับตรง ๆ · MKVToolNix GUI ไม่ตัดเลย ตั้ง 6 ชั่วโมงกันค้างตลอดไป (AUDIT 2026-12-12 ข้อ 38 · เดิม 5 นาที ไดรฟ์ช้าโดนตัดกลางคัน)
+pub(crate) const PROPEDIT_LIMIT: Duration = Duration::from_secs(6 * 3600);
+/// ข้อความต่อท้ายเมื่อ mkvpropedit หยุดกลางทาง
+pub(crate) const PROPEDIT_CUT: &str = "mkvpropedit หยุดกลางทาง ไฟล์หนังอาจถูกแก้ไปบางส่วนแล้ว ตรวจไฟล์นี้ในหน้าตรวจไฟล์ก่อนใช้";
+
 mod apply;
 pub use apply::*;
+mod apply_cover;
+use apply_cover::{replace_cover, ApplyJob};
+mod apply_new;
+use apply_new::make_new;
 mod prev;
 
 #[cfg(test)]

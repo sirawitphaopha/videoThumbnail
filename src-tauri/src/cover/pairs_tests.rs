@@ -57,3 +57,18 @@ fn pairs_round_trip() {
     let back: crate::app::library::Movie = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
     assert_eq!(back.pairs, pairs());
 }
+
+/// AUDIT 2026-12-12 ข้อ 42 · จำนวนไฟล์ที่จับคู่ที่บอกบนจอ นับเฉพาะไฟล์ที่อยู่ในคำสั่งเปิดจริง
+#[test]
+fn sent_counts_only_files_in_command() {
+    let mut three = pairs();
+    three.push(Pair { path: "E:\\ซับ\\เรื่อง.en.srt".into(), kind: "subtitle".into(), lang: "eng".into(), name: "".into(), delay: 0 });
+    let n = three.len();
+    let sent = |exe: &str| player_args(Some(Path::new(exe)), Path::new(M), &three).0.map(|a| sent_count(&a, &three)).unwrap_or(0);
+    assert_eq!(sent("mpv.exe"), n, "mpv รับครบทุกไฟล์");
+    assert_eq!(sent("mpc-hc64.exe"), n, "MPC-HC รับครบทุกไฟล์");
+    let audio = three.iter().filter(|p| p.kind == "audio").count();
+    assert_eq!(sent("vlc.exe"), audio + 1, "VLC รับเสียงทุกไฟล์ ซับไฟล์เดียว");
+    assert_eq!(sent("PotPlayerMini64.exe"), 1, "PotPlayer รับซับไฟล์เดียว ไม่รับเสียงแยก");
+    assert_eq!(sent("other.exe"), 0, "โปรแกรมที่ไม่รู้จัก ส่งแค่หนัง");
+}

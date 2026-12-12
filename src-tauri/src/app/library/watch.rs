@@ -276,12 +276,13 @@ fn probe_of(p: &Path) -> Probe {
         return Probe::Dir;
     }
     let mtime = md.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
-    Probe::File { size: md.len(), mtime, busy: !crate::app::outfile::not_in_use(p) }
+    Probe::File { size: md.len(), mtime, busy: !crate::app::outfile::no_writer(p) }
 }
 
 fn known_of(lib: &LibraryStore, p: &Path, probe: Probe) -> Known {
     let k = key(p);
-    let movies = lib.movies.lock_or_recover();
+    // อ่านอย่างเดียว ไม่ล้างพิษของล็อกคลัง (AUDIT 2026-12-12 ข้อ 40)
+    let movies = lib.movies.lock_peek();
     if let Some(m) = movies.iter().find(|m| m.path.to_lowercase() == k) {
         if matches!(probe, Probe::File { size, mtime, .. } if unchanged(m, size, mtime)) {
             return Known::Same;

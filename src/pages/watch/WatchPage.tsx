@@ -105,6 +105,9 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const gm = w.movie && w.table ? { movie: w.movie, id: w.id, table: w.table } : null;
+  /** แคชภาพเต็มของปุ่มส่งไปเป็นปก รอบเดียวต่อหน้า · เปลี่ยนเรื่องหรือออกจากหน้าล้างทิ้ง (AUDIT 2026-12-12 ข้อ 49) */
+  const coverRun = useRef(`wc${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`);
+  useEffect(() => { const run = coverRun.current; return () => { void grabApi.clean(run, null).catch(() => 0); }; }, [w.movie]);
   /** แตกเฟรม · scene แตกทั้งฉากที่เฟรมนี้อยู่ · มีช่วงในโหมดเลือกช่วงแตกเลย ไม่งั้นหน้าเฟรมถามช่วงเวลา (28.28.5) */
   // at เฟรมที่คลิกขวา หนังเล่นต่อระหว่างเปิดเมนู ช่วงต้องอยู่รอบเฟรมที่คลิก ไม่ใช่ตำแหน่งที่เล่นไปถึงแล้ว (BUGS ข้อ 175.47)
   const grab = (scene = false, at = frame) => {
@@ -131,7 +134,9 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
     // ส่งไปเป็นปก ถอดภาพเต็ม PNG ของเฟรมนั้นแบบส่วนเลือกช่วง (RestPeek toCover) ไปหน้าใส่โปสเตอร์ทันที หน้านั้นรอภาพเอง (BUGS ข้อ 267)
     else if (a === "cover") {
       let file: string | null = null;
-      const job = grabApi.full(gm.movie, `wc${Date.now().toString(36)}`, nextGrabJob(), seekOf(gm.table, at), at, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${at}.png`; })
+      // รอบเดียวต่อหน้า ล้างภาพของครั้งก่อนก่อนถอดใหม่ (AUDIT 2026-12-12 ข้อ 49 · เดิมสร้างโฟลเดอร์ใหม่ทุกครั้ง ค้างจนปิดโปรแกรม)
+      const job = grabApi.clean(coverRun.current, null).catch(() => 0)
+        .then(() => grabApi.full(gm.movie, coverRun.current, nextGrabJob(), seekOf(gm.table, at), at, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${at}.png`; }))
         .then(() => { if (!file) throw new Error("ลองอีกครั้ง"); return file; });
       job.catch(() => {});
       go.onCover(gm.movie, job);

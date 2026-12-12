@@ -34,3 +34,15 @@ fn mediainfo_text_splits_into_sections() {
     let rows_in_text = text.lines().filter(|l| l.contains(" : ")).count();
     assert_eq!(s.iter().map(|x| x.rows.len()).sum::<usize>(), rows_in_text);
 }
+
+/// AUDIT 2026-12-12 ข้อ 45 · หน้า MediaInfo บอกนามสกุลตรงเนื้อไฟล์ MP2 WavPack TTA ALAC ซับ DVB
+#[test]
+fn mediainfo_ext_matches_content() {
+    assert_eq!(audio_ext("MPEG Audio", "Layer 2"), "mp2");
+    assert_eq!(audio_ext("MPEG Audio", "Layer 3"), "mp3");
+    assert_eq!(audio_ext("WavPack", ""), "wv");
+    assert_eq!(audio_ext("TTA", ""), "tta");
+    assert_eq!(audio_ext("ALAC", ""), "m4a");
+    assert_eq!(text_ext("DVB Subtitle", ""), "mks");
+    assert_eq!(text_ext("UTF-8", "S_TEXT/UTF8"), "srt");
+}

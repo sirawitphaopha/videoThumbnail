@@ -26,6 +26,9 @@ const PEEK_H = 108;
 /** ภาพค้างสูงตามที่ว่าง ไม่ต่ำกว่าภาพตอนชี้ ไม่เกิน 720 จุด (ขอภาพจากหนังตามความสูงนี้ ภาพไม่แตก BUGS ข้อ 179) */
 const REST_MAX = 720;
 
+/** แคชภาพเต็มของปุ่มส่งไปเป็นปกในส่วนเลือกช่วง ใช้รอบเดียวทั้งโปรแกรม (AUDIT 2026-12-12 ข้อ 49) */
+const PEEK_COVER_RUN = `rp${Date.now().toString(36)}`;
+
 export default function RestPeek(p: { movie: string; table: VidTable; fr: Framerate; n: number; durMs: number; aspect: number; band: HTMLDivElement | null; hidden?: boolean; onStep?: (d: number) => void; onCover?: (image: CoverImage) => void }) {
   const [, setVer] = useState(0);
   const [bw, setBw] = useState(0);
@@ -47,14 +50,18 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
   /** ไฟล์ที่เพิ่งบันทึกจากเมนูนี้ เปิดโฟลเดอร์แล้วเลือกไฟล์นั้นให้ */
   const lastSaved = useRef<string | null>(null);
   /** ส่งไปเป็นปก ถอดภาพเต็ม PNG ของเฟรมนั้นลงแคชของรอบนี้ด้วยคำสั่งเดียวกับภาพขยายในหน้าเฟรม (grab_full) แล้วส่งไฟล์ให้หน้าใส่โปสเตอร์ (BUGS ข้อ 179.31 "หน้าเลือกช่วง ขอกดไปทำเป็นปกได้ เหมือนในคลังรูป") */
-  const coverRun = useRef(`rp${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`);
+  // รอบเดียวทั้งโปรแกรม ไม่ผูกกับส่วนนี้ เพราะกดส่งไปเป็นปกแล้วส่วนนี้ปิดทันทีระหว่างที่ภาพยังถอดอยู่ ล้างตอนปิดจะลบภาพที่หน้าใส่โปสเตอร์รอ
+  // ถอดครั้งใหม่ล้างภาพครั้งก่อน ค้างอย่างมากภาพเดียว (AUDIT 2026-12-12 ข้อ 49)
+  const coverRun = useRef(PEEK_COVER_RUN);
   const [coverBusy, setCoverBusy] = useState(false);
   const toCover = (n: number) => {
     if (!p.onCover || coverBusy) return;
     setCoverBusy(true);
     let file: string | null = null;
     // ไปหน้าใส่โปสเตอร์ทันที ส่งภาพที่กำลังถอดไปด้วย หน้านั้นรอเอง (BUGS ข้อ 203.61 เดิมรอถอดเสร็จก่อนค่อยไป)
-    const job = grabApi.full(p.movie, coverRun.current, nextGrabJob(), seekOf(p.table, n), n, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${n}.png`; })
+    // ล้างภาพของครั้งก่อนก่อนถอดใหม่ (AUDIT 2026-12-12 ข้อ 49)
+    const job = grabApi.clean(coverRun.current, null).catch(() => 0)
+      .then(() => grabApi.full(p.movie, coverRun.current, nextGrabJob(), seekOf(p.table, n), n, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${n}.png`; }))
       .then(() => { if (!file) throw new Error("ลองอีกครั้ง"); return file; });
     job.catch(() => {}).finally(() => setCoverBusy(false));
     p.onCover(job);

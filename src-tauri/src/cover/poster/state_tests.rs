@@ -80,3 +80,17 @@ fn open_never_leaves_slot_empty() {
     });
     assert_eq!(empty.load(std::sync::atomic::Ordering::Relaxed), 0, "คำสั่งทำรูปเห็นช่องรูปว่าง");
 }
+
+/// AUDIT 2026-12-12 ข้อ 38 39 · mkvpropedit ไม่ถูกตัดที่ 5 นาที · ธงกำลังใส่โปสเตอร์ใช้ตัวที่คืนเองตอนพัง
+/// ทั้งสองต้องเปิดโปรแกรมกับไฟล์จริงถึงจะเห็น ตรวจที่ซอร์ส แก้กลับแบบเดิมแล้วเทสนี้แดง
+#[test]
+fn propedit_not_cut_and_flag_released() {
+    assert!(PROPEDIT_LIMIT >= std::time::Duration::from_secs(3600), "เวลารอต้องไม่ต่ำกว่า 1 ชั่วโมง");
+    let apply = include_str!("apply_cover.rs");
+    assert!(apply.contains("run_tool_timeout(&d.tools, \"mkvpropedit\", &args, PROPEDIT_LIMIT)"), "mkvpropedit ใช้ PROPEDIT_LIMIT");
+    assert!(!apply.contains("Duration::from_secs(300)"), "ไม่มีตัวตัด 5 นาที");
+    let m = include_str!("mod.rs");
+    let at = m.find("pub async fn poster_apply").unwrap();
+    let body = &m[at..at + m[at..].find("\n}").unwrap()];
+    assert!(body.contains("Running::take(&st.running)") && !body.contains("st.running.store(false"), "{body}");
+}

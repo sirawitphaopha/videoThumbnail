@@ -145,6 +145,9 @@ pub use one::*;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "ext_tests.rs"]
+mod ext_tests;
 
 // ---------------------------------------------------------------- คำสั่งให้หน้าจอเรียก
 
@@ -342,6 +345,9 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
             let mut it_fixed = it0.clone();
             if req.batch {
                 match j.as_ref().and_then(|j| fit_item(j, &info, it0)) { Some(x) => it_fixed = x, None => { r.states[i] = "missing".into(); continue; } }
+            } else if let Some(x) = j.as_ref().and_then(|j| fit_item(j, &info, it0)) {
+                // ไฟล์ MKV ไฟล์เดียวใช้ตารางนามสกุลเดียวกับแยกหลายไฟล์ (codec id ของ mkvmerge) ไม่ใช้ Format ของ MediaInfo (AUDIT 2026-12-12 ข้อ 45)
+                it_fixed.ext = x.ext;
             }
             if !src_mkv { fix_ext_for_ffmpeg(&mut it_fixed); }
             let it = &it_fixed;

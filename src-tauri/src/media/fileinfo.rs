@@ -31,9 +31,15 @@ pub struct Section {
     pub lang: Option<String>,
 }
 
-/// นามสกุลของแทร็กเสียงตามชนิด (Format ของ MediaInfo)
-fn audio_ext(format: &str) -> &'static str {
+/// นามสกุลของแทร็กเสียงตามชนิด (Format กับ Format profile ของ MediaInfo)
+/// MP2 เป็น .mp2 ไม่ใช่ .mp3 · WavPack TTA เป็นนามสกุลของตัวเอง · ALAC เป็น .m4a (AUDIT 2026-12-12 ข้อ 45 · เดิมได้ .mp3 กับ .mka)
+/// ไฟล์ MKV ตอนแยกจริงใช้ ext_of_codec จาก codec id ของ mkvmerge แทน (extract/mod.rs)
+pub(crate) fn audio_ext(format: &str, profile: &str) -> &'static str {
     let f = format.to_lowercase();
+    if f.starts_with("mpeg audio") && profile.to_lowercase().contains("layer 2") { return "mp2"; }
+    if f.starts_with("wavpack") { return "wv"; }
+    if f.starts_with("tta") { return "tta"; }
+    if f.starts_with("alac") { return "m4a"; }
     if f.starts_with("e-ac-3") { "eac3" } else if f.starts_with("ac-3") { "ac3" } else if f.starts_with("aac") { "aac" }
     else if f.starts_with("dts") { "dts" } else if f.starts_with("mlp fba") || f.contains("truehd") { "thd" } else if f.starts_with("flac") { "flac" }
     else if f.starts_with("opus") { "opus" } else if f.starts_with("vorbis") { "ogg" } else if f.starts_with("pcm") { "wav" }
@@ -44,7 +50,9 @@ fn text_ext(format: &str, codec: &str) -> &'static str {
     let f = format.to_lowercase();
     let c = codec.to_uppercase();
     if f == "ass" || c.contains("S_TEXT/ASS") { "ass" } else if f == "ssa" { "ssa" } else if f == "pgs" { "sup" }
-    else if f == "vobsub" { "sub" } else if f.contains("webvtt") { "vtt" } else { "srt" }
+    else if f == "vobsub" { "sub" } else if f.contains("webvtt") { "vtt" }
+    // ซับภาพแบบ DVB ไม่ใช่ตัวหนังสือ เก็บเป็น Matroska (AUDIT 2026-12-12 ข้อ 45 · เดิมได้ .srt ทั้งที่ข้างในเป็นภาพ)
+    else if f.contains("dvb") || c.contains("S_DVBSUB") { "mks" } else { "srt" }
 }
 
 fn short_lang(l: &str) -> Option<String> {
@@ -63,7 +71,7 @@ pub fn parse(text: &str) -> Vec<Section> {
         let kind = title.split(' ').next().unwrap_or("").to_lowercase();
         let ext = match kind.as_str() {
             "video" => Some("mkv".to_string()),
-            "audio" => Some(audio_ext(&get("Format")).to_string()),
+            "audio" => Some(audio_ext(&get("Format"), &get("Format profile")).to_string()),
             "text" => Some(text_ext(&get("Format"), &get("Codec ID")).to_string()),
             "menu" => Some("xml".to_string()),
             _ => None,

@@ -227,7 +227,7 @@ fn disk_errors_are_not_damage() {
         assert!(!io_error(l), "{l} เป็นไฟล์เสีย ไม่ใช่อ่านดิสก์ไม่ได้");
     }
     let gone = std::env::temp_dir().join(format!("movie-shelf-ไม่มีไฟล์นี้-{}.mkv", std::process::id()));
-    assert_eq!(exact_pass(&tools(), &gone, 0.0, 10.0).err().as_deref(), Some(IO_FAIL), "เปิดไฟล์ไม่ได้ต้องเป็นตรวจไม่ได้");
+    assert_eq!(exact_pass(&tools(), &gone, 0.0, 10.0, 0.0).err().as_deref(), Some(IO_FAIL), "เปิดไฟล์ไม่ได้ต้องเป็นตรวจไม่ได้");
 }
 
 /// AUDIT 12 พ.ย. 2569 ข้อ 28 · ไฟล์ที่ตรวจโครงไม่ได้ (VOB MPEG) ตรวจแบบเร็วต้องไม่ได้ ok สีเขียว และข้อความต้องไม่บอกว่าโครงไฟล์ครบ

@@ -1,6 +1,7 @@
 /* บันทึก คัดลอก กดหัวใจเฟรม ที่หน้าดูหนังกับหน้าเฟรมใช้ร่วมกัน (BUGS ข้อ 170 · ROADMAP 28.15 28.19 28.20 28.24.6 28.28.3)
    ข้อความแจ้งผลเป็นประโยคเดียวอ่านจบ บอกชื่อไฟล์หรือจำนวน · เฟรมที่บันทึกไว้แล้วบอกว่าบันทึกไว้แล้ว ไม่บันทึกซ้ำ */
-import { clashOf, grabApi, type SaveItem, type SaveOut, type SubDoc, type SubMark, type VidTable } from "../../lib/api";
+import { clashOf, grabApi, type SaveItem, type SaveOut, type SpaceOut, type SubDoc, type SubMark, type VidTable } from "../../lib/api";
+import { fmtSize } from "../../lib/format";
 import { askClash } from "../../lib/renameAsk";
 import { colorOf, planRich } from "../../lib/hdrAsk";
 import type { ToastKind } from "../../components/Toasts";
@@ -42,12 +43,23 @@ function clashed(gm: GrabMovie, e: unknown) {
   return true;
 }
 
+/** แถบเตือนที่ว่างไม่พอก่อนบันทึกหลายภาพ · พอได้ null (AUDIT 2026-12-12 ข้อ 47) */
+export function spaceWarn(sp: SpaceOut | null, n: number): { kind: ToastKind; title: string; detail: string } | null {
+  if (!sp || sp.ok) return null;
+  return { kind: "bad", title: `ที่ว่างในไดรฟ์ ${sp.drive} ไม่พอบันทึก ${n} ภาพ`, detail: `ต้องใช้ราว ${fmtSize(sp.need)} มีว่าง ${fmtSize(sp.free)} ยังไม่ได้บันทึก ลบไฟล์ในไดรฟ์นั้นหรือเปลี่ยนโฟลเดอร์เก็บภาพในหน้าตั้งค่า` };
+}
+
 /** pick ชนิดไฟล์ที่เลือกเองจากเมนู (BUGS ข้อ 179.9) ไม่ถามเรื่อง HDR ซ้ำ HEIC กับหนัง HDR หรือ 10 บิตเก็บสีเต็ม ชนิดอื่นแปลงเป็นภาพ 8 บิต */
 export async function saveFrames(gm: GrabMovie, items: SaveItem[], toast: ToastFn, sub?: SaveSub, pick?: string) {
   if (!items.length) return [];
   // หนัง HDR หรือ 10 บิต ถามก่อนว่าเปลี่ยนเป็น HEIC ไหม (เคยตอบแล้วหรือตั้ง HEIC อยู่แล้วไม่ถาม) · ปิดหน้าต่างไม่บันทึก (BUGS ข้อ 170.5 ④)
   const plan = pick ? await colorOf(gm.movie).then((c) => ({ format: pick, hdr: pick === "heic" && !!(c?.hdr || c?.deep) })) : await planRich(gm.movie, gm.id);
   if (!plan) return [];
+  // บันทึกหลายภาพ เช็กที่ว่างก่อน ตัวเช็กมีอยู่แล้วแต่ไม่ได้ต่อสาย (AUDIT 2026-12-12 ข้อ 47) · เช็กไม่ได้ (ไดรฟ์หลุด) บันทึกต่อตามเดิม
+  if (items.length > 1) {
+    const warn = spaceWarn(await grabApi.space("save", gm.movie, items.length, gm.table.w, gm.table.h, !!plan.hdr).catch(() => null), items.length);
+    if (warn) { toast(warn); return []; }
+  }
   try {
     const outs = await grabApi.save({ movie: gm.movie, id: gm.id, items, dest: "save", ow: gm.table.w, oh: gm.table.h, dry: dry(), sub: sub?.mark ?? null, format: plan.format ?? null, hdr: plan.hdr }, sub?.doc ?? null, sub?.bg ?? null);
     toast(saveSummary(outs));

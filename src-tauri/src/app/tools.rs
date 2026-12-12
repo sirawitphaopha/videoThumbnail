@@ -35,8 +35,9 @@ pub const SHORT_TIMEOUT: Duration = Duration::from_secs(30);
 /// play- เสียงที่ lame กับ Takc ถอดทั้งไฟล์ไว้เล่นในหน้ากราฟ (BUGS ข้อ 164.3) ใช้ถึงปิดโปรแกรม เปิดใหม่กวาดทิ้ง
 /// merge-cover รูปปกใหม่ของงานรวม (merge-cover- กับ merge-cover_land-) · merge-verify- ปกที่ดึงออกมาเทียบตอนตรวจ · sizeprobe- ตัวลองแปลงหาขนาด
 /// delay-preview- ไฟล์ลองฟังดีเลย์ (AUDIT 2026-12-12 ข้อ 54 · เดิมไม่อยู่ในรายการ ปิดโปรแกรมกลางงานแล้วค้างในไดรฟ์ C)
+/// poster- ไฟล์ทำค้างของหน้าใส่โปสเตอร์ · verify- ปกที่ดึงออกมาเทียบตอนตรวจ · decode- ภาพที่ ffmpeg ถอดให้ตัวอ่านรูป (AUDIT 2026-12-12 ข้อ 44)
 /// ภาพซับรูป subimg- เป็นของที่เก็บไว้ใช้ซ้ำ ไม่อยู่ในรายการนี้
-pub const TMP_SWEEP: &[&str] = &["merge-conv-", "merge-vtt-", "merge-chap-", "merge-oldcover-", "merge-cover", "merge-verify-", "sizeprobe-", "delay-preview-", "conv-cover-", "sub-", "att-", "play-"];
+pub const TMP_SWEEP: &[&str] = &["merge-conv-", "merge-vtt-", "merge-chap-", "merge-oldcover-", "merge-cover", "merge-verify-", "sizeprobe-", "delay-preview-", "poster-", "verify-", "decode-", "conv-cover-", "sub-", "att-", "play-"];
 
 /// ที่อยู่โฟลเดอร์เครื่องมือของโปรแกรมที่กำลังรัน
 pub fn tools_dir(app: &AppHandle) -> Result<PathBuf, String> {

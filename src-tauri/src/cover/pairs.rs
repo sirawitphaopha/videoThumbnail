@@ -115,6 +115,12 @@ pub fn player_args(player: Option<&Path>, movie: &Path, pairs: &[Pair]) -> (Opti
     (Some(a), notes)
 }
 
+/// จำนวนไฟล์ที่จับคู่ที่อยู่ในคำสั่งเปิดจริง · VLC กับ PotPlayer รับซับได้ไฟล์เดียว PotPlayer ไม่รับเสียงแยก
+/// (AUDIT 2026-12-12 ข้อ 42 · เดิมนับทุกไฟล์ที่เจอเมื่อคำสั่งมีมากกว่าไฟล์หนัง จอบอกส่ง 3 ไฟล์ทั้งที่ส่งไปไฟล์เดียว)
+pub fn sent_count(args: &[OsString], found: &[Pair]) -> usize {
+    found.iter().filter(|p| args.iter().skip(1).any(|a| a.to_string_lossy().contains(p.path.as_str()))).count()
+}
+
 fn quote(a: &OsString) -> String {
     let s = a.to_string_lossy();
     if s.contains([' ', '(', ')']) { format!("\"{s}\"") } else { s.to_string() }
@@ -157,7 +163,7 @@ pub fn pair_play(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, movie: Strin
     notes.extend(more);
     let name = player.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let (cmd, sent) = match (&player, &args) {
-        (Some(exe), Some(a)) => (format!("{} {}", quote(&exe.clone().into_os_string()), a.iter().map(quote).collect::<Vec<_>>().join(" ")), if a.len() > 1 { found.len() } else { 0 }),
+        (Some(exe), Some(a)) => (format!("{} {}", quote(&exe.clone().into_os_string()), a.iter().map(quote).collect::<Vec<_>>().join(" ")), sent_count(a, &found)),
         _ => (quote(&file.clone().into_os_string()), 0),
     };
     let mut opened = false;

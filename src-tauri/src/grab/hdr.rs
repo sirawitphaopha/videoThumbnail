@@ -57,13 +57,17 @@ pub fn bits_of_pix(pix: &str) -> u32 {
     if pix.is_empty() { 0 } else { 8 }
 }
 
+/// สตรีมภาพที่อ่านชนิดสี · ตัวใหญ่ V ไม่นับรูปปก (attached_pic)
+pub const COLOR_STREAM: &str = "V:0";
+
 static CACHE: Mutex<Option<HashMap<String, ColorInfo>>> = Mutex::new(None);
 
 /// ข้อมูลสีของหนัง จำไว้ตามที่อยู่จนปิดโปรแกรม · อ่านไม่ได้ได้ค่าว่าง (นับเป็นหนังธรรมดา)
 pub fn color_of(tools: &Path, movie: &Path) -> ColorInfo {
     let key = movie.to_string_lossy().to_string();
     if let Some(c) = CACHE.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(&key).cloned())) { return c; }
-    let a: Vec<OsString> = ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt,bits_per_raw_sample,color_transfer,color_primaries,color_space,color_range,width,height", "-of", "json"]
+    // V:0 ข้ามรูปปกที่ฝังอยู่ก่อนแทร็กภาพ ตรงกับตัวถอดภาพที่ใช้ 0:V:0 (AUDIT 2026-12-12 ข้อ 48 · เดิม v:0 MP4 ที่ปกมาก่อน หนัง HDR ถูกอ่านเป็นสีของรูปปก)
+    let a: Vec<OsString> = ["-v", "error", "-select_streams", COLOR_STREAM, "-show_entries", "stream=pix_fmt,bits_per_raw_sample,color_transfer,color_primaries,color_space,color_range,width,height", "-of", "json"]
         .iter().map(OsString::from).chain(std::iter::once(movie.as_os_str().to_os_string())).collect();
     let c = run_tool_timeout(tools, "ffprobe", &a, std::time::Duration::from_secs(30)).ok()
         .filter(|o| tool_succeeded("ffprobe", &o.status))

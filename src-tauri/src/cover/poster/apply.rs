@@ -202,194 +202,22 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
 
     let mut notes: Vec<String> = vec![];
     let result_counts: Counts;
-    let mut verified = false;
+    let verified: bool;
 
+    let job = ApplyJob {
+        app, d: &d, src: &src, target: &target, partial: &partial, mode, land, cover_name: &cover_name, mime, cover_file: &cover_file, poster_sha: &poster_sha,
+        src_json: &src_json, src_streams: &src_streams, src_duration, untouched: &untouched, check_output: req.check_output, drop: &req.drop, emit: &emit, stop: &stop,
+    };
     if mode == "cover" {
-        // ① MKV อยู่แล้ว · ลบเฉพาะปกเดิมแนวเดียวกับรูปใหม่ ปกอีกแนวเก็บไว้ แล้วแนบใหม่ ในคำสั่งเดียว · ชื่อกับชนิดมาก่อนคำสั่งแนบ (TECH-REVIEW ข้อ 2)
-        emit("กำลังเปลี่ยนรูปแนบ", 10.0, None, req.check_output.then_some("ตรวจไฟล์ใหม่"));
-        let atts = mkv_attachments(&d.tools, &src).map_err(|e| fail("tool", "อ่านไฟล์แนบเดิมไม่ได้", vec![e, untouched.clone()]))?;
-        // ปกเดิมแต่ละอันเป็นแนวไหน · cover_land = แนวนอน · cover.* ดูสัดส่วนจริง (รูปแนวนอนที่แนบชื่อ cover ก่อนมีระบบนี้)
-        let olds: Vec<(String, bool)> = atts.iter().filter_map(|a| {
-            let st = crate::media::probe::att_stem(&a.0);
-            (st == "cover" || st == "cover_land").then(|| (a.0.clone(), st == "cover_land" || attachment_is_land(&d, &src, a.2).unwrap_or(false)))
-        }).collect();
-        let mut drops: Vec<String> = olds.iter().filter(|o| o.1 == land).map(|o| o.0.clone()).collect();
-        let others: Vec<&(String, bool)> = olds.iter().filter(|o| o.1 != land).collect();
-        // ปกแนวนอนเก่าชื่อ cover.* ตอนใส่ปกตั้ง · เปลี่ยนชื่อเป็น cover_land ไม่ลบ (มี cover_land อยู่แล้ว อันชื่อ cover ซ้ำแนว ลบได้)
-        let mut rename: Option<(String, String)> = None;
-        if !land {
-            let has_land_name = others.iter().any(|o| crate::media::probe::att_stem(&o.0) == "cover_land");
-            for o in others.iter().filter(|o| crate::media::probe::att_stem(&o.0) == "cover") {
-                if has_land_name || rename.is_some() { drops.push(o.0.clone()); }
-                else { rename = Some((o.0.clone(), format!("cover_land.{}", Path::new(&o.0).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "jpg".into())))); }
-            }
-        }
-        let keep_other = !others.is_empty();
-        let mut args: Vec<OsString> = vec![src.as_os_str().to_owned()];
-        for n in &drops {
-            args.push("--delete-attachment".into());
-            args.push(format!("name:{n}").into());
-        }
-        if let Some((from, to)) = &rename {
-            args.extend(["--attachment-name".into(), to.into(), "--update-attachment".into(), format!("name:{from}").into()]);
-            notes.push(format!("ปกแนวนอนเดิมชื่อ {from} เปลี่ยนชื่อเป็น {to} ตามธรรมเนียมปกแนวนอน"));
-        }
-        args.extend(["--attachment-name".into(), cover_name.clone().into(), "--attachment-mime-type".into(), mime.into(), "--add-attachment".into(), cover_file.as_os_str().to_owned()]);
-        if keep_other {
-            notes.push(if land { "ปกแนวตั้งเดิมยังอยู่ในไฟล์ ชั้นวางสลับดูได้".into() } else { "ปกแนวนอนเดิมยังอยู่ในไฟล์ ชั้นวางสลับดูได้".into() });
-        }
-        // เช็กซ้ำตรงจังหวะที่เขียนจริง · ตรวจไฟล์ต้นทางของไฟล์ใหญ่ใช้หลายนาที ระหว่างนั้นผู้ใช้อาจเปิดหนังเรื่องนี้ดู (ผู้ช่วยตรวจโค้ดเจอ)
-        if !not_in_use(&src) {
-            return Err(fail("inuse", "ไฟล์ถูกเปิดอยู่ในโปรแกรมอื่น", vec!["ถูกเปิดระหว่างตรวจไฟล์ต้นทาง ยังไม่ได้แก้ไฟล์ ปิดโปรแกรมเล่นหนังก่อน แล้วกดลองใหม่".into(), untouched.clone()]));
-        }
-        let out = run_tool_timeout(&d.tools, "mkvpropedit", &args, Duration::from_secs(300))
-            .map_err(|e| fail("tool", "เปลี่ยนรูปแนบไม่สำเร็จ", vec![e]))?;
-        if !tool_succeeded("mkvpropedit", &out.status) {
-            return Err(fail("tool", "เปลี่ยนรูปแนบไม่สำเร็จ", vec![String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.contains("Error")).collect::<Vec<_>>().join(" ")]));
-        }
-        // ตรวจ · ปกมีอันเดียว ชื่อ ชนิดถูก ดึงออกมาแล้ว hash ตรงกับรูปที่ทำ · แทร็กเท่าเดิม
-        emit("กำลังตรวจไฟล์ใหม่", 80.0, None, None);
-        let check = || -> Result<Counts, (String, String)> {
-            verify_cover(&d, &target, &cover_name, mime, &poster_sha).map_err(|e| ("ตรวจรูปแนบไม่ผ่าน".to_string(), e))?;
-            // ปกอีกแนวที่ตั้งใจเก็บไว้ ต้องยังอยู่ (ไฟล์จากที่อื่นอาจมีปกอีกแนวมากกว่าหนึ่งอัน เช่น cover.jpg กับ cover.png · เดิมนับว่าต้องเท่ากับ 1 พอดี ขึ้นแดงทั้งที่แนบสำเร็จ ผู้ช่วยตรวจโค้ดเจอ)
-            let other_stem = if land { "cover" } else { "cover_land" };
-            let kept = mkv_attachments(&d.tools, &target).map(|a| a.iter().filter(|x| crate::media::probe::att_stem(&x.0) == other_stem).count()).unwrap_or(0);
-            if (kept >= 1) != keep_other {
-                return Err(("ปกอีกแนวในไฟล์ไม่ตรงกับที่ควรเป็น".into(), format!("{other_stem} ควร{} เจอ {kept} อัน", if keep_other { "ยังอยู่" } else { "ไม่มี" })));
-            }
-            let after = ffprobe_json(&d.tools, &target).map(|j| count(&streams_of(&j))).unwrap_or_default();
-            if after != count(&src_streams) {
-                return Err(("แทร็กในไฟล์เปลี่ยนไปหลังเปลี่ยนรูปแนบ".into(), format!("เดิม {:?} ตอนนี้ {:?}", count(&src_streams), after)));
-            }
-            Ok(after)
-        };
-        match check() {
-            Ok(after) => { verified = true; result_counts = after; }
-            Err((title, why)) => {
-                // ไฟล์ถูกแก้ไปแล้ว จดขนาดกับปกใหม่ลงคลัง · บอกตรง ๆ ว่าแนบปกใหม่ไปแล้ว
-                // ตรวจไม่ผ่าน ชั้นวางขึ้นว่าไฟล์เปลี่ยนหลังตรวจ ไม่จดค่า hash ของไฟล์ที่น่าสงสัยเป็นฐาน (AUDIT-2026-12-12 ข้อ 15 · BUGS ข้อ 441.4)
-                crate::app::library::refresh_own_edit(app, &target, true, &|pct| emit("กำลังจดค่า hash ใหม่", pct, None, None));
-                return Err(fail("verify", title, vec![why, "แนบปกใหม่ลงไฟล์แล้ว โดยภาพ เสียง และซับไม่ได้ถูกแปลงใหม่  ควรตรวจละเอียดเรื่องนี้".into()]));
-            }
-        }
+        // ① MKV อยู่แล้ว แก้รูปแนบในไฟล์เดิม (apply_cover.rs)
+        result_counts = replace_cover(&job, &mut notes)?;
+        verified = true;
     } else {
-        // ② ③ ทำไฟล์ใหม่เป็น .partial ในโฟลเดอร์เดียวกัน
-        let _ = std::fs::remove_file(&partial); // .partial ของรอบก่อนที่ค้าง เป็นของโปรแกรมเอง ไม่ใช่ไฟล์หนัง
-        tracked = Some(crate::app::inflight::track(&partial, Some(&target), crate::app::inflight::Kind::Temp));
-        let phase = if mode == "mp4" { "กำลังส่งออกเป็น MP4" } else { "กำลังห่อเป็น MKV" };
-        let next = if req.check_output { Some("ตรวจไฟล์ใหม่") } else { None };
-        emit(phase, 0.0, None, next);
-        let kept: Vec<&StreamInfo> = src_streams.iter().filter(|s| !req.drop.contains(&s.index)).collect();
-        let args: Vec<OsString> = if mode == "mp4" {
-            let mut a: Vec<OsString> = ["-hide_banner", "-nostdin", "-n", "-v", "error", "-progress", "pipe:1", "-nostats", "-i"].iter().map(OsString::from).collect();
-            a.push(src.as_os_str().to_owned());
-            a.push("-i".into());
-            a.push(cover_file.as_os_str().to_owned());
-            for s in &kept {
-                a.push("-map".into());
-                a.push(format!("0:{}", s.index).into());
-            }
-            let nvideo = kept.iter().filter(|s| s.kind == "video").count();
-            a.extend(["-map", "1:v", "-c", "copy", "-c:s", "mov_text"].iter().map(OsString::from));
-            a.push(format!("-disposition:v:{nvideo}").into());
-            a.push("attached_pic".into());
-            a.extend(["-map_metadata", "0", "-f", "mp4"].iter().map(OsString::from));
-            a.push(partial.as_os_str().to_owned());
-            a
-        } else {
-            let mut a: Vec<OsString> = ["--gui-mode", "--ui-language", "en", "-o"].iter().map(OsString::from).collect();
-            a.push(partial.as_os_str().to_owned());
-            // ปกที่ฝังในต้นทาง (MP4 M4V MOV) mkvmerge ยกมาเป็นไฟล์แนบชื่อ cover.* เอง · ชนกับรูปใหม่ได้ปกชื่อซ้ำสองอัน ตรวจไม่ผ่าน (ผู้ช่วยตรวจโค้ดเจอ ลองแล้วจริง)
-            // เก็บปกเดิมเฉพาะตอนรูปใหม่เป็นแนวนอน (cover_land) และปกเดิมเป็นแนวตั้งทั้งหมด ชื่อไม่ชน ชั้นวางสลับดูได้ · นอกนั้นไม่ยกไฟล์แนบของต้นทางมา
-            let old_pics: Vec<(u64, u64)> = src_json["streams"].as_array().map(|a| a.iter()
-                .filter(|s| s["disposition"]["attached_pic"].as_i64() == Some(1))
-                .map(|s| (s["width"].as_u64().unwrap_or(0), s["height"].as_u64().unwrap_or(0))).collect()).unwrap_or_default();
-            let keep_old = land && !old_pics.is_empty() && old_pics.iter().all(|&(w, h)| w <= h);
-            if !keep_old { a.push("--no-attachments".into()); }
-            if keep_old { notes.push("ปกแนวตั้งที่ฝังในไฟล์ต้นทางยกมาด้วย ชั้นวางสลับดูได้".into()); }
-            else if !old_pics.is_empty() { notes.push("ปกที่ฝังในไฟล์ต้นทางไม่ได้ยกมา ใช้รูปที่ใส่แทน".into()); }
-            a.push(src.as_os_str().to_owned());
-            a.extend(["--attachment-name".into(), cover_name.clone().into(), "--attachment-mime-type".into(), mime.into(), "--attach-file".into(), cover_file.as_os_str().to_owned()]);
-            a
-        };
-        let t0 = Instant::now();
-        let mut last = Instant::now() - Duration::from_secs(1);
-        let total = src_duration.unwrap_or(0.0);
-        let tool = if mode == "mp4" { "ffmpeg" } else { "mkvmerge" };
-        let mut tool_errors: Vec<String> = vec![];
-        let r = run_live(&d.tools, tool, &args, &stop, &mut |l| {
-            let pct = if let Some(p) = l.strip_prefix("#GUI#progress ").and_then(|v| v.trim_end_matches('%').parse::<f64>().ok()) {
-                Some(p)
-            } else if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()) {
-                (total > 0.0).then(|| (us / 1e6 / total * 100.0).clamp(0.0, 100.0))
-            } else {
-                if l.starts_with("#GUI#error") || l.starts_with("Error:") { tool_errors.push(l.to_string()); }
-                None
-            };
-            if let Some(p) = pct {
-                if last.elapsed() >= Duration::from_millis(100) {
-                    last = Instant::now();
-                    emit(phase, p, eta(t0, p), next);
-                }
-            }
-        });
-        let r = r.map_err(|e| { let _ = std::fs::remove_file(&partial); fail("tool", "เรียกเครื่องมือไม่ได้", vec![e, untouched.clone()]) })?;
-        match r {
-            Run::Cancelled => {
-                let _ = std::fs::remove_file(&partial);
-                return Err(cancelled(&untouched, Some(&partial)));
-            }
-            Run::Done(status, stderr) => {
-                if !tool_succeeded(tool, &status) || !partial.exists() {
-                    let _ = std::fs::remove_file(&partial);
-                    let msg = tool_errors.first().cloned().or_else(|| stderr.lines().find(|l| !l.trim().is_empty()).map(String::from)).unwrap_or_default();
-                    return Err(fail("tool", if mode == "mp4" { "ส่งออก MP4 ไม่สำเร็จ" } else { "ห่อเป็น MKV ไม่สำเร็จ" }, vec![msg.chars().take(160).collect(), untouched]));
-                }
-            }
-        }
-        emit(phase, 100.0, Some(0.0), next);
-
-        // ตรวจไฟล์ใหม่เทียบต้นทาง · ภาพ เสียง ซับ ชนิดเดิม จำนวนเท่าเดิม ความยาวต่างไม่เกิน 0.1 วินาที · มีปก
-        let new_json = ffprobe_json(&d.tools, &partial).map_err(|e| { let _ = std::fs::remove_file(&partial); fail("verify", "อ่านไฟล์ใหม่ไม่ได้", vec![e, untouched.clone()]) })?;
-        let new_streams = streams_of(&new_json);
-        result_counts = count(&new_streams);
-        if req.check_output {
-            emit("กำลังตรวจไฟล์ใหม่", 100.0, None, None);
-            // ซับตัวหนังสือเปลี่ยนชนิดตามมาตรฐานของไฟล์ปลายทาง ไม่ใช่การแปลงภาพเสียงใหม่ · MP4 → mov_text · MKV เก็บซับของ MP4 เป็น SRT
-            let as_target = |s: &StreamInfo| -> String {
-                match (s.kind.as_str(), mode, s.codec.as_str()) {
-                    ("subtitle", "mp4", _) => "mov_text".into(),
-                    ("subtitle", _, "mov_text") => "subrip".into(),
-                    _ => s.codec.clone(),
-                }
-            };
-            let want: Vec<(String, String)> = kept.iter().map(|s| (s.kind.clone(), as_target(s))).collect();
-            let got: Vec<(String, String)> = new_streams.iter().map(|s| (s.kind.clone(), s.codec.clone())).collect();
-            let dur_ok = match (src_duration, duration_of(&new_json)) { (Some(a), Some(b)) => (a - b).abs() <= 0.1, _ => true };
-            let cover_ok = if mode == "mp4" { has_attached_pic(&new_json) } else { verify_cover(&d, &partial, &cover_name, mime, &poster_sha).is_ok() };
-            if want != got || !dur_ok || !cover_ok {
-                let _ = std::fs::remove_file(&partial);
-                let mut why = vec![];
-                if want != got {
-                    let show = |v: &[(String, String)]| v.iter().map(|(k, c)| format!("{}{c}", kind_word(k))).collect::<Vec<_>>().join(" ");
-                    why.push(format!("แทร็กไม่ตรงต้นทาง ต้นทาง {} แต่ไฟล์ใหม่ {}", show(&want), show(&got)));
-                }
-                if !dur_ok { why.push(format!("ความยาวต่างกัน {:.2} กับ {:.2} วินาที", src_duration.unwrap_or(0.0), duration_of(&new_json).unwrap_or(0.0))); }
-                if !cover_ok { why.push("ไม่เจอปกในไฟล์ใหม่".into()); }
-                why.push("ลบไฟล์ใหม่ที่ไม่ผ่านแล้ว".into());
-                why.push(untouched);
-                return Err(fail("verify", "ไฟล์ใหม่ตรวจไม่ผ่าน", why));
-            }
-            verified = true;
-        }
-        if mode == "mp4" {
-            for s in src_streams.iter().filter(|s| req.drop.contains(&s.index)) {
-                notes.push(format!("ทิ้ง{} {} ตามที่เลือก", kind_word(&s.kind), s.lang.clone().unwrap_or_default()));
-            }
-            if src_streams.iter().any(|s| s.mp4 == "style" && !req.drop.contains(&s.index)) {
-                notes.push("ซับ ASS เหลือตัวหนังสือล้วน สีกับฟอนต์หาย".into());
-            }
-        }
+        // ② ③ ทำไฟล์ใหม่เป็น .partial ในโฟลเดอร์เดียวกัน (apply_new.rs)
+        let (counts, ok, t) = make_new(&job, &mut notes)?;
+        result_counts = counts;
+        verified = ok;
+        tracked = Some(t);
     }
 
     // ไฟล์เดิม · ย้ายไปโฟลเดอร์ไฟล์เดิม หรือลงถังขยะ (เฉพาะหลังตรวจผ่าน) · แก้ในไฟล์เดียวกันไม่มีไฟล์เดิม
@@ -416,7 +244,7 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
 }
 
 /// ไฟล์แนบเลขนี้เป็นรูปแนวนอนไหม · ดึงออกมาที่โฟลเดอร์ชั่วคราวของโปรแกรม อ่านขนาด แล้วลบ
-fn attachment_is_land(d: &Dirs, file: &Path, id: u64) -> Option<bool> {
+pub(super) fn attachment_is_land(d: &Dirs, file: &Path, id: u64) -> Option<bool> {
     let out = d.work.join(format!("att-{}", pi::unique()));
     let mut target = OsString::from(format!("{id}:"));
     target.push(out.as_os_str());
@@ -427,7 +255,7 @@ fn attachment_is_land(d: &Dirs, file: &Path, id: u64) -> Option<bool> {
 }
 
 /// ปกแนวเดียวกัน (ชื่อ cover หรือ cover_land ตามรูปใหม่) มีอันเดียว ชื่อกับชนิดถูก ดึงออกมาแล้ว hash ตรงกับรูปที่โปรแกรมทำ
-fn verify_cover(d: &Dirs, file: &Path, name: &str, mime: &str, sha: &str) -> Result<(), String> {
+pub(super) fn verify_cover(d: &Dirs, file: &Path, name: &str, mime: &str, sha: &str) -> Result<(), String> {
     let atts = mkv_attachments(&d.tools, file)?;
     let stem = crate::media::probe::att_stem(name);
     let covers: Vec<&(String, String, u64)> = atts.iter().filter(|a| crate::media::probe::att_stem(&a.0) == stem).collect();

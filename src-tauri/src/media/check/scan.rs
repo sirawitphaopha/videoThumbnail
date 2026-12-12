@@ -228,10 +228,24 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
     Ok(Some(rough))
 }
 
-/// รอบสอง ffprobe ถอดแบบเส้นเดียวเฉพาะช่วง from–to · ข้อความผิดพลาดแปะมากับภาพที่ถอดตอนนั้น ได้เวลาแม่นทุกภาพ
-pub(crate) fn exact_pass(tools: &Path, path: &Path, from: f64, to: f64) -> Result<Vec<Hit>, String> {
+/// เวลาเริ่มของไฟล์ (format.start_time) · TS M2TS มักไม่เริ่มที่ศูนย์ · อ่านไม่ได้ได้ 0
+pub(crate) fn start_time(tools: &Path, path: &Path) -> f64 {
+    let args: Vec<OsString> = vec!["-v".into(), "error".into(), "-show_entries".into(), "format=start_time".into(), "-of".into(), "default=nw=1:nk=1".into(), path.into()];
+    crate::app::tools::run_tool_timeout(tools, "ffprobe", &args, Duration::from_secs(30)).ok()
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok()).filter(|t| t.is_finite() && *t > 0.0).unwrap_or(0.0)
+}
+
+/// เวลาของ ffprobe (นับรวมเวลาเริ่มของไฟล์) เป็นเวลาที่นับจากต้นเรื่องแบบที่รอบแรกกับโปรแกรมเล่นใช้
+pub(crate) fn rel_time(t: f64, offset: f64) -> f64 {
+    (t - offset).max(0.0)
+}
+
+/// รอบสอง ffprobe ถอดแบบเส้นเดียวเฉพาะช่วง from–to (นับจากต้นเรื่อง) · ข้อความผิดพลาดแปะมากับภาพที่ถอดตอนนั้น ได้เวลาแม่นทุกภาพ
+/// offset = เวลาเริ่มของไฟล์ · ffprobe ใช้เวลาจริงในไฟล์ ช่วงที่สั่งบวก offset เวลาที่ได้ลบ offset (AUDIT 2026-12-12 ข้อ 46 · เดิมไฟล์ที่เริ่มที่ 10 วินาที บอกนาทีที่เสียคลาด 10 วินาที)
+pub(crate) fn exact_pass(tools: &Path, path: &Path, from: f64, to: f64, offset: f64) -> Result<Vec<Hit>, String> {
+    let (a, b) = (from + offset, to + offset);
     let args: Vec<OsString> = vec![
-        "-v".into(), "error".into(), "-read_intervals".into(), format!("{from:.3}%{to:.3}").into(), "-show_log".into(), "16".into(),
+        "-v".into(), "error".into(), "-read_intervals".into(), format!("{a:.3}%{b:.3}").into(), "-show_log".into(), "16".into(),
         "-show_entries".into(), "frame=media_type,best_effort_timestamp_time:log=context,level".into(),
         "-of".into(), "compact=p=0".into(), path.into(),
     ];
@@ -245,7 +259,7 @@ pub(crate) fn exact_pass(tools: &Path, path: &Path, from: f64, to: f64) -> Resul
     for l in String::from_utf8_lossy(&out.stdout).lines() {
         let (frame, t, video, errs) = parse_frame(l);
         if frame {
-            if let Some(t) = t { last_t = t; }
+            if let Some(t) = t { last_t = rel_time(t, offset); }
             last_video = video;
         }
         for _ in 0..errs {
@@ -278,13 +292,14 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
     let truncated = short_tail || matches!(s, Structure::Truncated(_)) || died.is_some();
     let tail_word = if died.is_some() && !short_tail { "และ ffmpeg หยุดถอดกลางเรื่อง" } else { "และไฟล์ขาดท้าย" };
     let rough_spots = merge_hits(&rough.hits, MERGE_GAP);
+    let offset = if rough_spots.is_empty() { 0.0 } else { start_time(tools, path) };
     let mut hits = Vec::new();
     for (k, sp) in rough_spots.iter().enumerate() {
         if stop() {
             return Ok(None);
         }
         // ความคืบหน้าตามหลังตัวถอดรหัส จุดจริงอยู่หลังเวลาคร่าวได้ไม่กี่วินาที
-        let exact = exact_pass(tools, path, (sp.start - 5.0).max(0.0), sp.end + 15.0)?;
+        let exact = exact_pass(tools, path, (sp.start - 5.0).max(0.0), sp.end + 15.0, offset)?;
         if !exact.is_empty() {
             hits.extend(exact);
         } else if !(truncated && sp.start >= rough.last - 10.0) {

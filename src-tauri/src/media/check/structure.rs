@@ -119,10 +119,14 @@ fn boxes(f: &mut File, size: u64) -> std::io::Result<Structure> {
         if &kind == b"moov" {
             moov = true;
         }
-        if pos + len > size {
-            return Ok(Structure::Truncated(Some(pos + len - size)));
+        // ขนาดกล่องเพี้ยนจนบวกแล้วล้น นับว่าเสีย ไม่วนหรือได้ผลผิด (AUDIT 2026-12-12 ข้อ 50)
+        let Some(end) = pos.checked_add(len) else {
+            return Ok(Structure::Broken(format!("ขนาดกล่อง {} เพี้ยน", String::from_utf8_lossy(&kind))));
+        };
+        if end > size {
+            return Ok(Structure::Truncated(Some(end - size)));
         }
-        pos += len;
+        pos = end;
     }
     Ok(if moov { Structure::Complete } else { Structure::Broken("ไม่มีสารบัญของไฟล์ (moov) เล่นไม่ได้".into()) })
 }

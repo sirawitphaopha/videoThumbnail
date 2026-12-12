@@ -184,14 +184,15 @@ pub fn check_start(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, ids: Vec<S
         return Err(format!("ไม่รู้จักแบบตรวจ {mode}"));
     }
     let tools = crate::app::tools::tools_dir(&app)?;
-    if RUNNING.swap(true, Ordering::SeqCst) {
+    // ธงคืนเองตอนออกจากขอบเขต รวมตอนตัวตรวจพังกลางทาง (AUDIT 2026-12-12 ข้อ 50 · เดิมคืนหลังบรรทัดตรวจ พังครั้งเดียวปุ่มตรวจค้างจนปิดโปรแกรม)
+    let Some(running) = crate::app::lock::Running::take(&RUNNING) else {
         return Err("กำลังตรวจชุดก่อนอยู่ รอให้เสร็จ หรือกดหยุดตรวจทั้งชุดก่อน".into());
-    }
+    };
     STOP.store(false, Ordering::SeqCst);
     let lib = lib.inner().clone();
     std::thread::spawn(move || {
         let r = run_batch(&app, &lib, &tools, &ids, &mode);
-        RUNNING.store(false, Ordering::SeqCst);
+        drop(running);
         let _ = app.emit("check-finished", r);
     });
     Ok(())
@@ -386,3 +387,6 @@ pub use structure::*;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "audit_tests.rs"]
+mod audit_tests;
