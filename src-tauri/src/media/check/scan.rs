@@ -95,6 +95,9 @@ const AUDIO_DECODERS: [&str; 22] = ["aac", "aac_fixed", "ac3", "ac3_fixed", "eac
 /// ข้อความผิดพลาดของ ffmpeg หนึ่งบรรทัด เสียที่ไหน · (ภาพ, เสียง) · None = ไม่ใช่ข้อความผิดพลาด (บรรทัดความคืบหน้า key=value)
 pub(crate) fn error_kind(line: &str) -> Option<(bool, bool)> {
     let l = line.trim();
+    // ffmpeg ย่อข้อความซ้ำเป็น Last message repeated N times ไม่มีป้ายตัวถอด เดิมนับเป็นเสียทั้งภาพและเสียง
+    // ตรวจ CRC แล้วบรรทัดนี้ขึ้นบ่อย ข้อความแรกนับไปแล้ว จุดใกล้กันรวมเป็นจุดเดียวอยู่แล้ว (BUGS ข้อ 482.8)
+    if l.starts_with("Last message repeated") { return None; }
     // บรรทัดความคืบหน้าเป็น ชื่อ=ค่า ชื่อเป็นตัวเล็ก ตัวเลข ขีดล่าง · ค่ามีช่องว่างได้ เช่น speed= 100x (เคยนับเป็นข้อความผิดพลาด)
     let key = l.split('=').next().unwrap_or("");
     if l.is_empty() || (l.contains('=') && !key.is_empty() && key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')) {
@@ -115,6 +118,12 @@ pub(crate) fn error_kind(line: &str) -> Option<(bool, bool)> {
     let audio = AUDIO_DECODERS.contains(&name) || name.starts_with("pcm_") || name.starts_with("adpcm_");
     Some((!audio, audio))
 }
+
+/// ตรวจ CRC กับโครงข้อมูลตอนถอด ทั้งรอบหยาบ (ffmpeg) และรอบหาเวลาแม่น (ffprobe) (AUDIT-2026-12-12 ข้อ 83 · BUGS ข้อ 482.8)
+/// ค่าตั้งต้นของ ffmpeg ไม่ตรวจ CRC ของตัวถอดหลายตัว FLAC ที่บิตเพี้ยนกลางเฟรมถอดผ่านเงียบ ต้นแบบ foobar2000 Verify Integrity กับ ffmpeg -err_detect
+/// ลองบนเครื่องคลาวด์ FLAC ใน MKV พลิกบิต 5 จุด เดิมไม่ขึ้นสักบรรทัด ใส่แล้วขึ้น CRC error ทุกจุด AC-3 ขึ้น frame CRC mismatch
+/// ไฟล์ดี FLAC AC-3 H.264 MP3 HEVC AAC DTS ไม่มีข้อความเลย · ไม่ใส่ explode ถอดต่อหลังเจอที่เสีย
+pub(crate) const ERR_DETECT: [&str; 2] = ["-err_detect", "crccheck+bitstream"];
 
 /// ข้อความที่บอกว่าอ่านไฟล์จากดิสก์ไม่ได้ (ไดรฟ์หลุด สายหลวม ไฟล์ถูกย้าย) ไม่ใช่ภาพแตกหรือเสียงหาย
 /// เดิมนับเป็นจุดเสียทั้งภาพและเสียง ไฟล์ดีขึ้นว่าเสียหาย (AUDIT 12 พ.ย. 2569 ข้อ 29)
@@ -164,7 +173,7 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
     let args: Vec<OsString> = vec![
         "-nostdin".into(), "-hide_banner".into(), "-n".into(), "-v".into(), "error".into(), "-progress".into(), "pipe:2".into(),
         // 4 เธรด ไม่กินทั้ง 12 เธรดเป็นชั่วโมง · รายงาน 5 ครั้งต่อวินาทีจาก 20 เวลาคร่าวยังคลาดไม่กี่วินาที อยู่ในช่วงที่รอบสองหา (ก่อน 5 หลัง 15 วินาที) · BUGS ข้อ 196.2
-        "-stats_period".into(), "0.2".into(), "-threads".into(), "4".into(), "-i".into(), path.into(), "-map".into(), "0:V?".into(), "-map".into(), "0:a?".into(),
+        "-stats_period".into(), "0.2".into(), "-threads".into(), "4".into(), ERR_DETECT[0].into(), ERR_DETECT[1].into(), "-i".into(), path.into(), "-map".into(), "0:V?".into(), "-map".into(), "0:a?".into(),
         "-f".into(), "null".into(), "-".into(),
     ];
     let mut child = crate::app::tools::tool_command(tools, "ffmpeg", &args).stdout(Stdio::null()).stderr(Stdio::piped())
@@ -247,7 +256,7 @@ pub(crate) fn exact_pass(tools: &Path, path: &Path, from: f64, to: f64, offset: 
     let args: Vec<OsString> = vec![
         "-v".into(), "error".into(), "-read_intervals".into(), format!("{a:.3}%{b:.3}").into(), "-show_log".into(), "16".into(),
         "-show_entries".into(), "frame=media_type,best_effort_timestamp_time:log=context,level".into(),
-        "-of".into(), "compact=p=0".into(), path.into(),
+        "-of".into(), "compact=p=0".into(), ERR_DETECT[0].into(), ERR_DETECT[1].into(), path.into(),
     ];
     let out = crate::app::tools::run_tool_timeout(tools, "ffprobe", &args, Duration::from_secs(600))?;
     // ffprobe เปิดไฟล์ไม่ได้ (ไดรฟ์หลุด) ได้ผลว่าง เดิมถือว่าไม่เจอแล้วใช้จุดคร่าวจากรอบแรกแทน (AUDIT ข้อ 29)

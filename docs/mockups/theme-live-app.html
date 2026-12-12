@@ -298,6 +298,9 @@
     // รูปที่กดใช้ไว้ก่อนเปิดรูปใหม่ ยกเลิกหน้าครอปแล้วคืน แบบ stash_for_open ฝั่ง Rust (AUDIT ข้อ 42)
     poster_restore: () => { if (!_pc.prev) return false; _pc.prev = false; _pc.chosen = true; return true; },
     poster_folder_images: () => [],
+    // ปกเดิมที่เก็บไว้ตอนเปลี่ยนปก (AUDIT-2026-12-12 ข้อ 77 · BUGS ข้อ 482.2) ค่าตั้งต้นไม่มี ตัวตรวจ check-old-cover ตั้งเองผ่าน __fxOver
+    poster_old_covers: () => [],
+    poster_restore_old: () => "cover.jpg",
     poster_inspect: (a) => ({ path: a.path, name: String(a.path).split("\\").pop(), ext: "mkv", size: 8e9, duration: 6600, width: 3840, height: 2160, streams: [{ index: 0, kind: "video", codec: "hevc", lang: null, mp4: "ok", why: null }, { index: 1, kind: "audio", codec: "eac3", lang: "tha", mp4: "ok", why: null }, { index: 2, kind: "subtitle", codec: "subrip", lang: "tha", mp4: "style", why: "ซับข้อความแปลงเป็นแบบ MP4" }], counts: { video: 1, audio: 1, subs: 1 }, free: 5e11, drive: "D:" }),
   };
   const missing = (window.__missing = new Set());

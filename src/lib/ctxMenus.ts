@@ -13,7 +13,7 @@ export const MENUS: MenuDef[] = [
   { id: "shelf", title: "หนังบนชั้นวาง", where: "คลิกขวาที่ปกหรือแถวในตารางของชั้นวาง", items: [
     { id: "watch", label: "ดูใน Medikammer", subs: "ต่อจากที่ค้าง ตั้งแต่ต้น" }, { id: "grab", label: "แยกเฟรม" },
     { id: "play", label: "เปิดเล่นด้วยโปรแกรมที่ตั้งไว้" }, { id: "playWith", label: "เปิดเล่นด้วยโปรแกรมอื่น", subs: "โปรแกรมเล่นหนังอื่นในเครื่อง" }, { id: "rename", label: "เปลี่ยนชื่อ" },
-    { id: "poster", label: "เปลี่ยนโปสเตอร์" }, { id: "check", label: "ตรวจไฟล์" }, { id: "info", label: "MediaInfo" }, { id: "reveal", label: "เปิดโฟลเดอร์" },
+    { id: "poster", label: "เปลี่ยนโปสเตอร์" }, { id: "oldCover", label: "คืนปกเดิม", note: "ขึ้นเฉพาะไฟล์ MKV กดได้เมื่อมีปกเดิมที่เก็บไว้ตอนเปลี่ยนโปสเตอร์" }, { id: "check", label: "ตรวจไฟล์" }, { id: "info", label: "MediaInfo" }, { id: "reveal", label: "เปิดโฟลเดอร์" },
     { id: "link", label: "จับคู่รูปปก" }, { id: "graph", label: "กราฟเสียง" }, { id: "av", label: "เสียงและซับ" }, { id: "bitrate", label: "Bitrate" },
     { id: "coverPick", label: "สลับปกที่แสดง" }, { id: "recrop", label: "ครอปปกจับคู่ใหม่" }, { id: "rechange", label: "เปลี่ยนรูปปกจับคู่" }, { id: "unlink", label: "เอาปกจับคู่ออก" },
     { id: "rate", label: "ให้ดาว" }, { id: "copyPath", label: "คัดลอกที่อยู่ไฟล์" }, { id: "copyName", label: "คัดลอกชื่อเรื่อง" },

@@ -137,6 +137,15 @@ fn tells_video_audio_and_container_errors_apart() {
 }
 
 #[test]
+fn crc_errors_of_audio_are_audio_and_repeat_lines_are_not_new_errors() {
+    // บรรทัดจริงจาก ffmpeg -err_detect crccheck+bitstream กับ FLAC และ AC-3 ใน MKV ที่พลิกบิต (AUDIT-2026-12-12 ข้อ 83 · BUGS ข้อ 482.8)
+    assert_eq!(error_kind("[flac @ 0x55d44b59d3c0] CRC error at PTS 5952"), Some((false, true)));
+    assert_eq!(error_kind("[ac3 @ 0x5613a9b3fac0] frame CRC mismatch"), Some((false, true)));
+    assert_eq!(error_kind("    Last message repeated 4 times"), None);
+    assert_eq!(ERR_DETECT, ["-err_detect", "crccheck+bitstream"]);
+}
+
+#[test]
 fn seek_args_for_each_player() {
     let f = Path::new("D:/หนัง/เรื่อง.mkv");
     let s = |p: &str| seek_args(Path::new(p), f, 4350.7).map(|v| v.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>());

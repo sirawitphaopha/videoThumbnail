@@ -46,6 +46,11 @@
 .lst-edge { fill: none; stroke: var(--win); stroke-width: 1.5; stroke-linejoin: round; }
 .lst-mark { stroke: var(--txt2); stroke-width: 1; stroke-dasharray: 3 3; opacity: .55; }
 .lst-mlab { fill: var(--txt2); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* รุ่นเด่นกับหลักไมล์ตัวโปรแกรมครบแสนบรรทัด (BUGS ข้อ 481) รุ่นเด่นใช้สีหลักของโทน เส้นทึบหนากว่าเส้นรุ่นอื่น · หลักไมล์สีทอง ตัวหนังสือมีขอบสีพื้นกันจมในพื้นที่สี */
+.lst-mark.hot { stroke: var(--accent); stroke-width: 2; stroke-dasharray: none; opacity: 1; }
+.lst-mlab.hot { fill: var(--accent-ink); font-size: 12px; font-weight: 800; }
+.lst-mile-dot { fill: #e0a100; stroke: var(--win); stroke-width: 2; }
+.lst-mile-lab { fill: #a86f00; font-size: 12.5px; font-weight: 800; paint-order: stroke; stroke: var(--win); stroke-width: 4px; stroke-linejoin: round; }
 .lst-cross { stroke: var(--txt); stroke-width: 1; opacity: .6; pointer-events: none; }
 .lst-tip { position: absolute; top: 24px; width: 280px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--win); box-shadow: 0 6px 20px color-mix(in srgb, var(--txt) 16%, transparent); font-size: 12px; color: var(--txt); pointer-events: none; z-index: var(--z-float); }
 .lst-tip-h { font-weight: 700; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
@@ -86,7 +91,9 @@
 /* หัวส่วนสองคอลัมน์ การ์ดซ้ายสูงตามเนื้อไม่ยืด แถบสัดส่วน คำอธิบายสี แถวตัวกรองขวา ระยะของแต่ละชิ้นคงค่าเดิม (BUGS ข้อ 205 205.1 205.2) */
 .lst-head { display: flex; gap: 16px; align-items: flex-start; }
 .lst-head > .lst-tiles { flex: none; flex-wrap: nowrap; }
-.lst-side { flex: 1; min-width: 0; }
+.lst-side { flex: 1; min-width: 0; container: lstside / inline-size; }
+/* คอลัมน์ขวาแคบ (จอ 1280) ปุ่มคัดลอกขึ้นแถวเดียวกับปุ่มส่วนที่นับชิดขวา ปุ่มซ้อนตามลงแถวสอง แถวตัวกรองสองบรรทัดพอดี ไม่เหลือปุ่มคัดลอกค้างบรรทัดที่สามเดี่ยว ๆ (BUGS ข้อ 482.1) */
+@container lstside (max-width: 470px) { .lst-frow > .lst-copy { order: 1; } .lst-frow > .lst-fpair { order: 2; flex-basis: 100%; } }
 /* หัวตารางทุกรุ่น ชื่อซ้าย ปุ่มคัดลอกขวา (BUGS ข้อ 206) */
 /* ปุ่มต่อท้ายหัวข้อชิดซ้าย ไม่อยู่มุมขวาล่างที่ลายน้ำของ Windows ทับ (BUGS ข้อ 206.1) */
 .lst-thead { display: flex; align-items: center; justify-content: flex-start; gap: 12px; margin: 14px 0 6px; }

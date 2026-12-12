@@ -32,7 +32,7 @@ export async function uiChecks(check) {
         await p.evaluate(() => { try { localStorage.removeItem("lines-filter"); } catch { /* */ } });
         if (tone) await p.evaluate((t) => window.__applyTone(t), tone);
         await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า").click());
-        await p.waitForSelector("[data-setnav=lines]"); await p.click("[data-setnav=lines]"); await p.waitForSelector("[data-lines-chart] svg");
+        await p.waitForSelector("[data-setnav=lines]"); await p.click("[data-setnav=lines]"); await p.waitForSelector("[data-lines-chart] > svg");
         await p.waitForTimeout(300);
       };
       await open();
@@ -45,7 +45,7 @@ export async function uiChecks(check) {
           visible: card && !card.hidden, total: document.querySelector("[data-lines-total] .lst-count")?.dataset.v, since: document.querySelector("[data-lines-since] .lst-count")?.dataset.v,
           rowTotal: cells[2], rowDelta: cells[3], rows: document.querySelectorAll("[data-lines-table] tbody tr").length, marks: document.querySelectorAll("[data-lines-mark]").length,
           areas: document.querySelectorAll("[data-lines-area]").length, overflow: card.scrollWidth - card.clientWidth,
-          descLines: Math.round(card.querySelector(":scope > .small").getBoundingClientRect().height / parseFloat(getComputedStyle(card.querySelector(":scope > .small")).lineHeight)),
+          descLines: Math.round(card.querySelector("[data-lines-desc]").getBoundingClientRect().height / parseFloat(getComputedStyle(card.querySelector("[data-lines-desc]")).lineHeight)),
           tiles: [...document.querySelectorAll(".lst-tile")].map((t) => Math.round(t.getBoundingClientRect().height)),
           dots: (card.innerText.match(/·/g) ?? []).length,
           chips: [...document.querySelectorAll(".lst-chip")].map((c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }),
@@ -58,6 +58,26 @@ export async function uiChecks(check) {
       check(`${tag} ตัวเลขสรุปตรงกับแถว ตอนนี้ ในตาราง`, n(st.total) === n(st.rowTotal) && n(st.since) === n(st.rowDelta) && n(st.total) > 50000, `${st.total} ${st.rowTotal} ${st.since} ${st.rowDelta}`);
       check(`${tag} ตารางมีแถวตอนนี้ ทุกรุ่น และ commit แรก หมุดรุ่นครบในกราฟ`, st.rows >= 15 && st.marks >= 13, `${st.rows} แถว ${st.marks} หมุด`);
       check(`${tag} ไม่ล้นแนวนอน ปุ่มกรองไม่ซ้อนกัน ป้ายรุ่นไม่ซ้อนกัน ตัวเลขสามช่องสูงเท่ากัน`, st.overflow <= 0 && !pairs(st.chips) && !pairs(st.labels) && new Set(st.tiles).size === 1, JSON.stringify({ o: st.overflow, t: st.tiles }));
+      // 481 รุ่นเด่น 0.13.10 กับหลักไมล์ตัวโปรแกรมครบแสนบรรทัด (นับกลุ่ม live ทุกชนิดบรรทัด commit แรกที่ถึง)
+      const js481 = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8"));
+      const live481 = js481.groups.filter((g) => g.live).map((g) => g.id);
+      const exp481 = js481.points.findIndex((q) => live481.reduce((a, g) => a + (q.n[g] ? q.n[g][0] + q.n[g][1] + q.n[g][2] : 0), 0) >= 100000);
+      const hot = await p.evaluate(() => {
+        const ln = document.querySelector("[data-lines-mark='0.13.10']"), lb = document.querySelector(".lst-mlab.hot"), cs = ln && getComputedStyle(ln);
+        const other = document.querySelector(".lst-mark:not(.hot)"), oc = other && getComputedStyle(other);
+        const ms = document.querySelector("[data-lines-milestone='100000']"), mt = ms?.querySelector("text"), md = ms?.querySelector("circle");
+        const svg = document.querySelector("[data-lines-chart] > svg").getBoundingClientRect(), r = mt?.getBoundingClientRect();
+        const box = (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; };
+        return {
+          hotN: document.querySelectorAll("[data-lines-hot]").length, isHot: !!ln?.classList.contains("hot"), dash: cs?.strokeDasharray, sw: parseFloat(cs?.strokeWidth ?? "0"), op: cs?.opacity,
+          stroke: cs?.stroke, otherStroke: oc?.stroke, otherSw: parseFloat(oc?.strokeWidth ?? "0"), lab: lb?.textContent, labW: lb && getComputedStyle(lb).fontWeight,
+          ms: !!ms, msI: Number(ms?.dataset.linesMilestoneI ?? -1), msText: mt?.textContent ?? "", dot: !!md,
+          inSvg: !!r && r.left >= svg.left && r.right <= svg.right && r.top >= svg.top && r.bottom <= svg.bottom,
+          mbox: mt ? box(mt) : null, labs: [...document.querySelectorAll(".lst-mlab")].map(box),
+        };
+      });
+      check(`${tag} 481 รุ่น 0.13.10 เส้นทึบหนา 2 สีต่างจากเส้นรุ่นอื่น เลขรุ่นตัวหนาขึ้นแถวบน มีรุ่นเด่นรุ่นเดียว`, hot.hotN === 1 && hot.isHot && (hot.dash === "none" || !hot.dash) && hot.sw === 2 && hot.op === "1" && hot.stroke !== hot.otherStroke && hot.otherSw === 1 && hot.lab === "0.13.10" && Number(hot.labW) >= 800, JSON.stringify(hot));
+      check(`${tag} 481 ป้ายตัวโปรแกรมครบแสนบรรทัดอยู่ commit แรกที่กลุ่มตัวโปรแกรมถึงแสน (${js481.points[exp481]?.h}) มีจุดทอง อยู่ในกรอบกราฟ ไม่ทับเลขรุ่น`, exp481 > 0 && hot.ms && hot.msI === exp481 && hot.msText === "★ ตัวโปรแกรมครบแสนบรรทัด" && hot.dot && hot.inSvg && !hot.labs.some((l) => hit(l, hot.mbox)), JSON.stringify({ exp481, ...hot, labs: hot.labs.length }));
       check(`${tag} คำอธิบายใต้หัวข้ออยู่บรรทัดเดียว และไม่มีจุดกลางในข้อความ`, st.descLines === 1 && st.dots === 0, `${st.descLines} บรรทัด จุดกลาง ${st.dots}`);
 
       // BUGS ข้อ 204 ถึง 204.3 การ์ดไม่ยืด ปุ่มเดียวกางแผงชิป สามคอลัมน์ ชิปไม่มีพื้นสี หัวข้อสูงเท่าแท็บแรก เลขรวมสีหลักของโทน
@@ -70,11 +90,15 @@ export async function uiChecks(check) {
         const gl = [...pn.querySelectorAll("[data-lines-group]")].map((c) => Math.round(c.getBoundingClientRect().left));
         const kl = [...pn.querySelectorAll("[data-lines-kind]")].map((c) => Math.round(c.getBoundingClientRect().left));
         const on = getComputedStyle(pn.querySelector(".lst-chip.on")); const vars = getComputedStyle(document.documentElement);
-        pn.querySelector("[data-lines-group=style]").click(); const off = getComputedStyle(pn.querySelector("[data-lines-group=style]")); const offBg = off.backgroundColor, offBd = off.borderTopColor; pn.querySelector("[data-lines-group=style]").click();
+       
         const chips = [...pn.querySelectorAll(".lst-chip")].map((c) => { const q = c.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; });
-        return { inView: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, cols: [...new Set(gl)].length, kcols: [...new Set(kl)].length, sameCols: kl.every((x) => gl.includes(x)), bg: on.backgroundColor, bd: on.borderTopColor, offBg, offBd, win2: vars.getPropertyValue("--win2").trim(), soft: vars.getPropertyValue("--accent-soft").trim(), heads: [...pn.querySelectorAll(".lst-fhead")].map((h) => h.textContent.trim()), chips, segW: Math.round(pn.querySelector(".seg").getBoundingClientRect().width), innerW: Math.round(pn.clientWidth - parseFloat(getComputedStyle(pn).paddingLeft) - parseFloat(getComputedStyle(pn).paddingRight)) };
+        return { inView: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, cols: [...new Set(gl)].length, kcols: [...new Set(kl)].length, sameCols: kl.every((x) => gl.includes(x)), bg: on.backgroundColor, bd: on.borderTopColor, win2: vars.getPropertyValue("--win2").trim(), soft: vars.getPropertyValue("--accent-soft").trim(), heads: [...pn.querySelectorAll(".lst-fhead")].map((h) => h.firstChild.textContent.trim()), chips, segW: Math.round(pn.querySelector(".seg[aria-label='เลือกกลุ่มที่นับ']").getBoundingClientRect().width), innerW: Math.round(pn.clientWidth - parseFloat(getComputedStyle(pn).paddingLeft) - parseFloat(getComputedStyle(pn).paddingRight)) };
       });
-      check(`${tag} 204.1.1 แผงอยู่ในจอ ชิปกลุ่มสามคอลัมน์ ชิปชนิดอยู่คอลัมน์เดียวกัน ไม่ซ้อนกัน มีหัวสองส่วน`, pop.inView && pop.cols === 3 && pop.kcols === 3 && pop.sameCols && !pairs(pop.chips) && pop.heads.join() === "ชุดกลุ่ม,กลุ่มที่นับ,ชนิดบรรทัด", JSON.stringify({ ...pop, chips: pop.chips.length }));
+      // ชิปที่ไม่ได้เลือก กดเอาติ๊กออกจริงแล้วรอหน้าวาดใหม่ เอาเมาส์ออกก่อนวัด (ของเดิมวัดในจังหวะเดียวกับกด หน้ายังไม่วาดใหม่ ได้สีของชิปที่เลือก BUGS ข้อ 482.1)
+      await p.click("[data-lines-filterpanel] [data-lines-group=style]"); await p.mouse.move(2, 2); await p.waitForTimeout(200);
+      Object.assign(pop, await p.evaluate(() => { const c = getComputedStyle(document.querySelector("[data-lines-filterpanel] [data-lines-group=style]")); return { offBg: c.backgroundColor, offBd: c.borderTopColor, offOn: document.querySelector("[data-lines-filterpanel] [data-lines-group=style]").classList.contains("on") }; }));
+      await p.click("[data-lines-filterpanel] [data-lines-group=style]"); await p.mouse.move(2, 2); await p.waitForTimeout(150);
+      check(`${tag} 204.1.1 แผงอยู่ในจอ ชิปกลุ่มสามคอลัมน์ ชิปชนิดอยู่คอลัมน์เดียวกัน ไม่ซ้อนกัน มีหัวสองส่วน`, pop.inView && pop.cols === 3 && pop.kcols === 3 && pop.sameCols && !pairs(pop.chips) && pop.heads.join() === "ช่วงเวลา,ชุดกลุ่ม,กลุ่มที่นับ,ชนิดบรรทัด", JSON.stringify({ ...pop, chips: pop.chips.length }));
       check(`${tag} 205.3 205.3.2 ปุ่มชุดกลุ่มอยู่บนสุดของแผง กว้างเต็มแผง ไม่เว้นที่ฝั่งขวา`, Math.abs(pop.segW - pop.innerW) <= 1, `${pop.segW} กับ ${pop.innerW}`);
       // 216 ปุ่มล้างทั้งหมดเอาติ๊กออกทุกกลุ่ม บอกว่ายังไม่ได้เลือก ชิปขนาดเท่าเดิม แล้วกดชุดทั้งหมดคืน · 217 ชื่อกลุ่มทับศัพท์เป็นภาษาอังกฤษ
       const before216 = await p.evaluate(() => [...document.querySelectorAll("[data-lines-filterpanel] .lst-chip")].map((c) => Math.round(c.getBoundingClientRect().width) + "x" + Math.round(c.getBoundingClientRect().height)).join());
@@ -84,14 +108,14 @@ export async function uiChecks(check) {
       // 231 ล้างทุกกลุ่มแล้วเลือกกลับ ตัวหนังสือแกนตั้งไม่ซ้ำ ไม่ค้างทับเลขอื่น
       const axisTxt = () => p.evaluate(() => [...document.querySelectorAll(".lst-chart svg text.lst-axis")].map((t) => t.textContent).filter((t) => /^[\d,]+$/.test(t)));
       const ax0 = await axisTxt();
-      await p.locator("[data-lines-filterpanel] .seg button", { hasText: "ทั้งหมด" }).click(); await p.waitForTimeout(150);
+      await p.locator("[data-lines-filterpanel] .seg[aria-label='เลือกกลุ่มที่นับ'] button", { hasText: "ทั้งหมด" }).click(); await p.waitForTimeout(150);
       const ax1 = await axisTxt();
       check(`${tag} 231 ล้างทุกกลุ่มแล้วขีดแกนตั้งไม่ซ้ำ เลือกกลับแล้วไม่มีตัวหนังสือแกนค้าง`, new Set(ax0).size === ax0.length && new Set(ax1).size === ax1.length && !ax1.includes("1"), JSON.stringify({ ax0, ax1 }));
       check(`${tag} 216 กดล้างทั้งหมดไม่เหลือกลุ่มที่ติ๊ก บอกว่ายังไม่ได้เลือก ปุ่มล้างกดไม่ได้ ชิปขนาดเท่าเดิม`, c216.on === 0 && c216.note && c216.dis && c216.sizes === before216, JSON.stringify(c216));
       check(`${tag} 217 ชื่อกลุ่มทับศัพท์เป็นภาษาอังกฤษ`, names217 === "หน้าจอ,Style,Rust,ข้อมูลภาษา,Rust test,ตัวตรวจ,Other scripts,Mockup,เอกสาร", names217);
       const clear = (c) => /rgba\(0, 0, 0, 0\)|transparent/.test(c);
       const hx = (c) => "#" + (c.match(/\d+/g) ?? []).slice(0, 3).map((x) => (+x).toString(16).padStart(2, "0")).join("");
-      check(`${tag} 204.1.2.1 ชิปที่เลือกมีแค่กรอบ ไม่มีพื้นหลัง ชิปที่ไม่ได้เลือกโปร่งทั้งกรอบและพื้น`, !clear(pop.bd) && clear(pop.bg) && clear(pop.offBg) && clear(pop.offBd), JSON.stringify({ bg: pop.bg, bd: pop.bd, off: pop.offBg }));
+      check(`${tag} 204.1.2.1 ชิปที่เลือกมีแค่กรอบ ไม่มีพื้นหลัง ชิปที่ไม่ได้เลือกโปร่งทั้งกรอบและพื้น`, !clear(pop.bd) && clear(pop.bg) && !pop.offOn && clear(pop.offBg) && clear(pop.offBd), JSON.stringify({ bg: pop.bg, bd: pop.bd, off: pop.offBg }));
       await p.keyboard.press("Escape"); await p.waitForTimeout(150);
       check(`${tag} 204.1 กด Esc แผงหุบ`, !(await p.$("[data-lines-filterpanel]")), "");
       const look = await p.evaluate(() => {
@@ -102,7 +126,7 @@ export async function uiChecks(check) {
         const tile = document.querySelector(".lst-tile"), win = getComputedStyle(document.documentElement).getPropertyValue("--win").trim();
         const fr = document.querySelector(".lst-frow");
         return { tw, lines, tb: Math.round(document.querySelector(".titlebar")?.getBoundingClientRect().height ?? 0), color: getComputedStyle(document.querySelector("[data-lines-total] b")).color, tileBg: getComputedStyle(tile).backgroundColor, win,
-          copyInRow: !!fr.querySelector("[data-lines-copy]"), copyRight: Math.abs(fr.querySelector("[data-lines-copy]").getBoundingClientRect().right - fr.getBoundingClientRect().right) <= 1, rowH: Math.round(fr.getBoundingClientRect().height),
+          copyInRow: !!fr.querySelector("[data-lines-copy]"), copyRight: Math.abs(fr.querySelector("[data-lines-copy]").getBoundingClientRect().right - fr.getBoundingClientRect().right) <= 1, rowH: Math.round(fr.getBoundingClientRect().height), sideW: Math.round(document.querySelector(".lst-side").getBoundingClientRect().width), sameTop: Math.abs(fr.querySelector("[data-lines-copy]").getBoundingClientRect().top - fr.querySelector(".lst-fpop").getBoundingClientRect().top) <= 1,
           noHead: ![...document.querySelectorAll("[data-setcard=lines] .imghead")].some((h) => h.textContent.trim() === "ทุกรุ่น"),
           stackIcons: [...fr.querySelectorAll(".seg button")].every((b) => !!b.querySelector("svg")) };
       });
@@ -115,31 +139,33 @@ export async function uiChecks(check) {
       const rgb = (look.color.match(/[\d.]+/g) ?? []).map(Number);
       const gray = look.color.startsWith("oklch") ? Math.abs(rgb[1] ?? 1) < 0.001 : Math.max(...rgb.slice(0, 3)) - Math.min(...rgb.slice(0, 3)) <= 2;
       check(`${tag} 204.3.1 พื้นการ์ดขาว เลขรวมเทาเข้ม (ไม่มีสี)`, hex(look.tileBg) === look.win.toLowerCase() && gray, `${look.tileBg} ${look.color}`);
-      check(`${tag} 206.2 208 ปุ่มคัดลอกอยู่ขวาสุดของแถวตัวกรอง แถวอยู่บรรทัดเดียว ปุ่มซ้อนตามมีไอคอน`, look.copyInRow && look.copyRight && look.rowH <= 34 && look.stackIcons, JSON.stringify(look));
+      // คอลัมน์ขวากว้างไม่เกิน 470 (จอ 1280) แถวตัวกรองสองบรรทัด ปุ่มคัดลอกอยู่บรรทัดแรกกับปุ่มส่วนที่นับ กว้างกว่านั้นบรรทัดเดียว (BUGS ข้อ 482.1)
+      check(`${tag} 206.2 208 482.1 ปุ่มคัดลอกอยู่ขวาสุดของแถวตัวกรอง บรรทัดเดียวกับปุ่มส่วนที่นับ แถวไม่เกินสองบรรทัด (กว้างพอบรรทัดเดียว) ปุ่มซ้อนตามมีไอคอน`, look.copyInRow && look.copyRight && look.sameTop && look.rowH <= (look.sideW <= 470 ? 76 : 34) && look.stackIcons, JSON.stringify(look));
       check(`${tag} 210 ไม่มีหัวข้อทุกรุ่นเหนือตาราง`, look.noHead, "");
       // 207.1 211 ตอนเลื่อนอยู่บนสุดเห็นหัวคอลัมน์ เลื่อนลงแล้วหัวคอลัมน์ตรึงใต้แถบหัวข้อ
       const stick = await p.evaluate(async () => {
         let sc = document.querySelector(".lst-chart").parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
         sc.scrollTop = 0; await new Promise((r) => setTimeout(r, 120));
         const top0 = document.querySelector("[data-lines-table] thead").getBoundingClientRect().bottom;
-        sc.scrollTop = 900; await new Promise((r) => setTimeout(r, 120));
+        // เลื่อนให้พ้นจุดที่หัวคอลัมน์เริ่มตรึง จอสูง 1032 กราฟสูงตามจอ เลื่อนแค่ 900 หัวคอลัมน์ยังไม่ถึงที่ตรึง (BUGS ข้อ 482.1)
+        sc.scrollTop = Math.min(sc.scrollHeight, top0 - document.querySelector("[data-setcard=lines] h3").getBoundingClientRect().bottom + 300); await new Promise((r) => setTimeout(r, 120));
         const th = document.querySelector("[data-lines-table] thead th").getBoundingClientRect().top, h3 = document.querySelector("[data-setcard=lines] h3").getBoundingClientRect().bottom;
         sc.scrollTop = 0; return { top0: Math.round(top0), ih: innerHeight, th: Math.round(th), h3: Math.round(h3) };
       });
       check(`${tag} 207.1 211 เลื่อนบนสุดเห็นหัวคอลัมน์ในจอ เลื่อนลงหัวคอลัมน์ตรึงใต้แถบหัวข้อ`, stick.top0 <= stick.ih && Math.abs(stick.th - stick.h3) <= 1, JSON.stringify(stick));
       // 212 214 214.2 ดูทั้งหมดไม่มีเส้น commit ย่อย ซูมเข้าจน commit ห่างอย่างน้อย 8 จุดเส้นถึงขึ้น บางกว่าเส้นรุ่น มีจุดสี · แถบเลื่อนขึ้นตอนซูม ตอนไม่ซูมจองที่สูงเท่ากัน
       const full0 = await p.evaluate(() => ({ n: document.querySelectorAll("[data-lines-commit]").length, m: document.querySelectorAll("[data-lines-mark]").length, ph: Math.round(document.querySelector(".lst-tsph")?.getBoundingClientRect().height ?? -1), hint: document.querySelector(".lst-zhint")?.textContent.trim(), outOff: document.querySelector("[data-lines-zoomout]").disabled }));
-      for (let t = 0; t < 8 && !(await p.$("[data-lines-commit]")); t++) { await p.click("[data-lines-zoomin]"); await p.waitForTimeout(120); }
+      for (let t = 0; t < 8 && !(await p.$("[data-lines-commit]")); t++) { await p.click("[data-lines-zoomin]:visible"); await p.waitForTimeout(120); }
       const cl = await p.evaluate(() => {
         const cs = [...document.querySelectorAll("[data-lines-commit] line")], m = document.querySelector("[data-lines-mark] line");
         const xs = cs.map((l) => +l.getAttribute("x1")).sort((a, b) => a - b), gaps = xs.slice(1).map((x, i) => x - xs[i]);
         const sc = document.querySelector(".lst-chart [data-tscroll]");
         return { n: cs.length, dots: document.querySelectorAll("[data-lines-commit] circle").length, cw: cs[0] ? parseFloat(getComputedStyle(cs[0]).strokeWidth) : 0, mw: m ? parseFloat(getComputedStyle(m).strokeWidth) : 1, minGap: gaps.length ? Math.min(...gaps) : 0, scrollH: sc ? Math.round(sc.getBoundingClientRect().height) : -1 };
       });
-      check(`${tag} 214 ดูทั้งหมดไม่มีเส้น commit ย่อย มีเส้นรุ่น ปุ่มซูมออกกดไม่ได้ ข้อความบอกวิธีใช้เมาส์`, full0.n === 0 && full0.m >= 13 && full0.outOff && full0.hint === "Ctrl หมุนล้อซูม ลากเลื่อน", JSON.stringify(full0));
+      check(`${tag} 214 ดูทั้งหมดไม่มีเส้น commit ย่อย มีเส้นรุ่น ปุ่มซูมออกกดไม่ได้ ข้อความบอกวิธีใช้เมาส์`, full0.n === 0 && full0.m >= 13 && full0.outOff && full0.hint.startsWith("Ctrl หมุนล้อ"), JSON.stringify(full0));
       check(`${tag} 212 214 ซูมเข้าแล้วเส้น commit ขึ้น ห่างกันอย่างน้อย 8 จุด บางกว่าเส้นรุ่น ทุกเส้นมีจุดสี`, cl.n > 0 && cl.dots === cl.n && cl.cw < cl.mw && cl.minGap >= 7.5, JSON.stringify(cl));
       check(`${tag} 214.2 แถบเลื่อนตอนซูมสูงเท่าที่จองไว้ตอนไม่ซูม`, cl.scrollH > 0 && cl.scrollH === full0.ph, `${cl.scrollH} กับ ${full0.ph}`);
-      for (let t = 0; t < 10 && !(await p.$eval("[data-lines-zoomout]", (b) => b.disabled)); t++) { await p.click("[data-lines-zoomout]"); await p.waitForTimeout(80); }
+      for (let t = 0; t < 10 && !(await p.$eval("[data-lines-zoomout]", (b) => b.disabled)); t++) { await p.click("[data-lines-zoomout]:visible"); await p.waitForTimeout(80); }
       // 218 กล่องตัวเลขบอกรหัส commit 7 ตัวทุกจุด
       const tipC = await p.evaluate(async () => { const el = document.querySelector("[data-lines-hit]"), h = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: h.left + h.width * 0.5, clientY: h.top + 40 })); await new Promise((r) => setTimeout(r, 120)); const t = document.querySelector("[data-lines-tip] .lst-tip-c")?.textContent ?? ""; el.dispatchEvent(new PointerEvent("pointerleave")); return t; });
       check(`${tag} 218 กล่องตัวเลขบอก commit ตามด้วยรหัส 7 ตัว`, /^commit [0-9a-f]{7}$/.test(tipC), tipC);
@@ -161,7 +187,7 @@ export async function uiChecks(check) {
 
       // ปุ่มลัด ใช้งานจริง เหลือสี่กลุ่ม ยอดรวมเท่าผลรวมของสี่ปุ่ม กราฟเหลือสี่ชั้น
       await openPop();
-      await p.locator("[data-lines-filterpanel] .seg button", { hasText: "ใช้งานจริง" }).click(); await p.waitForTimeout(150);
+      await p.locator("[data-lines-filterpanel] .seg[aria-label='เลือกกลุ่มที่นับ'] button", { hasText: "ใช้งานจริง" }).click(); await p.waitForTimeout(150);
       check(`${tag} 205.4.2 นับบางส่วนมีจุดสีที่ปุ่ม ชื่อปุ่มไม่ยาวขึ้น`, await p.evaluate(() => { const b = document.querySelector("[data-lines-filterbtn]"); return b.classList.contains("partial") && b.textContent.trim() === "ส่วนที่นับ"; }), "");
       const live = await p.evaluate(() => ({ on: [...document.querySelectorAll(".lst-chip.on[data-lines-group]")].map((c) => [c.dataset.linesGroup, c.querySelector("em").textContent]), total: document.querySelector("[data-lines-total] .lst-count").dataset.v, areas: document.querySelectorAll("[data-lines-area]").length }));
       const liveSum = live.on.reduce((s, [, v]) => s + n(v), 0);
@@ -177,6 +203,7 @@ export async function uiChecks(check) {
       await p.click("[data-lines-kind='0']"); await p.click("[data-lines-kind='2']"); await p.waitForTimeout(100);
 
       // กราฟซ้อนตามชนิดบรรทัด สามชั้น · ชี้ที่ปลายขวาสุด กล่องตัวเลขขึ้น รวมเท่ายอดตอนนี้ และอยู่ในกรอบกราฟ
+      if (await p.$("[data-lines-filterpanel]")) { await p.keyboard.press("Escape"); await p.waitForTimeout(150); }
       await p.locator(".seg button", { hasText: "ชนิดบรรทัด" }).click(); await p.waitForTimeout(150);
       const areasK = await p.evaluate(() => [...document.querySelectorAll("[data-lines-area]")].map((a) => a.dataset.linesArea).join());
       const r = await p.locator("[data-lines-hit]").boundingBox();

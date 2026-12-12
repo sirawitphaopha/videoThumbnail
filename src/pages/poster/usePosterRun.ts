@@ -59,6 +59,8 @@ export function usePosterRun(c: Po1) {
         path: moviePath, output, checkSource, checkOutput,
         original: mode === "cover" ? "keep" : original, drop: dropNow,
         name: mode === "cover" ? undefined : newStem,
+        // รูปที่จอแสดงต้องเป็นรูปที่จะเขียน (AUDIT ข้อ 79 · BUGS ข้อ 482.4)
+        chosenSha: choice.render.sha ?? null,
       });
       setRun({ state: "done", result });
       if (result.mode !== "cover") { setMovie(null); setMoviePath(null); setTyped(null); setPosterJob({ path: null, movie: null, name: null }); }

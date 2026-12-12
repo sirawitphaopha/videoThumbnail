@@ -214,8 +214,14 @@ pub fn extract_one(tools: &Path, file: &Path, it: &Item, partial: &Path, on: &dy
         ("ffmpeg", vec!["-hide_banner".into(), "-nostdin".into(), "-n".into(), "-v".into(), "error".into(), "-nostats".into(), "-progress".into(), "pipe:1".into(), "-i".into(), file.into(), "-map".into(), format!("0:{idx}").into(),
             "-c".into(), codec_arg.into(), "-f".into(), fmt.into(), partial.into()])
     };
+    run_job(tools, tool, &args, outs, ff_dur, on, stop)
+}
+
+/// รันเครื่องมือที่แยกไฟล์ อ่านความคืบหน้า กดหยุดฆ่างานแล้วลบไฟล์ที่ทำค้าง เช็กว่าได้ไฟล์ครบทุกไฟล์ใน outs
+/// แยกจากท้าย extract_one ตอนทำแยกหลายแทร็กในการอ่านไฟล์รอบเดียว (AUDIT-2026-12-12 ข้อ 82 · BUGS ข้อ 482.7) เนื้อเดิม
+pub(crate) fn run_job(tools: &Path, tool: &str, args: &[OsString], outs: Vec<PathBuf>, ff_dur: Option<f64>, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Done, ToolFail> {
     // ข้อความผิดพลาดของ mkvextract แบบ --gui-mode ออกทาง stdout (#GUI#error) ของ ffmpeg ออกทาง stderr · เดิมทิ้ง stderr จึงบอกได้แค่รหัส (BUGS ข้อ 150)
-    let mut child = tool_command(tools, tool, &args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
+    let mut child = tool_command(tools, tool, args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("เรียก {tool} ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
     let out = child.stdout.take().unwrap();

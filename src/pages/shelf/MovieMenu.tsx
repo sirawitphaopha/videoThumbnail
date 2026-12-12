@@ -8,10 +8,10 @@ import { watchItem } from "./watchItems";
 import type { Movie, PlayerInfo } from "../../lib/api";
 import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcSearch } from "../../components/icons";
 
-export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "javExportPng" | "toRegular" | "javWeb";
+export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "javExportPng" | "toRegular" | "javWeb" | "oldCover";
 
 /** รายการในเมนูของหนังเรื่องนี้ · why คือเหตุผลที่กดไม่ได้ (null = กดได้) */
-export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false, adult = false, hasJavCover = false): CtxItem[][] {
+export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false, adult = false, hasJavCover = false, oldCovers: number | null = null): CtxItem[][] {
   const gone = m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : null;
   const it = (a: MenuAct, label: string, icon: React.ReactNode, why: string | null = null): CtxItem => ({ id: a, label, icon, why, run: () => act(a) });
   const others = (players ?? []).filter((p) => p.exists && !p.isDefault);
@@ -25,6 +25,8 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
       sub: others.map((p) => ({ id: `with:${p.name}`, label: p.name, icon: p.icon ? <img className="plicon" src={p.icon} alt="" width={15} height={15} /> : <IbPlay size={15} />, run: () => playWith(p) })) },
     it("rename", "เปลี่ยนชื่อ", <IbPencil size={15} />, gone ?? (scanning ? "กำลังอ่านโฟลเดอร์อยู่ รอให้เสร็จก่อน" : null)),
     it("poster", "เปลี่ยนโปสเตอร์", <IcPoster size={15} />, gone),
+    // ปกเดิมที่เก็บไว้ตอนเปลี่ยนปกใน MKV (AUDIT-2026-12-12 ข้อ 77 · BUGS ข้อ 482.2) · ไม่มีรูปเก็บไว้จางพร้อมเหตุผล
+    ...(m.path.toLowerCase().endsWith(".mkv") ? [it("oldCover", oldCovers ? `คืนปกเดิม… (${oldCovers} รูป)` : "คืนปกเดิม…", <IcPoster size={15} />, gone ?? (oldCovers == null ? "กำลังดูว่ามีปกเดิมเก็บไว้ไหม" : oldCovers === 0 ? "ยังไม่มีปกเดิมที่เก็บไว้ ปกจะถูกเก็บตอนเปลี่ยนโปสเตอร์ครั้งถัดไป" : null))] : []),
     it("check", "ตรวจไฟล์", <IcCheck size={15} />),
     it("info", "MediaInfo", <IcInfo size={15} />, gone),
     it("reveal", "เปิดโฟลเดอร์", <IcFolder size={15} />),
@@ -62,8 +64,8 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
   return [main, javGroup, more];
 }
 
-export default function MovieMenu({ m, x, y, scanning, players, noSource, adult, hasJavCover, onAct, onPlayWith, onRate, onClose }: { m: Movie; x: number; y: number; scanning: boolean; players: PlayerInfo[] | null; noSource: boolean; adult?: boolean; hasJavCover?: boolean; onAct: (a: MenuAct) => void; onPlayWith: (p: PlayerInfo) => void; onRate: (n: number) => void; onClose: () => void }) {
-  return <CtxMenu menu="shelf" title={m.name} x={x} y={y} groups={menuItems(m, scanning, onAct, players, onPlayWith, onRate, noSource, adult, hasJavCover)} onClose={onClose} attrs={{ "data-moviemenu": m.name }} />;
+export default function MovieMenu({ m, x, y, scanning, players, noSource, adult, hasJavCover, oldCovers, onAct, onPlayWith, onRate, onClose }: { m: Movie; x: number; y: number; scanning: boolean; players: PlayerInfo[] | null; noSource: boolean; adult?: boolean; oldCovers?: number | null; hasJavCover?: boolean; onAct: (a: MenuAct) => void; onPlayWith: (p: PlayerInfo) => void; onRate: (n: number) => void; onClose: () => void }) {
+  return <CtxMenu menu="shelf" title={m.name} x={x} y={y} groups={menuItems(m, scanning, onAct, players, onPlayWith, onRate, noSource, adult, hasJavCover, oldCovers ?? null)} onClose={onClose} attrs={{ "data-moviemenu": m.name }} />;
 }
 
 export type MultiAct = "check" | "checkFull" | "copyPath" | "copyName" | "clear";

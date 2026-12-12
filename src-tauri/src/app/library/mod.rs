@@ -168,7 +168,14 @@ impl LibraryStore {
             None => match read_library(&bak) {
                 Some(l) if path.exists() => (l, Some("ไฟล์คลังหนังอ่านไม่ได้ จึงใช้ไฟล์สำรองล่าสุดแทน งานที่ทำหลังสำรองครั้งล่าสุดอาจหายบางส่วน".to_string())),
                 Some(l) => (l, None),
-                None if path.exists() || bak.exists() => (LibraryFile::default(), Some(keep_broken(&path, &bak))),
+                // ไฟล์จริงกับ .bak อ่านไม่ได้ทั้งคู่ ลองสำเนารายชั่วโมงรายวันจากใหม่ไปเก่า (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
+                None if path.exists() || bak.exists() => {
+                    let kept = keep_broken(&path, &bak);
+                    match snapshots::newest_first(&path).iter().find_map(|f| read_library(f).map(|l| (l, f.clone()))) {
+                        Some((l, f)) => (l, Some(format!("ไฟล์คลังหนังกับไฟล์สำรองล่าสุดอ่านไม่ได้ทั้งคู่ จึงใช้สำเนา {} แทน งานที่ทำหลังสำเนานั้นอาจหายบางส่วน  {kept}", f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()))),
+                        None => (LibraryFile::default(), Some(kept)),
+                    }
+                }
                 None => (LibraryFile::default(), None),
             },
         };
@@ -183,7 +190,10 @@ impl LibraryStore {
         let parked = self.parked.lock().unwrap().clone();
         let bytes = serde_json::to_vec(&LibraryFile { version: 1, movies, parked }).map_err(|e| e.to_string())?;
         let current_ok = read_library(&self.path).is_some();
-        write_atomic(&self.path, &bytes, current_ok).map_err(|e| format!("บันทึกคลังหนังไม่สำเร็จ: {e}"))
+        write_atomic(&self.path, &bytes, current_ok).map_err(|e| format!("บันทึกคลังหนังไม่สำเร็จ: {e}"))?;
+        // สำเนาหลายชั้น รายชั่วโมงใน 48 ชั่วโมง วันละไฟล์ 30 วัน (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
+        snapshots::after_save(&self.path, current_ok, now());
+        Ok(())
     }
 
     pub fn is_scanning(&self) -> bool {
@@ -413,6 +423,12 @@ mod park_tests;
 
 mod scan;
 pub use scan::*;
+
+/// สำเนาคลังหลายชั้น (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
+pub(crate) mod snapshots;
+#[cfg(test)]
+#[path = "snapshots_tests.rs"]
+mod snapshots_tests;
 
 /// เฝ้าโฟลเดอร์หนัง (BUGS ข้อ 312.1)
 pub mod watch;

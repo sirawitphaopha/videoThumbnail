@@ -160,6 +160,8 @@ pub struct RenderInfo {
     /// ไฟล์รูปที่เข้ารหัสแล้วจริง (ตัวเดียวกับที่จะแนบ)
     preview: String,
     sizes: Vec<(u8, u64)>,
+    /// ลายนิ้วมือของรูปที่กดใช้ในหน้าใส่โปสเตอร์ หน้าจอส่งกลับมาตอนเริ่มเขียน (AUDIT-2026-12-12 ข้อ 79 · BUGS ข้อ 482.4)
+    sha: Option<String>,
 }
 
 /// หมุน ครอป ย่อ แล้วเข้ารหัสจริง · บอกขนาดไฟล์จริง
@@ -197,6 +199,7 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
             // ปกนอน 16 : 9 ใช้เกณฑ์เดียวกัน พลิกด้านกว้างกับด้านสูง
             small: req.geo.mode == "crop" && if req.geo.aspect == "wide" { crop.0 < pi::SMALL_H || crop.1 < pi::SMALL_W * 9 / 16 } else { crop.0 < pi::SMALL_W || crop.1 < pi::SMALL_H },
             preview: preview.to_string_lossy().to_string(), sizes,
+            sha: (req.choose && req.target.is_none()).then(|| chosen_sha(&bytes)),
         };
         if req.choose {
             // ระบบจับคู่รูปปกเก็บแค่ค่าครอปไว้ในแถว ยังไม่เก็บรูป รูปจริงทำตอนยืนยัน
@@ -418,9 +421,21 @@ use apply_cover::{replace_cover, ApplyJob};
 mod apply_new;
 use apply_new::make_new;
 mod prev;
+/// แผนแก้ไฟล์แนบ (AUDIT-2026-12-12 ข้อ 81) กับปกเดิมที่เก็บไว้ (ข้อ 77)
+mod cover_plan;
+pub mod oldcover;
+pub use oldcover::*;
 
 #[cfg(test)]
 mod name_tests;
 
 #[cfg(test)]
 mod state_tests;
+
+#[cfg(test)]
+#[path = "cover_plan_tests.rs"]
+mod cover_plan_tests;
+
+#[cfg(test)]
+#[path = "oldcover_tests.rs"]
+mod oldcover_tests;

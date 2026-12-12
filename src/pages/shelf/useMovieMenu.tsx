@@ -5,7 +5,7 @@
 import { useCallback, useState } from "react";
 import type { CheckReq } from "../check/CheckPage";
 import type { Page } from "../../components/Sidebar";
-import { api, javApi, linkApi, pairApi, playerApi, type Movie, type PlayerInfo } from "../../lib/api";
+import { api, javApi, linkApi, pairApi, playerApi, posterApi, type Movie, type PlayerInfo } from "../../lib/api";
 import { openLinkRow } from "../../lib/linkJob";
 import { useEscClose } from "../../lib/popup";
 import { useToast } from "../../components/Toasts";
@@ -15,6 +15,7 @@ import { useSettings } from "../../lib/settings";
 import { moveScope } from "../../lib/adultScope";
 import MovieMenu, { MultiMenu, type MenuAct, type MultiAct } from "./MovieMenu";
 import JavWebDialog from "./JavWebDialog";
+import OldCoverDialog from "./OldCoverDialog";
 
 type Opts = {
   adult?: boolean;
@@ -42,6 +43,9 @@ export function useMovieMenu(o: Opts) {
   const [noSource, setNoSource] = useState(false);
   /** เรื่องที่กดเปิดเว็บหาข้อมูลจากเมนู (BUGS ข้อ 394.4) */
   const [webFor, setWebFor] = useState<Movie | null>(null);
+  /** ปกเดิมที่เก็บไว้ของเรื่องที่คลิกขวา (AUDIT-2026-12-12 ข้อ 77 · BUGS ข้อ 482.2) null = กำลังดู */
+  const [oldCovers, setOldCovers] = useState<number | null>(null);
+  const [oldFor, setOldFor] = useState<Movie | null>(null);
   const close = useCallback(() => setMenu(null), []);
   useEscClose(multi.size > 0 && !menu, () => setMulti(new Set()));
   const onContextMenu = (e: React.MouseEvent) => {
@@ -57,6 +61,8 @@ export function useMovieMenu(o: Opts) {
     if (!inMulti) playerApi.list().then((l) => setPlayers(l.players)).catch(() => setPlayers([]));
     setNoSource(false);
     const lm = o.movies.find((x) => x.id === id);
+    setOldCovers(null);
+    if (!inMulti && lm?.path.toLowerCase().endsWith(".mkv")) posterApi.oldCovers(lm.path).then((l) => setOldCovers(l.length)).catch(() => setOldCovers(0));
     const src = (lm?.shownLink ?? lm?.linked?.[0])?.source;
     if (!inMulti && src) pairApi.check([src]).then(([ok]) => setNoSource(!ok)).catch(() => {});
   };
@@ -100,6 +106,7 @@ export function useMovieMenu(o: Opts) {
       case "javBatch": o.onJavBatch?.(m); break;
       case "javRename": o.onJavRename?.(m); break;
       case "javWeb": setWebFor(m); break;
+      case "oldCover": setOldFor(m); break;
       case "javDownloadCover": {
         const meta = jav.map[m.id];
         if (!meta?.coverUrl) break;
@@ -140,9 +147,10 @@ export function useMovieMenu(o: Opts) {
   };
   const multiRate = (n: number) => { Promise.all(list.map((x) => api.setRating(x.id, n))).then(() => done(`ให้ ${n} ดาว ${list.length} เรื่องแล้ว`)).catch(fail("ให้คะแนนไม่สำเร็จ")); };
   const web = webFor ? <JavWebDialog open onClose={() => setWebFor(null)} m={webFor} initialCode={jav.map[webFor.id]?.code || ""} /> : null;
+  const oldDlg = oldFor ? <OldCoverDialog m={oldFor} onClose={() => setOldFor(null)} /> : null;
   const menuNode = !menu ? null : menu.multi
     ? <MultiMenu list={list} x={menu.x} y={menu.y} onAct={multiAct} onRate={multiRate} onClose={close} />
-    : m ? <MovieMenu m={m} x={menu.x} y={menu.y} scanning={o.scanning} players={players} noSource={noSource} adult={o.adult} hasJavCover={!!jav.map[m.id]?.coverUrl} onAct={act} onPlayWith={playWith} onRate={rate} onClose={close} /> : null;
-  const node = <>{menuNode}{web}</>;
+    : m ? <MovieMenu m={m} x={menu.x} y={menu.y} scanning={o.scanning} players={players} noSource={noSource} adult={o.adult} hasJavCover={!!jav.map[m.id]?.coverUrl} oldCovers={oldCovers} onAct={act} onPlayWith={playWith} onRate={rate} onClose={close} /> : null;
+  const node = <>{menuNode}{web}{oldDlg}</>;
   return { onContextMenu, onClickCapture, multi, node, renameFor, renameDone: () => setRenameFor(null), unlinkFor, unlinkDone: () => setUnlinkFor(null) };
 }

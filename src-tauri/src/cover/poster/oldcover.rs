@@ -1,0 +1,164 @@
+//! ปกเดิมที่ถูกแทนที่หรือลบตอนเปลี่ยนปกใน MKV เก็บสำเนาไว้ เอาคืนได้ (AUDIT-2026-12-12 ข้อ 77 · BUGS ข้อ 482.2 พี่กันสั่ง "ทำต่อ")
+//! ต้นแบบ MKVToolNix GUI หน้า Header editor มีปุ่ม Save attachment เก็บไฟล์แนบออกมาก่อนลบ
+//! เดิมเปลี่ยนปกแล้วปกเดิมหายจากไฟล์ถาวร ขัดหลักไม่ทำลายไฟล์ต้นฉบับในระดับไฟล์แนบ (ปกที่สะสมมาหลายปีบางเรื่องหาใหม่ไม่ได้)
+//! ที่เก็บ <ข้อมูลโปรแกรม>/cover-backup/ รูปละไฟล์ กับ index.json บอกว่าเป็นปกของไฟล์ไหน ชื่อ ชนิด เวลา
+//! เรื่องละไม่เกิน 10 รูป รูปเดียวกันเป๊ะ (sha256) ของเรื่องเดียวกันไม่เก็บซ้ำ · คืนปกก็เก็บปกที่อยู่ในไฟล์ตอนนั้นก่อน คืนกลับได้อีกทาง
+use super::*;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// เรื่องละไม่เกินเท่านี้ เก่าสุดถูกลบก่อน
+const PER_FILE: usize = 10;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OldCover {
+    pub id: String,
+    /// ที่อยู่ไฟล์หนัง
+    pub path: String,
+    /// ชื่อไฟล์แนบเดิม เช่น cover.jpg
+    pub name: String,
+    pub mime: String,
+    /// ชื่อไฟล์รูปในโฟลเดอร์ cover-backup
+    pub file: String,
+    pub sha: String,
+    /// วินาที unix ตอนเก็บ
+    pub at: i64,
+    pub size: u64,
+}
+
+/// ที่หน้าจอใช้ · file เป็นที่อยู่เต็มของรูป
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct OldCoverInfo {
+    pub id: String,
+    pub name: String,
+    pub file: String,
+    pub at: i64,
+    pub size: u64,
+    pub width: u32,
+    pub height: u32,
+}
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+fn same_path(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+pub(crate) fn root(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("cover-backup"))
+}
+
+pub(crate) fn load(root: &Path) -> Vec<OldCover> {
+    std::fs::read(root.join("index.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn save(root: &Path, list: &[OldCover]) -> Result<(), String> {
+    let bytes = serde_json::to_vec(list).map_err(|e| e.to_string())?;
+    crate::app::store::write_atomic(&root.join("index.json"), &bytes, true).map_err(|e| format!("บันทึกรายการปกเดิมไม่ได้ {e}"))
+}
+
+/// เพิ่มรายการใหม่ · ซ้ำ (เรื่องเดียวกัน sha เดียวกัน) ไม่เพิ่ม · คืนรายการที่เกินโควตาของเรื่องนั้น ให้ผู้เรียกลบไฟล์รูป
+pub(crate) fn add_entry(list: &mut Vec<OldCover>, e: OldCover) -> (bool, Vec<OldCover>) {
+    if list.iter().any(|x| same_path(&x.path, &e.path) && x.sha == e.sha) { return (false, vec![]); }
+    let path = e.path.clone();
+    list.push(e);
+    let mut mine: Vec<(i64, String)> = list.iter().filter(|x| same_path(&x.path, &path)).map(|x| (x.at, x.id.clone())).collect();
+    mine.sort();
+    let over = mine.len().saturating_sub(PER_FILE);
+    let gone: Vec<String> = mine.into_iter().take(over).map(|x| x.1).collect();
+    let (out, keep): (Vec<OldCover>, Vec<OldCover>) = std::mem::take(list).into_iter().partition(|x| gone.contains(&x.id));
+    *list = keep;
+    (true, out)
+}
+
+/// ดึงไฟล์แนบเลขเหล่านี้ออกมาเก็บก่อนแก้ไฟล์ · คืนจำนวนที่เก็บใหม่ · ดึงไม่ได้สักอันคืนข้อผิดพลาด ผู้เรียกต้องไม่แก้ไฟล์
+pub(crate) fn keep_old(app: &AppHandle, tools: &Path, file: &Path, atts: &[(String, String, u64)], ids: &[u64], skip_sha: &str) -> Result<usize, String> {
+    if ids.is_empty() { return Ok(0); }
+    let root = root(app)?;
+    std::fs::create_dir_all(&root).map_err(|e| format!("สร้างโฟลเดอร์เก็บปกเดิมไม่ได้ {e}"))?;
+    let mut list = load(&root);
+    let mut added = 0;
+    for id in ids {
+        let Some((name, mime, _)) = atts.iter().find(|a| a.2 == *id) else { continue };
+        let ext = Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "bin".into());
+        let key = format!("{}-{}", now(), pi::unique());
+        let out = root.join(format!("{key}.{ext}"));
+        let mut target = OsString::from(format!("{id}:"));
+        target.push(out.as_os_str());
+        let r = run_tool_timeout(tools, "mkvextract", [file.as_os_str(), OsStr::new("attachments"), &target], Duration::from_secs(300))?;
+        let bytes = std::fs::read(&out).ok().filter(|_| tool_succeeded("mkvextract", &r.status));
+        let Some(bytes) = bytes else {
+            let _ = std::fs::remove_file(&out);
+            return Err(format!("ดึงปกเดิม {name} ออกมาเก็บไม่ได้ ยังไม่ได้แก้ไฟล์"));
+        };
+        let sha = crate::media::probe::hex(&Sha256::digest(&bytes));
+        // รูปใหม่ที่จะใส่เหมือนรูปเดิมเป๊ะ ไม่มีอะไรหาย ไม่ต้องเก็บ
+        if sha == skip_sha { let _ = std::fs::remove_file(&out); continue; }
+        let e = OldCover {
+            id: key, path: file.to_string_lossy().to_string(), name: name.clone(), mime: mime.clone(),
+            file: out.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), sha, at: now(), size: bytes.len() as u64,
+        };
+        let (fresh, over) = add_entry(&mut list, e);
+        if fresh { added += 1; } else { let _ = std::fs::remove_file(&out); }
+        for o in over { let _ = std::fs::remove_file(root.join(&o.file)); }
+    }
+    save(&root, &list)?;
+    Ok(added)
+}
+
+/// รายการปกเดิมของไฟล์นี้ ใหม่สุดก่อน
+#[tauri::command]
+pub fn poster_old_covers(app: AppHandle, path: String) -> Result<Vec<OldCoverInfo>, String> {
+    let root = root(&app)?;
+    let mut list: Vec<OldCover> = load(&root).into_iter().filter(|x| same_path(&x.path, &path) && root.join(&x.file).exists()).collect();
+    list.sort_by(|a, b| b.at.cmp(&a.at));
+    Ok(list.into_iter().map(|x| {
+        let f = root.join(&x.file);
+        let (width, height) = image::image_dimensions(&f).unwrap_or((0, 0));
+        OldCoverInfo { id: x.id, name: x.name, file: f.to_string_lossy().to_string(), at: x.at, size: x.size, width, height }
+    }).collect())
+}
+
+/// คืนปกเดิมเข้าไฟล์ · แทนที่ปกแนวเดียวกันที่อยู่ในไฟล์ตอนนี้ (เก็บสำเนาไว้ก่อน) ไม่มีก็แนบเพิ่ม · ตรวจด้วยการดึงออกมาเทียบ sha
+#[tauri::command]
+pub async fn poster_restore_old(app: AppHandle, path: String, id: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || restore_old(&app, &path, &id)).await.map_err(|e| e.to_string())?
+}
+
+fn restore_old(app: &AppHandle, path: &str, id: &str) -> Result<String, String> {
+    let st = app.state::<PosterState>();
+    let Some(_running) = crate::app::lock::Running::take(&st.running) else {
+        return Err("กำลังใส่โปสเตอร์อีกเรื่องอยู่ รอให้เสร็จก่อน".into());
+    };
+    let d = dirs(app)?;
+    let root = root(app)?;
+    let e = load(&root).into_iter().find(|x| x.id == id && same_path(&x.path, path)).ok_or("หาปกเดิมนี้ไม่เจอแล้ว")?;
+    let file = PathBuf::from(path);
+    let img = root.join(&e.file);
+    if !img.exists() { return Err("ไฟล์รูปของปกเดิมนี้หายไปแล้ว".into()); }
+    if !not_in_use(&file) { return Err("ไฟล์ถูกเปิดอยู่ในโปรแกรมอื่น ปิดโปรแกรมเล่นหนังก่อน".into()); }
+    let (w, h) = image::image_dimensions(&img).map_err(|e| format!("อ่านรูปปกเดิมไม่ได้ {e}"))?;
+    let land = w > h;
+    let ext = Path::new(&e.name).extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_else(|| "jpg".into());
+    let name = format!("{}.{ext}", if land { "cover_land" } else { "cover" });
+    let atts = mkv_attachments(&d.tools, &file)?;
+    let olds: Vec<cover_plan::OldAtt> = atts.iter().filter_map(|a| {
+        let st = crate::media::probe::att_stem(&a.0);
+        (st == "cover" || st == "cover_land").then(|| cover_plan::OldAtt { name: a.0.clone(), land: st == "cover_land" || attachment_is_land(&d, &file, a.2).unwrap_or(false), id: a.2 })
+    }).collect();
+    let plan = cover_plan::plan_cover(&olds, land);
+    // ปกที่อยู่ในไฟล์ตอนนี้ เก็บก่อน คืนแล้วไม่ชอบก็คืนกลับได้
+    keep_old(app, &d.tools, &file, &atts, &plan.lost(), &e.sha)?;
+    let args = cover_plan::propedit_args(&file, &plan, &name, &e.mime, &img);
+    let out = run_tool_timeout(&d.tools, "mkvpropedit", &args, PROPEDIT_LIMIT).map_err(|x| format!("{x} {PROPEDIT_CUT}"))?;
+    if !tool_succeeded("mkvpropedit", &out.status) {
+        return Err(format!("คืนปกเดิมไม่สำเร็จ {}", String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.contains("Error")).collect::<Vec<_>>().join(" ")));
+    }
+    let checked = verify_cover(&d, &file, &name, &e.mime, &e.sha);
+    crate::app::library::refresh_own_edit(app, &file, checked.is_err(), &|_| {});
+    checked.map_err(|x| format!("คืนปกแล้วแต่ตรวจไม่ผ่าน {x} ควรตรวจไฟล์นี้"))?;
+    Ok(name)
+}

@@ -11,14 +11,16 @@ export type PosterInfo = {
   aspect: string; twoThree: boolean; preview: string; fileSize: number; exif: number; icc: boolean; crop: [number, number, number, number];
 };
 export type ViewInfo = { preview: string; width: number; height: number; fileSize: number; ext: string };
-export type RenderInfo = { bytes: number; width: number; height: number; cropW: number; cropH: number; small: boolean; preview: string; sizes: [number, number][] };
+export type RenderInfo = { bytes: number; width: number; height: number; cropW: number; cropH: number; small: boolean; preview: string; sizes: [number, number][]; /** ลายนิ้วมือของรูปที่กดใช้ ส่งกลับตอนเริ่มเขียน (AUDIT ข้อ 79) */ sha?: string | null };
 export type FolderImage = { path: string; name: string; ext: string; width: number; height: number; thumb: string | null; attachable: boolean; error: string | null };
 export type StreamInfo = { index: number; kind: "video" | "audio" | "subtitle"; codec: string; lang: string | null; mp4: "ok" | "style" | "no"; why: string | null };
 export type Counts = { video: number; audio: number; subs: number };
 export type MovieInfo = { path: string; name: string; ext: string; size: number; duration: number | null; width: number; height: number; streams: StreamInfo[]; counts: Counts; free: number; drive: string };
-export type ApplyReq = { path: string; output: "mkv" | "mp4"; checkSource: boolean; checkOutput: boolean; original: "keep" | "trash"; drop: number[]; name?: string };
+export type ApplyReq = { path: string; output: "mkv" | "mp4"; checkSource: boolean; checkOutput: boolean; original: "keep" | "trash"; drop: number[]; name?: string; /** ลายนิ้วมือของรูปที่จอแสดง ไม่ตรงกับรูปที่จะเขียนไม่ทำ (AUDIT ข้อ 79 · BUGS ข้อ 482.4) */ chosenSha?: string | null };
 export type ApplyProblem = { kind: string; title: string; detail: string[] };
 export type ApplyResult = { mode: "cover" | "wrap" | "mp4"; output: string; counts: Counts; verified: boolean; original: "kept" | "trash" | "none"; originalTo: string | null; notes: string[] };
+/** ปกเดิมที่เก็บไว้ตอนเปลี่ยนปก (AUDIT ข้อ 77 · BUGS ข้อ 482.2) · file ที่อยู่เต็มของรูป · at วินาที unix */
+export type OldCover = { id: string; name: string; file: string; at: number; size: number; width: number; height: number };
 /** final = งานรวมไฟล์เลยจุดที่หยุดได้แล้ว ไฟล์เดิมกำลังย้าย (AUDIT ข้อ 14 · มีเฉพาะ merge-progress) */
 export type PosterProgress = { phase: string; percent: number; eta: number | null; next: string | null; final?: boolean };
 
@@ -40,6 +42,10 @@ export const posterApi = {
   /** ไม่สำเร็จ promise ล้มพร้อม ApplyProblem */
   apply: (req: ApplyReq) => call<ApplyResult>("poster_apply", { req }),
   cancel: () => call<void>("poster_cancel"),
+  /** ปกเดิมของไฟล์นี้ที่เก็บไว้ ใหม่สุดก่อน (AUDIT ข้อ 77) */
+  oldCovers: (path: string) => call<OldCover[]>("poster_old_covers", { path }),
+  /** คืนปกเดิมเข้าไฟล์ คืนชื่อไฟล์แนบ · ปกที่อยู่ในไฟล์ตอนนั้นถูกเก็บไว้ก่อน */
+  restoreOld: (path: string, id: string) => call<string>("poster_restore_old", { path, id }),
   /** เช็กชื่อไฟล์ใหม่ตอนพิมพ์ · ไม่มีปัญหาคืนค่าว่าง */
   checkName: (path: string, output: "mkv" | "mp4", name: string) => call<RenameProblem | null>("poster_check_name", { path, output, name }),
 };

@@ -21,6 +21,14 @@ pub struct ApplyReq {
     /// ชื่อไฟล์ใหม่ไม่รวมนามสกุล · ไม่ส่งมาใช้ชื่อไฟล์ต้นทาง · เปลี่ยนรูปแนบในไฟล์เดิมไม่ใช้ค่านี้
     #[serde(default)]
     name: Option<String>,
+    /// ลายนิ้วมือของรูปที่จอแสดงตอนกดใช้ (RenderInfo.sha) ไม่ตรงกับรูปที่จะเขียนไม่ทำ (AUDIT-2026-12-12 ข้อ 79)
+    #[serde(default)]
+    chosen_sha: Option<String>,
+}
+
+/// ลายนิ้วมือของรูปที่กดใช้ sha256 16 ตัวแรก · ใช้ทั้งตอนส่งให้หน้าจอและตอนเทียบก่อนเขียน
+pub(crate) fn chosen_sha(bytes: &[u8]) -> String {
+    crate::media::probe::hex(&Sha256::digest(bytes)).chars().take(16).collect()
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -102,6 +110,13 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     let Some((poster, pformat)) = st.chosen.lock_or_recover().clone() else {
         return Err(fail("nocover", "ยังไม่ได้ใส่รูปโปสเตอร์", vec!["ใส่รูปแล้วกด ใช้รูปนี้ ในหน้าต่างครอปก่อน".into()]));
     };
+    // รูปที่จะเขียนต้องเป็นรูปเดียวกับที่จอแสดง หน้าจอส่งลายนิ้วมือของรูปที่กดใช้มาด้วย ไม่พึ่งสถานะกลางอย่างเดียว
+    // แบบ Jellyfin ที่ส่งตัวระบุรูปไปกับคำสั่งบันทึกทุกครั้ง กันบั๊กตระกูล B5 ที่หน้าอื่นใช้หน้าครอปตัวเดียวกันแล้วทับรูปกลาง (AUDIT-2026-12-12 ข้อ 79 · BUGS ข้อ 482.4)
+    if let Some(want) = req.chosen_sha.as_deref() {
+        if chosen_sha(&poster) != want {
+            return Err(fail("nocover", "รูปที่จะเขียนไม่ตรงกับรูปบนจอ", vec!["รูปที่กดใช้ถูกเปลี่ยนจากหน้าอื่นระหว่างนั้น กด ใช้รูปนี้ ในหน้าครอปอีกครั้ง".into(), untouched]));
+        }
+    }
     let src_size = std::fs::metadata(&src).map_err(|_| fail("other", "หาไฟล์หนังไม่เจอ", vec!["ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()]))?.len();
     let mode = if req.output == "mp4" { "mp4" } else if ext == "mkv" { "cover" } else { "wrap" };
 
@@ -156,33 +171,15 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     let next_after_check = if mode == "cover" { "เปลี่ยนรูปแนบ" } else if mode == "mp4" { "ส่งออกเป็น MP4" } else { "ห่อเป็น MKV" };
     if req.check_source {
         emit("กำลังตรวจไฟล์ต้นทาง", 0.0, None, Some(next_after_check));
-        let args: Vec<OsString> = ["-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1", "-nostats", "-i"].iter().map(OsString::from)
-            .chain([src.as_os_str().to_owned()]).chain(["-map", "0", "-c", "copy", "-f", "null", "-"].iter().map(OsString::from)).collect();
         let t0 = Instant::now();
-        let mut last = Instant::now() - Duration::from_secs(1);
-        let total = src_duration.unwrap_or(0.0);
-        let r = run_live(&d.tools, "ffmpeg", &args, &stop, &mut |l| {
-            if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()) {
-                if total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
-                    last = Instant::now();
-                    let pct = (us / 1e6 / total * 100.0).clamp(0.0, 100.0);
-                    emit("กำลังตรวจไฟล์ต้นทาง", pct, eta(t0, pct), Some(next_after_check));
-                }
-            }
-        }).map_err(|e| fail("tool", "ตรวจไฟล์ต้นทางไม่สำเร็จ", vec![e, untouched.clone()]))?;
+        let r = read_all(&d, &src, src_duration.unwrap_or(0.0), &stop, &mut |pct| emit("กำลังตรวจไฟล์ต้นทาง", pct, eta(t0, pct), Some(next_after_check)))
+            .map_err(|e| fail("tool", "ตรวจไฟล์ต้นทางไม่สำเร็จ", vec![e, untouched.clone()]))?;
         match r {
-            Run::Cancelled => return Err(cancelled(&untouched, None)),
-            Run::Done(status, stderr) => {
-                // คำเตือนเรื่องลำดับเวลาของตัวเขียนทดสอบ (null) ไม่ใช่ไฟล์เสีย · ไฟล์ VOB MPG TS ที่ดีขึ้นแบบนี้เป็นปกติ (ผลเทสขั้น 4)
-                let errs: Vec<&str> = stderr.lines().map(str::trim)
-                    .filter(|l| !l.is_empty() && !l.contains("non monotonically increasing dts") && !l.contains("Timestamps are unset")).collect();
-                if !status.success() || !errs.is_empty() {
-                    return Err(fail("badsource", "ไฟล์ต้นทางมีที่เสียอยู่แล้ว", vec![
-                        errs.first().map(|e| e.chars().take(120).collect()).unwrap_or_else(|| "อ่านไฟล์ไม่จบ".into()),
-                        "ปิดตัวเลือก ตรวจไฟล์ต้นทางก่อนห่อเป็น MKV ถ้าต้องการทำต่อ".into(), untouched,
-                    ]));
-                }
-            }
+            ReadAll::Cancelled => return Err(cancelled(&untouched, None)),
+            ReadAll::Clean => {}
+            ReadAll::Bad(first) => return Err(fail("badsource", "ไฟล์ต้นทางมีที่เสียอยู่แล้ว", vec![
+                first, "ปิดตัวเลือก ตรวจไฟล์ต้นทางก่อนห่อเป็น MKV ถ้าต้องการทำต่อ".into(), untouched,
+            ])),
         }
     }
 
@@ -240,6 +237,35 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     }
     Ok(ApplyResult {
         mode: mode.into(), output: target.to_string_lossy().to_string(), counts: result_counts, verified, original, original_to, notes,
+    })
+}
+
+/// ผลอ่านทุกแพ็กเก็ตของไฟล์
+pub(super) enum ReadAll { Clean, Bad(String), Cancelled }
+
+/// อ่านทุกแพ็กเก็ตโดยไม่ถอดภาพ (ffmpeg -c copy -f null) จับไฟล์ที่โครงเสียหรือขาดท้าย · ใช้ทั้งตรวจไฟล์ต้นทาง และตรวจหลังเปลี่ยนปกในไฟล์เดิม
+/// แยกจากก้อนตรวจไฟล์ต้นทางเดิมตอนทำ AUDIT-2026-12-12 ข้อ 78 (BUGS ข้อ 482.3) เนื้อเดิม
+pub(super) fn read_all(d: &Dirs, file: &Path, total: f64, stop: &dyn Fn() -> bool, on_pct: &mut dyn FnMut(f64)) -> Result<ReadAll, String> {
+    let args: Vec<OsString> = ["-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1", "-nostats", "-i"].iter().map(OsString::from)
+        .chain([file.as_os_str().to_owned()]).chain(["-map", "0", "-c", "copy", "-f", "null", "-"].iter().map(OsString::from)).collect();
+    let mut last = Instant::now() - Duration::from_secs(1);
+    let r = run_live(&d.tools, "ffmpeg", &args, stop, &mut |l| {
+        if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()) {
+            if total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
+                last = Instant::now();
+                on_pct((us / 1e6 / total * 100.0).clamp(0.0, 100.0));
+            }
+        }
+    })?;
+    Ok(match r {
+        Run::Cancelled => ReadAll::Cancelled,
+        Run::Done(status, stderr) => {
+            // คำเตือนเรื่องลำดับเวลาของตัวเขียนทดสอบ (null) ไม่ใช่ไฟล์เสีย · ไฟล์ VOB MPG TS ที่ดีขึ้นแบบนี้เป็นปกติ (ผลเทสขั้น 4)
+            let errs: Vec<&str> = stderr.lines().map(str::trim)
+                .filter(|l| !l.is_empty() && !l.contains("non monotonically increasing dts") && !l.contains("Timestamps are unset")).collect();
+            if status.success() && errs.is_empty() { ReadAll::Clean }
+            else { ReadAll::Bad(errs.first().map(|e| e.chars().take(120).collect()).unwrap_or_else(|| "อ่านไฟล์ไม่จบ".into())) }
+        }
     })
 }
 

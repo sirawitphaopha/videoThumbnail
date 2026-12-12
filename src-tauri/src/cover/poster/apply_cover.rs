@@ -1,6 +1,8 @@
-//! ใส่โปสเตอร์ลง MKV เดิม · ลบปกเดิมแนวเดียวกับรูปใหม่ แนบใหม่ด้วย mkvpropedit แล้วตรวจ
+//! ใส่โปสเตอร์ลง MKV เดิม · เก็บปกเดิมไว้ก่อน (ข้อ 77) แทนที่ปกแนวเดียวกันด้วย --replace-attachment (ข้อ 81) แล้วตรวจ ดึงรูปเทียบ นับแทร็ก อ่านทั้งไฟล์ (ข้อ 78)
 //! แยกจาก apply.rs ตอนแก้ AUDIT 2026-12-12 ข้อ 38 (BUGS ข้อ 456.1 · ฟังก์ชัน apply ยาว 327 บรรทัด) เนื้อโค้ดยกมาทั้งก้อน
 use super::*;
+use super::cover_plan::{plan_cover, propedit_args, OldAtt};
+use super::oldcover::keep_old;
 
 /// ของที่งานใส่โปสเตอร์ทั้งสองทางใช้ (apply_cover.rs apply_new.rs) · รวมเป็นก้อนเดียว ไม่ต้องติดป้ายอนุญาตอาร์กิวเมนต์เยอะ
 pub(crate) struct ApplyJob<'a> {
@@ -34,34 +36,25 @@ pub(crate) fn replace_cover(job: &ApplyJob, notes: &mut Vec<String>) -> Result<C
     emit("กำลังเปลี่ยนรูปแนบ", 10.0, None, check_output.then_some("ตรวจไฟล์ใหม่"));
     let atts = mkv_attachments(&d.tools, src).map_err(|e| fail("tool", "อ่านไฟล์แนบเดิมไม่ได้", vec![e, untouched.to_string()]))?;
     // ปกเดิมแต่ละอันเป็นแนวไหน · cover_land = แนวนอน · cover.* ดูสัดส่วนจริง (รูปแนวนอนที่แนบชื่อ cover ก่อนมีระบบนี้)
-    let olds: Vec<(String, bool)> = atts.iter().filter_map(|a| {
+    let olds: Vec<OldAtt> = atts.iter().filter_map(|a| {
         let st = crate::media::probe::att_stem(&a.0);
-        (st == "cover" || st == "cover_land").then(|| (a.0.clone(), st == "cover_land" || attachment_is_land(d, src, a.2).unwrap_or(false)))
+        (st == "cover" || st == "cover_land").then(|| OldAtt { name: a.0.clone(), land: st == "cover_land" || attachment_is_land(d, src, a.2).unwrap_or(false), id: a.2 })
     }).collect();
-    let mut drops: Vec<String> = olds.iter().filter(|o| o.1 == land).map(|o| o.0.clone()).collect();
-    let others: Vec<&(String, bool)> = olds.iter().filter(|o| o.1 != land).collect();
-    // ปกแนวนอนเก่าชื่อ cover.* ตอนใส่ปกตั้ง · เปลี่ยนชื่อเป็น cover_land ไม่ลบ (มี cover_land อยู่แล้ว อันชื่อ cover ซ้ำแนว ลบได้)
-    let mut rename: Option<(String, String)> = None;
-    if !land {
-        let has_land_name = others.iter().any(|o| crate::media::probe::att_stem(&o.0) == "cover_land");
-        for o in others.iter().filter(|o| crate::media::probe::att_stem(&o.0) == "cover") {
-            if has_land_name || rename.is_some() { drops.push(o.0.clone()); }
-            else { rename = Some((o.0.clone(), format!("cover_land.{}", Path::new(&o.0).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "jpg".into())))); }
-        }
-    }
-    let keep_other = !others.is_empty();
-    let mut args: Vec<OsString> = vec![src.as_os_str().to_owned()];
-    for n in &drops {
-        args.push("--delete-attachment".into());
-        args.push(format!("name:{n}").into());
-    }
-    if let Some((from, to)) = &rename {
-        args.extend(["--attachment-name".into(), to.into(), "--update-attachment".into(), format!("name:{from}").into()]);
+    // แทนที่ปกแนวเดียวกันอันแรกด้วย --replace-attachment คง UID ลบที่เกินด้วยเลข (AUDIT-2026-12-12 ข้อ 81 · cover_plan.rs)
+    let plan = plan_cover(&olds, land);
+    if let Some((id, to)) = &plan.rename {
+        let from = atts.iter().find(|a| a.2 == *id).map(|a| a.0.clone()).unwrap_or_default();
         notes.push(format!("ปกแนวนอนเดิมชื่อ {from} เปลี่ยนชื่อเป็น {to} ตามธรรมเนียมปกแนวนอน"));
     }
-    args.extend(["--attachment-name".into(), cover_name.into(), "--attachment-mime-type".into(), mime.into(), "--add-attachment".into(), cover_file.as_os_str().to_owned()]);
+    let keep_other = plan.keep_other;
+    let args = propedit_args(src, &plan, cover_name, mime, cover_file);
     if keep_other {
         notes.push(if land { "ปกแนวตั้งเดิมยังอยู่ในไฟล์ ชั้นวางสลับดูได้".into() } else { "ปกแนวนอนเดิมยังอยู่ในไฟล์ ชั้นวางสลับดูได้".into() });
+    }
+    // ปกเดิมที่จะถูกแทนที่หรือลบ ดึงออกมาเก็บก่อนแก้ไฟล์ เก็บไม่ได้ไม่แก้ (AUDIT-2026-12-12 ข้อ 77 · oldcover.rs)
+    let kept = keep_old(app, &d.tools, src, &atts, &plan.lost(), poster_sha).map_err(|e| fail("tool", "เก็บปกเดิมไว้ก่อนไม่สำเร็จ", vec![e, untouched.to_string()]))?;
+    if kept > 0 {
+        notes.push(format!("เก็บปกเดิม {kept} รูปไว้แล้ว คืนได้จากคลิกขวาที่หนังบนชั้นวาง เลือก คืนปกเดิม"));
     }
     // เช็กซ้ำตรงจังหวะที่เขียนจริง · ตรวจไฟล์ต้นทางของไฟล์ใหญ่ใช้หลายนาที ระหว่างนั้นผู้ใช้อาจเปิดหนังเรื่องนี้ดู (ผู้ช่วยตรวจโค้ดเจอ)
     if !not_in_use(src) {
@@ -85,6 +78,17 @@ pub(crate) fn replace_cover(job: &ApplyJob, notes: &mut Vec<String>) -> Result<C
         let after = ffprobe_json(&d.tools, target).map(|j| count(&streams_of(&j))).unwrap_or_default();
         if after != count(src_streams) {
             return Err(("แทร็กในไฟล์เปลี่ยนไปหลังเปลี่ยนรูปแนบ".into(), format!("เดิม {:?} ตอนนี้ {:?}", count(src_streams), after)));
+        }
+        // อ่านทุกแพ็กเก็ตของไฟล์หลังแก้ ไม่ใช่แค่นับแทร็ก mkvpropedit ที่ย้ายก้อนไฟล์แนบไปท้ายไฟล์แล้วแก้ SeekHead ผิดจะยังนับแทร็กครบ (AUDIT-2026-12-12 ข้อ 78 · BUGS ข้อ 482.3)
+        if check_output {
+            let t0 = Instant::now();
+            match read_all(d, target, job.src_duration.unwrap_or(0.0), job.stop, &mut |pct| emit("กำลังอ่านไฟล์ใหม่ทั้งไฟล์", 80.0 + pct * 0.19, eta(t0, pct), None)) {
+                Ok(ReadAll::Clean) => {}
+                Ok(ReadAll::Bad(first)) => return Err(("อ่านไฟล์หลังเปลี่ยนรูปแนบไม่จบ".into(), first)),
+                // กดหยุดตอนอ่านตรวจ ไฟล์แก้เสร็จไปแล้ว บอกตรง ๆ ว่ายังไม่ได้ตรวจทั้งไฟล์
+                Ok(ReadAll::Cancelled) => return Err(("หยุดก่อนอ่านไฟล์ใหม่ครบ".into(), "แนบปกใหม่แล้ว แต่ยังไม่ได้อ่านตรวจทั้งไฟล์".into())),
+                Err(e) => return Err(("อ่านตรวจไฟล์ใหม่ไม่ได้".into(), e)),
+            }
         }
         Ok(after)
     };

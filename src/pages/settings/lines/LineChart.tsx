@@ -9,6 +9,7 @@ import type { Stack } from "./useLineFilter";
 import { COMMIT_GAP_PX, type LineZoom } from "./useLineZoom";
 import { TimeScroll, VZoom } from "../../graph/zoom";
 import LineZoomBar from "./LineZoomBar";
+import { HOT_VERS, milestoneHits } from "./lineMarks";
 
 // แถบซูมแนวตั้งอยู่ในระยะขอบขวาของการ์ด ไม่ดันกราฟ ขอบขวาคง 14 (BUGS ข้อ 214.6)
 const H0 = 284, ML = 58, MR = 14, MT = 38, MB = 28;
@@ -81,14 +82,23 @@ export default function LineChart({ points, now, groups, filter, stack, dark, z 
   const axisLab = (i: number) => (pts[i].now ? "ตอนนี้" : withTime ? `${thDate(pts[i].d)} ${pts[i].d.slice(11, 16)}` : thDate(pts[i].d));
   // หมุดรุ่นในช่วงที่ดู ป้ายสองแถวสลับกัน ป้ายที่ชิดป้ายก่อนหน้าในแถวเดียวกันเกินไปไม่เขียน (ชี้ที่กราฟยังเห็นเลขรุ่น)
   const rowEnd = [-1e9, -1e9];
+  // รุ่นเด่นจองแถวบนก่อนเสมอ ป้ายรุ่นอื่นที่ทับช่วงนั้นในแถวบนย้ายลงแถวล่างหรือไม่เขียน (BUGS ข้อ 481)
+  const lab = (p: Pt) => (withTime ? `${shownVer(p.v)} ${p.d.slice(11, 16)}` : shownVer(p.v));
+  const hotSpan = pts.map((p, i) => ({ p, i })).filter(({ p, i }) => p.vm && inView(i) && HOT_VERS.includes(shownVer(p.v))).map(({ p, i }) => { const hw = (lab(p).length * 6.4 + 6) / 2 + 4; return [X(i) - hw, X(i) + hw]; });
   const marks = pts.map((p, i) => ({ p, i })).filter(({ p, i }) => p.vm && inView(i)).map(({ p, i }) => {
     // ซูมจนบอกเวลา เลขรุ่นมีเวลาต่อท้าย (BUGS ข้อ 214.9)
-    const x = X(i), label = withTime ? `${shownVer(p.v)} ${p.d.slice(11, 16)}` : shownVer(p.v), wid = label.length * 6.4 + 6;
-    const row = x - wid / 2 > rowEnd[0] + 4 ? 0 : x - wid / 2 > rowEnd[1] + 4 ? 1 : -1;
-    if (row >= 0) rowEnd[row] = x + wid / 2;
+    const x = X(i), label = lab(p), wid = label.length * 6.4 + 6, hot = HOT_VERS.includes(shownVer(p.v));
+    const clash = (l: number, r: number) => hotSpan.some(([a0, b0]) => l < b0 && r > a0);
+    const row = hot ? 0 : x - wid / 2 > rowEnd[0] + 4 && !clash(x - wid / 2, x + wid / 2) ? 0 : x - wid / 2 > rowEnd[1] + 4 ? 1 : -1;
+    if (row >= 0) rowEnd[row] = Math.max(rowEnd[row], x + wid / 2);
     // เลขรุ่นที่ชิดขอบขยับเข้าให้อยู่ในกราฟทั้งตัว ไม่ถูกตัด (BUGS ข้อ 214.5)
-    return { x, label, ver: shownVer(p.v), row, tx: Math.max(ML + wid / 2, Math.min(w - 2 - wid / 2, x)) };
+    return { x, label, ver: shownVer(p.v), row, hot, tx: Math.max(ML + wid / 2, Math.min(w - 2 - wid / 2, x)) };
   });
+  // หลักไมล์ของตัวโปรแกรม ป้ายวางในกราฟใต้ขอบบน ฝั่งที่มีที่ว่าง (จุดอยู่ครึ่งขวาวางป้ายทางซ้ายของเส้น)
+  const miles = useMemo(() => milestoneHits(pts, groups), [pts, groups]);
+  // จุดทองอยู่ขอบบนของชั้นตัวโปรแกรม (ซ้อนตามกลุ่ม ชั้นตัวโปรแกรมอยู่ล่างสุด) ซ้อนตามชนิดหรือไม่ได้เลือกกลุ่มตัวโปรแกรม วางที่ยอดรวม
+  const liveIds = groups.filter((g) => g.live).map((g) => g.id as string);
+  const progAt = (i: number) => { const v = stack === "group" ? series.filter((x) => liveIds.includes(x.key)).reduce((t, x) => t + x.vals[i], 0) : 0; return v > 0 ? v : tot[i]; };
   // ป้ายวันที่ใต้แกน ราวห้าตำแหน่งเว้นเท่ากันในช่วงที่ดู ไม่ซ้ำวันกัน
   // ตอนบอกเวลา ป้ายแรกกับป้ายที่ขึ้นวันใหม่มีวันที่ ป้ายอื่นมีแค่เวลา ไม่ใส่วันที่ซ้ำทุกป้าย (BUGS ข้อ 214.9)
   const shortLab = (i: number, k: number) => { if (!withTime || pts[i].now) return axisLab(i); const prev = k > 0 ? dateIdx[k - 1] : -1; return prev >= 0 && !pts[prev].now && pts[prev].d.slice(0, 10) === pts[i].d.slice(0, 10) ? pts[i].d.slice(11, 16) : axisLab(i); };
@@ -113,7 +123,9 @@ export default function LineChart({ points, now, groups, filter, stack, dark, z 
   const [grabbing, setGrabbing] = useState(false);
   const onMove = (e: React.PointerEvent<SVGRectElement>) => {
     if (drag.current) { z.panTo(drag.current.c - ((e.clientX - drag.current.x) / pw) * span); return; }
-    const i = N <= 1 ? 0 : Math.round(idxAt(e.clientX));
+    // ชี้ชิดขอบซ้ายขวาไม่เกิน 3 จุดได้จุดแรกกับจุดสุดท้ายในช่วงที่ดูเสมอ ดูทั้งหมดแต่ละ commit ห่างไม่ถึงจุดเดียว ปัดเศษแล้วขอบขวาตกไป commit ก่อนตอนนี้ (BUGS ข้อ 482.1)
+    const rx = e.clientX - (svgBox.current?.getBoundingClientRect().left ?? 0);
+    const i = N <= 1 ? 0 : rx >= ML + pw - 3 ? Math.floor(b + 0.001) : rx <= ML + 3 ? Math.ceil(a - 0.001) : Math.round(idxAt(e.clientX));
     setHover(Math.max(Math.ceil(a - 0.001), Math.min(Math.floor(b + 0.001), i)));
   };
   // Ctrl หมุนล้อ ซูมตรงที่ชี้ · Shift หมุนล้อ หรือเลื่อนแนวนอนของทัชแพด เลื่อนซ้ายขวา · หมุนล้อเฉย ๆ เลื่อนหน้าตามปกติ
@@ -145,11 +157,16 @@ export default function LineChart({ points, now, groups, filter, stack, dark, z 
             <line x1={X(i)} x2={X(i)} y1={MT - 4} y2={MT + ph} className="lst-cline" />
             <circle cx={X(i)} cy={MT - 6} r={2} className="lst-cdot" />
           </g>))}
-          {marks.map((m) => <line key={m.label + m.x} x1={m.x} x2={m.x} y1={MT - 4} y2={MT + ph} className="lst-mark" data-lines-mark={m.ver} />)}
+          {marks.map((m) => <line key={m.label + m.x} x1={m.x} x2={m.x} y1={MT - 4} y2={MT + ph} className={m.hot ? "lst-mark hot" : "lst-mark"} data-lines-mark={m.ver} data-lines-hot={m.hot ? "" : undefined} />)}
+          {miles.filter((m) => inView(m.i)).map((m) => { const x = X(m.i), left = x > ML + pw / 2, cy = Y(progAt(m.i)), y = Math.max(MT + 2, Math.min(MT + ph - 26, cy - 30));
+            return <g key={"m" + m.at} data-lines-milestone={m.at} data-lines-milestone-i={m.i}>
+              <circle cx={x} cy={cy} r={5} className="lst-mile-dot" />
+              <text x={left ? x - 10 : x + 10} y={y + 16} textAnchor={left ? "end" : "start"} className="lst-mile-lab" style={{ fill: dark ? "#f2b632" : "#a86f00" }}>★ {m.label}</text>
+            </g>; })}
           {hover != null && !grabbing && <line x1={X(hover)} x2={X(hover)} y1={MT - 4} y2={MT + ph} className="lst-cross" />}
         </g>
         {/* เลขรุ่นอยู่นอกที่ตัด เลขที่ชิดขอบขวาไม่ถูกตัดครึ่ง (BUGS ข้อ 214.5) */}
-        {marks.map((m) => (m.row >= 0 ? <text key={"t" + m.label + m.x} x={m.tx} y={m.row === 0 ? 12 : 29} textAnchor="middle" className="lst-mlab" data-lines-mlab={m.label}>{m.label}</text> : null))}
+        {marks.map((m) => (m.row >= 0 ? <text key={"t" + m.label + m.x} x={m.tx} y={m.row === 0 ? 12 : 29} textAnchor="middle" className={m.hot ? "lst-mlab hot" : "lst-mlab"} data-lines-mlab={m.label}>{m.label}</text> : null))}
         <line x1={ML} x2={w - MR} y1={MT + ph} y2={MT + ph} className="lst-base" />
         {/* ตอนบอกเวลา ป้ายอยู่กลางเส้นของตัวเอง ชิดขอบขยับเข้าให้อยู่ในกราฟทั้งตัว (BUGS ข้อ 214.10) */}
         {dateIdx.map((i, k) => { const lab = shortLab(i, k), half = (lab.length * 6.6 + 8) / 2; return withTime

@@ -142,6 +142,12 @@ pub fn info_of(j: &Value) -> ExtractInfo {
 
 mod one;
 pub use one::*;
+/// แยกหลายแทร็กในการอ่านไฟล์รอบเดียว (AUDIT-2026-12-12 ข้อ 82 · BUGS ข้อ 482.7)
+mod multi;
+pub use multi::*;
+#[cfg(test)]
+#[path = "multi_tests.rs"]
+mod multi_tests;
 
 #[cfg(test)]
 mod tests;
@@ -298,17 +304,7 @@ pub fn place_item(tools: &Path, src: &Path, it: &Item, target: &Path, vobsub: bo
         Done::Cancelled => return Ok(Placed::Cancelled),
         Done::Ok(made) => made,
     };
-    // ชนิดแทร็กจริงเป็น VobSub แต่หน้าจอส่งนามสกุลอื่นมา ก็ยังได้คู่ชื่อเดียวกับชิ้นนี้
-    let finals: Vec<PathBuf> = if made.len() == 1 { vec![target.to_path_buf()] } else { made.iter().map(|m| target.with_extension(m.extension().unwrap_or_default())).collect() };
-    let mut moved: Vec<PathBuf> = vec![];
-    for (m, f) in made.iter().zip(&finals) {
-        if let Err(p) = crate::cover::rename::move_no_replace(m, f) {
-            for x in moved.iter().chain(made.iter()) { let _ = std::fs::remove_file(x); }
-            return Err(p.title.into());
-        }
-        moved.push(f.clone());
-    }
-    Ok(Placed::Done(finals))
+    Ok(Placed::Done(move_made(&made, target)?))
 }
 
 /// แยกชิ้นที่ติ๊กทีละชิ้นตามลำดับ · ความคืบหน้าทางเหตุการณ์ extract-progress · ชื่อชนไม่ทำ บอกกลับให้ถาม
@@ -341,6 +337,11 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
         let info = j.as_ref().map(info_of).unwrap_or_default();
         if req.batch && !src_mkv { return Err("แยกหลายไฟล์ทำได้เฉพาะไฟล์ MKV".into()); }
         let pattern = req.pattern.clone().unwrap_or_default();
+        // เสียง ซับ ภาพสตรีมล้วนของ MKV รอรวมเป็นคำสั่ง mkvextract เดียว อ่านไฟล์รอบเดียว (AUDIT-2026-12-12 ข้อ 82 · multi.rs)
+        let stop = || STOP.load(std::sync::atomic::Ordering::SeqCst) || jobs.cancelled();
+        let emit = |i: usize, p: f64| { let _ = app.emit("extract-progress", ExtractProgress { index: i, percent: p }); };
+        let mut pending: Vec<Pending> = vec![];
+        let mut pending_need = 0u64;
         for (i, it0) in req.items.iter().enumerate() {
             let mut it_fixed = it0.clone();
             if req.batch {
@@ -380,12 +381,12 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
             // ที่ว่างในไดรฟ์ · ใช้ขนาดจริงจาก mkvmerge ถ้ารู้ (AUDIT-2026-12-12 ข้อ 18 · BUGS ข้อ 443.5)
             let need = need_space(&it.kind, src_size, j.as_ref().and_then(|j| known_bytes(j, it)));
             let free = crate::app::outfile::free_space(&dir);
-            if free < need {
+            if free < need + pending_need {
                 let title = title_of(it);
                 let drive = dir.to_string_lossy().chars().next().unwrap_or('?').to_ascii_uppercase();
                 let gb = |b: u64| if b >= 1 << 30 { format!("{:.1} GB", b as f64 / 1073741824.0) } else { format!("{:.0} MB", b as f64 / 1048576.0) };
                 r.states[i] = "failed".into();
-                r.error = Some(format!("แยก {title} ไม่สำเร็จ พื้นที่ในไดรฟ์ {drive} ไม่พอ  ต้องการ {} แต่เหลือ {}  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", gb(need), gb(free)));
+                r.error = Some(format!("แยก {title} ไม่สำเร็จ พื้นที่ในไดรฟ์ {drive} ไม่พอ  ต้องการ {} แต่เหลือ {}  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", gb(need + pending_need), gb(free)));
                 break;
             }
             let partial = partial_of(&target, vobsub);
@@ -395,8 +396,15 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
                 r.error = Some(format!("แยก {} ไม่สำเร็จ โฟลเดอร์ที่เก็บยาวเกินไป  กดเปลี่ยนที่เก็บเป็นโฟลเดอร์ที่สั้นกว่า แล้วลองใหม่  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", title_of(it)));
                 continue;
             }
-            let stop = || STOP.load(std::sync::atomic::Ordering::SeqCst) || jobs.cancelled();
-            match place_item(&tools, &src, it, &target, vobsub, &|p| { let _ = app.emit("extract-progress", ExtractProgress { index: i, percent: p }); }, &stop) {
+            if joins_tracks(src_mkv, it) {
+                pending_need += need;
+                pending.push(Pending { i, it: it.clone(), target, vobsub });
+                continue;
+            }
+            // ชิ้นที่ต้องแยกเดี่ยว รันกลุ่มที่รอก่อน ลำดับไฟล์ที่ได้ตามรายการเดิม
+            if !flush(&tools, &src, &mut pending, &mut r, &emit, &stop) { break; }
+            pending_need = 0;
+            match place_item(&tools, &src, it, &target, vobsub, &|p| emit(i, p), &stop) {
                 // VobSub ได้สองไฟล์ files เก็บ .idx ที่โปรแกรมอื่นเปิด pair เก็บ .sub (BUGS ข้อ 150)
                 Ok(Placed::Done(fs)) => {
                     r.states[i] = "done".into();
@@ -411,6 +419,10 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
                 Err(e) => { r.states[i] = "failed".into(); r.error = Some(format!("แยก {} ไม่สำเร็จ  {}  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", title_of(it), e.why)); r.detail = e.detail; break; }
             }
         }
+        // กลุ่มที่ค้างท้ายรายการ หรือค้างตอนเจอชิ้นที่ทำไม่ได้ (ชิ้นก่อนหน้าที่พร้อมแล้วยังแยกให้)
+        let cancelled = r.states.iter().any(|s| s == "cancelled");
+        if !cancelled { flush(&tools, &src, &mut pending, &mut r, &emit, &stop); }
+        else { for p in pending { r.states[p.i] = "cancelled".into(); } }
         Ok(r)
     }).await.map_err(|e| e.to_string())?
 }
