@@ -322,6 +322,13 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
 
     let spots = merge_hits(&hits, MERGE_GAP);
     let mut spans: Vec<Value> = spots.iter().map(|s| json!({ "from": s.start, "to": s.end, "what": spot_what(s) })).collect();
+    // CRC-32 ของ Cluster ที่ตัวเขียนจดไว้ไม่ตรง ข้อมูลช่วงนั้นเพี้ยนแม้ถอดผ่าน (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) · ไม่รู้นาทีคิดจากตำแหน่งไบต์
+    let crc_bad = if matches!(ext_of(path).as_str(), "mkv" | "webm") {
+        match super::mkvcheck::check(path, true, stop)? { Some(r) => r.crc_bad.into_iter().filter(|c| c.0 == "Cluster").collect::<Vec<_>>(), None => return Ok(None) }
+    } else { vec![] };
+    let fsize = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0).max(1);
+    let crc_at: Vec<f64> = crc_bad.iter().map(|c| c.2.unwrap_or_else(|| total.map(|d| c.1 as f64 / fsize as f64 * d).unwrap_or(0.0))).collect();
+    for t in &crc_at { spans.push(json!({ "from": t, "to": t, "what": "CRC-32 ของ Cluster ไม่ตรง ข้อมูลช่วงนี้เพี้ยน" })); }
     if truncated {
         let from = scan.last;
         let what = match (total, &died) {
@@ -333,6 +340,9 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
     }
     if let Structure::Broken(why) = &s {
         return Ok(Some(bad(format!("โครงไฟล์เสีย {why}"), spans)));
+    }
+    if spots.is_empty() && !truncated && !crc_at.is_empty() {
+        return Ok(Some(bad(format!("CRC-32 ของ Cluster ไม่ตรง {} ก้อน ก้อนแรกที่นาที {} ข้อมูลช่วงนั้นเพี้ยน", crc_at.len(), fmt_time(crc_at[0])), spans)));
     }
     if !spots.is_empty() || truncated {
         let summary = match (spots.len(), truncated) {

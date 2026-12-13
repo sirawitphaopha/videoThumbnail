@@ -21,9 +21,11 @@ export const colorOf = (movie: string) => { let p = colors.get(movie); if (!p) {
 export const hdrKey = (movie: string, id: string | null) => id ?? movie.toLowerCase();
 
 /** ตัดสินจากชนิดไฟล์ที่ตั้งกับคำตอบที่จำไว้ · ask = ต้องขึ้นหน้าต่างถาม */
-export function richDecide(color: ColorInfo | null, format: string, pick: "heic" | "sdr" | undefined): RichPlan | "ask" {
+export function richDecide(color: ColorInfo | null, format: string, pick: "heic" | "sdr" | undefined, png16 = true): RichPlan | "ask" {
   if (!color || (!color.hdr && !color.deep)) return { hdr: false };
   if (format === "heic") return { hdr: true };
+  // ตั้งเป็น PNG และเปิด PNG 16 บิต เก็บสีเต็มได้โดยไม่ต้องเปลี่ยนชนิด ไม่ต้องถาม (AUDIT-2026-12-12 ข้อ 84 · BUGS ข้อ 482.9)
+  if (format === "png" && png16) return { hdr: true };
   if (pick === "heic") return { format: "heic", hdr: true };
   if (pick === "sdr") return { hdr: false };
   return "ask";

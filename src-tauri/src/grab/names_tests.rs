@@ -149,7 +149,9 @@ fn record_saved_t(s: &mut Vec<SavedFrame>) {
 #[test]
 fn save_again_as_other_format() {
     let found = vec![(5, String::new(), "D:\\f\\5 .png".to_string())];
-    assert_eq!(pick_tag(5, None, "", &same_ext(&found, out_ext("jpg", false)), &[]), Ok(String::new()), "เป็น JPG ได้");
-    assert!(pick_tag(5, None, "", &same_ext(&found, out_ext("png", false)), &[]).is_err(), "PNG ซ้ำไม่ได้");
-    assert_eq!((out_ext("tiff", false), out_ext("png", true)), ("tif", "heic"));
+    assert_eq!(pick_tag(5, None, "", &same_ext(&found, out_ext("jpg", false, true)), &[]), Ok(String::new()), "เป็น JPG ได้");
+    assert!(pick_tag(5, None, "", &same_ext(&found, out_ext("png", false, true)), &[]).is_err(), "PNG ซ้ำไม่ได้");
+    assert_eq!((out_ext("tiff", false, true), out_ext("png", true, false)), ("tif", "heic"));
+    // หนัง 10 บิตหรือ HDR ตั้งเป็น PNG และเปิด PNG 16 บิต ได้ PNG ชนิดอื่นยังเป็น HEIC (BUGS ข้อ 482.9)
+    assert_eq!((out_ext("png", true, true), out_ext("jpg", true, true)), ("png", "heic"));
 }

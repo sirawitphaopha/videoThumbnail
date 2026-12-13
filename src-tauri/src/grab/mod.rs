@@ -20,6 +20,16 @@ pub mod space;
 pub mod thumbs;
 pub mod trick;
 pub mod pngopt;
+/// PNG 16 บิตกับก้อนสี cICP ของหนัง 10 บิตและ HDR (AUDIT-2026-12-12 ข้อ 84 · BUGS ข้อ 482.9)
+pub mod png16;
+/// ภาพสรุปทั้งเรื่อง (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10)
+pub mod sheet;
+#[cfg(test)]
+#[path = "sheet_tests.rs"]
+mod sheet_tests;
+#[cfg(test)]
+#[path = "png16_tests.rs"]
+mod png16_tests;
 
 /// ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม · ROADMAP 28.15 28.17)
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -39,10 +49,15 @@ pub struct FrameImg {
     pub hdr_pick: std::collections::BTreeMap<String, String>,
     /// บีบไฟล์ PNG ด้วย oxipng ภาพไม่เปลี่ยนสักจุด ไฟล์เล็กลง บันทึกช้าลง ตั้งต้นปิด (BUGS ข้อ 309 · ROADMAP 64.6)
     pub png_optimize: bool,
+    /// หนัง 10 บิตหรือ HDR บันทึกเป็น PNG ได้ PNG 16 บิตไม่ตัดบิต หนัง HDR ใส่ข้อมูลสี cICP · ปิด = แปลงเป็นภาพธรรมดา 8 บิตแบบเดิม ตั้งต้นเปิด (BUGS ข้อ 482.9)
+    pub png16: bool,
+    /// ภาพสรุปทั้งเรื่อง จำนวนคอลัมน์กับแถวตั้งต้นของหน้าต่างปรับแต่ง 1 ถึง 10 ตั้งต้น 4 × 4 (BUGS ข้อ 482.10)
+    pub sheet_cols: u32,
+    pub sheet_rows: u32,
 }
 
 impl Default for FrameImg {
-    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new(), cache_dir: String::new(), hdr_pick: Default::default(), png_optimize: false } }
+    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new(), cache_dir: String::new(), hdr_pick: Default::default(), png_optimize: false, png16: true, sheet_cols: 4, sheet_rows: 4 } }
 }
 
 impl FrameImg {
@@ -51,6 +66,8 @@ impl FrameImg {
         let d = Self::default();
         if !["png", "jpg", "webp", "heic", "tiff"].contains(&self.format.as_str()) { self.format = d.format; }
         if !(1..=100).contains(&self.quality) { self.quality = d.quality; }
+        if !(1..=10).contains(&self.sheet_cols) { self.sheet_cols = d.sheet_cols; }
+        if !(1..=10).contains(&self.sheet_rows) { self.sheet_rows = d.sheet_rows; }
         if !["beside", "folder"].contains(&self.dir_mode.as_str()) { self.dir_mode = d.dir_mode; }
         if self.dir.trim().is_empty() { self.dir = String::new(); if self.dir_mode == "folder" { self.dir_mode = "beside".into(); } }
         // โฟลเดอร์แคชต้องเป็นที่อยู่เต็มแบบมีไดรฟ์ (C:\... หรือ \\server\...) ที่อยู่แบบอื่นกลับเป็นค่าตั้งต้น

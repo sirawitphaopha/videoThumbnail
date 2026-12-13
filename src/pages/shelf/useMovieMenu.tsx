@@ -16,6 +16,7 @@ import { moveScope } from "../../lib/adultScope";
 import MovieMenu, { MultiMenu, type MenuAct, type MultiAct } from "./MovieMenu";
 import JavWebDialog from "./JavWebDialog";
 import OldCoverDialog from "./OldCoverDialog";
+import ContactSheetDialog from "./ContactSheetDialog";
 
 type Opts = {
   adult?: boolean;
@@ -46,6 +47,8 @@ export function useMovieMenu(o: Opts) {
   /** ปกเดิมที่เก็บไว้ของเรื่องที่คลิกขวา (AUDIT-2026-12-12 ข้อ 77 · BUGS ข้อ 482.2) null = กำลังดู */
   const [oldCovers, setOldCovers] = useState<number | null>(null);
   const [oldFor, setOldFor] = useState<Movie | null>(null);
+  /** เรื่องที่กดทำภาพสรุปทั้งเรื่อง (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10) */
+  const [sheetFor, setSheetFor] = useState<Movie | null>(null);
   const close = useCallback(() => setMenu(null), []);
   useEscClose(multi.size > 0 && !menu, () => setMulti(new Set()));
   const onContextMenu = (e: React.MouseEvent) => {
@@ -107,6 +110,7 @@ export function useMovieMenu(o: Opts) {
       case "javRename": o.onJavRename?.(m); break;
       case "javWeb": setWebFor(m); break;
       case "oldCover": setOldFor(m); break;
+      case "sheet": setSheetFor(m); break;
       case "javDownloadCover": {
         const meta = jav.map[m.id];
         if (!meta?.coverUrl) break;
@@ -148,9 +152,10 @@ export function useMovieMenu(o: Opts) {
   const multiRate = (n: number) => { Promise.all(list.map((x) => api.setRating(x.id, n))).then(() => done(`ให้ ${n} ดาว ${list.length} เรื่องแล้ว`)).catch(fail("ให้คะแนนไม่สำเร็จ")); };
   const web = webFor ? <JavWebDialog open onClose={() => setWebFor(null)} m={webFor} initialCode={jav.map[webFor.id]?.code || ""} /> : null;
   const oldDlg = oldFor ? <OldCoverDialog m={oldFor} onClose={() => setOldFor(null)} /> : null;
+  const sheetDlg = sheetFor ? <ContactSheetDialog m={sheetFor} onClose={() => setSheetFor(null)} /> : null;
   const menuNode = !menu ? null : menu.multi
     ? <MultiMenu list={list} x={menu.x} y={menu.y} onAct={multiAct} onRate={multiRate} onClose={close} />
     : m ? <MovieMenu m={m} x={menu.x} y={menu.y} scanning={o.scanning} players={players} noSource={noSource} adult={o.adult} hasJavCover={!!jav.map[m.id]?.coverUrl} oldCovers={oldCovers} onAct={act} onPlayWith={playWith} onRate={rate} onClose={close} /> : null;
-  const node = <>{menuNode}{web}{oldDlg}</>;
+  const node = <>{menuNode}{web}{oldDlg}{sheetDlg}</>;
   return { onContextMenu, onClickCapture, multi, node, renameFor, renameDone: () => setRenameFor(null), unlinkFor, unlinkDone: () => setUnlinkFor(null) };
 }

@@ -383,6 +383,11 @@ mod scan;
 pub use scan::*;
 
 mod structure;
+/// ตรวจโครง MKV แบบ mkvalidator (AUDIT-2026-12-12 ข้อ 87 · BUGS ข้อ 482.12)
+pub(crate) mod mkvcheck;
+#[cfg(test)]
+#[path = "mkvcheck_tests.rs"]
+mod mkvcheck_tests;
 pub use structure::*;
 
 #[cfg(test)]

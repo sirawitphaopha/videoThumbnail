@@ -94,8 +94,9 @@ pub fn sub_lang(m: &SubMark) -> String {
 }
 
 /// นามสกุลไฟล์ที่ตัวบันทึกจะเขียนตามชนิดที่ขอ · HDR หรือ 10 บิตเป็น HEIC เสมอ
-pub fn out_ext(fmt: &str, rich: bool) -> &str {
-    if rich { return "heic"; }
+pub fn out_ext(fmt: &str, rich: bool, png16: bool) -> &str {
+    // หนัง 10 บิตหรือ HDR ตั้งเป็น PNG และเปิด PNG 16 บิต ได้ PNG · นอกนั้นเก็บสีเต็มได้แค่ HEIC (BUGS ข้อ 482.9)
+    if rich { return if fmt == "png" && png16 { "png" } else { "heic" }; }
     match fmt { "jpg" => "jpg", "tiff" => "tif", "webp" => "webp", "heic" => "heic", _ => "png" }
 }
 
@@ -172,9 +173,9 @@ pub fn overlay_sub(base: &[u8], sub: &[u8], g: OvGeo) -> Result<Vec<u8>, String>
     Ok(v.into_inner())
 }
 
-/// ภาพเฟรมแบบ HDR หรือ 10 บิต · ภาพเต็ม 16 bit ไม่แปลงแสง วางซับรูปหรือซับตัวหนังสือแบบแปลงสี แล้วเป็น HEIC 10 bit · คืนไฟล์กับขนาด
+/// ภาพเฟรมแบบ HDR หรือ 10 บิต · ภาพเต็ม 16 bit ไม่แปลงแสง วางซับรูปหรือซับตัวหนังสือแบบแปลงสี แล้วเป็น HEIC 10 bit หรือ PNG 16 บิต (ext png) · คืนไฟล์กับขนาด
 #[allow(clippy::too_many_arguments)]
-fn save_rich(tools: &Path, work: &Path, movie: &Path, it: &SaveItem, doc: Option<&SubDoc>, ov_png: Option<&[u8]>, fonts: Option<&Path>, ow: u32, oh: u32, quality: u8, c: &super::hdr::ColorInfo) -> Result<(Vec<u8>, u32, u32), String> {
+fn save_rich(tools: &Path, work: &Path, movie: &Path, it: &SaveItem, doc: Option<&SubDoc>, ov_png: Option<&[u8]>, fonts: Option<&Path>, ow: u32, oh: u32, quality: u8, c: &super::hdr::ColorInfo, ext: &str) -> Result<(Vec<u8>, u32, u32), String> {
     let png = super::hdr::frame_png16(tools, movie, it.ss)?;
     let mut img = image::load_from_memory(&png).map_err(|e| format!("อ่านภาพเฟรมไม่ได้ {e}"))?.to_rgb16();
     let (w, h) = (img.width(), img.height());
@@ -185,6 +186,11 @@ fn save_rich(tools: &Path, work: &Path, movie: &Path, it: &SaveItem, doc: Option
             super::hdr::overlay16(&mut img, &sub, OvGeo { x: 0, y: 0, cw: w, ch: h }, c)?;
         }
         _ => {}
+    }
+    // PNG 16 บิต หนัง HDR ใส่สีกับการแปลงแสงของหนังลงก้อน cICP หนัง 10 บิตธรรมดาไม่ใส่ (AUDIT-2026-12-12 ข้อ 84)
+    if ext == "png" {
+        let (prim, tr, _, _) = super::hdr::cicp(c);
+        return Ok((super::png16::png16_bytes(&img, c.hdr.then_some((prim, tr)))?, w, h));
     }
     Ok((super::hdr::heic_of(tools, &img, quality, c)?, w, h))
 }
@@ -239,7 +245,7 @@ pub async fn grab_save(app: AppHandle, req: SaveReq, doc: Option<SubDoc>, bg: Op
             let mut tag = String::new();
             if !copy {
                 // นับว่ามีแล้วเฉพาะไฟล์นามสกุลเดียวกัน บันทึกซ้ำเป็นชนิดอื่นได้ (AUDIT-2026-12-12 ข้อ 20 · BUGS ข้อ 443.4)
-                match pick_tag(it.n, lang.as_deref(), &key, &same_ext(&found, out_ext(&fmt, rich)), &recorded) {
+                match pick_tag(it.n, lang.as_deref(), &key, &same_ext(&found, out_ext(&fmt, rich, fi.png16)), &recorded) {
                     Ok(t) => tag = t,
                     Err(p) => { outs.push(SaveOut { n: it.n, status: "exists".into(), path: Some(p), w: 0, h: 0, error: None }); continue; }
                 }
@@ -247,10 +253,11 @@ pub async fn grab_save(app: AppHandle, req: SaveReq, doc: Option<SubDoc>, bg: Op
             let ov_png = bg.as_ref().and_then(|v| v.get(i).cloned().flatten()).and_then(|s| crate::audio::audiograph::unb64(s.split(',').next_back().unwrap_or("")).ok());
             // HDR หรือ 10 บิต ถอดใหม่จากไฟล์หนังเป็น 16 bit (แคชเป็นภาพธรรมดาที่แปลงแสงแล้ว) วางซับแบบแปลงสี แล้วเป็น HEIC 10 bit (BUGS ข้อ 170.5 ④)
             if rich {
-                match save_rich(&tools, &work, &movie, it, doc.as_ref(), ov_png.as_deref(), fonts.as_deref(), req.ow, req.oh, fi.quality, &color) {
+                let rext = out_ext(&fmt, true, fi.png16);
+                match save_rich(&tools, &work, &movie, it, doc.as_ref(), ov_png.as_deref(), fonts.as_deref(), req.ow, req.oh, fi.quality, &color, rext) {
                     Ok((data, w, h)) => {
                         if let Err(e) = std::fs::create_dir_all(&dir) { outs.push(fail(format!("สร้างโฟลเดอร์เก็บภาพไม่ได้ {e}"))); continue; }
-                        let p = dir.join(calc::frame_name(&stem, it.ms, it.n, &tag, "heic"));
+                        let p = dir.join(calc::frame_name(&stem, it.ms, it.n, &tag, rext));
                         match write_new(&p, &data) {
                             Ok(()) => { found.push((it.n, tag.clone(), p.to_string_lossy().to_string())); saved.push((it.n, tag, p.to_string_lossy().to_string())); outs.push(SaveOut { n: it.n, status: "saved".into(), path: Some(p.to_string_lossy().to_string()), w, h, error: None }); }
                             Err(e) => outs.push(fail(e)),

@@ -12,7 +12,7 @@ export default function HdrAsk() {
   const req = useHdrReq();
   const { settings, update } = useSettings();
   const fi: FrameImg = { ...FRAME_IMG_DEFAULT, ...(settings?.frameImg ?? {}) };
-  const decided = req ? richDecide(req.color, fi.format, fi.hdrPick?.[req.key]) : null;
+  const decided = req ? richDecide(req.color, fi.format, fi.hdrPick?.[req.key], fi.png16 !== false) : null;
   useEffect(() => { if (req && decided && decided !== "ask") finishHdr(decided); }, [req, decided]);
   if (!req || decided !== "ask") return null;
   const answer = (pick: "heic" | "sdr") => {
@@ -28,7 +28,7 @@ export default function HdrAsk() {
       </>}>
       <div data-hdr-ask={req.key}>
         <div className="stat info" style={{ marginTop: 0 }}><CardIcon kind="info" /><div>
-          <Phr>{`เก็บสี ${what} ได้เฉพาะไฟล์ HEIC ซึ่งเปิดดูสีจริงได้บนจอที่รองรับ HDR\nถ้าไม่เปลี่ยน ภาพจะเป็นภาพธรรมดา 8 บิตที่แปลงสีให้แล้ว เปิดได้ทุกที่`}</Phr>
+          <Phr>{`เก็บสี ${what} ได้ในไฟล์ HEIC หรือ PNG 16 บิต (ตั้งชนิดไฟล์เป็น PNG ในหน้าตั้งค่าหัวข้อเฟรม)\nถ้าไม่เปลี่ยน ภาพจะเป็นภาพธรรมดา 8 บิตที่แปลงสีให้แล้ว เปิดได้ทุกที่`}</Phr>
         </div></div>
         {/* ชื่อไฟล์อยู่บรรทัดของตัวเอง ตัดบรรทัดในชื่อได้ ไม่อยู่กลางประโยค (BUGS ข้อ 181 เดิมชื่อยาวตกบรรทัดทั้งก้อน บรรทัดบนเหลือคำไทยไม่กี่คำแล้วโดนกระจายจนถ่าง) */}
         <div className="small hdr-file" style={{ marginTop: 8, wordBreak: "break-all", textAlign: "left", color: "var(--txt2)" }} title={req.name} data-hdr-file>{req.name}</div>

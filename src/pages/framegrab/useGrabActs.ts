@@ -23,7 +23,7 @@ export function useGrabActs(pg: GrabCtx, rec: Movie | null, files: Record<number
   const [color, setColor] = useState<ColorInfo | null>(null);
   useEffect(() => { setColor(null); const mv = g.movie; if (mv) void colorOf(mv).then((c) => { if (getGrab().movie === mv) setColor(c); }); }, [g.movie]);
   const format = settings?.frameImg?.format ?? "png";
-  const plan = g.movie ? richDecide(color, format, settings?.frameImg?.hdrPick?.[hdrKey(g.movie, g.id)]) : "ask";
+  const plan = g.movie ? richDecide(color, format, settings?.frameImg?.hdrPick?.[hdrKey(g.movie, g.id)], settings?.frameImg?.png16 !== false) : "ask";
   const fmt = (plan !== "ask" && plan.format ? plan.format : format).toUpperCase();
   const [saved, setSaved] = useState<SavedOut[]>([]);
   // คำตอบที่มาถึงตอนเปลี่ยนเรื่องไปแล้วไม่ใช้ (ผู้ช่วยตรวจทาน ข้อ 11)

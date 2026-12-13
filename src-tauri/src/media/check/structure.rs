@@ -28,7 +28,14 @@ pub fn structure(path: &Path) -> Result<Structure, String> {
     let mut f = File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
     let size = f.metadata().map_err(|e| format!("อ่านขนาดไฟล์ไม่ได้: {e}"))?.len();
     let r = match ext_of(path).as_str() {
-        "mkv" | "webm" => ebml(&mut f, size),
+        // โครงครบแล้วตรวจต่อแบบ mkvalidator CRC-32 ของชั้นที่ไม่ใช่ Cluster SeekHead Cues (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) ตรวจไม่ได้คงผลเดิม
+        "mkv" | "webm" => ebml(&mut f, size).map(|s| match s {
+            Structure::Complete | Structure::Unknown(_) => match super::mkvcheck::check(path, false, &|| false).ok().flatten().and_then(|r| r.meta_problem()) {
+                Some(why) => Structure::Broken(why),
+                None => s,
+            },
+            other => other,
+        }),
         "mp4" | "mov" | "m4v" => boxes(&mut f, size),
         "avi" => riff(&mut f, size),
         "flv" => flv(&mut f, size),

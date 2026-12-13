@@ -10,8 +10,8 @@ export type SavedFrame = { n: number; path: string; tag?: string; track?: string
 export type SavedOut = { n: number; path: string; tag: string; exists: boolean; recorded: boolean; at?: number };
 /** ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม) · cacheDir โฟลเดอร์แคชภาพเต็ม ว่าง = ในข้อมูลโปรแกรมบนไดรฟ์ C (BUGS ข้อ 170.5 ③) */
 /** hdrPick คำตอบของหนัง HDR แต่ละเรื่อง heic หรือ sdr กุญแจคือเลขเรื่องหรือที่อยู่ตัวเล็ก (BUGS ข้อ 170.5 ④) */
-export type FrameImg = { format: "png" | "jpg" | "webp" | "heic" | "tiff"; quality: number; dirMode: "beside" | "folder"; dir: string; cacheDir: string; hdrPick?: Record<string, "heic" | "sdr">; /** บีบไฟล์ PNG ด้วย oxipng ภาพเหมือนเดิมทุกพิกเซล ตั้งต้นปิด (BUGS ข้อ 309) */ pngOptimize?: boolean };
-export const FRAME_IMG_DEFAULT: FrameImg = { format: "png", quality: 92, dirMode: "beside", dir: "", cacheDir: "", pngOptimize: false };
+export type FrameImg = { format: "png" | "jpg" | "webp" | "heic" | "tiff"; quality: number; dirMode: "beside" | "folder"; dir: string; cacheDir: string; hdrPick?: Record<string, "heic" | "sdr">; /** บีบไฟล์ PNG ด้วย oxipng ภาพเหมือนเดิมทุกพิกเซล ตั้งต้นปิด (BUGS ข้อ 309) */ pngOptimize?: boolean; /** หนัง 10 บิตหรือ HDR บันทึก PNG เป็น 16 บิต หนัง HDR ใส่ข้อมูลสี cICP ตั้งต้นเปิด (BUGS ข้อ 482.9) */ png16?: boolean; /** ภาพสรุปทั้งเรื่อง คอลัมน์กับแถวตั้งต้น 1 ถึง 10 (BUGS ข้อ 482.10) */ sheetCols?: number; sheetRows?: number };
+export const FRAME_IMG_DEFAULT: FrameImg = { format: "png", quality: 92, dirMode: "beside", dir: "", cacheDir: "", pngOptimize: false, png16: true, sheetCols: 4, sheetRows: 4 };
 /** ที่ว่างพอไหม · need ไบต์ที่ต้องใช้รวมสำรอง 2 GB · free ไบต์ที่ว่าง · drive อักษรไดรฟ์ · dir โฟลเดอร์ที่เช็ก (space.rs) */
 export type SpaceOut = { ok: boolean; need: number; free: number; drive: string; dir: string };
 /** ตำแหน่งภาพซับรูปบนผืนของซับ */
@@ -58,6 +58,10 @@ export const grabApi = {
   clash: (movie: string) => call<string[]>("grab_clash", { movie }),
   /** ที่ว่างก่อนแตกเฟรม (target cache แคชภาพเต็ม) หรือก่อนบันทึก (save โฟลเดอร์ที่เก็บภาพของหนัง) · frames จำนวนภาพ w × h ขนาดภาพ · deep ภาพ 16 บิต */
   color: (movie: string) => call<ColorInfo>("grab_color", { movie }),
+  /** ภาพสรุปทั้งเรื่อง ภาพเล็ก count ภาพกว้าง width จุด กระจายทั้งเรื่อง (AUDIT ข้อ 85 · BUGS ข้อ 482.10) */
+  sheetFrames: (movie: string, count: number, width: number) => call<{ duration: number; frames: { t: number; data: string }[] }>("grab_sheet_frames", { movie, count, width }),
+  /** เขียนภาพสรุปที่ประกอบแล้ว (data URL) ลงโฟลเดอร์ภาพเฟรมของเรื่อง คืนที่อยู่ไฟล์ */
+  sheetSave: (movie: string, data: string, cols: number, rows: number) => call<string>("grab_sheet_save", { movie, data, cols, rows }),
   space: (target: "cache" | "save", movie: string | null, frames: number, w: number, h: number, deep: boolean) => call<SpaceOut>("grab_space", { target, movie, frames, w, h, deep }),
   like: (id: string, n: number, ms: number, on: boolean) => call<Movie>("set_frame_like", { id, n, ms, on }),
 };

@@ -434,3 +434,9 @@ body:has([data-onviewer]) .mm { z-index: calc(var(--z-viewer) + 1); }
 .oldcov-card > img { width: 100%; aspect-ratio: 2 / 3; object-fit: contain; background: var(--win2); }
 .oldcov-card > img.land { aspect-ratio: 16 / 9; }
 .oldcov-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+/* หน้าต่างภาพสรุปทั้งเรื่อง (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10) แถวปรับแต่งตัดแถวได้ ภาพตัวอย่างย่อให้พอดีกรอบ */
+.sheet-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.sheet-ctl > label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--txt2); }
+.sheet-view { display: flex; justify-content: center; align-items: flex-start; max-height: 56vh; overflow: auto; background: var(--win2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.sheet-view > canvas { max-width: 100%; max-height: calc(56vh - 18px); width: auto; height: auto; display: block; }
+.sheet-skel { width: 100%; aspect-ratio: 16 / 10; }

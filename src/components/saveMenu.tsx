@@ -35,6 +35,7 @@ export function saveMenuItems(o: { fi: FrameImg; onSave: (format: SaveFormat, q?
   const other = o.fi.format === "heic" ? "png" : o.fi.format;
   return o.rich
     ? [{ id: `${id}Heic`, label: `${label} 10 บิต`, tag: "HEIC", hint: o.hint, icon: <IbSave size={15} />, why: o.why ?? o.fmtWhy?.("heic") ?? null, run: () => o.onSave("heic") },
-      { id, label, tag: other.toUpperCase(), hint: o.hint, icon: <IbSave size={15} />, why: o.why ?? null, sub: fmtItems(FORMATS.filter((f) => f.value !== "heic")) }]
+      // ตั้งเป็น PNG และเปิด PNG 16 บิต ข้อนี้ได้ PNG 16 บิตเก็บสีเต็ม ป้ายบอกตรง ๆ (BUGS ข้อ 482.9)
+      { id, label, tag: other === "png" && o.fi.png16 !== false ? "PNG 16 บิต" : other.toUpperCase(), hint: o.hint, icon: <IbSave size={15} />, why: o.why ?? null, sub: fmtItems(FORMATS.filter((f) => f.value !== "heic")) }]
     : [{ id, label, tag: o.fi.format.toUpperCase(), hint: o.hint, icon: <IbSave size={15} />, why: o.why ?? null, sub: fmtItems(FORMATS) }];
 }

@@ -8,7 +8,7 @@ import { watchItem } from "./watchItems";
 import type { Movie, PlayerInfo } from "../../lib/api";
 import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcSearch } from "../../components/icons";
 
-export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "javExportPng" | "toRegular" | "javWeb" | "oldCover";
+export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "javExportPng" | "toRegular" | "javWeb" | "oldCover" | "sheet";
 
 /** รายการในเมนูของหนังเรื่องนี้ · why คือเหตุผลที่กดไม่ได้ (null = กดได้) */
 export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false, adult = false, hasJavCover = false, oldCovers: number | null = null): CtxItem[][] {
@@ -19,6 +19,8 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
     // ดูในชั้นหนัง กับแยกเฟรม (BUGS ข้อ 170 · ROADMAP 28.25.1 28.27.3)
     watchItem(m.path, gone, (fromStart) => act(fromStart ? "watchStart" : "watch")),
     it("grab", "แยกเฟรม", <IcFrames size={15} />, gone),
+    // ภาพสรุปทั้งเรื่องแบบ MPC-HC เปิดหน้าต่างปรับแต่งก่อนส่งออก (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10)
+    it("sheet", "ภาพสรุปทั้งเรื่อง…", <IcFrames size={15} />, gone ?? (m.duration ? null : "ไม่รู้ความยาวของหนัง ทำภาพสรุปไม่ได้")),
     it("play", "เปิดเล่นด้วยโปรแกรมที่ตั้งไว้", <IbPlay size={15} />, gone),
     { id: "playWith", label: "เปิดเล่นด้วยโปรแกรมอื่น", icon: <IbPlay size={15} />, why: gone ?? (players == null ? "กำลังหาโปรแกรมเล่นในเครื่อง" : others.length === 0 ? "ไม่เจอโปรแกรมเล่นอื่นในเครื่อง เพิ่มได้ในหน้าตั้งค่าหัวข้อเปิดเล่นหนัง" : null),
       // ไอคอนของแต่ละโปรแกรมแบบหน้าตั้งค่า (BUGS ข้อ 175.62)
