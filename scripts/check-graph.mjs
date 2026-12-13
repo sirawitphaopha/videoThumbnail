@@ -296,7 +296,8 @@ check("วิดีโอไม่มีแทร็กเสียง ขึ้
 await shot("22-ไม่มีแทร็กเสียง.png");
 
 /* ---------- 12ข เพลงจริงจากพี่กัน FLAC 96 kHz 24 บิต (ได้มา 7 พ.ย. 2569 · ไม่ขึ้น git · สำเนาตั้งชื่อกลาง ๆ) ---------- */
-const SONG = join("test-media", "จากพี่กัน", "12 CRYst-Alise.flac");
+// ใช้เพลงแรกที่มี · 12 CRYst-Alise อยู่เครื่อง รพ. · 01. Avid อยู่เครื่องบ้าน FLAC 96 kHz 24 บิต มีปก (พี่กันให้ใช้แทน 13 ธ.ค. 2569 "อันนี้ใช้เป็นตัวเทสเสียง")
+const SONG = ["12 CRYst-Alise.flac", "01. Avid.flac"].map((n) => join("test-media", "จากพี่กัน", n)).find((p) => existsSync(p)) ?? join("test-media", "จากพี่กัน", "12 CRYst-Alise.flac");
 if (existsSync(SONG)) {
   copyFileSync(SONG, A("เพลงจริง 96k 24-bit.flac"));
   // พี่กันให้แปลงเองได้ · ตัด ปกเพลง ออก (-map 0:a) · MP3 กับ AAC ใช้ 48 kHz

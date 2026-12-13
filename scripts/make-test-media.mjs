@@ -448,5 +448,6 @@ mkdirSync(SE, { recursive: true });
 
 // ไฟล์ของพี่กัน
 const fromGun = join(root, "test-media", "จากพี่กัน");
-if (existsSync(join(fromGun, "IMG_4149.HEIC"))) copyFileSync(join(fromGun, "IMG_4149.HEIC"), join(IMG, "IMG_4149.HEIC"));
+// รูป HEIC จาก iPhone · IMG_4149 อยู่เครื่อง รพ. · IMG_6960 อยู่เครื่องบ้าน (13 ธ.ค. 2569) · เทสใช้รูปแรกที่มี
+for (const n of ["IMG_4149.HEIC", "IMG_6960.HEIC"]) if (existsSync(join(fromGun, n))) copyFileSync(join(fromGun, n), join(IMG, n));
 console.log(process.exitCode ? "\nมีไฟล์ที่สร้างไม่สำเร็จ" : "\nสร้างครบทุกไฟล์");

@@ -15,6 +15,9 @@ export type EncChange = {
 export type EncHistoryRow = { date: string; iso: string; changes: EncChange[] };
 
 export const ENC_HISTORY: EncHistoryRow[] = [
+  { date: "13 ธ.ค. 2569", iso: "2026-12-13", changes: [
+    { tool: "Monkey's Audio", from: "13.50", to: "13.61" },
+  ] },
   { date: "24 พ.ย. 2569", iso: "2026-11-24", changes: [
     { tool: "Monkey's Audio", from: "13.46", to: "13.50" },
     { tool: "FFmpeg", from: "9.0.2", to: "9.1" },

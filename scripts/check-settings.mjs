@@ -143,7 +143,7 @@ try {
     const one = [...h.querySelectorAll('[data-enc-change]')].every((x) => { const s = document.createElement('span'); s.style.cssText = 'white-space:nowrap;position:absolute;visibility:hidden;font:' + getComputedStyle(x).font; s.textContent = t(x); document.body.appendChild(s); const w = s.getBoundingClientRect().width; s.remove(); return w <= x.getBoundingClientRect().width + 0.5; });
     return { head: t(h.querySelector('h4')), rows, one, marks: /·/.test(h.innerText) };`);
   const top = hist?.rows[0];
-  check("ประวัติรุ่นของตัวแปลง ครั้งล่าสุด 24 พ.ย. 2569 Monkey's Audio 13.46 → 13.50 และ FFmpeg 9.0.2 → 9.1 อยู่บนสุด (BUGS 159)", !!top && top.date === "24 พ.ย. 2569" && top.ch.includes("Monkey's Audio รุ่น 13.46 → 13.50") && top.ch.includes("FFmpeg รุ่น 9.0.2 → 9.1"), JSON.stringify(top));
+  check("ประวัติรุ่นของตัวแปลง ครั้งล่าสุด 13 ธ.ค. 2569 Monkey's Audio 13.50 → 13.61 อยู่บนสุด (BUGS 159 · อัปเดต 13 ธ.ค. 2569)", !!top && top.date === "13 ธ.ค. 2569" && top.ch.includes("Monkey's Audio รุ่น 13.50 → 13.61"), JSON.stringify(top));
   check("ประวัติรุ่นเรียงจากล่าสุดลงไปครบ 5 ครั้ง ถึงครั้งแรก 6 พ.ย. 2569 ที่แนบ FFmpeg 9.0.2", !!hist && hist.rows.length === 5 && hist.rows.every((r, i) => !i || r.iso < hist.rows[i - 1].iso) && hist.rows.at(-1).ch[0] === "FFmpeg รุ่น 9.0.2 แนบมาครั้งแรก", hist?.rows.map((r) => r.iso).join(" "));
   check("ประวัติรุ่น หัวข้อถูก ทุกบรรทัดอยู่บรรทัดเดียวที่หน้าต่าง 1280 และไม่มีจุดกลางคั่น", !!hist && hist.one && !hist.marks && hist.head === "ประวัติรุ่นของตัวแปลงที่แนบมา", JSON.stringify({ head: hist?.head, one: hist?.one, marks: hist?.marks }));
 

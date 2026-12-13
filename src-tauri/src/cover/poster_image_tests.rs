@@ -182,14 +182,18 @@ fn every_accepted_format_decodes() {
 
 #[test]
 fn heic_full_size_and_display_p3_is_converted() {
-    let p = img_dir().join("IMG_4149.HEIC");
-    assert!(p.exists(), "ไม่มีรูป HEIC ของพี่กันในไฟล์ทดสอบ · คัดลอก test-media/จากพี่กัน/IMG_4149.HEIC ไป test-media/สร้าง/รูป/ (ไฟล์นี้ไม่ขึ้น git)");
+    // รูปจาก iPhone ของพี่กัน ใช้รูปแรกที่มี · IMG_4149 อยู่เครื่อง รพ. · IMG_6960 อยู่เครื่องบ้าน (พี่กันหามาแทน 13 ธ.ค. 2569 "ใช้อันนี้เเทน")
+    //   ทั้งสองรูปแบ่งเป็นตารางชิ้นละ 512 จุด โปรไฟล์สี Display P3 · ขนาดต่างกันตามกล้อง
+    let found = [("IMG_4149.HEIC", (5712, 4284)), ("IMG_6960.HEIC", (4032, 3024))]
+        .into_iter().map(|(n, wh)| (img_dir().join(n), wh)).find(|(p, _)| p.exists());
+    assert!(found.is_some(), "ไม่มีรูป HEIC ของพี่กันในไฟล์ทดสอบ · คัดลอก test-media/จากพี่กัน/IMG_4149.HEIC หรือ IMG_6960.HEIC ไป test-media/สร้าง/รูป/ (ไฟล์นี้ไม่ขึ้น git · make-test-media.mjs คัดลอกให้)");
+    let (p, full) = found.unwrap();
     let bytes = std::fs::read(&p).unwrap();
     let icc = heic_icc(&bytes).expect("ต้องดึงโปรไฟล์สีจาก HEIC ได้");
     assert!(icc.len() > 128 && &icc[36..40] == b"acsp", "โปรไฟล์ที่ดึงได้ต้องเป็น ICC จริง");
     let t0 = std::time::Instant::now();
     let d = decode(&tools(), &work(), &p).unwrap();
-    assert_eq!(d.img.dimensions(), (5712, 4284), "ต้องได้ความละเอียดเต็ม");
+    assert_eq!(d.img.dimensions(), full, "ต้องได้ความละเอียดเต็ม {}", p.display());
     assert!(d.icc_converted, "ต้องแปลง Display P3 เป็น sRGB");
     assert!(t0.elapsed() < Duration::from_secs(20), "ถอด HEIC ช้าเกิน {:?}", t0.elapsed());
 }

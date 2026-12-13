@@ -330,8 +330,9 @@ await c.evaluate("[...document.querySelectorAll('[data-small] button')].find(b =
 check("กดใช้ต่อ คำเตือนรูปเล็กหาย", !(await dlg()).small);
 await c.evaluate("[...document.querySelectorAll('.dlg button')].find(b => b.innerText === 'ยกเลิก').click()"); await sleep(300);
 
-// HEIC ของพี่กัน
-const heic = join(IMG, "IMG_4149.HEIC");
+// HEIC ของพี่กัน · ใช้รูปแรกที่มี IMG_4149 เครื่อง รพ. 5712 × 4284 · IMG_6960 เครื่องบ้าน 4032 × 3024 (13 ธ.ค. 2569)
+const [heicName, heicSize] = [["IMG_4149.HEIC", "5712 × 4284"], ["IMG_6960.HEIC", "4032 × 3024"]].find(([n]) => existsSync(join(IMG, n))) ?? ["IMG_4149.HEIC", "5712 × 4284"];
+const heic = join(IMG, heicName);
 if (existsSync(heic)) {
   await drop(heic, "poster");
   for (let i = 0; i < 60 && !(await dlg()); i++) await sleep(250);
@@ -340,7 +341,7 @@ if (existsSync(heic)) {
   d = await dlg();
   const txt = await q("return document.querySelector('[data-crop]')?.innerText ?? ''");
   await shot("12-HEIC.png", ".dlg");
-  check("รูป HEIC จากไอโฟน ได้ความละเอียดเต็ม 5712 × 4284 แปลงเป็น JPG ให้ก่อนแนบ", d && d.head.includes("5712 × 4284") && txt.includes(".heic→.jpg") && txt.includes("แปลงเป็น JPG ตามที่เลือกก่อนแนบ"), d?.head.split("\n").join(" "));
+  check(`รูป HEIC จากไอโฟน ${heicName} ได้ความละเอียดเต็ม ${heicSize} แปลงเป็น JPG ให้ก่อนแนบ`, d && d.head.includes(heicSize) && txt.includes(".heic→.jpg") && txt.includes("แปลงเป็น JPG ตามที่เลือกก่อนแนบ"), d?.head.split("\n").join(" "));
   await c.evaluate("[...document.querySelectorAll('.dlg button')].find(b => b.innerText === 'ยกเลิก').click()"); await sleep(300);
 }
 

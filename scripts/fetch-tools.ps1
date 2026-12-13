@@ -16,12 +16,13 @@ $fl  = @{ path = 'vendor\flac\flac-1.5.0-win.zip';                      sha = '5
 $op  = @{ path = 'vendor\opus-tools\opus-tools-0.2-52-g5f894e9(using libopus 1.6.1-11-g788cc89)-x64.zip'; sha = 'e6ed867d539f609da32f4780af70fffe2ed75a2a7a9751d42537341ca7995a09' }
 $lm  = @{ path = 'vendor\lame\lame-4.0-x64.zip';                        sha = '722f4311e2795d5c852076a579b3183beeb76e9010d9cab1e7f9d2e86d9d0808' }
 $wv  = @{ path = 'vendor\wavpack\wavpack-5.9.0-x64.zip';                sha = 'ad5e94bcde6f4edfc859210d98f144f225805a391c633c68f6dbb15a9e52570e' }
-# Monkey's Audio 13.50 · ชุด SDK ให้ข้อความสัญญาอนุญาต · ตัวติดตั้งให้ MACDll64.dll รุ่นจริง
+# Monkey's Audio 13.61 · ตัวติดตั้งให้ MACDll64.dll รุ่นจริง
 # MACDll64.dll ในชุด SDK 13.45 และ 13.46 เป็นไฟล์เก่ารุ่น 12.36 ที่ผู้ทำไม่ได้สร้างใหม่ (vendor\README.md) จึงถอดจากตัวติดตั้งตลอด
 # พี่กันอนุญาตโหลดตัวติดตั้ง 8 พ.ย. 2569 "จัดเลย / ลิง เอาไงงง ไปหามา" · อัปเดตเป็น 13.50 พี่กันสั่ง 24 พ.ย. 2569 "อัปเดต เเละแก้ 156 เลย" (BUGS ข้อ 158)
-$ma  = @{ path = 'vendor\monkeys-audio\MAC_1350_SDK.zip';               sha = '64a347668211efbc564a8543b28be612895caddf0a5f317b9404255fcffc0be1' }
-$mai = @{ path = 'vendor\monkeys-audio\MAC_1350_x64.exe';               sha = '970d7c70c9ba48ff1aec998e3f4405f0aad92f25ffbb3fe7028e13f9baca0a8d' }
-$macDllSha = 'ebda7497b6d0b9f3292c83b9f6f4b348bf232469a19b7de01635d57069075fca'
+# อัปเดตเป็น 13.61 วันที่ 13 ธ.ค. 2569 พี่กันโหลดตัวติดตั้งเอง สั่ง "มันอัปเดตสินะ งั้นแก้รายละเอียดรุ่นในหน้าโปรแกรมด้วย"
+# ไม่ใช้ชุด SDK แล้ว (เว็บผู้ทำตอบ 406 กับตัวโหลดของแคลร์) · ข้อความสัญญา BSD 3 ข้อใช้ไฟล์ src-tauri\tools\licenses\MonkeysAudio-BSD-3.txt ที่อยู่ใน git (จากชุด SDK 13.50 ลิขสิทธิ์ 2000-2027)
+$mai = @{ path = 'vendor\monkeys-audio\MAC_1361_x64.exe';               sha = '609386c953a9cd3ce237e9095e23dde12b7d3acd7991eb1c454c6089a4a25ba5' }
+$macDllSha = 'c5cb2fb0611b208c0ffb60b00c6e2a19b7afd6188dc9be0a98a0df041e1ab6ee'
 # TAK 2.3.3 ฟรีสำหรับใช้ส่วนตัว แจกต่อได้เฉพาะไฟล์ zip เดิมทั้งไฟล์ไม่ดัดแปลง · แนบ zip ทั้งไฟล์ โปรแกรมแตก Takc.exe เอง (encode.rs ensure_tak)
 # พี่กันสั่ง 7 พ.ย. 2569 "ลิง และ TAK เอามาด้วยนะ" · เว็บผู้ทำมีแต่ http · Takc.exe ในนี้ตรงทุกไบต์กับตัวที่ตัวติดตั้ง Monkey's Audio ที่มีลายเซ็นแนบมา
 # qaac 3.07 (qaac64 refalac64 libsoxr64) Public Domain · ALAC ข้างในเป็น Apache 2.0 · แนบแบบ foobar2000 encoder pack · ไฟล์ของ Apple ไม่แนบ ผู้ใช้ติดตั้ง iTunes เอง
@@ -41,7 +42,7 @@ $sec = @{ path = 'vendor\seconv\SeConv-Windows-x64.zip';                 sha = '
 # โหลดจาก https://github.com/TheGreatMcPain/BDSup2SubPlusPlus/releases รุ่น 1.0.5 · ค่า SHA-256 ตรงกับที่หน้ารุ่นบน GitHub ให้มา
 $bds = @{ path = 'vendor\bdsup2sub\bdsup2subplusplus-1.0.5-mingw-64bit.zip'; sha = 'e54385821c4b81ce6c68ad66d52239a08753ff648bcf743ef5beb1ae1feac955' }
 
-foreach ($a in @($mkv, $ff, $mi, $fl, $op, $lm, $wv, $ma, $mai, $tk, $qa, $mpv, $sup, $sec, $bds)) {
+foreach ($a in @($mkv, $ff, $mi, $fl, $op, $lm, $wv, $mai, $tk, $qa, $mpv, $sup, $sec, $bds)) {
   $full = Join-Path $root $a.path
   $h = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLower()
   if ($h -ne $a.sha) { throw "ค่า SHA-256 ไม่ตรงกับที่จดไว้: $($a.path)" }
@@ -88,9 +89,7 @@ New-Item -ItemType Directory -Force (Join-Path $work 'mpv') | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'แตก libmpv ไม่สำเร็จ' }
 
 # Monkey's Audio โปรแกรมเรียก MACDll64.dll ตรงจาก Rust (c_APECompress_StartW AddData Finish)
-# ข้อความสัญญาอนุญาตเอาจากชุด SDK · ตัว DLL ดึงจากตัวติดตั้งด้วย scripts\nsis-extract.py (ถอดในเครื่อง ไม่รันตัวติดตั้ง ไม่มีหน้าต่าง)
-& $tar -xf (Join-Path $root $ma.path) -C $work 'License.txt'
-if ($LASTEXITCODE -ne 0) { throw "แตกสัญญาอนุญาตของ Monkey's Audio ไม่สำเร็จ" }
+# ตัว DLL ดึงจากตัวติดตั้งด้วย scripts\nsis-extract.py (ถอดในเครื่อง ไม่รันตัวติดตั้ง ไม่มีหน้าต่าง) · ข้อความสัญญาอยู่ใน git แล้ว ไม่แตกจากชุด SDK (13 ธ.ค. 2569)
 New-Item -ItemType Directory -Force (Join-Path $work 'Shared\64') | Out-Null
 $macDll = Join-Path $work 'Shared\64\MACDll64.dll'
 $py = Get-Command py -ErrorAction SilentlyContinue
@@ -133,7 +132,6 @@ $copies = @(
   @('flac-1.5.0-win\COPYING.Xiph',                 'licenses\FLAC-libFLAC-Xiph-BSD.txt'),
   @('flac-1.5.0-win\COPYING.LGPL',                 'licenses\LAME-libmpg123-LGPL-2.1.txt'),
   @('wavpack\license.txt',                         'licenses\WavPack-BSD.txt'),
-  @('License.txt',                                 'licenses\MonkeysAudio-BSD-3.txt'),
   @('mpv\libmpv-2.dll',                           'libmpv-2.dll')
 )
 foreach ($c in $copies) {
@@ -192,7 +190,7 @@ $sources = @"
 - opusenc จาก opus-tools 0.2-52-g5f894e9 ทำด้วย libopus 1.6.1 · ชุดที่ทำโดย RareWares https://www.rarewares.org/files/opus/ · สัญญา BSD 2 ข้อ (Xiph) ไฟล์บีบอัดไม่มีข้อความสัญญาแนบ ข้อความเต็มอยู่ https://github.com/xiph/opus-tools/blob/master/COPYING และ https://opus-codec.org/license/
 - LAME 4.0 (lame.exe libmpg123-0.dll) · ชุดที่ทำโดย RareWares https://www.rarewares.org/files/mp3/ · LAME สัญญา LGPL รุ่น 2 หรือใหม่กว่า libmpg123 สัญญา LGPL 2.1 (ใช้ข้อความ LGPL 2.1 จากชุด FLAC เพราะไฟล์บีบอัดไม่มีข้อความสัญญาแนบ) · ซอร์สโค้ด https://lame.sourceforge.io/ และ https://www.mpg123.de/
 - WavPack 5.9.0 (wavpack.exe) จาก https://github.com/dbry/WavPack/releases · สัญญา BSD 3 ข้อ
-- Monkey's Audio 13.50 (MACDll64.dll จากตัวติดตั้ง MAC_1350_x64.exe มีลายเซ็นของผู้ทำ ข้อความสัญญาจากชุด SDK) จาก https://www.monkeysaudio.com/ · สัญญา BSD 3 ข้อ
+- Monkey's Audio 13.61 (MACDll64.dll จากตัวติดตั้ง MAC_1361_x64.exe มีลายเซ็นของผู้ทำ ข้อความสัญญาจากชุด SDK 13.50) จาก https://www.monkeysaudio.com/ · สัญญา BSD 3 ข้อ
 - qaac 3.07 (qaac64.exe refalac64.exe libsoxr64.dll) จาก https://github.com/nu774/qaac/releases · ตัว qaac เป็น Public Domain · ตัวเข้ารหัส ALAC ของ Apple ข้างในสัญญา Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0) · ส่วนอื่นข้างใน (TagLib libsoxr FDK mmtisobmff และอื่น ๆ) ดู licenses\qaac-COPYING.txt · ซอร์สโค้ด https://github.com/nu774/qaac · qaac ใช้ตัวเข้ารหัส AAC ของ Apple ที่มากับ iTunes ไฟล์ของ Apple ไม่ได้แนบ ผู้ใช้ติดตั้ง iTunes เอง
 - TAK 2.3.3 (TAK_2.3.3.zip ไฟล์เดิมทั้งไฟล์ โปรแกรมแตก Takc.exe ไปใช้เอง) จาก http://www.thbeck.de/Tak/Tak.html · ฟรีสำหรับใช้ส่วนตัวที่ไม่ใช่การค้า แจกต่อได้เฉพาะไฟล์ zip เดิมทั้งไฟล์ ไม่คิดเงิน
 - libheif 1.23.7 (heif.dll ใช้บันทึกรูปกราฟเป็น HEIC) พร้อม libx265 3.5 libde265 1.1.3 aom 3.15.3 dav1d 1.5.4 libsharpyuv จาก libwebp 1.6.0 · ตัวที่ conda-forge สร้าง https://conda-forge.org/ · libheif กับ libde265 สัญญา LGPL รุ่น 3 หรือใหม่กว่า · x265 สัญญา GPL รุ่น 2 หรือใหม่กว่า · aom dav1d libsharpyuv สัญญา BSD · ซอร์สโค้ด https://github.com/strukturag/libheif https://bitbucket.org/multicoreware/x265_git https://github.com/strukturag/libde265 https://aomedia.googlesource.com/aom https://code.videolan.org/videolan/dav1d https://chromium.googlesource.com/webm/libwebp และสูตรสร้าง https://github.com/conda-forge

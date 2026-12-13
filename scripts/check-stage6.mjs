@@ -24,7 +24,8 @@ mkdirSync(DIR, { recursive: true });
 for (const f of ["ดาวเหนือ (2023).mkv", "เสียกลางเรื่อง (2022).mkv", "ขาดท้าย (2022).mkv", "The Last Orchard (2022).mp4", "บ้านริมคลอง (2017).ts"]) copyFileSync(join(SRC, f), join(DIR, f));
 copyFileSync(join(SRC, "ดาวเหนือ (2023).mkv"), join(DIR, "แก้หนึ่งไบต์ (2023).mkv"));
 // วิดีโอจริงยาว 4 นาที 21 วินาที ไว้ถ่ายภาพตอนกำลังตรวจ กับเทสหยุดกลางทาง · ชื่อเปลี่ยนเป็นชื่อกลาง ๆ ภาพขึ้นรายงาน
-const LONG = join("test-media", "จากพี่กัน", "TED-Ed เมนเดเลเยฟ.mp4");
+// ใช้ไฟล์แรกที่มี · TED-Ed อยู่เครื่อง รพ. · วิดีโอยาว.mp4 เครื่องบ้านเป็นลิงก์แข็งไปคลิปอัดหน้าจอ ShareX 31 นาที 1080p (พี่กันสั่ง 13 ธ.ค. 2569 "ใช้ mp4 อันอื่น") · ข้อนี้กดหยุดกลางทาง ยาวกว่าไม่เป็นไร
+const LONG = ["TED-Ed เมนเดเลเยฟ.mp4", "วิดีโอยาว.mp4"].map((n) => join("test-media", "จากพี่กัน", n)).find((p) => existsSync(p)) ?? join("test-media", "จากพี่กัน", "TED-Ed เมนเดเลเยฟ.mp4");
 const hasLong = existsSync(LONG);
 if (hasLong) copyFileSync(LONG, join(DIR, "วิดีโอยาว (2024).mp4"));
 const truth = JSON.parse(readFileSync(join(SRC, "เสียกลางเรื่อง (2022).json"), "utf8"));
