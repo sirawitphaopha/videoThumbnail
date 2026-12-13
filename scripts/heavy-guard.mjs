@@ -15,10 +15,11 @@
 //    ทุก 2 วินาทีเก็บ เวลา แรมว่าง CPU ดิสก์ว่าง ย้ายแรมลงดิสก์ ลงไฟล์ %TEMP%/movie-shelf-guard/last-run.csv
 //    เข้าเขตเตือน (แรมว่างต่ำกว่า 700 MB · ดิสก์ว่างต่ำกว่า 30% · CPU เกิน 90%) พิมพ์ ⚠️ พร้อมตัวเลขทันที ก่อนถึงเกณฑ์หยุด
 //    --watch-only ไม่กันตอนเริ่มเรื่องแรม (ใช้ตอนพี่กันสั่งให้รันเลย) ยังเฝ้าและหยุดเองเมื่อถึงเกณฑ์เหมือนเดิม
+//    --full เต็มเครื่อง ใช้เฉพาะเมื่อพี่กันสั่ง (เครื่องบ้านแรม 23 GB · BUGS ข้อ 498.11.1) ยังเฝ้าและหยุดเองเหมือนเดิม
 // ⑤ จบแล้วบอกแรมว่างต่ำสุด ดิสก์ว่างต่ำสุด การย้ายแรมลงดิสก์สูงสุด · ออกรหัสเดียวกับคำสั่ง · หยุดเพราะแรมหรือดิสก์ออกรหัส 75
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, appendFileSync } from "node:fs";
-import { freemem, totalmem, tmpdir } from "node:os";
+import { freemem, totalmem, tmpdir, availableParallelism } from "node:os";
 import { join } from "node:path";
 
 const argv = process.argv.slice(2);
@@ -68,10 +69,17 @@ if (f0 < MIN_START && !WATCH_ONLY) {
 }
 
 // จำนวนงานคอมไพล์กับเทสตามแรมว่าง dev.ps1 อ่าน MS_JOBS MS_TEST_THREADS
-const JOBS = f0 >= 3000 ? 4 : f0 >= 2000 ? 3 : 2;
+// --full เต็มเครื่อง (BUGS ข้อ 498.11.1 พี่กันสั่งบนเครื่องบ้าน "เหลือเยอะ จัดเต็มได้") ใช้ได้เมื่อแรมว่าง 6 GB ขึ้นไป
+//   งานคอมไพล์เท่าจำนวนเธรด เทสพร้อมกัน 8 ตัว dev.ps1 ปลดล็อกให้วิ่งทุกเธรด (MS_FULL) ความสำคัญยังต่ำสุด เกณฑ์หยุดยังเหมือนเดิม
+//   ไม่ใส่ --full ค่าตั้งต้นเดิมสำหรับคอมห้องยาแรม 8 GB ไม่เปลี่ยน
+const FULL = opts.includes("--full") && f0 >= 6000;
+if (opts.includes("--full") && !FULL) console.error(`⚠️ --full ใช้ไม่ได้ แรมว่าง ${f0} MB ไม่ถึง 6000 MB ใช้จำนวนงานตามแรมแทน`);
+const CPUS = availableParallelism();
+const JOBS = FULL ? CPUS : f0 >= 3000 ? 4 : f0 >= 2000 ? 3 : 2;
 process.env.MS_JOBS = String(JOBS);
-process.env.MS_TEST_THREADS = String(Math.min(3, JOBS));
-console.error(`ℹ️ ตัวคุมงานหนัก แรมว่าง ${f0} MB คอมไพล์พร้อมกัน ${JOBS} งาน`);
+process.env.MS_TEST_THREADS = String(FULL ? 8 : Math.min(3, JOBS));
+if (FULL) process.env.MS_FULL = "1";
+console.error(`ℹ️ ตัวคุมงานหนัก แรมว่าง ${f0} MB คอมไพล์พร้อมกัน ${JOBS} งาน${FULL ? ` เต็มเครื่อง ${CPUS} เธรด เทสพร้อมกัน 8 ตัว` : ""}`);
 writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toLocaleString("th-TH"), cmd: cmd.join(" ") }));
 const unlock = () => { try { const h = JSON.parse(readFileSync(LOCK, "utf8")); if (h.pid === process.pid) unlinkSync(LOCK); } catch { /* ไม่มีแล้ว */ } };
 

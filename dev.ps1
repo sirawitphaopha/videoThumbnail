@@ -22,6 +22,8 @@ $env:TMP  = 'D:\dev\tmp'
 $env:CARGO_BUILD_JOBS = if ($env:MS_JOBS) { $env:MS_JOBS } else { '4' }
 # เทส Rust เปิด ffmpeg กับตัวแปลงเสียงพร้อมกัน ค่าตั้งต้น 12 ตัว CPU พุ่ง 98% แรมเหลือ 0.2 GB (วัด 8 พ.ย. 2569)
 $env:RUST_TEST_THREADS = if ($env:MS_TEST_THREADS) { $env:MS_TEST_THREADS } else { '3' }
-try { $me = [System.Diagnostics.Process]::GetCurrentProcess(); $me.PriorityClass = 'Idle'; $me.ProcessorAffinity = [IntPtr]0xFF } catch { }
+# MS_FULL มาจากตัวคุมงานหนักแบบ --full เท่านั้น (พี่กันสั่งบนเครื่องบ้าน "เหลือเยอะ จัดเต็มได้" BUGS ข้อ 498.11.1) วิ่งได้ทุกเธรด ความสำคัญยังต่ำสุด
+$mask = if ($env:MS_FULL) { [IntPtr](([long]1 -shl [Environment]::ProcessorCount) - 1) } else { [IntPtr]0xFF }
+try { $me = [System.Diagnostics.Process]::GetCurrentProcess(); $me.PriorityClass = 'Idle'; $me.ProcessorAffinity = $mask } catch { }
 
 Set-Location 'D:\movie-shelf'
