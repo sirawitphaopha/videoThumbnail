@@ -74,11 +74,11 @@ try {
   check("F3 เปิดสำเนา a.ass ใหม่", await open(A));
   await q(`const e = ${S}.get().doc.events.find((x) => x.start === 500 && !x.comment); ${S}.updateEvent(e.id, { text: e.text + ' แก้หนึ่ง' }, 'ตัวตรวจ'); return 1;`);
   const askedA = await saveNow();
-  check("F3 บันทึกครั้งแรกสำเร็จ", !askedA && (await q(`return !${S}.get().dirty;`)) && readFileSync(A, "utf8").includes("แก้หนึ่ง"));
+  check("F3 บันทึกครั้งแรกสำเร็จ", !askedA && (await q(`return !${S}.get().dirty;`)) && readFileSync(A, "utf8").replace(/\r\n/g, "\n").includes("แก้หนึ่ง"));
   await q(`${S}.undo(); return 1;`);
   const asked2 = await saveNow();
   await closeDlgs();
-  check("F3 เลิกทำข้ามจุดบันทึกแล้วบันทึกอีกครั้ง ไม่ขึ้นหน้าต่างไฟล์ถูกแก้จากที่อื่น และไฟล์ได้ฉบับที่เลิกทำ", !asked2 && !readFileSync(A, "utf8").includes("แก้หนึ่ง") && (await q(`return !${S}.get().dirty;`)), `ขึ้นหน้าต่าง ${asked2}`);
+  check("F3 เลิกทำข้ามจุดบันทึกแล้วบันทึกอีกครั้ง ไม่ขึ้นหน้าต่างไฟล์ถูกแก้จากที่อื่น และไฟล์ได้ฉบับที่เลิกทำ", !asked2 && !readFileSync(A, "utf8").replace(/\r\n/g, "\n").includes("แก้หนึ่ง") && (await q(`return !${S}.get().dirty;`)), `ขึ้นหน้าต่าง ${asked2}`);
 
   // F3 ② แก้ บันทึกเป็นไฟล์ใหม่ b.ass เลิกทำข้ามจุดบันทึก แก้ต่อ กดบันทึก ต้องเขียน b.ass ไม่ทับ a.ass
   check("F3 เปิดสำเนา a.ass อีกรอบ", await open(A));
@@ -95,7 +95,7 @@ try {
   await q(`${S}.undo(); const e = ${S}.get().doc.events.find((x) => x.start === 500 && !x.comment); ${S}.updateEvent(e.id, { text: e.text + ' หลังเลิกทำ' }, 'ตัวตรวจ'); return 1;`);
   const asked3 = await saveNow();
   await closeDlgs();
-  const aAfter = readFileSync(A), bText = readFileSync(B, "utf8");
+  const aAfter = readFileSync(A), bText = readFileSync(B, "utf8").replace(/\r\n/g, "\n");
   check("F3 เลิกทำหลังบันทึกเป็นไฟล์ใหม่แล้วกดบันทึก เขียน b.ass ไม่ทับ a.ass", !asked3 && aAfter.equals(aBefore) && bText.includes("หลังเลิกทำ"), `a เท่าเดิม ${aAfter.equals(aBefore)} · b มีคำใหม่ ${bText.includes("หลังเลิกทำ")} · ที่มา ${await q(`return ${S}.get().doc.source.path;`)}`);
 
   // F4 แก้ระหว่างรอบันทึก การแก้นั้นยังนับว่ายังไม่บันทึก และไม่อยู่ในไฟล์
@@ -107,7 +107,7 @@ try {
   await waitFor("return !document.querySelector('[data-se-save]').innerText.includes('กำลัง');", 10000);
   await sleep(300);
   const f4 = await q(`return { dirty: ${S}.get().dirty, text: ${S}.get().doc.events.find((x) => x.start === 500 && !x.comment).text };`);
-  const bNow = readFileSync(B, "utf8");
+  const bNow = readFileSync(B, "utf8").replace(/\r\n/g, "\n");
   check("F4 แก้ระหว่างรอบันทึก ยังนับว่ายังไม่บันทึก ไฟล์มีแค่ฉบับตอนกด", f4.dirty && f4.text.includes("ระหว่างรอ") && bNow.includes("ก่อนกดบันทึก") && !bNow.includes("ระหว่างรอ"), JSON.stringify({ dirty: f4.dirty }));
 
   // F5 notepad ไฟล์ 2,000 บรรทัด พิมพ์ รอให้เริ่มแปลงกลับ แล้วกดบันทึกทันที ที่พิมพ์ต้องลงไฟล์และยังอยู่บนจอ
@@ -122,7 +122,7 @@ try {
   await sleep(200);
   await waitFor("return !document.querySelector('[data-se-save]').innerText.includes('กำลัง');", 15000);
   await sleep(1200);
-  const longText = readFileSync(LONG, "utf8");
+  const longText = readFileSync(LONG, "utf8").replace(/\r\n/g, "\n");
   const f5 = await q(`return { pad: document.querySelector('[data-pad-text]').value.includes('พิมพ์ในโน้ตแพด'), dirty: ${S}.get().dirty, doc: ${S}.get().doc.events.some((e) => e.text.includes('พิมพ์ในโน้ตแพด')) };`);
   check("F5 กดบันทึกตอนกำลังแปลงกลับ ที่พิมพ์ลงไฟล์ อยู่ในเอกสาร และยังอยู่ในช่องพิมพ์", longText.includes("พิมพ์ในโน้ตแพด") && f5.pad && f5.doc && !f5.dirty, JSON.stringify({ ...f5, file: longText.includes("พิมพ์ในโน้ตแพด") }));
   await tab("แบบ Aegisub");

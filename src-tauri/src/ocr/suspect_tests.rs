@@ -33,7 +33,7 @@ fn thai_wrong_lines_are_flagged() {
     let mut db = crate::ocr::nocr::NOcrDb::empty(&work.join("th.nocr"));
     let mut rng = crate::ocr::nocr_lines::Rng::new(11);
     for (size, italic) in [(64.0, false), (52.0, false), (64.0, true)] {
-        crate::ocr::ownocr::train_font(&tools, &work, &mut db, "Leelawadee UI", size, false, italic, 60, crate::ocr::nocr_lines::Algo::Random, &mut rng).unwrap();
+        crate::ocr::ownocr::train_font(&tools, &work, &mut db, crate::ocr::ownocr::FontSpec { name: "Leelawadee UI", size, bold: false, italic }, crate::ocr::ownocr::LineGen { lines: 60, algo: crate::ocr::nocr_lines::Algo::Random }, &mut rng).unwrap();
     }
     let shows = crate::subtitle::subs::parse_sup(&std::fs::read(dir.join("th.sup")).unwrap());
     let want: Vec<String> = std::fs::read_to_string(dir.join("th.truth.txt")).unwrap().lines().map(|l| l.replace('¶', "\n")).collect();

@@ -8,7 +8,7 @@ process.removeAllListeners("warning");
 
 const results = [];
 const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
-const rd = (p) => { try { return readFileSync(p, "utf8"); } catch { return ""; } };
+const rd = (p) => { try { return readFileSync(p, "utf8").replace(/\r\n/g, "\n"); } catch { return ""; } };
 const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
 const fnText = (src, head) => { const i = src.indexOf(head); if (i < 0) return ""; const j = src.indexOf("\n}", i); return j < 0 ? "" : src.slice(i, j + 2); };
 const run = (code, names, env = {}) => { try { return new Function(...Object.keys(env), stripTypeScriptTypes(code.replace(/^export /gm, "")) + `\nreturn { ${names.join(", ")} };`)(...Object.values(env)); } catch (e) { return { err: String(e) }; } };

@@ -36,7 +36,7 @@ async function channel<T>(on: (m: T) => void) {
 export const grabApi = {
   /** ภาพเล็ก count เฟรมจาก ss ขนาด w × h · job เลขงาน หยุดได้เฉพาะงานนั้น · onThumb ได้ไบต์ JPEG ทีละภาพตามลำดับ · คืนจำนวนที่ส่ง */
   thumbs: async (movie: string, job: number, ss: number, count: number, w: number, h: number, onThumb: (b: ArrayBuffer) => void) =>
-    call<number>("grab_thumbs", { movie, job, ss, count, w, h, out: await channel(onThumb) }),
+    call<number>("grab_thumbs", { req: { movie, job, ss, count, w, h }, out: await channel(onThumb) }),
   thumbsStop: (job: number) => call<void>("grab_thumbs_stop", { job }),
   /** ภาพตอนชี้เส้นเวลา t วินาทีของไฟล์ (keyframe ใกล้สุด) เป็น data URL */
   /** ภาพตัวอย่างทั้งเรื่องทุก 2 วินาทีที่ถอดล่วงหน้า (BUGS ข้อ 175.71) · ภาพลำดับที่ i อยู่ dirปปปปป.jpg คือวินาทีที่ i × interval นับจากต้นไฟล์ */
@@ -46,7 +46,7 @@ export const grabApi = {
   peek: (movie: string, t: number, h: number) => call<string>("grab_peek", { movie, t, h }),
   /** ภาพเต็ม PNG count เฟรมจากเฟรม n0 ลงโฟลเดอร์แคชของรอบ run · on ได้ความคืบหน้า */
   full: async (movie: string, run: string, job: number, ss: number, n0: number, count: number, on: (m: FullMsg) => void) =>
-    call<number>("grab_full", { movie, run, job, ss, n0, count, out: await channel(on) }),
+    call<number>("grab_full", { req: { movie, run, job, ss, n0, count }, out: await channel(on) }),
   fullStop: (job: number) => call<void>("grab_full_stop", { job }),
   /** ลบแคชนอกช่วง keep หรือทั้งรอบ */
   clean: (run: string, keep: [number, number] | null) => call<number>("grab_clean", { run, keep }),

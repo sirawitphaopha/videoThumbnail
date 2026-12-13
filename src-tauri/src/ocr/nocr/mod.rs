@@ -137,7 +137,7 @@ impl NChar {
         let text = self.text.as_bytes();
         let tlen = text.len().min(255);
         if self.all_byte() {
-            out.push((0b0001_0000 | if self.italic { 0b0010_0000 } else { 0 } | (self.expand_count.max(0) as u8)) as u8);
+            out.push(0b0001_0000 | if self.italic { 0b0010_0000 } else { 0 } | (self.expand_count.max(0) as u8));
             out.extend([self.width as u8, self.height as u8, self.margin_top as u8, tlen as u8]);
             out.extend(&text[..tlen]);
             for l in [&self.fg, &self.bg] {
@@ -187,6 +187,15 @@ impl Piece {
 /// เส้นฐานของชิ้นเทียบกับบรรทัด
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement { Unknown, OnBaseline, AboveBaseline }
+
+/// ค่าการจับคู่ที่ส่งต่อกันทุกชั้น ลองละเอียด จุดผิดที่ยอม เดาเมื่อไม่ตรง และความเอียง · รวมไว้ก้อนเดียวแทนอาร์กิวเมนต์สี่ตัว (clippy too_many_arguments BUGS ข้อ 500.5)
+#[derive(Debug, Clone, Copy)]
+pub struct Look { pub deep: bool, pub max_wrong: i32, pub last_ditch: bool, pub italic: f64 }
+
+impl Look {
+    pub const fn new(deep: bool, max_wrong: i32, last_ditch: bool) -> Self { Self { deep, max_wrong, last_ditch, italic: 0.0 } }
+    pub const fn with_italic(self, italic: f64) -> Self { Self { italic, ..self } }
+}
 
 /// ชั้นความเข้มงวดหนึ่งชั้นของการจับคู่ · ค่า i32::MAX คือไม่ตรวจข้อนั้น · ตาม MatchPass
 pub(crate) struct Pass {
@@ -247,7 +256,7 @@ pub struct NOcrDb {
     pub file: PathBuf,
     pub chars: Vec<NChar>,
     pub expanded: Vec<NChar>,
-    cache: Mutex<HashMap<CacheKey, (Option<NChar>, Option<NChar>)>>,
+    cache: Mutex<HashMap<CacheKey, CachePair>>,
 }
 
 #[derive(Hash, PartialEq, Eq)]
@@ -312,12 +321,11 @@ impl NOcrDb {
         let item = list.get(idx)?;
         let w = item.bmp.as_ref()?.width() as i32;
         for oc in &self.expanded {
-            if oc.expand_count > 1 && oc.width > w && item.x + oc.width < parent.width() as i32 && oc.fg.len() + oc.bg.len() >= 1 {
-                if expanded_exact(oc, item, parent, list, idx) {
+            if oc.expand_count > 1 && oc.width > w && item.x + oc.width < parent.width() as i32 && oc.fg.len() + oc.bg.len() >= 1
+                && expanded_exact(oc, item, parent, list, idx) {
                     let (sx, sy) = total_size(idx, list, oc.expand_count);
                     if (sx - oc.width).abs() < 3 && (sy - oc.height).abs() < 3 && plausible_group(oc, list, idx) { return Some(oc.clone()); }
                 }
-            }
         }
         for oc in &self.expanded {
             if oc.expand_count > 1 && oc.width > w && item.x + oc.width < parent.width() as i32 && oc.fg.len() + oc.bg.len() >= 1 {
@@ -336,21 +344,22 @@ impl NOcrDb {
     // ------------------------------------------------------------ จับคู่หลัก
 
     /// จับคู่ชิ้นหนึ่งในบรรทัด · italic มากกว่าศูนย์ ลองบิดภาพตั้งตรงเมื่อจับคู่ตัวตรงไม่ได้หรือได้แบบหลวม · ตาม GetMatch
-    pub fn get_match(&self, parent: &Bmp, list: &[Piece], idx: usize, top_margin: i32, deep: bool, max_wrong: i32, last_ditch: bool, italic: f64) -> Option<NChar> {
+    pub fn get_match(&self, parent: &Bmp, list: &[Piece], idx: usize, top_margin: i32, look: Look) -> Option<NChar> {
         let item = list.get(idx)?;
         let bmp = item.bmp.as_ref()?;
         let place = baseline_placement(list, idx);
-        let mut m = self.match_inner(parent, list, idx, top_margin, deep, max_wrong, last_ditch, italic, place);
+        let mut m = self.match_inner(parent, list, idx, top_margin, look, place);
         if place == Placement::OnBaseline && m.as_ref().is_some_and(|c| c.text == "„" && c.expand_count == 2) {
             // จุลภาคกับจุดติดกัน (",..") ก็เข้ากับเครื่องหมายคำพูดล่างสองชิ้น ชิ้นถัดไปไม่ห้อยใต้เส้นฐานให้อ่านชิ้นแรกตัวเดียว
-            if list.get(idx + 1).is_some_and(|n| !hangs_below(n)) { m = self.match_single(bmp, top_margin, deep, max_wrong, last_ditch, false, place).0; }
+            if list.get(idx + 1).is_some_and(|n| !hangs_below(n)) { m = self.match_single(bmp, top_margin, look, false, place).0; }
         }
         let m = m.or_else(|| self.match_unplaced_mark(item, place));
         place_mark(m, place, item)
     }
 
     #[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
-    fn match_inner(&self, parent: &Bmp, list: &[Piece], idx: usize, top: i32, deep: bool, max_wrong: i32, last_ditch: bool, italic: f64, place: Placement) -> Option<NChar> {
+    fn match_inner(&self, parent: &Bmp, list: &[Piece], idx: usize, top: i32, look: Look, place: Placement) -> Option<NChar> {
+        let Look { deep, max_wrong, last_ditch, italic } = look;
         let item = &list[idx];
         let bmp = item.bmp.as_ref().unwrap();
         let key = CacheKey { px: bmp.as_raw().clone(), w: bmp.width(), top, max: max_wrong, deep, last: last_ditch, italic: italic.to_bits(), place: place as u8 };
@@ -363,32 +372,30 @@ impl NOcrDb {
             return self.compose_yery(Some(e), list, idx, deep, max_wrong, last_ditch);
         }
         if let Some(x) = self.match_expanded(parent, list, idx) { return Some(x); }
-        let (mut single, rate) = self.match_single(bmp, top, deep, max_wrong, false, true, place);
+        let (mut single, rate) = self.match_single(bmp, top, Look::new(deep, max_wrong, false), true, place);
         // ตัวเอียงมักเข้ากับตัวตรงบางตัวแบบหลวม (t เอียงเป็น f) ลองภาพที่บิดตั้งตรงทั้งแบบตามค่าและชันกว่า เก็บตัวที่เข้ากันดีกว่าชัดเจน
-        if let Some(s) = single.as_ref() {
-            if italic > 0.0 && rate > ITALIC_CHALLENGE_MIN && (bmp.width() * bmp.height()) as i32 >= SMALL_AREA {
+        if let Some(s) = single.as_ref()
+            && italic > 0.0 && rate > ITALIC_CHALLENGE_MIN && (bmp.width() * bmp.height()) as i32 >= SMALL_AREA {
                 let mut best: Option<(NChar, f64)> = None;
                 for f in [italic, italic * ITALIC_STEEPER] {
                     let st = un_italic(bmp, f);
                     if st.width() == 0 || st.height() == 0 { continue; }
-                    if let (Some(c), r) = self.match_single(&st, top, deep, max_wrong, false, false, place) { if best.as_ref().is_none_or(|b| r < b.1) { best = Some((c, r)); } }
+                    if let (Some(c), r) = self.match_single(&st, top, Look::new(deep, max_wrong, false), false, place) && best.as_ref().is_none_or(|b| r < b.1) { best = Some((c, r)); }
                 }
-                if let Some((c, r)) = best {
-                    if r * ITALIC_CHALLENGE_RATIO <= rate && (all_letter_digit(&s.text) || all_letter_digit(&c.text)) { single = Some(NChar { italic: true, ..c.copy() }); }
-                }
+                if let Some((c, r)) = best
+                    && r * ITALIC_CHALLENGE_RATIO <= rate && (all_letter_digit(&s.text) || all_letter_digit(&c.text)) { single = Some(NChar { italic: true, ..c.copy() }); }
             }
-        }
         // ตัวอักษรสองตัวเขียนติดกัน อ่านเป็นสองตัว เว้นแต่ทางสุดท้ายเจอตัวเดียวที่เข้ากันดีกว่าครึ่งที่แย่กว่า
         if single.is_none() {
             let (pair, pr) = self.touching(bmp, top, max_wrong, 0, false);
-            let (guess, gr) = if last_ditch { self.match_single(bmp, top, deep, max_wrong, true, true, place) } else { (None, f64::MAX) };
+            let (guess, gr) = if last_ditch { self.match_single(bmp, top, Look::new(deep, max_wrong, true), true, place) } else { (None, f64::MAX) };
             single = match (pair, guess) { (Some(p), g) if g.is_none() || pr < gr => Some(p), (_, g) => g };
         }
         // ไม่เข้ากับอะไรเลยแบบตัวตรง บิดตั้งตรงแล้วลองอีกครั้ง ทั้งตัวเดียวและตัวติดกัน ได้แล้วติดป้ายตัวเอียง
         if single.is_none() && italic > 0.0 {
             let st = un_italic(bmp, italic);
             if st.width() > 0 && st.height() > 0 {
-                let m = self.match_single(&st, top, deep, max_wrong, last_ditch, false, place).0.or_else(|| self.touching(&st, top, max_wrong, 0, true).0);
+                let m = self.match_single(&st, top, Look::new(deep, max_wrong, last_ditch), false, place).0.or_else(|| self.touching(&st, top, max_wrong, 0, true).0);
                 if let Some(m) = m { single = Some(NChar { italic: true, ..m.copy() }); }
             }
         }
@@ -449,7 +456,7 @@ impl NOcrDb {
     }
 
     fn letter_or_pair(&self, part: &Bmp, top: i32, max_wrong: i32, depth: i32, return_ends: bool) -> (Option<NChar>, f64) {
-        let (m, r) = self.match_single(part, top, false, max_wrong, false, false, Placement::Unknown);
+        let (m, r) = self.match_single(part, top, Look::new(false, max_wrong, false), false, Placement::Unknown);
         if let Some(m) = m { return if all_letter_digit(&m.text) { (Some(m), r) } else { (None, r) }; }
         if depth == 0 { self.touching(part, top, max_wrong, depth + 1, return_ends) } else { (None, f64::MAX) }
     }
@@ -464,7 +471,7 @@ impl NOcrDb {
         let h = b.height() as i32;
         let tol = 2.max(h / 8);
         if (nb.height() as i32 - h).abs() > tol || (next.top - item.top).abs() > tol || nb.width() >= b.width() { return Some(s); }
-        let bar = self.match_single(nb, next.top, deep, max_wrong, last_ditch, false, Placement::Unknown).0;
+        let bar = self.match_single(nb, next.top, Look::new(deep, max_wrong, last_ditch), false, Placement::Unknown).0;
         if !bar.is_some_and(|c| matches!(c.text.as_str(), "І" | "і" | "Ї" | "ї" | "l" | "I" | "|" | "/" | "1")) { return Some(s); }
         let t = if matches!(s.text.as_str(), "ь" | "ъ") { "ы" } else { "Ы" };
         Some(NChar { text: t.into(), expand_count: 2, ..s.copy() })
@@ -477,8 +484,9 @@ impl NOcrDb {
     }
 
     /// จับคู่ตัวเดียวตามชั้นความเข้มงวด คืนตัวที่ได้กับสัดส่วนจุดผิด (0 คือตรงพอดี f64::MAX คือไม่เจอ) · ตาม GetMatchSingle
-    pub fn match_single(&self, b: &Bmp, top: i32, deep: bool, max_wrong: i32, last_ditch: bool, skip_exact: bool, place: Placement) -> (Option<NChar>, f64) {
-        if !skip_exact { if let Some(e) = self.exact_single(b, top, place) { return (Some(e), 0.0); } }
+    pub fn match_single(&self, b: &Bmp, top: i32, look: Look, skip_exact: bool, place: Placement) -> (Option<NChar>, f64) {
+        let Look { deep, max_wrong, last_ditch, .. } = look;
+        if !skip_exact && let Some(e) = self.exact_single(b, top, place) { return (Some(e), 0.0); }
         let (w, h) = (b.width() as i32, b.height() as i32);
         if w == 0 || h == 0 { return (None, f64::MAX); }
         let h2w = h as f64 * 100.0 / w as f64;
@@ -515,15 +523,14 @@ impl NOcrDb {
                 }
             }
             let mut best = best.cloned();
-            if let Some(bt) = best.as_ref() {
-                if is_case_twin(&bt.text) && (up.is_none() || lo.is_none()) {
+            if let Some(bt) = best.as_ref()
+                && is_case_twin(&bt.text) && (up.is_none() || lo.is_none()) {
                     let ch = first_char(&bt.text);
                     let twin: String = if ch.is_uppercase() { bt.text.to_lowercase() } else { bt.text.to_uppercase() };
                     let (t, tr) = self.best_by_text(b, &twin, best_rate + CASE_TWIN_MARGIN);
                     if first_char(&twin).is_uppercase() { up = t; up_rate = tr; } else { lo = t; lo_rate = tr; }
                 }
-            }
-            best = resolve_case_twin(best, best_rate, up, up_rate, lo, lo_rate, h, top);
+            best = resolve_case_twin((best, best_rate), (up, up_rate), (lo, lo_rate), h, top);
             best = self.prefer_unaccented(b, best, best_rate);
             if best.is_some() { return (best, best_rate); }
         }
@@ -544,9 +551,8 @@ impl NOcrDb {
         for oc in &self.chars {
             if oc.text != text || (h2w - oc.h2w()).abs() * 100.0 / h2w.min(oc.h2w()) >= 30.0 { continue; }
             let maxp = points_upper(oc, w, h);
-            if let Some((e, p)) = count_errors(b, oc, (br * maxp as f64).ceil() as i32) {
-                if p > 0 && e as f64 / p as f64 <= br { best = Some(oc.clone()); br = e as f64 / p as f64; }
-            }
+            if let Some((e, p)) = count_errors(b, oc, (br * maxp as f64).ceil() as i32)
+                && p > 0 && e as f64 / p as f64 <= br { best = Some(oc.clone()); br = e as f64 / p as f64; }
         }
         (best, br)
     }
@@ -583,3 +589,6 @@ pub use bitmap::*;
 
 #[cfg(test)]
 mod tests;
+
+/// ผลที่จำไว้ของแต่ละภาพ ตัวที่ตรงที่สุดกับตัวที่ตรงรองลงมา (clippy type_complexity BUGS ข้อ 500.7)
+type CachePair = (Option<NChar>, Option<NChar>);

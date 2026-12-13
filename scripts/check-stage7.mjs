@@ -16,7 +16,7 @@ const DIR = join(TMP, `ชั้นตั้งค่า-${Date.now()}`), A = jo
 mkdirSync(OUT, { recursive: true }); mkdirSync(A, { recursive: true }); mkdirSync(B, { recursive: true });
 copyFileSync(join(SRC, "Harbor Lights (2021).mkv"), join(A, "Harbor Lights (2021).mkv"));
 copyFileSync(join(SRC, "ดาวเหนือ (2023).mkv"), join(B, "ดาวเหนือ (2023).mkv"));
-const SETTINGS_FILE = join(process.env.APPDATA, "com.pkh.movieshelf", "settings.json");
+const SETTINGS_FILE = join(process.env.APPDATA, "com.pkh.medikammer", "settings.json");
 const TOOLS = resolve("src-tauri", "target", "debug", "tools");
 
 const c = await connect();
@@ -33,7 +33,7 @@ const card = (k) => `[data-setcard="${k}"]`;
 const pressText = (k, t) => c.evaluate(`[...document.querySelectorAll(${JSON.stringify(card(k) + " button")})].find(b => b.innerText.trim() === ${JSON.stringify(t)})?.click()`);
 const pressSwitch = (label) => c.evaluate(`document.querySelector('[role=switch][aria-label=${JSON.stringify(label)}]').click()`);
 const getS = async () => (await inv("get_settings")).settings;
-const fileS = () => JSON.parse(readFileSync(SETTINGS_FILE, "utf8"));
+const fileS = () => JSON.parse(readFileSync(SETTINGS_FILE, "utf8").replace(/\r\n/g, "\n"));
 
 // ค่าตั้งต้นของเทส
 const DEFAULTS = { folders: [A, B], rescanOnStart: true, checkSourceBefore: true, checkOutputAfter: true, outputFormat: "mkv", originalAfter: "keep", originalsFolder: "",

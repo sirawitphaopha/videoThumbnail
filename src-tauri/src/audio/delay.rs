@@ -56,7 +56,7 @@ pub(crate) fn decode(tools: &Path, path: &Path, stream: u64, start: f64, len: f6
     if !tool_succeeded("ffmpeg", &o.status) {
         return Err(format!("ถอดเสียงไม่ได้  {}", String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("")));
     }
-    Ok(o.stdout.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+    Ok(o.stdout.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
 }
 
 /// ช่วงของเสียงใหม่ในเวลาของหนัง [t0, t0 + len] ยืดตามความเร็ว s (เวลาในไฟล์ = เวลาในหนัง × s) · ส่วนก่อนต้นไฟล์เป็นเงียบ
@@ -132,7 +132,7 @@ pub fn xcorr(a: &[f32], b: &[f32]) -> Option<(f64, f64)> {
 }
 
 /// ดีเลย์ของช่วงหนึ่ง · เสียงเดิม [p, p + win] · เสียงใหม่ [p − MARGIN, p + win + MARGIN] ยืดตาม s
-fn window(tools: &Path, a_path: &Path, a_stream: u64, b_path: &Path, b_stream: u64, p: f64, win: f64, s: f64, a_cache: Option<&[f32]>) -> Result<Win, String> {
+fn window(tools: &Path, (a_path, a_stream): (&Path, u64), (b_path, b_stream): (&Path, u64), p: f64, win: f64, s: f64, a_cache: Option<&[f32]>) -> Result<Win, String> {
     let mut a = match a_cache { Some(x) => x.to_vec(), None => decode(tools, a_path, a_stream, p, win)? };
     let b0 = p - MARGIN;
     let mut b = decode_b(tools, b_path, b_stream, b0, win + 2.0 * MARGIN, s)?;
@@ -172,19 +172,19 @@ pub fn find(tools: &Path, a_path: &Path, a_stream: u64, b_path: &Path, b_stream:
     let (ps, win) = spots(dur);
     // ช่วงกลาง ลองทุกความเร็ว · เสียงเดิมถอดครั้งเดียว
     let a_mid = decode(tools, a_path, a_stream, ps[1], win)?;
-    let direct = window(tools, a_path, a_stream, b_path, b_stream, ps[1], win, 1.0, Some(&a_mid))?;
+    let direct = window(tools, (a_path, a_stream), (b_path, b_stream), ps[1], win, 1.0, Some(&a_mid))?;
     let mut best: (Option<[f64; 2]>, f64) = (None, direct.score);
     for pr in PAIRS {
         let s = pr[1] / pr[0];
         // เสียงใหม่ต้องยาวพอสำหรับช่วงท้าย
         if (ps[2] + win + MARGIN) * s > db + 1.0 { continue; }
-        let w = window(tools, a_path, a_stream, b_path, b_stream, ps[1], win, s, Some(&a_mid))?;
+        let w = window(tools, (a_path, a_stream), (b_path, b_stream), ps[1], win, s, Some(&a_mid))?;
         if w.score > best.1 + 0.05 { best = (Some(pr), w.score); }
     }
     let s = best.0.map(|p| p[1] / p[0]).unwrap_or(1.0);
     let mut wins = Vec::new();
     for (i, &p) in ps.iter().enumerate() {
-        wins.push(if i == 1 && best.0.is_none() { direct.clone() } else { window(tools, a_path, a_stream, b_path, b_stream, p, win, s, if i == 1 { Some(&a_mid) } else { None })? });
+        wins.push(if i == 1 && best.0.is_none() { direct.clone() } else { window(tools, (a_path, a_stream), (b_path, b_stream), p, win, s, if i == 1 { Some(&a_mid) } else { None })? });
     }
     let ds: Vec<f64> = wins.iter().map(|w| w.delay).collect();
     let spread = ds.iter().cloned().fold(f64::MIN, f64::max) - ds.iter().cloned().fold(f64::MAX, f64::min);
@@ -219,7 +219,7 @@ pub(crate) fn peaks(x: &[f32], per: usize) -> Vec<f32> {
 }
 
 /// คลื่นเสียงสองแทร็กไว้วาดซ้อน · เลื่อนเสียงใหม่บนจอได้ ±margin โดยไม่ต้องถอดใหม่
-pub fn view(tools: &Path, a_path: &Path, a_stream: u64, b_path: &Path, b_stream: u64, at: f64, len: f64, margin: f64, speed: Option<[f64; 2]>, cols: usize) -> Result<View, String> {
+pub fn view(tools: &Path, (a_path, a_stream): (&Path, u64), (b_path, b_stream): (&Path, u64), (at, len): (f64, f64), margin: f64, speed: Option<[f64; 2]>, cols: usize) -> Result<View, String> {
     let s = speed.map(|p| p[1] / p[0]).unwrap_or(1.0);
     let a = decode(tools, a_path, a_stream, at, len)?;
     let b = decode_b(tools, b_path, b_stream, at - margin, len + 2.0 * margin, s)?;
@@ -275,7 +275,7 @@ fn make_preview(app: &AppHandle, movie: &Path, file: &Path, tid: u64, delay_ms: 
     let args = preview_args(movie, file, tid, delay_ms, at, 20.0, &base);
     let o = run_tool_timeout(&tools, "mkvmerge", &args, Duration::from_secs(120))?;
     if !tool_succeeded("mkvmerge", &o.status) {
-        return Err(format!("ทำไฟล์ลองฟังไม่ได้  {}", String::from_utf8_lossy(&o.stdout).lines().filter(|l| l.contains("Error")).last().unwrap_or("")));
+        return Err(format!("ทำไฟล์ลองฟังไม่ได้  {}", String::from_utf8_lossy(&o.stdout).lines().rfind(|l| l.contains("Error")).unwrap_or("")));
     }
     // mkvmerge ตอนตัดช่วงเติมเลขลำดับท้ายชื่อ (-001)
     let stem = base.file_stem().unwrap().to_string_lossy().to_string();
@@ -316,7 +316,7 @@ pub async fn delay_find(app: AppHandle, movie: String, movie_stream: u64, file: 
 #[allow(clippy::too_many_arguments)]
 pub async fn delay_view(app: AppHandle, movie: String, movie_stream: u64, file: String, file_stream: u64, at: f64, len: f64, margin: f64, speed: Option<[f64; 2]>, cols: usize) -> Result<View, String> {
     let tools = tools_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || view(&tools, &need(&movie)?, movie_stream, &need(&file)?, file_stream, at, len, margin.clamp(0.5, 10.0), speed, cols)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || view(&tools, (&need(&movie)?, movie_stream), (&need(&file)?, file_stream), (at, len), margin.clamp(0.5, 10.0), speed, cols)).await.map_err(|e| e.to_string())?
 }
 
 /// ลองฟัง 20 วินาที · dry มีผลเฉพาะรุ่นทดสอบ (ตัวตรวจไม่เปิดโปรแกรมเล่นขึ้นจอ) รุ่นจริงเปิดเสมอ

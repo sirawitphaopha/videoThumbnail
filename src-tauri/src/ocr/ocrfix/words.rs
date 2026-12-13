@@ -194,12 +194,10 @@ pub fn split_line(line: &str, index: usize) -> LineFix {
     let mk = |kind, idx, s: &[char]| Part { kind, index: idx, word: s.iter().collect(), fixed: String::new(), ok: None, guess_used: false, replacement: None };
     let mut i = 0;
     while i < c.len() {
-        if c[i] == '<' {
-            if let Some(e) = (i + 1..c.len()).find(|&k| c[k] == '>') { res.parts.push(mk(PartKind::Tag, i, &c[i..=e])); i = e + 1; continue; }
-        }
-        if i + 1 < c.len() && c[i] == '{' && c[i + 1] == '\\' {
-            if let Some(e) = (i..c.len()).find(|&k| c[k] == '}') { res.parts.push(mk(PartKind::Tag, i, &c[i..=e])); i = e + 1; continue; }
-        }
+        if c[i] == '<'
+            && let Some(e) = (i + 1..c.len()).find(|&k| c[k] == '>') { res.parts.push(mk(PartKind::Tag, i, &c[i..=e])); i = e + 1; continue; }
+        if i + 1 < c.len() && c[i] == '{' && c[i + 1] == '\\'
+            && let Some(e) = (i..c.len()).find(|&k| c[k] == '}') { res.parts.push(mk(PartKind::Tag, i, &c[i..=e])); i = e + 1; continue; }
         if c[i].is_whitespace() {
             let s = i;
             while i < c.len() && c[i].is_whitespace() { i += 1; }

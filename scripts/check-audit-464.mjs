@@ -6,7 +6,7 @@
 import { readFileSync } from "fs";
 const results = [];
 const check = (name, ok) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}`); };
-const rd = (p) => { try { return readFileSync(p, "utf8"); } catch { return ""; } };
+const rd = (p) => { try { return readFileSync(p, "utf8").replace(/\r\n/g, "\n"); } catch { return ""; } }; // Windows core.autocrlf ได้ CRLF (BUGS ข้อ 500)
 const J = "src-tauri/src/app/javmeta/";
 const lib = rd("src-tauri/src/lib.rs");
 const reg = (cmd) => (lib.match(new RegExp(`::${cmd},`, "g")) ?? []).length === 2;

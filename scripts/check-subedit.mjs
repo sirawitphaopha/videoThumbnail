@@ -98,12 +98,12 @@ try {
   // ---------- บันทึกทับจริง ----------
   const cur = await q(`return ${S}.get().doc;`);
   const saved = await inv("subdoc_save", { doc: cur, target: ASS, mode: "replace", force: null });
-  const text = readFileSync(ASS, "utf8");
+  const text = readFileSync(ASS, "utf8").replace(/\r\n/g, "\n");
   check("บันทึกทับได้ บรรทัดใหม่อยู่ในไฟล์ บรรทัดที่ไม่ได้แก้เหมือนเดิม ส่วนที่โปรแกรมไม่รู้จักอยู่ครบ", text.includes(",บรรทัดใหม่") && text.includes("Dialogue: 0,0:00:00.50,0:00:03.40,Default,ดาว,0,0,0,,สวัสดีค่ะ นี่คือฉากแรก") && text.includes("[Aegisub Extradata]") && text.includes("Unknown Key: เก็บไว้ตามเดิม") && !text.includes("ฉากที่สอง"), saved.path);
   await q(`const d = ${S}.get().doc; ${S}.markSaved(d, { source: ${JSON.stringify(saved.source)}, enc: d.enc, exact: true }); return 1;`);
   check("บันทึกแล้วไม่นับว่ายังไม่บันทึก", await q(`return ${S}.get().dirty === false;`));
   const again2 = await invE("subdoc_save", { doc: cur, target: ASS, mode: "replace", force: null });
-  check("บันทึกทับด้วยที่มาเก่า (ไฟล์เปลี่ยนไปแล้ว) ตอบ changed ไม่เขียนทับ", again2 === "ERR:changed" && readFileSync(ASS, "utf8") === text, String(again2));
+  check("บันทึกทับด้วยที่มาเก่า (ไฟล์เปลี่ยนไปแล้ว) ตอบ changed ไม่เขียนทับ", again2 === "ERR:changed" && readFileSync(ASS, "utf8").replace(/\r\n/g, "\n") === text, String(again2));
 
   // ---------- TIS-620 ----------
   const tis = await inv("subdoc_open", { path: TIS, inMovie: false, tid: 0, ff: 0, charset: null });
@@ -232,7 +232,7 @@ try {
   // ---------- บันทึก ----------
   await keyDown("KeyS", "ห", 2);
   check("Ctrl+S ตอนแป้นเป็นไทย บันทึกทับได้ บอกว่าบันทึกแล้ว", await waitFor(`return document.querySelector('[data-se-state]').innerText.includes('บันทึกแล้ว') && ${S}.get().dirty === false`, 6000));
-  const savedTxt = readFileSync(ASS2, "utf8");
+  const savedTxt = readFileSync(ASS2, "utf8").replace(/\r\n/g, "\n");
   check("ในไฟล์มีที่แก้ บรรทัดที่ไม่ได้แก้เหมือนเดิม", savedTxt.includes("{\\fnArial\\fs64}") && savedTxt.includes(",เหนือ,0,0,40,,") && savedTxt.includes("Dialogue: 2,0:00:12.00,0:00:15.90,Song,,0,0,0,Banner;12;0;30,ร้องเพลง") && savedTxt.includes("[Aegisub Extradata]"));
   // ไฟล์ถูกแก้จากที่อื่น
   writeFileSync(ASS2, savedTxt.replace("ฉากสุดท้าย", "แก้จากโปรแกรมอื่น"));
@@ -242,7 +242,7 @@ try {
   await sleep(400);
   await c.shot("docs/report-2026-11-13/แก้ซับ-ขั้น3/3-ไฟล์ถูกแก้จากที่อื่น.png", ".dlg", 10);
   await q("document.querySelector('[data-se-changed-force]').click(); return 1;");
-  check("กดบันทึกทับแล้วบันทึกได้", await waitFor(`return ${S}.get().dirty === false`, 6000) && !readFileSync(ASS2, "utf8").includes("แก้จากโปรแกรมอื่น"));
+  check("กดบันทึกทับแล้วบันทึกได้", await waitFor(`return ${S}.get().dirty === false`, 6000) && !readFileSync(ASS2, "utf8").replace(/\r\n/g, "\n").includes("แก้จากโปรแกรมอื่น"));
   // บันทึกเป็น SRT เตือนสิ่งที่หาย · ชื่อชนตั้งชื่อใหม่ต่อเลข
   await q(`document.querySelector('[data-se-saveas]').click(); return 1;`);
   await waitFor("return !!document.querySelector('[data-se-saveas-dlg]')", 4000);
@@ -252,10 +252,10 @@ try {
   await sleep(400);
   await c.shot("docs/report-2026-11-13/แก้ซับ-ขั้น3/4-บันทึกเป็น-SRT.png", ".dlg", 10);
   await q("document.querySelector('[data-se-saveas-ok]').click(); return 1;");
-  check("มีไฟล์ชื่อนี้อยู่แล้ว ไม่เขียนทับ ถามตั้งชื่อใหม่", await waitFor("return !!document.querySelector('[data-se-exists-renum]')", 5000) && readFileSync(`${TMP}/ฉากตัด (2025).th.srt`, "utf8").includes("<font"));
+  check("มีไฟล์ชื่อนี้อยู่แล้ว ไม่เขียนทับ ถามตั้งชื่อใหม่", await waitFor("return !!document.querySelector('[data-se-exists-renum]')", 5000) && readFileSync(`${TMP}/ฉากตัด (2025).th.srt`, "utf8").replace(/\r\n/g, "\n").includes("<font"));
   await q("document.querySelector('[data-se-exists-renum]').click(); return 1;");
   const s2path = `${TMP}/ฉากตัด (2025).th (2).srt`;
-  check("ตั้งชื่อใหม่ต่อเลข ได้ไฟล์ SRT ใหม่ หน้าแก้เปิดไฟล์ใหม่นั้น", await waitFor(`return ${S}.get().doc?.kind === 'srt' && ${S}.get().doc.source?.path.endsWith('ฉากตัด (2025).th (2).srt')`, 8000) && existsSync(s2path) && readFileSync(s2path, "utf8").startsWith("﻿1\r\n"));
+  check("ตั้งชื่อใหม่ต่อเลข ได้ไฟล์ SRT ใหม่ หน้าแก้เปิดไฟล์ใหม่นั้น", await waitFor(`return ${S}.get().doc?.kind === 'srt' && ${S}.get().doc.source?.path.endsWith('ฉากตัด (2025).th (2).srt')`, 8000) && existsSync(s2path) && readFileSync(s2path, "utf8").replace(/\r\n/g, "\n").startsWith("﻿1\r\n"));
   // SRT ช่องของ ASS กดไม่ได้ เปลี่ยนเป็น ASS แล้วบันทึกเป็นไฟล์ใหม่
   check("ซับ SRT ช่องของ ASS กดไม่ได้ มีปุ่มเปลี่ยนเป็น ASS", await q(`return document.querySelector('${ED} [data-se-actor]').disabled && document.querySelector('${ED} [data-se-color="1c"]').getAttribute('aria-disabled') === 'true' && !!document.querySelector('${ED} [data-se-toass]');`));
   await q(`document.querySelector('${ED} [data-se-toass]').click(); return 1;`);

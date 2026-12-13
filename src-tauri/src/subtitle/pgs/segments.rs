@@ -77,9 +77,8 @@ pub fn set_matrix_none(doc: &mut SubDoc) {
     let eol = doc.eol.clone();
     let mut found = false;
     for it in doc.skeleton.iter_mut() {
-        if let Item::Line { t, .. } = it {
-            if t.trim_start_matches('\u{FEFF}').trim().to_ascii_lowercase().starts_with("ycbcr matrix:") { *t = "YCbCr Matrix: None".into(); found = true; }
-        }
+        if let Item::Line { t, .. } = it
+            && t.trim_start_matches('\u{FEFF}').trim().to_ascii_lowercase().starts_with("ycbcr matrix:") { *t = "YCbCr Matrix: None".into(); found = true; }
     }
     if found { return; }
     let at = doc.skeleton.iter().position(|it| matches!(it, Item::Line { t, .. } if t.trim_start_matches('\u{FEFF}').trim().eq_ignore_ascii_case("[script info]")));

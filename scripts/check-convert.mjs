@@ -111,6 +111,12 @@ check("ลากไฟล์เดิมซ้ำได้ เพิ่มอี
 await q("[...document.querySelectorAll('[data-qrow]')].at(-1).querySelector('[data-qremove]').click();");
 await sleep(200);
 
+// ปุ่มเฟืองกับดรอปดาวน์แปลงเป็นของแถว และปุ่มเปิดแผงกับดรอปดาวน์ตั้งทีเดียวทั้งคิว สูงเท่ากันและขอบบนล่างตรงกัน (BUGS ข้อ 500.8)
+const hgt = await q("const r = document.querySelector('[data-qrow] [data-qto]'); const d = r.parentElement.querySelector('.dd'); const a = document.querySelector('[data-qall]'); const e = a.parentElement.querySelector('.dd'); const R = (x) => x.getBoundingClientRect(); return [R(r).height, R(d).height, R(r).top - R(d).top, R(a).height, R(e).height, R(a).top - R(e).top].map(Math.round).join(' ')");
+const [gh, dh, dt, ah, eh, et] = hgt.split(" ").map(Number);
+check("500.8 ปุ่มเฟืองสูงเท่าดรอปดาวน์แปลงเป็นของแถว 34 จุด ขอบบนตรงกัน", gh === dh && dh === 34 && dt === 0, hgt);
+check("500.8 ปุ่มเปิดแผงตั้งค่าเสียงสูงเท่าดรอปดาวน์ตั้งทีเดียวทั้งคิว ขอบบนตรงกัน", ah === eh && et === 0, hgt);
+
 /* ---------- 3 ตั้งทีเดียวทั้งคิว ---------- */
 await c.click("[data-qall]");
 await waitFor("return !!document.querySelector('[data-codec-panel]')", 10000);
@@ -225,7 +231,7 @@ const opus = await probe("เพลงทดสอบ 96k.opus");
 check("FLAC เป็น Opus ด้วย opusenc · ชื่อเพลงภาษาไทย ศิลปิน อัลบั้ม ปี แทร็ก กับรูปปกติดไป · ยาวเท่าเดิม", opus.codec === "opus" && tag(opus, "title") === "เพลงทดสอบ 96k" && tag(opus, "artist") === "วงทดสอบ" && tag(opus, "track") === "3" && !!opus.cover && Math.abs(opus.duration - 30) < 0.2,
   `${opus.codec} · ${opus.tags?.map((t) => t.key + "=" + t.value).join(" ")} · ปก ${opus.cover ? opus.cover.width + "×" + opus.cover.height : "ไม่มี"} · ${opus.duration}`);
 const ape2 = await probe("เพลงทดสอบ (2).ape");
-check("WAV เป็น Monkey's Audio ชื่อชน ได้ เพลงทดสอบ (2).ape · ไฟล์ชื่อเดิมไม่ถูกแตะ", ape2.codec === "ape" && sha(F("เพลงทดสอบ.ape")) === hBlock, `${ape2.codec ?? ape2.err} · ${readFileSync(F("เพลงทดสอบ.ape"), "utf8")}`);
+check("WAV เป็น Monkey's Audio ชื่อชน ได้ เพลงทดสอบ (2).ape · ไฟล์ชื่อเดิมไม่ถูกแตะ", ape2.codec === "ape" && sha(F("เพลงทดสอบ.ape")) === hBlock, `${ape2.codec ?? ape2.err} · ${readFileSync(F("เพลงทดสอบ.ape"), "utf8").replace(/\r\n/g, "\n")}`);
 const md5 = (p) => execFileSync(FF, ["-v", "error", "-i", p, "-map", "0:a:0", "-c:a", "pcm_s16le", "-f", "md5", "-"]).toString().trim();
 check("Monkey's Audio ถอดกลับได้เสียงตรงต้นฉบับ WAV ทุกตัวอย่าง (MD5 ของเสียงดิบเท่ากัน)", md5(F("เพลงทดสอบ (2).ape")) === md5(F("เพลงทดสอบ.wav")));
 const flac = await probe("เพลงทดสอบ.flac");

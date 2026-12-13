@@ -712,7 +712,7 @@ check("ย้ายกลับข้างไฟล์หนังอีกร�
 // บันทึกการใช้งาน (พี่กันเสนอ 12 พ.ย. 2569) · งานย้ายที่เก็บสามรอบข้างบนต้องอยู่ในบันทึก พร้อมบรรทัดสรุป และไฟล์ที่ลงถังขยะ
 const logInfo = await inv("actlog_info");
 const logMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
-const logText = existsSync(join(logInfo.dir, `${logMonth}.log`)) ? readFileSync(join(logInfo.dir, `${logMonth}.log`), "utf8") : "";
+const logText = existsSync(join(logInfo.dir, `${logMonth}.log`)) ? readFileSync(join(logInfo.dir, `${logMonth}.log`), "utf8").replace(/\r\n/g, "\n") : "";
 const logTail = logText.trim().split("\n").slice(-200);
 check("บันทึกการใช้งานจดงานย้ายที่เก็บ บรรทัดสรุป และไฟล์ที่ลงถังขยะ", logTail.some((l) => /  ย้ายที่เก็บรูปจับคู่  to: app$/.test(l)) && logTail.some((l) => l.includes("ย้ายที่เก็บรูปจับคู่ เสร็จ  ไปแบบในโปรแกรม")) && logTail.some((l) => l.includes("  ลงถังขยะ  ")) && logInfo.monthLines >= logTail.length, `เดือนนี้ ${logInfo.monthLines} รายการ`);
 

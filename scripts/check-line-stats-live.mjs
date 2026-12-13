@@ -35,7 +35,7 @@ export async function liveChecks(check) {
   // ③ ของจริงผ่าน vite dev
   const PORT = 1421, URL = `http://127.0.0.1:${PORT}/docs/mockups/theme-live-app.html`;
   const OUT = join(ROOT, "src/generated/lineStats.json"), TMP = join(ROOT, "src/__live_line_check.ts"), GITLOG = join(ROOT, ".git/logs/HEAD");
-  const gen = () => { try { return JSON.parse(readFileSync(OUT, "utf8")).generated; } catch { return null; } };
+  const gen = () => { try { return JSON.parse(readFileSync(OUT, "utf8").replace(/\r\n/g, "\n")).generated; } catch { return null; } };
   const vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", String(PORT), "--strictPort"], { cwd: ROOT, stdio: "ignore", shell: process.platform === "win32" });
   const up = async () => { try { return (await fetch(URL)).ok; } catch { return false; } };
   for (let i = 0; i < 60 && !(await up()); i++) await sleep(500);

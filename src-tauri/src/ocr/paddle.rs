@@ -287,11 +287,10 @@ fn cached<T: Send + Sync + 'static>(slot: &'static Slot<T>, key: &Path, load: im
 pub fn rec_for(ocr: &Path, lang: &str, size: &str) -> Result<Arc<Rec>, String> {
     let dir = rec_dir(&ocr.join("paddle"), lang, size);
     // ภาษาที่ไม่ได้แนบมาและยังไม่ได้โหลด บอกให้โหลด ไม่ใช่บอกให้ติดตั้งใหม่ (BUGS ข้อ 152)
-    if !dir.join("inference.onnx").is_file() {
-        if let Some(m) = dir.file_name().and_then(|n| crate::ocr::paddle_dl::find_dir(&n.to_string_lossy())) {
+    if !dir.join("inference.onnx").is_file()
+        && let Some(m) = dir.file_name().and_then(|n| crate::ocr::paddle_dl::find_dir(&n.to_string_lossy())) {
             return Err(format!("ยังไม่ได้โหลดโมเดลภาษา{} ({:.1} MB) กดโหลดได้ที่ปุ่มตัวอ่านและชุดภาษาในแถบล่าง", m.name, m.bytes() as f64 / 1048576.0));
         }
-    }
     cached(&RECS, &dir, || Rec::load(ocr, &dir))
 }
 

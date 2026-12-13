@@ -59,7 +59,7 @@ await p.goto(URL);
 await p.waitForSelector("[data-browser-bar]");
 await p.waitForTimeout(400);
 const calls = () => p.evaluate(() => window.__calls.map((c) => c[0]).filter((c) => c !== "jav_browser_state"));
-const lastCall = () => p.evaluate(() => window.__calls.filter((c) => c[0] !== "jav_browser_state").at(-1) ?? null);
+const lastCall = () => p.evaluate(() => window.__calls.filter((c) => c[0] !== "jav_browser_state" && c[0] !== "actlog_ui").at(-1) ?? null); // actlog_ui คือบันทึกการใช้งานที่ส่งเป็นชุดตามเวลา แทรกเข้ามาหลังปุ่มที่กดได้ (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
 
 // หน้าตา
 const look = await p.evaluate(() => {

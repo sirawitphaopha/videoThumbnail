@@ -3,7 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 // เลขรุ่นบนจอแสดงขีดเป็นจุด (0.10.1-1 → v0.10.1.1 · Sidebar.tsx shownVersion)
-const PKG_VER = "v" + JSON.parse((await import("node:fs")).readFileSync("D:/movie-shelf/package.json", "utf8")).version.replace("-", ".");
+const PKG_VER = "v" + JSON.parse((await import("node:fs")).readFileSync("D:/movie-shelf/package.json", "utf8").replace(/\r\n/g, "\n")).version.replace("-", ".");
 const OUT = "docs/report-2026-11-09/เมนูย่อขยาย";
 mkdirSync(OUT, { recursive: true });
 const c = await connect();

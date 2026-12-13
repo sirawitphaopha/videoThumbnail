@@ -100,11 +100,10 @@ pub fn scan() -> Vec<PathBuf> {
         found.extend(crate::app::winutil::app_path_for(exe));
     }
     for ext in VIDEO_EXT {
-        if let Some(p) = crate::app::winutil::default_app_for(ext) {
-            if !NOT_PLAYER.iter().any(|n| n.eq_ignore_ascii_case(&file_name_of(&p))) {
+        if let Some(p) = crate::app::winutil::default_app_for(ext)
+            && !NOT_PLAYER.iter().any(|n| n.eq_ignore_ascii_case(&file_name_of(&p))) {
                 found.push(p);
             }
-        }
     }
     if let Some(path) = std::env::var_os("PATH") {
         for d in std::env::split_paths(&path) {

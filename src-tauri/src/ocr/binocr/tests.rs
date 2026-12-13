@@ -112,7 +112,7 @@ fn shape_guesses() {
     };
     assert!(mk(6, 5, 30, &|_, _| true).is_period());
     assert!(mk(14, 4, 20, &|_, _| true).is_dash());
-    assert!(mk(5, 20, 10, &|_, y| y < 5 || y >= 15).is_colon());
+    assert!(mk(5, 20, 10, &|_, y| !(5..15).contains(&y)).is_colon());
     assert!(!mk(5, 20, 10, &|_, _| true).is_colon());
 }
 

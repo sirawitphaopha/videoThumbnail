@@ -250,10 +250,10 @@ impl CaseFixer {
         let h = bmp.height() as i64;
         let t = r.text.as_str();
         // p กับ P หน้าตาเดียวกัน มีแต่ p ที่ห้อยใต้เส้นฐาน
-        if matches!(t, "p" | "P") { if let Some(base) = item.baseline {
+        if matches!(t, "p" | "P") && let Some(base) = item.baseline {
             let descent = item.top + h as i32 - base;
             return if descent > 2.max(base / 10) { "p".into() } else { "P".into() };
-        } }
+        }
         let lower_ref = matches!(t, "e" | "a" | "d" | "t" | "а" | "е");
         let upper_ref = matches!(t, "E" | "H" | "R" | "D" | "T" | "M" | "Б" | "Е" | "Р" | "А");
         if lower_ref {
@@ -276,7 +276,7 @@ impl CaseFixer {
         if LOWER_LIKE_UPPER.contains(&t) { return if (avg_lo - h).abs() > (avg_up - h).abs() { t.to_uppercase() } else { r.text.clone() }; }
         let accent_up = UPPER_ACCENT.contains(&t);
         let accent_lo = LOWER_ACCENT.contains(&t);
-        if accent_up || accent_lo { if let Some(s) = self.accent_from_baseline(item, t) { return s; } }
+        if (accent_up || accent_lo) && let Some(s) = self.accent_from_baseline(item, t) { return s; }
         let avg_up_f = self.up_total as f64 / self.up_n as f64;
         if accent_up { return if (h as f64) < avg_up_f + 3.0 { t.to_lowercase() } else { r.text.clone() }; }
         if accent_lo && h as f64 > avg_up_f + 4.0 { return t.to_uppercase(); }
@@ -440,7 +440,7 @@ impl NOcrReader {
                 i += 1;
                 continue;
             }
-            let m = db.get_match(&parent, &letters, i, item.top, true, o.max_wrong, o.last_ditch, o.italic);
+            let m = db.get_match(&parent, &letters, i, item.top, crate::ocr::nocr::Look::new(true, o.max_wrong, o.last_ditch).with_italic(o.italic));
             if m.is_none() {
                 if let Some((text, italic, expand)) = fallback.and_then(|f| f(&parent, &letters, i)).filter(|r| !r.0.is_empty()) {
                     hits.push(Hit { text, italic, expand_count: expand, piece: Some(i), ..Default::default() });

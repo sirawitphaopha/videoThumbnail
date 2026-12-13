@@ -326,7 +326,7 @@ pub async fn check_tools(app: AppHandle) -> Result<Vec<ToolCheck>, String> {
 /// Icaros ทำให้ Windows โชว์โปสเตอร์ใน MKV เป็นไอคอนไฟล์ ไม่ลงก็ใช้โปรแกรมนี้ได้ครบ (สเปกข้อ 9 · ข้อ 10)
 pub fn icaros_installed() -> bool {
     ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"].iter()
-        .filter_map(|k| std::env::var_os(k))
+        .filter_map(std::env::var_os)
         .any(|d| Path::new(&d).join("Icaros").join("IcarosConfig.exe").exists())
 }
 

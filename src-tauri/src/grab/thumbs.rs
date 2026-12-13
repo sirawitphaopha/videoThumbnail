@@ -22,8 +22,8 @@ static STOPPED: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
 fn stopped(job: u64) -> bool { STOPPED.lock().ok().and_then(|s| s.as_ref().map(|s| s.contains(&job))).unwrap_or(false) }
 fn begin(job: u64) { if let Ok(mut r) = RUNNING.lock() { r.get_or_insert_with(HashSet::new).insert(job); } }
 fn end(job: u64) {
-    if let Ok(mut r) = RUNNING.lock() { if let Some(r) = r.as_mut() { r.remove(&job); } }
-    if let Ok(mut s) = STOPPED.lock() { if let Some(s) = s.as_mut() { s.remove(&job); } }
+    if let Ok(mut r) = RUNNING.lock() && let Some(r) = r.as_mut() { r.remove(&job); }
+    if let Ok(mut s) = STOPPED.lock() && let Some(s) = s.as_mut() { s.remove(&job); }
 }
 
 /// คุณภาพ JPEG ของภาพเล็ก (พี่กันเคาะ 28.27.5 "หมายถึงการบีบ jpeg สิ")
@@ -50,8 +50,13 @@ pub fn jpeg_of(rgb: &[u8], w: u32, h: u32, q: u8) -> Result<Vec<u8>, String> {
 fn even(v: u32) -> u32 { (v.clamp(32, 1920) / 2) * 2 }
 
 /// แตกภาพเล็ก count เฟรมจาก ss (เวลาแบบ seekOf ของหน้าจอ เฟรมแรกที่ได้คือเฟรมที่ขอ) · ส่ง JPEG ทีละภาพตามลำดับเฟรม
+/// คำขอภาพเล็กของ grab_thumbs · รวมค่าของคำขอเป็นก้อนเดียว หน้าจอส่ง { req: {...} } (clippy too_many_arguments BUGS ข้อ 500.5)
+#[derive(serde::Deserialize)]
+pub struct ThumbsReq { pub movie: String, pub job: u64, pub ss: f64, pub count: u32, pub w: u32, pub h: u32 }
+
 #[tauri::command]
-pub async fn grab_thumbs(app: AppHandle, movie: String, job: u64, ss: f64, count: u32, w: u32, h: u32, out: Channel<InvokeResponseBody>) -> Result<u32, String> {
+pub async fn grab_thumbs(app: AppHandle, req: ThumbsReq, out: Channel<InvokeResponseBody>) -> Result<u32, String> {
+    let ThumbsReq { movie, job, ss, count, w, h } = req;
     let tools = tools_dir(&app)?;
     begin(job);
     let r = tauri::async_runtime::spawn_blocking(move || {
@@ -85,7 +90,7 @@ pub async fn grab_thumbs(app: AppHandle, movie: String, job: u64, ss: f64, count
 #[tauri::command]
 pub fn grab_thumbs_stop(job: u64) {
     let running = RUNNING.lock().ok().and_then(|r| r.as_ref().map(|r| r.contains(&job))).unwrap_or(false);
-    if running { if let Ok(mut s) = STOPPED.lock() { s.get_or_insert_with(HashSet::new).insert(job); } }
+    if running && let Ok(mut s) = STOPPED.lock() { s.get_or_insert_with(HashSet::new).insert(job); }
 }
 
 /// ภาพเล็กตอนชี้เส้นเวลา กระโดดไป keyframe ใกล้ที่สุดก่อนเวลานั้นแล้วเอาภาพแรก ขึ้นเร็วแต่อาจคลาดจากจุดที่ชี้นิดหน่อย (28.22.5)

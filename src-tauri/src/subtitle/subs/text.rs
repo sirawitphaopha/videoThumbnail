@@ -83,7 +83,7 @@ pub fn decode_text(b: &[u8]) -> (String, String) {
         return (String::from_utf8_lossy(r).into_owned(), "UTF-8".into());
     }
     let u16s = |r: &[u8], le: bool| -> String {
-        let v: Vec<u16> = r.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+        let v: Vec<u16> = r.as_chunks::<2>().0.iter().map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
         String::from_utf16_lossy(&v)
     };
     if let Some(r) = b.strip_prefix(&[0xFF, 0xFE]) { return (u16s(r, true), "UTF-16".into()); }
@@ -249,7 +249,7 @@ pub fn bytes_of(tools: &Path, work: &Path, path: &Path, in_movie: bool, tid: u64
         let b = std::fs::read(&out);
         let _ = std::fs::remove_file(&out);
         if !tool_succeeded("mkvextract", &o.status) || b.is_err() {
-            return Err(format!("ดึงซับจากหนังไม่ได้  {}", String::from_utf8_lossy(&o.stdout).lines().filter(|l| l.contains("Error")).last().unwrap_or("")));
+            return Err(format!("ดึงซับจากหนังไม่ได้  {}", String::from_utf8_lossy(&o.stdout).lines().rfind(|l| l.contains("Error")).unwrap_or("")));
         }
         b.unwrap()
     } else {

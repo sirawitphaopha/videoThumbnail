@@ -51,7 +51,7 @@ pub(super) fn png_rows(srcs: &[&[u8]], o: &GraphImg, alpha: bool) -> Result<(Vec
             let bytes = if deep {
                 // ค่า 16 bit ในหน่วยความจำเรียงตามเครื่อง PNG เก็บแบบไบต์สูงก่อน
                 be.clear();
-                for c in out.as_bytes().chunks_exact(2) { be.extend(u16::from_ne_bytes([c[0], c[1]]).to_be_bytes()); }
+                for c in out.as_bytes().as_chunks::<2>().0 { be.extend(u16::from_ne_bytes([c[0], c[1]]).to_be_bytes()); }
                 &be[..]
             } else { out.as_bytes() };
             std::io::Write::write_all(&mut sw, bytes).map_err(|e| format!("เข้ารหัส PNG ไม่สำเร็จ: {e}"))?;
@@ -133,12 +133,12 @@ fn rgba8(px: &[u8], inch: usize) -> Vec<u8> {
 /// สีที่เข้มกว่านั้นทึบเหมือนเดิม · ปัดเศษแบบ Math.round ของ JavaScript
 pub(super) fn fix_row(px: &mut [u8]) {
     let round = |x: f64| (x + 0.5).floor().clamp(0.0, 255.0) as u8;
-    for p in px.chunks_exact_mut(4) {
+    for p in px.as_chunks_mut::<4>().0 {
         let lo = p[0].min(p[1]).min(p[2]);
         if lo >= 245 { p[3] = 0; continue; }
         if lo < 200 { continue; }
         let a = (255 - p[0]).max(255 - p[1]).max(255 - p[2]) as f64 / 255.0;
-        for c in 0..3 { p[c] = round(255.0 - (255.0 - p[c] as f64) / a); }
+        for v in p.iter_mut().take(3) { *v = round(255.0 - (255.0 - *v as f64) / a); }
         p[3] = round(a * p[3] as f64);
     }
 }
@@ -150,7 +150,7 @@ pub(super) struct DarkCount { idx: u64, dark: u64, seen: u64 }
 impl DarkCount {
     pub(super) fn feed(&mut self, px: &[u8], inch: usize) {
         for p in px.chunks_exact(inch) {
-            if self.idx % 16 == 0 {
+            if self.idx.is_multiple_of(16) {
                 self.seen += 1;
                 let m = if inch >= 3 { p[0].max(p[1]).max(p[2]) } else { p[0] };
                 if m < 60 { self.dark += 1; }
@@ -192,7 +192,7 @@ pub(super) fn fix_of(srcs: &[&[u8]], o: &GraphImg) -> Result<bool, String> {
 
 /// ค่า 16 bit ของแถวที่แปลงแล้ว (ในหน่วยความจำเรียงตามเครื่อง)
 fn u16s(img: &DynamicImage) -> Vec<u16> {
-    img.as_bytes().chunks_exact(2).map(|c| u16::from_ne_bytes([c[0], c[1]])).collect()
+    img.as_bytes().as_chunks::<2>().0.iter().map(|c| u16::from_ne_bytes([c[0], c[1]])).collect()
 }
 
 /// TIFF ไม่บีบอัดทีละแถบ แถบละราว 1 MB ตามที่ตัวเข้ารหัสของ tiff ตั้ง เขียนลงตัวเขียนที่ส่งมา (ไฟล์ตรง หรือก้อนในหน่วยความจำของหน้าเฟรม)

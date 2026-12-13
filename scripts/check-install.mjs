@@ -18,7 +18,7 @@ const OUT = "docs/report-2026-11-07/ขั้น8-ตัวติดตั้ง
 mkdirSync(OUT, { recursive: true });
 const NSIS = resolve("src-tauri", "target", "release", "bundle", "nsis");
 // ในโฟลเดอร์มีตัวติดตั้งรุ่นเก่าค้างได้ · 9 พ.ย. 2569 หยิบไฟล์แรกแล้วได้รุ่น 0.1.0 ตรวจผิดตัว
-const VERSION = JSON.parse(readFileSync("package.json", "utf8")).version;
+const VERSION = JSON.parse(readFileSync("package.json", "utf8").replace(/\r\n/g, "\n")).version;
 const installer = readdirSync(NSIS).filter((f) => f.endsWith(`_${VERSION}_x64-setup.exe`)).map((f) => join(NSIS, f))[0];
 if (!installer) { console.error(`ไม่มีตัวติดตั้งรุ่น ${VERSION} สั่ง npm run tauri build ก่อน`); process.exit(1); }
 const TMP = "D:\\dev\\tmp";
@@ -52,7 +52,7 @@ if (running0) {
 }
 
 /* ---------- 0 สำรองของตัวที่ติดตั้งไว้ในเครื่อง ---------- */
-const PRODUCT = JSON.parse(readFileSync(resolve("src-tauri", "tauri.conf.json"), "utf8")).productName;
+const PRODUCT = JSON.parse(readFileSync(resolve("src-tauri", "tauri.conf.json"), "utf8").replace(/\r\n/g, "\n")).productName;
 const REG_KEYS = [`HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${PRODUCT}`, `HKCU\\Software\\pkh\\${PRODUCT}`];
 const LINKS = [join(process.env.APPDATA, "Microsoft", "Windows", "Start Menu", "Programs", `${PRODUCT}.lnk`), join(process.env.USERPROFILE, "Desktop", `${PRODUCT}.lnk`)];
 const BAK = join(TMP, `Medikammer สำรองก่อนเทส-${Date.now()}`);
@@ -60,7 +60,7 @@ const OLD_DATA = [join(process.env.APPDATA, "com.pkh.movieshelf"), join(process.
 mkdirSync(BAK, { recursive: true });
 const regBak = REG_KEYS.map((k, i) => { const file = join(BAK, `reg${i}.reg`); return { k, file, had: spawnSync("reg", ["export", k, file, "/y"], { stdio: "ignore" }).status === 0 }; });
 // ไฟล์ตั้งค่าของโปรแกรมใช้ร่วมกันทุกตัวที่ติดตั้ง (identifier เดียวกัน) · ตัวตรวจเปลี่ยนโฟลเดอร์หนังเป็นชุดทดสอบ ต้องคืนของเดิม
-const CONF = join(process.env.APPDATA, JSON.parse(readFileSync(resolve("src-tauri", "tauri.conf.json"), "utf8")).identifier);
+const CONF = join(process.env.APPDATA, JSON.parse(readFileSync(resolve("src-tauri", "tauri.conf.json"), "utf8").replace(/\r\n/g, "\n")).identifier);
 const confBak = ["settings.json", "settings.json.bak"].map((n, i) => { const p = join(CONF, n), file = join(BAK, `conf${i}.json`); const had = existsSync(p); if (had) copyFileSync(p, file); return { p, file, had }; });
 const lnkBak = LINKS.map((p, i) => { const file = join(BAK, `lnk${i}.lnk`); const had = existsSync(p); if (had) copyFileSync(p, file); return { p, file, had }; });
 console.log(`สำรองของตัวที่ติดตั้งไว้ · รีจิสทรี ${regBak.filter((r) => r.had).length} จาก ${regBak.length} · ทางลัด ${lnkBak.filter((l) => l.had).length} จาก ${lnkBak.length} · ${BAK}`);
@@ -78,7 +78,7 @@ const outsideLinks = async (mode) => {
   spawnSync("powershell", ["-NoProfile", "-Command", `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "${ps}" -job "${job}"' } | Out-Null`]);
   for (let i = 0; i < 60 && !existsSync(out); i++) await sleep(500);
   await sleep(300);
-  return existsSync(out) ? JSON.parse(readFileSync(out, "utf8").replace(/^﻿/, "")) : null;
+  return existsSync(out) ? JSON.parse(readFileSync(out, "utf8").replace(/\r\n/g, "\n").replace(/^﻿/, "")) : null;
 };
 const restore = async () => {
   for (const r of regBak) { spawnSync("reg", ["delete", r.k, "/f"], { stdio: "ignore" }); if (r.had) spawnSync("reg", ["import", r.file], { stdio: "ignore" }); }

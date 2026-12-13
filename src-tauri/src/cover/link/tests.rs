@@ -756,7 +756,7 @@ fn rematch_all_keeps_own_crops() {
         Row { id: "m1".into(), tall: pick("d:\\รูป\\a.jpg"), wide: pick("D:\\รูป\\อื่น.jpg"), ..Default::default() },
         Row { id: "m2".into(), tall: pick("D:\\รูป\\A.jpg"), ..Default::default() },
     ];
-    carry_crops(&mut rows, &[movie.clone()]);
+    carry_crops(&mut rows, std::slice::from_ref(&movie));
     assert_eq!(rows[0].tall.as_ref().unwrap().geo, Some(geo.clone()), "รูปต้นทางเดิม ตัวพิมพ์ต่างกัน ต้องยกค่าครอปมา");
     assert_eq!(rows[0].tall.as_ref().unwrap().crop_thumb.as_deref(), Some("thumb-tall.jpg"));
     assert!(rows[0].wide.as_ref().unwrap().geo.is_none(), "รูปอื่นไม่ยกค่าครอป");

@@ -155,7 +155,7 @@ fn int(b: &[u8]) -> i64 { if b.is_empty() { 0 } else { let u = uint(b); let bits
 fn n_text(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::new();
-    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { out.push(','); } out.push(c); }
+    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i).is_multiple_of(3) { out.push(','); } out.push(c); }
     out
 }
 
@@ -238,9 +238,8 @@ fn parse(r: &mut Reader, start: u64, end: u64, parent: &str, depth: usize) -> (V
                 node.kids = kids;
                 if size.is_none() { next = stop; }
             }
-        } else if !hide && size.is_some() {
-            if r.at(data).is_some() { node.value = value_of(r, &name, t, size.unwrap_or(0)); }
-        }
+        } else if !hide && size.is_some()
+            && r.at(data).is_some() { node.value = value_of(r, &name, t, size.unwrap_or(0)); }
         match name.as_str() { "Cluster" => { clusters += 1; cluster_bytes += next - pos; } "CuePoint" => cues += 1, "SimpleBlock" | "BlockGroup" => blocks += 1, _ => {} }
         if !hide { r.nodes += 1; out.push(node); }
         if next <= pos { break; }

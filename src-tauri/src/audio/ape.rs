@@ -88,6 +88,7 @@ struct WaveFormatEx {
     cb_size: u16,
 }
 
+use crate::app::winutil::RawProc;
 type FnCreate = unsafe extern "system" fn(*mut i32) -> *mut c_void;
 type FnStartW = unsafe extern "system" fn(*mut c_void, *const u16, *const WaveFormatEx, i64, i32, *const c_void, i64) -> i32;
 type FnAddData = unsafe extern "system" fn(*mut c_void, *mut u8, i32) -> i64;
@@ -137,12 +138,12 @@ impl Mac {
         let m = unsafe {
             Mac {
                 lib,
-                create: std::mem::transmute::<_, FnCreate>(need(b"c_APECompress_Create\0")?),
-                start: std::mem::transmute::<_, FnStartW>(need(b"c_APECompress_StartW\0")?),
-                add: std::mem::transmute::<_, FnAddData>(need(b"c_APECompress_AddData\0")?),
-                finish: std::mem::transmute::<_, FnFinish>(need(b"c_APECompress_Finish\0")?),
-                destroy: std::mem::transmute::<_, FnDestroy>(need(b"c_APECompress_Destroy\0")?),
-                threads: sym(lib, b"c_APECompress_SetNumberOfThreads\0").map(|f| std::mem::transmute::<_, FnThreads>(f)),
+                create: std::mem::transmute::<RawProc, FnCreate>(need(b"c_APECompress_Create\0")?),
+                start: std::mem::transmute::<RawProc, FnStartW>(need(b"c_APECompress_StartW\0")?),
+                add: std::mem::transmute::<RawProc, FnAddData>(need(b"c_APECompress_AddData\0")?),
+                finish: std::mem::transmute::<RawProc, FnFinish>(need(b"c_APECompress_Finish\0")?),
+                destroy: std::mem::transmute::<RawProc, FnDestroy>(need(b"c_APECompress_Destroy\0")?),
+                threads: sym(lib, b"c_APECompress_SetNumberOfThreads\0").map(|f| std::mem::transmute::<RawProc, FnThreads>(f)),
             }
         };
         Ok(m)
@@ -154,7 +155,7 @@ pub fn version(dir: &Path) -> Result<String, String> {
     let lib = load_lib(dir)?;
     let v = unsafe {
         let r = sym(lib, b"GetLibraryVersionString\0").map(|f| {
-            let f = std::mem::transmute::<_, FnVersion>(f);
+            let f = std::mem::transmute::<RawProc, FnVersion>(f);
             let p = f();
             if p.is_null() { String::new() } else { std::ffi::CStr::from_ptr(p).to_string_lossy().to_string() }
         });
@@ -285,12 +286,11 @@ pub fn run(dir: &Path, ff_dir: &Path, plan: &Plan, total_secs: Option<f64>, stop
         }
         let mut us = None;
         while let Ok(v) = rx.try_recv() { us = Some(v); }
-        if let (Some(us), Some(total)) = (us, total_secs) {
-            if total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
+        if let (Some(us), Some(total)) = (us, total_secs)
+            && total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
                 last = Instant::now();
                 progress((us / 1e6 / total * 100.0).clamp(0.0, 99.0));
             }
-        }
     }
     let st = ff.wait().map_err(|e| e.to_string())?;
     let msg = reader.join().unwrap_or_default();

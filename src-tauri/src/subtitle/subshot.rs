@@ -117,7 +117,7 @@ fn prune_fonts(work: &Path, keep: &Path) {
     let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work).into_iter().flatten().flatten()
         .filter(|e| e.file_name().to_string_lossy().starts_with("subfonts-") && e.path() != keep)
         .map(|e| (e.path().join(".ok").metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), e.path())).collect();
-    v.sort_by(|a, b| b.0.cmp(&a.0));
+    v.sort_by_key(|x| std::cmp::Reverse(x.0));
     for (_, p) in v.into_iter().skip(7) { let _ = std::fs::remove_dir_all(p); }
 }
 
@@ -166,8 +166,13 @@ fn png_rgba(px: Vec<u8>, w: u32, h: u32) -> Result<Vec<u8>, String> {
 
 /// ภาพเฉพาะซับที่วางทับภาพหนังบนจอ · ได้ PNG เป็น data URL
 /// t เวลาของซับ ms (เวลาของเฟรมลบดีเลย์ของซับ) · w h ขนาดที่วาด (ขนาดภาพบนจอ) · ow oh ขนาดจริงของภาพหนัง
+/// คำขอภาพซับทับภาพของ sub_overlay · รวมค่าของคำขอเป็นก้อนเดียว หน้าจอส่ง { req: {...} } (clippy too_many_arguments BUGS ข้อ 500.5)
+#[derive(Deserialize)]
+pub struct OverlayReq { pub doc: SubDoc, pub t: f64, pub w: u32, pub h: u32, pub ow: u32, pub oh: u32, pub movie: Option<String> }
+
 #[tauri::command]
-pub async fn sub_overlay(app: AppHandle, doc: SubDoc, t: f64, w: u32, h: u32, ow: u32, oh: u32, movie: Option<String>) -> Result<String, String> {
+pub async fn sub_overlay(app: AppHandle, req: OverlayReq) -> Result<String, String> {
+    let OverlayReq { doc, t, w, h, ow, oh, movie } = req;
     let tools = tools_dir(&app)?;
     let work = work_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -244,7 +249,7 @@ pub async fn vid_snapshot(app: AppHandle, req: SnapReq, doc: Option<SubDoc>, bg:
         let w = req.w.clamp(16, 8192);
         let h = req.h.clamp(16, 8192);
         let movie = req.movie.as_deref().filter(|m| !m.is_empty()).map(PathBuf::from);
-        if let Some(m) = &movie { if !m.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); } }
+        if let Some(m) = &movie && !m.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
         // ซับวาดแยกด้วยตัววาดแบบ PGS แล้ววางบนภาพเอง (BUGS ข้อ 124) · เดิมให้ ffmpeg วาดลงภาพ สีหม่นและความทึบเพี้ยน
         let sub_doc = match (&doc, req.mode != "raw") {
             (Some(d), true) => Some(d),
@@ -318,7 +323,7 @@ pub(crate) fn subs_on_png(tools: &Path, work: &Path, doc: &SubDoc, base: &[u8], 
     let mut bg = image::load_from_memory(base).map_err(|e| format!("อ่านภาพพื้นไม่ได้ {e}"))?.to_rgb8();
     if bg.width() != w || bg.height() != h { bg = image::imageops::resize(&bg, w, h, image::imageops::FilterType::Triangle); }
     let sub = subs_rgba(tools, work, doc, fonts, t_ms, w, h, ow, oh)?;
-    for (p, s) in bg.pixels_mut().zip(sub.chunks_exact(4)) {
+    for (p, s) in bg.pixels_mut().zip(sub.as_chunks::<4>().0.iter()) {
         let a = s[3] as u32;
         if a == 0 { continue; }
         for k in 0..3 { p.0[k] = ((s[k] as u32 * a + p.0[k] as u32 * (255 - a) + 127) / 255) as u8; }

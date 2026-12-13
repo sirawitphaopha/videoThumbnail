@@ -363,7 +363,7 @@ fn dp_indices(path: &[(i32, i32)], eps: f64) -> Vec<usize> {
             let d = if len < 1e-9 { (((q.0 - a.0) * (q.0 - a.0) + (q.1 - a.1) * (q.1 - a.1)) as f64).sqrt() } else { (dy * q.0 as f64 - dx * q.1 as f64 + (b.0 * a.1) as f64 - (b.1 * a.0) as f64).abs() / len };
             if d > md { md = d; mi = Some(k); }
         }
-        if let Some(k) = mi { if md > eps { keep[k] = true; rec(p, i, k, eps, keep); rec(p, k, j, eps, keep); } }
+        if let Some(k) = mi && md > eps { keep[k] = true; rec(p, i, k, eps, keep); rec(p, k, j, eps, keep); }
     }
     if path.len() >= 3 { rec(path, 0, last, eps, &mut keep); }
     (0..path.len()).filter(|i| keep[*i]).collect()
@@ -371,7 +371,7 @@ fn dp_indices(path: &[(i32, i32)], eps: f64) -> Vec<usize> {
 
 fn emit_segment(path: &[(i32, i32)], lo: usize, hi: usize, c: &mut NChar, b: &Bmp, max: usize) {
     if lo >= hi || c.fg.len() >= max { return; }
-    if let Some(l) = make_line(path[lo].0, path[lo].1, path[hi].0, path[hi].1, c, b) { if fg_center(&l, b, c) { c.fg.push(l); return; } }
+    if let Some(l) = make_line(path[lo].0, path[lo].1, path[hi].0, path[hi].1, c, b) && fg_center(&l, b, c) { c.fg.push(l); return; }
     if hi - lo <= 1 { return; }
     let mid = (lo + hi) / 2;
     emit_segment(path, lo, mid, c, b, max);
@@ -387,11 +387,11 @@ fn skeleton_distance(max: usize, very_precise: bool, c: &mut NChar, b: &Bmp, rng
     let mut cands = vec![];
     for y in 0..h {
         let xs: Vec<i32> = (0..w).filter(|x| fg[*x as usize][y as usize]).collect();
-        if let (Some(&f), Some(&l)) = (xs.first(), xs.last()) { if l - f + 1 >= 4 { cands.push(Cand { kind: Kind::Row, len: l - f + 1, x1: f, y1: y, x2: l, y2: y, coord: y }); } }
+        if let (Some(&f), Some(&l)) = (xs.first(), xs.last()) && l - f + 1 >= 4 { cands.push(Cand { kind: Kind::Row, len: l - f + 1, x1: f, y1: y, x2: l, y2: y, coord: y }); }
     }
     for x in 0..w {
         let ys: Vec<i32> = (0..h).filter(|y| fg[x as usize][*y as usize]).collect();
-        if let (Some(&f), Some(&l)) = (ys.first(), ys.last()) { if l - f + 1 >= 4 { cands.push(Cand { kind: Kind::Col, len: l - f + 1, x1: x, y1: f, x2: x, y2: l, coord: x }); } }
+        if let (Some(&f), Some(&l)) = (ys.first(), ys.last()) && l - f + 1 >= 4 { cands.push(Cand { kind: Kind::Col, len: l - f + 1, x1: x, y1: f, x2: x, y2: l, coord: x }); }
     }
     diag_cands(&fg, w, h, false, true, &mut cands);
     diag_cands(&fg, w, h, true, true, &mut cands);

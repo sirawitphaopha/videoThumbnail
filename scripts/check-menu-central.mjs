@@ -9,7 +9,7 @@ const ALLOW = new Set(["src/components/menuItems.tsx", "src/components/saveMenu.
 const files = ref
   ? execFileSync("git", ["ls-tree", "-r", "--name-only", ref, "src"], { encoding: "utf8" }).split("\n").filter((f) => /\.(tsx?|ts)$/.test(f))
   : (function walk(d) { return readdirSync(d).flatMap((n) => { const p = join(d, n).replace(/\\/g, "/"); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(p) ? [p] : []; }); })("src");
-const read = (f) => (ref ? execFileSync("git", ["show", `${ref}:${f}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }) : readFileSync(f, "utf8"));
+const read = (f) => (ref ? execFileSync("git", ["show", `${ref}:${f}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }) : readFileSync(f, "utf8").replace(/\r\n/g, "\n"));
 // ข้อ open นับเฉพาะข้อดูภาพ (ชื่อขึ้นต้น ดูภาพ หรือ ขยาย) ข้อ open ของหน้ากราฟเสียงเปิดกราฟ เป็นคนละเรื่อง
 const RX = /\{\s*id:\s*"(copy|cover|like|unlike|reveal|save|open(?="\s*,\s*label:\s*"(?:ดูภาพ|ขยาย)))"\s*,\s*label:/g;
 const hits = [];

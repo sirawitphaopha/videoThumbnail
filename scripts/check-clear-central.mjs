@@ -25,14 +25,14 @@ let users = 0;
 for (const p of files) {
   const rel = relative(ROOT, p).replace(/\\/g, "/");
   if (rel === CENTRAL) continue;
-  const s = strip(readFileSync(p, "utf8"));
+  const s = strip(readFileSync(p, "utf8").replace(/\r\n/g, "\n"));
   if (/<ClearAllBtn\b/.test(s)) users++;
   if (ALLOW.has(rel)) continue;
   if (/ล้างทั้งหมด/.test(s)) bad.push(rel);
   // จับเฉพาะชื่อปุ่มทั้งคำ (>เลือกทั้งหมด< หรือ "เลือกทั้งหมด") ไม่จับประโยคที่มีคำนี้อยู่กลางประโยค
   if (/[>"'`]\s*เลือกทั้งหมด\s*[<"'`]/.test(s)) badSel.push(rel);
 }
-const central = readFileSync(join(ROOT, CENTRAL), "utf8");
+const central = readFileSync(join(ROOT, CENTRAL), "utf8").replace(/\r\n/g, "\n");
 check("ชิ้นกลางใช้ไอคอนถังขยะ IbTrash และคำว่า ล้างทั้งหมด", /IbTrash/.test(central) && /ล้างทั้งหมด/.test(central));
 check("ไม่มีปุ่มล้างทั้งหมดที่เขียนเองนอกชิ้นกลาง", bad.length === 0, bad.join(", "));
 check("230 ปุ่มเลือกทั้งหมดมาจากชิ้นกลาง SelectAllBtn ไอคอน IbTick ไม่มีที่เขียนเองนอกชิ้นกลาง", /IbTick/.test(central) && /export function SelectAllBtn/.test(central) && badSel.length === 0, badSel.join(", "));

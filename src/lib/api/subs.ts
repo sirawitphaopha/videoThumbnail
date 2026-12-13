@@ -236,7 +236,7 @@ export const vidApi = {
   colorspace: (movie: string) => call<string>("vid_colorspace", { movie }),
   /** ภาพเฉพาะซับพื้นโปร่งใสที่วางทับภาพนิ่ง วาดด้วย libass (subshot.rs) · t เวลาของซับ ms · w h ขนาดที่วาด · ow oh ขนาดจริงของภาพหนัง */
   subOverlay: (doc: SubDoc, t: number, w: number, h: number, ow: number, oh: number, movie: string | null) =>
-    call<string>("sub_overlay", { doc, t, w, h, ow, oh, movie }),
+    call<string>("sub_overlay", { req: { doc, t, w, h, ow, oh, movie } }),
   /** บันทึกภาพ PNG ข้างหนัง หรือคัดลอกภาพ แบบมีซับ ไม่มีซับ เฉพาะซับ (เมนูคลิกขวาบนภาพ แบบ Aegisub) · bg ภาพวิดีโอจำลองขนาดเต็ม */
   snapshot: (req: SnapReq, doc: SubDoc | null, bg: string | null) => call<{ path: string | null; w: number; h: number; bytes: number }>("vid_snapshot", { req, doc, bg }),
 };

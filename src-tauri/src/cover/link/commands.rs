@@ -170,7 +170,7 @@ pub fn link_unsave(app: AppHandle, store: State<'_, Arc<LinkStore>>, lib: State<
     // เอาออกเฉพาะช่องที่แถวนี้เขียน · ปกช่องที่ไม่ได้แตะต้องอยู่ (ผู้ช่วยตรวจขั้น 8)
     let slots: Vec<&str> = {
         let x = store.data.lock().unwrap();
-        x.rows.iter().find(|r| r.id == id).map(|r| { let mut v = vec![]; if r.tall.is_some() { v.push("tall"); } if r.wide.is_some() { v.push("wide"); } v }).unwrap_or_default()
+        x.rows.iter().find(|r| r.id == id).map(|r| [("tall", r.tall.is_some()), ("wide", r.wide.is_some())].into_iter().filter(|x| x.1).map(|x| x.0).collect::<Vec<_>>()).unwrap_or_default()
     };
     let notes = drop_covers(&lib, &id, Some(&slots))?;
     {
@@ -306,7 +306,7 @@ pub async fn link_migrate(app: AppHandle, to: String) -> Result<MigrateResult, S
 /// ย้ายปกจับคู่ของหนังหนึ่งเรื่องไปแบบที่เก็บใหม่ · แยกจาก link_migrate ให้เทสเรียกได้ตรง ๆ
 /// `edit` แก้หนังในคลังแล้วบันทึก คืนหนังหลังแก้ · ตัวจริงแก้ LibraryStore ตัวเทสแก้หนังในหน่วยความจำ
 /// คืนว่ามีช่องที่ย้ายไม่ได้ไหม กับว่ามีอะไรเปลี่ยนไหม
-pub(crate) fn migrate_movie(env: &WriteEnv, m: &Movie, to: &str, want_copy: bool, notes: &mut Vec<String>, edit: &mut dyn FnMut(&mut dyn FnMut(&mut Movie)) -> Result<Option<Movie>, String>) -> Result<(bool, bool), String> {
+pub(crate) fn migrate_movie(env: &WriteEnv, m: &Movie, to: &str, want_copy: bool, notes: &mut Vec<String>, edit: &mut EditMovie<'_>) -> Result<(bool, bool), String> {
     let mut fresh = vec![];
     let mut bad = false;
     for c in m.linked.iter().filter(|c| c.store != to) {
@@ -326,8 +326,8 @@ pub(crate) fn migrate_movie(env: &WriteEnv, m: &Movie, to: &str, want_copy: bool
             let ext = Path::new(&f).extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_else(|| "jpg".into());
             // สำเนาในโปรแกรมทำแบบเดียวกับทางทำรูปใหม่ (write_cover) · ห้ามพาสำเนาของปกเก่ามาด้วย
             // เดิมลอกทุกช่องจากปกเก่า สำเนาเก่าซึ่งชื่อเดียวกับไฟล์หลักใหม่ติดมา แล้วขั้นเอาสำเนาออกส่งไฟล์หลักลงถังขยะ (AUDIT 12 พ.ย. 2569 ข้อ 1)
-            let placed = app_copy_of(env, &m.id, Path::new(&m.path), &c.orient, &ext, &bytes, &sha, to)
-                .and_then(|app_copy| place_bytes(env, &m.id, Path::new(&m.path), &c.orient, &ext, &bytes, &sha, to, Some(c)).map(|x| (x, app_copy)));
+            let placed = app_copy_of(env, &m.id, Path::new(&m.path), (&c.orient, &ext), (&bytes, &sha), to)
+                .and_then(|app_copy| place_bytes(env, &m.id, Path::new(&m.path), (&c.orient, &ext), (&bytes, &sha), to, Some(c)).map(|x| (x, app_copy)));
             match placed {
                 Ok(((file, owned), app_copy)) => fresh.push(LinkedCover { store: to.to_string(), file: file.map(|x| x.to_string_lossy().to_string()), owned, sha256: Some(sha), app_copy, ..c.clone() }),
                 Err(e) => { notes.push(format!("{} {}", m.name, e.msg)); bad = true; }
@@ -362,16 +362,15 @@ pub(crate) fn migrate_movie(env: &WriteEnv, m: &Movie, to: &str, want_copy: bool
             // สำเนาที่ยังเป็นไฟล์หลักหรือรูปต้นทางของปกไหนอยู่ หรือเป็นสำเนาของปกอีกช่อง เลิกจดว่าเป็นสำเนา แต่ไม่ลบไฟล์
             let f = c.app_copy.as_deref().unwrap_or_default();
             let keep = now.iter().any(|o| if o.orient == c.orient { holds(o, f) } else { uses(o, f) });
-            if !keep {
-                if let Some(n) = trash_own(Path::new(f), &c.sha256) { notes.push(n); }
-            }
+            if !keep
+                && let Some(n) = trash_own(Path::new(f), &c.sha256) { notes.push(n); }
             copies.push((c.orient.clone(), None));
             continue;
         }
         let from = c.file.clone().unwrap_or_else(|| c.source.clone());
         let made = fs::read(&from).map_err(|e| format!("อ่านรูปไม่ได้: {e}")).and_then(|bytes| {
             let ext = Path::new(&from).extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_else(|| "jpg".into());
-            place_bytes(env, &m.id, Path::new(&m.path), &c.orient, &ext, &bytes, &sha_of(&bytes), "app", None).map_err(|e| e.msg)
+            place_bytes(env, &m.id, Path::new(&m.path), (&c.orient, &ext), (&bytes, &sha_of(&bytes)), "app", None).map_err(|e| e.msg)
         });
         match made {
             Ok((file, _)) => copies.push((c.orient.clone(), file.map(|x| x.to_string_lossy().to_string()))),
@@ -386,3 +385,6 @@ pub(crate) fn migrate_movie(env: &WriteEnv, m: &Movie, to: &str, want_copy: bool
     }
     Ok((bad, had_fresh || had_copies))
 }
+
+/// ตัวแก้เรื่องในคลัง รับตัวแก้หนึ่งเรื่องแล้วคืนเรื่องที่แก้แล้ว (clippy type_complexity BUGS ข้อ 500.7)
+pub(crate) type EditMovie<'a> = dyn FnMut(&mut dyn FnMut(&mut Movie)) -> Result<Option<Movie>, String> + 'a;

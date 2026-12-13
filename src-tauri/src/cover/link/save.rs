@@ -157,7 +157,7 @@ pub(crate) fn pick_format<'a>(pick: &'a Pick, env: &'a WriteEnv) -> &'a str {
 
 /// ไฟล์ปลายทางมีอยู่แล้วและไม่ใช่ของโปรแกรม · เช็กทุกช่องก่อนเขียนช่องแรก แถวจะได้ไม่ครึ่ง ๆ กลาง ๆ
 fn conflict_of(env: &WriteEnv, movie: &Path, orient: &str, pick: &Pick, store: &str, old: Option<&LinkedCover>) -> Option<CoverProblem> {
-    if store != "beside" && store != "" { return None; }
+    if store != "beside" && !store.is_empty() { return None; }
     let target = beside_target(movie, orient, pick_format(pick, env));
     if !target.exists() || is_existing_art(movie, orient, pick, &target, pick.width, pick.height) { return None; }
     let mine = old.is_some_and(|o| o.owned && o.file.as_deref().is_some_and(|f| same_file(Path::new(f), &target)) && o.sha256 == file_sha(&target));
@@ -172,7 +172,7 @@ fn app_file(env: &WriteEnv, id: &str, orient: &str, ext: &str, sha: &str) -> Pat
 }
 
 /// วางไบต์รูปตามแบบที่เก็บ คืนไฟล์ที่ได้กับว่าเป็นของโปรแกรมไหม · แบบในโปรแกรมมีไฟล์ชื่อนี้อยู่แล้วใช้ไฟล์นั้น
-pub(crate) fn place_bytes(env: &WriteEnv, id: &str, movie: &Path, orient: &str, ext: &str, bytes: &[u8], sha: &str, store: &str, old: Option<&LinkedCover>) -> Result<(Option<PathBuf>, bool), CoverProblem> {
+pub(crate) fn place_bytes(env: &WriteEnv, id: &str, movie: &Path, (orient, ext): (&str, &str), (bytes, sha): (&[u8], &str), store: &str, old: Option<&LinkedCover>) -> Result<(Option<PathBuf>, bool), CoverProblem> {
     match store {
         "link" => Ok((None, false)),
         "app" => {
@@ -202,9 +202,9 @@ pub(crate) fn place_bytes(env: &WriteEnv, id: &str, movie: &Path, orient: &str, 
 }
 
 /// สำเนาในโปรแกรมอีกที่ เฉพาะตอนติ๊กทั้งสองแบบและแถวนี้เก็บข้างไฟล์หนัง
-pub(crate) fn app_copy_of(env: &WriteEnv, id: &str, movie: &Path, orient: &str, ext: &str, bytes: &[u8], sha: &str, store: &str) -> Result<Option<String>, CoverProblem> {
+pub(crate) fn app_copy_of(env: &WriteEnv, id: &str, movie: &Path, (orient, ext): (&str, &str), (bytes, sha): (&[u8], &str), store: &str) -> Result<Option<String>, CoverProblem> {
     if !env.also_app || store != "beside" { return Ok(None); }
-    let (f, _) = place_bytes(env, id, movie, orient, ext, bytes, sha, "app", None)?;
+    let (f, _) = place_bytes(env, id, movie, (orient, ext), (bytes, sha), "app", None)?;
     Ok(f.map(|x| x.to_string_lossy().to_string()))
 }
 
@@ -225,7 +225,7 @@ pub fn write_cover(env: &WriteEnv, id: &str, movie: &Path, orient: &str, pick: &
         let (thumb, aspect) = write_thumb(env, id, orient, &dec.img, &sha).map_err(fail)?;
         let app_copy = if env.also_app {
             let bytes = fs::read(src).map_err(|e| fail(format!("อ่าน {} ไม่ได้: {e}", pick.name)))?;
-            app_copy_of(env, id, movie, orient, &pi::ext_of(src), &bytes, &sha, store)?
+            app_copy_of(env, id, movie, (orient, &pi::ext_of(src)), (&bytes, &sha), store)?
         } else { None };
         return Ok(LinkedCover { app_copy, orient: orient.into(), source: pick.path.clone(), cropped: false, geo: None, store: "beside".into(), file: Some(pick.path.clone()), owned: false, sha256: Some(sha), thumb: thumb.to_string_lossy().to_string(), aspect, at: now });
     }
@@ -236,8 +236,8 @@ pub fn write_cover(env: &WriteEnv, id: &str, movie: &Path, orient: &str, pick: &
     // ทำสำเนาในโปรแกรมก่อน ชื่อไม่มีวันชน · ไฟล์ข้างหนังเขียนไม่ได้ เอาสำเนาออกเฉพาะที่เพิ่งทำในรอบนี้ ไม่ค้างครึ่ง ๆ กลาง ๆ
     // ไฟล์ชื่อนี้มีอยู่ก่อนแล้วคือไฟล์ที่ปกเดิมใช้อยู่ เช่นไฟล์หลักของปกแบบในโปรแกรม ห้ามลบ (AUDIT 12 พ.ย. 2569 ข้อ 1)
     let copy_was_there = env.also_app && store == "beside" && app_file(env, id, orient, fmt, &sha).exists();
-    let app_copy = app_copy_of(env, id, movie, orient, fmt, &bytes, &sha, store)?;
-    let (file, owned) = match place_bytes(env, id, movie, orient, fmt, &bytes, &sha, store, old) {
+    let app_copy = app_copy_of(env, id, movie, (orient, fmt), (&bytes, &sha), store)?;
+    let (file, owned) = match place_bytes(env, id, movie, (orient, fmt), (&bytes, &sha), store, old) {
         Ok(x) => x,
         Err(e) => {
             if let Some(f) = app_copy.as_ref().filter(|_| !copy_was_there) { let _ = fs::remove_file(f); }
@@ -280,9 +280,8 @@ pub fn apply_row(env: &WriteEnv, m: &Movie, row: &Row, store: &str) -> Result<Ve
     let mut out: Vec<LinkedCover> = vec![];
     // ชื่อชนเช็กทุกช่องก่อน · เดิมช่องปกตั้งแทนไฟล์เดิมไปแล้ว ช่องปกนอนชนทีหลัง แถวครึ่ง ๆ กลาง ๆ (ผู้ช่วยตรวจขั้น 8)
     for (orient, pick) in [("tall", &row.tall), ("wide", &row.wide)] {
-        if let Some(pick) = pick {
-            if let Some(p) = conflict_of(env, movie, orient, pick, store, m.linked.iter().find(|c| c.orient == orient)) { return Err(p); }
-        }
+        if let Some(pick) = pick
+            && let Some(p) = conflict_of(env, movie, orient, pick, store, m.linked.iter().find(|c| c.orient == orient)) { return Err(p); }
     }
     for (orient, pick) in [("tall", &row.tall), ("wide", &row.wide)] {
         let Some(pick) = pick else { continue };
@@ -293,9 +292,8 @@ pub fn apply_row(env: &WriteEnv, m: &Movie, row: &Row, store: &str) -> Result<Ve
                 for c in &out {
                     // ไฟล์ที่ปกเดิมใช้อยู่ช่องไหนก็ตามห้ามลบ · ไฟล์ในโปรแกรมชื่อตามค่า hash ไฟล์หลักใหม่อาจเป็นสำเนาเดิม (AUDIT 12 พ.ย. 2569 ข้อ 1)
                     let in_old = |p: &str| m.linked.iter().any(|o| uses(o, p));
-                    if c.owned && !c.file.as_deref().is_some_and(in_old) {
-                        if let Some(f) = &c.file { let _ = fs::remove_file(f); }
-                    }
+                    if c.owned && !c.file.as_deref().is_some_and(in_old)
+                        && let Some(f) = &c.file { let _ = fs::remove_file(f); }
                     if let Some(f) = c.app_copy.as_deref().filter(|f| !in_old(f)) { let _ = fs::remove_file(f); }
                     if !m.linked.iter().any(|o| same_file(Path::new(&o.thumb), Path::new(&c.thumb))) { let _ = fs::remove_file(&c.thumb); }
                 }

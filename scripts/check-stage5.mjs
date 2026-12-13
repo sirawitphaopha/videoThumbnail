@@ -126,7 +126,7 @@ await c.evaluate("document.querySelector('[data-hash-save]').click()"); await sl
 const sv1 = await saveSt();
 await shot("05ข-บันทึก-sha256-แล้ว.png", "[data-hash]");
 check("ตั้งบันทึกข้างไฟล์หนัง กดบันทึก ได้ไฟล์ .sha256 แบบที่ sha256sum อ่านได้ · ปุ่มขึ้นบันทึกแล้ว บรรทัดใต้ปุ่มบอกที่อยู่เต็ม มีปุ่มเปิดโฟลเดอร์",
-  existsSync(s1) && readFileSync(s1, "utf8") === body && sv1.btn === "บันทึกแล้ว" && sv1.st === "saved" && sv1.line.includes(s1) && sv1.reveal, `${sv1.btn} · ${sv1.line.replace(/\n/g, " ")}`);
+  existsSync(s1) && readFileSync(s1, "utf8").replace(/\r\n/g, "\n") === body && sv1.btn === "บันทึกแล้ว" && sv1.st === "saved" && sv1.line.includes(s1) && sv1.reveal, `${sv1.btn} · ${sv1.line.replace(/\n/g, " ")}`);
 await c.evaluate("document.querySelector('[data-hash-save]').click()"); await sleep(700);
 const sv2 = await saveSt();
 check("กดซ้ำ ค่าเดียวกันมีอยู่แล้ว ไม่สร้างไฟล์ (2) บอกว่ามีอยู่แล้ว", !existsSync(s2) && sv2.st === "exists" && sv2.line.includes("ค่าตรงกันอยู่แล้ว") && shaFiles() === "ดาวเหนือ (2023).mkv.sha256", `${shaFiles()} · ${sv2.line.replace(/\n/g, " ")}`);
@@ -136,10 +136,10 @@ writeFileSync(s1, other);
 await c.evaluate("document.querySelector('[data-hash-save]').click()"); await sleep(700);
 const sv3 = await saveSt();
 await shot("05ค-sha256-ค่าไม่ตรง.png", "[data-hash]");
-check("มีไฟล์ชื่อนี้แต่ค่าไม่ตรง ขึ้นการ์ดถามก่อน ไฟล์เดิมไม่ถูกเขียนทับ", sv3.conflict.includes("ค่าในไฟล์ไม่ตรง") && readFileSync(s1, "utf8") === other && !existsSync(s2), sv3.conflict.replace(/\n/g, " / "));
+check("มีไฟล์ชื่อนี้แต่ค่าไม่ตรง ขึ้นการ์ดถามก่อน ไฟล์เดิมไม่ถูกเขียนทับ", sv3.conflict.includes("ค่าในไฟล์ไม่ตรง") && readFileSync(s1, "utf8").replace(/\r\n/g, "\n") === other && !existsSync(s2), sv3.conflict.replace(/\n/g, " / "));
 await c.evaluate("document.querySelector('[data-hash-newname]').click()"); await sleep(700);
 const sv4 = await saveSt();
-check("กดบันทึกเป็นชื่อใหม่ ได้ไฟล์ (2) ค่าถูก ไฟล์เดิมยังเหมือนเดิม", existsSync(s2) && readFileSync(s2, "utf8") === body && readFileSync(s1, "utf8") === other && sv4.st === "saved" && sv4.line.includes(s2), `${shaFiles()} · ${sv4.line.replace(/\n/g, " ")}`);
+check("กดบันทึกเป็นชื่อใหม่ ได้ไฟล์ (2) ค่าถูก ไฟล์เดิมยังเหมือนเดิม", existsSync(s2) && readFileSync(s2, "utf8").replace(/\r\n/g, "\n") === body && readFileSync(s1, "utf8").replace(/\r\n/g, "\n") === other && sv4.st === "saved" && sv4.line.includes(s2), `${shaFiles()} · ${sv4.line.replace(/\n/g, " ")}`);
 // แบบถามที่บันทึก · ตัวตรวจส่งที่อยู่แทนหน้าต่างเลือกที่บันทึก (หน้าต่างจะเด้งขึ้นจอ)
 const pick = join(DIR, "เลือกเอง", "ค่า hash.sha256");
 mkdirSync(join(DIR, "เลือกเอง"), { recursive: true });
@@ -147,7 +147,7 @@ await q(`window.__hashSaveDry = ${JSON.stringify(pick)}; return 1`);
 await c.evaluate("document.querySelector('[data-hash-save]').click()"); await sleep(700);
 const sv5 = await saveSt();
 await q("delete window.__hashSaveDry; return 1");
-check("แบบถามที่บันทึก บันทึกลงที่ที่เลือก ในไฟล์ยังเขียนชื่อไฟล์หนัง", existsSync(pick) && readFileSync(pick, "utf8") === body && sv5.line.includes(pick), sv5.line.replace(/\n/g, " "));
+check("แบบถามที่บันทึก บันทึกลงที่ที่เลือก ในไฟล์ยังเขียนชื่อไฟล์หนัง", existsSync(pick) && readFileSync(pick, "utf8").replace(/\r\n/g, "\n") === body && sv5.line.includes(pick), sv5.line.replace(/\n/g, " "));
 check("บันทึกทุกแบบ ไฟล์หนังไม่ถูกแตะ hash เท่าเดิม", sha(movie) === h0);
 
 // ไฟล์แนบใน MKV ขึ้นเป็นหัวข้อ แยกปกออกมาได้ · ไฟล์ MP4 แยกเสียงด้วย ffmpeg

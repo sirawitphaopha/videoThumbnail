@@ -62,11 +62,10 @@ pub fn verify_mkv(tools: &Path, work: &Path, file: &Path, tracks: &[Track], att_
             }
         }
     }
-    if let (Some(a), Some(b)) = (movie_duration, duration_of(&ff)) {
-        if b + 0.2 < a {
+    if let (Some(a), Some(b)) = (movie_duration, duration_of(&ff))
+        && b + 0.2 < a {
             why.push(format!("ไฟล์ใหม่สั้นกว่าหนัง {:.2} กับ {:.2} วินาที", b, a));
         }
-    }
     if why.is_empty() { Ok(count(&got)) } else { Err(why) }
 }
 
@@ -129,11 +128,10 @@ pub fn verify_mp4(tools: &Path, file: &Path, tracks: &[Track], want_cover: bool,
     if want_cover && !crate::app::outfile::has_attached_pic(&ff) {
         why.push("ไม่เจอปกในไฟล์ใหม่".into());
     }
-    if let (Some(a), Some(b)) = (movie_duration, duration_of(&ff)) {
-        if b + 0.2 < a {
+    if let (Some(a), Some(b)) = (movie_duration, duration_of(&ff))
+        && b + 0.2 < a {
             why.push(format!("ไฟล์ใหม่สั้นกว่าหนัง {:.2} กับ {:.2} วินาที", b, a));
         }
-    }
     if why.is_empty() { Ok(count(&got)) } else { Err(why) }
 }
 

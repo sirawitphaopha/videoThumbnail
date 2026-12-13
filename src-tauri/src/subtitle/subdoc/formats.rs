@@ -16,7 +16,8 @@ pub(crate) fn fmt_list(s: &str) -> Vec<String> {
 /// แยกช่องของบรรทัด Dialogue หรือ Comment ตามบรรทัด Format · ข้อความคือทุกอย่างหลังจุลภาคตัวที่ (ช่อง − 1)
 /// ตัด "Dialogue:" กับอีกหนึ่งไบต์ถ้ามี แบบ AssDialogue::Parse · ช่องไม่ครบ = None (เก็บเป็นบรรทัดอ่านไม่ออก)
 pub(crate) fn parse_event_line(t: &str, format: &[String]) -> Option<Event> {
-    let (comment, rest) = if let Some(r) = t.strip_prefix("Dialogue:") { (false, r) } else if let Some(r) = t.strip_prefix("Comment:") { (true, r) } else { return None };
+    let (comment, rest) = if let Some(r) = t.strip_prefix("Dialogue:") { (false, r) } else {
+        let r = t.strip_prefix("Comment:")?; (true, r) };
     let rest = rest.strip_prefix(' ').unwrap_or(rest);
     let n = format.len().max(1);
     let parts: Vec<&str> = rest.splitn(n, ',').collect();
@@ -83,7 +84,7 @@ pub(crate) fn section_of(t: &str) -> Option<String> {
     (t.starts_with('[') && t.ends_with(']')).then(|| t[1..t.len() - 1].trim().to_ascii_lowercase())
 }
 
-pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<String>, Vec<String>, Vec<Style>, Vec<Event>, usize) {
+pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
     let mut sk = Vec::new();
     let (mut sfmt, mut efmt): (Vec<String>, Vec<String>) = (STYLE_FORMAT.iter().map(|s| s.to_string()).collect(), EVENT_FORMAT.iter().map(|s| s.to_string()).collect());
     if kind == "ssa" {
@@ -107,7 +108,7 @@ pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<String>,
             continue;
         }
         if in_styles(&section) {
-            if let Some(f) = t.strip_prefix("Format:") { if !s_anchor { sfmt = fmt_list(f); } }
+            if let Some(f) = t.strip_prefix("Format:") && !s_anchor { sfmt = fmt_list(f); }
             if let Some(fields) = parse_style_line(t) {
                 if !s_anchor { s_anchor = true; sk.extend(pending.drain(..).map(|p| line(&p))); sk.push(Item::Styles); }
                 id += 1;
@@ -115,7 +116,7 @@ pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<String>,
                 continue;
             }
         } else if section == "events" {
-            if let Some(f) = t.strip_prefix("Format:") { if !e_anchor { efmt = fmt_list(f); } }
+            if let Some(f) = t.strip_prefix("Format:") && !e_anchor { efmt = fmt_list(f); }
             if t.starts_with("Dialogue:") || t.starts_with("Comment:") {
                 if let Some(mut e) = parse_event_line(t, &efmt) {
                     if !e_anchor { e_anchor = true; sk.extend(pending.drain(..).map(|p| line(&p))); sk.push(Item::Events); }
@@ -199,7 +200,7 @@ pub(crate) fn parse_timed(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<Event>
         while j < n && !lines[j].t.trim().is_empty() { j += 1; }
         if kind == "srt" && !events.is_empty() && pending.iter().all(|p| p.t.trim().is_empty()) && !is_vtt_block(t) {
             let last = events.last_mut().unwrap();
-            last.raw.extend(pending.drain(..));
+            last.raw.append(&mut pending);
             last.raw.extend(lines[i..j].iter().cloned());
             last.text = parse_block(&last.raw).map(|b| b.4).unwrap_or_default();
         } else {
@@ -213,3 +214,5 @@ pub(crate) fn parse_timed(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<Event>
     (sk, events, bad)
 }
 
+/// ผลอ่าน ASS ทั้งไฟล์ (clippy type_complexity BUGS ข้อ 500.7)
+pub(crate) type ParsedAss = (Vec<Item>, Vec<String>, Vec<String>, Vec<Style>, Vec<Event>, usize);

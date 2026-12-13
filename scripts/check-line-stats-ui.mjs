@@ -59,7 +59,7 @@ export async function uiChecks(check) {
       check(`${tag} ตารางมีแถวตอนนี้ ทุกรุ่น และ commit แรก หมุดรุ่นครบในกราฟ`, st.rows >= 15 && st.marks >= 13, `${st.rows} แถว ${st.marks} หมุด`);
       check(`${tag} ไม่ล้นแนวนอน ปุ่มกรองไม่ซ้อนกัน ป้ายรุ่นไม่ซ้อนกัน ตัวเลขสามช่องสูงเท่ากัน`, st.overflow <= 0 && !pairs(st.chips) && !pairs(st.labels) && new Set(st.tiles).size === 1, JSON.stringify({ o: st.overflow, t: st.tiles }));
       // 481 รุ่นเด่น 0.13.10 กับหลักไมล์ตัวโปรแกรมครบแสนบรรทัด (นับกลุ่ม live ทุกชนิดบรรทัด commit แรกที่ถึง)
-      const js481 = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8"));
+      const js481 = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8").replace(/\r\n/g, "\n"));
       const live481 = js481.groups.filter((g) => g.live).map((g) => g.id);
       const exp481 = js481.points.findIndex((q) => live481.reduce((a, g) => a + (q.n[g] ? q.n[g][0] + q.n[g][1] + q.n[g][2] : 0), 0) >= 100000);
       const hot = await p.evaluate(() => {
@@ -172,7 +172,7 @@ export async function uiChecks(check) {
       // 215 คอลัมน์หน้าจอกับ Rust มีตัวเลขเพิ่มจากแถวก่อน · 217 ชื่อกลุ่มคำทับศัพท์เป็นภาษาอังกฤษ
       const gc = await p.evaluate(() => ({ heads: [...document.querySelectorAll("[data-lines-gcol]")].map((h) => h.textContent), d: document.querySelector("[data-lines-row='0.11.4'] .lst-gd")?.textContent ?? "", names: JSON.parse(JSON.stringify([...document.querySelectorAll("[data-lines-table] thead th")].map((t) => t.textContent))) }));
       check(`${tag} 215 ตารางมีคอลัมน์หน้าจอกับ Rust ตัวเลขเพิ่มจากแถวก่อนมีเครื่องหมาย`, gc.heads.join() === "หน้าจอ,Rust" && /^[+−]?[\d,]+$/.test(gc.d), JSON.stringify(gc));
-      const ptsN = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8")).points.length;
+      const ptsN = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8").replace(/\r\n/g, "\n")).points.length;
       check(`${tag} 217 ชนิดบรรทัดเป็น Code Comment บรรทัดว่าง ในหัวตาราง`, gc.names.includes("Code") && gc.names.includes("Comment") && gc.names.includes("บรรทัดว่าง") && ptsN > 0, gc.names.join());
       // 209 209.1 209.2 กางรุ่นดู commit ย่อย แถวย่อยมีรหัส 7 ตัวกับปุ่ม ⓘ ตรงแนวเดียว วันเวลาไม่ตกบรรทัด
       const sub = await p.evaluate(async () => {
@@ -211,7 +211,7 @@ export async function uiChecks(check) {
       const tip = await p.evaluate(() => { const t = document.querySelector("[data-lines-tip]"); if (!t) return null; const a = t.getBoundingClientRect(), c = document.querySelector("[data-lines-chart]").getBoundingClientRect(); return { sum: t.querySelector(".lst-tip-t b").textContent, head: t.querySelector(".lst-tip-h").textContent, inside: a.left >= c.left - 1 && a.right <= c.right + 1 && a.bottom <= c.bottom + 4, total: document.querySelector("[data-lines-total] .lst-count").dataset.v }; });
       check(`${tag} กราฟซ้อนตามชนิดบรรทัดสามชั้น ชี้ปลายขวาขึ้นตอนนี้ ตัวเลขรวมเท่ายอดสรุป กล่องอยู่ในกรอบกราฟ`, areasK === "k0,k1,k2" && tip && tip.head.startsWith("ตอนนี้") && n(tip.sum) === n(tip.total) && tip.inside, JSON.stringify({ areasK, tip }));
       // ชี้ commit ที่ข้อความมีจุดกลาง (หาจากไฟล์ข้อมูล) กล่องต้องไม่มีจุดกลาง จุดกลางกลายเป็นจุลภาค
-      const pts = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8")).points;
+      const pts = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8").replace(/\r\n/g, "\n")).points;
       const di = pts.findIndex((q) => q.s.includes("·")), N = pts.length + 1;
       await p.mouse.move(r.x + (di / (N - 1)) * r.width, r.y + 10); await p.waitForTimeout(150);
       const dotTip = await p.evaluate(() => document.querySelector("[data-lines-tip] .lst-tip-s")?.textContent ?? null);
@@ -244,7 +244,7 @@ export async function uiChecks(check) {
       await open();
       await p.evaluate(() => { try { localStorage.removeItem("lines-copy"); } catch { /* */ } window.__shelfClipOut = []; });
       await p.click("[data-lines-copy]"); await p.waitForSelector("[data-lines-copytext]");
-      const d = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8"));
+      const d = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8").replace(/\r\n/g, "\n"));
       const fmt = (x) => x.toLocaleString("en-US");
       const allN = Object.values(d.now.n).reduce((t, c) => t + c[0] + c[1] + c[2], 0), allF = Object.values(d.now.n).reduce((t, c) => t + c[3], 0);
       const liveIds = d.groups.filter((g) => g.live).map((g) => g.id), liveN = liveIds.reduce((t, id) => t + (d.now.n[id] ? d.now.n[id][0] + d.now.n[id][1] + d.now.n[id][2] : 0), 0);

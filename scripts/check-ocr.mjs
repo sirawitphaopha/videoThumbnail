@@ -36,7 +36,7 @@ const { linesOf } = await import("./lib/lines.mjs");
 const TIPS = {
   "PaddleOCR": ["PaddleOCR เป็นโมเดล AI อ่านตัวหนังสือจากภาพ ⏎ และทำงานในเครื่องทั้งหมด", "ONNX Runtime ตัวรันโมเดล AI บนซีพียูของ Microsoft ⏎ Medikammer ใช้ตัวนี้รันโมเดลของ PaddleOCR", "PP-OCRv6 รุ่นล่าสุด อ่านอังกฤษ ญี่ปุ่น และจีนได้ในโมเดลเดียว ⏎ มีสามขนาด tiny small และ medium", "PP-OCRv5 โมเดลแยกตามภาษา ใช้กับภาษาที่ PP-OCRv6 ไม่มี ⏎ เช่นไทย เกาหลี และรัสเซีย"],
   "ชุดภาษาของ Tesseract": ["ชุดภาษาคือไฟล์ที่สอน Tesseract ให้รู้จักตัวอักษรของภาษานั้น ⏎ โดยภาษาละหนึ่งไฟล์", "แนบมา อังกฤษ ไทย ญี่ปุ่นแนวนอนกับแนวตั้ง ⏎ และไฟล์หาทิศทางภาพ มากับตัวติดตั้งแล้ว", "tessdata_best ชุดภาษาแบบแม่นที่สุดของโครงการ Tesseract ⏎ ภาษาอื่นโหลดเพิ่มจากชุดนี้ ไฟล์ใหญ่กว่าแบบเร็วแต่อ่านแม่นกว่า"],
-  "ตัวเลือกการอ่าน": ["ตัวเลือกที่ใช้ตอนอ่าน ค่าที่ตั้งจำไว้ในเครื่อง ใช้กับการอ่านครั้งต่อไป", "แก้คำ OCR แก้คำที่ตัวอ่านมักอ่านผิด เช่นขีดตั้งที่ควรเป็นตัว I ⏎ ด้วยรายการแก้คำของ Subtitle Edit และพจนานุกรม", "เดาคำที่ไม่รู้จัก คำที่พจนานุกรมไม่รู้จัก ลองเปลี่ยนตัวที่มักอ่านผิด ⏎ จนได้คำที่รู้จัก", "ถามคำที่ไม่รู้จักทีละคำ หยุดถามคำที่ไม่รู้จักระหว่างอ่าน ⏎ ปิดไว้แล้วตรวจจากรายการหลังอ่านได้", "หยุดสอนตัวที่ไม่รู้จัก เจอตัวที่ฐานไม่รู้จักแล้วเปิดหน้าต่างสอน ⏎ ปิดไว้จะใส่ * แทน", "ฐานสำรอง nOCR อ่านไม่ออกให้ Binary OCR ลอง หรือกลับกัน", "ลองบิดตัวเอียง ตัวที่จับคู่กับฐานไม่ได้ บิดภาพให้ตั้งตรงแล้วเทียบใหม่ ⏎ ถ้าตรงจะนับเป็นตัวเอียง ⏎ ข้อดีอ่านซับตัวเอียงได้โดยไม่ต้องสอนตัวเอียงแยก ⏎ ข้อเสียช้าลงเล็กน้อย", "เดาตัวที่ใกล้ที่สุด ตัวที่ฐานไม่รู้จัก ใช้ตัวที่หน้าตาใกล้ที่สุดในฐานแทน ⏎ ไม่หยุดเปิดหน้าต่างสอน ⏎ ข้อดีอ่านจบรวดเดียว ⏎ ข้อเสียตัวที่เดาอาจผิด ต้องตรวจทานเอง", "ตัดบรรทัดเอง เกินสองบรรทัดจะตัดใหม่ให้เหลือสองบรรทัด ⏎ บรรทัดละไม่เกิน 43 ตัว โดยบรรทัดล่างยาวกว่าเล็กน้อย ⏎ ข้อดีบทพูดสองคนที่ขึ้นด้วยขีด เพลงที่มี ♪ ⏎ และป้ายบนจอที่แยกจากบทพูดข้างล่าง ไม่ถูกตัดใหม่"],
+  "ตัวเลือกการอ่าน": ["ตัวเลือกที่ใช้ตอนอ่าน ค่าที่ตั้งจำไว้ในเครื่อง ใช้กับการอ่านครั้งต่อไป", "แก้คำ OCR แก้คำที่ตัวอ่านมักอ่านผิด เช่นขีดตั้งที่ควรเป็นตัว I ⏎ ด้วยรายการแก้คำของ Subtitle Edit และพจนานุกรม", "เดาคำที่ไม่รู้จัก คำที่พจนานุกรมไม่รู้จัก ลองเปลี่ยนตัวที่มักอ่านผิด ⏎ จนได้คำที่รู้จัก", "ถามคำที่ไม่รู้จักทีละคำ หยุดถามคำที่ไม่รู้จักระหว่างอ่าน ⏎ ปิดไว้แล้วตรวจจากรายการหลังอ่านได้", "หยุดสอนตัวที่ไม่รู้จัก เจอตัวที่ฐานไม่รู้จักแล้วเปิดหน้าต่างสอน ⏎ ปิดไว้จะใส่ * แทน", "ฐานสำรอง nOCR อ่านไม่ออกให้ Binary OCR ลอง หรือกลับกัน", "ลองบิดตัวเอียง ตัวที่จับคู่กับฐานไม่ได้ บิดภาพให้ตั้งตรงแล้วเทียบใหม่ ⏎ ถ้าตรงจะนับเป็นตัวเอียง ⏎ ข้อดีอ่านซับตัวเอียงได้โดยไม่ต้องสอนตัวเอียงแยก ⏎ ข้อเสียช้าลงเล็กน้อย", "เดาตัวที่ใกล้ที่สุด ตัวที่ฐานไม่รู้จัก ใช้ตัวที่หน้าตาใกล้ที่สุดในฐานแทน ⏎ ไม่หยุดเปิดหน้าต่างสอน ⏎ ข้อดีอ่านจบรวดเดียว ⏎ ข้อเสียตัวที่เดาอาจผิด ต้องตรวจทานเอง", "ตัวตัดคำไทย ภาษาไทยไม่เว้นวรรคระหว่างคำ จึงตัดเป็นคำก่อน ⏎ แล้วเทียบรายการคำไทย 62,102 คำกับพจนานุกรม th_TH ⏎ คำที่ไม่อยู่ในรายการขึ้นเป็นคำที่ไม่รู้จัก ⏎ ข้อดีkham ตัดเร็ว เป็นค่าตั้งต้น ส่วน nlpo3 ของทีม PyThaiNLP ⏎ ผลอาจต่างกันตอนคำกำกวม ⏎ ข้อเสียชื่อคนหรือคำสแลงที่ไม่อยู่ในรายการขึ้นเป็นคำที่ไม่รู้จัก ⏎ เพิ่มลงพจนานุกรมของผู้ใช้ได้", "ตัดบรรทัดเอง เกินสองบรรทัดจะตัดใหม่ให้เหลือสองบรรทัด ⏎ บรรทัดละไม่เกิน 43 ตัว โดยบรรทัดล่างยาวกว่าเล็กน้อย ⏎ ข้อดีบทพูดสองคนที่ขึ้นด้วยขีด เพลงที่มี ♪ ⏎ และป้ายบนจอที่แยกจากบทพูดข้างล่าง ไม่ถูกตัดใหม่"], // เพิ่มหัวข้อตัวตัดคำไทย (0.11.7) และเลิกใช้ · คั่นในข้อความ (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.7.3)
   "วิธีวาดเส้น": ["วิธีที่โปรแกรมเลือกตำแหน่งเส้นเทียบตอนสอนตัวอักษรหนึ่งตัว ⏎ แบบเดียวกับหน้าต่างสอนของ Subtitle Edit", "สุ่มเส้น สุ่มเส้นตั้ง เส้นนอน และเส้นเอียงหลายความยาว ⏎ แล้วเก็บเส้นที่ทับตัวอักษรหรือพื้นจริง ⏎ ข้อดีค่าตั้งต้นของ Subtitle Edit ใช้ได้กับทุกฟอนต์", "ตามโครงตัวอักษร หาแกนกลางของตัวอักษรแล้ววางเส้นตามแกน ⏎ ข้อดีแยกตัวที่เส้นบางและคล้ายกันได้ดี ⏎ ข้อเสียตัวเล็กมากจะกลับไปใช้สุ่มเส้น", "ตามขอบตัวอักษร หาเส้นตรงที่ยาวที่สุด ⏎ ทั้งบนตัวอักษรและบนพื้นรอบตัว ⏎ ข้อดีเหมาะกับฟอนต์ที่มีเส้นตรงชัด ⏎ ข้อเสียตัวโค้งมากได้เส้นน้อย", "แนะนำสุ่มเส้น"],
   "เปอร์เซ็นต์ผิดสูงสุด": ["Binary OCR เทียบภาพตัวอักษรกับภาพในฐานทีละจุด ⏎ ค่านี้คือเปอร์เซ็นต์ของจุดที่ต่างได้มากสุดที่ยังนับเป็นตัวเดียวกัน", "แนะนำใช้ค่าตั้งต้นก่อน ถ้าหยุดสอนบ่อยจึงค่อยเพิ่มทีละน้อย ⏎ ตั้งสูงไปตัวที่คล้ายกันจะอ่านสลับกัน"],
 };
@@ -264,7 +264,7 @@ check("ขั้น 12 เลือก WebVTT จากชนิดของ Sub
 await click("[data-ocr-exp-go]");
 const vttOk = await waitFor("return !!document.querySelector('[data-ocr-exp-done]');", 15000);
 const vttPath = `${EXPDIR}/ผลOCR (2).vtt`;
-const vttTxt = existsSync(vttPath) ? readFileSync(vttPath, "utf8") : "";
+const vttTxt = existsSync(vttPath) ? readFileSync(vttPath, "utf8").replace(/\r\n/g, "\n") : "";
 check("ขั้น 12 ส่งออก WebVTT จริงผ่าน SeConv (ชื่อตามที่เก็บที่ตั้งใหม่ล่าสุด)", vttOk && vttTxt.startsWith("﻿WEBVTT") && vttTxt.includes("ป้ายบนจอ"), vttTxt.slice(0, 30));
 // ภาพพร้อมหน้า HTML ลงโฟลเดอร์ใหม่ ผ่าน __ocrHtmlFolder แทนกล่องเลือกโฟลเดอร์
 await q(`window.__ocrHtmlFolder = ${JSON.stringify(EXPDIR)}; return 1;`);
@@ -273,7 +273,7 @@ check("ขั้น 12 บันทึกภาพพร้อมหน้า HT
 const seen = await q("const c = document.querySelector('[data-ocr-html-done]').getBoundingClientRect(), b = document.querySelector('.ocr-expl').getBoundingClientRect(), t = document.querySelector('[data-ocr-exp-target]').innerText; return { inside: c.top >= b.top - 0.5 && c.bottom <= b.bottom + 0.5, slash: t.includes('/') };");
 check("ขั้น 12 การ์ดผลบันทึกภาพเลื่อนเข้ามาให้เห็นเอง ที่อยู่ไฟล์ใช้ทับแบบ Windows แบบเดียว", seen.inside && !seen.slash, JSON.stringify(seen));
 const htmlFile = `${EXPDIR}/th OCR/index.html`;
-const htmlTxt = existsSync(htmlFile) ? readFileSync(htmlFile, "utf8") : "";
+const htmlTxt = existsSync(htmlFile) ? readFileSync(htmlFile, "utf8").replace(/\r\n/g, "\n") : "";
 check("ขั้น 12 หน้า HTML มีภาพครบ ข้อความเข้ารหัสแล้ว ภาพไม่มีข้อความติดป้าย", existsSync(`${EXPDIR}/th OCR/images/0017.png`) && htmlTxt.includes("ป้ายบนจอ<br />บทพูด <i>เอียง</i>") && htmlTxt.includes("ภาพนี้ยังไม่มีข้อความ") && htmlTxt.includes("17 ภาพ ไม่มีข้อความ 1 ภาพ"), String(htmlTxt.length));
 await c.shot(`${SHOT12}/13-ส่งออก-ผล.png`, ".dlg").catch(() => {});
 await q("delete window.__ocrExpTarget; delete window.__ocrHtmlFolder; return 1;");
@@ -445,7 +445,7 @@ for (const [btn, sel, name] of [["[data-ocr-prep-open]", "[data-ocr-prep-dlg]", 
 // ---------- โมเดลภาษาของ PaddleOCR ที่โหลดเพิ่ม (BUGS ข้อ 152) แนบแค่อังกฤษ ไทย ญี่ปุ่น ----------
 {
   const inv = (cmd, a = {}) => q(`return await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(a)});`);
-  const ELDIR = join(process.env.LOCALAPPDATA, "com.pkh.movieshelf", "ocr", "paddle", "el_PP-OCRv5_mobile_rec");
+  const ELDIR = join(process.env.LOCALAPPDATA, "com.pkh.medikammer", "ocr", "paddle", "el_PP-OCRv5_mobile_rec");
   rmSync(ELDIR, { recursive: true, force: true });
   const langs = await inv("ocr_paddle_langs");
   const bundled = await inv("ocr_paddle_models");
@@ -665,6 +665,8 @@ check("หน้าต่างซ้อนทุกหน้าต่างข�
   check("ผู้ช่วยตรวจทาน U15 ระหว่างวาดใหม่ ปุ่มที่กดไม่ได้บอกเหตุผล ไม่มีปุ่ม disabled เปล่า", busyV.gone || (busyV.swap === "true" && busyV.why.includes("กำลังวาด") && busyV.bare === 0), JSON.stringify(busyV));
   await waitFor("return !document.querySelector('[data-ocr-vob-dlg]');", 30000);
   await sleep(1500);
+  // รอแถวแรกวาดภาพใหม่เสร็จ (ระหว่างวาดเป็นกล่องว่าง aria-busy ไม่มี img) เครื่องบ้านช้ากว่า 1.5 วินาทีแล้วตัวตรวจล้ม (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
+  await waitFor("return !!document.querySelector('[data-ocr-table] tbody tr .ocr-line img');", 15000);
   const red = await q(`const img = document.querySelector('[data-ocr-table] tbody tr .ocr-line img'); if (!img) return null; await img.decode().catch(() => {});
     const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight; const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, cv.width, cv.height).data; let ink = 0, r = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 0) { ink++; if (d[k] > 200 && d[k + 1] < 40 && d[k + 2] < 40) r++; } return { ink, r };`);

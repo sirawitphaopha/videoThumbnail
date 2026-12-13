@@ -241,6 +241,19 @@ const THANK_LINKS: &[(&str, &str)] = &[
     // ตัวตัดคำไทย (BUGS ข้อ 236.11)
     ("github.com/preedep/kham", "https://github.com/preedep/kham"),
     ("github.com/PyThaiNLP/nlpo3", "https://github.com/PyThaiNLP/nlpo3"),
+    // การ์ดคลังหนังผู้ใหญ่กับฟอนต์หัวข้อที่เพิ่มบนเครื่องคลาวด์รุ่น 0.13.x โดยไม่ได้เติมที่นี่ ปุ่มบนการ์ดขึ้นว่าไม่รู้จักลิงก์ (เทสเจอบนเครื่องบ้าน BUGS ข้อ 500)
+    ("github.com/stashapp/CommunityScrapers", "https://github.com/stashapp/CommunityScrapers"),
+    ("github.com/metatube-community/metatube-sdk-go", "https://github.com/metatube-community/metatube-sdk-go"),
+    ("github.com/javinizer/Javinizer", "https://github.com/javinizer/Javinizer"),
+    ("github.com/javinizer/javinizer-go", "https://github.com/javinizer/javinizer-go"),
+    ("r18.dev", "https://r18.dev/"),
+    ("javdb.com", "https://javdb.com/"),
+    ("javbus.com", "https://www.javbus.com/"),
+    ("javlibrary.com", "https://www.javlibrary.com/"),
+    ("mgstage.com", "https://www.mgstage.com/"),
+    ("fonts.google.com/specimen/Fraunces", "https://fonts.google.com/specimen/Fraunces"),
+    ("fonts.google.com/specimen/Gloock", "https://fonts.google.com/specimen/Gloock"),
+    ("fonts.google.com/specimen/DM+Serif+Display", "https://fonts.google.com/specimen/DM+Serif+Display"),
 ];
 
 fn thank_url(link: &str) -> Option<&'static str> {

@@ -91,7 +91,8 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
     let mut pals: std::collections::HashMap<u8, [[u8; 4]; 256]> = Default::default();
     let mut objs: std::collections::HashMap<u16, (usize, usize, Vec<u8>)> = Default::default();
     // องค์ประกอบของชุดแสดงที่กำลังอ่าน (เวลา จอ จานสี และวัตถุพร้อมตำแหน่ง)
-    let mut pcs: Option<(f64, (u32, u32), u8, Vec<(u16, u32, u32)>, bool)> = None;
+    type Pcs = (f64, (u32, u32), u8, Vec<(u16, u32, u32)>, bool);
+    let mut pcs: Option<Pcs> = None;
     let mut i = 0usize;
     while i + 13 <= data.len() {
         if &data[i..i + 2] != b"PG" { break; }
@@ -122,7 +123,7 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
                 let bt709 = pcs.as_ref().map(|c| c.1 .1 >= 720).unwrap_or(true);
                 let id = p.first().copied().unwrap_or(0);
                 let pal = pals.entry(id).or_insert([[0; 4]; 256]);
-                for e in p.get(2..).unwrap_or(&[]).chunks_exact(5) {
+                for e in p.get(2..).unwrap_or(&[]).as_chunks::<5>().0 {
                     let [r, g, b] = crate::subtitle::pgs::rgb_of(e[1], e[2], e[3], bt709);
                     pal[e[0] as usize] = [r, g, b, e[4]];
                 }
@@ -142,7 +143,7 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
             0x80 => {
                 let Some((t, canvas, pal_id, list, forced)) = pcs.take() else { continue };
                 // ชุดแสดงที่ไม่มีวัตถุคือซับหาย ปิดภาพก่อนหน้า
-                if let Some(prev) = out.last_mut() { if prev.end.is_none() { prev.end = Some(t); } }
+                if let Some(prev) = out.last_mut() && prev.end.is_none() { prev.end = Some(t); }
                 if list.is_empty() { continue; }
                 let pal = pals.get(&pal_id).copied().unwrap_or([[0; 4]; 256]);
                 let parts: Vec<(u32, u32, image::RgbaImage)> = list.iter().filter_map(|(id, x, y)| objs.get(id).map(|(w, h, d)| (*x, *y, pgs_rle(d, *w, *h, &pal)))).collect();
@@ -156,9 +157,8 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
                 for (x, y, part) in &parts { image::imageops::overlay(&mut img, part, (*x - x0) as i64, (*y - y0) as i64); }
                 if img.pixels().all(|p| p[3] <= 8) { continue; }
                 // ภาพเดิมแสดงซ้ำ (เริ่ม epoch ใหม่) ต่อเวลาภาพเดิม ไม่นับเป็นภาพใหม่
-                if let Some(prev) = out.last_mut() {
-                    if prev.end == Some(t) && prev.at == (x0, y0) && prev.img == img { prev.end = None; continue; }
-                }
+                if let Some(prev) = out.last_mut()
+                    && prev.end == Some(t) && prev.at == (x0, y0) && prev.img == img { prev.end = None; continue; }
                 out.push(SupShow { start: t, end: None, canvas, at: (x0, y0), img, forced });
             }
             _ => {}
@@ -325,7 +325,7 @@ pub(crate) fn images_by_render(tools: &Path, dir: &Path, raw: &Path, path: &Path
     }).collect();
     if times.is_empty() {
         let _ = std::fs::remove_dir_all(dir);
-        return Err(format!("ถอดซับรูปไม่ได้  {}", log.lines().filter(|l| l.contains("rror")).last().unwrap_or("ffmpeg ไม่ได้ภาพ")));
+        return Err(format!("ถอดซับรูปไม่ได้  {}", log.lines().rfind(|l| l.contains("rror")).unwrap_or("ffmpeg ไม่ได้ภาพ")));
     }
     let mut out: Vec<SubImg> = Vec::new();
     let mut last_sig: Option<(u32, u32, u32, u32, u64)> = None;
@@ -344,14 +344,14 @@ pub(crate) fn images_by_render(tools: &Path, dir: &Path, raw: &Path, path: &Path
         }
         // ภาพว่างคือตอนซับหาย · ปิดภาพก่อนหน้า
         if x1 < x0 {
-            if let Some(prev) = out.last_mut() { if prev.end.is_none() { prev.end = Some(t); } }
+            if let Some(prev) = out.last_mut() && prev.end.is_none() { prev.end = Some(t); }
             last_sig = None;
             continue;
         }
         let sig = (x0, y0, x1, y1, sum);
         // ภาพเดิมซ้ำ (ซับเดิมยังขึ้นอยู่) ไม่นับเป็นภาพใหม่
         if last_sig == Some(sig) { continue; }
-        if let Some(prev) = out.last_mut() { if prev.end.is_none() { prev.end = Some(t); } }
+        if let Some(prev) = out.last_mut() && prev.end.is_none() { prev.end = Some(t); }
         last_sig = Some(sig);
         let pad = 4;
         let (cx, cy) = (x0.saturating_sub(pad), y0.saturating_sub(pad));
@@ -364,7 +364,7 @@ pub(crate) fn images_by_render(tools: &Path, dir: &Path, raw: &Path, path: &Path
     }
     // ภาพสุดท้ายที่ไม่มีภาพว่างตามมา หรือเวลาจบห่างเกิน 60 วินาที (ภาพปิดท้ายไฟล์) ไม่รู้เวลาจบ
     for i in out.iter_mut() { if let Some(e) = i.end { if e - i.start > 60.0 || e < i.start { i.end = None; } else { i.end = Some((e * 1000.0).round() / 1000.0); } } }
-    let _ = std::fs::remove_dir_all(&raw);
+    let _ = std::fs::remove_dir_all(raw);
     Ok(out)
 }
 

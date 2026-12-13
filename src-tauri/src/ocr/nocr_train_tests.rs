@@ -14,7 +14,7 @@ fn discriminative_lines_split_lookalike() {
     let ring = |open: bool| {
         let mut b = RgbaImage::new(20, 20);
         for y in 0..20 { for x in 0..20 {
-            let d = (((x as f64 - 9.5).powi(2) + (y as f64 - 9.5).powi(2)) as f64).sqrt();
+            let d = ((x as f64 - 9.5).powi(2) + (y as f64 - 9.5).powi(2)).sqrt();
             if (6.0..9.5).contains(&d) && !(open && x > 13 && (7..13).contains(&y)) { b.put_pixel(x, y, Rgba([255, 255, 255, 255])); }
         } }
         b
@@ -50,7 +50,7 @@ fn train_from_arial_and_read_back() {
     let r = render(&tools, &work, &["abcde".into()], "Arial", 40.0, false, false).unwrap();
     let rd = r[0].as_ref().unwrap();
     let text: String = (0..rd.pieces.len()).filter(|&i| rd.pieces[i].bmp.is_some())
-        .map(|i| db.get_match(&rd.two, &rd.pieces, i, rd.pieces[i].top, true, 25, false, 0.0).map(|c| c.text).unwrap_or("*".into())).collect();
+        .map(|i| db.get_match(&rd.two, &rd.pieces, i, rd.pieces[i].top, crate::ocr::nocr::Look::new(true, 25, false)).map(|c| c.text).unwrap_or("*".into())).collect();
     assert_eq!(text, "Habcde");
     // ย่อฐาน ตัวที่เส้นเกินขั้นต่ำต้องเหลือเส้นไม่มากกว่าเดิม และยังอ่านได้เหมือนเดิม
     let (glyphs, fonts) = validation_glyphs(&tools, &work, &db, &OptimizeOpts { fonts: vec!["Arial".into()], sizes: vec![40.0], min_lines: 20, ..Default::default() }).unwrap();
@@ -58,7 +58,7 @@ fn train_from_arial_and_read_back() {
     eprintln!("ย่อฐาน {} ตัว เส้น {} เหลือ {} ตัวตรวจ {} ภาพ", res.entries, res.lines_before, res.lines_after, res.glyphs);
     assert!(res.lines_after <= res.lines_before);
     let text2: String = (0..rd.pieces.len()).filter(|&i| rd.pieces[i].bmp.is_some())
-        .map(|i| db.get_match(&rd.two, &rd.pieces, i, rd.pieces[i].top, true, 25, false, 0.0).map(|c| c.text).unwrap_or("*".into())).collect();
+        .map(|i| db.get_match(&rd.two, &rd.pieces, i, rd.pieces[i].top, crate::ocr::nocr::Look::new(true, 25, false)).map(|c| c.text).unwrap_or("*".into())).collect();
     assert_eq!(text2, "Habcde");
     let _ = std::fs::remove_dir_all(&work);
 }

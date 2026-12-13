@@ -9,7 +9,7 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const rd = (f) => readFileSync(join(ROOT, f), "utf8");
+const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
 if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const BASE = "http://127.0.0.1:1420", URL = `${BASE}/docs/mockups/theme-live-app.html`;
 const up = async () => { try { return (await fetch(URL)).ok; } catch { return false; } };
@@ -35,7 +35,7 @@ check("77 คืนปกก็เก็บปกที่อยู่ในไ�
 check("78 หลังเปลี่ยนปก อ่านทุกแพ็กเก็ตทั้งไฟล์เมื่อเปิดตัวเลือกตรวจไฟล์ใหม่", /if check_output \{[\s\S]{0,200}read_all\(d, target/.test(cover) && /ReadAll::Bad\(first\)\) => return Err/.test(cover));
 check("78 ตัวอ่านทั้งไฟล์ตัวเดียวกับที่ตรวจไฟล์ต้นทาง", /read_all\(&d, &src/.test(apply) && (apply.match(/"-c", "copy", "-f", "null"/g) ?? []).length === 1);
 check("79 หน้าจอส่งลายนิ้วมือรูปที่กดใช้ไปกับคำสั่งเขียน", /chosenSha: choice\.render\.sha/.test(run));
-check("79 ฝั่ง Rust เทียบลายนิ้วมือก่อนแตะไฟล์ ไม่ตรงไม่ทำ", /if chosen_sha\(&poster\) != want \{\s*return Err/.test(apply) && apply.indexOf("chosen_sha(&poster)") < apply.indexOf("not_in_use(&src)"));
+check("79 ฝั่ง Rust เทียบลายนิ้วมือก่อนแตะไฟล์ ไม่ตรงไม่ทำ", /(if|&&) chosen_sha\(&poster\) != want\s*\{\s*return Err/.test(apply) /* รวม if ซ้อนเป็น if let ... && ตามคำเตือน clippy (BUGS ข้อ 500.4) */ && apply.indexOf("chosen_sha(&poster)") < apply.indexOf("not_in_use(&src)"));
 check("80 บันทึกคลังแล้วทำสำเนารายชั่วโมง และตอนเปิดลองสำเนาเมื่อไฟล์หลักกับ .bak เสียทั้งคู่", /snapshots::after_save\(&self\.path, current_ok/.test(lib) && /snapshots::newest_first\(&path\)/.test(lib));
 check("80 เก็บ 48 ชั่วโมงทั้งหมด วันละไฟล์ 30 วัน", /KEEP_ALL: i64 = 48 \* HOUR/.test(snap) && /KEEP_DAILY: i64 = 30 \* DAY/.test(snap));
 check("81 แทนที่ด้วย --replace-attachment ชี้ด้วยเลข ไม่มีคำสั่งชี้ปกด้วยชื่อเหลือ", plan.includes("\"--replace-attachment\"") && !/name:\{/.test(plan + cover));

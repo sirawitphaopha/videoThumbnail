@@ -24,7 +24,7 @@ pub fn need_bytes(codec: &str, secs: f64, rate: u32, ch: u32, bytes_per_sample: 
 /// คำสั่ง ffmpeg ใส่ข้อมูลเพลงกับปกจากไฟล์เดิมลงไฟล์ที่แปลงแล้ว · ไม่แปลงเสียงซ้ำ (-c copy)
 pub fn remux_args(enc: &str, src: &str, out: &str, codec: &str, f: &AudioFile, with_cover: bool) -> Vec<String> {
     let mut a: Vec<String> = ["-hide_banner", "-nostdin", "-v", "error", "-i", enc, "-i", src, "-map", "0:a:0"].iter().map(|s| s.to_string()).collect();
-    if with_cover { if let Some(c) = &f.cover { a.extend(["-map".into(), format!("1:{}", c.stream)]); } }
+    if with_cover && let Some(c) = &f.cover { a.extend(["-map".into(), format!("1:{}", c.stream)]); }
     a.extend(["-c".into(), "copy".into(), "-map_metadata".into(), if f.tags_in_stream { format!("1:s:{}", f.stream) } else { "1".into() }]);
     if with_cover && f.cover.is_some() {
         a.extend(["-disposition:v:0".into(), "attached_pic".into(), "-metadata:s:v:0".into(), "comment=Cover (front)".into()]);
@@ -88,14 +88,12 @@ pub(super) fn convert(app: &AppHandle, req: &ConvReq, jobs: &Arc<crate::app::job
     // รูปปกสำหรับ opusenc กับแท็ก APEv2 · ดึงลงโฟลเดอร์ชั่วคราวของโปรแกรม เสร็จแล้วลบ
     let mut cover_file: Option<(PathBuf, Vec<u8>)> = None;
     let mut _g2 = None;
-    if let Some(c) = &f.cover {
-        if opus_native || own_tag {
-            if let Ok(b) = cover_bytes(&tools, &src, c.stream) {
+    if let Some(c) = &f.cover
+        && (opus_native || own_tag)
+            && let Ok(b) = cover_bytes(&tools, &src, c.stream) {
                 let p = work.join(format!("conv-cover-{}.{}", crate::cover::poster_image::unique(), cover_ext(&c.codec)));
                 if std::fs::write(&p, &b).is_ok() { _g2 = Some(scopeguard(p.clone())); cover_file = Some((p, b)); }
             }
-        }
-    }
 
     let mut spec_r = spec.clone();
     spec_r.src_rate = Some(f.rate);

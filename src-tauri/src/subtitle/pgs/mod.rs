@@ -356,7 +356,7 @@ pub fn export(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, progress: &
             times.dedup();
             // เก็บภาพไว้เฉพาะที่บรรทัดที่ยังทำภาพฐานไม่เสร็จต้องใช้ บรรทัดที่ได้ครบสองภาพทำภาพฐานแล้วทิ้งภาพ (ภาพเต็มจอ 1080p ภาพละ 8 MB)
             let mut held: HashMap<i64, Vec<u8>> = HashMap::new();
-            render_all(tools, &sub.0, fonts.as_deref(), w, h, &times, &mut |k: usize, buf: &[u8]| {
+            render_all(tools, &sub.0, fonts.as_deref(), (w, h), &times, &mut |k: usize, buf: &[u8]| {
                 held.insert(times[k], buf.to_vec());
                 for (j, f) in fades.iter().enumerate() {
                     if bases.contains_key(&j) { continue; }
@@ -421,7 +421,7 @@ pub fn export(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, progress: &
                 }
                 c.2 -= 1;
                 done += 1;
-                if done % 4 == 0 || done == total { progress(done, total, "draw"); }
+                if done.is_multiple_of(4) || done == total { progress(done, total, "draw"); }
                 // ภาพที่ขึ้นอยู่ใช้เลขสีเดิมได้ทุกจุด ส่งแค่จานสีใหม่ ไม่ต้องลดสีและเขียนภาพซ้ำ (ภาพเฟด)
                 match shown.as_ref().and_then(|s| palette_update(s, &buf, w as usize, h as usize, &enc)) {
                     Some(pal) => Step::Pal(pal),
@@ -455,9 +455,8 @@ pub fn export(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, progress: &
                 }
                 Step::Clear => shown.take().map(|_| Pend::new(pts90, NORMAL, epoch, wins.clone(), Body::Clear)),
             };
-            if let Some(p) = out {
-                if let Err(e) = plan.push(p, &mut wr) { drop(wr); return fail(format!("เขียนไฟล์ไม่ได้ {e}"), &partial); }
-            }
+            if let Some(p) = out
+                && let Err(e) = plan.push(p, &mut wr) { drop(wr); return fail(format!("เขียนไฟล์ไม่ได้ {e}"), &partial); }
         }
         if let Err(e) = plan.finish(&mut wr) { drop(wr); return fail(format!("เขียนไฟล์ไม่ได้ {e}"), &partial); }
         let st = plan.st.clone();

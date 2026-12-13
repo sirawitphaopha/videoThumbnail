@@ -85,8 +85,7 @@ impl Matcher {
                     self.set_heights(hb.h, &text);
                 }
                 if pct > 0.0 {
-                    if matches!(orig.as_str(), "l" | "!") && bob.is_lowercase_i().0 { keep = false; }
-                    else if matches!(orig.as_str(), "i" | "!") && bob.is_lowercase_l() { keep = false; }
+                    if (matches!(orig.as_str(), "l" | "!") && bob.is_lowercase_i().0) || (matches!(orig.as_str(), "i" | "!") && bob.is_lowercase_l()) { keep = false; }
                     else if matches!(orig.as_str(), "o" | "O") && bob.is_c() { return (Some(guess(if orig == "o" { "c" } else { "C" }, false)), None); }
                     else if matches!(orig.as_str(), "c" | "C") && !bob.is_c() && bob.is_o() { return (Some(guess(if orig == "c" { "o" } else { "O" }, false)), None); }
                 }
@@ -172,7 +171,7 @@ fn find_best(smallest: &mut i32, target: &Bmp, db: &BinDb, bob: &BBmp, max: f64)
         if *smallest > 9 && tw > 14 { scan(tw, th - 3, true, 90, 1, smallest, &mut hit); }
         if *smallest > 9 && tw > 14 { scan(tw + 2, th, false, 90, 1, smallest, &mut hit); }
     }
-    if *smallest == 0 { if let Some(h) = hit { db.hot(h); } }
+    if *smallest == 0 && let Some(h) = hit { db.hot(h); }
     hit
 }
 

@@ -151,7 +151,7 @@ fn finds_real_delay_and_speed() {
     assert_eq!(g.speed, Some([25.0, 23.976]), "{g:?}");
     assert!(g.score > 0.4 && g.direct < g.score - 0.2 && g.delay.abs() <= 30.0, "{g:?}");
     // คลื่นเสียงไว้วาด
-    let v = view(&tools(), &movie, 1, &th, 0, 24.0, 12.0, 1.0, None, 600).unwrap();
+    let v = view(&tools(), (&movie, 1), (&th, 0), (24.0, 12.0), 1.0, None, 600).unwrap();
     assert!(v.a.len() >= 590 && v.a.len() <= 610 && (v.b.len() as f64 - v.a.len() as f64 * 14.0 / 12.0).abs() < 4.0, "{} {}", v.a.len(), v.b.len());
     assert!(v.a.iter().any(|&x| x > 0.99) && v.b.iter().all(|&x| (0.0..=1.0).contains(&x)));
 }

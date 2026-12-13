@@ -99,7 +99,7 @@
   const GRAPH = {
     graph_info: (a) => infoOf(a.path),
     graph_overview: (a) => overviewOf(a.path, a.track),
-    graph_window: (a) => { const tk = infoOf(a.path).tracks[a.track] ?? infoOf(a.path).tracks[0]; return { t0: a.t0, t1: a.t1, cols: a.cols, env: envOf(tk.names, a.t0, a.t1, a.cols), bins: a.bins, spec: specOf(tk.names, a.t0, a.t1, a.cols, a.bins, tk.rate / 2, a.log) }; },
+    graph_window: (a) => { a = { ...a, ...a.req }; const tk = infoOf(a.path).tracks[a.track] ?? infoOf(a.path).tracks[0]; return { t0: a.t0, t1: a.t1, cols: a.cols, env: envOf(tk.names, a.t0, a.t1, a.cols), bins: a.bins, spec: specOf(tk.names, a.t0, a.t1, a.cols, a.bins, tk.rate / 2, a.log) }; },
     graph_psd: (a) => { const rate = (infoOf(a.path).tracks[a.track] ?? infoOf(a.path).tracks[0]).rate, N = a.size / 2 + 1, count = a.series.length + (a.ms ? 2 : 0); return { size: a.size, rate, db: Array.from({ length: count }, (_, k) => Array.from({ length: N }, (_, i) => { const hz = i * rate / a.size; return hz > 18000 ? -118 + hash1(i + k) * 2 : -22 - k * 2.5 - 5.2 * Math.log2(Math.max(hz, 45) / 45) + (vnoise(i * 0.05, k + 2) - 0.5) * 7; })) }; },
     graph_cancel: () => null,
   };

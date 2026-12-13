@@ -63,7 +63,7 @@ fn movie_rgb(tools: &Path, movie: &str, t: i64, w: u32, h: u32) -> Option<Vec<u8
 }
 
 /// ภาพสองภาพ (สีแบบไม่คูณความโปร่งใส) วางบนพื้น ครอปบริเวณที่มีซับ แล้วเทียบสี
-pub fn compare(asspx: &[u8], pgspx: &[u8], bg: &[u8], w: usize, h: usize) -> (Option<(Vec<u8>, Vec<u8>, Vec<u8>, usize, usize)>, Vec<ColorPair>, f64, u32) {
+pub fn compare(asspx: &[u8], pgspx: &[u8], bg: &[u8], w: usize, h: usize) -> (Option<DiffImgs>, Vec<ColorPair>, f64, u32) {
     let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
     for y in 0..h { for x in 0..w { let i = (y * w + x) * 4; if asspx[i + 3] > 0 || pgspx[i + 3] > 0 { x0 = x0.min(x); x1 = x1.max(x); y0 = y0.min(y); y1 = y1.max(y); } } }
     if x0 > x1 { return (None, vec![], 0.0, 0); }
@@ -90,7 +90,7 @@ pub fn compare(asspx: &[u8], pgspx: &[u8], bg: &[u8], w: usize, h: usize) -> (Op
         }
     } }
     let mut g: Vec<([u8; 3], u32, [u8; 3])> = groups.into_iter().map(|(c, m)| { let tot = m.values().sum(); let best = m.into_iter().max_by_key(|x| x.1).map(|x| x.0).unwrap_or(c); (c, tot, best) }).collect();
-    g.sort_by(|a, b| b.1.cmp(&a.1));
+    g.sort_by_key(|x| std::cmp::Reverse(x.1));
     let pairs = g.into_iter().take(6).filter(|x| opaque > 0 && x.1 as f64 / opaque as f64 >= 0.01)
         .map(|(c, cnt, p)| ColorPair { ass: hex(c), pgs: hex(p), de: (delta_e(c, p) * 10.0).round() / 10.0, share: (cnt as f64 * 1000.0 / opaque as f64).round() / 10.0 }).collect();
     (Some((ia, ip, alpha, cw, ch)), pairs, if n > 0 { sum as f64 / n as f64 } else { 0.0 }, max)
@@ -143,8 +143,8 @@ pub fn preview(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, at: i64, s
         let b = std::fs::read(&out).map_err(|e| e.to_string())?;
         let t0 = first_shown(&b).unwrap_or(0);
         let dec = decode_at(&b, t0, wu, hu, out709);
-        let after = { let mut s = std::collections::HashSet::new(); for p in dec.chunks_exact(4) { if p[3] > 0 { s.insert([p[0], p[1], p[2], p[3]]); } } s.len() };
-        let before = { let mut s = std::collections::HashSet::new(); for p in px.chunks_exact(4) { if p[3] > 0 { s.insert([p[0], p[1], p[2], p[3]]); } } s.len() };
+        let after = { let mut s = std::collections::HashSet::new(); for p in dec.as_chunks::<4>().0 { if p[3] > 0 { s.insert([p[0], p[1], p[2], p[3]]); } } s.len() };
+        let before = { let mut s = std::collections::HashSet::new(); for p in px.as_chunks::<4>().0 { if p[3] > 0 { s.insert([p[0], p[1], p[2], p[3]]); } } s.len() };
         (dec, before, after)
     } else if req.engine == "seconv" {
         // ภาพที่ SeConv วาดจริง · ไฟล์ซับเล็ก ๆ ที่มีแค่บรรทัดที่ขึ้นตอนนั้น (หรือประโยคตัวอย่าง) ชนิดเดียวกับไฟล์เดิม แล้วถอดไฟล์ .sup ที่ได้
@@ -165,7 +165,7 @@ pub fn preview(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, at: i64, s
         run_seconv(tools, &input, &out, w, h, req, cancel)?;
         let b = std::fs::read(&out).map_err(|e| e.to_string())?;
         let dec = decode_at(&b, first_shown(&b).unwrap_or(0), wu, hu, out709);
-        let count = |px: &[u8]| { let mut s = std::collections::HashSet::new(); for p in px.chunks_exact(4) { if p[3] > 0 { s.insert([p[0], p[1], p[2], p[3]]); } } s.len() };
+        let count = |px: &[u8]| { let mut s = std::collections::HashSet::new(); for p in px.as_chunks::<4>().0 { if p[3] > 0 { s.insert([p[0], p[1], p[2], p[3]]); } } s.len() };
         let before = count(&asspx);
         let after = count(&dec);
         (dec, before, after)
@@ -187,3 +187,5 @@ pub fn preview(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, at: i64, s
     })
 }
 
+/// ภาพเทียบสามภาพกับขนาด (clippy type_complexity BUGS ข้อ 500.7)
+pub type DiffImgs = (Vec<u8>, Vec<u8>, Vec<u8>, usize, usize);

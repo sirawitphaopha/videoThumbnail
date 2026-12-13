@@ -23,17 +23,28 @@ export const SPK = { L: 62, R: 92, T: 58, B: 36 };
 /** ขอบบนของเสียง · top = ความถี่สูงสุดที่ดังกว่า −90 dB อย่างน้อย 5% ของเวลา
     cliff = ใต้ขอบ 1 kHz ดังกว่าเหนือขอบกี่ dB · ตัวเข้ารหัส MP3 AAC ตัดเป็นหน้าผา ต่างกันหลายสิบ dB · เสียงที่ค่อย ๆ เบาลงเองต่างกันน้อย
     ดีกว่ามอคอัปที่ดูแค่ top · เพลงที่ไม่มีเสียงสูงจริง ๆ ไม่โดนหาว่าแปลงมา (พี่กัน "ถ้าระบบเราทำได้ดีกว่า เอาตามระบบเรานะ") */
+/** ระดับที่นับว่ามีเสียง ค่า 0–255 ของภาพความถี่ (ช่วง −120 ถึง 0 dB) · 85 ราว −80 dB
+    เดิม 64 (−90 dB) ชนเสียงรบกวนพื้นของไฟล์ 16 บิตพอดี FLAC ที่แปลงจาก MP3 AAC 128k เหนือจุดตัดเหลือแต่เสียงรบกวน −90 ถึง −91 dB ถูกนับว่ามีเสียงถึง 22 kHz
+    ลองกับ FLAC จริงของพี่กัน 19 อัลบั้มกับไฟล์ปลอม 16 ไฟล์ (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.7.2) */
+export const PRESENT = 85;
 export function edgeOf(srcs: Uint8Array[], B: number, c0: number, c1: number, nyq: number) {
   const n = Math.max(1, c1 - c0), pres = new Float32Array(B), mean = new Float32Array(B);
   for (let b = 0; b < B; b++) {
     let p = 0, s = 0;
-    for (let c = c0; c < c1; c++) { let m = 0; for (const d of srcs) m = Math.max(m, d[c * B + b] ?? 0); if (m > 64) p++; s += m; }
+    for (let c = c0; c < c1; c++) { let m = 0; for (const d of srcs) m = Math.max(m, d[c * B + b] ?? 0); if (m > PRESENT) p++; s += m; }
     pres[b] = p / n; mean[b] = s / n * 120 / 255;
   }
   let tb = 0;
   for (let b = B - 1; b > 0; b--) if (pres[b] > 0.05) { tb = b; break; }
   const w = Math.max(2, Math.round(1000 / (nyq / B)));
   const avg = (a: number, z: number) => { let s = 0, k = 0; for (let b = Math.max(0, a); b <= Math.min(B - 1, z); b++) { s += mean[b]; k++; } return k ? s / k : 0; };
+  // หน้าผาของความดังเฉลี่ย ใช้เมื่อเหนือหน้าผาเฉลี่ยเบากว่า −80 dB · MP3 AAC บิตเรตต่ำปล่อยเสียงสูงแวบ ๆ บางช่วง ตัวนับเวลาที่มีเสียงหลงว่ามีเสียงถึงขอบบน
+  // FLAC ที่แปลงจาก MP3 128k ของพี่กันเฉลี่ยตัดจาก −57 เหลือ −85 dB ที่ 17 kHz แต่ยอดแวบ −55 dB ทำให้ขึ้นว่าเสียงถึง 22 kHz (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.7.2)
+  const tb0 = tb;
+  for (let b = Math.round(10000 / (nyq / B)), best = 25; b < tb0 - 2; b++) {
+    const cl = avg(b - w, b) - avg(b + 2, b + 2 + w);
+    if (cl > best && avg(b + 2, tb0) < 40) { best = cl; tb = b; }
+  }
   return { top: (tb + 1) / B * nyq, cliff: tb >= B - 3 ? 0 : avg(tb - w, tb) - avg(tb + 2, tb + 2 + w), full: tb >= B - 3 - w };
 }
 
@@ -69,7 +80,9 @@ function spekVerdict(codec: string, rate: number, e: { top: number; cliff: numbe
   const movie = MOVIE_LOSSLESS.includes(codec);
   if (sharp && limit && e.top < limit) return { warn: true, s: !lossless ? "น่าจะแปลงมาจากไฟล์คุณภาพต่ำ" : movie ? "น่าจะแปลงมาจาก AC-3 หรือ DTS" : "น่าจะแปลงมาจาก MP3", id: V("cut"),
     vals: { codec: nm, khz, norm: join(norm ?? ""), guess: !lossless ? "แปลงต่อมาจากไฟล์ที่คุณภาพต่ำกว่า" : movie ? "แปลงมาจาก AC-3 DTS MP3 หรือ AAC" : "แปลงมาจาก MP3 หรือ AAC" } };
-  if (sharp && lossless && rate >= 88200 && e.top < 25000) return { warn: true, s: "ไม่ใช่ความละเอียดสูงจริง", id: V("hires"), vals: { rate: (rate / 1000).toLocaleString("en-US"), khz } };
+  // ไฟล์ 88.2 kHz ขึ้นไปที่เสียงหยุดต่ำกว่า 25 kHz ไม่ได้ใช้ช่วงความละเอียดสูงเลย ไม่ต้องรอหน้าผาชัด · FLAC ที่แปลงขึ้นจาก 44.1 kHz ของเพลงที่เสียงสูงค่อย ๆ เบาลงเองไม่มีหน้าผา เดิมหลุด
+  // hi-res จริงของพี่กัน 9 อัลบั้มมีเสียงถึง 33 ถึง 48 kHz ทุกไฟล์ (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.7.2)
+  if (lossless && rate >= 88200 && e.top < 25000) return { warn: true, s: "ไม่ใช่ความละเอียดสูงจริง", id: V("hires"), vals: { rate: (rate / 1000).toLocaleString("en-US"), khz } };
   const s = "ปกติ";
   if (!lossless) return { warn: false, s, id: V("lossy"), vals: { khz, norm: join(norm ?? (e.full ? "มีเสียงเต็มช่วงถึงขอบบนของไฟล์" : "ดูจากขอบบนของความถี่ที่มีเสียง")) } };
   if (e.top > 24500) return { warn: false, s, id: V("over24"), vals: { khz } };

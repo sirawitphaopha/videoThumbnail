@@ -53,7 +53,7 @@ try {
   const t1 = await cardText();
   check("การ์ดบอกชื่อทั้ง .idx และ .sub", t1.includes("ซับรูป (2024).Text2.en.idx") && t1.includes("ซับรูป (2024).Text2.en.sub"), t1);
   check("ในโฟลเดอร์มีสองไฟล์ชื่อถูก ไม่มีไฟล์ชั่วคราวค้าง", JSON.stringify(ls()) === JSON.stringify(["ซับรูป (2024).Text2.en.idx", "ซับรูป (2024).Text2.en.sub"]), JSON.stringify(ls()));
-  check("ไฟล์ .idx เป็นดัชนีของ VobSub", readFileSync(`${OUT}/ซับรูป (2024).Text2.en.idx`, "utf8").includes("VobSub index file"));
+  check("ไฟล์ .idx เป็นดัชนีของ VobSub", readFileSync(`${OUT}/ซับรูป (2024).Text2.en.idx`, "utf8").replace(/\r\n/g, "\n").includes("VobSub index file"));
   check("ไม่มีคำว่ารหัสบนการ์ด", !t1.includes("รหัส"));
   await c.shot(`${SHOT}/01-แยกได้สองไฟล์.png`, "[data-extract]", 6);
 

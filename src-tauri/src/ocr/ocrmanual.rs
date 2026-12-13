@@ -205,7 +205,7 @@ pub struct TrainDone { pub name: String, pub learned: usize, pub skipped: usize,
 pub fn parse_sizes(s: &str) -> Vec<f32> {
     let mut v: Vec<f32> = vec![];
     for t in s.split([',', ';', ' ']) {
-        if let Ok(x) = t.trim().parse::<f32>() { if (10.0..=200.0).contains(&x) && !v.contains(&x) { v.push(x); } }
+        if let Ok(x) = t.trim().parse::<f32>() && (10.0..=200.0).contains(&x) && !v.contains(&x) { v.push(x); }
     }
     v
 }
@@ -233,7 +233,7 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
             for font in &r.fonts {
                 if stop() { break 'outer; }
                 tick(&TrainTick { percent: done as f64 * 100.0 / steps as f64, font: font.clone(), size: *size, text: String::new(), learned, skipped });
-                let (n, sk) = crate::ocr::ownocr::train_font(&d.tools, &d.work, &mut db, font, *size, r.bold, r.italic, r.lines, crate::ocr::nocr_lines::Algo::Random, &mut rng)?;
+                let (n, sk) = crate::ocr::ownocr::train_font(&d.tools, &d.work, &mut db, crate::ocr::ownocr::FontSpec { name: font, size: *size, bold: r.bold, italic: r.italic }, crate::ocr::ownocr::LineGen { lines: r.lines, algo: crate::ocr::nocr_lines::Algo::Random }, &mut rng)?;
                 learned += n;
                 skipped += sk.len();
                 done += 1;

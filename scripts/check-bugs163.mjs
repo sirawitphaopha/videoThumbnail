@@ -51,7 +51,7 @@ T[2] = async (p, check) => {
   // ① ซอร์สหน้าจอกับข้อความจากฝั่ง Rust ไม่มีคำว่าครอบในความหมายห่อไฟล์เหลือ (ครอบครัว ที่ครอบ ครอบภาพ เป็นคนละความหมาย)
   const files = [...walk(join(ROOT, "src")), ...walk(join(ROOT, "src-tauri", "src"))].filter((f) => /\.(tsx?|rs)$/.test(f));
   const left = [];
-  for (const f of files) readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (!isComment(l) && /ครอบ(เป็น| ?MKV|เสร็จ|ใหม่|ไฟล์|\$\{J\})|ยังไม่ได้ครอบ|หลังครอบ|ก่อนครอบ|ระหว่างครอบ/.test(l)) left.push(`${f.slice(ROOT.length)}:${i + 1}`); });
+  for (const f of files) readFileSync(f, "utf8").replace(/\r\n/g, "\n").split("\n").forEach((l, i) => { if (!isComment(l) && /ครอบ(เป็น| ?MKV|เสร็จ|ใหม่|ไฟล์|\$\{J\})|ยังไม่ได้ครอบ|หลังครอบ|ก่อนครอบ|ระหว่างครอบ/.test(l)) left.push(`${f.slice(ROOT.length)}:${i + 1}`); });
   check("163.2 ซอร์สไม่มีข้อความบนจอที่ใช้คำว่าครอบในความหมายห่อเป็น MKV", left.length === 0, left.join(" , "));
   // ② ป้ายอธิบายสีของชั้นวาง
   const legend = await p.evaluate(() => document.body.innerText.includes("ยังไม่ได้ห่อเป็น MKV"));

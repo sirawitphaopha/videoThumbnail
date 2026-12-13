@@ -104,7 +104,7 @@ fn remove_items_shifts_state() {
     remove_items(&mut s, &[1, 3, 999]);
     assert_eq!(s.items.len(), n - 2);
     assert_eq!((s.texts[&0].as_str(), s.texts[&1].as_str(), s.texts[&2].as_str()), ("t0", "t2", "t4"));
-    assert!(s.texts.get(&3).is_none());
+    assert!(!s.texts.contains_key(&3));
     assert_eq!(s.history.len(), 1);
     assert_eq!((s.history[0].text.as_str(), s.history[0].index), ("b", 2));
     let _ = std::fs::remove_dir_all(d.user.parent().unwrap());
@@ -159,7 +159,7 @@ fn teach_loop_with_empty_nocr_db() {
     assert_eq!(s.once.get(&0).and_then(|m| m.get(&r2.letter)).map(String::as_str), Some("x"));
     let ReadResult::Teach(_) = read(&mut s, &d, &cfg, 0).unwrap() else { panic!("ยังมีตัวที่ไม่รู้จัก") };
     teach(&mut s, &cfg, TeachAnswer::Stop).unwrap();
-    assert!(s.once.get(&0).is_none() && s.skip.get(&0).is_none() && s.pending.is_none());
+    assert!(!s.once.contains_key(&0) && !s.skip.contains_key(&0) && s.pending.is_none());
     assert!(teach(&mut s, &cfg, TeachAnswer::Skip).is_err(), "ไม่มีตัวที่รอสอนแล้ว");
     // เปิดงานใหม่ ฐานของผู้ใช้ถูกเปิดแทนฐานว่าง
     let s2 = load_nocr(&d, "nocr", "ทดสอบ").unwrap();

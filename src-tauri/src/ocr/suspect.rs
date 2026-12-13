@@ -57,7 +57,7 @@ pub fn check_line_raw(primary: &str, raw: &str, conf: Option<f32>, helpers: &[(S
     if norm(primary).is_empty() { r.push(Reason::Empty); }
     if primary.contains('*') { r.push(Reason::Unreadable); }
     if !unknown.is_empty() { r.push(Reason::Unknown { words: unknown.to_vec() }); }
-    if let Some(c) = conf { if c < conf_min { r.push(Reason::LowConf { conf: c }); } }
+    if let Some(c) = conf && c < conf_min { r.push(Reason::LowConf { conf: c }); }
     for (engine, text) in helpers {
         if !same_text(raw, text) { r.push(Reason::Disagree { engine: engine.clone(), text: text.clone() }); }
     }

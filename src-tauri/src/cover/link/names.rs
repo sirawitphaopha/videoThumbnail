@@ -71,14 +71,13 @@ pub fn parse_title(stem: &str) -> Title {
 /// ⑤ รูปตัดคำว่า poster cover folder เฉพาะหัวกับท้ายชื่อ · หนังไม่ตัด (The Final Cut · Cover)
 fn parse_name(stem: &str, image: bool) -> Title {
     let mut s = stem.trim().to_string();
-    if image && s.ends_with(')') {
-        if let Some(open) = s.rfind('(') {
+    if image && s.ends_with(')')
+        && let Some(open) = s.rfind('(') {
             let inner = &s[open + 1..s.len() - 1];
             if !inner.is_empty() && inner.len() <= 2 && inner.bytes().all(|c| c.is_ascii_digit()) {
                 s.truncate(open);
             }
         }
-    }
     // ดูวงเล็บกับจุดจากชื่อก่อนตัดเลข IMDb · ตัดแล้วคำถูกต่อด้วยช่องว่าง วงเล็บกับจุดหาย
     // (AUDIT ข้อ 76 ① · เดิม Dune (2021) tt1160419 ถูกนับว่าปีอาจเป็นส่วนของชื่อ ได้ไม่แน่ใจ)
     let marked = s.contains(['(', '[', '.', '_', '-']);
@@ -90,7 +89,7 @@ fn parse_name(stem: &str, image: bool) -> Title {
     let mut words: Vec<&str> = s.split(is_sep).filter(|w| !w.is_empty()).collect();
     let limit = year_limit();
     let is_year = |w: &str| w.len() == 4 && w.bytes().all(|c| c.is_ascii_digit()) && w.parse::<u32>().is_ok_and(|y| (1900..=limit).contains(&y));
-    let year_at = words.iter().enumerate().skip(1).filter(|(_, w)| is_year(w)).map(|(i, _)| i).last();
+    let year_at = words.iter().enumerate().skip(1).filter(|(_, w)| is_year(w)).map(|(i, _)| i).next_back();
     let year = year_at.and_then(|i| words[i].parse::<u32>().ok());
     // เลขปีเป็นคำสุดท้าย ไม่มีวงเล็บ คั่นด้วยช่องว่างล้วน · แบบ Silent.Orbit.2018 กับ iron-tide-2024 เป็นปีแน่ ไม่นับ
     let loose_year = year_at.is_some_and(|i| i + 1 == words.len()) && !marked;
@@ -122,11 +121,10 @@ fn parse_name(stem: &str, image: bool) -> Title {
 /// ชื่อเรื่องของไฟล์หนัง · ไฟล์ชื่อทั่วไป (movie.mkv) ใช้ชื่อโฟลเดอร์แทน
 pub fn movie_title(path: &Path) -> Title {
     let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    if GENERIC_STEMS.contains(&stem.to_lowercase().as_str()) {
-        if let Some(dir) = path.parent().and_then(|p| p.file_name()) {
+    if GENERIC_STEMS.contains(&stem.to_lowercase().as_str())
+        && let Some(dir) = path.parent().and_then(|p| p.file_name()) {
             return parse_name(&dir.to_string_lossy(), false);
         }
-    }
     parse_name(&stem, false)
 }
 

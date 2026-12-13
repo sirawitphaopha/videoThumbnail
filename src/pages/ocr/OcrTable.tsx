@@ -100,18 +100,27 @@ export function OcrTable({ rows, sel, setSel, onlyFlag, onlyForced, imgs, need, 
   // ซับพันภาพคือพันแถวต่อการวาดหนึ่งครั้ง (BUGS ข้อ 346.1 ⑦) · need เก็บในตัวผูก ใช้ตัวล่าสุดเสมอโดยไม่ต้องสร้างตัวดูใหม่
   const needRef = useRef(need);
   needRef.current = need;
+  const ioRef = useRef<IntersectionObserver | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) needRef.current(Number((e.target as HTMLElement).dataset.n)); }, { root: el, rootMargin: "300px 0px" });
+    ioRef.current = io;
     const watch = (n: Node) => { if (n instanceof HTMLElement) { if (n.matches("tr[data-n]")) io.observe(n); n.querySelectorAll("tr[data-n]").forEach((tr) => io.observe(tr)); } };
     const unwatch = (n: Node) => { if (n instanceof HTMLElement) { if (n.matches("tr[data-n]")) io.unobserve(n); n.querySelectorAll("tr[data-n]").forEach((tr) => io.unobserve(tr)); } };
     el.querySelectorAll("tr[data-n]").forEach((tr) => io.observe(tr));
     const mo = new MutationObserver((ms) => { for (const m of ms) { m.addedNodes.forEach(watch); m.removedNodes.forEach(unwatch); } });
     mo.observe(el, { childList: true, subtree: true });
     if (import.meta.env.DEV) { const w = window as unknown as { __ocrIoMade?: number }; w.__ocrIoMade = (w.__ocrIoMade ?? 0) + 1; }
-    return () => { mo.disconnect(); io.disconnect(); };
+    return () => { mo.disconnect(); io.disconnect(); ioRef.current = null; };
   }, []);
+  // ภาพถูกล้างทั้งชุด (วาดสีของ VobSub ใหม่) แถวที่อยู่ในกรอบอยู่แล้วไม่ได้เลื่อนเข้าใหม่ ตัวดูจึงไม่แจ้ง ภาพค้างเป็นกล่องโหลดทุกแถว
+  // ผูกแถวใหม่ให้ตัวดูแจ้งสถานะครั้งแรกอีกรอบ แถวที่เห็นจึงขอภาพใหม่ (เทสเต็มเครื่องบ้าน check-ocr · BUGS ข้อ 500)
+  useEffect(() => {
+    const el = box.current, io = ioRef.current;
+    if (!el || !io || imgs.size) return;
+    el.querySelectorAll("tr[data-n]").forEach((tr) => { io.unobserve(tr); io.observe(tr); });
+  }, [imgs]);
   // แถวที่เพิ่งผูก ตัวดูแจ้งสถานะครั้งแรกเองทันที แถวที่โผล่ในกรอบตอนเปลี่ยนตัวกรองจึงได้ขอภาพโดยไม่ต้องสั่งเพิ่ม
   // ตอนเปิดหน้าวาดก่อน 200 แถว (หรือถึงแถวที่เลือกอยู่บวก 60) จอขึ้นได้ทันที ที่เหลือวาดต่อหลังจอขึ้นหนึ่งเฟรม (ข้อ 346.1 ⑥)
   // แถวต่อท้ายข้างล่าง ตำแหน่งแถวที่เห็นอยู่ไม่ขยับ
@@ -293,7 +302,8 @@ export function ReviewOne({ rows, movie, imgs, need, sel, setSel, onTeach }: { r
   const cur = flagged[at];
   const r = cur?.x;
   useEffect(() => { if (cur && cur.k !== sel) setSel(cur.k); }, [cur?.k]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (r) need(r.item.n); }, [r?.item.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ภาพถูกล้างทั้งชุดแล้วขอใหม่ด้วย ไม่งั้นแบบตรวจทีละจุดค้างกล่องโหลดเหมือนตาราง (BUGS ข้อ 500)
+  useEffect(() => { if (r && !imgs.has(r.item.n)) need(r.item.n); }, [r?.item.n, imgs]); // eslint-disable-line react-hooks/exhaustive-deps
   const frame = useFrame(movie, r, true);
   const canTeach = MATCH.includes(useOcrJob().cfg.engine);
   if (!r || !cur) return <div className="ocr-onebody" data-ocr-one><div className="stat ok"><CardIcon kind="ok" /><div><b>ไม่มีจุดที่ต้องตรวจแล้ว</b><Phr>ทุกบรรทัดไม่มีจุดสงสัย หรือกดว่าถูกแล้วครบ ดูทุกภาพได้จากแบบตาราง</Phr></div></div></div>;

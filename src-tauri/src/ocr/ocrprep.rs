@@ -107,12 +107,12 @@ pub fn binarize_otsu(img: &RgbaImage) -> RgbaImage {
     for p in img.pixels() { hist[luma(p) as usize] += 1.0; }
     let sum: f64 = (0..256).map(|i| i as f64 * hist[i]).sum();
     let (mut sum_b, mut w_b, mut best, mut thr) = (0f64, 0f64, 0f64, 0usize);
-    for i in 0..256 {
-        w_b += hist[i];
+    for (i, &h) in hist.iter().enumerate().take(256) {
+        w_b += h;
         if w_b == 0.0 { continue; }
         let w_f = total - w_b;
         if w_f == 0.0 { break; }
-        sum_b += i as f64 * hist[i];
+        sum_b += i as f64 * h;
         let (m_b, m_f) = (sum_b / w_b, (sum - sum_b) / w_f);
         let v = w_b * w_f * (m_b - m_f) * (m_b - m_f);
         if v > best { best = v; thr = i; }
@@ -138,12 +138,12 @@ pub fn two_color_threshold(img: &RgbaImage) -> u32 {
     let total: f64 = hist.iter().sum();
     let sum_all: f64 = hist.iter().enumerate().map(|(i, v)| i as f64 * v).sum();
     let (mut w_b, mut s_b, mut best, mut otsu) = (0f64, 0f64, -1f64, DEFAULT);
-    for i in 0..hist.len() {
-        w_b += hist[i];
+    for (i, &h) in hist.iter().enumerate() {
+        w_b += h;
         if w_b == 0.0 { continue; }
         let w_f = total - w_b;
         if w_f <= 0.0 { break; }
-        s_b += i as f64 * hist[i];
+        s_b += i as f64 * h;
         let (m_b, m_f) = (s_b / w_b, (sum_all - s_b) / w_f);
         let v = w_b * w_f * (m_b - m_f) * (m_b - m_f);
         if v > best { best = v; otsu = i + 1; }

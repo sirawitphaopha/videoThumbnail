@@ -115,7 +115,7 @@ fn old_parse_bdn(xml: &str) -> ((u32, u32), Vec<BdnEvent>) {
         if p.len() != 4 { return 0; }
         // เฟรมเรตแบบ 23.976 ใช้นาฬิกา 24 เฟรมต่อวินาทีตามที่ BDN นับ แล้วคูณ 1.001 กลับเป็นเวลาจริง
         let nominal = fps.round().max(1.0);
-        let frames = ((p[0] * 3600.0 + p[1] * 60.0 + p[2]) * nominal + p[3]) as f64;
+        let frames = (p[0] * 3600.0 + p[1] * 60.0 + p[2]) * nominal + p[3];
         (frames * 1000.0 / fps).round() as i64
     };
     let mut out = vec![];

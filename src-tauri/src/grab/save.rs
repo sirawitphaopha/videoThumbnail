@@ -88,7 +88,7 @@ pub fn sub_lang(m: &SubMark) -> String {
     if ok(&l) { return l; }
     if !m.path.is_empty() && m.key.starts_with("p:") {
         let stem = Path::new(&m.path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        if let Some(c) = crate::merge::lang_from_name(&stem) { if ok(c) { return c.to_string(); } }
+        if let Some(c) = crate::merge::lang_from_name(&stem) && ok(c) { return c.to_string(); }
     }
     String::new()
 }
@@ -115,7 +115,7 @@ pub fn pick_tag(n: u32, lang: Option<&str>, key: &str, found: &[(u32, String, St
         let tag = calc::sub_tag(lang, k);
         let Some((_, _, p)) = found.iter().find(|(fn_, t, _)| *fn_ == n && *t == tag) else { return Ok(tag) };
         let rec = recorded.iter().find(|r| calc::same_path(Path::new(&r.path), Path::new(p)));
-        if rec.map_or(true, |r| r.track.is_empty() || r.track == key) { return Err(p.clone()); }
+        if rec.is_none_or(|r| r.track.is_empty() || r.track == key) { return Err(p.clone()); }
     }
     Err("ภาพของเฟรมนี้มีมากเกินไป".into())
 }

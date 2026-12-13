@@ -7,7 +7,7 @@ import { readFileSync } from "fs";
 const results = [];
 const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
 const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
-const sc = readFileSync("src-tauri/src/media/check/scan.rs", "utf8");
+const sc = readFileSync("src-tauri/src/media/check/scan.rs", "utf8").replace(/\r\n/g, "\n");
 
 const ek = slice(sc, "pub(crate) fn exit_kind", "\n}");
 check("ข้อ 4 ถอดไปแล้วล้ม นับเป็นตายกลางทาง ไม่ใช่ปกติ", ek.includes("else if !ok { Exit::Died }"), ek);

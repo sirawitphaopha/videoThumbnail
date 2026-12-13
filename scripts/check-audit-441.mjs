@@ -22,7 +22,7 @@ if (!(await up())) {
 const { chromium } = createRequire(import.meta.url)("playwright");
 const results = [];
 const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
-const rd = (f) => readFileSync(f, "utf8");
+const rd = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const ERR = "อ่านไฟล์ covers.json ไม่ได้ทั้งไฟล์หลักและไฟล์สำรอง จึงยังไม่บันทึกทับ เพื่อไม่ให้ข้อมูลเดิมหาย";
 
 // ---------------------------------------------------------------- ข้อ 10 หน้าจอ

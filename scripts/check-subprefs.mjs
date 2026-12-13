@@ -117,7 +117,7 @@ try {
   check("บันทึกเป็นไฟล์ชนิดเดิมแต่เปลี่ยนรหัสอักษร ประวัติเลิกทำยังอยู่ (เดิมเปิดไฟล์ใหม่ ประวัติหาย)", undoOk);
   await toSettings(); await seg("enc", "UTF-8"); await toSub();
   await saveAs(`${DIR}/out-utf8.srt`);
-  const u8 = readFileSync(`${DIR}/out-utf8.srt`, "utf8");
+  const u8 = readFileSync(`${DIR}/out-utf8.srt`, "utf8").replace(/\r\n/g, "\n");
   check("ตั้ง UTF-8 บันทึกจากไฟล์ที่มี BOM ได้ไฟล์ไม่มี BOM ข้อความที่แก้อยู่ครบ", head(`${DIR}/out-utf8.srt`) !== "ef bb bf" && u8.includes("บรรทัดปกติ แก้"), head(`${DIR}/out-utf8.srt`));
 
   // ---------- จำนวนฉบับบันทึกอัตโนมัติ (BUGS 244.2 · ลองจับเวลาจริง 30 วินาทีด้วยมือแล้ว ตัวตรวจเรียกคำสั่งตรงไม่ต้องรอ) ----------
@@ -157,7 +157,7 @@ try {
   await c.click(".se textarea"); await c.type("ซับใหม่ทดสอบ"); await sleep(400);
   await q(`window.__subSaveAs = ${JSON.stringify(`${DIR}/new-text.ass`)}; [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith("บันทึกกำลังบันทึก"))?.click(); return 1;`);
   await sleep(1500);
-  let nt = ""; try { nt = readFileSync(`${DIR}/new-text.ass`, "utf8"); } catch { /* ไม่มีไฟล์ */ }
+  let nt = ""; try { nt = readFileSync(`${DIR}/new-text.ass`, "utf8").replace(/\r\n/g, "\n"); } catch { /* ไม่มีไฟล์ */ }
   check("ซับตัวหนังสือใหม่ กดบันทึกครั้งแรกบันทึกไปที่ที่เลือก ไม่บันทึกทับในโฟลเดอร์ของโปรแกรม", nt.includes("ซับใหม่ทดสอบ") && nt.includes("[V4+ Styles]"), nt.slice(0, 60));
   await q("window.__subClear(); return 1;"); await sleep(600);
   await c.click("[data-sub-new-image]"); await sleep(600);

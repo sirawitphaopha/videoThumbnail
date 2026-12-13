@@ -59,7 +59,7 @@ fn decode_ticks_follow_hdmv_model() {
     assert_eq!(decode_ticks(EPOCH_START, W, H, &[(W, 100, 0)], &win(900)), 5832 + 540);
     // สองภาพสองกรอบ f = max(Wd, D0) + C0 แล้ว max(f, D0 + D1) + C1
     let two = vec![(0, 100, W, 100), (0, 900, W, 100)];
-    assert_eq!(decode_ticks(ACQUISITION, W, H, &[(W, 100, 0), (W, 100, 1)], &two), (1080 + 540).max(2160) + 540);
+    assert_eq!(decode_ticks(ACQUISITION, W, H, &[(W, 100, 0), (W, 100, 1)], &two), 2160 + 540);
     // ชุดล้างจอ ล้างเฉพาะกรอบที่ไม่มีภาพ
     assert_eq!(decode_ticks(NORMAL, W, H, &[], &two), 1080);
     assert_eq!(decode_ticks(EPOCH_START, W, H, &[], &[]), 5832);
@@ -126,7 +126,7 @@ fn palette_updates_in_decode_window_are_kept_and_retimed() {
     assert_eq!(st.late, 0, "{st:?}");
     assert_eq!(st.promoted, 0);
     let pals = v.iter().filter(|s| s.pal).count();
-    assert!(pals >= 33 && pals <= 40, "เก็บชุดเปลี่ยนจานสีเกือบครบ ได้ {pals} {st:?}");
+    assert!((33..=40).contains(&pals), "เก็บชุดเปลี่ยนจานสีเกือบครบ ได้ {pals} {st:?}");
     let k = v.iter().position(|s| s.pts == next).unwrap();
     let waiting = v[..k].iter().filter(|s| s.pts > v[k].dts).count();
     assert!(waiting < 8, "ชุดที่รอแสดงตอนบรรทัดถัดไปเริ่มถอด {waiting} ชุด");

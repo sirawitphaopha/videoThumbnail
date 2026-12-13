@@ -171,7 +171,7 @@ impl R128 {
     }
 
     /// สรุปผล (ค่า Momentary ทุก 0.1 วินาที, Integrated LUFS, LRA LU, True peak dBTP)
-    pub fn finish(mut self) -> (Vec<(f64, f64)>, Option<f64>, Option<f64>, Option<f64>) {
+    pub fn finish(mut self) -> LoudFinish {
         if self.seg_n > 0 {
             // ช่วงท้ายที่ไม่ครบ 100 ms เติมศูนย์ให้ครบเหมือนช่วงอื่น
             self.seg_n = self.seg_len;
@@ -202,3 +202,6 @@ impl R128 {
 #[cfg(test)]
 #[path = "loudness_tests.rs"]
 mod tests;
+
+/// ผลของ finish ความดังทุกช่วง กับค่ารวมสามค่า (clippy type_complexity BUGS ข้อ 500.7)
+pub type LoudFinish = (Vec<(f64, f64)>, Option<f64>, Option<f64>, Option<f64>);

@@ -216,7 +216,7 @@ fn real_encodes() {
     let _ = crate::app::tools::run_tool(&tools(), "ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000:duration=3", "-c:a", "pcm_s16le", tp.as_str()]);
     let freq_of = |p: &std::path::Path| -> (f64, f64) {
         let o = crate::app::tools::run_tool(&tools(), "ffmpeg", [OsStr::new("-v"), OsStr::new("error"), OsStr::new("-i"), p.as_os_str(), OsStr::new("-ac"), OsStr::new("1"), OsStr::new("-f"), OsStr::new("s16le"), OsStr::new("-")]).unwrap();
-        let s: Vec<i16> = o.stdout.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+        let s: Vec<i16> = o.stdout.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
         // ตัดหัวท้าย 0.3 วินาที (ตัวยืดเสียงเริ่มกับจบไม่นิ่ง)
         let cut = &s[14400.min(s.len())..s.len().saturating_sub(14400)];
         let ups = cut.windows(2).filter(|w| w[0] < 0 && w[1] >= 0).count() as f64;

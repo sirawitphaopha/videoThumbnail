@@ -228,13 +228,13 @@ fn two_glyph_target(r: &Rendered) -> Option<&Bmp> {
 fn train_one(o: &TrainOpts, db: &mut NOcrDb, text: &str, r: &Rendered, italic: bool, is_merged: bool, bigger: &[Option<&Bmp>], look: &[(String, Bmp)], rng: &mut Rng) -> bool {
     if let Some(item) = r.target() {
         let b = item.bmp.as_ref().unwrap();
-        let (m, _) = db.match_single(b, item.top, false, MAX_WRONG, false, false, Placement::Unknown);
+        let (m, _) = db.match_single(b, item.top, crate::ocr::nocr::Look::new(false, MAX_WRONG, false), false, Placement::Unknown);
         if m.is_some_and(|m| m.text == text || same_shape_sans(&m.text, text)) { return false; }
         // แท่งตรงเป็น l ของฟอนต์ไม่มีเชิงส่วนใหญ่ด้วย ตัว I จะเสมอกันแล้วแพ้ชนะตามลำดับ ปล่อยให้ตัวแก้คำตัดสิน I กับ l
         if matches!(text, "I" | "|") && solid_bar(b) { return false; }
         let mut c = NChar { text: text.into(), width: b.width() as i32, height: b.height() as i32, margin_top: item.top, italic, ..Default::default() };
         generate(o.lines + if is_merged { 20 } else { 0 }, false, &mut c, b, o.algo, rng);
-        if (b.width() * b.height()) as i32 <= SMALL_GLYPH_AREA - 1 { keep_lines_fitting_larger(&mut c, bigger); }
+        if ((b.width() * b.height()) as i32) < SMALL_GLYPH_AREA { keep_lines_fitting_larger(&mut c, bigger); }
         for (ot, ob) in look {
             if !ot.to_lowercase().eq(&text.to_lowercase()) { add_discriminative_lines(&mut c, b, ob, rng); }
         }
@@ -376,7 +376,7 @@ pub fn validation_glyphs(tools: &Path, work: &Path, db: &NOcrDb, o: &OptimizeOpt
     let mut texts: Vec<String> = vec![];
     for t in DEFAULT_CHARS.chars().map(|c| c.to_string()).chain(db.chars.iter().map(|c| c.text.clone())) {
         let mut cs = t.chars();
-        if let (Some(c), None) = (cs.next(), cs.next()) { if !c.is_whitespace() && !texts.contains(&t) { texts.push(t); } }
+        if let (Some(c), None) = (cs.next(), cs.next()) && !c.is_whitespace() && !texts.contains(&t) { texts.push(t); }
     }
     let mut out = vec![];
     for f in &fonts {

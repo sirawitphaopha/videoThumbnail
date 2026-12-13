@@ -234,11 +234,10 @@ pub fn lang_from_name(stem: &str) -> Option<&'static str> {
     let skip = |t: &str| t.chars().all(|c| c.is_ascii_digit()) || matches!(t, "forced" | "sdh" | "cc" | "default" | "full" | "delay" | "ms" | "tis620" | "cp874" | "utf8")
         || (t.ends_with("ms") && t.starts_with(|c: char| c.is_ascii_digit()));
     // คำท้ายสุดที่มีความหมาย
-    if let Some(last) = tokens.iter().rev().find(|t| !skip(t)) {
-        if let Some(c) = code(last) {
+    if let Some(last) = tokens.iter().rev().find(|t| !skip(t))
+        && let Some(c) = code(last) {
             return Some(c);
         }
-    }
     // คำไทยที่อยู่ท้ายสุดในชื่อ (คำบอกภาษามักอยู่หลังชื่อเรื่อง เช่น มวยไทย ซับอังกฤษ)
     if let Some((_, c)) = THAI_WORDS.iter().filter_map(|(w, c)| stem.rfind(w).map(|i| (i, *c))).max_by_key(|(i, _)| *i) {
         return Some(c);

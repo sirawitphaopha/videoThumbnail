@@ -39,7 +39,7 @@ fn opt_num(settings: &str, flag: &str) -> Option<String> {
     let parts: Vec<&str> = settings.split_whitespace().collect();
     for (i, p) in parts.iter().enumerate() {
         if *p == flag { return parts.get(i + 1).map(|x| x.to_string()); }
-        if let Some(rest) = p.strip_prefix(flag) { if !rest.is_empty() && rest.chars().next().is_some_and(|c| c.is_ascii_digit()) { return Some(rest.to_string()); } }
+        if let Some(rest) = p.strip_prefix(flag) && !rest.is_empty() && rest.chars().next().is_some_and(|c| c.is_ascii_digit()) { return Some(rest.to_string()); }
     }
     None
 }
@@ -53,7 +53,7 @@ pub fn hint_of(format: &str, e: &EncInfo) -> Option<String> {
     if lib.starts_with("LAME") {
         if let Some(v) = opt_num(&set, "-V") { return Some(format!("LAME โหมด VBR ระดับ V{v}")); }
         if let Some(b) = opt_num(&set, "--abr") { return Some(format!("LAME โหมด ABR {b} kbps")); }
-        if let Some(b) = opt_num(&set, "-b") { if e.mode.as_deref() == Some("CBR") || set.contains("--cbr") { return Some(format!("LAME โหมด CBR {b} kbps")); } }
+        if let Some(b) = opt_num(&set, "-b") && (e.mode.as_deref() == Some("CBR") || set.contains("--cbr")) { return Some(format!("LAME โหมด CBR {b} kbps")); }
         return Some(match e.mode.as_deref() { Some("VBR") => "LAME โหมด VBR".into(), Some("CBR") => "LAME โหมด CBR".into(), _ => "LAME".into() });
     }
     if format == "MPEG Audio" && !lib.is_empty() { return Some(format!("ไม่ได้มาจาก LAME ({lib})")); }

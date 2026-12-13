@@ -138,7 +138,7 @@ pub fn list_autosaves(dir: &Path) -> Vec<AutoItem> {
         let item: AutoItem = serde_json::from_slice(&std::fs::read(&p).ok()?).ok()?;
         Path::new(&item.path).exists().then_some(item)
     }).collect()).unwrap_or_default();
-    out.sort_by(|a, b| b.seq.cmp(&a.seq));
+    out.sort_by_key(|x| std::cmp::Reverse(x.seq));
     out
 }
 

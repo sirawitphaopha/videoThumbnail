@@ -53,11 +53,11 @@ fn aliases_and_photo_join_the_same_person() {
 fn keeps_fetching_while_core_fields_are_missing_or_chosen_site_untried() {
     let full = JavMeta { actresses: vec![act("A")], cover_url: "c".into(), tags: vec!["t".into()], release_date: "2024-01-01".into(), studio: "S".into(), ..site("r18.dev") };
     let tried = vec!["r18.dev".to_string()];
-    assert!(!need_more(&[full.clone()], &BTreeMap::new(), true, &tried), "ช่องหลักครบ ไม่ต้องดึงต่อ");
+    assert!(!need_more(std::slice::from_ref(&full), &BTreeMap::new(), true, &tried), "ช่องหลักครบ ไม่ต้องดึงต่อ");
     let no_cast = JavMeta { actresses: vec![], ..full.clone() };
-    assert!(need_more(&[no_cast.clone()], &BTreeMap::new(), true, &tried), "ไม่มีนักแสดง ดึงเว็บถัดไป");
+    assert!(need_more(std::slice::from_ref(&no_cast), &BTreeMap::new(), true, &tried), "ไม่มีนักแสดง ดึงเว็บถัดไป");
     assert!(!need_more(&[no_cast], &BTreeMap::new(), false, &tried), "ปิดเติมช่องว่าง เว็บแรกที่ได้จบเลยแบบเดิม");
-    assert!(need_more(&[full.clone()], &prio(&[("plot", "MGStage")]), false, &tried), "ตั้งเรื่องย่อเป็น MGStage ยังไม่ได้ลอง ดึงต่อ");
+    assert!(need_more(std::slice::from_ref(&full), &prio(&[("plot", "MGStage")]), false, &tried), "ตั้งเรื่องย่อเป็น MGStage ยังไม่ได้ลอง ดึงต่อ");
     let tried2 = vec!["r18.dev".to_string(), "MGStage".to_string()];
     assert!(!need_more(&[full], &prio(&[("plot", "MGStage")]), false, &tried2), "ลองแล้วแม้ไม่ได้ ไม่ดึงซ้ำ");
     assert!(need_more(&[], &BTreeMap::new(), false, &[]), "ยังไม่ได้สักเว็บ ดึงต่อ");

@@ -176,7 +176,7 @@ try {
   const KF = `${TMP}/ฉากตัด_keyframes.txt`;
   await q(`window.__vidKeysSave = ${JSON.stringify(KF)}; document.querySelector('[data-vmi=keyssave]').click(); return 1;`);
   await waitFor("return /บันทึกแล้ว/.test(document.querySelector('[data-vmsg]')?.innerText ?? '')");
-  const kft = existsSync(KF) ? readFileSync(KF, "utf8") : "";
+  const kft = existsSync(KF) ? readFileSync(KF, "utf8").replace(/\r\n/g, "\n") : "";
   check("บันทึกไฟล์ keyframe แบบ Aegisub v1 ได้ 96 192 288 384", kft === "# keyframe format v1\nfps 0\n96\n192\n288\n384\n", JSON.stringify(kft));
   // ไฟล์ของ x264 (บอกชนิดเฟรมทีละบรรทัด) เปิดได้
   const X264 = `${TMP}/x264.stats`;
@@ -226,7 +226,7 @@ try {
   const sv = await q(`return await window.__subEditSaveNew('ass', ${JSON.stringify(SAVED)});`);
   void sv;
   await waitFor(`return ${JSON.stringify(SAVED)} && !${S}.get().dirty`, 8000);
-  check("บันทึกเป็นไฟล์ ASS ใหม่ มีบรรทัด Video File ในไฟล์", existsSync(SAVED) && readFileSync(SAVED, "utf8").includes("Video File: ?dummy:23.976:1000:640:360:47:163:254:c"));
+  check("บันทึกเป็นไฟล์ ASS ใหม่ มีบรรทัด Video File ในไฟล์", existsSync(SAVED) && readFileSync(SAVED, "utf8").replace(/\r\n/g, "\n").includes("Video File: ?dummy:23.976:1000:640:360:47:163:254:c"));
   // ปิดวิดีโอจำลอง ค่าที่จำในไฟล์ถูกลบ แล้วภาพบอกว่าปิดวิดีโออยู่
   await q("document.querySelector('[data-vmenu]').click(); return 1;");
   await waitFor("return !!document.querySelector('[data-vmenupanel]')");

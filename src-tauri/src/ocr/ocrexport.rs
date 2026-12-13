@@ -142,7 +142,7 @@ pub fn formats(tools: &Path) -> Vec<ExpFormat> {
     ];
     if !crate::subtitle::pgs::seconv_exe(tools).exists() { return base(); }
     if let Some(v) = CACHE.get() { return v.clone(); }
-    let v = (|| {
+    let v = {
         let args: Vec<OsString> = vec!["formats".into(), "--json".into()];
         let out = crate::app::tools::run_tool_timeout(&tools.join("seconv"), "seconv", &args, std::time::Duration::from_secs(60)).ok();
         let json = out.and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok());
@@ -156,7 +156,7 @@ pub fn formats(tools: &Path) -> Vec<ExpFormat> {
             }
         }
         v
-    })();
+    };
     if v.len() > 2 { let _ = CACHE.set(v.clone()); }
     v
 }
@@ -180,13 +180,12 @@ fn seconv_to(tools: &Path, input: &Path, dir: &Path, name: &str, id: &str, enc: 
     match made {
         Some(p) if st.success() => {
             // SeConv เขียน UTF-8 มี BOM เสมอ · เลือกไม่มี BOM ตัดออกเอง
-            if enc == "utf8" {
-                if let Ok(b) = std::fs::read(&p) { if let Some(r) = b.strip_prefix(&[0xEF, 0xBB, 0xBF]) { std::fs::write(&p, r).map_err(|e| e.to_string())?; } }
-            }
+            if enc == "utf8"
+                && let Ok(b) = std::fs::read(&p) && let Some(r) = b.strip_prefix(&[0xEF, 0xBB, 0xBF]) { std::fs::write(&p, r).map_err(|e| e.to_string())?; }
             Ok(p)
         }
         _ => {
-            let why = msg.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with(['│', '┌', '└', '─', '╭', '╰'])).last().unwrap_or("").to_string();
+            let why = msg.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.starts_with(['│', '┌', '└', '─', '╭', '╰'])).unwrap_or("").to_string();
             Err(format!("SeConv แปลงไฟล์ไม่สำเร็จ {why}"))
         }
     }

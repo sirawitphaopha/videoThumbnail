@@ -4,6 +4,7 @@
 // ไดรฟ์ใกล้เต็มกับไดรฟ์เต็มใช้ทางลัดรุ่นทดสอบ (__driveSample __settingsFail) เพราะทำของจริงไม่ได้ · คืนค่ารูปกราฟกับแบบส่วนตั้งค่าแทร็กเดิมตอนจบ
 import { mkdirSync, readFileSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
+import { INSPIRED_CRATES } from "./lib/rust-crate-notes.mjs"; // ห้องสมุดแรงบันดาลใจ 3 ตัว (เพิ่ม 11 ธ.ค. 2569 d8672b2) ไม่มีวันที่เริ่มใช้กับดาว เดิมตัวตรวจจำ 264 ตัวตายตัว (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
 import { linesOf } from "./lib/lines.mjs";
 
 const OUT = "docs/report-2026-11-13/ชุด11";
@@ -144,7 +145,8 @@ try {
     return { head: t(h.querySelector('h4')), rows, one, marks: /·/.test(h.innerText) };`);
   const top = hist?.rows[0];
   check("ประวัติรุ่นของตัวแปลง ครั้งล่าสุด 13 ธ.ค. 2569 Monkey's Audio 13.50 → 13.61 อยู่บนสุด (BUGS 159 · อัปเดต 13 ธ.ค. 2569)", !!top && top.date === "13 ธ.ค. 2569" && top.ch.includes("Monkey's Audio รุ่น 13.50 → 13.61"), JSON.stringify(top));
-  check("ประวัติรุ่นเรียงจากล่าสุดลงไปครบ 5 ครั้ง ถึงครั้งแรก 6 พ.ย. 2569 ที่แนบ FFmpeg 9.0.2", !!hist && hist.rows.length === 5 && hist.rows.every((r, i) => !i || r.iso < hist.rows[i - 1].iso) && hist.rows.at(-1).ch[0] === "FFmpeg รุ่น 9.0.2 แนบมาครั้งแรก", hist?.rows.map((r) => r.iso).join(" "));
+  check("ประวัติรุ่นเรียงจากล่าสุดลงไปครบ 6 ครั้ง ถึงครั้งแรก 6 พ.ย. 2569 ที่แนบ FFmpeg 9.0.2", !!hist && hist.rows.length === 6 && // ครั้งที่ 6 Monkey's Audio 13.61 13 ธ.ค. 2569 (BUGS ข้อ 498.7)
+ hist.rows.every((r, i) => !i || r.iso < hist.rows[i - 1].iso) && hist.rows.at(-1).ch[0] === "FFmpeg รุ่น 9.0.2 แนบมาครั้งแรก", hist?.rows.map((r) => r.iso).join(" "));
   check("ประวัติรุ่น หัวข้อถูก ทุกบรรทัดอยู่บรรทัดเดียวที่หน้าต่าง 1280 และไม่มีจุดกลางคั่น", !!hist && hist.one && !hist.marks && hist.head === "ประวัติรุ่นของตัวแปลงที่แนบมา", JSON.stringify({ head: hist?.head, one: hist?.one, marks: hist?.marks }));
 
   // ---------- BUGS 122 หัวข้อขอบคุณ Aegisub ย้ายไปกลุ่มใช้สร้างโปรแกรม เพิ่ม mpv กับ Subtitle Edit ----------
@@ -200,8 +202,8 @@ try {
     await q("document.querySelector('[data-license-note]').scrollIntoView({ block: 'center' });"); await sleep(200);
     await c.click("[data-license-note] button"); await sleep(300);
     const tip = await q("const b = document.querySelector('.infotip'); if (!b) return null; const r = b.getBoundingClientRect(); return { title: b.innerText.split('\\n')[0].trim(), names: [...b.querySelectorAll('b')].map((x) => x.innerText.trim()), top: r.top, bottom: r.bottom, right: r.right, w: innerWidth, h: innerHeight };");
-    const NEED = ["MIT", "Apache-2.0", "BSD, BSD-2, BSD-3", "ISC", "MPL-2.0", "LGPL, LGPLv3", "GPLv2, GPLv3", "GPLv2 ขึ้นไป", "OFL", "Public Domain, CC0", "Unlicense", "ข้อตกลง MS", "ฟรีใช้ส่วนตัว", "ตามแต่ละชุด, ตามแต่ละรูป", "Anthropic", "ไอเดีย"];
-    check("ปุ่มหมายเหตุกางกล่องสัญญาอนุญาตแต่ละแบบ ครบ 16 ชื่อ อยู่ในจอ กว้างถึงขอบขวาโปรแกรม (BUGS 236.4 กับ 236.4.1)", tip && tip.title === "สัญญาอนุญาตแต่ละแบบ" && NEED.every((n) => tip.names.includes(n)) && tip.top >= 0 && tip.bottom <= tip.h && Math.abs(tip.right - (tip.w - 8)) <= 1, JSON.stringify(tip));
+    const NEED = ["MIT", "Apache-2.0", "BSD, BSD-2, BSD-3", "ISC", "MPL-2.0", "LGPL, LGPLv3", "GPLv2, GPLv3", "GPLv2 ขึ้นไป", "OFL", "Public Domain, CC0", "Unlicense", "ข้อตกลง MS", "ฟรีใช้ส่วนตัว", "ตามแต่ละชุด, ตามแต่ละรูป", "Anthropic", "ไอเดีย", "AGPL-3.0", "ข้อมูล", "แหล่งข้อมูล"]; // สองป้ายหลังมากับการ์ดคลังหนังผู้ใหญ่ (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
+    check("ปุ่มหมายเหตุกางกล่องสัญญาอนุญาตแต่ละแบบ ครบ 19 ชื่อ อยู่ในจอ กว้างถึงขอบขวาโปรแกรม (BUGS 236.4 กับ 236.4.1)", tip && tip.title === "สัญญาอนุญาตแต่ละแบบ" && NEED.every((n) => tip.names.includes(n)) && tip.top >= 0 && tip.bottom <= tip.h && Math.abs(tip.right - (tip.w - 8)) <= 1, JSON.stringify(tip));
     // ทุกป้ายบนการ์ดต้องมีคำอธิบายในกล่อง (ป้ายใหม่ที่ไม่มีคำอธิบาย ข้อนี้แดง)
     const tags = await q("return [...new Set([...document.querySelectorAll('[data-thanks-tag]')].flatMap((t) => t.innerText.replace(/\\s+/g, ' ').split(', ').map((x) => x.trim())))];");
     const covered = (t) => (tip?.names ?? []).some((n) => n.split(", ").includes(t)) || t.startsWith("ALAC") || t === "BSD-2" || t === "BSD-3";
@@ -215,7 +217,7 @@ try {
     const lic = await q("const d = document.querySelector('.dlg'); const t = document.querySelector('[data-lic-text]'); if (!d || !t) return null; const r = d.getBoundingClientRect(); return { title: d.innerText.split('\\n')[0].trim(), len: t.innerText.length, serde: t.innerText.includes('serde'), over: d.scrollWidth - d.clientWidth, top: r.top, bottom: r.bottom, h: innerHeight, np: !!d.querySelector('[data-lic-notepad]') };");
     check("กด THIRD-PARTY-Rust.txt แล้วหน้าต่างในโปรแกรมแสดงข้อความสัญญาเต็มไฟล์ ไม่ล้นแนวนอน อยู่ในจอ มีปุ่มเปิดใน Notepad (BUGS 236.2.1)", lic && lic.title === "THIRD-PARTY-Rust.txt" && lic.len > 20000 && lic.serde && lic.over <= 0 && lic.top >= 0 && lic.bottom <= lic.h && lic.np, JSON.stringify(lic));
     // BUGS 236.6 236.8 236.9 รายชื่อเป็นบูลเล็ตมีดาวกับคำอธิบายครบทุกตัว · ข้อความสัญญาสองคอลัมน์ ทุกก้อนมีคำแปลตามชนิด
-    const lv = await q("const items = document.querySelectorAll('[data-lic-item]').length, notes = [...document.querySelectorAll('[data-lic-note]')].map((n) => n.querySelector('.licstars').innerText.trim()); document.querySelector('[data-lic-tab=text]').click(); await new Promise((r) => setTimeout(r, 400)); const blocks = [...document.querySelectorAll('[data-lic-block]')]; const pair = blocks.slice(0, 3).map((b) => { const l = b.querySelector('.lictext').getBoundingClientRect(), r = b.querySelector('.licth').getBoundingClientRect(); return r.left >= l.right - 1 && Math.abs(r.top - l.top) < 2; }); return { items, notes: notes.length, starsOk: notes.every((x) => /^[★☆]{5}$/.test(x)), five: notes.filter((x) => x === '★★★★★').length, blocks: blocks.length, unknown: blocks.filter((b) => !b.dataset.licBlock).length, emptyTh: blocks.filter((b) => b.querySelector('.licthtext').innerText.trim().length < 40).length, pair: pair.every(Boolean) };");
+    const lv = await q("const items = document.querySelectorAll('[data-lic-item]').length, notes = [...document.querySelectorAll('[data-lic-note]')].map((n) => n.querySelector('.licstars').innerText.trim()); document.querySelector('[data-lic-tab=text]').click(); await new Promise((r) => setTimeout(r, 400)); const blocks = [...document.querySelectorAll('[data-lic-block]')]; const pair = blocks.slice(0, 3).map((b) => { const l = b.querySelector('.lictext').getBoundingClientRect(), r = b.querySelector('.licth').getBoundingClientRect(); return r.left >= l.right - 1 && Math.abs(r.top - l.top) < 2; }); return { items, notes: notes.length, starsOk: notes.every((x) => /^[★☆]{5}$/.test(x)), five: notes.filter((x) => x === '★★★★★').length, blocks: blocks.length, unknown: blocks.filter((b) => !b.dataset.licBlock).length, unknownText: blocks.filter((b) => !b.dataset.licBlock).map((b) => b.innerText.slice(0, 120)), emptyTh: blocks.filter((b) => b.querySelector('.licthtext').innerText.trim().length < 40).length, pair: pair.every(Boolean) };");
     check("รายชื่อห้องสมุด Rust เป็นบูลเล็ต ทุกตัวมีบรรทัดดาวห้าดวงกับคำอธิบาย มีตัวห้าดาว (BUGS 236.6 กับ 236.8)", lv.items >= 250 && lv.notes === lv.items && lv.starsOk && lv.five >= 5, JSON.stringify(lv));
     check("ข้อความสัญญาทุกก้อนจับชนิดได้ มีคำแปลไทยฝั่งขวาเคียงต้นฉบับ (BUGS 236.9)", lv.blocks > 100 && lv.unknown === 0 && lv.emptyTh === 0 && lv.pair, JSON.stringify(lv));
     const cols = await q("const g = [...document.querySelectorAll('.licusedgrid')].find((x) => x.children.length >= 20); if (!g) return null; return { n: g.children.length, cols: new Set([...g.children].map((c) => Math.round(c.getBoundingClientRect().left))).size };");
@@ -228,15 +230,15 @@ try {
     await c.click('[data-lic-tab="list"]'); await sleep(300);
     // BUGS 236.16 วันที่เริ่มใช้ทุกห้องสมุด · BUGS 236.17 ลิงก์ตรงแนวเดียวกันทุกแถว
     const col = await q("const urls = [...document.querySelectorAll('[data-lic-url]')].filter((u) => u.textContent); return { libs: document.querySelectorAll('[data-lic-lib]').length, since: document.querySelectorAll('[data-lic-since]').length, xs: new Set(urls.map((u) => Math.round(u.getBoundingClientRect().left))).size, urls: urls.length };");
-    check("ห้องสมุดทุกตัวมีวันที่เริ่มใช้ และลิงก์เริ่มที่แนวเดียวกันทุกแถว (BUGS 236.16 กับ 236.17)", col.libs > 250 && col.since === col.libs && col.urls > 200 && col.xs === 1, JSON.stringify(col));
+    check("ห้องสมุดทุกตัวมีวันที่เริ่มใช้ (เว้นห้องสมุดแรงบันดาลใจที่ไม่ได้คอมไพล์รวม) และลิงก์เริ่มที่แนวเดียวกันทุกแถว (BUGS 236.16 กับ 236.17)", col.libs > 250 && col.since === col.libs - INSPIRED_CRATES.length && col.urls > 200 && col.xs === 1, JSON.stringify(col));
     // BUGS 236.12 กรองดาวกับเรียงในแท็บรายชื่อห้องสมุด
     await c.click('[data-lic-filter] [aria-label="5 ดาว"]'); await sleep(250);
     const f5 = await q("return { n: document.querySelectorAll('[data-lic-lib]').length, all5: [...document.querySelectorAll('[data-lic-lib]')].every((x) => x.dataset.stars === '5'), label: document.querySelector('[data-lic-shown]').innerText.trim() };");
-    check("กรอง 5 ดาวเหลือเฉพาะห้องสมุดห้าดาว ตัวนับบอกจำนวนที่แสดง (BUGS 236.12)", f5.n >= 5 && f5.n < 20 && f5.all5 && f5.label === `แสดง ${f5.n} จาก 264`, JSON.stringify(f5));
+    check("กรอง 5 ดาวเหลือเฉพาะห้องสมุดห้าดาว ตัวนับบอกจำนวนที่แสดง (BUGS 236.12)", f5.n >= 5 && f5.n < 20 && f5.all5 && f5.label === `แสดง ${f5.n} จาก ${col.libs}`, JSON.stringify(f5));
     await c.click('[data-lic-filter] .seg button'); await sleep(150);
     await c.click('[data-lic-filter] .seg + .small + .seg button:nth-child(2)'); await sleep(250);
     const hi = await q("const s = [...document.querySelectorAll('[data-lic-lib]')].map((x) => Number(x.dataset.stars)); return { n: s.length, sorted: s.every((v, i) => i === 0 || s[i - 1] >= v), first: s[0], last: s[s.length - 1] };");
-    check("เรียงดาวมากก่อน ห้องสมุดครบ 264 ตัว ดาวเรียงจากมากไปน้อย (BUGS 236.12)", hi.n === 264 && hi.sorted && hi.first === 5 && hi.last === 1, JSON.stringify(hi));
+    check("เรียงดาวมากก่อน ห้องสมุดครบทุกตัว ดาวเรียงจากมากไปน้อย ห้องสมุดแรงบันดาลใจไม่มีดาวอยู่ท้าย (BUGS 236.12)", hi.n === col.libs && hi.sorted && hi.first === 5 && hi.last === (INSPIRED_CRATES.length ? 0 : 1), JSON.stringify(hi));
     await c.click('[data-lic-filter] .seg + .small + .seg button:nth-child(1)'); await sleep(200);
     // BUGS 236.2.2 ลิงก์ในไฟล์สัญญากดได้ · ไม่กดจริง เบราว์เซอร์จะเด้ง · ตรวจว่าลิงก์เป็นปุ่ม ไม่มีจุดหรือวงเล็บติดท้าย และคำสั่งไม่ยอมเปิดลิงก์นอกไฟล์
     const links = await q("const l = [...document.querySelectorAll('[data-lic-link]')]; return { n: l.length, bad: l.map((b) => b.getAttribute('data-lic-link')).filter((u) => !/^https:\\/\\/\\S+[^.,;:)\\]}>]$/.test(u)).slice(0, 5), serde: l.some((b) => b.getAttribute('data-lic-link') === 'https://github.com/serde-rs/serde') };");
@@ -264,7 +266,7 @@ try {
     await waitFor("return !!document.querySelector('[data-lic-tabs]');", 8000);
     // BUGS 236.10.1 ปุ่มขึ้นลง บนสุดมีแต่ปุ่มลง ล่างสุดมีแต่ปุ่มขึ้น กดลงแล้วไปถึงล่างสุด · BUGS 236.10.2 ปุ่มปิดมีไอคอน
     const j0 = await q("const d = document.querySelector('.dlg'); return { title: d.querySelector('h4').innerText.trim(), up: document.querySelector('[data-jump-up]').dataset.show, down: document.querySelector('[data-jump-down]').dataset.show, closeIcon: [...d.querySelectorAll('.acts button')].some((b) => b.innerText.trim() === 'ปิด' && b.querySelector('svg')) };");
-    const tabLbl = await q("return document.querySelector('[data-lic-tab=list]')?.innerText.replace(/\s+/g, ' ').trim() ?? '';");
+    const tabLbl = await q("return document.querySelector('[data-lic-tab=list]')?.innerText.replace(/\\s+/g, ' ').trim() ?? '';");
     check("แท็บรายชื่อของไฟล์ Rust เขียน รายชื่อ crate (ห้องสมุด Rust) (BUGS 311.1)", /^รายชื่อ crate \(ห้องสมุด Rust\) \d+$/.test(tabLbl), tabLbl);
     await c.click("[data-jump-down]"); await sleep(900);
     const j1 = await q("const d = document.querySelector('.dlg'); return { atEnd: d.scrollTop >= d.scrollHeight - d.clientHeight - 4, up: document.querySelector('[data-jump-up]').dataset.show, down: document.querySelector('[data-jump-down]').dataset.show, upClick: getComputedStyle(document.querySelector('[data-jump-up]')).pointerEvents, downClick: getComputedStyle(document.querySelector('[data-jump-down]')).pointerEvents };");
@@ -281,7 +283,7 @@ try {
   // ---------- BUGS 127 หัวข้อชนิดไฟล์ที่รองรับ (พี่กันสั่ง 15 พ.ย. 2569 "เขียนชนิดไฟล์ทั้งหมดที่โปรแกรมเรารองรับ เเล้วรายละเอียดคร่าวๆ เพราะเราจำไม่ได้") ----------
   // ป้ายนามสกุลต้องตรงกับรายการใน api.ts ที่ทุกหน้าใช้ (cargo test file_types_match_frontend ตรวจว่า api.ts ตรงกับฝั่ง Rust) · คำอธิบายบรรทัดเดียวทุกแถว ไม่ถ่าง
   {
-    const api = readFileSync("src/lib/api/files.ts", "utf8"); // รายการนามสกุลอยู่ api/files.ts ตั้งแต่แบ่งไฟล์ขั้น 6.1
+    const api = readFileSync("src/lib/api/files.ts", "utf8").replace(/\r\n/g, "\n"); // รายการนามสกุลอยู่ api/files.ts ตั้งแต่แบ่งไฟล์ขั้น 6.1
     const apiList = (name) => { const k = `export const ${name} = [`; const s = api.indexOf(k) + k.length; return api.slice(s, api.indexOf("]", s)).split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean).map((x) => x.toUpperCase()); };
     await c.setNav("types"); await sleep(400);
     const ft = await q("return [...document.querySelectorAll('[data-ft-group]')].map((g) => ({ g: g.getAttribute('data-ft-group'), t: g.querySelector('h4').innerText.trim(), rows: [...g.querySelectorAll('[data-ft-row]')].map((r) => ({ k: r.getAttribute('data-ft-row'), chips: [...r.querySelectorAll('.ftchip')].map((x) => x.innerText.trim()), over: r.scrollWidth - r.clientWidth })) }));");

@@ -175,7 +175,7 @@ mod lock_tests;
 /// ย้ายไม่สำเร็จหลังไฟล์เดิมลงถังขยะไปแล้ว ห้ามลบไฟล์ใหม่ บอกที่อยู่ของทั้งสองไฟล์ · เดิมลบไฟล์ใหม่ทิ้ง ทั้งเดิมทั้งใหม่หาย (ผู้ช่วยตรวจทาน R10)
 pub fn replace_with(partial: &Path, target: &Path) -> Result<(), String> {
     let had = target.exists();
-    if had { to_trash(target).map_err(|e| { let _ = std::fs::remove_file(partial); e })?; }
+    if had { to_trash(target).inspect_err(|_e| { let _ = std::fs::remove_file(partial); })?; }
     crate::cover::rename::move_no_replace(partial, target).map_err(|p| {
         if had { format!("เอาไฟล์ใหม่มาแทนไม่สำเร็จ {}  ไฟล์เดิมอยู่ในถังขยะ ไฟล์ใหม่อยู่ที่ {}", p.title, partial.display()) }
         else { let _ = std::fs::remove_file(partial); p.title }
@@ -350,7 +350,7 @@ pub(crate) fn trash_block(verified: bool, fixed_drive: impl FnOnce() -> bool, pa
 /// ชื่อเดียวกัน (MKV เป็น MKV · MP4 เป็น MP4) ต้องย้ายไฟล์เดิมออกก่อน แล้วค่อยเปลี่ยน .partial เป็นชื่อจริง · เปลี่ยนไม่สำเร็จ ย้ายไฟล์เดิมกลับที่เดิม
 /// ย้ายมาจาก poster.rs apply() ทั้งก้อนตอนทำหน้าเสียงและซับ (แผนเสียงและซับ ขั้น 1) ไม่ได้แก้พฤติกรรม
 pub fn finish_output(
-    app: &AppHandle, src: &Path, target: &Path, partial: &Path, original_mode: &str, verified: bool, untouched: &str, notes: &mut Vec<String>,
+    app: &AppHandle, src: &Path, target: &Path, partial: &Path, (original_mode, verified): (&str, bool), untouched: &str, notes: &mut Vec<String>,
 ) -> Result<(String, Option<String>), ApplyProblem> {
     use crate::cover::rename::move_no_replace;
     let dir = src.parent().map(Path::to_path_buf).unwrap_or_default();

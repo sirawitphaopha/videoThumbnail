@@ -204,11 +204,9 @@ pub fn rename_movie(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: Strin
         if let (Some(old), Some(settings)) = (old_path.as_ref(), app.try_state::<crate::app::store::SettingsStore>()) {
             let folder = crate::grab::names::folder_now(&settings);
             let mv = |a: &Path, b: &Path| move_no_replace(a, b).map_err(|e| e.title);
-            if let Ok(r) = crate::grab::names::rename_frames(old, Path::new(&m.path), folder.as_deref(), &mv) {
-                if !r.moved.is_empty() {
-                    if let Some(up) = lib.update_movie(&id, |x| crate::grab::names::remap_saved(&mut x.frames_saved, &r.moved)) { m = up; }
-                }
-            }
+            if let Ok(r) = crate::grab::names::rename_frames(old, Path::new(&m.path), folder.as_deref(), &mv)
+                && !r.moved.is_empty()
+                    && let Some(up) = lib.update_movie(&id, |x| crate::grab::names::remap_saved(&mut x.frames_saved, &r.moved)) { m = up; }
         }
         let _ = app.emit("movie-updated", &m);
         // ไฟล์เปลี่ยนชื่อแล้วจริง · บันทึกคลังไม่สำเร็จก็ยังนับว่าเปลี่ยนชื่อสำเร็จ อ่านโฟลเดอร์ครั้งหน้าคลังตามทันเอง (จำด้วยเลขประจำไฟล์)

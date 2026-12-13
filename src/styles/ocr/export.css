@@ -4,6 +4,8 @@
 /* ยืดเท่าที่เหลือระหว่างหัวหน้าต่างกับแถบปุ่ม (.dlg เป็น flex แนวตั้ง) · เดิมตั้งสูงเต็มหน้าต่าง เนื้อยาวเกิน หน้าต่างเลื่อนเองจนหัวหาย (พี่กันทัก "จะให้มันเลื่อนขึ้นทำไม") */
 /* เนื้อยาวกว่าที่เหลือเลื่อนในกรอบตัวเอง แถบปุ่มอยู่ล่างสุดตลอด (เดิมล้นทะลุแถบปุ่ม พี่กันทัก "ทับ" หน้าต่างตัวอ่านและชุดภาษา) */
 .ocr-dlg { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* หน้าต่างตัวเลือกการอ่าน แถวตัวตัดคำไทยที่เพิ่มรุ่น 0.11.7 ทำให้ล้นกรอบ 4 จุดต้องเลื่อน ลดระยะระหว่างแถวเฉพาะหน้าต่างนี้ (เทสเต็มเครื่องบ้าน check-ocr · BUGS ข้อ 500.7.3) */
+.ocr-dlg[data-ocr-options-dlg] { gap: 8px; }
 .ocr-fill { flex: 1; min-height: 150px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
 .ocr-pre { flex: 1; min-height: 0; margin: 0; overflow: auto; background: var(--win2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-family: var(--mono); font-size: 13px; line-height: 1.5; color: var(--txt); }
 /* ฝั่งไฟล์ที่จะได้กว้างที่สุด ฝั่งตั้งค่ากว้างเท่าที่ต้องใช้ (พี่กันสั่ง "ขยายให้สุด") */

@@ -22,16 +22,26 @@ export function proseLines(text) {
     .replace(/\b[\w-]+\.(?:rs|ts|tsx|mjs|js|json|md|css|html|toml|ps1|sh|py|csv|nfo|mkv|txt)\b/g, " "));
 }
 
-/** บรรทัดที่เป็นภาษาอังกฤษล้วน · คำอังกฤษตั้งแต่ 3 คำ และไม่มีอักษรไทย */
+/** คำอังกฤษที่เป็นประโยค · ตัดชื่อเทคนิคออก (มีขีด ขีดล่าง ตัวเลข ตัวใหญ่กลางคำ หรือตัวใหญ่ทั้งคำ เช่น check-convert grab_full JavDB BUGS) */
+export function proseWords(l) {
+  return l.split(/[^A-Za-z0-9_\-]+/).filter((w) => /^[A-Za-z]{2,}$/.test(w) && !/^[A-Z]{2,}$/.test(w) && !/[a-z][A-Z]/.test(w));
+}
+
+/** บรรทัดที่เป็นภาษาอังกฤษ
+ * ① คำอังกฤษตั้งแต่ 3 คำและไม่มีอักษรไทย
+ * ② ประโยคอังกฤษที่แปะคำไทยไว้นิดเดียว คำอังกฤษที่เป็นประโยคตั้งแต่ 4 คำ และตัวอักษรของคำเหล่านั้นมากกว่าอักษรไทยในบรรทัด
+ * (BUGS ข้อ 502 เดิมมีแค่ ① ประโยคอย่าง While the tests run, แคลร์ will update BUGS หลุดผ่านเพราะมีคำว่า แคลร์ คำเดียว) */
 export function englishLines(text) {
   const out = [];
   const raw = text.split("\n");
   const prose = proseLines(text);
   for (let i = 0; i < prose.length; i++) {
     const l = prose[i];
-    if (/[฀-๿]/.test(l)) continue;
-    const words = l.match(/[A-Za-z]{2,}/g) ?? [];
-    if (words.length >= 3) out.push((raw[i] ?? l).trim().slice(0, 120));
+    const thai = (l.match(/[\u0E00-\u0E7F]/g) ?? []).length;
+    let bad;
+    if (thai === 0) bad = (l.match(/[A-Za-z]{2,}/g) ?? []).length >= 3;
+    else { const w = proseWords(l); bad = w.length >= 4 && w.join("").length > thai; }
+    if (bad) out.push((raw[i] ?? l).trim().slice(0, 120));
   }
   return out;
 }

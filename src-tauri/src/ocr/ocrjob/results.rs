@@ -73,8 +73,8 @@ pub(crate) fn teach_req(s: &Session, cfg: &OcrCfg, index: usize, letter: usize, 
     let db_name = match cfg.engine.as_str() { "binary" => &cfg.bin_db, "own" => &cfg.own_db, _ => &cfg.nocr_db };
     // ตัวที่ใกล้ที่สุด ใช้ทางสุดท้ายแบบไม่จำกัดจุดผิด (เฉพาะฐานแบบเส้น)
     let guess = match (cfg.engine.as_str(), p.bmp.as_ref()) {
-        ("nocr", Some(b)) => s.nocr.as_ref().and_then(|n| n.1.match_single(b, p.top, true, 999, true, false, crate::ocr::nocr::Placement::Unknown).0).map(|c| c.text).unwrap_or_default(),
-        ("own", Some(b)) => s.own.as_ref().and_then(|n| n.1.match_single(b, p.top, true, 999, true, false, crate::ocr::nocr::Placement::Unknown).0).map(|c| c.text).unwrap_or_default(),
+        ("nocr", Some(b)) => s.nocr.as_ref().and_then(|n| n.1.match_single(b, p.top, crate::ocr::nocr::Look::new(true, 999, true), false, crate::ocr::nocr::Placement::Unknown).0).map(|c| c.text).unwrap_or_default(),
+        ("own", Some(b)) => s.own.as_ref().and_then(|n| n.1.match_single(b, p.top, crate::ocr::nocr::Look::new(true, 999, true), false, crate::ocr::nocr::Placement::Unknown).0).map(|c| c.text).unwrap_or_default(),
         _ => String::new(),
     };
     TeachReq { index, engine: cfg.engine.clone(), db: db_name.clone(), letter, image: png_url(parent), width: parent.width(), height: parent.height(), boxes, expand_max, top: p.top, guess }
@@ -123,13 +123,12 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
             let ctx = Ctx::new(prev.as_deref(), end_ms, next.map(|t| (t, "")));
             let mut lf = fx.fix(i, src, &ctx, cfg.guess);
             // ตัวเอียงที่เว้นวรรคหาย ลองใส่เว้นวรรคเพิ่ม ใช้เมื่อคำที่ไม่รู้จักน้อยกว่า · ตาม Subtitle Edit
-            if let Some(alt) = lr.as_ref().and_then(|r| if cfg.engine == "binary" { crate::ocr::binocr::italic_retry(r) } else if cfg.engine == "nocr" { crate::ocr::nocr_text::italic_retry(r) } else { None }) {
-                if !lf.unknown().is_empty() {
+            if let Some(alt) = lr.as_ref().and_then(|r| if cfg.engine == "binary" { crate::ocr::binocr::italic_retry(r) } else if cfg.engine == "nocr" { crate::ocr::nocr_text::italic_retry(r) } else { None })
+                && !lf.unknown().is_empty() {
                     let alt = if broke.is_some() { crate::ocr::ocrbreak::auto_break_line_max(&alt, &crate::ocr::ocrbreak::lang_of_dict(&cfg.dict), cfg.break_max) } else { alt };
                     let lf2 = fx.fix(i, &alt, &ctx, cfg.guess);
                     if lf2.unknown().len() < lf.unknown().len() { lf = lf2; }
                 }
-            }
             let unknown: Vec<String> = lf.unknown().iter().map(|p| p.word.clone()).collect();
             let guesses: Vec<(String, String)> = lf.guesses().into_iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
             let fixes: Vec<(String, String)> = lf.parts.iter().filter_map(|p| p.replacement.clone()).chain(lf.replacement.clone()).collect();

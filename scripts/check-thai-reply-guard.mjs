@@ -29,6 +29,11 @@ check("ข้อความไทยปนคำเทคนิค ลิงก
 const eng = "ตอนนี้กำลังทำข้อ 72\nNow writing merge tests.\nTaking a look at the screenshot of the new chip.\nOK\nทำต่อค่ะ";
 const got = englishLines(eng);
 check("บรรทัดอังกฤษล้วนโดนจับครบ บรรทัดไทยไม่โดน", got.length === 2 && got[0] === "Now writing merge tests." && got[1].startsWith("Taking a look"), got);
+// ข้อ 502 ประโยคอังกฤษที่แปะคำไทยคำเดียวต้องโดนจับ (ประโยคที่หลุดจริง 14 ธ.ค. 2569) ข้อความไทยปนชื่อเทคนิคไม่โดน
+const mixedBad = ["While the tests run, แคลร์ will update BUGS items 500.7 (clippy) and 500.8.", "A source-text test still looks for the old exact_pass line that แคลร์ changed in item 7.1, so แคลร์ will update that test to match the new code.", "Now แคลร์ will wait for the full test run to finish."];
+check("502 ประโยคอังกฤษที่มีคำว่า แคลร์ ปนโดนจับครบ", mixedBad.every((l) => englishLines(l).length === 1), mixedBad.map((l) => englishLines(l).length));
+const mixedOk = ["แคลร์จะรัน check-convert กับ check-graph ต่อค่ะ", "แคลร์จะลง cargo audit กับ just ให้ค่ะ", "ตัวอ่าน PaddleOCR Tesseract กับตัวอ่านแบบสอนเอง", "**justfile** คือไฟล์รวมคำสั่งที่ใช้บ่อยไว้ที่เดียว แล้วเรียกสั้น ๆ"];
+check("502 ข้อความไทยปนชื่อเทคนิคหรือคำอังกฤษไม่เกิน 3 คำไม่โดนจับ", mixedOk.every((l) => englishLines(l).length === 0), mixedOk.map((l) => englishLines(l)));
 check("คำอังกฤษสั้นสองคำไม่นับ (เช่น OK หรือ Linear Log)", englishLines("OK\nLinear Log").length === 0, englishLines("OK\nLinear Log"));
 check("บรรทัดหลังบล็อกโค้ดยังชี้บรรทัดถูก", englishLines("```\na\nb\n```\nThis line is English text").join() === "This line is English text", englishLines("```\na\nb\n```\nThis line is English text"));
 
@@ -54,7 +59,7 @@ check("บรรทัดอังกฤษใหม่หลังจากน�
 check("ไม่มีไฟล์บทสนทนา ปล่อยผ่านเงียบ", spawnSync(process.execPath, ["scripts/hooks/thai-reply-guard.mjs"], { input: "{}", encoding: "utf8" }).stdout === "", null);
 rmSync(dir, { recursive: true, force: true });
 
-const s = (() => { try { return JSON.parse(readFileSync(".claude/settings.json", "utf8")); } catch { return {}; } })();
+const s = (() => { try { return JSON.parse(readFileSync(".claude/settings.json", "utf8").replace(/\r\n/g, "\n")); } catch { return {}; } })();
 const cmds = (s.hooks?.Stop ?? []).flatMap((x) => x.hooks ?? []).map((h) => h.command ?? "");
 check("ตั้ง hook ชนิด Stop ใน .claude/settings.json เรียกสคริปต์นี้", cmds.some((c) => c.includes("scripts/hooks/thai-reply-guard.mjs")), cmds);
 

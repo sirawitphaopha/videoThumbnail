@@ -6,7 +6,6 @@ use super::*;
 #[allow(clippy::too_many_arguments)]
 /// full = ตอนบันทึกรูป อ่านความถี่ต่อเนื่องครบทุกช่วงไม่สุ่มข้าม คอลัมน์ถึง 8,192 (พี่กันเคาะ 9 พ.ย. 2569 "เอาเท่านี้")
 /// ดูบนจอยังสุ่มคอลัมน์ละ 3 ครั้ง ซูมจะได้ไม่ช้าลง
-#[allow(clippy::too_many_arguments)]
 /// nospec = ไม่ต้องใช้ภาพความถี่ (บันทึกรูปคลื่น) ไม่จองที่เก็บความถี่ (AUDIT ข้อ 108 · เดิม 8,192 คอลัมน์ 7.1 จองราว 270 MB ทั้งที่ไม่ได้ใช้)
 pub fn window_read(tools: &Path, path: &Path, track: &GTrack, t0: f64, t1: f64, cols: usize, bins: usize, log: bool, full: bool, nospec: bool, stop: &dyn Fn() -> bool) -> Result<Option<Window>, String> {
     let ch = track.names.len();
@@ -67,7 +66,7 @@ pub fn psd(tools: &Path, path: &Path, track: &GTrack, t0: f64, t1: f64, series: 
         }
         if let Some([a, b]) = ms {
             for (k, sign) in [(0usize, 1.0f32), (1, -1.0)] {
-                for j in 0..size { let i = (pos + j) % size; tmp[j] = (ring[a][i] + sign * ring[b][i]) * 0.5; }
+                for (j, t) in tmp.iter_mut().enumerate().take(size) { let i = (pos + j) % size; *t = (ring[a][i] + sign * ring[b][i]) * 0.5; }
                 one.iter_mut().for_each(|v| *v = 0.0);
                 sp.add_power(tmp, one);
                 for (x, o) in acc[series.len() + k].iter_mut().zip(one.iter()) { *x += o; }
@@ -78,8 +77,8 @@ pub fn psd(tools: &Path, path: &Path, track: &GTrack, t0: f64, t1: f64, series: 
         for i in 0..ch { ring[i][pos] = if f[i].is_finite() { f[i] } else { 0.0 }; }
         pos = (pos + 1) % size;
         frame += 1;
-        if frame as usize >= size && frame % hop as u64 == 0 {
-            if hop_i % every == 0 {
+        if frame as usize >= size && frame.is_multiple_of(hop as u64) {
+            if hop_i.is_multiple_of(every) {
                 step(&ring, pos, &mut sp, &mut tmp, &mut one, &mut acc);
                 count += 1;
             }

@@ -54,7 +54,7 @@ export const graphApi = {
   exist: (paths: string[]) => call<boolean[]>("graph_exist", { paths }),
   overview: (path: string, track: number) => call<GOverview | null>("graph_overview", { path, track }),
   /** nospec ไม่ต้องใช้ภาพความถี่ (บันทึกรูปคลื่น) ฝั่ง Rust ไม่จองที่เก็บ (AUDIT ข้อ 108) */
-  window: (path: string, track: number, t0: number, t1: number, cols: number, bins: number, log: boolean, full = false, nospec = false) => call<GWindow | null>("graph_window", { path, track, t0, t1, cols, bins, log, full, nospec }),
+  window: (path: string, track: number, t0: number, t1: number, cols: number, bins: number, log: boolean, full = false, nospec = false) => call<GWindow | null>("graph_window", { req: { path, track, t0, t1, cols, bins, log, full, nospec } }),
   /** ผลอ่านคลื่นที่เก็บไว้ในเครื่อง จำนวนไฟล์กับขนาดรวม · ล้างได้จากหน้าตั้งค่า */
   cacheInfo: () => call<{ files: number; bytes: number }>("graph_cache_info"),
   cacheClear: () => call<{ files: number; bytes: number }>("graph_cache_clear"),

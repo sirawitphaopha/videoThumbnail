@@ -36,13 +36,12 @@ pub fn cache_root(app: &AppHandle) -> Result<PathBuf, String> {
     if dir.is_empty() { return default_cache_root(app); }
     let root = PathBuf::from(dir).join("grab");
     static ALLOWED: Mutex<Option<PathBuf>> = Mutex::new(None);
-    if let Ok(mut a) = ALLOWED.lock() {
-        if a.as_deref() != Some(root.as_path()) {
+    if let Ok(mut a) = ALLOWED.lock()
+        && a.as_deref() != Some(root.as_path()) {
             let _ = std::fs::create_dir_all(&root);
             let _ = app.asset_protocol_scope().allow_directory(&root, true);
             *a = Some(root.clone());
         }
-    }
     Ok(root)
 }
 
@@ -68,8 +67,13 @@ pub(crate) fn full_args(movie: &Path, ss: f64, n0: u32, count: u32, dir: &Path, 
 
 /// ถอดภาพเต็ม count เฟรมตั้งแต่เฟรม n0 (ss คือเวลาแบบ seekOf ของเฟรม n0) · เฟรมที่มีไฟล์แล้วหน้าจอไม่ขอซ้ำ
 /// ส่ง { done: เฟรมที่เขียนเสร็จ, dir } ทุกครั้งที่ ffmpeg รายงาน แล้ว { end: true, dir } ตอนจบ · คืนจำนวนเฟรมที่เขียน
+/// คำขอถอดภาพเต็มของ grab_full · รวมค่าของคำขอเป็นก้อนเดียว หน้าจอส่ง { req: {...} } (clippy too_many_arguments BUGS ข้อ 500.5)
+#[derive(serde::Deserialize)]
+pub struct FullReq { pub movie: String, pub run: String, pub job: u64, pub ss: f64, pub n0: u32, pub count: u32 }
+
 #[tauri::command]
-pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss: f64, n0: u32, count: u32, out: Channel<serde_json::Value>) -> Result<u32, String> {
+pub async fn grab_full(app: AppHandle, req: FullReq, out: Channel<serde_json::Value>) -> Result<u32, String> {
+    let FullReq { movie, run, job, ss, n0, count } = req;
     let tools = tools_dir(&app)?;
     let dir = run_dir(&app, &run)?;
     if let Ok(mut r) = RUNNING.lock() { r.get_or_insert_with(HashSet::new).insert(job); }
@@ -85,9 +89,8 @@ pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss:
         let mut done = 0u32;
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if stopped(job) { let _ = child.kill(); break; }
-            if let Some(v) = line.strip_prefix("frame=").and_then(|v| v.trim().parse::<u32>().ok()) {
-                if v != done { done = v; let _ = out.send(json!({ "done": done, "dir": dir.to_string_lossy() })); }
-            }
+            if let Some(v) = line.strip_prefix("frame=").and_then(|v| v.trim().parse::<u32>().ok())
+                && v != done { done = v; let _ = out.send(json!({ "done": done, "dir": dir.to_string_lossy() })); }
         }
         let ok = child.wait().map(|s| s.success()).unwrap_or(false);
         let _ = out.send(json!({ "end": true, "dir": dir.to_string_lossy() }));
@@ -97,15 +100,15 @@ pub async fn grab_full(app: AppHandle, movie: String, run: String, job: u64, ss:
         if !ok && !stopped(job) { return Err(format!("ถอดภาพเต็มได้ {done} จาก {count} เฟรม แล้ว ffmpeg หยุดกลางทาง ไฟล์หนังช่วงนี้อาจเสีย")); }
         Ok(done)
     }).await.map_err(|e| e.to_string());
-    if let Ok(mut r) = RUNNING.lock() { if let Some(r) = r.as_mut() { r.remove(&job); } }
-    if let Ok(mut s) = STOPPED.lock() { if let Some(s) = s.as_mut() { s.remove(&job); } }
+    if let Ok(mut r) = RUNNING.lock() && let Some(r) = r.as_mut() { r.remove(&job); }
+    if let Ok(mut s) = STOPPED.lock() && let Some(s) = s.as_mut() { s.remove(&job); }
     res?
 }
 
 /// หยุดงานถอดภาพเต็ม
 #[tauri::command]
 pub fn grab_full_stop(job: u64) {
-    if running(job) { if let Ok(mut s) = STOPPED.lock() { s.get_or_insert_with(HashSet::new).insert(job); } }
+    if running(job) && let Ok(mut s) = STOPPED.lock() { s.get_or_insert_with(HashSet::new).insert(job); }
 }
 
 /// ลบไฟล์แคชของรอบที่อยู่นอกช่วง keep (เลขเฟรมรวมสองปลาย) · ไม่ส่งช่วง = ลบทั้งรอบ · คืนจำนวนไฟล์ที่ลบ

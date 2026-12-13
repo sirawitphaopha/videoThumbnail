@@ -160,7 +160,7 @@ impl BBmp {
     /// ตัว j เล็กตัวตรง · ตาม IsLowercaseJ
     pub fn is_lowercase_j(&self) -> bool {
         let (w, h) = (self.w, self.h);
-        if self.expand > 0 || self.y > 20 || h < w * 2 || w < 5 || w > 25 || h < 21 || h > 70 { return false; }
+        if self.expand > 0 || self.y > 20 || h < w * 2 || !(5..=25).contains(&w) || !(21..=70).contains(&h) { return false; }
         let t = self.hor_clear();
         if t[0] || t[1] { return false; }
         if (0..h / 2).any(|i| t[(h - i - 1) as usize]) { return false; }
@@ -182,7 +182,7 @@ impl BBmp {
     }
     pub fn is_colon(&self) -> bool {
         let (w, h) = (self.w, self.h);
-        if self.expand > 0 || self.y < 5 || self.y > 45 || w > h / 2 || w < 3 || w > 18 || h < 14 || h > 45 { return false; }
+        if self.expand > 0 || self.y < 5 || self.y > 45 || w > h / 2 || !(3..=18).contains(&w) || !(14..=45).contains(&h) { return false; }
         if self.colored * 2 > w * h { return false; }
         let t = self.hor_clear();
         if t[0] || t[1] || t[2] || t[(h - 1) as usize] || t[(h - 2) as usize] || t[(h - 3) as usize] { return false; }
@@ -191,13 +191,13 @@ impl BBmp {
     }
     pub fn is_dash(&self) -> bool {
         let (w, h) = (self.w, self.h);
-        if self.expand > 0 || self.y < 13 || h as f64 * 2.3 > w as f64 || w < 10 || w > 25 || h < 3 || h > 7 { return false; }
+        if self.expand > 0 || self.y < 13 || h as f64 * 2.3 > w as f64 || !(10..=25).contains(&w) || !(3..=7).contains(&h) { return false; }
         if self.colored + 7 < w * h { return false; }
         !self.hor_clear().iter().any(|c| *c) && !self.ver_clear().iter().any(|c| *c)
     }
     pub fn is_exclamation(&self) -> bool {
         let (w, h) = (self.w, self.h);
-        if self.expand > 0 || self.y > 20 || h < w + 10 || w < 3 || w > 17 || h < 21 || h > 50 { return false; }
+        if self.expand > 0 || self.y > 20 || h < w + 10 || !(3..=17).contains(&w) || !(21..=50).contains(&h) { return false; }
         if (h as f64 / w as f64) < 2.3 { return false; }
         let t = self.hor_clear();
         if t[(h - 1) as usize] || t[(h - 2) as usize] { return false; }
@@ -207,7 +207,7 @@ impl BBmp {
     }
     pub fn is_lowercase_l(&self) -> bool {
         let (w, h) = (self.w, self.h);
-        if self.expand > 0 || self.y > 20 || h < w + 10 || w < 4 || w > 17 || h < 21 || h > 50 { return false; }
+        if self.expand > 0 || self.y > 20 || h < w + 10 || !(4..=17).contains(&w) || !(21..=50).contains(&h) { return false; }
         !self.hor_clear().iter().any(|c| *c)
     }
     fn round_corners_clear(&self) -> bool {
@@ -216,7 +216,7 @@ impl BBmp {
     }
     pub fn is_c(&self) -> bool {
         let (w, h) = (self.w, self.h);
-        if self.expand > 0 || self.y > 20 || h < w + 1 || w < 12 || w > 49 || h < 15 || h > 55 { return false; }
+        if self.expand > 0 || self.y > 20 || h < w + 1 || !(12..=49).contains(&w) || !(15..=55).contains(&h) { return false; }
         if !self.round_corners_clear() || self.hor_clear().iter().any(|c| *c) || self.ver_clear().iter().any(|c| *c) { return false; }
         // halfHeightM1 = halfHeight-- ใน C# ได้ค่าเดิม แล้ว halfHeight ลดลงหนึ่ง
         let (hw, hm1, hh) = (w / 2 - 1, h / 2, h / 2 - 1);
@@ -224,7 +224,7 @@ impl BBmp {
     }
     pub fn is_o(&self) -> bool {
         let (w, h) = (self.w, self.h);
-        if self.expand > 0 || self.y > 20 || (h - w).abs() > (h as f64 / 6.0).round_ties_even() as i32 || w < 12 || w > 49 || h < 15 || h > 55 { return false; }
+        if self.expand > 0 || self.y > 20 || (h - w).abs() > (h as f64 / 6.0).round_ties_even() as i32 || !(12..=49).contains(&w) || !(15..=55).contains(&h) { return false; }
         if !self.round_corners_clear() || self.hor_clear().iter().any(|c| *c) || self.ver_clear().iter().any(|c| *c) { return false; }
         let (hw, hh, rl) = (w / 2 - 1, h / 2, w / 6);
         (hw - rl..hw + rl).all(|x| self.px(x, hh - 1) == 0 && self.px(x, hh) == 0 && self.px(x, hh + 1) == 0)
@@ -272,8 +272,8 @@ pub fn alike_nb(n: &Bmp, b: &BBmp) -> i32 {
 pub fn alike_bb(a: &BBmp, b: &BBmp) -> i32 {
     let max = a.w * a.h / 5;
     let mut d = 0;
-    for i in 0..(a.w * a.h) as usize {
-        if a.colors[i] != *b.colors.get(i).unwrap_or(&0) { d += 1; if d > max { return d + 10; } }
+    for (i, c) in a.colors.iter().enumerate().take((a.w * a.h) as usize) {
+        if c != b.colors.get(i).unwrap_or(&0) { d += 1; if d > max { return d + 10; } }
     }
     d
 }
@@ -504,7 +504,7 @@ pub fn teach_bitmap(list: &[Piece], idx: usize, count: usize, text: &str, italic
 pub fn nocr_fallback<'a>(db: &'a crate::ocr::nocr::NOcrDb, case: &'a Mutex<crate::ocr::nocr_text::CaseFixer>, max_wrong: i32, italic: f64)
     -> impl Fn(&Bmp, &[Piece], usize) -> Option<(String, bool, i32)> + 'a {
     move |parent, list, i| {
-        let m = db.get_match(parent, list, i, list[i].top, true, max_wrong, true, italic)?;
+        let m = db.get_match(parent, list, i, list[i].top, crate::ocr::nocr::Look::new(true, max_wrong, true).with_italic(italic))?;
         if m.text.is_empty() { return None; }
         let hit = Hit { text: m.text.clone(), italic: m.italic, expand_count: m.expand_count, piece: Some(i), margin_top: m.margin_top, height: m.height };
         let text = case.lock_or_recover().fix(&list[i], &hit);

@@ -16,7 +16,7 @@ if (!(await up())) {
 const { chromium } = createRequire(import.meta.url)("playwright");
 const results = [];
 const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
-const rd = (f) => { try { return readFileSync(f, "utf8"); } catch { return ""; } };
+const rd = (f) => { try { return readFileSync(f, "utf8").replace(/\r\n/g, "\n"); } catch { return ""; } }; // Windows core.autocrlf ได้ CRLF (BUGS ข้อ 500)
 const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
 
 // ---------------------------------------------------------------- ข้อ 34 ฟังก์ชันหน้าจอจริง

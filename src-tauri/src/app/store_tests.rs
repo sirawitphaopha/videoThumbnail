@@ -26,8 +26,7 @@ fn half_written_file_falls_back_to_backup() {
     let d = tmp_dir("เสีย");
     let p = d.join("settings.json");
     let st = SettingsStore::load(p.clone());
-    let mut s = Settings::default();
-    s.jpg_quality = 75;
+    let mut s = Settings { jpg_quality: 75, ..Settings::default() };
     st.save(&s).unwrap();
     s.jpg_quality = 60;
     st.save(&s).unwrap(); // ตอนนี้ .bak = 75 · ไฟล์จริง = 60
@@ -126,8 +125,7 @@ fn remembers_maximized_window() {
     let d = tmp_dir("จำหน้าต่าง");
     let p = d.join("settings.json");
     let st = SettingsStore::load(p.clone());
-    let mut s = Settings::default();
-    s.folders = vec!["D:\\หนัง".into()];
+    let s = Settings { folders: vec!["D:\\หนัง".into()], ..Settings::default() };
     st.save(&s).unwrap();
     *st.current.lock().unwrap() = s;
     st.remember_maximized(true);

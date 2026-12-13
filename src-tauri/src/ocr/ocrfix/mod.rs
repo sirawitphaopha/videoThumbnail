@@ -106,13 +106,12 @@ impl Strippable {
             loop {
                 let begin = start;
                 while start < end && s_start.contains(c[start]) { start += 1; }
-                if let Some(e) = find('}', start) {
-                    if e > start && start + 1 < end && c[start] == '{' && c[start + 1] == '\\' {
+                if let Some(e) = find('}', start)
+                    && e > start && start + 1 < end && c[start] == '{' && c[start + 1] == '\\' {
                         let next = if start + 2 < end { find('{', start + 2) } else { None };
                         if next.is_none_or(|n| n > e) { start = e + 1; }
                     }
-                }
-                if start < end && c[start] == '<' { if let Some(e) = find('>', start) { if e - start >= 2 { start = e + 1; } } }
+                if start < end && c[start] == '<' && let Some(e) = find('>', start) && e - start >= 2 { start = e + 1; }
                 if start <= begin { break; }
             }
         }
@@ -124,12 +123,11 @@ impl Strippable {
                 if end > start && c[end - 1] == '>' {
                     if end - start >= 4 && (ends_with(end, "</i>") || ends_with(end, "</b>") || ends_with(end, "</u>")) { end -= 4; }
                     if end - start >= 7 && ends_with(end, "</font>") { end -= 7; }
-                    if end > start && c[end - 1] == '>' {
-                        if let Some(lt) = (start..end - 1).rev().find(|&i| c[i] == '<') {
+                    if end > start && c[end - 1] == '>'
+                        && let Some(lt) = (start..end - 1).rev().find(|&i| c[i] == '<') {
                             let tag: String = c[lt + 1..end - 1].iter().collect();
                             if tag.starts_with("/c.") && !tag.contains(' ') && !tag.contains('\n') { end = lt; }
                         }
-                    }
                 }
                 if end >= begin { break; }
             }
@@ -319,9 +317,9 @@ impl FixEngine {
             w = result.trim_matches(|c| matches!(c, '\'' | '"' | '-')).to_string();
             if !ok && w != result && alt_ok(&w) { ok = true; }
             if !ok && self.hyphenated_parts_ok(&result, &line) { ok = true; }
-            if !ok { if let Some(f) = self.l_misread_as_i(&result) { result = f; res.parts[idx].guess_used = true; ok = true; } }
+            if !ok && let Some(f) = self.l_misread_as_i(&result) { result = f; res.parts[idx].guess_used = true; ok = true; }
             if !ok && self.dutch_capital_accent(&result) { ok = true; }
-            if !ok { if let Some(f) = self.accent_misread(&result) { result = f; res.parts[idx].guess_used = true; ok = true; } }
+            if !ok && let Some(f) = self.accent_misread(&result) { result = f; res.parts[idx].guess_used = true; ok = true; }
             if !result.is_empty() && !ok {
                 let mut guesses: Vec<String> = vec![];
                 let standalone = standalone(res, idx);
@@ -345,16 +343,14 @@ impl FixEngine {
                 }
             }
         }
-        if !ok && self.image_misreads {
-            if let Some(f) = bar_misread_by_case(&result) {
+        if !ok && self.image_misreads
+            && let Some(f) = bar_misread_by_case(&result) {
                 result = f;
                 res.parts[idx].guess_used = true;
                 ok = self.spelled(&result) || self.lists.has_name(result.trim_matches(|c| matches!(c, '\'' | '-')));
             }
-        }
-        if !ok && self.image_misreads {
-            if let Some(f) = self.split_at_overhang(&result) { result = f; res.parts[idx].guess_used = true; ok = true; }
-        }
+        if !ok && self.image_misreads
+            && let Some(f) = self.split_at_overhang(&result) { result = f; res.parts[idx].guess_used = true; ok = true; }
         res.parts[idx].fixed = result;
         res.parts[idx].ok = Some(ok);
     }

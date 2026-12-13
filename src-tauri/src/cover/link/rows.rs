@@ -79,13 +79,12 @@ fn fill_thumbs(data: &mut LinkFile, cache: &HashMap<String, (PathBuf, u32, u32)>
     let mut changed = false;
     for r in data.rows.iter_mut() {
         for p in [r.tall.as_mut(), r.wide.as_mut()].into_iter().flatten().chain(r.candidates.iter_mut()) {
-            if p.thumb.is_none() {
-                if let Some(h) = cache.get(&thumb_key(Path::new(&p.path))) {
+            if p.thumb.is_none()
+                && let Some(h) = cache.get(&thumb_key(Path::new(&p.path))) {
                     p.thumb = Some(h.0.to_string_lossy().to_string());
                     if p.width == 0 { p.width = h.1; p.height = h.2; }
                     changed = true;
                 }
-            }
         }
     }
     changed
@@ -100,8 +99,7 @@ fn start_thumbs(app: &AppHandle) {
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        loop {
-            let Ok(d) = dirs(&app) else { break };
+        while let Ok(d) = dirs(&app) {
             let (folders, mut loose) = { let x = store.data.lock().unwrap(); (x.image_folders.clone(), x.loose.clone()) };
             // รูปในแถวที่ไม่ได้อยู่ในโฟลเดอร์ที่เลือก (รูปข้างไฟล์หนัง) ก็ต้องมีภาพเล็ก
             loose.extend(store.data.lock().unwrap().rows.iter().flat_map(|r| [&r.tall, &r.wide]).flatten().map(|p| p.path.clone()));

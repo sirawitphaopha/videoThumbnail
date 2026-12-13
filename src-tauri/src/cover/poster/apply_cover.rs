@@ -3,6 +3,8 @@
 use super::*;
 use super::cover_plan::{plan_cover, propedit_args, OldAtt};
 use super::oldcover::keep_old;
+/// ตัวบอกความคืบหน้า (ขั้น เปอร์เซ็นต์ เวลาที่เหลือ ขั้นถัดไป) · ตั้งชื่อชนิดให้ clippy type_complexity (BUGS ข้อ 500)
+pub(crate) type EmitFn<'a> = &'a dyn Fn(&str, f64, Option<f64>, Option<&str>);
 
 /// ของที่งานใส่โปสเตอร์ทั้งสองทางใช้ (apply_cover.rs apply_new.rs) · รวมเป็นก้อนเดียว ไม่ต้องติดป้ายอนุญาตอาร์กิวเมนต์เยอะ
 pub(crate) struct ApplyJob<'a> {
@@ -25,7 +27,7 @@ pub(crate) struct ApplyJob<'a> {
     pub check_output: bool,
     /// เลขแทร็กที่ยอมทิ้งตอนส่งออก MP4
     pub drop: &'a [u64],
-    pub emit: &'a dyn Fn(&str, f64, Option<f64>, Option<&str>),
+    pub emit: EmitFn<'a>,
     pub stop: &'a dyn Fn() -> bool,
 }
 

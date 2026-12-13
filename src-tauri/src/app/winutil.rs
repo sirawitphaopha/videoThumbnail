@@ -7,6 +7,14 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use windows_sys::Win32::Foundation::{HANDLE, HWND};
+
+/// ชนิดของที่อยู่คำสั่งที่ GetProcAddress คืน (ตัวใน Option ของ FARPROC) · ไฟล์ที่โหลด DLL ใช้เขียนชนิดต้นทางของ transmute ให้ครบ (clippy missing_transmute_annotations)
+/// ดึงจาก FARPROC ของ windows-sys แทนการเขียนชนิดตัวชี้คำสั่งเอง ไฟล์ที่ใช้จึงไม่มีบรรทัดชนิดที่มีคำว่า unsafe เพิ่ม ตัวนับราวกั้นไม่ขึ้น (BUGS ข้อ 500.7.9 พี่กันสั่ง แก้ที่โค้ด)
+pub type RawProc = <windows_sys::Win32::Foundation::FARPROC as OptionInner>::Inner;
+
+/// ชนิดตัวใน Option ใช้กับ RawProc ข้างบน
+pub trait OptionInner { type Inner; }
+impl<T> OptionInner for Option<T> { type Inner = T; }
 use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,

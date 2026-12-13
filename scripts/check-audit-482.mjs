@@ -6,7 +6,7 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const rd = (f) => readFileSync(join(ROOT, f), "utf8");
+const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
 let pass = 0, failN = 0;
 const check = (name, ok, info = "") => { if (ok) pass++; else failN++; console.log(`${ok ? "ผ่าน" : "ตก  "} ${name}${ok ? "" : "  " + info}`); };
 

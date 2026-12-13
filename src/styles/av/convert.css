@@ -105,3 +105,6 @@
 .fontname { font-weight: 600; color: var(--txt); overflow-wrap: anywhere; }
 .fontmiss { color: var(--warn-ink); }
 .fontrow .cbx.dim { opacity: .45; }
+
+/* ปุ่มเฟืองข้างดรอปดาวน์แปลงเป็นสูงเท่าดรอปดาวน์ของแถว 34 จุด (BUGS ข้อ 500.8 เดิมปุ่มเล็ก 32 จุด) */
+.cqrow .btn[data-qto] { height: 34px; }

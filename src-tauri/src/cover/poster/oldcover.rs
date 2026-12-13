@@ -117,7 +117,7 @@ pub(crate) fn keep_old(app: &AppHandle, tools: &Path, file: &Path, atts: &[(Stri
 pub fn poster_old_covers(app: AppHandle, path: String) -> Result<Vec<OldCoverInfo>, String> {
     let root = root(&app)?;
     let mut list: Vec<OldCover> = load(&root).into_iter().filter(|x| same_path(&x.path, &path) && root.join(&x.file).exists()).collect();
-    list.sort_by(|a, b| b.at.cmp(&a.at));
+    list.sort_by_key(|x| std::cmp::Reverse(x.at));
     Ok(list.into_iter().map(|x| {
         let f = root.join(&x.file);
         let (width, height) = image::image_dimensions(&f).unwrap_or((0, 0));

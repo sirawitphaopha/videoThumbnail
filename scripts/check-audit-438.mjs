@@ -54,7 +54,7 @@ const cancel = await p.evaluate(async () => {
 });
 check("ข้อ 22 ยกเลิกเปิดซับรูปส่ง path กับ ff ของแทร็กนั้น", cancel.length === 1 && cancel[0]?.path === "D:\\หนัง\\A.mkv" && cancel[0]?.ff === 3, cancel);
 // อ่านจากไฟล์บนดิสก์ (vite แปลง JSX แล้ว ข้อความในหน้าไม่ตรงซอร์ส)
-const rd = (f) => readFileSync(f, "utf8");
+const rd = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const src = { iv: rd("src/components/subviewer/ImageView.tsx"), oo: rd("src/pages/ocr/OcrOpening.tsx"), op: rd("src/pages/ocr/OcrPage.tsx") };
 check("ข้อ 22 ตัวดูซับรูปส่งไฟล์กับแทร็กของตัวเอง", src.iv.includes("subApi.cancelImages(p.path, p.ff)"), null);
 check("ข้อ 22 หน้า OCR ส่งไฟล์กับแทร็กที่กำลังเปิดให้ปุ่มยกเลิก", src.oo.includes("subApi.cancelImages(p.path, p.ff)") && src.op.includes("<OcrOpening percent={job.openPercent} path={path} ff={ff} />"), null);

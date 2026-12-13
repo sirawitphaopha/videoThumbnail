@@ -6,7 +6,7 @@ import { readFileSync } from "fs";
 
 const results = [];
 const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
-const rd = (p) => { try { return readFileSync(p, "utf8"); } catch { return ""; } };
+const rd = (p) => { try { return readFileSync(p, "utf8").replace(/\r\n/g, "\n"); } catch { return ""; } };
 const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
 const R = "src-tauri/src/";
 // รูปแบบที่ราวกั้น Rust ใช้ อ่านจากไฟล์ตรง ๆ (import แล้วตัวราวกั้นจะรันทั้งตัว)

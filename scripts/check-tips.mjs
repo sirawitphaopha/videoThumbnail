@@ -9,7 +9,7 @@ import { dirname, join, relative } from "path";
 import { fileURLToPath } from "url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const rd = (f) => readFileSync(join(ROOT, f), "utf8");
+const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n"); // Windows core.autocrlf ได้ CRLF (BUGS ข้อ 500)
 if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const BASE = "http://127.0.0.1:1420", URL = `${BASE}/docs/mockups/theme-live-app.html`;
 const up = async () => { try { return (await fetch(URL)).ok; } catch { return false; } };

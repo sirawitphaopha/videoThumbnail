@@ -68,9 +68,8 @@ pub fn decode_at(b: &[u8], at: i64, w: usize, h: usize, bt709: bool) -> Vec<u8> 
                 let flag = d[3];
                 if flag & 0x80 != 0 && d.len() >= 11 { part.insert(id, (be(d, 7) as usize, be(d, 9) as usize, d[11..].to_vec())); }
                 else if let Some(e) = part.get_mut(&id) { e.2.extend_from_slice(&d[4..]); }
-                if flag & 0x40 != 0 {
-                    if let Some((ow, oh, data)) = part.remove(&id) { let px = unrle(&data, ow, oh); objs.insert(id, (ow, oh, px)); }
-                }
+                if flag & 0x40 != 0
+                    && let Some((ow, oh, data)) = part.remove(&id) { let px = unrle(&data, ow, oh); objs.insert(id, (ow, oh, px)); }
             }
             0x80 => {
                 out.fill(0);
@@ -131,7 +130,7 @@ pub fn image_rgba(img: &Image, w: usize, h: usize, coef709: bool, out709: bool) 
 /// สีแบบไม่คูณความโปร่งใสของทุกจุด · mangle คิดสีแบบตัวเล่น (ซับ TV.601 บนภาพ BT.709) · viv เพิ่มความสด
 pub fn straight_px(rgba: &[u8], mangle: bool, viv: f64) -> Vec<u8> {
     let mut out = vec![0u8; rgba.len()];
-    for (i, p) in rgba.chunks_exact(4).enumerate() {
+    for (i, p) in rgba.as_chunks::<4>().0.iter().enumerate() {
         if p[3] == 0 { continue; }
         let mut c = straight(p);
         if viv > 0.0 { c = vivid(c, viv); }
@@ -163,7 +162,7 @@ pub(crate) fn render_one(tools: &Path, work: &Path, doc: &SubDoc, fonts: Option<
 }
 
 /// วาดซับทุกเวลาใน times ทีละชุดไม่เกิน BATCH ภาพ ส่งภาพให้ on ทีละภาพตามลำดับ · กดหยุดตอบ stopped
-pub(crate) fn render_all(tools: &Path, sub: &Path, fonts: Option<&Path>, w: u32, h: u32, times: &[i64], on: &mut dyn FnMut(usize, &[u8]) -> Result<(), String>, cancel: &dyn Fn() -> bool) -> Result<(), String> {
+pub(crate) fn render_all(tools: &Path, sub: &Path, fonts: Option<&Path>, (w, h): (u32, u32), times: &[i64], on: &mut OnFrame<'_>, cancel: &dyn Fn() -> bool) -> Result<(), String> {
     let mut buf = vec![0u8; (w * h * 4) as usize];
     let mut pair: Vec<u8> = vec![];
     let mut k = 0;
@@ -181,3 +180,5 @@ pub(crate) fn render_all(tools: &Path, sub: &Path, fonts: Option<&Path>, w: u32,
     Ok(())
 }
 
+/// ตัวรับภาพทีละเฟรมจากตัววาด (clippy type_complexity BUGS ข้อ 500.7)
+pub(crate) type OnFrame<'a> = dyn FnMut(usize, &[u8]) -> Result<(), String> + 'a;

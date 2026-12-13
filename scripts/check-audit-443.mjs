@@ -10,7 +10,7 @@ import { readFileSync } from "fs";
 
 const results = [];
 const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
-const rd = (f) => readFileSync(f, "utf8");
+const rd = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n"); // เครื่อง Windows ที่ core.autocrlf เปิดได้ CRLF ข้อตรวจที่มี \n ในตัวค้นหาตกทั้งที่โค้ดถูก (BUGS ข้อ 500)
 const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
 
 const fj = rd("src-tauri/src/app/javmeta/fetch_json.rs");
@@ -30,9 +30,9 @@ check("ข้อ 23 สลับเป็น Subtitle Edit กลางคัน
 check("ข้อ 23 ช่องเลื่อนเวลาบอกว่าค่าติดลบใช้กับ Subtitle Edit ไม่ได้", left.includes("se && opts.delay < 0 && <span") && left.includes("data-icv-delay-bad"), null);
 
 const sv = rd("src-tauri/src/grab/save.rs");
-check("ข้อ 20 ตัวบันทึกนับว่ามีแล้วเฉพาะไฟล์นามสกุลเดียวกัน", sv.includes("pick_tag(it.n, lang.as_deref(), &key, &same_ext(&found, out_ext(&fmt, rich)), &recorded)"), null);
+check("ข้อ 20 ตัวบันทึกนับว่ามีแล้วเฉพาะไฟล์นามสกุลเดียวกัน", sv.includes("pick_tag(it.n, lang.as_deref(), &key, &same_ext(&found, out_ext(&fmt, rich, fi.png16)), &recorded)"), null); // รุ่น 0.13.12 เพิ่ม png16 (BUGS ข้อ 482.9)
 const oe = slice(sv, "pub fn out_ext", "\n}");
-check("ข้อ 20 นามสกุลตรงกับที่ตัวบันทึกเขียน (tiff เป็น tif · HDR เป็น heic)", oe.includes('"tiff" => "tif"') && oe.includes('if rich { return "heic"; }'), oe);
+check("ข้อ 20 นามสกุลตรงกับที่ตัวบันทึกเขียน (tiff เป็น tif · HDR เป็น heic)", oe.includes('"tiff" => "tif"') && oe.includes('if rich { return if fmt == "png" && png16 { "png" } else { "heic" }; }'), oe); // HDR เป็น heic เว้นตั้ง PNG 16 บิต (BUGS ข้อ 482.9)
 
 const ex = rd("src-tauri/src/media/extract/mod.rs");
 check("ข้อ 18 ที่ว่างคิดจากขนาดจริงของแทร็กหรือไฟล์แนบ", ex.includes("let need = need_space(&it.kind, src_size, j.as_ref().and_then(|j| known_bytes(j, it)));"), null);

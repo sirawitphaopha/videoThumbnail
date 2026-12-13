@@ -34,7 +34,8 @@ fn finds_folder_fonts_first_then_windows() {
     let hits = find(&sub, &["Georgia".into(), "tahoma".into(), "ฟอนต์ไม่มีในเครื่อง".into()]);
     assert_eq!(hits[0].from, "folder");
     assert!(hits[0].file.as_deref().unwrap().ends_with("f01.ttf"));
-    assert_eq!(hits[1].from, "system");
+    // ฟอนต์ที่ลงไว้กับ Windows มาได้สองที่ ทั้งเครื่อง (system) กับลงเฉพาะผู้ใช้ (user) · เครื่องบ้านมี Tahoma ลงเฉพาะผู้ใช้ ตัวค้นหยิบตัวนั้นก่อน (BUGS ข้อ 500)
+    assert!(matches!(hits[1].from.as_str(), "system" | "user"), "{}", hits[1].from);
     assert!(hits[1].file.as_deref().unwrap().to_lowercase().ends_with("tahoma.ttf"));
     assert!(hits[1].size > 0);
     assert_eq!((hits[2].file.as_deref(), hits[2].from.as_str()), (None, ""));

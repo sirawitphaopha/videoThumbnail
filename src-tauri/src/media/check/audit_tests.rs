@@ -28,7 +28,7 @@ fn ffprobe_time_is_made_relative() {
     assert_eq!(rel_time(3.0, 11.4), 0.0);
     // รอบสองต้องส่งเวลาเริ่มให้ ffprobe ทุกจุด ตรวจที่ซอร์ส แก้กลับแบบเดิมแล้วแดง
     let src = include_str!("scan.rs");
-    assert!(src.contains("exact_pass(tools, path, (sp.start - 5.0).max(0.0), sp.end + 15.0, offset)"));
+    assert!(src.contains("exact_pass(tools, path, (sp.start - 5.0).max(0.0), end + 15.0, offset)")); // end คือปลายช่วงที่ยืดถึงจุดเสียต้นไฟล์ (BUGS ข้อ 500.7.6)
     assert!(src.contains("last_t = rel_time(t, offset)"));
     assert!(src.contains("let (a, b) = (from + offset, to + offset);"));
 }

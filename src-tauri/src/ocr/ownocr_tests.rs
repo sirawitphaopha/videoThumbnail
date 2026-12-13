@@ -64,14 +64,22 @@ fn thai_test_sub_after_font_training() {
     let mut db = NOcrDb::empty(&work.join("th.nocr"));
     let mut rng = Rng::new(11);
     let mut learned = 0;
-    for (size, italic) in [(64.0, false), (52.0, false), (64.0, true)] {
-        let (n, skipped) = train_font(&tools, &work, &mut db, "Leelawadee UI", size, false, italic, 60, Algo::Random, &mut rng).unwrap();
+    let shows = crate::subtitle::subs::parse_sup(&std::fs::read(dir.join("th.sup")).unwrap());
+    let want: Vec<String> = std::fs::read_to_string(dir.join("th.truth.txt")).unwrap().lines().map(|l| l.replace('¶', "\n")).collect();
+    // ขนาดฝึกวัดจากภาพซับจริง ไม่ใช่ค่าตายตัว · SeConv (SkiaSharp) อ่านขนาดฟอนต์ของ ASS เป็นพอยต์ libass ที่ตัวฝึกใช้อ่านเป็นจุดภาพ
+    // ตัวอักษรในซับใหญ่กว่าที่ฝึกที่ขนาด 64 ราว 1.34 เท่า ตัวสอนเองจับคู่ไม่ได้ ถูกทั้งภาพ 0 จาก 17 (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.7.7)
+    // วาดบรรทัดแรกที่ขนาด 64 เทียบความสูงหมึกกับภาพซับบรรทัดเดียวกัน ได้ตัวคูณ ผลจึงเหมือนกันทุกเครื่องไม่ว่าตัววาดหรือฟอนต์รุ่นไหน
+    let ink_h = |img: &image::RgbaImage| { let two = crate::ocr::ocrprep::make_two_color(img, 200); let rows: Vec<u32> = (0..two.height()).filter(|&y| (0..two.width()).any(|x| two.get_pixel(x, y)[3] > 0)).collect(); rows.last().map(|l| l - rows[0] + 1).unwrap_or(1) as f32 };
+    let probe = crate::ocr::nocr_train::render_with(&tools, &work, &[want[0].clone()], "", 1.7, "Leelawadee UI", 64.0, false, false).unwrap().remove(0).expect("วาดบรรทัดแรกไม่ได้");
+    let scale = ink_h(&shows[0].img) / ink_h(&probe.two);
+    eprintln!("ตัวคูณขนาดจากภาพซับ {scale:.3}");
+    assert!((0.5..2.5).contains(&scale), "ตัวคูณขนาดผิดปกติ {scale}");
+    for (size, italic) in [(64.0, false), (60.0, false), (68.0, false), (52.0, false), (64.0, true), (68.0, true)] {
+        let (n, skipped) = train_font(&tools, &work, &mut db, crate::ocr::ownocr::FontSpec { name: "Leelawadee UI", size: size * scale, bold: false, italic }, crate::ocr::ownocr::LineGen { lines: 60, algo: Algo::Random }, &mut rng).unwrap();
         eprintln!("ฝึก {size} ตัวเอียง {italic} ได้ {n} ก้อน ข้าม {skipped:?}");
         learned += n;
     }
     assert!(learned > 100);
-    let shows = crate::subtitle::subs::parse_sup(&std::fs::read(dir.join("th.sup")).unwrap());
-    let want: Vec<String> = std::fs::read_to_string(dir.join("th.truth.txt")).unwrap().lines().map(|l| l.replace('¶', "\n")).collect();
     let reader = OwnReader;
     let (mut ok, mut bad, mut edits, mut total) = (0, vec![], 0, 0);
     for (k, (s, w)) in shows.iter().zip(&want).enumerate() {
@@ -85,6 +93,7 @@ fn thai_test_sub_after_font_training() {
     let cer = edits as f64 * 100.0 / total as f64;
     eprintln!("ตัวสอนเองอ่านซับไทยถูกทั้งภาพ {ok} จาก {} ภาพ อักขระผิด {edits} จาก {total} ({cer:.2}%) · ผิด {bad:?}", shows.len());
     let _ = std::fs::remove_dir_all(&work);
+    // 13 ธ.ค. 2569 เครื่องบ้าน หลังวัดขนาดจากภาพ ตัดก้อนที่วรรณยุกต์ชนหัว และชดเชยตัวเอียง ถูกทั้งภาพ 14 จาก 17 อักขระผิด 1.83% (เดิม 0 จาก 17 · 8.62%)
     // ผลวันที่เขียน 16 พ.ย. 2569 ถูกทั้งภาพ 9 จาก 17 · ตัวคล้าย (ึ ื, ้ ๊ บนสระ, ช ซ, ก ค ขนาดเล็ก) กับตัวเอียงยังพลาด เกณฑ์กันผลแย่ลง
     assert!(ok >= 9 && cer <= 3.0, "ตัวสอนเองแย่ลง ถูก {ok} อักขระผิด {cer:.2}%");
 }

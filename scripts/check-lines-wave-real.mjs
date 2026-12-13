@@ -3,7 +3,7 @@
 // เพลงยาว D:\dev\tmp\ชั้นเทสไฟล์ค้าง\เพลงยาว.wav (เสียงชมพู 40 นาที สร้างด้วย ffmpeg) · อ่านอย่างเดียว
 import { existsSync, readFileSync } from "node:fs";
 // เลขรุ่นปัจจุบันอ่านจาก package.json ไม่เขียนตายตัว ขยับรุ่นแล้วไม่ต้องแก้ตัวตรวจ
-const VER = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+const VER = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8").replace(/\r\n/g, "\n")).version;
 const VER_RE = new RegExp(VER.split(".").join("\\."));
 import { connect, sleep } from "./lib/cdp-client.mjs";
 

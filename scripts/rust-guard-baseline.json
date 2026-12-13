@@ -90,7 +90,7 @@
    "expect": 0,
    "unsafe": 0,
    "allowFile": 0,
-   "allowLine": 3
+   "allowLine": 2
   },
   "audio/convert/mod.rs": {
    "unwrap": 0,
@@ -106,17 +106,10 @@
    "allowFile": 1,
    "allowLine": 1
   },
-  "audio/encode/mod.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
   "audio/graphimg/mod.rs": {
    "unwrap": 0,
    "expect": 0,
-   "unsafe": 25,
+   "unsafe": 23,
    "allowFile": 1,
    "allowLine": 0
   },
@@ -184,11 +177,11 @@
    "allowLine": 1
   },
   "lib.rs": {
-   "unwrap": 1,
+   "unwrap": 0,
    "expect": 1,
    "unsafe": 0,
    "allowFile": 0,
-   "allowLine": 2
+   "allowLine": 1
   },
   "media/bitrate.rs": {
    "unwrap": 1,
@@ -387,7 +380,7 @@
    "allowLine": 0
   },
   "ocr/ownocr.rs": {
-   "unwrap": 6,
+   "unwrap": 4,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 2,
@@ -492,7 +485,7 @@
    "allowLine": 0
   },
   "subtitle/vobsub.rs": {
-   "unwrap": 3,
+   "unwrap": 2,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,

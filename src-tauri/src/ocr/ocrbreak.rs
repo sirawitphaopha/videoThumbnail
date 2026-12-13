@@ -58,15 +58,14 @@ pub fn remove_html_tags(input: &str, also_ssa: bool) -> String {
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
     while i < cs.len() {
-        if cs[i] == '<' {
-            if let Some(end) = cs[i..].iter().position(|&c| c == '>') {
+        if cs[i] == '<'
+            && let Some(end) = cs[i..].iter().position(|&c| c == '>') {
                 let tag: String = cs[i + 1..i + end].iter().collect::<String>().to_lowercase();
                 let name = tag.strip_prefix('/').unwrap_or(&tag);
                 let known = matches!(name, "i" | "b" | "u" | "box" | "v" | "c" | "font")
                     || name.starts_with("font ") || name.starts_with("v ") || name.starts_with("v.") || name.starts_with("c.");
                 if known { i += end + 1; continue; }
             }
-        }
         out.push(cs[i]);
         i += 1;
     }
@@ -314,19 +313,16 @@ fn text_split(text: &str, max: usize, lang: &str, line_ending_early: bool) -> Op
         };
         if let Some(b) = min_by(&splits, dialog, |p| p.diff_avg_px(space)) { return Some(b.joined()); }
     }
-    if line_ending_early {
-        if let Some(b) = min_by(&splits, |p| p.line_len_ok(max) && ends_with(p, END_LINE_CHARS), |p| p.diff_avg_px(space)) { return Some(b.joined()); }
-    }
-    if COMMA_EARLY {
-        if let Some(b) = min_by(&splits, |p| p.line_len_ok(max) && ends_with(p, COMMAS), |p| p.diff_avg_px(space)) { return Some(b.joined()); }
-    }
+    if line_ending_early
+        && let Some(b) = min_by(&splits, |p| p.line_len_ok(max) && ends_with(p, END_LINE_CHARS), |p| p.diff_avg_px(space)) { return Some(b.joined()); }
+    if COMMA_EARLY
+        && let Some(b) = min_by(&splits, |p| p.line_len_ok(max) && ends_with(p, COMMAS), |p| p.diff_avg_px(space)) { return Some(b.joined()); }
     // ใช้ความกว้างพิกเซล (AutoBreakUsePixelWidth) · ถ้าจุดที่ได้บรรทัดบนยาวกว่า ลองแบบเอียงให้บรรทัดล่างยาวกว่า 5%
     let mut best = min_by(&splits, |p| p.line_len_ok(max), |p| p.diff_avg_px(space));
-    if let Some(b) = best {
-        if !b.bottom_heavy() {
+    if let Some(b) = best
+        && !b.bottom_heavy() {
             best = min_by(&splits, |p| p.line_len_ok(max), |p| p.diff_avg_px_bottom(space)).or(best);
         }
-    }
     if let Some(b) = best { return Some(b.joined()); }
     if let Some(b) = min_by(&splits, |_| true, |p| p.diff_avg()) { return Some(b.joined()); }
     min_by(&all_refs, |_| true, |p| p.diff_avg()).map(|b| b.joined())
@@ -448,14 +444,13 @@ pub fn auto_break_line_private(input: &str, max_len: usize, merge_shorter: usize
                 i = e + 1;
                 continue;
             }
-        } else if c == '{' && cs.get(i + 1) == Some(&'\\') {
-            if let Some(e) = cs[i..].iter().position(|&x| x == '}').map(|p| p + i) {
+        } else if c == '{' && cs.get(i + 1) == Some(&'\\')
+            && let Some(e) = cs[i..].iter().position(|&x| x == '}').map(|p| p + i) {
                 let tag: String = cs[i..=e].iter().collect();
                 tags.entry(n_plain).and_modify(|t| t.push_str(&tag)).or_insert(tag);
                 i = e + 1;
                 continue;
             }
-        }
         plain.push(c);
         n_plain += 1;
         i += 1;
@@ -463,16 +458,14 @@ pub fn auto_break_line_private(input: &str, max_len: usize, merge_shorter: usize
     let mut s = text_split(&plain, max_len, lang, line_ending_early).unwrap_or(plain);
     s = reinsert_html_tags(&s.replace('\n', " \n"), &tags);
     // แท็กปิดที่ตกไปหัวบรรทัดล่าง ย้ายกลับไปท้ายบรรทัดบน
-    if let Some(idx) = s.find("\n</") {
-        if s[..idx].chars().count() > 2 {
-            if let Some(end) = s[idx + 2..].find('>').map(|p| p + idx + 2) {
+    if let Some(idx) = s.find("\n</")
+        && s[..idx].chars().count() > 2
+            && let Some(end) = s[idx + 2..].find('>').map(|p| p + idx + 2) {
                 let tag = s[idx + 1..=end].to_string();
                 s.insert_str(idx, &tag);
                 let from = idx + tag.len() + 1;
                 s.replace_range(from..from + tag.len(), "");
             }
-        }
-    }
     s.replace(" \n", "\n").replace("\n ", "\n").trim_end().to_string()
 }
 

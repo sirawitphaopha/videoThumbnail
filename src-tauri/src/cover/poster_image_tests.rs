@@ -184,7 +184,7 @@ fn every_accepted_format_decodes() {
 fn heic_full_size_and_display_p3_is_converted() {
     // รูปจาก iPhone ของพี่กัน ใช้รูปแรกที่มี · IMG_4149 อยู่เครื่อง รพ. · IMG_6960 อยู่เครื่องบ้าน (พี่กันหามาแทน 13 ธ.ค. 2569 "ใช้อันนี้เเทน")
     //   ทั้งสองรูปแบ่งเป็นตารางชิ้นละ 512 จุด โปรไฟล์สี Display P3 · ขนาดต่างกันตามกล้อง
-    let found = [("IMG_4149.HEIC", (5712, 4284)), ("IMG_6960.HEIC", (4032, 3024))]
+    let found = [("IMG_4149.HEIC", (5712, 4284)), ("IMG_6960.HEIC", (3024, 4032))] // IMG_6960 เป็นรูปแนวตั้ง ตัวถอดหมุนตามที่กล้องจด ได้กว้าง 3024 สูง 4032 (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
         .into_iter().map(|(n, wh)| (img_dir().join(n), wh)).find(|(p, _)| p.exists());
     assert!(found.is_some(), "ไม่มีรูป HEIC ของพี่กันในไฟล์ทดสอบ · คัดลอก test-media/จากพี่กัน/IMG_4149.HEIC หรือ IMG_6960.HEIC ไป test-media/สร้าง/รูป/ (ไฟล์นี้ไม่ขึ้น git · make-test-media.mjs คัดลอกให้)");
     let (p, full) = found.unwrap();

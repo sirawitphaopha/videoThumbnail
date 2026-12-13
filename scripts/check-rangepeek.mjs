@@ -284,7 +284,7 @@ if (gt.dd) {
   check("175.40 กดชื่อหนังแล้วขึ้นรายการ เลือกไฟล์จากเครื่องกับหนังบนชั้นวาง", opts.length >= 2 && opts[0].includes("เลือกไฟล์จากเครื่อง"), JSON.stringify(opts));
   await p.keyboard.press("Escape"); await sleep(200);
 }
-check("175.39 ไม่มีปุ่มดูฉากทั้งเรื่องที่แคลร์ใส่เอง", !gt.scenesBtn && !readFileSync("src/pages/framegrab/GrabParts.tsx", "utf8").includes("data-gempty-scenes"));
+check("175.39 ไม่มีปุ่มดูฉากทั้งเรื่องที่แคลร์ใส่เอง", !gt.scenesBtn && !readFileSync("src/pages/framegrab/GrabParts.tsx", "utf8").replace(/\r\n/g, "\n").includes("data-gempty-scenes"));
 check("ไม่มีข้อผิดพลาดของหน้า", errs.length === 0, errs.join(" | ").slice(0, 200));
 await b.close();
 console.log(`ผ่าน ${pass} จาก ${pass + fail} ข้อ`);

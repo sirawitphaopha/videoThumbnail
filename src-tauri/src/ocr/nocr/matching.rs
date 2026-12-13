@@ -143,7 +143,7 @@ pub(crate) fn pass_filter(b: &Bmp, h2w: f64, oc: &NChar, top: i32, pass: &Pass, 
 }
 
 /// ตัวที่หน้าตาเหมือนกันทั้งพิมพ์ใหญ่เล็ก ถ้าอีกแบบเข้ากันใกล้เคียง เลือกแบบที่ตำแหน่งบนที่สอนใกล้ตำแหน่งจริงกว่า · ตาม ResolveCaseTwin
-pub(crate) fn resolve_case_twin(best: Option<NChar>, br: f64, up: Option<NChar>, ur: f64, lo: Option<NChar>, lr: f64, h: i32, top: i32) -> Option<NChar> {
+pub(crate) fn resolve_case_twin((best, br): (Option<NChar>, f64), (up, ur): (Option<NChar>, f64), (lo, lr): (Option<NChar>, f64), h: i32, top: i32) -> Option<NChar> {
     let (Some(b), Some(u), Some(l)) = (best.as_ref(), up.as_ref(), lo.as_ref()) else { return best };
     if !is_case_twin(&b.text) || u.text.to_lowercase() != l.text.to_lowercase() || ur.max(lr) > br + CASE_TWIN_MARGIN { return best; }
     let d = |oc: &NChar| (oc.margin_top as f64 * h as f64 / oc.height as f64 - top as f64).abs();

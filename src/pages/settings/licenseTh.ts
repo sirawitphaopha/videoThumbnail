@@ -7,7 +7,8 @@ export type LicKind = "MIT" | "Apache-2.0" | "MPL-2.0" | "BSD-2" | "BSD-3" | "IS
 export function licenseKind(b: string): LicKind | null {
   if (/Apache License\s+Version 2\.0, January 2004/.test(b)) return "Apache-2.0";
   if (/Mozilla Public License Version 2\.0/.test(b)) return "MPL-2.0";
-  if (/Creative Commons Legal Code\s+CC0/.test(b)) return "CC0";
+  // notify 9 ใช้ข้อความ CC0 แบบแม่แบบ SPDX ขึ้นต้น Creative Commons CC0 1.0 Universal (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
+  if (/Creative Commons (Legal Code\s+CC0|CC0 1\.0 Universal)/.test(b)) return "CC0";
   if (/SIL OPEN FONT LICENSE/i.test(b)) return "OFL";
   if (/^SPDXVersion:/m.test(b)) return "SPDX";
   if (/This is free and unencumbered software/.test(b)) return "Unlicense";

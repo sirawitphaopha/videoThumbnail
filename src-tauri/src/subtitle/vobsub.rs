@@ -67,7 +67,7 @@ pub fn parse_spu(d: &[u8]) -> Option<Spu> {
                 0x02 => {
                     let t = ((wait << 10) as f64) / 90.0 / 1000.0;
                     cur.delay = Some(t);
-                    if best.as_ref().and_then(|b| b.delay).map_or(true, |bd| t > bd) { best = Some(cur.clone()); }
+                    if best.as_ref().and_then(|b| b.delay).is_none_or(|bd| t > bd) { best = Some(cur.clone()); }
                     i += 1;
                 }
                 0x03 => {
@@ -116,7 +116,7 @@ struct Nib<'a> { d: &'a [u8], p: usize }
 impl Nib<'_> {
     fn get(&mut self) -> Option<u32> {
         let b = *self.d.get(self.p / 2)?;
-        let v = if self.p % 2 == 0 { b >> 4 } else { b & 0x0F };
+        let v = if self.p.is_multiple_of(2) { b >> 4 } else { b & 0x0F };
         self.p += 1;
         Some(v as u32)
     }
@@ -213,9 +213,9 @@ pub fn spu_at(sub: &[u8], pos: usize) -> Option<Vec<u8>> {
         p += 6 + len;
         if !(0x20..=0x3F).contains(&id) { continue; }
         if *sid.get_or_insert(id) != id { continue; }
-        if ps + 1 <= end { out.extend_from_slice(&sub[ps + 1..end]); }
+        if ps < end { out.extend_from_slice(&sub[ps + 1..end]); }
         if want.is_none() && out.len() >= 2 { want = Some(be16(&out, 0)); }
-        if let Some(n) = want { if n >= 4 && out.len() >= n { out.truncate(n); return Some(out); } }
+        if let Some(n) = want && n >= 4 && out.len() >= n { out.truncate(n); return Some(out); }
     }
     match want { Some(n) if n >= 4 && out.len() >= n => { out.truncate(n); Some(out) } _ => None }
 }
@@ -254,9 +254,8 @@ pub fn read(idx: &IdxFile, sub: &[u8], lang: usize, progress: &dyn Fn(f64)) -> V
         out.push(VobShow { start: t, end: spu.delay.filter(|d| *d > 0.0).map(|d| t + d), canvas: idx.size, at: (spu.area.0, spu.area.1), forced: spu.forced, img, spu: data });
     }
     for i in 0..out.len() {
-        if out[i].end.is_none() {
-            if let Some(n) = out.get(i + 1).map(|n| n.start) { if n > out[i].start && n - out[i].start <= 60.0 { out[i].end = Some(n); } }
-        }
+        if out[i].end.is_none()
+            && let Some(n) = out.get(i + 1).map(|n| n.start) && n > out[i].start && n - out[i].start <= 60.0 { out[i].end = Some(n); }
     }
     if idx.size.0 == 0 {
         let maxy = out.iter().map(|s| s.at.1 + s.img.height()).max().unwrap_or(0);

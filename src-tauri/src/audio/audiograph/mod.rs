@@ -264,7 +264,7 @@ pub fn overview(tools: &Path, path: &Path, track: &GTrack, duration: f64, on: &d
     let mut feed = |f: &[f32]| {
         an.push(f);
         r128.push(f);
-        if an.frame % 4096 == 0 && last.elapsed() >= Duration::from_millis(100) {
+        if an.frame.is_multiple_of(4096) && last.elapsed() >= Duration::from_millis(100) {
             on((an.frame as f64 / total * 100.0).min(99.0));
             last = Instant::now();
         }
@@ -381,8 +381,13 @@ pub fn graph_cancel() {
 }
 
 /// ช่วงที่ซูม · คำขอใหม่ทำให้คำขอเก่าที่ยังอ่านอยู่หยุดเอง (เลื่อนซูมเร็ว ๆ ไม่ค้าง) · None = มีคำขอใหม่แทน
+/// คำขอช่วงซูมของ graph_window · รวมค่าของคำขอเป็นก้อนเดียว หน้าจอส่ง { req: {...} } (clippy too_many_arguments BUGS ข้อ 500.5)
+#[derive(Deserialize)]
+pub struct WindowReq { pub path: String, pub track: usize, pub t0: f64, pub t1: f64, pub cols: usize, pub bins: usize, pub log: bool, pub full: Option<bool>, pub nospec: Option<bool> }
+
 #[tauri::command]
-pub async fn graph_window(app: AppHandle, path: String, track: usize, t0: f64, t1: f64, cols: usize, bins: usize, log: bool, full: Option<bool>, nospec: Option<bool>) -> Result<Option<Window>, String> {
+pub async fn graph_window(app: AppHandle, req: WindowReq) -> Result<Option<Window>, String> {
+    let WindowReq { path, track, t0, t1, cols, bins, log, full, nospec } = req;
     let tools = tools_dir(&app)?;
     let my_gen = WINDOW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {

@@ -182,7 +182,7 @@ fn overlay_sub_scales_to_frame() {
     let im = image::load_from_memory(&out).unwrap().to_rgb8();
     assert_eq!(im.get_pixel(110, 90).0, [255, 255, 255]);
     assert_eq!(im.get_pixel(95, 90).0, [0, 0, 0]);
-    assert_eq!(im.get_pixel(110, 101.min(99)).0, [255, 255, 255]);
+    assert_eq!(im.get_pixel(110, 99).0, [255, 255, 255]);
 }
 
 #[test]

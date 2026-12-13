@@ -39,7 +39,7 @@ pub struct PosterState {
     source: Mutex<Option<Source>>,
     /// ผลหมุน ครอป ย่อ ของค่าล่าสุด · เลื่อนแถบคุณภาพไม่ต้องคิดรูปใหม่ เข้ารหัสใหม่อย่างเดียว
     /// รูปที่ทำแล้ว · จำคู่กับค่าย่อรูปที่ใหญ่เกินตอนทำ เปลี่ยนสวิตช์แล้วทำใหม่
-    rendered: Mutex<Option<(Geometry, RgbImage, (u32, u32), bool)>>,
+    rendered: Mutex<Rendered>,
     /// รูปที่กด ใช้รูปนี้ แล้ว (ไบต์ที่จะแนบจริง)
     chosen: Mutex<Option<(Vec<u8>, String)>>,
     /// ไฟล์ภาพตัวอย่างที่โปรแกรมสร้าง แยกตามชนิด สร้างใหม่แล้วลบของเก่า ไม่ให้กองในเครื่อง
@@ -47,7 +47,7 @@ pub struct PosterState {
     thumbs: Mutex<HashMap<String, FolderImage>>,
     /// ที่เก็บรูปของช่องปกในหน้าเสียงและซับ แยกจากของหน้าใส่โปสเตอร์ · ครอปรูปในหน้าหนึ่งไม่ทับรูปที่ค้างในอีกหน้า
     m_source: Mutex<Option<Source>>,
-    m_rendered: Mutex<Option<(Geometry, RgbImage, (u32, u32), bool)>>,
+    m_rendered: Mutex<Rendered>,
     /// รูปที่กดใช้ไว้ก่อนเปิดรูปใหม่ ยกเลิกหน้าครอปของรูปใหม่แล้วคืนได้ (AUDIT ข้อ 42)
     prev: Mutex<Option<prev::Prev>>,
     cancel: AtomicBool,
@@ -439,3 +439,6 @@ mod cover_plan_tests;
 #[cfg(test)]
 #[path = "oldcover_tests.rs"]
 mod oldcover_tests;
+
+/// ภาพปกที่วาดไว้แล้ว ค่าครอป ภาพ ขนาด และธง (clippy type_complexity BUGS ข้อ 500.7)
+type Rendered = Option<(Geometry, RgbImage, (u32, u32), bool)>;

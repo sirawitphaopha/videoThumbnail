@@ -60,9 +60,6 @@ pub fn parse_bdn(xml: &str) -> ((u32, u32), Vec<BdnEvent>) {
 
 pub(crate) static PREVIEW_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// ภาพตัวอย่างของผลที่จะได้ ภาพที่ index · แปลงทั้งไฟล์ด้วยตัวเลือกเดียวกับตอนแปลงจริงลงโฟลเดอร์ชั่วคราว แล้วให้ BDSup2Sub++ แปลงผลนั้นต่อเป็น BDN XML กับ PNG
-/// (palette keep resolution keep ภาพจึงเป็นพิกเซลของผลจริง รวม VobSub ที่เหลือ 4 สี) · เก็บผลไว้ตามตัวเลือก เปลี่ยนแค่ภาพที่ดูไม่ต้องแปลงใหม่
-
 /// ชุดแสดงของไฟล์ PGS ทีละชุด (ตำแหน่งเริ่ม ตำแหน่งจบ มีภาพไหม เริ่มยุคใหม่ไหม เวลาวินาที) · ชุดหนึ่งคือ PCS ไปจนถึง END
 fn sup_sets(data: &[u8]) -> Vec<(usize, usize, bool, bool, f64)> {
     let mut out = vec![];
@@ -81,7 +78,7 @@ fn sup_sets(data: &[u8]) -> Vec<(usize, usize, bool, bool, f64)> {
             cur = Some((i, p.get(10).copied().unwrap_or(0) > 0, state & 0xC0 != 0, pts));
         }
         i += 13 + size;
-        if kind == 0x80 { if let Some((s, has, ep, pts)) = cur.take() { out.push((s, i, has, ep, pts)); } }
+        if kind == 0x80 && let Some((s, has, ep, pts)) = cur.take() { out.push((s, i, has, ep, pts)); }
     }
     out
 }
@@ -130,7 +127,7 @@ fn sup_source(tools: &Path, work: &Path, req: &ImgReq) -> Result<PathBuf, String
     let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work).into_iter().flatten().flatten()
         .filter(|e| e.file_name().to_string_lossy().starts_with("imgconv-src-") && e.path() != keep)
         .map(|e| (e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), e.path())).collect();
-    v.sort_by(|a, b| b.0.cmp(&a.0));
+    v.sort_by_key(|x| std::cmp::Reverse(x.0));
     for (_, p) in v.into_iter().skip(2) { let _ = std::fs::remove_file(p); }
     Ok(keep)
 }
@@ -185,7 +182,7 @@ fn preview_one(tools: &Path, work: &Path, req: &ImgReq, index: usize, cancel: &d
         let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work).into_iter().flatten().flatten()
             .filter(|e| e.file_name().to_string_lossy().starts_with("imgconv-one-") && e.path() != dir)
             .map(|e| (e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), e.path())).collect();
-        v.sort_by(|a, b| b.0.cmp(&a.0));
+        v.sort_by_key(|x| std::cmp::Reverse(x.0));
         for (_, p) in v.into_iter().skip(59) { let _ = std::fs::remove_dir_all(p); }
     }
     let s = std::fs::read_to_string(&xml).map_err(|_| "ทำภาพตัวอย่างไม่ได้")?;
@@ -200,6 +197,8 @@ fn preview_one(tools: &Path, work: &Path, req: &ImgReq, index: usize, cancel: &d
     Ok(Some(ImgPreview { total, index: i, w, h, start: ev.start, end: ev.end, forced: ev.forced, graphics, warnings }))
 }
 
+/// ภาพตัวอย่างของผลที่จะได้ ภาพที่ index · แปลงทั้งไฟล์ด้วยตัวเลือกเดียวกับตอนแปลงจริงลงโฟลเดอร์ชั่วคราว แล้วให้ BDSup2Sub++ แปลงผลนั้นต่อเป็น BDN XML กับ PNG
+/// (palette keep resolution keep ภาพจึงเป็นพิกเซลของผลจริง รวม VobSub ที่เหลือ 4 สี) · เก็บผลไว้ตามตัวเลือก เปลี่ยนแค่ภาพที่ดูไม่ต้องแปลงใหม่
 pub fn preview(tools: &Path, work: &Path, req: &ImgReq, index: usize, cancel: &dyn Fn() -> bool) -> Result<ImgPreview, String> {
     // แปลงทีละภาพไม่สำเร็จ ลองแบบทั้งไฟล์ต่อ ยกเว้นคนกดเปลี่ยนภาพหรือปิดหน้าต่างไปแล้ว
     match preview_one(tools, work, req, index, cancel) {
@@ -244,7 +243,7 @@ pub(crate) fn preview_full(tools: &Path, work: &Path, req: &ImgReq, index: usize
         let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work).into_iter().flatten().flatten()
             .filter(|e| e.file_name().to_string_lossy().starts_with("imgconv-prev-") && e.path() != dir)
             .map(|e| (e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), e.path())).collect();
-        v.sort_by(|a, b| b.0.cmp(&a.0));
+        v.sort_by_key(|x| std::cmp::Reverse(x.0));
         for (_, p) in v.into_iter().skip(2) { let _ = std::fs::remove_dir_all(p); }
     }
     let s = std::fs::read_to_string(&xml).map_err(|_| "ทำภาพตัวอย่างไม่ได้")?;

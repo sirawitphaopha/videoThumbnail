@@ -61,7 +61,7 @@ pub struct Enc {
 /// ไบต์เป็นข้อความ พร้อมรหัสอักษรที่ใช้ · เดาแบบเดียวกับตัวดูซับ (subs::guess_charset) แต่แยก UTF-16 สองแบบและจำ BOM
 /// ไบต์ UTF-16 ไม่มี BOM เป็นข้อความ · le = ไบต์ต่ำก่อน
 fn u16s(r: &[u8], le: bool) -> String {
-    let v: Vec<u16> = r.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+    let v: Vec<u16> = r.as_chunks::<2>().0.iter().map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
     String::from_utf16_lossy(&v)
 }
 
@@ -257,7 +257,7 @@ pub fn save(doc: &SubDoc, target: &Path, mode: &str, force: bool) -> Result<Save
         backup = Some(bak.display().to_string());
     } else if mode == "replace" {
         // ไฟล์เดิมลงถังขยะด้วยชื่อจริง (กู้คืนได้) แล้วเอาไฟล์ใหม่มาแทน · ย้ายไม่สำเร็จ ไฟล์เดิมยังอยู่ในถังขยะ ไฟล์ใหม่อยู่ที่ .partial
-        crate::app::outfile::to_trash(target).map_err(|e| { let _ = std::fs::remove_file(&partial); e })?;
+        crate::app::outfile::to_trash(target).inspect_err(|_e| { let _ = std::fs::remove_file(&partial); })?;
         crate::cover::rename::move_no_replace(&partial, target).map_err(|p| format!("เอาไฟล์ใหม่มาแทนไม่สำเร็จ {}  ไฟล์เดิมอยู่ในถังขยะ ไฟล์ใหม่อยู่ที่ {}", p.title, partial.display()))?;
     } else if let Err(p) = crate::cover::rename::move_no_replace(&partial, target) {
         let _ = std::fs::remove_file(&partial);

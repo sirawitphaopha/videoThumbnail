@@ -22,7 +22,7 @@ pub(crate) fn table(csv: &str) -> Vec<(String, String)> {
             if from.trim().is_empty() { None } else { Some((from, to)) }
         })
         .collect();
-    out.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    out.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
     out
 }
 

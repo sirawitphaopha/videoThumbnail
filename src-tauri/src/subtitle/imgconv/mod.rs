@@ -122,9 +122,8 @@ pub fn hddvd_pgs(tools: &Path, work: &Path, p: &Path) -> Result<(PathBuf, usize)
     let key = crate::subtitle::subs::cache_key(p, 0);
     let out = work.join(format!("hddvd-{key}.sup"));
     let cnt = work.join(format!("hddvd-{key}.n"));
-    if out.is_file() {
-        if let Some(n) = std::fs::read_to_string(&cnt).ok().and_then(|s| s.trim().parse().ok()) { return Ok((out, n)); }
-    }
+    if out.is_file()
+        && let Some(n) = std::fs::read_to_string(&cnt).ok().and_then(|s| s.trim().parse().ok()) { return Ok((out, n)); }
     let cfg = work.join("bdsup2sub-cfg");
     std::fs::create_dir_all(&cfg).map_err(|e| e.to_string())?;
     // ชื่อชั่วคราวไม่ซ้ำ หน้าซับไตเติลกับตัวดูซับรูปขอพร้อมกันได้โดยไม่เขียนไฟล์เดียวกัน
@@ -310,7 +309,7 @@ fn run(tools: &Path, cfg: &Path, engine: &str, args: &[OsString], progress: &dyn
         for l in rx.try_iter() {
             if let Some(rest) = l.trim().strip_prefix("Decoding frame ") {
                 let nm = rest.split_whitespace().next().unwrap_or("");
-                if let Some((n, m)) = nm.split_once('/') { if let (Ok(n), Ok(m)) = (n.parse(), m.parse()) { progress(n, m); } }
+                if let Some((n, m)) = nm.split_once('/') && let (Ok(n), Ok(m)) = (n.parse(), m.parse()) { progress(n, m); }
             }
             log.push(l);
         }
@@ -332,8 +331,8 @@ fn run(tools: &Path, cfg: &Path, engine: &str, args: &[OsString], progress: &dyn
     if status.code() == Some(0xC000_0005u32 as i32) {
         return Err(format!("{label} อ่านซับนี้ไม่ได้และหยุดทำงาน{}", if engine == "seconv" { "" } else { " ลองเลือกตัวแปลง Subtitle Edit แทน" }));
     }
-    let why = errs.lines().chain(log.iter().map(String::as_str)).map(str::trim).filter(|l| l.starts_with("ERROR") || l.contains("rror")).last()
-        .or_else(|| log.iter().map(String::as_str).map(str::trim).filter(|l| !l.is_empty()).last()).unwrap_or("").to_string();
+    let why = errs.lines().chain(log.iter().map(String::as_str)).map(str::trim).rfind(|l| l.starts_with("ERROR") || l.contains("rror"))
+        .or_else(|| log.iter().map(String::as_str).map(str::trim).rfind(|l| !l.is_empty())).unwrap_or("").to_string();
     Err(format!("{label} แปลงไม่สำเร็จ {why}").trim_end().to_string())
 }
 

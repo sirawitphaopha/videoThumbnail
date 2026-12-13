@@ -48,7 +48,7 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
                     let (name, db) = s.own.as_mut().ok_or("ยังไม่ได้โหลดฐานของตัวสอนเอง")?;
                     let group: Vec<usize> = (p.letter..p.letter + n).collect();
                     let ex = db.expanded.len();
-                    crate::ocr::ownocr::teach(db, &p.pieces, &group, &text, italic, cfg.lines, cfg.algo, rng).ok_or("สร้างตัวอักษรไม่ได้")?;
+                    crate::ocr::ownocr::teach(db, &p.pieces, &group, &text, italic, crate::ocr::ownocr::LineGen { lines: cfg.lines, algo: cfg.algo }, rng).ok_or("สร้างตัวอักษรไม่ได้")?;
                     // add ใส่ตัวใหม่ไว้หน้าสุดของรายการตัวเดี่ยวหรือตัวขยายจับ
                     let added = if db.expanded.len() > ex { db.expanded.first() } else { db.chars.first() }.cloned();
                     ensure_parent(&db.file)?;

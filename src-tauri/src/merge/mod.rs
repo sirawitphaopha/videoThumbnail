@@ -226,13 +226,12 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
         let t0 = Instant::now();
         let mut last = Instant::now() - Duration::from_secs(1);
         let r = run_live(&tools, "ffmpeg", &args, &stop, &mut |l| {
-            if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()) {
-                if total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
+            if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok())
+                && total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
                     last = Instant::now();
                     let pct = (us / 1e6 / total * 100.0).clamp(0.0, 100.0);
                     emit("กำลังตรวจไฟล์ต้นทาง", pct, eta(t0, pct), Some("รวมเข้าไฟล์ใหม่"));
                 }
-            }
         }).map_err(|e| fail("tool", "ตรวจไฟล์ต้นทางไม่สำเร็จ", vec![e, untouched.clone()]))?;
         match r {
             Run::Cancelled => return Err(cancelled(&untouched, None)),
@@ -267,7 +266,7 @@ fn apply(app: &AppHandle, req: &MergeReq, jobs: &Arc<crate::app::jobs::Jobs>) ->
     emit_final("กำลังย้ายไฟล์ใหม่เข้าที่", 100.0);
     // เช็กซ้ำก่อนย้ายไฟล์เดิม · ระหว่างรวมผู้ใช้อาจเปิดหนังเรื่องนี้ดู
     tracked.ready();
-    let (original, original_to) = finish_output(app, &src, &target, &partial, &req.original, made.verified, &untouched, &mut notes)?;
+    let (original, original_to) = finish_output(app, &src, &target, &partial, (&req.original, made.verified), &untouched, &mut notes)?;
     if old_pairs > 0 && !target.to_string_lossy().eq_ignore_ascii_case(&src.to_string_lossy()) {
         notes.push(format!("เรื่องเดิมจับคู่เสียงหรือซับไว้ {old_pairs} ไฟล์  ไฟล์ใหม่ชื่อนามสกุลต่างจากเดิม การจับคู่จึงไม่ตามไป แต่จับคู่ใหม่ได้ที่หน้านี้"));
     }

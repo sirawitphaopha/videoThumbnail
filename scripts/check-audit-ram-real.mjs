@@ -19,7 +19,7 @@ const nav = (t) => ev((t) => [...document.querySelectorAll("[data-navbar] button
 // ตัววัดแรม PowerShell แยกโปรเซส จดค่า WorkingSet สูงสุดของ medikammer.exe (หน้าต่างใหญ่สุดคือตัวโปรแกรม รวมทุกตัวที่ชื่อนี้)
 const SAMPLE = `${D}\\ram.txt`;
 const sampler = () => { try { rmSync(SAMPLE, { force: true }); } catch {} return spawn("powershell", ["-NoProfile", "-Command", `while ($true) { $m = (Get-Process medikammer -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum; Add-Content -Path '${SAMPLE}' -Value $m; Start-Sleep -Milliseconds 150 }`], { stdio: "ignore" }); };
-const peak = () => { try { return Math.max(...readFileSync(SAMPLE, "utf8").split(/\r?\n/).map(Number).filter((x) => x > 0)); } catch { return 0; } };
+const peak = () => { try { return Math.max(...readFileSync(SAMPLE, "utf8").replace(/\r\n/g, "\n").split(/\r?\n/).map(Number).filter((x) => x > 0)); } catch { return 0; } };
 const MB = (b) => (b / 1048576).toFixed(0) + " MB";
 const saveOnce = async () => {
   const before0 = new Set(readdirSync(OUT)), n0 = before0.size;
@@ -50,7 +50,7 @@ try {
   check("AUDIT 108 บันทึกรูปคลื่นกว้าง 8,192 จุดของไฟล์ 7.1 ได้ไฟล์ (แรมรวมการวาดและเข้ารหัสภาพ จดไว้)", r1.added === 1, MB(r1.peak - r1.base));
   // ตัวแก้ของข้อ 108 คือ graph_window ไม่จองภาพความถี่ตอนบันทึกรูปคลื่น (nospec) เทียบแรมสองแบบตรง ๆ
   const win = async (nospec) => { rmSync(SAMPLE, { force: true }); const base = Number((await new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process medikammer | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(s.trim())); }))); const sp = sampler(); await sleep(400);
-    await c.evaluate(`window.__TAURI_INTERNALS__.invoke("graph_window", { path: ${JSON.stringify(F)}, track: 0, t0: 0, t1: 600, cols: 8192, bins: 512, log: false, full: true, nospec: ${nospec} }).then(() => 1, () => 0)`);
+    await c.evaluate(`window.__TAURI_INTERNALS__.invoke("graph_window", { req: { path: ${JSON.stringify(F)}, track: 0, t0: 0, t1: 600, cols: 8192, bins: 512, log: false, full: true, nospec: ${nospec} } }).then(() => 1, () => 0)`);
     await sleep(600); sp.kill(); await sleep(2000); return peak() - base; };
   const withSpec = await win(false), noSpec = await win(true);
   check("AUDIT 108 graph_window ตอนบันทึกรูปคลื่นไม่จองภาพความถี่ แรมเพิ่มน้อยกว่าแบบจองชัดเจน", noSpec < 30 * 1048576 && withSpec > noSpec + 100 * 1048576, `จองภาพความถี่ ${MB(withSpec)} ไม่จอง ${MB(noSpec)}`);

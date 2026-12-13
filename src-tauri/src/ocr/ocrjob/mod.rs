@@ -176,9 +176,8 @@ fn open_spell(d: &Dirs, five: &str) -> Option<Box<dyn Spell>> {
     if five.is_empty() || five.contains(['/', '\\']) { return None; }
     for dir in [d.user.join("hunspell"), d.ocr.join("hunspell")] {
         let (aff, dic) = (dir.join(format!("{five}.aff")), dir.join(format!("{five}.dic")));
-        if aff.is_file() && dic.is_file() {
-            if let Ok(h) = Hunspell::open(&aff, &dic) { return Some(Box::new(h)); }
-        }
+        if aff.is_file() && dic.is_file()
+            && let Ok(h) = Hunspell::open(&aff, &dic) { return Some(Box::new(h)); }
     }
     None
 }

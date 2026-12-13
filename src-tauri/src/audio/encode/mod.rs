@@ -136,14 +136,13 @@ pub(super) fn pre_filters(spec: &EncodeSpec) -> Vec<String> {
         if spec.channels.is_some() { f.push("aformat=channel_layouts=7.1".into()); }
         f.push("channelmap=channel_layout=7.1(wide)".into());
     }
-    if let Some([from, to]) = spec.speed {
-        if from > 0.0 && to > 0.0 && (from - to).abs() > 1e-6 {
+    if let Some([from, to]) = spec.speed
+        && from > 0.0 && to > 0.0 && (from - to).abs() > 1e-6 {
             // เสียงจาก 25 fps เร็วกว่าหนัง 23.976 · ยืดให้ช้าลง tempo = 23.976 / 25
             // คืนระดับเสียง ตั้ง pitch อัตราเดียวกับ tempo = เล่นช้าลงแบบหมุนแผ่นช้าลง (ไม่ใช้ asetrate เพราะรับอัตราสุ่มเป็นจำนวนเต็ม ความยาวคลาดได้ถึง 58 ms ต่อ 2 ชั่วโมง)
             let r = to / from;
             f.push(if spec.keep_pitch { format!("rubberband=tempo={r:.6}") } else { format!("rubberband=tempo={r:.6}:pitch={r:.6}") });
         }
-    }
     if spec.gain.abs() > 1e-9 {
         f.push(format!("volume={}dB", fmt_num(spec.gain)));
     }
@@ -211,7 +210,7 @@ fn lowpass_hz(spec: &EncodeSpec) -> Option<f64> {
 pub fn build(spec: &EncodeSpec, src: &str, stream: u64, out: &str, src_channels: Option<u32>, src_bits: Option<u32>) -> Result<Plan, String> {
     // ลดช่องได้ ไม่เพิ่ม · ตั้งทีเดียวทั้งคิวลดเป็น 2.0 แล้วไฟล์ช่องเดียวเคยกลายเป็นสเตอริโอปลอม (ผู้ช่วยตรวจขั้น 10 ข้อ 18)
     let mut capped = spec.clone();
-    if let (Some(c), Some(sc)) = (capped.channels, src_channels) { if c >= sc { capped.channels = None; } }
+    if let (Some(c), Some(sc)) = (capped.channels, src_channels) && c >= sc { capped.channels = None; }
     // TAK เก็บได้สูงสุด 6 ช่อง (ข้อ 30)
     if capped.codec == "tak" && capped.channels.unwrap_or(src_channels.unwrap_or(2)) > 6 { capped.channels = Some(6); }
     // qaac แบบ HE-AAC รับเสียงเกิน 48 kHz ไม่ได้ ได้ไฟล์ว่าง 0 ไบต์ (ลองจริง 11 พ.ย. 2569 ต้นทาง 96 กับ 88.2 kHz ฟ้อง AudioSampleEntry: 32 bit sample rate is not supported)

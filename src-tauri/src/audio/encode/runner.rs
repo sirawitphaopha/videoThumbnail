@@ -53,11 +53,11 @@ pub fn run(dir_of: &dyn Fn(&str) -> PathBuf, plan: &Plan, total_secs: Option<f64
     let mut last = Instant::now() - Duration::from_secs(1);
     let status = loop {
         while let Ok(l) = rx.try_recv() {
-            if let (Some(us), Some(total)) = (l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()), total_secs) {
-                if total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
-                    last = Instant::now();
-                    progress((us / 1e6 / total * 100.0).clamp(0.0, 100.0));
-                }
+            if let (Some(us), Some(total)) = (l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()), total_secs)
+                && total > 0.0 && last.elapsed() >= Duration::from_millis(100)
+            {
+                last = Instant::now();
+                progress((us / 1e6 / total * 100.0).clamp(0.0, 100.0));
             }
         }
         if stop() {
@@ -82,10 +82,10 @@ pub fn run(dir_of: &dyn Fn(&str) -> PathBuf, plan: &Plan, total_secs: Option<f64
     if !a.success() {
         return Ok(Done::Failed(format!("ffmpeg ถอดเสียงไม่สำเร็จ {}", ff_msg.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>())));
     }
-    if let Some(b) = b {
-        if !b.success() {
-            return Ok(Done::Failed(format!("{} บีบเสียงไม่สำเร็จ {}", plan.steps[1].tool, enc_msg.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>())));
-        }
+    if let Some(b) = b
+        && !b.success()
+    {
+        return Ok(Done::Failed(format!("{} บีบเสียงไม่สำเร็จ {}", plan.steps[1].tool, enc_msg.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>())));
     }
     progress(100.0);
     Ok(Done::Ok)

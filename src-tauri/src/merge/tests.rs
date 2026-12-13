@@ -162,7 +162,7 @@ fn mkv_lang_uses_ietf_only_when_language_unchanged() {
     assert_eq!(mkv_lang(&t), "jpn", "หน้าจอเปลี่ยนภาษาแล้ว ภาษาแบบละเอียดเดิมใช้ไม่ได้");
     t = Track { lang: "tha".into(), ..Default::default() };
     assert_eq!(mkv_lang(&t), "tha", "ไฟล์ไม่บอกภาษาแบบละเอียด");
-    let a = mkv_args("M.mkv", &[Track { src: "M.mkv".into(), tid: 2, kind: "subtitle".into(), keep: true, lang: "tha".into(), hearing_impaired: true, commentary: true, ..Default::default() }], &[], &HashMap::new(), &[], &[], None, Path::new("O.mkv"));
+    let a = mkv_args("M.mkv", &[Track { src: "M.mkv".into(), tid: 2, kind: "subtitle".into(), keep: true, lang: "tha".into(), hearing_impaired: true, commentary: true, ..Default::default() }], &[], &HashMap::new(), (&[], &[]), None, Path::new("O.mkv"));
     let s = a.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>().join(" ");
     assert!(s.contains("--hearing-impaired-flag 2:1") && s.contains("--commentary-flag 2:1") && !s.contains("--original-flag"), "{s}");
 }
@@ -249,7 +249,7 @@ fn mkvmerge_command_order_flags_delay() {
     let tracks = vec![v, dub, a1, s_old, sub];
     let cover = NewCover { name: "cover_land.jpg".into(), mime: "image/jpeg".into(), file: PathBuf::from("C.jpg"), sha: String::new() };
     let font = NewCover { name: "f01.ttf".into(), mime: "font/ttf".into(), file: PathBuf::from("F.ttf"), sha: String::new() };
-    let args: Vec<String> = mkv_args("M.mkv", &tracks, &[3], &HashMap::new(), &[cover], &[font], None, Path::new("OUT.mkv.partial")).iter().map(|a| a.to_string_lossy().to_string()).collect();
+    let args: Vec<String> = mkv_args("M.mkv", &tracks, &[3], &HashMap::new(), (&[cover], &[font]), None, Path::new("OUT.mkv.partial")).iter().map(|a| a.to_string_lossy().to_string()).collect();
     let s = args.join(" ");
     assert!(s.starts_with("--gui-mode --ui-language en -o OUT.mkv.partial -d 0 -a 1 -S --attachments 3 --language 0:und"), "{s}");
     assert!(s.contains("--track-name 1: --default-track-flag 1:0 --forced-display-flag 1:0 M.mkv"), "ชื่อว่างกับธงของเสียงเดิม {s}");
@@ -258,7 +258,7 @@ fn mkvmerge_command_order_flags_delay() {
     assert!(s.contains("--attachment-name cover_land.jpg --attachment-mime-type image/jpeg --attach-file C.jpg --attachment-name f01.ttf --attachment-mime-type font/ttf --attach-file F.ttf"), "ฟอนต์ของซับแนบต่อจากปก {s}");
     assert!(s.ends_with("--track-order 0:0,1:0,0:1,2:0"), "ลำดับ ภาพ พากย์ไทย อังกฤษ ซับ {s}");
     // ไม่มีไฟล์แนบเหลือ → --no-attachments
-    let args2: Vec<String> = mkv_args("M.mkv", &tracks, &[], &HashMap::new(), &[], &[], None, Path::new("O")).iter().map(|a| a.to_string_lossy().to_string()).collect();
+    let args2: Vec<String> = mkv_args("M.mkv", &tracks, &[], &HashMap::new(), (&[], &[]), None, Path::new("O")).iter().map(|a| a.to_string_lossy().to_string()).collect();
     assert!(args2.join(" ").contains("-d 0 -a 1 -S --no-attachments --language"));
 }
 
@@ -268,11 +268,11 @@ fn edited_chapters_replace_or_drop_movie_chapters() {
     let mut v = t("M.mkv", 0, "video", "h264");
     v.in_movie = true;
     let s = |a: Vec<OsString>| a.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>().join(" ");
-    let keep = s(mkv_args("M.mkv", &[v.clone()], &[], &HashMap::new(), &[], &[], None, Path::new("O")));
+    let keep = s(mkv_args("M.mkv", &[v.clone()], &[], &HashMap::new(), (&[], &[]), None, Path::new("O")));
     assert!(!keep.contains("--chapters") && !keep.contains("-D -A -S --no-attachments --no-chapters"), "ไม่แก้บท บทเดิมต้องติดไป {keep}");
-    let rep = s(mkv_args("M.mkv", &[v.clone()], &[], &HashMap::new(), &[], &[], Some(Some(Path::new("C.txt"))), Path::new("O")));
+    let rep = s(mkv_args("M.mkv", &[v.clone()], &[], &HashMap::new(), (&[], &[]), Some(Some(Path::new("C.txt"))), Path::new("O")));
     assert!(rep.contains("--no-attachments --no-chapters") && rep.contains("--chapter-charset UTF-8 --chapters C.txt"), "{rep}");
-    let none = s(mkv_args("M.mkv", &[v.clone()], &[], &HashMap::new(), &[], &[], Some(None), Path::new("O")));
+    let none = s(mkv_args("M.mkv", &[v.clone()], &[], &HashMap::new(), (&[], &[]), Some(None), Path::new("O")));
     assert!(none.contains("--no-chapters") && !none.contains("--chapters "), "{none}");
     let m_keep = s(mp4_args("M.mkv", &[v.clone()], None, None, Path::new("O.mp4")));
     assert!(m_keep.contains("-map_chapters 0"), "{m_keep}");
@@ -497,7 +497,8 @@ fn ass_fonts_are_found_and_embedded() {
     std::fs::write(&ass, "\u{feff}[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Tahoma,48,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,2,20,20,30,222\nStyle: Sign,Georgia,40,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,8,20,20,30,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\fnComic Sans MS}สวัสดี\nDialogue: 0,0:00:04.00,0:00:06.00,Sign,,0,0,0,,{\\fnฟอนต์ไม่มีในเครื่อง}ป้าย\n").unwrap();
     let m = inspect(&tl, &movie).unwrap();
     let added = add_file(&tl, &ass, m.duration).unwrap();
-    let f: Vec<(String, String, Option<String>)> = added.fonts.iter().map(|h| (h.name.clone(), h.from.clone(), h.file.as_ref().and_then(|p| Path::new(p).file_name()).map(|n| n.to_string_lossy().to_lowercase()))).collect();
+    // ฟอนต์ที่ลงเฉพาะผู้ใช้ (user) นับเป็นฟอนต์ของ Windows เหมือนลงทั้งเครื่อง (system) · เครื่องบ้านมี Tahoma ลงเฉพาะผู้ใช้ (BUGS ข้อ 500)
+    let f: Vec<(String, String, Option<String>)> = added.fonts.iter().map(|h| (h.name.clone(), if h.from == "user" { "system".into() } else { h.from.clone() }, h.file.as_ref().and_then(|p| Path::new(p).file_name()).map(|n| n.to_string_lossy().to_lowercase()))).collect();
     assert_eq!(f, [
         ("Tahoma".into(), "system".into(), Some("tahoma.ttf".into())),
         ("Georgia".into(), "folder".into(), Some("f01.ttf".into())),

@@ -140,7 +140,9 @@ export default function Dropdown<T extends string>(p: {
         {p.icon}
         {p.stretch ? (
           // ตัดที่ขอบปุ่มที่เดียว ตัวหนังสือห้ามตัดเอง ไม่งั้นหัว ไ ใ โ ที่ยื่นซ้ายโดนเฉือน (สกิล form-input ⑧ · พี่กันทัก 11 พ.ย. 2569 "หัว ไ ขาด")
-          <span style={{ whiteSpace: "nowrap", minWidth: 0, flex: "1 1 auto" }}>{text}</span>
+          // ตัดแนวนอนที่ขอบช่องข้อความ (clip ไม่บังคับแนวตั้ง หัวสระบนล่างยังไม่โดนเฉือน) เว้นซ้าย 2 จุดแล้วดึงกลับให้หัว ไ ใ โ ไม่โดนตัด
+          // เดิมข้อความยาวล้นไปใต้ลูกศร ปุ่มแปลงเป็นในคิวแปลงเสียงเห็น (VBR 160 ชนลูกศร (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.7.9)
+          <span data-dd-text style={{ whiteSpace: "nowrap", minWidth: 0, flex: "1 1 auto", overflowX: "clip", paddingLeft: 2, marginLeft: -2 }}>{text}</span>
         ) : (
           <span style={{ display: "grid", minWidth: 0 }}>
             {shown.map((s) => (

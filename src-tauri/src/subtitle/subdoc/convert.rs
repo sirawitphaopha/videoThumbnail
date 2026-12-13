@@ -72,7 +72,7 @@ fn srt_color(v: &str) -> Option<String> {
         h if h.len() == 6 && h.chars().all(|c| c.is_ascii_hexdigit()) => h,
         _ => return None,
     };
-    Some(format!("&H{}{}{}&", &hex[4..6], &hex[2..4], &hex[0..2]).to_ascii_uppercase().replace("&H", "&H"))
+    Some(format!("&H{}{}{}&", &hex[4..6], &hex[2..4], &hex[0..2]).to_ascii_uppercase())
 }
 
 /// ค่าของคุณสมบัติในแท็ก <font face="…" size=… color='…'>
@@ -110,7 +110,10 @@ pub fn srt_to_ass_text(srt: &str) -> String {
         let attrs = &inner[name_len..];
         let toggle = |out: &mut String, lv: &mut [(char, i32); 4], ch: char, open: bool| {
             let s = lv.iter_mut().find(|x| x.0 == ch).unwrap();
-            if open { if s.1 == 0 { out.push_str(&format!("{{\\{ch}1}}")); } s.1 += 1; } else { if s.1 == 1 { out.push_str(&format!("{{\\{ch}}}")); } if s.1 > 0 { s.1 -= 1; } }
+            if open { if s.1 == 0 { out.push_str(&format!("{{\\{ch}1}}")); } s.1 += 1; } else {
+                if s.1 == 1 { out.push_str(&format!("{{\\{ch}}}")); }
+                if s.1 > 0 { s.1 -= 1; }
+            }
         };
         match name.as_str() {
             "b" | "i" | "u" | "s" => toggle(&mut out, &mut lv, name.chars().next().unwrap(), true),

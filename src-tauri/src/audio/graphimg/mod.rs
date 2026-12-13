@@ -137,21 +137,34 @@ mod heif {
     #[repr(C)]
     struct Nclx { version: u8, primaries: c_int, transfer: c_int, matrix: c_int, full_range: u8, xy: [f32; 8] }
 
+    // ชนิดคำสั่งของ libheif ตั้งชื่อไว้ให้ transmute เขียนชนิดต้นทางกับปลายทางครบ (clippy missing_transmute_annotations · BUGS ข้อ 500.4)
+    type HCtxAlloc = unsafe extern "C" fn() -> *mut c_void;
+    type HFree = unsafe extern "C" fn(*mut c_void);
+    type HGetEncoder = unsafe extern "C" fn(*mut c_void, c_int, *mut *mut c_void) -> HeifError;
+    type HSetQuality = unsafe extern "C" fn(*mut c_void, c_int) -> HeifError;
+    type HImageCreate = unsafe extern "C" fn(c_int, c_int, c_int, c_int, *mut *mut c_void) -> HeifError;
+    type HAddPlane = unsafe extern "C" fn(*mut c_void, c_int, c_int, c_int, c_int) -> HeifError;
+    type HGetPlane = unsafe extern "C" fn(*mut c_void, c_int, *mut c_int) -> *mut u8;
+    type HEncodeImage = unsafe extern "C" fn(*mut c_void, *const c_void, *mut c_void, *const c_void, *mut *mut c_void) -> HeifError;
+    type HWrite = unsafe extern "C" fn(*mut c_void, *const Writer, *mut c_void) -> HeifError;
+    type HNclxAlloc = unsafe extern "C" fn() -> *mut Nclx;
+    type HNclxFree = unsafe extern "C" fn(*mut Nclx);
+    type HSetNclx = unsafe extern "C" fn(*mut c_void, *const Nclx) -> HeifError;
     struct Lib {
-        ctx_alloc: unsafe extern "C" fn() -> *mut c_void,
-        ctx_free: unsafe extern "C" fn(*mut c_void),
-        get_encoder: unsafe extern "C" fn(*mut c_void, c_int, *mut *mut c_void) -> HeifError,
-        set_quality: unsafe extern "C" fn(*mut c_void, c_int) -> HeifError,
-        encoder_release: unsafe extern "C" fn(*mut c_void),
-        image_create: unsafe extern "C" fn(c_int, c_int, c_int, c_int, *mut *mut c_void) -> HeifError,
-        add_plane: unsafe extern "C" fn(*mut c_void, c_int, c_int, c_int, c_int) -> HeifError,
-        get_plane: unsafe extern "C" fn(*mut c_void, c_int, *mut c_int) -> *mut u8,
-        image_release: unsafe extern "C" fn(*mut c_void),
-        encode_image: unsafe extern "C" fn(*mut c_void, *const c_void, *mut c_void, *const c_void, *mut *mut c_void) -> HeifError,
-        write: unsafe extern "C" fn(*mut c_void, *const Writer, *mut c_void) -> HeifError,
-        nclx_alloc: unsafe extern "C" fn() -> *mut Nclx,
-        nclx_free: unsafe extern "C" fn(*mut Nclx),
-        set_nclx: unsafe extern "C" fn(*mut c_void, *const Nclx) -> HeifError,
+        ctx_alloc: HCtxAlloc,
+        ctx_free: HFree,
+        get_encoder: HGetEncoder,
+        set_quality: HSetQuality,
+        encoder_release: HFree,
+        image_create: HImageCreate,
+        add_plane: HAddPlane,
+        get_plane: HGetPlane,
+        image_release: HFree,
+        encode_image: HEncodeImage,
+        write: HWrite,
+        nclx_alloc: HNclxAlloc,
+        nclx_free: HNclxFree,
+        set_nclx: HSetNclx,
     }
 
     // เปิดครั้งเดียวแล้วค้างไว้จนปิดโปรแกรม ไม่เปิดจนกว่าจะบันทึก HEIC ครั้งแรก · ถอด DLL ตัวเข้ารหัสออกระหว่างทำงานไม่ปลอดภัย
@@ -174,20 +187,20 @@ mod heif {
             let init: unsafe extern "C" fn(*mut c_void) -> HeifError = std::mem::transmute(need("heif_init")?);
             check(init(null_mut()), "เริ่ม libheif")?;
             Lib {
-                ctx_alloc: std::mem::transmute(need("heif_context_alloc")?),
-                ctx_free: std::mem::transmute(need("heif_context_free")?),
-                get_encoder: std::mem::transmute(need("heif_context_get_encoder_for_format")?),
-                set_quality: std::mem::transmute(need("heif_encoder_set_lossy_quality")?),
-                encoder_release: std::mem::transmute(need("heif_encoder_release")?),
-                image_create: std::mem::transmute(need("heif_image_create")?),
-                add_plane: std::mem::transmute(need("heif_image_add_plane")?),
-                get_plane: std::mem::transmute(need("heif_image_get_plane")?),
-                image_release: std::mem::transmute(need("heif_image_release")?),
-                encode_image: std::mem::transmute(need("heif_context_encode_image")?),
-                write: std::mem::transmute(need("heif_context_write")?),
-                nclx_alloc: std::mem::transmute(need("heif_nclx_color_profile_alloc")?),
-                nclx_free: std::mem::transmute(need("heif_nclx_color_profile_free")?),
-                set_nclx: std::mem::transmute(need("heif_image_set_nclx_color_profile")?),
+                ctx_alloc: std::mem::transmute::<*const (), HCtxAlloc>(need("heif_context_alloc")?),
+                ctx_free: std::mem::transmute::<*const (), HFree>(need("heif_context_free")?),
+                get_encoder: std::mem::transmute::<*const (), HGetEncoder>(need("heif_context_get_encoder_for_format")?),
+                set_quality: std::mem::transmute::<*const (), HSetQuality>(need("heif_encoder_set_lossy_quality")?),
+                encoder_release: std::mem::transmute::<*const (), HFree>(need("heif_encoder_release")?),
+                image_create: std::mem::transmute::<*const (), HImageCreate>(need("heif_image_create")?),
+                add_plane: std::mem::transmute::<*const (), HAddPlane>(need("heif_image_add_plane")?),
+                get_plane: std::mem::transmute::<*const (), HGetPlane>(need("heif_image_get_plane")?),
+                image_release: std::mem::transmute::<*const (), HFree>(need("heif_image_release")?),
+                encode_image: std::mem::transmute::<*const (), HEncodeImage>(need("heif_context_encode_image")?),
+                write: std::mem::transmute::<*const (), HWrite>(need("heif_context_write")?),
+                nclx_alloc: std::mem::transmute::<*const (), HNclxAlloc>(need("heif_nclx_color_profile_alloc")?),
+                nclx_free: std::mem::transmute::<*const (), HNclxFree>(need("heif_nclx_color_profile_free")?),
+                set_nclx: std::mem::transmute::<*const (), HSetNclx>(need("heif_image_set_nclx_color_profile")?),
             }
         };
         Ok(LIB.get_or_init(|| l))
@@ -220,7 +233,7 @@ mod heif {
         HeifError { code: 0, subcode: 0, message: c"Success".as_ptr() }
     }
 
-    fn run(l: &Lib, ctx: *mut c_void, enc: &mut *mut c_void, img: &mut *mut c_void, rgb: &[u8], w: u32, h: u32, quality: i32) -> Result<Vec<u8>, String> {
+    fn run(l: &Lib, ctx: *mut c_void, enc: &mut *mut c_void, img: &mut *mut c_void, rgb: &[u8], (w, h): (u32, u32), quality: i32) -> Result<Vec<u8>, String> {
         let mut out: Vec<u8> = Vec::new();
         unsafe {
             check((l.get_encoder)(ctx, COMPRESSION_HEVC, enc), "เปิดตัวเข้ารหัส x265")?;
@@ -288,7 +301,7 @@ mod heif {
             let ctx = (l.ctx_alloc)();
             if ctx.is_null() { return Err("เปิด libheif ไม่สำเร็จ".into()); }
             let (mut enc, mut img) = (null_mut(), null_mut());
-            let r = run(l, ctx, &mut enc, &mut img, rgb, w, h, quality);
+            let r = run(l, ctx, &mut enc, &mut img, rgb, (w, h), quality);
             if !img.is_null() { (l.image_release)(img); }
             if !enc.is_null() { (l.encoder_release)(enc); }
             (l.ctx_free)(ctx);

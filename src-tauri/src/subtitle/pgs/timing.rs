@@ -76,7 +76,7 @@ impl Planner {
     }
 
     /// ชุดที่อยู่ก่อนตำแหน่งท้ายคิว (ในคิวหรือที่เขียนแล้ว) · (epoch, มีภาพขึ้นอยู่ไหม, กรอบ)
-    fn prev(&self) -> (Option<u32>, bool, Vec<(u16, u16, u16, u16)>) {
+    fn prev(&self) -> PrevSet {
         match self.q.back() { Some(b) => (Some(b.epoch), b.visible(), b.wins.clone()), None => (self.done.epoch, self.done.visible, self.done.wins.clone()) }
     }
     fn prev_dts(&self) -> Option<u32> { self.q.back().map(|b| b.dts).or(self.done.dts) }
@@ -168,3 +168,6 @@ impl Planner {
 #[cfg(test)]
 #[path = "timing_tests.rs"]
 mod tests;
+
+/// ค่าของชุดก่อนหน้า (clippy type_complexity BUGS ข้อ 500.7)
+type PrevSet = (Option<u32>, bool, Vec<(u16, u16, u16, u16)>);

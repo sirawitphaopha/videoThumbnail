@@ -300,6 +300,8 @@ await shot("22-ไม่มีแทร็กเสียง.png");
 const SONG = ["12 CRYst-Alise.flac", "01. Avid.flac"].map((n) => join("test-media", "จากพี่กัน", n)).find((p) => existsSync(p)) ?? join("test-media", "จากพี่กัน", "12 CRYst-Alise.flac");
 if (existsSync(SONG)) {
   copyFileSync(SONG, A("เพลงจริง 96k 24-bit.flac"));
+  // ความยาวเพลงจริงเอาจากไฟล์ เดิมเขียน 315 วินาทีตายตัวตามเพลงบนคอมห้องยา เครื่องบ้านใช้เพลงอื่น 250 วินาที (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
+  var SONG_SECS = Math.floor(Number(execFileSync(FF.replace(/ffmpeg(\.exe)?$/i, "ffprobe$1"), ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", SONG], { encoding: "utf8" }).trim()));
   // พี่กันให้แปลงเองได้ · ตัด ปกเพลง ออก (-map 0:a) · MP3 กับ AAC ใช้ 48 kHz
   ff(["-i", A("เพลงจริง 96k 24-bit.flac"), "-map", "0:a", "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "320k", A("เพลงจริง MP3 320k.mp3")]);
   ff(["-i", A("เพลงจริง 96k 24-bit.flac"), "-map", "0:a", "-ar", "48000", "-c:a", "aac", "-b:a", "256k", A("เพลงจริง AAC 256k.m4a")]);
@@ -405,7 +407,7 @@ if (existsSync(SONG)) {
   await c.click("[data-zoomin]"); await sleep(500);
   const kxIn = (await c.box("[data-hzknob]")).x;
   check("แถบซูมเวลา ลากขวาช่วงสั้นลง ซูมรอบกลางเดิม · ลากซ้ายสุดกลับทั้งเรื่อง · กดปุ่มซูมเข้าแล้วปุ่มบนแถบเลื่อนขวาตาม",
-    sp(rh1) < sp(rh0) - 5 && Math.abs(mid(rh1) - mid(rh0)) <= 2 && allOn && rh2[0] === 0 && rh2[1] === 315 && kxIn > kxAll + 5,
+    sp(rh1) < sp(rh0) - 5 && Math.abs(mid(rh1) - mid(rh0)) <= 2 && allOn && rh2[0] === 0 && rh2[1] === SONG_SECS && kxIn > kxAll + 5,
     `${rh0.join("–")} → ${rh1.join("–")} วิ · ลากซ้ายสุด ${rh2.join("–")} ทั้งเรื่อง ${allOn} · ปุ่มบนแถบ ${Math.round(kxAll)} → ${Math.round(kxIn)}`);
   await c.click("[data-zoomout]"); await sleep(300); await c.evaluate(`document.querySelector('[data-zoom="all"]').click()`); await c.click('[data-vz="1"]'); await q("document.querySelector('[data-style=aud]').click()"); await sleep(300);
   await view("loud");

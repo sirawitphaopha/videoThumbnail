@@ -61,7 +61,7 @@ check("มี 9 กลุ่ม ใช้งานจริงสี่กลุ
 // ---------------------------------------------------------------- ผลของตัวนับ (ไม่ใช้เมื่อพิสูจน์แดงด้วยไฟล์กติกาที่ผิด)
 if (!process.env.LINECOUNT_LIB) {
   execFileSync("node", [process.env.LINESTATS_SCRIPT ? resolve(process.env.LINESTATS_SCRIPT) : join(ROOT, "scripts/line-stats.mjs")], { cwd: ROOT, stdio: "ignore" }); // LINESTATS_SCRIPT ใช้พิสูจน์ว่าแดงกับตัวนับที่ผิด
-  const d = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8"));
+  const d = JSON.parse(readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8").replace(/\r\n/g, "\n"));
   const git = (...a) => execFileSync("git", ["-c", "core.quotepath=off", ...a], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
   const commits = git("rev-list", "--first-parent", "--count", "HEAD").trim();
   check("นับครบทุก commit ของสายหลัก", d.ok && String(d.points.length) === commits, `${d.points.length} กับ ${commits}`);
@@ -80,7 +80,7 @@ if (!process.env.LINECOUNT_LIB) {
   const marks = new Set(d.points.filter((p) => p.vm).map((p) => p.h));
   const miss = vCommits.filter((h) => !marks.has(h));
   check(`หมุดรุ่นครบทุก commit ที่ขยับรุ่น (${vCommits.length} รุ่นที่ชื่อขึ้นต้นด้วย v)`, !miss.length, miss.join(" "));
-  check("มีแถวงานในเครื่องตอนนี้ พร้อมเลขรุ่นจาก package.json", !!d.now?.n?.ui && d.now.v === JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version);
+  check("มีแถวงานในเครื่องตอนนี้ พร้อมเลขรุ่นจาก package.json", !!d.now?.n?.ui && d.now.v === JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8").replace(/\r\n/g, "\n")).version);
 }
 
 if (process.argv.includes("--live")) { const { liveChecks } = await import("./check-line-stats-live.mjs"); await liveChecks(check); }

@@ -85,7 +85,11 @@ fn median(mut v: Vec<i32>) -> i32 { if v.is_empty() { return 0; } v.sort(); v[v.
 /// จัดก้อนของหนึ่งบรรทัด · ก้อนที่สูงอย่างน้อย 45% ของก้อนสูงสุดเป็นตัวหลัก ขอบบนแถบกับเส้นฐานคือค่ากลางของตัวหลัก
 /// ก้อนเล็กที่อยู่เหนือขอบบนแถบเป็นก้อนบน ใต้เส้นฐานเป็นก้อนล่าง ที่เหลือเป็นตัวหลัก (จุด จุลภาค)
 /// ก้อนบนล่างผูกกับตัวหลักที่ซ้อนในแนวนอนมากที่สุด ไม่ซ้อนเลยเป็นตัวหลักของตัวเอง (เครื่องหมายคำพูดก่อนคำ)
-pub fn layout(blobs: Vec<Blob>) -> Layout {
+pub fn layout(blobs: Vec<Blob>) -> Layout { layout_skew(blobs, 0.0) }
+
+/// แบบเดียวกับ layout แต่ชดเชยตัวเอียงตอนผูกก้อนบนกับตัวหลัก · skew คือความเยื้องต่อความสูง ก้อนบนเยื้องไปขวาตามระยะจากเส้นฐาน
+/// ตัวเอียงทำให้วรรณยุกต์ไปผูกกับพยัญชนะตัวถัดไป ก่อน อ่านเป็น กอ่น (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.9)
+pub fn layout_skew(blobs: Vec<Blob>, skew: f32) -> Layout {
     let hmax = blobs.iter().map(|b| b.h()).max().unwrap_or(0);
     let main: Vec<bool> = blobs.iter().map(|b| b.h() * 100 >= hmax * 45).collect();
     let body_top = median(blobs.iter().zip(&main).filter(|x| *x.1).map(|x| x.0.y0).collect());
@@ -112,7 +116,9 @@ pub fn layout(blobs: Vec<Blob>) -> Layout {
     for i in 0..blobs.len() {
         if zones[i] == Zone::Base { continue; }
         let b = &blobs[i];
-        let best = groups.iter().enumerate().map(|(k, g)| (k, g.bases.iter().map(|&j| xov(b, &blobs[j])).max().unwrap_or(0))).max_by_key(|x| (x.1, std::cmp::Reverse(x.0)));
+        let s = if zones[i] == Zone::Above { ((baseline - b.y1).max(0) as f32 * skew) as i32 } else { 0 };
+        let moved = Blob { x0: b.x0 - s, x1: b.x1 - s, y0: b.y0, y1: b.y1, bmp: Bmp::new(0, 0) };
+        let best = groups.iter().enumerate().map(|(k, g)| (k, g.bases.iter().map(|&j| xov(&moved, &blobs[j])).max().unwrap_or(0))).max_by_key(|x| (x.1, std::cmp::Reverse(x.0)));
         match best {
             Some((k, ov)) if ov > 0 => { if zones[i] == Zone::Above { groups[k].above.push(i) } else { groups[k].below.push(i) } }
             _ => { zones[i] = Zone::Base; groups.push(Group { bases: vec![i], ..Default::default() }); }
@@ -132,6 +138,9 @@ pub fn layout(blobs: Vec<Blob>) -> Layout {
 
 
 /// ค่าที่ใช้อ่าน
+/// ความเยื้องของตัวเอียงต่อความสูง ราว tan 12 องศา (ตัวเอียงของ libass กับ SeConv) ใช้ชดเชยตอนผูกก้อนบน (BUGS ข้อ 500.9)
+const ITALIC_SKEW: f32 = 0.21;
+
 #[derive(Clone)]
 pub struct OwnOpts { pub max_wrong: i32, pub teach: bool }
 impl Default for OwnOpts { fn default() -> Self { OwnOpts { max_wrong: 25, teach: false } } }
@@ -184,7 +193,16 @@ impl OwnReader {
         let mut unknown = 0;
         for (li, line) in lines.iter().enumerate() {
             if li > 0 { hits.push(Hit::text("\n", None)); }
-            let l = layout(blobs(&crate::ocr::ocrprep::make_two_color(&line.img, thr2)));
+            let (h0, p0, u0) = (hits.len(), pieces.len(), unknown);
+            for skew in [0.0f32, ITALIC_SKEW] {
+            if skew > 0.0 {
+                // รอบแรกตัวหลักส่วนใหญ่เป็นตัวเอียง อ่านบรรทัดใหม่โดยชดเชยความเยื้องของก้อนบน
+                let it = hits[h0..].iter().filter(|h| !h.text.trim().is_empty());
+                let (n, ni) = it.fold((0, 0), |(n, ni), h| (n + 1, ni + usize::from(h.italic)));
+                if n == 0 || ni * 2 <= n { break; }
+                hits.truncate(h0); pieces.truncate(p0); unknown = u0;
+            }
+            let l = layout_skew(blobs(&crate::ocr::ocrprep::make_two_color(&line.img, thr2)), skew);
             let start = pieces.len();
             let lp = line_pieces(&l, line.y as i32);
             let order: HashMap<usize, usize> = lp.iter().enumerate().map(|(k, (_, bi))| (*bi, start + k)).collect();
@@ -202,22 +220,30 @@ impl OwnReader {
                         continue;
                     }
                     let low: Vec<usize> = g.bases.iter().chain(&g.below).copied().collect();
-                    if low.len() > 1 && !g.above.is_empty() {
-                        if let Some(c) = match_group(db, &l, &low, o.max_wrong) {
+                    if low.len() > 1 && !g.above.is_empty()
+                        && let Some(c) = match_group(db, &l, &low, o.max_wrong) {
                             hits.push(Hit { text: c.text, italic: c.italic, piece: Some(order[&low[0]]), ..Default::default() });
                             rest = g.above.clone();
                         }
-                    }
                 }
                 for &bi in &rest {
                     let k = order[&bi];
                     let b = &l.blobs[bi];
-                    let (mut m, _) = db.match_single(&b.bmp, l.margin(b), true, o.max_wrong, false, false, Placement::Unknown);
+                    let (mut m, _) = db.match_single(&b.bmp, l.margin(b), crate::ocr::nocr::Look::new(true, o.max_wrong, false), false, Placement::Unknown);
                     // ก้อนที่อยู่เหนือหรือใต้ตัวหลักต้องเป็นสระวรรณยุกต์ของตำแหน่งนั้น · ไม้เอกกับอะพอสทรอฟีรูปเดียวกันในหลายฟอนต์
                     // (เจอตอนเทส 16 พ.ย. 2569 ไม้เอกทุกตัวอ่านเป็น ') ผลที่ไม่ใช่ของตำแหน่งนั้นหรือหาไม่เจอ เลือกตัวที่ใกล้ที่สุดในตำแหน่งนั้น
                     let set = match l.zones[bi] { Zone::Above => THAI_ABOVE, Zone::Below => THAI_BELOW, Zone::Base => "" };
                     if !set.is_empty() && m.as_ref().is_none_or(|c| c.text.is_empty() || !c.text.chars().all(|ch| set.contains(ch))) {
                         m = zone_best(db, &b.bmp, set).or(m.filter(|c| c.text.is_empty()));
+                    }
+                    // ตัวหลักที่อ่านไม่ออกและสูงเกินขอบบนแถบ มักเป็นพยัญชนะที่วรรณยุกต์หรือสระบนชนหัว (ส ช ร ที่มีหัวยื่นขึ้น ตัววาดเส้นหนาทำให้ชนกัน)
+                    // ลองตัดตรงแถวที่หมึกบางที่สุดรอบขอบบนแถบ อ่านส่วนล่างเป็นตัวหลัก ส่วนบนเป็นสระวรรณยุกต์ (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.9)
+                    if m.is_none() && l.zones[bi] == Zone::Base
+                        && let Some((base, top)) = split_attached(db, &l, b, o.max_wrong)
+                    {
+                        hits.push(Hit { text: base.text, italic: base.italic, piece: Some(k), ..Default::default() });
+                        if let Some(c) = top { hits.push(Hit { text: c.text, italic: c.italic, piece: Some(k), ..Default::default() }); }
+                        continue;
                     }
                     match m {
                         Some(c) => { if !c.text.is_empty() { hits.push(Hit { text: c.text, italic: c.italic, piece: Some(k), ..Default::default() }); } }
@@ -228,6 +254,7 @@ impl OwnReader {
                         },
                     }
                 }
+            }
             }
         }
         let text = normalize_thai(&join_quotes(&merge_italic(&hits))).trim().to_string();
@@ -241,6 +268,34 @@ impl OwnReader {
 }
 
 /// ตัวในฐานที่ข้อความเป็นอักขระของตำแหน่งนั้นล้วน ที่สัดส่วนจุดผิดต่ำสุดไม่เกิน 0.15
+/// ภาพส่วนหนึ่งของก้อนตามแถว ตัดแถวกับคอลัมน์ว่างรอบนอกออก · คืนภาพกับระยะเลื่อนแนวตั้งจากขอบบนของก้อน
+fn rows_tight(b: &Bmp, y_from: u32, y_to: u32) -> Option<(Bmp, u32)> {
+    let (w, _) = b.dimensions();
+    let ink = |x: u32, y: u32| b.get_pixel(x, y)[3] > 0;
+    let ys: Vec<u32> = (y_from..y_to).filter(|&y| (0..w).any(|x| ink(x, y))).collect();
+    let xs: Vec<u32> = (0..w).filter(|&x| (y_from..y_to).any(|y| ink(x, y))).collect();
+    let (y0, y1, x0, x1) = (*ys.first()?, *ys.last()?, *xs.first()?, *xs.last()?);
+    Some((image::imageops::crop_imm(b, x0, y0, x1 - x0 + 1, y1 - y0 + 1).to_image(), y0))
+}
+
+/// ตัวหลักที่สระบนหรือวรรณยุกต์ชนหัว · ตัดตรงแถวที่หมึกน้อยที่สุดช่วงขอบบนแถบ อ่านส่วนล่างเป็นตัวหลัก ส่วนบนเป็นก้อนบน · ส่วนล่างอ่านไม่ออกคืน None
+fn split_attached(db: &NOcrDb, l: &Layout, b: &Blob, max_wrong: i32) -> Option<(NChar, Option<NChar>)> {
+    let tol = 1.max(l.body() / 8);
+    // ต้องสูงเกินขอบบนแถบชัดเจน ก้อนที่อยู่ในแถบพอดีไม่ใช่กรณีนี้
+    if b.y0 >= l.body_top - tol { return None; }
+    let (w, h) = b.bmp.dimensions();
+    let rel = |y: i32| (y - b.y0).clamp(1, h as i32 - 1) as u32;
+    let (lo, hi) = (rel(l.body_top - 2 * tol), rel(l.body_top));
+    let count = |y: u32| (0..w).filter(|&x| b.bmp.get_pixel(x, y)[3] > 0).count();
+    let cut = (lo..=hi.max(lo)).min_by_key(|&y| (count(y), (y as i32 - rel(l.body_top) as i32).abs()))?;
+    let (bot, dy) = rows_tight(&b.bmp, cut, h)?;
+    let blob = Blob { x0: b.x0, y0: b.y0 + dy as i32, x1: b.x1, y1: b.y1, bmp: bot };
+    let (base, _) = db.match_single(&blob.bmp, l.margin(&blob), crate::ocr::nocr::Look::new(true, max_wrong, false), false, Placement::Unknown);
+    let base = base.filter(|c| !c.text.is_empty() && c.text.chars().all(|ch| THAI_BASES.contains(ch)))?;
+    let top = rows_tight(&b.bmp, 0, cut).and_then(|(img, _)| zone_best(db, &img, THAI_ABOVE));
+    Some((base, top))
+}
+
 fn zone_best(db: &NOcrDb, b: &Bmp, set: &str) -> Option<NChar> {
     let mut texts: Vec<&str> = db.chars.iter().map(|c| c.text.as_str()).filter(|t| !t.is_empty() && t.chars().all(|ch| set.contains(ch))).collect();
     texts.sort();
@@ -282,9 +337,18 @@ fn match_group(db: &NOcrDb, l: &Layout, parts: &[usize], max_wrong: i32) -> Opti
 
 // ---------------------------------------------------------------- สอน
 
+/// วิธีสร้างเส้นตรวจของตัวที่สอน จำนวนเส้นกับวิธีสุ่ม (clippy too_many_arguments BUGS ข้อ 500.5)
+#[derive(Debug, Clone, Copy)]
+pub struct LineGen { pub lines: usize, pub algo: Algo }
+
+/// ฟอนต์ที่ใช้ฝึก ชื่อ ขนาด ตัวหนา ตัวเอียง (clippy too_many_arguments BUGS ข้อ 500.5)
+#[derive(Debug, Clone, Copy)]
+pub struct FontSpec<'a> { pub name: &'a str, pub size: f32, pub bold: bool, pub italic: bool }
+
 /// สอนหนึ่งก้อน (หรือหลายก้อนเป็นกลุ่มเดียวเมื่อ group มีหลายตัว) ข้อความว่างคือก้อนที่ให้ข้ามตอนอ่าน (จุดของ i ที่สอนแยก)
 /// pieces กับลำดับมาจาก ReadOut::Teach · top ของชิ้นคือตำแหน่งที่เก็บในฐานอยู่แล้ว
-pub fn teach(db: &mut NOcrDb, pieces: &[Piece], group: &[usize], text: &str, italic: bool, lines: usize, algo: Algo, rng: &mut Rng) -> Option<()> {
+pub fn teach(db: &mut NOcrDb, pieces: &[Piece], group: &[usize], text: &str, italic: bool, lg: LineGen, rng: &mut Rng) -> Option<()> {
+    let LineGen { lines, algo } = lg;
     let ps: Vec<&Piece> = group.iter().map(|&i| pieces.get(i)).collect::<Option<_>>()?;
     let (bmp, top) = if ps.len() == 1 { (ps[0].bmp.clone()?, ps[0].top) } else {
         let x0 = ps.iter().map(|p| p.x).min()?;
@@ -313,7 +377,8 @@ pub const THAI_ABOVE: &str = "\u{e31}\u{e34}\u{e35}\u{e36}\u{e37}\u{e47}\u{e48}\
 
 /// ฝึกจากฟอนต์ · วาดแต่ละพยางค์ จัดผัง แล้วจับคู่ก้อนกับตัวอักษรตามตำแหน่ง ก้อนที่ฐานยังอ่านไม่ออกเป็นตัวนั้นสอนเพิ่ม
 /// ก้อนบนก้อนล่างที่ไม่ผูกกับตัวหลักหรือจำนวนก้อนไม่ตรงที่คาด ข้ามพยางค์นั้น · คืนจำนวนก้อนที่สอนกับพยางค์ที่ข้าม
-pub fn train_font(tools: &Path, work: &Path, db: &mut NOcrDb, font: &str, size: f32, bold: bool, italic: bool, lines: usize, algo: Algo, rng: &mut Rng) -> Result<(usize, Vec<String>), String> {
+pub fn train_font(tools: &Path, work: &Path, db: &mut NOcrDb, spec: FontSpec<'_>, lg: LineGen, rng: &mut Rng) -> Result<(usize, Vec<String>), String> {
+    let (FontSpec { name: font, size, bold, italic }, LineGen { lines, algo }) = (spec, lg);
     let clusters = thai_clusters();
     // นำด้วย ก สามตัว แถบตัวอักษรของภาพจึงเป็นแถบของพยัญชนะไทยแบบตอนอ่าน (นำด้วย H แล้วแถบเพี้ยน ไ ใ ป ฝ จับคู่ไม่ได้ เจอตอนเทส 16 พ.ย. 2569)
     let renders = crate::ocr::nocr_train::render_with(tools, work, &clusters, "กกก   ", 1.7, font, size, bold, italic)?;
@@ -346,7 +411,7 @@ pub fn train_font(tools: &Path, work: &Path, db: &mut NOcrDb, font: &str, size: 
             if parts.len() == 1 {
                 let b = &l.blobs[parts[0]];
                 let top = l.margin(b);
-                if db.match_single(&b.bmp, top, true, 25, false, false, Placement::Unknown).0.is_some_and(|m| m.text == t) { continue; }
+                if db.match_single(&b.bmp, top, crate::ocr::nocr::Look::new(true, 25, false), false, Placement::Unknown).0.is_some_and(|m| m.text == t) { continue; }
                 let mut c = NChar { text: t.clone(), width: b.w(), height: b.h(), margin_top: top, italic, ..Default::default() };
                 generate(lines, false, &mut c, &b.bmp, algo, rng);
                 made.push((t.clone(), b.bmp.clone()));

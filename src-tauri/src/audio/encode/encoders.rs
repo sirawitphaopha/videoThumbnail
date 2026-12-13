@@ -75,9 +75,8 @@ pub fn version_of(name: &str, text: &str) -> Option<String> {
         let v = v.trim_end_matches('.').to_string();
         v.contains('.').then_some(v)
     };
-    if name == "opusenc" {
-        if let Some(i) = text.find("libopus ") { return pick(&text[i + 8..]).map(|v| format!("libopus {v}")); }
-    }
+    if name == "opusenc"
+        && let Some(i) = text.find("libopus ") { return pick(&text[i + 8..]).map(|v| format!("libopus {v}")); }
     let line = text.lines().find(|l| !l.trim().is_empty())?;
     let after = line.find("version").map(|i| &line[i..]).unwrap_or(line);
     pick(after)

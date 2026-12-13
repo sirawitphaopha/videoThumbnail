@@ -330,8 +330,8 @@ await c.evaluate("[...document.querySelectorAll('[data-small] button')].find(b =
 check("กดใช้ต่อ คำเตือนรูปเล็กหาย", !(await dlg()).small);
 await c.evaluate("[...document.querySelectorAll('.dlg button')].find(b => b.innerText === 'ยกเลิก').click()"); await sleep(300);
 
-// HEIC ของพี่กัน · ใช้รูปแรกที่มี IMG_4149 เครื่อง รพ. 5712 × 4284 · IMG_6960 เครื่องบ้าน 4032 × 3024 (13 ธ.ค. 2569)
-const [heicName, heicSize] = [["IMG_4149.HEIC", "5712 × 4284"], ["IMG_6960.HEIC", "4032 × 3024"]].find(([n]) => existsSync(join(IMG, n))) ?? ["IMG_4149.HEIC", "5712 × 4284"];
+// HEIC ของพี่กัน · ใช้รูปแรกที่มี IMG_4149 เครื่อง รพ. 5712 × 4284 · IMG_6960 เครื่องบ้าน รูปแนวตั้ง ถอดแล้วหมุนตามกล้องได้ 3024 × 4032 (13 ธ.ค. 2569 · BUGS ข้อ 500)
+const [heicName, heicSize] = [["IMG_4149.HEIC", "5712 × 4284"], ["IMG_6960.HEIC", "3024 × 4032"]].find(([n]) => existsSync(join(IMG, n))) ?? ["IMG_4149.HEIC", "5712 × 4284"];
 const heic = join(IMG, heicName);
 if (existsSync(heic)) {
   await drop(heic, "poster");

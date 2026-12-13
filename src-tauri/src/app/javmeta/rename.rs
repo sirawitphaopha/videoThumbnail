@@ -307,7 +307,10 @@ pub(crate) fn move_safe(a: &Path, b: &Path) -> Result<(), String> {
     { if b.exists() { return Err("มีไฟล์ปลายทางอยู่แล้ว".into()); } fs::rename(a, b).map_err(|e| e.to_string()) }
 }
 
-fn apply_all(items: Vec<RenameApplyItem>, log: &mut Vec<(String, String)>, save: &mut dyn FnMut(&[(String, String)])) -> Result<usize, String> {
+/// ตัวเขียนบันทึกเปลี่ยนชื่อ (ชื่อเดิม ชื่อใหม่) ลงไฟล์ · ตั้งชื่อชนิดให้ clippy type_complexity (BUGS ข้อ 500)
+type SaveLog<'a> = &'a mut dyn FnMut(&[(String, String)]);
+
+fn apply_all(items: Vec<RenameApplyItem>, log: &mut Vec<(String, String)>, save: SaveLog<'_>) -> Result<usize, String> {
     let mut done = 0usize;
     for it in items {
         let src = Path::new(&it.movie_path);

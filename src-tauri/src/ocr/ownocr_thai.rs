@@ -34,7 +34,7 @@ pub fn normalize_thai(s: &str) -> String {
                 _ => None,
             };
             if let Some((t, n)) = hit {
-                if let Some(t) = t { if !out.last().is_some_and(|x| tone(*x)) { out.push(t); } }
+                if let Some(t) = t && !out.last().is_some_and(|x| tone(*x)) { out.push(t); }
                 out.push('\u{e33}');
                 i += n;
                 continue;

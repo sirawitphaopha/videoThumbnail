@@ -79,7 +79,7 @@ pub fn net_replacement(r: &str) -> String {
                 i = j;
                 continue;
             }
-            if c[i + 1] == '{' { if let Some(e) = (i..c.len()).find(|&k| c[k] == '}') { out.extend(&c[i..=e]); i = e + 1; continue; } }
+            if c[i + 1] == '{' && let Some(e) = (i..c.len()).find(|&k| c[k] == '}') { out.extend(&c[i..=e]); i = e + 1; continue; }
         }
         out.push(c[i]);
         i += 1;
@@ -262,7 +262,7 @@ impl ReplaceList {
             word = word.replace(['’', '`', '´', '‘'], "'");
         }
         let (wp, ww, wq) = strip_affixes(&word);
-        if !ww.is_empty() { if let Some(r) = self.replace_word_lookup(&wp, &ww, &wq) { return r; } }
+        if !ww.is_empty() && let Some(r) = self.replace_word_lookup(&wp, &ww, &wq) { return r; }
         for (k, v) in &self.partial_words_always { word = word.replace(k.as_str(), v); }
         let (pre, mut w, post) = strip_affixes(&word);
         let whole = format!("{pre}{w}{post}");
@@ -284,7 +284,7 @@ impl ReplaceList {
             w = fix_i_or_1_inside_lower(&w);
             w = fix_lower_l_inside_upper(&w);
         }
-        if old != w { if let Some(r) = self.replace_word_lookup(&pre, &w, &post) { return r; } }
+        if old != w && let Some(r) = self.replace_word_lookup(&pre, &w, &post) { return r; }
         whole
     }
 
@@ -414,8 +414,7 @@ pub fn fix_0_inside_lower(w: &str) -> String {
     if starts_ends_number(w) || w.chars().any(|c| ('1'..='9').contains(&c)) || ["a.m", "p.m", "am", "pm"].iter().any(|e| w.ends_with(e)) || hex_number(w) { return w.into(); }
     let mut c: Vec<char> = w.chars().collect();
     if !c.iter().skip(1).any(|x| *x == '0') { return w.into(); }
-    loop {
-        let Some(i) = (0..c.len().saturating_sub(1)).find(|&i| small(c[i]) && c[i + 1] == '0') else { break };
+    while let Some(i) = (0..c.len().saturating_sub(1)).find(|&i| small(c[i]) && c[i + 1] == '0') {
         c[i + 1] = 'o';
     }
     let mut i = 0;

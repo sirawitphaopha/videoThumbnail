@@ -102,7 +102,7 @@
     graph_pcm: (a) => { const d = infoOf(a.path).duration, n = Math.max(1, Math.min(8, a.ch)), fr = Math.max(0, Math.round(Math.min(a.dur, d - a.t0) * 48000)), b = new ArrayBuffer(fr * n * 2), v = new DataView(b);
       for (let i = 0; i < fr; i++) { const x = Math.sin(2 * Math.PI * 440 * (a.t0 + i / 48000)); for (let k = 0; k < n; k++) v.setInt16((i * n + k) * 2, Math.round(x * 32767 * (0.7 / (k + 1))), true); }
       window.__pcmCalls = (window.__pcmCalls ?? 0) + 1; return b; },
-    graph_window: (a) => { const tk = infoOf(a.path).tracks[a.track] ?? infoOf(a.path).tracks[0]; return { t0: a.t0, t1: a.t1, cols: a.cols, env: envOf(tk.names, a.t0, a.t1, a.cols), bins: a.bins, spec: specOf(tk.names, a.t0, a.t1, a.cols, a.bins, tk.rate / 2, a.log) }; },
+    graph_window: (a) => { a = { ...a, ...a.req }; const tk = infoOf(a.path).tracks[a.track] ?? infoOf(a.path).tracks[0]; return { t0: a.t0, t1: a.t1, cols: a.cols, env: envOf(tk.names, a.t0, a.t1, a.cols), bins: a.bins, spec: specOf(tk.names, a.t0, a.t1, a.cols, a.bins, tk.rate / 2, a.log) }; },
     graph_psd: (a) => { const rate = (infoOf(a.path).tracks[a.track] ?? infoOf(a.path).tracks[0]).rate, N = a.size / 2 + 1, count = a.series.length + (a.ms ? 2 : 0); return { size: a.size, rate, db: Array.from({ length: count }, (_, k) => Array.from({ length: N }, (_, i) => { const hz = i * rate / a.size; return hz > 18000 ? -118 + hash1(i + k) * 2 : -22 - k * 2.5 - 5.2 * Math.log2(Math.max(hz, 45) / 45) + (vnoise(i * 0.05, k + 2) - 0.5) * 7; })) }; },
     graph_cancel: () => null,
   };
@@ -355,9 +355,9 @@
     mpv_rect: () => null, mpv_volume: () => null, mpv_stop: () => { WATCH.t = wNow(); WATCH.paused = true; return WATCH.t; },
     mpv_still: () => seFrame(wNow() * 1000, 360),
     grab_peek: (a) => seFrame(a.t * 1000, 108),
-    grab_thumbs: async (a) => { for (let i = 0; i < a.count; i++) { await chSend(a.out, i, await jpegOf(seFrame((a.ss + i / SE_FPS) * 1000, a.h), a.w, a.h)); if (i % 12 === 11) await new Promise((r) => setTimeout(r, 0)); } return a.count; },
+    grab_thumbs: async (a) => { a = { ...a, ...a.req }; for (let i = 0; i < a.count; i++) { await chSend(a.out, i, await jpegOf(seFrame((a.ss + i / SE_FPS) * 1000, a.h), a.w, a.h)); if (i % 12 === 11) await new Promise((r) => setTimeout(r, 0)); } return a.count; },
     grab_thumbs_stop: () => null,
-    grab_full: async (a) => { await new Promise((r) => setTimeout(r, window.__grabFullMs ?? 120)); await chSend(a.out, 0, { done: a.count, dir: "/__simgrab" }); await chSend(a.out, 1, { end: true, dir: "/__simgrab" }); return a.count; },
+    grab_full: async (a) => { a = { ...a, ...a.req }; await new Promise((r) => setTimeout(r, window.__grabFullMs ?? 120)); await chSend(a.out, 0, { done: a.count, dir: "/__simgrab" }); await chSend(a.out, 1, { end: true, dir: "/__simgrab" }); return a.count; },
     grab_full_stop: () => null, grab_clean: () => 0,
     // ภาพที่บันทึกจำแยกตามเฟรมกับส่วนต่อท้ายของซับ (BUGS ข้อ 170.5 ②) · window.__grabClash ตั้งรายชื่อเรื่องที่ชื่อชน จำลองบันทึกไม่ได้ (ข้อ ①)
     grab_save: (a) => {

@@ -30,7 +30,7 @@ await p.evaluate(() => {
     return orig(cmd, args);
   };
 });
-const log = (cmd) => p.evaluate((c) => window.__log.filter((x) => x.cmd === c).map((x) => { const { out, ...rest } = x.args; return rest; }), cmd);
+const log = (cmd) => p.evaluate((c) => window.__log.filter((x) => x.cmd === c).map((x) => { const { out, ...rest } = x.args; return { ...rest.req, ...rest }; }), cmd);
 const clearLog = () => p.evaluate(() => { window.__log = []; });
 const navOn = () => p.evaluate(() => document.querySelector("[data-navbar] .nav.on .navtxt")?.textContent.trim() ?? "");
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await fn(); if (v) return v; await sleep(120); } return null; };

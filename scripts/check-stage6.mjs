@@ -17,7 +17,7 @@ const DIR = join(TMP, `ชั้นตรวจไฟล์-${Date.now()}`);
 const FAKE = "D:\\dev\\tmp\\fakeplayer";
 const BUILT = process.argv.includes("--built");
 const OUT = BUILT ? "docs/report-2026-11-07/ขั้น6-ตัวจริง" : "docs/report-2026-11-07/ขั้น6";
-const LIB = join(process.env.APPDATA, "com.pkh.movieshelf", "library.json");
+const LIB = join(process.env.APPDATA, "com.pkh.medikammer", "library.json");
 mkdirSync(OUT, { recursive: true });
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
@@ -28,7 +28,7 @@ copyFileSync(join(SRC, "ดาวเหนือ (2023).mkv"), join(DIR, "แก
 const LONG = ["TED-Ed เมนเดเลเยฟ.mp4", "วิดีโอยาว.mp4"].map((n) => join("test-media", "จากพี่กัน", n)).find((p) => existsSync(p)) ?? join("test-media", "จากพี่กัน", "TED-Ed เมนเดเลเยฟ.mp4");
 const hasLong = existsSync(LONG);
 if (hasLong) copyFileSync(LONG, join(DIR, "วิดีโอยาว (2024).mp4"));
-const truth = JSON.parse(readFileSync(join(SRC, "เสียกลางเรื่อง (2022).json"), "utf8"));
+const truth = JSON.parse(readFileSync(join(SRC, "เสียกลางเรื่อง (2022).json"), "utf8").replace(/\r\n/g, "\n"));
 // โปรแกรมเล่นจำลอง · จดข้อโต้แย้งที่ได้รับลงไฟล์ (เครื่องนี้ไม่มี VLC MPC-HC PotPlayer mpv)
 rmSync(FAKE, { recursive: true, force: true });
 mkdirSync(FAKE, { recursive: true });
@@ -117,7 +117,7 @@ await clickText("[data-cksum] .btn", "ดูทุกเรื่อง"); await
 check("ดูเฉพาะที่มีปัญหา เหลือไฟล์ขาดท้ายกับ TS ที่ตรวจได้บางส่วน กดอีกทีกลับมาทุกเรื่อง", onlyBad.length === 2 && onlyBad.includes("ขาดท้าย (2022)") && onlyBad.includes("บ้านริมคลอง (2017)") && (await q("return document.querySelectorAll('[data-ckrow]').length")) === names.length, onlyBad.join(", "));
 // คลังเขียนลงไฟล์แล้ว (เขียนรวมตอนจบชุด)
 await sleep(500);
-const saved = JSON.parse(readFileSync(LIB, "utf8")).movies.filter((m) => m.path.startsWith(DIR));
+const saved = JSON.parse(readFileSync(LIB, "utf8").replace(/\r\n/g, "\n")).movies.filter((m) => m.path.startsWith(DIR));
 const sv = (n) => saved.find((m) => m.name === n);
 check("ผลตรวจเขียนลงไฟล์คลังแล้ว สถานะ ผลตรวจ ค่า hash", sv("ดาวเหนือ (2023)")?.status === "ok" && /^[0-9a-f]{64}$/.test(sv("ดาวเหนือ (2023)")?.sha256 ?? "") && sv("ขาดท้าย (2022)")?.status === "bad" && sv("ขาดท้าย (2022)")?.check?.mode === "quick",
   `ดาวเหนือ ${sv("ดาวเหนือ (2023)")?.status} · ขาดท้าย ${sv("ขาดท้าย (2022)")?.status}`);
@@ -130,7 +130,7 @@ await selectOnly(["แก้หนึ่งไบต์ (2023)"]);
 await startCheck(); await idle(); await sleep(300);
 const changed = await rowText("แก้หนึ่งไบต์ (2023)");
 await shot("03-ไฟล์ถูกเปลี่ยน.png", "[data-ckrow='แก้หนึ่งไบต์ (2023)']");
-const savedHash = JSON.parse(readFileSync(LIB, "utf8")).movies.find((m) => m.name === "แก้หนึ่งไบต์ (2023)")?.sha256;
+const savedHash = JSON.parse(readFileSync(LIB, "utf8").replace(/\r\n/g, "\n")).movies.find((m) => m.name === "แก้หนึ่งไบต์ (2023)")?.sha256;
 check("แก้ไฟล์ 1 ไบต์ ตรวจแบบเร็วขึ้นไฟล์ถูกเปลี่ยน คำตามต้นแบบ · ค่า hash ในคลังยังเป็นค่าเดิม", changed.includes("ไฟล์ถูกเปลี่ยน") && changed.includes("ค่า hash ไม่ตรงกับตอนตรวจครั้งก่อน") && savedHash === sv("แก้หนึ่งไบต์ (2023)")?.sha256, changed);
 await closeToasts();
 
@@ -190,14 +190,14 @@ if (hasLong) {
   await shot("06-กำลังตรวจ.png", ".main");
   check("ระหว่างตรวจ แถวที่ตรวจอยู่บอก กำลังตรวจ เปอร์เซ็นต์ มีแถบความคืบหน้า · เรื่องถัดไปรอคิว · เลือกแบบตรวจไม่ได้ · มีปุ่มหยุดตรวจทั้งชุด",
     /กำลังตรวจ \d+%/.test(running) && queued.includes("รอคิว") && lockedMode === "true" && (await q("return !!document.querySelector(\"[data-ckrow='วิดีโอยาว (2024)'] .bar i\")")), `${running} · ${queued}`);
-  const before = JSON.parse(readFileSync(LIB, "utf8")).movies.find((m) => m.name === "วิดีโอยาว (2024)");
+  const before = JSON.parse(readFileSync(LIB, "utf8").replace(/\r\n/g, "\n")).movies.find((m) => m.name === "วิดีโอยาว (2024)");
   await c.evaluate("document.querySelector('[data-ckstop]').click()");
   await idle();
   await sleep(500);
   const stopped = await rowText("วิดีโอยาว (2024)");
   const toastStop = await q("return [...document.querySelectorAll('.toast')].map(t => t.innerText.replace(/\\s+/g, ' ')).join(' | ')");
   await shot("07-หยุดทั้งชุด.png", ".main");
-  const afterLib = JSON.parse(readFileSync(LIB, "utf8")).movies.find((m) => m.name === "วิดีโอยาว (2024)");
+  const afterLib = JSON.parse(readFileSync(LIB, "utf8").replace(/\r\n/g, "\n")).movies.find((m) => m.name === "วิดีโอยาว (2024)");
   check("กดหยุดตรวจทั้งชุด หยุดจริง เรื่องที่ตรวจค้างไม่ถูกเขียนผล ขึ้นแถบบอกว่าตรวจไปกี่เรื่อง",
     stopped.includes("ยังไม่เคยตรวจ") && toastStop.includes("หยุดตรวจแล้ว") && afterLib?.status === before?.status && !afterLib?.check, `${stopped} · ${toastStop}`);
   const sumStop = await q("return document.querySelector('[data-cksum]')?.innerText.replace(/\\s+/g, ' ') ?? ''");
@@ -207,7 +207,7 @@ if (hasLong) {
 
 // ---------- 7 เตือนตรวจซ้ำ ----------
 const tlo = join(DIR, "The Last Orchard (2022).mp4");
-const tloSha = JSON.parse(readFileSync(LIB, "utf8")).movies.find((m) => m.name === "The Last Orchard (2022)")?.sha256 ?? null;
+const tloSha = JSON.parse(readFileSync(LIB, "utf8").replace(/\r\n/g, "\n")).movies.find((m) => m.name === "The Last Orchard (2022)")?.sha256 ?? null;
 await inv("dev_set_check", { path: tlo, status: "ok", sha256: tloSha, checkAt: Math.floor(Date.now() / 1000) - 40 * 86400 });
 await sleep(400);
 const due = await rowText("The Last Orchard (2022)");

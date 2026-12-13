@@ -24,6 +24,7 @@ fn push_name(out: &mut Vec<String>, n: &str) {
 }
 
 /// ชื่อฟอนต์ทุกตัวที่ซับ ASS SSA ใช้ ตามลำดับที่เจอ ไม่ซ้ำ
+#[cfg(test)] // ตัวรวมไฟล์เปลี่ยนไปใช้ตัวอ่านสไตล์ที่รู้ตัวหนาตัวเอียงตั้งแต่ 0.13.6 เหลือใช้แค่ในเทส (clippy dead_code · BUGS ข้อ 500)
 pub fn ass_fonts(text: &str) -> Vec<String> {
     let mut out = vec![];
     let mut in_styles = false;
@@ -170,7 +171,7 @@ fn faces_inner(path: &Path) -> Option<Vec<Face>> {
             if !matches!(id, 1 | 2 | 4 | 16) { continue; }
             let Some(s) = t.get(base + so..base + so + len) else { continue };
             let name = match (plat, enc) {
-                (0, _) | (3, 0 | 1 | 10) => String::from_utf16_lossy(&s.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
+                (0, _) | (3, 0 | 1 | 10) => String::from_utf16_lossy(&s.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
                 (1, 0) => s.iter().map(|&c| c as char).collect(),
                 _ => continue,
             };

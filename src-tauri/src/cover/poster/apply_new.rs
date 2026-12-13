@@ -59,11 +59,11 @@ pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<(Count
             if l.starts_with("#GUI#error") || l.starts_with("Error:") { tool_errors.push(l.to_string()); }
             None
         };
-        if let Some(p) = pct {
-            if last.elapsed() >= Duration::from_millis(100) {
-                last = Instant::now();
-                emit(phase, p, eta(t0, p), next);
-            }
+        if let Some(p) = pct
+            && last.elapsed() >= Duration::from_millis(100)
+        {
+            last = Instant::now();
+            emit(phase, p, eta(t0, p), next);
         }
     });
     let r = r.map_err(|e| { let _ = std::fs::remove_file(partial); fail("tool", "เรียกเครื่องมือไม่ได้", vec![e, untouched.to_string()]) })?;

@@ -87,7 +87,7 @@ pub fn peaks(tools: &std::path::Path, path: &std::path::Path, map: &str, t0: f64
     if !tool_succeeded("ffmpeg", &o.status) {
         return Err(format!("ถอดเสียงไม่ได้  {}", String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("")));
     }
-    let x: Vec<f32> = o.stdout.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+    let x: Vec<f32> = o.stdout.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
     let cols = cols.clamp(1, 8192);
     let per = (t1 - t0) * 8000.0 / cols as f64;
     let off = lead * 8000.0;

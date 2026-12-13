@@ -11,7 +11,7 @@ fn pcm_is_stereo_48k_and_follows_the_tone() {
     assert!(m.exists(), "ไม่มีไฟล์ทดสอบ รัน node scripts/make-test-media.mjs ก่อน");
     let loud = pcm(&tools(), &m, "0:1", 1.0, 1.0, None).unwrap();
     assert_eq!(loud.len(), 48_000 * 2 * 2, "หนึ่งวินาที สองช่อง ช่องละ 2 ไบต์");
-    let peak = |b: &[u8]| b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]]).unsigned_abs()).max().unwrap_or(0);
+    let peak = |b: &[u8]| b.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes([c[0], c[1]]).unsigned_abs()).max().unwrap_or(0);
     assert!(peak(&loud) > 8000, "ช่วงมีโทนต้องดัง {}", peak(&loud));
     let quiet = pcm(&tools(), &m, "0:1", 3.6, 0.3, None).unwrap();
     assert!(peak(&quiet) < 200, "ช่วงไม่มีบรรทัดต้องเงียบ {}", peak(&quiet));
@@ -54,7 +54,7 @@ fn pcm_peaks_shift_to_first_video_frame() {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let (s, a) = starts(&tools(), &m, "0:1").expect("อ่านเวลาเริ่มได้");
     assert!(s.abs() < 0.05 && a.abs() < 0.05, "ไฟล์กับเสียงเริ่มที่ 0 {s} {a}");
-    let peak = |b: &[u8]| b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]]).unsigned_abs()).max().unwrap_or(0);
+    let peak = |b: &[u8]| b.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes([c[0], c[1]]).unsigned_abs()).max().unwrap_or(0);
     let with = pcm(&tools(), &m, "0:1", 0.6, 0.3, Some(0.3)).unwrap();
     let without = pcm(&tools(), &m, "0:1", 0.6, 0.3, None).unwrap();
     assert!(peak(&with[48_000 * 4 / 10 * 2..]) > 8000, "เลื่อนตามภาพแล้วได้ยินบี๊บที่ 0.7 ของภาพ {}", peak(&with));

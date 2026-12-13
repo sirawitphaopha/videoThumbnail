@@ -47,10 +47,10 @@ fn exact_and_scaled_match() {
     let bar = NChar { text: "l".into(), width: 10, height: 20, margin_top: 0, fg: vec![NLine::new(5, 0, 5, 19), NLine::new(2, 10, 7, 10)], bg: vec![], ..Default::default() };
     db.add(bar);
     let img = RgbaImage::from_pixel(10, 20, Rgba([255, 255, 255, 255]));
-    assert_eq!(db.match_single(&img, 0, false, 10, false, false, Placement::Unknown).0.map(|c| c.text), Some("l".into()));
+    assert_eq!(db.match_single(&img, 0, crate::ocr::nocr::Look::new(false, 10, false), false, Placement::Unknown).0.map(|c| c.text), Some("l".into()));
     // ภาพใหญ่ขึ้นเล็กน้อยยังเข้ากันในชั้นที่ยอมให้ขนาดต่าง
     let big = RgbaImage::from_pixel(12, 23, Rgba([255, 255, 255, 255]));
-    let (m, r) = db.match_single(&big, 0, false, 10, false, false, Placement::Unknown);
+    let (m, r) = db.match_single(&big, 0, crate::ocr::nocr::Look::new(false, 10, false), false, Placement::Unknown);
     assert_eq!(m.map(|c| c.text), Some("l".into()));
     assert_eq!(r, 0.0);
 }

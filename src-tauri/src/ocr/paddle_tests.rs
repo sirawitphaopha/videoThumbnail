@@ -126,10 +126,12 @@ fn godzilla_japanese_accuracy() {
         let cs: Vec<char> = w.chars().filter(|c| !c.is_whitespace()).collect();
         let mut i = 0;
         while i < cs.len() {
-            if cs[i] == '(' && i > 0 && !('\u{3040}'..='\u{30FF}').contains(&cs[i - 1]) {
-                if let Some(e) = cs[i + 1..].iter().position(|&c| c == ')') {
-                    if e > 0 && cs[i + 1..i + 1 + e].iter().all(|c| ('\u{3041}'..='\u{3096}').contains(c)) { i += e + 2; continue; }
-                }
+            if cs[i] == '(' && i > 0 && !('\u{3040}'..='\u{30FF}').contains(&cs[i - 1])
+                && let Some(e) = cs[i + 1..].iter().position(|&c| c == ')')
+                && e > 0 && cs[i + 1..i + 1 + e].iter().all(|c| ('\u{3041}'..='\u{3096}').contains(c))
+            {
+                i += e + 2;
+                continue;
             }
             out.push(cs[i]);
             i += 1;

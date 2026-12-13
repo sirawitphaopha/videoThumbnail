@@ -111,7 +111,7 @@ pub(crate) fn run_super(tools: &Path, bdn: &Path, out: &Path, opts: &PgsOpts, bt
         if cancel() { let _ = child.kill(); let _ = child.wait(); return Err("stopped".into()); }
         while let Ok(l) = rx.try_recv() {
             // "Finding epochs and layouts:  45%|... | 41/92 [..."
-            if let Some(p) = l.find(" [") { if let Some(s) = l[..p].rsplit(' ').next() { if let Some((a, b)) = s.split_once('/') { if let (Ok(a), Ok(b)) = (a.parse::<usize>(), b.parse::<usize>()) { progress(a, b, "super"); } } } }
+            if let Some(p) = l.find(" [") && let Some(s) = l[..p].rsplit(' ').next() && let Some((a, b)) = s.split_once('/') && let (Ok(a), Ok(b)) = (a.parse::<usize>(), b.parse::<usize>()) { progress(a, b, "super"); }
             take(&l, &mut log);
         }
         match child.try_wait() {
@@ -154,12 +154,12 @@ pub(crate) fn export_super(tools: &Path, work: &Path, prep: &Prepared, req: &Pgs
     let mut ev: Vec<BdnEvent> = vec![];
     let mut prev: Option<Vec<u8>> = None;
     progress(0, total, "draw");
-    render_all(tools, &sub.0, fonts.as_deref(), w, h, &times, &mut |k: usize, buf: &[u8]| {
+    render_all(tools, &sub.0, fonts.as_deref(), (w, h), &times, &mut |k: usize, buf: &[u8]| {
         let (start, end) = (pts[need[k]], pts[need[k] + 1]);
         let px = straight_px(buf, mangle, viv);
-        if (k + 1) % 4 == 0 || k + 1 == total { progress(k + 1, total, "draw"); }
+        if (k + 1).is_multiple_of(4) || k + 1 == total { progress(k + 1, total, "draw"); }
         // ภาพเดิมต่อกัน ยืดเวลาจบของภาพก่อน
-        if let (Some(p), Some(last)) = (&prev, ev.last_mut()) { if *p == px && last.end == start { last.end = end; return Ok(()); } }
+        if let (Some(p), Some(last)) = (&prev, ev.last_mut()) && *p == px && last.end == start { last.end = end; return Ok(()); }
         if frame_no(end, req.fps_num, req.fps_den) <= frame_no(start, req.fps_num, req.fps_den) { return Ok(()); }
         let file = format!("{:08}.png", ev.len());
         if let Some((x, y, cw, ch)) = write_png(&dir.0, &file, &px, w as usize, h as usize)? { ev.push(BdnEvent { start, end, file, x, y, w: cw, h: ch }); }
@@ -235,7 +235,7 @@ pub(crate) fn run_seconv(tools: &Path, input: &Path, out: &Path, w: u32, h: u32,
                 if let Some(mut s) = child.stdout.take() { let _ = s.read_to_string(&mut msg); }
                 if let Some(mut s) = child.stderr.take() { let _ = s.read_to_string(&mut msg); }
                 if st.success() && out.exists() { return Ok(()); }
-                let why = msg.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with(['│', '┌', '└', '─', '╭', '╰'])).last().unwrap_or("").to_string();
+                let why = msg.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.starts_with(['│', '┌', '└', '─', '╭', '╰'])).unwrap_or("").to_string();
                 return Err(format!("SeConv ทำไฟล์ไม่สำเร็จ {why}"));
             }
             Ok(None) => std::thread::sleep(std::time::Duration::from_millis(80)),

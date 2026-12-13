@@ -49,13 +49,13 @@ pub fn parse_idx(text: &str) -> IdxFile {
                 if let Some(l) = f.langs.last_mut() { l.entries.push(((t + delay).max(0.0), pos)); }
             }
         } else if let Some(rest) = low.strip_prefix("palette:") {
-            f.palette = rest.split(|c| c == ',' || c == ' ').filter(|h| !h.is_empty()).filter_map(|h| {
+            f.palette = rest.split([',', ' ']).filter(|h| !h.is_empty()).filter_map(|h| {
                 let h = h.trim_start_matches('#');
                 let v = u32::from_str_radix(h, 16).ok()?;
                 Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
             }).collect();
         } else if let Some(rest) = low.strip_prefix("size:") {
-            let p: Vec<u32> = rest.split(|c: char| c == 'x' || c == ',' || c == ' ').filter_map(|x| x.trim().parse().ok()).collect();
+            let p: Vec<u32> = rest.split(['x', ',', ' ']).filter_map(|x| x.trim().parse().ok()).collect();
             if p.len() >= 2 && p[0] > 0 && p[1] > 0 { f.size = (p[0], p[1]); }
         } else if let Some(rest) = low.strip_prefix("id:") {
             // id: en, index: 0 · เริ่มภาษาใหม่ ดีเลย์กลับเป็นศูนย์
@@ -63,9 +63,8 @@ pub fn parse_idx(text: &str) -> IdxFile {
             // ไฟล์ที่มีเวลาก่อนบรรทัด id: แรก ให้ภาษาแรกรับไป ไม่สร้างภาษาว่างซ้อน
             if f.langs.len() == 1 && f.langs[0].code.is_empty() { f.langs[0].code = code; } else { f.langs.push(IdxLang { code, entries: vec![] }); }
             delay = 0.0;
-        } else if let Some(rest) = low.strip_prefix("delay:") {
-            if let Some(d) = idx_time(rest) { delay = d; }
-        }
+        } else if let Some(rest) = low.strip_prefix("delay:")
+            && let Some(d) = idx_time(rest) { delay = d; }
     }
     f
 }

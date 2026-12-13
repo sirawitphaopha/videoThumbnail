@@ -30,14 +30,13 @@ fn nlines_scaled(v: &[NLine], c: &NChar, w: i32, h: i32) -> Vec<[i32; 4]> {
 
 impl Session {
     /// ภาพที่แสดงของชิ้น i · ตัวขยายจับ n ชิ้นใช้ภาพรวม (ExpandedOcrGroup) · คืนภาพ กรอบ ระยะบน
-    fn insp_display(p: &Insp, i: usize, n: usize) -> Option<(Bmp, (i32, i32, i32, i32), i32)> {
+    fn insp_display(p: &Insp, i: usize, n: usize) -> Option<InspShow> {
         let it = p.letters.get(i)?;
-        if n > 1 {
-            if let Some(g) = crate::ocr::nocr_train::Group::create(&p.parent, &p.letters, i, n) {
+        if n > 1
+            && let Some(g) = crate::ocr::nocr_train::Group::create(&p.parent, &p.letters, i, n) {
                 let (x0, y0, x1, y1) = g.bounds;
                 return Some((g.preview.clone(), (x0, y0, x1 - x0, y1 - y0), g.top_margin(&p.letters)));
             }
-        }
         let b = it.bmp.clone()?;
         let (w, h) = (b.width() as i32, b.height() as i32);
         Some((b, (it.x, it.y, w, h), it.top))
@@ -91,7 +90,7 @@ impl Session {
             "own" => {
                 let db = &self.own.as_ref().ok_or("ยังไม่ได้โหลดฐานของตัวสอนเอง")?.1;
                 for (i, it) in p.letters.iter().enumerate() {
-                    if let Some(b) = &it.bmp { p.nm[i] = db.match_single(b, it.top, true, cfg.max_wrong, false, false, crate::ocr::nocr::Placement::Unknown).0; }
+                    if let Some(b) = &it.bmp { p.nm[i] = db.match_single(b, it.top, crate::ocr::nocr::Look::new(true, cfg.max_wrong, false), false, crate::ocr::nocr::Placement::Unknown).0; }
                 }
             }
             _ => {
@@ -99,7 +98,7 @@ impl Session {
                 let mut i = 0;
                 while i < n {
                     if p.letters[i].bmp.is_none() { i += 1; continue; }
-                    let m = db.get_match(&p.parent, &p.letters, i, p.letters[i].top, true, cfg.max_wrong, cfg.last_ditch, if cfg.italic { 0.2 } else { 0.0 });
+                    let m = db.get_match(&p.parent, &p.letters, i, p.letters[i].top, crate::ocr::nocr::Look::new(true, cfg.max_wrong, cfg.last_ditch).with_italic(if cfg.italic { 0.2 } else { 0.0 }));
                     let ex = m.as_ref().map(|c| c.expand_count).unwrap_or(0);
                     if ex > 1 {
                         for k in 0..ex as usize { if i + k < n { p.nm[i + k] = m.clone(); } }
@@ -212,7 +211,7 @@ pub fn inspect_delete(s: &mut Session, cfg: &OcrCfg, li: usize) -> Result<InspVi
 }
 
 /// วาดเส้นเทียบใหม่ตามจำนวนที่ตั้ง บนภาพที่แสดงของชิ้น li · ยังไม่บันทึก กดบันทึกจึงเก็บ · ตาม DrawAgain
-pub fn inspect_draw(s: &mut Session, cfg: &OcrCfg, li: usize, n_lines: usize) -> Result<(Vec<[i32; 4]>, Vec<[i32; 4]>), String> {
+pub fn inspect_draw(s: &mut Session, cfg: &OcrCfg, li: usize, n_lines: usize) -> Result<BoxPair, String> {
     let p = s.insp.as_ref().ok_or("ยังไม่ได้เปิดหน้าต่างตรวจบรรทัด")?;
     let n = p.nm.get(li).cloned().flatten().map(|c| c.expand_count.max(1) as usize).unwrap_or(1);
     let (img, (_, _, w, h), _) = Session::insp_display(p, li, n).ok_or("ชิ้นนี้ไม่มีภาพ")?;
@@ -233,3 +232,9 @@ pub fn inspect_teach(s: &mut Session, cfg: &OcrCfg, li: usize) -> Result<TeachRe
     s.pending = Some(Pending { index, engine, letter: li, parent, pieces });
     Ok(req)
 }
+
+/// กรอบสองชุดที่วาดบนภาพตรวจ (clippy type_complexity BUGS ข้อ 500.7)
+pub type BoxPair = (Vec<[i32; 4]>, Vec<[i32; 4]>);
+
+/// ภาพที่แสดงของชิ้นหนึ่ง กรอบ และระยะเลื่อน (clippy type_complexity BUGS ข้อ 500.7)
+type InspShow = (Bmp, (i32, i32, i32, i32), i32);

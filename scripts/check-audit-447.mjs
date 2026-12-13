@@ -7,7 +7,7 @@ import { readFileSync } from "fs";
 
 const results = [];
 const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
-const rd = (f) => readFileSync(f, "utf8");
+const rd = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
 
 const rn = rd("src-tauri/src/app/javmeta/rename.rs");

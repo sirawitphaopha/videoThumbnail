@@ -45,7 +45,7 @@ if (update || !existsSync(BASE)) {
   console.log(`📝 เขียนรายการฐานแล้ว คำเตือน ${total} ตัว ${Object.keys(warn).length} กฎ`);
   process.exit(0);
 }
-const base = JSON.parse(readFileSync(BASE, "utf8"));
+const base = JSON.parse(readFileSync(BASE, "utf8").replace(/\r\n/g, "\n"));
 const up = Object.entries(warn).filter(([k, n]) => n > (base.warn[k] ?? 0)).map(([k, n]) => `${k} ${base.warn[k] ?? 0} → ${n}`);
 if (up.length) {
   console.error(`❌ คำเตือน clippy เพิ่ม (รวม ${base.total} → ${total})`);

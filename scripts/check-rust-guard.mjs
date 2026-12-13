@@ -37,7 +37,7 @@ function scan() {
   const out = {};
   for (const p of walk(SRC)) {
     if (isTest(p)) continue;
-    const m = measure(readFileSync(p, "utf8"));
+    const m = measure(readFileSync(p, "utf8").replace(/\r\n/g, "\n"));
     if (Object.values(m).some((v) => v > 0)) out[path.relative(SRC, p).split(path.sep).join("/")] = m;
   }
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
@@ -45,13 +45,13 @@ function scan() {
 
 function checkConfig() {
   const bad = [];
-  const cargo = readFileSync(path.join(ROOT, "src-tauri", "Cargo.toml"), "utf8");
+  const cargo = readFileSync(path.join(ROOT, "src-tauri", "Cargo.toml"), "utf8").replace(/\r\n/g, "\n");
   const rust = /\[lints\.rust\]([\s\S]*?)(\n\[|$)/.exec(cargo)?.[1] ?? "";
   const clippy = /\[lints\.clippy\]([\s\S]*?)(\n\[|$)/.exec(cargo)?.[1] ?? "";
   if (!/^\s*unsafe_code\s*=\s*"(deny|forbid)"/m.test(rust)) bad.push('Cargo.toml [lints.rust] ต้องมี unsafe_code = "deny"');
   for (const k of ["unwrap_used", "expect_used"]) if (!new RegExp(`^\\s*${k}\\s*=\\s*"(deny|forbid)"`, "m").test(clippy)) bad.push(`Cargo.toml [lints.clippy] ต้องมี ${k} = "deny"`);
   const ct = path.join(ROOT, "src-tauri", "clippy.toml");
-  const c = existsSync(ct) ? readFileSync(ct, "utf8") : "";
+  const c = existsSync(ct) ? readFileSync(ct, "utf8").replace(/\r\n/g, "\n") : "";
   if (!/^allow-unwrap-in-tests\s*=\s*true/m.test(c)) bad.push("src-tauri/clippy.toml ต้องมี allow-unwrap-in-tests = true");
   return bad;
 }
@@ -62,7 +62,7 @@ if (update) {
   console.log(`เขียนรายการฐานแล้ว ${Object.keys(now).length} ไฟล์`);
   process.exit(0);
 }
-const base = existsSync(BASE) ? JSON.parse(readFileSync(BASE, "utf8")).files : {};
+const base = existsSync(BASE) ? JSON.parse(readFileSync(BASE, "utf8").replace(/\r\n/g, "\n")).files : {};
 const fail = [...checkConfig()], down = [];
 const LABEL = { unwrap: ".unwrap()", expect: ".expect(", unsafe: "unsafe", allowFile: "ป้าย allow หัวไฟล์", allowLine: "ป้าย allow ในไฟล์" };
 for (const [f, m] of Object.entries(now)) {
@@ -79,7 +79,7 @@ for (const f of Object.keys(base)) if (!now[f]) down.push(`${f} สะอาด�
 const POISON_RE = /\b(movies|parked|folders)\.lock_or_recover\(|LinkStore>\(\)\.data\.lock_or_recover\(|\bstore\.data\.lock_or_recover\(|\bSTATE\.lock_or_recover\(/;
 for (const p of walk(SRC)) {
   if (isTest(p)) continue;
-  const t = strip(readFileSync(p, "utf8"));
+  const t = strip(readFileSync(p, "utf8").replace(/\r\n/g, "\n"));
   t.split("\n").forEach((l, i) => { if (POISON_RE.test(l)) fail.push(`${path.relative(SRC, p).split(path.sep).join("/")} บรรทัด ${i + 1} ล้างพิษของล็อกที่ห้ามล้าง ใช้ lock_peek หรือ lock_strict`); });
 }
 if (fail.length) {

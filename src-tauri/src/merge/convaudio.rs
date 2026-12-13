@@ -2,13 +2,15 @@
 //! แยกจาก merge/run.rs produce ตอนแก้ AUDIT 2026-12-12 ข้อ 52 (BUGS ข้อ 453.2 · produce ยาวเกิน 200 บรรทัด) เนื้อโค้ดยกมาทั้งก้อน
 use super::*;
 use crate::app::outfile::TempFile;
+/// ตัวบอกความคืบหน้า (ขั้น เปอร์เซ็นต์ เวลาที่เหลือ ขั้นถัดไป) · ตั้งชื่อชนิดให้ clippy type_complexity (BUGS ข้อ 500)
+pub(crate) type EmitFn<'a> = &'a dyn Fn(&str, f64, Option<f64>, Option<&str>);
 
 /// ของงานรวมที่ตัวแปลงเสียงใช้ · รวมเป็นก้อนเดียว ไม่ต้องติดป้ายอนุญาตอาร์กิวเมนต์เยอะ
 pub(crate) struct ConvJob<'a> {
     pub tools: &'a Path,
     pub work: &'a Path,
     pub stop: &'a dyn Fn() -> bool,
-    pub emit: &'a dyn Fn(&str, f64, Option<f64>, Option<&str>),
+    pub emit: EmitFn<'a>,
     pub untouched: &'a str,
 }
 

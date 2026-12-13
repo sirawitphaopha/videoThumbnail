@@ -97,7 +97,7 @@ try {
   const got = lsOf(MOVIE);
   const want = ["Audio1 - th - ดาวเหนือ (2023).aac", "Text2 - en - ดาวเหนือ (2023).ass", "ดาวเหนือ (2023).tags.xml", "ดาวเหนือ (2023).chapters.txt", "ดาวเหนือ (2023).cue", "Audio1 - th - ดาวเหนือ (2023).timestamps.txt", "Text2 - en - ดาวเหนือ (2023).timestamps.txt"].sort();
   check("ชื่อไฟล์ตามรูปแบบที่ตั้ง ตรงกับตัวอย่างในหน้าตั้งค่า", JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
-  const rd = (n) => existsSync(`${out}/${n}`) ? readFileSync(`${out}/${n}`, "utf8") : "";
+  const rd = (n) => existsSync(`${out}/${n}`) ? readFileSync(`${out}/${n}`, "utf8").replace(/\r\n/g, "\n") : "";
   check("แท็กเป็น XML ของ Matroska", rd("ดาวเหนือ (2023).tags.xml").includes("<Tags>"));
   check("Chapter แบบ OGM มี CHAPTER01= และ CHAPTER01NAME=", /CHAPTER01=\d\d:\d\d:\d\d\.\d{3}/.test(rd("ดาวเหนือ (2023).chapters.txt")) && rd("ดาวเหนือ (2023).chapters.txt").includes("CHAPTER01NAME="));
   // หนังทดสอบไม่มีแท็กเวลาของแต่ละ Chapter mkvextract จึงเขียนแค่รายชื่อเพลงตาม Chapter ไม่มี INDEX (คำอธิบายใน ⓘ บอกไว้)

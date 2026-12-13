@@ -3,10 +3,12 @@ use super::*;
 use image::imageops::FilterType;
 use image::{Rgb, RgbImage};
 
-fn jacket(spine_at: u32) -> DynamicImage {
-    // ปกหลังลายเฉียง สันกล่องสีเข้มกว้าง 30 จุด ปกหน้าไล่สี
+fn jacket(spine_at: u32) -> DynamicImage { jacket_spine(spine_at, 30) }
+
+/// ปกหลังลายเฉียง สันกล่องสีเข้มกว้าง spine_w จุด ปกหน้าไล่สี
+fn jacket_spine(spine_at: u32, spine_w: u32) -> DynamicImage {
     DynamicImage::ImageRgb8(RgbImage::from_fn(800, 538, |x, y| {
-        if x < spine_at - 30 { Rgb([((x * 3 + y) % 200) as u8, 90, 120]) }
+        if x < spine_at - spine_w { Rgb([((x * 3 + y) % 200) as u8, 90, 120]) }
         else if x < spine_at { Rgb([20, 20, 20]) }
         else { Rgb([230, (y / 3) as u8, ((x - spine_at) / 2) as u8]) }
     }))
@@ -27,7 +29,9 @@ fn spine_at_search_edge_is_not_confident() {
 
 #[test]
 fn spine_found_near_dvd_aspect() {
-    let g = guess(&jacket(420), None, None, &|| None);
+    // สันกล่องจริงของปกดีวีดีกว้าง 800 อยู่ 379 ถึง 420 (กว้าง 41 จุด ดู spine_guess) · ภาพทดสอบเดิมกว้าง 30 จุด ขอบซ้ายตกนอกช่วงค้นหา
+    // ตัวหาสันกล่องจึงไม่ติดมั่นใจ เทสเขียนบนเครื่องคลาวด์รุ่น 0.13.2 ยังไม่เคยรัน เจอตอนเทสเต็มเครื่องบ้าน (BUGS ข้อ 500)
+    let g = guess(&jacket_spine(420, 41), None, None, &|| None);
     assert_eq!(g.method, "spine");
     assert!((g.x - 0.525).abs() < 0.01, "{g:?}");
     assert!(g.confident);

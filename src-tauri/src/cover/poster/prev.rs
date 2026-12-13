@@ -13,11 +13,10 @@ pub(super) struct Prev {
 impl PosterState {
     /// ทิ้งรูปที่จำไว้คืน พร้อมลบภาพตัวอย่างของมัน
     pub(super) fn drop_prev(&self) {
-        if let Some(p) = self.prev.lock_or_recover().take() {
-            if let Some(f) = p.src_preview {
+        if let Some(p) = self.prev.lock_or_recover().take()
+            && let Some(f) = p.src_preview {
                 let _ = std::fs::remove_file(f);
             }
-        }
     }
     /// ใส่รูปที่เปิดใหม่ลงช่องของหน้าใส่โปสเตอร์ แล้วจำรูปเดิมไว้คืน
     /// สลับทีเดียวใต้กุญแจของรูปที่ทำแล้ว ลำดับกุญแจเดียวกับ poster_render (rendered แล้ว source) คำสั่งทำรูปที่วิ่งอยู่จึงเห็นรูปเดิมหรือรูปใหม่เสมอ

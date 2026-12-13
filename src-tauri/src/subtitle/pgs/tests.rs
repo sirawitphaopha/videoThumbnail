@@ -194,7 +194,7 @@ fn yellow_ass(matrix: &str) -> SubDoc {
 /// สีที่เจอมากที่สุดของจุดที่ทึบเต็มที่ (RGBA ไม่คูณความโปร่งใส)
 fn top_color(px: &[u8]) -> [u8; 3] {
     let mut m: HashMap<[u8; 3], u32> = HashMap::new();
-    for p in px.chunks_exact(4) { if p[3] == 255 { *m.entry([p[0], p[1], p[2]]).or_insert(0) += 1; } }
+    for p in px.as_chunks::<4>().0.iter() { if p[3] == 255 { *m.entry([p[0], p[1], p[2]]).or_insert(0) += 1; } }
     m.into_iter().max_by_key(|x| x.1).map(|x| x.0).unwrap_or([0, 0, 0])
 }
 fn near(a: [u8; 3], b: [u8; 3], tol: i32) -> bool { (0..3).all(|k| (a[k] as i32 - b[k] as i32).abs() <= tol) }
@@ -238,7 +238,7 @@ fn half_transparent_shadow_keeps_alpha() {
     export(&tools(), &dir, &doc, &req_at(&target, 1280, 720), &|_, _, _| {}).unwrap();
     let px = decode_at(&std::fs::read(&target).unwrap(), 1000, 1280, 720, true);
     let mut m: HashMap<u8, u32> = HashMap::new();
-    for p in px.chunks_exact(4) { if p[3] > 0 && p[0] < 8 && p[1] < 8 && p[2] < 8 { *m.entry(p[3]).or_insert(0) += 1; } }
+    for p in px.as_chunks::<4>().0.iter() { if p[3] > 0 && p[0] < 8 && p[1] < 8 && p[2] < 8 { *m.entry(p[3]).or_insert(0) += 1; } }
     let (a, n) = m.into_iter().max_by_key(|x| x.1).unwrap();
     assert!((124..=132).contains(&a) && n > 1000, "เงาความทึบ {a} ({n} จุด) ต้องราว 128");
     let _ = std::fs::remove_dir_all(&dir);
@@ -275,7 +275,7 @@ fn tv601_script_colors_like_player() {
 fn srt_style_color_and_outline() {
     let dir = tmp("srt");
     let doc = crate::subtitle::subdoc::parse_doc(b"1\r\n00:00:00,500 --> 00:00:02,000\r\nHELLO\r\n", "srt", None);
-    let count = |px: &[u8], f: &dyn Fn(&[u8]) -> bool| px.chunks_exact(4).filter(|p| p[3] == 255 && f(p)).count();
+    let count = |px: &[u8], f: &dyn Fn(&[u8]) -> bool| px.as_chunks::<4>().0.iter().filter(|p| p[3] == 255 && f(&p[..])).count();
     let target = dir.join("s.sup");
     let mut req = req_at(&target, 1280, 720);
     req.style = Some(SrtStyle { color: "#FF0000".into(), outline_color: "#0000FF".into(), outline: 6.0, shadow: 0.0, size: 90.0, ..Default::default() });
@@ -423,11 +423,11 @@ fn seconv_engine_uses_style() {
     let b = std::fs::read(&target).unwrap();
     assert!(r.images >= 1 && r.bytes as usize == b.len(), "{r:?}");
     let px = decode_at(&b, first_shown(&b).unwrap(), 1280, 720, true);
-    let red = px.chunks_exact(4).filter(|p| p[3] > 200 && p[0] > 200 && p[1] < 60 && p[2] < 60).count();
-    let blue = px.chunks_exact(4).filter(|p| p[3] > 200 && p[2] > 200 && p[0] < 60 && p[1] < 60).count();
+    let red = px.as_chunks::<4>().0.iter().filter(|p| p[3] > 200 && p[0] > 200 && p[1] < 60 && p[2] < 60).count();
+    let blue = px.as_chunks::<4>().0.iter().filter(|p| p[3] > 200 && p[2] > 200 && p[0] < 60 && p[1] < 60).count();
     assert!(red > 300 && blue > 300, "จุดแดง {red} จุดน้ำเงิน {blue}");
     // ตำแหน่ง 8 กลางบน จุดของซับอยู่ครึ่งบนของภาพ
-    let top = px.chunks_exact(4).enumerate().filter(|(_, p)| p[3] > 0).all(|(i, _)| i / 1280 < 360);
+    let top = px.as_chunks::<4>().0.iter().enumerate().filter(|(_, p)| p[3] > 0).all(|(i, _)| i / 1280 < 360);
     assert!(top, "ตั้งกลางบนแล้วซับต้องอยู่ครึ่งบน");
     // ภาพตัวอย่างของ SeConv ใช้ประโยคที่พิมพ์
     let p = preview(&tools(), &dir, &doc, &req, 0, Some("ทดสอบ"), &|| false).unwrap();
@@ -640,7 +640,7 @@ fn move_reuses_epoch_windows() {
 #[test]
 fn export_skips_line_too_short_for_decoder() {
     let dir = tmp("drop168");
-    let ass = format!("[Script Info]\r\nScriptType: v4.00+\r\nPlayResX: 1920\r\nPlayResY: 1080\r\n\r\n[V4+ Styles]\r\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\r\nStyle: Default,Arial,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,2,2,20,20,40,1\r\n\r\n[Events]\r\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\nDialogue: 0,0:00:01.00,0:00:01.02,Default,,0,0,0,,First line\r\nDialogue: 0,0:00:01.02,0:00:03.00,Default,,0,0,0,,{{\\an8}}Second line at the top\r\n");
+    let ass = "[Script Info]\r\nScriptType: v4.00+\r\nPlayResX: 1920\r\nPlayResY: 1080\r\n\r\n[V4+ Styles]\r\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\r\nStyle: Default,Arial,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,2,2,20,20,40,1\r\n\r\n[Events]\r\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\nDialogue: 0,0:00:01.00,0:00:01.02,Default,,0,0,0,,First line\r\nDialogue: 0,0:00:01.02,0:00:03.00,Default,,0,0,0,,{\\an8}Second line at the top\r\n".to_string();
     let doc = crate::subtitle::subdoc::parse_doc(ass.as_bytes(), "ass", None);
     let target = dir.join("drop.sup");
     let r = export(&tools(), &dir, &doc, &req_at(&target, 1920, 1080), &|_, _, _| {}).unwrap();

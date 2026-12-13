@@ -199,7 +199,9 @@ try {
   await clickSel("[data-style-up]"); await sleep(150);
   check("ย้าย Song ขึ้น", JSON.stringify((await styles()).map((s) => s[0])) === JSON.stringify(["Default", "Song", "ป้ายในฉาก"]));
   await clickSel("[data-style-sort]"); await sleep(150);
-  check("เรียงตามชื่อ ไม่สนตัวพิมพ์", JSON.stringify((await styles()).map((s) => s[0])) === JSON.stringify(["Default", "Song", "ป้ายในฉาก"].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))));
+  // ลำดับที่คาดคิดในหน้าโปรแกรมเอง ภาษาของเครื่องต่างกันเรียงไทยกับอังกฤษคนละแบบ เดิมคิดใน node เครื่องบ้านเป็น th-TH ได้ไทยก่อน ตัวตรวจตกทั้งที่โปรแกรมถูก (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
+  const wantSort = await c.evaluate('JSON.stringify(["Default", "Song", "ป้ายในฉาก"].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())))');
+  check("เรียงตามชื่อ ไม่สนตัวพิมพ์", JSON.stringify((await styles()).map((s) => s[0])) === wantSort, wantSort);
   await restore("ย้ายและเรียง", 2);
   await c.key("Escape"); await sleep(200);
   check("Esc ปิดตัวจัดการสไตล์", !(await q("return !!document.querySelector('[data-style-mgr]');")));

@@ -153,6 +153,10 @@ struct Rough {
     last: f64,
     progressed: bool,
     io: Option<String>,
+    /// จุดเสียที่ออกก่อนบรรทัดความคืบหน้าแรก ไม่รู้เวลาจริง อยู่ที่ไหนก็ได้ตั้งแต่ 0 ถึงเวลาของความคืบหน้าแรกนี้
+    /// ไฟล์สั้นหรือภาพเล็ก ffmpeg ถอดผ่านจุดเสียไปก่อนรายงานครั้งแรก (0.2 วินาที) เดิมนับเวลาเป็น 0 แล้วรอบสองค้นแค่ 0 ถึง 15 วินาที
+    /// TS M2TS ทดสอบเสียที่วินาทีที่ 30 ขึ้นว่าเสียที่ 0:00 (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.7.6)
+    early_until: Option<f64>,
     /// ffmpeg จบแบบล้ม (รหัสจบไม่ปกติ) หลังถอดไปได้บ้างแล้ว · เหตุผลเป็นประโยคไทย
     died: Option<String>,
 }
@@ -202,6 +206,7 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
             let (r, tail) = &mut *g;
             if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok()) {
                 r.last = r.last.max(us / 1_000_000.0);
+                if !r.progressed && !r.hits.is_empty() { r.early_until = Some(r.last); }
                 r.progressed = true;
                 continue;
             }
@@ -323,7 +328,9 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
             return Ok(None);
         }
         // ความคืบหน้าตามหลังตัวถอดรหัส จุดจริงอยู่หลังเวลาคร่าวได้ไม่กี่วินาที
-        let exact = exact_pass(tools, path, (sp.start - 5.0).max(0.0), sp.end + 15.0, offset)?;
+        // จุดที่ไม่รู้เวลา (ออกก่อนความคืบหน้าแรก) ค้นตั้งแต่ 0 ถึงเวลาของความคืบหน้าแรกบวก 15 วินาที
+        let end = match rough.early_until { Some(u) if sp.start <= 0.0 => sp.end.max(u), _ => sp.end };
+        let exact = exact_pass(tools, path, (sp.start - 5.0).max(0.0), end + 15.0, offset)?;
         if !exact.is_empty() {
             hits.extend(exact);
         } else if !(truncated && sp.start >= rough.last - 10.0) {

@@ -102,6 +102,7 @@ impl Seed {
     pub fn romaji(&self, r: &str) -> Option<&SeedActress> {
         self.by_romaji.get(&r.trim().to_ascii_lowercase())
     }
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.by_kanji.len()
     }

@@ -41,6 +41,7 @@ pub fn insert_cicp(png: &[u8], prim: u8, transfer: u8) -> Result<Vec<u8>, String
 }
 
 /// อ่านค่า cICP ของไฟล์ PNG (สี การแปลงแสง เมทริกซ์ ช่วงเต็ม) · ไม่มีได้ None · ใช้ในเทสกับตัวตรวจ
+#[cfg(test)]
 pub fn read_cicp(png: &[u8]) -> Option<[u8; 4]> {
     let mut i = 8;
     while i + 12 <= png.len() {

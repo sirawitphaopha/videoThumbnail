@@ -181,7 +181,7 @@ pub fn tilt_fill(src: &RgbImage, deg: f64) -> RgbImage {
     let mut out = RgbImage::new(w, h);
     for (y, row) in out.as_mut().chunks_exact_mut(stride).enumerate() {
         let dy = y as f64 + 0.5 - cy;
-        for (x, px) in row.chunks_exact_mut(3).enumerate() {
+        for (x, px) in row.as_chunks_mut::<3>().0.iter_mut().enumerate() {
             let dx = x as f64 + 0.5 - cx;
             let sx = (cx + (dx * cos + dy * sin) / k - 0.5).clamp(0.0, fw - 1.0);
             let sy = (cy + (-dx * sin + dy * cos) / k - 0.5).clamp(0.0, fh - 1.0);

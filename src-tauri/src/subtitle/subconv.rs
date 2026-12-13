@@ -32,13 +32,12 @@ pub fn sbv_to_srt(text: &str) -> Result<String, String> {
     let mut items = vec![];
     let mut cur: Option<(i64, i64, Vec<String>)> = None;
     for line in text.trim_start_matches('\u{FEFF}').lines().map(|l| l.trim_end_matches('\r')) {
-        if let Some((a, b)) = line.split_once(',').filter(|(a, b)| a.contains(':') && b.contains(':')) {
-            if let (Some(s), Some(e)) = (clock(a), clock(b)) {
+        if let Some((a, b)) = line.split_once(',').filter(|(a, b)| a.contains(':') && b.contains(':'))
+            && let (Some(s), Some(e)) = (clock(a), clock(b)) {
                 if let Some((s0, e0, t)) = cur.take() { items.push((s0, e0, t.join("\n"))); }
                 cur = Some((s, e, vec![]));
                 continue;
             }
-        }
         if line.trim().is_empty() {
             if let Some((s0, e0, t)) = cur.take() { items.push((s0, e0, t.join("\n"))); }
         } else if let Some(c) = cur.as_mut() {

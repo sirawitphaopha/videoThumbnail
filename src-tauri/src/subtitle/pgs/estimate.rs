@@ -38,7 +38,7 @@ pub fn estimate(tools: &Path, work: &Path, doc: &SubDoc, req: &PgsReq, cancel: &
     let fonts = req.movie.as_deref().filter(|m| !m.is_empty()).and_then(|m| crate::subtitle::subshot::movie_fonts(tools, work, Path::new(m)));
     let mut sizes: Vec<(i64, usize)> = vec![];
     let mut pal_lens: Vec<usize> = vec![];
-    render_all(tools, &sub.0, fonts.as_deref(), w, h, &times, &mut |k: usize, buf: &[u8]| {
+    render_all(tools, &sub.0, fonts.as_deref(), (w, h), &times, &mut |k: usize, buf: &[u8]| {
         if let Some(im) = image_of(buf, w as usize, h as usize, &enc) { pal_lens.push(im.palette.len()); sizes.push((times[k], show_set(0, 0, w as u16, h as u16, 0x10, &im, coef709).len())); }
         Ok(())
     }, cancel)?;

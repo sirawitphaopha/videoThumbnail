@@ -117,7 +117,7 @@ pub fn mkv_lang(t: &Track) -> &str {
 /// คำสั่ง mkvmerge ทั้งชุด · movie_atts = เลขไฟล์แนบของหนังที่เก็บไว้ · other_atts = ไฟล์แนบของไฟล์ที่เพิ่มที่เก็บไว้ (ฟอนต์ของซับ ASS)
 /// covers = รูปปกใหม่ · fonts = ไฟล์ฟอนต์ของซับ ASS ที่หาเจอในเครื่อง (fonts.rs) แนบเป็นไฟล์ใหม่
 /// chap · None = บทของหนังติดไปตามเดิม · Some(None) = ไฟล์ใหม่ไม่มีบท · Some(Some(ไฟล์)) = ใช้บทจากไฟล์บทที่แก้แทน (BUGS ข้อ 99)
-pub fn mkv_args(movie: &str, tracks: &[Track], movie_atts: &[u64], other_atts: &HashMap<String, Vec<u64>>, covers: &[NewCover], fonts: &[NewCover], chap: Option<Option<&Path>>, out: &Path) -> Vec<OsString> {
+pub fn mkv_args(movie: &str, tracks: &[Track], movie_atts: &[u64], other_atts: &HashMap<String, Vec<u64>>, (covers, fonts): (&[NewCover], &[NewCover]), chap: Option<Option<&Path>>, out: &Path) -> Vec<OsString> {
     let mut a: Vec<OsString> = ["--gui-mode", "--ui-language", "en", "-o"].iter().map(OsString::from).collect();
     a.push(out.as_os_str().to_owned());
     let inputs = inputs_of(movie, tracks);

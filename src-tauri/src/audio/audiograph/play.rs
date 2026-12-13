@@ -93,6 +93,7 @@ fn stream(tools: &Path, dec: &str, path: &Path, t0: f64, dur: f64, ch: u32) -> R
 // ---------------------------------------------------------------- Monkey's Audio ผ่าน MACDll64.dll
 
 type Handle = *mut std::ffi::c_void;
+use crate::app::winutil::RawProc;
 type FnCreateW = unsafe extern "system" fn(*const u16, *mut i32) -> Handle;
 type FnDestroy = unsafe extern "system" fn(Handle);
 type FnGetData = unsafe extern "system" fn(Handle, *mut u8, i64, *mut i64) -> i32;
@@ -120,9 +121,9 @@ fn ape(tools: &Path, path: &Path, t0: f64, dur: f64, ch: u32) -> Result<Vec<u8>,
     let _lib = Lib(lib);
     let sym = |n: &[u8]| unsafe { GetProcAddress(lib, n.as_ptr()) }.ok_or_else(|| format!("DECODER: MACDll64.dll ไม่มีคำสั่ง {}", String::from_utf8_lossy(&n[..n.len() - 1])));
     let (create, destroy, get, seek, info) = unsafe {
-        (std::mem::transmute::<_, FnCreateW>(sym(b"c_APEDecompress_CreateW\0")?), std::mem::transmute::<_, FnDestroy>(sym(b"c_APEDecompress_Destroy\0")?),
-         std::mem::transmute::<_, FnGetData>(sym(b"c_APEDecompress_GetData\0")?), std::mem::transmute::<_, FnSeek>(sym(b"c_APEDecompress_Seek\0")?),
-         std::mem::transmute::<_, FnGetInfo>(sym(b"c_APEDecompress_GetInfo\0")?))
+        (std::mem::transmute::<RawProc, FnCreateW>(sym(b"c_APEDecompress_CreateW\0")?), std::mem::transmute::<RawProc, FnDestroy>(sym(b"c_APEDecompress_Destroy\0")?),
+         std::mem::transmute::<RawProc, FnGetData>(sym(b"c_APEDecompress_GetData\0")?), std::mem::transmute::<RawProc, FnSeek>(sym(b"c_APEDecompress_Seek\0")?),
+         std::mem::transmute::<RawProc, FnGetInfo>(sym(b"c_APEDecompress_GetInfo\0")?))
     };
     let mut err = 0i32;
     let h = unsafe { create(wide(path.as_os_str()).as_ptr(), &mut err) };
@@ -222,7 +223,7 @@ fn whole(tools: &Path, user: &Path, work: &Path, dec: &str, path: &Path) -> Resu
 }
 
 /// เสียงช่วงหนึ่งด้วยตัวถอดที่เลือก · ตัวถอดใช้กับไฟล์นี้ไม่ได้ใช้ ffmpeg
-pub fn pcm_with(tools: &Path, user: &Path, work: &Path, path: &Path, track: usize, t0: f64, dur: f64, ch: u32, dec: &str) -> Result<Vec<u8>, String> {
+pub fn pcm_with(tools: &Path, user: &Path, work: &Path, (path, track): (&Path, usize), (t0, dur): (f64, f64), ch: u32, dec: &str) -> Result<Vec<u8>, String> {
     let ch = ch.clamp(1, 8);
     if !fits(dec, path, track) { return pcm_ch(tools, path, &format!("0:a:{track}"), t0, dur, None, ch); }
     match dec {
@@ -245,7 +246,7 @@ pub async fn graph_pcm(app: AppHandle, path: String, track: usize, t0: f64, dur:
     if dec != "ffmpeg" && !DECODERS.iter().any(|(d, _)| *d == dec) { return Err("ตัวถอดเสียงไม่ถูกต้อง".into()); }
     let b = tauri::async_runtime::spawn_blocking(move || {
         let p = need(&path)?;
-        pcm_with(&tools, &user, &work, &p, track, t0.max(0.0), dur.clamp(0.01, 30.0), ch, &dec)
+        pcm_with(&tools, &user, &work, (&p, track), (t0.max(0.0), dur.clamp(0.01, 30.0)), ch, &dec)
     }).await.map_err(|e| e.to_string())??;
     Ok(tauri::ipc::Response::new(b))
 }

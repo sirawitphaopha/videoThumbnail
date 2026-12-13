@@ -76,9 +76,8 @@ pub fn installed(ocr: &Path, user: &Path) -> Vec<(String, &'static str)> {
     for (d, from) in [(user.to_path_buf(), "downloaded"), (bundled_data(ocr), "bundled")] {
         for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            if let Some(code) = n.strip_suffix(".traineddata") {
-                if code != "osd" && !out.iter().any(|(c, _)| c == code) { out.push((code.to_string(), from)); }
-            }
+            if let Some(code) = n.strip_suffix(".traineddata")
+                && code != "osd" && !out.iter().any(|(c, _)| c == code) { out.push((code.to_string(), from)); }
         }
     }
     out.sort();
@@ -127,7 +126,7 @@ pub fn parse_hocr(html: &str) -> TessOut {
     let line_pat = "<span class='ocr_line'";
     let word_pat = "<span class='ocrx_word'";
     let mut line = find(html, line_pat, 0);
-    if let Some(h) = find(html, "<span class='ocr_header'", 0) { if line.is_none_or(|l| h < l) { line = Some(h); } }
+    if let Some(h) = find(html, "<span class='ocr_header'", 0) && line.is_none_or(|l| h < l) { line = Some(h); }
     while let Some(ls) = line {
         let max = find(html, line_pat, ls + 1).unwrap_or(html.len());
         let mut ws = find(html, word_pat, ls);
@@ -158,7 +157,7 @@ pub fn parse_hocr(html: &str) -> TessOut {
 }
 
 /// อ่านภาพหนึ่งครั้ง · work โฟลเดอร์ทำงานของโปรแกรม (ไฟล์ภาพกับ hOCR ชั่วคราว ลบเมื่อจบ)
-pub fn ocr_once(ocr: &Path, data: &Path, work: &Path, img: &RgbaImage, lang: &str, oem: u32, psm: u32, sx: u32, sy: u32) -> Result<TessOut, String> {
+pub fn ocr_once(ocr: &Path, data: &Path, work: &Path, img: &RgbaImage, lang: &str, (oem, psm): (u32, u32), (sx, sy): (u32, u32)) -> Result<TessOut, String> {
     let exe = exe(ocr);
     if !exe.is_file() { return Err("ไม่มี tesseract.exe ในโฟลเดอร์เครื่องมือ ลองติดตั้งโปรแกรมใหม่".into()); }
     let id = crate::cover::poster_image::unique();
@@ -169,7 +168,7 @@ pub fn ocr_once(ocr: &Path, data: &Path, work: &Path, img: &RgbaImage, lang: &st
         "--psm".into(), psm.to_string().into(), "--oem".into(), oem.to_string().into(), "-c".into(), "tessedit_create_hocr=1".into(), "-c".into(), "tessedit_create_txt=0".into()];
     // tesseract.exe อยู่โฟลเดอร์ของตัวเองพร้อม DLL ที่ต้องใช้ · เรียกด้วยที่อยู่เต็ม ไม่ผ่านโฟลเดอร์เครื่องมือหลัก
     // จำกัดเธรดของ OpenMP เท่าที่ PaddleOCR ใช้ ไม่กินทุกเธรดของเครื่อง (AUDIT 2026-12-12 ข้อ 69)
-    let mut cmd = tool_command(&exe.parent().unwrap_or(Path::new(".")).to_path_buf(), "tesseract", &args);
+    let mut cmd = tool_command(exe.parent().unwrap_or(Path::new(".")), "tesseract", &args);
     cmd.env("OMP_THREAD_LIMIT", omp_threads().to_string());
     let r = crate::app::tools::run_command_timeout(cmd, "tesseract", Duration::from_secs(120));
     let _ = std::fs::remove_file(&png);
@@ -261,12 +260,12 @@ pub fn read(ocr: &Path, user: &Path, work: &Path, img: &RgbaImage, o: &TessOpts,
         let mut conf = f32::INFINITY;
         for l in crate::ocr::ocrprep::split_lines(img) {
             if stopped() { return Err(STOPPED.into()); }
-            let r = retry(ocr, &data, work, &l.img, &lang, o.oem, PSM_LINE, score)?;
+            let r = retry(ocr, &data, work, &l.img, &lang, (o.oem, PSM_LINE), score)?;
             if !r.text.is_empty() { conf = conf.min(r.conf); lines.push(r.text); }
         }
         return Ok(TessOut { text: lines.join("\n"), conf: if lines.is_empty() { 0.0 } else { conf } });
     }
-    retry(ocr, &data, work, img, &lang, o.oem, if vertical { PSM_VERTICAL } else { PSM_BLOCK }, score)
+    retry(ocr, &data, work, img, &lang, (o.oem, if vertical { PSM_VERTICAL } else { PSM_BLOCK }), score)
 }
 
 /// จำนวนเธรดที่ให้ Tesseract ใช้ เท่ากับ PaddleOCR ครึ่งหนึ่งของเครื่อง ไม่เกิน 4
@@ -279,23 +278,22 @@ pub fn omp_threads() -> usize {
 pub static TESS_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn stopped() -> bool { TESS_STOP.load(std::sync::atomic::Ordering::SeqCst) }
 
-fn retry(ocr: &Path, data: &Path, work: &Path, img: &RgbaImage, lang: &str, oem: u32, psm: u32, score: Option<Scorer>) -> Result<TessOut, String> {
-    let first = ocr_once(ocr, data, work, img, lang, oem, psm, 1, 1)?;
+fn retry(ocr: &Path, data: &Path, work: &Path, img: &RgbaImage, lang: &str, (oem, psm): (u32, u32), score: Option<Scorer>) -> Result<TessOut, String> {
+    let first = ocr_once(ocr, data, work, img, lang, (oem, psm), (1, 1))?;
     // กดหยุดแล้ว ไม่ลองซ้ำ ใช้ผลรอบแรก
     if stopped() { return Ok(first); }
     let blank = first.text.trim().is_empty();
     let s1 = if blank { None } else { score.and_then(|f| f(&first.text)) };
     if !blank && s1.as_ref().is_none_or(|s| s.0 == 0 && s.1 > 0) { return Ok(first); }
-    let mut again = ocr_once(ocr, data, work, img, lang, oem, PSM_AUTO, 3, 2)?;
-    if again.text.trim().is_empty() && !stopped() { again = ocr_once(ocr, data, work, img, lang, oem, PSM_LINE, 4, 2)?; }
+    let mut again = ocr_once(ocr, data, work, img, lang, (oem, PSM_AUTO), (3, 2))?;
+    if again.text.trim().is_empty() && !stopped() { again = ocr_once(ocr, data, work, img, lang, (oem, PSM_LINE), (4, 2))?; }
     if again.text.trim().is_empty() { return Ok(first); }
     if blank { return Ok(again); }
     let (Some(s1), Some(f)) = (s1, score) else { return Ok(first) };
     let Some(s2) = f(&again.text) else { return Ok(first) };
     if s2.0 < s1.0 && s2.1 >= s1.1 && !retry_adds_digit(&first.text, &again.text) { return Ok(again); }
-    if let Some(m) = merge_unknown(&first.text, &again.text, &s1.2) {
-        if let Some(s3) = f(&m) { if s3.0 < s1.0 && s3.1 >= s1.1 { return Ok(TessOut { text: m, conf: first.conf.min(again.conf) }); } }
-    }
+    if let Some(m) = merge_unknown(&first.text, &again.text, &s1.2)
+        && let Some(s3) = f(&m) && s3.0 < s1.0 && s3.1 >= s1.1 { return Ok(TessOut { text: m, conf: first.conf.min(again.conf) }); }
     Ok(first)
 }
 
@@ -310,7 +308,7 @@ pub fn download(user: &Path, code: &str, on: &dyn Fn(f64), stop: &dyn Fn() -> bo
     let sys = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join("System32");
     // ขนาดไฟล์จากหัวของคำตอบ ไว้คิดเปอร์เซ็นต์
     let head = run_tool_timeout(&sys, "curl", ["-sIL", "--max-time", "20", url.as_str()], Duration::from_secs(25)).ok();
-    let total: f64 = head.map(|o| String::from_utf8_lossy(&o.stdout).lines().filter_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<f64>().ok())).last().unwrap_or(0.0)).unwrap_or(0.0);
+    let total: f64 = head.map(|o| String::from_utf8_lossy(&o.stdout).lines().filter_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<f64>().ok())).next_back().unwrap_or(0.0)).unwrap_or(0.0);
     let part = user.join(format!("{code}.traineddata.partial"));
     let _ = std::fs::remove_file(&part);
     let mut child = tool_command(&sys, "curl", [OsString::from("-sSLf"), "--max-time".into(), "900".into(), "-o".into(), part.clone().into(), url.clone().into()])

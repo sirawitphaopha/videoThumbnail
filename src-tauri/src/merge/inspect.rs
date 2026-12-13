@@ -194,9 +194,8 @@ pub fn add_file(tools: &Path, path: &Path, movie_duration: Option<f64>) -> Resul
     let mut si = 0;
     for t in tracks.iter_mut() {
         t.delay = delay.unwrap_or(0);
-        if t.lang == "und" {
-            if let Some(l) = lang { t.lang = l.into(); }
-        }
+        if t.lang == "und"
+            && let Some(l) = lang { t.lang = l.into(); }
         t.default = false;
         t.forced = false;
         if t.kind == "subtitle" {

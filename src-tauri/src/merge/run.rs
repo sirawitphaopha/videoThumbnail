@@ -57,7 +57,7 @@ fn cover_slot(name: &str) -> Option<&'static str> {
 #[allow(clippy::too_many_arguments)]
 pub fn produce(
     tools: &Path, work: &Path, req: &MergeReq, new_covers: &HashMap<String, (Vec<u8>, String)>, partial: &Path,
-    stop: &dyn Fn() -> bool, emit: &dyn Fn(&str, f64, Option<f64>, Option<&str>), notes: &mut Vec<String>, untouched: &str,
+    stop: &dyn Fn() -> bool, emit: crate::merge::convaudio::EmitFn<'_>, notes: &mut Vec<String>, untouched: &str,
 ) -> Result<Produced, ApplyProblem> {
     let movie = Path::new(&req.movie);
     let mk = mkv_json(tools, movie).map_err(|e| fail("badsource", "อ่านไฟล์หนังไม่ได้", vec![e, untouched.into()]))?;
@@ -116,13 +116,12 @@ pub fn produce(
     let mut other_names: Vec<String> = vec![];
     for src in inputs_of(&req.movie, &tracks).iter().skip(1) {
         let ext = Path::new(src).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        if matches!(ext.as_str(), "mkv" | "mka" | "mks" | "mk3d" | "webm") {
-            if let Ok(j) = mkv_json(tools, Path::new(src)) {
+        if matches!(ext.as_str(), "mkv" | "mka" | "mks" | "mk3d" | "webm")
+            && let Ok(j) = mkv_json(tools, Path::new(src)) {
                 let keep: Vec<Attachment> = attachments_of(&j).into_iter().filter(|a| cover_slot(&a.name).is_none()).collect();
                 other_names.extend(keep.iter().map(|a| a.name.clone()));
                 other_atts.insert(src.clone(), keep.iter().map(|a| a.id).collect());
             }
-        }
     }
 
     // ฟอนต์ของซับ ASS ที่เลือกฝัง · MP4 ใส่ไม่ได้
@@ -176,7 +175,7 @@ pub fn produce(
         ("ffmpeg", args, cover.is_some())
     } else {
         let ids: Vec<u64> = kept_atts.iter().map(|a| a.id).collect();
-        ("mkvmerge", mkv_args(&req.movie, &tracks, &ids, &other_atts, &covers, &fonts, chap, partial), false)
+        ("mkvmerge", mkv_args(&req.movie, &tracks, &ids, &other_atts, (&covers, &fonts), chap, partial), false)
     };
 
     let _ = std::fs::remove_file(partial); // .partial ของรอบก่อนที่ค้าง เป็นของโปรแกรมเอง
@@ -195,12 +194,11 @@ pub fn produce(
             if l.starts_with("#GUI#error") || l.starts_with("Error:") { tool_errors.push(l.to_string()); }
             None
         };
-        if let Some(p) = pct {
-            if last.elapsed() >= Duration::from_millis(100) {
+        if let Some(p) = pct
+            && last.elapsed() >= Duration::from_millis(100) {
                 last = Instant::now();
                 emit(phase, p, eta(t0, p), next);
             }
-        }
     }).map_err(|e| { let _ = std::fs::remove_file(partial); fail("tool", "เรียกเครื่องมือไม่ได้", vec![e, untouched.into()]) })?;
     match r {
         Run::Cancelled => {

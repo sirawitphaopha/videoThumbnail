@@ -80,11 +80,10 @@ pub(crate) fn target_problem(src: &Path, target: &Path) -> Option<RenameProblem>
 /// ส่งออกเป็น MP4 ได้ไหม · คืนหัวเรื่องกับรายละเอียดเมื่อไม่ได้ · แทร็กที่ใส่ไม่ได้ต้องได้รับอนุญาตให้ทิ้งก่อน
 /// ทิ้งแทร็กแล้วไฟล์ใหม่ไม่เหลือภาพก็ไม่ได้ · เดิมหน้าต่างเตือนทิ้งแทร็กภาพที่ใส่ MP4 ไม่ได้ไปด้วย ได้ MP4 ที่มีแต่เสียงแต่ขึ้นตรวจผ่าน (AUDIT 12 พ.ย. 2569 ข้อ 7)
 pub(crate) fn mp4_refusal(src: &[StreamInfo], drop: &[u64]) -> Option<(String, Vec<String>)> {
-    if let Some(v) = src.iter().find(|s| s.kind == "video") {
-        if !src.iter().any(|s| s.kind == "video" && !drop.contains(&s.index)) {
+    if let Some(v) = src.iter().find(|s| s.kind == "video")
+        && !src.iter().any(|s| s.kind == "video" && !drop.contains(&s.index)) {
             return Some(("ส่งออกเป็น MP4 ไม่ได้".into(), vec![v.why.clone().unwrap_or_default(), "ไฟล์ใหม่จะไม่มีภาพ ใช้ MKV แทน".into()]));
         }
-    }
     let bad: Vec<&StreamInfo> = src.iter().filter(|s| s.mp4 == "no" && !drop.contains(&s.index)).collect();
     if let Some(v) = bad.iter().find(|s| s.kind == "video") {
         return Some(("ส่งออกเป็น MP4 ไม่ได้".into(), vec![v.why.clone().unwrap_or_default(), "ใช้ MKV แทน".into()]));
@@ -112,10 +111,10 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     };
     // รูปที่จะเขียนต้องเป็นรูปเดียวกับที่จอแสดง หน้าจอส่งลายนิ้วมือของรูปที่กดใช้มาด้วย ไม่พึ่งสถานะกลางอย่างเดียว
     // แบบ Jellyfin ที่ส่งตัวระบุรูปไปกับคำสั่งบันทึกทุกครั้ง กันบั๊กตระกูล B5 ที่หน้าอื่นใช้หน้าครอปตัวเดียวกันแล้วทับรูปกลาง (AUDIT-2026-12-12 ข้อ 79 · BUGS ข้อ 482.4)
-    if let Some(want) = req.chosen_sha.as_deref() {
-        if chosen_sha(&poster) != want {
-            return Err(fail("nocover", "รูปที่จะเขียนไม่ตรงกับรูปบนจอ", vec!["รูปที่กดใช้ถูกเปลี่ยนจากหน้าอื่นระหว่างนั้น กด ใช้รูปนี้ ในหน้าครอปอีกครั้ง".into(), untouched]));
-        }
+    if let Some(want) = req.chosen_sha.as_deref()
+        && chosen_sha(&poster) != want
+    {
+        return Err(fail("nocover", "รูปที่จะเขียนไม่ตรงกับรูปบนจอ", vec!["รูปที่กดใช้ถูกเปลี่ยนจากหน้าอื่นระหว่างนั้น กด ใช้รูปนี้ ในหน้าครอปอีกครั้ง".into(), untouched]));
     }
     let src_size = std::fs::metadata(&src).map_err(|_| fail("other", "หาไฟล์หนังไม่เจอ", vec!["ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()]))?.len();
     let mode = if req.output == "mp4" { "mp4" } else if ext == "mkv" { "cover" } else { "wrap" };
@@ -160,12 +159,11 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     }
 
     // MP4 · แทร็กที่ใส่ไม่ได้ต้องได้รับอนุญาตให้ทิ้งก่อน
-    if mode == "mp4" {
-        if let Some((title, mut detail)) = mp4_refusal(&src_streams, &req.drop) {
+    if mode == "mp4"
+        && let Some((title, mut detail)) = mp4_refusal(&src_streams, &req.drop) {
             detail.push(untouched);
             return Err(fail("mp4", title, detail));
         }
-    }
 
     // ตรวจไฟล์ต้นทางก่อน · อ่านทุกแพ็กเก็ตโดยไม่ถอดภาพ จับไฟล์ที่โครงเสียหรือขาดท้าย (ตรวจละเอียดจริงอยู่หน้าตรวจไฟล์ ขั้น 6)
     let next_after_check = if mode == "cover" { "เปลี่ยนรูปแนบ" } else if mode == "mp4" { "ส่งออกเป็น MP4" } else { "ห่อเป็น MKV" };
@@ -223,7 +221,7 @@ pub(crate) fn apply(app: &AppHandle, req: &ApplyReq, jobs: &Arc<crate::app::jobs
     let mut original_to = None;
     if mode != "cover" {
         if let Some(t) = &tracked { t.ready(); }
-        (original, original_to) = finish_output(app, &src, &target, &partial, &req.original, verified, &untouched, &mut notes)?;
+        (original, original_to) = finish_output(app, &src, &target, &partial, (&req.original, verified), &untouched, &mut notes)?;
     }
     drop(cleanup_cover);
 
@@ -250,11 +248,11 @@ pub(super) fn read_all(d: &Dirs, file: &Path, total: f64, stop: &dyn Fn() -> boo
         .chain([file.as_os_str().to_owned()]).chain(["-map", "0", "-c", "copy", "-f", "null", "-"].iter().map(OsString::from)).collect();
     let mut last = Instant::now() - Duration::from_secs(1);
     let r = run_live(&d.tools, "ffmpeg", &args, stop, &mut |l| {
-        if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()) {
-            if total > 0.0 && last.elapsed() >= Duration::from_millis(100) {
-                last = Instant::now();
-                on_pct((us / 1e6 / total * 100.0).clamp(0.0, 100.0));
-            }
+        if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok())
+            && total > 0.0 && last.elapsed() >= Duration::from_millis(100)
+        {
+            last = Instant::now();
+            on_pct((us / 1e6 / total * 100.0).clamp(0.0, 100.0));
         }
     })?;
     Ok(match r {

@@ -53,7 +53,7 @@ pub fn crop_top_bottom(b: &Bmp) -> (Bmp, i32) {
         if done { break; }
         y -= 1;
     }
-    if hh - start + 1 <= 0 { return (RgbaImage::new(0, 0), start); }
+    if hh - start < 0 { return (RgbaImage::new(0, 0), start); }
     (copy_rect(b, 0, start, w, hh - start + 1), start)
 }
 
@@ -165,7 +165,7 @@ pub fn split_lines_new(item: &Piece, min_h: i32) -> Vec<Piece> {
 }
 
 /// เส้นตัดแนวตั้งที่คอลัมน์ x · ไต่อ้อมหมึกซ้ายขวาได้ · คืน (จุดของเส้น, เลื่อนขวา, คอลัมน์ใสทั้งหมด) หรือ None ถ้าตัดไม่ได้ · ตาม IsVerticalLineTransparent
-fn vertical_cut(b: &Bmp, x0: i32) -> Option<(Vec<(i32, i32)>, bool, bool)> {
+fn vertical_cut(b: &Bmp, x0: i32) -> Option<VCut> {
     let (w, h) = (b.width() as i32, b.height() as i32);
     let (mut right, mut clean) = (false, true);
     let (mut lc, mut rc) = (0, 0);
@@ -396,3 +396,6 @@ pub fn bitmaps_alike(b1: &Bmp, b2: &Bmp) -> i32 {
 #[cfg(test)]
 #[path = "nocr_split_tests.rs"]
 mod tests;
+
+/// จุดตัดแนวตั้ง ช่วงที่ตัดกับธงสองตัว (clippy type_complexity BUGS ข้อ 500.7)
+type VCut = (Vec<(i32, i32)>, bool, bool);

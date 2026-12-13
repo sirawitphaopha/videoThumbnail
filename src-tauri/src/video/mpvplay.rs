@@ -29,6 +29,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::app::tools::tools_dir;
 
+use crate::app::winutil::RawProc;
 type FCreate = unsafe extern "C" fn() -> *mut c_void;
 type FInit = unsafe extern "C" fn(*mut c_void) -> c_int;
 type FSetStr = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> c_int;
@@ -64,8 +65,8 @@ pub(crate) static PLAY: Mutex<()> = Mutex::new(());
 fn mpv_reason(code: i32) -> String {
     match code {
         -2 => "หน่วยความจำของเครื่องไม่พอ".into(),
-        -4 | -5 | -6 | -7 => "ค่าที่ตั้งให้ mpv ไม่ถูกต้อง".into(),
-        -8 | -9 | -10 | -11 => "mpv ยังไม่มีค่านี้ เช่นยังเปิดไฟล์ไม่เสร็จ".into(),
+        -7..=-4 => "ค่าที่ตั้งให้ mpv ไม่ถูกต้อง".into(),
+        -11..=-8 => "mpv ยังไม่มีค่านี้ เช่นยังเปิดไฟล์ไม่เสร็จ".into(),
         -12 => "คำสั่งที่ส่งให้ mpv ทำงานไม่สำเร็จ".into(),
         -13 => "mpv เปิดไฟล์ไม่ได้ ไฟล์อาจถูกย้าย เสีย หรือเป็นชนิดที่เล่นไม่ได้".into(),
         -14 => "mpv เปิดลำโพงไม่ได้ ลองเช็กอุปกรณ์เสียงของ Windows".into(),
@@ -149,9 +150,9 @@ pub(crate) fn load(app: &AppHandle) -> Result<Mpv, String> {
     // ชนิดฟังก์ชันตรงกับ include/mpv/client.h ของชุดที่แนบ (cdecl บน 64 บิตเป็นแบบเดียวกับ system)
     let (create, init, set_opt, set_prop, cmd, get, free): (FCreate, FInit, FSetStr, FSetStr, FCmd, FGetStr, FFree) = unsafe {
         (
-            std::mem::transmute(sym(b"mpv_create\0")?), std::mem::transmute(sym(b"mpv_initialize\0")?), std::mem::transmute(sym(b"mpv_set_option_string\0")?),
-            std::mem::transmute(sym(b"mpv_set_property_string\0")?), std::mem::transmute(sym(b"mpv_command\0")?), std::mem::transmute(sym(b"mpv_get_property_string\0")?),
-            std::mem::transmute(sym(b"mpv_free\0")?),
+            std::mem::transmute::<RawProc, FCreate>(sym(b"mpv_create\0")?), std::mem::transmute::<RawProc, FInit>(sym(b"mpv_initialize\0")?), std::mem::transmute::<RawProc, FSetStr>(sym(b"mpv_set_option_string\0")?),
+            std::mem::transmute::<RawProc, FSetStr>(sym(b"mpv_set_property_string\0")?), std::mem::transmute::<RawProc, FCmd>(sym(b"mpv_command\0")?), std::mem::transmute::<RawProc, FGetStr>(sym(b"mpv_get_property_string\0")?),
+            std::mem::transmute::<RawProc, FFree>(sym(b"mpv_free\0")?),
         )
     };
     let parent = app.get_webview_window("main").ok_or("หาหน้าต่างโปรแกรมไม่เจอ")?.hwnd().map_err(|e| e.to_string())?.0 as isize;
@@ -410,7 +411,7 @@ pub fn mpv_dev_props(names: Vec<String>) -> Vec<Option<String>> {
                 use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, PtInRegion, ERROR};
                 let rgn = CreateRectRgn(0, 0, 0, 0);
                 let kind = GetWindowRgn(m.wnd as HWND, rgn);
-                let inside = if kind == ERROR as i32 { true } else { PtInRegion(rgn, x, y) != 0 };
+                let inside = if kind == ERROR { true } else { PtInRegion(rgn, x, y) != 0 };
                 DeleteObject(rgn as _);
                 inside
             }.to_string());

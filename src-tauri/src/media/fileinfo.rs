@@ -108,11 +108,10 @@ pub async fn media_info(app: AppHandle, path: String) -> Result<MediaInfoReply, 
                 let ext = Path::new(&a.0).extension().map(|e| e.to_string_lossy().to_lowercase());
                 let mut rows = vec![("File name".into(), a.0.clone()), ("MIME type".into(), a.1.clone()), ("Size".into(), human(a.2))];
                 // ขนาดรูป · ดึงไฟล์แนบออกมาไว้ในโฟลเดอร์ชั่วคราวของโปรแกรม อ่านแค่หัวรูป แล้วลบทิ้ง (สเปก Dimensions)
-                if a.1.starts_with("image/") {
-                    if let Some((w, h)) = attachment_size(&tools, &p, a.3, &work) {
+                if a.1.starts_with("image/")
+                    && let Some((w, h)) = attachment_size(&tools, &p, a.3, &work) {
                         rows.push(("Dimensions".into(), format!("{w} × {h} pixels")));
                     }
-                }
                 text.push_str(&format!("\n\n{title}\n{}", rows.iter().map(|(k, v)| format!("{k:<41}: {v}")).collect::<Vec<_>>().join("\n")));
                 sections.push(Section { title, kind: "attachment".into(), rows, ext, lang: None });
             }

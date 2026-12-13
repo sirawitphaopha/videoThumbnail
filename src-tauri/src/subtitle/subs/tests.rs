@@ -264,7 +264,9 @@ fn added_container_sub_is_extracted() {
 #[test]
 fn real_files() {
     let Some(th) = av("ดาวตก (2024).th.srt") else { return };
-    let w = work();
+    // โฟลเดอร์ของตัวเอง เดิมใช้ work() ตรง ๆ แล้วลบทั้งโฟลเดอร์ตอนจบ รันพร้อม sup_reader_matches_render แล้วโฟลเดอร์ raw ของเทสนั้นหายกลางทาง ได้ 0 ภาพ (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.2)
+    let w = work().join("realfiles");
+    std::fs::create_dir_all(&w).unwrap();
     let a = text_of(&tools(), &w, &th, false, 0, 0).unwrap();
     let b = text_of(&tools(), &w, &av("ดาวตก (2024).tis620.th.srt").unwrap(), false, 0, 0).unwrap();
     assert_eq!((a.charset.as_str(), b.charset.as_str(), a.cues.len()), ("UTF-8", "TIS-620", 3));

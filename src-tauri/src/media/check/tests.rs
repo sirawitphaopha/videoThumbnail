@@ -326,3 +326,21 @@ fn ffmpeg_dying_midway_is_not_clean() {
     let t = died_text(5025.0, "ข้อมูลภาพเสีย");
     assert!(t.contains("1:23:45") && t.contains("ข้อมูลภาพเสีย"), "{t}");
 }
+
+/// TS M2TS ที่เวลาเริ่ม 600 วินาที เสียกลางไฟล์ราววินาทีที่ 30 · ไฟล์สั้นภาพเล็ก ffmpeg ถอดผ่านจุดเสียก่อนรายงานความคืบหน้าแรก
+/// เดิมจุดเสียได้เวลา 0 แล้วรอบสองค้นแค่ 0 ถึง 15 วินาที M2TS ขึ้นว่าเสียที่ 0:00 · TS มีจุดปลอมที่ 0:00 เพิ่ม (เทสเต็มเครื่องบ้าน BUGS ข้อ 500.7.6)
+/// ไฟล์จาก scripts/make-test-media-extra.mjs ไม่มีไฟล์ข้าม
+#[test]
+fn deep_check_times_early_errors_in_offset_ts() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("test-media").join("สร้าง").join("เพิ่มเติม").join("ตรวจไฟล์");
+    for name in ["TS เริ่มวินาทีที่ 600 เสียนาทีครึ่ง (2025).ts", "M2TS เริ่มวินาทีที่ 600 (2025).m2ts"] {
+        let p = dir.join(name);
+        if !p.exists() { continue; }
+        let r = deep(&tools(), &p, Some(60.0), &|_| {}, &|| false).unwrap().unwrap();
+        assert_eq!(r.result, "bad", "{name} {}", r.summary);
+        let at: Vec<f64> = r.spans.iter().filter(|s| s.get("tail").is_none()).filter_map(|s| s["from"].as_f64()).collect();
+        assert!(!at.is_empty(), "{name} ต้องมีจุดเสีย {:?}", r.spans);
+        // ไบต์มั่วอยู่กลางไฟล์ตามตำแหน่งไบต์ ไม่ใช่วินาทีที่ 30 พอดี ตอนเครื่องหนักตัวอ่านจับเจอได้ตั้งแต่ราววินาทีที่ 15 · เทสนี้กันแค่ 0 กับ 630 (BUGS ข้อ 500.7.6)
+        assert!(at.iter().all(|t| (5.0..=50.0).contains(t)), "{name} จุดเสียต้องอยู่ราววินาทีที่ 30 ไม่ใช่ 0 หรือ 630 · ได้ {at:?}");
+    }
+}
