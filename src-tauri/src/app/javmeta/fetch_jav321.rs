@@ -11,7 +11,7 @@ use super::{Actress, JavMeta};
 fn field<'a>(info: &'a str, name: &str) -> Option<&'a str> {
     let i = info.find(&format!("<b>{name}</b>"))?;
     let rest = &info[i + name.len() + 7..];
-    let rest = rest.trim_start_matches(|c: char| c == ':' || c.is_whitespace());
+    let rest = rest.trim_start_matches(|c: char| c == ':' || c == '：' || c.is_whitespace());
     Some(&rest[..rest.find("<br").unwrap_or(rest.len())])
 }
 
@@ -36,7 +36,17 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
     // หัวเรื่องมีชื่อนักแสดงต่อท้าย และ <small> ซ้ำรหัสกับชื่อนักแสดง ตัดทั้งสองออก
     let head = between(html, "<div class=\"panel-heading\"><h3>", "</h3>").unwrap_or("");
     let mut title = strip_tags(head.split("<small>").next().unwrap_or(""));
-    let names = field(info, "出演者").map(anchors).unwrap_or_default();
+    // นักแสดงที่ไม่ได้ทำเป็นลิงก์ ใช้ข้อความในช่อง (Gemini ชี้ BUGS ข้อ 554)
+    let names = field(info, "出演者")
+        .map(|b| {
+            let a = anchors(b);
+            if !a.is_empty() {
+                return a;
+            }
+            let t = strip_tags(b);
+            if t.is_empty() || t.chars().all(|c| c == '-') { vec![] } else { vec![t] }
+        })
+        .unwrap_or_default();
     for n in names.iter().rev() {
         if let Some(t) = title.strip_suffix(n.as_str()) {
             title = t.trim_end().to_string();
@@ -48,7 +58,7 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
         for part in html.split("<img").skip(1) {
             let Some(gt) = part.find('>') else { continue };
             let Some(src) = between(&part[..gt], "src=\"", "\"") else { continue };
-            if !src.contains("/mono/actjpgs/") || !src.ends_with(".jpg") {
+            if !src.contains("/mono/actjpgs/") || !src.ends_with(".jpg") || src.to_ascii_lowercase().contains("nowprinting") {
                 continue;
             }
             if strip_tags(part[gt + 1..].split("</a>").next().unwrap_or("")) == name {
@@ -64,14 +74,18 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
             Actress { name: n.clone(), romaji: if ascii { n.clone() } else { String::new() }, kanji: if ascii { String::new() } else { n.clone() }, aliases: vec![], thumb: thumb_of(n) }
         })
         .collect();
-    let cover = between(html, "<div class=\"col-md-3\"><img", ">")
-        .and_then(|t| between(t, "src=\"", "\""))
+    // หาในกล่อง col-md-3 ก่อนแล้วค่อยหา <img ข้างใน มีวรรคหรือขึ้นบรรทัดก็ยังเจอ (เดิมต้องติดกันเป๊ะ · Gemini ชี้ BUGS ข้อ 554)
+    let cover = between(html, "<div class=\"col-md-3\">", "</div>")
+        .and_then(|b| b.split("<img").nth(1))
+        .and_then(|t| between(t.split('>').next().unwrap_or(""), "src=\"", "\""))
         .map(|u| u.replace("http://", "https://").replace("ps.jpg", "pl.jpg"))
         .unwrap_or_default();
     // เรื่องย่ออยู่ใน col-md-12 ตัวแรกหลังวิดีโอตัวอย่างที่เป็นข้อความล้วน
+    // ไม่มีวิดีโอตัวอย่าง ไล่จากหลังกล่องข้อมูล col-md-9 แทน (เดิมเรื่องย่อหายหมด · Gemini ชี้ BUGS ข้อ 554)
     let plot = html
         .split("</video>")
         .nth(1)
+        .or_else(|| html.split("<div class=\"col-md-9\">").nth(1))
         .map(|rest| {
             rest.split("<div class=\"col-md-12\">")
                 .skip(1)
@@ -85,7 +99,11 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
         movie_id: movie_id.into(),
         code: no.to_ascii_uppercase(),
         title_orig: title,
-        release_date: field(info, "配信開始日").or_else(|| field(info, "発売日")).map(strip_tags).unwrap_or_default(),
+        // 2021/02/18 เป็น 2021-02-18 สิบตัวแรก ให้ตรงกับเว็บอื่น (Gemini ชี้ BUGS ข้อ 554)
+        release_date: field(info, "配信開始日")
+            .or_else(|| field(info, "発売日"))
+            .map(|d| strip_tags(d).trim().replace('/', "-").chars().take(10).collect())
+            .unwrap_or_default(),
         studio: field(info, "メーカー").map(strip_tags).unwrap_or_default(),
         label: field(info, "レーベル").map(strip_tags).unwrap_or_default(),
         series: field(info, "シリーズ").map(strip_tags).unwrap_or_default(),

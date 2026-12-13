@@ -44,22 +44,30 @@ pub struct Level<'a> {
 /// ถอดผลเป็นกรอบหน้า · scale คือขนาดรูปจริงคูณเท่าไหร่ถึงเป็นภาพ 640 (กลับด้วยการหาร)
 pub fn decode(levels: &[Level], scale: f32, min_score: f32) -> Vec<Face> {
     let mut out = vec![];
-    if scale <= 0.0 {
+    // ค่าเพี้ยนไม่ถอด ช่วงห่างกว้างกว่าภาพทั้งภาพข้าม ไม่หารศูนย์ (Gemini ชี้ BUGS ข้อ 548)
+    if !scale.is_finite() || scale <= 0.0 {
         return out;
     }
     for lv in levels {
         let cols = (SIDE / lv.stride.max(1)) as usize;
+        if cols == 0 {
+            continue;
+        }
         let st = lv.stride as f32;
         for i in 0..lv.cls.len().min(lv.obj.len()) {
             let score = (lv.cls[i].clamp(0.0, 1.0) * lv.obj[i].clamp(0.0, 1.0)).sqrt();
-            if score < min_score {
+            // NaN เทียบแล้วเป็นเท็จทุกทาง ดัก NaN ตรง ๆ ให้ไม่ผ่าน
+            if score.is_nan() || score < min_score {
                 continue;
             }
             let Some(b) = lv.bbox.get(i * 4..i * 4 + 4) else { continue };
             let (r, c) = ((i / cols) as f32, (i % cols) as f32);
             let (cx, cy) = ((c + b[0]) * st, (r + b[1]) * st);
             let (w, h) = (b[2].exp() * st, b[3].exp() * st);
-            out.push(Face { score, x: (cx - w / 2.0) / scale, y: (cy - h / 2.0) / scale, w: w / scale, h: h / scale });
+            let face = Face { score, x: (cx - w / 2.0) / scale, y: (cy - h / 2.0) / scale, w: w / scale, h: h / scale };
+            if [face.x, face.y, face.w, face.h].iter().all(|v| v.is_finite()) && face.w > 0.0 && face.h > 0.0 {
+                out.push(face);
+            }
         }
     }
     nms(out, 0.3)
@@ -87,7 +95,7 @@ pub fn nms(mut faces: Vec<Face>, thr: f32) -> Vec<Face> {
 
 /// กึ่งกลางแนวนอนของหน้าที่ใหญ่ที่สุด เป็นสัดส่วนของความกว้างรูป · หน้าเล็กกว่า 3 เปอร์เซ็นต์ของความสูงรูปไม่นับ (หน้าคนในรูปเล็กบนปกหลัง)
 pub fn main_center(faces: &[Face], fw: f32, fh: f32) -> Option<f32> {
-    if fw <= 0.0 {
+    if !fw.is_finite() || !fh.is_finite() || fw <= 0.0 || fh <= 0.0 {
         return None;
     }
     faces
@@ -122,8 +130,18 @@ fn ensure_model(app: &AppHandle, proxy: &str) -> Option<PathBuf> {
     if p.is_file() {
         return Some(p);
     }
+    // หลายงานขอพร้อมกัน โหลดทีละงาน งานที่รอเจอไฟล์ที่งานก่อนโหลดเสร็จแล้ว ไม่แย่งเขียนไฟล์ .onnx.dl เดียวกัน (Gemini ชี้ BUGS ข้อ 548)
+    static MODEL_LOCK: Mutex<()> = Mutex::new(());
+    let _g = MODEL_LOCK.lock_or_recover();
+    if p.is_file() {
+        return Some(p);
+    }
     let tmp = p.with_extension("onnx.dl");
-    super::fetch::download_file(MODEL_URL, &tmp, proxy).ok()?;
+    if let Err(e) = super::fetch::download_file(MODEL_URL, &tmp, proxy) {
+        let _ = std::fs::remove_file(&tmp);
+        crate::app::actlog::note("โหลดตัวหาใบหน้าไม่สำเร็จ", &e);
+        return None;
+    }
     if !sha256_ok(&tmp) {
         let _ = std::fs::remove_file(&tmp);
         crate::app::actlog::note("โหลดตัวหาใบหน้าไม่สำเร็จ", "ไฟล์ที่โหลดมาไม่ตรงกับที่ตรวจไว้");
@@ -133,20 +151,8 @@ fn ensure_model(app: &AppHandle, proxy: &str) -> Option<PathBuf> {
     Some(p)
 }
 
-static SESSION: Mutex<Option<Session>> = Mutex::new(None);
-
-fn run(app: &AppHandle, model: &Path, img: &DynamicImage) -> Result<Vec<Face>, String> {
-    let tools = crate::app::tools::tools_dir(app)?;
-    crate::ocr::paddle::ensure_env(&tools.join("ocr"))?;
-    let mut slot = SESSION.lock_or_recover();
-    if slot.is_none() {
-        let fail = |e: String| format!("เปิดตัวหาใบหน้าไม่ได้ ไฟล์โมเดลอาจเสีย ({e})");
-        let s = Session::builder().map_err(|e| fail(e.to_string()))?
-            .with_intra_threads(2).map_err(|e| fail(e.to_string()))?
-            .commit_from_file(model).map_err(|e| fail(e.to_string()))?;
-        *slot = Some(s);
-    }
-    let Some(s) = slot.as_mut() else { return Err("เปิดตัวหาใบหน้าไม่ได้".into()) };
+/// ภาพเข้าโมเดล 640 × 640 กับอัตราย่อ
+fn prepare_input(img: &DynamicImage) -> Result<(f32, Tensor<f32>), String> {
     // ย่อให้ด้านยาวเท่า 640 วางมุมซ้ายบน ที่เหลือดำ · สีเรียง BGR ค่า 0 ถึง 255 ตามที่โมเดลของ OpenCV อ่าน
     let (w, h) = (img.width().max(1), img.height().max(1));
     let scale = (SIDE as f32 / w as f32).min(SIDE as f32 / h as f32);
@@ -161,6 +167,33 @@ fn run(app: &AppHandle, model: &Path, img: &DynamicImage) -> Result<Vec<Face>, S
         }
     }
     let input = Tensor::from_array(([1usize, 3, SIDE as usize, SIDE as usize], data)).map_err(|e| e.to_string())?;
+    Ok((scale, input))
+}
+
+static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+
+fn run(app: &AppHandle, model: &Path, img: &DynamicImage) -> Result<Vec<Face>, String> {
+    let tools = crate::app::tools::tools_dir(app)?;
+    crate::ocr::paddle::ensure_env(&tools.join("ocr"))?;
+    // เตรียมภาพก่อนล็อกตัวหาใบหน้า ไม่ถือล็อกค้างระหว่างย่อรูป (Gemini ชี้ BUGS ข้อ 548)
+    if img.width() == 0 || img.height() == 0 {
+        return Ok(vec![]);
+    }
+    let (scale, input) = prepare_input(img)?;
+    let mut slot = SESSION.lock_or_recover();
+    if slot.is_none() {
+        // เปิดครั้งแรก ตรวจลายนิ้วมือไฟล์ก่อน ไฟล์เสียลบทิ้งให้รอบหน้าโหลดใหม่
+        if !sha256_ok(model) {
+            let _ = std::fs::remove_file(model);
+            return Err("ไฟล์ตัวหาใบหน้าเสีย ลบแล้ว จะโหลดใหม่รอบหน้า".into());
+        }
+        let fail = |e: String| format!("เปิดตัวหาใบหน้าไม่ได้ ไฟล์โมเดลอาจเสีย ({e})");
+        let s = Session::builder().map_err(|e| fail(e.to_string()))?
+            .with_intra_threads(2).map_err(|e| fail(e.to_string()))?
+            .commit_from_file(model).map_err(|e| fail(e.to_string()))?;
+        *slot = Some(s);
+    }
+    let Some(s) = slot.as_mut() else { return Err("เปิดตัวหาใบหน้าไม่ได้".into()) };
     let out = s.run(ort::inputs!["input" => input]).map_err(|e| format!("ตัวหาใบหน้าทำงานไม่สำเร็จ ({e})"))?;
     let get = |name: &str| -> Result<Vec<f32>, String> {
         let v = out.get(name).ok_or_else(|| format!("ตัวหาใบหน้าไม่มีผล {name}"))?;

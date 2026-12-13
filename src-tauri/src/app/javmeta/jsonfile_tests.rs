@@ -49,3 +49,19 @@ fn new_file_then_backup() {
     assert_eq!((main.len(), bak.len()), (2, 1));
     let _ = fs::remove_dir_all(&d);
 }
+
+/// ข้อ 560 ไฟล์หลักไม่มีแต่ไฟล์สำรองเสีย ไม่ถือว่าคลังใหม่ · load กับ update คืน Err ไม่เขียนทับ · ไม่มีทั้งสองไฟล์ได้ค่าว่าง
+#[test]
+fn missing_main_with_broken_backup_is_error() {
+    let d = dir("nomain");
+    let p = d.join("reg.json");
+    fs::write(p.with_extension("json.bak"), b"{ broken").ok();
+    assert!(load::<BTreeMap<String, u32>>(&p).is_err(), "ไฟล์สำรองเสีย ห้ามคืนค่าว่าง");
+    let r = update::<BTreeMap<String, u32>>(&p, |m| { m.insert("a".into(), 1); });
+    assert!(r.is_err(), "ห้ามบันทึกทับ");
+    assert!(!p.exists(), "ไม่สร้างไฟล์หลักใหม่ทับของเดิม");
+    assert_eq!(fs::read(p.with_extension("json.bak")).unwrap_or_default(), b"{ broken", "ไฟล์สำรองไม่ถูกแตะ");
+    let q = d.join("fresh.json");
+    assert!(load::<BTreeMap<String, u32>>(&q).is_ok_and(|l| l.ok && l.data.is_empty()), "ไม่มีทั้งสองไฟล์คือคลังใหม่");
+    let _ = fs::remove_dir_all(&d);
+}

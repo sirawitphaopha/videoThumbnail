@@ -37,12 +37,18 @@ pub(crate) fn fix_text(s: &str, t: &[(String, String)]) -> String {
         return s.to_string();
     }
     let mut out = s.to_string();
+    let mut changed = false;
     for (from, to) in t {
         if out.contains(from.as_str()) {
             out = out.replace(from.as_str(), to);
+            changed = true;
         }
     }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
+    // ไม่ได้แทนคำ คืนตามเดิม · แทนแล้วยุบช่องว่างซ้ำทีละบรรทัด คงการขึ้นบรรทัดใหม่ของเรื่องย่อ (เดิมยุบ \n ทิ้ง ย่อหน้าพัง · Gemini ชี้ BUGS ข้อ 536)
+    if !changed {
+        return s.to_string();
+    }
+    out.split('\n').map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n")
 }
 
 /// แทนคำในทุกช่องภาษาอังกฤษของเรื่อง
@@ -52,7 +58,12 @@ pub fn fix(m: &mut JavMeta) {
     m.plot = fix_text(&m.plot, t);
     m.series = fix_text(&m.series, t);
     m.label = fix_text(&m.label, t);
-    m.tags = m.tags.iter().map(|g| fix_text(g, t)).filter(|g| !g.is_empty()).collect();
+    // แท็กที่ซ้ำกันหลังแทนคำตัดออก คงลำดับเดิม (Gemini ชี้ BUGS ข้อ 536)
+    let mut tags: Vec<String> = vec![];
+    for g in m.tags.iter().map(|g| fix_text(g, t)).filter(|g| !g.is_empty()) {
+        if !tags.contains(&g) { tags.push(g); }
+    }
+    m.tags = tags;
 }
 
 #[cfg(test)]

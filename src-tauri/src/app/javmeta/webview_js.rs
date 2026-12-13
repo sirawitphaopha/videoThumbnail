@@ -16,26 +16,33 @@ pub(super) const REGION_JS: &str = r#"
   document.documentElement.appendChild(ov);
 
   let sx = 0, sy = 0, down = false;
-  const cleanup = () => { ov.remove(); window.removeEventListener('keydown', onKey); };
+  // ลิงก์รูปเป็นลิงก์เต็ม // / หรือแบบสัมพัทธ์ ไม่ต่อชื่อเว็บซ้อน (Gemini ชี้ BUGS ข้อ 566)
+  const absUrl = (u) => { if (!u) return ''; try { return new URL(u, location.href).href; } catch (_) { return u; } };
+  // คืนชื่อหน้าเดิมเฉพาะเมื่อชื่อเดิมไม่ใช่ข้อความส่งงาน กดซ้ำเร็วแล้วไม่ค้าง
+  const restore = (prev, ms) => setTimeout(() => { try { if (!prev.startsWith('__MK_JAV')) document.title = prev; } catch (_) {} }, ms);
+  const cleanup = () => { ov.remove(); window.removeEventListener('keydown', onKey); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   // ยกเลิก (Esc หรือกรอบเล็กเกิน) บอกโปรแกรมทางชื่อหน้าเว็บ ปุ่มจะได้ไม่ค้างรอ (AUDIT-2026-12-12 ข้อ 31)
-  const cancel = () => { cleanup(); const prev = document.title; document.title = '__MK_JAV_REGION__:{"cancel":true}'; setTimeout(() => { try { document.title = prev; } catch (_) {} }, 1500); };
+  const cancel = () => { cleanup(); const prev = document.title; document.title = '__MK_JAV_REGION__:{"cancel":true}'; restore(prev, 1500); };
   const onKey = (e) => { if (e.key === 'Escape') cancel(); };
   window.addEventListener('keydown', onKey);
 
   ov.addEventListener('mousedown', (e) => {
+    // ปุ่มซ้ายเท่านั้น
+    if (e.button !== 0) return;
     down = true; sx = e.clientX; sy = e.clientY;
     box.style.display = 'block';
     box.style.left = sx + 'px'; box.style.top = sy + 'px';
     box.style.width = '0px'; box.style.height = '0px';
   });
-  ov.addEventListener('mousemove', (e) => {
+  // ผูกกับหน้าต่าง ลากเลยขอบแล้วปล่อยนอกกรอบก็ยังจบ (Gemini ชี้ BUGS ข้อ 566)
+  const onMove = (e) => {
     if (!down) return;
     const x = Math.min(sx, e.clientX), y = Math.min(sy, e.clientY);
     const w = Math.abs(e.clientX - sx), h = Math.abs(e.clientY - sy);
     box.style.left = x + 'px'; box.style.top = y + 'px';
     box.style.width = w + 'px'; box.style.height = h + 'px';
-  });
-  ov.addEventListener('mouseup', (e) => {
+  };
+  const onUp = (e) => {
     if (!down) return;
     down = false;
     const r = { left: Math.min(sx, e.clientX), top: Math.min(sy, e.clientY), right: Math.max(sx, e.clientX), bottom: Math.max(sy, e.clientY) };
@@ -57,10 +64,10 @@ pub(super) const REGION_JS: &str = r#"
       if (hit(im)) {
         const b = im.getBoundingClientRect();
         const area = b.width * b.height;
-        const src = im.getAttribute('src') || '';
+        const src = im.currentSrc || im.getAttribute('src') || im.getAttribute('data-src') || '';
         if (area > bestArea && src) {
           bestArea = area;
-          imageUrl = src.startsWith('//') ? 'https:' + src : (src.startsWith('/') ? location.origin + src : src);
+          imageUrl = absUrl(src);
         }
       }
     });
@@ -73,8 +80,10 @@ pub(super) const REGION_JS: &str = r#"
     });
     const prev = document.title;
     document.title = '__MK_JAV_REGION__:' + JSON.stringify({ text: texts.join(' '), links: links.slice(0, 20), imageUrl });
-    setTimeout(() => { try { document.title = prev; } catch (_) {} }, 1500);
-  });
+    restore(prev, 1500);
+  };
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
 })();
 "#;
 
@@ -85,7 +94,10 @@ pub(super) const AD_BLOCK_JS: &str = r#"
 (() => {
   try {
     window.open = () => null;
+    // ฝังซ้ำหลายรอบไม่สร้างกล่องสไตล์ซ้ำ (Gemini ชี้ BUGS ข้อ 566)
+    if (document.getElementById('__mk_adblock_st')) return;
     const st = document.createElement('style');
+    st.id = '__mk_adblock_st';
     st.textContent = '.sda-content, .ad-rotation-pending, .app-banner, [id*="ad_"], [class*="ad-box"], iframe[src*="ad"], iframe[src*="jads"] { display: none !important; }';
     (document.head || document.documentElement).appendChild(st);
   } catch (_) {}
@@ -97,6 +109,9 @@ pub(super) const GRAB_JS: &str = r#"
   const prev = document.title;
   const txt = (el) => (el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '');
   const host = location.hostname.toLowerCase();
+  const absUrl = (u) => { if (!u) return ''; try { return new URL(u, location.href).href; } catch (_) { return u; } };
+  // วันที่ทับเป็นขีด สิบตัวแรก (Gemini ชี้ BUGS ข้อ 566)
+  const day = (s) => (s || '').trim().replace(/\//g, '-').slice(0, 10);
   const res = { blocked: '', code: '', titleOrig: '', releaseDate: '', studio: '', label: '', series: '', director: '', actresses: [], actressAliases: {}, tags: [], coverUrl: '', source: '' };
 
   if (prev.includes('Just a moment') || document.querySelector('#challenge-running, .cf-browser-verification')) {
@@ -109,30 +124,29 @@ pub(super) const GRAB_JS: &str = r#"
     res.titleOrig = h3;
     const img = document.querySelector('a.bigImage');
     if (img) {
-      const href = img.getAttribute('href') || '';
-      res.coverUrl = href.startsWith('/') ? location.origin + href : href;
+      res.coverUrl = absUrl(img.getAttribute('href') || '');
     }
     document.querySelectorAll('.info p').forEach((p) => {
       const t = txt(p);
       if (t.includes('識別碼:') || t.includes('ID:')) res.code = t.split(':')[1]?.trim() || '';
-      else if (t.includes('發行日期:') || t.includes('Release Date:')) res.releaseDate = (t.split(':')[1] || '').trim().slice(0, 10);
+      else if (t.includes('發行日期:') || t.includes('Release Date:')) res.releaseDate = day(t.split(':')[1]);
       else if (t.includes('導演:') || t.includes('Director:')) res.director = txt(p.querySelector('a'));
       else if (t.includes('製作商:') || t.includes('Studio:')) res.studio = txt(p.querySelector('a'));
       else if (t.includes('發行商:') || t.includes('Label:')) res.label = txt(p.querySelector('a'));
       else if (t.includes('系列:') || t.includes('Series:')) res.series = txt(p.querySelector('a'));
     });
-    document.querySelectorAll('.info .genre a').forEach((a) => { const s = txt(a); if (s && !res.tags.includes(s)) res.tags.push(s); });
+    // กล่อง genre ของ JavBus ครอบชื่อนักแสดงด้วย ลิงก์ /star/ ไม่ใช่แท็ก (Gemini ชี้ BUGS ข้อ 566)
+    document.querySelectorAll('.info .genre a').forEach((a) => { if ((a.getAttribute('href') || '').includes('/star/')) return; const s = txt(a); if (s && !res.tags.includes(s)) res.tags.push(s); });
     document.querySelectorAll('.info .star-name a').forEach((a) => { const s = txt(a); if (s && !res.actresses.includes(s)) res.actresses.push(s); });
   } else if (host.includes('javlibrary')) {
     res.source = 'JavLibrary';
     res.titleOrig = txt(document.querySelector('#video_title a'));
     const img = document.querySelector('#video_jacket_img');
     if (img) {
-      const src = img.getAttribute('src') || '';
-      res.coverUrl = src.startsWith('//') ? 'https:' + src : src;
+      res.coverUrl = absUrl(img.getAttribute('src') || '');
     }
     res.code = txt(document.querySelector('#video_id td.text'));
-    res.releaseDate = txt(document.querySelector('#video_date td.text')).slice(0, 10);
+    res.releaseDate = day(txt(document.querySelector('#video_date td.text')));
     res.director = txt(document.querySelector('#video_director .director a'));
     res.studio = txt(document.querySelector('#video_maker .maker a'));
     res.label = txt(document.querySelector('#video_label .label a'));
@@ -141,20 +155,21 @@ pub(super) const GRAB_JS: &str = r#"
     // ชื่ออื่นของนักแสดงที่ JavLibrary เขียนต่อท้ายชื่อ (BUGS ข้อ 395)
     document.querySelectorAll('#video_cast .cast').forEach((c) => {
       const s = txt(c.querySelector('.star a'));
-      const al = [...c.querySelectorAll('.alias')].map((x) => txt(x).replace(/^[(\s]+|[)\s]+$/g, '')).filter((x) => x && x !== s);
+      const al = [...c.querySelectorAll('.alias')].map((x) => txt(x).replace(/^[(\uFF08\s]+|[)\uFF09\s]+$/g, '')).filter((x) => x && x !== s);
       if (s && al.length) res.actressAliases[s] = [...new Set(al)];
     });
   } else if (host.includes('javdb')) {
     res.source = 'JavDB';
-    res.titleOrig = txt(document.querySelector('.video-detail .current-title')) || txt(document.querySelector('.video-detail .title'));
-    const img = document.querySelector('.video-cover');
-    if (img) res.coverUrl = img.getAttribute('src') || '';
+    // ชื่อญี่ปุ่นก่อน ตรงกับ fetch_html.rs · ปกต้องเป็นแท็กรูป ไม่ใช่กล่อง div (เดิมได้ปกว่าง · Gemini ชี้ BUGS ข้อ 566)
+    res.titleOrig = txt(document.querySelector('.video-detail .origin-title')) || txt(document.querySelector('.video-detail .current-title')) || txt(document.querySelector('.video-detail .title'));
+    const img = document.querySelector('img.video-cover, .video-cover img');
+    if (img) res.coverUrl = absUrl(img.getAttribute('src') || '');
     document.querySelectorAll('.movie-panel-info .panel-block').forEach((b) => {
       const k = txt(b.querySelector('strong')).toLowerCase();
       const v = b.querySelector('.value');
       if (!v) return;
       if (k.startsWith('id:') || k.startsWith('番號')) res.code = txt(v);
-      else if (k.startsWith('released date') || k.startsWith('日期')) res.releaseDate = txt(v).slice(0, 10);
+      else if (k.startsWith('released date') || k.startsWith('日期')) res.releaseDate = day(txt(v));
       else if (k.startsWith('director') || k.startsWith('導演')) res.director = txt(v.querySelector('a')) || txt(v);
       else if (k.startsWith('maker') || k.startsWith('片商')) res.studio = txt(v.querySelector('a')) || txt(v);
       else if (k.startsWith('publisher') || k.startsWith('發行')) res.label = txt(v.querySelector('a')) || txt(v);
@@ -170,6 +185,6 @@ pub(super) const GRAB_JS: &str = r#"
     res.blocked = 'กรุณาเปิดหน้าข้อมูลหนังของ JavBus / JavLibrary / JavDB ก่อนกดอ่าน';
   }
   document.title = '__MK_JAV__:' + JSON.stringify(res);
-  setTimeout(() => { try { document.title = prev; } catch (_) {} }, 800);
+  setTimeout(() => { try { if (!prev.startsWith('__MK_JAV')) document.title = prev; } catch (_) {} }, 800);
 })();
 "#;

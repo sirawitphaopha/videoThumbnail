@@ -15,7 +15,7 @@ pub fn jpeg_size(b: &[u8]) -> Option<(u32, u32)> {
         return None;
     }
     let mut i = 2;
-    while i + 9 < b.len() {
+    while i + 9 <= b.len() {
         if b[i] != 0xFF {
             i += 1;
             continue;
@@ -25,13 +25,20 @@ pub fn jpeg_size(b: &[u8]) -> Option<(u32, u32)> {
             i += 1;
             continue;
         }
+        // ถึงข้อมูลภาพ (SOS) หรือจบไฟล์ (EOI) แล้วยังไม่เจอขนาด เลิก ไม่สแกนเข้าข้อมูลภาพแล้วจับไบต์สุ่มเป็นขนาด (Gemini ชี้ BUGS ข้อ 552)
+        if marker == 0xD9 || marker == 0xDA {
+            return None;
+        }
         // ตัวคั่นที่ไม่มีความยาวตามหลัง
-        if marker == 0xD8 || marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+        if marker == 0x00 || marker == 0xD8 || marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
             i += 2;
             continue;
         }
         let len = usize::from(b[i + 2]) << 8 | usize::from(b[i + 3]);
         if (0xC0..=0xCF).contains(&marker) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
+            if len < 7 {
+                return None;
+            }
             let h = u32::from(b[i + 5]) << 8 | u32::from(b[i + 6]);
             let w = u32::from(b[i + 7]) << 8 | u32::from(b[i + 8]);
             return if w > 0 && h > 0 { Some((w, h)) } else { None };
@@ -56,7 +63,7 @@ pub fn label_number(code: &str) -> Option<(String, String)> {
 }
 
 fn same_ln(other: &str, label: &str, number: &str) -> bool {
-    label_number(other).is_some_and(|(l, n)| l == label && n.trim_start_matches('0') == number.trim_start_matches('0'))
+    label_number(other).is_some_and(|(l, n)| l.eq_ignore_ascii_case(label) && n.trim_start_matches('0') == number.trim_start_matches('0'))
 }
 
 // ---------------------------------------------------------------- XCITY
@@ -68,7 +75,9 @@ pub fn xcity_search_url(label: &str, number: &str) -> String {
 
 /// หน้าเรื่องในกล่องผลค้นหา (ไม่เกิน 3 เรื่องแบบ Javinizer)
 pub fn xcity_detail_links(html: &str) -> Vec<String> {
-    let Some(box_) = between(html, "<div id=\"searchResult\">", "</div>") else { return vec![] };
+    // ไล่จากต้นกล่องผลค้นหาไปเลย ไม่ตัดที่ </div> ตัวแรก กล่องย่อยข้างในตัดลิงก์หาย (Gemini ชี้ BUGS ข้อ 552) · ผลค้นหามาก่อนเสมอ เก็บไม่เกิน 3
+    let Some(i) = html.find("<div id=\"searchResult\">") else { return vec![] };
+    let box_ = html.get(i..).unwrap_or_default();
     let mut out: Vec<String> = vec![];
     for part in box_.split("href=\"/avod/detail/?id=").skip(1) {
         let id: String = part.chars().take_while(char::is_ascii_digit).collect();
@@ -90,8 +99,10 @@ pub fn xcity_spread(html: &str, label: &str, number: &str) -> Option<String> {
         return None;
     }
     let after = html.split("//faws.xcity.jp/package-b/").nth(1)?;
-    let path = after.split(['"', '\'', ' ']).next()?;
+    let path = after.split(['"', '\'', ' ', ')', '>']).next()?;
     let image = &path[path.find("image/")?..];
+    // ตัด ?v=1 #... ก่อนดูนามสกุล (Gemini ชี้ BUGS ข้อ 552)
+    let image = image.split(['?', '#']).next().unwrap_or(image);
     let lower = image.to_ascii_lowercase();
     Some(if lower.ends_with(".jpg") || lower.ends_with(".jpeg") || lower.ends_with(".png") || lower.ends_with(".webp") {
         format!("https://fs.xcity.jp/imgsrc/{image}")
@@ -124,6 +135,7 @@ pub fn avch_site_id(html: &str, label: &str, number: &str) -> Option<String> {
 
 /// ปกแนวนอนใหญ่ของ av-channel
 pub fn avch_cover(site_id: &str) -> String {
+    let site_id = site_id.trim().to_ascii_uppercase();
     let first = site_id.chars().next().map(String::from).unwrap_or_default();
     format!("https://img2.av-channel.com/pict/{first}/{site_id}/P/pac_a.jpg")
 }

@@ -22,3 +22,21 @@ fn jav321_fields() {
     assert_eq!(m.source, "Jav321");
     assert!(parse_jav321("<html>no result</html>", "m5", "ABC-001").is_err());
 }
+
+/// ข้อ 554 ไม่มีวิดีโอตัวอย่างยังได้เรื่องย่อ · กล่องปกมีขึ้นบรรทัดยังได้ปก · วันที่ทับเป็นขีด · นักแสดงไม่เป็นลิงก์
+#[test]
+fn jav321_no_video_and_loose_markup() {
+    let page = PAGE
+        .replace("</video>", "")
+        .replace("<div class=\"col-md-3\"><img", "<div class=\"col-md-3\">\n  <img")
+        .replace("2021-02-19", "2021/02/19");
+    let m = parse_jav321(&page, "m5", "ABC-001").unwrap_or_default();
+    assert_eq!(m.plot, "これは説明の文章で二十文字を超える長さがあります。", "ไม่มีวิดีโอยังได้เรื่องย่อ");
+    assert_eq!(m.cover_url, "https://pics.dmm.co.jp/digital/video/abc00001/abc00001pl.jpg");
+    assert_eq!(m.release_date, "2021-02-19");
+    let plain = r#"<div class="col-md-9"><b>品番</b>: ABC-002<br><b>出演者</b>：女優C<br></div>"#;
+    let p = parse_jav321(plain, "m6", "ABC-002").unwrap_or_default();
+    assert_eq!(p.actresses.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["女優C"]);
+    let dash = r#"<div class="col-md-9"><b>品番</b>: ABC-003<br><b>出演者</b>: ----<br></div>"#;
+    assert!(parse_jav321(dash, "m7", "ABC-003").unwrap_or_default().actresses.is_empty());
+}

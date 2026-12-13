@@ -19,24 +19,50 @@ pub fn r18_checked(text: &str, movie_id: &str, code: &str) -> Result<JavMeta, St
     if !ok {
         return Err(format!("r18.dev ส่งเรื่องอื่นมา ({}) ไม่ใช่ {code}", if cid.is_empty() { dvd } else { cid }));
     }
-    parse_r18dev_json(text, movie_id, code)
+    // ใช้ JSON ที่อ่านแล้ว ไม่อ่านซ้ำรอบสอง (Gemini ชี้ BUGS ข้อ 558)
+    Ok(parse_r18dev_value(&v, movie_id, code))
 }
 
+/// ใช้ในเทส ตัวโปรแกรมเรียก r18_checked ที่อ่าน JSON ครั้งเดียว (BUGS ข้อ 558)
+#[cfg(test)]
 pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("อ่าน JSON จาก r18.dev ไม่ได้ {e}"))?;
+    Ok(parse_r18dev_value(&v, movie_id, fallback_code))
+}
+
+/// วันที่ 2021/02/18 หรือมีเวลาต่อท้าย เป็น 2021-02-18
+fn date10(s: &str) -> String {
+    s.trim().replace('/', "-").chars().take(10).collect()
+}
+
+/// รูปนักแสดงของ r18.dev · รูปแทนที่ nowprinting ไม่เก็บ · ลิงก์ // เติม https: (Gemini ชี้ BUGS ข้อ 558)
+pub(crate) fn r18_thumb(img: &str) -> String {
+    let img = img.trim();
+    if img.is_empty() || img.to_ascii_lowercase().contains("nowprinting") {
+        String::new()
+    } else if img.starts_with("http") {
+        img.to_string()
+    } else if img.starts_with("//") {
+        format!("https:{img}")
+    } else {
+        format!("https://pics.dmm.co.jp/mono/actjpgs/{}", img.trim_start_matches('/'))
+    }
+}
+
+fn parse_r18dev_value(v: &Value, movie_id: &str, fallback_code: &str) -> JavMeta {
     let code = {
-        let c = jstr(&v, "dvd_id");
-        if c.is_empty() { fallback_code.to_ascii_uppercase() } else { c.to_ascii_uppercase() }
+        let c = jstr(v, "dvd_id");
+        if c.is_empty() { fallback_code.trim().to_ascii_uppercase() } else { c.to_ascii_uppercase() }
     };
     let title_orig = {
-        let ja = jstr(&v, "title_ja");
-        if ja.is_empty() { jstr(&v, "title") } else { ja }
+        let ja = jstr(v, "title_ja");
+        if ja.is_empty() { jstr(v, "title") } else { ja }
     };
-    let title_en = jstr(&v, "title_en");
-    let release_date = jstr(&v, "release_date").chars().take(10).collect();
+    let title_en = jstr(v, "title_en");
+    let release_date = date10(&jstr(v, "release_date"));
     let studio = {
-        let m_en = jstr(&v, "maker_name_en");
-        let m_ja = jstr(&v, "maker_name_ja");
+        let m_en = jstr(v, "maker_name_en");
+        let m_ja = jstr(v, "maker_name_ja");
         if !m_en.is_empty() {
             m_en
         } else if !m_ja.is_empty() {
@@ -84,9 +110,9 @@ pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Res
             let kanji = jstr(a, "name_kanji");
             let name = if !romaji.is_empty() { romaji.clone() } else { kanji.clone() };
             // รูปนักแสดงของ r18.dev เป็นชื่อไฟล์ใต้ pics.dmm.co.jp/mono/actjpgs/ หรือลิงก์เต็ม (AUDIT-2026-12-12 ข้อ 70)
-            let img = jstr(a, "image_url");
-            let thumb = if img.is_empty() || img.starts_with("http") { img } else { format!("https://pics.dmm.co.jp/mono/actjpgs/{}", img.trim_start_matches('/')) };
-            if !name.is_empty() {
+            let thumb = r18_thumb(&jstr(a, "image_url"));
+            // ชื่อซ้ำไม่เพิ่ม (Gemini ชี้ BUGS ข้อ 558)
+            if !name.is_empty() && !actresses.iter().any(|x: &Actress| x.name == name) {
                 actresses.push(Actress { name, romaji, kanji, aliases: vec![], thumb });
             }
         }
@@ -106,7 +132,7 @@ pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Res
     }
 
     let cover_url = {
-        let u = jstr(&v, "jacket_full_url");
+        let u = jstr(v, "jacket_full_url");
         if !u.is_empty() {
             u
         } else {
@@ -119,7 +145,7 @@ pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Res
                 .unwrap_or_default()
         }
     };
-    Ok(JavMeta {
+    JavMeta {
         movie_id: movie_id.to_string(),
         code,
         title_orig,
@@ -134,9 +160,9 @@ pub fn parse_r18dev_json(text: &str, movie_id: &str, fallback_code: &str) -> Res
         cover_url,
         source: "r18.dev".into(),
         updated_at: String::new(),
-        runtime: v.get("runtime_mins").map(|x| x.as_u64().map(|n| n.to_string()).unwrap_or_else(|| jstr(&v, "runtime_mins"))).map(|t| super::fields::minutes_of(&t)).unwrap_or_default(),
+        runtime: v.get("runtime_mins").map(|x| x.as_u64().map(|n| n.to_string()).unwrap_or_else(|| jstr(v, "runtime_mins"))).map(|t| super::fields::minutes_of(&t)).unwrap_or_default(),
         ..Default::default()
-    })
+    }
 }
 
 /// แปลง JSON จาก DMM / FANZA Affiliate API v3 เป็น JavMeta
@@ -162,10 +188,11 @@ pub fn parse_fanza_json(text: &str, movie_id: &str, fallback_code: &str) -> Resu
     let mut actresses = Vec::new();
     if let Some(arr) = info.and_then(|x| x.get("actress")).and_then(Value::as_array) {
         for a in arr {
-            let kanji = jstr(a, "name");
-            let romaji = jstr(a, "ruby");
-            if !kanji.is_empty() {
-                actresses.push(Actress { name: kanji.clone(), romaji, kanji, ..Default::default() });
+            // ruby ของ FANZA เป็นฮิระงะนะ ไม่ใช่โรมาจิ ไม่ใส่ช่องโรมาจิ · ชื่อตัวอังกฤษล้วนเก็บเป็นโรมาจิ · ชื่อซ้ำไม่เพิ่ม (Gemini ชี้ BUGS ข้อ 558)
+            let name = jstr(a, "name");
+            if !name.is_empty() && !actresses.iter().any(|x: &Actress| x.name == name) {
+                let ascii = name.is_ascii();
+                actresses.push(Actress { name: name.clone(), romaji: if ascii { name.clone() } else { String::new() }, kanji: if ascii { String::new() } else { name }, ..Default::default() });
             }
         }
     }
@@ -188,10 +215,10 @@ pub fn parse_fanza_json(text: &str, movie_id: &str, fallback_code: &str) -> Resu
 
     Ok(JavMeta {
         movie_id: movie_id.to_string(),
-        code: fallback_code.to_ascii_uppercase(),
+        code: fallback_code.trim().to_ascii_uppercase(),
         title_orig: jstr(item, "title"),
         title_en: String::new(),
-        release_date: jstr(item, "date").chars().take(10).collect(),
+        release_date: date10(&jstr(item, "date")),
         studio: first_name("maker"),
         label: first_name("label"),
         series: first_name("series"),
@@ -202,7 +229,8 @@ pub fn parse_fanza_json(text: &str, movie_id: &str, fallback_code: &str) -> Resu
         source: "FANZA".into(),
         updated_at: String::new(),
         // ความยาวเป็นนาที (volume) คะแนนรีวิวเต็ม 5 (AUDIT-2026-12-12 ข้อ 70)
-        runtime: super::fields::minutes_of(&jstr(item, "volume")),
+        // volume เป็นได้ทั้งตัวเลขและข้อความ (Gemini ชี้ BUGS ข้อ 558)
+        runtime: super::fields::minutes_of(&item.get("volume").and_then(Value::as_u64).map(|n| n.to_string()).unwrap_or_else(|| jstr(item, "volume"))),
         rating: item.get("review").map(|r| r.get("average").map(|a| a.as_f64().map(|f| f.to_string()).unwrap_or_else(|| jstr(r, "average"))).unwrap_or_default()).map(|t| super::fields::rating10(&t, 5.0)).unwrap_or_default(),
         ..Default::default()
     })

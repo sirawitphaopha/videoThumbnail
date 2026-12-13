@@ -40,8 +40,14 @@ pub struct RenameApplyItem {
     pub new_stem: String,
 }
 
-/// ตัดอักขระต้องห้ามของ Windows และจำกัดความยาวชื่อไฟล์
+/// ตัดอักขระต้องห้ามของ Windows และจำกัดความยาวชื่อไฟล์ 150 ตัวอักษร (ใช้ตอนสร้างชื่อจากแพตเทิร์น)
 pub fn sanitize_filename(raw: &str) -> String {
+    clean_filename(raw).chars().take(150).collect::<String>().trim_end_matches([' ', '.']).to_string()
+}
+
+/// ตัดอักขระต้องห้ามของ Windows อย่างเดียว ไม่จำกัดความยาว · ตอนกดเปลี่ยนชื่อจริงใช้ตัวนี้
+/// เดิมตัด 150 ซ้ำตอนกดจริง ป้ายท้ายชื่อที่ต่อหลังตัดความยาว (-UC-1080p-cd2) หาย สองแผ่นชื่อชนกันทั้งที่หน้าตัวอย่างบอกไม่ชน (Gemini ชี้ BUGS ข้อ 525)
+pub fn clean_filename(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     for ch in raw.chars() {
         if matches!(ch, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || ch.is_control() {
@@ -51,8 +57,7 @@ pub fn sanitize_filename(raw: &str) -> String {
         }
     }
     let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    let trimmed = collapsed.trim_matches([' ', '.']);
-    trimmed.chars().take(150).collect::<String>().trim_end_matches([' ', '.']).to_string()
+    collapsed.trim_matches([' ', '.']).to_string()
 }
 
 /// ที่อยู่ไฟล์ทั้งเส้นยาวได้ไม่เกินนี้ (ขีดของ Windows 260 เผื่อตัวท้ายไว้) (BUGS ข้อ 374.1 Claude chat เสนอ พี่กันสั่ง "ทำตามที่เสนอ")
@@ -64,7 +69,9 @@ pub fn fit_stem(dir: &Path, stem: &str, longest_tail: usize) -> (String, bool) {
     let room = MAX_PATH_CHARS.saturating_sub(dir_len + longest_tail);
     let n = stem.chars().count();
     if n <= room { return (stem.to_string(), false); }
-    let cut: String = stem.chars().take(room.max(8)).collect();
+    // ที่เหลือไม่ถึง 8 ตัวอักษร คืนชื่อว่าง หน้าตัวอย่างบอกว่าโฟลเดอร์ซ้อนลึกเกิน · เดิมบังคับ 8 ตัว ที่อยู่ยาวเกินที่ Windows รับ เปลี่ยนชื่อพังตอนกดจริง (Gemini ชี้ BUGS ข้อ 525)
+    if room < 8 { return (String::new(), true); }
+    let cut: String = stem.chars().take(room).collect();
     (cut.trim_end_matches([' ', '.', '-', '_']).to_string(), true)
 }
 
@@ -100,9 +107,29 @@ pub fn format_pattern(pattern: &str, m: &JavMeta, name_mode: &str) -> String {
     sanitize_filename(&rendered)
 }
 
-/// ป้ายฉบับกับเลขแผ่นจากชื่อไฟล์เดิม · (ป้ายฉบับ เช่น -UC -U -C -leak -4K, เลขแผ่น เช่น -cd2)
-/// ตัวท้ายรหัสพวกนี้ไม่ใช่ส่วนของรหัส ตั้งชื่อใหม่แล้วต้องไม่หาย (AUDIT-2026-12-12 ข้อ 13 · BUGS ข้อ 447.1)
-pub fn edition_parts(old_name: &str) -> (String, String) {
+/// ป้ายความละเอียดจากขนาดภาพจริง (กว้าง สูง) · 2160p ขึ้นไปเขียน 4K แบบที่วงการใช้ (BUGS ข้อ 514.1)
+pub fn res_tag(w: u64, h: u64) -> String {
+    match crate::media::probe::res_label(w, h).as_str() {
+        "2160p" => "-4K".into(),
+        l => format!("-{l}"),
+    }
+}
+
+/// กว้าง สูง จากช่องวิดีโอของคลัง ("1280 × 720 H.264 …")
+pub fn size_of_video(video: &str) -> Option<(u64, u64)> {
+    let mut it = video.split_whitespace();
+    let w = it.next()?.parse().ok()?;
+    // ตัวคูณแบบยูนิโค้ดที่ probe.rs เขียน หรือตัว x ธรรมดา
+    if !matches!(it.next()?, "×" | "x" | "X") { return None; }
+    let h = it.next()?.parse().ok()?;
+    Some((w, h))
+}
+
+/// ป้ายฉบับกับเลขแผ่นจากชื่อไฟล์เดิม · (ป้ายฉบับ เช่น -UC -U -C -leak -RM -BD แล้วตามด้วยความละเอียดจริง, เลขแผ่น เช่น -cd2)
+/// ตัวท้ายรหัสพวกนี้ไม่ใช่ส่วนของรหัส ตั้งชื่อใหม่แล้วต้องไม่หาย (AUDIT-2026-12-12 ข้อ 13)
+/// ความละเอียดใช้จากไฟล์จริงเท่านั้น ชื่อบอก 4K แต่ไฟล์ 720 ใส่ -720p (BUGS ข้อ 514.1 พี่กันสั่ง "ระบบจะใส่ความละเอียดหลังชื่อจากความละเอียดจริง")
+/// ป้ายทุกตัวอยู่หลังชื่อ (BUGS ข้อ 512) · -RM ฉบับลดโมเสก (512) · -BD ฉบับบลูเรย์ (514.2)
+pub fn edition_parts(old_name: &str, real: Option<(u64, u64)>) -> (String, String) {
     let n = crate::media::javname::parse_name(old_name);
     let has = |t: &str| n.tags.iter().any(|x| x == t);
     let mut ed = String::new();
@@ -113,15 +140,17 @@ pub fn edition_parts(old_name: &str) -> (String, String) {
         _ => {}
     }
     if has("leak") { ed.push_str("-leak"); }
-    if has("4k") { ed.push_str("-4K"); }
+    if has("reduced-mosaic") { ed.push_str("-RM"); }
+    if has("bluray") { ed.push_str("-BD"); }
+    if let Some((w, h)) = real { ed.push_str(&res_tag(w, h)); }
     let part = n.disc.map(|d| format!("-cd{d}")).unwrap_or_default();
     (ed, part)
 }
 
-/// แทน {edition} {part} ในแพตเทิร์นด้วยค่าจากชื่อไฟล์เดิม · แพตเทิร์นที่ไม่มีตัวแทนนั้นได้ส่วนต่อท้ายคืนมาแยก
-/// คนเรียกต่อท้ายหลังตัดความยาว จะได้ไม่โดนตัดทิ้ง (หนังสองแผ่นชื่อใหม่ชนกันจนเปลี่ยนชื่อไม่ได้)
-pub fn split_tail(pattern: &str, old_name: &str) -> (String, String) {
-    let (ed, part) = edition_parts(old_name);
+/// แทน {edition} {part} ในแพตเทิร์นด้วยค่าจากชื่อไฟล์เดิม · แพตเทิร์นที่ไม่มีตัวแทน ต่อท้ายให้ (ป้ายอยู่หลังชื่อเสมอ)
+/// คนเรียกต่อท้ายหลังตัดความยาว จะได้ไม่โดนตัดทิ้ง (หนังสองแผ่นชื่อใหม่ไม่ชนกัน)
+pub fn split_tail(pattern: &str, old_name: &str, real: Option<(u64, u64)>) -> (String, String) {
+    let (ed, part) = edition_parts(old_name, real);
     let mut tail = String::new();
     if !pattern.contains("{edition}") { tail.push_str(&ed); }
     if !pattern.contains("{part}") { tail.push_str(&part); }
@@ -179,9 +208,10 @@ fn find_sidecars(movie_path: &Path) -> Vec<(PathBuf, String)> {
         .collect();
     let videos: HashSet<String> = names
         .iter()
-        .filter_map(|(p, n)| {
+        .filter_map(|(p, _)| {
             let ext = p.extension()?.to_str()?.to_lowercase();
-            VIDEO_EXTS.contains(&ext.as_str()).then(|| n[..n.len() - ext.len() - 1].to_lowercase())
+            let stem = p.file_stem()?.to_str()?.to_lowercase();
+            VIDEO_EXTS.contains(&ext.as_str()).then_some(stem)
         })
         .collect();
     let mut out = Vec::new();
@@ -210,11 +240,17 @@ fn find_sidecars(movie_path: &Path) -> Vec<(PathBuf, String)> {
 #[tauri::command]
 pub fn jav_rename_preview(
     store: State<'_, Arc<JavMetaStore>>,
+    lib: State<'_, Arc<crate::app::library::LibraryStore>>,
     items: Vec<RenameTarget>,
     pattern: String,
     name_mode: String,
 ) -> Vec<RenamePreview> {
     let mut seen_targets: HashSet<String> = HashSet::new();
+    // ล็อกคลังครั้งเดียวก่อนเข้าลูป (Gemini ชี้ BUGS ข้อ 525)
+    let sizes: std::collections::HashMap<String, Option<(u64, u64)>> = {
+        use crate::app::lock::LockExt;
+        lib.movies.lock_or_recover().iter().map(|m| (m.id.clone(), m.video.as_deref().and_then(size_of_video))).collect()
+    };
     let mut out = Vec::with_capacity(items.len());
     for it in items {
         let p = Path::new(&it.movie_path);
@@ -237,7 +273,9 @@ pub fn jav_rename_preview(
         let sidecars: Vec<String> = find_sidecars(p).into_iter().map(|(_, tail)| tail).collect();
         let longest = sidecars.iter().map(|t| t.chars().count()).chain([ext.chars().count() + 1]).max().unwrap_or(0);
         // ป้ายฉบับกับเลขแผ่นจากชื่อเดิม ต่อท้ายหลังตัดความยาว (AUDIT-2026-12-12 ข้อ 13)
-        let (pat, tail) = split_tail(&pattern, &old_name);
+        // ความละเอียดจริงจากที่คลังอ่านไว้ตอนสแกน (BUGS ข้อ 514.1)
+        let real = sizes.get(&it.movie_id).copied().flatten();
+        let (pat, tail) = split_tail(&pattern, &old_name, real);
         let tail_n = tail.chars().count();
         let (mut new_stem, trimmed) = match p.parent() {
             Some(dir) => fit_stem(dir, &format_pattern(&pat, &meta, &name_mode), longest + tail_n),
@@ -247,7 +285,7 @@ pub fn jav_rename_preview(
         let new_name = if ext.is_empty() { new_stem.clone() } else { format!("{new_stem}.{ext}") };
         let mut conflict = None;
         if new_stem.is_empty() {
-            conflict = Some("ชื่อใหม่ว่าง".into());
+            conflict = Some(if trimmed { "โฟลเดอร์ซ้อนลึกเกิน ชื่อไฟล์ไม่พอที่ ย้ายไฟล์ไปโฟลเดอร์ที่สั้นกว่าก่อน".into() } else { "ชื่อใหม่ว่าง".into() });
         } else if new_stem.eq_ignore_ascii_case(&old_stem) {
             conflict = Some("ชื่อเหมือนเดิม".into());
         } else if let Some(dir) = p.parent() {
@@ -308,16 +346,16 @@ pub(crate) fn move_safe(a: &Path, b: &Path) -> Result<(), String> {
 }
 
 /// ตัวเขียนบันทึกเปลี่ยนชื่อ (ชื่อเดิม ชื่อใหม่) ลงไฟล์ · ตั้งชื่อชนิดให้ clippy type_complexity (BUGS ข้อ 500)
-type SaveLog<'a> = &'a mut dyn FnMut(&[(String, String)]);
+pub(crate) type SaveLog<'a> = &'a mut dyn FnMut(&[(String, String)]);
 
-fn apply_all(items: Vec<RenameApplyItem>, log: &mut Vec<(String, String)>, save: SaveLog<'_>) -> Result<usize, String> {
+pub(crate) fn apply_all(items: Vec<RenameApplyItem>, log: &mut Vec<(String, String)>, save: SaveLog<'_>) -> Result<usize, String> {
     let mut done = 0usize;
     for it in items {
         let src = Path::new(&it.movie_path);
         if !src.is_file() {
             return Err(format!("หาไฟล์ไม่เจอ {}", it.movie_path));
         }
-        let stem = sanitize_filename(&it.new_stem);
+        let stem = clean_filename(&it.new_stem);
         if stem.is_empty() {
             return Err("ชื่อไฟล์ใหม่ว่าง".into());
         }

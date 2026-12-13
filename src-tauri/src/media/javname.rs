@@ -12,7 +12,7 @@ use super::javcode::{clean_name, parse_code, ParsedCode};
 pub struct ParsedName {
     #[serde(flatten)]
     pub parsed: ParsedCode,
-    /// uncensored · leak · chinese-sub · 4k · 1080p · 720p · thai-sub
+    /// uncensored · leak · chinese-sub · 4k · 1080p · 720p · thai-sub · reduced-mosaic · bluray
     pub tags: Vec<String>,
     /// เลขแผ่นเมื่อชื่อบอกชัด (CD2 PART2 DISC2 หรือ -A -B -D)
     pub disc: Option<u32>,
@@ -33,39 +33,62 @@ pub fn parse_name(filename: &str) -> ParsedName {
     let mut tags = vec![];
     let mut disc = None;
     let mut c_ambiguous = false;
-    // คำทั้งชื่อ ไม่สนตำแหน่ง
+    // คำทั้งชื่อ ไม่สนตำแหน่ง · หาจากชื่อเต็มก่อนตัดวงเล็บ ป้ายที่อยู่ในวงเล็บอย่าง [Uncensored] [4K] [Reducing Mosaic] จึงไม่หาย
+    // (BUGS ข้อ 511 เดิมหาจากชื่อที่ตัดวงเล็บเหลี่ยมแล้ว 27 ไฟล์ใน D:\AV test ได้ป้ายว่างทุกไฟล์)
+    let whole = super::javcode::to_halfwidth(filename).to_uppercase();
     let up = cleaned.as_str();
+    for (needle, tag) in [("REDUCING MOSAIC", "reduced-mosaic"), ("REDUCED MOSAIC", "reduced-mosaic"), ("REDUCING_MOSAIC", "reduced-mosaic"), ("REDUCED_MOSAIC", "reduced-mosaic"), ("REDUCING-MOSAIC", "reduced-mosaic"), ("REDUCED-MOSAIC", "reduced-mosaic"), ("BLU-RAY", "bluray"), ("BLURAY", "bluray"), ("BLU RAY", "bluray"), ("[4K]", "4k"), ("(4K)", "4k")] {
+        if whole.contains(needle) {
+            push(&mut tags, tag);
+        }
+    }
     for (needle, tag) in [("UNCENSORED", "uncensored"), ("無修正", "uncensored"), ("無碼", "uncensored"), ("流出", "leak"), ("LEAKED", "leak"), ("2160P", "4k"), ("1080P", "1080p"), ("720P", "720p"), ("ซับไทย", "thai-sub"), ("中文字幕", "chinese-sub")] {
-        if up.contains(needle) {
+        if up.contains(needle) || whole.contains(needle) {
             push(&mut tags, tag);
         }
     }
     // ตัวท้ายที่ตามหลังรหัส แยกด้วย - _ ช่องว่าง จุด
     if !parsed.code.is_empty() {
         let num = parsed.code.rsplit('-').next().unwrap_or_default();
-        if let Some(pos) = up.find(num) {
+        // หาเลขท้ายรหัสหลังส่วนหน้าของรหัส · เดิม find(num) จับเลขตัวแรกในชื่อ 259LUXU-259-C จับ 259 ของส่วนหน้า ป้าย -C หาย (Gemini ชี้ BUGS ข้อ 526)
+        let head = parsed.code.rsplit_once('-').map_or("", |(h, _)| h);
+        let from = up.find(head).filter(|_| !head.is_empty()).map_or(0, |p| p + head.len());
+        if let Some(pos) = up[from..].find(num).map(|p| from + p) {
             let rest = &up[pos + num.len()..];
             let toks: Vec<&str> = rest.split(['-', '_', ' ', '.', '(', ')']).filter(|t| !t.is_empty()).collect();
+            // ป้ายสั้น (U UC CH C LEAK 4K) นับเฉพาะกลุ่มที่ติดหลังรหัส ก่อนเริ่มชื่อเรื่อง · SSIS-001 I Love U ไม่ใช่ฉบับ uncensored (Gemini ชี้ BUGS ข้อ 526)
+            let mut lead = true;
             for (k, t) in toks.iter().enumerate() {
-                match *t {
-                    "UC" => { push(&mut tags, "uncensored"); push(&mut tags, "chinese-sub"); }
-                    "U" => push(&mut tags, "uncensored"),
-                    "LEAK" | "LEAKED" => push(&mut tags, "leak"),
-                    "CH" => push(&mut tags, "chinese-sub"),
-                    "4K" => push(&mut tags, "4k"),
-                    "C" if k == 0 => { push(&mut tags, "chinese-sub"); c_ambiguous = true; }
-                    _ => {}
+                let disc_word = ["CD", "PART", "PT", "DISC", "DISK"].iter().any(|p| t.strip_prefix(p).is_some_and(|d| d.is_empty() || d.chars().all(|c| c.is_ascii_digit())));
+                // ตามด้วยตัวเลขล้วนคือเลขตอน ไม่ใช่ป้าย (Ch.1 คือตอนที่ 1 ไม่ใช่ซับจีน)
+                let numbered = toks.get(k + 1).is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()));
+                let is_tag = !numbered && (matches!(*t, "UC" | "U" | "LEAK" | "LEAKED" | "CH" | "4K") || (*t == "C" && k == 0));
+                if lead && is_tag {
+                    match *t {
+                        "UC" => { push(&mut tags, "uncensored"); push(&mut tags, "chinese-sub"); }
+                        "U" => push(&mut tags, "uncensored"),
+                        "LEAK" | "LEAKED" => push(&mut tags, "leak"),
+                        "CH" => push(&mut tags, "chinese-sub"),
+                        "4K" => push(&mut tags, "4k"),
+                        _ => { push(&mut tags, "chinese-sub"); c_ambiguous = true; }
+                    }
+                } else if !disc_word && !t.chars().all(|c| c.is_ascii_digit()) {
+                    lead = false;
                 }
-                // เลขแผ่น CD2 PART2 PT2 DISC2
+                // เลขแผ่น CD2 PART2 PT2 DISC2 · หรือมีวรรคหรือขีดคั่น Part 2 CD 2 Disc-2 (Gemini ชี้ BUGS ข้อ 526)
                 for pre in ["CD", "PART", "PT", "DISC", "DISK"] {
-                    if let Some(n) = t.strip_prefix(pre).and_then(|d| d.parse::<u32>().ok())
-                        && (1..=20).contains(&n)
-                    {
+                    let n = match t.strip_prefix(pre) {
+                        Some("") => toks.get(k + 1).and_then(|d| d.parse::<u32>().ok()),
+                        Some(d) => d.parse::<u32>().ok(),
+                        None => None,
+                    };
+                    if let Some(n) = n && (1..=20).contains(&n) {
                         disc = Some(n);
                     }
                 }
                 // ตัวอักษรเดี่ยวหลังรหัส A B D ถึง H คือแผ่น (C แยกไว้ข้างบน)
-                if k == 0 && t.len() == 1 {
+                // เฉพาะตอนเป็นคำสุดท้ายของชื่อ ชื่อเรื่องที่ขึ้นต้นด้วยคำว่า A เช่น FC2PPV 4820182 A Swollen ไม่ใช่แผ่นที่ 1 (BUGS ข้อ 511)
+                if k == 0 && t.len() == 1 && toks.len() == 1 {
                     let c = t.as_bytes()[0];
                     if matches!(c, b'A' | b'B' | b'D'..=b'H') { disc = Some(u32::from(c - b'A') + 1); }
                 }
@@ -75,6 +98,14 @@ pub fn parse_name(filename: &str) -> ParsedName {
                 push(&mut tags, "chinese-sub");
                 c_ambiguous = true;
             }
+        }
+    }
+    // แผ่นที่สองแบบ _2 ท้ายชื่อไฟล์ (FC2PPV 4929849 … _2.ts ใน D:\AV test · BUGS ข้อ 511) · เลข 2 ถึง 9 เท่านั้น
+    if disc.is_none() {
+        let stem = filename.rsplit_once('.').map_or(filename, |(s, _)| s).trim_end();
+        let b = stem.as_bytes();
+        if b.len() >= 3 && b[b.len() - 2] == b'_' && (b'2'..=b'9').contains(&b[b.len() - 1]) {
+            disc = Some(u32::from(b[b.len() - 1] - b'0'));
         }
     }
     ParsedName { parsed, tags, disc, c_ambiguous }

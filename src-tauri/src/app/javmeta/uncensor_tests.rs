@@ -21,3 +21,24 @@ fn bundled_table_fixes_fields() {
     assert_eq!(m.title_orig, "日本語", "ชื่อเรื่องญี่ปุ่นไม่แตะ");
     assert!(!m.tags.iter().any(|g| g.contains('*')), "{:?}", m.tags);
 }
+
+/// ข้อ 536 เรื่องย่อหลายบรรทัดไม่เสียการขึ้นบรรทัด · ทุกแถวของตารางมี * หรือ [ (เงื่อนไขข้ามเร็วไม่ข้ามคำในตาราง) · แท็กไม่ซ้ำหลังแทนคำ
+#[test]
+fn keeps_newlines_csv_markers_and_dedupes_tags() {
+    use super::super::JavMeta;
+    use super::{fix, fix_text, table, CSV};
+    let rows = table(CSV);
+    assert!(!rows.is_empty());
+    let missing: Vec<&str> = rows.iter().map(|(f, _)| f.as_str()).filter(|f| !f.contains('*') && !f.contains('[')).collect();
+    assert!(missing.is_empty(), "คำในตารางที่ไม่มี * หรือ [ จะถูกเงื่อนไขข้ามเร็วข้าม {missing:?}");
+    let plain = "Line one [4K]\nLine two\n\nLine three";
+    assert_eq!(fix_text(plain, &rows), plain, "ไม่มีคำในตาราง คืนตามเดิมทั้งขึ้นบรรทัด");
+    let (from, to) = rows.last().cloned().expect("มีแถว");
+    let got = fix_text(&format!("First  {from}  word\nSecond line"), &rows);
+    assert_eq!(got.lines().count(), 2, "แทนคำแล้วยังสองบรรทัด {got:?}");
+    assert!(got.contains(to.trim()) || to.trim().is_empty());
+    let mut m = JavMeta { tags: vec![from.clone(), to.clone(), "Drama".into(), "Drama".into()], ..Default::default() };
+    fix(&mut m);
+    let mut seen = std::collections::HashSet::new();
+    assert!(m.tags.iter().all(|t| seen.insert(t.clone())), "แท็กไม่ซ้ำ {:?}", m.tags);
+}

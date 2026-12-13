@@ -1,6 +1,6 @@
 [package]
 name = "medikammer"
-version = "0.13.14"
+version = "0.13.15"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"
 edition = "2024"
 rust-version = "1.90"
@@ -88,3 +88,6 @@ unsafe_code = "deny"
 [lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
+# doc_markdown ของกลุ่ม pedantic ปิดถาวร พี่กันเคาะ "ปล่อยมันไว้ ตั้งข้อยกเว้นไปเลย" (BUGS ข้อ 506 521)
+# วัดแล้ว 1,323 จุด เกือบทั้งหมดคือคอมเมนต์ภาษาไทยที่มีชื่ออังกฤษ (PNG Opus Jellyfin) ไม่ได้ใส่ backtick ไม่มีผลกับโปรแกรม · ใส่ไว้ก่อนเปิด pedantic บางกลุ่ม (ROADMAP ข้อ 91)
+doc_markdown = "allow"

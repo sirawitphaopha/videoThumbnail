@@ -32,7 +32,7 @@ check("บรรทัดอังกฤษล้วนโดนจับคร�
 // ข้อ 502 ประโยคอังกฤษที่แปะคำไทยคำเดียวต้องโดนจับ (ประโยคที่หลุดจริง 14 ธ.ค. 2569) ข้อความไทยปนชื่อเทคนิคไม่โดน
 const mixedBad = ["While the tests run, แคลร์ will update BUGS items 500.7 (clippy) and 500.8.", "A source-text test still looks for the old exact_pass line that แคลร์ changed in item 7.1, so แคลร์ will update that test to match the new code.", "Now แคลร์ will wait for the full test run to finish."];
 check("502 ประโยคอังกฤษที่มีคำว่า แคลร์ ปนโดนจับครบ", mixedBad.every((l) => englishLines(l).length === 1), mixedBad.map((l) => englishLines(l).length));
-const mixedOk = ["แคลร์จะรัน check-convert กับ check-graph ต่อค่ะ", "แคลร์จะลง cargo audit กับ just ให้ค่ะ", "ตัวอ่าน PaddleOCR Tesseract กับตัวอ่านแบบสอนเอง", "**justfile** คือไฟล์รวมคำสั่งที่ใช้บ่อยไว้ที่เดียว แล้วเรียกสั้น ๆ"];
+const mixedOk = ["2. กฎ just check กับ just audit ลง CLAUDE.md และสกิล rust-guardrails", "แคลร์จะรัน check-convert กับ check-graph ต่อค่ะ", "แคลร์จะลง cargo audit กับ just ให้ค่ะ", "ตัวอ่าน PaddleOCR Tesseract กับตัวอ่านแบบสอนเอง", "**justfile** คือไฟล์รวมคำสั่งที่ใช้บ่อยไว้ที่เดียว แล้วเรียกสั้น ๆ"];
 check("502 ข้อความไทยปนชื่อเทคนิคหรือคำอังกฤษไม่เกิน 3 คำไม่โดนจับ", mixedOk.every((l) => englishLines(l).length === 0), mixedOk.map((l) => englishLines(l)));
 check("คำอังกฤษสั้นสองคำไม่นับ (เช่น OK หรือ Linear Log)", englishLines("OK\nLinear Log").length === 0, englishLines("OK\nLinear Log"));
 check("บรรทัดหลังบล็อกโค้ดยังชี้บรรทัดถูก", englishLines("```\na\nb\n```\nThis line is English text").join() === "This line is English text", englishLines("```\na\nb\n```\nThis line is English text"));
@@ -57,6 +57,24 @@ check("แก้เป็นไทยแล้ว รอบถัดไปไม
 appendFileSync(tp, line("assistant", [{ type: "text", text: "Another English progress line here." }]) + "\n");
 check("บรรทัดอังกฤษใหม่หลังจากนั้นยังโดนกัน", run().includes("Another English progress line"), null);
 check("ไม่มีไฟล์บทสนทนา ปล่อยผ่านเงียบ", spawnSync(process.execPath, ["scripts/hooks/thai-reply-guard.mjs"], { input: "{}", encoding: "utf8" }).stdout === "", null);
+// ข้อ 528 Gemini เสนอ ต้องไม่จับชื่อเทคนิค ที่อยู่ไฟล์ ตารางรายชื่อ บรรทัดไทยที่มีชื่อคำสั่ง · ต้องจับประโยคสั้นที่มีคำโครงสร้างประโยค
+const okLines = ["jav_rename_preview", "check-thai-reply-guard", "matuoka_miou.jpg", "src-tauri\\src\\app\\javmeta", "| SSIS-001 | Ono Rikka | JavDB |", "| Shishido Riho | Ono Rikka |", "แคลร์รัน just check กับ cargo test ผ่านแล้วค่ะ", "OK", "Linear Log"];
+check("528 ชื่อเทคนิค ที่อยู่ไฟล์ ตารางรายชื่อ บรรทัดไทยที่มีชื่อคำสั่ง ไม่โดนจับ", okLines.every((l) => englishLines(l).length === 0), okLines.map((l) => englishLines(l).length));
+const badLines = ["I fixed it.", "Looks good.", "Let me check.", "All done.", "แคลร์ will check the file", "โอเคค่ะพี่กัน Let me check the code first."];
+check("528 ประโยคสั้นอังกฤษ และไทยปนประโยคอังกฤษที่มีคำโครงสร้างสองคำ โดนจับ", badLines.every((l) => englishLines(l).length === 1), badLines.map((l) => englishLines(l).length));
+// ข้อ 515 โหมดก่อนเรียกเครื่องมือ กันทันทีด้วยรหัสออก 2 ข้อความใน stderr
+const pre = () => spawnSync(process.execPath, ["scripts/hooks/thai-reply-guard.mjs", "--pre"], { input: JSON.stringify({ transcript_path: tp, session_id: `pre-${process.pid}` }), encoding: "utf8" });
+const p0 = pre();
+appendFileSync(tp, line("assistant", [{ type: "text", text: "ต่อไปแคลร์จะรันตัวตรวจค่ะ" }]) + "\n");
+const p1 = pre();
+check("515 ก่อนเรียกเครื่องมือ ข้อความไทยปล่อยผ่าน รหัสออก 0", p1.status === 0 && p1.stderr === "", [p0.status, p1.status, p1.stderr]);
+appendFileSync(tp, line("assistant", [{ type: "text", text: "Now แคลร์ will add a check of the new mode to the hook checker." }]) + "\n");
+const p2 = pre();
+check("515 ก่อนเรียกเครื่องมือ ประโยคอังกฤษปนชื่อแคลร์ กันด้วยรหัสออก 2 บอกบรรทัดใน stderr", p2.status === 2 && p2.stderr.includes("Now แคลร์ will add") && p2.stdout === "", [p2.status, p2.stderr.slice(0, 80)]);
+const p3 = pre();
+check("515 กันแล้วครั้งถัดไปไม่กันซ้ำบรรทัดเดิม", p3.status === 0, p3.status);
+const cfg = JSON.parse(readFileSync(".claude/settings.json", "utf8"));
+check("515 ตั้ง hook ชนิด PreToolUse ทุกเครื่องมือ เรียกสคริปต์นี้ด้วย --pre", (cfg.hooks?.PreToolUse ?? []).some((h) => h.matcher === "*" && h.hooks.some((x) => x.command.includes("thai-reply-guard.mjs") && x.command.includes("--pre"))), null);
 rmSync(dir, { recursive: true, force: true });
 
 const s = (() => { try { return JSON.parse(readFileSync(".claude/settings.json", "utf8").replace(/\r\n/g, "\n")); } catch { return {}; } })();

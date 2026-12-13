@@ -8,7 +8,7 @@ use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 
-use super::fetch::{cache_dir, download_file, photo_key, safe_key};
+use super::fetch::{cache_dir, photo_key, safe_key};
 
 /// ชื่อไฟล์แคชปก รหัสกับลายนิ้วมือ FNV-1a ของลิงก์
 pub(crate) fn cover_cache_name(code: &str, url: &str) -> String {
@@ -19,6 +19,7 @@ pub(crate) fn cover_cache_name(code: &str, url: &str) -> String {
 /// โหลดรูปปกจาก coverUrl ลงแคชในเครื่อง (ใช้เปิดต่อใน CropDialog หรือจับคู่ปก)
 #[tauri::command]
 pub async fn jav_download_cover(app: AppHandle, url: String, code: String) -> Result<String, String> {
+    let url = url.trim().to_string();
     let (online, proxy) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
@@ -47,6 +48,10 @@ pub async fn jav_download_cover(app: AppHandle, url: String, code: String) -> Re
 /// โหลดรูปปกจาก coverUrl ไปยังตำแหน่งที่ผู้ใช้เลือก (คลิกขวา → ดาวน์โหลดรูปปก)
 #[tauri::command]
 pub async fn jav_download_cover_to(app: AppHandle, url: String, dest_path: String) -> Result<String, String> {
+    let url = url.trim().to_string();
+    if dest_path.trim().is_empty() {
+        return Err("ยังไม่ได้เลือกที่บันทึก".into());
+    }
     let (online, proxy) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
@@ -60,7 +65,24 @@ pub async fn jav_download_cover_to(app: AppHandle, url: String, dest_path: Strin
     }
     let dest = PathBuf::from(&dest_path);
     tauri::async_runtime::spawn_blocking(move || {
-        download_file(&url, &dest, &proxy)?;
+        // ใช้ตัวโหลดปกที่ส่งชื่อเบราว์เซอร์กับหน้าที่มาและตรวจว่าเป็นรูปจริง · โหลดลงไฟล์ชั่วคราวก่อน ไม่ผ่านไฟล์เดิมที่เลือกทับไม่หาย
+        // เดิมใช้ download_file ปกจาก JavBus โดน 403 หรือได้หน้า HTML ผิดพลาดบันทึกเป็นรูปเสีย (Gemini ชี้ BUGS ข้อ 551)
+        let tmp = dest.with_extension("dl.part");
+        let got = super::covers_url::fetch_image(&url, &tmp, &proxy, false);
+        match got {
+            Ok(Some(_)) => {
+                let _ = fs::remove_file(&dest);
+                fs::rename(&tmp, &dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))?;
+            }
+            Ok(None) => {
+                let _ = fs::remove_file(&tmp);
+                return Err("ปกยังเป็นรูป Now Printing ลองใหม่ทีหลัง".into());
+            }
+            Err(e) => {
+                let _ = fs::remove_file(&tmp);
+                return Err(e);
+            }
+        }
         actlog::note("ดาวน์โหลดรูปปก", &dest.display().to_string());
         Ok(dest.to_string_lossy().to_string())
     })
@@ -68,15 +90,35 @@ pub async fn jav_download_cover_to(app: AppHandle, url: String, dest_path: Strin
     .map_err(|e| e.to_string())?
 }
 
+/// นามสกุลรูปนักแสดงที่เก็บ · ตัวเล็ก เฉพาะชนิดรูปที่รู้จัก นอกนั้นใช้ jpg (Gemini ชี้ BUGS ข้อ 551)
+pub(crate) fn photo_ext(src: &Path) -> String {
+    let e = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if matches!(e.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp") { e } else { "jpg".into() }
+}
+
 /// คัดลอกรูปนักแสดงที่ครอปแล้วมาเก็บถาวรใน AppData/cache/javmeta/actresses
 #[tauri::command]
 pub fn jav_save_actress_photo(app: AppHandle, name: String, src_path: String) -> Result<String, String> {
+    if name.trim().is_empty() {
+        return Err("ยังไม่มีชื่อนักแสดง".into());
+    }
     let dir = cache_dir(&app)?.join("actresses");
     fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์รูปนักแสดงไม่ได้ {e}"))?;
     let src = Path::new(&src_path);
-    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("jpg");
-    let dest = dir.join(format!("{}.{ext}", photo_key(&name)));
-    fs::copy(src, &dest).map_err(|e| format!("บันทึกรูปนักแสดงไม่ได้ {e}"))?;
+    let key = photo_key(&name);
+    let dest = dir.join(format!("{key}.{}", photo_ext(src)));
+    // ไฟล์เดียวกัน (เปิดรูปที่เก็บไว้แล้วกดบันทึกซ้ำ) ไม่คัดลอกทับตัวเอง (Gemini ชี้ BUGS ข้อ 551)
+    let same = dest.is_file() && fs::canonicalize(src).ok().is_some_and(|a| fs::canonicalize(&dest).ok().is_some_and(|b| a == b));
+    if !same {
+        fs::copy(src, &dest).map_err(|e| format!("บันทึกรูปนักแสดงไม่ได้ {e}"))?;
+    }
+    // รูปเก่าของคนนี้ที่เป็นนามสกุลอื่นลบทิ้ง ไม่ค้างสองรูป
+    for e in fs::read_dir(&dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p != dest && p.file_stem().is_some_and(|s| s.to_string_lossy() == key) && e.file_type().is_ok_and(|t| t.is_file()) {
+            let _ = fs::remove_file(&p);
+        }
+    }
     actlog::note("บันทึกรูปนักแสดง", &name);
     Ok(dest.to_string_lossy().to_string())
 }

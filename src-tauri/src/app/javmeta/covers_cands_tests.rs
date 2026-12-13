@@ -51,3 +51,21 @@ fn bigger_needs_20_percent_and_no_watermark() {
     // ยังไม่มีปก (กว้าง 0) ใช้ตัวที่ใหญ่สุด
     assert_eq!(bigger(&cs, 0).map(|x| x.id.as_str()), Some("b"));
 }
+
+/// ข้อ 542 กว้างเท่ากันเลือกไฟล์ใหญ่กว่า · ไบต์เดียวกันกับแหล่งไม่มีลายน้ำ ล้างลายน้ำ
+#[test]
+fn bigger_tiebreak_and_watermark_cleared_on_same_bytes() {
+    use super::{bigger, group, CoverCand};
+    let c = |id: &str, w: u32, h: u32, bytes: u64, wm: &str| CoverCand { id: id.into(), sites: vec![id.into()], urls: vec![format!("https://x/{id}")], path: String::new(), bytes, w, h, ext: "jpg".into(), watermark: wm.into() };
+    let list = vec![c("a", 1600, 1000, 300_000, ""), c("b", 1600, 1000, 128_000, "")];
+    assert_eq!(bigger(&list, 800).map(|x| x.id.as_str()), Some("a"), "กว้างเท่ากันเลือกไฟล์ใหญ่กว่า");
+    let list = vec![c("b", 1600, 1000, 128_000, ""), c("a", 1600, 1000, 300_000, "")];
+    assert_eq!(bigger(&list, 800).map(|x| x.id.as_str()), Some("a"), "ไม่ขึ้นกับลำดับ");
+    let mut wm = c("same", 1600, 1000, 1, "JavBus");
+    wm.sites = vec!["JavBus".into()];
+    let mut clean = c("same", 1600, 1000, 1, "");
+    clean.sites = vec!["r18.dev".into()];
+    let g = group(vec![wm, clean]);
+    assert_eq!(g.len(), 1);
+    assert!(g[0].watermark.is_empty(), "ไบต์เดียวกันกับแหล่งไม่มีลายน้ำ ล้างลายน้ำ");
+}

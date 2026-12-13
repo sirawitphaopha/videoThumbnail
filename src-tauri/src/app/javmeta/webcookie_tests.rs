@@ -31,3 +31,17 @@ fn site_key_ignores_www_and_case() {
     assert_eq!(site_of("www.JavLibrary.com"), "javlibrary.com");
     assert_eq!(site_of("javdb.com"), "javdb.com");
 }
+
+/// ข้อ 537 ชื่อเว็บตัวใหญ่ตัด www. ได้ · ชื่อคุกกี้ซ้ำเก็บตัวล่าสุด · __cf_bm อย่างเดียวไม่ทับ cf_clearance · หัวว่างไม่ทับ
+#[test]
+fn cookie_host_dupes_and_clearance_kept() {
+    use super::{header_of, should_replace, site_of};
+    assert_eq!(site_of("WWW.JavDB.com"), "javdb.com");
+    assert_eq!(site_of(" www.javbus.com "), "javbus.com");
+    let p = |n: &str, v: &str| (n.to_string(), v.to_string());
+    assert_eq!(header_of(&[p("a", "1"), p("cf_clearance", "x"), p("a", "2")]), "a=2; cf_clearance=x");
+    assert!(!should_replace(Some("cf_clearance=x; __cf_bm=old"), "__cf_bm=new"), "มีแค่ __cf_bm ไม่ทับของที่ผ่านด่านแล้ว");
+    assert!(should_replace(Some("cf_clearance=x"), "cf_clearance=y; __cf_bm=z"), "ได้ cf_clearance ใหม่ ทับได้");
+    assert!(should_replace(None, "__cf_bm=z"), "ยังไม่มีของเดิม จดได้");
+    assert!(!should_replace(Some("cf_clearance=x"), ""), "หัวว่างไม่ทับ");
+}

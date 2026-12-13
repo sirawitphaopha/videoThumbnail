@@ -28,7 +28,7 @@ pub(super) fn parse_cast(c: &str) -> Vec<Actress> {
                 let Some(gt) = tail.find('>') else { break };
                 let Some(close) = tail[gt + 1..].find("</span>") else { break };
                 let al = strip_tags(&tail[gt + 1..gt + 1 + close]);
-                let al = al.trim_matches(|ch: char| ch == '(' || ch == ')' || ch.is_whitespace()).to_string();
+                let al = al.trim_matches(|ch: char| ch == '(' || ch == ')' || ch == '（' || ch == '）' || ch.is_whitespace()).to_string();
                 if !al.is_empty() && al != name && !aliases.contains(&al) {
                     aliases.push(al);
                 }
@@ -64,8 +64,11 @@ pub fn parse_javlibrary_search(html: &str, code: &str) -> Option<String> {
         let after = &rest[vi + 6..];
         let Some(q) = after.find('"') else { break };
         let path = &after[..q];
-        let chunk_end = after.find("</a>").unwrap_or_else(|| after.len().min(600));
-        let chunk = &after[..chunk_end];
+        // ตัดที่รอยต่อตัวอักษร ไม่ตัดกลางตัวญี่ปุ่นจีน (เดิมโปรแกรมหยุดทำงาน · Gemini ชี้ BUGS ข้อ 556)
+        let chunk = match after.find("</a>") {
+            Some(e) => &after[..e],
+            None => super::fetch_html::slice_up_to(after, 600),
+        };
         if let Some(id_raw) = between(chunk, "class=\"id\">", "</div>")
             && norm_code(&strip_tags(id_raw)) == target
         {
@@ -95,19 +98,20 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
     } else {
         title_raw
     };
+    // ไล่ทุกที่ที่เจอชื่อนี้ เอาแท็กแรกที่มี src · #video_jacket_img ใน <style> <script> ไม่หลอกให้ได้ปกว่าง (Gemini ชี้ BUGS ข้อ 556)
     let cover_url = html
-        .find("video_jacket_img")
-        .and_then(|i| {
+        .match_indices("video_jacket_img")
+        .find_map(|(i, _)| {
             let start = html[..i].rfind('<')?;
             let end = html[i..].find('>')? + i + 1;
-            attr_value(&html[start..end], "src")
+            attr_value(&html[start..end], "src").filter(|u| !u.is_empty())
         })
-        .map(|u| if u.starts_with("//") { format!("https:{u}") } else { u })
+        .map(|u| if u.starts_with("//") { format!("https:{u}") } else if u.starts_with('/') { format!("https://www.javlibrary.com{u}") } else { u })
         .unwrap_or_default();
 
     let release_date = between(html, "id=\"video_date\"", "</tr>")
         .and_then(|s| between(s, "class=\"text\">", "</td>"))
-        .map(|s| strip_tags(s).chars().take(10).collect())
+        .map(|s| strip_tags(s).trim().replace('/', "-").chars().take(10).collect())
         .unwrap_or_default();
     let director = between(html, "id=\"video_director\"", "</tr>")
         .and_then(|s| extract_anchors(s, None).into_iter().next())

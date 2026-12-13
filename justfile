@@ -1,6 +1,6 @@
 # คำสั่งรวมของ Medikammer · เรียกจากโฟลเดอร์โปรเจกต์ เช่น just check (BUGS ข้อ 502 504)
 # ทุกงานหนักผ่านตัวคุม scripts/heavy-guard.mjs ตามกฎ CLAUDE.md · cargo ต้องเรียก dev.ps1 ก่อนเพราะ Rust อยู่ไดรฟ์ D
-# ยังไม่ใส่ cargo fmt รอพี่กันเคาะ (BUGS ข้อ 504 ข้อเสนอ 2)
+# cargo fmt ใช้กับไฟล์ Rust ที่สร้างใหม่เท่านั้น ไฟล์เดิมทั้งโปรเจกต์รอ ROADMAP ข้อ 90 (BUGS ข้อ 506 521)
 
 set shell := ["powershell.exe", "-NoProfile", "-Command"]
 
@@ -9,7 +9,7 @@ default:
     @just --list
 
 # ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · clippy ต้องเป็นศูนย์ (ฐาน scripts/clippy-baseline.json) · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
-check: guard clippy test
+check: guard fmt-new clippy test
 
 # ราวกั้น Rust ตัวนับป้าย allow ต่อไฟล์ ไม่กี่วินาที
 guard:
@@ -22,6 +22,14 @@ clippy:
 # เทส Rust ทั้งชุดผ่านตัวคุม · ใช้ได้ทั้งเครื่องทั้ง 12 เธรด
 test:
     node scripts/heavy-guard.mjs --full -- cargo test --manifest-path src-tauri/Cargo.toml
+
+# ไฟล์ Rust ที่สร้างใหม่ (ยังไม่อยู่ใน git หรือเพิ่มหลัง commit ล่าสุด) ต้องผ่าน rustfmt · ไฟล์เดิมไม่ตรวจ
+fmt-new:
+    . '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}'; $f = @(git ls-files --others --exclude-standard -- 'src-tauri/*.rs') + @(git diff --name-only --diff-filter=A HEAD -- 'src-tauri/*.rs') | Sort-Object -Unique; if ($f.Count -eq 0) { 'ไม่มีไฟล์ Rust ใหม่' } else { $f; rustfmt --edition 2024 --check $f; if ($LASTEXITCODE -ne 0) { exit 1 } }
+
+# จัดรูปแบบไฟล์ Rust ใหม่ให้ผ่าน fmt-new
+fmt-new-fix:
+    . '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}'; $f = @(git ls-files --others --exclude-standard -- 'src-tauri/*.rs') + @(git diff --name-only --diff-filter=A HEAD -- 'src-tauri/*.rs') | Sort-Object -Unique; if ($f.Count -gt 0) { rustfmt --edition 2024 $f; $f }
 
 # ให้ clippy แก้ที่แก้ได้เอง แล้วตรวจซ้ำ · ดู git diff ก่อน commit ทุกครั้ง
 fix:

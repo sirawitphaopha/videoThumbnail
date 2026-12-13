@@ -26,3 +26,24 @@ fn late_sites_by_code_kind() {
     assert_eq!(late_sources("standard", "SSIS-001", "m", "", &cids).iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec!["Jav321", "libredmm", "DLgetchu"]);
     assert_eq!(late_sources("uncensored", "HEYZO-1234", "m", "", &[]).iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec!["AVEntertainment"]);
 }
+
+/// ข้อ 529 libredmm รอสองครั้งแล้วได้ให้ถามรหัสอื่น ต้องได้ถามรหัสนั้นจริง · รอเกินสองครั้งบอกว่ายังไม่เสร็จ · ถามรหัสอื่นครั้งเดียว
+#[test]
+fn libre_ask_retries_new_code_after_pending() {
+    use super::libre_ask;
+    let found = r#"{"movie":{"normalized_id":"ABC-001","title":"T"}}"#;
+    let script = |answers: Vec<&'static str>| {
+        let mut it = answers.into_iter();
+        let mut asked: Vec<String> = vec![];
+        let mut fetch = move |ask: &str| { asked.push(ask.to_string()); it.next().map(str::to_string).ok_or_else(|| format!("ถามเกิน {asked:?}")) };
+        libre_ask("ABC-001", "m", &mut fetch, &|| {})
+    };
+    let pend = r#"{"err":"processing"}"#;
+    let works = r#"{"works":[{"code":"ABC-001~2","preferred":true}]}"#;
+    let r = script(vec![pend, pend, works, found]);
+    assert!(r.is_ok() || r.as_ref().is_err_and(|e| !e.contains("ถามเกิน")), "ต้องได้ถามรหัสใหม่หลังรอสองครั้ง {r:?}");
+    let r = script(vec![pend, pend, pend]);
+    assert!(r.is_err_and(|e| e.contains("ยังเตรียมข้อมูลไม่เสร็จ")));
+    let r = script(vec![works, works]);
+    assert!(r.is_err_and(|e| e.contains("ไม่มีเรื่อง")), "ถามรหัสอื่นได้ครั้งเดียว");
+}

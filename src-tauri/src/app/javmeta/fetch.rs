@@ -96,7 +96,28 @@ pub(crate) fn http_get_head(url: &str, proxy: &str, ua: &str) -> Result<Vec<u8>,
     curl_bytes(url, proxy, None, ua, 15, &["-r", "0-65535"])
 }
 
+/// DNS ของเครื่องหาชื่อเว็บไม่เจอ (ผู้ให้บริการเน็ตกันเว็บผู้ใหญ่ด้วย DNS เช่น adult.contents.fc2.com) · ลองซ้ำผ่าน DNS ของ Cloudflare
+/// (BUGS ข้อ 514.7 พี่กันสั่ง "ลองถามคลาวแฟร์" · วัดแล้ว DNS เราเตอร์ตอบว่าไม่มีโดเมน 1.1.1.1 ตอบได้ curl.exe ของ Windows 8.13 รองรับ --doh-url)
+pub(crate) const DOH_URL: &str = "https://1.1.1.1/dns-query";
+
+/// ข้อความผิดพลาดของ curl ที่แปลว่าหาชื่อเว็บไม่เจอ ไม่ใช่เน็ตหลุด
+pub(crate) fn dns_failed(stderr: &str) -> bool {
+    stderr.to_ascii_lowercase().contains("could not resolve host")
+}
+
 fn curl_bytes(url: &str, proxy: &str, cookie: Option<&str>, ua: &str, secs: u32, extra: &[&str]) -> Result<Vec<u8>, String> {
+    match curl_once(url, proxy, cookie, ua, secs, extra, false) {
+        // ใช้ Proxy อยู่ Proxy หาชื่อเว็บเอง ไม่ลองซ้ำ
+        Err(e) if proxy.trim().is_empty() && dns_failed(&e) => curl_once(url, proxy, cookie, ua, secs, extra, true).map_err(|e2| {
+            if dns_failed(&e2) { "หาเว็บปลายทางไม่เจอ ทั้ง DNS ของเครื่องและ DNS ของ Cloudflare (ตรวจ Wi-Fi สาย LAN หรือ Proxy)".into() } else { classify_net_err(&e2) }
+        }),
+        Err(e) => Err(classify_net_err(&e)),
+        Ok(v) => Ok(v),
+    }
+}
+
+/// เรียก curl หนึ่งครั้ง · doh ถามชื่อเว็บผ่าน Cloudflare · คืน stderr ดิบตอนไม่สำเร็จ ให้คนเรียกแปลเป็นข้อความ
+fn curl_once(url: &str, proxy: &str, cookie: Option<&str>, ua: &str, secs: u32, extra: &[&str], doh: bool) -> Result<Vec<u8>, String> {
     let mut cmd = Command::new("curl.exe");
     cmd.creation_flags(CREATE_NO_WINDOW);
     let t = secs.to_string();
@@ -108,11 +129,13 @@ fn curl_bytes(url: &str, proxy: &str, cookie: Option<&str>, ua: &str, secs: u32,
     if !proxy.trim().is_empty() {
         cmd.args(["--proxy", proxy.trim()]);
     }
+    if doh {
+        cmd.args(["--doh-url", DOH_URL]);
+    }
     cmd.arg(url);
     let out = cmd.output().map_err(|e| format!("เรียก curl.exe ไม่ได้ {e}"))?;
     if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        return Err(classify_net_err(&err));
+        return Err(String::from_utf8_lossy(&out.stderr).into_owned());
     }
     Ok(out.stdout)
 }
@@ -122,7 +145,7 @@ fn http_get(url: &str, proxy: &str) -> Result<String, String> {
 }
 
 fn fetch_mgstage(code: &str, movie_id: &str, proxy: &str) -> Result<JavMeta, String> {
-    let url = format!("https://www.mgstage.com/product/product_detail/{code}/");
+    let url = format!("https://www.mgstage.com/product/product_detail/{}/", url_part(code));
     match http_get_opts(&url, proxy, Some("adc=1"), BROWSER_UA) {
         // หน้าที่ได้ต้องเป็นรหัสที่ขอ เว็บพาไปหน้าอื่นไม่บันทึกข้อมูลขยะ (AUDIT-2026-12-12 ข้อ 33 · BUGS ข้อ 450.6)
         Ok(html) => parse_mgstage_detail(&html, movie_id, code).and_then(|m| checked_code(m, code, "MGStage")),
@@ -133,7 +156,7 @@ fn fetch_mgstage(code: &str, movie_id: &str, proxy: &str) -> Result<JavMeta, Str
 
 /// cookie มาจาก webcookie::cookie_for คุกกี้ตั้งต้นของเว็บรวมกับคุกกี้ Cloudflare ที่จดจากหน้าต่างเว็บ (AUDIT-2026-12-12 ข้อ 71)
 fn fetch_javdb(code: &str, movie_id: &str, proxy: &str, cookie: &str) -> Result<JavMeta, String> {
-    let search_url = format!("https://javdb.com/search?q={code}&f=all&locale=en");
+    let search_url = format!("https://javdb.com/search?q={}&f=all&locale=en", url_part(code));
     let search_html = http_get_opts(&search_url, proxy, Some(cookie), BROWSER_UA)?;
     let path = parse_javdb_search(&search_html, code)
         .ok_or_else(|| format!("ไม่พบรหัส {code} บน JavDB"))?;
@@ -143,13 +166,13 @@ fn fetch_javdb(code: &str, movie_id: &str, proxy: &str, cookie: &str) -> Result<
 }
 
 fn fetch_javbus(code: &str, movie_id: &str, proxy: &str, cookie: &str) -> Result<JavMeta, String> {
-    let url = format!("https://www.javbus.com/{code}");
+    let url = format!("https://www.javbus.com/{}", url_part(code));
     let html = http_get_opts(&url, proxy, Some(cookie), BROWSER_UA)?;
     parse_javbus_detail(&html, movie_id, code)
 }
 
 fn fetch_javlibrary(code: &str, movie_id: &str, proxy: &str, cookie: &str) -> Result<JavMeta, String> {
-    let url = format!("https://www.javlibrary.com/en/vl_searchbyid.php?keyword={code}");
+    let url = format!("https://www.javlibrary.com/en/vl_searchbyid.php?keyword={}", url_part(code));
     let html = http_get_opts(&url, proxy, Some(cookie), BROWSER_UA)?;
     if html.contains("Just a moment") || html.contains("cf-challenge") {
         return Err("JavLibrary ติด Cloudflare เปิดเว็บนี้ในหน้าต่างเว็บผ่านด่านครั้งหนึ่ง ตัวดึงจะใช้คุกกี้นั้นต่อ".into());
@@ -169,11 +192,29 @@ pub(crate) fn download_file(url: &str, dest: &Path, proxy: &str) -> Result<(), S
 }
 
 /// โหลดไฟล์แบบกำหนดตัวตนเบราว์เซอร์กับหน้าที่อ้างอิง · รูปของ JavBus ต้องบอกว่ามาจากหน้าเว็บของเขา ไม่งั้น Cloudflare ตอบ 403 (BUGS ข้อ 369.8)
+/// เข้ารหัสส่วนที่ต่อเข้าลิงก์ ตัวที่ไม่ใช่ A-Z a-z 0-9 - _ . ~ เป็น %XX · รหัสที่พิมพ์มีวรรค (FC2 PPV 123456) curl ไม่พัง (Gemini ชี้ BUGS ข้อ 527)
+pub(crate) fn url_part(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+static PARTIAL_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// โหลดไฟล์ลง dest · DNS ในบ้านหาเว็บไม่เจอลองซ้ำผ่าน Cloudflare แบบเดียวกับ curl_bytes · บอกเหตุผลที่โหลดไม่ได้ (Gemini ชี้ BUGS ข้อ 527)
 pub(crate) fn download_with(url: &str, dest: &Path, proxy: &str, ua: &str, referer: Option<&str>) -> Result<(), String> {
+    match download_once(url, dest, proxy, ua, referer, false) {
+        Err(e) if proxy.trim().is_empty() && dns_failed(&e) => download_once(url, dest, proxy, ua, referer, true).map_err(|e2| format!("โหลดรูปปกไม่สำเร็จ {}", classify_net_err(&e2))),
+        Err(e) => Err(format!("โหลดรูปปกไม่สำเร็จ {}", classify_net_err(&e))),
+        Ok(()) => Ok(()),
+    }
+}
+
+/// โหลดหนึ่งครั้ง · คืน stderr ดิบตอน curl ไม่สำเร็จ · ไฟล์ชั่วคราวต่อท้ายเลขโปรเซสกับลำดับ โหลดพร้อมกันไม่ชน
+fn download_once(url: &str, dest: &Path, proxy: &str, ua: &str, referer: Option<&str>, doh: bool) -> Result<(), String> {
     if let Some(p) = dest.parent() {
         fs::create_dir_all(p).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
     }
-    let tmp = PathBuf::from(format!("{}.partial", dest.display()));
+    let seq = PARTIAL_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = PathBuf::from(format!("{}.{}-{seq}.partial", dest.display(), std::process::id()));
     let mut cmd = Command::new("curl.exe");
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd.args(["-fsSL", "--max-time", "25", "-A", ua]);
@@ -185,11 +226,14 @@ pub(crate) fn download_with(url: &str, dest: &Path, proxy: &str, ua: &str, refer
     if !proxy.trim().is_empty() {
         cmd.args(["--proxy", proxy.trim()]);
     }
+    if doh {
+        cmd.args(["--doh-url", DOH_URL]);
+    }
     cmd.arg(url);
     let out = cmd.output().map_err(|e| format!("เรียก curl.exe ไม่ได้ {e}"))?;
     if !out.status.success() {
         let _ = fs::remove_file(&tmp);
-        return Err("โหลดรูปปกไม่สำเร็จ".into());
+        return Err(String::from_utf8_lossy(&out.stderr).into_owned());
     }
     let _ = fs::remove_file(dest);
     fs::rename(&tmp, dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))
@@ -349,7 +393,7 @@ pub async fn jav_fetch_one(
             for cid in &cids {
                 match comb(cid) { Ok(m) => return Ok(m), Err(e) => why.push(format!("{cid}: {e}")) }
             }
-            let dvd_text = pace::call("r18.dev", || http_get(&format!("https://r18.dev/videos/vod/movies/detail/-/dvd_id={code}/json"), &proxy))?;
+            let dvd_text = pace::call("r18.dev", || http_get(&format!("https://r18.dev/videos/vod/movies/detail/-/dvd_id={}/json", url_part(&code)), &proxy))?;
             let cid = serde_json::from_str::<Value>(&dvd_text).ok().map(|v| jstr(&v, "content_id")).unwrap_or_default();
             if !cid.is_empty() && !cids.contains(&cid) {
                 if !same_code(&cid, &code) {
@@ -371,9 +415,9 @@ pub async fn jav_fetch_one(
         total.set(sources.len());
         let mut got: Vec<JavMeta> = vec![];
         let mut tried: Vec<String> = vec![];
-        for (name, run) in &sources {
+        for (i, (name, run)) in sources.iter().enumerate() {
             // ได้ข้อมูลแล้วและช่องที่ต้องการครบ หยุด ไม่ไล่เว็บที่เหลือ · เปิดเก็บปกจากทุกเว็บไว้ให้เลือก ไล่ครบทุกเว็บ (BUGS ข้อ 476.5 พี่กัน "ตอนดึงอาจจะช้า ไม่เป็นไร")
-            if !got.is_empty() && !(collect && !quick) && !merge::need_more(&got, &prio, fill && !quick, &tried) {
+            if !got.is_empty() && !(collect && !quick) && !merge::need_more(&got, &prio, fill && !quick, &sources[i..].iter().map(|(n, _)| *n).collect::<Vec<&str>>()) {
                 break;
             }
             step(name);
@@ -399,7 +443,8 @@ pub async fn jav_fetch_one(
                     m.cover_url = url;
                     m.source = format!("{} + ปกจาก {site}", m.source);
                 }
-                save_cache(&m);
+                // ดึงแบบเร็ว (r18.dev เว็บเดียว) ไม่จดแคชหลัก ดึงเต็มทีหลังจะได้ถามทุกเว็บ ได้ปกจากทุกเว็บ (Gemini ชี้ BUGS ข้อ 527)
+                if !quick { save_cache(&m); }
                 actlog::note("ดึงข้อมูลหนัง", &format!("{code} ← {} · {t}", m.source));
                 Ok(m)
             }

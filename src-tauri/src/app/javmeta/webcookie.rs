@@ -31,6 +31,8 @@ fn file_of(app: &AppHandle) -> Option<PathBuf> {
 }
 
 pub(crate) fn delete_file(app: &AppHandle) {
+    // ถือล็อกเดียวกับ capture กันลบชนกับตอนกำลังเขียน (Gemini ชี้ BUGS ข้อ 537)
+    let _one = LOCK.lock_or_recover();
     if let Some(f) = file_of(app) {
         let _ = std::fs::remove_file(&f);
         let _ = std::fs::remove_file(f.with_extension("json.bak"));
@@ -39,7 +41,9 @@ pub(crate) fn delete_file(app: &AppHandle) {
 
 /// ชื่อเว็บแบบไม่มี www. ใช้เป็นกุญแจ
 pub(crate) fn site_of(host: &str) -> String {
-    host.trim().trim_start_matches("www.").to_ascii_lowercase()
+    // ตัวเล็กก่อนแล้วค่อยตัด www. · WWW.JavDB.com เดิมตัดไม่ออก เก็บคนละชื่อกับที่ตัวดึงหา (Gemini ชี้ BUGS ข้อ 537)
+    let low = host.trim().to_ascii_lowercase();
+    low.strip_prefix("www.").unwrap_or(&low).to_string()
 }
 
 /// มีคุกกี้ของ Cloudflare ไหม (ผ่านด่านแล้ว)
@@ -49,12 +53,22 @@ pub(crate) fn has_cf(pairs: &[(String, String)]) -> bool {
 
 /// ข้อความหัว Cookie · ค่าที่มีเครื่องหมาย ; หรือขึ้นบรรทัดทิ้ง (กันหัว HTTP เพี้ยน)
 pub(crate) fn header_of(pairs: &[(String, String)]) -> String {
-    pairs
-        .iter()
-        .filter(|(n, v)| !n.is_empty() && !n.contains([';', '=', '\r', '\n', ' ']) && !v.contains([';', '\r', '\n']))
-        .map(|(n, v)| format!("{n}={v}"))
-        .collect::<Vec<_>>()
-        .join("; ")
+    // ชื่อซ้ำ (.domain กับ www.domain) เก็บตัวล่าสุดตัวเดียว ตามลำดับที่เจอครั้งแรก (Gemini ชี้ BUGS ข้อ 537)
+    let mut out: Vec<(&str, &str)> = vec![];
+    for (n, v) in pairs.iter().filter(|(n, v)| !n.is_empty() && !n.contains([';', '=', '\r', '\n', ' ']) && !v.contains([';', '\r', '\n'])) {
+        match out.iter_mut().find(|(k, _)| *k == n.as_str()) {
+            Some(slot) => slot.1 = v.as_str(),
+            None => out.push((n.as_str(), v.as_str())),
+        }
+    }
+    out.iter().map(|(n, v)| format!("{n}={v}")).collect::<Vec<_>>().join("; ")
+}
+
+/// เขียนทับคุกกี้เดิมของเว็บไหม · ของเดิมมี cf_clearance แต่รอบใหม่ไม่มี (มีแค่ __cf_bm ที่อยู่ไม่นาน) ไม่ทับ · หัวว่างไม่ทับ (Gemini ชี้ BUGS ข้อ 537)
+pub(crate) fn should_replace(old: Option<&str>, new_header: &str) -> bool {
+    if new_header.is_empty() { return false; }
+    let has_clear = |h: &str| h.split(';').any(|kv| kv.trim().starts_with("cf_clearance="));
+    !(old.is_some_and(has_clear) && !has_clear(new_header))
 }
 
 /// รวมคุกกี้ตั้งต้นของตัวดึง (เช่น over18=18) กับคุกกี้ที่จดจากหน้าต่างเว็บ · ชื่อซ้ำใช้ของหน้าต่างเว็บ
@@ -94,7 +108,8 @@ pub(super) fn capture(app: &AppHandle, wv: Webview, url: Url) {
     }
     let Some(host) = url.host_str().map(site_of) else { return };
     let app = app.clone();
-    tauri::async_runtime::spawn(async move {
+    // งานที่บล็อก (อ่านคุกกี้ ล็อก เขียนไฟล์) ไม่วิ่งบนเธรด async ของ Tokio และไม่วิ่งบนเธรดหลัก (Gemini ชี้ BUGS ข้อ 537)
+    tauri::async_runtime::spawn_blocking(move || {
         let Ok(list) = wv.cookies_for_url(url) else { return };
         let pairs: Vec<(String, String)> = list.iter().map(|c| (c.name().to_string(), c.value().to_string())).collect();
         if !has_cf(&pairs) {
@@ -105,7 +120,9 @@ pub(super) fn capture(app: &AppHandle, wv: Webview, url: Url) {
         let _one = LOCK.lock_or_recover();
         let at = super::rename_history::now_text();
         let _ = super::jsonfile::update::<BTreeMap<String, Saved>>(&f, |all| {
-            all.insert(host.clone(), Saved { cookie, at });
+            if should_replace(all.get(&host).map(|s| s.cookie.as_str()), &cookie) {
+                all.insert(host.clone(), Saved { cookie, at });
+            }
         });
     });
 }

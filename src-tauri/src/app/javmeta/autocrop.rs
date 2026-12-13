@@ -59,16 +59,26 @@ pub fn memory_all(app: &AppHandle) -> BTreeMap<String, LabelMemory> {
 
 /// จดผลครอปของค่ายนี้ · ok คือคนยืนยันหรือเทียบปกเล็กแล้วตรง · ไม่ ok คือคนขยับกรอบไปจากที่ระบบเดา
 pub fn memory_record(app: &AppHandle, label: &str, x: f32, w: f32, ok: bool) {
+    // ชื่อค่ายว่างหรือกรอบเพี้ยนไม่จด (Gemini ชี้ BUGS ข้อ 568)
+    let key = label.trim().to_ascii_uppercase();
+    if key.is_empty() || !x.is_finite() || !w.is_finite() || !(0.0..=1.0).contains(&x) || !(0.01..=1.0).contains(&w) {
+        return;
+    }
     let Some(path) = memory_file(app) else { return };
     let _one = LOCK.lock_or_recover();
     // บันทึกแบบปลอดภัย อ่านไฟล์เดิมไม่ได้ไม่ทับ (AUDIT-2026-12-12 ข้อ 10 · BUGS ข้อ 441.1)
     let _ = super::jsonfile::update::<BTreeMap<String, LabelMemory>>(&path, |all| {
-        let m = all.entry(label.to_ascii_uppercase()).or_default();
+        let m = all.entry(key).or_default();
         if ok {
-            // เฉลี่ยถ่วงตามจำนวนครั้ง ตำแหน่งนิ่งขึ้นเรื่อย ๆ
+            // เฉลี่ยถ่วงตามจำนวนครั้ง ตำแหน่งนิ่งขึ้นเรื่อย ๆ · ครั้งแรกใช้ค่านี้ตรง ๆ
             let n = m.hits as f32;
-            m.x = (m.x * n + x) / (n + 1.0);
-            m.w = (m.w * n + w) / (n + 1.0);
+            if m.hits == 0 {
+                m.x = x;
+                m.w = w;
+            } else {
+                m.x = (m.x * n + x) / (n + 1.0);
+                m.w = (m.w * n + w) / (n + 1.0);
+            }
             m.hits += 1;
         } else {
             m.misses += 1;
@@ -80,9 +90,13 @@ pub fn memory_record(app: &AppHandle, label: &str, x: f32, w: f32, ok: bool) {
 
 /// นับว่าระบบเดาพลาดสำหรับค่ายนี้ ไม่เปลี่ยนตำแหน่งที่จำ
 pub fn memory_miss(app: &AppHandle, label: &str) {
+    let key = label.trim().to_ascii_uppercase();
+    if key.is_empty() {
+        return;
+    }
     let Some(path) = memory_file(app) else { return };
     let _one = LOCK.lock_or_recover();
-    let _ = super::jsonfile::update::<BTreeMap<String, LabelMemory>>(&path, |all| { all.entry(label.to_ascii_uppercase()).or_default().misses += 1; });
+    let _ = super::jsonfile::update::<BTreeMap<String, LabelMemory>>(&path, |all| { all.entry(key).or_default().misses += 1; });
 }
 
 /// คำตอบที่ถูกที่คนครอปเองหรือกดยืนยัน เก็บเป็นจุดภาพของรูปจริง ไว้วัดตัวครอปอัตโนมัติทุกครั้งที่แก้ (BUGS ข้อ 382 พี่กัน "ข้อมูลการครอปนี้เธอสามารถเอาไปเรียรู้ได้")
@@ -102,7 +116,11 @@ pub struct CropTruth {
     pub at: u64,
 }
 
-pub fn truth_record(app: &AppHandle, t: CropTruth) {
+pub fn truth_record(app: &AppHandle, mut t: CropTruth) {
+    t.code = t.code.trim().to_ascii_uppercase();
+    if t.code.is_empty() {
+        return;
+    }
     let Some(path) = app.path().app_local_data_dir().ok().map(|d| d.join("jav_crop_truth.json")) else { return };
     let _one = LOCK.lock_or_recover();
     let _ = super::jsonfile::update::<BTreeMap<String, CropTruth>>(&path, |all| { all.insert(t.code.clone(), t); });
@@ -158,12 +176,15 @@ pub fn guess(full: &DynamicImage, ps: Option<&DynamicImage>, mem: Option<&LabelM
     // ปกเล็กของ FANZA เลยเข้าไปในสัน 4 ถึง 7 จุดเสมอ ขอบจริงอยู่ขวาของปกเล็ก 0 ถึง 10 จุด (800 จุด) · อยู่ซ้ายเกิน 2 จุดคือสันกล่องจับผิดขอบ
     // (BUGS ข้อ 393 JUR-926 สันกล่องได้ 408 ปกเล็ก 415 ที่ถูกคือ 421 พี่กันครอปเอง)
     let ps_agrees = |g: &CropGuess| ps_hit.map(|(x, _, _)| (-0.0025..=0.0125).contains(&(g.x - x)));
+    // สันกล่องที่ยังไม่ลงตัว (ไม่ตรงที่จำ หรือปกเล็กค้าน) ไหลลงไปให้ปกเล็กกับหน้านักแสดงตัดสินต่อ ไม่คืนสันกล่องทันที (Gemini ชี้ BUGS ข้อ 568)
+    // ไม่ตรงที่จำ ต่อให้ปกเล็กเห็นด้วยก็ยังไม่มั่นใจ ให้คนตรวจ ตามที่พี่กันเคาะในข้อ 384
+    let mut unsettled = false;
     if let Some(g) = sp.as_ref() {
+        let ps_ok = ps_agrees(g) != Some(false);
         match mem_ok {
-            Some(m) if (g.x - m.x).abs() <= 0.006 && ps_agrees(g) != Some(false) => return CropGuess { confident: true, ..g.clone() },
-            Some(_) => return CropGuess { confident: false, ..g.clone() },
-            None if g.confident && ps_agrees(g) == Some(false) => return CropGuess { confident: false, ..g.clone() },
-            None if g.confident => return g.clone(),
+            Some(m) if (g.x - m.x).abs() <= 0.006 && ps_ok => return CropGuess { confident: true, ..g.clone() },
+            Some(_) => unsettled = true,
+            None if g.confident && ps_ok => return g.clone(),
             None => {}
         }
     }
@@ -175,18 +196,22 @@ pub fn guess(full: &DynamicImage, ps: Option<&DynamicImage>, mem: Option<&LabelM
         if let Some(g) = sp.as_ref()
             && ps_agrees(g) == Some(true)
         {
-            return CropGuess { confident: true, ..g.clone() };
+            return CropGuess { confident: !unsettled, ..g.clone() };
         }
         return CropGuess { x, w: w.min(1.0 - x), method: "ps".into(), confident: false, score: err };
     }
     // 4 สันกล่องที่ไม่มั่นใจ · หน้านักแสดงอยู่นอกกรอบที่สันกล่องให้ (เช่นอยู่ฝั่งปกหลัง) แปลว่าสันกล่องจับผิด ใช้กรอบที่มีหน้าอยู่กลาง
     //   (AUDIT-2026-12-12 ข้อ 74 · BUGS ข้อ 464.5 แบบ JavSP)
     if let Some(g) = sp {
+        let g = CropGuess { confident: g.confident && !unsettled, ..g };
         return spine_or_face(g, face(), expect_w);
     }
     // 5 ไม่เจอสันกล่อง ใช้ที่จำของค่ายนี้ ติดไม่มั่นใจ
     if let Some(m) = mem_ok {
-        return CropGuess { x: m.x, w: m.w, method: "memory".into(), confident: false, score: m.hits as f32 };
+        // ที่จำที่เพี้ยนไม่ทำกรอบทะลุขอบ (Gemini ชี้ BUGS ข้อ 568)
+        let x = if m.x.is_finite() { m.x.clamp(0.0, 1.0) } else { expect_x };
+        let w = if m.w.is_finite() { m.w } else { expect_w }.clamp(0.01, (1.0 - x).max(0.01));
+        return CropGuess { x, w, method: "memory".into(), confident: false, score: m.hits as f32 };
     }
     // 6 ไม่เจอสันกล่อง เช่น ปก VR ภาพเดียวทั้งแผ่น · เจอหน้านักแสดง วางกรอบให้หน้าอยู่กลาง ติดไม่มั่นใจ ให้คนตรวจ
     //   (AUDIT-2026-12-12 ข้อ 74 · BUGS ข้อ 464.5 · เดิม Claude chat ใช้ตัวหาหน้าคนของ OpenCV แต่ยังไม่ได้ใส่ ตอนนี้ใช้ YuNet ผ่าน ONNX Runtime face.rs)
@@ -213,6 +238,10 @@ fn face_crop(center: f32, w: f32) -> CropGuess {
 
 /// หาสันกล่อง คืน None เมื่อไม่เจอสัน
 fn spine_guess(full: &DynamicImage, fw: f32, _fh: f32, _expect_x: f32) -> Option<CropGuess> {
+    // รูปจิ๋วหาสันไม่ได้ ไม่เข้าไปคำนวณ (Gemini ชี้ BUGS ข้อ 568)
+    if full.width() < 32 || full.height() < 32 {
+        return None;
+    }
     // 3 สันกล่อง หาขอบซ้ายราว 47.35 เปอร์เซ็นต์ กับขอบขวาราว 52.5 เปอร์เซ็นต์ (ปกกว้าง 800 คือ 379 กับ 420)
     //   ดูสามแถบ ทั้งภาพ แถบบนสุด (กล่องโลโก้บนสัน) แถบล่างสุด (กล่องราคากับเวลา) กลางสันมักมืดกลืนกัน แต่สองแถบนี้ยังเห็นขอบชัด
     let rgb = full.to_rgb8();

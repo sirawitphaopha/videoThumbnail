@@ -16,15 +16,15 @@ pub fn keep_manual(old: &CoverRec, rec: &mut CoverRec) {
     rec.confirmed = old.confirmed;
     rec.geo = old.geo.clone();
     rec.linked = old.linked;
-    // ผลเทียบกับปกเดิมในเครื่องของรอบเดิม คิดจากแบบเดียวกับที่คงไว้
-    if old.existing.is_some() { rec.existing = old.existing.clone(); }
+    // ผลเทียบกับปกเดิมในเครื่องคิดใหม่ใน covers.rs หลังคงแบบที่เลือกไว้ ไม่ยกของรอบเก่ามา (Gemini ชี้ BUGS ข้อ 544)
 }
 
 /// หนังทุกไฟล์ของรายการปก ไม่ซ้ำ ไม่ว่าง (movie_id ก่อน)
 pub fn all_ids(rec: &CoverRec) -> Vec<String> {
     let mut v: Vec<String> = vec![];
     for i in std::iter::once(&rec.movie_id).chain(rec.movie_ids.iter()) {
-        if !i.is_empty() && !v.contains(i) { v.push(i.clone()); }
+        let i = i.trim();
+        if !i.is_empty() && !v.iter().any(|x| x == i) { v.push(i.to_string()); }
     }
     v
 }
@@ -32,6 +32,7 @@ pub fn all_ids(rec: &CoverRec) -> Vec<String> {
 /// รายการไฟล์ของรหัสนี้หลังเตรียมปกให้ movie_id · ไฟล์เดิมคงไว้ ไฟล์ใหม่ต่อท้าย (AUDIT-2026-12-12 ข้อ 9 · BUGS ข้อ 444.1)
 pub fn merge_ids(old: Option<&CoverRec>, movie_id: &str) -> Vec<String> {
     let mut v = old.map(all_ids).unwrap_or_default();
+    let movie_id = movie_id.trim();
     if !movie_id.is_empty() && !v.iter().any(|i| i == movie_id) { v.push(movie_id.to_string()); }
     v
 }

@@ -71,6 +71,10 @@ pub(super) fn nav_ok(url: &Url) -> bool {
     let Some(host) = url.host_str() else {
         return url.as_str() == "about:blank";
     };
+    // มีชื่อเว็บต้องเป็น http หรือ https · ftp://javdb.com เดิมผ่าน (Gemini ชี้ BUGS ข้อ 541)
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
     let h = host.to_ascii_lowercase();
     let base = base_host();
     if base.is_empty() {
@@ -85,7 +89,9 @@ pub(super) fn nav_ok(url: &Url) -> bool {
 /// จำเว็บที่อนุญาตเพิ่มเป็นชุด ไม่แทนที่ · เปิดอีกเว็บจากรหัสแล้วแท็บเดิมของเว็บแรกยังกดลิงก์ในหน้าได้
 /// เดิมจำเว็บที่เปิดจากรหัสได้ทีละเว็บ แท็บเดิมกดลิงก์ไม่ไปเงียบ ๆ (AUDIT-2026-12-12 ข้อ 28 · BUGS ข้อ 450.1)
 pub(super) fn allow_host(host: &str) {
-    let h = host.trim().trim_start_matches("www.").to_ascii_lowercase();
+    // ตัวเล็กก่อนแล้วตัด www. (WWW.JavDB.com เดิมตัดไม่ออก · Gemini ชี้ BUGS ข้อ 541)
+    let low = host.trim().to_ascii_lowercase();
+    let h = low.strip_prefix("www.").unwrap_or(&low).to_string();
     if h.is_empty() { return; }
     let mut t = TABS.lock_or_recover();
     if !t.allowed.contains(&h) { t.allowed.push(h); }
@@ -202,6 +208,8 @@ fn update_tab(app: &AppHandle, label: &str, f: impl FnOnce(&mut TabInfo)) {
 
 /// เพิ่มแท็บใหม่ใต้แถบแล้วเลือกแท็บนั้น · เรียกจากเธรดที่ไม่ใช่เธรดหลักเท่านั้น
 fn add_tab(app: &AppHandle, win: &Window, url: Url) -> Result<String, String> {
+    // โฟลเดอร์โปรไฟล์ต้องได้ก่อนจดแท็บ ไม่งั้นแท็บผีค้างในรายการ (Gemini ชี้ BUGS ข้อ 541)
+    let dir = profile_dir(app)?;
     let label = {
         let mut t = TABS.lock_or_recover();
         let l = format!("jav-tab-{}", t.next);
@@ -212,7 +220,7 @@ fn add_tab(app: &AppHandle, win: &Window, url: Url) -> Result<String, String> {
     let (a_new, a_title, a_load, a_nav) = (app.clone(), app.clone(), app.clone(), app.clone());
     let (l_new, l_nav) = (label.clone(), label.clone());
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
-        .data_directory(profile_dir(app)?)
+        .data_directory(dir)
         // User-Agent ตัวเดียวกับ curl ของตัวดึง คุกกี้ cf_clearance ที่ได้จากหน้าต่างนี้จึงใช้กับตัวดึงได้ (AUDIT-2026-12-12 ข้อ 71)
         .user_agent(super::fetch::BROWSER_UA)
         .initialization_script(AD_BLOCK_JS)
@@ -292,18 +300,29 @@ pub(super) async fn open(app: &AppHandle, url: Url, title: &str) -> Result<(), S
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(width, BAR_H),
     )
-    .map_err(|e| format!("สร้างแถบเบราว์เซอร์ไม่ได้ {e}"))?;
+    .map_err(|e| {
+        // สร้างแถบไม่ได้ ไม่ทิ้งหน้าต่างเปล่าค้าง (Gemini ชี้ BUGS ข้อ 541)
+        let _ = w.destroy();
+        format!("สร้างแถบเบราว์เซอร์ไม่ได้ {e}")
+    })?;
     let app_ev = app.clone();
     w.on_window_event(move |e| match e {
         WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => layout(&app_ev),
         WindowEvent::Destroyed => {
-            let mut t = TABS.lock_or_recover();
-            t.list.clear();
-            t.active.clear();
+            {
+                let mut t = TABS.lock_or_recover();
+                t.list.clear();
+                t.active.clear();
+            }
+            // ป้ายลิงก์ถูกกันของรอบนี้ไม่ค้างไปรอบหน้า (Gemini ชี้ BUGS ข้อ 541)
+            super::browser_block::clear();
         }
         _ => {}
     });
-    add_tab(app, &w, url)?;
+    if let Err(e) = add_tab(app, &w, url) {
+        let _ = w.destroy();
+        return Err(e);
+    }
     Ok(())
 }
 
@@ -328,13 +347,18 @@ fn typed_url(input: &str) -> Result<Url, String> {
     }
     let full = if s.contains("://") || s == "about:blank" { s.to_string() } else { format!("https://{s}") };
     let url: Url = full.parse().map_err(|_| format!("ลิงก์ไม่ถูกต้อง {s}"))?;
-    if !matches!(url.scheme(), "https" | "http" | "about") {
+    // about เปิดได้เฉพาะหน้าเปล่า (Gemini ชี้ BUGS ข้อ 541)
+    if !(matches!(url.scheme(), "https" | "http") || url.as_str() == "about:blank") {
         return Err("เปิดได้เฉพาะลิงก์ http กับ https".into());
     }
+    Ok(url)
+}
+
+/// จดเว็บที่พิมพ์ให้อนุญาต หลังเปิดได้จริงแล้ว (เดิมจดตั้งแต่อ่านลิงก์ แม้ไม่มีแท็บให้เปิด · Gemini ชี้ BUGS ข้อ 541)
+fn allow_typed(url: &Url) {
     if let Some(h) = url.host_str() {
         allow_host(h);
     }
-    Ok(url)
 }
 
 #[tauri::command]
@@ -346,6 +370,7 @@ pub async fn jav_browser_state() -> BrowserState {
 pub async fn jav_browser_go(app: AppHandle, url: String) -> Result<(), String> {
     let u = typed_url(&url)?;
     let v = active(&app).ok_or_else(|| "ยังไม่มีแท็บที่เปิดอยู่".to_string())?;
+    allow_typed(&u);
     v.navigate(u).map_err(|e| format!("เปิดหน้าเว็บไม่ได้ {e}"))
 }
 
@@ -374,6 +399,10 @@ pub async fn jav_browser_new_tab(app: AppHandle, url: Option<String>) -> Result<
         Some(s) => Some(typed_url(&s)?),
         None => None,
     };
+    if window(&app).is_none() {
+        return Err("ยังไม่ได้เปิดหน้าต่างเว็บ".into());
+    }
+    if let Some(u) = &u { allow_typed(u); }
     new_tab_at(&app, u).await
 }
 
@@ -382,7 +411,7 @@ pub async fn jav_browser_switch(app: AppHandle, label: String) {
     activate(&app, &label);
 }
 
-/// ปิดแท็บ เลือกแท็บข้างกันแทน แท็บสุดท้ายปิดแล้วซ่อนหน้าต่าง (ข้อมูลที่ลากกรอบไว้ยังอยู่ในหน้าต่างหลัก)
+/// ปิดแท็บ เลือกแท็บข้างกันแทน · แท็บสุดท้ายปิดแล้วปิดหน้าต่างเว็บทั้งบาน (ไม่มีแท็บเหลือให้ซ่อน · คอมเมนต์เดิมเขียนว่าซ่อน ไม่ตรงโค้ด Gemini ชี้ BUGS ข้อ 541)
 #[tauri::command]
 pub async fn jav_browser_close_tab(app: AppHandle, label: String) {
     let next = {

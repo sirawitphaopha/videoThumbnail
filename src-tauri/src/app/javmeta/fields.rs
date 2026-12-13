@@ -10,10 +10,12 @@ pub fn minutes_of(text: &str) -> String {
         .filter(|s| !s.is_empty())
         .filter_map(|s| s.parse().ok())
         .collect();
-    let colon = t.contains(':');
+    // นับเป็นชั่วโมง:นาทีเมื่อมีเลขติดโคลอนทั้งสองข้าง "Length: 120 min (Bonus 30 min)" ไม่ใช่ 120 ชั่วโมง · คูณบวกแบบไม่ล้น (Gemini ชี้ BUGS ข้อ 559)
+    let colon = t.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b':' && w[2].is_ascii_digit());
+    let hm = |h: u32, m: u32| h.saturating_mul(60).saturating_add(m);
     let mins = match (colon, nums.as_slice()) {
-        (true, [h, m, _s, ..]) => h * 60 + m,
-        (true, [h, m]) => h * 60 + m,
+        (true, [h, m, _s, ..]) => hm(*h, *m),
+        (true, [h, m]) => hm(*h, *m),
         (_, [m, ..]) => *m,
         _ => 0,
     };
@@ -37,7 +39,7 @@ pub fn rating10(text: &str, full: f32) -> String {
         }
     }
     let Ok(v) = num.trim_end_matches('.').parse::<f32>() else { return String::new() };
-    if v <= 0.0 || full <= 0.0 || v > full {
+    if !v.is_finite() || !full.is_finite() || v <= 0.0 || full <= 0.0 || v > full {
         return String::new();
     }
     format!("{:.1}", v / full * 10.0)

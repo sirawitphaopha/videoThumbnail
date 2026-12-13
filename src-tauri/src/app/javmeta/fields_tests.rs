@@ -32,3 +32,15 @@ fn year_from_release_date() {
     assert_eq!(year_of(""), "");
     assert_eq!(year_of("12/03"), "");
 }
+
+/// ข้อ 559 โคลอนต้องมีเลขติดสองข้าง · เลขชั่วโมงใหญ่ไม่ล้น · คะแนนเต็มเป็น NaN ไม่คำนวณ
+#[test]
+fn minutes_and_rating_edges() {
+    assert_eq!(minutes_of("Length: 120 min (Bonus 30 min)"), "120");
+    assert_eq!(minutes_of("100000000:00"), "");
+    assert_eq!(minutes_of("1:58"), "118", "แบบเดิมยังอ่านได้");
+    assert_eq!(minutes_of("02:00:00"), "120");
+    assert_eq!(rating10("4.5", f32::NAN), "");
+    assert_eq!(rating10("4.5", f32::INFINITY), "");
+    assert_eq!(rating10("4.5", 5.0), "9.0");
+}

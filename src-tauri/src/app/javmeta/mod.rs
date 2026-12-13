@@ -17,6 +17,7 @@ pub mod autocrop;
 pub mod pace;
 pub mod latest;
 pub mod names;
+mod names_split;
 pub mod names_seed;
 pub mod uncensor;
 pub mod localcovers;
@@ -104,7 +105,15 @@ pub struct CoverSrc {
 /// ที่เก็บข้อมูลใน AppData/jav_meta.json
 pub struct JavMetaStore {
     path: PathBuf,
-    items: Mutex<BTreeMap<String, JavMeta>>,
+    items: Mutex<Items>,
+}
+
+/// ข้อมูลในหน่วยความจำกับสถานะไฟล์ · main_ok = ไฟล์หลักอ่านได้ (เท็จ = กู้จาก .bak อย่าคัดลอกไฟล์หลักที่เสียทับ .bak)
+/// load_err = อ่านไม่ได้ทั้งไฟล์หลักและ .bak ห้ามบันทึกทับ (Gemini ชี้ BUGS ข้อ 567)
+struct Items {
+    map: BTreeMap<String, JavMeta>,
+    main_ok: bool,
+    load_err: Option<String>,
 }
 
 pub fn meta_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -114,32 +123,42 @@ pub fn meta_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("หาโฟลเดอร์เก็บข้อมูลไม่ได้ {e}"))
 }
 
-fn read_map(path: &Path) -> Option<BTreeMap<String, JavMeta>> {
-    let bytes = fs::read(path).ok()?;
-    serde_json::from_slice::<BTreeMap<String, JavMeta>>(&bytes).ok()
-}
-
 impl JavMetaStore {
     pub fn load(path: PathBuf) -> Self {
-        let bak = path.with_extension("json.bak");
-        let map = read_map(&path)
-            .or_else(|| read_map(&bak))
-            .unwrap_or_default();
+        // อ่านแบบเดียวกับทะเบียนอื่น ไฟล์เสียทั้งคู่ไม่ถือว่าคลังว่าง (เดิมได้คลังว่าง แล้วบันทึกเรื่องถัดไปทับทั้งไฟล์ ข้อมูลทั้งคลังหาย · Gemini ชี้ BUGS ข้อ 567)
+        let (map, main_ok, load_err) = match jsonfile::load::<BTreeMap<String, JavMeta>>(&path) {
+            Ok(l) => (l.data, l.ok, None),
+            Err(e) => {
+                actlog::note("อ่านคลังข้อมูลหนังผู้ใหญ่ไม่ได้", &e);
+                (BTreeMap::new(), false, Some(e))
+            }
+        };
         // ชื่อค่ายสองภาษาที่ดึงไว้ก่อนมีตัวล้าง เช่น PRESTIGE,プレステージ เหลือชื่อแรก (BUGS ข้อ 394.1 ข้อ 399)
         let mut map = map;
         for m in map.values_mut() {
             m.studio = names::clean_studio(&m.studio);
             m.label = names::clean_studio(&m.label);
         }
-        Self { path, items: Mutex::new(map) }
+        Self { path, items: Mutex::new(Items { map, main_ok, load_err }) }
     }
 
     pub fn list(&self) -> Vec<JavMeta> {
-        self.items.lock_or_recover().values().cloned().collect()
+        self.items.lock_or_recover().map.values().cloned().collect()
     }
 
     pub fn get(&self, movie_id: &str) -> Option<JavMeta> {
-        self.items.lock_or_recover().get(movie_id).cloned()
+        self.items.lock_or_recover().map.get(movie_id).cloned()
+    }
+
+    /// เขียนทั้งคลังลงดิสก์ · ไฟล์เสียตอนเปิดไม่เขียน · กู้จาก .bak รอบแรกไม่คัดลอกไฟล์หลักที่เสียทับ .bak
+    fn save(&self, g: &mut Items) -> Result<(), String> {
+        if let Some(e) = &g.load_err {
+            return Err(format!("{e} · ยังไม่บันทึก กันข้อมูลทั้งคลังหาย"));
+        }
+        let bytes = serde_json::to_vec_pretty(&g.map).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
+        write_atomic(&self.path, &bytes, g.main_ok).map_err(|e| format!("บันทึกข้อมูลหนังไม่สำเร็จ {e}"))?;
+        g.main_ok = true;
+        Ok(())
     }
 
     pub fn upsert(&self, mut meta: JavMeta) -> Result<JavMeta, String> {
@@ -160,20 +179,26 @@ impl JavMetaStore {
                 .unwrap_or_default();
         }
         let mut g = self.items.lock_or_recover();
-        g.insert(meta.movie_id.clone(), meta.clone());
-        let bytes = serde_json::to_vec_pretty(&*g).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
-        write_atomic(&self.path, &bytes, true).map_err(|e| format!("บันทึกข้อมูลหนังไม่สำเร็จ {e}"))?;
+        let prev = g.map.insert(meta.movie_id.clone(), meta.clone());
+        // เขียนไม่สำเร็จ คืนของเดิมในหน่วยความจำ หน้าจอไม่เห็นของที่ไม่ได้ลงดิสก์ (Gemini ชี้ BUGS ข้อ 567)
+        if let Err(e) = self.save(&mut g) {
+            match prev {
+                Some(p) => { g.map.insert(meta.movie_id.clone(), p); }
+                None => { g.map.remove(&meta.movie_id); }
+            }
+            return Err(e);
+        }
         Ok(meta)
     }
 
     pub fn remove(&self, movie_id: &str) -> Result<bool, String> {
         let mut g = self.items.lock_or_recover();
-        let existed = g.remove(movie_id).is_some();
-        if existed {
-            let bytes = serde_json::to_vec_pretty(&*g).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
-            write_atomic(&self.path, &bytes, true).map_err(|e| format!("บันทึกข้อมูลหนังไม่สำเร็จ {e}"))?;
+        let Some(prev) = g.map.remove(movie_id) else { return Ok(false) };
+        if let Err(e) = self.save(&mut g) {
+            g.map.insert(movie_id.to_string(), prev);
+            return Err(e);
         }
-        Ok(existed)
+        Ok(true)
     }
 }
 
@@ -212,6 +237,9 @@ pub fn jav_nfo_import(
     movie_id: String,
     movie_path: String,
 ) -> Result<Option<JavMeta>, String> {
+    if movie_path.trim().is_empty() {
+        return Err("ไม่มีที่อยู่ไฟล์หนัง".into());
+    }
     let nfo_path = nfo::nfo_path_for(Path::new(&movie_path));
     if !nfo_path.is_file() {
         return Ok(None);
@@ -241,6 +269,9 @@ pub fn jav_nfo_export(
     let meta = store
         .get(&movie_id)
         .ok_or_else(|| "ยังไม่มีข้อมูลของเรื่องนี้ในคลัง".to_string())?;
+    if movie_path.trim().is_empty() {
+        return Err("ไม่มีที่อยู่ไฟล์หนัง".into());
+    }
     let nfo_path = nfo::nfo_path_for(Path::new(&movie_path));
     let mut xml = nfo::render_nfo(&meta);
     // มีไฟล์ .nfo อยู่แล้ว เก็บสำเนา .nfo.bak ครั้งแรก (ไม่ทับสำเนาเดิม) แล้วคงแท็กที่โปรแกรมไม่ได้ดูแลไว้
@@ -256,7 +287,11 @@ pub fn jav_nfo_export(
     let part = PathBuf::from(format!("{}.partial", nfo_path.display()));
     fs::write(&part, xml.as_bytes())
         .map_err(|e| format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display()))?;
-    crate::app::outfile::replace_often(&part, &nfo_path)?;
+    // ย้ายทับไม่สำเร็จ ลบไฟล์ .partial ไม่ทิ้งค้าง (Gemini ชี้ BUGS ข้อ 567)
+    if let Err(e) = crate::app::outfile::replace_often(&part, &nfo_path) {
+        let _ = fs::remove_file(&part);
+        return Err(e);
+    }
     actlog::note("ส่งออก .nfo", &format!("{} → {}", meta.code, nfo_path.display()));
     // รูปนักแสดงลง .actors ข้างหนังแบบ Javinizer บนเธรดแยก ปุ่มส่งออกไม่ต้องรอ (BUGS ข้อ 471.2 · actors.rs)
     actors::spawn(&app, meta, PathBuf::from(&movie_path));

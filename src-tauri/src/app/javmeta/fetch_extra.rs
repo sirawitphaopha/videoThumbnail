@@ -59,7 +59,9 @@ pub fn parse_libredmm(text: &str, movie_id: &str, code: &str) -> Result<Libre, S
             }
         }
         let err = [jstr(&v, "err"), jstr(&v, "detail")].into_iter().find(|s| !s.is_empty()).unwrap_or_default();
-        if err.contains("process") || err.contains("queue") {
+        // เว็บตอบ Processing หรือ Queued ตัวใหญ่ก็นับว่ากำลังเตรียม (Gemini ชี้ BUGS ข้อ 550)
+        let low = err.to_ascii_lowercase();
+        if low.contains("process") || low.contains("queue") {
             return Ok(Libre::Pending);
         }
         return Err(if err.is_empty() { format!("libredmm ไม่มีเรื่อง {code}") } else { format!("libredmm {err}") });
@@ -79,7 +81,7 @@ pub fn parse_libredmm(text: &str, movie_id: &str, code: &str) -> Result<Libre, S
         Some(Value::String(s)) => minutes_of(s),
         _ => String::new(),
     };
-    let rating = m.get("review").and_then(|r| r.get("average")).and_then(Value::as_f64).map(|r| rating10(&format!("{r:.2}"), 5.0)).unwrap_or_default();
+    let rating = m.get("review").and_then(|r| r.get("average")).and_then(Value::as_f64).filter(|r| r.is_finite() && *r > 0.0).map(|r| rating10(&format!("{r:.2}"), 5.0)).unwrap_or_default();
     let got = jstr(m, "code");
     Ok(Libre::Found(Box::new(JavMeta {
         movie_id: movie_id.into(),
@@ -126,7 +128,9 @@ pub fn ave_same(item: &str, code: &str) -> bool {
     if c.is_empty() {
         return false;
     }
-    i == c || (c.len() >= 9 && c.chars().all(|x| x.is_ascii_digit()) && i.ends_with(&c))
+    // เทียบท้ายเลขต้องไม่มีเลขอื่นติดหน้า 9010123001 ไม่ตรงกับ 010123001 (Gemini ชี้ BUGS ข้อ 550)
+    let tail_ok = i.ends_with(&c) && !i[..i.len() - c.len()].ends_with(|x: char| x.is_ascii_digit());
+    i == c || (c.len() >= 9 && c.chars().all(|x| x.is_ascii_digit()) && tail_ok)
 }
 
 pub fn parse_ave(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
@@ -160,8 +164,9 @@ pub fn parse_ave(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
         .and_then(|d| {
             let p: Vec<u32> = d.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).filter_map(|s| s.parse().ok()).collect();
             match p.as_slice() {
-                [m, dd, y, ..] if *y > 1990 => Some(format!("{y}-{m:02}-{dd:02}")),
-                [y, m, dd, ..] if *y > 1990 => Some(format!("{y}-{m:02}-{dd:02}")),
+                // เดือนวันนอกช่วงไม่ใช้ (Gemini ชี้ BUGS ข้อ 550)
+                [m, dd, y, ..] if *y > 1990 && (1..=12).contains(m) && (1..=31).contains(dd) => Some(format!("{y}-{m:02}-{dd:02}")),
+                [y, m, dd, ..] if *y > 1990 && (1..=12).contains(m) && (1..=31).contains(dd) => Some(format!("{y}-{m:02}-{dd:02}")),
                 _ => None,
             }
         })
@@ -191,12 +196,34 @@ pub fn parse_ave(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
 // ---------------------------------------------------------------- DLgetchu
 
 /// เลขสินค้าในหน้าค้นหาที่ชื่อเรื่องมีรหัสที่ขอ · ไม่มีรหัสในชื่อไม่รับ (DLgetchu ไม่มีช่องรหัส กันได้เรื่องอื่น)
+/// ข้อความมีรหัสนี้เต็มตัวไหม · ไม่สนขีดและวรรค แต่ตัวที่ติดหน้ารหัสในข้อความจริงต้องไม่ใช่ตัวอักษร ตัวที่ติดท้ายต้องไม่ใช่เลข
+/// ABC-12 ไม่ตรงกับ ABC-123 หรือ XABC-12 · เดิมเทียบแบบมีอยู่ข้างในก็พอ (Gemini ชี้ BUGS ข้อ 550)
+/// ดูขอบจากข้อความจริงก่อนตัดขีด ชื่อ ABC-12 2nd ยังตรง (ตัดก่อนจะกลายเป็น ABC122ND)
+pub fn contains_code(hay: &str, want: &str) -> bool {
+    let raw: Vec<char> = hay.chars().collect();
+    let idx: Vec<usize> = raw.iter().enumerate().filter(|(_, c)| c.is_ascii_alphanumeric()).map(|(i, _)| i).collect();
+    let norm: Vec<char> = idx.iter().filter_map(|&i| raw.get(i)).map(char::to_ascii_uppercase).collect();
+    let w: Vec<char> = want.chars().map(|c| c.to_ascii_uppercase()).collect();
+    if w.is_empty() || w.len() > norm.len() {
+        return false;
+    }
+    (0..=norm.len() - w.len()).any(|s| {
+        if norm.get(s..s + w.len()) != Some(&w[..]) {
+            return false;
+        }
+        let (Some(&a), Some(&b)) = (idx.get(s), idx.get(s + w.len() - 1)) else { return false };
+        let prev_ok = a == 0 || !raw.get(a - 1).is_some_and(char::is_ascii_alphabetic);
+        let next_ok = !raw.get(b + 1).is_some_and(char::is_ascii_digit);
+        prev_ok && next_ok
+    })
+}
+
 pub fn dlgetchu_pick(html: &str, code: &str) -> Option<String> {
     let want = norm_code(code);
     for part in html.split("/i/item").skip(1) {
         let id: String = part.chars().take_while(char::is_ascii_digit).collect();
         let text = part.split_once('>').map(|(_, b)| strip_tags(b.split("</a>").next().unwrap_or(""))).unwrap_or_default();
-        if id.len() >= 4 && !want.is_empty() && norm_code(&text).contains(&want) {
+        if id.len() >= 4 && !want.is_empty() && contains_code(&text, &want) {
             return Some(id);
         }
     }
@@ -206,7 +233,11 @@ pub fn dlgetchu_pick(html: &str, code: &str) -> Option<String> {
 /// ความยาวจากเลขหน้าคำว่า 分 ตัวแรกที่มีเลข เลขเต็มความกว้างก็ได้ เช่น １２０分 (คำว่า 部分 ไม่มีเลขนำหน้า ข้ามไป)
 pub fn fw_minutes(html: &str) -> String {
     let parts: Vec<&str> = html.split('分').collect();
-    for seg in parts.iter().take(parts.len().saturating_sub(1)) {
+    for (k, seg) in parts.iter().enumerate().take(parts.len().saturating_sub(1)) {
+        // 3分の1 ไม่ใช่ความยาว
+        if parts.get(k + 1).is_some_and(|n| n.starts_with('の')) {
+            continue;
+        }
         let digits: String = seg
             .chars()
             .rev()
@@ -217,8 +248,10 @@ pub fn fw_minutes(html: &str) -> String {
             .rev()
             .map(|c| if ('０'..='９').contains(&c) { char::from_u32(c as u32 - '０' as u32 + '0' as u32).unwrap_or(c) } else { c })
             .collect();
-        if !digits.is_empty() {
-            return minutes_of(&digits);
+        // เลขที่ใช้ไม่ได้ (0分 เกินช่วง) ดูตัวถัดไป ไม่คืนค่าว่างทันที (Gemini ชี้ BUGS ข้อ 550)
+        let m = minutes_of(&digits);
+        if !m.is_empty() {
+            return m;
         }
     }
     String::new()
@@ -227,7 +260,7 @@ pub fn fw_minutes(html: &str) -> String {
 pub fn parse_dlgetchu(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
     let og = between(html, "property=\"og:title\"", ">").and_then(|t| between(t, "content=\"", "\"")).map(clean_text).unwrap_or_default();
     let title = if og.is_empty() { between(html, "<title>", "</title>").map(strip_tags).unwrap_or_default() } else { og };
-    if !norm_code(&title).contains(&norm_code(code)) || norm_code(code).is_empty() {
+    if norm_code(code).is_empty() || !contains_code(&title, &norm_code(code)) {
         return Err(format!("DLgetchu ไม่มีเรื่อง {code}"));
     }
     let plot = between(html, "作品内容</td>", "</td>").map(|b| strip_tags(&b.replace("<br>", " ").replace("<br />", " "))).unwrap_or_default();

@@ -90,3 +90,22 @@ fn unsure_spine_checked_against_face() {
     assert!((f.x - (0.20 - 0.21)).abs() < 1e-6 || f.x.abs() < 1e-6, "กรอบมีหน้าอยู่กลาง ชนขอบแล้วหยุด {f:?}");
     assert_eq!(spine_or_face(sp, None, 0.42).method, "spine", "ไม่เจอหน้า");
 }
+
+/// ข้อ 568 สันกล่องตรงที่จำแต่ปกเล็กค้าน ใช้ปกเล็ก ไม่คืนสันกล่องที่ผิด · รูปจิ๋วไม่หาสัน · ที่จำเพี้ยนไม่ทะลุขอบ
+#[test]
+fn ps_overrules_spine_even_with_memory_and_tiny_image() {
+    let full = jacket(440);
+    let spine = guess(&full, None, None, &|| None);
+    let near = LabelMemory { x: spine.x, w: 0.4, hits: 3, misses: 0 };
+    let ps = full.crop_imm(360, 0, 360, 538).resize_exact(147, 220, FilterType::Triangle);
+    let g = guess(&full, Some(&ps), Some(&near), &|| None);
+    assert_eq!(g.method, "ps", "ปกเล็กค้านสันกล่อง ใช้ปกเล็ก {g:?}");
+    assert!(!g.confident);
+    let tiny = DynamicImage::ImageRgb8(RgbImage::new(16, 8));
+    assert!(spine_guess(&tiny, 16.0, 8.0, 0.5).is_none());
+    let _ = guess(&tiny, None, None, &|| None);
+    let flat = DynamicImage::ImageRgb8(RgbImage::from_pixel(800, 538, Rgb([120, 120, 120])));
+    let wild = LabelMemory { x: 0.9, w: 0.8, hits: 3, misses: 0 };
+    let m = guess(&flat, None, Some(&wild), &|| None);
+    assert!(m.x + m.w <= 1.0 + 1e-6, "{m:?}");
+}

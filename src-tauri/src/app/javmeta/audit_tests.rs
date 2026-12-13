@@ -86,19 +86,22 @@ fn fanza_picks_matching_item_not_first() {
     assert!(e.contains("FANZA ตอบมา 2 เรื่อง"), "{e}");
 }
 
-/// ตั้งชื่อตามรหัส ป้ายไม่เซ็นเซอร์ ซับจีน 4K เลขแผ่นไม่หาย · หนังสองแผ่นได้ชื่อไม่ชนกัน (AUDIT-2026-12-12 ข้อ 13 · BUGS ข้อ 447.1)
+/// ตั้งชื่อตามรหัส ป้ายไม่เซ็นเซอร์ ซับจีน เลขแผ่นไม่หาย · ความละเอียดใช้จากไฟล์จริง ชื่อบอก 4K ไม่เชื่อ (BUGS ข้อ 514.1) · หนังสองแผ่นได้ชื่อไม่ชนกัน (AUDIT-2026-12-12 ข้อ 13 · BUGS ข้อ 447.1)
 #[test]
 fn rename_keeps_edition_and_disc() {
     use super::rename::{edition_parts, split_tail};
-    assert_eq!(edition_parts("SSIS-001-UC.mp4"), ("-UC".to_string(), String::new()));
-    assert_eq!(edition_parts("SSIS-001-U.mkv").0, "-U");
-    assert_eq!(edition_parts("SSIS-001-C.mp4").0, "-C");
-    assert_eq!(edition_parts("SSIS-001-4K.mkv").0, "-4K");
-    assert_eq!(edition_parts("SSIS-001-leak.mkv").0, "-leak");
-    assert_eq!(edition_parts("SSIS-001-CD2.mp4"), (String::new(), "-cd2".to_string()));
-    assert_eq!(edition_parts("SSIS-001.mp4"), (String::new(), String::new()));
+    assert_eq!(edition_parts("SSIS-001-UC.mp4", None), ("-UC".to_string(), String::new()));
+    assert_eq!(edition_parts("SSIS-001-U.mkv", None).0, "-U");
+    assert_eq!(edition_parts("SSIS-001-C.mp4", None).0, "-C");
+    assert_eq!(edition_parts("SSIS-001-4K.mkv", None).0, "", "ชื่อบอก 4K ไม่เชื่อ ใช้ความละเอียดจริง (BUGS ข้อ 514.1)");
+    assert_eq!(edition_parts("SSIS-001-4K.mkv", Some((1280, 720))).0, "-720p", "ชื่อบอก 4K แต่ไฟล์จริง 720");
+    assert_eq!(edition_parts("SSIS-001.mkv", Some((3840, 2160))).0, "-4K");
+    assert_eq!(edition_parts("SSIS-001-UC.mkv", Some((1920, 1080))).0, "-UC-1080p", "ป้ายฉบับก่อน ความละเอียดตาม");
+    assert_eq!(edition_parts("SSIS-001-leak.mkv", None).0, "-leak");
+    assert_eq!(edition_parts("SSIS-001-CD2.mp4", None), (String::new(), "-cd2".to_string()));
+    assert_eq!(edition_parts("SSIS-001.mp4", None), (String::new(), String::new()));
     let m = JavMeta { code: "SSIS-001".into(), title_en: "Title".into(), ..Default::default() };
-    let name = |pat: &str, old: &str| { let (p, t) = split_tail(pat, old); format!("{}{t}", format_pattern(&p, &m, "romaji")) };
+    let name = |pat: &str, old: &str| { let (p, t) = split_tail(pat, old, None); format!("{}{t}", format_pattern(&p, &m, "romaji")) };
     assert_eq!(name("{code} {title}", "SSIS-001-CD1.mkv"), "SSIS-001 Title-cd1");
     assert_ne!(name("{code} {title}", "SSIS-001-CD1.mkv"), name("{code} {title}", "SSIS-001-CD2.mkv"), "สองแผ่นชื่อไม่ชน");
     assert_eq!(name("{code}{edition}{part} {title}", "SSIS-001-UC-CD2.mkv"), "SSIS-001-UC-cd2 Title", "ตัวแทนในแพตเทิร์นไม่ต่อท้ายซ้ำ");
@@ -122,10 +125,10 @@ fn undo_keeps_skipped_for_retry() {
     use super::rename::undo_all;
     let d = std::env::temp_dir().join(format!("ชั้นหนัง-undo-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).ok();
+    std::fs::create_dir_all(&d).expect("สร้างโฟลเดอร์ทดสอบได้");
     let p = |n: &str| d.join(n).to_string_lossy().to_string();
-    std::fs::write(d.join("new-a.mkv"), b"a").ok();
-    std::fs::write(d.join("new-b.mkv"), b"b").ok();
+    std::fs::write(d.join("new-a.mkv"), b"a").expect("เขียนไฟล์จำลอง a ได้");
+    std::fs::write(d.join("new-b.mkv"), b"b").expect("เขียนไฟล์จำลอง b ได้");
     let log = vec![(p("old-a.mkv"), p("new-a.mkv")), (p("old-b.mkv"), p("new-b.mkv"))];
     // ไฟล์ b ถูกเปิดอยู่ ย้ายไม่ได้
     let locked = p("new-b.mkv");
@@ -135,6 +138,7 @@ fn undo_keeps_skipped_for_retry() {
     // ปิดโปรแกรมเล่นแล้วกดย้อนอีกครั้ง
     let (done2, left2) = undo_all(&left, &|a, b| std::fs::rename(a, b).map_err(|e| e.to_string()));
     assert_eq!((done2, left2.len()), (1, 0));
+    assert!(d.join("old-b.mkv").exists() && !d.join("new-b.mkv").exists(), "ไฟล์ b กลับชื่อเดิมบนดิสก์จริง");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -144,10 +148,12 @@ fn mgstage_page_code_is_checked() {
     use super::fetch::checked_code;
     use super::fetch_html::parse_mgstage_detail;
     let page = |code: &str| format!("<h1 class=\"tag\">タイトル</h1><table class=\"detail_data\"><tr><th>出演：</th><td><a>女優</a></td></tr><tr><th>品番：</th><td>{code}</td></tr></table>");
-    let ok = parse_mgstage_detail(&page("259LUXU-1234"), "m", "259LUXU-1234").unwrap_or_default();
+    let ok = parse_mgstage_detail(&page("259LUXU-1234"), "m", "259LUXU-1234").expect("อ่านหน้า MGStage ได้");
     assert_eq!(ok.code, "259LUXU-1234");
     assert!(checked_code(ok, "259LUXU-1234", "MGStage").is_ok());
-    let other = parse_mgstage_detail(&page("259LUXU-1000"), "m", "259LUXU-1234").unwrap_or_default();
+    // อ่านได้จริงและได้รหัสของหน้านั้น ตัวเช็กรหัสจึงปฏิเสธเพราะรหัสไม่ตรง ไม่ใช่เพราะอ่านพังได้รหัสว่าง (Gemini ชี้ BUGS ข้อ 523)
+    let other = parse_mgstage_detail(&page("259LUXU-1000"), "m", "259LUXU-1234").expect("อ่านหน้า MGStage ที่พาไปเรื่องอื่นได้");
+    assert_eq!(other.code, "259LUXU-1000");
     assert!(checked_code(other, "259LUXU-1234", "MGStage").is_err(), "เว็บพาไปเรื่องอื่น");
 }
 
@@ -173,4 +179,249 @@ fn incomplete_meta_is_not_cached() {
     assert!(!cache_ok(&JavMeta { actresses: vec![], ..full }, "2026-12-12"), "ยังไม่มีนักแสดง");
     let t = today_ymd();
     assert!(t.len() == 10 && t.as_bytes()[4] == b'-' && t.as_str() > "2024-01-01", "{t}");
+}
+
+/// ข้อ 511 512 514.2 ป้ายในวงเล็บไม่หาย · ลดโมเสก -RM · บลูเรย์ -BD · แผ่นสองแบบ _2 · ป้ายอยู่หลังชื่อ
+#[test]
+fn bracket_tags_reduced_mosaic_bluray_and_underscore_disc() {
+    use super::rename::{edition_parts, size_of_video, split_tail};
+    use crate::media::javname::parse_name;
+    let tags = |n: &str| parse_name(n).tags;
+    assert!(tags("[Reducing Mosaic]AVOP-167 In Kdnapping.ts").contains(&"reduced-mosaic".to_string()));
+    assert_eq!(parse_name("[Reducing Mosaic]AVOP-167 In Kdnapping.ts").parsed.code, "AVOP-167", "ป้ายไม่กวนรหัส");
+    assert!(tags("FC2PPV 4929323 [Uncensored] Japanese Guy.ts").contains(&"uncensored".to_string()), "ป้ายในวงเล็บเหลี่ยม");
+    assert!(tags("[4K]EYAN-188 A Married Woman.mp4").contains(&"4k".to_string()));
+    assert!(tags("CAWD-389 ASMR Onasapo (Blu-ray Disc), A Small Devil.mp4").contains(&"bluray".to_string()));
+    assert_eq!(parse_name("FC2PPV 4929849 [Debut Shoot] An Innocent _2.ts").disc, Some(2));
+    assert_eq!(parse_name("FC2PPV 4929849 [Debut Shoot] An Innocent .ts").disc, None);
+    assert_eq!(parse_name("SSIS-001_1.mp4").disc, None, "_1 ไม่นับ แผ่นแรกไม่มีเลขอยู่แล้ว");
+    assert_eq!(edition_parts("[Reducing Mosaic]AVOP-167 In.ts", Some((1280, 720))).0, "-RM-720p");
+    assert_eq!(edition_parts("CAWD-389 (Blu-ray Disc).mp4", None).0, "-BD");
+    assert_eq!(edition_parts("FC2PPV 4929849 A _2.ts", None).1, "-cd2", "ชื่อเรื่องขึ้นต้นด้วย A ไม่ใช่แผ่นที่ 1");
+    assert_eq!(edition_parts("FC2PPV 4820182 A Swollen.mp4", None).1, "", "A เป็นคำแรกของชื่อเรื่อง");
+    assert_eq!(edition_parts("SSIS-001-A.mp4", None).1, "-cd1", "A ท้ายชื่อคือแผ่นที่ 1");
+    assert_eq!(size_of_video("1280 × 720 H.264 High"), Some((1280, 720)));
+    assert_eq!(size_of_video("1280 x 720 H.264"), Some((1280, 720)), "ตัว x ธรรมดา");
+    assert_eq!(size_of_video("H.264"), None);
+    let m = JavMeta { code: "AVOP-167".into(), title_en: "Title".into(), ..Default::default() };
+    let (p, tail) = split_tail("{code} {title}", "[Reducing Mosaic]AVOP-167 In.ts", Some((1280, 720)));
+    assert_eq!(format!("{}{tail}", format_pattern(&p, &m, "romaji")), "AVOP-167 Title-RM-720p", "ป้ายทุกตัวอยู่หลังชื่อ");
+}
+
+/// ข้อ 525 ชื่อเรื่องยาวเกิน 150 ตัวอักษร ป้ายฉบับกับเลขแผ่นต่อท้ายหลังตัดความยาว ต้องไม่หายตอนกดเปลี่ยนชื่อจริง สองแผ่นไม่ชนกัน
+#[test]
+fn long_title_keeps_tail_through_apply() {
+    use super::rename::{apply_all, format_pattern, split_tail, RenameApplyItem};
+    let d = std::env::temp_dir().join(format!("ชั้นหนัง-longtail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).expect("สร้างโฟลเดอร์ทดสอบได้");
+    let m = JavMeta { code: "SSIS-001".into(), title_en: "Long Title ".repeat(30), ..Default::default() };
+    let mut items = vec![];
+    for disc in ["CD1", "CD2"] {
+        let old = format!("SSIS-001-UC-{disc}.mkv");
+        std::fs::write(d.join(&old), b"x").expect("เขียนไฟล์จำลองได้");
+        let (pat, tail) = split_tail("{code} {title}", &old, Some((1920, 1080)));
+        let stem = format!("{}{tail}", format_pattern(&pat, &m, "romaji"));
+        assert!(stem.chars().count() > 150, "ชื่อยาวเกิน 150 จึงทดสอบกรณีนี้ได้ {}", stem.chars().count());
+        items.push(RenameApplyItem { movie_path: d.join(&old).to_string_lossy().to_string(), new_stem: stem });
+    }
+    let mut log = vec![];
+    let done = apply_all(items, &mut log, &mut |_| {}).expect("เปลี่ยนชื่อสองแผ่นได้ ไม่ชนกัน");
+    assert_eq!(done, 2);
+    let names: Vec<String> = std::fs::read_dir(&d).expect("อ่านโฟลเดอร์ได้").flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    assert!(names.iter().any(|n| n.ends_with("-UC-1080p-cd1.mkv")), "{names:?}");
+    assert!(names.iter().any(|n| n.ends_with("-UC-1080p-cd2.mkv")), "{names:?}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// ข้อ 525 โฟลเดอร์ซ้อนลึกจนเหลือที่ไม่ถึง 8 ตัวอักษร คืนชื่อว่าง ไม่บังคับตัดแบบที่ Windows รับไม่ได้
+#[test]
+fn fit_stem_refuses_when_no_room() {
+    use super::rename::{fit_stem, MAX_PATH_CHARS};
+    let deep = std::path::PathBuf::from("C:\\".to_string() + &"a".repeat(MAX_PATH_CHARS - 10));
+    assert_eq!(fit_stem(&deep, "SSIS-001 Title", 5), (String::new(), true));
+    assert_eq!(fit_stem(std::path::Path::new("C:\\x"), "SSIS-001", 5), ("SSIS-001".to_string(), false));
+}
+
+/// ข้อ 526 ตัวแกะป้ายกับเลขแผ่น · เลขท้ายรหัสซ้ำกับส่วนหน้า · ป้ายสั้นในชื่อเรื่องไม่นับ · เลขแผ่นมีวรรค · ป้ายลดโมเสกขีดล่าง · ช่องว่างก่อนนามสกุล
+#[test]
+fn edition_parser_edge_cases() {
+    use crate::media::javname::parse_name;
+    let has = |n: &str, t: &str| parse_name(n).tags.iter().any(|x| x == t);
+    assert!(has("259LUXU-259-C.mp4", "chinese-sub"), "เลข 259 ซ้ำกับส่วนหน้าของรหัส");
+    assert!(has("300MIUM-300-UC.mp4", "uncensored"));
+    assert!(!has("SSIS-001 I Love U.mp4", "uncensored"), "U ในชื่อเรื่องไม่ใช่ป้าย");
+    assert!(!has("SSIS-001 Ch.1 Story.mp4", "chinese-sub"), "Ch ในชื่อเรื่องไม่ใช่ป้าย");
+    assert!(has("SSIS-001-UC.mp4", "uncensored") && has("SSIS-001-UC.mp4", "chinese-sub"), "ป้ายติดหลังรหัสยังได้");
+    assert_eq!(parse_name("SSIS-001 Part 2.mp4").disc, Some(2));
+    assert_eq!(parse_name("SSIS-001 CD 2.mp4").disc, Some(2));
+    assert_eq!(parse_name("SSIS-001 Disc-3.mp4").disc, Some(3));
+    assert_eq!(parse_name("SSIS-001 Title CD2.mp4").disc, Some(2), "เลขแผ่นท้ายชื่อเรื่องยังได้");
+    assert!(has("[Reducing_Mosaic]AVOP-167.ts", "reduced-mosaic"));
+    assert!(has("AVOP-167 Reduced-Mosaic.ts", "reduced-mosaic"));
+    assert_eq!(parse_name("FC2PPV 4929849 An Innocent _2 .ts").disc, Some(2), "ช่องว่างก่อนนามสกุล");
+}
+
+/// ข้อ 527 รหัสที่ต่อเข้าลิงก์ถูกเข้ารหัส วรรคกับอักขระพิเศษไม่ทำให้ curl พัง · รหัสปกติไม่เปลี่ยน
+#[test]
+fn url_part_encodes_spaces_and_specials() {
+    use super::fetch::url_part;
+    assert_eq!(url_part("SSIS-001"), "SSIS-001");
+    assert_eq!(url_part("FC2 PPV 123456"), "FC2%20PPV%20123456");
+    assert_eq!(url_part("A&B=C?#"), "A%26B%3DC%3F%23");
+    assert_eq!(url_part("松"), "%E6%9D%BE");
+}
+
+/// ข้อ 538 ลิงก์เปิดหน้าต่างเว็บเข้ารหัสรหัสที่มีวรรค
+#[test]
+fn web_window_site_url_encodes_code() {
+    use super::webview::site_url;
+    assert_eq!(site_url("javdb", "fc2 ppv 123").map(|x| x.0).ok().as_deref(), Some("https://javdb.com/search?q=FC2%20PPV%20123&f=all&locale=en"));
+    assert_eq!(site_url("javbus", "SSIS-001").map(|x| x.0).ok().as_deref(), Some("https://www.javbus.com/SSIS-001"));
+    assert!(site_url("javbus", "  ").is_err());
+}
+
+/// ข้อ 543 ครอปรูปขนาด 0 ไม่พัง · ค่า NaN Infinity ใช้ทั้งรูป · ลายน้ำดูเฉพาะชื่อเว็บ
+#[test]
+fn crop_geo_survives_zero_and_nan_and_watermark_by_host() {
+    use super::covers_img::{crop_geo, watermark_of};
+    use crate::cover::poster_image::Geometry;
+    let empty = image::RgbImage::new(0, 0);
+    let g = Geometry { mode: "crop".into(), x: 0.1, y: 0.1, w: 0.5, h: 0.5, ..Default::default() };
+    assert_eq!(crop_geo(&empty, &g).dimensions(), (0, 0));
+    let img = image::RgbImage::new(100, 80);
+    let nan = Geometry { mode: "crop".into(), x: f64::NAN, y: f64::INFINITY, w: f64::NAN, h: f64::NEG_INFINITY, tilt: f64::NAN, ..Default::default() };
+    assert_eq!(crop_geo(&img, &nan).dimensions(), (100, 80), "ค่าเพี้ยนใช้ทั้งรูป ไม่ใช่ 1×1");
+    assert_eq!(watermark_of("https://pics.dmm.co.jp/x.jpg?ref=javdb"), None, "javdb ในส่วนท้ายลิงก์ของเว็บอื่นไม่นับ");
+    assert_eq!(watermark_of("https://c0.jdbstatic.com/covers/ab.jpg"), Some("javdb.com"));
+    assert_eq!(watermark_of("https://www.javbus.com/pics/cover/x.jpg"), Some("javbus.com"));
+}
+
+/// ข้อ 544 รายการไฟล์ของรหัสตัดช่องว่างก่อนเช็กว่าง · keep_manual ไม่ยกผลเทียบปกเดิมของรอบเก่ามา
+#[test]
+fn cover_ids_trim_and_existing_not_carried() {
+    use super::covers::CoverRec;
+    use super::covers_keep::{all_ids, keep_manual, merge_ids};
+    let r = CoverRec { movie_id: " m1 ".into(), movie_ids: vec!["  ".into(), "m1".into(), "m2".into()], ..Default::default() };
+    assert_eq!(all_ids(&r), vec!["m1".to_string(), "m2".to_string()]);
+    assert_eq!(merge_ids(Some(&r), "  "), vec!["m1".to_string(), "m2".to_string()], "ช่องว่างไม่เพิ่ม");
+    let old = CoverRec { digital: Some("d.jpg".into()), chosen: "digital".into(), method: "manual".into(), existing: Some(crate::media::imghash::Compare { dhash: 0, ahash: 0, verdict: "same".into() }), ..Default::default() };
+    let mut fresh = CoverRec { digital: Some("d.jpg".into()), chosen: "digital".into(), existing: None, ..Default::default() };
+    keep_manual(&old, &mut fresh);
+    assert!(fresh.existing.is_none(), "ผลเทียบของรอบเก่าไม่ถูกยกมา (คิดใหม่ใน covers.rs)");
+}
+
+/// ข้อ 546 รหัสในลิงก์ปกตัดที่ ? # · ลิงก์ปกเล็ก · รหัสปกดีวีดีสร้างเฉพาะรหัสที่ถูกรูปแบบ
+#[test]
+fn cover_url_helpers_validate() {
+    use super::covers_url::{cid_in_url, dvd_cids_with, ps_url};
+    assert_eq!(cid_in_url("https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001pl.jpg").as_deref(), Some("ssis00001"));
+    assert_eq!(cid_in_url("https://pics.dmm.co.jp/digital/video/ssis00001?x=1").as_deref(), Some("ssis00001"));
+    assert_eq!(cid_in_url("https://example.com/a.jpg"), None);
+    assert_eq!(ps_url("https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001pl.jpg").as_deref(), Some("https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001ps.jpg"));
+    assert_eq!(ps_url("https://other.com/xpl.jpg"), None);
+    assert_eq!(dvd_cids_with("", "SSIS-001", None), vec!["ssis001".to_string(), "ssis00001".to_string()]);
+    assert_eq!(dvd_cids_with("1", "START-608", Some("1start00608")), vec!["1start608".to_string(), "1start00608".to_string()]);
+    assert!(dvd_cids_with("", "FC2-PPV-123456", None).is_empty(), "ชื่อค่ายมีขีด FC2-PPV ไม่ใช่ตัวอักษรตัวเลขล้วน");
+    assert!(dvd_cids_with("", "SSIS-", None).is_empty(), "ไม่มีเลขเรื่อง");
+    assert_eq!(dvd_cids_with("", "SSIS-001", Some("")), vec!["ssis001".to_string(), "ssis00001".to_string()], "รหัสดิจิทัลว่างไม่เพิ่ม");
+}
+
+/// ข้อ 551 ชื่อแคชปกต่างกันเมื่อลิงก์ต่าง · นามสกุลรูปนักแสดงตัวเล็กเฉพาะที่รู้จัก
+#[test]
+fn cover_cache_name_and_photo_ext() {
+    use super::fetch_files::{cover_cache_name, photo_ext};
+    use std::path::Path;
+    let a = cover_cache_name("ABC-001", "https://a.example/1.jpg");
+    let b = cover_cache_name("ABC-001", "https://a.example/2.jpg");
+    assert_ne!(a, b, "รหัสเดียวกันคนละลิงก์ได้ชื่อต่างกัน");
+    assert_eq!(a, cover_cache_name("ABC-001", "https://a.example/1.jpg"), "ลิงก์เดิมได้ชื่อเดิม");
+    assert!(a.ends_with(".jpg"));
+    assert_eq!(photo_ext(Path::new("x.PNG")), "png");
+    assert_eq!(photo_ext(Path::new("x.exe")), "jpg");
+    assert_eq!(photo_ext(Path::new("x")), "jpg");
+}
+
+/// ข้อ 553 ตัดข้อความญี่ปุ่นยาวไม่พัง · HTML เพี้ยน <th</th>> ไม่พัง · ตารางอ่านถึง </table> · ชื่อนักแสดงไม่ซ้ำ
+#[test]
+fn html_parsers_survive_utf8_and_broken_tags() {
+    use super::fetch_html::{parse_javdb_detail, parse_javdb_search, parse_mgstage_detail, slice_up_to};
+    assert_eq!(slice_up_to("あいう", 4), "あ", "ไม่ตัดกลางตัว");
+    assert_eq!(slice_up_to("ab", 10), "ab");
+    let jp = "あ".repeat(500);
+    // ไม่มี </a> เลย ตัดที่ 1200 ไบต์ซึ่งตกกลางตัว
+    let search = format!(r#"<div class="movie-list"><a href="/v/xx" {jp}"#);
+    let _ = parse_javdb_search(&search, "ABC-001");
+    // ปกไม่มี src ไล่หา <img ใน 800 ไบต์ถัดไปซึ่งตกกลางตัว
+    let detail = format!(r#"<div class="video-detail"><div class="video-cover">{jp}<img src="x.jpg"></div>"#);
+    let _ = parse_javdb_detail(&detail, "m", "ABC-001");
+    let broken = r#"<table class="detail_data"><th</th>><td>x</td></table>"#;
+    let _ = parse_mgstage_detail(broken, "m", "ABC-001");
+    let html = r##"<h1 class="tag">題名</h1><table class="detail_data"><tr><th>品番：</th><td>ABC-001</td></tr><tr><th>出演：</th><td><a href="#">女優A</a><a href="#">女優A</a></td></tr></table><table><tr><th>品番：</th><td>ZZZ-999</td></tr></table>"##;
+    let m = parse_mgstage_detail(html, "m", "ABC-001").ok().unwrap_or_default();
+    assert_eq!(m.code, "ABC-001", "ตารางท้ายหน้าไม่เขียนทับรหัส");
+    assert_eq!(m.actresses.len(), 1, "ชื่อซ้ำไม่เพิ่มสองคน");
+}
+
+/// ข้อ 555 JavBus HTML เพี้ยน <p</p>> ไม่พัง · ปกลิงก์ // · ชื่อนักแสดงในกล่อง genre ไม่ปนแท็ก · ช่องแรกชนะ
+#[test]
+fn javbus_broken_p_cover_and_star_genre() {
+    use super::fetch_javbus::parse_javbus_detail;
+    let html = r##"<h3>ABC-001 題名</h3><a class="bigImage" href="//cdn.example/a.jpg"><img></a><div class="col-md-3 info"><p</p>><pre>x</pre><p><span>製作商:</span> <a href="/studio/1">メーカー甲</a></p><p><span class="genre"><a href="/genre/1">巨乳</a></span><span class="genre"><a href="/star/9">女優A</a></span></p><p><span>製作商:</span> <a href="/studio/2">メーカー乙</a></p></div>"##;
+    let m = parse_javbus_detail(html, "m", "ABC-001").ok().unwrap_or_default();
+    assert_eq!(m.cover_url, "https://cdn.example/a.jpg");
+    assert_eq!(m.tags, vec!["巨乳".to_string()], "ลิงก์ /star/ ไม่ปนแท็ก");
+    assert_eq!(m.studio, "メーカー甲", "ช่องท้ายหน้าไม่เขียนทับ");
+}
+
+/// ข้อ 556 JavLibrary ค้นข้อความญี่ปุ่นยาวไม่พัง · #video_jacket_img ใน <style> ไม่ทำให้ปกว่าง · ลิงก์ / เดี่ยว · วันที่ทับ
+#[test]
+fn javlibrary_utf8_style_cover_and_date() {
+    use super::fetch_javlibrary::{parse_javlibrary_detail, parse_javlibrary_search};
+    let jp = "あ".repeat(400);
+    let search = format!(r#"<div class="videos"><a href="./?v=javabc" {jp}"#);
+    let _ = parse_javlibrary_search(&search, "ABC-001");
+    let html = r#"<style>#video_jacket_img{width:1px}</style><div id="video_title"><h3><a href="/?v=javabc">ABC-001 題名</a></h3></div><img id="video_jacket_img" src="/img/abc001pl.jpg"><div id="video_id"><td class="text">ABC-001</td></div><div id="video_date"><td class="text">2021/02/18</td></tr>"#;
+    let m = parse_javlibrary_detail(html, "m", "ABC-001").ok().unwrap_or_default();
+    assert_eq!(m.cover_url, "https://www.javlibrary.com/img/abc001pl.jpg");
+    assert_eq!(m.release_date, "2021-02-18");
+}
+
+/// ข้อ 558 r18.dev รูป nowprinting ไม่เก็บ ลิงก์ // เติม https: ชื่อซ้ำไม่เพิ่ม · FANZA volume ตัวเลข ruby ฮิระงะนะไม่ลงโรมาจิ
+#[test]
+fn json_sources_thumbs_volume_and_ruby() {
+    use super::fetch_json::{parse_fanza_json, parse_r18dev_json, r18_thumb};
+    assert_eq!(r18_thumb("nowprinting.gif"), "");
+    assert_eq!(r18_thumb("//pics.dmm.co.jp/mono/actjpgs/a.jpg"), "https://pics.dmm.co.jp/mono/actjpgs/a.jpg");
+    assert_eq!(r18_thumb("a.jpg"), "https://pics.dmm.co.jp/mono/actjpgs/a.jpg");
+    let r = r#"{"dvd_id":"ABC-001","release_date":"2021/02/18 10:00","actresses":[{"name_romaji":"Aoi Rena","image_url":"nowprinting.gif"},{"name_romaji":"Aoi Rena"}]}"#;
+    let m = parse_r18dev_json(r, "m", "ABC-001").ok().unwrap_or_default();
+    assert_eq!(m.actresses.len(), 1, "ชื่อซ้ำไม่เพิ่ม");
+    assert_eq!(m.actresses[0].thumb, "");
+    assert_eq!(m.release_date, "2021-02-18");
+    let f = r#"{"result":{"items":[{"content_id":"abc00001","title":"題名","date":"2021-02-18 10:00:00","volume":147,"iteminfo":{"actress":[{"name":"葵れな","ruby":"あおいれな"},{"name":"葵れな","ruby":"あおいれな"}]}}]}}"#;
+    let g = parse_fanza_json(f, "m", " ABC-001 ").ok().unwrap_or_default();
+    assert_eq!(g.runtime, "147", "volume ตัวเลข");
+    assert_eq!(g.code, "ABC-001");
+    assert_eq!(g.actresses.len(), 1);
+    assert_eq!((g.actresses[0].kanji.as_str(), g.actresses[0].romaji.as_str()), ("葵れな", ""), "ฮิระงะนะไม่ลงโรมาจิ");
+}
+
+/// ข้อ 565 ชื่อญี่ปุ่นอย่างเดียวส่งออกแล้วอ่านกลับ ชื่ออังกฤษยังว่าง · <altname> ไม่ทับชื่อหลัก · <Title> ตัวใหญ่ไม่ต่อท้ายซ้ำ · วันที่ทับ
+#[test]
+fn nfo_roundtrip_altname_and_case() {
+    use super::nfo::merge_nfo;
+    let m = JavMeta { code: "ABC-001".into(), title_orig: "題名".into(), ..Default::default() };
+    let back = parse_nfo(&render_nfo(&m), "m").ok().unwrap_or_default();
+    assert_eq!((back.title_orig.as_str(), back.title_en.as_str()), ("題名", ""), "ชื่ออังกฤษไม่เปื้อนชื่อญี่ปุ่น");
+    let xml = "<movie><premiered>2021/02/18 10:00</premiered><actor><name>Aoi Rena</name><altname>Rena Aoi</altname><altname>葵れな</altname></actor></movie>";
+    let p = parse_nfo(xml, "m").ok().unwrap_or_default();
+    let a = &p.actresses[0];
+    assert_eq!((a.romaji.as_str(), a.kanji.as_str()), ("Aoi Rena", "葵れな"), "ชื่อหลักไม่ถูกทับ");
+    assert_eq!(a.aliases, vec!["Rena Aoi".to_string()], "ชื่ออังกฤษอีกแบบเป็นชื่ออื่น");
+    assert_eq!(p.release_date, "2021-02-18");
+    let old = "<movie>\n  <Title>เก่า</Title>\n  <Custom>x</Custom>\n</movie>";
+    let out = merge_nfo(old, &render_nfo(&m));
+    assert!(!out.contains("<Title>"), "แท็กตัวใหญ่ที่โปรแกรมดูแลอยู่แล้วไม่ต่อท้ายซ้ำ");
+    assert!(out.contains("<Custom>x</Custom>"), "แท็กที่ไม่ได้ดูแลยังคงอยู่");
 }

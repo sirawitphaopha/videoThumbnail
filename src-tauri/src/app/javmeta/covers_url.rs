@@ -4,7 +4,7 @@ use std::path::Path;
 
 use tauri::AppHandle;
 
-use super::fetch::download_file;
+use super::fetch::{download_with, BROWSER_UA};
 use super::{pace, prefix};
 
 /// รหัสภายในจากลิงก์ปกของ FANZA pics.dmm.co.jp/digital/video/<cid>/<cid>pl.jpg
@@ -12,7 +12,7 @@ pub(super) fn cid_in_url(url: &str) -> Option<String> {
     for key in ["/digital/video/", "/mono/movie/adult/"] {
         if let Some(i) = url.find(key) {
             let rest = &url[i + key.len()..];
-            return rest.split('/').next().filter(|s| !s.is_empty()).map(str::to_string);
+            return rest.split(['/', '?', '#']).next().filter(|s| !s.is_empty()).map(str::to_string);
         }
     }
     None
@@ -20,12 +20,22 @@ pub(super) fn cid_in_url(url: &str) -> Option<String> {
 
 /// รหัสภายในของปกกล่องดีวีดีที่จะลอง · ดีวีดีมักใช้เลขเดิมไม่เติมศูนย์ เช่น snos331 · บางค่ายเติมเหมือนฉบับดาวน์โหลด
 pub(super) fn dvd_cids(app: &AppHandle, code: &str, digital_cid: Option<&str>) -> Vec<String> {
-    let Some((label, num)) = code.trim().to_ascii_uppercase().rsplit_once('-').map(|(l, n)| (l.to_ascii_lowercase(), n.to_string())) else { return vec![] };
+    let label = code.trim().rsplit_once('-').map(|(l, _)| l.to_string()).unwrap_or_default();
     let p = prefix::lookup(app, &label).unwrap_or_default();
+    dvd_cids_with(&p, code, digital_cid)
+}
+
+/// รหัสปกดีวีดีจากเลขค่ายที่รู้แล้ว · ชื่อค่ายต้องเป็นตัวอักษรตัวเลข เลขเรื่องต้องเป็นตัวเลขล้วน (FC2-PPV-123456 SSIS- ไม่สร้าง · Gemini ชี้ BUGS ข้อ 546)
+pub(crate) fn dvd_cids_with(p: &str, code: &str, digital_cid: Option<&str>) -> Vec<String> {
+    let Some((label, num)) = code.trim().to_ascii_uppercase().rsplit_once('-').map(|(l, n)| (l.to_ascii_lowercase(), n.to_string())) else { return vec![] };
+    if label.is_empty() || !label.bytes().all(|b| b.is_ascii_alphanumeric()) || num.is_empty() || !num.bytes().all(|b| b.is_ascii_digit()) {
+        return vec![];
+    }
     let mut out = vec![format!("{p}{label}{num}")];
     let padded = format!("{p}{label}{num:0>5}");
     if !out.contains(&padded) { out.push(padded); }
-    if let Some(d) = digital_cid
+    if let Some(d) = digital_cid.map(str::trim)
+        && !d.is_empty()
         && !out.iter().any(|c| c == d)
     {
         out.push(d.to_string());
@@ -35,9 +45,23 @@ pub(super) fn dvd_cids(app: &AppHandle, code: &str, digital_cid: Option<&str>) -
 
 /// โหลดแล้วเช็กว่าเป็นปกจริง · รูปเล็กแนวตั้งตอนขอปกใหญ่คือรูปแทนที่ Now Printing
 pub(super) fn fetch_image(url: &str, dest: &Path, proxy: &str, want_wide: bool) -> Result<Option<(u32, u32)>, String> {
-    pace::call("pics", || download_file(url, dest, proxy))?;
-    let dims = image::image_dimensions(dest).map_err(|e| format!("อ่านขนาดรูปไม่ได้ {e}"))?;
-    if url.contains("now_printing") || (want_wide && dims.0 < 300 && dims.0 <= dims.1) {
+    // รูปชั่วคราว Now Printing ไม่โหลด (เดิมโหลดมาแล้วลบ · Gemini ชี้ BUGS ข้อ 546)
+    let low = url.to_ascii_lowercase();
+    if low.contains("now_printing") || low.contains("nowprinting") {
+        return Ok(None);
+    }
+    // ส่งชื่อเบราว์เซอร์กับหน้าที่มา เว็บที่กันการดึงรูป (JavBus) ไม่ตอบ 403 · ได้ทางสำรอง Cloudflare ด้วย (เดิม download_file บอกว่าเป็น Medikammer · Gemini ชี้ BUGS ข้อ 546)
+    let referer = super::actors::referer_of(url);
+    pace::call("pics", || download_with(url, dest, proxy, BROWSER_UA, referer.as_deref()))?;
+    // อ่านขนาดไม่ได้ (หน้า HTML ผิดพลาดหรือไฟล์เสีย) ลบทิ้ง ไม่ค้างบนดิสก์
+    let dims = match image::image_dimensions(dest) {
+        Ok(d) => d,
+        Err(e) => {
+            let _ = fs::remove_file(dest);
+            return Err(format!("อ่านขนาดรูปไม่ได้ {e}"));
+        }
+    };
+    if want_wide && dims.0 < 300 && dims.0 <= dims.1 {
         let _ = fs::remove_file(dest);
         return Ok(None);
     }

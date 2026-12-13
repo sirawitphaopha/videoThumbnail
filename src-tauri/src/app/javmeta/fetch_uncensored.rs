@@ -11,9 +11,11 @@ use super::{Actress, JavMeta};
 
 /// ความยาวจากข้อความ นาที:วินาที หรือ ชั่วโมง:นาที:วินาที (FC2 เขียน 47:41 แปลว่า 47 นาที ไม่ใช่ 47 ชั่วโมง)
 pub fn minutes_mmss(text: &str) -> String {
-    let parts: Vec<u32> = text.trim().split(':').filter_map(|p| p.trim().parse().ok()).collect();
+    // ทุกส่วนต้องเป็นตัวเลข 1:xx:30 เดิมทิ้งส่วนที่พังแล้วอ่านเป็น 2 นาที · กันค่าล้น (Gemini ชี้ BUGS ข้อ 531)
+    let parts: Option<Vec<u32>> = text.trim().split(':').map(|p| p.trim().parse().ok()).collect();
+    let Some(parts) = parts.filter(|p| p.len() >= 2) else { return minutes_of(text) };
     let m = match parts.as_slice() {
-        [h, m, _] => h * 60 + m,
+        [h, m, _] => h.saturating_mul(60).saturating_add(*m),
         [m, s] => m + u32::from(*s >= 30),
         _ => return minutes_of(text),
     };
@@ -57,8 +59,9 @@ fn anchor_texts(block: &str) -> Vec<String> {
 // ---------------------------------------------------------------- FC2
 
 /// เลขเรื่องของ FC2 คือตัวเลขหลังขีดสุดท้าย (ห้ามเก็บเลขทุกตัว เลข 2 ใน FC2 จะติดมาด้วย ลองแล้วได้ 24700001)
+/// เลขเรื่องของ FC2 คือตัวเลขชุดสุดท้าย · เดิมตัดตามขีด FC2PPV 4700001 ไม่มีขีด ได้ 24700001 (เลข 2 จาก FC2 ติดมา · Gemini ชี้ BUGS ข้อ 531)
 pub fn fc2_number(code: &str) -> String {
-    code.rsplit('-').next().unwrap_or("").chars().filter(char::is_ascii_digit).collect()
+    code.rsplit(|c: char| !c.is_ascii_digit()).find(|s| !s.is_empty()).unwrap_or("").to_string()
 }
 
 /// หน้าเรื่องของ FC2 Contents Market · ชื่อเรื่องอ่านจาก twitter:title เพราะใน h3 มีตัวอักษรซ่อนกันคนดึง (span zoom 0.01)
@@ -81,7 +84,10 @@ pub fn parse_fc2(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
         s.strip_prefix(&p).map(|x| x.trim().to_string()).unwrap_or(s)
     };
     let raw_title = meta("twitter:title");
-    if num.is_empty() || !raw_title.contains(&format!("FC2-PPV-{num}")) {
+    // หลังเลขต้องไม่ใช่ตัวเลข 123456 ไม่ตรงกับหน้าของ 1234567 (Gemini ชี้ BUGS ข้อ 531)
+    let tag = format!("FC2-PPV-{num}");
+    let exact = raw_title.match_indices(&tag).any(|(i, _)| !raw_title[i + tag.len()..].starts_with(|c: char| c.is_ascii_digit()));
+    if num.is_empty() || !exact {
         return Err(format!("FC2 ไม่มีเรื่อง FC2-PPV-{num} (ถูกลบหรือหน้าเว็บเปลี่ยน)"));
     }
     let title = strip_code(raw_title);
@@ -118,7 +124,8 @@ pub fn parse_fc2(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
 pub fn parse_carib(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
     let info = between(html, "class=\"movie-info", "class=\"movie-extra").or_else(|| between(html, "class=\"movie-info", "</ul>"));
     let Some(info) = info else { return Err(format!("Caribbeancom ไม่มีเรื่อง {code}")) };
-    if !html.contains(code) {
+    // เช็กจากตัวแปร movie_id ของหน้าหรือลิงก์ moviepages ของเรื่องนั้น · เดิมเจอรหัสที่ไหนก็ได้ รวมแถบเรื่องแนะนำ (Gemini ชี้ BUGS ข้อ 531)
+    if !html.contains(&format!("'movie_id' : '{code}'")) && !html.contains(&format!("moviepages/{code}/")) {
         return Err(format!("Caribbeancom พาไปหน้าอื่น ไม่ใช่ {code}"));
     }
     let title = between(info, "itemprop=\"name\">", "</h1>").map(strip_tags).unwrap_or_default();
@@ -137,7 +144,7 @@ pub fn parse_carib(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, St
         let rest = &info[i..];
         Some(&rest[..rest.find("</li>").unwrap_or(rest.len())])
     };
-    let runtime = spec("再生時間").and_then(|b| between(b, "itemprop=\"duration\"", "</span>")).and_then(|b| b.split('>').nth(1)).map(minutes_of).unwrap_or_default();
+    let runtime = spec("再生時間").and_then(|b| between(b, "itemprop=\"duration\"", "</span>")).and_then(|b| b.split('>').nth(1)).map(minutes_mmss).unwrap_or_default();
     let series = spec("シリーズ").map(anchor_texts).and_then(|v| v.into_iter().next()).unwrap_or_default();
     let tags = spec("タグ").map(anchor_texts).unwrap_or_default();
     let stars = spec("ユーザー評価").map(|b| b.matches('★').count()).unwrap_or(0);
@@ -177,11 +184,12 @@ pub fn parse_d2pass_json(text: &str, movie_id: &str, code: &str, site: &str) -> 
     let ja = list("ActressesJa");
     let en = list("ActressesEn");
     let mut actresses: Vec<Actress> = ja.iter().enumerate().map(|(i, n)| actress(n.clone(), en.get(i).cloned().unwrap_or_default())).collect();
+    // ไม่มีชื่อญี่ปุ่น ใช้ชื่ออังกฤษ · ตกไปใช้ Actor หลายคนคั่นจุลภาคแยกเป็นรายคน (Gemini ชี้ BUGS ข้อ 531)
     if actresses.is_empty() {
-        let a = jstr(&v, "Actor");
-        if !a.is_empty() {
-            actresses.push(actress(a, String::new()));
-        }
+        actresses = en.iter().map(|n| actress(n.clone(), n.clone())).collect();
+    }
+    if actresses.is_empty() {
+        actresses = jstr(&v, "Actor").split([',', '、', '，']).map(str::trim).filter(|s| !s.is_empty()).map(|s| actress(s.to_string(), String::new())).collect();
     }
     let secs = v.get("Duration").and_then(Value::as_u64).unwrap_or(0);
     let rating = v.get("AvgRating").and_then(Value::as_f64).map(|r| rating10(&format!("{r}"), 5.0)).unwrap_or_default();
@@ -242,7 +250,7 @@ pub fn parse_tokyohot_detail(html: &str, movie_id: &str, code: &str) -> Result<J
     let label = field("レーベル").map(anchor_texts).and_then(|v| v.into_iter().next()).unwrap_or_default();
     let series = field("シリーズ").map(anchor_texts).and_then(|v| v.into_iter().next()).unwrap_or_default();
     let release = field("配信開始日").map(|d| strip_tags(d).replace('/', "-")).unwrap_or_default();
-    let runtime = field("収録時間").map(|d| minutes_of(&strip_tags(d))).unwrap_or_default();
+    let runtime = field("収録時間").map(|d| minutes_mmss(&strip_tags(d))).unwrap_or_default();
     let jacket = format!("/jacket/{}.jpg", code.to_ascii_lowercase());
     let cover = html
         .split('"')

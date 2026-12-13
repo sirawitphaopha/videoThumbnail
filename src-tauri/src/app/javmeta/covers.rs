@@ -116,8 +116,28 @@ pub async fn jav_cover_prepare(app: AppHandle, movie_id: String, code: String, c
         .map_err(|e| e.to_string())?
 }
 
+/// โหลดลงไฟล์ชั่วคราวก่อน ผ่านการตรวจแล้วค่อยย้ายมาทับไฟล์ปลายทาง · ดึงซ้ำแล้วได้ Now Printing หรือรูปเสีย ไฟล์ปกเดิมไม่หาย
+/// (เดิมโหลดทับตรง ตัวโหลดลบไฟล์ปลายทางตอนรูปไม่ผ่าน ปกที่เคยมีหาย · Gemini ชี้ BUGS ข้อ 547)
+fn fetch_into(url: &str, dest: &Path, proxy: &str, want_wide: bool) -> Result<Option<(u32, u32)>, String> {
+    let tmp = dest.with_extension("new.jpg");
+    let r = fetch_image(url, &tmp, proxy, want_wide);
+    match &r {
+        Ok(Some(_)) => {
+            let _ = fs::remove_file(dest);
+            fs::rename(&tmp, dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))?;
+        }
+        _ => {
+            let _ = fs::remove_file(&tmp);
+        }
+    }
+    r
+}
+
 fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, covers: &[CoverSrc], proxy: &str) -> Result<CoverRec, String> {
     let code = code.trim().to_ascii_uppercase();
+    if code.is_empty() {
+        return Err("กรุณาระบุรหัสหนังก่อนเตรียมปก".into());
+    }
     let dir = dir_of(app)?;
     let key = file_key(&code);
     let mut rec = CoverRec { code: code.clone(), movie_id: movie_id.to_string(), at: now(), ..Default::default() };
@@ -131,12 +151,12 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, covers:
     let mut digital_ps = None;
     if cover_url.starts_with("http") {
         let dest = dir.join(format!("{key}.jpg"));
-        match fetch_image(cover_url, &dest, proxy, true) {
+        match fetch_into(cover_url, &dest, proxy, true) {
             Ok(Some(_)) => {
                 rec.digital = Some(dest.to_string_lossy().to_string());
                 if let Some(u) = ps_url(cover_url) {
                     let p = dir.join(format!("{key}-ps.jpg"));
-                    if fetch_image(&u, &p, proxy, false).ok().flatten().is_some() { digital_ps = Some(p); }
+                    if fetch_into(&u, &p, proxy, false).ok().flatten().is_some() { digital_ps = Some(p); }
                 }
             }
             Ok(None) => np = true,
@@ -149,13 +169,22 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, covers:
     for cid in dvd_cids(app, &code, cid_in_url(cover_url).as_deref()) {
         let url = format!("https://pics.dmm.co.jp/mono/movie/adult/{cid}/{cid}pl.jpg");
         let dest = dir.join(format!("{key}-dvd.jpg"));
-        if let Ok(Some(_)) = fetch_image(&url, &dest, proxy, true) {
+        if let Ok(Some(_)) = fetch_into(&url, &dest, proxy, true) {
             rec.dvd = Some(dest.to_string_lossy().to_string());
             dvd_url = url.clone();
             let p = dir.join(format!("{key}-dvd-ps.jpg"));
-            if fetch_image(&url.replace("pl.jpg", "ps.jpg"), &p, proxy, false).ok().flatten().is_some() { dvd_ps = Some(p); }
+            if fetch_into(&url.replace("pl.jpg", "ps.jpg"), &p, proxy, false).ok().flatten().is_some() { dvd_ps = Some(p); }
             prefix::learn_from_name(app, &format!("{cid}pl.jpg"), "ปกกล่องดีวีดีที่โหลดได้");
             break;
+        }
+    }
+    // ปกหลักกับปกดีวีดีโหลดไม่ได้ทั้งคู่ ลองปกจากเว็บอื่นก่อนยอมแพ้ ใช้ตัวที่ใหญ่ที่สุดที่ไม่มีลายน้ำเป็นปกฉบับดาวน์โหลด (Gemini ชี้ BUGS ข้อ 547)
+    if rec.digital.is_none() && rec.dvd.is_none() && covers.iter().any(|c| c.url.starts_with("http") && c.url != cover_url) {
+        let others: Vec<CoverSrc> = covers.iter().filter(|c| c.url != cover_url).cloned().collect();
+        let cands = build_cands(&dir, &key, &cand_inputs("", &others, None, "", None), proxy);
+        if let Some(c) = bigger(&cands, 0).or_else(|| cands.first()) {
+            rec.digital = Some(c.path.clone());
+            notes.push(format!("ปกหลักโหลดไม่ได้ ใช้ปกจาก {}", c.sites.join(" + ")));
         }
     }
     if rec.digital.is_none() && rec.dvd.is_none() {
@@ -228,6 +257,9 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, covers:
         rec.confident = g.confident;
     }
     if let Some(o) = &old { keep_manual(o, &mut rec); }
+    // ผลเทียบกับปกเดิมในเครื่อง คิดจากแบบที่เลือกสุดท้าย (หลังคงแบบที่คนเลือกไว้) กับปกในเครื่องตอนนี้
+    // เดิมยกผลของรอบเก่ามา ปกในเครื่องถูกลบไปแล้วก็ยังค้าง หรือคิดจากแบบที่ไม่ใช่แบบที่เลือก (Gemini ชี้ BUGS ข้อ 544)
+    rec.existing = rec.existing_path.as_deref().and_then(|p| open(p).ok()).and_then(|ex| chosen_path(&rec).and_then(|p| open(&p).ok()).map(|i| compare(&i, &ex)));
     rec.note = notes.join(" · ");
     save_rec(app, &rec)?;
     actlog::note("เตรียมปกหนังผู้ใหญ่", &format!("{code} · ปกดาวน์โหลด {} · ปกดีวีดี {} · ครอปด้วย {} {}", rec.digital.is_some(), rec.dvd.is_some(), rec.method, if rec.confident { "มั่นใจ" } else { "ไม่มั่นใจ" }));
@@ -246,7 +278,7 @@ pub fn jav_cover_list(app: AppHandle) -> Result<Vec<CoverRec>, String> {
 /// เปลี่ยนแบบปกที่เลือก ขยับกรอบ หรือกดยืนยัน · ยืนยันแล้วจดลงที่จำตามค่าย กรอบที่คนขยับนับว่าระบบเดาพลาด
 #[tauri::command]
 pub fn jav_cover_update(app: AppHandle, code: String, chosen: Option<String>, x: Option<f32>, w: Option<f32>, confirmed: Option<bool>, geo: Option<crate::cover::poster_image::Geometry>) -> Result<CoverRec, String> {
-    let mut rec = read_all(&app).remove(&code.to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
+    let mut rec = read_all(&app).remove(&code.trim().to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
     if let Some(c) = chosen.filter(|c| c == "digital" || c == "dvd" || c.starts_with("cand:")) {
         if !has_choice(&rec, &c) { return Err("ไม่มีปกแบบนี้".into()); }
         rec.chosen = c;
@@ -257,13 +289,17 @@ pub fn jav_cover_update(app: AppHandle, code: String, chosen: Option<String>, x:
         Some(g) => (Some(g.x as f32), Some(g.w as f32)),
         None => (x, w),
     };
+    // ค่าเพี้ยน NaN Infinity ไม่ใช้ (Gemini ชี้ BUGS ข้อ 547)
+    let (x, w) = (x.filter(|v| v.is_finite()), w.filter(|v| v.is_finite()));
     let had_geo = rec.geo.is_some();
     if geo.is_some() { rec.geo = geo; } else if x.is_some() || w.is_some() { rec.geo = None; }
     let moved = rec.geo.is_some() || had_geo || x.is_some_and(|v| (v - rec.x).abs() > 0.0005) || w.is_some_and(|v| (v - rec.w).abs() > 0.0005);
     let guess_method = if rec.method == "manual" { String::new() } else { rec.method.clone() };
     let guess_x = rec.x;
     if let Some(v) = x { rec.x = v.clamp(0.0, 0.95); }
-    if let Some(v) = w { rec.w = v.clamp(0.05, 1.0 - rec.x); }
+    if let Some(v) = w { rec.w = v; }
+    // บีบความกว้างทุกครั้ง แม้รอบนี้ส่งแค่ขอบซ้าย กรอบไม่ทะลุขอบขวาของรูป (เดิมเลื่อนขอบซ้ายอย่างเดียว x + w เกิน 1 ได้ · Gemini ชี้ BUGS ข้อ 547)
+    rec.w = fit_w(rec.x, rec.w);
     if moved { rec.method = "manual".into(); }
     if confirmed == Some(true) {
         rec.confirmed = true;
@@ -288,7 +324,7 @@ pub fn jav_cover_update(app: AppHandle, code: String, chosen: Option<String>, x:
     Ok(rec)
 }
 
-fn chosen_path(rec: &CoverRec) -> Option<String> {
+pub(super) fn chosen_path(rec: &CoverRec) -> Option<String> {
     match rec.chosen.as_str() {
         "dvd" => rec.dvd.clone(),
         c if c.starts_with("cand:") => cand_path(rec, c).or_else(|| rec.dvd.clone()).or_else(|| rec.digital.clone()),
@@ -328,7 +364,8 @@ fn cand_inputs(cover_url: &str, covers: &[CoverSrc], digital: Option<&str>, dvd_
         .filter(|c| c.url.starts_with("http"))
         .map(|c| CandInput { site: c.site.clone(), url: c.url.clone(), path: if c.url == cover_url { digital.map(str::to_string) } else { None } })
         .collect();
-    if v.is_empty() && cover_url.starts_with("http") && digital.is_some() {
+    // ปกหลักยังไม่อยู่ในรายการ (เว็บอื่นมีปกแต่คนละลิงก์) เพิ่มเข้าไป · เดิมเพิ่มเฉพาะตอนรายการว่าง ปกหลักหาย (Gemini ชี้ BUGS ข้อ 547)
+    if !v.iter().any(|x| x.url == cover_url) && cover_url.starts_with("http") && digital.is_some() {
         v.push(CandInput { site: "ปกฉบับดาวน์โหลด".into(), url: cover_url.into(), path: digital.map(str::to_string) });
     }
     if let Some(p) = dvd {
@@ -342,7 +379,7 @@ fn cand_inputs(cover_url: &str, covers: &[CoverSrc], digital: Option<&str>, dvd_
 pub async fn jav_cover_link(app: AppHandle, code: String) -> Result<CoverRec, String> {
     use crate::cover::link::{link_confirm, link_pair, link_set_crop, LinkStore};
     use crate::cover::poster_image::Geometry;
-    let mut rec = read_all(&app).remove(&code.to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
+    let mut rec = read_all(&app).remove(&code.trim().to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
     let path = chosen_path(&rec).ok_or("ยังไม่มีรูปปก")?;
     // จับคู่ให้ทุกไฟล์ของรหัสนี้ที่ยังอยู่ในคลัง · เดิมจับคู่แค่ไฟล์ล่าสุด อีกไฟล์ค้างแต่นับว่าทำครบ (AUDIT-2026-12-12 ข้อ 9 · BUGS ข้อ 444.1)
     let lib_ids: std::collections::HashSet<String> = app.state::<Arc<LibraryStore>>().movies.lock_peek().iter().map(|m| m.id.clone()).collect();
@@ -376,17 +413,22 @@ pub async fn jav_cover_link(app: AppHandle, code: String) -> Result<CoverRec, St
 /// บันทึกปกตั้งเป็นไฟล์ PNG ความละเอียดเต็มข้างไฟล์หนัง ชื่อ <ชื่อหนัง>-poster.png (พี่กันสั่ง "ถ้าอยากครอบจริงๆก็สามารุคลิปขวากดได้ ก็จะได้ PNG")
 #[tauri::command]
 pub async fn jav_cover_export_png(app: AppHandle, code: String) -> Result<String, String> {
-    let rec = read_all(&app).remove(&code.to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
+    let rec = read_all(&app).remove(&code.trim().to_ascii_uppercase()).ok_or("ไม่เจอปกของรหัสนี้")?;
     let src = chosen_path(&rec).ok_or("ยังไม่มีรูปปก")?;
-    let movie = app.state::<Arc<LibraryStore>>().movies.lock_peek().iter().find(|m| m.id == rec.movie_id).map(|m| m.path.clone()).ok_or("หาหนังในคลังไม่เจอ")?;
+    // ไฟล์แรกของรหัสนี้ที่ยังอยู่ในคลัง (เหมือนจับคู่ปก · เดิมดูแค่ไฟล์ล่าสุด ไฟล์นั้นย้ายไปแล้วหาไม่เจอ · Gemini ชี้ BUGS ข้อ 547)
+    let ids = all_ids(&rec);
+    let movie = app.state::<Arc<LibraryStore>>().movies.lock_peek().iter().filter(|m| ids.contains(&m.id)).min_by_key(|m| ids.iter().position(|i| *i == m.id)).map(|m| m.path.clone()).ok_or("หาหนังในคลังไม่เจอ")?;
     tauri::async_runtime::spawn_blocking(move || {
         let img = open(&src)?;
         let out = match &rec.geo {
             // หมุน พลิก เอียง แล้วตัดตามกรอบ ความละเอียดเท่าต้นฉบับ ไม่ย่อไม่ขยาย (BUGS ข้อ 404.2)
             Some(g) => image::DynamicImage::ImageRgb8(crop_geo(&img.to_rgb8(), g)),
             None => {
+                if img.width() == 0 || img.height() == 0 {
+                    return Err("รูปปกขนาดไม่ถูกต้อง".into());
+                }
                 let (w, h) = (img.width() as f32, img.height());
-                let x0 = (rec.x * w).round() as u32;
+                let x0 = ((rec.x.clamp(0.0, 1.0) * w).round() as u32).min(img.width().saturating_sub(1));
                 let cw = ((rec.w * w).round() as u32).min(img.width().saturating_sub(x0)).max(1);
                 img.crop_imm(x0, 0, cw, h)
             }
@@ -403,6 +445,12 @@ pub async fn jav_cover_export_png(app: AppHandle, code: String) -> Result<String
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// ความกว้างกรอบที่ไม่ทะลุขอบขวา · อย่างน้อย 5% ของรูป ค่าเพี้ยนใช้ครึ่งรูป
+pub(crate) fn fit_w(x: f32, w: f32) -> f32 {
+    let w = if w.is_finite() { w } else { 0.5 };
+    w.clamp(0.05, (1.0 - x).max(0.05))
 }
 
 #[cfg(test)]

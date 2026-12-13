@@ -115,3 +115,22 @@ fn tokyohot_search_and_detail() {
     assert!(parse_tokyohot_detail(TH_ITEM, "m4", "n1001").is_err());
     assert!(parse_tokyohot_detail("ただ今サーバーが大変混み合っております", "m4", "n1000").is_err());
 }
+
+/// ข้อ 531 เลข FC2 ไม่มีขีด · เลขซ้อนนำหน้า · ความยาวที่มีส่วนพัง · นักแสดง 1Pondo มีแต่ชื่ออังกฤษหรือ Actor หลายคน
+#[test]
+fn uncensored_edge_cases_from_review() {
+    assert_eq!(fc2_number("FC2 PPV 4700001"), "4700001", "เลข 2 จาก FC2 ไม่ติดมา");
+    assert_eq!(fc2_number("FC2PPV 4700001"), "4700001");
+    assert_eq!(fc2_number("FC2-PPV-4700001"), "4700001");
+    assert!(parse_fc2(FC2, "m", "FC2-PPV-470000").is_err(), "470000 ไม่ตรงกับหน้าของ 4700001");
+    assert!(parse_fc2(FC2, "m", "FC2-PPV-4700001").is_ok());
+    assert_eq!(minutes_mmss("1:xx:30"), minutes_of("1:xx:30"), "มีส่วนพัง ไม่อ่านเป็น 2 นาที ส่งให้ตัวอ่านทั่วไป");
+    assert_ne!(minutes_mmss("1:xx:30"), "2");
+    assert_eq!(minutes_mmss("4294967295:00:00"), "", "ค่าล้นไม่พัง");
+    let en_only = r#"{"MovieID":"010123_001","Title":"t","ActressesJa":[],"ActressesEn":["Kou Joyu"],"Release":"2023-01-01"}"#;
+    let m = parse_d2pass_json(en_only, "m", "010123_001", "1Pondo").expect("อ่านได้");
+    assert_eq!(m.actresses.iter().map(|a| a.romaji.as_str()).collect::<Vec<_>>(), vec!["Kou Joyu"]);
+    let actors = r#"{"MovieID":"010123_001","Title":"t","Actor":"女優甲, 女優乙、女優丙","Release":"2023-01-01"}"#;
+    let m = parse_d2pass_json(actors, "m", "010123_001", "1Pondo").expect("อ่านได้");
+    assert_eq!(m.actresses.len(), 3, "Actor หลายคนแยกเป็นรายคน");
+}

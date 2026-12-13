@@ -65,3 +65,18 @@ fn plan_without_parent_is_empty() {
     let m = JavMeta { actresses: vec![act("A B", "", "", "https://p/a.jpg")], ..Default::default() };
     assert!(plan(&m, Path::new("")).is_empty());
 }
+
+/// ข้อ 539 รูปชั่วคราว Now Printing ไม่อยู่ในรายการโหลด · หน้าที่มาของรูปคือต้นทางของลิงก์
+#[test]
+fn plan_skips_now_printing_and_referer_is_origin() {
+    use super::super::{Actress, JavMeta};
+    use super::{plan, referer_of};
+    let d = std::env::temp_dir().join(format!("ชั้นหนัง-actors-np-{}", std::process::id()));
+    let movie = d.join("SSIS-001.mkv");
+    let a = |n: &str, u: &str| Actress { name: n.into(), romaji: n.into(), thumb: u.into(), ..Default::default() };
+    let meta = JavMeta { actresses: vec![a("A One", "https://pics.dmm.co.jp/mono/actjpgs/nowprinting.gif"), a("B Two", "https://x.com/NOW_PRINTING.jpg"), a("C Three", "https://pics.dmm.co.jp/mono/actjpgs/c_three.jpg")], ..Default::default() };
+    let got: Vec<String> = plan(&meta, &movie).into_iter().map(|(u, _)| u).collect();
+    assert_eq!(got, vec!["https://pics.dmm.co.jp/mono/actjpgs/c_three.jpg".to_string()]);
+    assert_eq!(referer_of("https://www.javbus.com/pics/actress/abc.jpg").as_deref(), Some("https://www.javbus.com/"));
+    assert_eq!(referer_of("not a url"), None);
+}

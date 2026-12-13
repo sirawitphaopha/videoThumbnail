@@ -97,8 +97,10 @@ pub fn parse_javdb_search(html: &str, code: &str) -> Option<String> {
         let after = &rest[i + 6..];
         let Some(q) = after.find('"') else { break };
         let path = &after[..q];
-        let chunk_end = after.find("</a>").unwrap_or_else(|| after.len().min(1200));
-        let chunk = &after[..chunk_end];
+        let chunk = match after.find("</a>") {
+            Some(e) => &after[..e],
+            None => slice_up_to(after, 1200),
+        };
         if let Some(strong) = between(chunk, "<strong>", "</strong>") {
             let found = clean_text(strong).to_ascii_uppercase();
             if found == target_exact {
@@ -133,7 +135,7 @@ pub fn parse_javdb_detail(html: &str, movie_id: &str, fallback_code: &str) -> Re
             let start = detail[..i].rfind('<')?;
             let end = detail[i..].find('>')? + i + 1;
             attr_value(&detail[start..end], "src").filter(|u| !u.is_empty()).or_else(|| {
-                let rest = &detail[end..detail.len().min(end + 800)];
+                let rest = slice_up_to(detail.get(end..).unwrap_or_default(), 800);
                 let j = rest.find("<img")?;
                 let k = rest[j..].find('>')? + j + 1;
                 attr_value(&rest[j..k], "src").filter(|u| !u.is_empty())
@@ -194,14 +196,7 @@ pub fn parse_javdb_detail(html: &str, movie_id: &str, fallback_code: &str) -> Re
                     let females = extract_anchors(v_raw, Some("actor-female"));
                     let names = if !females.is_empty() { females } else { extract_anchors(v_raw, None) };
                     for name in names {
-                        let is_ascii = name.is_ascii();
-                        actresses.push(Actress {
-                            name: name.clone(),
-                            romaji: if is_ascii { name.clone() } else { String::new() },
-                            kanji: if is_ascii { String::new() } else { name },
-                            aliases: vec![],
-                            ..Default::default()
-                        });
+                        push_actress(&mut actresses, name);
                     }
                 }
             }
@@ -269,22 +264,29 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
     // เรื่องย่อของ MGStage อยู่ใน <p class="txt introduction"> (AUDIT-2026-12-12 ข้อ 70)
     let plot = between(html, "class=\"txt introduction\">", "</p>").map(strip_tags).unwrap_or_default();
 
+    // อ่านแค่ตารางรายละเอียดถึง </table> ไม่วิ่งไปตารางอื่นท้ายหน้าแล้วเขียนทับ (Gemini ชี้ BUGS ข้อ 553)
     let table_html = match html.find("detail_data") {
-        Some(i) => &html[i..],
+        Some(i) => {
+            let t = &html[i..];
+            t.find("</table>").map_or(t, |e| &t[..e])
+        }
         None => html,
     };
     let mut rest = table_html;
     while let Some(thi) = rest.find("<th") {
         let after_th = &rest[thi..];
+        // หา </th> หลัง > ของแท็กเปิดเท่านั้น HTML เพี้ยน <th</th>> เดิมได้ช่วงกลับด้าน โปรแกรมหยุดทำงาน (Gemini ชี้ BUGS ข้อ 553)
         let Some(th_gt) = after_th.find('>') else { break };
-        let Some(th_end) = after_th.find("</th>") else { break };
-        let key = strip_tags(&after_th[th_gt + 1..th_end]);
-        let after_close = &after_th[th_end + 5..];
+        let th_body = &after_th[th_gt + 1..];
+        let Some(th_end) = th_body.find("</th>") else { break };
+        let key = strip_tags(&th_body[..th_end]);
+        let after_close = &th_body[th_end + 5..];
         let Some(tdi) = after_close.find("<td") else { break };
         let after_td = &after_close[tdi..];
         let Some(td_gt) = after_td.find('>') else { break };
-        let Some(td_end) = after_td.find("</td>") else { break };
-        let val_html = &after_td[td_gt + 1..td_end];
+        let td_body = &after_td[td_gt + 1..];
+        let Some(td_end) = td_body.find("</td>") else { break };
+        let val_html = &td_body[..td_end];
 
         if key.contains("品番") {
             page_code = strip_tags(val_html).trim().to_string();
@@ -299,14 +301,7 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
                 if t.is_empty() { vec![] } else { vec![t] }
             };
             for name in list {
-                let is_ascii = name.is_ascii();
-                actresses.push(Actress {
-                    name: name.clone(),
-                    romaji: if is_ascii { name.clone() } else { String::new() },
-                    kanji: if is_ascii { String::new() } else { name },
-                    aliases: vec![],
-                    ..Default::default()
-                });
+                push_actress(&mut actresses, name);
             }
         } else if key.contains("メーカー") {
             studio = extract_anchors(val_html, None).into_iter().next().unwrap_or_else(|| strip_tags(val_html));
@@ -324,7 +319,7 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
                 }
             }
         }
-        rest = &after_td[td_end + 5..];
+        rest = &td_body[td_end + 5..];
     }
 
     if title_orig.is_empty() && studio.is_empty() && actresses.is_empty() {
@@ -350,6 +345,15 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
         runtime,
         ..Default::default()
     })
+}
+
+/// ตัดสตริงไม่เกินจำนวนไบต์ ถอยจนถึงรอยต่อตัวอักษร ไม่ตัดกลางตัวญี่ปุ่นจีน (เดิมตัดตรงไบต์ โปรแกรมหยุดทำงาน · Gemini ชี้ BUGS ข้อ 553)
+pub(crate) fn slice_up_to(s: &str, max_bytes: usize) -> &str {
+    let mut end = s.len().min(max_bytes);
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s.get(..end).unwrap_or_default()
 }
 
 pub(super) fn push_actress(actresses: &mut Vec<Actress>, name: String) {

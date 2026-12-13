@@ -22,7 +22,8 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> R
             let end = html[i..].find('>')? + i + 1;
             attr_value(&html[start..end], "href")
         })
-        .map(|u| if u.starts_with('/') { format!("https://www.javbus.com{u}") } else { u })
+        // //cdn... เติมแค่ https: ไม่ต่อชื่อเว็บซ้ำ (Gemini ชี้ BUGS ข้อ 555)
+        .map(|u| if u.starts_with("//") { format!("https:{u}") } else if u.starts_with('/') { format!("https://www.javbus.com{u}") } else { u })
         .unwrap_or_default();
 
     let mut release_date = String::new();
@@ -39,38 +40,57 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> R
         None => html,
     };
     let mut rest = info;
+    // ช่องแรกที่อ่านได้ชนะ <p> ท้ายหน้าไม่เขียนทับ (Gemini ชี้ BUGS ข้อ 555)
+    let set = |slot: &mut String, v: String| {
+        if slot.is_empty() && !v.is_empty() {
+            *slot = v;
+        }
+    };
+    let value = |txt: &str| txt.split_once(':').map(|(_, v)| v.trim().to_string()).unwrap_or_default();
     while let Some(pi) = rest.find("<p") {
         let after = &rest[pi..];
+        // <pre> <picture> ไม่ใช่ <p> ข้ามไป
+        if !after[2..].starts_with(|c: char| c == '>' || c.is_whitespace()) {
+            rest = &after[2..];
+            continue;
+        }
+        // หา </p> หลัง > ของแท็กเปิดเท่านั้น HTML เพี้ยน <p</p>> เดิมได้ช่วงกลับด้าน โปรแกรมหยุดทำงาน (Gemini ชี้ BUGS ข้อ 555)
         let Some(gt) = after.find('>') else { break };
-        let Some(end) = after.find("</p>") else { break };
-        let line = &after[gt + 1..end];
+        let body = &after[gt + 1..];
+        let Some(end) = body.find("</p>") else { break };
+        let line = &body[..end];
         let txt = strip_tags(line);
         if txt.contains("識別碼:") || txt.contains("ID:") {
-            let c = txt.split(':').nth(1).unwrap_or("").trim().to_ascii_uppercase();
+            let c = value(&txt).to_ascii_uppercase();
             if !c.is_empty() {
                 code = c;
             }
         } else if txt.contains("長度:") || txt.contains("Length:") {
             // JavBus บอกความยาวเป็น 120分鐘 (AUDIT-2026-12-12 ข้อ 70)
-            runtime = minutes_of(txt.split(':').nth(1).unwrap_or(""));
+            set(&mut runtime, minutes_of(&value(&txt)));
         } else if txt.contains("發行日期:") || txt.contains("Release Date:") {
-            release_date = txt.split(':').nth(1).unwrap_or("").trim().chars().take(10).collect();
+            set(&mut release_date, value(&txt).chars().take(10).collect());
         } else if txt.contains("導演:") || txt.contains("Director:") {
-            director = extract_anchors(line, None).into_iter().next().unwrap_or_default();
+            set(&mut director, extract_anchors(line, None).into_iter().next().unwrap_or_default());
         } else if txt.contains("製作商:") || txt.contains("Studio:") {
-            studio = extract_anchors(line, None).into_iter().next().unwrap_or_default();
+            set(&mut studio, extract_anchors(line, None).into_iter().next().unwrap_or_default());
         } else if txt.contains("發行商:") || txt.contains("Label:") {
-            label = extract_anchors(line, None).into_iter().next().unwrap_or_default();
+            set(&mut label, extract_anchors(line, None).into_iter().next().unwrap_or_default());
         } else if txt.contains("系列:") || txt.contains("Series:") {
-            series = extract_anchors(line, None).into_iter().next().unwrap_or_default();
+            set(&mut series, extract_anchors(line, None).into_iter().next().unwrap_or_default());
         }
-        rest = &after[end + 4..];
+        rest = &body[end + 4..];
     }
 
     let mut grest = info;
     while let Some(gi) = grest.find("class=\"genre\"") {
         let after = &grest[gi..];
         let Some(end) = after.find("</span>") else { break };
+        // JavBus ใช้กล่อง genre ครอบชื่อนักแสดงด้วย ลิงก์ /star/ ไม่ใช่แท็ก (Gemini ชี้ BUGS ข้อ 555)
+        if after[..end].contains("/star/") {
+            grest = &after[end + 7..];
+            continue;
+        }
         for t in extract_anchors(&after[..end], None) {
             if !tags.iter().any(|x| x == &t) {
                 tags.push(t);

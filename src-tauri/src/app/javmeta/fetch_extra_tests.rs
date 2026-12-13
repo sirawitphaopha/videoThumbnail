@@ -82,3 +82,19 @@ fn dlgetchu_pick_and_detail() {
     assert_eq!(m.cover_url, "https://dl.getchu.com/data/item_img/4045000/4045373/4045373top.jpg");
     assert!(parse_dlgetchu(DLG, "m3", "GCOS-013").is_err());
 }
+
+/// ข้อ 550 รหัสต้องตรงเต็มตัว · 3分の1 ไม่ใช่ความยาว · Processing คือกำลังเตรียม · เลขท้าย AVE ไม่มีเลขติดหน้า
+#[test]
+fn extra_parsers_tighter_matching() {
+    let html = r#"<a href="/i/item1234">ABC-123 題名</a><a href="/i/item5678">ABC-12 題名</a>"#;
+    assert_eq!(dlgetchu_pick(html, "ABC-12").as_deref(), Some("5678"), "ABC-12 ไม่ตรงกับ ABC-123");
+    assert!(contains_code("ABC-12 2nd", "ABC12"), "ขอบดูจากข้อความจริง");
+    assert!(!contains_code("XABC-12", "ABC12"));
+    assert!(!contains_code("ABC-123", "ABC12"));
+    assert_eq!(fw_minutes("3分の1 収録時間 １２０分"), "120");
+    assert_eq!(fw_minutes("0分 収録 95分"), "95", "เลขใช้ไม่ได้ดูตัวถัดไป");
+    assert!(matches!(parse_libredmm(r#"{"err":"Processing"}"#, "m", "ABC-001"), Ok(Libre::Pending)));
+    assert!(matches!(parse_libredmm(r#"{"detail":"Queued"}"#, "m", "ABC-001"), Ok(Libre::Pending)));
+    assert!(!ave_same("9010123001", "010123-001"));
+    assert!(ave_same("DL010123001", "010123-001"));
+}

@@ -29,8 +29,16 @@ pub struct CropEval {
     pub guess_confident: bool,
 }
 
-/// เรียนวิธีครอปจากโฟลเดอร์รูปปก FANZA (ชื่อ pl) · โหลดปกเล็กของกล่องดีวีดีมาเทียบเป็นคำตอบที่ถูก จดลงที่จำตามค่าย
-/// และคืนผลที่ตัวครอปเดาเองโดยไม่มีปกเล็ก ไว้วัดว่าเดาถูกแค่ไหน (BUGS ข้อ 370.10 370.13 377 · พี่กันจะโหลดรูปปกจากทุกค่ายมาให้เรียน)
+/// วัดความแม่นของตัวครอปกับโฟลเดอร์รูปปก FANZA (ชื่อ pl) · โหลดปกเล็ก (ps) ของแต่ละกล่องมาเทียบหาตำแหน่งที่ถูก
+/// แล้วคืนผลคู่กับที่ตัวครอปเดาเองโดยไม่มีปกเล็ก · ไม่จดลงที่จำตามค่าย (คอมเมนต์เดิมไม่ตรงพฤติกรรม · Gemini ชี้ BUGS ข้อ 545)
+/// ชื่อไฟล์ปกเต็มกล่องของ FANZA · .jpg หรือ .jpeg และคำแรกของชื่อ (ก่อนวรรคหรือวงเล็บ) ลงท้ายด้วย pl
+/// เดิมเช็กแค่มีตัว pl ตรงไหนก็ได้ sample.jpg display.jpg หลุดเข้ามาแล้วโดนถาม DMM ฟรี (Gemini ชี้ BUGS ข้อ 545)
+pub(crate) fn is_pl_cover(name: &str) -> bool {
+    let l = name.to_ascii_lowercase();
+    let Some(stem) = l.strip_suffix(".jpg").or_else(|| l.strip_suffix(".jpeg")) else { return false };
+    stem.split([' ', '(']).next().is_some_and(|tok| tok.len() > 2 && tok.ends_with("pl"))
+}
+
 #[tauri::command]
 pub async fn jav_crop_learn_folder(app: AppHandle, folder: String) -> Result<Vec<CropEval>, String> {
     let (online, proxy) = {
@@ -42,12 +50,13 @@ pub async fn jav_crop_learn_folder(app: AppHandle, folder: String) -> Result<Vec
         let tmp = dir_of(&app)?.join("eval");
         fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
         let mut names: Vec<String> = fs::read_dir(&folder).map_err(|e| format!("เปิดโฟลเดอร์ไม่ได้ {e}"))?
-            .flatten().map(|e| e.file_name().to_string_lossy().to_string())
-            .filter(|n| { let l = n.to_ascii_lowercase(); l.ends_with(".jpg") && l.contains("pl") }).collect();
+            .flatten().filter(|e| e.path().is_file()).map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| is_pl_cover(n)).collect();
         names.sort();
         let mut out = vec![];
         for name in names {
-            let Some(cid) = prefix::cid_of_cover_name(&name) else { continue };
+            // รหัสต้องเป็นตัวอักษร ตัวเลข ขีดล่าง ก่อนต่อเข้าลิงก์และชื่อไฟล์
+            let Some(cid) = prefix::cid_of_cover_name(&name).filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')) else { continue };
             let code = crate::media::javcode::parse_code(&name).code;
             let Ok(full) = open(&Path::new(&folder).join(&name).to_string_lossy()) else { continue };
             let g = guess(&full, None, None, &|| if online { super::face::center_of(&app, &full, &proxy) } else { None });
@@ -55,7 +64,12 @@ pub async fn jav_crop_learn_folder(app: AppHandle, folder: String) -> Result<Vec
             if online {
                 let p = tmp.join(format!("{cid}ps.jpg"));
                 let url = format!("https://pics.dmm.co.jp/mono/movie/adult/{cid}/{cid}ps.jpg");
-                if (p.is_file() || fetch_image(&url, &p, &proxy, false).ok().flatten().is_some())
+                // แคชต้องไม่ว่างและเปิดได้ ไม่งั้นลบแล้วโหลดใหม่ (Gemini ชี้ BUGS ข้อ 545) · fetch_image เว้นระยะผ่านคิว pics ข้างในอยู่แล้ว ไม่ครอบซ้ำ
+                let cached = p.metadata().is_ok_and(|m| m.len() > 0) && open(&p.to_string_lossy()).is_ok();
+                if !cached {
+                    let _ = fs::remove_file(&p);
+                }
+                if (cached || fetch_image(&url, &p, &proxy, false).ok().flatten().is_some())
                     && let Ok(ps) = open(&p.to_string_lossy())
                 {
                     // ตำแหน่งที่ปกเล็กชี้ เก็บไว้เทียบ ไม่จดเป็นที่จำของค่าย (ปกเล็กเลยเข้าไปในสัน BUGS ข้อ 382)
@@ -74,4 +88,21 @@ pub async fn jav_crop_learn_folder(app: AppHandle, folder: String) -> Result<Vec
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_pl_cover;
+
+    /// ข้อ 545 ชื่อปกเต็มกล่องต้องลงท้าย pl จริง
+    #[test]
+    fn pl_cover_names() {
+        assert!(is_pl_cover("1start00608pl.jpg"));
+        assert!(is_pl_cover("mida882pl (1).jpg"));
+        assert!(is_pl_cover("ABF387PL.JPEG"));
+        assert!(!is_pl_cover("sample.jpg"));
+        assert!(!is_pl_cover("display.jpg"));
+        assert!(!is_pl_cover("1start00608ps.jpg"));
+        assert!(!is_pl_cover("1start00608pl.png"));
+    }
 }

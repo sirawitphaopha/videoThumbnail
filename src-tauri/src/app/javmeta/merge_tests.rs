@@ -52,14 +52,19 @@ fn aliases_and_photo_join_the_same_person() {
 #[test]
 fn keeps_fetching_while_core_fields_are_missing_or_chosen_site_untried() {
     let full = JavMeta { actresses: vec![act("A")], cover_url: "c".into(), tags: vec!["t".into()], release_date: "2024-01-01".into(), studio: "S".into(), ..site("r18.dev") };
-    let tried = vec!["r18.dev".to_string()];
+    // ส่งรายการเว็บที่ยังเหลือในคิว (BUGS ข้อ 532) แทนรายการที่ถามแล้ว
+    let tried: Vec<&str> = vec!["MGStage", "JavDB"];
     assert!(!need_more(std::slice::from_ref(&full), &BTreeMap::new(), true, &tried), "ช่องหลักครบ ไม่ต้องดึงต่อ");
     let no_cast = JavMeta { actresses: vec![], ..full.clone() };
     assert!(need_more(std::slice::from_ref(&no_cast), &BTreeMap::new(), true, &tried), "ไม่มีนักแสดง ดึงเว็บถัดไป");
     assert!(!need_more(&[no_cast], &BTreeMap::new(), false, &tried), "ปิดเติมช่องว่าง เว็บแรกที่ได้จบเลยแบบเดิม");
     assert!(need_more(std::slice::from_ref(&full), &prio(&[("plot", "MGStage")]), false, &tried), "ตั้งเรื่องย่อเป็น MGStage ยังไม่ได้ลอง ดึงต่อ");
-    let tried2 = vec!["r18.dev".to_string(), "MGStage".to_string()];
-    assert!(!need_more(&[full], &prio(&[("plot", "MGStage")]), false, &tried2), "ลองแล้วแม้ไม่ได้ ไม่ดึงซ้ำ");
+    let tried2: Vec<&str> = vec!["JavDB"];
+    assert!(!need_more(std::slice::from_ref(&full), &prio(&[("plot", "MGStage")]), false, &tried2), "ลองแล้วแม้ไม่ได้ ไม่ดึงซ้ำ (ไม่อยู่ในคิวที่เหลือ)");
+    // ข้อ 532 ตั้งเว็บที่ไม่อยู่ในคิวของรหัสนี้ ไม่ไล่ถามทุกเว็บ · ค่ายลูก D2Pass จับคู่คิว 1Pondo
+    assert!(!need_more(std::slice::from_ref(&full), &prio(&[("plot", "MGStage")]), false, &["JavDB", "JavBus"]), "MGStage ไม่อยู่ในคิว");
+    assert!(need_more(std::slice::from_ref(&full), &prio(&[("plot", "10musume")]), false, &["1Pondo"]), "10musume ดึงผ่านคิว 1Pondo");
+    assert!(!need_more(&[JavMeta { plot: "p".into(), ..site("MGStage") }], &prio(&[("plot", "MGStage")]), false, &["MGStage"]), "ได้ค่าจากเว็บที่ตั้งแล้ว");
     assert!(need_more(&[], &BTreeMap::new(), false, &[]), "ยังไม่ได้สักเว็บ ดึงต่อ");
 }
 
@@ -104,4 +109,21 @@ fn fill_empty_keeps_old_covers_and_adds_web() {
     let m = fill_empty(old, web);
     assert_eq!(m.covers.iter().map(|s| s.site.as_str()).collect::<Vec<_>>(), vec!["r18.dev", "JavDB"]);
     assert_eq!(m.cover_url, "https://pics/x.jpg");
+}
+
+/// ข้อ 532 ชื่อเรื่องญี่ปุ่นกับอังกฤษเลือกแยกกัน · fill_empty เติมทีละภาษา ชื่อแหล่งไม่ซ้ำ
+#[test]
+fn titles_merge_per_language_and_source_dedupes() {
+    let ja = JavMeta { title_orig: "日本語".into(), ..site("libredmm") };
+    let en = JavMeta { title_en: "English".into(), ..site("r18.dev") };
+    let m = merge(&[ja.clone(), en.clone()], &BTreeMap::new()).expect("รวมได้");
+    assert_eq!((m.title_orig.as_str(), m.title_en.as_str()), ("日本語", "English"), "เว็บแรกมีแต่ญี่ปุ่น ชื่ออังกฤษจากเว็บถัดไปต้องเติม");
+    let m = merge(&[ja.clone(), en.clone()], &prio(&[("title", "r18.dev")])).expect("รวมได้");
+    assert_eq!((m.title_orig.as_str(), m.title_en.as_str()), ("日本語", "English"), "ตั้งเชื่อเว็บภาษาเดียว อีกภาษาไม่ถูกล้าง");
+    let f = fill_empty(ja.clone(), en.clone());
+    assert_eq!((f.title_orig.as_str(), f.title_en.as_str()), ("日本語", "English"));
+    let f = fill_empty(JavMeta { source: "JavDB".into(), ..ja }, JavMeta { source: "JavDB".into(), ..en });
+    assert_eq!(f.source, "JavDB", "ไม่ซ้ำเป็น JavDB + JavDB");
+    let f = fill_empty(site("JavDB"), JavMeta { source: String::new(), ..Default::default() });
+    assert_eq!(f.source, "JavDB", "ไม่มีว่างท้าย");
 }

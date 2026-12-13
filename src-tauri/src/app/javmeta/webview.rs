@@ -58,11 +58,13 @@ struct GrabPayload {
     source: String,
 }
 
-fn site_url(site: &str, code: &str) -> Result<(String, &'static str), String> {
+pub(super) fn site_url(site: &str, code: &str) -> Result<(String, &'static str), String> {
     let c = code.trim().to_ascii_uppercase();
     if c.is_empty() {
         return Err("กรุณาระบุรหัสหนังก่อนเปิดเว็บ".into());
     }
+    // เข้ารหัสก่อนต่อลิงก์ รหัสมีวรรคไม่ทำลิงก์พัง (Gemini ชี้ BUGS ข้อ 538)
+    let c = super::fetch::url_part(&c);
     match site {
         "javbus" => Ok((format!("https://www.javbus.com/{c}"), "javbus.com")),
         "javlibrary" => Ok((format!("https://www.javlibrary.com/en/vl_searchbyid.php?keyword={c}"), "javlibrary.com")),
@@ -113,16 +115,23 @@ pub async fn jav_web_grab(
     w.eval(GRAB_JS)
         .map_err(|e| format!("อ่านข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
 
-    let deadline = Instant::now() + Duration::from_secs(3);
-    let mut raw_json: Option<String> = None;
-    while Instant::now() < deadline {
-        let t = DOC_TITLE.lock_or_recover().clone();
-        if let Some(rest) = t.strip_prefix(TITLE_PREFIX) {
-            raw_json = Some(rest.to_string());
-            break;
+    // รอบนเธรดแยก ไม่บล็อกเธรด async · เจอแล้วดึงค่าออก ไม่ค้างในหน่วยความจำ (Gemini ชี้ BUGS ข้อ 538)
+    let raw_json: Option<String> = tauri::async_runtime::spawn_blocking(|| {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            {
+                let mut g = DOC_TITLE.lock_or_recover();
+                if g.starts_with(TITLE_PREFIX) {
+                    let t = std::mem::take(&mut *g);
+                    return t.strip_prefix(TITLE_PREFIX).map(str::to_string);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(80));
         }
-        std::thread::sleep(Duration::from_millis(80));
-    }
+        None
+    })
+    .await
+    .map_err(|e| e.to_string())?;
 
     let json_str = raw_json.ok_or_else(|| "อ่านข้อมูลไม่ทัน รอหน้าเว็บโหลดเสร็จแล้วกดอีกครั้ง".to_string())?;
     let p: GrabPayload =
@@ -137,7 +146,8 @@ pub async fn jav_web_grab(
     let target = match movie_id.filter(|m| !m.trim().is_empty()) {
         Some(m) => {
             let c = code.map(|c| c.trim().to_ascii_uppercase()).filter(|c| !c.is_empty());
-            let fallback = WEB_TARGET.lock_or_recover().as_ref().map(|t| t.code.clone()).unwrap_or_default();
+            // ใช้รหัสของหน้าต่างเว็บเฉพาะตอนเป็นเรื่องเดียวกัน ไม่เอารหัสของเรื่องที่เปิดไว้ก่อนมาเทียบ (Gemini ชี้ BUGS ข้อ 538)
+            let fallback = WEB_TARGET.lock_or_recover().as_ref().filter(|t| t.movie_id == m).map(|t| t.code.clone()).unwrap_or_default();
             (m, c.unwrap_or(fallback))
         }
         None => {
@@ -171,9 +181,11 @@ pub async fn jav_web_grab(
         .actresses
         .into_iter()
         .filter(|s| !s.trim().is_empty())
-        .map(|name| {
+        .map(|raw| {
+            // ชื่อตัดช่องว่าง ชื่ออื่นหาด้วยชื่อเดิมก่อนตัด (Gemini ชี้ BUGS ข้อ 538)
+            let aliases = p.actress_aliases.get(&raw).or_else(|| p.actress_aliases.get(raw.trim())).cloned().unwrap_or_default();
+            let name = raw.trim().to_string();
             let is_ascii = name.is_ascii();
-            let aliases = p.actress_aliases.get(&name).cloned().unwrap_or_default();
             Actress {
                 name: name.clone(),
                 romaji: if is_ascii { name.clone() } else { String::new() },
@@ -208,6 +220,8 @@ pub async fn jav_web_grab(
         None => meta,
     };
     names::fix(&app, &mut meta);
+    // แทนคำเซ็นเซอร์แบบเดียวกับฝั่งดึงอัตโนมัติ (Gemini ชี้ BUGS ข้อ 538)
+    super::uncensor::fix(&mut meta);
     let saved = store.upsert(meta)?;
     actlog::note("ดึงข้อมูลจากหน้าต่างเว็บ", &format!("{code} ← {}", saved.source));
     browser::hide(&app);
@@ -230,6 +244,8 @@ pub async fn jav_web_region_start(app: AppHandle) -> Result<(), String> {
         .ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ กด “เปิดหน้าต่างเว็บ” ก่อน".to_string())?;
     browser::show(&app);
     let _ = w.set_focus();
+    // ล้างค่าที่ค้างจากรอบก่อน ตัวตรวจผลลากกรอบจะได้ไม่อ่านค่าเก่า (Gemini ชี้ BUGS ข้อ 538)
+    DOC_TITLE.lock_or_recover().clear();
     w.eval(REGION_JS)
         .map_err(|e| format!("เริ่มโหมดลากกรอบไม่ได้ {e}"))
 }

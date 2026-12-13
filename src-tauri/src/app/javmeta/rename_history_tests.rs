@@ -78,3 +78,21 @@ fn log_file_gets_bom_and_header_once() {
     assert_eq!(text.matches("เวลา,ชุด").count(), 1, "หัวตารางครั้งเดียว");
     assert!(text.contains("a.mkv,a-new.mkv") && text.contains("b.mkv,b-new.mkv"));
 }
+
+/// ข้อ 535 ไฟล์บันทึกที่มีอยู่แต่ว่าง 0 ไบต์ ต้องได้ BOM กับหัวตาราง · สร้างโฟลเดอร์แม่ให้
+#[test]
+fn append_log_writes_header_into_empty_file() {
+    use super::{append_log, LOG_HEAD};
+    let d = std::env::temp_dir().join(format!("ชั้นหนัง-renlog-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    let p = d.join("sub").join("log.csv");
+    std::fs::create_dir_all(p.parent().expect("มีโฟลเดอร์แม่")).expect("สร้างโฟลเดอร์ได้");
+    std::fs::write(&p, b"").expect("สร้างไฟล์ว่างได้");
+    append_log(&p, &[["t".into(), "1".into(), "เปลี่ยนชื่อ".into(), "a".into(), "b".into()]]);
+    let s = std::fs::read_to_string(&p).expect("อ่านได้");
+    assert!(s.starts_with('\u{feff}') && s.contains(LOG_HEAD[0]), "ไฟล์ว่างได้หัวตาราง {s:?}");
+    let q = d.join("new").join("deep").join("log.csv");
+    append_log(&q, &[["t".into(), "1".into(), "ย้อนกลับ".into(), "b".into(), "a".into()]]);
+    assert!(q.exists(), "สร้างโฟลเดอร์แม่ให้");
+    let _ = std::fs::remove_dir_all(&d);
+}

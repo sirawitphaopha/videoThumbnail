@@ -4,6 +4,8 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::sync::mpsc::{Sender, channel};
 
 use tauri::{AppHandle, Manager};
 
@@ -48,6 +50,11 @@ pub fn plan(meta: &JavMeta, movie_path: &Path) -> Vec<(String, PathBuf)> {
         if !(url.starts_with("http://") || url.starts_with("https://")) {
             continue;
         }
+        // รูปชั่วคราว Now Printing ไม่เก็บ เก็บไว้แล้วครั้งหน้าไม่โหลดรูปจริง (Gemini ชี้ BUGS ข้อ 539)
+        let low = url.to_ascii_lowercase();
+        if low.contains("nowprinting") || low.contains("now_printing") {
+            continue;
+        }
         let Some(f) = file_name(super::nfo::nfo_name(a)) else { continue };
         if !seen.insert(f.to_lowercase()) {
             continue;
@@ -61,7 +68,65 @@ pub fn plan(meta: &JavMeta, movie_path: &Path) -> Vec<(String, PathBuf)> {
     out
 }
 
-/// โหลดรูปนักแสดงของเรื่องนี้บนเธรดแยก · ปิดค่าตั้งหรือปิดออกเน็ตไม่ทำอะไร · ผลจดลงบันทึกการใช้งาน
+/// งานโหลดรูปของหนึ่งเรื่อง
+struct Job {
+    code: String,
+    dir: String,
+    proxy: String,
+    items: Vec<(String, PathBuf)>,
+}
+
+/// คิวโหลดรูปเธรดเดียวทั้งโปรแกรม · เดิมเปิดเธรดใหม่ทุกเรื่อง ส่งออกหลายเรื่องพร้อมกันยิงเน็ตพร้อมกัน นักแสดงคนเดียวกันโหลดซ้ำเขียนทับกัน (Gemini ชี้ BUGS ข้อ 539)
+fn queue() -> Option<&'static Sender<Job>> {
+    static TX: OnceLock<Option<Sender<Job>>> = OnceLock::new();
+    TX.get_or_init(|| {
+        let (tx, rx) = channel::<Job>();
+        std::thread::Builder::new()
+            .name("actors-thumbs".into())
+            .spawn(move || {
+                for job in rx {
+                    run(&job);
+                }
+            })
+            .ok()
+            .map(|_| tx)
+    })
+    .as_ref()
+}
+
+/// หน้าที่มาของรูป (ต้นทางของลิงก์รูปนั้นเอง) · เว็บที่กันการดึงรูปไปใช้ที่อื่น (JavBus) ต้องมีหน้าที่มา
+pub(crate) fn referer_of(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    let host = rest.split('/').next().filter(|h| !h.is_empty())?;
+    Some(format!("{scheme}://{host}/"))
+}
+
+fn run(job: &Job) {
+    let (mut ok, mut bad, mut skip) = (0usize, vec![], 0usize);
+    for (url, dest) in &job.items {
+        // เรื่องก่อนหน้าในคิวโหลดคนเดียวกันไปแล้ว ไม่โหลดซ้ำ
+        if dest.exists() {
+            skip += 1;
+            continue;
+        }
+        let referer = referer_of(url);
+        let r = super::pace::call("pics", || super::fetch::download_with(url, dest, &job.proxy, super::fetch::BROWSER_UA, referer.as_deref()));
+        match r {
+            Ok(()) => ok += 1,
+            Err(e) => bad.push(format!("{} {e}", dest.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default())),
+        }
+    }
+    let mut line = format!("{} ได้ {ok} จาก {} รูป → {}", job.code, job.items.len(), job.dir);
+    if skip > 0 {
+        line.push_str(&format!(" มีอยู่แล้ว {skip}"));
+    }
+    if !bad.is_empty() {
+        line.push_str(&format!(" ไม่ได้ {}", bad.join(", ")));
+    }
+    actlog::note("โหลดรูปนักแสดงลง .actors", &line);
+}
+
+/// โหลดรูปนักแสดงของเรื่องนี้ผ่านคิวเบื้องหลัง · ปิดค่าตั้งหรือปิดออกเน็ตไม่โหลด
 pub fn spawn(app: &AppHandle, meta: JavMeta, movie_path: PathBuf) {
     let (on, online, proxy) = {
         let s = app.state::<SettingsStore>();
@@ -71,25 +136,14 @@ pub fn spawn(app: &AppHandle, meta: JavMeta, movie_path: PathBuf) {
     if !on || !online {
         return;
     }
-    let jobs = plan(&meta, &movie_path);
-    if jobs.is_empty() {
+    let items = plan(&meta, &movie_path);
+    if items.is_empty() {
         return;
     }
-    std::thread::spawn(move || {
-        let (mut ok, mut bad) = (0usize, vec![]);
-        for (url, dest) in &jobs {
-            match super::fetch::download_file(url, dest, &proxy) {
-                Ok(()) => ok += 1,
-                Err(e) => bad.push(format!("{} {e}", dest.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default())),
-            }
-        }
-        let dir = movie_path.parent().map(|d| d.join(DIR).display().to_string()).unwrap_or_default();
-        let mut line = format!("{} ได้ {ok} จาก {} รูป → {dir}", meta.code, jobs.len());
-        if !bad.is_empty() {
-            line.push_str(&format!(" ไม่ได้ {}", bad.join(", ")));
-        }
-        actlog::note("โหลดรูปนักแสดงลง .actors", &line);
-    });
+    let dir = movie_path.parent().map(|d| d.join(DIR).display().to_string()).unwrap_or_default();
+    if let Some(tx) = queue() {
+        let _ = tx.send(Job { code: meta.code, dir, proxy, items });
+    }
 }
 
 #[cfg(test)]

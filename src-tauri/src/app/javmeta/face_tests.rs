@@ -62,3 +62,26 @@ fn window_centers_and_clamps() {
     assert!(window_for(0.05, 0.4).abs() < 1e-6, "ชนขอบซ้าย");
     assert!((window_for(0.95, 0.4) - 0.6).abs() < 1e-6, "ชนขอบขวา");
 }
+
+/// ข้อ 548 ช่วงห่างกว้างกว่าภาพไม่หารศูนย์ · อัตราย่อเพี้ยนไม่ถอด · คะแนนหรือกรอบเป็น NaN ไม่ออกมาเป็นหน้า
+#[test]
+fn decode_survives_bad_stride_scale_and_nan() {
+    let (cls, obj, bbox) = one_cell(0.9);
+    let wide = [Level { stride: SIDE * 2, cls: &cls, obj: &obj, bbox: &bbox }];
+    assert!(decode(&wide, 1.0, 0.5).is_empty(), "ช่วงห่างเกินภาพข้ามไม่พัง");
+    let ok = [Level { stride: 32, cls: &cls, obj: &obj, bbox: &bbox }];
+    assert!(decode(&ok, f32::NAN, 0.5).is_empty());
+    assert!(decode(&ok, f32::INFINITY, 0.5).is_empty());
+    assert_eq!(decode(&ok, 1.0, 0.5).len(), 1, "ค่าปกติยังถอดได้");
+    let (mut c2, o2, b2) = one_cell(0.9);
+    c2[64] = f32::NAN;
+    assert!(decode(&[Level { stride: 32, cls: &c2, obj: &o2, bbox: &b2 }], 1.0, 0.5).is_empty(), "คะแนน NaN ไม่ผ่าน");
+    let (c3, mut o3, b3) = one_cell(0.9);
+    o3[64] = f32::NAN;
+    assert!(decode(&[Level { stride: 32, cls: &c3, obj: &o3, bbox: &b3 }], 1.0, 0.5).is_empty());
+    let (c4, o4, mut b4) = one_cell(0.9);
+    b4[64 * 4 + 2] = f32::NAN;
+    assert!(decode(&[Level { stride: 32, cls: &c4, obj: &o4, bbox: &b4 }], 1.0, 0.5).is_empty(), "กรอบ NaN ไม่ออก");
+    assert_eq!(main_center(&[], f32::NAN, 100.0), None);
+    assert_eq!(main_center(&[], 100.0, 0.0), None);
+}

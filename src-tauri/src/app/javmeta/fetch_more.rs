@@ -46,6 +46,8 @@ pub(super) fn first_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pr
         let run: Run<'a> = match name {
             "FC2" => Box::new(move || {
                 let num = fc2_number(code);
+                // เลขว่างไม่ยิงไปลิงก์ที่ไม่มีเลข (Gemini ชี้ BUGS ข้อ 529)
+                if num.is_empty() { return Err(format!("FC2 อ่านเลขเรื่องจาก {code} ไม่ได้")); }
                 let html = pace::call("FC2", || get(&format!("https://adult.contents.fc2.com/article/{num}/"), proxy))?;
                 parse_fc2(&html, movie_id, code).and_then(|m| checked_code(m, code, "FC2"))
             }),
@@ -69,7 +71,7 @@ pub(super) fn first_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pr
             }),
             "Tokyo-Hot" => Box::new(move || {
                 let q = code.to_ascii_lowercase();
-                let list = pace::call("Tokyo-Hot", || get(&format!("https://my.tokyo-hot.com/product/?q={q}&lang=ja"), proxy))?;
+                let list = pace::call("Tokyo-Hot", || get(&format!("https://my.tokyo-hot.com/product/?q={}&lang=ja", super::fetch::url_part(&q)), proxy))?;
                 let id = parse_tokyohot_search(&list, &q).ok_or_else(|| format!("Tokyo-Hot ไม่มีเรื่อง {q}"))?;
                 let html = pace::call("Tokyo-Hot", || get(&format!("https://my.tokyo-hot.com/product/{id}/?lang=ja"), proxy))?;
                 parse_tokyohot_detail(&html, movie_id, &q)
@@ -111,26 +113,12 @@ pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pro
             }),
             // libredmm ตอบ 202 ตอนยังเตรียมข้อมูล รอแล้วถามซ้ำไม่เกินสามรอบ · มีหลายเรื่องรหัสซ้ำ ถามรหัสที่เว็บแนะนำต่ออีกครั้ง
             "libredmm" => Box::new(move || {
-                let mut ask = code.to_string();
-                let mut redirected = false;
-                for round in 0..3 {
-                    let text = pace::call("libredmm", || get(&format!("https://www.libredmm.com/api/v1/movies/{ask}"), proxy))?;
-                    match parse_libredmm(&text, movie_id, code)? {
-                        Libre::Found(m) => return checked_code(*m, code, "libredmm"),
-                        Libre::Retry(c) if !redirected => {
-                            ask = c;
-                            redirected = true;
-                        }
-                        Libre::Retry(_) => break,
-                        Libre::Pending if round < 2 => std::thread::sleep(std::time::Duration::from_secs(3)),
-                        Libre::Pending => return Err("libredmm ยังเตรียมข้อมูลไม่เสร็จ ลองดึงใหม่อีกครู่".into()),
-                    }
-                }
-                Err(format!("libredmm ไม่มีเรื่อง {code}"))
+                let mut fetch = |ask: &str| pace::call("libredmm", || get(&format!("https://www.libredmm.com/api/v1/movies/{}", super::fetch::url_part(ask)), proxy));
+                libre_ask(code, movie_id, &mut fetch, &|| std::thread::sleep(std::time::Duration::from_secs(3)))
             }),
             // AVE ต้องใส่ lang กับ v ไม่งั้นพาไปหน้า 404 (ลองแล้ว 12 ธ.ค. 2569 ที่อยู่ในโค้ด Javinizer ตอบ 404)
             "AVEntertainment" => Box::new(move || {
-                let list = pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/search?keyword={code}&lang=2&v=1"), proxy))?;
+                let list = pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/search?keyword={}&lang=2&v=1", super::fetch::url_part(code)), proxy))?;
                 let mut why = vec![];
                 for pro in ave_detail_links(&list) {
                     match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code)) {
@@ -146,7 +134,7 @@ pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pro
                     let b = pace::call("DLgetchu", || http_get_bytes(&url, proxy, None, BROWSER_UA, 20))?;
                     Ok(encoding_rs::EUC_JP.decode(&b).0.into_owned())
                 };
-                let list = euc(format!("https://dl.getchu.com/search/search_list.php?search_keyword={code}&action=search"))?;
+                let list = euc(format!("https://dl.getchu.com/search/search_list.php?search_keyword={}&action=search", super::fetch::url_part(code)))?;
                 let id = dlgetchu_pick(&list, code).ok_or_else(|| format!("DLgetchu ไม่มีเรื่อง {code}"))?;
                 parse_dlgetchu(&euc(format!("https://dl.getchu.com/i/item{id}"))?, movie_id, code)
             }),
@@ -178,14 +166,38 @@ pub(super) fn hires_cover(code: &str, proxy: &str, skip: &[String]) -> Option<(&
         }
     }
     for kw in avch_keywords(&label, &number).into_iter().filter(|_| !off("av-channel")) {
-        if let Ok(page) = pace::call("av-channel", || get(&format!("https://www.av-channel.com/keyword/?searchKeyword={kw}"), proxy))
+        if let Ok(page) = pace::call("av-channel", || get(&format!("https://www.av-channel.com/keyword/?searchKeyword={}", super::fetch::url_part(&kw)), proxy))
             && let Some(id) = avch_site_id(&page, &label, &number)
         {
             let img = avch_cover(&id);
-            return wide(&img).then_some(("av-channel", img));
+            // ปกไม่ใช่แบบกว้าง ลองคำค้นถัดไป ไม่จบตรงนี้ (Gemini ชี้ BUGS ข้อ 529)
+            if wide(&img) { return Some(("av-channel", img)); }
         }
     }
     None
+}
+
+/// ถาม libredmm ตามรหัส · เว็บยังเตรียมข้อมูล (Pending) รอแล้วถามซ้ำได้ 2 ครั้ง · บอกให้ถามรหัสอื่น (Retry) ถามรหัสนั้นได้ 1 ครั้ง
+/// เดิมนับรวมเป็นรอบเดียว 3 รอบ ได้ Retry ในรอบสุดท้ายแล้วไม่ได้ถามรหัสใหม่ (Gemini ชี้ BUGS ข้อ 529) · fetch กับ wait ส่งเข้ามา เทสป้อนคำตอบจำลองได้
+pub(super) fn libre_ask(code: &str, movie_id: &str, fetch: &mut dyn FnMut(&str) -> Result<String, String>, wait: &dyn Fn()) -> Result<JavMeta, String> {
+    let mut ask = code.to_string();
+    let (mut pending, mut redirected) = (0, false);
+    loop {
+        let text = fetch(&ask)?;
+        match parse_libredmm(&text, movie_id, code)? {
+            Libre::Found(m) => return checked_code(*m, code, "libredmm"),
+            Libre::Retry(c) if !redirected => {
+                ask = c;
+                redirected = true;
+            }
+            Libre::Retry(_) => return Err(format!("libredmm ไม่มีเรื่อง {code}")),
+            Libre::Pending if pending < 2 => {
+                pending += 1;
+                wait();
+            }
+            Libre::Pending => return Err("libredmm ยังเตรียมข้อมูลไม่เสร็จ ลองดึงใหม่อีกครู่".into()),
+        }
+    }
 }
 
 #[cfg(test)]

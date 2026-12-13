@@ -340,3 +340,30 @@ fn web_grab_rejects_other_movie() {
     let e = code_mismatch("ABF-387", "NHDTC-272").unwrap_or_default();
     assert!(e.contains("ABF-387") && e.contains("NHDTC-272"), "{e}");
 }
+
+/// ข้อ 567 คลังข้อมูลหนังเสียทั้งไฟล์หลักและ .bak ไม่ถือว่าคลังว่าง บันทึกต้องไม่สำเร็จและไม่เขียนทับ · กู้จาก .bak ไม่คัดลอกไฟล์หลักที่เสียทับ .bak
+#[test]
+fn store_refuses_to_overwrite_broken_library() {
+    let dir = std::env::temp_dir().join(format!("medikammer-javmeta-broken-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("jav_meta.json");
+    let bak = path.with_extension("json.bak");
+    std::fs::write(&path, b"{ broken main").ok();
+    std::fs::write(&bak, b"{ broken bak").ok();
+    let store = JavMetaStore::load(path.clone());
+    assert!(store.upsert(JavMeta { movie_id: "id-1".into(), code: "ABC-001".into(), ..Default::default() }).is_err(), "ห้ามบันทึกทับคลังที่อ่านไม่ได้");
+    assert!(store.get("id-1").is_none(), "ไม่ค้างในหน่วยความจำ");
+    assert_eq!(std::fs::read(&path).unwrap_or_default(), b"{ broken main", "ไฟล์หลักไม่ถูกทับ");
+    assert_eq!(std::fs::read(&bak).unwrap_or_default(), b"{ broken bak", "ไฟล์สำรองไม่ถูกทับ");
+    // ไฟล์หลักเสียแต่ .bak ดี ใช้ .bak · บันทึกแล้ว .bak ยังเป็นของดีเดิม ไม่ใช่ไฟล์หลักที่เสีย
+    std::fs::write(&bak, br#"{"id-0":{"movieId":"id-0","code":"OLD-001"}}"#).ok();
+    let store = JavMetaStore::load(path.clone());
+    assert!(store.get("id-0").is_some(), "กู้จาก .bak");
+    assert!(store.upsert(JavMeta { movie_id: "id-1".into(), code: "ABC-001".into(), ..Default::default() }).is_ok());
+    let b = String::from_utf8(std::fs::read(&bak).unwrap_or_default()).unwrap_or_default();
+    assert!(b.contains("OLD-001") && !b.contains("broken"), ".bak ไม่ถูกทับด้วยไฟล์หลักที่เสีย");
+    let reloaded = JavMetaStore::load(path);
+    assert!(reloaded.get("id-0").is_some() && reloaded.get("id-1").is_some(), "เรื่องเดิมจาก .bak กับเรื่องใหม่อยู่ครบ");
+    let _ = std::fs::remove_dir_all(&dir);
+}

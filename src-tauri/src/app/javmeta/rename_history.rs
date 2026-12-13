@@ -32,7 +32,7 @@ pub struct Batch {
     pub pairs: Vec<(String, String)>,
 }
 
-/// ที่หน้าจอเห็นต่อชุด · files คือคู่ที่ยังย้อนได้ · movies คือไฟล์ที่ไม่ใช่ไฟล์ข้างเคียง (นับจากคู่แรกของแต่ละเรื่อง)
+/// ที่หน้าจอเห็นต่อชุด · files คือคู่ที่ยังย้อนได้ · first_from first_to คือคู่แรกของชุด (Gemini ชี้ BUGS ข้อ 535 ลบคำอธิบายช่อง movies ที่ไม่มีแล้ว)
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BatchInfo {
@@ -132,8 +132,10 @@ pub(crate) fn append_log(path: &Path, rows: &[[String; 5]]) {
     if rows.is_empty() {
         return;
     }
-    let fresh = !path.exists();
+    // สร้างโฟลเดอร์แม่ให้ · ไฟล์ว่าง 0 ไบต์ก็ใส่ BOM กับหัวตาราง (เดิมดูแค่ว่ามีไฟล์ไหม · Gemini ชี้ BUGS ข้อ 535)
+    if let Some(dir) = path.parent() { let _ = fs::create_dir_all(dir); }
     let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) else { return };
+    let fresh = f.metadata().is_ok_and(|m| m.len() == 0);
     let mut s = String::new();
     if fresh {
         s.push('\u{feff}');
@@ -149,12 +151,14 @@ fn load_all(app: &AppHandle) -> Result<(PathBuf, Vec<Batch>), String> {
     let f = history_file(app).ok_or("หาไฟล์ประวัติการเปลี่ยนชื่อไม่เจอ")?;
     let mut hist: Vec<Batch> = super::jsonfile::load(&f)?.data;
     if let Some(old) = legacy_file(app).filter(|p| p.exists()) {
-        let legacy: Vec<(String, String)> = super::jsonfile::read_or_default(&old);
-        if absorb_legacy(&mut hist, legacy) {
-            save_all(&f, &mut hist)?;
+        // อ่านไฟล์เดิมได้ถึงจะย้ายแล้วลบ · อ่านไม่ได้ชั่วคราวเก็บไว้ลองรอบหน้า (เดิมอ่านไม่ได้ได้ลิสต์ว่างแล้วลบทิ้ง ประวัติรุ่นเก่าหาย · Gemini ชี้ BUGS ข้อ 535)
+        if let Ok(legacy) = super::jsonfile::load::<Vec<(String, String)>>(&old) {
+            if absorb_legacy(&mut hist, legacy.data) {
+                save_all(&f, &mut hist)?;
+            }
+            let _ = fs::remove_file(&old);
         }
         // ย้ายเข้าทะเบียนสำเร็จแล้วค่อยลบไฟล์เดิม บันทึกไม่ได้ ไฟล์เดิมยังอยู่
-        let _ = fs::remove_file(&old);
     }
     Ok((f, hist))
 }
@@ -180,16 +184,16 @@ pub(super) fn record(app: &AppHandle, id: &str, new_pairs: &[(String, String)]) 
     let _one = LOCK.lock_or_recover();
     let Some(f) = history_file(app) else { return };
     let at = now_text();
-    let mut added = false;
-    let _ = super::jsonfile::update::<Vec<Batch>>(&f, |h| {
+    // จดบันทึกเฉพาะตอนเขียนทะเบียนลงดิสก์สำเร็จจริง (เดิมตั้งธงก่อนเขียน · Gemini ชี้ BUGS ข้อ 535)
+    let saved = super::jsonfile::update::<Vec<Batch>>(&f, |h| {
         match h.iter_mut().find(|b| b.id == id) {
             Some(b) => b.pairs.extend_from_slice(new_pairs),
             None => h.push(Batch { id: id.to_string(), at: at.clone(), pairs: new_pairs.to_vec() }),
         }
         tidy(h);
-        added = true;
-    });
-    if added && let Some(log) = log_file(app) {
+    })
+    .is_ok();
+    if saved && let Some(log) = log_file(app) {
         let rows: Vec<[String; 5]> = new_pairs.iter().map(|(a, b)| [at.clone(), id.to_string(), "เปลี่ยนชื่อ".into(), a.clone(), b.clone()]).collect();
         append_log(&log, &rows);
     }
@@ -211,17 +215,24 @@ pub fn jav_rename_undo_count(app: AppHandle) -> usize {
 
 /// ย้อนชุดที่เลือก (ไม่ส่งชื่อชุดคือชุดล่าสุด) ไล่จากท้ายมาหน้า · ไฟล์ที่มีชื่อเดิมอยู่แล้วไม่เขียนทับ ข้ามและบอก
 /// คู่ที่ข้ามยังจดไว้ในชุดนั้น กดย้อนซ้ำได้ (AUDIT-2026-12-12 ข้อ 29) · ชุดเก่าที่ชุดหลังเปลี่ยนชื่อไฟล์เดิมอีกรอบ ไฟล์นั้นข้าม ย้อนชุดหลังก่อน
+/// ทำงานเบื้องหลัง ย้อนชุดใหญ่หน้าจอไม่ค้าง (คำสั่งแบบธรรมดาของ Tauri ทำงานบนเธรดหลักของหน้าต่าง · Gemini ถาม BUGS ข้อ 535)
 #[tauri::command]
-pub fn jav_rename_undo(app: AppHandle, id: Option<String>) -> Result<usize, String> {
+pub async fn jav_rename_undo(app: AppHandle, id: Option<String>) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || undo_now(app, id)).await.map_err(|e| e.to_string())?
+}
+
+fn undo_now(app: AppHandle, id: Option<String>) -> Result<usize, String> {
     let _one = LOCK.lock_or_recover();
     let (f, mut hist) = load_all(&app)?;
     let i = pick_index(&hist, id.as_deref()).ok_or("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้")?;
     let Some(batch) = hist.get_mut(i) else { return Err("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้".into()) };
     let (done, left) = super::rename::undo_all(&batch.pairs, &|a, b| super::rename::move_safe(a, b));
     let bid = batch.id.clone();
-    let back: Vec<(String, String)> = batch.pairs.iter().filter(|p| !left.contains(p)).cloned().collect();
+    let left_set: std::collections::HashSet<&(String, String)> = left.iter().collect();
+    let back: Vec<(String, String)> = batch.pairs.iter().filter(|p| !left_set.contains(p)).cloned().collect();
     batch.pairs = left.clone();
-    save_all(&f, &mut hist)?;
+    // ย้อนไม่ได้สักไฟล์ ทะเบียนเหมือนเดิม ไม่ต้องเขียนซ้ำ
+    if done > 0 { save_all(&f, &mut hist)?; }
     if let Some(log) = log_file(&app) {
         let at = now_text();
         let rows: Vec<[String; 5]> = back.iter().rev().map(|(a, b)| [at.clone(), bid.clone(), "ย้อนกลับ".into(), b.clone(), a.clone()]).collect();

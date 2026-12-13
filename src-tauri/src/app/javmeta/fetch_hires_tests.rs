@@ -54,3 +54,16 @@ fn avchannel_site_id_and_cover() {
     assert_eq!(avch_site_id(page, "KMDS", "80"), None);
     assert_eq!(avch_cover("KMDS-00078"), "https://img2.av-channel.com/pict/K/KMDS-00078/P/pac_a.jpg");
 }
+
+/// ข้อ 552 กล่องผลค้นหามีกล่องย่อยซ้อน · เจอ SOS ก่อน SOF คืนว่าง · ลิงก์รูปมี ?v=1
+#[test]
+fn hires_nested_div_sos_and_query() {
+    let html = r#"<div id="searchResult"><div class="a"><div><a href="/avod/detail/?id=11">a</a></div></div><div><a href="/avod/detail/?id=22">b</a></div><a href="/avod/detail/?id=33">c</a></div>"#;
+    assert_eq!(xcity_detail_links(html).len(), 3, "กล่องย่อยซ้อนไม่ตัดลิงก์");
+    let mut b = vec![0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x08];
+    b.extend(jpeg(0xC0, 800, 538).into_iter().skip(2));
+    assert_eq!(jpeg_size(&b), None, "เจอข้อมูลภาพก่อนขนาด เลิก");
+    let page = r#"<span id="hinban">STAR835</span><a href="//faws.xcity.jp/package-b/large/image/maker/sod/star835/b_1.jpg?v=1">"#;
+    assert_eq!(xcity_spread(page, "star", "835").as_deref(), Some("https://fs.xcity.jp/imgsrc/image/maker/sod/star835/b_1.jpg"));
+    assert_eq!(avch_cover(" kmds-00078 "), "https://img2.av-channel.com/pict/K/KMDS-00078/P/pac_a.jpg");
+}

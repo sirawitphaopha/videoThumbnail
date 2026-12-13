@@ -45,10 +45,12 @@ pub fn parse_nfo(xml: &str, movie_id: &str) -> Result<JavMeta, String> {
                 } else if cur == "thumb" {
                     a.thumb = text.to_string();
                 } else if cur == "altname" {
-                    if text.is_ascii() {
-                        a.romaji = text.to_string();
-                    } else {
-                        a.kanji = text.to_string();
+                    // ชื่ออื่นไม่ทับชื่อหลักที่มีแล้ว เก็บเป็นชื่ออื่นแทน (Gemini ชี้ BUGS ข้อ 565)
+                    let slot = if text.is_ascii() { &mut a.romaji } else { &mut a.kanji };
+                    if slot.is_empty() {
+                        *slot = text.to_string();
+                    } else if slot != text && a.name != text && !a.aliases.iter().any(|x| x == text) {
+                        a.aliases.push(text.to_string());
                     }
                 }
             }
@@ -65,7 +67,8 @@ pub fn parse_nfo(xml: &str, movie_id: &str) -> Result<JavMeta, String> {
             "originaltitle" if meta.title_orig.is_empty() => meta.title_orig = text.to_string(),
             "title" if meta.title_en.is_empty() => meta.title_en = text.to_string(),
             "premiered" | "releasedate" | "release" if meta.release_date.is_empty() => {
-                meta.release_date = text.to_string();
+                // 2021/02/18 หรือมีเวลาต่อท้าย เป็น 2021-02-18 (Gemini ชี้ BUGS ข้อ 565)
+                meta.release_date = text.replace('/', "-").chars().take(10).collect();
             }
             "studio" | "maker" if meta.studio.is_empty() => meta.studio = text.to_string(),
             "label" if meta.label.is_empty() => meta.label = text.to_string(),
@@ -88,6 +91,10 @@ pub fn parse_nfo(xml: &str, movie_id: &str) -> Result<JavMeta, String> {
         if !a.name.is_empty() && !meta.actresses.iter().any(|x| x.name == a.name) {
             meta.actresses.push(a);
         }
+    }
+    // ไฟล์ที่โปรแกรมเขียนเอง ไม่มีชื่ออังกฤษ ใส่ชื่อญี่ปุ่นใน <title> · อ่านกลับแล้วไม่ให้ชื่ออังกฤษเป็นชื่อญี่ปุ่นซ้ำ (Gemini ชี้ BUGS ข้อ 565)
+    if !meta.title_orig.is_empty() && meta.title_en == meta.title_orig && !meta.title_en.is_ascii() {
+        meta.title_en.clear();
     }
     if meta.title_orig.is_empty() && !meta.title_en.is_empty() {
         meta.title_orig = meta.title_en.clone();
@@ -112,7 +119,7 @@ pub fn nfo_name(a: &Actress) -> &str {
 
 pub fn render_nfo(m: &JavMeta) -> String {
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<movie>\n");
-    out.push_str(&elem("title", if !m.title_en.is_empty() { &m.title_en } else { &m.title_orig }));
+    out.push_str(&elem("title", if !m.title_en.trim().is_empty() { &m.title_en } else { &m.title_orig }));
     out.push_str(&elem("originaltitle", &m.title_orig));
     out.push_str(&elem("num", &m.code));
     if !m.code.trim().is_empty() {
@@ -165,8 +172,9 @@ pub fn render_nfo(m: &JavMeta) -> String {
 }
 
 /// ชื่อที่ใช้เทียบแท็กชั้นบนสุด · uniqueid กับ thumb แยกตามชนิด (type aspect) รหัสอ้างอิงของ JavDB กับปกแนวนอนเดิมจึงไม่หาย
+/// ตัวพิมพ์ไม่ต่างกัน <Title> ในไฟล์เดิมคือ <title> ไม่ต่อท้ายซ้ำ (Gemini ชี้ BUGS ข้อ 565)
 fn key_of(e: &quick_xml::events::BytesStart) -> String {
-    let name = e.name().as_ref().to_string();
+    let name = e.name().as_ref().to_ascii_lowercase();
     let attr = match name.as_str() {
         "uniqueid" => "type",
         "thumb" => "aspect",
@@ -175,8 +183,8 @@ fn key_of(e: &quick_xml::events::BytesStart) -> String {
     let v = e
         .attributes()
         .flatten()
-        .find(|a| a.key.as_ref() == attr)
-        .map(|a| a.value.to_string())
+        .find(|a| a.key.as_ref().eq_ignore_ascii_case(attr))
+        .map(|a| a.value.to_ascii_lowercase())
         .unwrap_or_default();
     format!("{name}:{v}")
 }
@@ -193,7 +201,7 @@ fn top_parts(xml: &str) -> Option<Vec<(String, String)>> {
         match r.read_event() {
             Ok(Event::Start(e)) => {
                 depth += 1;
-                if depth == 1 { in_movie = e.name().as_ref() == "movie"; }
+                if depth == 1 { in_movie = e.name().as_ref().eq_ignore_ascii_case("movie"); }
                 if depth == 2 && in_movie { start = before; key = key_of(&e); }
             }
             Ok(Event::Empty(e)) => {
@@ -203,6 +211,8 @@ fn top_parts(xml: &str) -> Option<Vec<(String, String)>> {
             }
             Ok(Event::End(_)) => {
                 if depth == 2 && in_movie { out.push((key.clone(), xml.get(start..r.buffer_position() as usize).unwrap_or_default().to_string())); }
+                // ปิด </movie> แล้ว แท็กที่ตามมาไม่ใช่ของ <movie> (Gemini ชี้ BUGS ข้อ 565)
+                if depth == 1 { in_movie = false; }
                 depth = depth.saturating_sub(1);
             }
             Ok(Event::Eof) => break,

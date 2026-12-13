@@ -29,3 +29,18 @@ fn bundled_table_loads_and_finds_known_names() {
     assert!(a.thumb.starts_with("https://pics.dmm.co.jp/"), "{a:?}");
     assert_eq!(s.romaji("HASHIMOTO ARINA").map(|x| x.kanji.as_str()), Some("橋本ありな"));
 }
+
+/// ข้อ 563 ค้นชื่อญี่ปุ่นมีวรรค · อักษรโรมันวรรคซ้ำ · รูป nowprinting เป็นค่าว่าง · แถวซ้ำเติมรูปที่ขาด
+#[test]
+fn seed_keys_ignore_spaces_and_clean_thumbs() {
+    let csv = "\"FullName\",\"LastName\",\"FirstName\",\"JapaneseName\",\"ThumbUrl\",\"Alias\"\n\
+        \"Mikami Yua\",\"\",\"\",\"三上悠亜\",\"https://x/nowprinting.gif\",\"\"\n\
+        \"Mikami  Yua\",\"\",\"\",\"三上 悠亜\",\"http://x/yua.jpg\",\"\"\n\
+        \"Aoi Rena\",\"\",\"\",\"あおいれな\",\"ftp://x/a.jpg\",\"\"\n";
+    let s = build(csv);
+    let y = s.kanji("三上 悠亜").map(|a| (a.kanji.as_str(), a.thumb.as_str()));
+    assert_eq!(y, Some(("三上悠亜", "https://x/yua.jpg")), "วรรคไม่ต่าง เติมรูปจากแถวซ้ำ http เป็น https");
+    assert!(s.romaji("mikami   yua").is_some(), "วรรคซ้ำไม่ต่าง");
+    assert_eq!(s.kanji("あおいれな").map(|a| a.thumb.as_str()), Some(""), "ไม่ใช่ลิงก์เว็บเป็นค่าว่าง");
+    assert_eq!(clean_thumb("https://x/NowPrinting.jpg"), "");
+}

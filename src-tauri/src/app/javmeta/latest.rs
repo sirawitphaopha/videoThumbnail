@@ -9,7 +9,8 @@ use std::fs;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use super::fetch::{download_with, http_get_timeout, BROWSER_UA};
+use super::fetch::{cache_dir, download_with, http_get_timeout, BROWSER_UA};
+use super::fetch_html::{attr_value, between};
 use super::pace;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
@@ -26,14 +27,17 @@ pub struct LatestItem {
     pub thumb_url: String,
 }
 
-fn between<'a>(s: &'a str, a: &str, b: &str) -> Option<&'a str> {
-    let i = s.find(a)? + a.len();
-    let j = s[i..].find(b)? + i;
-    Some(&s[i..j])
-}
-
-fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    between(tag, &format!("{name}=\""), "\"")
+/// ลิงก์รูปปกเล็กเป็นลิงก์เต็ม · // เติม https: · / เดี่ยวต่อชื่อเว็บ (Gemini ชี้ BUGS ข้อ 561)
+fn full_thumb(thumb: &str) -> String {
+    if thumb.starts_with("//") {
+        format!("https:{thumb}")
+    } else if thumb.starts_with("http://") || thumb.starts_with("https://") {
+        thumb.to_string()
+    } else if thumb.starts_with('/') {
+        format!("https://www.javbus.com{thumb}")
+    } else {
+        String::new()
+    }
 }
 
 /// แกะรายการจากหน้า JavBus · กล่องละเรื่อง <a class="movie-box"> มีรูป ชื่อเรื่อง และ <date>รหัส</date> / <date>วันออก</date>
@@ -43,13 +47,14 @@ pub fn parse_javbus_list(html: &str) -> Vec<LatestItem> {
         let end = chunk.find("</a>").unwrap_or(chunk.len());
         let c = &chunk[..end];
         let img = between(c, "<img", ">").unwrap_or_default();
-        let thumb = attr(img, "src").unwrap_or_default();
-        let title = attr(img, "title").unwrap_or_default().trim().to_string();
+        // ใช้ตัวอ่านกลาง ถอด &amp; &quot; รับทั้งเครื่องหมายคำพูดเดี่ยวคู่ (Gemini ชี้ BUGS ข้อ 561)
+        let thumb = attr_value(img, "src").unwrap_or_default();
+        let title = attr_value(img, "title").unwrap_or_default().trim().to_string();
         let mut dates = c.split("<date>").skip(1).filter_map(|d| d.split("</date>").next()).map(str::trim);
         let code = dates.next().unwrap_or_default().to_string();
         let date = dates.next().unwrap_or_default().to_string();
         if code.is_empty() { continue; }
-        let thumb_url = if thumb.starts_with("http") { thumb.to_string() } else if thumb.starts_with('/') { format!("https://www.javbus.com{thumb}") } else { String::new() };
+        let thumb_url = full_thumb(thumb.trim());
         out.push(LatestItem { code, title, date, thumb_url });
     }
     out
@@ -68,7 +73,9 @@ pub async fn jav_latest(app: AppHandle, page: u32) -> Result<Vec<LatestItem>, St
     let proxy = online_proxy(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let url = if page <= 1 { "https://www.javbus.com/".to_string() } else { format!("https://www.javbus.com/page/{page}") };
-        let html = pace::call("JavBus", || http_get_timeout(&url, &proxy, Some(JAVBUS_COOKIE), BROWSER_UA, 50))?;
+        // พ่วงคุกกี้ที่ได้จากหน้าต่างเว็บ เหมือนตัวดึงข้อมูลหนัง JavBus ขึ้นด่าน Cloudflare ก็ยังผ่าน (Gemini ชี้ BUGS ข้อ 561)
+        let cookie = super::webcookie::cookie_for(&app, "javbus.com", JAVBUS_COOKIE);
+        let html = pace::call("JavBus", || http_get_timeout(&url, &proxy, Some(&cookie), BROWSER_UA, 50))?;
         let list = parse_javbus_list(&html);
         if list.is_empty() {
             return Err(if html.contains("Age Verification") { "JavBus ขึ้นหน้ายืนยันอายุ อ่านรายการไม่ได้".into() } else { "อ่านรายการเรื่องใหม่จาก JavBus ไม่ได้ หน้าเว็บอาจเปลี่ยนแบบ".into() });
@@ -83,13 +90,24 @@ pub async fn jav_latest(app: AppHandle, page: u32) -> Result<Vec<LatestItem>, St
 #[tauri::command]
 pub async fn jav_latest_thumb(app: AppHandle, url: String, code: String) -> Result<String, String> {
     let proxy = online_proxy(&app)?;
-    if !url.starts_with("https://") { return Err("ลิงก์รูปไม่ถูกต้อง".into()); }
-    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("jav_covers").join("latest");
+    let url = url.trim().to_string();
+    if !url.starts_with("https://") && !url.starts_with("http://") { return Err("ลิงก์รูปไม่ถูกต้อง".into()); }
+    // เก็บในแคช กดล้างแคชในหน้าตั้งค่าได้ (เดิมอยู่ jav_covers/latest สะสมไม่มีวันหมด · Gemini ชี้ BUGS ข้อ 561)
+    let dir = cache_dir(&app)?.join("latest");
+    let code = code.trim().to_ascii_uppercase();
     tauri::async_runtime::spawn_blocking(move || {
         fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
         let key: String = code.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+        if key.is_empty() { return Err("รหัสหนังไม่ถูกต้อง".into()); }
         let dest = dir.join(format!("{key}.jpg"));
-        if !dest.is_file() { pace::call("pics", || download_with(&url, &dest, &proxy, BROWSER_UA, Some("https://www.javbus.com/")))?; }
+        // แคชต้องเป็นรูปที่อ่านได้ · โหลดมาแล้วไม่ใช่รูป (หน้า HTML ผิดพลาด) ลบทิ้ง ไม่ค้างถาวร (Gemini ชี้ BUGS ข้อ 561)
+        if !(dest.is_file() && image::image_dimensions(&dest).is_ok()) {
+            pace::call("pics", || download_with(&url, &dest, &proxy, BROWSER_UA, Some("https://www.javbus.com/")))?;
+            if let Err(e) = image::image_dimensions(&dest) {
+                let _ = fs::remove_file(&dest);
+                return Err(format!("รูปที่โหลดมาเปิดไม่ได้ {e}"));
+            }
+        }
         Ok(dest.to_string_lossy().to_string())
     })
     .await
@@ -99,6 +117,16 @@ pub async fn jav_latest_thumb(app: AppHandle, url: String, code: String) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ข้อ 561 ลิงก์ // เติม https: · ชื่อเรื่องถอด &amp;
+    #[test]
+    fn javbus_list_protocol_relative_and_unescape() {
+        let html = r#"<a class="movie-box" href="x"><img src="//cdn.javbus.com/a.jpg" title="A &amp; B"><date>ABC-001</date> / <date>2027-01-07</date></a>"#;
+        let l = parse_javbus_list(html);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].thumb_url, "https://cdn.javbus.com/a.jpg");
+        assert_eq!(l[0].title, "A & B");
+    }
 
     #[test]
     fn javbus_list_fixture() {

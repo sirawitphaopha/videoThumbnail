@@ -35,7 +35,9 @@ pub(super) fn blocked_of(url: &Url, tab: &str, popup: bool) -> Option<Blocked> {
     if !matches!(url.scheme(), "http" | "https") {
         return None;
     }
-    let host = url.host_str()?.trim_start_matches("www.").to_ascii_lowercase();
+    // ตัวเล็กก่อนแล้วตัด www. ครั้งเดียว (Gemini ชี้ BUGS ข้อ 540)
+    let low = url.host_str()?.to_ascii_lowercase();
+    let host = low.strip_prefix("www.").unwrap_or(&low).to_string();
     if host.is_empty() {
         return None;
     }
@@ -62,6 +64,11 @@ pub(super) fn forget_tab(tab: &str) {
     }
 }
 
+/// ล้างป้ายลิงก์ถูกกัน ตอนหน้าต่างเว็บปิด (BUGS ข้อ 541)
+pub(super) fn clear() {
+    *BLOCKED.lock_or_recover() = None;
+}
+
 fn take() -> Option<Blocked> {
     BLOCKED.lock_or_recover().take()
 }
@@ -76,8 +83,15 @@ pub(super) fn external_ok(s: &str) -> Result<Url, String> {
 #[tauri::command]
 pub async fn jav_browser_allow_blocked(app: AppHandle) -> Result<(), String> {
     let b = take().ok_or_else(|| "ไม่มีลิงก์ที่ถูกกันอยู่".to_string())?;
+    // ลิงก์ต้องอ่านได้ก่อนถึงจะอนุญาตโดเมน · ลิงก์เสียก็แจ้งแถบบนให้ป้ายหาย (เดิมอนุญาตก่อนแล้วค่อยพบว่าเสีย ป้ายค้าง · Gemini ชี้ BUGS ข้อ 540)
+    let url: Url = match b.url.parse() {
+        Ok(u) => u,
+        Err(e) => {
+            notify(&app);
+            return Err(format!("ลิงก์ไม่ถูกต้อง {e}"));
+        }
+    };
     allow_host(&b.host);
-    let url: Url = b.url.parse().map_err(|e| format!("ลิงก์ไม่ถูกต้อง {e}"))?;
     let tab = tauri::Manager::get_webview(&app, &b.tab);
     let res = match (b.popup, tab) {
         (false, Some(v)) => v.navigate(url).map_err(|e| format!("เปิดหน้าเว็บไม่ได้ {e}")),
@@ -96,16 +110,29 @@ pub async fn jav_browser_dismiss_blocked(app: AppHandle) {
 /// เปิดในเบราว์เซอร์จริงของเครื่อง · ไม่ส่งลิงก์มา ใช้ลิงก์ที่ถูกกันก่อน แล้วค่อยแท็บที่เลือกอยู่
 #[tauri::command]
 pub async fn jav_browser_open_external(app: AppHandle, url: Option<String>) -> Result<(), String> {
+    // เปิดลิงก์ที่ถูกกันให้สำเร็จก่อน แล้วค่อยล้างป้ายกับแจ้งแถบบน · ส่งลิงก์มาเองไม่ต้องแจ้ง (Gemini ชี้ BUGS ข้อ 540)
+    let mut from_blocked = false;
     let s = match url.filter(|s| !s.trim().is_empty()) {
         Some(s) => s,
-        None => match take() {
-            Some(b) => b.url,
+        None => match current() {
+            Some(b) => {
+                from_blocked = true;
+                b.url
+            }
             None => active(&app).and_then(|v| v.url().ok()).map(|u| u.to_string()).ok_or_else(|| "ยังไม่มีแท็บที่เปิดอยู่".to_string())?,
         },
     };
     let u = external_ok(&s)?;
-    notify(&app);
-    app.opener().open_url(u.as_str(), None::<&str>).map_err(|e| format!("เปิดเบราว์เซอร์ไม่ได้ {e}"))
+    app.opener().open_url(u.as_str(), None::<&str>).map_err(|e| format!("เปิดเบราว์เซอร์ไม่ได้ {e}"))?;
+    if from_blocked {
+        let mut g = BLOCKED.lock_or_recover();
+        if g.as_ref().is_some_and(|b| b.url == s) {
+            *g = None;
+        }
+        drop(g);
+        notify(&app);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

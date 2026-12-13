@@ -18,8 +18,9 @@ export function proseLines(text) {
     .replace(/`[^`]*`/g, " ")
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/[A-Za-z]:[\\/][^\s|]*/g, " ")
-    .replace(/(?:\.{0,2}\/)?[\w.-]+(?:\/[\w.-]+)+/g, " ")
-    .replace(/\b[\w-]+\.(?:rs|ts|tsx|mjs|js|json|md|css|html|toml|ps1|sh|py|csv|nfo|mkv|txt)\b/g, " "));
+    // ที่อยู่ไฟล์แบบ / และ \ ของ Windows (src-tauri\src\app · Gemini เสนอ BUGS ข้อ 528)
+    .replace(/(?:\.{0,2}[\\/])?[\w.-]+(?:[\\/][\w.-]+)+/g, " ")
+    .replace(/\b[\w-]+\.(?:rs|ts|tsx|mjs|js|json|md|css|html|toml|ps1|sh|py|csv|nfo|mkv|txt|jpg|jpeg|png|webp|mp4|srt|ass|yml|yaml|lock|exe|bat|svg)\b/g, " "));
 }
 
 /** คำอังกฤษที่เป็นประโยค · ตัดชื่อเทคนิคออก (มีขีด ขีดล่าง ตัวเลข ตัวใหญ่กลางคำ หรือตัวใหญ่ทั้งคำ เช่น check-convert grab_full JavDB BUGS) */
@@ -27,9 +28,12 @@ export function proseWords(l) {
   return l.split(/[^A-Za-z0-9_\-]+/).filter((w) => /^[A-Za-z]{2,}$/.test(w) && !/^[A-Z]{2,}$/.test(w) && !/[a-z][A-Z]/.test(w));
 }
 
+/** คำโครงสร้างประโยคอังกฤษ · ประโยคสั้นอย่าง Looks good. Let me check. มีไม่ถึง 3 คำแต่เป็นประโยคชัด (Gemini เสนอ BUGS ข้อ 528) */
+export const EN_STOP = new Set("the a an is are was were be been will would should can could do does did have has had let me this that these those with from into for to of in on at now here next then all done fixed checking updating running looking trying seems looks works good ok it its".split(" "));
+
 /** บรรทัดที่เป็นภาษาอังกฤษ
  * ① คำอังกฤษตั้งแต่ 3 คำและไม่มีอักษรไทย
- * ② ประโยคอังกฤษที่แปะคำไทยไว้นิดเดียว คำอังกฤษที่เป็นประโยคตั้งแต่ 4 คำ และตัวอักษรของคำเหล่านั้นมากกว่าอักษรไทยในบรรทัด
+ * ② ประโยคอังกฤษที่แปะคำไทยไว้นิดเดียว คำอังกฤษที่เป็นประโยคตั้งแต่ 5 คำ และตัวอักษรของคำเหล่านั้นมากกว่าอักษรไทยสองเท่า (BUGS ข้อ 521 เกณฑ์ 4 คำจับบรรทัดไทยที่มีชื่อคำสั่ง just check just audit ผิด)
  * (BUGS ข้อ 502 เดิมมีแค่ ① ประโยคอย่าง While the tests run, แคลร์ will update BUGS หลุดผ่านเพราะมีคำว่า แคลร์ คำเดียว) */
 export function englishLines(text) {
   const out = [];
@@ -37,10 +41,17 @@ export function englishLines(text) {
   const prose = proseLines(text);
   for (let i = 0; i < prose.length; i++) {
     const l = prose[i];
-    const thai = (l.match(/[\u0E00-\u0E7F]/g) ?? []).length;
+    // นับเฉพาะพยัญชนะกับสระหลักของไทย สระบนล่างกับวรรณยุกต์ไม่นับ ข้อความไทยไม่พองเกินจริง (Gemini เสนอ BUGS ข้อ 528)
+    const thai = (l.match(/[\u0E00-\u0E7F]/g) ?? []).filter((c) => !/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(c)).length;
+    const w = proseWords(l);
+    const stops = w.filter((x) => EN_STOP.has(x.toLowerCase())).length;
+    const iStart = /^\s*(?:[-*>]\s*|\d+\.\s*)?I(?:'m|'ll|'ve|'d)?\s/.test(l);
     let bad;
-    if (thai === 0) bad = (l.match(/[A-Za-z]{2,}/g) ?? []).length >= 3;
-    else { const w = proseWords(l); bad = w.length >= 4 && w.join("").length > thai; }
+    if (thai === 0) {
+      // ชื่อฟังก์ชันชื่อไฟล์คำเดียวไม่นับ (ใช้ proseWords ด้วย) · บรรทัดตาราง (รายชื่อนักแสดง) นับเฉพาะเมื่อมีคำโครงสร้างประโยค (แคลร์ปรับเพิ่ม)
+      if (l.trim().startsWith("|")) bad = w.length >= 2 && stops >= 1;
+      else bad = w.length >= 3 || (w.length >= 2 && stops >= 1) || (iStart && w.length >= 1);
+    } else bad = (w.length >= 5 && w.join("").length > thai * 2) || (w.length >= 3 && stops >= 2);
     if (bad) out.push((raw[i] ?? l).trim().slice(0, 120));
   }
   return out;
@@ -65,6 +76,8 @@ async function scan(path, start) {
   return bad;
 }
 
+const PRE = process.argv.includes("--pre");
+
 async function main() {
   let input = "";
   for await (const chunk of process.stdin) input += chunk;
@@ -82,6 +95,13 @@ async function main() {
   writeFileSync(stateFile, JSON.stringify({ size }));
   if (!bad.length) return;
   const list = bad.slice(0, 4).map((b, i) => `${i + 1}. ${b}`).join("\n");
+  // โหมดก่อนเรียกเครื่องมือ (PreToolUse) กันทันทีระหว่างรอบ ไม่ต้องรอจบคำตอบ (BUGS ข้อ 515 พี่กันสั่ง "แก้เดี๋ยวนี้")
+  // ออกด้วยรหัส 2 เครื่องมือนั้นไม่ทำงาน ข้อความใน stderr ส่งกลับให้แคลร์
+  if (PRE) {
+    process.stderr.write(`ข้อความก่อนเรียกเครื่องมือเป็นภาษาอังกฤษ ${bad.length} บรรทัด (BUGS ข้อ 465 515) เครื่องมือนี้ยังไม่ได้ทำงาน\n${list}\nพิมพ์ข้อความภาษาไทยแก้ให้พี่กันก่อน แล้วค่อยเรียกเครื่องมือใหม่`);
+    process.exitCode = 2;
+    return;
+  }
   process.stdout.write(JSON.stringify({
     decision: "block",
     reason: `พิมพ์ถึงพี่กันเป็นภาษาอังกฤษ ${bad.length} บรรทัด (BUGS ข้อ 465) ทุกบรรทัดที่พิมพ์นอกเครื่องมือต้องเป็นภาษาไทย รวมบรรทัดสั้นคั่นระหว่างงาน\n${list}\nส่งข้อความภาษาไทยแก้แล้วค่อยจบรอบ`,

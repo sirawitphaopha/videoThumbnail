@@ -75,6 +75,8 @@ pub fn prefix_of_cid(cid: &str) -> Option<(String, String)> {
     }
     if i == 0 { return None; }
     let (label, _) = split_cid(&low)?;
+    // หลังเลขนำหน้าต้องเป็นชื่อค่ายพอดี · เลขนำหน้าเกิน 4 หลักหรือค่ายที่มีเลขในชื่อ (3DSVR) เดิมจำเลขค่ายแหว่ง (Gemini ชี้ BUGS ข้อ 534)
+    if !low[i..].starts_with(&label.to_ascii_lowercase()) { return None; }
     Some((label, low[..i].to_string()))
 }
 
@@ -85,7 +87,8 @@ pub(crate) fn cid_of_cover_name(filename: &str) -> Option<String> {
     let tok = stem.split([' ', '(']).next().unwrap_or_default();
     let body = if let Some(b) = tok.strip_suffix("pl").or_else(|| tok.strip_suffix("ps")) {
         b
-    } else if let Some(i) = tok.rfind("jp-") {
+    } else if let Some(i) = tok.rfind("jp-").filter(|&i| { let rest = &tok[i + 3..]; !rest.is_empty() && rest.bytes().all(|c| c.is_ascii_digit()) }) {
+        // หลัง jp- ต้องเป็นตัวเลขล้วน (Gemini ชี้ BUGS ข้อ 534)
         &tok[..i]
     } else {
         tok
@@ -106,16 +109,29 @@ pub fn lookup(app: &AppHandle, label: &str) -> Option<String> {
 
 /// จดเลขค่าย · ตรงกับที่รู้อยู่แล้วไม่จดซ้ำ · คืน true เมื่อเป็นค่ายใหม่หรือเลขเปลี่ยน
 pub fn learn(app: &AppHandle, label: &str, prefix: &str, source: &str) -> bool {
-    let up = label.to_ascii_uppercase();
-    if up.is_empty() || prefix.is_empty() { return false; }
-    if lookup(app, &up).as_deref() == Some(prefix) { return false; }
-    let Some(path) = file_of(app) else { return false };
+    !learn_many(app, &BTreeMap::from([(label.to_string(), prefix.to_string())]), source).is_empty()
+}
+
+/// จดเลขค่ายหลายค่ายในการเขียนไฟล์ครั้งเดียว · เช็กค่าเดิมใต้ล็อกเดียวกับที่เขียน สองงานพร้อมกันไม่จดซ้ำ (Gemini ชี้ BUGS ข้อ 534) · คืนรายการที่จดใหม่ "ค่าย เลข"
+fn learn_many(app: &AppHandle, items: &BTreeMap<String, String>, source: &str) -> Vec<String> {
+    let Some(path) = file_of(app) else { return vec![] };
     let _one = LOCK.lock_or_recover();
+    let mut learned: Vec<String> = vec![];
     // บันทึกแบบปลอดภัย อ่านของเดิมไม่ได้ไม่ทับ (AUDIT-2026-12-12 ข้อ 35 · BUGS ข้อ 450.8)
-    let rec = Learned { prefix: prefix.to_string(), source: source.to_string(), at: chrono_now() };
-    let ok = super::jsonfile::update::<BTreeMap<String, Learned>>(&path, |map| { map.insert(up.clone(), rec); }).is_ok();
-    if ok { actlog::note("เรียนเลขค่าย FANZA", &format!("{up} ใช้ {prefix} · จาก{source}")); }
-    ok
+    let ok = super::jsonfile::update::<BTreeMap<String, Learned>>(&path, |map| {
+        for (label, prefix) in items {
+            let up = label.to_ascii_uppercase();
+            if up.is_empty() || prefix.is_empty() { continue; }
+            let known = map.get(&up).map(|l| l.prefix.clone()).or_else(|| SEED.iter().find(|(l, _, _)| *l == up).map(|(_, p, _)| p.to_string()));
+            if known.as_deref() == Some(prefix.as_str()) { continue; }
+            map.insert(up.clone(), Learned { prefix: prefix.clone(), source: source.to_string(), at: chrono_now() });
+            learned.push(format!("{up} {prefix}"));
+        }
+    })
+    .is_ok();
+    if !ok { return vec![]; }
+    for l in &learned { actlog::note("เรียนเลขค่าย FANZA", &format!("{l} · จาก{source}")); }
+    learned
 }
 
 fn chrono_now() -> String {
@@ -168,19 +184,19 @@ pub async fn jav_prefix_learn_folder(app: AppHandle, folder: String) -> Result<L
     tauri::async_runtime::spawn_blocking(move || {
         let rd = fs::read_dir(&folder).map_err(|e| format!("เปิดโฟลเดอร์ไม่ได้ {e}"))?;
         let mut files = 0;
-        let mut learned = vec![];
+        // รวบทุกรูปก่อน แล้วเขียนไฟล์ครั้งเดียว (เดิมเขียนทีละรูป · Gemini ชี้ BUGS ข้อ 534)
+        let mut found: BTreeMap<String, String> = BTreeMap::new();
         for e in rd.flatten() {
             let p = e.path();
             let ext = p.extension().and_then(|x| x.to_str()).unwrap_or_default().to_ascii_lowercase();
             if !p.is_file() || !matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp") { continue; }
             files += 1;
             let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            if let Some((label, prefix)) = cid_of_cover_name(&name).and_then(|c| prefix_of_cid(&c))
-                && learn(&app, &label, &prefix, "โฟลเดอร์รูปปก")
-            {
-                learned.push(format!("{label} {prefix}"));
+            if let Some((label, prefix)) = cid_of_cover_name(&name).and_then(|c| prefix_of_cid(&c)) {
+                found.entry(label).or_insert(prefix);
             }
         }
+        let learned = learn_many(&app, &found, "โฟลเดอร์รูปปก");
         actlog::note("เรียนเลขค่ายจากโฟลเดอร์", &format!("{folder} · รูป {files} ไฟล์ · ค่ายใหม่ {}", learned.len()));
         Ok(LearnResult { files, learned })
     })
