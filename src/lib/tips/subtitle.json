@@ -1,0 +1,17 @@
+{
+  "SubPageBody.inline": {
+    "page": "ตัวดูซับ",
+    "where": "ข้อความจากเครื่องมือ",
+    "plain": true,
+    "noAbbr": true,
+    "title": "ข้อความจากเครื่องมือ",
+    "w": "บรรทัดสุดท้ายที่เครื่องมือพิมพ์ไว้ตอนหยุด\n{detail}",
+    "vars": [
+      "detail"
+    ],
+    "src": "src/pages/subtitle/SubPageBody.tsx",
+    "uses": [
+      "src/pages/subtitle/SubPageBody.tsx"
+    ]
+  }
+}

@@ -7,6 +7,7 @@ import { fmtDuration, fmtSize } from "../../lib/format";
 import { IcFile, IbSwap } from "../../components/icons";
 import { BUSY, DtLine, dirName } from "./parts";
 import type { AvCtx } from "./avCtx";
+import { tip } from "../../lib/tips";
 
 export default function AvTop({ pg }: { pg: AvCtx }) {
   const { addFiles, covers, inLib, loadMovie, loading, method, movieErr, offIn, over, working } = pg;
@@ -30,7 +31,7 @@ export default function AvTop({ pg }: { pg: AvCtx }) {
               รอบก่อนแคลร์ทำเป็นแถวแยกใต้แถบชื่อหนัง ไม่ตรงที่สั่ง · รายชื่อไฟล์ที่รับย้ายไปปุ่ม ⓘ ช่องจะได้พอดีแถว */}
           {offIn(method === "extract", <div className={"avdrop" + (over === "add" ? " over" : "")} data-drop="add" onClick={dropClick(async () => { if (working) return; const f = await pickAddFiles(); if (f.length) addFiles(f); })}>
             <span>{over === "add" ? <b>ปล่อยเมาส์เพื่อเพิ่มไฟล์</b> : loading === "add" ? "กำลังอ่านไฟล์…" : <b style={{ color: "var(--txt2)" }}>ลากไฟล์เสียงหรือซับมาวางเพิ่ม</b>}</span>
-            <span onClick={(e) => e.stopPropagation()}><InfoTip title="ไฟล์ที่เพิ่มได้" tip={{ w: "รับไฟล์เสียง AC-3 E-AC-3 DTS AAC FLAC WAV MP3 และ Opus ไฟล์ซับ SRT ASS VTT SUP และ IDX กับฟอนต์ของซับ TTF และ OTF ลากมาวางหลายไฟล์พร้อมกันได้" }} /></span>
+            <span onClick={(e) => e.stopPropagation()}><InfoTip title="ไฟล์ที่เพิ่มได้" tip={tip("AvTop.inline")} /></span>
             <button type="button" className={"btn btn-sm " + (working ? "btn-wait" : "btn-ghost")} aria-disabled={working || undefined} title={working ? BUSY : undefined}
               onClick={async (e) => { e.stopPropagation(); if (working) return; const f = await pickAddFiles(); if (f.length) addFiles(f); }}><IcFile size={15} />เลือกไฟล์จากเครื่อง</button>
           </div>, "ไฟล์ที่เพิ่มใช้ตอนรวมหรือจับคู่")}

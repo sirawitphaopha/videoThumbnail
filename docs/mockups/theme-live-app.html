@@ -302,6 +302,13 @@
     // ภาพสรุปทั้งเรื่อง (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10) ภาพสีไล่ตามลำดับพร้อมเลข ตัวตรวจ check-audit-482b อ่าน window.__sheetSaved
     grab_sheet_frames: (a) => { const fr = []; for (let i = 0; i < a.count; i++) { const c = document.createElement("canvas"); c.width = a.width; c.height = Math.round(a.width * 9 / 16); const g = c.getContext("2d"); g.fillStyle = `hsl(${(i * 37) % 360} 45% 38%)`; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.font = "bold 40px sans-serif"; g.fillText(String(i + 1), 20, 60); fr.push({ t: 6600 * (i + 0.5) / a.count, data: c.toDataURL("image/jpeg", 0.8) }); } return { duration: 6600, frames: fr }; },
     grab_sheet_save: (a) => { window.__sheetSaved = { movie: a.movie, len: a.data.length, head: a.data.slice(0, 22), cols: a.cols, rows: a.rows }; return "D:\\Movies\\x frames\\x ภาพสรุป " + a.cols + "x" + a.rows + ".png"; },
+    // ภาพรวมปกเดิมกับสำเนาคลัง หน้าตั้งค่า (BUGS ข้อ 485) ค่าตั้งต้นยังไม่มีอะไรเก็บไว้ ตัวตรวจ check-audit-485 สลับผ่าน __fxOver
+    poster_old_cover_stats: () => ({ movies: 0, count: 0, bytes: 0, dir: null }),
+    // ตัวตรวจคำไทยของหน้าแก้ซับ ของจริงส่งรายการคำที่ไม่รู้จักกลับเสมอ (BUGS ข้อ 493.2 ไม่มีตัวนี้แล้วหน้าแก้ซับล้มตอนเปิดจากหน้าดูหนัง)
+    thai_check: () => [],
+    tips_save: (a) => { (window.__tipsSaved ??= []).push(a); if (window.__tipsSaveFail) throw window.__tipsSaveFail; return null; },
+    ctx_labels_save: (a) => { (window.__ctxLabelsSaved ??= []).push(a); if (window.__ctxLabelsSaveFail) throw window.__ctxLabelsSaveFail; return null; },
+    library_snapshots: () => ({ count: 0, newest: null, oldest: null, bytes: 0, file: null }),
     poster_old_covers: () => [],
     poster_restore_old: () => "cover.jpg",
     poster_inspect: (a) => ({ path: a.path, name: String(a.path).split("\\").pop(), ext: "mkv", size: 8e9, duration: 6600, width: 3840, height: 2160, streams: [{ index: 0, kind: "video", codec: "hevc", lang: null, mp4: "ok", why: null }, { index: 1, kind: "audio", codec: "eac3", lang: "tha", mp4: "ok", why: null }, { index: 2, kind: "subtitle", codec: "subrip", lang: "tha", mp4: "style", why: "ซับข้อความแปลงเป็นแบบ MP4" }], counts: { video: 1, audio: 1, subs: 1 }, free: 5e11, drive: "D:" }),

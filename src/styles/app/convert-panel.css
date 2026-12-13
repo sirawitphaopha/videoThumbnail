@@ -62,3 +62,8 @@
 [data-poster-page] .pbigwrap > .vthumb, [data-poster-page] .pbigwrap > .pp { flex: 1 1 auto; height: auto; min-height: 0; }
 [data-poster-page] .pbigwrap.res { display: inline-flex; flex: none; min-height: 0; }
 [data-poster-page] .pbig { right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 7px; }
+/* ช่องค้นในดรอปดาวน์เป็น ThaiInput (BUGS ข้อ 495.1) กรอบอยู่ที่ตัวห่อ ช่องพิมพ์จริงโปร่งใสไม่มีขอบ */
+.menu .ddsearch .inp.ddq { flex: 1; width: 100%; height: 30px; padding: 0 10px 0 30px; border: 1px solid var(--line); border-radius: 7px; background: var(--win2); box-shadow: none; }
+.menu .ddsearch .inp.ddq.focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.menu .ddsearch .sb-field input { height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: transparent; box-shadow: none; }
+.menu .ddsearch .sb-field input:focus { border: 0; box-shadow: none; }

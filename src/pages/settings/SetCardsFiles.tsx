@@ -8,6 +8,7 @@ import { fmtSize } from "../../lib/format";
 import { driveName, freePct, isLow } from "../../lib/drives";
 import { FolderIcon } from "./data";
 import type { SetOpen } from "./setCtx";
+import { OldCoverRow, SnapshotRow } from "./SetBackups";
 
 export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
   const { addFolder, askMigrate, changeOriginals, countOf, drives, folderCount, jpgNow, migrate, migrateCount, migrateProg, migrating, modeName, onJpg, sec, set, setAskMigrate, setRemoving } = pg;
@@ -65,13 +66,16 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
         {/* เฝ้าโฟลเดอร์หนัง (BUGS ข้อ 312.1 · ROADMAP 61.2) */}
         <div className="setrow" data-files-row="watch"><div className="lbl">เฝ้าโฟลเดอร์หนัง<span className="small"><Phr>มีหนังใหม่ ย้าย หรือลบ ชั้นวางอัปเดตเอง ไฟล์ที่กำลังคัดลอกรอให้เสร็จก่อน เฝ้าด้วย crate notify (ห้องสมุด Rust)</Phr></span></div>
           <Switch on={settings.watchFolders} onChange={(v) => set({ watchFolders: v })} label="เฝ้าโฟลเดอร์หนัง" /></div>
+        {/* สำเนาคลังหนังหลายชั้น (BUGS ข้อ 482.5 485.4) */}
+        <SnapshotRow settings={settings} set={set} shown={sec === "folders"} />
       </div>
 
       {/* ---------- ใส่โปสเตอร์ ---------- */}
       <div className="setcard" data-setcard="poster" hidden={sec !== "poster"}><h3>ใส่โปสเตอร์</h3>
         <div className="setrow"><div className="lbl">ตรวจไฟล์ต้นทางก่อนห่อเป็น MKV<span className="small"><Phr>ถ้าไฟล์เสียอยู่แล้วจะบอกก่อนลงมือ</Phr></span></div>
           <Switch on={settings.checkSourceBefore} onChange={(v) => set({ checkSourceBefore: v })} label="ตรวจไฟล์ต้นทางก่อนห่อเป็น MKV" /></div>
-        <div className="setrow"><div className="lbl">ตรวจไฟล์ใหม่หลังห่อเป็น MKV<span className="small"><Phr>เทียบว่าภาพ เสียง และซับครบเท่าต้นทาง</Phr></span></div>
+        {/* เปลี่ยนปกใน MKV เดิม ตัวเลือกนี้ครอบการอ่านทั้งไฟล์หลังแก้ด้วย (BUGS ข้อ 482.3 485.2) */}
+        <div className="setrow"><div className="lbl">ตรวจไฟล์ใหม่หลังห่อเป็น MKV<span className="small"><Phr>เทียบว่าภาพ เสียง และซับครบเท่าต้นทาง เปลี่ยนปกในไฟล์ MKV เดิมก็อ่านตรวจทั้งไฟล์หลังแก้</Phr></span></div>
           <Switch on={settings.checkOutputAfter} onChange={(v) => set({ checkOutputAfter: v })} label="ตรวจไฟล์ใหม่หลังห่อเป็น MKV" /></div>
         <div className="setrow" data-seg260><div className="lbl">ไฟล์ที่ได้</div>
           <Seg label="ไฟล์ที่ได้" value={settings.outputFormat} onChange={(v) => set({ outputFormat: v })} options={[{ value: "mkv", label: "MKV" }, { value: "mp4", label: "MP4" }]} /></div>
@@ -90,6 +94,8 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
           <QualityRange value={jpgNow} onChange={onJpg} label="คุณภาพ JPG" attrs={{ "data-jpgq": "1" }} /></div></div>
         <div className="setrow"><div className="lbl">ย่อรูปโปสเตอร์ที่ใหญ่เกิน<span className="small"><Phr>ย่อเหลือ</Phr> <span className="nw">1000 × 1500 px</span> <Phr>เพื่อไม่ให้ไฟล์หนังบวม  และเปิดปิดที่หน้าครอปได้ด้วย</Phr></span></div>
           <Switch on={settings.shrinkLargePosters} onChange={(v) => set({ shrinkLargePosters: v })} label="ย่อรูปโปสเตอร์ที่ใหญ่เกิน" /></div>
+        {/* ปกเดิมที่เก็บไว้ตอนเปลี่ยนปก (BUGS ข้อ 482.2 485.1) */}
+        <OldCoverRow settings={settings} set={set} shown={sec === "poster"} />
       </div>
 
     </>

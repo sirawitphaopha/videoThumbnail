@@ -9,6 +9,7 @@ import { ADV, TIPS, aacKbps } from "../../lib/codecAdv";
 import { fmtSize } from "../../lib/format";
 import { IbTick, IcSettings } from "../icons";
 import type { CpCtx } from "./codecCtx";
+import { tip } from "../../lib/tips";
 
 export function CodecNoEng({ pg }: { pg: CpCtx }) {
   const { c, engs, noEng, p, setEng, setNoEng } = pg;
@@ -54,10 +55,7 @@ export function CodecHead({ pg }: { pg: CpCtx }) {
       <div className="cpcmp-grid" style={{ gridTemplateColumns: `auto repeat(${cols.length}, minmax(0, 1fr))` }}>
         <span className="h"></span>{cols.map((x) => <span key={x.k} className="h">{x.k}</span>)}
         <span className="rl">ต้นฉบับ</span>{cols.map((x) => <span key={x.k} className="a" data-cmpa={x.k}>{x.a}</span>)}
-        <span className="rl">ไฟล์ที่จะได้<InfoTip title="ต้นฉบับกับไฟล์ที่จะได้" tip={{ w: "เทียบเสียงต้นฉบับกับไฟล์ที่จะได้ตามค่าที่ตั้งอยู่ตอนนี้ ช่องที่เปลี่ยนจะเน้นสี", o: [
-          ["บิตเรตกับขนาด", "โปรแกรมลองแปลงจริง 4 ช่วง ช่วงละ 10 วินาที แล้วคูณขยายเป็นทั้งเพลง (เพลงไม่เกิน 1 นาทีแปลงทั้งเพลง) คลาดจากของจริงราวไม่เกิน 3% ระหว่างรอผลเป็นตัวเลขคร่าว ๆ จากสูตร", "", ""],
-          ["บิต", "มีเฉพาะแบบไม่เสียคุณภาพ เพราะแบบเสียคุณภาพเก็บเสียงคนละวิธีจึงไม่นับเป็นบิต", "", ""],
-        ] }} /></span>
+        <span className="rl">ไฟล์ที่จะได้<InfoTip title="ต้นฉบับกับไฟล์ที่จะได้" tip={tip("CodecHead.inline")} /></span>
         {cols.map((x) => { const on = x.a !== x.b; return <span key={x.k} className={"b" + (on ? " on" : "")} data-cmpb={x.k} data-changed={on || undefined}>{x.approx && x.b !== "—" ? "≈ " : ""}{x.b}</span>; })}
       </div>
       {sizePct != null && <span className={"cpcmp-sum" + (sizePct > 0 ? " up" : "")} title={probed ? "จากการลองแปลงจริง 4 ช่วง ช่วงละ 10 วินาที แล้วคูณขยาย" : "ตัวเลขคร่าว ๆ จากสูตร กำลังลองแปลงจริงให้แม่นขึ้น"} data-cmpsum data-cmpsrc={probed ? "probe" : est1 != null ? "src" : "formula"}>{sizePct <= 0 ? `เล็กลงราว ${-sizePct}%` : `ใหญ่ขึ้นราว ${sizePct}%`}</span>}

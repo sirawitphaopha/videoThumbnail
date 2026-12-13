@@ -17,10 +17,12 @@ import type { Framerate } from "../../lib/vidFrames";
 import { clock, countOf, DIVS, shownFrames, spanMs, type Div } from "./grabCalc";
 import { closeGrab, type GrabCtx } from "./useGrab";
 import type { GrabActs } from "./useGrabActs";
+import { tip } from "../../lib/tips";
+import { L } from "../../lib/ctxLabels";
 
 /** ค่าพิเศษในดรอปดาวน์ชื่อหนัง เปิดกล่องเลือกไฟล์ */
 const PICK = "\u0000pick";
-const DIV_TIP ={ w: "เลือกว่าจะให้ตารางแสดงทุกเฟรม หรือแสดงทุก 2 4 8 เฟรม เพื่อให้ตารางไม่แน่นเกินไป ตัวเลขจำนวนภาพคิดจากเฟรมเรตจริงของหนังเรื่องนี้\nภาพขยายยังกดลูกศรเดินได้ทีละเฟรมจริงเสมอ" };
+const DIV_TIP =tip("GrabParts.DIV_TIP");
 
 export function GrabTop({ pg, acts, likes, onAsk }: { pg: GrabCtx; acts: GrabActs; likes: number; onAsk: () => void }) {
   const { g, fr } = pg;
@@ -103,8 +105,8 @@ export function FrameMenu(p: { menu: "grabFrame" | "likes"; x: number; y: number
       ...(p.menu === "grabFrame" ? [copyItem({ run: go(() => void acts.copy(n, p.withSub)) }), coverItem({ why: acts.coverWhy(n), run: go(() => acts.cover(n)) })] : []),
       p.menu === "likes" ? likeItem({ id: "unlike", liked: true, why: liked ? acts.likeWhy : "เฟรมนี้ไม่ได้กดหัวใจ", run: go(() => acts.like([n], false)) })
         : likeItem({ liked, why: acts.likeWhy, run: go(() => acts.toggleLike(n)) })],
-    [{ id: "watch", label: "ดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, run: go(() => acts.watch(n)) }, revealItem({ run: go(() => void acts.reveal()) }),
-      { id: "rename", label: "เปลี่ยนชื่อหนัง", icon: <IbPencil size={15} />, why: acts.renameWhy, run: go(acts.rename) }],
+    [{ id: "watch", label: L("watch2"), icon: <IcWatch size={15} />, run: go(() => acts.watch(n)) }, revealItem({ run: go(() => void acts.reveal()) }),
+      { id: "rename", label: L("rename2"), icon: <IbPencil size={15} />, why: acts.renameWhy, run: go(acts.rename) }],
   ];
   return <CtxMenu menu={p.menu} title={`เฟรม ${n.toLocaleString("en-US")} เวลา ${clock(p.fr.timeAt(n))}`} x={p.x} y={p.y} groups={groups} onClose={p.onClose} attrs={{ "data-gmenu": p.menu }} />;
 }
@@ -113,11 +115,11 @@ export function FrameMenu(p: { menu: "grabFrame" | "likes"; x: number; y: number
 export function MultiMenu(p: { x: number; y: number; ns: number[]; acts: GrabActs; onClose: () => void }) {
   const go = (f: () => void) => () => { p.onClose(); f(); };
   const groups: CtxItem[][] = [
-    [...saveMenuItems({ fi: p.acts.fi, label: `บันทึกทุกภาพที่เลือก ${p.ns.length} ภาพ`, onSave: (f, q) => { p.onClose(); void p.acts.save(p.ns, false, f, q); } }), // ตัวกลาง เลือกชนิดไฟล์ได้ (BUGS ข้อ 203.49)
+    [...saveMenuItems({ fi: p.acts.fi, label: L("saveSelN", { n: p.ns.length }), onSave: (f, q) => { p.onClose(); void p.acts.save(p.ns, false, f, q); } }), // ตัวกลาง เลือกชนิดไฟล์ได้ (BUGS ข้อ 203.49)
       copyItem({ why: "คัดลอกได้ทีละภาพ เลือกภาพเดียวแล้วคลิกขวาอีกครั้ง", run: () => {} })],
-    [likeItem({ liked: false, label: "กดหัวใจทุกภาพที่เลือก", why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, true)) }),
-      likeItem({ id: "unlike", liked: true, label: "เลิกหัวใจทุกภาพที่เลือก", why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, false)) })],
-    [{ id: "clear", label: "เลิกเลือก", run: go(p.acts.clearSel) }],
+    [likeItem({ liked: false, label: L("like3"), why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, true)) }),
+      likeItem({ id: "unlike", liked: true, label: L("unlike"), why: p.acts.likeWhy, run: go(() => p.acts.like(p.ns, false)) })],
+    [{ id: "clear", label: L("clear"), run: go(p.acts.clearSel) }],
   ];
   return <CtxMenu menu="grabMulti" title={`เลือก ${p.ns.length} ภาพ`} x={p.x} y={p.y} groups={groups} onClose={p.onClose} attrs={{ "data-gmenu": "grabMulti" }} />;
 }

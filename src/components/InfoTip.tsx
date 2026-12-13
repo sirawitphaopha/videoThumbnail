@@ -3,12 +3,13 @@
    วางตามกฎ popup-fit วัดที่ว่างจริงทุกครั้งก่อนจอติด ① ล่างพอกางลง ② บนพอกางขึ้น ไม่ทับแถบบน
    ③ ไม่พอทั้งคู่ ค่อย ๆ เลื่อนกล่องที่เลื่อนได้ (หน้าต่างแผง) ขึ้นแล้วกางลงเต็ม ④ เลื่อนไม่ได้ เลือกฝั่งที่กว้างกว่า สูงไม่ต่ำกว่า 160 แล้วเลื่อนในกล่อง
    กล่องอยู่ชั้นบนสุดของหน้า (portal) เพราะหน้าต่างแผงตัดของที่ล้นขอบ */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { visibleTop } from "../lib/popupFit";
 import { ABBR, ABBR_RE, type Tip } from "../lib/codecAdv";
 import { IcClose } from "./icons";
 import { keepNodes, thaiKeep } from "./ui";
+import { liveTip, onTipsChange, tipsVersion } from "../lib/tips";
 
 /** ตัวขยายตัวย่อ · หนึ่งตัวต่อหนึ่งการ์ดหรือหนึ่งกล่อง ขยายครั้งแรกที่เจอ คำที่ขยายแล้วไม่ขยายซ้ำ (มอคอัป expander) */
 export function abbrer(expand = true) {
@@ -91,7 +92,11 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 /** children กับ btnClass ใช้ของอื่นเป็นปุ่มเปิดแทนไอคอน ⓘ เช่นป้ายนามสกุลในหัวข้อชนิดไฟล์ · noAbbr ไม่ขยายตัวย่อ (BUGS ข้อ 127)
     plain จัดย่อหน้าชิดซ้ายแทนกระจายแบบไทย ใช้กับข้อความดิบของเครื่องมือที่มีชื่อไฟล์ยาว ไม่งั้นตัวอักษรถ่าง (BUGS ข้อ 150)
     wide กล่องกว้างจากปุ่มไปจนชนขอบขวาของหน้าต่าง ใช้กับคำอธิบายยาวหลายหัวข้อ เลื่อนน้อยลง (BUGS ข้อ 236.4.1) */
-export default function InfoTip({ title, tip, children, btnClass, noAbbr, plain, wide }: { title: string; tip: Tip; children?: ReactNode; btnClass?: string; noAbbr?: boolean; plain?: boolean; wide?: boolean }) {
+export default function InfoTip({ title: title0, tip: tip0, children, btnClass, noAbbr, plain, wide }: { title: string; tip: Tip; children?: ReactNode; btnClass?: string; noAbbr?: boolean; plain?: boolean; wide?: boolean }) {
+  // หัวกล่องในทะเบียนหมายเหตุชนะหัวที่หน้าส่งมา แก้ที่หน้าตั้งค่าหมายเหตุแล้วกล่องจริงเปลี่ยนตาม (BUGS ข้อ 490)
+  useSyncExternalStore(onTipsChange, tipsVersion);
+  const tip = liveTip(tip0);
+  const title = tip.title ?? title0;
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; max: number; up: boolean } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -172,7 +177,6 @@ export default function InfoTip({ title, tip, children, btnClass, noAbbr, plain,
     };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ex = abbrer(!noAbbr);
   return (
     <>
       <button ref={btn} type="button" className={btnClass ?? "infob"} aria-label={`${title} คืออะไร`} title={`${title} คืออะไร`} aria-expanded={open} data-info={title}
@@ -180,18 +184,28 @@ export default function InfoTip({ title, tip, children, btnClass, noAbbr, plain,
       {open && createPortal(
         <div ref={box} className={"infotip pop-in" + (plain ? " plain" : "")} role="dialog" aria-label={`คำอธิบาย ${title}`} data-tip={title} data-side={pos?.up ? "บน" : "ล่าง"}
           style={pos ? { top: pos.top, left: pos.left, maxHeight: pos.max } : { top: 0, left: 0, visibility: "hidden" }}>
-          <div className="tiph"><b>{ex(title)}</b>
-            <button type="button" className="icon-btn" style={{ width: 26, height: 26, flex: "none" }} aria-label="ปิดคำอธิบาย" onClick={close}><IcClose /></button></div>
-          <p className="tw">{ex(tip.w)}</p>
-          {tip.o?.map(([n, e, p, c]) => (
-            <div className="to" key={n}><b>{ex(n)}</b> {ex(e)}
-              {p && <div className="tp"><span>ข้อดี</span><div>{ex(p)}</div></div>}
-              {c && <div className="tc"><span>ข้อเสีย</span><div>{ex(c)}</div></div>}</div>
-          ))}
-          {tip.p && <div className="tp top"><span>ข้อดี</span><div>{ex(tip.p)}</div></div>}
-          {tip.c && <div className="tc top"><span>ข้อเสีย</span><div>{ex(tip.c)}</div></div>}
-          {tip.r && <div className="tr"><span>แนะนำ</span>{ex(tip.r)}</div>}
+          <TipBody title={title} tip={tip} noAbbr={noAbbr} onClose={close} />
         </div>, document.body)}
+    </>
+  );
+}
+
+/** ส่วนในของกล่อง ⓘ หัวกล่อง ย่อหน้า แถวตัวเลือก ข้อดี ข้อเสีย แนะนำ · กล่องจริงกับตัวอย่างในหน้าตั้งค่าหมายเหตุใช้ชิ้นนี้ตัวเดียวกัน (BUGS ข้อ 490 พี่กันสั่ง "มันต้องคืออันเดียวกันนะ แบบ 1:1") */
+export function TipBody({ title, tip, noAbbr, onClose }: { title: string; tip: Tip; noAbbr?: boolean; onClose?: () => void }) {
+  const ex = abbrer(!noAbbr);
+  return (
+    <>
+      <div className="tiph"><b>{ex(title)}</b>
+        <button type="button" className="icon-btn" style={{ width: 26, height: 26, flex: "none" }} aria-label="ปิดคำอธิบาย" onClick={onClose}><IcClose /></button></div>
+      <p className="tw">{ex(tip.w)}</p>
+      {tip.o?.map(([n, e, p, c]) => (
+        <div className="to" key={n}><b>{ex(n)}</b> {ex(e)}
+          {p && <div className="tp"><span>ข้อดี</span><div>{ex(p)}</div></div>}
+          {c && <div className="tc"><span>ข้อเสีย</span><div>{ex(c)}</div></div>}</div>
+      ))}
+      {tip.p && <div className="tp top"><span>ข้อดี</span><div>{ex(tip.p)}</div></div>}
+      {tip.c && <div className="tc top"><span>ข้อเสีย</span><div>{ex(tip.c)}</div></div>}
+      {tip.r && <div className="tr"><span>แนะนำ</span>{ex(tip.r)}</div>}
     </>
   );
 }

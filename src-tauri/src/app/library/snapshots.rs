@@ -11,10 +11,19 @@ use std::path::{Path, PathBuf};
 pub(crate) const DIR: &str = "library-backups";
 const HOUR: i64 = 3600;
 const DAY: i64 = 86_400;
-/// เก็บทุกสำเนาในช่วงนี้ (สำเนาห่างกันอย่างน้อยหนึ่งชั่วโมงอยู่แล้ว)
+/// ค่าตั้งต้น เก็บทุกสำเนาในช่วงนี้ (สำเนาห่างกันอย่างน้อยหนึ่งชั่วโมงอยู่แล้ว)
 const KEEP_ALL: i64 = 48 * HOUR;
-/// เก็บวันละหนึ่งสำเนาย้อนหลังถึงช่วงนี้
+/// ค่าตั้งต้น เก็บวันละหนึ่งสำเนาย้อนหลังถึงช่วงนี้
 const KEEP_DAILY: i64 = 30 * DAY;
+/// ค่าที่ใช้จริง ตั้งจากหน้าตั้งค่า โฟลเดอร์หนัง (BUGS ข้อ 487.2) ตอนเปิดโปรแกรมกับทุกครั้งที่เปลี่ยนค่าตั้ง
+static KEEP_HOURS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(KEEP_ALL / HOUR);
+static KEEP_DAYS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(KEEP_DAILY / DAY);
+
+/// ตั้งจำนวนชั่วโมงที่เก็บทุกสำเนา กับจำนวนวันที่เก็บวันละไฟล์
+pub(crate) fn set_keep(hours: u32, days: u32) {
+    KEEP_HOURS.store(hours.max(1) as i64, std::sync::atomic::Ordering::SeqCst);
+    KEEP_DAYS.store(days.max(1) as i64, std::sync::atomic::Ordering::SeqCst);
+}
 
 /// ชื่อไฟล์สำเนา library-<วินาที unix>.json · เรียงตามชื่อก็เรียงตามเวลา (เลข 10 หลักจนปี 2286)
 pub(crate) fn name_at(t: i64) -> String {
@@ -31,15 +40,22 @@ pub(crate) fn due(times: &[i64], now: i64) -> bool {
     times.iter().max().is_none_or(|t| now - t >= HOUR)
 }
 
-/// สำเนาที่ต้องลบ · ใน 48 ชั่วโมงเก็บทั้งหมด · เก่ากว่านั้นถึง 30 วันเก็บไฟล์ใหม่สุดของแต่ละวัน · เก่ากว่า 30 วันลบ
+/// สำเนาที่ต้องลบตามค่าตั้งตอนนี้
 pub(crate) fn prune(times: &[i64], now: i64) -> Vec<i64> {
+    let (h, d) = (KEEP_HOURS.load(std::sync::atomic::Ordering::SeqCst), KEEP_DAYS.load(std::sync::atomic::Ordering::SeqCst));
+    prune_with(times, now, h * HOUR, d * DAY)
+}
+
+/// สำเนาที่ต้องลบ · ในช่วง keep_all เก็บทั้งหมด (ตั้งต้น 48 ชั่วโมง) · เก่ากว่านั้นถึง keep_daily เก็บไฟล์ใหม่สุดของแต่ละวัน (ตั้งต้น 30 วัน) · เก่ากว่านั้นลบ
+pub(crate) fn prune_with(times: &[i64], now: i64, keep_all: i64, keep_daily: i64) -> Vec<i64> {
+    let keep_daily = keep_daily.max(keep_all);
     let mut sorted = times.to_vec();
     sorted.sort_unstable_by(|a, b| b.cmp(a));
     let mut seen_days = std::collections::HashSet::new();
     sorted.into_iter().filter(|&t| {
         let age = now - t;
-        if age < KEEP_ALL { return false; }
-        if age >= KEEP_DAILY { return true; }
+        if age < keep_all { return false; }
+        if age >= keep_daily { return true; }
         !seen_days.insert(t.div_euclid(DAY))
     }).collect()
 }
@@ -72,4 +88,27 @@ pub(crate) fn newest_first(path: &Path) -> Vec<PathBuf> {
     let mut times = times_in(&dir);
     times.sort_unstable_by(|a, b| b.cmp(a));
     times.into_iter().map(|t| dir.join(name_at(t))).collect()
+}
+
+/// ภาพรวมสำเนาคลัง หน้าตั้งค่า โฟลเดอร์หนัง (BUGS ข้อ 485.4) · newest วินาที unix · file สำเนาใหม่สุด ใช้กับปุ่มเปิดโฟลเดอร์
+#[derive(serde::Serialize, Clone, Debug, Default)]
+pub struct SnapshotInfo {
+    pub count: usize,
+    pub newest: Option<i64>,
+    pub oldest: Option<i64>,
+    pub bytes: u64,
+    pub file: Option<String>,
+}
+
+pub(crate) fn info(path: &Path) -> SnapshotInfo {
+    let dir = dir_of(path);
+    let times = times_in(&dir);
+    let bytes = times.iter().filter_map(|t| fs::metadata(dir.join(name_at(*t))).ok()).map(|m| m.len()).sum();
+    let newest = times.iter().max().copied();
+    SnapshotInfo { count: times.len(), newest, oldest: times.iter().min().copied(), bytes, file: newest.map(|t| dir.join(name_at(t)).to_string_lossy().to_string()) }
+}
+
+#[tauri::command]
+pub fn library_snapshots(lib: tauri::State<'_, std::sync::Arc<super::LibraryStore>>) -> SnapshotInfo {
+    info(lib.store_path())
 }

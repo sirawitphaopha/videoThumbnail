@@ -10,7 +10,7 @@ export function useThaiCheck(text: string): string[] {
   useEffect(() => {
     if (!engine || !/[฀-๿]/.test(text)) { setWords([]); return; }
     let live = true;
-    const t = window.setTimeout(() => { ocrApi.thaiCheck(text, engine).then((w) => { if (live) setWords(w); }, () => { if (live) setWords([]); }); }, 350);
+    const t = window.setTimeout(() => { ocrApi.thaiCheck(text, engine).then((w) => { if (live) setWords(Array.isArray(w) ? w : []); }, () => { if (live) setWords([]); }); }, 350);
     return () => { live = false; window.clearTimeout(t); };
   }, [text, engine]);
   return words;

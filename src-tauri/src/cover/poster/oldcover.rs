@@ -6,8 +6,10 @@
 use super::*;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// เรื่องละไม่เกินเท่านี้ เก่าสุดถูกลบก่อน
-const PER_FILE: usize = 10;
+/// เรื่องละไม่เกินเท่านี้ เก่าสุดถูกลบก่อน · ค่าตั้ง old_cover_keep ในหน้าตั้งค่า ใส่โปสเตอร์ ตั้งต้น 10 (BUGS ข้อ 484.4 485.1)
+fn per_file(app: &AppHandle) -> usize {
+    app.state::<crate::app::store::SettingsStore>().current.lock().map(|s| s.old_cover_keep.clamp(1, 50) as usize).unwrap_or(10)
+}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -61,13 +63,13 @@ fn save(root: &Path, list: &[OldCover]) -> Result<(), String> {
 }
 
 /// เพิ่มรายการใหม่ · ซ้ำ (เรื่องเดียวกัน sha เดียวกัน) ไม่เพิ่ม · คืนรายการที่เกินโควตาของเรื่องนั้น ให้ผู้เรียกลบไฟล์รูป
-pub(crate) fn add_entry(list: &mut Vec<OldCover>, e: OldCover) -> (bool, Vec<OldCover>) {
+pub(crate) fn add_entry(list: &mut Vec<OldCover>, e: OldCover, keep: usize) -> (bool, Vec<OldCover>) {
     if list.iter().any(|x| same_path(&x.path, &e.path) && x.sha == e.sha) { return (false, vec![]); }
     let path = e.path.clone();
     list.push(e);
     let mut mine: Vec<(i64, String)> = list.iter().filter(|x| same_path(&x.path, &path)).map(|x| (x.at, x.id.clone())).collect();
     mine.sort();
-    let over = mine.len().saturating_sub(PER_FILE);
+    let over = mine.len().saturating_sub(keep.max(1));
     let gone: Vec<String> = mine.into_iter().take(over).map(|x| x.1).collect();
     let (out, keep): (Vec<OldCover>, Vec<OldCover>) = std::mem::take(list).into_iter().partition(|x| gone.contains(&x.id));
     *list = keep;
@@ -80,6 +82,7 @@ pub(crate) fn keep_old(app: &AppHandle, tools: &Path, file: &Path, atts: &[(Stri
     let root = root(app)?;
     std::fs::create_dir_all(&root).map_err(|e| format!("สร้างโฟลเดอร์เก็บปกเดิมไม่ได้ {e}"))?;
     let mut list = load(&root);
+    let keep = per_file(app);
     let mut added = 0;
     for id in ids {
         let Some((name, mime, _)) = atts.iter().find(|a| a.2 == *id) else { continue };
@@ -101,7 +104,7 @@ pub(crate) fn keep_old(app: &AppHandle, tools: &Path, file: &Path, atts: &[(Stri
             id: key, path: file.to_string_lossy().to_string(), name: name.clone(), mime: mime.clone(),
             file: out.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), sha, at: now(), size: bytes.len() as u64,
         };
-        let (fresh, over) = add_entry(&mut list, e);
+        let (fresh, over) = add_entry(&mut list, e, keep);
         if fresh { added += 1; } else { let _ = std::fs::remove_file(&out); }
         for o in over { let _ = std::fs::remove_file(root.join(&o.file)); }
     }
@@ -161,4 +164,25 @@ fn restore_old(app: &AppHandle, path: &str, id: &str) -> Result<String, String> 
     crate::app::library::refresh_own_edit(app, &file, checked.is_err(), &|_| {});
     checked.map_err(|x| format!("คืนปกแล้วแต่ตรวจไม่ผ่าน {x} ควรตรวจไฟล์นี้"))?;
     Ok(name)
+}
+
+/// ภาพรวมปกเดิมที่เก็บไว้ทั้งหมด หน้าตั้งค่า ใส่โปสเตอร์ (BUGS ข้อ 485.1) · dir ที่อยู่ไฟล์รายการ ใช้กับปุ่มเปิดโฟลเดอร์
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct OldCoverStats {
+    pub movies: usize,
+    pub count: usize,
+    pub bytes: u64,
+    pub dir: Option<String>,
+}
+
+#[tauri::command]
+pub fn poster_old_cover_stats(app: AppHandle) -> Result<OldCoverStats, String> {
+    let root = root(&app)?;
+    let list: Vec<OldCover> = load(&root).into_iter().filter(|x| root.join(&x.file).exists()).collect();
+    let mut paths: Vec<String> = list.iter().map(|x| x.path.to_lowercase()).collect();
+    paths.sort();
+    paths.dedup();
+    let idx = root.join("index.json");
+    Ok(OldCoverStats { movies: paths.len(), count: list.len(), bytes: list.iter().map(|x| x.size).sum(), dir: idx.exists().then(|| idx.to_string_lossy().to_string()) })
 }

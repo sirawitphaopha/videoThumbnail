@@ -18,6 +18,7 @@ import { KIND_NAMES, STATS, darkBg, groupColor, kindColor, shownVer, type GroupI
 import { cntOf, commitsOf, filesOf, fmt, kindsOf, signed, thDate, totalOf, versionRows } from "./lineCalc";
 import { KINDS_TIP, LINES_TIP } from "./lineTips";
 import { useLineFilter, type Preset } from "./useLineFilter";
+import { fillTip, tip } from "../../../lib/tips";
 
 export default function SetLines({ pg }: { pg: SetOpen }) {
   const { sec } = pg;
@@ -124,7 +125,7 @@ function Body({ st, f, on, onCopy }: { st: NonNullable<typeof STATS>; f: ReturnT
               <span className="lst-month" data-lines-month><Dropdown label="เดือน" value={/^\d{4}-\d{2}$/.test(month) ? month : "all"} onChange={pickMonth} options={[{ value: "all", label: "ทุกเดือน" }, ...months.slice().reverse().map((m) => ({ value: m, label: monthName(m), note: `${allDates.filter((d) => d.startsWith(m)).length} commit` }))]} /></span>
             </div>
             {/* ปุ่มชุดกลุ่มย้ายเข้าแผง คอลัมน์ขวาจะเหลือสองบรรทัดพอดีการ์ด (BUGS ข้อ 205.3) */}
-            <div className="lst-fhead small">ชุดกลุ่ม <InfoTip title="ชุดกลุ่ม" tip={{ w: "กดเลือกกลุ่มที่นับทีเดียวหลายกลุ่ม", o: [["ทั้งหมด", `ทุกกลุ่ม ${st.groups.length} กลุ่ม`, "", ""], ["ใช้งานจริง", `กลุ่มที่อยู่ในโปรแกรมที่ติดตั้ง ${st.groups.filter((g) => g.live).map((g) => g.name).join(" ")}`, "", ""], ["งานเบื้องหลัง", `กลุ่มที่ไม่ได้ติดไปกับโปรแกรม ${st.groups.filter((g) => !g.live).map((g) => g.name).join(" ")}`, "", ""], ["เลือกเอง", "ติดเองเมื่อติ๊กกลุ่มข้างล่างไม่ตรงชุดไหน กดเองไม่ได้", "", ""]] }} /></div>
+            <div className="lst-fhead small">ชุดกลุ่ม <InfoTip title="ชุดกลุ่ม" tip={fillTip(tip("SetLines.inline"), { count: st.groups.length, live: st.groups.filter((g) => g.live).map((g) => g.name).join(" "), off: st.groups.filter((g) => !g.live).map((g) => g.name).join(" ") })} /></div>
             <Seg<Preset> label="เลือกกลุ่มที่นับ" small value={f.preset} onChange={f.setPreset} options={[{ value: "all", label: "ทั้งหมด" }, { value: "live", label: "ใช้งานจริง", aria: `ใช้งานจริง ${live}` }, { value: "dev", label: "งานเบื้องหลัง" }, { value: "custom", label: "เลือกเอง", off: "ติ๊กกลุ่มข้างล่างเองแล้วปุ่มนี้ติดเอง" }]} />
             <div className="lst-fhead small">กลุ่มที่นับ<span className="lst-fbtns"><SelectAllBtn onClick={() => f.setPreset("all")} disabled={filter.groups.length === st.groups.length} title={filter.groups.length === st.groups.length ? "เลือกครบทุกกลุ่มแล้ว" : "ติ๊กทุกกลุ่ม"} data-lines-selall /><ClearAllBtn kind="text" onClick={f.clearGroups} disabled={!filter.groups.length} title={filter.groups.length ? "เอาติ๊กออกทุกกลุ่ม แล้วเลือกใหม่ทีละกลุ่ม" : "ยังไม่ได้เลือกกลุ่ม"} data-lines-clear /></span></div>
             <div className="lst-chips" role="group" aria-label="กลุ่มที่นับ">
@@ -175,7 +176,7 @@ function Body({ st, f, on, onCopy }: { st: NonNullable<typeof STATS>; f: ReturnT
             </tr>
             {isOpen && subs.map((j) => { const p = st.points[j], prev = st.points[j - 1]; const tt = totalOf(p.n, filter); const kk = kindsOf(p.n, filter.groups); return (
               <tr key={p.h} className="sub" data-lines-sub={p.h}>
-                <td><span className="lst-hash"><span className="lst-hid">{p.h.slice(0, 7)}</span><InfoTip title={`commit ${p.h.slice(0, 7)}`} tip={{ w: p.s.replace(/\s*·\s*/g, ", ") }} noAbbr plain /></span></td>
+                <td><span className="lst-hash"><span className="lst-hid">{p.h.slice(0, 7)}</span><InfoTip title={`commit ${p.h.slice(0, 7)}`} tip={fillTip(tip("SetLines.commit"), { hash: p.h.slice(0, 7), message: p.s.replace(/\s*·\s*/g, ", ") })} noAbbr plain /></span></td>
                 <td>{thDate(p.d)} <span className="small">{p.d.slice(11, 16)} น.</span></td><td className="num">{fmt(tt)}</td>
                 <td className={"num " + (prev ? delta(tt - totalOf(prev.n, filter)) : "")}>{prev ? signed(tt - totalOf(prev.n, filter)) : "–"}</td>
                 {gcols.map((g) => <GCell key={g} v={cntOf(p.n[g], filter)} prev={prev ? cntOf(prev.n[g], filter) : null} />)}

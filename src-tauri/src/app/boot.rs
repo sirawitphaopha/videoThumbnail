@@ -25,6 +25,8 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     if settings.loaded_from == app::store::LoadedFrom::Partial {
         app::actlog::note("ไฟล์ตั้งค่าเสียบางช่อง", &format!("กลับเป็นค่าตั้งต้นเฉพาะ {}", settings.reset_fields.join(", ")));
     }
+    // จำนวนสำเนาคลังที่เก็บตามค่าตั้ง ก่อนคลังบันทึกครั้งแรก (BUGS ข้อ 487.2)
+    if let Ok(s) = settings.current.lock() { app::library::snapshots::set_keep(s.snapshot_hours, s.snapshot_days); }
     let lib = app::library::library_path(app.handle())?;
     let library = app::library::LibraryStore::load(lib);
     // ไฟล์ตั้งค่าเสียทั้งสองชุด รายชื่อโฟลเดอร์คืนจากคลังหนัง ชั้นวางกับประวัติตรวจไม่หาย (AUDIT ข้อ 129)

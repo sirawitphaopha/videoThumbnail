@@ -21,6 +21,7 @@ import SetPlayback from "./SetPlayback";
 import SetVideo from "./SetVideo";
 import SetFrames from "./SetFrames";
 import SetCtxMenus from "./SetCtxMenus";
+import SetTips from "./tips/SetTips";
 import SetAdult from "./SetAdult";
 import SetAdultCovers from "./SetAdultCovers";
 
@@ -49,6 +50,7 @@ export default function SettingsPage() {
       <SetThanks pg={pg} />
       <SetKeys pg={pg} />
       <SetCtxMenus pg={pg} />
+      <SetTips pg={pg} />
       <SetLines pg={pg} />
     </div>
     </div>

@@ -23,6 +23,19 @@ fn due_only_after_an_hour() {
 }
 
 #[test]
+fn keep_window_follows_setting() {
+    let now = 100 * D;
+    let all: Vec<i64> = (0..20 * 24).map(|i| now - i * H).collect();
+    // ค่าตั้ง 24 ชั่วโมงกับ 7 วัน (BUGS ข้อ 487.2)
+    let gone = prune_with(&all, now, 24 * H, 7 * D);
+    let kept: Vec<i64> = all.iter().copied().filter(|t| !gone.contains(t)).collect();
+    assert!((0..24).all(|i| kept.contains(&(now - i * H))));
+    assert!(kept.iter().all(|t| now - t < 7 * D), "เก่ากว่า 7 วันไม่เหลือ");
+    // จำนวนวันน้อยกว่าชั่วโมง ใช้ช่วงชั่วโมงเป็นอย่างต่ำ ไม่ลบสำเนาในช่วงชั่วโมง
+    assert!(prune_with(&all, now, 48 * H, D).iter().all(|t| now - t >= 48 * H));
+}
+
+#[test]
 fn prune_keeps_two_days_then_one_per_day_for_thirty_days() {
     let now = 100 * D + 12 * H;
     // ทุกชั่วโมงย้อนหลัง 40 วัน

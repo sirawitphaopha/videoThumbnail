@@ -4,13 +4,15 @@
    ชื่อ ลำดับ และข้อย่อยในรายการติ๊ก มาจากชิ้นเมนูจริงที่วางเป็นตัวอย่างด้านขวา (BUGS ข้อ 286.4 พี่กันสั่ง "ก็ต้องชื่อเดียวกัน เเละเเตกย่อยด้วย")
    ข้อย่อยที่คงที่มีช่องติ๊กแตกลงใต้ข้อหลัก ข้อย่อยที่เปลี่ยนตามหนังแต่ละเรื่อง (แทร็ก บท โปรแกรมเล่นในเครื่อง) เป็นคำอธิบายแทน */
 import { useCallback, useState } from "react";
-import { Phr } from "../../components/ui";
+import { Phr, Seg } from "../../components/ui";
 import { IcRefresh } from "../../components/icons";
 import type { CtxItem } from "../../components/CtxMenu";
 import { MENUS, isShown, itemsOf, lockOf, resetShown, setShown, useCtxHidden, useCtxSeen, type MenuDef, type MenuItemDef } from "../../lib/ctxMenus";
 import type { SetOpen } from "./setCtx";
 // ตัวอย่างเมนูข้างรายการติ๊ก (BUGS ข้อ 203.54)
 import CtxPreview from "./CtxPreview";
+// แท็บชื่อข้อ รวมชื่อข้อคลิกขวาทุกเมนูไว้จุดเดียว แก้ที่นี่ทุกเมนูเปลี่ยนตาม (BUGS ข้อ 491.4)
+import CtxLabelsTab from "./CtxLabelsTab";
 
 /** ข้อย่อยที่เปลี่ยนตามหนังหรือเครื่อง ซ่อนทีละตัวไม่ได้ · ปิดเสียง ปิดซับ โปรแกรมที่ตั้งไว้ คงที่ */
 const dynamicSub = (id: string) => /^(chapter|with):/.test(id) || /^(audio|sub):(?!0$)/.test(id) || /^outside:(?!default$)/.test(id);
@@ -82,14 +84,18 @@ export default function SetCtxMenus({ pg }: { pg: SetOpen }) {
   const { sec } = pg;
   const hidden = useCtxHidden();
   useCtxSeen();
+  const [tab, setTab] = useState<"show" | "names">("show");
   const none = Object.keys(hidden).length === 0;
   return (
     <div className="setcard" data-setcard="ctxmenu" hidden={sec !== "ctxmenu"}>
       <h3 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span>เมนูคลิกขวา</span>
-        <button type="button" className={"btn btn-sm " + (none ? "btn-wait" : "btn-ghost")} aria-disabled={none || undefined} title={none ? "แสดงทุกข้อของทุกเมนูอยู่แล้ว" : undefined}
-          onClick={() => { if (!none) resetShown(); }} data-ctx-reset><IcRefresh size={15} />แสดงทุกข้อ</button></h3>
-      <div className="small" style={{ marginBottom: 6 }}><Phr>ติ๊กข้อที่อยากให้ขึ้นในเมนู ติ๊กออกเพื่อซ่อน ส่วนข้อที่ทำไม่ได้กับเรื่องนั้นยังขึ้นจางพร้อมบอกเหตุผลเหมือนเดิม</Phr></div>
-      {MENUS.map((m) => <MenuSet key={m.id} m={m} />)}
+        {tab === "show" && <button type="button" className={"btn btn-sm " + (none ? "btn-wait" : "btn-ghost")} aria-disabled={none || undefined} title={none ? "แสดงทุกข้อของทุกเมนูอยู่แล้ว" : undefined}
+          onClick={() => { if (!none) resetShown(); }} data-ctx-reset><IcRefresh size={15} />แสดงทุกข้อ</button>}</h3>
+      <div className="ctxtabs" data-ctxtabs><Seg small label="แท็บเมนูคลิกขวา" value={tab} onChange={setTab} options={[{ value: "show", label: "ซ่อนหรือแสดงข้อ" }, { value: "names", label: "ชื่อข้อ" }]} /></div>
+      {tab === "show" ? <>
+        <div className="small" style={{ marginBottom: 6 }}><Phr>ติ๊กข้อที่อยากให้ขึ้นในเมนู ติ๊กออกเพื่อซ่อน ส่วนข้อที่ทำไม่ได้กับเรื่องนั้นยังขึ้นจางพร้อมบอกเหตุผลเหมือนเดิม</Phr></div>
+        {MENUS.map((m) => <MenuSet key={m.id} m={m} />)}
+      </> : sec === "ctxmenu" ? <CtxLabelsTab /> : null}
     </div>
   );
 }

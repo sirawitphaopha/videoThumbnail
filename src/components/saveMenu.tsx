@@ -8,6 +8,7 @@ import { FRAME_IMG_DEFAULT, type FrameImg } from "../lib/api";
 import { useSettings } from "../lib/settings";
 import { hdrKey } from "../lib/hdrAsk";
 import { FORMATS, JPG_Q } from "../pages/framegrab/saveFormats";
+import { L } from "../lib/ctxLabels";
 
 export type SaveFormat = FrameImg["format"];
 
@@ -29,12 +30,12 @@ export function saveMenuItems(o: { fi: FrameImg; onSave: (format: SaveFormat, q?
   fmtWhy?: (f: SaveFormat) => string | null; label?: string; id?: string }): CtxItem[] {
   const id = o.id ?? "save", label = o.label ?? "บันทึกภาพ";
   const fmtItems = (list: typeof FORMATS): CtxItem[] => list.map((f) => f.value === "jpg"
-    ? { id: `${id}:jpg`, label: "บันทึกเป็น JPG", hint: f.note, why: o.fmtWhy?.("jpg") ?? null,
-      sub: JPG_Q.map(([q, note]) => ({ id: `${id}:jpg:${q}`, label: `คุณภาพ ${q}%`, hint: note, on: o.fi.format === "jpg" && o.fi.quality === q, run: () => o.onSave("jpg", q) })) }
-    : { id: `${id}:${f.value}`, label: `บันทึกเป็น ${f.label}`, hint: f.note, on: o.fi.format === f.value, why: o.fmtWhy?.(f.value) ?? null, run: () => o.onSave(f.value) });
+    ? { id: `${id}:jpg`, label: L("saveJpg"), hint: f.note, why: o.fmtWhy?.("jpg") ?? null,
+      sub: JPG_Q.map(([q, note]) => ({ id: `${id}:jpg:${q}`, label: L("saveJpgQ", { q }), hint: note, on: o.fi.format === "jpg" && o.fi.quality === q, run: () => o.onSave("jpg", q) })) }
+    : { id: `${id}:${f.value}`, label: L("saveAs", { fmt: f.label }), hint: f.note, on: o.fi.format === f.value, why: o.fmtWhy?.(f.value) ?? null, run: () => o.onSave(f.value) });
   const other = o.fi.format === "heic" ? "png" : o.fi.format;
   return o.rich
-    ? [{ id: `${id}Heic`, label: `${label} 10 บิต`, tag: "HEIC", hint: o.hint, icon: <IbSave size={15} />, why: o.why ?? o.fmtWhy?.("heic") ?? null, run: () => o.onSave("heic") },
+    ? [{ id: `${id}Heic`, label: L("saveTenBit", { label }), tag: "HEIC", hint: o.hint, icon: <IbSave size={15} />, why: o.why ?? o.fmtWhy?.("heic") ?? null, run: () => o.onSave("heic") },
       // ตั้งเป็น PNG และเปิด PNG 16 บิต ข้อนี้ได้ PNG 16 บิตเก็บสีเต็ม ป้ายบอกตรง ๆ (BUGS ข้อ 482.9)
       { id, label, tag: other === "png" && o.fi.png16 !== false ? "PNG 16 บิต" : other.toUpperCase(), hint: o.hint, icon: <IbSave size={15} />, why: o.why ?? null, sub: fmtItems(FORMATS.filter((f) => f.value !== "heic")) }]
     : [{ id, label, tag: o.fi.format.toUpperCase(), hint: o.hint, icon: <IbSave size={15} />, why: o.why ?? null, sub: fmtItems(FORMATS) }];

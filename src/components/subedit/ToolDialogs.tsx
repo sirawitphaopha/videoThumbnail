@@ -13,25 +13,14 @@ import Dialog from "../Dialog";
 import InfoTip from "../InfoTip";
 import { Phr, Seg, Switch } from "../ui";
 import { isKey } from "../../lib/keymap";
+import { tip } from "../../lib/tips";
 
 const n0 = (n: number) => n.toLocaleString("en-US");
 
 /* ---------------------------------------------------------------- เปลี่ยนความละเอียด */
 
-const RES_TIP: Tip = {
-  w: "ขนาดภาพของซับ (PlayRes) คือขนาดที่ใช้วัดตำแหน่ง ขนาดตัวอักษร ขอบ เงา ระยะขอบในไฟล์ เปลี่ยนแล้วโปรแกรมคูณตัวเลขให้หน้าตาบนจอเท่าเดิม ทั้งขนาดตัวอักษร ขอบ เงา ระยะตัวอักษร ระยะขอบของสไตล์และบรรทัด แท็กตำแหน่ง แท็กขนาด และรูปวาด ใช้ตอนเอาซับไปใช้กับหนังที่ขนาดภาพต่างจากเดิม เช่นซับทำไว้กับ 720p แล้วจะใส่หนัง 1080p",
-  r: "ตั้งขนาดใหม่ให้เท่าภาพของหนังที่จะใช้",
-};
-const AR_TIP: Tip = {
-  w: "ใช้เมื่อสัดส่วนภาพเดิมกับใหม่ต่างกัน เช่น 4:3 เป็น 16:9",
-  o: [
-    ["ยืด", "ยืดหรือบีบซับตามภาพใหม่ ตัวอักษรกว้างขึ้นหรือแคบลง", "ซับเต็มภาพเหมือนเดิม", "ตัวอักษรผิดสัดส่วน"],
-    ["เพิ่มขอบ", "ถือว่าภาพใหม่มีแถบดำเพิ่มข้างหรือบนล่าง ซับอยู่ในส่วนภาพเดิม", "ตัวอักษรสัดส่วนเดิม", ""],
-    ["ตัดขอบ", "ถือว่าภาพใหม่ตัดขอบภาพเดิมออก ซับขยายตามส่วนที่เหลือ", "ตัวอักษรสัดส่วนเดิม", "ซับที่อยู่ริมขอบอาจหลุดภาพ"],
-    ["กำหนดเอง", "ใส่ระยะขอบที่เพิ่มหรือตัดเองทั้งสี่ด้านเป็นจุด", "ตรงกับการตัดภาพจริง", "ต้องรู้ตัวเลขการตัดภาพ"],
-  ],
-  r: "ไม่แน่ใจใช้เพิ่มขอบ",
-};
+const RES_TIP: Tip = tip("ToolDialogs.RES_TIP");
+const AR_TIP: Tip = tip("ToolDialogs.AR_TIP");
 const PRESETS: [number, number][] = [[640, 360], [1280, 720], [1920, 1080], [3840, 2160]];
 
 export function ResampleDialog(p: { open: boolean; onClose: () => void; doc: SubDoc; video: [number, number] | null; onDone: (msg: string) => void }) {
@@ -67,7 +56,7 @@ export function ResampleDialog(p: { open: boolean; onClose: () => void; doc: Sub
   };
   const setM = (i: number, v: string) => setMg((o) => { const n = [...o] as typeof o; n[i] = v; if (sym) { if (i === 0) n[1] = v; if (i === 2) n[3] = v; } return n; });
   const box = (v: string, on: (s: string) => void, label: string, ref?: React.Ref<HTMLInputElement>, off?: boolean) => (
-    <input ref={ref} className={"inp se-num4" + (v.trim() && !/^-?\d+$/.test(v.trim()) ? " err" : "")} style={{ width: 68 }} value={v} disabled={off} onChange={(e) => on(e.target.value)} aria-label={label} data-rs={label} />
+    <input data-digits ref={ref} className={"inp se-num4" + (v.trim() && !/^-?\d+$/.test(v.trim()) ? " err" : "")} style={{ width: 68 }} value={v} disabled={off} onChange={(e) => on(e.target.value)} aria-label={label} data-rs={label} />
   );
   return (
     <Dialog open={p.open} onClose={p.onClose} kind="work" title="เปลี่ยนความละเอียดของคำบรรยาย" width={660}
@@ -126,17 +115,7 @@ export function blocksOf(text: string, ass: boolean): Block[] {
 /** ท่อนที่ข้าม แท็ก หมายเหตุ ท่อนที่มีแต่ช่องว่าง (bad_block กับ Skip Whitespace ที่ค่าตั้งต้นเปิด) */
 const bad = (b: Block) => b.kind !== "plain" || !b.text.replace(/\\[Nnh]/g, " ").trim();
 
-const TR_TIP: Tip = {
-  w: "แปลซับทีละท่อน ข้อความเดิมอยู่ข้างบน พิมพ์คำแปลข้างล่างแล้วกด Enter คำแปลแทนข้อความเดิมของท่อนนั้นแล้วไปท่อนถัดไป แท็กสี ตำแหน่ง ตัวเอียงในบรรทัดอยู่ที่เดิม ไม่ต้องพิมพ์แท็กเอง",
-  o: [
-    ["Enter", "ยืนยันคำแปลแล้วไปท่อนถัดไป หมดบรรทัดไปบรรทัดถัดไป", "", ""],
-    ["Shift+Enter", "ขึ้นบรรทัดใหม่ในคำแปล", "", ""],
-    ["F8", "ยืนยันคำแปลแต่อยู่ท่อนเดิม ดูผลในตาราง", "", ""],
-    ["PageUp PageDown", "ไปท่อนก่อนหน้า ท่อนถัดไป โดยไม่เปลี่ยนข้อความ", "", ""],
-    ["Insert", "แทรกข้อความเดิมของท่อนลงช่องคำแปล แล้วแก้ทับ", "", ""],
-    ["End", "ฟังเสียงของบรรทัด ตอนช่องคำแปลยังว่าง (มีข้อความแล้ว End เลื่อนเคอร์เซอร์ไปท้ายบรรทัดตามปกติ)", "", ""],
-  ],
-};
+const TR_TIP: Tip = tip("ToolDialogs.TR_TIP");
 
 export function TranslateDialog(p: { open: boolean; onClose: () => void; doc: SubDoc; onPlay: () => void; onSeek: (ms: number) => void; onDone: (msg: string) => void }) {
   const [blk, setBlk] = useState(0);

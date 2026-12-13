@@ -282,11 +282,15 @@ T[7] = async (p, check) => {
   await nav(p, "ชั้นวางหนัง"); await wait(p, 500);
   // คลิกขวาที่ปกเรื่องแรก
   const first = await p.evaluate(() => { const b = document.querySelector(".book[data-mid]"); const r = b.getBoundingClientRect(); return { id: b.dataset.mid, name: b.dataset.movie, x: r.left + r.width / 2, y: r.top + 40 }; });
+  // ปุ่มในแผงขวาของเรื่องนั้น อ่านจากการคลิกซ้ายเปิดแผงก่อน แล้วปิดแผง (BUGS ข้อ 483)
+  await p.mouse.click(first.x, first.y); await wait(p, 300);
+  const panel = await p.evaluate(() => [...document.querySelectorAll(".detail .actions .btn")].map((b) => b.innerText.trim()));
+  await click(p, "[data-detailclose]"); await wait(p, 300);
   await p.mouse.click(first.x, first.y, { button: "right" }); await wait(p, 300);
   const a = await menuState(p);
-  // แผงขวาของเรื่องนั้นเปิด ปุ่มในแผงเรียงแบบเดียวกับเมนู
-  const panel = await p.evaluate(() => [...document.querySelectorAll(".detail .actions .btn")].map((b) => b.innerText.trim()));
-  check("163.7 คลิกขวาที่ปกขึ้นเมนูของเรื่องนั้น และเลือกเรื่องนั้นให้แผงขวาเปิด", !!a && a.name === first.name && panel.length > 0, JSON.stringify({ a, first }));
+  // คลิกขวาเปิดแค่เมนู แผงรายละเอียดไฟล์ไม่ขึ้น (BUGS ข้อ 175.61 "คลิกขวาเเล้ว เเถบรายละเอียดไฟล์ไม่ควรขึ้นมา" · เดิมข้อนี้ตรวจว่าแผงเปิด ตกตั้งแต่รุ่นนั้น แก้ตาม BUGS ข้อ 483)
+  const detailOpen = await p.evaluate(() => !!document.querySelector(".detail .actions .btn"));
+  check("163.7 175.61 คลิกขวาที่ปกขึ้นเมนูของเรื่องนั้น แผงรายละเอียดไฟล์ไม่เปิด", !!a && a.name === first.name && !detailOpen && panel.length > 0, JSON.stringify({ a: a?.name, first: first.name, detailOpen, panel: panel.length }));
   // ปุ่มเล่นสามปุ่มของแผงขวา (ดูหนัง เล่นด้วย แยกเฟรม) ชื่อและลำดับไม่ตรงกับเมนู (ดูในชั้นหนัง แยกเฟรม เปิดเล่นด้วย…) ตั้งแต่รุ่น 0.11.0
   // พี่กันตอบ 30 พ.ย. 2569 "ไม่เป็นไร" (BUGS ข้อ 174.11) · ปุ่มที่เหลือยังต้องอยู่ในเมนูชื่อและลำดับเดียวกับแผงขวา
   const PLAY_BTNS = ["ดูหนัง", "เล่นด้วย", "แยกเฟรม"];
@@ -301,8 +305,7 @@ T[7] = async (p, check) => {
   const f2 = await p.evaluate(() => document.activeElement?.dataset?.mm);
   await p.keyboard.press("Escape"); await wait(p, 200);
   check("163.7 ลูกศรลงเลื่อนไปข้อที่สองของเมนู Esc ปิดเมนู", f2 === a.ids[1] && !(await menuState(p)), String(f2));
-  // คลิกขวาชิดขอบขวาล่าง เมนูกางกลับทางไม่ล้นจอ (ปิดแผงขวาก่อน ปกแถวบนชิดขอบขวาของหน้าต่าง)
-  await click(p, "[data-detailclose]"); await wait(p, 300);
+  // คลิกขวาชิดขอบขวาล่าง เมนูกางกลับทางไม่ล้นจอ (คลิกขวาไม่เปิดแผงขวา ปกแถวบนชิดขอบขวาของหน้าต่างอยู่แล้ว)
   const last = await p.evaluate(() => { const bs = [...document.querySelectorAll(".book[data-mid]")].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom < innerHeight - 40 && r.width > 0; }); const b = bs[bs.length - 1]; const r = b.getBoundingClientRect(); return { x: Math.min(innerWidth - 12, r.right - 4), y: Math.min(innerHeight - 40, r.bottom - 4) }; });
   await p.mouse.click(last.x, last.y, { button: "right" }); await wait(p, 300);
   const e = await menuState(p);
@@ -482,13 +485,17 @@ T[95] = async (p, check) => {
   // ① เปิดเล่นด้วยโปรแกรมอื่น เป็นเมนูย่อย กดแล้วกางรายชื่อโปรแกรม เลือกแล้วส่งที่อยู่โปรแกรมไปฝั่ง Rust
   await p.mouse.click(books[0].x, books[0].y, { button: "right" }); await wait(p, 500);
   await click(p, "[data-mm=playWith]"); await wait(p, 200);
-  const subs = await p.evaluate(() => [...document.querySelectorAll("[data-ctxmenu] .mm-item.sub")].map((b) => b.dataset.mm));
+  // เมนูย่อยกางเป็นกล่องแยกข้างเมนูหลัก ([data-mmfly] อยู่นอก [data-ctxmenu]) ตั้งแต่เมนูย่อยแบบกล่องข้าง (BUGS ข้อ 493.2 แก้ตัวตรวจให้ตรงของปัจจุบัน)
+  const subs = await p.evaluate(() => [...document.querySelectorAll('[data-mmfly="playWith"] .mm-item.sub')].map((b) => b.dataset.mm));
   check("164.5 เปิดเล่นด้วยโปรแกรมอื่นกางเป็นเมนูย่อย มีโปรแกรมที่ไม่ใช่ตัวหลักของเครื่อง", subs.length >= 1 && subs.every((x) => x.startsWith("with:")), JSON.stringify(subs));
   await snap(p, "164-5-ชั้นวาง-เมนูย่อย");
   await click(p, ".mm-item.sub"); await wait(p, 200);
   const pw = await p.evaluate(() => window.__playedWith);
   check("164.5 เลือกโปรแกรมจากเมนูย่อย ส่งไฟล์กับที่อยู่โปรแกรมไปเปิดเล่น", !!pw && /\.mkv$/i.test(pw.path) && /\.exe$/i.test(pw.player), JSON.stringify(pw));
   // ② เลือกหลายเรื่อง Ctrl คลิก แล้วคลิกขวาได้เมนูของหลายเรื่อง
+  // คลิกขวาไม่เปิดแผงขวาแล้ว (BUGS ข้อ 175.61) คลิกซ้ายเรื่องแรกเปิดแผงก่อน แล้ว Ctrl คลิกอีกสองเรื่อง นับรวมเรื่องที่เปิดแผงอยู่เป็นสาม (BUGS ข้อ 493.2)
+  await p.keyboard.press("Escape"); await wait(p, 150);
+  await p.mouse.click(books[0].x, books[0].y); await wait(p, 300);
   await p.keyboard.down("Control"); await p.mouse.click(books[1].x, books[1].y); await p.mouse.click(books[2].x, books[2].y); await p.keyboard.up("Control"); await wait(p, 200);
   const nMulti = await p.evaluate(() => document.querySelectorAll(".book.multi").length);
   check("164.5 กด Ctrl ค้างแล้วคลิก เลือกหลายเรื่องมีกรอบเส้นประ (นับเรื่องที่เปิดแผงขวาอยู่ด้วย)", nMulti === 3, String(nMulti));
@@ -511,21 +518,26 @@ T[95] = async (p, check) => {
     const pv = s.querySelector("[data-ctxpreview]"), g = s.querySelector(".ctxgrid"), card = s.closest("[data-setcard]");
     const ticks = [...new Set([...s.querySelectorAll("[data-ctxitem]")].map((b) => b.dataset.ctxitem.split(":")[1]))];
     if (!pv) return { id: s.dataset.ctxset, none: true };
-    const r = pv.getBoundingClientRect(), gr = g.getBoundingClientRect(), cr = card.getBoundingClientRect(), cs = getComputedStyle(pv);
+    // ตัวอย่างคือชิ้นเมนูจริงในโหมดตัวอย่าง กดได้แบบของจริง (BUGS ข้อ 286 286.1) จึงไม่ตรวจว่าไม่รับเมาส์แล้ว ตรวจกล่องเมนู .mm-demo ว่าวางนิ่งในหน้า
+    // ข้อในตัวอย่างต้องมีช่องติ๊กและเรียงตามช่องติ๊ก ช่องติ๊กมีข้อที่ขึ้นเฉพาะบางเรื่องเพิ่มได้ (คลังหนังผู้ใหญ่ ปกจับคู่) ให้ดาวเป็นแถวดาวไม่มี data-mm (BUGS ข้อ 493.2)
+    const mmBox = pv.querySelector(".mm-demo") ?? pv;
+    const r = mmBox.getBoundingClientRect(), gr = g.getBoundingClientRect(), cr = card.getBoundingClientRect(), cs = getComputedStyle(mmBox);
     const items = [...pv.querySelectorAll("[data-mm]")].map((x) => x.dataset.mm);
+    const sub = ticks.filter((t) => items.includes(t));
     const noIcon = [...pv.querySelectorAll(".mm-item")].filter((x) => !x.querySelector(".mm-ic svg") && !["clear", "skip"].includes(x.dataset.mm)).map((x) => x.dataset.mm); // เลิกเลือก ข้ามเรื่องนี้ เมนูจริงไม่มีไอคอน
-    return { id: s.dataset.ctxset, same: items.join() === ticks.join(), noIcon, right: r.left >= gr.right, inCard: r.right <= cr.right + 0.5, pos: cs.position, pe: cs.pointerEvents, head: pv.querySelector(".mm-head")?.textContent };
+    return { id: s.dataset.ctxset, same: items.every((x) => ticks.includes(x)) && sub.join() === items.join(), noIcon, right: r.left >= gr.right, inCard: r.right <= cr.right + 0.5, pos: cs.position, head: pv.querySelector(".mm-head")?.textContent };
   }));
-  const bad = prev.filter((x) => x.none || !x.same || x.noIcon.length || !x.right || !x.inCard || x.pos !== "static" || x.pe !== "none");
-  check("203.54 หน้าตั้งค่าเมนูคลิกขวา ทุกเมนู 13 เมนูมีตัวอย่างข้างช่องติ๊ก ข้อเรียงตรงกับช่องติ๊ก ทุกข้อมีไอคอน วางนิ่งในการ์ดไม่รับเมาส์", prev.length === 13 && bad.length === 0, JSON.stringify(bad.length ? bad : prev.map((x) => x.id)));
+  const bad = prev.filter((x) => x.none || !x.same || x.noIcon.length || !x.right || !x.inCard || x.pos !== "static");
+  check("203.54 หน้าตั้งค่าเมนูคลิกขวา ทุกเมนู 13 เมนูมีตัวอย่างข้างช่องติ๊ก ข้อเรียงตรงกับช่องติ๊ก ทุกข้อมีไอคอน วางนิ่งในการ์ด", prev.length === 13 && bad.length === 0, JSON.stringify(bad.length ? bad : prev.map((x) => x.id)));
   // เส้นแบ่งระหว่างแต่ละเมนู เมนูแรกไม่มีเส้น เมนูถัดไปมีเส้น 1 จุดด้านบน (203.54.2)
   const seps = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((x) => getComputedStyle(x).borderTopWidth));
   check("203.54.2 เส้นแบ่งระหว่างแต่ละเมนูในหัวข้อเมนูคลิกขวา", seps[0] === "0px" && seps.slice(1).every((w) => w === "1px"), JSON.stringify(seps));
   // ชื่อข้อในตัวอย่างไม่มีวงเล็บ เมนูจริงไม่มี หมายเหตุอยู่นอกเมนูทางซ้าย ลูกศรชี้ตรงแถวข้อนั้น (203.54.1)
   const notes = await p.evaluate(() => ({ paren: [...document.querySelectorAll("[data-ctxpreview] .mm-lbl")].map((x) => x.textContent).filter((t) => /[()]/.test(t)),
-    n: [...document.querySelectorAll("[data-ctxnote]")].map((nt) => { const pv = nt.parentElement.querySelector("[data-ctxpreview]"), it = pv.querySelector(`[data-mm="${nt.dataset.ctxnote}"]`), r = nt.getBoundingClientRect(), ir = it.getBoundingClientRect(), pr = pv.getBoundingClientRect();
+    n: [...document.querySelectorAll("[data-ctxnote]")].map((nt) => { const pv = nt.closest("[data-ctxpreview]") ?? nt.parentElement.querySelector("[data-ctxpreview]") /* หมายเหตุอยู่ในกล่องตัวอย่างเดียวกัน (BUGS ข้อ 493.2) */, it = pv.querySelector(`[data-mm="${nt.dataset.ctxnote}"]`), r = nt.getBoundingClientRect(), ir = it.getBoundingClientRect(), pr = (pv.querySelector(".mm-demo") ?? pv).getBoundingClientRect();
       return { id: nt.dataset.ctxnote, row: Math.abs((r.top + r.bottom) / 2 - (ir.top + ir.bottom) / 2) < 3, out: r.right <= pr.left, arrow: !!nt.querySelector("svg"), t: nt.textContent }; }) }));
-  check("203.54.1 ตัวอย่างเมนูไม่มีวงเล็บในชื่อข้อ หมายเหตุสองข้อ (ออกจากเต็มจอ บันทึกภาพ 10 บิต) อยู่นอกเมนู ลูกศรชี้ตรงแถว", notes.paren.length === 0 && notes.n.length === 2 && notes.n.every((x) => x.row && x.out && x.arrow), JSON.stringify(notes));
+  // หมายเหตุมีทุกข้อที่ทะเบียนเขียน note ไว้และข้อนั้นขึ้นในตัวอย่าง เดิมมีสองข้อ ตอนนี้มีปกเดิม ย้ายคลัง ฯลฯ เพิ่ม (BUGS ข้อ 493.2)
+  check("203.54.1 ตัวอย่างเมนูไม่มีวงเล็บในชื่อข้อ หมายเหตุทุกข้ออยู่นอกเมนูทางซ้าย ลูกศรชี้ตรงแถว", notes.paren.length === 0 && notes.n.length >= 2 && notes.n.every((x) => x.row && x.out && x.arrow), JSON.stringify(notes));
   await click(p, '[data-ctxitem="shelf:copyName"]'); await wait(p, 150);
   const pvHid = await p.evaluate(() => [...document.querySelectorAll('[data-ctxpreview="shelf"] [data-mm]')].map((x) => x.dataset.mm));
   check("203.54 ติ๊กออกแล้วข้อนั้นหายจากตัวอย่างทันที ข้ออื่นยังอยู่", !pvHid.includes("copyName") && pvHid.includes("copyPath"), JSON.stringify(pvHid));
@@ -542,13 +554,13 @@ T[95] = async (p, check) => {
   // หน้าตั้งค่าใส่โปสเตอร์ แถบคุณภาพ JPG เลื่อนทีละ 5 มีขีดบอกขั้นหกขีด พิมพ์เลขเองได้ 50 ถึง 100 (BUGS ข้อ 203.72)
   await nav(p, "ตั้งค่า"); await wait(p, 300);
   await click(p, "[data-setnav=poster]"); await wait(p, 300);
-  const jq = await p.evaluate(() => { const r = document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]'); const inp = document.querySelector("[data-jpgq-input]"); return { ticks: [...r.querySelectorAll("[data-rtick]")].map((t) => t.dataset.rtick).join(), v: r.getAttribute("aria-valuenow"), inp: inp?.value }; });
+  const jq = await p.evaluate(() => { const r = document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]'); const inp = document.querySelector("[data-jpgq=\"1\"] .qnum input"); return { ticks: [...r.querySelectorAll("[data-rtick]")].map((t) => t.dataset.rtick).join(), v: r.getAttribute("aria-valuenow"), inp: inp?.value }; });
   await p.focus('[role=slider][aria-label="คุณภาพ JPG"]'); await p.keyboard.press("ArrowRight"); await wait(p, 200);
   const jqStep = await p.evaluate(() => document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]').getAttribute("aria-valuenow"));
-  await p.click("[data-jpgq-input]"); await p.keyboard.type("62"); await wait(p, 200);
-  const jq62 = await p.evaluate(() => ({ v: document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]').getAttribute("aria-valuenow"), inp: document.querySelector("[data-jpgq-input]").value }));
-  await p.click("[data-jpgq-input]"); await p.keyboard.type("40"); await p.keyboard.press("Enter"); await wait(p, 200);
-  const jq40 = await p.evaluate(() => ({ v: document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]').getAttribute("aria-valuenow"), inp: document.querySelector("[data-jpgq-input]").value }));
+  await p.click("[data-jpgq=\"1\"] .qnum input"); await p.keyboard.type("62"); await wait(p, 200);
+  const jq62 = await p.evaluate(() => ({ v: document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]').getAttribute("aria-valuenow"), inp: document.querySelector("[data-jpgq=\"1\"] .qnum input").value }));
+  await p.click("[data-jpgq=\"1\"] .qnum input"); await p.keyboard.type("40"); await p.keyboard.press("Enter"); await wait(p, 200);
+  const jq40 = await p.evaluate(() => ({ v: document.querySelector('[role=slider][aria-label="คุณภาพ JPG"]').getAttribute("aria-valuenow"), inp: document.querySelector("[data-jpgq=\"1\"] .qnum input").value }));
   check("203.72 แถบคุณภาพ JPG มีขีดบอกขั้น 50 ถึง 100 ทุก 10 ช่องพิมพ์ตรงค่าแถบ ลูกศรขวาเลื่อนทีละ 5", jq.ticks === "50,60,70,80,90,100" && jq.inp === jq.v && Number(jqStep) === Math.min(100, Math.round(Number(jq.v) / 5) * 5 + 5), JSON.stringify({ jq, jqStep }));
   check("203.72 พิมพ์ 62 แถบไปที่ 62 · พิมพ์ 40 (ต่ำกว่า 50) ไม่รับ กด Enter แล้วช่องกลับเป็นค่าเดิม", jq62.v === "62" && jq62.inp === "62" && jq40.v === "62" && jq40.inp === "62", JSON.stringify({ jq62, jq40 }));
   // ④ หน้าตรวจไฟล์ คลิกขวาที่แถว

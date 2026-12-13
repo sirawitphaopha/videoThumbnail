@@ -7,16 +7,9 @@ import { CardIcon, Phr } from "../../components/ui";
 import { IcCheck } from "../../components/icons";
 import { graphApi, type EncInfo, type FlacCheck } from "../../lib/api";
 import type { Tip } from "../../lib/codecAdv";
+import { tip } from "../../lib/tips";
 
-export const ENC_TIP: Tip = {
-  w: "ชื่อโปรแกรมที่เข้ารหัสเสียงไฟล์นี้ ซึ่งตัวเข้ารหัสฝากไว้ในไฟล์",
-  o: [
-    ["เป็นเบาะแส", "ข้อความนี้อยู่ในส่วนแท็กซึ่งโปรแกรมแก้แท็กเขียนทับได้\nจึงไม่ใช่หลักฐานเด็ดขาด ต้องดูคู่กับกราฟความถี่", "", ""],
-    ["MP3", "LAME จดโหมดไว้ เช่น VBR ระดับ V0 หรือ CBR 320 kbps\nส่วน MP3 ที่ไม่มีข้อความของ LAME มักมาจากตัวเข้ารหัสอื่น", "", ""],
-    ["AAC", "แยกได้ว่ามาจาก qaac หรือ iTunes ซึ่งใช้เอนจินของ Apple\nหรือจากตัวเข้ารหัสในตัวของ ffmpeg ซึ่งคุณภาพต่างกันจริง", "", ""],
-    ["FLAC", "หัวไฟล์ฝัง MD5 ของเสียงไว้ กดตรวจแล้วถอดเสียงมาเทียบ\nตรงกันแปลว่าเสียงไม่เสียแม้แต่บิตเดียว แม้แท็กหรือปกจะเปลี่ยน", "", ""],
-  ],
-};
+export const ENC_TIP: Tip = tip("EncCard.ENC_TIP");
 
 /** MD5 ยาว 32 ตัว แสดงหัวกับท้าย ชี้แล้วเห็นเต็ม */
 const shortMd5 = (m: string) => `${m.slice(0, 8)}…${m.slice(-8)}`;

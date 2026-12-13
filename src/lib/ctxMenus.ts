@@ -3,6 +3,7 @@
    ทุกเมนูมีรหัส ชื่อ และรายการข้อ · หน้าตั้งค่าหัวข้อเมนูคลิกขวาติ๊กซ่อนหรือแสดงทีละข้อ เก็บในเครื่อง (ms.ctxHidden) มีผลทันที
    เมนูใหม่ เพิ่มที่นี่แล้วใช้ CtxMenu ส่งรหัสเมนู ข้อที่ซ่อนจะไม่ขึ้นเอง */
 import { useSyncExternalStore, type ReactNode } from "react";
+import { L } from "./ctxLabels";
 
 /** note หมายเหตุที่ไม่ได้อยู่ในเมนูจริง เช่นข้อที่ขึ้นเฉพาะบางตอน หน้าตั้งค่าเขียนไว้นอกตัวอย่างเมนูพร้อมลูกศรชี้ (BUGS ข้อ 203.54.1) */
 /** lock เหตุผลที่ซ่อนข้อนี้ไม่ได้ เป็นทางเดียวของงานนั้น · subs คำอธิบายข้อย่อย ไม่ส่งใช้ชื่อข้อย่อยจากเมนูจริง (BUGS ข้อ 286.2) */
@@ -11,64 +12,64 @@ export type MenuDef = { id: string; title: string; where: string; items: MenuIte
 
 export const MENUS: MenuDef[] = [
   { id: "shelf", title: "หนังบนชั้นวาง", where: "คลิกขวาที่ปกหรือแถวในตารางของชั้นวาง", items: [
-    { id: "watch", label: "ดูใน Medikammer", subs: "ต่อจากที่ค้าง ตั้งแต่ต้น" }, { id: "grab", label: "แยกเฟรม" }, { id: "sheet", label: "ภาพสรุปทั้งเรื่อง" },
-    { id: "play", label: "เปิดเล่นด้วยโปรแกรมที่ตั้งไว้" }, { id: "playWith", label: "เปิดเล่นด้วยโปรแกรมอื่น", subs: "โปรแกรมเล่นหนังอื่นในเครื่อง" }, { id: "rename", label: "เปลี่ยนชื่อ" },
-    { id: "poster", label: "เปลี่ยนโปสเตอร์" }, { id: "oldCover", label: "คืนปกเดิม", note: "ขึ้นเฉพาะไฟล์ MKV กดได้เมื่อมีปกเดิมที่เก็บไว้ตอนเปลี่ยนโปสเตอร์" }, { id: "check", label: "ตรวจไฟล์" }, { id: "info", label: "MediaInfo" }, { id: "reveal", label: "เปิดโฟลเดอร์" },
-    { id: "link", label: "จับคู่รูปปก" }, { id: "graph", label: "กราฟเสียง" }, { id: "av", label: "เสียงและซับ" }, { id: "bitrate", label: "Bitrate" },
-    { id: "coverPick", label: "สลับปกที่แสดง" }, { id: "recrop", label: "ครอปปกจับคู่ใหม่" }, { id: "rechange", label: "เปลี่ยนรูปปกจับคู่" }, { id: "unlink", label: "เอาปกจับคู่ออก" },
-    { id: "rate", label: "ให้ดาว" }, { id: "copyPath", label: "คัดลอกที่อยู่ไฟล์" }, { id: "copyName", label: "คัดลอกชื่อเรื่อง" },
+    { id: "watch", label: L("watch"), subs: "ต่อจากที่ค้าง ตั้งแต่ต้น" }, { id: "grab", label: L("grab") }, { id: "sheet", label: L("sheet") },
+    { id: "play", label: L("play") }, { id: "playWith", label: L("playWith"), subs: "โปรแกรมเล่นหนังอื่นในเครื่อง" }, { id: "rename", label: L("rename") },
+    { id: "poster", label: L("poster") }, { id: "oldCover", label: L("oldCover"), note: "ขึ้นเฉพาะไฟล์ MKV กดได้เมื่อมีปกเดิมที่เก็บไว้ตอนเปลี่ยนโปสเตอร์" }, { id: "check", label: L("check") }, { id: "info", label: L("info") }, { id: "reveal", label: L("reveal") },
+    { id: "link", label: L("link") }, { id: "graph", label: L("graph") }, { id: "av", label: L("av") }, { id: "bitrate", label: L("bitrate") },
+    { id: "coverPick", label: L("coverPick") }, { id: "recrop", label: L("recrop") }, { id: "rechange", label: L("rechange") }, { id: "unlink", label: L("unlink") },
+    { id: "rate", label: L("rate") }, { id: "copyPath", label: L("copyPath") }, { id: "copyName", label: L("copyName") },
     // ย้ายเรื่องระหว่างชั้นวางปกติกับคลังหนังผู้ใหญ่ ติดป้าย ไม่ย้ายไฟล์ (BUGS ข้อ 365.5) · ข้อของคลังหนังผู้ใหญ่ที่ Gemini เพิ่ม (ROADMAP ข้อ 20) ลงทะเบียนให้หน้าตั้งค่าซ่อนได้
-    { id: "toAdult", label: "ย้ายไปคลังหนังผู้ใหญ่", note: "ขึ้นในชั้นวางหนังปกติ" }, { id: "toRegular", label: "ย้ายไปชั้นวางหนังปกติ", note: "ขึ้นในคลังหนังผู้ใหญ่" },
-    { id: "javBatch", label: "ดึงข้อมูลจากรหัส", note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javRename", label: "ตั้งชื่อตามรหัส", note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javWeb", label: "เปิดเว็บหาข้อมูล…", note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javDownloadCover", label: "ดาวน์โหลดรูปปก…", note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javExportPng", label: "บันทึกปกตั้งเป็น PNG", note: "ขึ้นในคลังหนังผู้ใหญ่" },
+    { id: "toAdult", label: L("toAdult"), note: "ขึ้นในชั้นวางหนังปกติ" }, { id: "toRegular", label: L("toRegular"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
+    { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javRename", label: L("javRename"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javWeb", label: L("javWeb"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javDownloadCover", label: L("javDownloadCover"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javExportPng", label: L("javExportPng"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
   ] },
   { id: "shelfMulti", title: "หนังหลายเรื่องบนชั้นวาง", where: "กด Ctrl ค้างแล้วคลิกเลือกหลายเรื่อง จากนั้นคลิกขวาที่เรื่องที่เลือก", items: [
-    { id: "check", label: "ตรวจไฟล์แบบเร็ว" }, { id: "checkFull", label: "ตรวจไฟล์แบบละเอียด" }, { id: "rate", label: "ให้ดาว" },
-    { id: "copyPath", label: "คัดลอกที่อยู่ไฟล์" }, { id: "copyName", label: "คัดลอกชื่อเรื่อง" }, { id: "clear", label: "เลิกเลือก" },
+    { id: "check", label: L("check2") }, { id: "checkFull", label: L("checkFull") }, { id: "rate", label: L("rate") },
+    { id: "copyPath", label: L("copyPath") }, { id: "copyName", label: L("copyName") }, { id: "clear", label: L("clear") },
   ] },
   { id: "recent", title: "รายการเปิดล่าสุดของหน้ากราฟเสียง", where: "คลิกขวาที่ไฟล์ในรายการเปิดล่าสุด", items: [
-    { id: "open", label: "ดูกราฟเสียง" }, { id: "bitrate", label: "Bitrate" }, { id: "convert", label: "ใส่คิวแปลงเสียง" },
-    { id: "reveal", label: "เปิดโฟลเดอร์" }, { id: "copyPath", label: "คัดลอกที่อยู่ไฟล์" }, { id: "forget", label: "เอาออกจากรายการ" },
+    { id: "open", label: L("open") }, { id: "bitrate", label: L("bitrate") }, { id: "convert", label: L("convert") },
+    { id: "reveal", label: L("reveal") }, { id: "copyPath", label: L("copyPath") }, { id: "forget", label: L("forget") },
   ] },
   { id: "queue", title: "คิวแปลงเสียง", where: "คลิกขวาที่แถวในคิวแปลงเสียง", items: [
-    { id: "graphSrc", label: "ดูกราฟของไฟล์ต้นทาง" }, { id: "graphOut", label: "ดูกราฟของไฟล์ที่แปลงแล้ว" }, { id: "compare", label: "เทียบก่อนกับหลังแปลง" },
-    { id: "revealOut", label: "เปิดโฟลเดอร์ของไฟล์ที่แปลงแล้ว" }, { id: "copyPath", label: "คัดลอกที่อยู่ไฟล์ต้นทาง" }, { id: "remove", label: "เอาออกจากคิว" },
+    { id: "graphSrc", label: L("graphSrc") }, { id: "graphOut", label: L("graphOut") }, { id: "compare", label: L("compare") },
+    { id: "revealOut", label: L("revealOut") }, { id: "copyPath", label: L("copyPath2") }, { id: "remove", label: L("remove") },
   ] },
   { id: "checkRow", title: "ตารางหน้าตรวจไฟล์", where: "คลิกขวาที่แถวในตารางของหน้าตรวจไฟล์", items: [
-    { id: "quick", label: "ตรวจแบบเร็ว" }, { id: "full", label: "ตรวจแบบละเอียด" }, { id: "play", label: "เปิดเล่น" },
-    { id: "graph", label: "กราฟเสียง" }, { id: "info", label: "MediaInfo" }, { id: "reveal", label: "เปิดโฟลเดอร์" }, { id: "copyPath", label: "คัดลอกที่อยู่ไฟล์" },
+    { id: "quick", label: L("quick") }, { id: "full", label: L("full") }, { id: "play", label: L("play2") },
+    { id: "graph", label: L("graph") }, { id: "info", label: L("info") }, { id: "reveal", label: L("reveal") }, { id: "copyPath", label: L("copyPath") },
   ] },
   { id: "linkRow", title: "ตารางจับคู่ปก", where: "คลิกขวาที่แถวในตารางตรวจผลของหน้าจับคู่ปก", items: [
-    { id: "confirm", label: "ยืนยันแถวนี้" }, { id: "crop", label: "ครอป" }, { id: "change", label: "เปลี่ยนรูป" }, { id: "skip", label: "ข้ามเรื่องนี้" },
-    { id: "reveal", label: "เปิดโฟลเดอร์ของไฟล์หนัง" }, { id: "copyPath", label: "คัดลอกที่อยู่ไฟล์หนัง" }, { id: "copyImg", label: "คัดลอกที่อยู่รูป" },
+    { id: "confirm", label: L("confirm") }, { id: "crop", label: L("crop") }, { id: "change", label: L("change") }, { id: "skip", label: L("skip") },
+    { id: "reveal", label: L("reveal2") }, { id: "copyPath", label: L("copyPath3") }, { id: "copyImg", label: L("copyImg") },
   ] },
   // หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170 · ROADMAP 28.19 28.20 28.24.6 28.25.3)
   { id: "watch", title: "ภาพของหน้าดูหนัง", where: "คลิกขวาบนภาพหนังในหน้าดูหนัง", items: [
-    { id: "exitFull", label: "ออกจากเต็มจอ", note: "ขึ้นเฉพาะตอนเต็มจอ", lock: "ตอนเต็มจอแถบล่างซ่อนอยู่ ข้อนี้เป็นทางออกที่เห็นในเมนู" },
-    { id: "markIn", label: "ตั้งจุดเริ่มตรงนี้" }, { id: "markOut", label: "ตั้งจุดจบตรงนี้" }, { id: "grab", label: "แตกเฟรมช่วงนี้" }, { id: "grabScene", label: "แตกเฟรมทั้งฉากนี้" },
-    { id: "save", label: "บันทึกเฟรมนี้", subs: "PNG JPG WebP HEIC TIFF และคุณภาพของ JPG" }, { id: "copy", label: "คัดลอกเฟรมนี้" }, { id: "cover", label: "ส่งเฟรมนี้ไปเป็นปก" }, { id: "like", label: "กดหัวใจเฟรมนี้" }, { id: "chapter", label: "ไปบท", subs: "บทของหนังเรื่องที่เปิด" }, { id: "speed", label: "ความเร็ว", subs: "0.25 0.5 1 1.5 2 เท่า" },
-    { id: "audio", label: "เลือกแทร็กเสียง", subs: "ปิดเสียง แทร็กเสียงในไฟล์ ไฟล์เสียงที่จับคู่", lock: "เลือกเสียงได้ที่เมนูนี้ที่เดียว แถบล่างไม่มีปุ่มเลือกเสียงแล้ว" },
-    { id: "sub", label: "เลือกซับหรือเปิดไฟล์ซับ", subs: "ปิดซับ แทร็กซับในไฟล์ ไฟล์ซับที่จับคู่ เปิดไฟล์ซับ", lock: "เลือกซับได้ที่เมนูนี้ที่เดียว" }, { id: "goto", label: "เปิดในหน้าอื่น", subs: "ไปหน้า MediaInfo ดู MediaInfo บนหน้านี้ ไปหน้าเสียงและซับ ไปหน้าซับไตเติล" }, { id: "outside", label: "ดูในโปรแกรมข้างนอก", subs: "โปรแกรมที่ตั้งไว้ และโปรแกรมเล่นหนังอื่นในเครื่อง" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" }, { id: "openOther", label: "เปิดไฟล์อื่น" }, { id: "closeMovie", label: "ปิดหนัง" },
+    { id: "exitFull", label: L("exitFull"), note: "ขึ้นเฉพาะตอนเต็มจอ", lock: "ตอนเต็มจอแถบล่างซ่อนอยู่ ข้อนี้เป็นทางออกที่เห็นในเมนู" },
+    { id: "markIn", label: L("markIn") }, { id: "markOut", label: L("markOut") }, { id: "grab", label: L("grab2") }, { id: "grabScene", label: L("grabScene") },
+    { id: "save", label: L("save"), subs: "PNG JPG WebP HEIC TIFF และคุณภาพของ JPG" }, { id: "copy", label: L("copy") }, { id: "cover", label: L("cover") }, { id: "like", label: L("like") }, { id: "chapter", label: L("chapter"), subs: "บทของหนังเรื่องที่เปิด" }, { id: "speed", label: L("speed"), subs: "0.25 0.5 1 1.5 2 เท่า" },
+    { id: "audio", label: L("audio"), subs: "ปิดเสียง แทร็กเสียงในไฟล์ ไฟล์เสียงที่จับคู่", lock: "เลือกเสียงได้ที่เมนูนี้ที่เดียว แถบล่างไม่มีปุ่มเลือกเสียงแล้ว" },
+    { id: "sub", label: L("sub"), subs: "ปิดซับ แทร็กซับในไฟล์ ไฟล์ซับที่จับคู่ เปิดไฟล์ซับ", lock: "เลือกซับได้ที่เมนูนี้ที่เดียว" }, { id: "goto", label: L("goto"), subs: "ไปหน้า MediaInfo ดู MediaInfo บนหน้านี้ ไปหน้าเสียงและซับ ไปหน้าซับไตเติล" }, { id: "outside", label: L("outside"), subs: "โปรแกรมที่ตั้งไว้ และโปรแกรมเล่นหนังอื่นในเครื่อง" }, { id: "rename", label: L("rename2") }, { id: "openOther", label: L("openOther") }, { id: "closeMovie", label: L("closeMovie") },
   ] },
   { id: "grabFrame", title: "ภาพในหน้าเฟรม", where: "คลิกขวาที่ภาพเล็กในตาราง หรือที่ภาพขยาย", items: [
-    { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "like", label: "กดหรือเลิกหัวใจ" }, { id: "cover", label: "ส่งไปเป็นปก" },
-    { id: "watch", label: "ดูหนังตรงเฟรมนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
+    { id: "open", label: L("open2") }, { id: "save", label: L("save2") }, { id: "copy", label: L("copy2") }, { id: "like", label: L("like2") }, { id: "cover", label: L("cover2") },
+    { id: "watch", label: L("watch2") }, { id: "reveal", label: L("reveal3") }, { id: "rename", label: L("rename2") },
   ] },
   { id: "rangePeek", title: "ภาพในส่วนเลือกช่วงเวลา", where: "คลิกขวาที่ภาพของจุดที่เลือกในส่วนเลือกช่วงเวลาที่จะแตกเฟรม", items: [
-    { id: "open", label: "ดูภาพขนาดเต็ม" }, { id: "saveHeic", label: "บันทึกภาพ 10 บิต", note: "ขึ้นเฉพาะหนัง HDR" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
+    { id: "open", label: L("open3") }, { id: "saveHeic", label: L("saveHeic"), note: "ขึ้นเฉพาะหนัง HDR" }, { id: "save", label: L("save3") }, { id: "copy", label: L("copy2") }, { id: "cover", label: L("cover2") }, { id: "reveal", label: L("reveal3") },
   ] },
   { id: "grabMulti", title: "หลายภาพในหน้าเฟรม", where: "เลือกหลายภาพในตารางแล้วคลิกขวา", items: [
-    { id: "save", label: "บันทึกทุกภาพที่เลือก" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "like", label: "กดหัวใจทุกภาพที่เลือก" }, { id: "unlike", label: "เลิกหัวใจทุกภาพที่เลือก" }, { id: "clear", label: "เลิกเลือก" },
+    { id: "save", label: L("save4") }, { id: "copy", label: L("copy2") }, { id: "like", label: L("like3") }, { id: "unlike", label: L("unlike") }, { id: "clear", label: L("clear") },
   ] },
   { id: "detailFrames", title: "การ์ดเฟรมที่ชอบในแผงรายละเอียด", where: "คลิกขวาที่ภาพในการ์ดเฟรมที่ชอบของแผงรายละเอียดบนชั้นวาง", items: [
-    { id: "open", label: "ดูภาพเต็มจอ" }, { id: "inGallery", label: "เปิดในคลังภาพ" }, { id: "info", label: "ดูรายละเอียดภาพ" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" },
-    { id: "like", label: "กดหัวใจหรือเอาหัวใจออก" }, { id: "watch", label: "ไปดูหนังตรงเฟรมนี้" }, { id: "grab", label: "แตกเฟรมรอบภาพนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
+    { id: "open", label: L("open4") }, { id: "inGallery", label: L("inGallery") }, { id: "info", label: L("info2") }, { id: "save", label: L("save3") }, { id: "copy", label: L("copy2") }, { id: "cover", label: L("cover2") },
+    { id: "like", label: L("like4") }, { id: "watch", label: L("watch3") }, { id: "grab", label: L("grab3") }, { id: "reveal", label: L("reveal3") },
   ] },
   { id: "gallery", title: "ภาพในหน้าคลังภาพ", where: "คลิกขวาที่ภาพในหน้าคลังภาพ", items: [
-    { id: "open", label: "ดูภาพเต็มจอ" }, { id: "save", label: "บันทึกภาพ" }, { id: "copy", label: "คัดลอกภาพ" }, { id: "cover", label: "ส่งไปเป็นปก" }, { id: "like", label: "กดหัวใจหรือเอาหัวใจออก" }, { id: "info", label: "ดูรายละเอียดภาพ" },
-    { id: "watch", label: "ไปดูหนังตรงเฟรมนี้" }, { id: "grab", label: "แตกเฟรมรอบภาพนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" },
+    { id: "open", label: L("open4") }, { id: "save", label: L("save3") }, { id: "copy", label: L("copy2") }, { id: "cover", label: L("cover2") }, { id: "like", label: L("like4") }, { id: "info", label: L("info2") },
+    { id: "watch", label: L("watch3") }, { id: "grab", label: L("grab3") }, { id: "reveal", label: L("reveal3") },
   ] },
   { id: "likes", title: "แท็บเฟรมของเรื่อง", where: "คลิกขวาที่ภาพในแท็บเฟรมที่ชอบของหน้าเฟรม", items: [
-    { id: "open", label: "ขยายดู" }, { id: "save", label: "บันทึก" }, { id: "unlike", label: "เลิกหัวใจ" }, { id: "watch", label: "ดูหนังตรงเฟรมนี้" }, { id: "reveal", label: "เปิดโฟลเดอร์ที่เก็บภาพ" }, { id: "rename", label: "เปลี่ยนชื่อหนัง" },
+    { id: "open", label: L("open2") }, { id: "save", label: L("save2") }, { id: "unlike", label: L("unlike2") }, { id: "watch", label: L("watch2") }, { id: "reveal", label: L("reveal3") }, { id: "rename", label: L("rename2") },
   ] },
 ];
 

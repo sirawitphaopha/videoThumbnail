@@ -54,10 +54,12 @@ pub struct FrameImg {
     /// ภาพสรุปทั้งเรื่อง จำนวนคอลัมน์กับแถวตั้งต้นของหน้าต่างปรับแต่ง 1 ถึง 10 ตั้งต้น 4 × 4 (BUGS ข้อ 482.10)
     pub sheet_cols: u32,
     pub sheet_rows: u32,
+    /// ความกว้างตั้งต้นของภาพสรุป 1280 1920 2560 3840 ตั้งต้น 1920 (BUGS ข้อ 487.1)
+    pub sheet_width: u32,
 }
 
 impl Default for FrameImg {
-    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new(), cache_dir: String::new(), hdr_pick: Default::default(), png_optimize: false, png16: true, sheet_cols: 4, sheet_rows: 4 } }
+    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new(), cache_dir: String::new(), hdr_pick: Default::default(), png_optimize: false, png16: true, sheet_cols: 4, sheet_rows: 4, sheet_width: 1920 } }
 }
 
 impl FrameImg {
@@ -68,6 +70,7 @@ impl FrameImg {
         if !(1..=100).contains(&self.quality) { self.quality = d.quality; }
         if !(1..=10).contains(&self.sheet_cols) { self.sheet_cols = d.sheet_cols; }
         if !(1..=10).contains(&self.sheet_rows) { self.sheet_rows = d.sheet_rows; }
+        if ![1280, 1920, 2560, 3840].contains(&self.sheet_width) { self.sheet_width = d.sheet_width; }
         if !["beside", "folder"].contains(&self.dir_mode.as_str()) { self.dir_mode = d.dir_mode; }
         if self.dir.trim().is_empty() { self.dir = String::new(); if self.dir_mode == "folder" { self.dir_mode = "beside".into(); } }
         // โฟลเดอร์แคชต้องเป็นที่อยู่เต็มแบบมีไดรฟ์ (C:\... หรือ \\server\...) ที่อยู่แบบอื่นกลับเป็นค่าตั้งต้น

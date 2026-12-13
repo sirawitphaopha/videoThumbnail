@@ -4,6 +4,7 @@ import { type SubDoc, type SubEvent } from "../../lib/api";
 import { type Tip } from "../../lib/codecAdv";
 import { isAss } from "../../lib/subText";
 import { type AudSrc } from "../../lib/audioPlay";
+import { tip } from "../../lib/tips";
 
 /** ข้อความที่ตาเห็นบนภาพ ไม่มีแท็ก ขึ้นบรรทัดจริง */
 export function shownText(e: SubEvent, d: SubDoc) {
@@ -18,15 +19,7 @@ export const TOOLBAR_W = 34;
 export const BAR_MIN = 392;
 /** แผงซูมแนวนอน แนวตั้ง ความดังข้างคลื่นเสียงรวมช่องห่าง (SubAudio.tsx) วัดจากหน้าจริง 1280 × 800 */
 export const AUD_SIDE = 78;
-export const VISUAL_TIP: Tip = {
-  w: "ใช้ได้ตอนภาพหยุดอยู่ พิกัดนับจากมุมซ้ายบนของภาพ\nตามความละเอียดของสคริปต์ จึงเป็นตัวเลขชุดเดียวกับใน \\pos",
-  o: [
-    ["กากบาท (A)", "ชี้ภาพแล้วเห็นพิกัด\nดับเบิลคลิกเพื่อย้ายบรรทัดที่เลือกมาตรงนั้น", "ดูพิกัดได้ทันที", "ไม่เห็นจุดจับของซับ"],
-    ["ลากจัดตำแหน่ง (S)", "ลากจุดบนภาพแล้วซับย้ายตาม สี่เหลี่ยมคือ \\pos ส่วนวงกลมคือปลายของ \\move และสามเหลี่ยมคือ \\org", "ลากหลายบรรทัดพร้อมกันได้", "เวลาของจุดใน \\move เปลี่ยนตามภาพที่เห็นตอนลาก"],
-    ["คลิกขวา", "บันทึกภาพ คัดลอกภาพ หรือคัดลอกพิกัด", "", ""],
-  ],
-  r: "จัดตำแหน่งด้วยเครื่องมือลาก ส่วนดูพิกัดใช้กากบาท",
-};
+export const VISUAL_TIP: Tip = tip("vidShared.VISUAL_TIP");
 
 export type Props = {
   doc: SubDoc;

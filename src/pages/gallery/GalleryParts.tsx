@@ -12,6 +12,7 @@ import { thumbUrl, type Movie } from "../../lib/api";
 import { clock } from "../framegrab/grabCalc";
 import { useThumb } from "./galleryThumbs";
 import { countText, NO_DATE, type GalFilter, type GalGroup, type GalItem, type GalLayout, type GalSort } from "./galleryCalc";
+import { tip } from "../../lib/tips";
 
 const n2 = (v: number) => v.toLocaleString("en-US");
 /** ชื่อเรื่องตัดปีท้ายชื่อออก ใช้ใต้ภาพในแบบเรียงตามวันที่ ที่แคบ */
@@ -57,7 +58,7 @@ export function GalSection({ g, withName, ev, onGrabPage }: { g: GalGroup; withN
         {g.m && <Poster m={g.m} w={30} />}
         <b className="galgname">{g.title}</b>
         <span className="small">{g.m ? countText(g.items) : `${n2(g.items.length)} ภาพ`}</span>
-        {g.title === NO_DATE && <InfoTip title="ภาพที่เก็บก่อนโปรแกรมจดวันที่คืออะไร" tip={{ w: "โปรแกรมเริ่มจดวันที่ตอนกดหัวใจหรือบันทึกภาพในรุ่นหลังจากนี้ ภาพที่เก็บไว้ก่อนหน้านั้นไม่มีวันที่ จึงรวมไว้ในกลุ่มนี้ เรียงตามชื่อเรื่องแล้วตามเวลาในหนัง" }} />}
+        {g.title === NO_DATE && <InfoTip title="ภาพที่เก็บก่อนโปรแกรมจดวันที่คืออะไร" tip={tip("GalleryParts.inline")} />}
         <span style={{ flex: 1 }} />
         {g.m && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onGrabPage(g.m!)} data-gal-grabpage><IcFrames size={15} />ไปหน้าเฟรม</button>}
       </div>

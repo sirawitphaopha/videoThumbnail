@@ -8,15 +8,10 @@ import { Phr, Seg } from "../../components/ui";
 import type { Tip } from "../../lib/codecAdv";
 import { setWatchPrefs, useWatchPrefs, WATCH_LANGS } from "../../lib/watchPrefs";
 import type { SetOpen } from "./setCtx";
+import { tip } from "../../lib/tips";
 
-const HDR_TIP: Tip = { w: "หนัง HDR เก็บช่วงสว่างกว้างกว่าจอทั่วไป ตัวเล่นต้องเลือกว่าจะแปลงก่อนส่งให้จอหรือส่งตรง", o: [
-  ["แปลงเป็นภาพปกติ", "ตัวเล่นบีบช่วงสว่างให้พอดีจอทั่วไป", "จอทั่วไปเห็นสีถูก ไม่ซีด", "จอ HDR ไม่ได้ใช้ความสว่างเต็มที่"],
-  ["ส่ง HDR ให้จอ", "บอก Windows ว่าภาพเป็น HDR ให้จอแสดงเอง", "จอ HDR ที่เปิด HDR ใน Windows ได้ภาพสว่างเต็มที่", "จอทั่วไปหรือปิด HDR ใน Windows ภาพอาจซีดหรือมืด"],
-], c: "มีผลกับหนัง HDR เท่านั้น หนังทั่วไปเหมือนกันทั้งสองแบบ" };
-const HW_TIP: Tip = { w: "ให้การ์ดจอถอดรหัสภาพแทน CPU เครื่องเย็นกว่าและเล่นหนังความละเอียดสูงลื่นกว่า", o: [
-  ["เปิด", "ใช้การ์ดจอเมื่อถอดได้ ถอดไม่ได้กลับไปใช้ CPU เอง", "CPU ว่าง เล่น 4K ได้", "การ์ดจอบางรุ่นภาพเพี้ยนกับไฟล์บางชนิด"],
-  ["ปิด", "ใช้ CPU ถอดทุกเฟรม", "ภาพตรงทุกเครื่อง", "CPU ทำงานหนัก หนัง 4K อาจกระตุก"],
-], c: "ภาพเพี้ยนหรือมีสีเขียวแวบ ลองปิดแล้วเปิดหนังใหม่" };
+const HDR_TIP: Tip = tip("SetVideo.HDR_TIP");
+const HW_TIP: Tip = tip("SetVideo.HW_TIP");
 
 export default function SetVideo({ pg }: { pg: SetOpen }) {
   const vp = useWatchPrefs();

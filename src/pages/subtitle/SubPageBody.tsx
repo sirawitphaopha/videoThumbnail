@@ -13,6 +13,7 @@ import OcrPage from "../ocr/OcrPage";
 import InfoTip from "../../components/InfoTip";
 import { MOVIE_EXT, nameOf, PLANNED } from "./subPageShared";
 import type { SpCtx } from "./subPageCtx";
+import { fillTip, tip } from "../../lib/tips";
 
 export default function SubPageBody({ pg }: { pg: SpCtx }) {
   const { addSub, addVideo, busy, doExport, err, exp, file, guard, imgMode, isImage, isBitmap, ocrDoc, onSettings, open, over, pick, refStream, reveal, setErr, setExp, setFile, setGuard, setImgMode, setVideoErr, setView, showDrop, st, subTab, videoErr } = pg;
@@ -56,7 +57,7 @@ export default function SubPageBody({ pg }: { pg: SpCtx }) {
           <div className={"stat " + (exp.s === "done" ? "ok" : exp.s === "conflict" ? "warn" : "bad")} data-sub-exp={exp.s}>
             <CardIcon kind={exp.s === "done" ? "ok" : exp.s === "conflict" ? "warn" : "bad"} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <b>{exp.s === "done" ? `Export ${exp.label} แล้ว` : exp.s === "conflict" ? "ในโฟลเดอร์มีไฟล์ชื่อนี้อยู่แล้ว" : `Export ${exp.label} ไม่สำเร็จ`}{exp.s === "failed" && exp.detail && <InfoTip title="ข้อความจากเครื่องมือ" tip={{ w: `บรรทัดสุดท้ายที่เครื่องมือพิมพ์ไว้ตอนหยุด\n${exp.detail}` }} noAbbr plain />}</b>
+              <b>{exp.s === "done" ? `Export ${exp.label} แล้ว` : exp.s === "conflict" ? "ในโฟลเดอร์มีไฟล์ชื่อนี้อยู่แล้ว" : `Export ${exp.label} ไม่สำเร็จ`}{exp.s === "failed" && exp.detail && <InfoTip title="ข้อความจากเครื่องมือ" tip={fillTip(tip("SubPageBody.inline"), { detail: exp.detail })} noAbbr plain />}</b>
               <Phr>{exp.s === "failed" ? exp.err : `${nameOf(exp.file)}${exp.s === "done" && exp.pair ? ` และ ${nameOf(exp.pair)}` : ""}${exp.s === "conflict" ? "  ตั้งชื่อใหม่โดยต่อเลขท้าย หรือไม่ Export ไฟล์นี้ ไฟล์เดิมไม่ถูกเขียนทับ" : ""}`}</Phr>
               <div className="minirow">
                 {exp.s === "done" && <button type="button" className="btn btn-ghost btn-sm" onClick={() => reveal(exp.file)} data-sub-reveal><IcFolder size={15} />เปิดโฟลเดอร์</button>}

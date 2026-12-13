@@ -15,6 +15,7 @@ import { FZoom } from "./zoom";
 import { useFootFit } from "./useFootFit";
 import { CommonProps } from "./LoudView";
 import { PlayHead } from "./playBar";
+import { fillTip, tip } from "../../lib/tips";
 
 /* ---------- วิเคราะห์ (แบบ Spek) ---------- */
 export const SPK = { L: 62, R: 92, T: 58, B: 36 };
@@ -43,7 +44,9 @@ export function edgeOf(srcs: Uint8Array[], B: number, c0: number, c1: number, ny
 export const LOSSLESS_CODECS = ["FLAC", "PCM", "ALAC", "TrueHD", "MLP", "DTS-HD MA", "WAVPACK", "APE", "TAK", "TTA"];
 /** เสียงหนังแบบไม่ลดคุณภาพ ที่ปลอมมักทำจาก AC-3 หรือ DTS ของแผ่น ไม่ใช่แค่ MP3 AAC (AUDIT 2026-12-12 ข้อ 59) */
 export const MOVIE_LOSSLESS = ["TrueHD", "MLP", "DTS-HD MA", "PCM"];
-function spekVerdict(codec: string, rate: number, e: { top: number; cliff: number; full: boolean }): { warn: boolean; b: string; d: string; s?: string; c?: string } {
+/** ผลตรวจ s คำสั้นบนแถบล่าง · id กับ vals ประโยคเต็มในปุ่ม ⓘ จากทะเบียนหมายเหตุ ส่วนที่เปลี่ยนตามไฟล์เป็นป้ายตัวแปร
+    (BUGS ข้อ 491.1 พี่กันสั่ง "เอาไปด้วย เเต่ก็ให้มันแก้ได้เฉพาะคำหลัก ส่วนอักษรที่จะเปลี่ยนตลอดก็เว้ยไว้ หรือใส่เครื่องหมายไว้น่ะ") */
+function spekVerdict(codec: string, rate: number, e: { top: number; cliff: number; full: boolean }): { warn: boolean; s: string; id: string; vals: Record<string, string> } {
   const LOSSLESS = LOSSLESS_CODECS;
   const SHOW: Record<string, string> = { WAVPACK: "WavPack", APE: "Monkey's Audio" };
   const LOSSY_LIMIT: Record<string, number> = { "AC-3": 19000, "E-AC-3": 19000, AAC: 15500 };
@@ -56,37 +59,30 @@ function spekVerdict(codec: string, rate: number, e: { top: number; cliff: numbe
     MP3: "ปกติตัวเข้ารหัส MP3 ตัดเสียงสูงทิ้งเองตามบิตเรต โดยที่ 128 kb/s ตัดราว 17 kHz และที่ 320 kb/s ตัดราว 20 kHz", Opus: "ปกติของ Opus ตัดเสียงสูงที่ราว 20 kHz",
   };
   const norm = NORM[codec] ?? (lossless ? `${nm} ของจริงมีเสียงถึงราว 20 kHz ขึ้นไป` : undefined);
-  const k = (e.top / 1000).toFixed(1), sharp = e.cliff > 25;
-  // คำอังกฤษตรงรอยต่อประโยคต้องมีคำเชื่อม ไม่เขียนต่อกันห้วน ๆ (พี่กันทัก 13 พ.ย. 2569 "ที่ ซึ่ง อัน ก็เสริมไป ไม่เอาคำภาษษอังกิดเขียนต่อกันถ้ามันคือวรรค")
-  const how = "ซึ่งดูได้จากขอบบนที่ตัดเป็นเส้นตรง";
-  // s = คำสั้นบนแถบล่าง บอกผลตรง ๆ ไม่มีตัวเลข · b กับ d = คำอธิบายเต็มในปุ่ม ⓘ
-  // (พี่กันทัก 13 พ.ย. 2569 "บอกแบบนี้จะรู้เรื่องไหมว่าปกติหรือไม่ ก็บอกว่าปกติสิ" · "จะเขียนหยุดที่ 16.8 ทำไม เรารู้เรื่องไหน")
-  // c = คำเชื่อมระหว่าง b กับ d ในปุ่ม ⓘ ให้อ่านเป็นประโยคเดียว (พี่กันทัก 13 พ.ย. 2569 "โดย wevpack ต้องเชื่อมแบบนี้สิ" · "ซึ่ง wave pack ใส่คำเชื่อมสิ")
-  if (e.top < 10000) return { warn: false, s: "ตรวจไม่ได้", c: "เพราะ", b: `เสียงสูงสุดราว ${k} kHz`, d: "ช่วงนี้แทบไม่มีเสียงสูง เช่น เสียงพูด เสียงทดสอบ หรือช่วงเงียบ จึงดูไม่ได้ว่าไฟล์แปลงมาไหม" };
+  // ป้าย {norm} ต่อหลังคำเชื่อมไทย ขึ้นต้นด้วยคำอังกฤษเว้นวรรคหนึ่งช่อง (พี่กันทัก 13 พ.ย. 2569 "ที่ ซึ่ง อัน ก็เสริมไป ไม่เอาคำภาษษอังกิดเขียนต่อกันถ้ามันคือวรรค")
+  const join = (t: string) => (/^[A-Za-z]/.test(t) ? " " : "") + t;
+  const khz = (e.top / 1000).toFixed(1), sharp = e.cliff > 25;
+  // s = คำสั้นบนแถบล่าง บอกผลตรง ๆ ไม่มีตัวเลข (พี่กันทัก 13 พ.ย. 2569 "บอกแบบนี้จะรู้เรื่องไหมว่าปกติหรือไม่ ก็บอกว่าปกติสิ" · "จะเขียนหยุดที่ 16.8 ทำไม เรารู้เรื่องไหน")
+  const V = (k: string) => `SpekView.verdict.${k}`;
+  if (e.top < 10000) return { warn: false, s: "ตรวจไม่ได้", id: V("low"), vals: { khz } };
   // เสียงหนังแบบไม่ลดคุณภาพที่ปลอมมักทำจาก AC-3 หรือ DTS ของแผ่น · เดิมบอกแค่ MP3 กับ AAC
   const movie = MOVIE_LOSSLESS.includes(codec);
-  if (sharp && limit && e.top < limit) return { warn: true, s: !lossless ? "น่าจะแปลงมาจากไฟล์คุณภาพต่ำ" : movie ? "น่าจะแปลงมาจาก AC-3 หรือ DTS" : "น่าจะแปลงมาจาก MP3", c: "โดย", b: `เป็นไฟล์ ${nm} แต่เสียงหยุดที่ราว ${k} kHz`, d: `${norm} ดังนั้นไฟล์นี้น่าจะ${!lossless ? "แปลงต่อมาจากไฟล์ที่คุณภาพต่ำกว่า" : movie ? "แปลงมาจาก AC-3 DTS MP3 หรือ AAC" : "แปลงมาจาก MP3 หรือ AAC"} และคุณภาพไม่ได้ดีกว่าไฟล์ต้นทาง ${how}` };
-  if (sharp && lossless && rate >= 88200 && e.top < 25000) return { warn: true, s: "ไม่ใช่ความละเอียดสูงจริง", c: "โดย", b: `ไฟล์ ${(rate / 1000).toLocaleString("en-US")} kHz แต่เสียงหยุดที่ราว ${k} kHz`, d: `ไฟล์ความละเอียดสูงที่อัดมาจริงมักมีเสียงเกิน 24 kHz ดังนั้นไฟล์นี้น่าจะแปลงขึ้นมาจากไฟล์ 44.1 หรือ 48 kHz และคุณภาพไม่ได้ดีกว่าไฟล์ต้นทาง ${how}` };
-  const b = `เสียงสูงสุดราว ${k} kHz`, s = "ปกติ";
-  if (!lossless) return { warn: false, s, c: "ซึ่ง", b, d: norm ?? (e.full ? "มีเสียงเต็มช่วงถึงขอบบนของไฟล์" : "ดูจากขอบบนของความถี่ที่มีเสียง") };
-  if (e.top > 24500) return { warn: false, s, c: "ซึ่ง", b, d: "มีเสียงสูงเกิน 24 kHz แบบไฟล์ความละเอียดสูงที่อัดมาจริง จึงไม่มีร่องรอยการตัดเสียงสูง" };
-  if (e.top < 19500) return { warn: false, s, c: "ซึ่ง", b, d: "เสียงสูงค่อย ๆ เบาลงเอง ไม่ได้ตัดเป็นเส้นตรงแบบไฟล์ที่แปลงมาจาก MP3 จึงน่าจะเป็นลักษณะของเสียงต้นฉบับ เช่น เพลงหรือหนังเก่า" };
+  if (sharp && limit && e.top < limit) return { warn: true, s: !lossless ? "น่าจะแปลงมาจากไฟล์คุณภาพต่ำ" : movie ? "น่าจะแปลงมาจาก AC-3 หรือ DTS" : "น่าจะแปลงมาจาก MP3", id: V("cut"),
+    vals: { codec: nm, khz, norm: join(norm ?? ""), guess: !lossless ? "แปลงต่อมาจากไฟล์ที่คุณภาพต่ำกว่า" : movie ? "แปลงมาจาก AC-3 DTS MP3 หรือ AAC" : "แปลงมาจาก MP3 หรือ AAC" } };
+  if (sharp && lossless && rate >= 88200 && e.top < 25000) return { warn: true, s: "ไม่ใช่ความละเอียดสูงจริง", id: V("hires"), vals: { rate: (rate / 1000).toLocaleString("en-US"), khz } };
+  const s = "ปกติ";
+  if (!lossless) return { warn: false, s, id: V("lossy"), vals: { khz, norm: join(norm ?? (e.full ? "มีเสียงเต็มช่วงถึงขอบบนของไฟล์" : "ดูจากขอบบนของความถี่ที่มีเสียง")) } };
+  if (e.top > 24500) return { warn: false, s, id: V("over24"), vals: { khz } };
+  if (e.top < 19500) return { warn: false, s, id: V("soft"), vals: { khz } };
   // ขอบตัดเป็นเส้นตรงแต่สูงพอ ตัวกรองตอนอัดหรือแปลงอัตราสุ่มก็ตัดแบบนี้ MP3 บิตเรตสูงก็ตัดราว 20 kHz จึงห้ามบอกว่าไม่มีร่องรอย
-  if (sharp && !e.full) return { warn: false, s: "บอกแน่ไม่ได้", c: "โดย", b, d: "ขอบบนตัดตรงแต่อยู่สูง อาจเป็นตัวกรองตอนอัดเสียง หรือแปลงมาจาก MP3 บิตเรตสูงก็ได้" };
-  return { warn: false, s, c: "ซึ่ง", b, d: `${norm} และไฟล์นี้ไม่มีร่องรอยการตัดเสียงสูง` };
+  if (sharp && !e.full) return { warn: false, s: "บอกแน่ไม่ได้", id: V("unsure"), vals: { khz } };
+  return { warn: false, s, id: V("clean"), vals: { khz, norm: join(norm ?? "") } };
 }
 /** ป้ายความถี่บนแกน · ต่ำกว่า 1 kHz เป็น Hz */
 const hzTxt = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz` : `${Math.round(f)} Hz`);
 const SPEK_LOG_MIN = 20;
 /** แกนความถี่ บอกความหมายของ Linear กับ Log พร้อมตัวอย่างตัวเลข (พี่กันทัก 13 พ.ย. 2569 "คำอธิบายไม่ได้บอกความหายของ เสนตรง กับ ล็อก เลย" · ปุ่มใช้คำอังกฤษ "อันไหนคำอังกิด ไม่ต้อแปล") */
-const SPEK_AXIS_TIP: Tip = {
-  w: "แกนความถี่คือแกนตั้งของกราฟ เสียงต่ำอยู่ล่างและเสียงสูงอยู่บน ส่วนสองแบบนี้ต่างกันที่การแบ่งระยะบนแกน",
-  o: [
-    ["Linear", "แบ่งระยะเท่ากันทุก Hz เช่น ช่วง 0 ถึง 1 kHz สูงเท่ากับช่วง 20 ถึง 21 kHz แบบเดียวกับโปรแกรม Spek", "เห็นย่านเสียงสูงชัด ใช้ดูว่าไฟล์ถูกตัดเสียงสูงไหม", "เสียงต่ำ เสียงร้อง และเบส เบียดกันอยู่ขอบล่างนิดเดียว"],
-    ["Log", "ย่อมาจาก Logarithm ทุกครั้งที่ความถี่เพิ่มเป็นสองเท่าจะได้ระยะเท่ากัน เช่น ช่วง 100 ถึง 200 Hz สูงเท่ากับช่วง 1 ถึง 2 kHz ซึ่งตรงกับที่หูคนได้ยิน", "เห็นเบส เสียงร้อง และโน้ตดนตรีชัด", "ย่านเสียงสูงถูกบีบ ดูรอยตัดเสียงสูงยากกว่า"],
-  ],
-  r: "ดูว่าไฟล์แปลงมาไหมใช้ Linear ส่วนดูเสียงร้องหรือเบสใช้ Log",
-};
+const SPEK_AXIS_TIP: Tip = tip("SpekView.SPEK_AXIS_TIP");
 // SPEK_RES_TIP (ละเอียด กับ ภาพรวม) อยู่ lib/graphTips.ts หน้าตั้งค่าใช้ด้วย
 
 export function SpekView({ onBusy, held, resetN, tools, light, onPanT, scroller, ov, win, track, fileName, names, t0, t1, zoomBox, scmap, th, audioOnly, play, save, exportRef, plotRef, at, axis, setAxis, res, setRes }: CommonProps & { onBusy: (on: boolean) => void; held: GWindow | null; resetN: number; tools?: React.ReactNode; light: boolean; onPanT: (center: number) => void; ov: GOverview; win: GWindow | null; track: GTrack | undefined; fileName: string; names: string[]; t0: number; t1: number; zoomBox: React.ReactNode; scmap: Prefs["scmap"]; setScmap: (v: Prefs["scmap"]) => void; th: Theme; audioOnly: boolean; play: () => void; at: number; axis: "lin" | "log"; setAxis: (v: "lin" | "log") => void; res: "fine" | "coarse"; setRes: (v: "fine" | "coarse") => void }) {
@@ -222,9 +218,9 @@ export function SpekView({ onBusy, held, resetN, tools, light, onPanT, scroller,
   })();
   const verdict = spekVerdict(track?.codec ?? "", rate, edge);
   // คำอธิบายเต็มในปุ่ม ⓘ ต่อหัวเรื่องกับเนื้อความด้วยคำเชื่อม อ่านเป็นประโยคเดียว · หน้าคำอังกฤษเว้นวรรคหนึ่งช่อง
-  const vFull = `${verdict.b} ${verdict.c ?? "โดย"}${/^[A-Za-z]/.test(verdict.d) ? " " : ""}${verdict.d}`;
+  const vTip = fillTip(tip(verdict.id), verdict.vals), vFull = vTip.w;
   // คำสั้นของผลตรวจซ่อนเมื่อแถบล่างที่ว่างไม่พอ (useFootFit.ts)
-  const { footRef, tight } = useFootFit([verdict.s, verdict.b]);
+  const { footRef, tight } = useFootFit([verdict.s, vFull]);
   const chOpts: [string, string][] = [["-1", "รวมทุกช่อง"], ...names.map((c, i) => [String(i), `${label(names, c).code} ${label(names, c).th}`] as [string, string]), ...(names.length > 1 ? [["-2", "แสดงทุกช่อง"] as [string, string]] : [])];
   const segBox = <T extends string>(opts: [T, React.ReactNode][], v: T, on: (x: T) => void, data: string) => <div className="seg" {...{ [data]: "" }}>{opts.map(([k, l]) => <button key={k} type="button" className={v === k ? "on" : ""} onClick={() => on(k)} data-k={k}>{l}</button>)}</div>;
   return (
@@ -257,8 +253,8 @@ export function SpekView({ onBusy, held, resetN, tools, light, onPanT, scroller,
         <div className={"stat " + (verdict.warn ? "warn" : verdict.s === "ปกติ" ? "ok" : "info")} title={vFull} data-spekverdict data-full={vFull} data-cliff={Math.round(edge.cliff)}>
           {/* ทุกกล่องมีไอคอนนำหน้า เตือนสามเหลี่ยม ปกติติ๊กถูก ตรวจไม่ได้กับบอกแน่ไม่ได้เครื่องหมายคำถาม · เดิมผลปกติใช้วงกลม i เหมือนปุ่ม ⓘ เห็นสองอันติดกัน */}
           {verdict.warn ? WARN : verdict.s === "ปกติ" ? OKI : ASK}
-          <b className={tight ? "hid" : undefined} aria-hidden={tight || undefined}>{verdict.s ?? verdict.b}</b>
-          <InfoTip title={verdict.warn ? "ทำไมน่าจะแปลงมา" : "ผลตรวจขอบบนของเสียง"} tip={{ w: vFull }} />
+          <b className={tight ? "hid" : undefined} aria-hidden={tight || undefined}>{verdict.s}</b>
+          <InfoTip title={verdict.warn ? "ทำไมน่าจะแปลงมา" : "ผลตรวจขอบบนของเสียง"} tip={vTip} />
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {/* ละเอียด กับ ภาพรวม · แกนเส้นตรงกับล็อก (BUGS ข้อ 14 พี่กัน "เพิ่มอีกตัวเลือก คือแสดงแบบหยาบ" · "เอ้ย งี้ได้ด้วยเหรอ เอาด้วยสิ") */}

@@ -9,6 +9,8 @@ import { useClickOutside, useEscClose } from "../../lib/popup";
 import { searchByName } from "../../lib/thaiSearch";
 import { LANG_ALL, LANG_OFTEN, LANG_UND, langCode, langName, type Lang } from "../../lib/langs";
 import { IcChevronDown, IcSearch } from "../../components/icons";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../../components/ThaiInput";
 
 type Row = { group: string; lang: Lang };
 
@@ -70,7 +72,7 @@ export default function LangPicker(p: { value: string; onChange: (code: string) 
         <div ref={panel} className="lpop pop-in" role="dialog" aria-label={p.label}
           style={{ position: "absolute", ...sideStyle(side, "left"), zIndex: "var(--z-menu)" as unknown as number, ...dropStyle(place) }} data-lang-pop>
           <div className="lsearch"><IcSearch size={14} />
-            <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="ค้นชื่อไทย ชื่ออังกฤษ หรือรหัส" aria-label="ค้นภาษา" />
+            <ThaiInput inputRef={input} className="lq" fontSize={13} value={q} onChange={setQ} onKeyDown={onKey} placeholder="ค้นชื่อไทย ชื่ออังกฤษ หรือรหัส" label="ค้นภาษา" />
           </div>
           <div className="llist" role="listbox" aria-label="ภาษา" style={{ maxHeight: Math.max(100, place.max - 46) }}>
             {rows.length === 0 && <div className="lnone">ไม่เจอภาษานี้ ลองพิมพ์ชื่ออังกฤษหรือรหัส 3 ตัว</div>}

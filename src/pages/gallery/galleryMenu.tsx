@@ -8,6 +8,7 @@ import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../compo
 import { clock } from "../framegrab/grabCalc";
 import type { GalleryActs } from "./useGalleryActs";
 import type { GalItem } from "./galleryCalc";
+import { L } from "../../lib/ctxLabels";
 
 /** บรรทัดที่สองใต้หัวเมนู เวลาและเฟรมของภาพ (BUGS ข้อ 203.56) */
 export const galMenuSub = (it: GalItem) => `${it.ms >= 0 ? `เวลา ${clock(it.ms)}   ` : ""}เฟรม ${it.n.toLocaleString("en-US")}`;
@@ -20,14 +21,14 @@ export function galleryMenuGroups(it: GalItem, acts: GalleryActs, o: { close: ()
   return [
     ...(top.length ? [top] : []),
     // ดูรายละเอียดภาพ คล้าย MediaInfo (ข้อ 203.47)
-    [{ id: "info", label: "ดูรายละเอียดภาพ", icon: <IcInfo size={15} />, run: go(o.info) }],
+    [{ id: "info", label: L("info2"), icon: <IcInfo size={15} />, run: go(o.info) }],
     // ข้อบันทึกภาพตัวกลาง ชนิดที่บันทึกไว้แล้วกดไม่ได้พร้อมเหตุผล (ข้อ 203.36 203.45 203.49)
     [...saveMenuItems({ fi: acts.fi, why: acts.saveWhy(it), fmtWhy: (f) => acts.fmtWhy(it, f), onSave: (f, q) => { o.close(); void acts.saveAs(it, f, q); } }),
       copyItem({ why: gone, run: go(() => void acts.copy(it)) }), coverItem({ why: gone, run: go(() => void acts.cover(it)) })],
     // เลิกหัวใจ หรือกดหัวใจให้ภาพที่บันทึกโดยไม่ได้กดหัวใจ (ข้อ 203.36)
     [likeItem({ liked: it.liked, why: acts.likeOff(it), run: go(() => void acts.like(it, !it.liked)) })],
-    [{ id: "watch", label: "ไปดูหนังตรงเฟรมนี้", icon: <IcWatch size={15} />, why: gone, run: go(() => void acts.watch(it)) },
-      { id: "grab", label: "แตกเฟรมรอบภาพนี้", hint: "5 วินาที", icon: <IcFrames size={15} />, why: gone, run: go(() => void acts.grab(it)) },
+    [{ id: "watch", label: L("watch3"), icon: <IcWatch size={15} />, why: gone, run: go(() => void acts.watch(it)) },
+      { id: "grab", label: L("grab3"), hint: "5 วินาที", icon: <IcFrames size={15} />, why: gone, run: go(() => void acts.grab(it)) },
       revealItem({ why: acts.revealWhy(it), run: go(() => acts.reveal(it)) })],
   ];
 }

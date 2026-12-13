@@ -13,6 +13,9 @@ import Dialog from "../Dialog";
 import Dropdown from "../Dropdown";
 import InfoTip from "../InfoTip";
 import { Switch } from "../ui";
+import { tip } from "../../lib/tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../ThaiInput";
 
 /** ช่องข้อความ ชื่อในไฟล์ ป้ายบนจอ (คำไทยตาม Aegisub ภาษาไทยที่พี่กันใช้ คำเทคนิคเป็นคำอังกฤษ) */
 const TEXT_KEYS: [string, string][] = [
@@ -34,47 +37,11 @@ const WRAP: [string, string][] = [
   ["3", "3 ตัดเอง บรรทัดล่างกว้างกว่า"],
 ];
 
-const SCRIPT_TIP: Tip = {
-  w: "ข้อมูลของซับที่เก็บไว้ในหัวไฟล์ ไม่ขึ้นบนภาพตอนเล่นหนัง ช่องที่เว้นว่างจะไม่ถูกเขียนลงไฟล์",
-  o: [
-    ["หัวเรื่อง", "ชื่อของซับหรือชื่อเรื่อง โปรแกรมเล่นบางตัวใช้เป็นชื่อแทร็ก", "", ""],
-    ["สคริปต์ต้นฉบับ ผู้แปล ผู้แก้ไข Timing", "ชื่อคนทำซับแต่ละหน้าที่ ใส่ไว้ให้เครดิต โดย Timing คือคนที่ตั้งเวลาขึ้นและหายของซับ", "", ""],
-    ["Synch point", "จุดในหนังที่ใช้อ้างอิงเวลาของซับ เช่น นับจากโลโก้ค่ายหนัง ช่วยคนที่เอาซับไปใช้กับหนังอีกฉบับ", "", ""],
-    ["อัปเดตโดย และรายละเอียดการอัปเดต", "ชื่อคนที่แก้ซับครั้งล่าสุด และสิ่งที่แก้ไป", "", ""],
-  ],
-};
-const RES_TIP: Tip = {
-  w: "ขนาดภาพที่ซับใช้วัดตำแหน่งและขนาดของทุกอย่าง",
-  o: [
-    ["สคริปต์ (PlayRes)", "ขนาดภาพที่ใช้วัดตำแหน่ง ขนาดตัวอักษร ขอบ และเงาของทุกบรรทัด ควรเท่าขนาดภาพของหนัง", "", "เปลี่ยนช่องนี้อย่างเดียวแล้วซับจะใหญ่หรือเล็กลง ถ้าอยากให้หน้าตาเท่าเดิมใช้เปลี่ยนความละเอียดของคำบรรยายแทน"],
-    ["Layout (LayoutRes)", "ขนาดภาพของหนังตอนทำซับ ตัวเล่น libass ใช้ค่านี้คิดสัดส่วนของตัวอักษรเมื่อภาพหนังถูกยืด เว้นว่างได้", "", ""],
-    ["จากวิดีโอ", "ใส่ขนาดภาพของหนังที่เปิดอยู่ให้", "", ""],
-  ],
-};
-const YCC_TIP: Tip = {
-  w: "บอกตัวเล่นว่าสีของซับต้องแปลงด้วยวิธีเดียวกับสีของหนังแบบไหน ตั้งไม่ตรงแล้วสีซับจะเพี้ยนจากสีที่เลือกไว้เล็กน้อย",
-  o: [
-    ["TV.709", "หนังความละเอียด HD ขึ้นไปเกือบทั้งหมด", "", ""],
-    ["TV.601", "หนังความละเอียดต่ำแบบ DVD", "", ""],
-    ["None", "ไม่แปลงสี ใช้สีตามที่ตั้งในไฟล์ตรง ๆ", "", ""],
-    ["จากวิดีโอ", "อ่านชนิดสีจากหนังที่เปิดอยู่แล้วเลือกให้แบบ Aegisub ถ้าหนังไม่ได้บอกไว้จะได้ None", "", ""],
-  ],
-  r: "กดจากวิดีโอ",
-};
-const WRAP_TIP: Tip = {
-  w: "วิธีตัดบรรทัดเมื่อข้อความยาวเกินความกว้างของภาพ \\N คือขึ้นบรรทัดใหม่ที่พิมพ์ไว้เอง",
-  o: [
-    ["0", "ตัดคำเองให้แต่ละบรรทัดยาวพอ ๆ กัน โดยบรรทัดบนกว้างกว่า", "", ""],
-    ["1", "ตัดคำที่ท้ายบรรทัดเมื่อยาวเกินภาพ และขึ้นบรรทัดใหม่ตรงที่ใส่ \\N", "", ""],
-    ["2", "ไม่ตัดคำเลย ข้อความยาวเลยขอบภาพได้ ขึ้นบรรทัดเฉพาะตรงที่ใส่ \\n หรือ \\N", "", ""],
-    ["3", "เหมือนแบบ 0 แต่บรรทัดล่างกว้างกว่า", "", ""],
-  ],
-  r: "0",
-};
-const SCALE_TIP: Tip = {
-  w: "เปิดแล้วขอบและเงาของตัวอักษรขยายหรือย่อตามขนาดภาพที่แสดงจริงเหมือนตัวอักษร ปิดแล้วขนาดขอบกับเงาขึ้นกับตัวเล่นแต่ละตัว",
-  r: "เปิด",
-};
+const SCRIPT_TIP: Tip = tip("PropsDialog.SCRIPT_TIP");
+const RES_TIP: Tip = tip("PropsDialog.RES_TIP");
+const YCC_TIP: Tip = tip("PropsDialog.YCC_TIP");
+const WRAP_TIP: Tip = tip("PropsDialog.WRAP_TIP");
+const SCALE_TIP: Tip = tip("PropsDialog.SCALE_TIP");
 
 type Vals = Record<string, string>;
 const KEYS = [...TEXT_KEYS.map((x) => x[0]), "PlayResX", "PlayResY", "LayoutResX", "LayoutResY", "YCbCr Matrix", "WrapStyle", "ScaledBorderAndShadow"];
@@ -123,9 +90,9 @@ export default function PropsDialog(p: { open: boolean; onClose: () => void; doc
   const resRow = (label: string, kx: string, ky: string, data: string, tip?: React.ReactNode) => (
     <div className="se-drow">
       <span className="se-dlbl">{label}{tip}</span>
-      <input className={"inp se-num4" + (numBad(kx) ? " err" : "")} value={v[kx] ?? ""} onChange={(e) => set(kx, e.target.value)} aria-label={`${label} กว้าง`} data-pr={kx} />
+      <input data-digits className={"inp se-num4" + (numBad(kx) ? " err" : "")} value={v[kx] ?? ""} onChange={(e) => set(kx, e.target.value)} aria-label={`${label} กว้าง`} data-pr={kx} />
       <span>×</span>
-      <input className={"inp se-num4" + (numBad(ky) ? " err" : "")} value={v[ky] ?? ""} onChange={(e) => set(ky, e.target.value)} aria-label={`${label} สูง`} data-pr={ky} />
+      <input data-digits className={"inp se-num4" + (numBad(ky) ? " err" : "")} value={v[ky] ?? ""} onChange={(e) => set(ky, e.target.value)} aria-label={`${label} สูง`} data-pr={ky} />
       <button type="button" className={"btn btn-ghost btn-sm" + (noVid ? " btn-wait" : "")} aria-disabled={!!noVid || undefined}
         title={noVid ?? `ขนาดภาพของหนัง ${p.video![0]} × ${p.video![1]}`} onClick={() => { if (p.video) { set(kx, String(p.video[0])); set(ky, String(p.video[1])); } }} data-pr-video={data}>จากวิดีโอ</button>
     </div>
@@ -143,7 +110,7 @@ export default function PropsDialog(p: { open: boolean; onClose: () => void; doc
           {TEXT_KEYS.map(([k, label], i) => (
             <label key={k} className={"se-prf" + (k === "Title" || k === "Update Details" ? " wide" : "")}>
               <span className="se-dlbl">{label}</span>
-              <input ref={i === 0 ? first : undefined} className="inp" value={v[k] ?? ""} onChange={(e) => set(k, e.target.value)} data-pr={k} />
+              <ThaiInput inputRef={i === 0 ? first : undefined} value={v[k] ?? ""} onChange={(t) => set(k, t)} label={k} inputProps={{ "data-pr": k }} />
             </label>
           ))}
         </div>

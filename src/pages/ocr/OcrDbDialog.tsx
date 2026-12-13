@@ -14,6 +14,8 @@ import { listen } from "@tauri-apps/api/event";
 import { inApp } from "../../lib/api";
 import { TrainDialog } from "./OcrTrainDialog";
 import { LINES_TIP } from "./tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../../components/ThaiInput";
 
 const DLG_W = 880, DLG_H = "min(640px, calc(100vh - 48px))";
 const EXT: Record<OcrDbKind, string> = { nocr: "nocr", binary: "db", own: "nocr" };
@@ -140,8 +142,8 @@ export function DbDialog({ open, onClose }: { open: boolean; onClose: () => void
             {db && !chars.length && <span className="small ocr-dbempty"><Phr>ฐานนี้ยังว่าง สอนตัวอักษรระหว่างอ่านหรือฝึกจากฟอนต์แล้วตัวจะขึ้นที่นี่</Phr></span>}</div>
           {ask && (ask.kind === "new" || ask.kind === "rename") ? (
             <div className="icv-row" data-db-ask>
-              <input ref={nameBox} className="inp" style={{ flex: 1, minWidth: 0 }} value={ask.value} aria-label={ask.kind === "new" ? "ชื่อฐานใหม่" : "ชื่อใหม่ของฐาน"} placeholder="ชื่อฐาน"
-                onChange={(e) => setAsk({ ...ask, value: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitName(); } else if (e.key === "Escape") { e.stopPropagation(); setAsk(null); } }} data-db-name />
+              <ThaiInput inputRef={nameBox} style={{ flex: 1, minWidth: 0 }} value={ask.value} label={ask.kind === "new" ? "ชื่อฐานใหม่" : "ชื่อใหม่ของฐาน"} placeholder="ชื่อฐาน"
+                onChange={(t) => setAsk({ ...ask, value: t })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitName(); } else if (e.key === "Escape") { e.stopPropagation(); setAsk(null); } }} inputProps={{ "data-db-name": "" }} />
               <button type="button" className={"btn btn-sm " + (ask.value.trim() ? "btn-main" : "btn-wait")} aria-disabled={!ask.value.trim() || undefined} title={ask.value.trim() ? undefined : "พิมพ์ชื่อฐานก่อน"} onClick={submitName} data-db-ok>ตกลง</button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsk(null)}>ยกเลิก</button></div>
           ) : ask?.kind === "delete" ? (
@@ -171,7 +173,7 @@ export function DbDialog({ open, onClose }: { open: boolean; onClose: () => void
               <button type="button" className={"btn btn-sm " + (z < 20 ? "btn-ghost" : "btn-wait")} aria-disabled={z >= 20 || undefined} title={z < 20 ? "ขยาย" : "ขยายสุดแล้ว"} aria-label="ขยาย" onClick={() => { if (z < 20) zoomTo(z + 1); }} data-db-zin><IcPlus size={13} /></button>
               <button type="button" className={"btn btn-sm " + (zoom ? "btn-ghost" : "btn-wait")} aria-disabled={!zoom || undefined} title={zoom ? "ขยายให้พอดีกรอบทุกตัว" : "พอดีกรอบอยู่แล้ว"} onClick={() => { if (zoom) zoomTo(0); }} data-db-zfit>พอดีกรอบ</button></div>
             <div className="icv-row"><span className="icv-lbl" style={{ width: 80 }}>ตัวนี้คือ</span>
-              <input className="inp" style={{ width: 90, fontSize: 18 }} value={text} disabled={running} title={why} aria-label="ข้อความของตัวนี้" onChange={(e) => setText(e.target.value)} data-db-text /></div>
+              <ThaiInput style={{ width: 90 }} fontSize={18} value={text} disabled={running} title={why} label="ข้อความของตัวนี้" onChange={setText} inputProps={{ "data-db-text": "" }} /></div>
             <div className="icv-row"><span className="icv-lbl" style={{ width: 80 }}>ตัวเอียง</span><Switch on={italic} onChange={(v) => { if (!running) setItalic(v); }} label="ตัวเอียง" /></div>
             <div className="small" data-db-info>{`ขนาด ${cur.w} × ${cur.h} จุด ระยะจากบน ${cur.top} จุด`}{cur.expand > 1 ? ` ตัวนี้ประกอบจาก ${cur.expand} ชิ้นในภาพ` : ""}</div>
             {ask?.kind === "delItem" ? (
@@ -258,8 +260,8 @@ export function HistoryDialog({ open, onClose, pick }: { open: boolean; onClose:
               <button type="button" className={"btn btn-sm " + (z < 20 ? "btn-ghost" : "btn-wait")} aria-disabled={z >= 20 || undefined} title={z < 20 ? "ขยาย" : "ขยายสุดแล้ว"} aria-label="ขยาย" onClick={() => { if (z < 20) setZoom(z + 1); }}><IcPlus size={13} /></button>
               <button type="button" className={"btn btn-sm " + (zoom ? "btn-ghost" : "btn-wait")} aria-disabled={!zoom || undefined} title={zoom ? "ขยายให้พอดีกรอบ" : "พอดีกรอบอยู่แล้ว"} onClick={() => setZoom(0)}>พอดีกรอบ</button></div>
             <div className="icv-row"><span className="icv-lbl" style={{ width: 80 }}>ตัวนี้คือ</span>
-              <input className="inp" style={{ width: 90, fontSize: 18, fontStyle: italic ? "italic" : undefined }} value={text} disabled={running} title={why} aria-label="ข้อความของตัวนี้"
-                onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && text) { e.preventDefault(); save(true); } }} data-hist-text /></div>
+              <ThaiInput style={{ width: 90 }} fontSize={18} italic={italic} value={text} disabled={running} title={why} label="ข้อความของตัวนี้"
+                onChange={setText} onKeyDown={(e) => { if (e.key === "Enter" && text) { e.preventDefault(); save(true); } }} inputProps={{ "data-hist-text": "" }} /></div>
             <div className="icv-row"><span className="icv-lbl" style={{ width: 80 }}>ตัวเอียง</span><Switch on={italic} onChange={(v) => { if (!running) setItalic(v); }} label="ตัวเอียง" /></div>
             <div className="small" data-hist-info>{`สอนจากภาพที่ ${getOcrJob().rows[cur.index]?.item.n ?? cur.index + 1} ฐาน ${cur.db} เวลา ${fmtTime(cur.at)}`}{cur.pieces > 1 ? ` ตัวนี้ประกอบจาก ${cur.pieces} ชิ้น` : ""}</div>
             {del ? (

@@ -8,6 +8,7 @@ import { BV, NA, STYLES, TIP_CEIL, TIP_STYLE, alpha, chTxt, clock, clockMs, code
 import { BrHZoom, BrVZoom, HZ_MIN, Z_OPTS, vzTxt } from "./zoom";
 import type { BrOpenCtx } from "./brCtx";
 import BrWave, { FoldBtn, OV_FOLD_KEY, WAVE_FOLD_KEY, useFold } from "./BrWave";
+import { fillTip, tip } from "../../lib/tips";
 
 export default function BrPlot({ pg }: { pg: BrOpenCtx }) {
   const { B, L, R, S, T, audio, box, bstyle, ceil, custom, cutAt, cvRef, drag, dur, err, gopAvg, group, hb, headCompact, headRef, hi, hover, hv, info, jumpI, mode, onDown, onGraph, onMove, onUp, onWheel, ovDrag, ovH, ovMove, ovRef, overSec, pal, pct, ph, pi, pick, pickZ, pin, plotRef, pv, pw, r, rawKbps, readPct, resetZoom, running, sel, setBStyle, setHover, setPin, setSel, setSpan, setVz, span, st, tTotal, tipLeft, toneVer, total, track, typeName, ver, vz, xOf, z0, z1, zKey, zoom, zoomBy } = pg;
@@ -123,7 +124,7 @@ export default function BrPlot({ pg }: { pg: BrOpenCtx }) {
             {cutAt != null && <div className="brn-cut" style={{ left: Math.max(L + 6, Math.min(xOf(Math.max(cutAt, z0)) + 6, L + pw - 230)), top: T + ph - 34 }} data-brncut
               onMouseDown={(e) => e.stopPropagation()} onMouseUp={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
               อ่านได้ถึง {clock(cutAt)} จาก {clock(info?.duration ?? 0)}
-              <InfoTip title="อ่านไม่ถึงท้ายไฟล์" tip={{ w: `โปรแกรมอ่านข้อมูลได้ถึงนาที ${clock(cutAt)} แต่ไฟล์บอกว่ายาว ${clock(info?.duration ?? 0)} ส่วนที่เป็นลายเส้นเอียงคือช่วงที่อ่านไม่ได้ ไม่ใช่ช่วงที่บิตเรตเป็นศูนย์  มักเกิดจากไฟล์ดาวน์โหลดไม่ครบหรือเสียช่วงท้าย  ค่าเฉลี่ยสูงสุดต่ำสุดในแผงซ้ายคิดจากส่วนที่อ่านได้เท่านั้น` }} />
+              <InfoTip title="อ่านไม่ถึงท้ายไฟล์" tip={fillTip(tip("BrPlot.inline"), { readTo: clock(cutAt), duration: clock(info?.duration ?? 0) })} />
             </div>}
             {sel && <div className="brn-sel" style={{ left: xOf(sel[0]), width: Math.max(1, xOf(sel[1]) - xOf(sel[0])), top: T, height: ph }}><span>{clock(sel[0])} – {clock(sel[1])}</span></div>}
             {hover && !sel && hv > 0 && (

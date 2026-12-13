@@ -22,6 +22,7 @@ export * from "./graph";
 export * from "./check";
 export * from "./grab";
 export * from "./jav";
+export * from "./tips";
 
 
 

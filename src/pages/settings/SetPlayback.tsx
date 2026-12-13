@@ -9,23 +9,10 @@ import { gSetLoop, gSetVol, useGPlay } from "../../lib/graphPlay";
 import { DEC_KINDS, PLAY_DEFAULT, resetPlayPrefs, setPlayPrefs, usePlayPrefs } from "../../lib/playPrefs";
 import type { Tip } from "../../lib/codecAdv";
 import type { SetOpen } from "./setCtx";
+import { tip } from "../../lib/tips";
 
-export const DEC_TIP: Tip = {
-  w: "โปรแกรมที่แปลงไฟล์เสียงกลับเป็นเสียงดิบเพื่อเล่นในหน้ากราฟ\nไม่ได้แก้ไฟล์ และเสียงที่ได้ยินเหมือนกันทุกตัวถอด",
-  o: [
-    ["ffmpeg", "ถอดได้ทุกชนิดและข้ามไปกลางไฟล์ได้ทันที จึงเป็นค่าตั้งต้น", "", ""],
-    ["ตัวถอดของ codec", "เช่น flac.exe ไว้ลองเทียบเมื่อสงสัยว่าอ่านผิด\nใช้ได้เฉพาะไฟล์ชนิดนั้น ส่วนเสียงในไฟล์หนังใช้ ffmpeg", "", ""],
-    ["Takc กับ lame", "ข้ามไปกลางไฟล์ไม่ได้ จึงต้องถอดทั้งไฟล์ก่อนเล่น\nไฟล์ยาวจึงรอนานขึ้น แล้วเก็บไว้เล่นซ้ำจนปิดโปรแกรม", "", ""],
-    ["ถอดไม่ได้", "โปรแกรมกลับไปใช้ ffmpeg แล้วบอกในแถบเล่น", "", ""],
-  ],
-};
-const METER_TIP: Tip = {
-  w: "แถบแนวตั้งข้างชื่อช่องในหน้ากราฟ บอกความดังของเสียงที่กำลังเล่นทีละช่อง\nแสดงระดับของไฟล์จริงเสมอ ไม่ขึ้นลงตามความดังลำโพง",
-  o: [
-    ["ขีดค้างยอด", "ขีดเส้นเข้มค้างที่ดังสุดล่าสุดไว้ครู่หนึ่ง จึงเห็นยอดที่ผ่านไปเร็ว", "", ""],
-    ["ช่วงที่แสดง", "ล่างสุดของแถบ ถ้าเลือก −90 dB จะเห็นเสียงเบามากด้วย\nส่วน −48 dB แถบขยับเฉพาะเสียงดังพอสมควร", "", ""],
-  ],
-};
+export const DEC_TIP: Tip = tip("SetPlayback.DEC_TIP");
+const METER_TIP: Tip = tip("SetPlayback.METER_TIP");
 
 export default function SetPlayback({ pg }: { pg: SetOpen }) {
   const { sec, goSec } = pg;

@@ -6,6 +6,8 @@ import { subDocApi } from "../../lib/api";
 import Dialog from "../Dialog";
 import { J, Phr, Skel } from "../ui";
 import { IcSearch } from "../icons";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../ThaiInput";
 
 let cache: string[] | null = null;
 
@@ -43,7 +45,7 @@ export default function FontDialog(p: { open: boolean; current: { name: string; 
       </>}>
       <div className="se-fontdlg" data-font-dialog>
         <div className="se-fontcol">
-          <label className="se-fsearch"><IcSearch size={15} /><input className="inp" value={q} placeholder="ค้นชื่อฟอนต์" aria-label="ค้นชื่อฟอนต์" onChange={(e) => setQ(e.target.value)} data-font-q /></label>
+          <label className="se-fsearch"><IcSearch size={15} /><ThaiInput value={q} placeholder="ค้นชื่อฟอนต์" label="ค้นชื่อฟอนต์" onChange={setQ} inputProps={{ "data-font-q": "" }} /></label>
           <div className="se-fontlist" ref={box} role="listbox" aria-label="ฟอนต์ที่ลงในเครื่อง">
             {err ? <div className="small" style={{ color: "var(--bad-ink)", padding: 8 }}>อ่านรายชื่อฟอนต์ไม่ได้ {err}</div>
               : !list ? [0, 1, 2, 3, 4, 5].map((i) => <Skel key={i} w="80%" h={18} style={{ margin: "8px 10px" }} />)

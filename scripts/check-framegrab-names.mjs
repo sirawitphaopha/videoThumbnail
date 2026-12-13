@@ -172,8 +172,14 @@ await section(async () => {
   // HDR logic ล้วน
   const d = await p.evaluate(() => { const R = window.__hdrLib?.richDecide, H = { hdr: true, deep: true, bits: 10 }, S = { hdr: false, deep: false, bits: 8 }, T = { hdr: false, deep: true, bits: 10 };
     if (!R) return "ไม่มีตัวตัดสิน";
-    return [R(S, "png", undefined), R(H, "heic", undefined), R(H, "png", "heic"), R(H, "png", "sdr"), R(H, "png", undefined), R(T, "jpg", undefined), R(null, "png", undefined)].map((x) => JSON.stringify(x)).join(" "); });
-  check("170.5 ④ ตัดสินใจถามเฉพาะหนัง HDR หรือ 10 บิตที่ยังไม่ตอบและยังไม่ได้ตั้ง HEIC", d === '{"hdr":false} {"hdr":true} {"format":"heic","hdr":true} {"hdr":false} "ask" "ask" {"hdr":false}', d);
+    // PNG 16 บิตเปิดอยู่ (ตั้งต้นตั้งแต่ BUGS ข้อ 482.9) หนัง HDR บันทึก PNG 16 บิตเลยไม่ต้องถาม ข้อถามจึงลองแบบปิด PNG 16 บิต (BUGS ข้อ 493.2)
+    return [R(S, "png", undefined, false), R(H, "heic", undefined, false), R(H, "png", "heic", false), R(H, "png", "sdr", false), R(H, "png", undefined, false), R(T, "jpg", undefined, false), R(null, "png", undefined, false)].map((x) => JSON.stringify(x)).join(" ") + " | " + JSON.stringify(R(H, "png", undefined, true)); });
+  check("170.5 ④ ตัดสินใจถามเฉพาะหนัง HDR หรือ 10 บิตที่ยังไม่ตอบและยังไม่ได้ตั้ง HEIC", d === '{"hdr":false} {"hdr":true} {"format":"heic","hdr":true} {"hdr":false} "ask" "ask" {"hdr":false} | {"hdr":true}', d);
+  // หน้าต่างถามขึ้นเฉพาะตอนปิด PNG 16 บิต ปิดสวิตช์ในหน้าตั้งค่า เฟรม ก่อนลอง (BUGS ข้อ 493.2)
+  await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า")?.click()); await sleep(400);
+  await p.click("[data-setnav=frames]"); await sleep(300);
+  await p.click("[data-frames-row=png16] button[aria-checked]"); await sleep(300);
+  check("170.5 ④ ปิดสวิตช์ PNG 16 บิตในหน้าตั้งค่าแล้ว", (await p.getAttribute("[data-frames-row=png16] button[aria-checked]", "aria-checked")) === "false");
   await p.evaluate(() => { window.__grabDry = true; window.__grabColor = { transfer: "smpte2084", primaries: "bt2020", matrix: "bt2020nc", range: "tv", bits: 10, hdr: true, deep: true }; });
   await openViewer(p, 0);
   await p.click("[data-gvsave]"); await sleep(600);

@@ -25,6 +25,8 @@
 .inp:hover { border: 1px solid #e2bfcb; }
 .inp.focus { border: 1px solid var(--accent); box-shadow: 0 0 0 3px rgba(200,64,111,.25); }
 .inp.err { border: 1px solid var(--bad); box-shadow: 0 0 0 3px rgba(236,143,143,.25); }
+/* ThaiInput ที่ปิดอยู่ (BUGS ข้อ 495.1) จางแบบช่องพิมพ์ที่ปิดของเดิม */
+.inp.off { opacity: .55; cursor: default; }
 .inp .ext { margin-left: auto; padding-left: 8px; font-size: 13px; flex: none; }
 .rename { margin-bottom: 8px; }
 .small { font-size: 12.5px; color: var(--txt3); line-height: 1.55; }

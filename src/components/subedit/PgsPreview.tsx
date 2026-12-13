@@ -6,6 +6,8 @@ import { IbBack, IbNext } from "../icons";
 import { DE_TIP } from "./pgsTips";
 import { nameOf, ENG_NAME, msText } from "./pgsShared";
 import type { PgCtx } from "./pgsCtx";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../ThaiInput";
 
 export function PgsRight({ pg }: { pg: PgCtx }) {
   const { ass, at, d, engine, fit, line, lines, prev, sample, seconv, setFit, setLine, setSample, setSrc, src, srcExt, useLine, verdict } = pg;
@@ -23,7 +25,7 @@ export function PgsRight({ pg }: { pg: PgCtx }) {
                 </div>
               ) : (
                 <label className="se-drow se-pgssample"><span className="se-dlbl">ประโยคตัวอย่าง</span>
-                  <input className="inp" value={sample} onChange={(e) => setSample(e.target.value)} aria-label="ประโยคตัวอย่าง" data-pgs-sample /></label>
+                  <ThaiInput value={sample} onChange={setSample} label="ประโยคตัวอย่าง" inputProps={{ "data-pgs-sample": "" }} /></label>
               )}
               <div className={"se-pgsimgs" + (fit === "real" ? " real" : "")} data-pgs-imgs data-state={prev.s}>
                 {/* ป้ายบอกนามสกุลต้นทางเป็น PGS (พี่กันถาม "ส่งออก PGS มีสองรูป บอกหน่อย จากนามสกุลไหน เป็น PGS") */}

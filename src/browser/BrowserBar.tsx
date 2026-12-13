@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { IbBack, IbNext, IcClose, IcExternal, IcPlus, IcRefresh } from "../components/icons";
 import { browserApi, type BrowserState, type BrowserTab } from "../lib/api";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../components/ThaiInput";
 
 export const BAR_H = 78;
 
@@ -78,17 +80,17 @@ export default function BrowserBar() {
         <button type="button" className="btn btn-ghost btn-sm bbar-ib" aria-label="ไปข้างหน้า" title="ไปข้างหน้า (Alt+ลูกศรขวา)" data-browser-forward onClick={() => void run(() => browserApi.forward())}><IbNext size={16} /></button>
         <button type="button" className="btn btn-ghost btn-sm bbar-ib" aria-label="โหลดหน้านี้ใหม่" title="โหลดหน้านี้ใหม่ (F5)" data-browser-reload onClick={() => void run(() => browserApi.reload())}><IcRefresh size={15} /></button>
         <button type="button" className="btn btn-ghost btn-sm bbar-ib" aria-label="เปิดหน้านี้ในเบราว์เซอร์จริง" title="เปิดหน้านี้ในเบราว์เซอร์จริงของเครื่อง" data-browser-external onClick={() => void run(() => browserApi.openExternal(active?.url))}><IcExternal size={15} /></button>
-        <input
-          ref={input}
-          className="inp bbar-url"
+        <ThaiInput
+          inputRef={input}
+          className="bbar-url"
           value={url}
-          spellCheck={false}
           placeholder="พิมพ์ลิงก์แล้วกด Enter"
-          aria-label="ลิงก์ของหน้าเว็บ"
-          data-browser-url
-          onFocus={(e) => { editing.current = true; e.currentTarget.select(); }}
+          label="ลิงก์ของหน้าเว็บ"
+          inputProps={{ "data-browser-url": "" }}
+          selectOnFocus
+          onFocus={() => { editing.current = true; }}
           onBlur={() => { editing.current = false; }}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={setUrl}
           onKeyDown={(e) => {
             if (e.key === "Enter") { e.preventDefault(); go(); }
             else if (e.key === "Escape") { editing.current = false; setUrl(active?.url ?? ""); e.currentTarget.blur(); }

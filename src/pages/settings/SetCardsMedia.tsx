@@ -9,6 +9,7 @@ import { EXT_INFO, FILE_TYPES } from "../../lib/fileTypes";
 import { GraphImgRows, LatestLine, OvStartRow, SpekResRow } from "./rows";
 import EncHistory from "./EncHistory";
 import type { SetOpen } from "./setCtx";
+import { tip } from "../../lib/tips";
 
 export default function SetCardsMedia({ pg }: { pg: SetOpen }) {
   const { cache, checkLatest, clearCache, encChecking, encDir, encs, goSec, latest, latestChecking, openPage, recheckEnc, sec, set, toast } = pg;
@@ -64,7 +65,7 @@ export default function SetCardsMedia({ pg }: { pg: SetOpen }) {
           <h4 className="imghead">{g.title}</h4>
           {g.rows.map((r) => <div key={r.data} className="ftrow" data-ft-row={r.data}>
             <div className="ftname">{r.name}</div>
-            <div className="ftbody"><div className="ftchips">{r.exts.map((e) => { const x = EXT_INFO[e]; const up = e.toUpperCase(); return x ? <InfoTip key={e} title={x.t.toUpperCase() === up ? x.t : `${up} (${x.t})`} tip={{ w: x.w }} btnClass="ftchip" noAbbr>{up}</InfoTip> : <span key={e} className="ftchip">{up}</span>; })}</div>
+            <div className="ftbody"><div className="ftchips">{r.exts.map((e) => { const x = EXT_INFO[e]; const up = e.toUpperCase(); return x ? <InfoTip key={e} title={x.t.toUpperCase() === up ? x.t : `${up} (${x.t})`} tip={tip(`fileTypes.EXT_INFO.${e}`)} btnClass="ftchip" noAbbr>{up}</InfoTip> : <span key={e} className="ftchip">{up}</span>; })}</div>
               <div className="small"><Phr>{r.what}</Phr></div></div>
           </div>)}
         </div>)}

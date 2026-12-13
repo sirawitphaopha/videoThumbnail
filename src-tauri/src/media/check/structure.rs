@@ -30,7 +30,7 @@ pub fn structure(path: &Path) -> Result<Structure, String> {
     let r = match ext_of(path).as_str() {
         // โครงครบแล้วตรวจต่อแบบ mkvalidator CRC-32 ของชั้นที่ไม่ใช่ Cluster SeekHead Cues (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) ตรวจไม่ได้คงผลเดิม
         "mkv" | "webm" => ebml(&mut f, size).map(|s| match s {
-            Structure::Complete | Structure::Unknown(_) => match super::mkvcheck::check(path, false, &|| false).ok().flatten().and_then(|r| r.meta_problem()) {
+            Structure::Complete | Structure::Unknown(_) if super::scan::mkv_on() => match super::mkvcheck::check(path, false, &|| false).ok().flatten().and_then(|r| r.meta_problem()) {
                 Some(why) => Structure::Broken(why),
                 None => s,
             },

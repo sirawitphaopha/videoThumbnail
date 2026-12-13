@@ -13,12 +13,9 @@ import { PADDLE_LANGS, setCfg } from "../ocr/tips";
 import { SUB_PLAYER_TIP } from "./rows";
 import type { SetOpen } from "./setCtx";
 import UserDictDialog from "./UserDictDialog";
+import { tip } from "../../lib/tips";
 
-export const THAI_SEG_TIP: Tip = { w: "ภาษาไทยไม่เว้นวรรคระหว่างคำ โปรแกรมจึงตัดเป็นคำก่อน แล้วเทียบรายการคำไทย 62,102 คำ คำที่ไม่อยู่ในรายการขึ้นเป็นคำที่ไม่รู้จัก", o: [
-  ["kham", "ตัวตัดคำภาษา Rust ของ preedep มีรายการคำไทยฝังมาในตัว", "ตัดเร็ว เป็นค่าตั้งต้น", ""],
-  ["nlpo3", "ตัวตัดคำของทีม PyThaiNLP ใช้รายการคำชุดเดียวกับ kham", "แบ่งคำกำกวมต่างจาก kham ได้ ลองสลับดูเมื่อผลตัดไม่ถูกใจ", ""],
-  ["ไม่ตรวจคำไทย", "ข้ามคำไทยทั้งหมดแบบเดิม", "ไม่มีคำไทยขึ้นเป็นคำที่ไม่รู้จักเลย", "คำไทยที่อ่านผิดจะไม่ถูกชี้"],
-], c: "ชื่อคนหรือคำสแลงที่ไม่อยู่ในรายการจะขึ้นเป็นคำที่ไม่รู้จัก เพิ่มลงพจนานุกรมของผู้ใช้ได้" };
+export const THAI_SEG_TIP: Tip = tip("SetSubtitle.THAI_SEG_TIP");
 
 /** ช่องตัวเลขที่บีบค่าให้อยู่ในช่วง · พิมพ์ค้างไว้ได้ ออกจากช่องแล้วค่อยบีบ */
 function Num(p: { value: number; min: number; max: number; step?: number; unit: string; label: string; onChange: (v: number) => void; data: string }) {

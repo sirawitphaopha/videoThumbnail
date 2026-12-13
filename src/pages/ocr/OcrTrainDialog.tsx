@@ -11,6 +11,9 @@ import { CardIcon, Phr, Switch } from "../../components/ui";
 import { IbPlay, IbStop, IcClose, IcFile, IcRefresh } from "../../components/icons";
 import { inApp, ocrApi, pickFile, subApi, type OcrDbKind, type OcrTrainDone } from "../../lib/api";
 import { setOcrCfg } from "../../lib/ocrJob";
+import { tip } from "../../lib/tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../../components/ThaiInput";
 
 const DLG_W = 880, DLG_H = "min(640px, calc(100vh - 48px))";
 /** ชุดตัวอักษรที่ฝึกตั้งต้น · ตรงกับ DEFAULT_CHARS ใน nocr_train.rs (NOcrTrainer.DefaultTrainingCharacters) */
@@ -23,11 +26,7 @@ const load = (): Saved => {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); if (v && Array.isArray(v.fonts)) return v; } catch { /* ใช้ค่าตั้งต้น */ }
   return { fonts: [], sizes: "30, 40", bold: false, italic: true, lines: 60, merged: "" };
 };
-const TRAIN_TIP = { w: "โปรแกรมวาดตัวอักษรทุกตัวด้วยฟอนต์ที่เลือกแล้วจำรูปร่างลงฐาน ใช้แทนการสอนทีละตัว ตัวที่ฐานอ่านออกอยู่แล้วข้ามไป", o: [
-  ["ขนาด", "ขนาดตัวอักษรเป็นจุด คั่นด้วยจุลภาค ฝึกทีละขนาด ควรใกล้กับขนาดตัวในซับ", "", ""],
-  ["คู่ที่มักติดกัน", "ตัวที่ฟอนต์วาดติดกันจนแยกไม่ออก เช่น rn fi ใส่คู่ละไม่เกินสามตัว คั่นด้วยเว้นวรรค", "", ""],
-  ["จำนวนเส้น", "เส้นเทียบต่อตัว ยิ่งมากยิ่งแยกตัวคล้ายได้ดี แต่ฐานใหญ่ขึ้น", "", ""],
-] as [string, string, string, string][], r: "ขนาด 30 กับ 40 จุด ตามค่าตั้งต้นของ Subtitle Edit" };
+const TRAIN_TIP = tip("OcrTrainDialog.TRAIN_TIP");
 
 export function TrainDialog({ open, onClose, kind, current, dbs }: { open: boolean; onClose: () => void; kind: OcrDbKind; current: string; dbs: string[] }) {
   const [fontsAll, setFontsAll] = useState<string[]>([]);
@@ -103,10 +102,10 @@ export function TrainDialog({ open, onClose, kind, current, dbs }: { open: boole
       <div className="ocr-dlg ocr-train" data-ocr-train-dlg>
         <div className="ocr-trl">
           <div className="small"><Phr>เลือกฟอนต์ที่ซับเรื่องนี้ใช้ โปรแกรมวาดตัวอักษรทุกตัวแล้วจำไว้ในฐาน ใช้แทนการสอนทีละตัว</Phr> <InfoTip title="ฝึกจากฟอนต์" tip={TRAIN_TIP} /></div>
-          <div className="icv-row"><span className="icv-lbl">ชื่อฐาน</span><input className="inp" style={{ flex: 1, minWidth: 0 }} value={name} placeholder={`เช่น ${current}-ฝึก`} disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={(e) => setName(e.target.value)} aria-label="ชื่อฐานที่จะได้" data-train-name /></div>
+          <div className="icv-row"><span className="icv-lbl">ชื่อฐาน</span><ThaiInput style={{ flex: 1, minWidth: 0 }} value={name} placeholder={`เช่น ${current}-ฝึก`} disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={setName} label="ชื่อฐานที่จะได้" inputProps={{ "data-train-name": "" }} /></div>
           <div className="icv-row"><span className="icv-lbl">เริ่มจาก</span><div style={{ display: "flex", flex: 1, minWidth: 0 }}><Dropdown label="ฐานเริ่มต้น" value={base} onChange={setBase} stretch disabled={busy ? "กำลังฝึก" : undefined}
             options={[{ value: "", label: "ฐานว่าง" }, ...dbs.map((d) => ({ value: d, label: `ต่อจาก ${d}` }))]} /></div></div>
-          <div className="icv-row"><span className="icv-lbl">ขนาด</span><input className="inp" style={{ width: 110 }} value={s.sizes} disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={(e) => setS({ ...s, sizes: e.target.value })} aria-label="ขนาดฟอนต์ คั่นด้วยจุลภาค" data-train-sizes /><span className="small">จุด</span>
+          <div className="icv-row"><span className="icv-lbl">ขนาด</span><input data-digits className="inp" style={{ width: 110 }} value={s.sizes} disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={(e) => setS({ ...s, sizes: e.target.value })} aria-label="ขนาดฟอนต์ คั่นด้วยจุลภาค" data-train-sizes /><span className="small">จุด</span>
             <span className="icv-lbl" style={{ width: "auto", marginLeft: 12 }}>จำนวนเส้น</span><input className="inp ocr-numi" inputMode="numeric" value={s.lines} disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={(e) => setS({ ...s, lines: Math.max(10, Math.min(500, parseInt(e.target.value, 10) || 0)) })} aria-label="จำนวนเส้นต่อตัว" /></div>
           <div className="icv-row"><span className="icv-lbl">แบบตัว</span>
             <label className="ocr-only"><Switch on={s.bold} onChange={(v) => { if (!busy) setS({ ...s, bold: v }); }} label="ฝึกตัวหนาด้วย" /><span>หนา</span></label>
@@ -116,14 +115,14 @@ export function TrainDialog({ open, onClose, kind, current, dbs }: { open: boole
             <textarea className="inp ocr-ta ocr-trchars" value={chars} spellCheck={false} disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={(e) => setChars(e.target.value)} aria-label="ตัวอักษรที่จะฝึก" data-train-chars />
             <div className="ocr-dbtools"><button type="button" className={"btn btn-sm " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : "กลับไปใช้ชุดตัวอักษรตั้งต้น"} onClick={() => { if (!busy) setChars(DEFAULT_CHARS); }} data-train-reset><IcRefresh size={14} />คืนค่าตั้งต้น</button>
               <button type="button" className={"btn btn-sm " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} onClick={() => { if (!busy) void importChars(); }} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : "ใช้ตัวอักษรทุกตัวที่มีในไฟล์ซับตัวหนังสือ"} data-train-import><IcFile size={14} />นำจากไฟล์ซับ</button></div>
-            <div className="icv-row"><span className="icv-lbl">คู่ที่มักติดกัน</span><input className="inp" style={{ flex: 1, minWidth: 0 }} value={s.merged} placeholder="rn fi ff" disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={(e) => setS({ ...s, merged: e.target.value })} aria-label="คู่ตัวอักษรที่มักติดกัน" /></div>
+            <div className="icv-row"><span className="icv-lbl">คู่ที่มักติดกัน</span><ThaiInput style={{ flex: 1, minWidth: 0 }} value={s.merged} placeholder="rn fi ff" disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={(t) => setS({ ...s, merged: t })} label="คู่ตัวอักษรที่มักติดกัน" /></div>
           </>}
           {askOver && <div className="ocr-dbask" data-train-ask><Phr>{`มีฐานชื่อ ${name.trim()} อยู่แล้ว ฝึกแล้วเขียนทับฐานเดิม`}</Phr>
             <div className="ocr-dbtools"><button type="button" className="btn btn-danger btn-sm" onClick={() => void start(true)} data-train-over>เขียนทับ</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setAskOver(false)}>ยกเลิก</button></div></div>}
         </div>
         <div className="ocr-trr">
           <div className="icv-head">ฟอนต์<span className="small" style={{ fontWeight: 400 }} data-train-nfonts>{`เลือก ${s.fonts.length} ฟอนต์`}</span></div>
-          <input className="inp" value={q} placeholder="ค้นฟอนต์" onChange={(e) => setQ(e.target.value)} aria-label="ค้นฟอนต์" data-train-q />
+          <ThaiInput value={q} placeholder="ค้นฟอนต์" onChange={setQ} label="ค้นฟอนต์" inputProps={{ "data-train-q": "" }} />
           <div className="ocr-trfonts" data-train-fonts>{list.map((f) => (
             <label key={f} className={"ocr-trfont" + (hi === f ? " on" : "")} onMouseEnter={() => setHi(f)}>
               <input type="checkbox" checked={s.fonts.includes(f)} disabled={busy} title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : undefined} onChange={() => toggle(f)} /><span>{f}</span></label>))}

@@ -12,33 +12,16 @@ import { FRAME_IMG_DEFAULT, grabApi, pickFolder, type FrameImg, type SpaceOut } 
 import { useSettings } from "../../lib/settings";
 import type { Tip } from "../../lib/codecAdv";
 import type { SetOpen } from "./setCtx";
+import { tip } from "../../lib/tips";
 
-const FMT_TIP: Tip = { w: "ชนิดไฟล์ของภาพเฟรมที่บันทึก ภาพเล็กกับภาพขยายบนจอไม่เปลี่ยนตามค่านี้", o: [
-  ["PNG", "ไม่เสียคุณภาพ ภาพตรงกับเฟรมในหนังทุกจุด", "ภาพเหมือนต้นฉบับ", "ไฟล์ใหญ่ ภาพ 1080p ราว 2 ถึง 4 MB"],
-  ["JPG", "บีบแบบเสียคุณภาพตามที่ตั้ง", "ไฟล์เล็ก เปิดได้ทุกที่", "ขอบตัวหนังสือกับพื้นเรียบอาจมีรอยบีบ"],
-  ["WebP", "บีบแบบไม่เสียคุณภาพ", "เล็กกว่า PNG", "โปรแกรมเก่าบางตัวเปิดไม่ได้"],
-  ["HEIC", "บีบแบบเสียคุณภาพตามที่ตั้ง", "เล็กกว่า JPG ที่คุณภาพเท่ากัน", "Windows ต้องมีส่วนขยาย HEIF จึงเปิดดูได้"],
-  ["TIFF", "ไม่เสียคุณภาพ", "โปรแกรมแต่งภาพรับได้หมด", "ไฟล์ใหญ่ที่สุด"],
-] };
+const FMT_TIP: Tip = tip("SetFrames.FMT_TIP");
 
-const PNGOPT_TIP: Tip = { w: "ใช้ crate oxipng (ห้องสมุด Rust) ระดับ 2 ซึ่งบีบด้วย libdeflate ลองตัวกรองแถวกับระดับบีบหลายแบบแล้วเก็บแบบที่ไฟล์เล็กที่สุด พิกเซลไม่เปลี่ยนแม้แต่จุดเดียว", o: [
-  ["เปิด", "บีบหลังเข้ารหัส PNG ทุกภาพ ไฟล์ที่บีบแล้วไม่เล็กลงเก็บแบบเดิม", "ไฟล์เล็กลง ภาพเหมือนเดิม", "บันทึกแต่ละภาพนานขึ้น"],
-  ["ปิด", "เก็บ PNG ตามที่ตัวเข้ารหัสให้มา", "บันทึกเร็วที่สุด", "ไฟล์ใหญ่กว่า"],
-] };
+const PNGOPT_TIP: Tip = tip("SetFrames.PNGOPT_TIP");
 
-const CACHE_TIP: Tip = { w: "ตอนขยายดูภาพในหน้าเฟรม โปรแกรมถอดภาพเต็มของช่วง 1 วินาทีก่อนและหลังเฟรมที่ดูเก็บไว้ในโฟลเดอร์นี้ แล้วลบเองตอนเปลี่ยนเรื่องและตอนเปิดโปรแกรมใหม่", o: [
-  ["ใช้แค่ไหน", "หนัง 1080p ใช้ราว 150 MB ส่วนหนัง 4K ที่ 60 เฟรมต่อวินาทีใช้ได้ถึงราว 3 GB", "", ""],
-  ["ที่ว่างไม่พอ", "ที่ว่างน้อยกว่าที่ต้องใช้รวมกับ 2 GB ที่เหลือไว้ให้ Windows โปรแกรมไม่ให้แตกเฟรม ย้ายโฟลเดอร์นี้ไปไดรฟ์ที่ว่างเยอะกว่าแล้วแตกได้ตามปกติ", "", ""],
-] };
+const CACHE_TIP: Tip = tip("SetFrames.CACHE_TIP");
 
-const PNG16_TIP: Tip = { w: "หนัง 10 บิตกับหนัง HDR เก็บสีละเอียดกว่าภาพ 8 บิต ต้นแบบ mpv ที่บันทึกภาพ PNG 16 บิตจากหนัง 10 บิต", o: [
-  ["เปิด", "PNG 16 บิตไม่ตัดบิต หนัง HDR ใส่ข้อมูลสี cICP บอกสีกับการแปลงแสงของหนัง", "ได้ค่าสีเต็มจากหนัง ไม่ต้องถาม ไม่ต้องเปลี่ยนเป็น HEIC", "ไฟล์ใหญ่ราวสองเท่า ภาพ HDR โปรแกรมที่ไม่รู้จัก cICP เห็นสีซีด"],
-  ["ปิด", "ถามแบบเดิมว่าจะเปลี่ยนเป็น HEIC หรือบันทึกเป็นภาพธรรมดา 8 บิตที่แปลงสีแล้ว", "เปิดได้ทุกที่ สีไม่ซีด", "ตัดเหลือ 8 บิต"],
-], c: "Chrome กับ Windows Photos รุ่นใหม่เปิดภาพ HDR ที่มี cICP ได้สีถูก หนังธรรมดา 8 บิตไม่มีผล" };
-const HDR_TIP: Tip = { w: "หนัง HDR กับหนัง 10 บิตเก็บสีได้มากกว่าภาพธรรมดา บันทึกเฟรมของหนังพวกนี้โปรแกรมถามหนึ่งครั้งต่อเรื่อง", o: [
-  ["เปลี่ยนเป็น HEIC", "บันทึกเป็น HEIC 10 บิตพร้อมข้อมูลสีของหนัง เฉพาะหนังเรื่องนั้น", "เปิดบนจอ HDR เห็นสีจริง", "จอธรรมดาเห็นสีซีดกว่าในหนัง"],
-  ["ไม่เปลี่ยน", "บันทึกตามชนิดที่ตั้งไว้ โปรแกรมแปลงสีเป็นภาพธรรมดา 8 บิตให้", "เปิดได้ทุกที่ สีไม่ซีด", "ไม่มีข้อมูลสี HDR"],
-] };
+const PNG16_TIP: Tip = tip("SetFrames.PNG16_TIP");
+const HDR_TIP: Tip = tip("SetFrames.HDR_TIP");
 
 export default function SetFrames({ pg }: { pg: SetOpen }) {
   const { sec } = pg;
@@ -69,10 +52,12 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
       <div className="setrow" data-frames-row="png16"><div className="lbl">PNG 16 บิต<span className="small"><Phr>{fi.format === "png" ? "หนัง 10 บิตและ HDR บันทึกเป็น PNG 16 บิตไม่ตัดบิต หนัง HDR ใส่ข้อมูลสีของหนังด้วย" : "ใช้กับ PNG เท่านั้น ชนิดที่เลือกอยู่ไม่ใช้ค่านี้"}</Phr></span></div>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Switch on={fi.png16 !== false} onChange={(png16) => up({ png16 })} label="PNG 16 บิต" /><InfoTip title="PNG 16 บิตของหนัง 10 บิตและ HDR" tip={PNG16_TIP} /></span></div>
       {/* ภาพสรุปทั้งเรื่อง จำนวนภาพตั้งต้น (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10 พี่กันสั่ง "มีตัวตั้งค่าด้วยว่าจะเอากี่ภาพ") */}
-      <div className="setrow" data-frames-row="sheet"><div className="lbl">ภาพสรุปทั้งเรื่อง<span className="small" data-frames-sheet-n><Phr>{`ตั้งต้น ${fi.sheetCols ?? 4} คอลัมน์ ${fi.sheetRows ?? 4} แถว รวม ${(fi.sheetCols ?? 4) * (fi.sheetRows ?? 4)} ภาพ คลิกขวาที่หนังบนชั้นวางแล้วปรับได้อีกก่อนบันทึก`}</Phr></span></div>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <div className="setrow" data-frames-row="sheet"><div className="lbl">ภาพสรุปทั้งเรื่อง<span className="small" data-frames-sheet-n>{/* ตัดบรรทัดตรงรอยความหมาย ค่าตั้งต้นบรรทัดหนึ่ง วิธีปรับอีกบรรทัด (BUGS ข้อ 493.2) */}<Phr>{`ตั้งต้น ${fi.sheetCols ?? 4} คอลัมน์ ${fi.sheetRows ?? 4} แถว รวม ${(fi.sheetCols ?? 4) * (fi.sheetRows ?? 4)} ภาพ กว้าง ${fi.sheetWidth ?? 1920} จุด`}</Phr><br /><Phr>คลิกขวาที่หนังบนชั้นวางแล้วปรับได้อีกก่อนบันทึก</Phr></span></div>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flex: "none" }}>
           <Dropdown label="คอลัมน์ของภาพสรุป" value={String(fi.sheetCols ?? 4)} onChange={(v) => up({ sheetCols: Number(v) })} options={Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} คอลัมน์` }))} />
           <Dropdown label="แถวของภาพสรุป" value={String(fi.sheetRows ?? 4)} onChange={(v) => up({ sheetRows: Number(v) })} options={Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} แถว` }))} />
+          <Dropdown label="ความกว้างของภาพสรุป" value={String(fi.sheetWidth ?? 1920)} onChange={(v) => up({ sheetWidth: Number(v) })} options={["1280", "1920", "2560", "3840"].map((v) => ({ value: v, label: `กว้าง ${v}` }))} />
+          <InfoTip title="ภาพสรุปทั้งเรื่อง" tip={tip("SetFrames.SHEET_TIP")} />
         </span></div>
       <div className="setrow" data-frames-row="dir"><div className="lbl">ที่เก็บ<span className="small"><Phr>{fi.dirMode === "folder" && fi.dir ? `โฟลเดอร์ ${fi.dir} แล้วแยกโฟลเดอร์ย่อยละเรื่อง` : "โฟลเดอร์ย่อยชื่อหนังตามด้วย frames ข้างไฟล์หนัง"}</Phr></span></div>
         <span style={{ display: "inline-flex", gap: 6, marginRight: 32 }}>

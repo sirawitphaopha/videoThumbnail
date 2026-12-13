@@ -131,6 +131,15 @@ pub struct Settings {
     pub jav_cover_collect: bool,
     /// เว็บที่ไม่เอาปก ทั้งปกหลักและตัวเลือก ชื่อตรงกับ merge::SITES กับ XCITY av-channel (BUGS ข้อ 476.5)
     pub jav_cover_skip: Vec<String>,
+    /// ปกเดิมที่เก็บไว้ตอนเปลี่ยนปกใน MKV เรื่องละกี่รูป 1 ถึง 50 ตั้งต้น 10 (BUGS ข้อ 484.4 485.1)
+    pub old_cover_keep: u32,
+    /// ตรวจละเอียดใส่ -err_detect crccheck+bitstream ตั้งต้นเปิด (BUGS ข้อ 482.8 485.3)
+    pub check_crc: bool,
+    /// ตรวจโครง MKV แบบ mkvalidator ทั้งตรวจแบบเร็วและละเอียด ตั้งต้นเปิด (BUGS ข้อ 482.12 485.3)
+    pub check_mkv_structure: bool,
+    /// สำเนาคลังหนัง เก็บทุกสำเนากี่ชั่วโมง กับเก็บวันละไฟล์กี่วัน ตั้งต้น 48 กับ 30 (BUGS ข้อ 487.2)
+    pub snapshot_hours: u32,
+    pub snapshot_days: u32,
 }
 
 impl Default for Settings {
@@ -194,6 +203,11 @@ impl Default for Settings {
             jav_hires_covers: true,
             jav_cover_collect: true,
             jav_cover_skip: vec![],
+            old_cover_keep: 10,
+            check_crc: true,
+            check_mkv_structure: true,
+            snapshot_hours: 48,
+            snapshot_days: 30,
         }
     }
 }
@@ -219,6 +233,9 @@ impl Settings {
         self.original_after = pick(&self.original_after, &["keep", "trash"], &d.original_after);
         self.poster_format = pick(&self.poster_format, &["jpg", "png"], &d.poster_format);
         self.default_check = pick(&self.default_check, &["quick", "full"], &d.default_check);
+        if !(1..=50).contains(&self.old_cover_keep) { self.old_cover_keep = d.old_cover_keep; }
+        if !(1..=720).contains(&self.snapshot_hours) { self.snapshot_hours = d.snapshot_hours; }
+        if !(1..=3650).contains(&self.snapshot_days) { self.snapshot_days = d.snapshot_days; }
         self.cover_size = pick(&self.cover_size, &["s", "m", "l"], &d.cover_size);
         self.view_mode = pick(&self.view_mode, &["grid", "table"], &d.view_mode);
         self.jav_name_mode = pick(&self.jav_name_mode, &["romaji", "kanji", "both"], &d.jav_name_mode);
@@ -415,6 +432,8 @@ pub fn set_settings(app: tauri::AppHandle, store: State<'_, SettingsStore>, patc
     store.save(&next)?;
     // รายชื่อโฟลเดอร์หรือสวิตช์เฝ้าโฟลเดอร์เปลี่ยน ตั้งตัวเฝ้าใหม่ (BUGS ข้อ 312.1 · รวมโฟลเดอร์คลังหนังผู้ใหญ่ข้อ 20.8)
     let rewatch = cur.folders != next.folders || cur.adult_folders != next.adult_folders || cur.watch_folders != next.watch_folders;
+    // จำนวนสำเนาคลังที่เก็บ (BUGS ข้อ 487.2)
+    crate::app::library::snapshots::set_keep(next.snapshot_hours, next.snapshot_days);
     *cur = next.clone();
     drop(cur);
     if rewatch { crate::app::library::watch::refresh(&app); }

@@ -7,6 +7,8 @@ import { IbBack, IbNext, IbPlay } from "../icons";
 import { IcGraph, IbEye, IcFile } from "../icons";
 import { LUT, dec, keepLru, short, ts } from "./svShared";
 import { readChars } from "../../lib/subText";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../ThaiInput";
 
 /** ข้อความพร้อมไฮไลต์คำที่ค้น */
 /** จำนวนตัวอักษรที่ตาอ่าน ตัวนับเดียวกับหน้าแก้ซับ (readChars ใน lib/subText.ts BUGS ข้อ 162.1) · เดิมตัดแค่อักขระหมวด Mn และยังนับวรรคตอน (AUDIT ข้อ 93) */
@@ -26,7 +28,7 @@ function Hi({ text, q }: { text: string; q: string }) {
 function Find(p: { q: string; setQ: (v: string) => void; n: number; at: number; go: (d: number) => void }) {
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-      <input className="inp" style={{ flex: 1, height: 32, fontSize: 13.5 }} value={p.q} placeholder="ค้นในซับ" aria-label="ค้นในซับ" onChange={(e) => p.setQ(e.target.value)} data-sub-q
+      <ThaiInput style={{ flex: 1, height: 32 }} fontSize={13.5} value={p.q} placeholder="ค้นในซับ" label="ค้นในซับ" onChange={(v) => p.setQ(v)} inputProps={{ "data-sub-q": "" }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); p.go(e.shiftKey ? -1 : 1); } }} />
       <span className="small nw" data-sub-hits>{p.q ? (p.n ? `เจอ ${p.n} ที่ อยู่ที่ ${p.at + 1} จาก ${p.n}` : "ไม่เจอ") : ""}</span>
       <button type="button" className={"btn btn-sm " + (p.n ? "btn-ghost" : "btn-wait")} aria-disabled={!p.n || undefined} title={p.n ? undefined : p.q ? "ไม่เจอคำที่ค้น" : "พิมพ์คำที่จะค้นก่อน"} onClick={() => p.n && p.go(-1)}><IbBack size={15} />ก่อนหน้า</button>

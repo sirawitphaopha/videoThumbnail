@@ -25,16 +25,11 @@ import { loadFramePeeks, prefetchPeeks, stopFramePeeks, stopPrefetch } from "../
 import { seekOf } from "../../lib/vidFrames";
 import RestPeek from "./RestPeek";
 import { useLibrary } from "../../lib/library";
+import { tip } from "../../lib/tips";
 
-const NEAR_TIP: Tip = { w: "เส้นนี้ขยายเฉพาะราว 30 ถึง 90 วินาทีรอบช่วงที่เลือก เพื่อให้เห็นคีย์เฟรมและลากปลายช่วงได้ละเอียด ย้ายช่วงไปไกลให้กดบนเส้นทั้งเรื่องข้างบน", o: [
-  ["เส้นบางสีเทา", "คือคีย์เฟรมของหนัง จุดที่หนังเก็บภาพไว้เต็มภาพ ภาพเล็กตอนชี้ใช้ภาพที่คีย์เฟรมก่อนจุดที่ชี้ จึงขึ้นเร็วแต่อาจคลาดจากจุดที่ชี้ไม่กี่วินาที ส่วนเฟรมที่แตกจริงตรงทุกเฟรม", "", ""],
-  ["แถบสี", "คือช่วงที่จะแตกเฟรม ลากปุ่มที่ปลายสองข้างเพื่อปรับจุดเริ่มกับจุดจบ ยาวได้ไม่เกิน 10 วินาที", "", ""],
-] };
+const NEAR_TIP: Tip = tip("RangeDialog.NEAR_TIP");
 /* วิธีเลือกช่วง เดิมเป็นข้อความสองบรรทัดใต้หัวข้อ ย้ายเข้าปุ่ม ⓘ ข้างหัวข้อ กดแล้วค่อยอ่าน (BUGS ข้อ 179.1 พี่กันสั่ง "เอาคำอธบิบายเป็นปุ่มกดดู") */
-const HELP_TIP: Tip = { w: "", o: [
-  ["กดบนเส้นเวลา", "ได้ช่วงที่เริ่มก่อนจุดนั้น 1 วินาทีและจบหลังจุดนั้น 4 วินาที", "", ""],
-  ["ปรับช่วง", "ลากปลายแถบสี พิมพ์เวลาเริ่มกับเวลาจบ หรือเลื่อนแถบความยาว โดยยาวได้ไม่เกิน 10 วินาที", "", ""],
-] };
+const HELP_TIP: Tip = tip("RangeDialog.HELP_TIP");
 const Help = () => <span className="grd-help" data-range-help><InfoTip title="วิธีเลือกช่วงเวลา" tip={HELP_TIP} /></span>;
 
 export default function RangeDialog(p: { inline?: boolean; onCover?: (image: CoverImage) => void; movie: string; table: VidTable; fr: Framerate; init: Range; cut: boolean; full?: Range; blockWhy?: string | null; onGo: (r: Range) => void; onClose: () => void }) {
@@ -147,8 +142,8 @@ export default function RangeDialog(p: { inline?: boolean; onCover?: (image: Cov
           </span></div>
         <Timeline {...tl} label="เลือกช่วงบนเส้นเวลาใกล้ช่วงที่เลือก" from={win.from} to={win.to} keyLines snapKeys exactFrames peekFixed markFrame={focus} scale plain onDrag={(on) => setDragging(on ? "near" : null)} />
         <div className="grd-row">
-          <label className="grd-f">เวลาเริ่ม<input className="inp" value={aTxt} onChange={(e) => setATxt(e.target.value)} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} data-range-a /></label>
-          <label className="grd-f">เวลาจบ<input className="inp" value={bTxt} onChange={(e) => setBTxt(e.target.value)} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} data-range-b /></label>
+          <label className="grd-f">เวลาเริ่ม<input data-digits className="inp" value={aTxt} onChange={(e) => setATxt(e.target.value)} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} data-range-a /></label>
+          <label className="grd-f">เวลาจบ<input data-digits className="inp" value={bTxt} onChange={(e) => setBTxt(e.target.value)} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} data-range-b /></label>
           <label className="grd-f grd-len">ความยาว {(len / 1000).toFixed(1)} วินาที
             <input type="range" min={1} max={10} step={0.5} value={Math.min(10, Math.max(1, Math.round(len / 500) / 2))} onChange={(e) => show(rangeLength(p.fr, count, r, Number(e.target.value) * 1000))} aria-label="ความยาวของช่วง" data-range-len /></label>
         </div>

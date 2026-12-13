@@ -7,6 +7,7 @@ import { getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/j
 import { actressIs, aliasesOf, aliasKey, canonName } from "../../lib/actressAlias";
 import JavActressCrop from "./JavActressCrop";
 import { useSettings } from "../../lib/settings";
+import { L } from "../../lib/ctxLabels";
 
 export default function JavActressesView(p: {
   movies: Movie[];
@@ -118,10 +119,10 @@ export default function JavActressesView(p: {
       );})}
       {ctx && (
         <CtxMenu menu="jav-actress" title={ctx.name} x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} groups={[[
-          { id: "open", label: `ดูหนังของนักแสดงนี้ (${ctx.count})`, icon: <IcLike size={15} fill stroke={LIKE_PINK} />, run: () => p.onSelActress(ctx.name) },
-          { id: "photo", label: ctx.hasPhoto ? "เปลี่ยนรูปนักแสดง…" : "ใส่รูปนักแสดง…", icon: <IcPoster size={15} />, run: () => void pickPhoto(ctx.name) },
-          ...(ctx.hasPhoto ? [{ id: "clear", label: "ลบรูปนักแสดง", icon: <IbTrash size={15} />, run: () => void clearPhoto(ctx.name) }] : []),
-          { id: "unfav", label: "นำออกจากนักแสดงที่ชอบ", icon: <IbTrash size={15} />, run: () => void update({ javFavActresses: toggleFavActress(favs, ctx.name) }) },
+          { id: "open", label: L("actressMovies", { n: ctx.count }), icon: <IcLike size={15} fill stroke={LIKE_PINK} />, run: () => p.onSelActress(ctx.name) },
+          { id: "photo", label: ctx.hasPhoto ? L("photoChange") : L("photoAdd"), icon: <IcPoster size={15} />, run: () => void pickPhoto(ctx.name) },
+          ...(ctx.hasPhoto ? [{ id: "clear", label: L("photoClear"), icon: <IbTrash size={15} />, run: () => void clearPhoto(ctx.name) }] : []),
+          { id: "unfav", label: L("unfav"), icon: <IbTrash size={15} />, run: () => void update({ javFavActresses: toggleFavActress(favs, ctx.name) }) },
         ]]} />
       )}
       {/* หน้าต่างครอปรูปนักแสดงมีชุดเดียว เดิมวางซ้ำในทุกการ์ดทุกชั้น เปิดแล้วซ้อนหลายสิบหน้าต่าง (แคลร์เจอตอนทำข้อ 395) */}

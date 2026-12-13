@@ -11,17 +11,10 @@ import { SaveBtn, Src, hiCopy, sample, screenK, useCanvas } from "./draw";
 import { Crosshair, Mark, Marks, VBar, axisY, useGrab, useVRange, vWindow } from "./parts";
 import { FZoom } from "./zoom";
 import { PlayHead } from "./playBar";
+import { tip } from "../../lib/tips";
 
 /** คำอธิบายตารางหน้าความดัง (BUGS ข้อ 78 · พี่กันถาม 13 พ.ย. 2569 "เเล้วตารานี้มันบอกอะไรแฮะ") */
-const TIP_LOUD_TABLE: Tip = {
-  w: "ตัวเลขของทั้งไฟล์ทีละช่อง ใช้เทียบว่าช่องไหนดังกว่ากัน และมีเสียงแตกไหม",
-  o: [
-    ["ดังสุด (Peak)", "จุดที่ดังที่สุดของช่องนั้นเทียบกับเพดาน 0 dB ของไฟล์ดิจิทัล เช่น −0.2 dB คือเกือบชนเพดาน", "", ""],
-    ["ความดังเฉลี่ย", "ความดังโดยรวมของทั้งเพลง (RMS) ตัวเลขใกล้ 0 คือดังมาก ส่วนเพลงที่อัดมาเบาจะติดลบมาก", "", ""],
-    ["เสียงแตก", "จำนวนจุดที่เสียงชนเพดานจนยอดคลื่นถูกตัด ฟังแล้วแตกพร่า ขึ้นว่าไม่พบคือไม่มีเลย", "", ""],
-  ],
-  r: "ดังสุดใกล้ 0 dB แต่เสียงแตกไม่พบ แปลว่าไฟล์ดังเต็มที่แต่ยังไม่แตก",
-};
+const TIP_LOUD_TABLE: Tip = tip("LoudView.TIP_LOUD_TABLE");
 export type CommonProps = { scroller?: (left: number, right: number) => React.ReactNode; save: () => void; exportRef: React.MutableRefObject<(outW: number) => HTMLCanvasElement | null>; plotRef: React.RefObject<HTMLDivElement | null> };
 export function LoudView({ head, onPan, onBusy, resetN, scroller, ov, th, t0, t1, names, marks, zoomBox, at, live, setHover, showTable, setShowTable, save, exportRef, plotRef }: CommonProps & { head?: React.ReactNode; onPan: (c: number) => void; onBusy: (on: boolean) => void; resetN: number; ov: GOverview; th: Theme; t0: number; t1: number; names: string[]; marks: Mark[]; zoomBox: React.ReactNode; at: number; live: boolean; setHover: (t: number | null) => void; showTable: boolean; setShowTable: (b: boolean) => void }) {
   const X0 = 44;

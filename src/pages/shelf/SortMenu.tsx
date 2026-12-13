@@ -4,6 +4,7 @@
 import { useRef, useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
 import { SORTS, STAR_FILTERS, type StarFilter } from "./common";
+import { L } from "../../lib/ctxLabels";
 
 /** extra ตัวเรียงเพิ่มของหน้านั้น ต่อท้ายรายการเดิม เช่น วันออกของคลังหนังผู้ใหญ่ (BUGS ข้อ 471.6) */
 export default function SortMenu({ sort, onSort, star, onStar, showStar, extra }: { sort: string; onSort: (v: string) => void; star: StarFilter; onStar: (v: StarFilter) => void; showStar: boolean; extra?: { value: string; label: string }[] }) {
@@ -32,8 +33,8 @@ export default function SortMenu({ sort, onSort, star, onStar, showStar, extra }
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {at && <CtxMenu menu="shelfSort" title="เรียงและกรอง" x={at.x} y={at.y} onClose={close} attrs={{ "data-shelfsortmenu": "1" }} groups={[[
-        { id: "sort", label: "เรียงตาม", sub: sorts.map((o) => ({ id: `sort:${o.value}`, label: o.label, on: o.value === sort || (o === SORTS[0] && !sorts.some((x) => x.value === sort)), run: () => { close(); onSort(o.value); } })) },
-        ...(showStar ? [{ id: "star", label: "กรองดาว", sub: STAR_FILTERS.map((o) => ({ id: `star:${o.value}`, label: o.label, on: o.value === star, run: () => { close(); onStar(o.value); } })) }] : []),
+        { id: "sort", label: L("sort"), sub: sorts.map((o) => ({ id: `sort:${o.value}`, label: o.label, on: o.value === sort || (o === SORTS[0] && !sorts.some((x) => x.value === sort)), run: () => { close(); onSort(o.value); } })) },
+        ...(showStar ? [{ id: "star", label: L("star"), sub: STAR_FILTERS.map((o) => ({ id: `star:${o.value}`, label: o.label, on: o.value === star, run: () => { close(); onStar(o.value); } })) }] : []),
       ]]} />}
     </>
   );

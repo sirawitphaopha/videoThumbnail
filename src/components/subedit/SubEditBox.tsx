@@ -20,39 +20,15 @@ import InfoTip from "../InfoTip";
 import { Seg } from "../ui";
 import { IbBack, IbBold, IbDrop, IbEraser, IbFont, IbItalic, IbMerge, IbNext, IbOriginal, IbRevert, IbSplit, IbStrike, IbTrash, IbUnderline, IcPlus } from "../icons";
 import { keyLabel } from "../../lib/keymap";
+import { fillTip, tip } from "../../lib/tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../ThaiInput";
 
-const ASS_TIP: Tip = {
-  w: "ช่องเหล่านี้มีเฉพาะซับ ASS ซับ SRT ไม่มีที่เก็บ บันทึกเป็น SRT แล้วหายทั้งหมด",
-  o: [
-    ["สไตล์", "ชุดฟอนต์ ขนาด สี ขอบ และตำแหน่งที่ตั้งชื่อไว้ในไฟล์ บรรทัดนี้ใช้ชุดไหน", "เปลี่ยนหน้าตาทุกบรรทัดที่ใช้สไตล์เดียวกันได้ที่เดียว", "ต้องมีสไตล์ชื่อนั้นในไฟล์"],
-    ["ตัวละคร", "ชื่อคนพูดของบรรทัดนี้ โปรแกรมเล่นไม่แสดงบนจอ ใช้ค้นและเลือกบรรทัดของคนพูดคนเดียวกัน", "หาบทของคนหนึ่งคนได้เร็ว", "บันทึกเป็น SRT แล้วหาย"],
-    ["เอฟเฟกต์", "ข้อมูลเสริมของบรรทัด ใช้กับซับคาราโอเกะ และตัวหนังสือวิ่งแบบเก่าของ SSA เช่น Banner", "โปรแกรมเล่นบางตัวทำตัวหนังสือวิ่งได้", "ซับพูดธรรมดาไม่ใช้"],
-    ["ชั้น (เลเยอร์)", "ลำดับชั้นตอนซับหลายบรรทัดขึ้นพร้อมกัน เลขมากวาดทับเลขน้อย", "ป้ายในฉากกับซับพูดซ้อนกันได้ถูกลำดับ", "ซับพูดธรรมดาใช้ 0 ทุกบรรทัด"],
-    ["ระยะขอบ ซ้าย ขวา บนล่าง", "ขยับบรรทัดนี้จากขอบภาพ เป็นจุดตามขนาดภาพของซับ ใส่ 0 คือใช้ตามสไตล์", "หลบป้ายบนจอได้โดยไม่ต้องสร้างสไตล์ใหม่", "ค่ามากเกินไปซับหลุดจอ"],
-  ],
-  r: "ซับหนังทั่วไปใช้แค่สไตล์ Default ช่องอื่นปล่อยว่างหรือ 0 ได้",
-};
-const TIME_TIP: Tip = {
-  w: "ช่องเวลาเริ่ม เวลาจบ และความยาว พิมพ์เป็นเวลาหรือเป็นเลขเฟรมของวิดีโอก็ได้ ค่าเดียวกัน แค่แสดงต่างกัน",
-  o: [
-    ["เวลา", "ชั่วโมง นาที วินาที แบบที่ไฟล์ซับเก็บ ซับ ASS ละเอียดถึงหนึ่งในร้อยวินาที ซับ SRT ถึงหนึ่งในพันวินาที", "ตรงกับที่ไฟล์เก็บจริง", "เทียบกับภาพทีละเฟรมยาก"],
-    ["เฟรม", "ลำดับภาพของวิดีโอ คิดจากเวลาจริงของทุกเฟรมในไฟล์วิดีโอ เริ่มคือเฟรมแรกที่ซับขึ้น จบคือเฟรมสุดท้ายที่ซับยังอยู่ ความยาวคือจำนวนเฟรม", "ตั้งซับให้ขึ้นตรงเฟรมที่ฉากเปลี่ยนได้พอดี", "ต้องมีไฟล์วิดีโอหรือวิดีโอจำลอง"],
-  ],
-  r: "ใช้เวลาเป็นหลัก สลับเป็นเฟรมตอนต้องการให้ซับขึ้นหรือหายตรงภาพพอดี",
-};
+const ASS_TIP: Tip = tip("SubEditBox.ASS_TIP");
+const TIME_TIP: Tip = tip("SubEditBox.TIME_TIP");
 // คีย์ลัดอ่านจากทะเบียนตอนเปิดกล่อง ตั้งใหม่ในหน้าตั้งค่าแล้วคำตรงกับคีย์จริง (BUGS ข้อ 162.3)
-const typeTip = (): Tip => ({
-  w: `กด Enter ยืนยันแล้วไปบรรทัดถัดไป บรรทัดสุดท้ายกด Enter แล้วได้บรรทัดใหม่ต่อท้าย ส่วน Shift+Enter ขึ้นบรรทัดใหม่ในซับเดียวกัน  ${keyLabel("sub.undo")} เลิกทำ ${keyLabel("sub.redo")} ทำซ้ำ ${keyLabel("sub.save")} บันทึก ใช้ได้แม้กำลังพิมพ์  ในตาราง ลูกศรขึ้นลงเปลี่ยนบรรทัด Ctrl หรือ Shift กับคลิกเลือกหลายบรรทัด`,
-});
-const CPS_TIP: Tip = {
-  w: "จำนวนตัวอักษรที่ต้องอ่านต่อหนึ่งวินาที",
-  // สองเรื่องแยกหัวข้อ วิธีนับแบบ Aegisub (BUGS ข้อ 162.1) กับเกณฑ์เตือน
-  o: [
-    ["นับแบบที่ตาเห็น", "สระบนล่างกับวรรณยุกต์นับรวมกับพยัญชนะ\nส่วนแท็ก ช่องว่าง วรรคตอน และตัวขึ้นบรรทัดไม่นับ", "", ""],
-    ["เกณฑ์เตือน", `เกิน ${cpsMax()} ตัวต่อวินาทีคนส่วนใหญ่อ่านไม่ทัน\nช่องนี้กับช่องในตารางจะเป็นสีเตือน`, "", ""],
-  ],
-  r: "ยืดเวลาจบ ตัดคำ หรือแยกเป็นสองบรรทัด",
-};
+const typeTip = (): Tip => (fillTip(tip("SubEditBox.typeTip"), { undo: keyLabel("sub.undo"), redo: keyLabel("sub.redo"), save: keyLabel("sub.save") }));
+const CPS_TIP: Tip = fillTip(tip("SubEditBox.CPS_TIP"), { cps: cpsMax() });
 
 /** สีสี่ปุ่ม · แท็ก ASS กับช่องสีของสไตล์ */
 const COLORS: { tag: string; name: string; field: string }[] = [
@@ -208,9 +184,9 @@ export default function SubEditBox(p: Props) {
           <Dropdown label="สไตล์" value={ev.style || (style?.fields[0] ?? "")} disabled={noAss ?? (doc.styles.length ? undefined : "ไฟล์นี้ไม่มีสไตล์")}
             options={(ass ? doc.styles : []).map((s) => ({ value: s.fields[0], label: s.fields[0] }))} onChange={(v) => set({ style: v }, "เปลี่ยนสไตล์")} />
         </label>
-        <label className="se-f">ตัวละคร<input className="inp se-actor" list="se-actors" value={ev.actor} disabled={!ass} onChange={(e) => set({ actor: e.target.value }, "แก้ตัวละคร", `actor:${id}`)} data-se-actor /></label>
+        <label className="se-f">ตัวละคร<ThaiInput className="se-actor" list="se-actors" value={ev.actor} disabled={!ass} onChange={(v) => set({ actor: v }, "แก้ตัวละคร", `actor:${id}`)} label="ตัวละคร" inputProps={{ "data-se-actor": "" }} /></label>
         <datalist id="se-actors">{actors.map((a) => <option key={a} value={a} />)}</datalist>
-        <label className="se-f">เอฟเฟกต์<input className="inp se-effect" value={ev.effect} disabled={!ass} onChange={(e) => set({ effect: e.target.value }, "แก้เอฟเฟกต์", `effect:${id}`)} data-se-effect /></label>
+        <label className="se-f">เอฟเฟกต์<ThaiInput className="se-effect" value={ev.effect} disabled={!ass} onChange={(v) => set({ effect: v }, "แก้เอฟเฟกต์", `effect:${id}`)} label="เอฟเฟกต์" inputProps={{ "data-se-effect": "" }} /></label>
         <span className="se-f">ระยะขอบ
           {(["marginL", "marginR", "marginV"] as const).map((k, i) => (
             <input key={k} className="inp se-num" type="number" value={ev[k]} disabled={!ass} aria-label={["ระยะขอบซ้าย", "ระยะขอบขวา", "ระยะขอบบนหรือล่าง"][i]} title={["ซ้าย", "ขวา", "บนหรือล่าง"][i]}

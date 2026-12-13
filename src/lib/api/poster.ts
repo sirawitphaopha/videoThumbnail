@@ -46,6 +46,10 @@ export const posterApi = {
   oldCovers: (path: string) => call<OldCover[]>("poster_old_covers", { path }),
   /** คืนปกเดิมเข้าไฟล์ คืนชื่อไฟล์แนบ · ปกที่อยู่ในไฟล์ตอนนั้นถูกเก็บไว้ก่อน */
   restoreOld: (path: string, id: string) => call<string>("poster_restore_old", { path, id }),
+  /** ภาพรวมปกเดิมที่เก็บไว้ทั้งหมด หน้าตั้งค่า (BUGS ข้อ 485.1) · dir ไฟล์รายการ ใช้เปิดโฟลเดอร์ */
+  oldCoverStats: () => call<{ movies: number; count: number; bytes: number; dir: string | null }>("poster_old_cover_stats"),
+  /** ภาพรวมสำเนาคลังหนัง หน้าตั้งค่า (BUGS ข้อ 485.4) · newest oldest วินาที unix · file สำเนาใหม่สุด */
+  librarySnapshots: () => call<{ count: number; newest: number | null; oldest: number | null; bytes: number; file: string | null }>("library_snapshots"),
   /** เช็กชื่อไฟล์ใหม่ตอนพิมพ์ · ไม่มีปัญหาคืนค่าว่าง */
   checkName: (path: string, output: "mkv" | "mp4", name: string) => call<RenameProblem | null>("poster_check_name", { path, output, name }),
 };

@@ -1,0 +1,672 @@
+{
+  "MkvTree.MKV_TIPS.EBML": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น EBML",
+    "noAbbr": true,
+    "title": "EBML",
+    "w": "หัวไฟล์ บอกว่าไฟล์นี้เขียนแบบ EBML และเป็นชนิดไหน (DocType)\nโปรแกรมเล่นอ่านส่วนนี้ก่อนเพื่อรู้ว่าเปิดไฟล์ได้ไหม",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.DocType": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น DocType",
+    "noAbbr": true,
+    "title": "DocType",
+    "w": "matroska คือไฟล์ MKV MKA MKS ส่วน webm คือไฟล์ WebM",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.DocTypeVersion": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น DocTypeVersion",
+    "noAbbr": true,
+    "title": "DocTypeVersion",
+    "w": "รุ่นของมาตรฐาน Matroska ที่ไฟล์ใช้\nโดยโปรแกรมเล่นต้องรองรับรุ่นตาม DocTypeReadVersion",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Segment": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Segment",
+    "noAbbr": true,
+    "title": "Segment",
+    "w": "กล่องใหญ่ที่เก็บทุกอย่างของหนัง\nทั้งแทร็ก Chapter แท็ก และภาพเสียง โดยไฟล์ปกติมี Segment เดียว",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.SeekHead": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น SeekHead",
+    "noAbbr": true,
+    "title": "SeekHead",
+    "w": "สารบัญของไฟล์ บอกว่าส่วนสำคัญแต่ละส่วนอยู่ที่ไบต์ไหน\nโปรแกรมเล่นจึงกระโดดไปอ่านได้เลยโดยไม่ต้องไล่อ่านทั้งไฟล์",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Seek": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Seek",
+    "noAbbr": true,
+    "title": "Seek",
+    "w": "หนึ่งบรรทัดในสารบัญ บอกชื่อส่วนใน SeekID\nกับตำแหน่งนับจากต้น Segment ใน SeekPosition",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Info": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Info",
+    "noAbbr": true,
+    "title": "Info",
+    "w": "ข้อมูลของเรื่อง เช่นความยาว ชื่อเรื่อง และโปรแกรมที่ทำไฟล์",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.TimestampScale": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น TimestampScale",
+    "noAbbr": true,
+    "title": "TimestampScale",
+    "w": "หน่วยของเวลาในไฟล์ นาโนวินาทีต่อหนึ่งหน่วย\nค่า 1,000,000 แปลว่าเวลาในไฟล์นับเป็นมิลลิวินาที",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Duration": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Duration",
+    "noAbbr": true,
+    "title": "Duration",
+    "w": "ความยาวของเรื่องเป็นหน่วยตาม TimestampScale\nโดยในวงเล็บแปลงเป็นเวลาให้แล้ว",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.DateUTC": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น DateUTC",
+    "noAbbr": true,
+    "title": "DateUTC",
+    "w": "วันที่ทำไฟล์ตามเวลาสากล UTC ซึ่งช้ากว่าเวลาไทย 7 ชั่วโมง",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Title": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Title",
+    "noAbbr": true,
+    "title": "Title",
+    "w": "ชื่อเรื่องที่ตั้งไว้ในไฟล์ ซึ่งโปรแกรมเล่นบางตัวแสดงแทนชื่อไฟล์",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.MuxingApp": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น MuxingApp",
+    "noAbbr": true,
+    "title": "MuxingApp",
+    "w": "ไลบรารีที่ใช้เขียนไฟล์\nเช่น libebml กับ libmatroska ของ MKVToolNix",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.WritingApp": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น WritingApp",
+    "noAbbr": true,
+    "title": "WritingApp",
+    "w": "โปรแกรมที่ทำไฟล์นี้พร้อมรุ่น\nเช่น mkvmerge หรือ Lavf ซึ่งเป็นตัวเขียนไฟล์ของ ffmpeg",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.SegmentUUID": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น SegmentUUID",
+    "noAbbr": true,
+    "title": "SegmentUUID",
+    "w": "รหัสประจำไฟล์แบบสุ่ม ใช้ตอนไฟล์หลายไฟล์ต่อกันเป็นเรื่องเดียว",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Tracks": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Tracks",
+    "noAbbr": true,
+    "title": "Tracks",
+    "w": "รายการแทร็กทั้งหมดในไฟล์ ทั้งภาพ เสียง และซับ",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.TrackEntry": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น TrackEntry",
+    "noAbbr": true,
+    "title": "TrackEntry",
+    "w": "ข้อมูลของหนึ่งแทร็ก เช่นชนิด codec ภาษา และค่าตั้งต้น",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.TrackNumber": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น TrackNumber",
+    "noAbbr": true,
+    "title": "TrackNumber",
+    "w": "เลขแทร็กที่ก้อนข้อมูลใน Cluster ใช้อ้าง เริ่มที่ 1\nซึ่งต่างจากเลขของ mkvmerge ที่เริ่มที่ 0",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.TrackUID": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น TrackUID",
+    "noAbbr": true,
+    "title": "TrackUID",
+    "w": "รหัสประจำแทร็กแบบสุ่ม ใช้ให้แท็กกับ Chapter อ้างถึงแทร็กนี้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.TrackType": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น TrackType",
+    "noAbbr": true,
+    "title": "TrackType",
+    "w": "ชนิดแทร็ก 1 คือภาพ 2 คือเสียง และ 17 คือซับ",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.FlagDefault": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น FlagDefault",
+    "noAbbr": true,
+    "title": "FlagDefault",
+    "w": "1 คือแทร็กหลักที่โปรแกรมเล่นเลือกให้เองเมื่อผู้ดูไม่ได้เลือก",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.FlagForced": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น FlagForced",
+    "noAbbr": true,
+    "title": "FlagForced",
+    "w": "1 คือซับบังคับ ที่ต้องขึ้นเสมอ เช่นคำแปลป้ายหรือภาษาต่างดาว",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.FlagLacing": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น FlagLacing",
+    "noAbbr": true,
+    "title": "FlagLacing",
+    "w": "1 คืออนุญาตให้รวมหลายเฟรมไว้ในก้อนเดียว\nซึ่งช่วยให้ไฟล์เสียงเล็กลงเล็กน้อย",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.FlagEnabled": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น FlagEnabled",
+    "noAbbr": true,
+    "title": "FlagEnabled",
+    "w": "1 คือแทร็กนี้ใช้งานได้ ส่วน 0 คือปิดไว้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.DefaultDuration": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น DefaultDuration",
+    "noAbbr": true,
+    "title": "DefaultDuration",
+    "w": "ความยาวของหนึ่งเฟรมเป็นนาโนวินาที\nโดยในวงเล็บแปลงเป็นจำนวนเฟรมต่อวินาทีให้แล้ว",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Name": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Name",
+    "noAbbr": true,
+    "title": "Name",
+    "w": "ชื่อแทร็กที่ตั้งไว้ เช่น พากย์ไทย หรือ Commentary",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Language": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Language",
+    "noAbbr": true,
+    "title": "Language",
+    "w": "ภาษาของแทร็กแบบรหัสสามตัว เช่น tha eng ส่วน und คือไม่ระบุ",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.LanguageBCP47": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น LanguageBCP47",
+    "noAbbr": true,
+    "title": "LanguageBCP47",
+    "w": "ภาษาแบบละเอียดตามมาตรฐาน BCP 47 เช่น th หรือ zh-Hant ซึ่งใหม่กว่า Language",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.CodecID": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น CodecID",
+    "noAbbr": true,
+    "title": "CodecID",
+    "w": "ชนิดข้อมูลของแทร็กตามแบบ Matroska\nเช่น V_MPEG4/ISO/AVC คือภาพ H.264 และ A_AC3 คือเสียง AC-3",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.CodecPrivate": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น CodecPrivate",
+    "noAbbr": true,
+    "title": "CodecPrivate",
+    "w": "ข้อมูลตั้งต้นที่ตัวถอดต้องใช้ก่อนเริ่ม เช่นค่าตั้งของภาพ H.264\nหรือหัวไฟล์ซับ ASS ที่มีสไตล์",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.CodecName": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น CodecName",
+    "noAbbr": true,
+    "title": "CodecName",
+    "w": "ชื่อ codec ที่อ่านง่ายซึ่งโปรแกรมที่ทำไฟล์ใส่ไว้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.CodecDelay": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น CodecDelay",
+    "noAbbr": true,
+    "title": "CodecDelay",
+    "w": "ดีเลย์ของตัวถอดเสียงเป็นนาโนวินาที\nซึ่งเสียง Opus ใช้บอกให้ตัดเสียงเงียบตอนต้น",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Video": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Video",
+    "noAbbr": true,
+    "title": "Video",
+    "w": "ข้อมูลของภาพ เช่นขนาดเป็นพิกเซล ขนาดที่แสดง และสี",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.PixelWidth": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น PixelWidth",
+    "noAbbr": true,
+    "title": "PixelWidth",
+    "w": "ความกว้างของภาพที่เก็บจริงเป็นพิกเซล",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.PixelHeight": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น PixelHeight",
+    "noAbbr": true,
+    "title": "PixelHeight",
+    "w": "ความสูงของภาพที่เก็บจริงเป็นพิกเซล",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.DisplayWidth": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น DisplayWidth",
+    "noAbbr": true,
+    "title": "DisplayWidth",
+    "w": "ความกว้างตอนแสดงผล ถ้าต่างจาก PixelWidth ภาพจะถูกยืดตามสัดส่วนนี้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.DisplayHeight": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น DisplayHeight",
+    "noAbbr": true,
+    "title": "DisplayHeight",
+    "w": "ความสูงตอนแสดงผล ใช้คู่กับ DisplayWidth บอกสัดส่วนภาพ",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Colour": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Colour",
+    "noAbbr": true,
+    "title": "Colour",
+    "w": "ข้อมูลสีของภาพ เช่นช่วงสีและแบบแปลงสี ซึ่งภาพ HDR ต้องมีส่วนนี้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Audio": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Audio",
+    "noAbbr": true,
+    "title": "Audio",
+    "w": "ข้อมูลของเสียง เช่นอัตราสุ่ม จำนวนช่อง และความลึกบิต",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.SamplingFrequency": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น SamplingFrequency",
+    "noAbbr": true,
+    "title": "SamplingFrequency",
+    "w": "อัตราสุ่มเสียงเป็นเฮิรตซ์ เช่น 48000 คือ 48 kHz",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Channels": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Channels",
+    "noAbbr": true,
+    "title": "Channels",
+    "w": "จำนวนช่องเสียง 2 คือสเตอริโอ ส่วน 6 คือ 5.1",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.BitDepth": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น BitDepth",
+    "noAbbr": true,
+    "title": "BitDepth",
+    "w": "ความลึกบิตของเสียง เช่น 16 หรือ 24 บิต\nซึ่งเสียงที่บีบอัดแบบเสียคุณภาพมักไม่มีค่านี้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.ContentEncodings": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น ContentEncodings",
+    "noAbbr": true,
+    "title": "ContentEncodings",
+    "w": "การบีบอัดหรือเข้ารหัสข้อมูลของแทร็กเพิ่มอีกชั้น\nเช่นซับที่บีบอัดด้วย zlib ซึ่งเครื่องเล่นบางเครื่องเปิดไม่ได้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Chapters": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Chapters",
+    "noAbbr": true,
+    "title": "Chapters",
+    "w": "Chapter ของเรื่อง แบ่งเป็นตอนพร้อมชื่อและเวลาเริ่ม",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.EditionEntry": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น EditionEntry",
+    "noAbbr": true,
+    "title": "EditionEntry",
+    "w": "ชุด Chapter หนึ่งชุด ซึ่งไฟล์ส่วนใหญ่มีชุดเดียว\nส่วนแผ่นบางแผ่นมีหลายชุดให้เลือก",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.ChapterAtom": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น ChapterAtom",
+    "noAbbr": true,
+    "title": "ChapterAtom",
+    "w": "Chapter หนึ่งตอน มีเวลาเริ่ม เวลาจบ และชื่อ",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.ChapterTimeStart": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น ChapterTimeStart",
+    "noAbbr": true,
+    "title": "ChapterTimeStart",
+    "w": "เวลาเริ่มของ Chapter นี้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.ChapterTimeEnd": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น ChapterTimeEnd",
+    "noAbbr": true,
+    "title": "ChapterTimeEnd",
+    "w": "เวลาจบของ Chapter นี้ ซึ่งไม่ใส่ก็ได้\nโดยโปรแกรมเล่นถือว่าจบตอน Chapter ถัดไปเริ่ม",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.ChapterDisplay": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น ChapterDisplay",
+    "noAbbr": true,
+    "title": "ChapterDisplay",
+    "w": "ชื่อที่แสดงของ Chapter แยกตามภาษา",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.ChapString": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น ChapString",
+    "noAbbr": true,
+    "title": "ChapString",
+    "w": "ชื่อ Chapter ที่โปรแกรมเล่นแสดงในรายการตอน",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Attachments": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Attachments",
+    "noAbbr": true,
+    "title": "Attachments",
+    "w": "ไฟล์แนบในหนัง เช่นรูปปก cover.jpg และฟอนต์ของซับ ASS",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.AttachedFile": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น AttachedFile",
+    "noAbbr": true,
+    "title": "AttachedFile",
+    "w": "ไฟล์แนบหนึ่งไฟล์ มีชื่อ ชนิด และข้อมูลไฟล์",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.FileName": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น FileName",
+    "noAbbr": true,
+    "title": "FileName",
+    "w": "ชื่อไฟล์แนบ ซึ่งรูปชื่อ cover.jpg กับ cover_land.jpg โปรแกรมเล่นใช้เป็นปก",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.FileMediaType": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น FileMediaType",
+    "noAbbr": true,
+    "title": "FileMediaType",
+    "w": "ชนิดของไฟล์แนบ เช่น image/jpeg หรือ font/ttf",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.FileData": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น FileData",
+    "noAbbr": true,
+    "title": "FileData",
+    "w": "ข้อมูลของไฟล์แนบ โปรแกรมบอกแค่ขนาด ไม่อ่านข้อมูลจริง",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Tags": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Tags",
+    "noAbbr": true,
+    "title": "Tags",
+    "w": "แท็กของไฟล์ เช่นชื่อเรื่อง ปี หรือข้อมูลของแต่ละแทร็ก\nซึ่งแยกเป็น XML ได้ในหน้าเสียงและซับ",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Tag": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Tag",
+    "noAbbr": true,
+    "title": "Tag",
+    "w": "แท็กหนึ่งชุด มี Targets บอกว่าเป็นของทั้งเรื่องหรือของแทร็กไหน",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Targets": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Targets",
+    "noAbbr": true,
+    "title": "Targets",
+    "w": "บอกว่าแท็กชุดนี้เป็นของอะไร\nถ้ามี TagTrackUID คือของแทร็กนั้น ถ้าไม่มีคือของทั้งเรื่อง",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.SimpleTag": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น SimpleTag",
+    "noAbbr": true,
+    "title": "SimpleTag",
+    "w": "แท็กหนึ่งค่า\nเช่น TagName เป็น BPS กับ TagString เป็นตัวเลขบิตเรต",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.TagName": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น TagName",
+    "noAbbr": true,
+    "title": "TagName",
+    "w": "ชื่อแท็ก เช่น TITLE หรือ BPS\nซึ่ง mkvmerge ใส่สถิติของแทร็กเป็นแท็กพวกนี้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.TagString": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น TagString",
+    "noAbbr": true,
+    "title": "TagString",
+    "w": "ค่าของแท็กเป็นข้อความ",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Cues": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Cues",
+    "noAbbr": true,
+    "title": "Cues",
+    "w": "สารบัญกระโดด บอกว่าแต่ละช่วงเวลาอยู่ที่ไบต์ไหน\nทำให้ลากแถบเวลาแล้วภาพมาเร็ว ไม่มีส่วนนี้การกรอจะช้า",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.CuePoint": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น CuePoint",
+    "noAbbr": true,
+    "title": "CuePoint",
+    "w": "หนึ่งจุดในสารบัญกระโดด\nมีเวลาใน CueTime กับตำแหน่งของ Cluster",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.CueTime": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น CueTime",
+    "noAbbr": true,
+    "title": "CueTime",
+    "w": "เวลาของจุดนี้เป็นหน่วยตาม TimestampScale\nโดยในวงเล็บแปลงเป็นเวลาให้แล้ว",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.CueClusterPosition": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น CueClusterPosition",
+    "noAbbr": true,
+    "title": "CueClusterPosition",
+    "w": "ตำแหน่งของ Cluster ที่มีเฟรมนี้ นับจากต้น Segment",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Cluster": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Cluster",
+    "noAbbr": true,
+    "title": "Cluster",
+    "w": "ก้อนข้อมูลภาพและเสียงจริง แต่ละก้อนยาวไม่กี่วินาที\nโปรแกรมแสดงแค่สามก้อนแรก แล้วนับจำนวนที่เหลือให้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Timestamp": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Timestamp",
+    "noAbbr": true,
+    "title": "Timestamp",
+    "w": "เวลาเริ่มของ Cluster นี้ เวลาของแต่ละก้อนข้างในนับต่อจากค่านี้",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.SimpleBlock": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น SimpleBlock",
+    "noAbbr": true,
+    "title": "SimpleBlock",
+    "w": "ข้อมูลเฟรมของแทร็กเดียว บอกเลขแทร็กและเวลานับจาก Cluster\nส่วน keyframe คือเฟรมที่กระโดดมาเล่นได้เลย",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.BlockGroup": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น BlockGroup",
+    "noAbbr": true,
+    "title": "BlockGroup",
+    "w": "ก้อนข้อมูลแบบเก่าที่มีข้อมูลเพิ่ม\nเช่นความยาวของซับใน BlockDuration",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.BlockDuration": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น BlockDuration",
+    "noAbbr": true,
+    "title": "BlockDuration",
+    "w": "ความยาวของก้อนนี้ ซึ่งซับใช้บอกว่าข้อความขึ้นนานเท่าไหร่",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.Void": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น Void",
+    "noAbbr": true,
+    "title": "Void",
+    "w": "ที่ว่างที่จองไว้ ให้โปรแกรมแก้ข้อมูลข้างหน้าได้\nโดยไม่ต้องเขียนไฟล์ใหม่ทั้งไฟล์",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.MKV_TIPS.CRC-32": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น CRC-32",
+    "noAbbr": true,
+    "title": "CRC-32",
+    "w": "ค่าตรวจความถูกต้องของชั้นนี้ ใช้รู้ว่าข้อมูลส่วนนี้เสียหรือไม่",
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": []
+  },
+  "MkvTree.TREE_TIP": {
+    "page": "MediaInfo",
+    "where": "แผนผังโครงไฟล์ MKV ชั้น TREE_TIP",
+    "noAbbr": true,
+    "title": "โครงสร้างไฟล์ MKV",
+    "w": "ไฟล์ MKV เก็บข้อมูลเป็นชั้นซ้อนกันแบบ EBML คล้ายกล่องในกล่อง\nแต่ละแถวคือหนึ่งชั้น มีชื่อตามมาตรฐาน Matroska ค่าของชั้นนั้น ตำแหน่งไบต์ และขนาด",
+    "o": [
+      [
+        "กดลูกศร",
+        "กางหรือพับชั้นที่มีชั้นย่อย",
+        "",
+        ""
+      ],
+      [
+        "ปุ่ม ⓘ ข้างชื่อ",
+        "อธิบายว่าชั้นนั้นเก็บอะไร และอ่านค่ายังไง",
+        "",
+        ""
+      ],
+      [
+        "Cluster กับ CuePoint",
+        "มีเป็นพัน โปรแกรมแสดงแค่ส่วนแรกแล้วบอกจำนวนทั้งหมด",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/mediainfo/MkvTree.tsx",
+    "uses": [
+      "src/pages/mediainfo/MkvTree.tsx"
+    ]
+  }
+}

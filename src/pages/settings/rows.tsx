@@ -8,11 +8,14 @@ import { OV_START_TIP, SPEK_RES_TIP } from "../../lib/graphTips";
 import { ovStart, setOvStart, type OvStart } from "../../lib/ovFold";
 import { setLongName, useLongName, type LongName } from "../../lib/longName";
 import { IcFolder } from "../../components/icons";
+import { tip } from "../../lib/tips";
 import { J, Keep, Phr, Range, Seg, Switch } from "../../components/ui";
 import { DEFAULT_PATTERN, PATTERN_TOKENS, patternName } from "../../lib/extractName";
 import type { Tip } from "../../lib/codecAdv";
 import { IcRefresh } from "../../components/icons";
 import { IbTick } from "../../components/icons";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../../components/ThaiInput";
 
 /** บรรทัดรุ่นล่าสุดใต้ตัวแปลงแต่ละตัว */
 export function LatestLine({ l, onOpen }: { l: LatestInfo; onOpen: (name: string) => void }) {
@@ -46,17 +49,7 @@ export function OvStartRow() {
 }
 
 /** ชื่อที่ยาวเกินช่อง แทนจุดสามจุด (BUGS ข้อ 51 · พี่กันเลือก 15 พ.ย. 2569 "เอาทุกตัว กดเปลี่ยนได้ที่หน้าตังค่า เเต่เเบบ 4 คือตัวหลัก") */
-const LONG_NAME_TIP: Tip = {
-  // ขึ้นบรรทัดใหม่ (\n) ตรงรอยต่อความหมายที่บรรทัดตัดอยู่แล้วในกล่อง (วัดด้วยตัวอ่านจุดตัดบรรทัด 15 พ.ย. 2569)
-  w: "ชื่อเรื่องหรือชื่อไฟล์ที่ยาวเกินช่อง ใช้กับทุกจุดในโปรแกรม\nเช่นชื่อใต้ปก ชื่อไฟล์ในหน้าเสียงและซับ และคิวแปลงเสียง",
-  o: [
-    ["เลื่อนให้อ่านจบตอนชี้", "ท้ายชื่อที่ล้นจางหาย\nและเอาเมาส์ชี้แล้วชื่อค่อย ๆ เลื่อนจนเห็นท้ายชื่อ", "อ่านชื่อเต็มได้โดยไม่ต้องเปิดอะไร", "ต้องชี้ทีละชื่อ"],
-    ["จางท้าย", "ท้ายชื่อที่ล้นจางหายแทนจุดสามจุด", "หน้าตาเรียบเหมือนเดิม", "ท้ายชื่อมองไม่เห็น"],
-    ["เก็บปีไว้ท้าย", "ชื่อใต้ปกจางตรงที่ล้น และปีในวงเล็บอยู่ท้ายเสมอ\nส่วนจุดอื่นจางท้าย", "รู้ว่าเป็นเรื่องปีไหนแม้ชื่อยาว", "ใช้ได้กับชื่อที่มีปีท้ายเท่านั้น"],
-    ["ขึ้นสองบรรทัด", "ชื่อใต้ปกขึ้นบรรทัดที่สองได้\nโดยทุกเรื่องจองที่สองบรรทัดเท่ากัน ส่วนจุดอื่นจางท้าย", "เห็นชื่อเต็มเกือบทุกเรื่อง", "ใต้ปกสูงขึ้นหนึ่งบรรทัด"],
-  ] as [string, string, string, string][],
-  r: "เลื่อนให้อ่านจบตอนชี้",
-};
+const LONG_NAME_TIP: Tip = tip("rows.LONG_NAME_TIP");
 export function LongNameRow() {
   const v = useLongName();
   return (
@@ -67,15 +60,7 @@ export function LongNameRow() {
 }
 
 /** คำอธิบายตัวเล่นหนังสองแบบของหน้าแก้ซับ */
-export const SUB_PLAYER_TIP = {
-  // ขึ้นบรรทัดใหม่ (\n) ตรงจุดที่บรรทัดตัดอยู่แล้วที่กล่องกว้าง 380 จุด ให้ตัดตรงรอยต่อของความหมาย ไม่ตัดกลางวลี (วัดด้วยตัวอ่านจุดตัดบรรทัด 14 พ.ย. 2569)
-  w: "ตัวที่เล่นหนังเมื่อกดปุ่มเล่นใต้ภาพหนังของหน้าแก้ซับ\nหรือกด Ctrl+P โดยทั้งสองแบบอ่านไฟล์หนังอย่างเดียว\nไม่เขียน ไม่แปลง และไม่แก้ไฟล์หนัง",
-  o: [
-    ["mpv", "ใช้ mpv ตัวเดียวกับที่ Subtitle Edit ฝังไว้ ถอดภาพด้วยการ์ดจอ เล่นเต็มความละเอียด และวาดซับที่กำลังแก้ครบทุกแท็กของ ASS", "ภาพลื่นและคม ซับขึ้นครบทั้งสี ตำแหน่ง และฟอนต์", "ภาพอยู่ในหน้าต่างแยกของ mpv ถ้ามีเมนูเปิดทับกรอบภาพ ภาพจะซ่อนไว้ก่อน"],
-    ["แบบ Aegisub", "ทำแบบ Aegisub คือเสียงจากไฟล์หนังเป็นนาฬิกาหลัก\nแล้วอ่านภาพจากไฟล์ทีละเฟรมให้เดินตามเวลาของเสียง", "ภาพวาดในหน้าจอของโปรแกรมเอง ไม่มีหน้าต่างแยก", "ภาพสูงไม่เกิน 720 จุด และเครื่องช้าอาจข้ามเฟรม\nซับเป็นข้อความธรรมดา ไม่มีสีหรือตำแหน่งตามแท็ก"],
-  ] as [string, string, string, string][],
-  r: "ใช้ mpv เป็นหลัก และถ้าเปิด mpv ไม่ได้\nโปรแกรมจะเล่นแบบ Aegisub แทน",
-};
+export const SUB_PLAYER_TIP = tip("rows.SUB_PLAYER_TIP");
 /** ตั้งค่ารูปกราฟที่บันทึก (พี่กันสั่ง 9 พ.ย. 2569 "bit dpi เลือกได้ เราขอละเอียดแบบเนิร์ดไปเลย") · ค่าตั้งต้นแคลร์ตั้ง กว้าง 2560 PNG 8 bit 300 dpi */
 const IMG_WIDTHS = [0, 1920, 2560, 3840, 7680], IMG_DPIS = [72, 96, 150, 300, 600];
 const WIDTH_STOPS = [320, 640, 1280, 1920, 2560, 3200, 3840, 5120, 6400, 7680, 8192], DPI_STOPS = [72, 96, 150, 200, 300, 400, 600, 800, 1200], QUALITY_STOPS = [1, 25, 50, 60, 70, 75, 80, 85, 90, 92, 95, 98, 100];
@@ -214,11 +199,7 @@ export function GraphImgRows({ value: saved, onChange }: { value: GraphImg; onCh
 }
 
 /* ---------- รูปแบบชื่อไฟล์ที่แยก (BUGS ข้อ 130) ---------- */
-export const PATTERN_TIP: Tip = {
-  w: "ตัวแทนในวงเล็บปีกกาเปลี่ยนเป็นค่าของแต่ละแทร็ก แล้วโปรแกรมต่อนามสกุลให้เอง\nโดยพิมพ์ข้อความอื่นปนได้ ส่วนตัวแทนที่ไม่มีค่าเว้นไว้และไม่ทิ้งจุดซ้อน",
-  o: PATTERN_TOKENS.map(([k, v]) => [k, v, "", ""] as [string, string, string, string]),
-  r: "ค่าตั้งต้น ได้ชื่อแบบเดิมและต่อท้ายดีเลย์ของเสียงให้หน้าเสียงและซับอ่านกลับได้",
-};
+export const PATTERN_TIP: Tip = { ...tip("rows.PATTERN_TIP"), o: PATTERN_TOKENS.map(([k, v]) => [k, v, "", ""] as [string, string, string, string]) };
 
 /** ช่องพิมพ์รูปแบบ บันทึกตอนกดออกหรือ Enter · ตัวอย่างชื่อที่จะได้เปลี่ยนตามที่พิมพ์ */
 export function PatternRow({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -230,7 +211,7 @@ export function PatternRow({ value, onChange }: { value: string; onChange: (v: s
   return (
     <div className="patrow">
       <div className="patline">
-        <input className="inp patinp" value={txt} spellCheck={false} aria-label="รูปแบบชื่อไฟล์ที่แยก" onChange={(e) => setTxt(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} data-pattern-input />
+        <ThaiInput className="patinp" value={txt} label="รูปแบบชื่อไฟล์ที่แยก" onChange={setTxt} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} inputProps={{ "data-pattern-input": "" }} />
         <button type="button" className={"btn btn-ghost btn-sm" + (isDefault ? " btn-wait" : "")} aria-disabled={isDefault || undefined} title={isDefault ? "ใช้ค่าตั้งต้นอยู่แล้ว" : "กลับไปใช้รูปแบบตั้งต้น"}
           onClick={() => { if (!isDefault) { setTxt(DEFAULT_PATTERN); onChange(DEFAULT_PATTERN); } }} data-pattern-reset>ค่าตั้งต้น</button>
       </div>

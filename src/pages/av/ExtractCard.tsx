@@ -10,10 +10,10 @@ import { spaceShort, useFree } from "../../lib/drives";
 import { IbEraser, IbNext, IbPencil, IbStop, IcExtract, IcFolder, IcRefresh } from "../../components/icons";
 import ClearAllBtn from "../../components/ClearAllBtn";
 import InfoTip from "../../components/InfoTip";
+import { fillTip, tip } from "../../lib/tips";
 
 /** แยกหลายไฟล์ (BUGS ข้อ 130 แบบ gMKVExtractGUI) */
-const BATCH_TIP = { w: "แยกชิ้นที่ติ๊กไว้แบบเดียวกันจากไฟล์ MKV อื่นหลายไฟล์ทีละไฟล์\nโดยไฟล์ที่ได้ของแต่ละเรื่องอยู่ในโฟลเดอร์แยกไฟล์ข้างไฟล์นั้น",
-  o: [["ลำดับแทร็ก", "ใช้ลำดับเดียวกับหนังเรื่องนี้ เช่น เสียงที่ 2 ส่วนนามสกุลกับภาษาอ่านจากไฟล์นั้นใหม่", "", ""], ["ชิ้นที่ไม่มี", "ไฟล์ที่ไม่มีแทร็กหรือ Chapter ตามที่ติ๊ก ข้ามชิ้นนั้นแล้วบอกในผล", "", ""], ["ชื่อซ้ำ", "ไม่เขียนทับไฟล์เดิม ตั้งชื่อใหม่ต่อท้ายเลขให้เอง และไฟล์แนบไม่แยก เพราะแต่ละไฟล์มีไฟล์แนบไม่เหมือนกัน", "", ""]] as [string, string, string, string][] };
+const BATCH_TIP = tip("ExtractCard.BATCH_TIP");
 
 /** ชิ้นที่ติ๊กไว้ · label ใช้ในประโยคสรุป · rowLabel ใช้ในแถวกำลังแยก แบบต้นแบบ Audio #1 .ac3 */
 export type ExtractPick = { item: ExtractItem; label: string; rowLabel: string };
@@ -175,7 +175,7 @@ export default function ExtractCard({ path, picks, busy, srcSize, pattern, batch
             <>
               {/* ข้อความจากเครื่องมือ (mkvextract ffmpeg) อยู่ในปุ่ม ⓘ ข้างหัวข้อ ประโยคบนการ์ดเป็นสาเหตุภาษาไทยที่แปลแล้ว (BUGS ข้อ 150) */}
               <div className="stat bad" data-extract-error><CardIcon kind="bad" /><div>{xRun.result.error.split(/ · |  /).map((l, i) => i === 0
-                ? <b key={i}>{l}{xRun.result!.detail && <InfoTip title="ข้อความจากเครื่องมือ" tip={{ w: `บรรทัดสุดท้ายที่เครื่องมือพิมพ์ไว้ตอนหยุด\n${xRun.result!.detail}` }} noAbbr plain />}</b>
+                ? <b key={i}>{l}{xRun.result!.detail && <InfoTip title="ข้อความจากเครื่องมือ" tip={fillTip(tip("ExtractCard.inline"), { detail: xRun.result!.detail })} noAbbr plain />}</b>
                 : <div key={i}><Phr>{l}</Phr></div>)}</div></div>
               {/* ไม่สำเร็จแล้วเปลี่ยนที่เก็บได้ทันที ไม่ต้องย้อนกลับไปหน้าแรก (พี่กันทัก 15 พ.ย. 2569 "ไม่สำเร็จก็ไม่มีปุ่มให้เปลี่ยนชื่อเลยเหรอ") */}
               <div className="minirow" style={{ marginTop: 0 }}>

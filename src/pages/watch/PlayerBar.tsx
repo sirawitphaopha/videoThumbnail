@@ -11,13 +11,10 @@ import { clock, spanMs } from "../framegrab/grabCalc";
 import { scenesOf, sceneStep, snapTo, useSceneSt } from "../../lib/sceneJob";
 import Timeline from "./Timeline";
 import type { WatchCtx } from "./useWatch";
+import { fillTip, tip } from "../../lib/tips";
 
-const DROP_TIP: Tip = { w: "จำนวนเฟรมที่โปรแกรมข้ามไปตั้งแต่เปิดหนัง เพราะเครื่องถอดหรือวาดภาพไม่ทันเวลา ภาพจึงกระตุก\nเป็นศูนย์คือเล่นครบทุกเฟรม ตัวเลขขึ้นเรื่อย ๆ ตอนเล่นแปลว่าเครื่องทำงานหนักเกิน ลองปิดโปรแกรมอื่นที่เปิดค้างไว้", o: [] };
-const rangeTip = (): Tip => ({ w: "", o: [
-  ["เลือกด้วยเส้นเวลา", "เปิดโหมดนี้แล้วกดเส้นเวลาตรงไหน จะได้ช่วงที่เริ่มก่อนจุดนั้น 1 วินาทีและจบหลังจุดนั้น 4 วินาที แล้วลากปลายสองข้างของแถบสีปรับได้ แต่ยาวไม่เกิน 10 วินาที", "", ""],
-  ["เลือกด้วยแป้นพิมพ์", `กด ${keyLabel("watch.mark-in")} ตั้งจุดเริ่มกับกด ${keyLabel("watch.mark-out")} ตั้งจุดจบตรงเฟรมที่เห็นอยู่ ใช้ได้โดยไม่ต้องเปิดโหมดนี้`, "", ""],
-  ["แตกเฟรม", "ยังไม่ได้เลือกช่วงแล้วกดแตกเฟรม โปรแกรมขึ้นหน้าต่างให้เลือกช่วงก่อนแตก", "", ""],
-] });
+const DROP_TIP: Tip = tip("PlayerBar.DROP_TIP");
+const rangeTip = (): Tip => (fillTip(tip("PlayerBar.rangeTip"), { markIn: keyLabel("watch.mark-in"), markOut: keyLabel("watch.mark-out") }));
 
 
 export function PlayerBar({ pg, onFull, full, onGrab }: { pg: WatchCtx; onFull: () => void; full: boolean; onGrab: () => void }) {

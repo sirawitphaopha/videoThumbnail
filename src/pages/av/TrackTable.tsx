@@ -14,6 +14,7 @@ import { BUSY, DelayBox, DtLine, KIND_WORD, KindIcon, MAIN_TIP, baseName, rowTex
 import { patch, setMain, move, removeAdded, setDelay } from "./trackOps";
 import type { AvCtx } from "./avCtx";
 import { trackDetail } from "./TrackSettings";
+import { fillTip, tip } from "../../lib/tips";
 
 export default function TrackTable({ pg }: { pg: AvCtx }) {
   const { av, changed, counts, coverDirty, goSlot, method, mi, miErr, nth, openCodec, output, p, panel, postOpen, resetEdits, sel, setChapOpen, setPosterFor, setSubFor, trackPicks, tracks, working, xExtra, xItems, xKeyOf, xOthers, xToggle } = pg;
@@ -30,7 +31,7 @@ export default function TrackTable({ pg }: { pg: AvCtx }) {
                 title={working ? BUSY : "เอาไฟล์ที่เพิ่ม ปก ฟอนต์ และที่แก้ในตารางออกทั้งหมด ไฟล์หนังยังอยู่"} onClick={resetEdits} data-reset-edits><IbUndo size={14} />คืนเป็นไฟล์เดิม</button>}
               <span className="small" style={{ fontWeight: 400 }} data-counts>ภาพ {counts.video} เสียง {counts.audio} ซับ {counts.subs}{counts.out ? ` เอาออก ${counts.out}` : ""}</span></span></h3>
           <div className="tracks" role="list" aria-label="แทร็กในไฟล์ใหม่">
-            <div className="trk head"><span></span><span></span><span>ชนิด</span><span>แทร็กและชื่อแทร็ก</span><span>ภาษา</span><span style={{ textAlign: "center" }}>หลัก<span className="hd-tip">{/* คนอาจเข้าใจว่าวงกลมคือปุ่มติ๊กเลือกแทร็ก (BUGS ข้อ 66 พี่กันสั่ง 12 พ.ย. 2569 "ใส่ ปุ่มรายละเอียดหน่อย เพราะคนน่าจะสับสนกับปุ่มเลือก") */}<InfoTip title="แทร็กหลักคืออะไร" tip={{ w: MAIN_TIP + "\nกดวงกลมเพื่อตั้งแทร็กนั้นเป็นหลัก วงกลมไม่ใช่การติ๊กเลือกว่าจะเอาแทร็กไหน ถ้าไม่อยากได้แทร็กไหนให้กดกากบาทท้ายแถวนั้น" }} /></span></span><span style={{ textAlign: "center", width: 118 }}>ดีเลย์ (ms)</span><span className="trk-naword trk-hd" aria-label="แปลง"><i aria-hidden="true">ไม่แปลง</i><span>แปลง</span></span><span></span></div>
+            <div className="trk head"><span></span><span></span><span>ชนิด</span><span>แทร็กและชื่อแทร็ก</span><span>ภาษา</span><span style={{ textAlign: "center" }}>หลัก<span className="hd-tip">{/* คนอาจเข้าใจว่าวงกลมคือปุ่มติ๊กเลือกแทร็ก (BUGS ข้อ 66 พี่กันสั่ง 12 พ.ย. 2569 "ใส่ ปุ่มรายละเอียดหน่อย เพราะคนน่าจะสับสนกับปุ่มเลือก") */}<InfoTip title="แทร็กหลักคืออะไร" tip={fillTip(tip("TrackTable.main"), { main: MAIN_TIP })} /></span></span><span style={{ textAlign: "center", width: 118 }}>ดีเลย์ (ms)</span><span className="trk-naword trk-hd" aria-label="แปลง"><i aria-hidden="true">ไม่แปลง</i><span>แปลง</span></span><span></span></div>
             {tracks.map((t, i) => {
               const { title, parts } = rowText(t, nth(t));
               const ft = ftName(t.kind, t.codec, t.profile);
@@ -100,7 +101,7 @@ export default function TrackTable({ pg }: { pg: AvCtx }) {
                         <span className="xraw-cap">แยกภาพเป็น</span>
                         <span className="xraw-row"><Seg small label="แยกภาพเป็น" value={av.xRaw.includes(xit.key) ? "raw" : "mkv"} onChange={(v) => setAv((s) => ({ xRaw: v === "raw" ? [...s.xRaw.filter((k) => k !== xit.key), xit.key] : s.xRaw.filter((k) => k !== xit.key) }))}
                           options={[{ value: "mkv", label: ".mkv" }, { value: "raw", label: "." + xit.raw }]} />
-                        <InfoTip title="แยกภาพเป็นไฟล์แบบไหน" tip={{ w: `.mkv เป็นไฟล์วิดีโอที่มีแต่ภาพ เปิดเล่นได้ทันทีและเก็บความยาวกับจังหวะภาพไว้ครบ ส่วน .${xit.raw} เป็นสตรีมภาพล้วนแบบที่ mkvextract แยก ไม่มีกล่องไฟล์ โปรแกรมเล่นส่วนใหญ่เปิดตรง ๆ ไม่ได้ ใช้เอาไปรวมใหม่ในโปรแกรมอย่าง MKVToolNix ซึ่งต้องบอกอัตราเฟรมเองตอนรวม ทั้งสองแบบไม่แปลงภาพใหม่ คุณภาพเท่าเดิม` }} /></span>
+                        <InfoTip title="แยกภาพเป็นไฟล์แบบไหน" tip={fillTip(tip("TrackTable.inline"), { raw: xit.raw })} /></span>
                       </span>
                     : <span className="trk-naword" aria-label="ไม่มีการแปลง"><i aria-hidden="true">ไม่แปลง</i><span>—</span></span>}
                   <div className="avacts" onClick={(e) => e.stopPropagation()}>

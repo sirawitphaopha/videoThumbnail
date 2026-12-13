@@ -11,6 +11,9 @@ import Dialog from "../Dialog";
 import InfoTip from "../InfoTip";
 import { Seg, Switch } from "../ui";
 import { keyLabel } from "../../lib/keymap";
+import { tip } from "../../lib/tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../ThaiInput";
 
 const load = <T,>(k: string, def: T): T => { try { const v = JSON.parse(localStorage.getItem(k) ?? "null"); return v && typeof v === "object" ? { ...def, ...v } : def; } catch { return def; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ไม่มีที่เก็บก็ใช้ได้รอบนี้ */ } };
@@ -35,15 +38,7 @@ const Status = (p: { msg: string | null; bad?: boolean }) => p.msg ? <div classN
 
 /* ---------------------------------------------------------------- เลื่อนเวลา */
 
-const SHIFT_TIP: Tip = {
-  w: "เลื่อนเวลาของบรรทัดไปข้างหน้าหรือถอยหลังเท่ากันทุกบรรทัด ใช้ตอนซับทั้งเรื่องขึ้นเร็วหรือช้ากว่าเสียง",
-  o: [
-    ["ทุกบรรทัด", "เลื่อนทั้งไฟล์", "ซับทั้งเรื่องช้าเท่ากัน", ""],
-    ["บรรทัดที่เลือก", "เลื่อนเฉพาะที่เลือกในตาราง", "แก้ช่วงเดียว", ""],
-    ["ตั้งแต่ที่เลือกลงไป", "เลื่อนบรรทัดที่เลือกกับทุกบรรทัดที่อยู่ใต้บรรทัดแรกที่เลือก", "ซับคลาดหลังช่วงโฆษณาหรือฉากที่ถูกตัด", ""],
-  ],
-  r: "ไม่แน่ใจว่าเลื่อนเท่าไหร่ ลองฟังบรรทัดแรกบนคลื่นเสียงก่อน แล้วเลิกทำได้ทีเดียว",
-};
+const SHIFT_TIP: Tip = tip("CmdDialogs.SHIFT_TIP");
 export type ShiftHist = ShiftOpts & { at: string; n: number };
 const SH_DEF: ShiftOpts = { byTime: true, amount: 0, back: false, affect: 0, times: 0 };
 
@@ -82,7 +77,7 @@ export function ShiftDialog(p: { open: boolean; onClose: () => void; frames: boo
         <Row label="เลื่อนเป็น" tip={SHIFT_TIP}>
           <Seg small label="เลื่อนเป็น" value={o.byTime ? "t" : "f"} onChange={(v) => { setO({ ...o, byTime: v === "t" }); setTxt(v === "t" ? fmtTime(0, p.kind) : "0"); }}
             options={[{ value: "t", label: "เวลา" }, { value: "f", label: "เฟรม", off: p.frames ? undefined : "ยังไม่มีวิดีโอ จึงไม่รู้เวลาของแต่ละเฟรม" }]} />
-          <input className={"inp se-time" + (amount == null ? " err" : "")} value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="ระยะที่เลื่อน" ref={first} data-shift-amount />
+          <input data-digits className={"inp se-time" + (amount == null ? " err" : "")} value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="ระยะที่เลื่อน" ref={first} data-shift-amount />
           <Seg small label="ทิศ" value={o.back ? "b" : "f"} onChange={(v) => setO({ ...o, back: v === "b" })} options={[{ value: "f", label: "ไปข้างหน้า" }, { value: "b", label: "ถอยหลัง" }]} />
         </Row>
         <Row label="บรรทัด">
@@ -104,16 +99,7 @@ export function ShiftDialog(p: { open: boolean; onClose: () => void; frames: boo
 
 /* ---------------------------------------------------------------- ปรับเวลาทั้งไฟล์ */
 
-const POST_TIP: Tip = {
-  w: "ปรับเวลาของทุกบรรทัดทีเดียวตามกติกาสี่ข้อของ Aegisub ทำต่อกันตามลำดับ เลิกทำได้ทีเดียว",
-  o: [
-    ["เผื่อหน้า", "เลื่อนเวลาเริ่มให้เร็วขึ้น แต่ไม่ล้ำเวลาจบของบรรทัดก่อนที่ไม่ได้ซ้อนกันอยู่แล้ว", "ซับขึ้นก่อนคนพูดนิดหนึ่ง อ่านทัน", ""],
-    ["เผื่อท้าย", "เลื่อนเวลาจบให้ช้าลง แต่ไม่ล้ำเวลาเริ่มของบรรทัดถัดไป", "ซับค้างให้อ่านจบ", ""],
-    ["ต่อบรรทัดที่ใกล้กัน", "บรรทัดที่ห่างกันหรือซ้อนกันนิดเดียว ให้จบกับเริ่มเป็นเวลาเดียวกัน จุดต่ออยู่ตามร้อยละที่ตั้ง (90 คือค่อนไปทางยืดบรรทัดแรก)", "ซับไม่กะพริบระหว่างประโยค", ""],
-    ["ดูดเข้า keyframe", "เวลาเริ่มหรือจบที่ห่าง keyframe ไม่เกินระยะที่ตั้ง ย้ายไปตรง keyframe เวลาจบไปที่เฟรมก่อน keyframe หนึ่งเฟรม", "ซับไม่ค้างข้ามฉาก", "ต้องมีวิดีโอ"],
-  ],
-  r: "ค่าตั้งต้นเป็นของ Aegisub ใช้ได้กับซับหนังทั่วไป",
-};
+const POST_TIP: Tip = tip("CmdDialogs.POST_TIP");
 type PostSt = { li: boolean; liv: string; lo: boolean; lov: string; adj: boolean; gap: string; ov: string; bias: string; kf: boolean; sb: string; sa: string; eb: string; ea: string; onlySel: boolean };
 const PS_DEF: PostSt = { li: true, liv: "100", lo: true, lov: "350", adj: true, gap: "300", ov: "50", bias: "90", kf: true, sb: "200", sa: "150", eb: "200", ea: "250", onlySel: false };
 
@@ -127,7 +113,7 @@ export function PostDialog(p: { open: boolean; onClose: () => void; doc: SubDoc;
   useEffect(() => { if (p.open) { setS(load("se-post", PS_DEF)); setStyles(new Set(names)); setErr(null); } }, [p.open]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = (k: keyof PostSt) => num(String(s[k]));
   const inp = (k: keyof PostSt, label: string, on: boolean, unit = "ms") => (
-    <label className="se-f se-pin">{label}<input ref={k === "liv" ? first : undefined} className={"inp se-num4" + (on && n(k) == null ? " err" : "")} value={String(s[k])} disabled={!on} onChange={(e) => setS({ ...s, [k]: e.target.value })} aria-label={`${label || "ระยะ"} ${unit}`} data-post={k} />{unit}</label>
+    <label className="se-f se-pin">{label}<input data-digits ref={k === "liv" ? first : undefined} className={"inp se-num4" + (on && n(k) == null ? " err" : "")} value={String(s[k])} disabled={!on} onChange={(e) => setS({ ...s, [k]: e.target.value })} aria-label={`${label || "ระยะ"} ${unit}`} data-post={k} />{unit}</label>
   );
   const bad = (s.li && n("liv") == null) || (s.lo && n("lov") == null) || (s.adj && [n("gap"), n("ov"), n("bias")].some((x) => x == null)) || (s.kf && p.keys && [n("sb"), n("sa"), n("eb"), n("ea")].some((x) => x == null));
   const why = bad ? "ตัวเลขบางช่องอ่านไม่ออก" : s.onlySel && !p.selCount ? "ยังไม่ได้เลือกบรรทัด" : !(s.li || s.lo || s.adj || (s.kf && p.keys)) ? "ยังไม่ได้เปิดกติกาสักข้อ" : null;
@@ -173,15 +159,7 @@ export { POST_DEFAULT };
 /* ---------------------------------------------------------------- เลือกบรรทัด */
 
 const FIELDS: { value: Field; label: string }[] = [{ value: "text", label: "ข้อความ" }, { value: "style", label: "สไตล์" }, { value: "actor", label: "ตัวละคร" }, { value: "effect", label: "เอฟเฟกต์" }];
-const MODE_TIP: Tip = {
-  w: "วิธีเทียบคำที่พิมพ์กับช่องของแต่ละบรรทัด",
-  o: [
-    ["มีคำนี้", "ช่องมีคำที่พิมพ์อยู่ตรงไหนก็ได้", "ค้นง่ายที่สุด", ""],
-    ["ตรงทั้งช่อง", "ช่องต้องเป็นคำที่พิมพ์ทั้งหมด", "เลือกสไตล์หรือตัวละครชื่อเดียวกันพอดี", ""],
-    ["รูปแบบค้นหา", "พิมพ์รูปแบบแบบ regular expression เช่น ^ตัว ขึ้นต้นด้วยคำว่าตัว", "ค้นได้ซับซ้อน", "ต้องรู้วิธีเขียนรูปแบบ"],
-  ],
-  r: "ใช้มีคำนี้เป็นหลัก",
-};
+const MODE_TIP: Tip = tip("CmdDialogs.MODE_TIP");
 type SelSt = Omit<SelectOpts, "find">;
 const SEL_DEF: SelSt = { field: "text", mode: "contains", caseSens: false, invert: false, dialogue: true, comment: false, action: "set" };
 
@@ -200,7 +178,7 @@ export function SelectDialog(p: { open: boolean; onClose: () => void; ass: boole
         <button type="button" className="btn btn-main" onClick={run} data-select-run>เลือก</button>
       </>}>
       <div className="se-dummy se-cdlg" data-select onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); run(); } }}>
-        <Row label="คำที่หา"><input className="inp se-dwide" value={find} onChange={(e) => setFind(e.target.value)} aria-label="คำที่หา" ref={first} data-select-find /></Row>
+        <Row label="คำที่หา"><ThaiInput className="se-dwide" value={find} onChange={setFind} label="คำที่หา" inputRef={first} inputProps={{ "data-select-find": "" }} /></Row>
         <Row label="ในช่อง"><Seg small label="ช่องที่หา" value={o.field} onChange={(v) => setO({ ...o, field: v })} options={FIELDS.map((f) => ({ ...f, off: !p.ass && f.value !== "text" ? "ซับ SRT มีแต่ข้อความ" : undefined }))} /></Row>
         <Row label="เทียบแบบ" tip={MODE_TIP}><Seg small label="เทียบแบบ" value={o.mode} onChange={(v) => setO({ ...o, mode: v as MatchMode })} options={[{ value: "contains", label: "มีคำนี้" }, { value: "exact", label: "ตรงทั้งช่อง" }, { value: "regex", label: "รูปแบบค้นหา" }]} /></Row>
         <Row label="ตัวเลือก">
@@ -221,15 +199,7 @@ export function SelectDialog(p: { open: boolean; onClose: () => void; ass: boole
 
 /* ---------------------------------------------------------------- ค้นและแทนที่ */
 
-const FIND_TIP: Tip = {
-  w: "ค้นคำในบรรทัดซับแล้วแทนที่ทีละจุดหรือทั้งหมด แทนที่ทั้งหมดเลิกทำได้ทีเดียว",
-  o: [
-    ["ตรงทั้งคำ", "เจอเฉพาะคำที่มีเว้นวรรคหรือเครื่องหมายคั่นหน้าหลัง", "ค้นคำว่า the แล้วไม่ไปเจอในคำว่า there", "ภาษาไทยไม่เว้นวรรคระหว่างคำ จึงเจอเฉพาะคำที่เว้นวรรคไว้"],
-    ["รูปแบบค้นหา", "พิมพ์แบบ regular expression ช่องแทนที่ใช้ $1 แทนกลุ่มที่จับได้", "แก้ทีเดียวได้หลายแบบ", "ต้องรู้วิธีเขียนรูปแบบ"],
-    ["ข้ามแท็ก", "ไม่ค้นในแท็กของ ASS ในปีกกา หรือแท็กของ SRT", "แทนคำโดยไม่ทำแท็กเสีย", ""],
-  ],
-  r: "ลองกดค้นต่อไปดูทีละจุดก่อนกดแทนที่ทั้งหมด",
-};
+const FIND_TIP: Tip = tip("CmdDialogs.FIND_TIP");
 export type FindSt = Omit<FindOpts, "find" | "replace">;
 export const FIND_DEF: FindSt = { fields: ["text"], caseSens: false, regex: false, wholeWord: false, skipTags: false, skipComments: false, onlySel: false };
 
@@ -249,8 +219,8 @@ export function FindDialog(p: { open: boolean; replace: boolean; onClose: () => 
         <button type="button" className="btn btn-main" onClick={p.onNext} title={`ค้นต่อไป (${keyLabel("sub.find-next")})`} data-find-next>ค้นต่อไป</button>
       </>}>
       <div className="se-dummy se-cdlg" data-find onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); p.onNext(); } }}>
-        <Row label="คำที่ค้น" tip={FIND_TIP}><input className="inp se-dwide" value={p.find} onChange={(e) => p.setFind(e.target.value)} aria-label="คำที่ค้น" ref={first} data-find-text /></Row>
-        {p.replace && <Row label="แทนด้วย"><input className="inp se-dwide" value={p.repl} onChange={(e) => p.setRepl(e.target.value)} aria-label="แทนด้วย" data-find-repl /></Row>}
+        <Row label="คำที่ค้น" tip={FIND_TIP}><ThaiInput className="se-dwide" value={p.find} onChange={(t) => p.setFind(t)} label="คำที่ค้น" inputRef={first} inputProps={{ "data-find-text": "" }} /></Row>
+        {p.replace && <Row label="แทนด้วย"><ThaiInput className="se-dwide" value={p.repl} onChange={(t) => p.setRepl(t)} label="แทนด้วย" inputProps={{ "data-find-repl": "" }} /></Row>}
         <Row label="ในช่อง"><span className="se-dstyles">{FIELDS.filter((f) => p.ass || f.value === "text").map((f) => <label key={f.value} className="se-dchk"><input type="checkbox" checked={o.fields.includes(f.value)} onChange={(e) => tog(f.value, e.target.checked)} />{f.label}</label>)}</span></Row>
         <Row label="ตัวเลือก">
           <span className="se-dstyles">
@@ -307,7 +277,7 @@ export function GotoDialog(p: { open: boolean; onClose: () => void; onGo: (q: st
     <Dialog open={p.open} onClose={p.onClose} kind="menu" title="ไปที่บรรทัดหรือเวลา" width={440}
       actions={<><button type="button" className="btn btn-ghost" onClick={p.onClose}>ยกเลิก</button><button type="button" className="btn btn-main" onClick={go} data-goto-go>ไป</button></>}>
       <div className="se-dummy se-cdlg" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }}>
-        <Row label="ไปที่"><input className={"inp se-time" + (bad ? " err" : "")} value={q} onChange={(e) => { setQ(e.target.value); setBad(false); }} aria-label="เลขบรรทัดหรือเวลา" ref={first} data-goto-q /></Row>
+        <Row label="ไปที่"><input data-digits className={"inp se-time" + (bad ? " err" : "")} value={q} onChange={(e) => { setQ(e.target.value); setBad(false); }} aria-label="เลขบรรทัดหรือเวลา" ref={first} data-goto-q /></Row>
         <div className="small se-dlgtext">{bad ? "ไม่เจอบรรทัดนั้น พิมพ์เลขบรรทัด เช่น 25 หรือเวลา เช่น 0:01:30.00" : "พิมพ์เลขบรรทัด เช่น 25 หรือเวลา เช่น 0:01:30.00 แล้วกด Enter"}</div>
       </div>
     </Dialog>

@@ -23,3 +23,6 @@ pub mod imgresize;
 pub mod boot;
 /// ข้อมูลหนังผู้ใหญ่ตามรหัส (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md)
 pub mod javmeta;
+/// เขียนทะเบียนหมายเหตุกลับไฟล์ในโฟลเดอร์โปรเจกต์ เฉพาะโหมดพัฒนา (BUGS ข้อ 490)
+#[cfg(debug_assertions)]
+pub mod tips;

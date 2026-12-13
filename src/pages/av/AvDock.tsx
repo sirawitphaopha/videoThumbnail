@@ -10,6 +10,7 @@ import { IcExtract, IcLink, IcMix } from "../../components/icons";
 import ClearAllBtn from "../../components/ClearAllBtn";
 import { BUSY } from "./parts";
 import type { AvCtx } from "./avCtx";
+import { tip } from "../../lib/tips";
 
 export default function AvDock({ pg }: { pg: AvCtx }) {
   const { blocked, changed, fontOnly, fontFiles, clearAll, estimate, method, original, output, pairBlocked, pairSaving, pressStart, savePairs, setMethod, setPaired, settings, working, xPicks, xi } = pg;
@@ -54,12 +55,7 @@ export default function AvDock({ pg }: { pg: AvCtx }) {
                 <span className={"radio" + (original === "trash" ? " on" : "")} /><span>ลบไฟล์เดิมหลังตรวจผ่าน</span></div>
             </div>
             {/* แยกหัวข้อละตัวเลือก (BUGS ข้อ 97 พี่กันถาม 13 พ.ย. 2569 "มันยาวมาก ควรเป็นบูลเล็ตไหม" · เดิมรวมสี่ตัวเลือกเป็นย่อหน้าเดียว) */}
-            <InfoTip title="ชนิดไฟล์กับไฟล์เดิม" tip={{ w: "เลือกชนิดไฟล์ใหม่ และสิ่งที่จะทำกับไฟล์เดิม", o: [
-              ["MKV", "ไฟล์หนังที่ใส่ของได้ครบที่สุด", "ใส่เสียงและซับได้ทุกแบบ เก็บได้ทั้งปกตั้งและปกนอน\nและเก็บฟอนต์ของซับไว้ในไฟล์ได้", "ไอคอนไฟล์จะเป็นรูปปกเมื่อลง Icaros ก่อน"],
-              ["MP4", "ไฟล์หนังที่เปิดได้แทบทุกเครื่อง", "ไอคอนไฟล์เป็นรูปปกได้เลยโดยไม่ต้องลง Icaros", "เก็บปกได้แค่ปกตั้ง และใส่ซับบางแบบไม่ได้\nเก็บฟอนต์ของซับไว้ในไฟล์ไม่ได้"],
-              ["เก็บไฟล์เดิมไว้", "ย้ายไฟล์เดิมไปโฟลเดอร์ชื่อไฟล์เดิมข้างไฟล์หนัง", "ไฟล์เดิมอยู่ครบ ย้อนกลับได้ทุกเมื่อ", "ใช้ที่ว่างเพิ่มราวขนาดหนังหนึ่งเรื่อง"],
-              ["ลบไฟล์เดิมหลังตรวจผ่าน", "ลบเฉพาะเมื่อตรวจไฟล์ใหม่ผ่านแล้ว โดยย้ายไปถังขยะของ Windows", "ไม่ใช้ที่ว่างเพิ่ม และกู้คืนจากถังขยะได้", "ล้างถังขยะแล้วกู้คืนไม่ได้"],
-            ], r: "MKV กับเก็บไฟล์เดิมไว้\nยกเว้นอยากได้ไอคอนเป็นรูปปกโดยไม่ต้องลง Icaros" }} />
+            <InfoTip title="ชนิดไฟล์กับไฟล์เดิม" tip={tip("AvDock.inline")} />
           </div>
           {/* ขนาดไฟล์ที่คาดอยู่ข้างปุ่มรวมเมื่อกดได้ ตอนกดไม่ได้เหตุผลขึ้นแทนที่ตรงนี้ */}
           {!blocked && !working && <div className="small avfoot-sum" data-summary title={`ไฟล์ใหม่ ${movie.name}.${output} ขนาดราว ${fmtSize(Math.max(0, estimate))} ${(settings?.checkOutputAfter ?? true) ? "และจะตรวจไฟล์ใหม่หลังรวมเสร็จ" : "และไม่ได้ตั้งให้ตรวจไฟล์ใหม่ ตั้งได้ที่หน้าตั้งค่า"}`}>{`ไฟล์ใหม่ .${output} ราว ${fmtSize(Math.max(0, estimate))}${changed ? "" : fontOnly ? ` ฝังฟอนต์เพิ่ม ${fontFiles.length} ไฟล์` : " แทร็กเหมือนไฟล์เดิม"}`}</div>}

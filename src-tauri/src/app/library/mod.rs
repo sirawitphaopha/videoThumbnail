@@ -196,6 +196,11 @@ impl LibraryStore {
         Ok(())
     }
 
+    /// ที่อยู่ไฟล์คลัง (สำเนาคลัง snapshots.rs ใช้หาโฟลเดอร์ข้างกัน)
+    pub fn store_path(&self) -> &Path {
+        &self.path
+    }
+
     pub fn is_scanning(&self) -> bool {
         self.scanning.load(Ordering::SeqCst)
     }

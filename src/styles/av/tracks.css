@@ -135,3 +135,6 @@
 
 /* ช่องเลือกความเร็วเสียงในแผงตั้งค่าเสียง สูงเท่าปุ่มเล็กข้าง ๆ (เดิม 40 กับ 30 แถวไม่เสมอกัน เจอตอนตรวจภาพ) */
 [data-extra] .dd { height: 30px; font-size: 13px; }
+/* ช่องค้นภาษาเป็น ThaiInput (BUGS ข้อ 495.1) ไม่มีกรอบแบบเดิม */
+.lsearch .inp.lq { flex: 1; height: 26px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.lsearch .sb-field input { padding: 0; border: 0; color: transparent; }

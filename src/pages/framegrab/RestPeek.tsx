@@ -21,6 +21,7 @@ import { colorOf } from "../../lib/hdrAsk";
 import { saveMenuItems, useFrameSave } from "../../components/saveMenu";
 import { rangePeekGroups } from "./rangePeekMenu";
 import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "./grabActions";
+import { L } from "../../lib/ctxLabels";
 
 const PEEK_H = 108;
 /** ภาพค้างสูงตามที่ว่าง ไม่ต่ำกว่าภาพตอนชี้ ไม่เกิน 720 จุด (ขอภาพจากหนังตามความสูงนี้ ภาพไม่แตก BUGS ข้อ 179) */
@@ -189,9 +190,9 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
         info={{ name: `${name} ${clock(p.fr.timeAt(big.n))} เฟรม ${big.n.toLocaleString("en-US")}`, origDimText: `${p.table.w} × ${p.table.h}` }}
         hasPrev={big.n > 0} hasNext={big.n < count - 1} onPrev={() => go((bigRef.current?.n ?? p.n) - 1, -1)} onNext={() => go((bigRef.current?.n ?? p.n) + 1, 1)}
         menuActions={[
-          { label: "ไปฉากก่อนหน้า", onClick: () => { const s0 = sceneStep(scenes, bigRef.current?.n ?? p.n, -1); if (s0 != null) go(s0, -1); } },
-          { label: "ไปฉากถัดไป", onClick: () => { const s1 = sceneStep(scenes, bigRef.current?.n ?? p.n, 1); if (s1 != null) go(s1, 1); } },
-          { label: "กลับไปจุดที่เลือก", onClick: () => go(p.n, 1) },
+          { label: L("scenePrev"), onClick: () => { const s0 = sceneStep(scenes, bigRef.current?.n ?? p.n, -1); if (s0 != null) go(s0, -1); } },
+          { label: L("sceneNext"), onClick: () => { const s1 = sceneStep(scenes, bigRef.current?.n ?? p.n, 1); if (s1 != null) go(s1, 1); } },
+          { label: L("backToPick"), onClick: () => go(p.n, 1) },
         ]} />}
     </>
   );

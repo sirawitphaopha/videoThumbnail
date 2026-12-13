@@ -1,8 +1,9 @@
 // ปุ่มเต็มจอของหน้ากราฟเสียงกับหน้าบิตเรต (BUGS ข้อ 39) · ⓘ บอกวิธีออก
 import { useFullscreen } from "../lib/fullscreen";
 import InfoTip from "./InfoTip";
+import { tip } from "../lib/tips";
 
-const FULL_TIP = { w: "เต็มจอ ซ่อนแถบชื่อหน้าต่าง เมนูซ้าย และหัวหน้า เหลือกราฟกับแถบเครื่องมือเต็มทั้งจอ ส่วนการออกจากเต็มจอให้กด Esc หรือ F11 หรือกดปุ่มนี้อีกครั้ง" };
+const FULL_TIP = tip("FullBtn.FULL_TIP");
 
 export default function FullBtn() {
   const [full, setFull] = useFullscreen();

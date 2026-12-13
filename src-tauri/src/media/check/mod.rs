@@ -204,6 +204,8 @@ fn run_batch(app: &AppHandle, lib: &LibraryStore, tools: &Path, ids: &[String], 
     let _guard = jobs.start();
     let t0 = Instant::now();
     let mut r = CheckFinished { mode: mode.into(), total: ids.len(), ..Default::default() };
+    // สวิตช์ตรวจ CRC กับตรวจโครง MKV ในหน้าตั้งค่า ตรวจไฟล์ (BUGS ข้อ 485.3)
+    if let Ok(s) = app.state::<crate::app::store::SettingsStore>().current.lock() { scan::set_opts(s.check_crc, s.check_mkv_structure); }
     let _ = app.emit("check-started", json!({ "ids": ids, "mode": mode }));
     let mut dirty = false;
     let mut last_save = Instant::now();

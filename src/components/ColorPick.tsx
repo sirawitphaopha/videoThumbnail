@@ -145,7 +145,7 @@ export function PadCustom(p: { pad: string; onPad: (c: string) => void; custom: 
                   </label>
                 ))}
                 <label><span>Hex</span>
-                  <input className="hex" value={hexText ?? p.pad.toUpperCase()} maxLength={7} aria-label={what + " รหัส Hex"} data-select-all data-pad-hex
+                  <input data-digits className="hex" value={hexText ?? p.pad.toUpperCase()} maxLength={7} aria-label={what + " รหัส Hex"} data-select-all data-pad-hex
                     onFocus={(e) => e.currentTarget.select()} onBlur={() => setHexText(null)}
                     onKeyDown={(e) => digitKey(e, typeHex, 7, true)}
                     onChange={(e) => typeHex(e.target.value)} />

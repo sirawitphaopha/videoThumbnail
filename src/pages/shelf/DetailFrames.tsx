@@ -20,6 +20,7 @@ import LikesTab, { likeItems, type LikeItem } from "../framegrab/LikesTab";
 import ImageViewer from "../../components/ImageViewer";
 import { thumbUrl } from "../../lib/api";
 import { clock } from "../framegrab/grabCalc";
+import { L } from "../../lib/ctxLabels";
 
 export function PlayButtons({ m, onWatch, onGrab, onPlay }: { m: Movie; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onPlay: () => void }) {
   const toast = useToast();
@@ -34,7 +35,7 @@ export function PlayButtons({ m, onWatch, onGrab, onPlay }: { m: Movie; onWatch:
   };
   const items: CtxItem[][] = [[
     watchItem(m.path, null, (fs) => { setMenu(null); onWatch(fs); }),
-    { id: "play", label: "โปรแกรมที่ตั้งไว้ในหน้าตั้งค่า", icon: <IbPlay size={15} />, run: () => { setMenu(null); onPlay(); } },
+    { id: "play", label: L("play3"), icon: <IbPlay size={15} />, run: () => { setMenu(null); onPlay(); } },
   ], (players ?? []).filter((x) => x.exists).map((x) => ({ id: `with:${x.name}`, label: x.name, icon: <IbPlay size={15} />,
     run: () => { setMenu(null); api.playMovieWith(m.path, x.path).catch((e) => toast({ kind: "bad", title: `เปิดด้วย ${x.name} ไม่ได้`, detail: String(e) })); } }))];
   return <>
@@ -75,13 +76,13 @@ export function FramesCard({ m, onPage, onMerge }: { m: Movie; onPage: (pg: Page
         groups={galleryMenuGroups(mi, acts, { close: () => setMenu(null), info: () => setInfo(mi),
           open: { why: srcOf(menu.it, menu.imgs) ? null : "ภาพยังโหลดไม่เสร็จ", run: () => open(menu.it, menu.imgs, null) },
           // เปิดหน้าคลังภาพแล้วเลื่อนไปหาภาพนี้ กะพริบบอก ไม่เปิดภาพใหญ่ (พี่กันสั่ง "พอกดเเล้วมันจะเปิดแกลเลอรี่ เเล้วก็เลื่อนหาภาพนั้นเเล้วกนะพริบบอก เเต่มันจะไม่เปิดรูปใหญ่จึ้นมานะ")
-          extra: [{ id: "inGallery", label: "เปิดในคลังภาพ", icon: <IcGallery size={15} />, run: () => { setMenu(null); requestGalleryJump(mi.key); onPage("gallery"); } }] })} />}
+          extra: [{ id: "inGallery", label: L("inGallery"), icon: <IcGallery size={15} />, run: () => { setMenu(null); requestGalleryJump(mi.key); onPage("gallery"); } }] })} />}
       {info && <GalInfoDialog it={info} onClose={() => setInfo(null)} />}
       {big && cur && <ImageViewer src={srcOf(cur, big.imgs)} thumb={big.imgs[cur.n]} originRect={big.rect ?? undefined} onClose={() => setBig(null)}
         info={{ name: `${m.name} ${cur.ms >= 0 ? clock(cur.ms) : ""} เฟรม ${cur.n.toLocaleString("en-US")}` }}
         hasPrev={big.i > 0} hasNext={big.i < items.length - 1}
         onPrev={() => setBig((b) => (b && b.i > 0 ? { ...b, i: b.i - 1, rect: null } : b))} onNext={() => setBig((b) => (b && b.i < items.length - 1 ? { ...b, i: b.i + 1, rect: null } : b))}
-        menuActions={[{ label: "แตกเฟรมรอบภาพนี้", onClick: () => { setBig(null); go(cur.n, cur.ms); } }]} />}
+        menuActions={[{ label: L("grab3"), onClick: () => { setBig(null); go(cur.n, cur.ms); } }]} />}
     </div>
   );
 }

@@ -96,6 +96,13 @@ export type Settings = {
   javCoverCollect?: boolean;
   /** เว็บที่ไม่เอาปก (BUGS ข้อ 476.5) */
   javCoverSkip?: string[];
+  /** ปกเดิมที่เก็บไว้เรื่องละกี่รูป 1 ถึง 50 ตั้งต้น 10 · ตรวจ CRC ตอนถอด · ตรวจโครง MKV แบบ mkvalidator ตั้งต้นเปิด (BUGS ข้อ 485) */
+  oldCoverKeep?: number;
+  /** สำเนาคลังหนังรายชั่วโมงเก็บกี่ชั่วโมง ตั้งต้น 48 กับวันละไฟล์เก็บกี่วัน ตั้งต้น 30 (BUGS ข้อ 487.2) */
+  snapshotHours?: number;
+  snapshotDays?: number;
+  checkCrc?: boolean;
+  checkMkvStructure?: boolean;
 };
 
 export type LoadedFrom = "file" | "backup" | "defaults" | "new" | "partial";

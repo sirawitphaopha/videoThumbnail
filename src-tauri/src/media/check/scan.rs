@@ -125,6 +125,19 @@ pub(crate) fn error_kind(line: &str) -> Option<(bool, bool)> {
 /// ไฟล์ดี FLAC AC-3 H.264 MP3 HEVC AAC DTS ไม่มีข้อความเลย · ไม่ใส่ explode ถอดต่อหลังเจอที่เสีย
 pub(crate) const ERR_DETECT: [&str; 2] = ["-err_detect", "crccheck+bitstream"];
 
+/// สวิตช์ในหน้าตั้งค่า ตรวจไฟล์ (BUGS ข้อ 485.3) ตั้งก่อนเริ่มตรวจแต่ละชุด (mod.rs run_batch) ตั้งต้นเปิดทั้งคู่
+static CRC_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static MKV_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+pub(crate) fn set_opts(crc: bool, mkv: bool) {
+    CRC_ON.store(crc, std::sync::atomic::Ordering::SeqCst);
+    MKV_ON.store(mkv, std::sync::atomic::Ordering::SeqCst);
+}
+pub(crate) fn mkv_on() -> bool { MKV_ON.load(std::sync::atomic::Ordering::SeqCst) }
+/// ปิดตรวจ CRC ในหน้าตั้งค่า เอาตัวเลือก -err_detect ออกจากคำสั่ง
+fn drop_err_detect(args: &mut Vec<OsString>) {
+    if !CRC_ON.load(std::sync::atomic::Ordering::SeqCst) { args.retain(|a| a.to_str() != Some(ERR_DETECT[0]) && a.to_str() != Some(ERR_DETECT[1])); }
+}
+
 /// ข้อความที่บอกว่าอ่านไฟล์จากดิสก์ไม่ได้ (ไดรฟ์หลุด สายหลวม ไฟล์ถูกย้าย) ไม่ใช่ภาพแตกหรือเสียงหาย
 /// เดิมนับเป็นจุดเสียทั้งภาพและเสียง ไฟล์ดีขึ้นว่าเสียหาย (AUDIT 12 พ.ย. 2569 ข้อ 29)
 pub(crate) fn io_error(line: &str) -> bool {
@@ -170,12 +183,13 @@ pub(crate) fn byte_pos(line: &str) -> Option<u64> {
 
 fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Rough>, String> {
     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    let args: Vec<OsString> = vec![
+    let mut args: Vec<OsString> = vec![
         "-nostdin".into(), "-hide_banner".into(), "-n".into(), "-v".into(), "error".into(), "-progress".into(), "pipe:2".into(),
         // 4 เธรด ไม่กินทั้ง 12 เธรดเป็นชั่วโมง · รายงาน 5 ครั้งต่อวินาทีจาก 20 เวลาคร่าวยังคลาดไม่กี่วินาที อยู่ในช่วงที่รอบสองหา (ก่อน 5 หลัง 15 วินาที) · BUGS ข้อ 196.2
         "-stats_period".into(), "0.2".into(), "-threads".into(), "4".into(), ERR_DETECT[0].into(), ERR_DETECT[1].into(), "-i".into(), path.into(), "-map".into(), "0:V?".into(), "-map".into(), "0:a?".into(),
         "-f".into(), "null".into(), "-".into(),
     ];
+    drop_err_detect(&mut args);
     let mut child = crate::app::tools::tool_command(tools, "ffmpeg", &args).stdout(Stdio::null()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
@@ -253,11 +267,12 @@ pub(crate) fn rel_time(t: f64, offset: f64) -> f64 {
 /// offset = เวลาเริ่มของไฟล์ · ffprobe ใช้เวลาจริงในไฟล์ ช่วงที่สั่งบวก offset เวลาที่ได้ลบ offset (AUDIT 2026-12-12 ข้อ 46 · เดิมไฟล์ที่เริ่มที่ 10 วินาที บอกนาทีที่เสียคลาด 10 วินาที)
 pub(crate) fn exact_pass(tools: &Path, path: &Path, from: f64, to: f64, offset: f64) -> Result<Vec<Hit>, String> {
     let (a, b) = (from + offset, to + offset);
-    let args: Vec<OsString> = vec![
+    let mut args: Vec<OsString> = vec![
         "-v".into(), "error".into(), "-read_intervals".into(), format!("{a:.3}%{b:.3}").into(), "-show_log".into(), "16".into(),
         "-show_entries".into(), "frame=media_type,best_effort_timestamp_time:log=context,level".into(),
         "-of".into(), "compact=p=0".into(), ERR_DETECT[0].into(), ERR_DETECT[1].into(), path.into(),
     ];
+    drop_err_detect(&mut args);
     let out = crate::app::tools::run_tool_timeout(tools, "ffprobe", &args, Duration::from_secs(600))?;
     // ffprobe เปิดไฟล์ไม่ได้ (ไดรฟ์หลุด) ได้ผลว่าง เดิมถือว่าไม่เจอแล้วใช้จุดคร่าวจากรอบแรกแทน (AUDIT ข้อ 29)
     if out.stdout.is_empty() && !crate::app::tools::tool_succeeded("ffprobe", &out.status) {
@@ -323,7 +338,7 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
     let spots = merge_hits(&hits, MERGE_GAP);
     let mut spans: Vec<Value> = spots.iter().map(|s| json!({ "from": s.start, "to": s.end, "what": spot_what(s) })).collect();
     // CRC-32 ของ Cluster ที่ตัวเขียนจดไว้ไม่ตรง ข้อมูลช่วงนั้นเพี้ยนแม้ถอดผ่าน (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) · ไม่รู้นาทีคิดจากตำแหน่งไบต์
-    let crc_bad = if matches!(ext_of(path).as_str(), "mkv" | "webm") {
+    let crc_bad = if mkv_on() && matches!(ext_of(path).as_str(), "mkv" | "webm") {
         match super::mkvcheck::check(path, true, stop)? { Some(r) => r.crc_bad.into_iter().filter(|c| c.0 == "Cluster").collect::<Vec<_>>(), None => return Ok(None) }
     } else { vec![] };
     let fsize = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0).max(1);

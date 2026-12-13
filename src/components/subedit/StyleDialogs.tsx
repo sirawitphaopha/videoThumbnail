@@ -15,20 +15,16 @@ import InfoTip from "../InfoTip";
 import { Phr, Seg } from "../ui";
 import { IbBold, IbItalic, IbPencil, IbStrike, IbTrash, IbUnderline, IcCopy, IcPlus } from "../icons";
 import FontDialog from "./FontDialog";
+import { tip } from "../../lib/tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../ThaiInput";
 
 const n0 = (n: number) => n.toLocaleString("en-US");
 const css = (c: Rgba) => `rgba(${c.r}, ${c.g}, ${c.b}, ${((255 - c.a) / 255).toFixed(3)})`;
 const hex = (c: Rgba) => `#${[c.r, c.g, c.b].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
 const fromHex = (h: string, a: number): Rgba => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a });
 
-const MANAGER_TIP: Tip = {
-  w: "สไตล์คือชุดหน้าตาที่ตั้งชื่อไว้ ฟอนต์ ขนาด สี ขอบ เงา ตำแหน่ง ระยะขอบ แต่ละบรรทัดซับเลือกใช้สไตล์หนึ่งตัว แก้สไตล์ทีเดียว ทุกบรรทัดที่ใช้สไตล์นั้นเปลี่ยนตาม",
-  o: [
-    ["คัดลอก", "สร้างสไตล์ใหม่จากสไตล์ที่เลือก ชื่อต่อท้ายว่าสำเนา", "ทำสไตล์ที่ต่างกันนิดเดียว เช่นสีอื่น", ""],
-    ["ลบ", "เอาสไตล์ออกจากไฟล์ บรรทัดที่ยังใช้ชื่อนั้นอยู่ โปรแกรมเล่นจะใช้หน้าตาตั้งต้นของตัวเอง", "", "บรรทัดที่ใช้อยู่หน้าตาเปลี่ยน"],
-    ["ย้าย กับเรียง", "ลำดับสไตล์ในไฟล์ ไม่มีผลกับหน้าตาบนจอ", "หาสไตล์ง่ายขึ้น", ""],
-  ],
-};
+const MANAGER_TIP: Tip = tip("StyleDialogs.MANAGER_TIP");
 
 /* ---------------------------------------------------------------- ตัวจัดการสไตล์ */
 
@@ -94,35 +90,12 @@ export function StyleManager(p: { open: boolean; onClose: () => void; doc: SubDo
 /* ---------------------------------------------------------------- หน้าต่างแก้สไตล์ */
 
 const TIPS: Record<string, Tip> = {
-  color: {
-    w: "สีสี่ชุดของสไตล์ แต่ละสีตั้งความโปร่งได้ 0 ถึง 255 (0 คือทึบ 255 คือมองไม่เห็น)",
-    o: [
-      ["สีหลัก", "สีของตัวอักษร", "", ""],
-      ["สีรอง", "สีของคำที่ยังร้องไม่ถึงในซับคาราโอเกะ ซับทั่วไปไม่ได้ใช้", "", ""],
-      ["สีขอบ", "สีเส้นรอบตัวอักษร หรือสีกล่องเมื่อเลือกแบบกล่องทึบ", "", ""],
-      ["สีเงา", "สีเงาที่ทอดใต้ตัวอักษร", "", ""],
-    ],
-  },
-  border: {
-    w: "แบบขอบรอบตัวอักษร",
-    o: [
-      ["ขอบปกติ", "เส้นขอบรอบตัวอักษรกว้างตามช่องความหนาขอบ และมีเงาตามช่องระยะเงา", "อ่านง่ายบนภาพทุกแบบ", ""],
-      ["กล่องทึบ", "กล่องสีขอบรองหลังข้อความแทนเส้นขอบ ความหนาขอบคือระยะของกล่องจากตัวอักษร", "อ่านง่ายบนภาพที่ลายเยอะ", "บังภาพมากกว่า"],
-    ],
-    r: "ใช้ขอบปกติ",
-  },
-  size: { w: "ความหนาขอบกับระยะเงาเป็นจุดตามขนาดภาพของซับ (PlayRes) ไม่ใช่จุดบนจอ ซับขนาดภาพ 1920 × 1080 ใช้ตัวเลขมากกว่าซับ 640 × 360 ราวสามเท่าเพื่อหน้าตาเท่ากัน" },
-  align: { w: "ตำแหน่งของซับบนภาพ จัดแบบแป้นตัวเลข 1 2 3 แถวล่าง 4 5 6 กลางจอ 7 8 9 แถวบน ซ้าย กลาง ขวา ตามลำดับ ค่าปกติคือ 2 กลางล่าง" },
-  margin: { w: "ระยะจากขอบภาพเป็นจุดตามขนาดภาพของซับ ซ้ายกับขวากันไม่ให้ข้อความชิดขอบ บนล่างคือระยะจากขอบล่าง (ซับแถวล่าง) หรือขอบบน (ซับแถวบน) บรรทัดที่ตั้งระยะขอบเองในช่องแก้บรรทัดใช้ค่าของบรรทัดแทน" },
-  misc: {
-    w: "ตั้งค่าอื่นของตัวอักษร",
-    o: [
-      ["ย่อขยายแนวนอน แนวตั้ง", "ยืดหรือบีบตัวอักษรเป็นร้อยละ 100 คือปกติ", "", ""],
-      ["หมุน", "หมุนข้อความทวนเข็มนาฬิกาเป็นองศา", "", ""],
-      ["ระยะตัวอักษร", "ช่องว่างเพิ่มระหว่างตัวอักษรเป็นจุด", "", "ภาษาไทยสระกับวรรณยุกต์อาจแยกจากตัวอักษร"],
-      ["Encoding", "ชุดอักษรของฟอนต์แบบเก่า 1 คือค่าปกติ ไฟล์ Unicode ไม่ต้องเปลี่ยน", "", ""],
-    ],
-  },
+  color: tip("StyleDialogs.TIPS.color"),
+  border: tip("StyleDialogs.TIPS.border"),
+  size: tip("StyleDialogs.TIPS.size"),
+  align: tip("StyleDialogs.TIPS.align"),
+  margin: tip("StyleDialogs.TIPS.margin"),
+  misc: tip("StyleDialogs.TIPS.misc"),
 };
 type Ask = { k: "rename"; v: StyleV; from: string; n: number } | null;
 
@@ -200,7 +173,7 @@ export function StyleEditor(p: { open: boolean; init: { id: number | null; v: St
           <button type="button" className="btn btn-main" onClick={() => save(v, null)} data-style-save>บันทึกสไตล์</button>
         </>}>
         <div className="se-dummy se-cdlg se-styleed" data-style-editor>
-          <div className="se-drow"><span className="se-dlbl">ชื่อสไตล์</span><input ref={first} className="inp se-dwide" value={v.name} onChange={(e) => set("name", e.target.value)} aria-label="ชื่อสไตล์" data-style-name /></div>
+          <div className="se-drow"><span className="se-dlbl">ชื่อสไตล์</span><ThaiInput inputRef={first} className="se-dwide" value={v.name} onChange={(t) => set("name", t)} label="ชื่อสไตล์" inputProps={{ "data-style-name": "" }} /></div>
           <div className="se-drow"><span className="se-dlbl">ฟอนต์</span>
             <button type="button" className="btn btn-ghost btn-sm se-stfont" onClick={() => setFont(true)} title="เลือกฟอนต์จากฟอนต์ที่ลงในเครื่อง" data-style-font style={{ fontFamily: `"${v.font}"` }}>{v.font || "เลือกฟอนต์"}</button>
             {numIn("size", "ขนาด")}
@@ -228,7 +201,7 @@ export function StyleEditor(p: { open: boolean; init: { id: number | null; v: St
             {numIn("scaleX", "กว้าง", "%", 56)}{numIn("scaleY", "สูง", "%", 56)}{numIn("angle", "หมุน", "°", 56)}{numIn("spacing", "ระยะตัวอักษร", "", 52)}{numIn("enc", "Encoding", "", 44)}
           </div>}
           <div className="se-drow"><span className="se-dlbl">ตัวอย่าง</span>
-            <input className="inp se-dwide" value={sample} onChange={(e) => setSample(e.target.value)} aria-label="ข้อความตัวอย่าง" data-style-sample />
+            <ThaiInput className="se-dwide" value={sample} onChange={setSample} label="ข้อความตัวอย่าง" inputProps={{ "data-style-sample": "" }} />
             <Seg small label="พื้นหลังตัวอย่าง" value={bg} onChange={setBg} options={[{ value: "dark", label: "มืด" }, { value: "light", label: "สว่าง" }, { value: "check", label: "ตาราง" }]} />
           </div>
           <div className={`se-stprev se-stprev-${bg}`} data-style-preview>

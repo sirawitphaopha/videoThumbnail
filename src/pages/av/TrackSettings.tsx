@@ -9,9 +9,10 @@ import { Phr, J } from "../../components/ui";
 import { kb } from "../../lib/popup";
 import { langName } from "../../lib/langs";
 import { IcSearch } from "../../components/icons";
-import { BUSY, DelayBox, KIND_WORD, MAIN_TIP, rowText } from "./parts";
+import { BUSY, DelayBox, KIND_WORD, rowText } from "./parts";
 import { patch, setMain, setDelay } from "./trackOps";
 import type { AvCtx } from "./avCtx";
+import { tip } from "../../lib/tips";
 
 /** หัวกับเนื้อของส่วนตั้งค่าแทร็กที่เลือก · ไม่มีแทร็กที่เลือกได้ null ทั้งคู่ */
 export function trackDetail(pg: AvCtx) {
@@ -33,7 +34,7 @@ export function trackDetail(pg: AvCtx) {
         </div>
         <span className="small"><Phr>{`ชื่อที่โปรแกรมเล่นแสดงตอนเลือกเสียงหรือซับ ส่วนไฟล์ที่เพิ่มจะตั้งภาษาจากชื่อไฟล์ให้ก่อน (คำ${J}ว่า พากย์${J}ไทย th tha)`}</Phr></span></div>
       {selected.kind !== "video" && (
-        <div className="avfield"><span className="avlbl"><span>ตั้งเป็น{KIND_WORD[selected.kind]}หลัก <InfoTip title={`${KIND_WORD[selected.kind]}หลักคืออะไร`} tip={{ w: MAIN_TIP }} /></span></span>
+        <div className="avfield"><span className="avlbl"><span>ตั้งเป็น{KIND_WORD[selected.kind]}หลัก <InfoTip title={`${KIND_WORD[selected.kind]}หลักคืออะไร`} tip={tip("parts.MAIN_TIP")} /></span></span>
           {/* ปุ่มวงกลมแบบเดียวกับคอลัมน์หลักในตาราง หลักมีได้แทร็กเดียวแบบปุ่มเลือกข้อเดียว (BUGS ข้อ 91 พี่กันสั่ง 13 พ.ย. 2569 "เอาปุ่มให้เหมือนกัน ถ้าจะวงกลม ก็วงกลม" · เดิมเป็นช่องติ๊กสี่เหลี่ยม) */}
           <div className={"chk" + (lock || !selected.keep ? " off" : "")} aria-checked={selected.default} {...kb(() => { if (!lock && selected.keep) setMain(selected.key); })} role="radio" data-main-panel>
             <span className={"radio" + (selected.default ? " on" : "")} aria-hidden="true" />

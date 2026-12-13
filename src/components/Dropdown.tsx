@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 import { dropStyle, sideStyle, useDropPlacement, useSideFit } from "../lib/popupFit";
 import { useClickOutside, useEscClose } from "../lib/popup";
 import { IcChevronDown, IcSearch } from "./icons";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "./ThaiInput";
 
 /** group หัวกลุ่มใหญ่ · sub หัวย่อยในกลุ่ม · ตัวเลือกเรียงตามกลุ่มมาแล้ว หัวขึ้นตอนกลุ่มเปลี่ยน */
 export type DdOption<T extends string> = { value: T; label: string; group?: string; sub?: string;
@@ -165,7 +167,7 @@ export default function Dropdown<T extends string>(p: {
           {p.search && (
             <div className="ddsearch" onMouseDown={(e) => e.stopPropagation()}>
               <IcSearch size={14} />
-              <input ref={searchRef} value={qy} onChange={(e) => setQy(e.target.value)} onKeyDown={onKey} placeholder={p.hint ?? "พิมพ์ค้น"} style={{ minWidth: 0, width: "100%" }} aria-label={"ค้นใน" + p.label} data-ddsearch />
+              <ThaiInput inputRef={searchRef} className="ddq" fontSize={13} value={qy} onChange={setQy} onKeyDown={onKey} placeholder={p.hint ?? "พิมพ์ค้น"} label={"ค้นใน" + p.label} inputProps={{ "data-ddsearch": "" }} />
             </div>
           )}
           {p.tools && <div className="ddtools" onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}>{p.tools}</div>}

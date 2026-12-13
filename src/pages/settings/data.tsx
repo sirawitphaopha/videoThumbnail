@@ -2,7 +2,9 @@
    แยกจาก SettingsPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 5.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    หัวข้อล่าสุด lastSec กับผลเช็กรุ่น latestMemo อยู่ SettingsPage.tsx เพราะหน้าตั้งค่ากำหนดค่าใหม่ */
 import { type Settings } from "../../lib/api";
-import { IcAdult, IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSearch, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcFrames, IcSubtitle, IcWatch, IcBrand } from "../../components/icons";
+import { tip } from "../../lib/tips";
+import type { Tip } from "../../lib/codecAdv";
+import { IcAdult, IcPalette, IcCheck, IcFolder, IcGraph, IcLink, IcMix, IcPoster, IcSearch, IcSettings, IcShelf, IcExtract, IcKeyboard, IcCtxMenu, IcInfo, IcFrames, IcSubtitle, IcWatch, IcBrand } from "../../components/icons";
 import { type TrackPanel } from "../../lib/trackPanel";
 import tpUnder from "../../assets/track-panel/under.png";
 import tpDialog from "../../assets/track-panel/dialog.png";
@@ -128,28 +130,7 @@ export const TECH_STACK: [string, string[], string][] = [
 ];
 
 /** ความหมายของชื่อสัญญาอนุญาตบนป้ายการ์ด (BUGS ข้อ 236.4) · แถวละ ชื่อ กับ ความหมายและที่ใช้ในโปรแกรมนี้ */
-export const LICENSE_TIP: { w: string; o: [string, string, string, string][]; p: string } = {
-  w: "สัญญาอนุญาตบอกว่าเอาผลงานของคนอื่นไปใช้ แก้ หรือแจกต่อได้แค่ไหน และต้องทำอะไรแลกบ้าง",
-  o: [
-    ["MIT", "ใช้ แก้ แจกต่อ หรือขายได้ แม้ไม่เปิดซอร์สของเรา ขอแค่แนบข้อความลิขสิทธิ์กับสัญญาไปด้วย ใช้กับ React Vite ONNX Runtime Subtitle Edit และห้องสมุด Rust ส่วนใหญ่", "", ""],
-    ["Apache-2.0", "แบบ MIT แต่ให้สิทธิบัตรที่เกี่ยวกับโค้ดมาด้วย ต้องแนบไฟล์ NOTICE ถ้ามี และบอกว่าแก้ไฟล์ไหน ใช้กับ Rust Tauri TypeScript PaddleOCR Tesseract BDSup2Sub++", "", ""],
-    ["BSD, BSD-2, BSD-3", "แบบ MIT แนบข้อความลิขสิทธิ์ไปด้วย BSD-3 เพิ่มข้อห้ามเอาชื่อผู้ทำไปโฆษณาโดยไม่ได้รับอนุญาต ใช้กับ Aegisub MediaInfo opus-tools WavPack Monkey's Audio aom dav1d และห้องสมุดของ FLAC", "", ""],
-    ["ISC", "แบบ MIT ฉบับสั้น ใช้กับซอร์สบางส่วนของ Aegisub", "", ""],
-    ["MPL-2.0", "ไฟล์ของห้องสมุดที่เอาไปแก้ต้องเปิดซอร์สไฟล์นั้น ส่วนโค้ดของเราเองไม่ต้อง ใช้กับห้องสมุด Rust บางตัว", "", ""],
-    ["LGPL, LGPLv3", "ใช้เป็น DLL แยกได้โดยไม่ต้องเปิดซอร์สโปรแกรมของเรา ผู้ใช้ต้องเปลี่ยนไฟล์ DLL เองได้ แก้ตัวห้องสมุดต้องเปิดซอร์สส่วนนั้น ใช้กับ LAME libmpg123 libheif libde265", "", ""],
-    ["GPLv2, GPLv3", "แจกต่อต้องให้ซอร์สด้วย และงานที่รวมเป็นโปรแกรมเดียวกันต้องเป็น GPL ทั้งหมด Medikammer เรียกเครื่องมือพวกนี้เป็นโปรแกรมแยก จึงไม่ต้องเป็น GPL แต่ต้องบอกว่าหาซอร์สได้ที่ไหน ใช้กับ FFmpeg MKVToolNix x265 SUPer และตัวโปรแกรมของ FLAC", "", ""],
-    ["GPLv2 ขึ้นไป", "เลือกใช้ GPL รุ่น 2 หรือรุ่นที่ใหม่กว่าก็ได้ ใช้กับ mpv", "", ""],
-    ["OFL", "สัญญาของฟอนต์ ฝังในโปรแกรมและแจกต่อได้ ห้ามขายตัวฟอนต์เดี่ยว ๆ ใช้กับฟอนต์ Sarabun Fraunces Gloock DM Serif Display", "", ""],
-    ["Public Domain, CC0", "สละลิขสิทธิ์ ใช้ได้ทุกอย่างโดยไม่ต้องให้เครดิต ใช้กับ qaac กับ refalac (ส่วนถอด ALAC เป็น Apache-2.0) และไอคอนจาก Simple Icons", "", ""],
-    ["Unlicense", "สละลิขสิทธิ์แบบ Public Domain สำหรับโค้ด ใช้กับ gMKVExtractGUI", "", ""],
-    ["ข้อตกลง MS", "ข้อตกลงของ Microsoft แจกไฟล์ Visual C++ Runtime ไปกับโปรแกรมได้ตามเงื่อนไข ไม่ใช่โอเพนซอร์ส", "", ""],
-    ["ฟรีใช้ส่วนตัว", "ใช้ฟรีแต่ไม่ใช่โอเพนซอร์ส ไม่มีซอร์สให้แก้ ใช้กับ TAK", "", ""],
-    ["ตามแต่ละชุด, ตามแต่ละรูป", "แต่ละชิ้นในกลุ่มมีสัญญาของตัวเอง เช่นพจนานุกรม Hunspell แต่ละภาษา ไอคอนแต่ละรูป", "", ""],
-    ["Anthropic", "ข้อตกลงการใช้บริการของ Anthropic ไม่ใช่สัญญาของโค้ด Claude ใช้ตอนเขียนโปรแกรม ไม่ได้ติดไปกับตัวโปรแกรม", "", ""],
-    ["ไอเดีย", "ไม่ใช่สัญญา แปลว่าดูเป็นแบบแล้วเขียนเอง ไม่ได้เอาโค้ดมาใช้", "", ""],
-  ],
-  p: "ข้อความสัญญาเต็มของทุกตัวอยู่ในโฟลเดอร์ tools\\licenses ข้างตัวโปรแกรม กดปุ่มใต้หัวข้อเพื่อเปิดอ่านได้",
-};
+export const LICENSE_TIP: Tip = tip("data.LICENSE_TIP");
 
 export const IcPlayBox = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M10 9l5 3-5 3z" fill="currentColor" /></svg>;
 
@@ -188,6 +169,8 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
     { id: "hotkeys", label: "คีย์ลัด", icon: <IcKeyboard /> },
     // เลือกข้อที่ขึ้นในเมนูคลิกขวาของแต่ละจุด (BUGS ข้อ 164.5)
     { id: "ctxmenu", label: "เมนูคลิกขวา", icon: <IcCtxMenu /> },
+    // แผนที่กล่อง ⓘ ทั้งโปรแกรม ดูและเกลาข้อความหมายเหตุ แก้ได้ในโหมดพัฒนา (BUGS ข้อ 490)
+    { id: "tips", label: "หมายเหตุ", icon: <IcInfo /> },
   ] },
   { title: "เกี่ยวกับ", items: [
     // ความหมายของชื่อ Medikammer อีสเตอร์เอ้ก หัวใจของโปรแกรม (BUGS ข้อ 298)

@@ -167,7 +167,8 @@ check("ช่องว่าง ปุ่มเพิ่มชื่ออื่
 // แถวช่องพิมพ์กับปุ่มสูงเท่ากัน ไม่ล้นแผง
 const geo = await p.evaluate(() => {
   const d = document.querySelector("[data-jav-actress-detail]").getBoundingClientRect();
-  const i = document.querySelector("[data-jav-alias] input").getBoundingClientRect(), bt = [...document.querySelectorAll("[data-jav-alias] button")].find((b) => b.textContent.trim() === "เพิ่มชื่ออื่น").getBoundingClientRect();
+  // วัดกรอบที่ตาเห็น ช่องพิมพ์เป็น ThaiInput ช่องพิมพ์จริงอยู่ข้างในกรอบ (BUGS ข้อ 495.1)
+  const i = (document.querySelector("[data-jav-alias] .javact-alias-add .inp") ?? document.querySelector("[data-jav-alias] input")).getBoundingClientRect(), bt = [...document.querySelectorAll("[data-jav-alias] button")].find((b) => b.textContent.trim() === "เพิ่มชื่ออื่น").getBoundingClientRect();
   return { ih: Math.round(i.height), bh: Math.round(bt.height), right: Math.round(bt.right), dright: Math.round(d.right), top: Math.round(i.top - bt.top) };
 });
 check("ช่องพิมพ์กับปุ่มสูงเท่ากันแถวเดียวกัน ไม่ล้นขอบแผงขวา", geo.ih === geo.bh && Math.abs(geo.top) <= 1 && geo.right <= geo.dright, geo);

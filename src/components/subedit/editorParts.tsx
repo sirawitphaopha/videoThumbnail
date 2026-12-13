@@ -2,6 +2,7 @@
    แยกจาก SubEditor.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 7.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
 import { type SubDoc, type SubLost } from "../../lib/api";
 import type { AvTrack } from "../../lib/avJob";
+import { tip } from "../../lib/tips";
 
 export const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
 export const dirOf = (p: string) => p.replace(/[\\/][^\\/]*$/, "");
@@ -15,16 +16,7 @@ export const LOST: Record<string, string> = {
   comment: "บรรทัดความคิดเห็น", actor: "ชื่อตัวละคร", layer: "ลำดับชั้น (เลเยอร์)", style: "สไตล์ของแต่ละบรรทัด ซับ SRT ทุกบรรทัดใช้หน้าตาตั้งต้นของโปรแกรมเล่น",
   effect: "เอฟเฟกต์", margin: "ระยะขอบของแต่ละบรรทัด", tags: "แท็กฟอนต์ ขนาด สี ตำแหน่ง และแท็กอื่นที่ไม่ใช่ตัวหนา ตัวเอียง ขีดเส้นใต้ ขีดฆ่า", fonts: "ฟอนต์หรือรูปที่ฝังไว้ในไฟล์ ASS", settings: "ค่าตั้งตำแหน่งของ VTT",
 };
-export const ENC_TIP = {
-  w: "รหัสที่ใช้เก็บตัวอักษรในไฟล์ โปรแกรมเดาให้ตอนเปิด และบันทึกกลับด้วยรหัสเดิม ถ้าภาษาไทยขึ้นเป็นตัวแปลก ๆ ให้เปิดด้วยรหัสอื่น",
-  o: [
-    ["UTF-8", "รหัสสากล เก็บได้ทุกภาษา", "โปรแกรมเล่นทุกตัวอ่านได้", "ไฟล์ไทยใหญ่กว่า TIS-620 ราวสามเท่า"] as [string, string, string, string],
-    ["TIS-620", "รหัสไทยแบบเก่า ซับไทยเก่า ๆ ใช้กันเยอะ", "ไฟล์เล็ก", "เก็บได้แค่ไทยกับอังกฤษ ตัวอื่นต้องบันทึกเป็น UTF-8"] as [string, string, string, string],
-    ["Windows-1252", "รหัสภาษายุโรปแบบเก่า", "ซับฝรั่งเศส เยอรมัน สเปนเก่าอ่านถูก", "เก็บภาษาไทยไม่ได้"] as [string, string, string, string],
-    ["UTF-16", "รหัสสากลอีกแบบ ตัวละสองไบต์", "เก็บได้ทุกภาษา", "โปรแกรมเล่นบางตัวอ่านไม่ได้"] as [string, string, string, string],
-  ],
-  r: "เปิดแล้วอ่านออกถูกต้องอยู่แล้ว ไม่ต้องเปลี่ยน",
-};
+export const ENC_TIP = tip("editorParts.ENC_TIP");
 
 export type Save = { s: "idle" } | { s: "saving" } | { s: "done"; note: string | null } | { s: "failed"; err: string };
 export type Ask =

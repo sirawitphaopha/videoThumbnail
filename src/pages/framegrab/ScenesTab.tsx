@@ -8,11 +8,9 @@ import type { Framerate } from "../../lib/vidFrames";
 import { fileSec } from "../../lib/watchJob";
 import { findScenes, scenesOf, stopScenes, useSceneSt } from "../../lib/sceneJob";
 import { clock } from "./grabCalc";
+import { tip } from "../../lib/tips";
 
-const SCENE_TIP = { w: "จุดเปลี่ยนฉากมาได้สองแบบ", o: [
-  ["keyframe ในตัวหนัง", "ตัวเข้ารหัสวิดีโอมักวาง keyframe ตรงจุดตัดฉาก โปรแกรมอ่านมาพร้อมเวลาของเฟรมจึงขึ้นทันที", "เร็ว ไม่ต้องรอ", "คลาดบ้าง เพราะตัวเข้ารหัสวาง keyframe ทุกไม่กี่วินาทีแม้ไม่เปลี่ยนฉาก"],
-  ["หาแบบละเอียด", "ffmpeg ดูภาพทุกเฟรมแล้วหาจุดที่ภาพเปลี่ยนจริง ผลจำไว้ต่อไฟล์", "ตรงฉากจริงกว่า", "ต้องถอดภาพทั้งเรื่อง ใช้เวลาหลายนาที"],
-] as [string, string, string, string][] };
+const SCENE_TIP = tip("ScenesTab.SCENE_TIP");
 
 /* ภาพฉากจำไว้นอกแท็บ ต่อหนัง ตามเลขเฟรม (BUGS ข้อ 359.2 รายงานข้อ 346.3 ข้อ 2)
    เดิมภาพอยู่ในแท็บ ไปแท็บอื่นแล้วกลับมา ขอใหม่ทุกภาพ ฝั่ง Rust (grab_peek) สั่ง ffmpeg ภาพละครั้ง

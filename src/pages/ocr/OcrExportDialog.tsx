@@ -13,6 +13,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, ocrApi, pickFolder, pickSave, subDocApi, type OcrExpFormat, type OcrExpReq, type OcrExpRow } from "../../lib/api";
 import { lineAns, type OcrRow } from "../../lib/ocrJob";
 import type { Tip } from "../../lib/codecAdv";
+import { tip } from "../../lib/tips";
 
 const DLG_W = 880, DLG_H = "min(640px, calc(100vh - 48px))";
 const KEY = "ms.ocrExport";
@@ -29,21 +30,10 @@ export function loadExpFormats(): Promise<OcrExpFormat[]> {
 }
 function load(): Saved { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return DEF; } }
 
-export const ENC_TIP: Tip = { w: "รหัสอักษรคือวิธีเก็บตัวหนังสือลงไฟล์ ถ้าโปรแกรมเล่นอ่านด้วยรหัสอื่น ตัวหนังสือจะเพี้ยนเป็นตัวแปลก ๆ", o: [
-  ["UTF-8 มี BOM", "เก็บได้ทุกภาษา มีป้ายบอกรหัสไว้หัวไฟล์", "โปรแกรมเล่นแทบทุกตัวรู้เองว่าเป็นรหัสนี้", ""],
-  ["UTF-8 ไม่มี BOM", "เก็บได้ทุกภาษา ไม่มีป้ายหัวไฟล์", "เข้ากับเว็บและโปรแกรมใหม่ ๆ", "โปรแกรมเล่นเก่าบางตัวอ่านไทยเพี้ยน"],
-  ["UTF-16", "เก็บได้ทุกภาษา ไฟล์ใหญ่ขึ้นราวสองเท่า", "", "บางโปรแกรมอ่านไม่ได้"],
-  ["TIS-620", "รหัสเก่าของภาษาไทย", "เครื่องเล่นรุ่นเก่าที่อ่าน UTF-8 ไม่ได้", "เก็บได้แค่ไทยกับอังกฤษ"],
-], r: "UTF-8 มี BOM" };
-const POS_TIP: Tip = { w: "ซับแถวเดียวมีได้ตำแหน่งเดียว ป้ายบนจอกับบทพูดล่างจอที่ขึ้นพร้อมกันจึงต้องแยกเป็นสองแถว ถ้าอยากให้อยู่คนละที่", o: [
-  ["แยกแถว เก็บไว้บนจอ", "ป้ายบนจอเป็นอีกแถวที่เวลาเดียวกัน ใส่แท็ก {\\an8} ให้ขึ้นบนจอเหมือนต้นฉบับ", "เหมือนต้นฉบับ", "โปรแกรมเล่นเก่าบางตัวแสดงแท็กเป็นตัวหนังสือ"],
-  ["รวมไว้ล่างจอ", "ป้ายบนจอต่อเป็นบรรทัดแรกของบทพูดล่างจอ", "อ่านได้ทุกโปรแกรม", "ป้ายที่ควรอยู่บนลงมาเบียดบทพูด"],
-], r: "แยกแถว เก็บไว้บนจอ" };
-const FMT_TIP: Tip = { w: "ชนิดไฟล์ซับตัวหนังสือที่จะได้ SubRip กับ Advanced SubStation Medikammer เขียนเอง ชนิดอื่นให้ SeConv ของ Subtitle Edit แปลงจากผลเดียวกัน", o: [
-  ["SubRip .srt", "ชนิดที่โปรแกรมเล่นทุกตัวอ่านได้ เก็บตัวเอียงกับตำแหน่งบนจอเป็นแท็ก", "", ""],
-  ["Advanced SubStation .ass", "เก็บตำแหน่ง ขนาดจอ และสไตล์ตัวอักษร แก้ต่อในหน้าแก้ซับได้ครบ", "", ""],
-], r: "SubRip ถ้าจะเอาไปใส่หนังหรือเปิดในโปรแกรมเล่น" };
-const HTML_TIP: Tip = { w: "บันทึกภาพซับทุกภาพเป็นไฟล์ PNG คู่กับหน้า index.html ที่วางภาพกับข้อความที่อ่านได้เทียบกันทีละบรรทัด เปิดในเบราว์เซอร์ไว้ตรวจทาน ค้นคำ และกรองเฉพาะภาพที่ไม่มีข้อความได้\nไฟล์ทั้งหมดอยู่ในโฟลเดอร์ใหม่ชื่อ ชื่อซับ OCR ในโฟลเดอร์ที่เลือก ไม่ทับของเดิม" };
+export const ENC_TIP: Tip = tip("OcrExportDialog.ENC_TIP");
+const POS_TIP: Tip = tip("OcrExportDialog.POS_TIP");
+const FMT_TIP: Tip = tip("OcrExportDialog.FMT_TIP");
+const HTML_TIP: Tip = tip("OcrExportDialog.HTML_TIP");
 
 const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
 const dirOf = (p: string) => p.replace(/[\\/][^\\/]*$/, "");

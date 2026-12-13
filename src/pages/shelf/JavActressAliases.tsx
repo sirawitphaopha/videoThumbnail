@@ -8,6 +8,9 @@ import type { JavMeta } from "../../lib/api";
 import { actressLabel } from "../../lib/javMeta";
 import { aliasesOf, aliasKey, withAlias, withoutAlias } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
+import { tip } from "../../lib/tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../../components/ThaiInput";
 
 export default function JavActressAliases(p: { name: string; javMap: Record<string, JavMeta> }) {
   const { settings, update } = useSettings();
@@ -54,13 +57,12 @@ export default function JavActressAliases(p: { name: string; javMap: Record<stri
         </div>
       )}
       <div className="javact-alias-add">
-        <input
-          className="inp"
+        <ThaiInput
           list="javact-alias-known"
           value={aliasIn}
           placeholder="พิมพ์หรือเลือกชื่ออื่น"
-          aria-label="ชื่ออื่นของนักแสดงคนนี้"
-          onChange={(e) => setAliasIn(e.target.value)}
+          label="ชื่ออื่นของนักแสดงคนนี้"
+          onChange={setAliasIn}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addAlias(); } }}
         />
         <datalist id="javact-alias-known">{known.map((n) => <option key={n} value={n} />)}</datalist>
@@ -78,10 +80,4 @@ export default function JavActressAliases(p: { name: string; javMap: Record<stri
   );
 }
 
-const ALIAS_TIP: Tip = {
-  w: "นักแสดงที่เปลี่ยนชื่อหรือใช้หลายชื่อ เมื่อผูกชื่อไว้แล้วหนังทุกชื่อจะรวมอยู่ในการ์ดเดียว ทั้งหน้านักแสดงที่ชอบ ตัวกรอง ป้ายหัวใจ และรูปนักแสดง",
-  o: [
-    ["จากเว็บ", "ชื่อที่เว็บบอกมาพร้อมข้อมูลเรื่อง เช่น JavLibrary ซึ่งเขียนชื่ออื่นต่อท้ายชื่อนักแสดง", "ระบบผูกให้เองตอนดึงข้อมูล", "เอาออกไม่ได้"],
-    ["ตั้งเอง", "พิมพ์หรือเลือกชื่อจากรายชื่อนักแสดงในคลัง แล้วกดเพิ่มชื่ออื่น", "ผูกคนที่เว็บไม่บอกได้", "กดกากบาทเอาออกได้"],
-  ],
-};
+const ALIAS_TIP: Tip = tip("JavActressAliases.ALIAS_TIP");

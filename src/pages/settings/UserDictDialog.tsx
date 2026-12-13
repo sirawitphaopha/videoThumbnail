@@ -6,6 +6,8 @@ import Dialog from "../../components/Dialog";
 import { IcClose } from "../../components/icons";
 import { ocrApi, type UserDictFile } from "../../lib/api";
 import type { SetOpen } from "./setCtx";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../../components/ThaiInput";
 
 const kindName = (f: UserDictFile) => (f.kind === "names" ? "ชื่อเฉพาะ" : "คำ");
 
@@ -32,14 +34,14 @@ export default function UserDictDialog({ open, onClose, toast }: { open: boolean
           <div className="udhead"><b>{kindName(f)} ภาษา {f.lang}</b><span className="small">{f.file} มี {f.entries.length.toLocaleString("en-US")} รายการ</span></div>
           <div className="udwords">
             {f.entries.map((w) => edit && edit.file === f.file && edit.from === w
-              ? <span key={w} className="udword on"><input className="inp" autoFocus value={edit.to} onChange={(e) => setEdit({ ...edit, to: e.target.value })}
-                  onKeyDown={(e) => { if (e.key === "Enter" && edit.to.trim()) save(f.file, w, edit.to.trim()); if (e.key === "Escape") { e.stopPropagation(); setEdit(null); } }} onBlur={() => setEdit(null)} aria-label={`แก้คำ ${w}`} /></span>
+              ? <span key={w} className="udword on"><ThaiInput autoFocus value={edit.to} onChange={(t) => setEdit({ ...edit, to: t })}
+                  onKeyDown={(e) => { if (e.key === "Enter" && edit.to.trim()) save(f.file, w, edit.to.trim()); if (e.key === "Escape") { e.stopPropagation(); setEdit(null); } }} onBlur={() => setEdit(null)} label={`แก้คำ ${w}`} /></span>
               : <span key={w} className="udword" data-udict-word={w}>
                   <button type="button" className="udtext" title="กดเพื่อแก้" onClick={() => setEdit({ file: f.file, from: w, to: w })}>{w}</button>
                   <button type="button" className="udx" aria-label={`ลบ ${w}`} title="ลบคำนี้" onClick={() => del(f.file, w)}><IcClose size={11} /></button>
                 </span>)}
-            <input className="inp udadd" placeholder="เพิ่มคำ กด Enter" value={add[f.file] ?? ""} onChange={(e) => setAdd({ ...add, [f.file]: e.target.value })}
-              onKeyDown={(e) => { const v = (add[f.file] ?? "").trim(); if (e.key === "Enter" && v) { save(f.file, "", v); setAdd({ ...add, [f.file]: "" }); } }} aria-label={`เพิ่มคำลง ${f.file}`} data-udict-add={f.file} />
+            <ThaiInput className="udadd" placeholder="เพิ่มคำ กด Enter" value={add[f.file] ?? ""} onChange={(t) => setAdd({ ...add, [f.file]: t })}
+              onKeyDown={(e) => { const v = (add[f.file] ?? "").trim(); if (e.key === "Enter" && v) { save(f.file, "", v); setAdd({ ...add, [f.file]: "" }); } }} label={`เพิ่มคำลง ${f.file}`} inputProps={{ "data-udict-add": f.file }} />
           </div>
         </section>)}
       </div>

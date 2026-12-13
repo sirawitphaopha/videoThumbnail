@@ -21,21 +21,42 @@ export default function ThaiInput(p: {
   actions?: React.ReactNode;
   /** ออกจากช่อง ใช้กับช่องที่บันทึกตอนพิมพ์เสร็จ (หน้าตั้งค่าคลังหนังผู้ใหญ่ BUGS ข้อ 369.6) */
   onBlur?: () => void;
+  /** คลาสเพิ่มที่กรอบ เช่น ช่องที่แก้แล้วยังไม่บันทึก (BUGS ข้อ 495) */
+  className?: string;
+  /** ตัวเลือกเพิ่มตอนเปลี่ยนช่องพิมพ์เปล่าทั้งโปรแกรมเป็นช่องนี้ (BUGS ข้อ 495.1)
+      style กรอบ · fontSize ขนาดตัวอักษรทั้งชั้นวาดกับช่องพิมพ์ · italic ตัวเอียง · disabled ปิดช่อง · title คำบอกตอนชี้
+      list รายการให้เลือก (datalist) · selectOnFocus เลือกทั้งคำตอนโฟกัสแทนวางขีดท้ายคำ · inputProps ป้าย data-* ที่ตัวตรวจใช้หาช่อง วางที่ช่องพิมพ์จริง */
+  style?: React.CSSProperties;
+  fontSize?: number;
+  italic?: boolean;
+  disabled?: boolean;
+  title?: string;
+  list?: string;
+  selectOnFocus?: boolean;
+  inputProps?: Record<string, string | number | boolean | undefined>;
+  /** เข้าช่อง (ช่องลิงก์ของหน้าต่างเว็บจดว่ากำลังพิมพ์ BUGS ข้อ 495.1) */
+  onFocus?: () => void;
 }) {
   const draw = useRef<HTMLDivElement>(null);
   const own = useRef<HTMLInputElement>(null);
   const input = p.inputRef ?? own;
   const [focus, setFocus] = useState(false);
+  const txt: React.CSSProperties | undefined = p.fontSize || p.italic ? { fontSize: p.fontSize, fontStyle: p.italic ? "italic" : undefined } : undefined;
   const sync = () => { if (draw.current && input.current) draw.current.scrollLeft = input.current.scrollLeft; };
   return (
     <div
-      className={"inp" + (focus && !p.readOnly ? " focus" : "") + (p.err ? " err" : "")}
+      className={"inp" + (focus && !p.readOnly ? " focus" : "") + (p.err ? " err" : "") + (p.disabled ? " off" : "") + (p.className ? " " + p.className : "")}
+      style={p.style} title={p.title} aria-disabled={p.disabled || undefined}
       onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}
     >
       <div className="sb-field">
-        <div ref={draw} className="sb-draw" aria-hidden="true"><span className={p.value || !p.placeholder ? "" : "ph"}>{p.value || p.placeholder}</span></div>
+        <div ref={draw} className="sb-draw" aria-hidden="true" style={txt}><span className={p.value || !p.placeholder ? "" : "ph"}>{p.value || p.placeholder}</span></div>
         <input
           ref={input}
+          {...p.inputProps}
+          style={txt}
+          list={p.list}
+          disabled={p.disabled}
           value={p.value}
           aria-label={p.label}
           aria-invalid={p.err || undefined}
@@ -48,7 +69,7 @@ export default function ThaiInput(p: {
           onScroll={sync}
           onKeyUp={sync}
           onSelect={sync}
-          onFocus={(e) => { setFocus(true); const el = e.currentTarget; el.setSelectionRange(el.value.length, el.value.length); el.scrollLeft = el.scrollWidth; sync(); }}
+          onFocus={(e) => { setFocus(true); const el = e.currentTarget; if (p.selectOnFocus) el.select(); else { el.setSelectionRange(el.value.length, el.value.length); el.scrollLeft = el.scrollWidth; } sync(); p.onFocus?.(); }}
           onBlur={() => { setFocus(false); p.onBlur?.(); }}
           onKeyDown={p.onKeyDown}
         />

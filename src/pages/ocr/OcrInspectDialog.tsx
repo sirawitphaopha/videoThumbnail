@@ -11,15 +11,14 @@ import { IbPencil, IbRedo, IbTick, IbUndo, IcClose, IcPlus, IcRefresh } from "..
 import { ocrApi, type OcrInspView } from "../../lib/api";
 import { getOcrJob, teachOnce, useOcrJob } from "../../lib/ocrJob";
 import { LINES_TIP } from "./tips";
+import { tip } from "../../lib/tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../../components/ThaiInput";
 
 const DLG_W = 880, DLG_H = "min(640px, calc(100vh - 48px))";
 type L4 = [number, number, number, number];
 type Lines = { fg: L4[]; bg: L4[] };
-const DRAW_TIP = { w: "ลากบนภาพเพื่อวาดเส้นเอง แล้วกดบันทึกจึงเก็บลงฐาน", o: [
-  ["เส้นผ่านเนื้อตัว", "เส้นเขียว ต้องลากผ่านหมึกของตัวอักษร", "", ""],
-  ["เส้นผ่านที่ว่าง", "เส้นแดง ต้องลากผ่านที่ว่าง ไม่โดนหมึก", "", ""],
-  ["วาดใหม่", "ลบเส้นเดิมแล้วให้โปรแกรมวาดตามจำนวนเส้นที่ตั้ง", "", ""],
-] as [string, string, string, string][], r: "Ctrl+Z ย้อนเส้นล่าสุด Ctrl+Y ทำซ้ำ" };
+const DRAW_TIP = tip("OcrInspectDialog.DRAW_TIP");
 
 export function InspectDialog({ open, index, onClose }: { open: boolean; index: number; onClose: () => void }) {
   const { cfg } = useOcrJob();
@@ -136,8 +135,8 @@ export function InspectDialog({ open, index, onClose }: { open: boolean; index: 
             <div className="small" data-insp-info>{`ภาพ ${cur.w} × ${cur.h} จุด ระยะบน ${cur.top} จุด`}</div>
             <div className="small">{m ? `ตัวในฐาน ${m.w} × ${m.h} จุด ระยะบน ${m.top} จุด${m.expand > 1 ? ` ประกอบจาก ${m.expand} ชิ้น` : ""}` : "ฐานไม่รู้จักตัวนี้ กดเพิ่มคู่เพื่อสอน"}</div>
             <div className="icv-row"><span className="icv-lbl" style={{ width: 64 }}>ตัวนี้คือ</span>
-              <input className="inp" style={{ width: 80, fontSize: 18, fontStyle: italic ? "italic" : undefined }} value={text} disabled={!m} title={m ? undefined : "ตัวนี้ยังไม่มีในฐาน กดเพิ่มคู่ที่ดีกว่าเพื่อสอน"} aria-label="ข้อความของตัวนี้"
-                onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }} data-insp-text /></div>
+              <ThaiInput style={{ width: 80 }} fontSize={18} italic={italic} value={text} disabled={!m} title={m ? undefined : "ตัวนี้ยังไม่มีในฐาน กดเพิ่มคู่ที่ดีกว่าเพื่อสอน"} label="ข้อความของตัวนี้"
+                onChange={setText} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }} inputProps={{ "data-insp-text": "" }} /></div>
             <div className="icv-row"><span className="icv-lbl" style={{ width: 64 }}>ตัวเอียง</span><Switch on={italic} onChange={(x) => { if (m) setItalic(x); }} label="ตัวเอียง Ctrl+I" /></div>
             {del ? (
               <div className="ocr-dbask" data-insp-ask><Phr>{`ลบตัว ${m?.text ?? ""} นี้ออกจากฐาน`}</Phr>

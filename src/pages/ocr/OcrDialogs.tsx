@@ -14,20 +14,16 @@ import { answerTeach, answerWord, forgetWord, getOcrJob, saveWord, setOcrCfg, se
 import Dropdown from "../../components/Dropdown";
 import { LineImg, ScreenImg } from "./images";
 import { DbDialog, HistoryDialog } from "./OcrDbDialog";
+import { tip } from "../../lib/tips";
+// ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
+import ThaiInput from "../../components/ThaiInput";
 
 /** หน้าต่างซ้อนที่เปิดอยู่ของหน้า OCR */
 export type OcrDlg = null | "prep" | "models" | "options" | "find" | "db";
 
 const DLG_W = 880, DLG_H = "min(640px, calc(100vh - 48px))";
 
-const PREP_TIP: Tip = { w: "แต่งภาพก่อนส่งให้ตัวอ่าน ช่วยตอนซับมีขอบหนา สีแปลก หรือภาพเล็ก เช่น VobSub ของ DVD", o: [
-  ["ครอปส่วนใส", "ตัดพื้นใสรอบตัวหนังสือออก", "", ""],
-  ["กลับสี", "ทำเป็นตัวดำพื้นขาว ตัวอ่านบางตัวอ่านแบบนี้ได้ดีกว่า", "", ""],
-  ["ลบขอบ", "ลบเส้นขอบรอบตัวหนังสือตามความหนาที่ตั้ง", "", ""],
-  ["สีเดียว", "จุดที่มืดกว่าเกณฑ์กลายเป็นใส ที่สว่างกว่ากลายเป็นสีขาว", "", ""],
-  ["ขาวดำ", "เปลี่ยนเป็นสองสีด้วยเกณฑ์ที่หาเองจากภาพ", "", ""],
-  ["ขยายภาพ", "ขยายภาพเล็กก่อนอ่านจนบรรทัดสูงตามที่ตั้ง ช่วย VobSub 480p", "", ""],
-] };
+const PREP_TIP: Tip = tip("OcrDialogs.PREP_TIP");
 
 /* ---------- สอนตัวอักษร ---------- */
 function TeachDialog() {
@@ -80,7 +76,7 @@ function TeachDialog() {
             <img src={img} alt="ตัวที่เลือก" draggable={false} style={{ width: req.width * zc, marginLeft: -x0 * zc, marginTop: -y0 * zc }} /></div></div>
           <div className="ocr-teachf">
             <div className="icv-row"><span className="icv-lbl">ตัวนี้คือ</span>
-              <input ref={input} className="inp" style={{ width: 110, fontSize: 18 }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); learn(); } }} data-select-all data-teach-text />
+              <ThaiInput inputRef={input} style={{ width: 110 }} fontSize={18} value={text} onChange={setText} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); learn(); } }} label="ตัวอักษรของรูปนี้" inputProps={{ "data-select-all": "", "data-teach-text": "" }} />
               <span className="small">{req.guess ? `ตัวในฐานที่ใกล้ที่สุดคือ ${req.guess}` : "ฐานยังไม่มีตัวที่ใกล้เคียง"}</span></div>
             <div className="icv-row"><span className="icv-lbl">ตัวเอียง</span><Switch on={italic} onChange={setItalic} label="ตัวเอียง" /></div>
             <div className="icv-row"><span className="icv-lbl">กรอบตัวอักษร</span>
@@ -149,7 +145,7 @@ function UnknownDialog({ manual, onClose, rows, imgs, need }: { manual: { word: 
       <div className="ocr-dlg" data-ocr-unknown-dlg>
         <LineImg img={r ? imgs.get(r.item.n) : undefined} n={r?.item.n ?? 0} />
         <div className="icv-row"><span className="icv-lbl">อ่านได้</span><span className="ocr-word">{cur.word}</span></div>
-        <div className="icv-row"><span className="icv-lbl">เปลี่ยนเป็น</span><input className="inp" style={{ width: 240 }} value={to} onChange={(e) => setTo(e.target.value)} data-unk-to /></div>
+        <div className="icv-row"><span className="icv-lbl">เปลี่ยนเป็น</span><ThaiInput style={{ width: 240 }} value={to} onChange={setTo} label="เปลี่ยนเป็น" inputProps={{ "data-unk-to": "" }} /></div>
         <div className="icv-row"><span className="icv-lbl">คำแนะนำ</span><div className="ocr-sugg">{sugg.length ? sugg.slice(0, 8).map((s) => <button key={s} type="button" className="btn btn-ghost btn-sm" onClick={() => setTo(s)}>{s}</button>) : <span className="small">พจนานุกรมไม่มีคำที่ใกล้เคียง</span>}</div></div>
         <div className="icv-row"><span className="icv-lbl">จำไว้</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act("addName")} data-unk-name>เพิ่มเป็นชื่อเฉพาะ</button>
@@ -293,33 +289,12 @@ function ModelsDialog({ open, onClose }: { open: boolean; onClose: () => void })
   );
 }
 
-const PADDLE_TIP: Tip = { w: "PaddleOCR เป็นโมเดล AI อ่านตัวหนังสือจากภาพ\nและทำงานในเครื่องทั้งหมด", o: [
-  ["ONNX Runtime", "ตัวรันโมเดล AI บนซีพียูของ Microsoft\nMedikammer ใช้ตัวนี้รันโมเดลของ PaddleOCR", "", ""],
-  ["PP-OCRv6", "รุ่นล่าสุด อ่านอังกฤษ ญี่ปุ่น และจีนได้ในโมเดลเดียว\nมีสามขนาด tiny small และ medium", "", ""],
-  ["PP-OCRv5", "โมเดลแยกตามภาษา ใช้กับภาษาที่ PP-OCRv6 ไม่มี\nเช่นไทย เกาหลี และรัสเซีย", "", ""],
-] };
-const TESS_TIP: Tip = { w: "ชุดภาษาคือไฟล์ที่สอน Tesseract ให้รู้จักตัวอักษรของภาษานั้น\nโดยภาษาละหนึ่งไฟล์", o: [
-  ["แนบมา", "อังกฤษ ไทย ญี่ปุ่นแนวนอนกับแนวตั้ง\nและไฟล์หาทิศทางภาพ มากับตัวติดตั้งแล้ว", "", ""],
-  ["tessdata_best", "ชุดภาษาแบบแม่นที่สุดของโครงการ Tesseract ภาษาอื่นโหลดเพิ่มจากชุดนี้ ไฟล์ใหญ่กว่าแบบเร็วแต่อ่านแม่นกว่า", "", ""],
-] };
+const PADDLE_TIP: Tip = tip("OcrDialogs.PADDLE_TIP");
+const TESS_TIP: Tip = tip("OcrDialogs.TESS_TIP");
 
 /* ---------- ตัวเลือกการอ่าน (ช่องติ๊กของหน้าต่าง OCR ใน Subtitle Edit กับหน้าต่างตั้งค่า nOCR) ---------- */
-const OPT_TIP: Tip = { w: "ตัวเลือกที่ใช้ตอนอ่าน ค่าที่ตั้งจำไว้ในเครื่อง ใช้กับการอ่านครั้งต่อไป", o: [
-  ["แก้คำ OCR", "แก้คำที่ตัวอ่านมักอ่านผิด เช่นขีดตั้งที่ควรเป็นตัว I\nด้วยรายการแก้คำของ Subtitle Edit และพจนานุกรม", "", ""],
-  ["เดาคำที่ไม่รู้จัก", "คำที่พจนานุกรมไม่รู้จัก ลองเปลี่ยนตัวที่มักอ่านผิดจนได้คำที่รู้จัก", "", ""],
-  ["ถามคำที่ไม่รู้จักทีละคำ", "หยุดถามคำที่ไม่รู้จักระหว่างอ่าน\nปิดไว้แล้วตรวจจากรายการหลังอ่านได้", "", ""],
-  ["หยุดสอนตัวที่ไม่รู้จัก", "เจอตัวที่ฐานไม่รู้จักแล้วเปิดหน้าต่างสอน\nปิดไว้จะใส่ * แทน", "", ""],
-  ["ฐานสำรอง", "nOCR อ่านไม่ออกให้ Binary OCR ลอง หรือกลับกัน", "", ""],
-  ["ลองบิดตัวเอียง", "ตัวที่จับคู่กับฐานไม่ได้ บิดภาพให้ตั้งตรงแล้วเทียบใหม่\nถ้าตรงจะนับเป็นตัวเอียง", "อ่านซับตัวเอียงได้โดยไม่ต้องสอนตัวเอียงแยก", "ช้าลงเล็กน้อย"],
-  ["เดาตัวที่ใกล้ที่สุด", "ตัวที่ฐานไม่รู้จัก ใช้ตัวที่หน้าตาใกล้ที่สุดในฐานแทน ไม่หยุดเปิดหน้าต่างสอน", "อ่านจบรวดเดียว", "ตัวที่เดาอาจผิด ต้องตรวจทานเอง"],
-  ["ตัวตัดคำไทย", "ภาษาไทยไม่เว้นวรรคระหว่างคำ จึงตัดเป็นคำก่อน\nแล้วเทียบรายการคำไทย 62,102 คำกับพจนานุกรม th_TH\nคำที่ไม่อยู่ในรายการขึ้นเป็นคำที่ไม่รู้จัก", "kham ตัดเร็ว ค่าตั้งต้น · nlpo3 ของทีม PyThaiNLP ผลอาจต่างกันตอนคำกำกวม", "ชื่อคนหรือคำสแลงที่ไม่อยู่ในรายการขึ้นเป็นคำที่ไม่รู้จัก เพิ่มลงพจนานุกรมของผู้ใช้ได้"],
-  ["ตัดบรรทัดเอง", "เกินสองบรรทัดจะตัดใหม่ให้เหลือสองบรรทัด\nบรรทัดละไม่เกิน 43 ตัว โดยบรรทัดล่างยาวกว่าเล็กน้อย", "บทพูดสองคนที่ขึ้นด้วยขีด เพลงที่มี ♪\nและป้ายบนจอที่แยกจากบทพูดข้างล่าง ไม่ถูกตัดใหม่", ""],
-] };
-const ALGO_TIP: Tip = { w: "วิธีที่โปรแกรมเลือกตำแหน่งเส้นเทียบตอนสอนตัวอักษรหนึ่งตัว\nแบบเดียวกับหน้าต่างสอนของ Subtitle Edit", o: [
-  ["สุ่มเส้น", "สุ่มเส้นตั้ง เส้นนอน และเส้นเอียงหลายความยาว\nแล้วเก็บเส้นที่ทับตัวอักษรหรือพื้นจริง", "ค่าตั้งต้นของ Subtitle Edit ใช้ได้กับทุกฟอนต์", ""],
-  ["ตามโครงตัวอักษร", "หาแกนกลางของตัวอักษรแล้ววางเส้นตามแกน", "แยกตัวที่เส้นบางและคล้ายกันได้ดี", "ตัวเล็กมากจะกลับไปใช้สุ่มเส้น"],
-  ["ตามขอบตัวอักษร", "หาเส้นตรงที่ยาวที่สุด\nทั้งบนตัวอักษรและบนพื้นรอบตัว", "เหมาะกับฟอนต์ที่มีเส้นตรงชัด", "ตัวโค้งมากได้เส้นน้อย"],
-], r: "สุ่มเส้น" };
+const OPT_TIP: Tip = tip("OcrDialogs.OPT_TIP");
+const ALGO_TIP: Tip = tip("OcrDialogs.ALGO_TIP");
 function OptionsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { cfg, promptUnknown, running } = useOcrJob();
   const why = running ? "หยุดอ่านก่อนจึงจะเปลี่ยนได้" : undefined;
@@ -344,7 +319,7 @@ function OptionsDialog({ open, onClose }: { open: boolean; onClose: () => void }
         {sw(cfg.fallback, (v) => setOcrCfg({ fallback: v }), "ฐานสำรอง", "nOCR กับ Binary OCR ช่วยกันอ่าน", "fb")}
         {sw(cfg.italic, (v) => setOcrCfg({ italic: v }), "ลองบิดตัวเอียง", "จับคู่ไม่ได้แล้วลองบิดให้ตั้งตรง", "it")}
         {sw(cfg.lastDitch, (v) => setOcrCfg({ lastDitch: v }), "เดาตัวที่ใกล้ที่สุด", "ไม่หยุดสอน ใช้ตัวที่ใกล้ที่สุดในฐานแทน", "ld")}
-        <div className="icv-row"><span className="icv-lbl">เส้นตอนสอน<InfoTip title="เส้นที่ใช้เทียบ" tip={{ w: "จำนวนเส้นที่โปรแกรมวาดเองตอนสอนตัวอักษรหนึ่งตัว ยิ่งมากยิ่งแยกตัวคล้ายได้ดี แต่ฐานใหญ่ขึ้น", r: "60 ตามค่าตั้งต้นของ Subtitle Edit" }} /></span>
+        <div className="icv-row"><span className="icv-lbl">เส้นตอนสอน<InfoTip title="เส้นที่ใช้เทียบ" tip={tip("OcrDialogs.inline")} /></span>
           <input className="inp" style={{ width: 70 }} inputMode="numeric" value={cfg.lines} disabled={running} title={why} onChange={(e) => setOcrCfg({ lines: Math.max(5, Math.min(300, parseInt(e.target.value, 10) || 0)) })} data-opt-lines />
           <span className="icv-lbl" style={{ width: "auto" }}>วิธีวาด<InfoTip title="วิธีวาดเส้น" tip={ALGO_TIP} /></span>
           <Dropdown label="วิธีวาดเส้น" value={cfg.algo} onChange={(v) => setOcrCfg({ algo: v })} disabled={why} options={[{ value: "Random", label: "สุ่มเส้น" }, { value: "SkeletonDistance", label: "ตามโครงตัวอักษร" }, { value: "EdgeHough", label: "ตามขอบตัวอักษร" }]} /></div>
@@ -372,8 +347,8 @@ function FindDialog({ open, onClose, rows }: { open: boolean; onClose: () => voi
         <button type="button" className={"btn " + (hits ? "btn-main" : "btn-wait")} aria-disabled={!hits || undefined} title={hits ? `แทนที่ใน ${hits} บรรทัด` : "ไม่เจอคำที่ค้นในบรรทัดไหน"} onClick={() => { if (hits) run(); }} data-find-run><IbSwap size={15} />แทนที่ทั้งหมด</button></>}>
       <div className="ocr-dlg" data-ocr-find-dlg>
         <div className="small"><Phr>แทนที่ข้อความในทุกบรรทัดที่อ่านแล้ว ตรงตัวพิมพ์เล็กใหญ่ ไฟล์ยังไม่ถูกแตะจนกว่าจะส่งออก</Phr></div>
-        <div className="icv-row"><span className="icv-lbl">ค้นหา</span><input className="inp" style={{ width: 320 }} value={a} onChange={(e) => { setA(e.target.value); setDone(null); }} data-find-a /></div>
-        <div className="icv-row"><span className="icv-lbl">แทนที่ด้วย</span><input className="inp" style={{ width: 320 }} value={b} onChange={(e) => setB(e.target.value)} data-find-b /></div>
+        <div className="icv-row"><span className="icv-lbl">ค้นหา</span><ThaiInput style={{ width: 320 }} value={a} onChange={(t) => { setA(t); setDone(null); }} label="ค้นหา" inputProps={{ "data-find-a": "" }} /></div>
+        <div className="icv-row"><span className="icv-lbl">แทนที่ด้วย</span><ThaiInput style={{ width: 320 }} value={b} onChange={setB} label="แทนที่ด้วย" inputProps={{ "data-find-b": "" }} /></div>
         <div className="small" data-find-status>{done != null ? `แทนที่แล้ว ${done} บรรทัด` : a ? `เจอใน ${hits} บรรทัด` : "พิมพ์คำที่จะค้น"}</div>
       </div>
     </Dialog>

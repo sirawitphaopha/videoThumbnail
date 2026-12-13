@@ -10,20 +10,21 @@ import { fmtDuration, fmtSize } from "../../lib/format";
 import { BITMAP_SUBS, ftName } from "../../lib/ftypes";
 import { getAv, type AvTrack, type CoverSlot } from "../../lib/avJob";
 import { IcPoster, IbCrop, IcClose } from "../../components/icons";
+import { tip } from "../../lib/tips";
 import { IbNext, IbStop, IcRefresh, IcShelf, IcGraph } from "../../components/icons";
 
 /* คำอธิบายแถวแยกแบบ gMKVExtractGUI (BUGS ข้อ 130) */
-export const TAGS_TIP: Tip = { w: "แท็กคือข้อมูลที่ฝังไว้ในไฟล์ MKV เช่นชื่อเรื่อง ปี ผู้กำกับ หรือข้อมูลของแต่ละแทร็ก\nโดยไฟล์ XML ที่ได้เปิดดูด้วยโปรแกรมแก้ข้อความได้ และใส่กลับเข้าหนังด้วย MKVToolNix ได้" };
-export const OGM_TIP: Tip = { w: "Chapter แบบ OGM เป็นข้อความธรรมดาบรรทัดละสองแถว คือ CHAPTER01=เวลา กับ CHAPTER01NAME=ชื่อ\nซึ่งโปรแกรมรุ่นเก่าและโปรแกรมทำแผ่นอ่านได้ ส่วนแบบ XML เก็บภาษาและ Chapter ซ้อนกันได้ครบกว่า" };
-export const CUE_TIP: Tip = { w: "CUE sheet เป็นรายการเพลงตาม Chapter ใช้กับไฟล์เพลงทั้งอัลบั้มที่เป็นไฟล์เดียว\nโดยไฟล์ที่รวมมาจาก CUE sheet เดิมได้เวลาครบ ส่วนไฟล์อื่นอาจได้แค่รายชื่อเพลงไม่มีเวลา" };
-export const TS_TIP: Tip = { w: "ไฟล์ข้อความบอกเวลาของทุกเฟรมในแทร็ก หน่วยมิลลิวินาที แบบ timestamps v2\nใช้ตอนรวมไฟล์ใหม่ให้เวลาตรงเดิม เช่นหนังที่อัตราเฟรมไม่คงที่ หรือใช้หา keyframe" };
+export const TAGS_TIP: Tip = tip("parts.TAGS_TIP");
+export const OGM_TIP: Tip = tip("parts.OGM_TIP");
+export const CUE_TIP: Tip = tip("parts.CUE_TIP");
+export const TS_TIP: Tip = tip("parts.TS_TIP");
 
 export const extOf = (p: string) => (p.match(/\.([^.\\/]+)$/)?.[1] ?? "").toLowerCase();
 export const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 export const dirName = (p: string) => p.replace(/[\\/][^\\/]*$/, "");
 export const KIND_WORD = { video: "ภาพ", audio: "เสียง", subtitle: "ซับ" } as const;
 /** ความหมายของแทร็กหลัก ใช้ทั้งหัวคอลัมน์หลักในตารางและส่วนตั้งค่าแทร็ก (BUGS ข้อ 66 · ข้อ 91 พี่กันถาม 13 พ.ย. 2569 "หลักที่เราเข้าใจ คือติ๊กเเล้วตอนเปิดหนัง เสียงนี้มันจะเล่นพร้อมภาพไหม" · "ไม่ก็ใส่เครื่องหมายอธิบาย") */
-export const MAIN_TIP = "แทร็กหลักคือเสียงหรือซับที่โปรแกรมเล่นเปิดให้เองเมื่อเปิดหนัง เช่นตั้งเสียงไทยเป็นหลัก เปิดหนังแล้วได้ยินเสียงไทยพร้อมภาพทันที  เสียงมีหลักได้อันเดียว ซับก็มีหลักได้อันเดียว ส่วนแทร็กอื่นยังอยู่ในไฟล์ครบ กดสลับในโปรแกรมเล่นได้ตามเดิม\nโปรแกรมเล่นบางตัวตั้งให้เลือกตามภาษาที่ชอบก่อน เช่นตั้ง MPC-HC ให้เลือกเสียงไทยก่อน แบบนั้นค่าในโปรแกรมเล่นจะชนะแทร็กหลัก";
+export const MAIN_TIP = tip("parts.MAIN_TIP").w;
 export const BUSY = "รอให้งานที่ทำอยู่เสร็จก่อน";
 export const MAX_DELAY = 600_000;
 

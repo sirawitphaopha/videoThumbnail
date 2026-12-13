@@ -7,6 +7,7 @@ import InfoTip from "../../components/InfoTip";
 import { CardIcon, Keep, Phr, Switch } from "../../components/ui";
 import { IbSwap, IbTick, IcClose, IcRefresh } from "../../components/icons";
 import { ocrApi } from "../../lib/api";
+import { tip } from "../../lib/tips";
 
 const DLG_W = 880, DLG_H = "min(640px, calc(100vh - 48px))";
 export type Rgba = [number, number, number, number];
@@ -23,11 +24,7 @@ export function storedVobColors(): VobColors | null {
 const hex = (c: Rgba) => "#" + c.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("");
 const fromHex = (h: string, a: number): Rgba => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), a];
 const NAMES = ["พื้นหลัง", "Pattern", "Emphasis 1", "Emphasis 2"];
-const TIP = { w: "ซับ DVD เก็บภาพเป็นสี่สีแล้วให้จานสีในไฟล์ .idx บอกว่าแต่ละสีคือสีอะไร บางไฟล์จานสีผิด ตัวหนังสือมืดหรือกลืนกับพื้น ตัวอ่านจึงอ่านไม่ออก ตั้งสีเองแทนได้ที่นี่", o: [
-  ["พื้นหลัง", "สีรอบตัวหนังสือ ปกติใส", "", ""],
-  ["Pattern", "สีของเนื้อตัวหนังสือในซับส่วนใหญ่", "", ""],
-  ["Emphasis 1 กับ 2", "สีขอบหรือเงาของตัวหนังสือ บางไฟล์ใช้เป็นเนื้อตัวแทน ลองสลับดูจากตัวอย่าง", "", ""],
-] as [string, string, string, string][], r: "ให้ตัวหนังสือสีขาวทึบ ขอบสีดำ พื้นใส ตัวอ่านอ่านได้ดีที่สุด" };
+const TIP = tip("OcrVobColorDialog.TIP");
 
 export function VobColorDialog({ open, onClose, path, ff, n, onApplied }: { open: boolean; onClose: () => void; path: string; ff: number; n: number; onApplied: () => void }) {
   const [c, setC] = useState<VobColors>(VOB_DEFAULT);

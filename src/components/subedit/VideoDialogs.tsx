@@ -9,16 +9,9 @@ import Dialog from "../Dialog";
 import Dropdown from "../Dropdown";
 import InfoTip from "../InfoTip";
 import { Switch } from "../ui";
+import { tip } from "../../lib/tips";
 
-export const KEY_TIP: Tip = {
-  w: "keyframe คือเฟรมที่ตัวเข้ารหัสวิดีโอเก็บภาพเต็มทั้งภาพ เฟรมอื่นเก็บแค่ส่วนที่เปลี่ยนจากเฟรมก่อน ตัวเข้ารหัสมักวาง keyframe ตรงจุดเปลี่ยนฉาก คนทำซับจึงใช้ตั้งให้ซับขึ้นหรือหายตรงฉากตัดพอดี",
-  o: [
-    ["keyframe ของหนัง", "อ่านจากไฟล์หนังเอง ได้ทันทีตอนเปิด", "เร็ว ไม่ต้องถอดภาพ", "บางจุดไม่ใช่ฉากตัด เพราะตัวเข้ารหัสวางเพิ่มเป็นระยะ"],
-    ["จุดเปลี่ยนฉาก", "โปรแกรมถอดภาพทั้งเรื่องแล้วหาเฟรมที่ภาพเปลี่ยนไปมาก", "ตรงฉากตัดจริง", "หนังยาวใช้เวลาหลายนาที"],
-    ["ไฟล์ keyframe", "เปิดไฟล์ที่ทำไว้จากโปรแกรมอื่น เช่น Aegisub, x264 หรือ WWXD", "ใช้ผลเดียวกับที่ทีมใช้", "ต้องมีไฟล์ของหนังเรื่องนี้พอดี"],
-  ],
-  r: "ใช้ keyframe ของหนังก่อน ถ้าเส้นไม่ตรงฉากตัดค่อยกดหาจุดเปลี่ยนฉาก",
-};
+export const KEY_TIP: Tip = tip("VideoDialogs.KEY_TIP");
 
 /* ---------------------------------------------------------------- ข้ามไปยัง */
 
@@ -62,9 +55,7 @@ export function JumpDialog(p: { open: boolean; fr: Framerate | null; pos: number
 
 /* ---------------------------------------------------------------- รายละเอียดวิดีโอ */
 
-const CODEC_TIP: Tip = {
-  w: "วิธีบีบอัดภาพของไฟล์ เช่น h264 hevc av1 หรือ mpeg2video บอกว่าโปรแกรมเล่นต้องถอดภาพแบบไหน ไม่มีผลกับการตั้งเวลาซับ",
-};
+const CODEC_TIP: Tip = tip("VideoDialogs.CODEC_TIP");
 
 /** 24000/1001 เป็น 23.976 · ทศนิยมสามตำแหน่งแบบ Aegisub */
 const rateText = (r: string) => { const m = /^(\d+)\/(\d+)$/.exec(r); return m && +m[2] ? (+m[1] / +m[2]).toFixed(3) : r; };
@@ -99,15 +90,7 @@ export function DetailsDialog(p: { open: boolean; onClose: () => void; name: str
 
 /* ---------------------------------------------------------------- วิดีโอจำลอง */
 
-const DUMMY_TIP: Tip = {
-  w: "ภาพสีพื้นที่โปรแกรมวาดเอง ใช้ตั้งเวลาซับกับเสียงเมื่อไม่มีไฟล์วิดีโอ หรือไฟล์วิดีโอใหญ่จนเปิดช้า ซับ ASS จำค่านี้ไว้ในไฟล์แบบที่ Aegisub จำ เปิดครั้งหน้าได้วิดีโอจำลองเดิม",
-  o: [
-    ["ขนาดภาพ", "กว้างคูณสูงเป็นจุด ควรตรงกับขนาดภาพของซับ", "ตำแหน่งซับบนภาพตรงกับหนังจริง", "ไม่มีผลกับเวลา"],
-    ["อัตราเฟรม", "จำนวนภาพต่อวินาที พิมพ์ทศนิยม เช่น 23.976 หรือเศษส่วน เช่น 24000/1001", "เลขเฟรมตรงกับหนังจริง", "ใส่ผิดแล้วเลขเฟรมเพี้ยน"],
-    ["ความยาว", "จำนวนเฟรมทั้งหมด โปรแกรมบอกเป็นเวลาให้ด้านล่าง", "ยาวพอให้ครอบซับทุกบรรทัด", "สั้นไปแล้วเลื่อนไปท้ายเรื่องไม่ได้"],
-  ],
-  r: "ใส่อัตราเฟรมกับขนาดเท่าหนังที่จะใช้ซับนี้",
-};
+const DUMMY_TIP: Tip = tip("VideoDialogs.DUMMY_TIP");
 const LS_DUMMY = "se-dummy";
 const lastDummy = (): DummySpec => { try { const v = JSON.parse(localStorage.getItem(LS_DUMMY) ?? "null"); return v && typeof v === "object" ? { ...DUMMY_DEFAULT, ...v } : DUMMY_DEFAULT; } catch { return DUMMY_DEFAULT; } };
 const hex = (r: number, g: number, b: number) => "#" + [r, g, b].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -163,7 +146,7 @@ export function DummyDialog(p: { open: boolean; onClose: () => void; onUse: (d: 
         </div>
         <div className="se-drow">
           <span className="se-dlbl">อัตราเฟรม</span>
-          <input className={"inp se-num6" + (fr ? "" : " err")} value={d.fps} onChange={(e) => setD({ ...d, fps: e.target.value.replace(/[^0-9./]/g, "") })} data-vdummy-fps />
+          <input data-digits className={"inp se-num6" + (fr ? "" : " err")} value={d.fps} onChange={(e) => setD({ ...d, fps: e.target.value.replace(/[^0-9./]/g, "") })} data-vdummy-fps />
           <span className="small">fps</span>
         </div>
         <div className="se-drow">

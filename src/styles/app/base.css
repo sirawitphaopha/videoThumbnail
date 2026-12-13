@@ -43,6 +43,8 @@ body {
 .ovthumb:hover { background: #cdb0ba; }
 
 button { font: inherit; }
+/* ช่องกรอก ช่องเลือก กล่องพิมพ์หลายบรรทัด เบราว์เซอร์ไม่ส่งฟอนต์ของหน้าให้เอง ขึ้นเป็น Arial ต้องสั่งให้รับ Sarabun จากหน้า · ขนาดยังตามแต่ละคลาส ช่องที่ตั้งฟอนต์เองด้วยคลาส (เช่นเลขเวลา) ชนะกฎนี้ (BUGS ข้อ 494 พี่กันทัก "เราใช้สาราบัญ เอา aeial มาทำไม") */
+input, textarea, select { font-family: inherit; }
 button:focus { outline: none; }
 button:focus-visible, [role="option"]:focus-visible, [role="button"]:focus-visible { outline: 2px solid var(--accent-d); outline-offset: 2px; }
 .nw { white-space: nowrap; }
