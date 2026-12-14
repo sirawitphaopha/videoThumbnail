@@ -1,0 +1,35 @@
+/* ดึงรูปนักแสดงจากลิงก์ที่ข้อมูลเรื่องบอก (ช่อง thumb จาก DMM) ใช้ทั้งปุ่มในแผงนักแสดงและปุ่มดึงรูปทุกคนในหน้านักแสดง
+   (BUGS ข้อ 584.50 พี่กันสั่ง "ให้หน้านักแสดง มีปุ่มดึงรูปนักแสดงเหมือนดึงข้อมูล" · "รูปนั้นจะไม่โดนดึงรูปมาทับ")
+   รูปที่ดึงมาเก็บเพิ่มเป็นรูปหนึ่งของคนนั้น เลือกใช้ให้เฉพาะคนที่ยังไม่มีรูป รูปที่ผู้ใช้เลือกไว้ไม่เปลี่ยน */
+import { javApi, type JavMeta } from "./api";
+import { actressIs } from "./actressAlias";
+import { getActressPhoto, withActressPhoto } from "./javMeta";
+
+/** รูปนี้ดึงจากเว็บไหม · ชื่อไฟล์รูปจากเว็บมี --web- (actress_photos.rs web_file_name) รูปครอปหรือใส่เองไม่มี (BUGS ข้อ 584.71) */
+export function isWebPhoto(path: string | null | undefined): boolean {
+  return !!path && /--web-[0-9a-f]+\.[a-z]+$/i.test(path);
+}
+
+/** ลิงก์รูปทุกลิงก์ของคนนี้จากทุกเรื่อง ทั้งกลุ่มชื่อ (คนเดียวหลายชื่อ) ไม่ซ้ำ */
+export function photoUrlsOf(name: string, javMap: Record<string, JavMeta>): string[] {
+  const out: string[] = [];
+  for (const m of Object.values(javMap)) {
+    for (const a of m.actresses ?? []) {
+      const u = (a.thumb ?? "").trim();
+      if (u && !out.includes(u) && actressIs(a, name)) out.push(u);
+    }
+  }
+  return out;
+}
+
+/** ดึงรูปของคนนี้ คืนรูปทั้งหมดหลังดึง และค่าตั้งรูปที่เลือกใช้ชุดใหม่ (null = ไม่ต้องเปลี่ยน คนนี้มีรูปที่เลือกแล้ว) */
+export async function fetchActressPhotos(name: string, javMap: Record<string, JavMeta>, photos: Record<string, string> | undefined): Promise<{ all: string[]; added: number; failed: string[]; nextPhotos: Record<string, string> | null }> {
+  const urls = photoUrlsOf(name, javMap);
+  if (!urls.length) throw new Error("ข้อมูลเรื่องของนักแสดงคนนี้ไม่มีลิงก์รูป ดึงข้อมูลเรื่องจากรหัสก่อน");
+  const before = await javApi.actressPhotoList(name).catch(() => [] as string[]);
+  const { all, failed } = await javApi.actressPhotoFetch(name, urls);
+  const added = all.filter((p) => !before.includes(p));
+  const chosen = getActressPhoto(photos, name);
+  const pick = added[0] ?? all[0];
+  return { all, added: added.length, failed, nextPhotos: !chosen && pick ? withActressPhoto(photos, name, pick) : null };
+}

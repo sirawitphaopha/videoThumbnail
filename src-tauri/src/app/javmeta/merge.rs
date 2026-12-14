@@ -93,6 +93,15 @@ pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<Jav
     for m in results {
         out.actresses = merge_actresses(std::mem::take(&mut out.actresses), &m.actresses);
     }
+    // ชื่อติดกันคำเดียว (r18.dev ส่ง Asaminami) แบ่งด้วยชื่อที่เว็บอื่นเขียนเว้นวรรคไว้ในชื่อเรื่องอังกฤษหรือช่องนักแสดง ทีละข้อความ ไม่ต่อข้อความข้ามเว็บ
+    // (BUGS ข้อ 584.118 พี่กันชี้ JavLibrary เขียน Asami Nami ท้ายชื่อเรื่อง · ข้อ 584.117 ข้อเสนอ Gemini)
+    for m in results {
+        super::names::split_from_title(&mut out.actresses, &m.title_en);
+        for w in &m.actresses {
+            super::names::split_from_title(&mut out.actresses, &w.romaji);
+            super::names::split_from_title(&mut out.actresses, &w.name);
+        }
+    }
     let mut srcs: Vec<&str> = vec![];
     for m in results {
         if !m.source.is_empty() && !srcs.contains(&m.source.as_str()) {

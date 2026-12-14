@@ -127,3 +127,19 @@ fn titles_merge_per_language_and_source_dedupes() {
     let f = fill_empty(site("JavDB"), JavMeta { source: String::new(), ..Default::default() });
     assert_eq!(f.source, "JavDB", "ไม่มีว่างท้าย");
 }
+
+// ชื่อติดกันจาก r18.dev แบ่งด้วยชื่อเรื่องอังกฤษของ JavLibrary ตอนรวมหลายเว็บ (BUGS ข้อ 584.118 · CAWB-025)
+#[test]
+fn merge_splits_glued_name_from_other_site_title() {
+    let mut r18 = JavMeta { source: "r18.dev".into(), ..Default::default() };
+    r18.actresses = vec![Actress { name: "Asaminami".into(), romaji: "Asaminami".into(), ..Default::default() }];
+    let lib = JavMeta {
+        source: "JavLibrary".into(),
+        title_en: "CAWB-025 New Part-timer ... At Her First Part-time Job Welcome Party. Asami Nami".into(),
+        actresses: vec![Actress { name: "Asaumi Nami".into(), romaji: "Asaumi Nami".into(), ..Default::default() }],
+        ..Default::default()
+    };
+    let Some(m) = merge(&[r18, lib], &BTreeMap::new()) else { panic!("รวมไม่ได้") };
+    assert_eq!(m.actresses.len(), 1);
+    assert_eq!(m.actresses[0].romaji, "Asami Nami");
+}

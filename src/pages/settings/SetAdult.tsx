@@ -15,6 +15,7 @@ import { tip } from "../../lib/tips";
 import type { SetOpen } from "./setCtx";
 import { FolderIcon } from "./data";
 import SetJavFields from "./SetJavFields";
+import SetSiteHealth from "./SetSiteHealth";
 
 // ช่องเลือกชื่อนักแสดงกับช่องเลือกตัวสะกดอยู่แถวติดกัน กันความกว้างด้วยข้อความชุดเดียวกัน สองช่องกว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.1)
 // ช่องฝั่งขวาสี่ช่อง (ชื่อนักแสดง ตัวสะกด พร็อกซี รูปแบบชื่อไฟล์) กว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.3)
@@ -224,6 +225,9 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
       </div>
 
       <SetJavFields s={s} set={set} />
+
+      {/* ทดสอบเว็บดึงข้อมูลวันละครั้ง ผลวันนี้กับย้อนหลังหนึ่งเดือน (BUGS ข้อ 584.130) */}
+      <SetSiteHealth />
 
       <div className="setcard">
         <h3>นักแสดงที่ชอบ ({(s.javFavActresses ?? []).length})</h3>

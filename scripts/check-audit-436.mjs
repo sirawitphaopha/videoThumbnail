@@ -69,7 +69,7 @@ check("ข้อ 6 ไฟล์ TS ที่ไฟล์เริ่มที่
 check("ข้อ 6 เปิดตารางไม่ได้ ใช้เวลาที่จดไว้แบบเดิม", near(g.fallback, 0.9995), g);
 
 // ---------------------------------------------------------------- ข้อ 3 ครอปรูปนักแสดงใช้ช่องแยก
-await p.evaluate(() => { const b = [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดงที่ชอบ"); b?.click(); });
+await p.evaluate(() => { const b = [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดง"); b?.click(); });
 await p.waitForSelector("[data-jav-actresses] .javact-card", { timeout: 8000 }).catch(() => {});
 await p.evaluate(() => { window.__pickNext = "D:\\รูป\\kurimiya.jpg"; });
 await p.evaluate(() => [...document.querySelectorAll("[data-jav-actresses] button")].find((x) => x.textContent.trim().startsWith("ใส่รูป"))?.click());

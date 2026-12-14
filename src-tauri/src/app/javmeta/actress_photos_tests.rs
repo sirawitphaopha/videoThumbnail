@@ -1,0 +1,98 @@
+//! เทสรูปนักแสดงหลายรูปต่อคน (BUGS ข้อ 584.50 · actress_photos.rs)
+
+use super::actress_photos::{
+    SEP, inside_photo_dir, is_photo_of, list_in, pending_in, web_file_name,
+};
+
+/// รูปครอปแบบเดิม (ชื่อเท่ากุญแจ) กับรูปใหม่ที่มีตัวคั่นนับเป็นของคนนี้ · กุญแจของอีกคนที่ขึ้นต้นเหมือนกันไม่นับ
+#[test]
+fn photo_of_matches_key_and_separator_only() {
+    let key = "Aoi_0000000000000001";
+    assert!(is_photo_of(key, key));
+    assert!(is_photo_of(key, &format!("{key}{SEP}web-ab")));
+    assert!(is_photo_of(key, &format!("{key}{SEP}crop-1")));
+    assert!(!is_photo_of(key, "Aoi_00000000000000012"));
+    assert!(!is_photo_of(key, &format!("{key}_x")));
+    assert!(!is_photo_of(key, "Aoi Shino_0000000000000002"));
+}
+
+/// ลิงก์เดิมได้ชื่อไฟล์เดิม ลิงก์ต่างได้ชื่อต่าง · นามสกุลตามลิงก์ ไม่รู้จักใช้ jpg
+#[test]
+fn web_file_name_stable_and_keeps_extension() {
+    let a = web_file_name("k", "https://pics.dmm.co.jp/mono/actjpgs/aoi_sino.jpg");
+    assert_eq!(
+        a,
+        web_file_name("k", " https://pics.dmm.co.jp/mono/actjpgs/aoi_sino.jpg ")
+    );
+    assert_ne!(
+        a,
+        web_file_name("k", "https://pics.dmm.co.jp/mono/actjpgs/kurose_mei.jpg")
+    );
+    assert!(a.starts_with(&format!("k{SEP}web-")) && a.ends_with(".jpg"));
+    assert!(web_file_name("k", "https://x.test/a.PNG?w=1").ends_with(".png"));
+    assert!(web_file_name("k", "https://x.test/a").ends_with(".jpg"));
+}
+
+/// รายชื่อรูปของคนหนึ่ง ไม่ปนรูปของคนอื่น ไม่เอาไฟล์ที่ยังโหลดไม่เสร็จ
+#[test]
+fn list_only_this_persons_finished_photos() {
+    let dir = std::env::temp_dir().join(format!("mk-actress-photos-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let ok = std::fs::create_dir_all(&dir).is_ok();
+    assert!(ok);
+    for f in [
+        "me.jpg",
+        "me--web-1.jpg",
+        "me--crop-2.png",
+        "me--web-3.part.jpg",
+        "meow.jpg",
+        "other--web-1.jpg",
+    ] {
+        let _ = std::fs::write(dir.join(f), b"x");
+    }
+    let mut got: Vec<String> = list_in(&dir, "me")
+        .iter()
+        .filter_map(|p| {
+            std::path::Path::new(p)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+        })
+        .collect();
+    got.sort();
+    assert_eq!(got, vec!["me--crop-2.png", "me--web-1.jpg", "me.jpg"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ลิงก์ที่ดึงลงเครื่องแล้วไม่นับ ลิงก์ใหม่นับ ลิงก์ที่ไม่ใช่ http ไม่นับ (BUGS ข้อ 584.65)
+#[test]
+fn pending_counts_only_new_links() {
+    let dir = std::env::temp_dir().join(format!("mk-actress-pending-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let old = "https://pics.dmm.co.jp/mono/actjpgs/a.jpg".to_string();
+    let new = "https://pics.dmm.co.jp/mono/actjpgs/b.jpg".to_string();
+    let _ = std::fs::write(dir.join(web_file_name("me", &old)), b"x");
+    assert_eq!(pending_in(&dir, "me", std::slice::from_ref(&old)), 0);
+    assert_eq!(pending_in(&dir, "me", &[old, new, "ftp://x".into()]), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ตัวกันลบ ลบได้เฉพาะไฟล์ในโฟลเดอร์รูปนักแสดงตรง ๆ · ไฟล์นอกโฟลเดอร์ ทางออกด้วย .. โฟลเดอร์ลูก และตัวโฟลเดอร์เองไม่ได้ (BUGS ข้อ 584.128 ข้อ 6)
+#[test]
+fn remove_guard_only_files_directly_in_photo_dir() {
+    let root = std::env::temp_dir().join(format!("mk-actress-guard-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = root.join("actresses");
+    assert!(std::fs::create_dir_all(dir.join("sub")).is_ok());
+    let _ = std::fs::write(dir.join("me--web-1.jpg"), b"x");
+    let _ = std::fs::write(dir.join("sub").join("x.jpg"), b"x");
+    let _ = std::fs::write(root.join("outside.jpg"), b"x");
+    let s = |p: std::path::PathBuf| p.to_string_lossy().to_string();
+    assert!(inside_photo_dir(&dir, &s(dir.join("me--web-1.jpg"))).is_ok());
+    assert!(inside_photo_dir(&dir, &s(root.join("outside.jpg"))).is_err());
+    assert!(inside_photo_dir(&dir, &s(dir.join("..").join("outside.jpg"))).is_err());
+    assert!(inside_photo_dir(&dir, &s(dir.join("sub").join("x.jpg"))).is_err());
+    assert!(inside_photo_dir(&dir, &s(dir.join("sub"))).is_err());
+    assert!(inside_photo_dir(&dir, &s(dir.join("nope.jpg"))).is_err());
+    let _ = std::fs::remove_dir_all(&root);
+}

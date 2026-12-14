@@ -218,9 +218,78 @@ pub(crate) fn family_first(romaji: &str, thumb: &str, seed: Option<&str>) -> Opt
         .flatten()
 }
 
+/// แบ่งชื่อติดกันคำเดียวด้วยตารางนามสกุลกับชื่อต้น ใช้เมื่อไม่มีรูปของ DMM บอกจุดแบ่ง (BUGS ข้อ 584.115 584.116 พี่กัน "ระบบเเบ่งชื่อเธอมีปัญหานะ")
+/// ต้องเจอทั้งนามสกุลในตารางนามสกุล และส่วนที่เหลือในตารางชื่อต้น ถึงจะแบ่ง · แบ่งได้หลายแบบ (Asami Nami กับ Asa Minami) คืน None ไม่เดา (Gemini เสนอ BUGS ข้อ 584.117)
+pub(crate) fn by_parts(romaji: &str, family: &std::collections::HashSet<String>, given: &std::collections::HashSet<String>) -> Option<String> {
+    let folded = fold_macrons(romaji);
+    let r = folded.trim();
+    if r.len() < 5 || !r.is_ascii() || !r.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let low = r.to_ascii_lowercase();
+    // ชื่อคำเดียวที่มีในตารางอยู่แล้ว (Minami Sakura Hitomi) ไม่หั่น (Gemini เสนอ BUGS ข้อ 584.132)
+    let full = loose(&low);
+    if given.contains(&full) || family.contains(&full) {
+        return None;
+    }
+    let cuts: Vec<usize> = (2..low.len() - 1).filter(|&i| family.contains(&loose(&low[..i])) && given.contains(&loose(&low[i..]))).collect();
+    match cuts.as_slice() {
+        [cut] => Some(format!("{} {}", title(&low[..*cut]), title(&low[*cut..]))),
+        _ => None,
+    }
+}
+
+/// แบ่งชื่อติดกันคำเดียวด้วยชื่อที่เขียนเว้นวรรคในข้อความของเรื่องเดียวกัน (ชื่อเรื่องภาษาอังกฤษ) · หลักฐานจริง ไม่เดา
+/// ข้อความเขียนชื่อต้นก่อน (Nami Asami) ก็ได้ผลนามสกุลก่อนตามลำดับของ romaji เดิม · เจอจุดแบ่งต่างกันในข้อความเดียว คืน None
+/// (Gemini เสนอ BUGS ข้อ 584.117 พี่กัน "เอาไปปรับได้" · เคส CAWB-025 r18.dev ส่ง Asaminami ชื่อเรื่องเขียน Asami Nami)
+pub(crate) fn spaced_from_text(romaji: &str, text: &str) -> Option<String> {
+    let folded = fold_macrons(romaji);
+    let r = folded.trim();
+    if r.len() < 4 || !r.is_ascii() || !r.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let low = r.to_ascii_lowercase();
+    // ยุบขีดเสียงยาวในข้อความก่อน Satō เป็น Sato · ตัด 's แสดงความเป็นเจ้าของ Nami's เป็น Nami (Gemini เสนอ BUGS ข้อ 584.132)
+    let text = fold_macrons(text);
+    let toks: Vec<String> = text
+        .split_whitespace()
+        .map(|w| {
+            let w = w.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '\'' && c != '\u{2019}');
+            let w = ["'s", "'S", "\u{2019}s", "\u{2019}S"].iter().find_map(|s| w.strip_suffix(s)).unwrap_or(w);
+            w.trim_matches(|c: char| !c.is_ascii_alphanumeric())
+        })
+        .filter(|w| w.len() >= 2 && w.chars().all(|c| c.is_ascii_alphabetic()))
+        .map(loose)
+        .collect();
+    let mut found: Option<usize> = None;
+    for pair in toks.windows(2) {
+        let (a, b) = (&pair[0], &pair[1]);
+        for i in 1..low.len() {
+            let (x, y) = (loose(&low[..i]), loose(&low[i..]));
+            if (x == *a && y == *b) || (x == *b && y == *a) {
+                match found {
+                    Some(f) if f != i => return None,
+                    _ => found = Some(i),
+                }
+            }
+        }
+    }
+    let cut = found?;
+    Some(format!("{} {}", title(&low[..cut]), title(&low[cut..])))
+}
+
 /// จัดชื่ออักษรโรมันให้เป็นแบบเดียว แบ่งคำที่ติดกัน แล้วเรียงนามสกุลก่อน · seed คือชื่อจากตารางตั้งต้นของคันจินั้น (นามสกุลก่อนอยู่แล้ว)
 pub(crate) fn normalize(romaji: &str, thumb: &str, seed: Option<&str>) -> Option<String> {
-    let s = spaced(romaji, thumb);
+    // ลำดับหลักฐาน รูปของ DMM ก่อน แล้วตารางนามสกุลกับชื่อต้น · ชื่อในชื่อเรื่องแบ่งไว้ก่อนแล้วที่ split_from_title (names.rs merge.rs)
+    // ชื่อที่ตารางตั้งต้นบอกว่าเป็นคำเดียว ไม่เอาตารางรวมมาหั่น (Gemini เสนอ BUGS ข้อ 584.132)
+    let one_word_seed = seed.is_some_and(|s| !s.trim().contains(' '));
+    let s = spaced(romaji, thumb).or_else(|| {
+        if one_word_seed {
+            return None;
+        }
+        let (f, g) = super::names_seed::name_parts();
+        by_parts(romaji, f, g)
+    });
     let base = s.as_deref().unwrap_or(romaji);
     family_first(base, thumb, seed).or(s)
 }

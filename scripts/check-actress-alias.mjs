@@ -154,22 +154,22 @@ check("ชื่อคำเดียวกับชื่อญี่ปุ่�
 await p.evaluate(async (meta) => { const al = await import("/src/lib/actressAlias.ts"); al.setAliasMeta(meta); al.setActressAliases({}); }, META);
 
 // ---------------------------------------------------------------- หน้านักแสดงที่ชอบ
-await p.evaluate(() => { const b = [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดงที่ชอบ"); if (!b) throw new Error("ไม่เจอเมนูนักแสดงที่ชอบ"); b.click(); });
+await p.evaluate(() => { const b = [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดง"); if (!b) throw new Error("ไม่เจอเมนูนักแสดงที่ชอบ"); b.click(); });
 await p.waitForSelector("[data-jav-actresses]", { timeout: 8000 }).catch(() => {});
 const cards = await p.evaluate(() => [...document.querySelectorAll("[data-jav-actresses-fav] .javact-card")].map((c) => ({ name: c.querySelector(".javact-name")?.textContent, info: c.querySelector(".javact-info .small")?.textContent })));
 check("หน้านักแสดงที่ชอบ กดหัวใจไว้สองชื่อของคนเดียวกัน เหลือการ์ดเดียวชื่อ Kurimiya Futaba", cards.length === 1 && cards[0].name === "Kurimiya Futaba", cards);
 const counts = await p.evaluate(() => ({
   head: document.querySelector("[data-shelfttl]")?.textContent ?? "",
-  badge: [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดงที่ชอบ")?.textContent ?? "",
+  badge: [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดง")?.textContent ?? "",
 }));
-check("หัวหน้ากับป้ายตัวเลขเมนูซ้ายนับคนเดียว (1) ไม่ใช่สองชื่อ", counts.head.includes("นักแสดงที่ชอบ (1)") && /\D1$/.test(counts.badge.trim()), counts);
+check("หัวหน้า นักแสดง (ที่ชอบ 1) กับป้ายตัวเลขเมนูซ้ายนับคนเดียว ไม่ใช่สองชื่อ (หัวหน้าเปลี่ยนตามข้อ 584.51)", counts.head.includes("นักแสดง (ที่ชอบ 1)") && /\D1$/.test(counts.badge.trim()), counts);
 check("การ์ดนับหนังทั้งสองชื่อ 2 เรื่อง สองค่าย", cards.length === 1 && /^2 เรื่อง/.test(cards[0].info ?? "") && cards[0].info.includes("Natural High") && cards[0].info.includes("Old Studio"), cards);
 // นักแสดงอื่นในคลังที่ยังไม่กดหัวใจ ขึ้นกลุ่มของตัวเองพร้อมหัวใจเปล่า (BUGS ข้อ 583.6)
 const others = await p.evaluate(() => [...document.querySelectorAll("[data-jav-actresses-others] .javact-card")].map((c) => ({ name: c.querySelector(".javact-name")?.textContent, heart: c.querySelector("[data-jav-act-heart]")?.getAttribute("data-jav-act-heart") })));
 check("นักแสดงอื่นในคลังขึ้นกลุ่มแยก ไม่ซ้ำกับที่ชอบ หัวใจเปล่า", others.length >= 1 && others.every((o) => o.heart === "off" && o.name !== "Kurimiya Futaba"), others);
 
 // ค้นด้วยชื่อเก่าก็เจอการ์ด
-const search = async (q) => { await p.fill("input[aria-label='ค้นหานักแสดงที่ชอบ']", q); await p.waitForTimeout(250); return p.evaluate(() => document.querySelectorAll("[data-jav-actresses-fav] .javact-card").length); };
+const search = async (q) => { await p.fill("input[aria-label='ค้นหานักแสดง']", q); await p.waitForTimeout(250); return p.evaluate(() => document.querySelectorAll("[data-jav-actresses-fav] .javact-card").length); };
 const byOld = await search("shitara");
 check("ค้นด้วยชื่ออื่นที่เว็บบอก (shitara) ก็เจอการ์ด", byOld === 1, byOld);
 // ค้นแบบมองเสียง (BUGS ข้อ 522) ตัวสะกดคุนเร สลับนามสกุลกับชื่อ และพิมพ์ผิดนิดหน่อยก็เจอ
@@ -247,7 +247,7 @@ check("กดกากบาท เอาชื่อที่ตั้งเอ
 
 // ปุ่มเพิ่มตอนช่องว่าง จางและบอกเหตุผล
 const empty = await p.evaluate(() => { const bt = [...document.querySelectorAll("[data-jav-alias] button")].find((b) => b.textContent.trim() === "เพิ่มชื่ออื่น"); return { dis: bt?.getAttribute("aria-disabled"), title: bt?.title, cls: bt?.className }; });
-check("ช่องว่าง ปุ่มเพิ่มชื่ออื่นจางพร้อมบอกเหตุผล", empty.dis === "true" && empty.title === "พิมพ์ชื่ออื่นก่อน" && empty.cls.includes("btn-wait"), empty);
+check("ช่องว่าง ปุ่มเพิ่มชื่ออื่นจางพร้อมบอกเหตุผล (ข้อ 584.69 จางแทนสีเหลือง)", empty.dis === "true" && empty.title === "พิมพ์ชื่ออื่นก่อน" && empty.cls.includes("javact-alias-off"), empty);
 
 // แถวช่องพิมพ์กับปุ่มสูงเท่ากัน ไม่ล้นแผง
 const geo = await p.evaluate(() => {
@@ -257,6 +257,71 @@ const geo = await p.evaluate(() => {
   return { ih: Math.round(i.height), bh: Math.round(bt.height), right: Math.round(bt.right), dright: Math.round(d.right), top: Math.round(i.top - bt.top) };
 });
 check("ช่องพิมพ์กับปุ่มสูงเท่ากันแถวเดียวกัน ไม่ล้นขอบแผงขวา", geo.ih === geo.bh && Math.abs(geo.top) <= 1 && geo.right <= geo.dright, geo);
+
+// ปุ่มทุกปุ่มในแผงข้อมูลนักแสดงมีไอคอน (BUGS ข้อ 584.48 พี่กัน "อันไหนควรมี icon ควรใส่")
+const noIcon = await p.evaluate(() => [...document.querySelectorAll("[data-jav-actress-detail] button")].filter((b) => b.offsetParent && !b.querySelector("svg")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
+check("584.48 ปุ่มทุกปุ่มในแผงข้อมูลนักแสดงมีไอคอน", noIcon.length === 0, noIcon);
+
+// แผงรายละเอียดหนัง ชิปนักแสดงต่อชื่อเก่าในวงเล็บ กดซ้ำเลิกกรอง ปุ่มล้างตัวกรอง (BUGS ข้อ 584.36 584.37 584.46)
+await p.evaluate(() => { const x = [...document.querySelectorAll("[data-navbar] button")].find((y) => y.querySelector(".navtxt")?.textContent.trim() === "คลังหนังผู้ใหญ่"); x?.click(); });
+await p.waitForTimeout(800);
+await p.evaluate(() => [...document.querySelectorAll(".book")].find((b) => b.textContent.includes("NHDTC-272"))?.click());
+await p.waitForTimeout(800);
+const chips = await p.evaluate(() => [...document.querySelectorAll("[data-jav-chip-act]")].map((b) => ({ t: b.textContent, al: b.querySelector("[data-jav-chip-alias]")?.textContent ?? "", title: b.title.split("\n")[0] })));
+const kf = chips.find((c) => c.t.startsWith("Kurimiya Futaba"));
+check("584.46 ชิป Kurimiya Futaba ต่อชื่อเก่าในวงเล็บ ชี้แล้วเห็นชื่ออื่นทุกชื่อ", kf?.al === "(Mochino Yogi +1)" && kf.title === "ชื่ออื่น Mochino Yogi, Shitara Yuuhi", chips);
+check("584.46 นักแสดงที่ไม่มีชื่ออื่นไม่มีวงเล็บ", chips.find((c) => c.t.startsWith("Mizuki Mei"))?.al === "", chips);
+const tog = await p.evaluate(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); const q = () => [...document.querySelectorAll("[data-jav-chip-act]")].find((b) => b.textContent.startsWith("Mizuki Mei")); const clr = () => document.querySelector("[data-jav-clear-filter]"); const out = { c0: clr()?.getAttribute("aria-disabled") }; q().click(); await w(400); out.p1 = q()?.getAttribute("aria-pressed"); out.c1 = clr()?.getAttribute("aria-disabled"); q().click(); await w(400); out.p2 = q()?.getAttribute("aria-pressed"); q().click(); await w(400); clr().click(); await w(400); out.p3 = q()?.getAttribute("aria-pressed"); out.c3 = clr()?.getAttribute("aria-disabled"); return out; });
+check("584.36 กดชิปนักแสดงกรอง กดซ้ำเลิกกรอง", tog.p1 === "true" && tog.p2 === "false", tog);
+check("584.37 ปุ่มล้างตัวกรองจางตอนไม่ได้กรอง กดได้ตอนกรอง กดแล้วล้าง", tog.c0 === "true" && tog.c1 === null && tog.p3 === "false" && tog.c3 === "true", tog);
+
+// หน้านักแสดง เลขบนปุ่มดึงรูปนับทุกคนที่ยังไม่มีรูป ปุ่มกลับสูงพอดีแถบบน ชี้ปกเล็กในแผงแล้วปกเต็มลอยขึ้น (BUGS ข้อ 584.79 584.84 584.83)
+await p.evaluate(() => { const x = [...document.querySelectorAll("[data-navbar] button")].find((y) => y.querySelector(".navtxt")?.textContent.trim() === "นักแสดง"); x?.click(); });
+await p.waitForTimeout(800);
+const pg = await p.evaluate(async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (document.querySelector(".javact-back")) { document.querySelector(".javact-back").click(); await w(800); }
+  const cards = [...document.querySelectorAll(".javact-card")];
+  const noPhoto = cards.filter((c) => !c.querySelector(".javact-photo img, img")).length;
+  const btn = document.querySelector("[data-jav-act-fetch-all]")?.textContent ?? "";
+  cards[0]?.click(); await w(900);
+  // ปุ่มดูบนชั้นวางในแผงเอาออกแล้ว (BUGS ข้อ 584.120) ใช้ปุ่มดูหนังบนการ์ดแทน
+  cards[0]?.querySelector(".javact-acts .btn-main")?.click(); await w(900);
+  const back = document.querySelector(".javact-back"); const tb = back?.closest(".topbar");
+  const hb = back && [Math.round(back.getBoundingClientRect().top), Math.round(back.getBoundingClientRect().bottom), Math.round(tb.getBoundingClientRect().top), Math.round(tb.getBoundingClientRect().bottom)];
+  const th = document.querySelector("[data-jav-actress-detail] .javact-mthumb");
+  const hasImg = !!th?.querySelector("img");
+  th?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await w(500);
+  const pk = document.querySelector("[data-jav-cover-peek]"); const r = pk?.getBoundingClientRect();
+  const peek = pk ? { l: r.left, t: r.top, rr: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight } : null;
+  th?.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })); await w(300);
+  return { cards: cards.length, noPhoto, btn, hb, hasImg, peek, gone: !document.querySelector("[data-jav-cover-peek]") };
+});
+check("584.79 เลขบนปุ่มดึงรูปนักแสดงนับทุกคนที่ยังไม่มีรูป", pg.btn.includes(`(${pg.noPhoto})`) && pg.noPhoto > 0, pg);
+check("584.84 ปุ่มกลับหน้านักแสดงทั้งหมดอยู่ในแถบบน ไม่ล้นขอบล่าง", !!pg.hb && pg.hb[1] <= pg.hb[3] && pg.hb[0] >= pg.hb[2], pg.hb);
+check("584.83 ชี้ปกเล็กในแผงนักแสดงแล้วปกเต็มลอยขึ้นในจอ เอาเมาส์ออกแล้วหาย", !pg.hasImg || (!!pg.peek && pg.peek.l >= 0 && pg.peek.t >= 0 && pg.peek.rr <= pg.peek.vw && pg.peek.b <= pg.peek.vh && pg.gone), pg);
+
+// การ์ดนักแสดงมีป้ายจำนวนเรื่อง แถบกรองมีอายุ ส่วนสูง คัพ แผงมีส่วนประวัติ ชื่อในแผงฟอนต์เดียวกับชื่อโปรแกรม ปุ่มใส่รูปเอง (BUGS ข้อ 584.95 584.106 584.94 584.101 584.90)
+const nw = await p.evaluate(async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (document.querySelector(".javact-back")) { document.querySelector(".javact-back").click(); await w(700); }
+  const cards = document.querySelectorAll(".javact-card").length;
+  const counts = [...document.querySelectorAll("[data-jav-act-count]")].map((e) => e.textContent);
+  const dd = [...document.querySelectorAll("[data-jav-act-bar] button.dd")].map((b) => (b.getAttribute("aria-label") || "").split(/[ :]/)[0]);
+  const btnTxt = [...document.querySelectorAll(".javact-acts .btn")].map((b) => b.textContent.trim());
+  document.querySelector(".javact-card")?.click(); await w(900);
+  const prof = document.querySelector("[data-jav-act-prof]")?.innerText ?? "";
+  const a = document.querySelector("[data-jav-act-dname]"), b = document.querySelector(".brand .navtxt");
+  const same = !!a && !!b && getComputedStyle(a).fontFamily === getComputedStyle(b).fontFamily && getComputedStyle(a).color === getComputedStyle(b).color;
+  const panelBtns = [...document.querySelectorAll("[data-jav-actress-detail] button")].map((x) => x.textContent.trim());
+  return { cards, counts, dd, btnTxt, prof, same, panelBtns };
+});
+check("584.95 การ์ดทุกใบมีป้ายจำนวนเรื่อง", nw.counts.length === nw.cards && nw.counts.every((c) => /^\d+ เรื่อง$/.test(c)), nw.counts);
+check("584.106 แถบกรองมีช่องอายุ ส่วนสูง คัพ", ["กรองอายุ", "กรองส่วนสูง", "กรองคัพ"].every((x) => nw.dd.includes(x)), nw.dd);
+check("584.90 ปุ่มบนการ์ดเขียน ใส่รูปเอง ไม่มี เปลี่ยนรูป", nw.btnTxt.includes("ใส่รูปเอง") && !nw.btnTxt.some((x) => x.includes("เปลี่ยนรูป")), nw.btnTxt);
+check("584.94 แผงนักแสดงมีส่วนประวัติ ยังไม่ได้ดึงบอกให้กดดึง", nw.prof.startsWith("ประวัติ") && nw.prof.includes("ดึงประวัติ"), nw.prof);
+check("584.101 ชื่อในแผงฟอนต์และสีเดียวกับชื่อโปรแกรม", nw.same, nw.same);
+check("584.90 584.91 แผงไม่มีปุ่ม เปลี่ยนรูป", !nw.panelBtns.some((x) => x.includes("เปลี่ยนรูป")) && nw.panelBtns.includes("ใส่รูปเอง"), nw.panelBtns);
 
 check("ไม่มีข้อผิดพลาดในหน้า", errs.length === 0, errs);
 

@@ -8,7 +8,7 @@ import { searchByName } from "../../lib/thaiSearch";
 import { sortMovies, sortByRelease } from "./common";
 import { withCover } from "./ShelfGrid";
 import { soundMatch } from "../../lib/phonetic";
-import type { JavFilter } from "./JavParts";
+import type { JavFilter } from "./JavFilterBar";
 
 type Args = {
   inScope: Movie[];
@@ -31,6 +31,9 @@ export function passJav(x: JavMeta | undefined, f: JavFilter, mode: Args["javNam
   if (f.favOnly && !(x?.actresses ?? []).some((a) => isFavActress(favs, actressLabel(a, mode)))) return false;
   // ค่ายเทียบแบบไม่สนตัวพิมพ์ (BUGS ข้อ 424)
   if (f.studio && (x?.studio ?? "").toLowerCase() !== f.studio.toLowerCase()) return false;
+  // ป้ายกับซีรีส์เทียบแบบไม่สนตัวพิมพ์เหมือนค่าย (BUGS ข้อ 584.143)
+  if (f.label && (x?.label ?? "").trim().toLowerCase() !== f.label.toLowerCase()) return false;
+  if (f.series && (x?.series ?? "").trim().toLowerCase() !== f.series.toLowerCase()) return false;
   if (f.tag && !(x?.tags ?? []).includes(f.tag)) return false;
   if (f.year && !(x?.releaseDate ?? "").startsWith(f.year)) return false;
   return true;
@@ -42,7 +45,7 @@ export function useJavShelf({ inScope, query, adult, jav, javFilter, javNameMode
       if (!adult) return m.name;
       const x = jav[m.id];
       if (!x) return m.name;
-      return [m.name, x.code, x.titleOrig, x.titleEn, x.studio, ...x.actresses.map((a) => `${a.name} ${a.romaji} ${a.kunrei ?? ""} ${a.kanji}`), ...x.tags].filter(Boolean).join(" ");
+      return [m.name, x.code, x.titleOrig, x.titleEn, x.studio, x.label, x.series, ...x.actresses.map((a) => `${a.name} ${a.romaji} ${a.kunrei ?? ""} ${a.kanji}`), ...x.tags].filter(Boolean).join(" ");
     });
     if (!adult || !query.trim()) return r;
     // ชื่อนักแสดงที่ตรงตามเสียง (Satoh กับ Sato · Shimizu กับ Simizu · สลับนามสกุลกับชื่อ) ต่อท้ายผลเดิม พิมพ์ผิดนิดหน่อยไว้ท้ายสุด (BUGS ข้อ 522)

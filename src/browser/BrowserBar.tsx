@@ -100,7 +100,7 @@ export default function BrowserBar() {
         <button type="button" className={"btn btn-sm " + (url.trim() ? "btn-main" : "btn-wait")} aria-disabled={!url.trim() || undefined} title={url.trim() ? "เปิดลิงก์นี้ในแท็บที่เลือก" : "พิมพ์ลิงก์ก่อน"} data-browser-go onClick={() => { if (url.trim()) go(); }}>ไป</button>
       </div>
       {/* ปุ่มอ่านทั้งหน้ากับลากกรอบของเรื่องที่เปิดมา อยู่ในหน้าต่างเว็บเลย ไม่ต้องสลับไปหน้าต่างโปรแกรม (BUGS ข้อ 584.12) */}
-      <WebTools />
+      <WebTools url={active?.url ?? ""} />
       {/* ลิงก์ที่ล็อกโดเมนกัน บอกว่าเว็บไหน ให้อนุญาตหรือเปิดในเบราว์เซอร์จริง ไม่กันเงียบ (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7) */}
       {st.blocked ? (
         <div className="bbar-block" role="status" data-browser-blocked title={st.blocked.url}>

@@ -439,3 +439,7 @@ use tail::{id_tail, match_t28_r18, norm_num, strip_fhd};
 #[cfg(test)]
 #[path = "javcode_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "javcode_javsp_tests.rs"]
+mod javsp_tests;

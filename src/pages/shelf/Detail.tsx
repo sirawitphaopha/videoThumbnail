@@ -30,7 +30,7 @@ import { actressLabel, saveCoverAs, useJavMeta } from "../../lib/javMeta";
 import { JavDetailCard } from "./JavParts";
 
 /* ---------- แผงรายละเอียด (ต้นแบบบรรทัด 388–426) ---------- */
-export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: string) => void; onFilterStudio?: (name: string) => void; onFilterTag?: (tag: string) => void; onOpenBatch?: () => void; onOpenRename?: () => void; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
+export function Detail(p: { m: Movie; adult?: boolean; /** ตัวกรองที่ใช้อยู่ ชิปที่กรองอยู่ไฮไลต์ (BUGS ข้อ 584.36) */ javActive?: { actress: string; studio: string; label: string; series: string; tag: string }; onFilterActress?: (name: string) => void; onFilterStudio?: (name: string) => void; onFilterLabel?: (name: string) => void; onFilterSeries?: (name: string) => void; onFilterTag?: (tag: string) => void; onOpenBatch?: () => void; onOpenRename?: () => void; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
   const { m } = p;
   const toast = useToast();
   const src = thumbUrl(m.thumb);
@@ -99,7 +99,7 @@ export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: 
         </div>
       )}
       {/* คลังหนังผู้ใหญ่ การ์ดข้อมูลเรื่องขึ้นก่อนข้อมูลไฟล์ ไม่ต้องเลื่อนผ่านขนาดไฟล์กับแทร็กก่อน (BUGS ข้อ 583.6 แคลร์ลองใช้จริงแล้วการ์ดอยู่ล่างสุดของแผง) */}
-      {p.adult && <JavDetailCard m={m} onFilterActress={p.onFilterActress} onFilterStudio={p.onFilterStudio} onFilterTag={p.onFilterTag} onOpenBatch={p.onOpenBatch} onOpenRename={p.onOpenRename} />}
+      {p.adult && <JavDetailCard m={m} active={p.javActive} onFilterActress={p.onFilterActress} onFilterStudio={p.onFilterStudio} onFilterLabel={p.onFilterLabel} onFilterSeries={p.onFilterSeries} onFilterTag={p.onFilterTag} onOpenBatch={p.onOpenBatch} onOpenRename={p.onOpenRename} />}
       <dl className="kv">
         <dt>File size</dt><dd><span className="nw">{fmtSize(m.size)}</span></dd>
         <dt>Duration</dt><dd><span className="nw">{fmtDuration(m.duration)}</span></dd>

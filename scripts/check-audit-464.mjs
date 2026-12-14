@@ -19,6 +19,8 @@ check("ข้อ 70 ไฟล์ .nfo เดิมเก็บแท็กที
 const sites = [rd(J + "fetch_json.rs"), rd(J + "fetch_html.rs"), rd(J + "fetch_javbus.rs"), rd(J + "fetch_javlibrary.rs")].join("\n");
 check("ข้อ 70 ตัวอ่าน r18.dev FANZA JavDB MGStage JavBus JavLibrary อ่านความยาว คะแนน เรื่องย่อ รูปนักแสดง", ["runtime_mins", '"volume"', '"average"', 'key.starts_with("duration")', 'key.starts_with("rating")', 'key.contains("収録時間")', "txt introduction", 'txt.contains("長度:")', "video_length", "video_review", "image_url"].every((x) => sites.includes(x)));
 const parts = rd("src/pages/shelf/JavParts.tsx");
+// แถบกรองย้ายไป JavFilterBar.tsx (BUGS ข้อ 584.143)
+const bar = rd("src/pages/shelf/JavFilterBar.tsx");
 check("ข้อ 70 หน้าต่างแก้ข้อมูลมีช่องความยาว คะแนน เรื่องย่อ และบันทึกแล้วข้อมูลเดิมไม่หาย", parts.includes("data-jav-nfo-fields") && parts.includes("...p.meta,") && parts.includes("old.find((a) => [a.romaji, a.name, a.kanji].includes(name))"));
 
 // ข้อ 71 คุกกี้ Cloudflare
@@ -83,8 +85,8 @@ try {
   sortOk = desc === "badce" && asc === "adbce";
 } catch { sortOk = false; }
 check("ข้อ 471.6 เรียงตามวันออกจริง ใหม่ไปเก่า badce เก่าไปใหม่ adbce เรื่องไม่มีวันออกไปท้ายทั้งสองทาง วันเท่ากันเรียงตามชื่อ", sortOk);
-check("ข้อ 471.6 กรองปีเทียบสี่ตัวแรกของวันออก และตัวกรองมีช่องปี", uj.includes('if (f.year && !(x?.releaseDate ?? "").startsWith(f.year)) return false;') && parts.includes("year: string;") && sp.includes('year: "", state: "all"'));
-check("ข้อ 471.6 แถบตัวกรองมีดรอปดาวน์กรองปีพร้อมจำนวนเรื่อง ปุ่มล้างตัวกรองล้างปีด้วย", parts.includes('<Dropdown label="กรองปี" value={p.filter.year}') && parts.includes("p.filter.year ||") && parts.includes('tag: "", year: "", state: "all", favOnly: false })') && parts.includes("note: String(yearN.get(y) ?? 0)"));
+check("ข้อ 471.6 กรองปีเทียบสี่ตัวแรกของวันออก และตัวกรองมีช่องปี", uj.includes('if (f.year && !(x?.releaseDate ?? "").startsWith(f.year)) return false;') && bar.includes("year: string;") && bar.includes('year: "", state: "all"') && sp.includes("useState<JavFilter>(NO_JAV_FILTER)"));
+check("ข้อ 471.6 แถบตัวกรองมีดรอปดาวน์กรองปีพร้อมจำนวนเรื่อง ปุ่มล้างตัวกรองล้างปีด้วย", bar.includes('<Dropdown label="กรองปี" value={p.filter.year}') && bar.includes("p.filter.year ||") && bar.includes('tag: "", year: "", state: "all", favOnly: false };') && bar.includes("onChange(NO_JAV_FILTER)") && bar.includes("note: String(yearN.get(y) ?? 0)"));
 check("ข้อ 471.6 วันออกไม่ขึ้นบนการ์ดชั้นวาง แต่ขึ้นในแผงรายละเอียดคำว่า วางขาย", !grid.includes("releaseDate") && parts.includes("วางขาย <span className=\"nw\">{meta.releaseDate}</span>"));
 check("ข้อ 471.6 แบ่งก้อน ShelfPage การ์ดเตือนย้ายไป ShelfNotices data-* เดิมครบ", ["data-link-resume", "data-drive-low-shelf", "data-drive-low-go", "data-drive-low-open", "data-drive-low-later", "data-drive-low-chip", "data-folder-missing"].every((x) => rd("src/pages/shelf/ShelfNotices.tsx").includes(x)) && !sp.includes("driveLater.add"));
 

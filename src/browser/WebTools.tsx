@@ -4,12 +4,24 @@
 import { useEffect, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { IbCrop, IbTick, IcClose } from "../components/icons";
+import { EV_PROFILE_READ } from "../lib/profileReview";
 import { EV_TOOLS_DO, EV_TOOLS_HELLO, EV_TOOLS_STATE, type PickKind, type WebToolsDo, type WebToolsState } from "../lib/webTools";
 
 const send = (d: WebToolsDo) => { void emit(EV_TOOLS_DO, d); };
 const KINDS: [PickKind, string][] = [["actresses", "ใส่เป็นนักแสดง"], ["title", "ใส่เป็นชื่อเรื่อง"], ["studio", "ใส่เป็นค่าย"], ["cover", "ใส่เป็นลิงก์ปก"]];
 
-export default function WebTools() {
+// แท็บที่เปิดหน้า minnano-av มีปุ่มอ่านประวัตินักแสดง ส่งไปหน้าต่างโปรแกรมขึ้นหน้าต่างให้อ่านและเลือกก่อนบันทึก
+// (BUGS ข้อ 584.122 พี่กัน "เอาปุ่มอ่านชข้อมูลจากเว็บ ไปไว้ที่เว็บด้วยสิ" · 584.123)
+function ProfileBtn() {
+  return (
+    <button type="button" className="btn btn-sm btn-main" title="อ่านประวัตินักแสดงจากหน้านี้ ขึ้นหน้าต่างในโปรแกรมให้อ่านและเลือกช่องก่อนบันทึก" onClick={() => { void emit(EV_PROFILE_READ, {}); }} data-web-profile-read>
+      <IbTick size={13} />อ่านประวัตินักแสดง
+    </button>
+  );
+}
+
+export default function WebTools(p: { url: string }) {
+  const isProfile = /minnano-av\.com/i.test(p.url);
   const [st, setSt] = useState<WebToolsState>(null);
   useEffect(() => {
     const un = listen<WebToolsState>(EV_TOOLS_STATE, (e) => setSt(e.payload));
@@ -18,10 +30,10 @@ export default function WebTools() {
     return () => { void un.then((f) => f()); };
   }, []);
 
-  if (!st) {
+  if (!st || isProfile) {
     return (
       <div className="bbar-tools" data-web-tools>
-        <span className="bbar-tools-idle">เปิดจากเรื่องในชั้นวางหรือหน้าต่างดึงข้อมูล ปุ่มอ่านข้อมูลของเรื่องจึงขึ้นตรงนี้</span>
+        {isProfile ? <ProfileBtn /> : <span className="bbar-tools-idle">เปิดจากเรื่องในชั้นวางหรือหน้าต่างดึงข้อมูล ปุ่มอ่านข้อมูลของเรื่องจึงขึ้นตรงนี้ หน้าประวัตินักแสดงของ minnano-av มีปุ่มอ่านประวัติ</span>}
       </div>
     );
   }

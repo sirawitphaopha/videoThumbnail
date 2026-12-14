@@ -78,6 +78,13 @@ export type LatestItem = { code: string; title: string; date: string; thumbUrl: 
 
 export type PrefixRow = { label: string; prefix: string; source: string; builtin: boolean };
 
+/** ประวัตินักแสดงจาก minnano-av (actress_profile.rs) ค่าที่เว็บไม่มีเป็นค่าว่างหรือ 0 */
+export type ActressProfile = { kanji: string; kana: string; roman: string; aliases: string[]; birth: string; height: number; bust: number; waist: number; hip: number; cup: string; blood: string; hometown: string; agency: string; active: string; debut: string; tags: string[]; photo: string; url: string; at: string };
+
+/** ผลทดสอบเว็บดึงข้อมูล (site_health.rs · BUGS ข้อ 584.130) */
+export type SiteResult = { site: string; code: string; status: "ok" | "notfound" | "blocked" | "down" | "skip"; ms: number; msg: string; fields: number; at: string };
+export type SiteHealthLog = { days: Record<string, SiteResult[]> };
+
 export type Actress = {
   name: string;
   romaji: string;
@@ -138,6 +145,22 @@ export const javApi = {
   downloadCover: (url: string, code: string) => call<string>("jav_download_cover", { url, code }),
   downloadCoverTo: (url: string, destPath: string) => call<string>("jav_download_cover_to", { url, destPath }),
   saveActressPhoto: (name: string, srcPath: string) => call<string>("jav_save_actress_photo", { name, srcPath }),
+  /** รูปทุกรูปของนักแสดงคนนี้ในเครื่อง · ดึงรูปจากลิงก์ คืนรายชื่อทั้งหมดหลังดึง · ลบรูปหนึ่งรูป (BUGS ข้อ 584.50 · actress_photos.rs) */
+  // ตอบค่าว่างเมื่อไหร่ถือเป็นรายการว่าง แผงนักแสดงไม่พัง (ระบบจำลองตอบ null ให้คำสั่งที่ไม่รู้จัก แผงนักแสดงอ่าน length ของ null แล้วพัง)
+  actressPhotoList: (name: string) => call<string[] | null>("jav_actress_photo_list", { name }).then((x) => x ?? []),
+  // ได้รูปทั้งหมดของคนนี้หลังดึง กับข้อความของลิงก์ที่ดึงไม่สำเร็จ (BUGS ข้อ 584.128)
+  actressPhotoFetch: (name: string, urls: string[]) => call<{ all: string[]; failed: string[] } | null>("jav_actress_photo_fetch", { name, urls }).then((x) => x ?? { all: [], failed: [] }),
+  actressPhotoRemove: (path: string) => call<void>("jav_actress_photo_remove", { path }),
+  /** จำนวนลิงก์รูปที่ยังไม่เคยดึงลงเครื่อง (BUGS ข้อ 584.65) */
+  // ประวัตินักแสดงจาก minnano-av อายุ ส่วนสูง สัดส่วน คัพ (BUGS ข้อ 584.94) · กุญแจเป็นชื่อบนการ์ด
+  actressProfiles: () => call<Record<string, ActressProfile> | null>("jav_actress_profiles").then((x) => x ?? {}),
+  // อ่านจากหน้าต่างเว็บยังไม่บันทึก ขึ้นหน้าต่างให้เลือกช่องก่อน แล้วบันทึก (BUGS ข้อ 584.123)
+  siteHealthGet: () => call<SiteHealthLog | null>("jav_site_health_get").then((x) => x ?? { days: {} }),
+  siteHealthRun: () => call<SiteResult[]>("jav_site_health_run"),
+  actressProfileRead: () => call<ActressProfile>("jav_actress_profile_read"),
+  actressProfileMatch: (profile: ActressProfile, names: string[]) => call<string[] | null>("jav_actress_profile_match", { profile, names }).then((x) => x ?? []),
+  actressProfileSave: (name: string, profile: ActressProfile) => call<void>("jav_actress_profile_save", { name, profile }),
+  actressPhotoPending: (name: string, urls: string[]) => call<number | null>("jav_actress_photo_pending", { name, urls }).then((x) => x ?? 0),
   cacheClear: () => call<number>("jav_cache_clear"),
   cacheInfo: () => call<{ files: number; bytes: number }>("jav_cache_info"),
   prefixList: () => call<PrefixRow[]>("jav_prefix_list"),
@@ -164,7 +187,7 @@ export const javApi = {
     call<RenamePreview[]>("jav_rename_preview", { items, pattern, nameMode }),
   renameApply: (items: { moviePath: string; newStem: string }[]) =>
     call<number>("jav_rename_apply", { items }),
-  webOpen: (site: "javbus" | "javlibrary" | "javdb", code: string, movieId: string) =>
+  webOpen: (site: "javbus" | "javlibrary" | "javdb" | "minnano", code: string, movieId: string) =>
     call<void>("jav_web_open", { site, code, movieId }),
   /** ส่งเรื่องกับรหัสของกล่องที่กด ฝั่ง Rust ไม่บันทึกถ้ารหัสบนหน้าเว็บไม่ตรง (AUDIT-2026-12-12 ข้อ 2) */
   webGrab: (movieId: string, code: string) => call<JavMeta>("jav_web_grab", { movieId, code }),

@@ -1,0 +1,205 @@
+//! ทดสอบตัวดึงทุกเว็บวันละครั้ง จดผลย้อนหลัง 31 วัน ให้หน้าตั้งค่าแสดงว่าวันนี้แต่ละเว็บเป็นยังไง และเดือนที่ผ่านมาเป็นยังไง
+//! (BUGS ข้อ 584.130 พี่กัน "อันนี้ดีเลย เอาเเละมันจะบันทึกใน log ได้ เเละมีหน้าเเสดงเรื่องนี้ว่า วันีนนี้ดุงเเล้วเป้นยังไง 1 เดือนย้อนหลังเป็นยังไง เอาไว้ที่หน้าตั้งค่า"
+//!  แนวคิดจาก JavSP ที่ทดสอบตัวดึงทุกวัน รู้ทันทีเมื่อเว็บเปลี่ยนหน้าตาจนตัวดึงพัง)
+//! ลองทีละเว็บด้วยรหัสตัวอย่างที่เว็บนั้นควรมี ผ่าน jav_fetch_one แบบ only ไม่อ่านไม่เขียนแคช ใช้ตัวคุมจังหวะของแต่ละเว็บเหมือนดึงจริง
+//! เก็บที่ AppData/cache/javmeta/site_health.json · จดสรุปลงบันทึกการใช้งาน
+//! ห้ามใช้ unsafe / unwrap / expect
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter};
+
+use crate::app::actlog;
+
+use super::fetch::cache_dir;
+use super::{JavMeta, jsonfile};
+
+/// เว็บกับรหัสตัวอย่างที่เว็บนั้นควรมี · FANZA ต้องมีกุญแจ ไม่มีกุญแจผลเป็น ข้าม
+pub const SAMPLES: [(&str, &str); 14] = [
+    ("r18.dev", "SSIS-001"),
+    ("JavDB", "SSIS-001"),
+    ("JavBus", "SSIS-001"),
+    ("JavLibrary", "SSIS-001"),
+    ("Jav321", "SSIS-001"),
+    ("libredmm", "SSIS-001"),
+    ("DLgetchu", "SSIS-001"),
+    ("FANZA", "SSIS-001"),
+    ("MGStage", "200GANA-2814"),
+    ("FC2", "FC2-PPV-3910421"),
+    ("Caribbeancom", "010120-001"),
+    ("1Pondo", "010120_001"),
+    ("Tokyo-Hot", "N1000"),
+    ("AVEntertainment", "010120-001"),
+];
+
+/// ผลของเว็บหนึ่งในวันหนึ่ง · status ok ได้ข้อมูล · notfound เว็บตอบแต่ไม่มีเรื่องนี้ · blocked เว็บกันเครื่องเรา · down เว็บล่มหรือเน็ตมีปัญหา · skip ไม่ได้ลอง
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SiteResult {
+    pub site: String,
+    pub code: String,
+    pub status: String,
+    pub ms: u64,
+    pub msg: String,
+    /// ช่องหลักที่ได้ ชื่อเรื่อง นักแสดง ปก วันออก ค่าย
+    pub fields: u32,
+    pub at: String,
+}
+
+/// ผลย้อนหลังแยกตามวัน ปปปป-ดด-วว
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HealthLog {
+    pub days: BTreeMap<String, Vec<SiteResult>>,
+}
+
+fn file_of(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(cache_dir(app)?.join("site_health.json"))
+}
+
+/// จัดข้อความผิดพลาดเป็นสถานะ
+pub(crate) fn classify(err: &str) -> &'static str {
+    let e = err.to_ascii_lowercase();
+    if err.contains("ไม่ได้ลองเว็บ") || err.contains("ไม่ได้ใส่กุญแจ")
+    {
+        "skip"
+    } else if err.contains("หาเว็บปลายทางไม่เจอ") || e.contains("timed out")
+    {
+        // ข้อความ DNS พ่วงคำว่า Cloudflare (DNS ของ Cloudflare) ต้องเช็กก่อนกลุ่มโดนบล็อก
+        "down"
+    } else if e.contains("403")
+        || e.contains("cloudflare")
+        || err.contains("บล็อก")
+        || err.contains("ด่าน")
+        || e.contains("just a moment")
+    {
+        "blocked"
+    } else if err.contains("ไม่มีเรื่อง")
+        || err.contains("ไม่พบ")
+        || err.contains("ไม่มีข้อมูล")
+        || e.contains("404")
+        || err.contains("ส่งเรื่องอื่นมา")
+    {
+        "notfound"
+    } else {
+        "down"
+    }
+}
+
+/// นับช่องหลักที่ได้ (ชื่อเรื่อง นักแสดง ปก วันออก ค่าย)
+pub(crate) fn field_count(m: &JavMeta) -> u32 {
+    let title = !m.title_orig.trim().is_empty() || !m.title_en.trim().is_empty();
+    [
+        title,
+        !m.actresses.is_empty(),
+        !m.cover_url.trim().is_empty(),
+        !m.release_date.trim().is_empty(),
+        !m.studio.trim().is_empty(),
+    ]
+    .iter()
+    .filter(|x| **x)
+    .count() as u32
+}
+
+/// ตัดวันที่เก่ากว่า 31 วันทิ้ง (เรียงตามวันที่ เก็บ 31 วันล่าสุด)
+pub(crate) fn keep_recent(log: &mut HealthLog) {
+    while log.days.len() > 31 {
+        let Some(first) = log.days.keys().next().cloned() else {
+            break;
+        };
+        log.days.remove(&first);
+    }
+}
+
+/// ผลย้อนหลังทั้งหมด/// วันที่ของรอบทดสอบ ใช้วันตามนาฬิกาเครื่องให้ตรงกับหน้าจอ · เดิมใช้วันตามเวลาสากล ช่วงเที่ยงคืนถึงเจ็ดโมงเช้าได้วันก่อน (BUGS ข้อ 584.130)
+pub(crate) fn run_day() -> String {
+    crate::app::actlog::now_local().ymd()
+}
+
+#[tauri::command]
+pub fn jav_site_health_get(app: AppHandle) -> Result<HealthLog, String> {
+    Ok(jsonfile::read_or_default(&file_of(&app)?))
+}
+
+/// ลองทุกเว็บตอนนี้ แล้วจดผลของวันนี้ทับผลเดิมของวันนี้ · ส่งเหตุการณ์ jav-site-health บอกว่ากำลังลองเว็บไหน
+#[tauri::command]
+pub async fn jav_site_health_run(app: AppHandle) -> Result<Vec<SiteResult>, String> {
+    let today = run_day();
+    let list: Vec<(&str, &str)> = SAMPLES.to_vec();
+    let total = list.len();
+    let mut out: Vec<SiteResult> = vec![];
+    for (i, (site, code)) in list.iter().enumerate() {
+        let _ = app.emit(
+            "jav-site-health",
+            serde_json::json!({ "site": site, "n": i + 1, "total": total }),
+        );
+        let t0 = std::time::Instant::now();
+        let res = super::fetch::jav_fetch_one(
+            app.clone(),
+            format!("health-{site}"),
+            (*code).to_string(),
+            true,
+            Some(false),
+            Some((*site).to_string()),
+        )
+        .await;
+        let ms = u64::try_from(t0.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let r = match res {
+            Ok(m) => SiteResult {
+                site: (*site).into(),
+                code: (*code).into(),
+                status: "ok".into(),
+                ms,
+                msg: String::new(),
+                fields: field_count(&m),
+                at: today.clone(),
+            },
+            Err(e) => {
+                // ปิดการออกเน็ตอยู่ ไม่ลองต่อ ไม่จดว่าทุกเว็บล่ม
+                if e.contains("ปิดการออกเน็ต") {
+                    return Err(e);
+                }
+                SiteResult {
+                    site: (*site).into(),
+                    code: (*code).into(),
+                    status: classify(&e).into(),
+                    ms,
+                    msg: e.chars().take(300).collect(),
+                    fields: 0,
+                    at: today.clone(),
+                }
+            }
+        };
+        out.push(r);
+    }
+    let keep = out.clone();
+    let day = today.clone();
+    jsonfile::update(&file_of(&app)?, |log: &mut HealthLog| {
+        log.days.insert(day, keep);
+        keep_recent(log);
+    })?;
+    let ok = out.iter().filter(|r| r.status == "ok").count();
+    let bad: Vec<String> = out
+        .iter()
+        .filter(|r| r.status != "ok" && r.status != "skip")
+        .map(|r| format!("{} {}", r.site, r.status))
+        .collect();
+    actlog::note(
+        "ทดสอบเว็บดึงข้อมูล",
+        &format!(
+            "ได้ {ok} จาก {total}{}",
+            if bad.is_empty() {
+                String::new()
+            } else {
+                format!(" · {}", bad.join(" · "))
+            }
+        ),
+    );
+    Ok(out)
+}
+
+#[cfg(test)]
+#[path = "site_health_tests.rs"]
+mod tests;

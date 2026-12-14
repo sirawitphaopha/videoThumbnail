@@ -1,0 +1,75 @@
+//! เทสตัวทดสอบเว็บทุกวัน (BUGS ข้อ 584.130 · site_health.rs)
+
+use super::*;
+
+/// ข้อความผิดพลาดจริงของตัวดึงแต่ละแบบ จัดเป็นสถานะที่ถูก
+#[test]
+fn classify_real_error_texts() {
+    assert_eq!(classify("รหัส SSIS-001 ไม่ได้ลองเว็บ FANZA"), "skip");
+    assert_eq!(
+        classify("MGStage บล็อก IP นอกญี่ปุ่น (ตั้ง Proxy ญี่ปุ่นในตั้งค่าได้)"),
+        "blocked"
+    );
+    assert_eq!(
+        classify("JavLibrary ติด Cloudflare เปิดเว็บนี้ในหน้าต่างเว็บผ่านด่านครั้งหนึ่ง"),
+        "blocked"
+    );
+    assert_eq!(
+        classify("curl: (22) The requested URL returned error: 403"),
+        "blocked"
+    );
+    assert_eq!(classify("ไม่พบรหัส SSIS-001 บน JavDB"), "notfound");
+    assert_eq!(classify("DLgetchu ไม่มีเรื่อง SSIS-001"), "notfound");
+    assert_eq!(
+        classify("curl: (22) The requested URL returned error: 404"),
+        "notfound"
+    );
+    assert_eq!(
+        classify("หาเว็บปลายทางไม่เจอ ทั้ง DNS ของเครื่องและ DNS ของ Cloudflare"),
+        "down"
+    );
+    assert_eq!(classify("curl: (28) Operation timed out"), "down");
+}
+
+/// นับช่องหลักที่ได้
+#[test]
+fn field_count_counts_core_fields() {
+    let mut m = JavMeta::default();
+    assert_eq!(field_count(&m), 0);
+    m.title_en = "x".into();
+    m.cover_url = "https://x".into();
+    m.studio = "S1".into();
+    assert_eq!(field_count(&m), 3);
+}
+
+/// เก็บแค่ 31 วันล่าสุด ตัดวันเก่าทิ้ง
+#[test]
+fn keep_only_31_recent_days() {
+    let mut log = HealthLog::default();
+    for d in 1..=40 {
+        log.days.insert(format!("2026-11-{d:02}"), vec![]);
+    }
+    keep_recent(&mut log);
+    assert_eq!(log.days.len(), 31);
+    assert_eq!(
+        log.days.keys().next().map(String::as_str),
+        Some("2026-11-10")
+    );
+}
+
+/// ทุกเว็บตัวอย่างมีรหัส ไม่ซ้ำชื่อ
+#[test]
+fn samples_have_codes_and_unique_sites() {
+    let mut seen = std::collections::HashSet::new();
+    for (s, c) in SAMPLES {
+        assert!(!c.is_empty(), "{s} ไม่มีรหัสตัวอย่าง");
+        assert!(seen.insert(s), "{s} ซ้ำ");
+    }
+}
+
+/// วันที่ของผลทดสอบตรงกับวันตามนาฬิกาเครื่อง (หน้าจอใช้วันตามเครื่องเช็กว่าวันนี้ลองแล้วหรือยัง)
+/// เดิมใช้วันตามเวลาสากล ช่วงเที่ยงคืนถึงเจ็ดโมงเช้าเวลาไทยได้วันก่อน ลองซ้ำทุกครั้งที่เปิดโปรแกรม (BUGS ข้อ 584.130)
+#[test]
+fn run_day_is_local_day() {
+    assert_eq!(run_day(), crate::app::actlog::now_local().ymd());
+}

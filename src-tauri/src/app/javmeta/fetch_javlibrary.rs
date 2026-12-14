@@ -1,10 +1,18 @@
 //! ตัวแกะหน้าค้นหากับหน้าข้อมูลหนังของ JavLibrary · แยกจาก fetch_html.rs 12 ธ.ค. 2569 เนื้อเดิมไม่แก้ ยกเว้นช่องนักแสดง
-//! ช่องนักแสดงอ่านชื่ออื่นด้วย JavLibrary เขียนชื่ออื่นต่อท้ายชื่อนักแสดงใน `<span class="alias">` เช่น Kurimiya Futaba
+//! ช่องนักแสดงอ่านชื่ออื่นด้วย JavLibrary เขียนชื่ออื่นต่อท้ายชื่อนักแสดงใน `<span id="alias…">(ชื่อเก่า)</span>` เช่น Kurimiya Futaba
 //! ตามด้วย Mochino Yogi กับ Shitara Yuuhi (BUGS ข้อ 395 พี่กันส่งภาพ) · ห้ามใช้ unsafe / unwrap / expect
 
 use super::fetch_html::{attr_value, between, extract_anchors, norm_code, push_actress, strip_tags};
 use super::fields::{minutes_of, rating10};
 use super::{Actress, JavMeta};
+
+/// ตำแหน่งชิ้นชื่ออื่นตัวแรก · id="alias…" แบบหน้าจริง หรือ class="alias" แบบเดิม
+fn alias_at(s: &str) -> Option<usize> {
+    match (s.find("id=\"alias"), s.find("class=\"alias\"")) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
+}
 
 /// ช่องนักแสดงของ JavLibrary คนละ `<span class="cast">` ข้างในมีชื่อหลัก (`class="star"`) กับชื่ออื่น (`class="alias"`)
 /// หน้าที่ไม่มีโครงนี้ อ่านชื่อจากลิงก์ทั้งช่องแบบเดิม
@@ -23,7 +31,8 @@ pub(super) fn parse_cast(c: &str) -> Vec<Actress> {
         if !name.is_empty() && !out.iter().any(|a| a.name == name) {
             let mut aliases = Vec::new();
             let mut ar = one;
-            while let Some(j) = ar.find("class=\"alias\"") {
+            // หน้าจริงเขียน <span id="alias47523">(Aoi Shino)</span> ไม่มีคลาส alias รับทั้งสองแบบ (BUGS ข้อ 584.35 · เดิมหาแค่ class="alias" ชื่อเก่าหายทุกคน)
+            while let Some(j) = alias_at(ar) {
                 let tail = &ar[j..];
                 let Some(gt) = tail.find('>') else { break };
                 let Some(close) = tail[gt + 1..].find("</span>") else { break };

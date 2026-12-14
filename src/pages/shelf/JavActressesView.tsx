@@ -1,11 +1,14 @@
 /* แท็บ "นักแสดงที่ชอบ" ในคลังหนังผู้ใหญ่ — รวมนักแสดงที่กดหัวใจไว้ พร้อมใส่/เปลี่ยนรูปนักแสดงและกดกรองดูหนังได้ทันที */
 import { useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
-import { IbTrash, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
+import { IbTrash, IcLike, IcPoster, IcShelf, LIKE_PINK } from "../../components/icons";
 import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
 import { actressIs, aliasesOf, aliasKey, canonName } from "../../lib/actressAlias";
 import JavActressCrop from "./JavActressCrop";
+import type { ActFilter } from "./JavActressBar";
+import { isWebPhoto } from "../../lib/actressPhotos";
+import { matchProfile, useActressProfiles } from "../../lib/actressProfiles";
 import { useSettings } from "../../lib/settings";
 import { soundMatch } from "../../lib/phonetic";
 import { L } from "../../lib/ctxLabels";
@@ -19,12 +22,15 @@ export default function JavActressesView(p: {
   selActress: string | null;
   onSelActress: (name: string) => void;
   onSelectActress: (name: string) => void;
+  /** ตัวกรองจากแถบตรึงด้านบน (BUGS ข้อ 584.56 · JavActressBar.tsx) */
+  filter: ActFilter;
 }) {
   const { settings, update } = useSettings();
   const favs = settings?.javFavActresses ?? [];
   const photos = settings?.javActressPhotos ?? {};
   const [ctx, setCtx] = useState<{ name: string; count: number; hasPhoto: boolean; x: number; y: number } | null>(null);
   const [cropReq, setCropReq] = useState<{ name: string; path: string } | null>(null);
+  const favOnly = p.filter.favOnly;
   const q = p.query.trim().toLowerCase();
 
   // คนเดียวหลายชื่อที่กดหัวใจไว้ทั้งชื่อเก่าและชื่อใหม่ รวมเป็นการ์ดเดียวชื่อหลักของกลุ่ม · ค้นด้วยชื่ออื่นก็เจอ (BUGS ข้อ 395)
@@ -50,11 +56,19 @@ export default function JavActressesView(p: {
       const matched = p.movies.filter((m) => (p.javMap[m.id]?.actresses ?? []).some((a) => actressIs(a, name)));
       const studios = [...new Set(matched.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
       const photoPath = getActressPhoto(photos, name) ?? null;
-      return { name, count: matched.length, studios, photoUrl: thumbUrl(photoPath), hasPhoto: !!photoPath };
+      // ชื่อญี่ปุ่นของคนนี้จากข้อมูลเรื่อง ขึ้นใต้ชื่อโรมันในการ์ด (BUGS ข้อ 584.54 พี่กัน "เอาชื่อญี่ปุ่นด้วย")
+      const kanji = matched.flatMap((m) => p.javMap[m.id]?.actresses ?? []).find((a) => actressIs(a, name) && a.kanji.trim() && a.kanji.trim() !== name)?.kanji.trim() ?? "";
+      return { name, kanji, count: matched.length, studios, photoUrl: thumbUrl(photoPath), hasPhoto: !!photoPath, photoWeb: isWebPhoto(photoPath) };
     });
   };
-  const items = rank(favs);
-  const others = rank(libNames);
+  // ตัวกรองค่าย รูป และการเรียงจากแถบตรึง (BUGS ข้อ 584.56)
+  const f = p.filter.photo;
+  const profiles = useActressProfiles();
+  const keep = (x: { name: string; studios: string[]; hasPhoto: boolean; photoWeb: boolean }) => matchProfile(profiles[x.name.trim()], p.filter) && (!p.filter.studio || x.studios.includes(p.filter.studio))
+    && (f === "all" || (f === "has" && x.hasPhoto) || (f === "none" && !x.hasPhoto) || (f === "web" && x.hasPhoto && x.photoWeb) || (f === "own" && x.hasPhoto && !x.photoWeb));
+  const order = <T extends { count: number }>(xs: T[]) => (p.filter.sort === "count" && !q ? [...xs].sort((a, b) => b.count - a.count) : xs);
+  const items = order(rank(favs).filter(keep));
+  const others = order(rank(libNames).filter(keep));
 
   const pickPhoto = async (name: string) => {
     const picked = await pickFile("image");
@@ -99,7 +113,8 @@ export default function JavActressesView(p: {
                 <span>ยังไม่มีรูป</span>
     </div>
             )}
-            <button
+            {/* หัวใจลอยบนรูปเฉพาะแบบดูแค่รูป แบบปกติย้ายลงแถวปุ่มข้างล่าง (BUGS ข้อ 584.54 พี่กัน "เอาปุ่มหัวใจไปไว้ใต้") */}
+            {p.onlyImages && <button
               type="button"
               className={"javact-heart" + (fav ? "" : " off")}
               title={fav ? "นำออกจากนักแสดงที่ชอบ" : "เพิ่มเป็นนักแสดงที่ชอบ"}
@@ -109,26 +124,33 @@ export default function JavActressesView(p: {
               data-jav-act-heart={fav ? "on" : "off"}
             >
               <IcLike size={14} fill={fav} stroke={fav ? LIKE_PINK : "currentColor"} />
-            </button>
+            </button>}
     </div>
           {!p.onlyImages && (
             <div className="javact-info" onClick={(e) => e.stopPropagation()}>
-              <div className="javact-name" title={it.name}>{it.name}</div>
+              {/* หัวใจท้ายแถวชื่อ ใต้รูป แถวปุ่มไม่เบียด (BUGS ข้อ 584.54 584.58 · รอบแรกใส่ในแถวปุ่ม ปุ่มดูหนังโดนบีบ) */}
+              <div className="javact-namerow">
+                <div>
+                  <div className="javact-name" title={it.name}>{it.name}</div>
+                  {it.kanji && <div className="javact-kanji" lang="ja" title={it.kanji} data-jav-act-kanji>{it.kanji}</div>}
+                </div>
+                <button type="button" className={"btn btn-sm javact-heart2" + (fav ? " on" : "")} title={fav ? "นำออกจากนักแสดงที่ชอบ" : "เพิ่มเป็นนักแสดงที่ชอบ"} aria-label={fav ? "นำออกจากนักแสดงที่ชอบ" : "เพิ่มเป็นนักแสดงที่ชอบ"} aria-pressed={fav}
+                  onClick={() => void update({ javFavActresses: toggleFavActress(favs, it.name) })} data-jav-act-heart={fav ? "on" : "off"}>
+                  <IcLike size={14} fill={fav} stroke={fav ? LIKE_PINK : "currentColor"} />
+                </button>
+              </div>
               <div className="small" style={{ color: "var(--txt2)" }}>
-                {it.count} เรื่อง{it.studios.length > 0 ? ` ค่าย ${it.studios.slice(0, 2).join(", ")}` : ""}
+                {/* จำนวนเรื่องเป็นป้ายเล็ก แยกจากชื่อค่าย (BUGS ข้อ 584.95 พี่กัน "จำนวนเรื่อง ใส่การ์ดเล็กๆ") */}
+                <span className="javact-count" data-jav-act-count>{it.count} เรื่อง</span>{it.studios.length > 0 ? ` ค่าย ${it.studios.slice(0, 2).join(", ")}` : ""}
     </div>
               <div className="javact-acts">
                 <button type="button" className="btn btn-main btn-sm" style={{ flex: 1 }} onClick={() => p.onSelActress(it.name)}>
-                  ดูหนัง ({it.count})
+                  <IcShelf size={13} />ดูหนัง ({it.count})
                 </button>
-                <button type="button" className="btn btn-ghost btn-sm" title={it.hasPhoto ? "เปลี่ยนรูปนักแสดง" : "ใส่รูปนักแสดง"} onClick={() => void pickPhoto(it.name)}>
-                  <IcPoster size={13} />{it.hasPhoto ? "เปลี่ยนรูป" : "ใส่รูป"}
+                <button type="button" className="btn btn-ghost btn-sm" title={it.hasPhoto ? "ใส่รูปนักแสดงเอง เลือกรูปจากเครื่องแล้วครอป รูปเดิมยังอยู่" : "ใส่รูปนักแสดง"} onClick={() => void pickPhoto(it.name)}>
+                  <IcPoster size={13} />ใส่รูปเอง
                 </button>
-                {it.hasPhoto && (
-                  <button type="button" className="btn btn-ghost btn-sm" title="ลบรูป" aria-label="ลบรูป" onClick={() => void clearPhoto(it.name)}>
-                    <IbTrash size={13} />
-                  </button>
-                )}
+                {/* ปุ่มลบรูปย้ายไปแผงนักแสดงกับเมนูคลิกขวา การ์ดแคบใส่สามปุ่มแล้วปุ่มดูหนังโดนตัด (BUGS ข้อ 584.54) */}
     </div>
     </div>
           )}
@@ -138,6 +160,7 @@ export default function JavActressesView(p: {
 
   return (
     <div className="javact-page" data-jav-actresses>
+      {/* ปุ่มดึงรูปนักแสดงทุกคนที่ยังไม่มีรูป แบบปุ่มดึงข้อมูลจากรหัส (BUGS ข้อ 584.50) */}
       {favs.length === 0 && (
         <div className="small javact-hint" data-jav-actresses-empty>ยังไม่มีนักแสดงที่กดหัวใจไว้ กดหัวใจบนรูปนักแสดงข้างล่างเพื่อเพิ่มเข้ากลุ่มที่ชอบ</div>
       )}
@@ -145,7 +168,7 @@ export default function JavActressesView(p: {
         <div className="javact-head">นักแสดงที่ชอบ ({items.length})</div>
         <div className={"javact-grid size-" + p.size + (p.onlyImages ? " only" : "")} data-jav-actresses-fav>{items.map((it) => card(it, true))}</div>
       </>}
-      {others.length > 0 && <>
+      {!favOnly && others.length > 0 && <>
         <div className="javact-head">นักแสดงอื่นในคลัง ({others.length})</div>
         <div className={"javact-grid size-" + p.size + (p.onlyImages ? " only" : "")} data-jav-actresses-others>{others.map((it) => card(it, false))}</div>
       </>}

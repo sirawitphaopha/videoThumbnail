@@ -36,7 +36,7 @@ import { useCenterOnView, useKeepSel } from "./useKeepSel";
 import type { Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
-import { JavFilterBar, type JavFilter } from "./JavParts";
+import { JavFilterBar, NO_JAV_FILTER, type JavFilter } from "./JavFilterBar";
 import JavBatchDialog from "./JavBatchDialog";
 import JavRenameDialog from "./JavRenameDialog";
 
@@ -52,7 +52,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
   const jav = useJavMeta();
   const javNameMode = settings?.javNameMode ?? "romaji";
   const javFavs = settings?.javFavActresses ?? [];
-  const [javFilter, setJavFilter] = useState<JavFilter>({ actress: "", studio: "", tag: "", year: "", state: "all", favOnly: false });
+  const [javFilter, setJavFilter] = useState<JavFilter>(NO_JAV_FILTER);
   const [onlyImages, setOnlyImages] = useState(false);
   const [importingNfo, setImportingNfo] = useState(false);
   const [batchMovies, setBatchMovies] = useState<Movie[] | null>(null);
@@ -211,9 +211,13 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
         {/* key ต่อเรื่อง สลับเรื่องแล้วสร้างแผงกับปุ่มใหม่ ไม่ใช้ปุ่มเดิมซ้ำ (เดิมปุ่มชมพูค่อย ๆ เปลี่ยนเป็นเขียวตอนสลับเรื่อง) */}
         {selected && (
           <Detail key={selected.id} m={selected} adult={adult}
-            onFilterActress={adult ? (name) => setJavFilter((f) => ({ ...f, actress: name })) : undefined}
-            onFilterStudio={adult ? (name) => setJavFilter((f) => ({ ...f, studio: name })) : undefined}
-            onFilterTag={adult ? (tag) => setJavFilter((f) => ({ ...f, tag })) : undefined}
+            // กดชื่อเดิมซ้ำเลิกกรอง (BUGS ข้อ 584.36 พี่กัน "กดอีกรอบมันต้องยอกลเลิกกรอง")
+            onFilterActress={adult ? (name) => setJavFilter((f) => ({ ...f, actress: f.actress === name ? "" : name })) : undefined}
+            onFilterStudio={adult ? (name) => setJavFilter((f) => ({ ...f, studio: f.studio === name ? "" : name })) : undefined}
+            onFilterLabel={adult ? (name) => setJavFilter((f) => ({ ...f, label: f.label === name ? "" : name })) : undefined}
+            onFilterSeries={adult ? (name) => setJavFilter((f) => ({ ...f, series: f.series === name ? "" : name })) : undefined}
+            onFilterTag={adult ? (tag) => setJavFilter((f) => ({ ...f, tag: f.tag === tag ? "" : tag })) : undefined}
+            javActive={adult ? javFilter : undefined}
             onOpenBatch={adult ? () => setBatchMovies([selected]) : undefined}
             onOpenRename={adult ? () => setRenameMovies([selected]) : undefined}
             showFrames={settings?.showFrames ?? false} scanning={scanning} reminder={reminder} onPage={onPage} onCheck={onCheck} onGraph={onGraph} onBitrate={onBitrate} onAv={onAv} onPoster={onPoster} onMerge={onMerge} onInfo={() => onInfo(selected.id)} onClose={() => setSel(null)}

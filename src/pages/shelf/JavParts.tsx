@@ -1,140 +1,26 @@
 /* ส่วนเสริมของหน้าคลังหนังผู้ใหญ่ (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md ขั้น 2)
-   แถบกรองนักแสดง/สตูดิโอ · การ์ดข้อมูลในแผงรายละเอียดขวา (Detail.tsx) · หน้าต่างแก้ข้อมูลรายเรื่อง */
+   แถบกรองย้ายไป JavFilterBar.tsx · การ์ดข้อมูลในแผงรายละเอียดขวา (Detail.tsx) · หน้าต่างแก้ข้อมูลรายเรื่อง */
 import { useEffect, useState } from "react";
 import Dialog from "../../components/Dialog";
-import Dropdown from "../../components/Dropdown";
 import ThaiInput from "../../components/ThaiInput";
-import { IbPencil, IbTick, IcFile, IcLike, IcLink, IcPoster, IcRefresh, IcSearch, IcDownload, LIKE_PINK } from "../../components/icons";
+import { IbPencil, IbTick, IcFile, IcLike, IcLink, IcRefresh, IcSearch, IcDownload, LIKE_PINK } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel, isFavActress, toggleFavActress, useJavMeta } from "../../lib/javMeta";
-import { favPeople } from "../../lib/actressAlias";
+import { aliasesOf } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
 import JavWebDialog from "./JavWebDialog";
 import JavRefetchFields, { type RefetchField } from "./JavRefetchFields";
 
-/** year ปีที่วางขาย สี่หลักจากวันออก ว่างคือทุกปี (BUGS ข้อ 471.6) */
-export type JavFilter = { actress: string; studio: string; tag: string; year: string; state: "all" | "has" | "none"; favOnly: boolean };
-
-export function JavFilterBar(p: {
-  movies: Movie[];
-  onlyImages: boolean;
-  onOnlyImages: () => void;
-  filter: JavFilter;
-  onChange: (f: JavFilter) => void;
-  onImportAll: () => void;
-  onOpenBatch: () => void;
-  onOpenRename: () => void;
-  importing: boolean;
-}) {
-  const { map } = useJavMeta();
-  const { settings } = useSettings();
-  const mode = settings?.javNameMode ?? "romaji";
-  const favs = settings?.javFavActresses ?? [];
-
-  // จำนวนเรื่องของแต่ละนักแสดง ค่าย แท็ก ชิดขวาสุดของแถวในดรอปดาวน์ (BUGS ข้อ 399 พี่กัน "ใส่จำนวน" · 399.2 "เอาเลข ฝั่งขวาสุด")
-  const tally = (list: string[]) => { const c = new Map<string, number>(); for (const x of list) c.set(x, (c.get(x) ?? 0) + 1); return c; };
-  const actN = tally(p.movies.flatMap((m) => [...new Set((map[m.id]?.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean))]));
-  // ค่ายเดียวกันตัวพิมพ์ต่างตามเว็บ (Prestige กับ PRESTIGE) นับเป็นค่ายเดียว ชื่อที่ขึ้นใช้แบบที่เจอบ่อยสุด (BUGS ข้อ 424 พี่กัน "ต้องตัวเดียวกัน")
-  const stuRaw = tally(p.movies.map((m) => map[m.id]?.studio ?? "").filter(Boolean));
-  const stuName = new Map<string, string>();
-  for (const [name, n] of stuRaw) { const k = name.toLowerCase(), cur = stuName.get(k); if (!cur || (stuRaw.get(cur) ?? 0) < n) stuName.set(k, name); }
-  const stuN = new Map<string, number>();
-  for (const [name, n] of stuRaw) { const show = stuName.get(name.toLowerCase()) ?? name; stuN.set(show, (stuN.get(show) ?? 0) + n); }
-  const tagN = tally(p.movies.flatMap((m) => [...new Set(map[m.id]?.tags ?? [])]).filter(Boolean));
-  const actresses = [...new Set(
-    p.movies.flatMap((m) => (map[m.id]?.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean)),
-  )].sort((a, b) => {
-    const fa = isFavActress(favs, a) ? 0 : 1;
-    const fb = isFavActress(favs, b) ? 0 : 1;
-    return fa !== fb ? fa - fb : a.localeCompare(b);
-  });
-
-  const studios = [...stuN.keys()].sort((a, b) => a.localeCompare(b));
-
-  const tags = [...new Set(
-    p.movies.flatMap((m) => map[m.id]?.tags ?? []).filter(Boolean),
-  )].sort((a, b) => a.localeCompare(b));
-
-  // เรียงตามชื่อหรือตามจำนวนเรื่อง ใช้ร่วมกันทั้งสามดรอปดาวน์ จำไว้ในเครื่อง (BUGS ข้อ 399.1 พี่กัน "กดเรียง เเละค้นหาได้")
-  const [sortBy, setSortBy] = useState<"name" | "count">(() => (localStorage.getItem("javFilterSort") === "count" ? "count" : "name"));
-  const setSort = (v: "name" | "count") => { setSortBy(v); localStorage.setItem("javFilterSort", v); };
-  const order = (list: string[], n: Map<string, number>) => (sortBy === "count" ? [...list].sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0) || a.localeCompare(b)) : list);
-  const sortTools = (
-    <div className="ddsort" role="group" aria-label="เรียงรายการ">
-      <span className="small">เรียง</span>
-      <button type="button" className={"btn btn-sm " + (sortBy === "name" ? "btn-main" : "btn-ghost")} aria-pressed={sortBy === "name"} onClick={() => setSort("name")} data-ddsort="name">ตามชื่อ</button>
-      <button type="button" className={"btn btn-sm " + (sortBy === "count" ? "btn-main" : "btn-ghost")} aria-pressed={sortBy === "count"} onClick={() => setSort("count")} data-ddsort="count">ตามจำนวนเรื่อง</button>
-    </div>
-  );
-  const actOpts = [
-    { value: "", label: `นักแสดงทั้งหมด (${actresses.length})` },
-    ...order(actresses, actN).map((a) => ({ value: a, label: `${isFavActress(favs, a) ? "♥ " : ""}${a}`, note: String(actN.get(a) ?? 0) })),
-  ];
-  const stuOpts = [{ value: "", label: `สตูดิโอทั้งหมด (${studios.length})` }, ...order(studios, stuN).map((s) => ({ value: s, label: s, note: String(stuN.get(s) ?? 0) }))];
-  const tagOpts = [{ value: "", label: `แท็กทั้งหมด (${tags.length})` }, ...order(tags, tagN).map((t) => ({ value: t, label: `#${t}`, note: String(tagN.get(t) ?? 0) }))];
-  // ปีที่วางขาย ใหม่ไปเก่า พร้อมจำนวนเรื่องชิดขวา (BUGS ข้อ 471.6 พี่กันสั่ง "กรองตามปีได้") · เรื่องที่ไม่มีวันออกไม่นับ
-  const yearN = tally(p.movies.map((m) => (map[m.id]?.releaseDate ?? "").slice(0, 4)).filter((y) => /^\d{4}$/.test(y)));
-  const yearOpts = [{ value: "", label: `ทุกปี (${yearN.size})` }, ...[...yearN.keys()].sort((a, b) => b.localeCompare(a)).map((y) => ({ value: y, label: `ปี ${y}`, note: String(yearN.get(y) ?? 0) }))];
-  const stOpts: { value: "all" | "has" | "none"; label: string }[] = [
-    { value: "all", label: "ข้อมูลทั้งหมด" },
-    { value: "has", label: "มีข้อมูลแล้ว" },
-    { value: "none", label: "ยังไม่มีข้อมูล" },
-  ];
-
-  const hasAny = !!(p.filter.actress || p.filter.studio || p.filter.tag || p.filter.year || p.filter.favOnly || p.filter.state !== "all");
-
-  return (
-    <div className="javbar" data-jav-bar>
-      <Dropdown label="กรองนักแสดง" search hint="ค้นชื่อนักแสดง" tools={sortTools} value={p.filter.actress} onChange={(v) => p.onChange({ ...p.filter, actress: v })} options={actOpts} />
-      <button
-        type="button"
-        className={p.filter.favOnly ? "btn btn-main btn-sm" : "btn btn-ghost btn-sm"}
-        aria-pressed={p.filter.favOnly}
-        title="แสดงเฉพาะเรื่องที่มีนักแสดงที่กดหัวใจไว้"
-        onClick={() => p.onChange({ ...p.filter, favOnly: !p.filter.favOnly })}
-      >
-        <IcLike size={14} fill={p.filter.favOnly || favs.length > 0} stroke={p.filter.favOnly ? "#fff" : LIKE_PINK} />
-        นักแสดงที่ชอบ{favs.length > 0 ? ` (${favPeople(favs)})` : ""}
-      </button>
-      <Dropdown label="กรองสตูดิโอ" search hint="ค้นชื่อค่าย" tools={sortTools} value={p.filter.studio} onChange={(v) => p.onChange({ ...p.filter, studio: v })} options={stuOpts} />
-      <Dropdown label="กรองแท็ก" search hint="ค้นแท็ก" tools={sortTools} value={p.filter.tag} onChange={(v) => p.onChange({ ...p.filter, tag: v })} options={tagOpts} />
-      <Dropdown label="กรองปี" value={p.filter.year} onChange={(v) => p.onChange({ ...p.filter, year: v })} options={yearOpts} />
-      <Dropdown label="สถานะข้อมูล" value={p.filter.state} onChange={(v) => p.onChange({ ...p.filter, state: v })} options={stOpts} />
-      {hasAny && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onChange({ actress: "", studio: "", tag: "", year: "", state: "all", favOnly: false })}>ล้างตัวกรอง</button>
-      )}
-      <span style={{ flex: 1 }} />
-      <button
-        type="button"
-        className={p.onlyImages ? "btn btn-main btn-sm" : "btn btn-ghost btn-sm"}
-        aria-pressed={p.onlyImages}
-        title="ซ่อนข้อความ แสดงเฉพาะรูปปก"
-        onClick={p.onOnlyImages}
-      >
-        <IcPoster size={14} />ดูแค่รูป
-      </button>
-      {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล (BUGS ข้อ 369.6) */}
-      <button type="button" className={"btn btn-sm " + (p.importing || p.movies.length === 0 ? "btn-wait" : "btn-ghost")} aria-disabled={p.importing || p.movies.length === 0 || undefined}
-        title={p.importing ? "กำลังอ่าน .nfo รอให้เสร็จก่อน" : p.movies.length === 0 ? "ยังไม่มีเรื่องในคลังนี้" : undefined} onClick={() => { if (!p.importing && p.movies.length) p.onImportAll(); }}>
-        {p.importing ? <span className="spinner" /> : <IcFile size={14} />}
-        {p.importing ? "กำลังอ่าน .nfo…" : "นำเข้า .nfo ทั้งหมด"}
-      </button>
-      <button type="button" className={"btn btn-sm " + (p.movies.length === 0 ? "btn-wait" : "btn-ghost")} aria-disabled={p.movies.length === 0 || undefined} title={p.movies.length === 0 ? "ยังไม่มีเรื่องในคลังนี้" : undefined} onClick={() => { if (p.movies.length) p.onOpenRename(); }}>
-        <IbPencil size={14} />ตั้งชื่อตามรหัส
-      </button>
-      <button type="button" className={"btn btn-sm " + (p.movies.length === 0 ? "btn-wait" : "btn-main")} aria-disabled={p.movies.length === 0 || undefined} title={p.movies.length === 0 ? "ยังไม่มีเรื่องในคลังนี้" : undefined} onClick={() => { if (p.movies.length) p.onOpenBatch(); }}>
-        {/* ลูกศรลงแบบปุ่มดึงในหน้าต่างดึงข้อมูล ไม่ใช่แว่นขยาย (BUGS ข้อ 584.31 พี่กัน "เปลี่ยน icon") */}
-        <IcDownload size={14} />ดึงข้อมูลจากรหัส ({p.movies.length})
-      </button>
-    </div>
-  );
-}
-
 export function JavDetailCard(p: {
   m: Movie;
   onFilterActress?: (name: string) => void;
+  /** ตัวกรองที่ใช้อยู่ ชิปที่ตรงไฮไลต์ บอกว่ากดซ้ำเพื่อเลิกกรอง (BUGS ข้อ 584.36) */
+  active?: { actress: string; studio: string; label: string; series: string; tag: string };
   onFilterStudio?: (name: string) => void;
+  /** กดป้ายหรือซีรีส์เพื่อกรอง (BUGS ข้อ 584.143) */
+  onFilterLabel?: (name: string) => void;
+  onFilterSeries?: (name: string) => void;
   onFilterTag?: (tag: string) => void;
   onOpenBatch?: () => void;
   onOpenRename?: () => void;
@@ -191,7 +77,7 @@ export function JavDetailCard(p: {
           <div className="small" style={{ color: "var(--txt2)" }}>วางขาย <span className="nw">{meta.releaseDate}</span></div>
         ) : null}
         {!meta && <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่มีข้อมูลเรื่องนี้ กดแก้ข้อมูลหรืออ่านจากไฟล์ .nfo</div>}
-        {(meta?.actresses.length || meta?.studio || meta?.tags.length) ? (
+        {(meta?.actresses.length || meta?.studio || meta?.label || meta?.series || meta?.tags.length) ? (
           <div className="javchips">
             {meta && meta.actresses.length === 0 && (
               // เว็บไม่บอกชื่อนักแสดง กดแล้วเปิดเว็บหาข้อมูล ลากกรอบตรงรายชื่อหรืออ่านทั้งหน้า เติมเฉพาะช่องที่ว่าง (BUGS ข้อ 394.1)
@@ -200,10 +86,13 @@ export function JavDetailCard(p: {
             {meta?.actresses.map((a, i) => {
               const lbl = actressLabel(a, mode);
               const fav = isFavActress(favs, lbl);
+              // ชื่ออื่นจากตัวรวมชื่อ ทั้งที่เว็บบอกและที่ตั้งเอง ต่อท้ายในวงเล็บสีจาง ชี้แล้วเห็นทุกชื่อ (BUGS ข้อ 584.46 พี่กัน "เอาใส่ที่รายละเอียดหนังด้วย")
+              // เทียบตัวสะกดตรง ๆ ห้ามใช้ aliasKey เพราะคืนกุญแจของทั้งกลุ่ม ชื่อเก่าได้กุญแจเดียวกับชื่อหลักแล้วโดนตัดหมด
+              const alts = aliasesOf(lbl).map((x) => x.name).filter((x) => x.trim().toLowerCase() !== lbl.trim().toLowerCase());
               return (
-                <span key={lbl + i} className={"javchip act javchip-wrap" + (fav ? " fav" : "")}>
-                  <button type="button" className="javchip-btn" title="กดเพื่อกรองเฉพาะเรื่องของนักแสดงคนนี้" onClick={() => p.onFilterActress?.(lbl)}>
-                    {lbl}
+                <span key={lbl + i} className={"javchip act javchip-wrap" + (fav ? " fav" : "") + (p.active?.actress === lbl ? " on" : "")}>
+                  <button type="button" className="javchip-btn" aria-pressed={p.active?.actress === lbl} title={(alts.length ? `ชื่ออื่น ${alts.join(", ")}\n` : "") + (p.active?.actress === lbl ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะเรื่องของนักแสดงคนนี้")} onClick={() => p.onFilterActress?.(lbl)} data-jav-chip-act>
+                    {lbl}{alts.length > 0 && <span className="javchip-alias" data-jav-chip-alias>({alts[0]}{alts.length > 1 ? ` +${alts.length - 1}` : ""})</span>}
                   </button>
                   <button type="button" className="javchip-heart" aria-label={fav ? "เลิกกดหัวใจ" : "กดหัวใจนักแสดง"} aria-pressed={fav} title={fav ? "เลิกกดหัวใจ" : "กดหัวใจนักแสดงที่ชอบ"} onClick={() => void update({ javFavActresses: toggleFavActress(favs, lbl) })}>
                     <IcLike size={12} fill={fav} stroke={fav ? LIKE_PINK : "currentColor"} />
@@ -212,12 +101,23 @@ export function JavDetailCard(p: {
               );
             })}
             {meta?.studio && (
-              <button type="button" className="javchip studio" title="กดเพื่อกรองเฉพาะค่ายนี้" onClick={() => p.onFilterStudio?.(meta.studio)}>
-                {meta.studio}
+              <button type="button" className={"javchip studio" + (p.active?.studio === meta.studio ? " on" : "")} aria-pressed={p.active?.studio === meta.studio} title={p.active?.studio === meta.studio ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะค่ายนี้"} onClick={() => p.onFilterStudio?.(meta.studio)} data-jav-chip-studio>
+                <span className="javchip-k">ค่าย</span>{meta.studio}
+              </button>
+            )}
+            {/* ป้ายกับซีรีส์ กดกรองได้แบบค่าย ป้ายชื่อเดียวกับค่ายไม่ขึ้นซ้ำ (BUGS ข้อ 584.143 พี่กัน "กดกรองจากรายละเอียดหนังได้ด้วย") */}
+            {meta?.label && meta.label.trim().toLowerCase() !== meta.studio.trim().toLowerCase() && (
+              <button type="button" className={"javchip studio" + (p.active?.label === meta.label ? " on" : "")} aria-pressed={p.active?.label === meta.label} title={p.active?.label === meta.label ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะป้ายนี้"} onClick={() => p.onFilterLabel?.(meta.label)} data-jav-chip-label>
+                <span className="javchip-k">ป้าย</span>{meta.label}
+              </button>
+            )}
+            {meta?.series && (
+              <button type="button" className={"javchip studio" + (p.active?.series === meta.series ? " on" : "")} aria-pressed={p.active?.series === meta.series} title={p.active?.series === meta.series ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะซีรีส์นี้"} onClick={() => p.onFilterSeries?.(meta.series)} data-jav-chip-series>
+                <span className="javchip-k">ซีรีส์</span>{meta.series}
               </button>
             )}
             {meta?.tags.map((t) => (
-              <button key={t} type="button" className="javchip" style={{ cursor: "pointer" }} title="กดเพื่อกรองเฉพาะแท็กนี้" onClick={() => p.onFilterTag?.(t)}>#{t}</button>
+              <button key={t} type="button" className={"javchip" + (p.active?.tag === t ? " on" : "")} style={{ cursor: "pointer" }} aria-pressed={p.active?.tag === t} title={p.active?.tag === t ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะแท็กนี้"} onClick={() => p.onFilterTag?.(t)} data-jav-chip-tag>#{t}</button>
             ))}
           </div>
         ) : null}

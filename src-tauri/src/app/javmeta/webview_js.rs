@@ -158,10 +158,10 @@ pub(super) const GRAB_JS: &str = r#"
     res.label = txt(document.querySelector('#video_label .label a'));
     document.querySelectorAll('#video_genres .genre a').forEach((a) => { const s = txt(a); if (s && !res.tags.includes(s)) res.tags.push(s); });
     document.querySelectorAll('#video_cast .star a').forEach((a) => { const s = txt(a); if (s && !res.actresses.includes(s)) res.actresses.push(s); });
-    // ชื่ออื่นของนักแสดงที่ JavLibrary เขียนต่อท้ายชื่อ (BUGS ข้อ 395)
+    // ชื่ออื่นของนักแสดงที่ JavLibrary เขียนต่อท้ายชื่อ (BUGS ข้อ 395) · หน้าจริงใช้ id="alias…" ไม่มีคลาส (ข้อ 584.35)
     document.querySelectorAll('#video_cast .cast').forEach((c) => {
       const s = txt(c.querySelector('.star a'));
-      const al = [...c.querySelectorAll('.alias')].map((x) => txt(x).replace(/^[(\uFF08\s]+|[)\uFF09\s]+$/g, '')).filter((x) => x && x !== s);
+      const al = [...c.querySelectorAll('.alias, [id^="alias"]')].map((x) => txt(x).replace(/^[(\uFF08\s]+|[)\uFF09\s]+$/g, '')).filter((x) => x && x !== s);
       if (s && al.length) res.actressAliases[s] = [...new Set(al)];
     });
   } else if (host.includes('javdb')) {

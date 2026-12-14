@@ -146,6 +146,22 @@ impl Seed {
     }
 }
 
+/// นามสกุลกับชื่อต้นทุกคำในตารางตั้งต้น (ตัวเล็ก ตัดเสียงยาวแบบ loose) ใช้แบ่งชื่อที่ติดกันเมื่อไม่มีรูปของ DMM บอก (BUGS ข้อ 584.115 Asaminami)
+pub fn name_parts() -> &'static (HashSet<String>, HashSet<String>) {
+    static P: OnceLock<(HashSet<String>, HashSet<String>)> = OnceLock::new();
+    P.get_or_init(|| {
+        let (mut fam, mut giv) = (HashSet::new(), HashSet::new());
+        for a in seed().by_romaji.values() {
+            let w: Vec<&str> = a.romaji.split_whitespace().collect();
+            if let [f, g] = w.as_slice() {
+                fam.insert(super::names_split::loose(f));
+                giv.insert(super::names_split::loose(g));
+            }
+        }
+        (fam, giv)
+    })
+}
+
 /// หาในตารางตั้งต้นด้วยชื่อญี่ปุ่น
 pub fn by_kanji(k: &str) -> Option<SeedActress> {
     seed().kanji(k).cloned()

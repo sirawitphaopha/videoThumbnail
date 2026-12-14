@@ -1,19 +1,19 @@
 /* หน้าต่างตารางตรวจผลดึงข้อมูลจากรหัส (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md ขั้น 4)
    แกะรหัสจากชื่อไฟล์ · ดึงจาก .nfo หรือเว็บ (เมื่อเปิดสวิตช์ออกเน็ต) · กดปุ่มตั้งค่าปกเพื่อเปิดหน้าครอปปก · ยืนยันบันทึกรวม */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { kb } from "../../lib/popup";
 import Dialog from "../../components/Dialog";
 import { Keep, Switch } from "../../components/ui";
-import { IbTick, IcClose, IcDownload, IcRefresh, IcStop } from "../../components/icons";
+import { IbTick, IcClose, IcDownload, IcStop } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type CodeConfidence, type CoverRec, type JavMeta, type Movie } from "../../lib/api";
 import ImageViewer from "../../components/ImageViewer";
 import { isNetOffline, useJavMeta } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
-import { CodeCell, CoverCell, CoverSetDialog, InfoCell, castSite, type Step } from "./JavBatchCells";
+import { CoverSetDialog, castSite, type Step } from "./JavBatchCells";
 import { saveRows } from "./javBatchSave";
 import JavWebDialog from "./JavWebDialog";
+import { BatchTable } from "./JavBatchTable";
 
 export type Row = {
   movie: Movie;
@@ -34,38 +34,6 @@ export type Row = {
 
 export { keepManual, sameCode } from "./javBatchSave";
 
-/** ช่องติ๊กแบบเดียวกับตารางแทร็กในหน้าเสียงและซับ (BUGS ข้อ 369.6 เดิมช่องติ๊กดิบของเบราว์เซอร์กับปุ่มป้าย ดึง/ไม่ดึง) */
-const Cbx = ({ on }: { on: boolean }) => <span className={"cbx " + (on ? "on" : "off")}>{on && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>;
-
-/** ชื่อไฟล์ที่ตัวหนาเฉพาะรหัส หาไม่เจอในชื่อ (ชื่อเขียนรหัสต่างแบบ) ไม่หนาเลย · เทียบโดยไม่สนตัวพิมพ์ ขีด ขีดล่าง เว้นวรรค (BUGS ข้อ 580.4) */
-function SrcName({ name, code }: { name: string; code: string }) {
-  const want = code.trim().toUpperCase().replace(/[-_ ]/g, "");
-  if (!want) return <TagWords s={name} />;
-  // ไล่หาช่วงในชื่อที่ตัดขีดแล้วตรงรหัส เริ่มที่ตัวอักษรหรือตัวเลข
-  for (let i = 0; i < name.length; i++) {
-    if (!/[A-Za-z0-9]/.test(name[i])) continue;
-    let j = i, got = "";
-    while (j < name.length && got.length < want.length) { const ch = name[j]; if (!/[-_ ]/.test(ch)) got += ch.toUpperCase(); j++; }
-    if (got === want) return <><TagWords s={name.slice(0, i)} /><b>{name.slice(i, j)}</b><TagWords s={name.slice(j)} /></>;
-  }
-  return <TagWords s={name} />;
-}
-
-/** คำบอกรุ่นที่ตัวแกะรหัสรู้จัก (media/javname.rs) ระบายสีเขียวหัวเป็ดเข้ม บอกว่าระบบรู้ว่าคำนี้คือป้าย ต่างจากรหัสที่เป็นตัวหนา
- *  (BUGS ข้อ 584.3 พี่กัน "สื่อว่าระบบก็รู้ว่าคำนี้คืออะไรเพราะมันคือการติด tag เเต่ใส่สีให้ต่างจากรหัส") */
-const TAG_RE = /\[?(?<![A-Za-z0-9])(?:reduc(?:ing|ed)[ _-]?mosaic|uncensored|leak(?:ed)?|blu[ -]?ray|4k|1080p|720p|chinese[ _-]?sub|thai[ _-]?sub|debut)(?![A-Za-z0-9])\]?|デビュー/gi;
-function TagWords({ s }: { s: string }) {
-  const out: ReactNode[] = [];
-  let last = 0;
-  for (const m of s.matchAll(TAG_RE)) {
-    const at = m.index ?? 0;
-    if (at > last) out.push(s.slice(last, at));
-    out.push(<span key={at} className="jsrc-tag" data-jav-name-tag>{m[0]}</span>);
-    last = at + m[0].length;
-  }
-  if (last < s.length) out.push(s.slice(last));
-  return <>{out}</>
-}
 
 export default function JavBatchDialog(p: {
   open: boolean;
@@ -116,7 +84,8 @@ export default function JavBatchDialog(p: {
         const existing = map[movie.id] ?? null;
         const parsed = await javApi.parseCode(movie.name + "." + movie.ext).catch(() => ({ code: "", confidence: "none" as CodeConfidence, tags: [] as string[] }));
         const code = existing?.code || parsed.code;
-        return { movie, code, confidence: existing?.code ? "exact" : parsed.confidence, checked: !!code, busy: false, meta: existing, err: "", tags: parsed.tags ?? [], cover: null, coverBusy: false, manual: existing?.source === "manual" ? existing : null };
+        return { movie, code, confidence: existing?.code ? "exact" : parsed.confidence, // เลือกไว้เฉพาะเรื่องที่ยังไม่มีข้อมูล เรื่องที่ดึงแล้วยังอยู่ในตาราง เลือกเองหรือกดดึงซ้ำได้ (BUGS ข้อ 584.41 พี่กัน "แก้เลย" ต่อจาก "เรื่องไหนดึงเเล้ว มันก็ไม่ต้องกดดึงอีกไหมนะ")
+        checked: !!code && !existing, busy: false, meta: existing, err: "", tags: parsed.tags ?? [], cover: null, coverBusy: false, manual: existing?.source === "manual" ? existing : null };
       }),
     ).then(async (list) => {
       // ปกที่เตรียมไว้แล้วจากรอบก่อน โชว์ตั้งแต่เปิดหน้าต่าง (BUGS ข้อ 386 เดิมเปิดใหม่แล้วเห็นแต่ปุ่มตั้งค่าปก)
@@ -249,49 +218,8 @@ export default function JavBatchDialog(p: {
           <Switch on={online} onChange={(v) => void update({ javOnlineEnabled: v })} label="อนุญาตดึงข้อมูลจากเว็บ" />
         </div>
       </div>
-      {/* หน้าต่างกว้างได้ถึง 1,600 สูงเกือบเต็มจอ ตารางกินที่ที่เหลือแล้วเลื่อนในตัว หัวตารางตรึง (BUGS ข้อ 580.4 พี่กันสั่ง "ขยาย หน้าจอตั้งใหญ่ จะกรอบเล็กทำไม")
-          เดิมหน้าต่าง 920 ตารางสูงตายตัว 420 จอ 1080 เห็นสองเรื่องครึ่ง คอลัมน์ปกกับปุ่มดึงซ้ำเลยขอบขวา (ข้อ 580 580.5) */}
-      <div className="tblwrap jbatch-wrap" data-jav-batch-wrap>
-        {/* ล็อกความกว้างคอลัมน์ ช่องข้อมูลได้ที่มากสุด ชื่อไฟล์ไม่กินที่ (BUGS ข้อ 580.7 พี่กันตีตกรอบแรก "มันใช้จริงไม่ได้เลย") */}
-        <table className="jbatch-tbl">
-          <colgroup><col style={{ width: 44 }} /><col style={{ width: "24%" }} /><col style={{ width: 168 }} /><col /><col style={{ width: 250 }} /><col style={{ width: 140 }} /></colgroup>
-          <thead>
-            <tr>
-              <th>{(() => { const all = rows.length > 0 && rows.every((r) => r.checked); return (
-                <span className="chk" aria-checked={all} aria-label="เลือกทุกเรื่อง" title={all ? "ไม่ดึงทุกเรื่อง" : "ดึงทุกเรื่อง"} {...kb(() => setRows((prev) => prev.map((x) => ({ ...x, checked: !all }))))} role="checkbox" data-jav-allpick><Cbx on={all} /></span>); })()}</th>
-              <th>ไฟล์ต้นทาง</th>
-              <th>รหัสที่แกะได้</th>
-              <th>ข้อมูลที่จะบันทึก</th>
-              <th>ปก</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.movie.id} style={r.checked ? undefined : { opacity: 0.55 }}>
-                <td>
-                  <span className="chk" aria-checked={r.checked} aria-label={`ดึงข้อมูล ${r.movie.name}`} title={r.checked ? "เอาออกจากที่เลือก ข้ามเรื่องนี้ไม่ดึง" : "เลือกเพื่อดึงเรื่องนี้"}
-                    {...kb(() => setRows((prev) => prev.map((x, k) => (k === i ? { ...x, checked: !x.checked } : x))))} role="checkbox" data-jav-pick><Cbx on={r.checked} /></span>
-                </td>
-                {/* ชื่อไฟล์จองสี่บรรทัด ยาวกว่านั้นขึ้นครบ (BUGS ข้อ 584.2 584.15) ชี้แล้วเห็นชื่อเต็ม ตัวหนาเฉพาะรหัส (BUGS ข้อ 580.4 · เดิมตัวหนาทั้งชื่อตัดห้าบรรทัด ข้อ 580.1 พี่กันทัก "ชื่อมันเบียดเสียดมาก") */}
-                <td className="jsrc" title={`${r.movie.name}.${r.movie.ext}`} data-jav-src><div className="jsrc-in"><SrcName name={r.movie.name} code={r.code} />.{r.movie.ext}</div></td>
-                <CodeCell r={r} i={i} setRows={setRows} />
-                <InfoCell r={r} mode={mode} step={step} onFindCast={() => setWebFor(r)} onSettings={p.onSettings ? () => { p.onClose(); p.onSettings?.(); } : undefined} />
-                <CoverCell r={r} onSet={setCoverOf} />
-                <td>
-                  <button type="button" className={"btn btn-sm " + (r.busy || !r.code.trim() ? "btn-wait" : "btn-ghost")} aria-disabled={r.busy || !r.code.trim() || undefined}
-                    title={r.busy ? "กำลังดึงเรื่องนี้อยู่" : !r.code.trim() ? "กรอกรหัสก่อน" : "ดึงใหม่จากเว็บ ไม่ใช้ข้อมูลที่จำไว้"} onClick={() => { if (!r.busy && r.code.trim()) void fetchRow(i, true); }}>
-                    <IcRefresh size={13} />ดึงซ้ำ
-                  </button>
-                  {/* แหล่งที่ได้ข้อมูลอยู่ใต้ปุ่มดึงซ้ำ (BUGS ข้อ 380 พี่กันสั่ง "เอาชื่อ api อยู่ล่างอันนี้") */}
-                  {/* แหล่งข้อมูลป้ายละเว็บเรียงลงมา (BUGS ข้อ 583.6 เดิมป้ายเดียว r18.dev + Jav321 + libredmm ในคอลัมน์แคบโดนจัดกระจายตัวอักษรถ่าง) */}
-                  {r.meta?.source && <div className="jsrc-pills" data-jav-source>{r.meta.source.split(" + ").map((s) => <span key={s} className="javpill ok">{s}</span>)}</div>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <BatchTable rows={rows} setRows={setRows} mode={mode} step={step} onFindCast={setWebFor} onSetCover={setCoverOf} onRefetch={(i) => void fetchRow(i, true)}
+        onSettings={p.onSettings ? () => { p.onClose(); p.onSettings?.(); } : undefined} />
       {webFor && <JavWebDialog open m={webFor.movie} initialCode={webFor.code} initialSite={castSite(webFor)} onClose={() => setWebFor(null)}
         onSaved={(m) => setRows((rs) => rs.map((x) => (x.movie.id === webFor.movie.id ? { ...x, meta: m, checked: true, err: "" } : x)))} />}
       {view && <ImageViewer src={view} onClose={() => setView(null)} />}

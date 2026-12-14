@@ -153,6 +153,10 @@ const measure = (p) => p.evaluate(() => {
   // ติดป้ายแถวตามรหัส ลำดับแถวขึ้นกับการเรียงของชั้นวาง
   await p.evaluate(() => document.querySelectorAll("[data-jav-batch-wrap] tbody tr").forEach((tr) => { const m = tr.querySelector("[data-jav-src]")?.textContent.match(/ABC-?(\d+)/); if (m) tr.setAttribute("data-tc", m[1]); }));
   const row = (i) => `[data-jav-batch-wrap] tbody tr[data-tc="${100 + i}"]`;
+  // แถบกรองข้างหลังหน้าต่าง เรื่องตัวอย่างยังไม่มีข้อมูลสักเรื่อง (584.37 584.41)
+  const bar = await p.evaluate(() => ({ n: document.querySelector("[data-jav-open-batch]")?.textContent.trim(), clr: document.querySelector("[data-jav-clear-filter]")?.getAttribute("aria-disabled"), clrIcon: !!document.querySelector("[data-jav-clear-filter] svg"), picked: document.querySelectorAll("[data-jav-pick][aria-checked=true]").length }));
+  check("584.41 ปุ่มดึงนับเรื่องที่ยังไม่มีข้อมูล 8 เรื่อง หน้าต่างเลือกไว้ครบ 8", /\(\d+\)$/.test(bar.n ?? "") && bar.picked === 8, bar);
+  check("584.37 ปุ่มล้างตัวกรองมีไอคอน อยู่ตลอด ไม่ได้กรองจางกดไม่ได้", bar.clr === "true" && bar.clrIcon, bar);
   // ปุ่มดึง ไม่ใช้คำว่าติ๊ก ไม่มีแว่นขยาย (584.6)
   const btn = await p.evaluate(() => { const x = [...document.querySelectorAll("[role=dialog] .acts button")][0]; return { t: x.textContent.trim(), search: !!x.querySelector("svg circle") }; });
   check("584.6 ปุ่มชื่อ ดึงข้อมูลเรื่องที่เลือก ไม่มีไอคอนแว่นขยาย", btn.t === "ดึงข้อมูลเรื่องที่เลือก" && !btn.search, btn);

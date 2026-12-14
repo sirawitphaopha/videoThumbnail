@@ -90,6 +90,10 @@ impl Stamp {
     fn text(&self) -> String {
         format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", self.y, self.mo, self.d, self.h, self.mi, self.s)
     }
+    /// วันที่ ปปปป-ดด-วว
+    pub fn ymd(&self) -> String {
+        format!("{:04}-{:02}-{:02}", self.y, self.mo, self.d)
+    }
     /// ไฟล์รายวัน ปปปป-ดด-วว.log (เดิมรายเดือน ปปปป-ดด.log BUGS ข้อ 241.7)
     pub fn file(&self) -> String {
         format!("{:04}-{:02}-{:02}.log", self.y, self.mo, self.d)

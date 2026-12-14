@@ -34,6 +34,31 @@ pub(super) fn base_host() -> String {
     WEB_TARGET.lock_or_recover().as_ref().map(|t| t.base_host.clone()).unwrap_or_default()
 }
 
+/// รันสคริปต์ในแท็บที่เลือกของหน้าต่างเว็บ สคริปต์ตั้ง document.title เป็น TITLE_PREFIX ตามด้วยผล แล้วรอผลไม่เกิน 3 วินาที
+/// ใช้ทางเดียวกับปุ่มอ่านทั้งหน้า (ประวัตินักแสดงจาก minnano-av BUGS ข้อ 584.94)
+pub(super) async fn eval_for_title(app: &AppHandle, js: &str) -> Result<String, String> {
+    let w = browser::active(app).ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ".to_string())?;
+    DOC_TITLE.lock_or_recover().clear();
+    w.eval(js).map_err(|e| format!("อ่านข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
+    let got: Option<String> = tauri::async_runtime::spawn_blocking(|| {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            {
+                let mut g = DOC_TITLE.lock_or_recover();
+                if g.starts_with(TITLE_PREFIX) {
+                    let t = std::mem::take(&mut *g);
+                    return t.strip_prefix(TITLE_PREFIX).map(str::to_string);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(80));
+        }
+        None
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    got.ok_or_else(|| "อ่านข้อมูลไม่ทัน รอหน้าเว็บโหลดเสร็จแล้วกดอีกครั้ง".to_string())
+}
+
 /// ชื่อหน้าเว็บของแท็บที่เลือก (browser.rs ส่งมา)
 pub(super) fn set_doc_title(t: String) {
     *DOC_TITLE.lock_or_recover() = t;
@@ -59,6 +84,14 @@ struct GrabPayload {
 }
 
 pub(super) fn site_url(site: &str, code: &str) -> Result<(String, &'static str), String> {
+    // minnano-av ค้นด้วยชื่อนักแสดง ไม่ใช่รหัสหนัง ไม่แปลงเป็นตัวใหญ่ ผ่านด่าน Cloudflare ครั้งหนึ่งตัวดึงประวัติใช้คุกกี้ต่อ (BUGS ข้อ 584.94)
+    if site == "minnano" {
+        let n = code.trim();
+        if n.is_empty() {
+            return Err("กรุณาระบุชื่อนักแสดงก่อนเปิดเว็บ".into());
+        }
+        return Ok((format!("https://www.minnano-av.com/search_result.php?search_scope=actress&search_word={}", super::fetch::url_part(n)), "minnano-av.com"));
+    }
     let c = code.trim().to_ascii_uppercase();
     if c.is_empty() {
         return Err("กรุณาระบุรหัสหนังก่อนเปิดเว็บ".into());

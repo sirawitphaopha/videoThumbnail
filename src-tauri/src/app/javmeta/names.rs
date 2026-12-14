@@ -32,6 +32,21 @@ fn seed_by_romaji_any(r: &str) -> Option<super::names_seed::SeedActress> {
     super::names_seed::by_romaji(r).or_else(|| (w.len() == 2).then(|| super::names_seed::by_romaji(&format!("{} {}", w[1], w[0]))).flatten())
 }
 
+/// แบ่งชื่ออักษรโรมันที่ติดกันด้วยชื่อในข้อความของเรื่อง ใช้เฉพาะคนที่รูปของ DMM แบ่งให้ไม่ได้
+pub(crate) fn split_from_title(list: &mut [Actress], title_en: &str) {
+    for a in list.iter_mut() {
+        if super::names_split::spaced(&a.romaji, &a.thumb).is_some() {
+            continue;
+        }
+        if let Some(s) = super::names_split::spaced_from_text(&a.romaji, title_en) {
+            if a.name.trim().eq_ignore_ascii_case(a.romaji.trim()) || a.name.trim().is_empty() {
+                a.name = s.clone();
+            }
+            a.romaji = s;
+        }
+    }
+}
+
 /// จัดชื่อนักแสดงทั้งรายการ · คืนคู่ คันจิ → อักษรโรมัน ที่ต้องจดเพิ่มหรือแก้ในตารางที่เรียนเอง (เฉพาะคู่ที่เปลี่ยน)
 /// แยกจาก fix ให้เทสได้โดยไม่ต้องใช้แอป (BUGS ข้อ 524)
 pub(crate) fn fix_actresses(list: &mut [Actress], table: &BTreeMap<String, String>) -> BTreeMap<String, String> {
@@ -100,6 +115,8 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
     let loaded = super::jsonfile::load::<BTreeMap<String, String>>(&path);
     let can_save = loaded.is_ok();
     let table: BTreeMap<String, String> = loaded.map(|l| l.data).unwrap_or_default();
+    // ชื่อติดกันที่ไม่มีรูปของ DMM บอกจุดแบ่ง ใช้ชื่อที่เขียนเว้นวรรคในชื่อเรื่องภาษาอังกฤษของเรื่องนี้ (BUGS ข้อ 584.117)
+    split_from_title(&mut m.actresses, &m.title_en);
     let added = fix_actresses(&mut m.actresses, &table);
     // บันทึกแบบปลอดภัย เฉพาะคู่ที่เปลี่ยนในรอบนี้ (งานอื่นที่จดพร้อมกันไม่โดนค่าเก่าทับ · Gemini ชี้ BUGS ข้อ 524) · อ่านของเดิมไม่ได้ทั้งไฟล์หลักและสำรอง ไม่บันทึกทับ
     if !added.is_empty() && can_save {

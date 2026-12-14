@@ -53,8 +53,15 @@ export const THANKS: { title: string; note: string; files?: string[]; rows: { na
     { icon: <IcSearch />, name: "MetaTube (SDK Go)", what: "แนวคิดโครงสร้าง Provider + Fallback และตัวแกะ/แปลงรหัสหนัง (เช่น SSIS-001 ↔ ssis00001, MGS, SOD, FC2)", tag: "ไอเดีย, MIT", url: "github.com/metatube-community/metatube-sdk-go" },
     { icon: <IcFile />, name: "Javinizer", what: "แนวคิดการจัดระเบียบชื่อไฟล์ตามแพตเทิร์น .nfo ของ Kodi/Jellyfin การรวมข้อมูลหลายแหล่งต่อช่อง\nและรายชื่อนักแสดง 10,520 คน (jvThumbs.csv) ที่ฝังมาเป็นชื่อตั้งต้น", tag: "ไอเดีย, ข้อมูล, MIT", url: "github.com/javinizer/Javinizer" },
     // ยกวิธีดึงเว็บชุดสองกับปกความละเอียดสูงมาจากรุ่น Go (BUGS ข้อ 475.2)
+    // ชุดเทสแกะรหัส 653 ชื่อไฟล์ใช้วัดตัวแกะรหัส test-data/javsp (BUGS ข้อ 584.137 พี่กัน "ให้เครดิตเขา เเละใส่ในหน้าขอบคุณ")
+    { icon: <IcSearch />, name: "JavSP", what: "ชุดเทสแกะรหัสหนัง 653 ชื่อไฟล์ ใช้วัดตัวแกะรหัสของเรา\nแนวคิดคุกกี้ Cloudflare ครอปปกตามใบหน้า\nรายชื่อเว็บที่ดึงข้อมูลได้ และการทดสอบตัวดึงทุกวัน", tag: "ไอเดีย, ข้อมูล, GPL-3.0", url: "github.com/Yuukiy/JavSP" },
     { icon: <IcFile />, name: "Javinizer Go", what: "วิธีดึงข้อมูลจาก libredmm\nAVEntertainment กับ DLgetchu\nและหาปกความละเอียดสูงจาก\nXCITY กับ av-channel", tag: "ไอเดีย, MIT", url: "github.com/javinizer/javinizer-go" },
-    { icon: <IcPoster />, name: "r18.dev, JavDB, JavBus, JavLibrary, MGStage", what: "แหล่งข้อมูลและมาตรฐานรหัสหนังญี่ปุ่นสำหรับโหมดดึงข้อมูลออนไลน์แบบ Opt-in", tag: "แหล่งข้อมูล", url: "r18.dev, javdb.com, javbus.com, javlibrary.com, mgstage.com" },
+    // เว็บที่ตัวดึงข้อมูลเรียกจริงทุกเว็บ แยกตามงาน (BUGS ข้อ 584.105 พี่กัน "หน้าขอบคุณ ใส่เว็บด้วยนะ" · เดิมมีแค่ห้าเว็บแรก)
+    { icon: <IcPoster />, name: "r18.dev, JavDB, JavBus, JavLibrary, MGStage", what: "แหล่งข้อมูลเรื่องหลักและมาตรฐานรหัสหนังญี่ปุ่น\nโหมดดึงข้อมูลออนไลน์แบบ Opt-in", tag: "แหล่งข้อมูล", url: "r18.dev, javdb.com, javbus.com, javlibrary.com, mgstage.com" },
+    { icon: <IcPoster />, name: "JAV321, libredmm, AV Entertainment, DLgetchu, FC2", what: "แหล่งข้อมูลเรื่องสำรอง\nเรื่องที่เว็บหลักไม่มี และเรื่องค่ายสมัครเล่น", tag: "แหล่งข้อมูล", url: "jav321.com, libredmm.com, aventertainments.com, dl.getchu.com, adult.contents.fc2.com" },
+    { icon: <IcPoster />, name: "1Pondo, Caribbeancom, Tokyo-Hot", what: "ข้อมูลเรื่องค่ายไม่เซ็นเซอร์", tag: "แหล่งข้อมูล", url: "1pondo.tv, caribbeancom.com, my.tokyo-hot.com" },
+    { icon: <IcPoster />, name: "DMM, XCITY, av-channel", what: "ปกความละเอียดสูง กับรูปนักแสดง", tag: "แหล่งข้อมูล", url: "pics.dmm.co.jp, xcity.jp, av-channel.com" },
+    { icon: <IcPoster />, name: "みんなのAV (minnano-av)", what: "ประวัตินักแสดง วันเกิด ส่วนสูง สัดส่วน คัพ ชื่ออื่น\nฐานข้อมูลที่ผู้ใช้ช่วยกันเขียนแบบวิกิ อ่านผ่านหน้าต่างเว็บ", tag: "แหล่งข้อมูล", url: "minnano-av.com" },
   ] },
   { title: "เครื่องมือที่แนบมาทำงานจริง", note: "ใช้ตามสัญญาอนุญาตของแต่ละตัว ข้อความเต็มอยู่ในโฟลเดอร์ tools\\licenses", files: [""], rows: [
     { icon: <IbPlay />, name: "FFmpeg", ver: "9.1", what: "ถอด แปลง ตรวจไฟล์เสีย วาดกราฟเสียง อ่านบิตเรต\nใช้ชุดจาก gyan.dev ไอคอนจาก Icons8", tag: "GPLv3", url: "ffmpeg.org" },

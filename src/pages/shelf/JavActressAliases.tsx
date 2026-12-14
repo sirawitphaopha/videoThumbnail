@@ -11,6 +11,7 @@ import { useSettings } from "../../lib/settings";
 import { tip } from "../../lib/tips";
 // ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
 import ThaiInput from "../../components/ThaiInput";
+import { IcPlus } from "../../components/icons";
 
 export default function JavActressAliases(p: { name: string; javMap: Record<string, JavMeta> }) {
   const { settings, update } = useSettings();
@@ -68,12 +69,13 @@ export default function JavActressAliases(p: { name: string; javMap: Record<stri
         <datalist id="javact-alias-known">{known.map((n) => <option key={n} value={n} />)}</datalist>
         <button
           type="button"
-          className={"btn btn-sm " + (aliasIn.trim() ? "btn-ghost" : "btn-wait")}
+          className={"btn btn-sm btn-ghost" + (aliasIn.trim() ? "" : " javact-alias-off")}
           aria-disabled={!aliasIn.trim() || undefined}
           title={aliasIn.trim() ? undefined : "พิมพ์ชื่ออื่นก่อน"}
           onClick={() => void addAlias()}
         >
-          เพิ่มชื่ออื่น
+          {/* ไอคอนบวกแบบปุ่มเพิ่มของหน้าอื่น (BUGS ข้อ 584.48) */}
+          <IcPlus size={13} />เพิ่มชื่ออื่น
         </button>
       </div>
     </div>

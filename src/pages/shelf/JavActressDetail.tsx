@@ -1,10 +1,14 @@
 /* แผงขวาแสดงรายละเอียดนักแสดงที่ชอบ — รูปใหญ่ ปุ่มใส่/เปลี่ยน/ลบรูป และลิสต์หนังทั้งหมดของนักแสดงคนนั้น */
 import { useState } from "react";
 import JavActressAliases from "./JavActressAliases";
-import { IbPlay, IbTrash, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
+import JavActressPhotos from "./JavActressPhotos";
+import { withCover } from "./ShelfGrid";
+import JavCoverPeek from "./JavCoverPeek";
+import JavActressProfile from "./JavActressProfile";
+import { IbCrop, IbPlay, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
-import { getActressPhoto, isFavActress, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { getActressPhoto, isFavActress, toggleFavActress } from "../../lib/javMeta";
 import { actressIs } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
 
@@ -15,7 +19,6 @@ export default function JavActressDetail(p: {
   onClose: () => void;
   onOpenMovie: (id: string) => void;
   onPlay: (m: Movie) => void;
-  onViewShelf: (name: string) => void;
 }) {
   const { settings, update } = useSettings();
   const favs = settings?.javFavActresses ?? [];
@@ -41,10 +44,8 @@ export default function JavActressDetail(p: {
     }
   };
 
-  const clearPhoto = async () => {
-    await update({ javActressPhotos: withActressPhoto(photos, p.name, null) });
-  };
-
+  // ปกเต็มตอนชี้ปกเล็กในรายการหนัง (BUGS ข้อ 584.83)
+  const [peek, setPeek] = useState<{ src: string; anchor: DOMRect } | null>(null);
   return (
     <aside className="detail" data-jav-actress-detail>
       <div className="dhead">
@@ -54,7 +55,7 @@ export default function JavActressDetail(p: {
         </button>
       </div>
       <div>
-        <div className="javact-detail-photo" onClick={() => void pickPhoto()} title="กดเพื่อใส่หรือเปลี่ยนรูปนักแสดง">
+        <div className="javact-detail-photo" onClick={() => void pickPhoto()} title="กดเพื่อใส่รูปนักแสดงเอง เลือกรูปจากเครื่องแล้วครอป">
           {photoUrl ? (
             <img src={photoUrl} alt={p.name} draggable={false} />
           ) : (
@@ -67,9 +68,11 @@ export default function JavActressDetail(p: {
             </div>
           )}
         </div>
+        {/* รูปทุกรูปของคนนี้ กดสลับ ลบ ดึงจากเว็บ (BUGS ข้อ 584.50) */}
+        <JavActressPhotos name={p.name} javMap={p.javMap} />
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 16, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
+          <div className="javact-dname" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }} data-jav-act-dname>{p.name}</div>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -85,23 +88,18 @@ export default function JavActressDetail(p: {
         </div>
 
         <JavActressAliases name={p.name} javMap={p.javMap} />
+        {/* อายุ ส่วนสูง สัดส่วน คัพ จาก minnano-av (BUGS ข้อ 584.94) */}
+        <JavActressProfile name={p.name} javMap={p.javMap} />
 
         <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
-          {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล (BUGS ข้อ 369.6) */}
-          <button type="button" className={"btn btn-sm " + (list.length === 0 ? "btn-wait" : "btn-main")} style={{ flex: 1 }} aria-disabled={list.length === 0 || undefined} title={list.length === 0 ? "ยังไม่มีหนังของนักแสดงคนนี้ในคลัง" : undefined} onClick={() => { if (list.length) p.onViewShelf(p.name); }}>
-            ดูบนชั้นวาง ({list.length})
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pickPhoto()}>
-            <IcPoster size={13} />{photoPath ? "เปลี่ยนรูป" : "ใส่รูป"}
+          {/* ปุ่มดูบนชั้นวางเอาออก งานซ้ำกับปุ่มดูหนังบนการ์ด กดตอนดูหนังของคนนั้นอยู่แล้วไม่มีอะไรเปลี่ยน (BUGS ข้อ 584.120 พี่กัน "เอาออก") */}
+          {/* ชื่อ ใส่รูปเอง ทุกที่ เลือกไฟล์แล้วครอป ได้รูปเพิ่ม ไม่ได้สลับรูปที่มี (BUGS ข้อ 584.90 · เดิม เปลี่ยนรูป ชวนเข้าใจผิด) */}
+          <button type="button" className="btn btn-ghost btn-sm" title="เลือกรูปจากเครื่องแล้วครอป ได้รูปเพิ่มและใช้รูปนั้น รูปเดิมยังอยู่" onClick={() => void pickPhoto()}>
+            <IcPoster size={13} />ใส่รูปเอง
           </button>
           {list.length > 0 && (
             <button type="button" className="btn btn-ghost btn-sm" title="ครอปจากปกหนังเรื่องแรกของนักแสดงคนนี้" onClick={() => void cropFromFirstCover()}>
-              ครอปจากปก
-            </button>
-          )}
-          {photoPath && (
-            <button type="button" className="btn btn-ghost btn-sm" title="ลบรูป" aria-label="ลบรูป" onClick={() => void clearPhoto()}>
-              <IbTrash size={13} />
+              <IbCrop size={13} />ครอปจากปก
             </button>
           )}
         </div>
@@ -113,12 +111,15 @@ export default function JavActressDetail(p: {
           <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่มีหนังของนักแสดงคนนี้ในคลัง</div>
         ) : (
           <div className="javact-movies">
+            {peek && <JavCoverPeek src={peek.src} anchor={peek.anchor} />}
             {list.map((m) => {
               const meta = p.javMap[m.id];
-              const thumb = thumbUrl(m.thumb);
+              // ปกจับคู่ก่อน ไม่มีค่อยใช้ปกในไฟล์ แบบเดียวกับชั้นวาง (BUGS ข้อ 584.68 พี่กัน "ใส่ปกด้วย" · เดิมใช้แค่ปกในไฟล์ หนังที่จับคู่ปกไว้ขึ้นขีด)
+              const thumb = thumbUrl(withCover(m, "tall").thumb);
+              const full = thumbUrl(withCover(m, "wide").thumb) || thumb;
               return (
                 <div key={m.id} className="javact-mrow" onClick={() => p.onOpenMovie(m.id)}>
-                  <div className="javact-mthumb">
+                  <div className="javact-mthumb" onMouseEnter={(e) => { if (full) setPeek({ src: full, anchor: e.currentTarget.getBoundingClientRect() }); }} onMouseLeave={() => setPeek(null)}>
                     {thumb ? <img src={thumb} alt="" loading="lazy" draggable={false} /> : <span className="small" style={{ color: "var(--txt3)" }}>—</span>}
                   </div>
                   <div className="javact-minfo">

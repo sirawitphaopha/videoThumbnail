@@ -266,6 +266,23 @@ fn javlibrary_cast_reads_aliases() {
     assert_eq!(m.actresses[1].aliases, vec!["Mochino Yogi".to_string(), "Shitara Yuuhi".to_string()]);
 }
 
+/// BUGS ข้อ 584.35 ช่องนักแสดงจากหน้าจริงของ JavLibrary (SDDE-484 คัดลอก 14 ธ.ค. 2569) ชื่อเก่าอยู่ใน span id="alias…" ไม่มีคลาส
+#[test]
+fn javlibrary_real_page_aliases_by_id() {
+    let jl = r##"
+        <div id="video_title"><h3 class="post-title text"><a href="#">SDDE-484 Outpatient Clinic</a></h3></div>
+        <div id="video_cast" class="item"><table><tbody><tr><td class="header">Cast:</td>
+        <td class="text"><span id="cast162" class="cast"><span class="star"><a href="vl_star.php?s=ariq" rel="tag">Shino Megumi</a></span> <span id="alias47523">(Aoi Shino)</span> <span id="star_ariq" class="icn_favstar" title="Add this star to my favorite list."></span></span><span id="cast34583" class="cast"><span class="star"><a href="vl_star.php?s=ayevi" rel="tag">Kurose Mei</a></span> <span id="alias49156">(Kazama Mei)</span> <span id="star_ayevi" class="icn_favstar" title="Add this star to my favorite list."></span></span><span id="cast35512" class="cast"><span class="star"><a href="vl_star.php?s=azefu" rel="tag">Mukai Ai</a></span> <span id="star_azefu" class="icn_favstar" title="Add this star to my favorite list."></span></span></td></tr></tbody></table></div>
+    "##;
+    let m = parse_javlibrary_detail(jl, "m8", "SDDE-484").ok().unwrap_or_default();
+    let got: Vec<(String, Vec<String>)> = m.actresses.iter().map(|a| (a.name.clone(), a.aliases.clone())).collect();
+    assert_eq!(got, vec![
+        ("Shino Megumi".to_string(), vec!["Aoi Shino".to_string()]),
+        ("Kurose Mei".to_string(), vec!["Kazama Mei".to_string()]),
+        ("Mukai Ai".to_string(), vec![]),
+    ]);
+}
+
 /// BUGS ข้อ 365.3 ซับที่มีภาษาในชื่อต้องนับเป็นไฟล์ข้างเคียง (เดิมรับแค่ .srt ตรง ๆ .th.srt หลุดคู่ตอนเปลี่ยนชื่อ)
 #[test]
 fn sidecar_tail_accepts_language_tagged_subs() {

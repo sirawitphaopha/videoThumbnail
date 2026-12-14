@@ -46,7 +46,8 @@ export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shel
     { id: "shelf", label: "ชั้นวางหนัง", en: "Shelf", icon: <IcShelf />, count: shelfCount },
     { id: "adult", label: "คลังหนังผู้ใหญ่", en: "Adult", icon: <IcAdult />, count: adultCount || undefined },
     { id: "recent", label: "ดึงล่าสุด", en: "Recent", icon: <IcClock />, count: recentCount || undefined },
-    { id: "actresses", label: "นักแสดงที่ชอบ", en: "Actresses", icon: <IcLike />, count: actressCount || undefined },
+    // ชื่อหน้าเป็น นักแสดง หน้านี้รวมนักแสดงทุกคนในคลังแล้ว ไม่ใช่แค่คนที่ชอบ (BUGS ข้อ 584.51 พี่กัน "เปลี่ยนเป้น นักแสดง เฉยๆ" "หน้านี้มันกลายเป้นรวมรายชื่อนักแสดงละ")
+    { id: "actresses", label: "นักแสดง", en: "Actresses", icon: <IcLike />, count: actressCount || undefined },
     // หน้าดูหนังกับหน้าเฟรม ต่อจากชั้นวาง (BUGS ข้อ 170 · พี่กันเคาะ "1.1 สร้างเมนูใหม่ แต่ แตกเฟรมดูแปลกๆ ตั้งว่าเฟรมเฉยๆก็ได้" "22.1")
     { id: "watch", label: "ดูหนัง", en: "Watch", icon: <IcWatch /> },
     { id: "framegrab", label: "เฟรม", en: "Frames", icon: <IcFrames /> },

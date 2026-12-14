@@ -42,6 +42,7 @@ import { watchOpen } from "./lib/watchJob";
 import { CheckHost } from "./lib/check";
 import { applyTone } from "./lib/tones";
 import { inApp } from "./lib/api";
+import JavProfileReview from "./pages/shelf/JavProfileReview";
 import { requestSettingsSec } from "./lib/drives";
 import { PageActiveCtx } from "./lib/pageActive";
 
@@ -159,6 +160,8 @@ function Frame() {
   return (
     <div className="app">
       <TitleBar />
+      {/* หน้าต่างตรวจประวัตินักแสดงจากหน้าต่างเว็บ ทำงานได้ทุกหน้า (BUGS ข้อ 584.122 584.123) */}
+      <JavProfileReview />
       {/* รอการตั้งค่าก่อนวาดเมนู ไม่งั้นเมนูกางแวบแล้วค่อยย่อ */}
       {settings && (firstRun ? <FirstRun /> : (
         <div className="body">

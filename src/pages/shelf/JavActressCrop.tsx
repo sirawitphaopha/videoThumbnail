@@ -20,6 +20,8 @@ export default function JavActressCrop(p: {
   actressName: string;
   imagePath: string;
   onClose: () => void;
+  /** หน้าต่างดึงรูปส่งมา เก็บไฟล์แล้วคืนที่อยู่ ไม่ตั้งเป็นรูปที่ใช้จนกว่าผู้ใช้กดบันทึก (BUGS ข้อ 584.121) */
+  onStaged?: (path: string) => void;
 }) {
   const { settings, update } = useSettings();
   const toast = useToast();
@@ -51,8 +53,12 @@ export default function JavActressCrop(p: {
     try {
       // รูปที่หน้าต่างครอปทำมาแล้ว (target link) ใช้ต่อได้เลย ไม่ต้องทำซ้ำ
       const saved = await javApi.saveActressPhoto(p.actressName, c.render.preview);
-      await update({ javActressPhotos: withActressPhoto(settings?.javActressPhotos, p.actressName, saved) });
-      toast({ kind: "ok", title: `บันทึกรูปของ ${p.actressName} แล้ว` });
+      if (p.onStaged) {
+        p.onStaged(saved);
+      } else {
+        await update({ javActressPhotos: withActressPhoto(settings?.javActressPhotos, p.actressName, saved) });
+        toast({ kind: "ok", title: `บันทึกรูปของ ${p.actressName} แล้ว` });
+      }
       p.onClose();
     } catch (e) {
       toast({ kind: "bad", title: "บันทึกรูปนักแสดงไม่สำเร็จ", detail: String(e) });

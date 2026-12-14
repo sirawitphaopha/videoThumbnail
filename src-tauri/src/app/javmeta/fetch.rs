@@ -14,11 +14,8 @@ use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::media::javcode::{parse_code, same_code};
 
-use super::fetch_html::{
-    parse_javdb_detail, parse_javdb_search, parse_javlibrary_detail,
-    parse_javlibrary_search, parse_mgstage_detail,
-};
-use super::fetch_javbus::parse_javbus_detail;
+// ตัวดึงหน้าเว็บสี่เว็บหลักอยู่ fetch_sites.rs (BUGS ข้อ 584.130)
+use super::fetch_sites::{fetch_javbus, fetch_javdb, fetch_javlibrary, fetch_mgstage};
 use super::{fetch_more, merge, names, pace, prefix, webcookie, JavMeta};
 // ตัวอ่าน JSON ของ r18.dev กับ FANZA แยกไป fetch_json.rs ให้ไฟล์นี้ไม่เกิน 600 บรรทัด (BUGS ข้อ 429 · กฎขนาดไฟล์ BUGS ข้อ 173) ส่งต่อชื่อเดิมให้ที่อื่นเรียกได้เหมือนเดิม
 use super::fetch_json::{parse_fanza_json, r18_checked};
@@ -144,49 +141,6 @@ fn http_get(url: &str, proxy: &str) -> Result<String, String> {
     http_get_opts(url, proxy, None, "Medikammer/0.12")
 }
 
-fn fetch_mgstage(code: &str, movie_id: &str, proxy: &str) -> Result<JavMeta, String> {
-    let url = format!("https://www.mgstage.com/product/product_detail/{}/", url_part(code));
-    match http_get_opts(&url, proxy, Some("adc=1"), BROWSER_UA) {
-        // หน้าที่ได้ต้องเป็นรหัสที่ขอ เว็บพาไปหน้าอื่นไม่บันทึกข้อมูลขยะ (AUDIT-2026-12-12 ข้อ 33 · BUGS ข้อ 450.6)
-        Ok(html) => parse_mgstage_detail(&html, movie_id, code).and_then(|m| checked_code(m, code, "MGStage")),
-        Err(e) if e.contains("403") => Err("MGStage บล็อก IP นอกญี่ปุ่น (ตั้ง Proxy ญี่ปุ่นในตั้งค่าได้)".into()),
-        Err(e) => Err(e),
-    }
-}
-
-/// cookie มาจาก webcookie::cookie_for คุกกี้ตั้งต้นของเว็บรวมกับคุกกี้ Cloudflare ที่จดจากหน้าต่างเว็บ (AUDIT-2026-12-12 ข้อ 71)
-fn fetch_javdb(code: &str, movie_id: &str, proxy: &str, cookie: &str) -> Result<JavMeta, String> {
-    let search_url = format!("https://javdb.com/search?q={}&f=all&locale=en", url_part(code));
-    let search_html = http_get_opts(&search_url, proxy, Some(cookie), BROWSER_UA)?;
-    let path = parse_javdb_search(&search_html, code)
-        .ok_or_else(|| format!("ไม่พบรหัส {code} บน JavDB"))?;
-    let detail_url = format!("https://javdb.com{path}?locale=en");
-    let detail_html = http_get_opts(&detail_url, proxy, Some(cookie), BROWSER_UA)?;
-    parse_javdb_detail(&detail_html, movie_id, code)
-}
-
-fn fetch_javbus(code: &str, movie_id: &str, proxy: &str, cookie: &str) -> Result<JavMeta, String> {
-    let url = format!("https://www.javbus.com/{}", url_part(code));
-    let html = http_get_opts(&url, proxy, Some(cookie), BROWSER_UA)?;
-    parse_javbus_detail(&html, movie_id, code)
-}
-
-fn fetch_javlibrary(code: &str, movie_id: &str, proxy: &str, cookie: &str) -> Result<JavMeta, String> {
-    let url = format!("https://www.javlibrary.com/en/vl_searchbyid.php?keyword={}", url_part(code));
-    let html = http_get_opts(&url, proxy, Some(cookie), BROWSER_UA)?;
-    if html.contains("Just a moment") || html.contains("cf-challenge") {
-        return Err("JavLibrary ติด Cloudflare เปิดเว็บนี้ในหน้าต่างเว็บผ่านด่านครั้งหนึ่ง ตัวดึงจะใช้คุกกี้นั้นต่อ".into());
-    }
-    if html.contains("video_title") {
-        return parse_javlibrary_detail(&html, movie_id, code);
-    }
-    let path = parse_javlibrary_search(&html, code)
-        .ok_or_else(|| format!("ไม่พบรหัส {code} บน JavLibrary"))?;
-    let detail_url = format!("https://www.javlibrary.com/en{path}");
-    let detail_html = http_get_opts(&detail_url, proxy, Some(cookie), BROWSER_UA)?;
-    parse_javlibrary_detail(&detail_html, movie_id, code)
-}
-
 pub(crate) fn download_file(url: &str, dest: &Path, proxy: &str) -> Result<(), String> {
     download_with(url, dest, proxy, "Medikammer/0.12", None)
 }
@@ -274,7 +228,12 @@ pub async fn jav_fetch_one(
     code: String,
     force: bool,
     quick: Option<bool>,
+    only: Option<String>,
 ) -> Result<JavMeta, String> {
+    // only = ตัวทดสอบเว็บทุกวันลองเว็บเดียว ไม่อ่านไม่เขียนแคช (BUGS ข้อ 584.130 site_health.rs)
+    let only = only.filter(|s| !s.trim().is_empty());
+    let force = force || only.is_some();
+    let probe = only.is_some();
     // quick = หน้าดึงล่าสุดดึงชื่อใต้รูปเบื้องหลัง ถาม r18.dev เว็บเดียว ไม่ไล่ทุกเว็บ ไม่แย่งคิวงานที่สั่งเอง (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
     let quick = quick.unwrap_or(false);
     let (online, api_id, aff_id, proxy, prio, fill, hires, (collect, skip)) = {
@@ -412,6 +371,12 @@ pub async fn jav_fetch_one(
             // 5) Jav321 เว็บเสริมแบบ Javinizer (BUGS ข้อ 471.3)
             sources.extend(fetch_more::late_sources(&parsed.kind, &code, &movie_id, &proxy, &j321_cids));
         }
+        if let Some(o) = &only {
+            sources.retain(|(n, _)| n == o);
+            if sources.is_empty() {
+                return Err(format!("รหัส {code} ไม่ได้ลองเว็บ {o}"));
+            }
+        }
         total.set(sources.len());
         let mut got: Vec<JavMeta> = vec![];
         let mut tried: Vec<String> = vec![];
@@ -444,7 +409,7 @@ pub async fn jav_fetch_one(
                     m.source = format!("{} + ปกจาก {site}", m.source);
                 }
                 // ดึงแบบเร็ว (r18.dev เว็บเดียว) ไม่จดแคชหลัก ดึงเต็มทีหลังจะได้ถามทุกเว็บ ได้ปกจากทุกเว็บ (Gemini ชี้ BUGS ข้อ 527)
-                if !quick { save_cache(&m); }
+                if !quick && !probe { save_cache(&m); }
                 actlog::note("ดึงข้อมูลหนัง", &format!("{code} ← {} · {t}", m.source));
                 Ok(m)
             }

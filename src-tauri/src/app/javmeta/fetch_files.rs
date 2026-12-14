@@ -113,18 +113,13 @@ pub fn jav_save_actress_photo(app: AppHandle, name: String, src_path: String) ->
     fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์รูปนักแสดงไม่ได้ {e}"))?;
     let src = Path::new(&src_path);
     let key = photo_key(&name);
-    let dest = dir.join(format!("{key}.{}", photo_ext(src)));
+    // รูปละไฟล์ เก็บได้หลายรูปต่อคน ไม่ลบรูปเดิม (BUGS ข้อ 584.50 พี่กัน "รูปนักแสดงสามารถเพิ่มกี่รูปก็ได้" · เดิมไฟล์เดียวต่อคน ลบนามสกุลอื่นทิ้ง)
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let dest = dir.join(format!("{key}{}crop-{stamp}.{}", super::actress_photos::SEP, photo_ext(src)));
     // ไฟล์เดียวกัน (เปิดรูปที่เก็บไว้แล้วกดบันทึกซ้ำ) ไม่คัดลอกทับตัวเอง (Gemini ชี้ BUGS ข้อ 551)
     let same = dest.is_file() && fs::canonicalize(src).ok().is_some_and(|a| fs::canonicalize(&dest).ok().is_some_and(|b| a == b));
     if !same {
         fs::copy(src, &dest).map_err(|e| format!("บันทึกรูปนักแสดงไม่ได้ {e}"))?;
-    }
-    // รูปเก่าของคนนี้ที่เป็นนามสกุลอื่นลบทิ้ง ไม่ค้างสองรูป
-    for e in fs::read_dir(&dir).into_iter().flatten().flatten() {
-        let p = e.path();
-        if p != dest && p.file_stem().is_some_and(|s| s.to_string_lossy() == key) && e.file_type().is_ok_and(|t| t.is_file()) {
-            let _ = fs::remove_file(&p);
-        }
     }
     actlog::note("บันทึกรูปนักแสดง", &name);
     Ok(dest.to_string_lossy().to_string())

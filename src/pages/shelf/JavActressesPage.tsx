@@ -8,7 +8,8 @@ import { useToast } from "../../components/Toasts";
 import { api, type Movie } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
 import { useJavMeta } from "../../lib/javMeta";
-import { actressIs, favPeople } from "../../lib/actressAlias";
+import { actressIs, canonName, favPeople } from "../../lib/actressAlias";
+import JavActressBar, { NO_ACT_FILTER, type ActFilter } from "./JavActressBar";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { useSettings } from "../../lib/settings";
 import { ShelfGrid, withCover } from "./ShelfGrid";
@@ -45,6 +46,14 @@ export default function JavActressesPage(p: {
   }, [allMovies, settings?.folders, settings?.adultFolders, settings?.javScopeOverride]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ttl = useTtlAlign(adultMovies.length);
+  // แถบกรองตรึงของหน้านักแสดง (BUGS ข้อ 584.56 · JavActressBar.tsx)
+  const [actFilter, setActFilter] = useState<ActFilter>(NO_ACT_FILTER);
+  const actNames = useMemo(() => [...new Set(adultMovies.flatMap((m) => (jav.map[m.id]?.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji))).filter(Boolean))], [adultMovies, jav.map]); // eslint-disable-line react-hooks/exhaustive-deps
+  const actStudios = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const m of adultMovies) { const s = jav.map[m.id]?.studio; if (s && (jav.map[m.id]?.actresses ?? []).length) c.set(s, (c.get(s) ?? 0) + 1); }
+    return [...c.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [adultMovies, jav.map]);
 
   const actressMovies = useMemo(() => {
     if (!selActress) return [];
@@ -68,15 +77,15 @@ export default function JavActressesPage(p: {
     <div className="topbar shelf-ttl" data-shelfttl>
       <div className="tbleft">
         <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 700, fontSize: 13.5, color: "var(--txt)" }}>
-          <IcLike size={15} fill stroke={LIKE_PINK} />นักแสดงที่ชอบ ({favPeople(favs)})
+          <IcLike size={15} fill stroke={LIKE_PINK} />นักแสดง (ที่ชอบ {favPeople(favs)})
         </span>
         <span className="ttl-drag" data-tauri-drag-region />
       </div>
       <SearchBox
         value={query}
         onChange={setQuery}
-        placeholder={selActress ? `ค้นหาหนังของ ${selActress}` : "ค้นหาชื่อนักแสดงที่ชอบ"}
-        label="ค้นหานักแสดงที่ชอบ"
+        placeholder={selActress ? `ค้นหาหนังของ ${selActress}` : "ค้นหาชื่อนักแสดง"}
+        label="ค้นหานักแสดง"
         width="100%"
       />
       <div />
@@ -87,9 +96,9 @@ export default function JavActressesPage(p: {
     <>
       {ttl && createPortal(top, ttl)}
       <div className="topbar shelfhead solo">
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: selActress ? "stretch" : "center", gap: 8, alignSelf: "stretch" }}>
           {selActress ? (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setSelActress(null); setSelMovie(null); }}>
+            <button type="button" className="btn btn-ghost btn-sm javact-back" onClick={() => { setSelActress(null); setSelMovie(null); }}>
               <IbBack size={14} />กลับหน้านักแสดงทั้งหมด
             </button>
           ) : (
@@ -117,6 +126,7 @@ export default function JavActressesPage(p: {
         </div>
       </div>
 
+      {!selActress && <JavActressBar filter={actFilter} onChange={setActFilter} favCount={favPeople(favs)} studios={actStudios} names={actNames} javMap={jav.map} />}
       <div className="content">
         <div className="shelfwrap">
           {selActress ? (
@@ -168,6 +178,7 @@ export default function JavActressesPage(p: {
               selActress={selActress}
               onSelActress={(name) => { setSelActress(name); setSelMovie(null); }}
               onSelectActress={(name) => { setSelActress(name); setSelMovie(null); }}
+              filter={actFilter}
             />
           )}
         </div>
@@ -180,7 +191,6 @@ export default function JavActressesPage(p: {
             onClose={() => setSelActress(null)}
             onPlay={play}
             onOpenMovie={p.onOpenMovie}
-            onViewShelf={() => { /* อยู่ในหน้าลิสต์หนังของนักแสดงนี้แล้ว */ }}
           />
         )}
       </div>

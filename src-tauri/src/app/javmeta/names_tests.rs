@@ -222,3 +222,49 @@ fn loose_follows_shared_phonetic_cases() {
         assert_eq!(loose(a) == loose(b), same, "{a} กับ {b} ได้ {} กับ {}", loose(a), loose(b));
     }
 }
+
+// แบ่งชื่อติดกันที่ไม่มีรูปของ DMM (BUGS ข้อ 584.115 584.117 · CAWB-025 浅海なみ r18.dev ส่ง Asaminami)
+#[test]
+fn split_by_seed_parts_only_when_unambiguous() {
+    use super::super::names_split::by_parts;
+    let fam: std::collections::HashSet<String> = ["asami", "aoi", "asa"].iter().map(|s| s.to_string()).collect();
+    let giv: std::collections::HashSet<String> = ["nami", "shino"].iter().map(|s| s.to_string()).collect();
+    assert_eq!(by_parts("Aoishino", &fam, &giv).as_deref(), Some("Aoi Shino"));
+    assert_eq!(by_parts("Asaminami", &fam, &giv).as_deref(), Some("Asami Nami"));
+    // แบ่งได้สองแบบ ไม่เดา
+    let giv2: std::collections::HashSet<String> = ["nami", "minami"].iter().map(|s| s.to_string()).collect();
+    assert_eq!(by_parts("Asaminami", &fam, &giv2), None);
+    assert_eq!(by_parts("Asamixyz", &fam, &giv), None);
+    assert_eq!(by_parts("Asami Nami", &fam, &giv), None);
+}
+
+#[test]
+fn split_from_title_text_evidence() {
+    use super::super::names_split::spaced_from_text;
+    assert_eq!(spaced_from_text("Asaminami", "New Part-timer Is Guaranteed To Be ... Part-Time At Her New Job. Nami Asami").as_deref(), Some("Asami Nami"));
+    assert_eq!(spaced_from_text("Asaminami", "... At Her First Part-time Job Welcome Party. Asami Nami.").as_deref(), Some("Asami Nami"));
+    assert_eq!(spaced_from_text("Asaminami", "A Story Without The Name"), None);
+    assert_eq!(spaced_from_text("Asaminami", "Asami Nami and Asa Minami together"), None);
+}
+
+#[test]
+fn split_from_title_fixes_actress_list() {
+    use super::super::names::split_from_title;
+    use super::super::Actress;
+    let mut l = vec![Actress { name: "Asaminami".into(), romaji: "Asaminami".into(), ..Default::default() }];
+    split_from_title(&mut l, "Welcome Party. Asami Nami");
+    assert_eq!((l[0].name.as_str(), l[0].romaji.as_str()), ("Asami Nami", "Asami Nami"));
+}
+
+// ข้อเสนอ Gemini ตรวจ names_split (BUGS ข้อ 584.132)
+#[test]
+fn split_keeps_single_word_names_and_reads_possessive_and_macron() {
+    use super::super::names_split::{by_parts, spaced_from_text};
+    let fam: std::collections::HashSet<String> = ["mi", "asami"].iter().map(|s| s.to_string()).collect();
+    let giv: std::collections::HashSet<String> = ["minami", "nami"].iter().map(|s| s.to_string()).collect();
+    // Minami มีในตารางชื่อต้นทั้งคำ ไม่หั่นเป็น Mi Nami
+    assert_eq!(by_parts("Minami", &fam, &giv), None);
+    assert_eq!(spaced_from_text("Asaminami", "Asami Nami's First Time.").as_deref(), Some("Asami Nami"));
+    assert_eq!(spaced_from_text("Asaminami", "Asami Nami\u{2019}s First Time.").as_deref(), Some("Asami Nami"));
+    assert_eq!(spaced_from_text("Satoshiori", "Satō Shiori Special").as_deref(), Some("Sato Shiori"));
+}

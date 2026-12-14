@@ -35,12 +35,16 @@ pub mod webcookie;
 pub mod face;
 pub mod actors;
 pub mod fetch_more;
+pub mod fetch_sites;
+pub mod site_health;
 pub mod fetch_uncensored;
 pub mod fetch_jav321;
 pub mod fetch_extra;
 pub mod fetch_hires;
 pub mod covers_cands;
 pub mod covers_learn;
+pub mod actress_photos;
+pub mod actress_profile;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -317,3 +321,7 @@ mod audit_tests;
 #[cfg(test)]
 #[path = "fields_sites_tests.rs"]
 mod fields_sites_tests;
+
+#[cfg(test)]
+#[path = "actress_photos_tests.rs"]
+mod actress_photos_tests;
