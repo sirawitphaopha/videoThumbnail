@@ -368,3 +368,20 @@ fn store_refuses_to_overwrite_broken_library() {
     assert!(reloaded.get("id-0").is_some() && reloaded.get("id-1").is_some(), "เรื่องเดิมจาก .bak กับเรื่องใหม่อยู่ครบ");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// BUGS ข้อ 583.6 ชื่อใหม่ตัดที่ช่องว่าง ไม่ตัดกลางคำภาษาอังกฤษ · ญี่ปุ่นไม่เว้นวรรคตัดตรงตัวที่ n
+#[test]
+fn rename_cuts_at_word_boundary() {
+    use super::rename::cut_words;
+    assert_eq!(cut_words("Yura Hanasaki Makes Her Debut", 9), "Yura");
+    assert_eq!(cut_words("Yura Hanasaki", 13), "Yura Hanasaki");
+    assert_eq!(cut_words("Yura Hanasaki Debut", 14), "Yura Hanasaki ");
+    // ช่องว่างอยู่ไกลเกินครึ่ง ตัดตรงตัวที่ n แทนการทิ้งชื่อเกือบหมด
+    assert_eq!(cut_words("ABC Supercalifragilistic", 10), "ABC Superc");
+    assert_eq!(cut_words("夜明けの静かな部屋で", 4), "夜明けの");
+    assert_eq!(cut_words("abc", 0), "abc".chars().take(0).collect::<String>());
+    let long = "CAWB-018 [Hanasaki Yura] The Most Stunning Woman In The History Of The Teen Idol World. And She Has A Body That's The Epitome Of Perfection. Yura Hanasaki Makes Her AV Debut";
+    let s = super::rename::sanitize_filename(long);
+    assert!(s.chars().count() <= 150);
+    assert!(long.starts_with(&s) && long[s.len()..].starts_with(' '), "{s}");
+}

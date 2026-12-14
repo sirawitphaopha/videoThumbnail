@@ -10,6 +10,7 @@ import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { kindOf, labelOf } from "../../lib/status";
 import { kb } from "../../lib/popup";
 import { useLongName } from "../../lib/longName";
+import { useGuessedCode } from "../../lib/javGuess";
 import { Hl, LikeMark, LinkMark, SIZES, tracks } from "./common";
 
 /* ---------- ชั้นไม้ ---------- */
@@ -188,6 +189,8 @@ export function Stars({ m }: { m: Movie }) {
 
 function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean; adult?: boolean; jav?: JavMeta; javNameMode?: "romaji" | "kanji" | "both"; javFavActresses?: string[] }) {
   const { m, adult, jav } = p;
+  // ยังไม่มีข้อมูล ขึ้นรหัสที่แกะจากชื่อไฟล์แทนชื่อไฟล์ดิบ (BUGS ข้อ 583.6)
+  const guessed = useGuessedCode(adult && !jav?.code ? m.name + "." + m.ext : null);
   const k = kindOf(m, p.reminder);
   const actNames = adult && jav?.actresses.length ? jav.actresses.map((a) => actressLabel(a, p.javNameMode ?? "romaji")).filter(Boolean) : [];
   const actText = actNames.join(", ");
@@ -229,9 +232,10 @@ function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel
           {p.showNames && (adult ? (
             <div className="bn1">
               <span className="javbn1">
-                <span className="javbn1-code"><Hl text={jav?.code || m.name} used={p.used} /></span>
+                <span className="javbn1-code"><Hl text={jav?.code || guessed || m.name} used={p.used} /></span>
                 {/* เรื่องที่มีข้อมูลแต่เว็บไม่บอกนักแสดง ขึ้นว่าไม่ระบุนักแสดง แยกจากยังไม่ได้ดึง (BUGS ข้อ 394.1) */}
-            {!actText && adult && jav && <span className="javbn1-act" style={{ color: "var(--txt3)", fontWeight: 400 }} title="เว็บไม่บอกชื่อนักแสดง หาเพิ่มได้จากเปิดเว็บหาข้อมูลในแผงขวา" data-jav-noact>ไม่ระบุนักแสดง</span>}
+                {/* ขึ้นขีดแทนคำ ไม่ระบุนักแสดง ข้างรหัสยาวของ FC2 คำโดนตัดเหลือ ไม่ระบุนัก… อ่านไม่ออก (BUGS ข้อ 583.6 · กฎช่องไม่มีค่าใช้ขีด docs/claude/design-text-ui.md) ชี้แล้วยังบอกเหตุผล */}
+            {!actText && adult && jav && <span className="javbn1-act" style={{ color: "var(--txt3)", fontWeight: 400 }} title="เว็บไม่บอกชื่อนักแสดง หาเพิ่มได้จากเปิดเว็บหาข้อมูลในแผงขวา" data-jav-noact>—</span>}
             {actText && <span className="javbn1-act" title={actText}>{hasFavAct && <IcLike size={11} fill stroke={LIKE_PINK} />}<Hl text={actText} used={p.used} /></span>}
               </span>
             </div>

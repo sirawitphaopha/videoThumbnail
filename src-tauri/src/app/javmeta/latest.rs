@@ -101,9 +101,9 @@ pub async fn jav_latest_thumb(app: AppHandle, url: String, code: String) -> Resu
         if key.is_empty() { return Err("รหัสหนังไม่ถูกต้อง".into()); }
         let dest = dir.join(format!("{key}.jpg"));
         // แคชต้องเป็นรูปที่อ่านได้ · โหลดมาแล้วไม่ใช่รูป (หน้า HTML ผิดพลาด) ลบทิ้ง ไม่ค้างถาวร (Gemini ชี้ BUGS ข้อ 561)
-        if !(dest.is_file() && image::image_dimensions(&dest).is_ok()) {
+        if !(dest.is_file() && super::covers_url::image_dims(&dest).is_ok()) {
             pace::call("pics", || download_with(&url, &dest, &proxy, BROWSER_UA, Some("https://www.javbus.com/")))?;
-            if let Err(e) = image::image_dimensions(&dest) {
+            if let Err(e) = super::covers_url::image_dims(&dest) {
                 let _ = fs::remove_file(&dest);
                 return Err(format!("รูปที่โหลดมาเปิดไม่ได้ {e}"));
             }

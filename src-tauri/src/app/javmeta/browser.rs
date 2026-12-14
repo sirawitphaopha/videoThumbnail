@@ -20,8 +20,8 @@ use super::webview_js::{AD_BLOCK_JS, REGION_PREFIX, TITLE_PREFIX};
 
 pub(crate) const WIN_LABEL: &str = "jav-web";
 const BAR_LABEL: &str = "jav-bar";
-/// ความสูงแถบบน (แถวแท็บ 34 แถวปุ่มและช่องลิงก์ 43 เส้นล่าง 1) ต้องตรงกับ src/browser/BrowserBar.tsx
-const BAR_H: f64 = 78.0;
+/// ความสูงแถบบน (แถวแท็บ 34 แถวปุ่มและช่องลิงก์ 43 แถวเครื่องมือของเรื่อง 42 เส้นล่าง 1) ต้องตรงกับ src/browser/BrowserBar.tsx (แถวเครื่องมือ BUGS ข้อ 584.12 เดิม 78)
+const BAR_H: f64 = 120.0;
 const EVENT: &str = "jav-browser";
 
 #[derive(Debug, Clone, Serialize)]

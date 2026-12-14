@@ -51,7 +51,8 @@
 .dpbig .dposter.wide { width: 290px; }
 .dpbig .bigbtn { right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 7px; }
 .dpbig .bigbtn svg { width: 15px; height: 15px; }
-.bigpop { position: fixed; z-index: var(--z-float); pointer-events: none; background: var(--win); box-shadow: 0 4px 10px rgba(60,25,40,.3), 0 16px 40px rgba(60,25,40,.35); animation: bigpop-in .12s ease-out; }
+/* ภาพลอยอยู่ชั้นของที่ลอยบนสุด ขึ้นเหนือหน้าต่างซ้อนได้ เช่นปกในหน้าต่างดึงข้อมูลจากรหัส (BUGS ข้อ 584.5 เดิม --z-float 15 ไปอยู่ใต้หน้าต่างชั้น 52 มองไม่เห็น) */
+.bigpop { position: fixed; z-index: var(--z-pop); pointer-events: none; background: var(--win); box-shadow: 0 4px 10px rgba(60,25,40,.3), 0 16px 40px rgba(60,25,40,.35); animation: bigpop-in .12s ease-out; }
 .bigpop img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @keyframes bigpop-in { from { opacity: 0; } to { opacity: 1; } }
 /* ช่องไม่มีปกเป็นแถบเอียงแบบเดิม พี่กันสั่ง 8 พ.ย. 2569 "เรื่องที่ไม่มีปก เราอยากได้อันเดิม คือเเถบเอียง" · ตอนปรับหน้าตาอย่าเปลี่ยน */

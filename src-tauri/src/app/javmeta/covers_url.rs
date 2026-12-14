@@ -43,6 +43,12 @@ pub(crate) fn dvd_cids_with(p: &str, code: &str, digital_cid: Option<&str>) -> V
     out
 }
 
+/// ขนาดรูปจากเนื้อไฟล์ ไม่เชื่อนามสกุล · เว็บส่งรูป PNG มาในลิงก์ .jpg โปรแกรมเก็บเป็น .jpg แล้วตัวอ่านที่ดูนามสกุลอ่านไม่ได้
+/// ปก FC2-PPV-4926693 ขึ้นว่าโหลดปกไม่ได้ Illegal start bytes 8950 (BUGS ข้อ 583.6 แคลร์เจอตอนลองหน้าตรวจทานปกบนโปรแกรมจริง)
+pub(crate) fn image_dims(p: impl AsRef<Path>) -> image::ImageResult<(u32, u32)> {
+    image::ImageReader::open(p)?.with_guessed_format()?.into_dimensions()
+}
+
 /// โหลดแล้วเช็กว่าเป็นปกจริง · รูปเล็กแนวตั้งตอนขอปกใหญ่คือรูปแทนที่ Now Printing
 pub(super) fn fetch_image(url: &str, dest: &Path, proxy: &str, want_wide: bool) -> Result<Option<(u32, u32)>, String> {
     // รูปชั่วคราว Now Printing ไม่โหลด (เดิมโหลดมาแล้วลบ · Gemini ชี้ BUGS ข้อ 546)
@@ -54,7 +60,7 @@ pub(super) fn fetch_image(url: &str, dest: &Path, proxy: &str, want_wide: bool) 
     let referer = super::actors::referer_of(url);
     pace::call("pics", || download_with(url, dest, proxy, BROWSER_UA, referer.as_deref()))?;
     // อ่านขนาดไม่ได้ (หน้า HTML ผิดพลาดหรือไฟล์เสีย) ลบทิ้ง ไม่ค้างบนดิสก์
-    let dims = match image::image_dimensions(dest) {
+    let dims = match image_dims(dest) {
         Ok(d) => d,
         Err(e) => {
             let _ = fs::remove_file(dest);

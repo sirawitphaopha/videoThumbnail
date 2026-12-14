@@ -65,7 +65,7 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
   };
 
   return (
-    <Dialog open={p.open} onClose={p.onClose} kind="work" width={880} title="ตั้งชื่อไฟล์ตามแพตเทิร์น (Safe Renamer)" actions={
+    <Dialog open={p.open} onClose={p.onClose} kind="work" width={1600} height="calc(100vh - 48px)" title="ตั้งชื่อไฟล์ตามแพตเทิร์น (Safe Renamer)" actions={
       <>
         <button type="button" className={"btn " + (busy || undoN === 0 ? "btn-wait" : "btn-ghost")} style={{ marginRight: "auto" }} aria-disabled={busy || undoN === 0 || undefined}
           title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undoN === 0 ? "ยังไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้" : `คืนชื่อเดิม ${undoN} ไฟล์ของการเปลี่ยนชื่อครั้งล่าสุด`} onClick={() => { if (!busy && undoN > 0) void undo(hist[0]?.id); }} data-jav-rename-undo>
@@ -93,14 +93,16 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
       {showHist && <JavRenameHistory list={hist} busy={busy} onUndo={(id) => void undo(id)} onOpenLog={openLog} />}
       {/* ป้ายฉบับกับเลขแผ่นจากชื่อเดิมไม่หาย (AUDIT-2026-12-12 ข้อ 13 · BUGS ข้อ 447.1) */}
       <div className="small" style={{ marginBottom: 8 }} data-jav-rename-tail>ป้ายจากชื่อเดิม เช่น -UC -C -4K และเลขแผ่น -cd1 -cd2 ต่อท้ายชื่อใหม่ให้เอง หรือใส่ {"{edition}"} กับ {"{part}"} ในแพตเทิร์นเพื่อวางตำแหน่งเอง</div>
-      <div className="tblwrap" style={{ maxHeight: 380 }}>
-        <table>
+      {/* หน้าต่างสูงเกือบเต็มจอ ตารางกินที่ที่เหลือแล้วเลื่อนในตัว คอลัมน์ล็อกความกว้าง (BUGS ข้อ 583.6 เดิมกว้าง 880 สูงตายตัว 380 เห็นสองเรื่องครึ่ง หัวคอลัมน์ไฟล์ข้างเคียงตัดสี่บรรทัด) */}
+      <div className="tblwrap jbatch-wrap" data-jav-rename-wrap>
+        <table className="jbatch-tbl">
+          <colgroup><col /><col /><col style={{ width: 190 }} /><col style={{ width: 170 }} /></colgroup>
           <thead>
             <tr>
               <th>ชื่อไฟล์เดิม</th>
               <th>ชื่อไฟล์ใหม่ (พรีวิว)</th>
               <th>ไฟล์ข้างเคียงที่ย้ายตาม</th>
-              <th style={{ width: 120 }}>สถานะ</th>
+              <th>สถานะ</th>
             </tr>
           </thead>
           <tbody>

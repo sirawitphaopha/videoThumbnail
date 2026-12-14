@@ -19,7 +19,7 @@ const results = [];
 const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
 
 const b = await chromium.launch();
-const p = await b.newPage({ viewport: { width: 1040, height: 78 } });
+const p = await b.newPage({ viewport: { width: 1040, height: 120 } });
 const errs = [];
 p.on("pageerror", (e) => errs.push(e.message));
 // ตัวจำลองฝั่ง Rust ของ browser.rs · window.__calls จดทุกคำสั่ง · window.__push(state) ส่งเหตุการณ์ jav-browser แบบ emit_to
@@ -36,6 +36,9 @@ await p.addInitScript(() => {
   window.isTauri = true;
   // ตัวยกเลิกการฟังเหตุการณ์ที่ Tauri ใส่ให้หน้าเองในโปรแกรมจริง
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+  window.__emits = [];
+  // แถวเครื่องมือของเรื่อง ส่งสถานะจากหน้าต่างโปรแกรมแบบเหตุการณ์ jav-web-tools (BUGS ข้อ 584.12)
+  window.__pushTools = (st) => { for (const l of listeners) if (l.event === "jav-web-tools") window[`_${l.handler}`]?.({ event: "jav-web-tools", id: 0, payload: st }); };
   window.__push = (st) => { for (const l of listeners) if (l.event === "jav-browser") window[`_${l.handler}`]?.({ event: "jav-browser", id: 0, payload: st }); };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "jav-web" }, currentWebview: { windowLabel: "jav-web", label: "jav-bar" } },
@@ -43,6 +46,7 @@ await p.addInitScript(() => {
     unregisterCallback: (id) => { delete window[`_${id}`]; },
     invoke: async (cmd, args) => {
       if (cmd === "plugin:event|listen") { const id = nextId++; listeners.push({ id, event: args.event, handler: args.handler }); return id; }
+      if (cmd === "plugin:event|emit") { window.__emits.push([args.event, args.payload]); return null; }
       if (cmd.startsWith("plugin:event|")) return null;
       window.__calls.push([cmd, args ?? {}]);
       if (window.__fail === cmd) throw "ลิงก์ไม่ถูกต้อง xyz";
@@ -67,7 +71,7 @@ const look = await p.evaluate(() => {
   const bar = r("[data-browser-bar]"), tabs = r(".bbar-tabs"), nav = r(".bbar-nav");
   const tabEls = [...document.querySelectorAll(".bbar-tab")];
   return {
-    bar: Math.round(bar.height), tabs: Math.round(tabs.height), nav: Math.round(nav.height),
+    bar: Math.round(bar.height), tabs: Math.round(tabs.height), nav: Math.round(nav.height), tools: Math.round(r("[data-web-tools]")?.height ?? 0),
     names: tabEls.map((t) => t.querySelector(".bbar-tname").textContent),
     on: tabEls.map((t) => t.classList.contains("on")),
     url: document.querySelector("[data-browser-url]").value,
@@ -76,7 +80,7 @@ const look = await p.evaluate(() => {
     widths: tabEls.map((t) => Math.round(t.getBoundingClientRect().width)),
   };
 });
-check("แถบสูง 78 จุดพอดี แถวแท็บ 34 แถวปุ่ม 43 เส้นล่าง 1 ตรงกับ BAR_H ฝั่ง Rust ไม่มีแถบเลื่อน", look.bar === 78 && look.tabs === 34 && look.nav === 43 && !look.hScroll, look);
+check("แถบสูง 120 จุดพอดี แถวแท็บ 34 แถวปุ่ม 43 แถวเครื่องมือ 42 เส้นล่าง 1 ตรงกับ BAR_H ฝั่ง Rust ไม่มีแถบเลื่อน (ข้อ 584.12 เดิม 78)", look.bar === 120 && look.tabs === 34 && look.nav === 43 && look.tools === 42 && !look.hScroll, look);
 check("แท็บขึ้นชื่อหน้าเว็บ แท็บที่ยังโหลดไม่มีชื่อขึ้นว่า กำลังโหลด…", JSON.stringify(look.names) === JSON.stringify(["NHDTC-272 Train - JAVLibrary", "กำลังโหลด…"]), look.names);
 check("ที่ว่างพอ แท็บกว้างเต็ม 200 จุด ไม่หดเอง", look.widths.every((w) => w === 200), look.widths);
 check("แท็บที่เลือกไฮไลต์แท็บเดียว", JSON.stringify(look.on) === JSON.stringify([true, false]), look.on);
@@ -139,7 +143,7 @@ await p.fill("[data-browser-url]", "xyz");
 await p.keyboard.press("Enter");
 await p.waitForTimeout(200);
 const er = await p.evaluate(() => ({ t: document.querySelector("[data-browser-err]")?.textContent, h: Math.round(document.querySelector("[data-browser-bar]").getBoundingClientRect().height) }));
-check("เปิดลิงก์ไม่ได้ ขึ้นข้อความผิดพลาดลอยมุมขวา แถบยังสูง 78", er.t === "ลิงก์ไม่ถูกต้อง xyz" && er.h === 78, er);
+check("เปิดลิงก์ไม่ได้ ขึ้นข้อความผิดพลาดลอยมุมขวา แถบยังสูง 120", er.t === "ลิงก์ไม่ถูกต้อง xyz" && er.h === 120, er);
 
 // ช่องว่าง ปุ่มไปจางพร้อมเหตุผล
 await p.fill("[data-browser-url]", "");
@@ -156,7 +160,7 @@ const many = await p.evaluate(() => {
   const onX = getComputedStyle(document.querySelector(".bbar-tab.on .bbar-tx")).display;
   return { plusIn: plus.right <= row.right + 0.5 && plus.width >= 27, oneRow: tops.size === 1, h: Math.round(document.querySelector("[data-browser-bar]").getBoundingClientRect().height), narrowHidden: narrow.every((d) => d === "none"), onX };
 });
-check("แท็บ 16 แท็บยังอยู่แถวเดียว ปุ่มแท็บใหม่ยังเห็นครบ แถบสูง 78", many.plusIn && many.oneRow && many.h === 78, many);
+check("แท็บ 16 แท็บยังอยู่แถวเดียว ปุ่มแท็บใหม่ยังเห็นครบ แถบสูง 120", many.plusIn && many.oneRow && many.h === 120, many);
 check("แท็บแคบ กากบาทของแท็บที่ไม่ได้เลือกซ่อน แท็บที่เลือกยังมีกากบาท", many.narrowHidden && many.onX !== "none", many);
 
 // ลิงก์ถูกกัน ขึ้นป้าย อนุญาต เปิดในเบราว์เซอร์ ปิดป้าย (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7)
@@ -173,7 +177,7 @@ const blk = await p.evaluate(() => {
     inRow: r.top >= row.top && r.bottom <= row.bottom, right: Math.round(window.innerWidth - r.right), kidsIn: kids.every((k) => k.left >= r.left - 0.5 && k.right <= r.right + 0.5), noDot: !el.textContent.includes("·"), clip: (() => { const t = el.querySelector(".bbar-block-t"); return t.scrollWidth > t.clientWidth + 0.5 || getComputedStyle(t).maskImage !== "none"; })() };
 });
 check("ลิงก์ถูกกัน ขึ้นป้ายบอกชื่อเว็บ ชี้แล้วเห็นลิงก์เต็ม ไม่มีจุดกลางคั่น", blk?.text === "กันลิงก์ไป ads.example.net" && blk.title === "https://ads.example.net/landing?x=1" && blk.noDot && !blk.clip, blk);
-check("ป้ายลอยในแถวแท็บมุมขวา 10 จุด ปุ่มอยู่ในป้ายครบ แถบยังสูง 78 และแทนที่ข้อความผิดพลาดเดิม", blk?.inRow && blk.right === 10 && blk.kidsIn && blk.h === 78 && !blk.err, blk);
+check("ป้ายลอยในแถวแท็บมุมขวา 10 จุด ปุ่มอยู่ในป้ายครบ แถบยังสูง 120 และแทนที่ข้อความผิดพลาดเดิม", blk?.inRow && blk.right === 10 && blk.kidsIn && blk.h === 120 && !blk.err, blk);
 await p.evaluate(() => { const S = window.__S; S.blocked = { ...S.blocked, popup: true }; window.__push(structuredClone(S)); });
 await p.waitForTimeout(100);
 check("หน้าเว็บขอเปิดหน้าต่างใหม่ ป้ายบอกว่ากันหน้าต่างใหม่", (await p.textContent(".bbar-block-t")) === "กันหน้าต่างใหม่ไป ads.example.net", await p.textContent(".bbar-block-t"));
@@ -192,6 +196,28 @@ await p.click("[data-browser-external]");
 await p.waitForTimeout(100);
 const extUrl = await p.evaluate(() => window.__S.tabs.find((t) => t.label === window.__S.active)?.url);
 check("ปุ่มเปิดหน้านี้ในเบราว์เซอร์จริงที่แถวปุ่ม ส่งลิงก์ของแท็บที่เลือก", JSON.stringify(await lastCall()) === JSON.stringify(["jav_browser_open_external", { url: extUrl }]), [await lastCall(), extUrl]);
+
+// ---------- แถวเครื่องมือของเรื่อง (BUGS ข้อ 584.12) ----------
+const hello = await p.evaluate(() => window.__emits.some((e) => e[0] === "jav-web-hello"));
+check("584.12 แถบเพิ่งเปิดถามสถานะจากหน้าต่างโปรแกรม (jav-web-hello)", hello);
+const idle = await p.evaluate(() => document.querySelector("[data-web-tools]")?.textContent.trim());
+check("584.12 ไม่ได้เปิดมาจากเรื่องไหน แถวเครื่องมือบอกวิธีให้ปุ่มขึ้น ไม่มีปุ่มค้าง", !!idle?.startsWith("เปิดจากเรื่องในชั้นวาง") && !(await p.$("[data-web-grab]")), idle);
+await p.evaluate(() => window.__pushTools({ code: "SDDE-484", busy: false, sniping: false, msg: null, pick: null }));
+await p.waitForTimeout(100);
+const tl = await p.evaluate(() => ({ code: document.querySelector("[data-web-tools]")?.dataset.webTools, grab: document.querySelector("[data-web-grab]")?.textContent.trim(), main: document.querySelector("[data-web-grab]")?.className.includes("btn-main"), region: document.querySelector("[data-web-region]")?.textContent.trim(), h: Math.round(document.querySelector("[data-browser-bar]").getBoundingClientRect().height) }));
+check("584.12 เปิดจากเรื่อง แถวเครื่องมือขึ้นรหัส ปุ่มอ่านทั้งหน้าเป็นปุ่มหลัก และปุ่มลากกรอบ แถบยังสูง 120", tl.code === "SDDE-484" && tl.grab === "อ่านทั้งหน้า เติมช่องที่ว่าง" && tl.main && tl.region === "ลากกรอบเลือกส่วน" && tl.h === 120, tl);
+await p.click("[data-web-grab]");
+await p.click("[data-web-region]");
+const sent = await p.evaluate(() => window.__emits.filter((e) => e[0] === "jav-web-do").map((e) => e[1].action));
+check("584.12 กดปุ่มในหน้าต่างเว็บ ส่งคำสั่ง grab กับ region ให้หน้าต่างโปรแกรม", sent.join() === "grab,region", sent);
+await p.evaluate(() => window.__pushTools({ code: "SDDE-484", busy: false, sniping: false, msg: { kind: "ok", text: "บันทึกส่วนที่เลือกแล้ว" }, pick: { text: "Shino Megumi Kurose Mei", links: ["Shino Megumi", "Kurose Mei"], imageUrl: "" } }));
+await p.waitForTimeout(100);
+const pk = await p.evaluate(() => ({ pick: document.querySelector("[data-web-pick]")?.textContent, apply: [...document.querySelectorAll("[data-web-apply]")].map((b) => b.dataset.webApply), msg: document.querySelector("[data-web-msg]")?.textContent, h: Math.round(document.querySelector("[data-browser-bar]").getBoundingClientRect().height) }));
+check("584.12 ลากกรอบแล้วขึ้นข้อความในกรอบกับปุ่มใส่เป็นช่องต่าง ๆ ไม่มีปุ่มลิงก์ปกเมื่อไม่มีรูป แถบยังสูง 120", pk.pick === "Shino Megumi Kurose Mei" && pk.apply.join() === "actresses,title,studio" && pk.msg === "บันทึกส่วนที่เลือกแล้ว" && pk.h === 120, pk);
+await p.click('[data-web-apply="actresses"]');
+const ap = await p.evaluate(() => window.__emits.filter((e) => e[0] === "jav-web-do").at(-1)?.[1]);
+check("584.12 กดใส่เป็นนักแสดง ส่งคำสั่ง apply ช่องนักแสดง", ap?.action === "apply" && ap.kind === "actresses", ap);
+await p.evaluate(() => window.__pushTools(null));
 
 check("ไม่มีข้อผิดพลาดในหน้า", errs.length === 0, errs);
 if (process.env.SHOTS) {

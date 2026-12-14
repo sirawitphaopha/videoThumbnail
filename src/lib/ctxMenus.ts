@@ -22,6 +22,10 @@ export const MENUS: MenuDef[] = [
     { id: "toAdult", label: L("toAdult"), note: "ขึ้นในชั้นวางหนังปกติ" }, { id: "toRegular", label: L("toRegular"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
     { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javRename", label: L("javRename"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javWeb", label: L("javWeb"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javDownloadCover", label: L("javDownloadCover"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javExportPng", label: L("javExportPng"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
   ] },
+  // ช่องรหัสในหน้าต่างดึงข้อมูลจากรหัส คัดลอก วาง แกะใหม่ (BUGS ข้อ 584.8 พี่กัน "รหัสที่แกะได้ ต้องแก้ไขได้ คลิกขวาคัดลอกได้")
+  { id: "javCode", title: "ช่องรหัสที่แกะได้", where: "คลิกขวาที่ช่องรหัสในหน้าต่างดึงข้อมูลจากรหัส", items: [
+    { id: "copyCode", label: L("copyCode") }, { id: "pasteCode", label: L("pasteCode") }, { id: "reparseCode", label: L("reparseCode") },
+  ] },
   { id: "shelfMulti", title: "หนังหลายเรื่องบนชั้นวาง", where: "กด Ctrl ค้างแล้วคลิกเลือกหลายเรื่อง จากนั้นคลิกขวาที่เรื่องที่เลือก", items: [
     { id: "check", label: L("check2") }, { id: "checkFull", label: L("checkFull") }, { id: "rate", label: L("rate") },
     { id: "copyPath", label: L("copyPath") }, { id: "copyName", label: L("copyName") }, { id: "clear", label: L("clear") },

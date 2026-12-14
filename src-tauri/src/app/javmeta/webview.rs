@@ -97,7 +97,7 @@ pub async fn jav_web_open(
     browser::allow_host(base_host);
 
     // หน้าต่างเบราว์เซอร์ แท็บที่เลือกไปหน้านี้ ยังไม่เปิดก็สร้างพร้อมแถบบน (BUGS ข้อ 394.6)
-    browser::open(&app, parsed_url, &format!("Medikammer · {}", code.trim().to_ascii_uppercase())).await
+    browser::open(&app, parsed_url, &format!("Medikammer {}", code.trim().to_ascii_uppercase())).await
 }
 
 /// อ่านข้อมูลหนังจากหน้าที่เปิดอยู่ในหน้าต่าง WebView2 แล้วบันทึกลงคลัง

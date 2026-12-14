@@ -21,6 +21,8 @@ import type { SetOpen } from "./setCtx";
 export const METHOD_LABEL: Record<string, string> = {
   // คำบอกผล ไม่ใช่คำที่ดูเหมือนยังทำอยู่ (BUGS ข้อ 418 พี่กัน "หาหรือยังไม่หา")
   ps: "ครอปตามปกเล็กของเว็บ", memory: "ครอปตามที่จำของค่าย", spine: "ครอปตามสันกล่อง", aspect: "ครอปตามสัดส่วนปกดีวีดี", portrait: "ปกตั้งอยู่แล้ว ไม่ต้องครอป", manual: "ครอปเอง",
+  // ครอปตามใบหน้า (autocrop.rs รูปจัตุรัส FC2 ข้อ 583.9) เดิมไม่มีชื่อ ป้ายขึ้นคำดิบ face (BUGS ข้อ 584.21)
+  face: "ครอปตามใบหน้า",
 };
 const VERDICT: Record<string, string> = { same: "รูปเดียวกัน", near: "ใกล้กัน", different: "คนละรูป" };
 type Filter = "all" | "unsure" | "todo" | "done";
@@ -60,10 +62,12 @@ function imagesOf(rec: CoverRec, local: LocalCover[] = []): CompareImg[] {
   local.forEach((l, i) => add(local.length > 1 ? `รูปที่โหลดไว้ ${i + 1}` : "รูปที่โหลดไว้", l.path));
   return out;
 }
-const VIEW_NOTE = (rec: CoverRec) => [rec.between ? `ปกสองแบบต่างกัน ${rec.between.dhash} บิต (${VERDICT[rec.between.verdict]})` : "", rec.existing ? `ปกเดิมต่างจากปกจากเว็บ ${rec.existing.dhash} บิต (${VERDICT[rec.existing.verdict]})` : ""].filter(Boolean).join(" · ");
+const VIEW_NOTE = (rec: CoverRec) => [rec.between ? `ปกสองแบบต่างกัน ${rec.between.dhash} บิต (${VERDICT[rec.between.verdict]})` : "", rec.existing ? `ปกเดิมต่างจากปกจากเว็บ ${rec.existing.dhash} บิต (${VERDICT[rec.existing.verdict]})` : ""].filter(Boolean).join(" และ ");
 
-export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r: CoverRec) => void; onView: (imgs: CompareImg[], i: number) => void; toast: SetOpen["toast"] }) {
+export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r: CoverRec) => void; onView: (imgs: CompareImg[], i: number) => void; toast: SetOpen["toast"];
+  /** แบบใหญ่ในหน้าต่างตั้งค่าปก ภาพสูง 380 มีหัวบอกภาพ คำอธิบายวิธีครอป ปุ่มแบ่งกลุ่ม (BUGS ข้อ 584.9 พี่กัน "มองเเล้วงงมากว่ามันใช้ระบบครอปยังไง มันเล็กมาก") */ big?: boolean }) {
   const { rec } = p;
+  const H = p.big ? 380 : 150;
   const path = chosenPath(rec);
   const src = thumbUrl(path) ?? "";
   const [ratio, setRatio] = useState(800 / 538);
@@ -123,17 +127,18 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
     );
   }
   return (
-    <div className="jcov-card" data-jcov={rec.code}>
+    <div className={"jcov-card" + (p.big ? " jcov-big" : "")} data-jcov={rec.code}>
       <div className="jcov-head">
         <b>{rec.code}</b>
-        <span className={"javpill " + (rec.confident ? "ok" : "warn")}>{METHOD_LABEL[rec.method] ?? rec.method}{rec.confident ? "" : " · ไม่มั่นใจ"}</span>
+        <span className={"javpill " + (rec.confident ? "ok" : "warn")}>{METHOD_LABEL[rec.method] ?? rec.method}{rec.confident ? "" : " ไม่มั่นใจ"}</span>
         {rec.confirmed && <span className="javpill ok">ตรวจแล้ว</span>}
         {rec.linked && <span className="javpill ok">จับคู่แล้ว</span>}
         {rec.watermark && <span className="javpill warn" title="ปกฉบับดาวน์โหลดหรือปกจากเว็บมีลายน้ำ ระบบใช้ปกกล่องดีวีดีแทนเมื่อมี" data-jcov-watermark>ปกจากเว็บมีลายน้ำ {rec.watermark}</span>}
       </div>
       <div className="jcov-row">
         <span className="jcov-fig">
-          <CropFrame src={src} x={rec.x} w={rec.w} y={flat?.y} h={flat?.h} height={150} onOpen={() => p.onView(imgs, 0)} />
+          {p.big && <span className="jcov-cap">ภาพเต็มจากเว็บ กรอบชมพูคือส่วนที่จะเป็นปกตั้ง</span>}
+          <CropFrame src={src} x={rec.x} w={rec.w} y={flat?.y} h={flat?.h} height={H} onOpen={() => p.onView(imgs, 0)} />
           {/* ความละเอียดรูปใต้ภาพ (BUGS ข้อ 414 พี่กัน "ใส่ความละเอียดรูป") */}
           <span className="small jcov-res" data-jcov-res="full">{nat ? `${nat.w} × ${nat.h}` : "…"}</span>
         </span>
@@ -144,19 +149,44 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
         </span>
         {/* ปกตั้งกดขยายได้ ทำภาพครอปจริงจากฝั่ง Rust แล้วเปิดตัวดูรูป สลับกับภาพจริงได้ (BUGS ข้อ 412 พี่กัน "สามารถกดขยายได้ทั้งสองรูป") */}
         <span className="jcov-fig">
+        {p.big && <span className="jcov-cap">ปกตั้งที่จะใส่ลงหนัง</span>}
         <button type="button" className="jcov-frame" title="กดดูปกตั้งที่ครอปแบบเต็มจอ" aria-label="ดูปกตั้งที่ครอป" onClick={openCropView} data-jcov-tall-open>
-          <TallPreview src={src} x={rec.x} w={rec.w} y={flat?.y} h={flat?.h} height={150} ratio={ratio} />
+          <TallPreview src={src} x={rec.x} w={rec.w} y={flat?.y} h={flat?.h} height={H} ratio={ratio} />
         </button>
         <span className="small jcov-res" data-jcov-res="crop">{nat ? `${Math.round(rec.w * nat.w)} × ${Math.round((flat?.h ?? 1) * nat.h)}` : "…"}</span>
         </span>
       </div>
+      {/* แบบใหญ่ ปุ่มแบ่งสามกลุ่ม หัวกลุ่มบอกว่ากลุ่มนี้ทำอะไรกับกรอบ อยู่ใต้ภาพทันที ไม่ต้องเลื่อนหา (BUGS ข้อ 584.9) */}
+      {p.big && (
+        <div className="jcov-guide" data-jcov-guide>
+          <div className="jcov-g">
+            <span className="jcov-gt">ขยับกรอบชมพูทีละนิด</span>
+            <span className="jcov-gd">เลื่อนกรอบไปซ้ายหรือขวา หรือหดขยายความกว้าง ปกตั้งข้างขวาเปลี่ยนตามทันที</span>
+            <span className="jcov-row">{btn(<IbBack size={13} />, "ซ้าย", () => nudge(-STEP, 0))}{btn(<IbNext size={13} />, "ขวา", () => nudge(STEP, 0))}{btn(<IbZoomOut size={13} />, "แคบลง", () => nudge(STEP / 2, -STEP))}{btn(<IbZoomIn size={13} />, "กว้างขึ้น", () => nudge(-STEP / 2, STEP))}</span>
+          </div>
+          <div className="jcov-g">
+            <span className="jcov-gt">ครอปละเอียด</span>
+            <span className="jcov-gd">ครอปเอง ลากขอบกรอบเองได้ระดับจุดภาพ ระบบจำไว้เรียนรู้ ส่วนครอปแบบเต็มหมุน พลิก เอียง และทำกรอบเตี้ยกว่าภาพได้</span>
+            <span className="jcov-row">{btn(<IbCrop size={13} />, "ครอปเอง", () => setEditing(true))}{btn(<IbCrop size={13} />, "ครอปแบบเต็ม", openFull)}</span>
+          </div>
+          <div className="jcov-g">
+            <span className="jcov-gt">ใช้ปกนี้</span>
+            <span className="jcov-gd">ยืนยันกรอบแล้วใส่ปกตั้งลงหนังทุกไฟล์ของรหัสนี้ หรือบันทึกปกตั้งเป็นไฟล์ PNG</span>
+            <span className="jcov-row">
+              {btn(<IbTick size={13} />, differs ? "ใช้ปกจากเว็บ" : "ยืนยันและจับคู่", () => void run(async () => { await javApi.coverUpdate(rec.code, { confirmed: true }); return javApi.coverLink(rec.code); }, `จับคู่ปก ${rec.code} แล้ว`), undefined, true)}
+              {differs && btn(<IbBack size={13} />, "เก็บปกเดิม", () => void run(() => javApi.coverUpdate(rec.code, { confirmed: true }), "เก็บปกเดิมไว้ ไม่จับคู่ปกจากเว็บ"))}
+              {btn(<IbSave size={13} />, "บันทึกปกตั้งเป็น PNG", () => void run(async () => { const f = await javApi.coverExportPng(rec.code); p.toast({ kind: "ok", title: "บันทึกปกตั้งเป็น PNG แล้ว", detail: f }); }))}
+            </span>
+          </div>
+        </div>
+      )}
       {/* ปกแบบเดียว บอกให้รู้ว่าไม่มีอีกแบบ ไม่ใช่ระบบลืมหา (BUGS ข้อ 411 พี่กันเคาะ "เอาอันนี้") */}
       {!rec.nowPrinting && (rec.digital || rec.dvd) && !(rec.digital && rec.dvd) && (
         <div className="jcov-row small" data-jcov-single><span className="jcov-two-t" style={{ color: "var(--txt2)" }}>มีปกแบบเดียว {rec.dvd ? "ไม่มีปกฉบับดาวน์โหลด" : "ไม่มีปกกล่องดีวีดี"}</span></div>
       )}
       {local.length > 0 && (
         <div className="jcov-row small" data-jcov-local>
-          <span className="jcov-two-t">รูปที่โหลดไว้ {local.length} รูป{local[0].vsChosen ? ` · ต่างจากปกที่ใช้ ${local[0].vsChosen.dhash} บิต (${VERDICT[local[0].vsChosen.verdict]})` : ""}</span>
+          <span className="jcov-two-t">รูปที่โหลดไว้ {local.length} รูป{local[0].vsChosen ? ` ต่างจากปกที่ใช้ ${local[0].vsChosen.dhash} บิต (${VERDICT[local[0].vsChosen.verdict]})` : ""}</span>
           {btn(<IcCompare size={13} />, "เทียบรูป", () => setComparing(true))}
         </div>
       )}
@@ -164,9 +194,9 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
         <div className="jcov-row small">
           {/* ปกฉบับดาวน์โหลดกับปกกล่องดีวีดีอาร์ตต่างกันได้ เสนอทั้งสอง (BUGS ข้อ 374.1 พี่กันสั่ง "ระบบเราต้องเสนอทั้งสองภาพ") */}
           {/* คำบอกอยู่บรรทัดของตัวเอง ปุ่มปกสองแบบกับเทียบรูปอยู่แถวเดียวกัน (BUGS ข้อ 409 พี่กัน "ปกสองอันนี้ ควรอยู่เเถวเดียวกัน") */}
-          <span className="jcov-two-t">มีปกสองแบบ{rec.between ? ` · ต่างกัน ${rec.between.dhash} บิต (${VERDICT[rec.between.verdict]})` : ""}</span>
-          {btn(rec.chosen === "digital" ? <IbTick size={13} /> : <IcWide size={13} />, (rec.watermark ? "ปกจากเว็บ (มีลายน้ำ)" : "ปกฉบับดาวน์โหลด") + (dims.digital ? ` · ${dims.digital}` : ""), () => void run(() => javApi.coverUpdate(rec.code, { chosen: "digital" })), rec.chosen === "digital" ? "ใช้แบบนี้อยู่" : undefined)}
-          {btn(rec.chosen === "dvd" ? <IbTick size={13} /> : <IcTall size={13} />, "ปกกล่องดีวีดี" + (dims.dvd ? ` · ${dims.dvd}` : ""), () => void run(() => javApi.coverUpdate(rec.code, { chosen: "dvd" })), rec.chosen === "dvd" ? "ใช้แบบนี้อยู่" : undefined)}
+          <span className="jcov-two-t">มีปกสองแบบ{rec.between ? ` ต่างกัน ${rec.between.dhash} บิต (${VERDICT[rec.between.verdict]})` : ""}</span>
+          {btn(rec.chosen === "digital" ? <IbTick size={13} /> : <IcWide size={13} />, (rec.watermark ? "ปกจากเว็บ (มีลายน้ำ)" : "ปกฉบับดาวน์โหลด") + (dims.digital ? ` ${dims.digital}` : ""), () => void run(() => javApi.coverUpdate(rec.code, { chosen: "digital" })), rec.chosen === "digital" ? "ใช้แบบนี้อยู่" : undefined)}
+          {btn(rec.chosen === "dvd" ? <IbTick size={13} /> : <IcTall size={13} />, "ปกกล่องดีวีดี" + (dims.dvd ? ` ${dims.dvd}` : ""), () => void run(() => javApi.coverUpdate(rec.code, { chosen: "dvd" })), rec.chosen === "dvd" ? "ใช้แบบนี้อยู่" : undefined)}
           {btn(<IcCompare size={13} />, "เทียบรูป", () => setComparing(true))}
         </div>
       )}
@@ -181,7 +211,7 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
         </div>
       )}
       {/* แถวปุ่มชิดล่างการ์ด การ์ดในแถวเดียวกันปุ่มอยู่แนวเดียวกัน (BUGS ข้อ 408 พี่กัน "ปุ่มมซ้ายขวา ต้องเเนวเดียวกัน") */}
-      <div className="jcov-row jcov-acts" data-jcov-acts>
+      {!p.big && <div className="jcov-row jcov-acts" data-jcov-acts>
         {btn(<IbBack size={13} />, "ซ้าย", () => nudge(-STEP, 0))}
         {btn(<IbNext size={13} />, "ขวา", () => nudge(STEP, 0))}
         {btn(<IbZoomOut size={13} />, "แคบลง", () => nudge(STEP / 2, -STEP))}
@@ -192,7 +222,7 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
         {btn(<IbTick size={13} />, differs ? "ใช้ปกจากเว็บ" : "ยืนยันและจับคู่", () => void run(async () => { await javApi.coverUpdate(rec.code, { confirmed: true }); return javApi.coverLink(rec.code); }, `จับคู่ปก ${rec.code} แล้ว`), undefined, true)}
         {differs && btn(<IbBack size={13} />, "เก็บปกเดิม", () => void run(() => javApi.coverUpdate(rec.code, { confirmed: true }), "เก็บปกเดิมไว้ ไม่จับคู่ปกจากเว็บ"))}
         {btn(<IbSave size={13} />, "บันทึกปกตั้งเป็น PNG", () => void run(async () => { const f = await javApi.coverExportPng(rec.code); p.toast({ kind: "ok", title: "บันทึกปกตั้งเป็น PNG แล้ว", detail: f }); }))}
-      </div>
+      </div>}
       {full && (
         <CropDialog key={full.path} info={full} target="link" defaultFormat="png" defaultQuality={90}
           start={{ geo: rec.geo ?? { rotate: 0, flip: false, mode: "crop", x: rec.x, y: 0, w: rec.w, h: 1, pad: "#f6dbe5", tilt: 0, aspect: "" }, format: "png", quality: 90, render: null as never }}
@@ -260,7 +290,7 @@ export default function SetAdultCovers({ pg }: { pg: SetOpen }) {
     const f = await pickFolder("เลือกโฟลเดอร์รูปปกที่โหลดจาก FANZA");
     if (!f) return;
     setLearning(true);
-    try { const r = await javApi.prefixLearnFolder(f); toast({ kind: "ok", title: `อ่านรูป ${r.files} ไฟล์ เรียนค่ายใหม่ ${r.learned.length} ค่าย`, detail: r.learned.join(" · ") }); reload(); }
+    try { const r = await javApi.prefixLearnFolder(f); toast({ kind: "ok", title: `อ่านรูป ${r.files} ไฟล์ เรียนค่ายใหม่ ${r.learned.length} ค่าย`, detail: r.learned.join(", ") }); reload(); }
     catch (e) { toast({ kind: "bad", title: "เรียนเลขค่ายไม่สำเร็จ", detail: String(e) }); }
     finally { setLearning(false); }
   };
@@ -317,7 +347,7 @@ export default function SetAdultCovers({ pg }: { pg: SetOpen }) {
         </button>
         <table className="tbl" style={{ marginTop: 10 }}>
           <thead><tr><th>ค่าย</th><th>เลขค่าย</th><th>เรียนมาจาก</th></tr></thead>
-          <tbody>{(rows ?? []).map((r) => <tr key={r.label}><td><b>{r.label}</b></td><td>{r.prefix}</td><td>{r.builtin ? `มากับโปรแกรม · ${r.source}` : r.source}</td></tr>)}</tbody>
+          <tbody>{(rows ?? []).map((r) => <tr key={r.label}><td><b>{r.label}</b></td><td>{r.prefix}</td><td>{r.builtin ? `มากับโปรแกรม จาก ${r.source}` : r.source}</td></tr>)}</tbody>
         </table>
       </div>}
       {/* สลับดูรูปที่โหลดไว้กับรูปจากเว็บในตัวดูรูป (BUGS ข้อ 406 พี่กัน "กดขยายเเล้ว มันต้องกดดูไปมาได้ระหว่างรุปที่โหลด กับรูปจาก api") */}

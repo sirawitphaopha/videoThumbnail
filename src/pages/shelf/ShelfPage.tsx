@@ -205,7 +205,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
               pending={scanning && !query && progress ? Math.max(0, progress.total - movies.length) : 0}
               adult={adult} javMap={adult ? jav.map : undefined} javNameMode={javNameMode} javFavActresses={javFavs} />
           ) : (
-            <ShelfTable multi={mm.multi} size={size} list={list} selId={selected?.id ?? null} onSel={(id) => setSel(selected?.id === id ? null : id)} used={found.used} reminder={reminder} showFrames={settings?.showFrames ?? false} />
+            <ShelfTable multi={mm.multi} size={size} list={list} selId={selected?.id ?? null} onSel={(id) => setSel(selected?.id === id ? null : id)} used={found.used} reminder={reminder} showFrames={settings?.showFrames ?? false} javMap={adult ? jav.map : undefined} javNameMode={javNameMode} />
           )))}
         </div>
         {/* key ต่อเรื่อง สลับเรื่องแล้วสร้างแผงกับปุ่มใหม่ ไม่ใช้ปุ่มเดิมซ้ำ (เดิมปุ่มชมพูค่อย ๆ เปลี่ยนเป็นเขียวตอนสลับเรื่อง) */}

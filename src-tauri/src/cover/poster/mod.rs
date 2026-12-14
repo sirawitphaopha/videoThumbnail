@@ -249,7 +249,16 @@ pub async fn poster_view(app: AppHandle, path: String, geo: Option<pi::Geometry>
         let dec = pi::decode(&d.tools, &d.work, &p)?;
         let (width, height) = dec.img.dimensions();
         let preview = match &geo {
-            Some(g) => { let (img, _) = pi::render(&dec.img, g, true); pi::write_preview(&img, 3000, &d.previews, "view")? }
+            // ภาพดูเต็มจอเป็นขนาดจริงของส่วนที่ครอป ไม่ใช่ 1000 × 1500 ที่ render ขยายให้ (BUGS ข้อ 581 พี่กันทัก "ปกเเนวตั้งมัน 100% เเล้วมันใหญ่มากกก ทั้งๆที่ครอปจากปกนอนอันนิดเดียว")
+            // เดิมส่วนที่ครอปจากปกนอน 800 × 538 กว้างราว 380 ถูกขยายเป็น 1000 × 1500 ดูที่ 100% ใหญ่ราว 2.6 เท่า
+            Some(g) => {
+                // ใช้ขนาดส่วนที่ครอปจริงทั้งกว้างและสูง ไม่ใช่สัดส่วน 2 : 3 ที่ render บังคับ ภาพไม่ยืดไม่บีบ
+                let (img, (cw, ch)) = pi::render(&dec.img, g, true);
+                let img = if g.mode == "crop" && cw > 0 && ch > 0 && img.width() > cw {
+                    crate::app::imgresize::rgb(&img, cw, ch, crate::app::imgresize::Q::Sharp)
+                } else { img };
+                pi::write_preview(&img, 3000, &d.previews, "view")?
+            }
             None => pi::write_preview(&dec.img, 3000, &d.previews, "view")?,
         };
         app.state::<PosterState>().keep_preview("view", preview.clone());

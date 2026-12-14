@@ -109,3 +109,17 @@ fn ps_overrules_spine_even_with_memory_and_tiny_image() {
     let m = guess(&flat, None, Some(&wild), &|| None);
     assert!(m.x + m.w <= 1.0 + 1e-6, "{m:?}");
 }
+
+/// BUGS ข้อ 583.6 รูปจัตุรัสของ FC2 ไม่ใช่ปกตั้ง ครอปตามหน้านักแสดงเป็นสัดส่วนปกดีวีดี · ไม่เจอหน้าคงทั้งรูปแบบเดิม · ปกตั้งจริงยังไม่ครอป
+#[test]
+fn square_crops_by_face() {
+    let sq = DynamicImage::new_rgb8(1280, 1280);
+    let g = guess(&sq, None, None, &|| Some(0.5));
+    assert_eq!(g.method, "face");
+    assert!(!g.confident);
+    assert!((g.w - FRONT_ASPECT).abs() < 0.01, "{}", g.w);
+    assert!((g.x + g.w / 2.0 - 0.5).abs() < 0.02, "{}", g.x);
+    assert_eq!(guess(&sq, None, None, &|| None).method, "portrait");
+    let tall = DynamicImage::new_rgb8(800, 1200);
+    assert_eq!(guess(&tall, None, None, &|| Some(0.5)).method, "portrait");
+}

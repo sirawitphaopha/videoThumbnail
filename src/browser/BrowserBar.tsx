@@ -1,6 +1,6 @@
 /* แถบบนของหน้าต่างเว็บ แถวแท็บกับแถวปุ่ม ย้อนกลับ ไปข้างหน้า โหลดใหม่ ช่องใส่ลิงก์ (BUGS ข้อ 394.6 พี่กันสั่ง
    "เราขอที่ใส่ url มีปุ่มไปเเละย้อนกลับได้ เปิดเเทปใหม่ในนั้นได้ คือเอาพืเนฐานของเบราเซอร์มาเลย")
-   ความสูงรวม 78 จุด (แถวแท็บ 34 แถวปุ่ม 43 เส้นล่าง 1) ต้องตรงกับ BAR_H ใน src-tauri/src/app/javmeta/browser.rs (หน้าเว็บวางใต้แถบพอดี)
+   ความสูงรวม 120 จุด (แถวแท็บ 34 แถวปุ่ม 43 แถวเครื่องมือของเรื่อง 42 เส้นล่าง 1 · แถวเครื่องมือ BUGS ข้อ 584.12 เดิม 78) ต้องตรงกับ BAR_H ใน src-tauri/src/app/javmeta/browser.rs (หน้าเว็บวางใต้แถบพอดี)
    คีย์ลัดแบบเบราว์เซอร์ใช้ได้ตอนแถบนี้ได้โฟกัส Ctrl+T แท็บใหม่ Ctrl+W ปิดแท็บ Ctrl+L ช่องลิงก์ F5 โหลดใหม่ Alt+ลูกศร ย้อนกลับหรือไปข้างหน้า */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -8,8 +8,9 @@ import { IbBack, IbNext, IcClose, IcExternal, IcPlus, IcRefresh } from "../compo
 import { browserApi, type BrowserState, type BrowserTab } from "../lib/api";
 // ช่องพิมพ์ไทยแบบวาดตัวหนังสือแยกชั้น สระบนสระล่างไม่โดนตัด (BUGS ข้อ 495.1)
 import ThaiInput from "../components/ThaiInput";
+import WebTools from "./WebTools";
 
-export const BAR_H = 78;
+export const BAR_H = 120;
 
 const hostOf = (u: string) => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return u; } };
 export const tabName = (t: BrowserTab) => t.title.trim() || (t.loading ? "กำลังโหลด…" : hostOf(t.url)) || "แท็บใหม่";
@@ -98,6 +99,8 @@ export default function BrowserBar() {
         />
         <button type="button" className={"btn btn-sm " + (url.trim() ? "btn-main" : "btn-wait")} aria-disabled={!url.trim() || undefined} title={url.trim() ? "เปิดลิงก์นี้ในแท็บที่เลือก" : "พิมพ์ลิงก์ก่อน"} data-browser-go onClick={() => { if (url.trim()) go(); }}>ไป</button>
       </div>
+      {/* ปุ่มอ่านทั้งหน้ากับลากกรอบของเรื่องที่เปิดมา อยู่ในหน้าต่างเว็บเลย ไม่ต้องสลับไปหน้าต่างโปรแกรม (BUGS ข้อ 584.12) */}
+      <WebTools />
       {/* ลิงก์ที่ล็อกโดเมนกัน บอกว่าเว็บไหน ให้อนุญาตหรือเปิดในเบราว์เซอร์จริง ไม่กันเงียบ (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7) */}
       {st.blocked ? (
         <div className="bbar-block" role="status" data-browser-blocked title={st.blocked.url}>

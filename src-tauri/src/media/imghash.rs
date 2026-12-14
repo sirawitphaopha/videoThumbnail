@@ -59,8 +59,12 @@ pub fn compare(a: &DynamicImage, b: &DynamicImage) -> Compare {
     Compare { dhash: d, ahash: h, verdict: verdict.to_string() }
 }
 
+/// เปิดรูปโดยดูชนิดจากเนื้อไฟล์ ไม่เชื่อนามสกุล · เว็บส่ง PNG มาในลิงก์ .jpg ปกที่เก็บเป็น .jpg เปิดไม่ได้ (BUGS ข้อ 583.6 ปก FC2-PPV-4926693)
 pub fn open(path: &str) -> Result<DynamicImage, String> {
-    image::open(path).map_err(|e| format!("อ่านรูป {path} ไม่ได้ {e}"))
+    let fail = |e: &dyn std::fmt::Display| format!("อ่านรูป {path} ไม่ได้ {e}");
+    image::ImageReader::open(path).map_err(|e| fail(&e))?
+        .with_guessed_format().map_err(|e| fail(&e))?
+        .decode().map_err(|e| fail(&e))
 }
 
 /// หาตำแหน่งแนวนอนที่ภาพเล็ก (ปกหน้าอย่างเดียว) อยู่บนภาพใหญ่ (ปกเต็มกล่อง) · คืน (ขอบซ้ายเป็นสัดส่วนความกว้าง, ความกว้างเป็นสัดส่วน, ต่างเฉลี่ยต่อจุด 0 ถึง 255)

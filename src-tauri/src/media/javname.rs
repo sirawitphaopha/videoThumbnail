@@ -12,12 +12,21 @@ use super::javcode::{clean_name, parse_code, ParsedCode};
 pub struct ParsedName {
     #[serde(flatten)]
     pub parsed: ParsedCode,
-    /// uncensored · leak · chinese-sub · 4k · 1080p · 720p · thai-sub · reduced-mosaic · bluray
+    /// uncensored · leak · chinese-sub · 4k · 1080p · 720p · thai-sub · reduced-mosaic · bluray · debut
     pub tags: Vec<String>,
     /// เลขแผ่นเมื่อชื่อบอกชัด (CD2 PART2 DISC2 หรือ -A -B -D)
     pub disc: Option<u32>,
     /// ตัวท้าย -C ตัวเดียว เป็นได้ทั้งซับจีนและแผ่นที่ 3
     pub c_ambiguous: bool,
+}
+
+/// มีคำนี้ทั้งคำไหม · ก่อนและหลังคำต้องไม่ใช่ตัวอักษรหรือตัวเลขอังกฤษ
+fn has_word(s: &str, w: &str) -> bool {
+    s.match_indices(w).any(|(i, _)| {
+        let before = s[..i].chars().next_back().is_none_or(|c| !c.is_ascii_alphanumeric());
+        let after = s[i + w.len()..].chars().next().is_none_or(|c| !c.is_ascii_alphanumeric());
+        before && after
+    })
 }
 
 fn push(tags: &mut Vec<String>, t: &str) {
@@ -46,6 +55,10 @@ pub fn parse_name(filename: &str) -> ParsedName {
         if up.contains(needle) || whole.contains(needle) {
             push(&mut tags, tag);
         }
+    }
+    // เรื่องเดบิวต์ คำว่า Debut ทั้งคำ (ไม่จับ Debutante) หรือ デビュー (BUGS ข้อ 584.24 พี่กัน "เพิ่ม tag Debut หน่อย")
+    if has_word(&whole, "DEBUT") || whole.contains("デビュー") {
+        push(&mut tags, "debut");
     }
     // ตัวท้ายที่ตามหลังรหัส แยกด้วย - _ ช่องว่าง จุด
     if !parsed.code.is_empty() {

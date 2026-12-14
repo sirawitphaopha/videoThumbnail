@@ -156,7 +156,7 @@ await p.evaluate(async (meta) => { const al = await import("/src/lib/actressAlia
 // ---------------------------------------------------------------- หน้านักแสดงที่ชอบ
 await p.evaluate(() => { const b = [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดงที่ชอบ"); if (!b) throw new Error("ไม่เจอเมนูนักแสดงที่ชอบ"); b.click(); });
 await p.waitForSelector("[data-jav-actresses]", { timeout: 8000 }).catch(() => {});
-const cards = await p.evaluate(() => [...document.querySelectorAll("[data-jav-actresses] .javact-card")].map((c) => ({ name: c.querySelector(".javact-name")?.textContent, info: c.querySelector(".javact-info .small")?.textContent })));
+const cards = await p.evaluate(() => [...document.querySelectorAll("[data-jav-actresses-fav] .javact-card")].map((c) => ({ name: c.querySelector(".javact-name")?.textContent, info: c.querySelector(".javact-info .small")?.textContent })));
 check("หน้านักแสดงที่ชอบ กดหัวใจไว้สองชื่อของคนเดียวกัน เหลือการ์ดเดียวชื่อ Kurimiya Futaba", cards.length === 1 && cards[0].name === "Kurimiya Futaba", cards);
 const counts = await p.evaluate(() => ({
   head: document.querySelector("[data-shelfttl]")?.textContent ?? "",
@@ -164,9 +164,12 @@ const counts = await p.evaluate(() => ({
 }));
 check("หัวหน้ากับป้ายตัวเลขเมนูซ้ายนับคนเดียว (1) ไม่ใช่สองชื่อ", counts.head.includes("นักแสดงที่ชอบ (1)") && /\D1$/.test(counts.badge.trim()), counts);
 check("การ์ดนับหนังทั้งสองชื่อ 2 เรื่อง สองค่าย", cards.length === 1 && /^2 เรื่อง/.test(cards[0].info ?? "") && cards[0].info.includes("Natural High") && cards[0].info.includes("Old Studio"), cards);
+// นักแสดงอื่นในคลังที่ยังไม่กดหัวใจ ขึ้นกลุ่มของตัวเองพร้อมหัวใจเปล่า (BUGS ข้อ 583.6)
+const others = await p.evaluate(() => [...document.querySelectorAll("[data-jav-actresses-others] .javact-card")].map((c) => ({ name: c.querySelector(".javact-name")?.textContent, heart: c.querySelector("[data-jav-act-heart]")?.getAttribute("data-jav-act-heart") })));
+check("นักแสดงอื่นในคลังขึ้นกลุ่มแยก ไม่ซ้ำกับที่ชอบ หัวใจเปล่า", others.length >= 1 && others.every((o) => o.heart === "off" && o.name !== "Kurimiya Futaba"), others);
 
 // ค้นด้วยชื่อเก่าก็เจอการ์ด
-const search = async (q) => { await p.fill("input[aria-label='ค้นหานักแสดงที่ชอบ']", q); await p.waitForTimeout(250); return p.evaluate(() => document.querySelectorAll("[data-jav-actresses] .javact-card").length); };
+const search = async (q) => { await p.fill("input[aria-label='ค้นหานักแสดงที่ชอบ']", q); await p.waitForTimeout(250); return p.evaluate(() => document.querySelectorAll("[data-jav-actresses-fav] .javact-card").length); };
 const byOld = await search("shitara");
 check("ค้นด้วยชื่ออื่นที่เว็บบอก (shitara) ก็เจอการ์ด", byOld === 1, byOld);
 // ค้นแบบมองเสียง (BUGS ข้อ 522) ตัวสะกดคุนเร สลับนามสกุลกับชื่อ และพิมพ์ผิดนิดหน่อยก็เจอ
@@ -198,7 +201,7 @@ check("โหมดเข้ม (ตัวรวมคนเดียวกั�
 if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/395-การ์ดเดียวสองชื่อ.png`, clip: { x: 0, y: 0, width: 760, height: 560 } });
 
 // แผงข้อมูลนักแสดง
-await p.evaluate(() => document.querySelector("[data-jav-actresses] .javact-card")?.click());
+await p.evaluate(() => document.querySelector("[data-jav-actresses-fav] .javact-card")?.click());
 await p.waitForSelector("[data-jav-actress-detail]", { timeout: 5000 }).catch(() => {});
 const det = await p.evaluate(() => {
   const d = document.querySelector("[data-jav-actress-detail]");

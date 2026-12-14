@@ -6,8 +6,9 @@
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import { watchItem } from "./watchItems";
 import type { Movie, PlayerInfo } from "../../lib/api";
-import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcSearch } from "../../components/icons";
+import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcDownload } from "../../components/icons";
 import { L } from "../../lib/ctxLabels";
+import { useJavMeta } from "../../lib/javMeta";
 
 export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "javExportPng" | "toRegular" | "javWeb" | "oldCover" | "sheet";
 
@@ -21,7 +22,7 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
     watchItem(m.path, gone, (fromStart) => act(fromStart ? "watchStart" : "watch")),
     it("grab", L("grab"), <IcFrames size={15} />, gone),
     // ภาพสรุปทั้งเรื่องแบบ MPC-HC เปิดหน้าต่างปรับแต่งก่อนส่งออก (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10)
-    it("sheet", L("sheet2"), <IcFrames size={15} />, gone ?? (m.duration ? null : "ไม่รู้ความยาวของหนัง ทำภาพสรุปไม่ได้")),
+    it("sheet", L("sheet"), <IcFrames size={15} />, gone ?? (m.duration ? null : "ไม่รู้ความยาวของหนัง ทำภาพสรุปไม่ได้")),
     it("play", L("play"), <IbPlay size={15} />, gone),
     { id: "playWith", label: L("playWith"), icon: <IbPlay size={15} />, why: gone ?? (players == null ? "กำลังหาโปรแกรมเล่นในเครื่อง" : others.length === 0 ? "ไม่เจอโปรแกรมเล่นอื่นในเครื่อง เพิ่มได้ในหน้าตั้งค่าหัวข้อเปิดเล่นหนัง" : null),
       // ไอคอนของแต่ละโปรแกรมแบบหน้าตั้งค่า (BUGS ข้อ 175.62)
@@ -29,7 +30,7 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
     it("rename", L("rename"), <IbPencil size={15} />, gone ?? (scanning ? "กำลังอ่านโฟลเดอร์อยู่ รอให้เสร็จก่อน" : null)),
     it("poster", L("poster"), <IcPoster size={15} />, gone),
     // ปกเดิมที่เก็บไว้ตอนเปลี่ยนปกใน MKV (AUDIT-2026-12-12 ข้อ 77 · BUGS ข้อ 482.2) · ไม่มีรูปเก็บไว้จางพร้อมเหตุผล
-    ...(m.path.toLowerCase().endsWith(".mkv") ? [it("oldCover", oldCovers ? L("oldCoverN", { n: oldCovers }) : L("oldCover2"), <IcPoster size={15} />, gone ?? (oldCovers == null ? "กำลังดูว่ามีปกเดิมเก็บไว้ไหม" : oldCovers === 0 ? "ยังไม่มีปกเดิมที่เก็บไว้ ปกจะถูกเก็บตอนเปลี่ยนโปสเตอร์ครั้งถัดไป" : null))] : []),
+    ...(m.path.toLowerCase().endsWith(".mkv") ? [it("oldCover", oldCovers ? L("oldCoverN", { n: oldCovers }) : L("oldCover"), <IcPoster size={15} />, gone ?? (oldCovers == null ? "กำลังดูว่ามีปกเดิมเก็บไว้ไหม" : oldCovers === 0 ? "ยังไม่มีปกเดิมที่เก็บไว้ ปกจะถูกเก็บตอนเปลี่ยนโปสเตอร์ครั้งถัดไป" : null))] : []),
     it("check", L("check"), <IcCheck size={15} />),
     it("info", L("info"), <IcInfo size={15} />, gone),
     it("reveal", L("reveal"), <IcFolder size={15} />),
@@ -56,7 +57,7 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
   more.push(adult ? it("toRegular", L("toRegular"), <IcFolder size={15} />) : it("toAdult", L("toAdult"), <IcFolder size={15} />));
   if (!adult) return [main, more];
   const javGroup: CtxItem[] = [
-    it("javBatch", L("javBatch"), <IcSearch size={15} />),
+    it("javBatch", L("javBatch"), <IcDownload size={15} />),
     it("javRename", L("javRename"), <IbPencil size={15} />),
     // เปิดหน้าต่างเว็บหาข้อมูล JavBus JavLibrary แบบปุ่มในการ์ดข้อมูล (BUGS ข้อ 394.4 พี่กัน "และ คลิกขวาเปิดได้ไหม")
     it("javWeb", L("javWeb"), <IcLink size={15} />),
@@ -68,7 +69,10 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
 }
 
 export default function MovieMenu({ m, x, y, scanning, players, noSource, adult, hasJavCover, oldCovers, onAct, onPlayWith, onRate, onClose }: { m: Movie; x: number; y: number; scanning: boolean; players: PlayerInfo[] | null; noSource: boolean; adult?: boolean; oldCovers?: number | null; hasJavCover?: boolean; onAct: (a: MenuAct) => void; onPlayWith: (p: PlayerInfo) => void; onRate: (n: number) => void; onClose: () => void }) {
-  return <CtxMenu menu="shelf" title={m.name} x={x} y={y} groups={menuItems(m, scanning, onAct, players, onPlayWith, onRate, noSource, adult, hasJavCover, oldCovers ?? null)} onClose={onClose} attrs={{ "data-moviemenu": m.name }} />;
+  // คลังหนังผู้ใหญ่ หัวเมนูเป็นรหัสเรื่อง ชื่อไฟล์ยาวโดนตัดจนอ่านไม่ออก (BUGS ข้อ 583.6)
+  const jav = useJavMeta();
+  const code = adult ? jav.map[m.id]?.code : undefined;
+  return <CtxMenu menu="shelf" title={code || m.name} x={x} y={y} groups={menuItems(m, scanning, onAct, players, onPlayWith, onRate, noSource, adult, hasJavCover, oldCovers ?? null)} onClose={onClose} attrs={{ "data-moviemenu": m.name }} />;
 }
 
 export type MultiAct = "check" | "checkFull" | "copyPath" | "copyName" | "clear";

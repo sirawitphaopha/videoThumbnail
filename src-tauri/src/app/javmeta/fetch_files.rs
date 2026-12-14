@@ -35,7 +35,7 @@ pub async fn jav_download_cover(app: AppHandle, url: String, code: String) -> Re
     // เดิมตั้งชื่อตามรหัสอย่างเดียว โหลดครั้งเดียวไม่เคยอัปเดต และไม่เช็กว่าเป็นรูปจริง (AUDIT-2026-12-12 ข้อ 32 · BUGS ข้อ 450.5)
     let dest = cache_dir(&app)?.join("covers").join(cover_cache_name(&code, &url));
     tauri::async_runtime::spawn_blocking(move || {
-        if !(dest.is_file() && image::image_dimensions(&dest).is_ok()) {
+        if !(dest.is_file() && super::covers_url::image_dims(&dest).is_ok()) {
             if let Some(d) = dest.parent() { let _ = fs::create_dir_all(d); }
             super::covers_url::fetch_image(&url, &dest, &proxy, true)?.ok_or("ปกยังเป็นรูป Now Printing ลองใหม่ทีหลัง")?;
         }

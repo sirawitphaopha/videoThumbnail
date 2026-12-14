@@ -27,3 +27,13 @@ body:has(.bbar) { background: var(--win2); }
 .bbar-block-t { min-width: 0; overflow: hidden; }
 .bbar-block-b { flex: none; height: 18px; padding: 0 8px; border: 0; border-radius: 99px; background: #fbe3b8; color: #6a4100; font: inherit; font-size: 11.5px; cursor: pointer; }
 .bbar-block-b:hover { background: #f6cf8a; color: #4d2f00; }
+/* แถวเครื่องมือของเรื่อง สูง 42 ใต้แถวช่องลิงก์ (BUGS ข้อ 584.12 · src/browser/WebTools.tsx) */
+.bbar-tools { height: 42px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--accent-soft); border-top: 1px solid #ecd3dc; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
+.bbar-tools .btn { flex: none; height: 30px; }
+.bbar-tools-code { flex: none; font-weight: 700; color: var(--accent-ink); padding: 0 6px 0 2px; }
+.bbar-tools-idle { color: var(--txt3); font-size: 12.5px; }
+.bbar-tools-pick { flex: 0 1 auto; min-width: 60px; max-width: 34%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--txt); padding: 3px 8px; border: 1px dashed var(--accent); border-radius: 6px; background: #fff; }
+.bbar-tools-msg { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+.bbar-tools-msg.ok { color: #1f7a3f; }
+.bbar-tools-msg.warn { color: #a8243f; }
+.bbar-tools-msg.info { color: var(--txt2); }

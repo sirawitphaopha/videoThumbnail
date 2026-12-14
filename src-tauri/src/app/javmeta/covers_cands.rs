@@ -92,7 +92,7 @@ pub fn bigger(cands: &[CoverCand], cur_w: u32) -> Option<&CoverCand> {
 
 fn cand_of(site: &str, url: &str, path: &str) -> Option<CoverCand> {
     let b = fs::read(path).ok()?;
-    let (w, h) = image::image_dimensions(path).ok()?;
+    let (w, h) = super::covers_url::image_dims(path).ok()?;
     let sha = sha_hex(&b);
     Some(CoverCand {
         id: sha.chars().take(16).collect(),

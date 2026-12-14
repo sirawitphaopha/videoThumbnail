@@ -114,6 +114,9 @@ export const IcInfo = ({ size = 18, stroke = "currentColor" }: P) =>
 /** แยกออกจากหนัง (BUGS ข้อ 35) ลูกศรออกจากกล่อง */
 export const IcExtract = ({ size = 15, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <><path d="M4 14v5a2 2 0 002 2h12a2 2 0 002-2v-5" /><path d="M12 15V3M7 8l5-5 5 5" /></>);
+/** ลูกศรลงถาด ดึงข้อมูลจากเว็บลงเครื่อง (BUGS ข้อ 584.6 แทนแว่นขยาย) */
+export const IcDownload = ({ size = 15, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><path d="M4 14v5a2 2 0 002 2h12a2 2 0 002-2v-5" /><path d="M12 3v12M7 10l5 5 5-5" /></>);
 export const IcFile = ({ size = 15, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <><path d="M6 3h8l5 5v13H6z" /><path d="M14 3v5h5" /></>);
 export const IcPlus = ({ size = 15, stroke = "currentColor", width = 2.4 }: P) =>
@@ -137,6 +140,9 @@ export const IcKeyboard = ({ size = 16, stroke = "currentColor", width = 2 }: P)
   svg(size, width, stroke, <><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8" /></>);
 export const IcClose = ({ size = 14, stroke = "currentColor" }: P) =>
   svg(size, 2.4, stroke, <path d="M6 6l12 12M18 6L6 18" />);
+/** หยุดงานที่กำลังทำ ปุ่มหยุดดึงข้อมูลหลายเรื่อง (BUGS ข้อ 580.4) */
+export const IcStop = ({ size = 14, stroke = "currentColor" }: P) =>
+  svg(size, 2.2, stroke, <rect x="6" y="6" width="12" height="12" rx="2" />);
 /** ขึ้นบนสุด กับ ลงล่างสุด ปุ่มลอยของกล่องที่เลื่อนยาว (BUGS ข้อ 236.10.1) */
 export const IcToTop = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2.4, stroke, <path d="M5 4h14M7 13l5-5 5 5M12 8v12" />);

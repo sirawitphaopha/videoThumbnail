@@ -44,14 +44,14 @@ ok((await inv("jav_cache_info")).files >= 0, "370.12 ขนาดแคชอ่
 await nav("คลังหนังผู้ใหญ่"); await sleep(1200);
 await clickOn(`[...document.querySelectorAll(".javbar button")].find((b) => b.textContent.includes("ดึงข้อมูลจากรหัส"))`); await sleep(2000);
 const dlg = await ev(() => ({
-  rows: document.querySelectorAll("[role=dialog] tbody tr:not(.jrow-title)").length,
-  titles: document.querySelectorAll("[data-jav-title]").length,
+  rows: document.querySelectorAll("[role=dialog] tbody tr").length,
+  titles: document.querySelectorAll("[data-jav-title-ja], [data-jav-title-en]").length, // ชื่อเรื่องอยู่ในช่องข้อมูลแล้ว ไม่มีแถวที่สอง (BUGS ข้อ 580.7)
   srcUnder: [...document.querySelectorAll("[data-jav-source]")].every((p) => p.closest("td")?.querySelector("button")?.textContent.includes("ดึงซ้ำ")),
   thumbs: document.querySelectorAll("[data-jav-cover] .jcov-tall").length,
-  titleAlign: [...document.querySelectorAll("[data-jav-title]")].every((td) => getComputedStyle(td).textAlign === "left"),
+  titleAlign: [...document.querySelectorAll("[data-jav-title-ja], [data-jav-title-en]")].every((td) => getComputedStyle(td).textAlign === "left"),
 }));
-ok(dlg.titles >= 15, "378 ชื่อเรื่องเต็มอยู่แถวที่สอง", `${dlg.titles}`);
-ok(dlg.titleAlign, "378 แถวชื่อเรื่องชิดซ้าย ไม่ยืดตัวอักษร");
+ok(dlg.titles >= 15, "378 580.7 ชื่อเรื่องญี่ปุ่นกับอังกฤษอยู่ในช่องข้อมูล", `${dlg.titles}`);
+ok(dlg.titleAlign, "378 ชื่อเรื่องชิดซ้าย ไม่ยืดตัวอักษร");
 ok(dlg.srcUnder, "380 ป้ายแหล่งข้อมูลอยู่ใต้ปุ่มดึงซ้ำ");
 ok(dlg.thumbs >= 15, "386 เปิดหน้าต่างแล้วเห็นปกที่เตรียมไว้", `${dlg.thumbs}`);
 // ข้อ 410 ปุ่มตั้งค่าปกเปิดการ์ดตรวจทานซ้อนบนหน้าต่างนี้ ปิดแล้วอยู่ที่เดิม
@@ -59,7 +59,7 @@ await ev(() => document.querySelector("[data-jav-cover-set]")?.click()); await s
 const sub = await ev(() => ({ dialogs: document.querySelectorAll("[role=dialog]").length, card: !!document.querySelector("[role=dialog] [data-jcov]") }));
 ok(sub.dialogs >= 2 && sub.card, "410 ตั้งค่าปกเปิดการ์ดตรวจทานซ้อน ไม่ไปหน้าโปสเตอร์", `${sub.dialogs} หน้าต่าง`);
 await esc();
-ok(await ev(() => document.querySelectorAll("[role=dialog]").length === 1 && !!document.querySelector("[data-jav-title]")), "410 กด Esc ปิดการ์ด กลับมาหน้าต่างดึงข้อมูลที่เดิม");
+ok(await ev(() => document.querySelectorAll("[role=dialog]").length === 1 && !!document.querySelector("[data-jav-batch-wrap]")), "410 กด Esc ปิดการ์ด กลับมาหน้าต่างดึงข้อมูลที่เดิม");
 await esc();
 
 // ข้อ 394.1 ชื่อค่ายสะอาด ไม่ระบุนักแสดง · ข้อ 399 399.1 จำนวน ค้นหา เรียง ในดรอปดาวน์กรอง

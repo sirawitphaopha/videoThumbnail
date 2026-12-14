@@ -20,7 +20,7 @@ import { kindOf } from "../../lib/status";
 import HoverBig from "../../components/HoverBig";
 import { usePageActive } from "../../lib/pageActive";
 import { FramesCard, PlayButtons } from "./DetailFrames";
-import { IcSearch, IbSave, IbTrash, IbNext, IcCheck, IbPencil, IcMix, IbPlay, IcPoster, IbCrop, IcLike } from "../../components/icons";
+import { IcSearch, IcDownload, IbSave, IbTrash, IbNext, IcCheck, IbPencil, IcMix, IbPlay, IcPoster, IbCrop, IcLike } from "../../components/icons";
 import { useSettings } from "../../lib/settings";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { Hl, baseName, tracks } from "./common";
@@ -58,7 +58,8 @@ export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: 
   useEffect(() => { if (p.renameAsk) { startRename(); p.onRenameAsked?.(); } });
   // รูปต้นทางของตัวดูรูป · ปกจับคู่เปิดไฟล์ที่โปรแกรมเก็บไว้ หรือรูปต้นฉบับพร้อมค่าครอป · ปกในไฟล์หนังใช้ภาพที่มี
   const shownCover = m.shownLink ? (m.linked ?? []).find((c) => c.thumb === m.thumb) ?? null : null;
-  const linkedView = shownCover ? { path: shownCover.file ?? shownCover.source, geo: shownCover.file ? null : shownCover.geo, name: m.name, folder: null } : undefined;
+  // มีค่าครอปกับรูปต้นฉบับ เปิดจากต้นฉบับพร้อมค่าครอป ได้ภาพขนาดจริงของส่วนที่ครอป · ไฟล์ที่เก็บไว้ถูกขยายเป็น 1000 × 1500 ตอนจับคู่ ดูที่ 100% ใหญ่เกินจริง (BUGS ข้อ 581)
+  const linkedView = shownCover ? (shownCover.source && shownCover.geo ? { path: shownCover.source, geo: shownCover.geo, name: m.name, folder: null } : { path: shownCover.file ?? shownCover.source, geo: shownCover.file ? null : shownCover.geo, name: m.name, folder: null }) : undefined;
   // รูปต้นฉบับทั้งใบของปกที่จับคู่ สลับดูกับภาพครอปในตัวดูรูป (BUGS ข้อ 403)
   const originalView = shownCover?.source ? { path: shownCover.source, geo: null, name: m.name + " ภาพจริง", folder: null } : undefined;
   return (
@@ -97,6 +98,8 @@ export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: 
           <CardIcon kind="done" /><div><b>เปลี่ยนชื่อไฟล์แล้ว</b><Phr>ชื่อในเครื่องเปลี่ยนตามแล้ว แถบนี้หายเองใน 3 วินาที</Phr></div>
         </div>
       )}
+      {/* คลังหนังผู้ใหญ่ การ์ดข้อมูลเรื่องขึ้นก่อนข้อมูลไฟล์ ไม่ต้องเลื่อนผ่านขนาดไฟล์กับแทร็กก่อน (BUGS ข้อ 583.6 แคลร์ลองใช้จริงแล้วการ์ดอยู่ล่างสุดของแผง) */}
+      {p.adult && <JavDetailCard m={m} onFilterActress={p.onFilterActress} onFilterStudio={p.onFilterStudio} onFilterTag={p.onFilterTag} onOpenBatch={p.onOpenBatch} onOpenRename={p.onOpenRename} />}
       <dl className="kv">
         <dt>File size</dt><dd><span className="nw">{fmtSize(m.size)}</span></dd>
         <dt>Duration</dt><dd><span className="nw">{fmtDuration(m.duration)}</span></dd>
@@ -105,7 +108,6 @@ export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: 
         <dt>Subtitle</dt><dd>{tracks(m.subs, false) || "ไม่มี"}</dd>
         <dt>Attachment</dt><dd>{m.images ? `${m.hasCover ? "โปสเตอร์" : "รูป"} ${m.images} รูป` : "ไม่มี"}</dd>
       </dl>
-      {p.adult && <JavDetailCard m={m} onFilterActress={p.onFilterActress} onFilterStudio={p.onFilterStudio} onFilterTag={p.onFilterTag} onOpenBatch={p.onOpenBatch} onOpenRename={p.onOpenRename} />}
       <StatusCard m={m} reminder={p.reminder} onCheck={p.onCheck} onPoster={() => p.onPoster(m.path)} />
       {/* ปกเสียไม่ใช่อ่านไฟล์ไม่ได้ การ์ดสภาพไฟล์ยังอยู่ บอกสั้น ๆ ต่อใต้ (AUDIT ข้อ 47) · ข้อความจากเครื่องมืออยู่ใน title */}
       {m.coverError && !m.missing && !m.error && <div className="stat warn" data-cover-error title={m.coverError}><CardIcon kind="warn" /><div><b>ทำภาพปกไม่ได้</b><Phr>{"รูปปกที่แนบในไฟล์อาจเสีย\nส่วนภาพ เสียง และซับอ่านได้ครบ"}</Phr></div></div>}
@@ -147,12 +149,12 @@ export function Detail(p: { m: Movie; adult?: boolean; onFilterActress?: (name: 
       {p.adult && coverCtx && (
         <CtxMenu menu="jav-detail-cover" title={javMeta?.code || m.name} x={coverCtx.x} y={coverCtx.y} onClose={() => setCoverCtx(null)} groups={[[
           ...(actNames.length === 1
-            ? [{ id: "act-photo", label: `สร้างรูปนักแสดง (${actNames[0]})…`, icon: <IcLike size={15} />, run: () => void startActCrop(actNames[0]) }]
+            ? [{ id: "act-photo", label: `สร้างรูปนักแสดง (${actNames[0]})`, icon: <IcLike size={15} />, run: () => void startActCrop(actNames[0]) }]
             : actNames.length > 1
               ? [{ id: "act-photo", label: "สร้างรูปนักแสดงจากปกนี้", icon: <IcLike size={15} />, sub: actNames.map((nm) => ({ id: `act:${nm}`, label: nm, run: () => void startActCrop(nm) })) }]
               : []),
-          ...(javMeta?.coverUrl ? [{ id: "dl", label: "ดาวน์โหลดรูปปก…", icon: <IbSave size={15} />, run: () => void saveCoverAs(javMeta.coverUrl, javMeta.code || m.name).then((s) => { if (s) toast({ kind: "ok", title: "บันทึกรูปปกแล้ว", detail: s }); }, (e) => toast({ kind: "bad", title: "ดาวน์โหลดรูปปกไม่สำเร็จ", detail: String(e) })) }] : []),
-          ...(p.onOpenBatch ? [{ id: "fetch", label: "ดึงข้อมูลจากรหัส", icon: <IcSearch size={15} />, run: p.onOpenBatch }] : []),
+          ...(javMeta?.coverUrl ? [{ id: "dl", label: "ดาวน์โหลดรูปปก", icon: <IbSave size={15} />, run: () => void saveCoverAs(javMeta.coverUrl, javMeta.code || m.name).then((s) => { if (s) toast({ kind: "ok", title: "บันทึกรูปปกแล้ว", detail: s }); }, (e) => toast({ kind: "bad", title: "ดาวน์โหลดรูปปกไม่สำเร็จ", detail: String(e) })) }] : []),
+          ...(p.onOpenBatch ? [{ id: "fetch", label: "ดึงข้อมูลจากรหัส", icon: <IcDownload size={15} />, run: p.onOpenBatch }] : []),
         ]]} />
       )}
       {actCrop && <JavActressCrop actressName={actCrop.name} imagePath={actCrop.path} onClose={() => setActCrop(null)} />}

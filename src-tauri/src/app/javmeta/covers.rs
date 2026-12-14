@@ -229,7 +229,7 @@ fn prepare(app: &AppHandle, movie_id: &str, code: &str, cover_url: &str, covers:
     rec.chosen = pick.to_string();
     // ปกจากทุกเว็บเป็นตัวเลือก ตัวที่ใหญ่กว่าปกที่เลือกชัดเจนและไม่มีลายน้ำใช้แทน (BUGS ข้อ 476.1 · covers_cands.rs)
     rec.cands = build_cands(&dir, &key, &cand_inputs(cover_url, covers, rec.digital.as_deref(), &dvd_url, rec.dvd.as_deref()), proxy);
-    let cur_w = chosen_path(&rec).and_then(|p| image::image_dimensions(p).ok()).map(|d| d.0).unwrap_or(0);
+    let cur_w = chosen_path(&rec).and_then(|p| super::covers_url::image_dims(p).ok()).map(|d| d.0).unwrap_or(0);
     if let Some(c) = bigger(&rec.cands, cur_w) {
         rec.chosen = format!("cand:{}", c.id);
     }
@@ -308,7 +308,7 @@ pub fn jav_cover_update(app: AppHandle, code: String, chosen: Option<String>, x:
         memory_record(&app, &label, rec.x, rec.w, true);
         if moved { memory_miss(&app, &label); }
         if let Some(p) = chosen_path(&rec)
-            && let Ok((iw, ih)) = image::image_dimensions(&p)
+            && let Ok((iw, ih)) = super::covers_url::image_dims(&p)
         {
             truth_record(&app, CropTruth {
                 code: rec.code.clone(), file: p, width: iw, height: ih,

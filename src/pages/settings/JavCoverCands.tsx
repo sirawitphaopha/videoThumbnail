@@ -4,7 +4,7 @@
    ไฟล์เดียวกันเป๊ะจากหลายเว็บฝั่ง Rust รวมเป็นตัวเดียวแล้ว (covers_cands.rs) ที่นี่แสดงชื่อทุกเว็บที่ให้ไฟล์นั้น */
 import { useState } from "react";
 import ImageCompare, { type CompareImg } from "../../components/ImageCompare";
-import { IbTick, IcCompare } from "../../components/icons";
+import { IbTick, IcCompare, IcPoster } from "../../components/icons";
 import { javApi, thumbUrl, type CoverCand, type CoverRec } from "../../lib/api";
 
 /** ขนาดไฟล์อ่านง่าย 128 KB 1.4 MB */
@@ -58,7 +58,8 @@ export default function JavCoverCands(p: { rec: CoverRec; busy: boolean; run: (f
               <button type="button" className={"btn btn-sm " + (on || p.busy ? "btn-wait" : "btn-ghost")} aria-disabled={on || p.busy || undefined}
                 title={on ? "ใช้ปกนี้อยู่" : p.busy ? "กำลังทำงาน รอให้เสร็จก่อน" : "ใช้ปกนี้ ระบบคิดกรอบครอปให้ใหม่ กดยืนยันแล้วจึงจับคู่"}
                 onClick={() => { if (!on && !p.busy) p.run(() => javApi.coverUpdate(rec.code, { chosen: `cand:${c.id}` })); }} data-jcov-cand-use>
-                {on ? <><IbTick size={13} />ใช้อยู่</> : "ใช้ปกนี้"}
+                {/* ทุกปุ่มในการ์ดมีไอคอน (BUGS ข้อ 381 ตัวตรวจ check-jav-covers ตกที่นี่ 25 ปุ่ม แคลร์เจอตอนลองบนโปรแกรมจริงข้อ 583.6) */}
+                {on ? <><IbTick size={13} />ใช้อยู่</> : <><IcPoster size={13} />ใช้ปกนี้</>}
               </button>
             </div>
           );

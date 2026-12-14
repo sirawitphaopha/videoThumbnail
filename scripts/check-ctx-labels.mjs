@@ -75,7 +75,10 @@ if (!process.argv.includes("--no-ui")) {
     check("แท็บชื่อข้อขึ้นทุกชื่อในไฟล์กลาง", rows === Object.keys(KEYS).length, `${rows} จาก ${Object.keys(KEYS).length}`);
     const many = await p.$$eval("[data-ctxlab-many]", (a) => a.length);
     const wantMany = new Set(Object.keys(KEYS).map((k) => k.replace(/\d+$/, ""))).size;
-    check("ชื่อที่ความหมายเดียวกันอยู่กลุ่มเดียวกันพร้อมป้ายเขียนต่างกันกี่แบบ ตั้งแต่ 20 กลุ่ม", many >= 20, String(many) + " " + wantMany);
+    // จำนวนกลุ่มที่มีหลายรหัสคิดจากไฟล์กลาง ไม่ล็อกเลขตายตัว รวมชื่อซ้ำแล้วกลุ่มลดลงได้ (BUGS ข้อ 583.5 เดิมล็อกตั้งแต่ 20 กลุ่ม)
+    const groups = {}; for (const k of Object.keys(KEYS)) { const g = k.replace(/\d+$/, ""); groups[g] = (groups[g] ?? 0) + 1; }
+    const wantGroups = Object.values(groups).filter((n) => n > 1).length;
+    check("ชื่อที่ความหมายเดียวกันอยู่กลุ่มเดียวกันพร้อมป้ายเขียนต่างกันกี่แบบ ครบทุกกลุ่มที่มีหลายรหัส", many === wantGroups, String(many) + " จาก " + wantGroups);
     // ช่องกรอกทุกช่องในกรอบกลุ่มกับนอกกรอบ เริ่มตรงกัน กว้างเท่ากัน สูงเท่ากัน (BUGS ข้อ 491.5 พี่กันสั่ง "ช่องกรอกต้องขนาดเท่ากันนะ")
     const box = await p.evaluate(() => { const r = [...document.querySelectorAll("[data-ctxlab-row] input")].map((x) => x.getBoundingClientRect()); const u = (f) => [...new Set(r.map((q) => Math.round(f(q))))]; return { l: u((q) => q.left), w: u((q) => q.width), h: u((q) => q.height) }; });
     check("ช่องกรอกชื่อข้อทุกช่องเริ่มตรงกัน กว้างเท่ากัน สูงเท่ากัน ทั้งในกรอบกลุ่มและนอกกรอบ", box.l.length === 1 && box.w.length === 1 && box.h.length === 1, JSON.stringify(box));

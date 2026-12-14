@@ -42,7 +42,23 @@ pub struct RenameApplyItem {
 
 /// ตัดอักขระต้องห้ามของ Windows และจำกัดความยาวชื่อไฟล์ 150 ตัวอักษร (ใช้ตอนสร้างชื่อจากแพตเทิร์น)
 pub fn sanitize_filename(raw: &str) -> String {
-    clean_filename(raw).chars().take(150).collect::<String>().trim_end_matches([' ', '.']).to_string()
+    cut_words(&clean_filename(raw), 150).trim_end_matches([' ', '.']).to_string()
+}
+
+/// ตัดข้อความไม่เกิน n ตัวอักษร ถ้าตัดกลางคำภาษาที่เว้นวรรค ถอยไปตัดตรงช่องว่างก่อนหน้า (ไม่ถอยเกินครึ่งหนึ่งของความยาว)
+/// เดิมตัดตรงตัวที่ n ชื่อใหม่ได้ Yura Hana-720p กับ Natural Thi-720p (BUGS ข้อ 583.6 แคลร์ลองหน้าต่างตั้งชื่อตามรหัสบนโปรแกรมจริง) · ญี่ปุ่นไม่เว้นวรรค ตัดตรงตัวที่ n ได้
+pub fn cut_words(s: &str, n: usize) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    if chars.len() <= n { return s.to_string(); }
+    if n == 0 { return String::new(); }
+    let mid_word = chars[n] != ' ' && chars[n - 1] != ' ' && chars[n].is_ascii_alphanumeric() && chars[n - 1].is_ascii_alphanumeric();
+    if mid_word
+        && let Some(sp) = chars[..n].iter().rposition(|c| *c == ' ')
+        && sp >= n / 2
+    {
+        return chars[..sp].iter().collect();
+    }
+    chars[..n].iter().collect()
 }
 
 /// ตัดอักขระต้องห้ามของ Windows อย่างเดียว ไม่จำกัดความยาว · ตอนกดเปลี่ยนชื่อจริงใช้ตัวนี้
@@ -71,7 +87,7 @@ pub fn fit_stem(dir: &Path, stem: &str, longest_tail: usize) -> (String, bool) {
     if n <= room { return (stem.to_string(), false); }
     // ที่เหลือไม่ถึง 8 ตัวอักษร คืนชื่อว่าง หน้าตัวอย่างบอกว่าโฟลเดอร์ซ้อนลึกเกิน · เดิมบังคับ 8 ตัว ที่อยู่ยาวเกินที่ Windows รับ เปลี่ยนชื่อพังตอนกดจริง (Gemini ชี้ BUGS ข้อ 525)
     if room < 8 { return (String::new(), true); }
-    let cut: String = stem.chars().take(room).collect();
+    let cut = cut_words(stem, room);
     (cut.trim_end_matches([' ', '.', '-', '_']).to_string(), true)
 }
 

@@ -456,3 +456,31 @@ fn download_part_path_keeps_image_extension() {
     assert_eq!(image::image_dimensions(&p).ok(), Some((3, 2)), "อ่านขนาดรูปจากไฟล์ชั่วคราวได้");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// BUGS ข้อ 583.6 เว็บส่งรูป PNG มาในลิงก์ .jpg โปรแกรมเก็บเป็น .jpg ตัวอ่านขนาดต้องดูเนื้อไฟล์ ไม่เชื่อนามสกุล
+#[test]
+fn image_dims_reads_png_saved_as_jpg() {
+    let dir = std::env::temp_dir().join("mk_png_as_jpg");
+    let _ = std::fs::create_dir_all(&dir);
+    let p = dir.join("cover.jpg");
+    let img = image::RgbImage::from_pixel(5, 7, image::Rgb([200, 100, 50]));
+    let mut buf = std::io::Cursor::new(Vec::new());
+    assert!(img.write_to(&mut buf, image::ImageFormat::Png).is_ok());
+    assert!(std::fs::write(&p, buf.into_inner()).is_ok());
+    // ตัวอ่านเดิมดูนามสกุลอ่านไม่ได้ (บั๊กที่เจอ) ตัวใหม่อ่านได้
+    assert!(image::image_dimensions(&p).is_err());
+    assert_eq!(super::covers_url::image_dims(&p).ok(), Some((5, 7)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ข้อ 584.24 ป้าย debut จากคำว่า Debut ทั้งคำหรือ デビュー · Debutante ไม่ใช่
+#[test]
+fn debut_tag_from_name() {
+    use crate::media::javname::parse_name;
+    let has = |n: &str| parse_name(n).tags.iter().any(|x| x == "debut");
+    assert!(has("CAWB-022 Leading To Her Secret AV Debut- Sh.mp4"));
+    assert!(has("CAWB-018 Makes Her AV Debut..mp4"));
+    assert!(has("MIDV-001 新人 AVデビュー.mp4"));
+    assert!(!has("SSIS-001 The Debutante Ball.mp4"), "Debutante ไม่ใช่คำว่า Debut");
+    assert!(!has("SSIS-001 Story.mp4"));
+}

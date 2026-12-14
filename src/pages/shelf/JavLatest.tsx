@@ -140,7 +140,7 @@ export default function JavLatest(p: { onSettings?: () => void }) {
                   : d.coverUrl ? <div className="jl-cover small" style={{ color: "var(--txt3)" }}>กำลังโหลดรูปปก…</div> : null}
                 <div style={{ fontWeight: 600 }}>{d.titleEn || d.titleOrig}</div>
                 {d.titleEn && d.titleOrig && <div className="small" style={{ color: "var(--txt2)" }}>{d.titleOrig}</div>}
-                <div className="small">{d.studio}{d.label ? ` · ${d.label}` : ""} · {d.releaseDate}</div>
+                <div className="small">{d.studio}{d.label ? ` ป้าย ${d.label}` : ""}{d.releaseDate ? ` วางขาย ${d.releaseDate}` : ""}</div>
                 <div className="jl-acts">
                   {d.actresses.length === 0 && <span className="small" style={{ color: "var(--txt3)" }}>ไม่ระบุนักแสดง</span>}
                   {d.actresses.map((a) => {

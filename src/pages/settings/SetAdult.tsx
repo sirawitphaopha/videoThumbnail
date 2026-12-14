@@ -21,7 +21,7 @@ import SetJavFields from "./SetJavFields";
 const FIELD_W = 240;
 // ปุ่มล้างแคชกับล้างคุกกี้กว้างอย่างน้อยเท่าช่องด้านบน ขอบซ้ายตรงแนวเดียวกัน ข้อความยาวกว่ายังขยายได้ ไม่โดนตัด (BUGS ข้อ 571.1.4)
 const BTN_W = { minWidth: FIELD_W, justifyContent: "center" } as const;
-const NAME_DD_SIZES = ["โรมันจิ (Aoi Sakura)", "ญี่ปุ่น (葵さくら)", "ทั้งคู่ (Aoi Sakura · 葵さくら)", "เฮปเบิร์น (Sato Shiori)", "คุนเร (Sato Siori)"];
+const NAME_DD_SIZES = ["โรมันจิ (Aoi Sakura)", "ญี่ปุ่น (葵さくら)", "ทั้งคู่ (Aoi Sakura 葵さくら)", "เฮปเบิร์น (Sato Shiori)", "คุนเร (Sato Siori)"];
 
 /** ช่องข้อความของหน้าตั้งค่านี้ ใช้ช่องกรอกมาตรฐาน ThaiInput (BUGS ข้อ 369.6 เดิม Gemini ใช้ input คลาส input ที่ไม่มีสไตล์ ขอบดำเหลี่ยม)
     บันทึกตอนออกจากช่องหรือกด Enter เฉพาะค่าที่เปลี่ยน · keepNonEmpty ลบจนว่างแล้วไม่บันทึก กลับเป็นค่าเดิม */
@@ -91,7 +91,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
         ) : (
           folders.map((f) => (
             <div className="setrow" key={f}>
-              <div className="lbl" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <div className="lbl" style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <FolderIcon />
                 <div>
                   <div>{f}</div>
@@ -116,7 +116,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
         <div className="setrow">
           <div className="lbl">
             <span>อนุญาตออกเน็ตดึงข้อมูลหนังตามรหัส</span>
-            <span className="small">ตั้งต้นปิดไว้เพื่อคงหลักการออฟไลน์เป็นหลัก · เมื่อเปิดจะดึงจาก r18.dev / JavDB / JavBus / JavLibrary (และ MGStage / FANZA ตามรหัสและคีย์ที่ตั้ง)</span>
+            <span className="small">ตั้งต้นปิดไว้เพื่อคงหลักการออฟไลน์เป็นหลัก เมื่อเปิดจะดึงจาก r18.dev / JavDB / JavBus / JavLibrary (และ MGStage / FANZA ตามรหัสและคีย์ที่ตั้ง)</span>
           </div>
           <Switch on={!!s.javOnlineEnabled} onChange={(v) => void set({ javOnlineEnabled: v })} label="อนุญาตออกเน็ตดึงข้อมูลหนังตามรหัส" />
         </div>
@@ -136,7 +136,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             options={[
               { value: "romaji", label: "โรมันจิ (Aoi Sakura)" },
               { value: "kanji", label: "ญี่ปุ่น (葵さくら)" },
-              { value: "both", label: "ทั้งคู่ (Aoi Sakura · 葵さくら)" },
+              { value: "both", label: "ทั้งคู่ (Aoi Sakura 葵さくら)" },
             ]}
           />
           </div>

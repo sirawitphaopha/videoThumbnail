@@ -81,7 +81,7 @@ export default function JavActressDetail(p: {
         </div>
 
         <div className="small" style={{ color: "var(--txt2)", marginTop: 2 }}>
-          {list.length} เรื่องในคลัง{studios.length > 0 ? ` · ${studios.join(", ")}` : ""}
+          {list.length} เรื่องในคลัง{studios.length > 0 ? ` ค่าย ${studios.join(", ")}` : ""}
         </div>
 
         <JavActressAliases name={p.name} javMap={p.javMap} />

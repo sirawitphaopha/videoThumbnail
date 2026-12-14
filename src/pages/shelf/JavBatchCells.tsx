@@ -1,14 +1,37 @@
 /* ช่องในแถวของหน้าต่างดึงข้อมูลจากรหัส แยกจาก JavBatchDialog.tsx ให้คอมโพเนนต์หลักไม่เกิน 200 บรรทัด (BUGS ข้อ 430) เนื้อเดิมไม่แก้ */
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import ThaiInput from "../../components/ThaiInput";
-import { IcPoster } from "../../components/icons";
-import { EDITION_LABEL, chosenPath, thumbUrl, type CoverRec } from "../../lib/api";
-import OnlineOffHint from "./OnlineOffHint";
+import { IcClose, IcCopy, IcLink, IcPaste, IcPoster, IcRefresh } from "../../components/icons";
+import CtxMenu, { copyText } from "../../components/CtxMenu";
+import { L } from "../../lib/ctxLabels";
+import HoverBig from "../../components/HoverBig";
+import { EDITION_LABEL, chosenPath, infoApi, javApi, thumbUrl, type CoverRec } from "../../lib/api";
+import OnlineOffHint, { isOnlineOff } from "./OnlineOffHint";
+import JavFetchErr from "./JavFetchErr";
 import { CoverCard, METHOD_LABEL, TallPreview } from "../settings/SetAdultCovers";
 import Dialog from "../../components/Dialog";
 import { useToast } from "../../components/Toasts";
 import { actressLabel } from "../../lib/javMeta";
 import { sameCode, type Row } from "./JavBatchDialog";
+
+/** เว็บที่ใช้หาชื่อนักแสดง · FC2 กับเรื่องไม่เซ็นเซอร์ (1Pondo Caribbeancom และพวก) JavLibrary ไม่มี ใช้ JavDB · รหัสค่ายทั่วไปใช้ JavLibrary
+ *  (BUGS ข้อ 584.22 พี่กัน "ไม่เอาเว็บตั้งต้นเป็น jaclibary เพราะมันไม่มีค่ายนี้") */
+export function castSite(r: Row): "javdb" | "javlibrary" {
+  const code = r.code.trim().toUpperCase();
+  const uc = /^FC2/.test(code) || /^\d{6}[-_]\d{2,3}$/.test(code) || r.tags.includes("uncensored") || /無修正/.test(r.meta?.titleOrig ?? "");
+  return uc ? "javdb" : "javlibrary";
+}
+
+/** ป้ายความละเอียดจริงจากช่องวิดีโอของคลัง ("1920 × 1080 H.264 …") แบบเดียวกับ media/probe.rs res_label ด้านยาว · 2160p เขียน 4K
+ *  (BUGS ข้อ 584.27 พี่กันสั่ง "ใส่หน่อย" ต่อจากคำถาม "เธอใส่ tag ขนาดวิดีโอยัง") */
+export function realRes(video: string | null): { label: string; size: string } | null {
+  const m = video?.match(/^(\d+)\s*[×xX]\s*(\d+)/);
+  if (!m) return null;
+  const a = +m[1], b = +m[2], w = Math.max(a, b), h = Math.min(a, b);
+  // 1080 เขียน FHD 720 เขียน HD (ข้อ 584.28 พี่กัน "1080 ใช้ FHD 720 ใช้ HD")
+  const label = w >= 3800 ? "4K" : w >= 2500 ? "1440p" : w >= 1900 ? "FHD" : w >= 1260 ? "HD" : `${h}p`;
+  return { label, size: `${a} × ${b}` };
+}
 
 export type Step = { code: string; source: string; n: number; total: number; t0: number };
 
@@ -19,27 +42,64 @@ export function codeChanged(x: Row, v: string): Row {
 }
 
 export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispatch<SetStateAction<Row[]>> }) {
+  const toast = useToast();
+  // คลิกขวาที่ช่องรหัส เมนูกลางของโปรแกรม คัดลอก วาง แกะใหม่ (BUGS ข้อ 584.8 พี่กัน "รหัสที่แกะได้ ต้องแก้ไขได้ คลิกขวาคัดลอกได้")
+  // โปรแกรมปิดเมนูคลิกขวาของเบราว์เซอร์ทั้งโปรแกรม (BUGS ข้อ 203.78) ช่องนี้จึงต้องมีเมนูของตัวเอง
+  const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
+  const setCode = (v: string) => setRows((prev) => prev.map((x, k) => (k === i ? codeChanged(x, v) : x)));
   return (
     <td>
-      <div style={{ width: 140 }}><ThaiInput label={`รหัสของ ${r.movie.name}`} value={r.code} onChange={(v) => setRows((prev) => prev.map((x, k) => (k === i ? codeChanged(x, v) : x)))} /></div>
+      <div style={{ width: 150 }} onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY }); }} title="แก้รหัสได้ คลิกขวาเพื่อคัดลอกหรือวาง" data-jav-code>
+        <ThaiInput label={`รหัสของ ${r.movie.name}`} value={r.code} onChange={setCode} />
+      </div>
       <div style={{ marginTop: 3 }} className="jedit">
         <span className={"javpill " + (r.confidence === "exact" ? "ok" : "warn")}>
           {r.confidence === "exact" ? "แม่นยำ" : r.confidence === "guess" ? "เดาจากชื่อ" : "กรอกเอง"}
         </span>
-        {r.tags.map((t) => <span key={t} className={"javpill " + (t === "uncensored" || t === "leak" ? "uc" : "ok")} data-jav-edition={t}>{EDITION_LABEL[t] ?? t}</span>)}
+        {/* ป้ายรุ่นจากชื่อไฟล์ สีเขียวหัวเป็ด ต่างจากป้ายแม่นยำสีเขียวอ่อน ไม่เซ็นเซอร์กับหลุดคงสีเดิม (BUGS ข้อ 584.8 พี่กัน "recude mosaic ใส่สีให้ตา่าง") */}
+        {/* ความละเอียดจริงของไฟล์ ป้ายความละเอียดจากชื่อไฟล์ไม่ขึ้นซ้ำเมื่อรู้ค่าจริงแล้ว (ข้อ 584.27) */}
+        {(() => { const rr = realRes(r.movie.video); return rr ? <span className="javpill res" title={`ความละเอียดจริงของไฟล์ ${rr.size}`} data-jav-res>{rr.label}</span> : null; })()}
+        {r.tags.filter((t) => !(realRes(r.movie.video) && ["4k", "1080p", "720p"].includes(t))).map((t) => <span key={t} className={"javpill " + (t === "uncensored" || t === "leak" ? "uc" : "tag")} data-jav-edition={t}>{EDITION_LABEL[t] ?? t}</span>)}
       </div>
+      {ctx && <CtxMenu menu="javCode" title={r.code.trim() || "ช่องรหัส"} x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} groups={[[
+        { id: "copyCode", label: L("copyCode"), icon: <IcCopy size={15} />, why: r.code.trim() ? null : "ช่องรหัสว่าง", run: () => void copyText(r.code.trim()).then(() => toast({ kind: "ok", title: "คัดลอกรหัสแล้ว", detail: r.code.trim() }), (e) => toast({ kind: "bad", title: "คัดลอกไม่ได้", detail: String(e) })) },
+        { id: "pasteCode", label: L("pasteCode"), icon: <IcPaste size={15} />, run: () => void infoApi.clipboardText().then((s) => { const v = s.trim().split(/\s+/)[0] ?? ""; if (v) setCode(v.toUpperCase()); else toast({ kind: "warn", title: "คลิปบอร์ดว่าง" }); }, (e) => toast({ kind: "bad", title: "อ่านคลิปบอร์ดไม่ได้", detail: String(e) })) },
+        { id: "reparseCode", label: L("reparseCode"), icon: <IcRefresh size={15} />, run: () => void javApi.parseCode(r.movie.name + "." + r.movie.ext).then((p) => { if (p.code) setCode(p.code); else toast({ kind: "warn", title: "แกะรหัสจากชื่อไฟล์ไม่ได้" }); }) },
+      ]]} />}
     </td>
   );
 }
 
-export function InfoCell({ r, mode, step, onSettings }: { r: Row; mode: "romaji" | "kanji" | "both"; step: Step | null; onSettings?: () => void }) {
+export function InfoCell({ r, mode, step, onSettings, onFindCast }: { r: Row; mode: "romaji" | "kanji" | "both"; step: Step | null; onSettings?: () => void;
+  /** เปิด JavLibrary ในหน้าต่างเว็บที่หน้าเรื่องนี้ เติมชื่อนักแสดงที่ตัวดึงอัตโนมัติเอามาไม่ได้ (BUGS ข้อ 584.7) */ onFindCast?: () => void }) {
   return (
     <td>
       {r.busy ? <span className="small" data-jav-step>{step && step.code === r.code.trim().toUpperCase() && step.source
-        ? `กำลังลอง ${step.source} (แหล่งที่ ${step.n} จาก ${step.total}) · ${Math.round((Date.now() - step.t0) / 1000)} วินาที`
-        : `กำลังเริ่มดึงข้อมูล · ${step ? Math.round((Date.now() - step.t0) / 1000) : 0} วินาที`}</span> : r.err ? <OnlineOffHint err={r.err} onSettings={onSettings} /> : r.meta ? (
+        ? `กำลังลอง ${step.source} แหล่งที่ ${step.n} จาก ${step.total} ผ่านไป ${Math.round((Date.now() - step.t0) / 1000)} วินาที`
+        : `กำลังเริ่มดึงข้อมูล ผ่านไป ${step ? Math.round((Date.now() - step.t0) / 1000) : 0} วินาที`}</span> : r.err ? (isOnlineOff(r.err) ? <OnlineOffHint err={r.err} onSettings={onSettings} /> : <JavFetchErr err={r.err} />) : r.meta ? (
         <>
-          <div className="small">{r.meta.actresses.length ? r.meta.actresses.map((a) => actressLabel(a, mode)).join(", ") : <span style={{ color: "var(--txt3)" }}>ไม่ระบุนักแสดง</span>} {r.meta.studio ? `· ${r.meta.studio}` : ""}</div>
+          {/* ชื่อเรื่องญี่ปุ่นบรรทัดแรก ชื่ออังกฤษใต้ลงมา อยู่ในช่องข้อมูลเลย ไม่แยกแถวที่สองที่ล้นขวา (BUGS ข้อ 580.7 พี่กันถาม "ชื่อญี่ปุ่นอยุ่ไหน" · เดิมแถวที่สองข้อ 378) */}
+          {r.meta.titleOrig && <div className="jinfo-ja" lang="ja" title={r.meta.titleOrig} data-jav-title-ja>{r.meta.titleOrig}</div>}
+          {r.meta.titleEn && <div className="jinfo-en" title={r.meta.titleEn} data-jav-title-en>{r.meta.titleEn}</div>}
+          {/* การ์ดสามใบกว้างเท่ากัน หัวเล็กบอกช่อง ค่าตัวหนา ช่องที่ว่างขึ้นขีดจาง การ์ดไม่หาย แถวสมมาตรทุกเรื่อง
+              (BUGS ข้อ 584.4 พี่กัน "ชื่อนักแสดง ค่าย เเละวันขาย เราอยากให้เด่นขึ้น ใส่การ์ดได้ เเละเรียงกันให้สมมาตร แย่งเนื้อที่สามช่วงเลย") */}
+          <div className="jinfo-cards" data-jav-info-cards>
+            <div className="jinfo-card" data-jav-card="actresses">
+              <span className="jinfo-k">นักแสดง</span>
+              <span className="jinfo-v" title={r.meta.actresses.map((a) => actressLabel(a, mode)).join(", ")}>{r.meta.actresses.length ? r.meta.actresses.map((a) => actressLabel(a, mode)).join(", ") : <span className="jinfo-none">ยังไม่ได้ชื่อนักแสดง</span>}</span>
+              {/* ตัวดึงอัตโนมัติโดน Cloudflare ของ JavLibrary กัน (ตอบ 403) และ r18.dev ไม่มีชื่อนักแสดงของบางค่าย เช่น SOD
+                  เปิดหน้าเรื่องในหน้าต่างเว็บของโปรแกรม ผ่านด่านครั้งเดียว อ่านหน้าแล้วเติมเฉพาะช่องที่ว่าง (BUGS ข้อ 584.7 พี่กัน "เราดูใน javlivary มันมีนะ สามคนเลย") */}
+              {!r.meta.actresses.length && onFindCast && <button type="button" className="btn btn-ghost btn-sm jinfo-find" title={`เปิดหน้าเรื่องนี้ใน ${castSite(r) === "javdb" ? "JavDB" : "JavLibrary"} ผ่านหน้าต่างเว็บ แล้วอ่านชื่อนักแสดงมาเติม`} onClick={onFindCast} data-jav-find-cast={castSite(r)}><IcLink size={12} />หาจาก {castSite(r) === "javdb" ? "JavDB" : "JavLibrary"}</button>}
+            </div>
+            <div className="jinfo-card" data-jav-card="studio">
+              <span className="jinfo-k">ค่าย</span>
+              <span className="jinfo-v" title={r.meta.studio}>{r.meta.studio || <span className="jinfo-none">ไม่มีข้อมูล</span>}</span>
+            </div>
+            <div className="jinfo-card" data-jav-card="release">
+              <span className="jinfo-k">วางขาย</span>
+              <span className="jinfo-v">{r.meta.releaseDate || <span className="jinfo-none">ไม่มีข้อมูล</span>}</span>
+            </div>
+          </div>
           {r.manual && r.meta !== r.manual && <div style={{ marginTop: 3 }}><span className="javpill warn" data-jav-manual-keep title="ข้อมูลเดิมของเรื่องนี้แก้เองไว้ บันทึกแล้วคงช่องที่แก้เอง เติมเฉพาะช่องที่ว่าง">แก้เองไว้ เติมเฉพาะช่องที่ว่าง</span></div>}
         </>
       ) : <span className="small" style={{ color: "var(--txt3)" }}>ยังไม่ได้ดึง</span>}
@@ -47,44 +107,39 @@ export function InfoCell({ r, mode, step, onSettings }: { r: Row; mode: "romaji"
   );
 }
 
-export function CoverCell({ r, onView, onSet }: { r: Row; onView: (src: string) => void; onSet: (code: string) => void }) {
-  const setView = onView, setCoverOf = onSet;
+export function CoverCell({ r, onSet }: { r: Row; onSet: (code: string) => void }) {
+  const setCoverOf = onSet;
   return (
-    <td className="jcov-cell" data-jav-cover>
+    // กริดอยู่ในกล่องข้างใน ช่องยังเป็นช่องตาราง เส้นใต้แถวไม่ขาด (BUGS ข้อ 580.7 · เดิมตั้งกริดที่ td เอง เส้นใต้ขึ้นแค่ช่องนี้)
+    <td data-jav-cover><div className="jcov-cell">
       {r.coverBusy ? <span className="small">กำลังโหลดปก…</span> : r.cover && (r.cover.nowPrinting
         ? <span className="javpill warn" title={r.cover.note}>ปกยังไม่ออก</span>
         : (() => { const c = r.cover!; const src = thumbUrl(chosenPath(c)) ?? ""; return src ? (<>
-          <span role="button" tabIndex={0} title="กดดูรูปเต็ม" onClick={() => setView(src)} onKeyDown={(e) => { if (e.key === "Enter") setView(src); }}>
-            <TallPreview src={src} x={c.x} w={c.w} height={80} ratio={800 / 538} />
-          </span>
+          {/* ชี้แล้วขึ้นปกเต็มแนวนอนข้างรูป แบบเดียวกับตารางชั้นวาง กดแล้วขยายเต็มจอ · ปกตั้งสูง 150 (ข้อ 584.19 ขยายอีก 25% · รอบแรก 120 เดิม 80)
+              (BUGS ข้อ 584.5 พี่กัน "เอาเมาส์ชี้เเล้วมันจะเเสดง popup … ภาพตัวเต็มนั้นคือเเนวนอน" · "ขยายขนาดในหน้านี้อีกสัก 50%") */}
+          <HoverBig src={src} ratio={800 / 538} name={`ปกเต็มของ ${c.code}`} clickOpen>
+            {/* ปกสูง 162 เต็มแถว เหมือนอยู่กึ่งกลางแถว (ข้อ 584.21) · กว้างไม่เกิน 112 คอลัมน์ไม่ขยับ (ข้อ 584.20)
+                ปกที่ไม่ได้ครอป (รูปเต็มแบบ FC2) แสดงรูปจริงตามสัดส่วนในกรอบเดียวกัน เดิมคิดสัดส่วน 800 × 538 ตายตัวแล้วกว้างเกินช่อง */}
+            {c.w >= 0.999 ? <img className="jcov-whole" src={src} alt="" draggable={false} />
+              : <TallPreview src={src} x={c.x} w={c.w} height={Math.min(162, Math.floor(112 / (c.w * (800 / 538))))} ratio={800 / 538} />}
+          </HoverBig>
           {/* ป้ายกับปุ่มอยู่ขวาของรูป แถวไม่สูงยาว (BUGS ข้อ 407 พี่กัน "ที่ว่างเยอะไป") */}
           <span className="jcov-side">
           <span className={"javpill " + (c.confident ? "ok" : "warn")}>{METHOD_LABEL[c.method] ?? c.method}</span>
-          {c.digital && c.dvd && <span className="javpill">มีปกดีวีดี</span>}
+          {/* บอกแค่ว่ามีปกหนัง ไม่ต้องบอกว่าเป็นปกดีวีดี (BUGS ข้อ 584.18) */}
+          {c.digital && c.dvd && <span className="javpill" data-jav-has-cover>มีปกหนัง</span>}
           {c.watermark && <span className="javpill warn" data-jav-watermark>ปกจากเว็บมีลายน้ำ {c.watermark}</span>}
           {c.existing && c.existing.verdict !== "same" && <span className="javpill warn" data-jav-cover-differs>ปกเดิมต่าง {c.existing.dhash} บิต</span>}
           </span>
         </>) : null; })())}
+      {/* ยังไม่มีปก ขึ้นกรอบปกว่างแถบเอียงแบบชั้นวาง ขนาดเท่าปกเล็ก (BUGS ข้อ 583.1 พี่กันสั่ง "ตอนปกยังไม่ขึ้น ก้ใส่ปกว่างไว้ด้วย") */}
+      {!r.coverBusy && (!r.cover || (!r.cover.nowPrinting && !thumbUrl(chosenPath(r.cover)))) && <span className="jcov-empty" aria-label="ยังไม่มีปก" data-jav-cover-empty />}
       {/* เดิมพาไปหน้าใส่โปสเตอร์ กดกลับไม่ได้ ตอนนี้เปิดการ์ดตรวจทานปกซ้อนบนหน้าต่างนี้ (BUGS ข้อ 410) */}
       <button type="button" className={"btn btn-sm " + (!r.cover || r.cover.nowPrinting ? "btn-wait" : "btn-ghost")} aria-disabled={!r.cover || r.cover.nowPrinting || undefined}
         title={!r.cover ? "ยังไม่มีปก ดึงข้อมูลจากรหัสก่อน" : r.cover.nowPrinting ? "ปกยังไม่ออก" : "ครอป เลือกปก เทียบรูป และจับคู่ปกของเรื่องนี้"} onClick={() => { if (r.cover && !r.cover.nowPrinting) setCoverOf(r.cover.code); }} data-jav-cover-set>
         <IcPoster size={13} />ตั้งค่าปก
       </button>
-    </td>
-  );
-}
-
-/** ชื่อเรื่องเต็มอยู่แถวที่สอง (BUGS ข้อ 378) */
-export function TitleRow({ r }: { r: Row }) {
-  if (!(r.meta && !r.busy && !r.err)) return null;
-  return (
-    <tr className="jrow-title" style={r.checked ? undefined : { opacity: 0.55 }}>
-      <td />
-      <td colSpan={5} data-jav-title>
-        <span style={{ fontWeight: 600 }}>{r.meta.titleEn || r.meta.titleOrig || r.meta.code}</span>
-        {r.meta.titleEn && r.meta.titleOrig && <span className="small" style={{ color: "var(--txt2)", marginLeft: 8 }}>{r.meta.titleOrig}</span>}
-      </td>
-    </tr>
+    </div></td>
   );
 }
 
@@ -93,9 +148,9 @@ export function CoverSetDialog({ rec, onClose, onView, onChange }: { rec: CoverR
   const toast = useToast();
   if (!rec) return null;
   return (
-    <Dialog open onClose={onClose} kind="work" width={640} title={`ตั้งค่าปก · ${rec.code}`}
-      actions={<button type="button" className="btn btn-ghost" onClick={onClose}>ปิด</button>}>
-      <CoverCard rec={rec} toast={toast} onView={(imgs, i) => onView(imgs[i]?.src ?? null)} onChange={onChange} />
+    <Dialog open onClose={onClose} kind="work" width={1240} height="calc(100vh - 48px)" title={`ตั้งค่าปก ${rec.code}`}
+      actions={<button type="button" className="btn btn-ghost" onClick={onClose}><IcClose size={13} />ปิด</button>}>
+      <CoverCard big rec={rec} toast={toast} onView={(imgs, i) => onView(imgs[i]?.src ?? null)} onChange={onChange} />
     </Dialog>
   );
 }

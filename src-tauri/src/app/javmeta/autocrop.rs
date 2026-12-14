@@ -160,6 +160,13 @@ fn peak(prof: &[f32], lo: usize, hi: usize, expect: f32, scale: f32) -> (usize, 
 pub fn guess(full: &DynamicImage, ps: Option<&DynamicImage>, mem: Option<&LabelMemory>, face: &dyn Fn() -> Option<f32>) -> CropGuess {
     let (fw, fh) = (full.width() as f32, full.height() as f32);
     if fw <= fh {
+        // รูปเกือบสี่เหลี่ยมจัตุรัส (กว้างเกิน 0.8 ของสูง) ไม่ใช่ปกตั้ง 2 : 3 ครอปตามหน้านักแสดงให้ได้สัดส่วนปกดีวีดี ติดไม่มั่นใจให้คนตรวจ
+        // เดิมรูป 1280 × 1280 ของ FC2 ติดป้ายปกตั้งอยู่แล้วไม่ต้องครอป (BUGS ข้อ 583.6 แคลร์เจอตอนลองหน้าตรวจทานปกบนโปรแกรมจริง)
+        if fw > fh * 0.8
+            && let Some(c) = face()
+        {
+            return face_crop(c, (fh * FRONT_ASPECT / fw).clamp(0.3, 1.0));
+        }
         return CropGuess { x: 0.0, w: 1.0, method: "portrait".into(), confident: true, score: 0.0 };
     }
     let expect_w = (fh * FRONT_ASPECT / fw).clamp(0.3, 1.0);

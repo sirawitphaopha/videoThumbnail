@@ -65,10 +65,10 @@ try {
   await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ชั้นวางหนัง")?.click());
   await p.waitForTimeout(500);
   const none = await openMenu();
-  check("77 หนัง MKV ที่ยังไม่มีปกเดิม ข้อ คืนปกเดิม ขึ้นแต่จาง", !!none && none.off && none.label === "คืนปกเดิม…", JSON.stringify(none));
+  check("77 หนัง MKV ที่ยังไม่มีปกเดิม ข้อ คืนปกเดิม ขึ้นแต่จาง", !!none && none.off && none.label === "คืนปกเดิม", JSON.stringify(none));
   await p.evaluate((l) => { window.__fxOver = { poster_old_covers: () => l, poster_restore_old: (a) => { window.__restored = a; return "cover.jpg"; } }; }, OLD);
   const two = await openMenu();
-  check("77 มีปกเดิมสองรูป ข้อกดได้และบอกจำนวน", !!two && !two.off && two.label === "คืนปกเดิม… (2 รูป)", JSON.stringify(two));
+  check("77 มีปกเดิมสองรูป ข้อกดได้และบอกจำนวน", !!two && !two.off && two.label === "คืนปกเดิม (2 รูป)", JSON.stringify(two));
   await p.evaluate(() => document.querySelector("[data-moviemenu] [data-mm=oldCover]").click()); await p.waitForTimeout(500);
   const dlg = await p.evaluate(() => {
     const l = document.querySelector("[data-oldcover-list]"); if (!l) return null;

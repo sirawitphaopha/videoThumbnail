@@ -62,7 +62,7 @@ try {
   const pos = await p.evaluate(() => { const bk = document.querySelector(".book[data-mid]"); const r = bk.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 40 }; });
   await p.mouse.click(pos.x, pos.y, { button: "right" }); await p.waitForTimeout(400);
   const mi = await p.evaluate(() => { const ids = [...document.querySelectorAll("[data-moviemenu] [data-mm]")].map((x) => x.dataset.mm); const it = document.querySelector("[data-moviemenu] [data-mm=sheet]"); return { at: ids.indexOf("sheet"), grab: ids.indexOf("grab"), off: it?.classList.contains("off"), label: it?.querySelector(".mm-lbl")?.textContent }; });
-  check("85 คลิกขวาหนังมีข้อ ภาพสรุปทั้งเรื่อง… ต่อจากแยกเฟรม กดได้", mi.at === mi.grab + 1 && mi.off === false && mi.label === "ภาพสรุปทั้งเรื่อง…", JSON.stringify(mi));
+  check("85 คลิกขวาหนังมีข้อ ภาพสรุปทั้งเรื่อง ต่อจากแยกเฟรม กดได้", mi.at === mi.grab + 1 && mi.off === false && mi.label === "ภาพสรุปทั้งเรื่อง", JSON.stringify(mi));
   await p.evaluate(() => document.querySelector("[data-moviemenu] [data-mm=sheet]").click());
   await p.waitForSelector("[data-sheet-canvas]", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(400);

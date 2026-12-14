@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Dialog from "../../components/Dialog";
 import Dropdown from "../../components/Dropdown";
 import ThaiInput from "../../components/ThaiInput";
-import { IbPencil, IbTick, IcFile, IcLike, IcLink, IcPoster, IcRefresh, IcSearch, LIKE_PINK } from "../../components/icons";
+import { IbPencil, IbTick, IcFile, IcLike, IcLink, IcPoster, IcRefresh, IcSearch, IcDownload, LIKE_PINK } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel, isFavActress, toggleFavActress, useJavMeta } from "../../lib/javMeta";
@@ -124,7 +124,8 @@ export function JavFilterBar(p: {
         <IbPencil size={14} />ตั้งชื่อตามรหัส
       </button>
       <button type="button" className={"btn btn-sm " + (p.movies.length === 0 ? "btn-wait" : "btn-main")} aria-disabled={p.movies.length === 0 || undefined} title={p.movies.length === 0 ? "ยังไม่มีเรื่องในคลังนี้" : undefined} onClick={() => { if (p.movies.length) p.onOpenBatch(); }}>
-        <IcSearch size={14} />ดึงข้อมูลจากรหัส ({p.movies.length})
+        {/* ลูกศรลงแบบปุ่มดึงในหน้าต่างดึงข้อมูล ไม่ใช่แว่นขยาย (BUGS ข้อ 584.31 พี่กัน "เปลี่ยน icon") */}
+        <IcDownload size={14} />ดึงข้อมูลจากรหัส ({p.movies.length})
       </button>
     </div>
   );
@@ -183,8 +184,8 @@ export function JavDetailCard(p: {
         </div>
         {meta?.titleOrig ? <div className="javcard-ttl">{meta.titleOrig}</div> : null}
         {meta?.titleEn && meta.titleEn !== meta.titleOrig ? (
-          <div className="small" style={{ color: "var(--txt2)" }}>
-            {meta.titleEn}{meta.releaseDate ? <> · วางขาย <span className="nw">{meta.releaseDate}</span></> : null}
+          <div className="small" style={{ color: "var(--txt2)", textAlign: "left", textJustify: "auto" }}>
+            {meta.titleEn}{meta.releaseDate ? <span className="nw" style={{ marginLeft: 8 }}>วางขาย {meta.releaseDate}</span> : null}
           </div>
         ) : meta?.releaseDate ? (
           <div className="small" style={{ color: "var(--txt2)" }}>วางขาย <span className="nw">{meta.releaseDate}</span></div>
@@ -221,7 +222,7 @@ export function JavDetailCard(p: {
           </div>
         ) : null}
         <div className="javcard-acts">
-          {p.onOpenBatch && <button type="button" className="btn btn-main btn-sm" style={{ gridColumn: "1 / -1" }} onClick={p.onOpenBatch}><IcSearch size={13} />ดึงข้อมูลจากรหัส</button>}
+          {p.onOpenBatch && <button type="button" className="btn btn-main btn-sm" style={{ gridColumn: "1 / -1" }} onClick={p.onOpenBatch}><IcDownload size={13} />ดึงข้อมูลจากรหัส</button>}
           <button type="button" className="btn btn-ghost btn-sm" style={{ gridColumn: "1 / -1" }} onClick={() => setWebOpen(true)}><IcLink size={13} />เปิดเว็บหาข้อมูล (JavBus / JavLibrary)</button>
           {p.onOpenRename && <button type="button" className="btn btn-ghost btn-sm" onClick={p.onOpenRename}><IbPencil size={13} />ตั้งชื่อตามรหัส</button>}
           {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล แบบปุ่มทั้งโปรแกรม (BUGS ข้อ 369.6 เดิมใช้ disabled เฉย ๆ) */}
@@ -361,7 +362,8 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
   };
 
   return (
-    <Dialog open={p.open} onClose={p.onClose} kind="work" title="แก้ไขข้อมูลหนังผู้ใหญ่" actions={
+    // หน้าต่างกว้าง 960 ชื่อเรื่องกับเรื่องย่อยาวอ่านได้ในช่อง (BUGS ข้อ 582 พี่กันทัก "ปุ่มแก้ไข popup จะเเคบไปไหน" · เดิมกว้าง 440)
+    <Dialog open={p.open} onClose={p.onClose} kind="work" width={960} title="แก้ไขข้อมูลหนังผู้ใหญ่" actions={
       <>
         {/* ระหว่างบันทึกหรืออ่าน ปุ่มจางและบอกเหตุผล (BUGS ข้อ 369.6) */}
         <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} style={{ marginRight: "auto" }} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) void readNfo(); }}><IcFile size={14} />อ่านจาก .nfo</button>
@@ -379,8 +381,8 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
           </label>
           <label className="javfld"><span>วันวางขาย</span><ThaiInput label="วันวางขาย" value={date} onChange={setDate} placeholder="YYYY-MM-DD" /></label>
         </div>
-        <label className="javfld"><span>ชื่อเรื่องต้นฉบับ (ญี่ปุ่น)</span><ThaiInput label="ชื่อเรื่องต้นฉบับ (ญี่ปุ่น)" value={titleOrig} onChange={setTitleOrig} /></label>
-        <label className="javfld"><span>ชื่อเรื่องภาษาอังกฤษ</span><ThaiInput label="ชื่อเรื่องภาษาอังกฤษ" value={titleEn} onChange={setTitleEn} /></label>
+        <label className="javfld"><span>ชื่อเรื่องต้นฉบับ (ญี่ปุ่น)</span><textarea className="javplot jt2" lang="ja" value={titleOrig} onChange={(e) => setTitleOrig(e.target.value.replace(/\n/g, " "))} rows={2} spellCheck={false} aria-label="ชื่อเรื่องต้นฉบับ (ญี่ปุ่น)" data-jav-title-orig /></label>
+        <label className="javfld"><span>ชื่อเรื่องภาษาอังกฤษ</span><textarea className="javplot jt2" value={titleEn} onChange={(e) => setTitleEn(e.target.value.replace(/\n/g, " "))} rows={2} spellCheck={false} aria-label="ชื่อเรื่องภาษาอังกฤษ" data-jav-title-en-input /></label>
         <div className="javgrid2">
           <label className="javfld"><span>สตูดิโอ / ค่าย</span><ThaiInput label="สตูดิโอ / ค่าย" value={studio} onChange={setStudio} placeholder="เช่น S1 NO.1 STYLE" /></label>
           <label className="javfld"><span>ซีรีส์</span><ThaiInput label="ซีรีส์" value={series} onChange={setSeries} /></label>
@@ -395,7 +397,8 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
           <label className="javfld"><span>ความยาว (นาที)</span><ThaiInput label="ความยาว (นาที)" value={runtime} onChange={setRuntime} placeholder="เช่น 120" /></label>
           <label className="javfld"><span>คะแนนเต็ม 10</span><ThaiInput label="คะแนนเต็ม 10" value={rating} onChange={setRating} placeholder="เช่น 8.5" /></label>
         </div>
-        <label className="javfld"><span>เรื่องย่อ</span><ThaiInput label="เรื่องย่อ" value={plot} onChange={setPlot} /></label>
+        {/* เรื่องย่อยาวหลายประโยค กล่องหลายบรรทัดอ่านได้ทั้งเรื่อง (BUGS ข้อ 583.2 · เดิมช่องบรรทัดเดียวเห็นแค่ต้นเรื่อง) */}
+        <label className="javfld"><span>เรื่องย่อ</span><textarea className="javplot" value={plot} onChange={(e) => setPlot(e.target.value)} rows={4} spellCheck={false} aria-label="เรื่องย่อ" data-jav-plot /></label>
         <JavRefetchFields movieId={p.m.id} code={code} onGot={applyGot} />
         {acts.trim() && (
           <div className="javchips" style={{ alignItems: "center" }}>

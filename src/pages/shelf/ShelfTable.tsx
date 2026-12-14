@@ -3,7 +3,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge, SortArrow, chText } from "../../components/ui";
 import { useMovieFrame } from "../../lib/frames";
-import { thumbUrl, type Movie } from "../../lib/api";
+import { thumbUrl, type JavMeta, type Movie } from "../../lib/api";
+import { actressLabel } from "../../lib/javMeta";
 import { fmtSize } from "../../lib/format";
 import { kindOf, KIND_ORDER, labelOf, TABLE_LABEL } from "../../lib/status";
 import { kb } from "../../lib/popup";
@@ -75,12 +76,14 @@ function ChipRow({ items }: { items: Chip[] }) {
   );
 }
 
-export function ShelfTable(p: { multi?: Set<string>; size: "s" | "m" | "l"; list: Movie[]; selId: string | null; onSel: (id: string) => void; used: string; reminder: number; showFrames: boolean }) {
+export function ShelfTable(p: { multi?: Set<string>; size: "s" | "m" | "l"; list: Movie[]; selId: string | null; onSel: (id: string) => void; used: string; reminder: number; showFrames: boolean;
+  /** คลังหนังผู้ใหญ่ ช่องชื่อเป็นรหัส ชื่อเรื่องญี่ปุ่น นักแสดง ค่าย วันวางขาย ชื่อไฟล์อยู่ในกล่องตอนชี้ (BUGS ข้อ 583.6 เดิมตารางไฟล์ทั่วไป ไม่มีข้อมูลเรื่องเลย) */
+  javMap?: Record<string, JavMeta>; javNameMode?: "romaji" | "kanji" | "both" }) {
   const [sort, setSort] = useState<{ col: Col; dir: 1 | -1 } | null>(null);
   const rows = useMemo(() => {
     if (!sort) return p.list;
     const key = (m: Movie): string | number => ({
-      name: m.name, size: m.size, video: m.videoShort ?? "", audio: tracks(m.audio, true), subs: tracks(m.subs, false), status: KIND_ORDER[kindOf(m, p.reminder)],
+      name: (p.javMap?.[m.id]?.code || m.name), size: m.size, video: m.videoShort ?? "", audio: tracks(m.audio, true), subs: tracks(m.subs, false), status: KIND_ORDER[kindOf(m, p.reminder)],
     })[sort.col];
     return p.list.slice().sort((a, b) => {
       const x = key(a), y = key(b);
@@ -103,7 +106,7 @@ export function ShelfTable(p: { multi?: Set<string>; size: "s" | "m" | "l"; list
     <div className={"tblwrap tb-" + p.size} data-table>
       <table className="lv">
         <thead><tr>
-          <th className="c-th" style={{ textAlign: "center" }}>ปก</th>{head("name", "ชื่อไฟล์", "c-name")}{head("size", "ขนาด", "c-size")}{head("video", "Video", "c-video")}{head("audio", "Audio", "c-a")}{head("subs", "Subtitle", "c-s")}{head("status", "สภาพไฟล์", "c-st")}
+          <th className="c-th" style={{ textAlign: "center" }}>ปก</th>{head("name", p.javMap ? "เรื่อง" : "ชื่อไฟล์", "c-name")}{head("size", "ขนาด", "c-size")}{head("video", "Video", "c-video")}{head("audio", "Audio", "c-a")}{head("subs", "Subtitle", "c-s")}{head("status", "สภาพไฟล์", "c-st")}
         </tr></thead>
         <tbody>
           {rows.map((m) => {
@@ -113,7 +116,14 @@ export function ShelfTable(p: { multi?: Set<string>; size: "s" | "m" | "l"; list
               <tr key={m.id} className={(m.id === p.selId ? "sel" : "") + (p.multi?.has(m.id) ? " multi" : "") + (m.missing ? " missing" : "")} {...kb(() => p.onSel(m.id))} aria-selected={m.id === p.selId} data-mid={m.id}>
                 {/* ชี้รูปขึ้นภาพใหญ่ ตัวเดียวกับหน้าจับคู่ปก (พี่กันสั่ง 9 พ.ย. 2569 "เอาเมาส์ชี้ที่รูป จะ popup ภาพขึ้นมาดู") */}
                 <td>{src ? <HoverBig src={src} ratio={m.coverAspect || 2 / 3} name={m.name}><img className={"th" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt="" loading="lazy" /></HoverBig> : <NoCoverTh m={m} on={p.showFrames} />}</td>
-                <td><Hl text={m.name} used={p.used} head={m.shownLink ? <LinkMark /> : undefined} tail={<b className="lvext">.{m.ext}</b>} /><div className="lvstars"><Stars m={m} /><LikeMark m={m} /></div></td>
+                {(() => { const j = p.javMap?.[m.id]; return j ? (
+                  <td title={`${m.name}.${m.ext}`} data-jav-row>
+                    <div className="lvjav-code">{m.shownLink ? <LinkMark /> : null}<b>{j.code || m.name}</b>{j.releaseDate && <span className="small">วางขาย {j.releaseDate}</span>}</div>
+                    {(j.titleOrig || j.titleEn) && <div className="lvjav-ttl" lang={j.titleOrig ? "ja" : undefined}>{j.titleOrig || j.titleEn}</div>}
+                    <div className="small lvjav-meta">{j.actresses.length ? j.actresses.map((a) => actressLabel(a, p.javNameMode ?? "romaji")).join(", ") : "ไม่ระบุนักแสดง"}{j.studio ? <span>ค่าย {j.studio}</span> : null}</div>
+                    <div className="lvstars"><Stars m={m} /><LikeMark m={m} /></div>
+                  </td>
+                ) : <td><Hl text={m.name} used={p.used} head={m.shownLink ? <LinkMark /> : undefined} tail={<b className="lvext">.{m.ext}</b>} /><div className="lvstars"><Stars m={m} /><LikeMark m={m} /></div></td>; })()}
                 <td><span className="nw">{fmtSize(m.size)}</span></td>
                 <td className="lv-v" title={m.videoShort ?? undefined}><ChipRow items={videoChips(m.videoShort)} /></td>
                 <td className="lv-a" title={tracks(m.audio, true) || undefined}><ChipRow items={trackChips(m.audio, true)} /></td>

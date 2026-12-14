@@ -1,0 +1,56 @@
+/* แถวเครื่องมือของเรื่องในหน้าต่างเว็บ ใต้ช่องลิงก์ อ่านทั้งหน้า ลากกรอบเลือกส่วน แล้วเลือกว่าข้อความในกรอบเป็นช่องไหน
+   (BUGS ข้อ 584.12 พี่กัน "เราต้องเลื่อนเว็บไปทางนึงเพื่อกดปุ่มอ่านทั้งเว็บ … ปุ่มเครื่องมือมันควรอยุ่ในเว็บ")
+   สูง 42 จุด รวมอยู่ใน BAR_H 120 ของ BrowserBar.tsx กับ browser.rs · ส่งคำสั่งด้วยเหตุการณ์ หน้าต่างโปรแกรมทำงานจริง (src/lib/webTools.ts) */
+import { useEffect, useState } from "react";
+import { emit, listen } from "@tauri-apps/api/event";
+import { IbCrop, IbTick, IcClose } from "../components/icons";
+import { EV_TOOLS_DO, EV_TOOLS_HELLO, EV_TOOLS_STATE, type PickKind, type WebToolsDo, type WebToolsState } from "../lib/webTools";
+
+const send = (d: WebToolsDo) => { void emit(EV_TOOLS_DO, d); };
+const KINDS: [PickKind, string][] = [["actresses", "ใส่เป็นนักแสดง"], ["title", "ใส่เป็นชื่อเรื่อง"], ["studio", "ใส่เป็นค่าย"], ["cover", "ใส่เป็นลิงก์ปก"]];
+
+export default function WebTools() {
+  const [st, setSt] = useState<WebToolsState>(null);
+  useEffect(() => {
+    const un = listen<WebToolsState>(EV_TOOLS_STATE, (e) => setSt(e.payload));
+    // ถามสถานะตอนแถบเพิ่งเปิด หน้าต่างโปรแกรมตอบกลับ (หน้าต่างเว็บเปิดทีหลังเหตุการณ์แรก)
+    void un.then(() => emit(EV_TOOLS_HELLO, {}));
+    return () => { void un.then((f) => f()); };
+  }, []);
+
+  if (!st) {
+    return (
+      <div className="bbar-tools" data-web-tools>
+        <span className="bbar-tools-idle">เปิดจากเรื่องในชั้นวางหรือหน้าต่างดึงข้อมูล ปุ่มอ่านข้อมูลของเรื่องจึงขึ้นตรงนี้</span>
+      </div>
+    );
+  }
+  const wait = st.busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined;
+  return (
+    <div className="bbar-tools" data-web-tools={st.code}>
+      <span className="bbar-tools-code" title="เรื่องที่ข้อมูลจะบันทึกลง">{st.code}</span>
+      {st.pick ? (
+        <>
+          {/* ลากกรอบแล้ว ข้อความในกรอบกับปุ่มเลือกช่องแทนที่ปุ่มเดิม */}
+          <span className="bbar-tools-pick" title={st.pick.text || st.pick.imageUrl} data-web-pick>{st.pick.text || st.pick.imageUrl || "ไม่มีข้อความในกรอบ"}</span>
+          {KINDS.filter(([k]) => (k === "cover" ? !!st.pick?.imageUrl : !!(st.pick?.text || st.pick?.links.length))).map(([k, label]) => (
+            <button key={k} type="button" className={"btn btn-sm " + (st.busy ? "btn-wait" : "btn-ghost")} aria-disabled={st.busy || undefined} title={wait} onClick={() => { if (!st.busy) send({ action: "apply", kind: k }); }} data-web-apply={k}>
+              <IbTick size={13} />{label}
+            </button>
+          ))}
+          <button type="button" className="btn btn-sm btn-ghost" title="ทิ้งข้อความในกรอบนี้" onClick={() => send({ action: "dropPick" })} data-web-pick-drop><IcClose size={12} />ยกเลิก</button>
+        </>
+      ) : (
+        <>
+          <button type="button" className={"btn btn-sm " + (st.busy ? "btn-wait" : "btn-main")} aria-disabled={st.busy || undefined} title={wait ?? "อ่านหน้าเว็บที่เปิดอยู่ เติมเฉพาะช่องที่ยังว่างของเรื่องนี้"} onClick={() => { if (!st.busy) send({ action: "grab" }); }} data-web-grab>
+            <IbTick size={13} />{st.busy ? "กำลังอ่าน…" : "อ่านทั้งหน้า เติมช่องที่ว่าง"}
+          </button>
+          <button type="button" className={"btn btn-sm " + (st.busy ? "btn-wait" : "btn-ghost")} aria-disabled={st.busy || undefined} title={wait ?? (st.sniping ? "กดอีกครั้งเพื่อเลิกรอ" : "ลากคลุมเฉพาะส่วนบนหน้าเว็บ เช่นชื่อนักแสดง")} onClick={() => { if (!st.busy) send({ action: "region" }); }} data-web-region>
+            <IbCrop size={13} />{st.sniping ? "ลากกรอบบนหน้าเว็บได้เลย กดเพื่อเลิกรอ" : "ลากกรอบเลือกส่วน"}
+          </button>
+        </>
+      )}
+      {st.msg && <span className={"bbar-tools-msg " + st.msg.kind} role="status" title={st.msg.text} data-web-msg>{st.msg.text}</span>}
+    </div>
+  );
+}

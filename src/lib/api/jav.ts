@@ -19,7 +19,11 @@ export type ParsedCode = {
 
 /** ชื่อป้ายเวอร์ชันบนจอ · ไม่เซ็นเซอร์สำคัญสุด (พี่กัน "สำคัญคือสิ่งที่บอกว่าอันเซ็นแหละ") */
 export const EDITION_LABEL: Record<string, string> = {
-  uncensored: "ไม่เซ็นเซอร์", leak: "หลุด", "chinese-sub": "ซับจีน", "thai-sub": "ซับไทย", "4k": "4K", "1080p": "1080p", "720p": "720p",
+  uncensored: "Uncensored", leak: "หลุด", "chinese-sub": "ซับจีน", "thai-sub": "ซับไทย", "4k": "4K", "1080p": "FHD", "720p": "HD",
+  // ป้ายรุ่นใช้ชื่อภาษาอังกฤษแบบที่เว็บกับชื่อไฟล์ใช้ (BUGS ข้อ 584.10 พี่กัน "ไม่เซนเซอร์ เอาภาษษอังกิด") · ป้ายที่ตัวแกะรหัสรู้จักแต่เดิมขึ้นเป็นรหัสดิบ reduced-mosaic (BUGS ข้อ 584.8)
+  "reduced-mosaic": "Reduced Mosaic", bluray: "Blu-ray",
+  // เรื่องเดบิวต์ (BUGS ข้อ 584.24)
+  debut: "Debut",
 };
 
 export type ImgCompare = { dhash: number; ahash: number; verdict: "same" | "near" | "different" };
