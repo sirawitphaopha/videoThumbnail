@@ -123,6 +123,60 @@ pub fn show_behind(w: &tauri::WebviewWindow) {
     let _ = w.set_focusable(true);
 }
 
+/// เลขประจำตัวกันขนาดตอนย่อ ใช้กับ SetWindowSubclass (เลขอะไรก็ได้ที่ไม่ซ้ำกับของ wry)
+const KEEP_SIZE_ID: usize = 0x4D4B_5A31;
+
+/// ขนาดพื้นที่ด้านในล่าสุดก่อนย่อ (ค่า lparam ของ WM_SIZE ที่ไม่ใช่แบบย่อ ความกว้าง 16 บิตล่าง ความสูง 16 บิตบน) · 0 = ยังไม่เคยเห็น
+static LAST_SIZE: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// หน้าต่างย่อลงแถบงานอยู่ ไม่ให้หน้าโปรแกรมหดตาม (BUGS ข้อ 574.1)
+/// เดิมย่อหน้าต่างแล้ว Windows ส่งข้อความเปลี่ยนขนาดแบบย่อ (SIZE_MINIMIZED) แนบขนาด 144 × 19 จุดมาด้วย
+/// wry ข้ามข้อความแบบย่ออยู่แล้ว แต่ตัวเลือก unstable ของ Tauri (เปิดตั้งแต่รุ่น 0.13.3 ให้หน้าต่างเว็บแบบเบราว์เซอร์ ข้อ 433)
+/// ทำให้หน้าเว็บหลักปรับขนาดตามขนาดในข้อความทุกแบบ (tauri-runtime-wry ตอน Resized) หน้าเว็บจึงหดเหลือ 144 × 19
+/// (วัดจริง 14 ธ.ค. 2569 หน้าเว็บเห็น innerWidth 144 innerHeight 19 document.hidden ยังเป็น false)
+/// สไตล์ที่คิดจากความสูงจอ (ระยะปุ่มเมนูซ้าย ข้อ 360.2 · กฎหน้าต่างเตี้ยกว่า 860) หดเป็นแบบชิดสุด
+/// เปิดกลับแล้วเฟรมแรกยังเป็นแบบชิด เมนูยืดกลับให้เห็นแวบหนึ่ง
+/// ตอนนี้ข้อความแบบย่อยังส่งต่อตามเดิม (tao ยังรู้ว่าหน้าต่างไม่ขยายเต็มจอแล้ว) แต่ขนาดที่แนบเปลี่ยนเป็นขนาดล่าสุดก่อนย่อ
+pub fn keep_size_when_minimized(w: &tauri::WebviewWindow) {
+    use windows_sys::Win32::UI::Shell::SetWindowSubclass;
+    if let Ok(h) = w.hwnd() {
+        unsafe {
+            SetWindowSubclass(h.0 as HWND, Some(keep_size_proc), KEEP_SIZE_ID, 0);
+        }
+    }
+}
+
+/// ขนาดที่ส่งต่อให้ tao กับ wry และขนาดล่าสุดที่จำต่อ · แยกจากตัวกรองให้เทสได้โดยไม่ต้องมีหน้าต่าง
+/// ข้อความแบบย่อใช้ขนาดล่าสุดก่อนย่อแทน (ยังไม่เคยเห็นขนาดจริงใช้ของเดิม) · แบบอื่นส่งของเดิมแล้วจำไว้
+pub(crate) fn size_to_pass(minimized: bool, lparam: isize, last: isize) -> (isize, isize) {
+    match (minimized, last) {
+        (true, 0) => (lparam, last),
+        (true, _) => (last, last),
+        (false, _) => (lparam, lparam),
+    }
+}
+
+/// ตัวกรองข้อความของหน้าต่างหลัก ติดทีหลัง wry จึงได้อ่านก่อน wry กับ tao · ประกาศเป็นฟังก์ชันธรรมดา Rust แปลงเป็นชนิดที่ SetWindowSubclass รับได้เอง
+extern "system" fn keep_size_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: windows_sys::Win32::Foundation::WPARAM,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+    _id: usize,
+    _data: usize,
+) -> windows_sys::Win32::Foundation::LRESULT {
+    use std::sync::atomic::Ordering;
+    use windows_sys::Win32::UI::Shell::DefSubclassProc;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SIZE_MINIMIZED, WM_SIZE};
+    let mut pass = lparam;
+    if msg == WM_SIZE {
+        let (out, keep) = size_to_pass(wparam == SIZE_MINIMIZED as usize, lparam, LAST_SIZE.load(Ordering::Relaxed));
+        LAST_SIZE.store(keep, Ordering::Relaxed);
+        pass = out;
+    }
+    unsafe { DefSubclassProc(hwnd, msg, wparam, pass) }
+}
+
 /// ข้อความ UTF-16 ถึงตัวจบ 0 ตัวแรก ไม่มีตัวจบใช้ทั้งก้อน
 pub(crate) fn utf16_until_nul(buf: &[u16]) -> String {
     let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());

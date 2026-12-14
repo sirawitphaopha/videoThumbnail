@@ -28,7 +28,8 @@ export async function connect() {
   // เลือกเฉพาะหน้าของชั้นหนัง ห้ามหยิบหน้าแรกที่เจอ พอร์ต 9222 อาจเป็นของโปรแกรมอื่น (ผลตรวจขั้น 0 โค้ดข้อ 7)
   const ours = (t) => t.type === "page" && (t.title === "Medikammer" ||
     /^http:\/\/(localhost:1420|tauri\.localhost)\//.test(t.url));
-  const page = list.find(ours);
+  // หน้าแถบบนของหน้าต่างเว็บ (browser.html ชื่อ Medikammer เว็บ) ก็อยู่ที่ localhost:1420 · ห้ามหยิบแทนหน้าหลัก (เจอ 14 ธ.ค. 2569 BUGS ข้อ 574.1 ตัววัดไปวัดแถบบนสูง 78)
+  const page = list.find((t) => ours(t) && !/\/browser\.html/.test(t.url));
   if (!page) throw new Error(`ไม่เจอหน้าต่าง Medikammer ในพอร์ต ${PORT} · เจอ: ${list.map((t) => `${t.title} (${t.url})`).join(" · ") || "ไม่มีหน้าไหนเลย"}`);
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; });

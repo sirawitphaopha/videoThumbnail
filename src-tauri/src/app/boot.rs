@@ -100,6 +100,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
         };
         let _ = w.set_min_size(Some(tauri::LogicalSize::new(mw + dw, mh + dh)));
         app::winutil::fit_monitor(&w);
+        app::winutil::keep_size_when_minimized(&w);
     }
     match app.get_webview_window("main") {
         Some(w) if std::env::var("MOVIE_SHELF_BACKGROUND").as_deref() == Ok("1") => {

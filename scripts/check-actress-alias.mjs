@@ -95,6 +95,64 @@ check("ตรรกะ ผูกด้วยมือแล้วรวมกล
 check("ตรรกะ ชื่อหลักที่ตั้งเองชนะชื่อหลักจากเว็บ", logic.manualWins === "Hanasaki Rin", logic.manualWins);
 check("ตรรกะ เพิ่มชื่ออื่นไม่ซ้ำ ไม่ผูกชื่อกับตัวเอง และเอาออกแล้วแถวที่ว่างหายไป", JSON.stringify(logic.addRemove) === JSON.stringify(['{"A":["B"]}', '{"a":["B"]}', "{}", '{"A":["C"]}', "{}"]), logic.addRemove);
 
+// ---------------------------------------------------------------- ตัวสะกดคุนเร (BUGS ข้อ 520)
+const spell = await p.evaluate(async () => {
+  const al = await import("/src/lib/actressAlias.ts");
+  const jm = await import("/src/lib/javMeta.tsx");
+  const sato = { name: "Sato Shiori", romaji: "Sato Shiori", kunrei: "Sato Siori", kanji: "佐藤しおり", aliases: [] };
+  const old = { name: "Aoi Rena", romaji: "Aoi Rena", kanji: "", aliases: [] };
+  al.setAliasMeta({ s1: { movieId: "s1", actresses: [sato] }, s2: { movieId: "s2", actresses: [old] } });
+  const r = {};
+  jm.setRomajiStyle("hepburn");
+  r.hep = jm.actressLabel(sato, "romaji");
+  jm.setRomajiStyle("kunrei");
+  r.kun = jm.actressLabel(sato, "romaji");
+  r.both = jm.actressLabel(sato, "both");
+  r.noField = jm.actressLabel(old, "romaji");
+  r.sameGroup = al.aliasKey("Sato Siori") === al.aliasKey("Sato Shiori");
+  jm.setRomajiStyle(undefined);
+  r.back = jm.actressLabel(sato, "romaji");
+  return r;
+});
+check("ตัวสะกด เฮปเบิร์นตั้งต้นขึ้น Sato Shiori", spell.hep === "Sato Shiori", spell.hep);
+check("ตัวสะกด คุนเรขึ้น Sato Siori", spell.kun === "Sato Siori", spell.kun);
+check("ตัวสะกด แบบทั้งคู่ใช้คุนเรคู่คันจิ", spell.both === "Sato Siori · 佐藤しおり", spell.both);
+check("ตัวสะกด เรื่องเก่าที่ไม่มีช่องคุนเรใช้เฮปเบิร์น", spell.noField === "Aoi Rena", spell.noField);
+check("ตัวสะกด คุนเรกับเฮปเบิร์นเป็นคนเดียวกัน นักแสดงที่ชอบยังจับคู่ได้หลังสลับ", spell.sameGroup, spell.sameGroup);
+check("ตัวสะกด ค่าว่างกลับเป็นเฮปเบิร์น", spell.back === "Sato Shiori", spell.back);
+await p.evaluate(async (meta) => { const al = await import("/src/lib/actressAlias.ts"); al.setAliasMeta(meta); al.setActressAliases({}); }, META);
+
+// ---------------------------------------------------------------- ชื่อสลับนามสกุลกับชื่อต้น (BUGS ข้อ 518)
+const swap = await p.evaluate(async () => {
+  const al = await import("/src/lib/actressAlias.ts");
+  const A = (romaji, kanji = "") => ({ name: romaji, romaji, kanji, aliases: [] });
+  al.setActressAliases({});
+  al.setAliasNoMerge([]);
+  al.setAliasMeta({
+    w1: { movieId: "w1", actresses: [A("Aoi Rena", "葵れな")] },
+    w2: { movieId: "w2", actresses: [A("Rena Aoi")] },
+    w3: { movieId: "w3", actresses: [A("Mio Kana", "美緒")] },
+    w4: { movieId: "w4", actresses: [A("Kana Mio", "佳奈")] },
+    w5: { movieId: "w5", actresses: [A("Rin")] },
+  });
+  const r = {};
+  r.merged = al.aliasKey("Aoi Rena") === al.aliasKey("Rena Aoi");
+  r.kanjiApart = al.aliasKey("Mio Kana") !== al.aliasKey("Kana Mio");
+  r.list = al.swappedNames().map((g) => g.key);
+  al.setAliasNoMerge(["aoi rena"]);
+  r.split = al.aliasKey("Aoi Rena") !== al.aliasKey("Rena Aoi");
+  r.listAfter = al.swappedNames().length;
+  r.oneWord = al.swapKey("Rin") === "" && al.swapKey("葵 れな") === "";
+  al.setAliasNoMerge([]);
+  return r;
+});
+check("ชื่อสลับ Aoi Rena กับ Rena Aoi รวมเป็นคนเดียว", swap.merged, swap);
+check("ชื่อสลับที่ชื่อญี่ปุ่นต่างกัน (美緒 กับ 佳奈) ไม่รวม", swap.kanjiApart, swap);
+check("รายการชื่อสลับในหน้าตั้งค่ามีคู่ aoi rena คู่เดียว", JSON.stringify(swap.list) === JSON.stringify(["aoi rena"]), swap.list);
+check("สั่งแยกแล้วแยกเป็นคนละคน และหายจากรายการ", swap.split && swap.listAfter === 0, swap);
+check("ชื่อคำเดียวกับชื่อญี่ปุ่นไม่ใช้กุญแจสลับ", swap.oneWord, swap);
+await p.evaluate(async (meta) => { const al = await import("/src/lib/actressAlias.ts"); al.setAliasMeta(meta); al.setActressAliases({}); }, META);
+
 // ---------------------------------------------------------------- หน้านักแสดงที่ชอบ
 await p.evaluate(() => { const b = [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดงที่ชอบ"); if (!b) throw new Error("ไม่เจอเมนูนักแสดงที่ชอบ"); b.click(); });
 await p.waitForSelector("[data-jav-actresses]", { timeout: 8000 }).catch(() => {});
@@ -111,7 +169,31 @@ check("การ์ดนับหนังทั้งสองชื่อ 2 �
 const search = async (q) => { await p.fill("input[aria-label='ค้นหานักแสดงที่ชอบ']", q); await p.waitForTimeout(250); return p.evaluate(() => document.querySelectorAll("[data-jav-actresses] .javact-card").length); };
 const byOld = await search("shitara");
 check("ค้นด้วยชื่ออื่นที่เว็บบอก (shitara) ก็เจอการ์ด", byOld === 1, byOld);
+// ค้นแบบมองเสียง (BUGS ข้อ 522) ตัวสะกดคุนเร สลับนามสกุลกับชื่อ และพิมพ์ผิดนิดหน่อยก็เจอ
+const byKun = await search("Kurimiya Hutaba");
+check("ค้นด้วยตัวสะกดคุนเร (Kurimiya Hutaba) เจอการ์ด Kurimiya Futaba", byKun === 1, byKun);
+const bySwap = await search("Futaba Kurimiya");
+check("ค้นสลับชื่อกับนามสกุล (Futaba Kurimiya) เจอการ์ด", bySwap === 1, bySwap);
+const byTypo = await search("Kurimyia");
+check("ค้นพิมพ์ผิดนิดหน่อย (Kurimyia) เจอการ์ด", byTypo === 1, byTypo);
+const byNone = await search("Tanaka");
+check("ค้นชื่อที่ไม่มี (Tanaka) ไม่เจอการ์ด", byNone === 0, byNone);
 await search("");
+
+// ตัวยุบเสียงกับชุดตัวอย่างกลาง src/lib/phoneticCases.json ชุดเดียวกับเทส Rust (BUGS ข้อ 522)
+const ph = await p.evaluate(async () => {
+  const m = await import("/src/lib/phonetic.ts");
+  const cases = await (await fetch("/src/lib/phoneticCases.json")).json();
+  const bad = [];
+  for (const [a, b, same] of cases.strict) if ((m.soundKey(a) === m.soundKey(b)) !== same) bad.push(`strict ${a} ${b} ได้ ${m.soundKey(a)} กับ ${m.soundKey(b)}`);
+  for (const [a, b, same] of cases.search) if ((m.soundKey(a, true) === m.soundKey(b, true)) !== same) bad.push(`search ${a} ${b} ได้ ${m.soundKey(a, true)} กับ ${m.soundKey(b, true)}`);
+  for (const [q, n, ok] of cases.swap) if ((m.soundMatch(q, n) === 2) !== ok) bad.push(`swap ${q} ${n} ได้ ${m.soundMatch(q, n)}`);
+  for (const [q, n, ok] of cases.fuzzy) if ((ok ? m.soundMatch(q, n) === 1 : m.soundMatch(q, n) === 0) === false) bad.push(`fuzzy ${q} ${n} ได้ ${m.soundMatch(q, n)}`);
+  const strictKeepsDouble = m.soundKey("Hattori") !== m.soundKey("Hatori");
+  return { n: cases.strict.length + cases.search.length + cases.swap.length + cases.fuzzy.length, bad, strictKeepsDouble };
+});
+check(`ตัวยุบเสียงผ่านชุดตัวอย่างกลางครบ ${ph.n} คู่`, ph.bad.length === 0, ph.bad);
+check("โหมดเข้ม (ตัวรวมคนเดียวกัน) ไม่ยุบพยัญชนะซ้ำ Hattori กับ Hatori ไม่เท่ากัน", ph.strictKeepsDouble, ph);
 
 if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/395-การ์ดเดียวสองชื่อ.png`, clip: { x: 0, y: 0, width: 760, height: 560 } });
 

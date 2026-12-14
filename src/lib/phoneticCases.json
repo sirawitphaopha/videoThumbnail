@@ -1,0 +1,39 @@
+{
+  "_": "ชุดตัวอย่างกลางของตัวยุบเสียงชื่อญี่ปุ่น (BUGS ข้อ 522) · เทส TypeScript (scripts/check-actress-alias.mjs กับ src/lib/phonetic.ts) และเทส Rust (names_tests.rs กับ names_split::loose) อ่านไฟล์นี้ไฟล์เดียว · strict ใช้ทั้งสองฝั่ง ตัวรวมคนเดียวกันใช้ชุดนี้ · search ใช้เฉพาะช่องค้นหา (ยุบพยัญชนะซ้ำ) · swap สลับนามสกุลกับชื่อ · fuzzy พิมพ์ผิดนิดหน่อยจัดอันดับท้าย",
+  "strict": [
+    ["Satō", "Sato", true],
+    ["Satou", "Sato", true],
+    ["Satoh", "Sato", true],
+    ["Shimizu", "Simizu", true],
+    ["Fuji", "Huzi", true],
+    ["Tsubasa", "Tubasa", true],
+    ["Shoko", "Syouko", true],
+    ["Chika", "Tika", true],
+    ["Junna", "Zyunna", true],
+    ["Namba", "Nanba", true],
+    ["Homma", "Honma", true],
+    ["Yuuki", "Yuki", true],
+    ["Koharu", "Karu", false],
+    ["Koharu", "Koaru", false],
+    ["Sato", "Saito", false],
+    ["Mei", "Mai", false]
+  ],
+  "search": [
+    ["Hattori", "Hatori", true],
+    ["Rikka", "Rika", true],
+    ["Mitchi", "Michi", true],
+    ["Satoh", "Sato", true],
+    ["Mio", "Mai", false]
+  ],
+  "swap": [
+    ["Yua Mikami", "Mikami Yua", true],
+    ["mikami", "Mikami Yua", true],
+    ["yua mika", "Mikami Yua", true],
+    ["Aoi Rena", "Mikami Yua", false]
+  ],
+  "fuzzy": [
+    ["Mikmai Yua", "Mikami Yua", true],
+    ["Mikami Yau", "Mikami Yua", true],
+    ["Tanaka", "Mikami Yua", false]
+  ]
+}

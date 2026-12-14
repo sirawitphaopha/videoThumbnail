@@ -1,16 +1,27 @@
 /* หน้าตั้งค่า หัวข้อแยกเฉพาะ “คลังหนังผู้ใหญ่” (ROADMAP ข้อ 20.8 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md)
    แยกโฟลเดอร์ การออกเน็ต ชื่อนักแสดง DMM API Proxy และแพตเทิร์นตั้งชื่อไฟล์ออกจากชั้นวางหนังปกติชัดเจน */
 import Dropdown from "../../components/Dropdown";
+import InfoTip from "../../components/InfoTip";
 import { IbTrash, IcFolder, IcLike, LIKE_PINK } from "../../components/icons";
 import { useEffect, useState } from "react";
 import ThaiInput from "../../components/ThaiInput";
 import { Keep, Switch } from "../../components/ui";
 import { javApi, pickFolder } from "../../lib/api";
-import { isNetOffline, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { isNetOffline, toggleFavActress, useJavMeta, withActressPhoto } from "../../lib/javMeta";
+import { swapKey, swappedNames } from "../../lib/actressAlias";
+import type { Settings } from "../../lib/api";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
+import { tip } from "../../lib/tips";
 import type { SetOpen } from "./setCtx";
 import { FolderIcon } from "./data";
 import SetJavFields from "./SetJavFields";
+
+// ช่องเลือกชื่อนักแสดงกับช่องเลือกตัวสะกดอยู่แถวติดกัน กันความกว้างด้วยข้อความชุดเดียวกัน สองช่องกว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.1)
+// ช่องฝั่งขวาสี่ช่อง (ชื่อนักแสดง ตัวสะกด พร็อกซี รูปแบบชื่อไฟล์) กว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.3)
+const FIELD_W = 240;
+// ปุ่มล้างแคชกับล้างคุกกี้กว้างอย่างน้อยเท่าช่องด้านบน ขอบซ้ายตรงแนวเดียวกัน ข้อความยาวกว่ายังขยายได้ ไม่โดนตัด (BUGS ข้อ 571.1.4)
+const BTN_W = { minWidth: FIELD_W, justifyContent: "center" } as const;
+const NAME_DD_SIZES = ["โรมันจิ (Aoi Sakura)", "ญี่ปุ่น (葵さくら)", "ทั้งคู่ (Aoi Sakura · 葵さくら)", "เฮปเบิร์น (Sato Shiori)", "คุนเร (Sato Siori)"];
 
 /** ช่องข้อความของหน้าตั้งค่านี้ ใช้ช่องกรอกมาตรฐาน ThaiInput (BUGS ข้อ 369.6 เดิม Gemini ใช้ input คลาส input ที่ไม่มีสไตล์ ขอบดำเหลี่ยม)
     บันทึกตอนออกจากช่องหรือกด Enter เฉพาะค่าที่เปลี่ยน · keepNonEmpty ลบจนว่างแล้วไม่บันทึก กลับเป็นค่าเดิม */
@@ -71,7 +82,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
   return (
     <div data-set-adult>
       <div className="setcard">
-        <h3>คลังหนังผู้ใหญ่ · โฟลเดอร์หนัง</h3>
+        <h3>โฟลเดอร์คลังหนังผู้ใหญ่</h3>
         <div className="small" style={{ marginBottom: 10 }}>
           แยกโฟลเดอร์และข้อมูลออกจากชั้นวางหนังปกติโดยสิ้นเชิง หนังในโฟลเดอร์เหล่านี้จะขึ้นเฉพาะหน้าคลังหนังผู้ใหญ่
         </div>
@@ -114,9 +125,12 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span>ชื่อนักแสดงที่แสดงบนชั้นวาง</span>
             <span className="small">เลือกแสดงเป็นโรมันจิ ญี่ปุ่น หรือทั้งคู่</span>
           </div>
+          <div style={{ width: FIELD_W, flex: "none" }}>
           <Dropdown
             fit
+            stretch
             label="ชื่อนักแสดงที่แสดงบนชั้นวาง"
+            sizes={NAME_DD_SIZES}
             value={s.javNameMode ?? "romaji"}
             onChange={(v) => void set({ javNameMode: v as "romaji" | "kanji" | "both" })}
             options={[
@@ -125,6 +139,27 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
               { value: "both", label: "ทั้งคู่ (Aoi Sakura · 葵さくら)" },
             ]}
           />
+          </div>
+        </div>
+        <div className="setrow">
+          <div className="lbl">
+            <span>ตัวสะกดชื่อนักแสดงอักษรโรมัน <InfoTip title="ตัวสะกดชื่อนักแสดงอักษรโรมัน" tip={tip("SetAdult.romajiStyle")} /></span>
+            <span className="small">เฮปเบิร์นเป็นแบบที่คุ้นตา ส่วนคุนเรตรงกับชื่อรูปนักแสดงของ DMM</span>
+          </div>
+          <div style={{ width: FIELD_W, flex: "none" }}>
+          <Dropdown
+            fit
+            stretch
+            label="ตัวสะกดชื่อนักแสดงอักษรโรมัน"
+            sizes={NAME_DD_SIZES}
+            value={s.javRomajiStyle ?? "hepburn"}
+            onChange={(v) => void set({ javRomajiStyle: v as "hepburn" | "kunrei" })}
+            options={[
+              { value: "hepburn", label: "เฮปเบิร์น (Sato Shiori)" },
+              { value: "kunrei", label: "คุนเร (Sato Siori)" },
+            ]}
+          />
+          </div>
         </div>
         <div className="setrow">
           <div className="lbl">
@@ -141,14 +176,14 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span>Proxy (ไม่บังคับ)</span>
             <span className="small">ใช้กรณีบางแหล่งจำกัดโซน IP ญี่ปุ่น เช่น http://127.0.0.1:7890</span>
           </div>
-          <SetText width={240} label="Proxy" placeholder="เว้นว่าง = ต่อตรง" value={s.javProxy ?? ""} onSave={(v) => void set({ javProxy: v })} />
+          <SetText width={FIELD_W} label="Proxy" placeholder="เว้นว่าง = ต่อตรง" value={s.javProxy ?? ""} onSave={(v) => void set({ javProxy: v })} />
         </div>
         <div className="setrow">
           <div className="lbl">
             <span>แพตเทิร์นตั้งชื่อไฟล์ตั้งต้น</span>
             <span className="small">ใช้กับระบบตั้งชื่อไฟล์ตามรหัส (ไม่เขียนทับ ย้าย .srt/.nfo/ปกตาม)</span>
           </div>
-          <SetText width={240} label="แพตเทิร์นตั้งชื่อไฟล์ตั้งต้น" value={s.javRenamePattern ?? "{code} [{actress}] {title}"} keepNonEmpty onSave={(v) => void set({ javRenamePattern: v })} />
+          <SetText width={FIELD_W} label="แพตเทิร์นตั้งชื่อไฟล์ตั้งต้น" value={s.javRenamePattern ?? "{code} [{actress}] {title}"} keepNonEmpty onSave={(v) => void set({ javRenamePattern: v })} />
         </div>
         {/* รูปนักแสดงลง .actors ข้างหนังแบบ Javinizer (BUGS ข้อ 471.2 พี่กันสั่ง "เอาด้วย" · src-tauri/src/app/javmeta/actors.rs) */}
         <div className="setrow" data-jav-actor-thumbs>
@@ -170,7 +205,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span>แคชข้อมูลและรูปปกในเครื่อง</span>
             <span className="small">เก็บไว้ใน AppData/cache/javmeta ไม่ยิงซ้ำเรื่องเดิม</span>
           </div>
-          <button type="button" className={"btn btn-sm " + (cache && cache.files === 0 ? "btn-wait" : "btn-ghost")} aria-disabled={(cache && cache.files === 0) || undefined} title={cache && cache.files === 0 ? "แคชว่างอยู่" : "ลบข้อมูลที่จำไว้ ดึงครั้งหน้าจะถามเว็บใหม่ ปกที่จับคู่แล้วไม่หาย"} data-jav-cache
+          <button type="button" style={BTN_W} className={"btn btn-sm " + (cache && cache.files === 0 ? "btn-wait" : "btn-ghost")} aria-disabled={(cache && cache.files === 0) || undefined} title={cache && cache.files === 0 ? "แคชว่างอยู่" : "ลบข้อมูลที่จำไว้ ดึงครั้งหน้าจะถามเว็บใหม่ ปกที่จับคู่แล้วไม่หาย"} data-jav-cache
             onClick={() => { if (cache && cache.files === 0) return; void javApi.cacheClear().then((n) => { toast({ kind: "ok", title: `ล้างแคชแล้ว ${n} ไฟล์` }); setCache({ files: 0, bytes: 0 }); }, (e) => toast({ kind: "bad", title: "ล้างแคชไม่สำเร็จ", detail: String(e) })); }}>
             <IbTrash size={14} />ล้างแคช{cache ? ` (${cache.files.toLocaleString("en-US")} ไฟล์ ${(cache.bytes / 1048576).toFixed(1)} MB)` : ""}
           </button>
@@ -181,7 +216,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
             <span className="small">ล้างคุกกี้ยืนยันอายุ / Cloudflare ของ JavBus, JavLibrary, JavDB</span>
             <span className="small" data-jav-cf-sites>{cfSites.length ? `ตัวดึงอัตโนมัติใช้คุกกี้ที่ผ่านด่าน Cloudflare แล้วของ ${cfSites.map(([h]) => h).join(", ")}` : "ยังไม่มีเว็บที่ผ่านด่าน Cloudflare ในหน้าต่างเว็บ เปิดเว็บที่ติดด่านแล้วผ่านครั้งหนึ่ง ตัวดึงอัตโนมัติจะใช้คุกกี้นั้นต่อ"}</span>
           </div>
-          <button type="button" className={"btn btn-sm " + (clearing ? "btn-wait" : "btn-ghost")} aria-disabled={clearing || undefined} title={clearing ? "กำลังรอหน้าต่างเว็บปิดแล้วลบคุกกี้" : undefined}
+          <button type="button" style={BTN_W} className={"btn btn-sm " + (clearing ? "btn-wait" : "btn-ghost")} aria-disabled={clearing || undefined} title={clearing ? "กำลังรอหน้าต่างเว็บปิดแล้วลบคุกกี้" : undefined}
             onClick={() => { if (clearing) return; setClearing(true); void javApi.webClearProfile().then(() => toast({ kind: "ok", title: "ล้างเซสชันหน้าต่างเว็บแล้ว" }), (e) => toast({ kind: "bad", title: "ล้างเซสชันไม่สำเร็จ", detail: String(e) })).finally(() => setClearing(false)); }} data-jav-clearweb>
             <Keep icon={<IbTrash size={14} />} all={["ล้างคุกกี้เว็บ", "กำลังล้าง…"]}>{clearing ? "กำลังล้าง…" : "ล้างคุกกี้เว็บ"}</Keep>
           </button>
@@ -215,6 +250,42 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
           </div>
         )}
       </div>
+
+      <SwappedNames s={s} set={set} />
+    </div>
+  );
+}
+
+/** ชื่อนักแสดงที่สลับนามสกุลกับชื่อต้นในคลัง รวมเป็นคนเดียวให้อัตโนมัติ เตือนให้แก้ชื่อเอง หรือสั่งแยก (BUGS ข้อ 518) */
+function SwappedNames({ s, set }: { s: Settings; set: (p: Partial<Settings>) => unknown }) {
+  useJavMeta();
+  const list = swappedNames();
+  const split = s.javAliasNoMerge ?? [];
+  return (
+    <div className="setcard" data-jav-swapped>
+      <h3>ชื่อนักแสดงที่สลับลำดับ ({list.length})</h3>
+      <div className="small" style={{ marginBottom: 10 }}>
+        ชื่อเดียวกันที่เว็บหนึ่งเขียนนามสกุลก่อนแต่อีกเว็บเขียนชื่อต้นก่อน โปรแกรมรวมเป็นคนเดียวให้แล้ว<br />
+        แก้ชื่อให้ตรงกันได้ที่หน้าแก้ข้อมูลของเรื่อง และถ้าเป็นคนละคนให้กดแยก
+      </div>
+      {list.length === 0 && split.length === 0 ? (
+        <div className="small" style={{ color: "var(--txt3)" }}>ไม่มีชื่อที่สลับลำดับในคลัง</div>
+      ) : (
+        <div className="javchips">
+          {list.map((g) => (
+            <span key={g.key} className="javchip act javchip-wrap" data-swap-key={g.key}>
+              <span className="javchip-btn" style={{ cursor: "default" }}>{g.names.join(" ↔ ")}</span>
+              <button type="button" className="javchip-heart javchip-txt" title={`แยก ${g.names.join(" กับ ")} เป็นคนละคน`} onClick={() => void set({ javAliasNoMerge: [...split, g.key] })}>แยก</button>
+            </span>
+          ))}
+          {split.map((k) => (
+            <span key={k} className="javchip act javchip-wrap" data-swap-split={k}>
+              <span className="javchip-btn" style={{ cursor: "default", color: "var(--txt3)" }}>{k} แยกไว้</span>
+              <button type="button" className="javchip-heart javchip-txt" title={`รวม ${k} กลับเป็นคนเดียว`} onClick={() => void set({ javAliasNoMerge: split.filter((x) => x !== swapKey(k) && x !== k) })}>รวมกลับ</button>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

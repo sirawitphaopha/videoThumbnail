@@ -9,7 +9,7 @@
 //! ใน NOcrChar.cs ของ Subtitle Edit สัญญา MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ตัวสุ่มเป็น xorshift ใส่เมล็ดได้ ผลซ้ำได้ในเทส (Subtitle Edit ใช้ Random.Shared)
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)")]
 
 use crate::ocr::nocr::{Bmp, NChar, NLine, Pt};
 

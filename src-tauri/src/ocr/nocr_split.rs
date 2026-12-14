@@ -8,7 +8,7 @@
 //! ตัวแบ่งบรรทัดตามแถวใส (SplitToLines) อยู่ใน ocrprep::split_lines_se
 #![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)")]
 
 use crate::ocr::nocr::{copy_rect, Bmp, Piece};
 use image::{Rgba, RgbaImage};

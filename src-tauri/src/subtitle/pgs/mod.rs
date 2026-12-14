@@ -234,7 +234,7 @@ fn spawn_batch(tools: &Path, sub: &Path, fonts: Option<&Path>, w: u32, h: u32, t
 
 /// แบบเดียวกับ spawn_batch แต่วาดที่ขนาด w × h โดยบอก libass ว่าหนังจริงขนาด ow × oh (เส้นขอบกับเงาตอน ScaledBorderAndShadow ไม่ใช่ yes)
 /// และเวลาเป็นไมโครวินาที · ภาพนิ่งของหน้าแก้ซับใช้ตัวนี้ด้วย (subshot.rs BUGS ข้อ 124)
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub(crate) fn spawn_pair(tools: &Path, sub: &Path, fonts: Option<&Path>, w: u32, h: u32, ow: u32, oh: u32, times_us: &[i64]) -> Result<(Child, ChildStdout), String> {
     let times = times_us;
     // เวลาของภาพที่ N เป็นไมโครวินาที ผลรวม T × (N เท่ากับ i) · หน่วยเวลา AVTB ไม่ปัดเป็นวินาที (ภาพแหล่ง 1 ภาพต่อวินาทีปัด 4.5 วินาทีเป็น 4 บรรทัดที่เริ่ม 4.1 หาย)

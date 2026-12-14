@@ -23,7 +23,7 @@ fn after_num(l: &str, key: &str) -> Option<f64> {
 }
 
 /// เปิด ffmpeg ถอดแทร็ก แล้วป้อนตัวเลขทีละเฟรม (ทุกช่องของเวลาเดียวกัน) · stop คืน true = หยุด · คืน None ถ้าโดนหยุด
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub(crate) fn decode(tools: &Path, path: &Path, track: usize, ch: usize, start: Option<f64>, len: Option<f64>, loudness: bool,
           feed: &mut dyn FnMut(&[f32]), stop: &dyn Fn() -> bool) -> Result<Option<Run>, String> {
     let mut args: Vec<OsString> = vec!["-nostdin".into(), "-hide_banner".into(), "-nostats".into(), "-v".into(), (if loudness { "info" } else { "error" }).into()];

@@ -148,7 +148,7 @@ fn prep(doc: &SubDoc, oh: u32) -> (SubDoc, bool) {
 
 /// ซับ ณ เวลา t_ms ขนาด w × h เป็น RGBA แบบไม่คูณความโปร่งใส (แบบ PNG) · ow oh ขนาดจริงของหนัง
 /// วาดบนพื้นดำทึบกับพื้นขาวทึบแล้วคิดความทึบเอง (pgs.rs spawn_pair pair_to_rgba) ไม่ใช้โหมด alpha=1 ที่คิดความทึบของสีโปร่งแสงผิด (เงาครึ่งหนึ่ง 128 ได้ 63)
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 fn subs_rgba(tools: &Path, work: &Path, doc: &SubDoc, fonts: Option<&Path>, t_ms: f64, w: u32, h: u32, ow: u32, oh: u32) -> Result<Vec<u8>, String> {
     let (ow, oh) = if ow > 0 && oh > 0 { (ow, oh) } else { (w, h) };
     let (d, mangle) = prep(doc, oh);
@@ -311,14 +311,14 @@ fn bytes_out(png: Vec<u8>, req: &SnapReq, hwnd: isize, movie: &Option<PathBuf>) 
 }
 
 /// เฉพาะซับพื้นโปร่งใสเป็น PNG (ภาพที่วางทับภาพหนังบนจอ และบันทึกแบบเฉพาะซับ)
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub(crate) fn overlay_png(tools: &Path, work: &Path, doc: &SubDoc, fonts: Option<&Path>, t_ms: f64, w: u32, h: u32, ow: u32, oh: u32) -> Result<Vec<u8>, String> {
     png_rgba(subs_rgba(tools, work, doc, fonts, t_ms, w, h, ow, oh)?, w, h)
 }
 
 /// ซับวางบนภาพพื้น base (PNG ภาพหนังหรือวิดีโอจำลอง) ได้ PNG ขนาด w × h · ภาพพื้นที่ขนาดไม่ตรงย่อขยายก่อน
 /// ผสมแบบเดียวกับตัวเล่น สีซับคูณความทึบบวกพื้นคูณส่วนที่เหลือ
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub(crate) fn subs_on_png(tools: &Path, work: &Path, doc: &SubDoc, base: &[u8], fonts: Option<&Path>, t_ms: f64, w: u32, h: u32, ow: u32, oh: u32) -> Result<Vec<u8>, String> {
     let mut bg = image::load_from_memory(base).map_err(|e| format!("อ่านภาพพื้นไม่ได้ {e}"))?.to_rgb8();
     if bg.width() != w || bg.height() != h { bg = image::imageops::resize(&bg, w, h, image::imageops::FilterType::Triangle); }

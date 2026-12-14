@@ -1,7 +1,9 @@
 /* สถานะกลางของข้อมูลหนังผู้ใหญ่ (AppData/jav_meta.json) ใช้ร่วมกันระหว่างชั้นวาง แผงรายละเอียด และหน้าต่างแก้ข้อมูล */
 import { useEffect, useState } from "react";
 import { javApi, pickSave, type Actress, type JavMeta } from "./api";
-import { aliasKey, canonActress, setAliasMeta } from "./actressAlias";
+import { aliasKey, canonActress, romajiOf, setAliasMeta } from "./actressAlias";
+// ส่งต่อให้ตัวตรวจตั้งตัวสะกดผ่านไฟล์เดียวกับที่ actressLabel ใช้ (ระบบจำลองโหลดไฟล์ที่เพิ่งแก้เป็นสองชุดได้)
+export { setRomajiStyle } from "./actressAlias";
 
 type State = Record<string, JavMeta>;
 let state: State = {};
@@ -27,12 +29,13 @@ async function ensureLoaded() {
 /** ชื่อนักแสดงบนจอ คนเดียวหลายชื่อขึ้นชื่อหลักของกลุ่ม (BUGS ข้อ 395 · lib/actressAlias.ts) */
 export function actressLabel(a0: Actress, mode: "romaji" | "kanji" | "both" = "romaji"): string {
   const a = canonActress(a0);
-  if (mode === "kanji") return a.kanji || a.name || a.romaji;
+  const rom = romajiOf(a);
+  if (mode === "kanji") return a.kanji || a.name || rom;
   if (mode === "both") {
-    const r = a.romaji || a.name;
+    const r = rom || a.name;
     return a.kanji && r && a.kanji !== r ? `${r} · ${a.kanji}` : (r || a.kanji);
   }
-  return a.romaji || a.name || a.kanji;
+  return rom || a.name || a.kanji;
 }
 
 // เทียบด้วยกลุ่มชื่อ ชื่อเก่าที่กดหัวใจหรือใส่รูปไว้ยังเป็นคนเดียวกับชื่อหลัก (BUGS ข้อ 395)

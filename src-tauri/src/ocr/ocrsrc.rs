@@ -33,7 +33,7 @@ pub struct OcrSource {
     pub items: Vec<OcrItem>,
     /// คู่ไฟล์ .idx .sub ของ VobSub ไว้วาดภาพใหม่ด้วยสีที่เลือก (หน้าต่างสีของ VobSub ขั้น 11)
     #[serde(skip)]
-    #[allow(dead_code)] // ใช้ในหน้าต่างสีของ VobSub แผน OCR ขั้น 11
+    #[allow(dead_code, reason = "ใช้ในหน้าต่างสีของ VobSub แผน OCR ขั้น 11 ยังไม่ได้ทำ (BUGS ข้อ 571.7)")]
     pub vobsub: Option<(PathBuf, PathBuf)>,
 }
 
@@ -60,7 +60,7 @@ pub fn an_of(i: &SubImg) -> u8 {
 /// ภาพสูงไม่เกินหนึ่งในสามของจอ หรือเป็นก้อนเดียว หรือข้อความบรรทัดเดียว คืน None ให้ใช้ an_of ทั้งภาพ
 /// ก้อนแยกกันเมื่อช่องว่างระหว่างบรรทัดเกิน 15% ของความสูงจอ · ข้อความมีจำนวนบรรทัดไม่เท่าภาพ จับคู่บรรทัดแรกกับแรก สุดท้ายกับสุดท้าย
 /// ตาม GetImageLineBlocks กับ DetectFromPlacedImage ของ OcrAssaAlignment.cs ใน Subtitle Edit
-#[allow(dead_code)] // ตัวคุมงาน OCR เรียกหลังอ่านข้อความได้ (ขั้น 10)
+#[allow(dead_code, reason = "ตัวคุมงาน OCR เรียกหลังอ่านข้อความได้ แผน OCR ขั้น 10 ยังไม่ได้ต่อ (BUGS ข้อ 571.7)")]
 pub fn an_lines(img: &image::RgbaImage, i: &SubImg, text_lines: usize) -> Option<Vec<u8>> {
     let (sw, sh) = (i.canvas[0] as f64, i.canvas[1] as f64);
     if sw <= 0.0 || sh <= 0.0 || text_lines < 2 || img.height() as f64 / sh <= 0.33 { return None; }

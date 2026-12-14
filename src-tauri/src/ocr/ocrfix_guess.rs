@@ -4,7 +4,7 @@
 //! แปลจาก src/libuilogic/Ocr/FixEngine/UnknownWordGuesser.cs ของ Subtitle Edit สัญญา MIT
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)")]
 
 const VOWELS: &str = "aeiouæøåöüäéèêëàâîïôûùyąęół";
 const RESTRICTED: [&str; 6] = ["dan", "eng", "swe", "deu", "pol", "fra"];

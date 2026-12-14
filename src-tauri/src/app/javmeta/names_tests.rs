@@ -185,3 +185,40 @@ fn split_vowel_seam_and_thumb_case() {
     assert_eq!(from_thumb_raw("https://pics.dmm.co.jp/mono/actjpgs/a_bb_.jpg"), None);
     assert_eq!(family_first("Rin Rin", "", None), None);
 }
+
+/// ข้อ 520 ชื่อเฮปเบิร์นเป็นคุนเร · แปลงกลับเป็นเฮปเบิร์นต้องได้ชื่อเดิม · ตัวอักษรนอกภาษาอังกฤษคืนค่าว่าง
+#[test]
+fn kunrei_pairs_with_hepburn() {
+    use super::super::names_split::{hepburn, kunrei};
+    for (h, k) in [
+        ("Sato Shiori", "Sato Siori"),
+        ("Matsuoka Chika", "Matuoka Tika"),
+        ("Fujii Junna", "Huzii Zyunna"),
+        ("Hatchi Shou", "Hatti Syou"),
+        ("Satō Shiori", "Sato Siori"),
+        ("Aoi Rena", "Aoi Rena"),
+    ] {
+        assert_eq!(kunrei(h), k, "{h}");
+        let back: Vec<String> = k.split_whitespace().map(hepburn).collect();
+        let want: Vec<String> = super::super::names_split::fold_macrons(h).split_whitespace().map(|w| w.to_ascii_lowercase()).collect();
+        assert_eq!(back, want, "แปลงกลับ {k}");
+    }
+    assert_eq!(kunrei("葵つかさ"), "");
+    assert_eq!(kunrei(""), "");
+}
+
+/// ข้อ 522 ตัวเทียบหลวมฝั่ง Rust ผ่านชุดตัวอย่างกลาง strict ชุดเดียวกับตัวยุบเสียงฝั่งหน้าจอ (src/lib/phoneticCases.json)
+#[test]
+fn loose_follows_shared_phonetic_cases() {
+    use super::super::names_split::loose;
+    let raw = include_str!("../../../../src/lib/phoneticCases.json");
+    let v: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
+    let cases = v.get("strict").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+    assert!(cases.len() >= 10, "ชุดตัวอย่าง strict ต้องมีอย่างน้อย 10 คู่ ได้ {}", cases.len());
+    for c in cases {
+        let a = c.get(0).and_then(serde_json::Value::as_str).unwrap_or_default();
+        let b = c.get(1).and_then(serde_json::Value::as_str).unwrap_or_default();
+        let same = c.get(2).and_then(serde_json::Value::as_bool).unwrap_or_default();
+        assert_eq!(loose(a) == loose(b), same, "{a} กับ {b} ได้ {} กับ {}", loose(a), loose(b));
+    }
+}

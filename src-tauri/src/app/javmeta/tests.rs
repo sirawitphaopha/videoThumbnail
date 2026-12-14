@@ -27,6 +27,7 @@ fn nfo_roundtrip_preserves_fields() {
             kanji: "葵さくら".into(),
             aliases: vec![],
             thumb: "https://pics.dmm.co.jp/mono/actjpgs/aoi_sakura.jpg".into(),
+            ..Default::default()
         }],
         tags: vec!["เดี่ยว".into(), "ดราม่า".into()],
         cover_url: String::new(),

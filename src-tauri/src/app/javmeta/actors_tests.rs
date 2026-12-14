@@ -3,7 +3,7 @@ use super::*;
 use crate::app::javmeta::{Actress, JavMeta};
 
 fn act(name: &str, romaji: &str, kanji: &str, thumb: &str) -> Actress {
-    Actress { name: name.into(), romaji: romaji.into(), kanji: kanji.into(), aliases: vec![], thumb: thumb.into() }
+    Actress { name: name.into(), romaji: romaji.into(), kanji: kanji.into(), aliases: vec![], thumb: thumb.into(), ..Default::default() }
 }
 
 #[test]

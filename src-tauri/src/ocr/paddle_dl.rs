@@ -131,7 +131,7 @@ fn download_model(user: &Path, m: &DlModel, on: &dyn Fn(f64), stop: &dyn Fn() ->
 }
 
 /// ขนาดหัวของคำตอบ ใช้ตรวจว่าที่อยู่ยังโหลดได้ (เทสออกเน็ตเท่านั้น)
-#[allow(dead_code)]
+#[allow(dead_code, reason = "ใช้ตรวจว่าที่อยู่โมเดลยังโหลดได้ เทสออนไลน์เรียก ตัวโปรแกรมไม่เรียก (BUGS ข้อ 571.7)")]
 pub fn head_ok(url: &str) -> bool {
     let sys = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join("System32");
     run_tool_timeout(&sys, "curl", ["-sIfL", "--max-time", "20", url], Duration::from_secs(25)).map(|o| o.status.success()).unwrap_or(false)

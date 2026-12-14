@@ -39,7 +39,7 @@ pub fn date_of_mmddyy(code: &str) -> String {
 
 fn actress(name: String, romaji: String) -> Actress {
     let (kanji, romaji) = if name.is_ascii() { (String::new(), name.clone()) } else { (name.clone(), romaji) };
-    Actress { name, romaji, kanji, aliases: vec![], thumb: String::new() }
+    Actress { name, romaji, kanji, ..Default::default() }
 }
 
 /// ข้อความในแท็ก `<a>` ทุกตัวในก้อนนี้ ตัดซ้ำ

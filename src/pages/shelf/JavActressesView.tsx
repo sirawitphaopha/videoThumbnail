@@ -7,6 +7,7 @@ import { getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/j
 import { actressIs, aliasesOf, aliasKey, canonName } from "../../lib/actressAlias";
 import JavActressCrop from "./JavActressCrop";
 import { useSettings } from "../../lib/settings";
+import { soundMatch } from "../../lib/phonetic";
 import { L } from "../../lib/ctxLabels";
 
 export default function JavActressesView(p: {
@@ -31,8 +32,15 @@ export default function JavActressesView(p: {
   const items = favs
     .map((name) => canonName(name))
     .filter((name) => { const k = aliasKey(name); if (seen.has(k)) return false; seen.add(k); return true; })
-    .filter((name) => !q || [name, ...aliasesOf(name).map((x) => x.name)].some((n) => n.toLowerCase().includes(q)))
+    // ตรงตัวอักษรก่อน ตรงตามเสียงตามมา พิมพ์ผิดนิดหน่อยไว้ท้าย (BUGS ข้อ 522)
     .map((name) => {
+      if (!q) return { name, score: 3 };
+      const ns = [name, ...aliasesOf(name).map((x) => x.name)];
+      return { name, score: ns.some((n) => n.toLowerCase().includes(q)) ? 3 : Math.max(0, ...ns.map((n) => soundMatch(q, n))) };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ name }) => {
       const matched = p.movies.filter((m) => (p.javMap[m.id]?.actresses ?? []).some((a) => actressIs(a, name)));
       const studios = [...new Set(matched.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
       const photoPath = getActressPhoto(photos, name) ?? null;

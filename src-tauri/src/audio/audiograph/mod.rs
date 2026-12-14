@@ -400,7 +400,7 @@ pub async fn graph_window(app: AppHandle, req: WindowReq) -> Result<Option<Windo
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub async fn graph_psd(app: AppHandle, path: String, track: usize, t0: f64, t1: f64, series: Vec<Vec<usize>>, size: usize, ms: Option<Vec<usize>>) -> Result<Option<Psd>, String> {
     let ms = ms.and_then(|v| (v.len() == 2).then(|| [v[0], v[1]]));
     let tools = tools_dir(&app)?;

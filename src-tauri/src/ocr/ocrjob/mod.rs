@@ -95,7 +95,7 @@ impl Default for OcrCfg {
 #[derive(Clone)]
 pub struct Dirs {
     /// ffmpeg ที่ใช้วาดตัวอักษรตอนฝึกจากฟอนต์ (หน้าต่างฝึกจากฟอนต์ ขั้น 11)
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "ffmpeg ใช้วาดตัวอักษรตอนฝึกจากฟอนต์ หน้าต่างฝึกจากฟอนต์ยังไม่ได้เรียก (BUGS ข้อ 571.7)")]
     pub tools: PathBuf,
     pub ocr: PathBuf,
     pub user: PathBuf,

@@ -67,7 +67,7 @@ pub async fn jav_download_cover_to(app: AppHandle, url: String, dest_path: Strin
     tauri::async_runtime::spawn_blocking(move || {
         // ใช้ตัวโหลดปกที่ส่งชื่อเบราว์เซอร์กับหน้าที่มาและตรวจว่าเป็นรูปจริง · โหลดลงไฟล์ชั่วคราวก่อน ไม่ผ่านไฟล์เดิมที่เลือกทับไม่หาย
         // เดิมใช้ download_file ปกจาก JavBus โดน 403 หรือได้หน้า HTML ผิดพลาดบันทึกเป็นรูปเสีย (Gemini ชี้ BUGS ข้อ 551)
-        let tmp = dest.with_extension("dl.part");
+        let tmp = part_path(&dest);
         let got = super::covers_url::fetch_image(&url, &tmp, &proxy, false);
         match got {
             Ok(Some(_)) => {
@@ -88,6 +88,13 @@ pub async fn jav_download_cover_to(app: AppHandle, url: String, dest_path: Strin
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// ไฟล์ชั่วคราวตอนโหลด คงนามสกุลเดิมไว้ท้ายสุด bus.jpg เป็น bus.part.jpg · ตัวอ่านขนาดรูปเดาชนิดจากนามสกุล
+/// (เดิม bus.dl.part นามสกุล part อ่านไม่ได้ทุกครั้ง ดาวน์โหลดปกไปที่ที่เลือกพังหมด แคลร์ทำพลาดในข้อ 551 เจอตอนเทสบนโปรแกรมจริง BUGS ข้อ 571.8)
+pub(crate) fn part_path(dest: &Path) -> PathBuf {
+    let ext = dest.extension().and_then(|e| e.to_str()).unwrap_or("jpg");
+    dest.with_extension(format!("part.{ext}"))
 }
 
 /// นามสกุลรูปนักแสดงที่เก็บ · ตัวเล็ก เฉพาะชนิดรูปที่รู้จัก นอกนั้นใช้ jpg (Gemini ชี้ BUGS ข้อ 551)

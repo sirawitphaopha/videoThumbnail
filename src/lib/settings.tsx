@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { api, type LoadedFrom, type Settings } from "./api";
 import { useToast } from "../components/Toasts";
 import { setUserKeys } from "./keymap";
-import { setActressAliases } from "./actressAlias";
+import { setActressAliases, setAliasNoMerge, setRomajiStyle } from "./actressAlias";
 
 type Ctx = {
   settings: Settings | null;
@@ -34,6 +34,10 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
   useEffect(() => { setUserKeys(settings?.hotkeys); }, [settings?.hotkeys]);
   // ชื่ออื่นของนักแสดงที่ตั้งเอง ส่งให้ตัวรวมชื่อกลาง (BUGS ข้อ 395)
   setActressAliases(settings?.javActressAliases);
+  // ตัวสะกดอักษรโรมันของชื่อนักแสดง (BUGS ข้อ 520)
+  setRomajiStyle(settings?.javRomajiStyle);
+  // คู่ชื่อสลับที่สั่งแยก (BUGS ข้อ 518)
+  setAliasNoMerge(settings?.javAliasNoMerge);
 
   // แถบแดงขึ้นที่นี่ที่เดียว หน้าที่เรียกห้ามขึ้นซ้ำ และงานที่ทำต่อต้องรอผล true ก่อน (AUDIT ข้อ 135 · เดิมหน้าตั้งค่าขึ้นแถบแดงซ้ำอีกแถบ แล้วขึ้นแถบเขียวว่าเพิ่มโฟลเดอร์แล้วทั้งที่ยังไม่ได้บันทึก)
   const update = useCallback(async (patch: Partial<Settings>) => {

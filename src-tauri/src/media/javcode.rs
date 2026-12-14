@@ -68,25 +68,30 @@ pub(crate) fn clean_name(raw: &str) -> String {
     // ตัดโดเมนเว็บนำหน้าที่คั่นด้วย @ เช่น "hhd800.com@SSIS-001" หรือ "4k2.me@MIDV408"
     if let Some(at) = s.find('@') {
         let head = &s[..at];
-        if head.contains('.') || head.len() <= 24 {
+        // ตัดเฉพาะชื่อเว็บ (มีจุด) หรือคำสั้นที่ไม่มีตัวเลข · SSIS-001@1080p หน้า @ คือรหัส ห้ามตัด (Gemini ชี้ BUGS ข้อ 572)
+        if head.contains('.') || (head.len() <= 24 && !head.bytes().any(|c| c.is_ascii_digit())) {
             s = s[at + 1..].to_string();
         }
     }
     // ตัดข้อความในวงเล็บเหลี่ยม [...] ที่มักเป็นชื่อเว็บหรือความละเอียด เช่น [FHD], [1080p]
+    // ตัดเฉพาะคู่ที่มี ] ปิดจริง · [ ที่ไม่มีตัวปิดเป็นช่องว่าง ข้อความหลังจากนั้นคงไว้ (เดิมลบทิ้งจนจบชื่อ [FHD SSIS-001 ได้ค่าว่าง · Gemini ชี้ BUGS ข้อ 572)
+    let chars: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
-    let mut depth = 0usize;
-    for ch in s.chars() {
-        match ch {
-            '[' => depth += 1,
-            ']' => {
-                if depth > 0 {
-                    depth -= 1;
-                    out.push(' ');
-                }
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '[' {
+            if let Some(close) = chars[i + 1..].iter().position(|&c| c == ']') {
+                out.push(' ');
+                i += close + 2;
+                continue;
             }
-            _ if depth == 0 => out.push(ch),
-            _ => {}
+            out.push(' ');
+        } else if chars[i] == ']' {
+            out.push(' ');
+        } else {
+            out.push(chars[i]);
         }
+        i += 1;
     }
     // แปลงตัวอักษร ASCII เป็นตัวพิมพ์ใหญ่เพื่อให้จับรูปแบบง่าย
     strip_fhd(&out.to_ascii_uppercase())
@@ -121,6 +126,8 @@ fn is_noise_prefix(p: &str) -> bool {
             | "FPS" | "BIT" | "CH" | "CD" | "PART" | "DISC" | "VOL"
             // รหัสมีขีดรับเลขหลักเดียวแล้ว (BUGS ข้อ 471.4) คำที่มักมีเลขตามในชื่อไฟล์ทั่วไปไม่นับเป็นรหัส
             | "EP" | "SEASON" | "TRACK" | "DISK" | "SCENE" | "CLIP" | "SAMPLE"
+            // นามสกุลไฟล์ที่ติดเลขได้ MP4-1080 M2TS (Gemini ชี้ BUGS ข้อ 572)
+            | "MP4" | "M4V" | "M2TS" | "WEBM" | "MOV" | "FLV" | "MPG" | "MPEG"
     )
 }
 
@@ -172,6 +179,10 @@ fn match_heyzo(s: &str) -> Option<ParsedCode> {
             // heyzo_hd_1234 คำว่า HD คั่นกลาง (BUGS ข้อ 471.4)
             if b[j..].starts_with(b"HD") && matches!(b.get(j + 2), Some(b'-' | b'_' | b' ')) {
                 j += 3;
+                // HEYZO - HD - 1234 ตัวคั่นหลายตัว (Gemini ชี้ BUGS ข้อ 572)
+                while j < b.len() && matches!(b[j], b'-' | b'_' | b' ') {
+                    j += 1;
+                }
             }
             let d0 = j;
             while j < b.len() && b[j].is_ascii_digit() {
@@ -207,7 +218,8 @@ fn match_mgs_numbered(s: &str) -> Option<ParsedCode> {
                 j += 1;
             }
             let plen = j - p0;
-            if (2..=5).contains(&plen) {
+            // ชื่อค่ายต้องไม่ใช่คำความละเอียดหรือเลขแผ่น 001CD-001 001HD-1080 (Gemini ชี้ BUGS ข้อ 572)
+            if (2..=5).contains(&plen) && !is_noise_prefix(&s[p0..j]) {
                 let mut k = j;
                 let had_sep = k < b.len() && matches!(b[k], b'-' | b'_');
                 if had_sep {
@@ -358,41 +370,60 @@ fn match_standard(s: &str, require_sep: bool) -> Option<ParsedCode> {
 
 /// แกะรหัสหนังผู้ใหญ่จากชื่อไฟล์หรือที่อยู่ไฟล์เต็ม
 pub fn parse_code(filename: &str) -> ParsedCode {
+    let none = || ParsedCode { code: String::new(), kind: String::new(), confidence: Confidence::None, dmm_cid: None };
     let cleaned = clean_name(filename);
-    if cleaned.is_empty() {
-        return ParsedCode { code: String::new(), kind: String::new(), confidence: Confidence::None, dmm_cid: None };
+    if let Some(r) = parse_cleaned(&cleaned) {
+        return r;
+    }
+    // แกะไม่ได้ ลองอีกรอบโดยไม่ตัดเนื้อในวงเล็บกับหน้า @ ([SSIS-001] Title · Gemini ชี้ BUGS ข้อ 572)
+    let half = to_halfwidth(filename);
+    let alt = strip_fhd(&stem_of(&half).replace(['[', ']', '@'], " ").to_ascii_uppercase());
+    if alt != cleaned
+        && let Some(r) = parse_cleaned(&alt)
+    {
+        return r;
+    }
+    none()
+}
+
+/// แกะรหัสจากชื่อที่จัดแล้ว (ตัวพิมพ์ใหญ่ ตัดวงเล็บ) · ไม่เจอคืน None
+fn parse_cleaned(cleaned: &str) -> Option<ParsedCode> {
+    let cleaned = cleaned.to_string();
+    if cleaned.trim().is_empty() {
+        return None;
     }
     if let Some(r) = match_fanza_cover(&cleaned) {
-        return r;
+        return Some(r);
     }
     if let Some(r) = match_prefixed_cid(&cleaned) {
-        return r;
+        return Some(r);
     }
     if let Some(r) = match_fc2(&cleaned) {
-        return r;
+        return Some(r);
     }
     if let Some(r) = match_heyzo(&cleaned) {
-        return r;
-    }
-    if let Some(r) = match_tokyohot(&cleaned) {
-        return r;
+        return Some(r);
     }
     if let Some(r) = match_mgs_numbered(&cleaned) {
-        return r;
+        return Some(r);
     }
     if let Some(r) = match_date_uncensored(&cleaned) {
-        return r;
+        return Some(r);
     }
     if let Some(r) = match_standard(&cleaned, true) {
-        return r;
+        return Some(r);
+    }
+    // Tokyo-Hot หลังรหัสมีขีด SSIS-001_K2026 ไม่โดนจับเป็น Tokyo-Hot (Gemini ชี้ BUGS ข้อ 572)
+    if let Some(r) = match_tokyohot(&cleaned) {
+        return Some(r);
     }
     if let Some(r) = match_t28_r18(&cleaned) {
-        return r;
+        return Some(r);
     }
     if let Some(r) = match_standard(&cleaned, false) {
-        return r;
+        return Some(r);
     }
-    ParsedCode { code: String::new(), kind: String::new(), confidence: Confidence::None, dmm_cid: None }
+    None
 }
 
 // ตัวจับชื่อรูปปก FANZA กับรหัสภายในที่มีเลขค่าย และตัวเทียบรหัส แยกไป javcode_match.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 430)

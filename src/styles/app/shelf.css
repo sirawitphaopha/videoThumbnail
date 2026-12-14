@@ -84,6 +84,11 @@
 .javchip-btn { background: none; border: 0; color: inherit; font: inherit; padding: 2px 6px 2px 9px; cursor: pointer; }
 .javchip-heart { display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-left: 1px solid var(--line); color: var(--txt3); padding: 3px 7px 3px 6px; cursor: pointer; }
 .javchip-heart:hover { background: rgba(194, 48, 79, .08); color: #c2304f; }
+/* ปุ่มท้ายชิปที่เป็นคำ (แยก รวมกลับ ในหน้าตั้งค่าชื่อสลับลำดับ BUGS ข้อ 518) ใช้ตัวหนังสือเดียวกับชิป */
+.javchip-txt { font: inherit; font-weight: 600; color: var(--txt2); }
+/* ชิปเลือกช่องที่จะดึงทับ กดได้ ตอนเลือกใช้สีแบบนักแสดงที่ชอบ (BUGS ข้อ 518.2) */
+.javchip.pick { cursor: pointer; }
+.javchip.pick:not(.act):hover { background: var(--accent-soft); }
 .javrecent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 14px; }
 .javrecent-grid.size-s { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
 .javrecent-grid.size-l { grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); gap: 16px; }

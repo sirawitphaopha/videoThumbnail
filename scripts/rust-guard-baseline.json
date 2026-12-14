@@ -53,7 +53,7 @@
   "app/winutil.rs": {
    "unwrap": 0,
    "expect": 0,
-   "unsafe": 9,
+   "unsafe": 11,
    "allowFile": 1,
    "allowLine": 0
   },

@@ -6,7 +6,7 @@
 //! AbbreviationList.cs และ Iso639Dash2LanguageCode ของ Subtitle Edit สัญญา MIT
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)")]
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

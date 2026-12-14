@@ -81,7 +81,14 @@ while (stack.length) {
     if (!seen.has(d.pkg)) { seen.add(d.pkg); stack.push(d.pkg); }
   }
 }
-const rustPkgs = [...seen].map((id) => pkgById.get(id)).filter((p) => p && p.source) // ไม่นับแพ็กเกจในเครื่อง (ตัวโปรแกรมเอง)
+// cargo metadata รวม feature ข้ามทุกเป้าหมายแบบเก่า ห้องสมุดที่เปิดเฉพาะตอนคอมไพล์หรือตอนเทสหลุดมาเป็นแบบปกติได้ (chrono jiff ndarray tray-icon schemars ฯลฯ 22 ตัว)
+// กรองซ้ำด้วย cargo tree แบบปกติเฉพาะ Windows ซึ่งคิด feature แบบที่คอมไพล์จริง เหลือเฉพาะที่รวมในตัวโปรแกรม (BUGS ข้อ 571.6)
+const treeArg = process.argv.indexOf("--tree");
+const treeText = treeArg > 0
+  ? readFileSync(process.argv[treeArg + 1], "utf8")
+  : execFileSync("cargo", ["tree", "-e", "normal", "--target", "x86_64-pc-windows-msvc", "--prefix", "none", "--offline", "--manifest-path", join(ROOT, "src-tauri", "Cargo.toml")], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const inTree = new Set(treeText.split(/\r?\n/).map((l) => l.trim().split(/\s+/)).filter((w) => w.length >= 2 && w[1].startsWith("v")).map((w) => `${w[0]} ${w[1].slice(1)}`));
+const rustPkgs = [...seen].map((id) => pkgById.get(id)).filter((p) => p && p.source && inTree.has(`${p.name} ${p.version}`)) // ไม่นับแพ็กเกจในเครื่อง (ตัวโปรแกรมเอง) และตัวที่ไม่ได้คอมไพล์ลงโปรแกรม
   .map((p) => ({ name: p.name, version: p.version, license: p.license ?? (p.license_file ? `ดูไฟล์ ${p.license_file}` : ""), repo: p.repository ?? "", files: licenseFiles(dirname(p.manifest_path)) }))
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 writeFileSync(join(OUT, "THIRD-PARTY-Rust.txt"), render("crate (ห้องสมุด Rust) ที่คอมไพล์รวมใน Medikammer", [

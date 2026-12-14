@@ -425,3 +425,34 @@ fn nfo_roundtrip_altname_and_case() {
     assert!(!out.contains("<Title>"), "แท็กตัวใหญ่ที่โปรแกรมดูแลอยู่แล้วไม่ต่อท้ายซ้ำ");
     assert!(out.contains("<Custom>x</Custom>"), "แท็กที่ไม่ได้ดูแลยังคงอยู่");
 }
+
+/// ข้อ 573.6 ส่งออก .nfo ทับไฟล์ที่ Jellyfin เขียนไว้จริง แท็กที่โปรแกรมไม่ได้ดูแลคงอยู่ แท็กที่ดูแลไม่ซ้ำ ไม่มีแท็กของเดิมสองชุด
+#[test]
+fn nfo_export_over_jellyfin_file() {
+    use super::nfo::merge_nfo;
+    let jellyfin = "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>\n<movie>\n  <plot><![CDATA[เรื่องย่อเดิม]]></plot>\n  <lockdata>false</lockdata>\n  <dateadded>2024-01-02 03:04:05</dateadded>\n  <title>Old Title</title>\n  <originaltitle>題名旧</originaltitle>\n  <rating>7.5</rating>\n  <year>2021</year>\n  <runtime>120</runtime>\n  <uniqueid type=\"imdb\">tt0000001</uniqueid>\n  <uniqueid type=\"tmdb\">123</uniqueid>\n  <fileinfo>\n    <streamdetails>\n      <video><codec>h264</codec><width>1920</width><height>1080</height></video>\n    </streamdetails>\n  </fileinfo>\n  <art><poster>D:\\AV\\ABC-001-poster.jpg</poster></art>\n</movie>\n";
+    let m = JavMeta { code: "ABC-001".into(), title_orig: "題名新".into(), title_en: "New Title".into(), runtime: "125".into(), ..Default::default() };
+    let out = merge_nfo(jellyfin, &render_nfo(&m));
+    assert_eq!(out.matches("<title>").count(), 1, "ชื่อเรื่องไม่ซ้ำ {out}");
+    assert!(out.contains("<title>New Title</title>") && !out.contains("Old Title"), "ชื่อเรื่องใช้ค่าใหม่");
+    assert!(out.contains("<lockdata>false</lockdata>") && out.contains("<dateadded>2024-01-02 03:04:05</dateadded>"), "แท็กของ Jellyfin คงอยู่");
+    assert!(out.contains("<streamdetails>") && out.contains("<art>"), "กลุ่มแท็กซ้อนของ Jellyfin คงอยู่ทั้งก้อน");
+    assert!(out.contains("<uniqueid type=\"imdb\">tt0000001</uniqueid>"), "uniqueid ชนิดที่โปรแกรมไม่ได้เขียนคงอยู่");
+    assert_eq!(out.matches("<runtime>").count(), 1, "ความยาวไม่ซ้ำ");
+    assert!(parse_nfo(&out, "m").is_ok(), "ไฟล์ที่รวมแล้วยังอ่านกลับได้");
+}
+
+/// ข้อ 571.8 ไฟล์ชั่วคราวตอนดาวน์โหลดปกคงนามสกุลรูปไว้ท้ายสุด ตัวอ่านขนาดรูปอ่านได้
+#[test]
+fn download_part_path_keeps_image_extension() {
+    use super::fetch_files::part_path;
+    use std::path::Path;
+    assert_eq!(part_path(Path::new("D:/x/bus.jpg")), Path::new("D:/x/bus.part.jpg"));
+    assert_eq!(part_path(Path::new("D:/x/a.b.png")), Path::new("D:/x/a.b.part.png"));
+    let dir = std::env::temp_dir().join(format!("ms-part-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let p = part_path(&dir.join("c.png"));
+    image::RgbImage::new(3, 2).save(&p).ok();
+    assert_eq!(image::image_dimensions(&p).ok(), Some((3, 2)), "อ่านขนาดรูปจากไฟล์ชั่วคราวได้");
+    let _ = std::fs::remove_dir_all(&dir);
+}

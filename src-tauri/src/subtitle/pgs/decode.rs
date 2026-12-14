@@ -142,7 +142,7 @@ pub fn straight_px(rgba: &[u8], mangle: bool, viv: f64) -> Vec<u8> {
 }
 
 /// วาดซับไฟล์ sub หนึ่งภาพที่เวลา t_us (ไมโครวินาที) ขนาด w × h ของหนังขนาดจริง ow × oh ได้ RGBA แบบคูณความโปร่งใส (ภาพนิ่งของหน้าแก้ซับ)
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub(crate) fn render_pair(tools: &Path, sub: &Path, fonts: Option<&Path>, w: u32, h: u32, ow: u32, oh: u32, t_us: i64) -> Result<Vec<u8>, String> {
     let (mut c, mut o) = spawn_pair(tools, sub, fonts, w, h, ow, oh, &[t_us])?;
     let mut buf = vec![0u8; (w * h * 4) as usize];

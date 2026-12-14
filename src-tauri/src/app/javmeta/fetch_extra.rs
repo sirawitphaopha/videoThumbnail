@@ -12,7 +12,7 @@ use super::{Actress, JavMeta};
 
 fn actress(name: String, romaji: String, thumb: String) -> Actress {
     let (kanji, romaji) = if name.is_ascii() { (String::new(), name.clone()) } else { (name.clone(), romaji) };
-    Actress { name, romaji, kanji, aliases: vec![], thumb }
+    Actress { name, romaji, kanji, aliases: vec![], thumb, ..Default::default() }
 }
 
 fn anchor_texts(block: &str) -> Vec<String> {

@@ -215,7 +215,7 @@ fn tools_of(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
 pub struct SizeProbe { bytes: f64, cover: u64, whole: bool }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub async fn convert_size_probe(app: AppHandle, path: String, stream: u64, spec: EncodeSpec, channels: Option<u32>, bits: Option<u32>, rate: Option<u32>, duration: f64, with_cover: bool) -> Result<SizeProbe, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (tools, work) = tools_of(&app)?;
@@ -232,7 +232,7 @@ pub async fn convert_size_probe(app: AppHandle, path: String, stream: u64, spec:
 }
 
 /// ตัวลองแปลงของ convert_size_probe · แยกไว้ให้เทสเรียกตรง · คืน (ขนาดเสียงที่คาดทั้งเพลง ไบต์, แปลงทั้งเพลงไหม)
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub fn size_probe(work: &Path, dir_of: &dyn Fn(&str) -> PathBuf, path: &str, stream: u64, spec: &EncodeSpec, channels: Option<u32>, bits: Option<u32>, rate: Option<u32>, duration: f64) -> Result<(f64, bool), String> {
     {
         let mut spec_r = spec.clone();

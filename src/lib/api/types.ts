@@ -67,6 +67,10 @@ export type Settings = {
   javOnlineEnabled?: boolean;
   /** ชื่อนักแสดงที่แสดงบนชั้นวาง */
   javNameMode?: "romaji" | "kanji" | "both";
+  /** ตัวสะกดอักษรโรมันของชื่อนักแสดง เฮปเบิร์น (Shiori) ตั้งต้น หรือคุนเร (Siori) · BUGS ข้อ 520 */
+  javRomajiStyle?: "hepburn" | "kunrei";
+  /** คู่ชื่อนักแสดงที่สลับนามสกุลกับชื่อต้นซึ่งผู้ใช้สั่งไม่ให้รวม กุญแจคำเรียงตัวอักษร เช่น "aoi rena" · BUGS ข้อ 518 */
+  javAliasNoMerge?: string[];
   /** DMM / FANZA Affiliate API v3 (ไม่บังคับ) */
   javDmmApiId?: string;
   javDmmAffId?: string;

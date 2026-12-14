@@ -79,6 +79,8 @@ export type Actress = {
   romaji: string;
   kanji: string;
   aliases: string[];
+  /** ชื่ออักษรโรมันแบบคุนเร (Sato Siori) คู่กับ romaji ที่เป็นเฮปเบิร์น · BUGS ข้อ 520 */
+  kunrei?: string;
   /** ลิงก์รูปนักแสดงจากเว็บ เขียนลง .nfo (AUDIT-2026-12-12 ข้อ 70) */
   thumb?: string;
 };

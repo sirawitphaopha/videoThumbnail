@@ -11,6 +11,7 @@ import { actressLabel, isFavActress, toggleFavActress, useJavMeta } from "../../
 import { favPeople } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
 import JavWebDialog from "./JavWebDialog";
+import JavRefetchFields, { type RefetchField } from "./JavRefetchFields";
 
 /** year ปีที่วางขาย สี่หลักจากวันออก ว่างคือทุกปี (BUGS ข้อ 471.6) */
 export type JavFilter = { actress: string; studio: string; tag: string; year: string; state: "all" | "has" | "none"; favOnly: boolean };
@@ -251,6 +252,9 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
   const [runtime, setRuntime] = useState("");
   const [rating, setRating] = useState("");
   const [plot, setPlot] = useState("");
+  const [cover, setCover] = useState("");
+  // นักแสดงที่ดึงทับมา เก็บข้อมูลเต็ม (ชื่อสองภาษา รูป) ไว้ใช้ตอนบันทึก (BUGS ข้อ 518.2)
+  const [gotActs, setGotActs] = useState<JavMeta["actresses"]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -268,7 +272,25 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
     setRuntime(x?.runtime ?? "");
     setRating(x?.rating ?? "");
     setPlot(x?.plot ?? "");
+    setCover(x?.coverUrl ?? "");
+    setGotActs([]);
   }, [p.open, p.meta]);
+
+  // ดึงทับเฉพาะช่องที่เลือก ช่องที่ได้ค่าว่างจากเว็บไม่ล้างของเดิม (BUGS ข้อ 518.2)
+  const applyGot = (g: JavMeta, fields: RefetchField[]) => {
+    const has = (f: RefetchField) => fields.includes(f);
+    if (has("title")) { if (g.titleOrig) setTitleOrig(g.titleOrig); if (g.titleEn) setTitleEn(g.titleEn); }
+    if (has("date") && g.releaseDate) setDate(g.releaseDate);
+    if (has("studio") && g.studio) setStudio(g.studio);
+    if (has("series") && g.series) setSeries(g.series);
+    if (has("director") && g.director) setDirector(g.director);
+    if (has("actresses") && g.actresses.length) { setActs(g.actresses.map((a) => a.romaji || a.name || a.kanji).join(", ")); setGotActs(g.actresses); }
+    if (has("tags") && g.tags.length) setTags(g.tags.join(", "));
+    if (has("runtime") && g.runtime) setRuntime(g.runtime);
+    if (has("rating") && g.rating) setRating(g.rating);
+    if (has("plot") && g.plot) setPlot(g.plot);
+    if (has("cover") && g.coverUrl) setCover(g.coverUrl);
+  };
 
   const parseFromName = async () => {
     try {
@@ -303,7 +325,7 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
     setBusy(true);
     try {
       // คนที่มีอยู่แล้วเก็บข้อมูลเดิมไว้ (ชื่อสองภาษา ชื่ออื่น รูปนักแสดง) ไม่ล้างทิ้งตอนบันทึก (AUDIT-2026-12-12 ข้อ 70)
-      const old = p.meta?.actresses ?? [];
+      const old = [...gotActs, ...(p.meta?.actresses ?? [])];
       const actresses = acts.split(",").map((s) => s.trim()).filter(Boolean).map((name) => old.find((a) => [a.romaji, a.name, a.kanji].includes(name)) ?? {
         name,
         romaji: /^[\x00-\x7F]+$/.test(name) ? name : "",
@@ -324,7 +346,7 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
         director: director.trim(),
         actresses,
         tags: tagList,
-        coverUrl: p.meta?.coverUrl ?? "",
+        coverUrl: cover,
         source: "manual",
         updatedAt: new Date().toISOString(),
         runtime: runtime.replace(/\D/g, ""),
@@ -374,6 +396,7 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
           <label className="javfld"><span>คะแนนเต็ม 10</span><ThaiInput label="คะแนนเต็ม 10" value={rating} onChange={setRating} placeholder="เช่น 8.5" /></label>
         </div>
         <label className="javfld"><span>เรื่องย่อ</span><ThaiInput label="เรื่องย่อ" value={plot} onChange={setPlot} /></label>
+        <JavRefetchFields movieId={p.m.id} code={code} onGot={applyGot} />
         {acts.trim() && (
           <div className="javchips" style={{ alignItems: "center" }}>
             <span className="small" style={{ color: "var(--txt2)" }}>กดหัวใจนักแสดงที่ชอบ:</span>

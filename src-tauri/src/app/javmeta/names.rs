@@ -78,6 +78,10 @@ pub(crate) fn fix_actresses(list: &mut [Actress], table: &BTreeMap<String, Strin
             a.romaji.clear();
         }
     }
+    // ชื่อแบบคุนเรคู่กับเฮปเบิร์น เติมหลังจัดชื่อเสร็จ (BUGS ข้อ 520)
+    for a in list.iter_mut() {
+        a.kunrei = super::names_split::kunrei(&a.romaji);
+    }
     added
 }
 

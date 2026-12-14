@@ -100,6 +100,10 @@ pub struct Settings {
     pub jav_online_enabled: bool,
     /// ชื่อนักแสดงที่แสดงบนชั้นวาง "romaji" | "kanji" | "both"
     pub jav_name_mode: String,
+    /// ตัวสะกดชื่อนักแสดงอักษรโรมัน "hepburn" (Shiori ตั้งต้น) | "kunrei" (Siori) · พี่กันเคาะเฮปเบิร์นเป็นหลัก (BUGS ข้อ 520)
+    pub jav_romaji_style: String,
+    /// คู่ชื่อนักแสดงที่สลับนามสกุลกับชื่อต้นซึ่งผู้ใช้สั่งไม่ให้รวม (กุญแจคำเรียงตัวอักษร · BUGS ข้อ 518)
+    pub jav_alias_no_merge: Vec<String>,
     /// DMM / FANZA Affiliate API v3 (ไม่บังคับ)
     pub jav_dmm_api_id: String,
     pub jav_dmm_aff_id: String,
@@ -188,6 +192,8 @@ impl Default for Settings {
             adult_folders: vec![],
             jav_online_enabled: false,
             jav_name_mode: "romaji".into(),
+            jav_romaji_style: "hepburn".into(),
+            jav_alias_no_merge: vec![],
             jav_dmm_api_id: String::new(),
             jav_dmm_aff_id: String::new(),
             jav_proxy: String::new(),
@@ -239,6 +245,10 @@ impl Settings {
         self.cover_size = pick(&self.cover_size, &["s", "m", "l"], &d.cover_size);
         self.view_mode = pick(&self.view_mode, &["grid", "table"], &d.view_mode);
         self.jav_name_mode = pick(&self.jav_name_mode, &["romaji", "kanji", "both"], &d.jav_name_mode);
+        self.jav_romaji_style = pick(&self.jav_romaji_style, &["hepburn", "kunrei"], &d.jav_romaji_style);
+        // คู่ชื่อที่สั่งแยก ตัดช่องว่าง ตัวเล็ก ไม่ซ้ำ (BUGS ข้อ 518)
+        let mut seen = std::collections::BTreeSet::new();
+        self.jav_alias_no_merge = self.jav_alias_no_merge.iter().map(|k| k.trim().to_lowercase()).filter(|k| !k.is_empty() && seen.insert(k.clone())).collect();
         // ป้ายคลังรับแค่สองค่า ค่าอื่นทิ้ง (เรื่องนั้นกลับไปแยกตามโฟลเดอร์)
         self.jav_scope_override.retain(|k, v| !k.trim().is_empty() && (v == "adult" || v == "regular"));
         // ช่องหรือเว็บที่ตัวดึงไม่รู้จักทิ้ง (AUDIT-2026-12-12 ข้อ 72)

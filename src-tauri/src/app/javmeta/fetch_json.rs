@@ -113,7 +113,7 @@ fn parse_r18dev_value(v: &Value, movie_id: &str, fallback_code: &str) -> JavMeta
             let thumb = r18_thumb(&jstr(a, "image_url"));
             // ชื่อซ้ำไม่เพิ่ม (Gemini ชี้ BUGS ข้อ 558)
             if !name.is_empty() && !actresses.iter().any(|x: &Actress| x.name == name) {
-                actresses.push(Actress { name, romaji, kanji, aliases: vec![], thumb });
+                actresses.push(Actress { name, romaji, kanji, aliases: vec![], thumb, ..Default::default() });
             }
         }
     }

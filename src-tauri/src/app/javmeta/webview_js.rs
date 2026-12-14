@@ -71,13 +71,19 @@ pub(super) const REGION_JS: &str = r#"
         }
       }
     });
+    // ย่อหน้าที่ไม่มีย่อหน้าซ้อนข้างใน เก็บทั้งย่อหน้า ป้ายกับค่าไปด้วยกัน (BUGS ข้อ 571.8.7)
+    // เดิมเก็บเฉพาะชิ้นที่ไม่มีชิ้นย่อย หน้า JavBus เขียน <p><span>發行日期:</span> 2026-07-31</p> ได้แค่ป้าย ค่าหาย
+    // ชิ้นเล็กนอกย่อหน้าที่เก็บแล้วยังเก็บแบบเดิม แล้วเรียงตามลำดับในหน้า
+    const BLOCK = 'h1,h2,h3,h4,p,td,th,li,dt,dd';
+    const blocks = [...document.querySelectorAll(BLOCK)].filter((el) => hit(el) && !el.querySelector(BLOCK));
+    const leaves = [...document.querySelectorAll('span,div,strong')].filter((el) => el.children.length === 0 && hit(el) && !blocks.some((b) => b.contains(el)));
     const texts = [];
-    document.querySelectorAll('h1,h2,h3,p,span,div,td,li,strong').forEach((el) => {
-      if (el.children.length === 0 && hit(el)) {
+    [...blocks, ...leaves]
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+      .forEach((el) => {
         const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
         if (t && !texts.includes(t)) texts.push(t);
-      }
-    });
+      });
     const prev = document.title;
     document.title = '__MK_JAV_REGION__:' + JSON.stringify({ text: texts.join(' '), links: links.slice(0, 20), imageUrl });
     restore(prev, 1500);

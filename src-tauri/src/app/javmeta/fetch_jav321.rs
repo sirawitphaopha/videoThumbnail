@@ -71,7 +71,7 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
         .iter()
         .map(|n| {
             let ascii = n.is_ascii();
-            Actress { name: n.clone(), romaji: if ascii { n.clone() } else { String::new() }, kanji: if ascii { String::new() } else { n.clone() }, aliases: vec![], thumb: thumb_of(n) }
+            Actress { name: n.clone(), romaji: if ascii { n.clone() } else { String::new() }, kanji: if ascii { String::new() } else { n.clone() }, aliases: vec![], thumb: thumb_of(n), ..Default::default() }
         })
         .collect();
     // หาในกล่อง col-md-3 ก่อนแล้วค่อยหา <img ข้างใน มีวรรคหรือขึ้นบรรทัดก็ยังเจอ (เดิมต้องติดกันเป๊ะ · Gemini ชี้ BUGS ข้อ 554)

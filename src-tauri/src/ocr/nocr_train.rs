@@ -8,7 +8,7 @@
 //! ตัวอักษรที่ขนาดเลขเดียวกันจึงเล็กกว่าของ Subtitle Edit ราวหนึ่งในห้า ผลต่อการฝึกไม่มี เพราะตัวจับคู่ย่อขยายตามภาพอยู่แล้ว
 #![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)")]
 
 use crate::ocr::nocr::{copy_rect, Bmp, NChar, NLine, NOcrDb, Piece, Placement, Pt};
 use crate::ocr::nocr_lines::{fg_ok, bg_ok, generate, Algo, Rng};
@@ -76,7 +76,7 @@ pub fn render(tools: &Path, work: &Path, texts: &[String], font: &str, size: f32
 }
 
 /// แบบ render แต่เลือกข้อความนำหน้าได้ และความสูงภาพเป็นกี่เท่าของขนาดฟอนต์ (ตัวสอนเองของไทยนำด้วย "กกก" และเผื่อที่ให้สระวรรณยุกต์สองชั้น)
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub fn render_with(tools: &Path, work: &Path, texts: &[String], prefix: &str, tall: f32, font: &str, size: f32, bold: bool, italic: bool) -> Result<Vec<Option<Rendered>>, String> {
     let mut out: Vec<Option<Rendered>> = Vec::with_capacity(texts.len());
     // ทีละไม่เกิน 64 ข้อความแบบ BATCH ของ pgs.rs · 100 ภาพต่อรอบ ffmpeg ฟ้องหน่วยความจำไม่พอ (นิพจน์ setpts ยาวเกิน เจอตอนเทส 16 พ.ย. 2569)
@@ -224,7 +224,7 @@ fn two_glyph_target(r: &Rendered) -> Option<&Bmp> {
 }
 
 /// ฝึกหนึ่งตัวในแบบตัวหนึ่ง · คืนจริงเมื่อเพิ่มเข้าฐาน · ตาม TrainCharacter
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 fn train_one(o: &TrainOpts, db: &mut NOcrDb, text: &str, r: &Rendered, italic: bool, is_merged: bool, bigger: &[Option<&Bmp>], look: &[(String, Bmp)], rng: &mut Rng) -> bool {
     if let Some(item) = r.target() {
         let b = item.bmp.as_ref().unwrap();

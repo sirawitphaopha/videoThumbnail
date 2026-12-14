@@ -7,7 +7,7 @@
 //! ของ Subtitle Edit สัญญา MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 #![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)")]
 
 use crate::ocr::ocrfix::Spell;
 use fancy_regex::Regex;
@@ -214,7 +214,7 @@ impl ReplaceList {
 
     /// แก้ทั้งบรรทัด ทั้งบรรทัดตรงพอดี ขึ้นต้นบรรทัด ลงท้ายบรรทัด ส่วนของบรรทัดตามขอบคำ ส่วนของบรรทัดเสมอ นิพจน์ แล้วนิพจน์ที่ใช้เมื่อสะกดถูก
     /// skip_end ลงท้ายที่เติมจุดไม่ต้องเติม เพราะบรรทัดถัดไปขึ้นภายใน 600 ms ด้วยตัวเล็ก · ตาม FixOcrErrorViaLineReplaceList
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
     pub fn fix_line(&self, input: &str, skip_end: bool, _index: usize, spell: &dyn Spell, ignore: &mut Vec<String>, spelled_ok: bool, known: &dyn Fn(&str) -> bool) -> String {
         if let Some(w) = get(&self.whole_lines, input) { return w.into(); }
         let mut t = input.to_string();

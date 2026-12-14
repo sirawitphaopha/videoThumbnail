@@ -54,7 +54,7 @@ fn cover_slot(name: &str) -> Option<&'static str> {
 }
 
 /// ทำไฟล์ใหม่ลง partial แล้วตรวจ · ไม่แตะไฟล์เดิม ไม่ย้ายอะไร (ส่วนที่ใช้ได้ในเทสโดยไม่ต้องเปิดโปรแกรม)
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub fn produce(
     tools: &Path, work: &Path, req: &MergeReq, new_covers: &HashMap<String, (Vec<u8>, String)>, partial: &Path,
     stop: &dyn Fn() -> bool, emit: crate::merge::convaudio::EmitFn<'_>, notes: &mut Vec<String>, untouched: &str,

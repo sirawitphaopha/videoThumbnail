@@ -104,7 +104,15 @@ pub(crate) fn loose(s: &str) -> String {
         }
         out.push(char::from(c));
     }
-    out
+    // m หน้า b p m เป็น n (Namba กับ Nanba · Homma กับ Honma) ความยาวเท่าเดิม จุดแบ่งคำไม่เพี้ยน (BUGS ข้อ 522 ชุดตัวอย่าง src/lib/phoneticCases.json)
+    let b = out.into_bytes();
+    let mut fixed = b.clone();
+    for i in 0..b.len().saturating_sub(1) {
+        if b[i] == b'm' && matches!(b[i + 1], b'b' | b'p' | b'm') {
+            fixed[i] = b'n';
+        }
+    }
+    String::from_utf8(fixed).unwrap_or_default()
 }
 
 fn title(s: &str) -> String {
@@ -215,4 +223,59 @@ pub(crate) fn normalize(romaji: &str, thumb: &str, seed: Option<&str>) -> Option
     let s = spaced(romaji, thumb);
     let base = s.as_deref().unwrap_or(romaji);
     family_first(base, thumb, seed).or(s)
+}
+
+/// ชื่ออักษรโรมันเฮปเบิร์นเป็นคุนเร Sato Shiori เป็น Sato Siori (BUGS ข้อ 520)
+/// พี่กันเคาะเฮปเบิร์นเป็นหลัก เก็บคุนเรไว้ด้วย สลับได้ในหน้าตั้งค่า · เสียงยาวตัดทิ้งทั้งสองแบบ เทียบกันได้ตรงตัว
+/// ชื่อที่มีตัวอักษรนอกภาษาอังกฤษคืนค่าว่าง
+pub(crate) fn kunrei(romaji: &str) -> String {
+    let folded = fold_macrons(romaji);
+    let r = folded.trim();
+    if r.is_empty() || !r.is_ascii() {
+        return String::new();
+    }
+    r.split_whitespace().map(kunrei_word).collect::<Vec<_>>().join(" ")
+}
+
+const HEP_TO_KUN: &[(&str, &str)] = &[
+    ("tcha", "ttya"),
+    ("tchu", "ttyu"),
+    ("tcho", "ttyo"),
+    ("tchi", "tti"),
+    ("sha", "sya"),
+    ("shu", "syu"),
+    ("sho", "syo"),
+    ("shi", "si"),
+    ("cha", "tya"),
+    ("chu", "tyu"),
+    ("cho", "tyo"),
+    ("chi", "ti"),
+    ("tsu", "tu"),
+    ("ja", "zya"),
+    ("ju", "zyu"),
+    ("jo", "zyo"),
+    ("ji", "zi"),
+    ("fu", "hu"),
+];
+
+fn kunrei_word(w: &str) -> String {
+    let low = w.to_ascii_lowercase();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < low.len() {
+        let rest = &low[i..];
+        if let Some((h, k)) = HEP_TO_KUN.iter().find(|(h, _)| rest.starts_with(h)) {
+            out.push_str(k);
+            i += h.len();
+        } else {
+            out.push_str(&rest[..1]);
+            i += 1;
+        }
+    }
+    // คงตัวใหญ่ตัวแรกตามชื่อเดิม
+    if w.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+        let mut c = out.chars();
+        return c.next().map(|f| f.to_ascii_uppercase().to_string() + c.as_str()).unwrap_or_default();
+    }
+    out
 }

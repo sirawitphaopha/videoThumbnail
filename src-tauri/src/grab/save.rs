@@ -132,7 +132,7 @@ pub struct SaveOut {
 }
 
 /// (ตอนบันทึกใช้ pick_tag ที่แยกแทร็กได้ด้วย ตัวนี้เหลือให้เทสกับเครื่องมืออื่นเรียก)
-#[allow(dead_code)]
+#[allow(dead_code, reason = "ตอนบันทึกใช้ pick_tag ที่แยกแทร็กได้แทนแล้ว ตัวนี้เหลือให้เทสเรียก (BUGS ข้อ 571.7)")]
 /// ไฟล์ในโฟลเดอร์ที่เป็นภาพของเฟรม n แบบ tag ของหนังเรื่องนี้อยู่แล้ว (ชนิดไหนก็ได้) · ภาพไม่มีซับกับภาพซับแต่ละภาษาเป็นคนละภาพ
 pub fn existing(dir: &Path, stem: &str, n: u32, tag: &str) -> Option<PathBuf> {
     std::fs::read_dir(dir).ok()?.flatten().find(|e| calc::parse_frame_tag_of(stem, &e.file_name().to_string_lossy()).is_some_and(|(x, t)| x == n && t == tag)).map(|e| e.path())
@@ -174,7 +174,7 @@ pub fn overlay_sub(base: &[u8], sub: &[u8], g: OvGeo) -> Result<Vec<u8>, String>
 }
 
 /// ภาพเฟรมแบบ HDR หรือ 10 บิต · ภาพเต็ม 16 bit ไม่แปลงแสง วางซับรูปหรือซับตัวหนังสือแบบแปลงสี แล้วเป็น HEIC 10 bit หรือ PNG 16 บิต (ext png) · คืนไฟล์กับขนาด
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 fn save_rich(tools: &Path, work: &Path, movie: &Path, it: &SaveItem, doc: Option<&SubDoc>, ov_png: Option<&[u8]>, fonts: Option<&Path>, ow: u32, oh: u32, quality: u8, c: &super::hdr::ColorInfo, ext: &str) -> Result<(Vec<u8>, u32, u32), String> {
     let png = super::hdr::frame_png16(tools, movie, it.ss)?;
     let mut img = image::load_from_memory(&png).map_err(|e| format!("อ่านภาพเฟรมไม่ได้ {e}"))?.to_rgb16();

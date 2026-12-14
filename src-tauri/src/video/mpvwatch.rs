@@ -104,7 +104,7 @@ fn tracks_of(m: &Mpv) -> Vec<WatchTrack> {
 
 /// เปิดหนังที่เวลา t0 (วินาทีนับจาก start_time ของไฟล์) พร้อมซับที่จับคู่ไว้ (subs ที่อยู่ไฟล์) · aid sid เลขแทร็กที่เลือกไว้ ไม่ส่ง = ตามไฟล์
 /// วางภาพตรงกรอบ x y w h · play false เปิดแล้วหยุดไว้ที่ t0 · คืนรายการแทร็ก
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 #[tauri::command]
 pub async fn mpv_watch_open(
     app: AppHandle, movie: String, t0: f64, subs: Vec<String>, aid: Option<i64>, sid: Option<i64>,

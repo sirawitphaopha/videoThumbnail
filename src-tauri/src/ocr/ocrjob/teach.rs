@@ -73,7 +73,7 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
 }
 
 /// ตัว nOCR จากชิ้นเดียวหรือหลายชิ้น · ตาม NOcrCharacterAddViewModel (ขนาด ระยะบน เส้นที่วาดเองหรือวาดตามจำนวนที่ตั้ง)
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 fn nocr_char(parent: &Bmp, pieces: &[Piece], letter: usize, n: usize, text: &str, italic: bool, lines: Option<&DrawnLines>, cfg: &OcrCfg, rng: &mut Rng) -> Option<NChar> {
     let (mut c, bmp) = if n <= 1 {
         let p = pieces.get(letter)?;

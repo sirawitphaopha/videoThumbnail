@@ -232,7 +232,7 @@ pub struct VobShow {
     /// ภาพทั้งกรอบแสดงผล
     pub img: image::RgbaImage,
     /// ข้อมูลดิบของภาพ ไว้วาดใหม่ด้วยสีที่ผู้ใช้เลือกในหน้าต่างสีของ VobSub (แผน OCR ขั้น 11)
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "ข้อมูลดิบไว้วาดภาพใหม่ด้วยสีที่ผู้ใช้เลือก หน้าต่างสีของ VobSub ยังไม่ได้ใช้ (BUGS ข้อ 571.7)")]
     pub spu: Vec<u8>,
 }
 

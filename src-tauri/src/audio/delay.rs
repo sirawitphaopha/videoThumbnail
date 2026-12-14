@@ -313,7 +313,7 @@ pub async fn delay_find(app: AppHandle, movie: String, movie_stream: u64, file: 
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
 pub async fn delay_view(app: AppHandle, movie: String, movie_stream: u64, file: String, file_stream: u64, at: f64, len: f64, margin: f64, speed: Option<[f64; 2]>, cols: usize) -> Result<View, String> {
     let tools = tools_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || view(&tools, (&need(&movie)?, movie_stream), (&need(&file)?, file_stream), (at, len), margin.clamp(0.5, 10.0), speed, cols)).await.map_err(|e| e.to_string())?

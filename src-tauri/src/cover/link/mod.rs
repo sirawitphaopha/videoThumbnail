@@ -116,7 +116,7 @@ pub fn assign(row: &mut Row, pick: Pick) {
 
 pub mod commands;
 // เทสเรียกตัวช่วยในไฟล์คำสั่งผ่านที่อยู่ของโมดูลนี้ ตัวโปรแกรมเองไม่ได้ใช้ชื่อพวกนี้ผ่านทางนี้
-#[allow(unused_imports)]
+#[allow(unused_imports, reason = "เทสเรียกตัวช่วยในไฟล์คำสั่งผ่านที่อยู่ของโมดูลนี้ ตัวโปรแกรมเองไม่ได้ใช้ทางนี้ (BUGS ข้อ 571.7)")]
 pub use commands::*;
 
 mod save;

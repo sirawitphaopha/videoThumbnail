@@ -29,3 +29,20 @@ fn fit_outer_keeps_locked_min() {
     assert_eq!(fit_outer((1296, 808), (900, 1560), None, (1296, 808)), None);
     assert_eq!(fit_outer((900, 808), (900, 1560), None, (1296, 808)), Some((1296, 808)));
 }
+
+/// BUGS ข้อ 574.1 · ย่อหน้าต่างลงแถบงานแล้วหน้าเว็บต้องคงขนาดเดิม
+/// Windows แนบขนาด 144 × 19 มากับข้อความแบบย่อ (วัดจริง lparam 0x130090) ต้องส่งขนาดล่าสุดก่อนย่อ (1280 × 800 = 0x3200500) แทน
+#[test]
+fn minimized_size_keeps_last_real_size() {
+    let real = 0x0320_0500_isize;
+    let mini = 0x0013_0090_isize;
+    // ขยายหรือเปลี่ยนขนาดปกติ ส่งของเดิมแล้วจำไว้
+    assert_eq!(size_to_pass(false, real, 0), (real, real));
+    // ย่อลงแถบงาน ส่งขนาดก่อนย่อแทน 144 × 19 ขนาดที่จำไม่เปลี่ยน
+    assert_eq!(size_to_pass(true, mini, real), (real, real));
+    // เปิดกลับ ขนาดจริงใหม่ส่งตามเดิม
+    let max = 0x0408_0780_isize;
+    assert_eq!(size_to_pass(false, max, real), (max, max));
+    // ย่อตั้งแต่ยังไม่เคยเห็นขนาดจริง ส่งของเดิม ไม่ส่งขนาดศูนย์
+    assert_eq!(size_to_pass(true, mini, 0), (mini, 0));
+}

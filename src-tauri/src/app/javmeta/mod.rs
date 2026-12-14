@@ -63,6 +63,8 @@ pub struct Actress {
     pub romaji: String,
     pub kanji: String,
     pub aliases: Vec<String>,
+    /// ชื่ออักษรโรมันแบบคุนเร (Sato Siori) คู่กับ romaji ที่เป็นเฮปเบิร์น (Sato Shiori) · หน้าจอสลับตามค่าตั้ง javRomajiStyle (BUGS ข้อ 520)
+    pub kunrei: String,
     /// ลิงก์รูปนักแสดงจากเว็บ เขียนลง .nfo `<actor><thumb>` ให้ Jellyfin ขึ้นรูป (AUDIT-2026-12-12 ข้อ 70)
     pub thumb: String,
 }
@@ -138,6 +140,12 @@ impl JavMetaStore {
         for m in map.values_mut() {
             m.studio = names::clean_studio(&m.studio);
             m.label = names::clean_studio(&m.label);
+            // เรื่องที่ดึงไว้ก่อนมีช่องคุนเร เติมให้ตอนเปิด (BUGS ข้อ 520)
+            for a in &mut m.actresses {
+                if a.kunrei.is_empty() {
+                    a.kunrei = names_split::kunrei(&a.romaji);
+                }
+            }
         }
         Self { path, items: Mutex::new(Items { map, main_ok, load_err }) }
     }

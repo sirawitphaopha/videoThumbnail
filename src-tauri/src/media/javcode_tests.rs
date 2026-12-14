@@ -186,3 +186,22 @@ fn javinizer_style_names() {
         assert_eq!(parse_code(name).confidence, Confidence::None, "{name} ไม่ใช่รหัสหนัง");
     }
 }
+
+/// ข้อ 572 วงเล็บไม่ปิด รหัสในวงเล็บ รหัสหน้า @ รหัสมีขีดก่อน Tokyo-Hot นามสกุลไฟล์ติดเลข HEYZO ตัวคั่นหลายตัว
+#[test]
+fn gemini_572_edge_names() {
+    for (name, want) in [
+        ("[FHD SSIS-001.mkv", "SSIS-001"),
+        ("[SSIS-001] Title.mkv", "SSIS-001"),
+        ("SSIS-001@1080p.mkv", "SSIS-001"),
+        ("SSIS-001_K2026.mkv", "SSIS-001"),
+        ("SSIS-001 N1080.mkv", "SSIS-001"),
+        ("hhd800.com@SSIS-001.mkv", "SSIS-001"),
+        ("HEYZO - HD - 1234.mp4", "HEYZO-1234"),
+        ("Tokyo Hot n1234.mkv", "n1234"),
+    ] {
+        assert_eq!(parse_code(name).code, want, "{name}");
+    }
+    assert_eq!(parse_code("MP4-1080.mkv").confidence, Confidence::None, "นามสกุลไฟล์ติดเลขไม่ใช่รหัส");
+    assert_ne!(parse_code("001CD-001.mkv").kind, "mgs", "เลขแผ่นไม่ใช่รหัส MGS");
+}

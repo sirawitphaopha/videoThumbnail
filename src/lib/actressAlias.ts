@@ -11,6 +11,29 @@ let manual: Record<string, string[]> = {};
 let metaMap: Record<string, JavMeta> = {};
 let idx: { root: Map<string, string>; canon: Map<string, Actress>; members: Map<string, string[]> } | null = null;
 
+// ตัวสะกดอักษรโรมันบนจอ เฮปเบิร์นตั้งต้น · คุนเรใช้ช่อง kunrei ที่ Rust เติมให้ (BUGS ข้อ 520)
+let romajiStyle: "hepburn" | "kunrei" = "hepburn";
+export function setRomajiStyle(s: "hepburn" | "kunrei" | undefined) {
+  romajiStyle = s === "kunrei" ? "kunrei" : "hepburn";
+}
+/** ชื่ออักษรโรมันตามตัวสะกดที่เลือก · ไม่มีช่องคุนเรใช้เฮปเบิร์น */
+export function romajiOf(a: Actress): string {
+  return romajiStyle === "kunrei" && a.kunrei ? a.kunrei : a.romaji;
+}
+
+// คู่ชื่อสลับที่ผู้ใช้สั่งแยก (กุญแจคำเรียงตัวอักษร เช่น "aoi rena") · BUGS ข้อ 518
+let noMerge: string[] = [];
+export function setAliasNoMerge(list: string[] | undefined) {
+  const next = list ?? [];
+  if (next !== noMerge) { noMerge = next; idx = null; }
+}
+/** กุญแจไม่สนลำดับคำของชื่ออักษรโรมันสองคำขึ้นไป · ชื่ออื่นคืนค่าว่าง */
+export function swapKey(name: string): string {
+  const w = name.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (w.length < 2 || !/^[\x00-\x7F]+$/.test(name)) return "";
+  return [...w].sort().join(" ");
+}
+
 export function setActressAliases(m: Record<string, string[]> | undefined) {
   const next = m ?? {};
   if (next !== manual) { manual = next; idx = null; }
@@ -20,7 +43,7 @@ export function setAliasMeta(m: Record<string, JavMeta>) {
   if (m !== metaMap) { metaMap = m; idx = null; }
 }
 
-const namesOf = (a: Actress) => [a.romaji, a.name, a.kanji, ...(a.aliases ?? [])].filter((s) => s && s.trim());
+const namesOf = (a: Actress) => [a.romaji, a.kunrei ?? "", a.name, a.kanji, ...(a.aliases ?? [])].filter((s) => s && s.trim());
 
 function build() {
   const parent = new Map<string, string>();
@@ -47,6 +70,27 @@ function build() {
       if ((a.aliases ?? []).length) primary.push(a);
     }
   }
+  // ชื่อเดียวกันที่สลับนามสกุลกับชื่อต้น (Aoi Rena กับ Rena Aoi) รวมเป็นคนเดียว · ทั้งคู่มีชื่อญี่ปุ่นที่ต่างกันถือว่าคนละคน · คู่ที่ผู้ใช้สั่งแยกไม่รวม (BUGS ข้อ 518)
+  const bySwap = new Map<string, Map<string, string>>();
+  for (const [n, a] of recOf) {
+    if (n !== norm(a.romaji || a.name || "")) continue;
+    const k = swapKey(n);
+    if (!k || noMerge.includes(k)) continue;
+    const g = bySwap.get(k) ?? new Map<string, string>();
+    g.set(n, norm(a.kanji || ""));
+    bySwap.set(k, g);
+  }
+  const swaps: { key: string; names: string[] }[] = [];
+  for (const [k, g] of bySwap) {
+    if (g.size < 2) continue;
+    const kanjis = new Set([...g.values()].filter(Boolean));
+    if (kanjis.size > 1) continue;
+    const ns = [...g.keys()];
+    for (const n of ns.slice(1)) union(ns[0], n);
+    swaps.push({ key: k, names: ns.map((n) => recOf.get(n)?.romaji || recOf.get(n)?.name || n) });
+  }
+  swapList = swaps.sort((a, b) => a.key.localeCompare(b.key));
+
   const mains: string[] = [];
   for (const [main, list] of Object.entries(manual)) {
     const k = norm(main);
@@ -88,6 +132,13 @@ function build() {
 
 const ix = () => idx ?? build();
 
+let swapList: { key: string; names: string[] }[] = [];
+/** คู่ชื่อสลับที่รวมให้อัตโนมัติ ไว้เตือนในหน้าตั้งค่าให้ผู้ใช้แก้ชื่อเอง หรือสั่งแยก (BUGS ข้อ 518) */
+export function swappedNames(): { key: string; names: string[] }[] {
+  ix();
+  return swapList;
+}
+
 /** กุญแจกลุ่มของชื่อ ชื่อที่ไม่อยู่ในกลุ่มไหนคืนตัวเอง (ตัวพิมพ์เล็ก) */
 export function aliasKey(name: string): string {
   const k = norm(name);
@@ -110,7 +161,7 @@ export function canonName(name: string): string {
   const i = ix();
   const r = i.root.get(norm(name));
   const c = r ? i.canon.get(r) : undefined;
-  return c ? (c.romaji || c.name || c.kanji) : name;
+  return c ? (romajiOf(c) || c.name || c.kanji) : name;
 }
 
 /** นักแสดงในเรื่องตรงกับชื่อนี้ไหม เทียบทั้งกลุ่ม */
@@ -125,7 +176,7 @@ export function aliasesOf(name: string): { name: string; manual: boolean }[] {
   const r = i.root.get(norm(name));
   if (!r) return [];
   const c = i.canon.get(r);
-  const self = new Set([norm(name), ...(c ? [c.romaji, c.name, c.kanji].filter(Boolean).map(norm) : [])]);
+  const self = new Set([norm(name), ...(c ? [c.romaji, c.kunrei ?? "", c.name, c.kanji].filter(Boolean).map(norm) : [])]);
   const manualSet = new Map<string, string>();
   for (const [main, list] of Object.entries(manual)) {
     if (i.root.get(norm(main)) !== r) continue;
@@ -136,7 +187,7 @@ export function aliasesOf(name: string): { name: string; manual: boolean }[] {
   for (const m of Object.values(metaMap)) for (const a of m.actresses ?? []) for (const n of namesOf(a)) if (!pretty.has(norm(n))) pretty.set(norm(n), n.trim());
   // ชื่อญี่ปุ่นที่คู่กับอักษรโรมันของชื่อเดียวกันไม่นับเป็นชื่ออื่น
   for (const m of Object.values(metaMap)) for (const a of m.actresses ?? []) {
-    const ks = [a.romaji, a.name, a.kanji].filter(Boolean).map(norm);
+    const ks = [a.romaji, a.kunrei ?? "", a.name, a.kanji].filter(Boolean).map(norm);
     if (ks.some((k) => self.has(k))) ks.forEach((k) => self.add(k));
   }
   const out: { name: string; manual: boolean }[] = [];
