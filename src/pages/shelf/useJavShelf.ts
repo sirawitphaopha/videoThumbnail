@@ -9,6 +9,7 @@ import { sortMovies, sortByRelease } from "./common";
 import { withCover } from "./ShelfGrid";
 import { soundMatch } from "../../lib/phonetic";
 import type { JavFilter } from "./JavFilterBar";
+import { shownTags } from "../../lib/tagGroups";
 
 type Args = {
   inScope: Movie[];
@@ -18,6 +19,8 @@ type Args = {
   javFilter: JavFilter;
   javNameMode: "romaji" | "kanji" | "both";
   javFavs: string[];
+  /** ค่าตั้งแท็ก ใช้เป็นตัวบอกให้กรองใหม่เมื่อแก้แท็ก */
+  javTags?: unknown;
   sort: string;
   reminder: number;
   orient: "tall" | "wide";
@@ -34,18 +37,19 @@ export function passJav(x: JavMeta | undefined, f: JavFilter, mode: Args["javNam
   // ป้ายกับซีรีส์เทียบแบบไม่สนตัวพิมพ์เหมือนค่าย (BUGS ข้อ 584.143)
   if (f.label && (x?.label ?? "").trim().toLowerCase() !== f.label.toLowerCase()) return false;
   if (f.series && (x?.series ?? "").trim().toLowerCase() !== f.series.toLowerCase()) return false;
-  if (f.tag && !(x?.tags ?? []).includes(f.tag)) return false;
+  // แท็กเทียบด้วยชื่อกลุ่มที่รวมไว้ รวมแท็กที่ใส่เอง ไม่นับที่ซ่อน (BUGS ข้อ 584.145)
+  if (f.tag && !shownTags(x?.tags, x?.code).includes(f.tag)) return false;
   if (f.year && !(x?.releaseDate ?? "").startsWith(f.year)) return false;
   return true;
 }
 
-export function useJavShelf({ inScope, query, adult, jav, javFilter, javNameMode, javFavs, sort, reminder, orient }: Args) {
+export function useJavShelf({ inScope, query, adult, jav, javFilter, javNameMode, javFavs, javTags, sort, reminder, orient }: Args) {
   const found = useMemo(() => {
     const r = searchByName(inScope, query, (m) => {
       if (!adult) return m.name;
       const x = jav[m.id];
       if (!x) return m.name;
-      return [m.name, x.code, x.titleOrig, x.titleEn, x.studio, x.label, x.series, ...x.actresses.map((a) => `${a.name} ${a.romaji} ${a.kunrei ?? ""} ${a.kanji}`), ...x.tags].filter(Boolean).join(" ");
+      return [m.name, x.code, x.titleOrig, x.titleEn, x.studio, x.label, x.series, ...x.actresses.map((a) => `${a.name} ${a.romaji} ${a.kunrei ?? ""} ${a.kanji}`), ...shownTags(x.tags, x.code)].filter(Boolean).join(" ");
     });
     if (!adult || !query.trim()) return r;
     // ชื่อนักแสดงที่ตรงตามเสียง (Satoh กับ Sato · Shimizu กับ Simizu · สลับนามสกุลกับชื่อ) ต่อท้ายผลเดิม พิมพ์ผิดนิดหน่อยไว้ท้ายสุด (BUGS ข้อ 522)
@@ -56,8 +60,8 @@ export function useJavShelf({ inScope, query, adult, jav, javFilter, javNameMode
       .filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s);
     return scored.length ? { ...r, items: [...r.items, ...scored.map((x) => x.m)] } : r;
-  }, [inScope, query, adult, jav]);
-  const javFiltered = useMemo(() => (adult ? found.items.filter((m) => passJav(jav[m.id], javFilter, javNameMode, javFavs)) : found.items), [adult, found.items, jav, javFilter, javNameMode, javFavs]);
+  }, [inScope, query, adult, jav, javTags]);
+  const javFiltered = useMemo(() => (adult ? found.items.filter((m) => passJav(jav[m.id], javFilter, javNameMode, javFavs)) : found.items), [adult, found.items, jav, javFilter, javNameMode, javFavs, javTags]);
   const covered = useMemo(() => {
     // เรียงตามวันออกใช้ได้เฉพาะคลังหนังผู้ใหญ่ ชั้นวางปกติไม่มีวันออก กลับไปเรียงตามชื่อแบบเดิม
     const sorted = adult && (sort === "release" || sort === "release-asc")

@@ -1,16 +1,22 @@
 /* ประวัตินักแสดงในแผงนักแสดง อายุ ส่วนสูง สัดส่วน คัพ จาก minnano-av (BUGS ข้อ 584.94 พี่กันสั่ง "ทำเลย" ต่อจากข้อ 584.80)
    เว็บที่ดึงเรื่องอยู่ไม่มีค่าพวกนี้ · minnano-av กันบอตด้วย Cloudflare ติดด่านแล้วมีปุ่มเปิดเว็บในหน้าต่างเว็บให้ผ่านด่านครั้งหนึ่ง แล้วกดดึงใหม่ */
+import { englishReading, judgeName, type NameVerdict } from "../../lib/kana";
+import { aliasRomans } from "./JavProfileReview";
+import { IbTick } from "../../components/icons";
 import { useEffect, useState } from "react";
-import { IbEye, IcDownload, IcExternal } from "../../components/icons";
+import { IcDownload } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type JavMeta } from "../../lib/api";
 import { actressIs } from "../../lib/actressAlias";
-import { ageOf, fmtActive, fmtBirth, useActressProfiles } from "../../lib/actressProfiles";
+import { ageOf, fmtBirth, useActressProfiles } from "../../lib/actressProfiles";
 import { openProfileReview } from "../../lib/profileReview";
+import { readProfile, sendScan } from "../../lib/profileFetch";
+import JavMainNames from "./JavMainNames";
+import { bloodLabel, periodLabel, periodsOf, zodiacLabel, zodiacOf } from "../../lib/zodiac";
 
 
 /** ชื่อทุกชื่อของคนนี้ ชื่อญี่ปุ่นก่อน (ค้นแม่นกว่า) แล้วชื่อโรมัน */
-function namesOf(name: string, javMap: Record<string, JavMeta>): string[] {
+export function namesOf(name: string, javMap: Record<string, JavMeta>): string[] {
   const kanji: string[] = [], roman: string[] = [];
   for (const m of Object.values(javMap)) for (const a of m.actresses ?? []) {
     if (!actressIs(a, name)) continue;
@@ -26,21 +32,42 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
   // ประวัติที่บันทึกไว้ อ่านจากตัวกลาง บันทึกจากหน้าต่างตรวจแล้วขึ้นใหม่เอง (BUGS ข้อ 584.123)
   const all = useActressProfiles();
   const prof = all[p.name.trim()] ?? null;
-  const [blocked, setBlocked] = useState(false);
-  useEffect(() => { setBlocked(false); }, [p.name]);
-
+  // ปุ่มดึงของคนเดียว ขั้นตอนเดียวกับดึงรวม (สแกน ข้ามผลค้นหา) แล้วขึ้นหน้าต่างตรวจทีละคน ไม่เปิดหน้าต่างรวม
+  // (BUGS ข้อ 584.210 พี่กัน "ก็ทำให้มันเหมือนกันสิวะ" · 584.210.2 "จะขึ้นหน้าต่างรวใทำไม มันดึงคนเดียว") · เดิมเปิดหน้าเว็บแล้วรอผู้ใช้กดอ่านเอง (ข้อ 584.128)
+  const [busy, setBusy] = useState(false);
   const names = namesOf(p.name, p.javMap);
-  // ดึงตรงโดน Cloudflare กันทุกครั้ง เปิดหน้าของคนนี้ในหน้าต่างเว็บเลย ไม่ยิงคำขอเปล่าก่อน (BUGS ข้อ 584.128 ข้อ 1)
-  // แถบแจ้งหายเองใน 5 วินาที บอกขั้นถัดไป (ข้อ 584.124)
-  const fetchNow = () => {
-    setBlocked(true);
-    openWeb();
-    toast({ kind: "info", title: "เปิดหน้าของนักแสดงในหน้าต่างเว็บแล้ว", detail: "รอหน้าโหลดเสร็จ แล้วกด อ่านจากหน้าต่างเว็บ หรือปุ่มอ่านประวัติในแถบบนของหน้าต่างเว็บ", ms: 5000 });
+  // ผลตรวจชื่อในคลังเทียบตัวอ่านกับชื่อโรมันของเว็บ ตัวเดียวกับหน้าต่างดึง (ข้อ 584.225 พี่กัน "ใส่เครื่องหมายที่ยืนยันชื่อถูกไหม")
+  const verdict = prof?.kana ? judgeName(p.name, prof.kana, prof.roman, aliasRomans(prof)).verdict : null;
+  const fetchNow = async () => {
+    if (busy) return;
+    setBusy(true);
+    let keepWeb = false;
+    try {
+      const s = await readProfile(names[0] ?? p.name, p.name, { i: 1, n: 1 });
+      if (s.kind === "profile" && s.profile) openProfileReview(p.name, s.profile);
+      else if (s.kind === "many") { keepWeb = true; toast({ kind: "info", title: "เจอหลายคนชื่อคล้ายกัน", detail: `${s.candidates.slice(0, 5).map((c) => c.name).join(", ")} เลือกคนในหน้าต่างเว็บ แล้วกดอ่านประวัตินักแสดงที่แถบบน`, ms: 9000 }); }
+      else { keepWeb = true; toast({ kind: "info", title: "ไม่เจอคนนี้บน minnano-av", detail: "ลองค้นชื่ออื่นในหน้าต่างเว็บ แล้วกดอ่านประวัตินักแสดงที่แถบบน", ms: 8000 }); }
+    } catch (e) {
+      keepWeb = true;
+      toast({ kind: "info", title: /Cloudflare|ไม่ใช่หน้า minnano/.test(String(e)) ? "ติดด่านของ minnano-av" : "ดึงประวัติไม่สำเร็จ", detail: /Cloudflare|ไม่ใช่หน้า minnano/.test(String(e)) ? "ผ่านด่านในหน้าต่างเว็บก่อน แล้วกดดึงประวัติอีกครั้ง" : String(e), ms: 8000 });
+    } finally {
+      sendScan(null);
+      // ได้ประวัติแล้วปิดหน้าต่างเว็บเหมือนดึงรวม · ต้องใช้หน้าต่างต่อไม่ปิด (ข้อ 584.195)
+      if (!keepWeb) void javApi.webClose().catch(() => {});
+      setBusy(false);
+    }
   };
-  // ตัวดึงตรงโดน Cloudflare กันแม้มีคุกกี้ (ลองจริง 14 ธ.ค. 2569) อ่านจากหน้าที่เปิดในหน้าต่างเว็บแทน
-  // อ่านแล้วขึ้นหน้าต่างให้อ่านและเลือกช่องก่อนบันทึก (BUGS ข้อ 584.123) หน้าต่างอยู่ที่ JavProfileReview.tsx
-  const readWeb = () => { setBlocked(false); openProfileReview(p.name); };
   // รูปโปรไฟล์จาก minnano-av เก็บเพิ่มเป็นรูปหนึ่งของคนนี้ ป้ายเว็บ รูปที่ใช้อยู่ไม่เปลี่ยน (BUGS ข้อ 584.103 584.104)
+  // เก็บรูปนี้ไปแล้วหรือยัง นับจากไฟล์ในเครื่อง ขึ้นปุ่มเฉพาะตอนยังไม่ได้เก็บ (BUGS ข้อ 584.217 พี่กัน "ถ้าเก็บมาเเล้ว ต้องมีปุ่มนี้ไหม" "ทำมา")
+  const [photoTodo, setPhotoTodo] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const url = prof?.photo;
+    const check = () => { if (!url) { setPhotoTodo(false); return; } void javApi.actressPhotoPending(p.name, [url]).then((n) => { if (live) setPhotoTodo(n > 0); }).catch(() => { if (live) setPhotoTodo(true); }); };
+    check();
+    window.addEventListener("jav-actress-photos-changed", check);
+    return () => { live = false; window.removeEventListener("jav-actress-photos-changed", check); };
+  }, [p.name, prof?.photo]);
   const takePhoto = async () => {
     if (!prof?.photo) return;
     try {
@@ -51,45 +78,43 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
       toast({ kind: "bad", title: "เก็บรูปไม่สำเร็จ", detail: String(e) });
     }
   };
-  const openWeb = () => void javApi.webOpen("minnano", names[0] ?? p.name, "").catch((e) => toast({ kind: "bad", title: "เปิดหน้าต่างเว็บไม่ได้", detail: String(e) }));
 
   const age = prof ? ageOf(prof.birth) : null;
   const size = prof && (prof.bust || prof.waist || prof.hip) ? `B${prof.bust || "-"} W${prof.waist || "-"} H${prof.hip || "-"}` : "";
+  // ชื่อเล่น ราศี ช่วงที่เล่นทุกช่วง วันเดบิวต์ ชื่ออื่นพร้อมป้าย (BUGS ข้อ 584.185) · ประวัติเก่าไม่มีช่องเหล่านี้ ใช้ค่าเดิม
   const rows: [string, string][] = prof ? ([
+    // ตัวอ่านคานะคู่ตัวอ่านอังกฤษ นามสกุลก่อน (BUGS ข้อ 584.224 พี่กัน "ตัวอ่านอยู่ไหน")
+    ["ตัวอ่าน", prof.kana ? `${prof.kana} (${englishReading(prof.kana, p.name, prof.roman)})` : ""],
+    // ป้ายผลตรวจชื่อแสดงต่อท้ายแถวตัวอ่าน ด้านล่าง (ข้อ 584.225)
+    ["ชื่อเล่น", (prof.nicknames ?? []).join(", ")],
     ["อายุ", age != null ? `${age} ปี (เกิด ${fmtBirth(prof.birth)})` : ""],
+    ["ราศี", (() => { const z = zodiacOf(prof); return z ? zodiacLabel(z) : ""; })()],
     ["ส่วนสูง", prof.height ? `${prof.height} ซม.` : ""],
     ["สัดส่วน", size],
     ["คัพ", prof.cup],
-    ["กรุ๊ปเลือด", prof.blood],
+    ["กรุ๊ปเลือด", bloodLabel(prof.blood)],
     ["บ้านเกิด", prof.hometown],
     ["สังกัด", prof.agency],
-    ["ช่วงที่เล่น", prof.active ? fmtActive(prof.active) : ""],
-    ["เดบิวต์", prof.debut],
-    ["ชื่ออื่น", (prof.aliases ?? []).join(", ")],
+    ["ช่วงที่เล่น", periodLabel(periodsOf(prof))],
+    ["เดบิวต์", [prof.debutDate ? fmtBirth(prof.debutDate) : "", prof.debut.replace(/（[^（]*）\s*$/, "")].filter(Boolean).join("  ")],
   ] as [string, string][]).filter(([, v]) => v) : [];
 
   return (
     <div className="javact-prof" data-jav-act-prof>
       <div className="javact-photos-h">
-        <span>ประวัติ{prof?.kanji ? ` ${prof.kanji}` : ""}</span>
+        {/* หัวเขียนแค่ประวัติ ชื่ออยู่ในแถวตัวอ่านแล้ว (BUGS ข้อ 584.226 พี่กัน "งั้นตรงนี้ก็เขียนว่าประวัติเฉยๆ" · เดิมใส่ชื่อตามข้อ 584.214) */}
+        <span>ประวัติ</span>
         <span style={{ flex: 1 }} />
-        {blocked && (<>
-          <button type="button" className="btn btn-ghost btn-sm" title="เปิดหน้าของนักแสดงคนนี้บน minnano-av ในหน้าต่างเว็บ" onClick={openWeb} data-jav-act-prof-web>
-            <IcExternal size={13} />เปิดเว็บ
-          </button>
-          <button type="button" className="btn btn-sm btn-main" title="อ่านประวัติจากหน้า minnano-av ที่เปิดอยู่ในหน้าต่างเว็บ" onClick={readWeb} data-jav-act-prof-read>
-            <IbEye size={13} />อ่านจากหน้าต่างเว็บ
-          </button>
-        </>)}
-        <button type="button" className="btn btn-sm btn-ghost"
-          title={`เปิดหน้าของคนนี้บน minnano-av ในหน้าต่างเว็บ ค้นด้วย ${names[0] ?? p.name}`} onClick={fetchNow} data-jav-act-prof-fetch>
-          <IcDownload size={13} />{prof ? "ดึงใหม่" : "ดึงประวัติ"}
+        <button type="button" className={"btn btn-sm " + (busy ? "btn-wait jav-scan-btn" : "btn-ghost")}
+          title={busy ? "กำลังดึงประวัติ รอให้เสร็จก่อน" : `ดึงประวัติของคนนี้จาก minnano-av ค้นด้วย ${names[0] ?? p.name} ขึ้นให้เลือกก่อนบันทึก`} onClick={() => void fetchNow()} aria-disabled={busy || undefined} data-jav-act-prof-fetch>
+          <IcDownload size={13} />{busy ? "กำลังดึง" : prof ? "ดึงใหม่" : "ดึงประวัติ"}
         </button>
       </div>
       {prof ? (
         <div className="javact-prof-grid">
-          {rows.map(([k, v]) => <div key={k} className="javact-prof-row"><span>{k}</span><b>{v}</b></div>)}
-          {prof.photo && (
+          {/* แถวประวัติอยู่ในกรอบ ปุ่มเก็บรูปอยู่นอกกรอบ (BUGS ข้อ 584.215 พี่กัน "ใส่กรอบ") */}
+          {rows.length > 0 && <div className="javact-prof-box" data-jav-act-prof-box>{rows.map(([k, v]) => <div key={k} className="javact-prof-row"><span>{k}</span><b>{v}{k === "ตัวอ่าน" && verdict && <NameMark v={verdict} />}</b></div>)}</div>}
+          {prof.photo && photoTodo && (
             <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: "start", marginTop: 4 }} title="เก็บรูปโปรไฟล์จาก minnano-av เป็นรูปหนึ่งของนักแสดงคนนี้" onClick={() => void takePhoto()} data-jav-act-prof-photo>
               <IcDownload size={13} />เก็บรูปจาก minnano-av
             </button>
@@ -99,6 +124,16 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
       ) : (
         <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่ได้ดึง กดดึงประวัติเพื่อดูอายุ ส่วนสูง สัดส่วน คัพ</div>
       )}
+      {/* ชื่ออื่นทุกชื่อ แต่ละชื่อตั้งเป็นชื่อหลักได้ (BUGS ข้อ 584.188) */}
+      <JavMainNames name={p.name} prof={prof} />
     </div>
   );
+}
+
+/** ป้ายผลตรวจชื่อต่อท้ายตัวอ่าน เขียวมีเครื่องหมายถูกเมื่อตรง ส้มเมื่อต้องดู (BUGS ข้อ 584.225) */
+const MARK: Record<NameVerdict, string> = { ok: "ชื่อถูก", alias: "ชื่อเก่าของคนนี้", swapped: "ลำดับชื่อสลับ", spelling: "สะกดต่างจากตัวอ่าน", unsplit: "ชื่อติดกัน", unknown: "" };
+function NameMark({ v }: { v: NameVerdict }) {
+  if (!MARK[v]) return null;
+  const sure = v === "ok" || v === "alias";
+  return <span className={"jav-namemark " + (sure ? "sure" : "check")} data-jav-namemark={v}>{sure && <IbTick size={11} />}{MARK[v]}</span>;
 }

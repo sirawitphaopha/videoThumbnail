@@ -6,6 +6,8 @@ import { api, type LoadedFrom, type Settings } from "./api";
 import { useToast } from "../components/Toasts";
 import { setUserKeys } from "./keymap";
 import { setActressAliases, setAliasNoMerge, setRomajiStyle } from "./actressAlias";
+import { SEED_VER, setTagConfig, upgradeTags, type TagGroup } from "./tagGroups";
+import tagSeed from "./tagSeed.json";
 
 type Ctx = {
   settings: Settings | null;
@@ -38,6 +40,8 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
   setRomajiStyle(settings?.javRomajiStyle);
   // คู่ชื่อสลับที่สั่งแยก (BUGS ข้อ 518)
   setAliasNoMerge(settings?.javAliasNoMerge);
+  // แท็กที่รวมกลุ่ม ซ่อน ใส่เอง ส่งให้ตัวจัดแท็กกลาง (BUGS ข้อ 584.145)
+  setTagConfig(settings?.javTags);
 
   // แถบแดงขึ้นที่นี่ที่เดียว หน้าที่เรียกห้ามขึ้นซ้ำ และงานที่ทำต่อต้องรอผล true ก่อน (AUDIT ข้อ 135 · เดิมหน้าตั้งค่าขึ้นแถบแดงซ้ำอีกแถบ แล้วขึ้นแถบเขียวว่าเพิ่มโฟลเดอร์แล้วทั้งที่ยังไม่ได้บันทึก)
   const update = useCallback(async (patch: Partial<Settings>) => {
@@ -58,6 +62,13 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
       return false;
     }
   }, [toast]);
+
+  // ค่าตั้งแท็กจากชุดตั้งต้นรุ่นเก่า อัปเกรดเป็นรุ่นใหม่ครั้งเดียว คงแท็กที่สร้างเอง ใส่เอง ซ่อนเฉพาะเรื่อง (BUGS ข้อ 584.158 · tagGroups.ts upgradeTags)
+  const jt = settings?.javTags;
+  useEffect(() => {
+    if (!jt || (jt.seedVer ?? 1) >= SEED_VER) return;
+    void update({ javTags: upgradeTags(jt, tagSeed as TagGroup[]) });
+  }, [jt, update]);
 
   return <SettingsCtx.Provider value={{ settings, update }}>{children}</SettingsCtx.Provider>;
 }

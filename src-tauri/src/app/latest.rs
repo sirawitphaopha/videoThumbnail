@@ -263,6 +263,7 @@ const THANK_LINKS: &[(&str, &str)] = &[
     ("xcity.jp", "https://xcity.jp/"),
     ("av-channel.com", "https://www.av-channel.com/"),
     ("minnano-av.com", "https://www.minnano-av.com/"),
+    ("av-wiki.net", "https://av-wiki.net/"),
     // เครดิต JavSP ชุดเทสแกะรหัส (BUGS ข้อ 584.137)
     ("github.com/Yuukiy/JavSP", "https://github.com/Yuukiy/JavSP"),
     ("mgstage.com", "https://www.mgstage.com/"),

@@ -484,3 +484,18 @@ fn debut_tag_from_name() {
     assert!(!has("SSIS-001 The Debutante Ball.mp4"), "Debutante ไม่ใช่คำว่า Debut");
     assert!(!has("SSIS-001 Story.mp4"));
 }
+
+/// ปก MGStage หน้าจริงมีคำ link_magnify กับ enlarge_image ในสคริปต์ก่อนแท็กรูป · ไล่จนเจอแท็กจริง ไม่มีแท็กใช้ og:image
+/// (BUGS ข้อ 584.176 ผ่าน VPN ญี่ปุ่นได้หน้า 200GANA-2814 แต่ปกว่าง)
+#[test]
+fn mgstage_cover_skips_script_and_uses_og_image() {
+    use super::fetch_html::parse_mgstage_detail;
+    let body = "<table class=\"detail_data\"><tr><th>品番：</th><td>200GANA-2814</td></tr></table>";
+    let script = "<script>$('#sample-photo a, a.link_magnify').lightBox(); $(\"img.enlarge_image\").bind(\"click\");</script>";
+    let og = "<meta property=\"og:image\" content=\"https://image.mgstage.com/images/nanpatv/200gana/2814/pb_e_200gana-2814.jpg\">";
+    let only_og = format!("<html><head>{og}</head>{script}<h1 class=\"tag\">x</h1>{body}</html>");
+    let m = parse_mgstage_detail(&only_og, "m", "200GANA-2814").unwrap_or_default();
+    assert_eq!(m.cover_url, "https://image.mgstage.com/images/nanpatv/200gana/2814/pb_e_200gana-2814.jpg");
+    let with_tag = format!("<html><head>{og}</head>{script}<h1 class=\"tag\">x</h1><a class=\"link_magnify\" href=\"https://image.mgstage.com/big.jpg\"><img></a>{body}</html>");
+    assert_eq!(parse_mgstage_detail(&with_tag, "m", "200GANA-2814").unwrap_or_default().cover_url, "https://image.mgstage.com/big.jpg");
+}

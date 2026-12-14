@@ -236,21 +236,24 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
         .map(strip_tags)
         .unwrap_or_default();
 
-    let cover_url = html
-        .find("link_magnify")
-        .and_then(|i| {
+    // ปกในแท็ก <a class="link_magnify" href> หรือ <img class="enlarge_image" src> · คำเดียวกันอยู่ในสคริปต์ของหน้าก่อน
+    // ไล่ทุกจุดจนเจอแท็กที่มีค่าจริง ไม่ใช้แค่จุดแรก แล้วสำรองด้วย og:image (BUGS ข้อ 584.176 ผ่าน VPN ญี่ปุ่นได้หน้าแต่ไม่ได้ปก)
+    let in_tag = |key: &str, attr: &str| -> Option<String> {
+        html.match_indices(key).find_map(|(i, _)| {
             let start = html[..i].rfind('<')?;
             let end = html[i..].find('>')? + i + 1;
-            attr_value(&html[start..end], "href")
+            let tag = &html[start..end];
+            (tag.starts_with("<a") || tag.starts_with("<img")).then(|| attr_value(tag, attr)).flatten().filter(|u| u.starts_with("http"))
         })
-        .or_else(|| {
-            html.find("enlarge_image").and_then(|i| {
-                let start = html[..i].rfind('<')?;
-                let end = html[i..].find('>')? + i + 1;
-                attr_value(&html[start..end], "src")
-            })
+    };
+    let og = || {
+        html.find("property=\"og:image\"").and_then(|i| {
+            let start = html[..i].rfind('<')?;
+            let end = html[i..].find('>')? + i + 1;
+            attr_value(&html[start..end], "content")
         })
-        .unwrap_or_default();
+    };
+    let cover_url = in_tag("link_magnify", "href").or_else(|| in_tag("enlarge_image", "src")).or_else(og).unwrap_or_default();
 
     let mut release_date = String::new();
     let mut studio = String::new();

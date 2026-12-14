@@ -6,6 +6,7 @@
 use super::fetch::{checked_code, http_get_bytes, http_get_head, http_get_opts, BROWSER_UA};
 use super::fetch_extra::{ave_detail_links, dlgetchu_pick, parse_ave, parse_dlgetchu, parse_libredmm, Libre};
 use super::fetch_hires::{avch_cover, avch_keywords, avch_site_id, jpeg_size, label_number, xcity_detail_links, xcity_search_url, xcity_spread, MIN_WIDTH};
+use super::fetch_avwiki::{avwiki_url, parse_avwiki};
 use super::fetch_jav321::parse_jav321;
 use super::fetch_uncensored::{fc2_number, parse_carib, parse_d2pass_json, parse_fc2, parse_tokyohot_detail, parse_tokyohot_search, D2PASS};
 use super::{pace, JavMeta};
@@ -87,8 +88,11 @@ pub(super) fn first_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pr
 /// รหัสค่ายทั่วไป Jav321 libredmm DLgetchu · FC2 libredmm (รวม FC2 ไว้ด้วย) · ไม่เซ็นเซอร์ AVEntertainment (ขาย Sky High Tokyo-Hot 1Pondo HEYZO ฉบับดาวน์โหลด)
 pub fn late_site_names(kind: &str, has_cids: bool) -> Vec<&'static str> {
     match kind {
-        "standard" if has_cids => vec!["Jav321", "libredmm", "DLgetchu"],
-        "standard" => vec!["libredmm", "DLgetchu"],
+        // av-wiki ต่อท้ายสุด ชื่อนักแสดงของหนังสมัครเล่นที่เว็บอื่นไม่บอก (BUGS ข้อ 584.131)
+        "standard" if has_cids => vec!["Jav321", "libredmm", "DLgetchu", "av-wiki"],
+        "standard" => vec!["libredmm", "DLgetchu", "av-wiki"],
+        // หนังสมัครเล่นของ MGStage (200GANA SIRO) เว็บหลักไม่บอกชื่อนักแสดง และ MGStage กันเครื่องนอกญี่ปุ่น
+        "mgs" => vec!["av-wiki"],
         "fc2" => vec!["libredmm"],
         "uncensored" => vec!["AVEntertainment"],
         _ => vec![],
@@ -137,6 +141,11 @@ pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pro
                 let list = euc(format!("https://dl.getchu.com/search/search_list.php?search_keyword={}&action=search", super::fetch::url_part(code)))?;
                 let id = dlgetchu_pick(&list, code).ok_or_else(|| format!("DLgetchu ไม่มีเรื่อง {code}"))?;
                 parse_dlgetchu(&euc(format!("https://dl.getchu.com/i/item{id}"))?, movie_id, code)
+            }),
+            // av-wiki หน้าเรื่องที่ /<รหัสตัวเล็ก>/ ตรง ๆ · เน็ตบ้านหาเว็บไม่เจอ ตัวโหลดสลับไปถาม DNS ของ Cloudflare เอง
+            "av-wiki" => Box::new(move || {
+                let page = pace::call("av-wiki", || get(&avwiki_url(code), proxy)).map_err(|e| if e.contains("404") { format!("av-wiki ไม่มีเรื่อง {code}") } else { e })?;
+                parse_avwiki(&page, movie_id, code)
             }),
             _ => continue,
         };

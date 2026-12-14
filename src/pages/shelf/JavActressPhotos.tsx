@@ -5,13 +5,15 @@ import { useCallback, useEffect, useState } from "react";
 import { IbTrash, IcClose, IcDownload } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, thumbUrl, type JavMeta } from "../../lib/api";
-import { isWebPhoto, photoUrlsOf } from "../../lib/actressPhotos";
+import { isWebPhoto, photoUrlsOf, siteOfPhoto } from "../../lib/actressPhotos";
+import { useActressProfiles } from "../../lib/actressProfiles";
 import JavActressPhotoDialog from "./JavActressPhotoDialog";
 import Dialog from "../../components/Dialog";
 import { getActressPhoto, withActressPhoto } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
 
-export default function JavActressPhotos(p: { name: string; javMap: Record<string, JavMeta> }) {
+/** tools = ปุ่มรูปของแผง (ใส่รูปเอง ครอปจากปก) ขึ้นแถวเดียวกับปุ่มดึงรูปและเลิกใช้รูป ใต้รูปใหญ่ (BUGS ข้อ 584.220 พี่กัน "เอาตัวนี้ไปใส่ใต้รูปให้หมด") */
+export default function JavActressPhotos(p: { name: string; javMap: Record<string, JavMeta>; tools?: React.ReactNode }) {
   const { settings, update } = useSettings();
   const toast = useToast();
   const photos = settings?.javActressPhotos ?? {};
@@ -20,6 +22,9 @@ export default function JavActressPhotos(p: { name: string; javMap: Record<strin
   // ดึงรูปผ่านหน้าต่างเลือก (BUGS ข้อ 584.53)
   const [dlg, setDlg] = useState(false);
   const urls = photoUrlsOf(p.name, p.javMap);
+  // ลิงก์ที่รู้จักทั้งหมด จากข้อมูลเรื่องกับรูปประวัติ minnano-av ไว้จับคู่หาเว็บของรูป
+  const profPhoto = useActressProfiles()[p.name.trim()]?.photo;
+  const knownUrls = profPhoto ? [...urls, profPhoto] : urls;
 
   const reload = useCallback(() => { void javApi.actressPhotoList(p.name).then(setAll).catch(() => setAll([])); }, [p.name]);
   // รูปที่เลือกเปลี่ยน (ครอปเองหรือใส่รูปใหม่) โหลดรายชื่อใหม่ รูปใหม่ขึ้นในแถบ
@@ -51,18 +56,21 @@ export default function JavActressPhotos(p: { name: string; javMap: Record<strin
   const unuse = () => void update({ javActressPhotos: withActressPhoto(photos, p.name, null) });
   return (
     <div className="javact-photos" data-jav-act-photos>
-      <div className="javact-photos-h">
-        <span>รูปทั้งหมด ({list.length})</span>
-        <span style={{ flex: 1 }} />
+      {/* ปุ่มรูปทุกปุ่มแถวเดียวใต้รูปใหญ่ หัวรูปทั้งหมดอยู่บรรทัดของตัวเองเหนือรูปเล็ก (BUGS ข้อ 584.220) */}
+      <div className="javact-photo-tools" data-jav-act-photo-tools>
+        {p.tools}
+        {/* ปุ่มดึงแบบปุ่มดึงข้อมูลจากรหัส ไอคอนลูกศรลง */}
+        <button type="button" className={"btn btn-sm " + (why ? "btn-wait" : "btn-ghost")} aria-disabled={!!why || undefined} title={why ?? `ดึงรูปจากเว็บ ${urls.length} ลิงก์ รูปที่ใช้อยู่ไม่เปลี่ยน`} onClick={() => { if (!why) setDlg(true); }} data-jav-act-fetch>
+          <IcDownload size={13} />ดึงรูปจากเว็บ
+        </button>
         {chosen && (
           <button type="button" className="btn btn-ghost btn-sm" title="เลิกใช้รูปที่เลือกไว้ การ์ดกลับเป็นไม่มีรูป ไฟล์รูปยังอยู่ในแถบ" aria-label="เลิกใช้รูปที่เลือกไว้" onClick={unuse} data-jav-act-unuse>
             <IbTrash size={13} />
           </button>
         )}
-        {/* ปุ่มดึงแบบปุ่มดึงข้อมูลจากรหัส ไอคอนลูกศรลง */}
-        <button type="button" className={"btn btn-sm " + (why ? "btn-wait" : "btn-ghost")} aria-disabled={!!why || undefined} title={why ?? `ดึงรูปจากเว็บ ${urls.length} ลิงก์ รูปที่ใช้อยู่ไม่เปลี่ยน`} onClick={() => { if (!why) setDlg(true); }} data-jav-act-fetch>
-          <IcDownload size={13} />ดึงรูปจากเว็บ
-        </button>
+      </div>
+      <div className="javact-photos-h">
+        <span>รูปทั้งหมด ({list.length})</span>
       </div>
       {list.length > 0 && (
         <div className="javact-photos-list">
@@ -72,7 +80,9 @@ export default function JavActressPhotos(p: { name: string; javMap: Record<strin
                 <img src={thumbUrl(path) ?? ""} alt="" draggable={false} />
               </button>
               {/* ป้ายบอกที่มาของรูป ดึงจากเว็บหรือครอปหรือใส่เอง ดูจากชื่อไฟล์ อยู่ใต้รูปไม่บังรูป (BUGS ข้อ 584.86 584.87) */}
-              <span className={"javact-photo-src" + (isWebPhoto(path) ? "" : " own")} data-jav-act-photo-src={isWebPhoto(path) ? "web" : "own"}>{isWebPhoto(path) ? "เว็บ" : "ครอป"}</span>
+              {/* ชี้ป้ายเว็บบอกว่ามาจากเว็บไหน (BUGS ข้อ 584.223) */}
+              <span className={"javact-photo-src" + (isWebPhoto(path) ? "" : " own")} data-jav-act-photo-src={isWebPhoto(path) ? "web" : "own"}
+                title={isWebPhoto(path) ? (siteOfPhoto(path, knownUrls) ? `รูปจาก ${siteOfPhoto(path, knownUrls)}` : "รูปจากเว็บ ไม่รู้ว่าเว็บไหน ลิงก์ไม่อยู่ในข้อมูลเรื่องแล้ว") : "รูปที่ครอปหรือใส่เอง"}>{isWebPhoto(path) ? "เว็บ" : "ครอป"}</span>
               <button type="button" className="javact-photo-x" title="ลบรูปนี้ ถามก่อนลบ ไฟล์ย้ายลงถังขยะ" aria-label="ลบรูปนี้" onClick={() => setAsk(path)} data-jav-act-photo-x>
                 <IcClose size={10} />
               </button>

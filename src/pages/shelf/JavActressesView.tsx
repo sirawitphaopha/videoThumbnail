@@ -1,4 +1,5 @@
 /* แท็บ "นักแสดงที่ชอบ" ในคลังหนังผู้ใหญ่ — รวมนักแสดงที่กดหัวใจไว้ พร้อมใส่/เปลี่ยนรูปนักแสดงและกดกรองดูหนังได้ทันที */
+import { matchEra, matchZodiac } from "../../lib/zodiac";
 import { useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
 import { IbTrash, IcLike, IcPoster, IcShelf, LIKE_PINK } from "../../components/icons";
@@ -64,7 +65,7 @@ export default function JavActressesView(p: {
   // ตัวกรองค่าย รูป และการเรียงจากแถบตรึง (BUGS ข้อ 584.56)
   const f = p.filter.photo;
   const profiles = useActressProfiles();
-  const keep = (x: { name: string; studios: string[]; hasPhoto: boolean; photoWeb: boolean }) => matchProfile(profiles[x.name.trim()], p.filter) && (!p.filter.studio || x.studios.includes(p.filter.studio))
+  const keep = (x: { name: string; studios: string[]; hasPhoto: boolean; photoWeb: boolean }) => matchProfile(profiles[x.name.trim()], p.filter) && matchEra(profiles[x.name.trim()], p.filter.era) && matchZodiac(profiles[x.name.trim()], p.filter.zodiac) && (!p.filter.studio || x.studios.includes(p.filter.studio))
     && (f === "all" || (f === "has" && x.hasPhoto) || (f === "none" && !x.hasPhoto) || (f === "web" && x.hasPhoto && x.photoWeb) || (f === "own" && x.hasPhoto && !x.photoWeb));
   const order = <T extends { count: number }>(xs: T[]) => (p.filter.sort === "count" && !q ? [...xs].sort((a, b) => b.count - a.count) : xs);
   const items = order(rank(favs).filter(keep));

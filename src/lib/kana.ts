@@ -3,6 +3,10 @@
    เสียงยาวตัดทิ้งแบบเดียวกับที่โปรแกรมเก็บชื่อ (BUGS ข้อ 520) · ตัวอ่านจากเว็บไม่มีวรรคระหว่างนามสกุลกับชื่อ เทียบแบบไม่สนวรรค
    ลำดับนามสกุลก่อนตัดสินจากชื่อโรมันของ minnano-av ซึ่งเขียนนามสกุลก่อนเสมอ */
 
+// ชื่อญี่ปุ่นที่สะกดตัวโรมันแบบฝรั่ง ありす เป็น Alice (BUGS ข้อ 584.191) ไฟล์ร่วมกับ scripts/make-name-spellings.mjs
+import SPELL from "./nameSpellings.json" with { type: "json" };
+const SPELLINGS: Record<string, string[]> = (SPELL as { map: Record<string, string[]> }).map;
+
 const BASE: Record<string, string> = {
   あ: "a", い: "i", う: "u", え: "e", お: "o",
   か: "ka", き: "ki", く: "ku", け: "ke", こ: "ko", が: "ga", ぎ: "gi", ぐ: "gu", げ: "ge", ご: "go",
@@ -67,10 +71,61 @@ export function looseRomaji(s: string): string {
   return t;
 }
 
-export type NameVerdict = "ok" | "swapped" | "spelling" | "unsplit" | "unknown";
+/** ตัวอ่านของคานะหนึ่งท่อน เฮปเบิร์นก่อน แล้วตัวสะกดแบบฝรั่งที่จดไว้ */
+function readingsOf(part: string): string[] {
+  return [kanaToHepburn(part), ...(SPELLINGS[toHira(part)] ?? [])];
+}
+
+const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** แบ่งตัวอ่านเป็นนามสกุลกับชื่อต้นให้ตรงชื่อสองคำ · คืนจุดแบ่ง ตัวสะกดของสองท่อน และลำดับ order (ตรงลำดับ) หรือ swapped (สลับ) */
+export function kanaSplit(kana: string, name: string): { a: string; b: string; how: "order" | "swapped" } | null {
+  const w = name.trim().split(/\s+/);
+  if (w.length !== 2) return null;
+  const ch = [...kana.replace(/\s+/g, "")];
+  const hit = (part: string, word: string) => readingsOf(part).find((r) => looseRomaji(r) === looseRomaji(word));
+  for (let i = 1; i < ch.length; i++) {
+    const A = ch.slice(0, i).join(""), B = ch.slice(i).join("");
+    const a0 = hit(A, w[0]), b1 = hit(B, w[1]);
+    if (a0 && b1) return { a: a0, b: b1, how: "order" };
+    const a1 = hit(A, w[1]), b0 = hit(B, w[0]);
+    if (a1 && b0) return { a: a1, b: b0, how: "swapped" };
+  }
+  return null;
+}
+
+/** ตัวอ่านภาษาอังกฤษของคานะ แบ่งนามสกุลกับชื่อต้นถ้าเทียบชื่อได้ ไว้ให้คนที่อ่านญี่ปุ่นไม่ออกอ่าน (BUGS ข้อ 584.190 พี่กัน "เราก็อยากอ่านออก")
+ *  เรียงตามตัวอ่าน คือนามสกุลก่อนเสมอ */
+export function englishReading(kana: string, ...names: string[]): string {
+  if (!kana.trim()) return "";
+  for (const n of names) {
+    const s = kanaSplit(kana, n);
+    if (s) return `${cap(s.a.toLowerCase())} ${cap(s.b.toLowerCase())}`;
+  }
+  return cap(kanaToHepburn(kana));
+}
+
+export type NameVerdict = "ok" | "swapped" | "spelling" | "unsplit" | "alias" | "unknown";
 
 /** ประเมินชื่อโรมันในคลังเทียบตัวอ่านคานะกับชื่อโรมันนามสกุลก่อนของเว็บ */
-export function judgeName(ours: string, kana: string, webRoman: string): { verdict: NameVerdict; fromKana: string } {
+export function judgeName(ours: string, kana: string, webRoman: string, aliasRomans: string[] = []): { verdict: NameVerdict; fromKana: string } {
+  const j = judgeByKana(ours, kana, webRoman);
+  if (j.verdict === "ok" || !ours.trim()) return j;
+  // ตัวอ่านแบ่งเป็นสองท่อนตรงชื่อในคลังได้ ทั้งเฮปเบิร์นและตัวสะกดแบบฝรั่ง ลำดับจากตัวอ่านแน่นอนกว่าเว็บ (BUGS ข้อ 584.191)
+  const s = kana.trim() ? kanaSplit(kana, ours) : null;
+  if (s) return { ...j, verdict: s.how === "order" ? "ok" : "swapped" };
+  // เทียบชื่อโรมันของเว็บตรง ๆ ด้วย คานะ ありす ได้ arisu แต่เว็บกับคลังเขียน Alice (BUGS ข้อ 584.185)
+  const w = ours.trim().split(/\s+/);
+  const web = webRoman.trim();
+  if (web && looseRomaji(ours) === looseRomaji(web)) return { ...j, verdict: w.length === 2 ? "ok" : "unsplit" };
+  if (web && w.length === 2 && looseRomaji(`${w[1]} ${w[0]}`) === looseRomaji(web)) return { ...j, verdict: "swapped" };
+  // ชื่อในคลังเป็นชื่อเก่าในรายการชื่ออื่นของเว็บ เช่น Shino Megumi ของ 碧しの ทั้งสองลำดับ
+  const rev = w.length === 2 ? `${w[1]} ${w[0]}` : "";
+  if (aliasRomans.some((a) => a.trim() && (looseRomaji(a) === looseRomaji(ours) || (rev !== "" && looseRomaji(a) === looseRomaji(rev))))) return { ...j, verdict: "alias" };
+  return j;
+}
+
+function judgeByKana(ours: string, kana: string, webRoman: string): { verdict: NameVerdict; fromKana: string } {
   const fromKana = kanaToHepburn(kana);
   if (!ours.trim() || !fromKana) return { verdict: "unknown", fromKana };
   const w = ours.trim().split(/\s+/);

@@ -16,6 +16,7 @@ import type { SetOpen } from "./setCtx";
 import { FolderIcon } from "./data";
 import SetJavFields from "./SetJavFields";
 import SetSiteHealth from "./SetSiteHealth";
+import SetJavTags from "./SetJavTags";
 
 // ช่องเลือกชื่อนักแสดงกับช่องเลือกตัวสะกดอยู่แถวติดกัน กันความกว้างด้วยข้อความชุดเดียวกัน สองช่องกว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.1)
 // ช่องฝั่งขวาสี่ช่อง (ชื่อนักแสดง ตัวสะกด พร็อกซี รูปแบบชื่อไฟล์) กว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.3)
@@ -228,32 +229,10 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
 
       {/* ทดสอบเว็บดึงข้อมูลวันละครั้ง ผลวันนี้กับย้อนหลังหนึ่งเดือน (BUGS ข้อ 584.130) */}
       <SetSiteHealth />
+      {/* แท็กกลาง รวมคำ ความหมาย ซ่อน เลือกเรื่อง (BUGS ข้อ 584.145) */}
+      <SetJavTags movies={movies.filter((m) => scopeOf(m, rules) === "adult")} />
 
-      <div className="setcard">
-        <h3>นักแสดงที่ชอบ ({(s.javFavActresses ?? []).length})</h3>
-        <div className="small" style={{ marginBottom: 10 }}>
-          รายชื่อนักแสดงที่กดหัวใจไว้ในคลังหนังผู้ใหญ่ (จัดการรูปและดูลิสต์หนังเต็มได้ที่เมนู “นักแสดงที่ชอบ”)
-        </div>
-        {(s.javFavActresses ?? []).length === 0 ? (
-          <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่มีนักแสดงที่กดหัวใจ</div>
-        ) : (
-          <div className="javchips">
-            {(s.javFavActresses ?? []).map((name) => (
-              <span key={name} className="javchip act javchip-wrap fav">
-                <span className="javchip-btn" style={{ cursor: "default" }}>{name}</span>
-                <button
-                  type="button"
-                  className="javchip-heart"
-                  title="นำออกจากนักแสดงที่ชอบ"
-                  onClick={() => void set({ javFavActresses: toggleFavActress(s.javFavActresses, name), javActressPhotos: withActressPhoto(s.javActressPhotos, name, null) })}
-                >
-                  <IcLike size={12} fill stroke={LIKE_PINK} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      <FavActresses s={s} set={set} />
 
       <SwappedNames s={s} set={set} />
     </div>
@@ -291,5 +270,36 @@ function SwappedNames({ s, set }: { s: Settings; set: (p: Partial<Settings>) => 
         </div>
       )}
     </div>
+  );
+}
+
+/** นักแสดงที่กดหัวใจไว้ เอาออกได้ (แยกจาก SetAdult ตอนเพิ่มการ์ดแท็ก ก้อนเกิน 200 บรรทัด BUGS ข้อ 584.145) */
+function FavActresses({ s, set }: { s: Settings; set: (p: Partial<Settings>) => unknown }) {
+  return (
+  <div className="setcard">
+    <h3>นักแสดงที่ชอบ ({(s.javFavActresses ?? []).length})</h3>
+    <div className="small" style={{ marginBottom: 10 }}>
+      รายชื่อนักแสดงที่กดหัวใจไว้ในคลังหนังผู้ใหญ่ (จัดการรูปและดูลิสต์หนังเต็มได้ที่เมนู “นักแสดงที่ชอบ”)
+    </div>
+    {(s.javFavActresses ?? []).length === 0 ? (
+      <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่มีนักแสดงที่กดหัวใจ</div>
+    ) : (
+      <div className="javchips">
+        {(s.javFavActresses ?? []).map((name) => (
+          <span key={name} className="javchip act javchip-wrap fav">
+            <span className="javchip-btn" style={{ cursor: "default" }}>{name}</span>
+            <button
+              type="button"
+              className="javchip-heart"
+              title="นำออกจากนักแสดงที่ชอบ"
+              onClick={() => void set({ javFavActresses: toggleFavActress(s.javFavActresses, name), javActressPhotos: withActressPhoto(s.javActressPhotos, name, null) })}
+            >
+              <IcLike size={12} fill stroke={LIKE_PINK} />
+            </button>
+          </span>
+        ))}
+      </div>
+    )}
+  </div>
   );
 }

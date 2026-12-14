@@ -1,3 +1,4 @@
+import type { JavTags } from "../tagGroups";
 /* ชนิดข้อมูลพื้นฐานที่หลายหน้าใช้ ค่าตั้ง หนังในคลัง ผลตรวจ คู่เสียงซับ ผลเช็กรุ่น เหตุที่เปลี่ยนชื่อไม่ได้
    ไฟล์ย่อยอื่นในโฟลเดอร์นี้ import แบบชนิดอย่างเดียว (import type) ไม่เกิดการโหลดวนตอนรัน
    แยกจาก src/lib/api.ts ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 6.1) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน · ไฟล์อื่น import ผ่าน src/lib/api (index.ts ส่งต่อทุกชื่อ) */
@@ -84,6 +85,8 @@ export type Settings = {
   javActressPhotos?: Record<string, string>;
   /** ชื่ออื่นของนักแสดงที่ตั้งเอง (ชื่อหลัก -> ชื่ออื่น) (BUGS ข้อ 395 · lib/actressAlias.ts) */
   javActressAliases?: Record<string, string[]>;
+  /** แท็กคลังหนังผู้ใหญ่ กลุ่ม ความหมาย ซ่อน ใส่เองรายเรื่อง (BUGS ข้อ 584.145 · lib/tagGroups.ts) */
+  javTags?: JavTags;
   /** ป้ายคลังของแต่ละเรื่อง (รหัสเรื่อง -> "adult" | "regular") ชนะโฟลเดอร์ · คลิกขวาย้ายเรื่อง ไม่ย้ายไฟล์ (BUGS ข้อ 365.5 · lib/adultScope.ts) */
   javScopeOverride?: Record<string, string>;
   /** โฟลเดอร์รูปปกที่โหลดไว้เอง (BUGS ข้อ 411) */

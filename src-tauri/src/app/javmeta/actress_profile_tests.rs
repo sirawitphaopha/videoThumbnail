@@ -33,7 +33,7 @@ fn parses_real_profile_layout() {
     assert_eq!(p.birth, "1993-07-07");
     assert_eq!((p.height, p.bust, p.waist, p.hip), (160, 84, 58, 90));
     assert_eq!(p.cup, "E");
-    assert_eq!(p.blood, "O型");
+    assert_eq!(p.blood, "O", "ตัด 型 ออก BUGS ข้อ 584.202");
     assert_eq!(p.hometown, "滋賀県");
     assert_eq!(p.agency, "ARROWS");
     assert_eq!(p.active, "2014年 -");
@@ -59,6 +59,29 @@ fn same_person_by_name_alias_or_reversed_roman() {
     assert!(same_person(&p, "風間萌衣"));
     assert!(!same_person(&p, "Hanasaki Yura"));
     assert!(!same_person(&p, ""));
+    // ชื่อรองกลับลำดับ กับเสียงยาวเขียนต่างกัน (Gemini เสนอ BUGS ข้อ 584.208)
+    assert!(same_person(&p, "Mei Kazama"));
+    assert!(!same_person(&p, "Kurose Meii"), "ตัวอักษรเกินคนละชื่อ");
+    let mut q = p.clone();
+    q.roman = "Sato Shiori".into();
+    assert!(same_person(&q, "Satou Shiori"));
+    assert!(same_person(&q, "Satō Shiori"));
+    assert!(same_person(&q, "Shiori Satoh"));
+}
+
+/// แท็กตัดจบที่ </a> ตัวคั่นหลังแท็กไม่ติดหาง (Gemini เสนอ BUGS ข้อ 584.208)
+#[test]
+fn tags_stop_at_closing_a() {
+    let html = r#"<span>タグ</span><div class="tagarea"><a href="/t1">美人</a>, <a href="/t2">着エロ</a> 、</div>"#;
+    assert_eq!(tags_of(html), vec!["美人", "着エロ"]);
+}
+
+/// วงเล็บป้ายซ้อนสองชั้น วันเกิดผิดรูป (Gemini เสนอ BUGS ข้อ 584.208)
+#[test]
+fn label_and_birth_edges() {
+    assert_eq!(strip_label("木下ゆり(A)(B)"), "木下ゆり");
+    assert_eq!(parse_birth("2001年13月40日"), "");
+    assert_eq!(parse_birth("2001年"), "");
 }
 
 #[test]
@@ -110,4 +133,25 @@ fn alias_reading_from_last_bracket_with_slash() {
         split_name("風間萌衣"),
         ("風間萌衣".to_string(), String::new(), String::new())
     );
+}
+
+/// ช่วงที่เล่นห้าแบบที่เจอจริงใน 16 คน (BUGS ข้อ 584.185 รายงาน docs/REPORT-2026-12-15-ประวัตินักแสดง16คน.md)
+#[test]
+fn periods_all_real_forms() {
+    assert_eq!(parse_periods("2026年 -"), vec!["2026-"]);
+    assert_eq!(parse_periods("2020年- 2026年"), vec!["2020-2026"]);
+    assert_eq!(parse_periods("2015年〜2018年、2019年〜"), vec!["2015-2018", "2019-"]);
+    assert_eq!(parse_periods("2009年 - 2012年 2014年‐2019年"), vec!["2009-2012", "2014-2019"]);
+    assert_eq!(parse_periods("2014年"), vec!["2014"]);
+    assert!(parse_periods("").is_empty());
+}
+
+/// กรุ๊ปเลือดตัด 型 ออก ตัวเต็มความกว้างเป็นตัวปกติ (BUGS ข้อ 584.202 เว็บเขียน O型)
+#[test]
+fn blood_drops_kata_suffix() {
+    assert_eq!(blood_of("O型"), "O");
+    assert_eq!(blood_of(" AB型 "), "AB");
+    assert_eq!(blood_of("Ａ型"), "A");
+    assert_eq!(blood_of("B"), "B");
+    assert_eq!(blood_of(""), "");
 }

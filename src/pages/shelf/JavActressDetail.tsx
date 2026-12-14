@@ -1,4 +1,5 @@
 /* แผงขวาแสดงรายละเอียดนักแสดงที่ชอบ — รูปใหญ่ ปุ่มใส่/เปลี่ยน/ลบรูป และลิสต์หนังทั้งหมดของนักแสดงคนนั้น */
+import HoverBig from "../../components/HoverBig";
 import { useState } from "react";
 import JavActressAliases from "./JavActressAliases";
 import JavActressPhotos from "./JavActressPhotos";
@@ -55,9 +56,11 @@ export default function JavActressDetail(p: {
         </button>
       </div>
       <div>
-        <div className="javact-detail-photo" onClick={() => void pickPhoto()} title="กดเพื่อใส่รูปนักแสดงเอง เลือกรูปจากเครื่องแล้วครอป">
+        {/* มีรูปแล้ว กดรูปขยายเต็มจอ ใส่รูปเองใช้ปุ่มใส่รูปเองใต้รูป · ไม่มีรูป กดกรอบว่างเลือกรูป (BUGS ข้อ 584.219 พี่กัน "ทำไมมันกดเเล้วมันให้เลือกรูปวะ") */}
+        <div className={"javact-detail-photo" + (photoUrl ? " has" : "")} onClick={photoUrl ? undefined : () => void pickPhoto()} title={photoUrl ? "กดดูรูปเต็มจอ" : "กดเพื่อใส่รูปนักแสดงเอง เลือกรูปจากเครื่องแล้วครอป"}>
           {photoUrl ? (
-            <img src={photoUrl} alt={p.name} draggable={false} />
+            // ปุ่มมุมขยายเต็มจอ สีจากมุมรูป ตัวเดียวกับหน้ารายละเอียดไฟล์ กดตัวรูปก็ขยาย (BUGS ข้อ 584.218 584.219)
+            <HoverBig src={photoUrl} noPop clickOpen name={p.name} className="dpbig javact-photo-hb"><img src={photoUrl} alt={p.name} draggable={false} /></HoverBig>
           ) : (
             <div className="javact-none">
               <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -69,7 +72,19 @@ export default function JavActressDetail(p: {
           )}
         </div>
         {/* รูปทุกรูปของคนนี้ กดสลับ ลบ ดึงจากเว็บ (BUGS ข้อ 584.50) */}
-        <JavActressPhotos name={p.name} javMap={p.javMap} />
+        <JavActressPhotos name={p.name} javMap={p.javMap} tools={<>
+          {/* ปุ่มเกี่ยวกับรูปอยู่ใต้รูปใหญ่ทันที (BUGS ข้อ 584.220 พี่กัน "เอาตัวนี้ไปใส่ใต้รูปให้หมด") */}
+          {/* ปุ่มดูบนชั้นวางเอาออก งานซ้ำกับปุ่มดูหนังบนการ์ด กดตอนดูหนังของคนนั้นอยู่แล้วไม่มีอะไรเปลี่ยน (BUGS ข้อ 584.120 พี่กัน "เอาออก") */}
+          {/* ชื่อ ใส่รูปเอง ทุกที่ เลือกไฟล์แล้วครอป ได้รูปเพิ่ม ไม่ได้สลับรูปที่มี (BUGS ข้อ 584.90 · เดิม เปลี่ยนรูป ชวนเข้าใจผิด) */}
+          <button type="button" className="btn btn-ghost btn-sm" title="เลือกรูปจากเครื่องแล้วครอป ได้รูปเพิ่มและใช้รูปนั้น รูปเดิมยังอยู่" onClick={() => void pickPhoto()}>
+            <IcPoster size={13} />ใส่รูปเอง
+          </button>
+          {list.length > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm" title="ครอปจากปกหนังเรื่องแรกของนักแสดงคนนี้" onClick={() => void cropFromFirstCover()}>
+              <IbCrop size={13} />ครอปจากปก
+            </button>
+          )}
+        </>} />
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10 }}>
           <div className="javact-dname" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }} data-jav-act-dname>{p.name}</div>
@@ -83,26 +98,16 @@ export default function JavActressDetail(p: {
           </button>
         </div>
 
-        <div className="small" style={{ color: "var(--txt2)", marginTop: 2 }}>
-          {list.length} เรื่องในคลัง{studios.length > 0 ? ` ค่าย ${studios.join(", ")}` : ""}
+        {/* ค่ายเป็นป้ายสีฟ้าแบบเดียวกับใต้โปสเตอร์และหน้ารายละเอียดหนัง (BUGS ข้อ 584.221 พี่กัน "ค่ายต้องสีฟ้านี่" · กฎสีข้อ 584.170) */}
+        <div className="small javact-studios" style={{ color: "var(--txt2)", marginTop: 2 }} data-jav-act-studios>
+          <span>{list.length} เรื่องในคลัง</span>
+          {studios.map((s) => <span key={s} className="javmeta-studio javact-studio">{s}</span>)}
         </div>
 
         <JavActressAliases name={p.name} javMap={p.javMap} />
         {/* อายุ ส่วนสูง สัดส่วน คัพ จาก minnano-av (BUGS ข้อ 584.94) */}
         <JavActressProfile name={p.name} javMap={p.javMap} />
 
-        <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
-          {/* ปุ่มดูบนชั้นวางเอาออก งานซ้ำกับปุ่มดูหนังบนการ์ด กดตอนดูหนังของคนนั้นอยู่แล้วไม่มีอะไรเปลี่ยน (BUGS ข้อ 584.120 พี่กัน "เอาออก") */}
-          {/* ชื่อ ใส่รูปเอง ทุกที่ เลือกไฟล์แล้วครอป ได้รูปเพิ่ม ไม่ได้สลับรูปที่มี (BUGS ข้อ 584.90 · เดิม เปลี่ยนรูป ชวนเข้าใจผิด) */}
-          <button type="button" className="btn btn-ghost btn-sm" title="เลือกรูปจากเครื่องแล้วครอป ได้รูปเพิ่มและใช้รูปนั้น รูปเดิมยังอยู่" onClick={() => void pickPhoto()}>
-            <IcPoster size={13} />ใส่รูปเอง
-          </button>
-          {list.length > 0 && (
-            <button type="button" className="btn btn-ghost btn-sm" title="ครอปจากปกหนังเรื่องแรกของนักแสดงคนนี้" onClick={() => void cropFromFirstCover()}>
-              <IbCrop size={13} />ครอปจากปก
-            </button>
-          )}
-        </div>
 
         <div style={{ fontWeight: 700, fontSize: 13, marginTop: 14, marginBottom: 6, color: "var(--txt2)" }}>
           รายการหนัง ({list.length})

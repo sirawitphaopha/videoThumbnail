@@ -59,6 +59,8 @@ export const THANKS: { title: string; note: string; files?: string[]; rows: { na
     // เว็บที่ตัวดึงข้อมูลเรียกจริงทุกเว็บ แยกตามงาน (BUGS ข้อ 584.105 พี่กัน "หน้าขอบคุณ ใส่เว็บด้วยนะ" · เดิมมีแค่ห้าเว็บแรก)
     { icon: <IcPoster />, name: "r18.dev, JavDB, JavBus, JavLibrary, MGStage", what: "แหล่งข้อมูลเรื่องหลักและมาตรฐานรหัสหนังญี่ปุ่น\nโหมดดึงข้อมูลออนไลน์แบบ Opt-in", tag: "แหล่งข้อมูล", url: "r18.dev, javdb.com, javbus.com, javlibrary.com, mgstage.com" },
     { icon: <IcPoster />, name: "JAV321, libredmm, AV Entertainment, DLgetchu, FC2", what: "แหล่งข้อมูลเรื่องสำรอง\nเรื่องที่เว็บหลักไม่มี และเรื่องค่ายสมัครเล่น", tag: "แหล่งข้อมูล", url: "jav321.com, libredmm.com, aventertainments.com, dl.getchu.com, adult.contents.fc2.com" },
+    // av-wiki ชื่อนักแสดงจริงของหนังสมัครเล่น (BUGS ข้อ 584.131)
+    { icon: <IcPoster />, name: "AV女優の名前が知りたい！ (av-wiki)", what: "ชื่อนักแสดงจริงของหนังสมัครเล่น\nเช่น 200GANA SIRO ที่เว็บอื่นไม่บอก", tag: "แหล่งข้อมูล", url: "av-wiki.net" },
     { icon: <IcPoster />, name: "1Pondo, Caribbeancom, Tokyo-Hot", what: "ข้อมูลเรื่องค่ายไม่เซ็นเซอร์", tag: "แหล่งข้อมูล", url: "1pondo.tv, caribbeancom.com, my.tokyo-hot.com" },
     { icon: <IcPoster />, name: "DMM, XCITY, av-channel", what: "ปกความละเอียดสูง กับรูปนักแสดง", tag: "แหล่งข้อมูล", url: "pics.dmm.co.jp, xcity.jp, av-channel.com" },
     { icon: <IcPoster />, name: "みんなのAV (minnano-av)", what: "ประวัตินักแสดง วันเกิด ส่วนสูง สัดส่วน คัพ ชื่ออื่น\nฐานข้อมูลที่ผู้ใช้ช่วยกันเขียนแบบวิกิ อ่านผ่านหน้าต่างเว็บ", tag: "แหล่งข้อมูล", url: "minnano-av.com" },

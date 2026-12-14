@@ -79,7 +79,10 @@ export type LatestItem = { code: string; title: string; date: string; thumbUrl: 
 export type PrefixRow = { label: string; prefix: string; source: string; builtin: boolean };
 
 /** ประวัตินักแสดงจาก minnano-av (actress_profile.rs) ค่าที่เว็บไม่มีเป็นค่าว่างหรือ 0 */
-export type ActressProfile = { kanji: string; kana: string; roman: string; aliases: string[]; birth: string; height: number; bust: number; waist: number; hip: number; cup: string; blood: string; hometown: string; agency: string; active: string; debut: string; tags: string[]; photo: string; url: string; at: string };
+export type ActressProfile = { kanji: string; kana: string; roman: string; aliases: string[]; birth: string; height: number; bust: number; waist: number; hip: number; cup: string; blood: string; hometown: string; agency: string; active: string; debut: string; tags: string[]; photo: string; url: string; at: string;
+  /** ข้อมูลเพิ่ม BUGS ข้อ 584.185 · ชื่อเล่น ชื่ออื่นพร้อมป้าย ช่วงที่เล่นทุกช่วง วันเดบิวต์ ราศี · ประวัติเก่าไม่มีช่องเหล่านี้ */
+  nicknames?: string[]; aliasNotes?: AliasNote[]; periods?: string[]; debutDate?: string; zodiac?: string };
+export type AliasNote = { name: string; kana: string; roman: string; note: string };
 
 /** ผลทดสอบเว็บดึงข้อมูล (site_health.rs · BUGS ข้อ 584.130) */
 export type SiteResult = { site: string; code: string; status: "ok" | "notfound" | "blocked" | "down" | "skip"; ms: number; msg: string; fields: number; at: string };
@@ -160,6 +163,14 @@ export const javApi = {
   actressProfileRead: () => call<ActressProfile>("jav_actress_profile_read"),
   actressProfileMatch: (profile: ActressProfile, names: string[]) => call<string[] | null>("jav_actress_profile_match", { profile, names }).then((x) => x ?? []),
   actressProfileSave: (name: string, profile: ActressProfile) => call<void>("jav_actress_profile_save", { name, profile }),
+  /** ตั้งชื่อหลักใหม่ ย้ายประวัติกับไฟล์รูปตาม คืนคู่ที่อยู่รูปเดิมกับใหม่ (BUGS ข้อ 584.188 actress_rename.rs) */
+  /** จดลำดับชื่อนามสกุลก่อนที่ยืนยันแล้ว แก้ชื่อทุกเรื่องในคลัง คืนจำนวนเรื่องที่แก้ (BUGS ข้อ 584.189 names_order.rs) */
+  /** ชั้นสแกนบนหน้าเว็บตอนอ่านประวัติ (BUGS ข้อ 584.205) */
+  webScanFx: (on: boolean, label = "") => call<void>("jav_web_scan_fx", { on, label }),
+  actressSetOrder: (roman: string, kanji: string) => call<number | null>("jav_actress_set_order", { roman, kanji }).then((x) => x ?? 0),
+  actressSetMain: (old: string, next: string) => call<[string, string][] | null>("jav_actress_set_main", { old, new: next }).then((x) => x ?? []),
+  /** อ่านหน้า minnano-av ที่เปิดอยู่หนึ่งขั้น ไม่บันทึก (ดึงประวัติทุกคน BUGS ข้อ 584.119) */
+  actressProfileStep: (want: string) => call<ProfileStep>("jav_actress_profile_step", { want }),
   actressPhotoPending: (name: string, urls: string[]) => call<number | null>("jav_actress_photo_pending", { name, urls }).then((x) => x ?? 0),
   cacheClear: () => call<number>("jav_cache_clear"),
   cacheInfo: () => call<{ files: number; bytes: number }>("jav_cache_info"),
@@ -215,3 +226,6 @@ export const browserApi = {
   dismissBlocked: () => call<void>("jav_browser_dismiss_blocked"),
   openExternal: (url?: string) => call<void>("jav_browser_open_external", { url: url ?? null }),
 };
+
+/** ผลอ่านหน้า minnano-av หนึ่งขั้น · profile ได้ประวัติ · hop พาไปหน้าของคนที่ชื่อตรงแล้ว เรียกซ้ำ · many เจอหลายคน · none ไม่เจอ */
+export type ProfileStep = { kind: "profile" | "hop" | "many" | "none"; profile: ActressProfile | null; candidates: { name: string; url: string }[]; url: string };

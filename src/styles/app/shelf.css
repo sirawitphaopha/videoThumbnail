@@ -117,12 +117,23 @@
 
 /* แผงรายละเอียด (ต้นแบบบรรทัด 90–105) */
 .detail { width: 320px; flex: none; background: var(--win); border-left: 1px solid var(--line); padding: 18px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+/* จอ 1920 × 1080 (หน้าต่างกว้างตั้งแต่ 1800) แผงกว้างขึ้น ชื่อเรื่องยาวไม่ตัดหลายบรรทัด · จอเล็กกว่านั้นคง 320 (BUGS ข้อ 584.146 พี่กัน "เฉพาะจอนี้นะ จอเล็กกว่านั้นคงเดิม") */
+@media (min-width: 1800px) { .detail { width: 420px; } }
 /* หัวแผงขวา ปุ่มปิด (คิว 6 แผงขึ้นเฉพาะตอนกดเลือกเรื่อง) */
 .dhead { display: flex; align-items: center; justify-content: space-between; margin: -6px -4px -4px 0; font-size: 13px; font-weight: 600; color: var(--txt3); }
 .dclose { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e8cdd6; background-color: #fff; color: var(--txt2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background-color .15s, color .15s; }
 .dclose:hover { background-color: #faedf1; color: var(--accent-ink); }
 .dclose:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent-d); }
 .dposter { width: 200px; height: 300px; border-radius: 0; margin: 0 auto; box-shadow: 0 2px 4px rgba(60,25,40,.2), 0 8px 20px rgba(60,25,40,.16); object-fit: cover; display: block; flex: none; }
+/* ปุ่มถัดไปขอบขวาของปก สลับปกตั้งกับปกนอน (BUGS ข้อ 584.161) */
+.dcover { position: relative; }
+/* เรื่องที่สลับปกได้ กันที่สูงเท่าปกตั้ง 300 ปกนอนอยู่กลาง ชื่อเรื่องข้างล่างไม่ขยับตอนสลับ (BUGS ข้อ 584.166.1 พี่กัน "ชื่อเรื่องยังขยับขึ้นลงอยู่เลย") */
+.dcover.flip { height: 300px; flex: none; display: flex; align-items: center; justify-content: center; }
+/* ปกนอนในแผงรายละเอียดกว้างเต็มแผง ไม่ย่อ (BUGS ข้อ 584.166 พี่กัน "ไม่ย่อภาพตอนเป็นแนวนอน" · เดิม link.css ล็อก 290 กับ graph.css max-width 290) */
+.detail .dpbig:has(> .dposter.wide) { width: 100%; }
+.detail .dpbig .dposter.wide { width: 100%; max-width: none; }
+.dcover-next { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 32px; height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.92); color: var(--accent-ink); cursor: pointer; box-shadow: 0 2px 8px rgba(60,25,40,.15); }
+.dcover-next:hover { background: var(--accent-soft); border-color: var(--accent); }
 .dposter.none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: repeating-linear-gradient(135deg, #fff 0 10px, #fbf2f5 10px 20px); border: 2px dashed #eeb3c8; box-shadow: none; color: var(--txt3); font-size: 13px; }
 .fname { display: flex; align-items: flex-start; gap: 6px; }
 .fname .nm { font-weight: 600; font-size: 15px; line-height: 1.6; word-break: break-word; flex: 1; }

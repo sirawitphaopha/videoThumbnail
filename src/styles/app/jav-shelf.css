@@ -8,7 +8,10 @@
 .javbn1-code { font-weight: 700; color: var(--txt); white-space: nowrap; flex: none; }
 .javbn1-act { font-size: 12px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; min-width: 0; }
 .javmeta-row { display: flex; align-items: center; gap: 5px; margin: 2px 0 3px; min-height: 18px; overflow: hidden; }
-.javmeta-studio { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); white-space: nowrap; flex: none; }
+/* สีฟ้าของค่าย ป้าย ซีรีส์ ชื่อตัวแปรของตัวเองที่ระบบโทน (tones.ts) ไม่แปลง · เดิมใช้ --info-soft --info-ink ที่โทนแปลงเป็นชมพู ขอบยังฟ้า ได้ชิปสองสี
+   (BUGS ข้อ 584.170 พี่กัน "ถ้าจะเอาขอบฟ้า ก็ปุ่มฟ้าไปเลยดีไหม" · "เปลี่ยนที่ใต้โปสเตอร์ที่ชั้นด้วย") */
+:root { --jav-blue-bg: #e4effb; --jav-blue-line: #8dbbe8; --jav-blue-ink: #2f6496; }
+.javmeta-studio { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 4px; background: var(--jav-blue-bg); border: 1px solid var(--jav-blue-line); color: var(--jav-blue-ink); white-space: nowrap; flex: none; }
 .javmeta-empty { font-size: 11px; color: var(--txt3); }
 .javcard { background: var(--win2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0 12px; display: flex; flex-direction: column; gap: 7px; }
 .javcard-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -24,6 +27,44 @@
 .javchip-heart:hover { background: rgba(194, 48, 79, .08); color: #c2304f; }
 /* ชิปที่กำลังกรองอยู่ พื้นเข้มตัวขาว กดซ้ำเลิกกรอง (BUGS ข้อ 584.36) */
 .javchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* กรอบแท็กในแผงรายละเอียด หัวกรอบมีปุ่มซ่อนแท็กคุณภาพ (BUGS ข้อ 584.159) */
+.javtagbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px; background: #fff; display: grid; gap: 8px; }
+.javtagbox-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--txt2); }
+.javtagbox-q { height: 26px; padding: 0 8px; font-size: 12px; font-weight: 500; }
+.javtagbox-qlbl { display: inline-grid; }
+.javtagbox-qlbl > span { grid-area: 1 / 1; text-align: center; }
+.javtagbox-qlbl > span.off { visibility: hidden; }
+.javtagbox-q.on { background: var(--accent-soft); color: var(--accent-ink); }
+/* แท็ก (BUGS ข้อ 584.145 584.149) ใส่เองขอบเขียว · ซ่อนทั้งคลังจาง · แนะนำจากชื่อเรื่องเส้นประ (คลาส suggest ห้ามใช้ tip ชนกล่องอธิบายของ graph.css ป้ายลอยไปมุมบน) · ปุ่มเพิ่มแท็กเส้นประชมพู */
+.javchip.mine { border-color: #5aa27a; color: #22663d; background: #eef8f1; }
+.javchip.dim { opacity: .5; }
+.javchip.suggest { border-style: dashed; color: var(--txt3); background: transparent; cursor: pointer; }
+.javchip.suggest:hover { color: #22663d; border-color: #5aa27a; }
+.javchip.add { gap: 3px; border-style: dashed; border-color: var(--accent); color: var(--accent-ink); background: transparent; cursor: pointer; }
+.javchip.add:hover { background: var(--accent-soft); }
+.javchip.add.off { opacity: .45; cursor: not-allowed; }
+.javtag-pick-list { display: grid; gap: 2px; max-height: 260px; overflow: auto; }
+.javtag-pick-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.javtag-pick-row:hover { background: var(--accent-soft); }
+.javtag-pick-row.off .javtag-pick-name { text-decoration: line-through; color: var(--txt3); }
+.javtag-pick-name { font-weight: 600; white-space: nowrap; }
+.javtag-pick-mean { color: var(--txt3); font-size: 12px; }
+.javtag-src { font-size: 11px; padding: 0 6px; border-radius: 4px; background: #eef0f4; color: #4b5563; white-space: nowrap; }
+.javtag-src.mine { background: #eef8f1; color: #22663d; }
+.javtag-pool { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; max-height: 180px; overflow: auto; }
+.javtag-pool .javchip { cursor: pointer; }
+.javtag-pick-row.web { opacity: .7; }
+.javtags-table td { vertical-align: top; }
+.javtags-table tr.dim td { color: var(--txt3); }
+.javtags-words { color: var(--txt2); font-size: 12px; }
+.javtag-word { display: inline-block; margin: 0 4px 3px 0; padding: 0 6px; border-radius: 4px; background: #f3f3f5; color: var(--txt2); white-space: nowrap; }
+.javtag-cat { flex-basis: 100%; font-size: 11.5px; font-weight: 600; color: var(--txt2); margin-top: 6px; }
+.javtag-cat:first-child { margin-top: 0; }
+.javtags-cat td { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; font-size: 12.5px; padding-top: 6px; padding-bottom: 6px; }
+.javtag-word-x { background: none; border: 0; padding: 0 0 0 5px; color: var(--txt3); cursor: pointer; display: inline-flex; vertical-align: middle; }
+.javtag-word-x:hover { color: #c2304f; }
+.javtag-word.hint { background: #fff; border: 1px dashed var(--line); }
+.javtags-acts { display: flex; gap: 4px; justify-content: flex-end; }
 /* ชื่อเก่าต่อท้ายชื่อในชิปนักแสดง สีจาง (BUGS ข้อ 584.46) */
 .javchip-alias { margin-left: 4px; font-weight: 400; color: var(--txt3); }
 .javchip.on .javchip-alias { color: rgba(255, 255, 255, .8); }
@@ -102,7 +143,9 @@
 .javact-name { font-weight: 700; font-size: 14px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .javact-acts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
 .javact-acts .btn { padding: 0 8px; min-width: 0; }
-.javchip.studio { background: var(--info-soft); border-color: var(--info); color: var(--info-ink); font-weight: 600; cursor: pointer; }
+.javchip.studio { background: var(--jav-blue-bg); border-color: var(--jav-blue-line); color: var(--jav-blue-ink); font-weight: 600; cursor: pointer; }
+.javchip.studio:hover { border-color: var(--jav-blue-ink); }
+.javchip.studio.on { background: var(--jav-blue-ink); border-color: var(--jav-blue-ink); color: #fff; }
 .javchip-k { font-weight: 500; opacity: .7; margin-right: 5px; white-space: nowrap; flex-shrink: 0; }
 .javpill { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 700; }
 .javpill.code { background: var(--accent-soft); color: var(--accent-ink); }
@@ -230,7 +273,7 @@
 /* ตัวอ่านกับผลตรวจชื่อในหน้าต่างตรวจประวัติ ตรงสีเขียว สลับหรือสะกดต่างสีส้ม (BUGS ข้อ 584.133.1) */
 .jprof-kana { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; padding: 8px 10px; border-radius: 8px; background: var(--bg2, #faf3f6); font-size: 13px; }
 .jprof-judge { flex-basis: 100%; font-size: 12.5px; }
-.jprof-kana.ok .jprof-judge { color: #2f7d4f; }
+.jprof-kana.ok .jprof-judge, .jprof-kana.alias .jprof-judge { color: #2f7d4f; }
 .jprof-kana.swapped .jprof-judge, .jprof-kana.spelling .jprof-judge, .jprof-kana.unsplit .jprof-judge { color: #b5651d; font-weight: 600; }
 /* ทดสอบเว็บดึงข้อมูล ตารางวันนี้ กับตารางจุดย้อนหลังหนึ่งเดือน (BUGS ข้อ 584.130) */
 .sitehealth-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
@@ -257,3 +300,76 @@
 .sh-dot.sh-blocked { background: #e08a2c; }
 .sh-dot.sh-down { background: #d0435d; }
 .sh-dot.sh-skip, .sh-dot.sh-none { background: #e2e2e2; }
+
+/* ชื่ออื่นทุกชื่อในแผงประวัติ ตั้งเป็นชื่อหลักได้ (BUGS ข้อ 584.188 JavMainNames.tsx) */
+.javact-mainnames { display: grid; gap: 4px; margin-top: 10px; }
+.javact-mainnames-h { font-size: 12.5px; font-weight: 600; color: var(--txt2); }
+.javact-mainnames-h span { font-weight: 400; color: var(--txt3); margin-left: 6px; }
+.javact-mainname { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.javact-mainname-n { flex: 1; min-width: 0; }
+.javact-mainname-note { margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 11.5px; background: var(--bg2, #f3eef1); color: var(--txt2); }
+
+/* รูปนักแสดงในหน้าต่างดึงประวัติหลายคน (BUGS ข้อ 584.197) · รูปที่เลือกใช้ของคนนั้น ไม่มีรูปขึ้นตัวแรกของชื่อ */
+.javprof-bulk td.jpb-photo { width: 44px; padding-right: 0; }
+.javprof-bulk td.jpb-photo img, .javprof-bulk td.jpb-photo span { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; object-position: top; display: grid; place-items: center; background: var(--bg2, #f3eef1); color: var(--txt3); font-weight: 600; }
+/* กดทั้งแถวก็ติ๊กได้ ชี้แล้วแถวเปลี่ยนสีในโทนชมพู (BUGS ข้อ 584.198) */
+.javprof-bulk tr.jpb-click { cursor: pointer; }
+.javprof-bulk tr.jpb-click:hover td { background: var(--pink-50, #fdf2f6); }
+/* ช่องผลในหน้าต่างดึงประวัติ ป้ายซ้อนกันชิดซ้าย ผลตรวจชื่อเป็นป้ายเส้นขอบ เขียวมั่นใจ ส้มต้องดู (BUGS ข้อ 584.199) */
+.javprof-bulk .jpb-result { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.javprof-bulk .jpb-verdict { background: transparent; border: 1px solid currentColor; line-height: 18px; }
+.javprof-bulk .jpb-verdict.sure { color: #22663d; }
+.javprof-bulk .jpb-verdict.check { color: #9a4b0b; }
+.javprof-bulk .jpb-note { color: var(--txt2); white-space: normal; }
+/* รายละเอียดเต็มของประวัติที่อ่านได้ ดูอย่างเดียว ไม่มีขีดฆ่าแบบช่องที่ไม่ติ๊กของหน้าต่างตรวจ (BUGS ข้อ 584.200.1) */
+.jpd-list { display: grid; border: 1px solid var(--line, #f0dbe3); border-radius: 10px; overflow: hidden; text-align: left; }
+.jpd-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 7px 12px; font-size: 13.5px; }
+.jpd-row + .jpd-row { border-top: 1px solid var(--line, #f0dbe3); }
+.jpd-k { color: var(--txt3); }
+.jpd-v { color: var(--txt); font-weight: 600; }
+/* ป้ายกำลังอ่านในแถว มีแสงกวาดแบบเดียวกับแถวสแกนในหน้าต่างเว็บ (BUGS ข้อ 584.201) */
+.javprof-bulk .sh-chip.sh-run { position: relative; overflow: hidden; background: var(--accent-soft, #fbe7ef); color: var(--accent-ink, #9b2f5c); }
+.javprof-bulk .sh-chip.sh-run::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60%; left: -60%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent); animation: jpb-sweep 1.2s ease-in-out infinite; }
+@keyframes jpb-sweep { to { left: 110%; } }
+@media (prefers-reduced-motion: reduce) { .javprof-bulk .sh-chip.sh-run::after { animation: none; } }
+/* ตารางดึงประวัติ ความกว้างคอลัมน์ตายตัว (BUGS ข้อ 584.206 พี่กัน "ห้ามมีอะไรเปลี่ยนที่") */
+.javprof-bulk { table-layout: fixed; width: 100%; }
+.javprof-bulk col.jpb-c-check { width: 36px; }
+.javprof-bulk col.jpb-c-photo { width: 52px; }
+.javprof-bulk col.jpb-c-name { width: 190px; }
+.javprof-bulk col.jpb-c-res { width: 120px; }
+.javprof-bulk th, .javprof-bulk td { text-align: left; vertical-align: top; }
+.javprof-bulk td.nw { overflow: hidden; text-overflow: ellipsis; }
+.javprof-bulk td:first-child, .javprof-bulk th:first-child { text-align: center; }
+/* รายชื่อคนที่ติ๊กไว้ในหน้าต่างถามก่อนปิด (BUGS ข้อ 584.211) */
+.jpb-asklist { display: flex; flex-wrap: wrap; gap: 6px; }
+.jpb-askname { padding: 2px 10px; border-radius: 99px; background: var(--accent-soft, #fbe7ef); color: var(--accent-ink, #9b2f5c); font-weight: 600; font-size: 12.5px; }
+/* ปุ่มดึงประวัติของคนเดียวระหว่างดึง แสงกวาดแบบเดียวกับป้ายกำลังอ่าน (BUGS ข้อ 584.210.2) */
+.jav-scan-btn { position: relative; overflow: hidden; }
+.jav-scan-btn::after { content: ""; position: absolute; top: 0; bottom: 0; width: 50%; left: -50%; background: linear-gradient(90deg, transparent, rgba(232, 92, 145, .35), transparent); animation: jpb-sweep 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .jav-scan-btn::after { animation: none; } }
+/* แถวรูปโปรไฟล์ในหน้าต่างตรวจทีละคน (BUGS ข้อ 584.213) */
+.jprof-photo { display: flex; align-items: center; gap: 12px; }
+.jprof-photo .jprof-photo-img { width: 72px; height: 96px; object-fit: cover; object-position: top; border-radius: 8px; flex: none; }
+.jprof-photo-wait { width: 72px; height: 96px; flex: none; display: grid; place-items: center; text-align: center; font-size: 11px; color: var(--txt3); background: var(--bg2, #f3eef1); border-radius: 8px; padding: 4px; box-sizing: border-box; }
+.jprof-photo .small { color: var(--txt3); font-weight: 400; }
+/* กรอบตารางประวัติในแผงนักแสดง เส้นชมพูมุมมน เส้นคั่นแถว แบบตารางในหน้าต่างรายละเอียด (BUGS ข้อ 584.215) */
+.javact-prof-box { border: 1px solid var(--line, #f0dbe3); border-radius: 10px; overflow: hidden; }
+.javact-prof-box .javact-prof-row { padding: 5px 10px; }
+.javact-prof-box .javact-prof-row + .javact-prof-row { border-top: 1px solid var(--line, #f0dbe3); }
+/* รูปโปรไฟล์กดขยาย ไอคอนขยายมุมขวาล่าง (BUGS ข้อ 584.216) */
+.jprof-photo-btn { position: relative; padding: 0; border: 0; background: none; cursor: zoom-in; flex: none; border-radius: 8px; }
+.jprof-photo-btn:hover img { filter: brightness(1.06); box-shadow: 0 0 0 2px var(--accent, #d6457f); }
+.jprof-photo-side { display: grid; gap: 6px; justify-items: start; }
+/* ตัวรูปขยายของรูปนักแสดงใหญ่ เต็มกรอบรูป ปุ่มมุมขวาล่างของรูป (BUGS ข้อ 584.218) */
+.javact-detail-photo .javact-photo-hb { width: 100%; height: 100%; }
+.javact-detail-photo.has { cursor: zoom-in; }
+/* แถวปุ่มรูปใต้รูปใหญ่ (BUGS ข้อ 584.220) */
+.javact-photo-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+/* ค่ายในแผงนักแสดง ป้ายสีฟ้า ไม่ใช่ปุ่ม (BUGS ข้อ 584.221) */
+.javact-studios { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.javact-studio { font-size: 11.5px; padding: 1px 7px; }
+/* ป้ายผลตรวจชื่อต่อท้ายตัวอ่านในแผงประวัติ (BUGS ข้อ 584.225) */
+.jav-namemark { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 0 7px; border-radius: 99px; border: 1px solid currentColor; font-size: 11px; font-weight: 600; line-height: 18px; vertical-align: 1px; white-space: nowrap; }
+.jav-namemark.sure { color: #22663d; background: #eaf6ee; }
+.jav-namemark.check { color: #9a4b0b; background: #fdf1e6; }

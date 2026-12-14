@@ -18,7 +18,9 @@ export type DdOption<T extends string> = { value: T; label: string; group?: stri
   /** ป้ายเล็กหน้าชื่อ แบบป้าย PNG ของเมนูคลิกขวา เช่น จับคู่ (BUGS ข้อ 272) */
   lead?: string;
   /** เหตุผลที่เลือกแถวนี้ไม่ได้ · แถวจาง ชี้แล้วขึ้นเหตุผล กดไม่เลือก */
-  off?: string };
+  off?: string;
+  /** คำอธิบายตอนชี้ และค้นด้วยคำนี้ได้ เช่น ความหมายของแท็ก (BUGS ข้อ 584.145) */
+  hint?: string };
 
 export default function Dropdown<T extends string>(p: {
   options: DdOption<T>[];
@@ -55,7 +57,7 @@ export default function Dropdown<T extends string>(p: {
   // โฟกัสช่องค้นโดยไม่ให้หน้าเลื่อน (autoFocus ทำให้หน้าเลื่อนนิดหนึ่ง ตัวปิดเมนูตอนหน้าเลื่อนเลยปิดเมนูทันที เจอตอนตรวจ)
   useEffect(() => { if (!open || !p.search) return; const id = requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(id); }, [open, p.search]);
   const words = qy.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const list = words.length ? p.options.filter((o) => { const t = `${o.label} ${o.group ?? ""} ${o.sub ?? ""}`.toLowerCase(); return words.every((w) => t.includes(w)); }) : p.options;
+  const list = words.length ? p.options.filter((o) => { const t = `${o.label} ${o.group ?? ""} ${o.sub ?? ""} ${o.hint ?? ""}`.toLowerCase(); return words.every((w) => t.includes(w)); }) : p.options;
   const wrap = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -181,7 +183,7 @@ export default function Dropdown<T extends string>(p: {
               role="option"
               aria-selected={o.value === p.value}
               aria-disabled={o.off ? true : undefined}
-              title={o.off || undefined}
+              title={o.off || o.hint || undefined}
               className={"opt" + (o.value === p.value ? " on" : "") + (i === hi ? " hi" : "") + (o.off ? " off" : "")}
               onMouseEnter={() => setHi(i)}
               onMouseLeave={() => setHi(-1)}

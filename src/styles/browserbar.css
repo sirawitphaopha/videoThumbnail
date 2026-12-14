@@ -37,3 +37,18 @@ body:has(.bbar) { background: var(--win2); }
 .bbar-tools-msg.ok { color: #1f7a3f; }
 .bbar-tools-msg.warn { color: #a8243f; }
 .bbar-tools-msg.info { color: var(--txt2); }
+
+/* แถวสแกนระหว่างดึงประวัติหลายคน (BUGS ข้อ 584.201) · แสงกวาดซ้ายไปขวาวนทุก 1.6 วินาที จุดกะพริบ แถบความคืบหน้าล่าง */
+.bbar-scan { position: relative; gap: 10px; }
+.bbar-scan-sweep { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.bbar-scan-sweep::before { content: ""; position: absolute; top: 0; bottom: 0; width: 38%; left: -40%;
+  background: linear-gradient(90deg, transparent, rgba(232, 92, 145, .22) 45%, rgba(232, 92, 145, .45) 50%, rgba(232, 92, 145, .22) 55%, transparent);
+  animation: bbar-scan 1.6s cubic-bezier(.45, .05, .35, 1) infinite; }
+@keyframes bbar-scan { to { left: 102%; } }
+.bbar-scan-dot { position: relative; flex: none; width: 9px; height: 9px; margin-left: 4px; border-radius: 50%; background: var(--accent, #d6457f); animation: bbar-dot 1s ease-in-out infinite; }
+@keyframes bbar-dot { 50% { transform: scale(.6); opacity: .45; } }
+.bbar-scan-t { position: relative; color: var(--accent-ink); }
+.bbar-scan-n { position: relative; flex: none; color: var(--accent-ink); opacity: .75; font-variant-numeric: tabular-nums; }
+.bbar-scan-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(214, 69, 127, .15); }
+.bbar-scan-bar span { display: block; height: 100%; background: var(--accent, #d6457f); transition: width .5s ease; }
+@media (prefers-reduced-motion: reduce) { .bbar-scan-sweep::before, .bbar-scan-dot { animation: none; } }

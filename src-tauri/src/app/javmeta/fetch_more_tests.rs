@@ -16,14 +16,16 @@ fn first_sites_by_code_kind() {
 
 #[test]
 fn late_sites_by_code_kind() {
-    assert_eq!(late_site_names("standard", true), vec!["Jav321", "libredmm", "DLgetchu"]);
+    assert_eq!(late_site_names("standard", true), vec!["Jav321", "libredmm", "DLgetchu", "av-wiki"]);
     // ไม่มีรหัสภายในข้าม Jav321
-    assert_eq!(late_site_names("standard", false), vec!["libredmm", "DLgetchu"]);
+    assert_eq!(late_site_names("standard", false), vec!["libredmm", "DLgetchu", "av-wiki"]);
     assert_eq!(late_site_names("fc2", true), vec!["libredmm"]);
+    // หนังสมัครเล่นของ MGStage ลอง av-wiki (BUGS ข้อ 584.131)
+    assert_eq!(late_site_names("mgs", false), vec!["av-wiki"]);
     assert_eq!(late_site_names("uncensored", false), vec!["AVEntertainment"]);
-    assert!(late_site_names("mgs", true).is_empty());
+    assert_eq!(late_site_names("mgs", true), vec!["av-wiki"]);
     let cids = vec!["ssis00001".to_string()];
-    assert_eq!(late_sources("standard", "SSIS-001", "m", "", &cids).iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec!["Jav321", "libredmm", "DLgetchu"]);
+    assert_eq!(late_sources("standard", "SSIS-001", "m", "", &cids).iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec!["Jav321", "libredmm", "DLgetchu", "av-wiki"]);
     assert_eq!(late_sources("uncensored", "HEYZO-1234", "m", "", &[]).iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec!["AVEntertainment"]);
 }
 

@@ -11,7 +11,7 @@ export const JAV_FIELDS: [string, string][] = [
   ["director", "ผู้กำกับ"], ["runtime", "ความยาว"], ["rating", "คะแนน"], ["plot", "เรื่องย่อ"],
 ];
 // ต้องตรงกับ SITES ใน merge.rs ทุกตัวตามลำดับ (เว็บที่เพิ่มตาม Javinizer ต่อท้าย BUGS ข้อ 471.3)
-export const JAV_SITES = ["MGStage", "FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary", "Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot", "libredmm", "AVEntertainment", "DLgetchu"];
+export const JAV_SITES = ["MGStage", "FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary", "Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot", "libredmm", "AVEntertainment", "DLgetchu", "av-wiki"];
 /** เว็บที่ให้แค่ปกความละเอียดสูง (fetch_hires.rs) ไม่อยู่ในรายชื่อเว็บต่อช่อง */
 export const HIRES_SITES = ["XCITY", "av-channel"];
 const AUTO = "";

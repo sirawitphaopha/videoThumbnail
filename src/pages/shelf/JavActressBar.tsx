@@ -4,14 +4,16 @@ import Dropdown from "../../components/Dropdown";
 import { IbEraser, IcLike, LIKE_PINK } from "../../components/icons";
 import type { JavMeta } from "../../lib/api";
 import { FetchAllPhotos } from "./JavActressPhotos";
+import { FetchAllProfiles } from "./JavProfileBulk";
 import type { AgeBand, CupBand, HeightBand } from "../../lib/actressProfiles";
+import { ERA_OPTIONS, ZODIACS, zodiacLabel, type EraBand } from "../../lib/zodiac";
 
-export type ActFilter = { favOnly: boolean; studio: string; photo: "all" | "has" | "none" | "web" | "own"; sort: "name" | "count"; age: AgeBand; height: HeightBand; cup: CupBand; bust: string; waist: string; hip: string };
-export const NO_ACT_FILTER: ActFilter = { favOnly: false, studio: "", photo: "all", sort: "name", age: "", height: "", cup: "", bust: "", waist: "", hip: "" };
+export type ActFilter = { favOnly: boolean; studio: string; photo: "all" | "has" | "none" | "web" | "own"; sort: "name" | "count"; age: AgeBand; height: HeightBand; cup: CupBand; bust: string; waist: string; hip: string; era: EraBand; zodiac: string };
+export const NO_ACT_FILTER: ActFilter = { favOnly: false, studio: "", photo: "all", sort: "name", age: "", height: "", cup: "", bust: "", waist: "", hip: "", era: "", zodiac: "" };
 
 export default function JavActressBar(p: { filter: ActFilter; onChange: (f: ActFilter) => void; favCount: number; studios: [string, number][]; names: string[]; javMap: Record<string, JavMeta> }) {
   const f = p.filter;
-  const hasAny = f.favOnly || !!f.studio || f.photo !== "all" || !!f.age || !!f.height || !!f.cup || !!f.bust || !!f.waist || !!f.hip;
+  const hasAny = f.favOnly || !!f.studio || f.photo !== "all" || !!f.age || !!f.height || !!f.cup || !!f.bust || !!f.waist || !!f.hip || !!f.era || !!f.zodiac;
   return (
     <div className="javbar" data-jav-act-bar>
       {/* ปุ่มกรองแบบปุ่มนักแสดงที่ชอบในแถบกรองของคลังหนังผู้ใหญ่ (BUGS ข้อ 584.52) */}
@@ -36,6 +38,10 @@ export default function JavActressBar(p: { filter: ActFilter; onChange: (f: ActF
         options={[{ value: "", label: "เอวทั้งหมด" }, { value: "-54", label: "เอวไม่เกิน 54" }, { value: "55-59", label: "เอว 55 ถึง 59" }, { value: "60-", label: "เอว 60 ขึ้นไป" }, { value: "none", label: "ยังไม่มีข้อมูลเอว" }]} />
       <Dropdown label="กรองสะโพก" value={f.hip} onChange={(v) => p.onChange({ ...f, hip: v })}
         options={[{ value: "", label: "สะโพกทั้งหมด" }, { value: "-84", label: "สะโพกไม่เกิน 84" }, { value: "85-89", label: "สะโพก 85 ถึง 89" }, { value: "90-", label: "สะโพก 90 ขึ้นไป" }, { value: "none", label: "ยังไม่มีข้อมูลสะโพก" }]} />
+      {/* ช่วงที่เล่นกับราศีจากประวัติ minnano-av ราศีมีไอคอน คนที่ไม่มีช่องราศีคิดจากวันเกิด (BUGS ข้อ 584.193) */}
+      <Dropdown label="กรองช่วงที่เล่น" value={f.era} onChange={(v) => p.onChange({ ...f, era: v })} options={ERA_OPTIONS} />
+      <Dropdown label="กรองราศี" value={f.zodiac} onChange={(v) => p.onChange({ ...f, zodiac: v })}
+        options={[{ value: "", label: "ราศีทั้งหมด" }, ...ZODIACS.map((z) => ({ value: z.key, label: zodiacLabel(z) })), { value: "none", label: "ยังไม่มีข้อมูลราศี" }]} />
       <Dropdown label="เรียงนักแสดง" value={f.sort} onChange={(v) => p.onChange({ ...f, sort: v })}
         options={[{ value: "name" as const, label: "เรียงตามชื่อ" }, { value: "count" as const, label: "เรียงตามจำนวนเรื่อง" }]} />
       <button type="button" className={"btn btn-sm " + (hasAny ? "btn-ghost" : "btn-wait")} aria-disabled={!hasAny || undefined} title={hasAny ? "ล้างตัวกรองทุกช่อง กลับไปเห็นนักแสดงทุกคน" : "ยังไม่ได้กรองอะไร"}
@@ -43,6 +49,8 @@ export default function JavActressBar(p: { filter: ActFilter; onChange: (f: ActF
         <IbEraser size={14} />ล้างตัวกรอง
       </button>
       <span style={{ flex: 1 }} />
+      {/* ดึงประวัติทุกคน ขึ้นหน้าต่างให้เลือกก่อนบันทึก (BUGS ข้อ 584.119) */}
+      <FetchAllProfiles names={p.names} javMap={p.javMap} />
       <FetchAllPhotos names={p.names} javMap={p.javMap} />
     </div>
   );

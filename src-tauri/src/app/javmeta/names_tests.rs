@@ -268,3 +268,23 @@ fn split_keeps_single_word_names_and_reads_possessive_and_macron() {
     assert_eq!(spaced_from_text("Asaminami", "Asami Nami\u{2019}s First Time.").as_deref(), Some("Asami Nami"));
     assert_eq!(spaced_from_text("Satoshiori", "Satō Shiori Special").as_deref(), Some("Sato Shiori"));
 }
+
+/// ชื่อที่จดไว้ดีแล้วไม่โดนชื่อติดกันหรือชื่อกลับลำดับจากเว็บจดทับ (Gemini เสนอ BUGS ข้อ 584.208)
+#[test]
+fn known_good_name_is_not_overwritten() {
+    let table = BTreeMap::from([("浅見奈美".to_string(), "Asami Nami".to_string())]);
+    for incoming in ["Asaminami", "Nami Asami"] {
+        let mut list = vec![Actress { kanji: "浅見奈美".into(), romaji: incoming.into(), name: incoming.into(), ..Default::default() }];
+        let added = fix_actresses(&mut list, &table);
+        assert_eq!(list[0].romaji, "Asami Nami", "เว็บส่ง {incoming}");
+        assert!(!added.contains_key("浅見奈美"), "ไม่จดทับตาราง เว็บส่ง {incoming} ได้ {added:?}");
+    }
+}
+
+/// ชื่อเรื่องภาษาอังกฤษว่าง ไม่แตะชื่อ (Gemini เสนอ BUGS ข้อ 584.208)
+#[test]
+fn split_from_empty_title_does_nothing() {
+    let mut list = vec![Actress { romaji: "Asaminami".into(), ..Default::default() }];
+    split_from_title(&mut list, "  ");
+    assert_eq!(list[0].romaji, "Asaminami");
+}

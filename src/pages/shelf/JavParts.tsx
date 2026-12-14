@@ -10,6 +10,7 @@ import { actressLabel, isFavActress, toggleFavActress, useJavMeta } from "../../
 import { aliasesOf } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
 import JavWebDialog from "./JavWebDialog";
+import JavTagChips from "./JavTagChips";
 import JavRefetchFields, { type RefetchField } from "./JavRefetchFields";
 
 export function JavDetailCard(p: {
@@ -77,7 +78,7 @@ export function JavDetailCard(p: {
           <div className="small" style={{ color: "var(--txt2)" }}>วางขาย <span className="nw">{meta.releaseDate}</span></div>
         ) : null}
         {!meta && <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่มีข้อมูลเรื่องนี้ กดแก้ข้อมูลหรืออ่านจากไฟล์ .nfo</div>}
-        {(meta?.actresses.length || meta?.studio || meta?.label || meta?.series || meta?.tags.length) ? (
+        {meta ? (
           <div className="javchips">
             {meta && meta.actresses.length === 0 && (
               // เว็บไม่บอกชื่อนักแสดง กดแล้วเปิดเว็บหาข้อมูล ลากกรอบตรงรายชื่อหรืออ่านทั้งหน้า เติมเฉพาะช่องที่ว่าง (BUGS ข้อ 394.1)
@@ -116,13 +117,12 @@ export function JavDetailCard(p: {
                 <span className="javchip-k">ซีรีส์</span>{meta.series}
               </button>
             )}
-            {meta?.tags.map((t) => (
-              <button key={t} type="button" className={"javchip" + (p.active?.tag === t ? " on" : "")} style={{ cursor: "pointer" }} aria-pressed={p.active?.tag === t} title={p.active?.tag === t ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะแท็กนี้"} onClick={() => p.onFilterTag?.(t)} data-jav-chip-tag>#{t}</button>
-            ))}
           </div>
         ) : null}
+        {/* แท็กในกรอบของตัวเอง (BUGS ข้อ 584.159) รวมกลุ่ม ความหมาย ใส่เอง ซ่อนเฉพาะเรื่อง แนะนำจากชื่อเรื่องญี่ปุ่น คลิกขวาจัดการ (ข้อ 584.145 584.149) */}
+        {meta && <JavTagChips meta={meta} active={p.active?.tag} onFilterTag={p.onFilterTag} />}
         <div className="javcard-acts">
-          {p.onOpenBatch && <button type="button" className="btn btn-main btn-sm" style={{ gridColumn: "1 / -1" }} onClick={p.onOpenBatch}><IcDownload size={13} />ดึงข้อมูลจากรหัส</button>}
+          {p.onOpenBatch && <button type="button" className="btn btn-main btn-sm" style={{ gridColumn: "1 / -1" }} onClick={p.onOpenBatch}><IcDownload size={13} />ดึงข้อมูลจากรหัสหนัง</button>}
           <button type="button" className="btn btn-ghost btn-sm" style={{ gridColumn: "1 / -1" }} onClick={() => setWebOpen(true)}><IcLink size={13} />เปิดเว็บหาข้อมูล (JavBus / JavLibrary)</button>
           {p.onOpenRename && <button type="button" className="btn btn-ghost btn-sm" onClick={p.onOpenRename}><IbPencil size={13} />ตั้งชื่อตามรหัส</button>}
           {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล แบบปุ่มทั้งโปรแกรม (BUGS ข้อ 369.6 เดิมใช้ disabled เฉย ๆ) */}

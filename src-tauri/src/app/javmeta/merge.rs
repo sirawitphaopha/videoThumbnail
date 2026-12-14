@@ -14,7 +14,7 @@ use super::{Actress, CoverSrc, JavMeta};
 pub const FIELDS: [&str; 12] = ["title", "actresses", "cover", "tags", "release", "studio", "label", "series", "director", "runtime", "rating", "plot"];
 /// เว็บที่ตัวดึงรู้จัก ชื่อตรงกับ JavMeta.source ของแต่ละตัวอ่าน
 /// เว็บที่เพิ่มตาม Javinizer ต่อท้าย (BUGS ข้อ 471.3 · fetch_more.rs) ค่ายตระกูล 1Pondo ใส่ชื่อค่ายจริงที่ได้เป็น source
-pub const SITES: [&str; 17] = ["MGStage", "FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary", "Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot", "libredmm", "AVEntertainment", "DLgetchu"];
+pub const SITES: [&str; 18] = ["MGStage", "FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary", "Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot", "libredmm", "AVEntertainment", "DLgetchu", "av-wiki"];
 /// ช่องหลัก ยังว่างอยู่ดึงเว็บถัดไปมาเติม (เมื่อเปิด jav_fill_missing)
 const CORE: [&str; 5] = ["actresses", "cover", "tags", "release", "studio"];
 
@@ -78,6 +78,16 @@ pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<Jav
             .or_else(|| results.iter().find(|m| !empty(m, f)));
         if let Some(src) = chosen {
             take(&mut out, src, f);
+        }
+    }
+    // แท็กรวมทุกเว็บที่ได้ เว็บที่เลือกไว้ (หรือเว็บแรกที่มีแท็ก) ก่อน แล้วเติมของเว็บอื่นที่ยังไม่ซ้ำต่อท้าย ไม่สนตัวพิมพ์กับช่องว่าง
+    // (BUGS ข้อ 584.180 พี่กัน "ทำพร้อมกับระบบ tag ตอนนี้เลย" ข้อเสนอของ Gemini ข้อ 584.165) · ระบบแท็กรวมคำความหมายเดียวกันตอนแสดง
+    for m in results {
+        for tag in &m.tags {
+            let k = super::tags::norm(tag);
+            if !k.is_empty() && !out.tags.iter().any(|x| super::tags::norm(x) == k) {
+                out.tags.push(tag.trim().to_string());
+            }
         }
     }
     // ชื่อเรื่องญี่ปุ่นกับอังกฤษเลือกแยกกัน เว็บที่ตั้งไว้ก่อน ว่างค่อยหาเว็บแรกที่มี · เดิมเลือกคู่กัน เว็บแรกมีแต่ญี่ปุ่น ชื่ออังกฤษจากเว็บถัดไปไม่ถูกเติม (Gemini ชี้ BUGS ข้อ 532)

@@ -34,6 +34,10 @@ fn seed_by_romaji_any(r: &str) -> Option<super::names_seed::SeedActress> {
 
 /// แบ่งชื่ออักษรโรมันที่ติดกันด้วยชื่อในข้อความของเรื่อง ใช้เฉพาะคนที่รูปของ DMM แบ่งให้ไม่ได้
 pub(crate) fn split_from_title(list: &mut [Actress], title_en: &str) {
+    // ไม่มีชื่อเรื่องภาษาอังกฤษ ไม่มีอะไรให้แบ่ง (Gemini เสนอ BUGS ข้อ 584.208)
+    if title_en.trim().is_empty() {
+        return;
+    }
     for a in list.iter_mut() {
         if super::names_split::spaced(&a.romaji, &a.thumb).is_some() {
             continue;
@@ -63,13 +67,23 @@ pub(crate) fn fix_actresses(list: &mut [Actress], table: &BTreeMap<String, Strin
         let seed = if kanji.is_empty() { None } else { super::names_seed::by_kanji(&kanji) };
         if let Some(sd) = &seed && a.thumb.trim().is_empty() && sd.thumb.starts_with("http") { a.thumb = sd.thumb.clone(); }
         let seed_romaji = seed.as_ref().map(|s| s.romaji.clone());
+        // ชื่อที่เคยจดไว้ของคันจินี้ ใช้เป็นหลักฐานจัดชื่อด้วย ชื่อติดกันหรือกลับลำดับจากเว็บจะไม่จดทับชื่อดีที่มีอยู่ (Gemini เสนอ BUGS ข้อ 584.208)
+        // ใช้เฉพาะชื่อที่มีวรรค ชื่อคำเดียวไปทำให้ตัวจัดชื่อคิดว่าคนนี้ชื่อคำเดียว
+        let known = if kanji.is_empty() { None } else { added.get(&kanji).or_else(|| table.get(&kanji)).cloned() };
+        let reference = seed_romaji.as_deref().or_else(|| known.as_deref().filter(|k| k.trim().contains(' ')));
         // แบ่งชื่อที่ติดกันจากรูปของ DMM แล้วเรียงนามสกุลก่อน (BUGS ข้อ 514.6 517)
-        if let Some(s) = super::names_split::normalize(&a.romaji, &a.thumb, seed_romaji.as_deref()) {
+        if let Some(s) = super::names_split::normalize(&a.romaji, &a.thumb, reference) {
+            if is_latin(&a.name) || a.name.trim().is_empty() { a.name = s.clone(); }
+            a.romaji = s;
+        }
+        // ยังติดกันอยู่ แต่ชื่อที่จดไว้มีวรรค แบ่งตามชื่อที่จดไว้ Asaminami เป็น Asami Nami
+        if is_latin(&a.romaji) && !a.romaji.trim().contains(' ')
+            && let Some(s) = known.as_deref().filter(|k| k.contains(' ')).and_then(|k| super::names_split::spaced_from_text(&a.romaji, k))
+        {
             if is_latin(&a.name) || a.name.trim().is_empty() { a.name = s.clone(); }
             a.romaji = s;
         }
         if kanji.is_empty() { continue; }
-        let known = added.get(&kanji).or_else(|| table.get(&kanji)).cloned();
         if is_latin(&a.romaji) {
             if known.as_deref() != Some(a.romaji.as_str()) { added.insert(kanji.clone(), a.romaji.clone()); }
             if a.kanji.trim().is_empty() || is_latin(&a.kanji) { a.kanji = kanji; }
@@ -117,7 +131,17 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
     let table: BTreeMap<String, String> = loaded.map(|l| l.data).unwrap_or_default();
     // ชื่อติดกันที่ไม่มีรูปของ DMM บอกจุดแบ่ง ใช้ชื่อที่เขียนเว้นวรรคในชื่อเรื่องภาษาอังกฤษของเรื่องนี้ (BUGS ข้อ 584.117)
     split_from_title(&mut m.actresses, &m.title_en);
-    let added = fix_actresses(&mut m.actresses, &table);
+    // ลำดับชื่อที่ยืนยันแล้วชนะลำดับที่เว็บส่งมา เรียงก่อนจดตารางที่เรียนเอง ตารางจึงไม่จดลำดับผิด แล้วเรียงซ้ำหลังจัดชื่อ (BUGS ข้อ 584.189)
+    let order = super::names_order::load(app);
+    super::names_order::apply(&mut m.actresses, &order);
+    let mut added = fix_actresses(&mut m.actresses, &table);
+    if super::names_order::apply(&mut m.actresses, &order) {
+        for a in &m.actresses {
+            if let Some(v) = added.get_mut(a.kanji.trim()) {
+                v.clone_from(&a.romaji);
+            }
+        }
+    }
     // บันทึกแบบปลอดภัย เฉพาะคู่ที่เปลี่ยนในรอบนี้ (งานอื่นที่จดพร้อมกันไม่โดนค่าเก่าทับ · Gemini ชี้ BUGS ข้อ 524) · อ่านของเดิมไม่ได้ทั้งไฟล์หลักและสำรอง ไม่บันทึกทับ
     if !added.is_empty() && can_save {
         let _ = super::jsonfile::update::<BTreeMap<String, String>>(&path, |t| t.extend(added));

@@ -23,6 +23,10 @@ export const MENUS: MenuDef[] = [
     { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javRename", label: L("javRename"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javWeb", label: L("javWeb"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javDownloadCover", label: L("javDownloadCover"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javExportPng", label: L("javExportPng"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
   ] },
   // ช่องรหัสในหน้าต่างดึงข้อมูลจากรหัส คัดลอก วาง แกะใหม่ (BUGS ข้อ 584.8 พี่กัน "รหัสที่แกะได้ ต้องแก้ไขได้ คลิกขวาคัดลอกได้")
+  { id: "javTag", title: "ชิปแท็กในรายละเอียดหนัง", where: "คลิกขวาที่ชิปแท็กในแผงรายละเอียดหนังของคลังหนังผู้ใหญ่", items: [
+    { id: "filter", label: L("tagFilter") }, { id: "merge", label: L("tagMerge") }, { id: "hideAll", label: L("tagHideAll") },
+    { id: "hideHere", label: L("tagHideHere"), note: "ขึ้นกับแท็กที่มาจากเว็บ" }, { id: "removeMine", label: L("tagRemoveMine"), note: "ขึ้นกับแท็กที่ใส่เอง" },
+  ] },
   { id: "javCode", title: "ช่องรหัสที่แกะได้", where: "คลิกขวาที่ช่องรหัสในหน้าต่างดึงข้อมูลจากรหัส", items: [
     { id: "copyCode", label: L("copyCode") }, { id: "pasteCode", label: L("pasteCode") }, { id: "reparseCode", label: L("reparseCode") },
   ] },

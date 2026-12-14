@@ -7,6 +7,10 @@ import type { Movie } from "../../lib/api";
 import { actressLabel, isFavActress, useJavMeta } from "../../lib/javMeta";
 import { favPeople } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
+import { catLabel, catOrder, groupOf, shownTags } from "../../lib/tagGroups";
+
+/** แท็กเรียงตามหมวด ในหมวดคงลำดับเดิม (ตามชื่อหรือจำนวนเรื่อง) · BUGS ข้อ 584.158 */
+const byCat = (list: string[]) => list.map((t, i) => ({ t, i, c: catOrder(groupOf(t)?.cat) })).sort((a, b) => a.c - b.c || a.i - b.i).map((x) => x.t);
 
 /** year ปีที่วางขาย สี่หลักจากวันออก ว่างคือทุกปี (BUGS ข้อ 471.6) */
 /** label ป้าย series ซีรีส์ ค่ายเดียวมีหลายป้ายหลายซีรีส์ (BUGS ข้อ 584.143) */
@@ -47,7 +51,8 @@ export function JavFilterBar(p: {
   const stuN = caseTally(p.movies.map((m) => map[m.id]?.studio?.trim() ?? ""));
   const lblN = caseTally(p.movies.map((m) => map[m.id]?.label?.trim() ?? ""));
   const serN = caseTally(p.movies.map((m) => map[m.id]?.series?.trim() ?? ""));
-  const tagN = tally(p.movies.flatMap((m) => [...new Set(map[m.id]?.tags ?? [])]).filter(Boolean));
+  // แท็กนับตามกลุ่มที่รวมไว้ รวมแท็กที่ใส่เอง ไม่นับที่ซ่อน (BUGS ข้อ 584.145)
+  const tagN = tally(p.movies.flatMap((m) => shownTags(map[m.id]?.tags, map[m.id]?.code)));
   const actresses = [...new Set(
     p.movies.flatMap((m) => (map[m.id]?.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean)),
   )].sort((a, b) => {
@@ -61,9 +66,7 @@ export function JavFilterBar(p: {
   const labels = byName(lblN);
   const serieses = byName(serN);
 
-  const tags = [...new Set(
-    p.movies.flatMap((m) => map[m.id]?.tags ?? []).filter(Boolean),
-  )].sort((a, b) => a.localeCompare(b));
+  const tags = byName(tagN);
 
   // เรียงตามชื่อหรือตามจำนวนเรื่อง ใช้ร่วมกันทุกดรอปดาวน์ จำไว้ในเครื่อง (BUGS ข้อ 399.1 พี่กัน "กดเรียง เเละค้นหาได้")
   const [sortBy, setSortBy] = useState<"name" | "count">(() => (localStorage.getItem("javFilterSort") === "count" ? "count" : "name"));
@@ -83,7 +86,7 @@ export function JavFilterBar(p: {
   const stuOpts = [{ value: "", label: `สตูดิโอทั้งหมด (${studios.length})` }, ...order(studios, stuN).map((s) => ({ value: s, label: s, note: String(stuN.get(s) ?? 0) }))];
   const lblOpts = [{ value: "", label: `ป้ายทั้งหมด (${labels.length})` }, ...order(labels, lblN).map((s) => ({ value: s, label: s, note: String(lblN.get(s) ?? 0) }))];
   const serOpts = [{ value: "", label: `ซีรีส์ทั้งหมด (${serieses.length})` }, ...order(serieses, serN).map((s) => ({ value: s, label: s, note: String(serN.get(s) ?? 0) }))];
-  const tagOpts = [{ value: "", label: `แท็กทั้งหมด (${tags.length})` }, ...order(tags, tagN).map((t) => ({ value: t, label: `#${t}`, note: String(tagN.get(t) ?? 0) }))];
+  const tagOpts = [{ value: "", label: `แท็กทั้งหมด (${tags.length})` }, ...byCat(order(tags, tagN)).map((t) => ({ value: t, label: `#${t}`, note: String(tagN.get(t) ?? 0), hint: groupOf(t)?.meaning || undefined, group: catLabel(groupOf(t)?.cat) }))];
   // ปีที่วางขาย ใหม่ไปเก่า พร้อมจำนวนเรื่องชิดขวา (BUGS ข้อ 471.6 พี่กันสั่ง "กรองตามปีได้") · เรื่องที่ไม่มีวันออกไม่นับ
   const yearN = tally(p.movies.map((m) => (map[m.id]?.releaseDate ?? "").slice(0, 4)).filter((y) => /^\d{4}$/.test(y)));
   const yearOpts = [{ value: "", label: `ทุกปี (${yearN.size})` }, ...[...yearN.keys()].sort((a, b) => b.localeCompare(a)).map((y) => ({ value: y, label: `ปี ${y}`, note: String(yearN.get(y) ?? 0) }))];

@@ -51,6 +51,87 @@ pub struct ActressProfile {
     pub url: String,
     /// วันที่ดึง ปปปป-ดด-วว
     pub at: String,
+    /// ชื่อเล่น 愛称 (BUGS ข้อ 584.185 พี่กัน "เอามาก่อน")
+    pub nicknames: Vec<String>,
+    /// ชื่ออื่นพร้อมป้ายว่าใช้ที่ไหน เช่น ひかり ป้าย FC2動画 (พี่กัน "อันนี้เอา")
+    pub alias_notes: Vec<AliasNote>,
+    /// ช่วงที่เล่นทุกช่วง 2015-2018 2019- (เดิมเก็บช่วงเดียวใน active)
+    pub periods: Vec<String>,
+    /// วันเดบิวต์ ปปปป-ดด-วว จากวงเล็บท้ายชื่อเรื่องเดบิวต์
+    pub debut_date: String,
+    /// ราศีตามที่เว็บเขียน เช่น やぎ座
+    pub zodiac: String,
+}
+
+/// ชื่ออื่นหนึ่งชื่อ · note ป้ายในวงเล็บท้ายชื่อ เช่น 着エロ 東京熱 FC2動画
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AliasNote {
+    pub name: String,
+    pub kana: String,
+    pub roman: String,
+    pub note: String,
+}
+
+/// ป้ายในวงเล็บท้ายสุดของชื่อ 上城玲花(着エロ) ได้ 着エロ · ไม่มีวงเล็บท้ายได้ค่าว่าง
+fn label_of(s: &str) -> String {
+    let s = s.trim();
+    if !(s.ends_with(')') || s.ends_with('）')) {
+        return String::new();
+    }
+    let Some(open) = s.rfind(['(', '（']) else { return String::new() };
+    s[open..].trim_start_matches(['(', '（']).trim_end_matches([')', '）']).trim().to_string()
+}
+
+/// ช่วงที่เล่นทุกช่วง · 2026年 - · 2020年- 2026年 · 2015年〜2018年、2019年〜 · 2009年 - 2012年 2014年‐2019年 (BUGS ข้อ 584.185)
+pub(crate) fn parse_periods(s: &str) -> Vec<String> {
+    let mut out = vec![];
+    let (mut start, mut dash) = (None::<u32>, false);
+    let mut num = String::new();
+    let flush_num = |num: &mut String, start: &mut Option<u32>, dash: &mut bool, out: &mut Vec<String>| {
+        // ปีคือเลขสี่หลัก เลขอื่น (วัน เดือน) ข้าม
+        if let Some(y) = (num.len() == 4).then(|| num.parse::<u32>().ok()).flatten() {
+            match *start {
+                Some(a) if *dash => {
+                    out.push(format!("{a}-{y}"));
+                    *start = None;
+                    *dash = false;
+                }
+                Some(a) => {
+                    out.push(a.to_string());
+                    *start = Some(y);
+                }
+                None => *start = Some(y),
+            }
+        }
+        num.clear();
+    };
+    for c in s.chars() {
+        if c.is_ascii_digit() {
+            num.push(c);
+            continue;
+        }
+        flush_num(&mut num, &mut start, &mut dash, &mut out);
+        if matches!(c, '-' | '〜' | '~' | '‐' | '－' | '–' | '—' | '～') && start.is_some() {
+            dash = true;
+        }
+    }
+    flush_num(&mut num, &mut start, &mut dash, &mut out);
+    if let Some(a) = start {
+        out.push(if dash { format!("{a}-") } else { a.to_string() });
+    }
+    out
+}
+
+/// กรุ๊ปเลือด O型 AB型 เป็น O AB · ตัวเต็มความกว้างเป็นตัวปกติ
+pub(crate) fn blood_of(s: &str) -> String {
+    s.trim().trim_end_matches('型').trim().chars().map(|c| match c { 'Ａ' => 'A', 'Ｂ' => 'B', 'Ｏ' => 'O', x => x }).collect()
+}
+
+/// ราศีท้ายแถววันเกิด 2005年01月12日 （現在 21歳）やぎ座 ได้ やぎ座
+fn zodiac_of(s: &str) -> String {
+    let tail = s.rsplit(['）', ')']).next().unwrap_or("").trim();
+    if tail.ends_with('座') && tail.chars().count() <= 6 { tail.to_string() } else { String::new() }
 }
 
 fn file_of(app: &AppHandle) -> Result<PathBuf, String> {
@@ -192,7 +273,8 @@ fn tags_of(html: &str) -> Vec<String> {
     area[..end]
         .split("<a")
         .skip(1)
-        .filter_map(|x| x.find('>').map(|g| strip_tags(&x[g + 1..])))
+        // ตัดจบที่ </a> ตัวคั่นหลังแท็กไม่ติดหางมา (Gemini เสนอ BUGS ข้อ 584.208)
+        .filter_map(|x| x.find('>').map(|g| strip_tags(x[g + 1..].split("</a>").next().unwrap_or(""))))
         .filter(|x| !x.is_empty())
         .collect()
 }
@@ -216,31 +298,51 @@ pub(crate) fn parse_profile(html: &str) -> Option<ActressProfile> {
         ..Default::default()
     };
     for a in fields(html, "別名") {
-        let (k, _, r) = split_name(&a);
+        let (raw, kana, r) = split_name(&a);
         // ตัดวงเล็บค่ายท้ายชื่อ 木下ゆり(ラグジュＴＶ) เหลือ 木下ゆり เทียบกับชื่อจากเว็บอื่นได้ (Gemini เสนอ BUGS ข้อ 584.104)
-        let k = strip_label(&k);
-        p.aliases.push(if r.is_empty() {
-            k
-        } else {
-            format!("{k} ({r})")
-        });
+        let k = strip_label(&raw);
+        // แถวขยะ เว็บใส่ชื่อเรื่องหนังทั้งเรื่องเป็นชื่ออื่น ไม่มีตัวอ่าน ยาวเกินชื่อคน ตัดทิ้ง (碧しの BUGS ข้อ 584.185)
+        if k.is_empty() || (kana.is_empty() && r.is_empty() && k.chars().count() > 12) {
+            continue;
+        }
+        let note = AliasNote { name: k.clone(), kana, roman: r.clone(), note: label_of(&raw) };
+        if !p.alias_notes.contains(&note) {
+            p.alias_notes.push(note);
+        }
+        let line = if r.is_empty() { k } else { format!("{k} ({r})") };
+        if !p.aliases.contains(&line) {
+            p.aliases.push(line);
+        }
     }
-    p.birth = parse_birth(&field(html, "生年月日"));
+    p.nicknames = field(html, "愛称")
+        .split(['、', ',', '，', '/', '／'])
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty())
+        .collect();
+    let born = field(html, "生年月日");
+    p.birth = parse_birth(&born);
+    p.zodiac = zodiac_of(&born);
     parse_size(&field(html, "サイズ"), &mut p);
-    p.blood = field(html, "血液型");
+    // เว็บเขียน O型 ตัดตัว 型 (แปลว่ากรุ๊ป) เหลือ O (BUGS ข้อ 584.202)
+    p.blood = blood_of(&field(html, "血液型"));
     p.hometown = field(html, "出身地");
     p.agency = field(html, "所属事務所");
     p.active = field(html, "AV出演期間");
+    p.periods = parse_periods(&p.active);
     p.debut = field(html, "デビュー作品");
+    // วันเดบิวต์ในวงเล็บเต็มกว้างท้ายชื่อเรื่อง （2026年08月 04日）
+    p.debut_date = p.debut.rsplit_once('（').map(|(_, d)| parse_birth(d)).unwrap_or_default();
     p.tags = tags_of(html);
     Some(p)
 }
 
 fn norm(s: &str) -> String {
-    s.chars()
+    let n: String = s.chars()
         .filter(|c| !c.is_whitespace() && *c != '・')
         .flat_map(char::to_lowercase)
-        .collect()
+        .collect();
+    // เทียบเสียงหลวม Satou กับ Sato · Satō กับ Sato · Homma กับ Honma · ชื่อญี่ปุ่นได้ตัวพิมพ์เล็กเหมือนเดิม (Gemini เสนอ BUGS ข้อ 584.208)
+    super::names_split::loose(&n)
 }
 
 /// หน้าที่ได้เป็นคนที่ขอไหม · ชื่อโรมันกลับลำดับได้ (Kurose Mei กับ Mei Kurose)
@@ -281,6 +383,8 @@ const PROFILE_JS: &str = r#"(() => { try {
   const fz = [...document.querySelectorAll('a')].find((a) => (a.textContent || '').includes('FANZAページ'));
   let photo = '';
   for (let n = fz; n && !photo && n !== document.body; n = n.parentElement) { const im = n.querySelector('img'); if (im && im.naturalWidth >= 100) photo = im.src; }
+  // ไม่มีปุ่ม FANZA หารูปนักแสดงของเว็บเอง เฉพาะรูปจาก minnano-av ไม่หยิบรูปโฆษณา (Gemini เสนอ BUGS ข้อ 584.208)
+  if (!photo) { const im = [...document.images].find((x) => /minnano-av\.com\/.*actress/i.test(x.src) && x.naturalWidth >= 100); if (im) photo = im.src; }
   document.title = '__MK_JAV__:' + JSON.stringify({ html: t ? t.outerHTML : '', url: location.href, photo });
   setTimeout(() => { try { if (!prev.startsWith('__MK_JAV')) document.title = prev; } catch (_) {} }, 1500);
 } catch (e) { document.title = '__MK_JAV__:{"html":"","url":""}'; } })();"#;

@@ -117,6 +117,8 @@ pub struct Settings {
     pub jav_actress_photos: std::collections::BTreeMap<String, String>,
     /// ชื่ออื่นของนักแสดงที่ตั้งเอง (ชื่อหลัก -> ชื่ออื่น) คนเดียวหลายชื่อรวมเป็นการ์ดเดียว (BUGS ข้อ 395 · src/lib/actressAlias.ts)
     pub jav_actress_aliases: std::collections::BTreeMap<String, Vec<String>>,
+    /// แท็กคลังหนังผู้ใหญ่ กลุ่มคำความหมายเดียวกัน ความหมาย แท็กที่ซ่อน แท็กที่ใส่เองรายเรื่อง (BUGS ข้อ 584.145 · javmeta/tags.rs)
+    pub jav_tags: crate::app::javmeta::tags::JavTags,
     /// ป้ายคลังของแต่ละเรื่อง (รหัสเรื่อง -> "adult" หรือ "regular") ชนะโฟลเดอร์ · คลิกขวาย้ายเรื่องระหว่างชั้นวางปกติกับคลังหนังผู้ใหญ่ ไม่ย้ายไฟล์
     /// (BUGS ข้อ 365.5 พี่กันเลือกติดป้าย ไม่ย้ายไฟล์) · รหัสเรื่องคือรหัสไฟล์ของ Windows ไม่เปลี่ยนตอนเปลี่ยนชื่อ
     pub jav_scope_override: std::collections::BTreeMap<String, String>,
@@ -146,77 +148,9 @@ pub struct Settings {
     pub snapshot_days: u32,
 }
 
-impl Default for Settings {
-    /// ค่าตั้งต้นตามหน้าตั้งค่าในต้นแบบ (docs/MOCKUP-SPEC.md ข้อ 9)
-    fn default() -> Self {
-        Self {
-            folders: vec![],
-            rescan_on_start: true,
-            watch_folders: true,
-            check_source_before: true,
-            check_output_after: true,
-            output_format: "mkv".into(),
-            original_after: "keep".into(),
-            originals_folder: String::new(),
-            poster_format: "jpg".into(),
-            jpg_quality: 90,
-            shrink_large_posters: true,
-            default_check: "quick".into(),
-            quick_check_on_start: false,
-            recheck_reminder_days: 30,
-            cover_size: "m".into(),
-            show_names: true,
-            show_dots: true,
-            show_frames: false,
-            graph_zoom_all: false,
-            graph_img: Default::default(),
-            frame_img: Default::default(),
-            player_path: String::new(),
-            players: vec![],
-            sidebar_collapsed: false,
-            view_mode: "grid".into(),
-            sort: "name-asc".into(),
-            cover_orient: "tall".into(),
-            link_store: "beside".into(),
-            // ว่างไว้ ไฟล์ตั้งค่าเก่าจะได้คิดจาก link_store เดิม ไม่กลายเป็นข้างไฟล์หนังเอง
-            link_stores: vec![],
-            tone: "quartz".into(),
-            link_board_images: "list".into(),
-            link_board_movies: "list".into(),
-            hash_save_ask: true,
-            window_maximized: false,
-            window_min_lock: true,
-            sub_player: "mpv".into(),
-            extract_pattern: crate::media::extract::DEFAULT_PATTERN.into(),
-            hotkeys: Default::default(),
-            adult_folders: vec![],
-            jav_online_enabled: false,
-            jav_name_mode: "romaji".into(),
-            jav_romaji_style: "hepburn".into(),
-            jav_alias_no_merge: vec![],
-            jav_dmm_api_id: String::new(),
-            jav_dmm_aff_id: String::new(),
-            jav_proxy: String::new(),
-            jav_rename_pattern: "{code} [{actress}] {title}".into(),
-            jav_fav_actresses: vec![],
-            jav_actress_photos: Default::default(),
-            jav_actress_aliases: Default::default(),
-            jav_scope_override: Default::default(),
-            jav_cover_folders: vec![],
-            jav_field_priority: Default::default(),
-            jav_fill_missing: true,
-            jav_actor_thumbs: true,
-            jav_hires_covers: true,
-            jav_cover_collect: true,
-            jav_cover_skip: vec![],
-            old_cover_keep: 10,
-            check_crc: true,
-            check_mkv_structure: true,
-            snapshot_hours: 48,
-            snapshot_days: 30,
-        }
-    }
-}
+// ค่าตั้งต้นของทุกช่อง แยกไฟล์ตอนเพิ่มช่องแท็กเพราะไฟล์นี้เกิน 450 บรรทัด (BUGS ข้อ 584.145)
+#[path = "store_defaults.rs"]
+mod defaults;
 
 impl Settings {
     /// ติ๊กทั้งข้างไฟล์หนังกับในโปรแกรม ได้สำเนาสองที่ · จับคู่อย่างเดียวติ๊กคู่กับแบบอื่นไม่เพิ่มไฟล์ โปรแกรมจำที่อยู่รูปต้นฉบับอยู่แล้วทุกแบบ

@@ -143,3 +143,16 @@ fn merge_splits_glued_name_from_other_site_title() {
     assert_eq!(m.actresses.len(), 1);
     assert_eq!(m.actresses[0].romaji, "Asami Nami");
 }
+
+/// แท็กรวมทุกเว็บ เว็บที่เลือกไว้ก่อน ซ้ำไม่ขึ้นสองครั้ง ตัวพิมพ์ต่างนับว่าซ้ำ (BUGS ข้อ 584.180)
+#[test]
+fn tags_union_across_sites() {
+    let a = JavMeta { code: "X-1".into(), source: "r18.dev".into(), tags: vec!["Anal".into(), "Creampie".into()], ..Default::default() };
+    let b = JavMeta { code: "X-1".into(), source: "MGStage".into(), tags: vec!["anal".into(), "DP".into(), "巨乳".into()], ..Default::default() };
+    let mut prio = BTreeMap::new();
+    let m = merge(&[a.clone(), b.clone()], &prio).unwrap_or_default();
+    assert_eq!(m.tags, vec!["Anal", "Creampie", "DP", "巨乳"]);
+    prio.insert("tags".to_string(), "MGStage".to_string());
+    let m = merge(&[a, b], &prio).unwrap_or_default();
+    assert_eq!(m.tags, vec!["anal", "DP", "巨乳", "Creampie"]);
+}

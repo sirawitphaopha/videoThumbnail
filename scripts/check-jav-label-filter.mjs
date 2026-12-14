@@ -20,7 +20,14 @@ const page = read("src/pages/shelf/ShelfPage.tsx");
 const detail = read("src/pages/shelf/Detail.tsx");
 const css = read("src/styles/app/jav-shelf.css");
 
+const shelfCss = read("src/styles/app/shelf.css");
 const checks = [
+  ["ชิปค่าย ป้าย ซีรีส์ และป้ายค่ายใต้โปสเตอร์ สีฟ้าทั้งชิป ตัวแปรที่โทนไม่แปลง (BUGS ข้อ 584.170 เดิมพื้นกับตัวหนังสือชมพู ขอบฟ้า)", /--jav-blue-bg: #e4effb;/.test(css) && /\.javchip\.studio \{ background: var\(--jav-blue-bg\); border-color: var\(--jav-blue-line\); color: var\(--jav-blue-ink\);/.test(css) && /\.javmeta-studio \{[^}]*background: var\(--jav-blue-bg\); border: 1px solid var\(--jav-blue-line\); color: var\(--jav-blue-ink\);/.test(css) && !/\.javchip\.studio \{[^}]*--info/.test(css) && !/jav-blue/.test(read("src/lib/tones.ts"))],
+  ["เรื่องที่สลับปกได้ พื้นที่ปกสูงคงที่ 300 ห้ามหด (แผงเป็นกล่องยืดหด เคยบีบเหลือ 215) ชื่อเรื่องไม่ขยับ (BUGS ข้อ 584.166.1)", /className=\{"dcover" \+ \(other \? " flip" : ""\)\}/.test(detail) && /\.dcover\.flip \{ height: 300px; flex: none;/.test(shelfCss)],
+  ["ปกนอนในแผงรายละเอียดกว้างเต็มแผง ไม่ล็อก 290 (BUGS ข้อ 584.166)", /\.detail \.dpbig:has\(> \.dposter\.wide\) \{ width: 100%; \}/.test(shelfCss) && /\.detail \.dpbig \.dposter\.wide \{ width: 100%; max-width: none; \}/.test(shelfCss)],
+  ["ปุ่มในแผงรายละเอียดชื่อ ดึงข้อมูลจากรหัสหนัง (BUGS ข้อ 584.160)", /<IcDownload size=\{13\} \/>ดึงข้อมูลจากรหัสหนัง<\/button>/.test(card)],
+  ["ปุ่มถัดไปบนปกในแผงรายละเอียด สลับปกตั้งกับปกนอน ขึ้นเฉพาะเรื่องที่มีอีกแบบ มีไอคอน (BUGS ข้อ 584.161)", /c\.orient !== m0\.shownLink\?\.orient/.test(detail) && /\{other && \(/.test(detail) && /data-dcover-next/.test(detail) && /<IbNext size=\{16\} \/>/.test(detail) && /\.dcover-next \{/.test(shelfCss)],
+  ["แผงรายละเอียดกว้าง 420 เฉพาะหน้าต่างตั้งแต่ 1800 จุด จอเล็กคง 320 (BUGS ข้อ 584.146)", /\.detail \{ width: 320px;/.test(shelfCss) && /@media \(min-width: 1800px\) \{ \.detail \{ width: 420px; \} \}/.test(shelfCss)],
   ["ชนิดตัวกรองมีช่อง label กับ series", /export type JavFilter = \{[^}]*label: string; series: string/.test(bar)],
   ["มีค่าไม่กรอง NO_JAV_FILTER ที่ล้างป้ายกับซีรีส์ด้วย", /NO_JAV_FILTER: JavFilter = \{[^}]*label: ""[^}]*series: ""/.test(bar)],
   ["ปุ่มล้างตัวกรองใช้ NO_JAV_FILTER", /onChange\(NO_JAV_FILTER\)/.test(bar)],

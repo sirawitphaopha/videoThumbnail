@@ -1,5 +1,5 @@
 /* หน้า "นักแสดงที่ชอบ" (เมนูแยกในแถบซ้าย) — กดที่นักแสดงแล้วแสดงรูปฝั่งขวา + ลิสต์หนังของนักแสดงคนนั้นฝั่งซ้าย */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import SearchBox from "../../components/SearchBox";
 import { Seg } from "../../components/ui";
@@ -29,6 +29,12 @@ export default function JavActressesPage(p: {
 
   const [query, setQuery] = useState("");
   const [selActress, setSelActress] = useState<string | null>(null);
+  // ตั้งชื่ออื่นเป็นชื่อหลักแล้ว แผงพาไปชื่อใหม่ (BUGS ข้อ 584.188 JavMainNames.tsx)
+  useEffect(() => {
+    const on = (e: Event) => { const n = (e as CustomEvent<string>).detail; if (n) setSelActress(n); };
+    window.addEventListener("jav-actress-select", on);
+    return () => window.removeEventListener("jav-actress-select", on);
+  }, []);
   const [selMovie, setSelMovie] = useState<string | null>(null);
   const [onlyImages, setOnlyImages] = useState(false);
 

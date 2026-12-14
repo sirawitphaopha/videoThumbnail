@@ -31,8 +31,12 @@ import { JavDetailCard } from "./JavParts";
 
 /* ---------- แผงรายละเอียด (ต้นแบบบรรทัด 388–426) ---------- */
 export function Detail(p: { m: Movie; adult?: boolean; /** ตัวกรองที่ใช้อยู่ ชิปที่กรองอยู่ไฮไลต์ (BUGS ข้อ 584.36) */ javActive?: { actress: string; studio: string; label: string; series: string; tag: string }; onFilterActress?: (name: string) => void; onFilterStudio?: (name: string) => void; onFilterLabel?: (name: string) => void; onFilterSeries?: (name: string) => void; onFilterTag?: (tag: string) => void; onOpenBatch?: () => void; onOpenRename?: () => void; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
-  const { m } = p;
+  const { m: m0 } = p;
   const toast = useToast();
+  // ปุ่มถัดไปบนปก สลับปกตั้งกับปกนอนของปกจับคู่ เฉพาะเรื่องที่มีทั้งสองแบบ (BUGS ข้อ 584.161 พี่กัน "กดถัดไปเเล้วรูปปกเเนวนอนจะมา")
+  const [flip, setFlip] = useState(false);
+  const other = m0.shownLink ? (m0.linked ?? []).find((c) => c.orient !== m0.shownLink?.orient && c.thumb !== m0.thumb) ?? null : null;
+  const m = flip && other ? { ...m0, shownLink: other, thumb: other.thumb, coverAspect: other.aspect } : m0;
   const src = thumbUrl(m.thumb);
   const [imgOk, setImgOk] = useState(true);
   const [coverCtx, setCoverCtx] = useState<{ x: number; y: number } | null>(null);
@@ -70,8 +74,13 @@ export function Detail(p: { m: Movie; adult?: boolean; /** ตัวกรอง
         </button>
       </div>
       {src && imgOk ? (
-        <div onContextMenu={(e) => { if (p.adult && (javMeta?.coverUrl || actNames.length > 0)) { e.preventDefault(); setCoverCtx({ x: e.clientX, y: e.clientY }); } }}>
+        <div className={"dcover" + (other ? " flip" : "")} onContextMenu={(e) => { if (p.adult && (javMeta?.coverUrl || actNames.length > 0)) { e.preventDefault(); setCoverCtx({ x: e.clientX, y: e.clientY }); } }}>
           <HoverBig noPop clickOpen className="dpbig" src={src} name={m.name} view={linkedView} original={originalView}><img className={"dposter" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt={"โปสเตอร์ " + m.name} onError={() => setImgOk(false)} /></HoverBig>
+          {other && (
+            <button type="button" className="dcover-next" onClick={() => setFlip((f) => !f)} aria-label={(m.coverAspect ?? 0) >= 1 ? "ดูปกตั้ง" : "ดูปกนอน"} title={(m.coverAspect ?? 0) >= 1 ? "ถัดไป ดูปกตั้ง" : "ถัดไป ดูปกนอน"} data-dcover-next>
+              <IbNext size={16} />
+            </button>
+          )}
         </div>
       ) : frame.url ? (
         <div data-frame><img className="dposter wide" src={thumbUrl(frame.url) ?? undefined} alt="" /><div className="small" style={{ textAlign: "center", marginTop: 6 }}>ภาพจากหนัง ยังไม่ใช่ปก</div></div>

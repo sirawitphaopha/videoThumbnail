@@ -30,7 +30,8 @@ check("ข้อ 71 ตัวดึง JavDB JavBus JavLibrary ส่งคุ�
 check("ข้อ 71 ปุ่มล้างคุกกี้หน้าต่างเว็บลบคุกกี้ที่จดด้วย และหน้าตั้งค่าบอกเว็บที่ผ่านด่านแล้ว", wv.includes("super::webcookie::delete_file(&app);") && rd("src/pages/settings/SetAdult.tsx").includes("data-jav-cf-sites") && reg("jav_web_cookie_sites"));
 
 // ข้อ 72 เลือกเว็บต่อช่องข้อมูล
-const mg = rd(J + "merge.rs"), st = rd("src-tauri/src/app/store.rs");
+// ค่าตั้งต้นย้ายไป store_defaults.rs ตอนเพิ่มช่องแท็ก (BUGS ข้อ 584.145) อ่านรวมสองไฟล์
+const mg = rd(J + "merge.rs"), st = rd("src-tauri/src/app/store.rs") + rd("src-tauri/src/app/store_defaults.rs");
 check("ข้อ 72 ตัวดึงไล่ทุกเว็บที่ลองได้ รวมผลด้วย merge::merge และหยุดเมื่อช่องที่ต้องการครบ", fe.includes("merge::need_more(&got, &prio, fill && !quick, &tried)") && fe.includes("merge::merge(&got, &prio)") && !fe.includes("return Ok(m);\n            }\n            Err(e) => errs.push(format!(\"MGStage"));
 check("ข้อ 72 ค่าตั้ง jav_field_priority กับ jav_fill_missing (ตั้งต้นเปิด) และกรองช่องหรือเว็บที่ไม่รู้จัก", st.includes("pub jav_field_priority:") && st.includes("jav_fill_missing: true,") && st.includes("merge::clean_priority(&self.jav_field_priority)"));
 const sj = rd("src/pages/settings/SetJavFields.tsx");
@@ -107,13 +108,13 @@ check("ข้อ 471.3 เลข FC2 เอาหลังขีดสุดท�
 check("ข้อ 471.3 Jav321 อ่านรูปนักแสดงทีละแท็กรูป ไม่โดนลิงก์สำรองใน onerror", f321.includes('html.split("<img").skip(1)') && rd(J + "fetch_jav321_tests.rs").includes("this.onerror=null;this.src='https://www.jav321.com/mono/actjpgs/joyu_a.jpg'"));
 const sitesRs = (mg.match(/pub const SITES: \[&str; \d+\] = \[([^\]]+)\]/)?.[1] ?? "").match(/"([^"]+)"/g)?.map((x) => x.slice(1, -1)) ?? [];
 const sitesTs = (sj.match(/export const JAV_SITES = \[([^\]]+)\]/)?.[1] ?? "").match(/"([^"]+)"/g)?.map((x) => x.slice(1, -1)) ?? [];
-check("ข้อ 471.3 475.1 รายชื่อเว็บในหน้าตั้งค่าตรงกับฝั่ง Rust 17 เว็บ เว็บใหม่ทุกตัวอยู่ในรายชื่อ", sitesRs.length === 17 && ["libredmm", "AVEntertainment", "DLgetchu"].every((x) => sitesRs.includes(x)) && JSON.stringify(sitesRs) === JSON.stringify(sitesTs) && ["Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot"].every((x) => sitesRs.includes(x)));
+check("ข้อ 471.3 475.1 รายชื่อเว็บในหน้าตั้งค่าตรงกับฝั่ง Rust 18 เว็บ (เพิ่ม av-wiki ข้อ 584.131) เว็บใหม่ทุกตัวอยู่ในรายชื่อ", sitesRs.length === 18 && ["libredmm", "AVEntertainment", "DLgetchu", "av-wiki"].every((x) => sitesRs.includes(x)) && JSON.stringify(sitesRs) === JSON.stringify(sitesTs) && ["Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot"].every((x) => sitesRs.includes(x)));
 check("ข้อ 471.3 ตัวแกะรหัสคงขีดล่างของ 1Pondo ไม่แปลงเป็นขีดกลางของ Caribbeancom", jc.includes("let sep = if b[i + 6] == b'_' { '_' } else { '-' };") && rd("src-tauri/src/media/javcode_tests.rs").includes('assert_eq!(r5.code, "010123_001");'));
 check("ข้อ 471.3 เทส Rust ของเว็บใหม่ครบ (FC2 Caribbeancom 1Pondo Tokyo-Hot Jav321 ลำดับเว็บ)", ["fn fc2_reads_meta_not_hidden_text", "fn carib_reads_spec_list", "fn d2pass_json_fields_and_site", "fn tokyohot_search_and_detail", "fn mmss_and_date_helpers", "fn fc2_number_is_after_last_dash"].every((x) => rd(J + "fetch_uncensored_tests.rs").includes(x)) && rd(J + "fetch_jav321_tests.rs").includes("fn jav321_fields") && rd(J + "fetch_more_tests.rs").includes("fn first_sites_by_code_kind"));
 
 // BUGS ข้อ 475 เว็บชุดสองตามวิธีของ Javinizer Go กับปกความละเอียดสูง
 const fx = rd(J + "fetch_extra.rs"), fh = rd(J + "fetch_hires.rs"), fmore = rd(J + "fetch_more.rs");
-check("ข้อ 475.1 ลำดับเว็บเสริม รหัสทั่วไป Jav321 libredmm DLgetchu · FC2 libredmm · ไม่เซ็นเซอร์ AVEntertainment", fmore.includes('"standard" if has_cids => vec!["Jav321", "libredmm", "DLgetchu"]') && fmore.includes('"fc2" => vec!["libredmm"]') && fmore.includes('"uncensored" => vec!["AVEntertainment"]'));
+check("ข้อ 475.1 ลำดับเว็บเสริม รหัสทั่วไป Jav321 libredmm DLgetchu · FC2 libredmm · ไม่เซ็นเซอร์ AVEntertainment", fmore.includes('"standard" if has_cids => vec!["Jav321", "libredmm", "DLgetchu", "av-wiki"]') && fmore.includes('"fc2" => vec!["libredmm"]') && fmore.includes('"uncensored" => vec!["AVEntertainment"]'));
 check("ข้อ 475.1 libredmm ใช้ /api/v1/movies รอเมื่อตอบว่ากำลังเตรียม เลือกเรื่องที่เว็บแนะนำเมื่อรหัสซ้ำ", fmore.includes("https://www.libredmm.com/api/v1/movies/{ask}") && fmore.includes("Libre::Pending if round < 2") && fx.includes('w.get("preferred").and_then(Value::as_bool) == Some(true)'));
 check("ข้อ 475.1 AVEntertainment ค้นแบบใส่ lang กับ v (ที่อยู่ของ Javinizer ตอบ 404) ตัด DL หน้าเลขสินค้าแล้วเทียบรหัส", fmore.includes("/ppv/search?keyword={code}&lang=2&v=1") && fx.includes('i.strip_prefix("DL")') && fx.includes("pub fn ave_same(item: &str, code: &str) -> bool"));
 check("ข้อ 475.1 DLgetchu ถอดรหัส EUC-JP และรับเฉพาะเรื่องที่ชื่อมีรหัส", fmore.includes('pace::call("DLgetchu"') && fmore.includes("encoding_rs::EUC_JP.decode(&b)") && fx.includes("norm_code(&text).contains(&want)") && fx.includes("!norm_code(&title).contains(&norm_code(code))"));

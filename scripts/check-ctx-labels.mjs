@@ -17,7 +17,8 @@ const lab = rd("src/lib/ctxLabels.ts");
 const KEYS = JSON.parse(rd("src/lib/ctxLabels.json"));
 const MENUS = ["src/pages/shelf/MovieMenu.tsx", "src/pages/watch/WatchMenu.tsx", "src/pages/graph/graphMenus.tsx", "src/pages/link/linkMenu.tsx", "src/pages/check/checkMenu.tsx",
   "src/pages/gallery/galleryMenu.tsx", "src/pages/framegrab/GrabParts.tsx", "src/pages/framegrab/RestPeek.tsx", "src/pages/shelf/DetailFrames.tsx", "src/components/saveMenu.tsx",
-  "src/components/menuItems.tsx", "src/pages/shelf/FolderMenu.tsx", "src/pages/shelf/SortMenu.tsx", "src/pages/shelf/JavActressesView.tsx", "src/pages/shelf/watchItems.tsx", "src/lib/ctxMenus.ts"];
+  "src/components/menuItems.tsx", "src/pages/shelf/FolderMenu.tsx", "src/pages/shelf/SortMenu.tsx", "src/pages/shelf/JavActressesView.tsx", "src/pages/shelf/watchItems.tsx", "src/lib/ctxMenus.ts",
+  "src/pages/shelf/JavTagChips.tsx"]; // เมนูชิปแท็ก BUGS ข้อ 584.145
 const code = Object.fromEntries(MENUS.map((f) => [f, rd(f)]));
 check("ไฟล์กลางมีชื่อข้อตั้งแต่ 115 ชื่อ", Object.keys(KEYS).length >= 115, String(Object.keys(KEYS).length));
 // ชื่อข้อเขียนในเมนูตรง ๆ ไม่ได้ ทั้งก้อน { label: "…" } และตัวช่วย it("id", "ชื่อ", …)
@@ -43,10 +44,12 @@ check("ตัวช่วย L เติมค่าลงป้ายตัว�
 // เมนูที่ใช้แต่ละชื่อ แท็บชื่อข้อแสดงไว้ เป็นแผนที่ว่าชื่อนี้ขึ้นที่ไหน · node scripts/check-ctx-labels.mjs --update เขียนไฟล์ใหม่
 const NAME = { MovieMenu: "ชั้นวาง", WatchMenu: "หน้าดูหนัง", graphMenus: "กราฟเสียง", linkMenu: "จับคู่ปก", checkMenu: "ตรวจไฟล์", galleryMenu: "คลังภาพ", GrabParts: "หน้าเฟรม",
   RestPeek: "ภาพขยายหน้าเฟรม", DetailFrames: "แผงขวาชั้นวาง", saveMenu: "เมนูบันทึกภาพ", menuItems: "เมนูภาพทุกหน้า", FolderMenu: "เมนูโฟลเดอร์", SortMenu: "เมนูเรียงและกรอง",
-  JavActressesView: "นักแสดงที่ชอบ", watchItems: "ชั้นวาง", ctxMenus: "ช่องติ๊กหน้าตั้งค่า" };
+  JavActressesView: "นักแสดงที่ชอบ", watchItems: "ชั้นวาง", ctxMenus: "ช่องติ๊กหน้าตั้งค่า", JavTagChips: "ชิปแท็กคลังหนังผู้ใหญ่" };
 const usesNow = {};
 for (const k of Object.keys(KEYS)) usesNow[k] = [...new Set(MENUS.filter((f) => new RegExp(`\\bL\\("${k}"`).test(code[f])).map((f) => NAME[f.split("/").pop().replace(/\.tsx?$/, "")]))];
 const usesTxt = JSON.stringify(usesNow, null, 2) + "\n";
+// ไฟล์เมนูใหม่ต้องมีชื่อเรียกใน NAME ไม่งั้นไฟล์จดการใช้ได้ค่าว่าง แท็บชื่อข้อล้ม (BUGS ข้อ 584.145 เจอตอนเพิ่ม JavTagChips)
+check("ทุกไฟล์เมนูมีชื่อเรียกในตาราง NAME", MENUS.every((f) => NAME[f.split("/").pop().replace(/\.tsx?$/, "")]), MENUS.filter((f) => !NAME[f.split("/").pop().replace(/\.tsx?$/, "")]).join(" "));
 if (process.argv.includes("--update")) writeFileSync(join(ROOT, "src/lib/ctxLabelUses.json"), usesTxt);
 let usesFile = ""; try { usesFile = rd("src/lib/ctxLabelUses.json"); } catch { /* ยังไม่มีไฟล์ ตก */ }
 check("ไฟล์เมนูที่ใช้แต่ละชื่อ (ctxLabelUses.json) ตรงกับโค้ดปัจจุบัน", usesFile === usesTxt, "รัน node scripts/check-ctx-labels.mjs --update");

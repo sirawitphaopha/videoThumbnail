@@ -10,6 +10,30 @@ export function isWebPhoto(path: string | null | undefined): boolean {
   return !!path && /--web-[0-9a-f]+\.[a-z]+$/i.test(path);
 }
 
+/** ลายนิ้วมือของลิงก์แบบเดียวกับ web_file_name ใน actress_photos.rs (FNV-1a 64 บิต) ชื่อไฟล์เก็บแค่ค่านี้ ไม่ได้เก็บชื่อเว็บ */
+export function webHash(url: string): string {
+  let h = 0xcbf29ce484222325n;
+  for (const b of new TextEncoder().encode(url.trim())) { h ^= BigInt(b); h = (h * 0x100000001b3n) & 0xffffffffffffffffn; }
+  return h.toString(16).padStart(16, "0");
+}
+
+/** ชื่อเว็บของลิงก์รูป DMM minnano-av หรือชื่อโดเมน */
+export function siteOfUrl(url: string): string {
+  let host = "";
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+  if (/dmm\.(co\.jp|com)$/.test(host)) return "DMM";
+  if (/minnano-av\.com$/.test(host)) return "minnano-av";
+  return host;
+}
+
+/** รูปที่ดึงจากเว็บนี้มาจากเว็บไหน จับคู่ลายนิ้วมือในชื่อไฟล์กับลิงก์ที่รู้จัก ไม่เจอคืนค่าว่าง (BUGS ข้อ 584.223 พี่กัน "เอาเมาส์ไปชี้ด้วย ว่าเว็บอะไร") */
+export function siteOfPhoto(path: string, urls: string[]): string {
+  const m = /--web-([0-9a-f]{16})\.[a-z]+$/i.exec(path);
+  if (!m) return "";
+  const u = urls.find((x) => webHash(x) === m[1].toLowerCase());
+  return u ? siteOfUrl(u) : "";
+}
+
 /** ลิงก์รูปทุกลิงก์ของคนนี้จากทุกเรื่อง ทั้งกลุ่มชื่อ (คนเดียวหลายชื่อ) ไม่ซ้ำ */
 export function photoUrlsOf(name: string, javMap: Record<string, JavMeta>): string[] {
   const out: string[] = [];

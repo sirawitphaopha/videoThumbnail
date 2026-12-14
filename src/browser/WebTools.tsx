@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { IbCrop, IbTick, IcClose } from "../components/icons";
-import { EV_PROFILE_READ } from "../lib/profileReview";
+import { EV_BULK_SCAN, EV_BULK_SCAN_HELLO, EV_PROFILE_READ, type BulkScan } from "../lib/profileReview";
 import { EV_TOOLS_DO, EV_TOOLS_HELLO, EV_TOOLS_STATE, type PickKind, type WebToolsDo, type WebToolsState } from "../lib/webTools";
 
 const send = (d: WebToolsDo) => { void emit(EV_TOOLS_DO, d); };
@@ -20,7 +20,27 @@ function ProfileBtn() {
   );
 }
 
+/** แถวสแกนระหว่างดึงประวัติหลายคน แสงชมพูกวาดผ่านแถบ กับแถบความคืบหน้า (BUGS ข้อ 584.201 พี่กัน "จะทำแบบเเสกนก็ได้นะ สวยๆ") */
+function ScanRow({ s }: { s: NonNullable<BulkScan> }) {
+  return (
+    <div className="bbar-tools bbar-scan" role="status" data-web-scan={s.step}>
+      <span className="bbar-scan-sweep" aria-hidden />
+      <span className="bbar-scan-dot" aria-hidden />
+      <span className="bbar-scan-t">{s.step === "open" ? "กำลังเปิดหน้าของ" : "กำลังอ่านประวัติ"} <b>{s.name}</b></span>
+      <span className="bbar-scan-n">{s.i} จาก {s.n}</span>
+      <span className="bbar-scan-bar" aria-hidden><span style={{ width: `${Math.round(((s.i - (s.step === "open" ? 1 : 0.5)) / Math.max(1, s.n)) * 100)}%` }} /></span>
+    </div>
+  );
+}
+
 export default function WebTools(p: { url: string }) {
+  const [scan, setScan] = useState<BulkScan>(null);
+  useEffect(() => {
+    const un = listen<BulkScan>(EV_BULK_SCAN, (e) => setScan(e.payload));
+    // แถบเปิดทีหลังข้อความแรก ถามสถานะ หน้าต่างดึงประวัติตอบกลับ
+    void un.then(() => emit(EV_BULK_SCAN_HELLO, {}));
+    return () => { void un.then((f) => f()); };
+  }, []);
   const isProfile = /minnano-av\.com/i.test(p.url);
   const [st, setSt] = useState<WebToolsState>(null);
   useEffect(() => {
@@ -30,6 +50,7 @@ export default function WebTools(p: { url: string }) {
     return () => { void un.then((f) => f()); };
   }, []);
 
+  if (scan) return <ScanRow s={scan} />;
   if (!st || isProfile) {
     return (
       <div className="bbar-tools" data-web-tools>

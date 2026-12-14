@@ -94,7 +94,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
   const hidFolders = useHiddenFolders();
   const inScope = useMemo(() => (hidFolders.length && !adult ? movies.filter((m) => !isHiddenMovie(m, settings?.folders ?? [], hidFolders)) : movies), [movies, hidFolders, settings?.folders, adult]);
   // ค้นหา ตัวกรอง และตัวเรียงของคลังหนังผู้ใหญ่ ย้ายไป useJavShelf.ts (เรียงตามวันออก กรองตามปี BUGS ข้อ 471.6)
-  const { found, covered } = useJavShelf({ inScope, query, adult, jav: jav.map, javFilter, javNameMode, javFavs, sort, reminder, orient });
+  const { found, covered } = useJavShelf({ inScope, query, adult, jav: jav.map, javFilter, javNameMode, javFavs, javTags: settings?.javTags, sort, reminder, orient });
   const [filter, setFilterNow] = useState<CoverFilter>(filterMemo);
   const setFilter = (v: CoverFilter) => { filterMemo = v; setFilterNow(v); };
   const [star, setStarNow] = useState<StarFilter>(starMemo);

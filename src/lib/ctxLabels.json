@@ -135,5 +135,12 @@
   "folderExplorer": "เปิดใน Explorer",
   "folderCopyPath": "คัดลอกที่อยู่",
   "folderRemove": "เอาโฟลเดอร์นี้ออก",
-  "star": "กรองดาว"
+  "star": "กรองดาว",
+  "tagFilter": "กรองเฉพาะแท็กนี้",
+  "tagUnfilter": "เลิกกรองแท็กนี้",
+  "tagMerge": "รวมเข้ากับแท็กอื่น",
+  "tagHideAll": "ซ่อนแท็กนี้จากตัวกรองทั้งคลัง",
+  "tagShowAll": "เลิกซ่อนแท็กนี้ทั้งคลัง",
+  "tagHideHere": "ซ่อนแท็กนี้เฉพาะเรื่องนี้",
+  "tagRemoveMine": "เอาแท็กที่ใส่เองออก"
 }

@@ -17,6 +17,7 @@ pub mod autocrop;
 pub mod pace;
 pub mod latest;
 pub mod names;
+pub mod names_order;
 mod names_split;
 pub mod names_seed;
 pub mod uncensor;
@@ -45,6 +46,10 @@ pub mod covers_cands;
 pub mod covers_learn;
 pub mod actress_photos;
 pub mod actress_profile;
+pub mod tags;
+pub mod fetch_avwiki;
+pub mod actress_profile_bulk;
+pub mod actress_rename;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -203,6 +208,22 @@ impl JavMetaStore {
         Ok(meta)
     }
 
+    /// แก้ทุกเรื่องในคลังทีเดียว f คืน true เมื่อเรื่องนั้นเปลี่ยน · บันทึกไม่สำเร็จคืนของเดิมทั้งคลัง · คืนจำนวนเรื่องที่เปลี่ยน
+    /// ใช้แก้ลำดับชื่อนักแสดงทั้งคลัง (BUGS ข้อ 584.189 names_order.rs)
+    pub fn edit_all(&self, mut f: impl FnMut(&mut JavMeta) -> bool) -> Result<usize, String> {
+        let mut g = self.items.lock_or_recover();
+        let before = g.map.clone();
+        let n = g.map.values_mut().map(&mut f).filter(|c| *c).count();
+        if n == 0 {
+            return Ok(0);
+        }
+        if let Err(e) = self.save(&mut g) {
+            g.map = before;
+            return Err(e);
+        }
+        Ok(n)
+    }
+
     pub fn remove(&self, movie_id: &str) -> Result<bool, String> {
         let mut g = self.items.lock_or_recover();
         let Some(prev) = g.map.remove(movie_id) else { return Ok(false) };
@@ -285,6 +306,13 @@ pub fn jav_nfo_export(
         return Err("ไม่มีที่อยู่ไฟล์หนัง".into());
     }
     let nfo_path = nfo::nfo_path_for(Path::new(&movie_path));
+    // แท็กในไฟล์ใช้ชื่อกลุ่มที่รวมไว้กับแท็กที่ใส่เอง ข้อมูลในคลังไม่เปลี่ยน (BUGS ข้อ 584.145)
+    let mut meta = meta;
+    {
+        let s = app.state::<crate::app::store::SettingsStore>();
+        let g = s.current.lock_or_recover();
+        meta.tags = tags::canon(&meta.tags, &meta.code, &g.jav_tags);
+    }
     let mut xml = nfo::render_nfo(&meta);
     // มีไฟล์ .nfo อยู่แล้ว เก็บสำเนา .nfo.bak ครั้งแรก (ไม่ทับสำเนาเดิม) แล้วคงแท็กที่โปรแกรมไม่ได้ดูแลไว้
     // เดิมเขียนทับทันที แท็กที่โปรแกรมอื่นเขียนไว้หายหมด (AUDIT-2026-12-12 ข้อ 12 · BUGS ข้อ 441.3)
@@ -325,3 +353,15 @@ mod fields_sites_tests;
 #[cfg(test)]
 #[path = "actress_photos_tests.rs"]
 mod actress_photos_tests;
+
+#[cfg(test)]
+#[path = "tags_tests.rs"]
+mod tags_tests;
+
+#[cfg(test)]
+#[path = "fetch_avwiki_tests.rs"]
+mod fetch_avwiki_tests;
+
+#[cfg(test)]
+#[path = "actress_profile_bulk_tests.rs"]
+mod actress_profile_bulk_tests;

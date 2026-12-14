@@ -12,6 +12,12 @@ const subs = new Set<() => void>();
 // ตัวรวมชื่อนักแสดงอ่านข้อมูลทุกเรื่องชุดเดียวกัน (BUGS ข้อ 395)
 const notify = () => { setAliasMeta(state); subs.forEach((f) => f()); };
 
+/** โหลดข้อมูลเรื่องทั้งคลังใหม่ ใช้หลังฝั่ง Rust แก้หลายเรื่องทีเดียว เช่น เรียงชื่อนักแสดงนามสกุลก่อน (BUGS ข้อ 584.189) */
+export async function reloadJavMeta() {
+  loaded = false;
+  await ensureLoaded();
+}
+
 async function ensureLoaded() {
   if (loaded) return;
   loaded = true;
