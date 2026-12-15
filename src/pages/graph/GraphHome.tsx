@@ -1,5 +1,7 @@
 /* หน้ากราฟเสียงแบบที่ยังไม่เห็นกราฟ เทียบสองไฟล์ แปลงเสียง และยังไม่เลือกไฟล์
    แยกจาก GraphPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 4) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { AudioLines as LuAudioLines, Film as LuFilm, Music as LuMusic, X as LuX } from "lucide-react";
 import { AUDIO_EXT, thumbUrl } from "../../lib/api";
 import ConvertPane from "./ConvertPane";
 import { RecentMenu } from "./graphMenus";
@@ -37,14 +39,14 @@ export function startView({ pg }: { pg: B1 }) {
   const rm = recentMenu.at;
     const shelfPicks = movies.filter((m) => !m.missing && m.audio.length).slice(0, 6);
     // ไอคอนแถบฟิล์มของไฟล์หนังที่ไม่มีปก · ป้ายนามสกุลเด่นแบบเดียวกับกล่องไอคอน (พี่กันสั่ง 9 พ.ย. 2569 "ใส่นามสกุลไฟล์หน่อย เป็นการ์ดเด่น ๆ เหมือน icon โน้ตดนตรี" · "ขอ icon ที่บ่งบอกว่าเป็นวิดีโอหน่อย")
-    const film = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>;
+    const film = <Swap L={LuFilm} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>} />;
     const extCard = (p: string) => { const e = p.match(/\.([^.\\/]+)$/)?.[1]; return e ? <span className="rext" data-graphext>{e.toUpperCase()}</span> : null; };
-    const music = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>;
+    const music = <Swap L={LuMusic} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>} />;
     return (
       <div className="ag" data-graph>
         <div className="gmodebar">{modeSeg}<span className="small">ดูกราฟเสียงทีละไฟล์ หรือแปลงเสียงเป็นคิวแล้วเทียบความถี่ก่อนกับหลังแปลง</span></div>
         <div className="drop" style={{ minHeight: 180 }} data-graphdrop onClick={dropClick(openOther)}>
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e5a3bd" strokeWidth="1.8" aria-hidden="true"><path d="M3 12h2M7 7v10M11 4v16M15 8v8M19 10v4" /></svg>
+          <Swap L={LuAudioLines} c={<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e5a3bd" strokeWidth="1.8" aria-hidden="true"><path d="M3 12h2M7 7v10M11 4v16M15 8v8M19 10v4" /></svg>} />
           <b style={{ color: "var(--txt2)" }}>ลากไฟล์หนังหรือไฟล์เสียงมาวางตรงนี้</b><span>หรือ</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={openOther}><IcFile size={15} />เลือกไฟล์จากเครื่อง</button>
           <span className="small">รับไฟล์หนังทุกชนิดในชั้นวาง และไฟล์เสียง {AUDIO_EXT.map((e) => e.toUpperCase()).join(" ")}</span>
@@ -65,7 +67,7 @@ export function startView({ pg }: { pg: B1 }) {
                     : <span className="small" style={{ flex: "none" }}>{(r.layout ? "เสียง " + chText(r.layout) + " " : "") + "ยาว " + tfmt(r.duration)}</span>}
                 </button>
                 <button type="button" className="rmx" onClick={() => forget(r.path)} aria-label={`เอา ${r.name} ออกจากรายการเปิดล่าสุด`} title="เอาออกจากรายการ ไฟล์ในเครื่องไม่ถูกแตะ" data-graphforget={r.name}>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  <Swap L={LuX} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>} />
                 </button>
               </div>
             );

@@ -10,6 +10,10 @@ fn img(v: u8) -> Source {
 fn cancel_after_open_restores_chosen() {
     let st = PosterState::default();
     let dir = std::env::temp_dir().join(format!("poster-prev-{}", std::process::id()));
+    // ลบโฟลเดอร์ชั่วคราวแม้เทสล้มกลางทาง (BUGS ข้อ 601.5)
+    struct Gone(PathBuf);
+    impl Drop for Gone { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+    let _gone = Gone(dir.clone());
     std::fs::create_dir_all(&dir).unwrap();
     let (old_prev, new_prev) = (dir.join("old.jpg"), dir.join("new.jpg"));
     std::fs::write(&old_prev, b"a").unwrap();

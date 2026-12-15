@@ -1,4 +1,6 @@
 /* ชิ้นส่วนเล็กที่ใช้ทั้งโปรแกรม · สีอยู่ใน styles/app.css ทั้งหมด ในแท็กเก็บแค่ตำแหน่งกับขนาด */
+import { Swap } from "./icons";
+import { Check as LuCheck, Plus as LuPlus, X as LuX } from "lucide-react";
 import { useRef } from "react";
 
 /* ---------- ปุ่มคู่ ปุ่มสาม ---------- */
@@ -115,10 +117,10 @@ export function CardIcon({ kind }: { kind: "ok" | "bad" | "warn" | "info" | "don
 export function Badge({ kind, title }: { kind: "ok" | "bad" | "warn" | "info"; title: string }) {
   return (
     <span className={"badge b-" + kind} title={title} aria-label={title} role="img">
-      {kind === "ok" && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
-      {kind === "bad" && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M7 7l10 10M17 7L7 17" /></svg>}
+      {kind === "ok" && <Swap L={LuCheck} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}
+      {kind === "bad" && <Swap L={LuX} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M7 7l10 10M17 7L7 17" /></svg>} />}
       {kind === "warn" && <svg width="14" height="14" viewBox="0 0 24 24" fill="#7a5410"><rect x="10" y="3.5" width="4" height="11" rx="2" /><circle cx="12" cy="19" r="2.3" /></svg>}
-      {kind === "info" && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M12 6v12M6 12h12" /></svg>}
+      {kind === "info" && <Swap L={LuPlus} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M12 6v12M6 12h12" /></svg>} />}
     </span>
   );
 }

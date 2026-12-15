@@ -1,5 +1,7 @@
 /* ข้อความตอนชั้นวางไม่มีอะไรให้แสดง แยกจาก ShelfPage ให้ก้อนหน้าไม่เกิน 200 บรรทัด (BUGS ข้อ 161 ชุด 1)
    ลำดับเงื่อนไขเหมือนเดิมทุกตัว · คืน null เมื่อชั้นวางมีของให้แสดง ตัวประกอบไปวาดโครงจางหรือชั้นต่อ · ฟังก์ชันธรรมดา ไม่มี hook */
+import { Swap } from "../../components/icons";
+import { SearchX as LuSearchX } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Movie } from "../../lib/api";
 import { IcRefresh, IcClose, IbEye, IcSettings } from "../../components/icons";
@@ -43,7 +45,7 @@ export function emptyNote(e: EmptyIn): ReactNode {
     </div>
   ) : query && list.length === 0 ? (
     <div className="empty-search">
-      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#c99aad" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5M8.5 8.5l5 5M13.5 8.5l-5 5" /></svg>
+      <Swap L={LuSearchX} c={<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#c99aad" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5M8.5 8.5l5 5M13.5 8.5l-5 5" /></svg>} />
       <div style={{ fontSize: 14 }}>ไม่มีหนังที่ชื่อมีคำว่า <b>{query.trim()}</b></div>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuery("")}><IcClose size={15} />ล้างคำค้น</button>
     </div>

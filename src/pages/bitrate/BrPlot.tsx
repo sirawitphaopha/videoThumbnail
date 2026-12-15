@@ -1,5 +1,7 @@
 /* กราฟ แผงข้อมูล กล่องบอกค่า แถบปักจุด แถบภาพรวม
    แยกจาก BitratePage.tsx (คอมโพเนนต์ BitrateModern) ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 3) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { ZoomIn as LuZoomIn, ZoomOut as LuZoomOut } from "lucide-react";
 import Dropdown from "../../components/Dropdown";
 import { Seg } from "../../components/ui";
 import InfoTip from "../../components/InfoTip";
@@ -96,10 +98,10 @@ export default function BrPlot({ pg }: { pg: BrOpenCtx }) {
               <span className="lbl">ซูม</span>
               <span className="zbtns">
                 <button type="button" className="zb" onClick={() => zoomBy(2)} disabled={!zoom.length} aria-label="ซูมออก" title="ซูมออก (หมุนล้อเมาส์ลงในกราฟ)" data-brnzoomout>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M8 11h6M20 20l-4-4" /></svg></button>
+                  <Swap L={LuZoomOut} c={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M8 11h6M20 20l-4-4" /></svg>} /></button>
                 <BrHZoom total={total} span={span} onSpan={setSpan} off={!S.n} />
                 <button type="button" className="zb" onClick={() => zoomBy(0.5)} disabled={!S.n || span <= HZ_MIN * 1.01} aria-label="ซูมเข้า" title="ซูมเข้า (หมุนล้อเมาส์ขึ้นในกราฟ)" data-brnzoomin>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M8 11h6M11 8v6M20 20l-4-4" /></svg></button>
+                  <Swap L={LuZoomIn} c={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M8 11h6M11 8v6M20 20l-4-4" /></svg>} /></button>
               </span>
               <span className="zseg"><Seg small label="ช่วงซูม" value={zKey} onChange={pickZ} options={Z_OPTS} /></span>
               <span className="zdd" title={`ช่วงที่ดูยาว ${clock(span)}`} data-brnzoomdd><Dropdown label="ช่วงซูม" value={zKey} onChange={pickZ} options={Z_OPTS} display={(o) => o?.label ?? clock(span)} /></span>

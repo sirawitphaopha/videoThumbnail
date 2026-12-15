@@ -10,7 +10,7 @@ use crate::app::lock::LockExt;
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -198,14 +198,14 @@ pub fn check_start(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, ids: Vec<S
     Ok(())
 }
 
-#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 fn run_batch(app: &AppHandle, lib: &LibraryStore, tools: &Path, ids: &[String], mode: &str) -> CheckFinished {
     let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
     let _guard = jobs.start();
     let t0 = Instant::now();
     let mut r = CheckFinished { mode: mode.into(), total: ids.len(), ..Default::default() };
-    // สวิตช์ตรวจ CRC กับตรวจโครง MKV ในหน้าตั้งค่า ตรวจไฟล์ (BUGS ข้อ 485.3)
-    if let Ok(s) = app.state::<crate::app::store::SettingsStore>().current.lock() { scan::set_opts(s.check_crc, s.check_mkv_structure); }
+    // สวิตช์ตรวจ CRC กับตรวจโครง MKV ในหน้าตั้งค่า ตรวจไฟล์ (BUGS ข้อ 485.3) · ส่งเข้าฟังก์ชันตรวจตรง ๆ (BUGS ข้อ 601.8)
+    let store = app.state::<SettingsStore>();
+    let opts = { let s = store.current.lock_or_recover(); scan::Opts { crc: s.check_crc, mkv: s.check_mkv_structure } };
     let _ = app.emit("check-started", json!({ "ids": ids, "mode": mode }));
     let mut dirty = false;
     let mut last_save = Instant::now();
@@ -226,7 +226,8 @@ fn run_batch(app: &AppHandle, lib: &LibraryStore, tools: &Path, ids: &[String], 
             r.failed += 1;
             let _ = app.emit("check-item", CheckItem { id: id.clone(), error: Some(e) });
         };
-        let Some(m) = lib.movies.lock().unwrap().iter().find(|m| &m.id == id).cloned() else {
+        // คลังหนังอ่านด้วย lock_peek ไม่ล้างพิษ (app/lock.rs ห้าม lock_or_recover กับคลังหนัง · BUGS ข้อ 601.8)
+        let Some(m) = lib.movies.lock_peek().iter().find(|m| &m.id == id).cloned() else {
             fail(&mut r, "ไม่เจอเรื่องนี้ในคลังแล้ว".into());
             continue;
         };
@@ -247,7 +248,7 @@ fn run_batch(app: &AppHandle, lib: &LibraryStore, tools: &Path, ids: &[String], 
         on(0.0);
         let stop = || STOP.load(Ordering::SeqCst) || jobs.cancelled();
         let full_ok = prev_full_ok(m.check.as_ref());
-        let res = if mode == "quick" { quick(&path, m.sha256.as_deref(), full_ok, &on, &stop) } else { deep(tools, &path, m.duration, &on, &stop) };
+        let res = if mode == "quick" { quick_with(&path, m.sha256.as_deref(), full_ok, opts, &on, &stop) } else { deep_with(tools, &path, m.duration, opts, &on, &stop) };
         match res {
             Ok(None) => {
                 r.cancelled = true;
@@ -302,7 +303,7 @@ pub fn seek_args(player: &Path, file: &Path, secs: f64) -> Option<Vec<OsString>>
     if name.contains("vlc") {
         Some(vec![format!("--start-time={s}").into(), f])
     } else if name.contains("mpc-hc") || name.contains("mpc-be") {
-        Some(vec![f, "/start".into(), (s * 1000).to_string().into()])
+        Some(vec![f, "/start".into(), s.saturating_mul(1000).to_string().into()])
     } else if name.contains("potplayer") {
         Some(vec![f, format!("/seek={:02}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60).into()])
     } else if name.contains("mpv") {
@@ -333,12 +334,34 @@ pub fn auto_player(found: &[PathBuf], file: &Path) -> Option<PathBuf> {
 
 /// โปรแกรมเล่นที่จะใช้เปิดไฟล์ · ตั้งไว้ในหน้าตั้งค่าใช้ตัวนั้น ไม่ได้ตั้งเลือกเอง (auto_player) · None = ใช้โปรแกรมหลักของ Windows
 /// ใช้ร่วมกับปุ่มเปิดเล่นบนชั้นวาง (library.rs) และปุ่มลองฟัง 20 วินาทีของตัวช่วยหาดีเลย์ (delay.rs)
+/// โปรแกรมเล่นที่เลือกเองแล้วจำไว้ต่อนามสกุลไฟล์ (BUGS ข้อ 601.9.2 ⑤ พี่กันเคาะ "เอาไปไว้ด้วยละกัน มีไวว้ดีกว่าไม่มี")
+/// ใช้ซ้ำเฉพาะเมื่อไฟล์โปรแกรมยังอยู่ ไม่อยู่หาใหม่ · ล้างทุกครั้งที่บันทึกค่าตั้ง (forget_auto_player ใน app/store.rs)
+static AUTO_PLAYER: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+
+/// ล้างโปรแกรมเล่นที่จำไว้ เรียกตอนบันทึกค่าตั้ง (เปลี่ยนโปรแกรมเล่นหรือรายการโปรแกรมแล้วต้องเลือกใหม่)
+pub fn forget_auto_player() {
+    AUTO_PLAYER.lock_or_recover().clear();
+}
+
+/// เลือกโปรแกรมเล่นเอง ใช้ตัวที่จำไว้ถ้าไฟล์โปรแกรมยังอยู่ · ไม่เจอเลยไม่จำ ครั้งหน้าหาใหม่ (อาจเพิ่งลงโปรแกรม)
+fn auto_player_cached(file: &Path) -> Option<PathBuf> {
+    let ext = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if let Some(p) = AUTO_PLAYER.lock_or_recover().iter().find(|x| x.0 == ext).map(|x| x.1.clone()).filter(|p| p.is_file()) {
+        return Some(p);
+    }
+    let found = auto_player(&crate::media::players::scan(), file);
+    let mut c = AUTO_PLAYER.lock_or_recover();
+    c.retain(|x| x.0 != ext);
+    if let Some(p) = &found { c.push((ext, p.clone())); }
+    found
+}
+
 pub fn player_for(app: &AppHandle, file: &Path) -> Result<Option<PathBuf>, String> {
     let set = app.state::<SettingsStore>().current.lock_or_recover().player_path.clone();
     if set.trim() == crate::media::players::SYSTEM {
         Ok(None)
     } else if set.trim().is_empty() {
-        Ok(auto_player(&crate::media::players::scan(), file))
+        Ok(auto_player_cached(file))
     } else if Path::new(&set).exists() {
         Ok(Some(PathBuf::from(&set)))
     } else {
@@ -357,7 +380,8 @@ pub(crate) fn playable(path: &Path) -> bool {
 }
 
 /// เปิดเล่นที่นาทีที่เสีย · ใช้โปรแกรมที่ตั้งไว้ ไม่ได้ตั้งเลือกเอง (auto_player) ไม่เจอเปิดด้วยโปรแกรมหลักของ Windows (เปิดตรงนาทีไม่ได้)
-#[tauri::command]
+/// ทำนอกเธรดหน้าจอ (async) เดินโฟลเดอร์หาโปรแกรมเล่นบนไดรฟ์ที่หลับอยู่ หน้าต่างไม่ค้าง (BUGS ข้อ 601.8 · แบบปุ่มเปิดเล่นบนชั้นวาง play_movie)
+#[tauri::command(async)]
 pub fn play_at(app: AppHandle, path: String, secs: f64) -> Result<PlayResult, String> {
     let file = Path::new(&path);
     if !playable(file) {
@@ -383,6 +407,8 @@ pub fn play_at(app: AppHandle, path: String, secs: f64) -> Result<PlayResult, St
 
 mod scan;
 pub use scan::*;
+mod exact;
+pub(crate) use exact::*;
 
 mod structure;
 /// ตรวจโครง MKV แบบ mkvalidator (AUDIT-2026-12-12 ข้อ 87 · BUGS ข้อ 482.12)

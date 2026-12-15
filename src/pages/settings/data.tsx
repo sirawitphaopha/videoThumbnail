@@ -1,6 +1,8 @@
 /* หน้าตั้งค่า ข้อมูลของหน้า · แบบส่วนตั้งค่าแทร็ก ไอคอน การ์ดขอบคุณกับโลโก้ รายการหัวข้อ หน้าที่ของเครื่องมือเบื้องหลัง แบบเก็บรูปที่จับคู่
    แยกจาก SettingsPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 5.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    หัวข้อล่าสุด lastSec กับผลเช็กรุ่น latestMemo อยู่ SettingsPage.tsx เพราะหน้าตั้งค่ากำหนดค่าใหม่ */
+import { Swap } from "../../components/icons";
+import { Folder as LuFolder, Heart as LuHeart, SquarePlay as LuSquarePlay } from "lucide-react";
 import { type Settings } from "../../lib/api";
 import { tip } from "../../lib/tips";
 import type { Tip } from "../../lib/codecAdv";
@@ -20,9 +22,9 @@ export const TP_OPTS: { value: TrackPanel; name: string; desc: string; img: stri
 // คำอธิบายการ์ดกว้าง 250 px ที่หน้าต่าง 1280 แต่ละวลีวัดแล้วพอดีบรรทัดเดียว (ยาวสุด 203 px) ขึ้นบรรทัดตรงรอยต่อวลี ไม่ตัดกลางวลี ไม่ถ่าง (เดิมตัด "อีก / ครั้ง" และบรรทัดบนถ่าง)
 import { IbTable, IbPlay, IbEye, IbCrop, IcFile, IbWand, IcBitrate } from "../../components/icons";
 
-export const FolderIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b0355f" strokeWidth="2" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>;
+export const FolderIcon = () => <Swap L={LuFolder} c={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b0355f" strokeWidth="2" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />;
 
-const IcHeart = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.2-9.1C1.7 7.8 3.6 5 6.6 5c2.1 0 3.9 1.1 5.4 3 1.5-1.9 3.3-3 5.4-3 3 0 4.9 2.8 3.8 5.9C19.5 15.4 12 20 12 20z" /></svg>;
+const IcHeart = () => <Swap L={LuHeart} c={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.2-9.1C1.7 7.8 3.6 5 6.6 5c2.1 0 3.9 1.1 5.4 3 1.5-1.9 3.3-3 5.4-3 3 0 4.9 2.8 3.8 5.9C19.5 15.4 12 20 12 20z" /></svg>} />;
 
 /* พี่กันสั่ง 9 พ.ย. 2569 "อยากให้เมนูนึงในตั้งค่า นั่นคือเขียนว่าบางหน้าเราเอาไอเดีย เอาซอสโค้ดมาจากเจ้าไหน เขียนขอบคุณเขาหน่อย"
    ข้อความเช็กกับของจริง · ที่อยู่เว็บกดเปิดในเบราว์เซอร์หลัก รายการตายตัวอยู่ฝั่ง Rust โปรแกรมไม่ออกเน็ตเอง */
@@ -119,6 +121,8 @@ export const THANKS: { title: string; note: string; files?: string[]; rows: { na
     { icon: <b style={{ fontFamily: "'Fraunces Variable'", fontVariationSettings: "'SOFT' 100, 'WONK' 1" }}>M</b>, name: "ฟอนต์ Fraunces", what: "ฟอนต์ชื่อโปรแกรมตั้งต้น ออกแบบโดย Undercase Type ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Fraunces" },
     { icon: <b style={{ fontFamily: "Gloock", fontWeight: 400 }}>M</b>, name: "ฟอนต์ Gloock", what: "ฟอนต์ชื่อที่เลือกได้ ออกแบบโดย Duarte Pires ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/Gloock" },
     { icon: <b style={{ fontFamily: "'DM Serif Display'", fontWeight: 400 }}>M</b>, name: "ฟอนต์ DM Serif Display", what: "ฟอนต์ชื่อที่เลือกได้ ออกแบบโดย Colophon\u00A0Foundry ใช้ชุดจาก Fontsource", tag: "OFL", url: "fonts.google.com/specimen/DM+Serif+Display" },
+    // ไอคอนทั้งโปรแกรมตั้งต้น (BUGS ข้อ 608) · ลิงก์ต้องอยู่ใน THANK_LINKS ของ latest.rs · สัญญาอยู่ tools/licenses/Lucide-ISC.txt
+    { icon: <IcPalette />, name: "Lucide", ver: "1.92.0", what: "ไอคอนทุกปุ่มทั้งโปรแกรม (ตั้งต้น)\nชุดเดิมที่วาดเองยังเลือกได้ในหน้าตั้งค่า", tag: "ISC", url: "lucide.dev" },
     { icon: <IcPalette />, name: "ไอคอนในหน้านี้", what: "Simple Icons กับ SVG Logos (CC0) Icons8 Wikimedia Commons และไอคอนจากตัวโปรแกรมของแต่ละโครงการ", tag: "ตามแต่ละรูป", url: "simpleicons.org, icons8.com, commons.wikimedia.org" },
   ] },
 ];
@@ -141,7 +145,7 @@ export const TECH_STACK: [string, string[], string][] = [
 /** ความหมายของชื่อสัญญาอนุญาตบนป้ายการ์ด (BUGS ข้อ 236.4) · แถวละ ชื่อ กับ ความหมายและที่ใช้ในโปรแกรมนี้ */
 export const LICENSE_TIP: Tip = tip("data.LICENSE_TIP");
 
-export const IcPlayBox = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M10 9l5 3-5 3z" fill="currentColor" /></svg>;
+export const IcPlayBox = () => <Swap L={LuSquarePlay} c={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M10 9l5 3-5 3z" fill="currentColor" /></svg>} />;
 
 /** เลขรุ่นจากข้อความของเครื่องมือ เช่น mkvmerge v103.0 ('The Darkness') 64-bit ได้ 103.0 */
 export const verOf = (s: string) => s.match(/\d+(?:\.\d+)+/)?.[0] ?? "";

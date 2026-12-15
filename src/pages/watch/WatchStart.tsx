@@ -1,4 +1,6 @@
 /* หน้าดูหนังตอนยังไม่เปิดหนัง จุดลากไฟล์ เรื่องที่เปิดล่าสุด และเรื่องบนชั้นวาง (BUGS ข้อ 170 ขั้น 3) */
+import { Swap } from "../../components/icons";
+import { X as LuX } from "lucide-react";
 import { thumbUrl, type Movie } from "../../lib/api";
 import { dropClick } from "../../components/ui";
 import { IcFile, IcWatch } from "../../components/icons";
@@ -26,7 +28,7 @@ export function watchStartView({ movies, onOpen, onPick }: { movies: Movie[]; on
               <span className="wrow-name">{th ? <img src={thumbUrl(th) ?? ""} alt="" className="wthumb" /> : <i className="rnote"><IcWatch size={14} /></i>}<span>{nameOf(p)}</span></span>
             </button>
             <button type="button" className="rmx" onClick={() => forgetWatch(p)} aria-label={`เอา ${nameOf(p)} ออกจากรายการเปิดล่าสุด`} title="เอาออกจากรายการ ไฟล์ในเครื่องไม่ถูกแตะ">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              <Swap L={LuX} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>} />
             </button>
           </div>); })}</div></>}
       {shelf.length > 0 && <><div className="small">หรือเลือกจากชั้นวาง</div>

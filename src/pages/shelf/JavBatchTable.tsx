@@ -1,5 +1,7 @@
 /* ตารางของหน้าต่างดึงข้อมูลจากรหัส แยกจาก JavBatchDialog.tsx 14 ธ.ค. 2569 ตัวคอมโพเนนต์เกิน 200 บรรทัด (ตัวเฝ้าขนาดไฟล์ · BUGS ข้อ 584)
    เนื้อเดิมไม่แก้ ช่องติ๊ก ชื่อไฟล์ตัวหนาเฉพาะรหัส คำบอกรุ่นสีเขียวหัวเป็ด แถวละเรื่อง */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { kb } from "../../lib/popup";
 import { IcRefresh } from "../../components/icons";
@@ -7,7 +9,7 @@ import { CodeCell, CoverCell, InfoCell, type Step } from "./JavBatchCells";
 import type { Row } from "./JavBatchDialog";
 
 /** ช่องติ๊กแบบเดียวกับตารางแทร็กในหน้าเสียงและซับ (BUGS ข้อ 369.6 เดิมช่องติ๊กดิบของเบราว์เซอร์กับปุ่มป้าย ดึง/ไม่ดึง) */
-const Cbx = ({ on }: { on: boolean }) => <span className={"cbx " + (on ? "on" : "off")}>{on && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>;
+const Cbx = ({ on }: { on: boolean }) => <span className={"cbx " + (on ? "on" : "off")}>{on && <Swap L={LuCheck} c={<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</span>;
 
 /** ชื่อไฟล์ที่ตัวหนาเฉพาะรหัส หาไม่เจอในชื่อ (ชื่อเขียนรหัสต่างแบบ) ไม่หนาเลย · เทียบโดยไม่สนตัวพิมพ์ ขีด ขีดล่าง เว้นวรรค (BUGS ข้อ 580.4) */
 function SrcName({ name, code }: { name: string; code: string }) {

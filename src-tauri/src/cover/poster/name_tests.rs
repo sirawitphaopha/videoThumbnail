@@ -89,3 +89,20 @@ fn path_too_long_for_partial_refused() {
     let fit = d.join(format!("{}.mkv", "ก".repeat(MAX_PATH_LEN - used - 8)));
     assert_eq!(target_problem(&src, &fit), None);
 }
+
+/// รูปที่ชื่อตรงกับเรื่องนี้ขึ้นก่อน ที่เหลือเรียงตามชื่อ · ค้นชื่อรูปกรองได้ · โฟลเดอร์ 900 รูปบอกจำนวนทั้งหมด (BUGS ข้อ 601.5.2)
+#[test]
+fn folder_images_put_this_movie_first_and_count_all() {
+    let mut names: Vec<String> = (0..900).map(|i| format!("ABC-{i:03}.jpg")).collect();
+    names.push("SSIS-001 cover.jpg".into());
+    names.push("ssis001_back.png".into());
+    let (o, matched) = order_images(&names, "SSIS-001 ชื่อเรื่อง", "");
+    assert_eq!(o.len(), 902, "ไม่ตัดที่ 40");
+    assert_eq!(matched, 2);
+    let first: Vec<&str> = o.iter().take(2).map(|&i| names[i].as_str()).collect();
+    assert_eq!(first, ["SSIS-001 cover.jpg", "ssis001_back.png"]);
+    assert_eq!(names[o[2]], "ABC-000.jpg");
+    let (q, _) = order_images(&names, "SSIS-001", "abc-12");
+    assert_eq!(q.len(), 10, "ABC-120 ถึง ABC-129");
+    assert_eq!(movie_keys("[Sub] SSIS-001 ชื่อ").last().map(String::as_str), Some("ssis001"), "รหัสเรื่องแยกเป็นคำค้นของตัวเอง");
+}

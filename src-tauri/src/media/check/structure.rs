@@ -24,13 +24,19 @@ pub(crate) fn ext_of(path: &Path) -> String {
 }
 
 /// อ่านโครงไฟล์ตามชนิด · อ่านแค่หัวกับหัวกล่อง ไม่อ่านทั้งไฟล์
+#[cfg(test)]
 pub fn structure(path: &Path) -> Result<Structure, String> {
+    structure_with(path, true)
+}
+
+/// mkv = สวิตช์ตรวจโครง MKV ในหน้าตั้งค่า ส่งตรงเข้าฟังก์ชัน (BUGS ข้อ 601.8 · เดิมเป็นตัวแปรรวมทั้งโปรแกรม)
+pub fn structure_with(path: &Path, mkv: bool) -> Result<Structure, String> {
     let mut f = File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
     let size = f.metadata().map_err(|e| format!("อ่านขนาดไฟล์ไม่ได้: {e}"))?.len();
     let r = match ext_of(path).as_str() {
         // โครงครบแล้วตรวจต่อแบบ mkvalidator CRC-32 ของชั้นที่ไม่ใช่ Cluster SeekHead Cues (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) ตรวจไม่ได้คงผลเดิม
         "mkv" | "webm" => ebml(&mut f, size).map(|s| match s {
-            Structure::Complete | Structure::Unknown(_) if super::scan::mkv_on() => match super::mkvcheck::check(path, false, &|| false).ok().flatten().and_then(|r| r.meta_problem()) {
+            Structure::Complete | Structure::Unknown(_) if mkv => match super::mkvcheck::check(path, false, &|| false).ok().flatten().and_then(|r| r.meta_problem()) {
                 Some(why) => Structure::Broken(why),
                 None => s,
             },
@@ -59,46 +65,27 @@ fn read_at(f: &mut File, pos: u64, n: usize) -> std::io::Result<Vec<u8>> {
     Ok(b)
 }
 
-/// ตัวเลขยาวแปรผันของ EBML · คืน (ค่า, ยาวกี่ไบต์, เป็นค่าพิเศษแปลว่าไม่ระบุขนาด)
-pub(crate) fn vint(b: &[u8], i: usize) -> Option<(u64, usize, bool)> {
-    let first = *b.get(i)?;
-    if first == 0 {
-        return None;
-    }
-    let len = first.leading_zeros() as usize + 1;
-    if i + len > b.len() {
-        return None;
-    }
-    let mask = (0xFFu16 >> len) as u8;
-    let mut v = (first & mask) as u64;
-    let mut ones = first & mask == mask;
-    for k in 1..len {
-        v = (v << 8) | b[i + k] as u64;
-        ones &= b[i + k] == 0xFF;
-    }
-    Some((v, len, ones))
-}
+/// ตัวเลขยาวแปรผันของ EBML · ตัวอ่านกลาง media/ebml.rs (BUGS ข้อ 601.9.2 ④)
+#[cfg(test)]
+pub(crate) use crate::media::ebml::vint;
 
 /// MKV WebM · หัว EBML ตามด้วย Segment ที่บอกขนาดเนื้อทั้งหมด · ขนาดพิเศษ (บิต 1 ทั้งหมด) แปลว่าไม่ระบุ ไม่ใช่ขาดท้าย
 fn ebml(f: &mut File, size: u64) -> std::io::Result<Structure> {
-    let b = read_at(f, 0, 256)?;
+    let b = read_at(f, 0, 16)?;
     let broken = |w: &str| Ok(Structure::Broken(w.into()));
     if b.len() < 16 || b[..4] != [0x1A, 0x45, 0xDF, 0xA3] {
         return broken("หัวไฟล์ไม่ใช่แบบ MKV");
     }
-    let Some((hs, hl, _)) = vint(&b, 4) else { return broken("หัวไฟล์เสีย") };
-    let i = 4 + hl + hs as usize;
-    if i + 5 > b.len() {
-        return broken("หัวไฟล์เสีย");
-    }
-    if b[i..i + 4] != [0x18, 0x53, 0x80, 0x67] {
-        return broken("ไม่เจอส่วนเนื้อหนังต่อจากหัวไฟล์");
-    }
-    let Some((ss, sl, unknown)) = vint(&b, i + 4) else { return broken("หัวไฟล์เสีย") };
+    // อ่านหัว Segment ที่ตำแหน่งจริงหลังหัว EBML ไม่อ่าน 256 ไบต์ตายตัว (BUGS ข้อ 601.8 · ตัวเดียวกับ mkvcheck)
+    let (seg0, ss, unknown) = match super::mkvcheck::segment_at(f, size) {
+        Ok(x) => x,
+        Err(w) if w == "ไม่เจอ Segment" => return broken("ไม่เจอส่วนเนื้อหนังต่อจากหัวไฟล์"),
+        Err(_) => return broken("หัวไฟล์เสีย"),
+    };
     if unknown {
         return Ok(Structure::Unknown(UNKNOWN_SIZE));
     }
-    let need = (i + 4 + sl) as u64 + ss;
+    let Some(need) = seg0.checked_add(ss) else { return broken("หัวไฟล์เสีย") };
     Ok(if size < need { Structure::Truncated(Some(need - size)) } else { Structure::Complete })
 }
 
@@ -143,6 +130,10 @@ fn riff(f: &mut File, size: u64) -> std::io::Result<Structure> {
     let (mut pos, mut first) = (0u64, true);
     while pos + 12 <= size {
         let h = read_at(f, pos, 12)?;
+        // อ่านได้ไม่ครบ (ไฟล์หดระหว่างตรวจ) นับว่าขาดท้าย ไม่ล้ม แบบตัวอ่าน MP4 (BUGS ข้อ 601.8)
+        if h.len() < 12 {
+            return Ok(Structure::Truncated(None));
+        }
         if &h[0..4] != b"RIFF" {
             if first {
                 return Ok(Structure::Broken("หัวไฟล์ไม่ใช่แบบ AVI".into()));
@@ -174,6 +165,9 @@ fn flv(f: &mut File, size: u64) -> std::io::Result<Structure> {
         return Ok(Structure::Truncated(None));
     }
     let t = read_at(f, size - 4, 4)?;
+    if t.len() < 4 {
+        return Ok(Structure::Truncated(None));
+    }
     let prev = u32::from_be_bytes([t[0], t[1], t[2], t[3]]) as u64;
     if prev == 0 || prev + 4 + 13 > size {
         return Ok(Structure::Truncated(None));

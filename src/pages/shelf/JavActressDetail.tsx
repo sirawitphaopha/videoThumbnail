@@ -1,4 +1,6 @@
 /* แผงขวาแสดงรายละเอียดนักแสดงที่ชอบ — รูปใหญ่ ปุ่มใส่/เปลี่ยน/ลบรูป และลิสต์หนังทั้งหมดของนักแสดงคนนั้น */
+import { Swap } from "../../components/icons";
+import { User as LuUser, X as LuX } from "lucide-react";
 import HoverBig from "../../components/HoverBig";
 import { useState } from "react";
 import JavActressAliases from "./JavActressAliases";
@@ -52,7 +54,7 @@ export default function JavActressDetail(p: {
       <div className="dhead">
         <span>ข้อมูลนักแสดง</span>
         <button type="button" className="dclose" onClick={p.onClose} aria-label="ปิดแผงรายละเอียด">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <Swap L={LuX} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>} />
         </button>
       </div>
       <div>
@@ -63,10 +65,10 @@ export default function JavActressDetail(p: {
             <HoverBig src={photoUrl} noPop clickOpen name={p.name} className="dpbig javact-photo-hb"><img src={photoUrl} alt={p.name} draggable={false} /></HoverBig>
           ) : (
             <div className="javact-none">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <Swap L={LuUser} c={<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                 <circle cx="12" cy="8" r="4" />
                 <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
-              </svg>
+              </svg>} />
               <span>กดเพื่อใส่รูปนักแสดง</span>
             </div>
           )}

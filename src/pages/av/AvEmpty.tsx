@@ -1,5 +1,7 @@
 /* หน้าว่างตอนยังไม่ได้ใส่ไฟล์หนัง
    แยกจาก AvPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 2) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { SquarePlay as LuSquarePlay } from "lucide-react";
 import { Phr, dropClick } from "../../components/ui";
 import { MOVIE_EXT, pickFile } from "../../lib/api";
 import { setAv } from "../../lib/avJob";
@@ -17,7 +19,7 @@ export default function avEmptyView({ pg }: { pg: AvCtx }) {
           <div className="card">
             <h3>เสียงและซับ</h3>
             <div className={"drop" + (over && over !== null ? " over" : movieErr ? " bad" : "")} data-drop="movie" style={{ minHeight: 190 }} onClick={dropClick(async () => { if (working) return; const f = await pickFile("movie"); if (f) loadMovie(f); })}>
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e5a3bd" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></svg>
+              <Swap L={LuSquarePlay} c={<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e5a3bd" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></svg>} />
               {over ? <b>ปล่อยเมาส์เพื่อใส่ไฟล์นี้</b>
                 : movieErr ? <><b>{movieErr}</b><div><Phr>ไฟล์หนังรองรับ MKV MP4 M4V MOV AVI WebM TS M2TS MPG MPEG VOB FLV</Phr></div></>
                 : loading === "movie" ? "กำลังอ่านไฟล์หนัง…"

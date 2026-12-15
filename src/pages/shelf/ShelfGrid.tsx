@@ -1,5 +1,7 @@
 /* ชั้นวาง มุมมองชั้นไม้ (ShelfGrid) · แถวละกี่เรื่อง ความกว้างปก ปกตัวอย่าง ป้ายใต้ปก ดาว ชั้นจางตอนโหลด
    แยกจาก ShelfPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 4.3) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
+import { Swap } from "../../components/icons";
+import { Image as LuImage, Star as LuStar } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Skel, chText } from "../../components/ui";
 import { useToast } from "../../components/Toasts";
@@ -180,7 +182,7 @@ export function Stars({ m }: { m: Movie }) {
     <span className="stars" role="group" aria-label={`คะแนน ${val} จาก 5 ดาว`} data-stars={val} onMouseLeave={() => setHover(0)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       {[1, 2, 3, 4, 5].map((n) => (
         <button key={n} type="button" className={"star" + (n <= show ? " on" : "")} title={val === n ? "กดอีกครั้งเพื่อล้างคะแนน" : `ให้ ${n} ดาว`} aria-label={`ให้ ${n} ดาว`} aria-pressed={val === n} data-star={n} onMouseEnter={() => setHover(n)} onClick={(e) => pick(e, n)}>
-          <svg width="12" height="12" viewBox="0 0 24 24" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6.2-.9z" /></svg>
+          <Swap L={LuStar} c={<svg width="12" height="12" viewBox="0 0 24 24" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6.2-.9z" /></svg>} />
         </button>
       ))}
     </span>
@@ -221,7 +223,7 @@ function Book(p: { m: Movie; width: number; multi?: boolean; sel: boolean; onSel
         <div className="cover has-img" title="ภาพจากหนัง ยังไม่ใช่ปก" data-frame><img src={thumbUrl(frame.url) ?? undefined} alt="" draggable={false} /></div>
       ) : (
         <div ref={frame.ref} className="cover none">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#c99aad" strokeWidth="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 15l3-3 2 2 3-3 2 2" /></svg>
+          <Swap L={LuImage} c={<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#c99aad" strokeWidth="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 15l3-3 2 2 3-3 2 2" /></svg>} />
           ยังไม่มีโปสเตอร์
         </div>
       )}

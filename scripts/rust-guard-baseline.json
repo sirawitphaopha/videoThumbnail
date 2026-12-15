@@ -148,13 +148,6 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "cover/poster/mod.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
   "cover/rename.rs": {
    "unwrap": 0,
    "expect": 0,
@@ -178,27 +171,6 @@
   },
   "media/bitrate.rs": {
    "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "media/check/mod.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "media/check/scan.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "media/extract/one.rs": {
-   "unwrap": 3,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,

@@ -1,6 +1,8 @@
 /* โครงสร้างข้างในไฟล์ MKV แบบ mkvinfo (BUGS ข้อ 131 พี่กันสั่ง "เอา เเละอธิบายเพิ่มด้วย" กับ "เอาเข้าคิว")
    ฝั่ง Rust อ่านแบบ EBML เอง (mkvtree.rs) อ่านอย่างเดียว · กดปุ่มแล้วค่อยอ่าน ไม่ให้ดิสก์ทำงานทุกครั้งที่เปิดหน้า
    ต้นไม้กางพับได้ ชั้นที่สำคัญมีปุ่ม ⓘ อธิบายภาษาไทย ชื่อชั้นเป็นคำอังกฤษตามมาตรฐาน Matroska (กฎคำเทคนิคใช้คำอังกฤษ) */
+import { Swap } from "../../components/icons";
+import { ChevronRight as LuChevronRight } from "lucide-react";
 import { useState } from "react";
 import { infoApi, type MkvNode } from "../../lib/api/index";
 import InfoTip from "../../components/InfoTip";
@@ -95,7 +97,7 @@ function Row({ n, depth, path, open, toggle }: { n: MkvNode; depth: number; path
     <>
       <div className="mkt-row" style={{ paddingLeft: 8 + depth * 18 }} data-mkt={n.name} data-mkt-path={path}>
         {has ? <button type="button" className={"mkt-car" + (on ? " on" : "")} aria-expanded={on} aria-label={`${on ? "พับ" : "กาง"} ${n.name}`} onClick={() => toggle(path)} data-mkt-toggle={path}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button> : <span className="mkt-car none" />}
+          <Swap L={LuChevronRight} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>} /></button> : <span className="mkt-car none" />}
         <b className="mkt-name">{n.name}</b>
         {tip && <InfoTip title={n.name} tip={tip} noAbbr />}
         {n.value != null && <span className="mkt-val" data-mkt-val>{n.value}</span>}

@@ -1,5 +1,7 @@
 /* หน้ากราฟเสียง ส่วนกลาง · ชนิดมุมมอง สีของกราฟ ชุดสีความถี่ ชื่อช่องเสียง ตัวช่วยตัวเลขกับเวลา ไม้บรรทัดเวลา ชื่อช่องบนแถบ
    แยกจาก GraphPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 1.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck, CircleHelp as LuCircleHelp, TriangleAlert as LuTriangleAlert } from "lucide-react";
 import { FixedTime } from "../../components/ui";
 import { hexRgb, hslRgb, rgbHsl, toHex } from "../../components/ColorPick";
 import type { WaveStyle } from "./draw";
@@ -56,10 +58,10 @@ export const PSD_SPANS: [number | "all", string][] = [["all", "ทั้งไ�
 const TH: Record<string, string> = { FL: "ซ้ายหน้า", FR: "ขวาหน้า", FC: "กลาง (เสียงพูด)", LFE: "เสียงเบส", BL: "ซ้ายหลัง", BR: "ขวาหลัง", SL: "ซ้ายข้าง", SR: "ขวาข้าง", BC: "หลังกลาง", FLC: "หน้าซ้ายกลาง", FRC: "หน้าขวากลาง" };
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const noteOf = (f: number) => { const n = Math.round(12 * Math.log2(f / 440)) + 57; return NOTES[((n % 12) + 12) % 12] + Math.floor(n / 12); };
-export const WARN = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18v.5" /></svg>;
+export const WARN = <Swap L={LuTriangleAlert} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18v.5" /></svg>} />;
 /** ไอคอนนำหน้ากล่องผลหน้าความถี่ ทุกกล่องมีไอคอนแนวเดียวกัน รูปไม่ซ้ำกับปุ่ม ⓘ (พี่กันทัก 13 พ.ย. 2569 "ขอเเนวเดียวกัน" · ก่อนหน้านี้ "เเล้วมันจะปุ่มเตือนเหมือนกันทำไม") */
-export const OKI = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>;
-export const ASK = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M8.5 8.5a3.5 3.5 0 1 1 5.2 3.1c-1 .6-1.7 1.4-1.7 2.6v.8M12 19v.5" /></svg>;
+export const OKI = <Swap L={LuCheck} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>} />;
+export const ASK = <Swap L={LuCircleHelp} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M8.5 8.5a3.5 3.5 0 1 1 5.2 3.1c-1 .6-1.7 1.4-1.7 2.6v.8M12 19v.5" /></svg>} />;
 
 export function tfmt(t: number) { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`; }
 /** เวลามีทศนิยมของวินาที เช่น 2:35.25 · d คือจำนวนหลักทศนิยม 0 ได้แบบ tfmt */

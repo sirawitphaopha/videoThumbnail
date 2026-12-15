@@ -1,5 +1,7 @@
 /* หน้าบิตเรต ส่วนกลาง · วิธีคิดต่อเฟรม ความละเอียด รูปแบบกราฟ ชุดสี คำอธิบาย ⓘ ตัวเก็บผล ตัวคิดค่าต่อช่วง ตัวจัดรูปตัวเลข ชื่อ codec
    แยกจาก BitratePage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 3.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
+import { Swap } from "../../components/icons";
+import { AudioLines as LuAudioLines } from "lucide-react";
 import { type BrInfo } from "../../lib/api";
 import type { Tip } from "../../lib/codecAdv";
 import { tip } from "../../lib/tips";
@@ -146,7 +148,7 @@ export const codecName = (c: string) => ({ h264: "H.264", hevc: "HEVC", av1: "AV
 export const chTxt = (n: number) => ({ 1: "1.0 ch", 2: "2.0 ch", 6: "5.1 ch", 8: "7.1 ch" } as Record<number, string>)[n] ?? `${n} ch`;
 /** ข้อมูลที่จำไว้ของไฟล์ ไม่ว่าแทร็กไหน (ใช้ในรายการเปิดล่าสุด) */
 export const infoOf = (p: string) => { for (const [k, e] of CACHE) if (k.startsWith(p + "#")) return e.info; return undefined; };
-export const audioIcon = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" /></svg>;
+export const audioIcon = <Swap L={LuAudioLines} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" /></svg>} />;
 export const fmtName = (f: string) => ({ matroska: "MKV", mov: "MP4", mpegts: "TS", mpeg: "MPEG-PS", avi: "AVI", webm: "WebM" } as Record<string, string>)[f] ?? f.toUpperCase();
 /** แบบภาพ progressive หรือ interlaced จากค่า field_order ของ ffprobe */
 export const scanTxt = (f: string) => (!f || f === "unknown" ? "" : f === "progressive" ? "Progressive" : `Interlaced (${f === "tt" || f === "tb" ? "TFF" : "BFF"})`);

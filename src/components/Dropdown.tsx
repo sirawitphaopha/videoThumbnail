@@ -3,6 +3,8 @@
    ✓ ลูกศรขึ้นลงเลื่อน Enter เลือก Esc ปิด กดข้างนอกปิด (เมนูเลือกค่า ไม่มีงานค้าง)
    ✓ ตัวหนังสือในปุ่มไม่มีอะไรตัด ตัดที่ขอบปุ่มที่เดียว หัว ไ ใ โ ไม่โดนเฉือน
    ✓ ปุ่มกว้างเท่าตัวเลือกที่ยาวที่สุด ไม่หดกระตุกตอนเปลี่ยนค่า */
+import { Swap } from "./icons";
+import { Check as LuCheck } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { dropStyle, sideStyle, useDropPlacement, useSideFit } from "../lib/popupFit";
@@ -193,7 +195,7 @@ export default function Dropdown<T extends string>(p: {
               {o.lead && <span className="mm-tag mm-lead">{o.lead}</span>}<span style={{ whiteSpace: "nowrap" }}>{o.label}</span>
               {o.note && <span className="note">{o.note}</span>}
               {o.value === p.value && (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                <Swap L={LuCheck} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />
               )}
             </div>
           </div>))}

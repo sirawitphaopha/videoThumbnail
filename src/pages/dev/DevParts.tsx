@@ -1,6 +1,8 @@
 /* ห้องชิ้นส่วน · มีเฉพาะตอนทดสอบ (import.meta.env.DEV) เปิดด้วย #parts ต่อท้ายที่อยู่หน้า
    วางชิ้นส่วนกลางทุกแบบไว้หน้าเดียว ไว้วัดสี ขนาด ความโค้ง ตอนชี้ จากหน้าต่างจริงเทียบกับต้นแบบ (แผนขั้น 1 ตารางตรวจผล)
    ตัวติดตั้งจริงไม่มีหน้านี้ */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck, Pencil as LuPencil } from "lucide-react";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Dialog from "../../components/Dialog";
@@ -46,7 +48,7 @@ export default function DevParts() {
           <button type="button" className="btn btn-wait" data-btn="wait" aria-disabled="true">ยังกดไม่ได้ ใส่รูปโปสเตอร์ก่อน</button>
           <button type="button" className="btn btn-ghost btn-sm" data-btn="sm">การแสดงผล</button>
           <button type="button" className="icon-btn" data-btn="icon" aria-label="เปลี่ยนชื่อ">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>
+            <Swap L={LuPencil} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>} />
           </button>
         </div>
       </section>
@@ -69,7 +71,7 @@ export default function DevParts() {
           <span style={{ width: 40 }}>{q}%</span>
         </div>
         <div className="chk" role="checkbox" aria-checked={chk} tabIndex={0} onClick={() => setChk(!chk)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setChk(!chk); } }}>
-          <span className={"box" + (chk ? " on" : "")}>{chk && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
+          <span className={"box" + (chk ? " on" : "")}>{chk && <Swap L={LuCheck} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</span>
           ตรวจไฟล์ต้นทางก่อนห่อเป็น MKV
         </div>
         {(["keep", "trash"] as const).map((v) => (

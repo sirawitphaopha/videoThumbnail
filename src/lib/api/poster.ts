@@ -13,6 +13,8 @@ export type PosterInfo = {
 export type ViewInfo = { preview: string; width: number; height: number; fileSize: number; ext: string };
 export type RenderInfo = { bytes: number; width: number; height: number; cropW: number; cropH: number; small: boolean; preview: string; sizes: [number, number][]; /** ลายนิ้วมือของรูปที่กดใช้ ส่งกลับตอนเริ่มเขียน (AUDIT ข้อ 79) */ sha?: string | null };
 export type FolderImage = { path: string; name: string; ext: string; width: number; height: number; thumb: string | null; attachable: boolean; error: string | null };
+export type OldCoverGroup = { key: string; path: string; name: string; count: number; bytes: number; thumb: string | null; state: "lib" | "offline" | "missing" };
+export type FolderPage = { items: FolderImage[]; total: number; matched: number };
 export type StreamInfo = { index: number; kind: "video" | "audio" | "subtitle"; codec: string; lang: string | null; mp4: "ok" | "style" | "no"; why: string | null };
 export type Counts = { video: number; audio: number; subs: number };
 export type MovieInfo = { path: string; name: string; ext: string; size: number; duration: number | null; width: number; height: number; streams: StreamInfo[]; counts: Counts; free: number; drive: string };
@@ -37,7 +39,8 @@ export const posterApi = {
   restore: () => call<boolean>("poster_restore"),
   /** รูปใหญ่ของตัวดูรูปเต็มจอ · ส่งค่าครอปมาได้ภาพหลังครอป · ไม่แตะรูปที่ค้างในหน้าอื่น */
   view: (path: string, geo: Geometry | null) => call<ViewInfo>("poster_view", { path, geo }),
-  folderImages: (movie: string) => call<FolderImage[]>("poster_folder_images", { movie }),
+  /** รูปในโฟลเดอร์ทีละหน้า 40 รูป · รูปที่ชื่อตรงกับเรื่องนี้ขึ้นก่อน · total ทั้งหมดที่ตรงคำค้น (BUGS ข้อ 601.5.2) */
+  folderImages: (movie: string, offset = 0, query = "") => call<FolderPage>("poster_folder_images", { movie, offset, query }),
   inspect: (path: string) => call<MovieInfo>("poster_inspect", { path }),
   /** ไม่สำเร็จ promise ล้มพร้อม ApplyProblem */
   apply: (req: ApplyReq) => call<ApplyResult>("poster_apply", { req }),
@@ -48,6 +51,10 @@ export const posterApi = {
   restoreOld: (path: string, id: string) => call<string>("poster_restore_old", { path, id }),
   /** ภาพรวมปกเดิมที่เก็บไว้ทั้งหมด หน้าตั้งค่า (BUGS ข้อ 485.1) · dir ไฟล์รายการ ใช้เปิดโฟลเดอร์ */
   oldCoverStats: () => call<{ movies: number; count: number; bytes: number; dir: string | null }>("poster_old_cover_stats"),
+  /** ปกเดิมแยกตามเรื่อง สถานะไฟล์หนัง lib offline missing (BUGS ข้อ 601.5.1) */
+  oldCoverGroups: () => call<OldCoverGroup[]>("poster_old_cover_groups"),
+  /** ส่งปกเดิมของเรื่องที่เลือกลงถังขยะ คืนจำนวนรูป */
+  oldCoverTrash: (keys: string[]) => call<number>("poster_old_cover_trash", { keys }),
   /** ภาพรวมสำเนาคลังหนัง หน้าตั้งค่า (BUGS ข้อ 485.4) · newest oldest วินาที unix · file สำเนาใหม่สุด */
   librarySnapshots: () => call<{ count: number; newest: number | null; oldest: number | null; bytes: number; file: string | null }>("library_snapshots"),
   /** เช็กชื่อไฟล์ใหม่ตอนพิมพ์ · ไม่มีปัญหาคืนค่าว่าง */

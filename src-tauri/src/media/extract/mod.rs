@@ -259,6 +259,8 @@ pub(crate) fn ready_item(j: Option<&Value>, info: &ExtractInfo, it: &Item, batch
     let mut x = it.clone();
     // ไฟล์ MKV ไฟล์เดียวใช้ตารางนามสกุลเดียวกับแยกหลายไฟล์ (codec id ของ mkvmerge) ไม่ใช้ Format ของ MediaInfo (AUDIT 2026-12-12 ข้อ 45)
     if let Some(f) = fit { x.ext = f.ext; }
+    // ภาษาที่หน้าจอส่งมาผ่านตารางกลางด้วย ไฟล์เดียวกับหลายไฟล์ได้รหัสเดียวกัน (German เป็น de · BUGS ข้อ 601.9.2 ①)
+    x.lang = x.lang.as_deref().and_then(crate::media::lang::short);
     if !src_mkv { fix_ext_for_ffmpeg(&mut x); }
     Some(x)
 }
@@ -355,7 +357,7 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
         let info = j.as_ref().map(info_of).unwrap_or_default();
         if req.batch && !src_mkv { return Err("แยกหลายไฟล์ทำได้เฉพาะไฟล์ MKV".into()); }
         let pattern = req.pattern.clone().unwrap_or_default();
-        // เสียง ซับ ภาพสตรีมล้วนของ MKV รอรวมเป็นคำสั่ง mkvextract เดียว อ่านไฟล์รอบเดียว (AUDIT-2026-12-12 ข้อ 82 · multi.rs)
+        // ทุกชิ้นของ MKV ที่ใช้ mkvextract รอรวมเป็นคำสั่งเดียว อ่านไฟล์รอบเดียว (AUDIT-2026-12-12 ข้อ 82 · BUGS ข้อ 601.9.2 ③ · multi.rs)
         let stop = || STOP.load(std::sync::atomic::Ordering::SeqCst) || jobs.cancelled();
         let emit = |i: usize, p: f64| { let _ = app.emit("extract-progress", ExtractProgress { index: i, percent: p }); };
         let mut pending: Vec<Pending> = vec![];
@@ -403,8 +405,14 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
             }
             taken.reserve(&target, vobsub);
             if renamed { r.renamed.push(format!("{} ใช้ชื่อ {}", title_of(it), target.file_name().unwrap_or_default().to_string_lossy())); }
-            if joins_tracks(src_mkv, it) {
-                pending_need = want;
+            if let Some(mode) = mode_of(src_mkv, it) {
+                // บทหรือแท็กชิ้นที่สองของโหมดเดียวกัน รันกลุ่มเดิมก่อน คำสั่งหนึ่งเขียนได้ไฟล์เดียวต่อโหมด
+                if single_mode(mode) && pending.iter().any(|p| mode_of(src_mkv, &p.it) == Some(mode)) {
+                    if !flush(&tools, &src, j.as_ref(), &mut pending, &mut r, &emit, &stop) { break; }
+                    pending_need = need;
+                } else {
+                    pending_need = want;
+                }
                 pending.push(Pending { i, it: it.clone(), target, vobsub });
                 continue;
             }

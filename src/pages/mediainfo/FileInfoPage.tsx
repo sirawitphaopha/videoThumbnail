@@ -1,6 +1,8 @@
 /* หน้าข้อมูลไฟล์ (สเปกข้อ 6 · ต้นแบบบรรทัด 606–722 · แผนขั้น 5) เปิดจากปุ่ม ข้อมูลไฟล์ ในแผงขวาของชั้นวาง
    ข้อความ MediaInfo ภาษาอังกฤษ ตัวอักษรความกว้างคงที่ สามคอลัมน์ ดูข้อมูลอย่างเดียว · ค่า hash 5 แบบ อ่านไฟล์รอบเดียว หยุดได้ เทียบค่าที่วาง บันทึก .sha256
    แยกแทร็กออกจากหนังย้ายไปหน้าเสียงและซับแล้ว ที่เดียวกับงานรวม (BUGS ข้อ 35 พี่กันเคาะ 10 พ.ย. 2569 "ปุ่มเเยก กับรวม เอาที่เดียวกันในหน้นี้เลย") */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck, Copy as LuCopy } from "lucide-react";
 import { useLibrary } from "../../lib/library";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -262,7 +264,7 @@ function HashCard({ m }: { m: Movie }) {
           const on = algos.includes(k);
           return (
             <label key={k} {...kb(() => { if (!running) setAlgos((a) => (on ? a.filter((x) => x !== k) : a.concat(k))); })} role="checkbox" aria-checked={on}>
-              <span className={"cbx " + (on ? "on" : "off")}>{on && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>{l}
+              <span className={"cbx " + (on ? "on" : "off")}>{on && <Swap L={LuCheck} c={<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</span>{l}
             </label>
           );
         })}
@@ -284,7 +286,7 @@ function HashCard({ m }: { m: Movie }) {
           {rows.map(([k, l]) => (
             <div key={k} className="hrow"><span className="halg">{l}</span><code className="hval">{val(k)}</code>
               <button type="button" className="icon-btn" aria-label={`คัดลอกค่า ${l}`} title="คัดลอก" onClick={() => copy(val(k), `ค่า ${l}`)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 012-2h10" /></svg>
+                <Swap L={LuCopy} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 012-2h10" /></svg>} />
               </button></div>
           ))}
           <div className="small" style={{ marginTop: 8 }}>คำนวณเมื่อ <span className="nw">{at ? fmtDateTime(at) : ""}</span> ใช้เวลา <span className="nw">{Math.max(1, Math.round(h.seconds))} วินาที</span>{inLib && h.sha256 && (!stored || stored.toLowerCase() === h.sha256.toLowerCase()) ? " และค่า SHA-256 ถูกจำไว้ใช้ตอนตรวจแบบเร็วครั้งต่อไป" : ""}</div>

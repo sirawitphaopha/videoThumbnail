@@ -1,5 +1,7 @@
 /* เมาส์บนกราฟ ซูม ปักจุด ค่าที่ชี้ และชิ้นเล็กที่ใช้หลายส่วน
    แยกจาก BitratePage.tsx (คอมโพเนนต์ BitrateModern) ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 3) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { Film as LuFilm } from "lucide-react";
 import { kbps } from "./common";
 import { HZ_MIN } from "./zoom";
 import type { C3 } from "./brCtx";
@@ -52,7 +54,7 @@ export function useBrMouse(c: C3) {
   const readPct = info && info.duration > 0 && r && isFinite(r.tmin) ? Math.min(100, Math.round(((r.readTo - r.tmin) / info.duration) * 100)) : 0;
   const name = path ? path.split(/[\\/]/).pop() ?? "" : "";
   const movieOf = (p: string) => movies.find((m) => m.path.toLowerCase() === p.toLowerCase());
-  const film = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>;
+  const film = <Swap L={LuFilm} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>} />;
   const extCard = (p: string) => { const e = p.match(/\.([^.\\/]+)$/)?.[1]; return e ? <span className="rext">{e.toUpperCase()}</span> : null; };
   const thumbOf = (p: string) => { const m = movieOf(p); return m?.thumb ?? m?.linked?.[0]?.thumb ?? null; };
   return { pos, inPlot, sampleAt, pushZoom, zoomBy, setSpan, resetZoom, zKey, pickZ, preset, onDown, onMove, onUp, onWheel, hi, hb, pi, pv, jumpI, readPct, name, movieOf, film, extCard, thumbOf };

@@ -287,11 +287,12 @@ pub(super) fn verify_cover(d: &Dirs, file: &Path, name: &str, mime: &str, sha: &
         return Err(format!("ปกในไฟล์ {:?} ต้องมี {name} อันเดียว", covers.iter().map(|c| &c.0).collect::<Vec<_>>()));
     }
     let out = d.work.join(format!("verify-{}", pi::unique()));
+    // ลบไฟล์ที่ดึงออกมาตอนออกจากฟังก์ชันทุกทาง รวมตอนดึงไม่ทันแล้วออกกลางทาง (BUGS ข้อ 601.5 · เดิมค้างในโฟลเดอร์ทำงาน)
+    let _clean = scopeguard(out.clone());
     let mut target = OsString::from(format!("{}:", covers[0].2));
     target.push(out.as_os_str());
     let r = run_tool_timeout(&d.tools, "mkvextract", [file.as_os_str(), OsStr::new("attachments"), &target], Duration::from_secs(120))?;
     let got = std::fs::read(&out).map(|b| crate::media::probe::hex(&Sha256::digest(&b)));
-    let _ = std::fs::remove_file(&out);
     if !tool_succeeded("mkvextract", &r.status) || got.as_deref().ok() != Some(sha) {
         return Err("ปกที่ดึงออกมาไม่ตรงกับรูปที่ทำ".into());
     }

@@ -1,5 +1,7 @@
 /* แถบไฟล์กับแถวตัวเลือก วิธีคิด สเกล ความละเอียด แบบแท่ง ชุดสี
    แยกจาก BitratePage.tsx (คอมโพเนนต์ BitrateModern) ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 3) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { ChevronLeft as LuChevronLeft } from "lucide-react";
 import { thumbUrl } from "../../lib/api";
 import Dropdown from "../../components/Dropdown";
 import { Seg } from "../../components/ui";
@@ -20,7 +22,7 @@ export default function BrControls({ pg }: { pg: BrOpenCtx }) {
       <div className="brn-top">
       <div className="agtop">
         <button type="button" className="btn btn-ghost" onClick={home} title="กลับหน้ารวม ดูไฟล์ที่เปิดล่าสุด" data-brnhome>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>หน้ารวม</button>
+          <Swap L={LuChevronLeft} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>} />หน้ารวม</button>
         <div className="fchip">
           {th ? <img className="fthumb" src={thumbUrl(th) ?? ""} alt="" /> : <div className="fnote brn-fnote"><IcBitrate size={22} /></div>}
           <div style={{ minWidth: 0 }}>

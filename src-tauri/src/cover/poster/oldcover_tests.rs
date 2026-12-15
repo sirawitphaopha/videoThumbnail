@@ -2,7 +2,7 @@
 use super::oldcover::*;
 
 fn e(id: &str, path: &str, sha: &str, at: i64) -> OldCover {
-    OldCover { id: id.into(), path: path.into(), name: "cover.jpg".into(), mime: "image/jpeg".into(), file: format!("{id}.jpg"), sha: sha.into(), at, size: 10 }
+    OldCover { id: id.into(), path: path.into(), name: "cover.jpg".into(), mime: "image/jpeg".into(), file: format!("{id}.jpg"), sha: sha.into(), at, size: 10, movie: None }
 }
 
 #[test]
@@ -34,4 +34,39 @@ fn keep_count_comes_from_setting() {
     let mut l = vec![];
     for i in 0..5 { add_entry(&mut l, e(&format!("k{i}"), "x.mkv", &format!("s{i}"), i), 3); }
     assert_eq!(l.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["k2", "k3", "k4"], "ค่าตั้ง 3 รูป เก็บใหม่สุดสามรูป");
+}
+
+/// ปกเดิมผูกกับรหัสเรื่อง เปลี่ยนชื่อไฟล์แล้วยังเป็นของเรื่องเดิม · รายการเก่าที่ไม่มีรหัสเทียบที่อยู่ ไม่สน / กับ \\ (BUGS ข้อ 601.5)
+#[test]
+fn old_covers_follow_the_movie_id_after_rename() {
+    let mut a = e("a", "D:\\หนัง\\เก่า.mkv", "1", 1);
+    a.movie = Some("m1".into());
+    assert!(belongs(&a, "D:\\หนัง\\ชื่อใหม่.mkv", Some("m1")), "เปลี่ยนชื่อแล้วยังเจอ");
+    assert!(!belongs(&a, "D:\\หนัง\\เก่า.mkv", Some("m2")), "รหัสต่างเป็นคนละเรื่อง");
+    let old = e("b", "D:/หนัง/เก่า.mkv", "2", 1);
+    assert!(belongs(&old, "d:\\หนัง\\เก่า.MKV", Some("m1")), "รายการเก่าเทียบที่อยู่");
+}
+
+/// อ่าน index.json ไม่ได้ ใช้ .bak · ไม่ได้ทั้งคู่คืนข้อผิดพลาด ไม่ถือว่าว่าง (BUGS ข้อ 601.5)
+#[test]
+fn broken_index_uses_backup_or_refuses() {
+    let d = std::env::temp_dir().join(format!("ms-oldidx-{}", std::process::id()));
+    struct Gone(std::path::PathBuf);
+    impl Drop for Gone { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+    let _g = Gone(d.clone());
+    std::fs::create_dir_all(&d).unwrap();
+    assert_eq!(load_strict(&d), Ok(vec![]), "ยังไม่มีไฟล์ได้ว่าง");
+    std::fs::write(d.join("index.json"), b"{broken").unwrap();
+    assert!(load_strict(&d).is_err(), "เสียและไม่มี .bak ต้องไม่ถือว่าว่าง");
+    std::fs::write(d.join("index.json.bak"), serde_json::to_vec(&vec![e("x", "a.mkv", "1", 1)]).unwrap()).unwrap();
+    assert_eq!(load_strict(&d).map(|v| v.len()), Ok(1), "ใช้สำเนา .bak");
+}
+
+/// สถานะของเรื่องในหน้าต่างล้างปกเดิม ไฟล์อยู่ · ไดรฟ์ไม่ได้เสียบ · ไดรฟ์อยู่แต่หาไฟล์ไม่เจอ (BUGS ข้อ 601.5.1)
+#[test]
+fn old_cover_group_state_tells_offline_from_missing() {
+    let have = |list: &'static [&'static str]| move |p: &std::path::Path| list.iter().any(|x| p == std::path::Path::new(x));
+    assert_eq!(group_state("E:\\หนัง\\a.mkv", &have(&["E:\\หนัง\\a.mkv", "E:\\"])), "lib");
+    assert_eq!(group_state("E:\\หนัง\\a.mkv", &have(&["D:\\"])), "offline");
+    assert_eq!(group_state("E:\\หนัง\\a.mkv", &have(&["E:\\"])), "missing");
 }

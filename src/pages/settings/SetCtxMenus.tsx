@@ -3,6 +3,8 @@
    เก็บในเครื่อง มีผลทันทีครั้งถัดไปที่คลิกขวา · ปุ่มกลับค่าตั้งต้นแสดงทุกข้อ
    ชื่อ ลำดับ และข้อย่อยในรายการติ๊ก มาจากชิ้นเมนูจริงที่วางเป็นตัวอย่างด้านขวา (BUGS ข้อ 286.4 พี่กันสั่ง "ก็ต้องชื่อเดียวกัน เเละเเตกย่อยด้วย")
    ข้อย่อยที่คงที่มีช่องติ๊กแตกลงใต้ข้อหลัก ข้อย่อยที่เปลี่ยนตามหนังแต่ละเรื่อง (แทร็ก บท โปรแกรมเล่นในเครื่อง) เป็นคำอธิบายแทน */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Phr, Seg } from "../../components/ui";
 import { IcRefresh } from "../../components/icons";
@@ -24,7 +26,7 @@ function Check({ menu, id, label, note, lock, children, sub }: { menu: string; i
   return (
     <button type="button" role="checkbox" aria-checked={on} aria-disabled={lock ? true : undefined} title={lock ? `ซ่อนข้อนี้ไม่ได้ ${lock}` : undefined}
       className={"chk ctxchk" + (lock ? " lock" : "") + (sub ? " ctxsubchk" : "")} onClick={() => { if (!lock) setShown(menu, id, !on); }} data-ctxitem={`${menu}:${id}`}>
-      <span className={"box" + (on ? " on" : "")} aria-hidden="true">{on && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
+      <span className={"box" + (on ? " on" : "")} aria-hidden="true">{on && <Swap L={LuCheck} c={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</span>
       <span className="ctxlbl"><span>{label}{note && <span className="ctxnote-in"> {note}</span>}</span>{children}</span>
     </button>
   );

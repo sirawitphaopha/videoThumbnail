@@ -368,6 +368,8 @@ pub fn get_settings(store: State<'_, SettingsStore>) -> SettingsReply {
 #[tauri::command]
 pub fn set_settings(app: tauri::AppHandle, store: State<'_, SettingsStore>, patch: Value) -> Result<Settings, String> {
     let Value::Object(patch) = patch else { return Err("ค่าที่ส่งมาไม่ใช่ชุดการตั้งค่า".into()) };
+    // โปรแกรมเล่นที่จำไว้ล้างทุกครั้งที่บันทึกค่าตั้ง เปลี่ยนโปรแกรมเล่นแล้วต้องเลือกใหม่ (BUGS ข้อ 601.9.2 ⑤)
+    crate::media::check::forget_auto_player();
     let mut cur = store.current.lock_or_recover();
     let mut merged = serde_json::to_value(&*cur).map_err(|e| e.to_string())?;
     // ค่าตั้งแปลงเป็นชุดข้อมูลเสมอ แต่ไม่ใช้ unwrap ตามราวกั้น (Gemini ชุดแรก BUGS ข้อ 592)

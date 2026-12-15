@@ -344,3 +344,46 @@ fn deep_check_times_early_errors_in_offset_ts() {
         assert!(at.iter().all(|t| (5.0..=50.0).contains(t)), "{name} จุดเสียต้องอยู่ราววินาทีที่ 30 ไม่ใช่ 0 หรือ 630 · ได้ {at:?}");
     }
 }
+
+/// จุดเสียเรียงตามเวลา ช่วงขาดท้ายอยู่ท้ายสุด (BUGS ข้อ 601.8 · เดิม CRC ของ Cluster ต่อท้ายจุดจากตัวถอด ช่วงแรกบนหน้าจอผิด)
+#[test]
+fn spans_sorted_by_time_tail_last() {
+    let mut v = vec![json!({"from": 45.0, "what": "a"}), json!({"from": 50.0, "tail": true}), json!({"from": 10.0, "what": "crc"}), json!({"from": 0.0, "what": "b"})];
+    sort_spans(&mut v);
+    let order: Vec<f64> = v.iter().map(|x| x["from"].as_f64().unwrap_or(-1.0)).collect();
+    assert_eq!(order, [0.0, 10.0, 45.0, 50.0]);
+    assert_eq!(v[3]["tail"], json!(true));
+}
+
+/// เวลามหาศาลไม่ทำให้คูณล้น (BUGS ข้อ 601.8)
+#[test]
+fn seek_args_do_not_overflow() {
+    let a = seek_args(Path::new("C:/x/mpc-hc64.exe"), Path::new("a.mkv"), 1e300).unwrap_or_default();
+    assert_eq!(a[2].to_string_lossy(), u64::MAX.to_string());
+}
+
+/// โครงไฟล์กรณีขอบ MP4 ไม่มี moov · กล่องขนาด 0 (ยาวถึงท้ายไฟล์) · AVI สองก้อน AVIX · FLV ท้ายไฟล์เสีย (BUGS ข้อ 601.8)
+#[test]
+fn structure_edge_cases() {
+    let dir = std::env::temp_dir();
+    let one = |name: &str, b: Vec<u8>| {
+        let p = dir.join(format!("ms-edge-{}-{name}", std::process::id()));
+        std::fs::write(&p, b).unwrap();
+        let t = Temp(p.clone());
+        let r = structure(&t.0);
+        drop(t);
+        r
+    };
+    let bx = |len: u32, kind: &[u8; 4], body: usize| [len.to_be_bytes().to_vec(), kind.to_vec(), vec![0u8; body]].concat();
+    assert!(matches!(one("nomoov.mp4", [bx(16, b"ftyp", 8), bx(16, b"mdat", 8)].concat()), Ok(Structure::Broken(_))));
+    assert!(matches!(one("zero.mp4", [bx(16, b"ftyp", 8), bx(16, b"moov", 8), bx(0, b"mdat", 100)].concat()), Ok(Structure::Complete)));
+    let riff = |kind: &[u8; 4], body: usize| [b"RIFF".to_vec(), ((body + 4) as u32).to_le_bytes().to_vec(), kind.to_vec(), vec![0u8; body]].concat();
+    assert!(matches!(one("two.avi", [riff(b"AVI ", 8), riff(b"AVIX", 8)].concat()), Ok(Structure::Complete)));
+    let mut cut = [riff(b"AVI ", 8), riff(b"AVIX", 8)].concat();
+    cut.truncate(cut.len() - 3);
+    assert!(matches!(one("cut.avi", cut), Ok(Structure::Truncated(_))));
+    let mut flv = b"FLV\x01\x05\0\0\0\x09".to_vec();
+    flv.extend([0u8; 40]);
+    flv.extend(7u32.to_be_bytes());
+    assert!(matches!(one("bad.flv", flv), Ok(Structure::Truncated(None))));
+}

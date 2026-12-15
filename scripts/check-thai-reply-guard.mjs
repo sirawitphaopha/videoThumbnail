@@ -75,11 +75,11 @@ const p1 = pre();
 check("515 ก่อนเรียกเครื่องมือ ข้อความไทยปล่อยผ่าน รหัสออก 0", p1.status === 0 && p1.stderr === "", [p0.status, p1.status, p1.stderr]);
 appendFileSync(tp, line("assistant", [{ type: "text", text: "Now แคลร์ will add a check of the new mode to the hook checker." }]) + "\n");
 const p2 = pre();
-check("515 ก่อนเรียกเครื่องมือ ประโยคอังกฤษปนชื่อแคลร์ กันด้วยรหัสออก 2 บอกบรรทัดใน stderr", p2.status === 2 && p2.stderr.includes("Now แคลร์ will add") && p2.stdout === "", [p2.status, p2.stderr.slice(0, 80)]);
+check("610 ก่อนเรียกเครื่องมือ ประโยคอังกฤษปนชื่อแคลร์ เตือนพร้อมบรรทัด ไม่หยุดงาน รหัสออก 0", p2.status === 0 && p2.stdout.includes("Now แคลร์ will add") && p2.stdout.includes("additionalContext") && p2.stderr === "", [p2.status, p2.stdout.slice(0, 80)]);
 const p3 = pre();
-check("598 กันแล้วยังไม่แก้ เรียกเครื่องมือซ้ำยังโดนกัน (ตัวเดิมปล่อยผ่าน)", p3.status === 2, p3.status);
+check("610 เตือนแล้ว เรียกเครื่องมือซ้ำไม่เตือนซ้ำ ไม่กัน (เดิมกันซ้ำจนงานหยุด BUGS ข้อ 609)", p3.status === 0 && p3.stdout === "", [p3.status, p3.stdout]);
 const p4 = [pre().status, pre().status];
-check("598 ก้อนเดิมกันก่อนเรียกเครื่องมือไม่เกิน 3 ครั้ง ไม่ติดตาย", p4.join() === "2,0", p4);
+check("610 ก่อนเรียกเครื่องมือไม่มีรหัสออก 2 เลย", p4.join() === "0,0", p4);
 appendFileSync(tp, line("assistant", [{ type: "text", text: "แคลร์จะเพิ่มข้อตรวจโหมดใหม่ค่ะ" }]) + "\n");
 check("515 พิมพ์ไทยแก้แล้ว ไม่กันซ้ำบรรทัดเดิม", pre().status === 0, null);
 
@@ -106,11 +106,11 @@ const ask = line("user", "ทำต่อเลย");
   const r = [t.call("pre")];
   t.add(...tool(), say("ข้อความก่อนหน้าเขียนว่า กำลังเขียนเทสค่ะ")); r.push(t.call("pre"));
   t.add(...tool(), say("เสร็จแล้วค่ะ")); r.push(t.call("stop"));
-  check("598 แก้เป็นไทยระหว่างทางแล้ว ตอนจบไม่กันซ้ำ (ตัวในบ้านเดิมกันซ้ำ)", r.join() === "กัน,ผ่าน,ผ่าน", r);
+  check("598 แก้เป็นไทยระหว่างทางแล้ว ตอนจบไม่กันซ้ำ · ก่อนเรียกเครื่องมือเตือนไม่กัน (BUGS ข้อ 610)", r.join() === "เตือน,ผ่าน,ผ่าน", r);
 }
 {
   const t = talk(ask, say("แก้เสร็จแล้วค่ะ\nLooks good. Let me check.\nไปต่อข้อถัดไป เรื่องหน้าตั้งค่ากับตัวตรวจ"));
-  check("598 บรรทัดอังกฤษสั้นแทรกในข้อความไทยโดนกัน (ตัวในบ้านเดิมปล่อยผ่าน)", t.call("pre") === "กัน", null);
+  check("598 บรรทัดอังกฤษสั้นแทรกในข้อความไทยโดนเตือน (ตัวในบ้านเดิมปล่อยผ่าน)", t.call("pre") === "เตือน", null);
 }
 {
   const t = talk(ask, say("Checking the output of the last run."), ...tool());
@@ -154,7 +154,7 @@ check("598 หลบเฉพาะเครื่องที่ผูกตั
 {
   const inHome = join(full, ".claude", "hooks", "thai-guard.mjs");
   const r = ["pre", "stop"].map((m) => { const t = talk(ask, say("Now running the last check here.")); return [t.call(m === "pre" ? "--pre" : "", {}, G, full), t.call(m, {}, inHome, full)].join("+"); });
-  check("598 เครื่องมีทั้งสองตัว ทำงานตัวเดียวทุกจังหวะ ตัวในโปรเจกต์เงียบ ตัวในบ้านกัน", r.join() === "ผ่าน+กัน,ผ่าน+กัน", r);
+  check("598 เครื่องมีทั้งสองตัว ทำงานตัวเดียวทุกจังหวะ ตัวในโปรเจกต์เงียบ ตัวในบ้านกัน", r.join() === "ผ่าน+เตือน,ผ่าน+กัน", r);
 }
 const lf = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const homeFile = join(realHome, ".claude", "hooks", "thai-guard.mjs");

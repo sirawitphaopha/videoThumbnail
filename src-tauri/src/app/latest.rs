@@ -231,6 +231,7 @@ const THANK_LINKS: &[(&str, &str)] = &[
     ("commons.wikimedia.org", "https://commons.wikimedia.org/"),
     ("tauri.app", "https://tauri.app/"),
     ("react.dev", "https://react.dev/"),
+    ("lucide.dev", "https://lucide.dev/"),
     ("github.com/image-rs/image", "https://github.com/image-rs/image"),
     ("fonts.google.com/specimen/Sarabun", "https://fonts.google.com/specimen/Sarabun"),
     // ระบบ OCR ซับรูป (แผน OCR ขั้น 12 · BUGS ข้อ 143)

@@ -4,11 +4,12 @@
 //! ที่เก็บ <ข้อมูลโปรแกรม>/cover-backup/ รูปละไฟล์ กับ index.json บอกว่าเป็นปกของไฟล์ไหน ชื่อ ชนิด เวลา
 //! เรื่องละไม่เกิน 10 รูป รูปเดียวกันเป๊ะ (sha256) ของเรื่องเดียวกันไม่เก็บซ้ำ · คืนปกก็เก็บปกที่อยู่ในไฟล์ตอนนั้นก่อน คืนกลับได้อีกทาง
 use super::*;
+use crate::app::lock::LockExt;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// เรื่องละไม่เกินเท่านี้ เก่าสุดถูกลบก่อน · ค่าตั้ง old_cover_keep ในหน้าตั้งค่า ใส่โปสเตอร์ ตั้งต้น 10 (BUGS ข้อ 484.4 485.1)
 fn per_file(app: &AppHandle) -> usize {
-    app.state::<crate::app::store::SettingsStore>().current.lock().map(|s| s.old_cover_keep.clamp(1, 50) as usize).unwrap_or(10)
+    app.state::<crate::app::store::SettingsStore>().current.lock_or_recover().old_cover_keep.clamp(1, 50) as usize
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -26,6 +27,10 @@ pub struct OldCover {
     /// วินาที unix ตอนเก็บ
     pub at: i64,
     pub size: u64,
+    /// รหัสเรื่องในคลัง ตามไฟล์ไปเองตอนเปลี่ยนชื่อหรือย้าย · รายการเก่าที่ไม่มีใช้ที่อยู่ไฟล์แทน
+    /// (BUGS ข้อ 601.5 · เดิมผูกกับที่อยู่อย่างเดียว เปลี่ยนชื่อหนังแล้วคืนปกเดิมหาไม่เจอ)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub movie: Option<String>,
 }
 
 /// ที่หน้าจอใช้ · file เป็นที่อยู่เต็มของรูป
@@ -45,8 +50,24 @@ fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
+/// ที่อยู่เดียวกันไหม ไม่สนตัวเล็กตัวใหญ่ และ / กับ \ (BUGS ข้อ 601.5)
 fn same_path(a: &str, b: &str) -> bool {
-    a.to_lowercase() == b.to_lowercase()
+    a.replace('/', "\\").to_lowercase() == b.replace('/', "\\").to_lowercase()
+}
+
+/// ปกเดิมรายการนี้เป็นของเรื่องนี้ไหม · มีรหัสเรื่องทั้งคู่เทียบรหัส ไม่งั้นเทียบที่อยู่
+pub(crate) fn belongs(x: &OldCover, path: &str, movie: Option<&str>) -> bool {
+    match (x.movie.as_deref(), movie) {
+        (Some(a), Some(b)) => a == b,
+        _ => same_path(&x.path, path),
+    }
+}
+
+/// รหัสเรื่องในคลังของไฟล์นี้ · ไม่อยู่ในคลังได้ None
+fn movie_id(app: &AppHandle, path: &str) -> Option<String> {
+    let lib = app.state::<std::sync::Arc<crate::app::library::LibraryStore>>();
+    let g = lib.movies.lock_peek();
+    g.iter().find(|m| same_path(&m.path, path)).map(|m| m.id.clone())
 }
 
 pub(crate) fn root(app: &AppHandle) -> Result<PathBuf, String> {
@@ -54,7 +75,16 @@ pub(crate) fn root(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 pub(crate) fn load(root: &Path) -> Vec<OldCover> {
-    std::fs::read(root.join("index.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    load_strict(root).unwrap_or_default()
+}
+
+/// อ่านรายการปกเดิม · ยังไม่มีไฟล์ได้รายการว่าง · อ่านไม่ได้ลองสำเนา .bak · อ่านไม่ได้ทั้งคู่คืนข้อผิดพลาด
+/// (BUGS ข้อ 601.5 · เดิมอ่านไม่ได้ถือว่าว่างแล้วบันทึกทับ รายการปกเดิมของทุกเรื่องหาย รูปยังอยู่แต่ไม่รู้ว่าเป็นของเรื่องไหน)
+pub(crate) fn load_strict(root: &Path) -> Result<Vec<OldCover>, String> {
+    let idx = root.join("index.json");
+    if !idx.exists() { return Ok(vec![]); }
+    let read = |p: &Path| std::fs::read(p).ok().and_then(|b| serde_json::from_slice::<Vec<OldCover>>(&b).ok());
+    read(&idx).or_else(|| read(&idx.with_extension("json.bak"))).ok_or_else(|| "อ่านรายการปกเดิมไม่ได้ (index.json เสียหรือถูกล็อก) จึงยังไม่ได้แก้ไฟล์ ลองใหม่อีกครั้ง".into())
 }
 
 fn save(root: &Path, list: &[OldCover]) -> Result<(), String> {
@@ -64,10 +94,10 @@ fn save(root: &Path, list: &[OldCover]) -> Result<(), String> {
 
 /// เพิ่มรายการใหม่ · ซ้ำ (เรื่องเดียวกัน sha เดียวกัน) ไม่เพิ่ม · คืนรายการที่เกินโควตาของเรื่องนั้น ให้ผู้เรียกลบไฟล์รูป
 pub(crate) fn add_entry(list: &mut Vec<OldCover>, e: OldCover, keep: usize) -> (bool, Vec<OldCover>) {
-    if list.iter().any(|x| same_path(&x.path, &e.path) && x.sha == e.sha) { return (false, vec![]); }
-    let path = e.path.clone();
+    let (path, movie) = (e.path.clone(), e.movie.clone());
+    if list.iter().any(|x| belongs(x, &path, movie.as_deref()) && x.sha == e.sha) { return (false, vec![]); }
     list.push(e);
-    let mut mine: Vec<(i64, String)> = list.iter().filter(|x| same_path(&x.path, &path)).map(|x| (x.at, x.id.clone())).collect();
+    let mut mine: Vec<(i64, String)> = list.iter().filter(|x| belongs(x, &path, movie.as_deref())).map(|x| (x.at, x.id.clone())).collect();
     mine.sort();
     let over = mine.len().saturating_sub(keep.max(1));
     let gone: Vec<String> = mine.into_iter().take(over).map(|x| x.1).collect();
@@ -81,9 +111,12 @@ pub(crate) fn keep_old(app: &AppHandle, tools: &Path, file: &Path, atts: &[(Stri
     if ids.is_empty() { return Ok(0); }
     let root = root(app)?;
     std::fs::create_dir_all(&root).map_err(|e| format!("สร้างโฟลเดอร์เก็บปกเดิมไม่ได้ {e}"))?;
-    let mut list = load(&root);
+    let mut list = load_strict(&root)?;
     let keep = per_file(app);
+    let movie = movie_id(app, &file.to_string_lossy());
     let mut added = 0;
+    // รูปที่เกินโควตา ลบหลังบันทึกรายการสำเร็จ (BUGS ข้อ 601.5 · เดิมลบก่อนบันทึก บันทึกไม่ได้รูปเก่าหายไปแล้ว)
+    let mut drop_after: Vec<String> = vec![];
     for id in ids {
         let Some((name, mime, _)) = atts.iter().find(|a| a.2 == *id) else { continue };
         let ext = Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "bin".into());
@@ -91,7 +124,11 @@ pub(crate) fn keep_old(app: &AppHandle, tools: &Path, file: &Path, atts: &[(Stri
         let out = root.join(format!("{key}.{ext}"));
         let mut target = OsString::from(format!("{id}:"));
         target.push(out.as_os_str());
-        let r = run_tool_timeout(tools, "mkvextract", [file.as_os_str(), OsStr::new("attachments"), &target], Duration::from_secs(300))?;
+        // ดึงไม่ทันหรือเรียกไม่ได้ ไม่ทิ้งไฟล์ค้างในโฟลเดอร์ปกเดิม (BUGS ข้อ 601.5)
+        let r = match run_tool_timeout(tools, "mkvextract", [file.as_os_str(), OsStr::new("attachments"), &target], Duration::from_secs(300)) {
+            Ok(r) => r,
+            Err(e) => { let _ = std::fs::remove_file(&out); return Err(e); }
+        };
         let bytes = std::fs::read(&out).ok().filter(|_| tool_succeeded("mkvextract", &r.status));
         let Some(bytes) = bytes else {
             let _ = std::fs::remove_file(&out);
@@ -103,20 +140,24 @@ pub(crate) fn keep_old(app: &AppHandle, tools: &Path, file: &Path, atts: &[(Stri
         let e = OldCover {
             id: key, path: file.to_string_lossy().to_string(), name: name.clone(), mime: mime.clone(),
             file: out.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), sha, at: now(), size: bytes.len() as u64,
+            movie: movie.clone(),
         };
         let (fresh, over) = add_entry(&mut list, e, keep);
         if fresh { added += 1; } else { let _ = std::fs::remove_file(&out); }
-        for o in over { let _ = std::fs::remove_file(root.join(&o.file)); }
+        drop_after.extend(over.into_iter().map(|o| o.file));
     }
     save(&root, &list)?;
+    for f in drop_after { let _ = std::fs::remove_file(root.join(f)); }
     Ok(added)
 }
 
 /// รายการปกเดิมของไฟล์นี้ ใหม่สุดก่อน
-#[tauri::command]
+/// ทำนอกเธรดหน้าจอ อ่านขนาดรูปทุกใบ (BUGS ข้อ 601.5 · เดิมคลิกขวาแล้วหน้าต่างหน่วง)
+#[tauri::command(async)]
 pub fn poster_old_covers(app: AppHandle, path: String) -> Result<Vec<OldCoverInfo>, String> {
     let root = root(&app)?;
-    let mut list: Vec<OldCover> = load(&root).into_iter().filter(|x| same_path(&x.path, &path) && root.join(&x.file).exists()).collect();
+    let movie = movie_id(&app, &path);
+    let mut list: Vec<OldCover> = load_strict(&root)?.into_iter().filter(|x| belongs(x, &path, movie.as_deref()) && root.join(&x.file).exists()).collect();
     list.sort_by_key(|x| std::cmp::Reverse(x.at));
     Ok(list.into_iter().map(|x| {
         let f = root.join(&x.file);
@@ -138,7 +179,8 @@ fn restore_old(app: &AppHandle, path: &str, id: &str) -> Result<String, String> 
     };
     let d = dirs(app)?;
     let root = root(app)?;
-    let e = load(&root).into_iter().find(|x| x.id == id && same_path(&x.path, path)).ok_or("หาปกเดิมนี้ไม่เจอแล้ว")?;
+    let movie = movie_id(app, path);
+    let e = load_strict(&root)?.into_iter().find(|x| x.id == id && belongs(x, path, movie.as_deref())).ok_or("หาปกเดิมนี้ไม่เจอแล้ว")?;
     let file = PathBuf::from(path);
     let img = root.join(&e.file);
     if !img.exists() { return Err("ไฟล์รูปของปกเดิมนี้หายไปแล้ว".into()); }
@@ -158,7 +200,9 @@ fn restore_old(app: &AppHandle, path: &str, id: &str) -> Result<String, String> 
     let args = cover_plan::propedit_args(&file, &plan, &name, &e.mime, &img);
     let out = run_tool_timeout(&d.tools, "mkvpropedit", &args, PROPEDIT_LIMIT).map_err(|x| format!("{x} {PROPEDIT_CUT}"))?;
     if !tool_succeeded("mkvpropedit", &out.status) {
-        return Err(format!("คืนปกเดิมไม่สำเร็จ {}", String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.contains("Error")).collect::<Vec<_>>().join(" ")));
+        // สาเหตุเป็นประโยคไทยจากตัวแปลกลาง ข้อผิดพลาดของ mkvpropedit ออกช่องปกติ (BUGS ข้อ 601.5)
+        let lines = crate::app::tools::tool_lines(&String::from_utf8_lossy(&out.stdout));
+        return Err(format!("คืนปกเดิมไม่สำเร็จ {}", crate::app::tools::explain_fail("mkvpropedit", &lines, Some(&out.status)).line()));
     }
     let checked = verify_cover(&d, &file, &name, &e.mime, &e.sha);
     crate::app::library::refresh_own_edit(app, &file, checked.is_err(), &|_| {});
@@ -185,4 +229,75 @@ pub fn poster_old_cover_stats(app: AppHandle) -> Result<OldCoverStats, String> {
     paths.dedup();
     let idx = root.join("index.json");
     Ok(OldCoverStats { movies: paths.len(), count: list.len(), bytes: list.iter().map(|x| x.size).sum(), dir: idx.exists().then(|| idx.to_string_lossy().to_string()) })
+}
+
+/// ปกเดิมหนึ่งเรื่องในหน้าต่างล้างปกเดิม (BUGS ข้อ 601.5.1 พี่กันเคาะ "เอา แบบเลือกเอง")
+/// state · lib = ไฟล์หนังยังอยู่ · offline = ไดรฟ์ของไฟล์ไม่ได้เสียบ · missing = ไดรฟ์อยู่แต่หาไฟล์ไม่เจอ
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct OldCoverGroup {
+    pub key: String,
+    pub path: String,
+    pub name: String,
+    pub count: usize,
+    pub bytes: u64,
+    pub thumb: Option<String>,
+    pub state: &'static str,
+}
+
+/// กุญแจกลุ่ม · รหัสเรื่องถ้ามี ไม่งั้นที่อยู่ตัวเล็ก
+fn group_key(x: &OldCover) -> String {
+    x.movie.clone().map(|m| format!("id:{m}")).unwrap_or_else(|| format!("path:{}", x.path.replace('/', "\\").to_lowercase()))
+}
+
+/// สถานะไฟล์หนังของกลุ่ม · exists กับ drive_ok ส่งมาเพื่อเทสได้
+pub(crate) fn group_state(path: &str, exists: &dyn Fn(&Path) -> bool) -> &'static str {
+    let p = Path::new(path);
+    if exists(p) { return "lib"; }
+    let root: PathBuf = p.components().take(2).collect();
+    if root.as_os_str().is_empty() || !exists(&root) { "offline" } else { "missing" }
+}
+
+/// ปกเดิมทั้งหมดแยกตามเรื่อง ใหม่สุดก่อน · ทำนอกเธรดหน้าจอ
+#[tauri::command(async)]
+pub fn poster_old_cover_groups(app: AppHandle) -> Result<Vec<OldCoverGroup>, String> {
+    let root = root(&app)?;
+    let list = load_strict(&root)?;
+    // ที่อยู่ล่าสุดของเรื่องในคลัง (เรื่องที่เปลี่ยนชื่อแล้ว ใช้ที่อยู่ใหม่)
+    let lib = app.state::<std::sync::Arc<crate::app::library::LibraryStore>>();
+    let now_path = |id: &str| lib.movies.lock_peek().iter().find(|m| m.id == id).map(|m| m.path.clone());
+    let mut groups: Vec<(String, Vec<&OldCover>)> = vec![];
+    for x in list.iter().filter(|x| root.join(&x.file).exists()) {
+        let k = group_key(x);
+        match groups.iter_mut().find(|g| g.0 == k) { Some(g) => g.1.push(x), None => groups.push((k, vec![x])) }
+    }
+    let mut out: Vec<(i64, OldCoverGroup)> = groups.into_iter().map(|(key, xs)| {
+        let newest = xs.iter().max_by_key(|x| x.at).copied();
+        let path = newest.and_then(|n| n.movie.as_deref().and_then(now_path)).or_else(|| newest.map(|n| n.path.clone())).unwrap_or_default();
+        let name = Path::new(&path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.clone());
+        let g = OldCoverGroup {
+            key, state: group_state(&path, &|p| p.exists()), name,
+            count: xs.len(), bytes: xs.iter().map(|x| x.size).sum(),
+            thumb: newest.map(|n| root.join(&n.file).to_string_lossy().to_string()), path,
+        };
+        (newest.map(|n| n.at).unwrap_or(0), g)
+    }).collect();
+    out.sort_by_key(|x| std::cmp::Reverse(x.0));
+    Ok(out.into_iter().map(|x| x.1).collect())
+}
+
+/// ส่งปกเดิมของเรื่องที่เลือกลงถังขยะ · บันทึกรายการก่อน แล้วค่อยย้ายรูป บันทึกไม่ได้ไม่แตะรูป · คืนจำนวนรูปที่ย้ายลงถังขยะ
+#[tauri::command(async)]
+pub fn poster_old_cover_trash(app: AppHandle, keys: Vec<String>) -> Result<usize, String> {
+    let root = root(&app)?;
+    let list = load_strict(&root)?;
+    let (gone, keep): (Vec<OldCover>, Vec<OldCover>) = list.into_iter().partition(|x| keys.contains(&group_key(x)));
+    if gone.is_empty() { return Ok(0); }
+    save(&root, &keep)?;
+    let mut n = 0;
+    for x in gone {
+        let f = root.join(&x.file);
+        if f.exists() && crate::app::trash::to_trash(&f).is_ok() { n += 1; }
+    }
+    Ok(n)
 }

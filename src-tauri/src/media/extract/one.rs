@@ -5,9 +5,8 @@ use super::*;
 
 /// รหัสภาษาสามตัวของ mkvmerge เป็นสองตัวแบบที่หน้า MediaInfo ส่งมา · und ไม่ใส่
 pub(crate) fn short_lang(l: &str) -> Option<String> {
-    let l = l.to_lowercase();
-    let s = match l.as_str() { "" | "und" => return None, "tha" => "th", "eng" => "en", "jpn" => "ja", "kor" => "ko", "chi" | "zho" => "zh", "fre" | "fra" => "fr", "ger" | "deu" => "de", "spa" => "es", "ita" => "it", "rus" => "ru", "por" => "pt", "vie" => "vi", _ => return Some(l) };
-    Some(s.into())
+    // ตารางกลางที่เดียว media/lang.rs (BUGS ข้อ 601.9.2 ①)
+    crate::media::lang::short(l)
 }
 
 /// นามสกุลของแทร็กตาม codec id ของ Matroska · ใช้ตอนแยกหลายไฟล์ แต่ละไฟล์อาจเป็นเสียงคนละชนิด
@@ -154,12 +153,33 @@ fn mkv_attachment_id(tools: &Path, file: &Path, nth: usize) -> Result<u64, Strin
 
 /// เลขสตรีมของ ffmpeg กับชนิดข้อมูล ของแทร็กลำดับที่ nth ในชนิดนั้น (ไม่นับรูปปก)
 fn ff_stream(tools: &Path, file: &Path, kind: &str, nth: usize) -> Result<(u64, String), String> {
+    ff_pick(&ff_streams(tools, file)?, kind, nth)
+}
+
+/// ผล ffprobe -show_streams ของไฟล์ อ่านครั้งเดียวใช้ได้ทั้งกลุ่ม (BUGS ข้อ 601.9.2 ⑥)
+pub(crate) fn ff_streams(tools: &Path, file: &Path) -> Result<Value, String> {
     let out = run_tool_timeout(tools, "ffprobe", [OsStr::new("-v"), OsStr::new("error"), OsStr::new("-print_format"), OsStr::new("json"), OsStr::new("-show_streams"), file.as_os_str()], Duration::from_secs(60))?;
-    let j = tool_json("ffprobe", &out)?;
+    tool_json("ffprobe", &out)
+}
+
+/// เลขสตรีมของ ffmpeg กับชนิดข้อมูล ของแทร็กลำดับที่ nth จากผล ffprobe ที่อ่านไว้แล้ว
+pub(crate) fn ff_pick(j: &Value, kind: &str, nth: usize) -> Result<(u64, String), String> {
     // ชนิดอื่น (บท ไฟล์แนบ) ไม่ใช่สตรีมของ ffmpeg · เดิมนับเป็นซับ ติ๊กบทของ MP4 ได้ซับแทร็กแรกใต้ชื่อ .chapters.xml (AUDIT 12 พ.ย. 2569 ข้อ 17)
     let want = match kind { "video" => "video", "audio" => "audio", "text" => "subtitle", k => return Err(format!("แยก {k} จากไฟล์ที่ไม่ใช่ MKV ด้วยวิธีนี้ไม่ได้")) };
     j["streams"].as_array().and_then(|s| s.iter().filter(|x| x["codec_type"] == want && x["disposition"]["attached_pic"].as_i64() != Some(1)).nth(nth.checked_sub(1)?))
         .and_then(|x| Some((x["index"].as_u64()?, x["codec_name"].as_str().unwrap_or("").to_string()))).ok_or_else(|| format!("ไม่เจอแทร็กที่ {nth} ในไฟล์"))
+}
+
+/// อาร์กิวเมนต์ ffmpeg ของหนึ่งไฟล์ปลายทาง · ซับตัวหนังสือของ MP4 (mov_text) ตัวเขียน srt ของ ffmpeg รับแบบ copy ไม่ได้ ต้องแปลงตัวหนังสือเป็น SRT (ไม่ใช่ภาพหรือเสียง ไม่เสียคุณภาพ)
+pub(crate) fn ff_out_args(idx: u64, codec: &str, ext: &str, out: &Path) -> Vec<OsString> {
+    let fmt = ff_format(ext).unwrap_or("matroska");
+    let codec_arg = if fmt == "srt" && codec != "subrip" && codec != "text" { "srt" } else { "copy" };
+    vec!["-map".into(), format!("0:{idx}").into(), "-c".into(), codec_arg.into(), "-f".into(), fmt.into(), out.into()]
+}
+
+/// หัวคำสั่ง ffmpeg ที่แยกไฟล์ · ความคืบหน้าทาง -progress pipe:1
+pub(crate) fn ff_head(file: &Path) -> Vec<OsString> {
+    vec!["-hide_banner".into(), "-nostdin".into(), "-n".into(), "-v".into(), "error".into(), "-nostats".into(), "-progress".into(), "pipe:1".into(), "-i".into(), file.into()]
 }
 
 /// ภาพแบบสตรีมล้วน ไม่มีกล่องไฟล์ · หน้าเสียงและซับเลือกได้เฉพาะภาพ AVC (H.264) กับ HEVC (H.265)
@@ -267,13 +287,11 @@ pub fn extract_one(tools: &Path, file: &Path, it: &Item, partial: &Path, on: &dy
         return Ok(Done::Ok(outs));
     } else {
         let (idx, codec) = ff_stream(tools, file, &it.kind, it.nth)?;
-        let fmt = ff_format(&it.ext).unwrap_or("matroska");
-        // ซับตัวหนังสือของ MP4 (mov_text) ตัวเขียน srt ของ ffmpeg รับแบบ copy ไม่ได้ ต้องแปลงตัวหนังสือเป็น SRT (ไม่ใช่ภาพหรือเสียง ไม่เสียคุณภาพ)
-        let codec_arg = if fmt == "srt" && codec != "subrip" && codec != "text" { "srt" } else { "copy" };
         // ความคืบหน้าจาก -progress pipe:1 คิดเทียบความยาวของไฟล์ (AUDIT ข้อ 98 · เดิมแถวขึ้นกำลังทำ 0% จนเสร็จ)
         ff_dur = crate::media::probe::probe(tools, file).ok().and_then(|x| x.duration).filter(|d| *d > 0.0);
-        ("ffmpeg", vec!["-hide_banner".into(), "-nostdin".into(), "-n".into(), "-v".into(), "error".into(), "-nostats".into(), "-progress".into(), "pipe:1".into(), "-i".into(), file.into(), "-map".into(), format!("0:{idx}").into(),
-            "-c".into(), codec_arg.into(), "-f".into(), fmt.into(), partial.into()])
+        let mut a = ff_head(file);
+        a.extend(ff_out_args(idx, &codec, &it.ext, partial));
+        ("ffmpeg", a)
     };
     run_job(tools, tool, &args, outs, ff_dur, on, stop)
 }

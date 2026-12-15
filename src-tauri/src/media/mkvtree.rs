@@ -99,24 +99,23 @@ impl Reader {
     fn at(&mut self, pos: u64) -> Option<()> { self.f.seek(SeekFrom::Start(pos)).ok().map(|_| ()) }
     fn byte(&mut self) -> Option<u8> { let mut b = [0u8; 1]; self.f.read_exact(&mut b).ok()?; Some(b[0]) }
     /// รหัสชั้น เก็บบิตนำหน้าไว้ตามแบบ EBML (1 ถึง 4 ไบต์)
+    /// อ่านไบต์แรกเพื่อรู้ความยาว แล้วให้ตัวอ่านกลาง media/ebml.rs แปลง (BUGS ข้อ 601.9.2 ④)
     fn id(&mut self) -> Option<(u32, u64)> {
         let b = self.byte()?;
-        let n = b.leading_zeros() as u64 + 1;
+        let n = super::ebml::id_len(b);
         if n > 4 { return None; }
-        let mut v = b as u32;
-        for _ in 1..n { v = (v << 8) | self.byte()? as u32; }
-        Some((v, n))
+        let mut buf = vec![b];
+        for _ in 1..n { buf.push(self.byte()?); }
+        super::ebml::id(&buf, 0).map(|(v, l)| (v, l as u64))
     }
     /// ขนาดข้อมูล (1 ถึง 8 ไบต์) · ทุกบิตเป็น 1 = ไม่รู้ขนาด
     fn size(&mut self) -> Option<(Option<u64>, u64)> {
         let b = self.byte()?;
-        let n = b.leading_zeros() as u64 + 1;
+        let n = super::ebml::vint_len(b);
         if n > 8 { return None; }
-        let mask = if n == 8 { 0 } else { 0xFFu8 >> n };
-        let mut v = (b & mask) as u64;
-        let mut all = v == mask as u64;
-        for _ in 1..n { let x = self.byte()?; all &= x == 0xFF; v = (v << 8) | x as u64; }
-        Some((if all { None } else { Some(v) }, n))
+        let mut buf = vec![b];
+        for _ in 1..n { buf.push(self.byte()?); }
+        super::ebml::vint(&buf, 0).map(|(v, l, all)| (if all { None } else { Some(v) }, l as u64))
     }
     fn bytes(&mut self, n: u64) -> Option<Vec<u8>> {
         if n > 1 << 20 { return None; }
@@ -150,7 +149,7 @@ fn date_text(ns: i64) -> String {
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} UTC", rem / 3600, rem / 60 % 60, rem % 60)
 }
 
-fn uint(b: &[u8]) -> u64 { b.iter().fold(0u64, |a, x| (a << 8) | *x as u64) }
+fn uint(b: &[u8]) -> u64 { super::ebml::uint(b) }
 fn int(b: &[u8]) -> i64 { if b.is_empty() { 0 } else { let u = uint(b); let bits = 64 - 8 * b.len() as u32; ((u << bits) as i64) >> bits } }
 fn n_text(n: u64) -> String {
     let s = n.to_string();
@@ -199,11 +198,8 @@ fn value_of(r: &mut Reader, name: &str, t: T, size: u64) -> Option<String> {
 
 /// หัวของก้อนข้อมูล แทร็กไหน เวลาห่างจากเวลาของ Cluster กี่หน่วย และเป็น keyframe ไหม
 fn block_text(b: &[u8], simple: bool) -> Option<String> {
-    let first = *b.first()?;
-    let n = first.leading_zeros() as usize + 1;
-    if n > 8 || b.len() < n + 3 { return None; }
-    let mask = if n == 8 { 0 } else { 0xFFu8 >> n };
-    let track = b[1..n].iter().fold((first & mask) as u64, |a, x| (a << 8) | *x as u64);
+    let (track, n, _) = super::ebml::vint(b, 0)?;
+    if b.len() < n + 3 { return None; }
     let rel = i16::from_be_bytes([b[n], b[n + 1]]);
     let key = simple && b[n + 2] & 0x80 != 0;
     Some(format!("แทร็ก {track} เวลา {rel:+}{}", if key { " keyframe" } else { "" }))

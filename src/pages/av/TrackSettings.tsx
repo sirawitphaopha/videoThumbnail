@@ -1,5 +1,7 @@
 /* ส่วนตั้งค่าแทร็ก เนื้อเดียวกันทั้งแบบกางใต้แถวที่กด หน้าต่างซ้อน และแผงขวา
    แยกจาก AvPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 2) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { ChevronDown as LuChevronDown } from "lucide-react";
 import Dialog from "../../components/Dialog";
 import LangPicker from "./LangPicker";
 import InfoTip from "../../components/InfoTip";
@@ -65,7 +67,7 @@ export function trackDetail(pg: AvCtx) {
                 style={selected.convert ? { border: "1px solid #9fc4ea", background: "#f3f8fe", color: "#2f6496" } : undefined}
                 onClick={() => { if (!why) openCodec(selected.key); }} data-detail-conv-btn>
                 <span style={{ whiteSpace: "nowrap", minWidth: 0 }}>{selected.convert ? convertLabel(selected.convert) + how : "ไม่แปลง"}</span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                <Swap L={LuChevronDown} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>} />
               </button>
               {selected.convert && !why && <button type="button" className="btn btn-ghost btn-sm" onClick={() => patch(selected.key, { convert: null, convName: "", convEst: null })} data-detail-conv-off>ไม่แปลง</button>}
             </div>

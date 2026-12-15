@@ -1,5 +1,7 @@
 /* การ์ดเก็บรูปที่จับคู่ เสียงและซับ และตรวจไฟล์
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck } from "lucide-react";
 import { type Settings } from "../../lib/api";
 import { kb } from "../../lib/popup";
 import Dropdown from "../../components/Dropdown";
@@ -29,7 +31,7 @@ export default function SetCardsLinkAv({ pg }: { pg: SetOpen }) {
             const on = stores.includes(x.v);
             return (
               <div key={x.v} className={"mode" + (on ? " on" : "")} {...kb(() => toggleStore(x.v))} role="checkbox" aria-checked={on} data-link-mode={x.v}>
-                <h4><span className={"cbx " + (on ? "on" : "off")}>{on && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>{x.title}{x.rec && <span className="extag" style={{ marginLeft: 2 }}>{x.rec}</span>}</h4>
+                <h4><span className={"cbx " + (on ? "on" : "off")}>{on && <Swap L={LuCheck} c={<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</span>{x.title}{x.rec && <span className="extag" style={{ marginLeft: 2 }}>{x.rec}</span>}</h4>
                 <div className="small"><Phr>{x.lines[0]}</Phr></div>
                 {x.sample && <div className="pathsample">{x.sample.map((l) => <div key={l}>{l}</div>)}</div>}
                 {x.lines[1] && <div className="small"><Phr>{x.lines[1]}</Phr></div>}

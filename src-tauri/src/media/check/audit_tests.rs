@@ -4,7 +4,11 @@ use super::*;
 /// ข้อ 50 · กล่อง MP4 ที่ขนาดเพี้ยนจนบวกตำแหน่งแล้วล้น นับว่าโครงไฟล์เสีย ไม่วนหรือได้ผลผิด
 #[test]
 fn mp4_box_size_overflow_is_broken() {
+    // ลบไฟล์ตอนจบแม้เทสล้ม (BUGS ข้อ 601.8)
+    struct Gone(std::path::PathBuf);
+    impl Drop for Gone { fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); } }
     let p = std::env::temp_dir().join(format!("ms-box-{}.mp4", std::process::id()));
+    let _gone = Gone(p.clone());
     let mut b = Vec::new();
     b.extend_from_slice(&16u32.to_be_bytes());
     b.extend_from_slice(b"ftypisom");
@@ -16,7 +20,6 @@ fn mp4_box_size_overflow_is_broken() {
     b.extend_from_slice(&[0u8; 32]);
     std::fs::write(&p, &b).unwrap();
     let r = structure(&p);
-    let _ = std::fs::remove_file(&p);
     assert!(matches!(r, Ok(Structure::Broken(_))), "{r:?}");
 }
 
@@ -26,11 +29,18 @@ fn ffprobe_time_is_made_relative() {
     assert_eq!(rel_time(41.4, 11.4), 30.0);
     assert_eq!(rel_time(5.0, 0.0), 5.0);
     assert_eq!(rel_time(3.0, 11.4), 0.0);
-    // รอบสองต้องส่งเวลาเริ่มให้ ffprobe ทุกจุด ตรวจที่ซอร์ส แก้กลับแบบเดิมแล้วแดง
-    let src = include_str!("scan.rs");
-    assert!(src.contains("exact_pass(tools, path, (sp.start - 5.0).max(0.0), end + 15.0, offset)")); // end คือปลายช่วงที่ยืดถึงจุดเสียต้นไฟล์ (BUGS ข้อ 500.7.6)
-    assert!(src.contains("last_t = rel_time(t, offset)"));
-    assert!(src.contains("let (a, b) = (from + offset, to + offset);"));
+    // รอบสองส่งเวลาเริ่มให้ ffprobe ตรวจด้วยผลจริงที่ deep_check_times_early_errors_in_offset_ts (tests.rs) ไม่ค้นข้อความในซอร์สแล้ว (BUGS ข้อ 601.8)
+}
+
+/// กดหยุดระหว่างรอบสอง ffprobe ถูกปิดทันที คืน None ไม่รอจบช่วง (BUGS ข้อ 601.8 · เดิมรอได้ถึง 10 นาที)
+#[test]
+fn exact_pass_stops_at_once() {
+    let tools = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools");
+    let f = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("test-media").join("สร้าง").join("หนัง").join("ดาวเหนือ (2023).mkv");
+    if !f.exists() { return; }
+    let t0 = std::time::Instant::now();
+    assert_eq!(exact_pass_with(&tools, &f, 0.0, 60.0, 0.0, true, &|| true), Ok(None));
+    assert!(t0.elapsed() < std::time::Duration::from_secs(5), "{:?}", t0.elapsed());
 }
 
 /// ข้อ 50 · ธงกำลังตรวจคืนเองตอนตัวตรวจพัง

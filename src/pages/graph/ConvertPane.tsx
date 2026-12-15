@@ -2,6 +2,8 @@
    แปลงไฟล์เสียงอย่างเดียว ไม่รวมเข้าหนัง · ลากหลายไฟล์ได้ ตั้งทีเดียวทั้งคิวหรือทีละไฟล์ด้วยแผงตั้งค่าเสียงเดียวกับหน้าเสียงและซับ
    Monkey's Audio กับ TAK มีเฉพาะที่นี่ · ไฟล์ใหม่ข้างไฟล์เดิมหรือโฟลเดอร์ที่เลือก ชื่อชนต่อท้าย (2) ไม่เขียนทับ · ข้อมูลเพลงกับรูปปกติดไป
    แปลงเสร็จกดเทียบความถี่ เปิดหน้ากราฟเสียงแบบเทียบสองไฟล์ · กดชื่อไฟล์ดูข้อมูลเพลงกับรูปปก (ดูอย่างเดียว) */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck, Music as LuMusic, X as LuX } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import "../../styles/av.css";
 import CodecPanel, { presetSpec } from "../../components/CodecPanel";
@@ -52,15 +54,15 @@ export function specLabel(s: EncodeSpec): string {
 }
 
 const etaTxt = (s: number | null) => (s == null ? "" : s < 60 ? `เหลือราว ${Math.max(1, Math.round(s))} วินาที` : `เหลือราว ${Math.round(s / 60)} นาที`);
-const NOTE = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>;
+const NOTE = <Swap L={LuMusic} c={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>} />;
 /** ช่องติ๊ก · some คือติ๊กบางแถว (หัวตาราง) */
 function Tick({ on, some, off, label, onChange, data }: { on: boolean; some?: boolean; off?: boolean; label: string; onChange: (v: boolean) => void; data: string }) {
   return <button type="button" role="checkbox" className={"cqtick" + (on ? " on" : "") + (some ? " some" : "")} aria-checked={some ? "mixed" : on} aria-label={label} aria-disabled={off || undefined} title={off ? "ติ๊กได้เฉพาะไฟล์ที่รอแปลง" : label} onClick={() => { if (!off) onChange(!on); }} {...{ [data]: "" }}>
-    {on && !some && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>}
+    {on && !some && <Swap L={LuCheck} c={<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>} />}
     {some && <i aria-hidden="true" />}
   </button>;
 }
-const X = <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
+const X = <Swap L={LuX} c={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>} />;
 
 export function Cover({ thumb, size = 40 }: { thumb: string | null | undefined; size?: number }) {
   if (thumb === undefined) return <Skel w={size} h={size} r={6} />;

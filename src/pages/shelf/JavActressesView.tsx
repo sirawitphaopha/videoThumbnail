@@ -1,4 +1,6 @@
 /* แท็บ "นักแสดงที่ชอบ" ในคลังหนังผู้ใหญ่ — รวมนักแสดงที่กดหัวใจไว้ พร้อมใส่/เปลี่ยนรูปนักแสดงและกดกรองดูหนังได้ทันที */
+import { Swap } from "../../components/icons";
+import { User as LuUser } from "lucide-react";
 import { matchEra, matchZodiac } from "../../lib/zodiac";
 import { useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
@@ -107,10 +109,10 @@ export default function JavActressesView(p: {
               <img src={it.photoUrl} alt={it.name} loading="lazy" draggable={false} />
             ) : (
               <div className="javact-none">
-                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                <Swap L={LuUser} c={<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                   <circle cx="12" cy="8" r="4" />
                   <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
-                </svg>
+                </svg>} />
                 <span>ยังไม่มีรูป</span>
     </div>
             )}

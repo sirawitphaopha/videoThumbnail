@@ -1,4 +1,6 @@
 /* แถวของตารางตรวจผล ภาพเล็ก รูปใหญ่ตอนชี้ ปุ่มของแถว (แยกจาก LinkPage.tsx BUGS ข้อ 161 ชุด 3) */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck } from "lucide-react";
 import { thumbUrl, type LinkPick, type LinkRow } from "../../lib/api/index";
 import { thumbOf } from "../../lib/linkJob";
 import { IcPoster } from "../../components/icons";
@@ -47,9 +49,9 @@ export function RowView(p: {
   return (
     <div className={"lkrow " + r.status + (p.over ? " over" + (p.over.bad ? " bad" : "") : "")} data-link-row={r.id} data-link-status={r.status}>
       <div>
-        {saved ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" style={{ color: "var(--ok-ink)" }} strokeWidth="2.6" aria-label="บันทึกแล้ว" data-link-savedtick><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        {saved ? <Swap L={LuCheck} c={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" style={{ color: "var(--ok-ink)" }} strokeWidth="2.6" aria-label="บันทึกแล้ว" data-link-savedtick><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />
           : <button type="button" role="checkbox" aria-checked={r.ticked} aria-label={"ติ๊กเลือก " + r.title} aria-disabled={!has || p.busy || undefined} title={p.busy ? dis.title : !has ? "แถวนี้ยังไม่มีรูป เลือกรูปก่อนจึงติ๊กได้" : undefined} className={"cbx " + (r.ticked ? "on" : "off")} data-link-tick
-              onClick={() => { if (has && !p.busy) p.onTick(!r.ticked); }}>{r.ticked && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</button>}
+              onClick={() => { if (has && !p.busy) p.onTick(!r.ticked); }}>{r.ticked && <Swap L={LuCheck} c={<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</button>}
       </div>
       <div className="lpick">
         {p.coverThumb ? <HoverBig src={thumbUrl(p.coverThumb)} name={"ปกที่มีอยู่ของ " + r.title}><img className="lthumb" src={thumbUrl(p.coverThumb) ?? undefined} alt="ปกที่เรื่องนี้มีอยู่" loading="lazy" draggable={false} /></HoverBig> : <span className="lthumb none">ไม่มีปก</span>}

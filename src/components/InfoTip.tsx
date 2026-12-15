@@ -3,6 +3,8 @@
    วางตามกฎ popup-fit วัดที่ว่างจริงทุกครั้งก่อนจอติด ① ล่างพอกางลง ② บนพอกางขึ้น ไม่ทับแถบบน
    ③ ไม่พอทั้งคู่ ค่อย ๆ เลื่อนกล่องที่เลื่อนได้ (หน้าต่างแผง) ขึ้นแล้วกางลงเต็ม ④ เลื่อนไม่ได้ เลือกฝั่งที่กว้างกว่า สูงไม่ต่ำกว่า 160 แล้วเลื่อนในกล่อง
    กล่องอยู่ชั้นบนสุดของหน้า (portal) เพราะหน้าต่างแผงตัดของที่ล้นขอบ */
+import { Swap } from "./icons";
+import { Info as LuInfo } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { visibleTop } from "../lib/popupFit";
@@ -78,7 +80,7 @@ export function abbrer(expand = true) {
   };
 }
 
-const INFO = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>;
+const INFO = <Swap L={LuInfo} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>} />;
 let closeOpen: (() => void) | null = null;
 
 function scrollParent(el: HTMLElement | null): HTMLElement | null {

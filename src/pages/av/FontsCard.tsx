@@ -1,5 +1,7 @@
 /* การ์ดฟอนต์ของซับ ASS
    แยกจาก AvPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 2) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck } from "lucide-react";
 import { CardIcon, Phr } from "../../components/ui";
 import { pickFonts } from "../../lib/api";
 import { fmtSize } from "../../lib/format";
@@ -31,7 +33,7 @@ export default function FontsCard({ pg }: { pg: AvCtx }) {
                   {/* มีในหนังแล้ว ติ๊กไว้แบบจาง (ฟอนต์อยู่ในไฟล์ใหม่ เพราะไฟล์แนบเดิมติดไป) · เดิมเป็นช่องว่าง ดูเหมือนฟอนต์จะหาย */}
                   <div className={"chk" + (lock ? " off" : "")} aria-checked={r.on || r.inMovie} aria-disabled={lock || undefined}
                     {...kb(() => { if (lock) return; const f = r.file!; setAv((s) => ({ fontOff: r.on ? [...s.fontOff, f] : s.fontOff.filter((x) => x !== f) })); })} role="checkbox">
-                    <span className={"cbx " + (r.on || r.inMovie ? "on" : "off") + (r.inMovie ? " dim" : "")}>{(r.on || r.inMovie) && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
+                    <span className={"cbx " + (r.on || r.inMovie ? "on" : "off") + (r.inMovie ? " dim" : "")}>{(r.on || r.inMovie) && <Swap L={LuCheck} c={<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</span>
                     <span className="fontname">{r.name}</span>
                   </div>
                   <span className={"small" + (state === "missing" ? " fontmiss" : "")}><Phr>{text}</Phr></span>

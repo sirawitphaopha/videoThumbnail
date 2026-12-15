@@ -1,6 +1,8 @@
 /* หน้าต่างดึงรูปนักแสดง เลือกคนที่จะดึงก่อน แล้วเลือกรูปที่จะใช้ (BUGS ข้อ 584.53 พี่กัน "ปุ่มดึงภาพนักแสดง ต้องขึ้น popup ให้ผู้ใช้เลือกด้วย")
    แถวละคน ช่องเลือก รูปที่ใช้อยู่ ชื่อ จำนวนลิงก์รูป · ดึงแล้วรูปทุกรูปของคนนั้นขึ้นในแถว กดรูปไหนใช้รูปนั้น
    เลือกไว้ตั้งแต่เปิดเฉพาะคนที่ยังไม่มีรูป · รูปที่ผู้ใช้เลือกไว้ไม่โดนรูปที่ดึงทับ (ข้อ 584.50) */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Dialog from "../../components/Dialog";
 import { Keep, Seg } from "../../components/ui";
@@ -17,7 +19,7 @@ import { useSettings } from "../../lib/settings";
 
 type Row = { name: string; urls: number; /** ลิงก์ที่ยังไม่เคยดึง ศูนย์คือดึงครบแล้ว ช่องติ๊กจาง (BUGS ข้อ 584.65) · -1 ยังไม่รู้ */ pending: number; checked: boolean; all: string[]; state: "" | "busy" | "ok" | "none" | "bad"; err: string };
 
-const Cbx = ({ on }: { on: boolean }) => <span className={"cbx " + (on ? "on" : "off")}>{on && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>;
+const Cbx = ({ on }: { on: boolean }) => <span className={"cbx " + (on ? "on" : "off")}>{on && <Swap L={LuCheck} c={<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</span>;
 
 export default function JavActressPhotoDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClose: () => void }) {
   const { settings, update } = useSettings();
@@ -174,7 +176,7 @@ export default function JavActressPhotoDialog(p: { names: string[]; javMap: Reco
                 {pics.map((path) => (
                   <button key={path} type="button" className={"jphoto-item" + (path === chosen ? " on" : "")} aria-pressed={path === chosen} title={path === chosen ? "รูปที่ใช้อยู่" : "ใช้รูปนี้"} onClick={(e) => { e.stopPropagation(); choose(r.name, path); }}>
                     <img src={thumbUrl(path) ?? ""} alt="" draggable={false} />
-                    {path === chosen && <span className="jphoto-tick" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>}
+                    {path === chosen && <span className="jphoto-tick" aria-hidden="true"><Swap L={LuCheck} c={<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} /></span>}
                   </button>
                 ))}
                 {!pics.length && <span className="jphoto-item none" title="ยังไม่มีรูป"><span className="small">ยังไม่มีรูป</span></span>}

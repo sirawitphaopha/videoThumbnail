@@ -4,6 +4,8 @@
    ① แสดงทุกโฟลเดอร์ ② ทีละโฟลเดอร์ เครื่องหมายถูกคือแสดงบนชั้นวาง ชี้แล้วกางเมนูย่อย แสดงเฉพาะโฟลเดอร์นี้ ซ่อนหรือแสดงโฟลเดอร์นี้ เปิดใน Explorer เอาโฟลเดอร์นี้ออก
    ③ เพิ่มโฟลเดอร์ ④ ตั้งค่าโฟลเดอร์หนัง · โฟลเดอร์ที่ซ่อนจำในเครื่อง (localStorage shelf-hidden-folders) ไม่แตะไฟล์หนัง
    ใช้ตัวเมนูกลาง CtxMenu แบบปุ่มเรียง (SortMenu.tsx) */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck, ChevronDown as LuChevronDown, Folder as LuFolder } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import CtxMenu, { copyText } from "../../components/CtxMenu";
 import Dialog from "../../components/Dialog";
@@ -16,8 +18,8 @@ import { useSettings } from "../../lib/settings";
 import { L } from "../../lib/ctxLabels";
 
 /** เครื่องหมายถูกอยู่ช่องไอคอนหน้าข้อ ชื่อยาวแค่ไหนก็ตรงแนวกันทุกแถว (BUGS ข้อ 178.22 "ย้ายเครื่อหมายถูกไปไว้ข้างหน้ามั้ย") */
-const Check = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="แสดงอยู่" className="mm-check"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
-const FolderIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>;
+const Check = () => <Swap L={LuCheck} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="แสดงอยู่" className="mm-check"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />;
+const FolderIcon = () => <Swap L={LuFolder} c={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />;
 
 /** หนังเรื่องนี้อยู่ใต้โฟลเดอร์ f ไหม (เทียบไม่สนตัวพิมพ์ ที่อยู่แบบ Windows) */
 export const inFolder = (m: Movie, f: string) => {
@@ -96,7 +98,7 @@ export default function FolderMenu({ onSettings, adult = false }: { onSettings: 
     <>
       <button ref={btn} type="button" className={"path shelffolder" + (at ? " open" : "")} aria-haspopup="menu" aria-expanded={!!at} onClick={open} title={folders.join("\n")} data-shelffolder>
         <FolderIcon /><span className="shelffolder-t">{text}</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        <Swap L={LuChevronDown} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>} />
       </button>
       {at && <CtxMenu menu="shelfFolder" title="โฟลเดอร์หนัง" x={at.x} y={at.y} width={at.w} onClose={close} attrs={{ "data-shelffoldermenu": "1" }} groups={[
         ...(many ? [[{ id: "all", label: L("folderAll"), hint: `${movies.length} เรื่อง`, icon: shown.length === folders.length ? <Check /> : undefined, run: () => setHidden([]) }]] : []),

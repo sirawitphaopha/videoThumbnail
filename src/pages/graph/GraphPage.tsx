@@ -2,6 +2,8 @@
    6 แบบ รูปคลื่น (เส้นละเอียด หรือ แท่ง) · ความถี่ (สีตามชุด หรือ สีรุ้ง) · ความดัง · ซ้อนเทียบ · วิเคราะห์ (แบบ Spek) · ความถี่เฉลี่ย (แบบ Plot Spectrum ของ Audacity)
    ข้อมูลจริงจาก audiograph.rs · ภาพรวมทั้งไฟล์อ่านครั้งเดียว ช่วงที่ซูมอ่านเฉพาะช่วง ระหว่างรอใช้ภาพรวมวาดไปก่อน ไม่มีจอว่าง
    จัดโครงตามความหมาย 24 พ.ย. 2569 (BUGS ข้อ 155 ขั้น 4) ค่าและงานอยู่ชุด hook useGraph*.ts รวมใน useGraphPage ชิ้นหน้าจออยู่ graphBits graphHead graphPanel graphPlot หน้าที่ยังไม่เห็นกราฟอยู่ GraphHome GraphState */
+import { Swap } from "../../components/icons";
+import { CircleAlert as LuCircleAlert } from "lucide-react";
 import { Component } from "react";
 import { LoadPill } from "../../components/ui";
 import { IcGraph } from "../../components/icons";
@@ -57,7 +59,7 @@ export class GraphBoundary extends Component<{ children: React.ReactNode }, { er
     return (
       <div className="ag" data-graph>
         <div className="stat bad" data-graphcrash>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>
+          <Swap L={LuCircleAlert} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>} />
           <div><b>หน้ากราฟเสียงวาดกราฟของไฟล์นี้ไม่ได้</b>{this.state.err} ไฟล์ไม่ถูกแก้
             <div style={{ marginTop: 8 }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => this.setState({ err: null })}><IcGraph size={15} />เปิดหน้ากราฟใหม่</button></div></div>
         </div>

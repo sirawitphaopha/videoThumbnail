@@ -1,5 +1,7 @@
 /* หน้ากราฟเสียงตอนอ่านไฟล์ไม่ได้ กับตอนกำลังอ่าน
    แยกจาก GraphPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 4) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { CircleAlert as LuCircleAlert } from "lucide-react";
 import { graphApi } from "../../lib/api";
 import { IbStop, IcRefresh } from "../../components/icons";
 import { LoadLanes } from "./common";
@@ -13,7 +15,7 @@ export function errorView({ pg }: { pg: B3 }) {
     return (
       <div className="ag" data-graph>{head}{tagDlg}
         <div className={"stat " + (stopped ? "info" : "bad")} data-grapherror>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>
+          <Swap L={LuCircleAlert} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>} />
           <div><b>{error}</b>{stopped ? "ยังไม่ได้วาดกราฟ กดอ่านใหม่เพื่อเริ่มอีกครั้ง" : error.includes("ไม่มีแทร็กเสียง") ? "วิดีโออัดหน้าจอบางแบบไม่ได้อัดเสียงไว้" : "ลองเปิดไฟล์อื่น หรือตรวจไฟล์นี้ที่หน้าตรวจไฟล์"}
             {!error.includes("ไม่มีแทร็กเสียง") && <div style={{ marginTop: 8 }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => setNonce((n) => n + 1)} data-graphretry><IcRefresh size={15} />อ่านใหม่</button></div>}</div>
         </div>

@@ -1,6 +1,8 @@
 /* หน้า 3 ตรวจไฟล์ (สเปกข้อ 8 · ต้นแบบบรรทัด 934–999)
    เลือกแบบตรวจ · เลือกเรื่อง · เริ่มตรวจ หยุดทั้งชุดได้ · ตารางผล · สรุปหลังตรวจครบ · หน้าต่างผลตรวจพร้อมปุ่มเปิดเล่นที่นาทีที่เสีย
    คิวตรวจอยู่ตัวกลาง lib/check.tsx งานรันฝั่ง Rust (check.rs) ออกจากหน้านี้ไปแล้วงานยังเดินต่อ */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck, Minus as LuMinus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { checkApi, type CheckMode, type CheckSpan, type Movie } from "../../lib/api/index";
 import { useLibrary } from "../../lib/library";
@@ -25,10 +27,10 @@ const CK_ORDER: Record<string, number> = { bad: 0, changed: 1, partial: 2, unche
 export type CheckReq = { ids: string[]; mode?: CheckMode; open?: string };
 
 const Tick = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+  <Swap L={LuCheck} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />
 );
 const Dash = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M6 12h12" /></svg>
+  <Swap L={LuMinus} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" aria-hidden="true"><path d="M6 12h12" /></svg>} />
 );
 
 /** วันที่กับเวลาแยกกัน ตารางวางวันที่ไม่ให้ตัดกลางบรรทัด */

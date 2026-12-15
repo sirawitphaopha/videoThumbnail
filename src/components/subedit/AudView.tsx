@@ -1,5 +1,7 @@
 /* ภาพคลื่นเสียงกับปุ่มเมนู ขีดเวลาใต้ภาพ และแถบเลื่อนตั้งสามอันข้างคลื่นเสียง
    แยกจาก SubAudio.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 10) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../icons";
+import { Link as LuLink, Volume1 as LuVolume1, ZoomIn as LuZoomIn, ZoomOut as LuZoomOut } from "lucide-react";
 import { cube, setOpt, zoomFactor } from "../../lib/subTiming";
 import InfoTip from "../InfoTip";
 import { WAVE_TIP, SLIDER_TIP, fmtRuler } from "./audShared";
@@ -36,21 +38,21 @@ export function AudSliders({ pg }: { pg: AuCtx }) {
         <div className="se-sl" data-se-sliders>
           <div className="se-slcols">
           <label className="se-slc" title={`ซูมแนวนอน ${zoomFactor(o.hzoom)}%`}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.8-4.8M7.5 10.5h6" /></svg>
+            <Swap L={LuZoomOut} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.8-4.8M7.5 10.5h6" /></svg>} />
             <input type="range" min={-50} max={30} step={1} value={o.hzoom} onChange={(e) => zoomTo(Number(e.target.value))} aria-label="ซูมแนวนอน" data-se-hzoom />
           </label>
           <label className="se-slc" title={`ซูมแนวตั้ง ${Math.round(cube(o.vzoom) * 100)}%`}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.8-4.8M10.5 7.5v6" /></svg>
+            <Swap L={LuZoomIn} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.8-4.8M10.5 7.5v6" /></svg>} />
             <input type="range" min={0} max={100} step={1} value={o.vzoom} onChange={(e) => setOpt("vzoom", Number(e.target.value))} aria-label="ซูมแนวตั้ง" data-se-vzoom />
           </label>
           <label className="se-slc" title={o.link ? "ความดังผูกกับซูมแนวตั้งอยู่ กดปุ่มโซ่เพื่อแยก" : `ความดัง ${Math.round(cube(o.volume) * 100)}%`}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 010 6" /></svg>
+            <Swap L={LuVolume1} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 010 6" /></svg>} />
             <input type="range" min={0} max={100} step={1} value={o.link ? o.vzoom : o.volume} disabled={o.link} onChange={(e) => setOpt("volume", Number(e.target.value))} aria-label="ความดัง" data-se-volume />
           </label>
           </div>
           <span className="se-slfoot">
             <button type="button" className={"se-slbtn" + (o.link ? " on" : "")} aria-pressed={o.link} title={o.link ? "ผูกซูมแนวตั้งกับความดังอยู่ กดเพื่อแยก" : "กดเพื่อผูกซูมแนวตั้งกับความดัง"} onClick={() => setOpt("link", !o.link)} data-se-link>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" /></svg>
+              <Swap L={LuLink} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" /></svg>} />
             </button>
             <InfoTip title="แถบเลื่อนข้างคลื่นเสียง" tip={SLIDER_TIP} />
           </span>

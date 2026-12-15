@@ -1,7 +1,8 @@
 //! แยกหลายแทร็กของไฟล์ MKV ในการอ่านไฟล์รอบเดียว (AUDIT-2026-12-12 ข้อ 82 · BUGS ข้อ 482.7 พี่กันสั่ง "ทำต่อ")
 //! ต้นแบบ MKVToolNix `mkvextract file.mkv tracks 1:a.ac3 2:b.sup 3:c.ass` กับ gMKVExtractGUI ที่รวมเป็นคำสั่งเดียวต่อไฟล์
 //! เดิมแยกทีละชิ้น ชิ้นละหนึ่งคำสั่ง ติ๊กเสียงสองซับสามจากรีมักซ์ 60 GB อ่านดิสก์ 300 GB ฮาร์ดดิสก์ 150 MB/s ราว 35 นาทีแทน 7 นาที
-//! ชิ้นที่รวมได้ คือเสียง ซับ และภาพแบบสตรีมล้วน (.h264 .h265) ของไฟล์ MKV ที่ใช้ mkvextract tracks อยู่แล้ว · ภาพแบบ MKV บท แท็ก ไฟล์แนบ แยกทีละชิ้นเหมือนเดิม
+//! ชิ้นที่รวมได้ คือทุกชิ้นของไฟล์ MKV ที่ใช้ mkvextract · เสียง ซับ ภาพสตรีมล้วน (tracks) เวลาเฟรม (timestamps_v2) ไฟล์แนบ (attachments) บท (chapters) แท็ก (tags) CUE (cuesheet)
+//! รวมทุกโหมดในคำสั่งเดียว อ่านหนังรอบเดียว (BUGS ข้อ 601.9.2 ③ · ลองกับ mkvextract ที่แนบมาแล้ว ไฟล์ที่ได้ตรงกับแยกเดี่ยว) · ภาพแบบ MKV ใช้ mkvmerge แยกเดี่ยวเหมือนเดิม
 //! ไฟล์ทำค้าง .partial ทุกไฟล์จดลงทะเบียนไฟล์ทำค้าง ย้ายเข้าชื่อจริงทีละไฟล์ด้วยตัวย้ายแบบไม่เขียนทับเหมือนเดิม
 use super::*;
 
@@ -15,13 +16,51 @@ pub(crate) struct Pending {
     pub vobsub: bool,
 }
 
-/// ชิ้นนี้รวมเข้าคำสั่ง mkvextract tracks เดียวกับชิ้นอื่นได้ไหม
+/// โหมดของ mkvextract ที่ชิ้นนี้ใช้ · None = รวมเข้าคำสั่งเดียวไม่ได้ (ไฟล์ที่ไม่ใช่ MKV ใช้ ffmpeg · ภาพแบบ MKV ใช้ mkvmerge)
+pub(crate) fn mode_of(src_mkv: bool, it: &Item) -> Option<&'static str> {
+    // ไฟล์อื่น (MP4 MOV) ภาพ เสียง ซับ รวมเป็น ffmpeg คำสั่งเดียวหลายไฟล์ปลายทาง อ่านหนังรอบเดียว (BUGS ข้อ 601.9.2 ⑥)
+    if !src_mkv { return matches!(it.kind.as_str(), "video" | "audio" | "text").then_some("ffmpeg"); }
+    Some(match it.kind.as_str() {
+        "audio" | "text" => "tracks",
+        "video" if is_raw_video(&it.ext) => "tracks",
+        "timestamps" => "timestamps_v2",
+        "attachment" => "attachments",
+        "menu" | "ogm" => "chapters",
+        "tags" => "tags",
+        "cue" => "cuesheet",
+        _ => return None,
+    })
+}
+
+/// ชิ้นนี้รวมเข้าคำสั่ง mkvextract เดียวกับชิ้นอื่นได้ไหม (เทสใช้ งานจริงใช้ mode_of)
+#[cfg(test)]
 pub(crate) fn joins_tracks(src_mkv: bool, it: &Item) -> bool {
-    src_mkv && match it.kind.as_str() {
-        "audio" | "text" => true,
-        "video" => is_raw_video(&it.ext),
-        _ => false,
+    mode_of(src_mkv, it).is_some()
+}
+
+/// โหมดที่เขียนได้ไฟล์เดียวต่อคำสั่ง · กลุ่มมีโหมดนี้อยู่แล้ว ต้องรันกลุ่มเดิมก่อน (บท XML กับบทแบบ OGM ใช้โหมด chapters เดียวกัน)
+pub(crate) fn single_mode(m: &str) -> bool {
+    matches!(m, "chapters" | "tags" | "cuesheet")
+}
+
+/// ชิ้นหนึ่งในคำสั่งรวม · โหมด · เลขแทร็กหรือไฟล์แนบ (โหมดที่ไม่ต้องใช้เลขเป็น None) · ไฟล์ปลายทาง · บทแบบ OGM (--simple)
+pub(crate) struct Spec { pub mode: &'static str, pub id: Option<u64>, pub out: PathBuf, pub simple: bool }
+
+/// อาร์กิวเมนต์ mkvextract ทุกโหมดในคำสั่งเดียว เรียงโหมดคงที่ · โหมดที่มีเลขใส่ เลข:ที่อยู่ไฟล์ ทีละคู่
+pub(crate) fn group_args(file: &Path, specs: &[Spec]) -> Vec<OsString> {
+    let mut a: Vec<OsString> = vec!["--gui-mode".into(), file.into()];
+    for mode in ["tracks", "timestamps_v2", "attachments", "chapters", "tags", "cuesheet"] {
+        let of: Vec<&Spec> = specs.iter().filter(|s| s.mode == mode).collect();
+        if of.is_empty() { continue; }
+        a.push(mode.into());
+        for s in of {
+            match s.id {
+                Some(id) => { let mut t = OsString::from(format!("{id}:")); t.push(s.out.as_os_str()); a.push(t); }
+                None => { if s.simple { a.push("--simple".into()); } a.push(s.out.clone().into()); }
+            }
+        }
     }
+    a
 }
 
 /// เลขแทร็กกับ codec id ของแทร็กลำดับที่ nth ในชนิดนั้น จากผล mkvmerge -J ที่อ่านครั้งเดียว
@@ -31,14 +70,10 @@ pub(crate) fn track_in(j: &Value, kind: &str, nth: usize) -> Option<(u64, String
 }
 
 /// อาร์กิวเมนต์ mkvextract tracks หลายแทร็กในคำสั่งเดียว · เลข:ที่อยู่ไฟล์ ทีละคู่
+#[cfg(test)]
 pub(crate) fn tracks_args(file: &Path, specs: &[(u64, PathBuf)]) -> Vec<OsString> {
-    let mut a: Vec<OsString> = vec!["--gui-mode".into(), file.into(), "tracks".into()];
-    for (id, p) in specs {
-        let mut t = OsString::from(format!("{id}:"));
-        t.push(p.as_os_str());
-        a.push(t);
-    }
-    a
+    let s: Vec<Spec> = specs.iter().map(|(id, p)| Spec { mode: "tracks", id: Some(*id), out: p.clone(), simple: false }).collect();
+    group_args(file, &s)
 }
 
 /// ย้ายไฟล์ที่ทำเสร็จเข้าชื่อจริง · ย้ายไม่ครบ ลบไฟล์ที่ย้ายไปแล้วกับไฟล์ชั่วคราวที่เหลือ ไม่ทิ้งไว้ครึ่งคู่ (ยกจาก place_item BUGS ข้อ 150)
@@ -66,42 +101,75 @@ pub fn place_many(tools: &Path, src: &Path, j: Option<&Value>, group: &[Pending]
     if let [one] = group {
         return Ok(match place_item(tools, src, &one.it, &one.target, one.vobsub, on, stop)? { Placed::Done(f) => Some(Many { done: vec![f], move_err: None }), Placed::Cancelled => None });
     }
+    if group.iter().all(|p| p.it.kind != "menu" && mode_of(false, &p.it).is_some()) && !src.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv")) {
+        return place_many_ff(tools, src, group, on, stop);
+    }
     let fresh;
     let j = match j {
         Some(j) => j,
         None => { fresh = mkv_json(tools, src)?; &fresh }
     };
-    let mut specs: Vec<(u64, PathBuf)> = vec![];
+    let mut specs: Vec<Spec> = vec![];
     let mut outs_each: Vec<Vec<PathBuf>> = vec![];
     for p in group {
-        let (id, codec) = track_in(j, &p.it.kind, p.it.nth).ok_or_else(|| ToolFail::from(format!("ไม่เจอแทร็กที่ {} ในไฟล์", p.it.nth)))?;
+        let mode = mode_of(true, &p.it).ok_or_else(|| ToolFail::from(format!("แยก {} รวมกับชิ้นอื่นไม่ได้", title_of(&p.it))))?;
+        let missing = || ToolFail::from(format!("ไม่เจอแทร็กที่ {} ในไฟล์", p.it.nth));
         let partial = partial_of(&p.target, p.vobsub);
+        let (id, vob) = match mode {
+            "tracks" => { let (id, codec) = track_in(j, &p.it.kind, p.it.nth).ok_or_else(missing)?; (Some(id), codec.eq_ignore_ascii_case("S_VOBSUB")) }
+            "timestamps_v2" => (Some(track_in(j, track_kind(&p.it), p.it.nth).ok_or_else(missing)?.0), false),
+            "attachments" => (Some(j["attachments"].as_array().and_then(|a| a.get(p.it.nth.checked_sub(1)?)).and_then(|x| x["id"].as_u64()).ok_or_else(|| ToolFail::from("ไม่เจอไฟล์แนบ".to_string()))?), false),
+            _ => (None, false),
+        };
         // ดูจากชนิดแทร็กจริง ไม่พึ่งนามสกุลที่หน้าจอส่งมา (แบบ extract_one)
-        let outs = if codec.eq_ignore_ascii_case("S_VOBSUB") { vobsub_outputs(&partial) } else { vec![partial.clone()] };
+        let outs = if vob { vobsub_outputs(&partial) } else { vec![partial.clone()] };
         for t in &outs { let _ = std::fs::remove_file(t); }
-        specs.push((id, partial));
+        specs.push(Spec { mode, id, out: partial, simple: p.it.kind == "ogm" });
         outs_each.push(outs);
     }
     // จดไว้ ไฟดับกลางทางแล้วตอนเปิดครั้งหน้าลบไฟล์ที่แยกไม่เสร็จข้างหนัง (BUGS ข้อ 162.4)
     let _tracked: Vec<_> = outs_each.iter().flatten().map(|t| crate::app::inflight::track(t, None, crate::app::inflight::Kind::Temp)).collect();
     let all: Vec<PathBuf> = outs_each.iter().flatten().cloned().collect();
-    match run_job(tools, "mkvextract", &tracks_args(src, &specs), all.clone(), None, on, stop)? {
+    match run_job(tools, "mkvextract", &group_args(src, &specs), all.clone(), None, on, stop)? {
         Done::Cancelled => Ok(None),
-        Done::Ok(_) => {
-            let mut done = vec![];
-            for (k, (p, outs)) in group.iter().zip(&outs_each).enumerate() {
-                match move_made(outs, &p.target) {
-                    Ok(f) => done.push(f),
-                    Err(e) => {
-                        // ชิ้นที่ยังไม่ได้ย้าย ลบไฟล์ทำค้างทิ้ง ไม่ค้างข้างหนัง · ชิ้นที่ย้ายเสร็จแล้วอยู่ครบ
-                        for rest in outs_each.iter().skip(k + 1).flatten() { let _ = std::fs::remove_file(rest); }
-                        return Ok(Some(Many { done, move_err: Some(e) }));
-                    }
-                }
+        Done::Ok(_) => Ok(Some(move_all(group, &outs_each))),
+    }
+}
+
+/// ย้ายไฟล์ทำค้างของทั้งกลุ่มเข้าชื่อจริงตามลำดับ · ย้ายชิ้นไหนไม่ได้ ชิ้นที่เหลือลบไฟล์ทำค้างทิ้ง ไม่ค้างข้างหนัง · ชิ้นที่ย้ายเสร็จแล้วอยู่ครบ
+fn move_all(group: &[Pending], outs_each: &[Vec<PathBuf>]) -> Many {
+    let mut done = vec![];
+    for (k, (p, outs)) in group.iter().zip(outs_each).enumerate() {
+        match move_made(outs, &p.target) {
+            Ok(f) => done.push(f),
+            Err(e) => {
+                for rest in outs_each.iter().skip(k + 1).flatten() { let _ = std::fs::remove_file(rest); }
+                return Many { done, move_err: Some(e) };
             }
-            Ok(Some(Many { done, move_err: None }))
         }
     }
+    Many { done, move_err: None }
+}
+
+/// ไฟล์ที่ไม่ใช่ MKV · ffmpeg คำสั่งเดียว หลายไฟล์ปลายทาง แต่ละไฟล์มี -map ของตัวเอง (BUGS ข้อ 601.9.2 ⑥ · ใช้ run_job ตัวเดิม)
+fn place_many_ff(tools: &Path, src: &Path, group: &[Pending], on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Many>, ToolFail> {
+    let j = ff_streams(tools, src)?;
+    let mut args = ff_head(src);
+    let mut outs_each: Vec<Vec<PathBuf>> = vec![];
+    for p in group {
+        let (idx, codec) = ff_pick(&j, &p.it.kind, p.it.nth)?;
+        let partial = partial_of(&p.target, false);
+        let _ = std::fs::remove_file(&partial);
+        args.extend(ff_out_args(idx, &codec, &p.it.ext, &partial));
+        outs_each.push(vec![partial]);
+    }
+    let _tracked: Vec<_> = outs_each.iter().flatten().map(|t| crate::app::inflight::track(t, None, crate::app::inflight::Kind::Temp)).collect();
+    let dur = crate::media::probe::probe(tools, src).ok().and_then(|x| x.duration).filter(|d| *d > 0.0);
+    let all: Vec<PathBuf> = outs_each.iter().flatten().cloned().collect();
+    Ok(match run_job(tools, "ffmpeg", &args, all, dur, on, stop)? {
+        Done::Cancelled => None,
+        Done::Ok(_) => Some(move_all(group, &outs_each)),
+    })
 }
 
 /// รันชิ้นที่รอรวมแล้วจดผลลงผลรวมของงาน · คืน false เมื่อต้องหยุดทั้งงาน (กดหยุด หรือไม่สำเร็จ)

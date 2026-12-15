@@ -166,7 +166,6 @@ pub struct RenderInfo {
 
 /// หมุน ครอป ย่อ แล้วเข้ารหัสจริง · บอกขนาดไฟล์จริง
 #[tauri::command]
-#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
 pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let d = dirs(&app)?;
@@ -181,7 +180,8 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
             let (img, crop) = pi::render(&src.img, &req.geo, shrink);
             *cache = Some((req.geo.clone(), img, crop, shrink));
         }
-        let (_, img, crop, _) = cache.as_ref().unwrap();
+        // ราวกั้น BUGS ข้อ 195.4 · ช่องเพิ่งเติมข้างบน ว่างไม่ได้ ว่างเมื่อไหร่บอกแทนล้ม (BUGS ข้อ 601.5)
+        let Some((_, img, crop, _)) = cache.as_ref() else { return Err("ยังไม่ได้ทำภาพโปสเตอร์".to_string()) };
         let format = if req.format == "png" { "png" } else { "jpg" };
         let bytes = pi::encode(img, format, req.quality)?;
         std::fs::create_dir_all(&d.previews).map_err(|e| e.to_string())?;
@@ -298,44 +298,6 @@ pub struct FolderImage {
     error: Option<String>,
 }
 
-/// รูปในโฟลเดอร์เดียวกับไฟล์หนัง (ปุ่ม เปลี่ยนรูป) · ภาพเล็กจำไว้ตามชื่อ ขนาด เวลาแก้ไข ไม่อ่านซ้ำ
-#[tauri::command]
-pub async fn poster_folder_images(app: AppHandle, movie: String) -> Result<Vec<FolderImage>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let d = dirs(&app)?;
-        let dir = Path::new(&movie).parent().ok_or("หาโฟลเดอร์ของไฟล์หนังไม่เจอ")?.to_path_buf();
-        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map_err(|e| format!("อ่านโฟลเดอร์ไม่ได้: {e}"))?
-            .flatten().map(|e| e.path()).filter(|p| p.is_file() && pi::ACCEPTED.contains(&pi::ext_of(p).as_str())).collect();
-        files.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
-        files.truncate(40);
-        let st = app.state::<PosterState>();
-        let mut out = vec![];
-        for p in files {
-            let md = std::fs::metadata(&p).ok();
-            let key = format!("{}|{}|{:?}", p.display(), md.as_ref().map(|m| m.len()).unwrap_or(0), md.and_then(|m| m.modified().ok()));
-            if let Some(hit) = st.thumbs.lock_or_recover().get(&key) {
-                out.push(hit.clone());
-                continue;
-            }
-            let ext = pi::ext_of(&p);
-            let mut item = FolderImage {
-                path: p.to_string_lossy().to_string(), name: p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
-                attachable: pi::ATTACHABLE.contains(&ext.as_str()), ext, width: 0, height: 0, thumb: None, error: None,
-            };
-            match pi::decode(&d.tools, &d.work, &p) {
-                Ok(dec) => {
-                    (item.width, item.height) = dec.img.dimensions();
-                    item.thumb = pi::write_preview(&dec.img, 120, &d.previews.join("folder"), "th").ok().map(|t| t.to_string_lossy().to_string());
-                }
-                Err(e) => item.error = Some(e),
-            }
-            st.thumbs.lock_or_recover().insert(key, item.clone());
-            out.push(item);
-        }
-        Ok(out)
-    }).await.map_err(|e| e.to_string())?
-}
-
 // ---------------------------------------------------------------- ไฟล์หนัง
 
 #[derive(Serialize)]
@@ -388,7 +350,8 @@ pub fn dev_fake_free(bytes: u64) {
 }
 
 /// เช็กชื่อไฟล์ใหม่ตอนพิมพ์ในหน้าใส่โปสเตอร์ · ไม่มีปัญหาคืนค่าว่าง · ตอนกดเริ่มเช็กซ้ำอีกรอบใน apply
-#[tauri::command]
+/// ทำนอกเธรดหน้าจอ ไดรฟ์หนังหลับแล้วพิมพ์ไม่ค้าง (BUGS ข้อ 601.5)
+#[tauri::command(async)]
 pub fn poster_check_name(path: String, output: String, name: String) -> Option<RenameProblem> {
     let src = PathBuf::from(&path);
     match new_target(&src, &output, Some(&name)) {
@@ -432,6 +395,8 @@ use apply_new::make_new;
 mod prev;
 /// แผนแก้ไฟล์แนบ (AUDIT-2026-12-12 ข้อ 81) กับปกเดิมที่เก็บไว้ (ข้อ 77)
 mod cover_plan;
+mod folder;
+pub use folder::*;
 pub mod oldcover;
 pub use oldcover::*;
 

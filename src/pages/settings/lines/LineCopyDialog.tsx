@@ -1,6 +1,8 @@
 /* หน้าต่างข้อความสรุปจำนวนบรรทัด ไว้คัดลอกไปคุยต่อ (BUGS ข้อ 166)
    พี่กันสั่ง 29 พ.ย. 2569 "ทำให้สร้างมารถ ocopy ได้แบบนี้ในหน้านั้น คือมันนะมี pop up ให้กดขึ้นมาและก็ขพขึ้นแบบนี้ เหมือนดู media infor เก็ตไหม และมีปุ่มให้ติ๊กกรองว่าจะเลือด copy อะไรได้"
    ช่องติ๊กส่วนที่จะใส่ด้านบน ข้อความตัวอักษรกว้างเท่ากันแบบหน้า MediaInfo ด้านล่าง เปลี่ยนตามที่ติ๊กทันที · ที่ติ๊กไว้จำในเครื่อง */
+import { Swap } from "../../../components/icons";
+import { Check as LuCheck } from "lucide-react";
 import { useState } from "react";
 import Dialog from "../../../components/Dialog";
 import { copyText } from "../../../components/CtxMenu";
@@ -30,7 +32,7 @@ export default function LineCopyDialog({ st, open, onClose }: { st: LineStats; o
       <div className="lst-copypick" role="group" aria-label="ส่วนที่ใส่ในข้อความ">
         {PARTS.map((p) => { const on = pick[p.id]; return (
           <button key={p.id} type="button" role="checkbox" aria-checked={on} className="chk ctxchk" onClick={() => toggle(p.id)} title={"title" in p ? p.title : undefined} data-lines-pick={p.id}>
-            <span className={"box" + (on ? " on" : "")} aria-hidden="true">{on && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
+            <span className={"box" + (on ? " on" : "")} aria-hidden="true">{on && <Swap L={LuCheck} c={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}</span>
             <span>{p.label}</span>
           </button>); })}
       </div>

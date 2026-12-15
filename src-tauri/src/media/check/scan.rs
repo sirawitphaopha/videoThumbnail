@@ -1,6 +1,5 @@
 //! ผลตรวจ ตรวจเร็วด้วย SHA-256 ตรวจละเอียดด้วย ffmpeg รอบหยาบแล้วรอบละเอียด
 //! แยกจาก check/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 use crate::app::lock::LockExt;
 use super::*;
 
@@ -33,8 +32,14 @@ fn sha256(path: &Path, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Opti
 /// full_ok = ครั้งก่อนตรวจละเอียดแล้วสมบูรณ์ (หรือผลสมบูรณ์ที่ต่อมาจากครั้งนั้น) · ไฟล์ที่ตรวจโครงไม่ได้ ค่า hash ตรงจึงยังนับว่าสมบูรณ์
 /// ไฟล์ที่ตรวจโครงไม่ได้และไม่เคยตรวจละเอียดว่าสมบูรณ์ ได้ผล partial (ตรวจได้บางส่วน) ไม่ใช่ ok
 /// เดิมได้ ok สีเขียวพร้อมข้อความ "โครงไฟล์ครบ" ทั้งที่ไม่ได้ตรวจโครงเลย (AUDIT 12 พ.ย. 2569 ข้อ 28)
+#[cfg(test)]
 pub fn quick(path: &Path, stored: Option<&str>, full_ok: bool, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Outcome>, String> {
-    let s = structure(path)?;
+    quick_with(path, stored, full_ok, Opts::default(), on, stop)
+}
+
+/// ตรวจแบบเร็วตามสวิตช์ในหน้าตั้งค่า (opts)
+pub fn quick_with(path: &Path, stored: Option<&str>, full_ok: bool, opts: Opts, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Outcome>, String> {
+    let s = structure_with(path, opts.mkv)?;
     match &s {
         Structure::Truncated(m) => return Ok(Some(bad(truncated_text(*m), vec![]))),
         Structure::Broken(why) => return Ok(Some(bad(format!("โครงไฟล์เสีย {why}"), vec![]))),
@@ -125,18 +130,24 @@ pub(crate) fn error_kind(line: &str) -> Option<(bool, bool)> {
 /// ไฟล์ดี FLAC AC-3 H.264 MP3 HEVC AAC DTS ไม่มีข้อความเลย · ไม่ใส่ explode ถอดต่อหลังเจอที่เสีย
 pub(crate) const ERR_DETECT: [&str; 2] = ["-err_detect", "crccheck+bitstream"];
 
-/// สวิตช์ในหน้าตั้งค่า ตรวจไฟล์ (BUGS ข้อ 485.3) ตั้งก่อนเริ่มตรวจแต่ละชุด (mod.rs run_batch) ตั้งต้นเปิดทั้งคู่
-static CRC_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-static MKV_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-pub(crate) fn set_opts(crc: bool, mkv: bool) {
-    CRC_ON.store(crc, std::sync::atomic::Ordering::SeqCst);
-    MKV_ON.store(mkv, std::sync::atomic::Ordering::SeqCst);
+/// สวิตช์ในหน้าตั้งค่า ตรวจไฟล์ (BUGS ข้อ 485.3) ตั้งต้นเปิดทั้งคู่
+/// ส่งเข้าฟังก์ชันตรง ๆ (BUGS ข้อ 601.8 · เดิมเป็นตัวแปรรวมทั้งโปรแกรม CRC_ON MKV_ON ตั้งก่อนเริ่มชุด เทสหลายเธรดพร้อมกันตีกันได้)
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Opts {
+    /// ตรวจ CRC ของเสียงภาพ (-err_detect crccheck+bitstream)
+    pub crc: bool,
+    /// ตรวจโครง MKV แบบ mkvalidator
+    pub mkv: bool,
 }
-pub(crate) fn mkv_on() -> bool { MKV_ON.load(std::sync::atomic::Ordering::SeqCst) }
+impl Default for Opts {
+    fn default() -> Self { Opts { crc: true, mkv: true } }
+}
+
 /// ปิดตรวจ CRC ในหน้าตั้งค่า เอาตัวเลือก -err_detect ออกจากคำสั่ง
-fn drop_err_detect(args: &mut Vec<OsString>) {
-    if !CRC_ON.load(std::sync::atomic::Ordering::SeqCst) { args.retain(|a| a.to_str() != Some(ERR_DETECT[0]) && a.to_str() != Some(ERR_DETECT[1])); }
+pub(crate) fn drop_err_detect(args: &mut Vec<OsString>, crc: bool) {
+    if !crc { args.retain(|a| a.to_str() != Some(ERR_DETECT[0]) && a.to_str() != Some(ERR_DETECT[1])); }
 }
+
 
 /// ข้อความที่บอกว่าอ่านไฟล์จากดิสก์ไม่ได้ (ไดรฟ์หลุด สายหลวม ไฟล์ถูกย้าย) ไม่ใช่ภาพแตกหรือเสียงหาย
 /// เดิมนับเป็นจุดเสียทั้งภาพและเสียง ไฟล์ดีขึ้นว่าเสียหาย (AUDIT 12 พ.ย. 2569 ข้อ 29)
@@ -185,7 +196,7 @@ pub(crate) fn byte_pos(line: &str) -> Option<u64> {
     num.parse().ok()
 }
 
-fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Rough>, String> {
+fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, crc: bool, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Rough>, String> {
     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let mut args: Vec<OsString> = vec![
         "-nostdin".into(), "-hide_banner".into(), "-n".into(), "-v".into(), "error".into(), "-progress".into(), "pipe:2".into(),
@@ -193,26 +204,33 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
         "-stats_period".into(), "0.2".into(), "-threads".into(), "4".into(), ERR_DETECT[0].into(), ERR_DETECT[1].into(), "-i".into(), path.into(), "-map".into(), "0:V?".into(), "-map".into(), "0:a?".into(),
         "-f".into(), "null".into(), "-".into(),
     ];
-    drop_err_detect(&mut args);
+    drop_err_detect(&mut args, crc);
     let mut child = crate::app::tools::tool_command(tools, "ffmpeg", &args).stdout(Stdio::null()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
-    let err = child.stderr.take().unwrap();
+    // ราวกั้น BUGS ข้อ 195.4 · ตั้งท่อไว้แล้วจึงไม่ควรว่าง ว่างเมื่อไหร่ปิดงานแล้วบอกสาเหตุ (BUGS ข้อ 601.8)
+    let Some(err) = child.stderr.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("อ่านข้อความจาก ffmpeg ไม่ได้".into());
+    };
     let state = Arc::new(Mutex::new((Rough::default(), VecDeque::<String>::new())));
     let st = state.clone();
     let reader = std::thread::spawn(move || {
-        for l in BufReader::new(err).lines().map_while(Result::ok) {
+        // อ่านทีละบรรทัดแบบไม่หยุดตรงตัวอักษรเพี้ยน (BUGS ข้อ 601.8 · เดิม lines().map_while หยุดอ่าน เวลาที่ถอดถึงค้าง ไฟล์ดีอาจขึ้นว่าขาดท้าย)
+        crate::media::extract::each_line(err, |l| {
+            let l = l.to_string();
             let mut g = st.lock_or_recover();
             let (r, tail) = &mut *g;
             if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok()) {
                 r.last = r.last.max(us / 1_000_000.0);
                 if !r.progressed && !r.hits.is_empty() { r.early_until = Some(r.last); }
                 r.progressed = true;
-                continue;
+                return;
             }
             if io_error(&l) {
                 if r.io.is_none() { r.io = Some(l.trim().chars().take(160).collect()); }
-                continue;
+                return;
             }
             if let Some((video, audio)) = error_kind(&l) {
                 // ตัวแยกไฟล์อ่านนำหน้าตัวถอดรหัสไปไกล ตอนเครื่องทำงานหนักนำได้หลายสิบวินาที (เทสเจอที่ 2.6 ทั้งที่เสียที่ 30)
@@ -226,7 +244,7 @@ fn rough_pass(tools: &Path, path: &Path, total: Option<f64>, on: &dyn Fn(f64), s
                 tail.push_back(l);
                 if tail.len() > 20 { tail.pop_front(); }
             }
-        }
+        });
     });
     let status = loop {
         if stop() {
@@ -268,36 +286,6 @@ pub(crate) fn rel_time(t: f64, offset: f64) -> f64 {
     (t - offset).max(0.0)
 }
 
-/// รอบสอง ffprobe ถอดแบบเส้นเดียวเฉพาะช่วง from–to (นับจากต้นเรื่อง) · ข้อความผิดพลาดแปะมากับภาพที่ถอดตอนนั้น ได้เวลาแม่นทุกภาพ
-/// offset = เวลาเริ่มของไฟล์ · ffprobe ใช้เวลาจริงในไฟล์ ช่วงที่สั่งบวก offset เวลาที่ได้ลบ offset (AUDIT 2026-12-12 ข้อ 46 · เดิมไฟล์ที่เริ่มที่ 10 วินาที บอกนาทีที่เสียคลาด 10 วินาที)
-pub(crate) fn exact_pass(tools: &Path, path: &Path, from: f64, to: f64, offset: f64) -> Result<Vec<Hit>, String> {
-    let (a, b) = (from + offset, to + offset);
-    let mut args: Vec<OsString> = vec![
-        "-v".into(), "error".into(), "-read_intervals".into(), format!("{a:.3}%{b:.3}").into(), "-show_log".into(), "16".into(),
-        "-show_entries".into(), "frame=media_type,best_effort_timestamp_time:log=context,level".into(),
-        "-of".into(), "compact=p=0".into(), ERR_DETECT[0].into(), ERR_DETECT[1].into(), path.into(),
-    ];
-    drop_err_detect(&mut args);
-    let out = crate::app::tools::run_tool_timeout(tools, "ffprobe", &args, Duration::from_secs(600))?;
-    // ffprobe เปิดไฟล์ไม่ได้ (ไดรฟ์หลุด) ได้ผลว่าง เดิมถือว่าไม่เจอแล้วใช้จุดคร่าวจากรอบแรกแทน (AUDIT ข้อ 29)
-    if out.stdout.is_empty() && !crate::app::tools::tool_succeeded("ffprobe", &out.status) {
-        return Err(IO_FAIL.into());
-    }
-    let mut hits = Vec::new();
-    let (mut last_t, mut last_video) = (from, true);
-    for l in String::from_utf8_lossy(&out.stdout).lines() {
-        let (frame, t, video, errs) = parse_frame(l);
-        if frame {
-            if let Some(t) = t { last_t = rel_time(t, offset); }
-            last_video = video;
-        }
-        for _ in 0..errs {
-            hits.push(Hit { at: last_t, video: last_video });
-        }
-    }
-    Ok(hits)
-}
-
 /// ข้อความเมื่อ ffmpeg ตายกลางเรื่อง · ถอดได้ถึงนาทีไหน กับเหตุผล
 pub(crate) fn died_text(last: f64, why: &str) -> String {
     format!("ffmpeg หยุดถอดกลางเรื่องที่นาที {} ไฟล์อาจเสียตั้งแต่จุดนี้  {why}", fmt_time(last)).trim_end().to_string()
@@ -305,11 +293,18 @@ pub(crate) fn died_text(last: f64, why: &str) -> String {
 
 /// ตรวจละเอียด · สองรอบ หาจุดเสียคร่าวทั้งเรื่องแบบเร็ว แล้วหาเวลาแม่นเฉพาะรอบจุดที่เจอ · ไม่เสียคิด SHA-256 จดไว้
 /// None = กดหยุด · on ได้ 0–100 (รอบแรก 0–85 รอบสอง 85–90 คิด hash 90–100)
+#[cfg(test)]
 pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Outcome>, String> {
-    let s = structure(path)?;
+    deep_with(tools, path, length, Opts::default(), on, stop)
+}
+
+/// ตรวจละเอียดตามสวิตช์ในหน้าตั้งค่า (opts) · ความคืบหน้า รอบแรก 0–70 รอบสอง 70–75 ตรวจ CRC ของ Cluster 75–88 คิด hash 88–100
+/// (BUGS ข้อ 601.9.2 ② · เดิมรอบแรก 0–85 รอบสอง 85–90 แล้วแถบค้างที่ 90 ระหว่างอ่าน Cluster ทั้งไฟล์ ไฟล์ 40 GB ค้างราว 4 นาทีครึ่ง)
+pub fn deep_with(tools: &Path, path: &Path, length: Option<f64>, opts: Opts, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Outcome>, String> {
+    let s = structure_with(path, opts.mkv)?;
     let total = length.filter(|d| d.is_finite() && *d > 0.0);
     let mark0 = file_mark(path);
-    let Some(rough) = rough_pass(tools, path, total, &|p| on(p * 0.85), stop)? else { return Ok(None) };
+    let Some(rough) = rough_pass(tools, path, total, opts.crc, &|p| on(p * 0.70), stop)? else { return Ok(None) };
     // อ่านดิสก์ไม่ได้ระหว่างรอบแรก หรือไฟล์หายหรือเปลี่ยนหลังรอบแรก เป็นตรวจไม่ได้ ไม่ใช่ไฟล์เสีย (AUDIT ข้อ 29)
     if rough.io.is_some() || !path.is_file() || file_mark(path) != mark0 {
         return Err(IO_FAIL.into());
@@ -330,7 +325,7 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
         // ความคืบหน้าตามหลังตัวถอดรหัส จุดจริงอยู่หลังเวลาคร่าวได้ไม่กี่วินาที
         // จุดที่ไม่รู้เวลา (ออกก่อนความคืบหน้าแรก) ค้นตั้งแต่ 0 ถึงเวลาของความคืบหน้าแรกบวก 15 วินาที
         let end = match rough.early_until { Some(u) if sp.start <= 0.0 => sp.end.max(u), _ => sp.end };
-        let exact = exact_pass(tools, path, (sp.start - 5.0).max(0.0), end + 15.0, offset)?;
+        let Some(exact) = exact_pass_with(tools, path, (sp.start - 5.0).max(0.0), end + 15.0, offset, opts.crc, stop)? else { return Ok(None) };
         if !exact.is_empty() {
             hits.extend(exact);
         } else if !(truncated && sp.start >= rough.last - 10.0) {
@@ -338,15 +333,15 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
         }
         // ไฟล์ขาดท้าย ข้อความผิดพลาดตรงที่ไฟล์ถูกตัดหาเวลาแม่นไม่ได้ เวลาคร่าวแกว่งตามความเร็วเครื่อง (เทสได้ 0:40 กับ 0:35)
         // ไม่นับเป็นจุดเสียแยก ช่วงขาดท้ายข้างล่างบอกแล้วว่าภาพเสียงจบที่ไหน
-        on(85.0 + 5.0 * (k + 1) as f64 / rough_spots.len() as f64);
+        on(70.0 + 5.0 * (k + 1) as f64 / rough_spots.len() as f64);
     }
     let scan = rough;
 
     let spots = merge_hits(&hits, MERGE_GAP);
     let mut spans: Vec<Value> = spots.iter().map(|s| json!({ "from": s.start, "to": s.end, "what": spot_what(s) })).collect();
     // CRC-32 ของ Cluster ที่ตัวเขียนจดไว้ไม่ตรง ข้อมูลช่วงนั้นเพี้ยนแม้ถอดผ่าน (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) · ไม่รู้นาทีคิดจากตำแหน่งไบต์
-    let crc_bad = if mkv_on() && matches!(ext_of(path).as_str(), "mkv" | "webm") {
-        match super::mkvcheck::check(path, true, stop)? { Some(r) => r.crc_bad.into_iter().filter(|c| c.0 == "Cluster").collect::<Vec<_>>(), None => return Ok(None) }
+    let crc_bad = if opts.mkv && matches!(ext_of(path).as_str(), "mkv" | "webm") {
+        match super::mkvcheck::check_with(path, true, &|p| on(75.0 + p * 0.13), stop)? { Some(r) => r.crc_bad.into_iter().filter(|c| c.0 == "Cluster").collect::<Vec<_>>(), None => return Ok(None) }
     } else { vec![] };
     let fsize = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0).max(1);
     let crc_at: Vec<f64> = crc_bad.iter().map(|c| c.2.unwrap_or_else(|| total.map(|d| c.1 as f64 / fsize as f64 * d).unwrap_or(0.0))).collect();
@@ -360,6 +355,7 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
         };
         spans.push(json!({ "from": from, "to": total.unwrap_or(from), "what": what, "tail": true }));
     }
+    sort_spans(&mut spans);
     if let Structure::Broken(why) = &s {
         return Ok(Some(bad(format!("โครงไฟล์เสีย {why}"), spans)));
     }
@@ -387,7 +383,8 @@ pub fn deep(tools: &Path, path: &Path, length: Option<f64>, on: &dyn Fn(f64), st
         return Ok(Some(bad(summary, spans)));
     }
     // ไม่เสีย · จดค่า hash ใหม่ไว้เทียบตอนตรวจแบบเร็วครั้งหน้า (ไฟล์ที่ขึ้นว่าถูกเปลี่ยน ตรวจละเอียดผ่านแล้วถือค่าใหม่)
-    let Some(h) = sha256(path, &|p| on(90.0 + p * 0.1), stop)? else { return Ok(None) };
+    let Some(h) = sha256(path, &|p| on(88.0 + p * 0.12), stop)? else { return Ok(None) };
     Ok(Some(Outcome { result: "ok", summary: "ตรวจละเอียด ไม่พบที่เสีย".into(), spans: vec![], sha256: Some(h) }))
 }
+
 

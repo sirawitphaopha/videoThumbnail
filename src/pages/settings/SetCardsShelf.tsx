@@ -10,6 +10,9 @@ import ToneCard from "./ToneCard";
 import { DEFAULT_TONE, TONES } from "../../lib/tones";
 import { IcPlayBox, TOOL_ROLE, verOf } from "./data";
 import { LongNameRow } from "./rows";
+import { setIconSet, useIconSet, type IconSet } from "../../lib/iconSet";
+import { Folder, Play, Search, Settings, Trash2 } from "lucide-react";
+import { IbPlayClassic, IbTrashClassic, IcFolderClassic, IcSearchClassic, IcSettingsClassic } from "../../components/icons";
 import type { SetOpen } from "./setCtx";
 
 /** ฟอนต์ชื่อโปรแกรม Fraunces ตั้งต้น เลือก Gloock หรือ DM Serif Display ได้ (BUGS ข้อ 301) */
@@ -30,6 +33,35 @@ function NameFontPick() {
   );
 }
 
+/** ชุดไอคอนทั้งโปรแกรม Lucide ตั้งต้น ชุดเดิมที่วาดเองเลือกกลับได้ (BUGS ข้อ 608) */
+function IconSetPick() {
+  const cur = useIconSet();
+  const sets: { id: IconSet; label: string; note: string }[] = [
+    { id: "lucide", label: "Lucide", note: "ไอคอนเส้นชุดมาตรฐาน หน้าตาเดียวกันทั้งโปรแกรม" },
+    { id: "classic", label: "ชุดเดิม", note: "ไอคอนที่วาดเองตามหน้าต้นแบบของโปรแกรม" },
+  ];
+  return (
+    <div data-iconset>
+      <h4 className="imghead">ชุดไอคอน</h4>
+      <div className="small" style={{ marginBottom: 8 }}><Phr>เปลี่ยนไอคอนทุกปุ่มทั้งโปรแกรมทันที ขนาดกับสีเท่าเดิม</Phr></div>
+      <div className="nfcards" role="radiogroup" aria-label="ชุดไอคอน">
+        {sets.map((x) => <button key={x.id} type="button" role="radio" aria-checked={cur === x.id} className={"nfcard" + (cur === x.id ? " on" : "")} data-iconset-pick={x.id} onClick={() => setIconSet(x.id)}>
+          <span className="nfword" style={{ display: "inline-flex", gap: 10, alignItems: "center" }}><IconSample set={x.id} /></span>
+          <span className="nflabel"><b>{x.label}</b>{x.id === "lucide" && <span className="small">ตั้งต้น</span>}</span>
+          <span className="small">{x.note}</span>
+        </button>)}
+      </div>
+    </div>
+  );
+}
+
+/** ตัวอย่างไอคอนห้าตัวของชุดนั้น ไม่ขึ้นกับชุดที่เลือกอยู่ */
+function IconSample({ set }: { set: IconSet }) {
+  const L = [Folder, Search, Settings, Play, Trash2];
+  if (set === "lucide") return <>{L.map((C, i) => <C key={i} size={20} strokeWidth={2} aria-hidden="true" />)}</>;
+  return <>{[IcFolderClassic, IcSearchClassic, IcSettingsClassic, IbPlayClassic, IbTrashClassic].map((C, i) => <C key={i} size={20} />)}</>;
+}
+
 export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
   const { addPlayer, checking, icaros, logInfo, players, recheck, removePlayer, sec, set, setIcarosHelp, skel, toast, tools } = pg;
   const settings = pg.settings!;
@@ -42,6 +74,7 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
           {TONES.map((t) => <ToneCard key={t.id} t={t} on={(settings.tone || DEFAULT_TONE) === t.id} onPick={() => void set({ tone: t.id })} />)}
         </div>
         <NameFontPick />
+        <IconSetPick />
       </div>
 
       <div className="setcard" data-setcard="shelf" hidden={sec !== "shelf"}><h3>ชั้นวาง</h3>

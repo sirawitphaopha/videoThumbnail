@@ -2,6 +2,8 @@
    รายการข้อของแต่ละเมนูอยู่ทะเบียน lib/ctxMenus.ts ข้อที่ซ่อนในหน้าตั้งค่าไม่ขึ้นเอง
    ข้อที่ทำไม่ได้จางเป็นสีปุ่มที่กดไม่ได้ ชี้แล้วบอกเหตุผล · ข้อที่มีเมนูย่อยชี้หรือกดแล้วกางกล่องย่อยออกด้านขวาของข้อนั้น ชิดขอบจอกางไปซ้าย (BUGS ข้อ 175.62)
    วัดขนาดก่อนขึ้นจอ ชิดขอบกางกลับทาง (สกิล popup-fit) · Esc ปิดชั้นบนสุด กดข้างนอกหรือย่อขยายหน้าต่างปิด · ลูกศรขึ้นลง Home End เลื่อนข้อ */
+import { Swap } from "./icons";
+import { Check as LuCheck, ChevronRight as LuChevronRight } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useClickOutside, useEscClose } from "../lib/popup";
 import { isShown, noteSeen, useCtxHidden } from "../lib/ctxMenus";
@@ -146,9 +148,9 @@ export default function CtxMenu({ menu, title, sub, x, y, groups, onClose, attrs
           {(!sub || it.icon) && <span className="mm-ic">{it.icon}</span>}{it.lead && <span className="mm-tag mm-lead">{it.lead}</span>}<span className="mm-lbl">{it.label}</span>
           {it.tag && <span className="mm-tag">{it.tag}</span>}
           {it.hint && <span className="mm-hint">{it.hint}</span>}
-          {it.on && <svg className="mm-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="เลือกอยู่"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+          {it.on && <Swap L={LuCheck} c={<svg className="mm-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="เลือกอยู่"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>} />}
           {slot && !it.on && !hasSub && <span className="mm-on mm-onslot" aria-hidden="true" />}
-          {hasSub && <svg className="mm-more" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>}
+          {hasSub && <Swap L={LuChevronRight} c={<svg className="mm-more" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>} />}
         </button>
       </Fragment>
     );

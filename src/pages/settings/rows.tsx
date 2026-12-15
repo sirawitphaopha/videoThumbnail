@@ -1,5 +1,7 @@
 /* หน้าตั้งค่า แถวตั้งค่าที่เป็นชิ้นของตัวเอง · บรรทัดรุ่นล่าสุด ความละเอียดกราฟความถี่ แถบภาพรวมตอนเปิด ชื่อยาวเกินช่อง ตัวเล่นหนัง รูปกราฟที่บันทึก รูปแบบชื่อไฟล์
    แยกจาก SettingsPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 5.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
+import { Swap } from "../../components/icons";
+import { Check as LuCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { GRAPH_IMG_DEFAULT, pickFolder, type LatestInfo, type GraphImg } from "../../lib/api";
 import Dropdown from "../../components/Dropdown";
@@ -93,7 +95,7 @@ function ImgSlide({ value, stops, major, fineMarks, label, onDrag, onCommit, rea
   const at = stops.reduce((best, x, i) => (Math.abs(x - value) < Math.abs(stops[best] - value) ? i : best), 0);
   return <div className={"imgslidebox" + (off ? " off" : "")} aria-hidden={off || undefined} {...blockOff(reason)}>
     <button type="button" role="checkbox" aria-checked={fine} className={"imgfine" + (fine ? " on" : "")} tabIndex={off ? -1 : undefined} title="ติ๊กแล้วเลื่อนละเอียดทีละ 1 ไม่ติดขั้น" onClick={toggle} {...{ [data + "-fine"]: "" }}>
-      <i aria-hidden="true">{fine && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>}</i>ละเอียด</button>
+      <i aria-hidden="true">{fine && <Swap L={LuCheck} c={<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>} />}</i>ละเอียด</button>
     <div className="stepw imgslide" {...{ [data]: "" }}>
       {fine
         ? <Range label={label + " แบบละเอียด"} min={lo} max={hi} value={Math.max(lo, Math.min(hi, value))} format={(v) => String(v)} onChange={push} />

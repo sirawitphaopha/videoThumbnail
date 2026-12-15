@@ -3,6 +3,8 @@
    ✓ โครงสามชั้นกันวรรณยุกต์ไทยโดนตัด ช่องพิมพ์ของระบบตัดตัวอักษรที่ล้นเสมอ ปิดไม่ได้
      ① กรอบที่ตาเห็น ② ชั้นวาดตัวหนังสือ ปล่อยล้นได้ สูงเกินกรอบบนล่าง 7 จุด ③ ช่องพิมพ์จริง ตัวหนังสือโปร่งใส เหลือแต่ขีดกะพริบ
    ✓ ชั้นวาดเลื่อนตามช่องพิมพ์ตอนพิมพ์ยาวเกินช่อง · เลิกโฟกัสเลื่อนกลับต้นคำ */
+import { Swap } from "./icons";
+import { Search as LuSearch, X as LuX } from "lucide-react";
 import { useRef, useState } from "react";
 
 export default function SearchBox(p: {
@@ -26,9 +28,9 @@ export default function SearchBox(p: {
       style={{ width: p.width ?? 200 }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a0768a" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ flex: "none", pointerEvents: "none" }}>
+      <Swap L={LuSearch} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a0768a" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ flex: "none", pointerEvents: "none" }}>
         <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
-      </svg>
+      </svg>} />
       <div className="sb-field">
         <div ref={draw} className="sb-draw" aria-hidden="true">
           <span className={has ? "" : "ph"}>{p.value || p.placeholder}</span>
@@ -50,7 +52,7 @@ export default function SearchBox(p: {
       {!!p.swapLabel && <span className="swap">ค้นว่า {p.swapLabel}</span>}
       {has && (
         <button type="button" className="clr" aria-label="ล้างคำค้น" title="ล้างคำค้น" onClick={() => { p.onChange(""); input.current?.focus(); }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <Swap L={LuX} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>} />
         </button>
       )}
     </div>

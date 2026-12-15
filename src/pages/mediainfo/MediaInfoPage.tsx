@@ -3,6 +3,8 @@
    ลากหรือเลือกไฟล์หนังหรือไฟล์เสียงไหนก็ได้ แล้วใช้หน้า MediaInfo เดิมทั้งหน้า (FileInfoPage) อ่านอย่างเดียว ไฟล์ไม่ถูกแตะ
    หน้านี้ค้างไว้ตอนไปเมนูอื่น ไฟล์ที่เปิดอยู่จึงไม่หาย (BUGS ข้อ 9) · แผนระบบ MediaInfo เต็มอยู่โรดแมป ทำหลังปิดชุด 9
    ข้อ 54 (ต่อ) · เปิดเพลงแล้วขึ้นปกที่ฝังในไฟล์ (พี่กัน "เอ่เพลงเข้า ก็ต้องเเดงปกด้วย") · หน้าว่างมีไฟล์ที่ดูล่าสุด (พี่กัน "ไฟล์ที่ดูล่าสุดเเสดงด้วยสิ") */
+import { Swap } from "../../components/icons";
+import { Film as LuFilm, Music as LuMusic, X as LuX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AUDIO_EXT, MOVIE_EXT, convertApi, graphApi, inApp, pickFile, thumbUrl, type Movie } from "../../lib/api/index";
 import { useLibrary } from "../../lib/library";
@@ -34,8 +36,8 @@ function bare(path: string): Movie {
   };
 }
 
-const film = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>;
-const music = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>;
+const film = <Swap L={LuFilm} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>} />;
+const music = <Swap L={LuMusic} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>} />;
 
 export default function MediaInfoPage({ onAv, onShelf, initialPath = null, onConsumed }: { onAv: (path: string) => void; onShelf: () => void; initialPath?: string | null; onConsumed?: () => void }) {
   const { movies } = useLibrary();
@@ -137,7 +139,7 @@ export default function MediaInfoPage({ onAv, onShelf, initialPath = null, onCon
                     {lost ? <span className="small lostmark" style={{ flex: "none" }}>หาไฟล์ไม่เจอ</span> : mv ? <span className="small" style={{ flex: "none" }}>อยู่ในชั้นวาง</span> : null}
                   </button>
                   <button type="button" className="rmx" onClick={() => forget(p)} aria-label={`เอา ${nm} ออกจากรายการที่ดูล่าสุด`} title="เอาออกจากรายการ ไฟล์ในเครื่องไม่ถูกแตะ" data-mi-forget={nm}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    <Swap L={LuX} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>} />
                   </button>
                 </div>
               );

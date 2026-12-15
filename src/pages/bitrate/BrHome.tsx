@@ -1,5 +1,7 @@
 /* หน้าก่อนเห็นกราฟ สามแบบ กำลังถามจำนวนแทร็ก ยังไม่เปิดไฟล์ และเลือกแทร็ก
    แยกจาก BitratePage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 3) เนื้อโค้ดยกมาทั้งก้อน */
+import { Swap } from "../../components/icons";
+import { ChevronLeft as LuChevronLeft, X as LuX } from "lucide-react";
 import { thumbUrl } from "../../lib/api";
 import { dropClick } from "../../components/ui";
 import { IcBitrate, IcFile } from "../../components/icons";
@@ -15,7 +17,7 @@ export function askingView({ pg }: { pg: BrCtx }) {
       <div className="ag brn" data-brn data-brnasking>
         <div className="brn-top"><div className="agtop">
           <button type="button" className="btn btn-ghost" onClick={home} title="กลับหน้ารวม ดูไฟล์ที่เปิดล่าสุด" data-brnhome>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>หน้ารวม</button>
+            <Swap L={LuChevronLeft} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>} />หน้ารวม</button>
           <div className="fchip">
             {tha ? <img className="fthumb" src={thumbUrl(tha) ?? ""} alt="" /> : <div className="fnote brn-fnote"><IcBitrate size={22} /></div>}
             <div style={{ minWidth: 0 }}>
@@ -57,7 +59,7 @@ export function brStartView({ pg }: { pg: BrCtx }) {
                   {infoOf(p) && <span className="small" style={{ flex: "none" }}>{codecName(infoOf(p)!.codec)} ยาว {clock(infoOf(p)!.duration)}</span>}
                 </button>
                 <button type="button" className="rmx" onClick={() => forget(p)} aria-label={`เอา ${nm} ออกจากรายการเปิดล่าสุด`} title="เอาออกจากรายการ ไฟล์ในเครื่องไม่ถูกแตะ">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  <Swap L={LuX} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>} />
                 </button>
               </div>
             );
@@ -82,7 +84,7 @@ export function chooseView({ pg }: { pg: BrCtx }) {
       <div className="ag brn" data-brn data-brnchoose>
         <div className="brn-top"><div className="agtop">
           <button type="button" className="btn btn-ghost" onClick={home} title="กลับหน้ารวม ดูไฟล์ที่เปิดล่าสุด" data-brnhome>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>หน้ารวม</button>
+            <Swap L={LuChevronLeft} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>} />หน้ารวม</button>
           <div className="fchip">
             {thc ? <img className="fthumb" src={thumbUrl(thc) ?? ""} alt="" /> : <div className="fnote brn-fnote"><IcBitrate size={22} /></div>}
             <div style={{ minWidth: 0 }}>

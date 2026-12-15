@@ -1,6 +1,8 @@
 /* หน้าเสียงและซับ ส่วนประกอบ · คำอธิบายแถวแยกแบบ gMKVExtractGUI ตัวช่วยข้อความแถวแทร็ก ไอคอนชนิด ช่องดีเลย์ ช่องปก การ์ดงานที่ทำอยู่ การ์ดเสร็จ หน้าต่างหยุด
    แยกจาก AvPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 2.2) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    ตัวหน้า AvPage เป็นฟังก์ชันเดียวยาวราว 970 บรรทัด คงทั้งก้อนตามข้อยกเว้นในแผน */
+import { Swap } from "../../components/icons";
+import { AudioLines as LuAudioLines, Captions as LuCaptions, SquarePlay as LuSquarePlay } from "lucide-react";
 import { useState } from "react";
 import Dialog from "../../components/Dialog";
 import type { Tip } from "../../lib/codecAdv";
@@ -71,9 +73,9 @@ export function DtLine({ parts }: { parts: React.ReactNode[] }) {
 export function KindIcon({ k }: { k: AvTrack["kind"] }) {
   return (
     <span className={"kind " + (k === "video" ? "v" : k === "audio" ? "a" : "s")} aria-hidden="true">
-      {k === "video" && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></svg>}
-      {k === "audio" && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" /></svg>}
-      {k === "subtitle" && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 14h4M13 14h4M7 10h10" /></svg>}
+      {k === "video" && <Swap L={LuSquarePlay} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></svg>} />}
+      {k === "audio" && <Swap L={LuAudioLines} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" /></svg>} />}
+      {k === "subtitle" && <Swap L={LuCaptions} c={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 14h4M13 14h4M7 10h10" /></svg>} />}
     </span>
   );
 }

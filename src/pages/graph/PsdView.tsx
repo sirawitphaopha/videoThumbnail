@@ -1,6 +1,8 @@
 /* หน้ากราฟเสียง มุมมองความถี่เฉลี่ย (PsdView) · ช่องซ้ายขวากลาง ความดังตามความถี่ คำอธิบาย Mid Side
    แยกจาก GraphPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 1.8) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
    จัดโครงตามความหมาย 24 พ.ย. 2569 (BUGS ข้อ 155 ขั้น 7) ข้อมูลอยู่ usePsdData การวาดอยู่ usePsdDraw ของระดับไฟล์อยู่ psdShared ไฟล์นี้เหลือหน้าจอ */
+import { Swap } from "../../components/icons";
+import { Info as LuInfo } from "lucide-react";
 import Dropdown from "../../components/Dropdown";
 import { Switch } from "../../components/ui";
 import InfoTip from "../../components/InfoTip";
@@ -62,7 +64,7 @@ export function PsdView(p: PsdProps) {
       </div>
       {/* ผลตรวจ บอกว่าน่าสงสัย ไม่ตัดสินเด็ดขาด ทุกข้อมีปุ่ม ⓘ (BUGS ข้อ 25 พี่กัน "เราคิดว่ามันคือฮัมเพลง ต้อเปลี่ยนคำ" · ตรวจเพิ่ม 4 อย่าง พี่กันเคาะ "ได้") */}
       {psd && <div className="psdchecks" data-psdchecks data-top={Math.round(topF)}>{checks.map((c) => (
-        <div key={c.k} className={"stat " + (c.warn ? "warn" : "info") + (c.d ? "" : " slim")} data-psdcheck={c.k}>{c.warn ? WARN : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>}
+        <div key={c.k} className={"stat " + (c.warn ? "warn" : "info") + (c.d ? "" : " slim")} data-psdcheck={c.k}>{c.warn ? WARN : <Swap L={LuInfo} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>} />}
           <div className="psdck-txt" title={c.d ? `${c.b} ${c.d}` : c.b}><b>{c.b}</b>{c.d && <span> {c.d}</span>}</div><InfoTip title={c.title} tip={c.tip} /></div>))}</div>}
       {/* ช่วงสั้นกว่าขนาด FFT ฝั่ง Rust คิดแบบเติมศูนย์ บอกแทนบรรทัดเดิม บรรทัดเดียวเท่าเดิม กรอบไม่เปลี่ยนขนาด (AUDIT ข้อ 107) */}
       {psd?.short ? <div className="small" style={{ marginTop: 6 }} data-psdshort>{`ช่วงที่เลือกสั้นเกินไป ความละเอียด ${psd.size.toLocaleString("en-US")} ต้องใช้ช่วงอย่างน้อย ${(psd.need ?? 0).toFixed(2)} วินาที เส้นจึงหยาบกว่าปกติ`}</div>

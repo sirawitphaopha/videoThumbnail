@@ -1,6 +1,8 @@
 /* ช่องชื่ออื่นของนักแสดงในแผงขวา (BUGS ข้อ 395 · 433.2 · ตัวรวมชื่อ src/lib/actressAlias.ts)
    ชื่อจากเว็บติดป้าย จากเว็บ เอาออกไม่ได้ · ชื่อที่ตั้งเองมีกากบาท · ช่องเพิ่มเสนอชื่อนักแสดงในคลังที่ยังไม่อยู่กลุ่มนี้
    แยกจาก JavActressDetail.tsx ตอนทำข้อ 395 (คอมโพเนนต์เกิน 200 บรรทัด) */
+import { Swap } from "../../components/icons";
+import { X as LuX } from "lucide-react";
 import { useMemo, useState } from "react";
 import InfoTip from "../../components/InfoTip";
 import type { Tip } from "../../lib/codecAdv";
@@ -48,7 +50,7 @@ export default function JavActressAliases(p: { name: string; javMap: Record<stri
               {a.name}
               {a.manual ? (
                 <button type="button" className="javact-alias-x" title={`เอา ${a.name} ออกจากชื่ออื่น`} aria-label={`เอา ${a.name} ออกจากชื่ออื่น`} onClick={() => void update({ javActressAliases: withoutAlias(aliasTable, a.name) })}>
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  <Swap L={LuX} c={<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>} />
                 </button>
               ) : (
                 <span className="javact-alias-src" title="ชื่อนี้มาจากข้อมูลบนเว็บ เอาออกไม่ได้">จากเว็บ</span>

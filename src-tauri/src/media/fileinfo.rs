@@ -55,9 +55,9 @@ fn text_ext(format: &str, codec: &str) -> &'static str {
     else if f.contains("dvb") || c.contains("S_DVBSUB") { "mks" } else { "srt" }
 }
 
+/// MediaInfo บอกภาษาเป็นคำ (German) · ใช้ตารางกลาง media/lang.rs เดิมรู้จักแค่ 6 ภาษา เยอรมันได้ german (BUGS ข้อ 601.9.2 ①)
 fn short_lang(l: &str) -> Option<String> {
-    let s = match l.to_lowercase().as_str() { "thai" => "th", "english" => "en", "japanese" => "ja", "korean" => "ko", "chinese" => "zh", "french" => "fr", "" => return None, _ => return Some(l.to_lowercase()) };
-    Some(s.into())
+    super::lang::short(l)
 }
 
 /// แยกข้อความ Text ของ MediaInfo เป็นหัวข้อ (บรรทัดว่างคั่น · บรรทัดแรกคือชื่อหัวข้อ · แถว ชื่อ : ค่า)

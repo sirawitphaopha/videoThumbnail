@@ -40,7 +40,8 @@ fn make(bad_info: bool, bad_cluster2: bool, cue_off: u64) -> Vec<u8> {
 
 fn run(bytes: &[u8], clusters: bool, tag: &str) -> Report {
     let p = std::env::temp_dir().join(format!("ms-mkvcheck-{tag}-{}.mkv", std::process::id()));
-    std::fs::write(&p, bytes).ok();
+    // เขียนไม่ได้ต้องล้ม ไม่กลืนข้อผิดพลาดแล้วได้รายงานว่าง (BUGS ข้อ 601.8)
+    std::fs::write(&p, bytes).unwrap();
     let r = check(&p, clusters, &|| false).ok().flatten().unwrap_or_default();
     let _ = std::fs::remove_file(&p);
     r
@@ -107,4 +108,59 @@ fn seekhead_pointing_off_its_element_is_reported() {
     let r = run(&file(len + 2), false, "seek-bad");
     assert_eq!(r.seek_bad, ["Info"]);
     assert_eq!(r.meta_problem().as_deref(), Some("SeekHead ชี้ Info ผิดที่"));
+}
+
+/// หัว EBML ยาวเกิน 256 ไบต์ ไฟล์ดีต้องไม่ขึ้นว่าหัวไฟล์เสีย (BUGS ข้อ 601.8 · เดิมอ่านหัว 256 ไบต์ตายตัว)
+#[test]
+fn long_ebml_header_is_read_at_its_real_end() {
+    let head = el(&[0x1A, 0x45, 0xDF, 0xA3], &[el(&[0x42, 0x82], b"matroska"), el(&[0xEC], &[0u8; 400])].concat());
+    assert!(head.len() > 256);
+    let info = with_crc(&INFO, &el(&[0x2A, 0xD7, 0xB1], &[0x0F, 0x42, 0x40]), false);
+    let bytes = [head, el(&SEG, &info)].concat();
+    let p = std::env::temp_dir().join(format!("ms-longhead-{}.mkv", std::process::id()));
+    std::fs::write(&p, &bytes).unwrap();
+    let r = check(&p, true, &|| false);
+    let s = super::structure(&p);
+    let _ = std::fs::remove_file(&p);
+    assert_eq!(r.map(|x| x.map(|x| x.crc_checked)), Ok(Some(1)));
+    assert!(matches!(s, Ok(super::Structure::Complete)), "{s:?}");
+}
+
+/// Cluster ใหญ่กว่าส่วนหัวที่อ่านเข้าแรม (64 KB) คิด CRC ทีละก้อนแล้วผลเท่าเดิม ทั้งตรงและไม่ตรง (BUGS ข้อ 601.8 · เดิมอ่านทั้งชั้นเข้าแรม)
+#[test]
+fn big_cluster_crc_streams_in_chunks() {
+    let kids = [el(&[0xE7], &[0x01, 0x5F, 0x90]), el(&[0xA3], &vec![7u8; 3 << 20])].concat();
+    for bad in [false, true] {
+        let c = with_crc(&CLUSTER, &kids, bad);
+        let bytes = [el(&[0x1A, 0x45, 0xDF, 0xA3], &el(&[0x42, 0x82], b"matroska")), el(&SEG, &c)].concat();
+        let r = run(&bytes, true, if bad { "big-bad" } else { "big-ok" });
+        assert_eq!(r.crc_checked, 1);
+        assert_eq!(r.crc_bad.iter().map(|c| c.2).collect::<Vec<_>>(), if bad { vec![Some(90.0)] } else { vec![] }, "bad={bad}");
+    }
+}
+
+/// ตำแหน่งใน SeekHead กับ Cues ใกล้ u64::MAX บวกแล้วล้น นับว่าชี้ผิด ไม่ล้มโปรแกรม (BUGS ข้อ 601.8)
+#[test]
+fn offsets_near_u64_max_count_as_wrong_not_panic() {
+    let info = el(&INFO, &el(&[0x2A, 0xD7, 0xB1], &[0x0F, 0x42, 0x40]));
+    let seek = el(&[0x11, 0x4D, 0x9B, 0x74], &el(&[0x4D, 0xBB], &[el(&[0x53, 0xAB], &INFO), el(&[0x53, 0xAC], &(u64::MAX - 3).to_be_bytes())].concat()));
+    let cp = el(&[0xBB], &[el(&[0xB3], &[0]), el(&[0xB7], &[el(&[0xF7], &[1]), el(&[0xF1], &(u64::MAX - 1).to_be_bytes())].concat())].concat());
+    let cues = el(&CUES, &cp);
+    let bytes = [el(&[0x1A, 0x45, 0xDF, 0xA3], &el(&[0x42, 0x82], b"matroska")), el(&SEG, &[seek, info, cues].concat())].concat();
+    let r = run(&bytes, false, "huge");
+    assert_eq!(r.seek_bad, ["Info"]);
+    assert_eq!((r.cue_bad, r.cue_checked), (1, 1));
+}
+
+/// ความคืบหน้าของตรวจโครงเดินไปข้างหน้าจนถึง 100 (BUGS ข้อ 601.9.2 ② · เดิมไม่ส่งความคืบหน้า แถบค้างที่ 90%)
+#[test]
+fn check_reports_progress_to_100() {
+    let p = std::env::temp_dir().join(format!("ms-mkvprog-{}.mkv", std::process::id()));
+    std::fs::write(&p, make(false, false, 0)).unwrap();
+    let got = std::sync::Mutex::new(Vec::new());
+    let r = check_with(&p, true, &|x| got.lock().unwrap_or_else(|e| e.into_inner()).push(x), &|| false);
+    let _ = std::fs::remove_file(&p);
+    assert!(r.is_ok());
+    let got = got.into_inner().unwrap_or_else(|e| e.into_inner());
+    assert!(got.len() >= 3 && got.windows(2).all(|w| w[1] >= w[0]) && got.last() == Some(&100.0), "{got:?}");
 }

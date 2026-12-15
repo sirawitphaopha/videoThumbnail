@@ -219,29 +219,8 @@ pub(crate) fn layout(ch: u64) -> String {
 
 /// รหัสภาษาในไฟล์ (ISO 639) เป็นชื่อภาษาไทย · ไม่ระบุ = None · รหัสที่ไม่รู้จักโชว์รหัสตัวใหญ่
 pub(crate) fn lang_th(code: &str) -> Option<String> {
-    let t = match code.to_lowercase().as_str() {
-        "" | "und" | "zxx" | "mis" => return None,
-        "tha" | "th" => "ไทย",
-        "eng" | "en" => "อังกฤษ",
-        "jpn" | "ja" => "ญี่ปุ่น",
-        "kor" | "ko" => "เกาหลี",
-        "chi" | "zho" | "zh" => "จีน",
-        "fre" | "fra" | "fr" => "ฝรั่งเศส",
-        "ger" | "deu" | "de" => "เยอรมัน",
-        "spa" | "es" => "สเปน",
-        "ita" | "it" => "อิตาลี",
-        "rus" | "ru" => "รัสเซีย",
-        "hin" | "hi" => "ฮินดี",
-        "vie" | "vi" => "เวียดนาม",
-        "ind" | "id" => "อินโดนีเซีย",
-        "may" | "msa" | "ms" => "มลายู",
-        "lao" | "lo" => "ลาว",
-        "bur" | "mya" | "my" => "พม่า",
-        "khm" | "km" => "เขมร",
-        "por" | "pt" => "โปรตุเกส",
-        other => return Some(other.to_uppercase()),
-    };
-    Some(t.to_string())
+    // ตารางกลางที่เดียว media/lang.rs (BUGS ข้อ 601.9.2 ①)
+    super::lang::thai(code)
 }
 
 /// ภาพเล็กของปกที่ทำเสร็จ

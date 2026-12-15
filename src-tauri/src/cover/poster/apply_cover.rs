@@ -65,11 +65,15 @@ pub(crate) fn replace_cover(job: &ApplyJob, notes: &mut Vec<String>) -> Result<C
     // ขั้นนี้แก้ไฟล์ต้นฉบับตรง ๆ ไม่ตัดที่ 5 นาทีแบบเดิม (PROPEDIT_LIMIT) · โดนตัดแปลว่าไฟล์อาจถูกแก้บางส่วน บอกให้ตรวจไฟล์ (AUDIT 2026-12-12 ข้อ 38)
     let out = run_tool_timeout(&d.tools, "mkvpropedit", &args, PROPEDIT_LIMIT).map_err(|e| fail("tool", "เปลี่ยนรูปแนบไม่สำเร็จ", vec![e, PROPEDIT_CUT.into()]))?;
     if !tool_succeeded("mkvpropedit", &out.status) {
-        return Err(fail("tool", "เปลี่ยนรูปแนบไม่สำเร็จ", vec![String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.contains("Error")).collect::<Vec<_>>().join(" ")]));
+        // สาเหตุเป็นประโยคไทยจากตัวแปลกลาง ข้อผิดพลาดของ mkvpropedit ออกช่องปกติไม่ใช่ stderr (BUGS ข้อ 601.5 · เดิมเห็นข้อความอังกฤษ หรือว่างเมื่อโปรแกรมพัง)
+        let lines = crate::app::tools::tool_lines(&String::from_utf8_lossy(&out.stdout));
+        return Err(fail("tool", "เปลี่ยนรูปแนบไม่สำเร็จ", vec![crate::app::tools::explain_fail("mkvpropedit", &lines, Some(&out.status)).line()]));
     }
     // ตรวจ · ปกมีอันเดียว ชื่อ ชนิดถูก ดึงออกมาแล้ว hash ตรงกับรูปที่ทำ · แทร็กเท่าเดิม
     emit("กำลังตรวจไฟล์ใหม่", 80.0, None, None);
     let check = || -> Result<Counts, (String, String)> {
+        // กดหยุดช่วงท้าย ไม่เริ่มตรวจไฟล์ใหม่ต่อ บอกตรง ๆ ว่าแนบแล้วแต่ยังไม่ได้ตรวจ (BUGS ข้อ 601.5)
+        if (job.stop)() { return Err(("หยุดก่อนตรวจไฟล์ใหม่".into(), "แนบปกใหม่แล้ว แต่ยังไม่ได้ตรวจไฟล์".into())); }
         verify_cover(d, target, cover_name, mime, poster_sha).map_err(|e| ("ตรวจรูปแนบไม่ผ่าน".to_string(), e))?;
         // ปกอีกแนวที่ตั้งใจเก็บไว้ ต้องยังอยู่ (ไฟล์จากที่อื่นอาจมีปกอีกแนวมากกว่าหนึ่งอัน เช่น cover.jpg กับ cover.png · เดิมนับว่าต้องเท่ากับ 1 พอดี ขึ้นแดงทั้งที่แนบสำเร็จ ผู้ช่วยตรวจโค้ดเจอ)
         let other_stem = if land { "cover" } else { "cover_land" };

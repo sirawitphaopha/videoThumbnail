@@ -25,6 +25,9 @@ fn single_mkv_uses_codec_extension() {
     assert_eq!((one.ext.as_str(), one.lang.as_deref()), ("caf", Some("en")), "นามสกุลตาม codec ภาษาคงที่หน้าจอส่งมา");
     let many = ready_item(Some(&j), &info, &it, true, true).unwrap();
     assert_eq!((many.ext.as_str(), many.lang.as_deref()), ("caf", Some("th")), "แยกหลายไฟล์ใช้ภาษาของไฟล์นั้น");
+    // บั๊กเดิม MediaInfo ส่ง German มา ไฟล์เดียวได้ .german. หลายไฟล์ได้ .de. (BUGS ข้อ 601.9.2 ①)
+    let de = Item { lang: Some("German".into()), ..it.clone() };
+    assert_eq!(ready_item(Some(&j), &info, &de, false, true).unwrap().lang.as_deref(), Some("de"));
     let gone = Item { nth: 2, ..it.clone() };
     assert!(ready_item(Some(&j), &info, &gone, true, true).is_none(), "แยกหลายไฟล์ ไฟล์นี้ไม่มีชิ้นนั้น");
     assert_eq!(ready_item(Some(&j), &info, &gone, false, true).unwrap().ext, "mka", "ไฟล์เดียวปล่อยให้ตัวแยกบอกว่าไม่เจอแทร็ก");

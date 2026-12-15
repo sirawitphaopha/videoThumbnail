@@ -16,17 +16,14 @@ pub const ID_CUES: u32 = 0x1C53_BB6B;
 /// ชั้นที่ไม่ใช่ Cluster ใหญ่เกินนี้ไม่อ่านทั้งชั้น (กันไฟล์เพี้ยนบอกขนาดหลาย GB)
 const META_MAX: u64 = 64 << 20;
 
-/// เลข ID ของ EBML (เก็บบิตนำไว้) · คืน (ID, ยาวกี่ไบต์)
+/// เลข ID ของ EBML (เก็บบิตนำไว้) · คืน (ID, ยาวกี่ไบต์) · ตัวอ่านกลาง media/ebml.rs (BUGS ข้อ 601.9.2 ④)
 pub fn read_id(b: &[u8], i: usize) -> Option<(u32, usize)> {
-    let f = *b.get(i)?;
-    let len = f.leading_zeros() as usize + 1;
-    if len > 4 || i + len > b.len() { return None; }
-    Some((b[i..i + len].iter().fold(0u32, |v, x| (v << 8) | *x as u32), len))
+    crate::media::ebml::id(b, i)
 }
 
 /// ขนาดของ EBML · คืน (ค่า, ยาวกี่ไบต์, ไม่ระบุขนาด)
 pub fn read_size(b: &[u8], i: usize) -> Option<(u64, usize, bool)> {
-    super::structure::vint(b, i)
+    crate::media::ebml::vint(b, i)
 }
 
 /// ลูกทุกตัวในข้อมูลของชั้นหนึ่ง (ID, ตำแหน่งข้อมูลนับจากต้น buf, ขนาด) · ข้อมูลเพี้ยนหยุดอ่าน
@@ -51,9 +48,9 @@ pub fn crc_ok(data: &[u8]) -> Option<bool> {
     Some(crc32fast::hash(&data[6..]) == stored)
 }
 
-/// เลขไม่มีเครื่องหมายของลูก (ตำแหน่ง เวลา) ยาว 1 ถึง 8 ไบต์
+/// เลขไม่มีเครื่องหมายของลูก (ตำแหน่ง เวลา) ยาว 1 ถึง 8 ไบต์ · ตัวอ่านกลาง
 pub fn uint(b: &[u8]) -> u64 {
-    b.iter().take(8).fold(0u64, |v, x| (v << 8) | *x as u64)
+    crate::media::ebml::uint(b)
 }
 
 /// ชื่อชั้นที่บอกพี่กัน
@@ -105,39 +102,91 @@ fn id_at(f: &mut File, pos: u64) -> Option<u32> {
 }
 
 /// ตรวจโครง · clusters = ตรวจ CRC-32 ของ Cluster ด้วย (อ่านทั้งไฟล์) · stop กดหยุดได้ None
+/// ตัวเดิมที่ไม่ส่งความคืบหน้า ใช้กับตรวจแบบเร็วที่อ่านไม่กี่ MB
 pub fn check(path: &Path, clusters: bool, stop: &dyn Fn() -> bool) -> Result<Option<Report>, String> {
-    let mut f = File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้ {e}"))?;
-    let size = f.metadata().map_err(|e| e.to_string())?.len();
-    let head = read_at(&mut f, 0, 256).map_err(|e| e.to_string())?;
+    check_with(path, clusters, &|_| {}, stop)
+}
+
+/// ส่วนหัวของ Cluster ที่อ่านเข้าแรม (CRC-32 กับ Timestamp อยู่ต้นชั้นเสมอ) ที่เหลืออ่านทีละก้อนคิด CRC ไปเรื่อย ๆ
+const CLUSTER_HEAD: u64 = 64 << 10;
+/// ขนาดก้อนที่อ่านต่อรอบตอนคิด CRC ของ Cluster
+const CHUNK: usize = 1 << 20;
+
+/// ตำแหน่งข้อมูลของ Segment จากหัวไฟล์ · อ่านหัว EBML ก่อน แล้วอ่านหัว Segment ที่ตำแหน่งจริง
+/// (BUGS ข้อ 601.8 · เดิมอ่านหัวไฟล์ 256 ไบต์ตายตัว หัว EBML ยาวกว่านั้นขึ้นว่าหัวไฟล์เสียทั้งที่ไฟล์ดี)
+/// คืน (ตำแหน่งเริ่มข้อมูลของ Segment, ขนาด, ไม่ระบุขนาด)
+pub(crate) fn segment_at(f: &mut File, size: u64) -> Result<(u64, u64, bool), String> {
+    let head = read_at(f, 0, 16).map_err(|e| e.to_string())?;
     let Some((_, hl)) = read_id(&head, 0) else { return Err("หัวไฟล์ไม่ใช่ EBML".into()) };
     let Some((hs, hsl, _)) = read_size(&head, hl) else { return Err("หัวไฟล์เสีย".into()) };
-    let i = hl + hsl + hs as usize;
-    let Some((sid, sil)) = read_id(&head, i) else { return Err("หัวไฟล์เสีย".into()) };
+    let i = ((hl + hsl) as u64).checked_add(hs).filter(|i| *i < size).ok_or("หัวไฟล์เสีย")?;
+    let sh = read_at(f, i, 12).map_err(|e| e.to_string())?;
+    let Some((sid, sil)) = read_id(&sh, 0) else { return Err("หัวไฟล์เสีย".into()) };
     if sid != ID_SEGMENT { return Err("ไม่เจอ Segment".into()); }
-    let Some((ss, ssl, unknown)) = read_size(&head, i + sil) else { return Err("หัวไฟล์เสีย".into()) };
-    let seg0 = (i + sil + ssl) as u64;
-    let seg_end = if unknown { size } else { (seg0 + ss).min(size) };
+    let Some((ss, ssl, unknown)) = read_size(&sh, sil) else { return Err("หัวไฟล์เสีย".into()) };
+    Ok((i + (sil + ssl) as u64, ss, unknown))
+}
+
+/// CRC-32 ของ Cluster แบบอ่านทีละก้อน ไม่โหลดทั้งชั้นเข้าแรม · คืน (ผล CRC, ส่วนหัวที่อ่านไว้ใช้หา Timestamp)
+/// None ในผล CRC = ชั้นนี้ไม่มี CRC-32 · Err = กดหยุด
+/// (BUGS ข้อ 601.8 · เดิมอ่านทั้ง Cluster เข้าแรม เพดาน 2 GB ไฟล์เสียที่บอกขนาด Cluster ใหญ่ เครื่องแรม 8 GB ค้างได้)
+/// ผล CRC ของ Cluster กับส่วนหัวที่อ่านไว้ · Err(()) = กดหยุด
+type ClusterCrc = Result<(Option<bool>, Vec<u8>), ()>;
+
+fn cluster_crc(f: &mut File, data: u64, sz: u64, stop: &dyn Fn() -> bool) -> std::io::Result<ClusterCrc> {
+    let head = read_at(f, data, sz.min(CLUSTER_HEAD) as usize)?;
+    if head.len() < 6 || head[0] != 0xBF || head[1] != 0x84 { return Ok(Ok((None, head))); }
+    let stored = u32::from_le_bytes([head[2], head[3], head[4], head[5]]);
+    let mut h = crc32fast::Hasher::new();
+    h.update(&head[6..]);
+    let mut left = sz - head.len() as u64;
+    let mut buf = vec![0u8; CHUNK];
+    while left > 0 {
+        if stop() { return Ok(Err(())); }
+        let n = left.min(CHUNK as u64) as usize;
+        let k = f.read(&mut buf[..n])?;
+        if k == 0 { break; }
+        h.update(&buf[..k]);
+        left -= k as u64;
+    }
+    // ไฟล์สั้นกว่าที่ชั้นบอก (ขาดท้าย) ไม่ตัดสินว่า CRC ไม่ตรง ตัวตรวจโครงบอกขาดท้ายแล้ว
+    Ok(Ok((if left > 0 { None } else { Some(h.finalize() == stored) }, head)))
+}
+
+/// ตรวจโครงพร้อมความคืบหน้า 0–100 ตามตำแหน่งที่อ่านถึง (BUGS ข้อ 601.9.2 ② · เดิมแถบค้างที่ 90% ระหว่างอ่าน Cluster ทั้งไฟล์)
+pub fn check_with(path: &Path, clusters: bool, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Report>, String> {
+    let mut f = File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้ {e}"))?;
+    let size = f.metadata().map_err(|e| e.to_string())?.len();
+    let (seg0, ss, unknown) = segment_at(&mut f, size)?;
+    let seg_end = if unknown { size } else { seg0.saturating_add(ss).min(size) };
     let mut r = Report::default();
     let (mut seeks, mut cues): (Vec<(u32, u64)>, Vec<u64>) = (vec![], vec![]);
     let mut scale = 1_000_000u64;
     let mut pos = seg0;
     while pos + 2 < seg_end {
         if stop() { return Ok(None); }
+        on(pos as f64 / seg_end.max(1) as f64 * 100.0);
         let h = read_at(&mut f, pos, 12).map_err(|e| e.to_string())?;
         let Some((id, il)) = read_id(&h, 0) else { break };
         let Some((sz, sl, unk)) = read_size(&h, il) else { break };
         let data = pos + (il + sl) as u64;
-        if unk || data + sz > seg_end { break; }
+        if unk || data.checked_add(sz).is_none_or(|e| e > seg_end) { break; }
         let is_cluster = id == ID_CLUSTER;
-        if (!is_cluster || clusters) && sz <= if is_cluster { 1 << 31 } else { META_MAX } {
-            let b = read_at(&mut f, data, sz as usize).map_err(|e| e.to_string())?;
-            if let Some(ok) = crc_ok(&b) {
+        if is_cluster && clusters {
+            let Ok((ok, head)) = cluster_crc(&mut f, data, sz, stop).map_err(|e| e.to_string())? else { return Ok(None) };
+            if let Some(ok) = ok {
                 r.crc_checked += 1;
                 if !ok {
                     // นาทีของ Cluster จาก Timestamp (0xE7) คูณ TimestampScale ของ Info
-                    let t = is_cluster.then(|| children(&b).iter().find(|c| c.0 == 0xE7).map(|c| uint(&b[c.1..c.1 + c.2]) as f64 * scale as f64 / 1e9)).flatten();
+                    let t = children(&head).iter().find(|c| c.0 == 0xE7).map(|c| uint(&head[c.1..c.1 + c.2]) as f64 * scale as f64 / 1e9);
                     r.crc_bad.push((name_of(id), pos, t));
                 }
+            }
+        } else if !is_cluster && sz <= META_MAX {
+            let b = read_at(&mut f, data, sz as usize).map_err(|e| e.to_string())?;
+            if let Some(ok) = crc_ok(&b) {
+                r.crc_checked += 1;
+                if !ok { r.crc_bad.push((name_of(id), pos, None)); }
             }
             match id {
                 ID_INFO => if let Some(c) = children(&b).iter().find(|c| c.0 == 0x2AD7B1) { scale = uint(&b[c.1..c.1 + c.2]).max(1); },
@@ -160,16 +209,22 @@ pub fn check(path: &Path, clusters: bool, stop: &dyn Fn() -> bool) -> Result<Opt
         }
         pos = data + sz;
     }
+    on(100.0);
+    // ตำแหน่งใน SeekHead กับ Cues เป็นเลข 64 บิตเต็ม ไฟล์เพี้ยนบวกแล้วล้นได้ นับว่าชี้ผิด (BUGS ข้อ 601.8)
     for (sid, sp) in seeks {
         // ตำแหน่งเลยท้ายไฟล์ ตัวตรวจโครงบอกว่าขาดท้ายอยู่แล้ว ไม่นับซ้ำ
-        if seg0 + sp < size && id_at(&mut f, seg0 + sp) != Some(sid) { r.seek_bad.push(name_of(sid)); }
+        match seg0.checked_add(sp) {
+            Some(at) if at >= size => {}
+            Some(at) if id_at(&mut f, at) == Some(sid) => {}
+            _ => r.seek_bad.push(name_of(sid)),
+        }
     }
     cues.sort_unstable();
     cues.dedup();
     for c in cues {
         if stop() { return Ok(None); }
         r.cue_checked += 1;
-        if id_at(&mut f, seg0 + c) != Some(ID_CLUSTER) { r.cue_bad += 1; }
+        if seg0.checked_add(c).and_then(|at| id_at(&mut f, at)) != Some(ID_CLUSTER) { r.cue_bad += 1; }
     }
     Ok(Some(r))
 }
