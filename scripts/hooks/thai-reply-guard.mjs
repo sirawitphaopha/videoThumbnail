@@ -1,14 +1,30 @@
-// ตัวกันแคลร์ตอบพี่กันเป็นภาษาอังกฤษ (BUGS ข้อ 465 พี่กันถาม "สร้าง hook กันไว้ได้ไหม การตอบภาษา")
-// เป็น hook ชนิด Stop ของ Claude Code ตั้งใน .claude/settings.json ทำงานทุกครั้งที่แคลร์จะจบรอบคำตอบ
-// อ่านบันทึกบทสนทนา (transcript_path) เฉพาะส่วนที่ต่อท้ายหลังการตรวจครั้งก่อน ดูทุกข้อความที่แคลร์พิมพ์นอกเครื่องมือ
-// บรรทัดที่มีคำอังกฤษตั้งแต่ 3 คำขึ้นไปแต่ไม่มีอักษรไทยเลย นับว่าเป็นภาษาอังกฤษ (ตัดโค้ด ข้อความใน ` ` ลิงก์ ที่อยู่ไฟล์ออกก่อน)
-// เจอแล้วกันไม่ให้จบรอบ บอกบรรทัดที่ผิด ให้แคลร์ส่งข้อความภาษาไทยแก้ก่อน · จุดที่ตรวจแล้วจดไว้ ไม่กันซ้ำที่บรรทัดเดิม
-// ไฟล์บทสนทนาใหญ่หลายร้อย MB อ่านเฉพาะส่วนท้ายทีละบรรทัด ไม่โหลดทั้งไฟล์ (กฎ CLAUDE.md ไฟล์เกิน 50 MB)
-// ตัวตรวจ scripts/check-thai-reply-guard.mjs
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "fs";
-import { createInterface } from "readline";
-import { tmpdir } from "os";
+// ตัวกันแคลร์ตอบพี่กันเป็นภาษาอังกฤษ ตัวเดียวใช้ทุกเครื่อง (กฎบนสุดข้อที่สาม สกิล working-with-gun)
+// รวมสองตัวเป็นตัวเดียว 15 ธ.ค. 2569 พี่กันสั่ง "เอาข้อดีข้อเสียของเเต่ละ hook มารวมกันนะ" (ชั้นหนัง BUGS ข้อ 598)
+//   ① ~/.claude/hooks/thai-guard.mjs ของเครื่อง รพ. (17 ต.ค. 2569 "กฎก็มีทำไมไม่อ่าน ไปตั้งกฎนี้ให้มันบังคับกว่านี้")
+//      เอามา ตรวจสามจังหวะ ดูทั้งรอบคำตอบ จับทั้งก้อน ข้ามผู้ช่วยย่อย
+//   ② scripts/hooks/thai-reply-guard.mjs ของชั้นหนัง (BUGS ข้อ 465 502 515 528)
+//      เอามา จับรายบรรทัด คำโครงสร้างประโยค ไม่จับชื่อเทคนิค แก้แล้วไม่กันซ้ำ มีตัวตรวจ scripts/check-thai-reply-guard.mjs
+//   ปิดรู ① บรรทัดอังกฤษสั้นในข้อความไทยหลุด แก้เป็นไทยแล้วยังโดนกันตอนจบ ② โดนกันแล้วไม่แก้แต่เรียกเครื่องมือต่อ หลุด
+// 🔴 สองที่อยู่เป็นไฟล์เดียวกันทุกตัวอักษร ~/.claude/hooks/thai-guard.mjs กับ scripts/hooks/thai-reply-guard.mjs แก้แล้วคัดลอกทับอีกที่
+//    เครื่องที่มีตัวในบ้านแล้ว ตัวในโปรเจกต์หลบเอง ไม่ทำงานซ้อน · 🔴 ห้ามถอด ห้ามแก้ให้หลวมลงเอง (พี่กันสั่ง)
+//
+// ใช้ node <ไฟล์นี้> <จังหวะ> ข้อมูลของระบบเข้าทาง stdin เป็น JSON
+//   prompt         พี่กันส่งข้อความ แทรกกฎให้เห็นก่อนตอบ
+//   pre (--pre)    ก่อนเรียกเครื่องมือ มีอังกฤษที่ยังไม่แก้ ไม่ให้ใช้เครื่องมือ (รหัสออก 2)
+//   post           ใช้เครื่องมือเสร็จ มีอังกฤษที่เพิ่งพิมพ์ เตือน
+//   stop (ไม่ใส่)   ก่อนจบคำตอบ มีอังกฤษที่ยังไม่แก้ ไม่ให้จบ
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from "fs";
+import { createHash } from "crypto";
+import { homedir, tmpdir } from "os";
 import { join } from "path";
+
+const RULE = "🔴 กฎบนสุดข้อที่สาม (สกิล working-with-gun · CLAUDE.md): ทุกข้อความที่พิมพ์ถึงพี่กันเป็นภาษาไทย รวมข้อความสั้นคั่นระหว่างเรียกเครื่องมือ สรุปความคืบหน้า และหลังระบบย่อบทสนทนา · ก่อนพิมพ์ทุกบรรทัดดูว่าเป็นประโยคภาษาไทย";
+/** ไฟล์บทสนทนาใหญ่หลายร้อย MB อ่านเฉพาะท้ายไฟล์ คำตอบรอบเดียวอยู่ในช่วงนี้ */
+const TAIL = 8 * 1024 * 1024;
+/** ระบบเขียนข้อความลงไฟล์ช้าได้ แก้แล้วแต่ยังไม่ขึ้นไฟล์ กันก้อนเดิมก่อนเรียกเครื่องมือไม่เกินเท่านี้ ที่เหลือจับตอนจบ */
+const MAX_PRE = 3;
+/** กันตอนจบติดกันไม่เกินเท่านี้ กันวนไม่จบ */
+const MAX_STOP = 3;
 
 /** ตัดส่วนที่ไม่ใช่ประโยคออก โค้ด ข้อความใน backtick ลิงก์ ที่อยู่ไฟล์ */
 export function proseLines(text) {
@@ -67,47 +83,136 @@ export function assistantTexts(line) {
   return c.filter((b) => b?.type === "text" && typeof b.text === "string").map((b) => b.text);
 }
 
-async function scan(path, start) {
-  const bad = [];
-  const rl = createInterface({ input: createReadStream(path, { start }), crlfDelay: Infinity });
-  for await (const line of rl) {
-    for (const t of assistantTexts(line)) bad.push(...englishLines(t));
-  }
-  return bad;
+/** ทั้งก้อนเป็นอังกฤษ · ไม่มีไทยเลยแต่มีอังกฤษตั้งแต่ 12 ตัว หรืออังกฤษตั้งแต่ 80 ตัวและมากกว่าไทยสามเท่า
+ * นับเฉพาะคำที่เป็นประโยค ชื่อเทคนิคไม่นับ รายชื่อไฟล์หรือตารางชื่อล้วนไม่โดน · จับก้อนยาวที่แต่ละบรรทัดไม่ถึงเกณฑ์ */
+export function englishBlock(text) {
+  const rows = proseLines(String(text)).filter((l) => !l.trim().startsWith("|"));
+  const thai = (rows.join("\n").match(/[\u0E00-\u0E7F]/g) ?? []).length;
+  const words = rows.flatMap(proseWords);
+  const latin = words.join("").length;
+  return (thai === 0 && latin >= 12 && words.length >= 3) || (latin >= 80 && latin > thai * 3);
 }
 
-const PRE = process.argv.includes("--pre");
+/** บรรทัดที่ผิดของข้อความหนึ่งก้อน ว่าง = ภาษาไทย */
+export function badOf(text) {
+  const l = englishLines(String(text));
+  if (l.length) return l;
+  return englishBlock(text) ? [String(text).replace(/\s+/g, " ").trim().slice(0, 120)] : [];
+}
+
+/** ข้อความของแคลร์ในรอบนี้ ตั้งแต่ข้อความล่าสุดของพี่กัน เรียงเก่าไปใหม่ */
+export function roundTexts(path) {
+  const fd = openSync(path, "r");
+  let buf, cut;
+  try {
+    const size = fstatSync(fd).size;
+    cut = size > TAIL;
+    buf = Buffer.alloc(Math.min(size, TAIL));
+    readSync(fd, buf, 0, buf.length, size - buf.length);
+  } finally { closeSync(fd); }
+  const rows = buf.toString("utf8").split("\n");
+  if (cut) rows.shift(); // บรรทัดแรกอาจขาดครึ่ง
+  const out = [];
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (!rows[i].trim()) continue;
+    let r;
+    try { r = JSON.parse(rows[i]); } catch { continue; }
+    // ผู้ช่วยย่อย กับข้อความที่ระบบใส่เอง (No response requested.) ไม่ใช่แคลร์พิมพ์ถึงพี่กัน
+    if (r?.isSidechain || r?.message?.model === "<synthetic>") continue;
+    const c = r?.message?.content;
+    if (r?.type === "user" && (typeof c === "string" || (Array.isArray(c) && c.some((x) => x?.type === "text")))) break;
+    out.unshift(...assistantTexts(rows[i]).filter((t) => t.trim()));
+  }
+  return out;
+}
+
+/** เครื่องนี้ผูกตัวกันนี้ไว้ที่บ้าน (~/.claude) ครบทั้งก่อนเรียกเครื่องมือและตอนจบไหม · ขาดอย่างใดอย่างหนึ่งหรือไฟล์หาย นับว่าไม่มี */
+export function hasHomeGuard(home = homedir()) {
+  try {
+    if (!existsSync(join(home, ".claude", "hooks", "thai-guard.mjs"))) return false;
+    const h = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8")).hooks ?? {};
+    const has = (ev, mode) => (h[ev] ?? []).some((g) => (g.hooks ?? []).some((x) => new RegExp(`thai-guard\\.mjs"?\\s+${mode}\\b`).test(x.command ?? "")));
+    return has("PreToolUse", "pre") && has("Stop", "stop");
+  } catch { return false; }
+}
+
+const mark = (s) => createHash("sha1").update(s).digest("hex").slice(0, 16);
+const thaiText = (t) => /[\u0E01-\u0E2E]/.test(t) && badOf(t).length === 0;
+
+/** สถานะต่อ session · seen = ก้อนที่เตือนหรือกันแล้ว นับจำนวนครั้งที่กันก่อนเรียกเครื่องมือ · stops = กันตอนจบติดกันกี่ครั้ง */
+function openState(id) {
+  const dir = join(tmpdir(), "claude-thai-guard");
+  const file = join(dir, `${String(id ?? "x").replace(/[^\w-]/g, "_")}.json`);
+  let s = { seen: {}, stops: 0 };
+  try { s = { ...s, ...JSON.parse(readFileSync(file, "utf8")) }; } catch { /* ครั้งแรกของ session */ }
+  s.save = () => {
+    try {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(file, JSON.stringify({ seen: Object.fromEntries(Object.entries(s.seen).slice(-300)), stops: s.stops }));
+    } catch { /* จดไม่ได้ กันซ้ำตามเดิม ไม่หลวมลง */ }
+  };
+  return s;
+}
 
 async function main() {
+  const arg = (process.argv[2] ?? "stop").replace(/^--/, "");
+  const mode = ["prompt", "pre", "post"].includes(arg) ? arg : "stop";
+  // ตัวในโปรเจกต์หลบเมื่อเครื่องนั้นมีตัวในบ้านแล้ว ไม่กันซ้อนสองรอบ
+  if (/thai-reply-guard\.mjs$/.test(process.argv[1] ?? "") && hasHomeGuard()) return;
+  if (mode === "prompt") {
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: RULE } }));
+    return;
+  }
   let input = "";
   for await (const chunk of process.stdin) input += chunk;
   let ev = {};
   try { ev = JSON.parse(input || "{}"); } catch { /* ไม่มีข้อมูล ปล่อยผ่าน */ }
   const path = ev.transcript_path;
+  // ผู้ช่วยย่อยคุยกับแคลร์ ไม่ได้คุยกับพี่กัน
+  if (ev.agent_id || /[\\/]subagents[\\/]/.test(String(path ?? ""))) return;
   if (!path || !existsSync(path)) return;
-  const size = statSync(path).size;
-  const dir = join(tmpdir(), "medikammer-thai-guard");
-  mkdirSync(dir, { recursive: true });
-  const stateFile = join(dir, `${String(ev.session_id ?? "x").replace(/[^\w-]/g, "_")}.json`);
-  let from = Math.max(0, size - 2_000_000);
-  try { const s = JSON.parse(readFileSync(stateFile, "utf8")); if (s.size <= size) from = s.size; } catch { /* ครั้งแรกของ session ดูแค่ส่วนท้าย */ }
-  const bad = await scan(path, from);
-  writeFileSync(stateFile, JSON.stringify({ size }));
-  if (!bad.length) return;
-  const list = bad.slice(0, 4).map((b, i) => `${i + 1}. ${b}`).join("\n");
-  // โหมดก่อนเรียกเครื่องมือ (PreToolUse) กันทันทีระหว่างรอบ ไม่ต้องรอจบคำตอบ (BUGS ข้อ 515 พี่กันสั่ง "แก้เดี๋ยวนี้")
-  // ออกด้วยรหัส 2 เครื่องมือนั้นไม่ทำงาน ข้อความใน stderr ส่งกลับให้แคลร์
-  if (PRE) {
-    process.stderr.write(`ข้อความก่อนเรียกเครื่องมือเป็นภาษาอังกฤษ ${bad.length} บรรทัด (BUGS ข้อ 465 515) เครื่องมือนี้ยังไม่ได้ทำงาน\n${list}\nพิมพ์ข้อความภาษาไทยแก้ให้พี่กันก่อน แล้วค่อยเรียกเครื่องมือใหม่`);
+
+  const all = roundTexts(path);
+  const st = openState(ev.session_id);
+  // เตือนหรือกันไปแล้ว และมีข้อความไทยตามมา = แก้แล้ว · ยังไม่มีไทยตามมา = ยังไม่แก้
+  const open = all
+    .map((t, i) => ({ id: mark(t), bad: badOf(t), answered: all.slice(i + 1).some(thaiText) }))
+    .filter((x) => x.bad.length && !(x.id in st.seen && x.answered));
+
+  if (mode === "post") {
+    const fresh = open.filter((x) => !(x.id in st.seen));
+    if (!fresh.length) return;
+    for (const x of fresh) st.seen[x.id] = 0;
+    st.save();
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: `🔴🔴 ข้อความที่แคลร์เพิ่งพิมพ์ถึงพี่กันเป็นภาษาอังกฤษ: «${fresh.at(-1).bad[0]}» · ผิดกฎบนสุดข้อที่สาม · ข้อความถัดไปต้องเป็นภาษาไทย และบอกพี่กันเป็นภาษาไทยว่าข้อความนั้นเขียนว่าอะไร` } }));
+    return;
+  }
+
+  if (mode === "pre") {
+    const hit = open.filter((x) => (st.seen[x.id] ?? 0) < MAX_PRE);
+    if (!hit.length) return;
+    for (const x of hit) st.seen[x.id] = (st.seen[x.id] ?? 0) + 1;
+    st.save();
+    const bad = hit.flatMap((x) => x.bad);
+    process.stderr.write(`ข้อความก่อนเรียกเครื่องมือเป็นภาษาอังกฤษ ${bad.length} บรรทัด (กฎบนสุดข้อที่สาม) เครื่องมือนี้ยังไม่ได้ทำงาน\n${listOf(bad)}\nพิมพ์ข้อความนั้นใหม่เป็นภาษาไทยให้พี่กันก่อน แล้วค่อยเรียกเครื่องมือใหม่`);
     process.exitCode = 2;
     return;
   }
+
+  if (!ev.stop_hook_active) st.stops = 0;
+  if (!open.length || st.stops >= MAX_STOP) { st.save(); return; }
+  for (const x of open) st.seen[x.id] ??= 0;
+  st.stops += 1;
+  st.save();
+  const bad = open.flatMap((x) => x.bad);
   process.stdout.write(JSON.stringify({
     decision: "block",
-    reason: `พิมพ์ถึงพี่กันเป็นภาษาอังกฤษ ${bad.length} บรรทัด (BUGS ข้อ 465) ทุกบรรทัดที่พิมพ์นอกเครื่องมือต้องเป็นภาษาไทย รวมบรรทัดสั้นคั่นระหว่างงาน\n${list}\nส่งข้อความภาษาไทยแก้แล้วค่อยจบรอบ`,
+    reason: `🔴🔴 พิมพ์ถึงพี่กันเป็นภาษาอังกฤษ ${bad.length} บรรทัด ผิดกฎบนสุดข้อที่สาม (สกิล working-with-gun · ชั้นหนัง BUGS ข้อ 465 598) ทุกบรรทัดที่พิมพ์นอกเครื่องมือต้องเป็นภาษาไทย รวมบรรทัดสั้นคั่นระหว่างงาน\n${listOf(bad)}\nห้ามจบคำตอบ เขียนเนื้อหาของบรรทัดเหล่านั้นใหม่เป็นภาษาไทยก่อน`,
   }));
 }
 
-if (process.argv[1]?.replace(/\\/g, "/").endsWith("hooks/thai-reply-guard.mjs")) {
+const listOf = (bad) => bad.slice(0, 4).map((b, i) => `${i + 1}. ${b}`).join("\n");
+
+if (/hooks\/thai-(reply-)?guard\.mjs$/.test((process.argv[1] ?? "").replace(/\\/g, "/"))) {
   main().catch(() => { /* ตัวกันพังเอง ไม่ขวางงาน */ });
 }
