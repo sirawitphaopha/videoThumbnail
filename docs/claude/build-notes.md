@@ -22,3 +22,11 @@
 - ไฟล์ .ps1 ที่มีภาษาไทยต้องเป็น UTF-8 มี BOM แปลงด้วย `node scripts/ps1-bom.mjs <ไฟล์>`
 - คำสั่งผ่าน Bash ของเครื่องนี้กินเครื่องหมาย \ ได้ เขียนสคริปต์เป็นไฟล์แทนการพิมพ์ในคำสั่ง (คืน 7 พ.ย. 2569 หลุดซ้ำหลายรอบ ทั้ง heredoc และ node -e)
 
+
+## 🔴 makensis ล้ม error creating mmap (BUGS ข้อ 596 · 15 ธ.ค. 2569)
+- อาการ `npm run tauri build` คอมไพล์ผ่าน แต่ขั้นห่อขึ้น `Internal compiler error #12345: error creating mmap the size of 575062669` เปลี่ยน LZMA เป็น zlib ก็ล้มขนาดเดิม
+- ต้นเหตุ makensis.exe ของ NSIS 3.13 ที่ tauri โหลดไว้ `%LOCALAPPDATA%\tauri\NSIS\Bin\makensis.exe` เป็นโปรแกรม 32 บิตไม่ติดธง large address aware ใช้หน่วยความจำได้แค่ 2 GB ส่วนเครื่องมือแนบโตเป็น 1.4 GB
+- แก้ ติดธงในไฟล์ (ไบต์ characteristics ของหัว PE จาก 0x010f เป็น 0x012f) แล้วใช้ได้ 4 GB สร้างผ่าน 527 MiB · ใน Bash ของ Claude (เห็น AppData ของแพ็กเกจเดียวกับที่ tauri โหลด python ภายนอกมองไม่เห็นไฟล์นี้)
+  `f="$LOCALAPPDATA/tauri/NSIS/Bin/makensis.exe"; pe=$(od -An -tu4 -j60 -N4 "$f" | tr -d ' '); od -An -tx2 -j$((pe+22)) -N2 "$f"` ได้ 010f คือยังไม่ติด
+  `cp "$f" "$f.orig-noLAA"; printf '\x2f' | dd of="$f" bs=1 seek=$((pe+22)) conv=notrunc` แล้วอ่านซ้ำต้องได้ 012f
+- tauri โหลด NSIS ใหม่เมื่อไหร่ (เครื่องใหม่ ลบโฟลเดอร์ tauri) ธงหาย ต้องติดใหม่ก่อนสร้างตัวติดตั้ง
