@@ -12,6 +12,8 @@ export type ExtractItem = { kind: string; nth: number; ext: string; lang: string
 export type ExtractInfo = { mkv: boolean; tags: boolean; chapters: boolean; delays: number[] };
 /** notes เรื่องที่ควรรู้ เช่น ตัดชื่อให้สั้นลงเพราะที่อยู่ยาวเกินที่ Windows รับ */
 export type ExtractResult = { folder: string; states: string[]; files: (string | null)[]; error: string | null; notes?: string[];
+  /** แทร็กที่ชื่อชนกับแทร็กอื่นในรอบเดียวกัน ฝั่ง Rust ต่อท้ายเลขให้แล้ว เกิดเมื่อรูปแบบชื่อไม่มี {Number} (BUGS ข้อ 601.9.1) */
+  renamed?: string[];
   /** ไฟล์ที่สองของชิ้นเดียวกัน ซับ VobSub ได้ .idx ใน files กับ .sub ในช่องนี้ (BUGS ข้อ 150) */
   pair?: (string | null)[];
   /** บรรทัดสุดท้ายที่เครื่องมือพิมพ์ตอนหยุด ใส่ในปุ่ม ⓘ ข้างข้อความไม่สำเร็จ (BUGS ข้อ 150) */

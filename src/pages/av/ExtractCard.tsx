@@ -189,6 +189,7 @@ export default function ExtractCard({ path, picks, busy, srcSize, pattern, batch
           {xRun.result && !xRun.result.error && conflicts.length === 0 && (
             <>
               {(xRun.result.notes?.length ?? 0) > 0 && <div className="stat warn" data-extract-notes><CardIcon kind="warn" /><div><b>ตัดชื่อไฟล์ให้สั้นลง</b>{xRun.result.notes!.map((n, i) => <div key={i} style={{ overflowWrap: "anywhere" }}>{n}</div>)}</div></div>}
+              {(xRun.result.renamed?.length ?? 0) > 0 && <div className="stat warn" data-extract-renamed><CardIcon kind="warn" /><div><b>ชื่อไฟล์ซ้ำกัน ต่อท้ายเลขให้แล้ว</b>{xRun.result.renamed!.map((n, i) => <div key={i} style={{ overflowWrap: "anywhere" }}>{n}</div>)}</div></div>}
               {done > 0 && <div className="stat ok"><CardIcon kind="done" /><div><b>แยกครบ {doneFiles.length} ไฟล์</b>{doneFiles.map((f, i) => <div key={i} style={{ overflowWrap: "anywhere" }}>{f.split(/[\\/]/).pop()}</div>)}</div></div>}
               <div className="minirow" style={{ marginTop: 0 }}>
                 {done > 0 && <button type="button" className="btn btn-ok btn-sm" onClick={() => { const f = xRun.result!.files.find((f, i) => f && xRun.result!.states[i] === "done"); if (f) api.revealMovie(f).catch(() => {}); }}><IcFolder size={15} />เปิดโฟลเดอร์ที่เก็บ</button>}

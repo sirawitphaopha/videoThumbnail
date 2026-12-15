@@ -38,8 +38,7 @@ pub fn known_bytes(j: &Value, it: &Item) -> Option<u64> {
     match it.kind.as_str() {
         "attachment" => j["attachments"].as_array()?.iter().find(|a| it.name.as_deref().is_some_and(|n| a["file_name"] == n)).and_then(|a| num(&a["size"])),
         "video" | "audio" | "text" => {
-            let want = match it.kind.as_str() { "text" => "subtitles", k => k };
-            let p = &j["tracks"].as_array()?.iter().filter(|t| t["type"] == want).nth(it.nth.checked_sub(1)?)?["properties"];
+            let p = &find_track(j, &it.kind, it.nth)?["properties"];
             num(&p["tag_number_of_bytes"]).or_else(|| num(&p["number_of_bytes"]))
         }
         _ => None,
@@ -49,11 +48,12 @@ pub fn known_bytes(j: &Value, it: &Item) -> Option<u64> {
 /// ที่ว่างที่ต้องมีก่อนแยก · รู้ขนาดจริง เผื่อ 5% กับ 16 MB · ไม่รู้ ภาพเท่าไฟล์หนัง บท ชิ้นเวลา ซับ ไม่เกิน 256 MB อื่น ๆ สูตรเดิม
 /// เดิมแยกซับไม่กี่ KB จากไฟล์ 40 GB ต้องการที่ว่าง 10 GB ขึ้นว่าที่ว่างไม่พอทั้งที่พอ (AUDIT-2026-12-12 ข้อ 18 · BUGS ข้อ 443.5)
 pub fn need_space(kind: &str, src_size: u64, known: Option<u64>) -> u64 {
-    if let Some(b) = known { return b + b / 20 + (16 << 20); }
+    // ขนาดมาจากแท็กในไฟล์หนัง แท็กเพี้ยนได้เลขใหญ่สุด บวกแล้ววนกลับเป็นเลขน้อย จะผ่านด่านที่ว่างผิด ๆ
+    if let Some(b) = known { return b.saturating_add(b / 20).saturating_add(16 << 20); }
     match kind {
         "video" => src_size,
-        "text" | "menu" | "timestamps" => (256u64 << 20).min(src_size + (64 << 20)),
-        _ => (src_size / 4).max(64 << 20).min(src_size + (64 << 20)),
+        "text" | "menu" | "timestamps" => (256u64 << 20).min(src_size.saturating_add(64 << 20)),
+        _ => (src_size / 4).max(64 << 20).min(src_size.saturating_add(64 << 20)),
     }
 }
 
@@ -63,8 +63,7 @@ pub const DEFAULT_PATTERN: &str = "{Filename}.{Type}{Number}.{Language}{Delay}";
 /// ชื่อแทร็กตามรูปแบบแบบ gMKVExtractGUI (BUGS ข้อ 130 พี่กันสั่ง "เอาเข้าคิว" · README ของที่เก็บ Gpower2/gMKVExtractGUI)
 /// ตัวแทนว่างไม่ทิ้งจุดซ้อน อักษรที่ Windows ห้ามเปลี่ยนเป็นขีดล่าง · ดีเลย์เขียนแบบ DELAY -120ms ที่หน้าเสียงและซับอ่านกลับได้ (merge::delay_from_name)
 pub fn pattern_name(pattern: &str, stem: &str, it: &Item, delay: Option<i64>, track_name: Option<&str>) -> String {
-    let kind = if it.kind == "timestamps" { it.of.as_deref().unwrap_or("video") } else { it.kind.as_str() };
-    let ty = match kind { "video" => "Video", "audio" => "Audio", _ => "Text" };
+    let ty = match track_kind(it) { "video" => "Video", "audio" => "Audio", _ => "Text" };
     let lang = it.lang.clone().unwrap_or_default();
     let d = match delay { Some(v) if v != 0 => format!(" DELAY {v}ms"), _ => String::new() };
     let tn: String = track_name.unwrap_or("").chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
@@ -154,6 +153,9 @@ mod tests;
 #[cfg(test)]
 #[path = "ext_tests.rs"]
 mod ext_tests;
+#[cfg(test)]
+#[path = "names_tests.rs"]
+mod names_tests;
 
 // ---------------------------------------------------------------- คำสั่งให้หน้าจอเรียก
 
@@ -207,6 +209,8 @@ pub struct ExtractResult {
     detail: Option<String>,
     /// เรื่องที่ควรรู้ เช่น ตัดชื่อให้สั้นลง
     notes: Vec<String>,
+    /// แทร็กที่ชื่อชนกับแทร็กอื่นในรอบเดียวกัน ต่อท้ายเลขให้แล้ว (BUGS ข้อ 601.9.1)
+    renamed: Vec<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -216,11 +220,16 @@ struct ExtractProgress {
     percent: f64,
 }
 
+/// ชื่อแทร็กแบบหัวข้อ MediaInfo
+fn track_title(kind: &str, nth: usize) -> String {
+    match kind { "video" => "Video".into(), "audio" => format!("Audio #{nth}"), "text" => format!("Text #{nth}"), _ => String::new() }
+}
+
 /// ชื่อชิ้นแบบหัวข้อ MediaInfo บนจอ · Audio #2 · ไฟล์แนบใช้ชื่อของมัน · เดิมข้อความผิดพลาดบอกชนิดภาษาอังกฤษตัวเล็ก (audio) ไม่ตรงกับหัวข้อบนจอ (ผู้ช่วยตรวจสเปกเจอ)
 fn title_of(it: &Item) -> String {
     match it.kind.as_str() {
-        "video" => "Video".to_string(), "audio" => format!("Audio #{}", it.nth), "text" => format!("Text #{}", it.nth), "menu" => "Menu".into(),
-        "tags" => "แท็ก".into(), "ogm" => "Chapter แบบ OGM".into(), "cue" => "CUE sheet".into(), "timestamps" => format!("เวลาของแต่ละเฟรม {}", title_of(&Item { kind: it.of.clone().unwrap_or_default(), ..it.clone() })),
+        "video" | "audio" | "text" => track_title(&it.kind, it.nth), "menu" => "Menu".into(),
+        "tags" => "แท็ก".into(), "ogm" => "Chapter แบบ OGM".into(), "cue" => "CUE sheet".into(), "timestamps" => format!("เวลาของแต่ละเฟรม {}", track_title(track_kind(it), it.nth)),
         _ => it.name.clone().unwrap_or_default(),
     }
 }
@@ -228,20 +237,29 @@ fn title_of(it: &Item) -> String {
 /// ปรับชิ้นให้ตรงกับไฟล์นี้ตอนแยกหลายไฟล์ · คืน None เมื่อไฟล์นี้ไม่มีชิ้นนั้น
 fn fit_item(j: &Value, info: &ExtractInfo, it: &Item) -> Option<Item> {
     let mut x = it.clone();
-    let track_kind = if it.kind == "timestamps" { it.of.clone().unwrap_or_default() } else { it.kind.clone() };
     match it.kind.as_str() {
         "menu" | "ogm" | "cue" => return info.chapters.then_some(x),
         "tags" => return info.tags.then_some(x),
         "video" | "audio" | "text" | "timestamps" => {}
         _ => return None,
     }
-    let want = match track_kind.as_str() { "video" => "video", "audio" => "audio", _ => "subtitles" };
-    let t = j["tracks"].as_array()?.iter().filter(|t| t["type"] == want).nth(it.nth.checked_sub(1)?)?;
+    let t = find_track(j, track_kind(it), it.nth)?;
     x.lang = short_lang(t["properties"]["language_ietf"].as_str().or(t["properties"]["language"].as_str()).unwrap_or(""));
     if it.kind != "timestamps" {
         let raw = if is_raw_video(&it.ext) { Some(it.ext.as_str()) } else { None };
-        x.ext = ext_of_codec(&track_kind, t["properties"]["codec_id"].as_str().unwrap_or(""), raw);
+        x.ext = ext_of_codec(&it.kind, t["properties"]["codec_id"].as_str().unwrap_or(""), raw);
     }
+    Some(x)
+}
+
+/// ชิ้นที่พร้อมแยกของไฟล์นี้ · None = แยกหลายไฟล์แล้วไฟล์นี้ไม่มีชิ้นนั้น
+pub(crate) fn ready_item(j: Option<&Value>, info: &ExtractInfo, it: &Item, batch: bool, src_mkv: bool) -> Option<Item> {
+    let fit = j.and_then(|j| fit_item(j, info, it));
+    if batch { return fit; }
+    let mut x = it.clone();
+    // ไฟล์ MKV ไฟล์เดียวใช้ตารางนามสกุลเดียวกับแยกหลายไฟล์ (codec id ของ mkvmerge) ไม่ใช้ Format ของ MediaInfo (AUDIT 2026-12-12 ข้อ 45)
+    if let Some(f) = fit { x.ext = f.ext; }
+    if !src_mkv { fix_ext_for_ffmpeg(&mut x); }
     Some(x)
 }
 
@@ -342,51 +360,38 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
         let emit = |i: usize, p: f64| { let _ = app.emit("extract-progress", ExtractProgress { index: i, percent: p }); };
         let mut pending: Vec<Pending> = vec![];
         let mut pending_need = 0u64;
+        let mut taken = Taken::default();
         for (i, it0) in req.items.iter().enumerate() {
-            let mut it_fixed = it0.clone();
-            if req.batch {
-                match j.as_ref().and_then(|j| fit_item(j, &info, it0)) { Some(x) => it_fixed = x, None => { r.states[i] = "missing".into(); continue; } }
-            } else if let Some(x) = j.as_ref().and_then(|j| fit_item(j, &info, it0)) {
-                // ไฟล์ MKV ไฟล์เดียวใช้ตารางนามสกุลเดียวกับแยกหลายไฟล์ (codec id ของ mkvmerge) ไม่ใช้ Format ของ MediaInfo (AUDIT 2026-12-12 ข้อ 45)
-                it_fixed.ext = x.ext;
-            }
-            if !src_mkv { fix_ext_for_ffmpeg(&mut it_fixed); }
+            let Some(it_fixed) = ready_item(j.as_ref(), &info, it0, req.batch, src_mkv) else { r.states[i] = "missing".into(); continue; };
             let it = &it_fixed;
             let delay = if it.kind == "audio" { info.delays.get(it.nth.saturating_sub(1)).copied() } else { None };
-            let track_name = j.as_ref().and_then(|j| {
-                let k = if it.kind == "timestamps" { it.of.as_deref().unwrap_or("") } else { it.kind.as_str() };
-                let want = match k { "video" => "video", "audio" => "audio", "text" => "subtitles", _ => return None };
-                j["tracks"].as_array()?.iter().filter(|t| t["type"] == want).nth(it.nth.checked_sub(1)?)?["properties"]["track_name"].as_str().map(String::from)
-            });
+            let track_name = j.as_ref().and_then(|j| find_track(j, track_kind(it), it.nth)?["properties"]["track_name"].as_str().map(String::from));
             let vobsub = is_vobsub(src_mkv, it);
             let extra = partial_of(Path::new(""), vobsub).to_string_lossy().encode_utf16().count();
             let (name, cut) = fit_name_with(&dir, &stem, extra, &|st| out_name_with(st, it, &pattern, delay, track_name.as_deref()));
             if cut { r.notes.push(format!("{} ชื่อยาวเกินที่ Windows รับ จึงตัดท้ายชื่อหนังเป็น {name}", title_of(it))); }
-            let mut target = dir.join(name);
+            let target = dir.join(name);
             // ไฟล์ที่แยกต้องอยู่ในโฟลเดอร์ที่เลือกเท่านั้น · กันชื่อที่หลุดตัวกรอง
             if target.parent() != Some(dir.as_path()) {
                 r.states[i] = "failed".into();
                 r.error = Some(format!("แยก {} ไม่สำเร็จ ชื่อไฟล์ไม่ปลอดภัย  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", title_of(it)));
                 break;
             }
-            // VobSub เช็กชื่อชนทั้ง .idx และ .sub (BUGS ข้อ 150)
-            if let Some(hit) = finals_of(&target, vobsub).into_iter().find(|f| f.exists()) {
-                match req.policy.get(i).map(String::as_str).unwrap_or("ask") {
-                    "skip" => { r.states[i] = "skipped".into(); continue; }
-                    "number" => target = numbered_free(&target, vobsub),
-                    // ชื่อไฟล์ที่มีอยู่แล้ว ส่งกลับให้การ์ดบอกว่าไฟล์ไหนชน (ต้นแบบ ในที่เก็บมีไฟล์ … อยู่แล้ว)
-                    _ => { r.states[i] = "conflict".into(); r.files[i] = Some(hit.to_string_lossy().to_string()); continue; }
-                }
-            }
+            let (target, renamed) = match pick_name(target, vobsub, req.policy.get(i).map_or("ask", String::as_str), &taken) {
+                Pick::Use { target, renamed } => (target, renamed),
+                Pick::Skip => { r.states[i] = "skipped".into(); continue; }
+                Pick::Conflict(hit) => { r.states[i] = "conflict".into(); r.files[i] = Some(hit.to_string_lossy().to_string()); continue; }
+            };
             // ที่ว่างในไดรฟ์ · ใช้ขนาดจริงจาก mkvmerge ถ้ารู้ (AUDIT-2026-12-12 ข้อ 18 · BUGS ข้อ 443.5)
             let need = need_space(&it.kind, src_size, j.as_ref().and_then(|j| known_bytes(j, it)));
             let free = crate::app::outfile::free_space(&dir);
-            if free < need + pending_need {
+            let want = need.saturating_add(pending_need);
+            if free < want {
                 let title = title_of(it);
                 let drive = dir.to_string_lossy().chars().next().unwrap_or('?').to_ascii_uppercase();
                 let gb = |b: u64| if b >= 1 << 30 { format!("{:.1} GB", b as f64 / 1073741824.0) } else { format!("{:.0} MB", b as f64 / 1048576.0) };
                 r.states[i] = "failed".into();
-                r.error = Some(format!("แยก {title} ไม่สำเร็จ พื้นที่ในไดรฟ์ {drive} ไม่พอ  ต้องการ {} แต่เหลือ {}  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", gb(need + pending_need), gb(free)));
+                r.error = Some(format!("แยก {title} ไม่สำเร็จ พื้นที่ในไดรฟ์ {drive} ไม่พอ  ต้องการ {} แต่เหลือ {}  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", gb(want), gb(free)));
                 break;
             }
             let partial = partial_of(&target, vobsub);
@@ -396,13 +401,15 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
                 r.error = Some(format!("แยก {} ไม่สำเร็จ โฟลเดอร์ที่เก็บยาวเกินไป  กดเปลี่ยนที่เก็บเป็นโฟลเดอร์ที่สั้นกว่า แล้วลองใหม่  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", title_of(it)));
                 continue;
             }
+            taken.reserve(&target, vobsub);
+            if renamed { r.renamed.push(format!("{} ใช้ชื่อ {}", title_of(it), target.file_name().unwrap_or_default().to_string_lossy())); }
             if joins_tracks(src_mkv, it) {
-                pending_need += need;
+                pending_need = want;
                 pending.push(Pending { i, it: it.clone(), target, vobsub });
                 continue;
             }
             // ชิ้นที่ต้องแยกเดี่ยว รันกลุ่มที่รอก่อน ลำดับไฟล์ที่ได้ตามรายการเดิม
-            if !flush(&tools, &src, &mut pending, &mut r, &emit, &stop) { break; }
+            if !flush(&tools, &src, j.as_ref(), &mut pending, &mut r, &emit, &stop) { break; }
             pending_need = 0;
             match place_item(&tools, &src, it, &target, vobsub, &|p| emit(i, p), &stop) {
                 // VobSub ได้สองไฟล์ files เก็บ .idx ที่โปรแกรมอื่นเปิด pair เก็บ .sub (BUGS ข้อ 150)
@@ -421,7 +428,7 @@ pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<Ext
         }
         // กลุ่มที่ค้างท้ายรายการ หรือค้างตอนเจอชิ้นที่ทำไม่ได้ (ชิ้นก่อนหน้าที่พร้อมแล้วยังแยกให้)
         let cancelled = r.states.iter().any(|s| s == "cancelled");
-        if !cancelled { flush(&tools, &src, &mut pending, &mut r, &emit, &stop); }
+        if !cancelled { flush(&tools, &src, j.as_ref(), &mut pending, &mut r, &emit, &stop); }
         else { for p in pending { r.states[p.i] = "cancelled".into(); } }
         Ok(r)
     }).await.map_err(|e| e.to_string())?

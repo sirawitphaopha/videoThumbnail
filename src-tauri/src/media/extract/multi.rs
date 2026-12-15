@@ -26,8 +26,7 @@ pub(crate) fn joins_tracks(src_mkv: bool, it: &Item) -> bool {
 
 /// เลขแทร็กกับ codec id ของแทร็กลำดับที่ nth ในชนิดนั้น จากผล mkvmerge -J ที่อ่านครั้งเดียว
 pub(crate) fn track_in(j: &Value, kind: &str, nth: usize) -> Option<(u64, String)> {
-    let want = match kind { "video" => "video", "audio" => "audio", _ => "subtitles" };
-    let t = j["tracks"].as_array()?.iter().filter(|x| x["type"] == want).nth(nth.checked_sub(1)?)?;
+    let t = find_track(j, kind, nth)?;
     Some((t["id"].as_u64()?, t["properties"]["codec_id"].as_str().unwrap_or("").to_string()))
 }
 
@@ -62,15 +61,20 @@ pub(crate) fn move_made(made: &[PathBuf], target: &Path) -> Result<Vec<PathBuf>,
 /// ผลของกลุ่ม · done ไฟล์ปลายทางของชิ้นที่ย้ายเสร็จเรียงตามกลุ่ม · moveErr ย้ายชิ้นถัดไปไม่สำเร็จ (ชิ้นที่ยังไม่ย้ายลบไฟล์ทำค้างแล้ว)
 pub struct Many { pub done: Vec<Vec<PathBuf>>, pub move_err: Option<ToolFail> }
 
-pub fn place_many(tools: &Path, src: &Path, group: &[Pending], on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Many>, ToolFail> {
+/// j ผล mkvmerge -J ที่ extract_start อ่านไว้แล้ว ไม่อ่านไฟล์ซ้ำ · None = รอบแรกอ่านไม่ได้ อ่านใหม่ให้ได้สาเหตุมาบอก
+pub fn place_many(tools: &Path, src: &Path, j: Option<&Value>, group: &[Pending], on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Many>, ToolFail> {
     if let [one] = group {
         return Ok(match place_item(tools, src, &one.it, &one.target, one.vobsub, on, stop)? { Placed::Done(f) => Some(Many { done: vec![f], move_err: None }), Placed::Cancelled => None });
     }
-    let j = mkv_json(tools, src)?;
+    let fresh;
+    let j = match j {
+        Some(j) => j,
+        None => { fresh = mkv_json(tools, src)?; &fresh }
+    };
     let mut specs: Vec<(u64, PathBuf)> = vec![];
     let mut outs_each: Vec<Vec<PathBuf>> = vec![];
     for p in group {
-        let (id, codec) = track_in(&j, &p.it.kind, p.it.nth).ok_or_else(|| ToolFail::from(format!("ไม่เจอแทร็กที่ {} ในไฟล์", p.it.nth)))?;
+        let (id, codec) = track_in(j, &p.it.kind, p.it.nth).ok_or_else(|| ToolFail::from(format!("ไม่เจอแทร็กที่ {} ในไฟล์", p.it.nth)))?;
         let partial = partial_of(&p.target, p.vobsub);
         // ดูจากชนิดแทร็กจริง ไม่พึ่งนามสกุลที่หน้าจอส่งมา (แบบ extract_one)
         let outs = if codec.eq_ignore_ascii_case("S_VOBSUB") { vobsub_outputs(&partial) } else { vec![partial.clone()] };
@@ -101,13 +105,13 @@ pub fn place_many(tools: &Path, src: &Path, group: &[Pending], on: &dyn Fn(f64),
 }
 
 /// รันชิ้นที่รอรวมแล้วจดผลลงผลรวมของงาน · คืน false เมื่อต้องหยุดทั้งงาน (กดหยุด หรือไม่สำเร็จ)
-pub(crate) fn flush(tools: &Path, src: &Path, pending: &mut Vec<Pending>, r: &mut ExtractResult, emit: &dyn Fn(usize, f64), stop: &dyn Fn() -> bool) -> bool {
+pub(crate) fn flush(tools: &Path, src: &Path, j: Option<&Value>, pending: &mut Vec<Pending>, r: &mut ExtractResult, emit: &dyn Fn(usize, f64), stop: &dyn Fn() -> bool) -> bool {
     if pending.is_empty() { return true; }
     let group = std::mem::take(pending);
     // ความคืบหน้าของคำสั่งเดียวคือของทุกชิ้นในกลุ่ม
     let on = |pct: f64| for p in &group { emit(p.i, pct); };
     let names = || group.iter().map(|p| title_of(&p.it)).collect::<Vec<_>>().join(" ");
-    match place_many(tools, src, &group, &on, stop) {
+    match place_many(tools, src, j, &group, &on, stop) {
         Ok(Some(m)) => {
             for (p, fs) in group.iter().zip(&m.done) {
                 r.states[p.i] = "done".into();

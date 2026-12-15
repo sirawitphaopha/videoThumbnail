@@ -2,15 +2,31 @@
 use super::*;
 use sha2::Digest;
 
-fn tools() -> PathBuf {
+pub(super) fn tools() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools")
 }
-fn movie() -> PathBuf {
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("test-media").join("สร้าง").join("หนัง").join("ดาวเหนือ (2023).mkv");
-    assert!(p.exists(), "ไม่มีไฟล์ทดสอบ รัน node scripts/make-test-media.mjs ก่อน");
-    p
+/// ไฟล์ทดสอบ · ไม่มีไฟล์ = เทสล้มพร้อมบอกวิธีสร้าง · ข้ามได้เฉพาะตั้ง MOVIE_SHELF_SKIP_MEDIA=1 แบบเทสส่วนอื่น (app/tools_tests.rs)
+fn media(folder: &str, name: &str) -> Option<PathBuf> {
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("test-media").join("สร้าง").join(folder).join(name);
+    if p.exists() { return Some(p); }
+    assert_eq!(std::env::var("MOVIE_SHELF_SKIP_MEDIA").as_deref(), Ok("1"), "ไม่มีไฟล์ทดสอบ {} · รัน node scripts/make-test-media.mjs ก่อน", p.display());
+    None
 }
-fn sha(p: &Path) -> String {
+fn movie() -> Option<PathBuf> { media("หนัง", "ดาวเหนือ (2023).mkv") }
+
+/// โฟลเดอร์ชั่วคราวที่ลบตัวเองตอนจบ แม้เทสล้มกลางทาง
+pub(super) struct Temp(PathBuf);
+impl Temp {
+    pub(super) fn new(name: &str) -> Temp {
+        let d = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        Temp(d)
+    }
+}
+impl std::ops::Deref for Temp { type Target = Path; fn deref(&self) -> &Path { &self.0 } }
+impl Drop for Temp { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+pub(super) fn sha(p: &Path) -> String {
     crate::media::probe::hex(&sha2::Sha256::digest(std::fs::read(p).unwrap()))
 }
 
@@ -73,11 +89,9 @@ fn long_series_paths_fit_and_names_keep_dots() {
 /// แยกแท็ก chapter แบบ OGM CUE sheet และเวลาของแต่ละเฟรมจากหนังทดสอบได้ไฟล์จริง · ดีเลย์ของเสียงจาก minimum_timestamp · ปรับชิ้นตอนแยกหลายไฟล์ (BUGS ข้อ 130)
 #[test]
 fn gmkv_style_extras() {
-    let src = movie();
+    let Some(src) = movie() else { return };
     let before = sha(&src);
-    let d = std::env::temp_dir().join(format!("ชั้นหนัง-แยกแบบ-gmkv-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = Temp::new("ชั้นหนัง-แยกแบบ-gmkv");
     let j = mkv_json(&tools(), &src).unwrap();
     let info = info_of(&j);
     assert!(info.mkv && info.tags && info.chapters, "{info:?}");
@@ -109,7 +123,6 @@ fn gmkv_style_extras() {
     assert_eq!(fit_item(&j, &info, &Item { kind: "text".into(), nth: 2, ext: "srt".into(), lang: None, name: None, of: None }).unwrap().ext, "ass");
     assert_eq!(fit_item(&j, &info, &Item { kind: "audio".into(), nth: 1, ext: "x".into(), lang: None, name: None, of: None }).unwrap().lang.as_deref(), Some("th"));
     assert_eq!(sha(&src), before, "ไฟล์หนังเดิมต้องไม่ถูกแตะ");
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 /// ชื่อไฟล์แนบที่ตั้งใจทำมาให้หลุดโฟลเดอร์ เหลือแค่ชื่อส่วนท้ายที่ปลอดภัย (ผู้ช่วยตรวจโค้ดข้อ 5)
@@ -155,26 +168,21 @@ fn ffmpeg_extensions_match_what_is_written() {
 /// ซับ mov_text ใน MP4 แยกเป็น SRT ได้ไฟล์ SRT จริง (เดิม -c copy ตัวเขียน srt ไม่รับ mov_text)
 #[test]
 fn mp4_mov_text_extracts_as_real_srt() {
-    let src = movie().parent().unwrap().join("The Last Orchard (2022).mp4");
-    let d = std::env::temp_dir().join(format!("ชั้นหนัง-แยกซับ-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let Some(src) = media("หนัง", "The Last Orchard (2022).mp4") else { return };
+    let d = Temp::new("ชั้นหนัง-แยกซับ");
     let out = d.join("sub.srt");
     let it = Item { kind: "text".into(), nth: 1, ext: "srt".into(), lang: None, name: None, of: None };
     assert!(matches!(extract_one(&tools(), &src, &it, &out, &|_| {}, &|| false).unwrap(), Done::Ok(_)));
     let t = std::fs::read_to_string(&out).unwrap();
     assert!(t.contains("-->") && t.trim_start().starts_with('1'), "ต้องได้ SRT จริง: {}", t.chars().take(80).collect::<String>());
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 /// AUDIT 12 พ.ย. 2569 ข้อ 17 หนัง MP4 ที่มีบทและมีซับ แยกบทต้องได้ Matroska XML ที่ mkvmerge อ่านได้ครบทุกบท
 /// เดิมได้ซับแทร็กแรกเป็นไฟล์ Matroska ใต้ชื่อ .chapters.xml · ชนิดที่ไม่ใช่สตรีม (ไฟล์แนบ) ต้องบอกว่าแยกไม่ได้ ไม่หยิบซับมาแทน
 #[test]
 fn mp4_chapters_extract_as_matroska_xml() {
-    let src = movie().parent().unwrap().join("The Last Orchard (2022).mp4");
-    let d = std::env::temp_dir().join(format!("ชั้นหนัง-แยกบท-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let Some(src) = media("หนัง", "The Last Orchard (2022).mp4") else { return };
+    let d = Temp::new("ชั้นหนัง-แยกบท");
     let meta = d.join("meta.txt");
     std::fs::write(&meta, ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=4000\ntitle=เปิดเรื่อง\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4000\nEND=8000\ntitle=ฉาก <สอง> & จบ\n").unwrap();
     let mp4 = d.join("มีบท.mp4");
@@ -201,15 +209,12 @@ fn mp4_chapters_extract_as_matroska_xml() {
     let e = extract_one(&tools(), &mp4, &Item { kind: "attachment".into(), nth: 1, ext: "ttf".into(), lang: None, name: Some("a.ttf".into()), of: None }, &d.join("a.ttf"), &|_| {}, &|| false).err().unwrap_or_default().why;
     assert!(e.contains("ไม่ใช่ MKV"), "{e}");
     assert!(!d.join("a.ttf").exists());
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 #[test]
 fn extracted_tracks_match_mkvextract_and_source_untouched() {
-    let d = std::env::temp_dir().join(format!("ชั้นหนัง-แยก-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    let src = movie();
+    let d = Temp::new("ชั้นหนัง-แยก");
+    let Some(src) = movie() else { return };
     let before = sha(&src);
     for (kind, nth, ext) in [("audio", 2, "ac3"), ("text", 1, "srt"), ("text", 2, "ass")] {
         let it = Item { kind: kind.into(), nth, ext: ext.into(), lang: None, name: None, of: None };
@@ -233,10 +238,9 @@ fn extracted_tracks_match_mkvextract_and_source_untouched() {
     assert_eq!(sha(&src), before, "ไฟล์หนังเดิมต้องไม่ถูกแตะ");
     // ชื่อชนต่อท้ายเลข 2 ไม่ทับ
     assert_eq!(numbered(&v), d.join("video 2.mkv"));
-    let _ = std::fs::remove_dir_all(&d);
 }
 
-fn names_in(d: &Path) -> Vec<String> {
+pub(super) fn names_in(d: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect();
     v.sort();
     v
@@ -247,12 +251,9 @@ fn names_in(d: &Path) -> Vec<String> {
 /// ต้องได้ .idx กับ .sub ชื่อถูก เนื้อไฟล์ตรงกับที่ mkvextract แยกเอง ไม่มีไฟล์ชั่วคราวค้าง ไฟล์หนังไม่ถูกแตะ
 #[test]
 fn vobsub_extracts_as_idx_and_sub_pair() {
-    let src = movie().parent().unwrap().parent().unwrap().join("เสียงซับ").join("ซับรูป (2024).mkv");
-    assert!(src.exists(), "ไม่มีไฟล์ทดสอบ ซับรูป (2024).mkv รัน node scripts/make-test-media.mjs ก่อน");
+    let Some(src) = media("เสียงซับ", "ซับรูป (2024).mkv") else { return };
     let before = sha(&src);
-    let d = std::env::temp_dir().join(format!("ชั้นหนัง-แยกvobsub-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = Temp::new("ชั้นหนัง-แยกvobsub");
     let it = Item { kind: "text".into(), nth: 2, ext: "sub".into(), lang: Some("en".into()), name: None, of: None };
     assert!(is_vobsub(true, &it) && !is_vobsub(false, &it), "ไฟล์ที่ไม่ใช่ MKV แยกด้วย ffmpeg เป็น Matroska ไฟล์เดียว");
     let name = out_name("ซับรูป (2024)", &it);
@@ -287,7 +288,6 @@ fn vobsub_extracts_as_idx_and_sub_pair() {
         _ => panic!("ต้องแยกได้"),
     }
     assert_eq!(sha(&src), before, "ไฟล์หนังเดิมต้องไม่ถูกแตะ");
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 /// BUGS ข้อ 150 กับไฟล์จริงของพี่กัน Shin Godzilla ซับ VobSub อังกฤษ (Text #1) กับญี่ปุ่น (Text #2) · ไฟล์ใหญ่ ไม่ขึ้น git รันเฉพาะตอนตั้งตัวแปร
@@ -318,19 +318,17 @@ fn godzilla_vobsub_pair() {
 /// VobSub เช็กชื่อชนทั้งสองไฟล์ ต่อท้ายเลขจนว่างทั้งคู่ · ย้ายไม่ได้กลางทาง ลบไฟล์ของเราที่ย้ายไปแล้วและไฟล์ชั่วคราว ไม่แตะไฟล์ที่มีอยู่ก่อน (BUGS ข้อ 150)
 #[test]
 fn vobsub_conflicts_check_both_files() {
-    let src = movie().parent().unwrap().parent().unwrap().join("เสียงซับ").join("ซับรูป (2024).mkv");
-    let d = std::env::temp_dir().join(format!("ชั้นหนัง-แยกvobsub-ชน-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let Some(src) = media("เสียงซับ", "ซับรูป (2024).mkv") else { return };
+    let d = Temp::new("ชั้นหนัง-แยกvobsub-ชน");
     let target = d.join("ก.Text2.en.sub");
     assert_eq!(finals_of(&target, true), vec![d.join("ก.Text2.en.idx"), target.clone()]);
     assert_eq!(finals_of(&target, false), vec![target.clone()]);
     // มีแค่ .idx ของเดิม ก็ถือว่าชน
     std::fs::write(d.join("ก.Text2.en.idx"), "ของเดิม").unwrap();
     assert!(finals_of(&target, true).iter().any(|f| f.exists()));
-    assert_eq!(numbered_free(&target, true), d.join("ก.Text2.en 2.sub"));
+    assert_eq!(numbered_free(&target, true, &Taken::default()), d.join("ก.Text2.en 2.sub"));
     std::fs::write(d.join("ก.Text2.en 2.idx"), "ของเดิม").unwrap();
-    assert_eq!(numbered_free(&target, true), d.join("ก.Text2.en 3.sub"), "เลข 2 มี .idx แล้ว ต้องข้ามไปเลข 3");
+    assert_eq!(numbered_free(&target, true, &Taken::default()), d.join("ก.Text2.en 3.sub"), "เลข 2 มี .idx แล้ว ต้องข้ามไปเลข 3");
     assert_eq!(numbered(&target), d.join("ก.Text2.en 2.sub"), "ชิ้นอื่นดูแค่ไฟล์เดียวแบบเดิม");
     // ไฟล์ .idx โผล่มาก่อนย้าย ย้ายไม่ทับ ไม่เหลือ .sub ครึ่งคู่ ไม่มีไฟล์ชั่วคราวค้าง ไฟล์ของเดิมไม่ถูกแตะ
     let it = Item { kind: "text".into(), nth: 2, ext: "sub".into(), lang: Some("en".into()), name: None, of: None };
@@ -342,16 +340,13 @@ fn vobsub_conflicts_check_both_files() {
     let t2 = d.join("ข.sub");
     assert!(matches!(place_item(&tools(), &src, &it, &t2, true, &|_| {}, &|| true), Ok(Placed::Cancelled)));
     assert_eq!(names_in(&d), vec!["ก.Text2.en 2.idx", "ก.Text2.en.idx"]);
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 /// เครื่องมือล้มจริง ข้อความบนการ์ดเป็นประโยคไทย ไม่มีแค่รหัส และมีข้อความของเครื่องมือไว้ใส่ปุ่ม ⓘ (BUGS ข้อ 150)
 #[test]
 fn tool_failures_explain_in_thai() {
-    let src = movie();
-    let d = std::env::temp_dir().join(format!("ชั้นหนัง-แยกพัง-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let Some(src) = movie() else { return };
+    let d = Temp::new("ชั้นหนัง-แยกพัง");
     // ที่เก็บเป็นไฟล์ ไม่ใช่โฟลเดอร์ เครื่องมือสร้างไฟล์ปลายทางไม่ได้
     let blk = d.join("ไม่ใช่โฟลเดอร์");
     std::fs::write(&blk, "x").unwrap();
@@ -369,7 +364,6 @@ fn tool_failures_explain_in_thai() {
     let vs = Item { kind: "text".into(), nth: 2, ext: "sub".into(), lang: None, name: None, of: None };
     assert!(place_item(&tools(), &img, &vs, &blk.join("ข.sub"), true, &|_| {}, &|| false).is_err());
     assert_eq!(names_in(&d), vec!["ไม่ใช่โฟลเดอร์"]);
-    let _ = std::fs::remove_dir_all(&d);
 }
 
 /// ข้อความจริงที่เครื่องมือพิมพ์ (จับจาก mkvextract กับ ffmpeg ที่แนบมา 16 พ.ย. 2569) แปลเป็นสาเหตุภาษาไทยได้ · แปลไม่ได้ใส่บรรทัดสุดท้ายไว้ให้ปุ่ม ⓘ

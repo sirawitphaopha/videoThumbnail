@@ -1,6 +1,5 @@
 //! แยกแทร็กทีละรายการ นามสกุลตาม codec ชื่อไฟล์ที่ว่าง หาแทร็กใน MKV VobSub ไฟล์ชั่วคราว
 //! แยกจาก extract/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 use crate::app::lock::LockExt;
 use super::*;
 
@@ -30,7 +29,10 @@ pub(crate) fn ext_of_codec(kind: &str, codec_id: &str, raw_video: Option<&str>) 
 /// ชื่อไฟล์แนบใน MKV เป็นข้อความอะไรก็ได้ (เช่น `x\..\..\Startup\a.cmd`) · เอาเฉพาะชื่อส่วนท้าย ตัดอักษรที่ Windows ห้ามในชื่อไฟล์และอักษรควบคุม
 /// ชื่อว่าง ชื่อสงวน หรือเหลือแต่จุด ใช้ attachment<n>.<ext> แทน · เดิมใช้ชื่อตรง ๆ แยกแล้วไฟล์ไปโผล่นอกโฟลเดอร์ที่เลือกได้ (ผู้ช่วยตรวจโค้ดเจอ)
 pub(crate) fn safe_att_name(it: &Item) -> String {
-    let fallback = || format!("attachment{}.{}", it.nth, it.ext);
+    let fallback = || {
+        let ext: String = it.ext.chars().filter(char::is_ascii_alphanumeric).collect();
+        format!("attachment{}.{}", it.nth, if ext.is_empty() { "bin" } else { &ext })
+    };
     let Some(raw) = it.name.as_deref() else { return fallback() };
     let last = raw.rsplit(['/', '\\']).next().unwrap_or("");
     let clean: String = last.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
@@ -67,7 +69,7 @@ pub fn fix_ext_for_ffmpeg(it: &mut Item) {
 /// ชื่อชนต่อท้าย 2 3 (ตั้งชื่อใหม่ต่อท้ายเลข 2) · งานจริงใช้ numbered_free (เทสใช้)
 #[cfg(test)]
 pub fn numbered(p: &Path) -> PathBuf {
-    numbered_free(p, false)
+    numbered_free(p, false, &Taken::default())
 }
 
 /// ไฟล์ปลายทางทุกไฟล์ของชิ้นนี้ · VobSub คือ .idx กับ .sub ชื่อเดียวกัน (BUGS ข้อ 150) · ชิ้นอื่นไฟล์เดียว
@@ -75,12 +77,64 @@ pub fn finals_of(target: &Path, vobsub: bool) -> Vec<PathBuf> {
     if vobsub { vec![target.with_extension("idx"), target.with_extension("sub")] } else { vec![target.to_path_buf()] }
 }
 
-/// ต่อท้ายเลขจนชื่อว่าง · VobSub ต้องว่างทั้ง .idx และ .sub ไม่งั้นได้คู่ที่ไฟล์หนึ่งเป็นของเรื่องอื่น
-pub fn numbered_free(p: &Path, vobsub: bool) -> PathBuf {
+/// ชื่อที่ชิ้นก่อนหน้าในรอบนี้จองไว้ · ชิ้นที่รอรวมเข้าคำสั่งเดียวยังไม่อยู่บนดิสก์ ดูแค่ดิสก์แล้วสองแทร็กได้ชื่อเดียวกัน
+/// mkvextract ไม่ยอมเขียนสองแทร็กลงไฟล์เดียว ทั้งกลุ่มแยกไม่สำเร็จ (เกิดเมื่อรูปแบบชื่อไม่มี {Number} · BUGS ข้อ 601.9.1)
+#[derive(Default)]
+pub struct Taken(std::collections::HashSet<String>);
+
+impl Taken {
+    /// Windows ไม่แยกตัวเล็กตัวใหญ่
+    fn key(p: &Path) -> String { p.to_string_lossy().to_lowercase() }
+    pub fn reserve(&mut self, target: &Path, vobsub: bool) { self.0.extend(finals_of(target, vobsub).iter().map(|f| Self::key(f))); }
+    fn has(&self, f: &Path) -> bool { self.0.contains(&Self::key(f)) }
+}
+
+/// ชื่อที่จะใช้ของชิ้นหนึ่ง
+#[derive(Debug, PartialEq)]
+pub enum Pick {
+    /// renamed = ชนกับชิ้นอื่นในรอบเดียวกัน ต่อท้ายเลขให้เอง ต้องบอกผู้ใช้
+    Use { target: PathBuf, renamed: bool },
+    Skip,
+    /// มีไฟล์นี้บนดิสก์อยู่แล้ว ให้ผู้ใช้เลือก
+    Conflict(PathBuf),
+}
+
+/// เลือกชื่อ · ชนไฟล์บนดิสก์ทำตาม policy ที่ผู้ใช้เลือก · ชนกันเองในรอบนี้ต่อท้ายเลขให้เลย ไม่มีไฟล์เดิมให้ผู้ใช้ตัดสิน
+pub fn pick_name(target: PathBuf, vobsub: bool, policy: &str, taken: &Taken) -> Pick {
+    // VobSub เช็กชื่อชนทั้ง .idx และ .sub (BUGS ข้อ 150)
+    let finals = finals_of(&target, vobsub);
+    if let Some(hit) = finals.iter().find(|f| f.exists()) {
+        return match policy {
+            "skip" => Pick::Skip,
+            "number" => Pick::Use { target: numbered_free(&target, vobsub, taken), renamed: false },
+            // ชื่อไฟล์ที่มีอยู่แล้ว ส่งกลับให้การ์ดบอกว่าไฟล์ไหนชน (ต้นแบบ ในที่เก็บมีไฟล์ … อยู่แล้ว)
+            _ => Pick::Conflict(hit.clone()),
+        };
+    }
+    if finals.iter().any(|f| taken.has(f)) {
+        return Pick::Use { target: numbered_free(&target, vobsub, taken), renamed: true };
+    }
+    Pick::Use { target, renamed: false }
+}
+
+/// ต่อท้ายเลขจนชื่อว่างทั้งบนดิสก์และในรอบนี้ · VobSub ต้องว่างทั้ง .idx และ .sub ไม่งั้นได้คู่ที่ไฟล์หนึ่งเป็นของเรื่องอื่น
+pub fn numbered_free(p: &Path, vobsub: bool, taken: &Taken) -> PathBuf {
     let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
     let dir = p.parent().unwrap_or(Path::new(""));
-    (2..).map(|n| dir.join(format!("{stem} {n}{ext}"))).find(|x| finals_of(x, vobsub).iter().all(|f| !f.exists())).unwrap()
+    // เลขไม่มีวันหมด ค่าสำรองไม่ถูกใช้ · ถึงใช้ก็ไม่ทับไฟล์เดิม ตัวย้ายเป็นแบบไม่เขียนทับ
+    (2u64..).map(|n| dir.join(format!("{stem} {n}{ext}"))).find(|x| finals_of(x, vobsub).iter().all(|f| !f.exists() && !taken.has(f))).unwrap_or_else(|| p.to_path_buf())
+}
+
+/// ชนิดแทร็กของชิ้นนี้ video audio text · ชิ้นเวลาของแต่ละเฟรมดูที่ of ไม่บอกถือเป็นภาพ
+pub(crate) fn track_kind(it: &Item) -> &str {
+    if it.kind == "timestamps" { it.of.as_deref().unwrap_or("video") } else { &it.kind }
+}
+
+/// แทร็กลำดับที่ nth (เริ่ม 1) ของชนิดนั้นในผล mkvmerge -J · ที่เดียวของทั้งโมดูล · ชนิดอื่นที่ไม่ใช่ภาพ เสียง ซับ ได้ None
+pub(crate) fn find_track<'a>(j: &'a Value, kind: &str, nth: usize) -> Option<&'a Value> {
+    let want = match kind { "video" => "video", "audio" => "audio", "text" => "subtitles", _ => return None };
+    j["tracks"].as_array()?.iter().filter(|t| t["type"] == want).nth(nth.checked_sub(1)?)
 }
 
 /// เลขแทร็กของ mkvmerge (เริ่ม 0) ของแทร็กลำดับที่ nth ในชนิดนั้น
@@ -90,16 +144,12 @@ fn mkv_track_id(tools: &Path, file: &Path, kind: &str, nth: usize) -> Result<u64
 
 /// เลขแทร็กของ mkvmerge กับ codec id ของ Matroska (ซับ VobSub คือ S_VOBSUB · BUGS ข้อ 150)
 fn mkv_track(tools: &Path, file: &Path, kind: &str, nth: usize) -> Result<(u64, String), String> {
-    let j = mkv_json(tools, file)?;
-    let want = match kind { "video" => "video", "audio" => "audio", _ => "subtitles" };
-    j["tracks"].as_array().and_then(|t| t.iter().filter(|x| x["type"] == want).nth(nth.checked_sub(1)?))
-        .and_then(|x| Some((x["id"].as_u64()?, x["properties"]["codec_id"].as_str().unwrap_or("").to_string())))
-        .ok_or_else(|| format!("ไม่เจอแทร็กที่ {nth} ในไฟล์"))
+    track_in(&mkv_json(tools, file)?, kind, nth).ok_or_else(|| format!("ไม่เจอแทร็กที่ {nth} ในไฟล์"))
 }
 
 fn mkv_attachment_id(tools: &Path, file: &Path, nth: usize) -> Result<u64, String> {
     let j = mkv_json(tools, file)?;
-    j["attachments"].as_array().and_then(|a| a.get(nth - 1)).and_then(|x| x["id"].as_u64()).ok_or_else(|| "ไม่เจอไฟล์แนบ".into())
+    j["attachments"].as_array().and_then(|a| a.get(nth.checked_sub(1)?)).and_then(|x| x["id"].as_u64()).ok_or_else(|| "ไม่เจอไฟล์แนบ".into())
 }
 
 /// เลขสตรีมของ ffmpeg กับชนิดข้อมูล ของแทร็กลำดับที่ nth ในชนิดนั้น (ไม่นับรูปปก)
@@ -108,7 +158,7 @@ fn ff_stream(tools: &Path, file: &Path, kind: &str, nth: usize) -> Result<(u64, 
     let j = tool_json("ffprobe", &out)?;
     // ชนิดอื่น (บท ไฟล์แนบ) ไม่ใช่สตรีมของ ffmpeg · เดิมนับเป็นซับ ติ๊กบทของ MP4 ได้ซับแทร็กแรกใต้ชื่อ .chapters.xml (AUDIT 12 พ.ย. 2569 ข้อ 17)
     let want = match kind { "video" => "video", "audio" => "audio", "text" => "subtitle", k => return Err(format!("แยก {k} จากไฟล์ที่ไม่ใช่ MKV ด้วยวิธีนี้ไม่ได้")) };
-    j["streams"].as_array().and_then(|s| s.iter().filter(|x| x["codec_type"] == want && x["disposition"]["attached_pic"].as_i64() != Some(1)).nth(nth - 1))
+    j["streams"].as_array().and_then(|s| s.iter().filter(|x| x["codec_type"] == want && x["disposition"]["attached_pic"].as_i64() != Some(1)).nth(nth.checked_sub(1)?))
         .and_then(|x| Some((x["index"].as_u64()?, x["codec_name"].as_str().unwrap_or("").to_string()))).ok_or_else(|| format!("ไม่เจอแทร็กที่ {nth} ในไฟล์"))
 }
 
@@ -149,6 +199,17 @@ fn keep_tail(buf: &std::sync::Mutex<Vec<String>>, text: &str) {
     if n > 60 { b.drain(..n - 60); }
 }
 
+/// อ่านท่อของเครื่องมือทีละบรรทัดจนหมด ใช้แรมแค่บรรทัดเดียว · ตัวอักษรที่ไม่ใช่ UTF-8 เปลี่ยนเป็นตัวแทน แล้วอ่านต่อ
+/// ไม่ใช้ lines() ที่หยุดตรงบรรทัดเพี้ยน สาเหตุที่พิมพ์ต่อจากนั้นหาย (BUGS ข้อ 601.9.1)
+pub(crate) fn each_line(pipe: impl std::io::Read, mut f: impl FnMut(&str)) {
+    let mut r = BufReader::new(pipe);
+    let mut buf = Vec::new();
+    while r.read_until(b'\n', &mut buf).is_ok_and(|n| n > 0) {
+        f(String::from_utf8_lossy(&buf).trim_end_matches(['\r', '\n']));
+        buf.clear();
+    }
+}
+
 /// แยกหนึ่งชิ้นลง partial · ความคืบหน้า 0–100 · stop = กดหยุด
 /// ซับ VobSub ของ MKV ได้สองไฟล์ตาม vobsub_outputs(partial) · ไม่สำเร็จบอกสาเหตุเป็นประโยคไทยจากข้อความของเครื่องมือ (BUGS ข้อ 150)
 pub fn extract_one(tools: &Path, file: &Path, it: &Item, partial: &Path, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Done, ToolFail> {
@@ -174,7 +235,7 @@ pub fn extract_one(tools: &Path, file: &Path, it: &Item, partial: &Path, on: &dy
             "ogm" => ("mkvextract", vec!["--gui-mode".into(), file.into(), "chapters".into(), "--simple".into(), partial.into()]),
             "cue" => ("mkvextract", vec!["--gui-mode".into(), file.into(), "cuesheet".into(), partial.into()]),
             "timestamps" => {
-                let id = mkv_track_id(tools, file, it.of.as_deref().unwrap_or("video"), it.nth)?;
+                let id = mkv_track_id(tools, file, track_kind(it), it.nth)?;
                 let mut t = OsString::from(format!("{id}:"));
                 t.push(partial.as_os_str());
                 ("mkvextract", vec!["--gui-mode".into(), file.into(), "timestamps_v2".into(), t])
@@ -224,30 +285,29 @@ pub(crate) fn run_job(tools: &Path, tool: &str, args: &[OsString], outs: Vec<Pat
     let mut child = tool_command(tools, tool, args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("เรียก {tool} ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
-    let out = child.stdout.take().unwrap();
-    let err = child.stderr.take().unwrap();
+    let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(format!("อ่านผลจาก {tool} ไม่ได้").into());
+    };
     let msgs = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let (tx, rx) = std::sync::mpsc::channel::<f64>();
     let m1 = msgs.clone();
     let is_ff = tool == "ffmpeg";
     let reader = std::thread::spawn(move || {
-        for l in BufReader::new(out).lines().map_while(Result::ok) {
+        each_line(out, |l| {
             if let Some(p) = l.strip_prefix("#GUI#progress ").and_then(|v| v.trim_end_matches('%').parse::<f64>().ok()) {
                 let _ = tx.send(p);
             } else if is_ff {
                 // stdout ของ ffmpeg มีแต่บรรทัดความคืบหน้า ข้อผิดพลาดออกทาง stderr
-                if let Some(p) = ff_dur.and_then(|d| ff_progress(&l, d)) { let _ = tx.send(p); }
+                if let Some(p) = ff_dur.and_then(|d| ff_progress(l, d)) { let _ = tx.send(p); }
             } else {
-                keep_tail(&m1, &l);
+                keep_tail(&m1, l);
             }
-        }
+        });
     });
     let m2 = msgs.clone();
-    let err_reader = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = std::io::Read::read_to_end(&mut BufReader::new(err), &mut buf);
-        keep_tail(&m2, &String::from_utf8_lossy(&buf));
-    });
+    let err_reader = std::thread::spawn(move || each_line(err, |l| keep_tail(&m2, l)));
     let clean = |outs: &[PathBuf]| for p in outs { let _ = std::fs::remove_file(p); };
     loop {
         while let Ok(p) = rx.try_recv() {
