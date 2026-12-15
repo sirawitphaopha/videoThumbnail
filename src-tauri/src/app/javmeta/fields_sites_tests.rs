@@ -1,6 +1,6 @@
 //! ตัวอ่านแต่ละเว็บได้ช่องความยาว คะแนน เรื่องย่อ รูปนักแสดง สำหรับ .nfo แบบ Javinizer (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1)
 //! ตัวอย่างหน้าเว็บเขียนตามโครงที่ Javinizer กับ JavSP อ่าน ยังไม่ได้เทียบกับหน้าจริงของทุกเว็บ ต้องลองดึงจริงบนคอม
-use super::fetch_html::{parse_javdb_detail, parse_javlibrary_detail, parse_mgstage_detail};
+use super::fetch_html::{attr_value, push_actress, parse_javdb_detail, parse_javlibrary_detail, parse_mgstage_detail, real_date};
 use super::fetch_javbus::parse_javbus_detail;
 use super::fetch_json::{parse_fanza_json, parse_r18dev_json};
 
@@ -68,4 +68,46 @@ fn javlibrary_length_and_score() {
     let m = parse_javlibrary_detail(h, "m", "SSIS-001").ok().unwrap_or_default();
     assert_eq!(m.runtime, "120");
     assert_eq!(m.rating, "7.8", "เต็ม 10 อยู่แล้ว");
+}
+
+/// ช่องคะแนนของ JavDB มีดาวเป็น span ซ้อนข้างใน ต้องได้ตัวเลข ไม่ใช่ค่าว่าง (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn javdb_rating_with_star_span() {
+    let h = r#"<div class="video-detail"><h2><strong class="current-title">T</strong></h2><nav class="panel movie-panel-info">
+        <div class="panel-block"><strong>ID:</strong><span class="value">HEZ-945</span></div>
+        <div class="panel-block"><strong>Rating:</strong><span class="value"><span class="score-stars"><i class="icon-star"></i></span>&nbsp;4.37, by 120 users</span></div>
+        <div class="panel-block"><strong>Released Date:</strong><span class="value">N/A</span></div>
+        </nav></div>"#;
+    let m = parse_javdb_detail(h, "m", "HEZ-945").ok().unwrap_or_default();
+    assert_eq!(m.rating, "8.7");
+    assert_eq!(m.release_date, "", "N/A ไม่ใช่วันที่");
+}
+
+/// MGStage ช่องวันเริ่มขายเขียน ----/--/-- ใช้วันวางแผงแทน (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn mgstage_dash_date_falls_back() {
+    let h = r#"<h1 class="tag">T</h1><table class="detail_data">
+        <tr><th>品番：</th><td>ABW-312</td></tr>
+        <tr><th>配信開始日：</th><td>----/--/--</td></tr>
+        <tr><th>商品発売日：</th><td>2023/03/21</td></tr></table>"#;
+    assert_eq!(parse_mgstage_detail(h, "m", "ABW-312").ok().unwrap_or_default().release_date, "2023-03-21");
+    assert_eq!(real_date("2023/03/21 10:00"), "2023-03-21");
+    assert_eq!(real_date("----/--/--"), "");
+}
+
+/// src= ไม่จับคำ src ที่อยู่ใน data-src= (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn attr_value_skips_data_src() {
+    assert_eq!(attr_value(r#"<img data-src="" src="https://x/a.jpg">"#, "src").as_deref(), Some("https://x/a.jpg"));
+    assert_eq!(attr_value(r#"<img src="https://x/b.jpg" data-src="https://x/c.jpg">"#, "src").as_deref(), Some("https://x/b.jpg"));
+    assert_eq!(attr_value(r#"<img data-src="https://x/c.jpg">"#, "src"), None);
+}
+
+/// ชื่อมีขีดเสียงยาวเป็นอักษรโรมัน ไม่ไปอยู่ช่องคันจิ (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn macron_name_goes_to_romaji() {
+    let mut list = vec![];
+    push_actress(&mut list, "Satō Shiori".into());
+    assert_eq!(list[0].romaji, "Satō Shiori");
+    assert_eq!(list[0].kanji, "");
 }

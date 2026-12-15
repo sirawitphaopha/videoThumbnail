@@ -73,3 +73,27 @@ fn samples_have_codes_and_unique_sites() {
 fn run_day_is_local_day() {
     assert_eq!(run_day(), crate::app::actlog::now_local().ymd());
 }
+
+/// ถามถี่เกิน หรือขึ้นข้อสอบกันบอต นับเป็นเว็บกันเครื่องเรา (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn classify_rate_limit_as_blocked() {
+    assert_eq!(classify("HTTP 429 Too Many Requests"), "blocked");
+    assert_eq!(classify("หน้าเว็บขึ้น captcha"), "blocked");
+}
+
+/// ทดสอบเว็บรันซ้อนไม่ได้ ปลดป้ายเองเมื่อจบ (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn run_guard_blocks_second_run() {
+    let first = RunGuard::take();
+    assert!(first.is_some());
+    assert!(RunGuard::take().is_none(), "รอบที่สองต้องเข้าไม่ได้");
+    drop(first);
+    assert!(RunGuard::take().is_some(), "จบแล้วเข้าใหม่ได้");
+}
+
+/// เว็บตอบแต่แกะช่องหลักไม่ได้ ไม่นับว่าได้ข้อมูล (Gemini ชุดแรก BUGS ข้อ 588.2)
+#[test]
+fn zero_fields_is_broken() {
+    assert_eq!(ok_status(0), "broken");
+    assert_eq!(ok_status(3), "ok");
+}

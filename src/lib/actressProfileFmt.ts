@@ -25,8 +25,10 @@ export function fmtActive(s: string): string {
 }
 
 export type AgeBand = "" | "-24" | "25-29" | "30-34" | "35-" | "none";
-export type HeightBand = "" | "-154" | "155-159" | "160-164" | "165-" | "none";
-export type CupBand = "" | "AB" | "CD" | "EF" | "G-" | "none";
+/** 165 ถึง 169 กับ 170 ขึ้นไปแยกกัน (BUGS ข้อ 584.236.2 พี่กัน "ขอ 170 ขึ้นไปด้วย") · ค่าเดิม 165- ยังใช้ได้ */
+export type HeightBand = "" | "-154" | "155-159" | "160-164" | "165-169" | "165-" | "170-" | "none";
+/** คัพทีละตัว A ถึง Z หรือ none ยังไม่มีข้อมูล · เดิมเป็นช่วง AB CD EF G- (BUGS ข้อ 584.236.1 พี่กัน "อันนี้ไม่เอาเป็นช่วง") */
+export type CupBand = string;
 
 const inBand = (v: number, band: string) => {
   const [lo, hi] = band.split("-");
@@ -47,7 +49,8 @@ export function matchProfile(p: ActressProfile | undefined, f: { age: AgeBand; h
   if (f.height && (f.height === "none" ? h > 0 : !h || !inBand(h, f.height))) return false;
   if (f.cup) {
     if (f.cup === "none") { if (cup) return false; }
-    else if (!cup || !(f.cup === "G-" ? cup >= "G" : f.cup.includes(cup[0]))) return false;
+    // ค่าตั้งเดิมที่จำช่วงไว้ (AB CD EF G-) ไม่กรอง เลือกใหม่ได้ทีละคัพ
+    else if (f.cup.length === 1 && cup[0] !== f.cup.toUpperCase()) return false;
   }
   return true;
 }

@@ -124,7 +124,8 @@ pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pro
             "AVEntertainment" => Box::new(move || {
                 let list = pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/search?keyword={}&lang=2&v=1", super::fetch::url_part(code)), proxy))?;
                 let mut why = vec![];
-                for pro in ave_detail_links(&list) {
+                // ผลค้นหายาวลองแค่ 5 ลิงก์แรก ไม่ไล่ยิงหลายสิบหน้า (Gemini รอบสอง BUGS ข้อ 584.239)
+                for pro in ave_detail_links(&list).into_iter().take(5) {
                     match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code)) {
                         Ok(m) => return Ok(m),
                         Err(e) => why.push(e),
@@ -163,7 +164,7 @@ pub(super) fn hires_cover(code: &str, proxy: &str, skip: &[String]) -> Option<(&
     if !off("XCITY")
         && let Ok(list) = pace::call("XCITY", || get(&xcity_search_url(&label, &number), proxy))
     {
-        for url in xcity_detail_links(&list) {
+        for url in xcity_detail_links(&list).into_iter().take(5) {
             if let Ok(page) = pace::call("XCITY", || get(&url, proxy))
                 && let Some(img) = xcity_spread(&page, &label, &number)
             {
@@ -195,6 +196,8 @@ pub(super) fn libre_ask(code: &str, movie_id: &str, fetch: &mut dyn FnMut(&str) 
         let text = fetch(&ask)?;
         match parse_libredmm(&text, movie_id, code)? {
             Libre::Found(m) => return checked_code(*m, code, "libredmm"),
+            // เว็บบอกให้ถามรหัสว่างหรือรหัสเดิม ไม่ถามซ้ำเปล่า (Gemini รอบสอง BUGS ข้อ 584.239)
+            Libre::Retry(c) if c.trim().is_empty() || c.trim().eq_ignore_ascii_case(ask.trim()) => return Err(format!("libredmm ไม่มีเรื่อง {code}")),
             Libre::Retry(c) if !redirected => {
                 ask = c;
                 redirected = true;

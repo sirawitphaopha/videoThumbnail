@@ -55,9 +55,10 @@ const STEP_JS: &str = r#"(() => { try {
       seen.add(a.href); cands.push({ name: (a.textContent || '').trim(), url: a.href });
     }
     // ชื่อในผลค้นหาบางแถวมี / ติดท้าย (浅海なみ/) ตัดก่อนเทียบ · ทุกแถวลิงก์หน้าเดียวกันคือคนเดียวที่เว็บมีรายการซ้ำ (BUGS ข้อ 584.185)
-    const clean = (s) => s.replace(/[\/／\s]+$/, '').replace(/[（(].*$/, '').trim();
+    // วรรคกับจุดกลางในชื่อไม่นับ 黒瀬 萌衣 ตรงกับ 黒瀬萌衣 (Gemini รอบสอง BUGS ข้อ 584.239)
+    const clean = (s) => s.replace(/[\/／\s]+$/, '').replace(/[（(].*$/, '').replace(/[\s　・]+/g, '');
     const urls = [...new Set(cands.map((c) => c.url))];
-    const exact = cands.filter((c) => clean(c.name) === want);
+    const exact = cands.filter((c) => clean(c.name) === clean(want));
     const go = urls.length === 1 ? urls[0] : (exact.length === 1 ? exact[0].url : '');
     if (go) { hop = true; setTimeout(() => { location.href = go; }, 50); }
   }

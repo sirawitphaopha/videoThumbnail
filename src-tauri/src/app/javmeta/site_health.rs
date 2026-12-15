@@ -36,7 +36,7 @@ pub const SAMPLES: [(&str, &str); 15] = [
     ("av-wiki", "200GANA-2814"),
 ];
 
-/// ผลของเว็บหนึ่งในวันหนึ่ง · status ok ได้ข้อมูล · notfound เว็บตอบแต่ไม่มีเรื่องนี้ · blocked เว็บกันเครื่องเรา · down เว็บล่มหรือเน็ตมีปัญหา · skip ไม่ได้ลอง
+/// ผลของเว็บหนึ่งในวันหนึ่ง · status ok ได้ข้อมูล · broken เว็บตอบแต่อ่านช่องหลักไม่ได้ · notfound เว็บตอบแต่ไม่มีเรื่องนี้ · blocked เว็บกันเครื่องเรา · down เว็บล่มหรือเน็ตมีปัญหา · skip ไม่ได้ลอง
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SiteResult {
@@ -55,6 +55,24 @@ pub struct SiteResult {
 #[serde(rename_all = "camelCase", default)]
 pub struct HealthLog {
     pub days: BTreeMap<String, Vec<SiteResult>>,
+}
+
+static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// ป้ายว่ากำลังทดสอบอยู่ ปลดเองตอนหลุดขอบเขต
+pub(crate) struct RunGuard;
+
+impl RunGuard {
+    pub(crate) fn take() -> Option<Self> {
+        use std::sync::atomic::Ordering;
+        RUNNING.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).ok().map(|_| Self)
+    }
+}
+
+impl Drop for RunGuard {
+    fn drop(&mut self) {
+        RUNNING.store(false, std::sync::atomic::Ordering::Release);
+    }
 }
 
 fn file_of(app: &AppHandle) -> Result<PathBuf, String> {
@@ -76,6 +94,10 @@ pub(crate) fn classify(err: &str) -> &'static str {
         || err.contains("บล็อก")
         || err.contains("ด่าน")
         || e.contains("just a moment")
+        // ถามถี่เกิน (429) หรือขึ้นข้อสอบกันบอต นับเป็นเว็บกันเครื่องเรา ไม่ใช่เว็บล่ม (Gemini รอบสอง BUGS ข้อ 584.239)
+        || e.contains("429")
+        || e.contains("too many requests")
+        || e.contains("captcha")
     {
         "blocked"
     } else if err.contains("ไม่มีเรื่อง")
@@ -88,6 +110,11 @@ pub(crate) fn classify(err: &str) -> &'static str {
     } else {
         "down"
     }
+}
+
+/// สถานะของเว็บที่ตอบมา · แกะช่องหลักไม่ได้สักช่องคือตัวอ่านพัง (Gemini ชุดแรก BUGS ข้อ 588.2)
+pub(crate) fn ok_status(fields: u32) -> &'static str {
+    if fields == 0 { "broken" } else { "ok" }
 }
 
 /// นับช่องหลักที่ได้ (ชื่อเรื่อง นักแสดง ปก วันออก ค่าย)
@@ -115,11 +142,12 @@ pub(crate) fn keep_recent(log: &mut HealthLog) {
     }
 }
 
-/// ผลย้อนหลังทั้งหมด/// วันที่ของรอบทดสอบ ใช้วันตามนาฬิกาเครื่องให้ตรงกับหน้าจอ · เดิมใช้วันตามเวลาสากล ช่วงเที่ยงคืนถึงเจ็ดโมงเช้าได้วันก่อน (BUGS ข้อ 584.130)
+/// วันที่ของรอบทดสอบ ใช้วันตามนาฬิกาเครื่องให้ตรงกับหน้าจอ · เดิมใช้วันตามเวลาสากล ช่วงเที่ยงคืนถึงเจ็ดโมงเช้าได้วันก่อน (BUGS ข้อ 584.130)
 pub(crate) fn run_day() -> String {
     crate::app::actlog::now_local().ymd()
 }
 
+/// ผลย้อนหลังทั้งหมด
 #[tauri::command]
 pub fn jav_site_health_get(app: AppHandle) -> Result<HealthLog, String> {
     Ok(jsonfile::read_or_default(&file_of(&app)?))
@@ -128,6 +156,10 @@ pub fn jav_site_health_get(app: AppHandle) -> Result<HealthLog, String> {
 /// ลองทุกเว็บตอนนี้ แล้วจดผลของวันนี้ทับผลเดิมของวันนี้ · ส่งเหตุการณ์ jav-site-health บอกว่ากำลังลองเว็บไหน
 #[tauri::command]
 pub async fn jav_site_health_run(app: AppHandle) -> Result<Vec<SiteResult>, String> {
+    // รอบอัตโนมัติประจำวันกับปุ่มในหน้าตั้งค่าไม่รันซ้อนกัน ปลดเองตอนจบทุกทาง รวมตอนออกกลางคัน (Gemini รอบสอง BUGS ข้อ 584.239)
+    let Some(_running) = RunGuard::take() else {
+        return Err("กำลังทดสอบเว็บอยู่แล้ว รอให้เสร็จก่อน".into());
+    };
     let today = run_day();
     let list: Vec<(&str, &str)> = SAMPLES.to_vec();
     let total = list.len();
@@ -149,15 +181,19 @@ pub async fn jav_site_health_run(app: AppHandle) -> Result<Vec<SiteResult>, Stri
         .await;
         let ms = u64::try_from(t0.elapsed().as_millis()).unwrap_or(u64::MAX);
         let r = match res {
-            Ok(m) => SiteResult {
-                site: (*site).into(),
-                code: (*code).into(),
-                status: "ok".into(),
-                ms,
-                msg: String::new(),
-                fields: field_count(&m),
-                at: today.clone(),
-            },
+            // เว็บตอบแต่แกะช่องหลักไม่ได้สักช่อง ตัวอ่านพังเพราะเว็บเปลี่ยนหน้า ไม่นับว่าได้ข้อมูล (Gemini ชุดแรก BUGS ข้อ 588.2)
+            Ok(m) => {
+                let fields = field_count(&m);
+                SiteResult {
+                    site: (*site).into(),
+                    code: (*code).into(),
+                    status: ok_status(fields).into(),
+                    ms,
+                    msg: if fields == 0 { "เว็บตอบแต่อ่านข้อมูลหลักไม่ได้สักช่อง".into() } else { String::new() },
+                    fields,
+                    at: today.clone(),
+                }
+            }
             Err(e) => {
                 // ปิดการออกเน็ตอยู่ ไม่ลองต่อ ไม่จดว่าทุกเว็บล่ม
                 if e.contains("ปิดการออกเน็ต") {

@@ -216,3 +216,15 @@ fn teal_and_ocean_tones_are_kept() {
         assert_eq!(s.tone, id, "โทน {id} ต้องจำไว้");
     }
 }
+
+/// โฟลเดอร์คลังหนังผู้ใหญ่กับโฟลเดอร์รูปปกตัดซ้ำ ไม่สนตัวพิมพ์กับ \\ ท้าย (Gemini ชุดแรก BUGS ข้อ 592)
+#[test]
+fn adult_and_cover_folders_deduped() {
+    let s = Settings {
+        adult_folders: vec!["D:\\JAV".into(), "d:\\jav\\".into(), " ".into(), "E:\\อื่น".into()],
+        jav_cover_folders: vec!["D:\\ปก".into(), "D:\\ปก\\".into()],
+        ..Settings::default()
+    }.sanitize();
+    assert_eq!(s.adult_folders, vec!["D:\\JAV".to_string(), "E:\\อื่น".to_string()]);
+    assert_eq!(s.jav_cover_folders, vec!["D:\\ปก".to_string()]);
+}

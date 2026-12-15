@@ -2,39 +2,33 @@
    ชื่อมาจากสองที่ ชื่ออื่นบน minnano-av พร้อมป้ายว่าใช้ที่ไหน กับชื่ออื่นในคลัง (ข้อมูลเรื่องและที่ตั้งเอง)
    ตั้งแล้ว ชื่อเดิมกลายเป็นชื่ออื่น ประวัติ รูป รูปที่เลือกใช้ คนที่ชอบ ย้ายตาม ข้อมูลเรื่องไม่แก้ · ตั้งชื่อเดิมกลับได้ด้วยวิธีเดียวกัน */
 import { useState } from "react";
-import { IbSwap } from "../../components/icons";
+import { IbSwap, IbTick } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
-import { javApi, type ActressProfile } from "../../lib/api";
-import { aliasesOf } from "../../lib/actressAlias";
+import { javApi, type ActressProfile, type JavMeta } from "../../lib/api";
+import { actressIs, aliasesOf } from "../../lib/actressAlias";
+import { aliasCandidates, type AliasItem, type AliasSrc } from "../../lib/aliasCompare";
 import { mainPatch } from "../../lib/actressMain";
 import { PROFILES_CHANGED } from "../../lib/actressProfiles";
 import { useSettings } from "../../lib/settings";
 
 export const ACTRESS_SELECT = "jav-actress-select";
-type Item = { main: string; label: string; note: string };
+type Item = AliasItem;
+const SRC: Record<AliasSrc, string> = { minnano: "minnano-av", javlibrary: "JavLibrary", manual: "ตั้งเอง" };
 
-/** ชื่อที่ใช้เป็นชื่อหลักได้ ชื่อโรมันก่อน ไม่มีใช้ชื่อญี่ปุ่น · ไม่ซ้ำกับชื่อหลักตอนนี้ */
-export function mainCandidates(name: string, prof: ActressProfile | null, inLib: string[]): Item[] {
-  const out: Item[] = [];
-  const seen = new Set([name.trim().toLowerCase()]);
-  const add = (main: string, label: string, note: string) => {
-    const k = main.trim().toLowerCase();
-    if (!k || seen.has(k)) return;
-    seen.add(k);
-    out.push({ main: main.trim(), label, note });
-  };
-  if (prof?.roman) add(prof.roman, `${prof.kanji} (${prof.roman})`, "ชื่อบนเว็บ");
-  for (const a of prof?.aliasNotes ?? []) add(a.roman || a.name, a.roman ? `${a.name} (${a.roman})` : a.name, a.note);
-  for (const n of inLib) add(n, n, "");
-  return out;
+/** ชื่อที่ใช้เป็นชื่อหลักได้ พร้อมที่มา (เทียบ minnano-av กับ JavLibrary src/lib/aliasCompare.ts BUGS ข้อ 584.229) */
+export function mainCandidates(name: string, prof: ActressProfile | null, javMap: Record<string, JavMeta>): AliasItem[] {
+  const jl: string[] = [];
+  for (const m of Object.values(javMap)) for (const a of m.actresses ?? []) if (actressIs(a, name)) for (const al of a.aliases ?? []) if (al.trim() && !jl.includes(al.trim())) jl.push(al.trim());
+  const manual = aliasesOf(name).filter((a) => a.manual).map((a) => a.name);
+  return aliasCandidates({ name, prof, javlibrary: jl, manual });
 }
 
-export default function JavMainNames(p: { name: string; prof: ActressProfile | null }) {
+export default function JavMainNames(p: { name: string; prof: ActressProfile | null; javMap: Record<string, JavMeta> }) {
   const toast = useToast();
   const { settings, update } = useSettings();
   const [busy, setBusy] = useState("");
   const inLib = aliasesOf(p.name).map((a) => a.name);
-  const items = mainCandidates(p.name, p.prof, inLib);
+  const items = mainCandidates(p.name, p.prof, p.javMap);
   if (!items.length) return null;
 
   const setMain = async (it: Item) => {
@@ -55,10 +49,16 @@ export default function JavMainNames(p: { name: string; prof: ActressProfile | n
 
   return (
     <div className="javact-mainnames" data-jav-main-names>
-      <div className="javact-mainnames-h">ชื่ออื่น {items.length} ชื่อ <span>กดตั้งเป็นชื่อหลักได้</span></div>
+      {/* ชื่อจาก minnano-av อย่างเดียวไม่มีป้าย บอกครั้งเดียวที่หัว ป้ายขึ้นเฉพาะที่ต่าง (BUGS ข้อ 584.229) */}
+      <div className="javact-mainnames-h">ชื่ออื่น {items.length} ชื่อ <span>ไม่มีป้ายคือชื่อจาก minnano-av กดตั้งเป็นชื่อหลักได้</span></div>
       {items.map((it) => (
         <div key={it.main} className="javact-mainname" data-jav-main-name={it.main}>
-          <span className="javact-mainname-n">{it.label}{it.note && <span className="javact-mainname-note">{it.note}</span>}</span>
+          <span className="javact-mainname-n">{it.label}{it.note && <span className="javact-mainname-note">{it.note}</span>}
+            {/* ที่มาของชื่อ สองเว็บตรงกันขึ้นป้ายเขียวยืนยันสองเว็บ (BUGS ข้อ 584.229) */}
+            {it.src.includes("minnano") && it.src.includes("javlibrary")
+              ? <span className="javact-alias-src both" title="ชื่อนี้มีทั้งใน minnano-av และ JavLibrary" data-alias-src="both"><IbTick size={10} />ยืนยันสองเว็บ</span>
+              : it.src.filter((s) => s !== "minnano").map((s) => <span key={s} className={"javact-alias-src " + s} title={`ชื่อนี้มาจาก ${SRC[s]}`} data-alias-src={s}>{SRC[s]}</span>)}
+          </span>
           <button type="button" className={"btn btn-ghost btn-xs" + (busy ? " btn-wait" : "")} aria-disabled={!!busy || undefined}
             title={`ตั้ง ${it.main} เป็นชื่อหลัก ${p.name} เป็นชื่ออื่น ประวัติกับรูปย้ายตาม`} onClick={() => { if (!busy) void setMain(it); }} data-jav-set-main>
             <IbSwap size={12} />{busy === it.main ? "กำลังตั้ง" : "ตั้งเป็นชื่อหลัก"}

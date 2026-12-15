@@ -143,6 +143,10 @@ pub fn cover_sources(results: &[JavMeta]) -> Vec<CoverSrc> {
         for s in m.source.split(" + ").map(str::trim).filter(|s| !s.is_empty()) {
             add(s, &m.cover_url);
         }
+        // ไม่มีชื่อแหล่ง ปกหลักยังเข้ารายการ (Gemini รอบสอง BUGS ข้อ 584.239)
+        if m.source.trim().is_empty() {
+            add("", &m.cover_url);
+        }
         for c in &m.covers {
             for s in c.site.split(" + ") {
                 add(s, &c.url);
@@ -152,7 +156,6 @@ pub fn cover_sources(results: &[JavMeta]) -> Vec<CoverSrc> {
     out
 }
 
-/// ดึงเว็บถัดไปไหม · ช่องหลักยังว่าง (เปิด fill) หรือช่องที่ตั้งเว็บไว้ยังไม่ได้จากเว็บนั้นทั้งที่เว็บนั้นยังไม่ได้ลอง
 /// ชื่อคิวของเว็บ · ค่ายลูกของ D2Pass ดึงผ่านคิว 1Pondo
 fn queue_of(site: &str) -> &str {
     if matches!(site, "10musume" | "pacopacomama" | "CaribbeancomPR") { "1Pondo" } else { site }
@@ -176,10 +179,22 @@ pub fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
             take(&mut out, &web, f);
         }
     }
+    // แท็กจากหน้าต่างเว็บต่อท้ายแท็กเดิมที่ยังไม่ซ้ำ แบบเดียวกับตัวรวมหลายเว็บ (Gemini รอบสอง BUGS ข้อ 584.239 · เดิมแท็กเดิมไม่ว่างแล้วแท็กใหม่หาย)
+    for tag in &web.tags {
+        let k = super::tags::norm(tag);
+        if !k.is_empty() && !out.tags.iter().any(|x| super::tags::norm(x) == k) {
+            out.tags.push(tag.trim().to_string());
+        }
+    }
     // ชื่อเรื่องเติมทีละภาษา (Gemini ชี้ BUGS ข้อ 532)
     if out.title_orig.trim().is_empty() { out.title_orig = web.title_orig.clone(); }
     if out.title_en.trim().is_empty() { out.title_en = web.title_en.clone(); }
     out.actresses = merge_actresses(out.actresses, &web.actresses);
+    // ชื่อติดกันแบ่งด้วยชื่อเรื่องอังกฤษกับชื่อนักแสดงของหน้าต่างเว็บ แบบเดียวกับตัวรวมหลายเว็บ (Gemini ชุดแรก BUGS ข้อ 592)
+    super::names::split_from_title(&mut out.actresses, &web.title_en);
+    for w in &web.actresses {
+        super::names::split_from_title(&mut out.actresses, &w.romaji);
+    }
     // ปกที่เคยเก็บไว้คงไว้ เติมปกจากหน้าต่างเว็บต่อท้าย · ข้อมูลเก่าที่ยังไม่มีรายการปก ใช้ปกหลักของข้อมูลเดิม (BUGS ข้อ 476.1)
     let base = if old.covers.is_empty() { JavMeta { cover_url: old.cover_url.clone(), source: old.source.clone(), ..Default::default() } } else { JavMeta { covers: old.covers.clone(), ..Default::default() } };
     out.covers = cover_sources(&[base, web.clone()]);
@@ -194,9 +209,14 @@ pub fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
 
 /// นักแสดงเดิมเป็นหลัก เติมชื่ออื่นและรูปที่อีกชุดบอก ให้คนที่ชื่อตรงกัน (BUGS ข้อ 395 r18.dev ไม่บอกชื่ออื่น JavLibrary บอก)
 pub fn merge_actresses(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
+    // คันจิต่างกันคือคนละคน · ชื่อโรมันเทียบแบบยุบขีดเสียงยาวและไม่สนลำดับคำ Rikka Ono กับ Ono Rikka คือคนเดียวกัน (Gemini รอบสอง BUGS ข้อ 584.239)
+    let key = |s: &str| super::names_order::order_key(s.trim());
     let same = |a: &Actress, w: &Actress| {
+        if !a.kanji.trim().is_empty() && !w.kanji.trim().is_empty() && a.kanji.trim() != w.kanji.trim() {
+            return false;
+        }
         let ks = [&a.name, &a.romaji, &a.kanji];
-        [&w.name, &w.romaji, &w.kanji].iter().any(|n| !n.trim().is_empty() && ks.iter().any(|k| k.trim().eq_ignore_ascii_case(n.trim())))
+        [&w.name, &w.romaji, &w.kanji].iter().any(|n| !n.trim().is_empty() && ks.iter().any(|k| k.trim().eq_ignore_ascii_case(n.trim()) || (!k.trim().is_empty() && key(k) == key(n))))
     };
     for a in &mut old {
         if let Some(w) = web.iter().find(|w| same(a, w)) {

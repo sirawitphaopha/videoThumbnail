@@ -2,7 +2,7 @@
    (BUGS ข้อ 584.123 พี่กัน "พอกดอ่านเเล้ว ข้อมูลจะขึ้นเป็น popup ให้เราอ่านเเละเลือกก่อน")
    เปิดได้สองทาง ปุ่มอ่านประวัตินักแสดงในแถบบนของหน้าต่างเว็บ (เหตุการณ์ Tauri) กับปุ่มในแผงนักแสดง (เหตุการณ์หน้าเว็บพร้อมชื่อคน)
    ช่องที่ไม่ติ๊กคงค่าที่บันทึกไว้เดิม ไม่ลบทิ้ง · วางที่ App ทำงานได้ทุกหน้า */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import Dialog from "../../components/Dialog";
 import Dropdown from "../../components/Dropdown";
@@ -13,7 +13,7 @@ import { canonName } from "../../lib/actressAlias";
 import { useJavMeta } from "../../lib/javMeta";
 import { ageOf, fmtActive, fmtBirth, PROFILES_CHANGED } from "../../lib/actressProfiles";
 import { englishReading, judgeName } from "../../lib/kana";
-import { EV_PROFILE_READ, PROFILE_REVIEW } from "../../lib/profileReview";
+import { EV_PROFILE_READ, PROFILE_REVIEW, type ViewPick } from "../../lib/profileReview";
 import { useDailySiteHealth } from "../../lib/siteHealth";
 import { fixOrderStep, type PhotoFav } from "../../lib/actressOrder";
 import { getActressPhoto, reloadJavMeta, withActressPhoto } from "../../lib/javMeta";
@@ -49,8 +49,8 @@ export function aliasRomans(p: ActressProfile): string[] {
   return [...fromNotes, ...fromLines].filter(Boolean);
 }
 
-/** ช่องที่ติ๊กเอาจากที่อ่านใหม่ ช่องที่ไม่ติ๊กใช้ค่าเดิม */
-function mergePicked(old: ActressProfile | undefined, got: ActressProfile, on: Set<Key>): ActressProfile {
+/** ช่องที่ติ๊กเอาจากที่อ่านใหม่ ช่องที่ไม่ติ๊กใช้ค่าเดิม · หน้าต่างดึงรวมใช้ด้วย (BUGS ข้อ 584.234.2) */
+export function mergePicked(old: ActressProfile | undefined, got: ActressProfile, on: Set<Key>): ActressProfile {
   const base: ActressProfile = old ?? { ...got, birth: "", height: 0, bust: 0, waist: 0, hip: 0, cup: "", blood: "", hometown: "", agency: "", active: "", debut: "", tags: [], aliases: [] };
   const out: ActressProfile = { ...base, kanji: got.kanji, kana: got.kana, roman: got.roman, url: got.url, photo: got.photo, at: got.at };
   if (on.has("nick")) out.nicknames = got.nicknames;
@@ -83,23 +83,32 @@ export default function JavProfileReview() {
   useEffect(() => { setFlipOn(false); }, [who, got]);
   // เก็บรูปโปรไฟล์ไหม ตั้งต้นติ๊กเมื่ออ่านได้รูป (BUGS ข้อ 584.213)
   const [photoOn, setPhotoOn] = useState(true);
-  useEffect(() => { setPhotoOn(!!got?.photo); }, [got]);
+  useEffect(() => { setPhotoOn(!!got?.photo && presetPhoto.current !== false); }, [got]);
+  // เปิดไว้ดูอย่างเดียว เหลือปุ่มปิด (BUGS ข้อ 584.234.1)
+  const [view, setView] = useState(false);
+  // แบบดูอย่างเดียว ช่องที่ติ๊กส่งกลับไปหน้าต่างดึงรวม ใช้ตอนกดบันทึกที่นั่น (BUGS ข้อ 584.234.2 พี่กัน "มันต้องติ๊กได้")
+  const onPick = useRef<((p: Required<ViewPick>) => void) | undefined>(undefined);
+  const presetPhoto = useRef<boolean | undefined>(undefined);
   const names = useMemo(() => [...new Set(Object.values(jav.map).flatMap((m) => (m.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji))).filter(Boolean))].sort(), [jav.map]);
 
   useEffect(() => {
-    const open = async (preset?: string, given?: ActressProfile) => {
+    const open = async (preset?: string, given?: ActressProfile, viewOnly = false, pick?: ViewPick, picked?: (p: Required<ViewPick>) => void) => {
+      setView(viewOnly);
+      onPick.current = viewOnly ? picked : undefined;
+      presetPhoto.current = viewOnly ? pick?.photo : undefined;
       try {
         const p = given ?? await javApi.actressProfileRead();
         const match = preset ? [preset] : await javApi.actressProfileMatch(p, names).catch(() => [] as string[]);
         setWho(preset ?? match[0] ?? "");
-        setOn(new Set(KEYS.filter((k) => show(p, k))));
+        const have = KEYS.filter((k) => show(p, k));
+        setOn(new Set(viewOnly && pick?.keys ? have.filter((k) => pick.keys?.includes(k)) : have));
         setGot(p);
       } catch (e) {
         toast({ kind: "bad", title: "อ่านประวัติจากหน้าต่างเว็บไม่สำเร็จ", detail: String(e) });
       }
     };
     const un = listen(EV_PROFILE_READ, () => void open());
-    const onWin = (e: Event) => { const d = (e as CustomEvent<{ name?: string; profile?: ActressProfile }>).detail; void open(d?.name, d?.profile); };
+    const onWin = (e: Event) => { const d = (e as CustomEvent<{ name?: string; profile?: ActressProfile; view?: boolean; pick?: ViewPick; onPick?: (p: Required<ViewPick>) => void }>).detail; void open(d?.name, d?.profile, !!d?.view, d?.pick, d?.onPick); };
     window.addEventListener(PROFILE_REVIEW, onWin);
     return () => { void un.then((f) => f()); window.removeEventListener(PROFILE_REVIEW, onWin); };
   }, [names, toast]);
@@ -111,6 +120,9 @@ export default function JavProfileReview() {
     void javApi.actressProfiles().then((all) => { if (live) setOld(all[who]); }).catch(() => {});
     return () => { live = false; };
   }, [who, got]);
+
+  // ติ๊กเปลี่ยนเมื่อไหร่ส่งกลับทันที ปิดหน้าต่างแล้วค่าอยู่ในแถวของหน้าต่างดึงรวม
+  useEffect(() => { if (got && view) onPick.current?.({ keys: [...on], photo: photoOn }); }, [on, photoOn, got, view]);
 
   if (!got) return null;
   const rows = KEYS.filter((k) => show(got, k));
@@ -148,7 +160,7 @@ export default function JavProfileReview() {
   const why = !who ? "เลือกนักแสดงในคลังที่จะบันทึกลงก่อน" : picks === 0 ? "ยังไม่ได้ติ๊กช่องไหน" : undefined;
   return (
     <Dialog open onClose={() => setGot(null)} title={`ประวัติจาก minnano-av ${got.kanji}${got.roman ? ` (${got.roman})` : ""}`} width={560}
-      actions={<>
+      actions={view ? <button type="button" className="btn btn-ghost" onClick={() => setGot(null)} data-profile-close><IcClose size={12} />ปิด</button> : <>
         <button type="button" className={"btn " + (why ? "btn-wait" : "btn-main")} aria-disabled={!!why || undefined} title={why ?? "บันทึกช่องที่ติ๊ก ช่องที่ไม่ติ๊กคงค่าเดิม"} onClick={() => { if (!why) void save(); }} data-profile-save><IbSave size={13} />บันทึก ({picks} ช่อง)</button>
         <button type="button" className="btn btn-ghost" onClick={() => setGot(null)} data-profile-cancel><IcClose size={12} />ไม่บันทึก</button>
       </>}>

@@ -218,7 +218,8 @@ pub async fn jav_web_grab(
             // ชื่อตัดช่องว่าง ชื่ออื่นหาด้วยชื่อเดิมก่อนตัด (Gemini ชี้ BUGS ข้อ 538)
             let aliases = p.actress_aliases.get(&raw).or_else(|| p.actress_aliases.get(raw.trim())).cloned().unwrap_or_default();
             let name = raw.trim().to_string();
-            let is_ascii = name.is_ascii();
+            // ชื่อมีขีดเสียงยาว Satō Shiori ยังเป็นอักษรโรมัน (Gemini ชุดแรก BUGS ข้อ 588.2)
+            let is_ascii = super::names_split::fold_macrons(&name).is_ascii();
             Actress {
                 name: name.clone(),
                 romaji: if is_ascii { name.clone() } else { String::new() },
@@ -296,8 +297,9 @@ pub struct RegionPick {
 /// ตรวจว่าผู้ใช้ลากกรอบเลือกส่วนบนหน้าต่าง WebView2 เสร็จหรือยัง
 #[tauri::command]
 pub fn jav_web_region_poll(app: AppHandle) -> Result<Option<RegionPick>, String> {
+    // ปิดหน้าต่างเว็บระหว่างลากกรอบ บอกหน้าจอให้เลิกรอ เดิมรอไม่จบ (Gemini ชุดแรก BUGS ข้อ 588.2)
     if !browser::is_open(&app) {
-        return Ok(None);
+        return Ok(Some(RegionPick { cancel: true, ..Default::default() }));
     }
     let t = {
         let mut g = DOC_TITLE.lock_or_recover();

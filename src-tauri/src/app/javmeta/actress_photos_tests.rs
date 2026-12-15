@@ -73,7 +73,9 @@ fn pending_counts_only_new_links() {
     let new = "https://pics.dmm.co.jp/mono/actjpgs/b.jpg".to_string();
     let _ = std::fs::write(dir.join(web_file_name("me", &old)), b"x");
     assert_eq!(pending_in(&dir, "me", std::slice::from_ref(&old)), 0);
-    assert_eq!(pending_in(&dir, "me", &[old, new, "ftp://x".into()]), 1);
+    assert_eq!(pending_in(&dir, "me", &[old, new.clone(), "ftp://x".into()]), 1);
+    // ลิงก์ซ้ำ (ต่างแค่ช่องว่าง) นับครั้งเดียว (Gemini ชุดแรก BUGS ข้อ 592)
+    assert_eq!(pending_in(&dir, "me", &[new.clone(), new.clone(), format!(" {new} ")]), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

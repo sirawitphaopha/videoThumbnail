@@ -193,19 +193,10 @@ fn download_once(url: &str, dest: &Path, proxy: &str, ua: &str, referer: Option<
     fs::rename(&tmp, dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))
 }
 
-/// วันนี้แบบ YYYY-MM-DD (เวลาสากล)
+/// วันนี้แบบ YYYY-MM-DD ตามนาฬิกาเครื่อง
 pub(crate) fn today_ymd() -> String {
-    let days = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0) as i64;
-    // แปลงวันนับจาก 1970 เป็นวันที่ (Howard Hinnant civil_from_days)
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    format!("{:04}-{m:02}-{d:02}", yoe + era * 400 + i64::from(m <= 2))
+    // วันตามนาฬิกาเครื่อง ตรงกับหน้าจอ เดิมคิดจากเวลาสากล ช่วงเที่ยงคืนถึงเจ็ดโมงเช้าได้วันก่อน (Gemini ชุดแรก BUGS ข้อ 588.2)
+    crate::app::actlog::now_local().ymd()
 }
 
 /// ข้อมูลที่ควรจำไว้ · เรื่องที่ยังไม่ออก (วันออกยังไม่ถึงหรือไม่มีวันออก) หรือยังไม่มีนักแสดง ไม่จำ ดึงครั้งหน้าลองใหม่
@@ -324,8 +315,10 @@ pub async fn jav_fetch_one(
         // 2) ถ้าใส่ DMM/FANZA API key และเป็นรหัสค่ายหลัก ลอง FANZA API v3
         if !quick && !api_id.is_empty() && !aff_id.is_empty() && parsed.kind == "standard" {
             let kw = parsed.dmm_cid.clone().unwrap_or_else(|| code.clone());
+            // กุญแจกับคำค้นเข้ารหัสก่อนใส่ลิงก์ ตัดช่องว่างหัวท้าย (Gemini ชุดแรก BUGS ข้อ 592)
+            let (ai, af, k) = (url_part(api_id.trim()), url_part(aff_id.trim()), url_part(kw.trim()));
             let url = format!(
-                "https://api.dmm.com/affiliate/v3/ItemList?api_id={api_id}&affiliate_id={aff_id}&site=FANZA&service_code=digital&floor_code=videoa&keyword={kw}&hits=5&output=json"
+                "https://api.dmm.com/affiliate/v3/ItemList?api_id={ai}&affiliate_id={af}&site=FANZA&service_code=digital&floor_code=videoa&keyword={k}&hits=5&output=json"
             );
             let (px, mid, cd) = (&proxy, &movie_id, &code);
             sources.push(("FANZA", Box::new(move || pace::call("FANZA", || http_get(&url, px)).and_then(|t| parse_fanza_json(&t, mid, cd)))));
@@ -401,7 +394,8 @@ pub async fn jav_fetch_one(
         match merge::merge(&got, &prio) {
             Some(mut m) => {
                 // ปกความละเอียดสูงจาก XCITY หรือ av-channel แทนปกเดิม เว้นแต่ตั้งเว็บของช่องปกไว้เอง (BUGS ข้อ 475.4 · fetch_hires.rs)
-                if hires && !quick && !prio.contains_key("cover")
+                // ทดสอบเว็บ (โหมด only) ไม่ไปหาปกความละเอียดสูง ไม่ถามเว็บเกินจำเป็น (Gemini ชุดแรก BUGS ข้อ 588.2)
+                if hires && !quick && !probe && !prio.contains_key("cover")
                     && let Some((site, url)) = fetch_more::hires_cover(&code, &proxy, &skip)
                 {
                     m.covers.push(super::CoverSrc { site: site.to_string(), url: url.clone() });

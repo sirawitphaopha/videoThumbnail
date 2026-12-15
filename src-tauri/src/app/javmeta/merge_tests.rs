@@ -78,10 +78,11 @@ fn unknown_fields_and_sites_dropped_from_setting() {
 #[test]
 fn fill_empty_keeps_old_values() {
     let old = JavMeta { title_orig: "เดิม".into(), tags: vec!["a".into()], plot: String::new(), ..site("r18.dev") };
-    let web = JavMeta { title_orig: "ใหม่".into(), tags: vec!["b".into()], plot: "ย่อ".into(), runtime: "90".into(), ..site("WebView") };
+    let web = JavMeta { title_orig: "ใหม่".into(), tags: vec!["b".into(), "A".into()], plot: "ย่อ".into(), runtime: "90".into(), ..site("WebView") };
     let m = fill_empty(old, web);
     assert_eq!(m.title_orig, "เดิม");
-    assert_eq!(m.tags, vec!["a".to_string()]);
+    // แท็กของหน้าต่างเว็บต่อท้ายแท็กเดิม ตัวที่ซ้ำ (ต่างแค่ตัวพิมพ์) ไม่เพิ่ม (Gemini รอบสอง BUGS ข้อ 584.239 · เดิมได้แค่ a)
+    assert_eq!(m.tags, vec!["a".to_string(), "b".to_string()]);
     assert_eq!(m.plot, "ย่อ", "ช่องใหม่ของข้อ 70 เติมจากหน้าเว็บด้วย");
     assert_eq!(m.runtime, "90");
     assert_eq!(m.source, "r18.dev + WebView");
@@ -155,4 +156,35 @@ fn tags_union_across_sites() {
     prio.insert("tags".to_string(), "MGStage".to_string());
     let m = merge(&[a, b], &prio).unwrap_or_default();
     assert_eq!(m.tags, vec!["anal", "DP", "巨乳", "Creampie"]);
+}
+
+/// ข้อมูลที่ไม่มีชื่อแหล่ง ปกหลักยังเข้ารายการปก (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn cover_sources_keep_cover_without_source() {
+    let a = JavMeta { cover_url: "https://pics/x.jpg".into(), ..Default::default() };
+    let c = cover_sources(&[a]);
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].url, "https://pics/x.jpg");
+}
+
+/// ชื่อสลับลำดับระหว่างเว็บจับคู่กันได้ เติมรูปให้ · คันจิต่างกันไม่จับคู่ (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn merge_actresses_swapped_names_and_kanji_guard() {
+    let old = vec![Actress { name: "Rikka Ono".into(), romaji: "Rikka Ono".into(), ..Default::default() }];
+    let web = vec![Actress { name: "Ono Rikka".into(), romaji: "Ono Rikka".into(), kanji: "小野六花".into(), thumb: "https://t/1.jpg".into(), ..Default::default() }];
+    let m = merge_actresses(old, &web);
+    assert_eq!(m[0].thumb, "https://t/1.jpg");
+    assert_eq!(m[0].kanji, "小野六花");
+    let old = vec![Actress { romaji: "Aoi Rena".into(), kanji: "葵玲奈".into(), ..Default::default() }];
+    let web = vec![Actress { romaji: "Aoi Rena".into(), kanji: "青井怜奈".into(), thumb: "https://t/2.jpg".into(), ..Default::default() }];
+    assert_eq!(merge_actresses(old, &web)[0].thumb, "", "คันจิต่างกันคือคนละคน");
+}
+
+/// เติมจากหน้าต่างเว็บ ชื่อติดกันแบ่งด้วยชื่อเรื่องอังกฤษของหน้าต่างเว็บ (Gemini ชุดแรก BUGS ข้อ 592)
+#[test]
+fn fill_empty_splits_joined_name_by_web_title() {
+    let old = JavMeta { actresses: vec![Actress { name: "Asaminami".into(), romaji: "Asaminami".into(), ..Default::default() }], ..site("r18.dev") };
+    let web = JavMeta { title_en: "Sweet Days with Asami Nami".into(), ..site("WebView") };
+    let m = fill_empty(old, web);
+    assert_eq!(m.actresses[0].romaji, "Asami Nami");
 }

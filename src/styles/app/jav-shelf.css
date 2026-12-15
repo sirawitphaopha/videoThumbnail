@@ -288,6 +288,7 @@
 .sh-notfound { background: #eef0f4; color: #4b5563; }
 .sh-blocked { background: #fdebd5; color: #9a4b0b; }
 .sh-down { background: #fbdde2; color: #a2203a; }
+.sh-broken { background: #f3e3fb; color: #7a2a9a; }
 .sh-skip, .sh-none { background: #f3f3f3; color: #9ca3af; }
 .sitehealth-grid table { border-collapse: collapse; font-size: 11px; width: auto; }
 .sitehealth-grid th { font-weight: 500; color: var(--txt3); padding: 0 2px; min-width: 16px; }
@@ -299,6 +300,7 @@
 .sh-dot.sh-notfound { background: #9aa3b2; }
 .sh-dot.sh-blocked { background: #e08a2c; }
 .sh-dot.sh-down { background: #d0435d; }
+.sh-dot.sh-broken { background: #a052c8; }
 .sh-dot.sh-skip, .sh-dot.sh-none { background: #e2e2e2; }
 
 /* ชื่ออื่นทุกชื่อในแผงประวัติ ตั้งเป็นชื่อหลักได้ (BUGS ข้อ 584.188 JavMainNames.tsx) */
@@ -322,11 +324,6 @@
 .javprof-bulk .jpb-verdict.check { color: #9a4b0b; }
 .javprof-bulk .jpb-note { color: var(--txt2); white-space: normal; }
 /* รายละเอียดเต็มของประวัติที่อ่านได้ ดูอย่างเดียว ไม่มีขีดฆ่าแบบช่องที่ไม่ติ๊กของหน้าต่างตรวจ (BUGS ข้อ 584.200.1) */
-.jpd-list { display: grid; border: 1px solid var(--line, #f0dbe3); border-radius: 10px; overflow: hidden; text-align: left; }
-.jpd-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 7px 12px; font-size: 13.5px; }
-.jpd-row + .jpd-row { border-top: 1px solid var(--line, #f0dbe3); }
-.jpd-k { color: var(--txt3); }
-.jpd-v { color: var(--txt); font-weight: 600; }
 /* ป้ายกำลังอ่านในแถว มีแสงกวาดแบบเดียวกับแถวสแกนในหน้าต่างเว็บ (BUGS ข้อ 584.201) */
 .javprof-bulk .sh-chip.sh-run { position: relative; overflow: hidden; background: var(--accent-soft, #fbe7ef); color: var(--accent-ink, #9b2f5c); }
 .javprof-bulk .sh-chip.sh-run::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60%; left: -60%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent); animation: jpb-sweep 1.2s ease-in-out infinite; }
@@ -373,3 +370,7 @@
 .jav-namemark { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 0 7px; border-radius: 99px; border: 1px solid currentColor; font-size: 11px; font-weight: 600; line-height: 18px; vertical-align: 1px; white-space: nowrap; }
 .jav-namemark.sure { color: #22663d; background: #eaf6ee; }
 .jav-namemark.check { color: #9a4b0b; background: #fdf1e6; }
+/* ป้ายที่มาของชื่ออื่น (BUGS ข้อ 584.229) · สองเว็บตรงกันสีเขียว เว็บเดียวสีเทา ตั้งเองสีชมพู */
+.javact-alias-src { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: 11px; font-weight: 600; line-height: 17px; white-space: nowrap; border: 1px solid var(--line, #f0dbe3); color: var(--txt3); background: var(--win, #fff); }
+.javact-alias-src.both { color: #22663d; background: #eaf6ee; border-color: #9fd0b0; }
+.javact-alias-src.manual { color: var(--accent-ink, #9b2f5c); background: var(--accent-soft, #fbe7ef); }

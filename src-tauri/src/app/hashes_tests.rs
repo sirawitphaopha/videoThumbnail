@@ -70,6 +70,15 @@ fn compare_tells_algorithm_and_difference() {
 #[test]
 fn save_never_overwrites() {
     let p = tmp("หนัง (2020).mkv", b"x");
+    // โฟลเดอร์ชั่วคราวตั้งชื่อตามหมายเลขโปรเซส Windows ใช้เลขซ้ำได้ ไฟล์ .sha256 ที่ค้างจากรอบเก่าทำให้ได้ exists แทน saved ลบก่อนเริ่ม (เจอตอน just check 15 ธ.ค. 2569 BUGS ข้อ 588.2)
+    if let Some(d) = p.parent() {
+        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.ends_with(".sha256") {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
     let a = save_sha256(&p, "aa", None, false).unwrap();
     assert_eq!(a.status, "saved");
     assert_eq!(std::fs::read_to_string(&a.path).unwrap(), "aa *หนัง (2020).mkv\n");

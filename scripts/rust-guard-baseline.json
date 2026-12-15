@@ -43,13 +43,6 @@
    "allowFile": 1,
    "allowLine": 2
   },
-  "app/store.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
   "app/winutil.rs": {
    "unwrap": 0,
    "expect": 0,

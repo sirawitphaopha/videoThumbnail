@@ -17,8 +17,10 @@ fn norm(s: &str) -> String {
         .replace("FC2PPV-", "FC2-");
     match u.rsplit_once('-') {
         Some((pre, num)) => {
-            let pre = pre.trim_start_matches(|c: char| c.is_ascii_digit());
-            let num = num.trim_start_matches('0');
+            // ตัดเลขค่ายเฉพาะส่วนหน้าที่มีตัวอักษร รหัสตัวเลขล้วน 010120-001 คงเลขไว้ · เดิมตัดทิ้งหมด ทุกรหัสตัวเลขล้วนได้ -1 เท่ากัน นับถูกเกินจริง
+            // เลขเรื่องเป็นศูนย์ล้วนเหลือ 0 (Gemini ชุดแรก BUGS ข้อ 588.2)
+            let pre = if pre.chars().any(|c| c.is_ascii_alphabetic()) { pre.trim_start_matches(|c: char| c.is_ascii_digit()) } else { pre };
+            let num = match num.trim_start_matches('0') { "" => "0", n => n };
             format!("{pre}-{num}")
         }
         None => u,
@@ -50,4 +52,13 @@ fn javsp_avid_accuracy_never_drops() {
     }
     assert!(total >= 600, "อ่านชุดเทสได้แค่ {total} บรรทัด");
     assert!(ok >= FLOOR, "แกะถูก {ok} น้อยกว่าที่เคยได้ {FLOOR}");
+}
+
+/// ตัวเทียบผลไม่ยุบรหัสตัวเลขล้วนต่างเรื่องให้เท่ากัน (Gemini ชุดแรก BUGS ข้อ 588.2)
+#[test]
+fn norm_keeps_numeric_codes_apart() {
+    assert_ne!(norm("010120-001"), norm("999999-001"));
+    assert_eq!(norm("229SCUTE-1014"), norm("SCUTE-1014"));
+    assert_eq!(norm("MCBD-006"), norm("MCBD-06"));
+    assert_eq!(norm("ABC-000"), "ABC-0");
 }

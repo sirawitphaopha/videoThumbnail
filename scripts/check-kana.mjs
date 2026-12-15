@@ -6,6 +6,10 @@ const k = await import(pathToFileURL(resolve("src/lib/kana.ts")).href);
 const p = await import(pathToFileURL(resolve("src/lib/actressProfileFmt.ts")).href).catch(() => null);
 let bad = 0, n = 0;
 const check = (name, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : "  ได้ " + JSON.stringify(got)}`); };
+// Gemini รอบสอง (BUGS ข้อ 584.239) ชื่อคำเดียวที่เว็บก็เขียนคำเดียวถูกแล้ว · ชื่อในคลังที่ไม่มีอักษรโรมันเทียบไม่ได้
+check("ชื่อคำเดียว Minamo ตรงเว็บ ไม่ฟ้องยังไม่แบ่ง", k.judgeName("Minamo", "みなも", "Minamo").verdict === "ok", k.judgeName("Minamo", "みなも", "Minamo"));
+check("ชื่อติดกันที่เว็บเขียนสองคำ ยังฟ้องยังไม่แบ่ง", k.judgeName("Asaminami", "あさみなみ", "Asami Nami").verdict === "unsplit", k.judgeName("Asaminami", "あさみなみ", "Asami Nami"));
+check("ชื่อในคลังเป็นคันจิ เว็บเป็นขีด ไม่นับว่าตรง", k.judgeName("葵つかさ", "あおいつかさ", "---").verdict === "unknown", k.judgeName("葵つかさ", "あおいつかさ", "---"));
 const cases = [
   ["Aizawa Miyu", "あいざわみゆ", "Aizawa Miyu", "ok"],
   ["Miyu Aizawa", "あいざわみゆ", "Aizawa Miyu", "swapped"],
@@ -56,6 +60,10 @@ if (p) {
   check("กรองเอว 60 ขึ้นไป ไม่ผ่าน", !p.matchProfile(prof, f({ waist: "60-" })), null);
   check("กรองสะโพก 85 ถึง 89 ผ่าน", p.matchProfile(prof, f({ hip: "85-89" })), null);
   check("กรองสะโพก ยังไม่มีข้อมูล ไม่ผ่าน", !p.matchProfile(prof, f({ hip: "none" })), null);
+  // คัพทีละตัว ไม่เป็นช่วง (BUGS ข้อ 584.236.1) · ส่วนสูง 165 ถึง 169 กับ 170 ขึ้นไป (ข้อ 584.236.2)
+  check("กรองคัพ F ผ่าน คัพ E ไม่ผ่าน ตัวพิมพ์เล็กก็ได้", p.matchProfile(prof, f({ cup: "F" })) && !p.matchProfile(prof, f({ cup: "E" })) && p.matchProfile({ ...prof, cup: "f" }, f({ cup: "F" })), null);
+  check("กรองคัพ ยังไม่มีข้อมูล ไม่ผ่านคนที่มีคัพ ผ่านคนที่ไม่มี", !p.matchProfile(prof, f({ cup: "none" })) && p.matchProfile({ ...prof, cup: "" }, f({ cup: "none" })), null);
+  check("ส่วนสูง 170 ขึ้นไป ผ่าน 172 ไม่ผ่าน 168 · 165 ถึง 169 ผ่าน 168", p.matchProfile({ ...prof, height: 172 }, f({ height: "170-" })) && !p.matchProfile({ ...prof, height: 168 }, f({ height: "170-" })) && p.matchProfile({ ...prof, height: 168 }, f({ height: "165-169" })) && !p.matchProfile({ ...prof, height: 170 }, f({ height: "165-169" })), null);
 } else { check("อ่าน actressProfiles.ts ได้", false, "นำเข้าไม่ได้"); }
 console.log(`\nผ่าน ${n - bad} ตก ${bad}`);
 process.exit(bad ? 1 : 0);

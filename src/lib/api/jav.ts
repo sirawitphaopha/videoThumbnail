@@ -163,6 +163,8 @@ export const javApi = {
   actressProfileRead: () => call<ActressProfile>("jav_actress_profile_read"),
   actressProfileMatch: (profile: ActressProfile, names: string[]) => call<string[] | null>("jav_actress_profile_match", { profile, names }).then((x) => x ?? []),
   actressProfileSave: (name: string, profile: ActressProfile) => call<void>("jav_actress_profile_save", { name, profile }),
+  /** ลบประวัติที่บันทึกไว้ของคนนี้ รูปไม่แตะ (BUGS ข้อ 584.235) */
+  actressProfileRemove: (name: string) => call<boolean>("jav_actress_profile_remove", { name }),
   /** ตั้งชื่อหลักใหม่ ย้ายประวัติกับไฟล์รูปตาม คืนคู่ที่อยู่รูปเดิมกับใหม่ (BUGS ข้อ 584.188 actress_rename.rs) */
   /** จดลำดับชื่อนามสกุลก่อนที่ยืนยันแล้ว แก้ชื่อทุกเรื่องในคลัง คืนจำนวนเรื่องที่แก้ (BUGS ข้อ 584.189 names_order.rs) */
   /** ชั้นสแกนบนหน้าเว็บตอนอ่านประวัติ (BUGS ข้อ 584.205) */

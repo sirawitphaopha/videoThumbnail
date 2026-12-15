@@ -109,6 +109,8 @@ export type NameVerdict = "ok" | "swapped" | "spelling" | "unsplit" | "alias" | 
 
 /** ประเมินชื่อโรมันในคลังเทียบตัวอ่านคานะกับชื่อโรมันนามสกุลก่อนของเว็บ */
 export function judgeName(ours: string, kana: string, webRoman: string, aliasRomans: string[] = []): { verdict: NameVerdict; fromKana: string } {
+  // ชื่อในคลังที่ไม่มีอักษรโรมันเลย (ยังเป็นคันจิ) เทียบไม่ได้ ไม่ใช่ตรงกับค่าว่าง (Gemini รอบสอง BUGS ข้อ 584.239)
+  if (!looseRomaji(ours)) return { verdict: "unknown", fromKana: kanaToHepburn(kana) };
   const j = judgeByKana(ours, kana, webRoman);
   if (j.verdict === "ok" || !ours.trim()) return j;
   // ตัวอ่านแบ่งเป็นสองท่อนตรงชื่อในคลังได้ ทั้งเฮปเบิร์นและตัวสะกดแบบฝรั่ง ลำดับจากตัวอ่านแน่นอนกว่าเว็บ (BUGS ข้อ 584.191)
@@ -117,11 +119,13 @@ export function judgeName(ours: string, kana: string, webRoman: string, aliasRom
   // เทียบชื่อโรมันของเว็บตรง ๆ ด้วย คานะ ありす ได้ arisu แต่เว็บกับคลังเขียน Alice (BUGS ข้อ 584.185)
   const w = ours.trim().split(/\s+/);
   const web = webRoman.trim();
-  if (web && looseRomaji(ours) === looseRomaji(web)) return { ...j, verdict: w.length === 2 ? "ok" : "unsplit" };
+  const webWords = web.split(/\s+/).filter(Boolean).length;
+  // จำนวนคำเท่ากับชื่อของเว็บ ชื่อคำเดียว (Minamo) ก็ถูก ไม่ใช่ยังไม่แบ่ง (Gemini รอบสอง BUGS ข้อ 584.239)
+  if (looseRomaji(web) && looseRomaji(ours) === looseRomaji(web)) return { ...j, verdict: w.length === 2 || w.length === webWords ? "ok" : "unsplit" };
   if (web && w.length === 2 && looseRomaji(`${w[1]} ${w[0]}`) === looseRomaji(web)) return { ...j, verdict: "swapped" };
   // ชื่อในคลังเป็นชื่อเก่าในรายการชื่ออื่นของเว็บ เช่น Shino Megumi ของ 碧しの ทั้งสองลำดับ
   const rev = w.length === 2 ? `${w[1]} ${w[0]}` : "";
-  if (aliasRomans.some((a) => a.trim() && (looseRomaji(a) === looseRomaji(ours) || (rev !== "" && looseRomaji(a) === looseRomaji(rev))))) return { ...j, verdict: "alias" };
+  if (aliasRomans.some((a) => looseRomaji(a) && (looseRomaji(a) === looseRomaji(ours) || (rev !== "" && looseRomaji(a) === looseRomaji(rev))))) return { ...j, verdict: "alias" };
   return j;
 }
 
@@ -133,8 +137,9 @@ function judgeByKana(ours: string, kana: string, webRoman: string): { verdict: N
   if (looseRomaji(ours) === looseRomaji(fromKana)) {
     // ตัวอักษรตรง ดูลำดับจากชื่อโรมันของเว็บ (นามสกุลก่อน)
     // ชื่อในคลังติดกันคำเดียว ตัวอักษรตรงแต่ยังไม่แบ่ง ไม่ฟ้องว่าสลับลำดับ (Gemini ตรวจ BUGS ข้อ 584.138)
-    if (w.length !== 2) return { verdict: "unsplit", fromKana };
     const web = webRoman.trim().toLowerCase();
+    // ชื่อคำเดียวที่เว็บก็เขียนคำเดียว ถูกแล้ว (Gemini รอบสอง BUGS ข้อ 584.239)
+    if (w.length !== 2) return { verdict: web && web.split(/\s+/).length === w.length ? "ok" : "unsplit", fromKana };
     if (!web || web.split(/\s+/).length !== 2) return { verdict: "ok", fromKana };
     return { verdict: looseRomaji(web.split(/\s+/)[0]) === looseRomaji(w[0] ?? "") ? "ok" : "swapped", fromKana };
   }

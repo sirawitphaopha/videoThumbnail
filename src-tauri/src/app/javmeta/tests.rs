@@ -83,6 +83,14 @@ fn store_upsert_reload_and_remove() {
     let got = reloaded.get("id-1");
     assert_eq!(got.as_ref().map(|x| x.code.as_str()), Some("ABW-312"));
     assert_eq!(got.as_ref().map(|x| x.studio.as_str()), Some("Prestige"));
+    // แก้ชื่อโรมันแล้วบันทึก คุนเรคำนวณใหม่ ไม่ค้างชื่อเก่า (Gemini รอบสอง BUGS ข้อ 584.239)
+    let edited = store.upsert(JavMeta {
+        movie_id: "id-1".into(),
+        code: "abw-312".into(),
+        actresses: vec![Actress { romaji: "Sato Shiori".into(), kunrei: "เก่า".into(), ..Default::default() }],
+        ..Default::default()
+    });
+    assert_eq!(edited.ok().map(|m| m.actresses[0].kunrei.clone()).as_deref(), Some("Sato Siori"));
     assert_eq!(reloaded.remove("id-1"), Ok(true));
     assert_eq!(reloaded.get("id-1"), None);
     let _ = std::fs::remove_dir_all(&dir);
@@ -240,7 +248,15 @@ fn parse_javdb_and_mgstage_fixtures() {
     "##;
     let jlm = parse_javlibrary_detail(jl, "m6", "SSIS-001").ok().unwrap_or_default();
     assert_eq!(jlm.code, "SSIS-001");
-    assert_eq!(jlm.title_orig, "Quiet Room");
+    // ชื่อเรื่องหน้าอังกฤษเข้าช่องชื่ออังกฤษ ช่องญี่ปุ่นว่าง (Gemini ชุดแรก BUGS ข้อ 588.2)
+    assert_eq!((jlm.title_orig.as_str(), jlm.title_en.as_str()), ("", "Quiet Room"));
+    let ja = jl.replace("SSIS-001 Quiet Room", "SSIS-001 静かな部屋").replace("Aoi Tsukasa", "Satō Shiori");
+    let jam = parse_javlibrary_detail(&ja, "m7", "SSIS-001").ok().unwrap_or_default();
+    assert_eq!((jam.title_orig.as_str(), jam.title_en.as_str()), ("静かな部屋", ""), "ชื่อญี่ปุ่นเข้าช่องญี่ปุ่น");
+    assert_eq!((jam.actresses[0].romaji.as_str(), jam.actresses[0].kanji.as_str()), ("Satō Shiori", ""), "ชื่อมีขีดเสียงยาวเป็นอักษรโรมัน");
+    // ชื่ออื่นที่ต่างแค่ตัวพิมพ์ไม่เก็บซ้ำ (Gemini ชุดแรก BUGS ข้อ 592)
+    let cast = super::fetch_javlibrary::parse_cast(r##"<span class="cast"><span class="star"><a href="#">Aoi Tsukasa</a></span> <span id="alias1">(Old Name)</span> <span id="alias2">(old name)</span> <span id="alias3">(AOI TSUKASA)</span></span>"##);
+    assert_eq!(cast[0].aliases, vec!["Old Name".to_string()], "{:?}", cast[0].aliases);
     assert_eq!(jlm.studio, "S1 NO.1 STYLE");
     assert_eq!(jlm.cover_url, "https://pics.dmm.co.jp/mono/movie/adult/ssis001/ssis001pl.jpg");
     assert_eq!(jlm.actresses[0].romaji, "Aoi Tsukasa");

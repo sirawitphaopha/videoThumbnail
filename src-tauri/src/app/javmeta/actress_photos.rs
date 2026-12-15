@@ -116,10 +116,13 @@ pub async fn jav_actress_photo_fetch(
     }
     let dir = photo_dir(&app)?;
     let key = photo_key(&name);
+    // ลิงก์ซ้ำโหลดครั้งเดียว ข้อความผิดพลาดไม่ซ้ำ (Gemini ชุดแรก BUGS ข้อ 592)
+    let mut seen = std::collections::HashSet::new();
     let urls: Vec<String> = urls
         .into_iter()
         .map(|u| u.trim().to_string())
         .filter(|u| u.starts_with("http://") || u.starts_with("https://"))
+        .filter(|u| seen.insert(u.clone()))
         .collect();
     let who = name.clone();
     let (got, errs) = tauri::async_runtime::spawn_blocking(move || {
@@ -159,9 +162,12 @@ pub async fn jav_actress_photo_fetch(
 
 /// ลิงก์รูปของคนนี้ที่ยังไม่เคยดึงลงเครื่อง · ดึงครบทุกลิงก์แล้วได้ศูนย์ หน้าต่างดึงรูปทำช่องติ๊กจาง (BUGS ข้อ 584.65)
 pub(crate) fn pending_in(dir: &Path, key: &str, urls: &[String]) -> usize {
+    // ลิงก์เดียวกัน (ต่างแค่ช่องว่างหัวท้าย) นับครั้งเดียว (Gemini ชุดแรก BUGS ข้อ 592)
+    let mut seen = std::collections::HashSet::new();
     urls.iter()
         .map(|u| u.trim())
         .filter(|u| u.starts_with("http://") || u.starts_with("https://"))
+        .filter(|u| seen.insert(*u))
         .filter(|u| !dir.join(web_file_name(key, u)).is_file())
         .count()
 }

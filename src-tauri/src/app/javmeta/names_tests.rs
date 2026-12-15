@@ -273,7 +273,8 @@ fn split_keeps_single_word_names_and_reads_possessive_and_macron() {
 #[test]
 fn known_good_name_is_not_overwritten() {
     let table = BTreeMap::from([("浅見奈美".to_string(), "Asami Nami".to_string())]);
-    for incoming in ["Asaminami", "Nami Asami"] {
+    // Namiasami ชื่อติดกันแบบชื่อต้นก่อน ไม่มีรูปของ DMM เดิมได้ Nami Asami แล้วจดทับตาราง (Gemini รอบสอง BUGS ข้อ 584.239)
+    for incoming in ["Asaminami", "Nami Asami", "Namiasami"] {
         let mut list = vec![Actress { kanji: "浅見奈美".into(), romaji: incoming.into(), name: incoming.into(), ..Default::default() }];
         let added = fix_actresses(&mut list, &table);
         assert_eq!(list[0].romaji, "Asami Nami", "เว็บส่ง {incoming}");
@@ -287,4 +288,15 @@ fn split_from_empty_title_does_nothing() {
     let mut list = vec![Actress { romaji: "Asaminami".into(), ..Default::default() }];
     split_from_title(&mut list, "  ");
     assert_eq!(list[0].romaji, "Asaminami");
+}
+
+/// ชื่อติดกันแบบชื่อต้นก่อนที่ตารางนามสกุลกับชื่อต้นไม่รู้จัก ทางสำรองแบ่งตามชื่อที่จดไว้ ต้องได้ลำดับเดียวกับที่จดไว้ ไม่จดทับ
+/// (Gemini รอบสอง BUGS ข้อ 584.239 · เดิมได้ Quix Zork แล้วจดทับ Zork Quix)
+#[test]
+fn spaced_fallback_keeps_known_order() {
+    let table = BTreeMap::from([("試験名".to_string(), "Zork Quix".to_string())]);
+    let mut list = vec![Actress { kanji: "試験名".into(), romaji: "Quixzork".into(), name: "Quixzork".into(), ..Default::default() }];
+    let added = fix_actresses(&mut list, &table);
+    assert_eq!(list[0].romaji, "Zork Quix");
+    assert!(!added.contains_key("試験名"), "ไม่จดทับตาราง ได้ {added:?}");
 }

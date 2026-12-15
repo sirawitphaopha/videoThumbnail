@@ -4,7 +4,8 @@ import { javApi } from "./api";
 import { useSettings } from "./settings";
 
 export const SITE_HEALTH_DONE = "jav-site-health-done";
-export const STATUS_LABEL = { ok: "ได้ข้อมูล", notfound: "ไม่มีเรื่องนี้", blocked: "เว็บกันเครื่องเรา", down: "เว็บล่มหรือเน็ตมีปัญหา", skip: "ข้าม", none: "ไม่ได้ลอง" } as const;
+// broken เว็บตอบแต่อ่านข้อมูลหลักไม่ได้สักช่อง ตัวอ่านพังเพราะเว็บเปลี่ยนหน้า (Gemini ชุดแรก BUGS ข้อ 588.2)
+export const STATUS_LABEL = { ok: "ได้ข้อมูล", broken: "อ่านข้อมูลไม่ได้", notfound: "ไม่มีเรื่องนี้", blocked: "เว็บกันเครื่องเรา", down: "เว็บล่มหรือเน็ตมีปัญหา", skip: "ข้าม", none: "ไม่ได้ลอง" } as const;
 
 /** วันนี้ปปปป-ดด-วว ตามเวลาเครื่อง */
 const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

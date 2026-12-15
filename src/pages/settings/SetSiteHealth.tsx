@@ -54,7 +54,7 @@ export default function SetSiteHealth() {
         </button>
         <span className="small" style={{ color: "var(--txt3)" }}>{last ? `ผลล่าสุด ${last.split("-").reverse().join("-")}` : "ยังไม่เคยทดสอบ"}</span>
         <span style={{ flex: 1 }} />
-        {(["ok", "notfound", "blocked", "down", "skip"] as const).map((k) => <span key={k} className={"sh-legend sh-" + k}>{STATUS_LABEL[k]}</span>)}
+        {(["ok", "broken", "notfound", "blocked", "down", "skip"] as const).map((k) => <span key={k} className={"sh-legend sh-" + k}>{STATUS_LABEL[k]}</span>)}
       </div>
       {today.length > 0 && (
         <table className="sitehealth-table" data-site-health-today>

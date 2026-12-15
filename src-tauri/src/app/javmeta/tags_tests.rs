@@ -123,3 +123,11 @@ fn saved_without_seed_ver_is_ver_1() {
     assert!(old.is_ok_and(|x| x.seed_ver == 1));
     assert_eq!(JavTags::default().seed_ver, SEED_VER);
 }
+
+/// ซ่อนไว้ด้วยคำเดิมของเว็บก่อนคำนั้นถูกรวมกลุ่ม ยังซ่อนตอนส่งออก .nfo เหมือนหน้าจอ (Gemini ชุดแรก BUGS ข้อ 588.2)
+#[test]
+fn hidden_raw_word_stays_hidden_after_grouping() {
+    let mut t = JavTags::default();
+    t.hidden_for.insert("AVOP-167".into(), s(&["Anal Sex"]));
+    assert_eq!(canon(&s(&["Anal Sex", "Creampie"]), "AVOP-167", &t), s(&["Creampie"]));
+}

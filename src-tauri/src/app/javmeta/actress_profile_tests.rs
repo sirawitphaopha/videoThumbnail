@@ -113,6 +113,11 @@ fn field_value_stays_in_its_own_cell() {
 /// ชื่ออื่นที่ป้ายค่ายกับตัวอ่านใช้วงเล็บครึ่งกว้างทั้งคู่ ได้ตัวอ่านกับชื่อโรมันถูก (BUGS ข้อ 584.128 ข้อ 4)
 #[test]
 fn alias_reading_from_last_bracket_with_slash() {
+    // ตัวอ่านแล้วมีป้ายค่ายต่อท้าย ป้ายไม่ปนเข้าชื่อโรมัน (Gemini รอบสอง BUGS ข้อ 584.239 · เดิมได้ Shiraishi Mei）(企画)
+    assert_eq!(
+        split_name("白石芽依（しらいしめい / Shiraishi Mei）(企画)"),
+        ("白石芽依".to_string(), "しらいしめい".to_string(), "Shiraishi Mei".to_string())
+    );
     assert_eq!(
         split_name("白石芽依(着エロ) (しらいしめい / Shiraishi Mei)"),
         (

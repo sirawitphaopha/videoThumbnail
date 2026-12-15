@@ -38,12 +38,14 @@ pub(super) fn parse_cast(c: &str) -> Vec<Actress> {
                 let Some(close) = tail[gt + 1..].find("</span>") else { break };
                 let al = strip_tags(&tail[gt + 1..gt + 1 + close]);
                 let al = al.trim_matches(|ch: char| ch == '(' || ch == ')' || ch == '（' || ch == '）' || ch.is_whitespace()).to_string();
-                if !al.is_empty() && al != name && !aliases.contains(&al) {
+                // ซ้ำแบบต่างแค่ตัวพิมพ์ไม่เก็บ (Gemini ชุดแรก BUGS ข้อ 592)
+                if !al.is_empty() && !al.eq_ignore_ascii_case(&name) && !aliases.iter().any(|x: &String| x.eq_ignore_ascii_case(&al)) {
                     aliases.push(al);
                 }
                 ar = &tail[gt + 1 + close..];
             }
-            let latin = name.is_ascii();
+            // ชื่อมีขีดเสียงยาว Satō Shiori ยังเป็นอักษรโรมัน (Gemini ชุดแรก BUGS ข้อ 588.2)
+            let latin = super::names_split::fold_macrons(&name).is_ascii();
             out.push(Actress {
                 romaji: if latin { name.clone() } else { String::new() },
                 kanji: if latin { String::new() } else { name.clone() },
@@ -102,11 +104,15 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| fallback_code.trim().to_ascii_uppercase())
         .to_ascii_uppercase();
-    let title_orig = if !code.is_empty() && title_raw.to_ascii_uppercase().starts_with(&code) {
+    let title = if !code.is_empty() && title_raw.to_ascii_uppercase().starts_with(&code) {
         title_raw[code.len()..].trim().to_string()
     } else {
         title_raw
     };
+    // ชื่อเรื่องมีอักษรญี่ปุ่นเข้าช่องชื่อญี่ปุ่น ไม่มีเข้าช่องชื่ออังกฤษ · หน้า /en/ เคยใส่ชื่ออังกฤษในช่องญี่ปุ่น ช่องอังกฤษว่างเสมอ
+    // ตัวแบ่งชื่อติดกันจากชื่อเรื่องอังกฤษ (split_from_title) จึงใช้ข้อมูล JavLibrary ไม่ได้ (Gemini ชุดแรก BUGS ข้อ 588.2)
+    let ja = title.chars().any(|c| matches!(c, '\u{3040}'..='\u{30FF}' | '\u{4E00}'..='\u{9FFF}'));
+    let (title_orig, title_en) = if ja { (title, String::new()) } else { (String::new(), title) };
     // ไล่ทุกที่ที่เจอชื่อนี้ เอาแท็กแรกที่มี src · #video_jacket_img ใน <style> <script> ไม่หลอกให้ได้ปกว่าง (Gemini ชี้ BUGS ข้อ 556)
     let cover_url = html
         .match_indices("video_jacket_img")
@@ -144,7 +150,7 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
     let runtime = between(html, "id=\"video_length\"", "</tr>").and_then(|s| between(s, "class=\"text\">", "</span>")).map(|s| minutes_of(&strip_tags(s))).unwrap_or_default();
     let rating = between(html, "id=\"video_review\"", "</tr>").and_then(|s| between(s, "class=\"score\">", "</span>")).map(|s| rating10(&strip_tags(s), 10.0)).unwrap_or_default();
 
-    if title_orig.is_empty() && studio.is_empty() && actresses.is_empty() {
+    if title_orig.is_empty() && title_en.is_empty() && studio.is_empty() && actresses.is_empty() {
         return Err("แกะข้อมูลจากหน้า JavLibrary ไม่สำเร็จ".into());
     }
 
@@ -152,7 +158,7 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
         movie_id: movie_id.to_string(),
         code,
         title_orig,
-        title_en: String::new(),
+        title_en,
         release_date,
         studio,
         label,

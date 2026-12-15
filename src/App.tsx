@@ -160,8 +160,6 @@ function Frame() {
   return (
     <div className="app">
       <TitleBar />
-      {/* หน้าต่างตรวจประวัตินักแสดงจากหน้าต่างเว็บ ทำงานได้ทุกหน้า (BUGS ข้อ 584.122 584.123) */}
-      <JavProfileReview />
       {/* รอการตั้งค่าก่อนวาดเมนู ไม่งั้นเมนูกางแวบแล้วค่อยย่อ */}
       {settings && (firstRun ? <FirstRun /> : (
         <div className="body">
@@ -215,6 +213,9 @@ function Frame() {
           </main>
         </div>
       ))}
+      {/* หน้าต่างตรวจประวัตินักแสดงจากหน้าต่างเว็บ ทำงานได้ทุกหน้า (BUGS ข้อ 584.122 584.123)
+          วางหลังเนื้อหาหน้า เปิดจากปุ่มดูทั้งหมดในหน้าต่างดึงรวมแล้วขึ้นทับหน้าต่างนั้น (BUGS ข้อ 584.234) */}
+      <JavProfileReview />
       <RenameAsk />
       <HdrAsk />
       <CloseGuard onGoLink={() => { setLinkJob({ view: "table" }); setInfoId(null); setPage("link"); }} onGoSub={() => { setInfoId(null); setPage("subtitle"); }} />

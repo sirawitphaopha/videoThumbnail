@@ -30,7 +30,8 @@ pub(crate) fn move_photos_in(dir: &Path, old_key: &str, new_key: &str) -> Vec<(S
         let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().to_string()) else {
             continue;
         };
-        if !is_photo_of(old_key, &stem) {
+        // ไฟล์ที่กำลังโหลดอยู่ (.part.) ไม่ย้าย ตัวโหลดจะย้ายชื่อไม่เจอ (Gemini รอบสอง BUGS ข้อ 584.239)
+        if !is_photo_of(old_key, &stem) || stem.contains(".part") {
             continue;
         }
         // รูปครอปแบบเดิมชื่อเท่ากุญแจ ได้ชื่อใหม่เท่ากุญแจใหม่ · รูปที่ดึงจากเว็บคงส่วนหลังตัวคั่น
@@ -90,6 +91,31 @@ pub fn jav_actress_set_main(
         &format!("{old} เป็น {new} ย้ายรูป {} รูป", moved.len()),
     );
     Ok(moved)
+}
+
+/// เอาประวัติของคนนี้ออกจากตาราง · คืน true เมื่อมีอยู่แล้วเอาออก
+pub(crate) fn remove_profile(m: &mut BTreeMap<String, ActressProfile>, name: &str) -> bool {
+    m.remove(name.trim()).is_some()
+}
+
+/// ลบประวัติที่บันทึกไว้ของนักแสดงคนนี้ รูปไม่แตะ ดึงใหม่ได้ทุกเมื่อ (BUGS ข้อ 584.235 พี่กัน "ขอปุ่มลบข้อมูลได้")
+#[tauri::command]
+pub fn jav_actress_profile_remove(app: AppHandle, name: String) -> Result<bool, String> {
+    let name = name.trim().to_string();
+    if name.is_empty() {
+        return Err("ชื่อว่าง".into());
+    }
+    let mut gone = false;
+    jsonfile::update(
+        &cache_dir(&app)?.join("actress_profiles.json"),
+        |m: &mut BTreeMap<String, ActressProfile>| {
+            gone = remove_profile(m, &name);
+        },
+    )?;
+    if gone {
+        actlog::note("ลบประวัตินักแสดง", &name);
+    }
+    Ok(gone)
 }
 
 #[cfg(test)]

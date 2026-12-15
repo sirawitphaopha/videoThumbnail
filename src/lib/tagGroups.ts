@@ -79,11 +79,13 @@ export const shownTags = (tags: string[] | undefined, code: string | undefined) 
 
 /** แท็กที่แนะนำจากชื่อเรื่องญี่ปุ่น · คำตั้งแต่สองตัวอักษร คำตัวเดียวตรงมั่วเกิน · คำญี่ปุ่นของกลุ่มกับคำแนะนำ เจอในชื่อเรื่องแต่เรื่องยังไม่มีแท็กนั้น · ไม่ใช้ชื่ออังกฤษ (พี่กัน "เเต่ต้องดูจากชื่อญี่ปุ่น") */
 export function suggestTags(titleOrig: string | undefined, have: TagView[]): TagGroup[] {
-  const title = (titleOrig ?? "").normalize("NFKC");
+  // ไม่สนตัวพิมพ์ คำอังกฤษในชื่อเรื่องญี่ปุ่น NTR กับ ntr เจอเหมือนกัน (Gemini ชุดแรก BUGS ข้อ 588.2)
+  const title = (titleOrig ?? "").normalize("NFKC").toLowerCase();
   if (!title || !isJa(title)) return [];
-  const got = new Set(have.filter((v) => !v.off).map((v) => normTag(v.name)));
+  // แท็กที่กดซ่อนเฉพาะเรื่องไว้ ไม่แนะนำกลับมาอีก (Gemini รอบสอง BUGS ข้อ 584.239)
+  const got = new Set(have.map((v) => normTag(v.name)));
   return cfg.groups.filter((g) => !g.hidden && !got.has(normTag(g.name)) &&
-    [...g.words.filter(isJa), ...(g.hints ?? [])].some((w) => [...w.trim()].length >= 2 && title.includes(w.normalize("NFKC"))));
+    [...g.words.filter(isJa), ...(g.hints ?? [])].some((w) => [...w.trim()].length >= 2 && title.includes(w.normalize("NFKC").toLowerCase())));
 }
 
 // ── แก้ค่าตั้ง คืนค่าใหม่ ไม่แก้ของเดิม ──

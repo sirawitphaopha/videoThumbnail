@@ -31,7 +31,12 @@ pub(super) fn clean_text(s: &str) -> String {
 pub(super) fn attr_value(tag_html: &str, attr: &str) -> Option<String> {
     for q in ['"', '\''] {
         let needle = format!("{attr}={q}");
-        if let Some(i) = tag_html.find(&needle) {
+        // ชื่อแอตทริบิวต์ต้องขึ้นต้นคำ src= ไม่นับที่อยู่ใน data-src= (Gemini รอบสอง BUGS ข้อ 584.239)
+        for (i, _) in tag_html.match_indices(&needle) {
+            let starts = tag_html[..i].chars().next_back().is_none_or(|c| c.is_whitespace() || c == '<');
+            if !starts {
+                continue;
+            }
             let rest = &tag_html[i + needle.len()..];
             if let Some(end) = rest.find(q) {
                 return Some(clean_text(&rest[..end]));
@@ -39,6 +44,22 @@ pub(super) fn attr_value(tag_html: &str, attr: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// ค่าในช่อง <span class="value"> ของ JavDB · มี span ซ้อนข้างใน (ดาวของคะแนน) ตัดถึงปิด span ตัวสุดท้ายของช่อง ไม่ใช่ตัวแรก (Gemini รอบสอง BUGS ข้อ 584.239)
+pub(super) fn value_span(block: &str) -> Option<&str> {
+    let start = "<span class=\"value\">";
+    let i = block.find(start)? + start.len();
+    // ช่องจบที่ปิด div ของแถวนั้น ไม่ลามไปแถวถัดไป
+    let rest = &block[i..];
+    let rest = &rest[..rest.find("</div>").unwrap_or(rest.len())];
+    Some(&rest[..rest.rfind("</span>")?])
+}
+
+/// วันที่แบบ ปปปป-ดด-วว จากข้อความ ทับเปลี่ยนเป็นขีด · ไม่ขึ้นต้นด้วยปีสี่หลักได้ค่าว่าง (----/--/-- N/A)
+pub(super) fn real_date(s: &str) -> String {
+    let d: String = s.trim().replace('/', "-").chars().take(10).collect();
+    if d.len() >= 4 && d.as_bytes()[..4].iter().all(u8::is_ascii_digit) { d } else { String::new() }
 }
 
 pub(super) fn between<'a>(s: &'a str, start_pat: &str, end_pat: &str) -> Option<&'a str> {
@@ -163,7 +184,7 @@ pub fn parse_javdb_detail(html: &str, movie_id: &str, fallback_code: &str) -> Re
             let block = &after[..next_bi];
             if let (Some(k_raw), Some(v_raw)) = (
                 between(block, "<strong>", "</strong>"),
-                between(block, "<span class=\"value\">", "</span>"),
+                value_span(block),
             ) {
                 let key = strip_tags(k_raw).to_ascii_lowercase();
                 if key.starts_with("id:") || key.starts_with("番號") {
@@ -177,7 +198,7 @@ pub fn parse_javdb_detail(html: &str, movie_id: &str, fallback_code: &str) -> Re
                     // JavDB ให้คะแนนเต็ม 5 เช่น 4.37, by 120 users (AUDIT-2026-12-12 ข้อ 70)
                     rating = rating10(&strip_tags(v_raw), 5.0);
                 } else if key.starts_with("released date") || key.starts_with("日期") {
-                    release_date = strip_tags(v_raw).chars().take(10).collect();
+                    release_date = real_date(&strip_tags(v_raw));
                 } else if key.starts_with("director") || key.starts_with("導演") {
                     director = extract_anchors(v_raw, None).into_iter().next().unwrap_or_else(|| strip_tags(v_raw));
                 } else if key.starts_with("maker") || key.starts_with("片商") {
@@ -313,8 +334,11 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str, fallback_code: &str) -> 
         } else if key.contains("シリーズ") {
             series = extract_anchors(val_html, None).into_iter().next().unwrap_or_else(|| strip_tags(val_html));
         } else if key.contains("配信開始日") || (release_date.is_empty() && key.contains("商品発売日")) {
-            let d = strip_tags(val_html).replace('/', "-");
-            release_date = d.chars().take(10).collect();
+            // ช่องที่เขียน ----/--/-- ไม่นับ ปล่อยให้ช่องวันวางแผงเติมแทน (Gemini รอบสอง BUGS ข้อ 584.239)
+            let d = real_date(&strip_tags(val_html));
+            if !d.is_empty() {
+                release_date = d;
+            }
         } else if key.contains("ジャンル") {
             for t in extract_anchors(val_html, None) {
                 if !tags.iter().any(|x| x == &t) {
@@ -363,7 +387,8 @@ pub(super) fn push_actress(actresses: &mut Vec<Actress>, name: String) {
     if name.is_empty() || actresses.iter().any(|a| a.name == name) {
         return;
     }
-    let is_ascii = name.is_ascii();
+    // ชื่อมีขีดเสียงยาว Satō Shiori ยังเป็นอักษรโรมัน ไม่ใช่คันจิ (Gemini รอบสอง BUGS ข้อ 584.239)
+    let is_ascii = super::names_split::fold_macrons(&name).is_ascii();
     actresses.push(Actress {
         name: name.clone(),
         romaji: if is_ascii { name.clone() } else { String::new() },

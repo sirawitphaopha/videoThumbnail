@@ -46,6 +46,7 @@ pub mod covers_cands;
 pub mod covers_learn;
 pub mod actress_photos;
 pub mod actress_profile;
+pub mod actress_profile_cmd;
 pub mod tags;
 pub mod fetch_avwiki;
 pub mod actress_profile_bulk;
@@ -173,7 +174,12 @@ impl JavMetaStore {
             return Err(format!("{e} · ยังไม่บันทึก กันข้อมูลทั้งคลังหาย"));
         }
         let bytes = serde_json::to_vec_pretty(&g.map).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
-        write_atomic(&self.path, &bytes, g.main_ok).map_err(|e| format!("บันทึกข้อมูลหนังไม่สำเร็จ {e}"))?;
+        // ไดรฟ์เต็มส่งรหัส DISK_FULL ให้หน้าจอขึ้นแถบไดรฟ์เต็มแบบชั้นวางหนัง (Gemini รอบสอง BUGS ข้อ 584.239)
+        write_atomic(&self.path, &bytes, g.main_ok).map_err(|e| if crate::app::drives::is_disk_full(&e) {
+            format!("DISK_FULL:{}", crate::app::outfile::drive_letter(&self.path))
+        } else {
+            format!("บันทึกข้อมูลหนังไม่สำเร็จ {e}")
+        })?;
         g.main_ok = true;
         Ok(())
     }
@@ -186,6 +192,10 @@ impl JavMetaStore {
         meta.code = meta.code.trim().to_ascii_uppercase();
         meta.studio = names::clean_studio(&meta.studio);
         meta.label = names::clean_studio(&meta.label);
+        // ชื่อแบบคุนเรตามชื่อโรมันทุกครั้งที่บันทึก แก้ชื่อเองในหน้าจอแล้วคุนเรไม่ค้างชื่อเก่า (Gemini รอบสอง BUGS ข้อ 584.239)
+        for a in &mut meta.actresses {
+            a.kunrei = names_split::kunrei(&a.romaji);
+        }
         if meta.source.is_empty() {
             meta.source = "manual".into();
         }
@@ -320,13 +330,20 @@ pub fn jav_nfo_export(
         let old = fs::read(&nfo_path).map_err(|e| format!("อ่านไฟล์ .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
         let bak = PathBuf::from(format!("{}.bak", nfo_path.display()));
         if !bak.exists() {
-            fs::write(&bak, &old).map_err(|e| format!("เก็บสำเนา .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
+            // เขียนสำเนาพังกลางทาง ลบไฟล์ครึ่งเดียวทิ้ง รอบหน้าจะได้เขียนใหม่ (Gemini รอบสอง BUGS ข้อ 584.239)
+            fs::write(&bak, &old).map_err(|e| {
+                let _ = fs::remove_file(&bak);
+                format!("เก็บสำเนา .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}")
+            })?;
         }
         xml = nfo::merge_nfo(&String::from_utf8_lossy(&old), &xml);
     }
     let part = PathBuf::from(format!("{}.partial", nfo_path.display()));
     fs::write(&part, xml.as_bytes())
-        .map_err(|e| format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display()))?;
+        .map_err(|e| {
+            let _ = fs::remove_file(&part);
+            format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display())
+        })?;
     // ย้ายทับไม่สำเร็จ ลบไฟล์ .partial ไม่ทิ้งค้าง (Gemini ชี้ BUGS ข้อ 567)
     if let Err(e) = crate::app::outfile::replace_often(&part, &nfo_path) {
         let _ = fs::remove_file(&part);

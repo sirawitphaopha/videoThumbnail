@@ -24,6 +24,8 @@ fn table() -> Table {
 fn key_ignores_order_and_case() {
     assert_eq!(order_key("Alice Nanase"), order_key("nanase  ALICE"));
     assert_ne!(order_key("Alice Nanase"), order_key("Alice Nanami"));
+    // ขีดเสียงยาวยุบก่อน (Gemini รอบสอง BUGS ข้อ 584.239)
+    assert_eq!(order_key("Satō Shiori"), order_key("Shiori Sato"));
 }
 
 /// ชื่อชื่อต้นก่อนกลับเป็นนามสกุลก่อน ชื่อที่ถูกแล้ว ชื่อคำเดียว ชื่อคนอื่น ไม่แตะ

@@ -5,7 +5,6 @@
 //!   ③ เปลี่ยนชื่อไฟล์ชั่วคราวเป็นไฟล์จริง
 //! เปิดโปรแกรมแล้วไฟล์เสีย อ่านจาก .bak แทน · .bak ก็เสีย ใช้ค่าตั้งต้น แล้วบอกหน้าจอว่าใช้ตัวไหน
 //! ค่าที่บันทึกเป็นรหัสภาษาอังกฤษ ไม่ใช่ข้อความที่โชว์บนจอ (data-integrity ข้อ ③)
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use crate::app::lock::LockExt;
 use std::path::PathBuf;
@@ -212,6 +211,11 @@ impl Settings {
         // เดิม dedup_by ตัดเฉพาะตัวที่อยู่ติดกันและข้อความต้องเหมือนกันทุกตัว
         let mut seen = std::collections::HashSet::new();
         self.folders.retain(|f| !f.trim().is_empty() && seen.insert(folder_key(f)));
+        // โฟลเดอร์คลังหนังผู้ใหญ่กับโฟลเดอร์รูปปกตัดซ้ำแบบเดียวกัน (Gemini ชุดแรก BUGS ข้อ 592)
+        let mut seen = std::collections::HashSet::new();
+        self.adult_folders.retain(|f| !f.trim().is_empty() && seen.insert(folder_key(f)));
+        let mut seen = std::collections::HashSet::new();
+        self.jav_cover_folders.retain(|f| !f.trim().is_empty() && seen.insert(folder_key(f)));
         self.hotkeys = clean_hotkeys(std::mem::take(&mut self.hotkeys));
         self.frame_img = std::mem::take(&mut self.frame_img).sanitized();
         self
@@ -366,7 +370,8 @@ pub fn set_settings(app: tauri::AppHandle, store: State<'_, SettingsStore>, patc
     let Value::Object(patch) = patch else { return Err("ค่าที่ส่งมาไม่ใช่ชุดการตั้งค่า".into()) };
     let mut cur = store.current.lock_or_recover();
     let mut merged = serde_json::to_value(&*cur).map_err(|e| e.to_string())?;
-    let obj = merged.as_object_mut().unwrap();
+    // ค่าตั้งแปลงเป็นชุดข้อมูลเสมอ แต่ไม่ใช้ unwrap ตามราวกั้น (Gemini ชุดแรก BUGS ข้อ 592)
+    let obj = merged.as_object_mut().ok_or("ชุดการตั้งค่าไม่ถูกต้อง")?;
     for (k, v) in patch {
         if !obj.contains_key(&k) { return Err(format!("ไม่มีการตั้งค่าชื่อ {k}")); }
         obj.insert(k, v);

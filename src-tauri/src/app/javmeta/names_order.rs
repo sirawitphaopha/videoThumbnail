@@ -24,7 +24,8 @@ fn file_of(app: &AppHandle) -> Option<PathBuf> {
 
 /// กุญแจของชื่อ ไม่สนลำดับคำ ไม่สนตัวพิมพ์ · Alice Nanase กับ Nanase Alice ได้ alice nanase
 pub(crate) fn order_key(name: &str) -> String {
-    let mut w: Vec<String> = name.split_whitespace().map(str::to_lowercase).collect();
+    // ขีดเสียงยาวยุบก่อน Satō กับ Sato ได้กุญแจเดียวกัน (Gemini รอบสอง BUGS ข้อ 584.239)
+    let mut w: Vec<String> = super::names_split::fold_macrons(name).split_whitespace().map(str::to_lowercase).collect();
     w.sort();
     w.join(" ")
 }

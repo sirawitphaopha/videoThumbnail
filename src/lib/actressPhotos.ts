@@ -21,8 +21,9 @@ export function webHash(url: string): string {
 export function siteOfUrl(url: string): string {
   let host = "";
   try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
-  if (/dmm\.(co\.jp|com)$/.test(host)) return "DMM";
-  if (/minnano-av\.com$/.test(host)) return "minnano-av";
+  // ต้องเป็นโดเมนนั้นหรือโดเมนย่อย libredmm.com ไม่ใช่ DMM (Gemini รอบสอง BUGS ข้อ 584.239)
+  if (/(^|\.)dmm\.(co\.jp|com)$/.test(host)) return "DMM";
+  if (/(^|\.)minnano-av\.com$/.test(host)) return "minnano-av";
   return host;
 }
 

@@ -30,6 +30,11 @@ check("ประวัติเก่าใช้ช่องเดิม 2023-"
 check("ไม่มีข้อมูล เข้า none อย่างเดียว", z.matchEra(P([]), "none") && !z.matchEra(P([]), "now"), null);
 check("กรุ๊ปเลือด O型 แสดงเป็น O ประวัติเก่าก็ตัด (ข้อ 584.202)", z.bloodLabel("O型") === "O" && z.bloodLabel("AB") === "AB" && z.bloodLabel(undefined) === "", z.bloodLabel("O型"));
 check("ช่วงที่ยังเล่นแสดง now ช่วงจบแล้วเหมือนเดิม (ข้อ 584.222)", z.periodLabel(["2015-2018", "2019-"]) === "2015-2018, 2019-now", z.periodLabel(["2015-2018", "2019-"]));
+// Gemini รอบสอง (BUGS ข้อ 584.239) ประวัติเก่าที่ช่วงที่เล่นเป็นขยะไม่นับว่ายังเล่น ปีเดียวไม่มีขีดคือเลิกแล้ว วันเกิดผิดรูปไม่มีราศี ตัวเต็มความกว้าง
+check("ช่วงที่เล่นเดิม --- กับ 不明 ไม่มีช่วง เข้ากลุ่มยังไม่มีข้อมูล", z.periodsOf({ active: "---" }).length === 0 && z.periodsOf({ active: "不明" }).length === 0 && z.matchEra({ active: "---" }, "none") && !z.matchEra({ active: "---" }, "now"), z.periodsOf({ active: "---" }));
+check("ช่วงที่เล่นเดิมปีเดียว 2014年 เลิกเล่นแล้ว 2014年 - ยังเล่น", z.matchEra({ active: "2014年" }, "retired") && z.matchEra({ active: "2014年 -" }, "now") && z.matchEra({ active: "2015年〜2018年、2019年〜" }, "now"), [z.periodsOf({ active: "2014年" }), z.periodsOf({ active: "2015年〜2018年、2019年〜" })]);
+check("วันเกิด 2000-00-00 ไม่มีราศี", z.zodiacOfBirth("2000-00-00") === null && z.zodiacOfBirth("2000-13-01") === null, null);
+check("กรุ๊ปเลือดตัวเต็มความกว้าง Ａ型 เป็น A", z.bloodLabel("Ａ型") === "A", z.bloodLabel("Ａ型"));
 const bar = readFileSync("src/pages/shelf/JavActressBar.tsx", "utf8"), view = readFileSync("src/pages/shelf/JavActressesView.tsx", "utf8");
 check("แถบกรองมีช่องช่วงที่เล่นกับราศี ล้างตัวกรองล้างด้วย", /label="กรองช่วงที่เล่น"/.test(bar) && /label="กรองราศี"/.test(bar) && /!!f\.era \|\| !!f\.zodiac/.test(bar) && /era: "", zodiac: ""/.test(bar), null);
 check("หน้านักแสดงกรองด้วยช่วงที่เล่นกับราศีจริง", /matchEra\(profiles\[x\.name\.trim\(\)\], p\.filter\.era\)/.test(view) && /matchZodiac\(profiles\[x\.name\.trim\(\)\], p\.filter\.zodiac\)/.test(view), null);

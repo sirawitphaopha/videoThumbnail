@@ -2,13 +2,14 @@
    เว็บที่ดึงเรื่องอยู่ไม่มีค่าพวกนี้ · minnano-av กันบอตด้วย Cloudflare ติดด่านแล้วมีปุ่มเปิดเว็บในหน้าต่างเว็บให้ผ่านด่านครั้งหนึ่ง แล้วกดดึงใหม่ */
 import { englishReading, judgeName, type NameVerdict } from "../../lib/kana";
 import { aliasRomans } from "./JavProfileReview";
-import { IbTick } from "../../components/icons";
+import { IbTick, IbTrash, IcClose } from "../../components/icons";
+import Dialog from "../../components/Dialog";
 import { useEffect, useState } from "react";
 import { IcDownload } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type JavMeta } from "../../lib/api";
 import { actressIs } from "../../lib/actressAlias";
-import { ageOf, fmtBirth, useActressProfiles } from "../../lib/actressProfiles";
+import { ageOf, fmtBirth, PROFILES_CHANGED, useActressProfiles } from "../../lib/actressProfiles";
 import { openProfileReview } from "../../lib/profileReview";
 import { readProfile, sendScan } from "../../lib/profileFetch";
 import JavMainNames from "./JavMainNames";
@@ -79,6 +80,18 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
     }
   };
 
+  // ลบประวัติที่บันทึกไว้ ถามก่อนลบ รูปไม่แตะ ดึงใหม่ได้ (BUGS ข้อ 584.235 พี่กัน "ขอปุ่มลบข้อมูลได้")
+  const [askDel, setAskDel] = useState(false);
+  const removeProf = async () => {
+    try {
+      await javApi.actressProfileRemove(p.name);
+      window.dispatchEvent(new Event(PROFILES_CHANGED));
+      toast({ kind: "ok", title: `ลบประวัติของ ${p.name} แล้ว`, detail: "รูปยังอยู่ กดดึงประวัติเพื่อดึงใหม่" });
+    } catch (e) {
+      toast({ kind: "bad", title: "ลบประวัติไม่สำเร็จ", detail: String(e) });
+    }
+  };
+
   const age = prof ? ageOf(prof.birth) : null;
   const size = prof && (prof.bust || prof.waist || prof.hip) ? `B${prof.bust || "-"} W${prof.waist || "-"} H${prof.hip || "-"}` : "";
   // ชื่อเล่น ราศี ช่วงที่เล่นทุกช่วง วันเดบิวต์ ชื่ออื่นพร้อมป้าย (BUGS ข้อ 584.185) · ประวัติเก่าไม่มีช่องเหล่านี้ ใช้ค่าเดิม
@@ -109,7 +122,17 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
           title={busy ? "กำลังดึงประวัติ รอให้เสร็จก่อน" : `ดึงประวัติของคนนี้จาก minnano-av ค้นด้วย ${names[0] ?? p.name} ขึ้นให้เลือกก่อนบันทึก`} onClick={() => void fetchNow()} aria-disabled={busy || undefined} data-jav-act-prof-fetch>
           <IcDownload size={13} />{busy ? "กำลังดึง" : prof ? "ดึงใหม่" : "ดึงประวัติ"}
         </button>
+        {prof && (
+          <button type="button" className={"btn btn-sm " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined}
+            title={busy ? "กำลังดึงประวัติ รอให้เสร็จก่อน" : "ลบประวัติที่บันทึกไว้ของคนนี้ รูปไม่หาย ดึงใหม่ได้"} onClick={() => { if (!busy) setAskDel(true); }} data-jav-act-prof-del>
+            <IbTrash size={13} />ลบข้อมูล
+          </button>
+        )}
       </div>
+      <Dialog open={askDel} onClose={() => setAskDel(false)} title="ลบประวัติของนักแสดงคนนี้ไหม" splitActions width={380}
+        actions={<><button type="button" className="btn btn-danger btn-sm" onClick={() => { setAskDel(false); void removeProf(); }} data-jav-act-prof-del-yes><IbTrash size={13} />ลบประวัติ</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setAskDel(false)}><IcClose size={12} />ยกเลิก</button></>}>
+        <div style={{ fontSize: 13.5, textAlign: "left" }}>ประวัติที่บันทึกไว้ของ {p.name} จะหายทั้งหมด รูปที่เก็บไว้ไม่หาย กดดึงประวัติเพื่อดึงใหม่ได้</div>
+      </Dialog>
       {prof ? (
         <div className="javact-prof-grid">
           {/* แถวประวัติอยู่ในกรอบ ปุ่มเก็บรูปอยู่นอกกรอบ (BUGS ข้อ 584.215 พี่กัน "ใส่กรอบ") */}
@@ -125,7 +148,7 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
         <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่ได้ดึง กดดึงประวัติเพื่อดูอายุ ส่วนสูง สัดส่วน คัพ</div>
       )}
       {/* ชื่ออื่นทุกชื่อ แต่ละชื่อตั้งเป็นชื่อหลักได้ (BUGS ข้อ 584.188) */}
-      <JavMainNames name={p.name} prof={prof} />
+      <JavMainNames name={p.name} prof={prof} javMap={p.javMap} />
     </div>
   );
 }

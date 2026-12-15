@@ -22,7 +22,8 @@ export async function fixOrderStep(old: string, roman: string, kanji: string, cu
 /** เรียงชื่อคนเดียวแล้วบันทึกค่าตั้งเลย (หน้าต่างตรวจทีละคน) */
 export async function fixOrder(old: string, roman: string, kanji: string, settings: Settings | null, update: (p: Partial<Settings>) => Promise<boolean>): Promise<number> {
   const r = await fixOrderStep(old, roman, kanji, { photos: settings?.javActressPhotos ?? {}, favs: settings?.javFavActresses ?? [] });
-  await update({ javActressPhotos: r.photos, javFavActresses: r.favs });
+  // ค่าตั้งยังโหลดไม่เสร็จ ไม่เขียนรูปกับคนที่ชอบเป็นค่าว่างทับของเดิม (Gemini รอบสอง BUGS ข้อ 584.239)
+  if (settings) await update({ javActressPhotos: r.photos, javFavActresses: r.favs });
   if (r.films) await reloadJavMeta();
   return r.films;
 }

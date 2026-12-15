@@ -4,7 +4,7 @@
    เจอหลายคนชื่อคล้ายกันไม่เลือกให้ บอกรายชื่อไว้ · ติดด่าน Cloudflare หยุดรอให้ผ่านด่านในหน้าต่างเว็บก่อน */
 import { useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
-import { EV_BULK_SCAN, EV_BULK_SCAN_HELLO, type BulkScan } from "../../lib/profileReview";
+import { EV_BULK_SCAN, EV_BULK_SCAN_HELLO, openProfileReview, type BulkScan } from "../../lib/profileReview";
 import { readProfile, sendScan } from "../../lib/profileFetch";
 import Dialog from "../../components/Dialog";
 import { IbBack, IbEye, IbStop, IbSwap, IbTick, IbTrash, IcClose, IcRefresh, IcDownload, IcExternal } from "../../components/icons";
@@ -14,13 +14,12 @@ import { getActressPhoto, withActressPhoto } from "../../lib/javMeta";
 import { fmtBirth, PROFILES_CHANGED, useActressProfiles } from "../../lib/actressProfiles";
 import { englishReading, judgeName, type NameVerdict } from "../../lib/kana";
 import { namesOf } from "./JavActressProfile";
-import JavProfileDetail from "./JavProfileDetail";
-import { aliasRomans } from "./JavProfileReview";
+import { aliasRomans, mergePicked, type Key } from "./JavProfileReview";
 import { fixOrderStep, type PhotoFav } from "../../lib/actressOrder";
 import { reloadJavMeta } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
 
-type Row = { name: string; want: string; go: boolean; order?: string; state: "wait" | "run" | "ok" | "many" | "none" | "err"; profile?: ActressProfile; verdict?: NameVerdict; cands?: string[]; msg?: string; pick: boolean };
+type Row = { name: string; want: string; go: boolean; order?: string; state: "wait" | "run" | "ok" | "many" | "none" | "err"; profile?: ActressProfile; verdict?: NameVerdict; cands?: string[]; msg?: string; pick: boolean; keys?: Key[]; photo?: boolean };
 const STATE: Record<Row["state"], string> = { wait: "รอ", run: "กำลังอ่าน", ok: "ได้ประวัติ", many: "เจอหลายคน", none: "ไม่เจอ", err: "อ่านไม่ได้" };
 const VERDICT: Record<NameVerdict, string> = { ok: "ชื่อตรง", swapped: "ลำดับชื่อสลับ", spelling: "สะกดต่าง", unsplit: "ชื่อติดกัน", alias: "ชื่อเก่าของคนนี้", unknown: "เทียบไม่ได้" };
 // ชื่อตรง ชื่อในคลังเป็นชื่ออื่นของคนนี้บนเว็บ หรือแค่ลำดับสลับ ถือว่าคนเดียวกัน ติ๊กไว้ให้ (BUGS ข้อ 584.185 584.189)
@@ -50,9 +49,6 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
   const [running, setRunning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [askClose, setAskClose] = useState(false);
-  // รายละเอียดเต็มของแถวไหน วางนอกตารางแบบหน้าต่างถามก่อนปิด กดในหน้าต่างไม่ไหลไปถึงแถวด้านหลัง (BUGS ข้อ 584.200.1)
-  const [detail, setDetail] = useState<number | null>(null);
-  const detailRow = detail != null ? rows[detail] : undefined;
   const stop = useRef(false);
   // สถานะสแกนล่าสุด ตอบแถบบนของหน้าต่างเว็บที่เพิ่งเปิด (BUGS ข้อ 584.201)
   const scanNow = useRef<BulkScan>(null);
@@ -77,7 +73,7 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
       const r = rows[i];
       // เลือกรายคนได้ คนที่เอาติ๊กออกข้าม (BUGS ข้อ 584.194 พี่กัน "ขอเลือกรายคนได้")
       if (!take(r, i)) continue;
-      set(i, { state: "run", msg: undefined, profile: undefined, verdict: undefined, order: undefined, cands: undefined, pick: false });
+      set(i, { state: "run", keys: undefined, photo: undefined, msg: undefined, profile: undefined, verdict: undefined, order: undefined, cands: undefined, pick: false });
       const at = { i: queue.indexOf(r.name) + 1, n: queue.length };
       try {
         // ขั้นตอนดึงตัวกลาง ใช้ร่วมกับปุ่มดึงของคนเดียว (src/lib/profileFetch.ts BUGS ข้อ 584.210)
@@ -111,13 +107,15 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
       // ค่าตั้งรูปที่เลือกใช้กับคนที่ชอบสะสมทีละคน บันทึกครั้งเดียวตอนท้าย คนหลังไม่ทับคนก่อน (ข้อ 584.212)
       let cur: PhotoFav = { photos: settings?.javActressPhotos ?? {}, favs: settings?.javFavActresses ?? [] };
       let fixed = 0, films = 0, got = 0, setMain = 0;
+      // คนที่เลือกช่องในหน้าต่างดูทั้งหมด บันทึกเฉพาะช่องที่ติ๊ก ช่องที่ไม่ติ๊กคงค่าเดิม (ข้อ 584.234.2)
+      const saved = picked.some((r) => r.keys) ? await javApi.actressProfiles().catch(() => ({} as Record<string, ActressProfile>)) : {};
       for (const r of picked) {
         if (!r.profile) continue;
         const key = r.order?.trim() || r.name;
         if (key !== r.name) { const x = await fixOrderStep(r.name, key, r.profile.kanji, cur); films += x.films; cur = { photos: x.photos, favs: x.favs }; fixed++; }
-        await javApi.actressProfileSave(key, r.profile);
+        if (!r.keys || r.keys.length) await javApi.actressProfileSave(key, r.keys ? mergePicked(saved[key], r.profile, new Set(r.keys)) : r.profile);
         // รูปโปรไฟล์จาก minnano-av เก็บเป็นรูปหนึ่งของคนนี้ ยังไม่มีรูปหลักตั้งให้ใช้เลย มีแล้วไม่เปลี่ยน (ข้อ 584.212 พี่กัน "แบบรวม ให้ดึงรูปมาด้วยสิ")
-        if (r.profile.photo) {
+        if (r.profile.photo && r.photo !== false) {
           try {
             const all = (await javApi.actressPhotoFetch(key, [r.profile.photo])).all;
             got++;
@@ -145,8 +143,9 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
   const allGo = pending.length > 0 && goCount === pending.length;
   const setAllGo = (v: boolean) => setRows((all) => all.map((x) => (x.state === "wait" || x.state === "err" ? { ...x, go: v } : x)));
 
+  // ความสูงคงที่ คนเดียวก็หน้าต่างใหญ่เท่าตอนหลายคน คนเยอะเลื่อนในหน้าต่าง (BUGS ข้อ 584.237 พี่กัน "แถบดึงนี้ ขอคงเดิม คืออันใหญ่")
   return (
-    <Dialog open onClose={close} title={`ดึงประวัตินักแสดง ${rows.length} คน`} width={860} splitActions
+    <Dialog open onClose={close} title={`ดึงประวัตินักแสดง ${rows.length} คน`} width={860} height="min(720px, 88vh)" splitActions
       actions={<>
         {/* ปิดซ้ายสุดแยกจากปุ่มงาน ขวาเรียงตามขั้น ดึงก่อนแล้วบันทึก ปุ่มหลักขวาสุด (BUGS ข้อ 584.196 พี่กัน "เรียงใหม่ อัไรอยู่ตรงไหน") */}
         <button type="button" className="btn btn-ghost btn-sm" onClick={close} data-jav-prof-close><IcClose size={12} />ปิด</button>
@@ -166,11 +165,10 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
           {/* ความกว้างคอลัมน์ตายตัว ก่อนกับหลังดึงไม่เลื่อนที่ ช่องข้อมูลรับที่เหลือ (BUGS ข้อ 584.206) */}
           <colgroup><col className="jpb-c-check" /><col className="jpb-c-photo" /><col className="jpb-c-name" /><col className="jpb-c-res" /><col /></colgroup>
           <thead><tr><th>{pending.length > 0 && !running && <input type="checkbox" checked={allGo} onChange={(e) => setAllGo(e.target.checked)} aria-label="เลือกดึงทุกคนที่ยังไม่ได้ดึง" title={allGo ? "เอาติ๊กออกทุกคน" : "เลือกดึงทุกคน"} data-jav-prof-goall />}</th><th /><th>นักแสดง</th><th>ผล</th><th>ข้อมูลที่อ่านได้</th></tr></thead>
-          <tbody>{rows.map((r, i) => <BulkRow key={i} r={r} photo={thumbUrl(getActressPhoto(settings?.javActressPhotos, r.name) ?? null)} onGo={(v) => set(i, { go: v })} onPick={(v) => set(i, { pick: v })} onFlip={() => set(i, { order: r.order ? undefined : flip(r.name), pick: true })} onDetail={() => setDetail(i)}
-            onRefetch={() => { if (!running) void run(i); }} onClear={() => set(i, { state: "wait", profile: undefined, verdict: undefined, order: undefined, cands: undefined, msg: undefined, pick: false, go: false })} busy={running} />)}</tbody>
+          <tbody>{rows.map((r, i) => <BulkRow key={i} r={r} photo={thumbUrl(getActressPhoto(settings?.javActressPhotos, r.name) ?? null)} onGo={(v) => set(i, { go: v })} onPick={(v) => set(i, { pick: v })} onFlip={() => set(i, { order: r.order ? undefined : flip(r.name), pick: true })} onDetail={() => { if (r.profile) openProfileReview(r.name, r.profile, true, { keys: r.keys, photo: r.photo }, (x) => set(i, { keys: x.keys as Key[], photo: x.photo })); }}
+            onRefetch={() => { if (!running) void run(i); }} onClear={() => set(i, { state: "wait", keys: undefined, photo: undefined, profile: undefined, verdict: undefined, order: undefined, cands: undefined, msg: undefined, pick: false, go: false })} busy={running} />)}</tbody>
         </table>
       </div>
-      {detailRow?.profile && <JavProfileDetail name={detailRow.name} profile={detailRow.profile} onClose={() => setDetail(null)} />}
       {/* ถามก่อนปิด ซ้ายทิ้ง ขวากลับไปเลือกต่อกับปุ่มหลัก เรียงแบบหน้าต่างหลัก บอกชื่อคนที่จะเสีย (BUGS ข้อ 584.211 พี่กัน "แปลกๆนะ") */}
       <Dialog open={askClose} onClose={() => setAskClose(false)} title="ยังไม่ได้บันทึก" width={420} splitActions
         actions={<>
@@ -206,6 +204,8 @@ function BulkRow({ r, photo, onGo, onPick, onFlip, onDetail, onRefetch, onClear,
       <td className="nw"><div className="jpb-result">
         <span className={"sh-chip " + (r.state === "ok" ? "sh-ok" : r.state === "err" ? "sh-down" : r.state === "many" || r.state === "none" ? "sh-notfound" : r.state === "run" ? "sh-run" : "sh-skip")}>{STATE[r.state]}</span>
         {r.verdict && <span className={"sh-chip jpb-verdict " + (SURE.includes(r.verdict) ? "sure" : "check")} data-jav-prof-verdict>{VERDICT[r.verdict]}</span>}
+        {/* ช่องที่เลือกในหน้าต่างดูทั้งหมด บันทึกเฉพาะเท่านี้ (ข้อ 584.234.2) */}
+        {r.keys && <span className="small jpb-note" data-jav-prof-keys>บันทึก {r.keys.length} ช่อง{r.photo === false ? " ไม่เก็บรูป" : ""}</span>}
         {r.order && <span className="small jpb-note" data-jav-prof-order>บันทึกแล้วเรียงเป็น {r.order}</span>}
         {unsure && <button type="button" className="btn btn-ghost btn-xs" title={r.order ? "ยกเลิก คงลำดับชื่อเดิม" : `เรียงเป็น ${flip(r.name)} ทุกเรื่องในคลังตอนบันทึก`} onClick={onFlip} data-jav-prof-flip><IbSwap size={12} />{r.order ? "ไม่สลับ" : "สลับนามสกุล"}</button>}
       </div></td>
@@ -213,7 +213,7 @@ function BulkRow({ r, photo, onGo, onPick, onFlip, onDetail, onRefetch, onClear,
         {/* ตัวอ่านภาษาอังกฤษคู่คานะ นามสกุลก่อนตามตัวอ่าน (ข้อ 584.190 พี่กัน "เราก็อยากอ่านออก") */}
         {pf && <>{pf.kanji} {pf.roman}{pf.kana && <> <span data-jav-prof-reading>ตัวอ่าน {pf.kana} ({englishReading(pf.kana, r.name, pf.roman)})</span></>}<br />
           {[pf.birth && `เกิด ${fmtBirth(pf.birth)}`, pf.height ? `สูง ${pf.height}` : "", size].filter(Boolean).join("  ")}<br />
-          <button type="button" className="btn btn-ghost btn-xs" style={{ marginTop: 4 }} title="ดูทุกช่องที่อ่านได้จากเว็บ" onClick={onDetail} data-jav-prof-detail><IbEye size={12} />ดูทั้งหมด</button>
+          <button type="button" className="btn btn-ghost btn-xs" style={{ marginTop: 4 }} title="ดูทุกช่องที่อ่านได้ในหน้าต่างแบบดึงคนเดียว ดูอย่างเดียว บันทึกด้วยปุ่มบันทึกของหน้าต่างนี้" onClick={onDetail} data-jav-prof-detail><IbEye size={12} />ดูทั้งหมด</button>
           {/* ดึงใหม่เฉพาะคนนี้ กับลบที่อ่านได้ทิ้ง ยังไม่บันทึกอะไร ข้อมูลที่บันทึกไว้แล้วไม่แตะ (BUGS ข้อ 584.204 พี่กัน "ดูทั้งหมด เพิ่มปุ่มลบข้อมูล เเละดึงใหม่ด้วย") */}
           <button type="button" className={"btn btn-xs " + (busy ? "btn-wait" : "btn-ghost")} style={{ marginTop: 4, marginLeft: 6 }} aria-disabled={busy || undefined} title={busy ? "กำลังดึงคนอื่นอยู่ รอให้เสร็จก่อน" : "เปิดหน้าของคนนี้แล้วอ่านใหม่"} onClick={onRefetch} data-jav-prof-refetch><IcRefresh size={12} />ดึงใหม่</button>
           <button type="button" className={"btn btn-xs " + (busy ? "btn-wait" : "btn-ghost")} style={{ marginTop: 4, marginLeft: 6 }} aria-disabled={busy || undefined} title={busy ? "กำลังดึงอยู่ รอให้เสร็จก่อน" : "ลบข้อมูลที่อ่านได้ของคนนี้ ไม่บันทึก ประวัติที่บันทึกไว้แล้วไม่หาย"} onClick={() => { if (!busy) onClear(); }} data-jav-prof-clear><IbTrash size={12} />ลบข้อมูล</button>

@@ -42,6 +42,14 @@ check("ลบแท็กแล้วคำเดิมของเว็บก�
 const sug = (title, tags = []) => T.suggestTags(title, T.tagViews(tags, "X-9")).map((g) => g.name);
 check("แนะนำ DP จากชื่อเรื่องญี่ปุ่นที่มี 2穴", sug("美少女と2穴同時セックス").includes("DP"));
 check("ไม่แนะนำแท็กที่เรื่องมีแล้ว", !sug("中出し解禁", ["Creampie"]).includes("Creampie") && sug("中出し解禁").includes("Creampie"));
+{
+  // แท็กที่ซ่อนเฉพาะเรื่องไว้ไม่แนะนำกลับมา (Gemini รอบสอง BUGS ข้อ 584.239)
+  const keep = T.tagConfig();
+  T.setTagConfig(T.withHiddenFor(keep, "X-9", "Creampie", true));
+  check("ไม่แนะนำแท็กที่กดซ่อนเฉพาะเรื่องไว้", !sug("中出し解禁", ["Creampie"]).includes("Creampie"));
+  T.setTagConfig(keep);
+}
+check("คำญี่ปุ่นที่มีอักษรอังกฤษปน (M男) เจอในชื่อเรื่องที่เขียนตัวเล็ก m男 (Gemini ชุดแรก BUGS ข้อ 588.2)", sug("ドラマ m男 作品").includes("Masochist Man"));
 check("ไม่แนะนำจากชื่อภาษาอังกฤษ (พี่กัน แต่ต้องดูจากชื่อญี่ปุ่น)", sug("Creampie Anal DP Special").length === 0);
 check("ไม่แนะนำแท็กที่ซ่อนทั้งคลัง", !sug("4K ハイビジョン 単体作品").some((n) => ["4K", "Hi-Def", "Featured Actress"].includes(n)));
 check("ข้อเสนอ Gemini (BUGS ข้อ 584.164) Solo ไม่อยู่ Masturbation กันปนกับนักแสดงนำคนเดียว", eq(T.shownTags(["Solo"], "X-1"), ["Solo"]) && eq(T.shownTags(["Solo Female"], "X-1"), ["Masturbation"]));

@@ -80,6 +80,8 @@ pub(crate) fn fix_actresses(list: &mut [Actress], table: &BTreeMap<String, Strin
         if is_latin(&a.romaji) && !a.romaji.trim().contains(' ')
             && let Some(s) = known.as_deref().filter(|k| k.contains(' ')).and_then(|k| super::names_split::spaced_from_text(&a.romaji, k))
         {
+            // ตัวแบ่งคืนลำดับตามตัวอักษรที่เว็บส่ง ติดกันแบบชื่อต้นก่อนได้ชื่อกลับลำดับ เรียงตามชื่อที่จดไว้ก่อนจด (Gemini รอบสอง BUGS ข้อ 584.239)
+            let s = super::names_split::family_first(&s, &a.thumb, known.as_deref()).unwrap_or(s);
             if is_latin(&a.name) || a.name.trim().is_empty() { a.name = s.clone(); }
             a.romaji = s;
         }
@@ -136,9 +138,11 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
     super::names_order::apply(&mut m.actresses, &order);
     let mut added = fix_actresses(&mut m.actresses, &table);
     if super::names_order::apply(&mut m.actresses, &order) {
+        // ตารางสองภาษาจดลำดับที่ยืนยันแล้วด้วย คู่ที่จดไว้เดิมแบบกลับลำดับก็แก้ ไม่ใช่แค่คู่ที่เพิ่งได้รอบนี้ (Gemini รอบสอง BUGS ข้อ 584.239)
         for a in &m.actresses {
-            if let Some(v) = added.get_mut(a.kanji.trim()) {
-                v.clone_from(&a.romaji);
+            let k = a.kanji.trim();
+            if !k.is_empty() && is_latin(&a.romaji) && table.get(k) != Some(&a.romaji) {
+                added.insert(k.to_string(), a.romaji.clone());
             }
         }
     }

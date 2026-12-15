@@ -4,7 +4,13 @@
 import type { ActressProfile } from "./api";
 
 // ช่องช่วงที่เล่นแบบเดิม 2014年 - 2020年 เป็น 2014-2020 แบบเดียวกับ fmtActive ใน actressProfileFmt.ts (เขียนซ้ำ ไฟล์นี้จะได้รันในตัวตรวจด้วย node ตรง ๆ)
-const fmtOld = (s: string) => { const ys = s.match(/\d{4}/g) ?? []; return !ys.length ? s.trim() : ys.length === 1 ? `${ys[0]}-` : `${ys[0]}-${ys[ys.length - 1]}`; };
+// ไม่มีปีเลย (--- 不明) ได้ค่าว่าง · ยังเล่นอยู่เฉพาะข้อความที่ลงท้ายด้วยขีด ปีเดียวไม่มีขีด (2014年) คือเล่นปีเดียว (Gemini รอบสอง BUGS ข้อ 584.239)
+const fmtOld = (s: string) => {
+  const ys = s.match(/\d{4}/g) ?? [];
+  if (!ys.length) return "";
+  const open = /[-〜~‐－–—～]\s*$/.test(s.trim());
+  return ys.length === 1 ? (open ? `${ys[0]}-` : ys[0]) : `${ys[0]}-${open ? "" : ys[ys.length - 1]}`;
+};
 
 export type Zodiac = { key: string; glyph: string; th: string; ja: string; from: [number, number] };
 // from คือวันแรกของราศี (เดือน วัน)
@@ -27,7 +33,10 @@ export const ZODIACS: Zodiac[] = [
 export function zodiacOfBirth(birth: string): Zodiac | null {
   const m = /^\d{4}-(\d{2})-(\d{2})/.exec(birth || "");
   if (!m) return null;
-  const md = Number(m[1]) * 100 + Number(m[2]);
+  // เดือนกับวันที่ไม่มีจริง (0000-00-00) ไม่ได้ราศีมังกร (Gemini รอบสอง BUGS ข้อ 584.239)
+  const month = Number(m[1]), day = Number(m[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const md = month * 100 + day;
   // หาราศีที่วันเริ่มล่าสุดไม่เกินวันเกิด ก่อน 20 ม.ค. เป็นมังกร
   let best: Zodiac | null = null, bestFrom = -1;
   for (const z of ZODIACS) {
@@ -45,7 +54,8 @@ export function zodiacOf(p: ActressProfile | undefined | null): Zodiac | null {
 }
 
 /** กรุ๊ปเลือดแบบอ่าน ตัด 型 ที่ประวัติเก่าเก็บมาจากเว็บ O型 เป็น O (BUGS ข้อ 584.202) */
-export const bloodLabel = (s: string | undefined) => (s ?? "").trim().replace(/型$/, "").trim();
+// ตัวเต็มความกว้าง Ａ型 ของประวัติเก่าเป็น A แบบเดียวกับ blood_of ฝั่ง Rust (Gemini รอบสอง BUGS ข้อ 584.239)
+export const bloodLabel = (s: string | undefined) => (s ?? "").normalize("NFKC").trim().replace(/型$/, "").trim();
 
 /** ราศีแบบอ่าน ไอคอน ชื่อไทย ชื่อญี่ปุ่น */
 export const zodiacLabel = (z: Zodiac) => `${z.glyph} ${z.th} (${z.ja})`;
@@ -56,8 +66,10 @@ export const periodLabel = (ps: string[]) => ps.map((x) => (x.endsWith("-") ? `$
 /** ช่วงที่เล่นทุกช่วง แบบ 2015-2018 2019- · ประวัติเก่าใช้ช่องเดิมช่วงเดียว */
 export function periodsOf(p: ActressProfile | undefined | null): string[] {
   if (!p) return [];
-  if (p.periods?.length) return p.periods;
-  return p.active ? [fmtOld(p.active)] : [];
+  // เฉพาะช่วงที่ขึ้นต้นด้วยปีสี่หลัก ข้อความขยะไม่นับเป็นช่วง (Gemini รอบสอง BUGS ข้อ 584.239)
+  const ok = (x: string) => /^\d{4}/.test(x);
+  if (p.periods?.length) return p.periods.filter(ok);
+  return p.active ? [fmtOld(p.active)].filter(ok) : [];
 }
 
 export type EraBand = "" | "now" | "retired" | "-2014" | "2015-2019" | "2020-2023" | "2024-" | "none";

@@ -49,3 +49,13 @@ fn libre_ask_retries_new_code_after_pending() {
     let r = script(vec![works, works]);
     assert!(r.is_err_and(|e| e.contains("ไม่มีเรื่อง")), "ถามรหัสอื่นได้ครั้งเดียว");
 }
+
+/// libredmm บอกให้ถามรหัสเดิมซ้ำ จบเลยรอบเดียว ไม่ถามซ้ำเปล่า (Gemini รอบสอง BUGS ข้อ 584.239)
+#[test]
+fn libre_ask_same_code_retry_stops() {
+    let mut asked = 0;
+    let mut fetch = |_: &str| { asked += 1; Ok(r#"{"works":[{"code":"abc-001","preferred":true}]}"#.to_string()) };
+    let r = super::libre_ask("ABC-001", "m", &mut fetch, &|| {});
+    assert!(r.is_err_and(|e| e.contains("ไม่มีเรื่อง")));
+    assert_eq!(asked, 1, "ถามครั้งเดียว");
+}
