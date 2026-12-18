@@ -2334,7 +2334,7 @@ dependencies = [
 
 [[package]]
 name = "medikammer"
-version = "0.13.21"
+version = "0.13.22"
 dependencies = [
  "base64 0.22.1",
  "chardetng",

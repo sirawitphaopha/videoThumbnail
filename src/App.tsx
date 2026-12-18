@@ -113,7 +113,9 @@ function Frame() {
   const openGrab = (r: GrabReq) => { requestGrab(r); setPage("framegrab"); };
   /** หน้าดูหนังเปิดจากชั้นวาง ปิดหนังแล้วกลับชั้นวาง (BUGS ข้อ 278 พี่กันสั่ง "เราเปิดดูจากชั้นหนัง พอปิดเเล้วมันต้องกลับไปชั้นหนัง") */
   const watchFromShelf = useRef(false);
-  const openWatch = (path: string, id: string | null, ms = 0, play = false, fromShelf = false, fromStart = false) => { watchFromShelf.current = fromShelf; watchOpen(path, id, ms, play, fromStart); setPage("watch"); };
+  /** หน้าที่เปิดหนังมา ปิดแล้วกลับหน้านั้น (BUGS ข้อ 651 · ปิดหนังผู้ใหญ่แล้วกลับไปหน้าคลังหนังผู้ใหญ่ ไม่ใช่ชั้นวางปกติ) */
+  const watchFromPage = useRef<Page>("shelf");
+  const openWatch = (path: string, id: string | null, ms = 0, play = false, fromShelf = false, fromStart = false) => { watchFromShelf.current = fromShelf; watchFromPage.current = page; watchOpen(path, id, ms, play, fromStart); setPage("watch"); };
   /** มาจากปุ่มบิตเรตวิดีโอในแผงขวาของชั้นวาง · หน้าบิตเรตเปิดไฟล์นี้ให้เลย */
   const [bitratePath, setBitratePath] = useState<string | null>(null);
   /** มาจากเมนูคลิกขวาของหน้าดูหนัง · หน้า MediaInfo กับหน้าซับไตเติลเปิดไฟล์หนังนั้นให้เลย (BUGS ข้อ 177.8) */
@@ -155,13 +157,21 @@ function Frame() {
   const regularCount = movies.length - adultCount;
   const checkCount = useMemo(() => movies.filter((m) => { const k = kindOf(m, reminder); return k === "warn" || k === "bad"; }).length, [movies, reminder]);
   const totalSize = useMemo(() => movies.filter((m) => !m.missing).reduce((s, m) => s + m.size, 0), [movies]);
-  const firstRun = !!settings && settings.folders.length === 0 && (settings.adultFolders?.length ?? 0) === 0 && !parts;
+  // ปุ่มข้างเลือกโฟลเดอร์หนัง กดแล้วเข้าโปรแกรมก่อนได้ จำไว้ในเครื่อง (BUGS ข้อ 617)
+  const [skipFirstRun, setSkipFirstRun] = useState(() => { try { return localStorage.getItem("ms.skipFirstRun") === "1"; } catch { return false; } });
+  const skipFirstRunToApp = () => { try { localStorage.setItem("ms.skipFirstRun", "1"); } catch { /* จำไม่ได้ ใช้รอบนี้ไปก่อน */ } setSkipFirstRun(true); };
+  useEffect(() => {
+    if (!settings) return;
+    const hasFolder = settings.folders.length > 0 || (settings.adultFolders?.length ?? 0) > 0;
+    if (hasFolder && skipFirstRun) { setSkipFirstRun(false); try { localStorage.removeItem("ms.skipFirstRun"); } catch { /* ไม่มีที่เก็บ */ } }
+  }, [settings, skipFirstRun]);
+  const firstRun = !!settings && settings.folders.length === 0 && (settings.adultFolders?.length ?? 0) === 0 && !parts && !skipFirstRun;
 
   return (
     <div className="app">
       <TitleBar />
       {/* รอการตั้งค่าก่อนวาดเมนู ไม่งั้นเมนูกางแวบแล้วค่อยย่อ */}
-      {settings && (firstRun ? <FirstRun /> : (
+      {settings && (firstRun ? <FirstRun onSkip={skipFirstRunToApp} /> : (
         <div className="body">
           <Sidebar
             page={page}
@@ -189,7 +199,7 @@ function Frame() {
                 {slot("recent", <JavRecentPage onWatch={(path, id, fs) => openWatch(path, id, 0, true, true, !!fs)} onGrab={(path, id) => openGrab({ movie: path, id, range: null, ask: true })} onPage={goPage} onPoster={(path) => { setPosterPath(path); setPosterImage(null); setPosterFromWatch(false); setPage("poster"); }} onMerge={(path, image) => { setPosterPath(path); setPosterImage(image); setPage("poster"); }} onInfo={setInfoId} onCheck={(r) => { setCheckReq(r); setPage("check"); }} onGraph={(path) => openGraph({ path })} onBitrate={(path) => { setBitratePath(path); setBitrateTrack(null); setPage("bitrate"); }} onAv={(path) => { setAvPath(path); setPage("av"); }} />)}
                 {slot("actresses", <JavActressesPage onPage={goPage} onOpenMovie={(id) => { setAdultSel(id); goPage("adult"); }} />)}
                 {slot("watch", <WatchPage onGrab={openGrab} go={{
-                  onClosed: () => { if (watchFromShelf.current) { watchFromShelf.current = false; setPage("shelf"); } },
+                  onClosed: () => { if (watchFromShelf.current) { watchFromShelf.current = false; setPage(watchFromPage.current); } },
                   onCover: (movie, image) => { setPosterPath(movie); setPosterImage(posterStartOf(image)); setPosterFromWatch(true); setPage("poster"); },
                   onAv: (path) => { setAvPath(path); setPage("av"); },
                   onSubPage: (path) => { setSubPath(path); setPage("subtitle"); },

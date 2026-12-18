@@ -20,7 +20,7 @@ export const MENUS: MenuDef[] = [
     { id: "rate", label: L("rate") }, { id: "copyPath", label: L("copyPath") }, { id: "copyName", label: L("copyName") },
     // ย้ายเรื่องระหว่างชั้นวางปกติกับคลังหนังผู้ใหญ่ ติดป้าย ไม่ย้ายไฟล์ (BUGS ข้อ 365.5) · ข้อของคลังหนังผู้ใหญ่ที่ Gemini เพิ่ม (ROADMAP ข้อ 20) ลงทะเบียนให้หน้าตั้งค่าซ่อนได้
     { id: "toAdult", label: L("toAdult"), note: "ขึ้นในชั้นวางหนังปกติ" }, { id: "toRegular", label: L("toRegular"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
-    { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javRename", label: L("javRename"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javWeb", label: L("javWeb"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javDownloadCover", label: L("javDownloadCover"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javExportPng", label: L("javExportPng"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
+    { id: "actress", label: L("actressPage"), note: "ขึ้นเมื่อเรื่องนั้นมีชื่อนักแสดง" }, { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javRename", label: L("javRename"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javWeb", label: L("javWeb"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javDownloadCover", label: L("javDownloadCover"), note: "ขึ้นในคลังหนังผู้ใหญ่" }, { id: "javExportPng", label: L("javExportPng"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
   ] },
   // ช่องรหัสในหน้าต่างดึงข้อมูลจากรหัส คัดลอก วาง แกะใหม่ (BUGS ข้อ 584.8 พี่กัน "รหัสที่แกะได้ ต้องแก้ไขได้ คลิกขวาคัดลอกได้")
   { id: "javTag", title: "ชิปแท็กในรายละเอียดหนัง", where: "คลิกขวาที่ชิปแท็กในแผงรายละเอียดหนังของคลังหนังผู้ใหญ่", items: [
@@ -29,6 +29,9 @@ export const MENUS: MenuDef[] = [
   ] },
   { id: "javCode", title: "ช่องรหัสที่แกะได้", where: "คลิกขวาที่ช่องรหัสในหน้าต่างดึงข้อมูลจากรหัส", items: [
     { id: "copyCode", label: L("copyCode") }, { id: "pasteCode", label: L("pasteCode") }, { id: "reparseCode", label: L("reparseCode") },
+  ] },
+  { id: "jav-actress-chip", title: "ชื่อนักแสดงในแผงรายละเอียด", where: "คลิกขวาที่ชื่อนักแสดงในการ์ดข้อมูลหนัง", items: [
+    { id: "open", label: L("actressPage") }, { id: "heart", label: L("actressFav"), note: `สลับเป็น ${L("actressUnfav")} เมื่อกดหัวใจไว้แล้ว` },
   ] },
   { id: "shelfMulti", title: "หนังหลายเรื่องบนชั้นวาง", where: "กด Ctrl ค้างแล้วคลิกเลือกหลายเรื่อง จากนั้นคลิกขวาที่เรื่องที่เลือก", items: [
     { id: "check", label: L("check2") }, { id: "checkFull", label: L("checkFull") }, { id: "rate", label: L("rate") },

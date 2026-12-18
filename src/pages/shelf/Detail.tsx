@@ -15,14 +15,14 @@ import { openLinkRow, setReply } from "../../lib/linkJob";
 import type { PosterStart } from "../poster/PosterPage";
 import { useToast } from "../../components/Toasts";
 import { useMovieFrame } from "../../lib/frames";
-import { linkApi, thumbUrl, type Geometry, type LinkedCover, type Movie, pairApi, pickAddFiles, type Pair, type PairPlay } from "../../lib/api";
+import { api, linkApi, thumbUrl, type Geometry, type LinkedCover, type Movie, pairApi, pickAddFiles, pickFile, type Pair, type PairPlay } from "../../lib/api";
 import { langName } from "../../lib/langs";
 import { fmtDateTime, fmtDuration, fmtSize } from "../../lib/format";
 import { kindOf } from "../../lib/status";
 import HoverBig from "../../components/HoverBig";
 import { usePageActive } from "../../lib/pageActive";
 import { FramesCard, PlayButtons } from "./DetailFrames";
-import { IcSearch, IcDownload, IbSave, IbTrash, IbNext, IcCheck, IbPencil, IcMix, IbPlay, IcPoster, IbCrop, IcLike } from "../../components/icons";
+import { IcSearch, IcDownload, IbSave, IbTrash, IbNext, IcCheck, IbPencil, IcMix, IbPlay, IcPoster, IbCrop, IcLike, IcFolder } from "../../components/icons";
 import { useSettings } from "../../lib/settings";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { Hl, baseName, tracks } from "./common";
@@ -30,6 +30,8 @@ import { Stars } from "./ShelfGrid";
 import CtxMenu from "../../components/CtxMenu";
 import { actressLabel, saveCoverAs, useJavMeta } from "../../lib/javMeta";
 import { JavDetailCard } from "./JavParts";
+import LinkCrop from "./LinkCrop";
+import { requestActress } from "../../lib/actressNav";
 
 /* ---------- แผงรายละเอียด (ต้นแบบบรรทัด 388–426) ---------- */
 export function Detail(p: { m: Movie; adult?: boolean; /** ตัวกรองที่ใช้อยู่ ชิปที่กรองอยู่ไฮไลต์ (BUGS ข้อ 584.36) */ javActive?: { actress: string; studio: string; label: string; series: string; tag: string }; onFilterActress?: (name: string) => void; onFilterStudio?: (name: string) => void; onFilterLabel?: (name: string) => void; onFilterSeries?: (name: string) => void; onFilterTag?: (tag: string) => void; onOpenBatch?: () => void; onOpenRename?: () => void; renameAsk?: boolean; onRenameAsked?: () => void; unlinkAsk?: boolean; onUnlinkAsked?: () => void; showFrames: boolean; scanning: boolean; reminder: number; onPage: (pg: Page) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: () => void; onPlay: () => void; onWatch: (fromStart?: boolean) => void; onGrab: () => void; onReveal: () => void; onClose: () => void }) {
@@ -45,6 +47,7 @@ export function Detail(p: { m: Movie; adult?: boolean; /** ตัวกรอง
   const [actCrop, setActCrop] = useState<{ name: string; path: string } | null>(null);
   const { settings } = useSettings();
   const jav = useJavMeta();
+  const openActress = (name: string) => { requestActress(name); p.onPage("actresses"); };
   const javMeta = p.adult ? jav.map[m.id] : undefined;
   const actNames = (javMeta?.actresses ?? []).map((a) => actressLabel(a, settings?.javNameMode ?? "romaji")).filter(Boolean);
   const startActCrop = async (name: string) => {
@@ -110,7 +113,7 @@ export function Detail(p: { m: Movie; adult?: boolean; /** ตัวกรอง
         </div>
       )}
       {/* คลังหนังผู้ใหญ่ การ์ดข้อมูลเรื่องขึ้นก่อนข้อมูลไฟล์ ไม่ต้องเลื่อนผ่านขนาดไฟล์กับแทร็กก่อน (BUGS ข้อ 583.6 แคลร์ลองใช้จริงแล้วการ์ดอยู่ล่างสุดของแผง) */}
-      {p.adult && <JavDetailCard m={m} active={p.javActive} onFilterActress={p.onFilterActress} onFilterStudio={p.onFilterStudio} onFilterLabel={p.onFilterLabel} onFilterSeries={p.onFilterSeries} onFilterTag={p.onFilterTag} onOpenBatch={p.onOpenBatch} onOpenRename={p.onOpenRename} />}
+      {p.adult && <JavDetailCard m={m} active={p.javActive} onFilterActress={p.onFilterActress} onFilterStudio={p.onFilterStudio} onFilterLabel={p.onFilterLabel} onFilterSeries={p.onFilterSeries} onFilterTag={p.onFilterTag} onOpenBatch={p.onOpenBatch} onOpenRename={p.onOpenRename} onOpenActress={openActress} />}
       <dl className="kv">
         <dt>File size</dt><dd><span className="nw">{fmtSize(m.size)}</span></dd>
         <dt>Duration</dt><dd><span className="nw">{fmtDuration(m.duration)}</span></dd>
@@ -178,7 +181,7 @@ function LinkPairButton({ m, onPage }: { m: Movie; onPage: (pg: Page) => void })
   const toast = useToast();
   const block = m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : null;
   return (
-    <button type="button" className={"btn " + (block ? "btn-wait" : "btn-ghost")} aria-disabled={!!block || undefined} title={block ?? undefined} data-shelflink
+    <button type="button" className={"btn " + (block ? "btn-wait" : "btn-pair-cover")} aria-disabled={!!block || undefined} title={block ?? undefined} data-shelflink
       onClick={async () => {
         if (block) return;
         try { await openLinkRow(m.id); onPage("link"); } catch (e) { toast({ kind: "bad", title: "เปิดตารางจับคู่ไม่ได้", detail: String(e) }); }
@@ -194,9 +197,6 @@ const whereAll = (c: LinkedCover) => whereText(c) + (c.appCopy ? " และเ�
 const whereText = (c: LinkedCover) => c.store === "app" ? "เก็บสำเนาไว้ในโปรแกรม"
   : c.store === "link" ? "จับคู่อย่างเดียว ใช้รูปต้นฉบับ"
   : c.owned ? `คัดลอกไว้ข้างไฟล์หนัง ${baseName(c.file ?? "")}` : `ใช้ไฟล์ ${baseName(c.file ?? "")} ที่อยู่ข้างหนัง`;
-
-/** ที่เก็บปกแบบสั้น บรรทัดเดียวในการ์ด */
-const whereShort = (c: LinkedCover) => c.store === "app" ? "เก็บในโปรแกรม" : c.store === "link" ? `ใช้รูป ${baseName(c.source)}` : baseName(c.file ?? c.source);
 
 /** ปกที่จับคู่ไว้ (มอคอัปหน้า 5) · บอกที่มา ไม่ได้อยู่ในไฟล์ ไอคอนใน Windows ไม่เปลี่ยน · ครอปใหม่กับเปลี่ยนรูปพาไปตาราง แก้แล้วยืนยันอีกครั้งถึงเปลี่ยนบนชั้น
     เอาปกออก รูปที่โปรแกรมคัดลอกเองลงถังขยะ (พี่กันตอบตอนทำแผน) · รวมเข้าไฟล์พาไปหน้าใส่โปสเตอร์พร้อมรูปกับค่าครอป · เรื่องที่มีสองปก เลือกปกที่แสดงได้ */
@@ -216,6 +216,9 @@ function LinkCard({ m, onPage, onMerge, removeAsk, onRemoveAsked }: { m: Movie; 
   const [found, setFound] = useState<{ file: boolean; source: boolean } | null>(null);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
   // กดเอาปกจับคู่ออกจากเมนูคลิกขวา (BUGS ข้อ 164.7) เปิดหน้าต่างยืนยันเดียวกับปุ่มในการ์ดแล้วบอกให้ล้างค่า
   useEffect(() => { if (removeAsk) { setAsk(true); onRemoveAsked?.(); } });
   const shownFile = c.file ?? c.source;
@@ -233,9 +236,29 @@ function LinkCard({ m, onPage, onMerge, removeAsk, onRemoveAsked }: { m: Movie; 
     pairApi.check([shownFile, c.source]).then(([f, s]) => { if (live) setFound({ file: f, source: s }); }).catch(() => {});
     return () => { live = false; };
   }, [shownFile, c.source]);
-  const go = async (crop: boolean) => {
-    try { await openLinkRow(m.id, crop); onPage("link"); }
+  const go = async () => {
+    try { await openLinkRow(m.id, false); onPage("link"); }
     catch (e) { toast({ kind: "bad", title: "เปิดตารางจับคู่ไม่ได้", detail: String(e) }); }
+  };
+  const changeCover = async () => {
+    if (changing) return;
+    setChanging(true);
+    try {
+      const f = await pickFile("image");
+      if (!f) return;
+      setPicked(f);
+      setCropOpen(true);
+    } catch (e) {
+      toast({ kind: "bad", title: "ใช้รูปนี้ไม่ได้", detail: String(e) });
+    } finally {
+      setChanging(false);
+    }
+  };
+  const revealCover = async () => {
+    const path = c.store === "app" ? (c.appCopy ?? c.file ?? c.source) : (c.file ?? c.source);
+    if (!path) return;
+    try { await api.revealMovie(path); }
+    catch (e) { toast({ kind: "bad", title: "เปิดโฟลเดอร์ที่เก็บรูปไม่ได้", detail: String(e) }); }
   };
   const remove = async () => {
     if (busy) return;
@@ -258,14 +281,19 @@ function LinkCard({ m, onPage, onMerge, removeAsk, onRemoveAsked }: { m: Movie; 
   const hasApp = linked.some((x) => (x.owned && x.store === "app") || x.appCopy);
   return (
     <div data-link-card style={{ marginBottom: 12 }}>
-      <div className="stat info" style={{ marginTop: 0 }}><span style={{ flex: "none", marginTop: 1 }}><IcLink size={16} /></span><div>
+      <button type="button" className="stat stat-button linkpair-btn" style={{ marginTop: 0 }} onClick={() => void revealCover()} title={`เปิดโฟลเดอร์ที่เก็บรูป\nจากรูป ${baseName(c.source)}${c.cropped ? " และครอปแล้ว" : ""}\n${whereAll(c)}\nไอคอนไฟล์ใน Windows ไม่เปลี่ยน เพราะ Icaros อ่านปกจากในไฟล์`} data-link-where>
+        <span style={{ flex: "none", marginTop: 1 }}><IcLink size={16} /></span><div>
         {/* สั้นสองบรรทัด รายละเอียดเต็มอยู่ตอนชี้ (พี่กันทัก 10 พ.ย. 2569 "ต้องเขียนอธิบายเยอะขนาดนี้เลยเหรอ") */}
-        <b>{m.shownLink ? "ปกจับคู่ ไม่ได้อยู่ในไฟล์" : "มีปกจับคู่ด้วย ตอนนี้แสดงปกในไฟล์"}</b>
-        <div style={{ overflowWrap: "anywhere" }} data-link-where title={`จากรูป ${baseName(c.source)}${c.cropped ? " และครอปแล้ว" : ""}
-${whereAll(c)}
-ไอคอนไฟล์ใน Windows ไม่เปลี่ยน เพราะ Icaros อ่านปกจากในไฟล์`}>{whereShort(c)}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <b>ปกจับคู่</b>
+        </div>
         {frame && <div className="small" style={{ color: "var(--txt2)" }} data-link-frame={frame.n}>{`จากเฟรม ${frame.n.toLocaleString("en-US")}${frame.time ?? frameTime ? ` เวลา ${frame.time ?? frameTime}` : ""}`}</div>}
-      </div></div>
+      </div>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginLeft: "auto", flex: "none", color: "inherit" }}>
+          <span className="small" style={{ opacity: .85, position: "relative", top: 1.5 }}>({c.store === "app" ? "ปกเก็บในโปรแกรม" : c.store === "link" ? "ปกใช้รูปต้นฉบับ" : c.owned ? "ปกเก็บข้างไฟล์หนัง" : "ปกใช้รูปข้างไฟล์หนัง"})</span>
+          <span data-link-reveal style={{ display: "inline-flex", alignItems: "center" }} aria-hidden="true"><IcFolder size={15} /></span>
+        </span>
+      </button>
       {lost && (
         <div className="stat warn" style={{ marginTop: 8 }} data-link-lost><CardIcon kind="warn" /><div><b>หารูปไม่เจอ</b><Phr>รูปถูกย้ายหรือลบไปแล้ว ปกที่เห็นเป็นภาพเล็กที่โปรแกรมจำไว้ กดเปลี่ยนรูปเพื่อจับคู่ใหม่</Phr></div></div>
       )}
@@ -277,8 +305,8 @@ ${whereAll(c)}
         </div>
       )}
       <div className="actions" style={{ marginTop: 8 }}>
-        <button type="button" className={"btn btn-sm " + (cropBlock ? "btn-wait" : "btn-ghost")} aria-disabled={!!cropBlock || undefined} title={cropBlock ?? undefined} data-link-recrop onClick={() => { if (!cropBlock) void go(true); }}><IbCrop size={15} />ครอปใหม่</button>
-        <button type="button" className="btn btn-ghost btn-sm" data-link-rechange onClick={() => void go(false)}><IcPoster size={15} />เปลี่ยนรูป</button>
+        <button type="button" className={"btn btn-sm " + (cropBlock ? "btn-wait" : "btn-ghost")} aria-disabled={!!cropBlock || undefined} title={cropBlock ?? undefined} data-link-recrop onClick={() => { if (!cropBlock) setCropOpen(true); }}><IbCrop size={15} />ครอปใหม่</button>
+        <button type="button" className={"btn btn-sm " + (changing ? "btn-wait" : "btn-ghost")} aria-disabled={changing || undefined} data-link-rechange onClick={() => void changeCover()}><IcPoster size={15} />เปลี่ยนรูป</button>
         <button type="button" className="btn btn-ghost btn-sm" data-link-remove onClick={() => setAsk(true)}><IbTrash size={15} />เอาปกออก</button>
         <button type="button" className={"btn btn-sm " + (mergeBlock ? "btn-wait" : "btn-main")} aria-disabled={!!mergeBlock || undefined} title={mergeBlock ?? undefined} data-link-merge
           onClick={() => { if (!mergeBlock) onMerge(m.path, noSource ? { path: shownFile, geo: WHOLE } : { path: c.source, geo: c.geo ?? WHOLE }); }}><IcMix size={15} />รวมเข้าไฟล์</button>
@@ -294,6 +322,7 @@ ${whereAll(c)}
           <div>รูปต้นฉบับและไฟล์หนังไม่ถูกแตะ ส่วนไฟล์ที่โปรแกรมไม่ได้สร้างจะไม่ถูกลบ</div>
         </div>
       </Dialog>
+      {cropOpen && <LinkCrop movieId={m.id} orient={c.orient === "wide" ? "wide" : "tall"} pick={picked} onClose={() => { setCropOpen(false); setPicked(null); }} onDone={() => { setCropOpen(false); setPicked(null); void go(); }} />}
     </div>
   );
 }

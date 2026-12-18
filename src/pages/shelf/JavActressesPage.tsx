@@ -16,6 +16,7 @@ import { ShelfGrid, withCover } from "./ShelfGrid";
 import { ShelfTable } from "./ShelfTable";
 import JavActressesView from "./JavActressesView";
 import JavActressDetail from "./JavActressDetail";
+import { ACTRESS_SELECT_EVENT, takePendingActress } from "../../lib/actressNav";
 import { useTtlAlign } from "./useTtlAlign";
 
 export default function JavActressesPage(p: {
@@ -31,9 +32,11 @@ export default function JavActressesPage(p: {
   const [selActress, setSelActress] = useState<string | null>(null);
   // ตั้งชื่ออื่นเป็นชื่อหลักแล้ว แผงพาไปชื่อใหม่ (BUGS ข้อ 584.188 JavMainNames.tsx)
   useEffect(() => {
-    const on = (e: Event) => { const n = (e as CustomEvent<string>).detail; if (n) setSelActress(n); };
-    window.addEventListener("jav-actress-select", on);
-    return () => window.removeEventListener("jav-actress-select", on);
+    const on = (e: Event) => { const n = (e as CustomEvent<string>).detail; if (n) { setSelActress(n); takePendingActress(); } };
+    const pending = takePendingActress();
+    if (pending) setSelActress(pending);
+    window.addEventListener(ACTRESS_SELECT_EVENT, on);
+    return () => window.removeEventListener(ACTRESS_SELECT_EVENT, on);
   }, []);
   const [selMovie, setSelMovie] = useState<string | null>(null);
   const [onlyImages, setOnlyImages] = useState(false);

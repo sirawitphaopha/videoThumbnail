@@ -2,6 +2,7 @@
    แยกจาก app.css ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 8.4) ย้ายมาทั้งก้อน กฎไม่เปลี่ยน ลำดับใน app.css ตามลำดับเดิม */
 /* ---------- การ์ดสถานะ ---------- */
 .stat { display: flex; gap: 10px; align-items: flex-start; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.55; }
+.stat-button { width: 100%; border: 0; text-align: left; font: inherit; cursor: pointer; }
 .stat.ok { background: var(--ok-soft); color: var(--ok-ink); }
 .stat.bad { background: var(--bad-soft); color: var(--bad-ink); }
 .stat.warn { background: var(--warn-soft); color: var(--warn-ink); }

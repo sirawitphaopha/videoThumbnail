@@ -39,6 +39,9 @@ export const SUB_EXT = ["srt", "ass", "ssa", "vtt", "sup", "sub", "idx", "smi", 
 
 export async function pickFile(kind: "movie" | "image" | "media" | "subtitle"): Promise<string | null> {
   if (!inApp) return null;
+  // ตัวตรวจส่งรูปที่จะเลือกผ่าน window.__pickImage โดยไม่เปิดกล่องเลือกไฟล์ (เฉพาะรุ่นทดสอบ)
+  const testImage = (window as unknown as { __pickImage?: string | null }).__pickImage;
+  if (import.meta.env.DEV && kind === "image" && testImage !== undefined) return testImage;
   const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({
     multiple: false, directory: false,

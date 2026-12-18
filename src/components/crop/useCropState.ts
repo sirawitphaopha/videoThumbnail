@@ -19,6 +19,8 @@ export type CrProps = {
   /** ระบบจับคู่รูปปก · เลือกช่องปกตั้งปกนอน ปรับเอียง · ไม่ต้องเลือกชนิดไฟล์กับคุณภาพ ใช้ค่าในหน้าตั้งค่าตอนยืนยัน
       สลับช่อง · keep คือค่าของช่องเดิมที่แก้ไว้ ให้จำลงแถวก่อนเปิดช่องใหม่ ไม่ได้แก้อะไรเป็น null */
   link?: { movie: string; orient: "tall" | "wide"; onOrient: (o: "tall" | "wide", keep: CropChoice | null) => void };
+  /** เปิดหน้าครอปละเอียดระดับพิกเซลต่อจากค่าที่แก้อยู่ตอนนี้ (BUGS ข้อ 654) */
+  onDetail?: (crop: { x: number; y: number; w: number; h: number }) => void;
 };
 
 export function useCropState(p: CrProps) {
@@ -27,7 +29,7 @@ export function useCropState(p: CrProps) {
   // ช่องปกนอนของหน้าเสียงและซับ (target cover_land) ก็เป็นกรอบ 16 : 9 ตั้งแต่เปิด ไม่ต้องรอค่าครอปเดิม (BUGS ข้อ 32)
   /* หน้าใส่โปสเตอร์ (ไม่มี target ไม่ใช่หน้าจับคู่ปก) เลือกได้ว่าเป็นปกตั้งหรือปกนอน · ปกนอนใช้หน้าครอป 16 : 9 ตัวเดียวกับช่องปกนอนของหน้าเสียงและซับ
      ฝั่ง Rust แนบรูปแนวนอนเป็น cover_land และเก็บปกตั้งเดิมไว้เอง (poster.rs) · ตั้งต้นปกตั้ง หรือตามค่าครอปเดิม (BUGS ข้อ 58 พี่กันสั่ง "เอาส่ก่อนเลือกแบบปก") */
-  const pickOrient = !p.link && !p.target;
+  const pickOrient = !p.target || p.link;
   const [orient, setOrient] = useState<"tall" | "wide">(p.start?.geo.aspect === "wide" ? "wide" : "tall");
   const wideSlot = p.link ? p.link.orient === "wide" : p.target === "cover_land" || (pickOrient ? orient === "wide" : p.start?.geo.aspect === "wide");
   const ar = wideSlot ? WIDE : TALL;
@@ -60,7 +62,7 @@ export function useCropState(p: CrProps) {
     const n = ++seq.current;
     setBusy(true);
     const t = setTimeout(() => {
-      posterApi.render(geo, format, quality, { sizes: format === "jpg" && !p.link, target: p.target }).then((r) => {
+      posterApi.render(geo, format, quality, { sizes: format === "jpg", target: p.target }).then((r) => {
         if (n !== seq.current) return;
         setRender(r);
         if (format === "jpg") setJpgBytes(r.bytes);
@@ -91,6 +93,8 @@ export function useCropState(p: CrProps) {
   };
   /** สลับช่องปกตั้งปกนอน · ค่าที่แก้ไว้ในช่องเดิมต้องไม่หายเงียบ จำลงแถวให้ก่อน · ไม่ได้แก้อะไร ไม่จด แถวจะได้ไม่ขึ้นว่าครอปแล้ว */
   const startKey = useRef(geoKey);
+  // สลับช่องปกที่ใช้รูปเดียวกันไม่ต้องโหลดรูปใหม่ · ตั้งจุดเริ่มใหม่ให้ช่องที่เพิ่งสลับ (BUGS ข้อ 646)
+  useEffect(() => { if (p.link) startKey.current = geoKey; }, [p.link?.orient]); // eslint-disable-line react-hooks/exhaustive-deps
   const switchSlot = async (o: "tall" | "wide") => {
     if (using || !p.link || o === p.link.orient) return;
     if (geoKey === startKey.current) { p.link.onOrient(o, null); return; }

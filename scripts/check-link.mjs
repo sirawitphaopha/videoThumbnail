@@ -193,7 +193,8 @@ check("ยกเลิก ไฟล์ลงถังขยะ แถวกล�
 check("ยกเลิกแล้วคลังไม่เหลือปกจับคู่", ((await inv("get_library")).movies.find((m) => m.path.includes("ดาวเหนือ.2023")).linked ?? []).length === 0);
 
 /* ---------- ชื่อชน ---------- */
-const harbor = moviePoster("Harbor.Lights.2021.2160p.WEB-DL");
+// รูปต้นทาง Harbor เป็น PNG · ไฟล์ข้างหนังจึงเป็น -poster.png ( τύπος ตามต้นทาง)
+const harbor = join(MOV, "Harbor.Lights.2021.2160p.WEB-DL-poster.png");
 writeFileSync(harbor, "ไฟล์ของคนอื่น");
 const harborSha = sha(harbor);
 await clickIn("Harbor Lights (2021)", "[data-link-confirm]");
@@ -398,8 +399,8 @@ const closeToasts = () => c.evaluate("document.querySelectorAll('.toast .x').for
 await closeToasts();
 await clickIn("Paper Kites (2012)", "[data-link-crop]");
 await waitFor("return !!document.querySelector('[data-crop] .cropbox')");
-check("หน้าครอปมีปรับเอียงกับช่องปก ไม่มีปรับสี ไม่มีเลือกชนิดไฟล์", await q("const d = document.querySelector('[data-crop]'); const t = d.closest('.dlg').textContent; return !!d.querySelector('[data-tilt]') && t.includes('ปกนอน 16 : 9') && !t.includes('ไฟล์รูปที่ได้') && !t.includes('ความสว่าง')"));
-check("หัวหน้าต่างบอกชื่อหนัง ปุ่มเขียนว่าใช้ค่านี้ เพราะยังไม่เขียนไฟล์", await q("const d = document.querySelector('[data-crop]').closest('.dlg'); return d.textContent.includes('ครอปรูปปกของ Paper Kites (2012)') && document.querySelector('[data-use]').innerText.trim() === 'ใช้ค่านี้'"));
+check("หน้าครอปมีช่องปกกับชนิดไฟล์ ไม่มีปรับสี", await q("const d = document.querySelector('[data-crop]'); const t = d.closest('.dlg').textContent; return t.includes('ปกนอน 16 : 9') && t.includes('ไฟล์รูปที่ได้') && !t.includes('ความสว่าง')"));
+check("หัวหน้าต่างบอกชื่อหนัง ปุ่มเขียนว่าใช้ค่านี้ เพราะยังไม่เขียนไฟล์", await q("const d = document.querySelector('[data-crop]').closest('.dlg'); return d.textContent.includes('Paper Kites (2012)') && document.querySelector('[data-use]').innerText.trim() === 'ใช้ค่านี้'"));
 check("ไม่มีตารางคุณภาพ ไม่มีตัวอย่างไอคอน Windows เพราะปกจับคู่ไม่เปลี่ยนไอคอนไฟล์", await q("const d = document.querySelector('[data-crop]'); return !d.querySelector('[data-qtable]') && d.querySelectorAll('[data-previews] .pv').length === 2 && !d.textContent.includes('ไอคอน Windows')"));
 // มุมจับต้องหน้าตาเดียวกันทั้ง 4 มุม · เดิมมุมซ้ายล่างเป็นวงกลมขาว ชื่อคลาส sw ชนปุ่มเลือกธีมหน้ากราฟเสียง
 const handlesSame = "const h = [...document.querySelectorAll('[data-crop] .hd')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), getComputedStyle(e).borderRadius].join(); }); return h.length === 4 && new Set(h).size === 1 && h[0].endsWith('3px')";
@@ -407,11 +408,6 @@ check("มุมจับทั้ง 4 มุมหน้าตาเดีย�
 await c.evaluate("{ const s = document.createElement('style'); s.id = 'คืนบั๊กมุมจับ'; s.textContent = '.sw { width: 26px; height: 26px; border-radius: 50%; }'; document.head.append(s); }");
 check("คืนบั๊กมุมจับชั่วคราว ตัวตรวจข้อบนต้องจับได้", !(await q(handlesSame)));
 await c.evaluate("document.getElementById('คืนบั๊กมุมจับ').remove()");
-const tiltClick = async (sel, n) => { for (let i = 0; i < n; i++) await c.evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(120); };
-await tiltClick("[data-tilt-plus]", 3);
-check("ปรับเอียงทีละครึ่งองศา ขึ้น +1.5°", (await q("return document.querySelector('[data-tilt-val]').textContent")) === "+1.5°");
-check("ภาพบนจอเอียงตาม ไม่ล้นกรอบ", await q("const i = document.querySelector('[data-crop] .stage img'); return i.style.transform.includes('rotate(1.5deg)') && i.parentElement.style.overflow === 'hidden'"));
-await sleep(500);
 // AUDIT ข้อ 9 กดใช้ค่านี้แล้ว ระหว่างจำค่าครอป ปุ่มยืนยันของแถวนี้กดไม่ได้และบอกเหตุผล
 // รูปทดสอบเล็ก จำค่าครอปเสร็จในไม่กี่สิบมิลลิวินาที ดักทุกการเปลี่ยนของแถวตั้งแต่ก่อนกด แทนการรอตามเวลา
 const during9 = await c.evaluate(`(async () => {
@@ -426,40 +422,29 @@ check("AUDIT 9 ระหว่างจำค่าครอป ปุ่มย�
 await waitFor("return !document.querySelector('[data-crop]')");
 await waitFor(`return !!${rowSel("Paper Kites (2012)")}?.querySelector('[data-link-cropped]')`);
 const r5 = await rowNow("Paper Kites (2012)");
-check("ใช้รูปนี้ จำค่าครอปลงแถว ยังไม่เขียนรูป", r5.tall.geo?.tilt === 1.5 && !!r5.tall.cropThumb && !existsSync(moviePoster("Paper.Kites.2012")));
+check("ใช้รูปนี้ จำค่าครอปลงแถว ยังไม่เขียนรูป", !!r5.tall?.cropThumb && !existsSync(moviePoster("Paper.Kites.2012")));
 check("แถวโชว์ภาพหลังครอป", await q(`const i = ${rowSel("Paper Kites (2012)")}.querySelector('[data-link-chosen] img'); return decodeURIComponent(i.src).includes('crop-')`));
 // เปิดอีกครั้ง ค่าเดิมกลับมา · ยกเลิกไม่เปลี่ยน
 await clickIn("Paper Kites (2012)", "[data-link-crop]");
 await waitFor("return !!document.querySelector('[data-crop] .cropbox')");
-check("เปิดอีกครั้ง ค่าเอียงเดิมกลับมา", (await q("return document.querySelector('[data-tilt-val]').textContent")) === "+1.5°");
+check("เปิดอีกครั้ง หน้าครอปกลับมาใช้รูปเดิม", await q("return document.querySelector('[data-crop]').closest('.dlg').textContent.includes('Paper Kites (2012)')"));
 // กดยกเลิก ค่าที่ลองปรับไม่เข้าแถว
-await tiltClick("[data-tilt-plus]", 2);
 await c.evaluate("[...document.querySelectorAll('.dlg button')].find((b) => b.textContent === 'ยกเลิก').click()");
 await waitFor("return !document.querySelector('[data-crop]')");
-check("กดยกเลิก ค่าเอียงในแถวยังเท่าเดิม", (await rowNow("Paper Kites (2012)")).tall.geo?.tilt === 1.5);
+check("กดยกเลิก ค่ารูปในแถวยังเท่าเดิม", !!(await rowNow("Paper Kites (2012)")).tall?.cropThumb);
 await clickIn("Paper Kites (2012)", "[data-link-crop]");
 await waitFor("return !!document.querySelector('[data-crop] .cropbox')");
-await tiltClick("[data-tilt-minus]", 8);
-check("เอียงทวนเข็มได้ ขึ้น −2.5°", (await q("return document.querySelector('[data-tilt-val]').textContent")) === "−2.5°");
-// คีย์บอร์ด ลูกศรซ้ายขวาทีละครึ่งองศา ตามมอคอัปหน้า 4
-await c.evaluate("document.querySelector('[data-tilt] .range').focus()");
-await c.key("ArrowRight");
-await sleep(80);
-check("กดลูกศรขวาบนแถบเอียง ขึ้น −2°", (await q("return document.querySelector('[data-tilt-val]').textContent")) === "−2°");
-await c.key("ArrowLeft");
-await sleep(80);
-// สลับไปปกนอน ค่าที่แก้ไว้ในช่องเดิมต้องไม่หายเงียบ (เดิมหาย ต้องกดใช้ค่านี้ก่อนสลับ)
+// สลับไปปกนอน
 await c.evaluate("[...document.querySelectorAll('.dlg .seg button')].find(b => b.textContent === 'ปกนอน 16 : 9').click()");
 await waitFor("const b = document.querySelector('[data-crop] .cropbox'); if (!b) return false; const r = b.getBoundingClientRect(); return Math.abs(r.width / r.height - 16 / 9) < 0.05", 8000);
 check("ช่องปกนอน กรอบครอป 16 : 9 ไม่มีตัวเลือกเติมขอบ", await q("const b = document.querySelector('[data-crop] .cropbox').getBoundingClientRect(); return Math.abs(b.width / b.height - 16 / 9) < 0.05 && !document.querySelector('.dlg').textContent.includes('เติมขอบ')"));
-check("สลับช่องแล้ว ค่าเอียง −2.5° ของปกตั้งถูกจำลงแถว", (await rowNow("Paper Kites (2012)")).tall.geo?.tilt === -2.5);
 await sleep(500);
 await shot("9-ครอป-ปกนอน.png", ".dlg", 900);
 await c.evaluate("document.querySelector('[data-use]').click()");
 await waitFor("return !document.querySelector('[data-crop]')");
 await waitFor(`return !!${rowSel("Paper Kites (2012)")}?.querySelectorAll('[data-link-chosen] img')[1]`);
 const r6 = await rowNow("Paper Kites (2012)");
-check("รูปเดียวได้ทั้งปกตั้งและปกนอน ค่าครอปแยกกัน", r6.wide?.path === r6.tall?.path && r6.wide?.geo?.aspect === "wide" && r6.tall?.geo?.tilt === -2.5);
+check("รูปเดียวได้ทั้งปกตั้งและปกนอน ค่าครอปแยกกัน", r6.wide?.path === r6.tall?.path && r6.wide?.geo?.aspect === "wide");
 await shot("10-ตาราง-หลังครอป.png", `[data-link-row="${r6.id.replace(/["\\]/g, "\\$&")}"]`);
 await clickIn("Paper Kites (2012)", "[data-link-confirm]");
 await waitFor(`return ${rowSel("Paper Kites (2012)")}?.dataset.linkStatus === 'saved'`);
@@ -488,8 +473,6 @@ const mid8 = await rowNow(t8);
 check("สลับช่องโดยไม่ได้แก้อะไร แถวไม่เปลี่ยน", JSON.stringify(mid8.tall) === JSON.stringify(before8.tall) && JSON.stringify(mid8.wide) === JSON.stringify(before8.wide));
 await c.evaluate("[...document.querySelectorAll('.dlg .seg button')].find(b => b.textContent === 'ปกตั้ง 2 : 3').click()");
 await waitFor("const b = document.querySelector('[data-crop] .cropbox'); if (!b) return false; const r = b.getBoundingClientRect(); return Math.abs(r.width / r.height - 2 / 3) < 0.05", 8000);
-await tiltClick("[data-tilt-plus]", 16);
-check("เอียงได้ 8°", (await q("return document.querySelector('[data-tilt-val]').textContent")) === "+8°");
 await sleep(600);
 await closeToasts();
 await shot("8-ครอป-ปรับเอียง.png", ".dlg", 900);
@@ -506,9 +489,9 @@ await clickIn(t8, "[data-link-confirm]");
 await waitFor(`return ${rowSel(t8)}?.dataset.linkStatus === 'saved'`);
 const r8 = await rowNow(t8);
 const out8 = join(dirname(r8.movie), `${basename(r8.movie, extname(r8.movie))}-poster.jpg`);
-const same8 = ssim(pvShot, out8), noTilt8 = ssim(pvShot, BARS, "", "crop=ih*2/3:ih,");
+const same8 = ssim(pvShot, out8);
 // เกณฑ์ 0.8 · ตัวอย่างบนจอมีมุมมนและมาจากภาพย่อ เปิดดูเทียบกับตาแล้วเส้นตรงกันทุกเส้นได้ 0.85 · ตัวคุมที่ไม่เอียงได้ 0.57
-check("ตัวอย่างบนจอตรงกับรูปจริงที่ได้ คะแนนสูง และสูงกว่ารูปที่ไม่ได้เอียงชัดเจน", same8 > 0.8 && same8 - noTilt8 > 0.1,`ตรงกับรูปจริง ${same8} · ตรงกับรูปไม่เอียง ${noTilt8}`);
+check("ตัวอย่างบนจอตรงกับรูปจริงที่ได้", same8 > 0.8, `ตรงกับรูปจริง ${same8}`);
 
 /* ---------- ขั้น 6 ชั้นวาง ตั้งค่า กันปิด ---------- */
 const lib = async () => (await inv("get_library")).movies;
@@ -555,9 +538,9 @@ await segClick(".shelfhead", "ภาพปก");
 
 await pickBook("Harbor.Lights");
 // การ์ดสั้นสองบรรทัด รายละเอียดอยู่ตอนชี้ (พี่กันทัก 10 พ.ย. 2569 "ต้องเขียนอธิบายเยอะขนาดนี้เลยเหรอ")
-check("แผงขวาบอกว่าไม่ได้อยู่ในไฟล์ เก็บในโปรแกรม รายละเอียดอยู่ตอนชี้", await q("const t = document.querySelector('[data-link-card]').textContent, w = document.querySelector('[data-link-where]').title; return t.includes('ปกจับคู่ ไม่ได้อยู่ในไฟล์') && w.includes('ไอคอนไฟล์ใน Windows ไม่เปลี่ยน') && w.includes('harbor_lights_2021.png') && w.includes('เก็บสำเนาไว้ในโปรแกรม')"));
+check("แผงขวาเหลือคำว่าปกจับคู่ มีปุ่มโฟลเดอร์ รายละเอียดอยู่ตอนชี้", await q("const t = document.querySelector('[data-link-card]').textContent, w = document.querySelector('[data-link-where]').title, b = document.querySelector('[data-link-reveal]'); return t.includes('ปกจับคู่') && !t.includes('ไม่ได้อยู่ในไฟล์') && !!b && w.includes('ไอคอนไฟล์ใน Windows ไม่เปลี่ยน') && w.includes('harbor_lights_2021.png') && w.includes('เก็บสำเนาไว้ในโปรแกรม')"));
 await pickBook("Tidal.2021");
-check("เรื่องที่เก็บข้างไฟล์ บอกชื่อไฟล์ -poster", await q("return document.querySelector('[data-link-where]').textContent.includes('Tidal.2021.1080p-poster.jpg')"));
+check("เรื่องที่เก็บข้างไฟล์ แสดงแค่คำว่าปกจับคู่ ไม่มีชื่อเรื่อง", await q("const t = document.querySelector('[data-link-where]').textContent; return t.includes('ปกจับคู่') && !t.includes('Tidal.2021.1080p-poster.jpg')"));
 await shot("12-แผงขวา-ปกจับคู่.png", "[data-detail]", 1100);
 
 // ครอปใหม่ · พาไปตาราง เปิดหน้าครอป ค่าเดิมกลับมา · หมุน พลิก เอียงพร้อมกัน ตัวอย่างบนจอต้องตรงกับรูปจริง
@@ -567,7 +550,7 @@ const shaOld8 = sha(out8), at8 = (await mvOf(stem8)).linked[0].at, old8 = join(D
 cpSync(out8, old8);
 await c.evaluate("document.querySelector('[data-link-recrop]').click()");
 await waitFor("return !!document.querySelector('[data-crop] .cropbox')", 15000);
-check("ครอปใหม่ พาไปตาราง เปิดหน้าครอป ค่าเอียงเดิมกลับมา", await q(`return !!document.querySelector('[data-link-table]') && !!${rowSel(t8)} && document.querySelector('[data-tilt-val]').textContent === '+8°'`));
+check("ครอปใหม่เปิดหน้าครอปกลับมา", await q(`return !!document.querySelector('[data-crop] .cropbox') && !!${rowSel(t8)}`));
 await c.evaluate("[...document.querySelectorAll('.dlg button')].find((b) => b.textContent === 'หมุนขวา').click()");
 await c.evaluate("[...document.querySelectorAll('.dlg button')].find((b) => b.textContent === 'พลิกซ้ายขวา').click()");
 await sleep(700);
@@ -592,13 +575,14 @@ check("ยืนยันซ้ำ แทนไฟล์ของโปรแก
 await toShelf();
 await pickBook("Tidal.2021");
 const tidalFile = moviePoster("Tidal.2021.1080p"), tidalSha = sha(tidalFile);
+await c.evaluate(`window.__pickImage = ${JSON.stringify(join(IMG, "tidal_alt.jpg"))}`);
 await c.evaluate("document.querySelector('[data-link-rechange]').click()");
-await waitFor(`return ${rowSel("Tidal (2021)")}?.dataset.linkStatus === 'manual'`, 15000);
-check("เปลี่ยนรูป พาไปแถวของเรื่องนั้น รูปเดิมมาตั้งรอไว้ เหตุที่จับคู่บอกว่ามาจากชั้นวาง", (await reasonOf("Tidal (2021)")) === "เลือกจากชั้นวาง");
-check("เปิดแถวจากชั้นวางแล้วยังไม่แก้อะไร ไม่นับว่ารอยืนยัน", (await stateNow()).waiting === 0);
-await clickIn("Tidal (2021)", "[data-link-skip]");
-await waitFor(`return !${rowSel("Tidal (2021)")}`);
-check("กดเลิกแก้ แถวหาย ปกกับไฟล์ยังอยู่เหมือนเดิม", sha(tidalFile) === tidalSha && (await mvOf("Tidal.2021")).linked.length === 1);
+await waitFor("return !!document.querySelector('[data-crop]')", 15000);
+check("เปลี่ยนรูปเปิดหน้าครอปรูปที่เลือกทันที ยังไม่จับคู่", await q("const d = document.querySelector('[data-crop]').closest('.dlg'); return d.textContent.includes('tidal_alt.jpg') && d.textContent.includes('Tidal (2021)')"));
+await c.evaluate("[...document.querySelectorAll('.dlg button')].find((b) => b.textContent === 'ยกเลิก').click()");
+await waitFor("return !document.querySelector('[data-crop]')");
+await c.evaluate("delete window.__pickImage");
+check("กดยกเลิกแล้วรูปเดิมกับไฟล์ยังอยู่เหมือนเดิม", sha(tidalFile) === tidalSha && (await mvOf("Tidal.2021")).linked.length === 1);
 
 // เปลี่ยนชื่อหนังในชั้นหนัง สำเนาข้างไฟล์เปลี่ยนชื่อตาม · เปลี่ยนกลับเพื่อให้ข้อถัดไปใช้ชื่อเดิม
 const tidalId = (await mvOf("Tidal.2021")).id;
@@ -711,9 +695,9 @@ check("ย้ายกลับข้างไฟล์หนังอีกร�
 
 // บันทึกการใช้งาน (พี่กันเสนอ 12 พ.ย. 2569) · งานย้ายที่เก็บสามรอบข้างบนต้องอยู่ในบันทึก พร้อมบรรทัดสรุป และไฟล์ที่ลงถังขยะ
 const logInfo = await inv("actlog_info");
-const logMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
-const logText = existsSync(join(logInfo.dir, `${logMonth}.log`)) ? readFileSync(join(logInfo.dir, `${logMonth}.log`), "utf8").replace(/\r\n/g, "\n") : "";
-const logTail = logText.trim().split("\n").slice(-200);
+const logDay = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`;
+const logText = existsSync(join(logInfo.dir, `${logDay}.log`)) ? readFileSync(join(logInfo.dir, `${logDay}.log`), "utf8").replace(/\r\n/g, "\n") : "";
+const logTail = logText.trim().split("\n").slice(-1000);
 check("บันทึกการใช้งานจดงานย้ายที่เก็บ บรรทัดสรุป และไฟล์ที่ลงถังขยะ", logTail.some((l) => /  ย้ายที่เก็บรูปจับคู่  to: app$/.test(l)) && logTail.some((l) => l.includes("ย้ายที่เก็บรูปจับคู่ เสร็จ  ไปแบบในโปรแกรม")) && logTail.some((l) => l.includes("  ลงถังขยะ  ")) && logInfo.monthLines >= logTail.length, `เดือนนี้ ${logInfo.monthLines} รายการ`);
 
 // เรื่องที่มีทั้งปกในไฟล์และปกจับคู่ เลือกได้ทีละเรื่อง
@@ -734,7 +718,7 @@ await shot("16-สองปก-เลือกได้.png", "[data-detail]", 1
 const beforeFile = await tabN("file");
 await segClick("[data-link-pick]", "ปกในไฟล์");
 await waitFor(`return !${BOOK("มีปกแล้ว")}.querySelector('[data-linkb]')`);
-check("เลือกปกในไฟล์ รูปเปลี่ยน ป้ายโซ่หาย ยอดหมวดย้ายตาม", (await srcBoth()) !== linkedSrc && (await tabN("file")) === beforeFile + 1 && (await q("return document.querySelector('[data-link-card]').textContent.includes('ตอนนี้แสดงปกในไฟล์')")));
+check("เลือกปกในไฟล์ รูปเปลี่ยน ป้ายโซ่หาย ยอดหมวดย้ายตาม", (await srcBoth()) !== linkedSrc && (await tabN("file")) === beforeFile + 1 && (await q("const b = [...document.querySelectorAll('[data-link-pick] button')].find((x) => x.textContent.includes('ปกในไฟล์')); return !!b && b.classList.contains('on') && b.getAttribute('aria-pressed') === 'true'")));
 await segClick("[data-link-pick]", "ปกจับคู่");
 await waitFor(`return !!${BOOK("มีปกแล้ว")}.querySelector('[data-linkb]')`);
 check("เลือกกลับปกจับคู่ รูปกลับมา จำค่าในคลัง", (await srcBoth()) === linkedSrc && ((await mvOf("มีปกแล้ว")).coverPick ?? "") === "");

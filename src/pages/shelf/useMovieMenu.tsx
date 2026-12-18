@@ -10,7 +10,8 @@ import { openLinkRow } from "../../lib/linkJob";
 import { useEscClose } from "../../lib/popup";
 import { useToast } from "../../components/Toasts";
 import { copyText } from "../../components/CtxMenu";
-import { saveCoverAs, useJavMeta } from "../../lib/javMeta";
+import { actressLabel, saveCoverAs, useJavMeta } from "../../lib/javMeta";
+import { requestActress } from "../../lib/actressNav";
 import { useSettings } from "../../lib/settings";
 import { moveScope } from "../../lib/adultScope";
 import MovieMenu, { MultiMenu, type MenuAct, type MultiAct } from "./MovieMenu";
@@ -87,6 +88,7 @@ export function useMovieMenu(o: Opts) {
   const fail = (title: string) => (e: unknown) => toast({ kind: "bad", title, detail: String(e) });
   const act = (a: MenuAct) => {
     if (!m) return;
+    if (a.startsWith("actress:")) { requestActress(a.slice(8)); o.onPage("actresses"); return; }
     switch (a) {
       case "watch": o.onWatch(m); break;
       case "watchStart": o.onWatch(m, true); break;
@@ -109,6 +111,12 @@ export function useMovieMenu(o: Opts) {
       case "javBatch": o.onJavBatch?.(m); break;
       case "javRename": o.onJavRename?.(m); break;
       case "javWeb": setWebFor(m); break;
+      case "actress": {
+        const mode = settings?.javNameMode ?? "romaji";
+        const name = (jav.map[m.id]?.actresses ?? []).map((x) => actressLabel(x, mode)).filter(Boolean)[0];
+        if (name) { requestActress(name); o.onPage("actresses"); }
+        break;
+      }
       case "oldCover": setOldFor(m); break;
       case "sheet": setSheetFor(m); break;
       case "javDownloadCover": {

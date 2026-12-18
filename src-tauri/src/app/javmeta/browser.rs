@@ -23,6 +23,8 @@ const BAR_LABEL: &str = "jav-bar";
 /// ความสูงแถบบน (แถวแท็บ 34 แถวปุ่มและช่องลิงก์ 43 แถวเครื่องมือของเรื่อง 42 เส้นล่าง 1) ต้องตรงกับ src/browser/BrowserBar.tsx (แถวเครื่องมือ BUGS ข้อ 584.12 เดิม 78)
 const BAR_H: f64 = 120.0;
 const EVENT: &str = "jav-browser";
+/// บอกหน้าต่างโปรแกรมว่าหน้าต่างเว็บถูกปิดแล้ว (BUGS ข้อ 621) ใช้ชื่อเดียวกับ EV_WEB_CLOSED ฝั่งหน้าจอ
+const EV_CLOSED: &str = "jav-web-closed";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -316,6 +318,7 @@ pub(super) async fn open(app: &AppHandle, url: Url, title: &str) -> Result<(), S
             }
             // ป้ายลิงก์ถูกกันของรอบนี้ไม่ค้างไปรอบหน้า (Gemini ชี้ BUGS ข้อ 541)
             super::browser_block::clear();
+            let _ = app_ev.emit(EV_CLOSED, ());
         }
         _ => {}
     });

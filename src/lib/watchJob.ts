@@ -68,7 +68,9 @@ export const firstMs = (t: VidTable, sec: number) => sec * 1000 + t.start * 1000
 /** เปิดหนังในหน้าดูหนัง · startMs เวลาเริ่ม (ดูหนังตรงเฟรมจากหน้าเฟรม) · เรื่องเดิมที่เปิดอยู่แค่ย้ายเวลา */
 /** เปิดแล้วเล่นเลย ใช้ครั้งเดียวตอน mpv เปิดไฟล์ (BUGS ข้อ 270 พี่กันสั่ง "เราเปิดเล่นในชั้นหนัง มันควรเช่นเลย ไม่ใช่ต้องกดเล่นเอง") */
 let autoPlay = false;
-export function takeAutoPlay() { const a = autoPlay; autoPlay = false; return a; }
+/** อ่านค่าโดยไม่ล้าง · ต้องล้างหลังเปิด mpv สำเร็จจริงเท่านั้น กัน StrictMode เรียก effect ซ้ำแล้วค่าหาย (BUGS ข้อ 651) */
+export function peekAutoPlay() { return autoPlay; }
+export function clearAutoPlay() { autoPlay = false; }
 
 /** play เปิดแล้วเล่นเลย (กดดูหนังจากชั้นวาง) · ไม่ส่งคือเปิดแล้วหยุดไว้แบบเดิม (หน้าเฟรม คลังภาพ ดูตรงเฟรม) */
 export function watchOpen(movie: string, id: string | null = null, startMs = 0, play = false, fromStart = false) {

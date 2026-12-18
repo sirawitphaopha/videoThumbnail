@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Dialog from "../../components/Dialog";
 import ThaiInput from "../../components/ThaiInput";
-import { IbPencil, IbTick, IcFile, IcLike, IcLink, IcRefresh, IcSearch, IcDownload, LIKE_PINK } from "../../components/icons";
+import DateInput from "../../components/DateInput";
+import { IbPencil, IbTick, IbTrash, IcClose, IcFile, IcLike, IcLink, IcRefresh, IcSearch, IcDownload, LIKE_PINK } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel, isFavActress, toggleFavActress, useJavMeta } from "../../lib/javMeta";
@@ -12,6 +13,26 @@ import { useSettings } from "../../lib/settings";
 import JavWebDialog from "./JavWebDialog";
 import JavTagChips from "./JavTagChips";
 import JavRefetchFields, { type RefetchField } from "./JavRefetchFields";
+import CtxMenu from "../../components/CtxMenu";
+import { L } from "../../lib/ctxLabels";
+
+const DEL_FIELDS = [
+  { k: "code", label: "รหัสหนัง" },
+  { k: "titleOrig", label: "ชื่อเรื่องต้นฉบับ" },
+  { k: "titleEn", label: "ชื่อเรื่องภาษาอังกฤษ" },
+  { k: "releaseDate", label: "วันวางขาย" },
+  { k: "studio", label: "ค่าย" },
+  { k: "label", label: "ป้าย" },
+  { k: "series", label: "ซีรีส์" },
+  { k: "director", label: "ผู้กำกับ" },
+  { k: "actresses", label: "นักแสดง" },
+  { k: "tags", label: "แท็ก" },
+  { k: "coverUrl", label: "ลิงก์ปก" },
+  { k: "runtime", label: "ความยาว" },
+  { k: "rating", label: "คะแนน" },
+  { k: "plot", label: "เรื่องย่อ" },
+] as const;
+type DelField = (typeof DEL_FIELDS)[number]["k"];
 
 export function JavDetailCard(p: {
   m: Movie;
@@ -25,6 +46,7 @@ export function JavDetailCard(p: {
   onFilterTag?: (tag: string) => void;
   onOpenBatch?: () => void;
   onOpenRename?: () => void;
+  onOpenActress?: (name: string) => void;
 }) {
   const { map, importNfo, exportNfo } = useJavMeta();
   const { settings, update } = useSettings();
@@ -34,7 +56,9 @@ export function JavDetailCard(p: {
   const meta = map[p.m.id];
   const [editOpen, setEditOpen] = useState(false);
   const [webOpen, setWebOpen] = useState(false);
+  const [webCastOnly, setWebCastOnly] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [actCtx, setActCtx] = useState<{ name: string; fav: boolean; x: number; y: number } | null>(null);
 
   const doImport = async () => {
     setBusy(true);
@@ -61,9 +85,12 @@ export function JavDetailCard(p: {
     <>
       <div className="javcard" data-jav-card>
         <div className="javcard-head">
-          <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-            <span className="javpill code">{meta?.code || "ยังไม่มีรหัส"}</span>
-            {meta?.source ? <span className="javpill ok">{meta.source}</span> : <span className="javpill warn">ยังไม่ดึง</span>}
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+              <span className="javpill code">{meta?.code || "ยังไม่มีรหัส"}</span>
+              {meta?.source ? <span className="javpill ok">{meta.source}</span> : <span className="javpill warn">ยังไม่ดึง</span>}
+            </div>
+            {meta?.releaseDate && <span className="javcard-date">วางขาย <span className="nw">{meta.releaseDate}</span></span>}
           </div>
           <button type="button" className="btn btn-ghost btn-sm" style={{ height: 26, padding: "0 8px", fontSize: 12 }} onClick={() => setEditOpen(true)}>
             <IbPencil size={13} />แก้ข้อมูล
@@ -72,58 +99,65 @@ export function JavDetailCard(p: {
         {meta?.titleOrig ? <div className="javcard-ttl">{meta.titleOrig}</div> : null}
         {meta?.titleEn && meta.titleEn !== meta.titleOrig ? (
           <div className="small" style={{ color: "var(--txt2)", textAlign: "left", textJustify: "auto" }}>
-            {meta.titleEn}{meta.releaseDate ? <span className="nw" style={{ marginLeft: 8 }}>วางขาย {meta.releaseDate}</span> : null}
+            {meta.titleEn}
           </div>
-        ) : meta?.releaseDate ? (
-          <div className="small" style={{ color: "var(--txt2)" }}>วางขาย <span className="nw">{meta.releaseDate}</span></div>
         ) : null}
         {!meta && <div className="small" style={{ color: "var(--txt3)" }}>ยังไม่มีข้อมูลเรื่องนี้ กดแก้ข้อมูลหรืออ่านจากไฟล์ .nfo</div>}
         {meta ? (
           <div className="javchips">
             {meta && meta.actresses.length === 0 && (
               // เว็บไม่บอกชื่อนักแสดง กดแล้วเปิดเว็บหาข้อมูล ลากกรอบตรงรายชื่อหรืออ่านทั้งหน้า เติมเฉพาะช่องที่ว่าง (BUGS ข้อ 394.1)
-              <button type="button" className="javchip act" title="เว็บที่ดึงข้อมูลไม่บอกชื่อนักแสดง กดเพื่อเปิดเว็บหาชื่อ" onClick={() => setWebOpen(true)} data-jav-noact>ไม่ระบุนักแสดง · หาจากเว็บ</button>
+              <button type="button" className="javchip act" title="เว็บที่ดึงข้อมูลไม่บอกชื่อนักแสดง กดเพื่อเปิดเว็บหาชื่อ" onClick={() => { setWebCastOnly(true); setWebOpen(true); }} data-jav-noact>ไม่ระบุนักแสดง · หาจากเว็บ</button>
             )}
-            {meta?.actresses.map((a, i) => {
-              const lbl = actressLabel(a, mode);
-              const fav = isFavActress(favs, lbl);
-              // ชื่ออื่นจากตัวรวมชื่อ ทั้งที่เว็บบอกและที่ตั้งเอง ต่อท้ายในวงเล็บสีจาง ชี้แล้วเห็นทุกชื่อ (BUGS ข้อ 584.46 พี่กัน "เอาใส่ที่รายละเอียดหนังด้วย")
-              // เทียบตัวสะกดตรง ๆ ห้ามใช้ aliasKey เพราะคืนกุญแจของทั้งกลุ่ม ชื่อเก่าได้กุญแจเดียวกับชื่อหลักแล้วโดนตัดหมด
-              const alts = aliasesOf(lbl).map((x) => x.name).filter((x) => x.trim().toLowerCase() !== lbl.trim().toLowerCase());
-              return (
-                <span key={lbl + i} className={"javchip act javchip-wrap" + (fav ? " fav" : "") + (p.active?.actress === lbl ? " on" : "")}>
-                  <button type="button" className="javchip-btn" aria-pressed={p.active?.actress === lbl} title={(alts.length ? `ชื่ออื่น ${alts.join(", ")}\n` : "") + (p.active?.actress === lbl ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะเรื่องของนักแสดงคนนี้")} onClick={() => p.onFilterActress?.(lbl)} data-jav-chip-act>
-                    {lbl}{alts.length > 0 && <span className="javchip-alias" data-jav-chip-alias>({alts[0]}{alts.length > 1 ? ` +${alts.length - 1}` : ""})</span>}
-                  </button>
-                  <button type="button" className="javchip-heart" aria-label={fav ? "เลิกกดหัวใจ" : "กดหัวใจนักแสดง"} aria-pressed={fav} title={fav ? "เลิกกดหัวใจ" : "กดหัวใจนักแสดงที่ชอบ"} onClick={() => void update({ javFavActresses: toggleFavActress(favs, lbl) })}>
-                    <IcLike size={12} fill={fav} stroke={fav ? LIKE_PINK : "currentColor"} />
-                  </button>
-                </span>
-              );
-            })}
-            {meta?.studio && (
+            {meta && meta.actresses.length > 0 && (
+              <div className="javacts">
+                <div className="javacts-head">นักแสดง {meta.actresses.length} คน</div>
+                {meta.actresses.map((a, i) => {
+                  const lbl = actressLabel(a, mode);
+                  const fav = isFavActress(favs, lbl);
+                  // ชื่ออื่นจากตัวรวมชื่อ ทั้งที่เว็บบอกและที่ตั้งเอง ต่อท้ายในวงเล็บสีจาง ชี้แล้วเห็นทุกชื่อ (BUGS ข้อ 584.46 พี่กัน "เอาใส่ที่รายละเอียดหนังด้วย")
+                  // เทียบตัวสะกดตรง ๆ ห้ามใช้ aliasKey เพราะคืนกุญแจของทั้งกลุ่ม ชื่อเก่าได้กุญแจเดียวกับชื่อหลักแล้วโดนตัดหมด
+                  const alts = aliasesOf(lbl).map((x) => x.name).filter((x) => x.trim().toLowerCase() !== lbl.trim().toLowerCase());
+                  return (
+                    <span key={lbl + i} className={"javchip act javchip-wrap" + (fav ? " fav" : "") + (p.active?.actress === lbl ? " on" : "")} onContextMenu={(e) => { e.preventDefault(); setActCtx({ name: lbl, fav, x: e.clientX, y: e.clientY }); }}>
+                      <button type="button" className="javchip-btn" aria-pressed={p.active?.actress === lbl} title={lbl + "\n" + (alts.length ? `ชื่ออื่น ${alts.join(", ")}\n` : "") + (p.active?.actress === lbl ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะเรื่องของนักแสดงคนนี้")} onClick={() => p.onFilterActress?.(lbl)} data-jav-chip-act>
+                        {lbl}{alts.length > 0 && <span className="javchip-alias" data-jav-chip-alias>({alts[0]}{alts.length > 1 ? ` +${alts.length - 1}` : ""})</span>}
+                      </button>
+                      <button type="button" className="javchip-heart" aria-label={fav ? "เลิกกดหัวใจ" : "กดหัวใจนักแสดง"} aria-pressed={fav} title={fav ? "เลิกกดหัวใจ" : "กดหัวใจนักแสดงที่ชอบ"} onClick={() => void update({ javFavActresses: toggleFavActress(favs, lbl) })}>
+                        <IcLike size={12} fill={fav} stroke={fav ? LIKE_PINK : "currentColor"} />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : null}
+        {meta && (meta.studio || meta.label || meta.series) && (
+          <div className="javmeta">
+            {meta.studio && (
               <button type="button" className={"javchip studio" + (p.active?.studio === meta.studio ? " on" : "")} aria-pressed={p.active?.studio === meta.studio} title={p.active?.studio === meta.studio ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะค่ายนี้"} onClick={() => p.onFilterStudio?.(meta.studio)} data-jav-chip-studio>
                 <span className="javchip-k">ค่าย</span>{meta.studio}
               </button>
             )}
             {/* ป้ายกับซีรีส์ กดกรองได้แบบค่าย ป้ายชื่อเดียวกับค่ายไม่ขึ้นซ้ำ (BUGS ข้อ 584.143 พี่กัน "กดกรองจากรายละเอียดหนังได้ด้วย") */}
-            {meta?.label && meta.label.trim().toLowerCase() !== meta.studio.trim().toLowerCase() && (
+            {meta.label && meta.label.trim().toLowerCase() !== meta.studio.trim().toLowerCase() && (
               <button type="button" className={"javchip studio" + (p.active?.label === meta.label ? " on" : "")} aria-pressed={p.active?.label === meta.label} title={p.active?.label === meta.label ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะป้ายนี้"} onClick={() => p.onFilterLabel?.(meta.label)} data-jav-chip-label>
                 <span className="javchip-k">ป้าย</span>{meta.label}
               </button>
             )}
-            {meta?.series && (
+            {meta.series && (
               <button type="button" className={"javchip studio" + (p.active?.series === meta.series ? " on" : "")} aria-pressed={p.active?.series === meta.series} title={p.active?.series === meta.series ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะซีรีส์นี้"} onClick={() => p.onFilterSeries?.(meta.series)} data-jav-chip-series>
                 <span className="javchip-k">ซีรีส์</span>{meta.series}
               </button>
             )}
           </div>
-        ) : null}
+        )}
         {/* แท็กในกรอบของตัวเอง (BUGS ข้อ 584.159) รวมกลุ่ม ความหมาย ใส่เอง ซ่อนเฉพาะเรื่อง แนะนำจากชื่อเรื่องญี่ปุ่น คลิกขวาจัดการ (ข้อ 584.145 584.149) */}
         {meta && <JavTagChips meta={meta} active={p.active?.tag} onFilterTag={p.onFilterTag} />}
         <div className="javcard-acts">
           {p.onOpenBatch && <button type="button" className="btn btn-main btn-sm" style={{ gridColumn: "1 / -1" }} onClick={p.onOpenBatch}><IcDownload size={13} />ดึงข้อมูลจากรหัสหนัง</button>}
-          <button type="button" className="btn btn-ghost btn-sm" style={{ gridColumn: "1 / -1" }} onClick={() => setWebOpen(true)}><IcLink size={13} />เปิดเว็บหาข้อมูล (JavBus / JavLibrary)</button>
+          <button type="button" className="btn btn-ghost btn-sm" style={{ gridColumn: "1 / -1" }} onClick={() => { setWebCastOnly(false); setWebOpen(true); }}><IcLink size={13} />เปิดเว็บหาข้อมูล (JavBus / JavLibrary)</button>
           {p.onOpenRename && <button type="button" className="btn btn-ghost btn-sm" onClick={p.onOpenRename}><IbPencil size={13} />ตั้งชื่อตามรหัส</button>}
           {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล แบบปุ่มทั้งโปรแกรม (BUGS ข้อ 369.6 เดิมใช้ disabled เฉย ๆ) */}
           <button type="button" className={"btn btn-sm " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) void doImport(); }}><IcRefresh size={13} />อ่าน .nfo</button>
@@ -131,13 +165,17 @@ export function JavDetailCard(p: {
         </div>
       </div>
       <JavEditDialog open={editOpen} onClose={() => setEditOpen(false)} m={p.m} meta={meta} />
-      {webOpen && <JavWebDialog open onClose={() => setWebOpen(false)} m={p.m} initialCode={meta?.code || ""} />}
+      {webOpen && <JavWebDialog open onClose={() => setWebOpen(false)} m={p.m} initialCode={meta?.code || ""} castOnly={webCastOnly} />}
+      {actCtx && <CtxMenu menu="jav-actress-chip" title={actCtx.name} x={actCtx.x} y={actCtx.y} onClose={() => setActCtx(null)} groups={[[
+        { id: "open", label: L("actressPage"), icon: <IcSearch size={15} />, run: () => { const name = actCtx.name; setActCtx(null); p.onOpenActress?.(name); } },
+        { id: "heart", label: actCtx.fav ? L("actressUnfav") : L("actressFav"), icon: <IcLike size={15} fill={actCtx.fav} stroke={actCtx.fav ? LIKE_PINK : "currentColor"} />, run: () => { const name = actCtx.name; setActCtx(null); void update({ javFavActresses: toggleFavActress(favs, name) }); } },
+      ]]} />}
     </>
   );
 }
 
 function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?: JavMeta }) {
-  const { save, importNfo } = useJavMeta();
+  const { map, save, remove, importNfo } = useJavMeta();
   const { settings, update } = useSettings();
   const favs = settings?.javFavActresses ?? [];
   const toast = useToast();
@@ -154,6 +192,8 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
   const [rating, setRating] = useState("");
   const [plot, setPlot] = useState("");
   const [cover, setCover] = useState("");
+  const [askDel, setAskDel] = useState(false);
+  const [delPick, setDelPick] = useState<DelField[]>([]);
   // นักแสดงที่ดึงทับมา เก็บข้อมูลเต็ม (ชื่อสองภาษา รูป) ไว้ใช้ตอนบันทึก (BUGS ข้อ 518.2)
   const [gotActs, setGotActs] = useState<JavMeta["actresses"]>([]);
   const [busy, setBusy] = useState(false);
@@ -261,13 +301,63 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
     } finally { setBusy(false); }
   };
 
+  const removeMeta = async () => {
+    setAskDel(false);
+    setBusy(true);
+    try {
+      const ok = await remove(p.m.id);
+      if (ok) {
+        toast({ kind: "ok", title: "ลบข้อมูลแล้ว", detail: p.m.name });
+        p.onClose();
+      } else {
+        toast({ kind: "info", title: "ไม่มีข้อมูลให้ลบ" });
+      }
+    } catch (e) {
+      toast({ kind: "bad", title: "ลบข้อมูลไม่สำเร็จ", detail: String(e) });
+    } finally { setBusy(false); }
+  };
+
+  const clearFields = async () => {
+    const cur = map[p.m.id] ?? p.meta;
+    if (!cur || delPick.length === 0) return;
+    setAskDel(false);
+    setBusy(true);
+    try {
+      const next: JavMeta = { ...cur, updatedAt: new Date().toISOString() };
+      for (const k of delPick) {
+        switch (k) {
+          case "code": next.code = ""; setCode(""); break;
+          case "titleOrig": next.titleOrig = ""; setTitleOrig(""); break;
+          case "titleEn": next.titleEn = ""; setTitleEn(""); break;
+          case "releaseDate": next.releaseDate = ""; setDate(""); break;
+          case "studio": next.studio = ""; setStudio(""); break;
+          case "label": next.label = ""; break;
+          case "series": next.series = ""; setSeries(""); break;
+          case "director": next.director = ""; setDirector(""); break;
+          case "actresses": next.actresses = []; setActs(""); break;
+          case "tags": next.tags = []; setTags(""); break;
+          case "coverUrl": next.coverUrl = ""; setCover(""); break;
+          case "runtime": next.runtime = ""; setRuntime(""); break;
+          case "rating": next.rating = ""; setRating(""); break;
+          case "plot": next.plot = ""; setPlot(""); break;
+        }
+      }
+      await save(next);
+      toast({ kind: "ok", title: "ลบข้อมูลที่เลือกแล้ว", detail: `${delPick.length} ช่อง` });
+    } catch (e) {
+      toast({ kind: "bad", title: "ลบข้อมูลไม่สำเร็จ", detail: String(e) });
+    } finally { setBusy(false); }
+  };
+
   return (
-    // หน้าต่างกว้าง 960 ชื่อเรื่องกับเรื่องย่อยาวอ่านได้ในช่อง (BUGS ข้อ 582 พี่กันทัก "ปุ่มแก้ไข popup จะเเคบไปไหน" · เดิมกว้าง 440)
+    <>
+    {/* หน้าต่างกว้าง 960 ชื่อเรื่องกับเรื่องย่อยาวอ่านได้ในช่อง (BUGS ข้อ 582 พี่กันทัก "ปุ่มแก้ไข popup จะเเคบไปไหน" · เดิมกว้าง 440) */}
     <Dialog open={p.open} onClose={p.onClose} kind="work" width={960} title="แก้ไขข้อมูลหนังผู้ใหญ่" actions={
       <>
         {/* ระหว่างบันทึกหรืออ่าน ปุ่มจางและบอกเหตุผล (BUGS ข้อ 369.6) */}
         <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} style={{ marginRight: "auto" }} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) void readNfo(); }}><IcFile size={14} />อ่านจาก .nfo</button>
-        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) p.onClose(); }}>ยกเลิก</button>
+        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : "ลบข้อมูลที่ดึงมาทั้งก้อนของเรื่องนี้ ไฟล์หนังไม่หาย"} onClick={() => { if (!busy) { setDelPick([]); setAskDel(true); } }} data-jav-meta-del><IbTrash size={13} />ลบข้อมูล</button>
+        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) p.onClose(); }}><IcClose size={14} />ยกเลิก</button>
         <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-main")} aria-disabled={busy || undefined} title={busy ? "กำลังบันทึก รอสักครู่" : undefined} onClick={() => { if (!busy) void submit(); }}><IbTick size={14} />{busy ? "กำลังบันทึก…" : "บันทึก"}</button>
       </>
     }>
@@ -276,10 +366,10 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
           <label className="javfld"><span>รหัสหนัง</span>
             <div style={{ display: "flex", gap: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}><ThaiInput label="รหัสหนัง" value={code} onChange={setCode} placeholder="เช่น SSIS-001" /></div>
-              <button type="button" className="btn btn-ghost btn-sm" title="แกะรหัสจากชื่อไฟล์" onClick={parseFromName}><IcSearch size={13} />แกะรหัส</button>
+              <button type="button" className="btn btn-ghost btn-sm" style={{ height: 40 }} title="แกะรหัสจากชื่อไฟล์" onClick={parseFromName}><IcSearch size={13} />แกะรหัส</button>
             </div>
           </label>
-          <label className="javfld"><span>วันวางขาย</span><ThaiInput label="วันวางขาย" value={date} onChange={setDate} placeholder="YYYY-MM-DD" /></label>
+          <label className="javfld"><span>วันวางขาย</span><DateInput label="วันวางขาย" value={date} onChange={setDate} /></label>
         </div>
         <label className="javfld"><span>ชื่อเรื่องต้นฉบับ (ญี่ปุ่น)</span><textarea className="javplot jt2" lang="ja" value={titleOrig} onChange={(e) => setTitleOrig(e.target.value.replace(/\n/g, " "))} rows={2} spellCheck={false} aria-label="ชื่อเรื่องต้นฉบับ (ญี่ปุ่น)" data-jav-title-orig /></label>
         <label className="javfld"><span>ชื่อเรื่องภาษาอังกฤษ</span><textarea className="javplot jt2" value={titleEn} onChange={(e) => setTitleEn(e.target.value.replace(/\n/g, " "))} rows={2} spellCheck={false} aria-label="ชื่อเรื่องภาษาอังกฤษ" data-jav-title-en-input /></label>
@@ -315,5 +405,24 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
         )}
       </div>
     </Dialog>
+    <Dialog open={askDel} onClose={() => setAskDel(false)} title="ลบข้อมูลของเรื่องนี้ไหม" splitActions confirm width={480}
+      actions={<>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" className={"btn btn-sm " + (busy || delPick.length === 0 ? "btn-wait" : "btn-danger")} aria-disabled={busy || delPick.length === 0 || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : delPick.length === 0 ? "ยังไม่ได้เลือกช่องที่จะลบ" : "ลบค่าของช่องที่เลือก ช่องที่ไม่ได้เลือกคงอยู่"} onClick={() => { if (!busy && delPick.length) void clearFields(); }} data-jav-meta-del-fields><IbTrash size={13} />ลบที่เลือก ({delPick.length})</button>
+          <button type="button" className={"btn btn-sm " + (busy ? "btn-wait" : "btn-danger")} aria-disabled={busy || undefined} title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : "ลบข้อมูลทุกช่องของเรื่องนี้ ไฟล์หนังไม่หาย"} onClick={() => { if (!busy) void removeMeta(); }} data-jav-meta-del-yes><IbTrash size={13} />ลบทั้งหมด</button>
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAskDel(false)}><IcClose size={12} />ยกเลิก</button>
+      </>}>
+      <div style={{ fontSize: 13.5, textAlign: "left" }}>เลือกช่องที่จะลบ แล้วกดลบที่เลือก หรือกดลบทั้งหมดเพื่อลบข้อมูลของ {p.m.name} ทั้งก้อน ไฟล์หนังไม่ถูกลบ</div>
+      <div className="jprof-list" data-jav-meta-del-list>
+        {DEL_FIELDS.map((f) => (
+          <label key={f.k} className={"jprof-row" + (delPick.includes(f.k) ? " on" : "")}>
+            <input type="checkbox" checked={delPick.includes(f.k)} onChange={() => setDelPick((x) => x.includes(f.k) ? x.filter((y) => y !== f.k) : [...x, f.k])} />
+            <span className="jprof-k" style={{ width: 120 }}>{f.label}</span>
+          </label>
+        ))}
+      </div>
+    </Dialog>
+    </>
   );
 }

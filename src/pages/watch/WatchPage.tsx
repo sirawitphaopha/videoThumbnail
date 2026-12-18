@@ -207,7 +207,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
         <div className="wbox" ref={pg.box} style={{ width: fit.w, height: fit.h }} data-wbox>
           {imgSrc && <img src={imgSrc} alt="" className="wstill" data-mpvstill={w.still ? "1" : undefined} />}
         </div>
-        {w.load === "busy" && <div className="wwait" data-wwait>กำลังอ่านเวลาของทุกเฟรม {w.dur ? `${Math.round((w.readTo / w.dur) * 100)}%` : ""}</div>}
+        {w.load === "busy" && !w.playing && <div className="wwait" data-wwait>กำลังอ่านเวลาของทุกเฟรม {w.dur ? `${Math.round((w.readTo / w.dur) * 100)}%` : ""}</div>}
         {w.load === "err" && <div className="wwait bad" data-werr>{w.err} <button type="button" className="btn btn-ghost btn-sm" onClick={watchRetry}>ลองใหม่</button></div>}
         {w.mpvErr && <div className="wwait bad" data-wmpverr>เปิดหนังด้วย mpv ไม่ได้ {w.mpvErr}</div>}
       </div>

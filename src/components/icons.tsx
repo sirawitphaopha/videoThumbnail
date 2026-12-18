@@ -2,7 +2,7 @@
    เส้นทั้งหมดยกจากหน้าตาต้นแบบ docs/mockups/poster-shelf.html
    ไอคอนเป็นของประดับ ใส่ aria-hidden เสมอ ชื่อปุ่มอยู่ที่ตัวปุ่ม */
 import { useIconSet } from "../lib/iconSet";
-import { type LucideIcon, AlignEndVertical, AlignStartVertical, ArrowDownToLine, ArrowLeftRight, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, AudioWaveform, Bold, Brackets, Captions, ChartColumn, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, ClipboardPaste, Clock, Code, Combine, Copy, CornerDownRight, Crop, Crosshair, Download, Ellipsis, Eraser, ExternalLink, Eye, File, FileImage, Film, FlipHorizontal2, Folder, Funnel, GitCompare, Grid2x2, Grid3x3, GripVertical, Heart, History, Image, Images, Info, Italic, Keyboard, Languages, Layers, LibraryBig, Link, ListVideo, Maximize2, Merge, Minimize2, MousePointerClick, Move, PackageOpen, Paintbrush, Palette, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Pipette, Play, Plus, RectangleHorizontal, RectangleVertical, Redo2, RefreshCw, Repeat, RotateCcw, RotateCw, Rows3, Scaling, ScanEye, Scissors, Search, Settings, ShieldCheck, SkipBack, SkipForward, SlidersHorizontal, Split, Square, SquareDashedMousePointer, StepBack, StepForward, Strikethrough, Table, Tags, Timer, Trash2, Type, Underline, Undo2, WandSparkles, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
+import { type LucideIcon, AlignEndVertical, AlignStartVertical, ArrowDownToLine, ArrowLeftRight, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, AudioWaveform, Bold, Brackets, Calendar, Captions, ChartColumn, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, ClipboardPaste, Clock, Code, Combine, Copy, CornerDownRight, Crop, Crosshair, Download, Ellipsis, Eraser, ExternalLink, Eye, File, FileImage, Film, FlipHorizontal2, Folder, Funnel, GitCompare, Grid2x2, Grid3x3, GripVertical, Heart, History, Image, Images, Info, Italic, Keyboard, Languages, Layers, LibraryBig, Link, ListVideo, LogIn, Maximize2, Merge, Minimize2, MousePointerClick, Move, PackageOpen, Paintbrush, Palette, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Pipette, Play, Plus, RectangleHorizontal, RectangleVertical, Redo2, RefreshCw, Repeat, RotateCcw, RotateCw, Rows3, Scaling, ScanEye, Scissors, Search, Settings, ShieldCheck, SkipBack, SkipForward, SlidersHorizontal, Split, Square, SquareDashedMousePointer, SquareMinus, StepBack, StepForward, Strikethrough, Table, Tags, Timer, Trash2, Type, Underline, Undo2, WandSparkles, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
 type P = { size?: number; stroke?: string; width?: number };
 const svg = (size: number, w: number, stroke: string, children: React.ReactNode) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={w} aria-hidden="true" focusable="false">
@@ -125,6 +125,12 @@ const IcPlus_C = ({ size = 15, stroke = "currentColor", width = 2.4 }: P) =>
   svg(size, width, stroke, <path d="M12 5v14M5 12h14" />);
 const IcFolder_C = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />);
+/** เข้าโปรแกรม ประตูกับลูกศรชี้เข้า (ปุ่มข้างเลือกโฟลเดอร์ในหน้าแรก · BUGS ข้อ 617.1) */
+const IcLogin_C = ({ size = 15, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" /><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /></>);
+/** ปฏิทิน ช่องวันวางขาย (BUGS ข้อ 630) */
+const IcCalendar_C = ({ size = 15, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>);
 /** ซับไตเติล จอมีบรรทัดซับสองบรรทัดด้านล่าง เมนูซับไตเติล (BUGS ข้อ 101) */
 const IcSubtitle_C = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 12h4M13 12h4M7 15.5h7M16 15.5h1" /></>);
@@ -171,6 +177,9 @@ export const TbClose = () => (
 /* หน้าแก้ซับ (แผนหน้าแก้ซับ ขั้น 3 · BUGS ข้อ 109) · เส้นแบบเดียวกับไอคอนในปุ่มอื่น ไม่ลอกภาพของ Aegisub */
 const IbUndo_C = ({ size = 15, stroke = "currentColor" }: P) =>
   svg(size, 2.2, stroke, <><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></>);
+/** เอาติ๊กออกจากช่องที่เลือกอยู่ (ปุ่มยกเลิกช่องที่มีข้อมูลเดิมในหน้าต่างตรวจข้อมูล BUGS ข้อ 642) */
+const IbUncheck_C = ({ size = 15, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M8 12h8" /></>);
 const IbRedo_C = ({ size = 15, stroke = "currentColor" }: P) =>
   svg(size, 2.2, stroke, <><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></>);
 const IbBold_C = ({ size = 15, stroke = "currentColor" }: P) =>
@@ -352,6 +361,8 @@ export const IcDownload = lu(IcDownload_C, Download);
 export const IcFile = lu(IcFile_C, File);
 export const IcPlus = lu(IcPlus_C, Plus);
 export const IcFolder = lu(IcFolder_C, Folder);
+export const IcLogin = lu(IcLogin_C, LogIn);
+export const IcCalendar = lu(IcCalendar_C, Calendar);
 export const IcSubtitle = lu(IcSubtitle_C, Captions);
 export const IcClock = lu(IcClock_C, Clock);
 export const IcSearch = lu(IcSearch_C, Search);
@@ -389,6 +400,7 @@ export const IbRotL = lu(IbRotL_C, RotateCcw);
 export const IbRotR = lu(IbRotR_C, RotateCw);
 export const IbFlip = lu(IbFlip_C, FlipHorizontal2);
 export const IbUndo = lu(IbUndo_C, Undo2);
+export const IbUncheck = lu(IbUncheck_C, SquareMinus);
 export const IbRedo = lu(IbRedo_C, Redo2);
 export const IbBold = lu(IbBold_C, Bold);
 export const IbItalic = lu(IbItalic_C, Italic);

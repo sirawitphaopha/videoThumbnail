@@ -130,6 +130,10 @@ export default function JavBatchDialog(p: {
       return;
     }
     const todo = rows.map((r, i) => (r.checked && r.code.trim() ? i : -1)).filter((i) => i >= 0);
+    if (!todo.length) {
+      toast({ kind: "info", title: "ยังไม่ได้ติ๊กเลือกเรื่องที่จะดึง" });
+      return;
+    }
     stopRef.current = false;
     setStopping(false);
     setRunning(true);
@@ -163,6 +167,7 @@ export default function JavBatchDialog(p: {
   };
 
   const readyCount = rows.filter((r) => r.checked && r.meta).length;
+  const checkedCount = rows.filter((r) => r.checked && r.code.trim()).length;
   // ข้อความบนปุ่มดึงตอนกำลังดึงหลายเรื่อง เวลาที่เหลือคิดจากเวลาเฉลี่ยของเรื่องที่ดึงจบแล้ว (BUGS ข้อ 580.4)
   const progText = (() => {
     if (!prog) return "";
@@ -184,8 +189,8 @@ export default function JavBatchDialog(p: {
     <Dialog open={p.open} onClose={p.onClose} kind="work" width={1600} height="calc(100vh - 48px)" title="ดึงข้อมูลจากรหัส ตรวจผลก่อนยืนยัน" actions={
       <>
         {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล (BUGS ข้อ 369.6) */}
-        <button type="button" className={"btn " + (running || !rows.length ? "btn-wait" : "btn-ghost")} style={{ marginRight: "auto" }} aria-disabled={running || !rows.length || undefined}
-          title={running ? "กำลังดึงข้อมูล รอให้เสร็จก่อน" : !rows.length ? "กำลังแกะรหัสจากชื่อไฟล์" : undefined} onClick={() => { if (!running && rows.length) void fetchAll(); }}>
+        <button type="button" className={"btn " + (running || checkedCount === 0 ? "btn-wait" : "btn-ghost")} style={{ marginRight: "auto" }} aria-disabled={running || checkedCount === 0 || undefined}
+          title={running ? "กำลังดึงข้อมูล รอให้เสร็จก่อน" : !rows.length ? "กำลังแกะรหัสจากชื่อไฟล์" : checkedCount === 0 ? "ยังไม่ได้ติ๊กเลือกเรื่องที่จะดึง" : undefined} onClick={() => { if (!running && checkedCount > 0) void fetchAll(); }}>
           {prog ? <Keep all={progGhost} icon={<IcDownload size={14} />}>{stopping ? "กำลังหยุดหลังเรื่องที่ดึงอยู่…" : progText}</Keep>
             : <><IcDownload size={14} />{running ? "กำลังดึงข้อมูล…" : "ดึงข้อมูลเรื่องที่เลือก"}</>}
         </button>
@@ -220,8 +225,8 @@ export default function JavBatchDialog(p: {
       </div>
       <BatchTable rows={rows} setRows={setRows} mode={mode} step={step} onFindCast={setWebFor} onSetCover={setCoverOf} onRefetch={(i) => void fetchRow(i, true)}
         onSettings={p.onSettings ? () => { p.onClose(); p.onSettings?.(); } : undefined} />
-      {webFor && <JavWebDialog open m={webFor.movie} initialCode={webFor.code} initialSite={castSite(webFor)} onClose={() => setWebFor(null)}
-        onSaved={(m) => setRows((rs) => rs.map((x) => (x.movie.id === webFor.movie.id ? { ...x, meta: m, checked: true, err: "" } : x)))} />}
+      {webFor && <JavWebDialog open m={webFor.movie} initialCode={webFor.code} initialSite={castSite(webFor)} onClose={() => setWebFor(null)} castOnly
+        onSaved={(m) => setRows((rs) => rs.map((x) => (x.movie.id === webFor.movie.id ? { ...x, meta: x.meta ? { ...x.meta, actresses: m.actresses } : m, checked: true, err: "" } : x)))} />}
       {view && <ImageViewer src={view} onClose={() => setView(null)} />}
       <CoverSetDialog rec={coverOf ? rows.find((x) => x.cover?.code === coverOf)?.cover ?? null : null} onClose={() => setCoverOf(null)} onView={setView}
         onChange={(n) => setRows((rs) => rs.map((x) => (x.cover?.code === n.code ? { ...x, cover: n } : x)))} />

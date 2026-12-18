@@ -35,7 +35,7 @@ export default function ReviewTable() {
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const { settings } = useSettings();
-  const [crop, setCrop] = useState<{ id: string; orient: "tall" | "wide"; info: PosterInfo; start: CropChoice | null } | null>(null);
+  const [crop, setCrop] = useState<{ id: string; orient: "tall" | "wide"; info: PosterInfo; start: CropChoice | null; pending: string | null } | null>(null);
   /** เปิดหน้าครอปของช่องนั้น · ช่องยังไม่มีรูป ใช้รูปของอีกช่อง รูปเดียวทำได้ทั้งปกตั้งและปกนอน */
   // เมนูคลิกขวาของแถว (BUGS ข้อ 164.5)
   const lm = useCtx<string>();
@@ -48,9 +48,17 @@ export default function ReviewTable() {
       const info = await posterApi.open(pick.path, "link");
       const own = orient === "wide" ? r.wide : r.tall;
       const format = (settings?.posterFormat ?? "jpg") as "jpg" | "png";
-      setCrop({ id, orient, info, start: own?.geo ? { geo: own.geo, format, quality: settings?.jpgQuality ?? 90, render: null as never } : null });
+      setCrop({ id, orient, info, start: own?.geo ? { geo: own.geo, format, quality: settings?.jpgQuality ?? 90, render: null as never } : null, pending: null });
     } catch (e) {
       toast({ kind: "bad", title: "เปิดรูปไม่ได้", detail: String(e) });
+    }
+  };
+  const openPickedCrop = async (id: string, orient: "tall" | "wide", path: string) => {
+    try {
+      const info = await posterApi.open(path, "link");
+      setCrop({ id, orient, info, start: null, pending: path });
+    } catch (e) {
+      toast({ kind: "bad", title: "ใช้รูปนี้ไม่ได้", detail: String(e) });
     }
   };
 
@@ -148,7 +156,7 @@ export default function ReviewTable() {
       <div className="linkrows" data-link-rows onContextMenu={(e) => { const id = (e.target as HTMLElement).closest<HTMLElement>("[data-link-row]")?.dataset.linkRow; if (id) lm.open(e, id); }}>
         {lm.at && (() => { const r = rows.find((x) => x.id === lm.at!.v); if (!r) return null; return <LinkRowMenu r={r} x={lm.at.x} y={lm.at.y} busyWhy={working || reading ? busyWhy : null} onClose={lm.close}
           confirm={() => confirm(r.id)} crop={() => openCrop(r.id, r.tall ? "tall" : "wide")} skip={() => act(() => linkApi.update(r.id, { skip: true }), "ข้ามไม่สำเร็จ")}
-          change={async () => { const f = await pickFile("image"); if (f) act(() => linkApi.pair(r.id, [f], "board"), "ใช้รูปนี้ไม่ได้"); }} />; })()}
+          change={async () => { const f = await pickFile("image"); if (f) await openPickedCrop(r.id, r.tall ? "tall" : "wide", f); }} />; })()}
         {shown.items.length === 0 ? (
           <div className="empty-search"><div style={{ fontSize: 14 }}>{rows.length === 0 ? "ยังไม่มีคู่ให้ตรวจ ลากโฟลเดอร์รูปมาวางก่อน" : "ไม่มีแถวตามที่เลือก"}</div></div>
         ) : shown.items.map((r) => (
@@ -156,7 +164,7 @@ export default function ReviewTable() {
             onTick={(v) => act(() => linkApi.update(r.id, { ticked: v }), "ติ๊กไม่สำเร็จ")}
             onChoose={(p) => act(() => linkApi.update(r.id, { choose: p }), "เลือกรูปไม่สำเร็จ")}
             onCrop={() => openCrop(r.id, r.tall ? "tall" : "wide")}
-            onChange={async () => { const f = await pickFile("image"); if (f) act(() => linkApi.pair(r.id, [f], "board"), "ใช้รูปนี้ไม่ได้"); }}
+            onChange={async () => { const f = await pickFile("image"); if (f) await openPickedCrop(r.id, r.tall ? "tall" : "wide", f); }}
             onConfirm={() => confirm(r.id)}
             onSkip={() => act(() => linkApi.update(r.id, { skip: true }), "ข้ามไม่สำเร็จ")}
             onUndo={() => act(() => linkApi.undo(r.id), "ย้อนไม่สำเร็จ")}
@@ -190,19 +198,23 @@ export default function ReviewTable() {
         </span>
       </div>
       {crop && (
-        <CropDialog key={crop.id + crop.orient + crop.info.path} info={crop.info} start={crop.start} target="link"
+        <CropDialog key={crop.id + crop.info.path} info={crop.info} start={crop.start} target="link"
           defaultFormat={(settings?.posterFormat ?? "jpg") as "jpg" | "png"} defaultQuality={settings?.jpgQuality ?? 90}
           link={{ movie: rows.find((r) => r.id === crop.id)?.title ?? "", orient: crop.orient, onOrient: async (o, keep) => {
-            if (keep) await act(() => linkApi.setCrop(crop.id, crop.orient, keep.geo), "จำค่าครอปไม่สำเร็จ");
+            if (crop.pending) { setCrop((cur) => cur ? { ...cur, orient: o } : cur); return; }
+            if (keep) await act(() => linkApi.setCrop(crop.id, crop.orient, keep.geo, keep.format, keep.quality), "จำค่าครอปไม่สำเร็จ");
+            const row = getLinkJob().reply.rows.find((x) => x.id === crop.id);
+            const pick = (o === "wide" ? row?.wide : row?.tall) ?? row?.tall ?? row?.wide;
+            if (pick && pick.path === crop.info.path) { setCrop((cur) => cur ? { ...cur, orient: o } : cur); return; }
             await openCrop(crop.id, o);
           } }}
           onCancel={() => { setCrop(null); posterApi.clear("link").catch(() => {}); }}
-          onPickImage={async (f) => { const { id, orient } = crop; setCrop(null); posterApi.clear("link").catch(() => {}); await act(() => linkApi.pair(id, [f], "board"), "ใช้รูปนี้ไม่ได้"); openCrop(id, orient); }}
+          onPickImage={async (f) => { await openPickedCrop(crop.id, crop.orient, f); }}
           onUse={async (c) => {
-            const { id, orient } = crop; setCrop(null); posterApi.clear("link").catch(() => {});
+            const { id, orient, pending } = crop; setCrop(null); posterApi.clear("link").catch(() => {});
             // รอจำค่าครอปให้เสร็จ ระหว่างนั้นปุ่มยืนยันของแถวนี้กดไม่ได้ (AUDIT 12 พ.ย. 2569 ข้อ 9 · เดิมกดยืนยันแซงได้ ปกที่เขียนเป็นแบบก่อนครอป)
             setCropping((s) => [...s, id]);
-            try { await act(() => linkApi.setCrop(id, orient, c.geo), "จำค่าครอปไม่สำเร็จ"); } finally { setCropping((s) => s.filter((x) => x !== id)); }
+            try { if (pending) await act(() => linkApi.pair(id, [pending], "board"), "ใช้รูปนี้ไม่ได้"); await act(() => linkApi.setCrop(id, orient, c.geo, c.format, c.quality), "จำค่าครอปไม่สำเร็จ"); } finally { setCropping((s) => s.filter((x) => x !== id)); }
           }} />
       )}
       <Dialog open={!!askOut} onClose={() => { if (!outBusy) setAskOut(null); }} kind="work" confirm width={540} title={<>เอาปกจับคู่ของ {askOut?.title ?? ""} ออก</>}

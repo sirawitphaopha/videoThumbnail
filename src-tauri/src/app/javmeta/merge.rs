@@ -172,6 +172,7 @@ pub fn need_more(results: &[JavMeta], prio: &BTreeMap<String, String>, fill: boo
 }
 
 /// ข้อมูลเดิมเป็นหลัก ช่องไหนว่างเอาจากอีกชุด (หน้าต่างเว็บเติมเรื่องที่มีข้อมูลอยู่แล้ว BUGS ข้อ 394.1)
+#[cfg(test)]
 pub fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
     let mut out = old.clone();
     for f in FIELDS {

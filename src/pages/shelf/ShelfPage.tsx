@@ -222,7 +222,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
             javActive={adult ? javFilter : undefined}
             onOpenBatch={adult ? () => setBatchMovies([selected]) : undefined}
             onOpenRename={adult ? () => setRenameMovies([selected]) : undefined}
-            showFrames={settings?.showFrames ?? false} scanning={scanning} reminder={reminder} onPage={onPage} onCheck={onCheck} onGraph={onGraph} onBitrate={onBitrate} onAv={onAv} onPoster={onPoster} onMerge={onMerge} onInfo={() => onInfo(selected.id)} onClose={() => setSel(null)}
+            showFrames={settings?.showFrames ?? false} scanning={scanning} reminder={reminder} onPage={onPage} onCheck={onCheck} onGraph={onGraph} onBitrate={onBitrate} onAv={onAv} onPoster={onPoster} onMerge={onMerge} onInfo={() => onInfo(selected.id)} onClose={() => { setSel(null); if (adult) setJavFilter(NO_JAV_FILTER); }}
             renameAsk={mm.renameFor === selected.id} onRenameAsked={mm.renameDone} unlinkAsk={mm.unlinkFor === selected.id} onUnlinkAsked={mm.unlinkDone}
             onPlay={() => play(selected)} onWatch={(fs) => onWatch(selected.path, selected.id, fs)} onGrab={() => onGrab(selected.path, selected.id)} onReveal={() => reveal(selected)} />
         )}

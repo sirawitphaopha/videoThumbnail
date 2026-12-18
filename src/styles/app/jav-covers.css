@@ -82,20 +82,6 @@
 .jinfo-card[data-jav-card=release] { background: #fdf0d8; border-color: #ecc98a; border-left-color: #c98a12; }
 .jinfo-card[data-jav-card=release] .jinfo-k { color: #8a5a00; }
 
-/* หน้าต่างครอปปกตั้งเอง แม่นระดับ 1 จุดภาพ (BUGS ข้อ 382 · AdultCropEditor.tsx) */
-.jce { display: flex; flex-direction: column; gap: 8px; }
-.jce-over { position: relative; overflow: hidden; border-radius: 0; cursor: crosshair; line-height: 0; align-self: center; }
-.jce-over img { display: block; height: 240px; width: auto; }  /* สูงคงที่ หน้าต่างพอดีจอ 1280 × 800 (BUGS ข้อ 382) */
-.jce-cy { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed rgba(255, 255, 255, 0.7); pointer-events: none; }
-.jce-read b { color: var(--accent-ink); }
-.jce-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
-.jce-mags { display: flex; gap: 14px; flex-wrap: wrap; }
-.jce-mag { display: flex; flex-direction: column; gap: 4px; }
-.jce-mag-t { font-weight: 700; color: var(--txt2); }
-.jce-mag.on .jce-mag-t { color: var(--accent-ink); }
-.jce-mag-view { position: relative; background-repeat: no-repeat; image-rendering: pixelated; border: 2px solid var(--line); border-radius: 6px; cursor: crosshair; background-color: #111; }
-.jce-mag.on .jce-mag-view { border-color: var(--accent); }
-.jce-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; border-left: 2px solid var(--accent); pointer-events: none; }
 .jl-act { color: var(--accent-ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jl-meta { color: var(--txt2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jl-cover { width: 100%; border-radius: 0; cursor: zoom-in; display: block; }
@@ -103,25 +89,41 @@ div.jl-cover { padding: 30px 0; text-align: center; cursor: default; }
 /* ลูกศรจากภาพเต็มไปปกตั้ง (BUGS ข้อ 400) */
 .jcov-arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; align-self: center; color: var(--accent); flex: none; }
 .jcov-arrow .small { color: var(--txt3); white-space: nowrap; }
-/* ลากกรอบบนภาพรวมแบบแอปถ่ายเอกสาร (BUGS ข้อ 404) จุดจับกลมกลางขอบ ชี้แล้วเมาส์บอกว่าจับอะไรได้ */
-.jce-over { touch-action: none; user-select: none; }
-.jce-over.h-left, .jce-over.h-right { cursor: ew-resize; }
-.jce-over.h-move { cursor: grab; }
-.jce-over.h-move:active { cursor: grabbing; }
-.jce-h { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
-.jce-h::before { content: ""; position: absolute; top: 0; bottom: 0; left: -2px; width: 4px; background: var(--accent); }
-.jce-h i { position: absolute; top: 50%; left: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
-.jce-h.on i { background: var(--accent); border-color: #fff; }
-.jce-loupe { position: fixed; z-index: 9999; width: 140px; height: 140px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); background-repeat: no-repeat; background-color: #111; image-rendering: pixelated; pointer-events: none; overflow: hidden; }
-/* เครื่องหมาย + กลางแว่นขยายกลม เส้นตั้งคือขอบที่ลาก เส้นนอนสั้นคือจุดที่ชี้ ขอบขาวบางให้เห็นบนภาพมืด (BUGS ข้อ 404.4) */
-.jce-loupe .jce-line { border-left-width: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
-.jce-cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 2px; margin: -1px 0 0 -13px; background: var(--accent); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); pointer-events: none; }
-/* จุดจับขอบบนล่าง ครอปกรอบเล็ก (BUGS ข้อ 404.1) */
-.jce-hv { position: absolute; height: 0; pointer-events: none; }
-.jce-hv::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 4px; background: var(--accent); }
-.jce-hv i { position: absolute; left: 50%; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
-.jce-over.h-top, .jce-over.h-bottom { cursor: ns-resize; }
-.jce-h { top: 0; bottom: 0; }
+
+/* หน้าครอปละเอียด redesigned (BUGS ข้อ 662) · แคนวาสซูม/เลื่อน แผงขอบที่เลือก และตัวอย่าง */
+.pxc { position: relative; display: flex; gap: 12px; flex: 1; min-height: 0; height: 100%; }
+.pxc::after { content: ""; position: absolute; right: 330px; top: 0; bottom: 0; width: 1px; background: var(--line); pointer-events: none; }
+.dlg:has([data-pxc]) .pxc { margin-bottom: -10px; }
+.dlg:has([data-pxc]) .acts { padding: 8px 16px; }
+.pxc-acts { display: flex; gap: 8px; width: 312px; flex: none; margin-right: 13px; }
+.pxc-hintbar { margin-left: 6px; }
+.pxc-acts .btn { flex: none; }
+.pxc-acts .btn:last-child { flex: 1; justify-content: center; min-width: 0; }
+.dlg-back:has([data-pxc]) { padding: 24px; }
+.pxc-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+.pxc-viewer { position: relative; flex: 1; min-width: 0; min-height: 240px; background: #0d0a0c; border-radius: 0; overflow: hidden; }
+.pxc-viewer canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: default; }
+.pxc-zrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: center; }
+.pxc-zrow .btn { min-width: 0; padding-inline: 3px; gap: 3px; font-size: 11.5px; }
+.pxc-hud { flex: none; align-self: flex-start; padding: 0 2px; color: var(--txt2); font-size: 12.5px; font-variant-numeric: tabular-nums; min-height: 18px; }
+.pxc-side { width: 330px; flex: none; display: flex; flex-direction: column; gap: 0; min-height: 0; overflow: auto; }
+.pxc-card { border: 0; border-radius: 0; padding: 8px 9px; display: flex; flex-direction: column; gap: 7px; background: transparent; }
+.pxc-card + .pxc-card { border-top: 1px solid var(--line); }
+.pxc-lab { font-size: 12px; color: var(--txt2); }
+.pxc-lab b { color: var(--accent-ink); }
+.pxc-edgebtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pxc-edgebtns .btn { padding-inline: 4px; }
+.pxc-val { text-align: center; font-size: 26px; font-weight: 700; line-height: 1.1; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.pxc-nudges { display: flex; gap: 4px; }
+.pxc-nudges .btn { flex: 1; min-width: 0; padding-inline: 0; font-size: 12px; }
+.pxc-prevcard { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 0; padding: 9px; gap: 9px; }
+.pxc-prev { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #0d0a0c; border-radius: 0; padding: 6px; overflow: hidden; }
+.pxc-prev canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pxc-stat { color: var(--txt2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: 18px; }
+.pxc-actions { display: flex; flex-wrap: nowrap; gap: 5px; }
+.pxc-actions .btn { flex: 1; min-width: 0; padding-inline: 2px; font-size: 11.5px; gap: 3px; }
+.pxc-resetbtn { width: 100.67px; margin-right: 0; padding-inline: 2px; gap: 4px; font-size: 11.5px; justify-content: center; }
+.pxc-help { color: var(--txt3); line-height: 1.55; }
 /* แถวปุ่มชิดล่างการ์ด การ์ดในแถวเดียวกันสูงเท่ากันอยู่แล้ว ปุ่มจึงอยู่แนวเดียวกัน (BUGS ข้อ 408) */
 .jcov-acts { margin-top: auto; }
 /* คำบอกปกสองแบบขึ้นบรรทัดเอง ปุ่มสามปุ่มอยู่แถวเดียวกัน (BUGS ข้อ 409) */
@@ -134,8 +136,6 @@ div.jl-cover { padding: 30px 0; text-align: center; cursor: default; }
 /* ความละเอียดรูปใต้ภาพเต็มกับปกตั้ง (BUGS ข้อ 414) */
 .jcov-fig { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
 .jcov-res { color: var(--txt2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* ปุ่มเลื่อนพิกเซลกึ่งกลางใต้แว่นขยาย (BUGS ข้อ 416 พี่กัน "ปุ่มเลื่อนพิกเซล อยู่กึ่งกลาฃง") */
-.jce-nudge { justify-content: center; }
 /* ขอบบนการ์ดที่มีแท็บในหัว ลด 20 → 12 แท็บเตี้ย 30 → 28 (BUGS ข้อ 417 พี่กัน "ขอบบนน ที่ว่างเยอะไปป") */
 .setcard[data-jcov-review], .setcard[data-jprefix] { padding-top: 12px; }
 .jcov-cardhead .tabchip { height: 28px; }

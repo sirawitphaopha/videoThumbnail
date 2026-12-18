@@ -7,7 +7,7 @@ import { uiLog } from "../../lib/uilog";
 import { refreshTracks } from "./tracks";
 import { inApp, vidApi, type MpvRect } from "../../lib/api";
 import { claimMpv, mpvGeomOf, releaseMpv } from "../../lib/mpvView";
-import { fileSec, getWatch, setWatch, takeAutoPlay, useWatchSt, watchListen, watchRate } from "../../lib/watchJob";
+import { clearAutoPlay, fileSec, getWatch, peekAutoPlay, setWatch, useWatchSt, watchListen, watchRate } from "../../lib/watchJob";
 import { frameImage } from "../../lib/vidFrames";
 import { useLibrary } from "../../lib/library";
 import { useMpvFollow } from "./useMpvFollow";
@@ -37,10 +37,10 @@ export function useWatch(active: boolean) {
 
   const lose = () => { opened.current = null; geo.current = null; setWatch({ playing: false, still: null }); };
 
-  // ① เปิดหนังใน mpv
+  // ① เปิดหนังใน mpv · ไม่รอตารางเวลาเฟรม เริ่มเล่นได้เลย (BUGS ข้อ 651)
   useEffect(() => {
     const t = w.table, movie = w.movie;
-    if (!active || !movie || !t || opened.current === movie) return;
+    if (!active || !movie || opened.current === movie) return;
     let live = true;
     const my = ++openGen;
     // หน้าดูหนังเปิดอยู่ ของลอยขึ้นครบทั้งก้อนทันที ไม่ค่อย ๆ ขยายจากบนลงล่าง ช่องที่เจาะในภาพ mpv จึงเจาะครั้งเดียวเต็มกรอบ (BUGS ข้อ 175.80)
@@ -51,16 +51,17 @@ export function useWatch(active: boolean) {
       for (let i = 0; i < 40 && live && !(g = mpvGeomOf(box.current)); i++) await new Promise((r) => requestAnimationFrame(() => r(null)));
       if (!live || !g) { setOpening(false); return; }
       claimMpv("watch", lose);
-      const autoPlayNow = takeAutoPlay();
+      const autoPlayNow = peekAutoPlay();
       const subs = (movieRec?.pairs ?? []).filter((p) => p.kind === "subtitle").map((p) => p.path);
       try {
         const played = autoPlayNow;
-        const tracks = await vidApi.watchOpen({ movie, t0: fileSec(t, getWatch().startMs), subs, aid: null, sid: null, ...g, volume: getWatch().volume, play: played, prefs: mpvPrefs() });
+        const tracks = await vidApi.watchOpen({ movie, t0: t ? fileSec(t, getWatch().startMs) : Math.max(0, getWatch().startMs / 1000), subs, aid: null, sid: null, ...g, volume: getWatch().volume, play: played, prefs: mpvPrefs() });
         // ระหว่างเปิด หน้าถูกซ่อนหรือเปลี่ยนเรื่อง กรอบภาพที่ mpv แสดงแล้วต้องซ่อนและปิดไฟล์ ไม่งั้นค้างทับหน้าอื่น (ผู้ช่วยตรวจทาน ข้อ 3)
         // หน้าใส่กลับแล้วเปิดรอบใหม่อยู่ ไม่ปิดไฟล์ทับรอบใหม่ (BUGS ข้อ 175.99)
         if (!live) { if (my === openGen) { void vidApi.mpvStop(true).catch(() => {}); releaseMpv("watch"); } return; }
         opened.current = movie; geo.current = g;
         setWatch({ tracks, mpvErr: "", playing: played });
+        if (autoPlayNow) clearAutoPlay();
         // ซับกับเสียงข้างไฟล์หนังโหลดตามมาทีหลัง ขอรายการแทร็กซ้ำ (BUGS ข้อ 269.3)
         for (const ms of [1000, 3000]) setTimeout(() => { if (opened.current === movie) refreshTracks(); }, ms);
         // ความเร็วที่เลือกไว้ค้างข้ามเรื่อง สั่ง mpv ซ้ำหลังเปิดไฟล์ (BUGS ข้อ 177.8)
@@ -69,7 +70,7 @@ export function useWatch(active: boolean) {
       finally { if (live) setOpening(false); }
     })();
     return () => { live = false; document.documentElement.classList.remove("mpv-live"); };
-  }, [active, w.movie, w.table, mountTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, w.movie, mountTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ตัวเฝ้าการวาด ระหว่างเปิดหน้าดูหนัง หน้าหยุดวาดเกิน 1.5 วินาทีทั้งที่มองเห็นอยู่ จดลงบันทึก (BUGS ข้อ 271.2 จอดำรอบหน้าต่าง หน้าเหมือนค้าง)
   // ฝั่ง Rust เฝ้าอีกชั้น หน้าเงียบไม่ถามเวลาเกิน 3 วินาที จดสถานะหน้าต่าง (mpvwatch.rs start_dog)

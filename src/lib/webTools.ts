@@ -5,6 +5,8 @@
 export const EV_TOOLS_STATE = "jav-web-tools";
 export const EV_TOOLS_DO = "jav-web-do";
 export const EV_TOOLS_HELLO = "jav-web-hello";
+/** หน้าต่างเว็บถูกปิด (กดปิดหน้าต่างหรือDestroy) หน้าต่างโปรแกรมต้องปิดสถานะเปิดแล้ว */
+export const EV_WEB_CLOSED = "jav-web-closed";
 
 export type WebPick = { text: string; links: string[]; imageUrl: string };
 export type PickKind = "title" | "actresses" | "studio" | "cover";

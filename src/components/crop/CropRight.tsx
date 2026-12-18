@@ -12,13 +12,7 @@ export function CropRight({ pg }: { pg: CrCtx }) {
   const { busy, edge, format, info, lay, mode, orient, p, pad, pickOrient, pngCard, qText, quality, render, setFormat, setMode, setOrient, setQText, setQuality, setView, short, smallCard, smallLeft, switchSlot, tag, tight, typeQ, using, view, wideSlot } = pg;
   return (
     <>
-        <div className={short || p.link ? undefined : "cropright"} style={{ flex: 1, display: "flex", flexDirection: "column", gap: 12, minWidth: 0, alignSelf: "stretch", position: "relative", ...(short || p.link ? { borderLeft: "1px solid var(--line)", paddingLeft: 11 } : { paddingLeft: 12 }) }}>
-          {p.link && (
-            <div className="setrow" style={{ borderTop: 0, paddingTop: 0 }}>
-              <div className="lbl">ช่องปก</div>
-              <Seg small label="ช่องปก" value={p.link.orient} onChange={switchSlot} options={[{ value: "tall", label: <><IcTall size={14} /><span className="nw">ปกตั้ง 2 : 3</span></> }, { value: "wide", label: <><IcWide size={14} /><span className="nw">ปกนอน 16 : 9</span></> }]} />
-            </div>
-          )}
+        <div className={short ? undefined : "cropright"} style={{ flex: 1, display: "flex", flexDirection: "column", gap: 12, minWidth: 0, alignSelf: "stretch", position: "relative", ...(short ? { borderLeft: "1px solid var(--line)", paddingLeft: 11 } : { paddingLeft: 12 }) }}>
           <div style={{ fontWeight: 600, fontSize: 14 }}>ตัวอย่างหลังครอป</div>
           {/* จองที่เท่าตัวอย่างสูงสุด (สูง 165 + ป้ายใต้รูป) สลับแบบปกแล้วแถวข้างล่างไม่ขยับ (พี่กันสั่ง 9 พ.ย. 2569 "กันที่ไว้ที มันขยับไปมาอ่ะ") */}
           <div style={{ display: "flex", gap: 18, alignItems: "flex-end", justifyContent: "center", flexWrap: "wrap", minHeight: short ? PREVIEW_ROOM_SHORT : PREVIEW_ROOM }} data-previews>
@@ -50,7 +44,7 @@ export function CropRight({ pg }: { pg: CrCtx }) {
           </div>
           {pickOrient && <div className="setrow" style={{ borderTop: "1px solid var(--line)", paddingTop: edge, paddingBottom: tight, marginTop: short ? 0 : -5, marginLeft: -12, paddingLeft: 12 }} data-crop-orient>
             <div className="lbl">ปก</div>
-            <Seg small label="ปก" value={orient} onChange={(o) => { if (o === orient || using) return; setOrient(o); setView(START); }} options={[{ value: "tall", label: <><IcTall size={14} /><span className="nw">ปกตั้ง 2 : 3</span></> }, { value: "wide", label: <><IcWide size={14} /><span className="nw">ปกนอน 16 : 9</span></> }]} />
+            <Seg small label="ปก" value={p.link ? p.link.orient : orient} onChange={(o) => { if (p.link) { switchSlot(o); return; } if (o === orient || using) return; setOrient(o); setView(START); }} options={[{ value: "tall", label: <><IcTall size={14} /><span className="nw">ปกตั้ง 2 : 3</span></> }, { value: "wide", label: <><IcWide size={14} /><span className="nw">ปกนอน 16 : 9</span></> }]} />
           </div>}
           {!wideSlot && <div className="setrow" style={{ borderTop: pickOrient ? "1px solid transparent" : "1px solid var(--line)", paddingTop: pickOrient ? tight : edge, paddingBottom: tight, marginTop: pickOrient ? -12 : short ? 0 : -5, marginLeft: -12, paddingLeft: 12 }} data-crop-mode>
             <div className="lbl">แบบปก</div>
@@ -59,12 +53,12 @@ export function CropRight({ pg }: { pg: CrCtx }) {
           {/* เลือก ตามรูปเดิม กับรูปที่ไม่ใช่ 2 : 3 เตือนตรงจุดที่กำลังเลือก ไม่ไปขึ้นบนการ์ดหลังเลือกเสร็จ (BUGS ข้อ 8 · พี่กัน "เนี่ย ถ้าเลือกรูปเดิม แบบที่เราเลือก เเล้วระบบมันเตือน") */}
           {!wideSlot && mode === "original" && !info.twoThree && <div className="stat warn" style={{ marginTop: -6, marginBottom: 6, padding: "6px 10px" }} data-origwarn><CardIcon kind="warn" /><div><b>ปกจะไม่เต็มช่องบนชั้นวาง</b><Phr>{`รูปนี้เป็น${info.aspect.replace(/^รูป/, "")} ไม่ใช่ 2 : 3 จะเห็นขอบว่างรอบปก`}</Phr></div></div>}
           {/* แบบปกนอนไม่มีแถวแบบปก เส้นใต้ตัวอย่างย้ายมาอยู่แถวนี้ ให้เส้นแบ่งตรงกับแบบปกตั้ง (BUGS ข้อ 58 พี่กันสั่ง "ครอปเเนวนอน…ใส่เส้นเเบ่งให้เหมือนเพื่อน") */}
-          {!p.link && <div className="setrow" style={wideSlot && !pickOrient ? { borderTop: "1px solid var(--line)", paddingBlock: edge, marginTop: short ? 0 : -5, marginLeft: -12, paddingLeft: 12 } : { borderTop: "1px solid transparent", marginTop: -12, paddingTop: tight, paddingBottom: tight }} data-crop-format>
+          <div className="setrow" style={wideSlot && !pickOrient ? { borderTop: "1px solid var(--line)", paddingBlock: edge, marginTop: short ? 0 : -5, marginLeft: -12, paddingLeft: 12 } : { borderTop: "1px solid transparent", marginTop: -12, paddingTop: tight, paddingBottom: tight }} data-crop-format>
             <div className="lbl">ไฟล์รูปที่ได้ {tag && <span className="extag extcv" style={{ marginLeft: 6 }}>{tag}</span>}</div>
             <Seg small label="ไฟล์รูปที่ได้" value={format} onChange={setFormat} options={[{ value: "jpg", label: "JPG" }, { value: "png", label: "PNG" }]} />
-          </div>}
+          </div>
           {/* แถบคุณภาพอยู่ใต้แถว ไฟล์รูปที่ได้ ทันที ตามที่เลือกชนิดไฟล์ (BUGS ข้อ 55 ต่อ พี่กันสั่ง 12 พ.ย. 2569 "ขอเเถบคุณภาพอยู่ใต้ ไฟล์ที่ได้") */}
-          {p.link ? null : format === "jpg" ? (
+          {format === "jpg" ? (
             <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: FORMAT_ROOM }}>
               <span style={{ fontSize: 14, whiteSpace: "nowrap" }}>คุณภาพ JPG</span>
               <Range value={Math.max(50, quality)} min={50} max={100} step={5} label="คุณภาพ JPG" format={(v) => `${v}%`} onChange={(v) => { setQText(null); setQuality(v); }} />
@@ -83,7 +77,7 @@ export function CropRight({ pg }: { pg: CrCtx }) {
           <div className="small" data-size>
             {render ? <>ได้รูปขนาด <span className="nw">{render.width} × {render.height} px</span> ไฟล์ {format.toUpperCase()} ราว <span className="nw">{fmtSize(render.bytes)}</span>{busy ? " กำลังคิดใหม่…" : ""}</> : "กำลังคิดขนาดไฟล์…"}
             {/* รูปที่ต้องแปลงมีกล่องเตือนข้างบนบอกแล้ว ไม่พูดซ้ำตรงนี้ (เดิมซ้ำกันสองที่) */}
-            {!short && (p.link || !tag) && <br />}{short ? null : p.link ? <Phr>{"ตอนนี้ยังไม่เขียนไฟล์ โปรแกรมจำค่าครอปไว้แล้วทำรูปจริงตอนกดยืนยัน และรูปเดิมในเครื่องไม่ถูกแก้"}</Phr> : tag ? null : "รูปเดิมในเครื่องไม่ถูกแก้"}
+            {!short && (p.link || !tag) && <br />}{short ? null : p.link ? <Phr>{"ยังไม่เขียนไฟล์ รูปเดิมไม่ถูกแก้"}</Phr> : tag ? null : "รูปเดิมในเครื่องไม่ถูกแก้"}
           </div>
           {!smallLeft && smallCard}
         </div>

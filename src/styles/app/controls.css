@@ -14,8 +14,8 @@
 .btn-ok:hover { background-color: #cdeedb; color: #24653f; border: 1px solid #84c9a3; }
 .btn-bad { background-color: #fff; color: var(--bad-ink); border: 1px solid #f1b7b7; }
 .btn-bad:hover { background-color: var(--bad-soft); color: #953535; border: 1px solid #e48d8d; }
-.btn-danger { background-color: #f6c3c3; color: #8a2a2a; border: 1px solid #ee9e9e; }
-.btn-danger:hover { background-color: #f0a9a9; color: #7a2020; border: 1px solid #e48585; }
+.btn-danger { background-color: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--line-s); }
+.btn-danger:hover { background-color: color-mix(in srgb, var(--accent) 16%, var(--accent-soft)); color: var(--accent-ink); border: 1px solid var(--accent); }
 .btn-wait { background-color: #fdf3dc; color: #a8812e; border: 1px solid #f0d9a2; cursor: not-allowed; }
 .btn-wait:hover { background-color: #fbecc5; color: #94680f; border: 1px solid #e8c77c; }
 .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }

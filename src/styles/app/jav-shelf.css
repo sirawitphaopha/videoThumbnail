@@ -14,19 +14,29 @@
 .javmeta-studio { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 4px; background: var(--jav-blue-bg); border: 1px solid var(--jav-blue-line); color: var(--jav-blue-ink); white-space: nowrap; flex: none; }
 .javmeta-empty { font-size: 11px; color: var(--txt3); }
 .javcard { background: var(--win2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0 12px; display: flex; flex-direction: column; gap: 7px; }
-.javcard-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.javcard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .javcard-ttl { font-weight: 700; font-size: 13px; line-height: 1.35; }
 .javchips { display: flex; flex-wrap: wrap; gap: 5px; }
+.javacts { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 5px; }
+.javacts-head { grid-column: 1 / -1; font-size: 11.5px; font-weight: 600; color: var(--txt3); }
+.javacts .javchip-wrap { max-width: 100%; height: 26px; }
+.javacts .javchip-btn { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 6px 2px 9px; }
+.javacts .javchip-heart { align-self: stretch; flex: none; }
+.javmeta { display: flex; flex-wrap: wrap; gap: 5px; }
 .javchip { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); background: #fff; color: var(--txt); font-family: inherit; }
 .javchip.act { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
 .javchip.act:hover { background: var(--accent-soft); }
 .javchip.act.fav { background: #fdf0f4; border-color: #d98aa3; }
+.javchip.act.fav:hover { background: var(--accent-soft); }
 .javchip-wrap { padding: 0; overflow: hidden; }
 .javchip-btn { background: none; border: 0; color: inherit; font: inherit; padding: 2px 6px 2px 9px; cursor: pointer; }
 .javchip-heart { display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-left: 1px solid var(--line); color: var(--txt3); padding: 3px 7px 3px 6px; cursor: pointer; }
 .javchip-heart:hover { background: rgba(194, 48, 79, .08); color: #c2304f; }
 /* ชิปที่กำลังกรองอยู่ พื้นเข้มตัวขาว กดซ้ำเลิกกรอง (BUGS ข้อ 584.36) */
 .javchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* ชิปนักแสดงที่กำลังกรองอยู่ต้องพื้นเข้มตัวขาวเสมอ ทั้งตอนชี้ (BUGS ข้อ 619) */
+.javchip.act.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.javchip.act.on:hover { background: var(--accent-d); border-color: var(--accent-d); }
 /* กรอบแท็กในแผงรายละเอียด หัวกรอบมีปุ่มซ่อนแท็กคุณภาพ (BUGS ข้อ 584.159) */
 .javtagbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px; background: #fff; display: grid; gap: 8px; }
 .javtagbox-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--txt2); }
@@ -151,6 +161,7 @@
 .javpill.code { background: var(--accent-soft); color: var(--accent-ink); }
 .javpill.ok { background: var(--ok-soft); color: var(--ok-ink); }
 .javpill.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.javcard-date { font-size: 11.5px; font-weight: 600; color: var(--txt2); white-space: nowrap; }
 .javcard-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .javcard-acts .btn { height: 29px; min-width: 0; }
 .javform { display: flex; flex-direction: column; gap: 10px; }
@@ -267,9 +278,31 @@
 .jprof-k { flex: none; width: 80px; color: var(--txt3); }
 .jprof-v { min-width: 0; color: var(--txt); font-weight: 600; }
 .jprof-was { font-weight: 400; color: var(--txt3); }
+.jprof-tag { flex: none; margin-left: auto; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+.jprof-tag.new { background: var(--accent-soft); color: var(--accent-ink); }
+.jprof-tag.same { background: var(--bg2, #faf3f6); color: var(--txt3); }
+.jprof-tag.over { background: var(--warn-soft); color: var(--warn-ink); }
+.jprof-warn { display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--warn-soft); color: var(--warn-ink); font-size: 12.5px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jprof-warn.none { background: var(--bg2, #faf3f6); color: var(--txt3); font-weight: 400; }
+.jprof-pickhead { display: flex; align-items: center; gap: 10px; cursor: default; }
+.jprof-pickall { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+.jprof-pickhead input[type="checkbox"] { accent-color: var(--accent, #b0466e); width: 15px; height: 15px; flex: none; }
 /* ปุ่มในหัวส่วนประวัติของแผงขึ้นแถวใหม่ได้ ไม่ล้นขอบขวา (เห็นในภาพข้อ 584.122) */
 .javact-prof .javact-photos-h { flex-wrap: wrap; }
 .jprof-row input[type="checkbox"] { accent-color: var(--accent, #b0466e); width: 15px; height: 15px; flex: none; }
+.datepick { width: 292px; max-width: calc(100vw - 16px); padding: 8px; gap: 6px; }
+.datepick-head { display: flex; align-items: center; gap: 4px; }
+.datepick-title { flex: 1; text-align: center; font-weight: 600; font-size: 13.5px; color: var(--txt); }
+.datepick-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.datepick-wd { text-align: center; font-size: 11px; color: var(--txt3); padding: 2px 0; }
+.datepick-day { height: 32px; border: 0; border-radius: 8px; background-color: transparent; color: var(--txt); font: inherit; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background-color .15s, color .15s; }
+.datepick-day:hover { background-color: var(--accent-soft); color: var(--accent-ink); }
+.datepick-day.today { box-shadow: inset 0 0 0 1px var(--line); }
+.datepick-day.on { background-color: var(--accent); color: #fff; font-weight: 600; }
+.datepick-day.on:hover { background-color: var(--accent-d); color: #fff; }
+.datepick-day.blank { visibility: hidden; pointer-events: none; }
+.datepick-foot { display: flex; justify-content: space-between; gap: 6px; }
+.datepick-ico { display: inline-flex; align-items: center; color: var(--txt3); margin-left: auto; padding-left: 4px; flex: none; }
 /* ตัวอ่านกับผลตรวจชื่อในหน้าต่างตรวจประวัติ ตรงสีเขียว สลับหรือสะกดต่างสีส้ม (BUGS ข้อ 584.133.1) */
 .jprof-kana { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; padding: 8px 10px; border-radius: 8px; background: var(--bg2, #faf3f6); font-size: 13px; }
 .jprof-judge { flex-basis: 100%; font-size: 12.5px; }

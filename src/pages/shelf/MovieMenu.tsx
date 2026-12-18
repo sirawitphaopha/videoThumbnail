@@ -6,14 +6,15 @@
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import { watchItem } from "./watchItems";
 import type { Movie, PlayerInfo } from "../../lib/api";
-import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcDownload } from "../../components/icons";
+import { IbCrop, IbPencil, IbPlay, IbSave, IbTrash, IcBitrate, IcCheck, IcCopy, IcFolder, IcGraph, IcInfo, IcLink, IcMix, IcPoster, IcFrames, IcDownload, IcSearch } from "../../components/icons";
 import { L } from "../../lib/ctxLabels";
-import { useJavMeta } from "../../lib/javMeta";
+import { actressLabel, useJavMeta } from "../../lib/javMeta";
+import { useSettings } from "../../lib/settings";
 
-export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "javExportPng" | "toRegular" | "javWeb" | "oldCover" | "sheet";
+export type MenuAct = "watch" | "watchStart" | "grab" | "play" | "rename" | "poster" | "check" | "info" | "reveal" | "link" | "graph" | "av" | "bitrate" | "copyPath" | "copyName" | "coverPick" | "recrop" | "rechange" | "unlink" | "javBatch" | "javRename" | "javDownloadCover" | "toAdult" | "javExportPng" | "toRegular" | "javWeb" | "oldCover" | "sheet" | "actress" | `actress:${string}`;
 
 /** รายการในเมนูของหนังเรื่องนี้ · why คือเหตุผลที่กดไม่ได้ (null = กดได้) */
-export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false, adult = false, hasJavCover = false, oldCovers: number | null = null): CtxItem[][] {
+export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void, players: PlayerInfo[] | null, playWith: (p: PlayerInfo) => void, rate: (n: number) => void, noSource = false, adult = false, hasJavCover = false, oldCovers: number | null = null, actressNames: string[] = []): CtxItem[][] {
   const gone = m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : null;
   const it = (a: MenuAct, label: string, icon: React.ReactNode, why: string | null = null): CtxItem => ({ id: a, label, icon, why, run: () => act(a) });
   const others = (players ?? []).filter((p) => p.exists && !p.isDefault);
@@ -57,6 +58,11 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
   more.push(adult ? it("toRegular", L("toRegular"), <IcFolder size={15} />) : it("toAdult", L("toAdult"), <IcFolder size={15} />));
   if (!adult) return [main, more];
   const javGroup: CtxItem[] = [
+    ...(actressNames.length === 1
+      ? [it("actress", L("actressPage"), <IcSearch size={15} />)]
+      : actressNames.length > 1
+        ? [{ id: "actress", label: L("actressPage"), icon: <IcSearch size={15} />, sub: actressNames.map((nm) => ({ id: `actress:${nm}`, label: nm, icon: <IcSearch size={15} />, run: () => act(`actress:${nm}` as MenuAct) })) }]
+        : []),
     it("javBatch", L("javBatch"), <IcDownload size={15} />),
     it("javRename", L("javRename"), <IbPencil size={15} />),
     // เปิดหน้าต่างเว็บหาข้อมูล JavBus JavLibrary แบบปุ่มในการ์ดข้อมูล (BUGS ข้อ 394.4 พี่กัน "และ คลิกขวาเปิดได้ไหม")
@@ -71,8 +77,11 @@ export function menuItems(m: Movie, scanning: boolean, act: (a: MenuAct) => void
 export default function MovieMenu({ m, x, y, scanning, players, noSource, adult, hasJavCover, oldCovers, onAct, onPlayWith, onRate, onClose }: { m: Movie; x: number; y: number; scanning: boolean; players: PlayerInfo[] | null; noSource: boolean; adult?: boolean; oldCovers?: number | null; hasJavCover?: boolean; onAct: (a: MenuAct) => void; onPlayWith: (p: PlayerInfo) => void; onRate: (n: number) => void; onClose: () => void }) {
   // คลังหนังผู้ใหญ่ หัวเมนูเป็นรหัสเรื่อง ชื่อไฟล์ยาวโดนตัดจนอ่านไม่ออก (BUGS ข้อ 583.6)
   const jav = useJavMeta();
+  const { settings } = useSettings();
+  const mode = settings?.javNameMode ?? "romaji";
+  const actressNames = adult ? (jav.map[m.id]?.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean) : [];
   const code = adult ? jav.map[m.id]?.code : undefined;
-  return <CtxMenu menu="shelf" title={code || m.name} x={x} y={y} groups={menuItems(m, scanning, onAct, players, onPlayWith, onRate, noSource, adult, hasJavCover, oldCovers ?? null)} onClose={onClose} attrs={{ "data-moviemenu": m.name }} />;
+  return <CtxMenu menu="shelf" title={code || m.name} x={x} y={y} groups={menuItems(m, scanning, onAct, players, onPlayWith, onRate, noSource, adult, hasJavCover, oldCovers ?? null, actressNames)} onClose={onClose} attrs={{ "data-moviemenu": m.name }} />;
 }
 
 export type MultiAct = "check" | "checkFull" | "copyPath" | "copyName" | "clear";

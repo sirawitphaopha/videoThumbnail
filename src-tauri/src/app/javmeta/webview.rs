@@ -5,12 +5,12 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use tauri::{AppHandle, State};
+use tauri::AppHandle;
 
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 
-use super::{names, Actress, JavMeta, JavMetaStore};
+use super::{names, Actress, JavMeta};
 
 // หน้าต่างเว็บเป็นแบบเบราว์เซอร์ แถบบนกับหลายแท็บ อยู่ browser.rs (BUGS ข้อ 394.6)
 use super::browser;
@@ -133,11 +133,10 @@ pub async fn jav_web_open(
     browser::open(&app, parsed_url, &format!("Medikammer {}", code.trim().to_ascii_uppercase())).await
 }
 
-/// อ่านข้อมูลหนังจากหน้าที่เปิดอยู่ในหน้าต่าง WebView2 แล้วบันทึกลงคลัง
+/// อ่านข้อมูลหนังจากหน้าที่เปิดอยู่ในหน้าต่าง WebView2 แล้วส่งกลับให้หน้าจอตรวจก่อนบันทึก (BUGS ข้อ 638)
 #[tauri::command]
 pub async fn jav_web_grab(
     app: AppHandle,
-    store: State<'_, std::sync::Arc<JavMetaStore>>,
     movie_id: Option<String>,
     code: Option<String>,
 ) -> Result<JavMeta, String> {
@@ -230,7 +229,7 @@ pub async fn jav_web_grab(
         })
         .collect();
 
-    let meta = JavMeta {
+    let mut meta = JavMeta {
         movie_id: target.0,
         code: code.clone(),
         title_orig,
@@ -248,18 +247,14 @@ pub async fn jav_web_grab(
         ..Default::default()
     };
 
-    // เรื่องที่มีข้อมูลอยู่แล้ว เติมเฉพาะช่องที่ว่าง ไม่เขียนทับทั้งเรื่อง เช่น r18.dev ไม่บอกนักแสดง อ่านจาก JavLibrary ได้แค่รายชื่อเพิ่ม (BUGS ข้อ 394.1)
-    let mut meta = match store.get(&meta.movie_id) {
-        Some(old) => super::merge::fill_empty(old, meta),
-        None => meta,
-    };
+    // ส่งค่าดิบจากหน้าเว็บกลับไปก่อน หน้าจอจะเทียบกับข้อมูลเดิมแล้วเตือนถ้าจะเขียนทับ (BUGS ข้อ 638)
+    // เดิม fill_empty กับข้อมูลเดิมแล้วบันทึกทันที ทำให้หน้าจอเทียบค่าที่เว็บให้จริงไม่ได้
     names::fix(&app, &mut meta);
     // แทนคำเซ็นเซอร์แบบเดียวกับฝั่งดึงอัตโนมัติ (Gemini ชี้ BUGS ข้อ 538)
     super::uncensor::fix(&mut meta);
-    let saved = store.upsert(meta)?;
-    actlog::note("ดึงข้อมูลจากหน้าต่างเว็บ", &format!("{code} ← {}", saved.source));
+    actlog::note("อ่านข้อมูลจากหน้าต่างเว็บ", &format!("{code} ← {}", meta.source));
     browser::hide(&app);
-    Ok(saved)
+    Ok(meta)
 }
 
 /// รหัสบนหน้าเว็บไม่ตรงกับรหัสที่ขอ คืนข้อความบอกผู้ใช้ · หน้าที่ไม่บอกรหัส หรือไม่รู้รหัสที่ขอ ปล่อยผ่าน (AUDIT-2026-12-12 ข้อ 2)

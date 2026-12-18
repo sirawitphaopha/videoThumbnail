@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { javApi, type JavMeta } from "../../lib/api";
 import { useToast } from "../../components/Toasts";
+import { IcRefresh } from "../../components/icons";
 
 export type RefetchField = "title" | "date" | "studio" | "series" | "actresses" | "director" | "tags" | "runtime" | "rating" | "plot" | "cover";
 
@@ -51,8 +52,8 @@ export default function JavRefetchFields(p: { movieId: string; code: string; onG
             <button key={f.id} type="button" className={"javchip pick" + (on ? " act fav" : "")} aria-pressed={on} data-refetch-field={f.id} onClick={() => toggle(f.id)}>{f.label}</button>
           );
         })}
-        <button type="button" className={"btn btn-sm " + (why ? "btn-wait" : "btn-ghost")} aria-disabled={!!why || undefined} title={why || undefined} data-refetch-run onClick={() => void run()}>
-          {busy ? "กำลังดึง…" : "ดึงทับ"}
+        <button type="button" className={"btn btn-sm " + (why ? "btn-wait" : "btn-main")} style={{ marginLeft: "auto" }} aria-disabled={!!why || undefined} title={why || undefined} data-refetch-run onClick={() => void run()}>
+          <IcRefresh size={13} />{busy ? "กำลังดึง…" : "ดึงทับ"}
         </button>
       </div>
     </div>

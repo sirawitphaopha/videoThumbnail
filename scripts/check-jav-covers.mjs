@@ -152,39 +152,24 @@ ok(rv.tickBox === 0, "400 ปุ่มปกที่ใช้อยู่ไม
 await c.shot("test-media/รายงาน/jav-review-arrow.png", "[data-jcov]").catch(() => {});
 ok(prefixRows413.rows >= 25, "373.1 ตารางเลขค่ายอยู่ในหน้าตั้งค่า", `${prefixRows413.rows}`);
 await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("ครอปเอง"))`); await sleep(1500);
-const ed = await ev(() => ({ open: !!document.querySelector("[data-jce]"), read: document.querySelector("[data-jce-read]")?.textContent ?? "", mags: document.querySelectorAll("[data-jce-mag]").length, h: Math.round(document.querySelector("[role=dialog]")?.getBoundingClientRect().height ?? 9999), vh: innerHeight }));
-ok(ed.open && ed.mags === 2, "382 หน้าต่างครอปเองมีแว่นขยายสองข้าง");
-ok(/ขอบซ้าย \d+ · ขอบขวา \d+ · กว้าง \d+ จุด/.test(ed.read), "382 บอกตำแหน่งเป็นจุดภาพ", ed.read.slice(0, 60));
+const ed = await ev(() => ({ open: !!document.querySelector("[data-pxc]"), stat: document.querySelector("[data-pxc-stat]")?.textContent ?? "", h: Math.round(document.querySelector(".dlg")?.getBoundingClientRect().height ?? 9999), vh: innerHeight, z: [...document.querySelectorAll(".pxc-zrow button")].map((b) => Math.round(b.getBoundingClientRect().width)) }));
+ok(ed.open, "382 หน้าต่างครอปเองเปิดได้");
+ok(/กว้าง \d+ × สูง \d+ จุด/.test(ed.stat), "382 บอกขนาดกรอบเป็นจุดภาพ", ed.stat.slice(0, 60));
 ok(ed.h <= ed.vh, "382 หน้าต่างครอปเองพอดีจอ", `${ed.h} ≤ ${ed.vh}`);
-const nud = await ev(() => [...document.querySelectorAll("[data-jce-nudge]")].map((row) => { const mag = row.parentElement.querySelector(".jce-mag-view").getBoundingClientRect(); const bs = [...row.querySelectorAll("button")].map((b) => b.getBoundingClientRect()); const mid = (Math.min(...bs.map((b) => b.left)) + Math.max(...bs.map((b) => b.right))) / 2; return Math.abs(mid - (mag.left + mag.right) / 2); }));
-ok(nud.length === 2 && nud.every((d) => d <= 2), "416 ปุ่มเลื่อนพิกเซลกึ่งกลางใต้แว่นขยายทั้งสองข้าง", nud.map((d) => d.toFixed(1)).join(" "));
-// ข้อ 404 ลากจุดจับกับลากเลื่อนกรอบบนภาพรวม แบบแอปถ่ายเอกสาร
-const readLR = () => ev(() => { const t = document.querySelector("[data-jce-read]")?.textContent ?? ""; return { l: Number(t.match(/ขอบซ้าย (\d+)/)?.[1]), r: Number(t.match(/ขอบขวา (\d+)/)?.[1]) }; });
-const lr0 = await readLR();
-ok((await ev(() => [...document.querySelectorAll("[data-jce-handle]")].map((h) => h.dataset.jceHandle).sort().join(" "))) === "bottom left right top", "404 404.1 มีจุดจับสี่ขอบ ซ้าย ขวา บน ล่าง");
-const hb = await c.box("[data-jce-handle=left]");
-await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: hb.x, y: hb.y });
-await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x: hb.x, y: hb.y, button: "left", buttons: 1, clickCount: 1 });
-for (let i = 1; i <= 6; i++) await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: hb.x + i * 5, y: hb.y, button: "left", buttons: 1 });
-await sleep(200);
-ok(await ev(() => !!document.querySelector("[data-jce-loupe]")), "404 ระหว่างลากมีแว่นขยายลอย");
-await c.shot("test-media/รายงาน/jav-crop-drag.png", "[data-jce]").catch(() => {});
-await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: hb.x + 30, y: hb.y, button: "left", buttons: 0, clickCount: 1 });
-await sleep(200);
-const lr1 = await readLR();
-ok(lr1.l > lr0.l && lr1.r === lr0.r, "404 ลากจุดจับซ้ายไปขวา ขอบซ้ายขยับ ขอบขวาอยู่ที่เดิม", `${lr0.l} → ${lr1.l}`);
-ok(!(await ev(() => !!document.querySelector("[data-jce-loupe]"))), "404 ปล่อยเมาส์แล้วแว่นขยายหาย");
-const ob = await c.box("[data-jce-over] .jcov-box");
-await c.drag(ob.x, ob.y, ob.x - 25, ob.y, { steps: 6 }); await sleep(200);
-const lr2 = await readLR();
-ok(lr2.l < lr1.l && lr2.r - lr2.l === lr1.r - lr1.l, "404 ลากกลางกรอบ เลื่อนทั้งกรอบ ความกว้างเท่าเดิม", `${lr1.l}-${lr1.r} → ${lr2.l}-${lr2.r}`);
-// ข้อ 404.1 ลากขอบบนลง กรอบเตี้ยลง
-const vb = await c.box("[data-jce-handle=top] i");
-await c.drag(vb.x, vb.y + 2, vb.x, vb.y + 40, { steps: 6 }); await sleep(200);
-const tb = await ev(() => { const t = document.querySelector("[data-jce-read]")?.textContent ?? ""; return { t: Number(t.match(/ขอบบน (\d+)/)?.[1]), h: Number(t.match(/สูง (\d+)/)?.[1]) }; });
-ok(tb.t > 0, "404.1 ลากขอบบนลงได้ กรอบเล็กกว่าความสูงภาพ", `ขอบบน ${tb.t} สูง ${tb.h}`);
-for (let i = 0; i < 2; i++) await clickOn(`[...document.querySelectorAll("[data-jce] button")].find((b) => b.textContent.includes("ซูมเข้า"))`);
-ok((await ev(() => document.querySelector("[data-jce-read]")?.textContent.match(/ซูม (\d+)/)?.[1])) === "32", "382 ซูมได้ถึง 32 เท่า");
+ok(ed.z.length === 4 && ed.z.every((w) => w === ed.z[0]), "662 ปุ่มมุมมองภาพ 4 ปุ่มกว้างเท่ากัน", ed.z.join(" "));
+await clickOn('[data-pxc-edge="left"]');
+const l0 = await ev(() => Number(document.querySelector("[data-pxc-val]")?.textContent));
+await clickOn('[data-pxc-nudge="1"]');
+const l1 = await ev(() => Number(document.querySelector("[data-pxc-val]")?.textContent));
+await clickOn(".pxc-resetbtn");
+const l2 = await ev(() => Number(document.querySelector("[data-pxc-val]")?.textContent));
+ok(l1 === l0 + 1 && l2 === l0, "662.29 ขยับขอบ +1 และคืนกรอบเดิมได้", `${l0} → ${l1} → ${l2}`);
+const z0 = await ev(() => document.querySelector("[data-pxc-hud]")?.textContent ?? "");
+const cv = await c.box("[data-pxc-canvas]");
+await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: cv.x, y: cv.y, deltaX: 0, deltaY: -120 });
+await sleep(250);
+const z1 = await ev(() => document.querySelector("[data-pxc-hud]")?.textContent ?? "");
+ok(z0 !== z1, "662.1 ล้อเมาส์ซูมหน้าครอปได้", `${z0} → ${z1}`);
 await esc();
 
 // ข้อ 405 406 406.1 404.2 ขนาดภาพ สลับรูป เทียบรูป ครอปแบบเต็ม

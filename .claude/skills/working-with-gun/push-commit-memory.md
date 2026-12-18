@@ -103,6 +103,13 @@
 
 โฟลเดอร์นั้น**เป็น git repo ของตัวเอง** เข้าไป commit แล้ว push ได้เลย
 
+### 🔁 ซิงก์เมมของ Antigravity (`GEMINI.md`) เข้า `claire-memory` อัตโนมัติ
+
+- เมมหลักของ Antigravity (`%USERPROFILE%\.gemini\config\GEMINI.md`) เก็บสำเนาไว้ใน `claire-memory` ที่ **`antigravity/GEMINI.md`**
+- **ขาเก็บขึ้น (ทุกครั้งที่แก้เมม Antigravity หรือก่อน push `claire-memory`):** รัน `node <claire-memory>/antigravity/sync-memory.mjs --push` เพื่อดึง `~/.gemini/config/GEMINI.md` เข้ามาเก็บใน `claire-memory/antigravity/GEMINI.md` แล้ว commit + push พร้อม `claire-memory`
+- **ขาดึงลง (อัตโนมัติทุกเครื่องเมื่อ `git pull`):** `.githooks/post-merge` ใน `claire-memory` จะคัดลอก `antigravity/GEMINI.md` ไปทับ `%USERPROFILE%\.gemini\config\GEMINI.md` ให้ทันทีที่ `git pull`
+- **เครื่องใหม่ครั้งแรก:** ให้ AI รัน `git -C <claire-memory> config core.hooksPath .githooks` และ `node <claire-memory>/antigravity/sync-memory.mjs --pull` 1 ครั้งให้พี่กันโดยไม่ต้องรอพี่กันจำคำสั่ง
+
 ### 🔴 push จบที่ GitHub — ห้าม deploy ขึ้น Cloudflare เอง
 
 **ห้ามเอาเว็บของพี่กันดีพลอยขึ้น Cloudflare เอง** พี่กันเอาขึ้นเองทั้งหมด แคลร์ห้ามยุ่งกับขั้นตอนนี้ · หน้าที่ของแคลร์คือสอนพี่กันเอาขึ้น

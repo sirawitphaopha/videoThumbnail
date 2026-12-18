@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Dialog from "../../components/Dialog";
 import ThaiInput from "../../components/ThaiInput";
-import { IbTick } from "../../components/icons";
+import { IbRevert, IbTick, IbUndo, IcClose } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type Movie, type RenameBatch, type RenamePreview } from "../../lib/api";
 import JavRenameHistory from "./JavRenameHistory";
@@ -69,12 +69,12 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
       <>
         <button type="button" className={"btn " + (busy || undoN === 0 ? "btn-wait" : "btn-ghost")} style={{ marginRight: "auto" }} aria-disabled={busy || undoN === 0 || undefined}
           title={busy ? "กำลังทำงาน รอให้เสร็จก่อน" : undoN === 0 ? "ยังไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้" : `คืนชื่อเดิม ${undoN} ไฟล์ของการเปลี่ยนชื่อครั้งล่าสุด`} onClick={() => { if (!busy && undoN > 0) void undo(hist[0]?.id); }} data-jav-rename-undo>
-          ย้อนการเปลี่ยนชื่อครั้งล่าสุด{undoN ? ` (${undoN})` : ""}
+          <IbUndo size={13} />ย้อนการเปลี่ยนชื่อครั้งล่าสุด{undoN ? ` (${undoN})` : ""}
         </button>
         <button type="button" className={"btn btn-ghost" + (showHist ? " on" : "")} aria-pressed={showHist} title="ดูการเปลี่ยนชื่อทุกชุดที่ยังย้อนได้ แล้วเลือกย้อนชุดไหนก็ได้" onClick={() => setShowHist((v) => !v)} data-jav-rename-history-toggle>
-          ประวัติ ({hist.length} ชุด)
+          <IbRevert size={13} />ประวัติ ({hist.length} ชุด)
         </button>
-        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังเปลี่ยนชื่อ รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) p.onClose(); }}>ยกเลิก</button>
+        <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost")} aria-disabled={busy || undefined} title={busy ? "กำลังเปลี่ยนชื่อ รอให้เสร็จก่อน" : undefined} onClick={() => { if (!busy) p.onClose(); }}><IcClose size={13} />ยกเลิก</button>
         {/* ไม่มีเรื่องที่พร้อมเปลี่ยนชื่อหรือกำลังทำงาน ปุ่มจางและบอกเหตุผลตอนชี้ (BUGS ข้อ 368 เดิมใช้ disabled ปุ่มยังเป็นสีชมพูเข้มเหมือนกดได้) */}
         <button type="button" className={"btn " + (busy || ready.length === 0 ? "btn-wait" : "btn-main")} aria-disabled={busy || ready.length === 0 || undefined}
           title={busy ? "กำลังเปลี่ยนชื่อ รอให้เสร็จก่อน" : ready.length === 0 ? (rows.length ? "ไม่มีเรื่องที่พร้อมเปลี่ยนชื่อ ดูเหตุผลในช่องสถานะของแต่ละแถว" : "กำลังคิดชื่อใหม่") : undefined}

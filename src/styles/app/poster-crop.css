@@ -36,6 +36,8 @@ div.avthumb { background: repeating-linear-gradient(135deg, #fff 0 5px, #fbf2f5 
 [data-crop] .cropright::before, [data-crop] .cropright::after { content: ""; position: absolute; left: 0; width: 1px; background: var(--line); }
 [data-crop] .cropright::before { top: 0; height: 307px; }
 [data-crop] .cropright::after { top: 343px; bottom: 0; }
+/* กันแถวฝั่งขวาหดตัวต่างกันตอนสลับ JPG/PNG หรือการ์ดเตือนย้ายฝั่ง (BUGS ข้อ 649) */
+[data-crop] .cropright > * { flex-shrink: 0; }
 /* ปุ่มขยายมุมรูป กับหน้าครอปเต็มจอ */
 .stageroom { position: relative; width: 520px; height: 293px; flex: none; }
 .stagehold { position: relative; width: 100%; height: 100%; }

@@ -48,11 +48,16 @@ function expected(dir) {
 await inv("set_settings", { patch: { folders: [] } });
 await inv("scan_library"); await waitScan();
 // ยังไม่มีโฟลเดอร์ = ชั้นว่าง ไม่มีเมนู (สเปกข้อ 10)
-await c.evaluate("location.hash = ''; location.reload()"); await sleep(900);
+await c.evaluate("localStorage.removeItem('ms.skipFirstRun'); location.hash = ''; location.reload()"); await sleep(900);
 for (let t = 0; t < 40; t++) { try { if (await q("return !!document.querySelector('.firstrun-card') || !!document.querySelector('[data-navbar]')")) break; } catch { /* หน้ายังโหลด */ } await sleep(250); }
 const first = await q("return { title: document.querySelector('.firstrun-card')?.innerText ?? '', nav: !!document.querySelector('[data-navbar]'), toast: document.querySelectorAll('.toast').length }");
 await shot("01-ชั้นว่าง.png");
 check("ยังไม่เลือกโฟลเดอร์ ขึ้นชั้นว่างพร้อมปุ่มเลือกโฟลเดอร์ ไม่มีเมนูซ้าย", first.title.includes("ชั้นยังว่างอยู่") && first.title.includes("เลือกโฟลเดอร์หนัง") && !first.nav, `เมนูซ้าย ${first.nav ? "มี" : "ไม่มี"} · แถบแจ้งผล ${first.toast}`);
+// ปุ่มข้างปุ่มเลือกโฟลเดอร์หนัง กดแล้วเข้าโปรแกรมได้โดยไม่ต้องเลือกโฟลเดอร์ (BUGS ข้อ 617)
+await c.evaluate("[...document.querySelectorAll('.firstrun-actions .btn')].find(b => b.innerText.trim() === 'เข้าโปรแกรม').click()");
+await sleep(300);
+const skipped = await q("return { nav: !!document.querySelector('[data-navbar]'), first: !!document.querySelector('.firstrun-card') }");
+check("หน้ามีปุ่มเข้าโปรแกรมข้างปุ่มเลือกโฟลเดอร์หนัง กดแล้วเข้าหน้าโปรแกรมพร้อมเมนูซ้าย", skipped.nav && !skipped.first, `เมนูซ้าย ${skipped.nav ? "มี" : "ไม่มี"} · หน้าแรกยังอยู่ ${skipped.first ? "ใช่" : "ไม่"}`);
 // ---------- ตั้งโฟลเดอร์ แล้วเปิดหน้าใหม่ ต้องอ่านโฟลเดอร์เองตอนเปิด ----------
 await inv("set_settings", { patch: { folders: [MOVIES], viewMode: "grid", coverSize: "m", showNames: true, showDots: true, sort: "name-asc", sidebarCollapsed: false } });
 await c.evaluate("location.hash = ''; location.reload()");

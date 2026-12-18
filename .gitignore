@@ -79,3 +79,27 @@ src/generated/
 # ภาพจากโปรแกรมจริงที่มีเฟรมหนังส่วนตัวของพี่กัน (BUGS ข้อ 175 · 30 พ.ย. 2569) ภาพข้อ 1 ถึง 11 เป็นระบบจำลองขึ้น git ได้
 docs/report-2026-11-30/เส้นเวลาเลือกช่วง/1[2-9]-*.png
 docs/report-2026-11-30/เส้นเวลาเลือกช่วง/2[0-9]-*.png
+# 🔴 ภาพ 18+ (เห็นปกหนังผู้ใหญ่) ขึ้น git ไม่ได้ เก็บในเครื่องเท่านั้น ภาพปกติขึ้นได้ตามเดิม (BUGS ข้อ 683 · พี่กันสั่ง 18 ธ.ค. 2569)
+# ถ่ายภาพที่เห็นปกหนังผู้ใหญ่ ใส่ 18+ ในชื่อไฟล์ หรือเก็บในโฟลเดอร์ชื่อ 18+ · git แยกภาพเองไม่ได้ ดูจากชื่อ · ห้ามใช้ git add -f
+docs/**/18+/
+docs/**/*18+*.png
+docs/**/*18+*.jpg
+docs/**/*18+*.webp
+docs/report-2026-12-15/02-after-skip.png
+docs/report-2026-12-15/22-batch-unselected.png
+docs/report-2026-12-15/29-crop-from-detail.png
+docs/report-2026-12-15/31-pixel-crop-works.png
+docs/report-2026-12-15/32-pxc-zoom.png
+docs/report-2026-12-15/33-pxc-fill.png
+docs/report-2026-12-15/34-pxc-current.png
+docs/report-2026-12-15/35-pxc-zoomout-centered.png
+docs/report-2026-12-15/36-current.png
+docs/report-2026-12-15/37-pxc-new.png
+docs/report-2026-12-15/38-pxc-corner.png
+docs/report-2026-12-15/39-prev-card.png
+docs/report-2026-12-15/40-hud.png
+docs/report-2026-12-15/41-current.png
+docs/report-2026-12-15/42-current-page.png
+docs/report-2026-12-15/43-icons.png
+docs/report-2026-12-15/crop-bottom.png
+docs/report-2026-12-15/crop-top.png
