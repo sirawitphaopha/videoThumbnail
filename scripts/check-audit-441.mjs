@@ -59,7 +59,7 @@ const covers = rd(J + "covers.rs"), auto = rd(J + "autocrop.rs"), mod = rd(J + "
 check("ข้อ 10 ทะเบียนปกบันทึกผ่าน jsonfile::update ไม่ใช้ fs::write ตรง", covers.includes("jsonfile::update::<BTreeMap<String, CoverRec>>") && !/fs::write\(list_file/.test(covers), null);
 check("ข้อ 10 ที่จำการครอปกับคำตอบครอปบันทึกผ่าน jsonfile::update ไม่มี fs::write เหลือ", (auto.match(/jsonfile::update/g) ?? []).length === 3 && !auto.includes("fs::write"), (auto.match(/jsonfile::update/g) ?? []).length);
 check("ข้อ 10 jav_cover_list ตอบข้อผิดพลาดเมื่อทะเบียนเสีย", /pub fn jav_cover_list\(app: AppHandle\) -> Result<Vec<CoverRec>, String>/.test(covers), null);
-const prep = covers.slice(covers.indexOf("fn prepare("), covers.indexOf("pub fn jav_cover_list"));
+const prepSrc = rd(J + "covers_prepare.rs"), prep = prepSrc.slice(prepSrc.indexOf("fn prepare(")); // แยกไฟล์ตอน BUGS ข้อ 694
 check("ข้อ 8 prepare อ่านรายการเดิมแล้วเรียก keep_manual ก่อนบันทึก", prep.includes("let old = read_all(app).remove(&code);") && prep.indexOf("keep_manual(o, &mut rec)") < prep.lastIndexOf("save_rec(app, &rec)?"), null);
 check("ข้อ 8 ดึงซ้ำแล้วโหลดปกไม่ได้ คงของเดิม", prep.includes("ดึงซ้ำแล้วโหลดปกใหม่ไม่ได้ ใช้ปกเดิม"), null);
 const exp = mod.slice(mod.indexOf("pub fn jav_nfo_export("));

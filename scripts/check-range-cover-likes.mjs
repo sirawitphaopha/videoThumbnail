@@ -94,7 +94,7 @@ const openRestMenu = async () => {
   return m;
 };
 const likeItem = async () => p.$eval('[data-rangepeekmenu] [data-mm="like"]', (e) => {
-  const path = e.querySelector("svg path"); return { text: e.textContent.trim(), fill: path?.getAttribute("fill"), stroke: e.querySelector("svg")?.getAttribute("stroke") };
+  const path = e.querySelector("svg path"); return { text: e.textContent.trim(), fill: path?.getAttribute("fill") ?? e.querySelector("svg")?.getAttribute("fill"), stroke: e.querySelector("svg")?.getAttribute("stroke") };
 }).catch(() => null);
 let menu = await openRestMenu();
 let li = await likeItem();
@@ -115,7 +115,7 @@ const menuPink = li?.fill;
 if (SHOTS) await p.screenshot({ path: `${OUT}/3-เมนูเลิกหัวใจ.png` });
 await p.keyboard.press("Escape"); await sleep(300);
 const want = Math.round((n0 * 1000) / FPS);
-const lanes = await p.$$eval("[data-rangedlg] [data-wtl]", (ls) => ls.map((l) => [...l.querySelectorAll("[data-wtllike]")].map((x) => ({ ms: Number(x.getAttribute("data-wtllike")), fill: x.querySelector("svg path")?.getAttribute("fill") }))));
+const lanes = await p.$$eval("[data-rangedlg] [data-wtl]", (ls) => ls.map((l) => [...l.querySelectorAll("[data-wtllike]")].map((x) => ({ ms: Number(x.getAttribute("data-wtllike")), fill: x.querySelector("svg path")?.getAttribute("fill") ?? x.querySelector("svg")?.getAttribute("fill") }))));
 check("188.2 เส้นเวลาทั้งสองเส้นมีหัวใจตรงเฟรมที่กดหัวใจ สีชมพูแดงสีเดียวกับหัวใจในเมนู", lanes.length === 2 && lanes.every((l) => l.some((x) => Math.abs(x.ms - want) <= 1 && x.fill === menuPink && pinkish(x.fill))), JSON.stringify({ want, menuPink, lanes }));
 if (SHOTS) await p.screenshot({ path: `${OUT}/4-หัวใจบนเส้นเวลา.png` });
 

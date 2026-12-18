@@ -40,6 +40,20 @@ export function layout(info: PosterInfo, v: View, ar = TALL) {
   return { s, bw, bh, imgL, imgT, w0, boxW, boxH, boxL, boxT, nx: (boxL - imgL) / bw, ny: (boxT - imgT) / bh, nw: boxW / bw, nh: boxH / bh };
 }
 
+/** สัดส่วนกรอบที่ครอปละเอียดไว้ กว้างหารสูงเป็นจุดภาพ · ไม่ใช่ครอปละเอียดได้ null (BUGS ข้อ 682.3) */
+export function freeRatio(g: Geometry | null | undefined, info: PosterInfo): number | null {
+  if (g?.mode !== "free") return null;
+  const sideways = g.rotate % 180 !== 0, rw = sideways ? info.height : info.width, rh = sideways ? info.width : info.height;
+  return (g.w * rw) / Math.max(1, g.h * rh);
+}
+
+/** กรอบสัดส่วนใหม่ใหญ่สุดที่อยู่ในกรอบเดิม จุดกลางเดิม (BUGS ข้อ 694) */
+export function fitInside(info: PosterInfo, v: View, from: number, to: number): View {
+  const a = layout(info, v, from), b = layout(info, { ...v, z: 1 }, to);
+  const w = Math.min(a.boxW, a.boxH * to);
+  return { ...v, z: Math.max(1, b.w0 / Math.max(0.001, w)) };
+}
+
 /** จุดกลางกรอบไม่ให้กรอบหลุดออกนอกรูป */
 export function clampCenter(cx: number, cy: number, L: ReturnType<typeof layout>) {
   const hw = L.boxW / L.bw / 2, hh = L.boxH / L.bh / 2;
@@ -50,6 +64,7 @@ export function clampCenter(cx: number, cy: number, L: ReturnType<typeof layout>
 export function fromGeo(g: Geometry, info: PosterInfo, ar = TALL): View {
   const base = { ...START, rotate: g.rotate, flip: g.flip, tilt: g.tilt ?? 0 };
   const L = layout(info, base, ar);
-  const z = Math.min(4, Math.max(1, L.w0 / (g.w * L.bw)));
+  // กรอบจากครอปละเอียดเล็กกว่าซูม 400% ได้ ต้องเปิดมาตรงกรอบเดิม
+  const z = Math.min(g.mode === "free" ? Infinity : 4, Math.max(1, L.w0 / (g.w * L.bw)));
   return { ...base, z, cx: g.x + g.w / 2, cy: g.y + g.h / 2 };
 }

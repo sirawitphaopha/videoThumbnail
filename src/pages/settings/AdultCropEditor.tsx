@@ -4,13 +4,13 @@
    ไม่ได้ยกส่วนตรวจปก/ไฮไลต์/รายการปกจากต้นแบบมา · บันทึกแล้วยืนยันและจับคู่ปกเหมือนเดิม */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import Dialog from "../../components/Dialog";
-import { IbBack, IbCrop, IbJumpEnd, IbJumpStart, IbNext, IbSave, IbSnapEnd, IbZoomIn, IbZoomOut, IcClose, IcExpand, IcToBottom, IcToTop } from "../../components/icons";
+import { IbSave, IcClose } from "../../components/icons";
+import PixelCropSide, { type Edge } from "./PixelCropSide";
+import { turned, type Turn, type Pic } from "./pixelTurn";
 
-const FRONT_RATIO = 0.705;
 const TOL = 9;
 const MIN = 1;
 
-type Edge = "left" | "right" | "top" | "bottom";
 type Mode = Edge | "move" | "pan";
 type View = { s: number; ox: number; oy: number };
 type Drag =
@@ -18,9 +18,8 @@ type Drag =
   | { mode: "pan"; sx: number; sy: number; ox: number; oy: number };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const NUDGE = [-10, -5, -2, -1, 1, 2, 5, 10];
 
-export default function AdultCropEditor(p: { code: string; src: string; x: number; w: number; y?: number; h?: number; width?: number; height?: string; onClose: () => void; onSave: (x: number, w: number, y: number, h: number) => Promise<void> }) {
+export default function AdultCropEditor(p: { code: string; src: string; x: number; w: number; y?: number; h?: number; width?: number; height?: string; onClose: () => void; /** หมุน พลิก เอียง ที่ตั้งไว้แล้ว หน้านี้แสดงรูปตามนั้น กรอบนับบนรูปที่หมุนแล้ว (BUGS ข้อ 682.4) */ turn?: Turn; /** คืน false คือไม่สำเร็จ หน้านี้ยังเปิดอยู่ให้ลองใหม่ (BUGS ข้อ 682.5) */ onSave: (x: number, w: number, y: number, h: number) => Promise<boolean> }) {
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   const [left, setLeft] = useState(0);
   const [right, setRight] = useState(0);
@@ -29,7 +28,7 @@ export default function AdultCropEditor(p: { code: string; src: string; x: numbe
   const [edge, setEdge] = useState<Edge>("left");
   const [busy, setBusy] = useState(false);
   const [boxSize, setBoxSize] = useState<{ w: number; h: number } | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
+  const imgRef = useRef<Pic | null>(null);
   const natRef = useRef<{ w: number; h: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewerRef = useRef<HTMLDivElement | null>(null);
@@ -183,8 +182,9 @@ export default function AdultCropEditor(p: { code: string; src: string; x: numbe
     const im = new Image();
     im.onload = () => {
       if (!live) return;
-      imgRef.current = im;
-      const n = { w: im.naturalWidth, h: im.naturalHeight };
+      const pic = turned(im, p.turn);
+      imgRef.current = pic.img;
+      const n = { w: pic.w, h: pic.h };
       natRef.current = n;
       setNat(n);
       setLeft(clamp(Math.round(p.x * n.w), 0, n.w - MIN));
@@ -196,7 +196,7 @@ export default function AdultCropEditor(p: { code: string; src: string; x: numbe
     };
     im.src = p.src;
     return () => { live = false; };
-  }, [p.src, p.x, p.w, p.y, p.h]);
+  }, [p.src, p.x, p.w, p.y, p.h, p.turn?.rotate, p.turn?.flip, p.turn?.tilt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const vw = viewerRef.current, cv = canvasRef.current;
@@ -397,8 +397,7 @@ export default function AdultCropEditor(p: { code: string; src: string; x: numbe
     drawRef.current();
   };
 
-  const edgeLabel: Record<Edge, string> = { left: "ซ้าย", top: "บน", right: "ขวา", bottom: "ล่าง" };
-  const edgeValue = edge === "left" ? left : edge === "right" ? right : edge === "top" ? top : bottom;
+  const zoomBy = (k: number) => { const vw = viewerRef.current; if (vw) zoomAt(vw.clientWidth / 2, vw.clientHeight / 2, k); };
   const resetCrop = () => {
     const i = initRef.current;
     if (!i) return;
@@ -408,7 +407,7 @@ export default function AdultCropEditor(p: { code: string; src: string; x: numbe
     const n = natRef.current;
     if (!n || busy) return;
     setBusy(true);
-    try { await p.onSave(left / n.w, (right - left) / n.w, top / n.h, (bottom - top) / n.h); p.onClose(); } finally { setBusy(false); }
+    try { if (await p.onSave(left / n.w, (right - left) / n.w, top / n.h, (bottom - top) / n.h)) p.onClose(); } finally { setBusy(false); }
   };
 
   return (
@@ -433,44 +432,7 @@ export default function AdultCropEditor(p: { code: string; src: string; x: numbe
             </div>
             <div className="pxc-hud"><span ref={hudRef} data-pxc-hud /></div>
           </div>
-          <aside className="pxc-side">
-            <div className="pxc-card">
-              <div className="pxc-lab">มุมมองภาพ</div>
-              <div className="pxc-zrow">
-                <button type="button" className="btn btn-sm btn-ghost" title="ซูมออก" data-pxc-zoom="out" onClick={() => { const vw = viewerRef.current; if (vw) zoomAt(vw.clientWidth / 2, vw.clientHeight / 2, 1 / 1.5); }}><IbZoomOut size={15} /></button>
-                <button type="button" className="btn btn-sm btn-ghost" title="ซูมเข้า" data-pxc-zoom="in" onClick={() => { const vw = viewerRef.current; if (vw) zoomAt(vw.clientWidth / 2, vw.clientHeight / 2, 1.5); }}><IbZoomIn size={15} /></button>
-                <button type="button" className="btn btn-sm btn-ghost" title="ขยายภาพให้เต็มพื้นที่" data-pxc-zoom="fill" onClick={fillView}><IcExpand size={14} />เต็ม</button>
-                <button type="button" className="btn btn-sm btn-ghost" title="เลื่อนไปขอบที่เลือก (ไม่เปลี่ยนระดับซูม)" data-pxc-zoom="edge" onClick={focusEdge}><IbZoomIn size={14} />ไปขอบ</button>
-              </div>
-            </div>
-            <div className="pxc-card">
-              <div className="pxc-lab">ขอบที่เลือก <b>{edgeLabel[edge]}</b></div>
-              <div className="pxc-edgebtns">
-                {(["left", "top", "right", "bottom"] as Edge[]).map((k) => (
-                  <button key={k} type="button" className={"btn btn-sm " + (edge === k ? "btn-main" : "btn-ghost")} onClick={() => setEdge(k)} data-pxc-edge={k}>
-                    {k === "left" ? <IbJumpStart size={13} /> : k === "top" ? <IcToTop size={13} /> : k === "right" ? <IbJumpEnd size={13} /> : <IcToBottom size={13} />}{edgeLabel[k]}
-                  </button>
-                ))}
-              </div>
-              <div className="pxc-val" data-pxc-val>{edgeValue}</div>
-              <div className="pxc-nudges">
-                {NUDGE.map((n) => <button key={n} type="button" className="btn btn-sm btn-ghost" onClick={() => adjust(edge, n)} data-pxc-nudge={n}>{n > 0 ? `+${n}` : n}</button>)}
-              </div>
-              <div className="pxc-actions">
-                <button type="button" className="btn btn-sm btn-ghost" title="ขอบขวาชิดสุด" onClick={() => setRight(nat.w)}><IbNext size={14} />ชิดขวา</button>
-                <button type="button" className="btn btn-sm btn-ghost" title="สูงเต็มภาพ" onClick={() => { setTop(0); setBottom(nat.h); }}><IbSnapEnd size={14} />เต็มสูง</button>
-                <button type="button" className="btn btn-sm btn-ghost" title="กว้างตามสัดส่วนปกดีวีดี" onClick={() => setLeft(Math.max(0, right - Math.round((bottom - top) * FRONT_RATIO)))}><IbCrop size={14} />สัดส่วนปก</button>
-              </div>
-            </div>
-            <div className="pxc-card pxc-prevcard">
-              <div className="pxc-lab" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                ตัวอย่างภาพที่จะได้
-                <button type="button" className="btn btn-sm btn-ghost pxc-resetbtn" onClick={resetCrop} title="คืนกรอบครอปกลับเป็นค่าเดิม"><IbBack size={14} />คืนกรอบเดิม</button>
-              </div>
-              <div className="pxc-prev"><canvas ref={prevRef} data-pxc-prev /></div>
-              <div className="small pxc-stat" data-pxc-stat>กว้าง {right - left} × สูง {bottom - top} จุด · สัดส่วน {((right - left) / Math.max(1, bottom - top)).toFixed(3)} (ปกดีวีดีราว {FRONT_RATIO})</div>
-            </div>
-          </aside>
+          <PixelCropSide pg={{ nat, left, right, top, bottom, setLeft, setRight, setTop, setBottom, edge, setEdge, adjust, resetCrop, fillView, focusEdge, prevRef, zoomBy }} />
         </div>
       )}
     </Dialog>

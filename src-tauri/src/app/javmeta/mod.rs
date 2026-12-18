@@ -1,56 +1,58 @@
 //! ที่เก็บข้อมูลหนังผู้ใหญ่ตามรหัส (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md ขั้น 2)
 //! เก็บใน AppData/jav_meta.json แบบ atomic + .bak ไม่แตะไฟล์หนัง · อ่าน/เขียน .nfo มาตรฐาน Kodi/Jellyfin ด้วย quick-xml
 
-pub mod nfo;
-pub mod fetch;
-pub mod fetch_html;
-pub mod fetch_javlibrary;
-pub mod fetch_javbus;
-pub mod rename;
-pub mod rename_history;
-pub mod webview;
-pub mod browser;
-pub mod browser_block;
-pub mod prefix;
-pub mod covers;
-pub mod autocrop;
-pub mod pace;
-pub mod latest;
-pub mod names;
-pub mod names_order;
-mod names_split;
-pub mod names_seed;
-pub mod uncensor;
-pub mod localcovers;
-pub mod fetch_json;
-pub mod fetch_cache;
-pub mod fetch_files;
-pub mod webview_js;
-pub mod covers_img;
-pub mod jsonfile;
-pub mod covers_keep;
-pub mod covers_url;
-pub mod fields;
-pub mod merge;
-pub mod webcookie;
-pub mod face;
 pub mod actors;
-pub mod fetch_more;
-pub mod fetch_sites;
-pub mod site_health;
-pub mod fetch_uncensored;
-pub mod fetch_jav321;
-pub mod fetch_extra;
-pub mod fetch_hires;
-pub mod covers_cands;
-pub mod covers_learn;
 pub mod actress_photos;
 pub mod actress_profile;
-pub mod actress_profile_cmd;
-pub mod tags;
-pub mod fetch_avwiki;
 pub mod actress_profile_bulk;
+pub mod actress_profile_cmd;
 pub mod actress_rename;
+pub mod autocrop;
+pub mod browser;
+pub mod browser_block;
+pub mod covers;
+pub mod covers_cands;
+pub mod covers_img;
+pub mod covers_keep;
+pub mod covers_learn;
+mod covers_link;
+mod covers_prepare;
+pub mod covers_url;
+pub mod face;
+pub mod fetch;
+pub mod fetch_avwiki;
+pub mod fetch_cache;
+pub mod fetch_extra;
+pub mod fetch_files;
+pub mod fetch_hires;
+pub mod fetch_html;
+pub mod fetch_jav321;
+pub mod fetch_javbus;
+pub mod fetch_javlibrary;
+pub mod fetch_json;
+pub mod fetch_more;
+pub mod fetch_sites;
+pub mod fetch_uncensored;
+pub mod fields;
+pub mod jsonfile;
+pub mod latest;
+pub mod localcovers;
+pub mod merge;
+pub mod names;
+pub mod names_order;
+pub mod names_seed;
+mod names_split;
+pub mod nfo;
+pub mod pace;
+pub mod prefix;
+pub mod rename;
+pub mod rename_history;
+pub mod site_health;
+pub mod tags;
+pub mod uncensor;
+pub mod webcookie;
+pub mod webview;
+pub mod webview_js;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -157,7 +159,14 @@ impl JavMetaStore {
                 }
             }
         }
-        Self { path, items: Mutex::new(Items { map, main_ok, load_err }) }
+        Self {
+            path,
+            items: Mutex::new(Items {
+                map,
+                main_ok,
+                load_err,
+            }),
+        }
     }
 
     pub fn list(&self) -> Vec<JavMeta> {
@@ -173,12 +182,18 @@ impl JavMetaStore {
         if let Some(e) = &g.load_err {
             return Err(format!("{e} · ยังไม่บันทึก กันข้อมูลทั้งคลังหาย"));
         }
-        let bytes = serde_json::to_vec_pretty(&g.map).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
+        let bytes =
+            serde_json::to_vec_pretty(&g.map).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
         // ไดรฟ์เต็มส่งรหัส DISK_FULL ให้หน้าจอขึ้นแถบไดรฟ์เต็มแบบชั้นวางหนัง (Gemini รอบสอง BUGS ข้อ 584.239)
-        write_atomic(&self.path, &bytes, g.main_ok).map_err(|e| if crate::app::drives::is_disk_full(&e) {
-            format!("DISK_FULL:{}", crate::app::outfile::drive_letter(&self.path))
-        } else {
-            format!("บันทึกข้อมูลหนังไม่สำเร็จ {e}")
+        write_atomic(&self.path, &bytes, g.main_ok).map_err(|e| {
+            if crate::app::drives::is_disk_full(&e) {
+                format!(
+                    "DISK_FULL:{}",
+                    crate::app::outfile::drive_letter(&self.path)
+                )
+            } else {
+                format!("บันทึกข้อมูลหนังไม่สำเร็จ {e}")
+            }
         })?;
         g.main_ok = true;
         Ok(())
@@ -210,8 +225,12 @@ impl JavMetaStore {
         // เขียนไม่สำเร็จ คืนของเดิมในหน่วยความจำ หน้าจอไม่เห็นของที่ไม่ได้ลงดิสก์ (Gemini ชี้ BUGS ข้อ 567)
         if let Err(e) = self.save(&mut g) {
             match prev {
-                Some(p) => { g.map.insert(meta.movie_id.clone(), p); }
-                None => { g.map.remove(&meta.movie_id); }
+                Some(p) => {
+                    g.map.insert(meta.movie_id.clone(), p);
+                }
+                None => {
+                    g.map.remove(&meta.movie_id);
+                }
             }
             return Err(e);
         }
@@ -236,7 +255,9 @@ impl JavMetaStore {
 
     pub fn remove(&self, movie_id: &str) -> Result<bool, String> {
         let mut g = self.items.lock_or_recover();
-        let Some(prev) = g.map.remove(movie_id) else { return Ok(false) };
+        let Some(prev) = g.map.remove(movie_id) else {
+            return Ok(false);
+        };
         if let Err(e) = self.save(&mut g) {
             g.map.insert(movie_id.to_string(), prev);
             return Err(e);
@@ -258,14 +279,23 @@ pub fn jav_meta_list(store: State<'_, Arc<JavMetaStore>>) -> Vec<JavMeta> {
 }
 
 #[tauri::command]
-pub fn jav_meta_save(store: State<'_, Arc<JavMetaStore>>, meta: JavMeta) -> Result<JavMeta, String> {
+pub fn jav_meta_save(
+    store: State<'_, Arc<JavMetaStore>>,
+    meta: JavMeta,
+) -> Result<JavMeta, String> {
     let saved = store.upsert(meta)?;
-    actlog::note("บันทึกข้อมูลหนังผู้ใหญ่", &format!("{} ({})", saved.code, saved.source));
+    actlog::note(
+        "บันทึกข้อมูลหนังผู้ใหญ่",
+        &format!("{} ({})", saved.code, saved.source),
+    );
     Ok(saved)
 }
 
 #[tauri::command]
-pub fn jav_meta_remove(store: State<'_, Arc<JavMetaStore>>, movie_id: String) -> Result<bool, String> {
+pub fn jav_meta_remove(
+    store: State<'_, Arc<JavMetaStore>>,
+    movie_id: String,
+) -> Result<bool, String> {
     let ok = store.remove(&movie_id)?;
     if ok {
         actlog::note("ลบข้อมูลหนังผู้ใหญ่", &movie_id);
@@ -297,7 +327,10 @@ pub fn jav_nfo_import(
         }
     }
     let saved = store.upsert(meta)?;
-    actlog::note("นำเข้า .nfo", &format!("{} ← {}", saved.code, nfo_path.display()));
+    actlog::note(
+        "นำเข้า .nfo",
+        &format!("{} ← {}", saved.code, nfo_path.display()),
+    );
     Ok(Some(saved))
 }
 
@@ -327,7 +360,8 @@ pub fn jav_nfo_export(
     // มีไฟล์ .nfo อยู่แล้ว เก็บสำเนา .nfo.bak ครั้งแรก (ไม่ทับสำเนาเดิม) แล้วคงแท็กที่โปรแกรมไม่ได้ดูแลไว้
     // เดิมเขียนทับทันที แท็กที่โปรแกรมอื่นเขียนไว้หายหมด (AUDIT-2026-12-12 ข้อ 12 · BUGS ข้อ 441.3)
     if nfo_path.exists() {
-        let old = fs::read(&nfo_path).map_err(|e| format!("อ่านไฟล์ .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
+        let old =
+            fs::read(&nfo_path).map_err(|e| format!("อ่านไฟล์ .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
         let bak = PathBuf::from(format!("{}.bak", nfo_path.display()));
         if !bak.exists() {
             // เขียนสำเนาพังกลางทาง ลบไฟล์ครึ่งเดียวทิ้ง รอบหน้าจะได้เขียนใหม่ (Gemini รอบสอง BUGS ข้อ 584.239)
@@ -339,17 +373,19 @@ pub fn jav_nfo_export(
         xml = nfo::merge_nfo(&String::from_utf8_lossy(&old), &xml);
     }
     let part = PathBuf::from(format!("{}.partial", nfo_path.display()));
-    fs::write(&part, xml.as_bytes())
-        .map_err(|e| {
-            let _ = fs::remove_file(&part);
-            format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display())
-        })?;
+    fs::write(&part, xml.as_bytes()).map_err(|e| {
+        let _ = fs::remove_file(&part);
+        format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display())
+    })?;
     // ย้ายทับไม่สำเร็จ ลบไฟล์ .partial ไม่ทิ้งค้าง (Gemini ชี้ BUGS ข้อ 567)
     if let Err(e) = crate::app::outfile::replace_often(&part, &nfo_path) {
         let _ = fs::remove_file(&part);
         return Err(e);
     }
-    actlog::note("ส่งออก .nfo", &format!("{} → {}", meta.code, nfo_path.display()));
+    actlog::note(
+        "ส่งออก .nfo",
+        &format!("{} → {}", meta.code, nfo_path.display()),
+    );
     // รูปนักแสดงลง .actors ข้างหนังแบบ Javinizer บนเธรดแยก ปุ่มส่งออกไม่ต้องรอ (BUGS ข้อ 471.2 · actors.rs)
     actors::spawn(&app, meta, PathBuf::from(&movie_path));
     Ok(nfo_path.to_string_lossy().to_string())

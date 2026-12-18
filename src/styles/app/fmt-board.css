@@ -1,0 +1,30 @@
+/* หน้าต่างแดชบอร์ดไฟล์ Rust ที่จัดบรรทัดแล้ว (FmtDialog.tsx · BUGS ข้อ 697) กราฟสีเดียวตามโทนของโปรแกรม */
+.fmb { display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 0; }
+.fmb-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.fmb-tiles .lst-tile { width: auto; }
+.fmb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.fmb h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; text-align: left; }
+.fmb h4 .small { font-weight: 400; color: var(--txt3); margin-left: 6px; }
+.fmb-bars { display: flex; flex-direction: column; gap: 2px; }
+.fmb-row { display: grid; grid-template-columns: 150px 1fr 76px; gap: 10px; align-items: center; height: 25px; padding: 0 8px; border: 0; border-radius: 6px; background-color: transparent; color: var(--txt); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: background-color .15s; }
+.fmb-row:hover { background-color: var(--win2); }
+.fmb-row.on { background-color: var(--accent-soft); color: var(--accent-ink); }
+.fmb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.7; }
+.fmb-name em { font-style: normal; font-size: 12px; color: var(--txt3); margin-left: 6px; }
+.fmb-track { height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--line) 60%, var(--win)); overflow: hidden; }
+.fmb-track i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.fmb-num { text-align: right; font-size: 12.5px; color: var(--txt2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fmb-chart { position: relative; }
+.fmb-chart svg { display: block; width: 100%; height: auto; }
+.fmb-chart text { font-size: 11.5px; fill: var(--txt2); }
+.fmb-grid { stroke: var(--line); stroke-width: 1; }
+.fmb-area { fill: var(--accent); fill-opacity: .12; }
+.fmb-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.fmb-cross { stroke: var(--txt3); stroke-width: 1; stroke-dasharray: 3 3; }
+.fmb-dot { fill: var(--accent); stroke: var(--win); stroke-width: 2; }
+.fmb-tip { position: absolute; top: 6px; transform: translateX(-50%); display: flex; flex-direction: column; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--win); box-shadow: 0 4px 14px rgba(0, 0, 0, .12); font-size: 12.5px; white-space: nowrap; pointer-events: none; }
+.fmb-bar { display: flex; align-items: center; gap: 10px; }
+.fmb-bar > .small { margin-left: auto; color: var(--txt2); white-space: nowrap; }
+.fmb-list { flex: 1; min-height: 120px; overflow: auto; }
+.fmb-list thead th { position: sticky; top: 0; z-index: 1; }
+.fmb-none { padding: 16px; text-align: center; color: var(--txt3); }

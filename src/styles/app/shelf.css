@@ -15,6 +15,11 @@
 .cover { width: 140px; height: 210px; border-radius: 0; position: relative; overflow: hidden; box-shadow: 0 1px 2px rgba(60,25,40,.22), 0 3px 10px rgba(60,25,40,.12); transition: translate .15s, box-shadow .15s; display: flex; flex-direction: column; justify-content: flex-end; padding: 10px; background: #f4d8e1; }
 .cover.has-img { padding: 0; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* ปกที่สัดส่วนต่างจากช่อง ย่อให้เห็นเต็มใบ ช่องกว้างเท่าใบอื่น คอลัมน์ตรงกันทุกแถว (BUGS ข้อ 694.5) */
+.cover.fit { background: var(--win2); }
+/* ป้ายบนปกของไฟล์ที่อ่านไม่ได้ (BUGS ข้อ 706) */
+.brokentag { position: absolute; z-index: 2; top: 8px; left: 8px; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, firebrick 88%, black); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.7; box-shadow: 0 1px 4px rgba(60,25,40,.3); }
+.cover.fit img { object-fit: contain; }
 .book:hover .cover { translate: 0 -3px; box-shadow: 0 2px 4px rgba(60,25,40,.24), 0 8px 18px rgba(60,25,40,.2); }
 .book.sel .cover { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* ช่องไม่มีปกเป็นแถบเอียงแบบเดิม พี่กันสั่ง 8 พ.ย. 2569 "เรื่องที่ไม่มีปก เราอยากได้อันเดิม คือเเถบเอียง" · ตอนปรับหน้าตาอย่าเปลี่ยน */
@@ -64,9 +69,9 @@
 .size-s .book { width: 100px; } .size-s .cover { width: 100px; height: 150px; padding: 7px; } .size-s .cover.has-img { padding: 0; } .size-s .bname { font-size: 11.5px; } .size-s .cover.none { font-size: 11px; }
 .size-l .book { width: 180px; } .size-l .cover { width: 180px; height: 270px; padding: 12px; } .size-l .cover.has-img { padding: 0; } .size-l .bname { font-size: 13.5px; }
 .size-s .shelf { gap: 14px; } .size-l .shelf { gap: 20px; }
-/* ความกว้างปกคิดจากหน้าจอ ให้เต็มแถวพอดี (ShelfGrid ตั้ง --bw) */
+/* ความกว้างปกคิดจากหน้าจอ ให้เต็มแถวพอดี (ShelfGrid ตั้ง --bw กับ --bh สัดส่วนช่องของแต่ละคลัง lib/coverRatio.ts) */
 [data-shelf] .book { width: var(--bw, 140px); }
-[data-shelf] .cover { width: var(--bw, 140px); height: calc(var(--bw, 140px) * 1.5); }
+[data-shelf] .cover { width: var(--bw, 140px); height: var(--bh, calc(var(--bw, 140px) * 1.5)); }
 .empty-search { text-align: center; padding: 40px 6px 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 /* โฟลเดอร์ที่ตั้งไว้ไม่มีไฟล์หนังเลย ข้อความกับปุ่มอยู่กลางพื้นที่ชั้นวาง ไม่ชิดบน (BUGS ข้อ 318 พี่กันสั่ง "ปุ่มต้องอยู่ตรงกลาง") */
 .empty-search[data-shelf-nomovies] { min-height: 100%; justify-content: center; padding-top: 0; }
@@ -137,10 +142,15 @@
 .dcover { position: relative; }
 /* เรื่องที่สลับปกได้ กันที่สูงเท่าปกตั้ง 300 ปกนอนอยู่กลาง ชื่อเรื่องข้างล่างไม่ขยับตอนสลับ (BUGS ข้อ 584.166.1 พี่กัน "ชื่อเรื่องยังขยับขึ้นลงอยู่เลย") */
 .dcover.flip { height: 300px; flex: none; display: flex; align-items: center; justify-content: center; }
+/* ทุกเรื่องกันที่ปกสูง 300 เท่ากัน ชื่อเรื่องไม่ขยับตอนเปลี่ยนเรื่อง เดิมล็อกเฉพาะเรื่องที่สลับปกได้ ปกจัตุรัสดันชื่อลง 83 จุด (BUGS ข้อ 705) */
+.dcover, .detail [data-frame] { height: 300px; flex: none; display: flex; align-items: center; justify-content: center; }
+.detail [data-frame] { flex-direction: column; }
 /* ปกนอนในแผงรายละเอียดกว้างเต็มแผง ไม่ย่อ (BUGS ข้อ 584.166 พี่กัน "ไม่ย่อภาพตอนเป็นแนวนอน" · เดิม link.css ล็อก 290 กับ graph.css max-width 290) */
 .detail .dpbig:has(> .dposter.wide) { width: 100%; }
 .detail .dpbig .dposter.wide { width: 100%; max-width: none; }
-.dcover-next { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 32px; height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.92); color: var(--accent-ink); cursor: pointer; box-shadow: 0 2px 8px rgba(60,25,40,.15); }
+.dcover-next { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 32px; height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.92); color: var(--accent-ink); cursor: pointer; box-shadow: 0 2px 8px rgba(60,25,40,.15); opacity: .3; transition: opacity .15s, background-color .15s; }
+/* จางไว้ไม่บังปก ยังเห็นเค้าโครงว่ามีปุ่ม ชี้ที่ปกหรือเลื่อนมาด้วยแป้น Tab ค่อยชัด (BUGS ข้อ 699 699.1) */
+.dcover:hover > .dcover-next, .dcover-next:focus-visible { opacity: 1; }
 .dcover-next:hover { background: var(--accent-soft); border-color: var(--accent); }
 .dposter.none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: repeating-linear-gradient(135deg, #fff 0 10px, #fbf2f5 10px 20px); border: 2px dashed #eeb3c8; box-shadow: none; color: var(--txt3); font-size: 13px; }
 .fname { display: flex; align-items: flex-start; gap: 6px; }

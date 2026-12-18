@@ -13,8 +13,9 @@
 //   9  สลับปกตั้งปกนอน ค่าครอปที่เก็บไว้ต้องขึ้น  10 ปกที่เก็บเป็น PNG เปิดครอปใหม่ต้องยังเป็น PNG
 //   16 เปิดดูหนังตรงเฟรมที่สั่ง              24 ครอปละเอียดเปิดรูปจากโฟลเดอร์ไหนก็ได้
 //   25 หนังที่อยู่ยาวเกิน 260 ตัวอักษรเปิดดูได้  26 หนังที่อยู่ยาวเปิดในหน้าเสียงและซับได้
+//   28 ปกหนังผู้ใหญ่ที่ครอปให้เองคงสัดส่วนจริง เลือกตัดขอบ 2 : 3 ได้ ปกนอนเดิมอยู่ (BUGS ข้อ 694)
 import { execFileSync } from "child_process";
-import { copyFileSync, existsSync, mkdirSync, rmSync } from "fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { connect, sleep } from "./lib/cdp-client.mjs";
@@ -29,15 +30,15 @@ const check = (no, name, ok, got = "") => { results.push({ no, ok }); console.lo
 
 /* ---------------------------------------------------------------- ไฟล์ทดสอบ */
 const ff = (...a) => execFileSync(TOOL("ffmpeg"), ["-v", "error", "-y", ...a], { stdio: ["ignore", "ignore", "inherit"] });
-const circle = (file, color, size) => ff("-f", "lavfi", "-i", `color=c=${color}:s=${size},format=rgb24,` +
-  ["r", "g", "b"].map((k, i) => `${i ? "" : "geq="}${k}='if(lte(hypot(X-W/2,Y-H/2),200),255,${k}(X,Y))'`).join(":"), "-frames:v", "1", file);
+const circle = (file, color, size, cx = "W/2", cy = "H/2") => ff("-f", "lavfi", "-i", `color=c=${color}:s=${size},format=rgb24,` +
+  ["r", "g", "b"].map((k, i) => `${i ? "" : "geq="}${k}='if(lte(hypot(X-${cx},Y-${cy}),200),255,${k}(X,Y))'`).join(":"), "-frames:v", "1", file);
 /** ขนาดรูปกับวงกลมขาวในรูป */
 function measure(file) {
   const [w, h] = execFileSync(TOOL("ffprobe"), ["-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", file]).toString().trim().split(",").map(Number);
   const b = execFileSync(TOOL("ffmpeg"), ["-v", "error", "-i", file, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1e9 });
   let x0 = w, x1 = -1, y0 = h, y1 = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 3; if (b[i] > 200 && b[i + 1] > 200 && b[i + 2] > 200) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
-  return { w, h, cw: x1 - x0 + 1, ch: y1 - y0 + 1 };
+  return { w, h, cw: x1 - x0 + 1, ch: y1 - y0 + 1, x: (x0 + x1) / 2 / w, y: (y0 + y1) / 2 / h };
 }
 const round = (m) => m.cw > 50 && Math.abs(m.cw / m.ch - 1) < 0.03;
 const say = (m) => `รูป ${m.w} × ${m.h} วงกลมกว้าง ${m.cw} สูง ${m.ch}`;
@@ -46,6 +47,10 @@ rmSync(DIR, { recursive: true, force: true });
 mkdirSync(MOV, { recursive: true }); mkdirSync(IMG, { recursive: true });
 const A = join(IMG, "ตั้ง.png"), B = join(IMG, "นอน.png"), C = join(IMG, "กล่อง.png");
 circle(A, "0x1050a0", "1000x1500"); circle(B, "0x106030", "1920x1080"); circle(C, "0x802020", "1600x1080");
+// วงกลมเยื้องซ้ายบน ใช้ดูว่าหมุนกับพลิกถูกทิศ จุดกลางอยู่ที่ 300, 250 ของ 1200 × 800
+const D = join(IMG, "เยื้อง.png"); circle(D, "0x404080", "1200x800", "300", "250");
+// ปกดีวีดีกางออก ปกหน้าอยู่ขวา 47.4% สัดส่วน 0.705 วงกลมอยู่กลางปกหน้า
+const J = join(IMG, "ปกดีวีดี.png"); circle(J, "0x503060", "1600x1076", "1221", "538");
 const CROP = join(MOV, "ตัวตรวจครอป (2024).mkv"), LATE = join(MOV, "เฟรมเริ่มช้า (2024).mp4");
 ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", CROP);
 // ภาพเริ่มช้ากว่าเสียง 2 เฟรม เหมือนไฟล์ในคลังจริงที่เปิดแล้วคลาด
@@ -106,7 +111,7 @@ try {
   id = (await inv("get_library")).movies.find((m) => m.path === CROP)?.id;
   if (!id) throw new Error("หนังทดสอบไม่ขึ้นชั้น");
 
-  if (!only || only.some((x) => ["3", "4", "5", "6", "7", "8", "9", "10", "24"].includes(x))) {
+  if (!only || only.some((x) => ["3", "4", "5", "6", "7", "8", "9", "10", "24", "28"].includes(x))) {
     // ข้อ 24 ยังไม่แก้ หน้าครอปละเอียดเปิดได้เฉพาะรูปในโฟลเดอร์ของโปรแกรม ข้ออื่นจึงใช้สำเนาในนั้น แก้แล้วใช้รูปข้างนอกตรง ๆ
     mkdirSync(INAPP, { recursive: true });
     let outside = false;
@@ -114,21 +119,36 @@ try {
     if (want(24)) check(24, "ครอปละเอียดเปิดรูปที่อยู่นอกโฟลเดอร์ของโปรแกรมได้", outside, outside ? "" : "ขึ้นกำลังเปิดรูปค้าง");
     await esc();
     const use = (f) => { if (outside) return f; const t = join(INAPP, f.split(/[\\/]/).pop()); copyFileSync(f, t); return t; };
-    const a = use(A), b = use(B), k = use(C);
+    const a = use(A), b = use(B), k = use(C), d = use(D);
+    const cropBox = () => js("(()=>{const b=document.querySelector('[data-crop] .cropbox').getBoundingClientRect(),i=document.querySelector('[data-crop] .stage img').getBoundingClientRect();return {y:+((b.y-i.y)/i.height).toFixed(3),r:+(b.width/b.height).toFixed(3)}})()");
     const temp = (n) => { const t = join(outside ? IMG : INAPP, n); copyFileSync(C, t); return t; };
 
     await item(3, async () => {
       await reset({ p: a }); const base = measure((await linked("tall")).file); check(3, "ครอปแบบปกติ วงกลมยังกลม (ตัวคุม)", round(base), say(base));
       await recrop(); await detail(); await nudge("top", "10", 25); await nudge("bottom", "-10", 25); await pxSave();
-      const m = measure((await linked("tall")).file); check(3, "ครอปละเอียดเป็นสี่เหลี่ยมจัตุรัส วงกลมยังกลม ปกไม่ถูกยืด", round(m), say(m));
+      const m = measure((await linked("tall")).file); check(3, "ครอปละเอียดเป็นสี่เหลี่ยมจัตุรัส วงกลมยังกลม ปกไม่ถูกยืด", round(m), say(m)); check(3, "ปกได้สัดส่วนตามกรอบที่ลาก", Math.abs(m.w / m.h - 1) < 0.01, say(m));
+      // เปิดหน้าครอปปกติอีกครั้ง กรอบต้องอยู่ที่เดิม ตัวอย่างไม่ยืด · เลือกแบบปกแล้วกลับเป็น 2 : 3
+      await recrop(); const b1 = await cropBox(), pv = await js("(()=>{const r=document.querySelector('[data-previews] .pv').getBoundingClientRect();return r.width/r.height})()");
+      check(3, "เปิดครอปใหม่ กรอบจัตุรัสเดิมยังอยู่ ตัวอย่างเป็นจัตุรัส", Math.abs(b1.r - 1) < 0.03 && Math.abs(b1.y - 0.1667) < 0.02 && Math.abs(pv - 1) < 0.03, { ...b1, ตัวอย่าง: +pv.toFixed(3) });
+      await btn("ตัดขอบ 2 : 3"); await sleep(400); const b2 = await cropBox(); check(3, "เลือกตัดให้พอดี กรอบกลับเป็น 2 : 3", Math.abs(b2.r - 2 / 3) < 0.02, b2); await esc();
+      await reset(null, { p: k, g: { x: 0, y: 0.0833, w: 1, h: 0.8333 } }); await recrop(); await detail(); await nudge("left", "10", 60); await pxSave(); const w = measure((await linked("wide")).file);
+      check(3, "ปกนอนครอปละเอียดไม่ใช่ 16 : 9 วงกลมยังกลม", round(w) && w.w > w.h, say(w));
     });
     await item(4, async () => {
       await reset({ p: b, g: { rotate: 90 } }); await change(a); await detail(); await pxSave();
       const l = await linked("tall"), m = measure(l.file); check(4, "เปลี่ยนรูปแล้วครอปละเอียด ไม่หมุนตามรูปเก่า", l.geo?.rotate === 0 && round(m), `หมุน ${l.geo?.rotate} ${say(m)}`);
+      // หมุนขวาแล้วพลิกในหน้าครอปปกติ ต่อด้วยครอปละเอียดเต็มรูป จุดกลางวงกลมต้องอยู่ตรงที่เห็น
+      for (const [name, press, x, y] of [["หมุนขวา", ["หมุนขวา"], 0.6875, 0.25], ["หมุนขวาแล้วพลิก", ["หมุนขวา", "พลิกซ้ายขวา"], 0.3125, 0.25]]) {
+        await reset({ p: a }); await change(d); for (const t of press) { await btn(t); await sleep(250); } await detail();
+        const st = await js("document.querySelector('[data-pxc-stat]').textContent"); await btn("เต็มสูง"); await btn("ชิดขวา"); await nudge("left", "-10", 60); await pxSave();
+        const q = measure((await linked("tall")).file); check(4, `${name}แล้วครอปละเอียด ได้ตามที่หมุนไว้`, round(q) && Math.abs(q.x - x) < 0.02 && Math.abs(q.y - y) < 0.02, `${say(q)} กลาง ${q.x.toFixed(3)} ${q.y.toFixed(3)} · ${st.slice(0, 30)}`);
+      }
     });
     await item(5, async () => {
       await reset({ p: a }); const t = temp("หาย5.png"); await change(t); await detail(); rmSync(t); await pxSave();
-      check(5, "บันทึกครอปละเอียดไม่สำเร็จ หน้าครอปยังอยู่ให้ลองใหม่", await js("!!document.querySelector('[data-pxc]')"), (await toasts()).join(" / ")); await esc();
+      check(5, "บันทึกครอปละเอียดไม่สำเร็จ หน้าครอปยังอยู่ให้ลองใหม่", await js("!!document.querySelector('[data-pxc]')"), (await toasts()).join(" / "));
+      // รูปกลับมาแล้วกดบันทึกอีกครั้ง ต้องสำเร็จโดยไม่ต้องลากใหม่
+      copyFileSync(C, t); if (await js("!!document.querySelector('[data-pxc]')")) await pxSave(); const l5 = await linked("tall"); check(5, "กดบันทึกซ้ำหลังรูปกลับมา สำเร็จและหน้าครอปปิด", l5.source === t && !(await js("!!document.querySelector('[data-pxc]')")), l5.source.split("\\").pop()); await esc();
     });
     await item(6, async () => {
       await reset({ p: a }, { p: b }); const w0 = await linked("wide"); await change(k); await detail(); await pxSave(); const w1 = await linked("wide"), t1 = await linked("tall");
@@ -161,6 +181,32 @@ try {
       const s = (await inv("get_settings")).settings, f = s.posterFormat === "png" ? "jpg" : "png"; await reset({ p: a, f, q: 55 }); await recrop();
       const on = await js("[...document.querySelectorAll('.dlg .seg button')].filter((x)=>/^(JPG|PNG)$/.test(x.textContent.trim())&&(x.classList.contains('on')||x.getAttribute('aria-pressed')==='true')).map((x)=>x.textContent.trim())");
       check(10, `ปกเก็บเป็น ${f.toUpperCase()} เปิดครอปใหม่ยังเลือก ${f.toUpperCase()}`, on.join() === f.toUpperCase(), on.join() || "ไม่มีปุ่มที่เลือก"); await esc();
+    });
+    await item(28, async () => {
+      // ใส่รายการปกทดสอบในทะเบียนปก จบแล้วเอาออก · เริ่มจากสภาพเดิมก่อนแก้ คือกรอบปกหน้าแบบตัดให้พอดี พร้อมปกนอนอีกรูป
+      const j = use(J), CODE = "AUDIT684-028", file = join(appDir, "jav_covers", "covers.json"), had = existsSync(file), edit = (f, fn) => { if (!existsSync(f)) return; const o = JSON.parse(readFileSync(f, "utf8")); fn(o); writeFileSync(f, JSON.stringify(o)); };
+      const rec = async () => (await inv("jav_cover_list")).find((x) => x.code === CODE), ratio = (m) => m.w / m.h, pic = (l) => l.file ?? l.thumb;
+      try {
+        await reset({ p: j, g: { x: 0.526, w: 0.474 } }, { p: b, g: { x: 0.1, y: 0.1, w: 0.6, h: 0.5019 } }); const w0 = await linked("wide");
+        mkdirSync(dirname(file), { recursive: true }); if (!had) writeFileSync(file, "{}");
+        edit(file, (o) => { o[CODE] = { code: CODE, movieId: id, movieIds: [id], digital: j, dvd: null, chosen: "digital", x: 0.526, w: 0.474, method: "spine", confident: true, confirmed: true, linked: true, note: "", at: 0 }; });
+        const l0 = await linked("tall"), m0 = measure(pic(l0)); check(28, "ปกที่ทำไว้ก่อนแก้ ถูกบีบจริงและโปรแกรมรู้ (ตัวคุม)", !round(m0) && (await rec())?.squeezed === true, say(m0));
+        await inv("jav_cover_link", { code: CODE }); const l = await linked("tall"), m = measure(pic(l)), w1 = await linked("wide");
+        check(28, "กดแก้แล้ว วงกลมกลม ได้สัดส่วนปกดีวีดี 0.705", round(m) && Math.abs(ratio(m) - 0.705) < 0.003 && Math.abs(m.x - 0.5) < 0.02, say(m)); check(28, "ไม่ขึ้นว่าถูกบีบแล้ว", (await rec())?.squeezed === false);
+        check(28, "ที่เก็บปกคงแบบเดิมของเรื่อง", l.store === l0.store && !!l.file === !!l0.file, `${l0.store} → ${l.store}`); check(28, "ปกนอนของเรื่องยังเป็นรูปเดิม กรอบที่ครอปไว้เดิม", w1?.source === w0.source && w0.geo?.w === 0.6 && JSON.stringify(w1.geo) === JSON.stringify(w0.geo), `กว้าง ${w0.geo?.w} → ${w1?.geo?.w}`);
+        await recrop(); const o1 = await cropBox(); check(28, "เปิดครอปใหม่ได้กรอบสัดส่วนจริง", Math.abs(o1.r - 0.705) < 0.01, o1);
+        await btn("ตัดขอบ 2 : 3"); await sleep(400); await js("document.querySelector('[data-use]').click()"); await sleep(2000); await inv("link_confirm", { which: id }); await sleep(400);
+        const m2 = measure(pic(await linked("tall"))); check(28, "เลือกตัดขอบ 2 : 3 เอง ได้ 2 : 3 วงกลมยังกลม ไม่ถูกบีบ", round(m2) && Math.abs(ratio(m2) - 2 / 3) < 0.003 && (await rec())?.squeezed === false, say(m2)); await esc();
+        // เติมขอบกับตามรูปเดิมที่เลือกจากหน้าตั้งค่า ต้องใช้ตามที่เลือก (BUGS ข้อ 694.2)
+        for (const [mode, name, want] of [["pad", "เติมขอบ", 2 / 3], ["original", "ตามรูปเดิม", 1600 / 1076]]) {
+          await inv("jav_cover_update", { code: CODE, chosen: null, x: null, w: null, confirmed: true, geo: G({ mode }) }); await inv("jav_cover_link", { code: CODE });
+          const t = await linked("tall"), q = measure(pic(t)); check(28, `เลือก${name}แล้วจับคู่ ได้ตามที่เลือก ภาพไม่ถูกบีบ`, t.geo?.mode === mode && Math.abs(ratio(q) - want) < 0.005 && (mode === "pad" || round(q)), `${t.geo?.mode} ${say(q)}`);
+        }
+        // ปกนอนที่โปรแกรมทำให้เอง ต้องเป็นปกกางเต็มใบ ไม่ตัดบนล่างลง 16 : 9 (BUGS ข้อ 694.7)
+        await inv("jav_cover_update", { code: CODE, chosen: null, x: null, w: null, confirmed: true, geo: G({ mode: "free", x: 0.526, w: 0.474 }) }); await reset({ p: j, g: { mode: "free", x: 0.526, w: 0.474 } });
+        const c0 = await linked("wide"), q0 = c0 && measure(pic(c0)); check(28, "ปกนอนที่ทำไว้ก่อนแก้ โดนตัดบนล่างและโปรแกรมรู้ (ตัวคุม)", !!q0 && Math.abs(ratio(q0) - 16 / 9) < 0.01 && (await rec())?.squeezed === true, q0 ? say(q0) : "ไม่มีปกนอน");
+        await inv("jav_cover_link", { code: CODE }); const q1 = measure(pic(await linked("wide"))); check(28, "กดแก้แล้ว ปกนอนเห็นปกกางเต็มใบ วงกลมกลม", round(q1) && Math.abs(ratio(q1) - 1600 / 1076) < 0.005 && (await rec())?.squeezed === false, say(q1));
+      } finally { for (const f of [file, `${file}.bak`]) edit(f, (o) => { delete o[CODE]; }); }
     });
   }
 

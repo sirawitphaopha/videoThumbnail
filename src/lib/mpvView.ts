@@ -35,7 +35,9 @@ export function mpvGeomOf(box: HTMLElement | null, holes?: [number, number, numb
   }
   const d0 = devicePixelRatio || 1;
   if (holes && !covered) for (const el of document.querySelectorAll(HOLE_SEL)) {
-    if (frame.contains(el) || (el.parentElement && el.parentElement.closest(HOLE_SEL))) continue;
+    // ของลอยที่ซ้อนในของลอยอีกชั้น ช่องของชั้นนอกคลุมแล้วข้าม · ยื่นออกนอกชั้นนอก เช่น ภาพตอนชี้เหนือแถบล่างตอนเต็มจอ เจาะเพิ่ม (BUGS ข้อ 701)
+    const up = el.parentElement?.closest(HOLE_SEL)?.getBoundingClientRect(), e0 = el.getBoundingClientRect();
+    if (frame.contains(el) || (up && e0.left >= up.left - 1 && e0.right <= up.right + 1 && e0.top >= up.top - 1 && e0.bottom <= up.bottom + 1)) continue;
     // ช่องพอดีกรอบของของลอย ไม่เผื่อขอบเงา เผื่อแล้วเห็นสี่เหลี่ยมดำรอบมุมมนของเมนูและรอบภาพตอนชี้
     const b = el.getBoundingClientRect(), m = 0;
     // ใช้กรอบเต็มของของลอย ไม่ตัดตรงขอบภาพหนัง มุมมนจึงอยู่ที่มุมจริงของเมนู ส่วนที่เกินขอบอยู่นอกหน้าต่างของ mpv ไม่มีผล
@@ -57,6 +59,11 @@ export function mpvGeomOf(box: HTMLElement | null, holes?: [number, number, numb
 
 export const sameGeom = (a: MpvRect | null, b: MpvRect | null) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.show === b.show
   && Math.abs(a.zoom - b.zoom) < 1e-4 && Math.abs(a.panX - b.panX) < 1e-4 && Math.abs(a.panY - b.panY) < 1e-4;
+
+/** หน้าดูหนังวางกรอบกับช่องเจาะใหม่ทันที ไม่รอรอบ 80 ms (useMpvFollow.ts ลงทะเบียน) */
+let nudge: (() => void) | null = null;
+export const onNudgeMpv = (f: (() => void) | null) => { nudge = f; };
+export const nudgeMpv = () => nudge?.();
 
 /* ---------------------------------------------------------------- ② เจ้าของ mpv */
 

@@ -57,6 +57,8 @@ export type TimelineProps = {
   onDrag?: (on: boolean) => void;
   /** สัดส่วนภาพของหนัง กล่องรอภาพตอนชี้กว้างเท่าภาพจริง ภาพมาแล้วกล่องไม่เปลี่ยนขนาด */
   aspect?: number;
+  /** ตารางเฟรมยังไม่มา fr เป็นอัตราเฟรมโดยประมาณ ยังไม่รู้คีย์เฟรม ไม่ถอดภาพตอนชี้จากคีย์เฟรม ใช้ได้เฉพาะภาพตัวอย่างทั้งเรื่อง (BUGS ข้อ 682.2) */
+  rough?: boolean;
 };
 
 /** ความสูงของภาพตอนชี้ (จุด) · กรอบรอบภาพ 4 จุด แถวเวลาใต้ภาพราว 17 จุด */
@@ -108,12 +110,12 @@ export default function Timeline(p: TimelineProps) {
   const trick = hover && !p.exactFrames ? trickPeek(p.movie, p.toFile(hover.ms)) : null;
   useEffect(() => {
     // มีภาพที่ถอดล่วงหน้าแล้ว ไม่ต้องเปิด ffmpeg ถอดจุดนี้ใหม่
-    if (hover && !trick) wantPeek(p.movie, hover.key, p.toFile(p.fr.timeAt(hover.key)), PEEK_H);
-  }, [hover?.key, p.movie, !!trick]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (hover && !trick && !p.rough) wantPeek(p.movie, hover.key, p.toFile(p.fr.timeAt(hover.key)), PEEK_H);
+  }, [hover?.key, p.movie, !!trick, p.rough]); // eslint-disable-line react-hooks/exhaustive-deps
   // เส้นใกล้ช่วงที่เลือกใช้ภาพตรงเฟรมที่ชี้ (BUGS ข้อ 175.22) ยังไม่มีใช้เฟรมข้าง ๆ แล้วภาพคีย์เฟรม
   const hf = hover ? frameAt(hover.ms) : 0;
   const fexact = hover && p.exactFrames ? framePeek(p.movie, hf) : null;
-  const exact = p.exactFrames ? fexact : hover ? trick ?? cachedPeek(p.movie, hover.key) : null;
+  const exact = p.exactFrames ? fexact : hover ? trick ?? (p.rough ? null : cachedPeek(p.movie, hover.key)) : null;
   // ภาพตรงจุดยังไม่มา ขึ้นกล่องรอพร้อมตัวหมุน ไม่เอาภาพของจุดอื่นที่ใกล้ที่สุดมาแทน ภาพนั้นอาจเป็นคนละฉาก ดูแล้วเข้าใจผิด
   // (BUGS ข้อ 175.43 "ซีนที่มีวงกลมหมุนโหลด ไม่ใช่ซีนที่กำลังดูอยู่ตอนนี้ มันจะเข้าใจผิด")
   const img = exact;
@@ -126,6 +128,7 @@ export default function Timeline(p: TimelineProps) {
     // เส้นชี้ตำแหน่งตอนชี้อยู่ตรงเวลาของภาพที่เห็น (ไม่ใช่ตรงเมาส์) กดแล้วช่วงตกตรงเส้นนั้น ขีดไม่เลื่อนหลังกด และภาพหลังกดตรงภาพตอนชี้
     // (BUGS ข้อ 203.60.3 รอบก่อนแก้ข้อ 203.60 ด้วยการกดไปตรงเมาส์เมื่อภาพห่างเกิน 2 จุด ได้ภาพจริงคนละภาพกับภาพตอนชี้ ปัญหาข้อ 186 กลับมา)
     if (tf != null) return Math.max(0, Math.min(p.durMs, tf - off + half));
+    if (p.rough) return ms;
     const k = keyBefore(frameAt(ms));
     return cachedPeek(p.movie, k) ? p.fr.timeAt(k) + half : ms;
   };

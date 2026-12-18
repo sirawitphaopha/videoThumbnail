@@ -94,7 +94,7 @@ const noHScroll = (p) => p.evaluate(() => { const m = document.querySelector(".m
 {
   const p = await page();
   const items = await p.evaluate(() => [...document.querySelectorAll("[data-navbar] .nav .navtxt")].map((x) => x.textContent.trim()));
-  check("28.9 เมนูซ้ายมี ดูหนัง กับ เฟรม ต่อจากชั้นวางหนัง", items[0] === "ชั้นวางหนัง" && items[1] === "ดูหนัง" && items[2] === "เฟรม", items.slice(0, 4).join(" "));
+  check("28.9 เมนูซ้ายมี ดูหนัง กับ เฟรม ติดกันหลังกลุ่มชั้นวาง", items[0] === "ชั้นวางหนัง" && items.indexOf("ดูหนัง") > 0 && items.indexOf("เฟรม") === items.indexOf("ดูหนัง") + 1, items.slice(0, 4).join(" "));
   await nav(p, "ดูหนัง"); await sleep(400);
   check("หน้าดูหนังตอนยังไม่เปิดหนัง มีจุดลากไฟล์", !!(await p.$("[data-watchstart] [data-wdrop]")));
   await shot(p, "01-ดูหนัง-เริ่ม");
@@ -124,19 +124,19 @@ const noHScroll = (p) => p.evaluate(() => { const m = document.querySelector(".m
   await p.mouse.move(hb.x + 3, hb.y + 5); await p.mouse.down(); await p.mouse.move(bar.x + bar.width * 0.95, hb.y + 5, { steps: 6 }); await p.mouse.up(); await sleep(200);
   const r2 = await p.evaluate(() => window.__watch().range);
   check("28.11 ลากปลายช่วงไกลแค่ไหน ช่วงก็ยาวไม่เกิน 10 วินาที (240 เฟรม) และปลายอีกข้างตามมา", r2 && r2.b - r2.a + 1 <= 240 && r2.b - r2.a + 1 >= 236 && r2.a > r1.a, JSON.stringify(r2));
-  check("ข้อความช่วงที่เลือกอยู่บรรทัดเดียว", await p.$eval("[data-wrangeinfo]", (e) => e.scrollWidth <= e.clientWidth + 1 && /ช่วงที่เลือก/.test(e.textContent)));
+  check("ข้อความช่วงที่เลือกอยู่บรรทัดเดียว", await p.$eval("[data-wrangeinfo]", (e) => e.getClientRects().length === 1 && /^ช่วง .* ถึง .* วินาที$/.test(e.textContent)));
   const wb = await (await p.$("[data-wbox]")).boundingBox();
   await p.mouse.click(wb.x + wb.width / 2, wb.y + wb.height / 2, { button: "right" }); await sleep(500);
   const menu = await p.evaluate(() => [...document.querySelectorAll("[data-watchmenu] [role=menuitem], [data-watchmenu] button")].map((x) => x.textContent.trim()).filter(Boolean));
   check("คลิกขวาบนภาพมีตั้งจุด แตกเฟรม แตกทั้งฉาก บันทึก คัดลอก หัวใจ ดูในโปรแกรมข้างนอก", ["ตั้งจุดเริ่มตรงนี้", "ตั้งจุดจบตรงนี้", "แตกเฟรมช่วงนี้", "แตกเฟรมทั้งฉากนี้", "บันทึกเฟรมนี้", "คัดลอกภาพ", "ดูในโปรแกรมข้างนอก"].every((x) => menu.some((m) => m.includes(x))), menu.join("|"));
-  check("BUGS ข้อ 134 ข้อ ② เมนูทับภาพแล้วขึ้นภาพนิ่งของ mpv แทน", !!(await p.$("[data-wbox] img[data-mpvstill='1']")));
+  check("BUGS ข้อ 175.67 เมนูทับภาพ หนังเล่นต่อรอบเมนู ไม่ขึ้นภาพนิ่งแทน", !(await p.$("[data-wbox] img[data-mpvstill='1']")));
   await shot(p, "03-ดูหนัง-คลิกขวา");
   check("ไฟล์ที่ไม่อยู่บนชั้นวาง ข้อกดหัวใจจางพร้อมเหตุผล", await p.evaluate(() => [...document.querySelectorAll("[data-watchmenu] *")].some((x) => /หัวใจ/.test(x.textContent) && (x.getAttribute("aria-disabled") === "true" || x.title?.includes("ชั้นวาง")))));
   await p.keyboard.press("Escape"); await sleep(400);
   // ผู้ช่วยตรวจทาน ข้อ 6 คลิกขวาตอนเล่นอยู่ หนังหยุด งานในเมนูใช้เฟรมที่เห็น
   await p.click("[data-wplay]"); await sleep(500);
   await p.mouse.click(wb.x + wb.width / 2, wb.y + wb.height / 2, { button: "right" }); await sleep(400);
-  check("ตรวจทาน 6 คลิกขวาตอนเล่นอยู่ หนังหยุดชั่วคราว", (await p.evaluate(() => window.__watch().playing)) === false && (await p.$eval("[data-wplay]", (e) => e.dataset.wplay)) === "play");
+  check("BUGS ข้อ 175.47 คลิกขวาตอนเล่นอยู่ หนังเล่นต่อ", (await p.evaluate(() => window.__watch().playing)) === true);
   await p.keyboard.press("Escape"); await sleep(300);
   check("ปิดเมนูแล้วภาพนิ่งออก", !(await p.$("[data-wbox] img[data-mpvstill='1']")));
   check("แถวปุ่มใต้ภาพไม่มีชิ้นทับกันที่ 1280 × 800", (await overlaps(p, "[data-wbar] .wrow > .wgrp > *")).length === 0, (await overlaps(p, "[data-wbar] .wrow > .wgrp > *")).join(", "));
@@ -274,8 +274,8 @@ const noHScroll = (p) => p.evaluate(() => { const m = document.querySelector(".m
   check("28.24.10 ชั้นวางขึ้นหัวใจพร้อมจำนวน", (await p.$$eval(`[data-mid='${m}'] [data-likeb]`, (e) => e.map((x) => x.dataset.likeb))).join() === "1");
   check("28.24.7 แผงขวาของชั้นวางมีการ์ดเฟรมที่ชอบ", !!(await p.$("[data-detail-frames] [data-glike]")));
   await shot(p, "12-ชั้นวาง-หัวใจ");
-  await p.evaluate(() => { const dd = document.querySelector("[data-star-filter] button"); dd?.click(); }); await sleep(300);
-  await p.evaluate(() => [...document.querySelectorAll("[role=option], .ddopt, li")].find((x) => x.textContent.trim().startsWith("มีเฟรมที่ชอบ"))?.click()); await sleep(400);
+  await p.click("[data-shelfsort]"); await sleep(300); await p.evaluate(() => [...document.querySelectorAll("[data-shelfsortmenu] button, [data-shelfsortmenu] [role=menuitem]")].find((x) => /ดาว|คะแนน/.test(x.textContent))?.click()); await sleep(300);
+  await p.evaluate(() => [...document.querySelectorAll("[role=menuitem], [role=menuitemradio], .mm button")].find((x) => x.textContent.trim().startsWith("มีเฟรมที่ชอบ"))?.click()); await sleep(400);
   const shown = await p.$$eval("[data-mid]", (e) => e.length);
   check("28.20 กรองชั้นวางเฉพาะเรื่องที่มีเฟรมที่ชอบ", shown === 1, String(shown));
   // หน้าตั้งค่า

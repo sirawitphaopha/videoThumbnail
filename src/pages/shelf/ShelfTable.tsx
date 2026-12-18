@@ -11,7 +11,8 @@ import { kb } from "../../lib/popup";
 import HoverBig from "../../components/HoverBig";
 import { ftLook } from "../../lib/ftypes";
 import { Hl, LikeMark, LinkMark, byName, tracks } from "./common";
-import { Stars } from "./ShelfGrid";
+import { artRatio } from "../../lib/coverRatio";
+import { Stars } from "./bookParts";
 
 /* ---------- มุมมองตาราง (ต้นแบบบรรทัด 510–557) ---------- */
 type Col = "name" | "size" | "video" | "audio" | "subs" | "status";
@@ -115,7 +116,7 @@ export function ShelfTable(p: { multi?: Set<string>; size: "s" | "m" | "l"; list
             return (
               <tr key={m.id} className={(m.id === p.selId ? "sel" : "") + (p.multi?.has(m.id) ? " multi" : "") + (m.missing ? " missing" : "")} {...kb(() => p.onSel(m.id))} aria-selected={m.id === p.selId} data-mid={m.id}>
                 {/* ชี้รูปขึ้นภาพใหญ่ ตัวเดียวกับหน้าจับคู่ปก (พี่กันสั่ง 9 พ.ย. 2569 "เอาเมาส์ชี้ที่รูป จะ popup ภาพขึ้นมาดู") */}
-                <td>{src ? <HoverBig src={src} ratio={m.coverAspect || 2 / 3} name={m.name}><img className={"th" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt="" loading="lazy" /></HoverBig> : <NoCoverTh m={m} on={p.showFrames} />}</td>
+                <td>{src ? <HoverBig src={src} ratio={m.coverAspect || 2 / 3} name={m.name}><img className={"th" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "") + (p.javMap ? " jav" : "")} style={p.javMap ? { aspectRatio: (m.coverAspect ?? 0) >= 1 ? m.coverAspect! : artRatio(m.coverAspect, true) } : undefined} src={src} alt="" loading="lazy" /></HoverBig> : <NoCoverTh m={m} on={p.showFrames} />}</td>
                 {(() => { const j = p.javMap?.[m.id]; return j ? (
                   <td title={`${m.name}.${m.ext}`} data-jav-row>
                     <div className="lvjav-code">{m.shownLink ? <LinkMark /> : null}<b>{j.code || m.name}</b>{j.releaseDate && <span className="small">วางขาย {j.releaseDate}</span>}</div>

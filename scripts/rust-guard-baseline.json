@@ -456,12 +456,19 @@
    "allowFile": 1,
    "allowLine": 0
   },
+  "video/mpvplay/open.rs": {
+   "unwrap": 0,
+   "expect": 0,
+   "unsafe": 23,
+   "allowFile": 0,
+   "allowLine": 0
+  },
   "video/mpvplay.rs": {
    "unwrap": 0,
    "expect": 0,
-   "unsafe": 28,
+   "unsafe": 5,
    "allowFile": 1,
-   "allowLine": 2
+   "allowLine": 0
   },
   "video/mpvwatch.rs": {
    "unwrap": 0,

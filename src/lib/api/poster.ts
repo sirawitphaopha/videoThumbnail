@@ -5,7 +5,7 @@ import type { RenameProblem } from "./types";
 
 /* ---------- หน้าใส่โปสเตอร์ (poster.rs · poster_image.rs) ---------- */
 /** mode crop ตัดให้พอดี 2:3 · pad เติมขอบ · original ตามรูปเดิม คงสัดส่วน (ปกแนวนอนเป็นแนวนอน) */
-export type Geometry = { rotate: 0 | 90 | 180 | 270; flip: boolean; mode: "crop" | "pad" | "original"; x: number; y: number; w: number; h: number; pad: string; tilt?: number; aspect?: string };
+export type Geometry = { rotate: 0 | 90 | 180 | 270; flip: boolean; mode: "crop" | "pad" | "original" | "free"; x: number; y: number; w: number; h: number; pad: string; tilt?: number; aspect?: string };
 export type PosterInfo = {
   path: string; name: string; ext: string; attachable: boolean; width: number; height: number;
   aspect: string; twoThree: boolean; preview: string; fileSize: number; exif: number; icc: boolean; crop: [number, number, number, number];

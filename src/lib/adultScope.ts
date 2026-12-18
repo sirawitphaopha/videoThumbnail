@@ -14,7 +14,8 @@ export function scopeRules(s: Pick<Settings, "folders"> & { adultFolders?: strin
   const roots: { p: string; scope: Scope }[] = [
     ...(s?.folders ?? []).map((p) => ({ p: norm(p), scope: "regular" as Scope })),
     ...(s?.adultFolders ?? []).map((p) => ({ p: norm(p), scope: "adult" as Scope })),
-  ].sort((a, b) => b.p.length - a.p.length);
+    // โฟลเดอร์เดียวกันตั้งไว้ทั้งสองคลัง ถือเป็นคลังผู้ใหญ่ เดิมคลังปกติชนะ หนังผู้ใหญ่ทั้งโฟลเดอร์ค้างอยู่ชั้นวางปกติ (BUGS ข้อ 698)
+  ].sort((a, b) => b.p.length - a.p.length || (a.scope === b.scope ? 0 : a.scope === "adult" ? -1 : 1));
   return { roots, override: s?.javScopeOverride ?? {}, hasAdult: (s?.adultFolders?.length ?? 0) > 0 || Object.values(s?.javScopeOverride ?? {}).includes("adult") };
 }
 export type ScopeRules = ReturnType<typeof scopeRules>;

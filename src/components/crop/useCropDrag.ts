@@ -52,7 +52,7 @@ export function useCropDrag(hk: Cr0) {
   const setZoom = (z: number) => setView((v) => { const nz = Math.min(4, Math.max(1, z)); const L = layout(info, { ...v, z: nz }, ar); return { ...v, z: nz, ...clampCenter(v.cx, v.cy, L) }; });
   const turn = (by: 90 | -90) => setView((v) => ({ ...START, flip: v.flip, tilt: v.tilt, rotate: (((v.rotate + by) % 360) + 360) % 360 as View["rotate"] }));
   const setTilt = (d: number) => setView((v) => ({ ...v, tilt: Math.min(15, Math.max(-15, Math.round(d * 2) / 2)) }));
-  const cropping = wideSlot || mode === "crop";
+  const cropping = wideSlot || mode === "crop" || mode === "free";
   const [short, setShort] = useState(() => window.innerHeight < SHORT_WINDOW);
   useEffect(() => {
     const on = () => setShort(window.innerHeight < SHORT_WINDOW);

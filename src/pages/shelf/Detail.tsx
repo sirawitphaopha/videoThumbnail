@@ -26,7 +26,8 @@ import { IcSearch, IcDownload, IbSave, IbTrash, IbNext, IcCheck, IbPencil, IcMix
 import { useSettings } from "../../lib/settings";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { Hl, baseName, tracks } from "./common";
-import { Stars } from "./ShelfGrid";
+import { artRatio } from "../../lib/coverRatio";
+import { Stars } from "./bookParts";
 import CtxMenu from "../../components/CtxMenu";
 import { actressLabel, saveCoverAs, useJavMeta } from "../../lib/javMeta";
 import { JavDetailCard } from "./JavParts";
@@ -80,7 +81,7 @@ export function Detail(p: { m: Movie; adult?: boolean; /** ตัวกรอง
       </div>
       {src && imgOk ? (
         <div className={"dcover" + (other ? " flip" : "")} onContextMenu={(e) => { if (p.adult && (javMeta?.coverUrl || actNames.length > 0)) { e.preventDefault(); setCoverCtx({ x: e.clientX, y: e.clientY }); } }}>
-          <HoverBig noPop clickOpen className="dpbig" src={src} name={m.name} view={linkedView} original={originalView}><img className={"dposter" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} src={src} alt={"โปสเตอร์ " + m.name} onError={() => setImgOk(false)} /></HoverBig>
+          <HoverBig noPop clickOpen className="dpbig" src={src} name={m.name} view={linkedView} original={originalView}><img className={"dposter" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")} style={(m.coverAspect ?? 0) < 1 ? { width: 300 * artRatio(m.coverAspect, p.adult) } : { maxWidth: 300 * m.coverAspect! }} src={src} alt={"โปสเตอร์ " + m.name} onError={() => setImgOk(false)} /></HoverBig>
           {other && (
             <button type="button" className="dcover-next" onClick={() => setFlip((f) => !f)} aria-label={(m.coverAspect ?? 0) >= 1 ? "ดูปกตั้ง" : "ดูปกนอน"} title={(m.coverAspect ?? 0) >= 1 ? "ถัดไป ดูปกตั้ง" : "ถัดไป ดูปกนอน"} data-dcover-next>
               <IbNext size={16} />
@@ -383,7 +384,7 @@ function StatusCard({ m, reminder, onCheck, onPoster }: { m: Movie; reminder: nu
     return <div className="stat bad"><CardIcon kind="bad" /><div><b>หาไฟล์ไม่เจอ</b><Phr>{"ไดรฟ์อาจถอดออกอยู่  ให้เสียบไดรฟ์แล้วกดอ่านโฟลเดอร์ใหม่"}</Phr></div></div>;
   }
   if (m.error) {
-    return <div className="stat warn"><CardIcon kind="warn" /><div><b>อ่านข้อมูลไฟล์ไม่ได้</b>{m.error}</div></div>;
+    return <div className="stat bad"><CardIcon kind="bad" /><div><b>อ่านข้อมูลไฟล์ไม่ได้</b>{m.size === 0 ? "ไฟล์ว่างเปล่า 0 ไบต์ ต้องหาไฟล์ใหม่" : m.error}</div></div>;
   }
   const k = kindOf(m, reminder);
   if (k === "bad") {

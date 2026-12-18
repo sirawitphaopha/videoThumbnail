@@ -35,7 +35,7 @@ export default function CropDialog(p: CrProps) {
         <span style={{ position: "relative", width: `calc(100% - ${SW + 12}px)`, flex: "none", alignSelf: "stretch", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, paddingLeft: 12 }}>
           <span aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: -10, width: 1, background: "var(--line)" }} />
           <span className="small" style={{ fontWeight: 400, display: "flex", gap: 12, flex: "none", whiteSpace: "nowrap" }}>{!p.link && <span>{name}</span>}<span>ขนาด <span className="nw">{info.width} × {info.height} px</span></span><span>{/* พอดีปก บอกเฉพาะช่องปกตั้ง · ช่องปกนอนรูป 2 : 3 ต้องครอปเป็น 16 : 9 อยู่ดี (เจอตอนตรวจภาพ BUGS ข้อ 32) */}{info.aspect === "2 : 3" ? (wideSlot ? "สัดส่วน 2 : 3" : "สัดส่วน 2 : 3 พอดีปก") : /^รูป/.test(info.aspect) ? "เป็น" + info.aspect : info.aspect}</span></span>
-          {p.onDetail && <button type="button" className="btn btn-ghost btn-sm" style={{ flex: "none" }} onClick={() => p.onDetail?.({ x: geo.x, y: geo.y, w: geo.w, h: geo.h })} data-crop-detail><IbCrop size={14} />ครอปละเอียด</button>}
+          {p.onDetail && <button type="button" className="btn btn-ghost btn-sm" style={{ flex: "none" }} onClick={() => p.onDetail?.(geo)} data-crop-detail><IbCrop size={14} />ครอปละเอียด</button>}
         </span>
       </span>
     } actions={<>

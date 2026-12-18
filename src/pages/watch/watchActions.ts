@@ -11,11 +11,10 @@ export type WatchActIn = { w: ReturnType<typeof useWatchSt>; fr: Framerate | nul
 export function watchActions({ w, fr, count, durMs, frame, opened, opening }: WatchActIn) {
   const ready = !!opened.current && !opening;
   const seekMs = (ms: number, exact = true) => {
-    const t = w.table;
-    if (!t || !fr) return;
+    if (!w.movie || durMs <= 0) return;
     const m = Math.max(0, Math.min(durMs, ms));
     setWatch({ posMs: m, startMs: m });
-    if (opened.current) void vidApi.watchSeek(fileSec(t, m), exact).catch(() => {});
+    if (opened.current) void vidApi.watchSeek(fileSec(w.table, m), exact).catch(() => {});
   };
   const seekFrame = (n: number) => { if (fr) seekMs(fr.timeAt(Math.max(0, Math.min(count - 1, n)))); };
   const toggle = () => { if (!opened.current) return; const now = getWatch().playing; setWatch({ playing: !now }); void vidApi.watchPause(now).catch(() => {}); };

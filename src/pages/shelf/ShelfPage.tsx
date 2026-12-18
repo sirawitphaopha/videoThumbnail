@@ -24,7 +24,11 @@ import { useSkelPreview } from "../../lib/skelPreview";
 import { requestSettingsSec } from "../../lib/drives";
 import { IcSettings } from "../../components/icons";
 import { CoverFilter, JAV_SORTS, LinkMark, StarFilter, coverFrom, passStars } from "./common";
-import { ShelfGrid, SkeletonShelf } from "./ShelfGrid";
+import { ShelfGrid } from "./ShelfGrid";
+import { JavGrid } from "./JavGrid";
+import { useCoverRefresh } from "../../lib/coverRefresh";
+import { SkeletonShelf, type GridProps } from "./bookParts";
+import { javSlot } from "../../lib/coverRatio";
 import { ShelfTable } from "./ShelfTable";
 import { Detail } from "./Detail";
 import { emptyNote } from "./ShelfEmpty";
@@ -67,6 +71,7 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
     const want = adult ? "adult" : "regular";
     return allMovies.filter((m) => scopeOf(m, rules) === want);
   }, [allMovies, rules, adult]);
+  useCoverRefresh(adult, movies);
   const toast = useToast();
   const skelPreview = useSkelPreview();
   const [query, setQuery] = useState("");
@@ -135,6 +140,8 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
         <SortMenu sort={sort} onSort={(v) => update({ sort: v as typeof sort })} star={star} onStar={setStar} showStar={movies.length > 0} extra={adult ? JAV_SORTS : undefined} />
       </div>
   );
+  // ค่าที่ชั้นวางปกติกับชั้นหนังผู้ใหญ่รับเหมือนกัน (BUGS ข้อ 694.6)
+  const grid: GridProps = { multi: mm.multi, list: list, size: size, selId: selected?.id ?? null, onSel: (id) => setSel(selected?.id === id ? null : id), used: found.used, reminder: reminder, showNames: onlyImages ? false : (settings?.showNames ?? true), showDots: onlyImages ? false : (settings?.showDots ?? true), showFrames: settings?.showFrames ?? false, pending: scanning && !query && progress ? Math.max(0, progress.total - movies.length) : 0 };
   return (
     <>
       {ttl && createPortal(top, ttl)}
@@ -200,12 +207,9 @@ export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, on
             </div>
           ) : (emptyNote({ scanning, skelPreview, movies, folders, missingFolders, query, setQuery, list, found, filter, setFilter, star, setStar, scan,
             goFolders: () => { requestSettingsSec(adult ? "adult" : "folders"); onPage("settings"); } }) ?? ((scanning && movies.length === 0) || skelPreview ? (
-            <SkeletonShelf size={size} />
+            <SkeletonShelf size={size} ratio={adult ? javSlot("tall") : undefined} />
           ) : view === "grid" ? (
-            <ShelfGrid multi={mm.multi} list={list} size={size} selId={selected?.id ?? null} onSel={(id) => setSel(selected?.id === id ? null : id)} used={found.used} reminder={reminder}
-              showNames={onlyImages ? false : (settings?.showNames ?? true)} showDots={onlyImages ? false : (settings?.showDots ?? true)} showFrames={settings?.showFrames ?? false}
-              pending={scanning && !query && progress ? Math.max(0, progress.total - movies.length) : 0}
-              adult={adult} javMap={adult ? jav.map : undefined} javNameMode={javNameMode} javFavActresses={javFavs} />
+            adult ? <JavGrid {...grid} orient={orient} javMap={jav.map} javNameMode={javNameMode} javFavActresses={javFavs} /> : <ShelfGrid {...grid} />
           ) : (
             <ShelfTable multi={mm.multi} size={size} list={list} selId={selected?.id ?? null} onSel={(id) => setSel(selected?.id === id ? null : id)} used={found.used} reminder={reminder} showFrames={settings?.showFrames ?? false} javMap={adult ? jav.map : undefined} javNameMode={javNameMode} />
           )))}

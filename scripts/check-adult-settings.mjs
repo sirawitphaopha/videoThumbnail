@@ -37,7 +37,7 @@ try {
     const b = r?.querySelector("button.infob");
     if (!b) return { btn: false };
     b.click(); await new Promise((ok) => setTimeout(ok, 400));
-    const t = document.querySelector("[role=tooltip], [role=dialog]");
+    const t = document.querySelector(".infotip");
     const txt = t ? t.textContent : "";
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     return { btn: true, hep: txt.includes("เฮปเบิร์น"), kun: txt.includes("คุนเร"), small: (r.querySelector(".small")?.textContent || "") };`);

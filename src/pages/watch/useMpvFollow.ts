@@ -2,7 +2,7 @@
    ทุก 80 ms วางกรอบภาพให้ตรงกล่อง ถามเวลาที่เล่นถึง ส่งความดัง · ของลอยทับกรอบเจาะช่องในภาพ mpv หรือขึ้นภาพนิ่งแทน (mpvView.ts) */
 import { useEffect, type MutableRefObject } from "react";
 import { thumbUrl, vidApi, type MpvRect } from "../../lib/api";
-import { mpvGeomOf, mpvStill, sameGeom } from "../../lib/mpvView";
+import { mpvGeomOf, mpvStill, onNudgeMpv, sameGeom } from "../../lib/mpvView";
 import { firstMs, getWatch, setWatch } from "../../lib/watchJob";
 
 /** โหลดภาพให้ถอดเสร็จก่อนขึ้นจอ · โหลดไม่ได้ก็ไปต่อ */
@@ -75,7 +75,8 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
     // กรอบกำลังขยับ (กดย่อขยายเมนูซ้าย หน้าต่างเปลี่ยนขนาด) วางตามทุกเฟรมจอจนนิ่ง 8 เฟรม
     // (BUGS ข้อ 175.36 เดิมวางทุก 80 ms เมนูหดขยาย 0.2 วินาที ภาพหนังขยับได้ราวสามครั้งเป็นจังหวะกระโดด)
     let raf = 0, still = 0, until = 0;
-    const ready = () => !!getWatch().table && opened.current === getWatch().movie;
+    // ไม่รอตารางเฟรม หนังเล่นแล้วกรอบภาพ เวลา ความดัง ต้องตามทันที (BUGS ข้อ 682.2)
+    const ready = () => !!getWatch().movie && opened.current === getWatch().movie;
     const follow = () => {
       raf = 0;
       if (!ready()) return;
@@ -106,9 +107,9 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
       }
     });
     mo.observe(document.body, { childList: true, subtree: true });
+    onNudgeMpv(() => { if (ready()) { place(); startFollow(); } });
     const id = window.setInterval(() => {
-      const t = getWatch().table;
-      if (!t || opened.current !== getWatch().movie || busy) return;
+      if (!ready() || busy) return;
       if (!raf && place()) startFollow();
       const v = getWatch().volume;
       if (v !== vol) { vol = v; void vidApi.mpvVolume(v).catch(() => {}); }
@@ -118,10 +119,10 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
         if (opened.current !== getWatch().movie) return;
         const p: { posMs?: number; playing?: boolean; drop?: number } = { playing: !s.paused && !s.eof };
         if ((s.drop ?? 0) !== getWatch().drop) p.drop = s.drop ?? 0;
-        if (s.t != null) p.posMs = Math.max(0, firstMs(t, s.t));
+        if (s.t != null) p.posMs = Math.max(0, firstMs(getWatch().table, s.t));
         if (p.posMs !== getWatch().posMs || p.playing !== getWatch().playing || p.drop != null) setWatch(p);
       }, () => { busy = false; });
     }, 80);
-    return () => { live = false; document.documentElement.classList.remove("mpv-live"); window.clearInterval(id); cancelAnimationFrame(raf); mo.disconnect(); waitCls(false); holeCls(false); void vidApi.mpvHoles([]).catch(() => {}); document.removeEventListener("transitionrun", onTrans); document.removeEventListener("animationstart", onAnim); window.removeEventListener("resize", onTrans); };
+    return () => { live = false; onNudgeMpv(null); document.documentElement.classList.remove("mpv-live"); window.clearInterval(id); cancelAnimationFrame(raf); mo.disconnect(); waitCls(false); holeCls(false); void vidApi.mpvHoles([]).catch(() => {}); document.removeEventListener("transitionrun", onTrans); document.removeEventListener("animationstart", onAnim); window.removeEventListener("resize", onTrans); };
   }, [active]);
 }

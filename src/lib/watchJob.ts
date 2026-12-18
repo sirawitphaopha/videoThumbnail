@@ -59,9 +59,10 @@ export function watchRate(t: VidTable | null = st.table): Framerate | null {
   return f;
 }
 
-/** เวลาในไฟล์ (วินาทีนับจาก start_time แบบ mpv) จากเวลานับจากเฟรมแรก และกลับกัน */
-export const fileSec = (t: VidTable, ms: number) => Math.max(0, (ms + t.base) / 1000 - t.start);
-export const firstMs = (t: VidTable, sec: number) => sec * 1000 + t.start * 1000 - t.base;
+/** เวลาในไฟล์ (วินาทีนับจาก start_time แบบ mpv) จากเวลานับจากเฟรมแรก และกลับกัน
+    ตารางเฟรมยังไม่มา ใช้เวลาของ mpv ตรง ๆ ต่างจากจริงไม่กี่เฟรม หน้าดูหนังใช้ได้ตั้งแต่เริ่มเล่น (BUGS ข้อ 682.2) */
+export const fileSec = (t: VidTable | null, ms: number) => Math.max(0, t ? (ms + t.base) / 1000 - t.start : ms / 1000);
+export const firstMs = (t: VidTable | null, sec: number) => (t ? sec * 1000 + t.start * 1000 - t.base : sec * 1000);
 
 /* ---------------------------------------------------------------- เปิดหนัง */
 
@@ -100,8 +101,9 @@ export function watchOpen(movie: string, id: string | null = null, startMs = 0, 
 
 /** จำตำแหน่งที่ดูถึงของเรื่องที่เปิดอยู่ (BUGS ข้อ 256.1) */
 function keepResume() {
-  if (!st.movie || !st.table) return;
-  saveResume(st.movie, st.posMs, st.table.times[st.table.times.length - 1] ?? 0);
+  if (!st.movie) return;
+  // ตารางเฟรมยังไม่มาก็จำ ใช้ความยาวจากไฟล์แทน เดิมปิดก่อนอ่านเวลาครบแล้วไม่จำ (BUGS ข้อ 682.2)
+  saveResume(st.movie, st.posMs, st.table ? st.table.times[st.table.times.length - 1] ?? 0 : st.dur * 1000);
 }
 // เล่นอยู่จำทุก 5 วินาที โปรแกรมปิดกลางเรื่องก็ยังดูต่อได้
 if (inApp) setInterval(() => { if (st.playing) keepResume(); }, 5_000);
@@ -121,7 +123,7 @@ async function loadTable() {
     const t = await vidApi.table(movie);
     if (st.movie === movie) setWatch({ table: t, load: "ok" });
   } catch (e) {
-    if (st.movie === movie) setWatch({ load: "err", err: String(e) === "stopped" ? "การอ่านเวลาของเฟรมถูกหยุด ลองเปิดใหม่อีกครั้ง" : String(e) });
+    if (st.movie === movie) setWatch({ load: "err", err: String(e) === "stopped" ? "ปุ่มทีละเฟรมยังใช้ไม่ได้ ลองใหม่อีกครั้ง" : String(e) });
   }
 }
 export const watchRetry = () => { if (st.movie && st.load !== "busy") void loadTable(); };

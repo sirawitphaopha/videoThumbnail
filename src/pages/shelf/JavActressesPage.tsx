@@ -12,7 +12,8 @@ import { actressIs, canonName, favPeople } from "../../lib/actressAlias";
 import JavActressBar, { NO_ACT_FILTER, type ActFilter } from "./JavActressBar";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { useSettings } from "../../lib/settings";
-import { ShelfGrid, withCover } from "./ShelfGrid";
+import { withCover } from "./ShelfGrid";
+import { JavGrid } from "./JavGrid";
 import { ShelfTable } from "./ShelfTable";
 import JavActressesView from "./JavActressesView";
 import JavActressDetail from "./JavActressDetail";
@@ -149,7 +150,7 @@ export default function JavActressesPage(p: {
                   <div style={{ fontSize: 14 }}>ไม่พบหนังของ {selActress} ในคลังหนังผู้ใหญ่</div>
                 </div>
               ) : view === "grid" ? (
-                <ShelfGrid
+                <JavGrid
                   list={actressMovies}
                   size={size}
                   selId={selMovie}
@@ -160,7 +161,7 @@ export default function JavActressesPage(p: {
                   showDots={!onlyImages}
                   showFrames={settings?.showFrames ?? false}
                   pending={0}
-                  adult
+                  orient={orient}
                   javMap={jav.map}
                   javNameMode={mode}
                   javFavActresses={favs}

@@ -267,9 +267,9 @@ await p.evaluate(() => { const x = [...document.querySelectorAll("[data-navbar] 
 await p.waitForTimeout(800);
 await p.evaluate(() => [...document.querySelectorAll(".book")].find((b) => b.textContent.includes("NHDTC-272"))?.click());
 await p.waitForTimeout(800);
-const chips = await p.evaluate(() => [...document.querySelectorAll("[data-jav-chip-act]")].map((b) => ({ t: b.textContent, al: b.querySelector("[data-jav-chip-alias]")?.textContent ?? "", title: b.title.split("\n")[0] })));
+const chips = await p.evaluate(() => [...document.querySelectorAll("[data-jav-chip-act]")].map((b) => ({ t: b.textContent, al: b.querySelector("[data-jav-chip-alias]")?.textContent ?? "", title: b.title })));
 const kf = chips.find((c) => c.t.startsWith("Kurimiya Futaba"));
-check("584.46 ชิป Kurimiya Futaba ต่อชื่อเก่าในวงเล็บ ชี้แล้วเห็นชื่ออื่นทุกชื่อ", kf?.al === "(Mochino Yogi +1)" && kf.title === "ชื่ออื่น Mochino Yogi, Shitara Yuuhi", chips);
+check("584.46 ชิป Kurimiya Futaba ต่อชื่อเก่าในวงเล็บ ชี้แล้วเห็นชื่ออื่นทุกชื่อ", kf?.al === "(Mochino Yogi +1)" && kf.title.includes("ชื่ออื่น Mochino Yogi, Shitara Yuuhi"), chips);
 check("584.46 นักแสดงที่ไม่มีชื่ออื่นไม่มีวงเล็บ", chips.find((c) => c.t.startsWith("Mizuki Mei"))?.al === "", chips);
 const tog = await p.evaluate(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); const q = () => [...document.querySelectorAll("[data-jav-chip-act]")].find((b) => b.textContent.startsWith("Mizuki Mei")); const clr = () => document.querySelector("[data-jav-clear-filter]"); const out = { c0: clr()?.getAttribute("aria-disabled") }; q().click(); await w(400); out.p1 = q()?.getAttribute("aria-pressed"); out.c1 = clr()?.getAttribute("aria-disabled"); q().click(); await w(400); out.p2 = q()?.getAttribute("aria-pressed"); q().click(); await w(400); clr().click(); await w(400); out.p3 = q()?.getAttribute("aria-pressed"); out.c3 = clr()?.getAttribute("aria-disabled"); return out; });
 check("584.36 กดชิปนักแสดงกรอง กดซ้ำเลิกกรอง", tog.p1 === "true" && tog.p2 === "false", tog);

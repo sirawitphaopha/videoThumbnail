@@ -22,10 +22,11 @@ export function useWatch(active: boolean) {
   const w = useWatchSt();
   const fr = useMemo(() => watchRate(w.table), [w.table]);
   const count = w.table?.times.length ?? 0;
-  const durMs = fr && count ? fr.timeAt(count) : 0;
   const frame = fr ? Math.max(0, Math.min(count - 1, fr.frameAt(w.posMs))) : 0;
   const { movies } = useLibrary();
   const movieRec = w.id ? movies.find((m) => m.id === w.id) ?? null : movies.find((m) => m.path === w.movie) ?? null;
+  // ตารางเฟรมยังไม่มา ใช้ความยาวที่ ffprobe บอกระหว่างอ่าน หรือที่ชั้นวางจำไว้ แถบควบคุมขึ้นตั้งแต่เริ่มเล่น (BUGS ข้อ 682.2)
+  const durMs = fr && count ? fr.timeAt(count) : Math.max(0, (w.dur || movieRec?.duration || 0) * 1000);
   const box = useRef<HTMLDivElement | null>(null);
   const opened = useRef<string | null>(null);
   const geo = useRef<MpvRect | null>(null);
@@ -39,7 +40,7 @@ export function useWatch(active: boolean) {
 
   // ① เปิดหนังใน mpv · ไม่รอตารางเวลาเฟรม เริ่มเล่นได้เลย (BUGS ข้อ 651)
   useEffect(() => {
-    const t = w.table, movie = w.movie;
+    const movie = w.movie;
     if (!active || !movie || opened.current === movie) return;
     let live = true;
     const my = ++openGen;
@@ -54,14 +55,16 @@ export function useWatch(active: boolean) {
       const autoPlayNow = peekAutoPlay();
       const subs = (movieRec?.pairs ?? []).filter((p) => p.kind === "subtitle").map((p) => p.path);
       try {
-        const played = autoPlayNow;
-        const tracks = await vidApi.watchOpen({ movie, t0: t ? fileSec(t, getWatch().startMs) : Math.max(0, getWatch().startMs / 1000), subs, aid: null, sid: null, ...g, volume: getWatch().volume, play: played, prefs: mpvPrefs() });
+        const played = autoPlayNow, at = getWatch().startMs;
+        const tracks = await vidApi.watchOpen({ movie, t0: fileSec(getWatch().table, at), subs, aid: null, sid: null, ...g, volume: getWatch().volume, play: played, prefs: mpvPrefs() });
         // ระหว่างเปิด หน้าถูกซ่อนหรือเปลี่ยนเรื่อง กรอบภาพที่ mpv แสดงแล้วต้องซ่อนและปิดไฟล์ ไม่งั้นค้างทับหน้าอื่น (ผู้ช่วยตรวจทาน ข้อ 3)
         // หน้าใส่กลับแล้วเปิดรอบใหม่อยู่ ไม่ปิดไฟล์ทับรอบใหม่ (BUGS ข้อ 175.99)
         if (!live) { if (my === openGen) { void vidApi.mpvStop(true).catch(() => {}); releaseMpv("watch"); } return; }
         opened.current = movie; geo.current = g;
         setWatch({ tracks, mpvErr: "", playing: played });
         if (autoPlayNow) clearAutoPlay();
+        // ระหว่างเปิดมีคำสั่งไปเวลาอื่น ไปเวลานั้นทันทีที่เปิดเสร็จ เดิมคำสั่งหาย (BUGS ข้อ 682.2)
+        if (getWatch().startMs !== at) void vidApi.watchSeek(fileSec(getWatch().table, getWatch().startMs), true).catch(() => {});
         // ซับกับเสียงข้างไฟล์หนังโหลดตามมาทีหลัง ขอรายการแทร็กซ้ำ (BUGS ข้อ 269.3)
         for (const ms of [1000, 3000]) setTimeout(() => { if (opened.current === movie) refreshTracks(); }, ms);
         // ความเร็วที่เลือกไว้ค้างข้ามเรื่อง สั่ง mpv ซ้ำหลังเปิดไฟล์ (BUGS ข้อ 177.8)
@@ -117,9 +120,8 @@ export function useWatch(active: boolean) {
   }, [w.movie]);
   // สั่งดูเรื่องเดิมตรงเวลาใหม่ (ดูหนังตรงเฟรมจากหน้าเฟรม) ไปเวลานั้น (ผู้ช่วยตรวจทาน ข้อ 4)
   useEffect(() => {
-    const t = w.table;
-    if (!w.seekReq || !t || opened.current !== w.movie) return;
-    void vidApi.watchSeek(fileSec(t, getWatch().startMs), true).catch(() => {});
+    if (!w.seekReq || opened.current !== w.movie) return;
+    void vidApi.watchSeek(fileSec(getWatch().table, getWatch().startMs), true).catch(() => {});
   }, [w.seekReq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ③ ออกจากหน้า หยุด ซ่อนภาพ และปิดไฟล์ (กฎ CLAUDE.md หยุดเล่นแล้วปิดไฟล์ทุกครั้ง ไฟล์หนังไม่ค้างเปิด งานใส่โปสเตอร์หรือห่อ MKV เขียนไฟล์ได้)

@@ -107,7 +107,7 @@ const st = await p.evaluate(() => ({
   pressed: [...document.querySelectorAll("[data-jav-cover-site]")].every((x) => x.getAttribute("aria-pressed") === "true"),
 }));
 check("สวิตช์ ดึงปกจากทุกเว็บให้เลือกเอง ตั้งต้นเปิด", st.collect === "true", st.collect);
-check("ปุ่มเว็บที่เอาปกครบ 19 เว็บ รวม XCITY av-channel เปิดอยู่ทั้งหมด", st.sites.length === 19 && st.sites.includes("XCITY") && st.sites.includes("av-channel") && st.pressed, st);
+check("ปุ่มเว็บที่เอาปกครบ 20 เว็บ รวม XCITY av-channel av-wiki เปิดอยู่ทั้งหมด", st.sites.length === 20 && st.sites.includes("av-wiki") && st.sites.includes("XCITY") && st.sites.includes("av-channel") && st.pressed, st);
 await p.click('[data-jav-cover-site="JavDB"]');
 await p.waitForTimeout(300);
 const off = await p.evaluate(() => ({ patch: window.__setCalls.at(-1), pressed: document.querySelector('[data-jav-cover-site="JavDB"]')?.getAttribute("aria-pressed") }));

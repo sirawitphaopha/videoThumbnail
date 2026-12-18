@@ -2,6 +2,8 @@
    ภาพจาก mpv (หน้าต่างลูกวางทับกล่อง data-vframe) · แถบปุ่ม เส้นเวลา โหมดเลือกช่วง · คลิกขวาบนภาพ ตั้งจุด แตกเฟรม บันทึก คัดลอก หัวใจ
    แตกเฟรม ไปหน้าเฟรม ถ้าเปิดโหมดเลือกช่วงและมีช่วงแล้วแตกเลย ไม่งั้นหน้าเฟรมถามช่วงเวลาอีกครั้ง */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { nudgeMpv } from "../../lib/mpvView";
+import { brokenText } from "../../lib/status";
 import { createPortal } from "react-dom";
 import RangeDialog from "../framegrab/RangeDialog";
 import { rangeAround, type Range } from "../framegrab/grabCalc";
@@ -54,20 +56,35 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   /** ช่องเสียบบนแถบชื่อโปรแกรม (TitleBar.tsx data-ttl-slot) */
   const [ttl, setTtl] = useState<HTMLElement | null>(null);
   useEffect(() => { setTtl(document.querySelector<HTMLElement>("[data-ttl-slot]")); }, []);
-  // เต็มจอแล้วแถบล่างซ่อน เมาส์ไปใกล้ขอบล่าง 140 จุดแถบขึ้น ออกห่างแล้วซ่อนหลัง 0.8 วินาที
+  // เต็มจอแล้วแถบล่างซ่อน เมาส์ถึงขอบล่างแถบขึ้นทับบนภาพ ภาพไม่ย่อ ออกจากแถบแล้วหายทันที แบบ MPC-HC (BUGS ข้อ 701)
   // เปิดเมนูหรือดรอปดาวน์ค้างอยู่แถบไม่ซ่อน (BUGS ข้อ 175.52 "ฟูลสกรีนบ้านเธอมีเเถบข้างล่าง มันควรหายไปไหม")
   const [barOn, setBarOn] = useState(false);
   useEffect(() => {
     if (!full) { setBarOn(false); return; }
-    let t = 0;
+    const busy = () => !!document.querySelector("[data-watch] .wbar :is([role=listbox], [role=menu], .infotip)");
     const mv = (e: MouseEvent) => {
-      const near = e.clientY > innerHeight - 140 || !!document.querySelector("[data-watch] .wbar :is([role=listbox], [role=menu], .infotip)");
-      window.clearTimeout(t);
-      if (near) setBarOn(true); else t = window.setTimeout(() => setBarOn(false), 800);
+      // กดปุ่มเมาส์ค้างอยู่ คือกำลังลากเส้นเวลาหรือความดัง แถบอยู่จนปล่อย
+      if (e.buttons) return;
+      // เมนูคลิกขวาเปิดอยู่ กำลังเลือกในเมนู ข้อล่างสุดอยู่ชิดขอบจอ แถบไม่ขึ้น (BUGS ข้อ 701.2)
+      if (document.querySelector("[data-watchmenu]")) { setBarOn(false); return; }
+      // แถบขึ้นตอนเมาส์ลึกเข้ามา 60 จุด หายตอนพ้นขอบบนของแถบจริง สองเส้นห่างกัน เมาส์ขยับช้า ๆ ตรงขอบแถบไม่กระพริบ (BUGS ข้อ 701.1)
+      const h = document.querySelector<HTMLElement>("[data-watch] .wbar")?.offsetHeight ?? 0;
+      setBarOn(e.clientY >= innerHeight - Math.max(60, h) || busy());
     };
+    const out = (e: MouseEvent) => { if (!e.relatedTarget && !e.buttons && !busy()) setBarOn(false); };
     window.addEventListener("mousemove", mv);
-    return () => { window.removeEventListener("mousemove", mv); window.clearTimeout(t); };
+    document.addEventListener("mouseout", out);
+    return () => { window.removeEventListener("mousemove", mv); document.removeEventListener("mouseout", out); };
   }, [full]);
+  // แถบขึ้นหรือหาย เจาะหรือปิดช่องในภาพของ mpv ก่อนจอวาด แถบกับภาพจึงเปลี่ยนพร้อมกัน
+  useLayoutEffect(() => { nudgeMpv(); }, [full, barOn]);
+  // ปิดหนังหรือออกจากหน้านี้ทั้งที่เต็มจออยู่ ออกจากเต็มจอด้วย ไม่งั้นเมนูซ้ายกับแถบชื่อหายไปทั้งโปรแกรม (BUGS ข้อ 702)
+  const fullHere = useRef(false);
+  useEffect(() => {
+    if (full && active && w.movie) { fullHere.current = true; return; }
+    if (full && fullHere.current) setFull(false);
+    fullHere.current = false;
+  }, [full, active, w.movie]); // eslint-disable-line react-hooks/exhaustive-deps
   /** n เฟรมที่เห็นตอนคลิกขวา งานในเมนูใช้เฟรมนี้ ไม่ใช่เฟรมที่หนังเล่นไปถึง (ผู้ช่วยตรวจทาน ข้อ 6) */
   const [menu, setMenu] = useState<{ x: number; y: number; n: number } | null>(null);
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
@@ -90,7 +107,8 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
     return () => ro.disconnect();
   }, [aspect, !!w.movie]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const open = (path: string, id: string | null) => { watchOpen(path, id ?? movies.find((m) => m.path.toLowerCase() === path.toLowerCase())?.id ?? null); };
+  // เลือกหนังในหน้านี้ (เปิดล่าสุด จากชั้นวาง ลากไฟล์มาวาง เลือกไฟล์) เล่นทันที ไม่ต้องกดเล่นซ้ำ (BUGS ข้อ 695)
+  const open = (path: string, id: string | null) => { watchOpen(path, id ?? movies.find((m) => m.path.toLowerCase() === path.toLowerCase())?.id ?? null, 0, true); };
   const pick = async () => { const p = await pickFile("movie"); if (p) open(p, null); };
   // ลากไฟล์จาก Explorer มาวาง เฉพาะตอนหน้านี้เปิดอยู่
   const openRef = useRef(open); openRef.current = open;
@@ -121,16 +139,26 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   };
   const [ask, setAsk] = useState<Range | null>(null);
   const act = (a: WatchAct, at = frame) => {
-    if (!gm) return;
+    if (!w.movie) return;
+    const path = w.movie;
+    // ข้อที่ไม่ใช้เลขเฟรม ใช้ได้ตั้งแต่เริ่มเล่น ไม่ต้องรอตารางเฟรม (BUGS ข้อ 682.2)
+    if (a === "openOther") return void pick();
+    if (a === "closeMovie") { watchClose(); go.onClosed?.(); return; }
+    if (a === "subFile") return void openSubFile().then((err) => { if (err) toast({ kind: "bad", title: "เปิดไฟล์ซับไม่สำเร็จ", detail: err }); });
+    if (a === "rename") return void askRename(path);
+    if (a === "exitFull") return setFull(false);
+    if (a === "infoPage") return go.onInfo(path, w.id);
+    if (a === "infoPop") return setInfoPop(true);
+    if (a === "av") return go.onAv(path);
+    if (a === "subPage") return go.onSubPage(path);
+    // เมนูเปิดก่อนตารางมา ไม่รู้เลขเฟรมที่คลิก (at ติดลบ) ให้คลิกขวาใหม่ ไม่ทำกับเฟรมผิด
+    if (!gm || at < 0) { toast({ kind: "info", title: gm ? "คลิกขวาที่ภาพอีกครั้ง" : "ข้อนี้ยังไม่พร้อม ลองอีกครั้งในอีกสักครู่", key: "watch-wait-table", ms: 3000 }); return; }
     if (a === "markIn") pg.mark("a", at);
     else if (a === "markOut") pg.mark("b", at);
     else if (a === "grab") grab(false, at);
     else if (a === "grabScene") grab(true, at);
     else if (a === "save") void saveFrames(gm, [itemOf(gm.table, at)], toast);
     else if (a === "copy") void copyFrame(gm, itemOf(gm.table, at), toast);
-    else if (a === "openOther") void pick();
-    else if (a === "closeMovie") { watchClose(); go.onClosed?.(); }
-    else if (a === "subFile") void openSubFile().then((err) => { if (err) toast({ kind: "bad", title: "เปิดไฟล์ซับไม่สำเร็จ", detail: err }); });
     // ส่งไปเป็นปก ถอดภาพเต็ม PNG ของเฟรมนั้นแบบส่วนเลือกช่วง (RestPeek toCover) ไปหน้าใส่โปสเตอร์ทันที หน้านั้นรอภาพเอง (BUGS ข้อ 267)
     else if (a === "cover") {
       let file: string | null = null;
@@ -141,12 +169,6 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       job.catch(() => {});
       go.onCover(gm.movie, job);
     }
-    else if (a === "rename") askRename(gm.movie);
-    else if (a === "exitFull") setFull(false);
-    else if (a === "infoPage") go.onInfo(gm.movie, w.id);
-    else if (a === "infoPop") setInfoPop(true);
-    else if (a === "av") go.onAv(gm.movie);
-    else if (a === "subPage") go.onSubPage(gm.movie);
     else if (a === "like") void setLike(w.id, [{ n: at, ms: gm.table.times[at] ?? 0 }], !pg.movieRec?.likes?.some((l) => l.n === at), toast);
   };
   const outside = (pl: PlayerInfo | null) => {
@@ -157,8 +179,8 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   // คลิกขวาไม่หยุดหนัง เลขเฟรมที่คลิกจำไว้ใน menu.n คำสั่งในเมนูทำกับเฟรมนั้น (BUGS ข้อ 175.47 "คลิกขวาเเล้วหนังหยุดทำไมมมม")
   const openMenu = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (!gm) return;
-    setMenu({ x: e.clientX, y: e.clientY, n: frame });
+    if (!w.movie) return;
+    setMenu({ x: e.clientX, y: e.clientY, n: gm ? frame : -1 });
     refreshTracks();
     if (!players) playerApi.list().then((l) => setPlayers(l.players)).catch(() => setPlayers([]));
   };
@@ -183,7 +205,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
         {th ? <img className="fthumb" src={thumbUrl(th) ?? ""} alt="" /> : <div className="fnote"><IcWatch size={22} /></div>}
         <div style={{ minWidth: 0 }}>
           <div className="nm" title={w.movie}>{name.replace(/\.[^.]+$/, "")}<span className="ext">{name.match(/\.[^.]+$/)?.[0] ?? ""}</span></div>
-          <div className="meta" data-wmeta>{w.table ? `${w.table.w} × ${w.table.h} ${w.table.fps ? `${w.table.fps.toFixed(3).replace(/\.?0+$/, "")} เฟรมต่อวินาที` : ""}` : w.load === "err" ? "อ่านเวลาของเฟรมไม่ได้" : "กำลังอ่านเวลาของทุกเฟรม…"}</div>
+          <div className="meta" data-wmeta>{w.table ? `${w.table.w} × ${w.table.h} ${w.table.fps ? `${w.table.fps.toFixed(3).replace(/\.?0+$/, "")} เฟรมต่อวินาที` : ""}` : w.load === "err" ? "ใช้ปุ่มทีละเฟรมกับเรื่องนี้ไม่ได้" : ""}</div>
         </div>
       </div>
       <span className="wspace" />
@@ -201,21 +223,28 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
           (BUGS ข้อ 177.7 "ตั้งเงื่อนไขว่าคลิกซ้ายที่จอเเล้วหยุดจะต้องไม่มี popup คลิกขวา") */}
       <div className="wframe" ref={frameRef} data-vframe onContextMenu={openMenu}
         onMouseDownCapture={() => { popAtDown.current = !!menu || [...document.querySelectorAll(POPS)].some((el) => el.getClientRects().length > 0); }}
-        onClick={(e) => { if (e.button !== 0 || !gm || popAtDown.current || (e.target as HTMLElement).closest("button, a, input, [role=menu], [role=listbox]")) return; pg.toggle(); }}>
+        onClick={(e) => { if (e.button !== 0 || !w.movie || popAtDown.current || (e.target as HTMLElement).closest("button, a, input, [role=menu], [role=listbox]")) return;
+          // คลิกครั้งที่สองของดับเบิลคลิก คืนสถานะเล่นหยุดที่คลิกแรกสลับไป แล้วเข้าหรือออกเต็มจอ แบบ MPC-HC (BUGS ข้อ 696)
+          if (e.detail > 2) return;
+          pg.toggle();
+          if (e.detail === 2) setFull(!full);
+        }}>
         {/* MediaInfo ทับครึ่งขวาของภาพหนัง (BUGS ข้อ 177.13) */}
         {infoPop && w.movie && <MiPop path={w.movie} frame={frameRef.current} onClose={() => setInfoPop(false)} />}
         <div className="wbox" ref={pg.box} style={{ width: fit.w, height: fit.h }} data-wbox>
           {imgSrc && <img src={imgSrc} alt="" className="wstill" data-mpvstill={w.still ? "1" : undefined} />}
         </div>
-        {w.load === "busy" && !w.playing && <div className="wwait" data-wwait>กำลังอ่านเวลาของทุกเฟรม {w.dur ? `${Math.round((w.readTo / w.dur) * 100)}%` : ""}</div>}
-        {w.load === "err" && <div className="wwait bad" data-werr>{w.err} <button type="button" className="btn btn-ghost btn-sm" onClick={watchRetry}>ลองใหม่</button></div>}
-        {w.mpvErr && <div className="wwait bad" data-wmpverr>เปิดหนังด้วย mpv ไม่ได้ {w.mpvErr}</div>}
+        {/* เวลาของเฟรมอ่านอยู่เบื้องหลัง หนังเล่นไม่ต้องรอ ห้ามขึ้นข้อความเรื่องอ่านเฟรมในหน้านี้ทุกจุด (BUGS ข้อ 695.1 พี่กัน "ไม่เอาคำว่าอ่านเฟรมขึ้น") */}
+        {w.load === "err" && !pg.movieRec?.error && <div className="wwait bad" data-werr>{w.err} <button type="button" className="btn btn-ghost btn-sm" onClick={watchRetry}>ลองใหม่</button></div>}
+        {/* ไฟล์ที่ตัวอ่านโฟลเดอร์รู้แล้วว่าเสีย บอกทันที ไม่รอตัวเล่นลอง 10 วินาที (BUGS ข้อ 706) */}
+        {pg.movieRec?.error && !w.playing ? <div className="wwait bad" data-wbroken>{brokenText(pg.movieRec)}</div>
+          : w.mpvErr && <div className="wwait bad" data-wmpverr>เปิดหนังด้วย mpv ไม่ได้ {w.mpvErr}</div>}
       </div>
-      {fr && durMs > 0 && <PlayerBar pg={pg} full={full} onFull={() => setFull(!full)} onGrab={() => grab()} />}
+      {durMs > 0 && <PlayerBar pg={pg} full={full} onFull={() => setFull(!full)} onGrab={() => grab()} />}
       {ask && w.movie && w.table && fr && <RangeDialog movie={w.movie} table={w.table} fr={fr} init={ask} cut={false}
         onGo={(x) => { setAsk(null); onGrab({ movie: w.movie!, id: w.id, range: x, ask: false }); }} onClose={() => setAsk(null)} />}
       {menu && <WatchMenu x={menu.x} y={menu.y} title={name} id={w.id} onShelf={!!pg.movieRec} liked={!!pg.movieRec?.likes?.some((l) => l.n === menu.n)} ready={pg.ready || !inApp} players={players} full={full} tracks={w.tracks} bounds={frameRef.current?.getBoundingClientRect() ?? null}
-        chapters={w.table ? chs.map((c) => ({ ms: firstMs(w.table!, c.start - w.table!.start), title: c.title })) : []} saveFi={fsave.fi} onSaveAs={(f, q) => { const at = menu.n; if (gm) void fsave.prepare(gm.movie, gm.id, f, q).then(() => saveFrames(gm, [itemOf(gm.table, at)], toast, undefined, f)); }}
+        chapters={w.table ? chs.map((c) => ({ ms: firstMs(w.table!, c.start - w.table!.start), title: c.title })) : []} saveFi={fsave.fi} onSaveAs={(f, q) => { const at = menu.n; if (gm && at >= 0) void fsave.prepare(gm.movie, gm.id, f, q).then(() => saveFrames(gm, [itemOf(gm.table, at)], toast, undefined, f)); }}
         posMs={w.posMs} playing={w.playing} speed={speed} onChapter={(ms) => pg.seekMs(ms)} onAct={(a) => act(a, menu.n)} onPlayer={outside} onClose={() => setMenu(null)} />}
       {/* รายละเอียดไฟล์เปิดซ้อนบนหน้าดูหนัง หนังหยุดระหว่างอ่าน (BUGS ข้อ 177.8 พี่กัน "ให้อ่านเลย เเต่จะขัดหนังหน่อย") */}
     </div>

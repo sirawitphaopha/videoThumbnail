@@ -1,6 +1,6 @@
 /* ภาพในกรอบครอปที่หมุน พลิก และปรับเอียงแล้ว กับภาพตัวอย่างหลังครอปสามแบบ
    แยกจาก CropDialog.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 9) เนื้อโค้ดยกมาทั้งก้อน */
-import { thumbUrl, type PosterInfo } from "../../lib/api";
+import { thumbUrl, type Geometry, type PosterInfo } from "../../lib/api";
 import { SW, SH, tiltScale, layout, type View } from "./cropCalc";
 
 /** ภาพตัวอย่าง หมุนแล้วพลิก วางให้จุดกลางภาพอยู่ที่ originX originY คูณขนาดด้วย k */
@@ -27,7 +27,7 @@ export function ImageLayer(p: { info: PosterInfo; view: View; k: number; originX
 
 /** ตัวอย่างหลังครอปขนาด w × h · ตัด = ส่วนในกรอบเต็มช่อง · เติมขอบ = ทั้งรูปอยู่กลางช่อง ที่ว่างเป็นสีขอบ
     ตามรูปเดิม = สูงเท่าเดิม กว้างตามสัดส่วนรูป (ไม่เกิน 16:9) แบบเดียวกับที่ชั้นวางวาง */
-export function Preview(p: { info: PosterInfo; view: View; lay: ReturnType<typeof layout>; mode: "crop" | "pad" | "original"; pad: string; w: number; h: number }) {
+export function Preview(p: { info: PosterInfo; view: View; lay: ReturnType<typeof layout>; mode: Geometry["mode"]; pad: string; w: number; h: number }) {
   const L = p.lay;
   if (p.mode === "original") {
     // กล่องสูงเท่าแบบอื่น รูปอยู่กลางกล่อง สลับแบบปกแล้วรูปอยู่ตำแหน่งเดิม ไม่กระโดด
@@ -37,6 +37,11 @@ export function Preview(p: { info: PosterInfo; view: View; lay: ReturnType<typeo
   if (p.mode === "pad") {
     const k = Math.min(p.w / L.bw, p.h / L.bh);
     return <div className="pv" style={{ width: p.w, height: p.h, background: p.pad }}><ImageLayer info={p.info} view={p.view} k={k} originX={p.w / 2} originY={p.h / 2} /></div>;
+  }
+  if (p.mode === "free") {
+    // ครอปละเอียด เห็นตามสัดส่วนกรอบจริง ไม่ยืดให้เต็มช่อง (BUGS ข้อ 682.3)
+    const k = Math.min(p.w / L.boxW, p.h / L.boxH), w = Math.max(1, Math.round(L.boxW * k)), h = Math.max(1, Math.round(L.boxH * k));
+    return <div style={{ width: p.w, height: p.h, flex: "none", display: "flex", alignItems: "center", justifyContent: "center" }}><div className="pv" style={{ width: w, height: h }}><ImageLayer info={p.info} view={p.view} k={k} originX={(SW / 2 - L.boxL) * k} originY={(SH / 2 - L.boxT) * k} /></div></div>;
   }
   const k = p.w / L.boxW;
   return (

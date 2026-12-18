@@ -362,6 +362,11 @@ span[data-seg-cover] > div > .dd { width: 225px; height: 36px; box-sizing: borde
 .book.wide .cover { width: 100%; }
 .dposter.wide { width: 100%; max-width: 290px; height: auto; object-fit: contain; }
 .lv .th.wide { width: 45px; height: 26px; margin: 9px auto; }
+/* ตารางคลังหนังผู้ใหญ่ ปกตั้งสูงเท่าเดิมกว้างตามรูป ปกนอนกว้างเท่าเดิมสูงตามรูป เห็นเต็มใบทุกขนาด แถวสูงเท่าปกตั้ง (BUGS ข้อ 694.7) */
+.tblwrap .lv .th.jav { width: auto; }
+.tblwrap .lv .th.wide.jav { width: 45px; height: auto; margin-block: 7px; }
+.tblwrap.tb-m .lv .th.wide.jav { width: 62px; margin-block: 9px; }
+.tblwrap.tb-l .lv .th.wide.jav { width: 90px; margin-block: 17px; }
 /* ตัวซูม ตัวเลื่อน แบบหน้าดูคลื่นของ Audacity */
 .zbtns { display: inline-flex; gap: 4px; }
 .zb { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #e8cdd6; background-color: #fff; color: var(--txt2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background-color .15s, color .15s; }

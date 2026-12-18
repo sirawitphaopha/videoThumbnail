@@ -4,6 +4,7 @@
    ตารางเลขค่ายของรหัสภายใน FANZA อยู่ท้ายหน้า (พี่กันสั่ง "เอาใส่ที่หน้าตั้งค่าสักที่เลยนะ") */
 import { useCallback, useEffect, useState } from "react";
 import Dropdown from "../../components/Dropdown";
+import SqueezedCovers from "./SqueezedCovers";
 import ImageViewer from "../../components/ImageViewer";
 import ViewerSwitch from "../../components/ViewerSwitch";
 import AdultCropEditor from "./AdultCropEditor";
@@ -107,8 +108,8 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
   useEffect(() => { if (!src) return; const i = new Image(); i.onload = () => { setRatio(i.naturalWidth / Math.max(1, i.naturalHeight)); setNat({ w: i.naturalWidth, h: i.naturalHeight }); }; i.src = src; }, [src]);
   const run = async (f: () => Promise<CoverRec | void>, ok?: string) => {
     setBusy(true);
-    try { const r = await f(); if (r) p.onChange(r); if (ok) p.toast({ kind: "ok", title: ok }); }
-    catch (e) { p.toast({ kind: "bad", title: "ทำไม่สำเร็จ", detail: String(e) }); }
+    try { const r = await f(); if (r) p.onChange(r); if (ok) p.toast({ kind: "ok", title: ok }); return true; }
+    catch (e) { p.toast({ kind: "bad", title: "ทำไม่สำเร็จ", detail: String(e) }); return false; }
     finally { setBusy(false); }
   };
   const nudge = (dx: number, dw: number) => void run(() => javApi.coverUpdate(rec.code, { x: Math.max(0, rec.x + dx), w: Math.min(1, Math.max(0.1, rec.w + dw)) }));
@@ -225,7 +226,7 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
       </div>}
       {full && (
         <CropDialog key={full.path} info={full} target="link" defaultFormat="png" defaultQuality={90}
-          start={{ geo: rec.geo ?? { rotate: 0, flip: false, mode: "crop", x: rec.x, y: 0, w: rec.w, h: 1, pad: "#f6dbe5", tilt: 0, aspect: "" }, format: "png", quality: 90, render: null as never }}
+          start={{ geo: rec.geo ?? { rotate: 0, flip: false, mode: "free", x: rec.x, y: 0, w: rec.w, h: 1, pad: "#f6dbe5", tilt: 0, aspect: "" }, format: "png", quality: 90, render: null as never }}
           link={{ movie: rec.code, orient: "tall", onOrient: () => p.toast({ kind: "info", title: "ปกหนังผู้ใหญ่ใช้ช่องปกตั้งอย่างเดียว", detail: "ปกนอนคือรูปเต็มอยู่แล้ว" }) }}
           onCancel={closeFull}
           onPickImage={() => p.toast({ kind: "info", title: "เปลี่ยนรูปได้จากปุ่มปกสองแบบในการ์ด" })}
@@ -236,7 +237,7 @@ export function CoverCard(p: { rec: CoverRec; local?: LocalCover[]; onChange: (r
         onSave={(x, w, y, h) => run(async () => {
           // สูงเต็มภาพส่งแค่ขอบซ้ายขวาแบบเดิม กรอบเล็กส่งค่าครอปเต็มรูป (BUGS ข้อ 404.1)
           const full = y <= 0.0005 && h >= 0.9995;
-          await javApi.coverUpdate(rec.code, full ? { x, w, confirmed: true } : { geo: { rotate: 0, flip: false, mode: "crop", x, y, w, h, pad: "#f6dbe5", tilt: 0, aspect: "" }, confirmed: true });
+          await javApi.coverUpdate(rec.code, full ? { x, w, confirmed: true } : { geo: { rotate: 0, flip: false, mode: "free", x, y, w, h, pad: "#f6dbe5", tilt: 0, aspect: "" }, confirmed: true });
           return javApi.coverLink(rec.code);
         }, `ครอปเองและจับคู่ปก ${rec.code} แล้ว ระบบจำไว้เรียนรู้`)} />}
     </div>
@@ -324,6 +325,7 @@ export default function SetAdultCovers({ pg }: { pg: SetOpen }) {
             <IcFolder size={14} />โฟลเดอร์รูปที่โหลดไว้ ({coverFolders.length})
           </button>
         </div>
+        <SqueezedCovers recs={recs ?? []} toast={toast} onDone={reload} />
         {coverFolders.length > 0 && (
           <div className="jcov-row small" data-jcov-folders>
             {coverFolders.map((f) => (

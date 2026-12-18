@@ -36,6 +36,8 @@ export type CoverRec = {
   movieIds?: string[];
   digital: string | null;
   dvd: string | null;
+  /** ปกที่จับคู่ไว้ถูกบีบลง 2 : 3 (BUGS ข้อ 694) */
+  squeezed?: boolean;
   /** digital dvd หรือ cand:<รหัสไฟล์> ตัวเลือกปกจากเว็บอื่น (BUGS ข้อ 476.1) */
   chosen: string;
   x: number;

@@ -12,10 +12,10 @@ const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" :
 const rd = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
 
-const cov = rd("src-tauri/src/app/javmeta/covers.rs");
+const J9 = "src-tauri/src/app/javmeta/", cov = rd(J9 + "covers.rs"), covPrep = rd(J9 + "covers_prepare.rs"), covLink = rd(J9 + "covers_link.rs"); // แยกไฟล์ตอน BUGS ข้อ 694
 check("ข้อ 9 รายการปกมีช่อง movie_ids เก็บทุกไฟล์ของรหัส", /pub movie_ids: Vec<String>,/.test(cov), null);
-check("ข้อ 9 เตรียมปกรวมไฟล์เดิมของรหัสไว้ ไม่ทับด้วยไฟล์ล่าสุด", cov.includes("rec.movie_ids = merge_ids(old.as_ref(), movie_id);"), null);
-const link = slice(cov, "pub async fn jav_cover_link", "\n}\n");
+check("ข้อ 9 เตรียมปกรวมไฟล์เดิมของรหัสไว้ ไม่ทับด้วยไฟล์ล่าสุด", covPrep.includes("rec.movie_ids = merge_ids(old.as_ref(), movie_id);"), null);
+const link = slice(covLink, "pub(super) async fn link(", "\n}\n");
 check("ข้อ 9 จับคู่ปกวนทุกไฟล์ของรหัสที่ยังอยู่ในคลัง", link.includes("for id in &ids") && link.includes("all_ids(&rec)"), null);
 check("ข้อ 9 รายการปกในตั้งค่าเห็นเรื่องที่มีไฟล์ใดไฟล์หนึ่งในคลัง", cov.includes("all_ids(r).iter().any(|i| ids.contains(i))"), null);
 // ตัวบันทึกแยกไป javBatchSave.ts ตอนแบ่งก้อนยาว (BUGS ข้อ 454.1) อ่านสองไฟล์รวมกัน (แก้ตัวตรวจตาม BUGS ข้อ 464)

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { posterApi, type CropTarget, type Geometry, type PosterInfo, type RenderInfo } from "../../lib/api";
 import { useSettings } from "../../lib/settings";
-import { PADS, START, TALL, WIDE, layout, fromGeo, type CropChoice, type View } from "./cropCalc";
+import { PADS, START, TALL, WIDE, layout, fitInside, freeRatio, fromGeo, type CropChoice, type View } from "./cropCalc";
 
 export type CrProps = {
   info: PosterInfo;
@@ -20,7 +20,7 @@ export type CrProps = {
       สลับช่อง · keep คือค่าของช่องเดิมที่แก้ไว้ ให้จำลงแถวก่อนเปิดช่องใหม่ ไม่ได้แก้อะไรเป็น null */
   link?: { movie: string; orient: "tall" | "wide"; onOrient: (o: "tall" | "wide", keep: CropChoice | null) => void };
   /** เปิดหน้าครอปละเอียดระดับพิกเซลต่อจากค่าที่แก้อยู่ตอนนี้ (BUGS ข้อ 654) */
-  onDetail?: (crop: { x: number; y: number; w: number; h: number }) => void;
+  onDetail?: (geo: Geometry) => void;
 };
 
 export function useCropState(p: CrProps) {
@@ -32,9 +32,22 @@ export function useCropState(p: CrProps) {
   const pickOrient = !p.target || p.link;
   const [orient, setOrient] = useState<"tall" | "wide">(p.start?.geo.aspect === "wide" ? "wide" : "tall");
   const wideSlot = p.link ? p.link.orient === "wide" : p.target === "cover_land" || (pickOrient ? orient === "wide" : p.start?.geo.aspect === "wide");
-  const ar = wideSlot ? WIDE : TALL;
+  const [modeRaw, setModeRaw] = useState<Geometry["mode"]>(p.start?.geo.mode ?? "crop");
+  // เปิดต่อจากครอปละเอียดหรือปกที่คงสัดส่วนจริง กรอบคงสัดส่วนเดิมจนกว่าจะเลือกแบบปกเอง (BUGS ข้อ 682.3 694)
+  // ใช้กับช่องปกที่เปิดมาเท่านั้น สลับไปอีกช่องใช้กรอบปกติของช่องนั้น
+  const startSlot = useRef(p.link?.orient);
+  const freeStart = p.link?.orient === startSlot.current ? freeRatio(p.start?.geo, info) : null;
+  const mode: Geometry["mode"] = modeRaw === "free" && !freeStart ? "crop" : modeRaw;
+  const free = mode === "free" ? freeStart : null;
+  const ar = free ?? (wideSlot ? WIDE : TALL);
   const [view, setView] = useState<View>(() => p.start ? fromGeo(p.start.geo, info, ar) : START);
-  const [mode, setMode] = useState<"crop" | "pad" | "original">(p.start?.geo.mode ?? (info.twoThree ? "crop" : "crop"));
+  /** ออกจากสัดส่วนจริง กรอบใหม่ใหญ่สุดที่อยู่ในกรอบเดิม ปกหน้าที่ครอปไว้ไม่หลุดไปโดนสันหรือปกหลัง · กลับมาได้กรอบที่เปิดมา */
+  const setMode = (m: Geometry["mode"]) => {
+    if (m === mode) return;
+    if (m === "free" && freeStart && p.start) setView(fromGeo(p.start.geo, info, freeStart));
+    else if (mode === "free") setView((v) => fitInside(info, v, ar, wideSlot ? WIDE : TALL));
+    setModeRaw(m);
+  };
   const [pad, setPad] = useState(p.start?.geo.pad ?? PADS[0].c);
   /** สีที่เลือกเองล่าสุด ขึ้นเป็นช่องสีต่อจากสีให้เลือก กดสีอื่นแล้วยังกดกลับมาได้ (BUGS ข้อ 55 ต่อ) */
   const [own, setOwn] = useState<string | null>(() => (PADS.some((c) => c.c === pad) ? null : pad));
@@ -54,7 +67,7 @@ export function useCropState(p: CrProps) {
 
   const lay = useMemo(() => layout(info, view, ar), [info, view, ar]);
   // ค่าใหม่ส่งเฉพาะตอนใช้ หน้าอื่นได้ค่าเท่าเดิมทุกตัว
-  const geo: Geometry = { rotate: view.rotate, flip: view.flip, mode: wideSlot ? "crop" : mode, pad, x: lay.nx, y: lay.ny, w: lay.nw, h: lay.nh, ...(view.tilt ? { tilt: view.tilt } : {}), ...(wideSlot ? { aspect: "wide" } : {}) };
+  const geo: Geometry = { rotate: view.rotate, flip: view.flip, mode: free ? "free" : wideSlot ? "crop" : mode, pad, x: lay.nx, y: lay.ny, w: lay.nw, h: lay.nh, ...(view.tilt ? { tilt: view.tilt } : {}), ...(wideSlot ? { aspect: "wide" } : {}) };
   const geoKey = JSON.stringify(geo);
 
   // ขนาดไฟล์จริง · คิดใหม่หลังหยุดลากราว 0.25 วินาที · ผลเก่าที่มาช้าทิ้ง
@@ -109,5 +122,5 @@ export function useCropState(p: CrProps) {
       setUsing(false);
     }
   };
-  return { info, pickOrient, orient, setOrient, wideSlot, ar, view, setView, mode, setMode, pad, setPad, own, setOwn, pickPad, format, setFormat, quality, setQuality, shrink, qText, setQText, render, setRender, jpgBytes, setJpgBytes, busy, setBusy, using, setUsing, smallOk, setSmallOk, seq, lay, geo, geoKey, useErr, setUseErr, use, startKey, switchSlot, p };
+  return { info, freeStart, pickOrient, orient, setOrient, wideSlot, ar, view, setView, mode, setMode, pad, setPad, own, setOwn, pickPad, format, setFormat, quality, setQuality, shrink, qText, setQText, render, setRender, jpgBytes, setJpgBytes, busy, setBusy, using, setUsing, smallOk, setSmallOk, seq, lay, geo, geoKey, useErr, setUseErr, use, startKey, switchSlot, p };
 }

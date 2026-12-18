@@ -11,7 +11,8 @@ export function reminderDue(m: Movie, days: number): boolean {
 
 /** สีของเรื่องหนึ่ง · แดงเสียหายมาก่อน · ไม่ใช่ MKV เป็นฟ้า · ยังไม่เคยตรวจ ไฟล์เปลี่ยน ถึงเวลาตรวจซ้ำ เป็นเหลือง */
 export function kindOf(m: Movie, reminderDays: number): Kind {
-  if (m.status === "bad") return "bad";
+  // อ่านข้อมูลไฟล์ไม่ได้ เช่น ไฟล์ว่างหรือโหลดมาไม่ครบ นับเป็นเสีย เดิมขึ้นจุดฟ้าเหมือนไฟล์ปกติ (BUGS ข้อ 706)
+  if (m.status === "bad" || (m.error && !m.missing)) return "bad";
   if (m.ext !== "mkv") return "info";
   // partial ตรวจแบบเร็วบอกไม่ได้ว่าไฟล์ครบ เป็นเหลืองชวนตรวจละเอียด (AUDIT ข้อ 28)
   if (m.status === "unchecked" || m.status === "changed" || m.status === "partial" || reminderDue(m, reminderDays)) return "warn";
@@ -26,9 +27,13 @@ export const SHELF_LABEL: Record<Kind, string> = {
   info: "ยังไม่ได้ห่อเป็น MKV",
 };
 
+/** เหตุที่อ่านไฟล์ไม่ได้ ไฟล์ว่างบอกตรง ๆ */
+export const brokenText = (m: Movie) => (m.size === 0 ? "อ่านไฟล์ไม่ได้ ไฟล์ว่างเปล่า 0 ไบต์ ต้องหาไฟล์ใหม่" : m.error ?? "อ่านไฟล์ไม่ได้");
+
 /** ป้ายของจุดสีบนปกแต่ละเรื่อง จุดเหลืองบอกเหตุของเรื่องนั้น (AUDIT ข้อ 61 · เดิมทุกเรื่องขึ้นว่ายังไม่เคยตรวจหรือไฟล์เปลี่ยน ทั้งที่บางเรื่องแค่ถึงเวลาตรวจซ้ำ) */
 export function labelOf(m: Movie, reminderDays: number): string {
   const k = kindOf(m, reminderDays);
+  if (m.error && !m.missing) return brokenText(m);
   if (k !== "warn") return SHELF_LABEL[k];
   if (m.status === "unchecked") return "ควรตรวจ ยังไม่เคยตรวจ";
   if (m.status === "changed") return "ควรตรวจ ไฟล์เปลี่ยนไปหลังตรวจครั้งก่อน";

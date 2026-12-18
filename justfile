@@ -1,6 +1,6 @@
 # คำสั่งรวมของ Medikammer · เรียกจากโฟลเดอร์โปรเจกต์ เช่น just check (BUGS ข้อ 502 504)
 # ทุกงานหนักผ่านตัวคุม scripts/heavy-guard.mjs ตามกฎ CLAUDE.md · cargo ต้องเรียก dev.ps1 ก่อนเพราะ Rust อยู่ไดรฟ์ D
-# cargo fmt ใช้กับไฟล์ Rust ที่สร้างใหม่เท่านั้น ไฟล์เดิมทั้งโปรเจกต์รอ ROADMAP ข้อ 90 (BUGS ข้อ 506 521)
+# rustfmt ใช้กับไฟล์ Rust ที่แก้หรือสร้างใหม่ในงานนั้นเท่านั้น ค่อย ๆ ครบทั้งโปรเจกต์เอง ห้ามรันทั้งโปรเจกต์ทีเดียว (BUGS ข้อ 692 · ROADMAP ข้อ 90)
 
 set shell := ["powershell.exe", "-NoProfile", "-Command"]
 
@@ -9,7 +9,7 @@ default:
     @just --list
 
 # ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · clippy ต้องเป็นศูนย์ (ฐาน scripts/clippy-baseline.json) · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
-check: guard fmt-new clippy test
+check: guard fmt-edit clippy test
 
 # ราวกั้น Rust ตัวนับป้าย allow ต่อไฟล์ ไม่กี่วินาที
 guard:
@@ -22,6 +22,14 @@ clippy:
 # เทส Rust ทั้งชุดผ่านตัวคุม · ใช้ได้ทั้งเครื่องทั้ง 12 เธรด
 test:
     node scripts/heavy-guard.mjs --full -- cargo test --manifest-path src-tauri/Cargo.toml
+
+# ไฟล์ Rust ที่แก้หรือสร้างใหม่ในงานนี้ต้องผ่าน rustfmt · ไฟล์อื่นไม่ตรวจ
+fmt-edit:
+    . '{{justfile_directory()}}\dev.ps1' | Out-Null; node '{{justfile_directory()}}\scripts\fmt-edited.mjs'
+
+# จัดรูปแบบไฟล์ Rust ที่แก้หรือสร้างใหม่ในงานนี้ · เกิน 450 บรรทัดหลังจัดให้แบ่งไฟล์
+fmt-edit-fix:
+    . '{{justfile_directory()}}\dev.ps1' | Out-Null; node '{{justfile_directory()}}\scripts\fmt-edited.mjs' --fix
 
 # ไฟล์ Rust ที่สร้างใหม่ (ยังไม่อยู่ใน git หรือเพิ่มหลัง commit ล่าสุด) ต้องผ่าน rustfmt · ไฟล์เดิมไม่ตรวจ
 fmt-new:

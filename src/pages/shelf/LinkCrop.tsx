@@ -14,7 +14,7 @@ export default function LinkCrop(p: { movieId: string; orient: Orient; onClose: 
   const toast = useToast();
   const { settings } = useSettings();
   const [crop, setCrop] = useState<{ row: LinkRow; orient: Orient; info: PosterInfo; start: CropChoice | null; pending: string | null } | null>(null);
-  const [detail, setDetail] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [detail, setDetail] = useState<Geometry | null>(null);
 
   const openFor = async (row: LinkRow, orient: Orient) => {
     const pick = (orient === "wide" ? row.wide : row.tall) ?? row.tall ?? row.wide;
@@ -49,26 +49,28 @@ export default function LinkCrop(p: { movieId: string; orient: Orient; onClose: 
 
   if (!crop) return null;
   const c = crop;
-  const pick = (c.orient === "wide" ? c.row.wide : c.row.tall) ?? c.row.tall ?? c.row.wide;
-  const oldGeo = pick?.geo ?? null;
   if (detail) {
     return (
-      <AdultCropEditor code={baseName(c.info.path).replace(/\.[^.]+$/, "")} src={thumbUrl(c.info.path) ?? c.info.path} x={detail.x} w={detail.w} y={detail.y} h={detail.h}
+      <AdultCropEditor code={baseName(c.info.path).replace(/\.[^.]+$/, "")} src={thumbUrl(c.info.path) ?? c.info.path} x={detail.x} w={detail.w} y={detail.y} h={detail.h} turn={detail}
         onClose={() => setDetail(null)}
         onSave={async (x, w, y, h) => {
           try {
             if (c.pending) { const pr = await linkApi.pair(c.row.id, [c.pending], "board"); setReply(pr); }
-            const geo: Geometry = { rotate: oldGeo?.rotate ?? 0, flip: oldGeo?.flip ?? false, mode: "crop", x, y, w, h, pad: oldGeo?.pad ?? "#f6dbe5", tilt: oldGeo?.tilt ?? 0, ...(c.orient === "wide" ? { aspect: "wide" } : {}) };
+            // หมุน พลิก เอียง สีขอบ ใช้ค่าที่ตั้งอยู่ในหน้าครอปของรูปนี้ เดิมหยิบจากรูปเก่าของแถว รูปใหม่หมุนผิด (BUGS ข้อ 682.4)
+            const geo: Geometry = { rotate: detail.rotate, flip: detail.flip, mode: "free", x, y, w, h, pad: detail.pad, tilt: detail.tilt ?? 0, ...(c.orient === "wide" ? { aspect: "wide" } : {}) };
             const r = await linkApi.setCrop(c.row.id, c.orient, geo);
             setReply(r);
             const res = await runConfirm(c.row.id);
-            if (!res) { toast({ kind: "bad", title: "ยืนยันปกไม่สำเร็จ", detail: "ลองอีกครั้งจากหน้าจับคู่ปก" }); return; }
-            if (res.failed) { toast({ kind: "warn", title: "บันทึกค่าครอปแล้ว แต่ยืนยันบางรายการไม่สำเร็จ" }); return; }
+            if (!res) { toast({ kind: "bad", title: "ยืนยันปกไม่สำเร็จ", detail: "กรอบที่ครอปไว้ยังอยู่ กดบันทึกอีกครั้งได้" }); return false; }
+            if (res.failed) { toast({ kind: "warn", title: "บันทึกค่าครอปแล้ว แต่ยืนยันบางรายการไม่สำเร็จ" }); return false; }
             toast({ kind: "ok", title: "บันทึก ยืนยัน และจับคู่ปกแล้ว", detail: baseName(c.info.path) });
             setDetail(null);
             p.onClose();
+            return true;
           } catch (e) {
-            toast({ kind: "bad", title: "บันทึกค่าครอปไม่สำเร็จ", detail: String(e) });
+            // คืน false หน้าครอปละเอียดยังเปิดอยู่ กรอบที่ลากไว้ไม่หาย (BUGS ข้อ 682.5)
+            toast({ kind: "bad", title: "บันทึกค่าครอปไม่สำเร็จ", detail: `${String(e)} กรอบที่ครอปไว้ยังอยู่` });
+            return false;
           }
         }} />
     );

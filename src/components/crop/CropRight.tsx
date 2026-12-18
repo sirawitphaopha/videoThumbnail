@@ -9,7 +9,7 @@ import { Preview } from "./CropPreview";
 import type { CrCtx } from "./cropCtx";
 
 export function CropRight({ pg }: { pg: CrCtx }) {
-  const { busy, edge, format, info, lay, mode, orient, p, pad, pickOrient, pngCard, qText, quality, render, setFormat, setMode, setOrient, setQText, setQuality, setView, short, smallCard, smallLeft, switchSlot, tag, tight, typeQ, using, view, wideSlot } = pg;
+  const { busy, edge, format, freeStart, info, lay, mode, orient, p, pad, pickOrient, pngCard, qText, quality, render, setFormat, setMode, setOrient, setQText, setQuality, setView, short, smallCard, smallLeft, switchSlot, tag, tight, typeQ, using, view, wideSlot } = pg;
   return (
     <>
         <div className={short ? undefined : "cropright"} style={{ flex: 1, display: "flex", flexDirection: "column", gap: 12, minWidth: 0, alignSelf: "stretch", position: "relative", ...(short ? { borderLeft: "1px solid var(--line)", paddingLeft: 11 } : { paddingLeft: 12 }) }}>
@@ -24,7 +24,7 @@ export function CropRight({ pg }: { pg: CrCtx }) {
               const pvK = short ? PREVIEW_K_SHORT : wideSlot ? 1 : PREVIEW_K_TALL;
               const cell = (s: { w: number; h: number; cap: string }, k = pvK) => (
                 <div key={s.cap} style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-                  <Preview info={info} view={view} lay={lay} mode={wideSlot ? "crop" : mode} pad={pad} w={Math.round(s.w * k)} h={Math.round(s.h * k)} />
+                  <Preview info={info} view={view} lay={lay} mode={mode === "free" ? "free" : wideSlot ? "crop" : mode} pad={pad} w={Math.round(s.w * k)} h={Math.round(s.h * k)} />
                   <div className="small" style={{ marginTop: 6 }}>{s.cap}</div>
                 </div>
               );
@@ -48,7 +48,7 @@ export function CropRight({ pg }: { pg: CrCtx }) {
           </div>}
           {!wideSlot && <div className="setrow" style={{ borderTop: pickOrient ? "1px solid transparent" : "1px solid var(--line)", paddingTop: pickOrient ? tight : edge, paddingBottom: tight, marginTop: pickOrient ? -12 : short ? 0 : -5, marginLeft: -12, paddingLeft: 12 }} data-crop-mode>
             <div className="lbl">แบบปก</div>
-            <Seg small label="แบบปก" value={mode} onChange={setMode} options={[{ value: "crop", label: <><IbCrop size={14} />ตัดให้พอดี 2 : 3</> }, { value: "pad", label: <><IcPoster size={14} />เติมขอบ</> }, { value: "original", label: <><IcFile size={14} />ตามรูปเดิม</> }]} />
+            <Seg small label="แบบปก" value={mode} onChange={setMode} options={[...(freeStart ? [{ value: "free" as const, label: "สัดส่วนจริง" }] : []), { value: "crop", label: freeStart ? "ตัดขอบ 2 : 3" : <><IbCrop size={14} />ตัดให้พอดี 2 : 3</> }, { value: "pad", label: freeStart ? "เติมขอบ" : <><IcPoster size={14} />เติมขอบ</> }, { value: "original", label: freeStart ? "ตามรูปเดิม" : <><IcFile size={14} />ตามรูปเดิม</> }]} />
           </div>}
           {/* เลือก ตามรูปเดิม กับรูปที่ไม่ใช่ 2 : 3 เตือนตรงจุดที่กำลังเลือก ไม่ไปขึ้นบนการ์ดหลังเลือกเสร็จ (BUGS ข้อ 8 · พี่กัน "เนี่ย ถ้าเลือกรูปเดิม แบบที่เราเลือก เเล้วระบบมันเตือน") */}
           {!wideSlot && mode === "original" && !info.twoThree && <div className="stat warn" style={{ marginTop: -6, marginBottom: 6, padding: "6px 10px" }} data-origwarn><CardIcon kind="warn" /><div><b>ปกจะไม่เต็มช่องบนชั้นวาง</b><Phr>{`รูปนี้เป็น${info.aspect.replace(/^รูป/, "")} ไม่ใช่ 2 : 3 จะเห็นขอบว่างรอบปก`}</Phr></div></div>}
