@@ -15,19 +15,46 @@ function load(all: GroupId[]): Saved {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Saved | null;
     if (s && Array.isArray(s.groups) && Array.isArray(s.kinds) && s.kinds.length === 3) {
       const groups = s.groups.filter((g) => all.includes(g));
-      return { groups: groups.length ? groups : all, kinds: s.kinds.some(Boolean) ? s.kinds : [true, true, true], stack: s.stack === "kind" ? "kind" : "group" };
+      return {
+        groups: groups.length ? groups : all,
+        kinds: s.kinds.some(Boolean) ? s.kinds : [true, true, true],
+        stack: s.stack === "kind" ? "kind" : "group",
+      };
     }
-  } catch { /* เก็บไม่ได้หรือค่าเพี้ยน ใช้ค่าตั้งต้น */ }
+  } catch {
+    /* เก็บไม่ได้หรือค่าเพี้ยน ใช้ค่าตั้งต้น */
+  }
   return { groups: all, kinds: [true, true, true], stack: "group" };
 }
 
 export function useLineFilter(groups: Group[]) {
-  const all = groups.map((g) => g.id), live = groups.filter((g) => g.live).map((g) => g.id), dev = groups.filter((g) => !g.live).map((g) => g.id);
+  const all = groups.map((g) => g.id),
+    live = groups.filter((g) => g.live).map((g) => g.id),
+    dev = groups.filter((g) => !g.live).map((g) => g.id);
   const [s, setS] = useState<Saved>(() => load(all));
-  const save = (n: Saved) => { setS(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* เก็บไม่ได้ ใช้ค่าในหน้าไปก่อน */ } };
+  const save = (n: Saved) => {
+    setS(n);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(n));
+    } catch {
+      /* เก็บไม่ได้ ใช้ค่าในหน้าไปก่อน */
+    }
+  };
   const same = (a: GroupId[], b: GroupId[]) => a.length === b.length && b.every((x) => a.includes(x));
-  const preset: Preset = same(s.groups, all) ? "all" : same(s.groups, live) ? "live" : same(s.groups, dev) ? "dev" : "custom";
-  const setPreset = (p: Preset) => { if (p !== "custom") save({ ...s, groups: p === "all" ? all : p === "live" ? live : dev }); };
+  const preset: Preset = same(s.groups, all)
+    ? "all"
+    : same(s.groups, live)
+      ? "live"
+      : same(s.groups, dev)
+        ? "dev"
+        : "custom";
+  const setPreset = (p: Preset) => {
+    if (p !== "custom") save({ ...s, groups: p === "all" ? all : p === "live" ? live : dev });
+  };
+  /** ตั้งกลุ่มกับชนิดบรรทัดพร้อมกันจากการ์ดตัวเลข (BUGS ข้อ 723.9) · app เฉพาะโค้ดล้วนของตัวโปรแกรม all นับทุกอย่าง */
+  const pick = (w: "all" | "app") =>
+    save({ ...s, groups: w === "app" ? live : all, kinds: w === "app" ? [true, false, false] : [true, true, true] });
+  const isApp = preset === "live" && s.kinds[0] && !s.kinds[1] && !s.kinds[2];
   /** ติ๊กกลุ่ม · ต้องเหลืออย่างน้อยหนึ่งกลุ่ม เรียงตามลำดับกลุ่มเดิม สีไม่เปลี่ยนตาม */
   const toggleGroup = (g: GroupId) => {
     const on = s.groups.includes(g);
@@ -35,11 +62,24 @@ export function useLineFilter(groups: Group[]) {
     save({ ...s, groups: all.filter((x) => (x === g ? !on : s.groups.includes(x))) });
   };
   const toggleKind = (k: 0 | 1 | 2) => {
-    const next = [...s.kinds] as [boolean, boolean, boolean]; next[k] = !next[k];
+    const next = [...s.kinds] as [boolean, boolean, boolean];
+    next[k] = !next[k];
     if (next.some(Boolean)) save({ ...s, kinds: next });
   };
   /** ล้างกลุ่มที่ติ๊กไว้ทั้งหมด ไว้เลือกใหม่ทีละกลุ่ม · ชนิดบรรทัดคงไว้ (BUGS ข้อ 216) · โหลดหน้าใหม่ตอนว่างกลับเป็นทุกกลุ่ม */
   const clearGroups = () => save({ ...s, groups: [] });
   const filter: Filter = { groups: s.groups, kinds: s.kinds };
-  return { filter, preset, setPreset, toggleGroup, toggleKind, clearGroups, stack: s.stack, setStack: (v: Stack) => save({ ...s, stack: v }) };
+  return {
+    filter,
+    preset,
+    setPreset,
+    pick,
+    isApp,
+    toggleGroup,
+    toggleKind,
+    clearGroups,
+    stack: s.stack,
+    setStack: (v: Stack) => save({ ...s, stack: v }),
+  };
 }
+export type LineFilterState = ReturnType<typeof useLineFilter>;

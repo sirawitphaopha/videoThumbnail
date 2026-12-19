@@ -1,0 +1,10 @@
+# จัดเฉพาะโค้ดหน้าจอกับตัวตรวจที่แก้ในงานนั้น ผ่าน just fmt-ui-fix (BUGS ข้อ 725.3) · ของข้างล่างไม่จัด
+src/generated/
+src/lib/tips/
+src/lib/ctxLabels.json
+docs/
+vendor/
+test-media/
+src-tauri/
+dist/
+package-lock.json

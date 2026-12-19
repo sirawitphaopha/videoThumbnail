@@ -49,7 +49,7 @@ check("ข้อ 73 บันทึกชุดเดียวของรุ่
 check("ข้อ 73 หน้าต่างตั้งชื่อมีปุ่มประวัติ รายการชุด ปุ่มย้อนชุดนี้ และเปิดไฟล์บันทึก", dlg.includes("data-jav-rename-history-toggle") && rd("src/pages/shelf/JavRenameHistory.tsx").includes("data-jav-rename-undo-batch") && rd("src/pages/shelf/JavRenameHistory.tsx").includes("data-jav-rename-log"));
 
 // ข้อ 74 ครอปตามใบหน้า
-const fa = rd(J + "face.rs"), ac = rd(J + "autocrop.rs"), cv = rd(J + "covers.rs");
+const fa = rd(J + "face.rs"), ac = rd(J + "autocrop.rs");
 check("ข้อ 74 โมเดล YuNet ล็อกรุ่นที่ Hugging Face ตรวจ SHA-256 ก่อนใช้", fa.includes("resolve/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/face_detection_yunet_2023mar.onnx") && fa.includes('"8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"') && fa.includes("if !sha256_ok(&tmp)"));
 check("ข้อ 74 ใช้ ONNX Runtime ตัวเดียวกับ PaddleOCR ไม่เพิ่มห้องสมุด", fa.includes("crate::ocr::paddle::ensure_env(") && !rd("src-tauri/Cargo.toml").includes("rustface"));
 check("ข้อ 74 ใบหน้าเรียกเฉพาะตอนสันกล่องไม่มั่นใจหรือไม่เจอ (ช้ากว่าวิธีอื่น) เตรียมปกส่งตัวหาใบหน้าเข้าไป", ac.includes("return spine_or_face(g, face(), expect_w);") && ac.includes("    if let Some(c) = face() {\n        return face_crop(c, expect_w);") && (ac.match(/= face\(\)|, face\(\),/g) ?? []).length === 3 && rd(J + "covers_prepare.rs").includes("super::face::center_of(app, &full, proxy)"));
@@ -61,7 +61,7 @@ check("ข้อ 76 ล็อกโดเมนจดลิงก์ที่ถ
 check("ข้อ 76 อนุญาตเว็บ ปิดป้าย เปิดในเบราว์เซอร์จริง (เฉพาะ http https)", ["jav_browser_allow_blocked", "jav_browser_dismiss_blocked", "jav_browser_open_external"].every(reg) && bb.includes('matches!(u.scheme(), "http" | "https")'));
 
 // ข้อ 75 รายชื่อตั้งต้นจาก Javinizer (BUGS ข้อ 469.2)
-const ns = rd(J + "names_seed.rs"), nm = rd(J + "names.rs"), csv = rd("src-tauri/data/javinizer-actresses.csv"), lic = rd("src-tauri/data/javinizer-LICENSE.txt"), thx = rd("src/pages/settings/data.tsx");
+const ns = rd(J + "names_seed.rs"), nm = rd(J + "names.rs"), csv = rd("src-tauri/data/javinizer-actresses.csv"), lic = rd("src-tauri/data/javinizer-LICENSE.txt"), thx = rd("src/pages/settings/thanks/ideas.tsx").replace(/\s+/g, " ");
 check("ข้อ 75 ตาราง jvThumbs.csv ฝังมากับโปรแกรมพร้อมสัญญาอนุญาต MIT", csv.split("\n").length > 10000 && csv.startsWith('"FullName","LastName","FirstName","JapaneseName","ThumbUrl","Alias"') && lic.startsWith("MIT License") && ns.includes('include_str!("../../../data/javinizer-actresses.csv")'));
 check("ข้อ 75 ชื่อที่เรียนเองชนะ รายชื่อตั้งต้นใช้เมื่อยังไม่เคยเรียน และไม่จดลงตารางที่เรียนเอง", nm.includes("or_else(|| table.get(&kanji))") && nm.includes("} else if let Some(sd) = seed {") && nm.includes("ไม่จดลงตารางที่เรียนเอง"));
 check("ข้อ 75 หน้าขอบคุณบอกว่าใช้ข้อมูลของ Javinizer สัญญาอนุญาต MIT ที่อยู่ที่เก็บปัจจุบัน", thx.includes('tag: "ไอเดีย, ข้อมูล, MIT", url: "github.com/javinizer/Javinizer"') && !thx.includes("GPL-3.0\", url: \"github.com/jvlflame"));

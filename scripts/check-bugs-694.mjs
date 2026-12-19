@@ -95,7 +95,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 2560, height: 1440 }]
 }
 /* ---------------------------------------------------------------- 697 */
 for (const size of [{ width: 1280, height: 800 }, { width: 2560, height: 1440 }]) {
-  const st = JSON.parse(readFileSync("src/pages/settings/lines/fmtStatus.json", "utf8")).files, done = st.filter((r) => r.at).length;
+  const st = JSON.parse(readFileSync("src/pages/settings/lines/fmtStatus.json", "utf8")).rust, done = st.filter((r) => r.at).length;
   const p = await open(size), at = `ที่ ${size.width}`; await p.nav("ตั้งค่า"); await p.click('[data-setnav="lines"]'); await p.click("[data-fmt-open]"); await p.waitForSelector("[data-fmt-board]"); await p.waitForTimeout(400);
   const r = await p.evaluate(() => { const d = document.querySelector("[data-fmt-board]").closest(".dlg"), q = d.getBoundingClientRect(), cut = [...d.querySelectorAll(".lst-tile b, .lst-tile em, .fmb-name, .fmb-num, h4")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent); return { done: d.querySelector("[data-fmt-done] b").textContent, fit: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, cut, rows: d.querySelectorAll("[data-fmt-file]").length, bars: d.querySelectorAll("[data-fmt-dir]").length, list: d.querySelector(".fmb-list").clientHeight }; });
   check(`697 จำนวนที่จัดแล้วกับรายชื่อตรงข้อมูล ${at}`, r.done.startsWith(String(done)) && r.rows === done, { จัดแล้ว: r.done, แถว: r.rows }); check(`697 หน้าต่างพอดีจอ ข้อความไม่โดนตัด ${at}`, r.fit && !r.cut.length && r.list >= 120, r.cut.length ? r.cut : `รายชื่อสูง ${r.list}`);

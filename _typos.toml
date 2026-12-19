@@ -1,0 +1,3 @@
+# ตัวเช็กคำอังกฤษสะกดผิดในโค้ด (just typos · BUGS ข้อ 725.3) · คำที่ถูกแต่ฟ้อง เพิ่มใต้ default.extend-words พร้อมเหตุผล
+[files]
+extend-exclude = ["vendor/", "test-media/", "docs/", "dist/", "src/generated/", "src-tauri/gen/", "src-tauri/tools/", "*.json", "*.svg", "package-lock.json", "Cargo.lock"]

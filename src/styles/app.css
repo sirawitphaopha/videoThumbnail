@@ -8,6 +8,8 @@
    กฎใหม่ของทั้งโปรแกรมเติมท้ายไฟล์ย่อยที่ตรงเรื่อง หรือสร้างไฟล์ใหม่แล้วเติม @import ต่อท้ายสุด */
 @import "./app/base.css";
 @import "./app/layout.css";
+@import "./app/layout-bars.css";
+@import "./app/layout-shelfbar.css";
 @import "./app/controls.css";
 @import "./app/widgets.css";
 @import "./app/shelf.css";
@@ -21,6 +23,8 @@
 @import "./app/convert-panel.css";
 @import "./app/subs-misc.css";
 @import "./app/line-stats.css";
+@import "./app/line-stats-head.css";
+@import "./app/line-stats-zoom.css";
 @import "./app/hotkeys.css";
 @import "./app/settings-name.css";
 @import "./app/jav-covers.css";

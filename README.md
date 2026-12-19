@@ -145,10 +145,10 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 |---|---|---|---|---|
 | Claude | – | ตัวช่วยเขียนโปรแกรม · Claude Code กับโมเดล Claude Opus 5.5 ของ Anthropic | Anthropic | [claude.com/claude-code](https://claude.com/claude-code) |
 | Aegisub | 3.5.1 | หน้าแก้ซับ แปลวิธีจากซอร์สเป็น Rust กับ TypeScript (อ่านเขียน ASS SRT ตั้งเวลา เวลาเฟรม คลื่นเสียง แถบเลื่อน เครื่องมือบนภาพ คุณสมบัติสคริปต์) ใส่ประกาศลิขสิทธิ์เดิมไว้หัวไฟล์ | BSD · ISC | [aegisub.org](https://aegisub.org) |
-| Rust | 1.99.1 | ฝั่งหลังบ้านทั้งหมด อ่านไฟล์ เรียกเครื่องมือ เขียนไฟล์ · รุ่นที่ใช้สร้างโปรแกรม | MIT · Apache-2.0 | [rust-lang.org](https://www.rust-lang.org) |
+| Rust | 1.100.1 | ฝั่งหลังบ้านทั้งหมด อ่านไฟล์ เรียกเครื่องมือ เขียนไฟล์ · รุ่นที่ใช้สร้างโปรแกรม | MIT · Apache-2.0 | [rust-lang.org](https://www.rust-lang.org) |
 | Tauri | 2.12.5 | โครงโปรแกรมบน Windows | MIT · Apache-2.0 | [tauri.app](https://tauri.app) |
 | TypeScript | 7.0.2 | ภาษาที่เขียนหน้าจอทั้งหมด | Apache-2.0 | [typescriptlang.org](https://typescriptlang.org) |
-| Vite | 8.3.6 | ตัวสร้างหน้าจอ รวมไฟล์ตอนสร้างโปรแกรม | MIT | [vite.dev](https://vite.dev) |
+| Vite | 8.4.4 | ตัวสร้างหน้าจอ รวมไฟล์ตอนสร้างโปรแกรม | MIT | [vite.dev](https://vite.dev) |
 | React | 19.3.1 | หน้าจอทั้งหมด | MIT | [react.dev](https://react.dev) |
 | image (Rust) | 0.25.10 | อ่าน ครอป และเข้ารหัสรูป | MIT · Apache-2.0 | [github.com/image-rs/image](https://github.com/image-rs/image) |
 | crate (ห้องสมุด Rust) อื่น ๆ | – | serde อ่านเขียนข้อมูล · qcms แปลงสีรูป · jpeg-encoder · sha2 md-5 sha1 crc32fast คิดค่า hash · windows-sys · ort 2.0.0-rc.13 เรียก ONNX Runtime · spellbook 0.3.5 อ่านพจนานุกรม Hunspell (MPL-2.0 ซอร์สที่ [github.com/helix-editor/spellbook](https://github.com/helix-editor/spellbook)) · fancy-regex 0.20.2 นิพจน์ของรายการแก้คำ OCR | MIT · Apache-2.0 · MPL-2.0 | [crates.io](https://crates.io) |

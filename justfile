@@ -47,3 +47,54 @@ fix:
 # ตรวจช่องโหว่ของ crate ที่ใช้ เทียบฐาน RustSec · รันทุกครั้งที่เพิ่มหรืออัปเดต crate
 audit:
     . '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}\src-tauri'; cargo audit
+
+# ตรวจห้องสมุดที่ใช้ รันทุกครั้งที่เพิ่ม อัปเดต หรือถอด · ช่องโหว่ Rust กับหน้าจอ · สัญญากับรุ่นซ้ำ (src-tauri/deny.toml) · crate ที่ไม่มีใครเรียก (BUGS ข้อ 722.2)
+deps: audit
+    npm audit
+    node scripts/check-thanks-versions.mjs
+    . '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}\src-tauri'; cargo deny check licenses bans sources
+    . '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}\src-tauri'; cargo machete
+
+# โค้ด Rust ส่วนไหนเทสไม่เคยวิ่งผ่าน ผลเป็นหน้าเว็บใน src-tauri/target/llvm-cov · ก่อนออกรุ่นใหญ่ ปิดโปรแกรมก่อน
+cov:
+    node scripts/heavy-guard.mjs --full -- powershell.exe -NoProfile -Command ". '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}\src-tauri'; cargo llvm-cov --html"
+
+# แกล้งแก้โค้ดให้ผิดดูว่าเทสจับได้ไหม · ไม่ใส่ชื่อจุดบอกรายชื่ออย่างเดียว · just mutants ปก · just mutants all
+mutants *point:
+    node scripts/mutants.mjs {{point}}
+
+# รันทุกครั้งที่แก้หน้าจอ เฉพาะไฟล์ที่แก้ในงานนั้น · จัดบรรทัด จับโค้ดน่าสงสัย ตัวนับที่ห้ามเพิ่ม และชนิดข้อมูล (BUGS ข้อ 726)
+ui: fmt-ui-fix lint-ui debt-ui
+    npx tsc --noEmit -p .
+
+# จับโค้ดน่าสงสัยเฉพาะไฟล์หน้าจอกับสคริปต์ที่แก้ในงานนี้ เหมือน clippy ของ Rust (BUGS ข้อ 722.3)
+lint-ui:
+    node scripts/lint-edited-ui.mjs
+
+# จับโค้ดน่าสงสัยทั้งโปรเจกต์ รันก่อนออกรุ่น
+lint-ui-all:
+    npx oxlint src scripts
+
+# ไฟล์ ฟังก์ชัน และห้องสมุดหน้าจอที่ไม่มีใครเรียก · ตรวจก่อนลบ ตัวตรวจในโฟลเดอร์ scripts อาจเรียกอยู่
+dead-ui:
+    npx knip
+
+# ไฟล์หน้าจอที่แก้หรือสร้างใหม่ในงานนี้ต้องผ่าน Prettier · ไฟล์อื่นไม่ตรวจ (BUGS ข้อ 725.3)
+fmt-ui:
+    node scripts/fmt-edited-ui.mjs
+
+# จัดรูปแบบไฟล์หน้าจอที่แก้หรือสร้างใหม่ในงานนี้ · เกิน 450 บรรทัดหลังจัดให้แบ่งไฟล์
+fmt-ui-fix:
+    node scripts/fmt-edited-ui.mjs --fix
+
+# ของที่ลดได้ เพิ่มไม่ได้ฝั่งหน้าจอ สไตล์ฝังในหน้า กับหยิบของในรายการโดยไม่เช็ก (ฐาน scripts/ui-debt-baseline.json)
+debt-ui:
+    node scripts/check-ui-debt.mjs
+
+# โค้ดที่เขียนซ้ำกันหลายที่ ทั้งหน้าจอและ Rust
+dup:
+    npx jscpd src src-tauri/src --min-lines 8 --min-tokens 80
+
+# คำอังกฤษสะกดผิดในโค้ด (_typos.toml)
+typos:
+    . '{{justfile_directory()}}\dev.ps1' | Out-Null; typos src scripts src-tauri/src

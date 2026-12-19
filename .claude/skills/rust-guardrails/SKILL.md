@@ -186,7 +186,7 @@ impl<T: ?Sized> LockExt<T> for Mutex<T> {
 
 ## 5.5.3 🔴 รายการตัวตรวจและตัวเทสทั้งหมด — อยู่ไฟล์ลูก `test-tools.md`
 
-ตัวที่ใช้อยู่ (just check audit และอื่น ๆ) · ตัวที่เคาะแล้วรอลง proptest fast-check indexing_slicing pedantic deny machete llvm-cov mutants เทสกับไฟล์จริง · ตัวที่ไม่เอาพร้อมเหตุผล · วิธีรายงานผลของแต่ละตัว (ข้อ 8)
+ตัวที่ใช้อยู่ (just check audit และอื่น ๆ) · ตัวที่ติดตั้งแล้วรอรันครั้งแรก ฝั่ง Rust proptest indexing_slicing pedantic deny machete llvm-cov mutants nextest เทสกับไฟล์จริง ฝั่งหน้าจอ fast-check oxlint knip Prettier ตัวนับสไตล์ noUncheckedIndexedAccess ทั้งสองฝั่ง jscpd typos · ตัวที่ไม่เอาพร้อมเหตุผล · คำสั่ง just ทั้งหมด · วิธีรายงานผลของแต่ละตัว (ข้อ 8) · กับดัก
 **เปิดอ่านจนจบเมื่อ** เริ่มโปรเจกต์ Rust ใหม่ · จะเขียนหรือเพิ่มตัวเทส · จะเสนอหรือประเมินเครื่องมือตรวจ · จะรายงานผลเทส · เขียนฟังก์ชันที่ลบ ย้าย หรือเขียนทับไฟล์ของผู้ใช้
 
 ## 5.6 🔴 ทุกการแก้ต้องมีตัวตรวจถาวร — เขียนพร้อมโค้ด ไม่ใช่ทีหลัง

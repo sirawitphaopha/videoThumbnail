@@ -6,7 +6,7 @@
 import { chromium } from "playwright";
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 let pass = 0, fail = 0;
-const check = (name, ok, info = "") => { ok ? pass++ : fail++; console.log(`${ok ? "✓" : "✗"} ${name}${info ? "  · " + info : ""}`); };
+const check = (name, ok, info = "") => { if (ok) pass++; else fail++; console.log(`${ok ? "✓" : "✗"} ${name}${info ? "  · " + info : ""}`); };
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 await p.goto("http://localhost:1420/docs/mockups/theme-live-app.html");
@@ -43,6 +43,15 @@ for (const [w, h] of [[1024, 640], [1280, 800], [1280, 1000]]) {
   }
   if (await p.evaluate(() => !!document.querySelector(".side.mini-nav"))) { await p.click(".navtoggle"); await p.waitForTimeout(500); }
 }
+// ไล่ทุกความสูง 800 ถึง 1400 ไม่ใช่แค่สามขนาด · เดิมสูง 870 ถึง 980 ล้น 2 ถึง 5 จุด แถบเลื่อนขึ้นทับเมนู (BUGS ข้อ 724) · ปิดการค่อย ๆ เปลี่ยนไว้ก่อน ไม่งั้นวัดได้ค่าระหว่างเลื่อน
+const still = await p.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+for (const mini of [false, true]) {
+  if ((await p.evaluate(() => !!document.querySelector(".side.mini-nav"))) !== mini) { await p.click(".navtoggle"); await p.waitForTimeout(500); }
+  const over = [];
+  for (let h = 800; h <= 1400; h += 5) { await p.setViewportSize({ width: 1600, height: h }); const m = await measure(); if (m.sh > m.ch) over.push(`${h}:${m.sh - m.ch}`); }
+  check(`ความสูง 800 ถึง 1400 ทุก 5 จุด ${mini ? "ย่อเมนู" : "กางเมนู"} ไม่มีความสูงไหนที่เมนูล้น`, over.length === 0, over.join(" "));
+}
+await still.evaluate((e) => e.remove()); await p.click(".navtoggle"); await p.waitForTimeout(500);
 // กดย่อขยายเมนู แถบเปลี่ยนทันที บันทึกค่าตั้งหลังเมนูเลื่อนจบ ไม่บันทึกระหว่างเลื่อน (BUGS ข้อ 203.67 เดิมบันทึกทันที ทุกหน้าที่เปิดค้างวาดใหม่ระหว่างเลื่อน กระตุก)
 await p.setViewportSize({ width: 1280, height: 800 });
 await p.evaluate(() => { const ti = window.__TAURI_INTERNALS__, orig = ti.invoke.bind(ti); window.__log = []; ti.invoke = async (c, a) => { window.__log.push({ c, t: performance.now() }); return orig(c, a); }; });

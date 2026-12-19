@@ -1,0 +1,20 @@
+# กติกาของ cargo-deny (BUGS ข้อ 721.9 722.2) รันด้วย just deps คู่กับ audit กับ machete · ตรวจสามเรื่อง สัญญา รุ่นซ้ำ แหล่งที่มา
+# ช่องโหว่ไม่ตรวจที่นี่ just audit ตรวจอยู่แล้ว
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+all-features = false
+
+# สัญญาที่รวมในโปรแกรม GPL-3.0-or-later ได้ · รายชื่อมาจาก crate ที่ใช้อยู่จริง 19 ธ.ค. 2569 ตัวใหม่ที่ไม่อยู่ในนี้ต้องดูก่อนเพิ่ม
+[licenses]
+confidence-threshold = 0.9
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "0BSD", "BSL-1.0", "CC0-1.0", "Unicode-3.0", "Unlicense", "MPL-2.0", "IJG", "GPL-3.0-or-later"]
+
+# รุ่นซ้ำเตือนอย่างเดียว ส่วนใหญ่ crate อื่นดึงมา แก้เองไม่ได้ · ตัวที่แก้ไม่ได้ใส่ใน skip พร้อมเหตุผล
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

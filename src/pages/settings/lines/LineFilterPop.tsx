@@ -5,7 +5,7 @@ import { dropStyle, sideStyle, useDropPlacement, useSideFit } from "../../../lib
 import { useClickOutside, useEscClose } from "../../../lib/popup";
 import { IcFilter } from "../../../components/icons";
 
-export default function LineFilterPop(p: { label: string; partial?: boolean; children: ReactNode }) {
+export default function LineFilterPop(p: { label: ReactNode; partial?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -15,12 +15,33 @@ export default function LineFilterPop(p: { label: string; partial?: boolean; chi
   useClickOutside(open, wrap, () => setOpen(false));
   return (
     <span ref={wrap} className="lst-fpop">
-      <button type="button" className={"btn btn-ghost btn-sm lst-fbtn" + (open ? " pressed" : "") + (p.partial ? " partial" : "")} aria-haspopup="dialog" aria-expanded={open} title={p.partial ? "นับบางส่วน กดเพื่อดูว่าเลือกอะไรไว้" : undefined} onClick={() => setOpen((x) => !x)} data-lines-filterbtn>
-        <IcFilter size={15} />{p.label}
+      <button
+        type="button"
+        className={"btn btn-ghost btn-sm lst-fbtn" + (open ? " pressed" : "") + (p.partial ? " partial" : "")}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={p.partial ? "นับบางส่วน กดเพื่อดูว่าเลือกอะไรไว้" : undefined}
+        onClick={() => setOpen((x) => !x)}
+        data-lines-filterbtn
+      >
+        <IcFilter size={15} />
+        {p.label}
       </button>
       {open && (
-        <div ref={panel} className="menu pop-in lst-fpanel" role="dialog" aria-label="เลือกกลุ่มและชนิดบรรทัดที่นับ"
-          style={{ position: "absolute", ...sideStyle(side, "left"), zIndex: "var(--z-menu)" as unknown as number, overflowY: "auto", ...dropStyle(place) }} data-lines-filterpanel>
+        <div
+          ref={panel}
+          className="menu pop-in lst-fpanel"
+          role="dialog"
+          aria-label="เลือกกลุ่มและชนิดบรรทัดที่นับ"
+          style={{
+            position: "absolute",
+            ...sideStyle(side, "left"),
+            zIndex: "var(--z-menu)" as unknown as number,
+            overflowY: "auto",
+            ...dropStyle(place),
+          }}
+          data-lines-filterpanel
+        >
           {p.children}
         </div>
       )}

@@ -1,0 +1,7 @@
+[
+  { "id": "ปก", "file": "src/cover/poster/cover_plan.rs", "tests": "cover::poster::", "why": "เลือกว่าไฟล์แนบอันไหนในหนังถูกเปลี่ยนหรือลบ ผิดแล้วฟอนต์หรือไฟล์แนบอื่นหาย" },
+  { "id": "ชื่อ", "file": "src/cover/rename.rs", "tests": "cover::rename::", "why": "ตรวจชื่อใหม่ก่อนเปลี่ยนชื่อหนัง ผิดแล้วทับไฟล์อื่น" },
+  { "id": "ebml", "file": "src/media/ebml.rs", "tests": "media::", "why": "อ่านเลขทุกตัวในหัวไฟล์ MKV ทั้งโปรแกรมใช้ชุดเดียว" },
+  { "id": "โครง", "file": "src/media/check/mkvcheck.rs", "tests": "media::check::", "why": "ตัดสินว่าโครง MKV เสีย ผิดแล้วบอกไฟล์ดีว่าเสียหรือกลับกัน" },
+  { "id": "pgs", "file": "src/subtitle/pgs/timing.rs", "tests": "subtitle::pgs::timing", "why": "จัดเวลาซับ PGS ผิดแล้วเครื่องเล่น Blu-ray ถอดไม่ทัน ซับหาย" }
+]

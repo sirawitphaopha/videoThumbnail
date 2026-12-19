@@ -80,7 +80,7 @@ const navTo = (n) => `[...document.querySelectorAll("[data-navlist] button.nav")
     const S = [...document.querySelectorAll('[data-pageslot="link"] [style], [data-pageslot="link"] svg, .side svg')], ink = () => S.map((e) => [e.getAttribute("style"), e.getAttribute("stroke"), e.getAttribute("fill")].join("|")).join("\n");
     const poke = async () => { const d = document.createElement("i"); document.body.append(d); await new Promise((r) => setTimeout(r, 150)); d.remove(); await new Promise((r) => setTimeout(r, 150)); };
     const was = localStorage.getItem("ms.tone") ?? "quartz", c0 = ink(); window.__applyTone(id); const d1 = ink(); await poke(); await poke(); const d2 = ink();
-    const v = S.find((e) => /^#/.test(e.getAttribute("stroke") ?? "")) , old = v?.getAttribute("stroke"); v?.setAttribute("stroke", "#c2185b"); await poke(); const own = v?.getAttribute("stroke"); v?.setAttribute("stroke", old ?? ""); await poke();
+    const v = S.find((e) => e.getAttribute("stroke")?.startsWith("#")) , old = v?.getAttribute("stroke"); v?.setAttribute("stroke", "#c2185b"); await poke(); const own = v?.getAttribute("stroke"); v?.setAttribute("stroke", old ?? ""); await poke();
     window.__applyTone(was); await poke(); x.remove(); return { ชิ้น: S.length, เปลี่ยนจริง: c0 !== d1, นิ่ง: d1 === d2, สีใหม่แปลงแล้ว: !v || own !== "#c2185b", โทน: was };
   }, "night");
   check("โทนมืด กวาดซ้ำแล้วสีไม่สลับ หน้าจอเปลี่ยนสีเองได้สีตามโทน", t.เปลี่ยนจริง && t.นิ่ง && t.สีใหม่แปลงแล้ว, t); await press(navTo("ชั้นวางหนัง"));
@@ -108,6 +108,17 @@ const navTo = (n) => `[...document.querySelectorAll("[data-navlist] button.nav")
   // หมุนล้อทันทีหลังย่อเมนู ยังอยู่ในช่วงที่โปรแกรมเลื่อนให้ แถบต้องโผล่เพราะคนเลื่อน
   const q = watch("document.querySelector('.navtoggle').click()"); await p.waitForTimeout(120); await p.mouse.move(900, 500); await p.mouse.wheel(0, 300); const e = await q; check("หมุนล้อทันทีหลังย่อเมนู แถบเลื่อนโผล่", e.แถบ > 0.3, e); await p.evaluate(() => document.querySelector(".navtoggle").click()); await p.waitForTimeout(2600);
   const d = await watch("document.querySelector('.shelfwrap').scrollTop += 300"); check("คนเลื่อนเอง แถบเลื่อนยังโผล่", d.แถบ > 0.5, d);
+}
+// ⑤ หน้าบรรทัดโค้ด กราฟขนาดเดียวตั้งแต่เฟรมแรก ทั้งเข้าครั้งแรกและกลับเข้ามา · ซ่อนอยู่ต้องไม่หด (BUGS ข้อ 723)
+{
+  await p.evaluate(() => [...document.querySelectorAll("[data-navlist] button.nav")].find((e) => e.querySelector(".navtxt").textContent.trim() === "ตั้งค่า").click()); await p.waitForTimeout(600);
+  const size = `document.querySelector("[data-lines-chart] > svg[role=img]")`, sizes = [];
+  for (let r = 0; r < 4; r++) {
+    await p.evaluate(() => document.querySelector('[data-setnav="thanks"]').click()); await p.waitForTimeout(400);
+    const hid = await p.evaluate(`${size}?.getAttribute("width") ?? null`);
+    sizes.push([hid, ...await p.evaluate(`(async () => { const s = new Set(); document.querySelector('[data-setnav="lines"]').click(); for (let i = 0; i < 25; i++) { await new Promise((r) => requestAnimationFrame(() => { const e = ${size}; if (e) s.add(e.getAttribute("width") + "x" + e.getAttribute("height")); r(); })); } return [...s]; })()`)]);
+  }
+  const want = sizes.at(-1).at(-1); check("เปิดหน้าบรรทัดโค้ด กราฟเต็มขนาดตั้งแต่เฟรมแรก ไม่เด้ง", sizes.every((x, i) => x.length === 2 && x[1] === want && (i === 0 || x[0] === want.split("x")[0])), sizes);
 }
 check("ไม่มีข้อผิดพลาดบนหน้า", errs.length === 0, errs.slice(0, 2));
 await b.close(); vite?.kill(); console.log(`\nผ่าน ${pass} ตก ${fail}`); process.exit(fail ? 1 : 0);
