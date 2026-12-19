@@ -4,6 +4,7 @@
    ผู้ใช้เลื่อนเองแล้วจำระดับใหม่ · ช่วงที่ชั้นวางกำลังเรียงใหม่ไม่จำ (การเลื่อนที่เบราว์เซอร์ดันเองตอนความสูงเปลี่ยน)
    มุมมองตารางไม่มีการ์ด data-mid จึงไม่ทำอะไร */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { scrollQuiet } from "../../components/ovbar/ovCalc";
 
 export function useKeepSel(wrapRef: RefObject<HTMLDivElement | null>, sel: string | null) {
   const anchor = useRef<{ id: string; top: number } | null>(null);
@@ -17,7 +18,7 @@ export function useKeepSel(wrapRef: RefObject<HTMLDivElement | null>, sel: strin
     const el = card(a.id);
     if (!el) return;
     const d = topOf(el) - a.top;
-    if (Math.abs(d) > 1) w.scrollTop += d;
+    if (Math.abs(d) > 1) scrollQuiet(w, w.scrollTop + d);
   };
   // เรียงใหม่หลายจังหวะ (แผงขึ้น ความกว้างเปลี่ยน แถวละกี่เรื่องคิดใหม่) จึงตามแก้หลายเฟรมแล้วค่อยกลับไปจำตามการเลื่อน
   const follow = () => {
@@ -57,7 +58,7 @@ export function useCenterOnView(wrapRef: RefObject<HTMLDivElement | null>, sel: 
     let n = 0, raf = 0;
     const center = () => {
       const el = w.querySelector<HTMLElement>(`[data-mid="${CSS.escape(sel)}"]`);
-      if (el) { const wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); w.scrollTop = Math.max(0, w.scrollTop + r.top - wr.top - (w.clientHeight - r.height) / 2); }
+      if (el) { const wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); scrollQuiet(w, Math.max(0, w.scrollTop + r.top - wr.top - (w.clientHeight - r.height) / 2)); }
       if (++n < 8) raf = requestAnimationFrame(center);
     };
     center();

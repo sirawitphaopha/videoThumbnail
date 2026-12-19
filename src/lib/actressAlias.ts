@@ -13,6 +13,8 @@ let idx: { root: Map<string, string>; canon: Map<string, Actress>; members: Map<
 
 // ตัวสะกดอักษรโรมันบนจอ เฮปเบิร์นตั้งต้น · คุนเรใช้ช่อง kunrei ที่ Rust เติมให้ (BUGS ข้อ 520)
 let romajiStyle: "hepburn" | "kunrei" = "hepburn";
+// ไม่มีค่าตั้ง ใช้ชิ้นเดิมทุกครั้ง ไม่งั้นเทียบแล้วต่างทุกครั้งที่เรียก (BUGS ข้อ 713)
+const NONE_LIST: string[] = [], NONE_MAP: Record<string, string[]> = {};
 export function setRomajiStyle(s: "hepburn" | "kunrei" | undefined) {
   romajiStyle = s === "kunrei" ? "kunrei" : "hepburn";
 }
@@ -24,7 +26,7 @@ export function romajiOf(a: Actress): string {
 // คู่ชื่อสลับที่ผู้ใช้สั่งแยก (กุญแจคำเรียงตัวอักษร เช่น "aoi rena") · BUGS ข้อ 518
 let noMerge: string[] = [];
 export function setAliasNoMerge(list: string[] | undefined) {
-  const next = list ?? [];
+  const next = list ?? NONE_LIST;
   if (next !== noMerge) { noMerge = next; idx = null; }
 }
 /** กุญแจไม่สนลำดับคำของชื่ออักษรโรมันสองคำขึ้นไป · ชื่ออื่นคืนค่าว่าง */
@@ -35,7 +37,7 @@ export function swapKey(name: string): string {
 }
 
 export function setActressAliases(m: Record<string, string[]> | undefined) {
-  const next = m ?? {};
+  const next = m ?? NONE_MAP;
   if (next !== manual) { manual = next; idx = null; }
 }
 

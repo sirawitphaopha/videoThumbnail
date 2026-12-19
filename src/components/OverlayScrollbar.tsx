@@ -9,7 +9,7 @@ import { useEffect } from "react";
  * 🔴 กล่องพ้นจอหรือลอดใต้แถบชื่อ ต้องซ่อน ห้ามบีบตำแหน่งกลับเข้ามา
  * 🔴 ระหว่างจาง ยังเอาเมาส์ไปโดนได้ ตัดการรับเมาส์หลังจางหมดจริงเท่านั้น
  */
-import { MIN_LEN, MIN_LEN_H, NEAR, THICK, allowBox, makeThumb, scrollableH, scrollableV, stickyBands, topBand, type Thumb } from "./ovbar/ovCalc";
+import { MIN_LEN, MIN_LEN_H, NEAR, THICK, allowBox, makeThumb, scrollableH, scrollableV, stickyBands, topBand, wasQuiet, type Thumb } from "./ovbar/ovCalc";
 
 export default function OverlayScrollbar() {
   useEffect(() => {
@@ -96,6 +96,8 @@ export default function OverlayScrollbar() {
     const onScroll = (e: Event) => {
       const box = e.target as HTMLElement | null;
       if (!box || !(box instanceof HTMLElement) || box.hasAttribute("data-no-ovbar") || !allowBox(box)) return;
+      // โปรแกรมเลื่อนให้เอง แถบที่เห็นอยู่ขยับตาม แถบที่ซ่อนไม่โผล่
+      if (wasQuiet(box)) { follow(); return; }
       if (box.scrollHeight > box.clientHeight + 1 && posV(box)) show(vt);
       if (box.scrollWidth > box.clientWidth + 1 && posH(box)) show(ht);
       if (ht._el && ht._el !== box && !ht._drag) { if (ht._el.isConnected) posH(ht._el); else hideNow(ht); }

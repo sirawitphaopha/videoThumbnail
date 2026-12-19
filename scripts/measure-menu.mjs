@@ -9,6 +9,7 @@
 //   sync   โค้ดทำงานจนจบ จอค้างอยู่ช่วงนี้
 //   show   หน้าใหม่ขึ้นจอครั้งแรก คือที่ตาเห็นว่าเปลี่ยนแล้ว
 //   done   ของในหน้านิ่ง รูปมาครบ โครงจางหายหมด (รอไม่เกิน CAP)
+//   why    อะไรขยับเป็นตัวสุดท้ายก่อนนิ่ง (ข้อ 713) ดูรวมด้วย  node scripts/measure-menu.mjs --why ลอง
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
@@ -42,6 +43,14 @@ if (has("compare")) {
   process.exit(0);
 }
 
+// ครั้งไหนขึ้นจอแล้วยังขยับต่อเกิน 80 ms เพราะอะไร  node scripts/measure-menu.mjs --why ลอง
+if (has("why")) {
+  const m = new Map();
+  for (const r of JSON.parse(readFileSync(fileOf(arg("why")), "utf8")).rows) if (r.done - r.show > 80) (m.get(r.why) ?? m.set(r.why, []).get(r.why)).push(r);
+  for (const [w, l] of [...m].sort((a, b) => b[1].length - a[1].length)) console.log(`${l.length} ครั้ง  ${w}\n` + l.slice(0, 6).map((r) => `     ${r.where} ${r.from} → ${r.to}  ${Math.round(r.show)} แล้วนิ่ง ${Math.round(r.done)}`).join("\n"));
+  process.exit(0);
+}
+
 // ตารางสำหรับรายงาน  node scripts/measure-menu.mjs --tables ก่อนแก้
 if (has("tables")) {
   const d = JSON.parse(readFileSync(fileOf(arg("tables")), "utf8")), S = summarize(d.rows), out = [], f = (x) => x.toFixed(0), clean = (t) => t.replace(/^.*000/, "").replace(/ \d+$/, "");
@@ -65,20 +74,25 @@ const c = await connect(), js = (s) => c.evaluate(s);
 const inject = () => js(`(() => {
   const vis = (e) => !!e && !!e.offsetParent;
   // ของในหน้าที่ซ่อนอยู่ (เช่น ดึงล่าสุดยังดึงต่อเบื้องหลัง) ไม่นับเป็นความเคลื่อนไหวของหน้าที่ดู
-  const hidden = (n) => { const s = (n.nodeType === 1 ? n : n.parentElement)?.closest?.("[data-pageslot]"); return !!s && s.style.display === "none"; };
+  const hidden = (n) => { const s = (n.nodeType === 1 ? n : n.parentElement)?.closest?.("[data-pageslot]"); return (!!s && s.style.display === "none") || !!(n.nodeType === 1 ? n : n.parentElement)?.closest?.("[data-setcard][hidden], [data-settings] [style='display: none;']"); };
+  // ใส่กล่องที่ซ่อนอยู่ (เตรียมหัวข้อตั้งค่าไว้ล่วงหน้า) ตาไม่เห็น ไม่นับ
+  const unseen = (m) => m.attributeName === "name" || hidden(m.target) || (m.type === "childList" && !m.removedNodes.length && [...m.addedNodes].every((n) => n.nodeType === 1 && (n.hidden || n.style.display === "none")));
   const busy = () => { const s = [...document.querySelectorAll("[data-pageslot]")].find((x) => x.style.display !== "none"); if (!s) return false;
     const h = innerHeight; for (const i of s.querySelectorAll("img")) if (!i.complete && vis(i)) { const r = i.getBoundingClientRect(); if (r.bottom > 0 && r.top < h) return true; }
     for (const k of s.querySelectorAll("[class*=skel]")) if (vis(k)) return true; return false; };
+  // แอตทริบิวต์ name ไม่นับ React เขียนซ้ำในช่องกรอกทุกครั้งที่คิดใหม่ ตาไม่เห็น
   window.__measure = (el) => new Promise((ok) => {
-    let last = 0, show = 0, gap = 0, prev;
-    const mo = new MutationObserver((l) => { if (l.some((m) => !hidden(m.target))) last = performance.now() - t0; });
+    let last = 0, show = 0, gap = 0, prev, why = '', beat = 0, bp = performance.now(); const hb = setInterval(() => { const n = performance.now(); beat = Math.max(beat, n - bp); bp = n; }, 5);
+    const name = (n) => { const e = n.nodeType === 1 ? n : n.parentElement, p = []; for (let x = e; x && x !== document.body && p.length < 5; x = x.parentElement) p.unshift(x.tagName.toLowerCase() + (x.id ? '#' + x.id : '') + (typeof x.className === 'string' && x.className ? '.' + x.className.trim().split(/\\s+/).slice(0, 2).join('.') : '')); return p.join(' > '); };
+    const mark = (t, w) => { last = t; why = w; };
+    const mo = new MutationObserver((l) => { const m = l.find((x) => !unseen(x)); if (m) { const t = performance.now() - t0; mark(t, t < 40 ? '' : (m.type === 'attributes' ? 'เปลี่ยน ' + m.attributeName : m.type === 'childList' ? 'เพิ่มลบของ' : 'ตัวหนังสือ') + ' ' + name(m.target)); } });
     mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
     const t0 = performance.now(); prev = t0;
     // หน้าจอคิดใหม่ใน microtask หลังกด จับต่อท้ายจึงได้เวลาที่โค้ดทำงานจริง
     let sync = 0; el.click(); queueMicrotask(() => { sync = performance.now() - t0; });
     requestAnimationFrame(() => { const ch = new MessageChannel(); ch.port1.onmessage = () => { show = performance.now() - t0; last = Math.max(last, show); prev = performance.now(); requestAnimationFrame(tick); }; ch.port2.postMessage(0); });
-    const tick = () => { const now = performance.now(), g = now - prev; prev = now; gap = Math.max(gap, g); if (g > 50 || busy()) last = now - t0;
-      const capped = now - t0 > ${CAP}; if (now - t0 - last > 250 || capped) { mo.disconnect(); ok({ sync, show, done: capped ? ${CAP} : last, gap, capped }); } else requestAnimationFrame(tick); };
+    const tick = () => { const now = performance.now(), g = now - prev; prev = now; gap = Math.max(gap, g); if (g > 50) mark(now - t0, 'ภาพค้าง ' + Math.round(g) + ' ms โค้ดค้าง ' + Math.round(beat) + ' ms'); else if (busy()) mark(now - t0, 'รอรูปหรือโครงจาง');
+      const capped = now - t0 > ${CAP}; if (now - t0 - last > 250 || capped) { mo.disconnect(); clearInterval(hb); ok({ sync, beat, show, done: capped ? ${CAP} : last, gap, capped, why }); } else requestAnimationFrame(tick); };
   });
   window.__nav = () => [...document.querySelectorAll("[data-navlist] button.nav")];
   window.__navName = (b) => b.querySelector(".navtxt").textContent.trim();

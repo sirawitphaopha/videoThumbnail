@@ -15,6 +15,12 @@ export function usePark(ref: React.RefObject<HTMLElement | null>, open: boolean)
   }, [ref, open]);
 }
 
+/** อยู่ในส่วนที่ปิดอยู่ไหม */
+export function isParked(e: Element): boolean {
+  if (off.size) for (let p: Element | null = e; p; p = p.parentElement) if (off.has(p as HTMLElement)) return true;
+  return false;
+}
+
 /** รากของส่วนที่เห็น ไล่จาก body ลงไปตามทางที่มีส่วนปิดอยู่ แล้วเก็บกิ่งที่เหลือ · ไม่มีส่วนปิดได้ทั้ง body */
 function liveRoots(): { roots: Element[]; path: Iterable<Element> } {
   const path = new Set<Element>();

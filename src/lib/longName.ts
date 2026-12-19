@@ -6,7 +6,7 @@
    data-ov="m" จางด้วยหน้ากาก · "c" กล่องมีพื้นหรือเส้นขอบ จางแล้วพื้นหายไปด้วย จึงตัดเฉย ๆ แล้วเลื่อนตอนชี้
    เก็บในเครื่อง (long-name) แบบเดียวกับค่าตั้งของหน้ากราฟ */
 import { useEffect, useState } from "react";
-import { liveAll, onPageShown } from "./liveDom";
+import { isParked, liveAll, onPageShown } from "./liveDom";
 
 export type LongName = "slide" | "fade" | "year" | "two";
 const KEY = "long-name";
@@ -50,8 +50,11 @@ const hasBox = (cs: CSSStyleDeclaration) => {
 /** ดูทุกกล่องว่าชื่อล้นไหม แล้วติดป้าย · ชื่อใต้ปกแบบสองบรรทัดดูความสูง */
 function scan() {
   pending = false;
+  measure(liveAll(LONG_SEL));
+}
+function measure(els: HTMLElement[]) {
   const two = document.documentElement.dataset.longname === "two";
-  for (const el of liveAll(LONG_SEL)) {
+  for (const el of els) {
     if (!watched.has(el)) { watched.add(el); sizeObs?.observe(el); }
     // ของนอกจอที่ยังไม่จัดวาง (offscreen.css) ถามขนาดแล้วเบราว์เซอร์ต้องจัดวางให้ทันที ข้ามไว้ เลื่อนมาถึงแล้วดูใหม่
     if (!el.isConnected || !el.checkVisibility({ contentVisibilityAuto: true }) || el.clientWidth === 0) continue;
@@ -78,7 +81,24 @@ function scan() {
 let pending = false;
 // กรอบกว้างหรือแคบลงเองโดยเนื้อหาไม่เปลี่ยน (พับเมนูซ้าย แผงข้างเปิดปิด) ต้องวัดใหม่ ไม่งั้นป้ายจางค้าง (เจอตอนแก้ BUGS ข้อ 146)
 const watched = new WeakSet<HTMLElement>();
-const sizeObs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => schedule());
+const sizeObs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((l) => soon(l.map((x) => x.target)));
+/** วัดเฉพาะกล่องที่ระบุในเฟรมถัดไป ไม่รอรอบใหญ่ · หลายเหตุการณ์ในเฟรมเดียวรวมเป็นรอบเดียว */
+const fresh = new Set<Element>();
+function soon(els: Iterable<Element>) {
+  const idle = !fresh.size;
+  for (const e of els) fresh.add(e);
+  if (idle && fresh.size) requestAnimationFrame(() => { const l = [...fresh] as HTMLElement[]; fresh.clear(); measure(l); });
+}
+/** ชื่อที่เพิ่งใส่กับชื่อที่ข้อความเปลี่ยน เช่น รหัสที่แกะได้มาแทนชื่อไฟล์ ป้ายจางของข้อความเก่าต้องไม่ค้าง (BUGS ข้อ 713) */
+function touched(list: MutationRecord[]): Set<Element> {
+  const out = new Set<Element>();
+  for (const m of list) {
+    const at = m.target instanceof Element ? m.target : m.target.parentElement, own = at?.closest(LONG_SEL);
+    if (own && !isParked(own)) out.add(own);
+    for (const n of m.addedNodes) if (n instanceof Element && n.isConnected && !isParked(n)) { if (n.matches(LONG_SEL)) out.add(n); n.querySelectorAll(LONG_SEL).forEach((e) => out.add(e)); }
+  }
+  return out;
+}
 /** ครั้งแรกดูในเฟรมถัดไปเลย · จอเปลี่ยนติดกันหลายเฟรม (ตัวเลขวิ่ง รายการไหลเข้า) ดูห่างกันอย่างน้อย 120 ms */
 let last = 0;
 function schedule() {
@@ -89,13 +109,20 @@ function schedule() {
   if (wait > 0) window.setTimeout(go, wait); else go();
 }
 
+/** แถวที่เพิ่งถูกจัดวางเพราะเลื่อนมาถึงหรือเพิ่งขึ้นจอ วัดเฉพาะแถวนั้นในเฟรมถัดไป
+    เดิมรอรอบ 120 ms ชื่อยาวขึ้นแบบโดนตัดก่อน แล้วค่อยจางท้ายให้เห็น (BUGS ข้อ 713) */
+function laidOut(e: Event) {
+  if ((e as ContentVisibilityAutoStateChangeEvent).skipped || !(e.target instanceof Element)) return;
+  soon(e.target.querySelectorAll(LONG_SEL));
+}
+
 /** เรียกครั้งเดียวตอนเปิดโปรแกรม (main.tsx) · ดูใหม่เมื่อหน้าจอเปลี่ยน ขนาดหน้าต่างเปลี่ยน หรือฟอนต์โหลดเสร็จ */
 export function startLongName() {
   document.documentElement.dataset.longname = longNameNow();
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
+  new MutationObserver((l) => { soon(touched(l)); schedule(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   window.addEventListener("resize", schedule);
   onPageShown(schedule);
-  document.addEventListener("contentvisibilityautostatechange", schedule, true);
+  document.addEventListener("contentvisibilityautostatechange", laidOut, true);
   document.fonts?.ready.then(schedule).catch(() => {});
   schedule();
   // ตัวตรวจเรียกได้ (check-longname)

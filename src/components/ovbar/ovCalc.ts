@@ -14,6 +14,20 @@ export const THICK = 7;
 export const MIN_LEN = 24;
 export const MIN_LEN_H = 40;
 
+/** กล่องที่โปรแกรมเลื่อนให้เอง ไม่ใช่คนเลื่อน แถบเลื่อนไม่ต้องโผล่ (BUGS ข้อ 713) */
+const quiet = new WeakMap<HTMLElement, number>();
+export function scrollQuiet(el: HTMLElement, top: number) {
+  const was = el.scrollTop;
+  el.scrollTop = top;
+  if (el.scrollTop !== was) quiet.set(el, el.scrollTop);
+}
+/** การเลื่อนครั้งนี้มาจาก scrollQuiet ไหม · คนเลื่อนต่อแล้วตำแหน่งไม่ตรง ถือว่าคนเลื่อน */
+export function wasQuiet(el: HTMLElement): boolean {
+  const at = quiet.get(el);
+  quiet.delete(el);
+  return at !== undefined && Math.abs(at - el.scrollTop) < 1;
+}
+
 export const makeThumb = (): Thumb => {
   const d = document.createElement("div") as Thumb;
   d.className = "ovthumb";

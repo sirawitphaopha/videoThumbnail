@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, type LoadedFrom, type Settings } from "./api";
 import { useToast } from "../components/Toasts";
 import { setUserKeys } from "./keymap";
+import { keepSame } from "./keepSame";
 import { setActressAliases, setAliasNoMerge, setRomajiStyle } from "./actressAlias";
 import { SEED_VER, setTagConfig, upgradeTags, type TagGroup } from "./tagGroups";
 import tagSeed from "./tagSeed.json";
@@ -50,7 +51,8 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
       const fail = import.meta.env.DEV ? (window as unknown as { __settingsFail?: string }).__settingsFail : undefined;
       if (fail) throw fail;
       const next = await api.setSettings(patch);
-      setSettings(next);
+      // ช่องที่ไม่เปลี่ยนใช้ชิ้นเดิม ไม่งั้นบันทึกค่าเดียว ตัวรวมชื่อนักแสดงกับแท็กทั้งคลังถูกสร้างใหม่หมด (BUGS ข้อ 713)
+      setSettings((old) => keepSame(old, next));
       return true;
     } catch (e) {
       const msg = String(e);

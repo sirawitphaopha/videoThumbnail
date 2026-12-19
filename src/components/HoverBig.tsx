@@ -61,7 +61,7 @@ export default function HoverBig({ src, ratio = 2 / 3, view, name, noPop, classN
   const [box, setBox] = useState<Box | null>(null);
   const [full, setFull] = useState<{ rect: DOMRect; url: string; info: ImageInfo; which: number } | null>(null);
   const toast = useToast();
-  const [tone, setTone] = useState<Tone | null>(null);
+  const [tone, setTone] = useState<Tone | null>(() => (src && toneMemo.get(src)) || null);
   useEffect(() => {
     if (!src) return;
     const known = toneMemo.get(src);
