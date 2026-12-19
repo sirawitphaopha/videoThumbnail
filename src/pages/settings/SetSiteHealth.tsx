@@ -1,14 +1,15 @@
 /* ทดสอบเว็บดึงข้อมูลวันละครั้ง ผลวันนี้กับย้อนหลังหนึ่งเดือน (BUGS ข้อ 584.130 พี่กัน "มีหน้าเเสดงเรื่องนี้ว่า วันีนนี้ดุงเเล้วเป้นยังไง 1 เดือนย้อนหลังเป็นยังไง เอาไว้ที่หน้าตั้งค่า")
    ตัวลองอยู่ฝั่ง Rust site_health.rs ลองทีละเว็บด้วยรหัสตัวอย่างที่เว็บนั้นควรมี · เปิดโปรแกรมแล้วยังไม่ได้ลองวันนี้ ลองให้เองเบื้องหลัง (useDailySiteHealth)
    สถานะสี่แบบ ได้ข้อมูล ไม่มีเรื่องนี้ เว็บกันเครื่องเรา เว็บล่มหรือเน็ตมีปัญหา · กับ ข้าม (เว็บที่ต้องใส่กุญแจ) */
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { IcRefresh } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { javApi, type SiteHealthLog, type SiteResult } from "../../lib/api";
 import { SITE_HEALTH_DONE, STATUS_LABEL } from "../../lib/siteHealth";
 
-export default function SetSiteHealth() {
+export default memo(SetSiteHealth);
+function SetSiteHealth() {
   const toast = useToast();
   const [log, setLog] = useState<SiteHealthLog | null>(null);
   const [busy, setBusy] = useState<{ site: string; n: number; total: number } | null>(null);

@@ -18,8 +18,12 @@ const update = args.includes("--update"), staged = args.includes("--staged");
 
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".rs") ? [p] : []; });
 const isTest = (p) => /_tests\.rs$|[\\/]tests\.rs$/.test(p);
-/** ตัดคอมเมนต์บรรทัดเดียวกับสตริงทิ้งก่อนนับ ไม่ให้คำในคอมเมนต์หรือข้อความนับเป็นโค้ด */
-const strip = (t) => t.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/[^\n]*/g, "");
+/** ตัดคอมเมนต์ สตริง และตัวอักษรเดี่ยวทิ้งก่อนนับ ไม่ให้คำในคอมเมนต์หรือข้อความนับเป็นโค้ด
+    ต้องอ่านไล่จากต้นไฟล์ทีเดียว เดิมตัดสตริงก่อนแล้วค่อยตัดคอมเมนต์ เจอ r"\\?\" หรือเครื่องหมายคำพูดตัวเดียว
+    ในคอมเมนต์กับ '"' แล้วข้ามโค้ดจริงไป นับตก 15 จุดใน 5 ไฟล์ (BUGS ข้อ 708) */
+const TOKENS = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\b(?:b|c)?r(#*)"[\s\S]*?"\1|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\\n]|\\(?:u\{[^}]*\}|x[0-9a-fA-F]{2}|.))'/g;
+// ขึ้นบรรทัดใหม่ในของที่ตัดยังคงไว้ เลขบรรทัดที่รายงานจึงตรงกับไฟล์จริง
+const strip = (t) => t.replace(TOKENS, (m) => (m[0] === "/" ? "" : m[0] === "'" ? "' '" : '""') + "\n".repeat(m.split("\n").length - 1));
 const count = (t, re) => (t.match(re) ?? []).length;
 
 export function measure(text) {

@@ -20,6 +20,7 @@ import JavActressDetail from "./JavActressDetail";
 import { ACTRESS_SELECT_EVENT, takePendingActress } from "../../lib/actressNav";
 import { useTtlAlign } from "./useTtlAlign";
 
+const NO_FAVS: string[] = [];
 export default function JavActressesPage(p: {
   onOpenMovie: (id: string) => void;
   onPage: (pg: "settings") => void;
@@ -43,7 +44,7 @@ export default function JavActressesPage(p: {
   const [onlyImages, setOnlyImages] = useState(false);
 
   const mode = settings?.javNameMode ?? "romaji";
-  const favs = settings?.javFavActresses ?? [];
+  const favs = settings?.javFavActresses ?? NO_FAVS;
   const size = settings?.coverSize ?? "m";
   const view = settings?.viewMode ?? "grid";
   const orient = settings?.coverOrient ?? "tall";

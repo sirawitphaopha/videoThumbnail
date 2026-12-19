@@ -44,7 +44,7 @@ import { applyTone } from "./lib/tones";
 import { inApp } from "./lib/api";
 import JavProfileReview from "./pages/shelf/JavProfileReview";
 import { requestSettingsSec } from "./lib/drives";
-import { PageActiveCtx } from "./lib/pageActive";
+import PageSlot from "./components/PageSlot";
 
 export default function App() {
   return (
@@ -131,9 +131,7 @@ function Frame() {
   // เปลี่ยนหน้าจดลงบันทึกการใช้งาน (BUGS ข้อ 241.7)
   useEffect(() => { logPage(page); }, [page]);
   const slot = (id: Page, node: React.ReactNode) => (visited.has(id) || page === id) ? (
-    <PageActiveCtx.Provider key={id} value={page === id}>
-      <div style={{ display: page === id ? "contents" : "none" }} data-pageslot={id}>{node}</div>
-    </PageActiveCtx.Provider>
+    <PageSlot key={id} id={id} active={page === id}>{node}</PageSlot>
   ) : null;
 
   useEffect(() => {

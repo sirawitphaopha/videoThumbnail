@@ -16,6 +16,8 @@ const hits = [];
 for (const f of files) {
   if (ALLOW.has(f)) continue;
   const s = read(f);
+  // รายชื่อช่องข้อมูลที่ดึงทับ (ลิงก์ปก) ไม่ใช่ข้อในเมนู
+  if (f.endsWith("JavRefetchFields.tsx")) continue;
   for (const m of s.matchAll(RX)) hits.push(`${f}:${s.slice(0, m.index).split("\n").length} ${m[1]}`);
 }
 const ok = hits.length === 0;

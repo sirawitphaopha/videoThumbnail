@@ -46,7 +46,7 @@ export default function BvTop({ pg }: { pg: BvCtx }) {
             {desc ? <>{desc.why && <span className="why"><Phr>{desc.why + "  "}</Phr></span>}<Phr>{desc.d}</Phr></> : DESC_IDLE}
           </div>}
         </div>
-        <div style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={path ?? undefined} data-bv-title>Bitrate Viewer{name ? ` - ${name}` : ""}</div>
+        <div data-elip style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={path ?? undefined} data-bv-title>Bitrate Viewer{name ? ` - ${name}` : ""}</div>
         {info && info.tracks.length > 1 && <div ref={trkWrap} style={{ position: "relative", flex: "none" }} data-bv-track>
           <button type="button" className="bv-btn" aria-haspopup="listbox" aria-expanded={trkOpen} onClick={() => setTrkOpen((v) => !v)} title="เลือกแทร็กที่จะดูบิตเรต ภาพหรือเสียง"
             style={{ height: 22, padding: "0 8px", borderRadius: 2, fontFamily: FONT, fontSize: 12.5, color: "rgb(0,0,0)", display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>

@@ -52,12 +52,14 @@ let starMemo: StarFilter = "all";
 /* ไดรฟ์ที่กดไว้ทีหลัง (driveLater) ย้ายไป ShelfNotices.tsx (BUGS ข้อ 471.6) */
 
 /** sel เก็บที่ตัวโปรแกรม (App) ไม่ใช่ในหน้านี้ · ไปหน้าข้อมูลไฟล์หรือใส่โปสเตอร์แล้วกลับมา ต้องยังเลือกเรื่องเดิมอยู่ */
+/** ชิ้นเดิมตลอด การ์ดบนชั้นไม่เห็นว่าเปลี่ยน */
+const NO_FAVS: string[] = [];
 export default function ShelfPage({ adult = false, onPage, onPoster, onMerge, onInfo, onCheck, onGraph, onBitrate, onAv, onWatch, onGrab, sel, setSel }: { adult?: boolean; onWatch: (path: string, id: string, fromStart?: boolean) => void; onGrab: (path: string, id: string) => void; onPage: (p: Page) => void; onPoster: (path: string) => void; onMerge: (path: string, image: PosterStart) => void; onInfo: (id: string) => void; onCheck: (r: CheckReq) => void; onGraph: (path: string) => void; onBitrate: (path: string) => void; onAv: (path: string) => void; sel: string | null; setSel: (id: string | null) => void }) {
   const { settings, update } = useSettings();
   const { movies: allMovies, folders, scanning, progress, scan } = useLibrary();
   const jav = useJavMeta();
   const javNameMode = settings?.javNameMode ?? "romaji";
-  const javFavs = settings?.javFavActresses ?? [];
+  const javFavs = settings?.javFavActresses ?? NO_FAVS;
   const [javFilter, setJavFilter] = useState<JavFilter>(NO_JAV_FILTER);
   const [onlyImages, setOnlyImages] = useState(false);
   const [importingNfo, setImportingNfo] = useState(false);

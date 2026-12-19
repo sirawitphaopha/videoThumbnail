@@ -86,14 +86,6 @@ export default function JavWebDialog(p: {
   const [askOver, setAskOver] = useState(false);
   /** ข้อความสรุปเรื่องชื่อนักแสดงจาก R18 */
   const [r18Note, setR18Note] = useState("");
-  const previewRef = useRef(preview);
-  previewRef.current = preview;
-  useEffect(() => () => {
-    const pv = previewRef.current;
-    if (!pv) return;
-    if (pv.old) void javApi.save(pv.old).catch(() => {});
-    else void javApi.remove(pv.got.movieId).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!sniping) return;
@@ -165,15 +157,12 @@ export default function JavWebDialog(p: {
     }
   };
 
+  /** ไม่บันทึก แค่ปิดหน้าตรวจ · ตัวอ่านหน้าเว็บยังไม่ได้บันทึกอะไร ไม่มีอะไรต้องถอยคืน เดิมเขียนข้อมูลเก่าทับของที่ดึงมาใหม่ทางอื่น (BUGS ข้อ 709) */
   const cancelPreview = () => {
-    const pv = preview;
-    if (!pv) return;
-    previewRef.current = null;
+    if (!preview) return;
     setAskOver(false);
     setR18Note("");
     setPreview(null);
-    if (pv.old) void javApi.save(pv.old).catch(() => {});
-    else void javApi.remove(pv.got.movieId).catch(() => {});
   };
 
   const overCountOf = (pv: NonNullable<typeof preview>) => pv.fields.filter((f) => pv.on.includes(f) && fieldState(pv.got, pv.old, f).kind === "over").length;
@@ -208,7 +197,6 @@ export default function JavWebDialog(p: {
       next.updatedAt = new Date().toISOString();
       const saved = await save(next);
       toast({ kind: "ok", title: p.castOnly ? "บันทึกชื่อนักแสดงแล้ว" : `บันทึก ${saved.code} แล้ว`, detail: p.castOnly ? `${saved.actresses.length} คน` : `ดึงจาก ${saved.source}`, key: "jav-web-grab" });
-      previewRef.current = null;
       setAskOver(false);
       setR18Note("");
       setPreview(null);

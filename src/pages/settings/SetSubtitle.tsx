@@ -2,6 +2,7 @@
    ① ตัวตัดคำไทย ② ภาษาของ OCR ③ ความยาวบรรทัด ④ ตัวอักษรต่อวินาที ⑤ ความยาวบรรทัดกับช่องว่าง ⑥ บันทึกอัตโนมัติ ⑦ รหัสอักษรตอนบันทึกเป็นไฟล์ใหม่
    ⑧ ตัวเล่นวิดีโอ (ย้ายมาจากหัวข้อเสียงและซับ) ⑨ คำที่ผู้ใช้เพิ่มลงพจนานุกรม ⑩ ขนาดตัวหนังสือ
    ตัวตัดคำ ภาษา ความยาวบรรทัดของ OCR อยู่ OcrCfg (lib/ocrJob.ts) · ค่าของหน้าแก้ซับอยู่ lib/subPrefs.ts · ตัวเล่นอยู่ค่าตั้งของโปรแกรม */
+import SecCard from "./SecCard";
 import { useState } from "react";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
@@ -37,7 +38,7 @@ export default function SetSubtitle({ pg }: { pg: SetOpen }) {
   const row = (key: string, label: React.ReactNode, note: string, ctl: React.ReactNode) => (
     <div className="setrow" data-sub-row={key}><div className="lbl">{label}<span className="small"><Phr>{note}</Phr></span></div><span className="subctl">{ctl}</span></div>);
   return (
-    <div className="setcard" data-setcard="subtitle" hidden={sec !== "subtitle"}>
+    <SecCard id="subtitle" sec={sec}>
       <h3>ซับไตเติล</h3>
       <div className="small" style={{ marginBottom: 6 }}><Phr>ค่าที่ใช้กับหน้าอ่านซับรูป (OCR) และหน้าแก้ซับ ค่าตั้งต้นเท่าที่โปรแกรมใช้มาเดิม</Phr></div>
 
@@ -80,6 +81,6 @@ export default function SetSubtitle({ pg }: { pg: SetOpen }) {
           options={[14, 15, 16, 18, 20].map((n) => ({ value: String(n), label: n === SUB_PREFS_DEFAULT.fontSize ? `${n} (เดิม)` : String(n) }))} />)}
 
       <UserDictDialog open={dict} onClose={() => setDict(false)} toast={toast} />
-    </div>
+    </SecCard>
   );
 }

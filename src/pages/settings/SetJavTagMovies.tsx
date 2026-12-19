@@ -34,7 +34,7 @@ export default function SetJavTagMovies(p: { tag: string; movies: Movie[]; map: 
               <input type="checkbox" checked={r.web || r.mine} disabled={r.web && !r.mine} onChange={(e) => p.onSave(withManual(tagConfig(), r.code, p.tag, e.target.checked))} />
               <span className="javtag-pick-name">{r.code}</span>
               {r.web && !r.mine ? <span className="javtag-src">เว็บ</span> : r.mine ? <span className="javtag-src mine">ใส่เอง</span> : null}
-              <span className="javtag-pick-mean" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.x.titleOrig || r.x.titleEn || r.m.name}</span>
+              <span className="javtag-pick-mean" data-elip style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.x.titleOrig || r.x.titleEn || r.m.name}</span>
             </label>
           ))}
         </div>

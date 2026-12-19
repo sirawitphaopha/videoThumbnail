@@ -1,6 +1,6 @@
 /* ส่วนเสริมของหน้าคลังหนังผู้ใหญ่ (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md ขั้น 2)
    แถบกรองย้ายไป JavFilterBar.tsx · การ์ดข้อมูลในแผงรายละเอียดขวา (Detail.tsx) · หน้าต่างแก้ข้อมูลรายเรื่อง */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Dialog from "../../components/Dialog";
 import ThaiInput from "../../components/ThaiInput";
 import DateInput from "../../components/DateInput";
@@ -198,8 +198,11 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
   const [gotActs, setGotActs] = useState<JavMeta["actresses"]>([]);
   const [busy, setBusy] = useState(false);
 
+  /** ลบบางช่องแล้วข้อมูลเปลี่ยน ไม่เติมฟอร์มใหม่ทั้งชุด ช่องอื่นที่พิมพ์ค้างไว้จะหาย (BUGS ข้อ 709) */
+  const keepTyped = useRef(false);
   useEffect(() => {
     if (!p.open) return;
+    if (keepTyped.current) { keepTyped.current = false; return; }
     const x = p.meta;
     setCode(x?.code ?? "");
     setDate(x?.releaseDate ?? "");
@@ -342,9 +345,11 @@ function JavEditDialog(p: { open: boolean; onClose: () => void; m: Movie; meta?:
           case "plot": next.plot = ""; setPlot(""); break;
         }
       }
+      keepTyped.current = true;
       await save(next);
       toast({ kind: "ok", title: "ลบข้อมูลที่เลือกแล้ว", detail: `${delPick.length} ช่อง` });
     } catch (e) {
+      keepTyped.current = false;
       toast({ kind: "bad", title: "ลบข้อมูลไม่สำเร็จ", detail: String(e) });
     } finally { setBusy(false); }
   };

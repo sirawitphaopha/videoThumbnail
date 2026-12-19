@@ -10,12 +10,12 @@ const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" :
 const rd = (f) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
 
-const rn = rd("src-tauri/src/app/javmeta/rename.rs");
+const rn = rd("src-tauri/src/app/javmeta/rename.rs") + rd("src-tauri/src/app/javmeta/rename/names.rs"); // แยกไฟล์ตอน BUGS ข้อ 708.1
 const prev = slice(rn, "pub fn jav_rename_preview", "\n}\n");
-check("ข้อ 13 ตัวอย่างชื่อใหม่แยกป้ายฉบับกับเลขแผ่นจากชื่อเดิม", prev.includes("let (pat, tail) = split_tail(&pattern, &old_name);"), null);
+check("ข้อ 13 ตัวอย่างชื่อใหม่แยกป้ายฉบับกับเลขแผ่นจากชื่อเดิม", prev.includes("let (pat, tail) = split_tail(&pattern, &old_name, real);"), null);
 check("ข้อ 13 ป้ายต่อท้ายหลังตัดความยาว ไม่โดนตัดทิ้ง", prev.includes("longest + tail_n") && prev.includes("new_stem.push_str(&tail);"), null);
 const ep = slice(rn, "pub fn edition_parts", "\n}\n");
-check("ข้อ 13 ป้าย -UC -U -C -leak -4K และเลขแผ่น -cd", ['"-UC"', '"-U"', '"-C"', '"-leak"', '"-4K"', '"-cd{d}"'].every((x) => ep.includes(x)), ep.slice(0, 300));
+check("ข้อ 13 ป้าย -UC -U -C -leak -4K และเลขแผ่น -cd", ['"-UC"', '"-U"', '"-C"', '"-leak"', 'res_tag(w, h)', '"-cd{d}"'].every((x) => ep.includes(x)) && slice(rn, "pub fn res_tag", "\n}\n").includes("4K"), ep.slice(0, 300));
 check("ข้อ 13 แพตเทิร์นมี {edition} {part} วางตำแหน่งเองได้ ไม่ต่อท้ายซ้ำ", slice(rn, "pub fn split_tail", "\n}\n").includes('if !pattern.contains("{part}")'), null);
 check("ข้อ 13 หน้าต่างเปลี่ยนชื่อบอกว่าป้ายจากชื่อเดิมต่อท้ายให้เอง", rd("src/pages/shelf/JavRenameDialog.tsx").includes("data-jav-rename-tail"), null);
 

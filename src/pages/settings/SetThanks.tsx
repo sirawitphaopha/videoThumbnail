@@ -1,5 +1,6 @@
 /* การ์ดขอบคุณ
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
+import SecCard from "./SecCard";
 import { api, encodeApi } from "../../lib/api";
 import Dialog from "../../components/Dialog";
 import { IbTrash, IcClose, IcFile, IcFolder, IcSettings } from "../../components/icons";
@@ -23,7 +24,7 @@ export default function SetThanks({ pg }: { pg: SetOpen }) {
   return (
     <>
       {/* ---------- ขอบคุณ ---------- */}
-      <div className="setcard" data-setcard="thanks" hidden={sec !== "thanks"}><h3>ขอบคุณ</h3>
+      <SecCard id="thanks" sec={sec}><h3>ขอบคุณ</h3>
         <div className="small thanksintro">Medikammer พัฒนาขึ้นได้ด้วยผลงานของโครงการและผู้พัฒนาต่อไปนี้ ขอขอบคุณทุกท่าน<button type="button" className="btn btn-ghost btn-sm" data-tech-open onClick={() => setTech(true)}><IcSettings />ชุดเทคโนโลยีที่ใช้ทำโปรแกรม</button><span className="thanksnote" data-license-note>สัญญาอนุญาตแต่ละแบบหมายถึงอะไร <InfoTip title="สัญญาอนุญาตแต่ละแบบ" tip={LICENSE_TIP} noAbbr wide /></span></div>
         {THANKS.map((g) => <div key={g.title} data-thanks-group>
           <h4 className="imghead">{g.title}</h4>
@@ -39,7 +40,7 @@ export default function SetThanks({ pg }: { pg: SetOpen }) {
             </div>)}
           </div>
         </div>)}
-      </div>
+      </SecCard>
 
       {/* ชุดเทคโนโลยี กดแล้วเด้งหน้าต่าง แถวละไอคอนกับคำอธิบาย (BUGS ข้อ 236.3.1) */}
       <Dialog open={tech} onClose={() => setTech(false)} kind="menu" title="ชุดเทคโนโลยีที่ใช้ทำโปรแกรม" width={720}

@@ -2,6 +2,7 @@
    ① ภาษาเสียง ② ภาษาซับหรือปิดซับ ③ เล่นต่อจากที่ดูค้าง ④ ความดังตั้งต้น ⑤ ข้ามทีละกี่วินาที ⑥ ความเร็วตั้งต้น
    ⑦ ถอดรหัสด้วยการ์ดจอ ⑧ หนัง HDR ⑨ ขนาดซับ ⑩ พอดีจอหรือเต็มจอ · ค่าอยู่ lib/watchPrefs.ts มีผลตอนเปิดหนังเรื่องถัดไป
    เรียงแนวแบบหัวข้อซับไตเติล (BUGS ข้อ 248.1) กลุ่มปุ่มกับดรอปดาวน์แนว 260 หรือ 391 จุดจากขอบขวา */
+import SecCard from "./SecCard";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { Phr, Seg } from "../../components/ui";
@@ -20,7 +21,7 @@ export default function SetVideo({ pg }: { pg: SetOpen }) {
   const langDd = (k: "alang" | "slang", label: string) => (
     <Dropdown label={label} value={vp[k]} onChange={(v) => setWatchPrefs({ [k]: v })} options={WATCH_LANGS.map((l) => ({ value: l.value, label: l.label }))} />);
   return (
-    <div className="setcard" data-setcard="video" hidden={pg.sec !== "video"}>
+    <SecCard id="video" sec={pg.sec}>
       <h3>การเล่นวิดีโอ</h3>
       <div className="small" style={{ marginBottom: 6 }}><Phr>ค่าของหน้าดูหนัง มีผลตอนเปิดหนังเรื่องถัดไป ค่าตั้งต้นเท่าที่หน้าดูหนังทำมาเดิม</Phr></div>
 
@@ -53,6 +54,6 @@ export default function SetVideo({ pg }: { pg: SetOpen }) {
         <Seg small label="หนัง HDR" value={vp.hdrPass ? "pass" : "map"} onChange={(v) => setWatchPrefs({ hdrPass: v === "pass" })} options={[{ value: "map", label: "แปลงเป็นภาพปกติ" }, { value: "pass", label: "ส่ง HDR ให้จอ" }]} />)}
       {row("fill", "ภาพในกรอบ", "พอดีกรอบเห็นภาพครบมีขอบดำ หรือเต็มกรอบตัดขอบภาพออกบางส่วน",
         <Seg small label="ภาพในกรอบ" value={vp.fill ? "fill" : "fit"} onChange={(v) => setWatchPrefs({ fill: v === "fill" })} options={[{ value: "fit", label: "พอดีกรอบ" }, { value: "fill", label: "เต็มกรอบ" }]} />)}
-    </div>
+    </SecCard>
   );
 }

@@ -13,16 +13,16 @@ type Orient = "tall" | "wide";
 export default function LinkCrop(p: { movieId: string; orient: Orient; onClose: () => void; onDone: () => void; pick?: string | null }) {
   const toast = useToast();
   const { settings } = useSettings();
-  const [crop, setCrop] = useState<{ row: LinkRow; orient: Orient; info: PosterInfo; start: CropChoice | null; pending: string | null } | null>(null);
+  const [crop, setCrop] = useState<{ row: LinkRow; orient: Orient; info: PosterInfo; start: CropChoice | null; pending: string | null; /** ค่าที่แก้ค้างของอีกช่อง ตอนใช้รูปใหม่ที่ยังไม่ผูก */ drafts?: Partial<Record<Orient, CropChoice>> } | null>(null);
   const [detail, setDetail] = useState<Geometry | null>(null);
 
   const openFor = async (row: LinkRow, orient: Orient) => {
     const pick = (orient === "wide" ? row.wide : row.tall) ?? row.tall ?? row.wide;
     if (!pick) throw new Error("ไม่พบรูปต้นฉบับสำหรับครอป");
     const info = await posterApi.open(pick.path, "link");
-    const fmt = (settings?.posterFormat ?? "jpg") as "jpg" | "png";
-    setCrop({ row, orient, info, start: pick.geo ? { geo: pick.geo, format: fmt, quality: settings?.jpgQuality ?? 90, render: null as never } : null, pending: null });
+    setCrop({ row, orient, info, start: startOf(pick.geo), pending: null });
   };
+  const startOf = (geo?: Geometry | null): CropChoice | null => geo ? { geo, format: (settings?.posterFormat ?? "jpg") as "jpg" | "png", quality: settings?.jpgQuality ?? 90, render: null as never } : null;
   const openPicked = async (row: LinkRow, orient: Orient, path: string) => {
     const info = await posterApi.open(path, "link");
     setCrop({ row, orient, info, start: null, pending: path });
@@ -55,7 +55,7 @@ export default function LinkCrop(p: { movieId: string; orient: Orient; onClose: 
         onClose={() => setDetail(null)}
         onSave={async (x, w, y, h) => {
           try {
-            if (c.pending) { const pr = await linkApi.pair(c.row.id, [c.pending], "board"); setReply(pr); }
+            if (c.pending) { const pr = await linkApi.pair(c.row.id, [c.pending], "board", c.orient); setReply(pr); }
             // หมุน พลิก เอียง สีขอบ ใช้ค่าที่ตั้งอยู่ในหน้าครอปของรูปนี้ เดิมหยิบจากรูปเก่าของแถว รูปใหม่หมุนผิด (BUGS ข้อ 682.4)
             const geo: Geometry = { rotate: detail.rotate, flip: detail.flip, mode: "free", x, y, w, h, pad: detail.pad, tilt: detail.tilt ?? 0, ...(c.orient === "wide" ? { aspect: "wide" } : {}) };
             const r = await linkApi.setCrop(c.row.id, c.orient, geo);
@@ -79,24 +79,28 @@ export default function LinkCrop(p: { movieId: string; orient: Orient; onClose: 
     <CropDialog key={c.info.path} info={c.info} start={c.start} target="link"
       defaultFormat={(settings?.posterFormat ?? "jpg") as "jpg" | "png"} defaultQuality={settings?.jpgQuality ?? 90}
       link={{ movie: c.row.title, orient: c.orient, onOrient: async (o, keep) => {
-        if (c.pending) { setCrop({ ...c, orient: o }); return; }
+        if (c.pending) { const drafts = { ...c.drafts, ...(keep ? { [c.orient]: keep } : {}) }; setCrop({ ...c, orient: o, start: drafts[o] ?? null, drafts }); return; }
+        let row = c.row;
         if (keep) {
           const r = await linkApi.setCrop(c.row.id, c.orient, keep.geo, keep.format, keep.quality);
           setReply(r);
+          row = r.rows.find((x) => x.id === row.id) ?? row;
         }
-        const pick = (o === "wide" ? c.row.wide : c.row.tall) ?? c.row.tall ?? c.row.wide;
+        const own = o === "wide" ? row.wide : row.tall, pick = own ?? row.tall ?? row.wide;
+        // รูปเดียวกันไม่เปิดใหม่ ใส่ค่าครอปของช่องนั้นเข้าหน้าต่างเดิม (BUGS ข้อ 646 709)
         if (pick && pick.path === c.info.path) {
-          setCrop({ ...c, orient: o });
+          setCrop({ ...c, row, orient: o, start: startOf(own?.geo) });
           return;
         }
-        await openFor(c.row, o);
+        await openFor(row, o);
       } }}
       onCancel={() => { posterApi.clear("link").catch(() => {}); p.onClose(); }}
       onPickImage={async (f) => {
-        await openPicked(c.row, c.orient, f);
+        try { await openPicked(c.row, c.orient, f); } catch (e) { toast({ kind: "bad", title: "ใช้รูปนี้ไม่ได้", detail: `${String(e)} รูปเดิมยังอยู่` }); }
       }}
       onUse={async (choice) => {
-        if (c.pending) { const pr = await linkApi.pair(c.row.id, [c.pending], "board"); setReply(pr); }
+        // ไม่สำเร็จโยนกลับให้หน้าครอปขึ้นเหตุผลข้างปุ่ม หน้าต่างไม่ปิด (BUGS ข้อ 709)
+        if (c.pending) { const pr = await linkApi.pair(c.row.id, [c.pending], "board", c.orient); setReply(pr); }
         const r = await linkApi.setCrop(c.row.id, c.orient, choice.geo, choice.format, choice.quality);
         setReply(r);
         posterApi.clear("link").catch(() => {});

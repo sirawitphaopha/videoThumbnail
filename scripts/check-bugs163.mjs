@@ -511,7 +511,9 @@ T[95] = async (p, check) => {
   await nav(p, "ตั้งค่า"); await wait(p, 400);
   await p.evaluate(() => [...document.querySelectorAll("button,a,li")].filter((x) => !x.closest("[data-navbar]")).find((x) => x.textContent.trim() === "เมนูคลิกขวา")?.click()); await wait(p, 400);
   const sets = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((x) => x.dataset.ctxset));
-  check("164.5 หัวข้อเมนูคลิกขวามีทุกเมนู ชั้นวาง หลายเรื่อง เปิดล่าสุด คิวแปลง หน้าตรวจไฟล์ ตารางจับคู่ปก หน้าดูหนัง หน้าเฟรม (รุ่น 0.11.0 เพิ่มสี่เมนู)", sets.join() === "shelf,shelfMulti,recent,queue,checkRow,linkRow,watch,grabFrame,rangePeek,grabMulti,detailFrames,gallery,likes" /* รุ่น 0.11.3 เพิ่ม rangePeek detailFrames (1 ธ.ค.) gallery (BUGS ข้อ 202.2) */, JSON.stringify(sets));
+  // รายชื่อเมนูเอาจากทะเบียนกลาง เพิ่มเมนูใหม่แล้วตัวตรวจตามเอง
+  const menuIds = await p.evaluate(async () => (await import("/src/lib/ctxMenus.ts")).MENUS.map((m) => m.id));
+  check("164.5 หัวข้อเมนูคลิกขวามีทุกเมนู ชั้นวาง หลายเรื่อง เปิดล่าสุด คิวแปลง หน้าตรวจไฟล์ ตารางจับคู่ปก หน้าดูหนัง หน้าเฟรม ครบตามทะเบียน", sets.join() === menuIds.join() /* รุ่น 0.11.3 เพิ่ม rangePeek detailFrames (1 ธ.ค.) gallery (BUGS ข้อ 202.2) */, JSON.stringify(sets));
   // ตัวอย่างเมนูข้างรายการติ๊ก (BUGS ข้อ 203.54) ทุกเมนูมีตัวอย่าง ข้อตรงกับช่องติ๊กเรียงเดียวกัน ทุกข้อมีไอคอน ยกเว้นแถวดาว กับเลิกเลือก ข้ามเรื่องนี้ ที่เมนูจริงไม่มีไอคอน
   // วางนิ่งในการ์ดทางขวาของช่องติ๊ก ไม่ล้นการ์ด ไม่ทับช่องติ๊ก ไม่รับเมาส์
   const prev = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((s) => {
@@ -528,7 +530,7 @@ T[95] = async (p, check) => {
     return { id: s.dataset.ctxset, same: items.every((x) => ticks.includes(x)) && sub.join() === items.join(), noIcon, right: r.left >= gr.right, inCard: r.right <= cr.right + 0.5, pos: cs.position, head: pv.querySelector(".mm-head")?.textContent };
   }));
   const bad = prev.filter((x) => x.none || !x.same || x.noIcon.length || !x.right || !x.inCard || x.pos !== "static");
-  check("203.54 หน้าตั้งค่าเมนูคลิกขวา ทุกเมนู 13 เมนูมีตัวอย่างข้างช่องติ๊ก ข้อเรียงตรงกับช่องติ๊ก ทุกข้อมีไอคอน วางนิ่งในการ์ด", prev.length === 13 && bad.length === 0, JSON.stringify(bad.length ? bad : prev.map((x) => x.id)));
+  check("203.54 หน้าตั้งค่าเมนูคลิกขวา ทุกเมนูมีตัวอย่างข้างช่องติ๊ก ข้อเรียงตรงกับช่องติ๊ก ทุกข้อมีไอคอน วางนิ่งในการ์ด", prev.length === menuIds.length && bad.length === 0, JSON.stringify(bad.length ? bad : prev.map((x) => x.id)));
   // เส้นแบ่งระหว่างแต่ละเมนู เมนูแรกไม่มีเส้น เมนูถัดไปมีเส้น 1 จุดด้านบน (203.54.2)
   const seps = await p.evaluate(() => [...document.querySelectorAll("[data-ctxset]")].map((x) => getComputedStyle(x).borderTopWidth));
   check("203.54.2 เส้นแบ่งระหว่างแต่ละเมนูในหัวข้อเมนูคลิกขวา", seps[0] === "0px" && seps.slice(1).every((w) => w === "1px"), JSON.stringify(seps));

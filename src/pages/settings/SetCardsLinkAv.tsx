@@ -1,5 +1,6 @@
 /* การ์ดเก็บรูปที่จับคู่ เสียงและซับ และตรวจไฟล์
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
+import SecCard from "./SecCard";
 import { Swap } from "../../components/icons";
 import { Check as LuCheck } from "lucide-react";
 import { type Settings } from "../../lib/api";
@@ -24,7 +25,7 @@ export default function SetCardsLinkAv({ pg }: { pg: SetOpen }) {
   return (
     <>
       {/* ---------- เก็บรูปที่จับคู่ไว้ที่ไหน 3 แบบ ---------- */}
-      <div className="setcard" data-setcard="link" hidden={sec !== "link"}><h3>เก็บรูปที่จับคู่ไว้ที่ไหน</h3>
+      <SecCard id="link" sec={sec}><h3>เก็บรูปที่จับคู่ไว้ที่ไหน</h3>
         <div className="small" style={{ marginBottom: 10 }}><Phr>ใช้ตอนกดยืนยันในหน้าจับคู่ปก ติ๊กได้หลายแบบพร้อมกัน และทุกแบบไม่แตะไฟล์หนัง โปรแกรมจำที่อยู่รูปต้นฉบับไว้เสมอ ถ้าติ๊กจับคู่อย่างเดียวคู่กับแบบอื่น ก็จะคัดลอกตามแบบนั้นด้วย</Phr></div>
         <div className="modes three" role="group" aria-label="เก็บรูปที่จับคู่ไว้ที่ไหน">
           {LINK_MODES.map((x) => {
@@ -50,11 +51,11 @@ export default function SetCardsLinkAv({ pg }: { pg: SetOpen }) {
             <button type="button" className={"btn btn-sm " + (migrating ? "btn-wait" : "btn-ghost")} aria-disabled={migrating || undefined} data-link-migrate-go onClick={() => { if (!migrating) setAskMigrate(true); }}><Keep all={["กำลังย้าย 000 จาก 000 เรื่อง…", "ย้ายมาแบบนี้ทีเดียว"]}>{migrating ? (migrateProg ? `กำลังย้าย ${migrateProg.done} จาก ${migrateProg.total} เรื่อง…` : "กำลังย้าย…") : "ย้ายมาแบบนี้ทีเดียว"}</Keep></button>
           </div>
         )}
-      </div>
+      </SecCard>
 
       {/* ---------- เสียงและซับ ----------
           ส่วนตั้งค่าแทร็กขึ้นแบบไหน (BUGS ข้อ 33 พี่กันเลือกแบบ 2 กางใต้แถวที่กด 12 พ.ย. 2569 "ชอบแบบ2 แต่ 1 3 เอาไว้ เอาไปใส่ในตั้งค่าละกัน เผื่ออยากเปลี่ยน") */}
-      <div className="setcard" data-setcard="av" hidden={sec !== "av"}><h3>เสียงและซับ</h3>
+      <SecCard id="av" sec={sec}><h3>เสียงและซับ</h3>
         {/* การ์ดมีรูปตัวอย่างจากหน้าจริง ความละเอียดสองเท่า กดปุ่มมุมรูปขยายดูเต็มจอ (พี่กันสั่ง 12 พ.ย. 2569 "หน้าตั่งค่า ใส่รูปไว้หน่อยนะ แบบความละเอียดสูง ตอนจะเลือกแบบ 1 3 จะได้เห็นภาพ") */}
         <div className="setrow" data-track-panel-set style={{ display: "block" }}><div className="lbl">ส่วนตั้งค่าแทร็กขึ้นแบบ
           <span className="small"><Phr>{"กดแถวเสียงหรือซับในตารางแทร็กแล้ว ส่วนตั้งค่าแทร็กขึ้นตามแบบที่เลือก  กดการ์ดเพื่อเลือก หรือกดปุ่มมุมรูปเพื่อขยายดูเต็มจอ"}</Phr></span></div>
@@ -73,10 +74,10 @@ export default function SetCardsLinkAv({ pg }: { pg: SetOpen }) {
         <div className="setrow" data-extract-pattern-set style={{ display: "block" }}><div className="lbl"><span>รูปแบบชื่อไฟล์ที่แยก <InfoTip title="รูปแบบชื่อไฟล์ที่แยก" tip={PATTERN_TIP} /></span>
           <span className="small"><Phr>ใช้ตั้งชื่อไฟล์แทร็กภาพ เสียง และซับ ตอนแยกออกจากหนังในหน้าเสียงและซับ</Phr></span></div>
           <PatternRow value={settings.extractPattern || DEFAULT_PATTERN} onChange={(v) => set({ extractPattern: v })} /></div>
-      </div>
+      </SecCard>
 
       {/* ---------- ตรวจไฟล์ ---------- */}
-      <div className="setcard" data-setcard="check" hidden={sec !== "check"}><h3>ตรวจไฟล์</h3>
+      <SecCard id="check" sec={sec}><h3>ตรวจไฟล์</h3>
         <div className="setrow" data-seg260><div className="lbl">แบบตรวจตั้งต้น</div>
           <Seg label="แบบตรวจตั้งต้น" value={settings.defaultCheck} onChange={(v) => set({ defaultCheck: v })} options={[{ value: "quick", label: <><IcCheck size={14} />ตรวจแบบเร็ว</> }, { value: "full", label: <><IcCheck size={14} />ตรวจละเอียด</> }]} /></div>
         <div className="setrow"><div className="lbl">ตรวจแบบเร็วทุกเรื่องตอนเปิดโปรแกรม<span className="small"><Phr>ช่วยจับไฟล์ที่เสียระหว่างย้ายไดรฟ์</Phr></span></div>
@@ -95,7 +96,7 @@ export default function SetCardsLinkAv({ pg }: { pg: SetOpen }) {
         <div className="setrow" data-check-row="mkv"><div className="lbl"><span>ตรวจโครง MKV <InfoTip title="ตรวจโครง MKV" tip={tip("SetCardsLinkAv.inline-3")} /></span>
           <span className="small"><Phr>ตรวจแบบเร็วตรวจทุกชั้นยกเว้น Cluster ตรวจละเอียดรวม Cluster และบอกนาทีที่เพี้ยน</Phr></span></div>
           <Switch on={settings.checkMkvStructure !== false} onChange={(v) => set({ checkMkvStructure: v })} label="ตรวจโครง MKV" /></div>
-      </div>
+      </SecCard>
 
     </>
   );

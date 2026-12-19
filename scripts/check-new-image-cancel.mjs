@@ -18,9 +18,10 @@ try {
   const mid = await ev(() => { const s = document.querySelector("[data-pageslot=adult]"); const b = [...s.querySelectorAll(".book")].find((x) => x.innerText.includes("JIMMY")) || s.querySelector(".book"); if (!b) return null; if (b.getAttribute("aria-pressed") !== "true") b.click(); return b.getAttribute("data-mid"); });
   if (!mid) throw new Error("ไม่พบหนัง JIMMY");
   await sleep(700);
-  const before = (await inv("link_state")).rows.find((r) => r.id === mid);
+  // ตารางจับคู่อาจว่าง เปิดแถวของเรื่องนี้แบบเดียวกับที่ปุ่มครอปใหม่ทำ แล้วหารูปอื่นจากปกที่ผูกไว้ในคลัง
+  const before = (await inv("link_open_row", { id: mid })).rows.find((r) => r.id === mid);
   const current = before?.tall?.name || before?.wide?.name || "";
-  const all = (await inv("link_state")).rows.flatMap((r) => [r.tall?.path, r.wide?.path]).filter(Boolean);
+  const all = (await inv("get_library")).movies.flatMap((m) => m.linked ?? []).map((l) => l.source).filter(Boolean);
   const pick = all.find((p) => !p.endsWith(current) && /\.(jpe?g|png|webp)$/i.test(p));
   if (!current || !pick) throw new Error("ไม่พบรูปปัจจุบันหรือรูปสำหรับทดสอบ");
   await c.evaluate(`window.__pickImage = ${JSON.stringify(pick)}`);

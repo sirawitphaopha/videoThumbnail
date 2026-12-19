@@ -2,6 +2,7 @@
    พี่กันสั่ง 28 พ.ย. 2569 "หน้าตั้งค่าที่เขียนคีย์ลัดทั้งหมด ในทุกฟังชั่น และสามารถปรับได้ มีปุ่มแก้ไข เหมือนโปรแกรมทั่วไป ทำตามเขา"
    ช่องค้นหาชื่อคำสั่งหรือคีย์ ตารางแยกตามหน้า ปุ่มแก้ไขท้ายแถว ป้ายตั้งเอง ปุ่มกลับค่าตั้งต้นทั้งหมด และคีย์พื้นฐานที่ปรับไม่ได้
    ทะเบียนอยู่ lib/keymap.ts คีย์ที่ตั้งเองเก็บในค่าตั้ง hotkeys · หน้าต่างแก้อยู่ KeyEdit.tsx */
+import SecCard from "../SecCard";
 import { useEffect, useReducer, useState } from "react";
 import Dialog from "../../../components/Dialog";
 import InfoTip from "../../../components/InfoTip";
@@ -38,7 +39,7 @@ export default function SetKeys({ pg }: { pg: SetOpen }) {
   const groups = KEY_GROUPS.map((g) => ({ g, rows: ACTIONS.filter((a) => a.group === g.id && hit(a.id, a.label, g.title)) })).filter((x) => x.rows.length);
 
   return (
-    <div className="setcard" data-setcard="hotkeys" hidden={sec !== "hotkeys"}>
+    <SecCard id="hotkeys" sec={sec}>
       <h3>คีย์ลัด <InfoTip title="คีย์ลัด" tip={KEYS_TIP} /></h3>
       <div className="small" style={{ marginBottom: 12 }}>คีย์ลัดของทุกหน้า กดปุ่มแก้ไขท้ายแถวเพื่อตั้งคีย์ใหม่ และคีย์ที่ตั้งเองมีป้ายบอกไว้</div>
       <div className="hk-top">
@@ -80,6 +81,6 @@ export default function SetKeys({ pg }: { pg: SetOpen }) {
         </>}>
         <div className="small">คีย์ที่ตั้งเองไว้ {custom} คำสั่งจะกลับเป็นคีย์ตั้งต้นของโปรแกรม</div>
       </Dialog>
-    </div>
+    </SecCard>
   );
 }

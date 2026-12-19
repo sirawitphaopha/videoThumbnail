@@ -1,6 +1,7 @@
 /* หัวข้อเฟรมในหน้าตั้งค่า ภาพเฟรมที่บันทึกจากหน้าเฟรมกับหน้าดูหนัง (BUGS ข้อ 170 ขั้น 8 · ROADMAP 28.15 28.17)
    ชนิดไฟล์ PNG ตั้งต้น เปลี่ยนเป็น JPG WebP HEIC TIFF ได้ ตามตัวแปลงเดียวกับรูปกราฟ · ที่เก็บ โฟลเดอร์ย่อย <ชื่อหนัง> frames ข้างไฟล์หนัง (ตั้งต้น)
    หรือในโฟลเดอร์ที่เลือก แยกโฟลเดอร์ละเรื่องเหมือนกัน · ค่าเก็บในไฟล์ตั้งค่า (store.rs frame_img) */
+import SecCard from "./SecCard";
 import { useEffect, useState } from "react";
 import InfoTip from "../../components/InfoTip";
 import { Phr, Seg, Switch } from "../../components/ui";
@@ -37,7 +38,7 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
   const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
   const hdrN = Object.keys(fi.hdrPick ?? {}).length;
   return (
-    <div className="setcard" data-setcard="frames" hidden={sec !== "frames"}>
+    <SecCard id="frames" sec={sec}>
       <h3>เฟรม</h3>
       <div className="small" style={{ marginBottom: 6 }}><Phr>ภาพที่บันทึกจากหน้าเฟรมกับหน้าดูหนัง ชื่อไฟล์บอกชื่อหนัง เวลา และเลขเฟรม เฟรมที่บันทึกไว้แล้วโปรแกรมไม่บันทึกซ้ำ</Phr></div>
       <div className="setrow" data-frames-row="format"><div className="lbl">ชนิดไฟล์<span className="small"><Phr>PNG ไม่เสียคุณภาพจึงเป็นค่าตั้งต้น เมนูคลิกขวาบอกชนิดที่ตั้งไว้</Phr></span></div>
@@ -75,6 +76,6 @@ export default function SetFrames({ pg }: { pg: SetOpen }) {
           <button type="button" className={"btn btn-sm " + (hdrN ? "btn-ghost" : "btn-wait")} aria-disabled={!hdrN || undefined} title={hdrN ? "ลืมคำตอบทุกเรื่อง บันทึกครั้งหน้าโปรแกรมถามใหม่" : "ยังไม่มีคำตอบที่จำไว้"}
             onClick={() => { if (hdrN) up({ hdrPick: {} }); }} data-frames-hdr-clear>ลืมคำตอบ</button>
           <InfoTip title="บันทึกเฟรมของหนัง HDR" tip={HDR_TIP} /></span></div>
-    </div>
+    </SecCard>
   );
 }

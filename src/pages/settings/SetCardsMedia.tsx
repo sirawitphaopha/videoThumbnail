@@ -1,5 +1,6 @@
 /* การ์ดตัวแปลงเสียง กราฟเสียง และชนิดไฟล์ที่รองรับ
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
+import SecCard from "./SecCard";
 import { GRAPH_IMG_DEFAULT, encodeApi } from "../../lib/api";
 import InfoTip from "../../components/InfoTip";
 import { IcFolder, IbTrash, IcRefresh } from "../../components/icons";
@@ -17,7 +18,7 @@ export default function SetCardsMedia({ pg }: { pg: SetOpen }) {
   return (
     <>
       {/* ---------- ตัวแปลงเสียง (มอคอัปเสียงและซับ หัวข้อ 8) · ตัวที่แนบมากับโปรแกรม กับตัวที่วางเองในโฟลเดอร์ตัวแปลง (ตัวที่สัญญาอนุญาตไม่ให้แจก) ---------- */}
-      <div className="setcard" data-setcard="encoders" hidden={sec !== "encoders"}>
+      <SecCard id="encoders" sec={sec}>
         <h3 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span>ตัวแปลงเสียง</span>
           <span style={{ display: "flex", gap: 6 }}>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => encodeApi.openDir().catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ตัวแปลงไม่ได้", detail: String(e) }))} data-encdir><IcFolder size={15} />เปิดโฟลเดอร์ตัวแปลง</button>
@@ -43,10 +44,10 @@ export default function SetCardsMedia({ pg }: { pg: SetOpen }) {
         <div className="small" style={{ marginTop: 6 }}><Phr>{"fdkaac (AAC ของ Fraunhofer) สัญญาอนุญาตไม่ให้แจกไปกับตัวติดตั้ง จึงต้องโหลดเองแล้ววางทุกไฟล์ที่มากับชุดไว้ในโฟลเดอร์ตัวแปลง แล้วกดตรวจตัวแปลงใหม่  ส่วน qaac (AAC ของ Apple) กับ refalac (ALAC) แนบมากับโปรแกรมแล้ว แต่ qaac ต้องติดตั้ง iTunes ก่อน เพราะใช้ตัวเข้ารหัสของ Apple ที่มากับ iTunes ซึ่งแจกไปกับโปรแกรมไม่ได้ ขณะที่ refalac ไม่ต้องมี iTunes  สำหรับ TAK แนบชุดเดิมของผู้ทำมาทั้งไฟล์ตามเงื่อนไขการแจก แล้วโปรแกรมแตกออกมาใช้เอง และใช้ได้เฉพาะหน้าแปลงเสียง  ดูรายชื่อ รุ่น และสัญญาอนุญาตของตัวแปลงทุกตัวได้ที่หัวข้อขอบคุณของหน้านี้"}</Phr> <button type="button" className="latlink" onClick={() => goSec("thanks")} data-enc-thanks>ไปหัวข้อขอบคุณ</button></div>
         {/* AUDIT ข้อ 137 · เดิมชี้ไปไฟล์ docs/research/codec-เสียง.md ที่มีเฉพาะในโฟลเดอร์โปรเจกต์ ตัวติดตั้งไม่ได้แนบไปด้วย */}
         <EncHistory />
-      </div>
+      </SecCard>
 
       {/* ---------- กราฟเสียง (แคลร์เพิ่ม · ผลอ่านคลื่นที่เก็บลงเครื่อง คิว 8) ---------- */}
-      <div className="setcard" data-setcard="graph" hidden={sec !== "graph"}><h3>กราฟเสียง</h3>
+      <SecCard id="graph" sec={sec}><h3>กราฟเสียง</h3>
         <div className="setrow"><div className="lbl">ซูมเหมือนกันทุกกราฟ<span className="small"><Phr>เปิดแล้วทุกกราฟใช้ช่วงเวลาซูมเดียวกัน ส่วนเมื่อปิดจะซูมเฉพาะกราฟที่ดูอยู่ และกราฟอื่นเริ่มที่ทั้งไฟล์</Phr></span></div>
           <Switch on={settings.graphZoomAll} onChange={(v) => set({ graphZoomAll: v })} label="ซูมเหมือนกันทุกกราฟ" /></div>
         <SpekResRow />
@@ -55,11 +56,11 @@ export default function SetCardsMedia({ pg }: { pg: SetOpen }) {
         <div className="setrow setmain"><div className="lbl">ผลอ่านคลื่นที่เก็บไว้ในเครื่อง<span className="small"><Phr>เปิดไฟล์เดิมซ้ำไม่ต้องอ่านใหม่ ถ้าไฟล์ถูกแก้จะอ่านใหม่เอง และเก็บรวมไม่เกิน 300 MB</Phr></span>
           <span className="small" data-graphcache>{cache ? `ตอนนี้เก็บไว้ ${cache.files} ไฟล์ ขนาดรวม ${fmtSize(cache.bytes)}` : "—"}</span></div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={clearCache} data-clearcache><IbTrash size={15} />ล้าง</button></div>
-      </div>
+      </SecCard>
 
       {/* ---------- ชนิดไฟล์ที่รองรับ (BUGS ข้อ 127 พี่กันสั่ง 15 พ.ย. 2569 "เขียนชนิดไฟล์ทั้งหมดที่โปรแกรมเรารองรับ เเล้วรายละเอียดคร่าวๆ เพราะเราจำไม่ได้")
           รายการนามสกุลมาจากที่เดียวกับที่ทุกหน้าใช้จริง (lib/fileTypes.ts นำเข้าจาก api.ts) ---------- */}
-      <div className="setcard" data-setcard="types" hidden={sec !== "types"}><h3>ชนิดไฟล์ที่รองรับ</h3>
+      <SecCard id="types" sec={sec}><h3>ชนิดไฟล์ที่รองรับ</h3>
         <div className="small" style={{ marginBottom: 6 }}><Phr>รวมนามสกุลไฟล์ที่โปรแกรมเปิดได้และทำออกมาได้ แยกตามชนิด โดยอ่านจากรายการเดียวกับที่ทุกหน้าใช้จริง</Phr></div>
         {FILE_TYPES.map((g) => <div key={g.key} data-ft-group={g.key}>
           <h4 className="imghead">{g.title}</h4>
@@ -69,7 +70,7 @@ export default function SetCardsMedia({ pg }: { pg: SetOpen }) {
               <div className="small"><Phr>{r.what}</Phr></div></div>
           </div>)}
         </div>)}
-      </div>
+      </SecCard>
 
     </>
   );

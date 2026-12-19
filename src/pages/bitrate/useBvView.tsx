@@ -42,7 +42,7 @@ export function useBvView(c: V3) {
     const show = () => setDesc(off ? { d: d.split("  ").slice(0, 2).join("  "), why: opt.off as string } : { d });
     return (
       <button key={opt.k ?? label} type="button" role="menuitem" aria-disabled={off || undefined} onClick={() => { if (off) return; setMenu(false); onClick(); }} onMouseEnter={show} onFocus={show}
-        className="bv-mi" style={mi(off)} data-bv-item={label}>
+        className="bv-mi" data-elip style={mi(off)} data-bv-item={label}>
         <span style={{ width: 16, flex: "none" }}>{opt.on ? "✓" : ""}</span><span style={{ flex: 1, textAlign: "left" }}>{label}</span><span style={{ color: off ? "rgb(170,170,170)" : "rgb(90,90,90)" }}>{key}</span>
       </button>
     );

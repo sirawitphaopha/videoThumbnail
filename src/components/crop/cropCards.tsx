@@ -19,7 +19,7 @@ export function cropCards(hk: Cr1) {
   ) : null;
   const smallLeft = format === "png" && !short;
   // PNG ไม่ลดคุณภาพเป็นข้อดี ไม่ใช่คำเตือน ใช้สีตามโทนของโปรแกรม (BUGS ข้อ 8 · พี่กันเคาะ "เปลี่ยนเป็นสีตามธีมโปรแกรมละกัน")
-  const pngCard = <div className="stat tone" style={{ minHeight: FORMAT_ROOM }} data-pngnote title={render && jpgBytes ? (render.bytes / jpgBytes >= 1.5 ? `PNG ใหญ่กว่า JPG ราว ${Math.round(render.bytes / jpgBytes)} เท่า` : "PNG ไฟล์ใหญ่กว่า JPG") : undefined}><CardIcon kind="ok" /><div style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ fontWeight: 600 }}>PNG ไม่ลดคุณภาพ</span>{render && jpgBytes ? <> {render.bytes / jpgBytes >= 1.5 ? "ใหญ่กว่า JPG" : "ไฟล์ใหญ่กว่า JPG"}</> : null}</div></div>;
+  const pngCard = <div className="stat tone" style={{ minHeight: FORMAT_ROOM }} data-pngnote title={render && jpgBytes ? (render.bytes / jpgBytes >= 1.5 ? `PNG ใหญ่กว่า JPG ราว ${Math.round(render.bytes / jpgBytes)} เท่า` : "PNG ไฟล์ใหญ่กว่า JPG") : undefined}><CardIcon kind="ok" /><div data-elip style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ fontWeight: 600 }}>PNG ไม่ลดคุณภาพ</span>{render && jpgBytes ? <> {render.bytes / jpgBytes >= 1.5 ? "ใหญ่กว่า JPG" : "ไฟล์ใหญ่กว่า JPG"}</> : null}</div></div>;
   const name = info.name;
   const tag = info.attachable ? null : `.${info.ext}→.${format}`;
   /* หน้าครอปของหน้าใส่โปสเตอร์มีแถว ปก เพิ่ม (ข้อ 58) คอลัมน์ขวาสูงขึ้นจนกล่องเตือนครอปเหลือน้อยโดนแถบปุ่มล่างตัด

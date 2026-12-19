@@ -6,18 +6,20 @@
    data-ov="m" จางด้วยหน้ากาก · "c" กล่องมีพื้นหรือเส้นขอบ จางแล้วพื้นหายไปด้วย จึงตัดเฉย ๆ แล้วเลื่อนตอนชี้
    เก็บในเครื่อง (long-name) แบบเดียวกับค่าตั้งของหน้ากราฟ */
 import { useEffect, useState } from "react";
+import { liveAll, onPageShown } from "./liveDom";
 
 export type LongName = "slide" | "fade" | "year" | "two";
 const KEY = "long-name";
 const MODES: LongName[] = ["slide", "fade", "year", "two"];
 
-/** ทุกจุดที่เคยตัดท้ายเป็นจุดสามจุด · จุดใหม่ที่ตัดชื่อยาวเพิ่มที่นี่ */
+/** ทุกจุดที่เคยตัดท้ายเป็นจุดสามจุด · จุดใหม่ที่ตัดชื่อยาวเพิ่มที่นี่ · ตัดด้วย style ในแท็กให้ใส่ data-elip
+    (เดิมหาจากข้อความใน style เบราว์เซอร์ต้องแปลงสไตล์ทุกชิ้นเป็นข้อความก่อน กิน 16 ms ต่อการกด BUGS ข้อ 693.2) */
 export const LONG_SEL = [
   ".bn1", ".lvchips .ft", ".lvchips.tight .lvchip", ".runline .runtxt b", ".runline .runl1", ".runline .runl2", ".fchip .nm", ".lab span",
   ".wavelg .lgnote", ".thanklink", ".psdchecks .psdck-txt", ".cpcmp-grid .a", ".cpcmp-grid .b", ".avchip .nm", ".avchip .meta",
   ".lrow .en", ".avfoot-sum", ".cqrow .nm", ".cqrow .dt", ".cmpchip .meta", ".cmpchip .nm .nmtx", "[data-extract] .xdest > b",
   ".subpage-bar .subpage-name", ".pathline b", ".lname .fn", "[data-subedit] .se-grid .se-cut", ".se-saveas .se-path", ".se-auto .se-cut",
-  ".se-fontlist button", "[data-subedit] .se-pgs .se-path", ".mm-head", ".mm-item .mm-lbl", ".gtop-bar .gname .dd > span:first-child", ".galit b", ".galgname", ".galttl-t", "[data-gallery] .gcap .galname","[style*=\"text-overflow: ellipsis\"]",
+  ".se-fontlist button", "[data-subedit] .se-pgs .se-path", ".mm-head", ".mm-item .mm-lbl", ".gtop-bar .gname .dd > span:first-child", ".galit b", ".galgname", ".galttl-t", "[data-gallery] .gcap .galname","[data-elip]",
 ].join(",");
 
 export function longNameNow(): LongName {
@@ -49,9 +51,10 @@ const hasBox = (cs: CSSStyleDeclaration) => {
 function scan() {
   pending = false;
   const two = document.documentElement.dataset.longname === "two";
-  for (const el of document.querySelectorAll<HTMLElement>(LONG_SEL)) {
+  for (const el of liveAll(LONG_SEL)) {
     if (!watched.has(el)) { watched.add(el); sizeObs?.observe(el); }
-    if (!el.isConnected || el.clientWidth === 0) continue;
+    // ของนอกจอที่ยังไม่จัดวาง (offscreen.css) ถามขนาดแล้วเบราว์เซอร์ต้องจัดวางให้ทันที ข้ามไว้ เลื่อนมาถึงแล้วดูใหม่
+    if (!el.isConnected || !el.checkVisibility({ contentVisibilityAuto: true }) || el.clientWidth === 0) continue;
     // กำลังชี้ ชื่อกำลังเลื่อน ไม่วัดใหม่ · เดิมวัดระหว่างเลื่อนได้ความกว้างสั้นลงตามระยะที่เลื่อนไปแล้ว ระยะเป้าหมายหดเรื่อย ๆ
     // ชื่อบนการ์ดชั้นวางเลื่อนไปนิดเดียวแล้วหยุด (BUGS ข้อ 257 "เอาเมาส์ไปชี้เเล้วมันไม่วิ่งๆเลย" · ต้นเหตุเดียวกับหัวเมนู 203.35)
     if (el.dataset.ov && (el.matches(":hover") || !!el.closest(".book:hover"))) continue;
@@ -76,10 +79,14 @@ let pending = false;
 // กรอบกว้างหรือแคบลงเองโดยเนื้อหาไม่เปลี่ยน (พับเมนูซ้าย แผงข้างเปิดปิด) ต้องวัดใหม่ ไม่งั้นป้ายจางค้าง (เจอตอนแก้ BUGS ข้อ 146)
 const watched = new WeakSet<HTMLElement>();
 const sizeObs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => schedule());
+/** ครั้งแรกดูในเฟรมถัดไปเลย · จอเปลี่ยนติดกันหลายเฟรม (ตัวเลขวิ่ง รายการไหลเข้า) ดูห่างกันอย่างน้อย 120 ms */
+let last = 0;
 function schedule() {
   if (pending) return;
   pending = true;
-  requestAnimationFrame(scan);
+  const wait = 120 - (performance.now() - last);
+  const go = () => requestAnimationFrame(() => { last = performance.now(); scan(); });
+  if (wait > 0) window.setTimeout(go, wait); else go();
 }
 
 /** เรียกครั้งเดียวตอนเปิดโปรแกรม (main.tsx) · ดูใหม่เมื่อหน้าจอเปลี่ยน ขนาดหน้าต่างเปลี่ยน หรือฟอนต์โหลดเสร็จ */
@@ -87,6 +94,8 @@ export function startLongName() {
   document.documentElement.dataset.longname = longNameNow();
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
   window.addEventListener("resize", schedule);
+  onPageShown(schedule);
+  document.addEventListener("contentvisibilityautostatechange", schedule, true);
   document.fonts?.ready.then(schedule).catch(() => {});
   schedule();
   // ตัวตรวจเรียกได้ (check-longname)

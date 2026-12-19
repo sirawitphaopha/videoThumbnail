@@ -89,7 +89,7 @@ export default function JavActressDetail(p: {
         </>} />
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10 }}>
-          <div className="javact-dname" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }} data-jav-act-dname>{p.name}</div>
+          <div className="javact-dname" data-elip style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }} data-jav-act-dname>{p.name}</div>
           <button
             type="button"
             className="btn btn-ghost btn-sm"

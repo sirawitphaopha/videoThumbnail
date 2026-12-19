@@ -16,7 +16,7 @@ type Ctx = {
   scan: () => void;
 };
 
-const LibCtx = createContext<Ctx>({ movies: [], folders: [], loaded: false, scanning: false, progress: null, scan: () => {} });
+export const LibCtx = createContext<Ctx>({ movies: [], folders: [], loaded: false, scanning: false, progress: null, scan: () => {} });
 export const useLibrary = () => useContext(LibCtx);
 
 /** อ่านโฟลเดอร์ตอนเปิดโปรแกรมแล้วหรือยัง · กันโหมดทดสอบของ React สั่งซ้ำสองรอบ */

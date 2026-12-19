@@ -1,6 +1,7 @@
 /* ชิ้นส่วนการ์ดที่ชั้นวางปกติ (ShelfGrid) กับชั้นหนังผู้ใหญ่ (JavGrid) ใช้ร่วมกัน · โครงการ์ดกับปก ดาว ป้าย โครงจาง
    แยกจาก ShelfGrid.tsx ตอนแยกชั้นหนังผู้ใหญ่เป็นของตัวเอง (BUGS ข้อ 694.6) เนื้อโค้ดยกมาทั้งก้อน */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useSettings } from "../../lib/settings";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Image as LuImage, Star as LuStar } from "lucide-react";
 import { Swap } from "../../components/icons";
 import { Badge, Skel, chText } from "../../components/ui";
@@ -14,7 +15,17 @@ import { LikeMark, LinkMark, SIZES, tracks } from "./common";
 export type ShelfSize = keyof typeof SIZES;
 /** ค่าที่ทั้งสองชั้นรับเหมือนกัน */
 export type GridProps = { multi?: Set<string>; list: Movie[]; size: ShelfSize; selId: string | null; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean; pending: number };
-export type BookProps = { m: Movie; multi?: boolean; sel: boolean; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean };
+/** dep ค่าตั้งทั้งก้อน การ์ดไม่ได้ใช้ตรง ๆ แต่ชื่อนักแสดงกับป้ายอ่านจากตัวกลางที่ตั้งตามค่าตั้ง ค่าตั้งเปลี่ยนการ์ดจึงต้องคิดใหม่ */
+export type BookProps = { dep?: unknown; m: Movie; multi?: boolean; sel: boolean; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean };
+
+/** ของที่ทุกการ์ดบนชั้นรับเหมือนกัน ตัวกดเป็นชิ้นเดิมตลอด · การ์ดจึงคิดใหม่เฉพาะเล่มที่เปลี่ยนจริง กดเลือกหนังหนึ่งเรื่องคิดสองเล่ม เดิมคิดทั้งชั้น (BUGS ข้อ 693.2) */
+export function useBookShared(p: GridProps) {
+  const { settings } = useSettings();
+  const live = useRef(p.onSel);
+  live.current = p.onSel;
+  const onSel = useCallback((id: string) => live.current(id), []);
+  return { onSel, used: p.used, reminder: p.reminder, showNames: p.showNames, showDots: p.showDots, showFrames: p.showFrames, dep: settings };
+}
 
 /** ความกว้างของชั้นที่วัดจริง */
 export function useShelfWidth() {

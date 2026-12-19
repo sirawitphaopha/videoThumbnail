@@ -161,7 +161,7 @@ try {
       if (!(await wait(sel))) throw new Error("ตารางไม่มีแถวของหนังทดสอบ");
       const t = temp("หาย7.png"); await js(`window.__pickImage=${JSON.stringify(t)}`); await js(`${sel}.querySelector('[data-link-change]').click()`); await wait("document.querySelector('[data-crop] .cropbox')"); await js("window.__pickImage=undefined"); await sleep(1500);
       // หน้าครอปทำรูปเสร็จก่อน แล้วไฟล์หายตอนผูก
-      await js("document.querySelector('[data-use]').click()"); await sleep(30); rmSync(t, { force: true }); await sleep(2500);
+      await clearToasts(); rmSync(t, { force: true }); await js("document.querySelector('[data-use]').click()"); await sleep(2500); const t7 = await toasts(); check(7, "ผูกรูปไม่ผ่าน ขึ้นข้อความข้อเดียว ไม่สั่งครอปต่อ", t7.length === 1 && t7[0].includes("ใช้รูปนี้ไม่ได้"), t7.join(" / ") || "เงียบ");
       const r = await row(); check(7, "รูปใหม่ใช้ไม่ได้ ค่าครอปของรูปเดิมไม่เปลี่ยน", r.tall.path !== t && JSON.stringify(r.tall.geo) === g0, `กว้าง ${r.tall.geo?.w}`); await esc();
     });
     await item(8, async () => {

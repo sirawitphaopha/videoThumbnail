@@ -274,7 +274,6 @@ export default function SetAdultCovers({ pg }: { pg: SetOpen }) {
     void javApi.prefixList().then(setRows, () => setRows([]));
   }, [loadLocal, toast]);
   useEffect(() => { if (sec === "adultCovers") reload(); }, [sec, reload]);
-  if (sec !== "adultCovers") return null;
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hay = (r: CoverRec) => { const m = jav.map[r.movieId]; return [r.code, r.code.replace("-", ""), m?.studio ?? "", m?.label ?? "", ...(m?.actresses ?? []).flatMap((a) => [actressLabel(a, "romaji"), a.kanji, a.romaji])].join(" ").toLowerCase(); };

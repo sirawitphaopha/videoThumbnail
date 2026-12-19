@@ -2,6 +2,7 @@
    พี่กันสั่ง 28 พ.ย. 2569 "35.6 ทำด้วย และสร้างหน้าตั้งค่าเรื่องการเล่นเสียง ให้ทุกแง่มุม และเลือกตัวถอดได้"
    ทุกค่าของตัวเล่นในหน้ากราฟเสียง ตัวถอดทีละชนิดไฟล์ ความดัง เล่นวน กราฟเลื่อนตาม ปุ่มหยุด ออกจากหน้า แถบวัดระดับ
    ค่าเก็บในเครื่อง (lib/playPrefs.ts) เปลี่ยนแล้วมีผลทันที ไม่ต้องเปิดหน้ากราฟใหม่ */
+import SecCard from "./SecCard";
 import InfoTip from "../../components/InfoTip";
 import { Phr, Seg, Switch } from "../../components/ui";
 import { IcRefresh } from "../../components/icons";
@@ -20,7 +21,7 @@ export default function SetPlayback({ pg }: { pg: SetOpen }) {
   const { vol, loop } = useGPlay();
   const atDefault = JSON.stringify(pp) === JSON.stringify(PLAY_DEFAULT) && vol === 1 && !loop;
   return (
-    <div className="setcard" data-setcard="playback" hidden={sec !== "playback"}>
+    <SecCard id="playback" sec={sec}>
       <h3 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span>การเล่นเสียง</span>
         <button type="button" className={"btn btn-sm " + (atDefault ? "btn-wait" : "btn-ghost")} aria-disabled={atDefault || undefined} title={atDefault ? "ใช้ค่าตั้งต้นอยู่แล้ว" : undefined}
           onClick={() => { if (atDefault) return; resetPlayPrefs(); gSetVol(1); gSetLoop(false); }} data-play-reset><IcRefresh size={15} />กลับค่าตั้งต้น</button></h3>
@@ -62,6 +63,6 @@ export default function SetPlayback({ pg }: { pg: SetOpen }) {
       <div className="setrow" data-seg260><div className="lbl">ช่วงที่แสดง</div>
         <Seg label="ช่วงที่แสดง" value={String(pp.floor)} onChange={(v) => setPlayPrefs({ floor: Number(v) })} disabledReason={pp.meter ? undefined : "ปิดแถบวัดระดับเสียงอยู่"}
           options={[{ value: "-48", label: "−48 dB" }, { value: "-60", label: "−60 dB" }, { value: "-90", label: "−90 dB" }]} /></div>
-    </div>
+    </SecCard>
   );
 }

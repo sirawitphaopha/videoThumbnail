@@ -1,10 +1,11 @@
 /* ชั้นวาง มุมมองชั้นไม้ (ShelfGrid) · แถวละกี่เรื่อง ความกว้างปก ปกตัวอย่าง ป้ายใต้ปก ดาว ชั้นจางตอนโหลด
    แยกจาก ShelfPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 4.3) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
+import { memo } from "react";
 import type { Movie } from "../../lib/api";
 import { thumbUrl } from "../../lib/api";
 import { useLongName } from "../../lib/longName";
 import { Hl, SIZES } from "./common";
-import { BookCard, SkelBook, perRowOf, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
+import { BookCard, SkelBook, perRowOf, useBookShared, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
 
 /* ---------- ชั้นไม้ ---------- */
 /** ปกที่ชั้นวางใช้ตามที่เลือก ปกตั้งหรือปกนอน · เรื่องที่มีแบบเดียวขึ้นแบบนั้นเสมอ
@@ -31,6 +32,9 @@ function bookWidth(m: Movie | null, bw: number) {
   return a >= 1 ? bw * 1.5 * Math.min(a, 16 / 9) : bw;
 }
 
+/** ปกตั้งกว้างตามตัวแปรของชั้น ส่งความกว้างเฉพาะปกนอน ชั้นแคบกว้างแล้วการ์ดปกตั้งไม่ต้องคิดใหม่ */
+const isWide = (m: Movie) => thumbUrl(m.thumb) != null && (m.coverAspect ?? 0) >= 1;
+
 /** แบ่งแถวตามความกว้างจริงของแต่ละเล่ม (เดิมแบ่งจำนวนเท่ากันทุกแถว เพราะทุกเล่มกว้างเท่ากัน) */
 function packRows(items: (Movie | null)[], avail: number, bw: number, gap: number) {
   const rows: (Movie | null)[][] = [];
@@ -46,6 +50,7 @@ function packRows(items: (Movie | null)[], avail: number, bw: number, gap: numbe
 /** pending = เรื่องที่เจอในโฟลเดอร์แต่ยังอ่านไม่เสร็จ · ขึ้นเป็นโครงจางต่อท้ายชั้น เต็มแถวที่ค้างกับอีกหนึ่งแถว (ไม่วาดครบทุกเรื่อง ชั้น 500 เรื่องจะหนัก) */
 export function ShelfGrid(p: GridProps) {
   const { ref, w } = useShelfWidth();
+  const shared = useBookShared(p);
   const { w: base, gap } = SIZES[p.size];
   const perRow = perRowOf(w, base, gap);
   const skel = Math.min(p.pending, ((perRow - (p.list.length % perRow)) % perRow) + perRow);
@@ -63,7 +68,7 @@ export function ShelfGrid(p: GridProps) {
       {rows.map((row, i) => (
         <div key={i} className="shelf">
           {row.map((m, j) => m
-            ? <Book key={m.id} m={m} width={bookWidth(m, bw)} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} onSel={p.onSel} used={p.used} reminder={p.reminder} showNames={p.showNames} showDots={p.showDots} showFrames={p.showFrames} />
+            ? <Book key={m.id} m={m} width={isWide(m) ? bookWidth(m, bw) : 0} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} {...shared} />
             : <SkelBook key={"skel" + j} size={p.size} i={j} />)}
         </div>
       ))}
@@ -71,13 +76,13 @@ export function ShelfGrid(p: GridProps) {
   );
 }
 
-function Book(p: BookProps & { width: number }) {
+const Book = memo(function Book(p: BookProps & { width: number }) {
   const { m } = p;
   // แบบเก็บปีไว้ท้าย แยกชื่อเรื่องกับปีในวงเล็บ ส่วนชื่อจางตรงที่ล้น ปีอยู่ท้ายเสมอ (BUGS ข้อ 51 · lib/longName.ts)
   const ln = useLongName();
   const ym = ln === "year" ? m.name.match(/^(.*?)\s*(\(\d{4}\))$/) : null;
-  const wide = thumbUrl(m.thumb) != null && (m.coverAspect ?? 0) >= 1;
+  const wide = isWide(m);
   // เนื้อชื่ออยู่ในกล่องลูก bn1-run ชื่อวิ่งด้วย transform ของกล่องลูก จอวาดแน่นอน เดิมวิ่งด้วย text-indent ค่าเปลี่ยนแต่จอไม่วาด ชื่อค้าง (BUGS ข้อ 257.6)
   return <BookCard {...p} wide={wide} width={wide ? p.width : undefined}
     name={<div className="bn1"><span className="bn1-run">{ym ? <><span className="bn1-t"><Hl text={ym[1]} used={p.used} /></span><span className="bn1-y">{ym[2]}</span></> : <Hl text={m.name} used={p.used} />}</span></div>} />;
-}
+});

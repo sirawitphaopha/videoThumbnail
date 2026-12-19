@@ -24,7 +24,7 @@ const checks = [
   ["ปุ่มทดสอบตอนนี้มีไอคอน บอกเว็บที่กำลังลองและลำดับ", /data-site-health-run/.test(card) && /<IcRefresh/.test(card) && /กำลังลอง \$\{busy\.site\} \(\$\{busy\.n\} จาก \$\{busy\.total\}\)/.test(card)],
   ["ตารางผลวันนี้ ช่องที่ได้ เต็ม 5", /data-site-health-today/.test(card) && /จาก 5/.test(card)],
   ["ตารางย้อนหลังรายวัน", /data-site-health-month/.test(card)],
-  ["คำอธิบายสถานะครบห้าแบบ", /\["ok", "notfound", "blocked", "down", "skip"\]/.test(card)],
+  ["คำอธิบายสถานะครบหกแบบ", /\["ok", "broken", "notfound", "blocked", "down", "skip"\]/.test(card)],
   ["ตารางย้อนหลังกว้างเท่าเนื้อหา ไม่ยืดเต็มการ์ด (จุดเคยไปอยู่ขวาสุดห่างชื่อเว็บ)", /\.sitehealth-grid table \{[^}]*width: auto;/.test(css)],
   ["จุดในตารางย้อนหลังใช้สีเข้มของแต่ละสถานะ (สีพื้นอ่อนจางจนมองไม่เห็น)", ["ok", "notfound", "blocked", "down"].every((k) => new RegExp(`\\.sh-dot\\.sh-${k} \\{ background: #`).test(css))],
   ["ลองเองวันละครั้งเมื่อวันนี้ยังไม่ได้ลอง ใช้วันตามเครื่อง", /log\.days\[todayYmd\(\)\]/.test(hook) && /d\.getFullYear\(\)/.test(hook)],

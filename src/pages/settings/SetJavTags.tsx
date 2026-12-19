@@ -1,7 +1,7 @@
 /* การ์ดแท็กในหน้าตั้งค่าคลังหนังผู้ใหญ่ (BUGS ข้อ 584.145 584.149 · แผน docs/PLAN-2026-12-15-รวมแท็ก.md หัวข้อ 3)
    ตารางแท็กกลาง ชื่อ ความหมาย คำที่รวม จำนวนเรื่อง ซ่อน · แท็กในคลังที่ยังไม่อยู่กลุ่มไหน กดรวมหรือตั้งเป็นแท็ก
    สร้างแท็กใหม่ เลือกเรื่องให้แท็ก · ข้อมูลเว็บไม่เปลี่ยน ทุกอย่างเก็บในค่าตั้ง */
-import { Fragment, useState } from "react";
+import { memo, Fragment, useState } from "react";
 import Dialog from "../../components/Dialog";
 import { Switch } from "../../components/ui";
 import { IbPencil, IbSelect, IbTrash, IcClose, IcPlus } from "../../components/icons";
@@ -13,7 +13,9 @@ import { JavTagMerge } from "../shelf/JavTagChips";
 import SetJavTagEdit from "./SetJavTagEdit";
 import SetJavTagMovies from "./SetJavTagMovies";
 
-export default function SetJavTags(p: { movies: Movie[] }) {
+/** ตารางแท็กร้อยกว่าแถว รายชื่อหนังกับค่าตั้งไม่เปลี่ยนไม่คิดใหม่ (BUGS ข้อ 693.2) */
+export default memo(SetJavTags);
+function SetJavTags(p: { movies: Movie[] }) {
   const { settings, update } = useSettings();
   const { map } = useJavMeta();
   const [edit, setEdit] = useState<TagGroup | "new" | null>(null);

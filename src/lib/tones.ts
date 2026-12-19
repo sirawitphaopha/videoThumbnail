@@ -1,6 +1,7 @@
 /* โทนสีทั้งโปรแกรม เลือกในหน้าตั้งค่า (พี่กันสั่ง 8 พ.ย. 2569 "เอาโทนสีนี้ ไปใส่ตั้งค่า พร้อมรูป")
    ไฟล์สไตล์ของโปรแกรมเขียนสีชมพูตรง ๆ หลายร้อยจุด จึงเปลี่ยนตอนรัน ตั้งตัวแปรหลัก แล้วแปลงสีตระกูลชมพูในกฎกับ inline ตาม hue ของสีเน้น
    สีสถานะ เขียว เหลือง แดง ฟ้า กับสีในรูปโปสเตอร์และกราฟเสียงไม่แตะ · ยกจากมอคอัป theme-live ที่พี่กันเลือกดูแล้ว */
+import { liveAll, onPageShown } from "./liveDom";
 export type Tone = { id: string; name: string; rec?: boolean; dark?: boolean; how: string; why: string; v: Record<string, string> };
 export const TONES: Tone[] = [
   { id: "quartz", name: "โรสควอตซ์", rec: true, how: "สีตระกูลเดียว ไล่น้ำหนักจากขาวอมชมพูถึงไวน์เข้ม", why: "สว่าง สะอาด ละมุน เปลี่ยนจากของเดิมน้อยสุด ชมพูเหลือแค่จุดเน้น",
@@ -74,11 +75,14 @@ function walk(rules: CSSRuleList) {
     if (inner) walk(inner);
   }
 }
-const collect = () => { for (const sh of Array.from(document.styleSheets)) { try { walk(sh.cssRules); } catch { /* ข้ามชุดที่อ่านไม่ได้ */ } } };
+/** เก็บกฎสีของชุดสไตล์ · ชุดที่จำนวนกฎเท่าเดิมไล่ไปแล้ว ไม่ไล่ซ้ำ (BUGS ข้อ 693.2 เดิมไล่ทุกกฎทุกครั้งที่จอเปลี่ยน) */
+const walked = new WeakMap<CSSStyleSheet, number>();
+const collect = () => { for (const sh of Array.from(document.styleSheets)) { try { const n = sh.cssRules.length; if (walked.get(sh) === n) continue; walk(sh.cssRules); walked.set(sh, n); } catch { /* ข้ามชุดที่อ่านไม่ได้ */ } } };
 const inlineOrig = new WeakMap<Element, { style: string | null; stroke: string | null; fill: string | null; wrote: { stroke: string | null; fill: string | null; style: string | null } }>();
 function paintInline() {
-  document.querySelectorAll("#root [style], #root svg[stroke], #root svg [stroke], #root svg[fill], #root svg [fill]").forEach((e) => {
-    if (e.closest(".cover, .dposter, [data-keepcolor]")) return;
+  const root = document.getElementById("root");
+  liveAll<Element>("[style], svg[stroke], svg [stroke], svg[fill], svg [fill]").forEach((e) => {
+    if (!root?.contains(e) || e === root || e.closest(".cover, .dposter, [data-keepcolor]")) return;
     let o = inlineOrig.get(e);
     if (!o) { o = { style: e.getAttribute("style"), stroke: e.getAttribute("stroke"), fill: e.getAttribute("fill"), wrote: { stroke: null, fill: null, style: null } }; o.wrote = { stroke: o.stroke, fill: o.fill, style: o.style }; inlineOrig.set(e, o); }
     // หน้าจอเปลี่ยนสีเอง (เช่นลำโพงที่ปิดเป็นสีขาว) ถือค่าใหม่เป็นต้นฉบับ ไม่เอาสีเก่าทับ
@@ -101,9 +105,12 @@ function paintInline() {
     o.wrote.style = e.getAttribute("style");
   });
 }
+/** กฎที่แปลงสีให้โทนนี้แล้วกี่ข้อ · เขียนซ้ำทั้งที่สีเดิม ทั้งโปรแกรมต้องคิดสไตล์ใหม่ทุกครั้งที่กด (BUGS ข้อ 693.2) */
+let done = 0, doneTone: Tone | null = null;
 function paint() {
   collect();
-  for (const [r, p, v, pr] of saved) r.style.setProperty(p, tone ? mapColors(v) : v, pr);
+  if (doneTone !== tone) { doneTone = tone; done = 0; }
+  for (; done < saved.length; done++) { const [r, p, v, pr] = saved[done]; r.style.setProperty(p, tone ? mapColors(v) : v, pr); }
   paintInline();
 }
 // กฎของเมนูซ้าย · แยกเป็นชุดสไตล์ต่างหาก ไม่ปนกับกฎที่ถูกแปลงสี
@@ -129,7 +136,10 @@ export function applyTone(id: string) {
     watching = true;
     // ของที่วาดใหม่กับไฟล์สไตล์ที่โหลดทีหลัง ต้องได้สีตามโทนด้วย
     let timer = 0;
-    new MutationObserver(() => { clearTimeout(timer); timer = window.setTimeout(paint, 60); }).observe(document, { childList: true, subtree: true });
+    const later = () => { clearTimeout(timer); timer = window.setTimeout(paint, 60); };
+    new MutationObserver(later).observe(document, { childList: true, subtree: true });
+    // หน้าที่ซ่อนอยู่ไม่ได้แปลงสี กลับขึ้นจอแล้วแปลงก่อนวาด ไม่กะพริบสีเดิม
+    onPageShown(paintInline);
     window.addEventListener("load", paint);
   }
 }

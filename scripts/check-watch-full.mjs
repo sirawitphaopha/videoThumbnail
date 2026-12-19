@@ -21,7 +21,11 @@ for (const size of [{ width: 1280, height: 800 }, { width: 2560, height: 1440 }]
     localStorage.setItem("watch-recent", JSON.stringify(["D:\\หนัง\\ดาวเหนือ (2023).mkv"]));
   });
   await p.goto(URL); await p.waitForSelector("[data-navbar]"); await p.waitForTimeout(1200);
-  await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ดูหนัง")?.click());
+  // เปิดหัวข้อเมนูคลิกขวาในหน้าตั้งค่าไว้ก่อน มีเมนูตัวอย่างของหน้าดูหนังค้างอยู่ในหน้าที่ซ่อน แถบตอนเต็มจอต้องยังขึ้น (BUGS ข้อ 710)
+  const go = (t) => p.evaluate((n) => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === n)?.click(), t);
+  await go("ตั้งค่า"); await p.waitForTimeout(400); await p.evaluate(() => document.querySelector('[data-setnav="ctxmenu"]').click()); await p.waitForTimeout(700);
+  check(`710 มีเมนูตัวอย่างของหน้าดูหนังค้างอยู่ในหน้าตั้งค่า (ตัวคุม) ${at}`, await p.evaluate(() => !!document.querySelector("[data-watchmenu]")));
+  await go("ดูหนัง"); await p.waitForTimeout(300);
   await p.click("[data-wrecent]"); await p.waitForTimeout(900);
   const early = await p.evaluate(() => ({ load: window.__watch().load, playing: window.__watch().playing, text: document.body.innerText.match(/[^\n]*(อ่านเฟรม|อ่านเวลาของ|ทุกเฟรม)[^\n]*/)?.[0] ?? "", tip: [...document.querySelectorAll("[data-watch] [title]")].map((e) => e.title).find((t) => /อ่านเฟรม|กำลังอ่าน/.test(t)) ?? "" }));
   check(`695.1 หนังเล่นแล้วระหว่างตารางเฟรมยังไม่มา ไม่มีคำว่าอ่านเฟรมทั้งบนจอและตอนชี้ปุ่ม ${at}`, early.load === "busy" && early.playing && !early.text && !early.tip, early);

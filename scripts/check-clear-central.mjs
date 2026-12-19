@@ -30,7 +30,8 @@ for (const p of files) {
   if (ALLOW.has(rel)) continue;
   if (/ล้างทั้งหมด/.test(s)) bad.push(rel);
   // จับเฉพาะชื่อปุ่มทั้งคำ (>เลือกทั้งหมด< หรือ "เลือกทั้งหมด") ไม่จับประโยคที่มีคำนี้อยู่กลางประโยค
-  if (/[>"'`]\s*เลือกทั้งหมด\s*[<"'`]/.test(s)) badSel.push(rel);
+  // ช่องติ๊กเลือกทั้งหมดที่หัวตาราง (type="checkbox") ไม่ใช่ปุ่ม
+  if (/[>"'`]\s*เลือกทั้งหมด\s*[<"'`]/.test(s.replace(/<input [^>]*?type="checkbox"[\s\S]*?\/>\s*เลือกทั้งหมด/g, ""))) badSel.push(rel);
 }
 const central = readFileSync(join(ROOT, CENTRAL), "utf8").replace(/\r\n/g, "\n");
 check("ชิ้นกลางใช้ไอคอนถังขยะ IbTrash และคำว่า ล้างทั้งหมด", /IbTrash/.test(central) && /ล้างทั้งหมด/.test(central));

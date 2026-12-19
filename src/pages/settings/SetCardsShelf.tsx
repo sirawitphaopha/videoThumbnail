@@ -1,5 +1,6 @@
 /* การ์ดโทนสี ชั้นวาง โปรแกรมเล่น เครื่องมือเบื้องหลัง และบันทึกการใช้งาน
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
+import SecCard from "./SecCard";
 import { NAME_FONTS, DEFAULT_NAME_FONT, setNameFont, useNameFont } from "../../lib/nameFont";
 import LogViewer from "./LogViewer";
 import { logApi } from "../../lib/api";
@@ -68,16 +69,16 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
   return (
     <>
       {/* ---------- ชั้นวาง ---------- */}
-      <div className="setcard" data-setcard="tone" hidden={sec !== "tone"}><h3>โทนสี</h3>
+      <SecCard id="tone" sec={sec}><h3>โทนสี</h3>
         <div className="small" style={{ marginBottom: 12 }}><Phr>กดแล้วเปลี่ยนทั้งโปรแกรมทันทีและโปรแกรมจำไว้ ส่วนรูปโปสเตอร์กับสีกราฟเสียงไม่เปลี่ยนตาม</Phr></div>
         <div className="tncards" role="radiogroup" aria-label="โทนสี">
           {TONES.map((t) => <ToneCard key={t.id} t={t} on={(settings.tone || DEFAULT_TONE) === t.id} onPick={() => void set({ tone: t.id })} />)}
         </div>
         <NameFontPick />
         <IconSetPick />
-      </div>
+      </SecCard>
 
-      <div className="setcard" data-setcard="shelf" hidden={sec !== "shelf"}><h3>ชั้นวาง</h3>
+      <SecCard id="shelf" sec={sec}><h3>ชั้นวาง</h3>
         <div className="setrow" data-seg-cover><div className="lbl">ขนาดปก</div>
           <Seg label="ขนาดปก" value={settings.coverSize} onChange={(v) => set({ coverSize: v })} options={[{ value: "s", label: <><IcCoverS />เล็ก</> }, { value: "m", label: <><IcCoverM />กลาง</> }, { value: "l", label: <><IcCoverL />ใหญ่</> }]} /></div>
         <div className="setrow" data-seg-cover><div className="lbl">ดูปก<span className="small"><Phr>เรื่องที่แนบทั้งปกตั้งและปกนอนจะขึ้นแบบที่เลือก ส่วนเรื่องที่มีแบบเดียวขึ้นแบบนั้น</Phr></span></div>
@@ -90,11 +91,11 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
         <div className="setrow"><div className="lbl">จุดสีบอกสภาพไฟล์</div><Switch on={settings.showDots} onChange={(v) => set({ showDots: v })} label="จุดสีบอกสภาพไฟล์" /></div>
         <div className="setrow"><div className="lbl">แสดงโครงจางค้างไว้<span className="small"><Phr>ไว้ดูหน้าตาตอนรออ่านโฟลเดอร์ และกลับเป็นปิดเองเมื่อปิดโปรแกรม</Phr></span></div>
           <span data-skelpreview style={{ display: "inline-flex" }}><Switch on={skel} onChange={setSkelPreview} label="แสดงโครงจางค้างไว้" /></span></div>
-      </div>
+      </SecCard>
 
       {/* ---------- เปิดเล่นหนัง ---------- */}
       {/* พี่กันสั่ง 9 พ.ย. 2569 ค่าตั้งต้นคือ MPC-HC · ดูในเครื่องว่ามีโปรแกรมเล่นตัวไหน · มีปุ่มเปลี่ยนค่าตั้งต้น · มีปุ่มเพิ่มโปรแกรม */}
-      <div className="setcard" data-setcard="player" hidden={sec !== "player"}><h3>เปิดเล่นหนัง</h3>
+      <SecCard id="player" sec={sec}><h3>เปิดเล่นหนัง</h3>
         <div className="hint" style={{ margin: "0 0 10px" }}><Phr>กดปุ่มเปิดเล่นแล้วโปรแกรมจะส่งไฟล์ไปโปรแกรมที่เป็นค่าตั้งต้น ถ้ายังไม่ได้เลือกจะใช้ MPC-HC ถ้าเครื่องไม่มีจะใช้ตัวอื่นที่หาเจอ แล้วจึงใช้โปรแกรมหลักของ Windows</Phr></div>
         {players == null
           ? [0, 1, 2].map((i) => <div key={i} className="folder plrow" aria-busy="true"><Skel w={18} h={18} r={4} /><div className="grow"><Skel w="30%" h={13} /><div style={{ height: 6 }} /><Skel w="70%" h={11} /></div><Skel w={150} h={32} r={9} /></div>)
@@ -122,10 +123,10 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
             </div>
           </>}
         <div className="minirow" style={{ marginTop: 12 }}><button type="button" className="btn btn-ghost" data-player-add onClick={() => void addPlayer()}><IcPlus size={15} />เพิ่มโปรแกรม</button></div>
-      </div>
+      </SecCard>
 
       {/* ---------- เครื่องมือเบื้องหลัง ---------- */}
-      <div className="setcard" data-setcard="tools" hidden={sec !== "tools"}><h3>เครื่องมือเบื้องหลัง</h3>
+      <SecCard id="tools" sec={sec}><h3>เครื่องมือเบื้องหลัง</h3>
         {tools == null
           ? [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="setrow" aria-busy="true"><Skel w="45%" h={12} /><Skel w={90} h={20} r={10} /></div>)
           : tools.map((t) => (
@@ -137,10 +138,10 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
             {icaros === false && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setIcarosHelp(true)} data-icaroshelp>วิธีลง</button>}</div></div>
         <div className="setrow"><div className="lbl small" style={{ margin: 0 }}><Phr>ถ้าซ่อนหรือย้ายเครื่องมือ กดตรวจใหม่เพื่อดูสถานะล่าสุด</Phr></div>
           <button type="button" className={"btn btn-sm " + (checking ? "btn-wait" : "btn-ghost")} aria-disabled={checking || undefined} onClick={() => { if (!checking) void recheck(); }} data-retools><Keep icon={<IcRefresh size={15} />} all={["กำลังตรวจ", "ตรวจเครื่องมือใหม่"]}>{checking ? "กำลังตรวจ" : "ตรวจเครื่องมือใหม่"}</Keep></button></div>
-      </div>
+      </SecCard>
 
       {/* ---------- บันทึกการใช้งาน (พี่กันเสนอ 12 พ.ย. 2569 "ทำ log ของโปรแกรม ว่าเราทำอะไรในโปรแกรมมั่ง เอาไว้ตรวจทาน") · ไฟล์อยู่ในเครื่อง ไม่ส่งออกเน็ต ---------- */}
-      <div className="setcard" data-setcard="log" hidden={sec !== "log"} style={{ paddingBottom: 0 }}>
+      <SecCard id="log" sec={sec} style={{ paddingBottom: 0 }}>
         {/* จำนวนที่จดวันนี้อยู่ข้างชื่อหัวข้อ ไม่เป็นแถวของตัวเอง (BUGS ข้อ 335 พี่กันสั่ง "ย้ายอันนี้ไปไว้จุดอื่นกหน่อย มันจะได้ไม่กินที่") */}
         <h3 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span style={{ display: "flex", alignItems: "baseline", gap: 10 }}>บันทึกการใช้งาน
           <span className="small" style={{ fontWeight: 400, whiteSpace: "nowrap" }} data-actlog-count>{logInfo == null ? <Skel w={90} h={14} r={7} /> : logInfo === "bad" ? <span className="toolbad">อ่านบันทึกไม่ได้</span> : <span data-actlog-lines>วันนี้จดไว้ {logInfo.monthLines.toLocaleString("en-US")} รายการ</span>}</span></span>
@@ -157,7 +158,7 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
             : <span className="small" data-actlog-dir>—</span>}</div>
         {/* ดูบันทึกในโปรแกรม แบ่งตามวัน (BUGS ข้อ 241.7) */}
         {sec === "log" && <LogViewer toast={toast} />}
-      </div>
+      </SecCard>
 
     </>
   );

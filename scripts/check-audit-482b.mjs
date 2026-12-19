@@ -28,7 +28,7 @@ check("85 ภาพเล็กกระจายกึ่งกลางช่�
 check("85 บันทึกไม่ทับไฟล์เดิม เช็กว่าเป็นภาพจริงก่อนเขียน", /create_new\(true\)/.test(sheet) && /image::load_from_memory\(&bytes\)/.test(sheet));
 check("85 สองคำสั่งลงทะเบียนทั้งรุ่นทดสอบและรุ่นจริง", (libRs.match(/grab_sheet_frames/g) ?? []).length === 2 && (libRs.match(/grab_sheet_save/g) ?? []).length === 2);
 check("87 ตรวจแบบเร็วใช้ผลตรวจโครง MKV ที่ไม่ใช่ Cluster", /super::mkvcheck::check\(path, false, &\|\| false\)/.test(st) && /Some\(why\) => Structure::Broken\(why\)/.test(st));
-check("87 ตรวจละเอียดตรวจ CRC-32 ของ Cluster บอกนาที", /super::mkvcheck::check\(path, true, stop\)\?/.test(scan) && /CRC-32 ของ Cluster ไม่ตรง/.test(scan));
+check("87 ตรวจละเอียดตรวจ CRC-32 ของ Cluster บอกนาที", /super::mkvcheck::check_with\(path, true, [^;]*stop\)\?/.test(scan) && /CRC-32 ของ Cluster ไม่ตรง/.test(scan));
 check("87 CRC-32 คิดข้อมูลหลังก้อน CRC เทียบค่าแบบ little-endian", /crc32fast::hash\(&data\[6\.\.\]\) == stored/.test(mc) && /u32::from_le_bytes/.test(mc));
 
 // ---------- ① หน้าจอ

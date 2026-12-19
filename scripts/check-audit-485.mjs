@@ -17,10 +17,10 @@ const check = (name, ok, info = "") => { if (ok) pass++; else failN++; console.l
 
 // ---------- ② ข้อตรวจโค้ด
 const scan = rd("src-tauri/src/media/check/scan.rs"), st = rd("src-tauri/src/media/check/structure.rs"), cmod = rd("src-tauri/src/media/check/mod.rs");
-const oc = rd("src-tauri/src/cover/poster/oldcover.rs"), store = rd("src-tauri/src/app/store.rs"), libRs = rd("src-tauri/src/lib.rs");
-check("485.3 ก่อนตรวจแต่ละชุดอ่านสวิตช์จากค่าตั้ง", /scan::set_opts\(s\.check_crc, s\.check_mkv_structure\)/.test(cmod));
-check("485.3 ปิดตรวจ CRC เอา -err_detect ออกทั้งรอบหยาบและรอบหาเวลาแม่น", (scan.match(/drop_err_detect\(&mut args\);/g) ?? []).length === 2);
-check("485.3 ปิดตรวจโครง MKV ข้ามทั้งตรวจแบบเร็วและ CRC ของ Cluster", /Structure::Unknown\(_\) if super::scan::mkv_on\(\)/.test(st) && /let crc_bad = if mkv_on\(\) &&/.test(scan));
+const oc = rd("src-tauri/src/cover/poster/oldcover.rs"), store = rd("src-tauri/src/app/store.rs") + rd("src-tauri/src/app/store_defaults.rs"), libRs = rd("src-tauri/src/lib.rs");
+check("485.3 ก่อนตรวจแต่ละชุดอ่านสวิตช์จากค่าตั้ง", /scan::Opts \{ crc: s\.check_crc, mkv: s\.check_mkv_structure \}/.test(cmod));
+check("485.3 ปิดตรวจ CRC เอา -err_detect ออกทั้งรอบหยาบและรอบหาเวลาแม่น", ((scan + rd("src-tauri/src/media/check/exact.rs")).match(/drop_err_detect\(&mut args, crc\);/g) ?? []).length === 2);
+check("485.3 ปิดตรวจโครง MKV ข้ามทั้งตรวจแบบเร็วและ CRC ของ Cluster", /Structure::Unknown\(_\) if mkv =>/.test(st) && /let crc_bad = if opts\.mkv &&/.test(scan));
 check("485.1 จำนวนปกเดิมต่อเรื่องมาจากค่าตั้ง ไม่ใช่ค่าตายตัว", /old_cover_keep\.clamp\(1, 50\)/.test(oc) && !/const PER_FILE/.test(oc) && /let keep = per_file\(app\);/.test(oc));
 check("485 ค่าตั้งใหม่สามช่อง ตั้งต้น 10 รูป เปิด เปิด ตัวคัดค่ารับ 1 ถึง 50", /old_cover_keep: 10,/.test(store) && /check_crc: true,/.test(store) && /check_mkv_structure: true,/.test(store) && /\(1\.\.=50\)\.contains\(&self\.old_cover_keep\)/.test(store));
 const snap = rd("src-tauri/src/app/library/snapshots.rs"), boot = rd("src-tauri/src/app/boot.rs"), grab = rd("src-tauri/src/grab/mod.rs"), csd = rd("src/pages/shelf/ContactSheetDialog.tsx");

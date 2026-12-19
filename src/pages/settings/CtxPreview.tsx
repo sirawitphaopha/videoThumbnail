@@ -6,7 +6,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import { CtxSample } from "./ctxSamples";
-import { IbCrop, IbPencil, IbPlay, IbSave, IbTick, IbTrash, IcBitrate, IcCheck, IcClose, IcCopy, IcExpand, IcFile, IcFolder, IcFrames, IcGallery, IcGraph, IcInfo, IcLike, IcLink, IcMix, IcPoster, IcWatch } from "../../components/icons";
+import { IbCrop, IbEraser, IbPencil, IbPlay, IbSave, IbTick, IbTrash, IcBitrate, IcCheck, IcClose, IcCopy, IcExpand, IcFile, IcFolder, IcFrames, IcGallery, IcGraph, IcInfo, IcLike, IcLink, IcMix, IcPaste, IcPoster, IcRefresh, IcSearch, IcWatch } from "../../components/icons";
 import { IcChapter, IcGoto, IcMarkIn, IcMarkOut, IcSpeaker, IcSpeed, IcSubBox } from "../watch/WatchMenu";
 import { iconSeen, isShown, itemsOf, snapOf, useCtxHidden, useCtxSeen, type MenuDef, type SnapItem } from "../../lib/ctxMenus";
 
@@ -26,7 +26,11 @@ const ICON: Record<string, ReactNode> = {
   openOther: <IcFile size={s} />, closeMovie: <IcClose size={s} />,
 };
 /** ไอคอนที่ต่างจากรหัสเดียวกันในเมนูอื่น · รายการเปิดล่าสุดของหน้ากราฟเสียง ข้อ open คือดูกราฟ */
-const ICON_IN: Record<string, Record<string, ReactNode>> = { recent: { open: <IcGraph size={s} /> } };
+const ICON_IN: Record<string, Record<string, ReactNode>> = { recent: { open: <IcGraph size={s} /> },
+  // สามเมนูของคลังหนังผู้ใหญ่ ไอคอนเดียวกับ JavTagChips JavBatchCells JavParts เดิมตัวอย่างไม่มีไอคอนจนกว่าจะเปิดเมนูจริง (BUGS ข้อ 711)
+  javTag: { filter: <IcSearch size={s} />, merge: <IbTick size={s} />, hideAll: <IbEraser size={s} />, hideHere: <IcClose size={13} />, removeMine: <IcClose size={13} /> },
+  javCode: { copyCode: <IcCopy size={s} />, pasteCode: <IcPaste size={s} />, reparseCode: <IcRefresh size={s} /> },
+  "jav-actress-chip": { heart: <IcLike size={s} /> } };
 /** ข้อที่ของจริงกางเมนูย่อย */
 const SUB = new Set(["save", "playWith", "chapter", "speed", "audio", "sub", "goto", "outside"]);
 

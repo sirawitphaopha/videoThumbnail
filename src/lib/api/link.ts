@@ -26,7 +26,8 @@ export const linkApi = {
   addImages: (paths: string[]) => call<LinkReplyData>("link_add_images", { paths }),
   removeImages: (path: string) => call<LinkReplyData>("link_remove_images", { path }),
   auto: (scope: "nocover" | "all") => call<AutoSummary>("link_auto", { scope }),
-  pair: (id: string, paths: string[], via: "board" | "explorer" | "shelf") => call<LinkReplyData>("link_pair", { id, paths, via }),
+  /** slot เปลี่ยนรูปเฉพาะช่องนั้น อีกช่องคงเดิม (BUGS ข้อ 709) */
+  pair: (id: string, paths: string[], via: "board" | "explorer" | "shelf", slot?: "tall" | "wide") => call<LinkReplyData>("link_pair", { id, paths, via, slot: slot ?? null }),
   undo: (id: string) => call<LinkReplyData>("link_undo", { id }),
   update: (id: string, patch: RowPatch) => call<LinkReplyData>("link_row_update", { id, patch }),
   /** format quality ชนิดไฟล์กับคุณภาพที่เลือกในหน้าต่างครอป ไม่ส่ง = ใช้ชนิดตามรูปต้นทาง (BUGS ข้อ 203.79) */

@@ -73,7 +73,8 @@ export const logApi = {
   /** ไฟล์บันทึกรายวัน ใหม่สุดก่อน (BUGS ข้อ 241.7) */
   days: () => call<LogDay[]>("actlog_days"),
   /** บรรทัดของวันนั้นแยกเป็นช่อง ใหม่สุดก่อน */
-  read: (name: string) => call<LogRow[]>("actlog_read", { name }),
+  /** skip จำนวนบรรทัดที่มีแล้ว คืนเฉพาะที่เพิ่มหลังจากนั้น */
+  read: (name: string, skip = 0) => call<LogRow[]>("actlog_read", { name, skip }),
   /** เปิดไฟล์บันทึกของวันนั้นด้วยโปรแกรมที่ Windows ผูกไว้ */
   openFile: (name: string) => call<void>("actlog_open_file", { name }),
 };

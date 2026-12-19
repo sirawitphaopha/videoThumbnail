@@ -8,6 +8,7 @@ import { useSetBase } from "./useSetBase";
 import { useSetChecks } from "./useSetChecks";
 import { setBits } from "./setBits";
 import SetNav from "./SetNav";
+import { SecGroup, WarmSections } from "./SecCard";
 import SetCardsFiles from "./SetCardsFiles";
 import SetCardsLinkAv from "./SetCardsLinkAv";
 import SetCardsShelf from "./SetCardsShelf";
@@ -35,24 +36,24 @@ export default function SettingsPage() {
   return (
     <div className="setpage">
       <SetNav pg={pg} />
-    <div className="setwrap" data-settings>
-      <SetCardsFiles pg={pg} />
-      <SetCardsLinkAv pg={pg} />
-      <SetCardsShelf pg={pg} />
-      <SetAdult pg={pg} />
-      <SetAdultCovers pg={pg} />
-      <SetCardsMedia pg={pg} />
-      <SetPlayback pg={pg} />
-      <SetVideo pg={pg} />
-      <SetFrames pg={pg} />
-      <SetSubtitle pg={pg} />
-      <SetName pg={pg} />
-      <SetThanks pg={pg} />
-      <SetKeys pg={pg} />
-      <SetCtxMenus pg={pg} />
-      <SetTips pg={pg} />
-      <SetLines pg={pg} />
-    </div>
+    <div className="setwrap" data-settings><WarmSections>
+      <SecGroup ids={["folders", "poster"]} sec={c1.sec}><SetCardsFiles pg={pg} /></SecGroup>
+      <SecGroup ids={["link", "av", "check"]} sec={c1.sec}><SetCardsLinkAv pg={pg} /></SecGroup>
+      <SecGroup ids={["tone", "shelf", "player", "tools", "log"]} sec={c1.sec}><SetCardsShelf pg={pg} /></SecGroup>
+      <SecGroup ids={["adult"]} sec={c1.sec} hide><SetAdult pg={pg} /></SecGroup>
+      <SecGroup ids={["adultCovers"]} sec={c1.sec} hide><SetAdultCovers pg={pg} /></SecGroup>
+      <SecGroup ids={["encoders", "graph", "types"]} sec={c1.sec}><SetCardsMedia pg={pg} /></SecGroup>
+      <SecGroup ids={["playback"]} sec={c1.sec}><SetPlayback pg={pg} /></SecGroup>
+      <SecGroup ids={["video"]} sec={c1.sec}><SetVideo pg={pg} /></SecGroup>
+      <SecGroup ids={["frames"]} sec={c1.sec}><SetFrames pg={pg} /></SecGroup>
+      <SecGroup ids={["subtitle"]} sec={c1.sec}><SetSubtitle pg={pg} /></SecGroup>
+      <SecGroup ids={["name"]} sec={c1.sec}><SetName pg={pg} /></SecGroup>
+      <SecGroup ids={["thanks"]} sec={c1.sec}><SetThanks pg={pg} /></SecGroup>
+      <SecGroup ids={["hotkeys"]} sec={c1.sec}><SetKeys pg={pg} /></SecGroup>
+      <SecGroup ids={["ctxmenu"]} sec={c1.sec}><SetCtxMenus pg={pg} /></SecGroup>
+      <SecGroup ids={["tips"]} sec={c1.sec}><SetTips pg={pg} /></SecGroup>
+      <SecGroup ids={["lines"]} sec={c1.sec}><SetLines pg={pg} /></SecGroup>
+    </WarmSections></div>
     </div>
   );
 }

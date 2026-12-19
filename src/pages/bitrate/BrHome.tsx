@@ -67,7 +67,7 @@ export function brStartView({ pg }: { pg: BrCtx }) {
         {shelf.length > 0 && <><div className="small">หรือเลือกจากชั้นวาง</div>
           <div className="graph-recent">{shelf.map((m) => (
             <button key={m.id} type="button" className="dd" onClick={() => void open(m.path, modeSel)}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: "1 1 auto", overflow: "hidden" }}><span className="rtype">{(m.thumb ?? m.linked?.[0]?.thumb) ? <img src={thumbUrl(m.thumb ?? m.linked?.[0]?.thumb ?? null) ?? ""} alt="" style={{ width: 18, height: 27, borderRadius: 3, objectFit: "cover" }} /> : <i className="rnote">{film}</i>}{extCard(m.path)}</span><span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{m.name.replace(/\.[^.]+$/, "")}</span></span>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: "1 1 auto", overflow: "hidden" }}><span className="rtype">{(m.thumb ?? m.linked?.[0]?.thumb) ? <img src={thumbUrl(m.thumb ?? m.linked?.[0]?.thumb ?? null) ?? ""} alt="" style={{ width: 18, height: 27, borderRadius: 3, objectFit: "cover" }} /> : <i className="rnote">{film}</i>}{extCard(m.path)}</span><span data-elip style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{m.name.replace(/\.[^.]+$/, "")}</span></span>
               <span className="small">{m.videoShort ?? ""}</span>
             </button>))}</div></>}
       </div>
@@ -102,7 +102,7 @@ export function chooseView({ pg }: { pg: BrCtx }) {
               <div className="small brn-pickh">{g[0].id === "v" ? "ภาพ" : "เสียง"}</div>
               <div className="graph-recent">{g.map((t) => (
                 <button key={t.id} type="button" className="dd" onClick={() => void open(path, modeSel, false, t.id)} data-brnpick={t.id}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: "1 1 auto", overflow: "hidden" }}><i className="rnote">{t.id === "v" ? film : audioIcon}</i><span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{t.label}</span></span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: "1 1 auto", overflow: "hidden" }}><i className="rnote">{t.id === "v" ? film : audioIcon}</i><span data-elip style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{t.label}</span></span>
                   <span className="small">{t.id === "v" ? "คิดได้ 4 วิธี" : "คิดต่อวินาที"}</span>
                 </button>))}</div>
             </div>))}

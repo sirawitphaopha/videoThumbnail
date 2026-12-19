@@ -43,7 +43,7 @@ check("ข้อ 72 หน้าตั้งค่ามีทุกช่อง
 check("ข้อ 72 ตัวเติมช่องว่างจากหน้าต่างเว็บใช้ตัวรวมกลาง ไม่มีตัวเดิมซ้ำใน webview.rs", mg.includes("pub fn fill_empty(old: JavMeta, web: JavMeta)") && !wv.includes("fn merge_aliases") && !wv.includes("fn fill_empty"));
 
 // ข้อ 73 ประวัติเปลี่ยนชื่อหลายชุด
-const rh = rd(J + "rename_history.rs"), rn = rd(J + "rename.rs"), dlg = rd("src/pages/shelf/JavRenameDialog.tsx");
+const rh = rd(J + "rename_history.rs"), rn = rd(J + "rename.rs") + rd(J + "rename/names.rs"), dlg = rd("src/pages/shelf/JavRenameDialog.tsx");
 check("ข้อ 73 เปลี่ยนชื่อจดเป็นชุด ย้อนชุดไหนก็ได้ ไฟล์บันทึก CSV เปิดด้วย Excel ได้", rn.includes("super::rename_history::begin(&app)?") && rh.includes("pub async fn jav_rename_undo(app: AppHandle, id: Option<String>)") && rh.includes("'\\u{feff}'") && ["jav_rename_history", "jav_rename_open_log", "jav_rename_undo"].every(reg));
 check("ข้อ 73 บันทึกชุดเดียวของรุ่นก่อนย้ายเข้าประวัติ ไม่หายหลังอัปเดต", rh.includes("absorb_legacy(&mut hist, legacy.data)") && rh.includes('"jav_rename_undo.json"'));
 check("ข้อ 73 หน้าต่างตั้งชื่อมีปุ่มประวัติ รายการชุด ปุ่มย้อนชุดนี้ และเปิดไฟล์บันทึก", dlg.includes("data-jav-rename-history-toggle") && rd("src/pages/shelf/JavRenameHistory.tsx").includes("data-jav-rename-undo-batch") && rd("src/pages/shelf/JavRenameHistory.tsx").includes("data-jav-rename-log"));

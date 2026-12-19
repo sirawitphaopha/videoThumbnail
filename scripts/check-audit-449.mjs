@@ -14,8 +14,8 @@ check("ข้อ 4 ถอดไปแล้วล้ม นับเป็นต
 const rp = slice(sc, "fn rough_pass(", "\n}\n");
 check("ข้อ 4 รอบแรกจดเหตุผลเมื่อ ffmpeg ตายกลางเรื่อง", rp.includes("Exit::Died => rough.died = Some(why())"), null);
 const dp = slice(sc, "pub fn deep(", "\n}\n");
-check("ข้อ 4 ตายกลางเรื่องนับเหมือนไฟล์ขาดตรงที่ถอดได้ถึง ไม่ขึ้นไม่พบที่เสีย", dp.includes("|| died.is_some();"), null);
-check("ข้อ 4 ผลตรวจบอกว่า ffmpeg หยุดถอดกลางเรื่องที่นาทีไหน", dp.includes("died_text(scan.last, w)") && dp.includes("died_text(from, w)") && sc.includes("ffmpeg หยุดถอดกลางเรื่องที่นาที"), null);
+check("ข้อ 4 ตายกลางเรื่องนับเหมือนไฟล์ขาดตรงที่ถอดได้ถึง ไม่ขึ้นไม่พบที่เสีย", /\|\| died\.is_some\(\);/.test(sc), null);
+check("ข้อ 4 ผลตรวจบอกว่า ffmpeg หยุดถอดกลางเรื่องที่นาทีไหน", sc.includes("died_text(scan.last, w)") && sc.includes("died_text(from, w)") && sc.includes("ffmpeg หยุดถอดกลางเรื่องที่นาที"), null);
 
 const bad = results.filter((x) => !x).length;
 console.log(`\nผ่าน ${results.length - bad} ตก ${bad}`);

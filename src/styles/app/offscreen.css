@@ -1,0 +1,15 @@
+/* ของที่อยู่นอกจอ เบราว์เซอร์ไม่ต้องจัดวางและวาด เลื่อนมาถึงแล้วค่อยทำ (BUGS ข้อ 693.2)
+   ใช้กับกล่องที่ระยะข้างในไม่หลุดออกมาข้างนอกเท่านั้น (flex grid หรือมี padding) ไม่งั้นระยะระหว่างก้อนเพี้ยน
+   auto จำความสูงจริงหลังเห็นครั้งแรก ตัวเลขข้างหลังเป็นความสูงโดยประมาณก่อนเห็น แถบเลื่อนจึงยาวใกล้จริงตั้งแต่แรก
+   overflow-clip-margin เผื่อเงากับกรอบเลือกที่ยื่นออกนอกกล่อง ไม่โดนตัด */
+.ctxbody, .thanksgrid, .hk-row, .tips-row, .jcov-card, .lst-tablewrap,
+[data-jav-tags], [data-jav-fields], [data-site-health], [data-jav-swapped],
+[data-shelf] > .shelf { content-visibility: auto; overflow-clip-margin: 28px; }
+.ctxbody { contain-intrinsic-size: auto 380px; }
+.thanksgrid { contain-intrinsic-size: auto 340px; }
+.hk-row, .tips-row { contain-intrinsic-size: auto 41px; }
+.jcov-card { contain-intrinsic-size: auto 420px; }
+.lst-tablewrap { contain-intrinsic-size: auto 1200px; }
+[data-jav-tags] { contain-intrinsic-size: auto 6000px; }
+[data-jav-fields], [data-site-health], [data-jav-swapped] { contain-intrinsic-size: auto 500px; }
+[data-shelf] > .shelf { contain-intrinsic-size: auto calc(var(--bh, 210px) + 96px); }

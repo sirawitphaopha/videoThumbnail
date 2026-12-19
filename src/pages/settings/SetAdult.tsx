@@ -3,7 +3,7 @@
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { IbTrash, IcFolder, IcLike, LIKE_PINK } from "../../components/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import ThaiInput from "../../components/ThaiInput";
 import { Keep, Switch } from "../../components/ui";
 import { javApi, pickFolder } from "../../lib/api";
@@ -54,11 +54,11 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
   // คำตอบที่ไม่ใช่รายการ (ระบบจำลองตอบว่าง) ถือว่ายังไม่มีเว็บ เดิมหน้าตั้งค่าคลังหนังผู้ใหญ่ล้มทั้งหน้า (BUGS ข้อ 473.1)
   const [cfSites, setCfSites] = useState<[string, string][]>([]);
   useEffect(() => { if (sec === "adult") void javApi.webCookieSites().then((x) => setCfSites(Array.isArray(x) ? x : []), () => setCfSites([])); }, [sec, clearing]);
-  if (sec !== "adult") return null;
 
   const folders = s.adultFolders ?? [];
   // นับเรื่องที่อยู่ใต้โฟลเดอร์นี้และอยู่คลังหนังผู้ใหญ่จริง (BUGS ข้อ 365.1 · เดิมเทียบ root โฟลเดอร์ที่อยู่ข้างในโฟลเดอร์ปกตินับได้ 0)
-  const rules = scopeRules(s);
+  const rules = useMemo(() => scopeRules(s), [s]);
+  const adultMovies = useMemo(() => movies.filter((m) => scopeOf(m, rules) === "adult"), [movies, rules]);
   const countIn = (f: string) => { const k = f.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase() + "\\"; return movies.filter((m) => m.path.replace(/\//g, "\\").toLowerCase().startsWith(k) && scopeOf(m, rules) === "adult").length; };
 
   const addFolder = async () => {
@@ -230,7 +230,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
       {/* ทดสอบเว็บดึงข้อมูลวันละครั้ง ผลวันนี้กับย้อนหลังหนึ่งเดือน (BUGS ข้อ 584.130) */}
       <SetSiteHealth />
       {/* แท็กกลาง รวมคำ ความหมาย ซ่อน เลือกเรื่อง (BUGS ข้อ 584.145) */}
-      <SetJavTags movies={movies.filter((m) => scopeOf(m, rules) === "adult")} />
+      <SetJavTags movies={adultMovies} />
 
       <FavActresses s={s} set={set} />
 

@@ -5,6 +5,7 @@
    แยกจาก ShelfPage.tsx ตอนตัวเฝ้าขนาดไฟล์เตือนก้อนยาวเกิน 200 บรรทัด (BUGS ข้อ 173) */
 import { useEffect, useLayoutEffect, useState } from "react";
 import { usePageActive } from "../../lib/pageActive";
+import { liveAll } from "../../lib/liveDom";
 
 /** ช่องบนแถบชื่อที่เสียบแถวบนได้ · null = หน้าชั้นวางไม่ได้เปิดอยู่หรือยังหาช่องไม่เจอ · again วัดใหม่เมื่อค่านี้เปลี่ยน (จำนวนหนัง) */
 export function useTtlAlign(again: number): HTMLElement | null {
@@ -13,7 +14,7 @@ export function useTtlAlign(again: number): HTMLElement | null {
   useEffect(() => { setTtl(document.querySelector<HTMLElement>("[data-ttl-slot]")); }, []);
   useLayoutEffect(() => {
     if (!active || !ttl) return;
-    const findHead = () => [...document.querySelectorAll<HTMLElement>(".shelfhead.solo")].find((el) => el.getBoundingClientRect().width > 0) ?? null;
+    const findHead = () => liveAll(".shelfhead.solo").find((el) => el.getBoundingClientRect().width > 0) ?? null;
     const fit = () => {
       const row = ttl.querySelector<HTMLElement>("[data-shelfttl]"), head = findHead();
       // ช่องค้นหายาวครอบกลุ่มภาพปก/ตารางถึงกลุ่มเล็ก/กลาง/ใหญ่ ปุ่มเรียงชิดขวาสุดตรงกลุ่มปกตั้ง/ปกนอน (BUGS ข้อ 203.31 "ย้ายอันนี้ขยับไปขวาสุดหน่อย เเละขยายเเถบค้นหาห้ยาวขึ้น เเต่ก็ต้องยังเรียงเป็นเเนวด้วย")

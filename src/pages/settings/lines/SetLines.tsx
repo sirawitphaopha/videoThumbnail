@@ -1,5 +1,6 @@
 /* หัวข้อบรรทัดโค้ดในหน้าตั้งค่า ไว้ดูเล่นว่าแต่ละรุ่นโค้ดโตขึ้นเท่าไหร่ (BUGS ข้อ 160 · docs/PLAN-2026-11-27-นับบรรทัด.md)
    ตัวเลขสรุป ตัวกรอง กราฟทุก commit และตารางทุกรุ่น · ข้อมูลอยู่ lineData คำนวณอยู่ lineCalc กราฟอยู่ LineChart ตัวกรองอยู่ useLineFilter */
+import SecCard from "../SecCard";
 import { Fragment, useEffect, useRef, useState } from "react";
 import InfoTip from "../../../components/InfoTip";
 import { IcChevronDown, IcCopy, IcLayers, IcLines } from "../../../components/icons";
@@ -33,7 +34,7 @@ export default function SetLines({ pg }: { pg: SetOpen }) {
   const [fmtOpen, setFmtOpen] = useState(false);
   // data-keepcolor ตัวแปลงโทนไม่เปลี่ยนสีกลุ่มที่เขียนในโค้ด (สีเป็นเนื้อหาของกราฟ มีชุดของพื้นมืดเอง) ส่วนพื้นกับปุ่มยังตามโทนผ่านตัวแปร
   return (
-    <div className="setcard" data-setcard="lines" data-keepcolor hidden={sec !== "lines"}>
+    <SecCard id="lines" sec={sec} data-keepcolor>
       {/* คำอธิบายต่อท้ายหัวข้อในแถบเดียวกัน (BUGS ข้อ 219) */}
       <h3 style={{ display: "flex", alignItems: "center", gap: 10 }}><span>บรรทัดโค้ด <InfoTip title="บรรทัดโค้ดนับอะไรบ้าง" tip={LINES_TIP} /></span><span className="small lst-hdesc" data-lines-desc>ทุกบรรทัดของโปรแกรม Medikammer นับเองทุกครั้งที่สร้างโปรแกรม ย้อนไปถึงวันแรกที่เริ่มเขียน</span>
         <button type="button" className="btn btn-ghost btn-sm" style={{ margin: "-4px 0 -4px auto", flex: "none" }} onClick={() => setFmtOpen(true)} title="ดูว่าไฟล์ Rust ไหนจัดบรรทัดด้วย fmt แล้ว" data-fmt-open><IcLines size={14} />ไฟล์ที่จัดบรรทัดแล้ว ({fmtDone})</button></h3>
@@ -43,7 +44,7 @@ export default function SetLines({ pg }: { pg: SetOpen }) {
         <div className="small">{STATS?.why ? `นับไม่สำเร็จเพราะ${STATS.why}` : "ตัวนับยังไม่ได้รัน ซึ่งจะรันเองตอนเปิดโหมดพัฒนาหรือสร้างโปรแกรม หรือสั่ง npm run stats:lines เอง"}</div>
       </div> : <Body st={st} f={f} on={sec === "lines" && pageOn} onCopy={() => setCopyOpen(true)} />}
       {st && <LineCopyDialog st={st} open={copyOpen} onClose={() => setCopyOpen(false)} />}
-    </div>
+    </SecCard>
   );
 }
 

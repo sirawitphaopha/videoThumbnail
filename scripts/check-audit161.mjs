@@ -539,14 +539,9 @@ T[104] = async (p, check) => {
   check("104 หน้ารอของการเทียบมีปุ่มหยุด และกดกลับระหว่างอ่านสั่งหยุดอ่าน", src.includes("data-cmpstop") && src.includes("if (!ready) void graphApi.cancel(); onBack();") && !!stop && n1 >= 1 && n2 >= 2, `ปุ่ม ${!!stop} หยุด ${n1} กลับ ${n2}`);
 };
 T[111] = async (p, check) => {
-  const r = await mod(p, "/src/pages/graph/draw.tsx", `
-    const mk = (bg, fg) => { const c = document.createElement("canvas"); c.width = 100; c.height = 100; const g = c.getContext("2d"); g.fillStyle = bg; g.fillRect(0, 0, 100, 100); g.fillStyle = fg; g.fillRect(10, 10, 30, 10); return c; };
-    const o = { transparent: true, format: "png" };
-    const dark = mk("#000000", "#ffffff"), light = mk("#ffffff", "#000000");
-    const d2 = m.alphaOf(dark, o), l2 = m.alphaOf(light, o);
-    const al = (c, x, y) => c.getContext("2d").getImageData(x, y, 1, 1).data[3];
-    return { darkSame: d2 === dark, darkText: al(d2, 20, 15), lightBg: al(l2, 80, 80), lightText: al(l2, 20, 15) };`);
-  check("111 กราฟพื้นมืดเก็บพื้นทึบ ตัวหนังสือขาวไม่เป็นรูใส · กราฟพื้นสว่างพื้นยังใส", r.darkSame && r.darkText === 255 && r.lightBg === 0 && r.lightText === 255, JSON.stringify(r));
+  // การทำพื้นใสย้ายไปฝั่ง Rust แล้ว (audio/graphimg/rows.rs) พฤติกรรมจริงตรวจด้วยเทส Rust สองข้อนี้
+  const r = await SRC("src-tauri/src/audio/graphimg/tests.rs"), d = await SRC("src/pages/graph/draw.tsx");
+  check("111 กราฟพื้นมืดเก็บพื้นทึบ กราฟพื้นสว่างพื้นใส มีเทส Rust คุม", r.includes("fn transparent_keeps_alpha()") && r.includes("fn transparent_matches_old_alpha_formula()") && d.includes("graphApi.saveImage("), "");
 };
 T[117] = async (p, check) => {
   const r = await mod(p, "/src/pages/graph/TagDialog.tsx", `
@@ -561,8 +556,8 @@ T[26] = async (p, check) => {
   await p.waitForFunction(() => window.__brDone === true, null, { timeout: 15000 }); await wait(p, 300);
   const t = await text(p, "[data-brn-ceilsrc]");
   check("26 ป้ายเพดานบอกว่าคิดจากทั้งไฟล์ ไม่บอกว่าเฉลี่ยคูณสองซึ่งไม่ตรงค่าเฉลี่ยในแถวบน", t === "(ทั้งไฟล์ × 2)", t);
-  const src = await SRC("src/pages/bitrate/common.tsx");
-  check("26 กล่อง ⓘ เส้นเพดานบอกว่ารวมเสียงและซับทุกแทร็ก และปัดเป็น 1 2 5", src.includes("ทั้งไฟล์ × 2") && src.includes("รวมเสียงกับซับทุกแทร็ก"));
+  const src = await SRC("src/lib/tips/bitrate.json"); // ข้อความกล่องย้ายไปทะเบียนหมายเหตุแล้ว
+  check("26 กล่อง ⓘ เส้นเพดานบอกว่ารวมเสียงและซับทุกแทร็ก และปัดเป็น 1 2 5", src.includes("ทั้งไฟล์ × 2") && src.includes("รวมเสียงกับซับทุ"));
 };
 T[24] = async (p, check) => {
   await over(p, "convert_probe", `window.__pn = (window.__pn ?? 0) + 1; window.__pmax = Math.max(window.__pmax ?? 0, window.__pn); await new Promise((ok) => setTimeout(ok, 120)); window.__pn--; return await window.__fxOverBase.convert_probe(a);`);

@@ -59,6 +59,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   // เต็มจอแล้วแถบล่างซ่อน เมาส์ถึงขอบล่างแถบขึ้นทับบนภาพ ภาพไม่ย่อ ออกจากแถบแล้วหายทันที แบบ MPC-HC (BUGS ข้อ 701)
   // เปิดเมนูหรือดรอปดาวน์ค้างอยู่แถบไม่ซ่อน (BUGS ข้อ 175.52 "ฟูลสกรีนบ้านเธอมีเเถบข้างล่าง มันควรหายไปไหม")
   const [barOn, setBarOn] = useState(false);
+  const menuOpen = useRef(false);
   useEffect(() => {
     if (!full) { setBarOn(false); return; }
     const busy = () => !!document.querySelector("[data-watch] .wbar :is([role=listbox], [role=menu], .infotip)");
@@ -66,7 +67,8 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       // กดปุ่มเมาส์ค้างอยู่ คือกำลังลากเส้นเวลาหรือความดัง แถบอยู่จนปล่อย
       if (e.buttons) return;
       // เมนูคลิกขวาเปิดอยู่ กำลังเลือกในเมนู ข้อล่างสุดอยู่ชิดขอบจอ แถบไม่ขึ้น (BUGS ข้อ 701.2)
-      if (document.querySelector("[data-watchmenu]")) { setBarOn(false); return; }
+      // ดูจากค่าของหน้านี้เอง หน้าตั้งค่ามีเมนูตัวอย่างป้ายเดียวกัน เคยทำให้แถบไม่ขึ้นเลย (BUGS ข้อ 710)
+      if (menuOpen.current) { setBarOn(false); return; }
       // แถบขึ้นตอนเมาส์ลึกเข้ามา 60 จุด หายตอนพ้นขอบบนของแถบจริง สองเส้นห่างกัน เมาส์ขยับช้า ๆ ตรงขอบแถบไม่กระพริบ (BUGS ข้อ 701.1)
       const h = document.querySelector<HTMLElement>("[data-watch] .wbar")?.offsetHeight ?? 0;
       setBarOn(e.clientY >= innerHeight - Math.max(60, h) || busy());
@@ -87,6 +89,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   }, [full, active, w.movie]); // eslint-disable-line react-hooks/exhaustive-deps
   /** n เฟรมที่เห็นตอนคลิกขวา งานในเมนูใช้เฟรมนี้ ไม่ใช่เฟรมที่หนังเล่นไปถึง (ผู้ช่วยตรวจทาน ข้อ 6) */
   const [menu, setMenu] = useState<{ x: number; y: number; n: number } | null>(null);
+  menuOpen.current = !!menu;
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
   // บทของหนังกับความเร็วการเล่นสำหรับเมนูคลิกขวา · รายละเอียดไฟล์แบบหน้าต่างซ้อน (BUGS ข้อ 177.8)
   const chs = useChapters(w.movie);

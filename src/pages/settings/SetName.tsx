@@ -2,6 +2,7 @@
    พี่กันสั่ง 7 ธ.ค. 2569 "สร้างหน้าอธิบายที ในตั้งค่า" (BUGS ข้อ 298) หลังเปลี่ยนชื่อจาก ชั้นหนัง (ข้อ 297)
    ความหมาย อีสเตอร์เอ้ก และหัวใจของโปรแกรม ฉบับเต็มของหัวใจอยู่ docs/WHY.md
    ข้อ 300 เคยตัดเรื่องเพศออก แล้วพี่กันสั่ง "เอาเรื่องเพศกลับมา เปลี่ยนๆ และใส่อีกข้อ Kam มันอ่านว่า แคม ได้ ที่สื่อถึงอวัยวะเพศหญิง" (BUGS ข้อ 300.1) คืนครบ */
+import SecCard from "./SecCard";
 import { Phr } from "../../components/ui";
 import type { SetOpen } from "./setCtx";
 
@@ -26,7 +27,7 @@ const EGGS: { title: string; text: string }[] = [
 export default function SetName({ pg }: { pg: SetOpen }) {
   const { sec } = pg;
   return (
-    <div className="setcard" data-setcard="name" hidden={sec !== "name"}>
+    <SecCard id="name" sec={sec}>
       <h3>ชื่อ Medikammer</h3>
       <div className="nm-hero" data-name-hero>
         <div className="nm-word">Medikammer</div>
@@ -54,6 +55,6 @@ export default function SetName({ pg }: { pg: SetOpen }) {
       <h4 className="imghead">หัวใจของโปรแกรม</h4>
       <div className="small"><Phr>โปรแกรมที่เจ้าของเมื่อสิบปีก่อนอยากได้ รวมเครื่องมือที่เคยเปิดสลับกันหลายตัว ทั้ง MKVToolNix ffmpeg Spek MediaInfo Aegisub Subtitle Edit และ MPC-HC ไว้ในโปรแกรมเดียว พร้อมผนังโปสเตอร์ให้เดินดูคลังของตัวเอง ซื่อตรงเรื่องคุณภาพ แม่นระดับเฟรม และไม่ทำลายไฟล์ต้นฉบับ</Phr></div>
       <div className="small nm-ask" data-name-ask><Phr>ทุกการตัดสินใจถามว่า คนเนิร์ดโคเดกที่รักคลังหนังของตัวเอง จะชอบแบบนี้ไหม</Phr></div>
-    </div>
+    </SecCard>
   );
 }

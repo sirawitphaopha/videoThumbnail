@@ -127,7 +127,14 @@ pub(super) async fn link(app: AppHandle, code: String) -> Result<CoverRec, Strin
         if same.contains_key(id) {
             link_open_row(app.clone(), id.clone()).await?;
         } else {
-            link_pair(app.clone(), id.clone(), vec![path.clone()], "shelf".into()).await?;
+            link_pair(
+                app.clone(),
+                id.clone(),
+                vec![path.clone()],
+                "shelf".into(),
+                None,
+            )
+            .await?;
         }
         let wide_auto = {
             let store = app.state::<Arc<LinkStore>>();

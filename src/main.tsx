@@ -1,3 +1,5 @@
+// ต้องมาก่อน React (BUGS ข้อ 693.2)
+import "./lib/devPerf";
 // ฟอนต์ Sarabun ฝังในโปรแกรม ไม่โหลดจากเน็ต (น้ำหนักตามต้นแบบ 400 500 600 700)
 import "@fontsource/sarabun/thai-400.css";
 import "@fontsource/sarabun/thai-500.css";

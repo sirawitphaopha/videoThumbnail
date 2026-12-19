@@ -1,5 +1,6 @@
 /* หน้าต่างย้ายที่เก็บ การ์ดโฟลเดอร์หนัง และการ์ดใส่โปสเตอร์
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
+import SecCard from "./SecCard";
 import Dialog from "../../components/Dialog";
 import QualityRange from "../../components/QualityRange";
 import { IcFolder, IbTrash, IbTick } from "../../components/icons";
@@ -29,7 +30,7 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
         </div>
       </Dialog>
       {/* ---------- โฟลเดอร์หนัง ---------- */}
-      <div className="setcard" data-setcard="folders" hidden={sec !== "folders"}><h3>โฟลเดอร์หนัง</h3>
+      <SecCard id="folders" sec={sec}><h3>โฟลเดอร์หนัง</h3>
         <div className="small"><Phr>โปรแกรมอ่านหนังจากโฟลเดอร์ในรายการนี้มาขึ้นชั้น</Phr></div>
         {settings.folders.map((f) => {
           const st = countOf(f);
@@ -68,10 +69,10 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
           <Switch on={settings.watchFolders} onChange={(v) => set({ watchFolders: v })} label="เฝ้าโฟลเดอร์หนัง" /></div>
         {/* สำเนาคลังหนังหลายชั้น (BUGS ข้อ 482.5 485.4) */}
         <SnapshotRow settings={settings} set={set} shown={sec === "folders"} />
-      </div>
+      </SecCard>
 
       {/* ---------- ใส่โปสเตอร์ ---------- */}
-      <div className="setcard" data-setcard="poster" hidden={sec !== "poster"}><h3>ใส่โปสเตอร์</h3>
+      <SecCard id="poster" sec={sec}><h3>ใส่โปสเตอร์</h3>
         <div className="setrow"><div className="lbl">ตรวจไฟล์ต้นทางก่อนห่อเป็น MKV<span className="small"><Phr>ถ้าไฟล์เสียอยู่แล้วจะบอกก่อนลงมือ</Phr></span></div>
           <Switch on={settings.checkSourceBefore} onChange={(v) => set({ checkSourceBefore: v })} label="ตรวจไฟล์ต้นทางก่อนห่อเป็น MKV" /></div>
         {/* เปลี่ยนปกใน MKV เดิม ตัวเลือกนี้ครอบการอ่านทั้งไฟล์หลังแก้ด้วย (BUGS ข้อ 482.3 485.2) */}
@@ -96,7 +97,7 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
           <Switch on={settings.shrinkLargePosters} onChange={(v) => set({ shrinkLargePosters: v })} label="ย่อรูปโปสเตอร์ที่ใหญ่เกิน" /></div>
         {/* ปกเดิมที่เก็บไว้ตอนเปลี่ยนปก (BUGS ข้อ 482.2 485.1) */}
         <OldCoverRow settings={settings} set={set} shown={sec === "poster"} />
-      </div>
+      </SecCard>
 
     </>
   );

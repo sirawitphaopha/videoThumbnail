@@ -3,6 +3,7 @@
    ซ้าย รายการกล่อง ⓘ ทุกกล่องจากทะเบียน src/lib/tips เรียงตามหน้า บอกว่าอยู่จุดไหน · ขวา กล่องตัวอย่างกับช่องแก้
    กล่องตัวอย่างใช้ TipBody ตัวเดียวกับกล่องจริง ชั้นสไตล์ infotip กว้างเท่ากัน ตัดบรรทัดเหมือนกัน (พี่กันสั่ง "มันต้องคืออันเดียวกันนะ แบบ 1:1 ถ้าหน้าหมายเหตุเดิมเบี้ยว อันในตัวตั้งค่าก็ต้องเบี้ยว")
    แก้ได้เฉพาะโหมดพัฒนา ตัวติดตั้งของจริงดูได้อย่างเดียว เหมือนหน้าเมนูคลิกขวา */
+import SecCard from "../SecCard";
 import { useState, useSyncExternalStore } from "react";
 import Dropdown from "../../../components/Dropdown";
 import InfoTip, { TipBody } from "../../../components/InfoTip";
@@ -33,7 +34,7 @@ export default function SetTips({ pg }: { pg: SetOpen }) {
   const setDraft = (e: TipEntry | null) => { if (!cur) return; setDrafts((d) => { const n = { ...d }; if (e) n[cur.id] = e; else delete n[cur.id]; return n; }); };
 
   return (
-    <div className="setcard" data-setcard="tips" hidden={sec !== "tips"}>
+    <SecCard id="tips" sec={sec}>
       <h3>หมายเหตุ <InfoTip title="หน้าหมายเหตุ" tip={tip("SetTips.page")} /></h3>
       <div className="small" style={{ marginBottom: 10 }}><Phr>{`รวมกล่อง ⓘ ทุกกล่องในโปรแกรม ${all.length} กล่อง บอกว่าอยู่หน้าไหนจุดไหน ${edit ? "แก้ข้อความที่นี่แล้วกล่องจริงทุกหน้าเปลี่ยนตาม" : "ตัวติดตั้งดูได้อย่างเดียว แก้ได้ในโหมดพัฒนา"}`}</Phr></div>
       <div className="tips-top">
@@ -68,6 +69,6 @@ export default function SetTips({ pg }: { pg: SetOpen }) {
           </div>}
         </div>
       )}
-    </div>
+    </SecCard>
   );
 }

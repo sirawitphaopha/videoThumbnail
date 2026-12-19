@@ -11,14 +11,15 @@ export type CrProps = {
   defaultFormat: "jpg" | "png";
   defaultQuality: number;
   onCancel: () => void;
-  onUse: (c: CropChoice) => void;
+  /** คืน Promise ได้ หน้าครอปรอจนเสร็จ ไม่สำเร็จขึ้นเหตุผลข้างปุ่ม (BUGS ข้อ 709) */
+  onUse: (c: CropChoice) => void | Promise<void>;
   /** เลือกรูปใหม่จากหน้าต่างนี้ ได้ที่อยู่รูปแล้วหน้าเจ้าของเปิดรูปนั้นต่อ */
   onPickImage: (path: string) => void;
   /** ช่องปกของหน้าเสียงและซับ · ไม่ส่ง = หน้าใส่โปสเตอร์ */
   target?: CropTarget;
   /** ระบบจับคู่รูปปก · เลือกช่องปกตั้งปกนอน ปรับเอียง · ไม่ต้องเลือกชนิดไฟล์กับคุณภาพ ใช้ค่าในหน้าตั้งค่าตอนยืนยัน
       สลับช่อง · keep คือค่าของช่องเดิมที่แก้ไว้ ให้จำลงแถวก่อนเปิดช่องใหม่ ไม่ได้แก้อะไรเป็น null */
-  link?: { movie: string; orient: "tall" | "wide"; onOrient: (o: "tall" | "wide", keep: CropChoice | null) => void };
+  link?: { movie: string; orient: "tall" | "wide"; onOrient: (o: "tall" | "wide", keep: CropChoice | null) => void | Promise<void> };
   /** เปิดหน้าครอปละเอียดระดับพิกเซลต่อจากค่าที่แก้อยู่ตอนนี้ (BUGS ข้อ 654) */
   onDetail?: (geo: Geometry) => void;
 };
@@ -34,9 +35,8 @@ export function useCropState(p: CrProps) {
   const wideSlot = p.link ? p.link.orient === "wide" : p.target === "cover_land" || (pickOrient ? orient === "wide" : p.start?.geo.aspect === "wide");
   const [modeRaw, setModeRaw] = useState<Geometry["mode"]>(p.start?.geo.mode ?? "crop");
   // เปิดต่อจากครอปละเอียดหรือปกที่คงสัดส่วนจริง กรอบคงสัดส่วนเดิมจนกว่าจะเลือกแบบปกเอง (BUGS ข้อ 682.3 694)
-  // ใช้กับช่องปกที่เปิดมาเท่านั้น สลับไปอีกช่องใช้กรอบปกติของช่องนั้น
-  const startSlot = useRef(p.link?.orient);
-  const freeStart = p.link?.orient === startSlot.current ? freeRatio(p.start?.geo, info) : null;
+  // start เป็นค่าของช่องที่เปิดอยู่เสมอ สลับช่องแล้วหน้าเจ้าของส่งค่าของช่องนั้นมาใหม่
+  const freeStart = freeRatio(p.start?.geo, info);
   const mode: Geometry["mode"] = modeRaw === "free" && !freeStart ? "crop" : modeRaw;
   const free = mode === "free" ? freeStart : null;
   const ar = free ?? (wideSlot ? WIDE : TALL);
@@ -49,6 +49,16 @@ export function useCropState(p: CrProps) {
     setModeRaw(m);
   };
   const [pad, setPad] = useState(p.start?.geo.pad ?? PADS[0].c);
+  // สลับช่องปกที่ใช้รูปเดียวกัน หน้าต่างเดิมใส่ค่าครอปของช่องนั้น ทำตอนวาดเลย ไม่กะพริบ (BUGS ข้อ 646 709)
+  // ช่องนั้นยังไม่เคยครอป ได้กรอบเต็มกลางรูป หมุนกับพลิกตามเดิม
+  const [slot, setSlot] = useState(p.link?.orient);
+  if (p.link && p.link.orient !== slot) {
+    setSlot(p.link.orient);
+    const g = p.start?.geo;
+    setModeRaw(g?.mode ?? "crop");
+    setView((v) => g ? fromGeo(g, info, freeRatio(g, info) ?? (p.link?.orient === "wide" ? WIDE : TALL)) : { ...v, cx: 0.5, cy: 0.5, z: 1 });
+    if (g) setPad(g.pad);
+  }
   /** สีที่เลือกเองล่าสุด ขึ้นเป็นช่องสีต่อจากสีให้เลือก กดสีอื่นแล้วยังกดกลับมาได้ (BUGS ข้อ 55 ต่อ) */
   const [own, setOwn] = useState<string | null>(() => (PADS.some((c) => c.c === pad) ? null : pad));
   const pickPad = (c: string) => { setPad(c); if (!PADS.some((x) => x.c === c)) setOwn(c); };
@@ -97,7 +107,7 @@ export function useCropState(p: CrProps) {
     setUseErr(null);
     try {
       const r = await posterApi.render(geo, format, quality, { choose: true, target: p.target });
-      p.onUse({ geo, format, quality, render: r });
+      await p.onUse({ geo, format, quality, render: r });
     } catch (e) {
       setUseErr(String(e));
     } finally {
@@ -110,12 +120,12 @@ export function useCropState(p: CrProps) {
   useEffect(() => { if (p.link) startKey.current = geoKey; }, [p.link?.orient]); // eslint-disable-line react-hooks/exhaustive-deps
   const switchSlot = async (o: "tall" | "wide") => {
     if (using || !p.link || o === p.link.orient) return;
-    if (geoKey === startKey.current) { p.link.onOrient(o, null); return; }
     setUsing(true);
     setUseErr(null);
     try {
+      if (geoKey === startKey.current) { await p.link.onOrient(o, null); return; }
       const r = await posterApi.render(geo, format, quality, { choose: true, target: p.target });
-      p.link.onOrient(o, { geo, format, quality, render: r });
+      await p.link.onOrient(o, { geo, format, quality, render: r });
     } catch (e) {
       setUseErr(String(e));
     } finally {

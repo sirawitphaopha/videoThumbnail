@@ -1,18 +1,20 @@
 /* ชั้นของคลังหนังผู้ใหญ่ แยกจากชั้นวางปกติ (ShelfGrid) เพราะสัดส่วนปกคนละแบบ (BUGS ข้อ 694.4 ถึง 694.6)
    ช่องปกทุกใบเท่ากัน ปกตั้ง 0.705 ปกนอนเท่าปกกางทั้งใบ 1.487 · จำนวนต่อแถวเท่ากันทุกแถว คอลัมน์จึงตรงกันเสมอ
    ใบที่สัดส่วนต่างจากช่อง เช่น FC2 จัตุรัส ย่อให้เห็นเต็มใบในช่อง ไม่ตัดขอบ ไม่บีบ */
+import { memo } from "react";
 import { IcLike, LIKE_PINK } from "../../components/icons";
 import type { JavMeta, Movie } from "../../lib/api";
 import { fitInSlot, javSlot } from "../../lib/coverRatio";
 import { useGuessedCode } from "../../lib/javGuess";
 import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { Hl, SIZES } from "./common";
-import { BookCard, SkelBook, perRowOf, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
+import { BookCard, SkelBook, perRowOf, useBookShared, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
 
 type JavProps = { javMap?: Record<string, JavMeta>; javNameMode?: "romaji" | "kanji" | "both"; javFavActresses?: string[] };
 
 export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide" }) {
   const { ref, w } = useShelfWidth();
+  const shared = useBookShared(p);
   const { w: base, gap } = SIZES[p.size], slot = javSlot(p.orient);
   // ปกนอนสูงใกล้ปกตั้งขนาดเดียวกัน กว้างตามช่องปกนอน · ขยายช่องให้เต็มแถวพอดี ไม่เหลือที่ว่างขวา
   const perRow = perRowOf(w, (base / javSlot("tall")) * slot, gap);
@@ -26,7 +28,7 @@ export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide" }) {
       {rows.map((row, i) => (
         <div key={i} className="shelf">
           {row.map((m, j) => m
-            ? <JavBook key={m.id} m={m} slot={slot} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} onSel={p.onSel} used={p.used} reminder={p.reminder} showNames={p.showNames} showDots={p.showDots} showFrames={p.showFrames} jav={p.javMap?.[m.id]} javNameMode={p.javNameMode} javFavActresses={p.javFavActresses} />
+            ? <JavBook key={m.id} m={m} slot={slot} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} {...shared} jav={p.javMap?.[m.id]} javNameMode={p.javNameMode} javFavActresses={p.javFavActresses} />
             : <SkelBook key={"skel" + j} size={p.size} i={j} ratio={slot} />)}
         </div>
       ))}
@@ -35,7 +37,7 @@ export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide" }) {
 }
 
 /** ใต้ปก รหัสกับนักแสดง ดาว ค่าย ป้ายไฟล์ */
-function JavBook(p: BookProps & Omit<JavProps, "javMap"> & { slot: number; jav?: JavMeta }) {
+const JavBook = memo(function JavBook(p: BookProps & Omit<JavProps, "javMap"> & { slot: number; jav?: JavMeta }) {
   const { m, jav } = p;
   // ยังไม่มีข้อมูล ขึ้นรหัสที่แกะจากชื่อไฟล์แทนชื่อไฟล์ดิบ (BUGS ข้อ 583.6)
   const guessed = useGuessedCode(!jav?.code ? m.name + "." + m.ext : null);
@@ -54,4 +56,4 @@ function JavBook(p: BookProps & Omit<JavProps, "javMap"> & { slot: number; jav?:
         </div>}
       extra={<div className="javmeta-row">{jav?.studio ? <span className="javmeta-studio">{jav.studio}</span> : <span className="javmeta-empty">ยังไม่มีข้อมูล</span>}</div>} />
   );
-}
+});

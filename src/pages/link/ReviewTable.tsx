@@ -6,7 +6,7 @@ import CropDialog, { type CropChoice } from "../../components/CropDialog";
 import { useSettings } from "../../lib/settings";
 import { useToast } from "../../components/Toasts";
 import { useLibrary } from "../../lib/library";
-import { linkApi, pickFile, posterApi, type PosterInfo, type LinkRow } from "../../lib/api/index";
+import { linkApi, pickFile, posterApi, type Geometry, type PosterInfo, type LinkRow } from "../../lib/api/index";
 import { searchByName } from "../../lib/thaiSearch";
 import { getLinkJob, reloadImages, runConfirm, setLinkJob, setReply, useLinkJob } from "../../lib/linkJob";
 import { IcPlus } from "../../components/icons";
@@ -35,7 +35,7 @@ export default function ReviewTable() {
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const { settings } = useSettings();
-  const [crop, setCrop] = useState<{ id: string; orient: "tall" | "wide"; info: PosterInfo; start: CropChoice | null; pending: string | null } | null>(null);
+  const [crop, setCrop] = useState<{ id: string; orient: "tall" | "wide"; info: PosterInfo; start: CropChoice | null; pending: string | null; /** ค่าที่แก้ค้างของอีกช่อง ตอนใช้รูปใหม่ที่ยังไม่ผูก */ drafts?: Partial<Record<"tall" | "wide", CropChoice>> } | null>(null);
   /** เปิดหน้าครอปของช่องนั้น · ช่องยังไม่มีรูป ใช้รูปของอีกช่อง รูปเดียวทำได้ทั้งปกตั้งและปกนอน */
   // เมนูคลิกขวาของแถว (BUGS ข้อ 164.5)
   const lm = useCtx<string>();
@@ -47,12 +47,12 @@ export default function ReviewTable() {
     try {
       const info = await posterApi.open(pick.path, "link");
       const own = orient === "wide" ? r.wide : r.tall;
-      const format = (settings?.posterFormat ?? "jpg") as "jpg" | "png";
-      setCrop({ id, orient, info, start: own?.geo ? { geo: own.geo, format, quality: settings?.jpgQuality ?? 90, render: null as never } : null, pending: null });
+      setCrop({ id, orient, info, start: startOf(own?.geo), pending: null });
     } catch (e) {
       toast({ kind: "bad", title: "เปิดรูปไม่ได้", detail: String(e) });
     }
   };
+  const startOf = (geo?: Geometry | null): CropChoice | null => geo ? { geo, format: (settings?.posterFormat ?? "jpg") as "jpg" | "png", quality: settings?.jpgQuality ?? 90, render: null as never } : null;
   const openPickedCrop = async (id: string, orient: "tall" | "wide", path: string) => {
     try {
       const info = await posterApi.open(path, "link");
@@ -106,12 +106,15 @@ export default function ReviewTable() {
     setOutBusy(false);
     setAskOut(null);
   };
+  /** คืน false เมื่อไม่สำเร็จ งานที่ต้องทำต่อจะได้หยุดตรงนั้น (BUGS ข้อ 709) */
   const act = async (fn: () => Promise<{ rows: LinkRow[] } | unknown>, title: string) => {
     try {
       const r = await fn();
       if (r && typeof r === "object" && "rows" in r) setReply(r as never);
+      return true;
     } catch (e) {
       toast({ kind: "bad", title, detail: String(e) });
+      return false;
     }
   };
   const confirm = async (which: string) => {
@@ -201,11 +204,12 @@ export default function ReviewTable() {
         <CropDialog key={crop.id + crop.info.path} info={crop.info} start={crop.start} target="link"
           defaultFormat={(settings?.posterFormat ?? "jpg") as "jpg" | "png"} defaultQuality={settings?.jpgQuality ?? 90}
           link={{ movie: rows.find((r) => r.id === crop.id)?.title ?? "", orient: crop.orient, onOrient: async (o, keep) => {
-            if (crop.pending) { setCrop((cur) => cur ? { ...cur, orient: o } : cur); return; }
-            if (keep) await act(() => linkApi.setCrop(crop.id, crop.orient, keep.geo, keep.format, keep.quality), "จำค่าครอปไม่สำเร็จ");
+            if (crop.pending) { const drafts = { ...crop.drafts, ...(keep ? { [crop.orient]: keep } : {}) }; setCrop((cur) => cur ? { ...cur, orient: o, start: drafts[o] ?? null, drafts } : cur); return; }
+            if (keep && !(await act(() => linkApi.setCrop(crop.id, crop.orient, keep.geo, keep.format, keep.quality), "จำค่าครอปไม่สำเร็จ"))) return;
             const row = getLinkJob().reply.rows.find((x) => x.id === crop.id);
-            const pick = (o === "wide" ? row?.wide : row?.tall) ?? row?.tall ?? row?.wide;
-            if (pick && pick.path === crop.info.path) { setCrop((cur) => cur ? { ...cur, orient: o } : cur); return; }
+            const own = o === "wide" ? row?.wide : row?.tall, pick = own ?? row?.tall ?? row?.wide;
+            // รูปเดียวกันไม่เปิดใหม่ ใส่ค่าครอปของช่องนั้นเข้าหน้าต่างเดิม (BUGS ข้อ 646 709)
+            if (pick && pick.path === crop.info.path) { setCrop((cur) => cur ? { ...cur, orient: o, start: startOf(own?.geo) } : cur); return; }
             await openCrop(crop.id, o);
           } }}
           onCancel={() => { setCrop(null); posterApi.clear("link").catch(() => {}); }}
@@ -214,7 +218,9 @@ export default function ReviewTable() {
             const { id, orient, pending } = crop; setCrop(null); posterApi.clear("link").catch(() => {});
             // รอจำค่าครอปให้เสร็จ ระหว่างนั้นปุ่มยืนยันของแถวนี้กดไม่ได้ (AUDIT 12 พ.ย. 2569 ข้อ 9 · เดิมกดยืนยันแซงได้ ปกที่เขียนเป็นแบบก่อนครอป)
             setCropping((s) => [...s, id]);
-            try { if (pending) await act(() => linkApi.pair(id, [pending], "board"), "ใช้รูปนี้ไม่ได้"); await act(() => linkApi.setCrop(id, orient, c.geo, c.format, c.quality), "จำค่าครอปไม่สำเร็จ"); } finally { setCropping((s) => s.filter((x) => x !== id)); }
+            try { // ผูกรูปไม่ผ่านหยุดตรงนี้ ไม่งั้นค่าครอปของรูปใหม่ไปลงรูปเดิม (BUGS ข้อ 709)
+              if (pending && !(await act(() => linkApi.pair(id, [pending], "board"), "ใช้รูปนี้ไม่ได้"))) return;
+              await act(() => linkApi.setCrop(id, orient, c.geo, c.format, c.quality), "จำค่าครอปไม่สำเร็จ"); } finally { setCropping((s) => s.filter((x) => x !== id)); }
           }} />
       )}
       <Dialog open={!!askOut} onClose={() => { if (!outBusy) setAskOut(null); }} kind="work" confirm width={540} title={<>เอาปกจับคู่ของ {askOut?.title ?? ""} ออก</>}
