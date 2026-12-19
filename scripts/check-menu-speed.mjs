@@ -74,8 +74,18 @@ async function open(many = 0) {
   check("เปลี่ยนโทนแล้วกลับไปหน้าที่ซ่อนอยู่ ได้สีโทนใหม่ตั้งแต่เฟรมแรก", id && c1.join() === c2.join() && c0.join() !== c1.join(), { เปลี่ยนจริง: c0.join() !== c1.join(), ต่าง: P.filter((_, i) => c1[i] !== c2[i]), ชิ้น: c1.map((x) => x.split("|").length) }); await p.close();
 }
 { // คลังใหญ่
-  const p = await open(900); await p.nav("ชั้นวางหนัง", 900); const s = await p.evaluate(() => { const r = [...document.querySelectorAll("[data-shelf] > .shelf")].filter((e) => e.offsetParent), v = r.filter((e) => e.firstElementChild.checkVisibility({ contentVisibilityAuto: true })); return { แถว: r.length, จัดวาง: v.length, เล่ม: document.querySelectorAll("[data-shelf] .book").length }; });
-  check("คลัง 900 เรื่อง จัดวางเฉพาะแถวใกล้จอ", s.เล่ม >= 600 && s.จัดวาง < s.แถว / 3, s);
+  const p = await open(900); await p.nav("ชั้นวางหนัง", 900); const s = await p.evaluate(() => { const r = [...document.querySelectorAll("[data-shelf] > .shelf")].filter((e) => e.offsetParent), v = r.filter((e) => e.firstElementChild?.checkVisibility({ contentVisibilityAuto: true })); return { แถว: r.length, จัดวาง: v.length, เล่ม: document.querySelectorAll("[data-shelf] .book").length }; });
+  check("คลัง 900 เรื่อง จัดวางเฉพาะแถวใกล้จอ", s.แถว >= 80 && s.เล่ม > 20 && s.เล่ม <= 200 && s.จัดวาง < s.แถว / 3, s);
+  // บันทึกค่าตั้งที่การ์ดไม่ได้ใช้ การ์ดต้องไม่คิดใหม่ · ค่าที่ชื่อนักแสดงบนการ์ดใช้ ต้องคิดใหม่ (BUGS ข้อ 715.3)
+  const sv = await p.evaluate(async () => {
+    const ctx = () => { const e = document.querySelector("[data-navlist]"); for (let f = e[Object.keys(e).find((k) => k.startsWith("__reactFiber$"))]; f; f = f.return) { const v = f.memoizedProps?.value; if (v?.settings && v?.update) return v; } return null; };
+    const B = [...document.querySelectorAll("[data-shelf] .book")].filter((e) => e.offsetParent), out = {};
+    for (const [name, patch] of [["เตือนไดรฟ์", { driveWarnPct: 12 }], ["ตัวสะกด", { javRomajiStyle: "kunrei" }], ["คืน", { javRomajiStyle: "hepburn" }]]) {
+      const old = B.map((e) => window.__props(e)); let worst = 0, prev = performance.now(), on = true; const tick = () => { const n = performance.now(); worst = Math.max(worst, n - prev); prev = n; if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+      await ctx().update(patch); await new Promise((r) => setTimeout(r, 700)); on = false; out[name] = { การ์ดบนจอ: B.length, คิดใหม่: B.filter((e, i) => window.__props(e) !== old[i]).length, เฟรมช้าสุด: Math.round(worst) };
+    }
+    return out; });
+  check("คลัง 900 เรื่อง บันทึกค่าที่การ์ดไม่ใช้ ไม่มีการ์ดไหนคิดใหม่ ค่าที่การ์ดใช้คิดใหม่ครบ", sv.เตือนไดรฟ์.คิดใหม่ === 0 && sv.ตัวสะกด.คิดใหม่ === sv.ตัวสะกด.การ์ดบนจอ, sv);
   await p.evaluate(() => document.querySelector("[data-shelf] .book").click()); await p.waitForTimeout(1500); // แผงขวาเปิด ชั้นจัดแถวใหม่ครั้งเดียว
   const ms = await p.evaluate(async () => { const B = [...document.querySelectorAll("[data-shelf] .book")], t = []; window.__keep = B.map((e) => window.__props(e)); for (const i of [2, 5, 9]) { const a = performance.now(); B[i].click(); await new Promise((r) => requestAnimationFrame(() => { const h = new MessageChannel(); h.port1.onmessage = r; h.port2.postMessage(0); })); t.push(Math.round(performance.now() - a)); await new Promise((r) => setTimeout(r, 500)); } return { t, คิดใหม่: B.filter((e, i) => window.__props(e) !== window.__keep[i]).length }; });
   check("กดเลือกสามเรื่อง คิดใหม่เฉพาะเล่มที่กด", ms.คิดใหม่ <= 4, ms); await p.evaluate(() => [...document.querySelectorAll("[data-shelf] > .shelf")].at(-1).scrollIntoView()); await p.waitForTimeout(500);

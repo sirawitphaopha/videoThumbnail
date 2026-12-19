@@ -14,18 +14,23 @@ export const THICK = 7;
 export const MIN_LEN = 24;
 export const MIN_LEN_H = 40;
 
-/** กล่องที่โปรแกรมเลื่อนให้เอง ไม่ใช่คนเลื่อน แถบเลื่อนไม่ต้องโผล่ (BUGS ข้อ 713) */
+/** กล่องที่โปรแกรมเลื่อนให้เอง ไม่ใช่คนเลื่อน แถบเลื่อนไม่ต้องโผล่ (BUGS ข้อ 713)
+    ชั้นจัดแถวใหม่แล้วเบราว์เซอร์ขยับตำแหน่งชดเชยให้เองอีกหลายเฟรม จึงนับทั้งช่วงสั้น ๆ หลังโปรแกรมเลื่อน จนกว่าคนจะหมุนล้อหรือกดแป้น (BUGS ข้อ 715.6) */
+const QUIET_MS = 400;
 const quiet = new WeakMap<HTMLElement, number>();
+let hand = 0;
+/** คนเลื่อนเอง หมุนล้อ กดแป้น หรือลากแถบ */
+export const byHand = () => { hand = performance.now(); };
+/** กล่องนี้กำลังจัดของใหม่ การเลื่อนต่อจากนี้ช่วงสั้น ๆ ไม่ใช่คนเลื่อน */
+export const quietNow = (el: HTMLElement) => { quiet.set(el, performance.now()); };
 export function scrollQuiet(el: HTMLElement, top: number) {
   const was = el.scrollTop;
   el.scrollTop = top;
-  if (el.scrollTop !== was) quiet.set(el, el.scrollTop);
+  if (el.scrollTop !== was) quietNow(el);
 }
-/** การเลื่อนครั้งนี้มาจาก scrollQuiet ไหม · คนเลื่อนต่อแล้วตำแหน่งไม่ตรง ถือว่าคนเลื่อน */
 export function wasQuiet(el: HTMLElement): boolean {
   const at = quiet.get(el);
-  quiet.delete(el);
-  return at !== undefined && Math.abs(at - el.scrollTop) < 1;
+  return at !== undefined && hand < at && performance.now() - at < QUIET_MS;
 }
 
 export const makeThumb = (): Thumb => {

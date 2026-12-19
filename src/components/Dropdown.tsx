@@ -103,7 +103,11 @@ export default function Dropdown<T extends string>(p: {
 
   useEffect(() => {
     if (!open || hi < 0) return;
-    panel.current?.querySelectorAll<HTMLElement>("[role=option]")[hi]?.scrollIntoView({ block: "nearest" });
+    // เลื่อนเฉพาะในรายการ · เดิมใช้ scrollIntoView เลื่อนทั้งหน้าต่างด้วยได้ รายการแบบลอยเห็นหน้าเลื่อนแล้วปิดตัวเองทันที กดแล้วเหมือนไม่กาง (BUGS ข้อ 719.4)
+    const box = panel.current, at = box?.querySelectorAll<HTMLElement>("[role=option]")[hi];
+    if (!box || !at) return;
+    const b = box.getBoundingClientRect(), r = at.getBoundingClientRect(), head = box.querySelector<HTMLElement>(".ddsearch")?.offsetHeight ?? 0;
+    if (r.top < b.top + head) box.scrollTop -= b.top + head - r.top; else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
   }, [hi, open]);
 
   // แนวนอน ยึดขอบขวาของปุ่ม ขอบขวาเลยจุดที่ห้ามบังขยับไปซ้าย ขอบซ้ายเลยพื้นที่เนื้อหา (ทับเมนูซ้าย) ขยับกลับมา · วัดหลังวาดก่อนจอติด ไม่เห็นกระโดด

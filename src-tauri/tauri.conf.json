@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Medikammer",
   "mainBinaryName": "medikammer",
-  "version": "0.13.22",
+  "version": "0.13.23",
   "identifier": "com.pkh.medikammer",
   "build": {
     "frontendDist": "../dist",

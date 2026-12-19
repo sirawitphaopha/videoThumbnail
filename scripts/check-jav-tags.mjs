@@ -75,7 +75,7 @@ check("ไม่มีค่าตั้งแท็ก แท็กเว็บ
 // ── ต่อสาย ──
 const chips = rd("src/pages/shelf/JavTagChips.tsx"), parts = rd("src/pages/shelf/JavParts.tsx"), pick = rd("src/pages/shelf/JavTagPick.tsx");
 const bar = rd("src/pages/shelf/JavFilterBar.tsx"), shelf = rd("src/pages/shelf/useJavShelf.ts"), page = rd("src/pages/shelf/ShelfPage.tsx");
-const setT = rd("src/pages/settings/SetJavTags.tsx"), setA = rd("src/pages/settings/SetAdult.tsx"), menus = rd("src/lib/ctxMenus.ts"), labels = rd("src/lib/ctxLabels.json");
+const setT = rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/JavTagBar.tsx"), setA = rd("src/pages/settings/SetAdult.tsx"), menus = rd("src/lib/ctxMenus.ts"), labels = rd("src/lib/ctxLabels.json");
 const rs = rd("src-tauri/src/app/javmeta/tags.rs"), mod = rd("src-tauri/src/app/javmeta/mod.rs"), store = rd("src-tauri/src/app/store.rs"), sets = rd("src/lib/settings.tsx"), dd = rd("src/components/Dropdown.tsx");
 check("หน้ารายละเอียดใช้ชิปแท็กใหม่", /<JavTagChips meta=\{meta\}/.test(parts) && !/meta\?\.tags\.map/.test(parts));
 check("ชิปแท็กชี้แล้วเห็นความหมายกับคำเดิมของเว็บ", /v\.meaning, v\.manual \? "ใส่เอง" : `จากเว็บ \$\{v\.web\.join/.test(chips));
@@ -86,9 +86,9 @@ check("หน้าต่างเลือกแท็ก ติ๊กออก
 check("ตัวกรองและช่องค้นหาใช้แท็กที่รวมแล้ว", /shownTags\(x\?\.tags, x\?\.code\)\.includes\(f\.tag\)/.test(shelf) && /\.\.\.shownTags\(x\.tags, x\.code\)\]/.test(shelf));
 check("กรองใหม่เมื่อแก้แท็ก (javTags อยู่ในตัวบอกคำนวณใหม่)", /javFavs, javTags\]/.test(shelf) && /javTags: settings\?\.javTags/.test(page));
 check("ดรอปดาวน์กรองแท็กนับตามแท็กรวม ชี้แล้วเห็นความหมาย", /shownTags\(map\[m\.id\]\?\.tags, map\[m\.id\]\?\.code\)/.test(bar) && /hint: groupOf\(t\)\?\.meaning/.test(bar) && /o\.off \|\| o\.hint/.test(dd));
-check("หน้าตั้งค่ามีการ์ดแท็ก ตาราง แท็กที่ยังไม่อยู่กลุ่ม สร้าง แก้ ลบ เลือกเรื่อง", /<SetJavTags movies=/.test(setA) && ["data-jav-tags-table", "data-jav-tags-loose", "data-jav-tag-new-group", "data-jav-tag-edit-open", "data-jav-tag-del", "data-jav-tag-pick-movies"].every((a) => setT.includes(a)));
+check("หน้าตั้งค่ามีการ์ดแท็ก ตาราง แท็กที่ยังไม่อยู่กลุ่ม สร้าง แก้ ลบ เลือกเรื่อง", /<SetJavTags movies=/.test(rd("src/pages/settings/SetAdultPages.tsx")) && !/SetJavTags/.test(setA) && ["data-jav-tags-table", "data-jav-tags-loose", "data-jav-tag-new-group", "data-jav-tag-edit-open", "data-jav-tag-del", "data-jav-tag-pick-movies"].every((a) => setT.includes(a)));
 check("คำที่นับเป็นแท็กแสดงทีละป้าย ไม่คั่นจุลภาค (3P, 4P เคยปนกับคำอื่น)", /className="javtag-word"/.test(setT) && !/g\.words[^\n]*\.join\(", "\)/.test(setT));
-check("ลบแท็กถามก่อน", /onClick=\{\(\) => setDel\(g\)\}/.test(setT) && /data-jav-tag-del-yes/.test(setT));
+check("ลบแท็กถามก่อน", /act\("del", g\)/.test(setT) && /a === "del"\) setDel\(g\)/.test(setT) && /data-jav-tag-del-yes/.test(setT));
 check("ป้ายแนะนำใช้คลาส suggest ไม่ใช่ tip (tip ชนกล่องอธิบายของ graph.css ป้ายลอยไปมุมบนจอ)", /className="javchip suggest"/.test(chips) && !/javchip tip/.test(chips) && /\.javchip\.suggest \{/.test(rd("src/styles/app/jav-shelf.css")));
 check("หน้าต่างแก้แท็ก คำทีละป้าย ไม่หั่นด้วยจุลภาค (3P, 4P เคยถูกหั่นเป็นสองคำตอนบันทึก)", /function WordList/.test(rd("src/pages/settings/SetJavTagEdit.tsx")) && !/split\(words\)/.test(rd("src/pages/settings/SetJavTagEdit.tsx")));
 check("ป้ายแนะนำไม่มี ? ท้าย (BUGS ข้อ 584.157 พี่กัน เอาแบบนี้ดีกว่า)", /data-jav-chip-tip=\{g\.name\}>\+ \{g\.name\}<\/button>/.test(chips) && !/\{g\.name\}\?<\/button>/.test(chips));

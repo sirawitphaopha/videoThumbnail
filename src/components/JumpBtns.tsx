@@ -43,16 +43,18 @@ export default function JumpBtns({ target = ".dlg" }: { target?: string }) {
     const box = me.current?.closest<HTMLElement>(target);
     if (!box) return;
     glide.current?.();
-    const start = box.scrollTop, end = toBottom ? box.scrollHeight - box.clientHeight : 0, dist = end - start;
-    if (document.hidden || Math.abs(dist) < 2) { box.scrollTop = end; return; }
+    // ท้ายกล่องขยับได้ระหว่างเลื่อน รายการยาวที่วาดเฉพาะแถวใกล้จอ แถวจริงสูงไม่เท่าที่กะไว้ จึงถามปลายทางใหม่ทุกเฟรม (BUGS ข้อ 719.7)
+    const end = () => (toBottom ? box.scrollHeight - box.clientHeight : 0);
+    const start = box.scrollTop, dist = end() - start;
+    if (document.hidden || Math.abs(dist) < 2) { box.scrollTop = end(); return; }
     const dur = Math.min(620, Math.max(280, Math.abs(dist) * 0.42));
     const t0 = performance.now();
-    let id = 0;
+    let id = 0, more = 6; // ถึงแล้วตามท้ายกล่องต่ออีกไม่กี่เฟรม แถวสุดท้ายเพิ่งวาด
     const stop = () => { cancelAnimationFrame(id); box.removeEventListener("wheel", stop); box.removeEventListener("touchstart", stop); window.removeEventListener("keydown", stop); glide.current = null; };
     const step = (t: number) => {
       const k = Math.min(1, (t - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      box.scrollTop = start + dist * e;
-      if (k < 1) id = requestAnimationFrame(step); else stop();
+      box.scrollTop = start + (end() - start) * e;
+      if (k < 1 || more-- > 0) id = requestAnimationFrame(step); else stop();
     };
     box.addEventListener("wheel", stop, { passive: true });
     box.addEventListener("touchstart", stop, { passive: true });

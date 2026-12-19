@@ -23,7 +23,7 @@ import SetVideo from "./SetVideo";
 import SetFrames from "./SetFrames";
 import SetCtxMenus from "./SetCtxMenus";
 import SetTips from "./tips/SetTips";
-import SetAdult from "./SetAdult";
+import SetAdultPages from "./SetAdultPages";
 import SetAdultCovers from "./SetAdultCovers";
 
 export default function SettingsPage() {
@@ -40,7 +40,7 @@ export default function SettingsPage() {
       <SecGroup ids={["folders", "poster"]} sec={c1.sec}><SetCardsFiles pg={pg} /></SecGroup>
       <SecGroup ids={["link", "av", "check"]} sec={c1.sec}><SetCardsLinkAv pg={pg} /></SecGroup>
       <SecGroup ids={["tone", "shelf", "player", "tools", "log"]} sec={c1.sec}><SetCardsShelf pg={pg} /></SecGroup>
-      <SecGroup ids={["adult"]} sec={c1.sec} hide><SetAdult pg={pg} /></SecGroup>
+      <SecGroup ids={["adult"]} sec={c1.sec} hide><SetAdultPages pg={pg} /></SecGroup>
       <SecGroup ids={["adultCovers"]} sec={c1.sec} hide><SetAdultCovers pg={pg} /></SecGroup>
       <SecGroup ids={["encoders", "graph", "types"]} sec={c1.sec}><SetCardsMedia pg={pg} /></SecGroup>
       <SecGroup ids={["playback"]} sec={c1.sec}><SetPlayback pg={pg} /></SecGroup>

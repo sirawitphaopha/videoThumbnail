@@ -1,7 +1,8 @@
 {
   "name": "medikammer",
   "private": true,
-  "version": "0.13.22",
+  "version": "0.13.23",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "node scripts/line-stats.mjs && vite",

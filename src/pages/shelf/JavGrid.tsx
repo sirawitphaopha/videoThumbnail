@@ -8,7 +8,7 @@ import { fitInSlot, javSlot } from "../../lib/coverRatio";
 import { useGuessedCode } from "../../lib/javGuess";
 import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { Hl, SIZES } from "./common";
-import { BookCard, SkelBook, perRowOf, useBookShared, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
+import { BookCard, ShelfRows, SkelBook, perRowOf, useBookShared, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
 
 type JavProps = { javMap?: Record<string, JavMeta>; javNameMode?: "romaji" | "kanji" | "both"; javFavActresses?: string[] };
 
@@ -25,13 +25,9 @@ export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide" }) {
   const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, i) => items.slice(i * perRow, (i + 1) * perRow));
   return (
     <div ref={ref} className={"size-" + p.size} data-shelf data-javgrid style={{ "--bw": `${bw}px`, "--bh": `${bw / slot}px` } as React.CSSProperties}>
-      {rows.map((row, i) => (
-        <div key={i} className="shelf">
-          {row.map((m, j) => m
+      <ShelfRows root={ref} rows={rows} selId={p.selId} rowH={bw / slot + 96} draw={(m, j) => m
             ? <JavBook key={m.id} m={m} slot={slot} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} {...shared} jav={p.javMap?.[m.id]} javNameMode={p.javNameMode} javFavActresses={p.javFavActresses} />
-            : <SkelBook key={"skel" + j} size={p.size} i={j} ratio={slot} />)}
-        </div>
-      ))}
+            : <SkelBook key={"skel" + j} size={p.size} i={j} ratio={slot} />} />
     </div>
   );
 }

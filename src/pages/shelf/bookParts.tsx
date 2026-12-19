@@ -1,7 +1,9 @@
 /* ชิ้นส่วนการ์ดที่ชั้นวางปกติ (ShelfGrid) กับชั้นหนังผู้ใหญ่ (JavGrid) ใช้ร่วมกัน · โครงการ์ดกับปก ดาว ป้าย โครงจาง
    แยกจาก ShelfGrid.tsx ตอนแยกชั้นหนังผู้ใหญ่เป็นของตัวเอง (BUGS ข้อ 694.6) เนื้อโค้ดยกมาทั้งก้อน */
 import { useSettings } from "../../lib/settings";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { watchFit } from "../../lib/fitBatch";
+import { nearHeight, useNearRows } from "../../lib/nearRows";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Image as LuImage, Star as LuStar } from "lucide-react";
 import { Swap } from "../../components/icons";
 import { Badge, Skel, chText } from "../../components/ui";
@@ -15,16 +17,23 @@ import { LikeMark, LinkMark, SIZES, tracks } from "./common";
 export type ShelfSize = keyof typeof SIZES;
 /** ค่าที่ทั้งสองชั้นรับเหมือนกัน */
 export type GridProps = { multi?: Set<string>; list: Movie[]; size: ShelfSize; selId: string | null; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean; pending: number };
-/** dep ค่าตั้งทั้งก้อน การ์ดไม่ได้ใช้ตรง ๆ แต่ชื่อนักแสดงกับป้ายอ่านจากตัวกลางที่ตั้งตามค่าตั้ง ค่าตั้งเปลี่ยนการ์ดจึงต้องคิดใหม่ */
+/** dep เปลี่ยนเมื่อค่าตั้งที่ชื่อนักแสดงกับป้ายบนการ์ดใช้เปลี่ยน ตัวการ์ดอ่านค่าเหล่านั้นจากตัวกลาง ไม่ได้รับตรง ๆ (BUGS ข้อ 715.3) */
 export type BookProps = { dep?: unknown; m: Movie; multi?: boolean; sel: boolean; onSel: (id: string) => void; used: string; reminder: number; showNames: boolean; showDots: boolean; showFrames: boolean };
 
+/** ตัวกดที่เป็นชิ้นเดิมตลอด กับตัวบอกว่าค่าตั้งที่การ์ดใช้เปลี่ยน */
+export function useStableSel(sel: (id: string) => void) {
+  const { settings } = useSettings();
+  // เฉพาะค่าที่ settings.tsx ส่งให้ตัวกลางของชื่อนักแสดงกับแท็ก · เดิมส่งค่าตั้งทั้งก้อน บันทึกอะไรก็คิดใหม่ทุกใบ คลัง 900 เรื่องจอค้างครึ่งวินาที
+  const dep = useMemo(() => ({}), [settings?.javActressAliases, settings?.javAliasNoMerge, settings?.javRomajiStyle, settings?.javTags]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = useRef(sel);
+  live.current = sel;
+  const onSel = useCallback((id: string) => live.current(id), []);
+  return { onSel, dep };
+}
 /** ของที่ทุกการ์ดบนชั้นรับเหมือนกัน ตัวกดเป็นชิ้นเดิมตลอด · การ์ดจึงคิดใหม่เฉพาะเล่มที่เปลี่ยนจริง กดเลือกหนังหนึ่งเรื่องคิดสองเล่ม เดิมคิดทั้งชั้น (BUGS ข้อ 693.2) */
 export function useBookShared(p: GridProps) {
-  const { settings } = useSettings();
-  const live = useRef(p.onSel);
-  live.current = p.onSel;
-  const onSel = useCallback((id: string) => live.current(id), []);
-  return { onSel, used: p.used, reminder: p.reminder, showNames: p.showNames, showDots: p.showDots, showFrames: p.showFrames, dep: settings };
+  const { onSel, dep } = useStableSel(p.onSel);
+  return { onSel, used: p.used, reminder: p.reminder, showNames: p.showNames, showDots: p.showDots, showFrames: p.showFrames, dep };
 }
 
 /** ความกว้างของชั้นที่วัดจริง */
@@ -43,6 +52,21 @@ export function useShelfWidth() {
     return () => ro.disconnect();
   }, []);
   return { ref, w };
+}
+
+/** ชั้นเป็นแถว วาดการ์ดเฉพาะแถวที่เห็นกับแถวใกล้จอ และแถวของเรื่องที่เลือก (BUGS ข้อ 715.6)
+    แถวที่ยังไม่วาดสูงเท่าแถวที่วัดได้จริง (--rowh) แถบเลื่อนจึงยาวใกล้จริงตั้งแต่แรก */
+export function ShelfRows({ root, rows, selId, rowH, draw }: { root: RefObject<HTMLDivElement | null>; rows: (Movie | null)[][]; selId: string | null; rowH: number; draw: (m: Movie | null, j: number) => ReactNode }) {
+  const [a, b] = useNearRows(root, rows.length, Math.ceil(window.innerHeight / rowH) + 1, (r) => r.children);
+  useLayoutEffect(() => {
+    nearHeight(root.current, root.current?.children);
+  }, [root, rowH]);
+  // เรื่องที่เพิ่งเลิกเลือกยังวาดไว้ ตัวรักษาระดับ (useKeepSel.ts) ต้องหาเจอตอนแผงขวาปิดแล้วชั้นจัดแถวใหม่
+  const hold = useRef(selId);
+  if (selId) hold.current = selId;
+  return rows.map((row, i) => ((i >= a && i < b) || row.some((m) => m && m.id === hold.current)
+    ? <div key={i} className="shelf">{row.map(draw)}</div>
+    : <div key={i} className="shelf" data-far />));
 }
 
 /** แถวละกี่ใบ เมื่อใบหนึ่งกว้างอย่างน้อย base */
@@ -69,7 +93,8 @@ function BookTags({ m }: { m: Movie }) {
     const el = ref.current;
     if (!el) return;
     let touched = false, lastW = -1;
-    const fit = () => {
+    // วัดกับเขียนคั่นด้วย yield การ์ดทุกใบเดินพร้อมกัน (lib/fitBatch.ts)
+    const job = function* () {
       const w = el.clientWidth;
       // หน้าถูกซ่อน (เปลี่ยนเมนู) กว้าง 0 ข้ามไป แถบที่จัดไว้คงเดิม · เดิมรีเซ็ตทุกแถบตอนซ่อน กลับมาหน้าชั้นวางต้องจัดใหม่ทุกเรื่องในเฟรมเดียว
       // ความสูงเปลี่ยนซ้ำระหว่างวัด ขึ้นข้อความเตือน ResizeObserver loop ทุกครั้งที่เข้าหน้าชั้นวาง (เจอใน check-look ชุด BUGS ข้อ 113 ถึง 121)
@@ -79,31 +104,37 @@ function BookTags({ m }: { m: Movie }) {
       const tags = [...el.querySelectorAll<HTMLElement>(":scope > .bt:not(.btmore)")];
       const more = el.querySelector<HTMLElement>(":scope > .btmore");
       if (!more) return;
+      yield;
       if (touched) {
         el.classList.remove("nochan");
         tags.forEach((t) => { t.style.display = ""; });
         more.style.display = "none";
         touched = false;
       }
+      yield;
       const lines = () => new Set([...el.children].filter((x) => (x as HTMLElement).style.display !== "none").map((x) => (x as HTMLElement).offsetTop)).size;
       if (lines() <= 2) return;
+      yield;
       touched = true;
       el.classList.add("nochan");
       // ตัดแชนแนลแล้วชื่อซ้ำ เช่น AAC 2.0 กับ AAC 5.1 เหลือป้ายเดียว
       const seen = new Set<string>();
       tags.forEach((t) => { const b = t.dataset.base; if (b && seen.has(b)) t.style.display = "none"; if (b) seen.add(b); });
+      yield;
       if (lines() <= 2) return;
+      yield;
       more.style.display = "";
       const on = tags.filter((t) => t.style.display !== "none");
-      for (let i = on.length - 1; i > 0 && lines() > 2; i--) {
+      for (let i = on.length - 1; i > 0; i--) {
+        yield;
+        if (lines() <= 2) return;
+        yield;
         on[i].style.display = "none";
         more.textContent = "+" + (on.length - i);
       }
     };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
+    // เฝ้าที่ช่องปก กว้างเท่ากันแต่ความสูงไม่เปลี่ยนตามจำนวนป้าย
+    return watchFit(el.closest(".book")?.querySelector(".cover") ?? el, job);
   }, [key]);
   const title = [`ไฟล์ ${m.ext.toUpperCase()}`, audio.length ? "เสียง " + tracks(m.audio, true) : "ไม่มีเสียง", m.subs.length ? "ซับ " + tracks(m.subs, false) : "ไม่มีซับ"].join("\n");
   return (

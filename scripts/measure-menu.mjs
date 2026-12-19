@@ -4,6 +4,7 @@
 // วัด     node scripts/measure-menu.mjs --label ก่อนแก้                 ครบทุกชุด 3 รอบ เก็บที่ docs/measure/menu-<ป้าย>.json
 //         node scripts/measure-menu.mjs --label ลอง --only pages --rounds 1
 //         node scripts/measure-menu.mjs --list                          ดูเมนูย่อยที่เจอในแต่ละหน้า ไม่จับเวลา
+//         node scripts/measure-menu.mjs --label เปิดไฟล์ค้าง --only pages --open    เปิดหนังเรื่องแรกในคลังค้างไว้ห้าหน้าก่อนวัด (BUGS ข้อ 715.4)
 // เทียบ   node scripts/measure-menu.mjs --compare ก่อนแก้ หลังแก้
 // ตัวเลขสามตัวต่อการกดหนึ่งครั้ง หน่วยมิลลิวินาที นับจากจังหวะกด
 //   sync   โค้ดทำงานจนจบ จอค้างอยู่ช่วงนี้
@@ -126,6 +127,23 @@ if (has("list")) {
   process.exit(0);
 }
 
+/** เปิดหนังเรื่องแรกบนชั้นค้างไว้ในหน้าที่ต้องมีไฟล์ ผ่านเมนูคลิกขวาแบบที่คนกด แล้วรอให้อ่านไฟล์เสร็จ */
+async function openFiles() {
+  for (const [id, page] of [["grab", "เฟรม"], ["av", "เสียงและซับ"], ["graph", "กราฟเสียง"], ["bitrate", "บิตเรต"], ["watch", "ดูหนัง"]]) {
+    await hit(navBtn(names[1])); await sleep(400);
+    if (id === "watch") { // เมนูดูหนังกางเมนูย่อยตอนชี้ กดปุ่มในแผงขวาแทน
+      if (!(await js("!!__slot().querySelector('.book.sel')"))) { await js("__slot().querySelector('.book[data-mid]').click()"); await sleep(800); }
+      await js("[...__slot().querySelectorAll('button')].find((b) => b.offsetParent && b.textContent.trim() === 'ดูหนัง')?.click()"); await sleep(3000);
+    } else {
+      await js("(() => { const b = __slot().querySelector('.book[data-mid]'), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 40, button: 2 })); })()"); await sleep(400);
+      await js(`document.querySelector('[data-moviemenu] [data-mm="${id}"]').click()`); await sleep(1500);
+      // บิตเรตถามแทร็กก่อน เลือกแทร็กภาพ
+      if (id === "bitrate") await js("[...__slot().querySelectorAll('button, [role=button]')].find((e) => /วิดีโอ/.test(e.textContent))?.click()");
+    }
+    await sleep(1500); const t = Date.now(); let quiet = 0; while (Date.now() - t < 180000 && quiet < 6) { await sleep(500); quiet = (await js("!__slot().querySelector('.spinner, [class*=skel], [aria-busy=true], progress')")) ? quiet + 1 : 0; }
+    console.log(`เปิดค้าง ${page}  อยู่หน้า ${await js("__slot().dataset.pageslot")}  ชิ้นบนหน้า ${await js("__slot().querySelectorAll('*').length")}  รอ ${Math.round((Date.now() - t) / 1000)} วินาที`);
+  }
+}
 const label = arg("label", "ล่าสุด"), rounds = Number(arg("rounds", 3)), only = arg("only", "first,pages,settings,sub,detail,side").split(","), rows = [];
 /** แถบในหน้าที่เป็นค่าของงาน ไม่ใช่การเปลี่ยนมุมมอง กดแล้วเปลี่ยนงานของพี่กัน ไม่จับ */
 const SKIP = /ไฟล์ที่ได้|ที่เก็บ|วิธีคิด|แปลงแล้ว|แบบปก|ขอบเขต|ชนิดไฟล์|ขนาดโมเดล/;
@@ -139,6 +157,7 @@ try {
     // ① เปิดหน้าครั้งแรกหลังเปิดโปรแกรม
     if (only.includes("first")) { await reload(); let at = names[0]; for (const n of names.slice(1)) { push("เปิดครั้งแรก", "เมนูซ้าย", at, n, round, await hit(navBtn(n))); at = n; } }
     else { for (const n of names) await hit(navBtn(n)); }
+    if (has("open") && (round === 1 || only.includes("first"))) await openFiles();
     // ② ทุกคู่ของเมนูซ้าย หน้าที่เคยเปิดแล้ว
     if (only.includes("pages")) { const path = circuit(names, round); await hit(navBtn(path[0])); for (let i = 1; i < path.length; i++) push("เมนูซ้าย", "เมนูซ้าย", path[i - 1], path[i], round, await hit(navBtn(path[i]))); }
     // ③ ทุกคู่ของหัวข้อในหน้าตั้งค่า

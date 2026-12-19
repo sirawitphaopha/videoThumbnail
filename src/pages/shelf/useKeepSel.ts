@@ -4,7 +4,8 @@
    ผู้ใช้เลื่อนเองแล้วจำระดับใหม่ · ช่วงที่ชั้นวางกำลังเรียงใหม่ไม่จำ (การเลื่อนที่เบราว์เซอร์ดันเองตอนความสูงเปลี่ยน)
    มุมมองตารางไม่มีการ์ด data-mid จึงไม่ทำอะไร */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { scrollQuiet } from "../../components/ovbar/ovCalc";
+import { quietNow, scrollQuiet } from "../../components/ovbar/ovCalc";
+import { nearMoved } from "../../lib/nearRows";
 
 export function useKeepSel(wrapRef: RefObject<HTMLDivElement | null>, sel: string | null) {
   const anchor = useRef<{ id: string; top: number } | null>(null);
@@ -12,19 +13,20 @@ export function useKeepSel(wrapRef: RefObject<HTMLDivElement | null>, sel: strin
   const card = (id: string) => wrapRef.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`) ?? null;
   const topOf = (el: HTMLElement) => el.getBoundingClientRect().top - wrapRef.current!.getBoundingClientRect().top;
   const remember = (id: string) => { const el = card(id); if (el) anchor.current = { id, top: topOf(el) }; };
-  const fix = () => {
+  const fix = (inEffect: boolean) => {
     const a = anchor.current, w = wrapRef.current;
     if (!a || !w) return;
     const el = card(a.id);
     if (!el) return;
     const d = topOf(el) - a.top;
-    if (Math.abs(d) > 1) scrollQuiet(w, w.scrollTop + d);
+    if (Math.abs(d) > 1) { scrollQuiet(w, w.scrollTop + d); nearMoved(w, inEffect); }
   };
   // เรียงใหม่หลายจังหวะ (แผงขึ้น ความกว้างเปลี่ยน แถวละกี่เรื่องคิดใหม่) จึงตามแก้หลายเฟรมแล้วค่อยกลับไปจำตามการเลื่อน
-  const follow = () => {
+  const follow = (inEffect: boolean) => {
     busyUntil.current = performance.now() + 400;
+    if (wrapRef.current) quietNow(wrapRef.current); // บางครั้งเบราว์เซอร์ขยับให้พอดีเองก่อน โปรแกรมไม่ได้เลื่อนสักครั้ง
     let n = 0;
-    const tick = () => { fix(); if (++n < 8) requestAnimationFrame(tick); };
+    const tick = () => { fix(inEffect && !n); if (++n < 8) requestAnimationFrame(tick); };
     tick();
   };
   useEffect(() => {
@@ -33,7 +35,7 @@ export function useKeepSel(wrapRef: RefObject<HTMLDivElement | null>, sel: strin
     // จำตั้งแต่กดเมาส์ ก่อนเรื่องถูกเลือกและแผงเปิด
     const down = (e: PointerEvent) => { const el = (e.target as HTMLElement).closest<HTMLElement>("[data-mid]"); if (el?.dataset.mid) anchor.current = { id: el.dataset.mid, top: topOf(el) }; };
     const scroll = () => { if (performance.now() > busyUntil.current && anchor.current) remember(anchor.current.id); };
-    const ro = new ResizeObserver(() => follow());
+    const ro = new ResizeObserver(() => follow(false));
     ro.observe(w);
     w.addEventListener("pointerdown", down, true);
     w.addEventListener("scroll", scroll, { passive: true });
@@ -42,7 +44,7 @@ export function useKeepSel(wrapRef: RefObject<HTMLDivElement | null>, sel: strin
   // เลือกจากแป้นพิมพ์หรือที่อื่นที่ไม่ได้กดเมาส์ จำระดับตอนนี้ไว้ก่อน
   useLayoutEffect(() => {
     if (sel && anchor.current?.id !== sel) remember(sel);
-    follow();
+    follow(true);
   }, [sel]);
 }
 
@@ -58,7 +60,7 @@ export function useCenterOnView(wrapRef: RefObject<HTMLDivElement | null>, sel: 
     let n = 0, raf = 0;
     const center = () => {
       const el = w.querySelector<HTMLElement>(`[data-mid="${CSS.escape(sel)}"]`);
-      if (el) { const wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); scrollQuiet(w, Math.max(0, w.scrollTop + r.top - wr.top - (w.clientHeight - r.height) / 2)); }
+      if (el) { const wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); scrollQuiet(w, Math.max(0, w.scrollTop + r.top - wr.top - (w.clientHeight - r.height) / 2)); nearMoved(w, !n); }
       if (++n < 8) raf = requestAnimationFrame(center);
     };
     center();

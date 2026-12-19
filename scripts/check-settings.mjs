@@ -265,11 +265,11 @@ try {
     await c.click("[data-thanks-file]");
     await waitFor("return !!document.querySelector('[data-lic-tabs]');", 8000);
     // BUGS 236.10.1 ปุ่มขึ้นลง บนสุดมีแต่ปุ่มลง ล่างสุดมีแต่ปุ่มขึ้น กดลงแล้วไปถึงล่างสุด · BUGS 236.10.2 ปุ่มปิดมีไอคอน
-    const j0 = await q("const d = document.querySelector('.dlg'); return { title: d.querySelector('h4').innerText.trim(), up: document.querySelector('[data-jump-up]').dataset.show, down: document.querySelector('[data-jump-down]').dataset.show, closeIcon: [...d.querySelectorAll('.acts button')].some((b) => b.innerText.trim() === 'ปิด' && b.querySelector('svg')) };");
+    const j0 = await q("const d = document.querySelector('.dlg'); return { title: d.querySelector('h4').innerText.trim(), up: d.querySelector('[data-jump-up]').dataset.show, down: d.querySelector('[data-jump-down]').dataset.show, closeIcon: [...d.querySelectorAll('.acts button')].some((b) => b.innerText.trim() === 'ปิด' && b.querySelector('svg')) };");
     const tabLbl = await q("return document.querySelector('[data-lic-tab=list]')?.innerText.replace(/\\s+/g, ' ').trim() ?? '';");
     check("แท็บรายชื่อของไฟล์ Rust เขียน รายชื่อ crate (ห้องสมุด Rust) (BUGS 311.1)", /^รายชื่อ crate \(ห้องสมุด Rust\) \d+$/.test(tabLbl), tabLbl);
-    await c.click("[data-jump-down]"); await sleep(900);
-    const j1 = await q("const d = document.querySelector('.dlg'); return { atEnd: d.scrollTop >= d.scrollHeight - d.clientHeight - 4, up: document.querySelector('[data-jump-up]').dataset.show, down: document.querySelector('[data-jump-down]').dataset.show, upClick: getComputedStyle(document.querySelector('[data-jump-up]')).pointerEvents, downClick: getComputedStyle(document.querySelector('[data-jump-down]')).pointerEvents };");
+    await c.click(".dlg [data-jump-down]"); await sleep(900);
+    const j1 = await q("const d = document.querySelector('.dlg'); return { atEnd: d.scrollTop >= d.scrollHeight - d.clientHeight - 4, up: d.querySelector('[data-jump-up]').dataset.show, down: d.querySelector('[data-jump-down]').dataset.show, upClick: getComputedStyle(d.querySelector('[data-jump-up]')).pointerEvents, downClick: getComputedStyle(d.querySelector('[data-jump-down]')).pointerEvents };");
     check("ปุ่มดูรายชื่อบนการ์ดเปิดหน้าต่าง THIRD-PARTY-Rust.txt ปุ่มปิดมีไอคอน (BUGS 236.13 กับ 236.10.2)", j0.title === "THIRD-PARTY-Rust.txt" && j0.closeIcon, JSON.stringify(j0));
     check("ปุ่มขึ้นลง บนสุดซ่อนปุ่มขึ้น กดลงแล้วค่อย ๆ เลื่อนถึงล่างสุด ปุ่มลงซ่อนและกดไม่ได้ (BUGS 236.10.1)", j0.up === "false" && j0.down === "true" && j1.atEnd && j1.up === "true" && j1.down === "false" && j1.upClick === "auto" && j1.downClick === "none", JSON.stringify({ j0, j1 }));
     await c.key("Escape"); await sleep(250);

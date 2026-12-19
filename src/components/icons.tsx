@@ -2,7 +2,7 @@
    เส้นทั้งหมดยกจากหน้าตาต้นแบบ docs/mockups/poster-shelf.html
    ไอคอนเป็นของประดับ ใส่ aria-hidden เสมอ ชื่อปุ่มอยู่ที่ตัวปุ่ม */
 import { useIconSet } from "../lib/iconSet";
-import { type LucideIcon, AlignEndVertical, AlignStartVertical, ArrowDownToLine, ArrowLeftRight, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, AudioWaveform, Bold, Brackets, Calendar, Captions, ChartColumn, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, ClipboardPaste, Clock, Code, Combine, Copy, CornerDownRight, Crop, Crosshair, Download, Ellipsis, Eraser, ExternalLink, Eye, File, FileImage, Film, FlipHorizontal2, Folder, Funnel, GitCompare, Grid2x2, Grid3x3, GripVertical, Heart, History, Image, Images, Info, Italic, Keyboard, Languages, Layers, LibraryBig, Link, ListVideo, LogIn, Maximize2, Merge, Minimize2, MousePointerClick, Move, PackageOpen, Paintbrush, Palette, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Pipette, Play, Plus, RectangleHorizontal, RectangleVertical, Redo2, RefreshCw, Repeat, RotateCcw, RotateCw, Rows3, Scaling, ScanEye, Scissors, Search, Settings, ShieldCheck, SkipBack, SkipForward, SlidersHorizontal, Split, Square, SquareDashedMousePointer, SquareMinus, StepBack, StepForward, Strikethrough, Table, Tags, Timer, Trash2, Type, Underline, Undo2, WandSparkles, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
+import { type LucideIcon, AlignEndVertical, AlignStartVertical, ArrowDownToLine, ArrowLeftRight, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, AudioWaveform, Bold, Brackets, Calendar, Captions, ChartColumn, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, ClipboardPaste, Clock, Code, Combine, Copy, CornerDownRight, Crop, Crosshair, Download, Ellipsis, Eraser, ExternalLink, Eye, EyeOff, File, FileImage, Film, FlipHorizontal2, Folder, Funnel, GitCompare, Grid2x2, Grid3x3, GripVertical, Heart, History, Image, Images, Info, Italic, Keyboard, Languages, Layers, LibraryBig, Link, ListVideo, LogIn, Maximize2, Merge, Minimize2, MousePointerClick, Move, PackageOpen, Paintbrush, Palette, PanelLeftClose, PanelLeftOpen, Pause, Pencil, Pipette, Play, Plus, RectangleHorizontal, RectangleVertical, Redo2, RefreshCw, Repeat, RotateCcw, RotateCw, Rows3, Scaling, ScanEye, Scissors, Search, Settings, ShieldCheck, SkipBack, SkipForward, SlidersHorizontal, Split, Square, SquareDashedMousePointer, SquareMinus, StepBack, StepForward, Strikethrough, Table, Tags, Timer, Trash2, Type, Underline, Undo2, WandSparkles, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
 type P = { size?: number; stroke?: string; width?: number };
 const svg = (size: number, w: number, stroke: string, children: React.ReactNode) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={w} aria-hidden="true" focusable="false">
@@ -374,6 +374,13 @@ export const IcStop = lu(IcStop_C, Square);
 export const IcToTop = lu(IcToTop_C, ArrowUpToLine);
 export const IcToBottom = lu(IcToBottom_C, ArrowDownToLine);
 export const IcWatch = lu(IcWatch_C, Eye);
+/** ตาเปิดกับตาปิด ปุ่มแสดงหรือซ่อน (BUGS ข้อ 719) */
+const IcShow_C = ({ size = 18, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></>);
+const IcHide_C = ({ size = 18, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><path d="M4 20L20 4" /></>);
+export const IcShow = lu(IcShow_C, Eye);
+export const IcHide = lu(IcHide_C, EyeOff);
 export const IcFrames = lu(IcFrames_C, Film);
 export const IcGallery = lu(IcGallery_C, Images);
 export const IcLike = lu(IcLike_C, Heart);

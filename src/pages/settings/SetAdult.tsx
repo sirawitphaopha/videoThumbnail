@@ -16,7 +16,6 @@ import type { SetOpen } from "./setCtx";
 import { FolderIcon } from "./data";
 import SetJavFields from "./SetJavFields";
 import SetSiteHealth from "./SetSiteHealth";
-import SetJavTags from "./SetJavTags";
 
 // ช่องเลือกชื่อนักแสดงกับช่องเลือกตัวสะกดอยู่แถวติดกัน กันความกว้างด้วยข้อความชุดเดียวกัน สองช่องกว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.1)
 // ช่องฝั่งขวาสี่ช่อง (ชื่อนักแสดง ตัวสะกด พร็อกซี รูปแบบชื่อไฟล์) กว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.3)
@@ -42,7 +41,7 @@ function SetText(p: { value: string; label: string; placeholder?: string; width:
   );
 }
 
-export default function SetAdult({ pg }: { pg: SetOpen }) {
+export default function SetAdult({ pg, tabs }: { pg: SetOpen; tabs: React.ReactNode }) {
   const { sec, set, toast, scan, movies } = pg;
   const s = pg.settings!;
   // ปุ่มล้างคุกกี้รอโปรแกรมเว็บปล่อยไฟล์ได้ถึง 6 วินาที ระหว่างรอปุ่มบอกว่ากำลังล้าง กดซ้ำไม่ได้ (BUGS ข้อ 365.4)
@@ -58,7 +57,6 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
   const folders = s.adultFolders ?? [];
   // นับเรื่องที่อยู่ใต้โฟลเดอร์นี้และอยู่คลังหนังผู้ใหญ่จริง (BUGS ข้อ 365.1 · เดิมเทียบ root โฟลเดอร์ที่อยู่ข้างในโฟลเดอร์ปกตินับได้ 0)
   const rules = useMemo(() => scopeRules(s), [s]);
-  const adultMovies = useMemo(() => movies.filter((m) => scopeOf(m, rules) === "adult"), [movies, rules]);
   const countIn = (f: string) => { const k = f.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase() + "\\"; return movies.filter((m) => m.path.replace(/\//g, "\\").toLowerCase().startsWith(k) && scopeOf(m, rules) === "adult").length; };
 
   const addFolder = async () => {
@@ -84,7 +82,7 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
   return (
     <div data-set-adult>
       <div className="setcard">
-        <h3>โฟลเดอร์คลังหนังผู้ใหญ่</h3>
+        <h3><span>โฟลเดอร์คลังหนังผู้ใหญ่</span>{tabs}</h3>
         <div className="small" style={{ marginBottom: 10 }}>
           แยกโฟลเดอร์และข้อมูลออกจากชั้นวางหนังปกติโดยสิ้นเชิง หนังในโฟลเดอร์เหล่านี้จะขึ้นเฉพาะหน้าคลังหนังผู้ใหญ่
         </div>
@@ -229,9 +227,6 @@ export default function SetAdult({ pg }: { pg: SetOpen }) {
 
       {/* ทดสอบเว็บดึงข้อมูลวันละครั้ง ผลวันนี้กับย้อนหลังหนึ่งเดือน (BUGS ข้อ 584.130) */}
       <SetSiteHealth />
-      {/* แท็กกลาง รวมคำ ความหมาย ซ่อน เลือกเรื่อง (BUGS ข้อ 584.145) */}
-      <SetJavTags movies={adultMovies} />
-
       <FavActresses s={s} set={set} />
 
       <SwappedNames s={s} set={set} />

@@ -23,7 +23,7 @@ function WordList(p: { label: string; list: string[]; onChange: (v: string[]) =>
   );
 }
 
-export default function SetJavTagEdit(p: { group: TagGroup | null; onSave: (oldName: string, g: TagGroup) => void; onClose: () => void }) {
+export default function SetJavTagEdit(p: { group: TagGroup | null; /** ค่าที่ส่งมาเป็นแท็กใหม่ที่เติมชื่อไว้ให้ ยังไม่มีในตาราง */ fresh?: boolean; onSave: (oldName: string, g: TagGroup) => void; onClose: () => void }) {
   const g0 = p.group;
   const [name, setName] = useState(g0?.name ?? "");
   const [meaning, setMeaning] = useState(g0?.meaning ?? "");
@@ -35,7 +35,7 @@ export default function SetJavTagEdit(p: { group: TagGroup | null; onSave: (oldN
   const why = !name.trim() ? "ใส่ชื่อแท็กก่อน" : dup ? `มีแท็ก ${name.trim()} อยู่แล้ว` : null;
 
   return (
-    <Dialog open onClose={p.onClose} title={g0 ? `แก้แท็ก #${g0.name}` : "สร้างแท็กใหม่"} width={560} splitActions
+    <Dialog open onClose={p.onClose} title={g0 && !p.fresh ? `แก้แท็ก #${g0.name}` : "สร้างแท็กใหม่"} width={560} splitActions
       actions={<><button type="button" className={"btn btn-sm " + (why ? "btn-wait" : "btn-main")} aria-disabled={!!why || undefined} title={why ?? undefined}
         onClick={() => { if (!why) p.onSave(g0?.name ?? "", { name: name.trim(), meaning: meaning.trim(), words, hints, hidden, cat }); }} data-jav-tag-edit-save><IbTick size={14} />บันทึก</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={p.onClose}><IcClose size={12} />ยกเลิก</button></>}>

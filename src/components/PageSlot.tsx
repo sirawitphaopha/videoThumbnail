@@ -8,7 +8,9 @@ import { LibCtx } from "../lib/library";
 import { PageActiveCtx } from "../lib/pageActive";
 import { SettingsCtx } from "../lib/settings";
 
-export default function PageSlot({ id, active, children }: { id: string; active: boolean; children: React.ReactNode }) {
+export default function PageSlot({ id, active: open, children }: { id: string; active: boolean; children: React.ReactNode }) {
+  // ช่องซ้อนในช่อง (ชั้นในหน้าคลังหนังผู้ใหญ่) หน้าที่ครอบอยู่ซ่อนแล้ว ข้างในต้องรู้ด้วยว่าซ่อน ของข้างในไม่ถูกคิดใหม่จึงยังคิดว่าเปิดอยู่ (BUGS ข้อ 718.1)
+  const active = useContext(PageActiveCtx) && open;
   const settings = useContext(SettingsCtx), lib = useContext(LibCtx);
   const lateSettings = useDeferredValue(settings), lateLib = useDeferredValue(lib);
   const kept = useRef(children);

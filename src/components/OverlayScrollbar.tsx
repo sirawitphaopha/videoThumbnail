@@ -9,7 +9,7 @@ import { useEffect } from "react";
  * 🔴 กล่องพ้นจอหรือลอดใต้แถบชื่อ ต้องซ่อน ห้ามบีบตำแหน่งกลับเข้ามา
  * 🔴 ระหว่างจาง ยังเอาเมาส์ไปโดนได้ ตัดการรับเมาส์หลังจางหมดจริงเท่านั้น
  */
-import { MIN_LEN, MIN_LEN_H, NEAR, THICK, allowBox, makeThumb, scrollableH, scrollableV, stickyBands, topBand, wasQuiet, type Thumb } from "./ovbar/ovCalc";
+import { MIN_LEN, MIN_LEN_H, NEAR, THICK, allowBox, makeThumb, scrollableH, scrollableV, stickyBands, topBand, byHand, wasQuiet, type Thumb } from "./ovbar/ovCalc";
 
 export default function OverlayScrollbar() {
   useEffect(() => {
@@ -137,6 +137,7 @@ export default function OverlayScrollbar() {
       const el = t._el;
       if (!el) return;
       t._drag = true;
+      byHand();
       const start = axis === "y" ? e.clientY : e.clientX;
       const startPos = axis === "y" ? el.scrollTop : el.scrollLeft;
       const len = axis === "y" ? t.offsetHeight : t.offsetWidth;
@@ -189,10 +190,14 @@ export default function OverlayScrollbar() {
     if (navEl && navRo) navRo.observe(navEl);
 
     window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("wheel", byHand, { capture: true, passive: true });
+    window.addEventListener("keydown", byHand, true);
     document.addEventListener("mousemove", onMove);
 
     return () => {
       window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("wheel", byHand, true);
+      window.removeEventListener("keydown", byHand, true);
       document.removeEventListener("mousemove", onMove);
       window.removeEventListener("resize", follow);
       bodyRo.disconnect();

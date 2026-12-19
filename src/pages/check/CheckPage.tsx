@@ -3,7 +3,8 @@
    คิวตรวจอยู่ตัวกลาง lib/check.tsx งานรันฝั่ง Rust (check.rs) ออกจากหน้านี้ไปแล้วงานยังเดินต่อ */
 import { Swap } from "../../components/icons";
 import { Check as LuCheck, Minus as LuMinus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { nearHeight, useNearRows } from "../../lib/nearRows";
 import { checkApi, type CheckMode, type CheckSpan, type Movie } from "../../lib/api/index";
 import { useLibrary } from "../../lib/library";
 import { useSettings } from "../../lib/settings";
@@ -91,6 +92,7 @@ export default function CheckPage(p: { req: CheckReq | null; onConsumed: () => v
 
   /** กดหัวคอลัมน์เรียง (พี่กันสั่ง 8 พ.ย. 2569 "กดเรียงได้") · ผลเรียงเรื่องที่มีปัญหาขึ้นก่อน · ขนาดกับวันตรวจกดครั้งแรกเรียงจากมากไปน้อย */
   const [sortBy, setSortBy] = useState<{ col: CkCol; dir: 1 | -1 }>({ col: "name", dir: 1 });
+  const tbl = useRef<HTMLTableElement>(null);
   const list = useMemo(() => {
     const fileName = (m: Movie) => m.name + "." + m.ext;
     const key = (m: Movie): string | number => (sortBy.col === "name" ? fileName(m) : sortBy.col === "size" ? m.size : sortBy.col === "at" ? m.check?.at ?? 0 : CK_ORDER[m.status] ?? 4);
@@ -215,7 +217,7 @@ export default function CheckPage(p: { req: CheckReq | null; onConsumed: () => v
         )}
 
         <div className="tblwrap ckwrap">
-          <table className="ck">
+          <table className="ck" ref={tbl}>
             <thead><tr>
               <th style={{ width: 44 }}>
                 <span className={"cbx " + (allOn || someOn ? "on" : "off") + (s.running ? " dis" : "")}
@@ -237,11 +239,11 @@ export default function CheckPage(p: { req: CheckReq | null; onConsumed: () => v
               {loaded && shown.length === 0 && (
                 <tr><td colSpan={6} className="small" style={{ textAlign: "center", padding: 24 }}>{onlyProblems ? "ไม่มีเรื่องที่มีปัญหา" : "ยังไม่มีหนังบนชั้น"}</td></tr>
               )}
-              {loaded && shown.map((m) => (
+              {loaded && <NearTr table={tbl} list={shown} draw={(m) => (
                 <Row key={m.id} m={m} on={!!sel?.has(m.id)} running={s.running} reminder={reminder}
                   current={s.current?.id === m.id ? s.current.percent : null} queued={queued.has(m.id)} error={s.errors[m.id]}
                   onToggle={() => { if (!s.running && !m.missing) toggle(m.id); }} onOpen={() => setOpenId(m.id)} onMenu={(e) => cm.open(e, m)} />
-              ))}
+              )} />}
             </tbody>
           </table>
         </div>
@@ -255,6 +257,13 @@ export default function CheckPage(p: { req: CheckReq | null; onConsumed: () => v
       )}
     </div>
   );
+}
+
+/** แถวของตาราง วาดของเฉพาะแถวที่เห็นกับแถวใกล้จอ แบบเดียวกับชั้นวาง (BUGS ข้อ 715.4) · เดิมคลัง 941 เรื่องกดเข้าหน้านี้ 0.2 วินาทีทุกครั้ง */
+function NearTr({ table, list, draw }: { table: React.RefObject<HTMLTableElement | null>; list: Movie[]; draw: (m: Movie) => React.ReactNode }) {
+  const [a, b] = useNearRows(table, list.length, Math.ceil(window.innerHeight / 42) + 1, (t) => t.querySelector("tbody")!.children);
+  useLayoutEffect(() => { nearHeight(table.current, table.current?.querySelector("tbody")?.children); }, [table, list.length]);
+  return list.map((m, i) => (i >= a && i < b ? draw(m) : <tr key={m.id} data-far><td colSpan={6} /></tr>));
 }
 
 function Row(p: { m: Movie; on: boolean; running: boolean; reminder: number; current: number | null; queued: boolean; error?: string; onToggle: () => void; onOpen: () => void; onMenu: (e: React.MouseEvent) => void }) {

@@ -1,8 +1,10 @@
 /* ชั้นวาง มุมมองตาราง (ShelfTable) · ป้ายเสียงซับในตาราง ภาพไม่มีปก
    แยกจาก ShelfPage.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 4.3) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge, SortArrow, chText } from "../../components/ui";
 import { useMovieFrame } from "../../lib/frames";
+import { watchFit } from "../../lib/fitBatch";
+import { nearHeight, useNearRows } from "../../lib/nearRows";
 import { thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel } from "../../lib/javMeta";
 import { fmtSize } from "../../lib/format";
@@ -12,7 +14,7 @@ import HoverBig from "../../components/HoverBig";
 import { ftLook } from "../../lib/ftypes";
 import { Hl, LikeMark, LinkMark, byName, tracks } from "./common";
 import { artRatio } from "../../lib/coverRatio";
-import { Stars } from "./bookParts";
+import { Stars, useStableSel } from "./bookParts";
 
 /* ---------- มุมมองตาราง (ต้นแบบบรรทัด 510–557) ---------- */
 type Col = "name" | "size" | "video" | "audio" | "subs" | "status";
@@ -37,18 +39,24 @@ function ChipRow({ items }: { items: Chip[] }) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = () => {
+    // วัดกับเขียนคั่นด้วย yield ทุกแถวเดินพร้อมกัน (lib/fitBatch.ts)
+    const job = function* () {
       const chips = [...el.querySelectorAll<HTMLElement>(":scope > .lvchip")];
       const more = el.querySelector<HTMLElement>(":scope > .lvmore");
       if (!more || !el.clientWidth) return; // หน้าถูกซ่อน กว้าง 0 ป้ายที่จัดไว้คงเดิม (แบบเดียวกับแถบใต้ปก)
+      yield;
       el.classList.remove("tight");
       chips.forEach((c) => { c.style.display = ""; });
       more.style.display = "none";
+      yield;
       const GAP = 4, room = el.clientWidth, w = chips.map((c) => c.offsetWidth);
       if (w.reduce((a, b) => a + b, 0) + GAP * (w.length - 1) <= room) return;
+      yield;
       more.textContent = "+" + chips.length;
       more.style.display = "";
+      yield;
       const mw = more.offsetWidth;
+      yield;
       let used = 0, n = 0;
       for (let i = 0; i < w.length; i++) {
         const next = used + w[i] + (i ? GAP : 0);
@@ -63,10 +71,7 @@ function ChipRow({ items }: { items: Chip[] }) {
       if (n === chips.length) more.style.display = "none";
       el.classList.toggle("tight", n === 1);
     };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
+    return watchFit(el, job);
   }, [key]);
   if (!items.length) return <>—</>;
   return (
@@ -76,6 +81,32 @@ function ChipRow({ items }: { items: Chip[] }) {
     </div>
   );
 }
+
+/** หนึ่งแถว คิดใหม่เฉพาะแถวที่เปลี่ยน · dep แบบเดียวกับการ์ดบนชั้น (bookParts.tsx) */
+const LvRow = memo(function LvRow(p: { m: Movie; sel: boolean; multi: boolean; onSel: (id: string) => void; used: string; reminder: number; showFrames: boolean; jav?: JavMeta; isJav: boolean; javNameMode?: "romaji" | "kanji" | "both"; dep?: unknown }) {
+  const { m } = p;
+  const k = kindOf(m, p.reminder);
+  const src = thumbUrl(m.thumb);
+  return (
+    <tr className={(p.sel ? "sel" : "") + (p.multi ? " multi" : "") + (m.missing ? " missing" : "")} {...kb(() => p.onSel(m.id))} aria-selected={p.sel} data-mid={m.id}>
+      {/* ชี้รูปขึ้นภาพใหญ่ ตัวเดียวกับหน้าจับคู่ปก (พี่กันสั่ง 9 พ.ย. 2569 "เอาเมาส์ชี้ที่รูป จะ popup ภาพขึ้นมาดู") */}
+      <td>{src ? <HoverBig src={src} ratio={m.coverAspect || 2 / 3} name={m.name}><img className={"th" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "") + (p.isJav ? " jav" : "")} style={p.isJav ? { aspectRatio: (m.coverAspect ?? 0) >= 1 ? m.coverAspect! : artRatio(m.coverAspect, true) } : undefined} src={src} alt="" loading="lazy" /></HoverBig> : <NoCoverTh m={m} on={p.showFrames} />}</td>
+      {(() => { const j = p.jav; return j ? (
+        <td title={`${m.name}.${m.ext}`} data-jav-row>
+          <div className="lvjav-code">{m.shownLink ? <LinkMark /> : null}<b>{j.code || m.name}</b>{j.releaseDate && <span className="small">วางขาย {j.releaseDate}</span>}</div>
+          {(j.titleOrig || j.titleEn) && <div className="lvjav-ttl" lang={j.titleOrig ? "ja" : undefined}>{j.titleOrig || j.titleEn}</div>}
+          <div className="small lvjav-meta">{j.actresses.length ? j.actresses.map((a) => actressLabel(a, p.javNameMode ?? "romaji")).join(", ") : "ไม่ระบุนักแสดง"}{j.studio ? <span>ค่าย {j.studio}</span> : null}</div>
+          <div className="lvstars"><Stars m={m} /><LikeMark m={m} /></div>
+        </td>
+      ) : <td><Hl text={m.name} used={p.used} head={m.shownLink ? <LinkMark /> : undefined} tail={<b className="lvext">.{m.ext}</b>} /><div className="lvstars"><Stars m={m} /><LikeMark m={m} /></div></td>; })()}
+      <td><span className="nw">{fmtSize(m.size)}</span></td>
+      <td className="lv-v" title={m.videoShort ?? undefined}><ChipRow items={videoChips(m.videoShort)} /></td>
+      <td className="lv-a" title={tracks(m.audio, true) || undefined}><ChipRow items={trackChips(m.audio, true)} /></td>
+      <td className="lv-s" title={tracks(m.subs, false) || undefined}><ChipRow items={trackChips(m.subs, false)} /></td>
+      <td style={{ whiteSpace: "nowrap" }}><span className="lvstat"><Badge kind={k} title={labelOf(m, p.reminder)} /><span className="lvword">{TABLE_LABEL[k]}</span></span></td>
+    </tr>
+  );
+});
 
 export function ShelfTable(p: { multi?: Set<string>; size: "s" | "m" | "l"; list: Movie[]; selId: string | null; onSel: (id: string) => void; used: string; reminder: number; showFrames: boolean;
   /** คลังหนังผู้ใหญ่ ช่องชื่อเป็นรหัส ชื่อเรื่องญี่ปุ่น นักแสดง ค่าย วันวางขาย ชื่อไฟล์อยู่ในกล่องตอนชี้ (BUGS ข้อ 583.6 เดิมตารางไฟล์ทั่วไป ไม่มีข้อมูลเรื่องเลย) */
@@ -103,36 +134,21 @@ export function ShelfTable(p: { multi?: Set<string>; size: "s" | "m" | "l"; list
       </th>
     );
   };
+  const { onSel, dep } = useStableSel(p.onSel);
+  // วาดของในแถวเฉพาะแถวที่เห็นกับแถวใกล้จอ แถวไกลสูงเท่าแถวที่วัดได้จริง (BUGS ข้อ 715.6)
+  const root = useRef<HTMLDivElement>(null);
+  const [a, b] = useNearRows(root, rows.length, Math.ceil(window.innerHeight / 50) + 1, (r) => r.querySelector("tbody")!.children);
+  useLayoutEffect(() => { nearHeight(root.current, root.current?.querySelector("tbody")?.children); }, [p.size]);
   return (
-    <div className={"tblwrap tb-" + p.size} data-table>
+    <div ref={root} className={"tblwrap tb-" + p.size} data-table>
       <table className="lv">
         <thead><tr>
           <th className="c-th" style={{ textAlign: "center" }}>ปก</th>{head("name", p.javMap ? "เรื่อง" : "ชื่อไฟล์", "c-name")}{head("size", "ขนาด", "c-size")}{head("video", "Video", "c-video")}{head("audio", "Audio", "c-a")}{head("subs", "Subtitle", "c-s")}{head("status", "สภาพไฟล์", "c-st")}
         </tr></thead>
         <tbody>
-          {rows.map((m) => {
-            const k = kindOf(m, p.reminder);
-            const src = thumbUrl(m.thumb);
-            return (
-              <tr key={m.id} className={(m.id === p.selId ? "sel" : "") + (p.multi?.has(m.id) ? " multi" : "") + (m.missing ? " missing" : "")} {...kb(() => p.onSel(m.id))} aria-selected={m.id === p.selId} data-mid={m.id}>
-                {/* ชี้รูปขึ้นภาพใหญ่ ตัวเดียวกับหน้าจับคู่ปก (พี่กันสั่ง 9 พ.ย. 2569 "เอาเมาส์ชี้ที่รูป จะ popup ภาพขึ้นมาดู") */}
-                <td>{src ? <HoverBig src={src} ratio={m.coverAspect || 2 / 3} name={m.name}><img className={"th" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "") + (p.javMap ? " jav" : "")} style={p.javMap ? { aspectRatio: (m.coverAspect ?? 0) >= 1 ? m.coverAspect! : artRatio(m.coverAspect, true) } : undefined} src={src} alt="" loading="lazy" /></HoverBig> : <NoCoverTh m={m} on={p.showFrames} />}</td>
-                {(() => { const j = p.javMap?.[m.id]; return j ? (
-                  <td title={`${m.name}.${m.ext}`} data-jav-row>
-                    <div className="lvjav-code">{m.shownLink ? <LinkMark /> : null}<b>{j.code || m.name}</b>{j.releaseDate && <span className="small">วางขาย {j.releaseDate}</span>}</div>
-                    {(j.titleOrig || j.titleEn) && <div className="lvjav-ttl" lang={j.titleOrig ? "ja" : undefined}>{j.titleOrig || j.titleEn}</div>}
-                    <div className="small lvjav-meta">{j.actresses.length ? j.actresses.map((a) => actressLabel(a, p.javNameMode ?? "romaji")).join(", ") : "ไม่ระบุนักแสดง"}{j.studio ? <span>ค่าย {j.studio}</span> : null}</div>
-                    <div className="lvstars"><Stars m={m} /><LikeMark m={m} /></div>
-                  </td>
-                ) : <td><Hl text={m.name} used={p.used} head={m.shownLink ? <LinkMark /> : undefined} tail={<b className="lvext">.{m.ext}</b>} /><div className="lvstars"><Stars m={m} /><LikeMark m={m} /></div></td>; })()}
-                <td><span className="nw">{fmtSize(m.size)}</span></td>
-                <td className="lv-v" title={m.videoShort ?? undefined}><ChipRow items={videoChips(m.videoShort)} /></td>
-                <td className="lv-a" title={tracks(m.audio, true) || undefined}><ChipRow items={trackChips(m.audio, true)} /></td>
-                <td className="lv-s" title={tracks(m.subs, false) || undefined}><ChipRow items={trackChips(m.subs, false)} /></td>
-                <td style={{ whiteSpace: "nowrap" }}><span className="lvstat"><Badge kind={k} title={labelOf(m, p.reminder)} /><span className="lvword">{TABLE_LABEL[k]}</span></span></td>
-              </tr>
-            );
-          })}
+          {rows.map((m, i) => ((i >= a && i < b) || m.id === p.selId
+            ? <LvRow key={m.id} m={m} sel={m.id === p.selId} multi={!!p.multi?.has(m.id)} onSel={onSel} used={p.used} reminder={p.reminder} showFrames={p.showFrames} jav={p.javMap?.[m.id]} isJav={!!p.javMap} javNameMode={p.javNameMode} dep={dep} />
+            : <tr key={m.id} data-far><td colSpan={7} /></tr>))}
         </tbody>
       </table>
     </div>

@@ -5,7 +5,7 @@ import type { Movie } from "../../lib/api";
 import { thumbUrl } from "../../lib/api";
 import { useLongName } from "../../lib/longName";
 import { Hl, SIZES } from "./common";
-import { BookCard, SkelBook, perRowOf, useBookShared, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
+import { BookCard, ShelfRows, SkelBook, perRowOf, useBookShared, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
 
 /* ---------- ชั้นไม้ ---------- */
 /** ปกที่ชั้นวางใช้ตามที่เลือก ปกตั้งหรือปกนอน · เรื่องที่มีแบบเดียวขึ้นแบบนั้นเสมอ
@@ -65,13 +65,9 @@ export function ShelfGrid(p: GridProps) {
   }
   return (
     <div ref={ref} className={"size-" + p.size} data-shelf style={{ "--bw": `${bw}px` } as React.CSSProperties}>
-      {rows.map((row, i) => (
-        <div key={i} className="shelf">
-          {row.map((m, j) => m
+      <ShelfRows root={ref} rows={rows} selId={p.selId} rowH={bw * 1.5 + 96} draw={(m, j) => m
             ? <Book key={m.id} m={m} width={isWide(m) ? bookWidth(m, bw) : 0} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} {...shared} />
-            : <SkelBook key={"skel" + j} size={p.size} i={j} />)}
-        </div>
-      ))}
+            : <SkelBook key={"skel" + j} size={p.size} i={j} />} />
     </div>
   );
 }

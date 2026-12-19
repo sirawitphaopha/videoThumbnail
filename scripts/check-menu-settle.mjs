@@ -100,11 +100,13 @@ const navTo = (n) => `[...document.querySelectorAll("[data-navlist] button.nav")
 }
 // ⑤ ขยายเมนูซ้าย ชั้นวางเลื่อนตามเรื่องที่เลือก
 {
-  await p.waitForTimeout(600); await p.evaluate(() => { const l = [...document.querySelectorAll("[data-shelf] .book")].filter((e) => e.offsetParent); l[40].scrollIntoView({ block: "center" }); }); await p.waitForTimeout(400);
-  const box = await p.evaluate(() => { const l = [...document.querySelectorAll("[data-shelf] .book")].filter((e) => e.offsetParent), r = l[40].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 40]; }); await p.mouse.click(box[0], box[1]); await p.waitForTimeout(2600);
+  await p.waitForTimeout(600); await p.evaluate(() => { const w = [...document.querySelectorAll(".shelfwrap")].find((e) => e.offsetParent); w.scrollTop = w.scrollHeight * 0.45; }); await p.waitForTimeout(400);
+  const box = await p.evaluate(() => { const r = [...document.querySelectorAll("[data-shelf] .book")].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).filter((q) => q.top > 300 && q.bottom < innerHeight - 100).at(-2); return [r.left + r.width / 2, r.top + 40]; }); await p.mouse.click(box[0], box[1]); await p.waitForTimeout(2600);
   const watch = (act) => p.evaluate(async (code) => { const w = document.querySelector(".shelfwrap"), t0 = w.scrollTop; let max = 0, go = true; const tick = () => { max = Math.max(max, ...[...document.querySelectorAll(".ovthumb:not(.ovthumb-h)")].map((e) => Number(getComputedStyle(e).opacity))); if (go) requestAnimationFrame(tick); }; tick(); new Function(code)(); await new Promise((r) => setTimeout(r, 900)); go = false; return { เลื่อน: Math.round(w.scrollTop - t0), แถบ: Math.round(max * 100) / 100 }; }, act);
   await p.mouse.move(800, 5); const a = await watch("document.querySelector('.navtoggle').click()"), c = await watch("document.querySelector('.navtoggle').click()");
   check("ย่อขยายเมนูซ้าย ชั้นวางเลื่อนตามเอง แถบเลื่อนไม่โผล่", (a.เลื่อน !== 0 || c.เลื่อน !== 0) && a.แถบ === 0 && c.แถบ === 0, [a, c]);
+  // หมุนล้อทันทีหลังย่อเมนู ยังอยู่ในช่วงที่โปรแกรมเลื่อนให้ แถบต้องโผล่เพราะคนเลื่อน
+  const q = watch("document.querySelector('.navtoggle').click()"); await p.waitForTimeout(120); await p.mouse.move(900, 500); await p.mouse.wheel(0, 300); const e = await q; check("หมุนล้อทันทีหลังย่อเมนู แถบเลื่อนโผล่", e.แถบ > 0.3, e); await p.evaluate(() => document.querySelector(".navtoggle").click()); await p.waitForTimeout(2600);
   const d = await watch("document.querySelector('.shelfwrap').scrollTop += 300"); check("คนเลื่อนเอง แถบเลื่อนยังโผล่", d.แถบ > 0.5, d);
 }
 check("ไม่มีข้อผิดพลาดบนหน้า", errs.length === 0, errs.slice(0, 2));
