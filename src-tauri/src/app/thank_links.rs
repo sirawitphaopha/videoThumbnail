@@ -1,0 +1,197 @@
+//! ลิงก์ที่หน้าขอบคุณเปิดได้ รายการตายตัว หน้าจอส่งที่อยู่อื่นมาเปิดไม่ได้ (แยกจาก latest.rs BUGS ข้อ 732.1)
+
+/// ลิงก์ในหน้าขอบคุณ ข้อความบนการ์ดกับที่อยู่จริง · รับเฉพาะรายการนี้ หน้าจอส่งที่อยู่อื่นมาเปิดไม่ได้ (พี่กันสั่ง 9 พ.ย. 2569 "ลิงก์ที่ใส่ในการ์ดขอบคุณ ขอให้มันกดเปิดได้ที")
+pub(super) const THANK_LINKS: &[(&str, &str)] = &[
+    ("github.com/alexkay/spek", "https://github.com/alexkay/spek"),
+    (
+        "videohelp.com/software/Bitrate-Viewer",
+        "https://www.videohelp.com/software/Bitrate-Viewer",
+    ),
+    ("audacityteam.org", "https://www.audacityteam.org/"),
+    ("aegisub.org", "https://aegisub.org/"),
+    (
+        "github.com/SubtitleEdit/subtitleedit",
+        "https://github.com/SubtitleEdit/subtitleedit",
+    ),
+    ("mpv.io", "https://mpv.io/"),
+    (
+        "github.com/cubicibo/SUPer",
+        "https://github.com/cubicibo/SUPer",
+    ),
+    (
+        "github.com/TheGreatMcPain/BDSup2SubPlusPlus",
+        "https://github.com/TheGreatMcPain/BDSup2SubPlusPlus",
+    ),
+    // วิธีแยกไฟล์แบบ gMKVExtractGUI (BUGS ข้อ 130 พี่กันสั่ง "เอาอันนี้เข้าขอบคุณด้วยนะ")
+    (
+        "github.com/Gpower2/gMKVExtractGUI",
+        "https://github.com/Gpower2/gMKVExtractGUI",
+    ),
+    ("kodi.tv", "https://kodi.tv/"),
+    ("jellyfin.org", "https://jellyfin.org/"),
+    ("claude.ai", "https://claude.ai/"),
+    ("ffmpeg.org", "https://ffmpeg.org/"),
+    ("mkvtoolnix.download", "https://mkvtoolnix.download/"),
+    ("mediaarea.net", "https://mediaarea.net/en/MediaInfo"),
+    ("xiph.org/flac", "https://xiph.org/flac/"),
+    ("lame.sourceforge.io", "https://lame.sourceforge.io/"),
+    ("opus-codec.org", "https://opus-codec.org/"),
+    ("wavpack.com", "https://www.wavpack.com/"),
+    ("github.com/nu774/qaac", "https://github.com/nu774/qaac"),
+    ("monkeysaudio.com", "https://www.monkeysaudio.com/"),
+    ("thbeck.de/Tak", "http://www.thbeck.de/Tak/Tak.html"),
+    (
+        "github.com/strukturag/libheif",
+        "https://github.com/strukturag/libheif",
+    ),
+    (
+        "bitbucket.org/multicoreware/x265_git",
+        "https://bitbucket.org/multicoreware/x265_git",
+    ),
+    ("aomedia.org", "https://aomedia.org/"),
+    (
+        "videolan.org",
+        "https://www.videolan.org/projects/dav1d.html",
+    ),
+    (
+        "chromium.googlesource.com/webm/libwebp",
+        "https://chromium.googlesource.com/webm/libwebp",
+    ),
+    ("microsoft.com", "https://www.microsoft.com/"),
+    ("rust-lang.org", "https://www.rust-lang.org/"),
+    (
+        "github.com/fifonik/FFBitrateViewer",
+        "https://github.com/fifonik/FFBitrateViewer",
+    ),
+    ("claude.com/claude-code", "https://claude.com/claude-code"),
+    ("typescriptlang.org", "https://www.typescriptlang.org/"),
+    ("vite.dev", "https://vite.dev/"),
+    ("crates.io", "https://crates.io/"),
+    ("simpleicons.org", "https://simpleicons.org/"),
+    ("icons8.com", "https://icons8.com/"),
+    ("commons.wikimedia.org", "https://commons.wikimedia.org/"),
+    ("tauri.app", "https://tauri.app/"),
+    ("react.dev", "https://react.dev/"),
+    ("lucide.dev", "https://lucide.dev/"),
+    (
+        "github.com/image-rs/image",
+        "https://github.com/image-rs/image",
+    ),
+    (
+        "fonts.google.com/specimen/Sarabun",
+        "https://fonts.google.com/specimen/Sarabun",
+    ),
+    // ระบบ OCR ซับรูป (แผน OCR ขั้น 12 · BUGS ข้อ 143)
+    (
+        "github.com/PaddlePaddle/PaddleOCR",
+        "https://github.com/PaddlePaddle/PaddleOCR",
+    ),
+    ("onnxruntime.ai", "https://onnxruntime.ai/"),
+    (
+        "github.com/tesseract-ocr/tesseract",
+        "https://github.com/tesseract-ocr/tesseract",
+    ),
+    (
+        "github.com/LibreOffice/dictionaries",
+        "https://github.com/LibreOffice/dictionaries",
+    ),
+    // ตัวตัดคำไทย (BUGS ข้อ 236.11)
+    ("github.com/preedep/kham", "https://github.com/preedep/kham"),
+    (
+        "github.com/PyThaiNLP/nlpo3",
+        "https://github.com/PyThaiNLP/nlpo3",
+    ),
+    // การ์ดคลังหนังผู้ใหญ่กับฟอนต์หัวข้อที่เพิ่มบนเครื่องคลาวด์รุ่น 0.13.x โดยไม่ได้เติมที่นี่ ปุ่มบนการ์ดขึ้นว่าไม่รู้จักลิงก์ (เทสเจอบนเครื่องบ้าน BUGS ข้อ 500)
+    (
+        "github.com/stashapp/CommunityScrapers",
+        "https://github.com/stashapp/CommunityScrapers",
+    ),
+    (
+        "github.com/metatube-community/metatube-sdk-go",
+        "https://github.com/metatube-community/metatube-sdk-go",
+    ),
+    (
+        "github.com/javinizer/Javinizer",
+        "https://github.com/javinizer/Javinizer",
+    ),
+    (
+        "github.com/javinizer/javinizer-go",
+        "https://github.com/javinizer/javinizer-go",
+    ),
+    ("r18.dev", "https://r18.dev/"),
+    ("javdb.com", "https://javdb.com/"),
+    ("javbus.com", "https://www.javbus.com/"),
+    ("javlibrary.com", "https://www.javlibrary.com/"),
+    // เว็บที่ตัวดึงข้อมูลเรียกจริง เพิ่มบนหน้าขอบคุณ (BUGS ข้อ 584.105)
+    ("jav321.com", "https://www.jav321.com/"),
+    ("libredmm.com", "https://www.libredmm.com/"),
+    ("aventertainments.com", "https://www.aventertainments.com/"),
+    ("dl.getchu.com", "https://dl.getchu.com/"),
+    ("adult.contents.fc2.com", "https://adult.contents.fc2.com/"),
+    ("1pondo.tv", "https://www.1pondo.tv/"),
+    ("caribbeancom.com", "https://www.caribbeancom.com/"),
+    ("my.tokyo-hot.com", "https://my.tokyo-hot.com/"),
+    ("pics.dmm.co.jp", "https://www.dmm.co.jp/"),
+    ("xcity.jp", "https://xcity.jp/"),
+    ("av-channel.com", "https://www.av-channel.com/"),
+    ("minnano-av.com", "https://www.minnano-av.com/"),
+    ("av-wiki.net", "https://av-wiki.net/"),
+    // เครดิต JavSP ชุดเทสแกะรหัส (BUGS ข้อ 584.137)
+    ("github.com/Yuukiy/JavSP", "https://github.com/Yuukiy/JavSP"),
+    ("mgstage.com", "https://www.mgstage.com/"),
+    (
+        "fonts.google.com/specimen/Fraunces",
+        "https://fonts.google.com/specimen/Fraunces",
+    ),
+    (
+        "fonts.google.com/specimen/Gloock",
+        "https://fonts.google.com/specimen/Gloock",
+    ),
+    (
+        "fonts.google.com/specimen/DM+Serif+Display",
+        "https://fonts.google.com/specimen/DM+Serif+Display",
+    ),
+    // ตัวเทสและตัวดูแลโค้ด (BUGS ข้อ 732.1)
+    (
+        "github.com/rust-lang/rust-clippy",
+        "https://github.com/rust-lang/rust-clippy",
+    ),
+    ("prettier.io", "https://prettier.io/"),
+    ("oxc.rs", "https://oxc.rs/"),
+    ("playwright.dev", "https://playwright.dev/"),
+    ("github.com/casey/just", "https://github.com/casey/just"),
+    (
+        "github.com/proptest-rs/proptest",
+        "https://github.com/proptest-rs/proptest",
+    ),
+    ("vitest.dev", "https://vitest.dev/"),
+    ("fast-check.dev", "https://fast-check.dev/"),
+    ("nexte.st", "https://nexte.st/"),
+    (
+        "github.com/taiki-e/cargo-llvm-cov",
+        "https://github.com/taiki-e/cargo-llvm-cov",
+    ),
+    ("mutants.rs", "https://mutants.rs/"),
+    ("rustsec.org", "https://rustsec.org/"),
+    (
+        "github.com/EmbarkStudios/cargo-deny",
+        "https://github.com/EmbarkStudios/cargo-deny",
+    ),
+    (
+        "github.com/bnjbvr/cargo-machete",
+        "https://github.com/bnjbvr/cargo-machete",
+    ),
+    ("knip.dev", "https://knip.dev/"),
+    ("jscpd.dev", "https://jscpd.dev/"),
+    (
+        "github.com/crate-ci/typos",
+        "https://github.com/crate-ci/typos",
+    ),
+];
+
+pub(super) fn thank_url(link: &str) -> Option<&'static str> {
+    THANK_LINKS
+        .iter()
+        .find(|(k, _)| *k == link)
+        .map(|(_, u)| *u)
+}

@@ -28,7 +28,7 @@ await open();
 const st = await q(`return { on: document.querySelector('${G} [data-style].on')?.dataset.style, inHead: !!document.querySelector('${G} .plothead [data-style=bars]'), inTop: !!document.querySelector('${G} .agctl [data-style]'), labels: [...document.querySelectorAll('${G} .plothead [data-style]')].map(b => b.innerText.trim()) }`);
 check("ข้อ 12 เปิดมาเป็นแบบหลัก (ค่าเดิมที่จำเส้นละเอียดไว้ก็เปลี่ยนเป็นแบบหลัก) · ปุ่มแบบย้ายจากแถวบนลงหัวการ์ด · ชื่อปุ่มไม่มีคำว่า Audacity", st.on === "aud" && st.inHead && !st.inTop && !st.labels.some((l) => /Audacity/.test(l)), JSON.stringify(st));
 const lg = await q(`const l = document.querySelector('${G} .agfoot .lg'); return { txt: l?.innerText.replace(/\\s+/g, ' '), info: !!l?.querySelector('button'), peak: [...document.querySelectorAll('${G} .lane, ${G} [data-lanes] .lname, ${G} [data-lanes]')].map(x => x.innerText).join(' ').match(/(ยอด|ดังสุด) [−-]?[\\d.]+ dB/)?.[0] }`);
-check("ข้อ 11 ป้ายสีเขียน ดังสุด (Peak) กับ ดังเฉลี่ย (RMS) มีปุ่ม ⓘ · ใต้ชื่อช่องเขียน ดังสุด ไม่ใช่ ยอด · หมายเหตุแบบตามโปรแกรม Audacity ใต้กราฟ", /ดังสุด \(Peak\)/.test(lg.txt ?? "") && /ดังเฉลี่ย \(RMS\)/.test(lg.txt ?? "") && /Audacity/.test(lg.txt ?? "") && lg.info && /^ดังสุด/.test(lg.peak ?? ""), JSON.stringify(lg));
+check("ข้อ 11 ป้ายสีเขียน ดังสุด (Peak) กับ ดังเฉลี่ย (RMS) มีปุ่ม ⓘ · ใต้ชื่อช่องเขียน ดังสุด ไม่ใช่ ยอด · หมายเหตุแบบตามโปรแกรม Audacity ใต้กราฟ", /ดังสุด \(Peak\)/.test(lg.txt ?? "") && /ดังเฉลี่ย \(RMS\)/.test(lg.txt ?? "") && /Audacity/.test(lg.txt ?? "") && lg.info && (lg.peak ?? "").startsWith("ดังสุด"), JSON.stringify(lg));
 await c.shot(`${OUT}/12-หัวการ์ดปุ่มแบบรูปคลื่น.png`, `${G} .plothead`, 4);
 await c.shot(`${OUT}/11-ป้ายสีดังสุดดังเฉลี่ย.png`, `${G} .agfoot`, 4);
 await c.shot(`${OUT}/12-รูปคลื่นแบบหลัก.png`, `${G} [data-plot]`, 0);
@@ -66,8 +66,12 @@ await c.click(`${G} [data-ovtoggle]`); await sleep(800);
 const f1 = await q(`return { fold: !!document.querySelector('${G} [data-ovfold]'), ovw: !!document.querySelector('${G} [data-ovw]'), h: Math.round(document.querySelector('${G} [data-lanes] canvas').getBoundingClientRect().height) }`);
 check("ข้อ 17 กดพับแล้วเหลือแถบบางมีปุ่มกาง กราฟได้ที่สูงเพิ่ม", f1.fold && !f1.ovw && f1.h > h0, `สูง ${h0} → ${f1.h}`);
 await c.shot(`${OUT}/17-พับแถบภาพรวม.png`, `${G} .plotstick`, 4);
+// เปิดโปรแกรมใหม่ พับหรือกางตามค่าในหน้าตั้งค่า ไม่ใช่ค่าที่กดล่าสุด (BUGS ข้อ 50 lib/ovFold.ts)
+const ovWas = await q("return localStorage.getItem('graph-ov-start')");
+await q("localStorage.setItem('graph-ov-start', 'fold')");
 await c.evaluate("location.hash = ''; location.reload()"); await sleep(3000); await open();
-check("ข้อ 17 ปิดเปิดหน้าใหม่ยังจำค่าพับไว้", await q(`return !!document.querySelector('${G} [data-ovfold]')`));
+await q(ovWas === null ? "localStorage.removeItem('graph-ov-start')" : `localStorage.setItem('graph-ov-start', ${JSON.stringify(ovWas)})`);
+check("ข้อ 17 ตั้งให้พับตอนเปิดโปรแกรม เปิดใหม่แล้วแถบภาพรวมพับอยู่ (ข้อ 50)", await q(`return !!document.querySelector('${G} [data-ovfold]')`));
 await c.click(`${G} [data-ovtoggle]`); await sleep(500);
 check("ข้อ 17 กดกางแล้วแถบภาพรวมกลับมา", await q(`return !!document.querySelector('${G} [data-ovw]')`));
 

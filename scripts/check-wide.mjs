@@ -78,7 +78,7 @@ await shot("01-หน้าครอป-ตามรูปเดิม.png", "[d
 await c.evaluate("document.querySelector('[data-use]').click()");
 await waitFor("return !document.querySelector('[data-crop]') && !!document.querySelector('[data-pp]')", 15000); await sleep(600);
 const card = await text("[data-card=poster]");
-const pp = await q("const p = document.querySelector('[data-pp]'); return [p.clientWidth, p.clientHeight]");
+const pp = await q("const p = document.querySelector('[data-pp]'); return [p.naturalWidth, p.naturalHeight]"); // ขนาดรูปจริง ไม่ใช่กล่อง จอ 2K กล่องสูงกว่ากว้างทั้งที่รูปเป็นแนวนอน (BUGS ข้อ 742)
 check("ใช้รูปแล้ว การ์ดรูปบอก 1500 กว้าง คงสัดส่วน และ ใช้ตามรูปเดิม · รูปตัวอย่างเป็นแนวนอน", card.includes("1500 × " + Math.round(1500 / AR)) && card.includes("ใช้ตามรูปเดิม ไม่ตัด") && pp[0] > pp[1], `${card} · ${pp.join(" × ")}`);
 await shot("02-การ์ดรูป-แนวนอน.png", "[data-card=poster]");
 await c.evaluate("document.querySelector('[data-start]').click()");

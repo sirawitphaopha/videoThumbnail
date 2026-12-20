@@ -76,7 +76,7 @@ try {
   // หน้าซับไตเติลเปิดซับตัวหนังสือในตัวแก้ซับ (ไม่ใช่ตัวดูซับ) สลับแทร็กแล้วต้องไม่ส่ง subdoc_open ดึงซับจากหนังใหม่ (เจอด้วยตัวนับจริง BUGS ข้อ 361.3)
   // ตัวดูซับตัวหนังสือในหน้าเสียงและซับ (359.3 ที่จำ sub_text · 359.6 ภาพหนัง คลื่น ความถี่) เปิดจากหน้าต่างของหน้าเสียงและซับ ยังไม่มีทางลัดให้ตัวตรวจ ลองด้วยมือ
   const seReady = "const s = document.querySelector('[data-subedit]'); return !!s && s.hasAttribute('data-se-kind') && s.getAttribute('aria-busy') !== 'true';";
-  await nav("ซับไตเติล"); await sleep(600);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(600);
   await q(`window.__subClear(); window.__subOpen(${js(SUBMKV)}); return 1;`);
   await waitFor("return (window.__subTracks?.()?.list ?? []).length > 1;", 30000);
   check("361.3 ดาวเหนือมีซับตัวหนังสือสองแทร็ก แทร็กแรกเปิดในตัวแก้ซับ", await waitFor(seReady, 30000), js(await q("return window.__subTracks?.();")));
@@ -127,8 +127,9 @@ try {
     await q("location.reload(); return 1;").catch(() => null); await sleep(4000); c = await connect(); await sleep(1500);
     await waitFor("return !!document.querySelector('[data-navbar]');", 30000);
     await nav("ชั้นวางหนัง");
+    // ชั้นวางวาดเฉพาะแถวใกล้จอตั้งแต่ข้อ 715 จำนวนปกบนจอขึ้นกับขนาดหน้าต่าง ไม่ใช่จำนวนเรื่อง (แก้ข้อ 729.2)
     // รอปกขึ้นก่อน (รอบแรกกดเร็วไปหลังรีโหลด ชั้นวางยังไม่ขึ้น ตัวตรวจล้ม BUGS ข้อ 361.3)
-    check("359.9 ชั้นวางขึ้นหนังจากโฟลเดอร์ทดสอบ", await waitFor("return document.querySelectorAll('.shelfwrap .book').length > 20;", 40000)); await sleep(800);
+    check("359.9 ชั้นวางขึ้นหนังจากโฟลเดอร์ทดสอบ", await waitFor("return document.querySelectorAll('.shelfwrap .book').length >= 4;", 40000)); await sleep(800);
     const box = "document.querySelector('.shelfwrap')";
     const seen = `const w = ${box}, el = document.querySelector('[data-mid].sel, [data-mid][aria-selected=true]'); if (!w || !el) return { top: w?.scrollTop ?? null, sel: false }; const a = w.getBoundingClientRect(), r = el.getBoundingClientRect(); return { top: Math.round(w.scrollTop), sel: true, inView: r.bottom > a.top && r.top < a.bottom };`;
     await q(`const w = ${box}; w.scrollTop = (w.scrollHeight - w.clientHeight) * 0.7; return 1;`); await sleep(500);

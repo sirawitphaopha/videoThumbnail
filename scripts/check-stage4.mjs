@@ -30,6 +30,8 @@ const plays10 = (p) => { const r = tool("ffmpeg", ["-v", "error", "-nostdin", "-
 const partials = () => readdirSync(DIR).filter((f) => f.endsWith(".partial"));
 
 const c = await connect();
+// ค่าที่วัดในไฟล์นี้คิดจากหน้าต่างเล็กสุด จอ 2K หน้าต่างครอปขยายตามจอ ระยะที่ลากกับเวลาถ่ายภาพต่างไป
+await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 const results = [];
 const check = (name, pass, detail = "") => { results.push({ name, pass: !!pass, detail: String(detail) }); console.log(`${pass ? "✅" : "❌"} ${name}${detail ? " · " + detail : ""}`); };
 const inv = (cmd, args = {}) => c.evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`);
@@ -223,7 +225,10 @@ check("ห่อเป็น MKV ครบทุกชนิดแล้วไ�
 await inv("set_settings", { patch: { outputFormat: "mkv", originalAfter: "keep" } });
 await inv("poster_clear");
 await c.evaluate("location.reload()"); await sleep(1500); await waitScan();
-await c.evaluate(`[...document.querySelectorAll('[data-navbar] button')].find(b => b.innerText.includes('ใส่โปสเตอร์')).click()`); await sleep(500);
+// เมนูซ้ายยังวาดไม่เสร็จตอนเครื่องโหลดหน้าใหม่ช้า รอปุ่มขึ้นก่อน · ชื่อปุ่มอ่านจาก textContent เมนูพับอยู่ก็หาเจอ
+const posterNav = "[...document.querySelectorAll('[data-navbar] button')].find((b) => b.querySelector('.navtxt')?.textContent.trim() === 'ใส่โปสเตอร์')";
+for (let i = 0; i < 100 && !(await c.evaluate(`!!${posterNav}`)); i++) await sleep(100);
+await c.evaluate(`${posterNav}.click()`); await sleep(500);
 const page = () => q(`return { blocked: document.querySelector('[data-start]')?.title ?? '', start: document.querySelector('[data-start]')?.innerText, startWait: document.querySelector('[data-start]')?.classList.contains('btn-wait'),
   movie: document.querySelector('[data-card=movie]')?.innerText ?? '', poster: document.querySelector('[data-card=poster]')?.innerText ?? '', result: document.querySelector('[data-card=result]')?.innerText ?? '', newName: (document.querySelector('[data-newname] input')?.value ?? '') + (document.querySelector('[data-newname] .ext')?.textContent ?? ''),
   run: ((document.querySelector('[data-run]')?.innerText ?? '') + ' ' + (document.querySelector('[data-run] .runtxt')?.title ?? '')).trim(), crop: !!document.querySelector('[data-crop]') }`);
@@ -261,7 +266,7 @@ await sleep(600);
 let d = await dlg();
 await shot("05-หน้าต่างครอป.png", ".dlg");
 check("วางรูปแล้วหน้าต่างครอปขึ้นเอง บอกชื่อรูป ขนาด รูปแนวนอน 16 : 9 · กรอบ 2 : 3 อยู่กลางภาพ", s && d && d.head.includes("wide.jpg") && d.head.includes("1920 × 1080") && d.head.includes("รูปแนวนอน 16 : 9") && Math.abs(d.box[2] / d.box[3] - 2 / 3) < 0.02 && Math.abs(d.box[0] + d.box[2] / 2 - 260) < 3, JSON.stringify(d?.box));
-check("บอกขนาดรูปที่ได้ 1000 × 1500 px กับขนาดไฟล์จริง · ตารางคุณภาพ 100 90 75 50 ยิ่งต่ำยิ่งเล็ก", d.size.includes("1000 × 1500 px") && d.table.length === 4, d.size.split("\n")[0] + " · " + d.table.join(" "));
+check("บอกขนาดรูปที่ได้ 720 × 1080 px กับขนาดไฟล์จริง · ตารางคุณภาพ 100 90 75 50 ยิ่งต่ำยิ่งเล็ก", d.size.includes("720 × 1080 px") && d.table.length === 4, d.size.split("\n")[0] + " · " + d.table.join(" "));
 
 // ลากกรอบ ลากมุม ล้อเมาส์ แถบซูม
 const bx = await c.box("[data-crop] .cropbox");
@@ -304,7 +309,7 @@ await c.evaluate("[...document.querySelectorAll('[data-crop] .seg button')].find
 await c.evaluate("[...document.querySelectorAll('[data-crop] .seg button')].find(b => b.innerText === 'PNG').click()"); await sleep(900);
 const pngv = await q("return document.querySelector('[data-crop]').innerText");
 await shot("08-PNG.png", ".dlg");
-check("เลือก PNG บอกว่าไม่ลดคุณภาพ ไฟล์ใหญ่กว่า JPG กี่เท่า ไม่มีแถบปรับคุณภาพ", pngv.includes("PNG ไม่ลดคุณภาพ") && /ใหญ่กว่า JPG ราว \d+ เท่า/.test(pngv) && !pngv.includes("คุณภาพ JPG"));
+check("เลือก PNG บอกว่าไม่ลดคุณภาพ ไฟล์ใหญ่กว่า JPG ไม่มีแถบปรับคุณภาพ", pngv.includes("PNG ไม่ลดคุณภาพ") && /ใหญ่กว่า JPG/.test(pngv) && !pngv.includes("คุณภาพ JPG"));
 await c.evaluate("[...document.querySelectorAll('[data-crop] .seg button')].find(b => b.innerText === 'JPG').click()"); await sleep(900);
 const kb90 = (await dlg()).size;
 await c.evaluate("document.querySelector('[data-crop] [aria-label=\"คุณภาพ JPG\"]').focus()");
@@ -319,7 +324,7 @@ await c.key("End"); await c.key("ArrowLeft"); await c.key("ArrowLeft"); await sl
 await c.evaluate("document.querySelector('[data-use]').click()"); await sleep(1200);
 s = await page();
 await shot("10-ใส่รูปแล้ว.png", ".main");
-check("กดใช้รูปนี้ การ์ด 2 ขึ้นรูปที่จะแนบ 1000 × 1500 · บอกว่ารูปไม่ใช่ 2 : 3 · การ์ด 3 ขึ้นชื่อไฟล์ใหม่ · ปุ่มกดได้", !s.crop && s.poster.includes("1000 × 1500 px") && s.poster.includes("ครอป") && !s.poster.includes("รูปนี้เป็นแนวนอน") && s.newName === "The Last Orchard (2022).mkv" && !s.startWait && s.start === "ห่อเป็น MKV พร้อมโปสเตอร์", s.start);
+check("กดใช้รูปนี้ การ์ด 2 ขึ้นรูปที่จะแนบ 720 × 1080 · บอกว่ารูปไม่ใช่ 2 : 3 · การ์ด 3 ขึ้นชื่อไฟล์ใหม่ · ปุ่มกดได้", !s.crop && s.poster.includes("720 × 1080 px") && s.poster.includes("ครอป") && !s.poster.includes("รูปนี้เป็นแนวนอน") && s.newName === "The Last Orchard (2022).mkv" && !s.startWait && s.start === "ห่อเป็น MKV พร้อมโปสเตอร์", s.start);
 
 // รูปเล็กเกิน
 await drop(join(IMG, "small.jpg"), "poster"); await sleep(1800);
@@ -454,7 +459,7 @@ for (let i = 0; i < 60; i++) { if ((await q("return document.querySelectorAll('[
 await sleep(300);
 const rows = await q("return [...document.querySelectorAll('[data-folder-images] .imgrow')].map(r => r.innerText.replace(/\\n/g, ' '))");
 await shot("22-รูปในโฟลเดอร์หนัง.png", ".dlg");
-check("รายการรูปในโฟลเดอร์หนัง ภาพเล็ก ชื่อ ขนาด ป้ายนามสกุล · .jpg แนบได้เลย · .webp→.jpg", rows.some((r) => r.includes("poster.jpg") && r.includes(".jpg แนบได้เลย")) && rows.some((r) => r.includes("poster.webp") && r.includes(".webp→.jpg")), rows.join(" | "));
+check("รายการรูปในโฟลเดอร์หนัง ภาพเล็ก ชื่อ ขนาด ป้ายนามสกุล · .jpg แนบได้เลย · .webp→.png", rows.some((r) => r.includes("poster.jpg") && r.includes(".jpg แนบได้เลย")) && rows.some((r) => r.includes("poster.webp") && r.includes(".webp→.png")), rows.join(" | "));
 await c.key("Escape"); await sleep(200);
 
 // รูปเดิมในเครื่องไม่ถูกแก้

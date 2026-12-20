@@ -19,8 +19,12 @@ const nav = (t) => q(`[...document.querySelectorAll("[data-navbar] button")].fin
 await nav("ตั้งค่า"); await sleep(600);
 await q(`[...document.querySelectorAll("button,a,li")].filter((x) => !x.closest("[data-navbar]")).find((x) => x.textContent.trim() === "บรรทัดโค้ด")?.click(); return 1;`);
 const t = await waitFor("return !!document.querySelector('[data-lines-chart] path') && !document.querySelector('[data-lines-empty]');", 30000);
+// รายชื่อกลุ่มอยู่ในกล่องตัวกรอง กดเปิดก่อนนับ แล้วกดปิด
+const filterBtn = () => q("document.querySelector('[data-lines-filterbtn]')?.click(); return 1;");
+await filterBtn(); await sleep(400);
 const info = await q(`const last = document.querySelector('[data-lines-last]')?.innerText.replace(/\\s+/g, ' ') ?? '';
   return { last: last.slice(0, 160), paths: document.querySelectorAll('[data-lines-chart] path').length, groups: document.querySelectorAll('[data-lines-group]').length, rows: document.querySelectorAll('[data-lines] table tbody tr, [data-lines-table] tbody tr, table tbody tr').length };`);
+await filterBtn();
 check("160 โปรแกรมจริง หัวข้อบรรทัดโค้ดขึ้นตัวเลขสรุป กราฟ และกลุ่ม", t >= 0 && /[0-9]/.test(info.last) && info.paths > 0 && info.groups >= 9, JSON.stringify(info));
 check(`160 โปรแกรมจริง ตัวเลขล่าสุดเป็นรุ่น ${VER}`, VER_RE.test(info.last) || VER_RE.test(await q("return document.querySelector('[data-lines]')?.innerText ?? document.body.innerText;")), info.last);
 

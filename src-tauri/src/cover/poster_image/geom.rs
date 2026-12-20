@@ -24,7 +24,7 @@ pub struct Geometry {
     /// ปรับเอียงกี่องศา ตามเข็มนาฬิกา ทำหลังหมุนและพลิก ขยายภาพให้เต็มกรอบไม่มีมุมว่าง (แผนจับคู่รูปปก · หน้าจออื่นไม่ส่งค่านี้ได้ 0)
     #[serde(default)]
     pub tilt: f64,
-    /// ตอนตัดให้พอดี "wide" กรอบ 16 : 9 ได้รูป 1920 × 1080 · ว่าง กรอบ 2 : 3 แบบเดิม (ปกนอนของระบบจับคู่รูปปก)
+    /// ตอนตัดให้พอดี "wide" กรอบ 16 : 9 ได้รูปไม่เกิน 1920 × 1080 · ว่าง กรอบ 2 : 3 แบบเดิม (ปกนอนของระบบจับคู่รูปปก)
     #[serde(default)]
     pub aspect: String,
 }
@@ -74,9 +74,29 @@ fn parse_color(s: &str) -> Rgb<u8> {
 /// ด้านยาวสูงสุดที่ยอมคงขนาดเดิมตอนปิดสวิตช์ย่อรูป · ใหญ่กว่านี้ย่อเป็นขนาดปกติ
 pub const KEEP_MAX: u32 = 6000;
 
-/// หมุน พลิก ครอปหรือเติมขอบ ทำเป็น 1000 × 1500 · คืนรูปกับขนาดส่วนที่ครอปจริงในรูปต้นฉบับ (พิกเซล)
-/// shrink = สวิตช์ ย่อรูปโปสเตอร์ที่ใหญ่เกิน ในหน้าตั้งค่า · ปิด รูปที่ใหญ่กว่า 1000 × 1500 คงความละเอียดเดิม สัดส่วนเดิม
-/// รูปที่เล็กกว่ายังขยายเป็น 1000 × 1500 ทั้งสองแบบ
+/// ย่อรูปเป็นขนาดที่ขอ · ขนาดเท่าเดิมคืนรูปเดิม ไม่คำนวณจุดภาพซ้ำให้เบลอ
+fn sized(img: RgbImage, w: u32, h: u32) -> RgbImage {
+    if img.dimensions() == (w, h) {
+        return img;
+    }
+    crate::app::imgresize::rgb(&img, w, h, crate::app::imgresize::Q::Sharp)
+}
+
+/// ย่อให้ด้านยาวไม่เกิน base คงสัดส่วน · เล็กกว่า base คงขนาดจริง
+fn cap_long(img: RgbImage, base: u32, shrink: bool) -> RgbImage {
+    let (w, h) = img.dimensions();
+    let long = w.max(h);
+    if !shrink || long <= base {
+        return img;
+    }
+    let k = base as f64 / long as f64;
+    let side = |v: u32| ((v as f64 * k).round() as u32).max(1);
+    sized(img, side(w), side(h))
+}
+
+/// หมุน พลิก ครอปหรือเติมขอบ · คืนรูปกับขนาดส่วนที่ครอปจริงในรูปต้นฉบับ (พิกเซล)
+/// shrink = สวิตช์ ย่อรูปโปสเตอร์ที่ใหญ่เกิน ในหน้าตั้งค่า · เปิด รูปที่ใหญ่กว่า 1000 × 1500 ย่อลง · ปิด คงความละเอียดเดิม
+/// 🔴 รูปที่เล็กกว่าไม่ขยาย เก็บขนาดจริงทุกแบบ ขยายแล้วรายละเอียดไม่เพิ่ม คนดูซูมเองได้ (พี่กันสั่ง 19 ธ.ค. 2569 BUGS ข้อ 735)
 pub fn render(src: &RgbImage, g: &Geometry, shrink: bool) -> (RgbImage, (u32, u32)) {
     let turned: RgbImage = match g.rotate % 360 {
         90 => imageops::rotate90(src),
@@ -98,53 +118,12 @@ pub fn render(src: &RgbImage, g: &Geometry, shrink: bool) -> (RgbImage, (u32, u3
     // รูปใหญ่มาก (ด้านยาวเกิน KEEP_MAX) ย่อเสมอแม้ปิดสวิตช์ · เติมขอบภาพพาโนรามาแล้วกรอบใหญ่เกินที่ JPG รับได้ (65,535 px) และกินหน่วยความจำหลายร้อย MB
     let shrink = shrink || w.max(h) > KEEP_MAX;
     if g.mode == "original" {
-        // ตามรูปเดิม ไม่ตัด ไม่เติมขอบ คงสัดส่วน ด้านยาวย่อหรือขยายเป็น 1500 เท่าด้านยาวของปก 2:3
-        // ปกแนวนอนจึงเป็นแนวนอน (พี่กัน 7 พ.ย. 2569 *"ถ้าเราเอาโปสเตอร์แบบเเนวนอนมา มันก็จะเเสดงเป็เเเนวนอนด้วยนะ"*)
-        let side = if shrink { OUT_H } else { OUT_H.max(w.max(h)) };
-        if side == w.max(h) {
-            return (turned, (w, h));
-        }
-        let scale = side as f64 / w.max(h) as f64;
-        let (nw, nh) = (
-            ((w as f64 * scale).round() as u32).max(1),
-            ((h as f64 * scale).round() as u32).max(1),
-        );
-        return (
-            crate::app::imgresize::rgb(&turned, nw, nh, crate::app::imgresize::Q::Sharp),
-            (w, h),
-        );
+        // ตามรูปเดิม ไม่ตัด ไม่เติมขอบ คงสัดส่วน ปกแนวนอนจึงเป็นแนวนอน
+        // (พี่กัน 7 พ.ย. 2569 *"ถ้าเราเอาโปสเตอร์แบบเเนวนอนมา มันก็จะเเสดงเป็เเเนวนอนด้วยนะ"*)
+        return (cap_long(turned, OUT_H, shrink), (w, h));
     }
     if g.mode == "pad" {
-        // ทั้งรูปอยู่ในกรอบ 2 : 3 ไม่ตัดส่วนไหนเลย ที่ว่างเติมสีขอบ · ไม่ย่อ กรอบใหญ่ตามรูปเดิม
-        let k = if shrink {
-            1.0
-        } else {
-            (w as f64 / OUT_W as f64)
-                .max(h as f64 / OUT_H as f64)
-                .max(1.0)
-        };
-        let (cw, ch) = (
-            (OUT_W as f64 * k).round() as u32,
-            (OUT_H as f64 * k).round() as u32,
-        );
-        let scale = (cw as f64 / w as f64).min(ch as f64 / h as f64);
-        let (nw, nh) = (
-            ((w as f64 * scale).round() as u32).clamp(1, cw),
-            ((h as f64 * scale).round() as u32).clamp(1, ch),
-        );
-        let small = if (nw, nh) == (w, h) {
-            turned
-        } else {
-            crate::app::imgresize::rgb(&turned, nw, nh, crate::app::imgresize::Q::Sharp)
-        };
-        let mut canvas = RgbImage::from_pixel(cw, ch, parse_color(&g.pad));
-        imageops::overlay(
-            &mut canvas,
-            &small,
-            ((cw - nw) / 2) as i64,
-            ((ch - nh) / 2) as i64,
-        );
-        return (canvas, (w, h));
+        return (pad_to_cover(turned, &g.pad, shrink), (w, h));
     }
     let cx = ((g.x.clamp(0.0, 1.0) * w as f64).round() as u32).min(w - 1);
     let cy = ((g.y.clamp(0.0, 1.0) * h as f64).round() as u32).min(h - 1);
@@ -152,38 +131,55 @@ pub fn render(src: &RgbImage, g: &Geometry, shrink: bool) -> (RgbImage, (u32, u3
     let ch = ((g.h.clamp(0.0, 1.0) * h as f64).round() as u32).clamp(1, h - cy);
     let part = imageops::crop_imm(&turned, cx, cy, cw, ch).to_image();
     if g.mode == "free" {
-        // ครอปละเอียดลากกรอบสัดส่วนไหนก็ได้ ด้านยาวเท่าปกปกติ อีกด้านตามสัดส่วนของกรอบ
+        // ครอปละเอียดลากกรอบสัดส่วนไหนก็ได้ รูปที่ได้สัดส่วนตามกรอบ
         // เดิมยัดลงกรอบ 2 : 3 เสมอ ภาพโดนยืดหรือบีบ ไม่ตรงกับตัวอย่าง (BUGS ข้อ 682.3)
         let base = if g.aspect == "wide" { WIDE_W } else { OUT_H };
-        let side = if shrink { base } else { base.max(cw.max(ch)) };
-        let k = side as f64 / cw.max(ch) as f64;
-        let (ow, oh) = (
-            ((cw as f64 * k).round() as u32).max(1),
-            ((ch as f64 * k).round() as u32).max(1),
-        );
-        return (
-            crate::app::imgresize::rgb(&part, ow, oh, crate::app::imgresize::Q::Sharp),
-            (cw, ch),
-        );
+        return (cap_long(part, base, shrink), (cw, ch));
     }
-    // ไม่ย่อ ส่วนที่ครอปใหญ่กว่า 1000 × 1500 คงขนาดเดิม (กรอบเป็น 2 : 3 อยู่แล้ว ปัดให้พอดี 2 : 3) · ปกนอนเทียบกับ 1920 × 1080 แบบเดียวกัน
-    // ปกนอนเฉพาะเมื่อกรอบที่ตัดเป็น 16 : 9 จริง (คลาดได้ 3%) · เดิมเชื่อค่า aspect อย่างเดียว กรอบ 2 : 3 ที่ติดค่าปกนอนมาถูกบีบลง 1920 × 1080 (AUDIT 12 พ.ย. 2569 ข้อ 8)
-    let wide = g.aspect == "wide"
-        && ((cw as f64 / ch as f64) / (WIDE_W as f64 / WIDE_H as f64) - 1.0).abs() < 0.03;
+    (fit_cover(part, g.aspect == "wide", shrink), (cw, ch))
+}
+
+/// ทั้งรูปอยู่ในกรอบ 2 : 3 ไม่ตัดส่วนไหนเลย ที่ว่างเติมสีขอบ · กรอบใหญ่ตามรูปเดิม เปิดสวิตช์ย่อได้ไม่เกิน 1000 × 1500
+fn pad_to_cover(img: RgbImage, color: &str, shrink: bool) -> RgbImage {
+    let (w, h) = img.dimensions();
+    let fit = (w as f64 / OUT_W as f64).max(h as f64 / OUT_H as f64);
+    let k = if shrink { fit.min(1.0) } else { fit };
+    let side = |v: u32| ((v as f64 * k).round() as u32).max(1);
+    let (cw, ch) = (side(OUT_W), side(OUT_H));
+    let scale = (cw as f64 / w as f64).min(ch as f64 / h as f64);
+    let nw = ((w as f64 * scale).round() as u32).clamp(1, cw);
+    let nh = ((h as f64 * scale).round() as u32).clamp(1, ch);
+    let small = sized(img, nw, nh);
+    let mut canvas = RgbImage::from_pixel(cw, ch, parse_color(color));
+    imageops::overlay(
+        &mut canvas,
+        &small,
+        ((cw - nw) / 2) as i64,
+        ((ch - nh) / 2) as i64,
+    );
+    canvas
+}
+
+/// ส่วนที่ตัดแล้วเป็นปก 2 : 3 หรือปกนอน 16 : 9 · ใหญ่เกินและเปิดสวิตช์ย่อได้ 1000 × 1500 หรือ 1920 × 1080 นอกนั้นคงขนาดจริง
+/// ปกนอนเฉพาะเมื่อกรอบที่ตัดเป็น 16 : 9 จริง (คลาดได้ 3%) · เดิมเชื่อค่า aspect อย่างเดียว กรอบ 2 : 3 ที่ติดค่าปกนอนมาถูกบีบลง 1920 × 1080 (AUDIT 12 พ.ย. 2569 ข้อ 8)
+fn fit_cover(part: RgbImage, wide: bool, shrink: bool) -> RgbImage {
+    let (cw, ch) = part.dimensions();
+    let wide =
+        wide && ((cw as f64 / ch as f64) / (WIDE_W as f64 / WIDE_H as f64) - 1.0).abs() < 0.03;
     let (bw, bh) = if wide {
         (WIDE_W, WIDE_H)
     } else {
         (OUT_W, OUT_H)
     };
-    let (ow, oh) = if !shrink && cw > bw {
-        (cw, ((cw as f64) * bh as f64 / bw as f64).round() as u32)
-    } else {
-        (bw, bh)
-    };
-    (
-        crate::app::imgresize::rgb(&part, ow, oh, crate::app::imgresize::Q::Sharp),
-        (cw, ch),
-    )
+    if shrink && cw > bw {
+        return sized(part, bw, bh);
+    }
+    // กรอบเป็นสัดส่วนปกอยู่แล้ว ต่างแค่จุดเดียวจากการปัดเศษไม่ต้องคำนวณภาพใหม่ทั้งใบ
+    let want = ((cw as f64 * bh as f64 / bw as f64).round() as u32).max(1);
+    if want.abs_diff(ch) <= 1 {
+        return part;
+    }
+    sized(part, cw, want)
 }
 
 /// กรอบ 16 : 9 ใหญ่สุดที่อยู่กลางรูป · ค่าเป็นสัดส่วนของรูปหลังหมุน

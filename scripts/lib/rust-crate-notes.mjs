@@ -131,6 +131,8 @@ export const CRATE_NOTES = {
   "block-buffer": [2, "พักข้อมูลเป็นก้อนให้ตัวคิด hash"],
   "crypto-common": [2, "ส่วนกลางของตัวคิด hash"],
   "generic-array": [2, "อาร์เรย์ขนาดคงที่ให้ตัวคิด hash"],
+  "hybrid-array": [2, "อาร์เรย์ขนาดคงที่ให้ตัวคิด hash รุ่นใหม่"],
+  "const-oid": [1, "รหัสประจำชนิดของตัวคิด hash"],
   "typenum": [1, "ตัวเลขระดับชนิดข้อมูล generic-array ใช้"],
   "cpufeatures": [2, "เช็กว่าซีพียูมีคำสั่งเร่งความเร็วไหม ตัวคิด hash ใช้"],
 

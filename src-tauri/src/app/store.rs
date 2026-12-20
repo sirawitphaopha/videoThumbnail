@@ -130,7 +130,7 @@ pub struct Settings {
     pub jav_fill_missing: bool,
     /// ส่งออก .nfo แล้วโหลดรูปนักแสดงลงโฟลเดอร์ .actors ข้างหนังแบบ Javinizer · ไม่ทับรูปเดิม (BUGS ข้อ 471.2 · app/javmeta/actors.rs)
     pub jav_actor_thumbs: bool,
-    /// หาปกความละเอียดสูงจาก XCITY กับ av-channel แทนปก FANZA กว้าง 800 จุด (BUGS ข้อ 475.4 · app/javmeta/fetch_hires.rs)
+    /// หาปกความละเอียดสูงจากที่เก็บรูปใหญ่ของ FANZA XCITY กับ av-channel แทนปก FANZA กว้าง 800 จุด (BUGS ข้อ 475.4 · app/javmeta/fetch_hires.rs)
     pub jav_hires_covers: bool,
     /// ดึงครบทุกเว็บเพื่อเก็บปกของทุกเว็บไว้ให้เลือกในหน้าตรวจทานปก ช้าลงแต่ได้ตัวเลือกครบ (BUGS ข้อ 476.5) · ปิดคือหยุดเมื่อช่องหลักครบแบบเดิม
     pub jav_cover_collect: bool,
@@ -151,110 +151,19 @@ pub struct Settings {
 #[path = "store_defaults.rs"]
 mod defaults;
 
-impl Settings {
-    /// ติ๊กทั้งข้างไฟล์หนังกับในโปรแกรม ได้สำเนาสองที่ · จับคู่อย่างเดียวติ๊กคู่กับแบบอื่นไม่เพิ่มไฟล์ โปรแกรมจำที่อยู่รูปต้นฉบับอยู่แล้วทุกแบบ
-    pub fn normalize_link_stores(&mut self) {
-        const STORES: [&str; 3] = ["beside", "app", "link"];
-        self.link_stores.retain(|s| STORES.contains(&s.as_str()));
-        if self.link_stores.is_empty() { self.link_stores = vec![self.link_store.clone()]; }
-        if let Some(main) = STORES.iter().find(|s| self.link_stores.iter().any(|x| x == *s)) { self.link_store = main.to_string(); }
-    }
-
-    pub fn also_app(&self) -> bool {
-        self.link_stores.iter().any(|x| x == "beside") && self.link_stores.iter().any(|x| x == "app")
-    }
-
-    /// ค่าที่อยู่นอกรายการที่รับ กลับเป็นค่าตั้งต้น ไม่ปล่อยค่ามั่วลงไฟล์
-    fn sanitize(mut self) -> Self {
-        let d = Settings::default();
-        let pick = |v: &str, ok: &[&str], dflt: &str| if ok.contains(&v) { v.to_string() } else { dflt.to_string() };
-        self.output_format = pick(&self.output_format, &["mkv", "mp4"], &d.output_format);
-        self.original_after = pick(&self.original_after, &["keep", "trash"], &d.original_after);
-        self.poster_format = pick(&self.poster_format, &["jpg", "png"], &d.poster_format);
-        self.default_check = pick(&self.default_check, &["quick", "full"], &d.default_check);
-        if !(1..=50).contains(&self.old_cover_keep) { self.old_cover_keep = d.old_cover_keep; }
-        if !(1..=720).contains(&self.snapshot_hours) { self.snapshot_hours = d.snapshot_hours; }
-        if !(1..=3650).contains(&self.snapshot_days) { self.snapshot_days = d.snapshot_days; }
-        self.cover_size = pick(&self.cover_size, &["s", "m", "l"], &d.cover_size);
-        self.view_mode = pick(&self.view_mode, &["grid", "table"], &d.view_mode);
-        self.jav_name_mode = pick(&self.jav_name_mode, &["romaji", "kanji", "both"], &d.jav_name_mode);
-        self.jav_romaji_style = pick(&self.jav_romaji_style, &["hepburn", "kunrei"], &d.jav_romaji_style);
-        // คู่ชื่อที่สั่งแยก ตัดช่องว่าง ตัวเล็ก ไม่ซ้ำ (BUGS ข้อ 518)
-        let mut seen = std::collections::BTreeSet::new();
-        self.jav_alias_no_merge = self.jav_alias_no_merge.iter().map(|k| k.trim().to_lowercase()).filter(|k| !k.is_empty() && seen.insert(k.clone())).collect();
-        // ป้ายคลังรับแค่สองค่า ค่าอื่นทิ้ง (เรื่องนั้นกลับไปแยกตามโฟลเดอร์)
-        self.jav_scope_override.retain(|k, v| !k.trim().is_empty() && (v == "adult" || v == "regular"));
-        // ช่องหรือเว็บที่ตัวดึงไม่รู้จักทิ้ง (AUDIT-2026-12-12 ข้อ 72)
-        self.jav_field_priority = crate::app::javmeta::merge::clean_priority(&self.jav_field_priority);
-        self.cover_orient = pick(&self.cover_orient, &["tall", "wide"], &d.cover_orient);
-        self.link_store = pick(&self.link_store, &["beside", "app", "link"], &d.link_store);
-        self.normalize_link_stores();
-        self.tone = pick(&self.tone, TONE_IDS, &d.tone);
-        self.link_board_images = pick(&self.link_board_images, &["list", "only"], &d.link_board_images);
-        self.link_board_movies = pick(&self.link_board_movies, &["list", "only"], &d.link_board_movies);
-        self.sub_player = pick(&self.sub_player, &["mpv", "aegisub"], &d.sub_player);
-        if self.extract_pattern.trim().is_empty() || self.extract_pattern.chars().count() > 200 { self.extract_pattern = d.extract_pattern.clone(); }
-        if !(50..=100).contains(&self.jpg_quality) { self.jpg_quality = d.jpg_quality; }
-        if ![0, 7, 30, 90].contains(&self.recheck_reminder_days) { self.recheck_reminder_days = d.recheck_reminder_days; }
-        // ค่ารูปกราฟกรองช่องต่อช่องเหมือนช่องอื่น ค่าผิดหลุดลงไฟล์แล้วบันทึกรูปกราฟพังทุกครั้ง (AUDIT ข้อ 130)
-        // ช่วงตามที่หน้าตั้งค่ารับ กว้าง 0 คือตามจอ ไม่งั้น 320 ถึง 8192 · DPI 1 ถึง 9600 · คุณภาพ 1 ถึง 100
-        let (g, gd) = (&mut self.graph_img, &d.graph_img);
-        g.format = pick(&g.format, &["png", "jpg", "webp", "heic", "tiff"], &gd.format);
-        g.subsampling = pick(&g.subsampling, &["444", "420"], &gd.subsampling);
-        g.compress = pick(&g.compress, &["fast", "default", "best"], &gd.compress);
-        g.dir_mode = pick(&g.dir_mode, &["beside", "folder"], &gd.dir_mode);
-        if g.bits != 8 && g.bits != 16 { g.bits = gd.bits; }
-        if g.width != 0 && !(320..=8192).contains(&g.width) { g.width = gd.width; }
-        if !(1..=9600).contains(&g.dpi) { g.dpi = gd.dpi; }
-        if !(1..=100).contains(&g.quality) { g.quality = gd.quality; }
-        // โฟลเดอร์ซ้ำ เทียบทั้งรายการ ไม่สนตัวพิมพ์ และไม่สนเครื่องหมาย \ หรือ / ท้าย · D:\หนัง กับ D:\หนัง\ คือที่เดียวกัน เก็บตัวแรก (AUDIT ข้อ 130)
-        // เดิม dedup_by ตัดเฉพาะตัวที่อยู่ติดกันและข้อความต้องเหมือนกันทุกตัว
-        let mut seen = std::collections::HashSet::new();
-        self.folders.retain(|f| !f.trim().is_empty() && seen.insert(folder_key(f)));
-        // โฟลเดอร์คลังหนังผู้ใหญ่กับโฟลเดอร์รูปปกตัดซ้ำแบบเดียวกัน (Gemini ชุดแรก BUGS ข้อ 592)
-        let mut seen = std::collections::HashSet::new();
-        self.adult_folders.retain(|f| !f.trim().is_empty() && seen.insert(folder_key(f)));
-        let mut seen = std::collections::HashSet::new();
-        self.jav_cover_folders.retain(|f| !f.trim().is_empty() && seen.insert(folder_key(f)));
-        self.hotkeys = clean_hotkeys(std::mem::take(&mut self.hotkeys));
-        self.frame_img = std::mem::take(&mut self.frame_img).sanitized();
-        self
-    }
-}
-
-/// กรองคีย์ลัดที่ตั้งเอง ไม่ปล่อยค่ามั่วลงไฟล์ (BUGS ข้อ 162.3)
-/// รหัสคำสั่งเป็นตัวเล็ก ตัวเลข จุด ขีด ยาวไม่เกิน 60 · ไม่เกิน 400 คำสั่ง · คำสั่งละไม่เกิน 4 คีย์ ไม่ซ้ำกัน
-/// คีย์เป็นตัวกด Ctrl Shift Alt ตามลำดับนี้ คั่นด้วย + แล้วตามด้วยชื่อปุ่ม (KeyboardEvent.code) เช่น Ctrl+Shift+KeyS F3 Numpad5
-pub fn clean_hotkeys(map: std::collections::BTreeMap<String, Vec<String>>) -> std::collections::BTreeMap<String, Vec<String>> {
-    let id_ok = |id: &str| !id.is_empty() && id.len() <= 60 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-');
-    let key_ok = |k: &str| {
-        let parts: Vec<&str> = k.split('+').collect();
-        let Some((code, mods)) = parts.split_last() else { return false };
-        let order = ["Ctrl", "Shift", "Alt"];
-        let mut last = -1i32;
-        for m in mods {
-            let Some(i) = order.iter().position(|o| o == m) else { return false };
-            if i as i32 <= last { return false; }
-            last = i as i32;
-        }
-        !code.is_empty() && code.len() <= 24 && code.chars().all(|c| c.is_ascii_alphanumeric()) && !["Control", "Shift", "Alt", "Meta"].iter().any(|x| code.starts_with(x))
-    };
-    map.into_iter().filter(|(id, _)| id_ok(id)).take(400).map(|(id, keys)| {
-        let mut seen = std::collections::HashSet::new();
-        let keys: Vec<String> = keys.into_iter().filter(|k| key_ok(k) && seen.insert(k.clone())).take(4).collect();
-        (id, keys)
-    }).collect()
-}
-
-/// ตัวเทียบโฟลเดอร์ซ้ำ ตัดช่องว่างกับเครื่องหมายคั่นท้าย แล้วเป็นตัวพิมพ์เล็ก · ใช้เทียบอย่างเดียว ค่าที่เก็บยังเป็นแบบที่พี่กันเลือก (ราก D:\ ต้องคง \ ไว้)
-pub fn folder_key(f: &str) -> String {
-    f.trim().trim_end_matches(['\\', '/']).to_lowercase()
-}
+#[path = "store_clean.rs"]
+mod clean;
 
 /// อ่านไฟล์แล้วได้ค่ามาจากไหน บอกหน้าจอให้รู้ว่าเกิดอะไรขึ้นตอนเปิด
 #[derive(Clone, Copy, Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub enum LoadedFrom { File, Backup, Defaults, New, Partial }
+pub enum LoadedFrom {
+    File,
+    Backup,
+    Defaults,
+    New,
+    Partial,
+}
 
 pub struct SettingsStore {
     path: PathBuf,
@@ -295,22 +204,34 @@ impl SettingsStore {
         } else {
             (Settings::default(), LoadedFrom::Defaults)
         };
-        Self { path, current: Mutex::new(s), loaded_from: from, reset_fields, recovered_folders: Default::default(), saved_once: Default::default() }
+        Self {
+            path,
+            current: Mutex::new(s),
+            loaded_from: from,
+            reset_fields,
+            recovered_folders: Default::default(),
+            saved_once: Default::default(),
+        }
     }
 
     /// ไฟล์ตั้งค่าเสียทั้งสองชุดแล้วรายชื่อโฟลเดอร์ว่าง เอาโฟลเดอร์คืนจากคลังหนัง (ช่อง root ของแต่ละเรื่อง) แทนการเริ่มชั้นเปล่า (AUDIT ข้อ 129)
     /// เดิมพี่กันต้องเพิ่มโฟลเดอร์ใหม่เอง แล้วการอ่านโฟลเดอร์ทิ้งเรื่องที่อยู่นอกโฟลเดอร์ที่ตั้ง ประวัติตรวจกับค่า hash ของเรื่องเหล่านั้นหายตาม
     /// เก็บในหน่วยความจำ ไม่เขียนไฟล์ ครั้งแรกที่พี่กันเปลี่ยนค่าใด ๆ รายชื่อนี้จะลงไฟล์ไปด้วย · คืนจำนวนโฟลเดอร์ที่ได้คืน
     pub fn recover_folders(&self, roots: impl IntoIterator<Item = String>) -> usize {
-        if self.loaded_from != LoadedFrom::Defaults { return 0; }
+        if self.loaded_from != LoadedFrom::Defaults {
+            return 0;
+        }
         let mut cur = self.current.lock_or_recover();
-        if !cur.folders.is_empty() { return 0; }
+        if !cur.folders.is_empty() {
+            return 0;
+        }
         let mut next = cur.clone();
         next.folders = roots.into_iter().collect();
         let next = next.sanitize();
         let n = next.folders.len();
         *cur = next;
-        self.recovered_folders.store(n, std::sync::atomic::Ordering::Relaxed);
+        self.recovered_folders
+            .store(n, std::sync::atomic::Ordering::Relaxed);
         n
     }
 
@@ -319,30 +240,50 @@ impl SettingsStore {
         let current_ok = read_settings(&self.path).is_some();
         // ไดรฟ์เต็มบอกตรง ๆ ว่าไดรฟ์ไหนเต็ม ไม่ใช่ข้อความของ Windows ภาษาอังกฤษ (BUGS ข้อ 88 ① · พี่กัน "ต้องบอกด้วยว่าตอนนี้ไดรฟ์เต็ม")
         // ขึ้นต้นด้วย DISK_FULL: ให้หน้าจอแยกแถบแจ้งแบบไดรฟ์เต็มได้
-        write_atomic(&self.path, &bytes, current_ok).map_err(|e| if crate::app::drives::is_disk_full(&e) {
-            format!("DISK_FULL:{}", crate::app::outfile::drive_letter(&self.path))
-        } else { format!("บันทึกการตั้งค่าไม่สำเร็จ: {e}") })?;
-        self.saved_once.store(true, std::sync::atomic::Ordering::Relaxed);
+        write_atomic(&self.path, &bytes, current_ok).map_err(|e| {
+            if crate::app::drives::is_disk_full(&e) {
+                format!(
+                    "DISK_FULL:{}",
+                    crate::app::outfile::drive_letter(&self.path)
+                )
+            } else {
+                format!("บันทึกการตั้งค่าไม่สำเร็จ: {e}")
+            }
+        })?;
+        self.saved_once
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     }
 
     /// จำว่าปิดตอนขยายเต็มจอไหม (BUGS ข้อ 89) · ค่าเดิมเท่ากันไม่เขียนไฟล์ · บันทึกไม่ได้ก็ปล่อยไป ไม่ขวางการปิดโปรแกรม
     pub fn remember_maximized(&self, v: bool) {
         let mut cur = self.current.lock_or_recover();
-        if cur.window_maximized == v { return; }
+        if cur.window_maximized == v {
+            return;
+        }
         let mut next = cur.clone();
         next.window_maximized = v;
-        if self.save(&next).is_ok() { *cur = next; }
+        if self.save(&next).is_ok() {
+            *cur = next;
+        }
     }
 
     /// ที่มาของการตั้งค่าที่หน้าจอควรรู้ตอนนี้ · บันทึกแล้วนับเป็นไฟล์ปกติ
     pub fn source_now(&self) -> LoadedFrom {
-        if self.saved_once.load(std::sync::atomic::Ordering::Relaxed) { LoadedFrom::File } else { self.loaded_from }
+        if self.saved_once.load(std::sync::atomic::Ordering::Relaxed) {
+            LoadedFrom::File
+        } else {
+            self.loaded_from
+        }
     }
 }
 
 pub fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("settings.json"))
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("settings.json"))
 }
 
 #[derive(Serialize)]
@@ -359,15 +300,23 @@ pub fn get_settings(store: State<'_, SettingsStore>) -> SettingsReply {
     SettingsReply {
         settings: store.current.lock_or_recover().clone(),
         loaded_from: store.source_now(),
-        recovered_folders: store.recovered_folders.load(std::sync::atomic::Ordering::Relaxed),
+        recovered_folders: store
+            .recovered_folders
+            .load(std::sync::atomic::Ordering::Relaxed),
     }
 }
 
 /// แก้การตั้งค่าเฉพาะช่องที่ส่งมา ช่องอื่นคงเดิม (ไม่ล้างช่องที่ไม่ได้ส่ง · data-integrity ข้อ ①)
 /// บันทึกลงไฟล์ทันที บันทึกไม่สำเร็จ = ค่าในหน่วยความจำไม่เปลี่ยน แล้วส่งข้อผิดพลาดกลับไปบอกหน้าจอ
 #[tauri::command]
-pub fn set_settings(app: tauri::AppHandle, store: State<'_, SettingsStore>, patch: Value) -> Result<Settings, String> {
-    let Value::Object(patch) = patch else { return Err("ค่าที่ส่งมาไม่ใช่ชุดการตั้งค่า".into()) };
+pub fn set_settings(
+    app: tauri::AppHandle,
+    store: State<'_, SettingsStore>,
+    patch: Value,
+) -> Result<Settings, String> {
+    let Value::Object(patch) = patch else {
+        return Err("ค่าที่ส่งมาไม่ใช่ชุดการตั้งค่า".into());
+    };
     // โปรแกรมเล่นที่จำไว้ล้างทุกครั้งที่บันทึกค่าตั้ง เปลี่ยนโปรแกรมเล่นแล้วต้องเลือกใหม่ (BUGS ข้อ 601.9.2 ⑤)
     crate::media::check::forget_auto_player();
     let mut cur = store.current.lock_or_recover();
@@ -375,19 +324,26 @@ pub fn set_settings(app: tauri::AppHandle, store: State<'_, SettingsStore>, patc
     // ค่าตั้งแปลงเป็นชุดข้อมูลเสมอ แต่ไม่ใช้ unwrap ตามราวกั้น (Gemini ชุดแรก BUGS ข้อ 592)
     let obj = merged.as_object_mut().ok_or("ชุดการตั้งค่าไม่ถูกต้อง")?;
     for (k, v) in patch {
-        if !obj.contains_key(&k) { return Err(format!("ไม่มีการตั้งค่าชื่อ {k}")); }
+        if !obj.contains_key(&k) {
+            return Err(format!("ไม่มีการตั้งค่าชื่อ {k}"));
+        }
         obj.insert(k, v);
     }
-    let next: Settings = serde_json::from_value(merged).map_err(|e| format!("ค่าที่ส่งมาผิดชนิด: {e}"))?;
+    let next: Settings =
+        serde_json::from_value(merged).map_err(|e| format!("ค่าที่ส่งมาผิดชนิด: {e}"))?;
     let next = next.sanitize();
     store.save(&next)?;
     // รายชื่อโฟลเดอร์หรือสวิตช์เฝ้าโฟลเดอร์เปลี่ยน ตั้งตัวเฝ้าใหม่ (BUGS ข้อ 312.1 · รวมโฟลเดอร์คลังหนังผู้ใหญ่ข้อ 20.8)
-    let rewatch = cur.folders != next.folders || cur.adult_folders != next.adult_folders || cur.watch_folders != next.watch_folders;
+    let rewatch = cur.folders != next.folders
+        || cur.adult_folders != next.adult_folders
+        || cur.watch_folders != next.watch_folders;
     // จำนวนสำเนาคลังที่เก็บ (BUGS ข้อ 487.2)
     crate::app::library::snapshots::set_keep(next.snapshot_hours, next.snapshot_days);
     *cur = next.clone();
     drop(cur);
-    if rewatch { crate::app::library::watch::refresh(&app); }
+    if rewatch {
+        crate::app::library::watch::refresh(&app);
+    }
     Ok(next)
 }
 

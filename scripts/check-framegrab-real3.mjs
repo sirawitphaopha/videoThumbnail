@@ -24,6 +24,15 @@ const nav = (t) => ev((t) => [...document.querySelectorAll("[data-navbar] button
 const scan = async (ok) => { await inv("scan_library"); for (let i = 0; i < 150; i++) { const r = await inv("get_library"); if (!r.scanning && ok(r.movies)) return r.movies; await sleep(400); } return (await inv("get_library")).movies; };
 const setIn = (sel, v) => ev((sel, v) => { const el = document.querySelector(sel); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; s.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); return el.value; }, sel, v);
 const assetPath = (u) => decodeURIComponent(String(u).replace(/^https?:\/\/asset\.localhost\//, "").replace(/^asset:\/\/localhost\//, ""));
+// กรองดาวอยู่ในเมนูเรียงกับกรองของแถบบน (data-shelfsort)
+const starFilter = async (label) => {
+  await ev(() => document.querySelector(".topbar [data-shelfsort]")?.click());
+  await waitFor(() => !!document.querySelector("[data-shelfsortmenu] [data-mm=star]"), 5000);
+  await sleep(200);
+  await c.hover("[data-shelfsortmenu] [data-mm=star]");
+  await waitFor(() => !!document.querySelector('[data-mm^="star:"]'), 5000);
+  await ev((l) => [...document.querySelectorAll('[data-mm^="star:"]')].find((b) => b.innerText.trim().startsWith(l))?.click(), label);
+};
 const mb = (n) => (n / 1048576).toFixed(2) + " MB";
 // ความสดของสีเฉลี่ยของไฟล์ภาพ ให้ ffmpeg ย่อเป็น RGB ดิบแล้วคิดเอง
 const satOfFile = (p) => { const b = execFileSync(FF, ["-v", "error", "-i", p, "-vf", "scale=160:-2", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]); let s = 0, k = 0; for (let i = 0; i + 2 < b.length; i += 3) { const mx = Math.max(b[i], b[i + 1], b[i + 2]), mn = Math.min(b[i], b[i + 1], b[i + 2]); if (mx > 20) { s += (mx - mn) / mx; k++; } } return k ? s / k : 0; };
@@ -35,7 +44,7 @@ const openGrab = async (path, id = null, a = "0:01", b = "0:02") => {
   const ready = await waitFor((m) => { const w = window.__watch(); const b = document.querySelector("[data-wplay]"); return w.movie === m && !!b && b.getAttribute("aria-disabled") !== "true"; }, 120000, path);
   if (!ready) return { keys: [], err: JSON.stringify(await ev(() => { const w = window.__watch(); return { load: w.load, err: w.err, mpv: w.mpvErr }; })) };
   await c.click("[data-wgrab]");
-  await waitFor(() => !!document.querySelector("[data-rangedlg]"), 15000);
+  await waitFor(() => !!document.querySelector("[data-rangedlg] [data-range-a]"), 15000);
   await setIn("[data-range-a]", a); await setIn("[data-range-b]", b); await sleep(300);
   await c.click("[data-rangego]"); await sleep(400);
   await waitFor(() => !window.__grab().thumbBusy && Object.keys(window.__grab().thumbs).length > 0, 60000);
@@ -46,8 +55,11 @@ const fullImg = () => ev(() => { const i = document.querySelector("img[data-gvim
 
 const before = (await inv("get_settings")).settings;
 const fiBefore = before.frameImg ?? null;
+// ภาพที่รอบก่อนบันทึกไว้ทำให้รอบนี้ได้คำตอบว่ามีไฟล์แล้ว ไม่ได้บันทึกจริง
+rmSync(`${DIR}/หนัง HLG (2025) frames`, { recursive: true, force: true });
 try {
-  await inv("set_settings", { patch: { folders: [win(DIR)] } });
+  // PNG 16 บิตเก็บสี HDR ครบในตัว โปรแกรมไม่ถาม (lib/hdrAsk.ts richDecide) ปิดไว้ระหว่างตรวจหน้าต่างถาม
+  await inv("set_settings", { patch: { folders: [win(DIR)], frameImg: { ...before.frameImg, png16: false, hdrPick: {} } } });
   const ms = await scan((ms) => ms.filter((m) => m.path.startsWith(win(DIR))).length >= 6);
   const byName = (s) => ms.find((m) => m.path.includes(s));
   check("เตรียม คลังเห็นหนังทดสอบพิเศษครบหกเรื่อง", ms.filter((m) => m.path.startsWith(win(DIR))).length >= 6, ms.map((m) => m.name).join(" | "));
@@ -103,7 +115,7 @@ try {
     check("170.8 ④ ตั้งแคชไปไดรฟ์ D ภาพขยายเขียนลงโฟลเดอร์ที่ตั้งและขึ้นบนจอ", ok && p.replace(/\\/g, "/").startsWith(`${CACHE}/grab/`) && existsSync(p) && fi.w === 1920, JSON.stringify({ ok, p, w: fi?.w }));
     const sp = await ev(() => window.__grab().space);
     check("170.8 ④ ตัวเช็กที่ว่างอ่านไดรฟ์ของโฟลเดอร์แคชที่ตั้ง", sp && /^D/i.test(sp.drive ?? sp.dir ?? ""), JSON.stringify(sp));
-    await inv("set_settings", { patch: { frameImg: fiBefore ?? { format: "png", quality: 92, dirMode: "beside", dir: "", cacheDir: "" } } });
+    await inv("set_settings", { patch: { frameImg: { ...(fiBefore ?? { format: "png", quality: 92, dirMode: "beside", dir: "", cacheDir: "" }), png16: false, hdrPick: {} } } });
     await c.evaluate("location.reload(); true"); await sleep(2500); await waitFor(() => !!document.querySelector("[data-navbar]"));
   }
 
@@ -124,7 +136,7 @@ try {
     const s = await ev(() => window.__lastGrabSave?.[0] ?? null);
     let pix = "", fsat = 0;
     if (s?.path && existsSync(s.path)) { pix = execFileSync(FP, ["-v", "error", "-show_entries", "stream=pix_fmt", "-of", "csv=p=0", s.path]).toString().trim(); fsat = satOfFile(s.path); }
-    check("170.8 ⑤ ตอบไม่เปลี่ยน ได้ PNG 8 บิตธรรมดาที่สีไม่ซีด", s?.status === "saved" && /\.png$/i.test(s.path) && /^rgb24|^rgba$/.test(pix) && fsat > 0.45, `${s?.path} ${pix} ความสดของสี ${fsat.toFixed(3)}`);
+    check("170.8 ⑤ ตอบไม่เปลี่ยน ได้ PNG 8 บิตธรรมดาที่สีไม่ซีด", s?.status === "saved" && /\.png$/i.test(s.path) && /^rgb24|^rgba$/.test(pix) && fsat > 0.45, `${s?.status} ${s?.path} ${pix} ความสดของสี ${fsat.toFixed(3)}`);
   }
 
   // ---------- 170.2 ⑩ ตัวกรองหัวใจบนชั้นวาง การ์ดเฟรมที่ชอบในแผงขวา หัวใจเกิน 50 เป็นภาพเล็ก ----------
@@ -133,8 +145,8 @@ try {
     // 3 หัวใจก่อน การ์ดต้องเป็นภาพเต็มจากแคช (≤ 50)
     for (let i = 0; i < 3; i++) await inv("set_frame_like", { id: m.id, n: 120 + i, ms: Math.round((120 + i) * 1000 / 60), on: true });
     await nav("ชั้นวางหนัง"); await sleep(1500);
-    await c.click("[data-star-filter] .dd"); await sleep(300);
-    await ev(() => [...document.querySelectorAll("[role=option], .ddopt")].find((x) => x.textContent.trim().startsWith("มีเฟรมที่ชอบ"))?.click()); await sleep(800);
+    await starFilter("มีเฟรมที่ชอบ");
+    await sleep(800);
     const shown = await ev(() => [...document.querySelectorAll("[data-mid]")].map((x) => x.dataset.movie));
     check("170.2 ⑩ กรองมีเฟรมที่ชอบ ชั้นวางเหลือเฉพาะเรื่องที่กดหัวใจ", shown.length === 1 && /60 เฟรม/.test(shown[0]), JSON.stringify(shown));
     await c.click(`[data-mid="${m.id}"]`); await sleep(500);
@@ -152,11 +164,11 @@ try {
     await c.click(`[data-mid="${m.id}"]`); await sleep(500);
     const card52 = await waitFor(() => { const im = [...document.querySelectorAll("[data-detail-frames] [data-glike] img")]; return im.length >= 52 && im.filter((x) => x.naturalWidth > 0).length >= 10; }, 90000);
     const kinds = await ev(() => { const im = [...document.querySelectorAll("[data-detail-frames] [data-glike] img")]; return { n: im.length, blob: im.filter((x) => (x.currentSrc || x.src).startsWith("blob:")).length, asset: im.filter((x) => /asset/.test(x.currentSrc || x.src)).length, sum: document.querySelector("[data-detail-frames] [data-glikes-sum]")?.textContent ?? "" }; });
-    check("170.2 ⑩ หัวใจเกิน 50 ภาพ การ์ดเป็นภาพเล็ก ไม่ถอดภาพเต็ม", card52 && kinds.blob >= 10 && kinds.asset === 0, JSON.stringify(kinds));
+    check("170.2 ⑩ หัวใจเกิน 50 ภาพ การ์ดเป็นภาพเล็ก ไม่ถอดภาพเต็มเพิ่ม (สามภาพแรกเป็นภาพเต็มจากแคชอยู่แล้ว)", card52 && kinds.blob >= 10 && kinds.asset <= 3, JSON.stringify(kinds));
     const shelfLike = await ev((id) => document.querySelector(`[data-mid="${id}"] [data-likeb]`)?.dataset.likeb ?? null, m.id);
     check("170.2 ⑩ ป้ายหัวใจบนการ์ดชั้นวางขึ้นจำนวน 52", shelfLike === "52", String(shelfLike));
-    await c.click("[data-star-filter] .dd"); await sleep(300);
-    await ev(() => [...document.querySelectorAll("[role=option], .ddopt")].find((x) => x.textContent.trim().startsWith("ทั้งหมด") || x.textContent.trim().startsWith("ทุกดาว"))?.click()); await sleep(500);
+    await starFilter("ทุกดาว");
+    await sleep(500);
   }
 
   // ---------- 170.2 ⑪ หาจุดเปลี่ยนฉากแบบละเอียดกับหนังยาว ใช้เวลาเท่าไร หยุดได้ ----------

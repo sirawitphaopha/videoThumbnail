@@ -13,6 +13,12 @@
 @import "./app/controls.css";
 @import "./app/widgets.css";
 @import "./app/shelf.css";
+@import "./app/shelf-table.css";
+@import "./app/shelf-detail.css";
+@import "./app/settings-cards.css";
+@import "./app/ctx-menu.css";
+@import "./app/ctx-menu-fly.css";
+@import "./app/shelf-dialogs.css";
 @import "./app/jav-shelf.css";
 @import "./app/pages.css";
 @import "./app/graph.css";
@@ -28,6 +34,12 @@
 @import "./app/hotkeys.css";
 @import "./app/settings-name.css";
 @import "./app/jav-covers.css";
+@import "./app/jav-fetch.css";
+@import "./app/jav-crop.css";
+@import "./app/jav-latest.css";
+@import "./app/jav-batch.css";
+@import "./app/jav-web.css";
+@import "./app/jav-table.css";
 @import "./app/image-compare.css";
 @import "./app/settings-tips.css";
 @import "./app/fmt-board.css";

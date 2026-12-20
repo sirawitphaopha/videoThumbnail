@@ -1,0 +1,266 @@
+/* หน้าต่างดึงปกใหม่ กับแผ่นบอกความคืบหน้าบนการ์ด (BUGS ข้อ 762 · CoverFetchDialog.tsx CoverRefetchButtons.tsx) */
+.jcov-veil {
+  position: absolute;
+  inset: 0 0 10px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--win) 90%, transparent);
+}
+/* รางจางเต็มความยาวให้เห็นว่าไปสุดตรงไหน เข้มกว่าพื้นแถวที่กำลังดึง (BUGS ข้อ 765) */
+.cfetch-bar {
+  display: block;
+  width: 260px;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 26%, var(--win));
+  overflow: hidden;
+}
+.cfetch-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.cfetch {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.cfetch > .cfetch-bar {
+  flex: none;
+  width: 100%;
+}
+.cfetch-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.cfetch-sum {
+  display: inline-flex;
+  gap: 16px;
+  margin-left: auto;
+  color: var(--txt2);
+}
+.cfetch-list {
+  /* ขนาดช่องรูป ต้นฉบับ กับสันและปกที่ครอป ตรงกับ picSize ใน CoverFetched.tsx */
+  --pic-wide: 223px;
+  --pic-high: 150px;
+  --pic-tall: 106px;
+  --pic-out: 150px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+/* เรื่องที่รอดึงแถวเตี้ย กำลังดึงกับได้ปกแล้วสูงเท่ากัน · การ์ดปก → ต้นฉบับใบที่ใช้ → สันกับปก (ข้อ 779) · แถวนอกจอไม่วาด */
+.cfetch-row {
+  display: grid;
+  grid-template-columns: 24px 196px minmax(0, 1fr) 52px var(--pic-wide) 56px var(--pic-out);
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+.cfetch-row.got {
+  min-height: 360px;
+  padding-block: 12px;
+  contain-intrinsic-size: auto 360px;
+}
+.cfetch-row.got > .jcov-cands {
+  align-self: stretch;
+  min-width: 0;
+}
+/* ปกแถวเดียว เยอะแล้วเลื่อนไปทางขวา แถวสูงเท่ากันตั้งแต่ถามเว็บจนดึงเสร็จ (BUGS ข้อ 812 818) */
+.cfetch-row .jcov-cand-list {
+  display: flex;
+  overflow-x: auto;
+}
+.cfetch-row .jcov-cand {
+  flex: none;
+  width: 152px;
+}
+.cfetch-info > * {
+  text-align: left;
+  text-justify: auto;
+}
+.cfetch-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.cfetch-row:first-child {
+  border-top: 0;
+}
+.cfetch-row.on {
+  background: var(--accent-soft);
+}
+.cfetch-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cfetch-up {
+  color: var(--accent);
+  font-weight: 700;
+}
+.cfetch-bad {
+  color: var(--bad-ink);
+}
+
+/* โครงการ์ดว่าง รูป ชื่อเว็บ ขนาด ปุ่ม อยู่ที่เดียวกับการ์ดจริง */
+.cfetch-ghost {
+  align-items: stretch;
+  gap: 8px;
+}
+.cfetch-ghost .skel {
+  height: 14px;
+  border-radius: 4px;
+}
+.cfetch-ghost .skel:first-child {
+  align-self: center;
+  width: 113px;
+  height: 76px;
+  border-radius: 0;
+}
+.cfetch-ghost .skel:last-child {
+  height: 32px;
+  margin-top: auto;
+  border-radius: 8px;
+}
+.cfetch-blank {
+  width: var(--pic-wide);
+  height: var(--pic-high);
+  border-radius: 0;
+}
+.cfetch-blank.tall {
+  width: var(--pic-tall);
+}
+.cfetch-info .cfetch-bar {
+  width: 100%;
+}
+.cfetch-cut {
+  justify-self: start;
+}
+
+/* กำลังครอป กรอบกวาดซ้ายขวาบนปกใบที่เลือก ลูกศรวิ่ง */
+.cfetch-scan {
+  position: relative;
+  justify-self: start;
+  overflow: hidden;
+  line-height: 0;
+}
+.cfetch-scan i {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 47%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(20, 8, 14, 0.5);
+  animation: cfetch-sweep 1.5s ease-in-out infinite alternate;
+}
+@keyframes cfetch-sweep {
+  to {
+    left: 53%;
+  }
+}
+.jcov-arrow.run svg path {
+  stroke-dasharray: 8 7;
+  animation: cfetch-flow 0.5s linear infinite;
+}
+@keyframes cfetch-flow {
+  to {
+    stroke-dashoffset: -15;
+  }
+}
+/* ครอปเสร็จ กรอบหดจากทั้งภาพมาหยุดที่ตำแหน่งจริง แล้วสันกับปกตั้งเลื่อนออกมา */
+.cfetch-cut .jcov-box {
+  animation: cfetch-settle 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes cfetch-settle {
+  from {
+    left: 0;
+    width: 100%;
+  }
+}
+.cfetch-cut .jcov-spine {
+  animation: cfetch-show 0.25s 0.55s backwards;
+}
+.cfetch-cut .jcov-pair {
+  animation: cfetch-out 0.4s 0.6s backwards;
+}
+@keyframes cfetch-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cfetch-out {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cfetch-scan i,
+  .jcov-arrow.run svg path,
+  .cfetch-cut :is(.jcov-box, .jcov-spine, .jcov-pair) {
+    animation: none;
+  }
+}
+.cfetch-cast {
+  color: var(--accent);
+  font-weight: 600;
+}
+.cfetch-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* รหัส ชื่อนักแสดง แถบ อยู่ที่เดิมทุกขั้น ข้อความสั้นยาวไม่ดันกัน (BUGS ข้อ 784) */
+.cfetch-row.got > .cfetch-info {
+  align-self: start;
+  padding-top: 92px;
+}
+.cfetch-step {
+  display: grid;
+}
+.cfetch-step > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+/* จอใหญ่ หน้าต่างกว้างถึง 2000 รูปใหญ่ขึ้นทั้งแถว (BUGS ข้อ 788) */
+@media (min-width: 1700px) {
+  .cfetch-list {
+    --pic-wide: 357px;
+    --pic-high: 240px;
+    --pic-tall: 169px;
+    --pic-out: 200px;
+  }
+  .cfetch-row .jcov-cand-img img,
+  .cfetch-ghost .skel:first-child {
+    height: 130px;
+  }
+  .cfetch-ghost .skel:first-child {
+    width: 193px;
+  }
+  .cfetch-row.got {
+    min-height: 386px;
+    contain-intrinsic-size: auto 386px;
+  }
+  .cfetch-row b {
+    font-size: 17px;
+  }
+}

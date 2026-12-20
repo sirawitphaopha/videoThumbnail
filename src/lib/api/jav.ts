@@ -19,9 +19,16 @@ export type ParsedCode = {
 
 /** ชื่อป้ายเวอร์ชันบนจอ · ไม่เซ็นเซอร์สำคัญสุด (พี่กัน "สำคัญคือสิ่งที่บอกว่าอันเซ็นแหละ") */
 export const EDITION_LABEL: Record<string, string> = {
-  uncensored: "Uncensored", leak: "หลุด", "chinese-sub": "ซับจีน", "thai-sub": "ซับไทย", "4k": "4K", "1080p": "FHD", "720p": "HD",
+  uncensored: "Uncensored",
+  leak: "หลุด",
+  "chinese-sub": "ซับจีน",
+  "thai-sub": "ซับไทย",
+  "4k": "4K",
+  "1080p": "FHD",
+  "720p": "HD",
   // ป้ายรุ่นใช้ชื่อภาษาอังกฤษแบบที่เว็บกับชื่อไฟล์ใช้ (BUGS ข้อ 584.10 พี่กัน "ไม่เซนเซอร์ เอาภาษษอังกิด") · ป้ายที่ตัวแกะรหัสรู้จักแต่เดิมขึ้นเป็นรหัสดิบ reduced-mosaic (BUGS ข้อ 584.8)
-  "reduced-mosaic": "Reduced Mosaic", bluray: "Blu-ray",
+  "reduced-mosaic": "Reduced Mosaic",
+  bluray: "Blu-ray",
   // เรื่องเดบิวต์ (BUGS ข้อ 584.24)
   debut: "Debut",
 };
@@ -42,7 +49,9 @@ export type CoverRec = {
   chosen: string;
   x: number;
   w: number;
-  method: "ps" | "memory" | "spine" | "aspect" | "portrait" | "manual" | "";
+  /** ps memory face aspect เป็นวิธีของรุ่นก่อนใช้เครต jacket-split เหลือในเรื่องที่ดึงไว้นานแล้ว */
+  method:
+    "spine" | "noSpine" | "notCover" | "portrait" | "square" | "manual" | "ps" | "memory" | "face" | "aspect" | "";
   confident: boolean;
   confirmed: boolean;
   linked: boolean;
@@ -61,17 +70,58 @@ export type CoverRec = {
   cands?: CoverCand[];
   /** คนกดเลือกแบบปกเอง ดึงซ้ำไม่เปลี่ยน */
   picked?: boolean;
+  /** สันกล่อง กรอบเป็นสัดส่วนของความกว้างรูป ไม่มีสันเป็นว่าง · sure เห็นขอบซ้ายชัด (BUGS ข้อ 761) */
+  spine?: { x: number; w: number; sure: boolean } | null;
+  spineDone?: boolean;
+  /** เวลาของการดึงครั้งล่าสุด (มิลลิวินาที) ทั้งหมด กับเฉพาะช่วงถามเว็บ (BUGS ข้อ 778) */
+  tookMs?: number;
+  webMs?: number;
+  /** คนจับคู่ปกเรื่องนี้ไว้เองแล้วดึงใหม่ กดจับคู่ต้องถามก่อนทับ · kept เลือกเก็บภาพเดิมแล้ว (BUGS ข้อ 794) */
+  askOver?: boolean;
+  kept?: boolean;
+  /** เว็บที่ถามตอนดึงครั้งล่าสุด ครบทุกเว็บ (BUGS ข้อ 771) */
+  asked?: AskedSite[];
 };
 
 /** ตัวเลือกปกหนึ่งไฟล์ · sites คือทุกเว็บที่ให้ไฟล์นี้เป๊ะ ๆ (BUGS ข้อ 476.3) */
-export type CoverCand = { id: string; sites: string[]; urls: string[]; path: string; bytes: number; w: number; h: number; ext: string; watermark: string };
+export type CoverCand = {
+  id: string;
+  sites: string[];
+  urls: string[];
+  path: string;
+  bytes: number;
+  w: number;
+  h: number;
+  ext: string;
+  watermark: string;
+  /** มีสันไหม ขอบอยู่ตรงไหน ยังไม่ได้ดูเป็นว่าง (BUGS ข้อ 787.1) */
+  look?: JacketLook | null;
+};
+/** ผลของเครต jacket-split ตำแหน่งเป็นสัดส่วนของความกว้างรูป (app/javmeta/jacket.rs) */
+export type JacketKind = "spine" | "noSpine" | "portrait" | "notCover";
+export type JacketLook = {
+  kind: JacketKind;
+  level: "low" | "medium" | "high";
+  sure: number;
+  spineX: number;
+  frontX: number;
+  frontW: number;
+  score: number;
+  noSpine: number;
+  density: number;
+};
+/** ผลให้ตัวช่วยในหน้าครอปละเอียด · faceX ขอบซ้ายของกรอบที่หน้านักแสดงอยู่กลาง */
+export type JacketHelp = JacketLook & { faceX: number | null; posterW: number };
+/** ผลของเว็บหนึ่งในรอบดึง ได้ปกไหม ไม่ได้เพราะอะไร */
+export type AskedSite = { site: string; cover: boolean; err: string };
 /** ปกหนึ่งรูปกับเว็บที่ให้มา (BUGS ข้อ 476.1) */
 export type CoverSrc = { site: string; url: string };
 
 /** ไฟล์ของแบบปกที่เลือกอยู่ ใช้ทุกที่ที่เคยเขียน chosen === "dvd" ? dvd : digital */
 export function chosenPath(rec: CoverRec): string | null {
   if (rec.chosen === "dvd") return rec.dvd;
-  if (rec.chosen.startsWith("cand:")) return rec.cands?.find((c) => c.id === rec.chosen.slice(5))?.path ?? rec.dvd ?? rec.digital;
+  if (rec.chosen.startsWith("cand:"))
+    return rec.cands?.find((c) => c.id === rec.chosen.slice(5))?.path ?? rec.dvd ?? rec.digital;
   return rec.digital;
 }
 
@@ -81,13 +131,45 @@ export type LatestItem = { code: string; title: string; date: string; thumbUrl: 
 export type PrefixRow = { label: string; prefix: string; source: string; builtin: boolean };
 
 /** ประวัตินักแสดงจาก minnano-av (actress_profile.rs) ค่าที่เว็บไม่มีเป็นค่าว่างหรือ 0 */
-export type ActressProfile = { kanji: string; kana: string; roman: string; aliases: string[]; birth: string; height: number; bust: number; waist: number; hip: number; cup: string; blood: string; hometown: string; agency: string; active: string; debut: string; tags: string[]; photo: string; url: string; at: string;
+export type ActressProfile = {
+  kanji: string;
+  kana: string;
+  roman: string;
+  aliases: string[];
+  birth: string;
+  height: number;
+  bust: number;
+  waist: number;
+  hip: number;
+  cup: string;
+  blood: string;
+  hometown: string;
+  agency: string;
+  active: string;
+  debut: string;
+  tags: string[];
+  photo: string;
+  url: string;
+  at: string;
   /** ข้อมูลเพิ่ม BUGS ข้อ 584.185 · ชื่อเล่น ชื่ออื่นพร้อมป้าย ช่วงที่เล่นทุกช่วง วันเดบิวต์ ราศี · ประวัติเก่าไม่มีช่องเหล่านี้ */
-  nicknames?: string[]; aliasNotes?: AliasNote[]; periods?: string[]; debutDate?: string; zodiac?: string };
+  nicknames?: string[];
+  aliasNotes?: AliasNote[];
+  periods?: string[];
+  debutDate?: string;
+  zodiac?: string;
+};
 export type AliasNote = { name: string; kana: string; roman: string; note: string };
 
 /** ผลทดสอบเว็บดึงข้อมูล (site_health.rs · BUGS ข้อ 584.130) */
-export type SiteResult = { site: string; code: string; status: "ok" | "notfound" | "blocked" | "down" | "skip"; ms: number; msg: string; fields: number; at: string };
+export type SiteResult = {
+  site: string;
+  code: string;
+  status: "ok" | "notfound" | "blocked" | "down" | "skip";
+  ms: number;
+  msg: string;
+  fields: number;
+  at: string;
+};
 export type SiteHealthLog = { days: Record<string, SiteResult[]> };
 
 export type Actress = {
@@ -122,6 +204,7 @@ export type JavMeta = {
   rating?: string;
   /** ปกที่ทุกเว็บให้มา (BUGS ข้อ 476.1) */
   covers?: CoverSrc[];
+  asked?: AskedSite[];
 };
 
 export type RenamePreview = {
@@ -146,7 +229,8 @@ export const javApi = {
   nfoImport: (movieId: string, moviePath: string) => call<JavMeta | null>("jav_nfo_import", { movieId, moviePath }),
   nfoExport: (movieId: string, moviePath: string) => call<string>("jav_nfo_export", { movieId, moviePath }),
   /** quick = ถาม r18.dev เว็บเดียว ใช้กับชื่อใต้รูปที่ดึงเบื้องหลังในหน้าดึงล่าสุด (AUDIT-2026-12-12 ข้อ 37) */
-  fetchOne: (movieId: string, code: string, force = false, quick = false) => call<JavMeta>("jav_fetch_one", { movieId, code, force, quick }),
+  fetchOne: (movieId: string, code: string, force = false, quick = false) =>
+    call<JavMeta>("jav_fetch_one", { movieId, code, force, quick }),
   downloadCover: (url: string, code: string) => call<string>("jav_download_cover", { url, code }),
   downloadCoverTo: (url: string, destPath: string) => call<string>("jav_download_cover_to", { url, destPath }),
   saveActressPhoto: (name: string, srcPath: string) => call<string>("jav_save_actress_photo", { name, srcPath }),
@@ -154,7 +238,10 @@ export const javApi = {
   // ตอบค่าว่างเมื่อไหร่ถือเป็นรายการว่าง แผงนักแสดงไม่พัง (ระบบจำลองตอบ null ให้คำสั่งที่ไม่รู้จัก แผงนักแสดงอ่าน length ของ null แล้วพัง)
   actressPhotoList: (name: string) => call<string[] | null>("jav_actress_photo_list", { name }).then((x) => x ?? []),
   // ได้รูปทั้งหมดของคนนี้หลังดึง กับข้อความของลิงก์ที่ดึงไม่สำเร็จ (BUGS ข้อ 584.128)
-  actressPhotoFetch: (name: string, urls: string[]) => call<{ all: string[]; failed: string[] } | null>("jav_actress_photo_fetch", { name, urls }).then((x) => x ?? { all: [], failed: [] }),
+  actressPhotoFetch: (name: string, urls: string[]) =>
+    call<{ all: string[]; failed: string[] } | null>("jav_actress_photo_fetch", { name, urls }).then(
+      (x) => x ?? { all: [], failed: [] },
+    ),
   actressPhotoRemove: (path: string) => call<void>("jav_actress_photo_remove", { path }),
   /** จำนวนลิงก์รูปที่ยังไม่เคยดึงลงเครื่อง (BUGS ข้อ 584.65) */
   // ประวัตินักแสดงจาก minnano-av อายุ ส่วนสูง สัดส่วน คัพ (BUGS ข้อ 584.94) · กุญแจเป็นชื่อบนการ์ด
@@ -163,27 +250,60 @@ export const javApi = {
   siteHealthGet: () => call<SiteHealthLog | null>("jav_site_health_get").then((x) => x ?? { days: {} }),
   siteHealthRun: () => call<SiteResult[]>("jav_site_health_run"),
   actressProfileRead: () => call<ActressProfile>("jav_actress_profile_read"),
-  actressProfileMatch: (profile: ActressProfile, names: string[]) => call<string[] | null>("jav_actress_profile_match", { profile, names }).then((x) => x ?? []),
-  actressProfileSave: (name: string, profile: ActressProfile) => call<void>("jav_actress_profile_save", { name, profile }),
+  actressProfileMatch: (profile: ActressProfile, names: string[]) =>
+    call<string[] | null>("jav_actress_profile_match", { profile, names }).then((x) => x ?? []),
+  actressProfileSave: (name: string, profile: ActressProfile) =>
+    call<void>("jav_actress_profile_save", { name, profile }),
   /** ลบประวัติที่บันทึกไว้ของคนนี้ รูปไม่แตะ (BUGS ข้อ 584.235) */
   actressProfileRemove: (name: string) => call<boolean>("jav_actress_profile_remove", { name }),
   /** ตั้งชื่อหลักใหม่ ย้ายประวัติกับไฟล์รูปตาม คืนคู่ที่อยู่รูปเดิมกับใหม่ (BUGS ข้อ 584.188 actress_rename.rs) */
   /** จดลำดับชื่อนามสกุลก่อนที่ยืนยันแล้ว แก้ชื่อทุกเรื่องในคลัง คืนจำนวนเรื่องที่แก้ (BUGS ข้อ 584.189 names_order.rs) */
   /** ชั้นสแกนบนหน้าเว็บตอนอ่านประวัติ (BUGS ข้อ 584.205) */
   webScanFx: (on: boolean, label = "") => call<void>("jav_web_scan_fx", { on, label }),
-  actressSetOrder: (roman: string, kanji: string) => call<number | null>("jav_actress_set_order", { roman, kanji }).then((x) => x ?? 0),
-  actressSetMain: (old: string, next: string) => call<[string, string][] | null>("jav_actress_set_main", { old, new: next }).then((x) => x ?? []),
+  actressSetOrder: (roman: string, kanji: string) =>
+    call<number | null>("jav_actress_set_order", { roman, kanji }).then((x) => x ?? 0),
+  actressSetMain: (old: string, next: string) =>
+    call<[string, string][] | null>("jav_actress_set_main", { old, new: next }).then((x) => x ?? []),
   /** อ่านหน้า minnano-av ที่เปิดอยู่หนึ่งขั้น ไม่บันทึก (ดึงประวัติทุกคน BUGS ข้อ 584.119) */
   actressProfileStep: (want: string) => call<ProfileStep>("jav_actress_profile_step", { want }),
-  actressPhotoPending: (name: string, urls: string[]) => call<number | null>("jav_actress_photo_pending", { name, urls }).then((x) => x ?? 0),
+  actressPhotoPending: (name: string, urls: string[]) =>
+    call<number | null>("jav_actress_photo_pending", { name, urls }).then((x) => x ?? 0),
   cacheClear: () => call<number>("jav_cache_clear"),
   cacheInfo: () => call<{ files: number; bytes: number }>("jav_cache_info"),
   prefixList: () => call<PrefixRow[]>("jav_prefix_list"),
-  prefixLearnFolder: (folder: string) => call<{ files: number; learned: string[] }>("jav_prefix_learn_folder", { folder }),
-  coverPrepare: (movieId: string, code: string, coverUrl: string, covers?: CoverSrc[]) => call<CoverRec>("jav_cover_prepare", { movieId, code, coverUrl, covers: covers ?? null }),
+  prefixLearnFolder: (folder: string) =>
+    call<{ files: number; learned: string[] }>("jav_prefix_learn_folder", { folder }),
+  coverPrepare: (
+    movieId: string,
+    code: string,
+    coverUrl: string,
+    covers?: CoverSrc[],
+    asked?: AskedSite[],
+    webMs?: number,
+  ) =>
+    call<CoverRec>("jav_cover_prepare", {
+      movieId,
+      code,
+      coverUrl,
+      covers: covers ?? null,
+      asked: asked ?? null,
+      webMs: webMs == null ? null : Math.round(webMs),
+    }),
   coverList: () => call<CoverRec[]>("jav_cover_list"),
-  coverUpdate: (code: string, p: { chosen?: string; x?: number; w?: number; confirmed?: boolean; geo?: Geometry }) =>
-    call<CoverRec>("jav_cover_update", { code, chosen: p.chosen ?? null, x: p.x ?? null, w: p.w ?? null, confirmed: p.confirmed ?? null, geo: p.geo ?? null }),
+  coverUpdate: (
+    code: string,
+    p: { chosen?: string; x?: number; w?: number; confirmed?: boolean; geo?: Geometry; keepOld?: boolean },
+  ) =>
+    call<CoverRec>("jav_cover_update", {
+      code,
+      patch: p,
+    }),
+  /** เรื่องที่รอจับคู่ เอาปกที่ระบบเคยจับคู่ให้ออกจากชั้น ปกที่คนจับคู่เองไม่แตะ (BUGS ข้อ 797) */
+  coverOffShelf: (code: string) => call<number>("jav_cover_off_shelf", { code }),
+  /** รูปปกที่อยู่บนชั้นตอนนี้ */
+  coverOnShelf: (code: string) => call<string | null>("jav_cover_on_shelf", { code }),
+  /** ให้เครตดูรูป ไม่บันทึกอะไร · hasSpine คนบอกเองว่ามีหรือไม่มีสัน */
+  jacketHelp: (path: string, hasSpine: boolean | null) => call<JacketHelp>("jav_jacket_help", { path, hasSpine }),
   coverLink: (code: string) => call<CoverRec>("jav_cover_link", { code }),
   /** รูปที่โหลดไว้เองในโฟลเดอร์ที่ตั้ง ตามรหัสเรื่อง (BUGS ข้อ 411) */
   localCovers: () => call<Record<string, { path: string; vsChosen: ImgCompare | null }[]>>("jav_local_covers"),
@@ -200,14 +320,14 @@ export const javApi = {
   webCookieSites: () => call<[string, string][]>("jav_web_cookie_sites"),
   renamePreview: (items: { movieId: string; moviePath: string }[], pattern: string, nameMode: string) =>
     call<RenamePreview[]>("jav_rename_preview", { items, pattern, nameMode }),
-  renameApply: (items: { moviePath: string; newStem: string }[]) =>
-    call<number>("jav_rename_apply", { items }),
+  renameApply: (items: { moviePath: string; newStem: string }[]) => call<number>("jav_rename_apply", { items }),
   webOpen: (site: "javbus" | "javlibrary" | "javdb" | "minnano", code: string, movieId: string) =>
     call<void>("jav_web_open", { site, code, movieId }),
   /** ส่งเรื่องกับรหัสของกล่องที่กด ฝั่ง Rust ไม่บันทึกถ้ารหัสบนหน้าเว็บไม่ตรง (AUDIT-2026-12-12 ข้อ 2) */
   webGrab: (movieId: string, code: string) => call<JavMeta>("jav_web_grab", { movieId, code }),
   webRegionStart: () => call<void>("jav_web_region_start"),
-  webRegionPoll: () => call<{ text: string; links: string[]; imageUrl: string; cancel?: boolean } | null>("jav_web_region_poll"),
+  webRegionPoll: () =>
+    call<{ text: string; links: string[]; imageUrl: string; cancel?: boolean } | null>("jav_web_region_poll"),
   webClose: () => call<void>("jav_web_close"),
   webClearProfile: () => call<void>("jav_web_clear_profile"),
 };
@@ -232,4 +352,9 @@ export const browserApi = {
 };
 
 /** ผลอ่านหน้า minnano-av หนึ่งขั้น · profile ได้ประวัติ · hop พาไปหน้าของคนที่ชื่อตรงแล้ว เรียกซ้ำ · many เจอหลายคน · none ไม่เจอ */
-export type ProfileStep = { kind: "profile" | "hop" | "many" | "none"; profile: ActressProfile | null; candidates: { name: string; url: string }[]; url: string };
+export type ProfileStep = {
+  kind: "profile" | "hop" | "many" | "none";
+  profile: ActressProfile | null;
+  candidates: { name: string; url: string }[];
+  url: string;
+};

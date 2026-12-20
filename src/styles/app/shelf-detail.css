@@ -1,0 +1,233 @@
+/* แผงรายละเอียดด้านขวาของชั้นวาง และแถวสวิตช์ · ตัดต่อจาก shelf.css ตอนจัดบรรทัดด้วย Prettier (BUGS ข้อ 728) */
+/* แผงรายละเอียด (ต้นแบบบรรทัด 90–105) */
+.detail {
+  width: 320px;
+  flex: none;
+  background: var(--win);
+  border-left: 1px solid var(--line);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+/* จอ 1920 × 1080 (หน้าต่างกว้างตั้งแต่ 1800) แผงกว้างขึ้น ชื่อเรื่องยาวไม่ตัดหลายบรรทัด · จอเล็กกว่านั้นคง 320 (BUGS ข้อ 584.146 พี่กัน "เฉพาะจอนี้นะ จอเล็กกว่านั้นคงเดิม") */
+@media (min-width: 1800px) {
+  .detail {
+    width: 420px;
+  }
+}
+/* หัวแผงขวา ปุ่มปิด (คิว 6 แผงขึ้นเฉพาะตอนกดเลือกเรื่อง) */
+.dhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -6px -4px -4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--txt3);
+}
+.dclose {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e8cdd6;
+  background-color: #fff;
+  color: var(--txt2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.dclose:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
+.dclose:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--accent-d);
+}
+.dposter {
+  width: 200px;
+  height: 300px;
+  border-radius: 0;
+  margin: 0 auto;
+  box-shadow:
+    0 2px 4px rgba(60, 25, 40, 0.2),
+    0 8px 20px rgba(60, 25, 40, 0.16);
+  object-fit: cover;
+  display: block;
+  flex: none;
+}
+/* ปุ่มถัดไปขอบขวาของปก สลับปกตั้งกับปกนอน (BUGS ข้อ 584.161) */
+.dcover {
+  position: relative;
+}
+/* เรื่องที่สลับปกได้ กันที่สูงเท่าปกตั้ง 300 ปกนอนอยู่กลาง ชื่อเรื่องข้างล่างไม่ขยับตอนสลับ (BUGS ข้อ 584.166.1 พี่กัน "ชื่อเรื่องยังขยับขึ้นลงอยู่เลย") */
+.dcover.flip {
+  height: 300px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* ทุกเรื่องกันที่ปกสูง 300 เท่ากัน ชื่อเรื่องไม่ขยับตอนเปลี่ยนเรื่อง เดิมล็อกเฉพาะเรื่องที่สลับปกได้ ปกจัตุรัสดันชื่อลง 83 จุด (BUGS ข้อ 705) */
+.dcover,
+.detail [data-frame] {
+  height: 300px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.detail [data-frame] {
+  flex-direction: column;
+}
+/* ปกนอนในแผงรายละเอียดกว้างเต็มแผง ไม่ย่อ (BUGS ข้อ 584.166 พี่กัน "ไม่ย่อภาพตอนเป็นแนวนอน" · เดิม link.css ล็อก 290 กับ graph.css max-width 290) */
+.detail .dpbig:has(> .dposter.wide) {
+  width: 100%;
+}
+.detail .dpbig .dposter.wide {
+  width: 100%;
+  max-width: none;
+}
+.dcover-next {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--accent-ink);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(60, 25, 40, 0.15);
+  opacity: 0.3;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s;
+}
+/* จางไว้ไม่บังปก ยังเห็นเค้าโครงว่ามีปุ่ม ชี้ที่ปกหรือเลื่อนมาด้วยแป้น Tab ค่อยชัด (BUGS ข้อ 699 699.1) */
+.dcover:hover > .dcover-next,
+.dcover-next:focus-visible {
+  opacity: 1;
+}
+.dcover-next:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.dposter.none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: repeating-linear-gradient(135deg, #fff 0 10px, #fbf2f5 10px 20px);
+  border: 2px dashed #eeb3c8;
+  box-shadow: none;
+  color: var(--txt3);
+  font-size: 13px;
+}
+.fname {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.fname .nm {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.6;
+  word-break: break-word;
+  flex: 1;
+}
+.kv {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 4px 10px;
+  font-size: 13.5px;
+  margin: 0;
+}
+.kv dt {
+  color: var(--txt3);
+}
+.kv dd {
+  margin: 0;
+  color: var(--txt);
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+/* ปุ่มแผงขวาสองคอลัมน์เท่ากันทุกแถว ไอคอนกับตัวหนังสือตรงแนว (พี่กันสั่ง 9 พ.ย. 2569 "ขอ icon ให้ตรงกันที" · "เรียงตรงกันห่น่อย") */
+.detail .actions,
+.detail .minirow.half {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.detail .actions .btn,
+.detail .minirow.half .btn {
+  justify-content: flex-start;
+  gap: 7px;
+  padding-inline: 9px;
+}
+.detail .actions .btn svg,
+.detail .minirow.half .btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.detail .minirow.half .btn.wide {
+  grid-column: 1 / -1;
+}
+/* การ์ดที่กดแล้วไปหน้าตรวจไฟล์ */
+.statgo {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  align-items: center;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.statgo > div {
+  flex: 1;
+  min-width: 0;
+}
+.statgo svg {
+  margin-top: 0;
+}
+.statgo:hover {
+  background: color-mix(in srgb, var(--warn-soft) 93%, var(--warn-ink));
+}
+.statgo:focus-visible {
+  outline: 2px solid var(--warn-ink);
+  outline-offset: 2px;
+}
+
+/* แถวสวิตช์ (ต้นแบบบรรทัด 298–301) */
+.setrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 0;
+  border-top: 1px solid #f7e4ea;
+}
+.setrow .lbl {
+  font-size: 14px;
+  line-height: 1.5;
+}

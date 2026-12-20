@@ -33,7 +33,8 @@ const pickFmt = async (label) => { await c.click("[data-gview] [data-gfmt] .dd")
 
 const before = await inv("get_settings");
 try {
-  await inv("set_settings", { patch: { folders: [win(DIR)] } });
+  // PNG 16 บิตเก็บสี HDR ครบในตัว โปรแกรมไม่ถาม (lib/hdrAsk.ts richDecide) ปิดไว้ระหว่างตรวจหน้าต่างถาม
+  await inv("set_settings", { patch: { folders: [win(DIR)], frameImg: { ...before.settings.frameImg, png16: false } } });
   const ms = await scan((ms) => ms.filter((m) => m.path.startsWith(win(DIR))).length >= 3);
   const mkv = ms.find((m) => m.path.endsWith(`${BASE}.mkv`)), hdr = ms.find((m) => /HDR/.test(m.path));
   check("เตรียม คลังเห็นหนังทดสอบชื่อซ้ำทั้งสองไฟล์และหนัง HDR", !!mkv && ms.some((m) => m.path.endsWith(`${BASE}.mp4`)) && !!hdr, ms.map((m) => m.path).join(" | "));
@@ -46,7 +47,7 @@ try {
     // ปุ่มต้องมีอยู่จริงก่อน แถบปุ่มไม่วาดจนตารางเฟรมโหลดเสร็จ (เดิมเช็กแค่ไม่ใช่ "true" ปุ่มยังไม่มีก็ผ่านทันที)
     await waitFor(() => { const b = document.querySelector("[data-wplay]"); return !!b && b.getAttribute("aria-disabled") !== "true"; }, 30000);
     await c.click("[data-wgrab]");
-    await waitFor(() => !!document.querySelector("[data-rangedlg]"), 8000);
+    await waitFor(() => !!document.querySelector("[data-rangedlg] [data-range-a]"), 8000);
     await setIn("[data-range-a]", "0:01"); await setIn("[data-range-b]", "0:03"); await sleep(300);
     await c.click("[data-rangego]"); await sleep(400);
     await waitFor(() => !window.__grab().thumbBusy && Object.keys(window.__grab().thumbs).length > 0, 30000);
@@ -80,11 +81,11 @@ try {
   const sub1 = await ev(() => ({ id: window.__grab().subTrack, ov: (() => { const i = document.querySelector("[data-gvsub]"); return i ? i.naturalWidth : -1; })(), err: document.querySelector("[data-gvsuberr]")?.textContent ?? "" }));
   check("170.2 ⑧ กด S เปิดซับในภาพขยาย ภาพซับขึ้นทับเฟรม", !!sub1.id && sub1.ov > 0 && !sub1.err, JSON.stringify(sub1));
   const a1 = await saveNow();
-  check("170.8 ③ บันทึกพร้อมซับไทย ชื่อไฟล์ต่อท้าย sub tha", a1?.status === "saved" && / sub tha\.png$/.test(a1.path), JSON.stringify(a1));
+  check("170.8 ③ บันทึกพร้อมซับไทย ชื่อไฟล์ต่อท้าย sub tha", a1?.status === "saved" && a1.path.endsWith(" sub tha.png"), JSON.stringify(a1));
   const ids = ["f:2", "f:3", "f:4"].filter((x) => x !== sub1.id);
   let a2 = null;
   for (const id of ids) { await ev((id) => window.__setGrab({ subTrack: id }), id); await sleep(1200); if (await ev(() => !!document.querySelector("[data-gvsub]") && !document.querySelector("[data-gvsuberr]"))) { a2 = await saveNow(); if (a2?.status === "saved") break; } }
-  check("170.8 ③ ซับไทยอีกแทร็ก ชื่อไฟล์เป็น sub tha (2) ไม่ทับภาพเดิม", a2?.status === "saved" && / sub tha \(2\)\.png$/.test(a2.path), JSON.stringify(a2));
+  check("170.8 ③ ซับไทยอีกแทร็ก ชื่อไฟล์เป็น sub tha (2) ไม่ทับภาพเดิม", a2?.status === "saved" && a2.path.endsWith(" sub tha (2).png"), JSON.stringify(a2));
   await ev(() => window.__setGrab({ subTrack: null })); await sleep(300);
 
   // ---------- 170.2 ⑩ หัวใจ ----------
@@ -126,7 +127,7 @@ try {
   } else check("170.8 ⑤ หนัง HDR ในโปรแกรมจริง", false, "ไม่มีไฟล์ทดสอบ HDR ใน D:\\dev\\tmp\\ชั้นเทสHDR");
 } finally {
   // get_settings คืนก้อน { settings, loadedFrom, recoveredFolders } โฟลเดอร์อยู่ใน settings
-  await inv("set_settings", { patch: { folders: before.settings.folders } });
+  await inv("set_settings", { patch: { folders: before.settings.folders, frameImg: before.settings.frameImg } });
   await scan((ms) => !ms.some((m) => m.path.startsWith(win(DIR))));
   await inv("dev_clear_parked").catch(() => {});
   await c.evaluate("location.reload(); true"); await sleep(2000);

@@ -19,14 +19,14 @@ const check = (name, ok, info = "") => { if (ok) pass++; else failN++; console.l
 // ---------- ② ข้อตรวจโค้ด
 const save = rd("src-tauri/src/grab/save.rs"), png16 = rd("src-tauri/src/grab/png16.rs"), sheet = rd("src-tauri/src/grab/sheet.rs");
 const st = rd("src-tauri/src/media/check/structure.rs"), scan = rd("src-tauri/src/media/check/scan.rs"), mc = rd("src-tauri/src/media/check/mkvcheck.rs");
-const libRs = rd("src-tauri/src/lib.rs"), grabMod = rd("src-tauri/src/grab/mod.rs");
+const libRs = rd("src-tauri/src/commands.rs"), grabMod = rd("src-tauri/src/grab/mod.rs");
 check("84 หนัง 10 บิตหรือ HDR ตั้งเป็น PNG และเปิด PNG 16 บิต ได้ PNG ไม่ใช่ HEIC", /if rich \{ return if fmt == "png" && png16 \{ "png" \} else \{ "heic" \}; \}/.test(save));
 check("84 PNG 16 บิตใส่ cICP เฉพาะหนัง HDR", /png16_bytes\(&img, c\.hdr\.then_some\(\(prim, tr\)\)\)/.test(save));
 check("84 ก้อน cICP มาก่อน IDAT เมทริกซ์ 0 ช่วงเต็ม 1", /out\.extend\(&png\[\.\.33\]\);\s*out\.extend\(cicp_chunk/.test(png16) && /body\.extend\(\[prim, transfer, 0, 1\]\)/.test(png16));
 check("84 ค่าตั้ง png16 ตั้งต้นเปิด", /png16: true/.test(grabMod));
 check("85 ภาพเล็กกระจายกึ่งกลางช่วงของตัวเอง ไม่เกิน 100 ภาพ", /duration \* \(i as f64 \+ 0\.5\) \/ n as f64/.test(sheet) && /MAX_SHOTS: u32 = 100/.test(sheet));
 check("85 บันทึกไม่ทับไฟล์เดิม เช็กว่าเป็นภาพจริงก่อนเขียน", /create_new\(true\)/.test(sheet) && /image::load_from_memory\(&bytes\)/.test(sheet));
-check("85 สองคำสั่งลงทะเบียนทั้งรุ่นทดสอบและรุ่นจริง", (libRs.match(/grab_sheet_frames/g) ?? []).length === 2 && (libRs.match(/grab_sheet_save/g) ?? []).length === 2);
+check("85 สองคำสั่งลงทะเบียนทั้งรุ่นทดสอบและรุ่นจริง", (libRs.match(/grab_sheet_frames/g) ?? []).length === 1 && (libRs.match(/grab_sheet_save/g) ?? []).length === 1);
 check("87 ตรวจแบบเร็วใช้ผลตรวจโครง MKV ที่ไม่ใช่ Cluster", /super::mkvcheck::check\(path, false, &\|\| false\)/.test(st) && /Some\(why\) => Structure::Broken\(why\)/.test(st));
 check("87 ตรวจละเอียดตรวจ CRC-32 ของ Cluster บอกนาที", /super::mkvcheck::check_with\(path, true, [^;]*stop\)\?/.test(scan) && /CRC-32 ของ Cluster ไม่ตรง/.test(scan));
 check("87 CRC-32 คิดข้อมูลหลังก้อน CRC เทียบค่าแบบ little-endian", /crc32fast::hash\(&data\[6\.\.\]\) == stored/.test(mc) && /u32::from_le_bytes/.test(mc));

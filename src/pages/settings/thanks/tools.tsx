@@ -24,12 +24,12 @@ export const TOOLS: ThanksGroup[] = [
         tag: "GPLv2",
         url: "mkvtoolnix.download",
       },
-      { icon: <IbEye />, name: "MediaInfo", ver: "26.10", what: "รายละเอียดไฟล์", tag: "BSD-2", url: "mediaarea.net" },
+      { icon: <IbEye />, name: "MediaInfo", ver: "26.12", what: "รายละเอียดไฟล์", tag: "BSD-2", url: "mediaarea.net" },
       { icon: <IcMix />, name: "FLAC", ver: "1.5.0", what: "แปลงเสียง FLAC", tag: "GPLv2, BSD", url: "xiph.org/flac" },
       {
         icon: <IcMix />,
         name: "LAME กับ libmpg123",
-        ver: "4.0",
+        ver: "4.1",
         what: "แปลงเสียง MP3 ใช้ชุดจาก RareWares",
         tag: "LGPL",
         url: "lame.sourceforge.io",
@@ -55,7 +55,7 @@ export const TOOLS: ThanksGroup[] = [
       {
         icon: <IcMix />,
         name: "Monkey's Audio",
-        ver: "13.61",
+        ver: "13.72",
         what: "แปลงเสียง APE",
         tag: "BSD-3",
         url: "monkeysaudio.com",

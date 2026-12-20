@@ -8,16 +8,19 @@
 // ⑦ กดปิดตอนมีงาน ขึ้นหน้าต่างถาม กดทำงานต่อแล้วโปรแกรมยังอยู่
 // ⑧ ปิดภาพเคลื่อนไหวในเครื่องแล้วไม่มีแอนิเมชัน
 // ใช้: node scripts/check-stage1.mjs  (เปิดโปรแกรมด้วย scripts/dev-app.ps1 ก่อน · เมนูต้องกางอยู่ตอนเริ่ม)
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
 const OUT = "docs/report-2026-11-06/ขั้น1";
 mkdirSync(OUT, { recursive: true });
 const c = await connect();
+// ค่าที่วัดในไฟล์นี้คิดจากหน้าต่างเล็กสุด จอ 2K หน้าต่างครอปขยายตามจอ ระยะที่ลากกับเวลาถ่ายภาพต่างไป
+await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
 const results = [];
 const check = (name, pass, detail = "") => { results.push({ name, pass: !!pass, detail }); console.log(`${pass ? "✅" : "❌"} ${name}${detail ? " · " + detail : ""}`); };
 const rawHex = (h) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`; };
 // สีในไฟล์นี้เป็นค่าของโทนตั้งต้น โรสควอตซ์ (src/lib/tones.ts) ตั้งโทนนี้ก่อนวัดทุกครั้ง · พี่กันเลือกโทนอื่นได้ในหน้าตั้งค่า
+await c.ready("__applyTone");
 await c.evaluate("window.__applyTone('quartz')");
 await sleep(300);
 const hex = rawHex;
@@ -31,7 +34,11 @@ const css = (sel) => c.evaluate(`(() => {
            radius: g.borderTopLeftRadius, font: g.fontSize, weight: g.fontWeight, family: g.fontFamily, pad: g.padding,
            anim: g.animationName, trans: g.transitionDuration };
 })()`);
-const settle = () => sleep(420); // การไล่สีตอนชี้ใช้ 0.15 วินาที รอเกินไว้
+// การไล่สีตอนชี้ใช้ 0.15 วินาที · เครื่องทำงานหนักแล้วเฟรมมาช้า รอจนสีหยุดไล่จริง ไม่เชื่อเวลาอย่างเดียว (โครงจางกะพริบตลอดเวลา ไม่นับ)
+const settle = async () => {
+  await sleep(420);
+  for (let i = 0; i < 60 && (await c.evaluate("document.getAnimations().some((a) => a instanceof CSSTransition && a.playState !== 'finished')")); i++) await sleep(50);
+};
 
 async function hovered(sel) {
   await c.move(...NEUTRAL); await settle();
@@ -65,7 +72,6 @@ const BTN = {
   ghost: ["#ffffff", "#3a1d29", "#e8cdd7", "#f8eff2", "#8f3558", "#d8a9bb"],
   ok: ["#e8f4ec", "#2c6e4a", "#a9dcc0", "#cdeedb", "#24653f", "#84c9a3"],
   bad: ["#ffffff", "#b04545", "#f1b7b7", "#fde5e5", "#953535", "#e48d8d"],
-  danger: ["#f6c3c3", "#8a2a2a", "#ee9e9e", "#f0a9a9", "#7a2020", "#e48585"],
   wait: ["#fdf3dc", "#a8812e", "#f0d9a2", "#fbecc5", "#94680f", "#e8c77c"],
 };
 for (const [k, [bg, fg, bd, hbg, hfg, hbd]] of Object.entries(BTN)) {
@@ -79,6 +85,13 @@ for (const [k, [bg, fg, bd, hbg, hfg, hbd]] of Object.entries(BTN)) {
   await c.hover(`[data-btn=${k}]`); await settle();
   await c.shot(`${OUT}/03-ชี้ปุ่ม-${k}-ตอนชี้.png`, `[data-btn=${k}]`, 10);
   await c.move(...NEUTRAL);
+}
+// ปุ่มลบใช้สีของโทนที่เลือกอยู่ ไม่ใช่แดงตายตัว (controls.css .btn-danger) เทียบกับตัวแปรสีของโทนตอนนั้น
+{
+  const tone = await c.evaluate("(() => { const e = document.createElement('i'); document.body.append(e); const of = (v) => { e.style.color = `var(${v})`; return getComputedStyle(e).color; }; const r = { soft: of('--accent-soft'), ink: of('--accent-ink') }; e.remove(); return r; })()");
+  const { before: b, after: a } = await hovered("[data-btn=danger]");
+  check("ปุ่ม danger สูง 38 โค้ง 9 ตัวหนังสือ 14 หนา 600 พื้นกับตัวหนังสือตามโทน", b.h === 38 && b.radius === "9px" && b.font === "14px" && b.weight === "600" && b.bg === tone.soft && b.color === tone.ink, `${b.bg} ${b.color}`);
+  check("ปุ่ม danger ตอนชี้พื้นเข้มขึ้นในโทนเดิม", a.bg !== b.bg && a.color === tone.ink, `${b.bg} → ${a.bg}`);
 }
 const SM = await css("[data-btn=sm]");
 check("ปุ่มเล็กสูง 32 ตัวหนังสือ 13", SM.h === 32 && SM.font === "13px", `${SM.h}px ${SM.font}`);
@@ -106,7 +119,7 @@ const after = await c.evaluate("document.querySelector('[data-part=controls] lab
 check("กดสวิตช์แล้วสลับ", before === "true" && after === "false", `${before} → ${after}`);
 await c.click("[data-part=controls] label .switch");
 
-const STAT = await css(".stat.ok"), CARD = await css(".card") ?? { radius: "12px" };
+const STAT = await css(".stat.ok");
 check("การ์ดสถานะโค้ง 10", STAT.radius === "10px", STAT.radius);
 const SK = await css(".skel");
 check("โครงจางมีแอนิเมชันคลื่น", SK.anim === "skel-wave", SK.anim);
@@ -187,13 +200,14 @@ check("Space กดปุ่มที่โฟกัสอยู่ได้", a
 await c.key("Escape"); await sleep(200);
 
 // ---------- ⑤ แถบแจ้งผล ----------
-await c.click("[data-open=toast-ok]"); await c.click("[data-open=toast-bad]"); await sleep(400);
-await c.shot(`${OUT}/07-แถบแจ้งผล.png`, ".toasts", 12);
+// แถบสำเร็จหายเองใน 1.5 วินาที กดผิดพลาดก่อน แล้วกดสำเร็จเป็นตัวหลัง เวลาเลื่อนหาปุ่มไม่กินเวลาของแถบสำเร็จ
+await c.click("[data-open=toast-bad]"); await c.click("[data-open=toast-ok]"); await sleep(200);
 const t0 = await c.evaluate("[...document.querySelectorAll('.toast')].map(t => t.className).join(' ')");
 // ทุกแถบกว้างเท่ากัน ไม่ยาวสั้นตามข้อความ (BUGS ข้อ 138 · พี่กันทัก 15 พ.ย. 2569 "มันควร popup ขนาดเท่ากัน")
 const tw = await c.evaluate("[...document.querySelectorAll('.toast')].map(t => Math.round(t.getBoundingClientRect().width))");
 check("แถบสำเร็จกับแถบผิดพลาดกว้างเท่ากัน", tw.length === 2 && tw[0] === tw[1], JSON.stringify(tw));
-await sleep(800);
+await c.shot(`${OUT}/07-แถบแจ้งผล.png`, ".toasts", 12);
+await sleep(500);
 const tMid = await c.evaluate("[...document.querySelectorAll('.toast')].map(t => t.className).join(' ')");
 await sleep(1000);
 const t1 = await c.evaluate("[...document.querySelectorAll('.toast')].map(t => t.className).join(' ')");

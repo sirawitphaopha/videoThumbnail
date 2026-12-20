@@ -8,7 +8,7 @@
 import { mkdirSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv";
+const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv".replaceAll("/", "\\");
 const SHOT = "docs/report-2026-11-14/แก้ซับ-ขั้น6";
 mkdirSync(SHOT, { recursive: true });
 
@@ -63,7 +63,7 @@ try {
   await q(`try { for (const k of ['se-shift', 'se-shift-hist', 'se-post', 'se-select', 'se-over', 'se-find']) localStorage.removeItem(k); localStorage.setItem('se-aud', JSON.stringify({ link: false, volume: 0 })); localStorage.setItem('se-vauto', '0'); } catch {} return 1;`);
   await q("location.reload(); return 1;").catch(() => {});
   await sleep(2500);
-  await nav("ซับไตเติล"); await sleep(300);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(300);
   await q("window.__subClear(); window.__subOpen(" + JSON.stringify(MOVIE) + "); return 1;");
   check("เปิดหนังทดสอบแล้วมีแถบคำสั่งเหนือตาราง", await waitFor("return !!document.querySelector('[data-se-cmds]')", 20000));
   check("อ่านเวลาเฟรมของหนังเสร็จ", await waitFor(`return !!${V}.rate() && ${V}.get().pos != null;`, 20000));
@@ -246,7 +246,7 @@ try {
   await putCursor(b1.indexOf("\n") + 1);
   await q("document.querySelector('[data-se-split]').click(); return 1;"); await sleep(200);
   e1 = await ev();
-  check("ปุ่มแยกในช่องแก้บรรทัด เคอร์เซอร์ต้นบรรทัดที่สอง ท่อนแรกไม่มี \\N ค้าง ท่อนหลังเป็นบรรทัดที่สอง", e1.length === 8 && !/\\N$/.test(e1[B].text) && e1[B].text.endsWith("{\\b0}") && e1[B + 1].text === "ขึ้นบรรทัดใหม่", `${JSON.stringify(e1[B].text)} | ${JSON.stringify(e1[B + 1].text)}`);
+  check("ปุ่มแยกในช่องแก้บรรทัด เคอร์เซอร์ต้นบรรทัดที่สอง ท่อนแรกไม่มี \\N ค้าง ท่อนหลังเป็นบรรทัดที่สอง", e1.length === 8 && !e1[B].text.endsWith("\\N") && e1[B].text.endsWith("{\\b0}") && e1[B + 1].text === "ขึ้นบรรทัดใหม่", `${JSON.stringify(e1[B].text)} | ${JSON.stringify(e1[B + 1].text)}`);
   await restore("แยกที่ขึ้นบรรทัด");
 
   // ---------- รวม ย้าย สลับ ----------

@@ -1,0 +1,280 @@
+/* ตารางของชั้นวาง คอลัมน์ หัวตรึง และขนาดรูปในตาราง · ตัดต่อจาก shelf.css ตอนจัดบรรทัดด้วย Prettier (BUGS ข้อ 728) */
+/* ตาราง (ต้นแบบบรรทัด 257–264) */
+.lv {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.lv th {
+  text-align: left;
+  color: var(--txt2);
+  font-weight: 600;
+  font-size: 12.5px;
+  padding: 9px 10px;
+  background: var(--win2);
+  white-space: nowrap;
+}
+/* หัวตารางตรึง · top ติดลบเท่าระยะขอบในบนของ .shelfwrap (10) หัวจึงชิดขอบบนพอดี ไม่มีร่องให้แถวลอด · ระยะขอบเคยเป็น 18 ลดแล้วไม่ได้แก้ตาม หัวโดนตัด 8 จุด (BUGS ข้อ 837)
+   เส้นใต้หัววาดด้วย box-shadow ตารางแบบ collapse วาดเส้นที่ตัวตาราง ตรึงแล้วเส้นไม่ลอยตาม (web-craft 6.2.1) */
+.lv thead th {
+  position: sticky;
+  top: -10px;
+  z-index: 2;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+/* หัวคอลัมน์เด่นแบบเดียวกับตารางจับคู่ปก (พี่กันสั่ง 8 พ.ย. 2569) */
+.lv thead th,
+.ck thead th {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.lv td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #f7e4ea;
+  vertical-align: middle;
+}
+.lv tr.sel td {
+  background: #faedf1;
+}
+.lv tbody tr {
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.lv tbody tr:hover td {
+  background: #fbf2f5;
+}
+.lv tbody tr.sel:hover td {
+  background: #f7e4ea;
+}
+.lv tr.missing td {
+  opacity: 0.5;
+}
+/* คอลัมน์กว้างตายตัวตามขนาดกรอบ ชื่อไฟล์ได้ที่เหลือ · เปิดแผงขวาหรือหน้าต่างแคบ คอลัมน์ขวาสุดไม่ตกขอบ */
+.tblwrap {
+  container-type: inline-size;
+}
+[data-table] .lv {
+  table-layout: fixed;
+}
+[data-table] .lv th {
+  overflow: hidden;
+}
+.lv .c-size {
+  width: 84px;
+}
+.lv .c-video {
+  width: 130px;
+}
+.lv .c-a {
+  width: 256px;
+}
+.lv .c-s {
+  width: 170px;
+}
+.lv .c-st {
+  width: 128px;
+}
+/* ปุ่มเล็ก กลาง ใหญ่ ปรับรูปในตาราง (พี่กันสั่ง 9 พ.ย. 2569 "ตารางก็ปรับขนาดโปสเตอร์ได้นะ") · เล็กเท่าเดิม */
+.lv td:first-child {
+  padding-inline: 6px;
+  text-align: center;
+}
+.lv td:first-child .hoverbig {
+  vertical-align: middle;
+}
+.lv .th {
+  max-width: 100%;
+}
+.tb-s .lv .c-th {
+  width: 58px;
+}
+.tb-m .lv .c-th {
+  width: 76px;
+}
+.tb-l .lv .c-th {
+  width: 104px;
+}
+.tb-m .lv .th {
+  width: 40px;
+  height: 60px;
+}
+.tb-m .lv .th.wide {
+  width: 62px;
+  height: 35px;
+  margin-block: 12px;
+}
+.tb-l .lv .th {
+  width: 64px;
+  height: 96px;
+}
+.tb-l .lv .th.wide {
+  width: 90px;
+  height: 51px;
+  margin-block: 22px;
+}
+/* ขั้นกลาง กรอบ 900 ถึง 1,100 (หน้าต่าง 1024 ตอนย่อเมนู) คอลัมน์ใหญ่กิน 844 เหลือชื่อไฟล์ 78 ชื่อตัดสามบรรทัด ดาวล้นช่อง (เจอ 10 พ.ย. 2569 ตอนรันตัวตรวจทั้งชุด) */
+@container (max-width: 1100px) {
+  .lv .c-video {
+    width: 110px;
+  }
+  .lv .c-a {
+    width: 200px;
+  }
+  .lv .c-s {
+    width: 130px;
+  }
+}
+@container (max-width: 900px) {
+  .lv .c-size {
+    width: 72px;
+  }
+  .lv .c-video {
+    width: 84px;
+  }
+  .lv .c-a {
+    width: 150px;
+  }
+  .lv .c-s {
+    width: 100px;
+  }
+  .lv .c-st {
+    width: 118px;
+  }
+  .tb-m .lv .c-th {
+    width: 66px;
+  }
+  .tb-l .lv .c-th {
+    width: 76px;
+  }
+}
+@container (max-width: 720px) {
+  .tblwrap .lv .c-th {
+    width: 42px;
+  }
+  .lv .c-size {
+    width: 62px;
+  }
+  .lv .c-video {
+    width: 56px;
+  }
+  .lv .c-a {
+    width: 104px;
+  }
+  .lv .c-s {
+    width: 64px;
+  }
+  .lv .c-st {
+    width: 40px;
+  }
+  .tblwrap[class] .lv .th {
+    width: 30px;
+    height: 45px;
+  }
+  .tblwrap[class] .lv .th.wide {
+    height: 20px;
+    margin-block: 12px;
+  }
+  .lv td,
+  .lv th {
+    padding-inline: 5px;
+  }
+  .lv .lvword {
+    display: none;
+  }
+}
+.lvchips {
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+}
+/* สีมาจาก .ft ใน av.css ตัวเดียวกับหน้าเสียงและซับ ที่นี่ปรับแค่ขนาด */
+.lvchips .ft {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  letter-spacing: 0;
+  line-height: 18px;
+}
+.lvchips.tight .lvchip {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lvchips .lvmore {
+  flex: none;
+  height: 20px;
+  padding: 0 3px;
+  color: var(--txt2);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* นามสกุลไฟล์ตัวหนาในตาราง (พี่กันสั่ง 9 พ.ย. 2569 "ทำตัวหนานามสกุลที") */
+.lv .lvext {
+  font-weight: 700;
+}
+/* ดาวใต้ชื่อหนังในตาราง ชิดแนวเดียวกับชื่อ */
+.lvstars {
+  margin: 1px 0 -3px -1px;
+  line-height: 0;
+}
+.lvstars .stars {
+  margin-left: 0;
+}
+.lv .lvstat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lv .lvstat .badge {
+  position: static;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  box-shadow: none;
+}
+.lv .lvstat .badge svg {
+  width: 10px;
+  height: 10px;
+}
+.lv .th {
+  width: 30px;
+  height: 45px;
+  border-radius: 3px;
+  display: block;
+  object-fit: cover;
+}
+.lv .th.none {
+  border: 1.5px dashed #e2bfcb;
+  background: repeating-linear-gradient(135deg, #fff 0 5px, #fbf2f5 5px 10px);
+}
+.thsort {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  padding: 1px 4px;
+  margin: -1px -4px;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.thsort:hover {
+  background-color: #f6e2e9;
+  color: var(--accent-ink);
+}
+.thsort:focus-visible {
+  outline: 2px solid var(--accent-d);
+  outline-offset: 2px;
+}

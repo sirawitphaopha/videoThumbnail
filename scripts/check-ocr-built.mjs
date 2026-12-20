@@ -30,7 +30,7 @@ try {
   await q("location.reload(); return 1;").catch(() => {});
   await sleep(2500);
   await q("window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); return 1;");
-  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`);
+  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`); await c.ready("__subClear");
   await sleep(500);
   await q(`window.__subClear(); window.__subOpen(${JSON.stringify(TH)}); return 1;`);
   await waitFor("return !!document.querySelector('[data-ocr-open]') || !!document.querySelector('[data-ocr-table]');", 30000);

@@ -1,0 +1,32 @@
+/* ตารางคลังหนังผู้ใหญ่ ช่องเรื่อง · แยกจาก jav-covers.css (BUGS ข้อ 740.1) */
+
+/* ตารางคลังหนังผู้ใหญ่ ช่องเรื่อง รหัสกับวันวางขาย ชื่อเรื่องญี่ปุ่นบรรทัดเดียว นักแสดงกับค่าย (BUGS ข้อ 583.6 ShelfTable.tsx) */
+[data-jav-row],
+[data-jav-row] * {
+  text-align: left;
+  text-justify: auto;
+}
+.lvjav-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lvjav-code b {
+  font-size: 14px;
+}
+.lvjav-code .small {
+  color: var(--txt2);
+}
+.lvjav-ttl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 62vw;
+  color: var(--txt);
+}
+.lvjav-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  color: var(--txt2);
+}

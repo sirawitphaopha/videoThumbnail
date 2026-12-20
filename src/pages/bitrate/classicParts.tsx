@@ -2,11 +2,30 @@
    แยกจาก BitrateClassic.tsx ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 3.3) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน */
 
 export const C = {
-  win: "rgb(240,240,240)", plot: "rgb(255,255,255)", frame: "rgb(160,160,160)",
-  purpleLo: "rgb(129,127,255)", purpleHi: "rgb(170,127,215)", pinkHi: "rgb(220,127,166)", pinkLo: "rgb(208,138,183)", over: "rgb(254,127,138)",
-  red: "rgb(230,30,30)", mid: "rgb(0,0,0)", grid: "rgb(190,190,190)", avg: "rgb(140,140,140)", cursor: "rgb(0,0,0)",
-  head1: "rgb(140,146,255)", head2: "rgb(205,208,255)", text: "rgb(0,0,0)", sample: "rgb(0,128,0)", key: "rgb(40,40,120)",
-  lineAvg: "rgb(0,160,0)", lineMax: "rgb(150,90,30)", lineMin: "rgb(30,60,220)", sel: "rgba(255,170,0,0.22)", selEdge: "rgb(230,140,0)", zoom: "rgb(255,150,0)",
+  win: "rgb(240,240,240)",
+  plot: "rgb(255,255,255)",
+  frame: "rgb(160,160,160)",
+  purpleLo: "rgb(129,127,255)",
+  purpleHi: "rgb(170,127,215)",
+  pinkHi: "rgb(220,127,166)",
+  pinkLo: "rgb(208,138,183)",
+  over: "rgb(254,127,138)",
+  red: "rgb(230,30,30)",
+  mid: "rgb(0,0,0)",
+  grid: "rgb(190,190,190)",
+  avg: "rgb(140,140,140)",
+  cursor: "rgb(0,0,0)",
+  head1: "rgb(140,146,255)",
+  head2: "rgb(205,208,255)",
+  text: "rgb(0,0,0)",
+  sample: "rgb(0,128,0)",
+  key: "rgb(40,40,120)",
+  lineAvg: "rgb(0,160,0)",
+  lineMax: "rgb(150,90,30)",
+  lineMin: "rgb(30,60,220)",
+  sel: "rgba(255,170,0,0.22)",
+  selEdge: "rgb(230,140,0)",
+  zoom: "rgb(255,150,0)",
 };
 export const FONT = `"Segoe UI", Tahoma, sans-serif`;
 
@@ -21,7 +40,15 @@ type Src = "pkt" | "frm";
 export const srcOf = (m: Mode): Src => (m === "frm" ? "frm" : "pkt");
 
 /** ผลที่อ่านจากไฟล์ เรียงตามลำดับในไฟล์ · k เป็นชนิดต่อเฟรม K _ (แพ็กเก็ต) หรือ I P B ? (ถอดภาพ) */
-export type Raw = { t: number[]; s: number[]; k: string; tmin: number; readTo: number; done: boolean; partial?: boolean };
+export type Raw = {
+  t: number[];
+  s: number[];
+  k: string;
+  tmin: number;
+  readTo: number;
+  done: boolean;
+  partial?: boolean;
+};
 /* จำผลไว้ตลอดที่โปรแกรมเปิด ไม่เกิน 8 ไฟล์ (ตัวจริงเรียก Bitrate Viewer Cache)
    ใช้ที่จำชุดเดียวกับแบบ Medikammer (common.tsx) (BUGS ข้อ 359.4 รายงานข้อ 346.3 ข้อ 4)
    เดิมสองแบบจำแยกกัน ไฟล์เดียวกันสลับไปอีกแบบครั้งแรก สั่ง bitrate_start อ่านบิตเรตทั้งไฟล์ใหม่ หนังใหญ่หลายนาที ทั้งที่อีกแบบอ่านไว้แล้ว
@@ -49,54 +76,137 @@ export function buildSamples(raw: Raw | undefined, mode: Mode, fps: number): Sam
     // จำนวนวินาทีนับจากวินาทีของเฟรมสุดท้ายจริง · ใช้ end ปัดขึ้นไม่ได้ เฟรมสุดท้าย 1.917 บวกหนึ่งเฟรม 0.0833 ได้ 2.0003 กลายเป็น 3 วินาที ช่องท้ายว่าง MIN เป็น 0 (เจอ 10 พ.ย. 2569)
     const n = Math.max(0, raw.done ? Math.floor(raw.readTo - tmin) + 1 : Math.floor(raw.readTo - tmin));
     const b = new Float64Array(n);
-    for (let i = 0; i < t.length; i++) { const j = Math.floor(t[i] - tmin); if (j >= 0 && j < n) b[j] += s[i]; }
-    const t0 = new Float64Array(n), t1 = new Float64Array(n);
-    for (let j = 0; j < n; j++) { t0[j] = j; t1[j] = raw.done ? Math.min(j + 1, Math.max(end, j + 0.001)) : j + 1; }
+    for (let i = 0; i < t.length; i++) {
+      const j = Math.floor(t[i] - tmin);
+      if (j >= 0 && j < n) b[j] += s[i];
+    }
+    const t0 = new Float64Array(n),
+      t1 = new Float64Array(n);
+    for (let j = 0; j < n; j++) {
+      t0[j] = j;
+      t1[j] = raw.done ? Math.min(j + 1, Math.max(end, j + 0.001)) : j + 1;
+    }
     // ช่องท้ายไฟล์สั้นกว่าครึ่งวินาที รวมเข้าช่องก่อนหน้า ค่าไม่ต่ำเกินจริง (เจอ 10 พ.ย. 2569 กับแทร็กเสียง AAC)
-    if (raw.done && n > 1 && t1[n - 1] - t0[n - 1] < 0.5) { b[n - 2] += b[n - 1]; t1[n - 2] = t1[n - 1]; return { t0: t0.subarray(0, n - 1), t1: t1.subarray(0, n - 1), b: b.subarray(0, n - 1), typ: "", n: n - 1, keys }; }
+    if (raw.done && n > 1 && t1[n - 1] - t0[n - 1] < 0.5) {
+      b[n - 2] += b[n - 1];
+      t1[n - 2] = t1[n - 1];
+      return { t0: t0.subarray(0, n - 1), t1: t1.subarray(0, n - 1), b: b.subarray(0, n - 1), typ: "", n: n - 1, keys };
+    }
     return { t0, t1, b, typ: "", n, keys };
   }
   if (mode === "frm") {
     const n = t.length;
-    const t0 = new Float64Array(n), t1 = new Float64Array(n), b = new Float64Array(n);
-    for (let i = 0; i < n; i++) { t0[i] = t[i] - tmin; t1[i] = t0[i] + fd; b[i] = s[i]; }
+    const t0 = new Float64Array(n),
+      t1 = new Float64Array(n),
+      b = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      t0[i] = t[i] - tmin;
+      t1[i] = t0[i] + fd;
+      b[i] = s[i];
+    }
     return { t0, t1, b, typ: k, n, keys };
   }
   // GOP เรียงตามลำดับถอด เริ่มกลุ่มใหม่ที่คีย์เฟรม · เวลาเริ่มของกลุ่มคือเวลาแสดงที่น้อยที่สุดในกลุ่ม
-  const g0: number[] = [], gb: number[] = [], gn: number[] = [];
+  const g0: number[] = [],
+    gb: number[] = [],
+    gn: number[] = [];
   for (let i = 0; i < t.length; i++) {
-    if (!g0.length || k[i] === "K" || k[i] === "I") { g0.push(t[i] - tmin); gb.push(0); gn.push(0); }
-    const j = g0.length - 1; gb[j] += s[i]; gn[j] += 1; if (t[i] - tmin < g0[j]) g0[j] = t[i] - tmin;
+    if (!g0.length || k[i] === "K" || k[i] === "I") {
+      g0.push(t[i] - tmin);
+      gb.push(0);
+      gn.push(0);
+    }
+    const j = g0.length - 1;
+    gb[j] += s[i];
+    gn[j] += 1;
+    if (t[i] - tmin < g0[j]) g0[j] = t[i] - tmin;
   }
   let m = g0.length;
   if (!raw.done && m > 1) m -= 1; // กลุ่มสุดท้ายยังอ่านไม่ครบ
-  const st: number[] = [], sb: number[] = [];
-  if (mode === "gop") { for (let j = 0; j < m; j++) { st.push(g0[j]); sb.push(gb[j]); } }
-  else {
-    // GOP แบบถ่วง กลุ่มที่สั้นกว่าครึ่งของขนาดมาตรฐาน (ค่ากลาง) ย้ายไปรวมกับรอบถัดไป
-    const sorted = gn.slice(0, m).sort((a, c) => a - c); const std = sorted[Math.floor(sorted.length / 2)] || 1;
-    let carryT = -1, carryB = 0, carryN = 0;
+  const st: number[] = [],
+    sb: number[] = [];
+  if (mode === "gop") {
     for (let j = 0; j < m; j++) {
-      const tt = carryT >= 0 ? carryT : g0[j]; const bb = carryB + gb[j]; const nn = carryN + gn[j];
-      if (nn < std / 2 && j < m - 1) { carryT = tt; carryB = bb; carryN = nn; continue; }
-      st.push(tt); sb.push(bb); carryT = -1; carryB = 0; carryN = 0;
+      st.push(g0[j]);
+      sb.push(gb[j]);
+    }
+  } else {
+    // GOP แบบถ่วง กลุ่มที่สั้นกว่าครึ่งของขนาดมาตรฐาน (ค่ากลาง) ย้ายไปรวมกับรอบถัดไป
+    const sorted = gn.slice(0, m).sort((a, c) => a - c);
+    const std = sorted[Math.floor(sorted.length / 2)] || 1;
+    let carryT = -1,
+      carryB = 0,
+      carryN = 0;
+    for (let j = 0; j < m; j++) {
+      const tt = carryT >= 0 ? carryT : g0[j];
+      const bb = carryB + gb[j];
+      const nn = carryN + gn[j];
+      if (nn < std / 2 && j < m - 1) {
+        carryT = tt;
+        carryB = bb;
+        carryN = nn;
+        continue;
+      }
+      st.push(tt);
+      sb.push(bb);
+      carryT = -1;
+      carryB = 0;
+      carryN = 0;
     }
   }
   const n = st.length;
-  const t0 = Float64Array.from(st), b = Float64Array.from(sb), t1 = new Float64Array(n);
-  const end = raw.done ? raw.readTo - tmin + fd : (m < g0.length ? g0[m] : raw.readTo - tmin);
+  const t0 = Float64Array.from(st),
+    b = Float64Array.from(sb),
+    t1 = new Float64Array(n);
+  const end = raw.done ? raw.readTo - tmin + fd : m < g0.length ? g0[m] : raw.readTo - tmin;
   for (let j = 0; j < n; j++) t1[j] = j + 1 < n ? t0[j + 1] : Math.max(end, t0[j] + fd);
   return { t0, t1, b, typ: "", n, keys };
 }
 
 /** 1 2 5 คูณสิบยกกำลัง ที่ไม่น้อยกว่า x */
-export const niceUp = (x: number) => { if (!(x > 0)) return 1; const p = 10 ** Math.floor(Math.log10(x)); for (const m of [1, 2, 5, 10]) if (m * p >= x) return m * p; return 10 * p; };
+export const niceUp = (x: number) => {
+  if (!(x > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(x));
+  for (const m of [1, 2, 5, 10]) if (m * p >= x) return m * p;
+  return 10 * p;
+};
 /** 1 2 5 คูณสิบยกกำลัง ที่ใกล้ x ที่สุดแบบล็อก */
-export const niceNear = (x: number) => { if (!(x > 0)) return 1; const p = 10 ** Math.floor(Math.log10(x)); return [1, 2, 5, 10].map((m) => m * p).sort((a, b) => Math.abs(Math.log(a / x)) - Math.abs(Math.log(b / x)))[0]; };
-export const hms = (t: number) => { const ms = Math.max(0, Math.round(t * 1000)); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}:${String(ms % 1000).padStart(3, "0")}`; };
+export const niceNear = (x: number) => {
+  if (!(x > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(x));
+  return [1, 2, 5, 10].map((m) => m * p).sort((a, b) => Math.abs(Math.log(a / x)) - Math.abs(Math.log(b / x)))[0];
+};
+export const hms = (t: number) => {
+  const ms = Math.max(0, Math.round(t * 1000));
+  const h = Math.floor(ms / 3600000),
+    m = Math.floor(ms / 60000) % 60,
+    s = Math.floor(ms / 1000) % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}:${String(ms % 1000).padStart(3, "0")}`;
+};
 export const kb = (v: number) => `${Math.round(v)} kbps`;
-export const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* เก็บไม่ได้ก็ใช้ค่าตั้งต้น */ } } };
-export const recentList = (): string[] => { try { return JSON.parse(store.get("bv-recent") || "[]"); } catch { return []; } };
+export const store = {
+  get: (k: string) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* เก็บไม่ได้ก็ใช้ค่าตั้งต้น */
+    }
+  },
+};
+export const recentList = (): string[] => {
+  try {
+    return JSON.parse(store.get("bv-recent") || "[]");
+  } catch {
+    return [];
+  }
+};
 
 /** คำอธิบายแถวเมนู ขึ้นในแถบท้ายเมนูตอนชี้หรือเลื่อนโฟกัสมาที่แถว · ชื่อแถวคงภาษาอังกฤษตามต้นฉบับ (BUGS ข้อ 36)
     เว้นวรรคสองช่องคือรอยต่อประโยค ตัวแสดงข้อความตัดบรรทัดตามประโยค */
@@ -122,8 +232,32 @@ export const DESC: Record<string, string> = {
   zoomout: "ถอยออกจากการซูมหนึ่งชั้น  ซูมเข้าได้โดยลากเลือกช่วงแล้วคลิกขวา หรือหมุนล้อลง",
   reset: "กลับไปดูทั้งไฟล์ในครั้งเดียว ไม่ว่าจะซูมซ้อนไว้กี่ชั้น",
 };
+/** เมนูกว้างคงที่ ไม่ยืดตามชื่อไฟล์ล่าสุด กล่องอธิบายวางชิดขวาของเมนู (BUGS ข้อ 835.1) */
+export const BV_MENU_W = 340;
 export const DESC_IDLE = "ชี้แถวในเมนูเพื่ออ่านว่าแต่ละคำสั่งทำอะไร";
-export const btn: React.CSSProperties = { width: 96, height: 30, flex: "none", borderRadius: 2, color: "rgb(0,0,0)", fontFamily: FONT, fontSize: 13 };
-export const mi = (off?: boolean): React.CSSProperties => ({ display: "flex", alignItems: "center", gap: 6, width: "100%", border: "none", padding: "3px 12px 3px 6px", fontFamily: FONT, fontSize: 12.5, color: off ? "rgb(150,150,150)" : "rgb(0,0,0)", cursor: off ? "default" : "pointer", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+export const btn: React.CSSProperties = {
+  width: 96,
+  height: 30,
+  flex: "none",
+  borderRadius: 2,
+  color: "rgb(0,0,0)",
+  fontFamily: FONT,
+  fontSize: 13,
+};
+export const mi = (off?: boolean): React.CSSProperties => ({
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  width: "100%",
+  border: "none",
+  padding: "3px 12px 3px 6px",
+  fontFamily: FONT,
+  fontSize: 12.5,
+  color: off ? "rgb(150,150,150)" : "rgb(0,0,0)",
+  cursor: off ? "default" : "pointer",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+});
 export const hr: React.CSSProperties = { height: 1, background: "rgb(200,200,200)", margin: "3px 6px" };
 export const sep: React.CSSProperties = { padding: "3px 12px 3px 28px", color: "rgb(90,90,90)", fontSize: 11.5 };

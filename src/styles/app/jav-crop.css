@@ -1,0 +1,258 @@
+/* หน้าครอปละเอียด (data-pxc) · แยกจาก jav-covers.css (BUGS ข้อ 740.1) */
+
+/* หน้าครอปละเอียด redesigned (BUGS ข้อ 662) · แคนวาสซูม/เลื่อน แผงขอบที่เลือก และตัวอย่าง */
+.pxc {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.pxc::after {
+  content: "";
+  position: absolute;
+  right: 330px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.dlg:has([data-pxc]) .pxc {
+  margin-bottom: -10px;
+}
+.dlg:has([data-pxc]) .acts {
+  padding: 8px 16px;
+}
+.pxc-acts {
+  display: flex;
+  gap: 8px;
+  width: 312px;
+  flex: none;
+  margin-right: 13px;
+}
+.pxc-hintbar {
+  margin-left: 6px;
+  margin-right: auto;
+  color: var(--txt2);
+}
+.pxc-acts .btn {
+  flex: none;
+}
+.pxc-acts .btn:last-child {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+.dlg-back:has([data-pxc]) {
+  padding: 24px;
+}
+.pxc-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.pxc-viewer {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 240px;
+  background: #0d0a0c;
+  border-radius: 0;
+  overflow: hidden;
+}
+.pxc-viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: default;
+}
+.pxc-zrow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.pxc-zrow .btn {
+  min-width: 0;
+  padding-inline: 3px;
+  gap: 3px;
+  font-size: 11.5px;
+}
+.pxc-hud {
+  flex: none;
+  padding: 0 2px;
+  color: var(--txt2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  min-height: 18px;
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pxc-side {
+  width: 330px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.pxc-card {
+  border: 0;
+  border-radius: 0;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: transparent;
+}
+.pxc-card + .pxc-card {
+  border-top: 1px solid var(--line);
+}
+.pxc-lab {
+  font-size: 12px;
+  color: var(--txt2);
+}
+.pxc-lab b {
+  color: var(--accent-ink);
+}
+.pxc-edgebtns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.pxc-edgebtns .btn {
+  padding-inline: 4px;
+}
+/* ตำแหน่งของขอบที่เลือก เลขเด่น คำอธิบายเล็ก บรรทัดเดียวสูงเท่าเดิม (BUGS ข้อ 813.2) */
+.pxc-val {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  color: var(--txt2);
+  font-size: 12.5px;
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pxc-val b {
+  color: var(--accent-ink);
+  font-size: 24px;
+}
+.pxc-nudges {
+  display: flex;
+  gap: 4px;
+}
+.pxc-nudges .btn {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0;
+  font-size: 12px;
+}
+.pxc-prevcard {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  padding: 9px;
+  gap: 9px;
+}
+.pxc-prev {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0d0a0c;
+  border-radius: 0;
+  padding: 6px;
+  overflow: hidden;
+}
+button.pxc-prev {
+  border: 0;
+  cursor: zoom-in;
+}
+/* จอเตี้ย บีบช่องว่างของแผงขวา ปกที่จะได้ยังสูงพอดู (BUGS ข้อ 818) */
+@media (max-height: 860px) {
+  .pxc-card,
+  .pxc-prevcard {
+    padding-block: 5px;
+    gap: 5px;
+  }
+}
+.pxc-prev canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.pxc-stat {
+  color: var(--txt2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 18px;
+}
+.pxc-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.pxc-actions .btn {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 2px;
+  font-size: 11.5px;
+  gap: 3px;
+}
+.pxc-resetbtn {
+  width: 100.67px;
+  margin-right: 0;
+  padding-inline: 2px;
+  gap: 4px;
+  font-size: 11.5px;
+  justify-content: center;
+}
+.pxc-help {
+  color: var(--txt3);
+  line-height: 1.55;
+}
+/* ตัวช่วยหาสัน (CropHelper.tsx · BUGS ข้อ 787.2) ผลสองบรรทัดกับแถวปุ่มสูงคงที่ กำลังดูรูปแล้วของข้างล่างไม่ขยับ */
+.pxc-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+}
+.pxc-help-say {
+  display: flex;
+  flex-direction: column;
+  min-height: 36px;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+}
+[data-pxc-help] .pxc-actions {
+  min-height: 30px;
+}
+/* ปุ่มลัดที่กดแล้วกรอบไม่เปลี่ยน จางไว้ ชี้แล้วไม่เปลี่ยนสี (BUGS ข้อ 813) */
+.btn.pxc-idle,
+.btn.pxc-idle:hover {
+  color: var(--txt3);
+  background-color: transparent;
+  border-color: var(--line);
+  opacity: 0.55;
+  cursor: not-allowed;
+}

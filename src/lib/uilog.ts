@@ -10,10 +10,15 @@ let page = "";
 
 const flush = () => {
   timer = 0;
-  if (!queue.length || !isTauri()) { queue.length = 0; return; }
+  if (!queue.length || !isTauri()) {
+    queue.length = 0;
+    return;
+  }
   const rows = queue.splice(0, 200);
   // เรียก invoke ตรง ไม่ผ่าน call ไม่งั้นคำสั่งบันทึกที่พังจะวนกลับมาจดตัวเอง
-  invoke("actlog_ui", { rows }).catch(() => { /* บันทึกไม่ได้ก็ปล่อยผ่าน งานหลักต้องไม่ล้ม */ });
+  invoke("actlog_ui", { rows }).catch(() => {
+    /* บันทึกไม่ได้ก็ปล่อยผ่าน งานหลักต้องไม่ล้ม */
+  });
   // เหลือเกิน 200 แถว นัดส่งส่วนที่เหลือต่อ เดิมรอจนมีบันทึกใหม่ (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 16)
   if (queue.length) timer = window.setTimeout(flush, 1000);
 };
@@ -22,7 +27,15 @@ const flush = () => {
 export function errText(x: unknown): string {
   if (x instanceof Error) return x.stack ?? x.message;
   if (typeof x === "string") return x;
-  try { return JSON.stringify(x) ?? String(x); } catch { try { return String(x); } catch { return "[แปลงเป็นข้อความไม่ได้]"; } }
+  try {
+    return JSON.stringify(x) ?? String(x);
+  } catch {
+    try {
+      return String(x);
+    } catch {
+      return "[แปลงเป็นข้อความไม่ได้]";
+    }
+  }
 }
 
 export function uiLog(kind: Row["kind"], what: string, detail = "") {
@@ -41,11 +54,16 @@ export function logPage(p: string) {
 /** คำสั่งฝั่ง Rust ที่พัง เรียกจากตัวเรียกคำสั่งกลาง (api/core.ts) */
 export function logCmdFail(cmd: string, err: unknown) {
   if (cmd.startsWith("actlog_")) return;
-  uiLog("ผิดพลาด", `คำสั่ง ${cmd}`, String(err));
+  uiLog("ผิดพลาด", `คำสั่ง ${cmd}`, errText(err));
 }
 
 const label = (el: Element) => {
-  const a = el.getAttribute("aria-label") || el.getAttribute("title") || (el as HTMLElement).innerText || el.getAttribute("value") || "";
+  const a =
+    el.getAttribute("aria-label") ||
+    el.getAttribute("title") ||
+    (el as HTMLElement).innerText ||
+    el.getAttribute("value") ||
+    "";
   return a.replace(/\s+/g, " ").trim().slice(0, 80);
 };
 
@@ -54,18 +72,36 @@ let installed = false;
 export function installUiLog() {
   if (installed || typeof window === "undefined") return;
   installed = true;
-  document.addEventListener("click", (e) => {
-    const el = (e.target as Element | null)?.closest?.("button, a, [role=button], [role=tab], [role=menuitem], [role=option], input[type=checkbox], input[type=radio], summary");
-    if (!el) return;
-    const name = label(el) || el.tagName.toLowerCase();
-    const data = [...el.attributes].find((x) => x.name.startsWith("data-") && x.name !== "data-on")?.name ?? "";
-    uiLog("กด", name, [page && `หน้า ${page}`, data].filter(Boolean).join(" "));
-  }, true);
-  window.addEventListener("error", (e) => uiLog("ผิดพลาด", "หน้าจอ " + (e.message || "ไม่ทราบข้อความ"), `${e.filename ?? ""}:${e.lineno ?? ""}:${e.colno ?? ""} ${e.error?.stack ?? ""}`));
-  window.addEventListener("unhandledrejection", (e) => uiLog("ผิดพลาด", "งานที่ไม่ได้ดักผิดพลาด", String((e.reason as Error)?.stack ?? e.reason)));
+  document.addEventListener(
+    "click",
+    (e) => {
+      const el = (e.target as Element | null)?.closest?.(
+        "button, a, [role=button], [role=tab], [role=menuitem], [role=option], input[type=checkbox], input[type=radio], summary",
+      );
+      if (!el) return;
+      const name = label(el) || el.tagName.toLowerCase();
+      const data = [...el.attributes].find((x) => x.name.startsWith("data-") && x.name !== "data-on")?.name ?? "";
+      uiLog("กด", name, [page && `หน้า ${page}`, data].filter(Boolean).join(" "));
+    },
+    true,
+  );
+  window.addEventListener("error", (e) =>
+    uiLog(
+      "ผิดพลาด",
+      "หน้าจอ " + (e.message || "ไม่ทราบข้อความ"),
+      `${e.filename ?? ""}:${e.lineno ?? ""}:${e.colno ?? ""} ${e.error?.stack ?? ""}`,
+    ),
+  );
+  window.addEventListener("unhandledrejection", (e) =>
+    uiLog("ผิดพลาด", "งานที่ไม่ได้ดักผิดพลาด", String((e.reason as Error)?.stack ?? e.reason)),
+  );
   const orig = console.error.bind(console);
   console.error = (...a: unknown[]) => {
-    try { uiLog("ผิดพลาด", "console.error", a.map(errText).join(" ").slice(0, 600)); } catch { /* จดไม่ได้ก็ยังพิมพ์ข้อความเดิม */ }
+    try {
+      uiLog("ผิดพลาด", "console.error", a.map(errText).join(" ").slice(0, 600));
+    } catch {
+      /* จดไม่ได้ก็ยังพิมพ์ข้อความเดิม */
+    }
     orig(...a);
   };
   window.addEventListener("beforeunload", flush);

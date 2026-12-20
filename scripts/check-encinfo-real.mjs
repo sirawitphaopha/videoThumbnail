@@ -26,7 +26,9 @@ const l0 = await enc("lame V0.mp3"), l3 = await enc("lame 320.mp3");
 check("164.2 MP3 LAME V0 อ่านได้ LAME โหมด VBR", /lame/i.test(l0.library ?? "") && /vbr/i.test(`${l0.mode} ${l0.hint}`), txt(l0));
 check("164.2 MP3 LAME 320 อ่านได้ LAME โหมด CBR", /lame/i.test(l3.library ?? "") && /cbr/i.test(`${l3.mode} ${l3.hint}`), txt(l3));
 const qa = await enc("qaac tvbr.m4a"), ff = await enc("ffmpeg aac.m4a"), al = await enc("refalac alac.m4a");
-check("164.2 AAC ของ qaac อ่านได้ชื่อ qaac กับ CoreAudioToolbox", /qaac/i.test(txt(qa)) && /coreaudio/i.test(txt(qa)), txt(qa));
+// qaac ใช้ CoreAudioToolbox ของ Apple เครื่องที่ไม่ได้ลง iTunes สร้างไฟล์นี้ไม่ได้ ข้ามแบบบอกตรง ๆ
+if (!existsSync(`${D}\\qaac tvbr.m4a`)) console.log("⏭ 164.2 AAC ของ qaac ข้าม เครื่องนี้ไม่มี CoreAudioToolbox ของ Apple");
+else check("164.2 AAC ของ qaac อ่านได้ชื่อ qaac กับ CoreAudioToolbox", /qaac/i.test(txt(qa)) && /coreaudio/i.test(txt(qa)), txt(qa));
 check("164.2 AAC ของ ffmpeg อ่านได้ Lavf หรือ Lavc", /lav[fc]/i.test(txt(ff)), txt(ff));
 check("164.2 ALAC ของ refalac อ่านได้ชื่อ refalac", /refalac|qaac/i.test(txt(al)), txt(al));
 console.log(`ผ่าน ${pass} จาก ${pass + fail} ข้อ`);

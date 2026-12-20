@@ -3,165 +3,67 @@
    เลือกหรือลากช่วงใหม่แล้วภาพเปลี่ยนตาม · ภาพตรงเฟรมยังไม่มา ใช้ภาพตอนชี้ของคีย์เฟรมก่อนจุดนั้นหรือภาพที่ใกล้ที่สุดไปก่อน (peekCache.ts)
    กดภาพแล้วเปิดตัวดูรูปเต็มจอ เป็นภาพขนาดจริงของหนังตรงเฟรมเริ่มของช่วง (BUGS ข้อ 175.16 "ให้กดขยายได้") */
 import type { CoverImage } from "../poster/PosterPage";
-import { useEffect, useRef, useState } from "react";
-import ImageViewer from "../../components/ImageViewer";
-import { vidApi, type VidTable } from "../../lib/api";
-import { seekOf, type Framerate } from "../../lib/vidFrames";
-import { cachedPeek, framePeek, onPeekCached } from "../watch/peekCache";
-import { sceneStep, scenesOf } from "../../lib/sceneJob";
+import { useEffect, useState } from "react";
+import type { Framerate } from "../../lib/vidFrames";
 import { clock } from "./grabCalc";
-import RestSides, { COS, LAP, SIDE, TUCK } from "./RestSides";
+import RestSides from "./RestSides";
+import RestViewer, { useRestView, type RestMenu } from "./RestViewer";
+import { useRestCover } from "./useRestCover";
+import { useRestImage } from "./useRestImage";
 import CtxMenu from "../../components/CtxMenu";
 import { useToast } from "../../components/Toasts";
 import { useLibrary } from "../../lib/library";
-import { api, grabApi, nextGrabJob, FRAME_IMG_DEFAULT, type FrameImg } from "../../lib/api";
+import { api, grabApi, FRAME_IMG_DEFAULT, type FrameImg, type VidTable } from "../../lib/api";
 import { useSettings } from "../../lib/settings";
 import { colorOf } from "../../lib/hdrAsk";
-
 import { saveMenuItems, useFrameSave } from "../../components/saveMenu";
 import { rangePeekGroups } from "./rangePeekMenu";
 import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "./grabActions";
-import { L } from "../../lib/ctxLabels";
 
-const PEEK_H = 108;
-/** ภาพค้างสูงตามที่ว่าง ไม่ต่ำกว่าภาพตอนชี้ ไม่เกิน 720 จุด (ขอภาพจากหนังตามความสูงนี้ ภาพไม่แตก BUGS ข้อ 179) */
-const REST_MAX = 720;
-
-/** แคชภาพเต็มของปุ่มส่งไปเป็นปกในส่วนเลือกช่วง ใช้รอบเดียวทั้งโปรแกรม (AUDIT 2026-12-12 ข้อ 49) */
-const PEEK_COVER_RUN = `rp${Date.now().toString(36)}`;
-
-export default function RestPeek(p: { movie: string; table: VidTable; fr: Framerate; n: number; durMs: number; aspect: number; band: HTMLDivElement | null; hidden?: boolean; onStep?: (d: number) => void; onCover?: (image: CoverImage) => void }) {
-  const [, setVer] = useState(0);
-  const [bw, setBw] = useState(0);
-  const [bh, setBh] = useState(0);
-  const [shot, setShot] = useState<{ a: number; url: string } | null>(null);
-  /** ภาพขยาย n เฟรมที่ดูอยู่ (เดินทีละเฟรมได้ BUGS ข้อ 175.21) */
-  const [big, setBig] = useState<{ n: number; src: string; thumb: string; rect: DOMRect } | null>(null);
-  /** ภาพขนาดเต็มที่ถอดไว้ ตามเลขเฟรม ขอทีละ 8 เฟรมในทิศที่เดิน กดลูกศรต่อกันแล้วขึ้นทันที เก็บไม่เกิน 64 เฟรม */
-  const fullCache = useRef(new Map<number, string>());
-  /** ภาพขยายที่ดูอยู่ล่าสุด ตัวดูรูปจำคำสั่งลูกศรไว้ตั้งแต่ตอนเปิด คำสั่งจึงต้องอ่านเฟรมปัจจุบันจากตรงนี้ ไม่ใช่จากค่าตอนสร้างคำสั่ง */
-  const bigRef = useRef(big);
-  bigRef.current = big;
-  const [opening, setOpening] = useState(false);
+export default function RestPeek(p: {
+  movie: string;
+  table: VidTable;
+  fr: Framerate;
+  n: number;
+  durMs: number;
+  aspect: number;
+  band: HTMLDivElement | null;
+  hidden?: boolean;
+  onStep?: (d: number) => void;
+  onCover?: (image: CoverImage) => void;
+}) {
   /** เมนูคลิกขวาที่ภาพ (BUGS ข้อ 179.3 พี่กันตอบ "ใส่เมนู" เดิมขึ้นเมนูของเบราว์เซอร์ในโหมดพัฒนา ตัวจริงไม่มีอะไรขึ้น) */
   // ขนาดจริงของภาพท้ายข้อเมนู ชิดขวา (BUGS ข้อ 179.5 "เขียนขนาดด้วย")
   /** n เฟรมของภาพที่คลิกขวา ภาพค้างหรือภาพในตัวดูรูปเต็มจอ · view คลิกขวาในตัวดูรูป (BUGS ข้อ 179.18) */
-  const [menu, setMenu] = useState<{ x: number; y: number; n: number; view?: boolean } | null>(null);
-  const restRef = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<RestMenu | null>(null);
+  const view = useRestView(p.movie, p.table, setMenu);
   /** ไฟล์ที่เพิ่งบันทึกจากเมนูนี้ เปิดโฟลเดอร์แล้วเลือกไฟล์นั้นให้ */
-  const lastSaved = useRef<string | null>(null);
-  /** ส่งไปเป็นปก ถอดภาพเต็ม PNG ของเฟรมนั้นลงแคชของรอบนี้ด้วยคำสั่งเดียวกับภาพขยายในหน้าเฟรม (grab_full) แล้วส่งไฟล์ให้หน้าใส่โปสเตอร์ (BUGS ข้อ 179.31 "หน้าเลือกช่วง ขอกดไปทำเป็นปกได้ เหมือนในคลังรูป") */
-  // รอบเดียวทั้งโปรแกรม ไม่ผูกกับส่วนนี้ เพราะกดส่งไปเป็นปกแล้วส่วนนี้ปิดทันทีระหว่างที่ภาพยังถอดอยู่ ล้างตอนปิดจะลบภาพที่หน้าใส่โปสเตอร์รอ
-  // ถอดครั้งใหม่ล้างภาพครั้งก่อน ค้างอย่างมากภาพเดียว (AUDIT 2026-12-12 ข้อ 49)
-  const coverRun = useRef(PEEK_COVER_RUN);
-  const [coverBusy, setCoverBusy] = useState(false);
-  const toCover = (n: number) => {
-    if (!p.onCover || coverBusy) return;
-    setCoverBusy(true);
-    let file: string | null = null;
-    // ไปหน้าใส่โปสเตอร์ทันที ส่งภาพที่กำลังถอดไปด้วย หน้านั้นรอเอง (BUGS ข้อ 203.61 เดิมรอถอดเสร็จก่อนค่อยไป)
-    // ล้างภาพของครั้งก่อนก่อนถอดใหม่ (AUDIT 2026-12-12 ข้อ 49)
-    const job = grabApi.clean(coverRun.current, null).catch(() => 0)
-      .then(() => grabApi.full(p.movie, coverRun.current, nextGrabJob(), seekOf(p.table, n), n, 1, (m) => { if (m.dir && m.done) file = `${m.dir}${m.dir.includes("/") ? "/" : "\\"}${n}.png`; }))
-      .then(() => { if (!file) throw new Error("ลองอีกครั้ง"); return file; });
-    job.catch(() => {}).finally(() => setCoverBusy(false));
-    p.onCover(job);
-  };
+  const [lastSaved, setLastSaved] = useState<string | null>(null);
+  const { coverBusy, toCover } = useRestCover(p.movie, p.table, p.onCover);
   const toast = useToast();
   const { movies } = useLibrary();
   const { settings } = useSettings();
   const fsave = useFrameSave();
   /** หนัง HDR หรือ 10 บิต อ่านจากข้อมูลสีของหนังที่จำไว้ (lib/hdrAsk.ts) */
   const [rich, setRich] = useState(false);
-  useEffect(() => { let live = true; void colorOf(p.movie).then((c) => { if (live) setRich(!!(c?.hdr || c?.deep)); }); return () => { live = false; }; }, [p.movie]);
-  /** ภาพที่ขึ้นล่าสุดกับเวลาของภาพนั้น เลือกจุดใหม่แล้วภาพเดิมค้างจนภาพใหม่มา สลับทีเดียว ไม่ขึ้นตัวหมุนคั่น (BUGS ข้อ 175.104 "เอาออกจากตอนเลือกเเตกเฟรมด้วย") */
-  const last = useRef<{ movie: string; img: string; ms: number } | null>(null);
-  useEffect(() => onPeekCached(() => setVer((v) => v + 1)), []);
-  // คลิกขวาในตัวดูรูปเต็มจอขึ้นเมนูเดียวกันกับเฟรมที่กำลังดู (BUGS ข้อ 179.18 "กดดูแบบเต็ม ก็ขอคลิกขวาได้ด้วย") · ดักจากข้างนอก ตัวดูรูปเป็นของกลางที่ยกจากต้นฉบับ ไม่แก้ข้างใน
-  const viewing = !!big;
   useEffect(() => {
-    if (!viewing) return;
-    const on = (e: MouseEvent) => { const cur = bigRef.current; if (!cur || (e.target as HTMLElement).closest?.(".mm")) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, n: cur.n, view: true }); };
-    window.addEventListener("contextmenu", on, true);
-    return () => window.removeEventListener("contextmenu", on, true);
-  }, [viewing]);
-  useEffect(() => {
-    const el = p.band;
-    if (!el) return;
-    const take = () => { setBw(el.clientWidth); setBh(el.clientHeight); };
-    const ro = new ResizeObserver(take);
-    ro.observe(el);
-    take();
-    return () => ro.disconnect();
-  }, [p.band]);
-  // ความสูงของภาพค้างตามที่ว่าง หักบรรทัดเวลาใต้ภาพ ภาพกว้างไม่เกินที่ว่าง (BUGS ข้อ 179)
-  const ar = p.aspect > 0.2 && p.aspect < 5 ? p.aspect : 16 / 9;
-  // มีแถบเฟรมข้างเคียง (179.19 179.23) ภาพกลางกว้างไม่เกินครึ่งหนึ่งของที่ว่าง เหลือที่ซ้ายขวาให้เฟรมข้างเคียงใหญ่ขึ้น
-  const restH = Math.max(PEEK_H, Math.min(REST_MAX, p.table.h || REST_MAX, bh - 40, Math.floor(((p.onStep ? bw * 0.52 : bw - 24)) / ar)));
-  // เฟรมข้างเคียงสอดหลังขอบภาพกลาง TUCK ซ้อนกันเอง LAP เอียงแล้วกว้าง COS เท่า ช่องลูกศร 50 จุด (179.27 ลูกศรชิดขอบ) สูงไม่เกิน 80% ของภาพกลาง (RestSides.tsx)
-  // ("ภาพตัวอย่าง เราบอกว่าใหญ่กว่านี้" 179.23)
-  // เผื่อขอบใกล้ที่ขยายตามมุมมองอีก 10% (วัดที่จอ 1920 เดิมล้นใต้ลูกศร)
-  const vwMax = (bw / 2 - 56 - (restH * ar) / 2) / ((0.5 - TUCK) + (1 - LAP) * (SIDE - 1) + 0.5);
-  const sideH = Math.max(40, Math.floor(Math.min(restH * 0.8, vwMax / (COS * 1.18) / ar)));
-  // ขอภาพเป็นขั้นละ 120 จุด ย่อขยายหน้าต่างทีละนิดไม่ขอภาพใหม่ทุกจุด
-  const reqH = Math.min(p.table.h || REST_MAX, Math.ceil(restH / 120) * 120);
-  // ภาพตอนชี้เส้นเวลาสูงเท่าภาพค้าง ภาพแตกได้ (BUGS ข้อ 179.4 พี่กันสั่ง "เอาภาพนี้ขยายให้เต็มเลย เเตกไม่เป็นไร") · ตั้งตัวแปร --peek-h บนที่ว่าง สไตล์ใน framegrab.css
-  useEffect(() => { if (p.band && bh) { p.band.style.setProperty("--peek-h", `${restH}px`); p.band.style.setProperty("--lab-gap", `${Math.max(0, Math.round((bh - restH) / 2))}px`); } }, [p.band, restH, bh]);
-  // ภาพตรงเฟรมเริ่มของช่วง ขอหลังช่วงนิ่ง 120 ms (พิมพ์เวลาทีละตัวไม่ขอทุกตัว) คำตอบของช่วงเก่าที่มาทีหลังไม่ใช้
-  useEffect(() => {
-    if (!bh) return;
     let live = true;
-    const a = p.n;
-    const tm = setTimeout(() => { vidApi.frames(p.movie, seekOf(p.table, a), 1, reqH).then((v) => { if (live && v[0]) setShot({ a, url: v[0] }); }, () => {}); }, 120);
-    return () => { live = false; clearTimeout(tm); };
-  }, [p.movie, p.n, reqH, bh > 0]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!bw) return null;
-  const keys = p.table.keys;
-  let key = 0;
-  for (let lo = 0, hi = keys.length - 1; lo <= hi;) { const m = (lo + hi) >> 1; if (keys[m] <= p.n) { key = keys[m]; lo = m + 1; } else hi = m - 1; }
-  // ภาพตรงเฟรมจากที่ถอดไว้ของเส้นใกล้ช่วงที่เลือกขึ้นทันที ไม่ต้องรอขอภาพแยก (BUGS ข้อ 175.22)
-  const exact = (shot?.a === p.n ? shot.url : null) ?? framePeek(p.movie, p.n);
-  // ใช้ภาพคีย์เฟรมได้เฉพาะเมื่อจุดเริ่มอยู่ตรงคีย์เฟรมนั้นพอดี ไม่เอาภาพของจุดอื่นมาแทน อาจเป็นคนละฉาก (BUGS ข้อ 175.43)
-  const img = exact ?? (key === p.n ? cachedPeek(p.movie, key) : null);
+    void colorOf(p.movie).then((c) => {
+      if (live) setRich(!!(c?.hdr || c?.deep));
+    });
+    return () => {
+      live = false;
+    };
+  }, [p.movie]);
+  const { bw, bh, ar, restH, sideH, reqH, img, shown, ms } = useRestImage(p);
   const peekW = Math.round(restH * ar);
-  if (img) last.current = { movie: p.movie, img, ms: p.fr.timeAt(p.n) };
-  const shown = img ? last.current : last.current?.movie === p.movie ? last.current : null;
-  const ms = shown?.ms ?? p.fr.timeAt(p.n);
   // อยู่กลางที่ว่างเสมอ (BUGS ข้อ 175.23 พี่กันบอก "รูปมันไปอยู่ฝั่งซ้ายทำไม ต้องกลางนี่" เดิมวางเหนือจุดเริ่มของช่วงบนเส้นทั้งเรื่อง)
   const x = bw / 2;
-  const name = p.movie.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") ?? "";
   // กดภาพ ขอภาพขนาดจริงตรงเฟรมเริ่มของช่วงแล้วเปิดตัวดูรูปเต็มจอ ระหว่างขอขึ้นตัวหมุนบนภาพ
-  const fullH = Math.min(2160, Math.max(90, p.table.h)), count = p.table.times.length;
-  const fullOf = async (n: number, dir: 1 | -1) => {
-    const hit = fullCache.current.get(n);
-    if (hit) return hit;
-    const start = dir > 0 ? n : Math.max(0, n - 7);
-    const v = await vidApi.frames(p.movie, seekOf(p.table, start), 8, fullH);
-    v.forEach((u, i) => fullCache.current.set(start + i, u));
-    while (fullCache.current.size > 64) fullCache.current.delete(fullCache.current.keys().next().value as number);
-    return fullCache.current.get(n) ?? v[0] ?? null;
-  };
-  const open = () => {
-    const el = restRef.current;
-    if (opening || !img || !el) return;
-    const rect = el.querySelector("img")?.getBoundingClientRect() ?? el.getBoundingClientRect();
-    setOpening(true);
-    fullOf(p.n, 1).then((u) => { if (u) setBig({ n: p.n, src: u, thumb: img, rect }); }, () => {}).finally(() => setOpening(false));
-  };
-  // เดินทีละเฟรมหรือกระโดดฉากในภาพขยาย (ลูกศรซ้ายขวาของตัวดูรูป กับเมนูฉาก) ภาพเดิมเป็นภาพย่อระหว่างรอ (BUGS ข้อ 175.21)
-  const go = (n: number, dir: 1 | -1) => {
-    const cur = bigRef.current;
-    if (!cur) return;
-    const m = Math.max(0, Math.min(count - 1, n));
-    if (m === cur.n) return;
-    const prev = cur.src;
-    setBig((b) => (b ? { ...b, n: m } : b));
-    fullOf(m, dir).then((u) => { if (u) setBig((b) => (b && b.n === m ? { ...b, src: u, thumb: prev } : b)); }, () => {});
-  };
-  const scenes = scenesOf(p.table).list;
+  const open = () => view.open(p.n, img);
   // บันทึกกับคัดลอกใช้คำสั่งเดียวกับภาพในหน้าเฟรม ได้ภาพขนาดจริงของเฟรมนั้น ชื่อไฟล์แบบเดียวกัน
   // ชนิดไฟล์ที่จะได้ ตามค่าตั้ง หรือคำตอบ HEIC ที่จำไว้ของเรื่องนี้ (BUGS ข้อ 179.9 "ใส่นามสกุลด้วยไหม เเละมีให้เลือกนามสกุลตรงนี้ลเลย")
-  const fi: FrameImg = { ...FRAME_IMG_DEFAULT, ...(settings?.frameImg ?? {}) };
+  const fi: FrameImg = { ...FRAME_IMG_DEFAULT, ...settings?.frameImg };
   const rec = movies.find((m) => m.path.toLowerCase() === p.movie.toLowerCase()) ?? null;
   const gm = { movie: p.movie, id: rec?.id ?? null, table: p.table };
   /** กดหัวใจภาพนี้ ตัวเดียวกับหน้าเฟรม จดในคลังของเรื่อง (BUGS ข้อ 188 "เพิ่มการใส่หัวใจให้รูปที่หน้านี้ด้วย") */
@@ -170,30 +72,116 @@ export default function RestPeek(p: { movie: string; table: VidTable; fr: Framer
   // บันทึกเป็นชนิดที่เลือก ข้อบันทึกภาพกับตัวเตรียมค่าตั้งเป็นตัวกลางของทั้งโปรแกรม components/saveMenu.tsx (BUGS ข้อ 203.49) เดิมเขียนในไฟล์นี้ (BUGS ข้อ 179.11 179.14 179.15 179.17 179.20)
   const mn = menu?.n ?? p.n;
   const saveAs = (format: FrameImg["format"], q?: number) => {
-    void fsave.prepare(p.movie, gm.id, format, q).then(() => saveFrames(gm, [itemOf(p.table, mn)], toast, undefined, format)).then((o) => { const x = o.find((y) => y.path); if (x?.path) lastSaved.current = x.path; });
+    void fsave
+      .prepare(p.movie, gm.id, format, q)
+      .then(() => saveFrames(gm, [itemOf(p.table, mn)], toast, undefined, format))
+      .then((o) => {
+        const x = o.find((y) => y.path);
+        if (x?.path) setLastSaved(x.path);
+      });
   };
   const saveItems = saveMenuItems({ fi, rich, hint: size, onSave: saveAs });
+  if (!bw) return null;
   return (
     <>
-      <div ref={restRef} className="wtl-peek rest" onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (shown) setMenu({ x: e.clientX, y: e.clientY, n: p.n }); }} style={{ left: x, visibility: p.hidden ? "hidden" : undefined, ["--lab-gap" as string]: `${Math.max(0, Math.round((bh - restH) / 2))}px` }} aria-hidden={p.hidden || undefined} role="button" tabIndex={0} aria-label="ดูภาพขนาดเต็มของจุดเริ่มของช่วงที่เลือก"
-        onClick={open} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }} data-wtlrest>
-        {shown ? <span className="wtl-peekimg"><img src={shown.img} alt="" style={{ width: peekW, height: restH, opacity: p.onStep ? 0 : undefined }} data-wtlexact={img ? "1" : "0"} />{opening && <span className="spinner" role="status" aria-label="กำลังโหลดภาพขนาดเต็ม" />}</span>
-          : <span className="wtl-peekwait" style={{ width: peekW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait><span className="spinner" /></span>}
+      <div
+        ref={view.box}
+        className="wtl-peek rest"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (shown) setMenu({ x: e.clientX, y: e.clientY, n: p.n });
+        }}
+        style={{
+          left: x,
+          visibility: p.hidden ? "hidden" : undefined,
+          ["--lab-gap" as string]: `${Math.max(0, Math.round((bh - restH) / 2))}px`,
+        }}
+        aria-hidden={p.hidden || undefined}
+        role="button"
+        tabIndex={0}
+        aria-label="ดูภาพขนาดเต็มของจุดเริ่มของช่วงที่เลือก"
+        onClick={open}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            open();
+          }
+        }}
+        data-wtlrest
+      >
+        {shown ? (
+          <span className="wtl-peekimg">
+            <img
+              src={shown.img}
+              alt=""
+              style={{ width: peekW, height: restH, opacity: p.onStep ? 0 : undefined }}
+              data-wtlexact={img ? "1" : "0"}
+            />
+            {view.opening && <span className="spinner" role="status" aria-label="กำลังโหลดภาพขนาดเต็ม" />}
+          </span>
+        ) : (
+          <span className="wtl-peekwait" style={{ width: peekW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait>
+            <span className="spinner" />
+          </span>
+        )}
         {/* เวลาละเอียดถึงมิลลิวินาทีกับเลขเฟรม เลื่อนทีละเฟรมแล้วเห็นว่าเปลี่ยน (BUGS ข้อ 179.24 "เรากดลูกษรมันไม่ไปเลย") */}
-        <b data-rest-label>{p.onStep ? `${clock(p.fr.timeAt(p.n))} เฟรม ${p.n.toLocaleString("en-US")} จุดที่เลือก` : `${clock(ms, false)} จุดที่เลือก`}</b>
+        <b data-rest-label>
+          {p.onStep
+            ? `${clock(p.fr.timeAt(p.n))} เฟรม ${p.n.toLocaleString("en-US")} จุดที่เลือก`
+            : `${clock(ms, false)} จุดที่เลือก`}
+        </b>
       </div>
-      {p.onStep && <RestSides movie={p.movie} table={p.table} n={p.n} count={count} mainW={Math.round(restH * ar)} mainH={restH} mainImg={img ?? null} imgH={reqH} sideH={sideH} aspect={ar} hidden={p.hidden} onStep={p.onStep} />}
-      {menu && <CtxMenu menu="rangePeek" title={`ภาพที่ ${clock(p.fr.timeAt(mn))}`} x={menu.x} y={menu.y} onClose={() => setMenu(null)} attrs={{ "data-rangepeekmenu": "1", ...(menu.view ? { "data-onviewer": "1" } : {}) }} groups={rangePeekGroups({ view: !!menu.view, size, imgReady: !!img, saveItems, liked: liked(mn), likeWhy: likeWhy(gm.id), cover: !!p.onCover, coverBusy,
-        onOpen: open, onCopy: () => { void copyFrame(gm, itemOf(p.table, mn), toast); }, onLike: () => { void setLike(gm.id, [{ n: mn, ms: p.table.times[mn] ?? 0 }], !liked(mn), toast); }, onCover: () => toCover(mn),
-        onReveal: () => { void (lastSaved.current ? api.revealMovie(lastSaved.current) : grabApi.dir(p.movie).then((d) => api.revealMovie(d))).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) })); } })} />}
-      {big && <ImageViewer src={big.src} thumb={big.thumb} originRect={big.rect} onClose={() => setBig(null)}
-        info={{ name: `${name} ${clock(p.fr.timeAt(big.n))} เฟรม ${big.n.toLocaleString("en-US")}`, origDimText: `${p.table.w} × ${p.table.h}` }}
-        hasPrev={big.n > 0} hasNext={big.n < count - 1} onPrev={() => go((bigRef.current?.n ?? p.n) - 1, -1)} onNext={() => go((bigRef.current?.n ?? p.n) + 1, 1)}
-        menuActions={[
-          { label: L("scenePrev"), onClick: () => { const s0 = sceneStep(scenes, bigRef.current?.n ?? p.n, -1); if (s0 != null) go(s0, -1); } },
-          { label: L("sceneNext"), onClick: () => { const s1 = sceneStep(scenes, bigRef.current?.n ?? p.n, 1); if (s1 != null) go(s1, 1); } },
-          { label: L("backToPick"), onClick: () => go(p.n, 1) },
-        ]} />}
+      {p.onStep && (
+        <RestSides
+          movie={p.movie}
+          table={p.table}
+          n={p.n}
+          count={p.table.times.length}
+          mainW={Math.round(restH * ar)}
+          mainH={restH}
+          mainImg={img ?? null}
+          imgH={reqH}
+          sideH={sideH}
+          aspect={ar}
+          hidden={p.hidden}
+          onStep={p.onStep}
+        />
+      )}
+      {menu && (
+        <CtxMenu
+          menu="rangePeek"
+          title={`ภาพที่ ${clock(p.fr.timeAt(mn))}`}
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          attrs={{ "data-rangepeekmenu": "1", ...(menu.view ? { "data-onviewer": "1" } : {}) }}
+          groups={rangePeekGroups({
+            view: !!menu.view,
+            size,
+            imgReady: !!img,
+            saveItems,
+            liked: liked(mn),
+            likeWhy: likeWhy(gm.id),
+            cover: !!p.onCover,
+            coverBusy,
+            onOpen: open,
+            onCopy: () => {
+              void copyFrame(gm, itemOf(p.table, mn), toast);
+            },
+            onLike: () => {
+              void setLike(gm.id, [{ n: mn, ms: p.table.times[mn] ?? 0 }], !liked(mn), toast);
+            },
+            onCover: () => toCover(mn),
+            onReveal: () => {
+              void (
+                lastSaved ? api.revealMovie(lastSaved) : grabApi.dir(p.movie).then((d) => api.revealMovie(d))
+              ).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
+            },
+          })}
+        />
+      )}
+      {view.big && <RestViewer view={view} movie={p.movie} table={p.table} fr={p.fr} n={p.n} />}
     </>
   );
 }

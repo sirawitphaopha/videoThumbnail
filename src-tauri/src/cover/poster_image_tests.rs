@@ -38,7 +38,7 @@ fn distinct4(c: [[u8; 3]; 4]) -> bool {
     (0..4).all(|i| (0..4).all(|j| i == j || !near(c[i], c[j])))
 }
 
-/// สวิตช์ ย่อรูปโปสเตอร์ที่ใหญ่เกิน · เปิด ทุกแบบได้ 1000 × 1500 (ตามรูปเดิมด้านยาว 1500) · ปิด รูปใหญ่คงความละเอียดเดิม รูปเล็กยังขยาย
+/// สวิตช์ ย่อรูปโปสเตอร์ที่ใหญ่เกิน · เปิด ทุกแบบได้ 1000 × 1500 (ตามรูปเดิมด้านยาว 1500) · ปิด รูปใหญ่คงความละเอียดเดิม
 #[test]
 fn shrink_switch_keeps_large_images_when_off() {
     let g = |mode: &str, w: f64, h: f64| Geometry {
@@ -79,12 +79,6 @@ fn shrink_switch_keeps_large_images_when_off() {
             .0
             .dimensions(),
         (4000, 2000)
-    );
-    let small = RgbImage::new(500, 750);
-    assert_eq!(
-        render(&small, &g("crop", 1.0, 1.0), false).0.dimensions(),
-        (1000, 1500),
-        "รูปเล็กยังขยายเป็น 1000 × 1500"
     );
     // พาโนรามาด้านยาวเกิน KEEP_MAX ย่อเสมอ ไม่ทำกรอบเติมขอบ 9,000 × 13,500
     let pano = RgbImage::new(9000, 1000);
@@ -186,7 +180,7 @@ fn rotate_and_flip_move_each_corner() {
 }
 
 #[test]
-fn output_is_exactly_1000x1500_and_crop_is_centered() {
+fn crop_keeps_real_size_and_is_centered() {
     let wide = decode(&tools(), &work(), &img_dir().join("wide.jpg"))
         .unwrap()
         .img;
@@ -214,7 +208,7 @@ fn output_is_exactly_1000x1500_and_crop_is_centered() {
         ..Default::default()
     };
     let (out, (pw, ph)) = render(&wide, &g, true);
-    assert_eq!(out.dimensions(), (OUT_W, OUT_H));
+    assert_eq!(out.dimensions(), (pw, ph), "ไม่ขยาย ได้ขนาดจริงของส่วนที่ครอป");
     assert!(
         ((pw as f64 / ph as f64) - 2.0 / 3.0).abs() < 0.01,
         "ส่วนที่ครอปต้องเป็น 2 : 3 ได้ {pw} × {ph}"
@@ -394,7 +388,8 @@ fn tilt_fills_corners_and_wide_crop() {
         },
         true,
     );
-    assert_eq!(out.dimensions(), (WIDE_W, WIDE_H));
+    // รูปตั้งกว้าง 1000 ตัดเป็นปกนอนได้กว้าง 1000 ไม่ขยายเป็น 1920 (BUGS ข้อ 735)
+    assert_eq!(out.dimensions(), (1000, 563));
     let big = RgbImage::new(3840, 2160);
     let (bx, by, bw, bh) = default_crop_wide(3840, 2160);
     assert_eq!((bx, by, bw, bh), (0.0, 0.0, 1.0, 1.0));
@@ -504,9 +499,9 @@ fn free_crop_keeps_dragged_ratio() {
         render(&src, &g, shrink).0.dimensions()
     };
     // จัตุรัส · สัดส่วนปกดีวีดี · ปกนอนที่ไม่ใช่ 16 : 9
-    assert_eq!(free("", 400.0, 400.0, true), (1500, 1500));
-    assert_eq!(free("", 379.0, 538.0, true), (1057, 1500));
-    assert_eq!(free("wide", 600.0, 538.0, true), (1920, 1722));
+    assert_eq!(free("", 400.0, 400.0, true), (400, 400));
+    assert_eq!(free("", 379.0, 538.0, true), (379, 538));
+    assert_eq!(free("wide", 600.0, 538.0, true), (600, 538));
     // ปิดสวิตช์ย่อ กรอบใหญ่กว่าปกปกติคงขนาดเดิม
     let big = RgbImage::from_pixel(4000, 3000, Rgb([9, 9, 9]));
     let g = Geometry {
@@ -523,5 +518,52 @@ fn free_crop_keeps_dragged_ratio() {
         h: 0.743_494_42,
         ..Default::default()
     };
-    assert_eq!(render(&src, &g, true).0.dimensions(), (OUT_W, OUT_H));
+    assert_eq!(render(&src, &g, true).0.dimensions(), (400, 600));
+}
+
+/// รูปที่เล็กกว่าปกปกติเก็บขนาดจริงทุกแบบ จุดภาพเท่าเดิมทุกจุด ทั้งเปิดและปิดสวิตช์ย่อ (BUGS ข้อ 735)
+/// เดิมปกนอน 800 × 537 ถูกขยายเป็น 1920 × 1289 ดูเต็มจอแล้วใหญ่เกินต้นฉบับ 2.4 เท่า
+#[test]
+fn small_images_keep_their_real_size() {
+    let shade = |w: u32, h: u32| {
+        RgbImage::from_fn(w, h, |x, y| {
+            Rgb([(x % 251) as u8, (y % 241) as u8, ((x * y) % 239) as u8])
+        })
+    };
+    let g = |mode: &str, aspect: &str| Geometry {
+        mode: mode.into(),
+        w: 1.0,
+        h: 1.0,
+        aspect: aspect.into(),
+        pad: "#000000".into(),
+        ..Default::default()
+    };
+    for shrink in [true, false] {
+        // ปกนอนหนังผู้ใหญ่ · ปกตั้ง 2 : 3 · ปกนอน 16 : 9 · ตามรูปเดิม
+        for (src, geo) in [
+            (shade(800, 537), g("free", "wide")),
+            (shade(379, 538), g("free", "")),
+            (shade(500, 750), g("crop", "")),
+            (shade(1280, 720), g("crop", "wide")),
+            (shade(800, 537), g("original", "")),
+        ] {
+            let (out, part) = render(&src, &geo, shrink);
+            assert_eq!(part, src.dimensions());
+            assert!(
+                out == src,
+                "{} {:?} ได้ {:?}",
+                geo.mode,
+                part,
+                out.dimensions()
+            );
+        }
+        // กรอบที่ปัดเศษแล้วคลาดจาก 2 : 3 จุดเดียว ไม่คำนวณภาพใหม่
+        let off = shade(379, 568);
+        assert!(render(&off, &g("crop", ""), shrink).0 == off);
+        // เติมขอบ กรอบใหญ่พอดีรูป รูปข้างในจุดภาพเท่าเดิม
+        let wide = shade(600, 400);
+        let pad = render(&wide, &g("pad", ""), shrink).0;
+        assert_eq!(pad.dimensions(), (600, 900));
+        assert!(image::imageops::crop_imm(&pad, 0, 250, 600, 400).to_image() == wide);
+    }
 }

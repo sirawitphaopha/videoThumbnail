@@ -2,61 +2,119 @@
    แยกจาก CropDialog.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 9) เนื้อโค้ดยกมาทั้งก้อน */
 import { type Geometry, type PosterInfo, type RenderInfo } from "../../lib/api";
 
-export const SW = 520, SH = 293;
+export const SW = 520,
+  SH = 293;
+/** ความกว้างฝั่งขวา กับระยะรวมของขอบหน้าต่างและช่องกลาง ที่ขนาดปกติ รวมกับ SW ได้หน้าต่างกว้าง 1000 */
+export const RW = 428,
+  EDGES = 52;
+/** ความสูงเนื้อหากับความสูงทั้งหน้าต่าง ที่ขนาดปกติ */
+export const BODY_H = 622,
+  DIALOG_H = 786;
+export type Room = { /** ช่องภาพใหญ่กว่าปกติกี่เท่า */ k: number; left: number; right: number; stageH: number };
+/** หน้าต่างใหญ่ตามจอ ช่องภาพได้ที่ว่างทั้งหมดแบบหน้าครอปละเอียด ฝั่งขวากว้างตามให้ตัวอย่างใหญ่ขึ้น จอเล็กคงขนาดปกติ (BUGS ข้อ 742)
+    การคำนวณกรอบครอปยังอยู่ในช่อง 520 × 293 เหมือนเดิม แค่ขยายทั้งช่องตอนแสดง */
+export function roomOf(w: number, h: number): Room {
+  const right = (k: number) => Math.round(Math.min(640, RW + (k - 1) * 110));
+  const byH = 1 + (h - 48 - DIALOG_H) / SH,
+    byW = (w - 48 - EDGES - RW + 110) / (SW + 110);
+  const fit = Math.min(byH, Math.max(byW, (w - 48 - EDGES - 640) / SW));
+  const k = h < SHORT_WINDOW || fit < 1.05 ? 1 : fit;
+  return { k, left: Math.round(SW * k), right: right(k), stageH: Math.round(SH * k) };
+}
+
 /** เว้นขอบรอบภาพ มุมจับของกรอบครอปที่ซูม 100% ไม่โดนขอบกรอบภาพตัดครึ่ง */
 export const GAP = 10;
-export const PREVIEW_ROOM = 284, PREVIEW_ROOM_SHORT = 125;
+export const PREVIEW_ROOM = 284,
+  PREVIEW_ROOM_SHORT = 125;
 /** หน้าต่างเตี้ยกว่านี้ เนื้อหาเต็มไม่พอดีกรอบ ย่อตัวอย่างลง · หน้าต่างครอปต้องไม่มีแถบเลื่อน (เล็กสุดของโปรแกรมสูง 640) */
-export const SHORT_WINDOW = 799, PREVIEW_K_SHORT = 0.6, PREVIEW_K_TALL = 1.57;
+export const SHORT_WINDOW = 799,
+  PREVIEW_K_SHORT = 0.6,
+  PREVIEW_K_TALL = 1.57;
 /** ความสูงตารางคุณภาพ JPG */
 export const TABLE_ROOM = 197;
 /** แถวคุณภาพ JPG กับการ์ด PNG สูงเท่ากัน สลับชนิดไฟล์แล้วแถวข้างล่างไม่ขยับ */
 export const FORMAT_ROOM = 44;
-export const PADS = [{ c: "#f6dbe5", label: "ชมพูจาง" }, { c: "#000000", label: "ดำ" }, { c: "#ffffff", label: "ขาว" }];
-export const QUAL_NOTE: Record<number, string> = { 100: "เท่าต้นฉบับ", 90: "แทบไม่ต่าง แนะนำ", 75: "ขอบตัวหนังสือเริ่มเบลอ", 50: "เห็นเป็นบล็อกชัด" };
+export const PADS = [
+  { c: "#f6dbe5", label: "ชมพูจาง" },
+  { c: "#000000", label: "ดำ" },
+  { c: "#ffffff", label: "ขาว" },
+];
+export const QUAL_NOTE: Record<number, string> = {
+  100: "เท่าต้นฉบับ",
+  90: "แทบไม่ต่าง แนะนำ",
+  75: "ขอบตัวหนังสือเริ่มเบลอ",
+  50: "เห็นเป็นบล็อกชัด",
+};
 
 export type CropChoice = { geo: Geometry; format: "jpg" | "png"; quality: number; render: RenderInfo };
 export type View = { rotate: 0 | 90 | 180 | 270; flip: boolean; cx: number; cy: number; z: number; tilt: number };
 export const START: View = { rotate: 0, flip: false, cx: 0.5, cy: 0.5, z: 1, tilt: 0 };
 /** สัดส่วนกรอบครอป กว้างหารสูง · ปกตั้ง 2 : 3 · ปกนอน 16 : 9 */
-export const TALL = 2 / 3, WIDE = 16 / 9;
+export const TALL = 2 / 3,
+  WIDE = 16 / 9;
 /** ขยายภาพจากจุดกลางให้เต็มกรอบตอนปรับเอียง สูตรเดียวกับ tilt_fill ฝั่ง Rust ตัวอย่างบนจอตรงกับรูปจริง */
 export const tiltScale = (w: number, h: number, deg: number) => {
-  const t = (deg * Math.PI) / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t));
+  const t = (deg * Math.PI) / 180,
+    c = Math.abs(Math.cos(t)),
+    s = Math.abs(Math.sin(t));
   return Math.max((w * c + h * s) / w, (w * s + h * c) / h);
 };
 
 /** ตำแหน่งภาพกับกรอบครอปในกรอบ 520 × 293 (พิกเซลบนจอ) และกรอบเป็นสัดส่วนของรูปหลังหมุน · ar สัดส่วนกรอบ กว้างหารสูง */
 export function layout(info: PosterInfo, v: View, ar = TALL) {
   const sideways = v.rotate % 180 !== 0;
-  const rw = sideways ? info.height : info.width, rh = sideways ? info.width : info.height;
+  const rw = sideways ? info.height : info.width,
+    rh = sideways ? info.width : info.height;
   const s = Math.min((SW - GAP * 2) / rw, (SH - GAP * 2) / rh);
-  const bw = rw * s, bh = rh * s;
-  const imgL = (SW - bw) / 2, imgT = (SH - bh) / 2;
+  const bw = rw * s,
+    bh = rh * s;
+  const imgL = (SW - bw) / 2,
+    imgT = (SH - bh) / 2;
   // กรอบใหญ่สุดในรูป (ซูม 100%)
   const w0 = Math.min(bw, bh * ar);
-  const boxW = w0 / v.z, boxH = boxW / ar;
-  const boxL = imgL + v.cx * bw - boxW / 2, boxT = imgT + v.cy * bh - boxH / 2;
-  return { s, bw, bh, imgL, imgT, w0, boxW, boxH, boxL, boxT, nx: (boxL - imgL) / bw, ny: (boxT - imgT) / bh, nw: boxW / bw, nh: boxH / bh };
+  const boxW = w0 / v.z,
+    boxH = boxW / ar;
+  const boxL = imgL + v.cx * bw - boxW / 2,
+    boxT = imgT + v.cy * bh - boxH / 2;
+  return {
+    s,
+    bw,
+    bh,
+    imgL,
+    imgT,
+    w0,
+    boxW,
+    boxH,
+    boxL,
+    boxT,
+    nx: (boxL - imgL) / bw,
+    ny: (boxT - imgT) / bh,
+    nw: boxW / bw,
+    nh: boxH / bh,
+  };
 }
 
 /** สัดส่วนกรอบที่ครอปละเอียดไว้ กว้างหารสูงเป็นจุดภาพ · ไม่ใช่ครอปละเอียดได้ null (BUGS ข้อ 682.3) */
 export function freeRatio(g: Geometry | null | undefined, info: PosterInfo): number | null {
   if (g?.mode !== "free") return null;
-  const sideways = g.rotate % 180 !== 0, rw = sideways ? info.height : info.width, rh = sideways ? info.width : info.height;
+  const sideways = g.rotate % 180 !== 0,
+    rw = sideways ? info.height : info.width,
+    rh = sideways ? info.width : info.height;
   return (g.w * rw) / Math.max(1, g.h * rh);
 }
 
 /** กรอบสัดส่วนใหม่ใหญ่สุดที่อยู่ในกรอบเดิม จุดกลางเดิม (BUGS ข้อ 694) */
 export function fitInside(info: PosterInfo, v: View, from: number, to: number): View {
-  const a = layout(info, v, from), b = layout(info, { ...v, z: 1 }, to);
+  const a = layout(info, v, from),
+    b = layout(info, { ...v, z: 1 }, to);
   const w = Math.min(a.boxW, a.boxH * to);
   return { ...v, z: Math.max(1, b.w0 / Math.max(0.001, w)) };
 }
 
 /** จุดกลางกรอบไม่ให้กรอบหลุดออกนอกรูป */
 export function clampCenter(cx: number, cy: number, L: ReturnType<typeof layout>) {
-  const hw = L.boxW / L.bw / 2, hh = L.boxH / L.bh / 2;
+  const hw = L.boxW / L.bw / 2,
+    hh = L.boxH / L.bh / 2;
   return { cx: Math.min(1 - hw, Math.max(hw, cx)), cy: Math.min(1 - hh, Math.max(hh, cy)) };
 }
 

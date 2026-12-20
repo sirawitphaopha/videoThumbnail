@@ -6,7 +6,6 @@ import type { CheckSpan } from "./check";
 import type { GraphImg } from "./graph";
 import type { Geometry } from "./poster";
 
-
 export type Settings = {
   /** คีย์ลัดที่ตั้งเอง รหัสคำสั่งไปเป็นรายการคีย์ เช่น Ctrl+KeyS (BUGS ข้อ 162.3 · ทะเบียน lib/keymap.ts) */
   hotkeys?: Record<string, string[]>;
@@ -97,7 +96,7 @@ export type Settings = {
   javFillMissing?: boolean;
   /** ส่งออก .nfo แล้วโหลดรูปนักแสดงลงโฟลเดอร์ .actors ข้างหนัง (ตั้งต้นเปิด BUGS ข้อ 471.2) */
   javActorThumbs?: boolean;
-  /** หาปกความละเอียดสูงจาก XCITY กับ av-channel (ตั้งต้นเปิด BUGS ข้อ 475.4) */
+  /** หาปกความละเอียดสูงจากที่เก็บรูปใหญ่ของ FANZA XCITY กับ av-channel (ตั้งต้นเปิด BUGS ข้อ 475.4 738) */
   javHiresCovers?: boolean;
   /** ดึงครบทุกเว็บเพื่อเก็บปกไว้ให้เลือก (ตั้งต้นเปิด BUGS ข้อ 476.5) */
   javCoverCollect?: boolean;
@@ -121,17 +120,36 @@ export type Track = { lang: string | null; codec: string; layout: string | null 
 /** partial ตรวจแบบเร็วบอกไม่ได้ว่าไฟล์ครบ จดค่า hash ไว้แล้ว ควรตรวจละเอียด (AUDIT ข้อ 28) */
 export type MovieStatus = "unchecked" | "ok" | "bad" | "changed" | "partial";
 export type Movie = {
-  id: string; path: string; root: string; name: string; ext: string;
-  size: number; mtime: number; added: number; year: number | null; duration: number | null;
-  video: string | null; videoShort: string | null; audio: Track[]; subs: Track[];
-  images: number; hasCover: boolean; coverName: string | null; coverSha256: string | null; thumb: string | null;
+  id: string;
+  path: string;
+  root: string;
+  name: string;
+  ext: string;
+  size: number;
+  mtime: number;
+  added: number;
+  year: number | null;
+  duration: number | null;
+  video: string | null;
+  videoShort: string | null;
+  audio: Track[];
+  subs: Track[];
+  images: number;
+  hasCover: boolean;
+  coverName: string | null;
+  coverSha256: string | null;
+  thumb: string | null;
   /** กว้างหารสูงของปก · ตั้งแต่ 1 คือปกแนวนอน ชั้นวางวางเป็นกรอบแนวนอน */
   coverAspect?: number | null;
   /** ปกที่สอง (ปกนอน) เมื่อไฟล์มีทั้งปกตั้งและปกนอน · thumb เป็นปกตั้งเสมอ */
   thumb2?: string | null;
   cover2Name?: string | null;
   cover2Aspect?: number | null;
-  status: MovieStatus; check: CheckInfo | null; sha256: string | null; missing: boolean; error: string | null;
+  status: MovieStatus;
+  check: CheckInfo | null;
+  sha256: string | null;
+  missing: boolean;
+  error: string | null;
   /** อ่านไฟล์ได้แต่ทำภาพเล็กของปกไม่ได้ แยกจาก error (AUDIT ข้อ 47) */
   coverError?: string | null;
   /** เสียงกับซับที่จับคู่ไว้ ไม่รวมเข้าไฟล์ (แผนเสียงและซับ ขั้น 7) */
@@ -151,19 +169,62 @@ export type Movie = {
   /** ชั้นวางคำนวณเอง · มีปกในไฟล์ไหม */
   fileCover?: boolean;
 };
-export type LinkedCover = { orient: "tall" | "wide"; source: string; geo: Geometry | null; store: "beside" | "app" | "link"; file: string | null; owned: boolean; sha256: string | null; appCopy?: string | null; thumb: string; aspect: number; at: number; cropped?: boolean };
+export type LinkedCover = {
+  orient: "tall" | "wide";
+  source: string;
+  geo: Geometry | null;
+  store: "beside" | "app" | "link";
+  file: string | null;
+  owned: boolean;
+  sha256: string | null;
+  appCopy?: string | null;
+  thumb: string;
+  aspect: number;
+  at: number;
+  cropped?: boolean;
+};
 export type Pair = { path: string; kind: "audio" | "subtitle"; lang: string; name: string; delay: number };
 export type PairPlay = { player: string; cmd: string; notes: string[]; sent: number; opened: boolean };
 /** ผลตรวจครั้งล่าสุด (ขั้น 6) */
-export type CheckInfo = { at: number; mode: "quick" | "full"; result: "ok" | "bad" | "changed" | "partial"; summary?: string; spans?: CheckSpan[]; basis?: "full" };
+export type CheckInfo = {
+  at: number;
+  mode: "quick" | "full";
+  result: "ok" | "bad" | "changed" | "partial";
+  summary?: string;
+  spans?: CheckSpan[];
+  basis?: "full";
+};
 export type FolderState = { path: string; ok: boolean; count: number; error: string | null };
-export type LibraryReply = { movies: Movie[]; folders: FolderState[]; scanning: boolean; /** อ่านคลังเดิมไม่ได้ตอนเปิด (AUDIT-2026-12-12 ข้อ 16) */ loadWarning?: string | null };
+export type LibraryReply = {
+  movies: Movie[];
+  folders: FolderState[];
+  scanning: boolean;
+  /** อ่านคลังเดิมไม่ได้ตอนเปิด (AUDIT-2026-12-12 ข้อ 16) */ loadWarning?: string | null;
+};
 /** ผลเช็กรุ่นล่าสุด · state ok ตรงกับล่าสุด · new มีรุ่นใหม่ · ahead ที่ใช้อยู่ใหม่กว่าหน้าเว็บ · missing ยังไม่ได้ใส่ · error เช็กไม่ได้ */
-export type LatestInfo = { name: string; installed: string | null; latest: string | null; state: "ok" | "new" | "ahead" | "missing" | "error"; from: string; error: string | null };
+export type LatestInfo = {
+  name: string;
+  installed: string | null;
+  latest: string | null;
+  state: "ok" | "new" | "ahead" | "missing" | "error";
+  from: string;
+  error: string | null;
+};
 /** เหตุที่เปลี่ยนชื่อไม่ได้ · inuse denied missing busy other ขึ้นการ์ดแดงพร้อมปุ่มลองใหม่ · ที่เหลือขึ้นใต้ช่องพิมพ์ */
 export type RenameProblem = {
-  kind: "empty" | "chars" | "invisible" | "reserved" | "trailing" | "long" | "duplicate" | "inuse" | "denied" | "missing" | "busy" | "other";
+  kind:
+    | "empty"
+    | "chars"
+    | "invisible"
+    | "reserved"
+    | "trailing"
+    | "long"
+    | "duplicate"
+    | "inuse"
+    | "denied"
+    | "missing"
+    | "busy"
+    | "other";
   title: string;
   detail: string | null;
 };
-

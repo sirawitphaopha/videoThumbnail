@@ -68,6 +68,8 @@ const dropOnRow = async (title, paths) => {
   await drop(paths, b.x, b.y);
 };
 const stateNow = () => inv("link_state");
+/** หนังจริงของพี่กันในคลังผู้ใหญ่ขึ้นหน้านี้ด้วย นับแยกไว้ ไม่เอามาปนกับชุดทดสอบ ไม่แตะ ไม่พิมพ์ชื่อ (BUGS ข้อ 818) */
+const mineRows = (st) => st.rows.filter((r) => r.movie.startsWith(DIR)), realRows = async () => (await stateNow()).rows.filter((r) => !r.movie.startsWith(DIR)).length;
 const bodyHas = (t) => q(`return document.body.innerText.includes(${JSON.stringify(t)})`);
 
 /* ---------- เตรียม ---------- */
@@ -97,7 +99,7 @@ check("เมนูซ้ายมีหน้าจับคู่ปก ต่
 await drop([IMG]);
 await waitFor("return !!document.querySelector('[data-link-summary]')");
 const sum = await q("return document.querySelector('[data-link-summary]').innerText");
-check("อ่านรูป 15 รูป จับคู่ได้แน่ 9 ไม่แน่ใจ 2 หาคู่ไม่เจอ 2", /15 รูป/.test(sum) && /ได้แน่ 9/.test(sum) && /ไม่แน่ใจ 2/.test(sum) && /ไม่เจอ 2/.test(sum), sum.replace(/\n/g, " "));
+check("อ่านรูป 15 รูป จับคู่ได้แน่ 9 ไม่แน่ใจ 2 หาคู่ไม่เจอ 2", /15 รูป/.test(sum) && /ได้แน่ 9/.test(sum) && /ไม่แน่ใจ 2/.test(sum) && sum.includes(`ไม่เจอ ${2 + (await realRows())} `), sum.replace(/\n/g, " "));
 check("โฟลเดอร์ที่เลือกขึ้นรายการ", await q(`return !!document.querySelector('[data-link-folder]')`));
 check("ยังไม่มีไฟล์ใหม่ข้างหนัง ก่อนยืนยัน", !existsSync(join(MOV, "ดาวเหนือ.2023.1080p.BluRay.x265-poster.jpg")));
 await shot("1-ลากโฟลเดอร์.png", "[data-link-page]");
@@ -106,7 +108,7 @@ await shot("1-ลากโฟลเดอร์.png", "[data-link-page]");
 await c.evaluate("document.querySelector('[data-link-open]').click()");
 await waitFor("return !!document.querySelector('[data-link-table]')");
 const tabs = await q("return Object.fromEntries([...document.querySelectorAll('[data-link-tab]')].map(b => [b.dataset.linkTab, b.innerText]))");
-check("แท็บนับถูก ทั้งหมด 13 แน่ 9 ไม่แน่ใจ 2 ไม่เจอ 2", /13/.test(tabs.all) && /9/.test(tabs.sure) && /2/.test(tabs.unsure) && /2/.test(tabs.none), JSON.stringify(tabs));
+check("แท็บนับถูก ทั้งหมด 13 แน่ 9 ไม่แน่ใจ 2 ไม่เจอ 2", await (async () => { const x = await realRows(), n = (t) => +(t.match(/\d+/)?.[0] ?? -1); return n(tabs.all) === 13 + x && n(tabs.sure) === 9 && n(tabs.unsure) === 2 && n(tabs.none) === 2 + x; })(), JSON.stringify(tabs));
 check("เหตุผล ชื่อกับปีตรง", (await reasonOf("ดาวเหนือ (2023)")) === "ชื่อกับปีตรง");
 check("เหตุผล รูปอยู่ข้างไฟล์หนัง", (await reasonOf("ฝนสุดท้ายของฤดู (2019)")) === "รูปอยู่ข้างไฟล์หนัง");
 check("เหตุผล เลข IMDb", (await reasonOf("Night Bus (2020)")) === "เลข IMDb ตรงกัน");
@@ -212,7 +214,7 @@ check("กดเก็บในโปรแกรมแทน สำเร็จ
 await c.evaluate("document.querySelector('[data-link-confirm-all]').click()");
 await waitFor("return !document.querySelector('[data-link-progress]') && /รอยืนยัน 0 คู่/.test(document.querySelector('[data-link-count]')?.innerText)", 60000);
 const st = await stateNow();
-const by = (s) => st.rows.filter((r) => r.status === s).map((r) => r.title);
+const by = (s) => mineRows(st).filter((r) => r.status === s).map((r) => r.title);
 check("ยืนยันทั้งหมด แถวที่มีรูปบันทึกหมด เหลือแถวไม่แน่ใจกับหาไม่เจอ", by("unsure").join() === "Iron Tide (2010)" && by("none").join() === "Paper Kites (2012)", JSON.stringify({ saved: by("saved").length, unsure: by("unsure"), none: by("none") }));
 check("ที่ติ๊กออกก็ถูกยืนยัน เพราะกดยืนยันทั้งหมด", by("saved").includes("Tidal (2021)"));
 check("ได้ไฟล์ -poster ข้างหนังหลายเรื่อง", ["ดาวเหนือ.2023.1080p.BluRay.x265", "Iron Tide (2024)", "Tidal.2021.1080p", "Night.Bus.2020"].every((s) => existsSync(moviePoster(s))));
@@ -258,11 +260,11 @@ await waitFor("return !!document.querySelector('[data-link-goboard]')");
 await c.evaluate("document.querySelector('[data-link-goboard]').click()");
 await waitFor("return !!document.querySelector('[data-link-board]')");
 await waitFor(`return !!document.querySelector('[data-board-title="Paper Kites (2012)"]') && document.querySelectorAll('[data-board-img]').length > 0`);
-const titlesOnBoard =() => q("return [...document.querySelectorAll('[data-board-movie]')].map(m => m.dataset.boardTitle)");
+const titlesOnBoard =() => q("return [...document.querySelectorAll('[data-board-movie]')].filter(m => m.querySelector('.fn')?.textContent.includes('ชั้นจับคู่')).map(m => m.dataset.boardTitle)");
 const MT = (t) => `document.querySelector(${JSON.stringify(`[data-board-title="${t}"]`)})`;
 const IM = (n) => `document.querySelector(${JSON.stringify(`[data-board-img="${n}"]`)})`;
 check("กระดานขึ้นเฉพาะเรื่องที่ยังไม่มีปกและไม่มีคู่รอ", JSON.stringify((await titlesOnBoard()).sort()) === JSON.stringify(["Iron Tide (2010)", "Paper Kites (2012)"]), JSON.stringify(await titlesOnBoard()));
-check("แถวหนังบอกโฟลเดอร์ของไฟล์", await q(`return document.querySelector('[data-board-movie] .fn').textContent.includes(${JSON.stringify(MOV)})`));
+check("แถวหนังบอกโฟลเดอร์ของไฟล์", await q(`return [...document.querySelectorAll('[data-board-movie] .fn')].some((e) => e.textContent.includes(${JSON.stringify(MOV)}))`));
 check("หัวแผงรูปขึ้นโฟลเดอร์ พร้อมจำนวน", await q(`const t = document.querySelector('[data-board-img-folders] .pathline').textContent; return t.includes(${JSON.stringify(IMG)}) && t.includes('15 รูป')`));
 check("หัวแผงหนังขึ้นโฟลเดอร์ พร้อมจำนวน", await q(`const t = document.querySelector('[data-board-mv-folders] .pathline').textContent; return t.includes(${JSON.stringify(MOV)}) && t.includes('14 เรื่อง')`));
 const pane = (name) => q(`const b = document.querySelector('[data-board-pane="${name}"]').getBoundingClientRect(); return { x: (b.left + 40) * devicePixelRatio, y: (b.top + 12) * devicePixelRatio };`);
@@ -449,7 +451,8 @@ await shot("10-ตาราง-หลังครอป.png", `[data-link-row="$
 await clickIn("Paper Kites (2012)", "[data-link-confirm]");
 await waitFor(`return ${rowSel("Paper Kites (2012)")}?.dataset.linkStatus === 'saved'`);
 check("ยืนยันแล้ว ปกตั้ง 1000 × 1500", dims(moviePoster("Paper.Kites.2012")) === "1000,1500", dims(moviePoster("Paper.Kites.2012")));
-check("ยืนยันแล้ว ปกนอน 1920 × 1080", dims(join(MOV, "Paper.Kites.2012-landscape.jpg")) === "1920,1080", dims(join(MOV, "Paper.Kites.2012-landscape.jpg")));
+// รูปต้นฉบับกว้าง 1000 ไม่ขยาย เก็บขนาดจริง (geom.rs)
+check("ยืนยันแล้ว ปกนอน 1000 × 563 เท่าที่รูปมี", dims(join(MOV, "Paper.Kites.2012-landscape.jpg")) === "1000,563", dims(join(MOV, "Paper.Kites.2012-landscape.jpg")));
 check("รูปต้นฉบับไม่ถูกแก้ รูปที่ได้ไม่เหมือนต้นฉบับ", sha(join(DL, "copper-tall.jpg")) === sha(join(SRC, "รูปดาวน์โหลด", "copper-tall.jpg")) && sha(moviePoster("Paper.Kites.2012")) !== sha(join(DL, "copper-tall.jpg")));
 
 // ตัวอย่างบนจอต้องตรงกับรูปจริงที่ได้ · ใช้รูปแถบสี เห็นการเอียงชัด เทียบด้วย ssim
@@ -511,7 +514,7 @@ const isLinked = (m) => (m.linked?.length ?? 0) > 0 && (!m.thumb || m.coverPick 
 await toShelf();
 await segClick(".shelfhead", "ภาพปก");
 await segClick(".shelfhead", "ปกตั้ง");
-const all0 = await lib();
+const all0 = (await lib()).filter((m) => m.path.startsWith(DIR));
 const n0 = { all: all0.length, linked: all0.filter(isLinked).length, file: all0.filter((m) => !isLinked(m) && m.thumb).length, none: all0.filter((m) => !isLinked(m) && !m.thumb).length };
 const t0 = { all: await tabN("all"), linked: await tabN("linked"), file: await tabN("file"), none: await tabN("none") };
 check("ตัวกรอง 4 แท็บ ยอดตรงกับคลัง สามหมวดรวมเท่าทั้งหมด", JSON.stringify(n0) === JSON.stringify(t0) && t0.linked + t0.file + t0.none === t0.all && t0.linked > 0 && t0.file > 0, JSON.stringify(t0));
@@ -619,7 +622,7 @@ check("ปุ่มจับคู่รูปปก พาไปแถวใน
 
 // หน้าตั้งค่า 3 แบบ · ย้ายของเดิมทีเดียว · ไฟล์คนอื่นไม่โดน
 const storeNow = () => c.evaluate("window.__TAURI_INTERNALS__.invoke('get_settings').then((r) => r.settings.linkStore)");
-const pickMode = async (v) => { await inv("set_settings", { patch: { linkStores: [v] } }); await c.evaluate("location.reload()"); await sleep(1500); await nav("ตั้งค่า"); for (let i = 0; i < 40 && (await storeNow()) !== v; i++) await sleep(100); await sleep(250); };
+const pickMode = async (v) => { await inv("set_settings", { patch: { linkStores: [v] } }); await c.evaluate("location.reload()"); await sleep(1500); await waitFor("return [...document.querySelectorAll('.nav')].some((b) => b.textContent.includes('ตั้งค่า'))"); await nav("ตั้งค่า"); for (let i = 0; i < 40 && (await storeNow()) !== v; i++) await sleep(100); await sleep(250); };
 const runMigrate = async () => {
   await c.evaluate("document.querySelector('[data-link-migrate-go]').click()");
   await waitFor("return !!document.querySelector('[data-link-migrate-ok]')");
@@ -640,6 +643,9 @@ await sleep(350);
 check("หน้าต่างเล็กสุด 1024 การ์ดเก็บรูปไม่ล้น ข้อความไม่ตกการ์ด", await q("const c = document.querySelector('[data-setcard=\"link\"]').getBoundingClientRect(); return document.querySelector('[data-settingsscroll]').scrollWidth <= document.querySelector('[data-settingsscroll]').clientWidth && [...document.querySelectorAll('[data-link-mode]')].every((m) => { const r = m.getBoundingClientRect(); return r.right <= c.right && m.scrollWidth <= m.clientWidth + 1; })"));
 await c.send("Emulation.clearDeviceMetricsOverride");
 await sleep(150);
+// 🔴 ขั้นนี้กดย้ายปกทุกเรื่องในคลัง ในคลังมีปกจริงของพี่กันอยู่ ปกจริงจะโดนย้ายไปด้วย จึงข้าม (BUGS ข้อ 818.7)
+if ((await lib()).some((m) => !m.path.startsWith(DIR) && m.linked?.length)) console.log("ℹ️ ข้ามขั้นย้ายที่เก็บปก ในคลังมีปกจริง");
+else {
 await pickMode("link");
 check("เปลี่ยนแบบ ขึ้นปุ่มย้ายของเดิม บอกจำนวนเรื่อง", await q("return !!document.querySelector('[data-link-migrate-go]') && /\\d+ เรื่อง/.test(document.querySelector('[data-link-migrate]').textContent)"));
 const emberFile = join(MOV, "Ember (2022)-poster.jpg"), emberSha = sha(emberFile);
@@ -670,7 +676,7 @@ check("ย้ายกลับ เจอไฟล์ชื่อซ้ำขอ
 
 // AUDIT 12 พ.ย. 2569 ข้อ 1 · ติ๊กข้างไฟล์หนังพร้อมสำเนาในโปรแกรม แล้วเหลือในโปรแกรมอย่างเดียว ไฟล์ปกต้องไม่ลงถังขยะ
 // Tidal ซ่อนรูปต้นฉบับก่อนย้าย ได้ทางคัดลอกไบต์จากไฟล์ข้างหนัง · เรื่องอื่นรูปต้นฉบับอยู่ ได้ทางทำรูปใหม่จากต้นฉบับ
-const pickModes = async (vs) => { await inv("set_settings", { patch: { linkStores: vs } }); await c.evaluate("location.reload()"); await sleep(1500); await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-setcard=\"link\"]')"); await sleep(400); };
+const pickModes = async (vs) => { await inv("set_settings", { patch: { linkStores: vs } }); await c.evaluate("location.reload()"); await sleep(1500); await waitFor("return [...document.querySelectorAll('.nav')].some((b) => b.textContent.includes('ตั้งค่า'))"); await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-setcard=\"link\"]')"); await sleep(400); };
 const deadFiles = (list) => list.flatMap((m) => (m.linked ?? []).flatMap((x) => [x.file, x.appCopy].filter(Boolean).filter((f) => !existsSync(f)).map((f) => `${m.name} ${basename(f)}`)));
 await closeToasts();
 await pickModes(["beside", "app"]);
@@ -698,8 +704,9 @@ const logInfo = await inv("actlog_info");
 const logDay = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`;
 const logText = existsSync(join(logInfo.dir, `${logDay}.log`)) ? readFileSync(join(logInfo.dir, `${logDay}.log`), "utf8").replace(/\r\n/g, "\n") : "";
 const logTail = logText.trim().split("\n").slice(-1000);
-check("บันทึกการใช้งานจดงานย้ายที่เก็บ บรรทัดสรุป และไฟล์ที่ลงถังขยะ", logTail.some((l) => /  ย้ายที่เก็บรูปจับคู่  to: app$/.test(l)) && logTail.some((l) => l.includes("ย้ายที่เก็บรูปจับคู่ เสร็จ  ไปแบบในโปรแกรม")) && logTail.some((l) => l.includes("  ลงถังขยะ  ")) && logInfo.monthLines >= logTail.length, `เดือนนี้ ${logInfo.monthLines} รายการ`);
+check("บันทึกการใช้งานจดงานย้ายที่เก็บ บรรทัดสรุป และไฟล์ที่ลงถังขยะ", logTail.some((l) => l.endsWith("  ย้ายที่เก็บรูปจับคู่  to: app")) && logTail.some((l) => l.includes("ย้ายที่เก็บรูปจับคู่ เสร็จ  ไปแบบในโปรแกรม")) && logTail.some((l) => l.includes("  ลงถังขยะ  ")) && logInfo.monthLines >= logTail.length, `เดือนนี้ ${logInfo.monthLines} รายการ`);
 
+}
 // เรื่องที่มีทั้งปกในไฟล์และปกจับคู่ เลือกได้ทีละเรื่อง
 await toShelf();
 await pickBook("มีปกแล้ว");
@@ -839,7 +846,7 @@ const coversBefore = await coverList();
 const thumbsBefore = (await lib()).flatMap((m) => (m.linked ?? []).map((x) => x.thumb));
 await inv("set_settings", { patch: { folders: [] } });
 await scanNow();
-check("เอาโฟลเดอร์ออก หนังหายจากชั้น ภาพเล็กปกจับคู่ยังอยู่", (await lib()).length === 0 && thumbsBefore.every((t) => existsSync(t)), `${thumbsBefore.length} ภาพ`);
+check("เอาโฟลเดอร์ออก หนังหายจากชั้น ภาพเล็กปกจับคู่ยังอยู่", (await lib()).every((m) => !m.path.startsWith(DIR)) && thumbsBefore.every((t) => existsSync(t)), `${thumbsBefore.length} ภาพ`);
 await inv("set_settings", { patch: { folders: [MOV] } });
 await scanNow();
 const coversAfter = await coverList();

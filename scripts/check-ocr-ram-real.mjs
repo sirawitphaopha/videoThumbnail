@@ -14,6 +14,12 @@ const waitFor = async (js, ms) => { const t = Date.now(); while (Date.now() - t 
 const mem = () => new Promise((ok) => { const p = spawn("powershell", ["-NoProfile", "-Command", "(Get-Process medikammer -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum"]); let s = ""; p.stdout.on("data", (d) => (s += d)); p.on("close", () => ok(Number(s.trim()) || 0)); });
 const MB = (b) => (b / 1048576).toFixed(0) + " MB";
 
+await q("[...document.querySelectorAll('[data-navbar] button')].find((b) => b.querySelector('.navtxt')?.textContent.trim() === 'ซับไตเติล')?.click(); return 1;");
+await c.ready("__subClear");
+// ช่องทางทดสอบของงาน OCR มาพร้อมหน้า OCR ซึ่งโหลดตอนเปิดไฟล์ครั้งแรก
+await q(`window.__subClear(); window.__subOpen(${JSON.stringify(TH)}); return 1;`);
+await waitFor("return !!window.__ocrJob || !!document.querySelector('[data-ocr-open]');", 30000);
+if (!(await q("return !!window.__ocrJob;"))) { await c.click("[data-ocr-open]"); await waitFor("return !!window.__ocrJob;", 30000); }
 const cfg0 = await q("return JSON.stringify(window.__ocrJob.get().cfg);");
 try {
   await q(`window.__subClear(); window.__subOpen(${JSON.stringify(TH)}); return 1;`);

@@ -23,7 +23,7 @@ const q = (js) => c.evaluate(`(() => { ${js} })()`);
 await c.send("Page.reload"); await sleep(2500);
 // ป้ายแกนซ้ายต้องไม่ทับกัน (เจอ 10 พ.ย. 2569 สเกลของโหมดต่อเฟรมทำให้ป้ายชนิดไฟล์ชน Max และ V: ทับ 5000)
 const axisOk = () => q(`const ls = [...document.querySelectorAll('[data-bv-axis] > div')].map(d => d.getBoundingClientRect()).filter(r => r.height > 0); for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) { const a = ls[i], b = ls[j]; if (a.top < b.bottom - 1 && b.top < a.bottom - 1) return false; } return ls.length >= 4;`);
-await q(`[...document.querySelectorAll('button,a')].find(b => b.innerText.trim() === 'บิตเรต')?.click()`);
+await q(`[...document.querySelectorAll('[data-navbar] button')].find(b => b.querySelector('.navtxt')?.textContent.trim() === 'บิตเรต')?.click()`);
 await q(`window.__bitrateView?.('classic')`); await sleep(500); // หน้าแบบใหม่เป็นค่าตั้งต้นแล้ว ตัวตรวจนี้ตรวจแบบเดิม
 await sleep(600);
 const st = () => q(`const t = (s) => document.querySelector(s)?.innerText.replace(/\\s+/g, ' ').trim(); return { sample: t('[data-bv-sample]'), stats: t('[data-bv-stats]'), panel: t('[data-bv-panel]'), badge: t('[data-bv-badge]'), load: t('[data-bv-load]'), err: t('[data-bv-error]'), zoom: t('[data-bv-zoomflag]'), zstat: t('[data-bv-zoomstat]'), ftype: t('[data-bv-ftype]'), sel: t('[data-bv-sel]') }`);
@@ -71,7 +71,7 @@ await mouse("mousePressed", pl.w * 0.25, pl.h * 0.5, { button: "left", buttons: 
 for (let i = 1; i <= 6; i++) await mouse("mouseMoved", pl.w * (0.25 + i * 0.04), pl.h * 0.5, { buttons: 1 });
 await mouse("mouseReleased", pl.w * 0.49, pl.h * 0.5, { button: "left", buttons: 0, clickCount: 1 });
 await sleep(150); s = await st();
-check("ลากเลือกช่วง ขึ้นกรอบส้มพร้อมเปอร์เซ็นต์", /%$/.test(s.sel ?? ""), s.sel);
+check("ลากเลือกช่วง ขึ้นกรอบส้มพร้อมเปอร์เซ็นต์", (s.sel ?? "").endsWith("%"), s.sel);
 await c.shot(`${P}/04-ลากเลือกช่วง.png`, "[data-bitrate]");
 await mouse("mousePressed", pl.w * 0.37, pl.h * 0.5, { button: "right", buttons: 2, clickCount: 1 });
 await mouse("mouseReleased", pl.w * 0.37, pl.h * 0.5, { button: "right", buttons: 0, clickCount: 1 });
@@ -86,7 +86,7 @@ await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: pl.left + pl.w
 check("ล้อขึ้นถอยออกจนสุด", !(await st()).zoom);
 
 // ---------- เส้นแนวนอนด้วยปุ่มพร้อมคลิก ----------
-const px = await (async (x, y) => q(`const cv = document.querySelector('[data-bv-plot] canvas'); const g = cv.getContext('2d'); const d = window.devicePixelRatio || 1; return [...g.getImageData(0, 0, cv.width, cv.height).data].length`))();
+const px = await (async () => q(`const cv = document.querySelector('[data-bv-plot] canvas'); const g = cv.getContext('2d'); const d = window.devicePixelRatio || 1; return [...g.getImageData(0, 0, cv.width, cv.height).data].length`))();
 const countColor = (rgb) => q(`const cv = document.querySelector('[data-bv-plot] canvas'); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i]-${rgb[0]}) < 6 && Math.abs(d[i+1]-${rgb[1]}) < 6 && Math.abs(d[i+2]-${rgb[2]}) < 6) n++; return n;`);
 const click = async (mods) => { await mouse("mousePressed", pl.w * 0.6, pl.h * 0.7, { button: "left", buttons: 1, clickCount: 1, modifiers: mods }); await mouse("mouseReleased", pl.w * 0.6, pl.h * 0.7, { button: "left", buttons: 0, clickCount: 1, modifiers: mods }); await sleep(150); };
 const g0 = await countColor([0, 160, 0]);

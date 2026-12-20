@@ -13,7 +13,7 @@ import { connect } from "./lib/cdp-client.mjs";
 const [cmd, ...args] = process.argv.slice(2);
 let c;
 try {
-  c = await connect();
+  c = await connect({ guard: false });
 } catch (e) {
   console.error(e.message);
   process.exit(2);

@@ -75,7 +75,7 @@ const clearToasts = () => js("document.querySelectorAll('.toast .x').forEach((x)
 const toasts = () => js("[...document.querySelectorAll('.toast')].map((t)=>t.innerText.replace(/\\s+/g,' ').slice(0,80))");
 const scanned = async () => { for (let i = 0; i < 200; i++) { await sleep(150); if (!(await inv("get_library")).scanning) return; } };
 
-const folders0 = (await inv("get_settings")).settings.folders;
+const { folders: folders0, coverOrient: orient0 } = (await inv("get_settings")).settings; // ชั้นวางตั้งเป็นปกนอนอยู่ แผงรายละเอียดเปิดครอปปกนอน ตัวตรวจจึงสลับเป็นปกตั้งก่อน คืนตอนจบ (BUGS ข้อ 742)
 const appDir = dirname((await inv("actlog_info")).dir), INAPP = join(appDir, "grab", "audit684");
 let id = null;
 
@@ -106,7 +106,7 @@ const item = async (no, fn) => { if (!want(no)) return; try { await fn(); } catc
 
 /* ---------------------------------------------------------------- ตรวจ */
 try {
-  await inv("set_settings", { patch: { folders: [...folders0, MOV] } }); await js("location.reload()").catch(() => {}); await sleep(3000);
+  await inv("set_settings", { patch: { folders: [...folders0, MOV], coverOrient: "tall" } }); await js("location.reload()").catch(() => {}); await sleep(3000);
   await tryInv("scan_library", {}); await scanned();
   id = (await inv("get_library")).movies.find((m) => m.path === CROP)?.id;
   if (!id) throw new Error("หนังทดสอบไม่ขึ้นชั้น");
@@ -199,11 +199,11 @@ try {
         const m2 = measure(pic(await linked("tall"))); check(28, "เลือกตัดขอบ 2 : 3 เอง ได้ 2 : 3 วงกลมยังกลม ไม่ถูกบีบ", round(m2) && Math.abs(ratio(m2) - 2 / 3) < 0.003 && (await rec())?.squeezed === false, say(m2)); await esc();
         // เติมขอบกับตามรูปเดิมที่เลือกจากหน้าตั้งค่า ต้องใช้ตามที่เลือก (BUGS ข้อ 694.2)
         for (const [mode, name, want] of [["pad", "เติมขอบ", 2 / 3], ["original", "ตามรูปเดิม", 1600 / 1076]]) {
-          await inv("jav_cover_update", { code: CODE, chosen: null, x: null, w: null, confirmed: true, geo: G({ mode }) }); await inv("jav_cover_link", { code: CODE });
+          await inv("jav_cover_update", { code: CODE, patch: { chosen: null, x: null, w: null, confirmed: true, geo: G({ mode }) } }); await inv("jav_cover_link", { code: CODE });
           const t = await linked("tall"), q = measure(pic(t)); check(28, `เลือก${name}แล้วจับคู่ ได้ตามที่เลือก ภาพไม่ถูกบีบ`, t.geo?.mode === mode && Math.abs(ratio(q) - want) < 0.005 && (mode === "pad" || round(q)), `${t.geo?.mode} ${say(q)}`);
         }
         // ปกนอนที่โปรแกรมทำให้เอง ต้องเป็นปกกางเต็มใบ ไม่ตัดบนล่างลง 16 : 9 (BUGS ข้อ 694.7)
-        await inv("jav_cover_update", { code: CODE, chosen: null, x: null, w: null, confirmed: true, geo: G({ mode: "free", x: 0.526, w: 0.474 }) }); await reset({ p: j, g: { mode: "free", x: 0.526, w: 0.474 } });
+        await inv("jav_cover_update", { code: CODE, patch: { chosen: null, x: null, w: null, confirmed: true, geo: G({ mode: "free", x: 0.526, w: 0.474 }) } }); await reset({ p: j, g: { mode: "free", x: 0.526, w: 0.474 } });
         const c0 = await linked("wide"), q0 = c0 && measure(pic(c0)); check(28, "ปกนอนที่ทำไว้ก่อนแก้ โดนตัดบนล่างและโปรแกรมรู้ (ตัวคุม)", !!q0 && Math.abs(ratio(q0) - 16 / 9) < 0.01 && (await rec())?.squeezed === true, q0 ? say(q0) : "ไม่มีปกนอน");
         await inv("jav_cover_link", { code: CODE }); const q1 = measure(pic(await linked("wide"))); check(28, "กดแก้แล้ว ปกนอนเห็นปกกางเต็มใบ วงกลมกลม", round(q1) && Math.abs(ratio(q1) - 1600 / 1076) < 0.005 && (await rec())?.squeezed === false, say(q1));
       } finally { for (const f of [file, `${file}.bak`]) edit(f, (o) => { delete o[CODE]; }); }
@@ -234,7 +234,7 @@ try {
   /* ---------------------------------------------------------------- คืนของ */
   await esc().catch(() => {}); await js("window.__pickImage=undefined").catch(() => {}); await tryInv("mpv_stop", { unload: true }).catch(() => {});
   if (id) { await tryInv("link_remove", { id }).catch(() => {}); await tryInv("link_row_update", { id, patch: { skip: true } }).catch(() => {}); }
-  await inv("set_settings", { patch: { folders: folders0 } }).catch((e) => console.log("🔴 คืนรายชื่อโฟลเดอร์หนังไม่ได้ ต้องเอา", MOV, "ออกเองในหน้าตั้งค่า", String(e)));
+  await inv("set_settings", { patch: { folders: folders0, coverOrient: orient0 } }).catch((e) => console.log("🔴 คืนรายชื่อโฟลเดอร์หนังไม่ได้ ต้องเอา", MOV, "ออกเองในหน้าตั้งค่า", String(e)));
   await js("location.reload()").catch(() => {}); await sleep(2500); await tryInv("scan_library", {}).catch(() => {}); await scanned().catch(() => {});
   const left = await inv("get_library").then((l) => l.movies.filter((m) => m.path.startsWith(MOV)).length, () => -1);
   rmSync(INAPP, { recursive: true, force: true }); try { rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* ไฟล์ยังถูกเปิด */ }

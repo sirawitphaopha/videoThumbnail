@@ -29,7 +29,7 @@ await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, d
 try {
   check("store ของหน้าแก้ซับโหลดแล้ว", await waitFor(`return !!${S}`));
   // เริ่มจากหน้าซับไตเติลว่าง ไม่มีหน้าแก้ซับลงทะเบียนตัวบันทึก (ข้อบันทึกแล้วปิดของขั้น 2)
-  await nav("ซับไตเติล"); await sleep(300);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(300);
   await q("window.__subClear?.(); return 1;"); await sleep(200);
   // ---------- เปิด แก้ เลิกทำ ทำซ้ำ ----------
   const doc = await inv("subdoc_open", { path: ASS, inMovie: false, tid: 0, ff: 0, charset: null });
@@ -60,7 +60,7 @@ try {
   check("แทรกบรรทัดใหม่หลังบรรทัดแรก เลือกบรรทัดใหม่ ใช้สไตล์แรกของไฟล์", st6.n === 7 && st6.text === "บรรทัดใหม่" && st6.active && st6.style === "Default", JSON.stringify(st6));
 
   // ---------- สลับหน้าแล้วไม่หาย ----------
-  await nav("ชั้นวางหนัง"); await sleep(400); await nav("ซับไตเติล"); await sleep(400);
+  await nav("ชั้นวางหนัง"); await sleep(400); await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(400);
   check("สลับหน้าไปกลับ เอกสารที่แก้ยังอยู่", await q(`const s = ${S}.get(); return s.doc.events.length === 7 && s.dirty && s.undo.length === 4;`));
 
   // ---------- บันทึกอัตโนมัติ ----------
@@ -116,7 +116,7 @@ try {
   // ================================================================ ขั้น 3 หน้าแก้ซับบนจอ
   await q(`${S}.closeDoc(); return 1;`);
   for (const f of ["ฉากตัด (2025).th.ass", "ฉากตัด (2025).th.srt", "ยาว 2000 บรรทัด.th.srt", "ฉากตัด (2025).mkv"]) copyFileSync(`${SRC}/${f}`, `${TMP}/${f}`);
-  const MKV = `${TMP}/ฉากตัด (2025).mkv`;
+  const MKV = `${TMP}/ฉากตัด (2025).mkv`.replaceAll("/", "\\");
   const ASS2 = ASS;
   const ED = "[data-subedit]";
   const keyDown = async (code, key, mods = 0) => {
@@ -127,7 +127,7 @@ try {
   const docNow = () => q(`return ${S}.get().doc;`);
   const setInput = (sel, v) => q(`const el = document.querySelector(${JSON.stringify(sel)}); el.focus(); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new FocusEvent('blur')); el.blur(); return 1;`);
 
-  await nav("ซับไตเติล"); await sleep(300);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(300);
   await q("window.__subClear(); return 1;");
   await q(`window.__subOpen(${JSON.stringify(MKV)}); return 1;`);
   check("เปิดหนังที่มีซับ ASS ในตัว ขึ้นหน้าแก้ซับ ไม่ใช่ตัวดูซับ", await waitFor(`return !!document.querySelector('${ED} [data-se-edit]') && !document.querySelector('[data-subviewer-inline]')`, 15000));
@@ -255,7 +255,7 @@ try {
   check("มีไฟล์ชื่อนี้อยู่แล้ว ไม่เขียนทับ ถามตั้งชื่อใหม่", await waitFor("return !!document.querySelector('[data-se-exists-renum]')", 5000) && readFileSync(`${TMP}/ฉากตัด (2025).th.srt`, "utf8").replace(/\r\n/g, "\n").includes("<font"));
   await q("document.querySelector('[data-se-exists-renum]').click(); return 1;");
   const s2path = `${TMP}/ฉากตัด (2025).th (2).srt`;
-  check("ตั้งชื่อใหม่ต่อเลข ได้ไฟล์ SRT ใหม่ หน้าแก้เปิดไฟล์ใหม่นั้น", await waitFor(`return ${S}.get().doc?.kind === 'srt' && ${S}.get().doc.source?.path.endsWith('ฉากตัด (2025).th (2).srt')`, 8000) && existsSync(s2path) && readFileSync(s2path, "utf8").replace(/\r\n/g, "\n").startsWith("﻿1\r\n"));
+  check("ตั้งชื่อใหม่ต่อเลข ได้ไฟล์ SRT ใหม่ หน้าแก้เปิดไฟล์ใหม่นั้น", await waitFor(`return ${S}.get().doc?.kind === 'srt' && ${S}.get().doc.source?.path.endsWith('ฉากตัด (2025).th (2).srt')`, 8000) && existsSync(s2path) && /^\uFEFF1\r?\n/.test(readFileSync(s2path, "utf8")));
   // SRT ช่องของ ASS กดไม่ได้ เปลี่ยนเป็น ASS แล้วบันทึกเป็นไฟล์ใหม่
   check("ซับ SRT ช่องของ ASS กดไม่ได้ มีปุ่มเปลี่ยนเป็น ASS", await q(`return document.querySelector('${ED} [data-se-actor]').disabled && document.querySelector('${ED} [data-se-color="1c"]').getAttribute('aria-disabled') === 'true' && !!document.querySelector('${ED} [data-se-toass]');`));
   await q(`document.querySelector('${ED} [data-se-toass]').click(); return 1;`);

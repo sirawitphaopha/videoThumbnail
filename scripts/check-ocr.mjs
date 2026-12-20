@@ -62,7 +62,7 @@ const saved = await q("return { cfg: localStorage.getItem('ms.ocrCfg'), prompt: 
 await q("localStorage.removeItem('ms.ocrCfg'); localStorage.removeItem('ms.ocrPrompt'); localStorage.removeItem('ms.ocrImgBg'); localStorage.setItem('ms.ocrView', 'table'); location.reload(); return 1;").catch(() => {});
 await sleep(5000);
 await q(`await window.__TAURI_INTERNALS__.invoke('ocr_db_delete', { kind: 'nocr', name: ${JSON.stringify(DB)} }).catch(() => {}); return 1;`);
-await nav("ซับไตเติล"); await sleep(600);
+await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(600);
 await q(`window.__subClear(); window.__subOpen(${JSON.stringify(TH)}); return 1;`);
 
 // ---------- ปุ่มเปิดกับปุ่มเลือกงาน ----------
@@ -337,12 +337,14 @@ await click("[data-teach-stop]");
 check("หยุดอ่านปิดหน้าต่าง งานหยุด ภาพกลับเป็นรออ่าน", await waitFor("const g = window.__ocrJob.get(); return !g.running && !g.teach && !document.querySelector('[data-ocr-teach-dlg]') && g.rows[0].state !== 'work';", 8000));
 // แถบล่างตอนอ่านแล้วบางภาพ ปุ่มครบ · เดิมปุ่มอ่านต่อที่เหลือล้นขวา 47 จุด ข้อความสถานะถูกบีบกว้างศูนย์ · ขั้น 12 เพิ่มปุ่มไปหน้าแก้ซับกับส่งออก รวมเก้าปุ่ม
 await sleep(400);
+await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); // ตัวตรวจก่อนหน้าคืนขนาดจอไปแล้วได้ วัดที่ 1280 ตามชื่อข้อ
+await sleep(400);
 const foot = await q(`const f = document.querySelector('[data-ocr-foot]'), fr = f.getBoundingClientRect(), ks = [...f.children].filter((k) => k.getBoundingClientRect().width > 0);
   const st = f.querySelector(':scope > .small'), bs = ks.filter((k) => k.tagName === 'BUTTON').map((k) => k.getBoundingClientRect());
   return { over: f.scrollWidth - f.clientWidth, right: Math.round(Math.max(...ks.map((k) => k.getBoundingClientRect().right)) - fr.right), lap: bs.filter((a, i) => bs.some((b, j) => j !== i && a.left < b.right - 0.5 && b.left < a.right - 0.5)).length,
-    status: st ? Math.round(st.getBoundingClientRect().width) : 0, statusNeed: st ? st.scrollWidth - st.clientWidth : 0, buttons: bs.length, start: !!f.querySelector('[data-ocr-start]'), icon: getComputedStyle(f.querySelector('[data-ocr-import] .ocr-tl')).display };`);
+    status: st ? Math.round(st.getBoundingClientRect().width) : 0, statusNeed: st ? st.scrollWidth - st.clientWidth : 0, buttons: bs.length, start: !!f.querySelector('[data-ocr-start]'), icon: getComputedStyle(f.querySelector('[data-ocr-import] .ocr-tl')).display, at: innerWidth + ' แถบ ' + Math.round(fr.width) };`);
 check("แถบล่างตอนปุ่มครบไม่ล้น ปุ่มไม่ซ้อน ข้อความสถานะเห็นครบ ที่ 1280 × 800", foot.start && foot.buttons === 9 && foot.over <= 0 && foot.right <= 0 && foot.lap === 0 && foot.status > 60 && foot.statusNeed <= 0, JSON.stringify(foot));
-check("แถบล่างแคบกว่า 1,280 จุด ปุ่มเครื่องมือเหลือไอคอน", foot.icon === "none", foot.icon);
+check("แถบล่างแคบกว่า 1,280 จุด ปุ่มเครื่องมือเหลือไอคอน", foot.icon === "none", `${foot.icon} จอ ${foot.at}`);
 const hist = await q("return await window.__TAURI_INTERNALS__.invoke('ocr_history');");
 check("ประวัติที่สอนมีตัวที่จำ", hist.some((h) => h.text === "ก" && h.db === DB), JSON.stringify(hist.slice(0, 3).map((h) => ({ ...h, png: h.png.slice(0, 30) }))));
 // หน้าต่างตัวที่สอนไปแล้ว (NOcrCharacterHistoryWindow) เปิดจากหน้าต่างฐาน แก้เป็น ข แล้วฐานเปลี่ยนตาม แล้วแก้คืนเป็น ก

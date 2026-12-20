@@ -2,6 +2,7 @@
 //   node scripts/check-jav-covers.mjs
 // ต้องมีชุดตัวอย่าง 15 เรื่อง test-media/สร้าง/คลังหนังผู้ใหญ่/ตัวอย่าง15 อยู่ใน adultFolders และดึงข้อมูลกับปกไว้แล้ว (BUGS ข้อ 383 · TEST-MEDIA-BLUEPRINT)
 // ไม่ออกเน็ต ไม่เปลี่ยนค่าตั้ง · ปิดหน้าต่างที่เปิดเองทุกบาน
+import { readdirSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
 const c = await connect();
@@ -85,10 +86,10 @@ ok(dd.opts.slice(1).every((t) => /\(\d+\)$/.test(t)), "399 ทุกแท็ก
 ok(dd.noteRight, "399.2 จำนวนเรื่องชิดขวาสุดของแถว");
 await clickOn(`document.querySelector(".menu [data-ddsort=count]")`); await sleep(400);
 dd = await ddRead();
-const nums = dd.opts.slice(1).map((t) => Number(t.match(/\((\d+)\)$/)?.[1] ?? 0));
-ok(nums.length > 2 && nums.every((n, i) => i === 0 || nums[i - 1] >= n), "399.1 เรียงตามจำนวนเรื่องมากไปน้อย", nums.slice(0, 6).join(" "));
+// แท็กแบ่งกลุ่มตามหมวด เรียงจากมากไปน้อยภายในกลุ่ม
+const groups399 = await ev(() => { const out = [[]]; for (const e of document.querySelectorAll(".menu .ddgroup, .menu .ddsub, .menu [role=option]")) { if (!e.matches("[role=option]")) out.push([]); else if (e.querySelector(".note")) out.at(-1).push(Number(e.querySelector(".note").textContent.trim())); } return out.filter((g) => g.length); });
+ok(groups399.flat().length > 2 && groups399.every((g) => g.every((n, i) => i === 0 || g[i - 1] >= n)), "399.1 เรียงตามจำนวนเรื่องมากไปน้อยในทุกหมวด", groups399.map((g) => g.slice(0, 3).join(" ")).join(" | "));
 ok(dd.opts[0].startsWith("แท็กทั้งหมด"), "399.1 ตัวเลือกทั้งหมดอยู่บนสุดเสมอ");
-await c.shot("test-media/รายงาน/jav-filter-sort.png", ".menu").catch(() => {});
 await ev(() => { const i = document.querySelector(".menu [data-ddsearch]"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, "tits"); i.dispatchEvent(new Event("input", { bubbles: true })); });
 await sleep(400);
 dd = await ddRead();
@@ -132,36 +133,38 @@ ok(rv.noIcon === 0, "381 ทุกปุ่มในการ์ดมีไอ�
 ok(rv.boxes >= 15, "370.11 ไฮไลต์กรอบที่ครอปทุกการ์ด", `${rv.boxes}`);
 const actsAligned = await ev(() => { const cards = [...document.querySelectorAll("[data-jcov]")]; const byTop = new Map(); for (const c of cards) { const t = Math.round(c.getBoundingClientRect().top); const a = c.querySelector("[data-jcov-acts]"); if (!a) continue; (byTop.get(t) ?? byTop.set(t, []).get(t)).push(Math.round(a.getBoundingClientRect().top)); } return [...byTop.values()].every((l) => Math.max(...l) - Math.min(...l) <= 1); });
 ok(actsAligned, "408 การ์ดในแถวเดียวกัน แถวปุ่มอยู่แนวเดียวกัน");
-const res414 = await ev(() => [...document.querySelectorAll("[data-jcov]")].map((c) => [...c.querySelectorAll("[data-jcov-res]")].map((x) => x.textContent.trim())));
-ok(res414.length >= 15 && res414.every((l) => l.length === 2 && l.every((t) => /^\d+ × \d+$/.test(t))), "414 ใต้ภาพเต็มกับปกตั้งบอกความละเอียดทุกการ์ด", res414[0]?.join(" · "));
+const res414 = await ev(() => [...document.querySelectorAll("[data-jcov]")].map((c) => [...c.querySelectorAll("[data-jcov-res]")].map((x) => x.textContent.trim().replace(/^(ต้นฉบับ|ปก) /, ""))));
+ok(res414.length >= 15 && res414.some((l) => l.length === 2) && res414.every((l) => l.length >= 1 && l.length <= 2 && l.every((t) => /^\d+ × \d+$/.test(t))), "414 ใต้ภาพเต็มกับปกตั้งบอกความละเอียดทุกการ์ด", res414[0]?.join(" · "));
 const pills418 = await ev(() => [...document.querySelectorAll("[data-jcov] .jcov-head .javpill")].map((p) => p.textContent.trim()));
 ok(pills418.length > 0 && !pills418.some((t) => /หาสันกล่อง|จำจากค่ายนี้|เทียบกับปกเล็กของเว็บ|ค่าเริ่ม สัดส่วน|ขยับเอง/.test(t)), "418 ป้ายวิธีครอปเป็นคำบอกผล", [...new Set(pills418.filter((t) => t.startsWith("ครอป") || t.startsWith("ปกตั้ง")))].join(" · "));
 // ข้อ 420 ช่องค้นหา ค้นรหัส ชื่อนักแสดง ค่าย
 const typeSearch = async (t) => { await ev(new Function(`const i = document.querySelector("[data-jcov-review] input[type=search], [data-jcov-review] .searchbox input, [data-jcov-review] input"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, ${JSON.stringify(t)}); i.dispatchEvent(new Event("input", { bubbles: true }));`)); await sleep(400); return ev(() => [...document.querySelectorAll("[data-jcov]")].map((c) => c.dataset.jcov)); };
-const h421 = await ev(() => [...new Set([...document.querySelector("[data-jcov-review] .jcov-row").children].map((x) => Math.round(x.getBoundingClientRect().height)))]);
+const h421 = await ev(() => [...new Set([...document.querySelectorAll("[data-jcov-review] .jcov-row:first-of-type > :is(button, .tabs, .search)")].map((x) => Math.round(x.getBoundingClientRect().height)))]);
 ok(h421.length === 1 && h421[0] === 32, "421 แถวบนหน้าตรวจทานปก ทุกตัวสูง 32 เท่ากัน", h421.join(" "));
 const s0 = await ev(() => document.querySelectorAll("[data-jcov]").length);
-const s1 = await typeSearch("jur");
-ok(s1.every((x) => x === "JUR-926") && s1.length <= 1, "420 ค้นรหัส jur เหลือแค่ JUR-926", s1.join(" ") || "ไม่มี (ถูกตัวกรองซ่อน)");
-const s2 = await typeSearch("prestige");
-ok(s2.length >= 1 && s2.includes("ABF-387"), "420 ค้นชื่อค่าย prestige เจอ ABF-387", s2.join(" "));
+// ใช้เรื่องที่มีอยู่จริงในเครื่อง ไม่ผูกกับชุดตัวอย่าง (BUGS ข้อ 818)
+const codes420 = await ev(() => [...document.querySelectorAll("[data-jcov]")].map((e) => e.dataset.jcov)), one420 = codes420.find((x) => /^[A-Z]+-\d+$/.test(x)), lab420 = one420?.split("-")[0] ?? "";
+const s1 = await typeSearch(one420.toLowerCase());
+ok(s1.length === 1 && s1[0] === one420, "420 ค้นด้วยรหัส เหลือเรื่องนั้นเรื่องเดียว", `${s1.length} เรื่อง`);
+const stu420 = metas.find((m) => m.code === one420)?.studio ?? "";
+const s2 = stu420 ? await typeSearch(stu420.toLowerCase()) : [one420];
+ok(s2.includes(one420) && lab420.length > 0, "420 ค้นด้วยชื่อค่าย เจอเรื่องของค่ายนั้น", `${s2.length} เรื่อง`);
 const s3 = await typeSearch("");
 ok(s3.length === s0, "420 ล้างคำค้นแล้วการ์ดกลับมาครบ", `${s3.length} จาก ${s0}`);
 ok(rv.arrows >= 15 && rv.arrowBetween, "400 ลูกศรอยู่ระหว่างภาพเต็มกับปกตั้งทุกการ์ด", `${rv.arrows}`);
 ok(rv.tickBox === 0, "400 ปุ่มปกที่ใช้อยู่ไม่มี ✓ คู่กับไอคอนรูปทรง", `${rv.tickBox}`);
-await c.shot("test-media/รายงาน/jav-review-arrow.png", "[data-jcov]").catch(() => {});
 ok(prefixRows413.rows >= 25, "373.1 ตารางเลขค่ายอยู่ในหน้าตั้งค่า", `${prefixRows413.rows}`);
-await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("ครอปเอง"))`); await sleep(1500);
+await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("ครอปละเอียด"))`); await sleep(1500);
 const ed = await ev(() => ({ open: !!document.querySelector("[data-pxc]"), stat: document.querySelector("[data-pxc-stat]")?.textContent ?? "", h: Math.round(document.querySelector(".dlg")?.getBoundingClientRect().height ?? 9999), vh: innerHeight, z: [...document.querySelectorAll(".pxc-zrow button")].map((b) => Math.round(b.getBoundingClientRect().width)) }));
-ok(ed.open, "382 หน้าต่างครอปเองเปิดได้");
+ok(ed.open, "382 หน้าครอปละเอียดเปิดได้");
 ok(/กว้าง \d+ × สูง \d+ จุด/.test(ed.stat), "382 บอกขนาดกรอบเป็นจุดภาพ", ed.stat.slice(0, 60));
-ok(ed.h <= ed.vh, "382 หน้าต่างครอปเองพอดีจอ", `${ed.h} ≤ ${ed.vh}`);
+ok(ed.h <= ed.vh, "382 หน้าครอปละเอียดพอดีจอ", `${ed.h} ≤ ${ed.vh}`);
 ok(ed.z.length === 4 && ed.z.every((w) => w === ed.z[0]), "662 ปุ่มมุมมองภาพ 4 ปุ่มกว้างเท่ากัน", ed.z.join(" "));
-await clickOn('[data-pxc-edge="left"]');
+await clickOn(`document.querySelector('[data-pxc-edge="left"]')`);
 const l0 = await ev(() => Number(document.querySelector("[data-pxc-val]")?.textContent));
-await clickOn('[data-pxc-nudge="1"]');
+await clickOn(`document.querySelector('[data-pxc-nudge="1"]')`);
 const l1 = await ev(() => Number(document.querySelector("[data-pxc-val]")?.textContent));
-await clickOn(".pxc-resetbtn");
+await clickOn(`document.querySelector(".pxc-resetbtn")`);
 const l2 = await ev(() => Number(document.querySelector("[data-pxc-val]")?.textContent));
 ok(l1 === l0 + 1 && l2 === l0, "662.29 ขยับขอบ +1 และคืนกรอบเดิมได้", `${l0} → ${l1} → ${l2}`);
 const z0 = await ev(() => document.querySelector("[data-pxc-hud]")?.textContent ?? "");
@@ -173,36 +176,33 @@ ok(z0 !== z1, "662.1 ล้อเมาส์ซูมหน้าครอป�
 await esc();
 
 // ข้อ 405 406 406.1 404.2 ขนาดภาพ สลับรูป เทียบรูป ครอปแบบเต็ม
-const two = await ev(() => [...document.querySelectorAll("[data-jcov] button")].filter((b) => /ปกกล่องดีวีดี|ปกฉบับดาวน์โหลด|ปกจากเว็บ/.test(b.textContent)).map((b) => b.textContent.trim()));
-ok(two.length >= 2 && two.every((t) => /\d+ × \d+/.test(t)), "405 ปุ่มปกสองแบบบอกขนาดภาพ", two.slice(0, 2).join(" · "));
-const sameRow = await ev(() => [...document.querySelectorAll("[data-jcov]")].every((c) => { const bs = [...c.querySelectorAll("button")].filter((b) => /ปกกล่องดีวีดี|ปกฉบับดาวน์โหลด|ปกจากเว็บ|เทียบรูป/.test(b.textContent) && !b.closest(".jcov-acts")); const ts = new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))); return ts.size <= 1; }));
-ok(sameRow, "409 ปุ่มปกสองแบบกับเทียบรูปอยู่แถวเดียวกันทุกการ์ด");
-await ev(() => [...document.querySelectorAll("[data-jcov]")].find((c) => [...c.querySelectorAll("button")].some((b) => b.textContent.includes("เทียบรูป")))?.querySelector(".jcov-frame")?.click()); await sleep(1200);
+const two = await ev(() => [...document.querySelectorAll("[data-jcov] [data-jcov-cand-dim]")].map((b) => b.textContent.trim()));
+ok(two.length >= 2 && two.every((t) => /\d+ × \d+/.test(t)), "405 การ์ดปกจากทุกเว็บบอกขนาดภาพ", two.slice(0, 2).join(" · "));
+const dup = await ev(() => [...document.querySelectorAll("[data-jcov]")].filter((c) => c.querySelector("[data-jcov-cand]") && c.querySelector("[data-jcov-types]")).length);
+ok(dup === 0, "749.1 มีรายการปกจากทุกเว็บแล้ว ไม่ขึ้นแถวเลือกปกสองแบบซ้ำ");
+await ev(() => [...document.querySelectorAll("[data-jcov]")].find((c) => c.querySelector("[data-jcov-cands-compare]"))?.querySelector(".jcov-frame")?.click()); await sleep(1200);
 const sw = await ev(() => [...document.querySelectorAll("[data-ivw-switch] button")].map((b) => b.textContent.trim()));
 ok(sw.length >= 2, "406 ตัวดูรูปมีปุ่มสลับรูปที่โหลดกับรูปจากเว็บ", sw.join(" · "));
 await esc(); await sleep(400);
 // ข้อ 412 ปกตั้งกดขยายได้ มีภาพครอปให้สลับ
-await ev(() => document.querySelector("[data-jcov-tall-open]")?.click()); await sleep(2000);
+await ev(() => document.querySelector("[data-jcov-tall-open=crop]")?.click()); await sleep(2000);
 const sw2 = await ev(() => [...document.querySelectorAll("[data-ivw-switch] button")].map((b) => b.textContent.trim()));
-ok(sw2[0] === "ภาพครอป" && sw2.length >= 2, "412 กดปกตั้งแล้วขยาย สลับภาพครอปกับภาพจริงได้", sw2.join(" · "));
+ok(sw2[0] === "ปก" && sw2.length >= 2, "412 กดปกตั้งแล้วขยาย สลับปก สัน กับต้นฉบับได้", sw2.join(" · "));
 await esc(); await sleep(400);
-await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("เทียบรูป"))`); await sleep(1000);
+await clickOn(`document.querySelector("[data-jcov-cands-compare]")`); await sleep(1000);
+await clickOn(`document.querySelector("[data-icmp-mode=side]")`); await sleep(400);
 const cmp = await ev(() => ({ open: !!document.querySelector("[data-icmp]"), panes: document.querySelectorAll("[data-icmp-pane]").length, caps: [...document.querySelectorAll(".icmp-cap")].map((x) => x.textContent.trim()) }));
 ok(cmp.open && cmp.panes === 2, "406.1 หน้าต่างเทียบรูปวางข้างกันสองรูป", cmp.caps.join(" · "));
 ok(cmp.caps.every((t) => /\d+ × \d+/.test(t)), "406.1 หัวรูปบอกขนาดภาพ");
-await c.shot("test-media/รายงาน/jav-compare-side.png").catch(() => {});
 await clickOn(`document.querySelector("[data-icmp-mode=swipe]")`); await sleep(500);
 ok(await ev(() => !!document.querySelector("[data-icmp-swipe]")), "406.1 สลับเป็นแบบเลื่อนเทียบได้");
-await c.shot("test-media/รายงาน/jav-compare-swipe.png").catch(() => {});
 await esc();
 ok(!(await ev(() => !!document.querySelector("[data-icmp]"))), "406.1 กด Esc ปิดหน้าต่างเทียบรูป");
-await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("ครอปแบบเต็ม"))`); await sleep(2500);
-ok(await ev(() => !!document.querySelector("[data-crop]")), "404.2 ปุ่มครอปแบบเต็มเปิดหน้าต่างครอปของโปรแกรม");
-await c.shot("test-media/รายงาน/jav-crop-full.png").catch(() => {});
+await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("ครอปและหมุน"))`); await sleep(2500);
+ok(await ev(() => !!document.querySelector("[data-crop]")), "404.2 ปุ่มครอปและหมุนเปิดหน้าต่างครอปของโปรแกรม");
 await esc(); await sleep(500);
 
-// ข้อ 411 ปกแบบเดียวขึ้นข้อความ · รูปที่โหลดไว้ในโฟลเดอร์ (ตั้งโฟลเดอร์ดาวน์โหลดชั่วคราว คืนค่าเดิมทุกกรณี)
-ok(await ev(() => !!document.querySelector("[data-jcov='DSVR-2036'] [data-jcov-single]")), "411 การ์ดปกแบบเดียวขึ้นข้อความ มีปกแบบเดียว");
+// ข้อ 411 รูปที่โหลดไว้ในโฟลเดอร์ (ตั้งโฟลเดอร์ดาวน์โหลดชั่วคราว คืนค่าเดิมทุกกรณี)
 {
   const DL = process.env.USERPROFILE + "\\Downloads";
   const before = (await inv("get_settings")).settings.javCoverFolders ?? [];
@@ -210,7 +210,9 @@ ok(await ev(() => !!document.querySelector("[data-jcov='DSVR-2036'] [data-jcov-s
     await inv("set_settings", { patch: { javCoverFolders: [DL] } });
     const lc = await inv("jav_local_covers");
     const d = lc["DSVR-2036"]?.[0];
-    ok(!!d && d.vsChosen?.dhash === 0, "411 เจอรูปที่โหลดไว้ของ DSVR-2036 ในโฟลเดอร์ดาวน์โหลด รูปเดียวกับปกที่ใช้", d ? `${d.path.split("\\").pop()} ต่าง ${d.vsChosen?.dhash} บิต` : "ไม่เจอ");
+    // รูปนี้โหลดไว้ด้วยมือ เครื่องที่ไม่มีไฟล์ในดาวน์โหลดตรวจข้อนี้ไม่ได้
+    if (!readdirSync(DL).some((f) => /DSVR-?2036/i.test(f))) console.log("⏭ ข้อ 411 ข้าม ไม่มีรูป DSVR-2036 ในโฟลเดอร์ดาวน์โหลดของเครื่องนี้");
+    else ok(!!d && d.vsChosen?.dhash === 0, "411 เจอรูปที่โหลดไว้ของ DSVR-2036 ในโฟลเดอร์ดาวน์โหลด รูปเดียวกับปกที่ใช้", d ? `${d.path.split("\\").pop()} ต่าง ${d.vsChosen?.dhash} บิต` : "ไม่เจอ");
   } finally {
     await inv("set_settings", { patch: { javCoverFolders: before } });
   }

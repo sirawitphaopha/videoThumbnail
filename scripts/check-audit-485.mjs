@@ -17,7 +17,7 @@ const check = (name, ok, info = "") => { if (ok) pass++; else failN++; console.l
 
 // ---------- ② ข้อตรวจโค้ด
 const scan = rd("src-tauri/src/media/check/scan.rs"), st = rd("src-tauri/src/media/check/structure.rs"), cmod = rd("src-tauri/src/media/check/mod.rs");
-const oc = rd("src-tauri/src/cover/poster/oldcover.rs"), store = rd("src-tauri/src/app/store.rs") + rd("src-tauri/src/app/store_defaults.rs"), libRs = rd("src-tauri/src/lib.rs");
+const oc = rd("src-tauri/src/cover/poster/oldcover.rs"), store = rd("src-tauri/src/app/store.rs") + rd("src-tauri/src/app/store_clean.rs") + rd("src-tauri/src/app/store_defaults.rs"), libRs = rd("src-tauri/src/commands.rs");
 check("485.3 ก่อนตรวจแต่ละชุดอ่านสวิตช์จากค่าตั้ง", /scan::Opts \{ crc: s\.check_crc, mkv: s\.check_mkv_structure \}/.test(cmod));
 check("485.3 ปิดตรวจ CRC เอา -err_detect ออกทั้งรอบหยาบและรอบหาเวลาแม่น", ((scan + rd("src-tauri/src/media/check/exact.rs")).match(/drop_err_detect\(&mut args, crc\);/g) ?? []).length === 2);
 check("485.3 ปิดตรวจโครง MKV ข้ามทั้งตรวจแบบเร็วและ CRC ของ Cluster", /Structure::Unknown\(_\) if mkv =>/.test(st) && /let crc_bad = if opts\.mkv &&/.test(scan));
@@ -28,7 +28,7 @@ check("487.2 ค่าตั้งสำเนาคลัง ตั้งต้
 check("487.2 บันทึกค่าตั้งกับตอนเปิดโปรแกรม ส่งระยะเก็บให้ตัวลบสำเนา", /snapshots::set_keep\(next\.snapshot_hours, next\.snapshot_days\)/.test(store) && /snapshots::set_keep\(/.test(boot));
 check("487.2 ตัวลบสำเนาใช้ระยะจากค่าตั้ง ไม่ใช่ค่าตายตัว", /fn prune\(times: &\[i64\], now: i64\)/.test(snap) && /KEEP_HOURS\.load/.test(snap) && /KEEP_DAYS\.load/.test(snap));
 check("487.1 ความกว้างภาพสรุปตั้งต้น 1920 รับแค่สี่ขนาด หน้าภาพสรุปเริ่มจากค่าตั้ง", /sheet_width: 1920/.test(grab) && /\[1280, 1920, 2560, 3840\]\.contains\(&self\.sheet_width\)/.test(grab) && /fi\.sheetWidth \?\? 1920/.test(csd) && !/width: 1920, gap/.test(csd));
-check("485 สองคำสั่งใหม่ลงทะเบียนทั้งรุ่นทดสอบและรุ่นจริง", (libRs.match(/poster_old_cover_stats/g) ?? []).length === 2 && (libRs.match(/library_snapshots/g) ?? []).length === 2);
+check("485 สองคำสั่งใหม่ลงทะเบียนทั้งรุ่นทดสอบและรุ่นจริง", (libRs.match(/poster_old_cover_stats/g) ?? []).length === 1 && (libRs.match(/library_snapshots/g) ?? []).length === 1);
 
 // ---------- ① หน้าจอ
 let vite = null;

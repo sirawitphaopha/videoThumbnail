@@ -1,238 +1,868 @@
 /* หน้าตากลาง หน้ากราฟเสียง ส่วนที่สอง การตรึงแถบ หัวกราฟ แถบซูม ดรอปดาวน์ตอนหัวกราฟแคบ แถบล่าง หน้าเทียบไฟล์
    แยกจาก app.css ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 8.7) ย้ายมาทั้งก้อน กฎไม่เปลี่ยน ลำดับใน app.css ตามลำดับเดิม */
 /* ตรึงแถบไฟล์กับแถบมุมมองของหน้ากราฟเสียงทั้งก้อน (พี่กันสั่ง 8 พ.ย. 2569 "ตรึงทั้งเเถบนี้") */
-.agstick { position: sticky; top: 0; flex: none; z-index: var(--z-bar); display: flex; flex-direction: column; gap: 12px; margin: -16px -18px 0; padding: 12px 18px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.agstick {
+  position: sticky;
+  top: 0;
+  flex: none;
+  z-index: var(--z-bar);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: -16px -18px 0;
+  padding: 12px 18px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+/* ของที่กางจากแถบบน (แผงเลือกสี เมนู) ต้องอยู่เหนือแถบซูมกับภาพรวมซึ่งยกชั้นขึ้น z-menu ตอนกางภาพรวม · เดิมแถบบนอยู่ชั้น 6 ครึ่งบนของรังผึ้งโดนทับ (BUGS ข้อ 834) */
+.agstick:has([data-pad-rgb], [aria-expanded="true"]) {
+  z-index: var(--z-panel);
+}
 
 /* หน้ากราฟเสียงแบ่งสองฝั่ง แผงลำโพงอยู่กับที่ กราฟเลื่อนฝั่งเดียว (พี่กันสั่ง 8 พ.ย. 2569 "แบ่งฝั่งที่เลื่อน เลื่อนกราฟ ลำโพงไม่เลื่อน")
    ตรึงแถวซูม แถบภาพรวม แถวเวลา เลื่อนเฉพาะแถบของแต่ละช่อง ("ก็บอกว่าตรึงถึงตรงนี้") */
-.ag[data-graphview] { height: 100%; overflow: hidden; padding-bottom: 0; }
-.ag[data-graphview] .agb { flex: 1 1 0; min-height: 0; margin: -12px -18px 0; gap: 0; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.ag[data-graphview] .agb.wide { grid-template-columns: minmax(0, 1fr); }
+.ag[data-graphview] {
+  height: 100%;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.ag[data-graphview] .agb {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: -12px -18px 0;
+  gap: 0;
+  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.ag[data-graphview] .agb.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
 /* เทียบ 3 ไฟล์ขึ้นไป ตารางข้อมูลเสียงมีคอลัมน์เพิ่ม แผงซ้ายกว้างขึ้น */
-.ag[data-graphview] .agb.many { grid-template-columns: 360px minmax(0, 1fr); }
+.ag[data-graphview] .agb.many {
+  grid-template-columns: 360px minmax(0, 1fr);
+}
 /* แถบเลื่อนชิดเส้นแบ่งกับชิดขอบหน้าต่าง ระยะขอบอยู่ข้างในกล่อง */
-.ag[data-graphview] .apanel, .ag[data-graphview] .agb > .plot { height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ag[data-graphview] .apanel,
+.ag[data-graphview] .agb > .plot {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 /* เว้นขวาให้แถบเลื่อนลอย (หนา 7) ไม่ทับข้อความ · ไม่เลื่อนแนวนอน */
-.ag[data-graphview] .apanel { padding: 12px 20px 12px 14px; border-right: 1px solid var(--line); gap: 0; overflow-x: hidden; }
-.ag[data-graphview] .apanel > .card { padding: 0; }
-.ag[data-graphview] .apanel > .card, .ag[data-graphview] .apanel > .stat { margin: 0; }
-.ag[data-graphview] .apanel > * + * { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--line); }
-.ag[data-graphview] .apanel > .stat { border-top: 0; padding: 10px; }
+.ag[data-graphview] .apanel {
+  padding: 12px 20px 12px 14px;
+  border-right: 1px solid var(--line);
+  gap: 0;
+  overflow-x: hidden;
+}
+.ag[data-graphview] .apanel > .card {
+  padding: 0;
+}
+.ag[data-graphview] .apanel > .card,
+.ag[data-graphview] .apanel > .stat {
+  margin: 0;
+}
+.ag[data-graphview] .apanel > * + * {
+  margin-top: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.ag[data-graphview] .apanel > .stat {
+  border-top: 0;
+  padding: 10px;
+}
 /* ระยะเหนือและใต้เส้นแบ่งของการ์ดถัดไป · กฎ .apanel > .card { padding: 0 } น้ำหนักมากกว่ากฎ * + * ข้างบน หัวข้อเลยชิดเส้นจนเหมือนเส้นทับตัวอักษร (เจอในภาพตอนโหลด BUGS ข้อ 75) */
-.ag[data-graphview] .apanel > * + .card { margin-top: 14px; padding-top: 18px; }
-.ag[data-graphview] .agb > .plot { border: 0; border-radius: 0; padding: 10px 18px 12px 12px; display: flex; flex-direction: column; }
-.ag[data-graphview] .agb > .plot > * { flex-shrink: 0; }
+.ag[data-graphview] .apanel > * + .card {
+  margin-top: 14px;
+  padding-top: 18px;
+}
+.ag[data-graphview] .agb > .plot {
+  border: 0;
+  border-radius: 0;
+  padding: 10px 18px 12px 12px;
+  display: flex;
+  flex-direction: column;
+}
+.ag[data-graphview] .agb > .plot > * {
+  flex-shrink: 0;
+}
 /* ตารางหน้าความดังกางลงหุบขึ้นแบบค่อย ๆ เลื่อน (BUGS ข้อ 78) · ใช้ grid-template-rows 0fr ถึง 1fr สูงตามตารางจริงโดยไม่ต้องรู้ความสูงก่อน */
-.gtable { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.2,.7,.2,1), opacity .22s ease; }
-.gtable.open { grid-template-rows: 1fr; opacity: 1; }
-.gtable > div { overflow: hidden; min-height: 0; }
-.gtable:not(.open) { visibility: hidden; transition: grid-template-rows .3s cubic-bezier(.2,.7,.2,1), opacity .22s ease, visibility 0s .3s; }
-@media (prefers-reduced-motion: reduce) { .gtable, .gtable:not(.open) { transition: none; } }
+.gtable {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.22s ease;
+}
+.gtable.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.gtable > div {
+  overflow: hidden;
+  min-height: 0;
+}
+.gtable:not(.open) {
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.22s ease,
+    visibility 0s 0.3s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gtable,
+  .gtable:not(.open) {
+    transition: none;
+  }
+}
 /* โครงจางตอนอ่านเสียง สูงเต็มกรอบที่เหลือ แถบละช่อง (BUGS ข้อ 75) */
-.gload-lanes { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; min-height: 160px; }
-.ag[data-graphview] .agb > .plot > .gload-lanes { flex: 1 1 auto; min-height: 160px; }
-.gload-lane { flex: 1 1 0; min-height: 40px; display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: stretch; }
-.gload-lane > .skel:first-child { align-self: center; }
-.fillcv { position: absolute; inset: 0; width: 100%; height: 100%; }
-.plotstick { position: sticky; top: -10px; z-index: 5; margin: -10px -18px 0 -12px; padding: 10px 18px 6px 12px; background: #fff; border-bottom: 1px solid var(--line); }
-.plotstick .plothead { position: static; margin: 0 0 8px; padding: 0; }
-.ag[data-graphview] .plot > .plothead { position: sticky; top: -10px; z-index: 7; margin: -10px -18px 8px -12px; padding: 10px 18px 6px 12px; background: #fff; }
+.gload-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  min-height: 160px;
+}
+.ag[data-graphview] .agb > .plot > .gload-lanes {
+  flex: 1 1 auto;
+  min-height: 160px;
+}
+.gload-lane {
+  flex: 1 1 0;
+  min-height: 40px;
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+.gload-lane > .skel:first-child {
+  align-self: center;
+}
+.fillcv {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plotstick {
+  position: sticky;
+  top: -10px;
+  z-index: 5;
+  margin: -10px -18px 0 -12px;
+  padding: 10px 18px 6px 12px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.plotstick .plothead {
+  position: static;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.ag[data-graphview] .plot > .plothead {
+  position: sticky;
+  top: -10px;
+  z-index: 7;
+  margin: -10px -18px 8px -12px;
+  padding: 10px 18px 6px 12px;
+  background: #fff;
+}
 /* หัวกราฟอยู่ชั้นบนกว่ากล่องเครื่องมือที่ลอยในกราฟ (ปุ่มสีหน้าความถี่ z 6) · ดรอปดาวน์ในหัวกราฟกางอยู่ ยกทั้งหัวขึ้นชั้นเมนู
    เดิมหัวกราฟ z 5 รายการช่วงซูมที่กางลงมาโดนกล่องปุ่มสีกับติ๊กพื้นสว่างทับ (BUGS ข้อ 77 · พี่กันส่งภาพ "รูปสอง ทับ") */
-.ag[data-graphview] .plot > .plothead:has([aria-expanded="true"]) { z-index: var(--z-menu); }
+.ag[data-graphview] .plot > .plothead:has([aria-expanded="true"]) {
+  z-index: var(--z-menu);
+}
 /* หน้าความถี่ห่อหัวกราฟด้วยกล่องตรึง .plotstick (ชั้น 5) กฎข้างบนไม่ถึง รายการที่กางยังโดนติ๊กพื้นสว่างทับ (เจอในภาพข้อ 77 ต่อ) */
-.ag[data-graphview] .plot > .plotstick { z-index: 7; }
-.ag[data-graphview] .plot > .plotstick:has([aria-expanded="true"]) { z-index: var(--z-menu); }
-.cswatch { display: inline-block; width: 22px; height: 10px; border-radius: 3px; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
-.tnli { display: block; position: relative; padding-left: 11px; }
-.tnli::before { content: ""; position: absolute; left: 1px; top: .62em; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
-.tndesc .tnli + .tnli { margin-top: 3px; }
-.tnrgb { display: flex; flex-direction: column; gap: 1px; font-size: 11px; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.tnrgb > span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
-.tnrgb i { width: 12px; height: 12px; flex: none; border-radius: 50%; }
-.tnrgb b { font-weight: 600; min-width: 24px; }
+.ag[data-graphview] .plot > .plotstick {
+  z-index: 7;
+}
+.ag[data-graphview] .plot > .plotstick:has([aria-expanded="true"]) {
+  z-index: var(--z-menu);
+}
+.cswatch {
+  display: inline-block;
+  width: 22px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.tnli {
+  display: block;
+  position: relative;
+  padding-left: 11px;
+}
+.tnli::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 0.62em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tndesc .tnli + .tnli {
+  margin-top: 3px;
+}
+.tnrgb {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 11px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.tnrgb > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.tnrgb i {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+}
+.tnrgb b {
+  font-weight: 600;
+  min-width: 24px;
+}
 /* กล่องนี้ไม่เลื่อนแล้ว แถบบนไม่ต้องตรึง · ตรึงในกล่องที่มีระยะขอบ แถบถูกดันลง 16 จุด กล่องสองฝั่งลอดเข้าไปข้างใต้ แถบเลื่อนกับแถวซูมเลยโดนบัง */
-.ag[data-graphview] > .agstick { position: relative; }
+.ag[data-graphview] > .agstick {
+  position: relative;
+}
 /* หน้ากราฟเสียงพื้นสีเดียวกับแถบชื่อโปรแกรม ไม่ให้เห็นสองโทน (พี่กันถาม 8 พ.ย. 2569 "ทำไมมีสองโทน") */
-.ag { background: var(--win); min-height: 100%; }
-.agstick { background: var(--win); }
+.ag {
+  background: var(--win);
+  min-height: 100%;
+}
+.agstick {
+  background: var(--win);
+}
 
 /* ตรึงแถบควบคุมทุกหน้าที่เลื่อนได้ แคลร์ไล่เอง (พี่กันถาม 8 พ.ย. 2569 "ให้ดกูบอกทุกอันเลยเหรอ") */
-.dhead { position: sticky; top: -18px; z-index: 3; flex: none; background: var(--win); margin: -18px -18px -4px; padding: 12px 18px 8px 18px; border-bottom: 1px solid var(--line); }
-[data-info-page] > .wrapin > :first-child { position: sticky; top: 0; z-index: var(--z-bar); background: var(--win); margin: -22px -22px 0; padding: 12px 22px; border-bottom: 1px solid var(--line); }
-.gmodebar { position: sticky; top: 0; z-index: var(--z-bar); background: var(--win); margin: -16px -18px 0; padding: 12px 18px; border-bottom: 1px solid var(--line); }
-[data-poster-page] .three.pactions { position: sticky; bottom: 0; z-index: var(--z-bar); background: var(--win); padding-bottom: 12px; }
+.dhead {
+  position: sticky;
+  top: -18px;
+  z-index: 3;
+  flex: none;
+  background: var(--win);
+  margin: -18px -18px -4px;
+  padding: 12px 18px 8px 18px;
+  border-bottom: 1px solid var(--line);
+}
+[data-info-page] > .wrapin > :first-child {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-bar);
+  background: var(--win);
+  margin: -22px -22px 0;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.gmodebar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-bar);
+  background: var(--win);
+  margin: -16px -18px 0;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+[data-poster-page] .three.pactions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-bar);
+  background: var(--win);
+  padding-bottom: 12px;
+}
 /* หัวหัวข้อตั้งค่าตรึงไว้ มีเส้นแบ่งเต็มความกว้างการ์ด ของที่เลื่อนเข้าใต้หัวไม่ดูขาดกลางอากาศ (BUGS ข้อ 5) */
 /* แถบหัวข้อเตี้ยเท่าแถบชื่อโปรแกรม 34 จุด (BUGS ข้อ 204.2.2 พี่กันสั่ง "บีบระยะห่างให้เหมือนเเทบเเรก") */
-.setcard > h3 { position: sticky; top: 0; z-index: 2; background: var(--win); margin: -20px -28px 10px; padding: 3px 28px; border-bottom: 1px solid var(--line); }
+.setcard > h3 {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--win);
+  margin: -20px -28px 10px;
+  padding: 3px 28px;
+  border-bottom: 1px solid var(--line);
+}
 /* ปุ่มท้ายกราฟชิดขวาเสมอ แม้แถวตกบรรทัด (พี่กันสั่ง 8 พ.ย. 2569 "ปุ่ม จะขวา ก็ขวาให้หมด") */
-.agfoot > :last-child { margin-left: auto; }
+.agfoot > :last-child {
+  margin-left: auto;
+}
 /* แถวหัวกราฟบรรทัดเดียว ปุ่มเวลาชิดขวาทุกมุมมอง แถบซูมหดตามที่เหลือ (พี่กันถาม 8 พ.ย. 2569 "ปุ่มเวลา จะอยู่ซ้ายหรือขวา") */
-.plothead > :first-child { flex: none; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.plothead > :first-child {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
 /* ช่วงเวลาบนหัวกราฟ ที่ไม่พอให้หลบลงบรรทัดที่สองซึ่งถูกซ่อนไว้ทั้งก้อน ไม่ขึ้นจุดสามจุด (เครื่องหมายที่ห้ามใช้บนจอ 11 พ.ย. 2569)
    ชื่อกราฟอยู่เสมอ แถบซูมยังหดตามที่เหลือ */
-.plothead > :first-child:has(> .prange) { flex: 0 0.05 auto; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; height: 22px; line-height: 22px; }
-.plothead > :first-child > b { flex: none; }
-.plothead .prange { flex: none; }
-.plothead > :last-child { margin-left: auto; flex: 0 1 auto; min-width: 0; }
+.plothead > :first-child:has(> .prange) {
+  flex: 0 0.05 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+  height: 22px;
+  line-height: 22px;
+}
+.plothead > :first-child > b {
+  flex: none;
+}
+.plothead .prange {
+  flex: none;
+}
+.plothead > :last-child {
+  margin-left: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+}
 /* หัวกราฟที่มีดรอปดาวน์ไม่ตัด แถบซูมเวลาหดแทน ไม่ทับกัน */
-.plothead > :first-child:has(.dd) { flex: none; overflow: visible; }
-.plothead .seg { flex: none; }
+.plothead > :first-child:has(.dd) {
+  flex: none;
+  overflow: visible;
+}
+.plothead .seg {
+  flex: none;
+}
 /* หัวการ์ดแน่น (มีปุ่มแบบรูปคลื่น) กล่องซูมไม่หด ไม่ให้คำว่า ซูม ทับปุ่มแว่นขยาย · หัวการ์ดแคบกว่า 1,120 จุด ปุ่มแบบกราฟเป็นดรอปดาวน์ แถบซูม 130 จุด (เดิม 1,040 หน้าต่างกว้าง 1280 ช่วงเวลาบนหัวโดนตัดเป็นจุดสามจุด 11 พ.ย. 2569) */
-.plothead > :first-child:not(:has(.dd)) { flex: 0 1 auto; min-width: 84px; }
-.plothead > :last-child:has(.zbtns) { flex: none; }
+.plothead > :first-child:not(:has(.dd)) {
+  flex: 0 1 auto;
+  min-width: 84px;
+}
+.plothead > :last-child:has(.zbtns) {
+  flex: none;
+}
 /* หน้าความถี่เฉลี่ย แสดงแบบเต็มอยู่ กลุ่มขวาหดได้ให้เส้นซูมหดจาก 200 ถึง 130 ก่อนสลับเป็นดรอปดาวน์ (ตัววัดนับว่าไม่พอเมื่อต่ำกว่า 130)
    เดิมล็อกไม่หด ขยายเต็มจอ 1600 × 852 หัวกราฟ 1,120 ขาด 24 จุดก็เป็นดรอปดาวน์ (BUGS ข้อ 102 "ขยายจอสุดเเเล้วทำไมมันยังเป็นดรอปดาว หน้านี้") */
-.plothead:not(.narrow) > .psdright { flex: 0 1 auto; }
-.plothead .wstyle-seg { display: flex; flex: none; }
-.plothead .wstyle-dd { display: none; flex: none; }
+.plothead:not(.narrow) > .psdright {
+  flex: 0 1 auto;
+}
+.plothead .wstyle-seg {
+  display: flex;
+  flex: none;
+}
+.plothead .wstyle-dd {
+  display: none;
+  flex: none;
+}
 /* หัวกราฟแคบ = คลาส narrow ที่ตัววัด (useFitClass ใน lib/fitSwitch.ts) ใส่ให้เมื่อของในหัวกราฟวางไม่พอจริง ไม่ใช้เลขความกว้างตายตัว
    เดิม @container 1,040 1,120 1,240 คนละเลข ขยายหน้าต่างแล้วหัวกราฟกว้างราว 1,110 ยังเป็นดรอปดาวน์ทั้งที่วางพอ และปุ่มช่องเป็นแถวแต่ช่วงซูมเป็นดรอปดาวน์ในหัวกราฟเดียวกัน
    (BUGS ข้อ 76 · พี่กันทัก 13 พ.ย. 2569 "ตอนนี้เราขยายเเล้ว มันเเสดงทั้หมดได้นี่นา" · "อันนี้ดันแสดงปุ่มช่องครบซะงั้น") · ทุกชิ้นในหัวกราฟเดียวกันสลับพร้อมกัน */
-.plothead.narrow .wstyle-seg { display: none; } .plothead.narrow .wstyle-dd { display: flex; } .plothead.narrow .zbtns .hzoom { flex: none; width: 130px; min-width: 130px; }
-.plothead .zbtns { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
+.plothead.narrow .wstyle-seg {
+  display: none;
+}
+.plothead.narrow .wstyle-dd {
+  display: flex;
+}
+.plothead.narrow .zbtns .hzoom {
+  flex: none;
+  width: 130px;
+  min-width: 130px;
+}
+.plothead .zbtns {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
 /* กลุ่มปุ่มซูมไม่หดต่ำกว่าปุ่มครบสามปุ่มกับแถบซูม 64 จุด ไม่งั้นปุ่มรีเซ็ตมุดใต้คำว่า ซูม (เจอตอนตรวจภาพ BUGS ข้อ 12) */
-.plothead .zbtns .zb { flex: none; }
-.plothead .hzoom { flex: 0 1 200px; width: 200px; min-width: 60px; }
+.plothead .zbtns .zb {
+  flex: none;
+}
+.plothead .hzoom {
+  flex: 0 1 200px;
+  width: 200px;
+  min-width: 60px;
+}
 /* หน้าความดังมีปุ่มเลือกช่องอยู่แถวเดียวกับแถบซูม · หัวกราฟแคบกว่า 1,120 จุด ปุ่มสี่ปุ่มเป็นดรอปดาวน์ และแถบเลื่อนซูมสั้นเหลือ 88 จุด
    (ใส่เส้นแบ่งแล้วหัวกราฟต้องการราว 906 จุด ที่หน้าต่าง 1280 มี 800 จุด ปุ่มเลือกช่องซ้อนใต้แถบซูม เจอตอนตรวจภาพ 13 พ.ย. 2569) */
-.plothead .loud-dd { display: none; flex: none; }
+.plothead .loud-dd {
+  display: none;
+  flex: none;
+}
 /* ปุ่มช่วงซูม (ทั้งไฟล์ 10 นาที 4 นาที 30 วินาที) หัวกราฟแคบเป็นดรอปดาวน์เหมือนกัน (พี่กันสั่ง 13 พ.ย. 2569 "ตัวนี้เปลี่ยนเป็นดรอปดาวด้วย ถ้าจอเล็ก") */
-.zseg { display: flex; flex: none; }
-.zdd { display: none; flex: none; }
-.plothead.narrow .loud-seg { display: none; }
-.plothead.narrow .loud-dd { display: flex; }
-.plothead.narrow .zseg { display: none; }
-.plothead.narrow .zdd { display: flex; }
-.plothead .fsep { margin: 0; }
+.zseg {
+  display: flex;
+  flex: none;
+}
+.zdd {
+  display: none;
+  flex: none;
+}
+.plothead.narrow .loud-seg {
+  display: none;
+}
+.plothead.narrow .loud-dd {
+  display: flex;
+}
+.plothead.narrow .zseg {
+  display: none;
+}
+.plothead.narrow .zdd {
+  display: flex;
+}
+.plothead .fsep {
+  margin: 0;
+}
 /* สลับช่องหน้าความดังแบบค่อย ๆ เปลี่ยน (switchLoud ใน GraphPage.tsx ใช้ View Transitions) · หัวกราฟกับแถบล่างมีชื่อ จึงเลื่อนไปที่ใหม่แบบลื่น ส่วนอื่นจางข้ามกัน
    (พี่กันสั่ง 13 พ.ย. 2569 "ภาพมันแบบตัดไปอีกอันเลย เราขอ animation transition ลื่นๆที") */
 /* ตั้งชื่อชิ้นข้างในหัวกราฟ ไม่ตั้งที่ตัวหัวกราฟ เพราะหัวกราฟสองโหมดสูงไม่เท่ากัน (32 กับ 46) ภาพกลางทางจะซ้อนเหลื่อม · ชิ้นข้างในอยู่แนวซ้ายเดียวกันและกว้างเท่ากัน จึงเลื่อนขึ้นตรง ๆ */
-.ag[data-graphview="loud"]:not([data-compare]) .agb > .plot .plothead > :first-child { view-transition-name: loud-title; }
-.ag[data-graphview="loud"]:not([data-compare]) .agb > .plot .plothead .loudbox { view-transition-name: loud-mode; }
-.ag[data-graphview="loud"]:not([data-compare]) .agb > .plot .plothead .zoombox { view-transition-name: loud-zoom; }
-.ag[data-graphview="loud"]:not([data-compare]) .agb > .plot .agfoot { view-transition-name: loud-foot; }
-::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+.ag[data-graphview="loud"]:not([data-compare]) .agb > .plot .plothead > :first-child {
+  view-transition-name: loud-title;
+}
+.ag[data-graphview="loud"]:not([data-compare]) .agb > .plot .plothead .loudbox {
+  view-transition-name: loud-mode;
+}
+.ag[data-graphview="loud"]:not([data-compare]) .agb > .plot .plothead .zoombox {
+  view-transition-name: loud-zoom;
+}
+.ag[data-graphview="loud"]:not([data-compare]) .agb > .plot .agfoot {
+  view-transition-name: loud-foot;
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
 /* คำว่า ซูม หน้าแถบซูมไม่โดนบีบ (เดิมโดนบีบเหลือ 16 จุดในหน้าความดัง) */
-.plothead .zoombox > .lbl { flex: none; }
+.plothead .zoombox > .lbl {
+  flex: none;
+}
 /* กลุ่มช่วงที่เลือกของหน้าความถี่เฉลี่ยไม่มีแถบซูม หดไม่ได้ ไม่งั้นโดนบีบต่ำกว่าปุ่มครบแถว ปุ่ม 10 วินาทีล้นทับเส้นแบ่ง ส่วนที่หดรับที่ว่างคือแถบเลื่อนซูม
    ปุ่มรีเซ็ตท้ายกลุ่มขวาก็ไม่หด (เจอตอนตรวจขนาดจอ 1600 × 852 กับหนังเสียง 5.1 ชุด BUGS ข้อ 113 ถึง 121 กลุ่มโดนบีบ 313 เหลือ 295 จุด ปุ่มรีเซ็ต 28 เหลือ 26) */
 /* ใช้คลาส zfix ที่หน้ากราฟใส่ให้ ไม่ใช้ :has() ซึ่งทำให้เกิดข้อความเตือน ResizeObserver loop ทุกครั้งที่เข้าหน้าชั้นวาง (ลองแล้ว เอาออกเหลือ 0) */
-.plothead .zoombox.zfix { flex: none; }
-.plothead .psdright > .zb { flex: none; }
+.plothead .zoombox.zfix {
+  flex: none;
+}
+.plothead .psdright > .zb {
+  flex: none;
+}
 /* หน้าต่างแคบ ไม่พอวางแถบซูมเวลา เหลือปุ่มแว่นขยายกับรีเซ็ต ชื่อกราฟหดแทน ไม่ทับกัน */
 @media (max-width: 1100px) {
-  .plothead .hzoom { display: none; }
-  .plothead > :last-child > .lbl { display: none; }
-  .plothead > :first-child { flex: 0 1 auto; }
-  .plothead > :first-child:has(.dd) > b { display: none; }
-  .plothead .seg button { padding-inline: 8px; }
+  .plothead .hzoom {
+    display: none;
+  }
+  .plothead > :last-child > .lbl {
+    display: none;
+  }
+  .plothead > :first-child {
+    flex: 0 1 auto;
+  }
+  .plothead > :first-child:has(.dd) > b {
+    display: none;
+  }
+  .plothead .seg button {
+    padding-inline: 8px;
+  }
 }
 /* แถวคำอธิบายกับปุ่มท้ายกราฟตรึงล่างสุดทุกมุมมอง (พี่กันสั่ง 8 พ.ย. 2569 "ตรึงไว้ล่างสุดให้หมด พวกนี้") */
-.ag[data-graphview] .agb > .plot .agfoot { position: sticky; bottom: -12px; z-index: 5; background: #fff; margin: auto -18px -12px -12px; padding: 8px 18px 12px 12px; border-top: 1px solid var(--line); }
+.ag[data-graphview] .agb > .plot .agfoot {
+  position: sticky;
+  bottom: -12px;
+  z-index: 5;
+  background: #fff;
+  margin: auto -18px -12px -12px;
+  padding: 8px 18px 12px 12px;
+  border-top: 1px solid var(--line);
+}
 /* ผลตรวจในกราฟเป็นแถบเล็ก ไม่ตัดท้ายเป็นจุดสามจุด (เครื่องหมายที่ห้ามใช้บนจอ 11 พ.ย. 2569) */
-[data-spekverdict], [data-psdverdict] { margin-top: 0 !important; flex: 0 1 auto; min-width: 0; padding: 4px 9px; gap: 6px; align-items: center; border-radius: 7px; font-size: 12.5px; line-height: 1.4; }
+[data-spekverdict],
+[data-psdverdict] {
+  margin-top: 0 !important;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 4px 9px;
+  gap: 6px;
+  align-items: center;
+  border-radius: 7px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
 /* หน้าความถี่ หัวข้อสั้นบรรทัดเดียวกับปุ่ม ⓘ แถบล่างไม่สูงขึ้นตามข้อความ (พี่กันทัก 13 พ.ย. 2569 "ก็เขียนคำย่อ เเล้วให้กดอ่านเพิ่มเติมเองสิ") */
-[data-spekverdict] { flex: none; white-space: nowrap; position: relative; }
-[data-spekverdict] > b { font-weight: 700; }
+[data-spekverdict] {
+  flex: none;
+  white-space: nowrap;
+  position: relative;
+}
+[data-spekverdict] > b {
+  font-weight: 700;
+}
 /* ปุ่ม ⓘ ในกล่องอยู่แนวเดียวกับตัวหนังสือ · กล่องจัดกลางตามกรอบบรรทัด แต่ตัวไทยอยู่สูงกว่ากลางกรอบ ปุ่มจึงดูต่ำไปราว 2 px (พี่กันทัก 13 พ.ย. 2569 "ขอเเนวเดียวกัน") */
-[data-spekverdict] > .infob, [data-spekverdict] > svg { position: relative; top: -2px; }
+[data-spekverdict] > .infob,
+[data-spekverdict] > svg {
+  position: relative;
+  top: -2px;
+}
 /* ปุ่ม ⓘ ในกล่องผลใช้สีเดียวกับกล่อง เขียวในกล่องปกติ เหลืองในกล่องเตือน · เดิมเป็นชมพูของปุ่ม ⓘ ทั่วไป ขัดกับกล่องเขียว (พี่กันทัก 13 พ.ย. 2569 "สีมันดูตรงกันข้ามไหม ปุ่มอ่านหมายเหตุ") */
-[data-spekverdict] > .infob { color: currentColor; opacity: .8; }
-[data-spekverdict] > .infob:hover { opacity: 1; color: currentColor; background-color: color-mix(in srgb, currentColor 14%, transparent); }
-[data-spekverdict] > .infob[aria-expanded="true"] { opacity: 1; color: currentColor; background-color: color-mix(in srgb, currentColor 22%, transparent); }
+[data-spekverdict] > .infob {
+  color: currentColor;
+  opacity: 0.8;
+}
+[data-spekverdict] > .infob:hover {
+  opacity: 1;
+  color: currentColor;
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+[data-spekverdict] > .infob[aria-expanded="true"] {
+  opacity: 1;
+  color: currentColor;
+  background-color: color-mix(in srgb, currentColor 22%, transparent);
+}
 /* แถบล่างที่ไม่พอ ซ่อนคำ เหลือไอคอนสีกับปุ่ม ⓘ · ยังวางอยู่ในหน้าแบบมองไม่เห็น ตัววัดอ่านความกว้างได้ */
-[data-spekverdict] > b.hid { position: absolute; visibility: hidden; pointer-events: none; }
-[data-psdverdict] { margin-top: 8px !important; }
-[data-spekverdict] svg, [data-psdverdict] svg { width: 14px; height: 14px; flex: none; }
-[data-spekverdict] > div, [data-psdverdict] > div { display: block; min-width: 0; }
-[data-spekverdict] > div *, [data-psdverdict] > div * { display: inline; }
-[data-spekverdict] > div b, [data-psdverdict] > div b { margin-right: 6px; }
-[data-spekverdict] br, [data-psdverdict] br { display: none; }
+[data-spekverdict] > b.hid {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+[data-psdverdict] {
+  margin-top: 8px !important;
+}
+[data-spekverdict] svg,
+[data-psdverdict] svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+[data-spekverdict] > div,
+[data-psdverdict] > div {
+  display: block;
+  min-width: 0;
+}
+[data-spekverdict] > div *,
+[data-psdverdict] > div * {
+  display: inline;
+}
+[data-spekverdict] > div b,
+[data-psdverdict] > div b {
+  margin-right: 6px;
+}
+[data-spekverdict] br,
+[data-psdverdict] br {
+  display: none;
+}
 /* เส้นแบ่งกลุ่มปุ่มในแถบล่าง (พี่กันสั่ง 13 พ.ย. 2569 "ขอเส้นแบ่งเเยกปุ่มที") */
 /* ใช้ทั้งแถบล่างและแถบซูมด้านบนของหน้ากราฟเสียง (พี่กันสั่ง "ขอเส้นแบ่งเหมือนด้านล่าด้วย") · ชื่อคลาสค้นแล้วไม่ชนหน้าอื่น */
-.ag .fsep { width: 1px; height: 22px; background: var(--line); flex: none; margin: 0 2px; align-self: center; }
-.agfoot > :last-child { flex: none; }
+.ag .fsep {
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+  flex: none;
+  margin: 0 2px;
+  align-self: center;
+}
+.agfoot > :last-child {
+  flex: none;
+}
 /* เวลาบนปุ่ม กันที่ไว้เท่าเวลายาวสุด ปุ่มไม่หดขยาย (พี่กันสั่ง 9 พ.ย. 2569) */
-.tfix { display: inline-grid; font-variant-numeric: tabular-nums; text-align: left; }
-.tfix > * { grid-area: 1 / 1; font-style: normal; }
-.tfix > i { visibility: hidden; }
-.keep { justify-items: center; text-align: center; white-space: nowrap; }
-.keep > * { display: inline-flex; align-items: center; gap: 8px; }
+.tfix {
+  display: inline-grid;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.tfix > * {
+  grid-area: 1 / 1;
+  font-style: normal;
+}
+.tfix > i {
+  visibility: hidden;
+}
+.keep {
+  justify-items: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.keep > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 /* แถบของช่องที่ปิดลำโพง ที่เดิม ขนาดเดิม ไม่มีกราฟ (พี่กันเสนอ 9 พ.ย. 2569) */
-.laneoff { display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px dashed var(--line); color: var(--txt3); font-size: 13px; font-weight: 600; }
+.laneoff {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px dashed var(--line);
+  color: var(--txt3);
+  font-size: 13px;
+  font-weight: 600;
+}
 /* ช่องที่ปิดอยู่ ชื่อกับตัวเลขจาง แต่ปุ่มเปิดลำโพงยังชัด (BUGS ข้อ 148) */
-.lane[data-off] .lab span, .lane[data-off] .lab em { opacity: .6; }
-.lane[data-off] .lab b { color: var(--txt3); }
+.lane[data-off] .lab span,
+.lane[data-off] .lab em {
+  opacity: 0.6;
+}
+.lane[data-off] .lab b {
+  color: var(--txt3);
+}
 /* ช่องไฟล์ไม่มีปกบนหน้ากราฟเป็นแถบเอียงเหมือนทุกที่ */
-.fthumb.none { background: repeating-linear-gradient(135deg, #fff 0 5px, #fbf2f5 5px 10px); border: 1.5px dashed #eeb3c8; box-shadow: none; }
+.fthumb.none {
+  background: repeating-linear-gradient(135deg, #fff 0 5px, #fbf2f5 5px 10px);
+  border: 1.5px dashed #eeb3c8;
+  box-shadow: none;
+}
 /* แถวปุ่มอยู่ล่างสุดเสมอ เนื้อหาสั้นก็ไม่ลอยขึ้นมา (พี่กันสั่ง 8 พ.ย. 2569 "ตรึงไว้ล่างสุดให้หมด") */
-.ag[data-graphview] .agb > .plot > :nth-last-child(2):not(.agfoot) { margin-bottom: 10px; }
-.ag[data-graphmode="convert"] { padding-bottom: 0; }
-.ag[data-graphmode="convert"] > .cq { flex: 1 0 auto; }
-.cqfoot { margin-top: auto; }
-[data-poster-page] { display: flex; flex-direction: column; }
-[data-poster-page] > .wrapin { flex: 1 0 auto; padding-bottom: 0; }
-[data-poster-page] .three.pactions { margin-top: auto; }
+.ag[data-graphview] .agb > .plot > :nth-last-child(2):not(.agfoot) {
+  margin-bottom: 10px;
+}
+.ag[data-graphmode="convert"] {
+  padding-bottom: 0;
+}
+.ag[data-graphmode="convert"] > .cq {
+  flex: 1 0 auto;
+}
+.cqfoot {
+  margin-top: auto;
+}
+[data-poster-page] {
+  display: flex;
+  flex-direction: column;
+}
+[data-poster-page] > .wrapin {
+  flex: 1 0 auto;
+  padding-bottom: 0;
+}
+[data-poster-page] .three.pactions {
+  margin-top: auto;
+}
 
 /* เล่นเสียงจากกราฟ (BUGS ข้อ 163.4 · ROADMAP ข้อ 35) แถบเล่นใต้แถวปุ่มมุมมอง สูง 30 จุด (PLAYBAR_H ใน playBar.tsx รวมช่องห่าง 12) */
-.gp-bar { display: flex; align-items: center; gap: 10px; height: 30px; min-width: 0; }
-.gp-bar .btn { flex: none; }
-.gp-time { flex: none; font-size: 15px; font-weight: 700; color: var(--txt); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gp-time em { font-style: normal; font-weight: 400; font-size: 13px; color: var(--txt3); }
-.gp-vol { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--txt2); font-size: 13px; }
-.gp-vol input { width: 110px; accent-color: var(--accent); }
-.gp-volv { min-width: 36px; font-variant-numeric: tabular-nums; }
-.gp-err { min-width: 0; color: var(--bad-ink); font-size: 13px; white-space: nowrap; overflow: hidden; }
+.gp-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  min-width: 0;
+}
+.gp-bar .btn {
+  flex: none;
+}
+.gp-time {
+  flex: none;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gp-time em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--txt3);
+}
+.gp-vol {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--txt2);
+  font-size: 13px;
+}
+.gp-vol input {
+  width: 110px;
+  accent-color: var(--accent);
+}
+.gp-volv {
+  min-width: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.gp-err {
+  min-width: 0;
+  color: var(--bad-ink);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+}
 /* ขีดตำแหน่งเล่น สีน้ำเงินเข้มต่างจากเส้นชี้ (สีเข้มอมชมพู) กับแถบจุดเสีย (แดง) มีขอบขาวให้เห็นบนกราฟสีเข้ม */
-.gp-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #1d4ed8; box-shadow: 0 0 0 1px rgba(255,255,255,.55); pointer-events: none; z-index: 3; }
+.gp-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #1d4ed8;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+  z-index: 3;
+}
 /* แถบวัดระดับเสียงแนวตั้งข้างชื่อช่อง ขึ้นเฉพาะตอนเล่น สีเขียว เหลือง แดงเป็นสีของแถบวัด ไม่เปลี่ยนตามโทน */
-.lab { position: relative; }
-.lab:has(.gp-meter) { padding-right: 16px; }
-.gp-meter { position: absolute; right: 4px; top: 14px; bottom: 4px; width: 6px; border-radius: 3px; background: linear-gradient(to top, #3fae5e 0%, #3fae5e 66%, #e6c03c 84%, #d6413b 100%); }
-.gp-meter > i { position: absolute; left: 0; right: 0; top: 0; height: 100%; border-radius: 3px 3px 0 0; background: #e9e5e7; }
-.gp-meter > b { position: absolute; left: -1px; right: -1px; height: 2px; margin-bottom: -1px; background: #3a3a3a; opacity: 0; }
-.gp-clip { position: absolute; left: 0; top: -10px; width: 6px; height: 6px; padding: 0; border: 0; border-radius: 2px; background: #d9d4d6; cursor: pointer; }
-.gp-clip[data-on] { background: #d6413b; }
+.lab {
+  position: relative;
+}
+.lab:has(.gp-meter) {
+  padding-right: 16px;
+}
+.gp-meter {
+  position: absolute;
+  right: 4px;
+  top: 14px;
+  bottom: 4px;
+  width: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to top, #3fae5e 0%, #3fae5e 66%, #e6c03c 84%, #d6413b 100%);
+}
+.gp-meter > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  background: #e9e5e7;
+}
+.gp-meter > b {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  height: 2px;
+  margin-bottom: -1px;
+  background: #3a3a3a;
+  opacity: 0;
+}
+.gp-clip {
+  position: absolute;
+  left: 0;
+  top: -10px;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: #d9d4d6;
+  cursor: pointer;
+}
+.gp-clip[data-on] {
+  background: #d6413b;
+}
 /* ปุ่มควบคุมแบบ Audacity (BUGS ข้อ 163.5) ไปต้นไฟล์ เล่น หยุด ไปท้ายไฟล์ เล่นวน · เล่นวนที่เปิดอยู่เป็นสีของที่เลือก */
-.gp-tr { flex: none; display: inline-flex; align-items: center; gap: 2px; }
-.gp-tr .btn { margin: 0 2px; }
-.gp-loop.on { background-color: var(--accent-soft); color: var(--accent-ink); }
-.gp-loop.on:hover { background-color: #f8dde7; color: var(--accent-d); }
+.gp-tr {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.gp-tr .btn {
+  margin: 0 2px;
+}
+.gp-loop.on {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.gp-loop.on:hover {
+  background-color: #f8dde7;
+  color: var(--accent-d);
+}
 /* แถวล่างหน้ารูปคลื่นที่หน้าต่าง 1280 × 800 คำว่า จุดเสีย ทับกับ ขยายแนวตั้ง (BUGS ข้อ 164.6)
    เดิมกล่องป้ายสีหดได้ถึงศูนย์ แถวป้ายสีที่ห้ามตัดบรรทัดจึงล้นออกไปทับกลุ่มขวา
    กล่องป้ายสีหดได้ไม่ต่ำกว่าแถวป้ายสี ส่วนหมายเหตุบรรทัดล่างไม่นับในความกว้างขั้นต่ำ (กว้างตามกล่อง จางท้ายด้วยตัวกลาง longName) */
-.lg.wavelg { min-width: min-content; }
-.wavelg .lgnote { width: 0; min-width: 100%; }
+.lg.wavelg {
+  min-width: min-content;
+}
+.wavelg .lgnote {
+  width: 0;
+  min-width: 100%;
+}
 /* แถวล่างแคบ (หน้าต่าง 1280 แบบมีแผงลำโพง) คำว่า ขยายแนวตั้ง เหลือไอคอนลูกศรขึ้นลง ชี้แล้วบอกชื่อ แถวไม่ล้นขวา */
-.ag[data-graphview] .agb > .plot .agfoot { container: agfoot / inline-size; }
-.vzlbl { display: inline-flex; align-items: center; gap: 4px; }
-.vzlbl svg { display: none; flex: none; }
-@container agfoot (max-width: 860px) { .vzlbl svg { display: block; } .vzlbl-t { display: none; } }
+.ag[data-graphview] .agb > .plot .agfoot {
+  container: agfoot / inline-size;
+}
+.vzlbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.vzlbl svg {
+  display: none;
+  flex: none;
+}
+@container agfoot (max-width: 860px) {
+  .vzlbl svg {
+    display: block;
+  }
+  .vzlbl-t {
+    display: none;
+  }
+}
 /* ตัวถอดที่เลือกถอดไม่ได้ กลับไปใช้ ffmpeg แล้วบอกในแถบเล่น (BUGS ข้อ 164.3) คำเต็มอยู่ตอนชี้ */
-.gp-note { min-width: 0; color: var(--warn-ink); font-size: 13px; white-space: nowrap; overflow: hidden; }
+.gp-note {
+  min-width: 0;
+  color: var(--warn-ink);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+}
 /* แถวเล่นขึ้นไปอยู่แถวปุ่มเลือกกราฟกับวงสี เมื่อหัวหน้ากว้างพอ (BUGS ข้อ 225 พี่กันสั่ง "ย้ายจุดเล่น ไปที่เเถวกรองเเละสี")
    แคบกว่าเกณฑ์ แถวเล่นอยู่บรรทัดล่างเหมือนเดิม ระยะห่างเท่าช่องของ .agstick 12 จุด */
-.agstick { container: agstick / inline-size; }
-.agctlrow { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.agstick {
+  container: agstick / inline-size;
+}
+.agctlrow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
 /* วัดจริงที่จอ 1600 ทั้งแถวใช้ราว 1,277 จุด · จอ 1280 หัวหน้ากว้าง 1,180 (BUGS ข้อ 225.2 พี่กันสั่ง "จอเล็ก ก็เอาส่วนเล่นเพลงขึ้นไปด้วย")
    ตั้งแต่ 1,100 จุดขึ้นไปอยู่บรรทัดเดียว แคบกว่า 1,290 บีบ แถบระดับเสียงสั้นลง ซ่อนตัวเลขระดับเสียง ปุ่มเลือกกราฟระยะในแคบ เส้นแบ่งเว้นข้างละ 12 */
 @container agstick (min-width: 1100px) {
-  .agctlrow { flex-direction: row; align-items: center; gap: 8px; }
-  .agctlrow > .agctl { display: contents; }
-  .agctlrow .agviews { order: -2; }
+  .agctlrow {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .agctlrow > .agctl {
+    display: contents;
+  }
+  .agctlrow .agviews {
+    order: -2;
+  }
   /* เส้นแบ่งบางสีจางกั้นปุ่มเลือกกราฟกับแถวเล่น เว้นข้างละ 16 จุด (BUGS ข้อ 225.1 พี่กันสั่ง "ขอเว้นเเบ่ง") */
-  .agctlrow > .gp-bar { order: -1; margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--line); }
+  .agctlrow > .gp-bar {
+    order: -1;
+    margin-left: 8px;
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+  }
   /* เส้นแบ่งแบบเดียวกันกั้นแถวเล่นกับวงสี (BUGS ข้อ 225.4 พี่กันสั่ง "ขอเส้นเเบ่งกับปุ่มสีด้วย") */
-  .agctlrow .sws { padding-left: 16px; border-left: 1px solid var(--line); }
+  .agctlrow .sws {
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+  }
 }
 @container agstick (min-width: 1100px) and (max-width: 1289.98px) {
-  .agctlrow > .gp-bar { margin-left: 4px; padding-left: 12px; }
-  .agctlrow .sws { padding-left: 10px; }
+  .agctlrow > .gp-bar {
+    margin-left: 4px;
+    padding-left: 12px;
+  }
+  .agctlrow .sws {
+    padding-left: 10px;
+  }
   /* บีบระยะห่างในแถวเล่น 10 เป็น 6 เอาที่ไปยืดแถบระดับเสียง 56 เป็น 96 (BUGS ข้อ 225.3) */
-  .agctlrow > .gp-bar { gap: 6px; }
-  .agctlrow .gp-vol { gap: 4px; }
-  .agctlrow .gp-vol input { width: 96px; }
-  .agctlrow .gp-volv { display: none; }
-  .agctlrow .agviews button { padding: 0 5px; font-size: 12.5px; gap: 3px; }
+  .agctlrow > .gp-bar {
+    gap: 6px;
+  }
+  .agctlrow .gp-vol {
+    gap: 4px;
+  }
+  .agctlrow .gp-vol input {
+    width: 96px;
+  }
+  .agctlrow .gp-volv {
+    display: none;
+  }
+  .agctlrow .agviews button {
+    padding: 0 5px;
+    font-size: 12.5px;
+    gap: 3px;
+  }
 }

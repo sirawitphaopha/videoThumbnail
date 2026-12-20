@@ -2,6 +2,7 @@
 // ระบบจำลองหน้าโปรแกรมบนเว็บ ตรวจฟังก์ชันหน้าจอข้อ 34 · อ่านซอร์สข้อที่เหลือ · พฤติกรรมฝั่ง Rust ตรวจด้วยเทส javmeta/tests.rs browser_tests.rs
 // node scripts/check-audit-450.mjs · ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
 import { spawn } from "child_process";
+import { has } from "./lib/src-has.mjs";
 import { createRequire } from "module";
 import { readFileSync } from "fs";
 
@@ -65,8 +66,8 @@ check("ข้อ 33 MGStage อ่านรหัสจากแถว 品番 �
 check("ข้อ 35 ชื่อนักแสดง ตารางเลขค่าย บันทึกย้อนชื่อ ไม่เขียนตรงด้วย fs::write", !rd(J + "names.rs").includes("fs::write") && !rd(J + "prefix.rs").includes("fs::write") && !rn.includes("fs::write") && !rh.includes("fs::write") && rh.includes("super::jsonfile::update::<Vec<Batch>>"), null);
 check("ข้อ 35 บันทึกย้อนชื่อจดหลังเปลี่ยนชื่อแต่ละไฟล์", slice(rn, "fn apply_all(", "\n}\n").includes("save(log);"), null);
 check("ข้อ 36 เปลี่ยนชื่อกับย้อนชื่อใช้ตัวย้ายแบบไม่เขียนทับ", slice(rn, "fn apply_all(", "\n}\n").includes("move_safe(src, &dst)") && !slice(rn, "fn apply_all(", "\n}\n").includes("fs::rename") && rn.includes("move_no_replace(a, b)"), null);
-const lt = rd("src/pages/shelf/JavLatest.tsx");
-check("ข้อ 37 หน้าดึงล่าสุดดึงชื่อใต้รูปแบบเร็ว (r18.dev เว็บเดียว)", lt.includes('javApi.fetchOne("latest-" + it.code, it.code, false, true)') && fe.includes("if !quick && parsed.kind") && fe.includes("        if !quick {\n            sources.push((\"JavDB\""), null);
+const lt = rd("src/pages/shelf/useJavLatest.ts"), fsrc = rd(J + "fetch_sources.rs");
+check("ข้อ 37 หน้าดึงล่าสุดดึงชื่อใต้รูปแบบเร็ว (r18.dev เว็บเดียว)", has(lt, 'javApi.fetchOne("latest-" + it.code, it.code, false, true)') && has(fsrc, 'if self.quick { out.push(("r18.dev", Box::new(|| self.r18()))); return out; }'), null);
 check("ข้อ 37 เรื่องที่ยังไม่ออกหรือยังไม่มีนักแสดงไม่จำลงแคช", fe.includes("!cache_ok(m, &today_ymd())"), null);
 
 const bad = results.filter((x) => !x).length;

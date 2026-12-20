@@ -1,150 +1,798 @@
 /* หน้าจับคู่ปก (แผนจับคู่รูปปก · มอคอัป docs/mockups/poster-link.html) */
-.row8 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.folders { display: flex; flex-direction: column; gap: 6px; }
-.pathline { display: flex; align-items: center; gap: 7px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--txt2); min-width: 0; }
-.pathline b { font-weight: 600; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.pathline .small { margin-left: auto; white-space: nowrap; padding-left: 8px; }
-.pathline .x { margin-left: auto; border: 0; background: none; color: var(--txt3); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; border-radius: 4px; }
-.pathline .small + .x { margin-left: 10px; }
-.pathline .x:hover { color: var(--bad-ink); background: var(--bad-soft); }
+.row8 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.folders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pathline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--txt2);
+  min-width: 0;
+}
+.pathline b {
+  font-weight: 600;
+  color: var(--txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.pathline .small {
+  margin-left: auto;
+  white-space: nowrap;
+  padding-left: 8px;
+}
+.pathline .x {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--txt3);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+.pathline .small + .x {
+  margin-left: 10px;
+}
+.pathline .x:hover {
+  color: var(--bad-ink);
+  background: var(--bad-soft);
+}
 
-.linktable { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 18px; gap: 10px; }
-.linkbar { display: flex; align-items: center; gap: 10px; flex: none; flex-wrap: wrap; }
-.tabs { display: inline-flex; flex: none; border: 1px solid #e8cdd6; border-radius: 9px; overflow: hidden; }
-.tabchip { height: 30px; padding: 0 10px; border: 0; font: inherit; font-size: 13px; color: var(--txt2); background-color: #fff; cursor: pointer; white-space: nowrap; transition: background-color .15s, color .15s; }
-.tabchip + .tabchip { border-left: 1px solid #e8cdd6; }
-.tabchip:hover { background-color: #faedf1; color: var(--accent-ink); }
-.tabchip.on { background-color: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
-.tabchip.on:hover { background-color: #f8dde7; color: var(--accent-d); }
+.linktable {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px;
+  gap: 10px;
+}
+.linkbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  flex-wrap: wrap;
+}
+.tabs {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid #e8cdd6;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.tabchip {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--txt2);
+  background-color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.tabchip + .tabchip {
+  border-left: 1px solid #e8cdd6;
+}
+.tabchip:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
+.tabchip.on {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.tabchip.on:hover {
+  background-color: #f8dde7;
+  color: var(--accent-d);
+}
 
-.linkhead, .lkrow { display: grid; grid-template-columns: 30px minmax(140px, 1fr) 18px minmax(160px, 1.25fr) minmax(96px, 150px) 282px; column-gap: 10px; align-items: center; }
+.linkhead,
+.lkrow {
+  display: grid;
+  grid-template-columns: 30px minmax(140px, 1fr) 18px minmax(160px, 1.25fr) minmax(96px, 150px) 282px;
+  column-gap: 10px;
+  align-items: center;
+}
 /* หน้าต่างเล็กสุด 1024 ผลรวมขั้นต่ำเกินกรอบ ปุ่มท้ายแถวล้นขอบ · ปุ่มสามช่องต้องคงกว้างเท่ากัน จึงลดขั้นต่ำของช่องชื่อแทน (เจอจาก check-link 9 พ.ย. 2569) */
-@media (max-width: 1100px) { .linkhead, .lkrow { grid-template-columns: 30px minmax(110px, 1fr) 18px minmax(120px, 1.25fr) minmax(80px, 150px) 282px; } }
-.linkhead { flex: none; padding: 9px 12px; margin-bottom: -10px; font-size: 14px; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; }
-.linkrows { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 0 0 12px 12px; background: #fff; }
+@media (max-width: 1100px) {
+  .linkhead,
+  .lkrow {
+    grid-template-columns: 30px minmax(110px, 1fr) 18px minmax(120px, 1.25fr) minmax(80px, 150px) 282px;
+  }
+}
+.linkhead {
+  flex: none;
+  padding: 9px 12px;
+  margin-bottom: -10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 12px 12px 0 0;
+}
+.linkrows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 0 0 12px 12px;
+  background: #fff;
+}
 /* แถวนอกจอไม่กินเวลาวาด ร้อยแถวเลื่อนลื่น · ความสูงประมาณไว้ แถบเลื่อนไม่กระโดด */
-.lkrow { min-height: 97px; box-sizing: border-box; padding: 8px 12px; border-top: 1px solid #f7e4ea; content-visibility: auto; contain-intrinsic-size: auto 98px; }
-.lkrow:first-child { border-top: 0; }
-.lkrow.saved { background: #f6fbf8; }
-.lkrow.over { outline: 2px dashed var(--accent); outline-offset: -2px; background: #faedf1; }
-.lkrow .cbx { border: 0; padding: 0; cursor: pointer; }
-.lkrow .cbx.off { border: 2px solid #e1bbc8; }
-.lkrow .cbx[aria-disabled] { cursor: not-allowed; opacity: .5; }
-.lpick { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.lname { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.lname b { font-size: 14px; line-height: 1.4; }
-.lname .fn { font-size: 12.5px; color: var(--txt2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lkrow {
+  min-height: 97px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-top: 1px solid #f7e4ea;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 98px;
+}
+.lkrow:first-child {
+  border-top: 0;
+}
+.lkrow.saved {
+  background: #f6fbf8;
+}
+.lkrow.over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: #faedf1;
+}
+.lkrow .cbx {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.lkrow .cbx.off {
+  border: 2px solid #e1bbc8;
+}
+.lkrow .cbx[aria-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.lpick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.lname {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lname b {
+  font-size: 14px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.lname .fn {
+  font-size: 12.5px;
+  color: var(--txt2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* ที่อยู่โฟลเดอร์ของรูปในตาราง บรรทัดของตัวเอง ชิดซ้าย ตัดได้ทุกตัวอักษร · ไม่จัดกระจาย (กระจายแล้วตัวอักษรถ่าง "D : \ d e v" เจอตอนอ่านภาพ 11 พ.ย. 2569) */
-.lname .lfolder { display: block; text-align: left; overflow-wrap: anywhere; }
+.lname .lfolder {
+  display: block;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
 /* บรรทัดข้อมูลรูปในตาราง (ที่อยู่ ขนาด ปกตั้งปกนอน) เป็นข้อมูล ไม่ใช่ย่อหน้า ชิดซ้าย ไม่กระจาย (กระจายแล้ว "1 0 0 0 × 1 5 0 0 เ ป็ น ป ก ตั้ ง" ถ่าง เจอตอนอ่านภาพ 11 พ.ย. 2569) */
-.lname > .small { text-align: left; }
-.lthumb { width: 54px; height: 80px; border-radius: 6px; object-fit: cover; flex: none; box-shadow: 0 3px 8px rgba(60,25,40,.22); display: block; }
-.lthumb.wide { width: 96px; height: 54px; }
+.lname > .small {
+  text-align: left;
+}
+.lthumb {
+  width: 54px;
+  height: 80px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  box-shadow: 0 3px 8px rgba(60, 25, 40, 0.22);
+  display: block;
+}
+.lthumb.wide {
+  width: 96px;
+  height: 54px;
+}
 /* ชี้รูปเล็กแล้วขึ้นรูปใหญ่ (components/HoverBig.tsx) */
-.hoverbig { display: flex; flex: none; position: relative; }
+.hoverbig {
+  display: flex;
+  flex: none;
+  position: relative;
+}
 /* ปุ่มขยายอยู่มุมขวาล่างของรูปทุกรูป · เป็นปุ่ม ยังมนตามเดิม กรอบเหลี่ยมใช้กับรูปโปสเตอร์เท่านั้น */
-.bigbtn { position: absolute; right: 3px; bottom: 3px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: rgba(28,14,20,.42); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color .15s; }
-.bigbtn:hover { background: var(--accent) !important; color: #fff !important; }
-.bigbtn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.bigbtn {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(28, 14, 20, 0.42);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.bigbtn:hover {
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+.bigbtn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
 /* รูปในแผงขวาของชั้นวาง ปุ่มใหญ่ขึ้นตามรูป */
-.dpbig { width: fit-content; max-width: 100%; margin: 0 auto; }
-.dpbig .dposter.wide { width: 290px; }
-.dpbig .bigbtn { right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 7px; }
-.dpbig .bigbtn svg { width: 15px; height: 15px; }
+.dpbig {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.dpbig .dposter.wide {
+  width: 290px;
+}
+.dpbig .bigbtn {
+  right: 6px;
+  bottom: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.dpbig .bigbtn svg {
+  width: 15px;
+  height: 15px;
+}
 /* ภาพลอยอยู่ชั้นของที่ลอยบนสุด ขึ้นเหนือหน้าต่างซ้อนได้ เช่นปกในหน้าต่างดึงข้อมูลจากรหัส (BUGS ข้อ 584.5 เดิม --z-float 15 ไปอยู่ใต้หน้าต่างชั้น 52 มองไม่เห็น) */
-.bigpop { position: fixed; z-index: var(--z-pop); pointer-events: none; background: var(--win); box-shadow: 0 4px 10px rgba(60,25,40,.3), 0 16px 40px rgba(60,25,40,.35); animation: bigpop-in .12s ease-out; }
-.bigpop img { display: block; width: 100%; height: 100%; object-fit: cover; }
-@keyframes bigpop-in { from { opacity: 0; } to { opacity: 1; } }
+.bigpop {
+  position: fixed;
+  z-index: var(--z-pop);
+  pointer-events: none;
+  background: var(--win);
+  box-shadow:
+    0 4px 10px rgba(60, 25, 40, 0.3),
+    0 16px 40px rgba(60, 25, 40, 0.35);
+  animation: bigpop-in 0.12s ease-out;
+}
+.bigpop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes bigpop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 /* ช่องไม่มีปกเป็นแถบเอียงแบบเดิม พี่กันสั่ง 8 พ.ย. 2569 "เรื่องที่ไม่มีปก เราอยากได้อันเดิม คือเเถบเอียง" · ตอนปรับหน้าตาอย่าเปลี่ยน */
-.lthumb.none { background: repeating-linear-gradient(135deg, #fff 0 8px, #fbf2f5 8px 16px); border: 2px dashed #eeb3c8; box-shadow: none; color: var(--txt3); font-size: 11px; display: flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; }
-.larrow { color: var(--txt3); font-size: 18px; text-align: center; }
-.lsugg { display: flex; gap: 8px; flex: none; }
+.lthumb.none {
+  background: repeating-linear-gradient(135deg, #fff 0 8px, #fbf2f5 8px 16px);
+  border: 2px dashed #eeb3c8;
+  box-shadow: none;
+  color: var(--txt3);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-sizing: border-box;
+}
+.larrow {
+  color: var(--txt3);
+  font-size: 18px;
+  text-align: center;
+}
+.lsugg {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
 /* มีรูปที่เลือกอยู่แล้ว รูปใกล้เคียงย่อลงในคอลัมน์ชื่อ แถวไม่สูงขึ้น */
-.lsugg.mini { gap: 5px; margin-top: 2px; }
-.lsugg.mini .lthumb { width: 19px; height: 28px; border-radius: 3px; }
-.lsugg.mini .bigbtn { display: none; }
-.lcand { border: 0; background: none; padding: 0; cursor: pointer; border-radius: 7px; outline: 3px solid transparent; outline-offset: 2px; transition: outline-color .15s; }
-.lcand:hover { outline-color: #ead0d9; }
-.lcand.sel { outline-color: var(--accent); }
+.lsugg.mini {
+  gap: 5px;
+  margin-top: 2px;
+}
+.lsugg.mini .lthumb {
+  width: 19px;
+  height: 28px;
+  border-radius: 3px;
+}
+.lsugg.mini .bigbtn {
+  display: none;
+}
+.lcand {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 7px;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.15s;
+}
+.lcand:hover {
+  outline-color: #ead0d9;
+}
+.lcand.sel {
+  outline-color: var(--accent);
+}
 /* ปุ่มสามช่องกว้างเท่ากัน ทุกแถวตรงแนว · ปุ่มเสริม ย้อน เลิกแก้ ต่อแถวล่างในช่องเดียวกัน */
-.lacts { display: grid; grid-template-columns: repeat(3, 90px); gap: 6px; justify-content: end; align-items: center; }
-.lacts .btn { width: 100%; justify-content: center; gap: 4px; padding-inline: 4px; }
-.lacts .pill { justify-self: center; }
-.lacts .btn svg { width: 13px; height: 13px; }
-.linkfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex: none; }
+.lacts {
+  display: grid;
+  grid-template-columns: repeat(3, 90px);
+  gap: 6px;
+  justify-content: end;
+  align-items: center;
+}
+.lacts .btn {
+  width: 100%;
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 4px;
+}
+.lacts .pill {
+  justify-self: center;
+}
+.lacts .btn svg {
+  width: 13px;
+  height: 13px;
+}
+.linkfoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
 
 /* กระดานจับคู่ (ขั้น 4 · มอคอัปหน้า 3) */
 /* กระดานแบ่งสองฝั่ง เส้นกลางชัด แต่ละฝั่งเลื่อนของตัวเอง (พี่กันสั่ง 8 พ.ย. 2569 "มันควรเเบ่งสองฝั่งนี่") */
-.board { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 0; }
-.board > :first-child { padding-right: 18px; border-right: 1px solid var(--line); }
-.board > :last-child { padding-left: 18px; }
-.bpane { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 14px; transition: box-shadow .15s; }
-.bpane.over { box-shadow: inset 0 0 0 2px var(--accent); }
-.bhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex: none; flex-wrap: wrap; }
-.bhead b { font-size: 15px; }
-.bpane .folders { flex: none; margin-bottom: 10px; max-height: 164px; overflow-y: auto; }
-.addfolder { display: flex; align-items: center; gap: 8px; border: 1.5px dashed #e2bfcb; border-radius: 8px; padding: 5px 10px; font-size: 13px; background: #fbfbfb; flex-wrap: wrap; }
-.addfolder span { color: var(--txt3); }
-.addbtn { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--accent-ink); cursor: pointer; border-radius: 4px; display: inline-flex; align-items: center; gap: 5px; }
-.addbtn:hover { text-decoration: underline; }
-.bscroll { flex: 1; min-height: 0; overflow-y: auto; padding: 3px; margin: -3px; }
-.imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
-.bimg { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px; background-color: transparent; border: 1px solid transparent; border-radius: 10px; cursor: grab; font: inherit; touch-action: none; transition: border-color .15s, box-shadow .15s; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 150px; }
-.bimg:hover { background-color: var(--win2); }
-.bimg.sel { border: 2px solid var(--accent); padding: 7px; box-shadow: 0 0 0 3px rgba(200,64,111,.22); }
-.bimg.drag { opacity: .45; }
-.bimg img, .bimgph { width: 72px; height: 106px; object-fit: cover; border-radius: 6px; box-shadow: 0 3px 8px rgba(60,25,40,.22); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--txt3); }
-.bimgph { background: repeating-linear-gradient(135deg, #fff 0 8px, #fbf2f5 8px 16px); box-shadow: none; }
-.bimg.wide img, .bimg.wide .bimgph { width: 100%; height: auto; aspect-ratio: 16 / 9; }
-.bimg .fn { font-size: 11.5px; color: var(--txt2); text-align: center; overflow-wrap: anywhere; line-height: 1.35; max-width: 100%; }
-.bpane.only .imgs { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
-.bpane.only .bimg { padding: 5px; background-color: transparent; border-color: transparent; contain-intrinsic-size: auto 190px; }
-.bpane.only .bimg.sel { border-color: var(--accent); padding: 4px; }
-.bpane.only .bimg .fn { display: none; }
-.bpane.only .bimg img, .bpane.only .bimg .bimgph { width: 100%; height: auto; aspect-ratio: 2 / 3; }
-.bpane.only .bimg.wide img, .bpane.only .bimg.wide .bimgph { aspect-ratio: 16 / 9; }
-.mvlist { display: flex; flex-direction: column; }
-.mvrow { display: flex; gap: 10px; align-items: center; background-color: transparent; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 10px; padding: 7px 10px; cursor: pointer; min-width: 0; transition: border-color .15s, background-color .15s; content-visibility: auto; contain-intrinsic-size: auto 72px; }
-.mvrow:hover { background-color: var(--win2); }
-.mvrow .lname { flex: 1; }
-.lthumb.small { width: 38px; height: 56px; font-size: 10.5px; }
-.mvhint { color: var(--accent-ink); text-align: right; flex: none; max-width: 46%; overflow-wrap: anywhere; }
-.mvrow.target { border: 2px dashed var(--accent); padding: 6px 9px; background-color: #faedf1; }
-.mvrow.target.bad, .mt.target.bad .slot.none { border-color: var(--bad); background-color: var(--bad-soft); }
-.mvrow.target.bad .mvhint, .mt.target.bad em { color: var(--bad-ink); }
-.mvrow.sent { background-color: var(--info-soft); border-color: #bcd3f0; cursor: default; }
-.mvgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
-.mt { position: relative; cursor: pointer; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 170px; }
-.mt .slot { width: 100%; aspect-ratio: 2 / 3; border-radius: 8px; box-sizing: border-box; display: flex; flex-direction: column; object-fit: cover; }
-.mt .slot.none { background: repeating-linear-gradient(135deg, #fff 0 8px, #fbf2f5 8px 16px); border: 2px dashed #eeb3c8; justify-content: center; align-items: center; text-align: center; gap: 3px; padding: 8px; }
-.mt .slot.none b { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
-.mt .slot em { font-style: normal; font-size: 11.5px; line-height: 1.35; color: var(--accent-ink); }
-.mt.target .slot.none { border-color: var(--accent); background: #faedf1; }
-.mt.target img.slot { outline: 3px dashed var(--accent); outline-offset: 2px; }
-.mt.sent { cursor: default; }
-.mt.sent .slot { outline: 3px solid #a9c6ec; outline-offset: 2px; }
-.mt .undo { position: absolute; top: 6px; right: 6px; }
-.mtover { position: absolute; left: 4px; right: 4px; bottom: 6px; background: rgba(255, 255, 255, .92); border-radius: 6px; padding: 2px 4px; font-size: 11.5px; color: var(--accent-ink); text-align: center; }
-.bghost { position: fixed; z-index: var(--z-menu, 50); pointer-events: none; transform: rotate(-4deg); opacity: .92; }
-.bghost img { width: 60px; height: 88px; object-fit: cover; border-radius: 6px; box-shadow: 0 8px 18px rgba(60,25,40,.35); display: block; }
+.board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+.board > :first-child {
+  padding-right: 18px;
+  border-right: 1px solid var(--line);
+}
+.board > :last-child {
+  padding-left: 18px;
+}
+.bpane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 14px;
+  transition: box-shadow 0.15s;
+}
+.bpane.over {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.bhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex: none;
+  flex-wrap: wrap;
+}
+.bhead b {
+  font-size: 15px;
+}
+.bpane .folders {
+  flex: none;
+  margin-bottom: 10px;
+  max-height: 164px;
+  overflow-y: auto;
+}
+.addfolder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px dashed #e2bfcb;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+  background: #fbfbfb;
+  flex-wrap: wrap;
+}
+.addfolder span {
+  color: var(--txt3);
+}
+.addbtn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-ink);
+  cursor: pointer;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.addbtn:hover {
+  text-decoration: underline;
+}
+.bscroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 3px;
+  margin: -3px;
+}
+.imgs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+.bimg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: grab;
+  font: inherit;
+  touch-action: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
+}
+.bimg:hover {
+  background-color: var(--win2);
+}
+.bimg.sel {
+  border: 2px solid var(--accent);
+  padding: 7px;
+  box-shadow: 0 0 0 3px rgba(200, 64, 111, 0.22);
+}
+.bimg.drag {
+  opacity: 0.45;
+}
+.bimg img,
+.bimgph {
+  width: 72px;
+  height: 106px;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 3px 8px rgba(60, 25, 40, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--txt3);
+}
+.bimgph {
+  background: repeating-linear-gradient(135deg, #fff 0 8px, #fbf2f5 8px 16px);
+  box-shadow: none;
+}
+.bimg.wide img,
+.bimg.wide .bimgph {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.bimg .fn {
+  font-size: 11.5px;
+  color: var(--txt2);
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  max-width: 100%;
+}
+.bpane.only .imgs {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+.bpane.only .bimg {
+  padding: 5px;
+  background-color: transparent;
+  border-color: transparent;
+  contain-intrinsic-size: auto 190px;
+}
+.bpane.only .bimg.sel {
+  border-color: var(--accent);
+  padding: 4px;
+}
+.bpane.only .bimg .fn {
+  display: none;
+}
+.bpane.only .bimg img,
+.bpane.only .bimg .bimgph {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+.bpane.only .bimg.wide img,
+.bpane.only .bimg.wide .bimgph {
+  aspect-ratio: 16 / 9;
+}
+.mvlist {
+  display: flex;
+  flex-direction: column;
+}
+.mvrow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  border-radius: 10px;
+  padding: 7px 10px;
+  cursor: pointer;
+  min-width: 0;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+.mvrow:hover {
+  background-color: var(--win2);
+}
+.mvrow .lname {
+  flex: 1;
+}
+.lthumb.small {
+  width: 38px;
+  height: 56px;
+  font-size: 10.5px;
+}
+.mvhint {
+  color: var(--accent-ink);
+  text-align: right;
+  flex: none;
+  max-width: 46%;
+  overflow-wrap: anywhere;
+}
+.mvrow.target {
+  border: 2px dashed var(--accent);
+  padding: 6px 9px;
+  background-color: #faedf1;
+}
+.mvrow.target.bad,
+.mt.target.bad .slot.none {
+  border-color: var(--bad);
+  background-color: var(--bad-soft);
+}
+.mvrow.target.bad .mvhint,
+.mt.target.bad em {
+  color: var(--bad-ink);
+}
+.mvrow.sent {
+  background-color: var(--info-soft);
+  border-color: #bcd3f0;
+  cursor: default;
+}
+.mvgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+.mt {
+  position: relative;
+  cursor: pointer;
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 170px;
+}
+.mt .slot {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  object-fit: cover;
+}
+.mt .slot.none {
+  background: repeating-linear-gradient(135deg, #fff 0 8px, #fbf2f5 8px 16px);
+  border: 2px dashed #eeb3c8;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 8px;
+}
+/* ชื่อยาวไม่ดันการ์ดให้สูงกว่าเพื่อน เห็นห้าบรรทัดแรก ชื่อเต็มอยู่ในคำตอนชี้ (BUGS ข้อ 835) */
+.mt .slot.none {
+  overflow: hidden;
+}
+.mt .slot.none b {
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.mt .slot em {
+  font-style: normal;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--accent-ink);
+}
+.mt.target .slot.none {
+  border-color: var(--accent);
+  background: #faedf1;
+}
+.mt.target img.slot {
+  outline: 3px dashed var(--accent);
+  outline-offset: 2px;
+}
+.mt.sent {
+  cursor: default;
+}
+.mt.sent .slot {
+  outline: 3px solid #a9c6ec;
+  outline-offset: 2px;
+}
+.mt .undo {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.mtover {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 6px;
+  padding: 2px 4px;
+  font-size: 11.5px;
+  color: var(--accent-ink);
+  text-align: center;
+}
+.bghost {
+  position: fixed;
+  z-index: var(--z-menu, 50);
+  pointer-events: none;
+  transform: rotate(-4deg);
+  opacity: 0.92;
+}
+.bghost img {
+  width: 60px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 8px 18px rgba(60, 25, 40, 0.35);
+  display: block;
+}
 
 /* ชั้นวาง · ป้ายโซ่อยู่หน้าชื่อหนัง ไม่ทับรูป (พี่กันสั่ง) · ตัวกรองที่มาของปก (ขั้น 6) */
-.lkrow.over.bad { box-shadow: inset 0 0 0 2px var(--bad); }
-.linkb { display: inline-flex; vertical-align: -2px; margin-right: 4px; }
-.shelftabs { margin: 0 0 12px; }
+.lkrow.over.bad {
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+.linkb {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.shelftabs {
+  margin: 0 0 12px;
+}
 
 /* หน้าตั้งค่า · การ์ดเก็บรูป 3 แบบ เรียงลงมาในคอลัมน์ */
-.modes.three { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.pathsample { background-color: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 8px 0; font-family: Consolas, monospace; font-size: 12.5px; line-height: 1.7; overflow-wrap: anywhere; }
+.modes.three {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.pathsample {
+  background-color: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin: 8px 0;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
 
 /* รูปทุกที่เป็นกรอบเหลี่ยม ไม่มีขอบมน (พี่กันสั่ง 8 พ.ย. 2569 *"รูปเอากรอบเหลี่ยมเหมือนเว้บทั่วไป ไม่เอาขอบมน"*) · รวมไว้ที่เดียว ของใหม่เพิ่มตรงนี้ */
-:is(.cover,.dposter,.th,.lthumb,.pp,.pv,.stage,.mc,.imgth,.fthumb,.avthumb,.pth,.cqcov,.art,.bimgph,.pic,.mt .slot) { border-radius: 0 !important; }
+:is(
+  .cover,
+  .dposter,
+  .th,
+  .lthumb,
+  .pp,
+  .pv,
+  .stage,
+  .mc,
+  .imgth,
+  .fthumb,
+  .avthumb,
+  .pth,
+  .cqcov,
+  .art,
+  .bimgph,
+  .pic,
+  .mt .slot
+) {
+  border-radius: 0 !important;
+}
 /* ภาพกับวิดีโอทุกที่ห้ามมน รวมกรอบที่ครอบภาพหนังหรือภาพเฟรม (พี่กันสั่ง 30 พ.ย. 2569 BUGS ข้อ 175.38 *"ถ้ามันเป็นภาพ เเละวิดีโอ ห้ามมนโว้ย"*)
    กรอบภาพหนังของหน้าดูหนัง ตัวดูภาพหน้าเฟรม ภาพในตารางเฟรม กรอบวิดีโอหน้าแก้ซับ หน้าเสียงและซับ หน้าต่างแปลงซับภาพ ภาพตัวอย่างหน้าตั้งค่า ภาพซับ PGS ภาพ VobSub ภาพเล็กของหนัง
    การ์ดหรือปุ่มที่ครอบภาพยังมนตามเดิม ภาพข้างในเหลี่ยม · ภาพหรือกรอบวิดีโอใหม่เพิ่มชื่อในรายการนี้ */
-:is(img, video, .wframe, .gvstage, .gimg, .se-vwrap, .vframe, .icv-frame, .tpimg, .se-pgsimg, .ocr-vobimg, .vthumb, .wthumb, .wstill) { border-radius: 0 !important; }
-.linkbar .search { height: 32px; }
+:is(
+  img,
+  video,
+  .wframe,
+  .gvstage,
+  .gimg,
+  .se-vwrap,
+  .vframe,
+  .icv-frame,
+  .tpimg,
+  .se-pgsimg,
+  .ocr-vobimg,
+  .vthumb,
+  .wthumb,
+  .wstill
+) {
+  border-radius: 0 !important;
+}
+.linkbar .search {
+  height: 32px;
+}
 /* โปสเตอร์บนกระดานเหลี่ยมเหมือนทุกหน้า */
-.bimg img { border-radius: 0 !important; }
+.bimg img {
+  border-radius: 0 !important;
+}
 /* รูปบนกระดานเริ่มแนวบนเดียวกัน ชื่อไฟล์ยาวไม่ดันรูป (พี่กันสั่ง 8 พ.ย. 2569 "ภาพไม่อยุ่เเนวเดียวกัน") */
-.bimg { justify-content: flex-start; }
+.bimg {
+  justify-content: flex-start;
+}

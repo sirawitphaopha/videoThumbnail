@@ -112,7 +112,8 @@ check("ค่า hash ตรงกับตัวคำนวณของ Window
 const lib = (await inv("get_library")).movies.find((m) => m.path === movie);
 check("ค่า SHA-256 จดไว้ในคลังใช้ตอนตรวจแบบเร็ว", lib?.sha256 === vals["SHA-256"]);
 await c.evaluate("document.querySelector('[data-hash] input').focus()");
-await c.type(vals["SHA-256"].slice(0, 62) + "ff"); await sleep(500);
+// สองตัวท้ายต้องต่างจากของจริงทั้งคู่ เดิมใส่ ff ตายตัว ค่าจริงลงท้ายด้วย f ก็ต่างแค่ตัวเดียว
+await c.type(vals["SHA-256"].slice(0, 62) + vals["SHA-256"].slice(62).replace(/./g, (x) => (x === "0" ? "1" : "0"))); await sleep(500);
 const bad = await q("return document.querySelector('[data-hash]').innerText");
 await shot("05-ค่าhashไม่ตรง.png", "[data-hash]");
 check("วางค่าที่ต่างตัวท้าย บอกไม่ตรงกับ SHA-256 ต่างกันที่ 2 ตัวท้าย", bad.includes("ไม่ตรงกับ SHA-256 ของไฟล์นี้") && bad.includes("ต่างกันที่ 2 ตัวท้าย"));

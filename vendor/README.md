@@ -38,6 +38,7 @@
 | ไฟล์ | มาจาก | ขนาด | ค่า SHA-256 ที่แคลร์คำนวณ |
 |---|---|---|---|
 | `mkvtoolnix/mkvtoolnix-64-bit-103.0.7z` | https://mkvtoolnix.download/windows/releases/103.0/mkvtoolnix-64-bit-103.0.7z | 31,400,293 ไบต์ (30 MB) | `01d76dbfdbd5615d9e02f69b0710d1429a902d47a98c8eee33bd884c4fcb3cbf` |
+| `mediainfo/MediaInfo_CLI_26.12_Windows_x64.zip` | https://mediaarea.net/download/binary/mediainfo/26.12/MediaInfo_CLI_26.12_Windows_x64.zip (ทางการ ออก 17 ธ.ค. 2569 · แคลร์โหลด 19 ธ.ค. 2569 BUGS ข้อ 730 · ลายเซ็น MEDIAAREA.NET ใบเดียวกับรุ่นเดิม) ใช้อยู่ตัวนี้ | 5,318,309 ไบต์ (5 MB) | `a293fb47f22d1bdb9226ac13217f7862358951fed6da088ce68898e864270f17` |
 | `mediainfo/MediaInfo_CLI_26.10_Windows_x64.zip` | https://mediaarea.net/download/binary/mediainfo/26.10/MediaInfo_CLI_26.10_Windows_x64.zip | 4,186,111 ไบต์ (4 MB) | `4cc94bd272903914c04f4f9a9f53a6c94b5ea6c6454cf738d29fa182c41e8a29` |
 
 - ✅ ขนาดทั้งสองไฟล์ตรงกับที่เว็บบอกทุกไบต์ ย้ายจากโฟลเดอร์ Downloads มาเก็บที่นี่แล้ว · แตกแล้วด้วย `scripts/fetch-tools.ps1`
@@ -52,6 +53,7 @@
 |---|---|--:|---|
 | `flac/flac-1.5.0-win.zip` | https://ftp.osuosl.org/pub/xiph/releases/flac/flac-1.5.0-win.zip (ทางการของ Xiph) | 1,318,000 | `53f1500f0d6e7c61379d7fee50d4a9f7f504c650009506d9ba015530d76c0dde` |
 | `opus-tools/opus-tools-0.2-52-g5f894e9(using libopus 1.6.1-11-g788cc89)-x64.zip` | https://www.rarewares.org/files/opus/ (RareWares ทำจาก libopus 1.6.1) | 2,956,072 | `e6ed867d539f609da32f4780af70fffe2ed75a2a7a9751d42537341ca7995a09` |
+| `lame/lame-4.1-x64.zip` | https://www.rarewares.org/files/mp3/lame-4.1-x64.zip (RareWares 15 ธ.ค. 2569 · แคลร์โหลด 19 ธ.ค. 2569 BUGS ข้อ 734) ใช้อยู่ตัวนี้ ไฟล์ไม่มีลายเซ็นเหมือนรุ่นเดิม สแกนด้วย Windows Defender แล้ว | 778,684 | `4886be3ead4f5532d7dfaf221ef25c21056957a73750a782f88bece776bcff19` |
 | `lame/lame-4.0-x64.zip` | https://www.rarewares.org/files/mp3/lame-4.0-x64.zip (RareWares 23 ส.ค. 2569) | 823,296 | `722f4311e2795d5c852076a579b3183beeb76e9010d9cab1e7f9d2e86d9d0808` |
 | `wavpack/wavpack-5.9.0-x64.zip` | https://github.com/dbry/WavPack/releases/download/5.9.0/wavpack-5.9.0-x64.zip (ทางการ) | 426,226 | `ad5e94bcde6f4edfc859210d98f144f225805a391c633c68f6dbb15a9e52570e` |
 | `monkeys-audio/MAC_1345_SDK.zip` | https://www.monkeysaudio.com/files/MAC_1345_SDK.zip (ทางการ รุ่น 13.45 · เก็บไว้ ไม่ได้ใช้แล้ว) | 1,806,340 | `b12bda0eb9e31dbe01d54a970d387add3a8c1079901141021d257de17a6a9106` |
@@ -59,7 +61,8 @@
 | `monkeys-audio/MAC_1346_x64.exe` | https://monkeysaudio.com/x64 → `files/MAC_1346_x64.exe` (ตัวติดตั้งทางการ ลายเซ็น Open Source Developer Matthew Ashland ถูกต้อง · โหลด 8 พ.ย. 2569 · เก็บไว้ ไม่ได้ใช้แล้ว) | 2,959,848 | `6a45c39588160e4154f23cb71607062131fbbec1cc4f566ddb92efc5bddbcf49` |
 | `monkeys-audio/MAC_1350_SDK.zip` | https://monkeysaudio.com/files/MAC_1350_SDK.zip (ทางการ รุ่น 13.50 · โหลด 24 พ.ย. 2569 BUGS ข้อ 158) ใช้แค่ข้อความสัญญาอนุญาต ต่างจาก 13.46 แค่ปีลิขสิทธิ์ 2000–2027 | 1,807,646 | `64a347668211efbc564a8543b28be612895caddf0a5f317b9404255fcffc0be1` |
 | `monkeys-audio/MAC_1350_x64.exe` | (ไม่ได้ใช้แล้วตั้งแต่ 13 ธ.ค. 2569) https://monkeysaudio.com/x64 → `files/MAC_1350_x64.exe` (ตัวติดตั้งทางการ ลายเซ็น Open Source Developer Matthew Ashland ถูกต้อง ประทับเวลา Certum Timestamp 2026 · โหลด 24 พ.ย. 2569) ใช้ดึง `MACDll64.dll` | 2,946,264 | `970d7c70c9ba48ff1aec998e3f4405f0aad92f25ffbb3fe7028e13f9baca0a8d` |
-| `monkeys-audio/MAC_1361_x64.exe` | พี่กันโหลดเองจาก https://monkeysaudio.com/files/ (ตัวติดตั้งทางการ รุ่น 13.61 ลายเซ็น Open Source Developer Matthew Ashland ถูกต้อง · 13 ธ.ค. 2569) ใช้ดึง `MACDll64.dll` · เว็บตอบ 406 กับตัวโหลดของแคลร์ ต้องโหลดด้วยเบราว์เซอร์ | 2,949,296 | `609386c953a9cd3ce237e9095e23dde12b7d3acd7991eb1c454c6089a4a25ba5` |
+| `monkeys-audio/MAC_1361_x64.exe` | (ไม่ได้ใช้แล้วตั้งแต่ 19 ธ.ค. 2569) พี่กันโหลดเองจาก https://monkeysaudio.com/files/ (ตัวติดตั้งทางการ รุ่น 13.61 ลายเซ็น Open Source Developer Matthew Ashland ถูกต้อง · 13 ธ.ค. 2569) ใช้ดึง `MACDll64.dll` · เว็บตอบ 406 กับตัวโหลดของแคลร์ ต้องโหลดด้วยเบราว์เซอร์ | 2,949,296 | `609386c953a9cd3ce237e9095e23dde12b7d3acd7991eb1c454c6089a4a25ba5` |
+| `monkeys-audio/MAC_1372_x64.exe` | https://www.monkeysaudio.com/files/MAC_1372_x64.exe (ตัวติดตั้งทางการ รุ่น 13.72 ออก 18 ธ.ค. 2569 ลายเซ็น Open Source Developer Matthew Ashland ถูกต้อง ประทับเวลา Certum · โหลด 19 ธ.ค. 2569 BUGS ข้อ 737) ใช้ดึง `MACDll64.dll` · curl ต้องส่งชื่อเบราว์เซอร์กับหน้าที่มา (Referer หน้า download.html) ไม่งั้นเว็บตอบ 406 | 2,974,160 | `5560c9114fabb55f0c73bfbca27e2770d13fe049db86b963c22b2d06a8310ff1` |
 | `tak/TAK_2.3.3.zip` | http://www.thbeck.de/Download/TAK_2.3.3.zip (เว็บผู้ทำ Thomas Becker · มีแต่ http · TAK 2.3.3 ตัวจริง ออก 30 มิ.ย. 2565 · โหลด 8 พ.ย. 2569) | 1,765,343 | `40d26992266f1377d576b88b84b88d2ab256dc321e47f90314402a80692aba6a` |
 
 - ทุกเว็บไม่ได้ให้ค่า hash ไว้เทียบ ค่าในตารางแคลร์คำนวณเองหลังโหลด ไว้เช็กว่าไฟล์ไม่เปลี่ยนภายหลัง
@@ -67,9 +70,10 @@
 - 🔴 **ชุด SDK ของ Monkey's Audio ไม่มีตัวแปลงแบบคำสั่ง (`MAC.exe`)** มีแต่ `Shared/64/MACDll64.dll` ซอร์สโค้ด และหัวไฟล์ · ใน DLL มีคำสั่งรับเสียงแบบส่งต่อเนื่อง `c_APECompress_Create` `c_APECompress_StartW` `c_APECompress_AddData` `c_APECompress_Finish` (หัวไฟล์ `Shared/MACDll.h`) โปรแกรมเรียก DLL นี้ตรงจาก Rust ส่งเสียงที่ ffmpeg ถอดแล้วเข้าไป
 - `wvunpack.exe` ตัวถอด WavPack แตกจาก `wavpack-5.9.0-x64.zip` ไฟล์เดิม ไม่ได้โหลดเพิ่ม ใช้เล่นเสียงในหน้ากราฟเมื่อเลือกตัวถอดของ WavPack ในหน้าตั้งค่า (BUGS ข้อ 164.3 · 28 พ.ย. 2569) · 🔴 ยังไม่ได้แตกและลองบนคอม Windows ต้องรัน fetch-tools แล้ว check-install
 - ไฟล์บีบอัดของ opus-tools กับ LAME ไม่มีข้อความสัญญาอนุญาตแนบ · ใช้ข้อความ LGPL 2.1 จากชุด FLAC แทนของ LAME กับ libmpg123 (LAME เขียนว่า LGPL รุ่น 2 หรือใหม่กว่า) · ของ opus-tools จดชื่อสัญญา BSD 2 ข้อกับที่อยู่ข้อความเต็มไว้ใน `src-tauri/tools/licenses/SOURCES.txt`
-- รุ่นที่อ่านจากตัวโปรแกรมจริง `flac 1.5.0` · `LAME 64bits version 4.0` · `opusenc opus-tools 0.2-52-g5f894e9 (using libopus 1.6.1-11-g788cc89)` · `wavpack 5.9.0` · Monkey's Audio `MACDll64.dll` ตอบ `13.61` (13.50 ถึง 13 ธ.ค. 2569 · เดิม 13.46 ถึง 24 พ.ย. 2569) · TAK `TAKC 2.3.3` (`Takc -version` · Takc เป็นโปรแกรม 32 บิต)
+- รุ่นที่อ่านจากตัวโปรแกรมจริง `flac 1.5.0` · `LAME 64bits version 4.1` · `opusenc opus-tools 0.2-52-g5f894e9 (using libopus 1.6.1-11-g788cc89)` · `wavpack 5.9.0` · Monkey's Audio `MACDll64.dll` ตอบ `13.72` (13.61 ถึง 19 ธ.ค. 2569 · 13.50 ถึง 13 ธ.ค. 2569 · เดิม 13.46 ถึง 24 พ.ย. 2569) · TAK `TAKC 2.3.3` (`Takc -version` · Takc เป็นโปรแกรม 32 บิต)
 - 🔴 **`MACDll64.dll` ที่คอมไพล์มาแล้วในชุด SDK 13.45 และ 13.46 เป็นไฟล์เดียวกัน รุ่น 12.36** (719,872 ไบต์ ลงวันที่ 25 ก.พ. 2569) · เรียก `GetLibraryVersionString` ได้ `12.36` และในไฟล์ไม่มีเลข 13.x · ซอร์สในชุดเป็นรุ่นใหม่แต่ผู้ทำไม่ได้สร้าง DLL ใหม่ใส่ชุด (ลอง 8 พ.ย. 2569)
 - 🔴 **`MACDll64.dll` รุ่น 13.46 จริงดึงจากตัวติดตั้ง `MAC_1346_x64.exe`** ด้วย `scripts/nsis-extract.py` (8 พ.ย. 2569 พี่กันสั่ง *"จัดเลย / ลิง เอาไงงง ไปหามา"*) · ตัวติดตั้งเป็น NSIS บีบ LZMA ก้อนเดียว สคริปต์ถอดในเครื่องแล้วหาก้อนที่ตาราง export ชื่อ `MACDll64.dll` ไม่รันตัวติดตั้ง ไม่มีหน้าต่าง ไม่ต้องใช้ 7-Zip (เครื่องนี้ไม่มี) · ต้องมี Python (`py`) · DLL ที่ได้ 764,728 ไบต์ รุ่น 13.46.0.0 ลายเซ็น Matthew Ashland ถูกต้อง ประทับเวลา Certum · `fetch-tools.ps1` เช็กทั้ง hash และลายเซ็นทุกครั้ง
+- 🔴 **อัปเดตเป็น 13.72 วันที่ 19 ธ.ค. 2569** (BUGS ข้อ 737 พี่กันสั่งให้อัปเดตเองไม่ต้องถาม) ถอดด้วยสคริปต์เดิม ได้ `MACDll64.dll` 787,256 ไบต์ รุ่น 13.72.0.0 ลายเซ็นถูกต้อง · 13.62 ถึง 13.72 ไม่แตะการบีบหรือถอดเสียง มีใบรับรอง เครื่องมือสร้าง เปิดบน XP ได้ จำกัดช่องแท็ก 4,096 ช่อง
 - 🔴 **อัปเดตเป็น 13.61 วันที่ 13 ธ.ค. 2569** พี่กันโหลดตัวติดตั้งเอง สั่ง *"มันอัปเดตสินะ งั้นแก้รายละเอียดรุ่นในหน้าโปรแกรมด้วย"* · ถอดด้วยสคริปต์เดิม ได้ `MACDll64.dll` 763,200 ไบต์ รุ่น 13.61.0.0 SHA-256 `c5cb2fb0611b208c0ffb60b00c6e2a19b7afd6188dc9be0a98a0df041e1ab6ee` ลายเซ็น Matthew Ashland ถูกต้อง
   - ไม่ใช้ชุด SDK แล้ว พี่กันถาม *"เราต้องหาใช้ไหม"* · ข้อความสัญญาใช้ `src-tauri/tools/licenses/MonkeysAudio-BSD-3.txt` ที่อยู่ใน git (จาก SDK 13.50 ลิขสิทธิ์ 2000–2027) fetch-tools ไม่แตกจาก SDK อีก
   - แก้รุ่นที่แสดงในหน้าตั้งค่า (การ์ดตัวแปลง data.tsx กับประวัติรุ่น encHistoryData.ts) ตัวตรวจ check-settings check-convert check-install check-latest และเทส ape_tests เช็ก 13.61 ขึ้นไป
@@ -108,18 +112,18 @@
 |---|--:|---|
 | `ffmpeg.exe` | 231,078,400 | `3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf` (9.1 ตั้งแต่ 24 พ.ย. 2569 · เดิม 9.0.2 227,823,104 ไบต์ `589e50b7…118a28d0`) |
 | `ffprobe.exe` | 230,862,848 | `ff181a5b52664aae7a9f673c3a718440706b33511e8a3e38064ff4f21f1a7bed` (9.1 · เดิม 9.0.2 227,621,376 ไบต์ `02264dfa…9e75fd3`) |
-| `LIBCURL.DLL` | 817,664 | `22b972f008ab8bb5bc225889a8be60683b2bf7546b8e0d699b5b4186bdbb7cc1` |
-| `MediaInfo.exe` | 9,407,896 | `35d5bdf5bd3ef0776c50e22492b4e5b0ee687f9c115d9b61f4feba3e881dfbf9` |
+| `LIBCURL.DLL` | 950,680 | `088a28e555f44e850b8a041258409b0823f88175b9c7b71dd8076ac3f077c341` (มากับ MediaInfo 26.12) |
+| `MediaInfo.exe` | 11,787,672 | `60e8c7dad11fefca03dfc867cb69e7c8f91a88fdb303e0b8585336591b965edd` (26.12 ตั้งแต่ 19 ธ.ค. 2569 · 26.10 9,407,896 ไบต์ `35d5bdf5…1dfbf9`) |
 | `mkvextract.exe` | 23,687,480 | `a7e8b7358c743cbd4d5261ff0d09b1ae0538a5825266a31110c00d978ae36403` |
 | `mkvmerge.exe` | 28,351,800 | `e66056a12f5b99a43c37f11374a0b08648a1cef7a0c99e0c15786e95abfc5ddd` |
 | `mkvpropedit.exe` | 22,515,000 | `ab06c9f72e58970a584f20231d6676886f95732c8c0f251a22d9f9ccf1542fd2` |
 | `flac.exe` | 339,456 | `ff23d9cbc11d18c02f262c3ee455830ea13fbe8d9876249f0bdf101e3ad66709` |
 | `libFLAC.dll` | 522,240 | `f93499172875fc2c0df80b57086f32e3f39e835283952ee2a59a3d4ffb097644` |
-| `lame.exe` | 966,656 | `04839dd7308fa83e415584353475d605769043da05dd68c9bf60b15cdbef8b02` |
-| `libmpg123-0.dll` | 429,481 | `018e6833088b3fc7d9a97c3f45abb5f9f947f7c46de4f17fddf423f430fa70fa` |
+| `lame.exe` | 751,616 | `9f2b211905480ee5e4c8db453003791586ed9473a1f5e8ad05ed113bfd3a5c22` (4.1 ตั้งแต่ 19 ธ.ค. 2569 · เดิม 4.0 `04839dd7…8b02`) |
+| `libmpg123-0.dll` | 379,777 | `1f70ba85bb13ecf096929399a64065a5865a02a2eac9ddd2236369d407fe8a9c` (มากับ LAME 4.1) |
 | `opusenc.exe` | 793,600 | `ec1597618e30fbe97b3dfcd60639d444644cf302a777eb92049a61d1930ef5e8` |
 | `wavpack.exe` | 321,536 | `e26ad2ed3c8e417bd62e0b8eb4ee9b9e2f261a859c9cc18c99026e2b7f8fc661` |
-| `MACDll64.dll` | 763,200 | `c5cb2fb0611b208c0ffb60b00c6e2a19b7afd6188dc9be0a98a0df041e1ab6ee` (13.61 ตั้งแต่ 13 ธ.ค. 2569 · 13.50 757,048 ไบต์ `ebda7497…75fca` ตั้งแต่ 24 พ.ย. 2569 · ก่อนหน้า 13.46 764,728 ไบต์ `281a72e6…53c3a6c` · เดิมสุด 12.36 จากชุด SDK `da666525…39302` 719,872 ไบต์) |
+| `MACDll64.dll` | 787,256 | `f76149a5ed7673977cf69ea2f286b28506542d4cb045026f8caab7084cbd0c17` (13.72 ตั้งแต่ 19 ธ.ค. 2569 · 13.61 763,200 ไบต์ `c5cb2fb0…1ab6ee` ตั้งแต่ 13 ธ.ค. 2569 · 13.50 757,048 ไบต์ `ebda7497…75fca` ตั้งแต่ 24 พ.ย. 2569 · ก่อนหน้า 13.46 764,728 ไบต์ `281a72e6…53c3a6c` · เดิมสุด 12.36 จากชุด SDK `da666525…39302` 719,872 ไบต์) |
 | `TAK_2.3.3.zip` | 1,765,343 | `40d26992266f1377d576b88b84b88d2ab256dc321e47f90314402a80692aba6a` (ไฟล์เดิมทั้งไฟล์) |
 | `heif.dll` | 1,543,680 | `b5209e57d768bd471cecfffbde44f9e0fc2a31d962627fd804b853b7f7dc2950` |
 | `libx265.dll` | 16,844,288 | `14a2f662ab38132e4ea934521ca446964c4fe1de75e4bcea9a6a18493e7bce1f` |

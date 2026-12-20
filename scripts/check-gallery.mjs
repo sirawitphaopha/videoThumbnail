@@ -14,7 +14,6 @@ if (SHOTS) mkdirSync(OUT, { recursive: true });
 let pass = 0, fail = 0;
 const check = (name, ok, info = "") => { if (ok) pass++; else fail++; console.log(`${ok ? "✓" : "✗"} ${name}${info ? `  · ${info}` : ""}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const FPS = 24;
 
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
@@ -30,7 +29,7 @@ await p.evaluate(() => {
     return orig(cmd, args);
   };
 });
-const log = (cmd) => p.evaluate((c) => window.__log.filter((x) => x.cmd === c).map((x) => { const { out, ...rest } = x.args; return { ...rest.req, ...rest }; }), cmd);
+const log = (cmd) => p.evaluate((c) => window.__log.filter((x) => x.cmd === c).map((x) => { const { out: _out, ...rest } = x.args; return { ...rest.req, ...rest }; }), cmd);
 const clearLog = () => p.evaluate(() => { window.__log = []; });
 const navOn = () => p.evaluate(() => document.querySelector("[data-navbar] .nav.on .navtxt")?.textContent.trim() ?? "");
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await fn(); if (v) return v; await sleep(120); } return null; };
@@ -55,7 +54,7 @@ check("ยังไม่มีหัวใจหรือภาพที่บ�
 // ---------- ใส่หัวใจกับภาพที่บันทึก ----------
 const lib = await p.evaluate(() => window.__TAURI_INTERNALS__.invoke("get_library"));
 const [A, B] = lib.movies.filter((m) => !m.missing).slice(0, 2);
-const ms = (n) => Math.round(n * 1000 / FPS);
+
 const likesA = [120, 480, 960], likesB = [240, 720];
 await p.evaluate(async ({ A, B, likesA, likesB }) => {
   const inv = window.__TAURI_INTERNALS__.invoke;
@@ -194,7 +193,7 @@ await p.keyboard.press("Escape"); await sleep(500);
 check("กด Esc ปิดตัวดูรูป", !(await p.$('button.ivw-btn[title="ปิด (Esc)"]')));
 await clearLog();
 await p.click(cellOf(120)); await sleep(500);
-const savedSrc = await p.evaluate(() => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src")).find((s) => s && /frame 120\.png$/.test(s)) ?? null);
+const savedSrc = await p.evaluate(() => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src")).find((s) => s && s.endsWith("frame 120.png")) ?? null);
 check("ภาพที่บันทึกแล้วเปิดไฟล์ที่บันทึก ไม่ถอดใหม่", !!savedSrc && !(await log("grab_full")).length, savedSrc ?? "ไม่เจอ");
 await p.keyboard.press("Escape"); await sleep(500);
 
@@ -312,11 +311,11 @@ check("203.22 ช่องค้นหาพื้นชมพู มุมม�
 check("203.24 ช่องค้นหาชิดขวาสุดของแถบ (ห่างขอบไม่เกิน 10 จุด)", !!bar && bar.gapR <= 10, bar && String(bar.gapR));
 check("203.25 ขอบซ้ายช่องค้นหาตรงกลุ่มตัวเรียง (ต่างไม่เกิน 1 จุด)", !!bar && Math.abs(bar.sL - bar.gL) <= 1, bar && `${bar.sL} กับ ${bar.gL}`);
 const sortT = await txt("[data-gal-head] .dd");
-check("203.28 ตัวเรียงขึ้นต้นด้วยคำว่า เรียง", /^เรียง/.test(sortT ?? ""), sortT);
+check("203.28 ตัวเรียงขึ้นต้นด้วยคำว่า เรียง", (sortT ?? "").startsWith("เรียง"), sortT);
 // ป้ายหัวใจ บันทึกแล้ว อยู่ใต้ภาพ ไม่ทับภาพ (203.19) · เส้นแบ่งระหว่างกลุ่ม (203.23)
 await segClick("แบบหน้า", "แยกตามเรื่อง"); await sleep(300);
 const mk2 = await p.evaluate(() => [...document.querySelectorAll("[data-gallery] [data-gal-cell]")].map((c) => { const img = c.querySelector(".gimg").getBoundingClientRect(); return { over: !!c.querySelector(".gmark"), below: [...c.querySelectorAll("[data-gal-liked], [data-gal-saved], [data-gal-lost]")].every((m) => m.getBoundingClientRect().top >= img.bottom - 0.5 && !!m.closest(".gcap")), n: c.querySelectorAll("[data-gal-liked], [data-gal-saved], [data-gal-lost]").length }; }));
-check("203.19 ป้ายหัวใจ บันทึกแล้ว ไฟล์หาย อยู่ในบรรทัดใต้ภาพ ไม่ลอยทับภาพ", mk2.length > 0 && mk2.some((x) => x.n) && mk2.every((x) => !x.over && x.below), JSON.stringify(mk2.slice(0, 4)));
+check("203.19 ป้ายหัวใจ บันทึกแล้ว ไฟล์หาย อยู่ในบรรทัดใต้ภาพ ไม่ลอยทับภาพ", mk2.some((x) => x.n) && mk2.every((x) => !x.over && x.below), JSON.stringify(mk2.slice(0, 4)));
 const sep = await p.evaluate(() => [...document.querySelectorAll("[data-gal-group]")].map((g) => getComputedStyle(g).borderTopWidth));
 check("203.23 เส้นแบ่งระหว่างหนังแต่ละเรื่อง กลุ่มแรกไม่มีเส้น กลุ่มถัดไปมีเส้น 1 จุด", sep.length >= 2 && sep[0] === "0px" && sep.slice(1).every((w) => w === "1px"), JSON.stringify(sep));
 
@@ -375,6 +374,10 @@ await p.click(cellOf(120)); await until(() => p.$(".ivw-btn"), 4000); await slee
 await p.evaluate(() => document.querySelector('.ivw-btn[title="ข้อมูลรูป"]')?.click()); await sleep(500);
 const ivInfo = await p.evaluate(() => { const t = document.body.innerText; const after = (k) => { const i = t.indexOf(k); return i < 0 ? null : t.slice(i + k.length, i + k.length + 30).trim().split("\n")[0]; }; return { size: after("ขนาดไฟล์"), fmt: after("ฟอร์แมต"), folder: after("โฟลเดอร์") }; });
 check("203.46 ภาพที่บันทึกแล้ว แผงข้อมูลรูปขึ้นขนาดไฟล์ ฟอร์แมต และโฟลเดอร์ ไม่เป็นขีด", !!ivInfo.size && ivInfo.size !== "—" && !!ivInfo.fmt && ivInfo.fmt !== "—" && !!ivInfo.folder, JSON.stringify(ivInfo));
+// แผงกางแล้วปุ่มถัดไปหลบมาทางซ้าย หุบแล้วกลับที่เดิม (BUGS ข้อ 807.1 818)
+const nextSpot = () => p.evaluate(() => { const b = document.querySelector('button[title^="ถัดไป (→"]'), q = b?.getBoundingClientRect(), r = document.querySelector("[data-facts-open]"); return { ปุ่มขวาสุด: q ? Math.round(q.right) : null, จอ: innerWidth, กาง: !!r }; });
+const npOpen = await nextSpot(); await p.evaluate(() => document.querySelector('.ivw-btn[title="ข้อมูลรูป"]')?.click()); await sleep(500); const npShut = await nextSpot();
+check("807.1 แผงข้อมูลกาง ปุ่มถัดไปไม่โดนแผงทับ หุบแล้วกลับชิดขวา", npOpen.ปุ่มขวาสุด === null || (npOpen.กาง && npOpen.ปุ่มขวาสุด <= npOpen.จอ - 312 && !npShut.กาง && npShut.ปุ่มขวาสุด > npShut.จอ - 100), JSON.stringify([npOpen, npShut]));
 await p.keyboard.press("Escape"); await sleep(200); await p.keyboard.press("Escape"); await sleep(300);
 // คลิกขวา ดูรายละเอียดภาพ คล้าย MediaInfo (203.47)
 mi = await menuOf(120);

@@ -392,18 +392,22 @@
    เดิมเมนูมี 13 ปุ่ม ระบบหนังผู้ใหญ่เพิ่มอีก 3 ปุ่ม หน้าต่างสูง 800 ปุ่มสูง 38 รวม 642 จุด ช่องเมนูมี 586 ขึ้นแถบเลื่อน · สูง 861 ถึง 976 ปุ่มสูง 42 ล้นเหมือนกัน
    เตี้ยไม่เกิน 860 ปุ่มสูง 34 (16 ปุ่มรวม 578 จุด) · สูงกว่านั้นช่องเมนูเท่าความสูงหน้าต่างลบ 241 จุด ปุ่มค่อย ๆ สูงขึ้นจนถึง 42 ที่หน้าต่าง 977
    ตอนพับเมนู ปุ่มสูงเท่าตอนกาง ไอคอนเลื่อนขึ้น 5 จุดให้คำอังกฤษใต้ไอคอน (สูง 11 ห่างขอบล่าง 3) ไม่ทับไอคอน */
-.navlist > .nav {
+.navlist > .nav,
+.side > .navtoggle {
   padding-block: clamp(5px, calc((100vh - 696px) / 32), 9px);
 }
-.side.mini-nav .navlist > .nav {
+.side.mini-nav .navlist > .nav,
+.side.mini-nav > .navtoggle {
   padding-top: clamp(0px, calc((100vh - 696px) / 32 - 5px), 4px);
   padding-bottom: clamp(10px, calc((100vh - 696px) / 32 + 5px), 14px);
 }
 @media (max-height: 860px) {
-  .navlist > .nav {
+  .navlist > .nav,
+  .side > .navtoggle {
     padding-block: 5px;
   }
-  .side.mini-nav .navlist > .nav {
+  .side.mini-nav .navlist > .nav,
+  .side.mini-nav > .navtoggle {
     padding-top: 0;
     padding-bottom: 10px;
   }

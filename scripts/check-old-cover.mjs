@@ -25,11 +25,11 @@ const lib = rd("src-tauri/src/app/library/mod.rs");
 const snap = rd("src-tauri/src/app/library/snapshots.rs");
 const run = rd("src/pages/poster/usePosterRun.ts");
 const conf = rd("src-tauri/tauri.conf.json");
-const libRs = rd("src-tauri/src/lib.rs");
+const libRs = rd("src-tauri/src/commands.rs");
 const keepAt = cover.indexOf("keep_old("), propAt = cover.indexOf("run_tool_timeout(&d.tools, \"mkvpropedit\"");
 check("77 เก็บปกเดิมก่อนสั่ง mkvpropedit เก็บไม่ได้ไม่แก้ไฟล์", keepAt > 0 && propAt > keepAt && /keep_old\([^;]*\)\.map_err\([^;]*\)\?;/.test(cover), `keep ${keepAt} prop ${propAt}`);
 check("77 เก็บทุกปกที่ภาพจะหาย (แทนที่และลบ) ไม่ใช่แค่อันที่ลบ", /&plan\.lost\(\)/.test(cover) && /self\.replace\.iter\(\)\.chain\(self\.delete\.iter\(\)\)/.test(plan));
-check("77 คำสั่งรายการปกเดิมกับคืนปกลงทะเบียนทั้งรุ่นทดสอบและรุ่นจริง", (libRs.match(/poster_old_covers/g) ?? []).length === 2 && (libRs.match(/poster_restore_old/g) ?? []).length === 2);
+check("77 คำสั่งรายการปกเดิมกับคืนปกลงทะเบียนทั้งรุ่นทดสอบและรุ่นจริง", (libRs.match(/poster_old_covers/g) ?? []).length === 1 && (libRs.match(/poster_restore_old/g) ?? []).length === 1);
 check("77 โฟลเดอร์ปกเดิมเปิดให้แท็ก img อ่านได้", conf.includes("$APPLOCALDATA/cover-backup/**"));
 check("77 คืนปกก็เก็บปกที่อยู่ในไฟล์ตอนนั้นก่อน และตรวจด้วยการดึงรูปเทียบ", /fn restore_old[\s\S]*keep_old\([\s\S]*verify_cover\(/.test(old));
 check("78 หลังเปลี่ยนปก อ่านทุกแพ็กเก็ตทั้งไฟล์เมื่อเปิดตัวเลือกตรวจไฟล์ใหม่", /if check_output \{[\s\S]{0,200}read_all\(d, target/.test(cover) && /ReadAll::Bad\(first\)\) => return Err/.test(cover));
@@ -42,8 +42,8 @@ check("81 แทนที่ด้วย --replace-attachment ชี้ด้ว
 
 // ---------- ① หน้าจอ
 const OLD = [
-  { id: "a1", name: "cover.jpg", file: "/src/assets/thanks/bdsup2sub.png", at: 1765500000, size: 182000, width: 600, height: 900 },
-  { id: "a2", name: "cover_land.jpg", file: "/src/assets/thanks/bdsup2sub.png", at: 1765400000, size: 2400000, width: 1280, height: 720 },
+  { id: "a1", name: "cover.jpg", file: "/src/assets/thanks/cover-old.png", at: 1765500000, size: 182000, width: 600, height: 900 },
+  { id: "a2", name: "cover_land.jpg", file: "/src/assets/thanks/cover-old.png", at: 1765400000, size: 2400000, width: 1280, height: 720 },
 ];
 let vite = null;
 if (!(await up())) {
@@ -51,9 +51,11 @@ if (!(await up())) {
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const { chromium } = createRequire(import.meta.url)("playwright");
+const { serveCovers } = await import("./lib/real-covers.mjs");
 const b = await chromium.launch();
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  await serveCovers(p, { "cover-old.png": { w: 600, h: 900, part: "front" } });
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(URL); await p.waitForTimeout(2200);
   const openMenu = async () => {

@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as prettier from "prettier";
+import { CSS_MAX, CSS_WARN, cssRules } from "./lib/css-rules.mjs";
 import { ROOT, UI_FILES, editedFiles } from "./lib/edited-files.mjs";
 
 const fix = process.argv.includes("--fix");
@@ -34,7 +35,9 @@ for (const f of files) {
   } else {
     writeFileSync(path, out);
     const n = lines(out);
-    const long = n > 600 ? " 🔴 เกิน 600 แบ่งไฟล์ในงานนี้" : n > 450 ? " 🟠 เกิน 450 แบ่งไฟล์ในงานนี้" : "";
+    // CSS ดูจำนวนกฎ จัดแล้วบรรทัดยาวขึ้นหลายเท่าทั้งที่เนื้อเท่าเดิม (BUGS ข้อ 733)
+    const css = f.endsWith(".css"), size = css ? cssRules(out) : n, [near, max] = css ? [CSS_WARN, CSS_MAX] : [450, 600], unit = css ? " กฎ" : "";
+    const long = size > max ? ` 🔴 เกิน ${max}${unit} แบ่งไฟล์ในงานนี้` : size > near ? ` 🟠 เกิน ${near}${unit} แบ่งไฟล์ในงานนี้` : "";
     console.log(`จัดแล้ว ${f} ${lines(src)} → ${n} บรรทัด${long}`);
   }
 }

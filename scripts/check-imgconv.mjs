@@ -118,7 +118,7 @@ await q("localStorage.removeItem('imgconv-opts'); localStorage.removeItem('imgco
 try {
   await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await waitFor("return !!document.querySelector('.side .nav')", 20000);
-  await nav("ซับไตเติล");
+  await nav("ซับไตเติล"); await c.ready("__subClear");
   await waitFor("return typeof window.__subClear === 'function'", 20000);
 
   /* ---------------------------------------------------------------- ปุ่มเปิดในตัวดูซับรูปภาพ */

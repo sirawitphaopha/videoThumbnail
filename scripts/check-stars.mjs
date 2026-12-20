@@ -15,7 +15,13 @@ const oldRatings = lib0.map((m) => [m.id, m.rating ?? 0]);
 const idOf = (n) => lib0.find((m) => m.name === n).id;
 const reload = async (patch) => { await inv("set_settings", { patch }); await q("location.reload();").catch(() => null); await sleep(2500); await waitFor("return !!document.querySelector('.book[data-movie]');", 20000); await q("[...document.querySelectorAll('.nav')].find((b) => b.textContent.includes('ชั้นวางหนัง')).click();"); await sleep(500); };
 const books = () => q("return [...document.querySelectorAll('.book[data-movie]')].map((b) => b.dataset.movie);");
-const pickStar = async (label) => { await q("document.querySelector('[data-star-filter] button').click();"); await sleep(150); await q(`[...document.querySelectorAll('[data-star-filter] button, [data-star-filter] [role="option"]')].filter((b) => b.innerText.trim() === ${JSON.stringify(label)}).pop().click();`); await sleep(250); };
+// กรองดาวรวมอยู่ในเมนูเรียงและกรอง (SortMenu.tsx) ชี้ข้อดาวแล้วแผงย่อยกางข้าง ๆ
+const pickStar = async (label) => {
+  await q("document.querySelector('.topbar [data-shelfsort]').click();"); await waitFor("return !!document.querySelector('[data-shelfsortmenu] [data-mm=star]');"); await sleep(200);
+  const at = await q("const e = document.querySelector('[data-shelfsortmenu] [data-mm=star]'), r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };");
+  await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y }); await sleep(600);
+  await q(`[...document.querySelectorAll('[data-mm^="star:"]')].find((b) => b.innerText.trim().startsWith(${JSON.stringify(label)})).click();`); await sleep(350);
+};
 const A = "ดาวเหนือ (2023)", B = "Harbor Lights (2021)", C = "Clip (2015)";
 try {
   for (const [id] of oldRatings) await inv("set_rating", { id, stars: 0 });
@@ -71,8 +77,9 @@ try {
 
   await c.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 640, deviceScaleFactor: 1, mobile: false });
   await sleep(400);
-  const narrow = await q("const r = (e) => e.getBoundingClientRect(); const t = document.querySelector('.tbleft'), p = t.querySelector('.path'), s = t.querySelector('.tbstar'), n = document.querySelector('.topbar .search'); return { ทับ: r(s).right > r(n).left, ช่องโฟลเดอร์กว้าง: Math.round(r(p).width), ดาวล้น: s.querySelector('button').scrollWidth > s.querySelector('button').clientWidth, เรียงโดนตัด: (() => { const d = [...document.querySelectorAll('.topbar button.dd, .topbar .dd')].find((e) => e.innerText.includes('ดาวมากไปน้อย')); if (!d) return true; const cs = getComputedStyle(d), x = document.createElement('canvas').getContext('2d'); x.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; return x.measureText('เรียงตามดาวมากไปน้อย').width + parseFloat(cs.paddingLeft) + 22 > d.getBoundingClientRect().width; })(), ไอคอนโฟลเดอร์: Math.round(p.querySelector('svg').getBoundingClientRect().width) };");
-  check("หน้าต่าง 1024 ตัวกรองดาวไม่ทับช่องค้นหา ไม่ล้น", !narrow.ทับ && !narrow.ดาวล้น && !narrow.เรียงโดนตัด && narrow.ไอคอนโฟลเดอร์ === 18 && narrow.ช่องโฟลเดอร์กว้าง > 60, JSON.stringify(narrow));
+  // กรองดาวรวมอยู่ในปุ่มเรียง ปุ่มนั้นต้องไม่ทับช่องค้นหา และข้อความไม่ล้นปุ่ม
+  const narrow = await q("const r = (e) => e.getBoundingClientRect(), b = document.querySelector('.topbar [data-shelfsort]'), n = document.querySelector('.topbar .search'); return { ทับ: !(r(b).right <= r(n).left || r(b).left >= r(n).right || r(b).bottom <= r(n).top || r(b).top >= r(n).bottom), ล้น: b.scrollWidth > b.clientWidth + 1, กว้าง: Math.round(r(b).width) };");
+  check("หน้าต่าง 1024 ปุ่มเรียงและกรองไม่ทับช่องค้นหา ไม่ล้น", !narrow.ทับ && !narrow.ล้น && narrow.กว้าง > 60, JSON.stringify(narrow));
   await c.shot(`${OUT}/แถบบน-1024.png`, ".topbar");
   await c.send("Emulation.clearDeviceMetricsOverride", {});
 } finally {

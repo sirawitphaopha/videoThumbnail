@@ -14,6 +14,8 @@ copyFileSync(resolve("test-media", "สร้าง", "หนัง", "ดาว
 
 const c = await connect();
 const q = (js) => c.evaluate(`(async () => { ${js} })()`);
+// ข้อชื่อยาววัดว่าชื่อไปถึงใต้ปุ่มหรือไม่ ต้องวัดที่หน้าต่างแคบสุด จอกว้างชื่อไปไม่ถึงปุ่มอยู่แล้ว
+await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 const results = [];
 const check = (name, ok, note = "") => { results.push({ name, ok: !!ok, note: String(note) }); console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`); };
 const waitFor = async (js, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await q(js)) return true; await sleep(150); } return false; };

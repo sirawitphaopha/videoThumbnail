@@ -29,7 +29,7 @@ await p.goto(URL); await p.waitForTimeout(2200);
 await p.evaluate(() => {
   const ti = window.__TAURI_INTERNALS__, orig = ti.invoke.bind(ti);
   window.__log = []; window.__delay = {};
-  window.__fxOver = { ...(window.__fxOver ?? {}),
+  window.__fxOver = { ...window.__fxOver,
     link_pair: () => ({}), link_set_crop: () => ({}),
     link_confirm: () => ({ done: 1, failed: 0, stopped: false, notes: [], reply: {} }) };
   ti.invoke = async (cmd, args) => {
@@ -278,7 +278,7 @@ if (card) {
 }
 
 // ปกจับคู่จากเฟรม บอกเลขเฟรมกับเวลาจากชื่อรูปต้นทาง (BUGS ข้อ 203.77) เรียกตัวอ่านจากโมดูลของหน้าตรง ๆ
-const fo = await p.evaluate(async () => { const m = await import('/src/pages/shelf/Detail.tsx'); return [
+const fo = await p.evaluate(async () => { const m = await import('/src/pages/shelf/linkSource.ts'); return [
   m.frameOfSource(String.raw`D:\หนัง\a frames\a 00-06-10.954 frame 8894.heic`),
   m.frameOfSource(String.raw`C:\Users\x\AppData\Local\com.pkh.movieshelf\grab\abc\rp12\11031.png`),
   m.frameOfSource(String.raw`D:\หนัง\a 01-02-03.004 frame 99.png`),

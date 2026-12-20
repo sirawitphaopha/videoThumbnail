@@ -8,6 +8,7 @@
 //   ข้อ 7  ปิดหน้าต่างเว็บไม่ผ่านตัวถามปิดโปรแกรม (เทส Rust app/boot_tests.rs · อ่านซอร์ส · ปิดหน้าต่างจริงต้องลองบนคอม)
 // node scripts/check-audit-441.mjs · ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
 import { spawn } from "child_process";
+import { has } from "./lib/src-has.mjs";
 import { createRequire } from "module";
 import { readFileSync } from "fs";
 
@@ -61,7 +62,7 @@ check("ข้อ 10 ที่จำการครอปกับคำตอบ
 check("ข้อ 10 jav_cover_list ตอบข้อผิดพลาดเมื่อทะเบียนเสีย", /pub fn jav_cover_list\(app: AppHandle\) -> Result<Vec<CoverRec>, String>/.test(covers), null);
 const prepSrc = rd(J + "covers_prepare.rs"), prep = prepSrc.slice(prepSrc.indexOf("fn prepare(")); // แยกไฟล์ตอน BUGS ข้อ 694
 check("ข้อ 8 prepare อ่านรายการเดิมแล้วเรียก keep_manual ก่อนบันทึก", prep.includes("let old = read_all(app).remove(&code);") && prep.indexOf("keep_manual(o, &mut rec)") < prep.lastIndexOf("save_rec(app, &rec)?"), null);
-check("ข้อ 8 ดึงซ้ำแล้วโหลดปกไม่ได้ คงของเดิม", prep.includes("ดึงซ้ำแล้วโหลดปกใหม่ไม่ได้ ใช้ปกเดิม"), null);
+check("ข้อ 8 ดึงซ้ำแล้วโหลดปกไม่ได้ คงของเดิม", has(prepSrc, "ดึงซ้ำแล้วโหลดปกใหม่ไม่ได้ ใช้ปกเดิม") && has(prep, "return nothing_loaded(app, rec, old, np, &notes);"), null);
 const exp = mod.slice(mod.indexOf("pub fn jav_nfo_export("));
 check("ข้อ 12 ส่งออก .nfo เก็บสำเนา .nfo.bak ครั้งแรกและรวมแท็กเดิม", exp.includes("if !bak.exists()") && exp.includes("nfo::merge_nfo("), null);
 // ทางเปลี่ยนปกในไฟล์เดิมแยกไป apply_cover.rs ตอนแบ่ง apply.rs (BUGS ข้อ 456) อ่านต่อกันตามลำดับ (แก้ตัวตรวจตาม BUGS ข้อ 464)

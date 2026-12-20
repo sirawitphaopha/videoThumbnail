@@ -1,4 +1,5 @@
 // จับโค้ดน่าสงสัยด้วย oxlint เฉพาะไฟล์หน้าจอกับสคริปต์ที่แก้ในงานนี้ ไฟล์อื่นไม่ตรวจ (BUGS ข้อ 726) · ค่าตั้งอยู่ .oxlintrc.json
+// ป้าย eslint-disable ที่ไม่ได้กันอะไรแล้วฟ้องด้วย ลบออกในงานนั้น (BUGS ข้อ 729.1)
 // node scripts/lint-edited-ui.mjs · ปกติเรียก just lint-ui
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -10,5 +11,5 @@ if (!files.length) {
   process.exit(0);
 }
 console.log(`ตรวจ ${files.length} ไฟล์ที่แก้ในงานนี้`);
-const run = spawnSync(process.execPath, [join(ROOT, "node_modules/oxlint/bin/oxlint"), ...files], { cwd: ROOT, stdio: "inherit" });
+const run = spawnSync(process.execPath, [join(ROOT, "node_modules/oxlint/bin/oxlint"), "--report-unused-disable-directives-severity=error", ...files], { cwd: ROOT, stdio: "inherit" });
 process.exit(run.status ?? 1);

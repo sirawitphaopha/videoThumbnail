@@ -8,8 +8,8 @@ set shell := ["powershell.exe", "-NoProfile", "-Command"]
 default:
     @just --list
 
-# ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · clippy ต้องเป็นศูนย์ (ฐาน scripts/clippy-baseline.json) · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
-check: guard fmt-edit clippy test
+# ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · Rust กับหน้าจอคุยตรงกัน · clippy ต้องเป็นศูนย์ (ฐาน scripts/clippy-baseline.json) · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
+check: guard contract fmt-edit clippy test
 
 # ราวกั้น Rust ตัวนับป้าย allow ต่อไฟล์ ไม่กี่วินาที
 guard:
@@ -55,6 +55,14 @@ deps: audit
     . '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}\src-tauri'; cargo deny check licenses bans sources
     . '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}\src-tauri'; cargo machete
 
+# ถามรุ่นล่าสุดของเครื่องมือทุกตัวจากที่ทางการ ออกเน็ต อ่านอย่างเดียว รันเมื่อพี่กันสั่ง (BUGS ข้อ 729.2)
+new-versions:
+    node scripts/new-versions.mjs
+
+# Rust กับหน้าจอคุยตรงกันไหม ชื่อคำสั่ง ช่องที่ส่ง ช่องที่รอ อยู่ใน check กับ ui (BUGS ข้อ 729.2)
+contract:
+    node scripts/check-contract.mjs
+
 # โค้ด Rust ส่วนไหนเทสไม่เคยวิ่งผ่าน ผลเป็นหน้าเว็บใน src-tauri/target/llvm-cov · ก่อนออกรุ่นใหญ่ ปิดโปรแกรมก่อน
 cov:
     node scripts/heavy-guard.mjs --full -- powershell.exe -NoProfile -Command ". '{{justfile_directory()}}\dev.ps1' | Out-Null; Set-Location '{{justfile_directory()}}\src-tauri'; cargo llvm-cov --html"
@@ -64,12 +72,22 @@ mutants *point:
     node scripts/mutants.mjs {{point}}
 
 # รันทุกครั้งที่แก้หน้าจอ เฉพาะไฟล์ที่แก้ในงานนั้น · จัดบรรทัด จับโค้ดน่าสงสัย ตัวนับที่ห้ามเพิ่ม และชนิดข้อมูล (BUGS ข้อ 726)
-ui: fmt-ui-fix lint-ui debt-ui
+ui: fmt-ui-fix lint-ui debt-ui contract test-ui
     npx tsc --noEmit -p .
 
 # จับโค้ดน่าสงสัยเฉพาะไฟล์หน้าจอกับสคริปต์ที่แก้ในงานนี้ เหมือน clippy ของ Rust (BUGS ข้อ 722.3)
 lint-ui:
     node scripts/lint-edited-ui.mjs
+    node scripts/check-no-popup.mjs
+    node scripts/check-stale-selectors.mjs
+
+# เทสตัวคิดฝั่งหน้าจอด้วย Vitest เฉพาะเทสที่เกี่ยวกับไฟล์ที่แก้ (BUGS ข้อ 729.2)
+test-ui:
+    node scripts/test-edited-ui.mjs
+
+# เทสตัวคิดฝั่งหน้าจอทุกไฟล์
+test-ui-all:
+    npx vitest run
 
 # จับโค้ดน่าสงสัยทั้งโปรเจกต์ รันก่อนออกรุ่น
 lint-ui-all:

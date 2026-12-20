@@ -25,8 +25,8 @@ guard();
 const SRC = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv";
 const AUD = "D:/movie-shelf/test-media/สร้าง/เสียงซับ";
 const TMP = "D:/dev/tmp/ชั้นชุด113";
-const MOVIE = `${TMP}/ฉากตัด (2025).mkv`;
-const LATE = `${TMP}/ภาพเริ่มช้า.mkv`;
+const MOVIE = `${TMP}/ฉากตัด (2025).mkv`.replaceAll("/", "\\");
+const LATE = `${TMP}/ภาพเริ่มช้า.mkv`.replaceAll("/", "\\");
 const SHOT = "docs/report-2026-11-14/ชุด113";
 const FF = "D:/movie-shelf/src-tauri/tools/ffmpeg.exe";
 const FP = "D:/movie-shelf/src-tauri/tools/ffprobe.exe";
@@ -76,7 +76,7 @@ try {
       return { en: w?.innerText ?? '', op: w ? getComputedStyle(w).opacity : '0', h: Math.round(r.height), nw: Math.round(r.width), ww: wr ? Math.ceil(w.scrollWidth) : 0, wl: wr ? Math.round(wr.left - r.left) : 0, wr: wr ? Math.round(r.right - wr.right) : 0,
         overCnt: !!(wr && cr && !(cr.bottom <= wr.top || cr.top >= wr.bottom || cr.right <= wr.left || cr.left >= wr.right)), iconAbove: !!(wr && sr && sr.bottom <= wr.top + 1) }; });`);
   const words = sb.map((x) => x.en).join(" ");
-  check("เมนูพับ คำอังกฤษใต้ไอคอนครบทุกปุ่ม", words === "Shelf Poster Link Tracks Subtitle Check Audio Bitrate Info Settings Expand", words);
+  check("เมนูพับ คำอังกฤษใต้ไอคอนครบทุกปุ่ม", words === "Shelf Adult Recent Actresses Watch Frames Gallery Poster Link Tracks Subtitle Check Audio Bitrate Info Settings Expand", words);
   check("คำขึ้นชัด (ทึบเต็ม) ทุกปุ่มตอนพับ", sb.every((x) => x.op === "1"), sb.map((x) => x.op).join(" "));
   check("คำไม่ล้นปุ่ม ทุกคำกว้างไม่เกินปุ่ม", sb.every((x) => x.ww <= x.nw && x.wl >= 0 && x.wr >= 0), sb.map((x) => `${x.en} ${x.ww}/${x.nw}`).join(" "));
   check("คำอยู่ใต้ไอคอน ไม่ทับจุดตัวเลข", sb.every((x) => x.iconAbove && !x.overCnt), sb.filter((x) => !x.iconAbove || x.overCnt).map((x) => x.en).join(" ") || "ครบ");
@@ -87,13 +87,13 @@ try {
   const wide = await q(`return [...document.querySelectorAll('.side .nav')].map((n) => { const w = n.querySelector('.naven'); return [getComputedStyle(w).visibility, Math.round(n.getBoundingClientRect().height)]; })`);
   // ตอนกางสูง 42 มาแต่เดิม (ระยะบนล่าง 9 กับบรรทัด 24) ตอนพับต้องเท่ากัน กดย่อขยายแล้วปุ่มไม่กระโดด
   check("เมนูกาง ซ่อนคำอังกฤษ ปุ่มสูงเท่าตอนพับ ไม่กระโดด", wide.every(([v, h]) => v === "hidden" && h === miniH), `พับ ${miniH} กาง ${JSON.stringify(wide.slice(0, 3))}`);
-  const gear = await q("return document.querySelector('.side .nav[aria-label=\"ตั้งค่า\"] svg path')?.getAttribute('d')?.slice(0, 12)");
-  check("ไอคอนตั้งค่าในเมนูซ้ายเป็นฟันเฟือง", gear === "M18.86 10.16", gear);
+  const gear = await q("return document.querySelector('.side .nav[aria-label=\"ตั้งค่า\"] svg path')?.getAttribute('d') ?? ''");
+  check("ไอคอนตั้งค่าในเมนูซ้ายเป็นฟันเฟือง", ["M18.86 10.16", "M9.671 4.136"].some((d) => gear.startsWith(d)), gear.slice(0, 12));
   await c.shotRect(`${SHOT}/02-ไอคอนฟันเฟือง.png`, 0, 30, 210, 600);
   if (wasMini) { await c.click(".navtoggle"); await sleep(600); }
 
   /* ---------------------------------------------------------------- 113 หน้าแก้ซับ */
-  await nav("ซับไตเติล"); await sleep(400);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(400);
   await q(`try { localStorage.setItem('se-vauto', '0'); } catch {} window.__subClear(); window.__subOpen(${JSON.stringify(MOVIE)}); return 1;`);
   check("เปิดสำเนาหนังทดสอบ อ่านเวลาเฟรมเสร็จ", await waitFor("return / - \\d+$/.test(document.querySelector('[data-vpos]')?.innerText ?? '')", 25000));
   if (await q("return document.querySelector('[data-vauto]')?.getAttribute('aria-pressed') === 'true'")) await c.click("[data-vauto]");
@@ -199,7 +199,7 @@ try {
   // ปุ่มตั้งค่า พาไปหน้าตั้งค่า แล้วกลับมาหน้าแก้ซับ เอกสารยังเปิดอยู่
   await tb("options");
   check("ปุ่มตั้งค่า พาไปหน้าตั้งค่า", await waitFor("return getComputedStyle(document.querySelector('[data-pageslot=settings]')).display !== 'none'", 5000));
-  await nav("ซับไตเติล"); await sleep(500);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(500);
   check("กลับหน้าแก้ซับ เอกสารเดิมยังเปิดอยู่", await q("return !!document.querySelector('[data-se-gridbar]') && !!window.__subEdit.get().doc"));
 
   // แถบเลื่อนเวลา

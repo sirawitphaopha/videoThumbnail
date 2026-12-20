@@ -22,7 +22,22 @@ const defaults: Settings = {
   showDots: true,
   showFrames: false,
   graphZoomAll: false,
-  graphImg: { width: 2560, format: "png", bits: 8, gray: false, dpi: 300, quality: 92, subsampling: "444", compress: "default", title: true, nameGraph: true, dirMode: "beside", dir: "", ask: true, transparent: false },
+  graphImg: {
+    width: 2560,
+    format: "png",
+    bits: 8,
+    gray: false,
+    dpi: 300,
+    quality: 92,
+    subsampling: "444",
+    compress: "default",
+    title: true,
+    nameGraph: true,
+    dirMode: "beside",
+    dir: "",
+    ask: true,
+    transparent: false,
+  },
   playerPath: "",
   players: [],
   sidebarCollapsed: false,
@@ -55,7 +70,7 @@ export async function mock<T>(cmd: string, args?: Record<string, unknown>): Prom
         { name: "mkvpropedit", ok: true, version: "mkvpropedit v103.0 (จำลอง)" },
         { name: "ffmpeg", ok: true, version: "ffmpeg 9.1 (จำลอง)" },
         { name: "ffprobe", ok: true, version: "ffprobe 9.1 (จำลอง)" },
-        { name: "MediaInfo", ok: true, version: "MediaInfo 26.10 (จำลอง)" },
+        { name: "MediaInfo", ok: true, version: "MediaInfo 26.12 (จำลอง)" },
       ] as T;
     case "running_jobs":
       return 0 as T;
@@ -68,13 +83,34 @@ export async function mock<T>(cmd: string, args?: Record<string, unknown>): Prom
     case "set_rating":
       return undefined as T;
     case "list_players":
-      return { players: [{ path: "C:\\Program Files (x86)\\K-Lite Codec Pack\\MPC-HC64\\mpc-hc64.exe", name: "MPC-HC", exists: true, added: false, isDefault: true }, { path: "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe", name: "VLC", exists: true, added: false, isDefault: false }], systemDefault: false } as T;
+      return {
+        players: [
+          {
+            path: "C:\\Program Files (x86)\\K-Lite Codec Pack\\MPC-HC64\\mpc-hc64.exe",
+            name: "MPC-HC",
+            exists: true,
+            added: false,
+            isDefault: true,
+          },
+          {
+            path: "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
+            name: "VLC",
+            exists: true,
+            added: false,
+            isDefault: false,
+          },
+        ],
+        systemDefault: false,
+      } as T;
     case "clipboard_text":
       return "" as T;
     case "drive_free":
       return { free: 412e9, drive: "D" } as T;
     case "drive_space":
-      return [{ root: "C:\\", total: 256e9, free: 18e9, folders: [], app: true }, { root: "D:\\", total: 1e12, free: 412e9, folders: (args?.folders as string[]) ?? [], app: false }] as T;
+      return [
+        { root: "C:\\", total: 256e9, free: 18e9, folders: [], app: true },
+        { root: "D:\\", total: 1e12, free: 412e9, folders: (args?.folders as string[]) ?? [], app: false },
+      ] as T;
     case "check_running":
     case "extract_running":
     case "hash_running":

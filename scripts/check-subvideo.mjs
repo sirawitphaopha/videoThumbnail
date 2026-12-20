@@ -6,7 +6,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv";
+const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv".replaceAll("/", "\\");
 const TMP = "D:/dev/tmp/ชั้นแก้ซับวิดีโอ";
 const SHOT = "docs/report-2026-11-13/แก้ซับ-ขั้น4";
 rmSync(TMP, { recursive: true, force: true });
@@ -55,11 +55,10 @@ const imgScene = () => q(`const i = document.querySelector('[data-vframe] img');
 
 await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 try {
-  try { localStorage; } catch { /* ไม่มีในฝั่ง node */ }
   await q("try { localStorage.removeItem('se-vzoom'); localStorage.setItem('se-vauto', '1'); localStorage.removeItem('se-vhidekeys'); localStorage.removeItem('se-dummy'); } catch {} return 1;");
   await q("location.reload(); return 1;").catch(() => {});
   await sleep(2500);
-  await nav("ซับไตเติล"); await sleep(300);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(300);
   await q("window.__subClear(); window.__subOpen(" + JSON.stringify(MOVIE) + "); return 1;");
   check("เปิดหนังทดสอบแล้วหน้าแก้ซับขึ้น", await waitFor("return !!document.querySelector('[data-se-text]')", 20000));
   check("อ่านเวลาของทุกเฟรมเสร็จ ช่องเวลาขึ้นเลขเฟรม", await waitFor("return / - \\d+$/.test(document.querySelector('[data-vpos]')?.innerText ?? '')", 20000), await pos());

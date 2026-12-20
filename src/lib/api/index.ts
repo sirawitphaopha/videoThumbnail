@@ -4,10 +4,6 @@
 import { call } from "./core";
 import { DriveSpace, LibraryReply, LoadedFrom, Movie, RenameProblem, Settings, ToolCheck } from "./types";
 
-
-
-
-
 // ส่งต่อทุกชื่อของไฟล์ย่อย ไฟล์อื่นในโปรแกรม import จาก src/lib/api ที่เดียวเหมือนเดิม (แบ่งไฟล์ขั้น 6.1) · call ไม่ส่งต่อ ใช้ได้เฉพาะในโฟลเดอร์นี้
 export { inApp } from "./core";
 export * from "./ocr";
@@ -17,14 +13,15 @@ export * from "./poster";
 export * from "./link";
 export * from "./av";
 export * from "./subs";
+export * from "./subdoc";
+export * from "./video";
+export * from "./subpic";
 export * from "./info";
 export * from "./graph";
 export * from "./check";
 export * from "./grab";
 export * from "./jav";
 export * from "./tips";
-
-
 
 export const api = {
   getSettings: () => call<{ settings: Settings; loadedFrom: LoadedFrom; recoveredFolders?: number }>("get_settings"),
@@ -80,4 +77,3 @@ export const logApi = {
 };
 export type LogDay = { name: string; lines: number; bytes: number };
 export type LogRow = { time: string; kind: string; what: string; detail: string };
-

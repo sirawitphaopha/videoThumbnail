@@ -31,15 +31,25 @@ pub struct EncInfo {
 }
 
 fn s(v: &Value, k: &str) -> Option<String> {
-    v[k].as_str().map(str::trim).filter(|x| !x.is_empty()).map(String::from)
+    v[k].as_str()
+        .map(str::trim)
+        .filter(|x| !x.is_empty())
+        .map(String::from)
 }
 
 /// เลขหลังตัวเลือก เช่น "-V 0" หรือ "-V0" ได้ 0
 fn opt_num(settings: &str, flag: &str) -> Option<String> {
     let parts: Vec<&str> = settings.split_whitespace().collect();
     for (i, p) in parts.iter().enumerate() {
-        if *p == flag { return parts.get(i + 1).map(|x| x.to_string()); }
-        if let Some(rest) = p.strip_prefix(flag) && !rest.is_empty() && rest.chars().next().is_some_and(|c| c.is_ascii_digit()) { return Some(rest.to_string()); }
+        if *p == flag {
+            return parts.get(i + 1).map(|x| x.to_string());
+        }
+        if let Some(rest) = p.strip_prefix(flag)
+            && !rest.is_empty()
+            && rest.chars().next().is_some_and(|c| c.is_ascii_digit())
+        {
+            return Some(rest.to_string());
+        }
     }
     None
 }
@@ -51,34 +61,67 @@ pub fn hint_of(format: &str, e: &EncInfo) -> Option<String> {
     let set = e.settings.clone().unwrap_or_default();
     let low = |x: &str| x.to_lowercase();
     if lib.starts_with("LAME") {
-        if let Some(v) = opt_num(&set, "-V") { return Some(format!("LAME โหมด VBR ระดับ V{v}")); }
-        if let Some(b) = opt_num(&set, "--abr") { return Some(format!("LAME โหมด ABR {b} kbps")); }
-        if let Some(b) = opt_num(&set, "-b") && (e.mode.as_deref() == Some("CBR") || set.contains("--cbr")) { return Some(format!("LAME โหมด CBR {b} kbps")); }
-        return Some(match e.mode.as_deref() { Some("VBR") => "LAME โหมด VBR".into(), Some("CBR") => "LAME โหมด CBR".into(), _ => "LAME".into() });
+        if let Some(v) = opt_num(&set, "-V") {
+            return Some(format!("LAME โหมด VBR ระดับ V{v}"));
+        }
+        if let Some(b) = opt_num(&set, "--abr") {
+            return Some(format!("LAME โหมด ABR {b} kbps"));
+        }
+        if let Some(b) = opt_num(&set, "-b")
+            && (e.mode.as_deref() == Some("CBR") || set.contains("--cbr"))
+        {
+            return Some(format!("LAME โหมด CBR {b} kbps"));
+        }
+        return Some(match e.mode.as_deref() {
+            Some("VBR") => "LAME โหมด VBR".into(),
+            Some("CBR") => "LAME โหมด CBR".into(),
+            _ => "LAME".into(),
+        });
     }
-    if format == "MPEG Audio" && !lib.is_empty() { return Some(format!("ไม่ได้มาจาก LAME ({lib})")); }
+    if format == "MPEG Audio" && !lib.is_empty() {
+        return Some(format!("ไม่ได้มาจาก LAME ({lib})"));
+    }
     if format == "AAC" {
-        if low(&app).contains("qaac") { return Some("qaac ใช้เอนจินของ Apple".into()); }
-        if low(&app).contains("itunes") || low(&lib).contains("itunes") { return Some("iTunes ใช้เอนจินของ Apple".into()); }
-        if low(&app).contains("fdk") || low(&lib).contains("fdk") { return Some("FDK AAC".into()); }
-        if low(&app).contains("nero") || low(&lib).contains("nero") { return Some("Nero AAC".into()); }
-        if lib.starts_with("Lavc") || lib.starts_with("Lavf") || low(&app).starts_with("lavf") { return Some("ตัวเข้ารหัสในตัวของ ffmpeg".into()); }
+        if low(&app).contains("qaac") {
+            return Some("qaac ใช้เอนจินของ Apple".into());
+        }
+        if low(&app).contains("itunes") || low(&lib).contains("itunes") {
+            return Some("iTunes ใช้เอนจินของ Apple".into());
+        }
+        if low(&app).contains("fdk") || low(&lib).contains("fdk") {
+            return Some("FDK AAC".into());
+        }
+        if low(&app).contains("nero") || low(&lib).contains("nero") {
+            return Some("Nero AAC".into());
+        }
+        if lib.starts_with("Lavc") || lib.starts_with("Lavf") || low(&app).starts_with("lavf") {
+            return Some("ตัวเข้ารหัสในตัวของ ffmpeg".into());
+        }
     }
     if format == "FLAC" {
-        if low(&lib).contains("libflac") { return Some("ตัวเข้ารหัส FLAC ต้นฉบับ".into()); }
-        if lib.starts_with("Lavf") || lib.starts_with("Lavc") { return Some("ผ่าน ffmpeg".into()); }
+        if low(&lib).contains("libflac") {
+            return Some("ตัวเข้ารหัส FLAC ต้นฉบับ".into());
+        }
+        if lib.starts_with("Lavf") || lib.starts_with("Lavc") {
+            return Some("ผ่าน ffmpeg".into());
+        }
     }
     None
 }
 
 /// ร่องรอยของแทร็กเสียงหนึ่งแทร็ก · general คือส่วน General ของไฟล์ (โปรแกรมที่สร้างไฟล์มักอยู่ที่นั่น)
 pub fn enc_info(general: &Value, t: &Value) -> EncInfo {
-    let library = match (s(t, "Encoded_Library_Name"), s(t, "Encoded_Library_Version")) {
+    let library = match (
+        s(t, "Encoded_Library_Name"),
+        s(t, "Encoded_Library_Version"),
+    ) {
         (Some(n), Some(v)) => Some(format!("{n} {v}")),
         _ => s(t, "Encoded_Library"),
     };
     // MediaInfo เขียนช่องที่ไม่ใช่ช่องมาตรฐานไว้ใต้ extra
-    let md5 = s(t, "MD5_Unencoded").or_else(|| t["extra"]["MD5_Unencoded"].as_str().map(String::from)).map(|m| m.to_lowercase());
+    let md5 = s(t, "MD5_Unencoded")
+        .or_else(|| t["extra"]["MD5_Unencoded"].as_str().map(String::from))
+        .map(|m| m.to_lowercase());
     let mut e = EncInfo {
         library,
         settings: s(t, "Encoded_Library_Settings"),
@@ -97,12 +140,27 @@ pub async fn audio_encoder_info(app: AppHandle, path: String) -> Result<Vec<EncI
     let tools = tools_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let p = PathBuf::from(&path);
-        let out = run_tool_timeout(&tools, "MediaInfo", [OsStr::new("--Output=JSON"), p.as_os_str()], Duration::from_secs(60))?;
-        let j: Value = serde_json::from_slice(&out.stdout).map_err(|_| "อ่านผลของ MediaInfo ไม่ได้".to_string())?;
+        let out = run_tool_timeout(
+            &tools,
+            "MediaInfo",
+            [OsStr::new("--Output=JSON"), p.as_os_str()],
+            Duration::from_secs(60),
+        )?;
+        let j: Value = serde_json::from_slice(&out.stdout)
+            .map_err(|_| "อ่านผลของ MediaInfo ไม่ได้".to_string())?;
         let tracks = j["media"]["track"].as_array().cloned().unwrap_or_default();
-        let general = tracks.iter().find(|t| t["@type"] == "General").cloned().unwrap_or(Value::Null);
-        Ok(tracks.iter().filter(|t| t["@type"] == "Audio").map(|t| enc_info(&general, t)).collect())
-    }).await.map_err(|e| e.to_string())?
+        let general = tracks
+            .iter()
+            .find(|t| t["@type"] == "General")
+            .cloned()
+            .unwrap_or(Value::Null);
+        Ok(super::programs::audio_tracks(&tracks)
+            .into_iter()
+            .map(|t| enc_info(&general, t))
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -115,17 +173,38 @@ pub struct FlacCheck {
 
 /// แปลผลของ flac -t · ok คือ flac จบด้วยสำเร็จ · stderr คือข้อความของ flac
 pub fn read_flac_test(ok: bool, stderr: &str) -> (String, String) {
-    let lines: Vec<&str> = stderr.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = stderr
+        .split(['\r', '\n'])
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
     let low = stderr.to_lowercase();
     // ดูว่า flac ถอดจบปกติก่อน แล้วค่อยดูเรื่อง MD5 · เดิมเช็กคำเตือนไม่มี MD5 ก่อน ไฟล์ที่ไม่ฝัง MD5 แล้วถอดล้มกลางทาง
     // ขึ้นว่า ถอดเสียงทั้งไฟล์ผ่าน ผลตรวจโกหก (AUDIT-2026-12-12 ข้อ 5 · BUGS ข้อ 436.5)
-    let no_md5 = low.contains("cannot check md5") || low.contains("md5 signature was unset") || low.contains("unset in the streaminfo");
+    let no_md5 = low.contains("cannot check md5")
+        || low.contains("md5 signature was unset")
+        || low.contains("unset in the streaminfo");
     if ok && no_md5 {
-        return ("nomd5".into(), "หัวไฟล์ไม่ได้ฝัง MD5 ไว้ ส่วนการถอดเสียงทั้งไฟล์ผ่าน".into());
+        return (
+            "nomd5".into(),
+            "หัวไฟล์ไม่ได้ฝัง MD5 ไว้ ส่วนการถอดเสียงทั้งไฟล์ผ่าน".into(),
+        );
     }
-    if ok { return ("ok".into(), "ถอดเสียงทั้งไฟล์มาเทียบแล้ว".into()); }
-    let why = lines.iter().rev().find(|l| l.to_lowercase().contains("error") || l.to_lowercase().contains("mismatch")).or(lines.last()).copied().unwrap_or("flac ถอดไฟล์ไม่ได้");
-    let head = if low.contains("mismatch") { "เสียงเปลี่ยนไปจากตอนเข้ารหัส" } else { "ถอดเสียงไม่ได้ทั้งไฟล์ ไฟล์อาจเสีย" };
+    if ok {
+        return ("ok".into(), "ถอดเสียงทั้งไฟล์มาเทียบแล้ว".into());
+    }
+    let why = lines
+        .iter()
+        .rev()
+        .find(|l| l.to_lowercase().contains("error") || l.to_lowercase().contains("mismatch"))
+        .or(lines.last())
+        .copied()
+        .unwrap_or("flac ถอดไฟล์ไม่ได้");
+    let head = if low.contains("mismatch") {
+        "เสียงเปลี่ยนไปจากตอนเข้ารหัส"
+    } else {
+        "ถอดเสียงไม่ได้ทั้งไฟล์ ไฟล์อาจเสีย"
+    };
     ("bad".into(), format!("{head}  {why}"))
 }
 

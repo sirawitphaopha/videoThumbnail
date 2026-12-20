@@ -41,7 +41,7 @@ const cursor = await q(`return document.querySelector('${G} [data-psdcursor]')?.
 check("ข้อ 16 ป้ายใต้แถบบนบอก เฉลี่ยทั้งไฟล์ · ช่องตำแหน่งชี้ตอนไม่ได้ชี้บอกให้ชี้ ไม่ค้าง 1,000 Hz", /เฉลี่ยทั้งไฟล์/.test(cap ?? "") && /ชี้ที่กราฟ/.test(cursor ?? ""), JSON.stringify({ cap, cursor }));
 await q(`[...document.querySelectorAll('${G} .plothead button')].find((x) => x.innerText.trim() === '10 วินาที')?.click()`); await sleep(1500);
 const cap2 = await q(`return document.querySelector('${G} .ovrul span:nth-child(2)')?.innerText`);
-check("ข้อ 16 เลือกช่วง 10 วินาที ป้ายบอก ช่วงที่เอามาเฉลี่ย ตามช่วงจริง", /ช่วงที่เอามาเฉลี่ย .+ ถึง .+/.test(cap2 ?? ""), cap2);
+check("ข้อ 16 เลือกช่วง 10 วินาที ป้ายบอก ช่วงที่เอามาเฉลี่ย ตามช่วงจริง", /ช่วงที่เอามาเฉลี่ย .+( ถึง |–).+/.test(cap2 ?? ""), cap2);
 await q(`[...document.querySelectorAll('${G} .plothead button')].find((x) => x.innerText.trim() === 'ทั้งไฟล์')?.click()`); await sleep(1200);
 await q(`document.querySelector('${G} [data-psdhzoom] [aria-label="ซูมแกนความถี่เข้า"]')?.click()`); await sleep(500);
 const rng = await q(`return document.querySelector('${G} [data-psdhzrange]')?.innerText`);

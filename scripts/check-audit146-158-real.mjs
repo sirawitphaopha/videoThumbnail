@@ -4,7 +4,7 @@
 // 158 กดรวมไฟล์แล้วชี้การ์ดวิธีระหว่างรอ การ์ดที่กดไม่ได้ทั้งตัวที่เลือกและไม่ได้เลือกคงหน้าตาเดิม
 // ใช้: เปิด scripts/dev-app.ps1 ก่อน แล้ว node scripts/check-audit146-158-real.mjs
 // ทำหนังแทร็กเยอะด้วย mkvmerge กับลอกหนัง 4K ทดสอบไป D:\dev\tmp\ชั้นเทสแทร็ก ตั้งไฟล์เดิมเป็นเก็บไว้ชั่วคราว คืนค่าตั้งแล้วลบโฟลเดอร์ตอนจบ
-import { mkdirSync, rmSync, copyFileSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
@@ -84,7 +84,8 @@ try {
   for (const m of ["merge", "pair", "extract"]) { if (!(await isWorking())) break; const v = await idleHover(m); if (await isWorking()) r[m] = v; }
   const still = Object.keys(r).length === 3 ? "working" : await ev(() => document.querySelector("[data-run]")?.dataset.run);
   const dis = await ev(() => [...document.querySelectorAll(".avm-card")].map((x) => x.dataset.mode + ":" + x.getAttribute("aria-disabled")));
-  console.log("   158 ระหว่างรวม", JSON.stringify({ working, still, dis }));
+  const why = still === "failed" ? await ev(() => document.querySelector("[data-run]")?.innerText.replace(/\s+/g, " ").slice(0, 400)) : "";
+  console.log("   158 ระหว่างรวม", JSON.stringify({ working, still, dis, why }));
   check("158 ตอนว่าง การ์ดวิธีที่กดได้ ชี้แล้วเปลี่ยนหน้าตา (ตัวตรวจจับการเปลี่ยนได้จริง)", idlePair[0] !== idlePair[1], JSON.stringify(idlePair));
   check("AUDIT 158 ระหว่างรวมไฟล์ ชี้การ์ดวิธีทั้งตัวที่เลือกและไม่ได้เลือกแล้วหน้าตาคงเดิม", working && still === "working" && Object.values(r).every(([a, h]) => a === h), JSON.stringify({ still, r }));
   await waitFor(() => /done|failed/.test(document.querySelector("[data-run]")?.dataset.run ?? ""), 180000);

@@ -25,8 +25,14 @@ fn jpeg_size_reads_sof() {
 
 #[test]
 fn label_number_and_keywords() {
-    assert_eq!(label_number("STAR-835"), Some(("STAR".into(), "835".into())));
-    assert_eq!(label_number("kmds00078"), Some(("KMDS".into(), "00078".into())));
+    assert_eq!(
+        label_number("STAR-835"),
+        Some(("STAR".into(), "835".into()))
+    );
+    assert_eq!(
+        label_number("kmds00078"),
+        Some(("KMDS".into(), "00078".into()))
+    );
     assert_eq!(label_number("010123-001"), None);
     assert_eq!(label_number("FC2-PPV-1"), None);
     assert_eq!(avch_keywords("KMDS", "78"), vec!["KMDS-78", "KMDS-00078"]);
@@ -38,21 +44,43 @@ const XC_PAGE: &str = r#"<span id="hinban">STAR835</span><img src="//faws.xcity.
 
 #[test]
 fn xcity_links_and_spread() {
-    assert_eq!(xcity_search_url("STAR", "835"), "https://xcity.jp/result_published/?genre=%2Fresult_published%2F&q=STAR835&sg=main&num=30");
-    assert_eq!(xcity_detail_links(XC_LIST), vec!["https://xcity.jp/avod/detail/?id=118151", "https://xcity.jp/avod/detail/?id=2", "https://xcity.jp/avod/detail/?id=3"]);
+    assert_eq!(
+        xcity_search_url("STAR", "835"),
+        "https://xcity.jp/result/?q=STAR835&num=30"
+    );
+    assert_eq!(
+        xcity_detail_links(XC_LIST),
+        vec![
+            "https://xcity.jp/avod/detail/?id=118151",
+            "https://xcity.jp/avod/detail/?id=2",
+            "https://xcity.jp/avod/detail/?id=3"
+        ]
+    );
     assert!(xcity_detail_links("<div>no result box</div>").is_empty());
-    assert_eq!(xcity_spread(XC_PAGE, "STAR", "835").as_deref(), Some("https://fs.xcity.jp/imgsrc/image/maker/sod/star835/b_1.jpg"));
+    assert_eq!(
+        xcity_spread(XC_PAGE, "STAR", "835").as_deref(),
+        Some("https://fs.xcity.jp/imgsrc/image/maker/sod/star835/b_1.jpg")
+    );
     // เลขสินค้าไม่ตรงไม่เอารูป
     assert_eq!(xcity_spread(XC_PAGE, "STAR", "836"), None);
-    assert_eq!(xcity_spread(&XC_PAGE.replace("b_1.jpg", "b_1"), "STAR", "835").as_deref(), Some("https://faws.xcity.jp/package-b/large/image/maker/sod/star835/b_1"));
+    assert_eq!(
+        xcity_spread(&XC_PAGE.replace("b_1.jpg", "b_1"), "STAR", "835").as_deref(),
+        Some("https://faws.xcity.jp/package-b/large/image/maker/sod/star835/b_1")
+    );
 }
 
 #[test]
 fn avchannel_site_id_and_cover() {
     let page = r#"<a href="/c/KMDS-00079/">x</a><a href="/c/KMDS-00078/">y</a>"#;
-    assert_eq!(avch_site_id(page, "KMDS", "78").as_deref(), Some("KMDS-00078"));
+    assert_eq!(
+        avch_site_id(page, "KMDS", "78").as_deref(),
+        Some("KMDS-00078")
+    );
     assert_eq!(avch_site_id(page, "KMDS", "80"), None);
-    assert_eq!(avch_cover("KMDS-00078"), "https://img2.av-channel.com/pict/K/KMDS-00078/P/pac_a.jpg");
+    assert_eq!(
+        avch_cover("KMDS-00078"),
+        "https://img2.av-channel.com/pict/K/KMDS-00078/P/pac_a.jpg"
+    );
 }
 
 /// ข้อ 552 กล่องผลค้นหามีกล่องย่อยซ้อน · เจอ SOS ก่อน SOF คืนว่าง · ลิงก์รูปมี ?v=1
@@ -64,6 +92,64 @@ fn hires_nested_div_sos_and_query() {
     b.extend(jpeg(0xC0, 800, 538).into_iter().skip(2));
     assert_eq!(jpeg_size(&b), None, "เจอข้อมูลภาพก่อนขนาด เลิก");
     let page = r#"<span id="hinban">STAR835</span><a href="//faws.xcity.jp/package-b/large/image/maker/sod/star835/b_1.jpg?v=1">"#;
-    assert_eq!(xcity_spread(page, "star", "835").as_deref(), Some("https://fs.xcity.jp/imgsrc/image/maker/sod/star835/b_1.jpg"));
-    assert_eq!(avch_cover(" kmds-00078 "), "https://img2.av-channel.com/pict/K/KMDS-00078/P/pac_a.jpg");
+    assert_eq!(
+        xcity_spread(page, "star", "835").as_deref(),
+        Some("https://fs.xcity.jp/imgsrc/image/maker/sod/star835/b_1.jpg")
+    );
+    assert_eq!(
+        avch_cover(" kmds-00078 "),
+        "https://img2.av-channel.com/pict/K/KMDS-00078/P/pac_a.jpg"
+    );
+}
+
+/// ข้อ 738 ลิงก์ปกปกติของ FANZA เปลี่ยนเป็นที่เก็บรูปใหญ่ · เว็บอื่นกับปกเล็กไม่แตะ
+#[test]
+fn fanza_big_maps_both_shelves() {
+    assert_eq!(
+        fanza_big("https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001pl.jpg?v=1").as_deref(),
+        Some("https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001pl.jpg")
+    );
+    assert_eq!(
+        fanza_big("http://pics.dmm.co.jp/mono/movie/adult/1start290/1start290pl.jpg").as_deref(),
+        Some("https://awsimgsrc.dmm.co.jp/pics_dig/mono/movie/1start290/1start290pl.jpg")
+    );
+    assert_eq!(
+        fanza_big("https://pics.dmm.co.jp/digital/video/a/aps.jpg"),
+        None
+    );
+    assert_eq!(fanza_big("https://c0.jdbstatic.com/covers/a/apl.jpg"), None);
+}
+
+/// ข้อ 738.2 ขนาดจริงที่เว็บตอบ ปกทั้งกล่องใช้ได้ หน้าปกแนวตั้งกับรูป 800 จุดไม่เอา
+#[test]
+fn only_wide_spreads_count_as_hires() {
+    assert!(
+        is_big_spread((3557, 2521)) && is_big_spread((2184, 1468)) && is_big_spread((1280, 860))
+    );
+    assert!(!is_big_spread((1778, 2522)) && !is_big_spread((800, 537)));
+}
+
+/// ถามเว็บจริงครบสามที่ · ออกเน็ต จึงรันเฉพาะตอนสั่ง `cargo test hires_live -- --ignored` (BUGS ข้อ 738.2)
+#[test]
+#[ignore = "ออกเน็ตไปถามเว็บจริง"]
+fn hires_live_sites_still_answer() {
+    let known = "https://pics.dmm.co.jp/digital/video/1start00290/1start00290pl.jpg";
+    let start = hires_covers("START-290", &[known], "", &[], true);
+    assert_eq!(
+        start.iter().map(|x| x.0).collect::<Vec<_>>(),
+        ["FANZA รูปใหญ่", "av-channel"],
+        "{start:?}"
+    );
+    let star = hires_covers(
+        "STAR-835",
+        &["https://pics.dmm.co.jp/digital/video/1star00835/1star00835pl.jpg"],
+        "",
+        &[],
+        true,
+    );
+    assert_eq!(
+        star.iter().map(|x| x.0).collect::<Vec<_>>(),
+        ["XCITY"],
+        "{star:?}"
+    );
 }

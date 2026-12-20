@@ -5,11 +5,11 @@
    กล่องอยู่ชั้นบนสุดของหน้า (portal) เพราะหน้าต่างแผงตัดของที่ล้นขอบ */
 import { Swap } from "./icons";
 import { Info as LuInfo } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { visibleTop } from "../lib/popupFit";
 import { ABBR, ABBR_RE, type Tip } from "../lib/codecAdv";
-import { IcClose } from "./icons";
+import { IbCrop, IbNext, IbSnapEnd, IbTick, IcClose, IcUnknown } from "./icons";
 import { keepNodes, thaiKeep } from "./ui";
 import { liveTip, onTipsChange, tipsVersion } from "../lib/tips";
 
@@ -33,7 +33,11 @@ export function abbrer(expand = true) {
     // หน่วยหลังตัวเลข · คำอื่นหลังตัวเลขตัดบรรทัดได้ ไม่งั้นต่อกันยาวเป็นก้อนเดียว
     // ch ท้ายเลขช่องเสียง (5.1 ch) กับหน่วยที่ขาด (AUDIT ข้อ 138)
     const UNIT = /^(kbps|Mbps|kHz|Hz|ms|dB|LUFS|KB|MB|GB|%|ch|px|ช่อง|บิต|วินาที|นาที|fps|เท่า|ระดับ|ครั้ง|เรื่อง)[),]?$/;
-    const toks = (t: string, ab = false): Tok[] => t.split(/(?<!ๆ) +(?!ๆ)/).filter(Boolean).map((w) => ({ w, ab }));
+    const toks = (t: string, ab = false): Tok[] =>
+      t
+        .split(/(?<!ๆ) +(?!ๆ)/)
+        .filter(Boolean)
+        .map((w) => ({ w, ab }));
     const render = (list: Tok[]): ReactNode[] => {
       const groups: Tok[][] = [];
       for (const t of list) {
@@ -43,14 +47,39 @@ export function abbrer(expand = true) {
         else groups.push([t]);
       }
       return groups.flatMap((g, i) => {
-        const inner = g.flatMap((t, j) => [j ? " " : "", t.ab ? <span key={k++} className="ab">{t.w}</span> : t.w]);
+        const inner = g.flatMap((t, j) => [
+          j ? " " : "",
+          t.ab ? (
+            <span key={k++} className="ab">
+              {t.w}
+            </span>
+          ) : (
+            t.w
+          ),
+        ]);
         // ล็อกเฉพาะก้อนที่มีหลายคำ (ตัวเลขกับหน่วย "พอ ๆ กัน" ตัวย่อกับวงเล็บ) คำเดี่ยวตัดที่ขอบคำไทยได้ตามปกติ
         const keep = g.length > 1 || g[0].w.includes(" ");
         // ล็อกแค่คำที่ติดตัวเลขหรือไม้ยมก ไม่ล็อกทั้งวลีไทย · ก้อนที่มีวงเล็บคำเต็มล็อกทั้งก้อน (สั้น)
         // คำที่ไม่มีตัวไทย (ตัวอังกฤษ ตัวเลข) เป็นกล่อง ไม่ถูกถ่างตอนกระจายแบบไทย
-        const node = !keep ? (/[฀-๿]/.test(g[0].w) && !g[0].ab ? <span key={k++} className="phr">{thaiKeep(g[0].w, () => k++)}</span> : <span key={k++} className={/[฀-๿]/.test(g[0].w) ? "phr" : "phr nobr"}>{inner}</span>)
-          : g.some((t) => t.ab) ? <span key={k++} className="phr nobr">{inner}</span>
-          : <span key={k++} className="phr">{keepNodes(g.map((t) => t.w).join(" "), () => k++)}</span>;
+        const node = !keep ? (
+          /[฀-๿]/.test(g[0].w) && !g[0].ab ? (
+            <span key={k++} className="phr">
+              {thaiKeep(g[0].w, () => k++)}
+            </span>
+          ) : (
+            <span key={k++} className={/[฀-๿]/.test(g[0].w) ? "phr" : "phr nobr"}>
+              {inner}
+            </span>
+          )
+        ) : g.some((t) => t.ab) ? (
+          <span key={k++} className="phr nobr">
+            {inner}
+          </span>
+        ) : (
+          <span key={k++} className="phr">
+            {keepNodes(g.map((t) => t.w).join(" "), () => k++)}
+          </span>
+        );
         return i ? [" ", node] : [node];
       });
     };
@@ -71,16 +100,43 @@ export function abbrer(expand = true) {
       list.push(...toks(s.slice(last)));
       const out = render(list);
       // ประโยคเดียวไม่ห่อเป็นก้อน หน้าตาเหมือนเดิม
-      return wrap ? <span key={k++} className="clause">{out}</span> : <span key={k++}>{out}</span>;
+      return wrap ? (
+        <span key={k++} className="clause">
+          {out}
+        </span>
+      ) : (
+        <span key={k++}>{out}</span>
+      );
     };
     return raw.split("\n").flatMap((line, i): ReactNode[] => {
       const cs = line.split(/ {2,}/);
-      return [...(i ? [<br key={k++} />] : []), ...cs.flatMap((c, j): ReactNode[] => (j ? [" ", clause(c, cs.length > 1)] : [clause(c, cs.length > 1)]))];
+      return [
+        ...(i ? [<br key={k++} />] : []),
+        ...cs.flatMap((c, j): ReactNode[] => (j ? [" ", clause(c, cs.length > 1)] : [clause(c, cs.length > 1)])),
+      ];
     });
   };
 }
 
-const INFO = <Swap L={LuInfo} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>} />;
+const INFO = (
+  <Swap
+    L={LuInfo}
+    c={
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6M12 7.5v.5" />
+      </svg>
+    }
+  />
+);
 let closeOpen: (() => void) | null = null;
 
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
@@ -94,7 +150,23 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 /** children กับ btnClass ใช้ของอื่นเป็นปุ่มเปิดแทนไอคอน ⓘ เช่นป้ายนามสกุลในหัวข้อชนิดไฟล์ · noAbbr ไม่ขยายตัวย่อ (BUGS ข้อ 127)
     plain จัดย่อหน้าชิดซ้ายแทนกระจายแบบไทย ใช้กับข้อความดิบของเครื่องมือที่มีชื่อไฟล์ยาว ไม่งั้นตัวอักษรถ่าง (BUGS ข้อ 150)
     wide กล่องกว้างจากปุ่มไปจนชนขอบขวาของหน้าต่าง ใช้กับคำอธิบายยาวหลายหัวข้อ เลื่อนน้อยลง (BUGS ข้อ 236.4.1) */
-export default function InfoTip({ title: title0, tip: tip0, children, btnClass, noAbbr, plain, wide }: { title: string; tip: Tip; children?: ReactNode; btnClass?: string; noAbbr?: boolean; plain?: boolean; wide?: boolean }) {
+export default function InfoTip({
+  title: title0,
+  tip: tip0,
+  children,
+  btnClass,
+  noAbbr,
+  plain,
+  wide,
+}: {
+  title: string;
+  tip: Tip;
+  children?: ReactNode;
+  btnClass?: string;
+  noAbbr?: boolean;
+  plain?: boolean;
+  wide?: boolean;
+}) {
   // หัวกล่องในทะเบียนหมายเหตุชนะหัวที่หน้าส่งมา แก้ที่หน้าตั้งค่าหมายเหตุแล้วกล่องจริงเปลี่ยนตาม (BUGS ข้อ 490)
   useSyncExternalStore(onTipsChange, tipsVersion);
   const tip = liveTip(tip0);
@@ -104,29 +176,53 @@ export default function InfoTip({ title: title0, tip: tip0, children, btnClass, 
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const gliding = useRef(false);
-  const close = useRef(() => { setOpen(false); setPos(null); }).current;
+  const close = useCallback(() => {
+    setOpen(false);
+    setPos(null);
+  }, []);
 
   const place = (allowScroll: boolean) => {
-    const b = btn.current?.getBoundingClientRect(), el = box.current;
+    const b = btn.current?.getBoundingClientRect(),
+      el = box.current;
     if (!b || !el) return;
     // กว้างจากปุ่มถึงขอบขวาหน้าต่าง ตั้งก่อนวัดความสูง เพราะกว้างขึ้นแล้วสูงลดลง
     if (wide) el.style.width = `${Math.max(380, window.innerWidth - Math.max(b.left - 18, 8) - 8)}px`;
-    const H = el.scrollHeight, W = el.offsetWidth;
-    const top0 = visibleTop() + 8, bot0 = window.innerHeight - 8, gap = 6;
-    const below = bot0 - b.bottom - gap, above = b.top - gap - top0;
-    let up = false, max = H;
+    const H = el.scrollHeight,
+      W = el.offsetWidth;
+    const top0 = visibleTop() + 8,
+      bot0 = window.innerHeight - 8,
+      gap = 6;
+    const below = bot0 - b.bottom - gap,
+      above = b.top - gap - top0;
+    let up = false,
+      max = H;
     if (H <= below) up = false;
     else if (H <= above) up = true;
     else {
-      const sc = scrollParent(btn.current), need = Math.ceil(H - below);
+      const sc = scrollParent(btn.current),
+        need = Math.ceil(H - below);
       if (allowScroll && sc && need <= sc.scrollHeight - sc.clientHeight - sc.scrollTop && b.top - need >= top0) {
         // ค่อย ๆ เลื่อน ห้ามวาร์บ · มีตัวกันเผื่อหน้าต่างอยู่หลังสุดแล้วเฟรมไม่เดิน ให้จบที่ปลายทางเสมอ
         gliding.current = true;
         setPos(null);
-        const y0 = sc.scrollTop, t0 = performance.now(), D = 220;
+        const y0 = sc.scrollTop,
+          t0 = performance.now(),
+          D = 220;
         let fin = false;
-        const end = () => { if (fin) return; fin = true; sc.scrollTop = y0 + need; gliding.current = false; place(false); };
-        const step = (t: number) => { if (fin) return; const k = Math.min(1, (t - t0) / D); sc.scrollTop = y0 + need * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(step); else end(); };
+        const end = () => {
+          if (fin) return;
+          fin = true;
+          sc.scrollTop = y0 + need;
+          gliding.current = false;
+          place(false);
+        };
+        const step = (t: number) => {
+          if (fin) return;
+          const k = Math.min(1, (t - t0) / D);
+          sc.scrollTop = y0 + need * (1 - Math.pow(1 - k, 3));
+          if (k < 1) requestAnimationFrame(step);
+          else end();
+        };
         requestAnimationFrame(step);
         setTimeout(end, D + 120);
         return;
@@ -143,12 +239,19 @@ export default function InfoTip({ title: title0, tip: tip0, children, btnClass, 
   };
 
   // วัดหลังวาดแต่ก่อนจอติด
-  useLayoutEffect(() => { if (open && !pos && !gliding.current) place(true); });
+  useLayoutEffect(() => {
+    if (open && !pos && !gliding.current) place(true);
+  });
 
   useEffect(() => {
     if (!open) return;
     closeOpen = close;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
+      }
+    };
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (!box.current?.contains(t) && !btn.current?.contains(t)) close();
@@ -158,10 +261,15 @@ export default function InfoTip({ title: title0, tip: tip0, children, btnClass, 
       if (gliding.current) return;
       if (e?.type === "scroll") {
         if (box.current && e.target instanceof Node && box.current.contains(e.target)) return;
-        const b = btn.current?.getBoundingClientRect(), r = scrollParent(btn.current)?.getBoundingClientRect();
+        const b = btn.current?.getBoundingClientRect(),
+          r = scrollParent(btn.current)?.getBoundingClientRect();
         if (b) {
-          const top = Math.max(visibleTop(), r?.top ?? 0), bot = Math.min(window.innerHeight, r?.bottom ?? window.innerHeight);
-          if (b.bottom <= top || b.top >= bot) { close(); return; }
+          const top = Math.max(visibleTop(), r?.top ?? 0),
+            bot = Math.min(window.innerHeight, r?.bottom ?? window.innerHeight);
+          if (b.bottom <= top || b.top >= bot) {
+            close();
+            return;
+          }
         }
       }
       place(false);
@@ -181,33 +289,125 @@ export default function InfoTip({ title: title0, tip: tip0, children, btnClass, 
 
   return (
     <>
-      <button ref={btn} type="button" className={btnClass ?? "infob"} aria-label={`${title} คืออะไร`} title={`${title} คืออะไร`} aria-expanded={open} data-info={title}
-        onClick={(e) => { e.stopPropagation(); if (open) { close(); return; } closeOpen?.(); setPos(null); setOpen(true); }}>{children ?? INFO}</button>
-      {open && createPortal(
-        <div ref={box} className={"infotip pop-in" + (plain ? " plain" : "")} role="dialog" aria-label={`คำอธิบาย ${title}`} data-tip={title} data-side={pos?.up ? "บน" : "ล่าง"}
-          style={pos ? { top: pos.top, left: pos.left, maxHeight: pos.max } : { top: 0, left: 0, visibility: "hidden" }}>
-          <TipBody title={title} tip={tip} noAbbr={noAbbr} onClose={close} />
-        </div>, document.body)}
+      <button
+        ref={btn}
+        type="button"
+        className={btnClass ?? "infob"}
+        aria-label={`${title} คืออะไร`}
+        title={`${title} คืออะไร`}
+        aria-expanded={open}
+        data-info={title}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (open) {
+            close();
+            return;
+          }
+          closeOpen?.();
+          setPos(null);
+          setOpen(true);
+        }}
+      >
+        {children ?? INFO}
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={box}
+            className={"infotip pop-in" + (plain ? " plain" : "")}
+            role="dialog"
+            aria-label={`คำอธิบาย ${title}`}
+            data-tip={title}
+            data-side={pos?.up ? "บน" : "ล่าง"}
+            style={
+              pos ? { top: pos.top, left: pos.left, maxHeight: pos.max } : { top: 0, left: 0, visibility: "hidden" }
+            }
+          >
+            <TipBody title={title} tip={tip} noAbbr={noAbbr} onClose={close} />
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
 
 /** ส่วนในของกล่อง ⓘ หัวกล่อง ย่อหน้า แถวตัวเลือก ข้อดี ข้อเสีย แนะนำ · กล่องจริงกับตัวอย่างในหน้าตั้งค่าหมายเหตุใช้ชิ้นนี้ตัวเดียวกัน (BUGS ข้อ 490 พี่กันสั่ง "มันต้องคืออันเดียวกันนะ แบบ 1:1") */
-export function TipBody({ title, tip, noAbbr, onClose }: { title: string; tip: Tip; noAbbr?: boolean; onClose?: () => void }) {
+/** เครื่องหมายที่กล่องหมายเหตุวาดให้ดูของจริง รูปกับสีเดียวกับในหน้า (BUGS ข้อ 792) */
+const MARKS: Record<string, ReactNode> = {
+  ok: <IbTick size={14} />,
+  no: <IcClose size={13} />,
+  unknown: <IcUnknown size={14} />,
+  right: <IbNext size={14} />,
+  tall: <IbSnapEnd size={14} />,
+  ratio: <IbCrop size={14} />,
+};
+
+export function TipBody({
+  title,
+  tip,
+  noAbbr,
+  onClose,
+}: {
+  title: string;
+  tip: Tip;
+  noAbbr?: boolean;
+  onClose?: () => void;
+}) {
   const ex = abbrer(!noAbbr);
   return (
     <>
-      <div className="tiph"><b>{ex(title)}</b>
-        <button type="button" className="icon-btn" style={{ width: 26, height: 26, flex: "none" }} aria-label="ปิดคำอธิบาย" onClick={onClose}><IcClose /></button></div>
+      <div className="tiph">
+        <b>{ex(title)}</b>
+        <button
+          type="button"
+          className="icon-btn"
+          style={{ width: 26, height: 26, flex: "none" }}
+          aria-label="ปิดคำอธิบาย"
+          onClick={onClose}
+        >
+          <IcClose />
+        </button>
+      </div>
       <p className="tw">{ex(tip.w)}</p>
-      {tip.o?.map(([n, e, p, c]) => (
-        <div className="to" key={n}><b>{ex(n)}</b> {ex(e)}
-          {p && <div className="tp"><span>ข้อดี</span><div>{ex(p)}</div></div>}
-          {c && <div className="tc"><span>ข้อเสีย</span><div>{ex(c)}</div></div>}</div>
+      {tip.o?.map(([n, e, p, c], i) => (
+        <div className="to" key={n}>
+          <b className={tip.marks?.[i] && `tmark ${tip.marks[i]}`}>
+            {MARKS[tip.marks?.[i] ?? ""]}
+            {ex(n)}
+          </b>{" "}
+          {ex(e)}
+          {p && (
+            <div className="tp">
+              <span>ข้อดี</span>
+              <div>{ex(p)}</div>
+            </div>
+          )}
+          {c && (
+            <div className="tc">
+              <span>ข้อเสีย</span>
+              <div>{ex(c)}</div>
+            </div>
+          )}
+        </div>
       ))}
-      {tip.p && <div className="tp top"><span>ข้อดี</span><div>{ex(tip.p)}</div></div>}
-      {tip.c && <div className="tc top"><span>ข้อเสีย</span><div>{ex(tip.c)}</div></div>}
-      {tip.r && <div className="tr"><span>แนะนำ</span>{ex(tip.r)}</div>}
+      {tip.p && (
+        <div className="tp top">
+          <span>ข้อดี</span>
+          <div>{ex(tip.p)}</div>
+        </div>
+      )}
+      {tip.c && (
+        <div className="tc top">
+          <span>ข้อเสีย</span>
+          <div>{ex(tip.c)}</div>
+        </div>
+      )}
+      {tip.r && (
+        <div className="tr">
+          <span>แนะนำ</span>
+          {ex(tip.r)}
+        </div>
+      )}
     </>
   );
 }

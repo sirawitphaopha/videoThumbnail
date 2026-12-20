@@ -181,7 +181,7 @@
    "expect": 1,
    "unsafe": 0,
    "allowFile": 0,
-   "allowLine": 1
+   "allowLine": 0
   },
   "media/bitrate.rs": {
    "unwrap": 1,

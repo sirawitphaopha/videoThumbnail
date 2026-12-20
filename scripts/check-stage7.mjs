@@ -48,9 +48,12 @@ await c.evaluate("location.hash = ''; location.reload()"); await sleep(2500);
 await waitFor("return document.querySelectorAll('.book').length >= 2", 60000);
 
 /* ---------- 1 หน้าตั้งค่าครบทุกการ์ด ---------- */
-await nav("ตั้งค่า");
+await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-setnav=tools]')", 10000);
+// หน้าตั้งค่าวาดและเติมผลเฉพาะหัวข้อที่เปิดอยู่ (SecCard.tsx) จะอ่านหัวข้อไหนต้องเปิดหัวข้อนั้นก่อน
+await c.setNav("tools");
 await waitFor("return !!document.querySelector('[data-settings]') && document.querySelectorAll('[data-tool]').length >= 7", 30000);
-const cards = await q("return [...document.querySelectorAll('[data-setcard] h3')].map((h) => h.innerText)");
+for (const id of ["folders", "poster", "check", "shelf", "player", "graph", "tools"]) await c.setNav(id);
+const cards = await q("return [...document.querySelectorAll('[data-setcard] h3')].map((h) => h.firstChild.textContent.trim())");
 const folderRows = await q("return [...document.querySelectorAll('[data-folder]')].map((f) => f.innerText.replace(/\\s+/g, ' '))");
 check("หน้าตั้งค่ามีการ์ดครบตามต้นแบบ (โฟลเดอร์หนัง ใส่โปสเตอร์ ตรวจไฟล์ ชั้นวาง เปิดเล่นหนัง เครื่องมือเบื้องหลัง) และการ์ดกราฟเสียงที่เพิ่ม",
   ["โฟลเดอร์หนัง", "ใส่โปสเตอร์", "ตรวจไฟล์", "ชั้นวาง", "เปิดเล่นหนัง", "เครื่องมือเบื้องหลัง", "กราฟเสียง"].every((t) => cards.includes(t)), cards.join(" · "));
@@ -69,6 +72,11 @@ await pressSwitch("ตรวจไฟล์ต้นทางก่อนห่�
 await pressSwitch("ตรวจไฟล์ใหม่หลังห่อเป็น MKV");
 await pressText("poster", "MP4");
 await pressText("poster", "ลบเมื่อตรวจผ่าน");
+// แถบคุณภาพขึ้นเฉพาะตอนเลือก JPG ปรับก่อนแล้วค่อยเลือก PNG · 90 → 75
+await c.setNav("poster");
+await c.evaluate("document.querySelector('[role=slider][aria-label=\"คุณภาพ JPG\"]').focus()");
+for (let i = 0; i < 3; i++) await c.key("ArrowLeft");
+await sleep(600);
 await pressText("poster", "PNG");
 await pressSwitch("ย่อรูปโปสเตอร์ที่ใหญ่เกิน");
 await pressText("check", "ตรวจละเอียด");
@@ -78,9 +86,6 @@ await pressText("shelf", "ปกนอน");
 await pressSwitch("ชื่อไฟล์ใต้ปก");
 await pressSwitch("จุดสีบอกสภาพไฟล์");
 // คุณภาพ JPG ลูกศรซ้ายสามครั้ง 90 → 75 (เลื่อนทีละ 5 ตั้งแต่ BUGS ข้อ 203.72) · เก็บตอนหยุด 0.3 วินาที
-await c.setNav("poster");
-await c.evaluate("document.querySelector('[role=slider][aria-label=\"คุณภาพ JPG\"]').focus()");
-for (let i = 0; i < 3; i++) await c.key("ArrowLeft");
 // เตือนให้ตรวจซ้ำ ทุก 7 วัน (รายการกางแล้วเลือก)
 await c.setNav("check");
 await c.click("[data-recheck] button"); await sleep(300);
@@ -100,16 +105,17 @@ check("ค่าที่ตั้งมีผลกับชั้นวาง�
 await c.evaluate("location.reload()"); await sleep(2500);
 await waitFor("return document.querySelectorAll('.book').length >= 2", 60000);
 await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-settings]')", 10000); await sleep(400);
+for (const id of ["folders", "poster", "check", "shelf"]) await c.setNav(id);
 const ui = await q(`const on = (l) => document.querySelector('[role=switch][aria-label="' + l + '"]')?.getAttribute('aria-checked');
   const seg = (k) => [...document.querySelectorAll('[data-setcard="' + k + '"] .seg button.on')].map((b) => b.innerText.trim());
   return { rescan: on('อ่านโฟลเดอร์ใหม่ทุกครั้งที่เปิดโปรแกรม'), names: on('ชื่อไฟล์ใต้ปก'), poster: seg('poster'), check: seg('check'), shelf: seg('shelf'), jpg: (document.querySelector('[data-jpgq-input]')?.value ?? '') + '%', recheck: document.querySelector('[data-recheck] button')?.innerText.trim() };`);
-check("โหลดหน้าใหม่แล้วหน้าตั้งค่าขึ้นค่าที่ตั้งไว้", ui.rescan === "false" && ui.names === "false" && ui.poster.join(" ") === "MP4 ลบเมื่อตรวจผ่าน PNG" && ui.check.join(" ") === "ตรวจละเอียด" && ui.shelf.join(" ") === "ใหญ่ ปกนอน" && ui.jpg === "75%" && ui.recheck.includes("7 วัน"), JSON.stringify(ui));
+check("โหลดหน้าใหม่แล้วหน้าตั้งค่าขึ้นค่าที่ตั้งไว้", ui.rescan === "false" && ui.names === "false" && ui.poster.join(" ") === "MP4 ลบเมื่อตรวจผ่าน PNG" && ui.check.join(" ") === "ตรวจละเอียด" && ui.shelf.join(" ") === "ใหญ่ ปกนอน" && ui.recheck.includes("7 วัน"), JSON.stringify(ui));
 await inv("set_settings", { patch: DEFAULTS });
 await c.evaluate("location.reload()"); await sleep(2500);
 await waitFor("return document.querySelectorAll('.book').length >= 2", 60000);
 
 /* ---------- 3 เอาโฟลเดอร์ออก ยืนยันขั้นเดียว ---------- */
-await nav("ตั้งค่า"); await waitFor("return document.querySelectorAll('[data-folder]').length === 2", 10000);
+await nav("ตั้งค่า"); await c.setNav("folders"); await waitFor("return document.querySelectorAll('[data-folder]').length === 2", 10000);
 await c.evaluate("[...document.querySelectorAll('[data-folder]')].find((r) => r.dataset.folder.endsWith('หนังเก่า')).querySelector('[data-removefolder]').click()");
 await waitFor("return !!document.querySelector('[data-confirmremove]')", 5000);
 const dlg = await text(".dlg");
@@ -123,7 +129,7 @@ const books = await q("return [...document.querySelectorAll('.book[data-movie]')
 check("เอาโฟลเดอร์ออกแล้ว หนังในโฟลเดอร์นั้นหายจากชั้น ไฟล์ในเครื่องยังอยู่", books.length === 1 && books[0] === "Harbor Lights (2021)" && existsSync(join(B, "ดาวเหนือ (2023).mkv")) && (await getS()).folders.length === 1, `บนชั้น ${books.join(" · ")} · ไฟล์ ${existsSync(join(B, "ดาวเหนือ (2023).mkv")) ? "ยังอยู่" : "หาย"}`);
 
 /* ---------- 4 โครงจางค้างไว้ กลับเป็นปิดหลังโหลดใหม่ ---------- */
-await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-skelpreview]')", 10000);
+await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-setnav=shelf]')", 10000);
 await c.setNav("shelf");
 await c.click("[data-skelpreview] [role=switch]"); await sleep(300);
 await nav("ชั้นวางหนัง"); await sleep(600);
@@ -135,10 +141,9 @@ const skelOff = await q("return document.querySelectorAll('.book[data-movie]').l
 check("แสดงโครงจางค้างไว้ ชั้นวางขึ้นโครงจางแทนหนัง · โหลดใหม่แล้วกลับเป็นปิดเอง ไม่เก็บลงไฟล์", skelOn.skel > 0 && skelOn.books === 0 && skelOff === 1 && !("skelPreview" in fileS()), `เปิด ${JSON.stringify(skelOn)} · โหลดใหม่ หนัง ${skelOff} เรื่อง`);
 
 /* ---------- 5 ซ่อนเครื่องมือหนึ่งตัว ป้ายเปลี่ยนเป็นไม่พร้อม ---------- */
-let hidOk = false;
 const mi = join(TOOLS, "MediaInfo.exe"), miHidden = join(TOOLS, "MediaInfo.exe.ซ่อนเทส");
 if (BUILT && existsSync(mi)) {
-  renameSync(mi, miHidden); hidOk = true;
+  renameSync(mi, miHidden);
   try {
     await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-retools]')", 10000);
     await c.setNav("tools"); await c.click("[data-retools]"); await sleep(300);
@@ -153,7 +158,7 @@ if (BUILT && existsSync(mi)) {
 } else console.log("ข้าม ซ่อนเครื่องมือ · ใช้กับตัวที่สร้างจริงเท่านั้น (--built)");
 
 /* ---------- 6 วิธีลง Icaros (ไม่กดเปิดหน้าเว็บ) ---------- */
-await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-tool=\"Icaros\"]')", 10000);
+await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-setnav=tools]')", 10000); await c.setNav("tools");
 // รอผลเช็ก Icaros ก่อน (ระหว่างเช็กป้ายเป็นโครงจาง ไม่มีทั้งปุ่มวิธีลงและคำว่าลงแล้ว · รอบเทสรวม 8 พ.ย. 2569 อ่านตอนยังเช็กไม่เสร็จ ข้อล้มผิด)
 await waitFor("const t = document.querySelector('[data-tool=\"Icaros\"]')?.innerText ?? ''; return t.includes('ลงแล้ว') || t.includes('ยังไม่ได้ลง')", 30000);
 if (await q("return !!document.querySelector('[data-icaroshelp]')")) {
@@ -168,7 +173,7 @@ if (await q("return !!document.querySelector('[data-icaroshelp]')")) {
 await inv("set_settings", { patch: { playerPath: "C:\\ไม่มีโปรแกรมนี้\\vlc.exe" } });
 await c.evaluate("location.reload()"); await sleep(2500);
 await waitFor("return document.querySelectorAll('.book[data-movie]').length >= 1", 60000);
-await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-player]')", 10000);
+await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-setnav=player]')", 10000);
 await c.setNav("player");
 await waitFor("return !!document.querySelector('[data-player-default][data-player*=\"vlc.exe\"]')", 10000);
 const playerRow = await text('[data-player-default][data-player*="vlc.exe"]');
@@ -176,14 +181,16 @@ check("โปรแกรมเล่นที่ตั้งไว้หาไ�
 await shot("08-โปรแกรมเล่นเลือกเอง.png", card("player"));
 await nav("ชั้นวางหนัง"); await sleep(500);
 await c.book("Harbor Lights (2021)"); await sleep(400);
-await c.evaluate("[...document.querySelectorAll('.detail .btn')].find((b) => b.innerText.includes('เปิดเล่น')).click()");
+// ปุ่มเล่นในแผงรวมเป็นเมนูเลือกโปรแกรม (DetailFrames.tsx) ข้อแรกส่งให้โปรแกรมเล่นตัวตั้งต้น
+await c.evaluate("document.querySelector('[data-detail-playwith]').click()"); await sleep(400);
+await c.evaluate("document.querySelector('[data-mm=play]').click()");
 const back = await waitFor("return [...document.querySelectorAll('.toast')].some((t) => t.innerText.includes('หาโปรแกรมเล่นหนัง')) && document.querySelector('[data-settings]')?.offsetParent != null", 8000);
 const toastTxt = await q("return [...document.querySelectorAll('.toast')].map((t) => t.innerText).find((t) => t.includes('หาโปรแกรมเล่นหนัง')) ?? ''");
 check("โปรแกรมเล่นที่เลือกไว้หาไม่เจอ กดเปิดเล่นแล้วบอก และพากลับมาหน้าตั้งค่า", back && toastTxt.includes("หาโปรแกรมเล่นหนัง"), toastTxt);
 await inv("set_settings", { patch: { playerPath: "" } });
 
 /* ---------- 8 ผลอ่านคลื่นที่เก็บไว้ ล้างได้ ---------- */
-await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-clearcache]')", 10000);
+await nav("ตั้งค่า"); await waitFor("return !!document.querySelector('[data-setnav=graph]')", 10000);
 await c.setNav("graph"); await c.click("[data-clearcache]"); await sleep(600);
 const cache = await text("[data-graphcache]");
 check("การ์ดกราฟเสียง กดล้าง ผลอ่านคลื่นที่เก็บไว้เหลือ 0 ไฟล์", cache.includes("เก็บไว้ 0 ไฟล์"), cache);

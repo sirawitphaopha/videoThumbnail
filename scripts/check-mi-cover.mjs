@@ -8,10 +8,19 @@ const check = (name, ok, note = "") => { results.push(!!ok); console.log(`${ok ?
 try {
   await q("[...document.querySelectorAll('[data-navbar] button')].find((x) => ['Shelf', 'ชั้นวางหนัง'].includes(x.querySelector('.navtxt')?.textContent.trim()))?.click(); return 1;"); await sleep(1200);
   const pick = await q(`const l = await window.__TAURI_INTERNALS__.invoke("get_library"); const m = (l.movies ?? l).find((x) => !x.thumb && (x.linked ?? []).length && !x.missing);
-    return m ? { path: m.path, tall: (m.linked.find((k) => k.orient === "tall") ?? m.linked[0]).thumb } : null;`);
+    return m ? { id: m.id, path: m.path, tall: (m.linked.find((k) => k.orient === "tall") ?? m.linked[0]).thumb } : null;`);
   check("ชั้นวางมีเรื่องที่จับคู่ปกไว้และไม่มีปกในไฟล์ ไว้ลอง", !!pick, pick?.path ?? "ไม่มี");
   if (pick) {
-    const opened = await q(`const b = [...document.querySelectorAll(".book")].find((x) => (x.dataset.htitle || "").startsWith(${JSON.stringify(pick.path.split(/[\\\\/]/).pop().replace(/\.[^.]+$/, ""))}));
+    // เรื่องที่จับคู่ปกไว้อาจอยู่คลังหนังผู้ใหญ่ ไม่อยู่ชั้นวางปกติ · แถวไกลจอยังไม่มีการ์ด เลื่อนหาทีละจอ
+    for (const page of ["ชั้นวางหนัง", "คลังหนังผู้ใหญ่"]) {
+      await q(`[...document.querySelectorAll('[data-navbar] button')].find((x) => x.querySelector('.navtxt')?.textContent.trim() === ${JSON.stringify(page)})?.click(); return 1;`); await sleep(900);
+      const found = await q(`const hit = () => [...document.querySelectorAll(".book")].find((x) => x.getClientRects().length && x.dataset.mid === ${JSON.stringify(pick.id)});
+        let box = [...document.querySelectorAll(".book")].find((x) => x.getClientRects().length)?.parentElement; while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+        for (let y = 0; box && !hit() && y <= box.scrollHeight; y += box.clientHeight * 0.8) { box.scrollTop = y; await new Promise((r) => setTimeout(r, 80)); }
+        return !!hit();`);
+      if (found) break;
+    }
+    const opened = await q(`const b = [...document.querySelectorAll(".book")].filter((x) => x.getClientRects().length).find((x) => x.dataset.mid === ${JSON.stringify(pick.id)});
       if (!b) return false; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect();
       b.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); return true;`);
     await sleep(500);

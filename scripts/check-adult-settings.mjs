@@ -46,7 +46,7 @@ try {
   check("คำอธิบายแถวตัวสะกดไม่มีจุดกลางคั่น", info.btn && !info.small.includes("·"), info.small);
 
   // ③ หัวข้อของหัวข้อคลังหนังผู้ใหญ่ไม่มีจุดกลาง
-  const heads = await q(`return [...document.querySelectorAll("h3")].map((h) => h.textContent.trim()).filter((t) => t);`);
+  const heads = await q(`return [...document.querySelectorAll("h3")].map((h) => (h.querySelector("[data-adult-tabs]") ? h.firstElementChild : h).textContent.trim()).filter((t) => t);`);
   const dotted = heads.filter((h) => h.includes("·"));
   check("หัวข้อไม่มีจุดกลางคั่น", dotted.length === 0, dotted.join(" | "));
   check("หัวข้อโฟลเดอร์ใช้ชื่อ โฟลเดอร์คลังหนังผู้ใหญ่", heads.includes("โฟลเดอร์คลังหนังผู้ใหญ่"), heads.slice(0, 4).join(" | "));

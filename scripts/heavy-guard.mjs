@@ -18,7 +18,7 @@
 //    --full เต็มเครื่อง ใช้เฉพาะเมื่อพี่กันสั่ง (เครื่องบ้านแรม 23 GB · BUGS ข้อ 498.11.1) ยังเฝ้าและหยุดเองเหมือนเดิม
 // ⑤ จบแล้วบอกแรมว่างต่ำสุด ดิสก์ว่างต่ำสุด การย้ายแรมลงดิสก์สูงสุด · ออกรหัสเดียวกับคำสั่ง · หยุดเพราะแรมหรือดิสก์ออกรหัส 75
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, appendFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, appendFileSync, statfsSync } from "node:fs";
 import { freemem, totalmem, tmpdir, availableParallelism } from "node:os";
 import { join } from "node:path";
 
@@ -32,7 +32,10 @@ const KILL_BELOW = num("--kill-below", 400);
 const TICK = num("--tick", 1500);
 const DISK_IDLE = num("--disk-idle", 5);
 const PAGES = num("--pages", 2500);
-const WATCH_ONLY = opts.includes("--watch-only");
+// คอมบ้าน (แรมตั้งแต่ 16 GB) ใช้เต็มเครื่องให้เอง รันพร้อมกันหลายงานได้ ไม่หยุดเพราะดิสก์ · พี่กันสั่ง 20 ธ.ค. 2569 "ตอนนี้ใช้คอมบ้าน ไม่ต้องสนใจ รันเต็ที่ 100% ได้ทุกอย่าง" (BUGS ข้อ 800)
+//   หยุดเหตุเดียว ไดรฟ์ D เหลือที่ไม่พอ แล้วบอกพี่กัน (พี่กัน "งานจะหยุดมีัเดรื้่องเดียว คือ D เต็ม นั่นเธอต้องมาบอกเรา" ข้อ 801) · คอมห้องยาแรม 8 GB ใช้เกณฑ์เดิมทุกข้อ
+const STRONG = totalmem() >= 15 * 1024 ** 3;
+const WATCH_ONLY = STRONG || opts.includes("--watch-only");
 if (!cmd.length) { console.error("ใช้: node scripts/heavy-guard.mjs [--min-start MB] [--kill-below MB] -- <คำสั่ง>"); process.exit(2); }
 
 const mb = (b) => Math.round(b / 1048576);
@@ -54,12 +57,18 @@ function topProcs() {
 mkdirSync(LOCK_DIR, { recursive: true });
 if (existsSync(LOCK)) {
   let held = null; try { held = JSON.parse(readFileSync(LOCK, "utf8")); } catch { /* ล็อกเสีย */ }
-  if (held?.pid && alive(held.pid)) {
+  if (held?.pid && alive(held.pid) && !STRONG) {
     console.error(`🛑 ไม่เริ่ม มีงานหนักรันอยู่แล้ว (หมายเลข ${held.pid} เริ่ม ${held.at}) ${held.cmd}`);
     process.exit(74);
   }
   try { unlinkSync(LOCK); } catch { /* ไม่มีแล้ว */ }
 }
+
+// ไดรฟ์ D เหลือน้อยกว่านี้นับว่าเต็ม งานสร้างหนึ่งรอบเขียนได้หลายกิกะไบต์ เต็มกลางคันแล้วไฟล์ที่กำลังเขียนเสีย
+const D_FULL = num("--min-disk", 3);
+const freeD = () => { try { const d = statfsSync("D:\\"); return (d.bavail * d.bsize) / 1024 ** 3; } catch { return Infinity; } };
+const tellFull = (g) => console.error(`\n🛑 หยุดงาน ไดรฟ์ D เต็ม เหลือ ${g.toFixed(1)} GB ต่ำกว่า ${D_FULL} GB · บอกพี่กันทันที อย่าลบอะไรเอง`);
+if (STRONG && freeD() < D_FULL) { tellFull(freeD()); process.exit(76); }
 
 // ① แรมก่อนเริ่ม
 const f0 = free();
@@ -72,14 +81,14 @@ if (f0 < MIN_START && !WATCH_ONLY) {
 // --full เต็มเครื่อง (BUGS ข้อ 498.11.1 พี่กันสั่งบนเครื่องบ้าน "เหลือเยอะ จัดเต็มได้") ใช้ได้เมื่อแรมว่าง 6 GB ขึ้นไป
 //   งานคอมไพล์เท่าจำนวนเธรด เทสพร้อมกัน 8 ตัว dev.ps1 ปลดล็อกให้วิ่งทุกเธรด (MS_FULL) ความสำคัญยังต่ำสุด เกณฑ์หยุดยังเหมือนเดิม
 //   ไม่ใส่ --full ค่าตั้งต้นเดิมสำหรับคอมห้องยาแรม 8 GB ไม่เปลี่ยน
-const FULL = opts.includes("--full") && f0 >= 6000;
+const FULL = STRONG || (opts.includes("--full") && f0 >= 6000);
 if (opts.includes("--full") && !FULL) console.error(`⚠️ --full ใช้ไม่ได้ แรมว่าง ${f0} MB ไม่ถึง 6000 MB ใช้จำนวนงานตามแรมแทน`);
 const CPUS = availableParallelism();
 const JOBS = FULL ? CPUS : f0 >= 3000 ? 4 : f0 >= 2000 ? 3 : 2;
 process.env.MS_JOBS = String(JOBS);
-process.env.MS_TEST_THREADS = String(FULL ? 8 : Math.min(3, JOBS));
+process.env.MS_TEST_THREADS = String(STRONG ? CPUS : FULL ? 8 : Math.min(3, JOBS));
 if (FULL) process.env.MS_FULL = "1";
-console.error(`ℹ️ ตัวคุมงานหนัก แรมว่าง ${f0} MB คอมไพล์พร้อมกัน ${JOBS} งาน${FULL ? ` เต็มเครื่อง ${CPUS} เธรด เทสพร้อมกัน 8 ตัว` : ""}`);
+console.error(`ℹ️ ตัวคุมงานหนัก แรมว่าง ${f0} MB คอมไพล์พร้อมกัน ${JOBS} งาน${FULL ? ` เต็มเครื่อง ${CPUS} เธรด เทสพร้อมกัน ${process.env.MS_TEST_THREADS} ตัว` : ""}`);
 writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toLocaleString("th-TH"), cmd: cmd.join(" ") }));
 const unlock = () => { try { const h = JSON.parse(readFileSync(LOCK, "utf8")); if (h.pid === process.pid) unlinkSync(LOCK); } catch { /* ไม่มีแล้ว */ } };
 
@@ -90,7 +99,7 @@ const child = viaDev
   ? spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `. 'D:\\movie-shelf\\dev.ps1'; Set-Location '${process.cwd()}'; & ${cmd.map(q).join(" ")}; exit $LASTEXITCODE`], { stdio: "inherit", windowsHide: true })
   : spawn(cmd[0], cmd.slice(1), { stdio: "inherit", windowsHide: true });
 
-let minFree = f0, low = 0, killed = false;
+let minFree = f0, low = 0, killed = false, full = false;
 const killTree = () => {
   if (process.platform === "win32") { try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }); } catch { /* จบไปแล้ว */ } }
   else { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }
@@ -98,6 +107,11 @@ const killTree = () => {
 const timer = setInterval(() => {
   const f = free();
   if (f < minFree) minFree = f;
+  if (STRONG) {
+    const g = freeD();
+    if (g < D_FULL && !killed) { killed = full = true; tellFull(g); killTree(); }
+    return;
+  }
   low = f < KILL_BELOW ? low + 1 : 0;
   if (low >= 2 && !killed) {
     killed = true;
@@ -122,13 +136,13 @@ if (process.platform === "win32") {
       minIdle = Math.min(minIdle, idle); maxPages = Math.max(maxPages, pages); maxCpu = Math.max(maxCpu, cpu);
       try { appendFileSync(CSV, `${m[1].split(" ")[1] ?? m[1]},${f},${cpu.toFixed(0)},${idle.toFixed(0)},${pages.toFixed(0)}\n`); } catch { /* เขียนไม่ได้ ไม่หยุดงาน */ }
       // เขตเตือนก่อนถึงเกณฑ์หยุด เตือนไม่ถี่กว่า 10 วินาทีครั้ง
-      if ((f < 700 || idle < 30 || cpu > 90) && Date.now() - warned > 10000) {
+      if ((f < 700 || (!STRONG && (idle < 30 || cpu > 90))) && Date.now() - warned > 10000) {
         warned = Date.now();
         console.error(`⚠️ เครื่องเริ่มหนัก แรมว่าง ${f} MB · CPU ${cpu.toFixed(0)}% · ดิสก์ว่าง ${idle.toFixed(0)}% · ย้ายแรมลงดิสก์ ${pages.toFixed(0)} ต่อวินาที`);
       }
       // ย้ายแรมลงดิสก์สูงอย่างเดียวไม่นับ ตอนคอมไพล์ค่านี้ขึ้นถึง 26,504 ทั้งที่ดิสก์ยังว่าง 42% เครื่องไม่ค้าง (เตือนผิด 5 ธ.ค. 2569 ข้อ 203.14) ต้องคู่กับดิสก์ว่างต่ำกว่า 20%
       diskBad = idle < DISK_IDLE || (pages > PAGES && idle < 20) ? diskBad + 1 : 0;
-      if (diskBad >= 3 && !killed) {
+      if (diskBad >= 3 && !killed && !STRONG) {
         killed = true;
         console.error(`\n🛑 หยุดงานเอง ดิสก์ผิดปกติสามรอบติด ดิสก์ว่าง ${idle.toFixed(0)}% แรมถูกย้ายลงดิสก์ ${pages.toFixed(0)} หน้าต่อวินาที กันคอมค้าง`);
         killTree();
@@ -141,6 +155,6 @@ process.on("SIGINT", stopAll); process.on("SIGTERM", stopAll);
 
 child.on("exit", (code) => {
   clearInterval(timer); unlock(); perf?.kill();
-  console.error(`ℹ️ ตัวคุมงานหนัก แรมว่างตอนเริ่ม ${f0} MB ต่ำสุด ${minFree} MB · ดิสก์ว่างต่ำสุด ${minIdle.toFixed(0)}% · ย้ายแรมลงดิสก์สูงสุด ${maxPages.toFixed(0)} หน้าต่อวินาที · CPU สูงสุด ${maxCpu.toFixed(0)}% · ค่าทุก 2 วินาทีอยู่ ${CSV}${killed ? " · หยุดเพราะแรมหรือดิสก์" : ""}`);
-  process.exit(killed ? 75 : code ?? 1);
+  console.error(`ℹ️ ตัวคุมงานหนัก แรมว่างตอนเริ่ม ${f0} MB ต่ำสุด ${minFree} MB · ดิสก์ว่างต่ำสุด ${minIdle.toFixed(0)}% · ย้ายแรมลงดิสก์สูงสุด ${maxPages.toFixed(0)} หน้าต่อวินาที · CPU สูงสุด ${maxCpu.toFixed(0)}% · ค่าทุก 2 วินาทีอยู่ ${CSV}${killed ? (full ? " · หยุดเพราะไดรฟ์ D เต็ม" : " · หยุดเพราะแรมหรือดิสก์") : ""}`);
+  process.exit(full ? 76 : killed ? 75 : code ?? 1);
 });

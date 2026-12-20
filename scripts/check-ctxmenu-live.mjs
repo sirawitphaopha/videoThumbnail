@@ -42,8 +42,8 @@ try {
     const at = await spot(sel, 1); await click(at.x, at.y, "right"); const it = (await menu())?.ข้อ.find((x) => x.id === "info"); if (!it) return check(where, false, "ไม่มีข้อ MediaInfo"); await click(it.x, it.y); await sleep(1200);
     const on = await infoOn(); if (on) { await click(on.x, on.y); await sleep(600); } check(`${where} กด MediaInfo แล้วหน้าข้อมูลไฟล์ขึ้น ปุ่มกลับพากลับหน้าเดิม`, on?.ปุ่ม === label && (await page()) === to && !(await infoOn()), { เห็น: on && [on.หน้า, on.ปุ่ม], กลับมา: await page() });
   };
-  await js(`${LIVE} live.querySelector(".shelfwrap").scrollTop = 320; return 1;`); await sleep(400); const y0 = await js(`${LIVE} return live.querySelector(".shelfwrap").scrollTop;`);
-  await info("ปกบนชั้น", ".book[data-mid]", "adult", "กลับไปคลังหนังผู้ใหญ่"); const y1 = await js(`${LIVE} return live.querySelector(".shelfwrap").scrollTop;`); check("กลับจากหน้าข้อมูลไฟล์ ชั้นอยู่ที่เลื่อนค้างไว้", Math.abs(y0 - y1) < 4 && y0 > 100, [y0, y1]);
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(600); await js(`${LIVE} live.querySelector(".shelfwrap").scrollTop = 320; return 1;`); await sleep(400); const y0 = await js(`${LIVE} return live.querySelector(".shelfwrap").scrollTop;`);
+  await info("ปกบนชั้น", ".book[data-mid]", "adult", "กลับไปคลังหนังผู้ใหญ่"); const y1 = await js(`${LIVE} return live.querySelector(".shelfwrap").scrollTop;`); check("กลับจากหน้าข้อมูลไฟล์ ชั้นอยู่ที่เลื่อนค้างไว้", Math.abs(y0 - y1) < 4 && y0 > 100, [y0, y1]); await c.send("Emulation.clearDeviceMetricsOverride"); await sleep(400);
   await js(`${LIVE} live.querySelector(".shelfwrap").scrollTop = 0; return 1;`); await sleep(400); m = await open("ปกบนชั้นหลังกลับมา", await spot(".book[data-mid]", 2));
   await esc();
   // ข้อที่เปิดหน้าต่างซ้อน เปิดช่องเปลี่ยนชื่อ และไปหน้านักแสดง · ไม่กดยืนยันอะไร ปิดด้วย Esc

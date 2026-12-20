@@ -1,12 +1,14 @@
-/* หน้าต่างกลางของหน้าตั้งค่า ยืนยันเอาโฟลเดอร์ออก และวิธีลง Icaros (แยกจาก SetThanks.tsx BUGS ข้อ 726) */
+/* หน้าต่างที่ปุ่มอยู่คนละหัวข้อกัน ยืนยันเอาโฟลเดอร์ออก ย้ายที่เก็บรูปจับคู่ และวิธีลง Icaros
+   🔴 วางไว้ระดับหน้าตั้งค่า นอก SecGroup ทุกอัน หัวข้อที่ปิดอยู่ไม่ถูกคิดใหม่ ฝังไว้ใต้หัวข้ออื่นแล้วกดปุ่มไม่ขึ้น (BUGS ข้อ 727.1) */
 import Dialog from "../../components/Dialog";
 import { IbTrash } from "../../components/icons";
-import { Phr } from "../../components/ui";
+import { Keep, Phr } from "../../components/ui";
 import { api } from "../../lib/api";
 import type { SetOpen } from "./setCtx";
 
 export default function SetPageDialogs({ pg }: { pg: SetOpen }) {
   const { icarosHelp, removeFolder, removing, setIcarosHelp, setRemoving, toast } = pg;
+  const { askMigrate, migrate, migrateCount, migrateProg, migrating, modeName, setAskMigrate } = pg;
   return (
     <>
       <Dialog
@@ -40,6 +42,60 @@ export default function SetPageDialogs({ pg }: { pg: SetOpen }) {
           <Phr>หนังในโฟลเดอร์นี้จะหายจากชั้นวาง แต่ไฟล์ในเครื่องยังอยู่ครบ ไม่ถูกลบ</Phr>
           <br />
           เพิ่มโฟลเดอร์กลับมาเมื่อไหร่ก็ได้
+        </div>
+      </Dialog>
+      <Dialog
+        open={askMigrate}
+        onClose={() => {
+          if (!migrating) setAskMigrate(false);
+        }}
+        kind="work"
+        confirm
+        title={
+          <>
+            ย้าย <span className="nw">{migrateCount} เรื่อง</span>ไปแบบ {modeName}
+          </>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                if (!migrating) setAskMigrate(false);
+              }}
+            >
+              ยังไม่ย้าย
+            </button>
+            <button
+              type="button"
+              className={"btn " + (migrating ? "btn-wait" : "btn-main")}
+              aria-disabled={migrating || undefined}
+              data-link-migrate-ok
+              onClick={migrate}
+            >
+              <Keep all={["กำลังย้าย 000 จาก 000 เรื่อง…", "ย้ายเลย"]}>
+                {migrating
+                  ? migrateProg
+                    ? `กำลังย้าย ${migrateProg.done} จาก ${migrateProg.total} เรื่อง…`
+                    : "กำลังย้าย…"
+                  : "ย้ายเลย"}
+              </Keep>
+            </button>
+          </>
+        }
+      >
+        <div className="small" style={{ fontSize: 14, color: "var(--txt2)" }}>
+          <div>
+            <Phr>โปรแกรมทำไฟล์ใหม่ก่อน เมื่อสำเร็จแล้วจึงเอาของเก่าออก</Phr>
+          </div>
+          <div>
+            <Phr>ของเก่าที่โปรแกรมคัดลอกไว้ย้ายลงถังขยะ ส่วนไฟล์ที่โปรแกรมไม่ได้สร้างจะไม่ถูกลบ</Phr>
+          </div>
+          <div>
+            <Phr>เรื่องที่รูปต้นฉบับหายไปแล้วย้ายเป็นแบบจับคู่อย่างเดียวไม่ได้ จึงคงแบบเดิมไว้แล้วบอกให้รู้</Phr>
+          </div>
+          <div>ไฟล์หนังกับรูปต้นฉบับไม่ถูกแตะ</div>
         </div>
       </Dialog>
       <Dialog

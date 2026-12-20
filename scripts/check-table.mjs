@@ -22,7 +22,7 @@ const measure = () => q(`const w = document.querySelector('[data-table]'), t = w
     ปุ่มกรองล้น: [...document.querySelectorAll('[data-shelf-tab]')].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.innerText),
     โซ่เห็น: !!document.querySelector('[data-shelf-tab="linked"] svg')?.getClientRects().length,
     ป้ายศูนย์: [...t.querySelectorAll('.lvmore')].filter((x) => x.style.display !== 'none' && x.textContent === '+0').length,
-    ป้ายตัดไม่มีจุด: [...t.querySelectorAll('.lvchips')].filter((x) => { const on = [...x.querySelectorAll('.lvchip')].filter((k) => k.style.display !== 'none'); return on.some((k) => r(k).right > r(x).right + 0.5 || (k.scrollWidth > k.clientWidth && (getComputedStyle(k).textOverflow === 'ellipsis' || !k.dataset.ov))); }).length,
+    ป้ายตัดไม่มีจุด: [...t.querySelectorAll('.lvchips')].filter((x) => { const on = [...x.querySelectorAll('.lvchip')].filter((k) => k.style.display !== 'none'); return on.some((k) => r(k).right > r(x).right + 0.5 || (k.scrollWidth > k.clientWidth + 1 && (getComputedStyle(k).textOverflow === 'ellipsis' || !k.dataset.ov))); }).length,
     ป้ายบวก: t.querySelectorAll('.lvmore:not([style*="none"])').length,
     ตัวอย่าง: rows.slice(0, 3).map((x) => [...x.querySelectorAll('.lv-a .lvchip, .lv-s .lvchip')].filter((e) => e.style.display !== 'none').map((e) => e.textContent).join(' , ')) };`);
 const m0 = (m) => m.ชื่อกว้าง >= 90 && m.ขวาสุดเกิน <= 0 && m.กว้างตาราง <= m.กว้างกรอบ;

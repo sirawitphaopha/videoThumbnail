@@ -80,6 +80,7 @@ description: คู่มือกฎการทำงานกับพี่�
 | ดูรูป · อัปโหลดรูป | `image-viewer` |
 | เริ่มเว็บใหม่ | `new-web-checklist` |
 | เทส · จะบอกว่าเสร็จ | `testing-proof` 🔴 |
+| **โค้ด Rust** (อ่าน · ประเมิน · แก้ · เขียนเทส) | **`rust-guardrails`** (กับไฟล์ลูก `test-tools.md`) + **`rust-review`** + **`crate-repo`** 🔴 เปิดครบทุกตัวจนจบก่อนเริ่ม (ตัวบังคับกันถ้ายังไม่อ่าน) |
 | **git commit · เขียนข้อความ commit ใหม่** | **`commit-writing`** 🔴 (ตัวบังคับกันถ้ายังไม่อ่าน) |
 | เขียนเอกสาร · รายงานตรวจ | `making-documents` · `audit-report` |
 | ไฟล์รายงานตรวจ (`AUDIT-*.md`) | `audit-report` |

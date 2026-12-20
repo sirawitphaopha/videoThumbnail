@@ -1,0 +1,382 @@
+/* หน้าต่างดึงข้อมูลจากรหัส ช่องปก ข้อมูลที่จะบันทึก ป้ายแหล่ง และผลที่ดึงไม่สำเร็จ · แยกจาก jav-covers.css (BUGS ข้อ 740.1) */
+
+/* ภาพปกเล็กในตารางหน้าต่างดึงข้อมูล */
+
+/* ช่องปกในหน้าต่างดึงข้อมูล รูปซ้าย ป้ายกับปุ่มขวา (BUGS ข้อ 407) */
+.jcov-cell {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 4px;
+  align-items: start;
+  justify-content: start;
+}
+.jcov-cell > .hoverbig,
+.jcov-cell > .jcov-empty,
+.jcov-cell > .jwait-cover {
+  grid-row: 1 / span 2;
+}
+
+/* กรอบปกว่างตอนยังไม่มีปก สูง 162 (ข้อ 584.21 · 584.19 เป็น 150 · 584.5 เป็น 120 เดิม 80) สัดส่วนปกดีวีดี ลายแถบเอียงแบบ .cover.none ของชั้นวาง (BUGS ข้อ 583.1) */
+.jcov-empty {
+  display: block;
+  width: 112px;
+  height: 162px;
+  background: repeating-linear-gradient(135deg, #fff 0 6px, #fbf2f5 6px 12px);
+  border: 2px dashed #eeb3c8;
+  box-sizing: border-box;
+}
+
+/* ปุ่มตั้งค่าปกแถวบนสุด แนวเดียวกับปุ่มดึงซ้ำ ป้ายวิธีครอปอยู่ใต้ปุ่ม (BUGS ข้อ 584.17 · เดิมปุ่มชิดล่างใต้ป้าย) */
+.jcov-cell > .btn {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  justify-self: start;
+}
+.jcov-cell > .jcov-side {
+  grid-column: 2;
+  grid-row: 2;
+}
+.jcov-side {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+}
+.jcov-side .javpill,
+.jcov-cell .javpill {
+  white-space: nowrap;
+  text-align: left;
+  text-justify: auto;
+}
+.jcov-cell .jcov-tall {
+  cursor: zoom-in;
+}
+.jedit {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.jedit .javpill.uc {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* หน้าต่างดึงข้อมูลจากรหัส (BUGS ข้อ 580.4 580.7) ตารางกินที่ที่เหลือของหน้าต่างแล้วเลื่อนในตัว หัวตารางตรึง
+   คอลัมน์ล็อกความกว้าง (colgroup ใน JavBatchDialog.tsx) ช่องข้อมูลได้ที่มากสุด · เดิมแถวที่สองของชื่อเรื่อง (ข้อ 378) ล้นขวา เอาออกแล้ว */
+.jbatch-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.jbatch-tbl {
+  width: 100%;
+  table-layout: fixed;
+}
+.jbatch-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* ข้อความในตารางชิดซ้ายทุกชั้น กฎกระจายแบบไทยของย่อหน้าไม่ใช้กับชื่อไฟล์และชื่อเรื่องภาษาอังกฤษ ระยะคำถ่าง (BUGS ข้อ 583.6) */
+.jbatch-tbl td,
+.jbatch-tbl td div,
+.jbatch-tbl td span {
+  text-align: left;
+  text-justify: auto;
+}
+.jsrc-pills {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+/* คอลัมน์แหล่งข้อมูลกว้าง 140 ป้ายบรรทัดเดียว ยาวเกินตัดท้าย ไม่ดันตารางล้น (BUGS ข้อ 584.9 เดิมคอลัมน์ 118 ป้ายปกจาก av-channel ล้น 2 จุด แถบเลื่อนแนวนอนโผล่ทับหน้าต่างบน) */
+.jsrc-pills .javpill {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+/* จองที่ 4 บรรทัดเสมอ ชื่อยาวกว่านั้นขึ้นครบไม่ตัด แถวสูงตามปกกับการ์ดอยู่แล้ว (BUGS ข้อ 584.2 584.15 พี่กัน "ถ้าเนื้อที่มันเยอะ เอาชื่อเรื่องให้ครบเลย" · ชื่อยาวสุดในคลัง 253 ตัวอักษรราว 5 บรรทัด) */
+.jsrc-in {
+  overflow-wrap: anywhere;
+  color: var(--txt2);
+  line-height: 1.5;
+  min-height: 6em;
+}
+.jsrc-in b {
+  color: var(--txt);
+}
+
+/* ช่องข้อมูล ชื่อญี่ปุ่นบรรทัดแรก ชื่ออังกฤษใต้ลงมา อย่างละไม่เกินสองบรรทัด แล้วนักแสดง ค่าย วันวางขาย */
+.jinfo-ja,
+.jinfo-en {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.jinfo-ja {
+  font-weight: 600;
+  color: var(--txt);
+}
+.jinfo-en {
+  font-size: 13px;
+  color: var(--txt2);
+  margin-top: 2px;
+}
+
+/* การ์ดนักแสดง ค่าย วางขาย สามช่องเท่ากัน (BUGS ข้อ 584.4 · เดิม .jinfo-meta ข้อความเล็กเรียงต่อกัน ข้อ 580.7) */
+.jinfo-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* สีเด่นขึ้น พื้นชมพูเข้มกว่าแถว ขอบชมพู หัวสีชมพูเข้ม (BUGS ข้อ 584.13 พี่กัน "ขอสีเด่นกว่านีเ" · เดิมพื้น #fdf6f8 ขอบ #f0d6df หัวสีจาง) */
+.jinfo-card {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #e9a9c0;
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: #fbe4ec;
+}
+
+/* ลองแบบแถวเดียว หัวกับค่าอยู่บรรทัดเดียวกัน ปุ่มหาชื่อนักแสดงขึ้นบรรทัดใหม่ (BUGS ข้อ 584.25 พี่กัน "ลองปรับเป็นเเถวเดียวดูหน่อย ถ้าไม่เวิคเราจะให้ปรับบกลับ" · เดิมหัวอยู่บน ค่าอยู่ล่าง) */
+.jinfo-k {
+  flex: none;
+}
+.jinfo-v {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.jinfo-find {
+  flex-basis: 100%;
+  max-width: max-content;
+}
+.jinfo-k {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.jinfo-v {
+  font-weight: 600;
+  color: var(--txt);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.jinfo-none {
+  font-weight: 400;
+  color: #8a6a76;
+}
+
+/* การ์ดคนละสี นักแสดงชมพู ค่ายม่วง วางขายเหลืองอำพัน (BUGS ข้อ 584.16 พี่กัน "ขอคนละสี") */
+.jinfo-card[data-jav-card="studio"] {
+  background: #efe6fb;
+  border-color: #c9b2ec;
+  border-left-color: #7a4fc4;
+}
+.jinfo-card[data-jav-card="studio"] .jinfo-k {
+  color: #5e3a9e;
+}
+.jinfo-card[data-jav-card="release"] {
+  background: #fdf0d8;
+  border-color: #ecc98a;
+  border-left-color: #c98a12;
+}
+.jinfo-card[data-jav-card="release"] .jinfo-k {
+  color: #8a5a00;
+}
+
+/* ดึงไม่สำเร็จ สรุปบรรทัดเดียว กางดูเหตุผลทีละเว็บ แต่ละเว็บบรรทัดเดียวตัดท้าย ชี้แล้วเห็นเต็ม (BUGS ข้อ 584.1) */
+.jerr {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.jerr-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ชื่อเว็บตรงแนวตัวหนังสือในป้ายแดง ป้ายเว้นซ้าย 10 จุด (BUGS ข้อ 584.14) */
+.jerr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--txt2);
+  padding-left: 10px;
+}
+.jerr-row {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+.jerr-row > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+.jerr-one {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* คำบอกรุ่นในชื่อไฟล์ เช่น [Reducing Mosaic] สีเขียวหัวเป็ดเข้ม ต่างจากรหัสที่เป็นตัวหนาสีตัวหนังสือ (BUGS ข้อ 584.3) · ป้ายใต้ช่องรหัสใช้สีเดียวกัน (ข้อ 584.8) */
+.jsrc-tag {
+  color: #126b63;
+  font-weight: 600;
+}
+.javpill.tag {
+  background: #def3ef;
+  color: #0f5a53;
+  border-color: #b8e3dc;
+}
+
+/* ปุ่มหาชื่อนักแสดงใต้คำว่ายังไม่ได้ชื่อ ในการ์ดนักแสดง (BUGS ข้อ 584.7) */
+.jinfo-find {
+  align-self: flex-start;
+  margin-top: 3px;
+}
+
+/* ช่องปกเว้นบนล่าง 6 ปกสูงเต็มแถว (BUGS ข้อ 584.21) · ปกที่ไม่ได้ครอปอยู่ในกรอบ 112 × 162 ตามสัดส่วนจริง
+   ป้ายยาวขึ้นบรรทัดใหม่ในช่องของตัวเอง ไม่ล้นเข้าคอลัมน์ข้างขวา (ข้อ 584.20 เดิมป้ายปกตั้งอยู่แล้ว ไม่ต้องครอป ล้น 130 จุด) */
+.jbatch-tbl td[data-jav-cover] {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  height: 1px;
+}
+
+/* กล่องในช่องสูงเต็มช่อง รูปอยู่กลางแนวตั้ง ปุ่มตั้งค่าปกยังอยู่บนแนวเดียวกับปุ่มดึงซ้ำ (ข้อ 584.17) */
+.jbatch-tbl td[data-jav-cover] > .jcov-cell {
+  height: 100%;
+}
+.jbatch-tbl td[data-jav-cover] > .jcov-cell > .btn {
+  margin-top: 6px;
+}
+.jcov-cell > .hoverbig,
+.jcov-cell > .jcov-empty {
+  align-self: center;
+}
+.jcov-whole {
+  display: block;
+  max-width: 112px;
+  max-height: 162px;
+  width: auto;
+  height: auto;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.jcov-cell {
+  grid-template-columns: 112px minmax(0, 1fr);
+}
+.jcov-cell .jcov-side .javpill {
+  white-space: normal;
+  max-width: 100%;
+  text-align: left;
+  text-justify: auto;
+  box-sizing: border-box;
+}
+
+/* ป้ายความละเอียดจริงของไฟล์ สีฟ้าเทา ต่างจากป้ายแม่นยำกับป้ายรุ่น (BUGS ข้อ 584.27) */
+.javpill.res {
+  background: #e3ecf7;
+  color: #1f4f86;
+  border-color: #bcd0ea;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ป้ายวิธีครอปกับมีปกหนังต่อใต้ปุ่มตั้งค่าปกทันที ไม่ลอยไปกลางช่อง (BUGS ข้อ 584.29 · เดิมกล่องสูงเต็มช่องตามข้อ 584.21 แถวที่สองยืด ป้ายไปอยู่กลาง) */
+.jbatch-tbl td[data-jav-cover] > .jcov-cell {
+  grid-template-rows: auto 1fr;
+}
+.jcov-cell > .jcov-side {
+  align-self: start;
+  margin-top: 2px;
+}
+/* คำเตือนปกที่ต้องจับคู่เอง หน้าปุ่มยืนยัน (BUGS ข้อ 761) */
+.jbatch-hold {
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+/* เรื่องที่ไม่ได้เลือก จางเฉพาะข้อมูลให้อ่าน ช่องเลือก ช่องรหัส และปุ่มยังชัดเพราะกดได้ (BUGS ข้อ 816) */
+.jbatch-tbl tr.skip > td:is(:nth-child(2), :nth-child(4)),
+.jbatch-tbl tr.skip > td:nth-child(n + 5) :is(.hoverbig, .javpill) {
+  opacity: 0.55;
+}
+/* ระหว่างดึง แถบความคืบหน้ากับโครงจางของข้อมูล (BUGS ข้อ 817 · JavBatchWait.tsx) */
+.jwait {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.jwait-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.jwait .cfetch-bar {
+  width: 100%;
+}
+.jwait-line {
+  height: 15px;
+  width: 82%;
+}
+.jwait-line.short {
+  width: 64%;
+  height: 12px;
+}
+.jwait .jinfo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.jwait-val {
+  height: 16px;
+  width: 70%;
+  margin-top: 5px;
+}
+.jwait-cover {
+  width: 112px;
+  /* ปกดีวีดีกว้าง 112 สูงจริง 158 */
+  height: 158px;
+  border-radius: 0;
+}
+.jwait-pill {
+  display: block;
+  width: 84px;
+  height: 20px;
+}
+.jwait-pill.short {
+  width: 62px;
+}

@@ -40,7 +40,7 @@ export default function liveLineStats(root) {
     configureServer(server) {
       const log = (m) => server.config.logger.info(m, { timestamp: true });
       const job = makeScheduler(() => new Promise((res) => {
-        const ch = spawn(process.execPath, [join(root, "scripts/line-stats.mjs")], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+        const ch = spawn(process.execPath, [join(root, "scripts/line-stats.mjs")], { cwd: root, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
         let out = ""; ch.stdout.on("data", (d) => { out += d; }); ch.stderr.on("data", (d) => { out += d; });
         ch.on("close", () => { if (out.trim()) log(out.trim()); res(); });
         ch.on("error", () => res());

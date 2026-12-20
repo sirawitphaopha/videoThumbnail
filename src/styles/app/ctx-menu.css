@@ -1,0 +1,219 @@
+/* เมนูคลิกขวา และหน้าตั้งค่าเมนูคลิกขวา · ตัดต่อจาก shelf.css ตอนจัดบรรทัดด้วย Prettier (BUGS ข้อ 728) */
+/* เมนูคลิกขวาที่หนังบนชั้นวาง (BUGS ข้อ 163.7 · ROADMAP ข้อ 39) หน้าตาแบบรายการของดรอปดาวน์ (.menu .opt) ลอยเหนือทุกชั้นที่ตำแหน่งเมาส์ */
+.mm {
+  position: fixed;
+  z-index: var(--z-pop);
+  min-width: 220px;
+  max-width: 320px;
+  max-height: calc(100vh - 16px);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 26px rgba(60, 25, 40, 0.18);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mm-head {
+  padding: 4px 10px 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--txt3);
+  white-space: nowrap;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+/* บรรทัดที่สองใต้หัวเมนู ตรึงไม่วิ่ง เวลาและเฟรมของภาพ เส้นใต้หัวย้ายมาใต้บรรทัดนี้ (BUGS ข้อ 203.56) */
+.mm-head:has(+ .mm-headsub) {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 1px;
+}
+.mm-headsub {
+  padding: 0 10px 6px;
+  font-size: 12px;
+  color: var(--txt3);
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.mm-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background-color: transparent;
+  color: var(--txt);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.mm-item:hover,
+.mm-item:focus-visible {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+  outline: none;
+}
+.mm-ic {
+  flex: none;
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--txt2);
+}
+.mm-item:hover .mm-ic {
+  color: var(--accent-ink);
+}
+.mm-lbl {
+  white-space: nowrap;
+}
+.mm-item.off {
+  color: #c9aab4;
+  cursor: not-allowed;
+}
+.mm-item.off .mm-ic {
+  color: #d6bcc5;
+}
+.mm-item.off:hover {
+  background-color: #f7f2f4;
+  color: #b8919e;
+}
+.mm-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 6px;
+}
+.mm-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  font-size: 14px;
+  color: var(--txt);
+}
+.mm-stars .mm-lbl {
+  margin-left: 26px;
+  margin-right: auto;
+}
+.mm-stars .star {
+  width: 22px;
+  height: 24px;
+  border-radius: 5px;
+}
+.mm-stars .star:hover,
+.mm-stars .star:focus-visible {
+  background-color: #faedf1;
+  outline: none;
+}
+.mm-stars .star svg {
+  width: 15px;
+  height: 15px;
+}
+/* เมนูคลิกขวากลาง (BUGS ข้อ 164.5) ข้อย่อยเยื้องเข้า ลูกศรบอกว่ามีข้อย่อย ข้อความเมื่อซ่อนทุกข้อ */
+/* ข้อในกล่องย่อยไม่เยื้อง เดิมเยื้อง 36 จุดตอนกางต่อใต้แถว ย้ายเป็นกล่องลอยด้านขวาแล้วเหลือเป็นช่องว่าง (BUGS ข้อ 175.91 "เว้นช่องไฟไว้ทำไม") */
+.mm-item.sub {
+  font-size: 13.5px;
+}
+.mm-more {
+  margin-left: auto;
+  flex: none;
+  color: var(--txt3);
+}
+.mm-empty {
+  padding: 6px 10px;
+  color: var(--txt3);
+  max-width: 260px;
+}
+/* เลือกหลายเรื่องบนชั้นวาง กด Ctrl ค้างแล้วคลิก (BUGS ข้อ 164.5) กรอบเส้นประแยกจากเรื่องที่เปิดแผงขวาอยู่ */
+.book.multi .cover {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+.lv tr.multi td {
+  background: #fbeef2;
+  box-shadow:
+    inset 0 1px 0 #ecc7d4,
+    inset 0 -1px 0 #ecc7d4;
+}
+/* หัวข้อเมนูคลิกขวาในหน้าตั้งค่า (BUGS ข้อ 164.5) ช่องติ๊กเรียงเป็นตาราง ข้อหนึ่งช่อง */
+/* เส้นแบ่งระหว่างแต่ละเมนู (BUGS ข้อ 203.54.2 "ใส่เส้นเเบ่งเเต่ละเรื่อด้วย") */
+.ctxset + .ctxset {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.ctxgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 14px;
+  padding: 4px 0 6px;
+}
+.ctxchk {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font: inherit;
+  color: var(--txt);
+  text-align: left;
+  align-items: center;
+}
+/* ตัวอย่างเมนูข้างรายการติ๊ก (BUGS ข้อ 203.54) เมนูจริงวางนิ่งในการ์ด ไม่ลอย ไม่มีเงา ไม่กดได้ */
+.ctxbody {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+.ctxbody > .ctxgrid {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mm.mm-demo {
+  position: static;
+  z-index: auto;
+  flex: none;
+  max-height: none;
+  overflow: visible;
+  box-shadow: 0 4px 12px rgba(60, 25, 40, 0.08);
+  user-select: none;
+}
+/* ตัวอย่างรับเมาส์เหมือนของจริง ชี้แล้วแถวเปลี่ยนสี กางเมนูย่อย (BUGS ข้อ 286.1 286.3 เดิมไม่รับเมาส์) */
+/* หมายเหตุนอกตัวอย่างเมนู ลูกศรชี้ข้อ (BUGS ข้อ 203.54.1) กันที่ทางซ้ายไว้ให้หมายเหตุ ไม่ทับช่องติ๊ก */
+.ctxpv {
+  position: relative;
+  flex: none;
+}
+.ctxpv.withnote {
+  padding-left: 150px;
+}
+.ctxnote {
+  position: absolute;
+  right: calc(100% - 150px + 6px);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 144px;
+  line-height: 1.35;
+  text-align: right;
+  text-wrap: balance;
+  color: var(--accent-ink);
+}
+.ctxnote > svg {
+  flex: none;
+}
+.ctxnote-in {
+  color: var(--txt3);
+  font-size: 12.5px;
+}

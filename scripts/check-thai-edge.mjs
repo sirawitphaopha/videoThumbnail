@@ -43,8 +43,8 @@ try {
   await typeInto(SB, ""); await q(`document.querySelector(${JSON.stringify(SB)} + ' input')?.blur(); return 1`);
   await c.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape" }); await sleep(200);
   // ---------- ช่องเปลี่ยนชื่อในแผงขวา ----------
-  await q("if (!document.querySelector('.book.sel')) document.querySelector('.book[data-movie]')?.click(); return 1"); await sleep(500);
-  await q(`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'เปลี่ยนชื่อ' && b.getAttribute('aria-disabled') !== 'true')?.click(); return 1`);
+  await q("const on = (s) => [...document.querySelectorAll(s)].find((e) => e.getClientRects().length); if (!on('[data-detail]')) (on('.book.sel') ?? on('.book[data-movie]'))?.click(); return 1"); await sleep(500);
+  await q(`[...document.querySelectorAll('[data-detail] .fname .icon-btn')].find((b) => b.getClientRects().length && b.getAttribute('aria-disabled') !== 'true')?.click(); return 1`);
   const RB = "[data-detail] .sb-field";
   if (await waitFor(`return !!document.querySelector(${JSON.stringify(RB)})`, 5000)) {
     for (const w of ["ไทย", "ใจ", "โรง"]) {

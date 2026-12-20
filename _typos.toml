@@ -1,3 +1,69 @@
 # ตัวเช็กคำอังกฤษสะกดผิดในโค้ด (just typos · BUGS ข้อ 725.3) · คำที่ถูกแต่ฟ้อง เพิ่มใต้ default.extend-words พร้อมเหตุผล
 [files]
-extend-exclude = ["vendor/", "test-media/", "docs/", "dist/", "src/generated/", "src-tauri/gen/", "src-tauri/tools/", "*.json", "*.svg", "package-lock.json", "Cargo.lock"]
+extend-exclude = [
+  "vendor/", "test-media/", "docs/", "dist/", "src/generated/", "src-tauri/gen/", "src-tauri/tools/", "*.json", "*.svg", "package-lock.json", "Cargo.lock",
+  # ตารางรหัสภาษา ISO 639 ทุกบรรทัดเป็นรหัสสองถึงสามตัวอักษร
+  "src/lib/langs.ts",
+  # ชื่อคนญี่ปุ่นและชื่อไฟล์หนังตัวอย่างของเทส
+  "src-tauri/src/app/javmeta/names_tests.rs", "src-tauri/src/grab/names_tests.rs", "scripts/check-actress-alias.mjs",
+]
+
+[default.extend-words]
+# รหัสและชื่อของตัวแปลงเสียงกับค่ากำกับภาพ (TAK · IHS · CAF · max-cll · bord เป็นคำสั่ง ASS · TRE)
+tak = "tak"
+caf = "caf"
+ihs = "ihs"
+cll = "cll"
+bord = "bord"
+tre = "tre"
+fof = "fof"
+juni = "juni"
+# รหัสภาษาสามตัวอักษรและหางคำของตัวแก้ OCR
+tha = "tha"
+fre = "fre"
+bre = "bre"
+yor = "yor"
+hed = "hed"
+ende = "ende"
+ment = "ment"
+# เสียงญี่ปุ่นและชื่อคนในตัวอย่าง
+tyo = "tyo"
+ono = "ono"
+rin = "rin"
+alise = "alise"
+# คำที่เทสจงใจให้ผิด หรือคำพูดของพี่กันที่ยกมาคำต่อคำ
+tbe = "tbe"
+abd = "abd"
+nam = "nam"
+subtitile = "subtitile"
+defult = "defult"
+infor = "infor"
+recude = "recude"
+# ชื่อตัวแปรหรือชื่อคลาสย่อในโค้ด และคำในรหัสของ ffmpeg
+thr = "thr"
+mis = "mis"
+pn = "pn"
+fo = "fo"
+alls = "alls"
+seeked = "seeked"
+lod = "lod"
+ser = "ser"
+nd = "nd"
+iy = "iy"
+iz = "iz"
+lov = "lov"
+ths = "ths"
+thi = "thi"
+syncd = "syncd"
+vview = "vview"
+vist = "vist"
+sur = "sur"
+serieses = "serieses"
+rror = "rror"
+giv = "giv"
+ba = "ba"
+ot = "ot"
+flate = "flate"
+dout = "dout"
+writeable = "writeable"
+truncat = "truncat"

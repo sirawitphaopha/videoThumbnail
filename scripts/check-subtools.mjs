@@ -5,7 +5,7 @@
 import { mkdirSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv";
+const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv".replaceAll("/", "\\");
 const SRT = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).th.srt";
 const SHOT = "docs/report-2026-11-14/แก้ซับ-ขั้น7";
 mkdirSync(SHOT, { recursive: true });
@@ -55,7 +55,7 @@ try {
   await q(`try { localStorage.setItem('se-aud', JSON.stringify({ link: false, volume: 0 })); localStorage.setItem('se-vauto', '0'); localStorage.removeItem('se-style-sample'); } catch {} return 1;`);
   await q("location.reload(); return 1;").catch(() => {});
   await sleep(2500);
-  await nav("ซับไตเติล"); await sleep(300);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(300);
   await q("window.__subClear(); window.__subOpen(" + JSON.stringify(MOVIE) + "); return 1;");
   check("เปิดหนังทดสอบแล้วมีเมนูเครื่องมือ", await waitFor("return !!document.querySelector('[data-cmdmenu=tool]')", 20000));
   await waitFor("return !!window.__vidLib.rate()", 20000);

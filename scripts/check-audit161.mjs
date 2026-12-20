@@ -637,7 +637,7 @@ T[139] = async (p, check) => {
 
 // ชุด 9 ----------------------------------------------------------------
 T[138] = async (p, check) => {
-  const ui = await SRC("src/components/ui.tsx"), it = await SRC("src/components/InfoTip.tsx");
+  const ui = await SRC("src/components/thaiText.tsx"), it = await SRC("src/components/InfoTip.tsx");
   const num = new RegExp(/numOnly = \/(.+)\/\.test\(s\);/.exec(ui)[1]);
   const unit = new RegExp(/const UNIT = \/(.+)\/;/.exec(it)[1]);
   const ok = ["6–512", "−23", "≈5", "5.1", "1,920", "0:30"].every((x) => num.test(x)) && !["ab", "5.1ch", "ราว"].some((x) => num.test(x));
@@ -665,7 +665,7 @@ T[142] = async (p, check) => {
 T[143] = async (p, check) => {
   const r = await p.evaluate(() => { const v = (n) => Number(getComputedStyle(document.documentElement).getPropertyValue(n)); return { pop: v("--z-pop"), confirm: v("--z-confirm"), panel: v("--z-panel"), viewer: v("--z-viewer") }; });
   const css = await SRC("src/styles/av/panels.css"), dd = await SRC("src/components/Dropdown.tsx");
-  check("143 กล่อง ⓘ กับรายการลอยอยู่ชั้นเหนือหน้าต่างซ้อนและป๊อปยืนยัน ใต้ตัวดูรูป", r.pop > r.confirm && r.pop > r.panel && r.pop < r.viewer && css.includes(".infotip { position: fixed; z-index: var(--z-pop);") && dd.includes(`zIndex: "var(--z-pop)"`), JSON.stringify(r));
+  check("143 กล่อง ⓘ กับรายการลอยอยู่ชั้นเหนือหน้าต่างซ้อนและป๊อปยืนยัน ใต้ตัวดูรูป", r.pop > r.confirm && r.pop > r.panel && r.pop < r.viewer && /\.infotip \{\s*position: fixed;\s*z-index: var\(--z-pop\);/.test(css) && dd.includes(`zIndex: "var(--z-pop)"`), JSON.stringify(r));
 };
 T[144] = async (p, check) => {
   // ⓘ ในหน้าตั้งค่า เปิดแล้วเลื่อนจนปุ่มพ้นกรอบ กล่องต้องปิด
@@ -747,9 +747,9 @@ T[35] = async (p, check) => {
   check("35 ป้ายเส้นในหน้ากราฟเป็นขีดบาง 14 × 2 ไม่ใช่สี่เหลี่ยมของตัวดูซับ · ตัวดูซับยังเป็นสี่เหลี่ยม", r.graphLine === "14px×2px" && r.graphFill === "12px×10px" && r.subSquare === "12px×12px", JSON.stringify(r));
 };
 T[152] = async (p, check) => {
-  const files = ["base", "layout", "controls", "widgets", "shelf", "pages", "graph", "viewer-settings", "graph-layout", "poster-crop", "spek-color", "convert-panel", "subs-misc", "line-stats"];
+  const files = ["base", "layout", "controls", "widgets", "shelf", "pages", "graph", "viewer-settings", "graph-layout", "poster-crop", "spek-color", "convert-panel", "subs-misc", "line-stats", "settings-cards"];
   let card = 0, cbx = 0;
-  for (const f of files) { const t = await SRC(`src/styles/app/${f}.css`); card += (t.match(/^\.card \{ padding: 0; \}/gm) ?? []).length; cbx += (t.match(/^\.cbx \{/gm) ?? []).length; }
+  for (const f of files) { const t = await SRC(`src/styles/app/${f}.css`); card += (t.match(/^\.card \{\s*padding: 0;\s*\}/gm) ?? []).length; cbx += (t.match(/^\.cbx \{/gm) ?? []).length; }
   check("152 กฎ .card กับ .cbx ประกาศที่เดียว ไม่ซ้ำสองที่", card === 1 && cbx === 1, `card ${card} cbx ${cbx}`);
 };
 T[153] = async (p, check) => {

@@ -4,7 +4,7 @@
 // ผ่านเมื่อ ลากหลายไฟล์เข้าคิว · ตั้งทีเดียวทั้งคิวกับทีละไฟล์ · Monkey's Audio ใช้ได้ TAK บอกว่ายังไม่ได้ใส่ · แปลงจริงทุกไฟล์ ชนิด ความยาว ช่อง ตรง
 //          ข้อมูลเพลงกับรูปปกติดไป · ชื่อชนต่อท้าย (2) ไม่เขียนทับ · ไฟล์เดิม hash เท่าเดิม · หยุดทั้งคิวไม่ค้างไฟล์ · ที่ว่างไม่พอไม่เริ่ม
 //          เทียบสองไฟล์ 6 แท็บวาดจากข้อมูลจริง · ข้อมูลเพลงดูได้ ไฟล์ไม่มีข้อมูลบอกว่าไม่มี · เปลี่ยนหน้าแล้วคิวไม่หาย
-import { mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
@@ -61,10 +61,6 @@ const clickText = (sel, t) => c.evaluate(`(() => { const b = [...document.queryS
 const drop = (paths) => c.evaluate(`window.__TAURI_INTERNALS__.invoke('plugin:event|emit_to', { target: { kind: 'Webview', label: 'main' }, event: 'tauri://drag-drop', payload: { paths: ${JSON.stringify(paths)}, position: { x: 700, y: 400 } } })`);
 const row = (n) => `document.querySelector('[data-qrow="${n}"]')`;
 const rowText = (n) => q(`return ${row(n)}?.innerText.replace(/\\s+/g, ' ') ?? ''`);
-const inked = (sel) => q(`const cv = document.querySelector(${JSON.stringify(sel)}); if (!cv || !cv.width) return -1;
-  const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0, m = 0;
-  for (let i = 0; i < d.length; i += 4 * 7) { m++; if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 30) n++; }
-  return Math.round(n / m * 1000) / 1000;`);
 const leftovers = () => readdirSync(DIR).filter((n) => n.includes(".partial-"));
 
 /* ---------- เตรียม ---------- */
@@ -284,11 +280,13 @@ for (const [k] of tabs) {
   await sleep(500);
   if (k === "psd") await waitFor("return !!document.querySelector('[data-cmppsd]')", 60000);
   await sleep(300);
-  // สัดส่วนจุดภาพที่ไม่ใช่สีพื้นของทุกกราฟในแท็บ · เอาค่าที่น้อยสุด (กราฟที่ว่างเปล่าได้ 0)
-  const r = await q(`return [...document.querySelectorAll('[data-cmpview] canvas.cv')].map(cv => { if (!cv.width) return 0; const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0, m = 0; for (let j = 0; j < d.length; j += 4 * 7) { m++; if (Math.abs(d[j] - d[0]) + Math.abs(d[j + 1] - d[1]) + Math.abs(d[j + 2] - d[2]) > 30) n++; } return n / m; })`);
+  // สัดส่วนความกว้างที่มีเส้นหรือสีของข้อมูล เส้นตารางสีเทาไม่นับ · เอาค่าที่น้อยสุด (กราฟที่ว่างเปล่าได้ 0)
+  // เดิมนับจุดภาพเทียบพื้นที่ หน้าต่างใหญ่ขึ้นเส้นหนาเท่าเดิม ตัวเลขตกเกณฑ์เองทั้งที่กราฟปกติ (BUGS ข้อ 737)
+  const r = await q(`return [...document.querySelectorAll('[data-cmpview] canvas.cv')].map((cv) => { const w = cv.width, h = cv.height; if (!w) return 0; const d = cv.getContext('2d').getImageData(0, 0, w, h).data; let hit = 0, all = 0; for (let x = 0; x < w; x += 4) { all++; for (let y = 0; y < h; y++) { const j = (y * w + x) * 4; if (d[j + 3] > 60 && Math.max(d[j], d[j + 1], d[j + 2]) - Math.min(d[j], d[j + 1], d[j + 2]) > 45) { hit++; break; } } } return hit / all; });`);
   ink[k] = { n: r.length, worst: Math.round(Math.min(1, ...r) * 1000) / 1000 };
 }
-check("ทั้ง 5 แท็บวาดจากข้อมูลจริงของสองไฟล์ ทุกกราฟมีเส้นหรือสี", tabs.every(([k]) => ink[k].n >= (k === "wave" ? 4 : 1) && ink[k].worst > 0.01), JSON.stringify(ink));
+console.log("เส้นของข้อมูล", JSON.stringify(ink));
+check("ทั้ง 5 แท็บวาดจากข้อมูลจริงของสองไฟล์ ทุกกราฟมีเส้นหรือสี", tabs.every(([k]) => ink[k].n >= (k === "wave" ? 4 : 1) && ink[k].worst > 0.5), JSON.stringify(ink));
 await c.click('[data-cmptab="spek"]');
 await sleep(600);
 const spekStat = await q("return document.querySelector('[data-cmpstat]').innerText.replace(/\\s+/g, ' ')");
@@ -332,7 +330,7 @@ await c.setNav("encoders");
 await waitFor("return !!document.querySelector('[data-setcard=encoders] [data-enc]')", 20000);
 await waitFor("return [...document.querySelectorAll('[data-setcard=encoders] [data-enc]')].length >= 9", 20000);
 const enc = await q("return [...document.querySelectorAll('[data-setcard=encoders] [data-enc]')].map(r => r.innerText.replace(/\\s+/g, ' ')).join(' | ')");
-check("หน้าตั้งค่ามีการ์ด Monkey's Audio 13.61 (MACDll64 จากตัวติดตั้งของผู้ทำ) กับ TAK 2.3.3 แนบมากับโปรแกรม พร้อมใช้งาน", /MACDll64[^|]*13\.61/.test(enc) && /Takc[^|]*2\.3\.3 แนบมากับโปรแกรม[^|]*พร้อมใช้งาน/.test(enc), enc.split(" | ").filter((x) => x.includes("MACDll64") || x.includes("Takc")).join(" | "));
+check("หน้าตั้งค่ามีการ์ด Monkey's Audio 13.72 (MACDll64 จากตัวติดตั้งของผู้ทำ) กับ TAK 2.3.3 แนบมากับโปรแกรม พร้อมใช้งาน", /MACDll64[^|]*13\.72/.test(enc) && /Takc[^|]*2\.3\.3 แนบมากับโปรแกรม[^|]*พร้อมใช้งาน/.test(enc), enc.split(" | ").filter((x) => x.includes("MACDll64") || x.includes("Takc")).join(" | "));
 await clickText(".side .nav", "กราฟเสียง");
 await waitFor("return !!document.querySelector('[data-convert]')", 5000);
 check("ไปหน้าอื่นแล้วกลับมา ยังอยู่โหมดแปลงเสียง คิวกับผลอยู่ครบ", (await q("return document.querySelectorAll('[data-qrow][data-qstate=done]').length")) === 6);

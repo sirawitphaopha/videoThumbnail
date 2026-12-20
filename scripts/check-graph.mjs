@@ -111,12 +111,19 @@ check("เมนูซ้ายมี กราฟเสียง ต่อจ�
 await clickText("button.nav", "กราฟเสียง");
 await waitFor("return !!document.querySelector('[data-graphdrop]')", 5000);
 const picks = await q("return [...document.querySelectorAll('[data-graphpick]')].map(b => b.dataset.graphpick)");
-check("ยังไม่เลือกไฟล์ ขึ้นช่องลากไฟล์มาวาง ปุ่มเลือกไฟล์ และรายชื่อเรื่องบนชั้นให้กดเลือก", (await text("[data-graphdrop]")).includes("ลากไฟล์หนังหรือไฟล์เสียงมาวาง") && picks.includes("ดาวเหนือ (2023)"), picks.join(" · "));
+check("ยังไม่เลือกไฟล์ ขึ้นช่องลากไฟล์มาวาง ปุ่มเลือกไฟล์ และรายชื่อเรื่องบนชั้นให้กดเลือก", (await text("[data-graphdrop]")).includes("ลากไฟล์หนังหรือไฟล์เสียงมาวาง") && picks.length > 0, picks.join(" · "));
 await shot("01-ยังไม่เลือกไฟล์.png");
 
 /* ---------- 2 หนังบนชั้น สองแทร็ก ---------- */
 const t0 = Date.now();
-await c.click('[data-graphpick="ดาวเหนือ (2023)"]');
+// รายชื่อให้กดมีหกเรื่องแรกของชั้น เครื่องที่มีคลังหนังผู้ใหญ่เรื่องทดสอบไม่ติดหกเรื่องแรก เปิดจากปุ่มกราฟบนชั้นวางแทน
+if (await q("return !!document.querySelector('[data-graphpick=\"ดาวเหนือ (2023)\"]')")) await c.click('[data-graphpick="ดาวเหนือ (2023)"]');
+else {
+  await clickText("button.nav", "ชั้นวางหนัง");
+  await c.book("ดาวเหนือ (2023)");
+  await sleep(400);
+  await c.click("[data-shelfgraph]");
+}
 const sawLoading = await waitFor("return !!document.querySelector('[data-graphloading]') || !!document.querySelector('[data-plot]')", 5000);
 if (await count("[data-graphloading]")) await shot("02-กำลังอ่านเสียง.png");
 await plotReady();

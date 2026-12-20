@@ -47,17 +47,21 @@ function expected(dir) {
 // ---------- ล้างคลังก่อน (เอาทุกโฟลเดอร์ออกแล้วอ่าน) ให้เหมือนเปิดครั้งแรก ----------
 await inv("set_settings", { patch: { folders: [] } });
 await inv("scan_library"); await waitScan();
-// ยังไม่มีโฟลเดอร์ = ชั้นว่าง ไม่มีเมนู (สเปกข้อ 10)
-await c.evaluate("localStorage.removeItem('ms.skipFirstRun'); location.hash = ''; location.reload()"); await sleep(900);
-for (let t = 0; t < 40; t++) { try { if (await q("return !!document.querySelector('.firstrun-card') || !!document.querySelector('[data-navbar]')")) break; } catch { /* หน้ายังโหลด */ } await sleep(250); }
-const first = await q("return { title: document.querySelector('.firstrun-card')?.innerText ?? '', nav: !!document.querySelector('[data-navbar]'), toast: document.querySelectorAll('.toast').length }");
-await shot("01-ชั้นว่าง.png");
-check("ยังไม่เลือกโฟลเดอร์ ขึ้นชั้นว่างพร้อมปุ่มเลือกโฟลเดอร์ ไม่มีเมนูซ้าย", first.title.includes("ชั้นยังว่างอยู่") && first.title.includes("เลือกโฟลเดอร์หนัง") && !first.nav, `เมนูซ้าย ${first.nav ? "มี" : "ไม่มี"} · แถบแจ้งผล ${first.toast}`);
-// ปุ่มข้างปุ่มเลือกโฟลเดอร์หนัง กดแล้วเข้าโปรแกรมได้โดยไม่ต้องเลือกโฟลเดอร์ (BUGS ข้อ 617)
-await c.evaluate("[...document.querySelectorAll('.firstrun-actions .btn')].find(b => b.innerText.trim() === 'เข้าโปรแกรม').click()");
-await sleep(300);
-const skipped = await q("return { nav: !!document.querySelector('[data-navbar]'), first: !!document.querySelector('.firstrun-card') }");
-check("หน้ามีปุ่มเข้าโปรแกรมข้างปุ่มเลือกโฟลเดอร์หนัง กดแล้วเข้าหน้าโปรแกรมพร้อมเมนูซ้าย", skipped.nav && !skipped.first, `เมนูซ้าย ${skipped.nav ? "มี" : "ไม่มี"} · หน้าแรกยังอยู่ ${skipped.first ? "ใช่" : "ไม่"}`);
+// หน้าแรกขึ้นเฉพาะตอนไม่มีทั้งโฟลเดอร์หนังและโฟลเดอร์หนังผู้ใหญ่ · มีโฟลเดอร์หนังผู้ใหญ่จริงอยู่ ไม่ถอดของเจ้าของเครื่อง ข้ามแบบบอก
+if (((await inv("get_settings")).settings.adultFolders ?? []).length) console.log("⏭ หน้าแรกตอนยังไม่มีโฟลเดอร์ ข้าม เครื่องนี้ตั้งโฟลเดอร์หนังผู้ใหญ่ไว้");
+else {
+  // ยังไม่มีโฟลเดอร์ = ชั้นว่าง ไม่มีเมนู (สเปกข้อ 10)
+  await c.evaluate("localStorage.removeItem('ms.skipFirstRun'); location.hash = ''; location.reload()"); await sleep(900);
+  for (let t = 0; t < 40; t++) { try { if (await q("return !!document.querySelector('.firstrun-card') || !!document.querySelector('[data-navbar]')")) break; } catch { /* หน้ายังโหลด */ } await sleep(250); }
+  const first = await q("return { title: document.querySelector('.firstrun-card')?.innerText ?? '', nav: !!document.querySelector('[data-navbar]'), toast: document.querySelectorAll('.toast').length }");
+  await shot("01-ชั้นว่าง.png");
+  check("ยังไม่เลือกโฟลเดอร์ ขึ้นชั้นว่างพร้อมปุ่มเลือกโฟลเดอร์ ไม่มีเมนูซ้าย", first.title.includes("ชั้นยังว่างอยู่") && first.title.includes("เลือกโฟลเดอร์หนัง") && !first.nav, `เมนูซ้าย ${first.nav ? "มี" : "ไม่มี"} · แถบแจ้งผล ${first.toast}`);
+  // ปุ่มข้างปุ่มเลือกโฟลเดอร์หนัง กดแล้วเข้าโปรแกรมได้โดยไม่ต้องเลือกโฟลเดอร์ (BUGS ข้อ 617)
+  await c.evaluate("[...document.querySelectorAll('.firstrun-actions .btn')].find(b => b.innerText.trim() === 'เข้าโปรแกรม').click()");
+  await sleep(300);
+  const skipped = await q("return { nav: !!document.querySelector('[data-navbar]'), first: !!document.querySelector('.firstrun-card') }");
+  check("หน้ามีปุ่มเข้าโปรแกรมข้างปุ่มเลือกโฟลเดอร์หนัง กดแล้วเข้าหน้าโปรแกรมพร้อมเมนูซ้าย", skipped.nav && !skipped.first, `เมนูซ้าย ${skipped.nav ? "มี" : "ไม่มี"} · หน้าแรกยังอยู่ ${skipped.first ? "ใช่" : "ไม่"}`);
+}
 // ---------- ตั้งโฟลเดอร์ แล้วเปิดหน้าใหม่ ต้องอ่านโฟลเดอร์เองตอนเปิด ----------
 await inv("set_settings", { patch: { folders: [MOVIES], viewMode: "grid", coverSize: "m", showNames: true, showDots: true, sort: "name-asc", sidebarCollapsed: false } });
 await c.evaluate("location.hash = ''; location.reload()");
@@ -72,7 +76,7 @@ const mid = await q("return { skel: document.querySelectorAll('.skel').length, h
 const { skel, hint } = mid;
 check("เปิดโปรแกรมแล้วอ่านโฟลเดอร์เอง ขึ้นโครงจางต่อท้ายชั้นกับคำบอกว่ากำลังอ่าน", skel > 0 && hint.startsWith("กำลังอ่าน"), `โครงจาง ${skel} ชิ้น · "${hint}"`);
 const midDone = Number((hint.match(/อ่านแล้ว (\d+) จาก/) ?? [])[1]);
-check("คำบอกอ่านแล้วกี่เรื่อง ตรงกับจำนวนปกที่ขึ้นชั้นตอนนั้น", midDone === mid.books, `คำบอก ${midDone} · ปกบนชั้น ${mid.books}`);
+check("คำบอกอ่านแล้วกี่เรื่อง ไม่น้อยกว่าปกที่ขึ้นชั้นตอนนั้น (นับคลังหนังผู้ใหญ่ที่อ่านพร้อมกันด้วย)", midDone >= mid.books && mid.books > 0, `คำบอก ${midDone} · ปกบนชั้น ${mid.books}`);
 const s1 = await waitScan();
 const want = expected(MOVIES).sort();
 const got = (await names()).sort();
@@ -91,11 +95,12 @@ check("เรื่องที่ไม่มีปกขึ้นกรอบ�
 
 // เมนูซ้าย · หาเมนูตรวจไฟล์จากชื่อ (เดิมหยิบเมนูที่ 3 ตั้งแต่มีเมนูเสียงและซับแทรก เมนูที่ 3 ไม่ใช่ตรวจไฟล์แล้ว)
 const side = await q("return { shelf: document.querySelector('.nav[aria-current=page] .count')?.innerText, check: [...document.querySelectorAll('.nav')].find(n => n.innerText.includes('ตรวจไฟล์'))?.querySelector('.count')?.innerText, foot: document.querySelector('.side .foot')?.innerText.replace(/\\n/g, ' / ') }");
-const mkv = s1.lib.movies.filter((m) => m.ext === "mkv").length;
+// กติกาควรตรวจใช้ตัวเดียวกับโปรแกรม นับคลังหนังผู้ใหญ่ด้วยเหมือนกัน
+const mkv = await c.evaluate(`(async () => { const { kindOf } = await import("/src/lib/status.ts"); const l = await window.__TAURI_INTERNALS__.invoke("get_library"), r = (await window.__TAURI_INTERNALS__.invoke("get_settings")).settings.recheckReminderDays; return l.movies.filter((m) => ["warn", "bad"].includes(kindOf(m, r))).length; })()`);
 check("เมนูซ้ายนับหนังบนชั้น นับเรื่องที่ควรตรวจ และบอกพื้นที่รวม", side.shelf === String(got.length) && side.check === String(mkv) && /โฟลเดอร์หนัง 1 โฟลเดอร์/.test(side.foot), JSON.stringify(side));
 
 // ชี้ปกแล้วลอย · กดแล้วเลือก
-const book = await c.hover('.book[data-movie="Harbor Lights (2021)"]'); await sleep(350);
+await c.hover('.book[data-movie="Harbor Lights (2021)"]'); await sleep(350);
 const lift = await q(`return getComputedStyle(document.querySelector('.book[data-movie="Harbor Lights (2021)"] .cover')).translate`);
 check("ชี้ปกแล้วปกลอยขึ้น 3", lift === "0px -3px", lift);
 await c.book("Harbor Lights (2021)"); await sleep(250);
@@ -129,7 +134,7 @@ await c.click(".shelfhead [aria-haspopup=true]"); await sleep(250);
 await c.click('[role=dialog][aria-label="การแสดงผล"] .setrow:first-child .switch'); await sleep(200);
 const noNames = await q("return [...document.querySelectorAll('.book .bname')].every(b => !b.innerText.trim())");
 // ปิดชื่อแล้ว ชี้ปกต้องขึ้นชื่อ (ชื่อเต็มพร้อมนามสกุลที่ไม่ใช่ mkv ไม่มีบรรทัดว่างต่อท้าย)
-const tips = await q("return [...document.querySelectorAll('.book[data-movie]')].map(b => b.title)");
+const tips = await q("return [...document.querySelectorAll('.book[data-movie]')].map(b => b.dataset.htitle ?? b.title)");
 const tipOk = tips.length === got.length && tips.every((t) => t && !t.endsWith("\n")) && tips.includes("The Last Orchard (2022).mp4");
 await c.click('[role=dialog][aria-label="การแสดงผล"] .setrow:last-child .switch'); await sleep(200);
 const noDots = await q("return document.querySelectorAll('.book .badge').length === 0");
@@ -204,33 +209,37 @@ const rules = {
   size: (a, b) => a.size >= b.size,
   status: (a, b) => kind(a) <= kind(b),
 };
+// เมนูเรียงเป็นเมนูย่อย ชี้ข้อเรียงตามก่อนแล้วกดแบบ (SortMenu.tsx)
+const openSort = async () => {
+  await sleep(300); // เมนูเพิ่งปิด ปุ่มไม่เปิดซ้ำภายใน 250 ms
+  await c.evaluate("[...document.querySelectorAll('.topbar [data-shelfsort]')].find((b) => b.getClientRects().length).click()"); await sleep(250);
+  await c.hover("[data-shelfsortmenu] [data-mm=sort]"); await sleep(300);
+};
+const pickSort = async (key) => { await openSort(); await c.click(`[data-mm="sort:${key}"]`); await sleep(300); };
 for (const [key, ok] of Object.entries(rules)) {
-  await c.evaluate("[...document.querySelectorAll('.topbar .dd')].find((d) => d.innerText.includes('เรียงตาม')).setAttribute('data-sortdd', '1')");
-  await c.click("[data-sortdd]"); await sleep(150);
-  const idx = Object.keys(rules).indexOf(key);
-  await c.click(`.topbar .menu > :nth-child(${idx + 1}) > [role=option]`); await sleep(250);
+  await pickSort(key);
   const order = (await names()).map((n) => lib[n]);
   const bad = order.findIndex((m, i) => i > 0 && !ok(order[i - 1], m));
   const saved = (await inv("get_settings")).settings.sort;
   check(`เรียง ${key} ลำดับถูก จำค่าไว้`, bad === -1 && saved === key, bad === -1 ? `${order.slice(0, 3).map((m) => m.name).join(" · ")}…` : `ผิดที่ลำดับ ${bad}`);
 }
-await c.click(".topbar .dd"); await sleep(150);
+await openSort();
 { // ถ่ายช่องเรียงกับรายการที่กางทั้งรายการ (เดิมใช้พิกัดตายตัว รายการโดนตัดขวา)
   await c.move(100, 600); await sleep(250);
-  const d = await c.box(".topbar .dd"), m = await c.box(".topbar .menu");
+  const d = await c.box(".topbar [data-shelfsort]"), m = await c.box("[data-mmfly]");
   const x0 = Math.min(d.left, m.left) - 16, x1 = Math.max(d.right, m.right) + 16;
   await c.shotRect(`${OUT}/13-รายการเรียง.png`, x0, d.top - 12, x1 - x0, m.bottom - d.top + 24);
 }
-await c.click(".topbar .menu > :nth-child(1) > [role=option]"); await sleep(200);
+await c.key("Escape"); await sleep(300); await pickSort("name-asc");
 
 // อ่านรอบสอง ไม่มีอะไรเปลี่ยน ต้องเร็ว
-await c.click(".topbar .btn-ghost"); const s2 = await waitScan();
+await c.evaluate("[...document.querySelectorAll('.shelf-reload')].find((b) => b.getClientRects().length).click()"); const s2 = await waitScan();
 check("อ่านโฟลเดอร์ซ้ำ อ่านเฉพาะไฟล์ที่เปลี่ยน (เร็ว)", s2.ms < 3000 && (await names()).length === got.length, `${s2.ms} มิลลิวินาที`);
 
 // ไดรฟ์ถอดออก
 renameSync(MOVIES, MOVIES + "-ถอดออก");
 try {
-  await c.click(".topbar .btn-ghost"); await waitScan();
+  await c.evaluate("[...document.querySelectorAll('.shelf-reload')].find((b) => b.getClientRects().length).click()"); await waitScan();
   r = await q("return { card: document.querySelector('[data-folder-missing] b')?.innerText, faded: [...document.querySelectorAll('.book')].filter(b => b.classList.contains('missing')).length, op: getComputedStyle(document.querySelector('.book')).opacity, play: document.querySelector('.detail .actions .btn')?.className }");
   check("โฟลเดอร์หาย ขึ้นการ์ดแดง หนังยังอยู่บนชั้นแบบจาง ปุ่มเปิดเล่นกดไม่ได้", r.card?.startsWith("หาโฟลเดอร์") && r.faded === got.length && r.op === "0.45" && r.play.includes("btn-wait"), JSON.stringify(r));
   await shot("14-ไดรฟ์ถอดออก.png", ".main", 0);
@@ -246,8 +255,8 @@ await c.evaluate("location.reload()"); await sleep(900);
 // รอหน้าโหลดและชั้นวางขึ้นก่อน เดิมถามคลังทันทีตอนหน้ายังโหลด คลังตอบว่าไม่ได้อ่านอยู่ ตัวตรวจคิดว่าอ่านจบใน 0 วินาที ชั้นวางยังไม่มี (BUGS ข้อ 157 เจอ 24 พ.ย. 2569)
 for (let t = 0; t < 80; t++) { try { if (await q("return !!document.querySelector('.shelfwrap')")) break; } catch { /* หน้ายังโหลด */ } await sleep(250); }
 const s3 = await waitScan(600000);
-const t0 = Date.now();
-const count = await q("return document.querySelectorAll('.book[data-movie]').length");
+// ชั้นวางวาดเฉพาะแถวใกล้จอ นับจากตัวเลขบนปุ่มทั้งหมดของหัวชั้น (lib/nearRows.ts)
+const count = await q("return Number([...document.querySelectorAll('.side .nav')].find((n) => n.querySelector('.navtxt')?.textContent.trim() === 'ชั้นวางหนัง')?.querySelector('.count')?.textContent.replace(/,/g, '') ?? 0)");
 // มีเพดาน 6 วินาที เดิมไม่มี ถ้าเฟรมไม่วิ่ง (หน้าต่างถูกบังหรือย่ออยู่) หรือหาชั้นวางไม่เจอ ตัวตรวจค้างจนหมดเวลา (เจอ 24 พ.ย. 2569 ค้าง 30 นาทีสองรอบ BUGS ข้อ 157)
 const perf = await c.evaluate(`new Promise((ok) => {
   const el = document.querySelector('.shelfwrap');
@@ -260,7 +269,7 @@ const perf = await c.evaluate(`new Promise((ok) => {
 check("หนัง 519 เรื่องขึ้นชั้นครบ เลื่อนลื่น ไม่ค้าง", count === got.length + 500 && !perf.err && perf.worst < 120, `อ่าน ${Math.round(s3.ms / 1000)} วินาที · ${count} เรื่อง · ${perf.err ?? `เลื่อน 1.5 วินาที ${perf.n} เฟรม เฟรมช้าสุด ${perf.worst} มิลลิวินาที เฉลี่ย ${perf.avg}`}`);
 await shot("15-ห้าร้อยเรื่อง.png");
 await inv("set_settings", { patch: { folders: [MOVIES] } });
-await c.click(".topbar .btn-ghost"); const s4 = await waitScan();
+await c.evaluate("[...document.querySelectorAll('.shelf-reload')].find((b) => b.getClientRects().length).click()"); const s4 = await waitScan();
 check("เอาโฟลเดอร์ออกจากชั้น หนังของโฟลเดอร์นั้นหายจากชั้น", (await names()).length === got.length, `${s4.ms} มิลลิวินาที`);
 await c.evaluate("document.querySelector('.shelfwrap').scrollTop = 0");
 

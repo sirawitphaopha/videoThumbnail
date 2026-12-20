@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { ROOT, editedFiles } from "./lib/edited-files.mjs";
 
 const fix = process.argv.includes("--fix");
-const files = editedFiles(["src-tauri/*.rs"]);
+// src-tauri/crates คัดลอกมาทั้งตัว เนื้อต้องตรงกับที่เก็บของเครต ไม่จัด (BUGS ข้อ 787)
+const files = editedFiles(["src-tauri/*.rs"]).filter((f) => !f.startsWith("src-tauri/crates/"));
 if (!files.length) { console.log("ไม่มีไฟล์ Rust ที่แก้หรือสร้างใหม่"); process.exit(0); }
 
 const lines = (s) => s.split("\n").length - 1;

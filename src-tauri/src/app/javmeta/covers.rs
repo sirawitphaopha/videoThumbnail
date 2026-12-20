@@ -14,17 +14,18 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::autocrop::{CropTruth, memory_miss, memory_record, truth_record};
+use super::autocrop::{CropTruth, memory_all, memory_miss, memory_record, truth_record};
 use crate::app::library::LibraryStore;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::media::imghash::Compare;
 // ตัวเตรียมปกแยกไป covers_prepare.rs ตัวจับคู่กับส่งออก PNG แยกไป covers_link.rs (BUGS ข้อ 692 694)
 // ตัวตัดตามค่าครอปเต็มรูปกับตัวตรวจลายน้ำ แยกไป covers_img.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 430)
-use super::covers_keep::all_ids;
+use super::covers_keep::{all_ids, reframe, reopen_if_changed};
+use super::covers_spine::Spine;
 // หารหัสภายในกับโหลดรูปปก แยกไป covers_url.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 444.1)
-use super::CoverSrc;
 use super::covers_cands::{CandInput, CoverCand};
+use super::{AskedSite, CoverSrc};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -66,6 +67,18 @@ pub struct CoverRec {
     pub cands: Vec<CoverCand>,
     /// คนกดเลือกแบบปกเอง ดึงซ้ำไม่เปลี่ยนแบบที่เลือก แม้ยังไม่ยืนยัน (BUGS ข้อ 476 ข้อเสนอ 5)
     pub picked: bool,
+    /// สันกล่องของปกที่ใช้อยู่ ว่างคือไม่มีสัน (covers_spine.rs) · spine_done หาแล้ว
+    pub spine: Option<Spine>,
+    pub spine_done: bool,
+    /// เว็บที่ถามตอนดึงครั้งล่าสุด ครบทุกเว็บ (BUGS ข้อ 771)
+    pub asked: Vec<AskedSite>,
+    /// เวลาของการดึงครั้งล่าสุด (มิลลิวินาที) ทั้งหมด กับเฉพาะช่วงถามเว็บ (BUGS ข้อ 778)
+    pub took_ms: u64,
+    pub web_ms: u64,
+    /// ปกบนชั้นเป็นของที่คนจับคู่ไว้เอง · ask_over ดึงใหม่แล้วปกเปลี่ยน กดจับคู่ต้องถามก่อนทับ · kept คนเลือกเก็บภาพเดิมแล้ว (BUGS ข้อ 794)
+    pub by_user: bool,
+    pub ask_over: bool,
+    pub kept: bool,
 }
 
 static LOCK: Mutex<()> = Mutex::new(());
@@ -106,6 +119,24 @@ pub(super) fn save_rec(app: &AppHandle, rec: &CoverRec) -> Result<(), String> {
     })
 }
 
+/// เก็บสันกับผลของเครตต่อใบที่หาได้ · ระหว่างหาคนเปลี่ยนปกหรือกรอบไปแล้ว ไม่เก็บ
+pub(super) fn set_spine(app: &AppHandle, seen: &CoverRec, spine: Option<Spine>) {
+    let Ok(path) = list_file(app) else { return };
+    let _one = LOCK.lock_or_recover();
+    let _ = super::jsonfile::update::<BTreeMap<String, CoverRec>>(&path, |all| {
+        if let Some(r) = all.get_mut(&seen.code)
+            && r.chosen == seen.chosen
+            && r.x == seen.x
+            && r.geo == seen.geo
+            && r.at == seen.at
+        {
+            r.spine = spine;
+            r.spine_done = true;
+            r.cands.clone_from(&seen.cands);
+        }
+    });
+}
+
 pub(super) fn file_key(code: &str) -> String {
     code.chars()
         .map(|c| {
@@ -118,6 +149,11 @@ pub(super) fn file_key(code: &str) -> String {
         .collect()
 }
 
+/// ค่ายจากรหัส CAWB-026 คือ CAWB
+pub(super) fn label_of(code: &str) -> &str {
+    code.rsplit_once('-').map_or("", |(l, _)| l)
+}
+
 /// ดึงปกของเรื่องนี้ ทั้งปกฉบับดาวน์โหลดกับปกกล่องดีวีดี หาจุดครอป เทียบกับปกเดิมในเครื่อง · ยังไม่จับคู่
 #[tauri::command]
 pub async fn jav_cover_prepare(
@@ -126,6 +162,8 @@ pub async fn jav_cover_prepare(
     code: String,
     cover_url: String,
     covers: Option<Vec<CoverSrc>>,
+    asked: Option<Vec<AskedSite>>,
+    web_ms: Option<u64>,
 ) -> Result<CoverRec, String> {
     let (online, proxy) = {
         let s = app.state::<SettingsStore>();
@@ -135,9 +173,14 @@ pub async fn jav_cover_prepare(
     if !online {
         return Err("ปิดการออกเน็ตอยู่ในหน้าตั้งค่าคลังหนังผู้ใหญ่".into());
     }
-    let covers = covers.unwrap_or_default();
+    let got = super::covers_prepare::Got {
+        cover_url,
+        covers: covers.unwrap_or_default(),
+        asked: asked.unwrap_or_default(),
+        web_ms: web_ms.unwrap_or_default(),
+    };
     tauri::async_runtime::spawn_blocking(move || {
-        super::covers_prepare::prepare(&app, &movie_id, &code, &cover_url, &covers, &proxy)
+        super::covers_prepare::prepare(&app, &movie_id, &code, got, &proxy)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -155,6 +198,7 @@ pub fn jav_cover_list(app: AppHandle) -> Result<Vec<CoverRec>, String> {
         .map(|m| m.id.clone())
         .collect();
     let all = super::jsonfile::load::<BTreeMap<String, CoverRec>>(&list_file(&app)?)?.data;
+    super::covers_spine::fill_missing(&app);
     // ปกที่จับคู่ไว้ก่อนแก้ BUGS ข้อ 694 ถูกบีบอยู่ หน้าตรวจทานมีปุ่มแก้ทีเดียว
     let squeezed: std::collections::HashSet<String> = {
         let linked: Vec<(String, Vec<crate::cover::link::LinkedCover>)> = app
@@ -182,26 +226,46 @@ pub fn jav_cover_list(app: AppHandle) -> Result<Vec<CoverRec>, String> {
         .collect())
 }
 
-/// เปลี่ยนแบบปกที่เลือก ขยับกรอบ หรือกดยืนยัน · ยืนยันแล้วจดลงที่จำตามค่าย กรอบที่คนขยับนับว่าระบบเดาพลาด
-#[tauri::command]
+/// สิ่งที่เปลี่ยนในหนึ่งครั้งของ jav_cover_update ช่องที่ไม่ส่งคงค่าเดิม
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CoverPatch {
+    pub chosen: Option<String>,
+    pub x: Option<f32>,
+    pub w: Option<f32>,
+    pub confirmed: Option<bool>,
+    pub geo: Option<crate::cover::poster_image::Geometry>,
+    pub keep_old: Option<bool>,
+}
+
+/// เปลี่ยนแบบปกที่เลือก ขยับกรอบ หรือกดยืนยัน · เปลี่ยนใบปกแล้วคิดกรอบใหม่จากใบนั้น เปิดรูปอ่านจริงจึงทำนอกเธรดหน้าจอ · ยืนยันแล้วจดลงที่จำตามค่าย กรอบที่คนขยับนับว่าระบบเดาพลาด
+#[tauri::command(async)]
 pub fn jav_cover_update(
     app: AppHandle,
     code: String,
-    chosen: Option<String>,
-    x: Option<f32>,
-    w: Option<f32>,
-    confirmed: Option<bool>,
-    geo: Option<crate::cover::poster_image::Geometry>,
+    patch: CoverPatch,
 ) -> Result<CoverRec, String> {
+    let CoverPatch {
+        chosen,
+        x,
+        w,
+        confirmed,
+        geo,
+        keep_old,
+    } = patch;
     let mut rec = read_all(&app)
         .remove(&code.trim().to_ascii_uppercase())
         .ok_or("ไม่เจอปกของรหัสนี้")?;
+    let old = rec.clone();
     if let Some(c) = chosen.filter(|c| c == "digital" || c == "dvd" || c.starts_with("cand:")) {
         if !has_choice(&rec, &c) {
             return Err("ไม่มีปกแบบนี้".into());
         }
         rec.chosen = c;
         rec.picked = true;
+        if rec.chosen != old.chosen && x.is_none() && w.is_none() && geo.is_none() {
+            reframe(&old, &mut rec, memory_all(&app).get(label_of(&old.code)));
+        }
     }
     // ครอปเต็มรูป (กรอบเล็ก หรือหน้าต่างครอปของโปรแกรม) เก็บทั้งชุด ขอบซ้ายกับความกว้างใช้จดเรียนรู้ · ส่งแค่ x w คือกลับไปสูงเต็มภาพ (BUGS ข้อ 404.1 404.2)
     let (x, w) = match &geo {
@@ -239,11 +303,7 @@ pub fn jav_cover_update(
     }
     if confirmed == Some(true) {
         rec.confirmed = true;
-        let label = rec
-            .code
-            .rsplit_once('-')
-            .map(|(l, _)| l.to_string())
-            .unwrap_or_default();
+        let label = label_of(&rec.code).to_string();
         // กรอบที่คนยืนยันหรือครอปเองคือคำตอบที่ถูก จำเป็นตำแหน่งของค่ายนี้ · ถ้าคนขยับจากที่ระบบเดา นับว่าระบบพลาดด้วย (BUGS ข้อ 382)
         memory_record(&app, &label, rec.x, rec.w, true);
         if moved {
@@ -275,6 +335,8 @@ pub fn jav_cover_update(
     } else if confirmed == Some(false) {
         rec.confirmed = false;
     }
+    reopen_if_changed(&old, &mut rec, confirmed == Some(true));
+    rec.kept |= keep_old == Some(true);
     save_rec(&app, &rec)?;
     Ok(rec)
 }
@@ -353,7 +415,7 @@ pub(super) fn cand_inputs(
     }
     if let Some(p) = dvd {
         v.push(CandInput {
-            site: "FANZA กล่องดีวีดี".into(),
+            site: "FANZA รูปเล็ก".into(),
             url: dvd_url.into(),
             path: Some(p.to_string()),
         });

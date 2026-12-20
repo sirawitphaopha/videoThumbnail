@@ -1,0 +1,48 @@
+/* หน้าต่างเปิดเว็บหาข้อมูล สามขั้น · แยกจาก jav-covers.css (BUGS ข้อ 740.1) */
+
+/* หน้าต่างเปิดเว็บหาข้อมูล สามขั้น ขั้นที่ทำอยู่ขอบชมพูเข้ม (BUGS ข้อ 584.11) */
+.jweb {
+  gap: 8px;
+}
+.jweb-step {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.jweb-step[data-now] {
+  border-color: var(--accent);
+  background: var(--accent-soft, #fdf2f6);
+}
+.jweb-n {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+  background: var(--line);
+  color: var(--txt2);
+}
+.jweb-step[data-now] .jweb-n {
+  background: var(--accent);
+  color: #fff;
+}
+.jweb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.jweb-t {
+  font-weight: 700;
+  color: var(--txt);
+}
+.jweb-d {
+  color: var(--txt2);
+  line-height: 1.55;
+}

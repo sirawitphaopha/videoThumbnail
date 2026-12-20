@@ -6,14 +6,14 @@
 // ④ เมนูคลิกขวา บันทึกภาพ PNG สามแบบลงสำเนาหนังใน D:\dev\tmp (ชื่อไม่ทับกัน ขนาดตรง พื้นโปร่งใสเฉพาะแบบเฉพาะซับ) คัดลอกภาพแบบไม่แตะคลิปบอร์ด (window.__snapDry)
 //    คัดลอกพิกัดลง window.__subClipOut · รีเซ็ตการเลื่อนภาพ · กดล้อเมาส์ค้างลากเลื่อนภาพ · ปุ่ม A S · ระหว่างเล่นหนังชั้นเครื่องมือหาย
 // ใช้ตอนพี่กันทำงานอยู่ ไม่มีด่านหน้าต่างหน้าสุด · ภาพลง docs/report-2026-11-14/เครื่องมือบนภาพ/
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 import { linesOf } from "./lib/lines.mjs";
 
 const SRC = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv";
 const TMP = "D:/dev/tmp/ชั้นแก้ซับเครื่องมือภาพ";
-const MOVIE = `${TMP}/ฉากตัด (2025).mkv`;
+const MOVIE = `${TMP}/ฉากตัด (2025).mkv`.replaceAll("/", "\\");
 const SHOT = "docs/report-2026-11-14/เครื่องมือบนภาพ";
 const FF = "D:/movie-shelf/src-tauri/tools/ffmpeg.exe";
 const FP = "D:/movie-shelf/src-tauri/tools/ffprobe.exe";

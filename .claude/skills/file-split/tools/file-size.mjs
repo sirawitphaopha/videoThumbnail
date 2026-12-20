@@ -6,6 +6,7 @@
 //       node scripts/file-size.mjs --staged  ตัวเตือนก่อน commit (.githooks/pre-commit) นับเนื้อตามที่ stage ไว้ เตือนเฉพาะไฟล์ที่แตะ
 // เตือนอย่างเดียวทุกระดับ จบด้วยรหัส 0 เสมอ ไม่กัน commit
 //
+// เกณฑ์ CSS นับจำนวนกฎ เกิน 150 ใกล้ถึงเวลาแบ่ง เกิน 200 ควรแบ่ง · โค้ดอื่นนับบรรทัด ดูบรรทัดถัดไป
 // เกณฑ์ เกิน 450 บรรทัด ใกล้ถึงเวลาแบ่ง · เกิน 600 ควรแบ่ง (บอกจุดตัดที่ใกล้กลางไฟล์) · ก้อนเกิน 200 บรรทัด แยกเป็นส่วนย่อย
 // ไม่นับเทส ไฟล์ *.test.* *.spec.* โฟลเดอร์ __tests__ tests.rs *_tests.rs และโมดูลเทสท้ายไฟล์ Rust (#[cfg(test)] mod …)
 // ก้อน = ฟังก์ชัน Rust ทุกระดับ · คำสั่งระดับบนสุดของ ts tsx js jsx (ต้องมีตัวแยกโค้ด rolldown/utils หรือ oxc-parser ใน node_modules ไม่มีข้าม)
@@ -89,10 +90,29 @@ function count(p) {
   return all;
 }
 
+/** CSS นับจำนวนกฎ ไม่นับบรรทัด (BUGS ข้อ 733) · Prettier แตกกฎหนึ่งเป็นราวหกบรรทัด ไฟล์เดิมยาวขึ้นราวสี่เท่าครึ่งทั้งที่เนื้อเท่าเดิม นับกฎแล้วจัดหรือยังไม่จัดได้เลขเดียวกัน
+    150 กฎจัดแล้วราว 900 บรรทัด · @media @container @supports @layer เป็นกล่องครอบ ไม่นับเป็นกฎ จังหวะใน @keyframes ไม่นับ */
+const CSS_WARN = 150, CSS_MAX = 200;
+function cssRules(text) {
+  const s = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
+  let rules = 0, frames = 0;
+  const open = [];
+  for (const m of s.matchAll(/([^{};]*)([{};])/g)) {
+    if (m[2] === "{") {
+      const head = m[1].trim(), kind = /^@keyframes\b|^@-\w+-keyframes\b/.test(head) ? "frames" : /^@(media|container|supports|layer|scope)\b/.test(head) ? "box" : "rule";
+      if (kind === "frames") { rules++; frames++; } else if (kind === "rule" && !frames) rules++;
+      open.push(kind);
+    } else if (m[2] === "}" && open.pop() === "frames") frames--;
+  }
+  return rules;
+}
+/** ขนาดของไฟล์ตามหน่วยของมัน กับเกณฑ์ของหน่วยนั้น */
+const sizeOf = (p, lines) => (p.endsWith(".css") ? { n: cssRules(textOf(p)), unit: "กฎ", warn: CSS_WARN, max: CSS_MAX } : { n: lines, unit: "บรรทัด", warn: WARN, max: MAX });
+
 /** จุดตัดที่แนะนำ เส้นแบ่งหัวข้อหรือฟังก์ชันระดับบนสุดที่ใกล้กลางไฟล์ที่สุด */
 function cutHint(p, n) {
   const L = textOf(p).replace(/\r\n/g, "\n").split("\n").slice(0, n);
-  const marks = L.map((l, i) => (/^(\/\*|\/\/)\s?-{4,}/.test(l) || /^(export\s+)?(default\s+)?(async\s+)?(function|class)\s/.test(l) || /^(pub(\([^)]*\))?\s+)?(async\s+)?fn\s/.test(l) ? i : -1)).filter((i) => i > 0);
+  const marks = L.map((l, i) => ((p.endsWith(".css") && /^\/\*/.test(l)) || /^(\/\*|\/\/)\s?-{4,}/.test(l) || /^(export\s+)?(default\s+)?(async\s+)?(function|class)\s/.test(l) || /^(pub(\([^)]*\))?\s+)?(async\s+)?fn\s/.test(l) ? i : -1)).filter((i) => i > 0);
   if (!marks.length) return "";
   const best = marks.reduce((a, b) => (Math.abs(b - n / 2) < Math.abs(a - n / 2) ? b : a));
   return ` · จุดตัดที่ใกล้กลางไฟล์ บรรทัด ${best + 1}: ${L[best].trim().slice(0, 60)}`;
@@ -135,15 +155,15 @@ function longBlocks(p, n) {
 
 const warn = [], fail = [], stale = [], blocks = [];
 for (const p of files) {
-  const rel = relOf(p), n = count(p), a = allow[rel];
-  if (!blockAllow[rel] && (!STAGED || staged.has(rel))) for (const b of longBlocks(p, n)) blocks.push(`${rel} ${b.name} บรรทัด ${b.line} ยาว ${b.len} บรรทัด`);
+  const rel = relOf(p), lines = count(p), { n, unit, warn: near, max } = sizeOf(p, lines), a = allow[rel];
+  if (!blockAllow[rel] && (!STAGED || staged.has(rel))) for (const b of longBlocks(p, lines)) blocks.push(`${rel} ${b.name} บรรทัด ${b.line} ยาว ${b.len} บรรทัด`);
   if (a) {
-    if (n > a.max) fail.push(`${rel} ${n} บรรทัด เกินเพดานในรายการยกเว้น ${a.max} (${a.why})${cutHint(p, n)}`);
-    else if (n <= MAX) stale.push(`${rel} เหลือ ${n} บรรทัด ไม่เกิน ${MAX} แล้ว เอาออกจากรายการยกเว้นได้`);
+    if (n > a.max) fail.push(`${rel} ${n} ${unit} เกินเพดานในรายการยกเว้น ${a.max} (${a.why})${cutHint(p, lines)}`);
+    else if (n <= max) stale.push(`${rel} เหลือ ${n} ${unit} ไม่เกิน ${max} แล้ว เอาออกจากรายการยกเว้นได้`);
     continue;
   }
-  if (n > MAX) fail.push(`${rel} ${n} บรรทัด เกิน ${MAX}${cutHint(p, n)}`);
-  else if (n > WARN) warn.push(`${rel} ${n} บรรทัด`);
+  if (n > max) fail.push(`${rel} ${n} ${unit} เกิน ${max}${cutHint(p, lines)}`);
+  else if (n > near) warn.push(`${rel} ${n} ${unit}`);
 }
 for (const rel of Object.keys(allow)) if (!files.some((p) => relOf(p) === rel)) stale.push(`${rel} ไม่มีไฟล์นี้แล้ว เอาออกจากรายการยกเว้น`);
 for (const rel of Object.keys(blockAllow)) if (!files.some((p) => relOf(p) === rel)) stale.push(`${rel} ไม่มีไฟล์นี้แล้ว เอาออกจากรายการยกเว้นก้อนยาว`);
@@ -153,7 +173,7 @@ const touched = (x) => staged.has(x.split(" ")[0]);
 if (STAGED) { warn.splice(0, warn.length, ...warn.filter(touched)); fail.splice(0, fail.length, ...fail.filter(touched)); }
 const out = [];
 if (blocks.length) out.push(`ก้อนยาว (เกิน ${BLOCK} บรรทัด) ${blocks.length} ก้อน แยกเป็นส่วนย่อยตอนแตะ ไม่ต้องถามก่อน (สกิล file-split)`, ...blocks.map((x) => "  " + x));
-if (warn.length) out.push(`ใกล้ถึงเวลาแบ่ง (เกิน ${WARN} บรรทัด) ${warn.length} ไฟล์ แบ่งตอนแตะไฟล์นั้น ไม่ต้องถามก่อน`, ...warn.map((x) => "  " + x));
+if (warn.length) out.push(`ใกล้ถึงเวลาแบ่ง (โค้ดเกิน ${WARN} บรรทัด CSS เกิน ${CSS_WARN} กฎ) ${warn.length} ไฟล์ แบ่งตอนแตะไฟล์นั้น ไม่ต้องถามก่อน`, ...warn.map((x) => "  " + x));
 if (stale.length) out.push("รายการยกเว้นที่ควรเก็บกวาด", ...stale.map((x) => "  " + x));
 if (fail.length) out.push(`ควรแบ่ง (เกิน ${MAX} บรรทัด) ${fail.length} ไฟล์ · เตือนอย่างเดียว ไม่กัน commit · แบ่งตามความหมาย ไม่ต้องถามก่อน (สกิล file-split)`, ...fail.map((x) => "  " + x));
 if (notes.length) out.push("หมายเหตุ", ...notes.map((x) => "  " + x));

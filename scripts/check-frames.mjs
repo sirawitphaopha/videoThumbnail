@@ -34,7 +34,7 @@ const off0 = await counts();
 check("ปิดอยู่ เรื่องที่ไม่มีปกเป็นแถบทะแยงทั้งหมด ไม่มีภาพจากหนัง", off0.frames === 0 && off0.stripes > 5, JSON.stringify(off0));
 
 // กดเปิดที่ปุ่มจริงในแผงการแสดงผลบนชั้นวาง
-await q("[...document.querySelectorAll('.topbar button')].at(-1).click();"); await sleep(300);
+await q("document.querySelector('.topbar button[title=การแสดงผล]').click();"); await sleep(300);
 check("แผงการแสดงผลบนชั้นวางมีปุ่มนี้", await q("return !!document.querySelector('[data-showframes] [role=switch]');"));
 await c.shot(`${OUT}/40-ปุ่มภาพจากหนัง.png`, ".menu", 6);
 await c.click("[data-showframes] [role=switch]"); await sleep(300);
@@ -78,7 +78,7 @@ const src2 = await q(`return document.querySelector('.book[data-movie="ดาว
 check("เปิดโปรแกรมใหม่ ค่าเปิดยังอยู่ ไฟล์เดิมได้ภาพเดิม", !!src1 && src1 === src2);
 
 // กดปิด
-await q("[...document.querySelectorAll('.topbar button')].at(-1).click();"); await sleep(300);
+await q("document.querySelector('.topbar button[title=การแสดงผล]').click();"); await sleep(300);
 await c.click("[data-showframes] [role=switch]"); await sleep(400);
 await q("document.body.click();"); await c.key("Escape"); await sleep(300);
 const off1 = await counts();

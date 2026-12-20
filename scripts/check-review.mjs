@@ -140,11 +140,11 @@ check("กด เติมขอบ ทำรูปใหม่ทันที �
 await drop(join(IMG, "poster.webp"), "poster"); await waitFor("return !!document.querySelector('[data-use]')"); await sleep(800);
 // หน้าครอปบอกว่ารูปชนิดนี้แนบใน MKV ไม่ได้ ตรงจุดที่เลือก JPG PNG (BUGS ข้อ 55 ต่อ)
 const note = await q("return document.querySelector('[data-convnote]')?.innerText ?? ''");
-check("หน้าครอปของรูป WebP บอกว่าแนบใน MKV ตรง ๆ ไม่ได้ จะแปลงเป็นชนิดที่เลือกก่อนแนบ", note.includes("รูป .webp แนบใน MKV ตรง ๆ ไม่ได้") && note.includes("แปลงเป็น JPG ตามที่เลือกก่อนแนบ"), note.split("\n").join(" / "));
+check("หน้าครอปของรูป WebP บอกว่าแนบใน MKV ตรง ๆ ไม่ได้ จะแปลงเป็นชนิดที่เลือกก่อนแนบ", note.includes("รูป .webp แนบใน MKV ตรง ๆ ไม่ได้") && note.includes("แปลงเป็น PNG ตามที่เลือกก่อนแนบ"), note.split("\n").join(" / "));
 await c.evaluate("document.querySelector('[data-use]').click()"); await sleep(1200);
 const conv = await q("return document.querySelector('[data-convert]')?.innerText ?? ''");
 await shot("08-ต้องแปลงก่อนแนบ.png", "[data-card=poster]", 8);
-check("รูป WebP การ์ดรูปแจ้งสั้น ๆ poster.webp ต้องแปลงก่อนแนบ · นามสกุลเดิม .webp → .jpg · ไม่มีปุ่มเลือกซ้ำในการ์ด", conv.includes("poster.webp ต้องแปลงก่อนแนบ") && conv.includes(".webp → .jpg") && !conv.includes("แปลงเป็น") && !(await q("return !!document.querySelector('[data-convert] .seg')")), conv.split("\n").join(" / "));
+check("รูป WebP การ์ดรูปแจ้งสั้น ๆ poster.webp ต้องแปลงก่อนแนบ · นามสกุลเดิม .webp → .png · ไม่มีปุ่มเลือกซ้ำในการ์ด", conv.includes("poster.webp ต้องแปลงก่อนแนบ") && conv.includes(".webp → .png") && !conv.includes("แปลงเป็น") && !(await q("return !!document.querySelector('[data-convert] .seg')")), conv.split("\n").join(" / "));
 
 check("ไม่มีไฟล์ชั่วคราว .partial ค้างในโฟลเดอร์ทดสอบ · ไฟล์ใหญ่ยังอยู่ขนาดเดิม", partials().length === 0 && existsSync(big) && statSync(big).size > 1e9);
 writeFileSync(`${OUT}/ผลเทส.json`, JSON.stringify(results, null, 2) + "\n");

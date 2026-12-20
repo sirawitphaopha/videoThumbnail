@@ -27,6 +27,7 @@ export function tip(id: string): Tip {
   if (e.p) t.p = e.p;
   if (e.c) t.c = e.c;
   if (e.r) t.r = e.r;
+  if (e.marks) t.marks = e.marks;
   return t;
 }
 

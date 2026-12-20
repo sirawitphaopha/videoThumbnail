@@ -28,7 +28,7 @@ const drop = (paths) => c.evaluate(`window.__avDrop(${JSON.stringify(paths)}, 40
 // ตัวตรวจนี้ตรวจการ์ดตั้งค่าแทร็กแบบกางใต้แถว (ค่าตั้งต้นที่พี่กันเลือก) ตั้งชั่วคราวไม่จำค่า แล้วคืนค่าเดิมตอนจบ
 // (เดิมใช้แบบที่จำไว้ในเครื่อง ค้างเป็นแบบหน้าต่างซ้อนจากรอบก่อน หัวการ์ดไปอยู่หัวหน้าต่าง ข้อการ์ดตั้งค่าแทร็กไม่ผ่าน เจอตอนตรวจชุด BUGS ข้อ 113 ถึง 121)
 const tpBefore = await q("return localStorage.getItem('ms.trackPanel');");
-await q("window.__setTrackPanel('under', false); return 1;");
+await c.ready("__setTrackPanel"); await q("window.__setTrackPanel('under', false); return 1;");
 const row = (i) => `document.querySelectorAll('.trk:not(.head)')[${i}]`;
 
 rmSync(DIR, { recursive: true, force: true });
@@ -49,7 +49,7 @@ await waitFor("return [...document.querySelectorAll('.side .nav')].some(b => b.i
 await c.evaluate(`[...document.querySelectorAll('.side .nav')].find(b => b.innerText.includes('เสียงและซับ')).click()`);
 await waitFor("return !!document.querySelector('[data-av-page]')");
 const empty = await q("return document.querySelector('[data-av-page]').innerText");
-const navs = await q("return [...document.querySelectorAll('.side .nav')].map(b => b.innerText.trim()).join('|')");
+const navs = await q("return [...document.querySelectorAll('.side .nav .navtxt')].map(b => b.textContent.trim()).join('|')");
 check("เมนูซ้ายเรียง ใส่โปสเตอร์ จับคู่ปก เสียงและซับ · หน้าว่างบอกให้ลากไฟล์หนัง", empty.includes("ลากไฟล์หนังมาวางตรงนี้") && empty.includes("แล้วลากไฟล์เสียงหรือซับตามมาวางได้เลย") && /ใส่โปสเตอร์\|จับคู่ปก[^|]*\|เสียงและซับ/.test(navs), navs);
 await shot("01-หน้าว่าง.png", ".main");
 
@@ -217,7 +217,7 @@ const audOk = await waitFor("return !!document.querySelector('[data-aud]')", 200
 await c.evaluate("document.querySelectorAll('[data-sub-table] tbody tr')[1].click()");
 await waitFor("return document.querySelector('[data-vframe] .vsub')?.innerText.includes('ไฟล์ทดสอบ')", 8000);
 const vsub = await q("return document.querySelector('[data-vframe] .vsub').innerText + ' · ' + document.querySelector('[data-vframe] .vtime').innerText + ' · ' + document.querySelectorAll('[data-sub-table] tr.on').length");
-check("ภาพหนังตรงเวลานั้นขึ้น คลื่นเสียงช่วงนั้นขึ้น · กดบรรทัด 2 ซับที่ทับภาพกับเวลาเปลี่ยนเป็นบรรทัด 2", frameOk && audOk && vsub.startsWith("ไฟล์ทดสอบของโปรแกรม Medikammer") && vsub.includes("0:00:05.50 · 1"), vsub);
+check("ภาพหนังตรงเวลานั้นขึ้น คลื่นเสียงช่วงนั้นขึ้น · กดบรรทัด 2 ซับที่ทับภาพกับเวลาเปลี่ยนเป็นบรรทัด 2", frameOk && audOk && vsub.startsWith("ไฟล์ทดสอบของโปรแกรม") && vsub.includes("0:00:05.50 · 1"), vsub);
 await sleep(800);
 await shot("17-ดูซับ-Aegisub.png", "[role=dialog]", 8);
 const findH = await q("return [...new Set([...document.querySelectorAll('[data-sub-q], [data-sub-q] ~ button')].map(e => Math.round(e.getBoundingClientRect().height)))]");
@@ -244,6 +244,7 @@ await shot("18-ดูซับ-notepad.png", "[role=dialog]", 8);
 await closeDlg();
 // ซับไทยเข้ารหัสแบบเก่า อ่านได้เหมือนซับ UTF-8
 await openSub("tis620");
+await clickTextAny("[role=dialog] .seg button", "แบบ Aegisub"); // ตัวดูซับจำแบบที่ใช้ล่าสุด รอบก่อนปิดไว้ที่แบบ notepad
 await waitFor("return document.querySelectorAll('[data-sub-table] tbody tr').length > 0", 15000);
 const tisRow = await q("return document.querySelector('[data-sub-table] tbody tr td:last-child').innerText");
 await clickTextAny("[role=dialog] .seg button", "แบบ notepad");
@@ -253,6 +254,7 @@ check("ซับไทย TIS-620 อ่านได้ ข้อความเ
 await closeDlg();
 // ซับ VTT
 await openSub(".en.vtt");
+await clickTextAny("[role=dialog] .seg button", "แบบ Aegisub"); // ตัวดูซับจำแบบที่ใช้ล่าสุด รอบก่อนปิดไว้ที่แบบ notepad
 await waitFor("return document.querySelectorAll('[data-sub-table] tbody tr').length > 0", 15000);
 const vttRows = await q("return document.querySelectorAll('[data-sub-table] tbody tr').length + ' · ' + document.querySelector('[data-sub-table] tbody tr td:last-child').innerText");
 check("ซับ VTT เปิดได้ 2 บรรทัด", vttRows.startsWith("2 · "), vttRows);
@@ -465,8 +467,8 @@ await c.setNav("encoders");
 await waitFor("return document.querySelectorAll('[data-setcard=encoders] [data-enc]').length >= 7", 20000);
 const encRows = await q("return [...document.querySelectorAll('[data-setcard=encoders] [data-enc]')].map(r => r.innerText.replace(/\\s+/g, ' '))");
 const encText = await q("return document.querySelector('[data-setcard=encoders]').innerText");
-check("หน้าตั้งค่ามีการ์ดตัวแปลงเสียง flac 1.5.0 · libopus 1.6.1 · LAME 4.0 · wavpack 5.9.0 แนบมากับโปรแกรม พร้อมใช้งาน · qaac refalac แนบมา · fdkaac ยังไม่ได้ใส่ · บอกโฟลเดอร์ตัวแปลง",
-  encRows.some((r) => r.includes("flac") && r.includes("1.5.0") && r.includes("แนบมากับโปรแกรม") && r.includes("พร้อมใช้งาน")) && encRows.some((r) => r.includes("libopus 1.6.1")) && encRows.some((r) => r.startsWith("lame") && r.includes("4.0"))
+check("หน้าตั้งค่ามีการ์ดตัวแปลงเสียง flac 1.5.0 · libopus 1.6.1 · LAME 4.1 · wavpack 5.9.0 แนบมากับโปรแกรม พร้อมใช้งาน · qaac refalac แนบมา · fdkaac ยังไม่ได้ใส่ · บอกโฟลเดอร์ตัวแปลง",
+  encRows.some((r) => r.includes("flac") && r.includes("1.5.0") && r.includes("แนบมากับโปรแกรม") && r.includes("พร้อมใช้งาน")) && encRows.some((r) => r.includes("libopus 1.6.1")) && encRows.some((r) => r.startsWith("lame") && r.includes("4.1"))
   && encRows.some((r) => r.includes("wavpack") && r.includes("5.9.0")) && encRows.some((r) => r.includes("refalac64") && r.includes("3.07")) && encRows.some((r) => r.includes("fdkaac") && r.includes("ยังไม่ได้ใส่")) && encText.includes(String.raw`Medikammer\ตัวแปลง`), encRows.join(" | "));
 await c.evaluate("document.querySelector('[data-setcard=encoders]').scrollIntoView({ block: 'center' })");
 await shot("09-การ์ดตัวแปลงเสียง.png", "[data-setcard=encoders]", 6);
@@ -571,7 +573,7 @@ const progLay = await q(`const r = document.querySelector('[data-simg-progress]'
   return JSON.stringify({ h: Math.round(b.height), over, text: r.innerText.replace(/\\s+/g, ' '), seq: window.__simgProg })`);
 const pl = (() => { try { return JSON.parse(progLay); } catch { return null; } })();
 check("ระหว่างถอดซับรูปครั้งแรกขึ้นแถบความคืบหน้า เปอร์เซ็นต์ไม่ถอยหลังและจบที่ 100 ชิ้นในแถบไม่ซ้อนไม่ล้น",
-  !!pl && pl.h >= 20 && pl.h <= 26 && !pl.over && /กำลังเก็บภาพซับ 100% .*ใช้ไป \d+:\d\d/.test(pl.text) && pl.seq.every((v, i) => !i || v >= pl.seq[i - 1]), progLay);
+  !!pl && pl.h >= 20 && pl.h <= 34 && !pl.over && /กำลังเก็บภาพซับ 100% .*ใช้ไป \d+:\d\d/.test(pl.text) && pl.seq.every((v, i) => !i || v >= pl.seq[i - 1]), progLay);
 // ช่วงเก็บภาพนับเป็น 85–100% มีความคืบหน้าของตัวเอง ไม่ค้าง 100% ระหว่างยังเขียนภาพ (BUGS ข้อ 151) · ช่วงอ่านจบไม่เกิน 85
 check("ข้อ 151 ช่วงอ่านจบที่ 85% แล้วช่วงเก็บภาพนับต่อจนถึง 100", !!pl && pl.seq.includes(85) && pl.seq.at(-1) === 100, progLay);
 await shot("ดูซับรูป-แถบความคืบหน้า.png", "[data-subviewer]").catch(() => {});

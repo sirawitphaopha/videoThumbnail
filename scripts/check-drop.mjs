@@ -32,7 +32,9 @@ await q("document.querySelector('[data-drop=movie]').classList.remove('bad');");
 
 await nav("จับคู่ปก");
 const lk = await look("[data-link-drop]");
-check("หน้าจับคู่ปก", good(lk), JSON.stringify(lk));
+// มีแถวรอจับคู่อยู่ หน้านี้เป็นตาราง ไม่มีช่องวางใหญ่ให้ตรวจ
+if (!lk && (await q("return !!document.querySelector('[data-link-table]');"))) console.log("ℹ️ ข้ามหน้าจับคู่ปก มีแถวรอจับคู่อยู่ หน้าเป็นตาราง");
+else check("หน้าจับคู่ปก", good(lk), JSON.stringify(lk));
 await c.shot(`${OUT}/03-จับคู่ปก.png`);
 
 await nav("เสียงและซับ");

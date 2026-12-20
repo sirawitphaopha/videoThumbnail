@@ -28,7 +28,7 @@ try {
   // จดการละเมิด CSP ทุกครั้งตั้งแต่ตอนนี้ · จดว่าเสียงเริ่มเล่นจริง (AudioBufferSourceNode.start) โดยไม่แตะโค้ดของโปรแกรม
   await q(`window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
     window.__played = 0; const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.__played++; return st.apply(this, a); }; return 1;`);
-  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`);
+  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`); await c.ready("__subClear");
   await sleep(400);
   await q(`window.__subClear(); window.__subOpen(${JSON.stringify(MOVIE)}); return 1;`);
   check("เปิดหนังทดสอบ หน้าแก้ซับขึ้น", await waitFor("return !!document.querySelector('[data-se-cmds]')", 30000));

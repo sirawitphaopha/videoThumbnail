@@ -22,7 +22,7 @@ await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, d
 await c.send("Page.reload"); await sleep(3500);
 const q = (js) => c.evaluate(`(() => { ${js} })()`);
 await q(`localStorage.setItem('brn-mode', 'sec'); localStorage.setItem('bv-mode', 'sec');`);
-await q(`[...document.querySelectorAll('button,a')].find(b => b.innerText.trim() === 'บิตเรต')?.click()`); await sleep(600);
+await q(`[...document.querySelectorAll('[data-navbar] button')].find(b => b.querySelector('.navtxt')?.textContent.trim() === 'บิตเรต')?.click()`); await sleep(600);
 await q(`window.__bitrateView('new')`); await sleep(400);
 const shot = (n) => c.shotRect(`${P}/${n}.png`, 0, 0, 1280, 800);
 const st = () => q(`const t = (s) => document.querySelector(s)?.innerText.replace(/\\s+/g, ' ').trim(); return { side: t('.brn-side'), head: t('.brn-head'), chip: t('.fchip'), prog: t('[data-brnprog]'), pin: t('[data-brnpin]'), types: t('[data-brntypes]'), err: t('[data-brnerr]'), vz: t('[data-brnvz]') }`);
@@ -39,7 +39,7 @@ await shot("01-หน้าว่าง");
 // ไฟล์มีทั้งภาพและเสียง ขึ้นให้เลือกแทร็กก่อน (พี่กันสั่ง 10 พ.ย. 2569)
 await q(`window.__brnOpen(${JSON.stringify(FILE)})`); await sleep(1500);
 const picks = await q(`return [...document.querySelectorAll('[data-brnpick]')].map(b => b.dataset.brnpick + '=' + b.innerText.replace(/\\s+/g, ' ').trim())`);
-check("ไฟล์มีภาพกับเสียง ขึ้นหน้าเลือกแทร็ก วิดีโอกับเสียง", !!(await q(`return !!document.querySelector('[data-brnchoose]')`)) && picks.length === 2 && /^v=/.test(picks[0]) && /^a0=เสียง 1/.test(picks[1]), picks);
+check("ไฟล์มีภาพกับเสียง ขึ้นหน้าเลือกแทร็ก วิดีโอกับเสียง", !!(await q(`return !!document.querySelector('[data-brnchoose]')`)) && picks.length === 2 && picks[0].startsWith("v=") && picks[1].startsWith("a0=เสียง 1"), picks);
 await c.shotRect(`${P}/22-เลือกแทร็กก่อน.png`, 0, 0, 1280, 800);
 await q(`document.querySelector('[data-brnpick="v"]').click()`);
 let s = await waitRead();

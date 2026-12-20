@@ -1,0 +1,146 @@
+/* หน้าขอบคุณ ตัวเทสและตัวดูแลโค้ด ใช้ตอนเขียนโปรแกรมเท่านั้น แบ่งตามฝั่ง (BUGS ข้อ 732.1 732.2)
+   เพิ่มตัวใหม่ ใส่ลิงก์ใน thank_links.rs แถวใน README และประวัติรุ่นใน versions.ts ด้วย ตัวเช็ก scripts/check-thanks-versions.mjs ฟ้องให้ */
+import { IbEye, IcCheck, IcGraph, IcMix, IcSearch, IcSettings } from "../../../components/icons";
+import type { ThanksGroup } from "./types";
+
+export const QUALITY: ThanksGroup[] = [
+  {
+    title: "เทสและดูแลโค้ด Rust",
+    note: "ฝั่งหลังบ้านที่ทำงานกับไฟล์ ใช้ตอนเขียนโปรแกรมเท่านั้น ไม่ได้แนบไปกับตัวโปรแกรม",
+    rows: [
+      {
+        icon: <IcCheck />,
+        name: "clippy กับ rustfmt",
+        what: "จับโค้ด Rust ที่น่าสงสัย และจัดบรรทัดให้เป็นแบบเดียวกัน มากับ Rust",
+        tag: "MIT, Apache-2.0",
+        url: "github.com/rust-lang/rust-clippy",
+      },
+      {
+        icon: <IcMix />,
+        name: "proptest",
+        ver: "1.12.0",
+        what: "สุ่มข้อมูลแปลก ๆ ให้ตัวอ่านไฟล์ฝั่ง Rust",
+        tag: "MIT, Apache-2.0",
+        url: "github.com/proptest-rs/proptest",
+      },
+      {
+        icon: <IcCheck />,
+        name: "cargo-nextest",
+        ver: "0.9.154",
+        what: "รันเทส Rust แยกทีละข้อ และบอกว่าข้อไหนช้า",
+        tag: "MIT, Apache-2.0",
+        url: "nexte.st",
+      },
+      {
+        icon: <IcGraph />,
+        name: "cargo-llvm-cov",
+        ver: "0.9.4",
+        what: "บอกว่าโค้ด Rust ส่วนไหนเทสยังไม่เคยวิ่งผ่าน",
+        tag: "MIT, Apache-2.0",
+        url: "github.com/taiki-e/cargo-llvm-cov",
+      },
+      {
+        icon: <IcMix />,
+        name: "cargo-mutants",
+        ver: "27.1.0",
+        what: "แกล้งแก้โค้ดให้ผิด ดูว่าเทสจับได้ไหม",
+        tag: "MIT",
+        url: "mutants.rs",
+      },
+      {
+        icon: <IcCheck />,
+        name: "cargo-audit",
+        ver: "0.23.0",
+        what: "เช็กช่องโหว่ของห้องสมุด Rust",
+        tag: "MIT, Apache-2.0",
+        url: "rustsec.org",
+      },
+      {
+        icon: <IcCheck />,
+        name: "cargo-deny",
+        ver: "0.22.3",
+        what: "เช็กสัญญาและที่มาของห้องสมุด Rust",
+        tag: "MIT, Apache-2.0",
+        url: "github.com/EmbarkStudios/cargo-deny",
+      },
+      {
+        icon: <IcSearch />,
+        name: "cargo-machete",
+        ver: "0.10.1",
+        what: "หาห้องสมุด Rust ที่ไม่มีใครเรียกใช้",
+        tag: "MIT",
+        url: "github.com/bnjbvr/cargo-machete",
+      },
+    ],
+  },
+  {
+    title: "เทสและดูแลโค้ดหน้าจอ",
+    note: "TypeScript กับ CSS ใช้ตอนเขียนโปรแกรมเท่านั้น",
+    rows: [
+      {
+        icon: <IcCheck />,
+        name: "Prettier",
+        ver: "3.10.3",
+        what: "จัดบรรทัดโค้ดหน้าจอให้เป็นแบบเดียวกัน",
+        tag: "MIT",
+        url: "prettier.io",
+      },
+      { icon: <IcCheck />, name: "oxlint", ver: "1.98.0", what: "จับโค้ดหน้าจอที่น่าสงสัย", tag: "MIT", url: "oxc.rs" },
+      {
+        icon: <IbEye />,
+        name: "Playwright",
+        ver: "1.66.1",
+        what: "เปิดหน้าจอจำลองแล้วกดตรวจเองทีละหน้า",
+        tag: "Apache-2.0",
+        url: "playwright.dev",
+      },
+      {
+        icon: <IcCheck />,
+        name: "Vitest",
+        ver: "5.1.2",
+        what: "รันเทสตัวคิดของหน้าจอ เช่น เวลาเฟรม",
+        tag: "MIT",
+        url: "vitest.dev",
+      },
+      {
+        icon: <IcMix />,
+        name: "fast-check",
+        ver: "5.0.1",
+        what: "สุ่มข้อมูลแปลก ๆ ให้ตัวคิดเวลาเฟรมฝั่งหน้าจอ",
+        tag: "MIT",
+        url: "fast-check.dev",
+      },
+      {
+        icon: <IcSearch />,
+        name: "knip",
+        ver: "6.56.2",
+        what: "หาไฟล์และฟังก์ชันหน้าจอที่ไม่มีใครเรียกใช้",
+        tag: "ISC",
+        url: "knip.dev",
+      },
+    ],
+  },
+  {
+    title: "เทสและดูแลโค้ดทั้งสองฝั่ง",
+    note: "ใช้กับทั้ง Rust และหน้าจอ",
+    rows: [
+      {
+        icon: <IcSettings />,
+        name: "just",
+        ver: "1.59.0",
+        what: "รวมคำสั่งตรวจหลายตัวไว้ในคำสั่งเดียว",
+        tag: "CC0",
+        url: "github.com/casey/just",
+      },
+      { icon: <IcSearch />, name: "jscpd", ver: "5.4.4", what: "หาโค้ดที่เขียนซ้ำกันหลายที่", tag: "MIT", url: "jscpd.dev" },
+      {
+        icon: <IcSearch />,
+        name: "typos",
+        ver: "1.53.0",
+        what: "หาคำอังกฤษที่สะกดผิดในโค้ด",
+        tag: "MIT, Apache-2.0",
+        url: "github.com/crate-ci/typos",
+      },
+    ],
+  },
+];

@@ -13,6 +13,7 @@
 // นับ โค้ดหน้าจอ src/**/*.ts tsx css (ไม่นับ src/mockups ที่เป็นมอคอัป) · โค้ด Rust src-tauri/src/**/*.rs ไม่นับเทส
 //   ไฟล์ Rust ที่มีเทสต่อท้าย (#[cfg(test)] mod tests) นับเฉพาะส่วนก่อนเทส ถ้าเทสอยู่กลางไฟล์นับทั้งไฟล์ · ไฟล์ tests.rs ไม่นับ
 // ไม่นับ ตัวตรวจใน scripts/ มอคอัป เอกสาร (พี่กันเคาะว่าไม่ต้องแบ่ง)
+// CSS ใช้จำนวนกฎ เกิน 150 ใกล้ถึงเวลาแบ่ง เกิน 200 ควรแบ่ง (BUGS ข้อ 733) · โค้ดใช้บรรทัดตามบรรทัดข้างล่าง
 // เกิน 450 บรรทัด เตือนว่าใกล้ถึงเวลาแบ่ง · เกิน 600 บรรทัด เตือนว่าควรแบ่ง พร้อมจุดตัดที่แนะนำ ไม่กัน commit
 // ข้อยกเว้นอยู่ scripts/file-size-allow.json ใส่ไฟล์ เพดานใหม่ และเหตุผล · ไฟล์ในรายการโตเกินเพดานก็เตือน
 // ก้อนยาว (BUGS ข้อ 155) วัดคอมโพเนนต์ ฟังก์ชัน ตารางระดับบนสุดของไฟล์ ts tsx และฟังก์ชัน Rust ทุกระดับ เกิน 200 บรรทัดเตือนให้แยกเป็นส่วนย่อยตอนแตะ
@@ -24,6 +25,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from "fs";
 import { join, relative } from "path";
 import { execSync } from "child_process";
 import { fileURLToPath } from "url";
+import { CSS_MAX, CSS_WARN, cssRules } from "./lib/css-rules.mjs";
 
 const ROOT = join(fileURLToPath(import.meta.url), "../..");
 const WARN = 450, MAX = 600, BLOCK = 200;
@@ -63,8 +65,8 @@ if (STAGED) {
   try { staged = new Set(git("diff --cached --name-only -z --diff-filter=ACMR").split("\0").filter(Boolean)); tracked = new Set(git("ls-files -z").split("\0").filter(Boolean)); } catch { /* ไม่ใช่ที่เก็บ git นับจากไฟล์ในเครื่อง */ }
 }
 const files = [
-  ...walk(join(ROOT, "src")).filter((p) => /\.(tsx?|css)$/.test(p) && !relOf(p).startsWith("src/mockups/")),
-  ...walk(join(ROOT, "src-tauri/src")).filter((p) => { const r = relOf(p); return r.endsWith(".rs") && !r.endsWith("/tests.rs") && !/_tests\.rs$/.test(r); }),
+  ...walk(join(ROOT, "src")).filter((p) => /\.(tsx?|css)$/.test(p) && !/\.test\.tsx?$/.test(p) && !relOf(p).startsWith("src/mockups/")),
+  ...walk(join(ROOT, "src-tauri/src")).filter((p) => { const r = relOf(p); return r.endsWith(".rs") && !r.endsWith("/tests.rs") && !r.endsWith("_tests.rs"); }),
 ].filter((p) => !tracked || tracked.has(relOf(p)) || staged.has(relOf(p)));
 /** เนื้อไฟล์ที่นับ · ตอน commit ไฟล์ที่ stage ไว้อ่านจาก index */
 const textOf = (p) => { const r = relOf(p); if (STAGED && staged.has(r)) { try { return git(`show ":${r}"`); } catch { notes.push(`อ่าน ${r} ตามที่ stage ไว้ไม่ได้ จึงนับจากไฟล์บนดิสก์แทน`); } } return readFileSync(p, "utf8"); };
@@ -75,7 +77,7 @@ function count(p) {
   const L = textOf(p).replace(/\r\n/g, "\n").split("\n");
   const all = L.length - (L[L.length - 1] === "" ? 1 : 0);
   if (p.endsWith(".rs")) {
-    const i = L.findIndex((l, k) => /^#\[cfg\(test\)\]/.test(l) && /^(pub(\([^)]*\))?\s+)?mod\s+\w+\s*\{/.test(L[k + 1] ?? ""));
+    const i = L.findIndex((l, k) => l.startsWith("#[cfg(test)]") && /^(pub(\([^)]*\))?\s+)?mod\s+\w+\s*\{/.test(L[k + 1] ?? ""));
     if (i >= 0) {
       // โมดูลระดับบนสุดปิดด้วย } ที่คอลัมน์แรก · หลังจากนั้นต้องเหลือแค่บรรทัดว่างหรือความเห็น ถึงนับว่าเทสอยู่ท้ายไฟล์
       const j = L.findIndex((l, k) => k > i + 1 && l.replace(/\s*\/\/.*$/, "").trimEnd() === "}");
@@ -85,10 +87,13 @@ function count(p) {
   return all;
 }
 
+/** ขนาดของไฟล์ตามหน่วยของมัน กับเกณฑ์ของหน่วยนั้น */
+const sizeOf = (p, lines) => (p.endsWith(".css") ? { n: cssRules(textOf(p)), unit: "กฎ", warn: CSS_WARN, max: CSS_MAX } : { n: lines, unit: "บรรทัด", warn: WARN, max: MAX });
+
 /** จุดตัดที่แนะนำ เส้นแบ่งหัวข้อที่ใกล้กลางไฟล์ที่สุด (/* ---- หรือ // ---- หรือฟังก์ชันระดับบนสุด) */
 function cutHint(p, n) {
   const L = textOf(p).replace(/\r\n/g, "\n").split("\n").slice(0, n);
-  const marks = L.map((l, i) => (/^(\/\*|\/\/)\s?-{4,}/.test(l) || /^(export\s+)?(default\s+)?(async\s+)?(function|class)\s/.test(l) || /^(pub(\(crate\))?\s+)?(async\s+)?fn\s/.test(l) ? i : -1)).filter((i) => i > 0);
+  const marks = L.map((l, i) => ((p.endsWith(".css") && l.startsWith("/*")) || /^(\/\*|\/\/)\s?-{4,}/.test(l) || /^(export\s+)?(default\s+)?(async\s+)?(function|class)\s/.test(l) || /^(pub(\(crate\))?\s+)?(async\s+)?fn\s/.test(l) ? i : -1)).filter((i) => i > 0);
   if (!marks.length) return "";
   const best = marks.reduce((a, b) => (Math.abs(b - n / 2) < Math.abs(a - n / 2) ? b : a));
   return `จุดตัดที่ใกล้กลางไฟล์ บรรทัด ${best + 1}: ${L[best].trim().slice(0, 60)}`;
@@ -135,15 +140,15 @@ function longBlocks(p, n) {
 const hint = (p, n) => { const h = cutHint(p, n); return h ? " · " + h : ""; };
 const warn = [], fail = [], stale = [], blocks = [];
 for (const p of files) {
-  const rel = relOf(p), n = count(p), a = allow[rel];
-  if (!blockAllow[rel] && (!STAGED || staged.has(rel))) for (const b of longBlocks(p, n)) blocks.push(`${rel} ${b.name} บรรทัด ${b.line} ยาว ${b.len} บรรทัด`);
+  const rel = relOf(p), lines = count(p), { n, unit, warn: near, max } = sizeOf(p, lines), a = allow[rel];
+  if (!blockAllow[rel] && (!STAGED || staged.has(rel))) for (const b of longBlocks(p, lines)) blocks.push(`${rel} ${b.name} บรรทัด ${b.line} ยาว ${b.len} บรรทัด`);
   if (a) {
-    if (n > a.max) fail.push(`${rel} ${n} บรรทัด เกินเพดานในรายการยกเว้น ${a.max} (${a.why})${hint(p, n)}`);
-    else if (n <= MAX) stale.push(`${rel} เหลือ ${n} บรรทัด ไม่เกิน ${MAX} แล้ว เอาออกจากรายการยกเว้นได้`);
+    if (n > a.max) fail.push(`${rel} ${n} ${unit} เกินเพดานในรายการยกเว้น ${a.max} (${a.why})${hint(p, lines)}`);
+    else if (n <= max) stale.push(`${rel} เหลือ ${n} ${unit} ไม่เกิน ${max} แล้ว เอาออกจากรายการยกเว้นได้`);
     continue;
   }
-  if (n > MAX) fail.push(`${rel} ${n} บรรทัด เกิน ${MAX}${hint(p, n)}`);
-  else if (n > WARN) warn.push(`${rel} ${n} บรรทัด`);
+  if (n > max) fail.push(`${rel} ${n} ${unit} เกิน ${max}${hint(p, lines)}`);
+  else if (n > near) warn.push(`${rel} ${n} ${unit}`);
 }
 for (const rel of Object.keys(allow)) if (!files.some((p) => relOf(p) === rel)) stale.push(`${rel} ไม่มีไฟล์นี้แล้ว เอาออกจากรายการยกเว้น`);
 for (const rel of Object.keys(blockAllow)) if (!files.some((p) => relOf(p) === rel)) stale.push(`${rel} ไม่มีไฟล์นี้แล้ว เอาออกจากรายการยกเว้นก้อนยาว`);
@@ -153,7 +158,7 @@ if (STAGED) warn.splice(0, warn.length, ...warn.filter((x) => staged.has(x.split
 if (STAGED) blocks.splice(0, blocks.length, ...blocks.filter((x) => staged.has(x.split(" ")[0])));
 const out = [];
 if (blocks.length) out.push(`ก้อนยาว (เกิน ${BLOCK} บรรทัด) ${blocks.length} ก้อน แยกเป็นส่วนย่อยตอนแตะ ไม่ต้องถามก่อน ตามแบบโครงใน CLAUDE.md หัวข้อแนวทางวางไฟล์ (เตือนอย่างเดียว ไม่กัน commit)`, ...blocks.map((x) => "  " + x));
-if (warn.length) out.push(`ใกล้ถึงเวลาแบ่ง (เกิน ${WARN} บรรทัด) ${warn.length} ไฟล์ แบ่งตอนแตะไฟล์นั้น ไม่ต้องถามก่อน`, ...warn.map((x) => "  " + x));
+if (warn.length) out.push(`ใกล้ถึงเวลาแบ่ง (โค้ดเกิน ${WARN} บรรทัด CSS เกิน ${CSS_WARN} กฎ) ${warn.length} ไฟล์ แบ่งตอนแตะไฟล์นั้น ไม่ต้องถามก่อน`, ...warn.map((x) => "  " + x));
 if (stale.length) out.push("รายการยกเว้นที่ควรเก็บกวาด", ...stale.map((x) => "  " + x));
 if (fail.length) out.push(`ควรแบ่ง (เกิน ${MAX} บรรทัด) ${fail.length} ไฟล์ · เตือนอย่างเดียว ไม่กัน commit · แบ่งเลย ไม่ต้องถามก่อน แนวทางวางไฟล์อยู่ CLAUDE.md หัวข้อแนวทางวางไฟล์`, ...fail.map((x) => "  " + x));
 if (notes.length) out.push("หมายเหตุ", ...notes.map((x) => "  " + x));

@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager};
 
 use super::covers::{CoverRec, chosen_label, chosen_path, read_all, save_rec};
 use super::covers_img::crop_geo;
-use super::covers_keep::all_ids;
+use super::covers_keep::{all_ids, is_manual};
 use super::covers_url::image_dims;
 use crate::app::actlog;
 use crate::app::library::LibraryStore;
@@ -185,6 +185,14 @@ pub(super) async fn link(app: AppHandle, code: String) -> Result<CoverRec, Strin
         ));
     }
     rec.linked = true;
+    (rec.by_user, rec.ask_over, rec.kept) = (is_manual(&rec), false, false);
+    if !rec.spine_done {
+        let r = rec.clone();
+        rec.spine = tauri::async_runtime::spawn_blocking(move || super::covers_spine::of(&r))
+            .await
+            .unwrap_or_default();
+        rec.spine_done = true;
+    }
     save_rec(&app, &rec)?;
     actlog::note(
         "จับคู่ปกหนังผู้ใหญ่",

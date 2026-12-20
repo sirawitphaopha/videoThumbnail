@@ -6,7 +6,7 @@ import { connect, sleep } from "./lib/cdp-client.mjs";
 
 const OUT = "docs/report-2026-11-13/ชุด11";
 mkdirSync(OUT, { recursive: true });
-const MOVIE = "D:/movie-shelf/test-media/สร้าง/หนัง/ดาวเหนือ (2023).mkv";
+const MOVIE = "D:/movie-shelf/test-media/สร้าง/หนัง/ดาวเหนือ (2023).mkv".replaceAll("/", "\\");
 const XDIR = "D:/movie-shelf/test-media/สร้าง/หนัง/แยกไฟล์";
 const SRT = "D:/movie-shelf/test-media/สร้าง/เสียงซับ/ดาวตก (2024).th.srt";
 const c = await connect();
@@ -26,7 +26,7 @@ try {
   const items = await q("return [...document.querySelectorAll('.side .nav:not(.navtoggle)')].map((b) => b.innerText.trim().split('\\n')[0]);");
   const ia = items.indexOf("เสียงและซับ"), is = items.indexOf("ซับไตเติล");
   check("เมนูซ้ายมีซับไตเติลต่อจากเสียงและซับ (BUGS 101)", ia >= 0 && is === ia + 1, JSON.stringify(items));
-  await nav("ซับไตเติล"); await sleep(500);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(500);
   const sp = await q("const p = document.querySelector('[data-subtitle-page]'); return p ? { t: p.innerText.replace(/\\s+/g, ' ').slice(0, 80), btn: !!document.querySelector('.titlebar [data-subtitle-go-av]'), vis: p.getBoundingClientRect().width > 0 } : null;");
   check("หน้าซับไตเติลตอนยังไม่เปิดไฟล์ไม่มีปุ่มไปหน้าเสียงและซับ (BUGS 266)", sp?.vis && !sp.btn, JSON.stringify(sp));
   await c.shot(`${OUT}/20b-เมนูซับไตเติล.png`, "[data-navbar]", 0);

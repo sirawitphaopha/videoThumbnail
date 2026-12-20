@@ -16,7 +16,9 @@ pub mod covers_img;
 pub mod covers_keep;
 pub mod covers_learn;
 mod covers_link;
+pub mod covers_over;
 mod covers_prepare;
+pub mod covers_spine;
 pub mod covers_url;
 pub mod face;
 pub mod fetch;
@@ -31,9 +33,12 @@ pub mod fetch_javbus;
 pub mod fetch_javlibrary;
 pub mod fetch_json;
 pub mod fetch_more;
+pub mod fetch_net;
 pub mod fetch_sites;
+mod fetch_sources;
 pub mod fetch_uncensored;
 pub mod fields;
+pub mod jacket;
 pub mod jsonfile;
 pub mod latest;
 pub mod localcovers;
@@ -106,6 +111,18 @@ pub struct JavMeta {
     pub updated_at: String,
     /// ปกที่ทุกเว็บให้มา ไว้ให้กดเลือกในหน้าตรวจทานปก (BUGS ข้อ 476.1 พี่กันสั่ง "ตอนเราดึงข้อมูลมาตั้งแต่ต้น ให้ระบบมันดึงภาพมาให้เรากดเลือกได้ไหม")
     pub covers: Vec<CoverSrc>,
+    /// เว็บที่ถามรอบนี้ครบทุกเว็บ ได้ปกไหม ไม่ได้เพราะอะไร (BUGS ข้อ 771) · ส่งต่อให้รายการปก ไม่เก็บกับข้อมูลเรื่อง
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub asked: Vec<AskedSite>,
+}
+
+/// ผลของเว็บหนึ่งในรอบดึง · err ว่างและไม่ได้ปกคือเว็บมีเรื่องนี้แต่ไม่ให้ปก
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AskedSite {
+    pub site: String,
+    pub cover: bool,
+    pub err: String,
 }
 
 /// ปกหนึ่งรูปกับเว็บที่ให้มา · ลิงก์เดียวกันจากหลายเว็บรวมเป็นรายการเดียว ชื่อเว็บต่อกันด้วย " + "
@@ -281,8 +298,9 @@ pub fn jav_meta_list(store: State<'_, Arc<JavMetaStore>>) -> Vec<JavMeta> {
 #[tauri::command]
 pub fn jav_meta_save(
     store: State<'_, Arc<JavMetaStore>>,
-    meta: JavMeta,
+    mut meta: JavMeta,
 ) -> Result<JavMeta, String> {
+    meta.asked.clear();
     let saved = store.upsert(meta)?;
     actlog::note(
         "บันทึกข้อมูลหนังผู้ใหญ่",
@@ -396,8 +414,19 @@ pub fn jav_nfo_export(
 mod tests;
 
 #[cfg(test)]
-#[path = "audit_tests.rs"]
-mod audit_tests;
+mod covers_keep_tests;
+
+#[cfg(test)]
+mod covers_url_tests;
+
+#[cfg(test)]
+mod fetch_parse_tests;
+
+#[cfg(test)]
+mod nfo_tests;
+
+#[cfg(test)]
+mod rename_tests;
 
 #[cfg(test)]
 #[path = "fields_sites_tests.rs"]

@@ -17,15 +17,17 @@ const q = (js) => c.evaluate(`(async () => { ${js} })()`);
 const results = [];
 const check = (name, ok, note = "") => { results.push(!!ok); console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`); };
 const waitFor = async (js, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await q(js)) return true; await sleep(200); } return false; };
-const nav = (label) => q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === ${JSON.stringify(label)})?.click(); return 1;`);
+const nav = (label) => q(`[...document.querySelectorAll('.side .nav')].find((b) => b.querySelector('.navtxt')?.textContent.trim() === ${JSON.stringify(label)})?.click(); return 1;`);
 // ตัวนับอยู่ใน call ของ src/lib/api/core.ts (รุ่นทดสอบ) ตั้งค่าว่างแล้วอ่าน · เดิมครอบ __TAURI_INTERNALS__.invoke ซึ่ง Tauri ล็อกไว้ ครอบไม่ได้ นับได้ศูนย์ทุกครั้ง (BUGS ข้อ 361)
 const COUNT = "window.__cmdCount = {}; return 1;";
 const counts = () => q("return { ...window.__cmdCount };");
 const frame = "await new Promise((r) => requestAnimationFrame(() => r(0)));";
 const mode = (t) => q(`[...document.querySelectorAll('[data-sub-mode] button')].find((b) => b.innerText.trim().includes(${JSON.stringify(t)}))?.click(); return 1;`);
 
+// จอ 2K เห็นครบ 17 ภาพในหน้าเดียว ไม่มีหน้าที่สองให้ลอง วัดที่หน้าต่างเล็กสุด
+await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 try {
-  await nav("ซับไตเติล"); await sleep(600);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(600);
   await q(`window.__subClear(); window.__subOpen(${JSON.stringify(TH)}); return 1;`);
   // หน้าซับไตเติลจำโหมดของรอบก่อน (จบรอบที่หน้า OCR) เลือกโหมดดูซับก่อนเสมอ (BUGS ข้อ 361.3 รอบสองของตัวตรวจแดงเพราะเปิดมาที่หน้า OCR)
   await waitFor("return !!document.querySelector('[data-sub-mode] button');", 30000);

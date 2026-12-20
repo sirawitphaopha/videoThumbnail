@@ -38,8 +38,10 @@ async function waitScan() {
   }
   throw new Error("รออ่านโฟลเดอร์เกินเวลา");
 }
-const idOf = async (name) => (await inv("get_library")).movies.find((m) => m.name === name)?.id;
-const pick = async (name) => { await c.book(name); await sleep(250); };
+// คลังยังจำเรื่องชื่อเดียวกันจากโฟลเดอร์ทดสอบของรอบก่อน ดูเฉพาะโฟลเดอร์ของรอบนี้
+const idOf = async (name) => (await inv("get_library")).movies.find((m) => m.name === name && m.path.startsWith(DIR))?.id;
+// ชั้นวางวาดใหม่ตอนอ่านโฟลเดอร์จบ ปกที่เพิ่งกดอาจหลุดการเลือก กดซ้ำจนแผงขวาขึ้น
+const pick = async (name) => { for (let i = 0; i < 6; i++) { await c.book(name); await sleep(300); if (await c.evaluate("!!document.querySelector('[data-detail] .fname .icon-btn')")) return; } };
 const field = () => q("const i = document.querySelector('.rename input'); return i ? { value: i.value, focus: document.activeElement === i, ext: document.querySelector('.rename .inp .ext')?.innerText } : null");
 const state = () => q(`const r = document.querySelector('.rename');
   return { open: !!r, err: !!r?.querySelector('.inp.err'), hint: r?.querySelector('#rename-hint')?.innerText ?? '', card: r?.querySelector('.stat.bad')?.innerText ?? '',
@@ -53,7 +55,7 @@ await inv("set_settings", { patch: { folders: [DIR], viewMode: "grid", coverSize
 await c.evaluate("location.hash = ''; location.reload()");
 await sleep(800);
 await waitScan();
-const daoId = await idOf("ดาวเหนือ (2023)");
+let daoId; for (let i = 0; i < 60 && !daoId; i++) { daoId = await idOf("ดาวเหนือ (2023)"); if (!daoId) await sleep(250); }
 
 // ① ก่อนกด · ชี้ดินสอแล้วเปลี่ยนสี
 await pick("ดาวเหนือ (2023)");
@@ -110,11 +112,11 @@ const onDisk5 = existsSync(join(DIR, "ดาวเหนือ (2023) 1080p.mkv"
 const shelf5 = await q("return { renamed: !!document.querySelector('.book[data-movie=\"ดาวเหนือ (2023) 1080p\"]'), old: !!document.querySelector('.book[data-movie=\"ดาวเหนือ (2023)\"]'), sel: document.querySelector('.book.sel')?.dataset.movie }");
 await shot("05-สำเร็จ.png");
 check("⑤ Enter บันทึก ไฟล์ในเครื่องเปลี่ยนชื่อ ชื่อบนชั้นกับแผงขวาเปลี่ยนตาม เรื่องเดิมยังถูกเลือก ขึ้นการ์ดเขียว", onDisk5 && shelf5.renamed && !shelf5.old && shelf5.sel === "ดาวเหนือ (2023) 1080p" && s5.name === "ดาวเหนือ (2023) 1080p.mkv" && s5.renamed.startsWith("เปลี่ยนชื่อไฟล์แล้ว"), `${s5.name} · ${s5.renamed.replace("\n", " / ")}`);
-check("ประวัติตามชื่อใหม่ เลขประจำไฟล์เดิม", (await idOf("ดาวเหนือ (2023) 1080p")) === daoId, daoId);
+check("ประวัติตามชื่อใหม่ เลขประจำไฟล์เดิม", (await idOf("ดาวเหนือ (2023) 1080p")) === daoId, `เดิม ${daoId} ใหม่ ${await idOf("ดาวเหนือ (2023) 1080p")}`);
 await sleep(3200);
 check("การ์ดเปลี่ยนชื่อสำเร็จหายเองใน 3 วินาที", !(await q("return !!document.querySelector('[data-renamed]')")));
 // บั๊กที่เจอตอนเทส เปลี่ยนชื่อเสร็จแล้วหน้าจอค้างว่ากำลังอ่านโฟลเดอร์ ปุ่มดินสอกับปุ่มอ่านโฟลเดอร์ใหม่กดไม่ได้ตลอด
-const idle = await q("return { refresh: document.querySelector('.topbar .btn-ghost')?.innerText ?? '', wait: !!document.querySelector('.topbar .btn-wait'), pencil: document.querySelector('.fname .icon-btn')?.className }");
+const idle = await q("return { refresh: [...document.querySelectorAll('.shelf-reload')].find((b) => b.getClientRects().length)?.getAttribute('aria-label') ?? '', wait: [...document.querySelectorAll('.shelf-reload')].some((b) => b.getClientRects().length && b.getAttribute('aria-disabled') === 'true'), pencil: document.querySelector('.fname .icon-btn')?.className }");
 check("เปลี่ยนชื่อเสร็จ ปุ่มอ่านโฟลเดอร์ใหม่กับปุ่มดินสอกดได้ตามปกติ", idle.refresh.includes("อ่านโฟลเดอร์ใหม่") && !idle.wait && idle.pencil === "icon-btn", JSON.stringify(idle));
 
 // เปลี่ยนแค่ตัวพิมพ์เล็กใหญ่
@@ -151,7 +153,7 @@ check("ปิดโปรแกรมที่เปิดไฟล์แล้�
 // กำลังอ่านโฟลเดอร์ เปลี่ยนชื่อไม่ได้ (ผลอ่านโฟลเดอร์จะเขียนทับคลังด้วยชื่อเก่า)
 // ดักในหน้าตั้งแต่ก่อนกด โฟลเดอร์ทดสอบเล็ก อ่านจบเร็วกว่าที่ถามผ่านพอร์ตดีบักทีละครั้งทัน
 await q("window.__pencilSeen = []; const rec = () => { const b = document.querySelector('.fname .icon-btn'); if (b && b.classList.contains('off')) window.__pencilSeen.push(b.title); }; window.__pencilObs = new MutationObserver(rec); window.__pencilObs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'title'] }); return 1;");
-await c.evaluate("[...document.querySelectorAll('.topbar .btn-ghost')].find((b) => b.innerText.includes('อ่านโฟลเดอร์ใหม่')).click()");
+await c.evaluate("[...document.querySelectorAll('.shelf-reload')].find((b) => b.getClientRects().length).click()");
 await waitScan();
 const seen = await q("window.__pencilObs.disconnect(); return window.__pencilSeen;");
 const busy = { off: seen.length > 0, title: seen[0] || "ระหว่างอ่านไม่เคยกดไม่ได้" };

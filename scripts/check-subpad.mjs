@@ -5,7 +5,7 @@
 import { mkdirSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv";
+const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv".replaceAll("/", "\\");
 const SHOT = "docs/report-2026-11-14/แก้ซับ-ขั้น8";
 mkdirSync(SHOT, { recursive: true });
 
@@ -25,7 +25,7 @@ const setPad = (v) => q(`const el = document.querySelector('[data-pad-text]'); O
 const padVal = () => q("return document.querySelector('[data-pad-text]').value;");
 const page = () => q("const pw = document.querySelector('.pagewrap'); return { over: pw.scrollHeight - pw.clientHeight, overX: pw.scrollWidth - pw.clientWidth };");
 const open = async () => {
-  await nav("ซับไตเติล"); await sleep(300);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(300);
   await q("window.__subClear(); window.__subOpen(" + JSON.stringify(MOVIE) + "); return 1;");
   await waitFor("return !!document.querySelector('[data-se-cmds]') && !!window.__vidLib.rate()", 20000);
   await sleep(700);

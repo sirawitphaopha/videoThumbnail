@@ -44,7 +44,8 @@ const shelf = await q(`${R} const top = document.querySelector('.topbar'), wrap 
   return { t0, t1, st: R(st), wrap: R(wrap), n: books.length, inRow: first.length, lastR: R(first[first.length - 1]).r, topR: R(top).r, firstL: R(first[0]).l, topL: R(top).l, cols: getComputedStyle(top).gridTemplateColumns, radius: img ? getComputedStyle(img).borderRadius : '', btnRadius: getComputedStyle(document.querySelector('.btn, .nav')).borderRadius, inner: innerHeight };`);
 check("ชั้นวาง แถบบนอยู่นอกกล่องเลื่อน เลื่อนแล้วไม่ขยับ", shelf.t0 === shelf.t1, `${shelf.t0} → ${shelf.t1}`);
 check("ชั้นวาง แถบสถานะชิดล่างหน้าต่าง", shelf.st && shelf.st.b >= shelf.inner - 1, shelf.st && `ล่าง ${shelf.st.b} จาก ${shelf.inner}`);
-check("ชั้นวาง แถวปกเต็มถึงแนวแถบค้นหา", Math.abs(shelf.lastR - (shelf.topR - 18)) <= 22, `ปกขวาสุด ${shelf.lastR} แถบบนขวา ${shelf.topR}`);
+// แถบบนมีปุ่มย่อขยายปิดหน้าต่างอยู่ขวาสุด จึงเทียบกับขอบกล่องชั้นวาง
+check("ชั้นวาง แถวปกเต็มความกว้างชั้นวาง", Math.abs(shelf.lastR - (shelf.wrap.r - 18)) <= 22, `ปกขวาสุด ${shelf.lastR} ชั้นวางขวา ${shelf.wrap.r}`);
 check("รูปปกเหลี่ยม ปุ่มยังมน", (shelf.radius === "0px" || shelf.radius === "") && shelf.btnRadius !== "0px", `รูป ${shelf.radius} ปุ่ม ${shelf.btnRadius}`);
 await shot("01-ชั้นวาง");
 await c.click('.book[data-movie="ดาวเหนือ (2023)"]'); await sleep(400);

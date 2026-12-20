@@ -31,8 +31,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:00.00,0:00:10.00,Default,,0,0,0,,ซับทดสอบบนภาพ HDR
 `);
 const MOV = { pq: `${DIR}/ซับ HDR10 (2025).mkv`, hlg: `${DIR}/ซับ HLG (2025).mkv` };
-execFileSync(`${T}/mkvmerge.exe`, ["-q", "-o", MOV.pq, `${SRC}/smpte2084.mkv`, "--language", "0:tha", ASSF]);
-execFileSync(`${T}/mkvmerge.exe`, ["-q", "-o", MOV.hlg, `${SRC}/arib-std-b67.mkv`, "--language", "0:tha", ASSF]);
+execFileSync(`${T}/mkvmerge.exe`, ["-q", "-o", MOV.pq, "--no-audio", `${SRC}/smpte2084.mkv`, "--language", "0:tha", ASSF]);
+execFileSync(`${T}/mkvmerge.exe`, ["-q", "-o", MOV.hlg, "--no-audio", `${SRC}/arib-std-b67.mkv`, "--language", "0:tha", ASSF]);
 rmSync(ASSF);
 
 const c = await connect();
@@ -60,7 +60,7 @@ const openGrab = async (m) => {
   await waitFor((p) => { const w = window.__watch(); const b = document.querySelector("[data-wplay]"); return w.movie === p && !!b && b.getAttribute("aria-disabled") !== "true"; }, 60000, m.path);
   await waitFor(() => !document.querySelector(".toast"), 8000);
   await c.click("[data-wgrab]");
-  await waitFor(() => !!document.querySelector("[data-rangedlg]"), 15000);
+  await waitFor(() => !!document.querySelector("[data-rangedlg] [data-range-a]"), 15000);
   await setIn("[data-range-a]", "0:00"); await setIn("[data-range-b]", "0:01"); await sleep(300);
   await c.click("[data-rangego]"); await sleep(400);
   await waitFor(() => !window.__grab().thumbBusy && Object.keys(window.__grab().thumbs).length > 0, 60000);
@@ -91,7 +91,7 @@ const pqNits = (e) => { const m1 = 0.1593017578125, m2 = 78.84375, c1 = 0.835937
 
 const before = (await inv("get_settings")).settings;
 try {
-  await inv("set_settings", { patch: { folders: [win(DIR)], frameImg: { ...before.frameImg, hdrPick: {} } } });
+  await inv("set_settings", { patch: { folders: [win(DIR)], frameImg: { ...before.frameImg, hdrPick: {}, png16: false } } });
   const ms = await scan((ms) => ms.filter((m) => m.path.startsWith(win(DIR))).length >= 2);
   const pq = ms.find((m) => m.path.includes("HDR10")), hl = ms.find((m) => m.path.includes("HLG"));
   check("เตรียม คลังเห็นหนัง HDR10 กับ HLG ที่ใส่ซับแล้ว", !!pq && !!hl, ms.map((m) => m.name).join(" | "));
@@ -141,7 +141,7 @@ try {
   }
 } finally {
   const cur = (await inv("get_settings")).settings;
-  await inv("set_settings", { patch: { folders: before.folders, frameImg: { ...cur.frameImg, hdrPick: before.frameImg?.hdrPick ?? {} } } });
+  await inv("set_settings", { patch: { folders: before.folders, frameImg: { ...cur.frameImg, hdrPick: before.frameImg?.hdrPick ?? {}, png16: before.frameImg?.png16 ?? true } } });
   await scan((ms) => !ms.some((m) => m.path.startsWith(win(DIR))));
   await inv("dev_clear_parked").catch(() => {});
   await c.evaluate("location.reload(); true"); await sleep(2000);

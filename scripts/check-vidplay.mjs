@@ -5,7 +5,7 @@
 import { mkdirSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv";
+const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv".replaceAll("/", "\\");
 const SHOT = "docs/report-2026-11-14/เล่นวิดีโอ";
 mkdirSync(SHOT, { recursive: true });
 const c = await connect();
@@ -30,7 +30,7 @@ try {
   await q(`try { localStorage.setItem('se-aud', JSON.stringify({ link: false, volume: 0 })); localStorage.setItem('se-vauto', '1'); localStorage.setItem('se-fold', '0'); } catch {} return 1;`);
   await q("location.reload(); return 1;").catch(() => {});
   await sleep(2500);
-  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`);
+  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`); await c.ready("__subClear");
   await sleep(300);
   await q(`window.__subClear(); window.__subOpen(${JSON.stringify(MOVIE)}); return 1;`);
   await waitFor("return !!document.querySelector('[data-se-cmds]') && !!window.__vidLib.rate()", 20000);
@@ -85,7 +85,7 @@ try {
   check("กดเล่นเสียงของบรรทัดตอนหนังเล่นอยู่ ภาพหยุดเล่น", await waitFor(`return !${VP}.playing;`, 4000));
   await c.click("[data-se-ab=stop]").catch(() => {});
   // หนังภาพ HEVC (ตัววาดหน้าจอถอดเองไม่ได้) เปิดไฟล์ซับแล้วใส่หนังนี้เป็นวิดีโอ กดเล่น ภาพต้องเดิน
-  const HEVC = "D:/movie-shelf/test-media/สร้าง/หนัง/HEVC Test (2020).mkv";
+  const HEVC = "D:/movie-shelf/test-media/สร้าง/หนัง/HEVC Test (2020).mkv".replaceAll("/", "\\");
   await q(`window.__subClear(); window.__subOpen("D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).th.ass"); return 1;`);
   await waitFor("return !!document.querySelector('[data-se-cmds]');", 15000);
   await q(`window.__subVideo(${JSON.stringify(HEVC)}); return 1;`);

@@ -2,6 +2,7 @@
 // เปิดโปรแกรมโหมดพัฒนาก่อน · เต็มจอตั้ง window.__fullDry ไม่ให้หน้าต่างเต็มจอจริง (ห้ามเด้งขึ้นจอ) · ภาพลง docs/report-2026-11-11/ชุด7/
 import { connect, sleep } from "./lib/cdp-client.mjs";
 import { mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const ROOT = "D:/movie-shelf";
 const OUT = `${ROOT}/docs/report-2026-11-11/ชุด7`; mkdirSync(OUT, { recursive: true });
@@ -35,16 +36,34 @@ const before = await q(`return JSON.parse(localStorage.getItem('graph-prefs') ??
 await q(`document.querySelector('${G} [data-sw-custom]')?.click()`); await sleep(500);
 const panel = await q(`const p = document.querySelector('${G} [data-pad-rgb]'); if (!p) return null; const r = p.getBoundingClientRect(); return { right: Math.round(r.right), bottom: Math.round(r.bottom), w: innerWidth, h: innerHeight }`);
 check("ข้อ 41 กดวงกลมที่ห้า กางแผงเลือกสีตัวเดียวกับหน้าครอป ไม่ล้นขอบจอ", !!panel && panel.right <= panel.w && panel.bottom <= panel.h, JSON.stringify(panel));
+// จิ้มจุดทั่วแผง 5 × 5 ทั้งสองแท็บ ของบนสุดของทุกจุดต้องเป็นแผงเอง ไม่ใช่แถบซูมหรือภาพรวมที่ลอยทับ (BUGS ข้อ 834)
+const covered = () => q(`const p = document.querySelector('${G} [data-pad-rgb]'), r = p.getBoundingClientRect(), bad = [];
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const x = r.left + 8 + (r.width - 16) * i / 4, y = r.top + 8 + (r.height - 16) * j / 4, e = document.elementFromPoint(x, y); if (!p.contains(e)) bad.push([Math.round(x), Math.round(y), e?.className ?? '']); }
+  return bad;`);
+for (const tab of ["own", "std"]) {
+  await q(`document.querySelector('${G} [data-pad-tab=${tab}]')?.click()`); await sleep(350);
+  const over = await covered();
+  check(`ข้อ 834 แผงเลือกสีแท็บ${tab === "std" ? "มาตรฐาน (รังผึ้ง)" : "กำหนดเอง"}ไม่มีอะไรทับสักจุด`, over.length === 0, JSON.stringify(over.slice(0, 4)));
+}
 await c.shot(`${OUT}/41-แผงเลือกสีกำหนดเอง.png`, null).catch(() => {});
 // ปุ่มวางรหัสสี · เก็บคลิปบอร์ดเดิมไว้แล้วคืนตอนจบ (เคยทับคลิปบอร์ดของพี่กันมาแล้ว)
+// คลิปบอร์ดไม่ใช่ข้อความ (เช่นรูป) คืนไม่ได้ ข้ามข้อนี้ ไม่ทับของพี่กัน
+// หน้าต่างไม่ได้อยู่หน้าสุด Chromium ค้างคำสั่งเขียนคลิปบอร์ดไว้ จำลองว่ามีโฟกัสและรอไม่เกิน 3 วินาที
 const clipOld = await c.evaluate(`window.__TAURI_INTERNALS__.invoke('clipboard_text').catch(() => null)`);
-try {
-  await c.evaluate(`navigator.clipboard.writeText('สีที่ชอบ #1A73E8 นะ')`).catch(() => {});
+// เขียนผ่าน Windows ตรง ๆ · เว็บวิวเขียนคลิปบอร์ดไม่ได้ตอนหน้าต่างไม่ได้อยู่หน้าสุด ข้อความส่งทาง stdin ไม่โผล่ในบรรทัดคำสั่ง
+const writeClip = (t) => execFileSync("powershell.exe", ["-NoProfile", "-STA", "-Command",
+  "$b = [Console]::In.ReadToEnd().Trim(); if ($b) { Set-Clipboard -Value ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b))) } else { Set-Clipboard -Value $null }"],
+  { input: Buffer.from(t, "utf8").toString("base64"), windowsHide: true });
+await c.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+if (typeof clipOld !== "string") console.log("⏭ ข้อ 41 ปุ่มวางรหัสสี ข้าม คลิปบอร์ดไม่ใช่ข้อความ");
+else try {
+  await writeClip('สีที่ชอบ #1A73E8 นะ');
   await q(`document.querySelector('${G} [data-pad-paste]')?.click()`); await sleep(600);
   const pasted = await q(`return document.querySelector('${G} [data-pad-hex]')?.value`);
   check("ข้อ 41 ปุ่มวางรหัสสี ดึงรหัสจากคลิปบอร์ดได้แม้มีคำอื่นปน", /1A73E8/i.test(pasted ?? ""), pasted);
 } finally {
-  if (typeof clipOld === "string") await c.evaluate(`navigator.clipboard.writeText(${JSON.stringify(clipOld)})`).catch(() => {});
+  await writeClip(clipOld);
+  await c.send("Emulation.setFocusEmulationEnabled", { enabled: false });
 }
 // จานสีที่บันทึกไว้ · เก็บค่าเดิมไว้แล้วคืนตอนจบ
 const savedOld = await q(`return localStorage.getItem('color-saved')`);

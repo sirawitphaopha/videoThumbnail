@@ -4,11 +4,12 @@ import InfoTip from "../../components/InfoTip";
 import { IcFile, IcFolder, IcSettings } from "../../components/icons";
 import { encodeApi } from "../../lib/api";
 import SecCard from "./SecCard";
-import SetPageDialogs from "./SetPageDialogs";
+import VersionHistory from "./VersionHistory";
 import type { SetOpen } from "./setCtx";
 import { LICENSE_TIP, THANKS } from "./thanks";
 import ThankCard from "./thanks/ThankCard";
 import { LicenseDialog, TechDialog, type LicenseFile } from "./thanks/ThanksDialogs";
+import { VERSION_HISTORY } from "./thanks/versions";
 
 export default function SetThanks({ pg }: { pg: SetOpen }) {
   const { sec, toast } = pg;
@@ -87,11 +88,17 @@ export default function SetThanks({ pg }: { pg: SetOpen }) {
             </div>
           </div>
         ))}
+        <div data-thanks-history>
+          <VersionHistory
+            title="ประวัติรุ่นของเครื่องมือ"
+            note="เครื่องมือที่แนบมาและของที่ใช้สร้างโปรแกรมเปลี่ยนรุ่นเมื่อไหร่ เรียงจากครั้งล่าสุดลงไป"
+            rows={VERSION_HISTORY}
+          />
+        </div>
       </SecCard>
 
       <TechDialog open={tech} onClose={() => setTech(false)} />
       <LicenseDialog lic={lic} onClose={() => setLic(null)} toast={toast} />
-      <SetPageDialogs pg={pg} />
     </>
   );
 }

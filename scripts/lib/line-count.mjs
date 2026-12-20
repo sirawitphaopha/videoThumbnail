@@ -29,6 +29,7 @@ export function groupOf(p) {
   if (p.startsWith("src/mockups/") && /\.(tsx?|jsx?|css|html)$/.test(p)) return "mock";
   if (p.startsWith("docs/mockups/") && /\.(tsx?|jsx?|mjs|css|html)$/.test(p)) return "mock";
   if (p === "src/lib/langs.ts") return "langs";
+  if (/^src\/.*\.test\.tsx?$/.test(p) || p === "src/testSetup.ts") return "check"; // เทสหน้าจอ ไม่ใช่ตัวโปรแกรม (BUGS ข้อ 729.2)
   if (p.startsWith("src/") && /\.tsx?$/.test(p) && !p.startsWith("src/generated/")) return "ui";
   if (p.startsWith("src/") && p.endsWith(".css")) return "style";
   if (/^src-tauri\/src\/.*(_tests|\/tests)\.rs$/.test(p)) return "rtest";

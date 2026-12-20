@@ -14,7 +14,10 @@ pub struct CoverPlan {
 
 impl Default for CoverPlan {
     fn default() -> Self {
-        CoverPlan { portrait: "keep".into(), land: "keep".into() }
+        CoverPlan {
+            portrait: "keep".into(),
+            land: "keep".into(),
+        }
     }
 }
 
@@ -53,14 +56,26 @@ pub fn conv_estimate(t: &Track) -> Option<u64> {
     let secs = t.duration?;
     let ch = spec.channels.map(|c| c as u64).or(t.channels).unwrap_or(2) as f64;
     let rate = spec.rate.map(|r| r as u64).or(t.rate).unwrap_or(48000) as f64;
-    let secs = match spec.speed { Some([a, b]) if a > 0.0 && b > 0.0 => secs * a / b, _ => secs };
+    let secs = match spec.speed {
+        Some([a, b]) if a > 0.0 && b > 0.0 => secs * a / b,
+        _ => secs,
+    };
     // แผงตั้งค่าเสียงลองแปลงจริงแล้ว ใช้ตัวเลขนั้น ตัวเลขข้างปุ่มรวมกับในแผงตรงกัน (AUDIT 2026-12-12 ข้อ 56)
-    if let Some(b) = t.conv_est.filter(|b| *b > 0) { return Some(b); }
+    if let Some(b) = t.conv_est.filter(|b| *b > 0) {
+        return Some(b);
+    }
     let bytes = match spec.codec.as_str() {
         // ความลึกบิตที่ตัวแปลงได้รับจริง 16 24 หรือ 32 (depth.rs) · เดิมคิด 24 บิตทุกไฟล์ ต้นทาง 16 บิตเกินจริงครึ่งเท่า
         "flac" | "alac" | "wv" => secs * rate * ch * lossless_bytes_per_sample(t, spec) * 0.6,
         _ => {
-            let kbps = spec.p.get("bitrate").and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse().ok()))).unwrap_or(320.0);
+            let kbps = spec
+                .p
+                .get("bitrate")
+                .and_then(|v| {
+                    v.as_f64()
+                        .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+                })
+                .unwrap_or(320.0);
             secs * kbps * 1000.0 / 8.0
         }
     };
@@ -72,16 +87,34 @@ fn lossless_bytes_per_sample(t: &Track, spec: &crate::audio::encode::EncodeSpec)
     let mut s = spec.clone();
     s.src_rate = t.rate.map(|r| r as u32);
     s.src_float = t.codec.starts_with("pcm_f");
-    if let (Some(c), Some(sc)) = (s.channels, t.channels) && c as u64 >= sc { s.channels = None; }
+    if let (Some(c), Some(sc)) = (s.channels, t.channels)
+        && c as u64 >= sc
+    {
+        s.channels = None;
+    }
     crate::audio::encode::depth::plan(&s, t.bits.map(|b| b as u32)).pipe as f64 / 8.0
 }
 
 /// ธงของแทร็กที่ส่งให้ตัวเขียน MP4 ของ ffmpeg · ffmpeg เขียนธง forced กับป้ายพิเศษลงกล่อง kind ของ MP4 ได้ (ลองกับ ffmpeg 6.1 อ่านกลับครบ)
 /// ป้ายภาษาต้นฉบับ MP4 เก็บไม่ได้ งานรวมเขียนบอกในผล · เดิมส่งแค่ default ธง forced ของซับหายเงียบ (AUDIT 2026-12-12 ข้อ 53)
 pub fn mp4_disposition(t: &Track) -> String {
-    let d: Vec<&str> = [(t.default, "default"), (t.forced, "forced"), (t.hearing_impaired, "hearing_impaired"), (t.visual_impaired, "visual_impaired"), (t.text_descriptions, "descriptions"), (t.commentary, "comment")]
-        .iter().filter(|(on, _)| *on).map(|(_, w)| *w).collect();
-    if d.is_empty() { "0".into() } else { d.join("+") }
+    let d: Vec<&str> = [
+        (t.default, "default"),
+        (t.forced, "forced"),
+        (t.hearing_impaired, "hearing_impaired"),
+        (t.visual_impaired, "visual_impaired"),
+        (t.text_descriptions, "descriptions"),
+        (t.commentary, "comment"),
+    ]
+    .iter()
+    .filter(|(on, _)| *on)
+    .map(|(_, w)| *w)
+    .collect();
+    if d.is_empty() {
+        "0".into()
+    } else {
+        d.join("+")
+    }
 }
 
 /// ไฟล์รูปปกใหม่ที่เขียนลงโฟลเดอร์ชั่วคราวแล้ว
@@ -111,20 +144,45 @@ fn flag(b: bool) -> &'static str {
 /// ภาษาที่ส่งให้ mkvmerge · ใช้ภาษาแบบละเอียดของไฟล์ (zh-Hant es-419) ถ้าหน้าจอไม่ได้เปลี่ยนภาษา ไม่งั้นรหัสสามตัว
 /// เดิมส่งรหัสสามตัวทุกแทร็ก ภาษาแบบละเอียดของทุกแทร็กหายตอนรวมไฟล์ (ผู้ช่วยตรวจทาน R6 · BUGS ข้อ 114)
 pub fn mkv_lang(t: &Track) -> &str {
-    if !t.lang_ietf.is_empty() && t.lang_ietf != "und" && t.lang == t.lang_was { &t.lang_ietf } else if t.lang.is_empty() { "und" } else { &t.lang }
+    if !t.lang_ietf.is_empty() && t.lang_ietf != "und" && t.lang == t.lang_was {
+        &t.lang_ietf
+    } else if t.lang.is_empty() {
+        "und"
+    } else {
+        &t.lang
+    }
 }
 
 /// คำสั่ง mkvmerge ทั้งชุด · movie_atts = เลขไฟล์แนบของหนังที่เก็บไว้ · other_atts = ไฟล์แนบของไฟล์ที่เพิ่มที่เก็บไว้ (ฟอนต์ของซับ ASS)
 /// covers = รูปปกใหม่ · fonts = ไฟล์ฟอนต์ของซับ ASS ที่หาเจอในเครื่อง (fonts.rs) แนบเป็นไฟล์ใหม่
 /// chap · None = บทของหนังติดไปตามเดิม · Some(None) = ไฟล์ใหม่ไม่มีบท · Some(Some(ไฟล์)) = ใช้บทจากไฟล์บทที่แก้แทน (BUGS ข้อ 99)
-pub fn mkv_args(movie: &str, tracks: &[Track], movie_atts: &[u64], other_atts: &HashMap<String, Vec<u64>>, (covers, fonts): (&[NewCover], &[NewCover]), chap: Option<Option<&Path>>, out: &Path) -> Vec<OsString> {
-    let mut a: Vec<OsString> = ["--gui-mode", "--ui-language", "en", "-o"].iter().map(OsString::from).collect();
+pub fn mkv_args(
+    movie: &str,
+    tracks: &[Track],
+    movie_atts: &[u64],
+    other_atts: &HashMap<String, Vec<u64>>,
+    (covers, fonts): (&[NewCover], &[NewCover]),
+    chap: Option<Option<&Path>>,
+    out: &Path,
+) -> Vec<OsString> {
+    let mut a: Vec<OsString> = ["--gui-mode", "--ui-language", "en", "-o"]
+        .iter()
+        .map(OsString::from)
+        .collect();
     a.push(out.as_os_str().to_owned());
     let inputs = inputs_of(movie, tracks);
     for (fi, src) in inputs.iter().enumerate() {
         let mine: Vec<&Track> = tracks.iter().filter(|t| t.keep && &t.src == src).collect();
-        for (kind, sel, none) in [("video", "-d", "-D"), ("audio", "-a", "-A"), ("subtitle", "-s", "-S")] {
-            let ids: Vec<String> = mine.iter().filter(|t| t.kind == kind).map(|t| t.tid.to_string()).collect();
+        for (kind, sel, none) in [
+            ("video", "-d", "-D"),
+            ("audio", "-a", "-A"),
+            ("subtitle", "-s", "-S"),
+        ] {
+            let ids: Vec<String> = mine
+                .iter()
+                .filter(|t| t.kind == kind)
+                .map(|t| t.tid.to_string())
+                .collect();
             if ids.is_empty() {
                 a.push(none.into());
             } else {
@@ -132,16 +190,30 @@ pub fn mkv_args(movie: &str, tracks: &[Track], movie_atts: &[u64], other_atts: &
                 a.push(ids.join(",").into());
             }
         }
-        let atts: &[u64] = if fi == 0 { movie_atts } else { other_atts.get(src).map(|v| v.as_slice()).unwrap_or(&[]) };
+        let atts: &[u64] = if fi == 0 {
+            movie_atts
+        } else {
+            other_atts.get(src).map(|v| v.as_slice()).unwrap_or(&[])
+        };
         if atts.is_empty() {
             a.push("--no-attachments".into());
         } else {
             a.push("--attachments".into());
-            a.push(atts.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",").into());
+            a.push(
+                atts.iter()
+                    .map(|i| i.to_string())
+                    .collect::<Vec<_>>()
+                    .join(",")
+                    .into(),
+            );
         }
         if fi > 0 {
             // บทกับป้ายข้อมูลรวมของไฟล์ที่เพิ่มไม่เอามาปนกับของหนัง
-            a.extend(["--no-chapters", "--no-global-tags"].iter().map(OsString::from));
+            a.extend(
+                ["--no-chapters", "--no-global-tags"]
+                    .iter()
+                    .map(OsString::from),
+            );
         } else if chap.is_some() {
             // แก้บทแล้ว ไม่เอาบทเดิมของหนัง ใช้บทจากไฟล์บทแทน หรือไม่มีบทเลย
             a.push("--no-chapters".into());
@@ -157,7 +229,13 @@ pub fn mkv_args(movie: &str, tracks: &[Track], movie_atts: &[u64], other_atts: &
             a.push(format!("{}:{}", t.tid, flag(t.forced)).into());
             // ป้ายพิเศษ ส่งเฉพาะที่เปิด · แทร็กในหนัง mkvmerge คัดลอกป้ายเดิมให้อยู่แล้ว ส่งซ้ำให้แน่ใจ
             // แทร็กซับที่แก้แล้วใส่กลับมาจากไฟล์ชั่วคราว ไม่มีป้ายเดิม ต้องส่งเอง (BUGS ข้อ 114)
-            for (on, opt) in [(t.hearing_impaired, "--hearing-impaired-flag"), (t.visual_impaired, "--visual-impaired-flag"), (t.text_descriptions, "--text-descriptions-flag"), (t.original, "--original-flag"), (t.commentary, "--commentary-flag")] {
+            for (on, opt) in [
+                (t.hearing_impaired, "--hearing-impaired-flag"),
+                (t.visual_impaired, "--visual-impaired-flag"),
+                (t.text_descriptions, "--text-descriptions-flag"),
+                (t.original, "--original-flag"),
+                (t.commentary, "--commentary-flag"),
+            ] {
                 if on {
                     a.push(opt.into());
                     a.push(format!("{}:1", t.tid).into());
@@ -175,13 +253,34 @@ pub fn mkv_args(movie: &str, tracks: &[Track], movie_atts: &[u64], other_atts: &
         a.push(src.into());
     }
     for c in covers.iter().chain(fonts) {
-        a.extend(["--attachment-name".into(), c.name.clone().into(), "--attachment-mime-type".into(), c.mime.clone().into(), "--attach-file".into(), c.file.as_os_str().to_owned()]);
+        a.extend([
+            "--attachment-name".into(),
+            c.name.clone().into(),
+            "--attachment-mime-type".into(),
+            c.mime.clone().into(),
+            "--attach-file".into(),
+            c.file.as_os_str().to_owned(),
+        ]);
     }
     if let Some(Some(f)) = chap {
-        a.extend(["--chapter-charset".into(), "UTF-8".into(), "--chapters".into(), f.as_os_str().to_owned()]);
+        a.extend([
+            "--chapter-charset".into(),
+            "UTF-8".into(),
+            "--chapters".into(),
+            f.as_os_str().to_owned(),
+        ]);
     }
-    let order: Vec<String> = tracks.iter().filter(|t| t.keep)
-        .map(|t| format!("{}:{}", inputs.iter().position(|s| s == &t.src).unwrap_or(0), t.tid)).collect();
+    let order: Vec<String> = tracks
+        .iter()
+        .filter(|t| t.keep)
+        .map(|t| {
+            format!(
+                "{}:{}",
+                inputs.iter().position(|s| s == &t.src).unwrap_or(0),
+                t.tid
+            )
+        })
+        .collect();
     if !order.is_empty() {
         a.push("--track-order".into());
         a.push(order.join(",").into());
@@ -198,10 +297,38 @@ pub enum Mp4Cover {
 /// คำสั่ง ffmpeg ทำ MP4 · ไฟล์ต้นทางแยกตาม (ไฟล์, ดีเลย์, ชุดอักษร) เพราะ -itsoffset ใช้ได้ทั้งไฟล์
 /// หนังที่ไม่มีดีเลย์อยู่ช่องแรกเสมอ ข้อมูลรวมกับบทของหนังมาจากช่องนี้
 /// chap แบบเดียวกับ mkv_args · ไฟล์บทเป็นไฟล์ข้อมูลของ ffmpeg (FFMETADATA)
-pub fn mp4_args(movie: &str, tracks: &[Track], cover: Option<&Mp4Cover>, chap: Option<Option<&Path>>, out: &Path) -> Vec<OsString> {
-    let mut a: Vec<OsString> = ["-hide_banner", "-nostdin", "-n", "-v", "error", "-progress", "pipe:1", "-nostats"].iter().map(OsString::from).collect();
+pub fn mp4_args(
+    movie: &str,
+    tracks: &[Track],
+    cover: Option<&Mp4Cover>,
+    chap: Option<Option<&Path>>,
+    out: &Path,
+) -> Vec<OsString> {
+    let mut a: Vec<OsString> = [
+        "-hide_banner",
+        "-nostdin",
+        "-n",
+        "-v",
+        "error",
+        "-progress",
+        "pipe:1",
+        "-nostats",
+    ]
+    .iter()
+    .map(OsString::from)
+    .collect();
     let mut inputs: Vec<(String, i64, Option<String>)> = vec![(movie.to_string(), 0, None)];
-    let key = |t: &Track| (t.src.clone(), t.delay, if t.in_movie { None } else { t.charset.clone().filter(|_| t.kind == "subtitle") });
+    let key = |t: &Track| {
+        (
+            t.src.clone(),
+            t.delay,
+            if t.in_movie {
+                None
+            } else {
+                t.charset.clone().filter(|_| t.kind == "subtitle")
+            },
+        )
+    };
     for t in tracks.iter().filter(|t| t.keep) {
         let k = key(t);
         if !inputs.contains(&k) {
@@ -231,7 +358,12 @@ pub fn mp4_args(movie: &str, tracks: &[Track], cover: Option<&Mp4Cover>, chap: O
     // ไฟล์บทที่แก้ต่อท้ายเป็นไฟล์เข้าอีกช่อง แล้วเอาบทจากช่องนั้น (BUGS ข้อ 99)
     let chap_input = match chap {
         Some(Some(f)) => {
-            a.extend(["-f".into(), "ffmetadata".into(), "-i".into(), f.as_os_str().to_owned()]);
+            a.extend([
+                "-f".into(),
+                "ffmetadata".into(),
+                "-i".into(),
+                f.as_os_str().to_owned(),
+            ]);
             Some(inputs.len() + usize::from(cover_input.is_some()))
         }
         _ => None,
@@ -243,14 +375,30 @@ pub fn mp4_args(movie: &str, tracks: &[Track], cover: Option<&Mp4Cover>, chap: O
         a.push(format!("{ii}:{}", t.ff.unwrap_or(t.tid)).into());
     }
     match (cover, cover_input) {
-        (Some(Mp4Cover::File(_)), Some(ci)) => { a.push("-map".into()); a.push(format!("{ci}:0").into()); }
-        (Some(Mp4Cover::Stream(s)), _) => { a.push("-map".into()); a.push(format!("0:{s}").into()); }
+        (Some(Mp4Cover::File(_)), Some(ci)) => {
+            a.push("-map".into());
+            a.push(format!("{ci}:0").into());
+        }
+        (Some(Mp4Cover::Stream(s)), _) => {
+            a.push("-map".into());
+            a.push(format!("0:{s}").into());
+        }
         _ => {}
     }
-    a.extend(["-c", "copy", "-c:s", "mov_text"].iter().map(OsString::from));
+    a.extend(
+        ["-c", "copy", "-c:s", "mov_text"]
+            .iter()
+            .map(OsString::from),
+    );
     for (i, t) in kept.iter().enumerate() {
         a.push(format!("-metadata:s:{i}").into());
-        a.push(format!("language={}", if t.lang.is_empty() { "und" } else { &t.lang }).into());
+        a.push(
+            format!(
+                "language={}",
+                if t.lang.is_empty() { "und" } else { &t.lang }
+            )
+            .into(),
+        );
         a.push(format!("-metadata:s:{i}").into());
         a.push(format!("title={}", t.name).into());
         a.push(format!("-metadata:s:{i}").into());
@@ -264,9 +412,33 @@ pub fn mp4_args(movie: &str, tracks: &[Track], cover: Option<&Mp4Cover>, chap: O
         a.push(format!("-disposition:{}", kept.len()).into());
         a.push("attached_pic".into());
     }
-    let map_chapters = match (chap, chap_input) { (None, _) => "0".to_string(), (_, Some(i)) => i.to_string(), _ => "-1".to_string() };
-    a.extend(["-map_metadata".into(), "0".into(), "-map_chapters".into(), OsString::from(map_chapters), "-f".into(), "mp4".into()]);
+    let map_chapters = match (chap, chap_input) {
+        (None, _) => "0".to_string(),
+        (_, Some(i)) => i.to_string(),
+        _ => "-1".to_string(),
+    };
+    a.extend([
+        "-map_metadata".into(),
+        "0".into(),
+        "-map_chapters".into(),
+        OsString::from(map_chapters),
+        "-f".into(),
+        "mp4".into(),
+    ]);
     a.push(out.as_os_str().to_owned());
     a
 }
 
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeResult {
+    /// mkv | mp4
+    pub(super) mode: String,
+    pub(super) output: String,
+    pub(super) counts: Counts,
+    pub(super) verified: bool,
+    /// kept | trash | none
+    pub(super) original: String,
+    pub(super) original_to: Option<String>,
+    pub(super) notes: Vec<String>,
+}

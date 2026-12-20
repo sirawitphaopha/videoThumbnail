@@ -4,7 +4,7 @@
 
 โปรแกรมบน Windows จัดหนังในเครื่องขึ้นชั้นให้เห็นเป็นปก ใส่โปสเตอร์ลงในไฟล์หนังเป็นไฟล์แนบของ MKV ตรวจว่าไฟล์เสียไหม และรวมเสียงกับซับที่โหลดแยกเข้าไฟล์หนัง
 
-ทำด้วย Tauri 2 (Rust) กับ React · หน้าจอเป็นภาษาไทยทั้งหมด · ทำไว้ใช้เองบนคอม ยังไม่ได้แจกเป็นรุ่นสำเร็จ · รุ่น 0.13.23
+ทำด้วย Tauri 2 (Rust) กับ React · หน้าจอเป็นภาษาไทยทั้งหมด · ทำไว้ใช้เองบนคอม ยังไม่ได้แจกเป็นรุ่นสำเร็จ · รุ่น 0.13.24
 
 บั๊กที่รู้แล้วเหลือ 15 ข้อ เช่น ครอปละเอียดเปิดรูปนอกโฟลเดอร์ของโปรแกรมไม่ได้ · รายการครบอยู่ [รายงานตรวจทาน](docs/AUDIT-2026-12-18-ตรวจทาน-DeepSeek-0.13.22.md)
 
@@ -116,13 +116,13 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 |---|---|---|---|---|
 | FFmpeg | 9.1 | ถอด แปลง ตรวจไฟล์เสีย อ่านเสียงมาวาดกราฟ และอ่านบิตเรตวิดีโอ · ชุดจาก gyan.dev · ไอคอนจาก Icons8 | GPLv3 | [ffmpeg.org](https://ffmpeg.org) |
 | MKVToolNix | 103.0 | ห่อเป็น MKV แนบปก แยกแทร็ก | GPLv2 | [mkvtoolnix.download](https://mkvtoolnix.download) |
-| MediaInfo | 26.10 | รายละเอียดไฟล์ | BSD-2 | [mediaarea.net](https://mediaarea.net) |
+| MediaInfo | 26.12 | รายละเอียดไฟล์ | BSD-2 | [mediaarea.net](https://mediaarea.net) |
 | FLAC | 1.5.0 | แปลงเสียง FLAC | GPLv2 · BSD | [xiph.org/flac](https://xiph.org/flac) |
-| LAME กับ libmpg123 | 4.0 | แปลงเสียง MP3 · ชุดจาก RareWares | LGPL | [lame.sourceforge.io](https://lame.sourceforge.io) |
+| LAME กับ libmpg123 | 4.1 | แปลงเสียง MP3 · ชุดจาก RareWares | LGPL | [lame.sourceforge.io](https://lame.sourceforge.io) |
 | opus-tools | 0.2 · libopus 1.6.1 | แปลงเสียง Opus · ชุดจาก RareWares | BSD-2 | [opus-codec.org](https://opus-codec.org) |
 | WavPack | 5.9.0 | แปลงเสียง WavPack | BSD-3 | [wavpack.com](https://wavpack.com) |
 | qaac กับ refalac | 3.07 | แปลงเสียง AAC ด้วยตัวของ Apple (ต้องติดตั้ง iTunes เอง) กับ ALAC · แนบมากับโปรแกรม | Public Domain · ALAC Apache 2.0 | [github.com/nu774/qaac](https://github.com/nu774/qaac) |
-| Monkey's Audio | 13.50 | แปลงเสียง APE | BSD-3 | [monkeysaudio.com](https://monkeysaudio.com) |
+| Monkey's Audio | 13.72 | แปลงเสียง APE | BSD-3 | [monkeysaudio.com](https://monkeysaudio.com) |
 | TAK | 2.3.3 | แปลงเสียง TAK · แนบไฟล์เดิมทั้งชุด | ฟรีใช้ส่วนตัว | [thbeck.de/Tak](https://thbeck.de/Tak) |
 | libheif กับ libde265 | 1.23.7 · 1.1.3 | บันทึกรูปกราฟเป็น HEIC · ชุดจาก conda-forge | LGPLv3 | [github.com/strukturag/libheif](https://github.com/strukturag/libheif) |
 | x265 | 3.5 | เข้ารหัสภาพใน HEIC | GPLv2 | [bitbucket.org/multicoreware/x265_git](https://bitbucket.org/multicoreware/x265_git) |
@@ -146,17 +146,58 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | Claude | – | ตัวช่วยเขียนโปรแกรม · Claude Code กับโมเดล Claude Opus 5.5 ของ Anthropic | Anthropic | [claude.com/claude-code](https://claude.com/claude-code) |
 | Aegisub | 3.5.1 | หน้าแก้ซับ แปลวิธีจากซอร์สเป็น Rust กับ TypeScript (อ่านเขียน ASS SRT ตั้งเวลา เวลาเฟรม คลื่นเสียง แถบเลื่อน เครื่องมือบนภาพ คุณสมบัติสคริปต์) ใส่ประกาศลิขสิทธิ์เดิมไว้หัวไฟล์ | BSD · ISC | [aegisub.org](https://aegisub.org) |
 | Rust | 1.100.1 | ฝั่งหลังบ้านทั้งหมด อ่านไฟล์ เรียกเครื่องมือ เขียนไฟล์ · รุ่นที่ใช้สร้างโปรแกรม | MIT · Apache-2.0 | [rust-lang.org](https://www.rust-lang.org) |
-| Tauri | 2.12.5 | โครงโปรแกรมบน Windows | MIT · Apache-2.0 | [tauri.app](https://tauri.app) |
-| TypeScript | 7.0.2 | ภาษาที่เขียนหน้าจอทั้งหมด | Apache-2.0 | [typescriptlang.org](https://typescriptlang.org) |
+| Tauri | 2.13.1 | โครงโปรแกรมบน Windows | MIT · Apache-2.0 | [tauri.app](https://tauri.app) |
+| TypeScript | 7.1.2 | ภาษาที่เขียนหน้าจอทั้งหมด | Apache-2.0 | [typescriptlang.org](https://typescriptlang.org) |
 | Vite | 8.4.4 | ตัวสร้างหน้าจอ รวมไฟล์ตอนสร้างโปรแกรม | MIT | [vite.dev](https://vite.dev) |
 | React | 19.3.1 | หน้าจอทั้งหมด | MIT | [react.dev](https://react.dev) |
 | image (Rust) | 0.25.10 | อ่าน ครอป และเข้ารหัสรูป | MIT · Apache-2.0 | [github.com/image-rs/image](https://github.com/image-rs/image) |
+| kham | 0.8.2 | ตัดคำไทยให้หน้า OCR ชี้คำไทยที่อ่านผิด | MIT · Apache-2.0 | [github.com/preedep/kham](https://github.com/preedep/kham) |
+| nlpo3 | 1.4.0 | ตัวตัดคำไทยของทีม PyThaiNLP เลือกแทน kham ได้ | Apache-2.0 | [github.com/PyThaiNLP/nlpo3](https://github.com/PyThaiNLP/nlpo3) |
+| Lucide | 1.94.0 | ไอคอนทุกปุ่มทั้งโปรแกรม (ตั้งต้น) | ISC | [lucide.dev](https://lucide.dev) |
 | crate (ห้องสมุด Rust) อื่น ๆ | – | serde อ่านเขียนข้อมูล · qcms แปลงสีรูป · jpeg-encoder · sha2 md-5 sha1 crc32fast คิดค่า hash · windows-sys · ort 2.0.0-rc.13 เรียก ONNX Runtime · spellbook 0.3.5 อ่านพจนานุกรม Hunspell (MPL-2.0 ซอร์สที่ [github.com/helix-editor/spellbook](https://github.com/helix-editor/spellbook)) · fancy-regex 0.20.2 นิพจน์ของรายการแก้คำ OCR | MIT · Apache-2.0 · MPL-2.0 | [crates.io](https://crates.io) |
 | ฟอนต์ Sarabun | – | ตัวหนังสือทั้งโปรแกรม · Cadson Demak · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Sarabun](https://fonts.google.com/specimen/Sarabun) |
 | ฟอนต์ Fraunces | – | ฟอนต์ชื่อโปรแกรม Medikammer ตั้งต้น · Undercase Type · ชุดแบบปรับแกนจาก Fontsource | OFL | [fonts.google.com/specimen/Fraunces](https://fonts.google.com/specimen/Fraunces) |
 | ฟอนต์ Gloock | – | ฟอนต์ชื่อโปรแกรมที่เลือกได้ · Duarte Pires · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Gloock](https://fonts.google.com/specimen/Gloock) |
 | ฟอนต์ DM Serif Display | – | ฟอนต์ชื่อโปรแกรมที่เลือกได้ · Colophon Foundry · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/DM+Serif+Display](https://fonts.google.com/specimen/DM+Serif+Display) |
 | ไอคอนในหน้านี้ | – | Simple Icons กับ SVG Logos (CC0) · Icons8 · Wikimedia Commons · ไอคอนจากตัวโปรแกรมของแต่ละโครงการ | ตามแต่ละรูป | [simpleicons.org](https://simpleicons.org) · [icons8.com](https://icons8.com) · [commons.wikimedia.org](https://commons.wikimedia.org) |
+
+### เทสและดูแลโค้ด Rust
+
+ฝั่งหลังบ้านที่ทำงานกับไฟล์ ใช้ตอนเขียนโปรแกรมเท่านั้น ไม่ได้แนบไปกับตัวโปรแกรม
+
+| โครงการ | รุ่น | ใช้ทำอะไรใน Medikammer | สัญญา | เว็บไซต์ |
+|---|---|---|---|---|
+| clippy กับ rustfmt | – | จับโค้ด Rust ที่น่าสงสัย และจัดบรรทัดให้เป็นแบบเดียวกัน มากับ Rust | MIT · Apache-2.0 | [github.com/rust-lang/rust-clippy](https://github.com/rust-lang/rust-clippy) |
+| proptest | 1.12.0 | สุ่มข้อมูลแปลก ๆ ให้ตัวอ่านไฟล์ฝั่ง Rust | MIT · Apache-2.0 | [github.com/proptest-rs/proptest](https://github.com/proptest-rs/proptest) |
+| cargo-nextest | 0.9.154 | รันเทส Rust แยกทีละข้อ และบอกว่าข้อไหนช้า | MIT · Apache-2.0 | [nexte.st](https://nexte.st/) |
+| cargo-llvm-cov | 0.9.4 | บอกว่าโค้ด Rust ส่วนไหนเทสยังไม่เคยวิ่งผ่าน | MIT · Apache-2.0 | [github.com/taiki-e/cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) |
+| cargo-mutants | 27.1.0 | แกล้งแก้โค้ดให้ผิด ดูว่าเทสจับได้ไหม | MIT | [mutants.rs](https://mutants.rs/) |
+| cargo-audit | 0.23.0 | เช็กช่องโหว่ของห้องสมุด Rust | MIT · Apache-2.0 | [rustsec.org](https://rustsec.org/) |
+| cargo-deny | 0.22.3 | เช็กสัญญาและที่มาของห้องสมุด Rust | MIT · Apache-2.0 | [github.com/EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) |
+| cargo-machete | 0.10.1 | หาห้องสมุด Rust ที่ไม่มีใครเรียกใช้ | MIT | [github.com/bnjbvr/cargo-machete](https://github.com/bnjbvr/cargo-machete) |
+
+### เทสและดูแลโค้ดหน้าจอ
+
+TypeScript กับ CSS ใช้ตอนเขียนโปรแกรมเท่านั้น
+
+| โครงการ | รุ่น | ใช้ทำอะไรใน Medikammer | สัญญา | เว็บไซต์ |
+|---|---|---|---|---|
+| Prettier | 3.10.3 | จัดบรรทัดโค้ดหน้าจอให้เป็นแบบเดียวกัน | MIT | [prettier.io](https://prettier.io/) |
+| oxlint | 1.98.0 | จับโค้ดหน้าจอที่น่าสงสัย | MIT | [oxc.rs](https://oxc.rs/) |
+| Playwright | 1.66.1 | เปิดหน้าจอจำลองแล้วกดตรวจเองทีละหน้า | Apache-2.0 | [playwright.dev](https://playwright.dev/) |
+| Vitest | 5.1.2 | รันเทสตัวคิดของหน้าจอ เช่น เวลาเฟรม | MIT | [vitest.dev](https://vitest.dev/) |
+| fast-check | 5.0.1 | สุ่มข้อมูลแปลก ๆ ให้ตัวคิดเวลาเฟรมฝั่งหน้าจอ | MIT | [fast-check.dev](https://fast-check.dev/) |
+| knip | 6.56.2 | หาไฟล์และฟังก์ชันหน้าจอที่ไม่มีใครเรียกใช้ | ISC | [knip.dev](https://knip.dev/) |
+
+### เทสและดูแลโค้ดทั้งสองฝั่ง
+
+ใช้กับทั้ง Rust และหน้าจอ
+
+| โครงการ | รุ่น | ใช้ทำอะไรใน Medikammer | สัญญา | เว็บไซต์ |
+|---|---|---|---|---|
+| just | 1.59.0 | รวมคำสั่งตรวจหลายตัวไว้ในคำสั่งเดียว | CC0 | [github.com/casey/just](https://github.com/casey/just) |
+| jscpd | 5.4.4 | หาโค้ดที่เขียนซ้ำกันหลายที่ | MIT | [jscpd.dev](https://jscpd.dev/) |
+| typos | 1.53.0 | หาคำอังกฤษที่สะกดผิดในโค้ด | MIT · Apache-2.0 | [github.com/crate-ci/typos](https://github.com/crate-ci/typos) |
 
 ## สัญญาอนุญาต
 

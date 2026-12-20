@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv";
+const MOVIE = "D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).mkv".replaceAll("/", "\\");
 const SHOT = "docs/report-2026-11-14/เล่นวิดีโอ";
 mkdirSync(SHOT, { recursive: true });
 const c = await connect();
@@ -42,7 +42,7 @@ try {
   await q("location.reload(); return 1;").catch(() => {});
   await sleep(2500);
   check("มี libmpv-2.dll ให้ใช้", await inv("mpv_available"));
-  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`);
+  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`); await c.ready("__subClear");
   await sleep(300);
   await q(`window.__subClear(); window.__subOpen(${JSON.stringify(MOVIE)}); return 1;`);
   await waitFor("return !!document.querySelector('[data-se-cmds]') && !!window.__vidLib.rate()", 20000);
@@ -124,7 +124,8 @@ try {
   await q(`const e = ${S}.get().doc.events.find((x) => x.start === 12000); ${S}.select([e.id], e.id); return 1;`);
   const raced = await waitProp(mpvAt12, 8000);
   const rv = await q(`return { ...${VP}, vis: null };`);
-  check("กดเล่นแล้วเลือกบรรทัดทันที ยังเล่นด้วย mpv และไปถึงบรรทัดนั้น", raced && rv.playing && rv.engine === "mpv" && !rv.err && (await props("@visible"))["@visible"] === "true" && (await props("pause")).pause === "no", JSON.stringify({ ...rv, mpv: (await inv("mpv_state")).t }));
+  const pv = { raced, vis: (await props("@visible"))["@visible"], pause: (await props("pause")).pause };
+  check("กดเล่นแล้วเลือกบรรทัดทันที ยังเล่นด้วย mpv และไปถึงบรรทัดนั้น", raced && rv.playing && rv.engine === "mpv" && !rv.err && (await props("@visible"))["@visible"] === "true" && (await props("pause")).pause === "no", JSON.stringify({ ...rv, ...pv, mpv: (await inv("mpv_state")).t }));
   // ⑩ ซูม 200% ภาพเกินกรอบ หน้าต่างภาพไม่เกินกรอบ mpv ขยายภาพ
   await q("window.__vidLib.setZoom ? window.__vidLib.setZoom(200) : null; return 1;");
   const zoomed = await q("return !!window.__vidLib.setZoom;");
@@ -157,7 +158,7 @@ try {
   await q("delete window.__mpvFail; return 1;");
   await waitFor(`return !${VP}.playing;`, 3000);
   // ⑭ หนังภาพ HEVC
-  const HEVC = "D:/movie-shelf/test-media/สร้าง/หนัง/HEVC Test (2020).mkv";
+  const HEVC = "D:/movie-shelf/test-media/สร้าง/หนัง/HEVC Test (2020).mkv".replaceAll("/", "\\");
   await q(`window.__subClear(); window.__subOpen("D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉากตัด (2025).th.ass"); return 1;`);
   await waitFor("return !!document.querySelector('[data-se-cmds]');", 15000);
   await q(`window.__subVideo(${JSON.stringify(HEVC)}); return 1;`);
@@ -175,16 +176,16 @@ try {
   // ⑮ หน้าตั้งค่าเลือกตัวเล่นได้ ค่าผิดกลับเป็น mpv
   await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ตั้งค่า')?.click(); return 1;`);
   await sleep(500);
-  await q("document.querySelector('[data-setnav=av]')?.click(); return 1;");
+  await q("document.querySelector('[data-setnav=subtitle]')?.click(); return 1;");
   await sleep(400);
-  const row = await q("return !!document.querySelector('[data-subplayer-set]') && document.querySelector('[data-subplayer-set]').offsetParent !== null;");
+  const row = await q("return !!document.querySelector('[data-sub-row=player]') && document.querySelector('[data-sub-row=player]').offsetParent !== null;");
   check("หน้าตั้งค่ามีแถวเลือกตัวเล่นหนังในหน้าแก้ซับ", row);
   if (row) {
-    await q("[...document.querySelectorAll('[data-subplayer-set] button, [data-subplayer-set] [role=radio]')].find((b) => b.innerText.includes('Aegisub'))?.click(); return 1;");
+    await q("[...document.querySelectorAll('[data-sub-row=player] button, [data-sub-row=player] [role=radio]')].find((b) => b.innerText.includes('Aegisub'))?.click(); return 1;");
     await sleep(500);
     check("กดแบบ Aegisub แล้วค่าตั้งเปลี่ยน", (await inv("get_settings")).settings.subPlayer === "aegisub");
-    await c.shot(`${SHOT}/8-ตั้งค่าตัวเล่น.png`, "[data-subplayer-set]", 8);
-    await q("[...document.querySelectorAll('[data-subplayer-set] button, [data-subplayer-set] [role=radio]')].find((b) => b.innerText.trim() === 'mpv')?.click(); return 1;");
+    await c.shot(`${SHOT}/8-ตั้งค่าตัวเล่น.png`, "[data-sub-row=player]", 8);
+    await q("[...document.querySelectorAll('[data-sub-row=player] button, [data-sub-row=player] [role=radio]')].find((b) => b.innerText.trim() === 'mpv')?.click(); return 1;");
     await sleep(400);
     check("กด mpv กลับ ค่าตั้งเป็น mpv", (await inv("get_settings")).settings.subPlayer === "mpv");
   }

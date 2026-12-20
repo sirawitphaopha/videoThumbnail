@@ -1,4 +1,5 @@
 //! เทสของ latest.rs · แยกออกจากท้ายไฟล์ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 11) เนื้อเทสไม่เปลี่ยน
+use super::super::thank_links::THANK_LINKS;
 use super::*;
 
 /// ตัวอย่างข้อความจากหน้าเว็บจริง (ดึง 8 พ.ย. 2569) ตัดมาเฉพาะส่วนที่มีเลขรุ่น
@@ -204,6 +205,7 @@ fn every_thanks_card_link_is_in_the_fixed_list() {
         include_str!("../../../src/pages/settings/thanks/ideas.tsx"),
         include_str!("../../../src/pages/settings/thanks/tools.tsx"),
         include_str!("../../../src/pages/settings/thanks/build.tsx"),
+        include_str!("../../../src/pages/settings/thanks/quality.tsx"),
     ];
     let mut links = Vec::new();
     for src in files {

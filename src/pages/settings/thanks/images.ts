@@ -42,6 +42,12 @@ const THANK_ICON: Record<string, string> = {
   Tauri: "tauri.svg",
   React: "react.svg",
   "image (Rust)": "image-rs.png",
+  "clippy กับ rustfmt": "rust.svg",
+  Prettier: "prettier.svg",
+  oxlint: "oxc.svg",
+  Playwright: "playwright.svg",
+  knip: "knip.svg",
+  Vitest: "vitest.svg",
 };
 /** MKVToolNix ใช้สองไอคอน พื้นหลังขาว (พี่กันสั่ง 10 พ.ย. 2569 "เอาใส่ทั้งสอง icon แต่ขอพื้นหลังขาว" · ยืนยันว่าเป็นของ MKVToolNix ทั้งคู่) */
 export const WHITE_ICON = new Set(["MKVToolNix"]);

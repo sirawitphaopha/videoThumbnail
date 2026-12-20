@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.tsx!",
+    "src/browser/main.tsx!",
+    "src/mockups/*/*.tsx",
+    "docs/mockups/*.{mjs,js}",
+    "scripts/**/*.mjs"
+  ],
+  "project": ["src/**/*.{ts,tsx}!", "scripts/**/*.mjs", "docs/mockups/*.{mjs,js}"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreBinaries": ["typeperf", "reg", "rustfmt"],
+  "ignoreDependencies": ["rolldown", "jscpd", "oxlint", "file"]
+}

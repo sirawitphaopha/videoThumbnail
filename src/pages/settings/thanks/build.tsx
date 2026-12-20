@@ -36,7 +36,7 @@ export const BUILD: ThanksGroup[] = [
       {
         icon: <IcShelf />,
         name: "Tauri",
-        ver: "2.12.5",
+        ver: "2.13.1",
         what: "โครงโปรแกรมบน Windows",
         tag: "MIT, Apache-2.0",
         url: "tauri.app",
@@ -44,7 +44,7 @@ export const BUILD: ThanksGroup[] = [
       {
         icon: <IbTable />,
         name: "TypeScript",
-        ver: "7.0.2",
+        ver: "7.1.2",
         what: "ภาษาที่เขียนหน้าจอทั้งหมด",
         tag: "Apache-2.0",
         url: "typescriptlang.org",
@@ -124,7 +124,7 @@ export const BUILD: ThanksGroup[] = [
       {
         icon: <IcPalette />,
         name: "Lucide",
-        ver: "1.92.0",
+        ver: "1.94.0",
         what: "ไอคอนทุกปุ่มทั้งโปรแกรม (ตั้งต้น)\nชุดเดิมที่วาดเองยังเลือกได้ในหน้าตั้งค่า",
         tag: "ISC",
         url: "lucide.dev",
@@ -145,14 +145,14 @@ export const TECH_STACK: [string, string[], string][] = [
   [
     "โครงโปรแกรม",
     ["Tauri"],
-    "Tauri 2.12.5 สร้างโปรแกรมบน Windows 64 บิต หน้าจอแสดงผ่าน Microsoft Edge WebView2 ที่มากับ Windows",
+    "Tauri 2.13.1 สร้างโปรแกรมบน Windows 64 บิต หน้าจอแสดงผ่าน Microsoft Edge WebView2 ที่มากับ Windows",
   ],
-  ["หน้าจอ", ["React", "TypeScript", "Vite"], "React 19.3.1 เขียนด้วย TypeScript 7.0.2 รวมไฟล์ด้วย Vite 8.4.4"],
+  ["หน้าจอ", ["React", "TypeScript", "Vite"], "React 19.3.1 เขียนด้วย TypeScript 7.1.2 รวมไฟล์ด้วย Vite 8.4.4"],
   ["หลังบ้าน", ["Rust", "image (Rust)"], "Rust 1.100.1 อ่านเขียนไฟล์ เรียกเครื่องมือ คิดค่า hash และแปลงรูป"],
   [
     "ไฟล์หนัง",
     ["MKVToolNix", "FFmpeg", "MediaInfo"],
-    "MKVToolNix 103.0 แก้ไฟล์ MKV · FFmpeg 9.1 แปลงและอ่านภาพเสียง · MediaInfo 26.10 อ่านข้อมูลไฟล์",
+    "MKVToolNix 103.0 แก้ไฟล์ MKV · FFmpeg 9.1 แปลงและอ่านภาพเสียง · MediaInfo 26.12 อ่านข้อมูลไฟล์",
   ],
   ["ดูหนัง", ["mpv (libmpv)"], "mpv 0.42.0 ฝังในหน้าต่างโปรแกรม ถอดภาพด้วยการ์ดจอ"],
   [

@@ -100,7 +100,7 @@ try {
     await drop(SONG);
     await waitFor("return !!document.querySelector('[data-pageslot=bitrate] canvas')", 90000);
   }
-  await nav("ซับไตเติล"); await sleep(600);
+  await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(600);
   await q(`window.__subClear?.(); window.__subOpen?.(${JSON.stringify(SUBMOVIE)}); return 1`);
   await waitFor("return !!document.querySelector('[data-se-cmds]')", 30000);
   await q("try { localStorage.setItem('se-fold', '0'); } catch {} return 1");
@@ -150,7 +150,7 @@ try {
   // เปิดซับไทยทดสอบ อ่านด้วย PaddleOCR ให้แถบล่างมีปุ่มครบ (ไปหน้าแก้ซับ ส่งออก) แล้วตรวจทุกขนาดจอ ทั้งหน้าหลักกับหน้าต่างส่งออก
   if (!process.env.PAGES || PAGES.includes("OCR")) {
     await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-    await nav("ซับไตเติล"); await sleep(600);
+    await nav("ซับไตเติล"); await c.ready("__subClear"); await sleep(600);
     await q(`window.__subClear?.(); window.__subOpen?.(${JSON.stringify(resolve("test-media", "สร้าง", "ocr", "th.sup").replace(/\\/g, "/"))}); return 1`);
     await waitFor("return !!document.querySelector('[data-ocr-open]') || !!document.querySelector('[data-ocr-table]')", 30000);
     if (!(await q("return !!document.querySelector('[data-ocr-table]')"))) await c.click("[data-ocr-open]");

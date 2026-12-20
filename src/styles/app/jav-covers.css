@@ -1,215 +1,620 @@
-/* ปกหนังผู้ใหญ่ หน้าตรวจทานปกในตั้งค่า กับภาพปกในหน้าต่างดึงข้อมูล (BUGS ข้อ 370.11 369.7.1 · SetAdultCovers.tsx JavBatchDialog.tsx) */
+/* ปกหนังผู้ใหญ่ การ์ดปกในหน้าตรวจทานปกกับหน้าต่างตั้งค่าปก ภาพเต็ม กรอบครอป ปกจากทุกเว็บ · แยกจาก jav-covers.css (BUGS ข้อ 740.1) */
 
 /* การ์ดกว้างอย่างน้อย 500 ปุ่มปกสองแบบกับเทียบรูปอยู่แถวเดียวกัน (ข้อ 409) · เดิม 420 จอ 1920 เรียงสามคอลัมน์ ปุ่มเทียบรูปตกบรรทัด (BUGS ข้อ 583.6) */
-.jcov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(500px, 1fr)); gap: 12px; margin-top: 10px; }
-.jcov-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--win); display: flex; flex-direction: column; gap: 8px; }
-.jcov-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.jcov-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* พื้นหลังการ์ดเป็นสีธีม การ์ดขาวจึงลอยเด่น เปลี่ยนโทนสีแล้วพื้นเปลี่ยนตาม · แถบบนที่ตรึงไว้ยังขาว (BUGS ข้อ 810) */
+[data-jcov-review] {
+  min-height: 100%;
+  background: var(--accent-soft);
+}
+.jcov-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.jcov-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--win);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.jcov-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* ปุ่มดึงปกใหม่ชิดขวาบน (BUGS ข้อ 759) */
+.jcov-refetch {
+  margin-left: auto;
+}
+.jcov-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 
 /* รูปเต็มกับกรอบส่วนที่ครอป นอกกรอบมืดลง */
-.jcov-frame { position: relative; display: inline-block; padding: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; border-radius: 0; line-height: 0; }
-.jcov-frame img { display: block; width: auto; }
-.jcov-box { position: absolute; top: 0; bottom: 0; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgba(20, 8, 14, 0.5); border-radius: 2px; pointer-events: none; }
+.jcov-frame {
+  position: relative;
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  overflow: hidden;
+  border-radius: 0;
+  line-height: 0;
+}
+.jcov-frame img {
+  display: block;
+  width: auto;
+}
+.jcov-box {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(20, 8, 14, 0.5);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* สันกล่องบนปกกาง กับสันคู่ปกตั้ง (BUGS ข้อ 761) */
+.jcov-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1px dashed #fff;
+  border-right: 0;
+  pointer-events: none;
+}
+.jcov-pair {
+  display: inline-flex;
+  gap: 4px;
+}
+/* คำใต้รูปไม่ดันรูปให้กว้างขึ้น สันแคบกว่าคำว่าสันก็ยังอยู่กึ่งกลาง */
+.jcov-cap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.jcov-cap > .jcov-res {
+  display: flex;
+  justify-content: center;
+  width: 0;
+  min-width: 100%;
+  white-space: nowrap;
+}
 
 /* ปกตั้งจากรูปเดียว ไม่มีไฟล์ใหม่ */
-.jcov-tall { display: inline-block; border-radius: 0; background-repeat: no-repeat; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); flex: none; }
-.jcov-old { height: 72px; border-radius: 0; flex: none; }
+.jcov-tall {
+  display: inline-block;
+  border-radius: 0;
+  background-repeat: no-repeat;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  flex: none;
+}
+/* ช่องปกตั้งของเรื่องที่ไม่มีสัน ระบบไม่ครอปให้ (BUGS ข้อ 785.1) */
+.jcov-nocrop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  padding: 6px;
+  text-align: center;
+  color: var(--txt2);
+  border: 1.5px dashed var(--line);
+}
+.jcov-nocrop .btn {
+  align-self: stretch;
+  justify-content: center;
+}
+.jcov-old {
+  height: 72px;
+  border-radius: 0;
+  flex: none;
+}
 
-/* ภาพปกเล็กในตารางหน้าต่างดึงข้อมูล */
-/* ช่องปกในหน้าต่างดึงข้อมูล รูปซ้าย ป้ายกับปุ่มขวา (BUGS ข้อ 407) */
-.jcov-cell { display: grid; grid-template-columns: auto auto; grid-auto-flow: column; grid-template-rows: auto auto; column-gap: 8px; row-gap: 4px; align-items: start; justify-content: start; }
-.jcov-cell > .hoverbig, .jcov-cell > .jcov-empty { grid-row: 1 / span 2; }
-/* กรอบปกว่างตอนยังไม่มีปก สูง 162 (ข้อ 584.21 · 584.19 เป็น 150 · 584.5 เป็น 120 เดิม 80) สัดส่วนปกดีวีดี ลายแถบเอียงแบบ .cover.none ของชั้นวาง (BUGS ข้อ 583.1) */
-.jcov-empty { display: block; width: 112px; height: 162px; background: repeating-linear-gradient(135deg, #fff 0 6px, #fbf2f5 6px 12px); border: 2px dashed #eeb3c8; box-sizing: border-box; }
-/* ปุ่มตั้งค่าปกแถวบนสุด แนวเดียวกับปุ่มดึงซ้ำ ป้ายวิธีครอปอยู่ใต้ปุ่ม (BUGS ข้อ 584.17 · เดิมปุ่มชิดล่างใต้ป้าย) */
-.jcov-cell > .btn { grid-column: 2; grid-row: 1; align-self: start; justify-self: start; }
-.jcov-cell > .jcov-side { grid-column: 2; grid-row: 2; }
-.jcov-side { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
-.jcov-side .javpill, .jcov-cell .javpill { white-space: nowrap; text-align: left; text-justify: auto; }
-.jcov-cell .jcov-tall { cursor: zoom-in; }
-.jedit { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.jedit .javpill.uc { background: var(--accent); color: #fff; }
-
-/* หน้าดึงล่าสุด รายการเรื่องออกใหม่จากเว็บ (BUGS ข้อ 369.8 · JavLatest.tsx) */
-.jl-page { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px 16px; gap: 8px; }
-.jl-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--line); }  /* เส้นแบ่งใต้แถบหัว (BUGS ข้อ 390 พี่กัน "ขอเส้นแบ่ง") */
-.jl-body { display: flex; gap: 12px; flex: 1; min-height: 0; }
-.jl-grid { flex: 1; min-width: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
-.jl-card { display: flex; flex-direction: column; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--win); text-align: left; cursor: pointer; font: inherit; color: inherit; }
-.jl-card:hover { border-color: var(--accent); background: var(--accent-soft); }
-.jl-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.jl-thumb { aspect-ratio: 147 / 200; border-radius: 0; overflow: hidden; background: var(--win2); display: flex; align-items: center; justify-content: center; }
-.jl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.jl-code { font-weight: 700; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-.jl-date { color: var(--txt2); }
-/* ข้อความในการ์ดเรื่องออกใหม่ชิดซ้าย ชื่อญี่ปุ่นกับอังกฤษไม่จัดกระจาย ตัวอักษรไม่ถ่าง · รูปปกมุมเหลี่ยมตามกฎภาพ (BUGS ข้อ 583.6) */
-.jl-card, .jl-card *, .jl-side, .jl-side * { text-align: left; text-justify: auto; }
-.jl-title { color: var(--txt2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.jl-side { width: 300px; flex: none; overflow: auto; border-left: 1px solid var(--line); padding-left: 12px; display: flex; flex-direction: column; gap: 6px; }
-.jl-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-
-/* หน้าต่างดึงข้อมูลจากรหัส (BUGS ข้อ 580.4 580.7) ตารางกินที่ที่เหลือของหน้าต่างแล้วเลื่อนในตัว หัวตารางตรึง
-   คอลัมน์ล็อกความกว้าง (colgroup ใน JavBatchDialog.tsx) ช่องข้อมูลได้ที่มากสุด · เดิมแถวที่สองของชื่อเรื่อง (ข้อ 378) ล้นขวา เอาออกแล้ว */
-.jbatch-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.jbatch-tbl { width: 100%; table-layout: fixed; }
-.jbatch-wrap thead th { position: sticky; top: 0; z-index: 2; }
-/* ข้อความในตารางชิดซ้ายทุกชั้น กฎกระจายแบบไทยของย่อหน้าไม่ใช้กับชื่อไฟล์และชื่อเรื่องภาษาอังกฤษ ระยะคำถ่าง (BUGS ข้อ 583.6) */
-.jbatch-tbl td, .jbatch-tbl td div, .jbatch-tbl td span { text-align: left; text-justify: auto; }
-.jsrc-pills { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-top: 6px; }
-/* คอลัมน์แหล่งข้อมูลกว้าง 140 ป้ายบรรทัดเดียว ยาวเกินตัดท้าย ไม่ดันตารางล้น (BUGS ข้อ 584.9 เดิมคอลัมน์ 118 ป้ายปกจาก av-channel ล้น 2 จุด แถบเลื่อนแนวนอนโผล่ทับหน้าต่างบน) */
-.jsrc-pills .javpill { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
-/* จองที่ 4 บรรทัดเสมอ ชื่อยาวกว่านั้นขึ้นครบไม่ตัด แถวสูงตามปกกับการ์ดอยู่แล้ว (BUGS ข้อ 584.2 584.15 พี่กัน "ถ้าเนื้อที่มันเยอะ เอาชื่อเรื่องให้ครบเลย" · ชื่อยาวสุดในคลัง 253 ตัวอักษรราว 5 บรรทัด) */
-.jsrc-in { overflow-wrap: anywhere; color: var(--txt2); line-height: 1.5; min-height: 6em; }
-.jsrc-in b { color: var(--txt); }
-/* ช่องข้อมูล ชื่อญี่ปุ่นบรรทัดแรก ชื่ออังกฤษใต้ลงมา อย่างละไม่เกินสองบรรทัด แล้วนักแสดง ค่าย วันวางขาย */
-.jinfo-ja, .jinfo-en { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.jinfo-ja { font-weight: 600; color: var(--txt); }
-.jinfo-en { font-size: 13px; color: var(--txt2); margin-top: 2px; }
-/* การ์ดนักแสดง ค่าย วางขาย สามช่องเท่ากัน (BUGS ข้อ 584.4 · เดิม .jinfo-meta ข้อความเล็กเรียงต่อกัน ข้อ 580.7) */
-.jinfo-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-/* สีเด่นขึ้น พื้นชมพูเข้มกว่าแถว ขอบชมพู หัวสีชมพูเข้ม (BUGS ข้อ 584.13 พี่กัน "ขอสีเด่นกว่านีเ" · เดิมพื้น #fdf6f8 ขอบ #f0d6df หัวสีจาง) */
-.jinfo-card { display: flex; flex-direction: row; align-items: baseline; flex-wrap: wrap; column-gap: 8px; row-gap: 2px; min-width: 0; padding: 6px 10px; border: 1px solid #e9a9c0; border-left: 4px solid var(--accent); border-radius: 8px; background: #fbe4ec; }
-/* ลองแบบแถวเดียว หัวกับค่าอยู่บรรทัดเดียวกัน ปุ่มหาชื่อนักแสดงขึ้นบรรทัดใหม่ (BUGS ข้อ 584.25 พี่กัน "ลองปรับเป็นเเถวเดียวดูหน่อย ถ้าไม่เวิคเราจะให้ปรับบกลับ" · เดิมหัวอยู่บน ค่าอยู่ล่าง) */
-.jinfo-k { flex: none; }
-.jinfo-v { flex: 1 1 0; min-width: 0; }
-.jinfo-find { flex-basis: 100%; max-width: max-content; }
-.jinfo-k { font-size: 11.5px; font-weight: 600; color: var(--accent-ink); }
-.jinfo-v { font-weight: 600; color: var(--txt); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.jinfo-none { font-weight: 400; color: #8a6a76; }
-/* การ์ดคนละสี นักแสดงชมพู ค่ายม่วง วางขายเหลืองอำพัน (BUGS ข้อ 584.16 พี่กัน "ขอคนละสี") */
-.jinfo-card[data-jav-card=studio] { background: #efe6fb; border-color: #c9b2ec; border-left-color: #7a4fc4; }
-.jinfo-card[data-jav-card=studio] .jinfo-k { color: #5e3a9e; }
-.jinfo-card[data-jav-card=release] { background: #fdf0d8; border-color: #ecc98a; border-left-color: #c98a12; }
-.jinfo-card[data-jav-card=release] .jinfo-k { color: #8a5a00; }
-
-.jl-act { color: var(--accent-ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jl-meta { color: var(--txt2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jl-cover { width: 100%; border-radius: 0; cursor: zoom-in; display: block; }
-div.jl-cover { padding: 30px 0; text-align: center; cursor: default; }
 /* ลูกศรจากภาพเต็มไปปกตั้ง (BUGS ข้อ 400) */
-.jcov-arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; align-self: center; color: var(--accent); flex: none; }
-.jcov-arrow .small { color: var(--txt3); white-space: nowrap; }
+.jcov-arrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  align-self: center;
+  color: var(--accent);
+  flex: none;
+}
+.jcov-arrow .small {
+  color: var(--txt3);
+  white-space: nowrap;
+}
 
-/* หน้าครอปละเอียด redesigned (BUGS ข้อ 662) · แคนวาสซูม/เลื่อน แผงขอบที่เลือก และตัวอย่าง */
-.pxc { position: relative; display: flex; gap: 12px; flex: 1; min-height: 0; height: 100%; }
-.pxc::after { content: ""; position: absolute; right: 330px; top: 0; bottom: 0; width: 1px; background: var(--line); pointer-events: none; }
-.dlg:has([data-pxc]) .pxc { margin-bottom: -10px; }
-.dlg:has([data-pxc]) .acts { padding: 8px 16px; }
-.pxc-acts { display: flex; gap: 8px; width: 312px; flex: none; margin-right: 13px; }
-.pxc-hintbar { margin-left: 6px; }
-.pxc-acts .btn { flex: none; }
-.pxc-acts .btn:last-child { flex: 1; justify-content: center; min-width: 0; }
-.dlg-back:has([data-pxc]) { padding: 24px; }
-.pxc-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
-.pxc-viewer { position: relative; flex: 1; min-width: 0; min-height: 240px; background: #0d0a0c; border-radius: 0; overflow: hidden; }
-.pxc-viewer canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: default; }
-.pxc-zrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: center; }
-.pxc-zrow .btn { min-width: 0; padding-inline: 3px; gap: 3px; font-size: 11.5px; }
-.pxc-hud { flex: none; align-self: flex-start; padding: 0 2px; color: var(--txt2); font-size: 12.5px; font-variant-numeric: tabular-nums; min-height: 18px; }
-.pxc-side { width: 330px; flex: none; display: flex; flex-direction: column; gap: 0; min-height: 0; overflow: auto; }
-.pxc-card { border: 0; border-radius: 0; padding: 8px 9px; display: flex; flex-direction: column; gap: 7px; background: transparent; }
-.pxc-card + .pxc-card { border-top: 1px solid var(--line); }
-.pxc-lab { font-size: 12px; color: var(--txt2); }
-.pxc-lab b { color: var(--accent-ink); }
-.pxc-edgebtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.pxc-edgebtns .btn { padding-inline: 4px; }
-.pxc-val { text-align: center; font-size: 26px; font-weight: 700; line-height: 1.1; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
-.pxc-nudges { display: flex; gap: 4px; }
-.pxc-nudges .btn { flex: 1; min-width: 0; padding-inline: 0; font-size: 12px; }
-.pxc-prevcard { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 0; padding: 9px; gap: 9px; }
-.pxc-prev { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #0d0a0c; border-radius: 0; padding: 6px; overflow: hidden; }
-.pxc-prev canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
-.pxc-stat { color: var(--txt2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: 18px; }
-.pxc-actions { display: flex; flex-wrap: nowrap; gap: 5px; }
-.pxc-actions .btn { flex: 1; min-width: 0; padding-inline: 2px; font-size: 11.5px; gap: 3px; }
-.pxc-resetbtn { width: 100.67px; margin-right: 0; padding-inline: 2px; gap: 4px; font-size: 11.5px; justify-content: center; }
-.pxc-help { color: var(--txt3); line-height: 1.55; }
 /* แถวปุ่มชิดล่างการ์ด การ์ดในแถวเดียวกันสูงเท่ากันอยู่แล้ว ปุ่มจึงอยู่แนวเดียวกัน (BUGS ข้อ 408) */
-.jcov-acts { margin-top: auto; }
-/* คำบอกปกสองแบบขึ้นบรรทัดเอง ปุ่มสามปุ่มอยู่แถวเดียวกัน (BUGS ข้อ 409) */
-.jcov-two-t { flex-basis: 100%; }
-/* แท็บบนสุดของหน้าตั้งค่าปกหนังผู้ใหญ่ (BUGS ข้อ 413) */
-/* หัวการ์ดกับแท็บแถวเดียวกัน แท็บชิดขวา (BUGS ข้อ 413.1) · ข้อ 415 ระยะขอบใช้ระยะของการ์ดเอง */
-.jcov-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.jcov-cardhead h3 { margin: 0; }
-.jcov-cardhead + .small { margin-top: 8px; }
-/* ความละเอียดรูปใต้ภาพเต็มกับปกตั้ง (BUGS ข้อ 414) */
-.jcov-fig { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
-.jcov-res { color: var(--txt2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* ขอบบนการ์ดที่มีแท็บในหัว ลด 20 → 12 แท็บเตี้ย 30 → 28 (BUGS ข้อ 417 พี่กัน "ขอบบนน ที่ว่างเยอะไปป") */
-.setcard[data-jcov-review], .setcard[data-jprefix] { padding-top: 12px; }
-.jcov-cardhead .tabchip { height: 28px; }
-/* ปุ่มเอาโฟลเดอร์รูปที่โหลดไว้ออก (BUGS ข้อ 411) */
-.jcov-x { border: 0; background: none; color: var(--txt3); cursor: pointer; font: inherit; padding: 0 0 0 6px; }
-.jcov-x:hover { color: var(--accent-ink); }
-/* แถวบนหน้าตรวจทานปก ดรอปดาวน์ ช่องค้นหา ปุ่ม สูง 32 เท่ากัน ตัวหนังสือ 13 (BUGS ข้อ 421 พี่กัน "ปุ่มต้องสูงเท่ากัน") */
-[data-jcov-review] .jcov-row .dd { height: 32px; font-size: 13px; }
-[data-jcov-review] .jcov-row .search { height: 32px; font-size: 13px; }
-[data-jcov-review] .jcov-row .search input { height: 30px; font-size: 13px; }
-/* ข้อความปิดการออกเน็ตกับปุ่มไปตั้งค่า (BUGS ข้อ 427) */
-.jl-offhint { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-/* ปกจากทุกเว็บในการ์ด (BUGS ข้อ 476.1 · JavCoverCands.tsx) */
-.jcov-cands { display: flex; flex-direction: column; gap: 6px; }
-.jcov-cand-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.jcov-cand { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--win); max-width: 170px; }
-.jcov-cand.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.jcov-cand-img { padding: 0; border: 0; background: none; cursor: zoom-in; line-height: 0; }
-.jcov-cand-img img { height: 76px; max-width: 156px; object-fit: contain; display: block; }
-.jcov-cand-site { font-weight: 600; font-size: 12.5px; color: var(--txt); overflow-wrap: anywhere; text-align: left; text-justify: auto; }
-.jcov-cand-best { color: var(--accent); font-weight: 700; }
+.jcov-acts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: auto;
+}
+.jcov-acts .btn {
+  justify-content: center;
+}
+/* ภาพเต็ม ลูกศร ปกที่ได้ อยู่กลางการ์ด · เส้นแบ่งคั่นผลที่ครอปกับปกจากทุกเว็บ ไม่ชนขอบการ์ด (BUGS ข้อ 752 752.1) */
+.jcov-result {
+  position: relative;
+  justify-content: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
 
-/* ตารางคลังหนังผู้ใหญ่ ช่องเรื่อง รหัสกับวันวางขาย ชื่อเรื่องญี่ปุ่นบรรทัดเดียว นักแสดงกับค่าย (BUGS ข้อ 583.6 ShelfTable.tsx) */
-[data-jav-row], [data-jav-row] * { text-align: left; text-justify: auto; }
-.lvjav-code { display: flex; align-items: center; gap: 10px; }
-.lvjav-code b { font-size: 14px; }
-.lvjav-code .small { color: var(--txt2); }
-.lvjav-ttl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62vw; color: var(--txt); }
-.lvjav-meta { display: flex; flex-wrap: wrap; column-gap: 14px; color: var(--txt2); }
-/* หน้าต่างเปิดเว็บหาข้อมูล สามขั้น ขั้นที่ทำอยู่ขอบชมพูเข้ม (BUGS ข้อ 584.11) */
-.jweb { gap: 8px; }
-.jweb-step { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-.jweb-step[data-now] { border-color: var(--accent); background: var(--accent-soft, #fdf2f6); }
-.jweb-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--line); color: var(--txt2); }
-.jweb-step[data-now] .jweb-n { background: var(--accent); color: #fff; }
-.jweb-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.jweb-t { font-weight: 700; color: var(--txt); }
-.jweb-d { color: var(--txt2); line-height: 1.55; }
-/* ดึงไม่สำเร็จ สรุปบรรทัดเดียว กางดูเหตุผลทีละเว็บ แต่ละเว็บบรรทัดเดียวตัดท้าย ชี้แล้วเห็นเต็ม (BUGS ข้อ 584.1) */
-.jerr { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.jerr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-/* ชื่อเว็บตรงแนวตัวหนังสือในป้ายแดง ป้ายเว้นซ้าย 10 จุด (BUGS ข้อ 584.14) */
-.jerr-list { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--txt2); padding-left: 10px; }
-.jerr-row { display: grid; grid-template-columns: 82px 1fr; gap: 8px; min-width: 0; }
-.jerr-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
-.jerr-one { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-/* คำบอกรุ่นในชื่อไฟล์ เช่น [Reducing Mosaic] สีเขียวหัวเป็ดเข้ม ต่างจากรหัสที่เป็นตัวหนาสีตัวหนังสือ (BUGS ข้อ 584.3) · ป้ายใต้ช่องรหัสใช้สีเดียวกัน (ข้อ 584.8) */
-.jsrc-tag { color: #126b63; font-weight: 600; }
-.javpill.tag { background: #def3ef; color: #0f5a53; border-color: #b8e3dc; }
-/* ปุ่มหาชื่อนักแสดงใต้คำว่ายังไม่ได้ชื่อ ในการ์ดนักแสดง (BUGS ข้อ 584.7) */
-.jinfo-find { align-self: flex-start; margin-top: 3px; }
+/* คำบอกปกสองแบบขึ้นบรรทัดเอง ปุ่มสามปุ่มอยู่แถวเดียวกัน (BUGS ข้อ 409) */
+.jcov-two-t {
+  flex-basis: 100%;
+}
+
+/* แท็บบนสุดของหน้าตั้งค่าปกหนังผู้ใหญ่ (BUGS ข้อ 413) */
+
+/* หัวการ์ดกับแท็บแถวเดียวกัน แท็บชิดขวา (BUGS ข้อ 413.1) · ข้อ 415 ระยะขอบใช้ระยะของการ์ดเอง */
+/* หัวหน้าตรวจทานปก ตรึงบนสุด พื้นเต็มความกว้างการ์ดใหญ่ ปกที่เลื่อนผ่านไม่โผล่ข้าง ๆ (BUGS ข้อ 751) */
+.jcov-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  margin: -12px -28px 0;
+  padding: 12px 28px 10px;
+  background: var(--win);
+  border-bottom: 1px solid var(--line);
+}
+.jcov-cardhead {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jcov-cardhead h3 {
+  margin: 0;
+}
+.setcard > .jcov-cardhead + .small {
+  margin-top: 8px;
+}
+
+/* ความละเอียดรูปใต้ภาพเต็มกับปกตั้ง (BUGS ข้อ 414) */
+.jcov-fig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.jcov-res {
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ขอบบนการ์ดที่มีแท็บในหัว ลด 20 → 12 แท็บเตี้ย 30 → 28 (BUGS ข้อ 417 พี่กัน "ขอบบนน ที่ว่างเยอะไปป") */
+.setcard[data-jcov-review],
+.setcard[data-jprefix] {
+  padding-top: 12px;
+}
+.jcov-cardhead .tabchip {
+  height: 28px;
+}
+
+/* ปุ่มเอาโฟลเดอร์รูปที่โหลดไว้ออก (BUGS ข้อ 411) */
+.jcov-x {
+  border: 0;
+  background: none;
+  color: var(--txt3);
+  cursor: pointer;
+  font: inherit;
+  padding: 0 0 0 6px;
+}
+.jcov-x:hover {
+  color: var(--accent-ink);
+}
+
+/* แถวบนหน้าตรวจทานปก ดรอปดาวน์ ช่องค้นหา ปุ่ม สูง 32 เท่ากัน ตัวหนังสือ 13 (BUGS ข้อ 421 พี่กัน "ปุ่มต้องสูงเท่ากัน") */
+[data-jcov-review] .jcov-row .dd {
+  height: 32px;
+  font-size: 13px;
+}
+[data-jcov-review] .jcov-row .search {
+  height: 32px;
+  font-size: 13px;
+}
+[data-jcov-review] .jcov-row .search input {
+  height: 30px;
+  font-size: 13px;
+}
+
+/* ปกจากทุกเว็บในการ์ด (BUGS ข้อ 476.1 · JavCoverCands.tsx) */
+.jcov-cands {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 6px;
+}
+/* หัวแถวกับปุ่มเทียบอยู่บรรทัดเดียว สูงเท่ากันทั้งใบที่มีปุ่มและไม่มีปุ่ม แถวรูปของทุกการ์ดจึงเริ่มระดับเดียวกัน (BUGS ข้อ 746.1) */
+.jcov-cands > .jcov-row {
+  min-height: 32px;
+}
+/* ปุ่มเทียบทั้งหมดชิดขวา ตรงกันทุกเรื่องไม่ว่าข้อความข้างหน้ายาวเท่าไหร่ (BUGS ข้อ 766) */
+.jcov-cands > .jcov-row > .btn {
+  margin-left: auto;
+}
+/* ปุ่มมุมขวาสองปุ่มของการ์ด กว้างเท่ากัน (BUGS ข้อ 770) */
+.jcov-refetch,
+.jcov-cands > .jcov-row > .btn {
+  min-width: 120px;
+  justify-content: center;
+}
+.jcov-cands .jcov-two-t {
+  flex-basis: auto;
+}
+/* รายชื่อเว็บที่ถาม เว้นสองบรรทัดเท่ากันทุกเรื่อง การ์ดข้างกันจึงตรงกัน (BUGS ข้อ 771) */
+.jcov-asked {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 2px 10px;
+  min-height: 42px;
+  line-height: 20px;
+}
+.jcov-asked > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--txt3);
+}
+.jcov-asked > span.ok,
+.jcov-asked > span:first-child {
+  color: var(--txt);
+}
+.jcov-asked > span.warn {
+  color: var(--warn-ink);
+}
+.jcov-asked > span.ok svg {
+  color: var(--ok-ink);
+}
+/* แถวละสามใบเท่ากัน สูงเต็มที่เหลือ ทุกเรื่องในแถวเดียวกันจึงได้ใบเท่ากัน ไม่ว่าชื่อเว็บยาวกี่บรรทัดหรือรูปกว้างเท่าไหร่ (BUGS ข้อ 746.2) */
+.jcov-cand-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  flex: 1;
+  gap: 8px;
+}
+.jcov-cand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--win);
+}
+/* ข้อความในการ์ดชิดซ้าย ไม่กระจายเต็มบรรทัด ป้ายสั้นกับขนาดรูปตัวอักษรห่างเกิน (BUGS ข้อ 818) */
+.jcov-cand > :not(.btn) {
+  text-align: left;
+  text-justify: auto;
+}
+.jcov-cand .btn {
+  align-self: stretch;
+  justify-content: center;
+}
+.jcov-cand-dim,
+.jcov-cand-kind {
+  margin-top: auto;
+}
+/* ป้ายมีสันไหมชิดล่างคู่กับขนาดภาพ ชื่อเว็บยาวต่างกันก็ยังตรงกันทุกใบ (BUGS ข้อ 787.1) */
+.jcov-cand-kind + .jcov-cand-dim {
+  margin-top: 0;
+}
+.jcov-cand.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.jcov-cand-img {
+  align-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  line-height: 0;
+}
+.jcov-cand-img img {
+  height: 76px;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+}
+.jcov-cand-site {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--txt);
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-justify: auto;
+}
+.jcov-cand-best {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 /* การ์ดปกแบบใหญ่ในหน้าต่างตั้งค่าปก ภาพสูง 380 หัวบอกภาพ ปุ่มสามกลุ่มพร้อมคำอธิบาย (BUGS ข้อ 584.9) */
-.jcov-big { border: 0; padding: 0; gap: 12px; }
-.jcov-big > .jcov-row:first-of-type { gap: 18px; }
-.jcov-cap { font-weight: 600; font-size: 13px; color: var(--txt2); margin-bottom: 4px; align-self: flex-start; }
-.jcov-big .jcov-arrow svg { width: 56px; height: 30px; }
-.jcov-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.jcov-g { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid #f0d6df; border-radius: 10px; background: #fdf6f8; }
-.jcov-gt { font-weight: 700; color: var(--txt); }
-.jcov-gd { font-size: 12.5px; color: var(--txt2); line-height: 1.5; }
-.jcov-g > .jcov-row { margin-top: auto; }
-.jcov-big .jcov-cand-img img { height: 120px; max-width: 240px; }
-/* ช่องปกเว้นบนล่าง 6 ปกสูงเต็มแถว (BUGS ข้อ 584.21) · ปกที่ไม่ได้ครอปอยู่ในกรอบ 112 × 162 ตามสัดส่วนจริง
-   ป้ายยาวขึ้นบรรทัดใหม่ในช่องของตัวเอง ไม่ล้นเข้าคอลัมน์ข้างขวา (ข้อ 584.20 เดิมป้ายปกตั้งอยู่แล้ว ไม่ต้องครอป ล้น 130 จุด) */
-.jbatch-tbl td[data-jav-cover] { padding-top: 6px; padding-bottom: 6px; height: 1px; }
-/* กล่องในช่องสูงเต็มช่อง รูปอยู่กลางแนวตั้ง ปุ่มตั้งค่าปกยังอยู่บนแนวเดียวกับปุ่มดึงซ้ำ (ข้อ 584.17) */
-.jbatch-tbl td[data-jav-cover] > .jcov-cell { height: 100%; }
-.jbatch-tbl td[data-jav-cover] > .jcov-cell > .btn { margin-top: 6px; }
-.jcov-cell > .hoverbig, .jcov-cell > .jcov-empty { align-self: center; }
-.jcov-whole { display: block; max-width: 112px; max-height: 162px; width: auto; height: auto; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
-.jcov-cell { grid-template-columns: 112px minmax(0, 1fr); }
-.jcov-cell .jcov-side .javpill { white-space: normal; max-width: 100%; text-align: left; text-justify: auto; box-sizing: border-box; }
-/* ป้ายความละเอียดจริงของไฟล์ สีฟ้าเทา ต่างจากป้ายแม่นยำกับป้ายรุ่น (BUGS ข้อ 584.27) */
-.javpill.res { background: #e3ecf7; color: #1f4f86; border-color: #bcd0ea; font-variant-numeric: tabular-nums; }
-/* ป้ายวิธีครอปกับมีปกหนังต่อใต้ปุ่มตั้งค่าปกทันที ไม่ลอยไปกลางช่อง (BUGS ข้อ 584.29 · เดิมกล่องสูงเต็มช่องตามข้อ 584.21 แถวที่สองยืด ป้ายไปอยู่กลาง) */
-.jbatch-tbl td[data-jav-cover] > .jcov-cell { grid-template-rows: auto 1fr; }
-.jcov-cell > .jcov-side { align-self: start; margin-top: 2px; }
+.jcov-big .jcov-cand-img img {
+  height: 120px;
+  max-width: 240px;
+}
+/* การ์ดกว้างตามรูป ชื่อเว็บยาวขึ้นบรรทัดใหม่ ทุกใบจึงเท่ากัน · เดิมล็อก 170 รูปกว้าง 178 ล้นกรอบไปทับใบข้าง ๆ (BUGS ข้อ 740.1) */
+.jcov-big .jcov-cand {
+  width: min-content;
+  min-width: 192px;
+}
+
+/* หน้าต่างตั้งค่าปก (BUGS ข้อ 741 · CoverSetup.tsx) ภาพใหญ่ซ้าย แผงของตัวครอปขวา ปกจากทุกเว็บแถวล่าง
+   จอสูง ขอบล่างของตัวอย่างตรงกับขอบล่างภาพใหญ่ ที่ว่างไปเป็นระยะห่างของแถวปุ่ม (ข้อ 741.1)
+   จอเตี้ย ภาพใหญ่สูงไม่พอ แผงขวายาวลงไปข้างปกจากทุกเว็บแทน ตัวอย่างจึงยังใหญ่พอดู */
+.cset {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.cset .pxc {
+  min-width: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) 331px;
+  gap: 8px 12px;
+}
+.cset .pxc::after {
+  content: none;
+}
+.cset .pxc-main {
+  display: contents;
+}
+.cset .pxc-viewer {
+  grid-area: 1 / 1;
+  min-height: 200px;
+}
+/* ใต้ภาพใหญ่ถึงล่างสุดของบรรทัดนี้สูงเท่าใต้ตัวอย่างในแผงขวา ขอบล่างสองภาพจึงตรงกัน */
+.cset .pxc-hud {
+  grid-area: 2 / 1;
+}
+.cset .pxc-side {
+  grid-area: 1 / 2 / 4 / 3;
+  width: auto;
+  border-left: 1px solid var(--line);
+}
+.cset .pxc-main > .jcov-cands,
+.cset .pxc-main > .jcov-row {
+  grid-column: 1;
+  min-width: 0;
+}
+/* เส้นแบ่งระหว่างที่ครอปกับปกจากทุกเว็บ ไม่ชนเส้นตั้งของแผงขวา (BUGS ข้อ 812.2) */
+.cset .pxc-main > .jcov-cands {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+/* ที่ว่างไปอยู่ระหว่างแถวปุ่มก่อน หัวข้อยังชิดปุ่มของมัน เต็มที่แล้วที่เหลือค่อยเป็นของตัวอย่าง */
+.cset .pxc-card {
+  flex: 1000 0 auto;
+  justify-content: center;
+  max-height: 96px;
+}
+.cset .pxc-card + .pxc-card {
+  justify-content: flex-start;
+  max-height: 320px;
+}
+/* ตัวช่วยหาสันอยู่บนสุด สูงตามเนื้อ ไม่ยืดไม่โดนจำกัด ช่องถัดไปคือมุมมองภาพ ใช้เกณฑ์ของช่องแรกเดิม (BUGS ข้อ 811) */
+.cset .pxc-card[data-pxc-help] {
+  flex: none;
+  max-height: none;
+}
+.cset .pxc-card[data-pxc-help] + .pxc-card {
+  justify-content: center;
+  max-height: 96px;
+}
+.cset .pxc-edgebtns,
+.cset .pxc-val,
+.cset .pxc-nudges {
+  margin-bottom: auto;
+}
+.cset .pxc-card.pxc-prevcard {
+  flex: 1 1 506px;
+  max-height: none;
+  /* ใต้ข้อความถึงเส้นแบ่งห่างเท่าใต้ภาพถึงข้อความ (BUGS ข้อ 814) */
+  padding-bottom: 1px;
+}
+@media (min-height: 1150px) {
+  .cset .pxc-side {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .cset .pxc-main > .jcov-cands,
+  .cset .pxc-main > .jcov-row {
+    grid-column: 1 / -1;
+  }
+}
+/* หน้าต่างกว้าง รายชื่อเว็บอยู่แถวเดียว ไม่ต้องจองสองบรรทัดแบบในการ์ด (BUGS ข้อ 812.1) */
+.cset .jcov-asked {
+  min-height: 0;
+}
+/* ปกเยอะเลื่อนไปทางขวา ไม่ขึ้นแถวสองมาเบียดภาพใหญ่ */
+.cset .jcov-cand-list {
+  display: flex;
+  overflow-x: auto;
+}
+.cset .jcov-cand {
+  flex: none;
+}
+.cset-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cset-acts {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+/* ปุ่มยืนยันเปลี่ยนข้อความแล้วกว้างเท่าเดิม ปุ่มข้าง ๆ ไม่ขยับ */
+.cset-acts .btn:last-child {
+  min-width: 128px;
+  justify-content: center;
+}
+/* จอเตี้ย รูปตัวเลือกเล็กลง ภาพใหญ่ยังพอเห็น */
+@media (max-height: 900px) {
+  .cset .jcov-cand-img img {
+    height: 84px;
+  }
+}
+.jcov-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* ช่องติ๊กเลือกเรื่องที่จะดึงปกใหม่ (BUGS ข้อ 783) */
+.jcov-pick {
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+/* โหมดเลือก แผ่นใสคลุมการ์ด ใบที่เลือกมีกรอบชมพู (BUGS ข้อ 783.1) */
+.jcov-card {
+  position: relative;
+}
+.jcov-over {
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+}
+.jcov-over:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.jcov-over.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.jcov-over > span {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 120px;
+  height: 32px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--win);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.jcov-over.on > span {
+  background: var(--accent);
+  color: #fff;
+}
+/* ถามก่อนทับปกที่จับคู่เองไว้ ปกเดิมกับปกใหม่ข้างกัน (BUGS ข้อ 794) */
+.cover-over {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+}
+.cover-over-fig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.cover-over-fig > :first-child {
+  width: 212px;
+  height: 300px;
+  object-fit: contain;
+  border-radius: 0;
+}
+/* ยังไม่มีปก บอกให้ครอปก่อน ไม่ใช่ปุ่ม กรอบประเหมือนช่องปกที่ยังว่าง ชี้แล้วไม่เปลี่ยนสี (BUGS ข้อ 803.1) */
+.btn.jcov-need,
+.btn.jcov-need:hover {
+  color: var(--accent);
+  background: transparent;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+/* กรองตามจำนวนปก (BUGS ข้อ 809) เลขที่ไม่มีเรื่องจางลง กดไม่ได้ */
+.jcov-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.jcov-count .tabchip {
+  font-variant-numeric: tabular-nums;
+}
+.jcov-count .tabchip.dead,
+.jcov-count .tabchip.dead:hover {
+  color: var(--txt3);
+  background-color: #fff;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* แถวเดียวเลื่อนซ้ายขวา ปุ่มแบบเดียวกับบนปกในหน้ารายละเอียด ลอยที่ขอบข้างที่ยังมีต่อ (BUGS ข้อ 812 · components/SideScroll.tsx) */
+.sidescroll {
+  position: relative;
+  min-width: 0;
+}
+/* เลื่อนได้ เว้นที่ใต้แถวให้แถบเลื่อน ไม่ทับปุ่มในการ์ด */
+.sidescroll.more > :first-child {
+  padding-bottom: 10px;
+}
+.sidescroll-go {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--accent-ink);
+  box-shadow: 0 2px 10px rgba(60, 25, 40, 0.25);
+  cursor: pointer;
+  translate: 0 -50%;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.sidescroll-go.left {
+  left: 4px;
+}
+.sidescroll-go.right {
+  right: 4px;
+}
+.sidescroll-go:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

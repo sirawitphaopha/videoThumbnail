@@ -143,15 +143,17 @@ try {
     const rows = [...h.querySelectorAll('[data-enc-hist]')].map((r) => ({ iso: r.dataset.encHist, date: t(r.querySelector('.ftname')), ch: [...r.querySelectorAll('[data-enc-change]')].map(t) }));
     const one = [...h.querySelectorAll('[data-enc-change]')].every((x) => { const s = document.createElement('span'); s.style.cssText = 'white-space:nowrap;position:absolute;visibility:hidden;font:' + getComputedStyle(x).font; s.textContent = t(x); document.body.appendChild(s); const w = s.getBoundingClientRect().width; s.remove(); return w <= x.getBoundingClientRect().width + 0.5; });
     return { head: t(h.querySelector('h4')), rows, one, marks: /·/.test(h.innerText) };`);
-  const top = hist?.rows[0];
-  check("ประวัติรุ่นของตัวแปลง ครั้งล่าสุด 13 ธ.ค. 2569 Monkey's Audio 13.50 → 13.61 อยู่บนสุด (BUGS 159 · อัปเดต 13 ธ.ค. 2569)", !!top && top.date === "13 ธ.ค. 2569" && top.ch.includes("Monkey's Audio รุ่น 13.50 → 13.61"), JSON.stringify(top));
-  check("ประวัติรุ่นเรียงจากล่าสุดลงไปครบ 6 ครั้ง ถึงครั้งแรก 6 พ.ย. 2569 ที่แนบ FFmpeg 9.0.2", !!hist && hist.rows.length === 6 && // ครั้งที่ 6 Monkey's Audio 13.61 13 ธ.ค. 2569 (BUGS ข้อ 498.7)
- hist.rows.every((r, i) => !i || r.iso < hist.rows[i - 1].iso) && hist.rows.at(-1).ch[0] === "FFmpeg รุ่น 9.0.2 แนบมาครั้งแรก", hist?.rows.map((r) => r.iso).join(" "));
+  // เทียบกับตารางในโค้ด ไม่เขียนวันกับรุ่นตายตัว อัปเดตตัวแปลงครั้งหน้าไม่ต้องแก้ข้อตรวจ (BUGS ข้อ 737)
+  const dates = [...readFileSync("src/pages/settings/encHistoryData.ts", "utf8").matchAll(/iso: "([\d-]+)"/g)].map((m) => m[1]), shown = hist?.rows.map((r) => r.iso) ?? [];
+  check("ประวัติรุ่นของตัวแปลงขึ้นครบทุกครั้งตามตารางในโค้ด เรียงจากล่าสุดลงไป", dates.length >= 7 && shown.join() === dates.join() && shown.every((d, i) => !i || d < shown[i - 1]), shown.join(" "));
+  check("ประวัติรุ่นแถวบนสุดบอกรุ่นเดิมกับรุ่นใหม่ แถวล่างสุดคือครั้งแรกที่แนบ FFmpeg 9.0.2", !!hist && /รุ่น .+ → .+/.test(hist.rows[0].ch[0]) && hist.rows.at(-1).ch[0] === "FFmpeg รุ่น 9.0.2 แนบมาครั้งแรก", JSON.stringify(hist?.rows[0]));
   check("ประวัติรุ่น หัวข้อถูก ทุกบรรทัดอยู่บรรทัดเดียวที่หน้าต่าง 1280 และไม่มีจุดกลางคั่น", !!hist && hist.one && !hist.marks && hist.head === "ประวัติรุ่นของตัวแปลงที่แนบมา", JSON.stringify({ head: hist?.head, one: hist?.one, marks: hist?.marks }));
 
   // ---------- BUGS 122 หัวข้อขอบคุณ Aegisub ย้ายไปกลุ่มใช้สร้างโปรแกรม เพิ่ม mpv กับ Subtitle Edit ----------
   // ลิงก์ของทุกการ์ดอยู่ในรายการตายตัวฝั่ง Rust ตรวจใน cargo test (every_thanks_card_link_is_in_the_fixed_list) · ที่นี่ไม่กดลิงก์ เพราะเบราว์เซอร์จะเด้งขึ้นจอ
-  await c.setNav("thanks"); await sleep(400);
+  // การ์ดที่อยู่นอกจอยังไม่ถูกวาด (offscreen.css ข้อ 693.2) อ่านชื่อได้ว่าง ระหว่างตรวจสั่งวาดครบ คืนตอนจบ (BUGS ข้อ 737)
+  await q("const s = document.createElement('style'); s.id = '_showall'; s.textContent = '.thanksgrid, .hk-row, .tips-row { content-visibility: visible !important }'; document.head.append(s);");
+  await c.setNav("thanks"); await waitFor("return [...document.querySelectorAll('[data-thanks-row] .thankname b')].some((x) => x.offsetWidth && x.innerText.trim() === 'Aegisub')", 20000); await sleep(400);
   await q("const s = document.querySelector('[data-setcard=thanks]'); let p = s; while (p && getComputedStyle(p).overflowY !== 'auto') p = p.parentElement; if (p) p.scrollTop = 0;");
   await q("await Promise.all([...document.querySelectorAll('[data-setcard=thanks] .thankicon img')].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; })));");
   const thanks = await q("return [...document.querySelectorAll('[data-thanks-group]')].map((g) => ({ g: g.querySelector('h4').innerText.trim(), rows: [...g.querySelectorAll('[data-thanks-row]')].map((k) => ({ n: k.querySelector('.thankname b').innerText.trim(), v: k.querySelector('[data-thankver]')?.innerText.trim() ?? '', t: k.querySelector('[data-thanks-tag]').innerText.replace(/\\s+/g, ' ').trim(), img: [...k.querySelectorAll('.thankicon img')].map((i) => i.naturalWidth), link: [...k.querySelectorAll('[data-thanks-link]')].map((b) => b.getAttribute('data-thanks-link')) })) }));");
@@ -313,11 +315,11 @@ try {
     mkdirSync("docs/report-2026-11-15/ชนิดไฟล์", { recursive: true });
     const chipInfo = await q("return [...document.querySelectorAll('[data-setcard=types] .ftchip')].map((x) => ({ t: x.innerText.trim(), btn: x.tagName === 'BUTTON', info: x.getAttribute('data-info') }))");
     check("ป้ายนามสกุลทุกป้ายเป็นปุ่มที่มีคำอธิบาย ไม่มีป้ายไหนกดแล้วไม่มีอะไรขึ้น", chipInfo.length > 70 && chipInfo.every((x) => x.btn && (x.info?.toUpperCase() === x.t || x.info?.startsWith(x.t + " ("))), JSON.stringify(chipInfo.filter((x) => !x.btn || !x.info)));
-    const tipOf = (t) => q(`const b = document.querySelector('.infotip'); if (!b) return null; const r = b.getBoundingClientRect(), top = document.querySelector('[data-setcard=types] h3').closest('.setcard')?.parentElement?.getBoundingClientRect().top ?? 0; return { title: b.querySelector('.tiph b').innerText.trim(), w: b.querySelector('.tw').innerText.trim(), inScreen: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, side: b.getAttribute('data-side'), chip: document.querySelector('[data-setcard=types] .ftchip[aria-expanded=true]')?.innerText.trim() ?? null };`);
+    const tipOf = () => q(`const b = document.querySelector('.infotip'); if (!b) return null; const r = b.getBoundingClientRect(), top = document.querySelector('[data-setcard=types] h3').closest('.setcard')?.parentElement?.getBoundingClientRect().top ?? 0; return { title: b.querySelector('.tiph b').innerText.trim(), w: b.querySelector('.tw').innerText.trim(), inScreen: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, side: b.getAttribute('data-side'), chip: document.querySelector('[data-setcard=types] .ftchip[aria-expanded=true]')?.innerText.trim() ?? null };`);
     const clickChip = async (row, t) => { await q(`document.querySelectorAll('[data-clk127]').forEach((x) => x.removeAttribute('data-clk127')); const x = [...document.querySelectorAll('[data-ft-row="${row}"] .ftchip')].find((b) => b.innerText.trim() === '${t}'); x.setAttribute('data-clk127', ''); x.scrollIntoView({ block: 'nearest' });`); await sleep(150); await c.click('[data-clk127]'); await sleep(250); };
     await q("const s = document.querySelector('[data-setcard=types]'); let p = s; while (p && getComputedStyle(p).overflowY !== 'auto') p = p.parentElement; if (p) p.scrollTop = 0;"); await sleep(200);
     await clickChip("movie", "MKV");
-    const mkv = await tipOf("MKV");
+    const mkv = await tipOf();
     check("กดป้าย MKV กางกล่องใต้ป้าย หัวกล่องเป็นชื่อเต็ม ป้ายเข้มค้างตอนเปิด", mkv?.title === "MKV (Matroska)" && mkv.w.startsWith("คอนเทนเนอร์แบบเปิด") && mkv.inScreen && mkv.side === "ล่าง" && mkv.chip === "MKV", JSON.stringify(mkv));
     await c.shot(`docs/report-2026-11-15/ชนิดไฟล์/07-กดป้าย-MKV.png`, "[data-ft-group=video]", 140);
     await c.key("Escape"); await sleep(200);
@@ -474,6 +476,7 @@ try {
   await c.click('[data-pageslot=av] .avm-card[data-mode="merge"]'); await sleep(300);
 } finally {
   await inv("dev_fake_free", { bytes: 0 }).catch(() => null);
+  await q("document.getElementById('_showall')?.remove();").catch(() => null);
   await q("delete window.__driveSample; delete window.__settingsFail; window.__driveReload?.();").catch(() => null);
   await inv("set_settings", { patch: { graphImg: before.graphImg, linkStores: before.linkStores, linkStore: before.linkStore } }).catch(() => null);
   if (tpBefore) await q(`window.__setTrackPanel(${JSON.stringify(tpBefore)}, false);`).catch(() => null);

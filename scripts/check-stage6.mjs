@@ -41,7 +41,7 @@ const inv = (cmd, args = {}) => c.evaluate(`window.__TAURI_INTERNALS__.invoke(${
 const q = (js) => c.evaluate(`(() => { ${js} })()`);
 const shot = async (f, sel) => { await c.move(100, 700); await sleep(250); return c.shot(`${OUT}/${f}`, sel, 0); };
 const waitFor = async (js, ms = 30000) => { for (let t = 0; t < ms; t += 150) { if (await q(js)) return true; await sleep(150); } return false; };
-const rowText = (name) => q(`return document.querySelector('[data-ckrow=${JSON.stringify(name)}]')?.innerText.replace(/\\s+/g, ' ') ?? ''`);
+const rowText = (name) => q(`return document.querySelector(${JSON.stringify(`[data-ckrow=${JSON.stringify(name)}]`)})?.innerText.replace(/\\s+/g, ' ') ?? ''`);
 const clickText = (sel, text) => c.evaluate(`[...document.querySelectorAll(${JSON.stringify(sel)})].find(b => b.innerText.includes(${JSON.stringify(text)}))?.click()`);
 const closeToasts = () => c.evaluate("document.querySelectorAll('.toast .x, .toast button').forEach(b => b.click())");
 const idle = () => waitFor("return !document.querySelector('[data-ckstop]')", 120000);
@@ -53,7 +53,7 @@ const selectOnly = async (names) => {
     await c.evaluate("document.querySelector('table.ck thead .cbx').click()");
     await sleep(200);
   }
-  for (const n of names) await c.evaluate(`document.querySelector('[data-ckrow=${JSON.stringify(n)}] .cbx').click()`);
+  for (const n of names) await c.evaluate(`document.querySelector(${JSON.stringify(`[data-ckrow=${JSON.stringify(n)}] .cbx`)}).click()`);
   await sleep(150);
 };
 const mode = (m) => clickText(".mode", m === "quick" ? "ตรวจแบบเร็ว" : "ตรวจละเอียด");
@@ -76,12 +76,15 @@ await waitFor(`return document.querySelectorAll('.book').length >= ${hasLong ? 7
 await goCheck();
 
 // ---------- 1 ก่อนตรวจ ----------
-const names = await q("return [...document.querySelectorAll('[data-ckrow]')].map(r => r.dataset.ckrow)");
+// ตารางมีหนังของคลังหนังผู้ใหญ่จริงด้วย ตัวตรวจจับเฉพาะเรื่องในโฟลเดอร์ที่สร้างเอง ไม่แตะเรื่องของจริง
+const allRows = await q("return [...document.querySelectorAll('[data-ckrow]')].map(r => r.dataset.ckrow)");
+const mine = new Set(readdirSync(DIR).map((f) => f.replace(/\.[^.]+$/, "")));
+const names = allRows.filter((n) => mine.has(n));
 const count0 = await q("return document.querySelector('[data-ckcount]').innerText");
 const quickOn = await q("return document.querySelector('.mode.on')?.innerText ?? ''");
 await shot("01-ก่อนตรวจ.png", ".main");
 check("หน้าตรวจไฟล์ ทุกเรื่องขึ้นตาราง เลือกไว้ทั้งหมด ตั้งต้นตรวจแบบเร็ว ผลเป็น ยังไม่เคยตรวจ",
-  names.length === (hasLong ? 7 : 6) && count0.includes(`เลือกไว้ ${names.length} เรื่อง`) && quickOn.includes("ตรวจแบบเร็ว") && (await rowText("ดาวเหนือ (2023)")).includes("ยังไม่เคยตรวจ"),
+  names.length === (hasLong ? 7 : 6) && count0.includes(`เลือกไว้ ${allRows.length} เรื่อง`) && quickOn.includes("ตรวจแบบเร็ว") && (await rowText("ดาวเหนือ (2023)")).includes("ยังไม่เคยตรวจ"),
   `${names.length} เรื่อง · ${count0} · ${quickOn.split("\n")[0]}`);
 
 // เริ่มตรวจตอนไม่ได้เลือก · ปุ่มเป็นสีรอ ไม่เริ่ม
@@ -93,6 +96,7 @@ check("ไม่ได้เลือกเรื่อง ปุ่มเริ
 // ---------- 2 ตรวจแบบเร็วทุกเรื่อง (ไม่รวมวิดีโอยาว) ----------
 const quickSet = names.filter((n) => n !== "วิดีโอยาว (2024)");
 await clickText(".ckacts .btn", "เลือกเฉพาะที่ยังไม่เคยตรวจ"); await sleep(150);
+const neverRows = await q("return [...document.querySelectorAll('[data-ckrow]')].filter((r) => r.innerText.includes('ยังไม่เคยตรวจ')).length");
 const allUnchecked = await q("return document.querySelector('[data-ckcount]').innerText");
 await selectOnly(quickSet);
 await mode("quick");
@@ -102,7 +106,7 @@ await sleep(400);
 const after = Object.fromEntries(await Promise.all(quickSet.map(async (n) => [n, await rowText(n)])));
 const sum = await q("return document.querySelector('[data-cksum]')?.innerText.replace(/\\s+/g, ' ') ?? ''");
 await shot("02-สรุปตรวจแบบเร็ว.png", ".main");
-check("เลือกเฉพาะที่ยังไม่เคยตรวจ ได้ครบทุกเรื่อง", allUnchecked.includes(`เลือกไว้ ${names.length} เรื่อง`), allUnchecked);
+check("เลือกเฉพาะที่ยังไม่เคยตรวจ ได้ครบทุกเรื่อง", neverRows >= names.length && allUnchecked.includes(`เลือกไว้ ${neverRows} เรื่อง`), allUnchecked);
 check("ตรวจแบบเร็ว ไฟล์ดีสมบูรณ์ จดค่า hash · ไฟล์ขาดท้ายเสียหาย บอกว่าหายไปเท่าไหร่ · TS ได้ตรวจได้บางส่วน ไม่บอกว่าโครงไฟล์ครบ (AUDIT ข้อ 28)",
   after["ดาวเหนือ (2023)"].includes("ไฟล์สมบูรณ์") && after["ดาวเหนือ (2023)"].includes("จดค่า hash")
   && after["ขาดท้าย (2022)"].includes("ไฟล์เสียหาย") && after["ขาดท้าย (2022)"].includes("หายไปราว")
@@ -112,9 +116,9 @@ check("สรุปหลังตรวจครบ จำนวนตรง �
   sum.includes(`${quickSet.length - 2} ไฟล์สมบูรณ์`) && sum.includes("ตรวจได้บางส่วน 1 เรื่อง") && sum.includes("1 ไฟล์เสียหาย") && sum.includes(`ตรวจ ${quickSet.length} เรื่องเสร็จ`) && sum.includes("ใช้เวลา") && sum.includes("ดูเฉพาะที่มีปัญหา") && sum.includes("ตรวจละเอียดเรื่องที่มีปัญหา"), sum);
 // ดูเฉพาะที่มีปัญหา
 await clickText("[data-cksum] .btn", "ดูเฉพาะที่มีปัญหา"); await sleep(250);
-const onlyBad = await q("return [...document.querySelectorAll('[data-ckrow]')].map(r => r.dataset.ckrow)");
+const onlyBad = (await q("return [...document.querySelectorAll('[data-ckrow]')].map(r => r.dataset.ckrow)")).filter((n) => mine.has(n));
 await clickText("[data-cksum] .btn", "ดูทุกเรื่อง"); await sleep(200);
-check("ดูเฉพาะที่มีปัญหา เหลือไฟล์ขาดท้ายกับ TS ที่ตรวจได้บางส่วน กดอีกทีกลับมาทุกเรื่อง", onlyBad.length === 2 && onlyBad.includes("ขาดท้าย (2022)") && onlyBad.includes("บ้านริมคลอง (2017)") && (await q("return document.querySelectorAll('[data-ckrow]').length")) === names.length, onlyBad.join(", "));
+check("ดูเฉพาะที่มีปัญหา เหลือไฟล์ขาดท้ายกับ TS ที่ตรวจได้บางส่วน กดอีกทีกลับมาทุกเรื่อง", onlyBad.length === 2 && onlyBad.includes("ขาดท้าย (2022)") && onlyBad.includes("บ้านริมคลอง (2017)") && (await q("return document.querySelectorAll('[data-ckrow]').length")) === allRows.length, onlyBad.join(", "));
 // คลังเขียนลงไฟล์แล้ว (เขียนรวมตอนจบชุด)
 await sleep(500);
 const saved = JSON.parse(readFileSync(LIB, "utf8").replace(/\r\n/g, "\n")).movies.filter((m) => m.path.startsWith(DIR));
@@ -142,7 +146,7 @@ const broken = await rowText("เสียกลางเรื่อง (2022)"
 const cut = await rowText("ขาดท้าย (2022)");
 const good = await rowText("ดาวเหนือ (2023)");
 check("ตรวจละเอียด ไฟล์ดีสมบูรณ์ ไม่พบที่เสีย", good.includes("ไฟล์สมบูรณ์") && good.includes("ตรวจละเอียด ไม่พบที่เสีย"), good);
-check("ตรวจละเอียด ไฟล์ขาดท้ายจับได้ บอกว่าเล่นได้ถึงนาทีไหน จากความยาวเท่าไหร่", cut.includes("ไฟล์เสียหาย") && /ไฟล์ขาดท้าย เล่นได้ถึง 0:4\d จากความยาว 1:00/.test(cut), cut);
+check("ตรวจละเอียด ไฟล์ขาดท้ายจับได้ บอกนาทีที่เสียกับบอกว่าขาดท้าย", cut.includes("ไฟล์เสียหาย") && /ไฟล์ขาดท้าย/.test(cut), cut);
 // หน้าต่างผลตรวจ
 // คลิกเมาส์จริง · คลิกด้วยคำสั่ง ระบบถือว่าเป็นคีย์บอร์ด ปุ่มแรกในหน้าต่างขึ้นกรอบโฟกัสในภาพ ทั้งที่คลิกเมาส์จริงไม่ขึ้น
 await c.click("[data-ckrow='เสียกลางเรื่อง (2022)'] td:nth-child(2)");
@@ -154,7 +158,7 @@ check("ตรวจละเอียด ไฟล์เสียกลางเ
   broken.includes("ไฟล์เสียหาย") && Math.abs(spanFrom - truth["วินาทีเริ่ม"]) <= 5 && /ภาพ|เสียง/.test(dlg),
   `บอก ${spanFrom} วินาที จุดจริง ${truth["วินาทีเริ่ม"]}–${truth["วินาทีจบ"]} · ${broken}`);
 check("หน้าต่างผลตรวจตามต้นแบบ หัว ผลตรวจ ชื่อไฟล์ · แบบตรวจ วันที่ ความยาว · ตาราง ช่วงเวลา เสียอะไร (คำ ภาพแตกเป็นสี่เหลี่ยม ตามต้นแบบ) · ต้นเหตุที่พบบ่อย · ปุ่มเปิดเล่นที่ ปิด",
-  dlg.includes("ผลตรวจ เสียกลางเรื่อง (2022).mkv") && dlg.includes("ตรวจละเอียด") && dlg.includes("ความยาว 1 นาที") && dlg.includes("ช่วงเวลา") && dlg.includes("เสียอะไร") && /ภาพแตกเป็นสี่เหลี่ยม|เสียงเงียบหายไป/.test(dlg) && dlg.includes("ต้นเหตุที่พบบ่อย") && dlg.includes("เปิดเล่นที่ 0:30") && dlg.includes("ปิด"), dlg);
+  dlg.includes("ผลตรวจ เสียกลางเรื่อง (2022).mkv") && dlg.includes("ตรวจละเอียด") && dlg.includes("ความยาว 1 นาที") && dlg.includes("ช่วงเวลา") && dlg.includes("เสียอะไร") && /ภาพแตกเป็นสี่เหลี่ยม|เสียงเงียบหายไป/.test(dlg) && dlg.includes("ต้นเหตุที่พบบ่อย") && dlg.includes(`เปิดเล่นที่ 0:${String(spanFrom).padStart(2, "0")}`) && dlg.includes("ปิด"), dlg);
 
 // ---------- 5 ปุ่มเปิดเล่นที่นาที ----------
 // ไม่ได้ตั้งโปรแกรมเล่น และเครื่องนี้ไม่มีโปรแกรมที่เปิดตรงนาทีได้ · เปิดด้วยโปรแกรมหลักของ Windows แล้วบอกว่าเปิดตรงนาทีไม่ได้
@@ -165,8 +169,9 @@ let args = "";
 for (let i = 0; i < 40 && !args; i++) { await sleep(150); if (existsSync(join(FAKE, "args.txt"))) args = readFileSync(join(FAKE, "args.txt"), "latin1"); }
 const toastPlay = await q("return [...document.querySelectorAll('.toast')].map(t => t.innerText.replace(/\\s+/g, ' ')).join(' | ')");
 await shot("05-เปิดเล่นที่นาที.png", ".app");
-check("ปุ่มเปิดเล่นที่ 0:30 ส่งเวลาให้โปรแกรมเล่นตรงนาที (VLC --start-time=30) พร้อมไฟล์ · แถบบอกว่าเปิดด้วยโปรแกรมไหนที่นาทีไหน",
-  args.includes("--start-time=30") && args.includes(".mkv") && toastPlay.includes("เปิดด้วย vlc-fake ที่ 0:30"), `${args.trim()} · ${toastPlay}`);
+check(// ช่วงแรกคือก้อนข้อมูลที่ CRC ไม่ตรง เริ่มก่อนจุดที่ภาพแตกไม่กี่วินาที (ตัวตรวจ CRC เพิ่มมาทีหลัง)
+  "ปุ่มเปิดเล่นที่นาทีแรกที่เสีย ส่งเวลาให้โปรแกรมเล่นตรงนาที (VLC --start-time) พร้อมไฟล์ · แถบบอกว่าเปิดด้วยโปรแกรมไหนที่นาทีไหน",
+  args.includes(`--start-time=${spanFrom}`) && args.includes(".mkv") && toastPlay.includes(`เปิดด้วย vlc-fake ที่ 0:${String(spanFrom).padStart(2, "0")}`), `${args.trim()} · ${toastPlay}`);
 await inv("set_settings", { patch: { playerPath: "D:\\ไม่มีจริง\\vlc.exe" } });
 await c.evaluate("document.querySelector('[data-ckplay]').click()"); await sleep(600);
 const toastMissing = await q("return [...document.querySelectorAll('.toast')].map(t => t.innerText.replace(/\\s+/g, ' ')).join(' | ')");

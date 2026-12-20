@@ -3,26 +3,35 @@
 //! ตัวอ่านหน้าเว็บอยู่ fetch_uncensored.rs กับ fetch_jav321.rs · ทุกผลต้องเป็นรหัสที่ขอ (checked_code)
 //! ห้ามใช้ unsafe / unwrap / expect
 
-use super::fetch::{checked_code, http_get_bytes, http_get_head, http_get_opts, BROWSER_UA};
-use super::fetch_extra::{ave_detail_links, dlgetchu_pick, parse_ave, parse_dlgetchu, parse_libredmm, Libre};
-use super::fetch_hires::{avch_cover, avch_keywords, avch_site_id, jpeg_size, label_number, xcity_detail_links, xcity_search_url, xcity_spread, MIN_WIDTH};
+use super::fetch::{BROWSER_UA, checked_code, http_get_bytes, http_get_opts};
 use super::fetch_avwiki::{avwiki_url, parse_avwiki};
+use super::fetch_extra::{
+    Libre, ave_detail_links, dlgetchu_pick, parse_ave, parse_dlgetchu, parse_libredmm,
+};
 use super::fetch_jav321::parse_jav321;
-use super::fetch_uncensored::{fc2_number, parse_carib, parse_d2pass_json, parse_fc2, parse_tokyohot_detail, parse_tokyohot_search, D2PASS};
-use super::{pace, JavMeta};
+use super::fetch_uncensored::{
+    D2PASS, fc2_number, parse_carib, parse_d2pass_json, parse_fc2, parse_tokyohot_detail,
+    parse_tokyohot_search,
+};
+use super::{JavMeta, pace};
 
 pub(super) type Run<'a> = Box<dyn Fn() -> Result<JavMeta, String> + 'a>;
 
 /// รหัสแบบวันที่ 6 หลัก ตามด้วยตัวคั่นที่ให้ แล้วเลข 3 หลัก
 fn date_code(code: &str, sep: char) -> bool {
     let b: Vec<char> = code.chars().collect();
-    b.len() == 10 && b[..6].iter().all(char::is_ascii_digit) && b[6] == sep && b[7..].iter().all(char::is_ascii_digit)
+    b.len() == 10
+        && b[..6].iter().all(char::is_ascii_digit)
+        && b[6] == sep
+        && b[7..].iter().all(char::is_ascii_digit)
 }
 
 /// รหัส Tokyo-Hot รุ่นเก่า n1000 k0456
 fn tokyohot_code(code: &str) -> bool {
     let c = code.to_ascii_lowercase();
-    c.len() == 5 && (c.starts_with('n') || c.starts_with('k')) && c[1..].chars().all(|x| x.is_ascii_digit())
+    c.len() == 5
+        && (c.starts_with('n') || c.starts_with('k'))
+        && c[1..].chars().all(|x| x.is_ascii_digit())
 }
 
 /// ชื่อเว็บที่จะลองก่อน r18.dev ตามชนิดรหัส (ไว้ทดสอบลำดับโดยไม่ต้องออกเน็ต)
@@ -36,25 +45,45 @@ pub fn first_site_names(kind: &str, code: &str) -> Vec<&'static str> {
     }
 }
 
-fn get(url: &str, proxy: &str) -> Result<String, String> {
+pub(super) fn get(url: &str, proxy: &str) -> Result<String, String> {
     http_get_opts(url, proxy, None, BROWSER_UA)
 }
 
 /// เว็บของค่ายไม่เซ็นเซอร์ ลองก่อน r18.dev
-pub(super) fn first_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, proxy: &'a str) -> Vec<(&'static str, Run<'a>)> {
+pub(super) fn first_sources<'a>(
+    kind: &str,
+    code: &'a str,
+    movie_id: &'a str,
+    proxy: &'a str,
+) -> Vec<(&'static str, Run<'a>)> {
     let mut out: Vec<(&'static str, Run<'a>)> = vec![];
     for name in first_site_names(kind, code) {
         let run: Run<'a> = match name {
             "FC2" => Box::new(move || {
                 let num = fc2_number(code);
                 // เลขว่างไม่ยิงไปลิงก์ที่ไม่มีเลข (Gemini ชี้ BUGS ข้อ 529)
-                if num.is_empty() { return Err(format!("FC2 อ่านเลขเรื่องจาก {code} ไม่ได้")); }
-                let html = pace::call("FC2", || get(&format!("https://adult.contents.fc2.com/article/{num}/"), proxy))?;
+                if num.is_empty() {
+                    return Err(format!("FC2 อ่านเลขเรื่องจาก {code} ไม่ได้"));
+                }
+                let html = pace::call("FC2", || {
+                    get(
+                        &format!("https://adult.contents.fc2.com/article/{num}/"),
+                        proxy,
+                    )
+                })?;
                 parse_fc2(&html, movie_id, code).and_then(|m| checked_code(m, code, "FC2"))
             }),
             "Caribbeancom" => Box::new(move || {
                 // หน้าภาษาญี่ปุ่นเป็น EUC-JP ถอดรหัสเองก่อนอ่าน
-                let bytes = pace::call("Caribbeancom", || http_get_bytes(&format!("https://www.caribbeancom.com/moviepages/{code}/index.html"), proxy, None, BROWSER_UA, 20))?;
+                let bytes = pace::call("Caribbeancom", || {
+                    http_get_bytes(
+                        &format!("https://www.caribbeancom.com/moviepages/{code}/index.html"),
+                        proxy,
+                        None,
+                        BROWSER_UA,
+                        20,
+                    )
+                })?;
                 let (html, _, _) = encoding_rs::EUC_JP.decode(&bytes);
                 parse_carib(&html, movie_id, code)
             }),
@@ -62,8 +91,11 @@ pub(super) fn first_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pr
                 // รหัสขีดล่างใช้ร่วมกันหลายค่ายในตระกูลเดียวกัน ไล่ทีละค่ายจนเจอ
                 let mut why = vec![];
                 for (site, host) in D2PASS {
-                    let url = format!("https://{host}/dyn/phpauto/movie_details/movie_id/{code}.json");
-                    match pace::call(site, || get(&url, proxy)).and_then(|t| parse_d2pass_json(&t, movie_id, code, site)) {
+                    let url =
+                        format!("https://{host}/dyn/phpauto/movie_details/movie_id/{code}.json");
+                    match pace::call(site, || get(&url, proxy))
+                        .and_then(|t| parse_d2pass_json(&t, movie_id, code, site))
+                    {
                         Ok(m) => return Ok(m),
                         Err(e) => why.push(format!("{site} {e}")),
                     }
@@ -72,9 +104,23 @@ pub(super) fn first_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pr
             }),
             "Tokyo-Hot" => Box::new(move || {
                 let q = code.to_ascii_lowercase();
-                let list = pace::call("Tokyo-Hot", || get(&format!("https://my.tokyo-hot.com/product/?q={}&lang=ja", super::fetch::url_part(&q)), proxy))?;
-                let id = parse_tokyohot_search(&list, &q).ok_or_else(|| format!("Tokyo-Hot ไม่มีเรื่อง {q}"))?;
-                let html = pace::call("Tokyo-Hot", || get(&format!("https://my.tokyo-hot.com/product/{id}/?lang=ja"), proxy))?;
+                let list = pace::call("Tokyo-Hot", || {
+                    get(
+                        &format!(
+                            "https://my.tokyo-hot.com/product/?q={}&lang=ja",
+                            super::fetch::url_part(&q)
+                        ),
+                        proxy,
+                    )
+                })?;
+                let id = parse_tokyohot_search(&list, &q)
+                    .ok_or_else(|| format!("Tokyo-Hot ไม่มีเรื่อง {q}"))?;
+                let html = pace::call("Tokyo-Hot", || {
+                    get(
+                        &format!("https://my.tokyo-hot.com/product/{id}/?lang=ja"),
+                        proxy,
+                    )
+                })?;
                 parse_tokyohot_detail(&html, movie_id, &q)
             }),
             _ => continue,
@@ -100,7 +146,13 @@ pub fn late_site_names(kind: &str, has_cids: bool) -> Vec<&'static str> {
 }
 
 /// เว็บเสริมต่อท้ายเว็บเดิม (BUGS ข้อ 471.3 475.1 ตามวิธีของ Javinizer Go)
-pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, proxy: &'a str, cids: &'a [String]) -> Vec<(&'static str, Run<'a>)> {
+pub(super) fn late_sources<'a>(
+    kind: &str,
+    code: &'a str,
+    movie_id: &'a str,
+    proxy: &'a str,
+    cids: &'a [String],
+) -> Vec<(&'static str, Run<'a>)> {
     let mut out: Vec<(&'static str, Run<'a>)> = vec![];
     for name in late_site_names(kind, !cids.is_empty()) {
         let run: Run<'a> = match name {
@@ -108,7 +160,12 @@ pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pro
             "Jav321" => Box::new(move || {
                 let mut why = vec![];
                 for cid in cids {
-                    match pace::call("Jav321", || get(&format!("https://www.jav321.com/video/{cid}"), proxy)).and_then(|t| parse_jav321(&t, movie_id, code)).and_then(|m| checked_code(m, code, "Jav321")) {
+                    match pace::call("Jav321", || {
+                        get(&format!("https://www.jav321.com/video/{cid}"), proxy)
+                    })
+                    .and_then(|t| parse_jav321(&t, movie_id, code))
+                    .and_then(|m| checked_code(m, code, "Jav321"))
+                    {
                         Ok(m) => return Ok(m),
                         Err(e) => why.push(format!("{cid}: {e}")),
                     }
@@ -117,35 +174,78 @@ pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pro
             }),
             // libredmm ตอบ 202 ตอนยังเตรียมข้อมูล รอแล้วถามซ้ำไม่เกินสามรอบ · มีหลายเรื่องรหัสซ้ำ ถามรหัสที่เว็บแนะนำต่ออีกครั้ง
             "libredmm" => Box::new(move || {
-                let mut fetch = |ask: &str| pace::call("libredmm", || get(&format!("https://www.libredmm.com/api/v1/movies/{}", super::fetch::url_part(ask)), proxy));
-                libre_ask(code, movie_id, &mut fetch, &|| std::thread::sleep(std::time::Duration::from_secs(3)))
+                let mut fetch = |ask: &str| {
+                    pace::call("libredmm", || {
+                        get(
+                            &format!(
+                                "https://www.libredmm.com/api/v1/movies/{}",
+                                super::fetch::url_part(ask)
+                            ),
+                            proxy,
+                        )
+                    })
+                };
+                libre_ask(code, movie_id, &mut fetch, &|| {
+                    std::thread::sleep(std::time::Duration::from_secs(3))
+                })
             }),
             // AVE ต้องใส่ lang กับ v ไม่งั้นพาไปหน้า 404 (ลองแล้ว 12 ธ.ค. 2569 ที่อยู่ในโค้ด Javinizer ตอบ 404)
-            "AVEntertainment" => Box::new(move || {
-                let list = pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/search?keyword={}&lang=2&v=1", super::fetch::url_part(code)), proxy))?;
-                let mut why = vec![];
-                // ผลค้นหายาวลองแค่ 5 ลิงก์แรก ไม่ไล่ยิงหลายสิบหน้า (Gemini รอบสอง BUGS ข้อ 584.239)
-                for pro in ave_detail_links(&list).into_iter().take(5) {
-                    match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code)) {
+            "AVEntertainment" => {
+                Box::new(move || {
+                    let list = pace::call("AVEntertainment", || {
+                        get(
+                            &format!(
+                                "https://www.aventertainments.com/ppv/search?keyword={}&lang=2&v=1",
+                                super::fetch::url_part(code)
+                            ),
+                            proxy,
+                        )
+                    })?;
+                    let mut why = vec![];
+                    // ผลค้นหายาวลองแค่ 5 ลิงก์แรก ไม่ไล่ยิงหลายสิบหน้า (Gemini รอบสอง BUGS ข้อ 584.239)
+                    for pro in ave_detail_links(&list).into_iter().take(5) {
+                        match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code)) {
                         Ok(m) => return Ok(m),
                         Err(e) => why.push(e),
                     }
-                }
-                Err(if why.is_empty() { format!("AVEntertainment ไม่มีเรื่อง {code}") } else { why.join(" · ") })
-            }),
+                    }
+                    Err(if why.is_empty() {
+                        format!("AVEntertainment ไม่มีเรื่อง {code}")
+                    } else {
+                        why.join(" · ")
+                    })
+                })
+            }
             // DLgetchu เป็น EUC-JP และไม่มีช่องรหัส รับเฉพาะเรื่องที่ชื่อมีรหัส
             "DLgetchu" => Box::new(move || {
                 let euc = |url: String| -> Result<String, String> {
-                    let b = pace::call("DLgetchu", || http_get_bytes(&url, proxy, None, BROWSER_UA, 20))?;
+                    let b = pace::call("DLgetchu", || {
+                        http_get_bytes(&url, proxy, None, BROWSER_UA, 20)
+                    })?;
                     Ok(encoding_rs::EUC_JP.decode(&b).0.into_owned())
                 };
-                let list = euc(format!("https://dl.getchu.com/search/search_list.php?search_keyword={}&action=search", super::fetch::url_part(code)))?;
-                let id = dlgetchu_pick(&list, code).ok_or_else(|| format!("DLgetchu ไม่มีเรื่อง {code}"))?;
-                parse_dlgetchu(&euc(format!("https://dl.getchu.com/i/item{id}"))?, movie_id, code)
+                let list = euc(format!(
+                    "https://dl.getchu.com/search/search_list.php?search_keyword={}&action=search",
+                    super::fetch::url_part(code)
+                ))?;
+                let id =
+                    dlgetchu_pick(&list, code).ok_or_else(|| format!("DLgetchu ไม่มีเรื่อง {code}"))?;
+                parse_dlgetchu(
+                    &euc(format!("https://dl.getchu.com/i/item{id}"))?,
+                    movie_id,
+                    code,
+                )
             }),
             // av-wiki หน้าเรื่องที่ /<รหัสตัวเล็ก>/ ตรง ๆ · เน็ตบ้านหาเว็บไม่เจอ ตัวโหลดสลับไปถาม DNS ของ Cloudflare เอง
             "av-wiki" => Box::new(move || {
-                let page = pace::call("av-wiki", || get(&avwiki_url(code), proxy)).map_err(|e| if e.contains("404") { format!("av-wiki ไม่มีเรื่อง {code}") } else { e })?;
+                let page =
+                    pace::call("av-wiki", || get(&avwiki_url(code), proxy)).map_err(|e| {
+                        if e.contains("404") {
+                            format!("av-wiki ไม่มีเรื่อง {code}")
+                        } else {
+                            e
+                        }
+                    })?;
                 parse_avwiki(&page, movie_id, code)
             }),
             _ => continue,
@@ -155,41 +255,14 @@ pub(super) fn late_sources<'a>(kind: &str, code: &'a str, movie_id: &'a str, pro
     out
 }
 
-/// ปกความละเอียดสูง ลอง XCITY ก่อน แล้ว av-channel · รับเฉพาะรูปกว้างตั้งแต่ 1000 จุด คืน (ชื่อเว็บ, ที่อยู่รูป)
-pub(super) fn hires_cover(code: &str, proxy: &str, skip: &[String]) -> Option<(&'static str, String)> {
-    let (label, number) = label_number(code)?;
-    // เว็บที่ปิดไว้ในหน้าตั้งค่าไม่ลอง (BUGS ข้อ 476.5)
-    let off = |site: &str| skip.iter().any(|s| s == site);
-    let wide = |url: &str| -> bool { http_get_head(url, proxy, BROWSER_UA).ok().and_then(|b| jpeg_size(&b)).is_some_and(|(w, _)| w >= MIN_WIDTH) };
-    if !off("XCITY")
-        && let Ok(list) = pace::call("XCITY", || get(&xcity_search_url(&label, &number), proxy))
-    {
-        for url in xcity_detail_links(&list).into_iter().take(5) {
-            if let Ok(page) = pace::call("XCITY", || get(&url, proxy))
-                && let Some(img) = xcity_spread(&page, &label, &number)
-            {
-                if wide(&img) {
-                    return Some(("XCITY", img));
-                }
-                break;
-            }
-        }
-    }
-    for kw in avch_keywords(&label, &number).into_iter().filter(|_| !off("av-channel")) {
-        if let Ok(page) = pace::call("av-channel", || get(&format!("https://www.av-channel.com/keyword/?searchKeyword={}", super::fetch::url_part(&kw)), proxy))
-            && let Some(id) = avch_site_id(&page, &label, &number)
-        {
-            let img = avch_cover(&id);
-            // ปกไม่ใช่แบบกว้าง ลองคำค้นถัดไป ไม่จบตรงนี้ (Gemini ชี้ BUGS ข้อ 529)
-            if wide(&img) { return Some(("av-channel", img)); }
-        }
-    }
-    None
-}
-
 /// ถาม libredmm ตามรหัส · เว็บยังเตรียมข้อมูล (Pending) รอแล้วถามซ้ำได้ 2 ครั้ง · บอกให้ถามรหัสอื่น (Retry) ถามรหัสนั้นได้ 1 ครั้ง
 /// เดิมนับรวมเป็นรอบเดียว 3 รอบ ได้ Retry ในรอบสุดท้ายแล้วไม่ได้ถามรหัสใหม่ (Gemini ชี้ BUGS ข้อ 529) · fetch กับ wait ส่งเข้ามา เทสป้อนคำตอบจำลองได้
-pub(super) fn libre_ask(code: &str, movie_id: &str, fetch: &mut dyn FnMut(&str) -> Result<String, String>, wait: &dyn Fn()) -> Result<JavMeta, String> {
+pub(super) fn libre_ask(
+    code: &str,
+    movie_id: &str,
+    fetch: &mut dyn FnMut(&str) -> Result<String, String>,
+    wait: &dyn Fn(),
+) -> Result<JavMeta, String> {
     let mut ask = code.to_string();
     let (mut pending, mut redirected) = (0, false);
     loop {
@@ -197,7 +270,9 @@ pub(super) fn libre_ask(code: &str, movie_id: &str, fetch: &mut dyn FnMut(&str) 
         match parse_libredmm(&text, movie_id, code)? {
             Libre::Found(m) => return checked_code(*m, code, "libredmm"),
             // เว็บบอกให้ถามรหัสว่างหรือรหัสเดิม ไม่ถามซ้ำเปล่า (Gemini รอบสอง BUGS ข้อ 584.239)
-            Libre::Retry(c) if c.trim().is_empty() || c.trim().eq_ignore_ascii_case(ask.trim()) => return Err(format!("libredmm ไม่มีเรื่อง {code}")),
+            Libre::Retry(c) if c.trim().is_empty() || c.trim().eq_ignore_ascii_case(ask.trim()) => {
+                return Err(format!("libredmm ไม่มีเรื่อง {code}"));
+            }
             Libre::Retry(c) if !redirected => {
                 ask = c;
                 redirected = true;

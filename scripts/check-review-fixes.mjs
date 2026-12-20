@@ -46,7 +46,7 @@ try {
   // โหลดหน้าใหม่ทั้งหน้า โมดูลที่แก้แล้วเปลี่ยนแบบสด (HMR) ค้างสองชุดได้ หน้าแก้ซับเรียก flushPad ของชุดเก่า ผลตรวจ F5 เพี้ยน
   await q("location.reload(); return 1;").catch(() => {});
   await sleep(2500);
-  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`);
+  await q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().split('\\n')[0] === 'ซับไตเติล')?.click(); return 1;`); await c.ready("__subClear");
   await sleep(300);
   await tab("แบบ Aegisub");
 

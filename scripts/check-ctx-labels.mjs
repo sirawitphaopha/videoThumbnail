@@ -16,7 +16,7 @@ const check = (name, ok, info = "") => { if (ok) pass++; else failN++; console.l
 const lab = rd("src/lib/ctxLabels.ts");
 const KEYS = JSON.parse(rd("src/lib/ctxLabels.json"));
 const MENUS = ["src/pages/shelf/MovieMenu.tsx", "src/pages/watch/WatchMenu.tsx", "src/pages/graph/graphMenus.tsx", "src/pages/link/linkMenu.tsx", "src/pages/check/checkMenu.tsx",
-  "src/pages/gallery/galleryMenu.tsx", "src/pages/framegrab/GrabParts.tsx", "src/pages/framegrab/RestPeek.tsx", "src/pages/shelf/DetailFrames.tsx", "src/components/saveMenu.tsx",
+  "src/pages/gallery/galleryMenu.tsx", "src/pages/framegrab/GrabParts.tsx", "src/pages/framegrab/RestPeek.tsx", "src/pages/framegrab/RestViewer.tsx", "src/pages/shelf/DetailFrames.tsx", "src/components/saveMenu.tsx",
   "src/components/menuItems.tsx", "src/pages/shelf/FolderMenu.tsx", "src/pages/shelf/SortMenu.tsx", "src/pages/shelf/JavActressesView.tsx", "src/pages/shelf/watchItems.tsx", "src/lib/ctxMenus.ts",
   "src/pages/shelf/JavTagChips.tsx"]; // เมนูชิปแท็ก BUGS ข้อ 584.145
 const code = Object.fromEntries(MENUS.map((f) => [f, rd(f)]));
@@ -43,7 +43,7 @@ check("ช่องกรอก ช่องเลือก กล่องพ�
 check("ตัวช่วย L เติมค่าลงป้ายตัวแปร", /export function L\(k: CtxLabel, v\?: Record<string, string \| number>\)/.test(lab));
 // เมนูที่ใช้แต่ละชื่อ แท็บชื่อข้อแสดงไว้ เป็นแผนที่ว่าชื่อนี้ขึ้นที่ไหน · node scripts/check-ctx-labels.mjs --update เขียนไฟล์ใหม่
 const NAME = { MovieMenu: "ชั้นวาง", WatchMenu: "หน้าดูหนัง", graphMenus: "กราฟเสียง", linkMenu: "จับคู่ปก", checkMenu: "ตรวจไฟล์", galleryMenu: "คลังภาพ", GrabParts: "หน้าเฟรม",
-  RestPeek: "ภาพขยายหน้าเฟรม", DetailFrames: "แผงขวาชั้นวาง", saveMenu: "เมนูบันทึกภาพ", menuItems: "เมนูภาพทุกหน้า", FolderMenu: "เมนูโฟลเดอร์", SortMenu: "เมนูเรียงและกรอง",
+  RestPeek: "ภาพขยายหน้าเฟรม", RestViewer: "ภาพขยายหน้าเฟรม", DetailFrames: "แผงขวาชั้นวาง", saveMenu: "เมนูบันทึกภาพ", menuItems: "เมนูภาพทุกหน้า", FolderMenu: "เมนูโฟลเดอร์", SortMenu: "เมนูเรียงและกรอง",
   JavActressesView: "นักแสดงที่ชอบ", watchItems: "ชั้นวาง", ctxMenus: "ช่องติ๊กหน้าตั้งค่า", JavTagChips: "ชิปแท็กคลังหนังผู้ใหญ่" };
 const usesNow = {};
 for (const k of Object.keys(KEYS)) usesNow[k] = [...new Set(MENUS.filter((f) => new RegExp(`\\bL\\("${k}"`).test(code[f])).map((f) => NAME[f.split("/").pop().replace(/\.tsx?$/, "")]))];
@@ -77,7 +77,6 @@ if (!process.argv.includes("--no-ui")) {
     const rows = await p.$$eval("[data-ctxlab-row]", (a) => a.length);
     check("แท็บชื่อข้อขึ้นทุกชื่อในไฟล์กลาง", rows === Object.keys(KEYS).length, `${rows} จาก ${Object.keys(KEYS).length}`);
     const many = await p.$$eval("[data-ctxlab-many]", (a) => a.length);
-    const wantMany = new Set(Object.keys(KEYS).map((k) => k.replace(/\d+$/, ""))).size;
     // จำนวนกลุ่มที่มีหลายรหัสคิดจากไฟล์กลาง ไม่ล็อกเลขตายตัว รวมชื่อซ้ำแล้วกลุ่มลดลงได้ (BUGS ข้อ 583.5 เดิมล็อกตั้งแต่ 20 กลุ่ม)
     const groups = {}; for (const k of Object.keys(KEYS)) { const g = k.replace(/\d+$/, ""); groups[g] = (groups[g] ?? 0) + 1; }
     const wantGroups = Object.values(groups).filter((n) => n > 1).length;

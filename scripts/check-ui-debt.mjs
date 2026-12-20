@@ -43,9 +43,14 @@ for (const k of want.length ? want : Object.keys(MEASURE)) {
     continue;
   }
   if (!base[k]) { console.log(`⏳ ${NAMES[k]} ยังไม่มีฐาน รันพร้อม --update ก่อน`); bad++; continue; }
-  // แบ่งหรือย้ายไฟล์แล้วของเดิมไปอยู่ไฟล์ใหม่ ยอดรวมไม่เพิ่มถือว่าผ่าน · เพิ่มจริงค่อยบอกว่าไฟล์ไหน
-  const more = sum(now) > sum(base[k]) ? Object.entries(now).filter(([f, n]) => n > (base[k][f] ?? 0)) : [];
+  // ไฟล์เดิมเพิ่มไม่ได้แม้ยอดรวมลด · ไฟล์ใหม่รับของที่ย้ายมาจากไฟล์อื่นได้เท่าที่ไฟล์เดิมลดลง เกินนั้นคือเขียนเพิ่มจริง (BUGS ข้อ 729.1 ข้อ 10 ของรายงาน)
+  const up = Object.entries(now).filter(([f, n]) => n > (base[k][f] ?? 0));
+  const isNew = ([f]) => base[k][f] === undefined;
+  const moved = Object.entries(base[k]).reduce((s, [f, n]) => s + Math.max(0, n - (now[f] ?? 0)), 0);
+  const fresh = up.filter(isNew), over = fresh.reduce((s, [, n]) => s + n, 0) > moved;
+  const more = up.filter((x) => !isNew(x) || over);
   for (const [f, n] of more) console.log(`❌ ${NAMES[k]} ${f} ${base[k][f] ?? 0} → ${n}`);
+  if (more.length && sum(now) <= sum(base[k])) console.log("   ยอดรวมไม่เพิ่ม ถ้าย้ายโค้ดมาจากไฟล์อื่นจริง รัน --update เก็บฐานใหม่ ถ้าเขียนเพิ่มให้ย้ายสไตล์ไปไฟล์ CSS");
   bad += more.length;
   console.log(`${more.length ? "❌" : "✅"} ${NAMES[k]} ${sum(now)} จุด ฐาน ${sum(base[k])}`);
 }

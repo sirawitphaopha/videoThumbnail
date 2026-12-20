@@ -39,7 +39,7 @@ const openGrab = async (path, id, a, b) => {
   // กล่องแจ้งผลบันทึกวางกลางล่างจอ อยู่ 3 วินาที ทับปุ่มแตกเฟรมของหน้าดูหนัง (จดในรายงานเทสบนคอม) รอให้หายก่อนกด
   if (hit !== "ปุ่มเอง") { console.log("   ตรงกลางปุ่มแตกเฟรมมีของทับ:", hit); await waitFor(() => !document.querySelector(".toast"), 8000); }
   await c.click("[data-wgrab]");
-  if (!(await waitFor(() => !!document.querySelector("[data-rangedlg]"), 15000))) {
+  if (!(await waitFor(() => !!document.querySelector("[data-rangedlg] [data-range-a]"), 15000))) {
     const st = await ev(() => { const g = window.__grab(), w = window.__watch(); return { gMovie: g.movie, ask: !!g.ask, range: g.range, view: g.view, tab: g.tab, load: g.load, err: g.err, space: g.space, wMovie: w.movie, wLoad: w.load, mpv: w.mpvErr, page: document.querySelector("[data-navbar] [aria-current]")?.textContent ?? "", dialogs: [...document.querySelectorAll("[role=dialog]")].map((d) => d.textContent.slice(0, 80)) }; });
     throw new Error("หน้าต่างเลือกช่วงไม่ขึ้น " + JSON.stringify(st));
   }
@@ -56,7 +56,6 @@ const subOn = async (id) => {
   const geo = await ev(() => { const s = document.querySelector("[data-gvsub]")?.getBoundingClientRect(), m = document.querySelector("img[data-gvimg]")?.getBoundingClientRect(); const e = document.querySelector("[data-gvsuberr]")?.textContent ?? ""; return s && m ? { inside: s.left >= m.left - 1 && s.right <= m.right + 1 && s.top >= m.top - 1 && s.bottom <= m.bottom + 1, s: [Math.round(s.width), Math.round(s.height)], err: e } : { inside: false, err: e }; });
   return { ok, ...geo };
 };
-const opts = () => ev(() => [...document.querySelectorAll("[data-gview] [data-gsubdd] [role=option], [data-gview] select option")].map((o) => o.textContent));
 
 const before = (await inv("get_settings")).settings;
 try {
@@ -79,12 +78,12 @@ try {
   check("170.2 ⑧ ซับภาพ PGS ขึ้นในภาพขยาย อยู่ในกรอบภาพหนัง", pgs.ok && pgs.inside && !pgs.err, JSON.stringify(pgs));
   const sP = await saveNow();
   const dP = sP?.path && plain?.path ? diffPx(plain.path, sP.path) : -1;
-  check("170.8 ③ บันทึกพร้อมซับ PGS ไทย ชื่อไฟล์ sub tha และภาพมีซับจริง", sP?.status === "saved" && / sub tha\.png$/.test(sP.path) && dP > 200, `${sP?.path} จุดที่ต่างจากภาพไม่มีซับ ${dP}`);
+  check("170.8 ③ บันทึกพร้อมซับ PGS ไทย ชื่อไฟล์ sub tha และภาพมีซับจริง", sP?.status === "saved" && sP.path.endsWith(" sub tha.png") && dP > 200, `${sP?.path} จุดที่ต่างจากภาพไม่มีซับ ${dP}`);
   const vob = await subOn("f:3");
   check("170.2 ⑧ ซับภาพ VobSub ขึ้นในภาพขยาย อยู่ในกรอบภาพหนัง", vob.ok && vob.inside && !vob.err, JSON.stringify(vob));
   const sV = await saveNow();
   const dV = sV?.path && plain?.path ? diffPx(plain.path, sV.path) : -1;
-  check("170.8 ③ บันทึกพร้อมซับ VobSub อังกฤษ ชื่อไฟล์ sub eng และภาพมีซับจริง", sV?.status === "saved" && / sub eng\.png$/.test(sV.path) && dV > 200, `${sV?.path} จุดที่ต่างจากภาพไม่มีซับ ${dV}`);
+  check("170.8 ③ บันทึกพร้อมซับ VobSub อังกฤษ ชื่อไฟล์ sub eng และภาพมีซับจริง", sV?.status === "saved" && sV.path.endsWith(" sub eng.png") && dV > 200, `${sV?.path} จุดที่ต่างจากภาพไม่มีซับ ${dV}`);
 
   // ---------- ซับตัวหนังสือในหนังติดป้าย jpn กับไฟล์ .th.ass ที่จับคู่ ----------
   keys = await openGrab(jp.path, jp.id, "0:01", "0:03");
@@ -94,11 +93,11 @@ try {
   check("170.2 ⑧ ซับตัวหนังสือ ASS ในหนังขึ้นในภาพขยาย", ass.ok && ass.inside && !ass.err, JSON.stringify(ass));
   const sJ = await saveNow();
   const dJ = sJ?.path && plainJ?.path ? diffPx(plainJ.path, sJ.path) : -1;
-  check("170.8 ③ บันทึกพร้อมซับญี่ปุ่น ชื่อไฟล์ sub jpn และภาพมีซับจริง", sJ?.status === "saved" && / sub jpn\.png$/.test(sJ.path) && dJ > 100, `${sJ?.path} จุดที่ต่าง ${dJ}`);
+  check("170.8 ③ บันทึกพร้อมซับญี่ปุ่น ชื่อไฟล์ sub jpn และภาพมีซับจริง", sJ?.status === "saved" && sJ.path.endsWith(" sub jpn.png") && dJ > 100, `${sJ?.path} จุดที่ต่าง ${dJ}`);
   const pr = await subOn(`p:${pairTh}`);
   check("170.2 ⑧ ไฟล์ซับที่จับคู่ขึ้นในภาพขยาย", pr.ok && pr.inside && !pr.err, JSON.stringify(pr));
   const sT = await saveNow();
-  check("170.8 ③ บันทึกพร้อมซับที่จับคู่ .th.ass ชื่อไฟล์ sub tha (ภาษาจากชื่อไฟล์)", sT?.status === "saved" && / sub tha\.png$/.test(sT.path), sT?.path);
+  check("170.8 ③ บันทึกพร้อมซับที่จับคู่ .th.ass ชื่อไฟล์ sub tha (ภาษาจากชื่อไฟล์)", sT?.status === "saved" && sT.path.endsWith(" sub tha.png"), sT?.path);
   const files = [plain, sP, sV, plainJ, sJ, sT].map((x) => x?.path).filter(Boolean);
   check("170.8 ③ ทุกไฟล์ที่บันทึกมีอยู่จริงบนดิสก์ ชื่อไม่ซ้ำกัน", files.length === 6 && files.every((p) => existsSync(p)) && new Set(files).size === 6, files.map((p) => p.split(/[\\/]/).pop()).join(" | "));
 } finally {

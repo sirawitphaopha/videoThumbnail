@@ -37,7 +37,23 @@ pub const SHORT_TIMEOUT: Duration = Duration::from_secs(30);
 /// delay-preview- ไฟล์ลองฟังดีเลย์ (AUDIT 2026-12-12 ข้อ 54 · เดิมไม่อยู่ในรายการ ปิดโปรแกรมกลางงานแล้วค้างในไดรฟ์ C)
 /// poster- ไฟล์ทำค้างของหน้าใส่โปสเตอร์ · verify- ปกที่ดึงออกมาเทียบตอนตรวจ · decode- ภาพที่ ffmpeg ถอดให้ตัวอ่านรูป (AUDIT 2026-12-12 ข้อ 44)
 /// ภาพซับรูป subimg- เป็นของที่เก็บไว้ใช้ซ้ำ ไม่อยู่ในรายการนี้
-pub const TMP_SWEEP: &[&str] = &["merge-conv-", "merge-vtt-", "merge-chap-", "merge-oldcover-", "merge-cover", "merge-verify-", "sizeprobe-", "delay-preview-", "poster-", "verify-", "decode-", "conv-cover-", "sub-", "att-", "play-"];
+pub const TMP_SWEEP: &[&str] = &[
+    "merge-conv-",
+    "merge-vtt-",
+    "merge-chap-",
+    "merge-oldcover-",
+    "merge-cover",
+    "merge-verify-",
+    "sizeprobe-",
+    "delay-preview-",
+    "poster-",
+    "verify-",
+    "decode-",
+    "conv-cover-",
+    "sub-",
+    "att-",
+    "play-",
+];
 
 /// ที่อยู่โฟลเดอร์เครื่องมือของโปรแกรมที่กำลังรัน
 pub fn tools_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -60,7 +76,9 @@ where
     S: AsRef<OsStr>,
 {
     let mut cmd = Command::new(dir.join(format!("{name}.exe")));
-    cmd.args(args).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
     cmd
 }
 
@@ -76,7 +94,12 @@ where
 
 /// รันเครื่องมือแล้วรอไม่เกิน `timeout` · เกินเวลาตัดทิ้ง ไม่ให้หน้าจอค้าง "กำลังเช็ก…" ตลอดไป
 /// (เช่นไฟล์อยู่บนไดรฟ์ USB หรือเครือข่ายที่หลุด) · อ่านท่อผลทั้งสองพร้อมกัน ท่อเต็มแล้วเครื่องมือจะไม่ค้าง
-pub fn run_tool_timeout<I, S>(dir: &Path, name: &str, args: I, timeout: Duration) -> Result<Output, String>
+pub fn run_tool_timeout<I, S>(
+    dir: &Path,
+    name: &str,
+    args: I,
+    timeout: Duration,
+) -> Result<Output, String>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
@@ -85,7 +108,11 @@ where
 }
 
 /// แบบเดียวกับ run_tool_timeout แต่รับคำสั่งที่ตั้งค่าเพิ่มแล้ว เช่นตัวแปรสภาพแวดล้อม (Tesseract จำกัดเธรด AUDIT 2026-12-12 ข้อ 69)
-pub fn run_command_timeout(mut cmd: Command, name: &str, timeout: Duration) -> Result<Output, String> {
+pub fn run_command_timeout(
+    mut cmd: Command,
+    name: &str,
+    timeout: Duration,
+) -> Result<Output, String> {
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -94,10 +121,24 @@ pub fn run_command_timeout(mut cmd: Command, name: &str, timeout: Duration) -> R
     // โปรแกรมปิดหรือพังเมื่อไหร่ เครื่องมือตายตาม ไม่ค้างถือไฟล์ (TECH-REVIEW ข้อ 9)
     crate::app::winutil::kill_with_app(&child);
     // ราวกั้น BUGS ข้อ 195.4 เดิม expect ล้มทั้งโปรแกรม · ท่อตั้งเป็น piped ข้างบนแล้วจึงไม่ควรว่าง ว่างเมื่อไหร่ส่งข้อความกลับแทน
-    let mut out_pipe = child.stdout.take().ok_or_else(|| format!("อ่านผลจาก {name} ไม่ได้"))?;
-    let mut err_pipe = child.stderr.take().ok_or_else(|| format!("อ่านข้อผิดพลาดจาก {name} ไม่ได้"))?;
-    let out_reader = std::thread::spawn(move || { let mut b = Vec::new(); let _ = out_pipe.read_to_end(&mut b); b });
-    let err_reader = std::thread::spawn(move || { let mut b = Vec::new(); let _ = err_pipe.read_to_end(&mut b); b });
+    let mut out_pipe = child
+        .stdout
+        .take()
+        .ok_or_else(|| format!("อ่านผลจาก {name} ไม่ได้"))?;
+    let mut err_pipe = child
+        .stderr
+        .take()
+        .ok_or_else(|| format!("อ่านข้อผิดพลาดจาก {name} ไม่ได้"))?;
+    let out_reader = std::thread::spawn(move || {
+        let mut b = Vec::new();
+        let _ = out_pipe.read_to_end(&mut b);
+        b
+    });
+    let err_reader = std::thread::spawn(move || {
+        let mut b = Vec::new();
+        let _ = err_pipe.read_to_end(&mut b);
+        b
+    });
     let start = Instant::now();
     let status = loop {
         match child.try_wait().map_err(|e| e.to_string())? {
@@ -131,7 +172,9 @@ pub fn tool_succeeded(name: &str, status: &ExitStatus) -> bool {
 
 /// รหัสจบงานเป็นข้อความให้คนอ่าน
 pub fn exit_text(status: &ExitStatus) -> String {
-    status.code().map_or("ไม่มีรหัส (โดนปิดกลางคัน)".to_string(), |c| c.to_string())
+    status
+        .code()
+        .map_or("ไม่มีรหัส (โดนปิดกลางคัน)".to_string(), |c| c.to_string())
 }
 
 /// เครื่องมือทำไม่สำเร็จ (BUGS ข้อ 150 พี่กันสั่ง "เขียนเป็นภาษาคนด้วยว่ามันจากสาเหตุอะไร ไม่ใช่เเค่บอกว่าไม่สำเร็จ")
@@ -145,7 +188,11 @@ pub struct ToolFail {
 
 impl From<String> for ToolFail {
     fn from(why: String) -> Self {
-        ToolFail { why, detail: None, known: true }
+        ToolFail {
+            why,
+            detail: None,
+            known: true,
+        }
     }
 }
 
@@ -170,10 +217,22 @@ pub fn tool_lines(text: &str) -> Vec<String> {
     text.split(['\n', '\r'])
         .flat_map(|l| l.split("Progress: "))
         .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with("#GUI#progress") && !l.starts_with("#GUI#begin_scanning") && !l.starts_with("#GUI#end_scanning") && !l.trim_end_matches('%').chars().all(|c| c.is_ascii_digit()))
+        .filter(|l| {
+            !l.is_empty()
+                && !l.starts_with("#GUI#progress")
+                && !l.starts_with("#GUI#begin_scanning")
+                && !l.starts_with("#GUI#end_scanning")
+                && !l.trim_end_matches('%').chars().all(|c| c.is_ascii_digit())
+        })
         .map(|l| {
-            let l = l.strip_prefix("#GUI#error ").or_else(|| l.strip_prefix("#GUI#warning ")).unwrap_or(l);
-            let l = l.strip_prefix("Error: ").or_else(|| l.strip_prefix("Warning: ")).unwrap_or(l);
+            let l = l
+                .strip_prefix("#GUI#error ")
+                .or_else(|| l.strip_prefix("#GUI#warning "))
+                .unwrap_or(l);
+            let l = l
+                .strip_prefix("Error: ")
+                .or_else(|| l.strip_prefix("Warning: "))
+                .unwrap_or(l);
             l.trim().to_string()
         })
         .filter(|l| !l.is_empty())
@@ -184,9 +243,32 @@ pub fn tool_lines(text: &str) -> Vec<String> {
 /// ในเครื่องหมาย ' ' แบบ mkvextract กับคำที่ขึ้นต้นด้วยไดรฟ์แบบ ffmpeg
 pub fn short_paths(line: &str) -> String {
     let base = |p: &str| p.rsplit(['/', '\\']).next().unwrap_or(p).to_string();
-    let is_path = |p: &str| p.len() > 3 && p.as_bytes()[1] == b':' && matches!(p.as_bytes()[2], b'/' | b'\\');
-    let quoted: Vec<String> = line.split('\'').enumerate().map(|(i, s)| if i % 2 == 1 && (s.contains('/') || s.contains('\\')) { base(s) } else { s.to_string() }).collect();
-    quoted.join("'").split(' ').map(|w| { let t = w.trim_end_matches([':', '.', ',']); if is_path(t) { format!("{}{}", base(t), &w[t.len()..]) } else { w.to_string() } }).collect::<Vec<_>>().join(" ")
+    let is_path =
+        |p: &str| p.len() > 3 && p.as_bytes()[1] == b':' && matches!(p.as_bytes()[2], b'/' | b'\\');
+    let quoted: Vec<String> = line
+        .split('\'')
+        .enumerate()
+        .map(|(i, s)| {
+            if i % 2 == 1 && (s.contains('/') || s.contains('\\')) {
+                base(s)
+            } else {
+                s.to_string()
+            }
+        })
+        .collect();
+    quoted
+        .join("'")
+        .split(' ')
+        .map(|w| {
+            let t = w.trim_end_matches([':', '.', ',']);
+            if is_path(t) {
+                format!("{}{}", base(t), &w[t.len()..])
+            } else {
+                w.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// แปลสาเหตุที่ mkvextract mkvmerge ffmpeg ffprobe ทำไม่สำเร็จเป็นประโยคไทย จากข้อความที่มันพิมพ์ (BUGS ข้อ 150)
@@ -194,52 +276,143 @@ pub fn short_paths(line: &str) -> String {
 pub fn explain_fail(tool: &str, lines: &[String], status: Option<&ExitStatus>) -> ToolFail {
     let all = lines.join("\n").to_lowercase();
     let has = |keys: &[&str]| keys.iter().any(|k| all.contains(k));
-    let detail = lines.last().map(|l| short_paths(l)).or_else(|| status.map(|s| format!("{tool} ตอบรหัส {}", exit_text(s))));
-    let known = |why: String| ToolFail { why, detail: detail.clone(), known: true };
-    if has(&["no space left", "not enough space", "disk full", "disk is full", "enospc"]) {
+    let detail = lines
+        .last()
+        .map(|l| short_paths(l))
+        .or_else(|| status.map(|s| format!("{tool} ตอบรหัส {}", exit_text(s))));
+    let known = |why: String| ToolFail {
+        why,
+        detail: detail.clone(),
+        known: true,
+    };
+    if has(&[
+        "no space left",
+        "not enough space",
+        "disk full",
+        "disk is full",
+        "enospc",
+    ]) {
         return known("พื้นที่ในไดรฟ์ที่เก็บเต็ม ลบไฟล์ที่ไม่ใช้หรือเปลี่ยนที่เก็บ แล้วลองใหม่".into());
     }
-    if has(&["permission denied", "access is denied", "access denied", "operation not permitted"]) {
+    if has(&[
+        "permission denied",
+        "access is denied",
+        "access denied",
+        "operation not permitted",
+    ]) {
         return known("Windows ไม่ให้เขียนไฟล์ลงที่เก็บนี้ ซึ่งโฟลเดอร์อาจตั้งเป็นอ่านอย่างเดียว หรือโปรแกรมอื่นถือไฟล์ไว้ ลองเปลี่ยนที่เก็บ".into());
     }
-    if has(&["device is not ready", "network name is no longer available", "network path was not found", "input/output error", "i/o error", "semaphore timeout", "device does not recognize", "write protected", "cyclic redundancy"]) {
+    if has(&[
+        "device is not ready",
+        "network name is no longer available",
+        "network path was not found",
+        "input/output error",
+        "i/o error",
+        "semaphore timeout",
+        "device does not recognize",
+        "write protected",
+        "cyclic redundancy",
+    ]) {
         return known("อ่านหรือเขียนไดรฟ์ไม่ได้กลางคัน ไดรฟ์อาจหลุดหรือถูกถอดออก เสียบให้แน่นแล้วลองใหม่".into());
     }
-    if has(&["filename too long", "file name too long", "path too long", "name is too long"]) {
+    if has(&[
+        "filename too long",
+        "file name too long",
+        "path too long",
+        "name is too long",
+    ]) {
         return known("ที่อยู่ไฟล์ยาวเกินที่ Windows รับ เปลี่ยนที่เก็บเป็นโฟลเดอร์ที่สั้นกว่า แล้วลองใหม่".into());
     }
-    if has(&["out of memory", "cannot allocate memory", "bad_alloc", "not enough memory"]) {
+    if has(&[
+        "out of memory",
+        "cannot allocate memory",
+        "bad_alloc",
+        "not enough memory",
+    ]) {
         return known("หน่วยความจำของเครื่องไม่พอ ปิดโปรแกรมอื่นแล้วลองใหม่".into());
     }
     if has(&["no track with the id", "matches no streams"]) {
         return known("ไม่เจอแทร็กนี้ในไฟล์ ไฟล์อาจถูกแก้หลังจากที่เปิดอ่าน ลองเปิดไฟล์ใหม่อีกครั้ง".into());
     }
-    if has(&["not supported", "unsupported", "could not find tag for codec", "not currently supported in container", "unable to choose an output format", "not a suitable output format", "unknown codec"]) {
+    if has(&[
+        "not supported",
+        "unsupported",
+        "could not find tag for codec",
+        "not currently supported in container",
+        "unable to choose an output format",
+        "not a suitable output format",
+        "unknown codec",
+    ]) {
         return known(format!("แทร็กนี้เป็นชนิดที่ {tool} แยกออกเป็นไฟล์แบบนี้ไม่ได้"));
     }
     // ข้อความจริง mkvextract "Failed to create the file '…': 0 (create_directory() failed)" · ffmpeg "Error opening output files: No such file or directory"
-    if has(&["failed to create the file", "create_directory", "could not be opened for writing", "could not open output", "error opening output", "open file error"]) {
-        return known("เปิดไฟล์ปลายทางเพื่อเขียนไม่ได้ โฟลเดอร์ที่เก็บอาจหายไปหรือเขียนไม่ได้ หรือโปรแกรมอื่นเปิดไฟล์ชื่อนี้อยู่".into());
+    if has(&[
+        "failed to create the file",
+        "create_directory",
+        "could not be opened for writing",
+        "could not open output",
+        "error opening output",
+        "open file error",
+    ]) {
+        return known(
+            "เปิดไฟล์ปลายทางเพื่อเขียนไม่ได้ โฟลเดอร์ที่เก็บอาจหายไปหรือเขียนไม่ได้ หรือโปรแกรมอื่นเปิดไฟล์ชื่อนี้อยู่"
+                .into(),
+        );
     }
-    if has(&["end of file", "invalid data found", "exceeds containing master element", "error in the matroska", "ebml", "truncat", "corrupt", "moov atom not found", "premature", "unexpected end", "error while decoding"]) {
+    if has(&[
+        "end of file",
+        "invalid data found",
+        "exceeds containing master element",
+        "error in the matroska",
+        "ebml",
+        "truncat",
+        "corrupt",
+        "moov atom not found",
+        "premature",
+        "unexpected end",
+        "error while decoding",
+    ]) {
         return known("ไฟล์หนังเสียหรือดาวน์โหลดมาไม่ครบ ข้อมูลบางช่วงในไฟล์ขาดหรือผิดรูปแบบ".into());
     }
-    if has(&["no such file or directory", "could not be found", "cannot find the file", "cannot find the path"]) {
+    if has(&[
+        "no such file or directory",
+        "could not be found",
+        "cannot find the file",
+        "cannot find the path",
+    ]) {
         return known("หาไฟล์หนังหรือโฟลเดอร์ที่เก็บไม่เจอ ไฟล์อาจถูกย้าย ถูกลบ หรือไดรฟ์ถูกถอดออก".into());
     }
     match status {
         None => known(format!("{tool} ทำงานจบแล้วแต่ไม่ได้ไฟล์ออกมา")),
         // Windows ให้รหัสเสมอ โปรแกรมที่พังหรือโดนปิดได้รหัสแบบ 0xC0000005 0xC000013A
-        Some(s) if s.code().is_none_or(|c| (c as u32) >= 0xC000_0000) => known(format!("{tool} พังหรือถูกปิดกลางคัน เช่น โดนโปรแกรมป้องกันไวรัสหยุด หรือหน่วยความจำของเครื่องไม่พอ")),
-        Some(_) => ToolFail { why: format!("{tool} หยุดเพราะเจอปัญหาที่โปรแกรมแปลเป็นภาษาไทยไม่ได้"), detail, known: false },
+        Some(s) if s.code().is_none_or(|c| (c as u32) >= 0xC000_0000) => known(format!(
+            "{tool} พังหรือถูกปิดกลางคัน เช่น โดนโปรแกรมป้องกันไวรัสหยุด หรือหน่วยความจำของเครื่องไม่พอ"
+        )),
+        Some(_) => ToolFail {
+            why: format!("{tool} หยุดเพราะเจอปัญหาที่โปรแกรมแปลเป็นภาษาไทยไม่ได้"),
+            detail,
+            known: false,
+        },
     }
+}
+
+/// คำเตือนเรื่องลำดับเวลาของตัวเขียนทดสอบใน ffmpeg (`-f null`) ไม่ใช่ไฟล์เสีย หนังเล่นได้ปกติ
+/// หนังที่ต่อหลายไฟล์ด้วย mkvmerge เวลาภาพสลับกันหนึ่งเฟรมตรงรอยต่อ ได้บรรทัด `pts (83) < dts (84) in stream 0` (BUGS ข้อ 833.1)
+pub fn is_time_note(line: &str) -> bool {
+    line.contains("non monotonically increasing dts")
+        || line.contains("Timestamps are unset")
+        || (line.contains("pts (") && line.contains(") < dts (") && line.contains(" in stream "))
 }
 
 /// สาเหตุเป็นประโยคไทยจากผลของเครื่องมือที่รันจบแล้ว (stdout กับ stderr) · made = ได้ไฟล์ที่ควรได้ไหม จบปกติแต่ไม่ได้ไฟล์บอกตรง ๆ (BUGS ข้อ 150)
 pub fn output_fail(tool: &str, out: &Output, made: bool) -> String {
     let mut lines = tool_lines(&String::from_utf8_lossy(&out.stdout));
     lines.extend(tool_lines(&String::from_utf8_lossy(&out.stderr)));
-    let status = if tool_succeeded(tool, &out.status) && !made { None } else { Some(&out.status) };
+    let status = if tool_succeeded(tool, &out.status) && !made {
+        None
+    } else {
+        Some(&out.status)
+    };
     explain_fail(tool, &lines, status).line()
 }
 
@@ -290,27 +463,37 @@ pub struct ToolCheck {
 pub fn check_all(dir: &Path) -> Vec<ToolCheck> {
     TOOLS
         .iter()
-        .map(|(name, arg)| match run_tool_timeout(dir, name, [arg], SHORT_TIMEOUT) {
-            Ok(out) if tool_succeeded(name, &out.status) => {
-                let mut version = first_line(&out.stdout);
-                // MediaInfo พิมพ์ชื่อโปรแกรมบรรทัดแรก เลขรุ่นอยู่บรรทัดถัดไป
-                if *name == "MediaInfo" {
-                    version = String::from_utf8_lossy(&out.stdout)
-                        .lines()
-                        .map(str::trim)
-                        .filter(|l| !l.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" ");
+        .map(
+            |(name, arg)| match run_tool_timeout(dir, name, [arg], SHORT_TIMEOUT) {
+                Ok(out) if tool_succeeded(name, &out.status) => {
+                    let mut version = first_line(&out.stdout);
+                    // MediaInfo พิมพ์ชื่อโปรแกรมบรรทัดแรก เลขรุ่นอยู่บรรทัดถัดไป
+                    if *name == "MediaInfo" {
+                        version = String::from_utf8_lossy(&out.stdout)
+                            .lines()
+                            .map(str::trim)
+                            .filter(|l| !l.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" ");
+                    }
+                    ToolCheck {
+                        name: name.to_string(),
+                        ok: true,
+                        version,
+                    }
                 }
-                ToolCheck { name: name.to_string(), ok: true, version }
-            }
-            Ok(out) => ToolCheck {
-                name: name.to_string(),
-                ok: false,
-                version: output_fail(name, &out, true),
+                Ok(out) => ToolCheck {
+                    name: name.to_string(),
+                    ok: false,
+                    version: output_fail(name, &out, true),
+                },
+                Err(e) => ToolCheck {
+                    name: name.to_string(),
+                    ok: false,
+                    version: e,
+                },
             },
-            Err(e) => ToolCheck { name: name.to_string(), ok: false, version: e },
-        })
+        )
         .collect()
 }
 
@@ -325,9 +508,15 @@ pub async fn check_tools(app: AppHandle) -> Result<Vec<ToolCheck>, String> {
 /// ลง Icaros แล้วหรือยัง · ดูไฟล์ IcarosConfig.exe ในโฟลเดอร์ติดตั้งมาตรฐาน (Program Files ทั้งสองแบบ)
 /// Icaros ทำให้ Windows โชว์โปสเตอร์ใน MKV เป็นไอคอนไฟล์ ไม่ลงก็ใช้โปรแกรมนี้ได้ครบ (สเปกข้อ 9 · ข้อ 10)
 pub fn icaros_installed() -> bool {
-    ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"].iter()
+    ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"]
+        .iter()
         .filter_map(std::env::var_os)
-        .any(|d| Path::new(&d).join("Icaros").join("IcarosConfig.exe").exists())
+        .any(|d| {
+            Path::new(&d)
+                .join("Icaros")
+                .join("IcarosConfig.exe")
+                .exists()
+        })
 }
 
 #[tauri::command]
@@ -339,7 +528,9 @@ pub fn check_icaros() -> bool {
 #[tauri::command]
 pub fn open_icaros_page(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    app.opener().open_url("https://github.com/Xanashi/Icaros", None::<&str>).map_err(|e| format!("เปิดหน้าเว็บไม่ได้: {e}"))
+    app.opener()
+        .open_url("https://github.com/Xanashi/Icaros", None::<&str>)
+        .map_err(|e| format!("เปิดหน้าเว็บไม่ได้: {e}"))
 }
 
 #[cfg(test)]

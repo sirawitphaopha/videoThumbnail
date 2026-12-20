@@ -57,7 +57,8 @@ await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x: wb.x, y: wb.
 await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: wb.x, y: wb.y, button: "right", buttons: 0, clickCount: 1 });
 await sleep(900);
 const s3 = await ev(() => ({ menu: !!document.querySelector("[data-watchmenu]"), still: !!document.querySelector("[data-mpvstill='1']"), img: (() => { const i = document.querySelector("[data-mpvstill='1'] img, img[data-mpvstill='1']"); return i ? i.naturalWidth : -1; })() }));
-check("170.2 ③ คลิกขวาบนภาพ ขึ้นเมนูและภาพนิ่งแทนภาพ mpv", s3.menu && s3.still, JSON.stringify(s3));
+// เมนูลอยบนหนังผ่านช่องที่เจาะในภาพของ mpv หนังเล่นต่อรอบ ๆ ไม่ขึ้นภาพนิ่งแทนแล้ว (useMpvFollow.ts)
+check("170.2 ③ คลิกขวาบนภาพ ขึ้นเมนู หนังยังอยู่ ไม่ถูกแทนด้วยภาพนิ่ง", s3.menu && !s3.still, JSON.stringify(s3));
 await c.key("Escape"); await sleep(700);
 check("170.2 ③ ปิดเมนูแล้วภาพนิ่งหาย ภาพ mpv กลับมา", await ev(() => !document.querySelector("[data-watchmenu]") && !document.querySelector("[data-mpvstill='1']")));
 
@@ -70,7 +71,7 @@ check("170.2 ④ กลับมาหน้าดูหนัง หนัง�
 
 // ---------- 170.2 ⑤ หน้าเฟรม แตกภาพเล็ก 120 ภาพ ภาพขยายเป็น PNG ขนาดเต็ม ----------
 await c.click("[data-wgrab]"); await sleep(1500);
-const dlg = await waitFor(() => !!document.querySelector("[data-rangedlg]"), 8000);
+const dlg = await waitFor(() => !!document.querySelector("[data-rangedlg] [data-range-a]"), 8000);
 check("170.2 ⑤ กดแยกเฟรมขึ้นหน้าต่างเลือกช่วง", dlg);
 const setIn = (sel, v) => ev((sel, v) => { const el = document.querySelector(sel); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; s.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); return el.value; }, sel, v);
 await setIn("[data-range-a]", "0:05"); await setIn("[data-range-b]", "0:10"); await sleep(300);

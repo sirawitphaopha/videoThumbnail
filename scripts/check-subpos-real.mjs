@@ -77,7 +77,7 @@ const grabPair = async (m, a, b, idx, track) => {
   await waitFor((p) => { const w = window.__watch(); const b = document.querySelector("[data-wplay]"); return w.movie === p && !!b && b.getAttribute("aria-disabled") !== "true"; }, 60000, m.path);
   await waitFor(() => !document.querySelector(".toast"), 8000);
   await c.click("[data-wgrab]");
-  await waitFor(() => !!document.querySelector("[data-rangedlg]"), 15000);
+  await waitFor(() => !!document.querySelector("[data-rangedlg] [data-range-a]"), 15000);
   await setIn("[data-range-a]", a); await setIn("[data-range-b]", b); await sleep(300);
   await c.click("[data-rangego]"); await sleep(400);
   await waitFor(() => !window.__grab().thumbBusy && Object.keys(window.__grab().thumbs).length > 0, 60000);

@@ -1,22 +1,22 @@
 [package]
 name = "medikammer"
-version = "0.13.23"
+version = "0.13.24"
 # สัญญาของโปรแกรม ต้องเข้ากับ libmpv ที่โหลดเข้ามาตรง ๆ (BUGS ข้อ 721.1) ข้อความเต็มอยู่ไฟล์ LICENSE
 license = "GPL-3.0-or-later"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.94"
 
 [lib]
 name = "medikammer_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.4", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 # unstable เปิดหลายหน้าเว็บในหน้าต่างเดียว ใช้กับหน้าต่างเว็บแบบเบราว์เซอร์ แถบบนกับแท็บ (BUGS ข้อ 394.6 · src/app/javmeta/browser.rs)
-tauri = { version = "2.12.5", features = ["protocol-asset", "unstable"] }
+tauri = { version = "2.13.1", features = ["protocol-asset", "unstable"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
@@ -70,6 +70,12 @@ notify = { version = "9", default-features = false }
 base64 = "0.22"
 quick-xml = "0.42"
 realfft = "3"
+# หาสันกับปกหน้าบนปกดีวีดีแบบกาง เครตของพี่กันเอง คัดลอกมาไว้ในโปรเจกต์ (BUGS ข้อ 787 · app/javmeta/jacket.rs)
+jacket-split = { version = "0.6.0", path = "crates/jacket-split" }
+
+# cargo machete ฟ้อง md-5 ผิด crate นี้ใช้ในโค้ดด้วยชื่อ md5 (app/hashes.rs BUGS ข้อ 730)
+[package.metadata.cargo-machete]
+ignored = ["md-5"]
 
 # เทสสุ่มข้อมูลของตัวอ่านไฟล์ ใช้ตอนเทสเท่านั้น ไม่รวมในตัวโปรแกรม (BUGS ข้อ 721.3 722.2)
 [dev-dependencies]

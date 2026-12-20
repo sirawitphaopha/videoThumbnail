@@ -12,8 +12,9 @@ use sha2::{Digest, Sha256};
 
 use super::covers_img::watermark_of;
 use super::covers_url::fetch_image;
+use super::jacket::{Look, look_at};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CoverCand {
     /// sha256 16 ตัวแรก ใช้เป็นตัวชี้ตอนเลือก (chosen = "cand:<id>")
@@ -29,6 +30,18 @@ pub struct CoverCand {
     pub ext: String,
     /// ลายน้ำของเว็บ เช่น javdb.com · ว่างคือไม่มี
     pub watermark: String,
+    /// มีสันไหม ขอบอยู่ตรงไหน (jacket.rs · BUGS ข้อ 787.1) · ว่างคือยังไม่ได้ดู
+    pub look: Option<Look>,
+}
+
+/// ให้เครตดูใบที่ยังไม่ได้ดู · คืน true เมื่อมีใบที่เพิ่งดู
+pub fn fill_looks(cands: &mut [CoverCand]) -> bool {
+    let mut any = false;
+    for c in cands.iter_mut().filter(|c| c.look.is_none()) {
+        c.look = look_at(&c.path);
+        any |= c.look.is_some();
+    }
+    any
 }
 
 /// รูปที่จะโหลดเป็นตัวเลือก ชื่อเว็บ ลิงก์ และไฟล์ที่โหลดไว้แล้ว (ปกฉบับดาวน์โหลดกับปกกล่องดีวีดีโหลดไว้ก่อน ไม่โหลดซ้ำ)
@@ -43,14 +56,19 @@ pub fn ext_of(url: &str) -> String {
     let path = url.split(['?', '#']).next().unwrap_or("");
     let last = path.rsplit('/').next().unwrap_or("");
     match last.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()) {
-        Some(e) if matches!(e.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp") => if e == "jpeg" { "jpg".into() } else { e },
+        Some(e) if matches!(e.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp") => {
+            if e == "jpeg" { "jpg".into() } else { e }
+        }
         _ => "jpg".into(),
     }
 }
 
 /// sha256 ของไบต์เป็นตัวอักษรฐานสิบหก
 pub fn sha_hex(b: &[u8]) -> String {
-    Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
+    Sha256::digest(b)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect()
 }
 
 /// รวมตัวเลือกที่ไบต์เหมือนกันเป๊ะ (sha เดียวกัน) เป็นตัวเดียว รวมชื่อเว็บกับลิงก์ ตามลำดับที่เจอ · ต่างกันแสดงแยกทุกตัว
@@ -80,14 +98,16 @@ pub fn group(items: Vec<CoverCand>) -> Vec<CoverCand> {
     out
 }
 
-/// ตัวเลือกที่ควรใช้แทนปกที่ระบบเลือก · ไม่มีลายน้ำ และกว้างกว่าปกปัจจุบันตั้งแต่ 20% ขึ้นไป เลือกตัวที่กว้างที่สุด
-/// (BUGS ข้อ 476 ข้อเสนอ 3 "ตั้งต้นให้โปรแกรมเลือกตัวที่ใหญ่ที่สุดไว้ก่อน" · ต่างกันนิดเดียวคงตามกติกาเดิม ปกกล่องดีวีดีก่อน ลายน้ำทีหลัง)
-pub fn bigger(cands: &[CoverCand], cur_w: u32) -> Option<&CoverCand> {
+/// รูปที่ควรใช้แทนปกที่ระบบเลือก ลำดับ รูปใหญ่ รูปเล็ก ลายน้ำ (BUGS ข้อ 758 760 พี่กัน "เรียงลำดับงี้ รูปใหญ่ รูปเล็ก เเะลายน้ำ")
+/// ปกปัจจุบันไม่มีลายน้ำ ต้องกว้างกว่าจึงแทน และไม่เอารูปแนวตั้งมาแทนปกกางแนวนอน ปกนอนจะหาย · ไม่มีปกปัจจุบันส่ง (0, 0)
+/// ปกปัจจุบันมีลายน้ำ (marked) รูปไหนที่ไม่มีลายน้ำก็ดีกว่า แม้เล็กกว่า
+pub fn bigger(cands: &[CoverCand], (cur_w, cur_h): (u32, u32), marked: bool) -> Option<&CoverCand> {
+    let fits = |c: &CoverCand| c.w > cur_w && (cur_w <= cur_h || c.w > c.h);
     cands
         .iter()
-        .filter(|c| c.watermark.is_empty() && u64::from(c.w) * 10 >= u64::from(cur_w) * 12 && c.w > cur_w)
-        // กว้างเท่ากันเลือกตัวที่สูงกว่า แล้วไฟล์ใหญ่กว่า (บีบอัดน้อยกว่า · Gemini ชี้ BUGS ข้อ 542)
-        .max_by_key(|c| (c.w, c.h, c.bytes))
+        .filter(|c| c.watermark.is_empty() && (marked || fits(c)))
+        // ปกกางแนวนอนก่อน · กว้างเท่ากันเลือกตัวที่สูงกว่า แล้วไฟล์ใหญ่กว่า (บีบอัดน้อยกว่า · Gemini ชี้ BUGS ข้อ 542)
+        .max_by_key(|c| (c.w > c.h, c.w, c.h, c.bytes))
 }
 
 fn cand_of(site: &str, url: &str, path: &str) -> Option<CoverCand> {
@@ -104,6 +124,7 @@ fn cand_of(site: &str, url: &str, path: &str) -> Option<CoverCand> {
         h,
         ext: ext_of(url),
         watermark: watermark_of(url).unwrap_or_default().to_string(),
+        look: None,
     })
 }
 
@@ -126,7 +147,9 @@ pub fn build(dir: &Path, key: &str, inputs: &[CandInput], proxy: &str) -> Vec<Co
                 }
             },
         };
-        if fresh { got.insert(inp.url.clone(), path.clone()); }
+        if fresh {
+            got.insert(inp.url.clone(), path.clone());
+        }
         if let Some(c) = cand_of(&inp.site, &inp.url, &path) {
             // ไฟล์ที่เพิ่งโหลดเองแล้วไบต์ซ้ำกับตัวที่มี ลบทิ้ง ไม่ค้างไฟล์ซ้ำ · ไฟล์ที่ผู้เรียกส่งมาไม่ลบ
             if fresh && items.iter().any(|x| x.id == c.id) {
@@ -136,7 +159,9 @@ pub fn build(dir: &Path, key: &str, inputs: &[CandInput], proxy: &str) -> Vec<Co
             items.push(c);
         }
     }
-    group(items)
+    let mut cands = group(items);
+    fill_looks(&mut cands);
+    cands
 }
 
 #[cfg(test)]

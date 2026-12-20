@@ -29,16 +29,16 @@ try {
   await nav("ชั้นวาง"); await sleep(800);
   // ปกขนาดเล็กชื่อยาวถึงล้นช่อง · ตั้งเองไม่พึ่งค่าที่ตัวตรวจอื่นทิ้งไว้ คืนขนาดเดิมตอนจบ (check-table ทิ้งปกกลางไว้ ข้อนี้ตก เจอ 15 พ.ย. 2569)
   const SZ = "[aria-label='ขนาดปก'] button";
-  sizeWas = await q(`return [...document.querySelectorAll(${JSON.stringify(SZ)})].find((b) => b.className.includes("on"))?.innerText.trim() ?? null`);
-  await q(`[...document.querySelectorAll(${JSON.stringify(SZ)})].find((b) => b.innerText.trim() === "เล็ก")?.click(); return 1`); await sleep(600);
+  sizeWas = await q(`return [...document.querySelectorAll(${JSON.stringify(SZ)})].find((b) => b.getClientRects().length && b.className.includes("on"))?.innerText.trim() ?? null`);
+  await q(`[...document.querySelectorAll(${JSON.stringify(SZ)})].find((b) => b.getClientRects().length && b.innerText.trim() === "เล็ก")?.click(); return 1`); await sleep(600);
 
   // ③ ชื่อที่ล้นได้ป้าย data-ov ชื่อสั้นไม่ได้
-  const names = await q("window.__longName.scan(); return [...document.querySelectorAll('.bn1')].map((e) => ({ t: e.textContent, over: e.scrollWidth > e.clientWidth + 1, ov: e.dataset.ov ?? '' }));");
+  const names = await q("window.__longName.scan(); return [...document.querySelectorAll('.bn1')].filter((e) => e.getClientRects().length).map((e) => ({ t: e.textContent, over: e.scrollWidth > e.clientWidth + 1, ov: e.dataset.ov ?? '' }));");
   const longs = names.filter((n) => n.over), shorts = names.filter((n) => !n.over);
   check("ชื่อใต้ปกที่ล้นได้ป้ายจางท้าย ชื่อที่พอดีช่องไม่ได้ป้าย", longs.length >= 2 && longs.every((n) => n.ov === "m") && shorts.every((n) => n.ov === ""), JSON.stringify({ longs: longs.map((n) => n.t), bad: names.filter((n) => n.over !== !!n.ov).map((n) => n.t) }));
 
   // ④ แบบเลื่อน ชี้ชื่อที่ล้นแล้วชื่อค่อย ๆ เลื่อน เอาเมาส์ออกกลับที่เดิม
-  const pt = await q("const e = [...document.querySelectorAll('.bn1')].find((x) => x.dataset.ov === 'm'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: e.textContent };");
+  const pt = await q("const e = [...document.querySelectorAll('.bn1')].find((x) => x.getClientRects().length && x.dataset.ov === 'm'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: e.textContent };");
   await sleep(300);
   // ชี้ค้างจนครบเวลาเลื่อน ชื่อต้องเลื่อนถึงท้าย ระยะเป้าหมายไม่หดระหว่างเลื่อน (BUGS ข้อ 257 เดิมตัววัดวัดใหม่ระหว่างเลื่อน เป้าหดจนชื่อหยุดที่ราว 20 จุด)
   const pre = await q(`const e = [...document.querySelectorAll('.bn1')].find((x) => x.textContent === ${JSON.stringify(pt.t)}); return { ov: parseFloat(e.style.getPropertyValue('--ov')), ovt: parseFloat(e.style.getPropertyValue('--ovt')) };`);
@@ -69,7 +69,7 @@ try {
 
   // ⑥ แบบเก็บปีไว้ท้าย ชื่อที่มีปีในวงเล็บแยกเป็นชื่อกับปี ชื่อแบบไฟล์ที่ไม่มีวงเล็บคงเดิม
   await q("window.__longName.set('year'); return 1;"); await sleep(600);
-  const yr = await q("return [...document.querySelectorAll('.bn1')].map((e) => ({ t: e.textContent, y: e.querySelector('.bn1-y')?.textContent ?? null }));");
+  const yr = await q("return [...document.querySelectorAll('.bn1')].filter((e) => e.getClientRects().length).map((e) => ({ t: e.textContent, y: e.querySelector('.bn1-y')?.textContent ?? null }));");
   const withYear = yr.filter((x) => /\(\d{4}\)$/.test(x.t));
   check("แบบเก็บปีไว้ท้าย ชื่อที่ลงท้ายด้วยปีในวงเล็บแยกปีไว้ท้าย ชื่ออื่นไม่แยก", withYear.length >= 2 && withYear.every((x) => x.y && x.t.endsWith(x.y)) && yr.filter((x) => !/\(\d{4}\)$/.test(x.t)).every((x) => x.y === null), JSON.stringify(withYear.slice(0, 3)));
 
