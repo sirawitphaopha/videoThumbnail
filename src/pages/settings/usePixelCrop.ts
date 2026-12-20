@@ -1,6 +1,6 @@
 /* ตัวครอประดับจุดภาพ เปิดรูป จำกรอบ ซูม วาดใหม่ · เมาส์กับแป้นพิมพ์อยู่ usePixelInput.ts (BUGS ข้อ 741)
    ใช้สองที่ หน้าครอปละเอียด (AdultCropEditor) กับหน้าต่างตั้งค่าปก (CoverSetup) */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   drawResult,
   drawStage,
@@ -18,9 +18,10 @@ import {
   type View,
 } from "./pixelStage";
 import { turned, type Pic, type Turn } from "./pixelTurn";
+import { useFrameGlide } from "./useFrameGlide";
 
 type Opt = {
-  src: string;
+  /** ลองทีละที่อยู่ ตัวแรกเปิดไม่ได้ใช้ตัวถัดไป */ src: string | string[];
   start: Part;
   /** หมุน พลิก เอียง ที่ตั้งไว้แล้ว แสดงรูปตามนั้น กรอบนับบนรูปที่หมุนแล้ว (BUGS ข้อ 682.4) */
   turn?: Turn;
@@ -32,13 +33,18 @@ type Opt = {
 const ZERO: Frame = { left: 0, right: 0, top: 0, bottom: 0 };
 
 export function usePixelCrop({ src, start, turn, fit, onSettle }: Opt) {
-  const key = [src, turn?.rotate ?? 0, turn?.flip ?? false, turn?.tilt ?? 0].join("|");
+  const from = [src].flat().filter(Boolean).join("\n");
+  const key = [from, turn?.rotate ?? 0, turn?.flip ?? false, turn?.tilt ?? 0].join("|");
   const startKey = [start.x, start.w, start.y ?? 0, start.h ?? 1].join("|");
   const [loaded, setLoaded] = useState<{ key: string; nat: Size; pic: Pic } | null>(null);
   const [frame, setFrame] = useState<Frame>(ZERO);
   const [first, setFirst] = useState<Frame>(ZERO);
+  const { goal, glide, stop } = useFrameGlide(setFrame);
+  const gliding = goal !== null;
   const [edge, setEdge] = useState<Edge>("left");
   const [marks, setMarks] = useState<number[]>([]);
+  /** รูปที่เปิดไม่ได้เลยสักที่อยู่ เดิมหน้าขึ้นกำลังเปิดรูปค้างตลอด (BUGS ข้อ 856) */
+  const [lost, setLost] = useState<string | null>(null);
   const nat = loaded?.key === key ? loaded.nat : null;
   const pic = loaded?.key === key ? loaded.pic : null;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -58,7 +64,14 @@ export function usePixelCrop({ src, start, turn, fit, onSettle }: Opt) {
   });
   useEffect(() => {
     let live = true;
-    const im = new Image();
+    const im = new Image(),
+      left = from ? from.split("\n") : [];
+    const next = () => {
+      const u = left.shift();
+      if (u) im.src = u;
+      else if (live) setLost(key);
+    };
+    im.onerror = next;
     im.onload = () => {
       if (!live) return;
       const t = turned(im, turnRef.current),
@@ -69,11 +82,12 @@ export function usePixelCrop({ src, start, turn, fit, onSettle }: Opt) {
       setFrame(f);
       setFirst(f);
     };
-    im.src = src;
+    next();
     return () => {
       live = false;
+      stop();
     };
-  }, [src, key]);
+  }, [from, key, stop]);
   // กรอบถูกเปลี่ยนจากที่อื่น เช่นหน้าต่างหมุนพลิกเอียง · ค่าที่หน้านี้เพิ่งส่งไปเองไม่ดึงกลับมาทับที่กำลังลาก
   const [sent, setSent] = useState<Frame | null>(null);
   const [seen, setSeen] = useState(startKey);
@@ -118,11 +132,11 @@ export function usePixelCrop({ src, start, turn, fit, onSettle }: Opt) {
   };
 
   const latest = useRef({ redraw, fillView });
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = { redraw, fillView };
   });
-  // ผืนวาดคมเท่าจอ ขนาดตามพื้นที่
-  useEffect(() => {
+  // ผืนวาดคมเท่าจอ ขนาดตามพื้นที่ · วาดก่อนหน้าจอขึ้น รูปมาพร้อมหน้าต่างในเฟรมเดียว (BUGS ข้อ 876.1)
+  useLayoutEffect(() => {
     const vw = viewerRef.current,
       cv = canvasRef.current;
     if (!vw || !cv || !nat) return;
@@ -139,10 +153,10 @@ export function usePixelCrop({ src, start, turn, fit, onSettle }: Opt) {
     ro.observe(vw);
     return () => ro.disconnect();
   }, [nat, pic]);
-  useEffect(redraw, [redraw]);
-  useEffect(() => {
-    if (prevRef.current && pic) drawResult(prevRef.current, pic, frame);
-  }, [pic, frame]);
+  useLayoutEffect(redraw, [redraw]);
+  useLayoutEffect(() => {
+    if (prevRef.current && pic) drawResult(prevRef.current, pic, frame, gliding ? 500 : undefined);
+  }, [pic, frame, gliding]);
 
   // เก็บให้เองหลังหยุดขยับครู่หนึ่ง
   const settleRef = useRef(onSettle);
@@ -160,8 +174,14 @@ export function usePixelCrop({ src, start, turn, fit, onSettle }: Opt) {
 
   return {
     nat,
+    /** รูปนี้เปิดไม่ได้ */ failed: lost === key,
     frame,
-    setFrame,
+    /** คนเปลี่ยนกรอบเอง หยุดที่กำลังเลื่อนอยู่ */
+    setFrame: (f: Frame) => {
+      stop();
+      setFrame(f);
+    },
+    /** เลื่อนเส้นไปหากรอบใหม่ทีละเฟรม */ glide,
     edge,
     setEdge,
     /** เส้นขอบสันที่ตัวช่วยเจอ */ setMarks,
@@ -174,11 +194,16 @@ export function usePixelCrop({ src, start, turn, fit, onSettle }: Opt) {
     paintHud,
     setView,
     fillView,
-    part: nat ? partOf(nat, frame) : null,
+    part: nat ? partOf(nat, goal ?? frame) : null,
+    /** กรอบต่างจากตอนเปิดหน้าแล้ว */ changed: !sameFrame(goal ?? frame, first),
     adjust: (e: Edge, d: number) => {
+      stop();
       if (nat) setFrame((f) => nudge(f, e, d, nat));
     },
-    resetCrop: () => setFrame(first),
+    resetCrop: () => {
+      stop();
+      setFrame(first);
+    },
     focusEdge: () => setView(edgeView(box(), viewRef.current, frame, edge)),
     zoomBy: (k: number) => setView(zoomView(viewRef.current, box().w / 2, box().h / 2, k)),
   };

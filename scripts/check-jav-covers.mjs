@@ -198,8 +198,8 @@ await clickOn(`document.querySelector("[data-icmp-mode=swipe]")`); await sleep(5
 ok(await ev(() => !!document.querySelector("[data-icmp-swipe]")), "406.1 สลับเป็นแบบเลื่อนเทียบได้");
 await esc();
 ok(!(await ev(() => !!document.querySelector("[data-icmp]"))), "406.1 กด Esc ปิดหน้าต่างเทียบรูป");
-await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("ครอปและหมุน"))`); await sleep(2500);
-ok(await ev(() => !!document.querySelector("[data-crop]")), "404.2 ปุ่มครอปและหมุนเปิดหน้าต่างครอปของโปรแกรม");
+await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("ครอป/แปลงรูป"))`); await sleep(2500);
+ok(await ev(() => !!document.querySelector("[data-crop]")), "404.2 ปุ่มครอป/แปลงรูปเปิดหน้าต่างครอปของโปรแกรม");
 await esc(); await sleep(500);
 
 // ข้อ 411 รูปที่โหลดไว้ในโฟลเดอร์ (ตั้งโฟลเดอร์ดาวน์โหลดชั่วคราว คืนค่าเดิมทุกกรณี)

@@ -664,13 +664,85 @@
 }
 .graph-recent {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: 10px;
 }
+/* การ์ดใหญ่ขึ้น ปกเห็นชัด ชื่อยาวขึ้นได้สองบรรทัด ข้อความขวาไม่หด (BUGS ข้อ 925) */
 .graph-recent .dd {
   height: auto;
+  min-height: 88px;
+  padding: 8px 14px 8px 10px;
+  gap: 12px;
+}
+.graph-recent .dd > .small {
+  flex: none;
+}
+.graph-recent .dd > span:first-child {
+  gap: 12px !important;
+}
+.graph-recent .dd :is(.wthumb, .rnote, .rtype > img) {
+  width: 47px;
+  height: 70px;
+  flex: none;
+  object-fit: cover;
+}
+.graph-recent .dd .rnote svg {
+  width: 22px;
+  height: 22px;
+}
+.graph-recent .dd .recent-nm {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-size: 14px;
+  text-align: left;
+}
+/* นามสกุลเป็นแถบล่างในกล่องเดียวกับปกหรือไอคอน ไม่ต่อข้างแล้วชิดขอบ (BUGS ข้อ 926) */
+.graph-recent .dd .rtype {
+  position: relative;
+  width: 47px;
+  height: 70px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.graph-recent .dd .rtype > .rnote {
+  box-sizing: border-box;
+  padding-bottom: 18px;
+}
+.graph-recent .dd .rtype > .rext {
+  position: absolute;
+  inset: auto 0 0;
+  height: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--accent-ink) 88%, transparent);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+/* รายการเลือกแทร็กของหน้าบิตเรต ไม่มีปก คงขนาดเตี้ย */
+.graph-recent.slim .dd {
   min-height: 42px;
   padding: 6px 12px;
+}
+.graph-recent.slim .dd .rnote {
+  width: 18px;
+  height: 27px;
+}
+.graph-recent.slim .dd .rnote svg {
+  width: 14px;
+  height: 14px;
 }
 /* รายการเปิดล่าสุด ปุ่มเปิดกับปุ่มกากบาทเอาออก (คิว 7) */
 .recentrow {

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<title>ไล่โทนปุ่ม 10 แบบ</title>
+<!-- สีพื้น เส้น ตัวหนังสือ มุมโค้ง ความสูงปุ่ม มาจากโทนโรสควอตซ์กับ src/styles/app/controls.css (BUGS ข้อ 863.4) -->
+<link rel="stylesheet" href="/node_modules/@fontsource/sarabun/thai-400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/sarabun/thai-600.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/sarabun/thai-700.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/sarabun/latin-400.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/sarabun/latin-600.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/sarabun/latin-700.css" />
+<link rel="stylesheet" href="/src/styles/app.css" />
+<style>
+  :root { --win: #fff; --win2: #faf0f2; --line: #f0e1e5; --txt: #3a1d29; --txt2: #6c4a57; --txt3: #86636f; --accent: #a8436a; --accent-d: #8f3558; --accent-soft: #f7e4ea; --accent-ink: #8f3558; }
+  html, body { margin: 0; height: auto; overflow: auto; background: #f7e4ea; font-family: Sarabun, sans-serif; color: var(--txt); }
+  main { width: 1280px; box-sizing: border-box; margin: 0 auto; padding: 16px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  h1 { grid-column: 1 / -1; font-size: 18px; margin: 0; }
+  section { background: var(--win); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .top b { font-size: 15px; } .top .small { margin-left: auto; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  section .btn-main { background: var(--g) border-box; } section .btn-main:hover { background: var(--g) border-box; filter: brightness(0.9); }
+  section .switch.on { background: var(--g); }
+</style>
+</head>
+<body>
+<main><h1>ไล่โทนปุ่มเข้ม 10 แบบ บอกเลขแบบที่ชอบได้เลย</h1></main>
+<script>
+const TONES = [
+  ["ไวน์ไปกุหลาบ", 135, "#742a4b", "#bd4a78"],
+  ["ไวน์ไปพีช", 135, "#772847", "#c14f50"],
+  ["บอร์โดซ์ไปชมพูสด", 135, "#57142f", "#c93a70"],
+  ["กุหลาบไปคอรัล", 135, "#9a3462", "#c8513f"],
+  ["กุหลาบไปทองแดง", 135, "#94355a", "#a96327"],
+  ["ไวน์ไปทองกุหลาบ", 135, "#6f2542", "#ad6157"],
+  ["ราสป์เบอร์รีไปบานเย็น", 135, "#8a1c4c", "#cb3d8b"],
+  ["สว่างบนเข้มล่าง เฉดเดียว", 180, "#bf4d7b", "#7f2c4d"],
+  ["เงามุก เข้มริมสว่างกลาง", 115, "#7a2a4b", "#bf4d7b", "#7a2a4b"],
+  ["กุหลาบไปไวน์ กลับด้าน", 135, "#bf4d7b", "#6f2542"],
+];
+const lum = (h) => { const f = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+const main = document.querySelector("main");
+TONES.forEach(([name, deg, ...cs], i) => {
+  const s = document.createElement("section"), low = Math.min(...cs.map((c) => 1.05 / (lum(c) + 0.05)));
+  s.style.setProperty("--g", `linear-gradient(${deg}deg, ${cs.join(", ")})`);
+  s.dataset.low = low.toFixed(1);
+  s.innerHTML = `<div class="top"><b>แบบ ${i + 1} ${name}</b><span class="small">ตัวหนังสือขาวชัด ${low.toFixed(1)} เท่า</span></div>
+    <div class="row"><button class="btn btn-sm btn-main">จับคู่ปกที่มั่นใจทั้งหมด (2)</button><button class="btn btn-sm btn-ghost">เลือกหลายเรื่อง</button><button class="btn btn-main">บันทึก</button><span class="switch on" style="display:inline-block"></span></div>
+    <div class="row">${["MGStage", "FANZA", "r18.dev", "JavBus", "pacopacomama"].map((x) => `<button class="btn btn-sm btn-main">${x}</button>`).join("")}</div>`;
+  main.append(s);
+});
+</script>
+</body>
+</html>

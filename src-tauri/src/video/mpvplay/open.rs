@@ -63,20 +63,9 @@ fn cs(s: &str) -> CString {
     CString::new(s.replace('\0', "")).unwrap_or_default()
 }
 
-/// ที่อยู่ไฟล์ที่ยาวใกล้ 260 ตัวอักษร ใส่คำนำหน้า (แบบที่อยู่ยาวของ Windows) ให้ mpv เปิดได้ · สั้นกว่านั้นหรือไม่ใช่ไฟล์บนไดรฟ์ ส่งตามเดิม
-pub(super) fn long_arg(p: &str) -> String {
-    let b = p.as_bytes();
-    let drive =
-        b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/');
-    if p.encode_utf16().count() < 248 || !(drive || p.starts_with(r"\\")) || p.starts_with(r"\\?\")
-    {
-        return p.to_string();
-    }
-    let p = p.replace('/', r"\");
-    match p.strip_prefix(r"\\") {
-        Some(rest) => format!(r"\\?\UNC\{rest}"),
-        None => format!(r"\\?\{p}"),
-    }
+/// ที่อยู่ไฟล์ที่ยาวใกล้ 260 ตัวอักษร ใส่คำนำหน้าให้ mpv เปิดได้ (app/long_path.rs) · สั้นกว่านั้นหรือไม่ใช่ไฟล์บนไดรฟ์ ส่งตามเดิม
+fn long_arg(p: &str) -> String {
+    crate::app::long_path::prefixed(p).unwrap_or_else(|| p.to_string())
 }
 
 impl Mpv {

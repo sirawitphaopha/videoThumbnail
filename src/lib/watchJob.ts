@@ -19,7 +19,8 @@ export type WatchSt = {
   load: "idle" | "busy" | "ok" | "err";
   err: string;
   /** วินาทีที่อ่านตารางถึงกับความยาว ระหว่างอ่าน */
-  readTo: number; dur: number;
+  readTo: number;
+  dur: number;
   tracks: WatchTrack[];
   playing: boolean;
   /** เวลาที่ภาพอยู่ มิลลิวินาทีนับจากเฟรมแรก */
@@ -40,22 +41,66 @@ export type WatchSt = {
   seekReq: number;
 };
 
-let st: WatchSt = { movie: null, id: null, table: null, load: "idle", err: "", readTo: 0, dur: 0, tracks: [], playing: false, posMs: 0, startMs: 0,
-  rangeMode: false, range: null, volume: lsNum("watch-vol", 100), still: null, drop: 0, mpvErr: "", seekReq: 0 };
+let st: WatchSt = {
+  movie: null,
+  id: null,
+  table: null,
+  load: "idle",
+  err: "",
+  readTo: 0,
+  dur: 0,
+  tracks: [],
+  playing: false,
+  posMs: 0,
+  startMs: 0,
+  rangeMode: false,
+  range: null,
+  volume: lsNum("watch-vol", 100),
+  still: null,
+  drop: 0,
+  mpvErr: "",
+  seekReq: 0,
+};
 const subs = new Set<() => void>();
-export const setWatch = (p: Partial<WatchSt>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
+export const setWatch = (p: Partial<WatchSt>) => {
+  st = { ...st, ...p };
+  subs.forEach((f) => f());
+};
 export const getWatch = () => st;
-export const useWatchSt = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
+export const useWatchSt = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => st,
+  );
 
-function lsNum(k: string, d: number) { try { const v = Number(localStorage.getItem(k)); return Number.isFinite(v) && localStorage.getItem(k) != null ? v : d; } catch { return d; } }
-const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* จำไม่ได้ ใช้ค่านี้ถึงปิดโปรแกรม */ } };
+function lsNum(k: string, d: number) {
+  try {
+    const v = Number(localStorage.getItem(k));
+    return Number.isFinite(v) && localStorage.getItem(k) != null ? v : d;
+  } catch {
+    return d;
+  }
+}
+const lsSet = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* จำไม่ได้ ใช้ค่านี้ถึงปิดโปรแกรม */
+  }
+};
 
 const frCache = new WeakMap<VidTable, Framerate>();
 /** ตัวแปลงเวลากับเลขเฟรมของหนังที่เปิด (แบบ Aegisub) */
 export function watchRate(t: VidTable | null = st.table): Framerate | null {
   if (!t) return null;
   let f = frCache.get(t);
-  if (!f) { f = Framerate.times(t.times); frCache.set(t, f); }
+  if (!f) {
+    f = Framerate.times(t.times);
+    frCache.set(t, f);
+  }
   return f;
 }
 
@@ -64,14 +109,24 @@ export function watchRate(t: VidTable | null = st.table): Framerate | null {
 export const fileSec = (t: VidTable | null, ms: number) => Math.max(0, t ? (ms + t.base) / 1000 - t.start : ms / 1000);
 export const firstMs = (t: VidTable | null, sec: number) => (t ? sec * 1000 + t.start * 1000 - t.base : sec * 1000);
 
+/** ตารางเฟรมเพิ่งมา หนังยังหยุดอยู่ตรงที่สั่งเปิด ต้องปรับให้ตรงเฟรมไหม · 500 ms กว้างกว่าความคลาดของเวลาคร่าว ๆ */
+export const needsExact = (
+  s: Pick<WatchSt, "movie" | "table" | "playing" | "posMs" | "startMs">,
+  opened: string | null,
+) => !!s.table && !!s.movie && opened === s.movie && !s.playing && s.startMs > 0 && Math.abs(s.posMs - s.startMs) < 500;
+
 /* ---------------------------------------------------------------- เปิดหนัง */
 
 /** เปิดหนังในหน้าดูหนัง · startMs เวลาเริ่ม (ดูหนังตรงเฟรมจากหน้าเฟรม) · เรื่องเดิมที่เปิดอยู่แค่ย้ายเวลา */
 /** เปิดแล้วเล่นเลย ใช้ครั้งเดียวตอน mpv เปิดไฟล์ (BUGS ข้อ 270 พี่กันสั่ง "เราเปิดเล่นในชั้นหนัง มันควรเช่นเลย ไม่ใช่ต้องกดเล่นเอง") */
 let autoPlay = false;
 /** อ่านค่าโดยไม่ล้าง · ต้องล้างหลังเปิด mpv สำเร็จจริงเท่านั้น กัน StrictMode เรียก effect ซ้ำแล้วค่าหาย (BUGS ข้อ 651) */
-export function peekAutoPlay() { return autoPlay; }
-export function clearAutoPlay() { autoPlay = false; }
+export function peekAutoPlay() {
+  return autoPlay;
+}
+export function clearAutoPlay() {
+  autoPlay = false;
+}
 
 /** play เปิดแล้วเล่นเลย (กดดูหนังจากชั้นวาง) · ไม่ส่งคือเปิดแล้วหยุดไว้แบบเดิม (หน้าเฟรม คลังภาพ ดูตรงเฟรม) */
 export function watchOpen(movie: string, id: string | null = null, startMs = 0, play = false, fromStart = false) {
@@ -95,7 +150,23 @@ export function watchOpen(movie: string, id: string | null = null, startMs = 0, 
   if (vp >= 0) setWatch({ volume: vp });
   // เปลี่ยนเรื่อง ลบภาพตัวอย่างของเรื่องเดิม หน้าเฟรมยังเปิดเรื่องนั้นอยู่ไม่ลบ (BUGS ข้อ 175.72)
   dropTrick(st.movie, getGrab().movie === st.movie);
-  setWatch({ movie, id, table: null, load: "idle", err: "", readTo: 0, dur: 0, tracks: [], playing: false, posMs: startMs, startMs, range: null, still: null, drop: 0, mpvErr: "" });
+  setWatch({
+    movie,
+    id,
+    table: null,
+    load: "idle",
+    err: "",
+    readTo: 0,
+    dur: 0,
+    tracks: [],
+    playing: false,
+    posMs: startMs,
+    startMs,
+    range: null,
+    still: null,
+    drop: 0,
+    mpvErr: "",
+  });
   void loadTable();
 }
 
@@ -103,16 +174,33 @@ export function watchOpen(movie: string, id: string | null = null, startMs = 0, 
 function keepResume() {
   if (!st.movie) return;
   // ตารางเฟรมยังไม่มาก็จำ ใช้ความยาวจากไฟล์แทน เดิมปิดก่อนอ่านเวลาครบแล้วไม่จำ (BUGS ข้อ 682.2)
-  saveResume(st.movie, st.posMs, st.table ? st.table.times[st.table.times.length - 1] ?? 0 : st.dur * 1000);
+  saveResume(st.movie, st.posMs, st.table ? (st.table.times[st.table.times.length - 1] ?? 0) : st.dur * 1000);
 }
 // เล่นอยู่จำทุก 5 วินาที โปรแกรมปิดกลางเรื่องก็ยังดูต่อได้
-if (inApp) setInterval(() => { if (st.playing) keepResume(); }, 5_000);
+if (inApp)
+  setInterval(() => {
+    if (st.playing) keepResume();
+  }, 5_000);
 
 export function watchClose() {
   keepResume();
   // ปิดหนังแล้วลบภาพตัวอย่างที่ถอดไว้ หน้าเฟรมยังเปิดเรื่องเดียวกันอยู่ไม่ลบ (BUGS ข้อ 175.72 "ถ้าปิดหนังก็ลบเเคชไปเลย เปลือง")
   dropTrick(st.movie, getGrab().movie === st.movie);
-  setWatch({ movie: null, id: null, table: null, load: "idle", err: "", tracks: [], playing: false, posMs: 0, startMs: 0, range: null, still: null, drop: 0, mpvErr: "" });
+  setWatch({
+    movie: null,
+    id: null,
+    table: null,
+    load: "idle",
+    err: "",
+    tracks: [],
+    playing: false,
+    posMs: 0,
+    startMs: 0,
+    range: null,
+    still: null,
+    drop: 0,
+    mpvErr: "",
+  });
 }
 
 async function loadTable() {
@@ -123,10 +211,13 @@ async function loadTable() {
     const t = await vidApi.table(movie);
     if (st.movie === movie) setWatch({ table: t, load: "ok" });
   } catch (e) {
-    if (st.movie === movie) setWatch({ load: "err", err: String(e) === "stopped" ? "ปุ่มทีละเฟรมยังใช้ไม่ได้ ลองใหม่อีกครั้ง" : String(e) });
+    if (st.movie === movie)
+      setWatch({ load: "err", err: String(e) === "stopped" ? "ปุ่มทีละเฟรมยังใช้ไม่ได้ ลองใหม่อีกครั้ง" : String(e) });
   }
 }
-export const watchRetry = () => { if (st.movie && st.load !== "busy") void loadTable(); };
+export const watchRetry = () => {
+  if (st.movie && st.load !== "busy") void loadTable();
+};
 
 // หน้าโปรแกรมโหลดขึ้นใหม่ (โหมดพัฒนาโหลดหน้าใหม่) mpv ที่เปิดค้างจากหน้าเดิมยังแสดงทับอยู่ ปิดทิ้งก่อนครั้งเดียว (BUGS ข้อ 175.78)
 if (inApp) void vidApi.mpvStop(true).catch(() => {});
@@ -138,21 +229,45 @@ let listening = false;
 export function watchListen() {
   if (listening || !inApp) return;
   listening = true;
-  void listen<{ movie: string; t: number; dur: number }>("vid-table-progress", (e) => { if (e.payload.movie === st.movie && st.load === "busy") setWatch({ readTo: e.payload.t, dur: e.payload.dur }); });
+  void listen<{ movie: string; t: number; dur: number }>("vid-table-progress", (e) => {
+    if (e.payload.movie === st.movie && st.load === "busy") setWatch({ readTo: e.payload.t, dur: e.payload.dur });
+  });
 }
 
 /* ---------------------------------------------------------------- ช่วงที่เลือก */
 
-export function setRangeMode(v: boolean) { setWatch({ rangeMode: v, range: v ? st.range : null }); }
+export function setRangeMode(v: boolean) {
+  setWatch({ rangeMode: v, range: v ? st.range : null });
+}
 export const setRange = (r: Range | null) => setWatch({ range: r });
-export function setVolume(v: number) { lsSet("watch-vol", String(v)); setWatch({ volume: v }); }
+export function setVolume(v: number) {
+  lsSet("watch-vol", String(v));
+  setWatch({ volume: v });
+}
 
 /* ---------------------------------------------------------------- เปิดล่าสุด */
 
 const RECENT = "watch-recent";
-export function recentWatch(): string[] { try { const v = JSON.parse(localStorage.getItem(RECENT) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } }
-function remember(p: string) { lsSet(RECENT, JSON.stringify([p, ...recentWatch().filter((x) => x.toLowerCase() !== p.toLowerCase())].slice(0, 8))); }
-export function forgetWatch(p: string) { lsSet(RECENT, JSON.stringify(recentWatch().filter((x) => x !== p))); subs.forEach((f) => f()); }
+export function recentWatch(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function remember(p: string) {
+  lsSet(RECENT, JSON.stringify([p, ...recentWatch().filter((x) => x.toLowerCase() !== p.toLowerCase())].slice(0, 8)));
+}
+export function forgetWatch(p: string) {
+  lsSet(RECENT, JSON.stringify(recentWatch().filter((x) => x !== p)));
+  subs.forEach((f) => f());
+}
 
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ
-if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __watch: () => st, __watchOpen: watchOpen, __watchRange: (r: Range | null) => setWatch({ range: r, rangeMode: !!r }) });
+if (import.meta.env.DEV)
+  Object.assign(window as unknown as Record<string, unknown>, {
+    __watch: () => st,
+    __watchOpen: watchOpen,
+    __watchRange: (r: Range | null) => setWatch({ range: r, rangeMode: !!r }),
+  });

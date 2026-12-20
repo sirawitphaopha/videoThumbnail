@@ -151,6 +151,10 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "fonts.google.com/specimen/DM+Serif+Display",
         "https://fonts.google.com/specimen/DM+Serif+Display",
     ),
+    (
+        "fonts.google.com/specimen/Roboto",
+        "https://fonts.google.com/specimen/Roboto",
+    ),
     // ตัวเทสและตัวดูแลโค้ด (BUGS ข้อ 732.1)
     (
         "github.com/rust-lang/rust-clippy",

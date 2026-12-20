@@ -9,7 +9,16 @@ import { coverUrl, differs as differsOf, uncropped } from "./coverState";
 import AdultCropEditor from "./AdultCropEditor";
 import CoverOverAsk, { overPics, type OverSay } from "./CoverOverAsk";
 import { cutColumn } from "./cutImage";
-import { CROP_TURN_TIP, cropPatch, geoOfRec, imagesOf, partOfRec, VIEW_NOTE, type LocalCover } from "./coverParts";
+import {
+  CROP_FINE_TIP,
+  CROP_TURN_TIP,
+  cropPatch,
+  geoOfRec,
+  imagesOf,
+  partOfRec,
+  VIEW_NOTE,
+  type LocalCover,
+} from "./coverParts";
 import { fileInfo } from "./JavCoverCands";
 import type { SetOpen } from "./setCtx";
 
@@ -127,7 +136,7 @@ export function useCoverCard({ rec, local = [], wait = false, onChange, onView, 
     </button>
   );
   /** ยังไม่มีปกให้ใช้ ปุ่มที่ต้องมีปกก่อนบอกให้ครอป ไม่ขึ้นว่ายืนยันได้ (BUGS ข้อ 802) */
-  const noCover = uncropped(rec) ? "ยังไม่มีปก รูปนี้ไม่มีสัน กดครอปละเอียดหรือครอปและหมุนก่อน" : undefined;
+  const noCover = uncropped(rec) ? "ยังไม่มีปก รูปนี้ไม่มีสัน กดครอปละเอียดหรือครอป/แปลงรูปก่อน" : undefined;
   /** ปุ่มยืนยัน · จับคู่แล้วกดไม่ได้ ทั้งที่คนยืนยันเองและระบบจับคู่ให้ตอนมั่นใจ จนกว่าจะเปลี่ยนครอปหรือเปลี่ยนปก ฝั่ง Rust ล้างสถานะให้ตอนเปลี่ยน (BUGS ข้อ 748 761) */
   const confirmBtn = (size: number, patch?: () => Parameters<typeof confirm>[0], wait?: string) => {
     const done = rec.linked;
@@ -151,9 +160,9 @@ export function useCoverCard({ rec, local = [], wait = false, onChange, onView, 
     <>
       {btn(<IbCrop size={13} />, "ครอปละเอียด", () => setPixel(true), {
         main: !!noCover,
-        tip: "ลากขอบกรอบทีละจุดภาพ ซูมดูใกล้ ๆ ได้",
+        tip: CROP_FINE_TIP,
       })}
-      {btn(<IbRotR size={13} />, "ครอปและหมุน", openFull, { main: !!noCover, tip: CROP_TURN_TIP })}
+      {btn(<IbRotR size={13} />, "ครอป/แปลงรูป", openFull, { main: !!noCover, tip: CROP_TURN_TIP })}
     </>
   );
   /** หน้าต่างที่เปิดซ้อนจากการ์ดนี้ */
@@ -167,6 +176,7 @@ export function useCoverCard({ rec, local = [], wait = false, onChange, onView, 
           path={path}
           {...partOfRec(rec)}
           turn={rec.geo ?? undefined}
+          fresh={!rec.linked}
           onClose={() => setPixel(false)}
           onSave={(x, w, y, h) =>
             confirm(cropPatch(rec, { x, w, y, h }), `ครอปละเอียดและจับคู่ปก ${rec.code} แล้ว ระบบจำไว้เรียนรู้`)
@@ -177,6 +187,7 @@ export function useCoverCard({ rec, local = [], wait = false, onChange, onView, 
         <CropDialog
           key={full.path}
           info={full}
+          adult
           target="link"
           defaultFormat="png"
           defaultQuality={90}
@@ -190,7 +201,7 @@ export function useCoverCard({ rec, local = [], wait = false, onChange, onView, 
           onPickImage={() => toast({ kind: "info", title: "เปลี่ยนรูปได้จากปกจากทุกเว็บในการ์ด" })}
           onUse={(c) => {
             closeFull();
-            void confirm({ geo: c.geo }, `ครอปและหมุนแล้วจับคู่ปก ${rec.code}`);
+            void confirm({ geo: c.geo }, `ครอปแล้วจับคู่ปก ${rec.code}`);
           }}
         />
       )}

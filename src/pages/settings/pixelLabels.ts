@@ -51,6 +51,15 @@ export function drawLabels(
     if (!seen(px) || [f.left, f.right].some((e) => Math.abs(at(e) - at(px)) < APART)) return;
     tag(String(px), at(px), y, i ? "right" : "left", colors.mark);
   });
+  // ความกว้างสัน อยู่นอกรูประหว่างเลขขอบสองข้าง สันแคบกว่าข้อความขึ้นไปอีกแถว · ภาพเต็มช่องไม่มีที่นอกรูป ลงมาใต้เลข (BUGS ข้อ 879.7)
+  if (marks.length === 2) {
+    const [a, b] = marks.map((m) => Math.round(m * n.w)),
+      text = `สันกว้าง ${b - a} จุด`,
+      wide = Math.ceil(ctx.measureText(text).width) + PAD * 2,
+      up = y - H - 2;
+    const row = at(b) - at(a) >= wide + 4 || up < 2 ? y : up;
+    if (seen(a) && seen(b)) tag(text, (at(a) + at(b) - wide) / 2, row, "right", colors.mark);
+  }
   const x = Math.max(2, at(f.left) + 10);
   if (f.top > 0) tag(`บน ${f.top}`, x, v.oy + f.top * v.s + 6, "right", colors.frame);
   if (f.bottom < n.h) tag(`ล่าง ${f.bottom}`, x, v.oy + f.bottom * v.s - H - 6, "right", colors.frame);

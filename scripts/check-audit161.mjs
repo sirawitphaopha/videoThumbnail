@@ -747,7 +747,7 @@ T[35] = async (p, check) => {
   check("35 ป้ายเส้นในหน้ากราฟเป็นขีดบาง 14 × 2 ไม่ใช่สี่เหลี่ยมของตัวดูซับ · ตัวดูซับยังเป็นสี่เหลี่ยม", r.graphLine === "14px×2px" && r.graphFill === "12px×10px" && r.subSquare === "12px×12px", JSON.stringify(r));
 };
 T[152] = async (p, check) => {
-  const files = ["base", "layout", "controls", "widgets", "shelf", "pages", "graph", "viewer-settings", "graph-layout", "poster-crop", "spek-color", "convert-panel", "subs-misc", "line-stats", "settings-cards"];
+  const files = ["base", "layout", "controls", "widgets", "shelf", "pages", "graph", "viewer-settings", "graph-layout", "poster-crop", "spek-color", "convert-panel", "subs-misc", "line-stats", "settings-cards", "info-page"];
   let card = 0, cbx = 0;
   for (const f of files) { const t = await SRC(`src/styles/app/${f}.css`); card += (t.match(/^\.card \{\s*padding: 0;\s*\}/gm) ?? []).length; cbx += (t.match(/^\.cbx \{/gm) ?? []).length; }
   check("152 กฎ .card กับ .cbx ประกาศที่เดียว ไม่ซ้ำสองที่", card === 1 && cbx === 1, `card ${card} cbx ${cbx}`);

@@ -28,7 +28,8 @@ export function useBulkRun(first: () => Row[]) {
   const set = (i: number, r: Partial<Row>) => setRows((all) => all.map((x, j) => (j === i ? { ...x, ...r } : x)));
 
   // only = ดึงใหม่เฉพาะแถวนั้น ไม่สนสถานะกับช่องติ๊ก (BUGS ข้อ 584.204)
-  const run = async (only?: number) => {
+  // url = หน้าของคนที่ผู้ใช้เลือกเองตอนเจอหลายคน (BUGS ข้อ 911.1)
+  const run = async (only?: number, url?: string) => {
     stop.current = false;
     setRunning(true);
     let blocked = false;
@@ -44,11 +45,12 @@ export function useBulkRun(first: () => Row[]) {
       const r = rows[i];
       // เลือกรายคนได้ คนที่เอาติ๊กออกข้าม (BUGS ข้อ 584.194 พี่กัน "ขอเลือกรายคนได้")
       if (!take(r, i)) continue;
-      set(i, { ...EMPTY, state: "run" });
+      const keep = url ? { cands: r.cands, chosen: url } : {};
+      set(i, { ...EMPTY, ...keep, state: "run" });
       const at = { i: queue.indexOf(r.name) + 1, n: queue.length };
       try {
         // ขั้นตอนดึงตัวกลาง ใช้ร่วมกับปุ่มดึงของคนเดียว (src/lib/profileFetch.ts BUGS ข้อ 584.210)
-        const s = await readProfile(r.want, r.name, at, scan);
+        const s = await readProfile(r.want, r.name, at, scan, url);
         if (s.kind === "profile" && s.profile) {
           const v = judgeName(r.name, s.profile.kana, s.profile.roman, aliasRomans(s.profile)).verdict;
           // ลำดับสลับ บันทึกแล้วเรียงนามสกุลก่อน ใช้ชื่อโรมันของเว็บ ไม่มีก็กลับลำดับชื่อเดิม (ข้อ 584.189)
@@ -56,10 +58,11 @@ export function useBulkRun(first: () => Row[]) {
             state: "ok",
             profile: s.profile,
             verdict: v,
-            pick: SURE.includes(v),
+            // เลือกคนเองแล้ว ถือว่าแน่ใจ ติ๊กบันทึกให้
+            pick: !!url || SURE.includes(v),
             order: v === "swapped" ? s.profile.roman.trim() || flip(r.name) : undefined,
           });
-        } else if (s.kind === "many") set(i, { state: "many", cands: s.candidates.map((c) => c.name) });
+        } else if (s.kind === "many") set(i, { state: "many", cands: s.candidates });
         else set(i, { state: "none" });
       } catch (e) {
         set(i, { state: "err", msg: String(e) });

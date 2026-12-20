@@ -205,7 +205,7 @@ check("584.12 ไม่ได้เปิดมาจากเรื่องไ
 await p.evaluate(() => window.__pushTools({ code: "SDDE-484", busy: false, sniping: false, msg: null, pick: null }));
 await p.waitForTimeout(100);
 const tl = await p.evaluate(() => ({ code: document.querySelector("[data-web-tools]")?.dataset.webTools, grab: document.querySelector("[data-web-grab]")?.textContent.trim(), main: document.querySelector("[data-web-grab]")?.className.includes("btn-main"), region: document.querySelector("[data-web-region]")?.textContent.trim(), h: Math.round(document.querySelector("[data-browser-bar]").getBoundingClientRect().height) }));
-check("584.12 เปิดจากเรื่อง แถวเครื่องมือขึ้นรหัส ปุ่มอ่านทั้งหน้าเป็นปุ่มหลัก และปุ่มลากกรอบ แถบยังสูง 120", tl.code === "SDDE-484" && tl.grab === "อ่านทั้งหน้า เติมช่องที่ว่าง" && tl.main && tl.region === "ลากกรอบเลือกส่วน" && tl.h === 120, tl);
+check("584.12 เปิดจากเรื่อง แถวเครื่องมือขึ้นรหัส ปุ่มอ่านทั้งหน้าเป็นปุ่มหลัก และปุ่มลากกรอบ แถบยังสูง 120", tl.code === "SDDE-484" && tl.grab === "อ่านทั้งหน้า" && tl.main && tl.region === "ลากกรอบเลือกส่วน" && tl.h === 120, tl);
 await p.click("[data-web-grab]");
 await p.click("[data-web-region]");
 const sent = await p.evaluate(() => window.__emits.filter((e) => e[0] === "jav-web-do").map((e) => e[1].action));

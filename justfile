@@ -11,9 +11,27 @@ default:
 # ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · Rust กับหน้าจอคุยตรงกัน · clippy ต้องเป็นศูนย์ (ฐาน scripts/clippy-baseline.json) · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
 check: guard contract fmt-edit clippy test
 
-# เทสทั้งชุดก่อนสร้างตัวติดตั้ง check กับเทสหน้าจอทุกไฟล์ · ผ่านแล้วถึงสร้างได้ แก้โค้ดหลังจากนั้นต้องรันใหม่ (BUGS ข้อ 848)
-ready:
-    node scripts/tested.mjs run '{{just_executable()}}'
+# ── เทสตามระดับ (BUGS ข้อ 852) ตารางเต็มอยู่สกิล rust-guardrails ไฟล์ test-tools.md ข้อ 6 ──
+
+# เทสไฟล์ · แก้ไฟล์เสร็จรันทันที ดูเฉพาะไฟล์ที่แก้ เพิ่ม หรือแบ่ง
+test-file *args:
+    $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs file {{args}}
+
+# เทสหน้าจอ · แก้หน้าไหนเสร็จรันตัวตรวจของหน้านั้น ไม่ใส่ชื่อหน้าเลือกให้จากไฟล์ที่แก้ · รันจากแท็บ Terminal
+test-page *args:
+    $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs page {{args}}
+
+# เทสคอมมิต · ก่อน commit ทุกครั้ง ดูทั้งโปรเจกต์ ปิดโปรแกรมก่อน
+test-commit *args:
+    $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs commit {{args}}
+
+# เทสรุ่น · ก่อน commit ที่มีเลขรุ่น เทสคอมมิตบวกหน้าที่แก้ในรุ่นนั้นกับช่องโหว่ห้องสมุด ผ่านแล้วถึงสร้างตัวติดตั้งได้
+test-release *args:
+    $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs release {{args}}
+
+# เทสลึก · พี่กันสั่งก่อนไปนอนเท่านั้น ทุกอย่างที่เหลือ · เลือกบางอย่างได้ pages install code libs map mutants · failed รันเฉพาะที่ตกรอบก่อน
+test-deep *args:
+    $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs deep {{args}}
 
 # ราวกั้น Rust ตัวนับป้าย allow ต่อไฟล์ ไม่กี่วินาที
 guard:

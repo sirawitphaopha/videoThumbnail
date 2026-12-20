@@ -1,4 +1,5 @@
 /* การ์ดเรื่องออกใหม่หนึ่งเรื่องในหน้าดึงล่าสุด · แยกจาก JavLatest.tsx */
+import JavCode from "../../components/JavCode";
 import { useEffect, useState } from "react";
 import { javApi, thumbUrl, type JavMeta, type LatestItem } from "../../lib/api";
 import { actressLabel } from "../../lib/javMeta";
@@ -25,7 +26,13 @@ function Thumb(p: { it: LatestItem }) {
   }, [p.it.thumbUrl, p.it.code]);
   return (
     <div className="jl-thumb">
-      {src ? <img src={src} alt="" loading="lazy" draggable={false} /> : <span className="small">{p.it.code}</span>}
+      {src ? (
+        <img src={src} alt="" loading="lazy" draggable={false} />
+      ) : (
+        <span className="small">
+          <JavCode>{p.it.code}</JavCode>
+        </span>
+      )}
     </div>
   );
 }
@@ -67,7 +74,7 @@ export default function JavLatestCard(p: {
     >
       <Thumb it={it} />
       <div className="jl-code">
-        {it.code}
+        <JavCode>{it.code}</JavCode>
         {p.owned && <span className="javpill ok">มีในคลัง</span>}
         {it.date > today() && <span className="javpill warn">ยังไม่ออก</span>}
       </div>

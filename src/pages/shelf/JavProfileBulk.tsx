@@ -1,7 +1,7 @@
 /* ดึงประวัตินักแสดงทุกคนจาก minnano-av (BUGS ข้อ 584.119 พี่กัน "เอาตามเธอ เเต่ไม่เอาบันทึกอัตโนมัต มันต้องมี popup ขึ้นมาเหมือนหน้าดึงต่างๆ")
    โปรแกรมพาหน้าต่างเว็บไปหน้าของแต่ละคนเอง เว้นคนละราว 6 วินาที อ่านแล้วขึ้นในตาราง ยังไม่บันทึก
    ติ๊กเลือกคนที่จะบันทึก คนที่ตัวอ่านคานะยืนยันว่าชื่อตรงติ๊กไว้ให้ก่อน ที่เหลือพี่กันดูเอง แล้วกดบันทึก
-   เจอหลายคนชื่อคล้ายกันไม่เลือกให้ บอกรายชื่อไว้ · ติดด่าน Cloudflare หยุดรอให้ผ่านด่านในหน้าต่างเว็บก่อน */
+   เจอหลายคนชื่อคล้ายกันไม่เลือกให้ ขึ้นปุ่มให้กดดึงทีละคนเอง · ติดด่าน Cloudflare หยุดรอให้ผ่านด่านในหน้าต่างเว็บก่อน */
 import { useState } from "react";
 import Dialog from "../../components/Dialog";
 import { IcDownload } from "../../components/icons";
@@ -173,7 +173,10 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
                     );
                 }}
                 onRefetch={() => {
-                  if (!running) void run(i);
+                  if (!running) void run(i, r.chosen);
+                }}
+                onChoose={(url) => {
+                  if (!running) void run(i, url);
                 }}
                 onClear={() => set(i, { ...EMPTY, state: "wait", go: false })}
                 busy={running}

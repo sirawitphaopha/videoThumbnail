@@ -54,7 +54,7 @@ try {
   // ⑤ การ์ดชื่อนักแสดงที่สลับลำดับ (BUGS ข้อ 518) ชิปแต่ละคู่มีปุ่มแยก หรือขึ้นข้อความว่าไม่มี
   const sw = await q(`const c = document.querySelector("[data-jav-swapped]"); if (!c) return null;
     const chips = [...c.querySelectorAll("[data-swap-key]")];
-    return { chips: chips.length, btns: chips.filter((x) => x.querySelector("button.javchip-txt")).length, empty: c.textContent.includes("ไม่มีชื่อที่สลับลำดับในคลัง") };`);
+    return { chips: chips.length, btns: chips.filter((x) => x.querySelector("button.javchip-txt")).length, empty: c.textContent.includes("ไม่มีชื่อที่ต้องรวมในคลัง") };`);
   check("การ์ดชื่อนักแสดงที่สลับลำดับอยู่ในหัวข้อ", !!sw, JSON.stringify(sw));
   check("ชิปชื่อสลับทุกคู่มีปุ่มแยก หรือขึ้นข้อความว่าไม่มี", !!sw && (sw.chips ? sw.btns === sw.chips : sw.empty), JSON.stringify(sw));
 } finally {

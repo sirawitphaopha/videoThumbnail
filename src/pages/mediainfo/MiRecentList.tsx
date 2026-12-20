@@ -1,5 +1,6 @@
 /* รายการเปิดล่าสุดในหน้า MediaInfo ตอนยังไม่เปิดไฟล์ · ไฟล์ที่หายบอกตั้งแต่ก่อนกด
    แยกจาก MediaInfoPage.tsx ตอนแบ่งไฟล์ (BUGS ข้อ 841) เนื้อโค้ดเดิม */
+import RecentGrid from "../../components/RecentGrid";
 import { Film as LuFilm, Music as LuMusic, X as LuX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Swap } from "../../components/icons";
@@ -82,7 +83,7 @@ export default function MiRecentList({ recent, libOf, onOpen, onForget }: MiRece
   return (
     <>
       <div className="small">เปิดล่าสุด กดเพื่อดูอีกครั้ง และกดปุ่มกากบาทเพื่อเอาออกจากรายการ ไฟล์ในเครื่องไม่ถูกแตะ</div>
-      <div className="graph-recent" data-mi-recent>
+      <RecentGrid data-mi-recent>
         {recent.map((p) => {
           const nm = nameOf(p),
             mv = libOf(p),
@@ -117,17 +118,13 @@ export default function MiRecentList({ recent, libOf, onOpen, onForget }: MiRece
                     {audio ? (
                       <i className="rnote">{music}</i>
                     ) : th ? (
-                      <img
-                        src={thumbUrl(th) ?? ""}
-                        alt=""
-                        style={{ width: 18, height: 27, borderRadius: 3, objectFit: "cover" }}
-                      />
+                      <img src={thumbUrl(th) ?? ""} alt="" />
                     ) : (
                       <i className="rnote">{film}</i>
                     )}
                     {e && <span className="rext">{e.toUpperCase()}</span>}
                   </span>
-                  <span style={{ whiteSpace: "nowrap", minWidth: 0 }}>{nm.replace(/\.[^.]+$/, "")}</span>
+                  <span className="recent-nm">{nm.replace(/\.[^.]+$/, "")}</span>
                 </span>
                 {lost ? (
                   <span className="small lostmark" style={{ flex: "none" }}>
@@ -168,7 +165,7 @@ export default function MiRecentList({ recent, libOf, onOpen, onForget }: MiRece
             </div>
           );
         })}
-      </div>
+      </RecentGrid>
     </>
   );
 }

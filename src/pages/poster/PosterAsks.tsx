@@ -1,9 +1,9 @@
 /* หน้าต่างถามก่อนทำของหน้าใส่โปสเตอร์ ทิ้งแทร็กที่ใส่ MP4 ไม่ได้ ลบไฟล์เดิม หยุดงาน · แยกจาก PosterDialogs.tsx */
 import Dialog from "../../components/Dialog";
 import { CardIcon, Phr } from "../../components/ui";
-import { posterApi } from "../../lib/api/index";
+import { posterApi, thumbUrl } from "../../lib/api/index";
 import { fmtSize } from "../../lib/format";
-import { IbBack, IbNext, IbStop } from "../../components/icons";
+import { IbBack, IbNext, IbStop, IbTrash, IcClose } from "../../components/icons";
 import { baseName, kindWord, trackTitle } from "./parts";
 import type { PoCtx } from "./posterCtx";
 
@@ -98,7 +98,7 @@ export function AskDelete({ pg }: { pg: PoCtx }) {
           </>
         }
       >
-        <div style={{ fontSize: 14, lineHeight: 1.6 }}>
+        <div className="ask-txt">
           <Phr>เมื่อไฟล์ใหม่ตรวจผ่าน ไฟล์เดิมจะถูกย้ายไปถังขยะของ Windows</Phr>
           <br />
           <b>{movie ? baseName(movie.path) : ""}</b> ขนาด <span className="nw">{movie ? fmtSize(movie.size) : ""}</span>
@@ -130,7 +130,7 @@ export function AskDelete({ pg }: { pg: PoCtx }) {
           </>
         }
       >
-        <div style={{ fontSize: 14, lineHeight: 1.6 }}>
+        <div className="ask-txt">
           ลบไฟล์เดิม <b>{movie ? baseName(movie.path) : ""}</b> <Phr>หลังตรวจไฟล์ใหม่ผ่าน</Phr>
           <br />
           <Phr>กู้คืนได้จากถังขยะของ Windows จนกว่าจะล้างถังขยะ</Phr>
@@ -168,7 +168,7 @@ export function AskStop({ pg }: { pg: PoCtx }) {
         </>
       }
     >
-      <div style={{ fontSize: 14, lineHeight: 1.6 }}>
+      <div className="ask-txt">
         {runMode === "cover" ? (
           <>
             <Phr>ยังไม่ได้เปลี่ยนรูปแนบ หยุดตอนนี้</Phr> <Phr>{`ไฟล์เดิม ${movie ? baseName(movie.path) : ""} ไม่ถูกแตะ`}</Phr>
@@ -179,6 +179,58 @@ export function AskStop({ pg }: { pg: PoCtx }) {
             <Phr>{`ไฟล์เดิม ${movie ? baseName(movie.path) : ""} ไม่ถูกแตะ`}</Phr>
           </>
         )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** เอารูปออกจากการ์ด · ไม่ลบไฟล์ ไม่ยกเลิกการจับคู่ แค่ล้างรูปที่เตรียมไว้ในหน้านี้ (BUGS ข้อ 895) */
+export function AskClear({ pg }: { pg: PoCtx }) {
+  const { askClear, choice, paired, poster, setAskClear, setChoice, setPoster, setPosterErr, setUserCrop } = pg;
+  if (!poster || !choice) return null;
+  return (
+    <Dialog
+      open={askClear}
+      onClose={() => setAskClear(false)}
+      confirm
+      title="เอารูปออกจากหน้านี้"
+      width={500}
+      actions={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={() => setAskClear(false)}>
+            <IcClose size={13} />
+            ไม่เอาออก
+          </button>
+          <button
+            type="button"
+            className="btn btn-bad"
+            onClick={() => {
+              setAskClear(false);
+              setPoster(null);
+              setChoice(null);
+              setPosterErr(null);
+              setUserCrop(false);
+              posterApi.clear().catch(() => {});
+            }}
+            data-clear-ok
+          >
+            <IbTrash size={15} />
+            เอารูปออก
+          </button>
+        </>
+      }
+    >
+      <div className="unlinkbox">
+        <div className="unlinkbox-pics">
+          <img src={thumbUrl(choice.render.preview) ?? undefined} alt="รูปที่จะเอาออก" />
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{poster.name}</div>
+          <div className="small" style={{ fontSize: 13.5, color: "var(--txt2)", marginTop: 6 }}>
+            <div>กรอบที่ครอปไว้ในหน้านี้จะหาย</div>
+            <div>{choice === paired ? "ไฟล์รูปยังอยู่ที่เดิม และปกที่จับคู่กับหนังยังอยู่" : "ไฟล์รูปยังอยู่ที่เดิม ไม่ถูกลบ"}</div>
+          </div>
+        </div>
       </div>
     </Dialog>
   );

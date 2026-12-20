@@ -140,15 +140,15 @@ for (const [w, h] of [[1280, 800], [1920, 1160], [2544, 1383]]) {
 {
   const { p, errs } = await open(1600, 1000, { ...REC, x: 0.3, w: 0.5 });
   await p.waitForSelector("[data-pxc-help-kind]");
-  const say = () => p.evaluate(() => ({ t: document.querySelector("[data-pxc-help]").innerText, h: document.querySelector("[data-pxc-help]").getBoundingClientRect().height, path: window.__help?.path }));
+  const say = () => p.evaluate(() => ({ t: document.querySelector("[data-pxc-help]").innerText + " " + document.querySelector("[data-pxc-help-kind]").title, h: document.querySelector("[data-pxc-help]").getBoundingClientRect().height, path: window.__help?.path }));
   const one = await say();
   check("ตัวช่วยบอกว่ามีสัน มั่นใจกี่เปอร์เซ็นต์ ขอบอยู่จุดไหน", one.t.includes("ปกมีสัน มั่นใจ 99%") && one.t.includes(`สันจุด ${Math.round(0.475 * 2184)} ถึง ${Math.round(0.526 * 2184)}`), one);
-  await p.click('[data-pxc-help-put="ครอปตามสัน"]'); await p.waitForTimeout(200);
-  check("กดครอปตามสัน ขอบซ้ายไปที่ท้ายสัน ปุ่มกดซ้ำไม่ได้", (await val(p)) === Math.round(0.526 * 2184) && (await p.getAttribute('[data-pxc-help-put="ครอปตามสัน"]', "aria-disabled")) === "true", await val(p));
-  await p.click('[data-pxc-help-tell="no"]'); await p.waitForSelector('[data-pxc-help="noSpine"]');
+  await p.click('[data-pxc-help-put="ครอปอัตโนมัติ"]'); await p.waitForTimeout(1000);
+  check("กดครอปอัตโนมัติ ขอบซ้ายไปที่ท้ายสัน กดซ้ำได้ (BUGS ข้อ 879.3)", (await val(p)) === Math.round(0.526 * 2184) && (await p.getAttribute('[data-pxc-help-put="ครอปอัตโนมัติ"]', "aria-disabled")) !== "true", await val(p));
+  await p.click("[data-pxc-help-own]"); await p.waitForSelector('[data-pxc-help-put="ตามหน้า"]');
   const two = await say();
-  check("บอกว่าไม่มีสัน ขึ้นกรอบตามหน้ากับปกตั้งชิดขวา แผงสูงเท่าเดิม", two.t.includes("ตามหน้า") && two.t.includes("ปกตั้งชิดขวา") && Math.abs(two.h - one.h) <= 1, [one.h, two]);
-  await p.click('[data-pxc-help-put="ตามหน้า"]'); await p.waitForTimeout(200);
+  check("กดกำหนดเอง มีสามแบบ ตามสัน ตามหน้า ชิดขอบขวา แผงสูงเท่าเดิม (BUGS ข้อ 879.6)", ["ตามสัน", "ตามหน้า", "ชิดขอบขวา"].every((t) => two.t.includes(t)) && Math.abs(two.h - one.h) <= 1, [one.h, two]);
+  await p.click('[data-pxc-help-put="ตามหน้า"]'); await p.waitForTimeout(1000);
   check("กดตามหน้า กรอบไปที่หน้านักแสดง", (await val(p)) === Math.round(0.2 * 2184), await val(p));
   check("ทุกช่องในแผงขวาเนื้อไม่ล้น เส้นคั่นไม่ทับปุ่ม (BUGS ข้อ 811)", await p.evaluate(() => [...document.querySelectorAll("[data-cset] .pxc-side > .pxc-card")].every((c) => c.scrollHeight <= c.clientHeight + 1)));
   check("ตัวช่วยไม่มีข้อผิดพลาด", errs.length === 0, errs);

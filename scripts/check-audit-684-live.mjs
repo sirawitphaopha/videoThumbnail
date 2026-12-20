@@ -100,6 +100,7 @@ const change = async (file) => {
   const ok = await wait("document.querySelector('[data-crop] .cropbox')"); await js("window.__pickImage=undefined"); await sleep(700); return ok;
 };
 const detail = async (ms = 5000) => { await btn("ครอปละเอียด"); const ok = await wait("document.querySelector('[data-pxc]')", ms); await sleep(700); return ok; };
+// ปุ่มบันทึกกดได้เมื่อขยับกรอบแล้ว (BUGS ข้อ 882)
 const pxSave = async () => { await js("document.querySelector('[data-pxc-save]').click()"); await sleep(2600); };
 const nudge = async (edge, step, n) => { await js(`document.querySelector('[data-pxc-edge="${edge}"]').click()`); await sleep(80); for (let i = 0; i < n; i++) await js(`document.querySelector('[data-pxc-nudge="${step}"]').click()`); await sleep(120); };
 const item = async (no, fn) => { if (!want(no)) return; try { await fn(); } catch (e) { check(no, "ตัวตรวจทำได้จนจบ", false, String(e).slice(0, 200)); await esc(); } };

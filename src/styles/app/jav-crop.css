@@ -48,6 +48,10 @@
 .dlg-back:has([data-pxc]) {
   padding: 24px;
 }
+/* หน้าต่างครอปเกือบเต็มจอ ค่อย ๆ ชัดขึ้นแล้วกลางจอสว่าง มืด สว่าง เหมือนกะพริบ จึงขึ้นมาเต็มตั้งแต่เฟรมแรก (BUGS ข้อ 876.1) */
+.dlg:has([data-pxc], [data-crop]) {
+  animation: none;
+}
 .pxc-main {
   flex: 1;
   min-width: 0;
@@ -180,6 +184,17 @@
   padding: 6px;
   overflow: hidden;
 }
+/* หน้าครอปละเอียดบนจอสูง ปุ่มข้างบนห่างกันขึ้นพอประมาณ แถบดำรอบรูปตัวอย่างบางลงแต่ยังอยู่ รูปอยู่กลางช่อง
+   จอเตี้ยกว่า 900 จุดคงระยะเดิม (BUGS ข้อ 880.2 880.3) */
+.pxc-side:not(.cset *) > .pxc-card:not(.pxc-prevcard) {
+  --pxc-row: clamp(7px, calc((100vh - 900px) * 0.035 + 7px), 16px);
+  gap: var(--pxc-row);
+  padding-block: var(--pxc-row);
+}
+/* หัวแผงชิดบนเสมอขอบบนของรูป (BUGS ข้อ 883) */
+.pxc-side:not(.cset *) > .pxc-card:first-child:not(.pxc-prevcard) {
+  padding-top: 0;
+}
 button.pxc-prev {
   border: 0;
   cursor: zoom-in;
@@ -230,19 +245,80 @@ button.pxc-prev {
   color: var(--txt3);
   line-height: 1.55;
 }
-/* ตัวช่วยหาสัน (CropHelper.tsx · BUGS ข้อ 787.2) ผลสองบรรทัดกับแถวปุ่มสูงคงที่ กำลังดูรูปแล้วของข้างล่างไม่ขยับ */
+/* ตัวช่วยหาสัน (CropHelper.tsx · BUGS ข้อ 787.2 879) ปุ่มครบตั้งแต่แรก กำลังดูรูปแล้วของข้างล่างไม่ขยับ */
 .pxc-help-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 22px;
 }
-.pxc-help-say {
+.pxc-help-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pxc-help-now {
   display: flex;
-  flex-direction: column;
-  min-height: 36px;
-  color: var(--txt);
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  color: var(--txt2);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+.pxc-help-now.ok {
+  color: var(--accent-ink);
+}
+.pxc-actions[hidden] {
+  display: none;
+}
+/* กดแล้วไอคอนโบกกับแสงวิ่งผ่านปุ่มจนเส้นหยุด แล้วติ๊กเด้งขึ้น (BUGS ข้อ 879.8) */
+.pxc-actions .btn[data-run="1"] {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  background-image: linear-gradient(100deg, transparent 30%, var(--accent-soft) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: pxc-sheen 0.75s linear infinite;
+}
+.pxc-actions .btn[data-run="1"] svg {
+  animation: pxc-wave 0.375s ease-in-out infinite alternate;
+}
+.pxc-actions .btn[data-run="done"] svg {
+  color: var(--accent);
+  animation: pxc-done 0.3s ease-out;
+}
+@keyframes pxc-sheen {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+@keyframes pxc-wave {
+  from {
+    rotate: -18deg;
+  }
+  to {
+    rotate: 18deg;
+  }
+}
+@keyframes pxc-done {
+  from {
+    scale: 0.3;
+  }
+  60% {
+    scale: 1.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pxc-actions .btn[data-run],
+  .pxc-actions .btn[data-run] svg {
+    animation: none;
+  }
 }
 [data-pxc-help] .pxc-actions {
   min-height: 30px;

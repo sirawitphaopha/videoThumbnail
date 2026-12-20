@@ -163,7 +163,7 @@ const counts = await p.evaluate(() => ({
   badge: [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "นักแสดง")?.textContent ?? "",
 }));
 check("หัวหน้า นักแสดง (ที่ชอบ 1) กับป้ายตัวเลขเมนูซ้ายนับคนเดียว ไม่ใช่สองชื่อ (หัวหน้าเปลี่ยนตามข้อ 584.51)", counts.head.includes("นักแสดง (ที่ชอบ 1)") && /\D1$/.test(counts.badge.trim()), counts);
-check("การ์ดนับหนังทั้งสองชื่อ 2 เรื่อง สองค่าย", cards.length === 1 && /^2 เรื่อง/.test(cards[0].info ?? "") && cards[0].info.includes("Natural High") && cards[0].info.includes("Old Studio"), cards);
+check("การ์ดนับหนังทั้งสองชื่อ 2 เรื่อง สองค่าย", cards.length === 1 && (cards[0].info ?? "").startsWith("2 เรื่อง") && cards[0].info.includes("Natural High") && cards[0].info.includes("Old Studio"), cards);
 // นักแสดงอื่นในคลังที่ยังไม่กดหัวใจ ขึ้นกลุ่มของตัวเองพร้อมหัวใจเปล่า (BUGS ข้อ 583.6)
 const others = await p.evaluate(() => [...document.querySelectorAll("[data-jav-actresses-others] .javact-card")].map((c) => ({ name: c.querySelector(".javact-name")?.textContent, heart: c.querySelector("[data-jav-act-heart]")?.getAttribute("data-jav-act-heart") })));
 check("นักแสดงอื่นในคลังขึ้นกลุ่มแยก ไม่ซ้ำกับที่ชอบ หัวใจเปล่า", others.length >= 1 && others.every((o) => o.heart === "off" && o.name !== "Kurimiya Futaba"), others);
@@ -285,8 +285,6 @@ const pg = await p.evaluate(async () => {
   const noPhoto = cards.filter((c) => !c.querySelector(".javact-photo img, img")).length;
   const btn = document.querySelector("[data-jav-act-fetch-all]")?.textContent ?? "";
   cards[0]?.click(); await w(900);
-  // ปุ่มดูบนชั้นวางในแผงเอาออกแล้ว (BUGS ข้อ 584.120) ใช้ปุ่มดูหนังบนการ์ดแทน
-  cards[0]?.querySelector(".javact-acts .btn-main")?.click(); await w(900);
   const back = document.querySelector(".javact-back"); const tb = back?.closest(".topbar");
   const hb = back && [Math.round(back.getBoundingClientRect().top), Math.round(back.getBoundingClientRect().bottom), Math.round(tb.getBoundingClientRect().top), Math.round(tb.getBoundingClientRect().bottom)];
   const th = document.querySelector("[data-jav-actress-detail] .javact-mthumb");
@@ -309,18 +307,19 @@ const nw = await p.evaluate(async () => {
   const counts = [...document.querySelectorAll("[data-jav-act-count]")].map((e) => e.textContent);
   const dd = [...document.querySelectorAll("[data-jav-act-bar] button.dd")].map((b) => (b.getAttribute("aria-label") || "").split(/[ :]/)[0]);
   const btnTxt = [...document.querySelectorAll(".javact-acts .btn")].map((b) => b.textContent.trim());
+  const facts = [...document.querySelectorAll("[data-jav-act-facts]")].map((e) => e.scrollWidth <= e.clientWidth && e.textContent.trim() !== "");
   document.querySelector(".javact-card")?.click(); await w(900);
   const prof = document.querySelector("[data-jav-act-prof]")?.innerText ?? "";
   const a = document.querySelector("[data-jav-act-dname]"), b = document.querySelector(".brand .navtxt");
-  const same = !!a && !!b && getComputedStyle(a).fontFamily === getComputedStyle(b).fontFamily && getComputedStyle(a).color === getComputedStyle(b).color;
+  const same = !!a && !!b && getComputedStyle(a).fontFamily.startsWith("Roboto") && getComputedStyle(a).color === getComputedStyle(b).color;
   const panelBtns = [...document.querySelectorAll("[data-jav-actress-detail] button")].map((x) => x.textContent.trim());
-  return { cards, counts, dd, btnTxt, prof, same, panelBtns };
+  return { cards, counts, dd, btnTxt, facts, prof, same, panelBtns };
 });
 check("584.95 การ์ดทุกใบมีป้ายจำนวนเรื่อง", nw.counts.length === nw.cards && nw.counts.every((c) => /^\d+ เรื่อง$/.test(c)), nw.counts);
 check("584.106 แถบกรองมีช่องอายุ ส่วนสูง คัพ", ["กรองอายุ", "กรองส่วนสูง", "กรองคัพ"].every((x) => nw.dd.includes(x)), nw.dd);
-check("584.90 ปุ่มบนการ์ดเขียน ใส่รูปเอง ไม่มี เปลี่ยนรูป", nw.btnTxt.includes("ใส่รูปเอง") && !nw.btnTxt.some((x) => x.includes("เปลี่ยนรูป")), nw.btnTxt);
+check("917 การ์ดไม่มีปุ่มดูหนังกับใส่รูปเอง มีแถวอายุ สัดส่วน คัพ ส่วนสูงแถวเดียว ไม่ล้น", nw.btnTxt.length === 0 && nw.facts.length === nw.cards && nw.facts.every((x) => x), [nw.btnTxt, nw.facts]);
 check("584.94 แผงนักแสดงมีส่วนประวัติ ยังไม่ได้ดึงบอกให้กดดึง", nw.prof.startsWith("ประวัติ") && nw.prof.includes("ดึงประวัติ"), nw.prof);
-check("584.101 ชื่อในแผงฟอนต์และสีเดียวกับชื่อโปรแกรม", nw.same, nw.same);
+check("910 ชื่อในแผงนักแสดงเป็น Roboto สีเดียวกับชื่อโปรแกรมในเมนู", nw.same, nw.same);
 check("584.90 584.91 แผงไม่มีปุ่ม เปลี่ยนรูป", !nw.panelBtns.some((x) => x.includes("เปลี่ยนรูป")) && nw.panelBtns.includes("ใส่รูปเอง"), nw.panelBtns);
 
 check("ไม่มีข้อผิดพลาดในหน้า", errs.length === 0, errs);

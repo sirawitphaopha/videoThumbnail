@@ -4,8 +4,9 @@ import Dialog from "../../components/Dialog";
 import FullView from "../../components/FullView";
 import CropDialog from "../../components/CropDialog";
 import { LoadPill, Phr } from "../../components/ui";
-import { AskDelete, AskMp4, AskStop } from "./PosterAsks";
+import { AskClear, AskDelete, AskMp4, AskStop } from "./PosterAsks";
 import { FolderImages } from "./parts";
+import CropFine from "../../components/crop/CropFine";
 import type { PoCtx } from "./posterCtx";
 
 /** ชนิดไฟล์เริ่มต้นของหน้าต่างครอป ตามรูปต้นทาง PNG TIFF BMP WebP เริ่มที่ PNG · JPG เริ่มที่ JPG · ชนิดอื่นใช้ค่าตั้ง
@@ -23,6 +24,7 @@ export default function PosterDialogs({ pg }: { pg: PoCtx }) {
     cancelCrop,
     choice,
     cropOpen,
+    fineOpen,
     listOpen,
     loadPoster,
     loading,
@@ -33,6 +35,7 @@ export default function PosterDialogs({ pg }: { pg: PoCtx }) {
     setBig,
     setChoice,
     setCropOpen,
+    setFineOpen,
     setListOpen,
     setRunMore,
     setUserCrop,
@@ -72,6 +75,7 @@ export default function PosterDialogs({ pg }: { pg: PoCtx }) {
           key={poster.path}
           info={poster}
           start={choice}
+          movie={moviePath}
           defaultFormat={formatFor(poster.ext, (settings?.posterFormat ?? "jpg") as "jpg" | "png")}
           defaultQuality={settings?.jpgQuality ?? 90}
           onCancel={() => {
@@ -84,6 +88,18 @@ export default function PosterDialogs({ pg }: { pg: PoCtx }) {
             setCropOpen(false);
           }}
           onPickImage={loadPoster}
+        />
+      )}
+      {fineOpen && poster && choice && (
+        <CropFine
+          info={poster}
+          start={choice}
+          used
+          onClose={() => setFineOpen(false)}
+          onUse={(c) => {
+            setChoice(c);
+            setUserCrop(true);
+          }}
         />
       )}
       <FolderImages
@@ -109,6 +125,7 @@ export default function PosterDialogs({ pg }: { pg: PoCtx }) {
       <AskMp4 pg={pg} />
       <AskDelete pg={pg} />
       <AskStop pg={pg} />
+      <AskClear pg={pg} />
     </>
   );
 }

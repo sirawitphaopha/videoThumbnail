@@ -68,7 +68,7 @@ export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispat
         title="แก้รหัสได้ คลิกขวาเพื่อคัดลอกหรือวาง"
         data-jav-code
       >
-        <ThaiInput label={`รหัสของ ${r.movie.name}`} value={r.code} onChange={setCode} />
+        <ThaiInput className="jcode-in" label={`รหัสของ ${r.movie.name}`} value={r.code} onChange={setCode} />
       </div>
       <div style={{ marginTop: 3 }} className="jedit">
         <span className={"javpill " + (r.confidence === "exact" ? "ok" : "warn")}>

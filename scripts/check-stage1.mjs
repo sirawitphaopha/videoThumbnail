@@ -30,7 +30,7 @@ const css = (sel) => c.evaluate(`(() => {
   const el = document.querySelector(${JSON.stringify(sel)});
   if (!el) return null;
   const g = getComputedStyle(el), r = el.getBoundingClientRect();
-  return { w: Math.round(r.width), h: Math.round(r.height), bg: g.backgroundColor, color: g.color, border: g.borderTopColor,
+  return { w: Math.round(r.width), h: Math.round(r.height), bg: g.backgroundColor, grad: g.backgroundImage, color: g.color, border: g.borderTopColor,
            radius: g.borderTopLeftRadius, font: g.fontSize, weight: g.fontWeight, family: g.fontFamily, pad: g.padding,
            anim: g.animationName, trans: g.transitionDuration };
 })()`);
@@ -63,17 +63,21 @@ check("ปุ่มย่อ ขยาย ปิด กว้าง 46", TB.w ==
 const S = await css(".side");
 check("เมนูซ้ายกว้าง 200 พื้นขาว", S.w === 200 && S.bg === hex("#ffffff"), `${S.w}px ${S.bg}`);
 const NV = await css(".nav.on");
-check("เมนูที่เลือกพื้นชมพูอ่อน โค้ง 9 ขอบใน 9 10", NV.bg === hex("#f7e4ea") && NV.radius === "9px" && NV.pad === "9px 10px", `${NV.bg} ${NV.radius} ${NV.pad}`);
+check("เมนูที่เลือกเป็นแคปซูลไล่โทน ตัวหนังสือขาว (BUGS ข้อ 869)", NV.grad.startsWith("linear-gradient(100deg") && NV.color === hex("#ffffff") && NV.radius === "99px" && NV.pad.endsWith("14px"), `${NV.grad} ${NV.radius} ${NV.pad}`);
 const BODY = await c.evaluate("getComputedStyle(document.body).fontFamily + ' ' + getComputedStyle(document.body).fontSize + ' ' + document.fonts.check('15px Sarabun')");
 check("ฟอนต์ Sarabun 15 ฝังในโปรแกรม โหลดได้", BODY.includes("Sarabun") && BODY.includes("15px") && BODY.endsWith("true"), BODY);
 
 const BTN = {
-  main: ["#a8436a", "#ffffff", "#a8436a", "#8f3558", "#ffffff", "#8f3558"],
   ghost: ["#ffffff", "#3a1d29", "#e8cdd7", "#f8eff2", "#8f3558", "#d8a9bb"],
   ok: ["#e8f4ec", "#2c6e4a", "#a9dcc0", "#cdeedb", "#24653f", "#84c9a3"],
   bad: ["#ffffff", "#b04545", "#f1b7b7", "#fde5e5", "#953535", "#e48d8d"],
   wait: ["#fdf3dc", "#a8812e", "#f0d9a2", "#fbecc5", "#94680f", "#e8c77c"],
 };
+// ปุ่มหลักกับสวิตช์ไล่สองสี ตอนชี้ต้องเข้มขึ้น คือสีไล่ไม่เท่าเดิม (BUGS ข้อ 863 แบบ 7)
+const GRAD = `${hex("#8a1c4c")}, ${hex("#cb3d8b")}`;
+const { before: MB, after: MA } = await hovered("[data-btn=main]");
+check("ปุ่ม main สูง 38 โค้ง 9 ตัวหนังสือ 14 หนา 600 ไล่โทนสองสี", MB.h === 38 && MB.radius === "9px" && MB.font === "14px" && MB.weight === "600" && MB.grad.includes(GRAD) && MB.color === hex("#ffffff"), `${MB.h}px ${MB.radius} ${MB.grad} ${MB.color}`);
+check("ปุ่ม main ตอนชี้ยังไล่โทนและเข้มขึ้น ตัวหนังสือขาว", MA.grad.startsWith("linear-gradient") && MA.grad !== MB.grad && MA.color === hex("#ffffff"), MA.grad);
 for (const [k, [bg, fg, bd, hbg, hfg, hbd]] of Object.entries(BTN)) {
   const { before: b, after: a } = await hovered(`[data-btn=${k}]`);
   check(`ปุ่ม ${k} สูง 38 โค้ง 9 ตัวหนังสือ 14 หนา 600 สีตรงตามหน้าตาใหม่`,
@@ -110,7 +114,7 @@ const offTitle = await c.evaluate("document.querySelector('.seg-off').title");
 check("ปุ่มที่กดไม่ได้บอกเหตุผล", offTitle === "ขนาดปกใช้ได้ตอนดูแบบภาพปก", offTitle);
 
 const { before: SW, after: SWH } = await hovered("[data-part=controls] .switch.on");
-check("สวิตช์เปิด 44×26 สีเน้น ตอนชี้เข้มขึ้น", SW.w === 44 && SW.h === 26 && SW.bg === hex("#a8436a") && SWH.bg === hex("#8f3558"), `${SW.w}×${SW.h} ${SW.bg} → ${SWH.bg}`);
+check("สวิตช์เปิด 44×26 สีเน้น ตอนชี้เข้มขึ้น", SW.w === 44 && SW.h === 26 && SW.grad.includes(GRAD) && SWH.grad.startsWith("linear-gradient") && SWH.grad !== SW.grad, `${SW.w}×${SW.h} ${SW.grad} → ${SWH.grad}`);
 const { before: SO, after: SOH } = await hovered("[data-part=controls] .switch.off");
 check("สวิตช์ปิดสีชมพูจาง ตอนชี้เข้มขึ้น", SO.bg === hex("#ebd4dd") && SOH.bg === hex("#e2c0cd"), `${SO.bg} → ${SOH.bg}`);
 const before = await c.evaluate("document.querySelector('[data-part=controls] .switch.on').getAttribute('aria-checked')");
@@ -157,7 +161,7 @@ check("ปุ่มปิดตอนชี้พื้นแดงจาง", C
 await c.hover(".titlebar .ctl button.close"); await settle();
 await c.shotRect(`${OUT}/04-ชี้ปุ่มปิด.png`, 1100, 0, 180, 34); await c.move(...NEUTRAL);
 const { after: NVH } = await hovered(".nav:not(.on):not(.navtoggle)");
-check("เมนูที่ไม่ได้เลือก ตอนชี้พื้นชมพูจาง ตัวสีเน้น", NVH.bg === hex("#fbf1f4") && NVH.color === hex("#8f3558"), `${NVH.bg} ${NVH.color}`);
+check("เมนูที่ไม่ได้เลือก ตอนชี้พื้นชมพูจาง ตัวสีเน้น", NVH.grad.startsWith("linear-gradient") && NVH.color === hex("#8f3558"), `${NVH.grad} ${NVH.color}`);
 
 // ---------- ③ รายการกาง ----------
 await c.click("[data-part=dd-bottom] .dd"); await sleep(250);

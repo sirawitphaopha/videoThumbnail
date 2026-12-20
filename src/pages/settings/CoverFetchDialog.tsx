@@ -1,6 +1,7 @@
 /* หน้าต่างดึงปกใหม่ ใช้หน้าต่างเดียวกันทั้งดึงเรื่องเดียวและหลายเรื่อง (BUGS ข้อ 762 ถึง 762.3)
    เปิดตั้งแต่เริ่ม แถวละเรื่อง บอกว่าถึงเรื่องไหน ถามเว็บไหน ใช้เวลาเท่าไหร่ · ซ่อนได้ งานทำต่อ กดปุ่มดึงเปิดกลับ
    ปกที่ได้กับการ์ดปกจากทุกเว็บอยู่ CoverFetched.tsx */
+import JavCode from "../../components/JavCode";
 import { useEffect, useRef } from "react";
 import Dialog from "../../components/Dialog";
 import { clock, ElapsedClock } from "../../components/Elapsed";
@@ -43,7 +44,9 @@ function FetchRow({ x, i, r, ways }: { x: FetchItem; i: number; r: CoverRefetch;
       ) : (
         <>
           <span className="cfetch-name">
-            <b>{x.code}</b>
+            <b>
+              <JavCode>{x.code}</JavCode>
+            </b>
             <CoverCast rec={x.rec} />
           </span>
           <Result x={x} />

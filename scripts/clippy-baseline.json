@@ -1,5 +1,632 @@
 {
-  "note": "คำเตือน clippy ไม่ซ้ำต่อกฎ ห้ามเพิ่ม · node scripts/check-clippy.mjs --update",
-  "total": 0,
-  "warn": {}
+ "note": "คำเตือน clippy ไม่ซ้ำ รายไฟล์รายกฎ ห้ามเพิ่ม ทยอยเก็บจนเหลือศูนย์ (BUGS ข้อ 853) · node scripts/check-clippy.mjs --update",
+ "total": 431,
+ "files": {
+  "src/app/actlog.rs": {
+   "clippy::redundant_closure_for_method_calls": 6,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/actlog_view.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/app/boot.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/hashes.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/hashes_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/javmeta/actors.rs": {
+   "clippy::format_push_string": 2,
+   "clippy::needless_pass_by_value": 1
+  },
+  "src/app/javmeta/actress_profile_bulk.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/app/javmeta/actress_profile.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/javmeta/browser.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/javmeta/covers_keep.rs": {
+   "clippy::assigning_clones": 3
+  },
+  "src/app/javmeta/covers_prepare.rs": {
+   "clippy::assigning_clones": 4
+  },
+  "src/app/javmeta/covers.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/app/javmeta/fetch_cache.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/javmeta/fetch_extra.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/app/javmeta/fetch_files.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/javmeta/fetch_html.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/javmeta/fetch_json.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/app/javmeta/fetch_uncensored.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/app/javmeta/names.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/app/javmeta/names_seed.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/app/javmeta/names_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 6
+  },
+  "src/app/javmeta/nfo.rs": {
+   "clippy::format_push_string": 6
+  },
+  "src/app/javmeta/prefix.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/app/javmeta/rename_history.rs": {
+   "clippy::assigning_clones": 2,
+   "clippy::needless_pass_by_value": 2
+  },
+  "src/app/javmeta/rename.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/javmeta/tags_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/javmeta/uncensor.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/jobs.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/latest_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/library/mod.rs": {
+   "clippy::map_unwrap_or": 2,
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::assigning_clones": 3
+  },
+  "src/app/library/scan.rs": {
+   "clippy::map_unwrap_or": 5,
+   "clippy::assigning_clones": 5,
+   "clippy::needless_pass_by_value": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/library/tests.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/library/watch.rs": {
+   "clippy::needless_pass_by_value": 2
+  },
+  "src/app/outfile.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/app/precheck.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/store_clean.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/app/streams.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/tips.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/winutil.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/app/xml.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/app/xml_tests.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::format_push_string": 1
+  },
+  "src/audio/ape.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/audio/audiograph/cache.rs": {
+   "clippy::map_unwrap_or": 3,
+   "clippy::needless_pass_by_value": 1
+  },
+  "src/audio/audiograph/dsp.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/audio/audiograph/mod.rs": {
+   "clippy::map_unwrap_or": 4,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/audio/audiograph/overview.rs": {
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/audio/audiograph/play.rs": {
+   "clippy::map_unwrap_or": 2,
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/audio/audiograph/save.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/audio/audiograph/tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/audio/audiograph/tracks.rs": {
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/audio/convert/mod.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/audio/convert/run.rs": {
+   "clippy::redundant_closure_for_method_calls": 2,
+   "clippy::map_unwrap_or": 4,
+   "clippy::assigning_clones": 2
+  },
+  "src/audio/convert/tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/audio/delay.rs": {
+   "clippy::map_unwrap_or": 2,
+   "clippy::format_push_string": 1
+  },
+  "src/audio/encode/encoders.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/audio/encode/lossless.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/audio/encode/loud.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/audio/encode/mod.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/audio/encode/tests.rs": {
+   "clippy::needless_pass_by_value": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/audio/graphimg/mod.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/audio/graphimg/tests.rs": {
+   "clippy::needless_pass_by_value": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/audio/loudness.rs": {
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/cover/link/commands.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/cover/link/images.rs": {
+   "clippy::map_unwrap_or": 5
+  },
+  "src/cover/link/names.rs": {
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::map_unwrap_or": 2
+  },
+  "src/cover/link/pending.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/cover/link/rows/edit.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/cover/link/rows.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/cover/link/rows/thumbs.rs": {
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/cover/link/save.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/cover/link/tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/cover/pairs_tests.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/cover/poster/apply_cover.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/cover/poster/cover_plan.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/cover/poster/folder.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/cover/poster_image.rs": {
+   "clippy::needless_pass_by_value": 1,
+   "clippy::map_unwrap_or": 3
+  },
+  "src/cover/poster/oldcover_files.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/cover/poster/oldcover_files_tests.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/cover/poster/oldcover_list.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/cover/poster/oldcover.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/cover/poster/precheck.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/cover/rename_tests.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/grab/calc.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/grab/full.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/grab/hdr.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/grab/mod.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/grab/names.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/grab/save.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/grab/sheet.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/grab/trick.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/media/bitrate.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/media/chapters.rs": {
+   "clippy::format_push_string": 5
+  },
+  "src/media/check/mkvcheck_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/media/check/mod.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/media/check/scan.rs": {
+   "clippy::redundant_closure_for_method_calls": 2,
+   "clippy::map_unwrap_or": 5
+  },
+  "src/media/check/structure.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/media/encinfo.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/media/extract/mod.rs": {
+   "clippy::map_unwrap_or": 6
+  },
+  "src/media/extract/one.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/media/fileinfo.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::format_push_string": 1
+  },
+  "src/media/lang.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/media/mkvtree.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/media/probe.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/merge/apply.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/merge/args.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/merge/convaudio.rs": {
+   "clippy::explicit_into_iter_loop": 1,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/merge/cover.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/merge/inspect.rs": {
+   "clippy::explicit_iter_loop": 1,
+   "clippy::assigning_clones": 1
+  },
+  "src/merge/precheck.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/merge/run.rs": {
+   "clippy::map_unwrap_or": 6
+  },
+  "src/merge/tracks.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/binocr/db.rs": {
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/ocr/nocr/chars.rs": {
+   "clippy::explicit_iter_loop": 2
+  },
+  "src/ocr/nocr_lines.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/nocr_split.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/ocr/nocr_text/height.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/nocr_text/spaces.rs": {
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/ocr/nocr_train/optimize.rs": {
+   "clippy::redundant_closure_for_method_calls": 2,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/nocr_train/render.rs": {
+   "clippy::format_push_string": 1
+  },
+  "src/ocr/nocr_train.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/nocr_train_tests.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/ocr/ocrbreak/balance.rs": {
+   "clippy::redundant_closure_for_method_calls": 3
+  },
+  "src/ocr/ocrbreak/plain.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/ocrexport/doc.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::format_push_string": 1
+  },
+  "src/ocr/ocrexport/html.rs": {
+   "clippy::map_unwrap_or": 4,
+   "clippy::format_push_string": 4
+  },
+  "src/ocr/ocrexport.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/ocr/ocrexport_tests.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/ocrfix_list/spell_regex.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/ocrfix/lookup.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/ocrfix/mod.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/ocr/ocrfix/sentence.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/ocrfix/symbols.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/ocrfix/tests.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/ocrfix/words.rs": {
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/ocr/ocrfix_words.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::explicit_iter_loop": 1,
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/ocr/ocrfix_words_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/ocrjob/history.rs": {
+   "clippy::map_unwrap_or": 3
+  },
+  "src/ocr/ocrjob/inspect.rs": {
+   "clippy::map_unwrap_or": 5,
+   "clippy::assigning_clones": 1
+  },
+  "src/ocr/ocrjob/mod.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/ocrjob/session.rs": {
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::explicit_iter_loop": 2
+  },
+  "src/ocr/ocrjob/teach.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/ocrjob/tests.rs": {
+   "clippy::explicit_iter_loop": 2,
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/ocr/ocrmanual.rs": {
+   "clippy::assigning_clones": 1
+  },
+  "src/ocr/ocrprep_tests.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/ownocr.rs": {
+   "clippy::redundant_closure_for_method_calls": 2,
+   "clippy::assigning_clones": 1,
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/ocr/ownocr_tests.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/ownocr_thai.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/paddle_cache.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/paddle_dl.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/ocr/paddle.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::redundant_closure_for_method_calls": 2,
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/ocr/paddle_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/suspect.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/ocr/suspect_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/ocr/tesseract.rs": {
+   "clippy::assigning_clones": 1,
+   "clippy::map_unwrap_or": 3,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/subtitle/fonts.rs": {
+   "clippy::map_unwrap_or": 4,
+   "clippy::assigning_clones": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/subtitle/fonts_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/subtitle/imgconv/mod.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/imgconv/preview.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/subtitle/pgs/decode.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/pgs/engines.rs": {
+   "clippy::format_push_string": 3,
+   "clippy::map_unwrap_or": 3
+  },
+  "src/subtitle/pgs/picture.rs": {
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/subtitle/pgs/preview.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/pgs/segments.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/subtitle/pgs/sup.rs": {
+   "clippy::explicit_iter_loop": 1,
+   "clippy::map_unwrap_or": 2
+  },
+  "src/subtitle/pgs/tests.rs": {
+   "clippy::explicit_iter_loop": 2,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/subaudio.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/subtitle/subconv.rs": {
+   "clippy::format_push_string": 1,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/subdoc/audit_tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/subtitle/subdoc/autosave.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/subtitle/subdoc/convert.rs": {
+   "clippy::map_unwrap_or": 2,
+   "clippy::format_push_string": 5,
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/subtitle/subdoc/formats.rs": {
+   "clippy::redundant_closure_for_method_calls": 3,
+   "clippy::needless_pass_by_value": 1
+  },
+  "src/subtitle/subdoc/mod.rs": {
+   "clippy::map_unwrap_or": 4,
+   "clippy::redundant_closure_for_method_calls": 2
+  },
+  "src/subtitle/subdoc/tests.rs": {
+   "clippy::redundant_closure_for_method_calls": 3
+  },
+  "src/subtitle/subdoc/writer.rs": {
+   "clippy::format_push_string": 3,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/subshot.rs": {
+   "clippy::format_push_string": 2,
+   "clippy::map_unwrap_or": 3,
+   "clippy::needless_pass_by_value": 1
+  },
+  "src/subtitle/subshot_tests.rs": {
+   "clippy::explicit_iter_loop": 3,
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/subs/mod.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/subs/picture.rs": {
+   "clippy::map_unwrap_or": 6,
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::explicit_into_iter_loop": 1,
+   "clippy::explicit_iter_loop": 2
+  },
+  "src/subtitle/subs/text.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/subtitle/vobidx.rs": {
+   "clippy::map_unwrap_or": 1
+  },
+  "src/subtitle/vobsub.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::explicit_iter_loop": 1
+  },
+  "src/video/mpvtools.rs": {
+   "clippy::map_unwrap_or": 2
+  },
+  "src/video/mpvwatch.rs": {
+   "clippy::map_unwrap_or": 6
+  },
+  "src/video/vidframes.rs": {
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/video/vidframes/table.rs": {
+   "clippy::map_unwrap_or": 3,
+   "clippy::redundant_closure_for_method_calls": 1
+  },
+  "src/video/vidplay.rs": {
+   "clippy::map_unwrap_or": 1,
+   "clippy::redundant_closure_for_method_calls": 1
+  }
+ }
 }

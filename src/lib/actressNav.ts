@@ -13,3 +13,6 @@ export function takePendingActress(): string | null {
   pending = null;
   return name;
 }
+
+/** ชื่อที่ส่งมารออยู่ ยังไม่หยิบออก */
+export const peekPendingActress = () => pending;

@@ -22,6 +22,17 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|mcp__terminal__run_in_terminal",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/test-order-guard.mjs\"",
+            "timeout": 20,
+            "statusMessage": "ตรวจว่าพี่กันสั่งให้รันเทสหรือยัง"
+          }
+        ]
       }
     ]
   }

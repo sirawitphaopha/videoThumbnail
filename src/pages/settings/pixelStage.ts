@@ -220,11 +220,12 @@ export function drawStage(
   }
   drawLabels(ctx, { w: W, h: H }, n, f, v, marks, { mark: "#7ff0e2", frame: "#ffc2da" });
 }
-/** ปกที่จะได้ ขนาดจุดภาพจริง */
-export function drawResult(cv: HTMLCanvasElement, pic: Pic, f: Frame) {
+/** ปกที่จะได้ ขนาดจุดภาพจริง · quick ระหว่างเส้นกำลังวิ่ง วาดสูงไม่เกินเท่านี้ เฟรมไม่สะดุด */
+export function drawResult(cv: HTMLCanvasElement, pic: Pic, f: Frame, quick = Infinity) {
   const w = Math.max(1, f.right - f.left),
-    h = Math.max(1, f.bottom - f.top);
-  cv.width = w;
-  cv.height = h;
-  cv.getContext("2d")?.drawImage(pic, f.left, f.top, w, h, 0, 0, w, h);
+    h = Math.max(1, f.bottom - f.top),
+    k = Math.min(1, quick / h);
+  cv.width = Math.max(1, Math.round(w * k));
+  cv.height = Math.max(1, Math.round(h * k));
+  cv.getContext("2d")?.drawImage(pic, f.left, f.top, w, h, 0, 0, cv.width, cv.height);
 }

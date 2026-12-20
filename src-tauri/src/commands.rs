@@ -224,7 +224,7 @@ macro_rules! handlers {
             cover::link::commands::link_remove,
             cover::link::commands::link_open_row,
             cover::link::commands::link_cover_pick,
-            cover::link::commands::link_migrate,
+            cover::link::migrate::link_migrate,
             audio::convert::convert_probe,
             audio::convert::convert_size_probe,
             audio::convert::convert_cover,

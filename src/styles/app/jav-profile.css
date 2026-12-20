@@ -37,10 +37,8 @@
 /* พื้นสีเทาเว็บ ชมพูครอป แบบเดิมที่พี่กันชอบ แต่อยู่ใต้รูปไม่บัง (BUGS ข้อ 584.88 พี่กัน "เอาสีด้วยเซ้") */
 /* ชื่อนักแสดงในแผง สีกับฟอนต์เดียวกับชื่อโปรแกรมที่มุมซ้ายบน (BUGS ข้อ 584.101 · ฟอนต์ตามค่าตั้งชื่อโปรแกรม --name-font) */
 .javact-dname {
-  font-family: var(--name-font);
-  font-weight: var(--name-weight);
-  font-variation-settings: var(--name-var);
-  letter-spacing: 0.01em;
+  font-family: Roboto, Sarabun, sans-serif;
+  font-weight: 700;
   font-size: 18px;
   color: var(--accent-ink);
   white-space: nowrap;
@@ -681,15 +679,15 @@
   margin: 8px 0 10px;
 }
 /* ค่ายในแผงนักแสดง ป้ายสีฟ้า ไม่ใช่ปุ่ม (BUGS ข้อ 584.221) */
+.javact-reading {
+  color: var(--txt3);
+  margin-top: 1px;
+}
 .javact-studios {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-}
-.javact-studio {
-  font-size: 11.5px;
-  padding: 1px 7px;
 }
 /* ป้ายผลตรวจชื่อต่อท้ายตัวอ่านในแผงประวัติ (BUGS ข้อ 584.225) */
 .jav-namemark {
@@ -738,4 +736,19 @@
 .javact-alias-src.manual {
   color: var(--accent-ink, #9b2f5c);
   background: var(--accent-soft, #fbe7ef);
+}
+/* เจอหลายคนในหน้าต่างดึงประวัติ ปุ่มเลือกคนที่จะดึง คนที่เลือกอยู่พื้นสีอ่อน (BUGS ข้อ 911.1) */
+.jpb-cands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.jpb-cands > span {
+  width: 100%;
+}
+.jpb-cands .btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }

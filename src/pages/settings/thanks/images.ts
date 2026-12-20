@@ -16,6 +16,7 @@ const THANK_ICON: Record<string, string> = {
   Claude: "claude.svg",
   TypeScript: "typescript.svg",
   Vite: "vite.svg",
+  Lucide: "lucide.svg",
   "ห้องสมุด Rust อื่น ๆ": "rust.svg",
   ไอคอนในหน้านี้: "simpleicons.svg",
   "Bitrate Viewer": "bitrateviewer.ico",

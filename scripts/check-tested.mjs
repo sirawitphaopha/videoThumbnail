@@ -1,9 +1,10 @@
-// ตัวตรวจของตัวกันสร้างตัวติดตั้งก่อนเทสผ่าน scripts/tested.mjs (BUGS ข้อ 848)
+// ตัวตรวจของตัวกันสร้างตัวติดตั้งก่อนเทสรุ่นผ่าน scripts/tested.mjs (BUGS ข้อ 848 852)
 // รัน node scripts/check-tested.mjs · ทำในโปรเจกต์จำลองในโฟลเดอร์ชั่วคราว ไม่แตะผลเทสของจริง ไม่สร้างโปรแกรม
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { begin, finish } from "./lib/tested-state.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "check-tested-"));
 const put = (f, t) => {
@@ -24,10 +25,6 @@ const run = (args, env = {}) => {
   });
   return { code: r.status, out: r.stdout + r.stderr };
 };
-// ตัวแทน just กับ Vitest · ผ่านหรือตกตามไฟล์ fail-* และแก้โค้ดระหว่างเทสได้ตามไฟล์ edit-while
-const tool = (name) =>
-  `const fs = require("fs"); if (fs.existsSync("edit-while")) fs.writeFileSync("src/a.ts", "แก้ระหว่างเทส"); process.exit(fs.existsSync("fail-${name}") ? 1 : 0);`;
-
 try {
   for (const f of ["scripts/tested.mjs", "scripts/lib/tested-state.mjs"]) {
     mkdirSync(dirname(join(dir, f)), { recursive: true });
@@ -39,20 +36,19 @@ try {
   put("src/generated/lineStats.json", "1");
   put("docs/a.md", "เอกสาร");
   put(".gitignore", "src-tauri/target/\nnode_modules/\n");
-  put(
-    "node_modules/vitest/vitest.mjs",
-    `import { createRequire } from "node:module"; const require = createRequire(import.meta.url); ${tool("ui")}`,
-  );
-  put("check", tool("rust"));
   execFileSync("git", ["init", "-q"], { cwd: dir, windowsHide: true });
-  const ready = () => run(["run", process.execPath]);
+  /** เทสรุ่นหนึ่งรอบ · ผ่านครบไหม และมีใครแก้โค้ดระหว่างเทสไหม */
+  const ready = (ok = true, during = () => {}) => {
+    const t = begin(dir);
+    during();
+    return finish(dir, t, ok);
+  };
   const build = (env) => run(["check"], env);
 
   let r = build();
-  check("ยังไม่เคยเทส สร้างไม่ได้", r.code === 1 && r.out.includes("ยังไม่เคยรันเทส"), r.out);
+  check("ยังไม่เคยเทส สร้างไม่ได้", r.code === 1 && r.out.includes("ยังไม่เคยรันเทสรุ่น"), r.out);
   check("สร้างแบบลองในเครื่อง (--debug) ไม่โดนกัน", build({ TAURI_ENV_DEBUG: "true" }).code === 0);
-  r = ready();
-  check("เทสผ่านครบ จดผล", r.code === 0 && r.out.includes("สร้างตัวติดตั้งได้"), r.out);
+  check("เทสผ่านครบ ไม่มีไฟล์ถูกแก้ระหว่างเทส", ready().length === 0);
   check("เทสผ่านแล้วสร้างได้", build().code === 0);
 
   put("docs/a.md", "เอกสารใหม่");
@@ -78,21 +74,15 @@ try {
   check("ลบไฟล์หลังเทส สร้างไม่ได้", r.code === 1 && r.out.includes("src/a.ts"), r.out);
   put("src/a.ts", "หนึ่ง\nสอง\n");
 
-  for (const [kind, name] of [
-    ["rust", "เทส Rust"],
-    ["ui", "เทสหน้าจอ"],
-  ]) {
-    ready();
-    put(`fail-${kind}`, "");
-    const code = ready().code;
-    rmSync(join(dir, `fail-${kind}`));
-    r = build();
-    check(`${name} ตก สร้างไม่ได้ แม้รอบก่อนเคยผ่าน`, code === 1 && r.code === 1 && r.out.includes("ยังไม่ผ่าน"), r.out);
-  }
-  put("edit-while", "");
-  r = ready();
-  rmSync(join(dir, "edit-while"));
-  check("แก้โค้ดระหว่างเทส ผลรอบนั้นใช้ไม่ได้", r.code === 1 && build().code === 1, r.out);
+  ready();
+  ready(false);
+  r = build();
+  check("เทสตก สร้างไม่ได้ แม้รอบก่อนเคยผ่าน", r.code === 1 && r.out.includes("ยังไม่ผ่าน"), r.out);
+  ready();
+  begin(dir);
+  check("หยุดกลางทาง สร้างไม่ได้ แม้รอบก่อนเคยผ่าน", build().code === 1);
+  const moved = ready(true, () => put("src/a.ts", "แก้ระหว่างเทส"));
+  check("แก้โค้ดระหว่างเทส ผลรอบนั้นใช้ไม่ได้ และบอกชื่อไฟล์", moved.includes("src/a.ts") && build().code === 1, moved.join(" "));
 
   const conf = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")).build;
   check(

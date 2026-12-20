@@ -2,134 +2,618 @@
    แยกจาก app.css ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 8.3) ย้ายมาทั้งก้อน กฎไม่เปลี่ยน ลำดับใน app.css ตามลำดับเดิม */
 /* ---------- ปุ่ม ---------- */
 .btn {
-  height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
-  border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
-  transition: background-color .15s, color .15s, border .15s;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border 0.15s;
 }
-.btn-main { background-color: var(--accent); color: #fff; border: 1px solid var(--accent); }
-.btn-main:hover { background-color: var(--accent-d); color: #fff; border: 1px solid var(--accent-d); }
-.btn-ghost { background-color: #fff; color: var(--txt); border: 1px solid #e8cdd6; }
-.btn-ghost:hover { background-color: #faedf1; color: var(--accent-ink); border: 1px solid #d8a9b9; }
-.btn-ok { background-color: var(--ok-soft); color: var(--ok-ink); border: 1px solid #a9dcc0; }
-.btn-ok:hover { background-color: #cdeedb; color: #24653f; border: 1px solid #84c9a3; }
-.btn-bad { background-color: #fff; color: var(--bad-ink); border: 1px solid #f1b7b7; }
-.btn-bad:hover { background-color: var(--bad-soft); color: #953535; border: 1px solid #e48d8d; }
-.btn-danger { background-color: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--line-s); }
-.btn-danger:hover { background-color: color-mix(in srgb, var(--accent) 16%, var(--accent-soft)); color: var(--accent-ink); border: 1px solid var(--accent); }
-.btn-wait { background-color: #fdf3dc; color: #a8812e; border: 1px solid #f0d9a2; cursor: not-allowed; }
-.btn-wait:hover { background-color: #fbecc5; color: #94680f; border: 1px solid #e8c77c; }
-.btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
-.btn-lg { height: 44px; }
+/* ปุ่มสีเข้มไล่โทนเฉียง ต้นเข้มปลายสว่างสด เห็นว่าไล่โทนชัด ตัวหนังสือขาวยังอ่านได้ (BUGS ข้อ 863)
+   พี่กันเลือกจาก 10 แบบ ราสป์เบอร์รีไปบานเย็น (ข้อ 863.4 · docs/mockups/button-tones.html) โทนอื่นใช้ระยะห่างเดียวกันจาก accent ของตัวเอง */
+:root {
+  --btn-a: oklch(from var(--accent) calc(l - 0.1) calc(c * 1.1) calc(h + 3));
+  --btn-b: oklch(from var(--accent) calc(l + 0.02) calc(c * 1.3) calc(h - 11));
+}
+.btn-main {
+  background: linear-gradient(135deg, var(--btn-a), var(--btn-b)) border-box;
+  color: #fff;
+  border: 1px solid transparent;
+}
+.btn-main:hover {
+  background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--btn-a) 88%, #000),
+      color-mix(in oklab, var(--btn-b) 88%, #000)
+    )
+    border-box;
+  color: #fff;
+  border: 1px solid transparent;
+}
+.btn-ghost {
+  background-color: #fff;
+  color: var(--txt);
+  border: 1px solid #e8cdd6;
+}
+.btn-ghost:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+  border: 1px solid #d8a9b9;
+}
+.btn-ok {
+  background-color: var(--ok-soft);
+  color: var(--ok-ink);
+  border: 1px solid #a9dcc0;
+}
+.btn-ok:hover {
+  background-color: #cdeedb;
+  color: #24653f;
+  border: 1px solid #84c9a3;
+}
+.btn-bad {
+  background-color: #fff;
+  color: var(--bad-ink);
+  border: 1px solid #f1b7b7;
+}
+.btn-bad:hover {
+  background-color: var(--bad-soft);
+  color: #953535;
+  border: 1px solid #e48d8d;
+}
+.btn-danger {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid var(--line-s);
+}
+.btn-danger:hover {
+  background-color: color-mix(in srgb, var(--accent) 16%, var(--accent-soft));
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+}
+.btn-wait {
+  background-color: #fdf3dc;
+  color: #a8812e;
+  border: 1px solid #f0d9a2;
+  cursor: not-allowed;
+}
+.btn-wait:hover {
+  background-color: #fbecc5;
+  color: #94680f;
+  border: 1px solid #e8c77c;
+}
+.btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.btn-lg {
+  height: 44px;
+}
 .icon-btn {
-  width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 8px; border: 1px solid transparent; background-color: transparent; color: var(--txt2); cursor: pointer;
-  transition: background-color .15s, color .15s;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--txt2);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
-.icon-btn:hover { background-color: #f6e2e9; color: var(--accent-ink); }
+.icon-btn:hover {
+  background-color: #f6e2e9;
+  color: var(--accent-ink);
+}
 /* ปุ่มไอคอนที่กดไม่ได้ ใช้โทนเดียวกับปุ่มกดไม่ได้ (.btn-wait) ชี้แล้วยังเปลี่ยนสี บอกเหตุผลใน title */
-.icon-btn.off { color: #c9a35a; cursor: not-allowed; }
-.icon-btn.off:hover { background-color: #fdf3dc; color: #a8812e; }
+.icon-btn.off {
+  color: #c9a35a;
+  cursor: not-allowed;
+}
+.icon-btn.off:hover {
+  background-color: #fdf3dc;
+  color: #a8812e;
+}
 
 /* ปุ่มคู่ ปุ่มสาม */
-.seg { display: flex; border: 1px solid #e8cdd6; border-radius: 9px; overflow: hidden; flex: none; }
-.seg button { height: 34px; padding: 0 14px; border: 0; background-color: #fff; color: var(--txt2); font: inherit; font-size: 13.5px; cursor: pointer; transition: background-color .15s, color .15s; }
-.seg button + button { border-left: 1px solid #e8cdd6; }
+.seg {
+  display: flex;
+  border: 1px solid #e8cdd6;
+  border-radius: 9px;
+  overflow: hidden;
+  flex: none;
+}
+.seg button {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  background-color: #fff;
+  color: var(--txt2);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.seg button + button {
+  border-left: 1px solid #e8cdd6;
+}
 /* ไอคอนกับตัวหนังสือกึ่งกลางแนวเดียวกันทุกขนาดปุ่ม (พี่กันสั่ง 8 พ.ย. 2569 "icon เบี้ยว") */
-.seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.seg button svg { flex: none; display: block; }
-.seg button:hover { background-color: #faedf1; color: var(--accent-ink); }
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.seg button svg {
+  flex: none;
+  display: block;
+}
+.seg button:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
 /* ตัวหนาด้วยเงา ไม่เปลี่ยนน้ำหนักฟอนต์ ปุ่มจึงกว้างเท่าเดิมตอนสลับ ไม่ดันของข้าง ๆ */
-.seg button.on { background-color: var(--accent-soft); color: var(--accent-ink); text-shadow: .35px 0 0 currentColor; }
-.seg button.on:hover { background-color: #f8dde7; color: var(--accent-d); }
-.seg.sm button { height: 30px; padding: 0 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
-.seg-off button { color: #c9aab4; cursor: not-allowed; background-color: #f7f7f7; }
-.seg-off button:hover { background-color: #f9e9ee; color: #b8919e; }
-.seg-off button.on { color: #c9aab4; background-color: #f8e6ec; font-weight: 600; }
-.seg-off button.on:hover { background-color: #f6e0e7; color: #b8919e; }
+.seg button.on {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  text-shadow: 0.35px 0 0 currentColor;
+}
+.seg button.on:hover {
+  background-color: #f8dde7;
+  color: var(--accent-d);
+}
+.seg.sm button {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.seg-off button {
+  color: #c9aab4;
+  cursor: not-allowed;
+  background-color: #f7f7f7;
+}
+.seg-off button:hover {
+  background-color: #f9e9ee;
+  color: #b8919e;
+}
+.seg-off button.on {
+  color: #c9aab4;
+  background-color: #f8e6ec;
+  font-weight: 600;
+}
+.seg-off button.on:hover {
+  background-color: #f6e0e7;
+  color: #b8919e;
+}
 /* ปิดเฉพาะตัวเลือก สีเดียวกับทั้งแถวที่ปิด */
-.seg button.off { color: #c9aab4; cursor: not-allowed; background-color: #f7f7f7; }
-.seg button.off:hover { background-color: #f9e9ee; color: #b8919e; }
+.seg button.off {
+  color: #c9aab4;
+  cursor: not-allowed;
+  background-color: #f7f7f7;
+}
+.seg button.off:hover {
+  background-color: #f9e9ee;
+  color: #b8919e;
+}
 
 /* สวิตช์ */
-.switch { width: 44px; height: 26px; border-radius: 13px; flex: none; position: relative; cursor: pointer; border: 0; padding: 0; transition: background-color .15s; }
-.switch::after { content: ""; position: absolute; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(60,25,40,.3); transition: left .15s, right .15s; }
-.switch.on { background-color: var(--accent); }
-.switch.on::after { right: 3px; }
-.switch.on:hover { background-color: var(--accent-d); }
-.switch.off { background-color: #ebd4dc; }
-.switch.off::after { left: 3px; }
-.switch.off:hover { background-color: #e2c0cb; }
+.switch {
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  flex: none;
+  position: relative;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  transition: background-color 0.15s;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(60, 25, 40, 0.3);
+  transition:
+    left 0.15s,
+    right 0.15s;
+}
+.switch.on {
+  background: linear-gradient(135deg, var(--btn-a), var(--btn-b));
+}
+.switch.on::after {
+  right: 3px;
+}
+.switch.on:hover {
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--btn-a) 88%, #000),
+    color-mix(in oklab, var(--btn-b) 88%, #000)
+  );
+}
+.switch.off {
+  background-color: #ebd4dc;
+}
+.switch.off::after {
+  left: 3px;
+}
+.switch.off:hover {
+  background-color: #e2c0cb;
+}
 
 /* แถบเลื่อนค่า (ซูม คุณภาพ JPG) */
-.range { position: relative; height: 6px; border-radius: 3px; background: #eed8df; flex: 1; cursor: pointer; }
-.range i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; }
-.range b { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 2px solid var(--accent-d); box-shadow: 0 1px 3px rgba(60,25,40,.3); transition: background-color .15s, border-color .15s; }
+.range {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: #eed8df;
+  flex: 1;
+  cursor: pointer;
+}
+.range i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--accent);
+  border-radius: 3px;
+}
+.range b {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent-d);
+  box-shadow: 0 1px 3px rgba(60, 25, 40, 0.3);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
 /* แถบกดไม่ได้ จาง เคอร์เซอร์ห้าม (BUGS ข้อ 203.74) · กลุ่มแถบคู่ช่องพิมพ์ QualityRange */
-.range.off { cursor: not-allowed; opacity: .45; }
-.range.off:hover b { background: #fff; border-color: var(--accent-d); }
-.qrange { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 260px; }
-.qrange.off { cursor: not-allowed; }
-.qrange.off .qnum { opacity: .5; }
-.qrange.off .qnum input { cursor: not-allowed; }
+.range.off {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.range.off:hover b {
+  background: #fff;
+  border-color: var(--accent-d);
+}
+.qrange {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 260px;
+}
+.qrange.off {
+  cursor: not-allowed;
+}
+.qrange.off .qnum {
+  opacity: 0.5;
+}
+.qrange.off .qnum input {
+  cursor: not-allowed;
+}
 /* ขีดบอกขั้นใต้แถบ (BUGS ข้อ 203.72) */
-.range .rtick { position: absolute; top: 9px; width: 1px; height: 5px; margin-left: -0.5px; background: var(--txt3); opacity: .55; pointer-events: none; }
-.range:hover b { background: #faedf1; border-color: var(--accent-ink); }
+.range .rtick {
+  position: absolute;
+  top: 9px;
+  width: 1px;
+  height: 5px;
+  margin-left: -0.5px;
+  background: var(--txt3);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.range:hover b {
+  background: #faedf1;
+  border-color: var(--accent-ink);
+}
 
 /* ช่องติ๊ก ปุ่มเลือก */
-.chk { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
-.box { width: 20px; height: 20px; border-radius: 6px; flex: none; margin-top: 2px; display: flex; align-items: center; justify-content: center; border: 2px solid #e1bbc8; background: #fff; transition: background-color .15s, border-color .15s; }
-.box.on { background: var(--accent); border-color: var(--accent); }
-.chk:hover .box { border-color: var(--accent-d); }
-.chk:hover .box.on { background: var(--accent-d); }
-.radio { width: 20px; height: 20px; border-radius: 50%; flex: none; margin-top: 2px; border: 2px solid #e1bbc8; background: #fff; display: flex; align-items: center; justify-content: center; transition: border-color .15s; }
-.radio.on { border: 2px solid var(--accent); }
-.radio.on::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
-.chk:hover .radio { border-color: var(--accent-d); }
+.chk {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  cursor: pointer;
+}
+.box {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  flex: none;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #e1bbc8;
+  background: #fff;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.box.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.chk:hover .box {
+  border-color: var(--accent-d);
+}
+.chk:hover .box.on {
+  background: var(--accent-d);
+}
+.radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: none;
+  margin-top: 2px;
+  border: 2px solid #e1bbc8;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s;
+}
+.radio.on {
+  border: 2px solid var(--accent);
+}
+.radio.on::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.chk:hover .radio {
+  border-color: var(--accent-d);
+}
 /* ช่องติ๊ก .cbx ประกาศที่เดียวใน pages.css (AUDIT ข้อ 152 · เดิมชุดนี้ถูกชุดใน pages.css ทับทุกค่า แก้ตรงนี้แล้วไม่เห็นผล) */
 
 /* แถบความคืบหน้า */
-.bar { height: 10px; border-radius: 6px; background: #f5dde5; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; transition: width .2s ease; }
+.bar {
+  height: 10px;
+  border-radius: 6px;
+  background: #f5dde5;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 6px;
+  transition: width 0.2s ease;
+}
 
 /* ---------- ดรอปดาวน์ที่ทำเอง (ห้ามใช้ช่องเลือกของระบบกับข้อความไทย · form-input 6.12 ⑧) ---------- */
 .dd {
-  height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px;
-  border-radius: 9px; border: 1px solid var(--line); background-color: #fff; color: var(--txt); font: inherit; font-size: 14px;
-  cursor: pointer; overflow: hidden; transition: background-color .15s, border .15s;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background-color: #fff;
+  color: var(--txt);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background-color 0.15s,
+    border 0.15s;
   /* ปุ่มของระบบจัดตัวหนังสือกลางเป็นค่าตั้งต้น ต้นแบบชิดซ้าย */
   text-align: left;
 }
-.dd:hover { background-color: #faedf1; border: 1px solid #e2bfcb; }
-.dd span { white-space: nowrap; min-width: 0; }
+.dd:hover {
+  background-color: #faedf1;
+  border: 1px solid #e2bfcb;
+}
+.dd span {
+  white-space: nowrap;
+  min-width: 0;
+}
 /* กล่องชื่อที่ตัดท้ายเป็นจุดสามจุด (ไม่ใช่ปุ่มดรอปดาวน์ ปุ่มดรอปดาวน์ทำตามสกิล form-input ⑧ แล้ว) · หัว ไ ใ โ ของ Sarabun ยื่นเลยขอบซ้ายตัวเองราว 0.8 จุด
    กล่องตัดส่วนล้นทิ้งเลยตัดหัวหาย · เว้นที่ซ้าย 2 จุดแล้วดึงกลับ ตัวหนังสืออยู่ที่เดิม (พี่กันทัก 11 พ.ย. 2569 "หัว ไ ขาด" · "มึงกดวรรค 1 ทีก็จบแล้วปะ") */
-[style*="text-overflow: ellipsis"], .bn1, .runline .runtxt b, .runline .runl1, .runline .runl2, .fchip .nm, .lab span, .wavelg .lgnote,
-.psdchecks .psdck-txt, .cpcmp-grid .a, .cpcmp-grid .b, .avchip .nm, .lrow .en, .cqrow .nm, .cqrow .dt, .cmpchip .meta, .cmpchip .nm .nmtx,
-.brn-head > div:first-child, .pathline b, .lname .fn { padding-left: 2px; margin-left: -2px; margin-right: 2px; }
+[style*="text-overflow: ellipsis"],
+.bn1,
+.runline .runtxt b,
+.runline .runl1,
+.runline .runl2,
+.fchip .nm,
+.lab span,
+.wavelg .lgnote,
+.psdchecks .psdck-txt,
+.cpcmp-grid .a,
+.cpcmp-grid .b,
+.avchip .nm,
+.lrow .en,
+.cqrow .nm,
+.cqrow .dt,
+.cmpchip .meta,
+.cmpchip .nm .nmtx,
+.brn-head > div:first-child,
+.pathline b,
+.lname .fn {
+  padding-left: 2px;
+  margin-left: -2px;
+  margin-right: 2px;
+}
 /* margin-right 2 จุด คืนที่ที่ดึงไปทางซ้าย · กล่องที่กว้างตามชื่อ (เช่นชื่อไฟล์บนหน้ากราฟ) เดิมแคบกว่าชื่อ 2 จุด ท้ายชื่อล้นนิดเดียว
    ตัวจางท้ายชื่อยาวจึงจางทั้งที่ช่องเหลือเยอะ (BUGS ข้อ 146 พี่กันทัก 16 พ.ย. 2569 "ช่องชื่อตั้งยาว จะเบลอส่วนท้ายทำไม" · วัดได้ชื่อกว้าง 113 กรอบ 111) */
-.dd svg { flex: none; transition: transform .15s ease; }
-.dd[aria-expanded="true"] svg { transform: rotate(180deg); }
-.menu { background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 26px rgba(60,25,40,.18); padding: 6px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overscroll-behavior: contain; }
-.opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 7px; font-size: 14px; cursor: pointer; line-height: 1.6; border: 0; background-color: transparent; color: var(--txt); text-align: left; transition: background-color .15s, color .15s; }
-.opt:hover, .opt.hi { background-color: #faedf1; color: var(--accent-ink); }
-.opt.on { background-color: #fbe9ef; color: #8f2a4f; font-weight: 600; }
-.opt.on:hover, .opt.on.hi { background-color: #ead1d9; }
+.dd svg {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+.dd[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.menu {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 26px rgba(60, 25, 40, 0.18);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 99px;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1.6;
+  border: 0;
+  background-color: transparent;
+  color: var(--txt);
+  text-align: left;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+/* ข้อความยาวกว่ากล่องตัดท้ายด้วยจุด เครื่องหมายถูกยังอยู่ในแคปซูล (BUGS ข้อ 923.1) · เว้นซ้ายแล้วดึงกลับ หัว ไ ใ โ ไม่โดนเฉือน */
+.opt-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 2px;
+  margin-left: -2px;
+}
+.opt > svg {
+  flex: none;
+}
+/* ไฮไลต์ในดรอปดาวน์เป็นแคปซูลไล่โทนชุดเดียวกับเมนู ชี้สีจาง ตัวที่เลือกอยู่สีเข้มแบบปุ่มหลัก (BUGS ข้อ 923) */
+.opt:hover,
+.opt.hi {
+  background-image: var(--hover-tone);
+  color: var(--accent-ink);
+}
+.opt.on,
+.opt.on:is(:hover, .hi) {
+  background-image: linear-gradient(100deg, var(--btn-a), var(--btn-b));
+  color: #fff;
+  font-weight: 600;
+}
+.opt.on:is(:hover, .hi) {
+  background-image: linear-gradient(100deg, color-mix(in oklab, var(--btn-a) 72%, var(--btn-b)), var(--btn-b));
+}
+.opt.on .note {
+  color: rgba(255, 255, 255, 0.85);
+}
 /* คำสั้นท้ายแถว กับแถวและปุ่มดรอปดาวน์ที่เลือกไม่ได้ (ชี้แล้วขึ้นเหตุผล) · สีเดียวกับปุ่มแถวที่กดไม่ได้ (.seg-off) */
-.opt .note { margin-left: auto; color: var(--txt3); font-weight: 400; font-size: 12.5px; white-space: nowrap; }
-.opt.off { color: #c9aab4; cursor: not-allowed; }
-.opt.off:hover, .opt.off.hi { background-color: #f7f2f4; color: #b8919e; }
-.dd.off { color: #c9aab4; cursor: not-allowed; background-color: #f7f7f7; }
-.dd.off:hover { background-color: #f9e9ee; color: #b8919e; }
-.pop-in { animation: pop-in .12s ease-out; }
-@keyframes pop-in { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: 0 0; } }
+.opt .note {
+  margin-left: auto;
+  color: var(--txt3);
+  font-weight: 400;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.opt.off {
+  color: #c9aab4;
+  cursor: not-allowed;
+}
+.opt.off:hover,
+.opt.off.hi {
+  background-image: none;
+  background-color: #f7f2f4;
+  color: #b8919e;
+}
+.dd.off {
+  color: #c9aab4;
+  cursor: not-allowed;
+  background-color: #f7f7f7;
+}
+.dd.off:hover {
+  background-color: #f9e9ee;
+  color: #b8919e;
+}
+.pop-in {
+  animation: pop-in 0.12s ease-out;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
 /* ปุ่มล้างทั้งหมดแบบตัวหนังสือ ของชิ้นกลาง ClearAllBtn kind text ชิดขวาในแถวหัวข้อ (BUGS ข้อ 216 223 224) */
-.clear-text { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; border: 0; background: transparent; color: var(--accent-ink); font: inherit; font-size: 12.5px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
-.clear-text:hover:not(:disabled) { background: var(--win2); }
-.clear-text:disabled { color: var(--txt3); cursor: not-allowed; }
-.clear-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.clear-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.clear-text:hover:not(:disabled) {
+  background: var(--win2);
+}
+.clear-text:disabled {
+  color: var(--txt3);
+  cursor: not-allowed;
+}
+.clear-text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 /* หัวข้อเฟรมในหน้าตั้งค่า แถบคุณภาพยาว 320 เท่าแถบของหัวข้อกราฟเสียง (.imgslide) ไม่ยืดเต็มที่ว่าง (BUGS ข้อ 254)
    เว้นที่ทางขวาเท่าปุ่ม ⓘ กับระยะห่าง ช่องตัวเลขตรงแนวเดียวกับปุ่มของแถวที่มี ⓘ (BUGS ข้อ 255) */
-[data-setcard="frames"] [data-frames-row="quality"] .qrange { flex: none; min-width: 0; width: 390px; margin-right: 32px; }
+[data-setcard="frames"] [data-frames-row="quality"] .qrange {
+  flex: none;
+  min-width: 0;
+  width: 390px;
+  margin-right: 32px;
+}
 /* หัวข้อเฟรม ปุ่มเดี่ยวทุกปุ่มกว้างเท่าปุ่มเลือกโฟลเดอร์ ปุ่มที่ตั้งต้นกับลืมคำตอบขอบซ้ายตรงปุ่มเลือกโฟลเดอร์ของแถวที่เก็บ (BUGS ข้อ 255.1) */
-[data-setcard="frames"] :is([data-frames-pick], [data-frames-cache-pick], [data-frames-cache-reset], [data-frames-hdr-clear]) { width: 126px; box-sizing: border-box; justify-content: center; }
+[data-setcard="frames"]
+  :is([data-frames-pick], [data-frames-cache-pick], [data-frames-cache-reset], [data-frames-hdr-clear]) {
+  width: 126px;
+  box-sizing: border-box;
+  justify-content: center;
+}

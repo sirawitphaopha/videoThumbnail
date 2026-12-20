@@ -1,6 +1,7 @@
 /* แถวของเรื่องที่กำลังดึงกับเรื่องที่ได้ปกแล้ว ในหน้าต่างดึงปก (BUGS ข้อ 762.2 768) · แยกจาก CoverFetchDialog.tsx
    เรียงเหมือนกันทั้งสองแบบ การ์ดปกจากทุกเว็บ → ลูกศร → ปกที่ครอป แถวสูงเท่ากัน เปลี่ยนขั้นแล้วไม่ขยับ
    ถามเว็บ โครงการ์ดว่าง · โหลดรูปครบ การ์ดจริงขึ้น กรอบกวาดบนปกใบที่เลือก · ครอปเสร็จ กรอบหยุดที่ตำแหน่งจริง สันกับปกตั้งเลื่อนออกมา */
+import JavCode from "../../components/JavCode";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Elapsed from "../../components/Elapsed";
@@ -97,7 +98,9 @@ export function Fetching({ x, step }: { x: FetchItem; step: FetchStep | null }) 
   return (
     <>
       <div className="cfetch-info">
-        <b>{x.code}</b>
+        <b>
+          <JavCode>{x.code}</JavCode>
+        </b>
         <CoverCast rec={x.rec} />
         <span role="status" className="cfetch-step">
           <span>{now[0]}</span>
@@ -161,7 +164,9 @@ export function Fetched(p: FetchedProps) {
   return (
     <>
       <div className="cfetch-info">
-        <b>{x.code}</b>
+        <b>
+          <JavCode>{x.code}</JavCode>
+        </b>
         <CoverCast rec={x.rec} />
         <span className="cfetch-pills">
           <CoverPills rec={x.rec} />

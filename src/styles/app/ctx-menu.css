@@ -48,7 +48,7 @@
   gap: 10px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 99px;
   background-color: transparent;
   color: var(--txt);
   font: inherit;
@@ -60,11 +60,15 @@
     background-color 0.12s,
     color 0.12s;
 }
+/* ชี้แล้วไล่โทนจาง สีชุดเดียวกับเมนูซ้าย ขอบมนเป็นแคปซูลเท่ากัน ใช้กับเมนูคลิกขวาทุกที่ (BUGS ข้อ 891.1 891.2) */
 .mm-item:hover,
 .mm-item:focus-visible {
-  background-color: #faedf1;
+  background-image: var(--hover-tone);
   color: var(--accent-ink);
   outline: none;
+}
+.mm-item:not(.off):is(:hover, :focus-visible) :is(.mm-ic, .mm-more) {
+  color: var(--accent-ink);
 }
 .mm-ic {
   flex: none;
@@ -72,9 +76,6 @@
   display: inline-flex;
   justify-content: center;
   color: var(--txt2);
-}
-.mm-item:hover .mm-ic {
-  color: var(--accent-ink);
 }
 .mm-lbl {
   white-space: nowrap;
@@ -86,7 +87,8 @@
 .mm-item.off .mm-ic {
   color: #d6bcc5;
 }
-.mm-item.off:hover {
+.mm-item.off:is(:hover, :focus-visible) {
+  background-image: none;
   background-color: #f7f2f4;
   color: #b8919e;
 }

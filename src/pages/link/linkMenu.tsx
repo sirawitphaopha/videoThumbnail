@@ -9,21 +9,87 @@ import { useToast } from "../../components/Toasts";
 import { IbCrop, IbTick, IcCopy, IcPoster } from "../../components/icons";
 import { L } from "../../lib/ctxLabels";
 
-export function LinkRowMenu({ r, x, y, busyWhy, onClose, confirm, crop, change, skip }: { r: LinkRow; x: number; y: number; busyWhy: string | null; onClose: () => void; confirm: () => void; crop: () => void; change: () => void; skip: () => void }) {
+export function LinkRowMenu({
+  r,
+  x,
+  y,
+  busyWhy,
+  onClose,
+  confirm,
+  crop,
+  change,
+  skip,
+}: {
+  r: LinkRow;
+  x: number;
+  y: number;
+  busyWhy: string | null;
+  onClose: () => void;
+  confirm: () => void;
+  crop: () => void;
+  change: () => void;
+  skip: () => void;
+}) {
   const toast = useToast();
   const img = r.tall ?? r.wide;
   const saved = r.status === "saved";
   const noImg = img ? null : "แถวนี้ยังไม่มีรูป";
   const fail = (title: string) => (e: unknown) => toast({ kind: "bad", title, detail: String(e) });
-  const copy = (t: string, what: string) => copyText(t).then(() => toast({ kind: "ok", title: `คัดลอก${what}แล้ว`, detail: t })).catch(fail("คัดลอกไม่ได้"));
+  const copy = (t: string, what: string) =>
+    copyText(t)
+      .then(() => toast({ kind: "ok", title: `คัดลอก${what}แล้ว`, detail: t }))
+      .catch(fail("คัดลอกไม่ได้"));
   const groups: CtxItem[][] = [
-    [{ id: "confirm", label: L("confirm"), icon: <IbTick size={15} />, why: busyWhy ?? (saved ? "บันทึกแล้ว" : noImg), run: confirm },
-      { id: "crop", label: L("crop"), icon: <IbCrop size={15} />, why: busyWhy ?? (saved ? "บันทึกแล้ว" : noImg), run: crop },
-      { id: "change", label: L("change"), icon: <IcPoster size={15} />, why: busyWhy ?? (saved ? "บันทึกแล้ว" : null), run: change },
-      { id: "skip", label: L("skip"), icon: null, why: busyWhy ?? (saved ? "บันทึกแล้ว" : null), run: skip }],
-    [revealItem({ label: L("reveal2"), run: () => { api.revealMovie(r.movie).catch(fail("เปิดโฟลเดอร์ไม่ได้")); } }),
+    [
+      {
+        id: "confirm",
+        label: L("confirm"),
+        icon: <IbTick size={15} />,
+        why: busyWhy ?? (saved ? "บันทึกแล้ว" : noImg),
+        run: confirm,
+      },
+      {
+        id: "crop",
+        label: L("crop"),
+        icon: <IbCrop size={15} />,
+        why: busyWhy ?? (saved ? "บันทึกแล้ว" : noImg),
+        run: crop,
+      },
+      {
+        id: "change",
+        label: L("change"),
+        icon: <IcPoster size={15} />,
+        why: busyWhy ?? (saved ? "บันทึกแล้ว" : null),
+        run: change,
+      },
+      { id: "skip", label: L("skip"), icon: null, why: busyWhy ?? (saved ? "บันทึกแล้ว" : null), run: skip },
+    ],
+    [
+      revealItem({
+        label: L("reveal2"),
+        run: () => {
+          api.revealMovie(r.movie).catch(fail("เปิดโฟลเดอร์ไม่ได้"));
+        },
+      }),
       { id: "copyPath", label: L("copyPath3"), icon: <IcCopy size={15} />, run: () => copy(r.movie, "ที่อยู่ไฟล์หนัง") },
-      { id: "copyImg", label: L("copyImg"), icon: <IcCopy size={15} />, why: noImg, run: () => img && copy(img.path, "ที่อยู่รูป") }],
+      {
+        id: "copyImg",
+        label: L("copyImg"),
+        icon: <IcCopy size={15} />,
+        why: noImg,
+        run: () => img && copy(img.path, "ที่อยู่รูป"),
+      },
+    ],
   ];
-  return <CtxMenu menu="linkRow" title={r.title} x={x} y={y} groups={groups} onClose={onClose} attrs={{ "data-linkmenu": r.id }} />;
+  return (
+    <CtxMenu
+      menu="linkRow"
+      title={r.title}
+      x={x}
+      y={y}
+      groups={groups}
+      onClose={onClose}
+      attrs={{ "data-linkmenu": r.id }}
+    />
+  );
 }

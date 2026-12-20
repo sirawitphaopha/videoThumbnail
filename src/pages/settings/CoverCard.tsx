@@ -1,4 +1,5 @@
 /* การ์ดปกหนึ่งเรื่องในหน้าตรวจทานปก · แบบใหญ่ในหน้าต่างตั้งค่าปกอยู่ CoverSetup.tsx · แยกจาก SetAdultCovers.tsx (BUGS ข้อ 741) */
+import JavCode from "../../components/JavCode";
 import { createPortal } from "react-dom";
 import { IbSave } from "../../components/icons";
 import { CropFrame, SpinePair, useNatural } from "./coverParts";
@@ -28,7 +29,7 @@ export function CoverCard(p: CoverCardProps & { refetch: CoverRefetch; pick: Cov
       <div className="jcov-card" data-jcov={rec.code}>
         <PickOver rec={rec} pick={p.pick} />
         <div className="jcov-head">
-          <b>{rec.code}</b>
+          <JavCode>{rec.code}</JavCode>
           <span className="javpill warn">{rec.nowPrinting ? "ปกยังไม่ออก" : "ไม่มีปก"}</span>
           <RefetchOne rec={rec} r={p.refetch} />
         </div>
@@ -39,10 +40,10 @@ export function CoverCard(p: CoverCardProps & { refetch: CoverRefetch; pick: Cov
     );
   }
   return (
-    <div className="jcov-card" data-jcov={rec.code}>
+    <div className="jcov-card" data-jcov={rec.code} data-wait={nat ? undefined : ""}>
       <PickOver rec={rec} pick={p.pick} />
       <div className="jcov-head">
-        <b>{rec.code}</b>
+        <JavCode>{rec.code}</JavCode>
         <CoverPills rec={rec} />
         <RefetchOne rec={rec} r={p.refetch} />
       </div>

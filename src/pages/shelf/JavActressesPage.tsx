@@ -3,7 +3,17 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import SearchBox from "../../components/SearchBox";
 import { Seg } from "../../components/ui";
-import { IbBack, IcCoverL, IcCoverM, IcCoverS, IcLike, IcPoster, IcTall, IcWide, LIKE_PINK } from "../../components/icons";
+import {
+  IbBack,
+  IcCoverL,
+  IcCoverM,
+  IcCoverS,
+  IcLike,
+  IcPoster,
+  IcTall,
+  IcWide,
+  LIKE_PINK,
+} from "../../components/icons";
 import { useToast } from "../../components/Toasts";
 import { api, type Movie } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
@@ -17,26 +27,28 @@ import { JavGrid } from "./JavGrid";
 import { ShelfTable } from "./ShelfTable";
 import JavActressesView from "./JavActressesView";
 import JavActressDetail from "./JavActressDetail";
-import { ACTRESS_SELECT_EVENT, takePendingActress } from "../../lib/actressNav";
+import { ACTRESS_SELECT_EVENT, peekPendingActress, takePendingActress } from "../../lib/actressNav";
 import { useTtlAlign } from "./useTtlAlign";
 
 const NO_FAVS: string[] = [];
-export default function JavActressesPage(p: {
-  onOpenMovie: (id: string) => void;
-  onPage: (pg: "settings") => void;
-}) {
+export default function JavActressesPage(p: { onOpenMovie: (id: string) => void; onPage: (pg: "settings") => void }) {
   const { settings, update } = useSettings();
   const { movies: allMovies } = useLibrary();
   const jav = useJavMeta();
   const toast = useToast();
 
   const [query, setQuery] = useState("");
-  const [selActress, setSelActress] = useState<string | null>(null);
+  const [selActress, setSelActress] = useState<string | null>(peekPendingActress);
   // ตั้งชื่ออื่นเป็นชื่อหลักแล้ว แผงพาไปชื่อใหม่ (BUGS ข้อ 584.188 JavMainNames.tsx)
   useEffect(() => {
-    const on = (e: Event) => { const n = (e as CustomEvent<string>).detail; if (n) { setSelActress(n); takePendingActress(); } };
-    const pending = takePendingActress();
-    if (pending) setSelActress(pending);
+    const on = (e: Event) => {
+      const n = (e as CustomEvent<string>).detail;
+      if (n) {
+        setSelActress(n);
+        takePendingActress();
+      }
+    };
+    takePendingActress();
     window.addEventListener(ACTRESS_SELECT_EVENT, on);
     return () => window.removeEventListener(ACTRESS_SELECT_EVENT, on);
   }, []);
@@ -59,10 +71,22 @@ export default function JavActressesPage(p: {
   const ttl = useTtlAlign(adultMovies.length);
   // แถบกรองตรึงของหน้านักแสดง (BUGS ข้อ 584.56 · JavActressBar.tsx)
   const [actFilter, setActFilter] = useState<ActFilter>(NO_ACT_FILTER);
-  const actNames = useMemo(() => [...new Set(adultMovies.flatMap((m) => (jav.map[m.id]?.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji))).filter(Boolean))], [adultMovies, jav.map]); // eslint-disable-line react-hooks/exhaustive-deps
+  const actNames = useMemo(
+    () => [
+      ...new Set(
+        adultMovies
+          .flatMap((m) => (jav.map[m.id]?.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji)))
+          .filter(Boolean),
+      ),
+    ],
+    [adultMovies, jav.map],
+  );
   const actStudios = useMemo(() => {
     const c = new Map<string, number>();
-    for (const m of adultMovies) { const s = jav.map[m.id]?.studio; if (s && (jav.map[m.id]?.actresses ?? []).length) c.set(s, (c.get(s) ?? 0) + 1); }
+    for (const m of adultMovies) {
+      const s = jav.map[m.id]?.studio;
+      if (s && (jav.map[m.id]?.actresses ?? []).length) c.set(s, (c.get(s) ?? 0) + 1);
+    }
     return [...c.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [adultMovies, jav.map]);
 
@@ -71,24 +95,37 @@ export default function JavActressesPage(p: {
     // เทียบทั้งกลุ่มชื่อ คนเดียวหลายชื่อได้หนังทุกชื่อ (BUGS ข้อ 395)
     const matched = adultMovies.filter((m) => (jav.map[m.id]?.actresses ?? []).some((a) => actressIs(a, selActress)));
     const q = query.trim().toLowerCase();
-    const filtered = !q ? matched : matched.filter((m) => {
-      const x = jav.map[m.id];
-      const hay = [m.name, x?.code, x?.titleOrig, x?.titleEn, x?.studio].filter(Boolean).join(" ").toLowerCase();
-      return hay.includes(q);
-    });
+    const filtered = !q
+      ? matched
+      : matched.filter((m) => {
+          const x = jav.map[m.id];
+          const hay = [m.name, x?.code, x?.titleOrig, x?.titleEn, x?.studio].filter(Boolean).join(" ").toLowerCase();
+          return hay.includes(q);
+        });
     return filtered.map((m) => withCover(m, orient));
   }, [selActress, adultMovies, jav.map, query, orient, settings?.javActressAliases]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const play = (m: Movie) => api.playMovie(m.path).catch((e) => {
-    toast({ kind: "bad", title: "เปิดเล่นไม่ได้", detail: String(e) });
-    if (String(e).includes("หาโปรแกรมเล่นหนัง")) p.onPage("settings");
-  });
+  const play = (m: Movie) =>
+    api.playMovie(m.path).catch((e) => {
+      toast({ kind: "bad", title: "เปิดเล่นไม่ได้", detail: String(e) });
+      if (String(e).includes("หาโปรแกรมเล่นหนัง")) p.onPage("settings");
+    });
 
   const top = (
     <div className="topbar shelf-ttl" data-shelfttl>
       <div className="tbleft">
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 700, fontSize: 13.5, color: "var(--txt)" }}>
-          <IcLike size={15} fill stroke={LIKE_PINK} />นักแสดง (ที่ชอบ {favPeople(favs)})
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 7,
+            fontWeight: 700,
+            fontSize: 13.5,
+            color: "var(--txt)",
+          }}
+        >
+          <IcLike size={15} fill stroke={LIKE_PINK} />
+          นักแสดง (ที่ชอบ {favPeople(favs)})
         </span>
         <span className="ttl-drag" data-tauri-drag-region />
       </div>
@@ -109,22 +146,95 @@ export default function JavActressesPage(p: {
       <div className="topbar shelfhead solo">
         <div style={{ display: "flex", alignItems: selActress ? "stretch" : "center", gap: 8, alignSelf: "stretch" }}>
           {selActress ? (
-            <button type="button" className="btn btn-ghost btn-sm javact-back" onClick={() => { setSelActress(null); setSelMovie(null); }}>
-              <IbBack size={14} />กลับหน้านักแสดงทั้งหมด
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm javact-back"
+              onClick={() => {
+                setSelActress(null);
+                setSelMovie(null);
+              }}
+            >
+              <IbBack size={14} />
+              กลับหน้านักแสดงทั้งหมด
             </button>
           ) : (
-            <span className="small" style={{ color: "var(--txt2)", paddingLeft: 4 }}>กดที่การ์ดนักแสดงเพื่อดูรูปและลิสต์หนังทั้งหมด</span>
+            <span className="small" style={{ color: "var(--txt2)", paddingLeft: 4 }}>
+              กดที่การ์ดนักแสดงเพื่อดูรูปและลิสต์หนังทั้งหมด
+            </span>
           )}
         </div>
-        <Seg small label="มุมมอง" value={view} onChange={(v) => void update({ viewMode: v })} options={[
-          { value: "grid", label: "ภาพปก" },
-          { value: "table", label: "ตาราง" },
-        ]} />
-        <Seg small label="ขนาดปก" value={size} onChange={(v) => void update({ coverSize: v })}
-          options={[{ value: "s", label: <><IcCoverS />เล็ก</> }, { value: "m", label: <><IcCoverM />กลาง</> }, { value: "l", label: <><IcCoverL />ใหญ่</> }]} />
+        <Seg
+          small
+          label="มุมมอง"
+          value={view}
+          onChange={(v) => void update({ viewMode: v })}
+          options={[
+            { value: "grid", label: "ภาพปก" },
+            { value: "table", label: "ตาราง" },
+          ]}
+        />
+        <Seg
+          small
+          label="ขนาดปก"
+          value={size}
+          onChange={(v) => void update({ coverSize: v })}
+          options={[
+            {
+              value: "s",
+              label: (
+                <>
+                  <IcCoverS />
+                  เล็ก
+                </>
+              ),
+            },
+            {
+              value: "m",
+              label: (
+                <>
+                  <IcCoverM />
+                  กลาง
+                </>
+              ),
+            },
+            {
+              value: "l",
+              label: (
+                <>
+                  <IcCoverL />
+                  ใหญ่
+                </>
+              ),
+            },
+          ]}
+        />
         <div className="tborient">
-          <Seg small label="ดูปก" value={orient} onChange={(v) => void update({ coverOrient: v })}
-            options={[{ value: "tall", label: <><IcTall />ปกตั้ง</> }, { value: "wide", label: <><IcWide />ปกนอน</> }]} />
+          <Seg
+            small
+            label="ดูปก"
+            value={orient}
+            onChange={(v) => void update({ coverOrient: v })}
+            options={[
+              {
+                value: "tall",
+                label: (
+                  <>
+                    <IcTall />
+                    ปกตั้ง
+                  </>
+                ),
+              },
+              {
+                value: "wide",
+                label: (
+                  <>
+                    <IcWide />
+                    ปกนอน
+                  </>
+                ),
+              },
+            ]}
+          />
           <button
             type="button"
             className={onlyImages ? "btn btn-main btn-sm" : "btn btn-ghost btn-sm"}
@@ -132,19 +242,31 @@ export default function JavActressesPage(p: {
             aria-pressed={onlyImages}
             onClick={() => setOnlyImages((v) => !v)}
           >
-            <IcPoster size={14} />ดูแค่รูป
+            <IcPoster size={14} />
+            ดูแค่รูป
           </button>
         </div>
       </div>
 
-      {!selActress && <JavActressBar filter={actFilter} onChange={setActFilter} favCount={favPeople(favs)} studios={actStudios} names={actNames} javMap={jav.map} />}
+      {!selActress && (
+        <JavActressBar
+          filter={actFilter}
+          onChange={setActFilter}
+          favCount={favPeople(favs)}
+          studios={actStudios}
+          names={actNames}
+          javMap={jav.map}
+        />
+      )}
       <div className="content">
         <div className="shelfwrap">
           {selActress ? (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                 <b style={{ fontSize: 15 }}>{selActress}</b>
-                <span className="small" style={{ color: "var(--txt2)" }}>({actressMovies.length} เรื่อง)</span>
+                <span className="small" style={{ color: "var(--txt2)" }}>
+                  ({actressMovies.length} เรื่อง)
+                </span>
               </div>
               {actressMovies.length === 0 ? (
                 <div className="empty-search">
@@ -155,7 +277,10 @@ export default function JavActressesPage(p: {
                   list={actressMovies}
                   size={size}
                   selId={selMovie}
-                  onSel={(id) => { setSelMovie(id); p.onOpenMovie(id); }}
+                  onSel={(id) => {
+                    setSelMovie(id);
+                    p.onOpenMovie(id);
+                  }}
                   used={query}
                   reminder={reminder}
                   showNames={!onlyImages}
@@ -172,7 +297,10 @@ export default function JavActressesPage(p: {
                   size={size}
                   list={actressMovies}
                   selId={selMovie}
-                  onSel={(id) => { setSelMovie(id); p.onOpenMovie(id); }}
+                  onSel={(id) => {
+                    setSelMovie(id);
+                    p.onOpenMovie(id);
+                  }}
                   used={query}
                   reminder={reminder}
                   showFrames={settings?.showFrames ?? false}
@@ -187,8 +315,17 @@ export default function JavActressesPage(p: {
               size={size}
               onlyImages={onlyImages}
               selActress={selActress}
-              onSelActress={(name) => { setSelActress(name); setSelMovie(null); }}
-              onSelectActress={(name) => { setSelActress(name); setSelMovie(null); }}
+              onSelActress={(name) => {
+                setSelActress(name);
+                setSelMovie(null);
+              }}
+              onFilterStudio={(studio) =>
+                setActFilter((f) => ({ ...f, studio: f.studio === studio ? NO_ACT_FILTER.studio : studio }))
+              }
+              onSelectActress={(name) => {
+                setSelActress(name);
+                setSelMovie(null);
+              }}
               filter={actFilter}
             />
           )}
@@ -200,6 +337,13 @@ export default function JavActressesPage(p: {
             movies={adultMovies}
             javMap={jav.map}
             onClose={() => setSelActress(null)}
+            onFilterStudio={(studio) => {
+              // กลับหน้ารวมพร้อมกรองค่ายนี้ ตัวกรองอื่นกับคำค้นล้างก่อน ผลจะได้ครบทั้งค่าย (BUGS ข้อ 922)
+              setActFilter({ ...NO_ACT_FILTER, sort: actFilter.sort, studio });
+              setQuery("");
+              setSelActress(null);
+              setSelMovie(null);
+            }}
             onPlay={play}
             onOpenMovie={p.onOpenMovie}
           />

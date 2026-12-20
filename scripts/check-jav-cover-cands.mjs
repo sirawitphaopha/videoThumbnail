@@ -100,7 +100,7 @@ for (const w of [1280, 1600, 2544]) {
   const g = await p.evaluate(() => { const r = (e) => { const q = e.getBoundingClientRect(); return { l: Math.round(q.left), r: Math.round(q.right), t: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) }; }, card = document.querySelector("[data-jcov]"), line = card.querySelector(".jcov-result"), figs = [line.querySelector(".jcov-fig"), line.lastElementChild].map(r), c = r(card);
     return { btns: [...card.querySelectorAll("[data-jcov-acts] button")].map((b) => ({ ...r(b), t: (b.querySelector(".tfix > span") ?? b).textContent.trim() })), c, mid: (figs[0].l + figs.at(-1).r) / 2 - (c.l + c.r) / 2 }; });
   const [a, b, d, e] = g.btns;
-  check(`จอ ${w} สี่ปุ่ม ครอปละเอียด ครอปและหมุน ยืนยันและจับคู่ บันทึกปกตั้งเป็น PNG`, g.btns.map((x) => x.t).join("|") === "ครอปละเอียด|ครอปและหมุน|ยืนยันและจับคู่|บันทึกปกตั้งเป็น PNG", g.btns.map((x) => x.t));
+  check(`จอ ${w} สี่ปุ่ม ครอปละเอียด ครอป/แปลงรูป ยืนยันและจับคู่ บันทึกปกตั้งเป็น PNG`, g.btns.map((x) => x.t).join("|") === "ครอปละเอียด|ครอป/แปลงรูป|ยืนยันและจับคู่|บันทึกปกตั้งเป็น PNG", g.btns.map((x) => x.t));
   check(`จอ ${w} ปุ่มเป็น 2 × 2 เท่ากันทุกปุ่ม เต็มความกว้างการ์ด`, g.btns.length === 4 && a.t === "ครอปละเอียด" && Math.max(a.w, b.w, d.w, e.w) - Math.min(a.w, b.w, d.w, e.w) <= 1 && a.l === d.l && b.r === e.r && a.l - g.c.l <= 12 && g.c.r - b.r <= 12, g);
   check(`จอ ${w} รูปอยู่กึ่งกลางการ์ด`, Math.abs(g.mid) <= 1.5, g.mid);
 }
@@ -386,13 +386,13 @@ if (process.env.SHOTS) {
   await p.click("[data-setnav=adult]"); await p.click("[data-setnav=adultCovers]");
   await p.waitForSelector("[data-jcov-nocrop]", { timeout: 8000 }).catch(() => {});
   const bare = await p.evaluate(() => { const c = document.querySelector("[data-jcov]"), y = [...c.querySelectorAll("[data-jcov-acts] button")].find((x) => x.textContent.includes("ครอปรูปก่อนจับคู่")), png = [...c.querySelectorAll("[data-jcov-acts] button")].find((x) => x.textContent.includes("PNG")); return { fake: /ยืนยันและจับคู่/.test(c.innerText), png: png?.getAttribute("aria-disabled"), box: !!c.querySelector("[data-jcov-nocrop]"), off: y?.getAttribute("aria-disabled"), main: y?.classList.contains("jcov-need"), tip: y?.title }; });
-  check("ยังไม่มีปก สองปุ่มครอปเป็นสีเข้ม (BUGS ข้อ 803.2)", await p.evaluate(() => ["ครอปละเอียด", "ครอปและหมุน"].every((t) => [...document.querySelectorAll("[data-jcov-acts] button")].find((b) => b.textContent.trim() === t)?.classList.contains("btn-main"))));
+  check("ยังไม่มีปก สองปุ่มครอปเป็นสีเข้ม (BUGS ข้อ 803.2)", await p.evaluate(() => ["ครอปละเอียด", "ครอป/แปลงรูป"].every((t) => [...document.querySelectorAll("[data-jcov-acts] button")].find((b) => b.textContent.trim() === t)?.classList.contains("btn-main"))));
   check("ปกไม่มีสัน ขึ้นช่องยังไม่ครอป ปุ่มยืนยันเปลี่ยนเป็นครอปรูปก่อนจับคู่ กดไม่ได้ สีต่างจากปุ่มเหลือง", bare.box && !bare.fake && bare.png === "true" && bare.off === "true" && bare.main && /ไม่มีสัน/.test(bare.tip ?? ""), bare);
   // ดึงปกของเรื่องที่ไม่มีสัน ช่องปกตั้งมีสองปุ่มครอปเอง กดแล้วหน้าครอปซ้อนขึ้นบนสุด (BUGS ข้อ 790)
   await p.evaluate(() => { const AF = Object.getPrototypeOf(async function () {}).constructor; window.__fxOver.jav_cover_prepare = new AF("a", "return structuredClone(window.__rec);"); });
   await p.click("[data-jcov-refetch]"); await p.waitForSelector(".cfetch-row [data-jcov-nocrop] button", { timeout: 8000 }).catch(() => {});
   const by = await p.evaluate(() => [...document.querySelectorAll(".cfetch-row [data-jcov-nocrop] button")].map((x) => [x.textContent.trim(), !!x.querySelector("svg")]));
-  check("ช่องไม่มีสันในหน้าต่างดึงปก มีปุ่มครอปละเอียดกับครอปและหมุน มีไอคอน", JSON.stringify(by) === JSON.stringify([["ครอปละเอียด", true], ["ครอปและหมุน", true]]), by);
+  check("ช่องไม่มีสันในหน้าต่างดึงปก มีปุ่มครอปละเอียดกับครอป/แปลงรูป มีไอคอน", JSON.stringify(by) === JSON.stringify([["ครอปละเอียด", true], ["ครอป/แปลงรูป", true]]), by);
   await p.locator(".cfetch-row [data-jcov-nocrop] button", { hasText: "ครอปละเอียด" }).click(); await p.waitForTimeout(500);
   check("กดครอปละเอียดแล้วหน้าครอปซ้อนขึ้นมา Esc ปิดแค่หน้าครอป", (await p.locator(".dlg").count()) === 2);
   await p.keyboard.press("Escape"); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector("[data-cfetch-close]")?.click());

@@ -1,6 +1,7 @@
 /* หน้าต่างตั้งค่าปกของเรื่องหนึ่ง เปิดจากหน้าต่างดึงข้อมูลจากรหัส (BUGS ข้อ 410 741)
    บน ตัวครอประดับจุดภาพชุดเดียวกับหน้าครอปละเอียด ลากกรอบบนภาพได้เลย ปกที่จะได้เปลี่ยนตามทันที
    ล่าง ปกจากทุกเว็บ กดใบไหนภาพใหญ่เปลี่ยนตาม · กรอบที่ขยับเก็บให้เอง ขึ้นชั้นเมื่อกดยืนยัน */
+import JavCode from "../../components/JavCode";
 import Dialog from "../../components/Dialog";
 import { IbRotR, IbSave, IcClose } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
@@ -56,7 +57,7 @@ export default function CoverSetup(p: Props) {
       height="calc(100vh - 48px)"
       title={
         <span className="cset-head" data-jcov={rec.code}>
-          ตั้งค่าปก {rec.code}
+          ตั้งค่าปก <JavCode>{rec.code}</JavCode>
           <CoverPills rec={rec} />
         </span>
       }
@@ -64,7 +65,7 @@ export default function CoverSetup(p: Props) {
         <>
           <span className="small pxc-hintbar">{CROP_HINT}</span>
           <div className="cset-acts" data-jcov-acts>
-            {w.btn(<IbRotR size={14} />, "ครอปและหมุน", w.openFull, { tip: CROP_TURN_TIP })}
+            {w.btn(<IbRotR size={14} />, "ครอป/แปลงรูป", w.openFull, { tip: CROP_TURN_TIP })}
             {w.btn(<IbSave size={14} />, "บันทึกปกตั้งเป็น PNG", savePng)}
             <button type="button" className="btn btn-sm btn-ghost" onClick={p.onClose}>
               <IcClose size={13} />

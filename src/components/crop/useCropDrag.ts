@@ -3,11 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useEscClose } from "../../lib/popup";
 import { pickFile } from "../../lib/api";
-import { SW, SH, SHORT_WINDOW, START, layout, clampCenter, roomOf, type View } from "./cropCalc";
+import {
+  SW,
+  SH,
+  SHORT_TILT,
+  SHORT_WINDOW,
+  START,
+  layout,
+  clampCenter,
+  hasTilt,
+  roomOf,
+  snugRoom,
+  type View,
+} from "./cropCalc";
 import type { Cr0 } from "./cropCtx";
 
 export function useCropDrag(hk: Cr0) {
-  const { ar, info, mode, p, setQText, setQuality, setView, using, view, wideSlot } = hk;
+  const { ar, info, lay, mode, p, setQText, setQuality, setView, using, view, wideSlot } = hk;
   // ---------- ลาก ----------
   const drag = useRef<{ kind: "move" | "nw" | "ne" | "sw" | "se"; x: number; y: number; v: View } | null>(null);
   const down = (kind: "move" | "nw" | "ne" | "sw" | "se") => (e: React.PointerEvent) => {
@@ -27,8 +39,11 @@ export function useCropDrag(hk: Cr0) {
     return () => window.removeEventListener("resize", fit);
   }, [full]);
   useEscClose(full, () => setFull(false));
-  const [room, setRoom] = useState(() => roomOf(window.innerWidth, window.innerHeight));
-  const sc = full ? fullS : room.k;
+  const [win, setWin] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  const low = hasTilt(p) ? SHORT_TILT : SHORT_WINDOW;
+  const room = snugRoom(roomOf(win.w, win.h, low), info, lay.bw, lay.bh);
+  const short = win.h < low;
+  const sc = full ? fullS : room.scale;
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
@@ -65,21 +80,17 @@ export function useCropDrag(hk: Cr0) {
       const L = layout(info, { ...v, z: nz }, ar);
       return { ...v, z: nz, ...clampCenter(v.cx, v.cy, L) };
     });
-  const turn = (by: 90 | -90) =>
-    setView((v) => ({
-      ...START,
-      flip: v.flip,
-      tilt: v.tilt,
-      rotate: ((((v.rotate + by) % 360) + 360) % 360) as View["rotate"],
-    }));
+  /** กรอบล่าสุดของแต่ละด้าน หมุนกลับมาด้านเดิมได้กรอบเดิมคืน ไม่เด้งไปกลางรูป (BUGS ข้อ 886) */
+  const sides = useRef<Partial<Record<View["rotate"], View>>>({});
+  const turn = (by: 90 | -90) => {
+    const to = ((((view.rotate + by) % 360) + 360) % 360) as View["rotate"];
+    sides.current[view.rotate] = view;
+    setView({ ...(sides.current[to] ?? START), flip: view.flip, tilt: view.tilt, rotate: to });
+  };
   const setTilt = (d: number) => setView((v) => ({ ...v, tilt: Math.min(15, Math.max(-15, Math.round(d * 2) / 2)) }));
   const cropping = wideSlot || mode === "crop" || mode === "free";
-  const [short, setShort] = useState(() => window.innerHeight < SHORT_WINDOW);
   useEffect(() => {
-    const on = () => {
-      setShort(window.innerHeight < SHORT_WINDOW);
-      setRoom(roomOf(window.innerWidth, window.innerHeight));
-    };
+    const on = () => setWin({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
@@ -113,7 +124,6 @@ export function useCropDrag(hk: Cr0) {
     setTilt,
     cropping,
     short,
-    setShort,
     hexCopied,
     setHexCopied,
     typeQ,

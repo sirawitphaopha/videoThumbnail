@@ -13,7 +13,6 @@ import { linesOf } from "./lib/lines.mjs";
 
 if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const BASE = "http://127.0.0.1:1420", URL = `${BASE}/docs/mockups/theme-live-app.html`;
-const SUB_MOVIE = "D:\\หนัง\\ฉากตัด (2024).mkv"; // ข้อมูลตัวอย่างของหน้าแก้ซับ (SE_PATH ใน theme-live-app.html)
 const up = async () => { try { return (await fetch(URL)).ok; } catch { return false; } };
 
 // ---------------------------------------------------------------- ตัวช่วย
@@ -26,18 +25,9 @@ const clickText = (p, text, sel = "button,[role=tab],a") => p.evaluate(([t, s]) 
   if (!hit) throw new Error("ไม่เจอปุ่ม " + t);
   hit.click();
 }, [text, sel]);
-const pick = (p, path) => p.evaluate((x) => { window.__pickNext = x; }, path);
 /** สลับคำตอบของคำสั่งในระบบจำลอง · body เป็นฟังก์ชัน async ได้ตัวแปร a · เรียกตัวเดิมด้วย await window.__fxOverBase.<คำสั่ง>(a) */
 const over = (p, cmd, body) => p.evaluate(([c, b]) => { const AF = Object.getPrototypeOf(async function () {}).constructor; (window.__fxOver ??= {})[c] = new AF("a", b); }, [cmd, body]);
-/** สลับคำตอบตั้งแต่ก่อนหน้าโหลด (คำสั่งที่โปรแกรมเรียกตอนเปิด) แล้วโหลดหน้าใหม่ */
-const overBoot = async (p, cmd, body) => {
-  await p.addInitScript(([c, b]) => { const AF = Object.getPrototypeOf(async function () {}).constructor; (window.__fxOver ??= {})[c] = new AF("a", b); }, [cmd, body]);
-  await p.reload(); await p.waitForSelector("[data-navbar]"); await wait(p, 1500);
-};
-const text = (p, sel) => p.evaluate((s) => document.querySelector(s)?.innerText ?? null, sel);
 const wait = (p, ms) => p.waitForTimeout(ms);
-/** เรียกฟังก์ชันจากไฟล์ ts ในหน้า · fn เป็นข้อความ body ที่ได้ตัวแปร m (โมดูล) กับ a (ค่าที่ส่ง) */
-const mod = (p, file, body, arg) => p.evaluate(async ([f, b, a]) => new Function("m", "a", b)(await import(f), a), [file, body, arg]);
 
 // ---------------------------------------------------------------- ข้อตรวจ แต่ละข้อเปิดหน้าใหม่ ข้อมูลตัวอย่างชุดเดิม
 const T = {};
@@ -75,7 +65,8 @@ T[8] = async (p, check) => {
   check("164.1 มีโทนเทลกับโทนฟ้าน้ำทะเลแยกกัน ชื่อตรง ผ่านเกณฑ์ 4.5 ทั้งคู่", T2.every(Boolean) && T2[0].name === "เทล" && T2[1].name === "ฟ้าน้ำทะเล" && T2.every((t) => t.con >= 4.5 && !t.dark) && T2[0].accent !== T2[1].accent, JSON.stringify(T2));
   for (const [id, lo, hi, acc] of [["teal", 160, 192, "#1d7472"], ["ocean", 192, 215, "#1f6a96"]]) {
     await p.evaluate((x) => window.__applyTone(x), id); await wait(p, 400);
-    const c = await p.evaluate(() => { const btn = [...document.querySelectorAll(".btn-main")].find((e) => e.getBoundingClientRect().width); const nav = document.querySelector(".side .nav.on"); return { accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(), btn: btn ? getComputedStyle(btn).backgroundColor : "", nav: nav ? getComputedStyle(nav).backgroundColor : "" }; });
+    // ปุ่มหลักไล่สีสองสี (BUGS ข้อ 863) ดูสีแรกของที่ไล่ ไม่ไล่ใช้สีพื้น · ผ่านผืนผ้าใบให้ได้ตัวเลข rgb ทุกรูปแบบสี
+    const c = await p.evaluate(() => { const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d"); const rgb = (e) => { const s = getComputedStyle(e); g.fillStyle = s.backgroundImage.match(/(?:rgba?|oklch|oklab|color)\([^()]*\)/)?.[0] ?? s.backgroundColor; g.fillRect(0, 0, 1, 1); return `rgb(${[...g.getImageData(0, 0, 1, 1).data].slice(0, 3)})`; }; const btn = [...document.querySelectorAll(".btn-main")].find((e) => e.getBoundingClientRect().width); const nav = document.querySelector(".side .nav.on"); return { accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(), btn: btn ? rgb(btn) : "", nav: nav ? rgb(nav) : "" }; });
     const hb = hue(c.btn), hn = hue(c.nav);
     check(`164.1 เลือกโทน ${id} แล้ว --accent เป็น ${acc} ปุ่มหลักกับเมนูที่เลือกหมุนเป็นสีของโทน (hue ${lo} ถึง ${hi})`, c.accent.toLowerCase() === acc && hb >= lo && hb <= hi && hn >= lo && hn <= hi, JSON.stringify({ ...c, hb, hn }));
   }
@@ -130,7 +121,7 @@ T[4] = async (p, check) => {
   await p.mouse.move(5, 5); await p.keyboard.press("Space"); await wait(p, 300);
   const st = await gp(p);
   const shown = await p.evaluate(() => document.querySelector("[data-gptime] span")?.textContent);
-  check("163.4 เว้นวรรคหยุดเล่น ตัวเลขเวลาค้างที่จุดที่หยุด", !st.playing && /^1:/.test(shown ?? ""), JSON.stringify({ st, shown }));
+  check("163.4 เว้นวรรคหยุดเล่น ตัวเลขเวลาค้างที่จุดที่หยุด", !st.playing && (shown ?? "").startsWith("1:"), JSON.stringify({ st, shown }));
   await p.keyboard.press("Space"); await wait(p, 900);
   const again = await gp(p);
   check("163.4 เว้นวรรคอีกครั้งเล่นต่อจากจุดที่หยุด", again.playing && again.now >= j.now, JSON.stringify({ again: again.now, stop: j.now }));
@@ -207,7 +198,7 @@ T[5] = async (p, check) => {
   await p.click("[data-gpend]"); await wait(p, 300);
   const en = await gp(p);
   const endTxt = await p.evaluate(() => document.querySelector("[data-gptime] span")?.textContent);
-  check("163.5 ไปท้ายไฟล์ หยุดเล่น เวลาเป็นท้ายไฟล์ 4:08", !en.playing && /^4:08/.test(endTxt ?? ""), JSON.stringify({ en, endTxt }));
+  check("163.5 ไปท้ายไฟล์ หยุดเล่น เวลาเป็นท้ายไฟล์ 4:08", !en.playing && (endTxt ?? "").startsWith("4:08"), JSON.stringify({ en, endTxt }));
   // เล่นวน เปิดแล้วจำไว้ เล่นจากใกล้ท้ายไฟล์ จบแล้ววนกลับไปจุดเริ่ม
   await p.click("[data-gploop]"); await wait(p, 200);
   const lp = await p.evaluate(() => ({ on: document.querySelector("[data-gploop]").getAttribute("aria-pressed"), saved: localStorage.getItem("ms.graphLoop") }));
@@ -453,7 +444,7 @@ T[93] = async (p, check) => {
   await click(p, "[data-gphome]"); await p.click("[data-gplay]"); await wait(p, 1500);
   await click(p, "[data-gpstop]"); await wait(p, 250);
   const stay = await p.evaluate(() => document.querySelector("[data-gptime] span")?.textContent);
-  check("164.3 ตั้งปุ่มหยุดให้ค้างที่จุดที่หยุด กดหยุดแล้วเวลาไม่กลับไปศูนย์", !/^0:00\.000/.test(stay ?? "") && /^0:0[1-3]\./.test(stay ?? ""), String(stay));
+  check("164.3 ตั้งปุ่มหยุดให้ค้างที่จุดที่หยุด กดหยุดแล้วเวลาไม่กลับไปศูนย์", !(stay ?? "").startsWith("0:00.000") && /^0:0[1-3]\./.test(stay ?? ""), String(stay));
   // ปิดแถบวัดระดับ ตอนเล่นไม่มีแถบวัด
   await p.evaluate(async () => (await import("/src/lib/playPrefs.ts")).setPlayPrefs({ meter: false }));
   await p.click("[data-gplay]"); await wait(p, 600);

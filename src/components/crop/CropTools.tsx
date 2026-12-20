@@ -3,7 +3,7 @@ import { Range } from "../ui";
 import { fmtSize } from "../../lib/format";
 import { IcRefresh, IbTick, IbRotL, IbRotR, IbFlip, IcCopy } from "../icons";
 import { PadCustom } from "../ColorPick";
-import { TABLE_ROOM, PADS, QUAL_NOTE, START } from "./cropCalc";
+import { TABLE_ROOM, PADS, QUAL_NOTE, START, hasTilt } from "./cropCalc";
 import type { CrCtx } from "./cropCtx";
 
 export function ZoomOrPad({ pg }: { pg: CrCtx }) {
@@ -86,13 +86,11 @@ export function ZoomOrPad({ pg }: { pg: CrCtx }) {
 }
 
 export function TiltRow({ pg }: { pg: CrCtx }) {
-  // รูปที่ส่งมามีการเอียงตั้งแต่เปิด แถบค้างไว้จนปิด แม้เลื่อนกลับเป็นศูนย์แล้ว
-  const tilted = !!pg.p.start?.geo.tilt;
   const { setTilt, view } = pg;
   return (
     <>
-      {/* หน้าใส่โปสเตอร์ขึ้นแถบนี้เมื่อรูปที่ส่งมาจากปกจับคู่มีการเอียง ปรับคืนได้โดยไม่ต้องล้างกรอบ (AUDIT ข้อ 53) */}
-      {tilted && (
+      {/* รูปที่ส่งมาเอียงอยู่ แถบค้างไว้จนปิด แม้เลื่อนกลับเป็นศูนย์แล้ว · ปกจับคู่มีทุกครั้ง (หายไปตอน 0.13.22 คืนแล้ว BUGS ข้อ 856) */}
+      {hasTilt(pg.p) && (
         <div style={{ display: "flex", alignItems: "center", gap: 12 }} data-tilt>
           <span style={{ fontSize: 14, whiteSpace: "nowrap" }}>ปรับเอียง</span>
           <Range

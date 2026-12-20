@@ -4,11 +4,56 @@
    ค่าที่เลือกจำในเครื่อง (ms.nameFont) แล้วตั้งเป็นตัวแปร CSS ที่ราก --name-font --name-weight --name-var */
 import { useSyncExternalStore } from "react";
 
-export type NameFontId = "fraunces" | "gloock" | "dmserif";
-export const NAME_FONTS: { id: NameFontId; label: string; note: string; family: string; weight: number; vars: string }[] = [
-  { id: "fraunces", label: "Fraunces", note: "เซริฟหัวมน มั่นคง ปลายมนอ่อนโยน", family: "'Fraunces Variable', Georgia, serif", weight: 600, vars: "'SOFT' 100, 'WONK' 1" },
-  { id: "gloock", label: "Gloock", note: "เซริฟหนาคอนทราสต์สูง แข็งแรงที่สุด", family: "Gloock, Georgia, serif", weight: 400, vars: "normal" },
-  { id: "dmserif", label: "DM Serif Display", note: "เซริฟหัวเรื่อง คลาสสิก อ่อนโยน", family: "'DM Serif Display', Georgia, serif", weight: 400, vars: "normal" },
+export type NameFontId = "fraunces" | "gloock" | "dmserif" | "roboto" | "sarabun";
+export const NAME_FONTS: {
+  id: NameFontId;
+  label: string;
+  note: string;
+  family: string;
+  weight: number;
+  vars: string;
+}[] = [
+  {
+    id: "fraunces",
+    label: "Fraunces",
+    note: "เซริฟหัวมน มั่นคง ปลายมนอ่อนโยน",
+    family: "'Fraunces Variable', Georgia, serif",
+    weight: 600,
+    vars: "'SOFT' 100, 'WONK' 1",
+  },
+  {
+    id: "gloock",
+    label: "Gloock",
+    note: "เซริฟหนาคอนทราสต์สูง แข็งแรงที่สุด",
+    family: "Gloock, Georgia, serif",
+    weight: 400,
+    vars: "normal",
+  },
+  {
+    id: "dmserif",
+    label: "DM Serif Display",
+    note: "เซริฟหัวเรื่อง คลาสสิก อ่อนโยน",
+    family: "'DM Serif Display', Georgia, serif",
+    weight: 400,
+    vars: "normal",
+  },
+  // สองตัวนี้เป็นฟอนต์ไม่มีเชิง Sarabun คือฟอนต์ของทั้งโปรแกรม (BUGS ข้อ 862.3)
+  {
+    id: "roboto",
+    label: "Roboto",
+    note: "ไม่มีเชิง เรียบ อ่านง่าย",
+    family: "Roboto, sans-serif",
+    weight: 600,
+    vars: "normal",
+  },
+  {
+    id: "sarabun",
+    label: "Sarabun",
+    note: "ไม่มีเชิง ฟอนต์เดียวกับตัวหนังสือทั้งโปรแกรม",
+    family: "Sarabun, sans-serif",
+    weight: 700,
+    vars: "normal",
+  },
 ];
 export const DEFAULT_NAME_FONT: NameFontId = "fraunces";
 const KEY = "ms.nameFont";
@@ -33,5 +78,8 @@ export function setNameFont(id: NameFontId) {
   listeners.forEach((l) => l());
 }
 export function useNameFont(): NameFontId {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, getNameFont);
+  return useSyncExternalStore((l) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  }, getNameFont);
 }

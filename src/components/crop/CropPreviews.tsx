@@ -20,7 +20,7 @@ const WIDE_BIG = { w: 272, h: 153 },
   CAP_H = 28;
 
 export function CropPreviews({ pg }: { pg: CrCtx }) {
-  const { info, lay, mode, p, pad, room, short, view, wideSlot } = pg;
+  const { geo, info, lay, p, pad, room, short, view, wideSlot } = pg;
   // จองที่เท่าตัวอย่างสูงสุด สลับแบบปกแล้วแถวข้างล่างไม่ขยับ (พี่กันสั่ง 9 พ.ย. 2569 "กันที่ไว้ที มันขยับไปมาอ่ะ")
   const tall = short ? PREVIEW_ROOM_SHORT : PREVIEW_ROOM + room.stageH - SH;
   // ปกจับคู่ไม่ได้อยู่ในไฟล์ ไอคอนใน Windows ไม่เปลี่ยน (Icaros อ่านปกจากในไฟล์) จึงไม่มีตัวอย่างไอคอน
@@ -40,7 +40,7 @@ export function CropPreviews({ pg }: { pg: CrCtx }) {
         info={info}
         view={view}
         lay={lay}
-        mode={mode === "free" ? "free" : wideSlot ? "crop" : mode}
+        mode={geo.mode}
         pad={pad}
         w={Math.round(s.w * by)}
         h={Math.round(s.h * by)}

@@ -1,0 +1,168 @@
+{
+  "note": "หน้าไหนใช้ตัวตรวจไหน (BUGS ข้อ 852) · files เป็นนิพจน์เทียบจากต้นที่อยู่ไฟล์ · checks คือ scripts/check-<ชื่อ>.mjs · ตัวตรวจใหม่ต้องใส่ที่นี่ check-test-levels.mjs ฟ้องถ้าตกหล่น",
+  "areas": [
+    {
+      "id": "shelf",
+      "name": "ชั้นวาง",
+      "files": ["src/pages/shelf/(?!Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/styles/app/(shelf|layout-shelfbar|offscreen)", "src-tauri/src/app/library/", "src-tauri/src/cover/rename", "src-tauri/src/media/(imghash|players|programs)"],
+      "checks": ["big-shelf", "bname", "btmore", "stars", "table", "panel", "panel-states", "frames", "stage2", "stage3", "drop", "recent", "shelf-count", "ttl-align", "longfile", "keepdom", "thai-edge", "statgo", "mi-cover", "audit47-real", "audit-456", "openwith-real", "players", "rename-watch-real"]
+    },
+    {
+      "id": "adult",
+      "name": "คลังหนังผู้ใหญ่",
+      "files": ["src/pages/shelf/(Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/pages/settings/(SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)", "src/browser/", "src/lib/(actress|alias|adult|jav|kana|zodiac|tag|siteHealth|profile|nameSpell|phonetic|coverR)", "src/styles/app/jav-", "src-tauri/src/app/javmeta", "src-tauri/src/media/jav", "src-tauri/crates/jacket-split/"],
+      "checks": ["actress-alias", "actress-main", "adult-covers-live", "adult-pages-live", "adult-settings", "alias-compare", "audit-450", "audit-464", "audit-684-live", "audit-684-sim", "browser-bar", "bugs-694", "cover-review-live", "cover-setup", "jav-batch", "jav-cover-cands", "jav-covers", "jav-label-filter", "jav-profile-bulk", "jav-refetch", "jav-release", "jav-tags", "kana", "site-health", "web-region", "zodiac"]
+    },
+    {
+      "id": "crop",
+      "name": "ครอปปก",
+      "files": ["src/components/crop/", "src/components/Crop", "src/styles/app/poster-crop"],
+      "checks": ["crop-big", "crop-ui", "cover-setup", "new-image-cancel", "audit42-real"]
+    },
+    {
+      "id": "poster",
+      "name": "ใส่โปสเตอร์",
+      "files": ["src/pages/poster/", "src/lib/posterJob", "src-tauri/src/cover/poster"],
+      "checks": ["stage4", "result", "wide", "bugs3", "old-cover", "audit-436", "audit43-real", "audit42-real", "new-image-cancel"]
+    },
+    {
+      "id": "link",
+      "name": "จับคู่ปก",
+      "files": ["src/pages/link/", "src/lib/linkJob", "src-tauri/src/cover/(link|pairs)"],
+      "checks": ["link", "audit53-real", "audit62-real", "audit64-69-real", "audit73-76-real", "audit-438"]
+    },
+    {
+      "id": "av",
+      "name": "เสียงและซับ",
+      "files": ["src/pages/av/", "src/lib/(avJob|trackPanel)", "src-tauri/src/merge/", "src-tauri/src/media/extract", "src-tauri/src/subtitle/fonts", "src-tauri/src/audio/delay"],
+      "checks": ["av", "merge", "convert", "fonts", "extract150", "gmkv", "audit-453", "audit80-83-real", "audit98-real", "audit16-real", "q113", "review", "audit-misc-real", "track-pick"]
+    },
+    {
+      "id": "graph",
+      "name": "กราฟเสียง",
+      "files": ["src/pages/graph/", "src/lib/(graph|codec|convertJob|audioPlay)", "src/components/(codec/|CodecPanel)", "src/styles/app/(graph|spek|convert)", "src-tauri/src/audio/(?!delay)"],
+      "checks": ["graph", "bugs4", "bugs5", "bugs6", "bugs7", "bugs8", "spek", "spek-fakes", "decoders-real", "encinfo-real", "audit-graph-real", "audit-ram-real", "audit103-real", "audit104-real", "audit111-real", "graphsave-cmp-real", "convert", "track-pick"]
+    },
+    {
+      "id": "bitrate",
+      "name": "บิตเรต",
+      "files": ["src/pages/bitrate/", "src-tauri/src/media/bitrate"],
+      "checks": ["bitrate", "bitrate-new"]
+    },
+    {
+      "id": "check",
+      "name": "ตรวจไฟล์",
+      "files": ["src/pages/check/", "src/lib/check", "src/styles/app/check-page", "src-tauri/src/media/check"],
+      "checks": ["stage6", "audit126-real", "statgo"]
+    },
+    {
+      "id": "mediainfo",
+      "name": "ข้อมูลไฟล์",
+      "files": ["src/pages/mediainfo/", "src/styles/app/info-page", "src-tauri/src/media/(fileinfo|mkvtree|encinfo|codec_name)", "src-tauri/src/app/hashes"],
+      "checks": ["stage5", "mkvtree", "mi-cover", "audit127-real", "switch-reload"]
+    },
+    {
+      "id": "subtitle",
+      "name": "ดูซับและแก้ซับ",
+      "files": ["src/pages/subtitle/", "src/components/(subedit|subviewer)/", "src/components/SubViewer", "src/lib/(sub|vidPlay)", "src/styles/app/subs-", "src-tauri/src/subtitle/(sub|thaiwrap|vob)", "src-tauri/src/video/(vidplay|mpvplay|mpvtools)"],
+      "checks": ["subedit", "subcmds", "subtools", "subvtools", "subvideo", "subaudio", "subpad", "subprefs", "subremux", "subsyntax", "subchap", "review-fixes", "vidplay", "mpvplay", "sub-ocr-switch", "subimg-cancel-real", "audit-461", "switch-reload"]
+    },
+    {
+      "id": "pgs",
+      "name": "ซับภาพ PGS",
+      "files": ["src/components/(imgconv/|ImgConvDialog)", "src-tauri/src/subtitle/(pgs|imgconv|imgstop)"],
+      "checks": ["pgs", "pgs-fx-real", "imgconv"]
+    },
+    {
+      "id": "ocr",
+      "name": "อ่านซับภาพ OCR",
+      "files": ["src/pages/ocr/", "src/lib/(ocr|paddle)", "src-tauri/src/ocr/"],
+      "checks": ["ocr", "ocr-ram-real", "sub-ocr-switch", "audit-461"]
+    },
+    {
+      "id": "framegrab",
+      "name": "แตกเฟรม",
+      "files": ["src/pages/framegrab/", "src/lib/(grabJob|contactSheet|sceneJob|vidFrames|frames)", "src-tauri/src/grab/", "src-tauri/src/video/vidframes"],
+      "checks": ["framegrab", "framegrab-names", "framegrab-real", "framegrab-real2", "framegrab-real3", "framegrab-real4", "rangepeek", "range-cover-likes", "hdrsub-real", "subpos-real", "audit-482b", "audit-485", "audit-458", "bugs163"]
+    },
+    {
+      "id": "gallery",
+      "name": "คลังภาพ",
+      "files": ["src/pages/gallery/", "src/lib/galleryJump", "src/components/(viewer/|ImageViewer|ImagesViewer|FullView|ImageCompare|imageViewerIcons)", "src/styles/app/(image-compare|viewer-settings)"],
+      "checks": ["gallery", "range-cover-likes", "seg-slash"]
+    },
+    {
+      "id": "watch",
+      "name": "ดูหนัง",
+      "files": ["src/pages/watch/", "src/lib/(mpvView|watch|playPrefs|fullscreen)", "src-tauri/src/video/mpvwatch"],
+      "checks": ["watch-chapters", "watch-full", "watch-full-live", "watch-origin", "menu-flicker", "menu-rapid", "rclick-play", "hmr-mpv", "reload-mpv", "mpv-orphan", "rename-watch-real", "framegrab-real"]
+    },
+    {
+      "id": "settings",
+      "name": "ตั้งค่า",
+      "files": ["src/pages/settings/(?!SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)", "src/lib/settings", "src/styles/app/(settings|thanks|hotkeys|line-stats|fmt-board)", "src-tauri/src/app/(latest|actlog|tips|thank_links)"],
+      "checks": ["settings", "stage7", "set-dialogs", "name-page", "latest", "players", "actlog-view", "line-stats", "lines-wave-real", "tips", "longname", "thanks-versions", "adult-settings"]
+    },
+    {
+      "id": "firstrun",
+      "name": "เปิดครั้งแรก",
+      "files": ["src/pages/firstrun/"],
+      "checks": ["stage1"]
+    },
+    {
+      "id": "window",
+      "name": "หน้าต่างโปรแกรม",
+      "files": ["src/components/(TitleBar|Sidebar|CloseGuard)", "src/styles/app/layout", "src-tauri/src/app/(winutil|boot)"],
+      "checks": ["nav", "sidebar-fit", "minimize-size", "window", "look"]
+    },
+    {
+      "id": "menu",
+      "name": "เมนูคลิกขวา",
+      "files": ["src/components/(CtxMenu|menuItems|saveMenu)", "src/lib/(ctx|rightClick)", "src/styles/app/ctx-"],
+      "checks": ["rightclick", "ctx-labels", "menu-central", "ctxmenu-live"]
+    },
+    {
+      "id": "input",
+      "name": "ช่องกรอกและข้อความไทย",
+      "files": ["src/components/(ThaiInput|thaiText|SearchBox|DateInput|RenameBox)", "src/lib/thaiSearch"],
+      "checks": ["dropdown-live", "thai-input", "thai-edge", "marks"]
+    },
+    {
+      "id": "files",
+      "name": "เขียนไฟล์หนัง",
+      "files": ["src-tauri/src/app/(finish|outfile|precheck|inflight|trash|streams|rename)"],
+      "checks": ["inflight-real", "merge", "stage4", "stage3", "link", "audit-436", "audit-444"]
+    }
+  ],
+  "shared": {
+    "name": "ชิ้นกลางที่เกือบทุกหน้าใช้",
+    "checks": ["look", "nav", "sizes", "layout-835", "theme", "clear-central"]
+  },
+  "deepOnly": {
+    "name": "ไล่ทั้งโปรแกรม รันในเทสลึก",
+    "checks": ["menu-settle", "menu-speed", "audit-441", "audit-443", "audit-447", "audit-449", "audit-482", "audit146-158-real", "audit161", "audit32-real", "bugs1", "bugs162", "bugs2"]
+  },
+  "built": {
+    "name": "ตัวโปรแกรมที่สร้างจริง",
+    "checks": ["built", "framegrab-built", "link-built", "look-built", "ocr-built", "subedit-built", "subvtools-built"]
+  },
+  "install": {
+    "name": "ตัวติดตั้ง",
+    "checks": ["install"]
+  },
+  "tools": {
+    "name": "ตัวตรวจของเครื่องมือเทสเอง",
+    "checks": ["file-size", "home-hooks", "scold-guard", "test-app", "tested", "test-levels", "test-order-guard", "thai-reply-guard"]
+  },
+  "elsewhere": {
+    "name": "รันในเทสไฟล์กับเทสคอมมิตแล้ว หรือถูกตัวอื่นเรียก",
+    "checks": ["clippy", "contract", "rust-guard", "ui-debt", "no-popup", "stale-selectors", "line-stats-live", "line-stats-ui"]
+  },
+  "args": {
+    "line-stats": ["--ui"],
+    "window": ["--front"],
+    "audit-684-live": ["1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,19,21,24,25,26,27,28"],
+    "audit-684-sim": ["1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,19,21,24,25,26,27,28"]
+  },
+  "argsNote": "audit-684 ใส่เฉพาะเลขบั๊กที่แก้แล้ว เหลือข้อ 11 รอทำพร้อม BUGS ข้อ 720 แก้แล้วเติมเลข"
+}

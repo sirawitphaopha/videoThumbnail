@@ -19,7 +19,8 @@ check("ข้อ 70 .nfo เขียน uniqueid year runtime plot rating mpaa 
 check("ข้อ 70 ไฟล์ .nfo เดิมเก็บแท็กที่ไฟล์ใหม่ไม่ได้เขียน (เทียบจากไฟล์ใหม่ ไม่ใช่รายชื่อตายตัว) uniqueid แยกตามชนิด", nfo.includes("pub fn foreign_parts(old: &str, fresh: &str)") && !nfo.includes("OWN_TAGS") && nfo.includes('"uniqueid" => "type"'));
 const sites = [rd(J + "fetch_json.rs"), rd(J + "fetch_html.rs"), rd(J + "fetch_javbus.rs"), rd(J + "fetch_javlibrary.rs")].join("\n");
 check("ข้อ 70 ตัวอ่าน r18.dev FANZA JavDB MGStage JavBus JavLibrary อ่านความยาว คะแนน เรื่องย่อ รูปนักแสดง", ["runtime_mins", '"volume"', '"average"', 'key.starts_with("duration")', 'key.starts_with("rating")', 'key.contains("収録時間")', "txt introduction", 'txt.contains("長度:")', "video_length", "video_review", "image_url"].every((x) => sites.includes(x)));
-const parts = rd("src/pages/shelf/JavParts.tsx");
+// หน้าต่างแก้ข้อมูลแยกไฟล์แล้ว (BUGS ข้อ 856)
+const parts = ["JavParts.tsx", "JavEditFields.tsx", "useJavEdit.ts"].map((f) => rd("src/pages/shelf/" + f)).join("\n");
 // แถบกรองย้ายไป JavFilterBar.tsx (BUGS ข้อ 584.143)
 const bar = rd("src/pages/shelf/JavFilterBar.tsx");
 check("ข้อ 70 หน้าต่างแก้ข้อมูลมีช่องความยาว คะแนน เรื่องย่อ และบันทึกแล้วข้อมูลเดิมไม่หาย", parts.includes("data-jav-nfo-fields") && parts.includes("...p.meta,") && parts.includes("old.find((a) => [a.romaji, a.name, a.kanji].includes(name))"));
@@ -41,7 +42,8 @@ const fieldsRs = (mg.match(/pub const FIELDS: \[&str; \d+\] = \[([^\]]+)\]/)?.[1
 const fieldsBlock = sj.slice(sj.indexOf("export const JAV_FIELDS"), sj.indexOf("];", sj.indexOf("export const JAV_FIELDS")));
 const fieldsTs = [...fieldsBlock.matchAll(/\["(\w+)", "[^"]+"\]/g)].map((m) => m[1]);
 check("ข้อ 72 หน้าตั้งค่ามีทุกช่องตรงกับฝั่ง Rust 12 ช่อง", fieldsRs.length === 12 && JSON.stringify(fieldsRs) === JSON.stringify(fieldsTs));
-check("ข้อ 72 ตัวเติมช่องว่างจากหน้าต่างเว็บใช้ตัวรวมกลาง ไม่มีตัวเดิมซ้ำใน webview.rs", mg.includes("pub fn fill_empty(old: JavMeta, web: JavMeta)") && !wv.includes("fn merge_aliases") && !wv.includes("fn fill_empty"));
+// หน้าต่างเว็บให้เลือกช่องเองแล้ว ตัวเติมช่องว่างแบบเก่าถูกลบ (BUGS ข้อ 625 856)
+check("ข้อ 72 หน้าต่างเว็บไม่มีตัวเติมช่องว่างแบบเก่าค้าง ทั้งใน merge.rs กับ webview.rs", !mg.includes("fn fill_empty") && !wv.includes("fn merge_aliases") && !wv.includes("fn fill_empty"));
 
 // ข้อ 73 ประวัติเปลี่ยนชื่อหลายชุด
 const rh = rd(J + "rename_history.rs"), rn = rd(J + "rename.rs") + rd(J + "rename/names.rs"), dlg = rd("src/pages/shelf/JavRenameDialog.tsx");
@@ -126,7 +128,7 @@ check("ข้อ 475 เทส Rust ครบ (libredmm AVE DLgetchu JPEG XCITY 
 
 // BUGS ข้อ 476 ปกจากทุกเว็บให้กดเลือก
 const cc = rd(J + "covers_cands.rs"), cvr = rd(J + "covers.rs"), ckp = rd(J + "covers_keep.rs");
-check("ข้อ 476.1 ข้อมูลเรื่องเก็บปกของทุกเว็บ ตัวรวมผลรวมลิงก์ซ้ำ หน้าต่างเว็บคงปกเดิม", has(mod, "pub covers: Vec<CoverSrc>,") && has(mg, "out.covers = cover_sources(results);") && has(mg, "out.covers = cover_sources(&[base, web.clone()]);"));
+check("ข้อ 476.1 ข้อมูลเรื่องเก็บปกของทุกเว็บ ตัวรวมผลรวมลิงก์ซ้ำ", has(mod, "pub covers: Vec<CoverSrc>,") && has(mg, "out.covers = cover_sources(results);"));
 check("ข้อ 476.3 รวมเฉพาะไฟล์ที่ไบต์เหมือนกันเป๊ะ (sha256) บอกทุกเว็บที่ให้ไฟล์นั้น ขนาดไฟล์ นามสกุล ขนาดภาพ", cc.includes("Sha256::digest(b)") && cc.includes("match out.iter_mut().find(|o| o.id == it.id)") && ["pub sites: Vec<String>,", "pub bytes: u64,", "pub ext: String,", "pub w: u32,"].every((x) => cc.includes(x)));
 const cpr = rd(J + "covers_prepare.rs").replace(/\s*\n\s*(?=\.)/g, "").replace(/\s*\n\s*/g, " "); // แยกจาก covers.rs ตอน BUGS ข้อ 694 ยุบบรรทัดที่ fmt จัดใหม่
 check("ข้อ 476.1 785.1 เตรียมปกโหลดทุกตัวเลือก ใบมีสันก่อน ไม่มีลายน้ำก่อน แล้วใบใหญ่ คงแบบที่คนเลือกไว้ก่อนคิดกรอบ", has(cpr, "rec.cands = build_cands(") && has(cpr, "best_cand(rec)") && before(cpr, "o.picked && has_choice(&rec, &o.chosen)", "let g = guess(") && has(ckp, "(kind, clean, same.contains(&c.id), c.w, c.h, c.bytes)"));

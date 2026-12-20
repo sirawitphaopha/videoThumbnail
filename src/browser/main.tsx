@@ -4,6 +4,7 @@ import "@fontsource/sarabun/thai-400.css";
 import "@fontsource/sarabun/thai-600.css";
 import "@fontsource/sarabun/latin-400.css";
 import "@fontsource/sarabun/latin-600.css";
+import "@fontsource/roboto/latin-600.css";
 import "../styles/app.css";
 import "../styles/browserbar.css";
 import { StrictMode } from "react";
@@ -13,4 +14,9 @@ import BrowserBar from "./BrowserBar";
 
 applySavedTone();
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<StrictMode><BrowserBar /></StrictMode>);
+if (root)
+  createRoot(root).render(
+    <StrictMode>
+      <BrowserBar />
+    </StrictMode>,
+  );

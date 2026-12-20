@@ -4,8 +4,14 @@
 //! ตัวเช็กชื่อมีที่เดียวตรงนี้ หน้าจอเรียก check_rename ทุกครั้งที่พิมพ์ ตัวเปลี่ยนชื่อเช็กซ้ำอีกรอบก่อนย้ายจริง
 //! เปลี่ยนแค่ตัวพิมพ์เล็กใหญ่ได้ (ไฟล์เดียวกัน เลขประจำไฟล์เดียวกัน ไม่นับว่าชื่อซ้ำ)
 //! เลขประจำไฟล์ไม่เปลี่ยนตอนเปลี่ยนชื่อ ประวัติตรวจไฟล์จึงตามชื่อใหม่ไปเอง
-#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+#![allow(
+    unsafe_code,
+    reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4"
+)]
+#![allow(
+    clippy::unwrap_used,
+    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
+)]
 
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -28,20 +34,24 @@ pub struct RenameProblem {
 }
 
 fn problem(kind: &'static str, title: impl Into<String>, detail: Option<String>) -> RenameProblem {
-    RenameProblem { kind, title: title.into(), detail }
+    RenameProblem {
+        kind,
+        title: title.into(),
+        detail,
+    }
 }
 
 const FORBIDDEN: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 /// ชื่อที่ Windows สงวนไว้ ใช้เป็นชื่อไฟล์ไม่ได้แม้มีนามสกุลต่อท้าย (CON.mkv ก็ไม่ได้)
 const RESERVED: [&str; 30] = [
-    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
-    "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-    "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³",
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5",
+    "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8",
+    "LPT9", "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³",
 ];
 /// ตัวอักษรที่มองไม่เห็น · ตัวควบคุม 0–31 Windows ห้าม · ตัวกลับทิศทางข้อความกับช่องว่างไร้ความกว้างทำให้ชื่อที่เห็นไม่ตรงกับชื่อจริง
 fn invisible(c: char) -> bool {
-    (c as u32) < 32 || matches!(c, '\u{200B}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+    (c as u32) < 32
+        || matches!(c, '\u{200B}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
 }
 /// ที่อยู่ไฟล์ยาวได้ไม่เกินนี้ (MAX_PATH 260 รวมตัวปิดท้าย) · เกินแล้ว Explorer กับโปรแกรมเล่นหนังหลายตัวเปิดไม่ได้
 pub const MAX_PATH_LEN: usize = 259;
@@ -55,10 +65,17 @@ fn utf16_len(s: &str) -> usize {
 /// ลำดับ ว่าง → ตัวอักษรต้องห้าม → มองไม่เห็น → ชื่อสงวน → ลงท้ายจุดหรือเว้นวรรค → ยาวเกิน → ชื่อซ้ำ
 pub fn check_name(old: &Path, stem: &str) -> Result<PathBuf, RenameProblem> {
     let dir = old.parent().unwrap_or(Path::new(""));
-    let ext = old.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let ext = old
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
 
     if stem.trim().is_empty() {
-        return Err(problem("empty", "ชื่อไฟล์ว่างไม่ได้", Some("พิมพ์ชื่อไฟล์ก่อน แล้วกดบันทึกชื่อ".into())));
+        return Err(problem(
+            "empty",
+            "ชื่อไฟล์ว่างไม่ได้",
+            Some("พิมพ์ชื่อไฟล์ก่อน แล้วกดบันทึกชื่อ".into()),
+        ));
     }
     let mut bad: Vec<char> = vec![];
     for c in stem.chars() {
@@ -67,33 +84,81 @@ pub fn check_name(old: &Path, stem: &str) -> Result<PathBuf, RenameProblem> {
         }
     }
     if !bad.is_empty() {
-        let list: Vec<String> = bad.iter().map(|c| c.to_string()).collect();
-        let now = if list.len() == 1 { list[0].clone() } else { format!("{} กับ {}", list[..list.len() - 1].join(" "), list[list.len() - 1]) };
-        return Err(problem("chars", "ชื่อไฟล์ใช้ตัวอักษร \\ / : * ? \" < > | ไม่ได้", Some(format!("ตอนนี้มี {now}"))));
+        let list: Vec<String> = bad.iter().map(ToString::to_string).collect();
+        let now = if list.len() == 1 {
+            list[0].clone()
+        } else {
+            format!(
+                "{} กับ {}",
+                list[..list.len() - 1].join(" "),
+                list[list.len() - 1]
+            )
+        };
+        return Err(problem(
+            "chars",
+            "ชื่อไฟล์ใช้ตัวอักษร \\ / : * ? \" < > | ไม่ได้",
+            Some(format!("ตอนนี้มี {now}")),
+        ));
     }
     if stem.chars().any(invisible) {
-        return Err(problem("invisible", "ชื่อไฟล์มีตัวอักษรที่มองไม่เห็น", Some("มักติดมาตอนคัดลอกชื่อจากที่อื่น ลบชื่อแล้วพิมพ์ใหม่".into())));
+        return Err(problem(
+            "invisible",
+            "ชื่อไฟล์มีตัวอักษรที่มองไม่เห็น",
+            Some("มักติดมาตอนคัดลอกชื่อจากที่อื่น ลบชื่อแล้วพิมพ์ใหม่".into()),
+        ));
     }
-    let base = stem.split('.').next().unwrap_or("").trim_end_matches(' ').to_uppercase();
+    let base = stem
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(' ')
+        .to_uppercase();
     if RESERVED.contains(&base.as_str()) {
-        return Err(problem("reserved", format!("ชื่อ {} ใช้ไม่ได้", stem.split('.').next().unwrap_or("").trim_end()), Some("Windows สงวนชื่อนี้ไว้ใช้เอง ตั้งชื่ออื่น".into())));
+        return Err(problem(
+            "reserved",
+            format!(
+                "ชื่อ {} ใช้ไม่ได้",
+                stem.split('.').next().unwrap_or("").trim_end()
+            ),
+            Some("Windows สงวนชื่อนี้ไว้ใช้เอง ตั้งชื่ออื่น".into()),
+        ));
     }
     if stem.ends_with('.') || stem.ends_with(' ') {
-        return Err(problem("trailing", "ชื่อไฟล์ลงท้ายด้วยจุดหรือเว้นวรรคไม่ได้", Some("ลบจุดหรือเว้นวรรคท้ายชื่อออก".into())));
+        return Err(problem(
+            "trailing",
+            "ชื่อไฟล์ลงท้ายด้วยจุดหรือเว้นวรรคไม่ได้",
+            Some("ลบจุดหรือเว้นวรรคท้ายชื่อออก".into()),
+        ));
     }
     let file_name = format!("{stem}{ext}");
     let name_len = utf16_len(&file_name);
     if name_len > MAX_NAME_LEN {
-        return Err(problem("long", "ชื่อไฟล์ยาวเกินไป", Some(format!("ยาวได้ไม่เกิน {MAX_NAME_LEN} ตัวอักษร ตอนนี้ {name_len} ตัว"))));
+        return Err(problem(
+            "long",
+            "ชื่อไฟล์ยาวเกินไป",
+            Some(format!(
+                "ยาวได้ไม่เกิน {MAX_NAME_LEN} ตัวอักษร ตอนนี้ {name_len} ตัว"
+            )),
+        ));
     }
     let new = dir.join(&file_name);
     let path_len = utf16_len(&new.to_string_lossy());
     if path_len > MAX_PATH_LEN {
-        return Err(problem("long", "ชื่อยาวเกินไป", Some(format!("ที่อยู่ไฟล์ยาวได้ไม่เกิน {MAX_PATH_LEN} ตัวอักษร ต้องสั้นลงอีก {} ตัว", path_len - MAX_PATH_LEN))));
+        return Err(problem(
+            "long",
+            "ชื่อยาวเกินไป",
+            Some(format!(
+                "ที่อยู่ไฟล์ยาวได้ไม่เกิน {MAX_PATH_LEN} ตัวอักษร ต้องสั้นลงอีก {} ตัว",
+                path_len - MAX_PATH_LEN
+            )),
+        ));
     }
     if new.as_os_str() != old.as_os_str() && std::fs::symlink_metadata(&new).is_ok() {
         // มีของชื่อนี้อยู่แล้ว · ถ้าเป็นไฟล์เดียวกัน (เปลี่ยนแค่ตัวพิมพ์เล็กใหญ่) ยอมให้เปลี่ยน
-        let same = match (crate::app::winutil::file_id(old), crate::app::winutil::file_id(&new)) {
+        let same = match (
+            crate::app::winutil::file_id(old),
+            crate::app::winutil::file_id(&new),
+        ) {
             (Some(a), Some(b)) => a == b,
             _ => false,
         };
@@ -105,18 +170,18 @@ pub fn check_name(old: &Path, stem: &str) -> Result<PathBuf, RenameProblem> {
 }
 
 fn wide(p: &Path) -> Vec<u16> {
-    p.as_os_str().encode_wide().chain(std::iter::once(0)).collect()
+    p.as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
 }
 
 /// ที่อยู่สำหรับคำสั่งของ Windows ที่ต้องรับที่อยู่ยาวเกิน 259 ตัว (MAX_PATH) · ยาวแล้วเติม \\?\ (หรือ \\?\UNC\ ของที่อยู่บนเครือข่าย)
-/// std::fs ของ Rust เติมให้เองอยู่แล้ว แต่ MoveFileExW ที่เรียกตรงไม่เติม · ไฟล์ซับชื่อยาวเขียนไฟล์ชั่วคราวได้แต่ย้ายมาแทนไม่ได้
+/// ตัวเติมอยู่ app/long_path.rs · std::fs ของ Rust เติมให้เองอยู่แล้ว แต่ MoveFileExW ที่เรียกตรงไม่เติม · ไฟล์ซับชื่อยาวเขียนไฟล์ชั่วคราวได้แต่ย้ายมาแทนไม่ได้
 /// หลังส่งไฟล์เดิมลงถังขยะไปแล้ว ซับหายจากโฟลเดอร์ (ผู้ช่วยตรวจทาน R2)
 pub(crate) fn wide_long(p: &Path) -> Vec<u16> {
-    let s = p.as_os_str().to_string_lossy();
-    if s.encode_utf16().count() < 248 || !p.is_absolute() || s.starts_with(r"\\?\") { return wide(p); }
-    let b = s.replace('/', "\\");
-    let v = match b.strip_prefix(r"\\") { Some(rest) => format!(r"\\?\UNC\{rest}"), None => format!(r"\\?\{b}") };
-    std::ffi::OsStr::new(&v).encode_wide().chain(std::iter::once(0)).collect()
+    crate::app::long_path::prefixed(&p.as_os_str().to_string_lossy())
+        .map_or_else(|| wide(p), |long| wide(Path::new(&long)))
 }
 
 /// ย้ายชื่อแบบไม่เขียนทับ · ปลายทางมีไฟล์อยู่แล้ว Windows ปฏิเสธเอง (ERROR_ALREADY_EXISTS) ไม่มีจังหวะให้ทับ
@@ -129,21 +194,54 @@ pub fn move_no_replace(old: &Path, new: &Path) -> Result<(), RenameProblem> {
     }
     let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
     Err(match code {
-        32 | 33 => problem("inuse", "ไฟล์ถูกเปิดอยู่ในโปรแกรมอื่น", Some("ปิดโปรแกรมเล่นหนังก่อน แล้วกดลองใหม่  แถบนี้ไม่หายเอง".into())),
+        32 | 33 => problem(
+            "inuse",
+            "ไฟล์ถูกเปิดอยู่ในโปรแกรมอื่น",
+            Some("ปิดโปรแกรมเล่นหนังก่อน แล้วกดลองใหม่  แถบนี้ไม่หายเอง".into()),
+        ),
         80 | 183 => problem("duplicate", "ในโฟลเดอร์นี้มีไฟล์ชื่อนี้อยู่แล้ว ตั้งชื่ออื่น", None),
-        2 | 3 => problem("missing", "หาไฟล์ไม่เจอ", Some("ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว  กดอ่านโฟลเดอร์ใหม่  แถบนี้ไม่หายเอง".into())),
-        5 => problem("denied", "เปลี่ยนชื่อไม่ได้ Windows ไม่อนุญาต", Some("ไฟล์อาจตั้งเป็นอ่านอย่างเดียว หรือโปรแกรมอื่นถือไฟล์ไว้  แถบนี้ไม่หายเอง".into())),
-        19 => problem("denied", "ไดรฟ์นี้กันเขียนอยู่", Some("ปลดตัวกันเขียนของไดรฟ์ก่อน แล้วกดลองใหม่  แถบนี้ไม่หายเอง".into())),
+        2 | 3 => problem(
+            "missing",
+            "หาไฟล์ไม่เจอ",
+            Some("ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว  กดอ่านโฟลเดอร์ใหม่  แถบนี้ไม่หายเอง".into()),
+        ),
+        5 => problem(
+            "denied",
+            "เปลี่ยนชื่อไม่ได้ Windows ไม่อนุญาต",
+            Some("ไฟล์อาจตั้งเป็นอ่านอย่างเดียว หรือโปรแกรมอื่นถือไฟล์ไว้  แถบนี้ไม่หายเอง".into()),
+        ),
+        19 => problem(
+            "denied",
+            "ไดรฟ์นี้กันเขียนอยู่",
+            Some("ปลดตัวกันเขียนของไดรฟ์ก่อน แล้วกดลองใหม่  แถบนี้ไม่หายเอง".into()),
+        ),
         206 => problem("long", "ชื่อยาวเกินไป", Some("ตั้งชื่อให้สั้นลง".into())),
         // รหัสอื่นเป็นประโยคไทย ไม่ใช่แค่รหัส (BUGS ข้อ 150)
-        _ => problem("other", "เปลี่ยนชื่อไม่สำเร็จ", Some(format!("{}  ไฟล์ยังชื่อเดิม  แถบนี้ไม่หายเอง", crate::app::tools::win_reason(code)))),
+        _ => problem(
+            "other",
+            "เปลี่ยนชื่อไม่สำเร็จ",
+            Some(format!(
+                "{}  ไฟล์ยังชื่อเดิม  แถบนี้ไม่หายเอง",
+                crate::app::tools::win_reason(code)
+            )),
+        ),
     })
 }
 
 /// เช็กชื่อตอนพิมพ์ · ไม่มีปัญหา = None · ชื่อเหมือนเดิมก็ None (บันทึกแล้วแค่ปิดช่องพิมพ์)
 #[tauri::command]
-pub fn check_rename(lib: State<'_, Arc<LibraryStore>>, id: String, stem: String) -> Option<RenameProblem> {
-    let path = lib.movies.lock().unwrap().iter().find(|m| m.id == id).map(|m| PathBuf::from(&m.path))?;
+pub fn check_rename(
+    lib: State<'_, Arc<LibraryStore>>,
+    id: String,
+    stem: String,
+) -> Option<RenameProblem> {
+    let path = lib
+        .movies
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|m| m.id == id)
+        .map(|m| PathBuf::from(&m.path))?;
     check_name(&path, &stem).err()
 }
 
@@ -156,15 +254,38 @@ impl Drop for Exclusive<'_> {
 }
 
 /// เปลี่ยนชื่อไฟล์จริงแล้วแก้คลัง · คืนหนังเรื่องนั้นที่ชื่อใหม่ · ชื่อเหมือนเดิมคืนของเดิมโดยไม่แตะไฟล์
-pub fn rename_in_library(lib: &LibraryStore, id: &str, stem: &str) -> Result<(Movie, bool), RenameProblem> {
-    let Some(m) = lib.movies.lock().unwrap().iter().find(|m| m.id == id).cloned() else {
-        return Err(problem("missing", "ไม่เจอเรื่องนี้ในชั้น", Some("กดอ่านโฟลเดอร์ใหม่ แล้วลองอีกครั้ง".into())));
+pub fn rename_in_library(
+    lib: &LibraryStore,
+    id: &str,
+    stem: &str,
+) -> Result<(Movie, bool), RenameProblem> {
+    let Some(m) = lib
+        .movies
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|m| m.id == id)
+        .cloned()
+    else {
+        return Err(problem(
+            "missing",
+            "ไม่เจอเรื่องนี้ในชั้น",
+            Some("กดอ่านโฟลเดอร์ใหม่ แล้วลองอีกครั้ง".into()),
+        ));
     };
     if m.missing {
-        return Err(problem("missing", "หาไฟล์ไม่เจอ", Some("ไดรฟ์อาจถอดออกอยู่ เสียบไดรฟ์แล้วกดอ่านโฟลเดอร์ใหม่  แถบนี้ไม่หายเอง".into())));
+        return Err(problem(
+            "missing",
+            "หาไฟล์ไม่เจอ",
+            Some("ไดรฟ์อาจถอดออกอยู่ เสียบไดรฟ์แล้วกดอ่านโฟลเดอร์ใหม่  แถบนี้ไม่หายเอง".into()),
+        ));
     }
     if !lib.try_begin_exclusive() {
-        return Err(problem("busy", "กำลังอ่านโฟลเดอร์อยู่", Some("รอให้อ่านเสร็จก่อน แล้วกดลองใหม่".into())));
+        return Err(problem(
+            "busy",
+            "กำลังอ่านโฟลเดอร์อยู่",
+            Some("รอให้อ่านเสร็จก่อน แล้วกดลองใหม่".into()),
+        ));
     }
     let _guard = Exclusive(lib);
     let old = PathBuf::from(&m.path);
@@ -182,12 +303,26 @@ pub fn rename_in_library(lib: &LibraryStore, id: &str, stem: &str) -> Result<(Mo
 }
 
 #[tauri::command]
-pub fn rename_movie(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: String, stem: String) -> Result<Movie, RenameProblem> {
+pub fn rename_movie(
+    app: AppHandle,
+    lib: State<'_, Arc<LibraryStore>>,
+    id: String,
+    stem: String,
+) -> Result<Movie, RenameProblem> {
     // ระหว่างยืนยันปกหรือย้ายที่เก็บ เปลี่ยนชื่อแล้วรูปจะออกมาเป็นชื่อเก่า (ผู้ช่วยตรวจขั้น 8)
-    if app.try_state::<Arc<crate::cover::link::LinkStore>>().is_some_and(|s| s.is_busy()) {
+    if app
+        .try_state::<Arc<crate::cover::link::LinkStore>>()
+        .is_some_and(|s| s.is_busy())
+    {
         return Err(problem("inuse", "กำลังยืนยันปกจับคู่อยู่ รอให้เสร็จก่อน", None));
     }
-    let old_path = lib.movies.lock().unwrap().iter().find(|m| m.id == id).map(|m| PathBuf::from(&m.path));
+    let old_path = lib
+        .movies
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|m| m.id == id)
+        .map(|m| PathBuf::from(&m.path));
     let res = rename_in_library(&lib, &id, &stem);
     // คำสั่งอ่านโฟลเดอร์ที่มาระหว่างเปลี่ยนชื่อ (เช่นงานห่อเป็น MKV จบพอดี) สั่งอ่านต่อที่นี่ ทั้งเปลี่ยนชื่อสำเร็จและไม่สำเร็จ (AUDIT ข้อ 51)
     if lib.take_rescan() {
@@ -198,15 +333,28 @@ pub fn rename_movie(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: Strin
         // รูปที่โปรแกรมคัดลอกไว้ข้างไฟล์หนัง เปลี่ยนชื่อตาม (แผนจับคู่รูปปก)
         if !m.linked.is_empty() {
             let new_path = PathBuf::from(&m.path);
-            if let Some(up) = lib.update_movie(&id, |x| crate::cover::link::rename_beside(x, &new_path)) { m = up; }
+            if let Some(up) =
+                lib.update_movie(&id, |x| crate::cover::link::rename_beside(x, &new_path))
+            {
+                m = up;
+            }
         }
         // ภาพเฟรมที่บันทึกไว้เปลี่ยนชื่อตาม (BUGS ข้อ 170.5 ① พี่กันเลือกให้เปลี่ยนตาม) · เปลี่ยนไม่ได้ก็ไม่ทำให้การเปลี่ยนชื่อหนังล้ม
-        if let (Some(old), Some(settings)) = (old_path.as_ref(), app.try_state::<crate::app::store::SettingsStore>()) {
+        if let (Some(old), Some(settings)) = (
+            old_path.as_ref(),
+            app.try_state::<crate::app::store::SettingsStore>(),
+        ) {
             let folder = crate::grab::names::folder_now(&settings);
             let mv = |a: &Path, b: &Path| move_no_replace(a, b).map_err(|e| e.title);
-            if let Ok(r) = crate::grab::names::rename_frames(old, Path::new(&m.path), folder.as_deref(), &mv)
+            if let Ok(r) =
+                crate::grab::names::rename_frames(old, Path::new(&m.path), folder.as_deref(), &mv)
                 && !r.moved.is_empty()
-                    && let Some(up) = lib.update_movie(&id, |x| crate::grab::names::remap_saved(&mut x.frames_saved, &r.moved)) { m = up; }
+                && let Some(up) = lib.update_movie(&id, |x| {
+                    crate::grab::names::remap_saved(&mut x.frames_saved, &r.moved)
+                })
+            {
+                m = up;
+            }
         }
         let _ = app.emit("movie-updated", &m);
         // ไฟล์เปลี่ยนชื่อแล้วจริง · บันทึกคลังไม่สำเร็จก็ยังนับว่าเปลี่ยนชื่อสำเร็จ อ่านโฟลเดอร์ครั้งหน้าคลังตามทันเอง (จำด้วยเลขประจำไฟล์)

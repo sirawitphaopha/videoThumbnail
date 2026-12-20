@@ -40,6 +40,8 @@ pub async fn poster_open(
         let dec = pi::decode(&d.tools, &d.work, &p)?;
         let (w, h) = dec.img.dimensions();
         let preview = pi::write_preview(&dec.img, OPEN_PREVIEW, &d.previews, "src")?;
+        // หน้าครอปละเอียดเปิดรูปต้นฉบับเต็มขนาด อนุญาตเฉพาะรูปที่ผู้ใช้เลือกเอง ทีละไฟล์ (BUGS ข้อ 856)
+        let _ = app.asset_protocol_scope().allow_file(&p);
         let st = app.state::<PosterState>();
         if target.is_some() {
             // ช่องปกของหน้าเสียงและซับ · ไม่แตะรูปที่เลือกไว้ในหน้าใส่โปสเตอร์
@@ -132,8 +134,7 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
         };
         if cache
             .as_ref()
-            .map(|c| c.0 != req.geo || c.3 != shrink)
-            .unwrap_or(true)
+            .is_none_or(|c| c.0 != req.geo || c.3 != shrink)
         {
             let src = if merge {
                 st.m_source.lock_or_recover()
@@ -169,14 +170,7 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
         let sizes = if req.sizes && format == "jpg" {
             [100u8, 90, 75, 50]
                 .iter()
-                .map(|q| {
-                    (
-                        *q,
-                        pi::encode(img, "jpg", *q)
-                            .map(|b| b.len() as u64)
-                            .unwrap_or(0),
-                    )
-                })
+                .map(|q| (*q, pi::encode(img, "jpg", *q).map_or(0, |b| b.len() as u64)))
                 .collect()
         } else {
             vec![]

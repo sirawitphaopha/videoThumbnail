@@ -2,7 +2,7 @@
 import { Range, Seg, CardIcon, Phr } from "../ui";
 import { IcPoster, IcTall, IcWide, IbCrop, IcFile } from "../icons";
 import { digitKey } from "../ColorPick";
-import { FORMAT_ROOM, START } from "./cropCalc";
+import { FORMAT_ROOM, START, fitsSlot, slotRatio } from "./cropCalc";
 import type { CrCtx } from "./cropCtx";
 
 /** ช่องปกตั้งหรือปกนอน กับแบบปก ตัดพอดี เติมขอบ ตามรูปเดิม */
@@ -24,6 +24,9 @@ export function CoverRows({ pg }: { pg: CrCtx }) {
     using,
     wideSlot,
   } = pg;
+  /** สัดส่วนช่องปกตั้งของคลังที่หนังอยู่ */
+  const slot = p.adult ? "0.705" : "2 : 3";
+  const fits = p.adult ? fitsSlot(info.width / info.height, slotRatio(true, false)) : info.twoThree;
   return (
     <>
       {pickOrient && (
@@ -59,7 +62,7 @@ export function CoverRows({ pg }: { pg: CrCtx }) {
                 label: (
                   <>
                     <IcTall size={14} />
-                    <span className="nw">ปกตั้ง 2 : 3</span>
+                    <span className="nw">{p.adult ? "ปกตั้ง 0.705" : "ปกตั้ง 2 : 3"}</span>
                   </>
                 ),
               },
@@ -68,7 +71,7 @@ export function CoverRows({ pg }: { pg: CrCtx }) {
                 label: (
                   <>
                     <IcWide size={14} />
-                    <span className="nw">ปกนอน 16 : 9</span>
+                    <span className="nw">{p.adult ? "ปกนอน 1.487" : "ปกนอน 16 : 9"}</span>
                   </>
                 ),
               },
@@ -100,11 +103,11 @@ export function CoverRows({ pg }: { pg: CrCtx }) {
               {
                 value: "crop",
                 label: freeStart ? (
-                  "ตัดขอบ 2 : 3"
+                  "ตัดขอบ " + slot
                 ) : (
                   <>
                     <IbCrop size={14} />
-                    ตัดให้พอดี 2 : 3
+                    ตัดให้พอดี {slot}
                   </>
                 ),
               },
@@ -135,12 +138,12 @@ export function CoverRows({ pg }: { pg: CrCtx }) {
         </div>
       )}
       {/* เลือก ตามรูปเดิม กับรูปที่ไม่ใช่ 2 : 3 เตือนตรงจุดที่กำลังเลือก ไม่ไปขึ้นบนการ์ดหลังเลือกเสร็จ (BUGS ข้อ 8 · พี่กัน "เนี่ย ถ้าเลือกรูปเดิม แบบที่เราเลือก เเล้วระบบมันเตือน") */}
-      {!wideSlot && mode === "original" && !info.twoThree && (
+      {!wideSlot && mode === "original" && !fits && (
         <div className="stat warn" style={{ marginTop: -6, marginBottom: 6, padding: "6px 10px" }} data-origwarn>
           <CardIcon kind="warn" />
           <div>
             <b>ปกจะไม่เต็มช่องบนชั้นวาง</b>
-            <Phr>{`รูปนี้เป็น${info.aspect.replace(/^รูป/, "")} ไม่ใช่ 2 : 3 จะเห็นขอบว่างรอบปก`}</Phr>
+            <Phr>{`รูปนี้เป็น${info.aspect.replace(/^รูป/, "")} ไม่ใช่ ${slot} จะเห็นขอบว่างรอบปก`}</Phr>
           </div>
         </div>
       )}

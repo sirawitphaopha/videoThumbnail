@@ -12,10 +12,7 @@ import { usePosterLink } from "./usePosterLink";
 import PosterCards from "./PosterCards";
 import PosterOptions from "./PosterOptions";
 import PosterDialogs from "./PosterDialogs";
-import PosterBack from "./PosterBack";
-
-
-
+import PageBack from "../../components/PageBack";
 
 /** ปุ่มรวมเข้าไฟล์ของปกจับคู่ · รูปกับค่าครอปที่ทำไว้แล้ว ไม่ต้องครอปซ้ำ · เปิดหน้าครอปแก้ต่อได้จากการ์ดรูป */
 /** geo ค่าครอปที่ทำไว้แล้ว · ไม่มี = เปิดรูปแล้วให้ครอปเอง (เฟรมที่ส่งมาเป็นปกจากหน้าเฟรม BUGS ข้อ 170 · ROADMAP 28.19) */
@@ -23,7 +20,8 @@ import PosterBack from "./PosterBack";
 export type PosterStart = { path: string; geo?: Geometry | null; pending?: Promise<string> };
 /** รูปที่ส่งมาเป็นปก เป็นไฟล์แล้วหรือยังถอดอยู่ */
 export type CoverImage = string | Promise<string>;
-export const posterStartOf = (image: CoverImage): PosterStart => (typeof image === "string" ? { path: image } : { path: "", pending: image });
+export const posterStartOf = (image: CoverImage): PosterStart =>
+  typeof image === "string" ? { path: image } : { path: "", pending: image };
 
 export default function PosterPage(p: PoProps) {
   const c0 = usePosterBase(p);
@@ -32,7 +30,7 @@ export default function PosterPage(p: PoProps) {
   const pg = { ...c2, ...usePosterLink(c2) };
   return (
     <div className="pagewrap" data-poster-page>
-      {p.back && <PosterBack label={p.back.label} onBack={p.back.run} />}
+      {p.back && <PageBack label={p.back.label} onBack={p.back.run} />}
       <div className="wrapin">
         <PosterCards pg={pg} />
         <PosterOptions pg={pg} />

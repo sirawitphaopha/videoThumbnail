@@ -1,4 +1,4 @@
-//! เทสตัวต่อเครต jacket-split วาดปกจำลอง (BUGS ข้อ 787) · ความแม่นของเครตเองอยู่ crates/jacket-split/tests
+//! เทสตัวต่อเครต jacket-split วาดปกจำลอง (BUGS ข้อ 787) · ความแม่นของเครตเองอยู่ที่เก็บของเครตเอง
 use super::*;
 use image::Rgb;
 

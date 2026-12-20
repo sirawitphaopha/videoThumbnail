@@ -38,16 +38,21 @@ export function applyTone(id: string) {
     "--info-ink": v["soft-ink"],
     "--ok-soft": v["ok-bg"],
     "--ok-ink": v["ok-ink"],
+    // สีจางตอนชี้เมนูซ้ายผสมกับพื้นเมนูของแต่ละโทน (layout.css · BUGS ข้อ 869)
+    "--side-bg": v.side,
+    "--side-txt2": v["side-txt2"],
     "--warn-soft": v["warn-bg"],
     "--warn-ink": v["warn-ink"],
   };
   for (const [k, c] of Object.entries(VARS)) root.setProperty(k, c);
+  const [from = "", to = ""] = t.btn ?? [];
+  root.setProperty("--btn-a", from);
+  root.setProperty("--btn-b", to);
   sheet.replaceSync(`html,body{background:${v.canvas}}
 .side{background:${v.side}!important;color:${v["side-txt"]}!important;border-color:${v["side-line"]}!important}
 .side .brand{color:${v["side-brand"]}!important}
-.side .nav{color:${v["side-txt"]}!important;background-color:transparent}
-.side .nav:hover{background-color:${v["side-hover"]}!important;color:${v["side-ontxt"]}!important}
-.side .nav.on,.side .nav.on:hover{background-color:${v["side-on"]}!important;color:${v["side-ontxt"]}!important}
+.side .nav:not(.on){color:${v["side-txt"]}!important;background-color:transparent}
+.side .nav:not(.on):hover{color:${v["side-ontxt"]}!important}
 .side .foot{color:${v["side-txt2"]}!important}`);
   if (!document.adoptedStyleSheets.includes(sheet))
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];

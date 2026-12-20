@@ -12,7 +12,7 @@ const MARK: Record<NameVerdict, string> = {
   ok: "ชื่อถูก",
   alias: "ชื่อเก่าของคนนี้",
   swapped: "ลำดับชื่อสลับ",
-  spelling: "สะกดต่างจากตัวอ่าน",
+  spelling: "อ่านต่างจาก FANZA",
   unsplit: "ชื่อติดกัน",
   unknown: "",
 };

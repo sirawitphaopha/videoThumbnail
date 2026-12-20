@@ -159,6 +159,7 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | ฟอนต์ Fraunces | – | ฟอนต์ชื่อโปรแกรม Medikammer ตั้งต้น · Undercase Type · ชุดแบบปรับแกนจาก Fontsource | OFL | [fonts.google.com/specimen/Fraunces](https://fonts.google.com/specimen/Fraunces) |
 | ฟอนต์ Gloock | – | ฟอนต์ชื่อโปรแกรมที่เลือกได้ · Duarte Pires · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Gloock](https://fonts.google.com/specimen/Gloock) |
 | ฟอนต์ DM Serif Display | – | ฟอนต์ชื่อโปรแกรมที่เลือกได้ · Colophon Foundry · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/DM+Serif+Display](https://fonts.google.com/specimen/DM+Serif+Display) |
+| ฟอนต์ Roboto | – | รหัสเรื่องในหน้าตรวจทานปก · Christian Robertson · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Roboto](https://fonts.google.com/specimen/Roboto) |
 | ไอคอนในหน้านี้ | – | Simple Icons กับ SVG Logos (CC0) · Icons8 · Wikimedia Commons · ไอคอนจากตัวโปรแกรมของแต่ละโครงการ | ตามแต่ละรูป | [simpleicons.org](https://simpleicons.org) · [icons8.com](https://icons8.com) · [commons.wikimedia.org](https://commons.wikimedia.org) |
 
 ### เทสและดูแลโค้ด Rust

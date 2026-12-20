@@ -70,8 +70,8 @@ notify = { version = "9", default-features = false }
 base64 = "0.22"
 quick-xml = "0.42"
 realfft = "3"
-# หาสันกับปกหน้าบนปกดีวีดีแบบกาง เครตของพี่กันเอง คัดลอกมาไว้ในโปรเจกต์ (BUGS ข้อ 787 · app/javmeta/jacket.rs)
-jacket-split = { version = "0.6.0", path = "crates/jacket-split" }
+# หาสันกับปกหน้าบนปกดีวีดีแบบกาง เครตของพี่กันเอง ใช้ตัวบน crates.io (BUGS ข้อ 787 884 · app/javmeta/jacket.rs)
+jacket-split = "0.6.2"
 
 # cargo machete ฟ้อง md-5 ผิด crate นี้ใช้ในโค้ดด้วยชื่อ md5 (app/hashes.rs BUGS ข้อ 730)
 [package.metadata.cargo-machete]
@@ -103,3 +103,12 @@ expect_used = "deny"
 # doc_markdown ของกลุ่ม pedantic ปิดถาวร พี่กันเคาะ "ปล่อยมันไว้ ตั้งข้อยกเว้นไปเลย" (BUGS ข้อ 506 521)
 # วัดแล้ว 1,323 จุด เกือบทั้งหมดคือคอมเมนต์ภาษาไทยที่มีชื่ออังกฤษ (PNG Opus Jellyfin) ไม่ได้ใส่ backtick ไม่มีผลกับโปรแกรม · ใส่ไว้ก่อนเปิด pedantic บางกลุ่ม (ROADMAP ข้อ 91)
 doc_markdown = "allow"
+# pedantic เฉพาะกลุ่มที่พี่กันเคาะ (BUGS ข้อ 853 · ROADMAP ข้อ 91) ระดับเตือน รันไปกับ clippy เอง
+# ไฟล์ที่แตะต้องไม่มีคำเตือน ไฟล์อื่นห้ามเกินฐาน scripts/clippy-baseline.json ทยอยเก็บจนเหลือศูนย์
+needless_pass_by_value = "warn"
+map_unwrap_or = "warn"
+redundant_closure_for_method_calls = "warn"
+assigning_clones = "warn"
+format_push_string = "warn"
+explicit_iter_loop = "warn"
+explicit_into_iter_loop = "warn"

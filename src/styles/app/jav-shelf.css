@@ -10,6 +10,11 @@
   background: var(--win2);
   flex-wrap: wrap;
 }
+.javbar-acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
 /* ดรอปดาวน์ในแถบกรองสูงเท่าปุ่มเล็ก 32 จุด ตัวหนังสือ 13 เท่าปุ่ม (BUGS ข้อ 401 พี่กัน "ทำความสูงการ์ดให้เท่ากัน เล็กเท่ากัน") */
 .javbar .dd {
   height: 32px;
@@ -22,9 +27,11 @@
   gap: 6px;
   width: 100%;
 }
-.javbn1-code {
+.javbn1-code:not(.jcode) {
   font-weight: 700;
   color: var(--txt);
+}
+.javbn1-code {
   white-space: nowrap;
   flex: none;
 }
@@ -94,10 +101,11 @@
   flex-wrap: wrap;
   gap: 5px;
 }
+/* ปุ่มชื่อนักแสดงใหญ่กว่าชิปอื่น 1.5 เท่า Roboto ตัวหนา (BUGS ข้อ 904) */
 .javacts {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(252px, 100%), 1fr));
   gap: 5px;
 }
 .javacts-head {
@@ -108,7 +116,7 @@
 }
 .javacts .javchip-wrap {
   max-width: 100%;
-  height: 26px;
+  height: 39px;
 }
 .javacts .javchip-btn {
   flex: 1;
@@ -117,7 +125,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 2px 6px 2px 9px;
+  padding: 3px 9px 3px 14px;
+  font-family: Roboto, Sarabun, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
 }
 .javacts .javchip-heart {
   align-self: stretch;
@@ -390,7 +401,16 @@
   font-weight: 400;
   color: var(--txt3);
 }
-.javchip.on .javchip-alias {
+.javacts .javchip-alias {
+  font-size: 12px;
+}
+.javchip-kanji {
+  margin-left: 6px;
+  font-size: 0.5em;
+  font-weight: 400;
+  color: var(--txt3);
+}
+.javchip.on :is(.javchip-alias, .javchip-kanji) {
   color: rgba(255, 255, 255, 0.8);
 }
 .javchip.on .javchip-heart {

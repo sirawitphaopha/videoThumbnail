@@ -75,7 +75,7 @@ check("ไม่มีค่าตั้งแท็ก แท็กเว็บ
 
 // ── ต่อสาย ──
 const chips = rd("src/pages/shelf/JavTagChips.tsx"), parts = rd("src/pages/shelf/JavParts.tsx"), pick = rd("src/pages/shelf/JavTagPick.tsx");
-const bar = rd("src/pages/shelf/JavFilterBar.tsx"), shelf = rd("src/pages/shelf/useJavShelf.ts"), page = rd("src/pages/shelf/ShelfPage.tsx");
+const bar = rd("src/pages/shelf/JavFilterBar.tsx"), shelf = rd("src/pages/shelf/useJavShelf.ts").replace(/\s+/g, " ").replace(/, ([\])])/g, "$1"), page = rd("src/pages/shelf/ShelfPage.tsx");
 const setT = rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/JavTagBar.tsx"), setA = rd("src/pages/settings/SetAdult.tsx"), menus = rd("src/lib/ctxMenuList.ts"), labels = rd("src/lib/ctxLabels.json");
 const rs = rd("src-tauri/src/app/javmeta/tags.rs"), mod = rd("src-tauri/src/app/javmeta/mod.rs"), store = rd("src-tauri/src/app/store.rs"), sets = rd("src/lib/settings.tsx"), dd = rd("src/components/Dropdown.tsx");
 check("หน้ารายละเอียดใช้ชิปแท็กใหม่", /<JavTagChips meta=\{meta\}/.test(parts) && !/meta\?\.tags\.map/.test(parts));
@@ -93,7 +93,7 @@ check("ลบแท็กถามก่อน", /act\("del", g\)/.test(setT) &&
 check("ป้ายแนะนำใช้คลาส suggest ไม่ใช่ tip (tip ชนกล่องอธิบายของ graph.css ป้ายลอยไปมุมบนจอ)", /className="javchip suggest"/.test(chips) && !/javchip tip/.test(chips) && /\.javchip\.suggest \{/.test(javCss()));
 check("หน้าต่างแก้แท็ก คำทีละป้าย ไม่หั่นด้วยจุลภาค (3P, 4P เคยถูกหั่นเป็นสองคำตอนบันทึก)", /function WordList/.test(rd("src/pages/settings/SetJavTagEdit.tsx")) && !/split\(words\)/.test(rd("src/pages/settings/SetJavTagEdit.tsx")));
 check("ป้ายแนะนำไม่มี ? ท้าย (BUGS ข้อ 584.157 พี่กัน เอาแบบนี้ดีกว่า)", /data-jav-chip-tip=\{g\.name\}>\+ \{g\.name\}<\/button>/.test(chips) && !/\{g\.name\}\?<\/button>/.test(chips));
-check("แท็กอยู่กรอบของตัวเอง ไม่ปนกับชิปนักแสดงค่าย (BUGS ข้อ 584.159)", /className="javtagbox"/.test(chips) && /\.javtagbox \{ border:/.test(javCss()) && /<\/div>\s*\)\}\s*\{\/\* แท็กในกรอบของตัวเอง[^\n]*\n\s*\{meta && <JavTagChips/.test(parts));
+check("แท็กอยู่กรอบของตัวเอง ไม่ปนกับชิปนักแสดงค่าย (BUGS ข้อ 584.159)", /className="javtagbox"/.test(chips) && /\.javtagbox \{ border:/.test(javCss()) && /<MakerChips[^\n]*\}\s*\{\/\* แท็กในกรอบของตัวเอง[^\n]*\n\s*\{meta && <JavTagChips/.test(parts));
 check("ปุ่มหัวกรอบดูแท็กคุณภาพชั่วคราว ไม่บันทึกค่าตั้ง ค่าเริ่มต้นตามสวิตช์ มีไอคอน (BUGS ข้อ 584.159 584.172)", /data-jav-tag-hideq/.test(chips) && /<IbEye size=\{13\} \/>/.test(chips) && /onClick=\{\(\) => setPeek\(!hideQ\)\}/.test(chips) && /const hideQ = peek \?\? !tagConfig\(\)\.qualityShown;/.test(chips) && !/hideQuality/.test(chips));
 check("สวิตช์ในหน้าตั้งค่า ซ่อนแท็กคุณภาพเป็นค่าเริ่มต้น เก็บทั้งสองฝั่ง (BUGS ข้อ 584.172)", /data-jav-tag-quality-switch/.test(setT) && /on=\{!t\.qualityShown\}/.test(setT) && /pub quality_shown: bool/.test(rs) && /quality_shown: false/.test(rs) && /qualityShown\?: boolean/.test(rd("src/lib/tagGroups.ts")));
 check("ค่าตั้งเดิมไม่มีเลขรุ่น นับเป็นรุ่น 1 ฝั่ง Rust", /#\[serde\(default = "seed_ver_before_field"\)\]/.test(rs));

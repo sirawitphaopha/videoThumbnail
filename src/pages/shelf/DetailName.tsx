@@ -1,4 +1,6 @@
 /* แผงรายละเอียด ชื่อไฟล์ เปลี่ยนชื่อ ให้ดาว และตารางข้อมูลไฟล์ · แยกจาก Detail.tsx (BUGS ข้อ 739) */
+import { CodeText } from "../../components/JavCode";
+import { codeParts } from "../../lib/codeParts";
 import { useEffect, useState } from "react";
 import { Pencil as LuPencil } from "lucide-react";
 import { Swap } from "../../components/icons";
@@ -53,7 +55,14 @@ export function DetailName({ m, rn }: { m: Movie; rn: ReturnType<typeof useDetai
       ) : (
         <div className="fname">
           <div className="nm">
-            <Hl text={m.name} used="" tail={<span className="ext">.{m.ext}</span>} />
+            {codeParts(m.name).some((x) => x.code) ? (
+              <>
+                <CodeText text={m.name} />
+                <span className="ext">.{m.ext}</span>
+              </>
+            ) : (
+              <Hl text={m.name} used="" tail={<span className="ext">.{m.ext}</span>} />
+            )}
           </div>
           <button
             type="button"

@@ -8,26 +8,68 @@ import { fitInSlot, javSlot } from "../../lib/coverRatio";
 import { useGuessedCode } from "../../lib/javGuess";
 import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { Hl, SIZES } from "./common";
-import { BookCard, ShelfRows, SkelBook, perRowOf, useBookShared, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
+import {
+  BookCard,
+  ShelfRows,
+  SkelBook,
+  perRowOf,
+  useBookShared,
+  useShelfWidth,
+  type BookProps,
+  type GridProps,
+} from "./bookParts";
 
-type JavProps = { javMap?: Record<string, JavMeta>; javNameMode?: "romaji" | "kanji" | "both"; javFavActresses?: string[] };
+type JavProps = {
+  javMap?: Record<string, JavMeta>;
+  javNameMode?: "romaji" | "kanji" | "both";
+  javFavActresses?: string[];
+};
 
 export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide" }) {
   const { ref, w } = useShelfWidth();
   const shared = useBookShared(p);
-  const { w: base, gap } = SIZES[p.size], slot = javSlot(p.orient);
+  const { w: base, gap } = SIZES[p.size],
+    slot = javSlot(p.orient);
   // ปกนอนสูงใกล้ปกตั้งขนาดเดียวกัน กว้างตามช่องปกนอน · ขยายช่องให้เต็มแถวพอดี ไม่เหลือที่ว่างขวา
   const perRow = perRowOf(w, (base / javSlot("tall")) * slot, gap);
   const bw = (w - (perRow - 1) * gap) / perRow;
   // เรื่องที่ยังอ่านไม่เสร็จขึ้นโครงจาง เต็มแถวที่ค้างกับอีกหนึ่งแถว แบบเดียวกับชั้นปกติ
   const skel = Math.min(p.pending, ((perRow - (p.list.length % perRow)) % perRow) + perRow);
   const items: (Movie | null)[] = skel ? [...p.list, ...Array<null>(skel).fill(null)] : p.list;
-  const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, i) => items.slice(i * perRow, (i + 1) * perRow));
+  const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, i) =>
+    items.slice(i * perRow, (i + 1) * perRow),
+  );
   return (
-    <div ref={ref} className={"size-" + p.size} data-shelf data-javgrid style={{ "--bw": `${bw}px`, "--bh": `${bw / slot}px` } as React.CSSProperties}>
-      <ShelfRows root={ref} rows={rows} selId={p.selId} rowH={bw / slot + 96} draw={(m, j) => m
-            ? <JavBook key={m.id} m={m} slot={slot} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} {...shared} jav={p.javMap?.[m.id]} javNameMode={p.javNameMode} javFavActresses={p.javFavActresses} />
-            : <SkelBook key={"skel" + j} size={p.size} i={j} ratio={slot} />} />
+    <div
+      ref={ref}
+      className={"size-" + p.size}
+      data-shelf
+      data-javgrid
+      style={{ "--bw": `${bw}px`, "--bh": `${bw / slot}px` } as React.CSSProperties}
+    >
+      <ShelfRows
+        root={ref}
+        rows={rows}
+        selId={p.selId}
+        rowH={bw / slot + 96}
+        draw={(m, j) =>
+          m ? (
+            <JavBook
+              key={m.id}
+              m={m}
+              slot={slot}
+              multi={!!p.multi?.has(m.id)}
+              sel={m.id === p.selId}
+              {...shared}
+              jav={p.javMap?.[m.id]}
+              javNameMode={p.javNameMode}
+              javFavActresses={p.javFavActresses}
+            />
+          ) : (
+            <SkelBook key={"skel" + j} size={p.size} i={j} ratio={slot} />
+          )
+        }
+      />
     </div>
   );
 }
@@ -37,19 +79,50 @@ const JavBook = memo(function JavBook(p: BookProps & Omit<JavProps, "javMap"> & 
   const { m, jav } = p;
   // ยังไม่มีข้อมูล ขึ้นรหัสที่แกะจากชื่อไฟล์แทนชื่อไฟล์ดิบ (BUGS ข้อ 583.6)
   const guessed = useGuessedCode(!jav?.code ? m.name + "." + m.ext : null);
-  const names = jav?.actresses.length ? jav.actresses.map((a) => actressLabel(a, p.javNameMode ?? "romaji")).filter(Boolean) : [];
-  const text = names.join(", "), fav = names.some((n) => isFavActress(p.javFavActresses, n));
+  const names = jav?.actresses.length
+    ? jav.actresses.map((a) => actressLabel(a, p.javNameMode ?? "romaji")).filter(Boolean)
+    : [];
+  const text = names.join(", "),
+    fav = names.some((n) => isFavActress(p.javFavActresses, n));
   return (
-    <BookCard {...p} fit={fitInSlot(m.coverAspect, p.slot)}
+    <BookCard
+      {...p}
+      fit={fitInSlot(m.coverAspect, p.slot)}
       name={
         <div className="bn1">
           <span className="javbn1">
-            <span className="javbn1-code"><Hl text={jav?.code || guessed || m.name} used={p.used} /></span>
+            <span className={"javbn1-code" + (jav?.code || guessed ? " jcode" : "")}>
+              <Hl text={jav?.code || guessed || m.name} used={p.used} />
+            </span>
             {/* เรื่องที่มีข้อมูลแต่เว็บไม่บอกนักแสดงขึ้นขีด ชี้แล้วบอกเหตุผล · เรื่องที่ยังไม่ได้ดึงไม่ขึ้นอะไร (BUGS ข้อ 394.1 583.6) */}
-            {!text && jav && <span className="javbn1-act" style={{ color: "var(--txt3)", fontWeight: 400 }} title="เว็บไม่บอกชื่อนักแสดง หาเพิ่มได้จากเปิดเว็บหาข้อมูลในแผงขวา" data-jav-noact>—</span>}
-            {text && <span className="javbn1-act" title={text}>{fav && <IcLike size={11} fill stroke={LIKE_PINK} />}<Hl text={text} used={p.used} /></span>}
+            {!text && jav && (
+              <span
+                className="javbn1-act"
+                style={{ color: "var(--txt3)", fontWeight: 400 }}
+                title="เว็บไม่บอกชื่อนักแสดง หาเพิ่มได้จากเปิดเว็บหาข้อมูลในแผงขวา"
+                data-jav-noact
+              >
+                —
+              </span>
+            )}
+            {text && (
+              <span className="javbn1-act" title={text}>
+                {fav && <IcLike size={11} fill stroke={LIKE_PINK} />}
+                <Hl text={text} used={p.used} />
+              </span>
+            )}
           </span>
-        </div>}
-      extra={<div className="javmeta-row">{jav?.studio ? <span className="javmeta-studio">{jav.studio}</span> : <span className="javmeta-empty">ยังไม่มีข้อมูล</span>}</div>} />
+        </div>
+      }
+      extra={
+        <div className="javmeta-row">
+          {jav?.studio ? (
+            <span className="javmeta-studio">{jav.studio}</span>
+          ) : (
+            <span className="javmeta-empty">ยังไม่มีข้อมูล</span>
+          )}
+        </div>
+      }
+    />
   );
 });

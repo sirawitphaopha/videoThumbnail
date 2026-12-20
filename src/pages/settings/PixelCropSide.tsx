@@ -1,7 +1,7 @@
 /* แผงขวาของหน้าครอปละเอียด ปุ่มมุมมองภาพ ขอบที่เลือกกับปุ่มขยับ ตัวอย่างภาพที่จะได้
    แยกจาก AdultCropEditor.tsx ตอนแก้ BUGS ข้อ 682.3 ถึง 682.5 ตามตัวเฝ้าขนาดไฟล์ เนื้อโค้ดยกมาทั้งก้อน */
 import {
-  IbBack,
+  IbUndo,
   IbCrop,
   IbJumpEnd,
   IbJumpStart,
@@ -56,10 +56,22 @@ export default function PixelCropSide({
       </button>
     );
   };
+  // อยู่แถวเดียวกับครอปอัตโนมัติ รูปที่หมุนไว้ไม่มีแผงนั้น อยู่หัวตัวอย่างแทน (BUGS ข้อ 879.4)
+  const reset = (
+    <button
+      type="button"
+      className="btn btn-sm btn-ghost pxc-resetbtn"
+      onClick={resetCrop}
+      title="คืนกรอบครอปกลับเป็นค่าเดิม"
+    >
+      <IbUndo size={14} />
+      คืนกรอบเดิม
+    </button>
+  );
   const edgeValue = edge === "left" ? left : edge === "right" ? right : edge === "top" ? top : bottom;
   return (
     <aside className="pxc-side">
-      {path && <CropHelper crop={pg} path={path} />}
+      {path && <CropHelper crop={pg} path={path} reset={reset} />}
       <div className="pxc-card">
         <div className="pxc-lab">มุมมองภาพ</div>
         <div className="pxc-zrow">
@@ -167,15 +179,7 @@ export default function PixelCropSide({
           style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
         >
           ตัวอย่างภาพที่จะได้
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost pxc-resetbtn"
-            onClick={resetCrop}
-            title="คืนกรอบครอปกลับเป็นค่าเดิม"
-          >
-            <IbBack size={14} />
-            คืนกรอบเดิม
-          </button>
+          {!path && reset}
         </div>
         {onOpenResult ? (
           <button

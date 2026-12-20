@@ -2,12 +2,16 @@
    แยกจาก CropDialog.tsx (BUGS ข้อ 155 ขั้น 9) · ช่องภาพอยู่ CropStage.tsx แถวเครื่องมืออยู่ CropTools.tsx (BUGS ข้อ 742) */
 import { CropStage } from "./CropStage";
 import { QualityTable, TiltRow, TurnButtons, ZoomOrPad } from "./CropTools";
+import { hasTilt } from "./cropCalc";
 import type { CrCtx } from "./cropCtx";
 
 export function CropLeft({ pg }: { pg: CrCtx }) {
   const { cropping, mode, short, room } = pg;
   return (
-    <div className={"cropleft" + (room.k > 1 ? " big" : "")} style={{ width: room.left }}>
+    <div
+      className={"cropleft" + (room.k > 1 ? " big" : short && hasTilt(pg.p) ? " tight" : "")}
+      style={{ width: room.left }}
+    >
       <CropStage pg={pg} />
       <div
         className="small"

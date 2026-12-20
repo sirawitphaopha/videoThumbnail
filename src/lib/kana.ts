@@ -8,28 +8,115 @@ import SPELL from "./nameSpellings.json" with { type: "json" };
 const SPELLINGS: Record<string, string[]> = (SPELL as { map: Record<string, string[]> }).map;
 
 const BASE: Record<string, string> = {
-  あ: "a", い: "i", う: "u", え: "e", お: "o",
-  か: "ka", き: "ki", く: "ku", け: "ke", こ: "ko", が: "ga", ぎ: "gi", ぐ: "gu", げ: "ge", ご: "go",
-  さ: "sa", し: "shi", す: "su", せ: "se", そ: "so", ざ: "za", じ: "ji", ず: "zu", ぜ: "ze", ぞ: "zo",
-  た: "ta", ち: "chi", つ: "tsu", て: "te", と: "to", だ: "da", ぢ: "ji", づ: "zu", で: "de", ど: "do",
-  な: "na", に: "ni", ぬ: "nu", ね: "ne", の: "no",
-  は: "ha", ひ: "hi", ふ: "fu", へ: "he", ほ: "ho", ば: "ba", び: "bi", ぶ: "bu", べ: "be", ぼ: "bo", ぱ: "pa", ぴ: "pi", ぷ: "pu", ぺ: "pe", ぽ: "po",
-  ま: "ma", み: "mi", む: "mu", め: "me", も: "mo",
-  や: "ya", ゆ: "yu", よ: "yo",
-  ら: "ra", り: "ri", る: "ru", れ: "re", ろ: "ro",
-  わ: "wa", を: "o", ん: "n", ゔ: "vu",
-  ぁ: "a", ぃ: "i", ぅ: "u", ぇ: "e", ぉ: "o",
+  あ: "a",
+  い: "i",
+  う: "u",
+  え: "e",
+  お: "o",
+  か: "ka",
+  き: "ki",
+  く: "ku",
+  け: "ke",
+  こ: "ko",
+  が: "ga",
+  ぎ: "gi",
+  ぐ: "gu",
+  げ: "ge",
+  ご: "go",
+  さ: "sa",
+  し: "shi",
+  す: "su",
+  せ: "se",
+  そ: "so",
+  ざ: "za",
+  じ: "ji",
+  ず: "zu",
+  ぜ: "ze",
+  ぞ: "zo",
+  た: "ta",
+  ち: "chi",
+  つ: "tsu",
+  て: "te",
+  と: "to",
+  だ: "da",
+  ぢ: "ji",
+  づ: "zu",
+  で: "de",
+  ど: "do",
+  な: "na",
+  に: "ni",
+  ぬ: "nu",
+  ね: "ne",
+  の: "no",
+  は: "ha",
+  ひ: "hi",
+  ふ: "fu",
+  へ: "he",
+  ほ: "ho",
+  ば: "ba",
+  び: "bi",
+  ぶ: "bu",
+  べ: "be",
+  ぼ: "bo",
+  ぱ: "pa",
+  ぴ: "pi",
+  ぷ: "pu",
+  ぺ: "pe",
+  ぽ: "po",
+  ま: "ma",
+  み: "mi",
+  む: "mu",
+  め: "me",
+  も: "mo",
+  や: "ya",
+  ゆ: "yu",
+  よ: "yo",
+  ら: "ra",
+  り: "ri",
+  る: "ru",
+  れ: "re",
+  ろ: "ro",
+  わ: "wa",
+  を: "o",
+  ん: "n",
+  ゔ: "vu",
+  ぁ: "a",
+  ぃ: "i",
+  ぅ: "u",
+  ぇ: "e",
+  ぉ: "o",
 };
 const YOON: Record<string, string> = { ゃ: "a", ゅ: "u", ょ: "o" };
 // เสียงควบที่เขียนด้วยสระตัวเล็ก (Gemini ตรวจ BUGS ข้อ 584.138)
 const DIGRAPH: Record<string, string> = {
-  ふぁ: "fa", ふぃ: "fi", ふぇ: "fe", ふぉ: "fo", てぃ: "ti", でぃ: "di", とぅ: "tu", どぅ: "du",
-  うぃ: "wi", うぇ: "we", うぉ: "wo", ゔぁ: "va", ゔぃ: "vi", ゔぇ: "ve", ゔぉ: "vo", しぇ: "she", ちぇ: "che", じぇ: "je",
+  ふぁ: "fa",
+  ふぃ: "fi",
+  ふぇ: "fe",
+  ふぉ: "fo",
+  てぃ: "ti",
+  でぃ: "di",
+  とぅ: "tu",
+  どぅ: "du",
+  うぃ: "wi",
+  うぇ: "we",
+  うぉ: "wo",
+  ゔぁ: "va",
+  ゔぃ: "vi",
+  ゔぇ: "ve",
+  ゔぉ: "vo",
+  しぇ: "she",
+  ちぇ: "che",
+  じぇ: "je",
 };
 
 /** คาตาคานะเป็นฮิรางานะ */
 function toHira(s: string): string {
-  return [...s].map((c) => { const n = c.charCodeAt(0); return n >= 0x30a1 && n <= 0x30f6 ? String.fromCharCode(n - 0x60) : c; }).join("");
+  return [...s]
+    .map((c) => {
+      const n = c.charCodeAt(0);
+      return n >= 0x30a1 && n <= 0x30f6 ? String.fromCharCode(n - 0x60) : c;
+    })
+    .join("");
 }
 
 /** ตัวอ่านคานะเป็นอักษรโรมันเฮปเบิร์น ตัวเล็กทั้งหมด · ตัวที่ไม่รู้จักข้าม */
@@ -37,15 +124,20 @@ export function kanaToHepburn(kana: string): string {
   const s = [...toHira(kana.replace(/\s+/g, ""))];
   let out = "";
   for (let i = 0; i < s.length; i++) {
-    const c = s[i], nx = s[i + 1];
+    const c = s[i],
+      nx = s[i + 1];
     if (c === "っ") {
       // ตัวซ้ำของพยัญชนะถัดไป ち เป็น tch
-      const r = nx ? BASE[nx] ?? "" : "";
+      const r = nx ? (BASE[nx] ?? "") : "";
       // ตัวถัดไปเป็นสระหรือไม่มี ไม่เบิ้ล (BUGS ข้อ 584.138)
       if (r && !"aiueo".includes(r.charAt(0))) out += r.startsWith("ch") ? "t" : r.charAt(0);
       continue;
     }
-    if (nx && DIGRAPH[c + nx]) { out += DIGRAPH[c + nx]; i++; continue; }
+    if (nx && DIGRAPH[c + nx]) {
+      out += DIGRAPH[c + nx];
+      i++;
+      continue;
+    }
     if (c === "ー") continue;
     const base = BASE[c];
     if (base === undefined) continue;
@@ -58,16 +150,26 @@ export function kanaToHepburn(kana: string): string {
     out += base;
   }
   // ตัดเสียงยาวแบบที่โปรแกรมเก็บชื่อ (BUGS ข้อ 520) ひゅうが เป็น hyuga さとう เป็น sato
-  for (let prev = ""; prev !== out; ) { prev = out; out = out.replace(/ou/g, "o").replace(/oo/g, "o").replace(/uu/g, "u"); }
+  for (let prev = ""; prev !== out;) {
+    prev = out;
+    out = out.replace(/ou/g, "o").replace(/oo/g, "o").replace(/uu/g, "u");
+  }
   return out;
 }
 
 /** ยุบเสียงยาวแบบที่โปรแกรมเก็บชื่อ ou oo uu เป็นตัวเดียว · ไม่สนวรรคกับตัวพิมพ์ */
 export function looseRomaji(s: string): string {
   // ยุบเสียงยาวซ้ำจนนิ่ง · oh ที่ไม่มีสระตาม Satoh Ohno · m หน้า b p m เป็น n Homma Namba (ตรงกับ names_split.rs · BUGS ข้อ 584.138)
-  let t = s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, "");
+  let t = s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z]/g, "");
   t = t.replace(/oh(?![aiueo])/g, "o").replace(/m(?=[bpm])/g, "n");
-  for (let prev = ""; prev !== t; ) { prev = t; t = t.replace(/ou/g, "o").replace(/oo/g, "o").replace(/uu/g, "u"); }
+  for (let prev = ""; prev !== t;) {
+    prev = t;
+    t = t.replace(/ou/g, "o").replace(/oo/g, "o").replace(/uu/g, "u");
+  }
   return t;
 }
 
@@ -85,10 +187,13 @@ export function kanaSplit(kana: string, name: string): { a: string; b: string; h
   const ch = [...kana.replace(/\s+/g, "")];
   const hit = (part: string, word: string) => readingsOf(part).find((r) => looseRomaji(r) === looseRomaji(word));
   for (let i = 1; i < ch.length; i++) {
-    const A = ch.slice(0, i).join(""), B = ch.slice(i).join("");
-    const a0 = hit(A, w[0]), b1 = hit(B, w[1]);
+    const A = ch.slice(0, i).join(""),
+      B = ch.slice(i).join("");
+    const a0 = hit(A, w[0]),
+      b1 = hit(B, w[1]);
     if (a0 && b1) return { a: a0, b: b1, how: "order" };
-    const a1 = hit(A, w[1]), b0 = hit(B, w[0]);
+    const a1 = hit(A, w[1]),
+      b0 = hit(B, w[0]);
     if (a1 && b0) return { a: a1, b: b0, how: "swapped" };
   }
   return null;
@@ -102,13 +207,26 @@ export function englishReading(kana: string, ...names: string[]): string {
     const s = kanaSplit(kana, n);
     if (s) return `${cap(s.a.toLowerCase())} ${cap(s.b.toLowerCase())}`;
   }
-  return cap(kanaToHepburn(kana));
+  // นามสกุลอ่านต่างแต่ชื่อต้นตรง แบ่งตรงชื่อต้น Yukitani Chinami กับ ゆきやちなみ ได้ Yukiya Chinami (BUGS ข้อ 911.2)
+  const all = kanaToHepburn(kana).toLowerCase();
+  for (const n of names) {
+    const w = n.trim().toLowerCase().split(/\s+/);
+    const tail =
+      w.length === 2 ? w.find((x) => x.length > 2 && all.endsWith(x) && all.length - x.length > 1) : undefined;
+    if (tail) return `${cap(all.slice(0, -tail.length))} ${cap(tail)}`;
+  }
+  return cap(all);
 }
 
 export type NameVerdict = "ok" | "swapped" | "spelling" | "unsplit" | "alias" | "unknown";
 
 /** ประเมินชื่อโรมันในคลังเทียบตัวอ่านคานะกับชื่อโรมันนามสกุลก่อนของเว็บ */
-export function judgeName(ours: string, kana: string, webRoman: string, aliasRomans: string[] = []): { verdict: NameVerdict; fromKana: string } {
+export function judgeName(
+  ours: string,
+  kana: string,
+  webRoman: string,
+  aliasRomans: string[] = [],
+): { verdict: NameVerdict; fromKana: string } {
   // ชื่อในคลังที่ไม่มีอักษรโรมันเลย (ยังเป็นคันจิ) เทียบไม่ได้ ไม่ใช่ตรงกับค่าว่าง (Gemini รอบสอง BUGS ข้อ 584.239)
   if (!looseRomaji(ours)) return { verdict: "unknown", fromKana: kanaToHepburn(kana) };
   const j = judgeByKana(ours, kana, webRoman);
@@ -121,11 +239,18 @@ export function judgeName(ours: string, kana: string, webRoman: string, aliasRom
   const web = webRoman.trim();
   const webWords = web.split(/\s+/).filter(Boolean).length;
   // จำนวนคำเท่ากับชื่อของเว็บ ชื่อคำเดียว (Minamo) ก็ถูก ไม่ใช่ยังไม่แบ่ง (Gemini รอบสอง BUGS ข้อ 584.239)
-  if (looseRomaji(web) && looseRomaji(ours) === looseRomaji(web)) return { ...j, verdict: w.length === 2 || w.length === webWords ? "ok" : "unsplit" };
+  if (looseRomaji(web) && looseRomaji(ours) === looseRomaji(web))
+    return { ...j, verdict: w.length === 2 || w.length === webWords ? "ok" : "unsplit" };
   if (web && w.length === 2 && looseRomaji(`${w[1]} ${w[0]}`) === looseRomaji(web)) return { ...j, verdict: "swapped" };
   // ชื่อในคลังเป็นชื่อเก่าในรายการชื่ออื่นของเว็บ เช่น Shino Megumi ของ 碧しの ทั้งสองลำดับ
   const rev = w.length === 2 ? `${w[1]} ${w[0]}` : "";
-  if (aliasRomans.some((a) => looseRomaji(a) && (looseRomaji(a) === looseRomaji(ours) || (rev !== "" && looseRomaji(a) === looseRomaji(rev))))) return { ...j, verdict: "alias" };
+  if (
+    aliasRomans.some(
+      (a) =>
+        looseRomaji(a) && (looseRomaji(a) === looseRomaji(ours) || (rev !== "" && looseRomaji(a) === looseRomaji(rev))),
+    )
+  )
+    return { ...j, verdict: "alias" };
   return j;
 }
 

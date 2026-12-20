@@ -56,7 +56,7 @@ try {
         // การ์ดความหมายกับอีสเตอร์เอ้กกว้างเท่ากันสองคอลัมน์ (BUGS ข้อ 300.1)
         widths: [...new Set([...card.querySelectorAll(".nm-part")].filter((e) => getComputedStyle(e).gridColumnStart !== "1" || getComputedStyle(e).gridColumnEnd !== "-1").map((e) => Math.round(e.getBoundingClientRect().width)))],
         lastFull: (() => { const e = [...card.querySelectorAll(".nm-eggs")].at(-1)?.querySelector(".nm-part:last-child"), g = e?.parentElement?.getBoundingClientRect(), b = e?.getBoundingClientRect(); return !!(g && b) && Math.abs(b.width - g.width) < 2; })(),
-        cols: [...new Set([...card.querySelectorAll(".nm-part")].map((e) => Math.round(e.getBoundingClientRect().left)))].length,
+        cols: new Set([...card.querySelectorAll(".nm-part")].map((e) => Math.round(e.getBoundingClientRect().left))).size,
         justify: [...card.querySelectorAll(".nm-text")].filter((e) => getComputedStyle(e).textAlign === "justify").length,
       };
     });
@@ -78,19 +78,32 @@ try {
     await p.evaluate(() => document.querySelector("[data-setnav=tone]")?.click());
     await p.waitForSelector("[data-namefont-pick=gloock]", { state: "attached" });
     const picks = await p.evaluate(() => [...document.querySelectorAll("[data-namefont-pick]")].map((e) => e.getAttribute("data-namefont-pick") + (e.getAttribute("aria-checked") === "true" ? "*" : "")).join(","));
-    check(`${w}x${h} ตัวเลือกฟอนต์สามแบบ Fraunces ถูกเลือกไว้`, picks === "fraunces*,gloock,dmserif", picks);
-    for (const [id, name] of [["gloock", "Gloock"], ["dmserif", "DM Serif Display"]]) {
+    check(`${w}x${h} ตัวเลือกฟอนต์ห้าแบบ Fraunces ถูกเลือกไว้`, picks === "fraunces*,gloock,dmserif,roboto,sarabun", picks);
+    for (const [id, name] of [["gloock", "Gloock"], ["dmserif", "DM Serif Display"], ["roboto", "Roboto"], ["sarabun", "Sarabun"]]) {
       await p.evaluate((i) => document.querySelector(`[data-namefont-pick=${i}]`)?.click(), id);
       const fx = await fam();
       const saved = await p.evaluate(() => localStorage.getItem("ms.nameFont"));
       check(`${w}x${h} เลือก ${name} แล้วชื่อเปลี่ยนทันทีและจำไว้`, fx.nav.includes(name) && fx.ttl.includes(name) && saved === id, `${fx.nav} จำ ${saved}`);
     }
+    // ปุ่มละฟอนต์ใต้ชื่อ กว้างเท่ากัน ตัวอักษรอยู่กึ่งกลางปุ่ม คืนตั้งต้นได้ (BUGS ข้อ 862)
+    await p.evaluate(() => document.querySelector("[data-setnav=name]")?.click());
+    const fb = await p.evaluate(() => {
+      const all = [...document.querySelectorAll("[data-name-fonts] .btn")], word = document.querySelector(".nm-word").getBoundingClientRect();
+      const mid = [...document.querySelectorAll("[data-name-font] > span")].map((s) => { const a = s.getBoundingClientRect(), b = s.parentElement.getBoundingClientRect(); return Math.abs(a.top - b.top - (b.bottom - a.bottom)); });
+      return { n: all.length, w: [...new Set(all.map((b) => b.offsetWidth))], under: all.every((b) => b.getBoundingClientRect().top >= word.bottom), cut: all.some((b) => b.scrollWidth > b.clientWidth), mid: Math.max(...mid) };
+    });
+    check(`${w}x${h} ปุ่มละฟอนต์อยู่ใต้ชื่อ หกปุ่มกว้างเท่ากัน ตัวอักษรกึ่งกลาง`, fb.n === 6 && fb.w.length === 1 && fb.under && !fb.cut && fb.mid <= 1, JSON.stringify(fb));
+    await p.evaluate(() => document.querySelector("[data-name-font=gloock]")?.click());
+    const g1 = (await fam()).word;
+    await p.evaluate(() => document.querySelector("[data-name-font-reset]")?.click());
+    check(`${w}x${h} กดปุ่มใต้ชื่อแล้วฟอนต์เปลี่ยน กดคืนแล้วกลับเป็นตั้งต้น`, g1.includes("Gloock") && (await fam()).word.includes("Fraunces"), g1);
+    await p.evaluate(() => document.querySelector("[data-setnav=tone]")?.click());
     if (w === 1280) await (await p.$("[data-namefont]"))?.screenshot({ path: "docs/report-2026-12-07/ฟอนต์ชื่อ-ตัวเลือก.png" });
     await p.evaluate(() => document.querySelector("[data-namefont-pick=fraunces]")?.click());
     // ฟอนต์ชื่อสามตัวอยู่ในหน้าขอบคุณ ไอคอนตัว M ใช้ฟอนต์นั้นจริง (BUGS ข้อ 302)
     await p.evaluate(() => document.querySelector("[data-setnav=thanks]")?.click());
-    const th = await p.evaluate(() => ["Fraunces", "Gloock", "DM Serif Display"].map((n) => { const r = [...document.querySelectorAll("[data-thanks-row]")].find((e) => e.querySelector(".thankname b")?.textContent === "ฟอนต์ " + n); if (!r) return false; const wEl = r.querySelector(".thankwhat"); const rg = document.createRange(); rg.selectNodeContents(wEl); const lh = parseFloat(getComputedStyle(wEl).lineHeight) || 18; const tops = [...rg.getClientRects()].filter((x) => x.width > 0).map((x) => x.top + x.height / 2).sort((x, y) => x - y); let lines = 0, last = -1e9; for (const y of tops) { if (y - last > lh / 2) { lines++; last = y; } } window.__thLines = (window.__thLines || []).concat(n + "=" + lines); return getComputedStyle(r.querySelector(".thankicon b")).fontFamily.includes(n) && lines <= 2; }));
-    check(`${w}x${h} หน้าขอบคุณมีฟอนต์ Fraunces Gloock DM Serif Display ไอคอนใช้ฟอนต์นั้น คำอธิบายไม่เกินสองบรรทัด`, th.every(Boolean), th.join(",") + " " + (await p.evaluate(() => { const x = window.__thLines; window.__thLines = []; return (x || []).join(" "); })));
+    const th = await p.evaluate(() => ["Fraunces", "Gloock", "DM Serif Display", "Roboto"].map((n) => { const r = [...document.querySelectorAll("[data-thanks-row]")].find((e) => e.querySelector(".thankname b")?.textContent === "ฟอนต์ " + n); if (!r) return false; const wEl = r.querySelector(".thankwhat"); const rg = document.createRange(); rg.selectNodeContents(wEl); const lh = parseFloat(getComputedStyle(wEl).lineHeight) || 18; const tops = [...rg.getClientRects()].filter((x) => x.width > 0).map((x) => x.top + x.height / 2).sort((x, y) => x - y); let lines = 0, last = -1e9; for (const y of tops) { if (y - last > lh / 2) { lines++; last = y; } } window.__thLines = (window.__thLines || []).concat(n + "=" + lines); return getComputedStyle(r.querySelector(".thankicon b")).fontFamily.includes(n) && lines <= 2; }));
+    check(`${w}x${h} หน้าขอบคุณมีฟอนต์ Fraunces Gloock DM Serif Display Roboto ไอคอนใช้ฟอนต์นั้น คำอธิบายไม่เกินสองบรรทัด`, th.every(Boolean), th.join(",") + " " + (await p.evaluate(() => { const x = window.__thLines; window.__thLines = []; return (x || []).join(" "); })));
     // สวิตช์เฝ้าโฟลเดอร์หนัง ใต้แถวอ่านโฟลเดอร์ใหม่ ตั้งต้นเปิด คำอธิบายไม่เกินสองบรรทัด สวิตช์อยู่ในแถว กดแล้วปิด (BUGS ข้อ 312.1)
     await p.evaluate(() => document.querySelector("[data-setnav=folders]")?.click());
     const wr = async () => p.evaluate(() => { const r = document.querySelector("[data-files-row=watch]"); if (!r) return null; const prev = r.previousElementSibling?.querySelector(".lbl")?.firstChild?.textContent?.trim() ?? ""; const sm = r.querySelector(".small"); const lh = parseFloat(getComputedStyle(sm).lineHeight) || 18; const sw = r.querySelector("[role=switch]"); const a = r.getBoundingClientRect(), b = sw.getBoundingClientRect(); return { prev, label: r.querySelector(".lbl").firstChild.textContent.trim(), desc: sm.textContent.replace(/[\u200b\u2060]/g, ""), lines: Math.round(sm.getBoundingClientRect().height / lh), on: sw.getAttribute("aria-checked"), inside: b.right <= a.right + 0.5 && b.left >= a.left && b.top >= a.top && b.bottom <= a.bottom + 0.5 }; });

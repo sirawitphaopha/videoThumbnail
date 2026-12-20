@@ -1,7 +1,7 @@
 /* แถวหนึ่งคนในตารางดึงประวัติหลายคน ช่องติ๊ก รูป ชื่อ ผล และข้อมูลที่อ่านได้
    แยกจาก JavProfileBulk.tsx ตอนแบ่งไฟล์ (BUGS ข้อ 841) เนื้อโค้ดเดิม */
-import { IbEye, IbSwap, IbTrash, IcRefresh } from "../../components/icons";
-import { fmtBirth } from "../../lib/actressProfiles";
+import { IbEye, IbSwap, IbTrash, IcDownload, IcRefresh } from "../../components/icons";
+import { fmtActive, fmtBirth } from "../../lib/actressProfiles";
 import { englishReading } from "../../lib/kana";
 import { STATE, SURE, VERDICT, canFetch, flip, type Row } from "./profileBulkRows";
 
@@ -16,6 +16,7 @@ type RowProps = {
   onDetail: () => void;
   onRefetch: () => void;
   onClear: () => void;
+  onChoose: (url: string) => void;
 };
 
 /** สีป้ายของแต่ละสถานะ */
@@ -28,16 +29,26 @@ const CHIP: Record<Row["state"], string> = {
   err: "sh-down",
 };
 
+/** ตัวอ่านของเว็บกับชื่อในคลังมีชื่อต้นตรงกันในตำแหน่งเดียวกัน Yukiya Chinami กับ Yukitani Chinami */
+function sameGiven(r: Row): boolean {
+  if (!r.profile) return false;
+  const given = (s: string) => s.trim().toLowerCase().split(/\s+/)[1] ?? "";
+  const web = given(englishReading(r.profile.kana, r.name, r.profile.roman));
+  return !!web && web === given(r.name);
+}
+
 /** ช่องผล ป้ายสถานะ ป้ายผลตรวจชื่อ และปุ่มสลับนามสกุล */
 function BulkResult({ r, onFlip }: Pick<RowProps, "r" | "onFlip">) {
   // ปุ่มสลับนามสกุลเอง ใช้ตอนโปรแกรมไม่มั่นใจ (ข้อ 584.190 พี่กัน "ถ้าไม่มันใจก้ให้ผู้ใช้กดสลับนามสกุลเอง") · ชื่อคำเดียวสลับไม่ได้
-  const unsure = !!r.verdict && !SURE.includes(r.verdict) && r.name.trim().split(/\s+/).length === 2;
+  // ชื่อต้นตรงกับตัวอ่านแล้ว ลำดับถูกอยู่แล้ว ต่างแค่นามสกุลอ่านไม่เหมือนกัน ไม่ต้องให้สลับ (BUGS ข้อ 915)
+  const surname = r.verdict === "spelling" && sameGiven(r);
+  const unsure = !!r.verdict && !SURE.includes(r.verdict) && !surname && r.name.trim().split(/\s+/).length === 2;
   return (
     <div className="jpb-result">
       <span className={"sh-chip " + CHIP[r.state]}>{STATE[r.state]}</span>
       {r.verdict && (
         <span className={"sh-chip jpb-verdict " + (SURE.includes(r.verdict) ? "sure" : "check")} data-jav-prof-verdict>
-          {VERDICT[r.verdict]}
+          {surname ? "นามสกุลอ่านต่าง" : VERDICT[r.verdict]}
         </span>
       )}
       {/* ช่องที่เลือกในหน้าต่างดูทั้งหมด บันทึกเฉพาะเท่านี้ (ข้อ 584.234.2) */}
@@ -67,6 +78,32 @@ function BulkResult({ r, onFlip }: Pick<RowProps, "r" | "onFlip">) {
   );
 }
 
+/** เจอหลายคน กดดึงทีละคนเองได้ ดูวันเกิดกับรูปแล้วเปลี่ยนคนได้ (BUGS ข้อ 911.1 พี่กัน "ควรมีปุ่มให้กดดึงแบบเเมนนวลนะ") */
+function BulkCands({ r, busy, onChoose }: Pick<RowProps, "r" | "busy" | "onChoose">) {
+  return (
+    <div className="jpb-cands" data-jav-prof-cands>
+      <span>{r.chosen ? "ไม่ใช่คนนี้ ดึงคนอื่นแทน" : `เจอ ${r.cands?.length} คน เลือกคนที่จะดึง`}</span>
+      {r.cands?.map((c, i) => (
+        <button
+          key={c.url}
+          type="button"
+          className={"btn btn-xs " + (busy ? "btn-wait" : "btn-ghost")}
+          aria-pressed={r.chosen === c.url}
+          aria-disabled={busy || undefined}
+          title={busy ? "กำลังดึงอยู่ รอให้เสร็จก่อน" : `เปิดหน้าของคนที่ ${i + 1} แล้วอ่านประวัติ`}
+          onClick={() => {
+            if (!busy) onChoose(c.url);
+          }}
+          data-jav-prof-cand
+        >
+          <IcDownload size={12} />
+          คนที่ {i + 1} {c.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** ช่องข้อมูลที่อ่านได้ กับปุ่มดูทั้งหมด ดึงใหม่ ลบข้อมูล */
 function BulkInfo(p: RowProps) {
   const { r } = p;
@@ -75,6 +112,8 @@ function BulkInfo(p: RowProps) {
     pf && (pf.bust || pf.waist || pf.hip)
       ? `B${pf.bust || "-"} W${pf.waist || "-"} H${pf.hip || "-"}${pf.cup ? ` คัพ ${pf.cup}` : ""}`
       : "";
+  // เลือกเองจากหลายคน บอกช่วงที่เล่นด้วย ชื่อเขียนเหมือนกันแยกกันที่ตรงนี้ (BUGS ข้อ 911.1)
+  const played = pf && r.cands ? (pf.active ? `เล่น ${fmtActive(pf.active)}` : "เว็บไม่บอกช่วงที่เล่น") : "";
   return (
     <>
       {/* ตัวอ่านภาษาอังกฤษคู่คานะ นามสกุลก่อนตามตัวอ่าน (ข้อ 584.190 พี่กัน "เราก็อยากอ่านออก") */}
@@ -90,7 +129,7 @@ function BulkInfo(p: RowProps) {
             </>
           )}
           <br />
-          {[pf.birth && `เกิด ${fmtBirth(pf.birth)}`, pf.height ? `สูง ${pf.height}` : "", size]
+          {[pf.birth && `เกิด ${fmtBirth(pf.birth)}`, pf.height ? `สูง ${pf.height}` : "", size, played]
             .filter(Boolean)
             .join("  ")}
           <br />
@@ -134,12 +173,7 @@ function BulkInfo(p: RowProps) {
           </button>
         </>
       )}
-      {r.cands && (
-        <>
-          ชื่อคล้ายกัน {r.cands.slice(0, 6).join(", ")}
-          {r.cands.length > 6 ? ` อีก ${r.cands.length - 6} คน` : ""} เลือกเองในแผงของคนนี้
-        </>
-      )}
+      {r.cands && <BulkCands r={r} busy={p.busy} onChoose={p.onChoose} />}
       {r.msg && <span style={{ color: "#a2203a" }}>{r.msg}</span>}
     </>
   );

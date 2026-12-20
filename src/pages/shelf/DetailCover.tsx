@@ -1,5 +1,5 @@
 /* แผงรายละเอียด รูปปกด้านบน กดดูเต็มจอ สลับปกตั้งกับปกนอน เมนูคลิกขวาของปกหนังผู้ใหญ่ · แยกจาก Detail.tsx (BUGS ข้อ 739) */
-import { useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Image as LuImage } from "lucide-react";
 import CtxMenu from "../../components/CtxMenu";
 import HoverBig from "../../components/HoverBig";
@@ -9,8 +9,77 @@ import { thumbUrl, type LinkedCover, type Movie } from "../../lib/api";
 import { artRatio } from "../../lib/coverRatio";
 import { useMovieFrame } from "../../lib/frames";
 import { actressLabel, saveCoverAs, useJavMeta } from "../../lib/javMeta";
+import { useSteadyImage } from "../../lib/readyImage";
 import { useSettings } from "../../lib/settings";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
+
+/** ความกว้างปกที่สูงเต็มช่อง ช่องสูงตามขนาดจอ (--cover-h ใน shelf-detail.css) */
+const coverW = (ratio: number) => `calc(var(--cover-h, 300px) * ${ratio})`;
+
+/** เรื่องที่ยังไม่มีปก ขึ้นภาพจากหนังถ้าเปิดไว้ */
+function NoCover({ m, on }: { m: Movie; on: boolean }) {
+  const frame = useMovieFrame(m, on);
+  return frame.url ? (
+    <div data-frame>
+      <img className="dposter wide" src={thumbUrl(frame.url) ?? undefined} alt="" />
+      <div className="small" style={{ textAlign: "center", marginTop: 6 }}>
+        ภาพจากหนัง ยังไม่ใช่ปก
+      </div>
+    </div>
+  ) : (
+    <div ref={frame.ref} className="dposter none">
+      <Swap
+        L={LuImage}
+        c={
+          <svg
+            width="34"
+            height="34"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#c99aad"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <rect x="4" y="3" width="16" height="18" rx="2" />
+            <path d="M8 15l3-3 2 2 3-3 2 2" />
+          </svg>
+        }
+      />
+      ยังไม่มีโปสเตอร์
+    </div>
+  );
+}
+
+/** รูปปกหนึ่งใบ ใบที่ยังไม่แสดงวางรอไว้ในหน้า มองไม่เห็นและไม่กินที่ */
+function CoverLayer(p: {
+  src: string;
+  className: string;
+  style?: CSSProperties;
+  alt: string;
+  onDone: (src: string) => void;
+  onGone: (src: string) => void;
+  onBad: (src: string) => void;
+}) {
+  const { src, onDone, onGone, onBad } = p;
+  useEffect(() => () => onGone(src), [src, onGone]);
+  return (
+    <img
+      className={p.className}
+      style={p.style}
+      src={src}
+      alt={p.alt}
+      decoding="sync"
+      onLoad={(e) => {
+        const ok = () => onDone(src);
+        e.currentTarget.decode().then(ok, ok);
+      }}
+      onError={() => {
+        onDone(src);
+        onBad(src);
+      }}
+    />
+  );
+}
 
 export function DetailCover(p: {
   m: Movie;
@@ -23,7 +92,9 @@ export function DetailCover(p: {
 }) {
   const { m, other } = p;
   const toast = useToast();
-  const src = thumbUrl(m.thumb);
+  const flipSrc = thumbUrl(other?.thumb ?? null) ?? null;
+  const { src, aspect, layers, mark, drop } = useSteadyImage(thumbUrl(m.thumb) ?? null, m.coverAspect ?? 0, flipSrc);
+  const wide = aspect >= 1;
   /** ภาพที่โหลดไม่ขึ้น จำเป็นที่อยู่รูป เปลี่ยนรูปแล้วลองใหม่เอง */
   const [badSrc, setBadSrc] = useState<string | null>(null);
   const [coverCtx, setCoverCtx] = useState<{ x: number; y: number } | null>(null);
@@ -43,7 +114,6 @@ export function DetailCover(p: {
     }
     setActCrop({ name, path });
   };
-  const frame = useMovieFrame(m, p.showFrames && !src);
   // รูปต้นทางของตัวดูรูป · ปกจับคู่เปิดไฟล์ที่โปรแกรมเก็บไว้ หรือรูปต้นฉบับพร้อมค่าครอป · ปกในไฟล์หนังใช้ภาพที่มี
   const shownCover = m.shownLink ? ((m.linked ?? []).find((c) => c.thumb === m.thumb) ?? null) : null;
   // มีค่าครอปกับรูปต้นฉบับ เปิดจากต้นฉบับพร้อมค่าครอป ได้ภาพขนาดจริงของส่วนที่ครอป · ไฟล์ที่เก็บไว้ก่อน 19 ธ.ค. 2569 ถูกขยายตอนจับคู่ ดูที่ 100% ใหญ่เกินจริง (BUGS ข้อ 581 735)
@@ -74,59 +144,40 @@ export function DetailCover(p: {
           }}
         >
           <HoverBig noPop clickOpen className="dpbig" src={src} name={m.name} view={linkedView} original={originalView}>
-            <img
-              className={"dposter" + ((m.coverAspect ?? 0) >= 1 ? " wide" : "")}
-              style={
-                (m.coverAspect ?? 0) < 1
-                  ? { width: 300 * artRatio(m.coverAspect, p.adult) }
-                  : { maxWidth: 300 * m.coverAspect! }
-              }
-              src={src}
-              alt={"โปสเตอร์ " + m.name}
-              onError={() => setBadSrc(src)}
-            />
+            {layers.map((s) => (
+              <CoverLayer
+                key={s}
+                src={s}
+                className={s === src ? "dposter" + (wide ? " wide" : "") : "dcover-wait"}
+                style={
+                  s !== src
+                    ? undefined
+                    : wide
+                      ? { maxWidth: coverW(aspect) }
+                      : { width: coverW(artRatio(m.coverAspect && aspect, p.adult)) }
+                }
+                alt={s === src ? "โปสเตอร์ " + m.name : ""}
+                onDone={mark}
+                onGone={drop}
+                onBad={setBadSrc}
+              />
+            ))}
           </HoverBig>
           {other && (
             <button
               type="button"
               className="dcover-next"
               onClick={p.onFlip}
-              aria-label={(m.coverAspect ?? 0) >= 1 ? "ดูปกตั้ง" : "ดูปกนอน"}
-              title={(m.coverAspect ?? 0) >= 1 ? "ถัดไป ดูปกตั้ง" : "ถัดไป ดูปกนอน"}
+              aria-label={wide ? "ดูปกตั้ง" : "ดูปกนอน"}
+              title={wide ? "ถัดไป ดูปกตั้ง" : "ถัดไป ดูปกนอน"}
               data-dcover-next
             >
               <IbNext size={16} />
             </button>
           )}
         </div>
-      ) : frame.url ? (
-        <div data-frame>
-          <img className="dposter wide" src={thumbUrl(frame.url) ?? undefined} alt="" />
-          <div className="small" style={{ textAlign: "center", marginTop: 6 }}>
-            ภาพจากหนัง ยังไม่ใช่ปก
-          </div>
-        </div>
       ) : (
-        <div ref={frame.ref} className="dposter none">
-          <Swap
-            L={LuImage}
-            c={
-              <svg
-                width="34"
-                height="34"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#c99aad"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <rect x="4" y="3" width="16" height="18" rx="2" />
-                <path d="M8 15l3-3 2 2 3-3 2 2" />
-              </svg>
-            }
-          />
-          ยังไม่มีโปสเตอร์
-        </div>
+        <NoCover key={m.id} m={m} on={p.showFrames} />
       )}
       {p.adult && coverCtx && (
         <CtxMenu

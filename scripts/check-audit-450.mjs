@@ -50,7 +50,7 @@ if (vite) vite.kill();
 
 // ---------------------------------------------------------------- อ่านซอร์ส
 const J = "src-tauri/src/app/javmeta/";
-const wv = rd(J + "webview.rs"), br = rd(J + "browser.rs"), js = rd(J + "webview_js.rs"), dlg = rd("src/pages/shelf/JavWebDialog.tsx");
+const wv = rd(J + "webview.rs"), br = rd(J + "browser.rs"), js = rd(J + "webview_js.rs"), dlg = rd("src/pages/shelf/useJavWeb.ts").replace(/\s+/g, " ") + rd("src/pages/shelf/JavWebDialog.tsx").replace(/\s+/g, " ");
 check("ข้อ 28 เปิดเว็บจากรหัสแล้วจำเว็บนั้นเพิ่มเป็นชุด", wv.includes("browser::allow_host(base_host);") && br.includes("pub(super) fn allow_host"), null);
 const rn = rd(J + "rename.rs") + rd(J + "rename/names.rs"); // แยกไฟล์ตอน BUGS ข้อ 708.1
 // ย้อนชื่อย้ายไป rename_history.rs ตอนทำประวัติหลายชุด (AUDIT-2026-12-12 ข้อ 73 · BUGS ข้อ 464.4) คู่ที่ข้ามยังอยู่ในชุดนั้น

@@ -36,41 +36,121 @@ applySavedTone();
 
 function Frame() {
   const { settings, update } = useSettings();
-  useEffect(() => { if (settings?.tone) applyTone(settings.tone); }, [settings?.tone]);
+  useEffect(() => {
+    if (settings?.tone) applyTone(settings.tone);
+  }, [settings?.tone]);
   const { movies } = useLibrary();
   const linkWaiting = useLinkJob().reply.waiting;
   const [page, setPage] = useState<Page>("bitrate");
-  const [variant, setVariant] = useState<"new" | "old">(() => (new URLSearchParams(location.search).get("v") === "old" ? "old" : "new"));
+  const [variant, setVariant] = useState<"new" | "old">(() =>
+    new URLSearchParams(location.search).get("v") === "old" ? "old" : "new",
+  );
   useEffect(() => {
     const w = window as unknown as { __setVariant: (v: "new" | "old") => void; __setPage: (p: Page) => void };
-    w.__setVariant = (v) => { setVariant(v); setPage("bitrate"); setTimeout(() => (window as unknown as { __bitrateView?: (x: string) => void }).__bitrateView?.(v === "old" ? "classic" : "new"), 0); };
+    w.__setVariant = (v) => {
+      setVariant(v);
+      setPage("bitrate");
+      setTimeout(
+        () =>
+          (window as unknown as { __bitrateView?: (x: string) => void }).__bitrateView?.(
+            v === "old" ? "classic" : "new",
+          ),
+        0,
+      );
+    };
     w.__setPage = setPage;
   }, []);
-  useEffect(() => { window.parent?.postMessage({ variant }, "*"); }, [variant]);
+  useEffect(() => {
+    window.parent?.postMessage({ variant }, "*");
+  }, [variant]);
   const [collapsed, setCollapsed] = useState(false);
   const [brPath, setBrPath] = useState<string | null>(null);
   const [shelfSel, setShelfSel] = useState<string | null>(null);
   const reminder = settings?.recheckReminderDays ?? 30;
-  const checkCount = useMemo(() => movies.filter((m) => { const k = kindOf(m, reminder); return k === "warn" || k === "bad"; }).length, [movies, reminder]);
+  const checkCount = useMemo(
+    () =>
+      movies.filter((m) => {
+        const k = kindOf(m, reminder);
+        return k === "warn" || k === "bad";
+      }).length,
+    [movies, reminder],
+  );
   const totalSize = useMemo(() => movies.filter((m) => !m.missing).reduce((s, m) => s + m.size, 0), [movies]);
   return (
     <div className="app">
       <TitleBar />
       {settings && (
         <div className="body">
-          <Sidebar page={page} onPage={setPage} collapsed={collapsed} onToggle={() => { setCollapsed(!collapsed); void update({ sidebarCollapsed: !collapsed }); }}
-            shelfCount={movies.length} checkCount={checkCount} linkCount={linkWaiting}
-            foot={settings.folders.length ? { folders: settings.folders.length, totalSize: fmtSize(totalSize) } : null} />
+          <Sidebar
+            page={page}
+            onPage={setPage}
+            collapsed={collapsed}
+            onToggle={() => {
+              setCollapsed(!collapsed);
+              void update({ sidebarCollapsed: !collapsed });
+            }}
+            shelfCount={movies.length}
+            checkCount={checkCount}
+            linkCount={linkWaiting}
+            foot={settings.folders.length ? { folders: settings.folders.length, totalSize: fmtSize(totalSize) } : null}
+          />
           <main className="main">
-            {page === "shelf" && <ShelfPage onWatch={() => {}} onGrab={() => {}} onPage={setPage} onPoster={() => setPage("poster")} onMerge={() => setPage("poster")} onInfo={() => {}} onCheck={() => setPage("check")} onGraph={() => setPage("graph")} onBitrate={(p) => { setBrPath(p); setPage("bitrate"); }} onAv={() => setPage("av")} sel={shelfSel} setSel={setShelfSel} />}
-            {page === "poster" && <PosterPage initialPath={null} initialImage={null} onPage={setPage} onConsumed={() => {}} />}
+            {page === "shelf" && (
+              <ShelfPage
+                onWatch={() => {}}
+                onGrab={() => {}}
+                onPage={setPage}
+                onPoster={() => setPage("poster")}
+                onMerge={() => setPage("poster")}
+                onInfo={() => {}}
+                onCheck={() => setPage("check")}
+                onGraph={() => setPage("graph")}
+                onBitrate={(p) => {
+                  setBrPath(p);
+                  setPage("bitrate");
+                }}
+                onAv={() => setPage("av")}
+                sel={shelfSel}
+                setSel={setShelfSel}
+              />
+            )}
+            {page === "poster" && (
+              <PosterPage
+                initialPath={null}
+                initialImage={null}
+                onFrames={() => setPage("framegrab")}
+                onPage={setPage}
+                onConsumed={() => {}}
+              />
+            )}
             {page === "link" && <LinkPage />}
-            {page === "av" && <AvPage initialPath={null} onConsumed={() => {}} onPage={setPage} onGraph={() => setPage("graph")} />}
-            {page === "check" && <CheckPage req={null} onConsumed={() => {}} onGraph={() => setPage("graph")} onPage={setPage} />}
-            {page === "graph" && <div className="pagewrap"><GraphBoundary><GraphPage req={null} onConsumed={() => {}} onBitrate={(p) => { setBrPath(p); setPage("bitrate"); }} /></GraphBoundary></div>}
+            {page === "av" && (
+              <AvPage initialPath={null} onConsumed={() => {}} onPage={setPage} onGraph={() => setPage("graph")} />
+            )}
+            {page === "check" && (
+              <CheckPage req={null} onConsumed={() => {}} onGraph={() => setPage("graph")} onPage={setPage} />
+            )}
+            {page === "graph" && (
+              <div className="pagewrap">
+                <GraphBoundary>
+                  <GraphPage
+                    req={null}
+                    onConsumed={() => {}}
+                    onBitrate={(p) => {
+                      setBrPath(p);
+                      setPage("bitrate");
+                    }}
+                  />
+                </GraphBoundary>
+              </div>
+            )}
             {/* หน้าบิตเรตตัวจริงของโปรแกรม (ลงโปรแกรมแล้ว) สลับแบบในหน้าเอง */}
             {page === "bitrate" && <BitratePage initialPath={brPath} onConsumed={() => setBrPath(null)} />}
-            {page === "settings" && <div className="pagewrap"><SettingsPage /></div>}
+            {page === "settings" && (
+              <div className="pagewrap">
+                <SettingsPage />
+              </div>
+            )}
           </main>
         </div>
       )}
@@ -81,6 +161,14 @@ function Frame() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ToastHost><SettingsHost><LibraryHost><CheckHost><Frame /></CheckHost></LibraryHost></SettingsHost></ToastHost>
+    <ToastHost>
+      <SettingsHost>
+        <LibraryHost>
+          <CheckHost>
+            <Frame />
+          </CheckHost>
+        </LibraryHost>
+      </SettingsHost>
+    </ToastHost>
   </StrictMode>,
 );

@@ -39,6 +39,7 @@ mod fetch_sources;
 pub mod fetch_uncensored;
 pub mod fields;
 pub mod jacket;
+mod jacket_memo;
 pub mod jsonfile;
 pub mod latest;
 pub mod localcovers;

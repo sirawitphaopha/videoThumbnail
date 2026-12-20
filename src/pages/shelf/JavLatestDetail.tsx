@@ -1,5 +1,7 @@
 /* แผงขวาของหน้าดึงล่าสุด รูปปก ชื่อเรื่อง ค่าย นักแสดงที่กดหัวใจได้ · แยกจาก JavLatest.tsx */
+import JavCode from "../../components/JavCode";
 import { useState } from "react";
+import { useSlideIn } from "../../lib/slideIn";
 import { IcLike, LIKE_PINK } from "../../components/icons";
 import FullView from "../../components/FullView";
 import { useToast } from "../../components/Toasts";
@@ -44,11 +46,14 @@ export default function JavLatestDetail(p: {
   onSettings?: () => void;
 }) {
   const { d } = p;
+  const box = useSlideIn<HTMLElement>();
   const [view, setView] = useState<string | null>(null);
   return (
     <>
-      <aside className="jl-side" data-jl-detail>
-        <div className="jl-code">{p.code}</div>
+      <aside ref={box} className="jl-side" data-jl-detail>
+        <div className="jl-code">
+          <JavCode>{p.code}</JavCode>
+        </div>
         {!d ? (
           <div className="small">กำลังดึงรายละเอียด…</div>
         ) : typeof d === "string" ? (

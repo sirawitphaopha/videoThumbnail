@@ -109,8 +109,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 10px;
-  border-radius: 9px;
+  padding: 9px 10px 9px 14px;
+  border-radius: 99px;
   color: var(--txt2);
   cursor: pointer;
   border: 0;
@@ -128,18 +128,38 @@
 .nav svg {
   flex: none;
 }
+/* แถบตอนชี้ของเมนูซ้ายและเมนูคลิกขวา ไล่โทนจางจากสีปุ่มหลัก แก้ที่นี่เปลี่ยนทั้งสองที่ (BUGS ข้อ 891.2 898) */
+.nav,
+.opt,
+.lrow,
+.mm-item {
+  --hover-tone: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--btn-a) 9%, var(--win)),
+    color-mix(in oklab, var(--btn-b) 26%, var(--win))
+  );
+}
+/* เมนูที่เลือกเป็นแคปซูลไล่โทนเดียวกับปุ่มหลัก ตอนชี้เมนูอื่นเป็นแคปซูลสีจาง (BUGS ข้อ 869 พี่กันเลือกแบบ 8 จาก docs/mockups/menu-select.html)
+   สีทั้งหมดอยู่ใน background-image สีพื้นโปร่งเสมอ ไม่งั้นเมาส์ออกแล้วสีพื้นค่อย ๆ จาง ปุ่มกระพริบ (BUGS ข้อ 862.8) */
 .nav:hover {
-  background-color: #f6e0e7;
+  background-image: var(--hover-tone);
   color: var(--accent-ink);
 }
-.nav.on {
-  background-color: var(--accent-soft);
-  color: var(--accent-ink);
+.nav.on,
+.nav.on:hover {
+  background-image: linear-gradient(100deg, var(--btn-a), var(--btn-b));
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--btn-b) 35%, transparent);
+  color: #fff;
   font-weight: 600;
 }
+/* ตอนชี้สดขึ้น ไม่ใช้ filter หรี่แสง สีจะอมเทา (BUGS ข้อ 869.1) */
 .nav.on:hover {
-  background-color: #ebd1da;
-  color: #96305a;
+  background-image: linear-gradient(100deg, color-mix(in oklab, var(--btn-a) 72%, var(--btn-b)), var(--btn-b));
+  box-shadow: 0 2px 9px color-mix(in srgb, var(--btn-b) 50%, transparent);
+}
+.nav.on .count {
+  background: #fff;
+  color: var(--btn-a);
 }
 .nav .count {
   position: absolute;
@@ -189,8 +209,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-top: 4px;
-  margin-top: -4px;
+  /* เผื่อข้างให้เงาของแคปซูลไม่โดนขอบรายการตัด (BUGS ข้อ 869.1) */
+  padding: 4px 8px 0;
+  margin: -4px -8px 0;
 }
 .navlist > .nav {
   flex: none;
@@ -211,6 +232,7 @@
 }
 .side.mini-nav .nav {
   padding-inline: 14.5px;
+  border-radius: 13px;
 }
 /* ป้ายตัวเลขอยู่ในกรอบรายการเมนู เดิม right -2px ยื่นเลยขอบที่รายการตัด (overflow) ขอบขวาโดนตัด 2 จุด (BUGS ข้อ 249) */
 .side.mini-nav .nav .count {
@@ -223,6 +245,12 @@
   border-radius: 8px;
   font-size: 10px;
   line-height: 16px;
+}
+/* ตัวเลขสีขาวของเมนูที่เลือก ครึ่งหนึ่งลอยนอกแคปซูลตอนพับ ใส่ขอบให้แยกจากพื้นเมนู (BUGS ข้อ 869) */
+.side.mini-nav .nav.on .count {
+  top: -2px;
+  right: 2px;
+  box-shadow: 0 0 0 1.5px var(--btn-b);
 }
 /* ท้ายแถบยังอยู่ในผัง แค่จางลง ปุ่มย่อขยายจึงอยู่ที่เดิมทั้งสองสถานะ */
 .side.mini-nav .foot {
@@ -244,7 +272,7 @@
   line-height: 11px;
   font-weight: 500;
   letter-spacing: 0.01em;
-  color: var(--txt3);
+  color: var(--side-txt2, var(--txt2));
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -265,7 +293,8 @@
 }
 .side.mini-nav .nav:hover .naven,
 .side.mini-nav .nav.on .naven {
-  color: var(--accent-ink);
+  /* ตามสีตัวหนังสือของปุ่ม โทนไวน์กับทองเมนูพื้นเข้ม เดิมคำใต้ไอคอนของหน้าที่เปิดอยู่มองไม่เห็น (BUGS ข้อ 864) */
+  color: inherit;
 }
 /* เลขรุ่นใต้ปุ่มย่อเมนู (พี่กันสั่ง 9 พ.ย. 2569) ระยะเดียวกันทั้งตอนกางและตอนย่อ ตอนย่อพอดีกลางแถบ */
 .navver {

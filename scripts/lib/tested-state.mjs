@@ -1,4 +1,4 @@
-// ลายนิ้วมือของโค้ดที่เทสผ่านแล้ว ใช้กันสร้างตัวติดตั้งก่อนเทสจบ (BUGS ข้อ 848) · เรียกจาก scripts/tested.mjs
+// ลายนิ้วมือของโค้ดที่เทสผ่านแล้ว ใช้กันสร้างตัวติดตั้งก่อนเทสจบ (BUGS ข้อ 848) · เทสรุ่น (scripts/test/level.mjs) เป็นคนจด · ขั้นก่อนสร้าง (scripts/tested.mjs) เป็นคนเช็ก
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -66,15 +66,29 @@ export function save(root, stamp) {
   writeFileSync(stampFile(root), JSON.stringify(stamp));
 }
 
+/** เริ่มเทสรุ่น จดว่ายังไม่ผ่านตั้งแต่ต้น หยุดกลางทางแล้วผลของรอบก่อนใช้ต่อไม่ได้ */
+export function begin(root) {
+  const at = new Date().toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
+  save(root, { passed: false, at });
+  return { at, files: fingerprint(root) };
+}
+
+/** จบเทสรุ่น จดว่าผ่านเมื่อทุกขั้นผ่านและไม่มีใครแก้โค้ดระหว่างเทส · ได้ชื่อไฟล์ที่ถูกแก้ระหว่างเทส */
+export function finish(root, { at, files }, ok) {
+  const moved = changed(files, fingerprint(root));
+  if (ok && !moved.length) save(root, { passed: true, at, files });
+  return moved;
+}
+
 /** สร้างตัวติดตั้งได้ไหม · ok กับเหตุผลที่ไม่ได้ · files คือไฟล์ที่เปลี่ยนหลังเทสผ่าน */
 export function verdict(root) {
   let stamp;
   try {
     stamp = JSON.parse(readFileSync(stampFile(root), "utf8"));
   } catch {
-    return { ok: false, why: "ยังไม่เคยรันเทสทั้งชุดบนเครื่องนี้", files: [] };
+    return { ok: false, why: "ยังไม่เคยรันเทสรุ่นบนเครื่องนี้", files: [] };
   }
-  if (!stamp.passed) return { ok: false, why: `เทสรอบล่าสุดยังไม่ผ่าน หรือหยุดกลางทาง (เริ่ม ${stamp.at})`, files: [] };
+  if (!stamp.passed) return { ok: false, why: `เทสรุ่นรอบล่าสุดยังไม่ผ่าน หรือหยุดกลางทาง (เริ่ม ${stamp.at})`, files: [] };
   const files = changed(stamp.files, fingerprint(root));
   return files.length
     ? { ok: false, why: `มีไฟล์เปลี่ยนหลังเทสผ่านเมื่อ ${stamp.at}`, files }

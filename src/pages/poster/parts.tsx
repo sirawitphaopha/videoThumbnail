@@ -37,6 +37,10 @@ export function centerCrop(p: PosterInfo, rotate: number): [number, number, numb
 /** ปุ่มเล็กแบบโปร่ง · off = เหตุผลที่กดไม่ได้ ปุ่มเป็นแบบกดไม่ได้ ชี้แล้วบอกเหตุผล (สกิล button-feedback) */
 export function Btn(p: {
   off?: string | false;
+  /** กดไม่ได้เพราะไม่เกี่ยวกับงานนี้ ไม่ใช่กำลังรอ ปุ่มจางแทนสีเหลือง */
+  faint?: boolean;
+  /** คำอธิบายตอนชี้ ใช้เมื่อกดได้ */
+  tip?: string;
   onClick: () => void;
   children: React.ReactNode;
   style?: React.CSSProperties;
@@ -44,10 +48,10 @@ export function Btn(p: {
   return (
     <button
       type="button"
-      className={"btn btn-sm " + (p.off ? "btn-wait" : "btn-ghost")}
+      className={"btn btn-sm " + (!p.off ? "btn-ghost" : p.faint ? "btn-ghost pxc-idle" : "btn-wait")}
       style={p.style}
       aria-disabled={p.off ? true : undefined}
-      title={p.off || undefined}
+      title={p.off || p.tip}
       onClick={() => {
         if (!p.off) p.onClick();
       }}
@@ -304,7 +308,7 @@ export function FolderImages(p: {
     >
       <div className="small">
         {p.movie ? (
-          <>รูปในโฟลเดอร์เดียวกับไฟล์หนัง พร้อมบอกว่ารูปไหนต้องแปลงก่อน · รูปที่ชื่อตรงกับเรื่องนี้ขึ้นก่อน</>
+          <>กดรูปที่ต้องการใช้เป็นโปสเตอร์ รูปพวกนี้อยู่ในโฟลเดอร์เดียวกับไฟล์หนัง รูปที่ชื่อตรงกับเรื่องนี้ขึ้นก่อน</>
         ) : (
           "ยังไม่ได้ใส่ไฟล์หนัง เลือกรูปจากเครื่องแทน"
         )}
@@ -321,7 +325,7 @@ export function FolderImages(p: {
       {p.movie && items !== null && !err ? (
         <div className="small" data-folder-count>
           แสดง {list.length.toLocaleString()} จาก {total.toLocaleString()} รูป
-          {matched > 0 ? ` · ตรงกับเรื่องนี้ ${matched.toLocaleString()} รูป` : ""}
+          {matched > 0 ? ` ตรงกับเรื่องนี้ ${matched.toLocaleString()} รูป` : ""}
         </div>
       ) : null}
       <div
@@ -340,7 +344,7 @@ export function FolderImages(p: {
             กำลังอ่านรูปในโฟลเดอร์…
           </div>
         ) : list.length === 0 ? (
-          <div className="small">ไม่มีรูปในโฟลเดอร์นี้</div>
+          <div className="small">{query ? "ไม่มีรูปชื่อนี้ ลองคำอื่น" : "ไม่มีรูปในโฟลเดอร์นี้"}</div>
         ) : (
           list.map((f) => (
             <div key={f.path} className="imgrow" {...kb(() => p.onPick(f.path))} aria-label={"ใช้รูป " + f.name}>

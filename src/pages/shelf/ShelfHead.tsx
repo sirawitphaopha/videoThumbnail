@@ -1,0 +1,239 @@
+/* แถบที่สองของชั้นวาง กรองที่มาของปก มุมมอง ขนาดปก ปกตั้งปกนอน การแสดงผล อ่านโฟลเดอร์ใหม่ · แยกจาก ShelfPage.tsx ตอนจัดบรรทัด (BUGS ข้อ 873)
+   อยู่นอกกล่องเลื่อน ใช้คอลัมน์เดียวกับแถบบน ปุ่มภาพปกกว้างเท่าแถบค้นหา ตรงแนวกันเสมอ แม้แผงขวาเปิดอยู่ (พี่กันสั่ง 8 พ.ย. 2569) */
+import { LayoutGrid as LuLayoutGrid, LayoutList as LuLayoutList, RefreshCw as LuRefreshCw } from "lucide-react";
+import { IcCoverL, IcCoverM, IcCoverS, IcLink, IcTall, IcWide, Swap } from "../../components/icons";
+import { Seg } from "../../components/ui";
+import type { Settings } from "../../lib/api";
+import type { CoverFilter } from "./common";
+import DisplayMenu from "./DisplayMenu";
+
+const RefreshIcon = () => (
+  <Swap
+    L={LuRefreshCw}
+    c={
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        aria-hidden="true"
+      >
+        <path d="M4 4v6h6M20 20v-6h-6" />
+        <path d="M20 10a8 8 0 00-14-4L4 10M4 14a8 8 0 0014 4l2-4" />
+      </svg>
+    }
+  />
+);
+const GridIcon = () => (
+  <Swap
+    L={LuLayoutGrid}
+    c={
+      <svg
+        width="15"
+        height="15"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        aria-hidden="true"
+      >
+        <rect x="4" y="4" width="6" height="7" rx="1" />
+        <rect x="14" y="4" width="6" height="7" rx="1" />
+        <rect x="4" y="14" width="6" height="7" rx="1" />
+        <rect x="14" y="14" width="6" height="7" rx="1" />
+      </svg>
+    }
+  />
+);
+const ListIcon = () => (
+  <Swap
+    L={LuLayoutList}
+    c={
+      <svg
+        width="15"
+        height="15"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        aria-hidden="true"
+      >
+        <path d="M9 6h11M9 12h11M9 18h11" />
+        <rect x="3.5" y="4.5" width="3" height="3" rx=".6" />
+        <rect x="3.5" y="10.5" width="3" height="3" rx=".6" />
+        <rect x="3.5" y="16.5" width="3" height="3" rx=".6" />
+      </svg>
+    }
+  />
+);
+
+export default function ShelfHead({
+  view,
+  size,
+  orient,
+  onSet,
+  filter,
+  onFilter,
+  counts,
+  scanning,
+  onScan,
+}: {
+  view: "grid" | "table";
+  size: "s" | "m" | "l";
+  orient: "tall" | "wide";
+  onSet: (patch: Partial<Settings>) => void;
+  filter: CoverFilter;
+  onFilter: (v: CoverFilter) => void;
+  /** จำนวนเรื่องของแต่ละที่มา · ชั้นว่างไม่ขึ้นปุ่มกรอง */
+  counts: Record<CoverFilter, number> | null;
+  scanning: boolean;
+  onScan: () => void;
+}) {
+  return (
+    <div className="topbar shelfhead solo">
+      {counts ? (
+        <div className="seg sm shelffilter" role="tablist" aria-label="กรองตามที่มาของปก" data-shelf-filter>
+          {(
+            [
+              ["all", "ทั้งหมด"],
+              ["file", "ปกในไฟล์"],
+              ["linked", "ปกจับคู่"],
+              ["none", "ยังไม่มีปก"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={filter === v}
+              className={filter === v ? "on" : ""}
+              data-shelf-tab={v}
+              onClick={() => onFilter(v)}
+            >
+              {v === "linked" && <IcLink size={13} />}
+              {label} <b className="cnt">{counts[v]}</b>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div />
+      )}
+      <Seg
+        small
+        label="มุมมอง"
+        value={view}
+        onChange={(v) => onSet({ viewMode: v })}
+        options={[
+          {
+            value: "grid",
+            label: (
+              <>
+                <GridIcon />
+                ภาพปก
+              </>
+            ),
+          },
+          {
+            value: "table",
+            label: (
+              <>
+                <ListIcon />
+                ตาราง
+              </>
+            ),
+          },
+        ]}
+      />
+      <Seg
+        small
+        label="ขนาดปก"
+        value={size}
+        onChange={(v) => onSet({ coverSize: v })}
+        options={[
+          {
+            value: "s",
+            label: (
+              <>
+                <IcCoverS />
+                เล็ก
+              </>
+            ),
+          },
+          {
+            value: "m",
+            label: (
+              <>
+                <IcCoverM />
+                กลาง
+              </>
+            ),
+          },
+          {
+            value: "l",
+            label: (
+              <>
+                <IcCoverL />
+                ใหญ่
+              </>
+            ),
+          },
+        ]}
+      />
+      <div className="tborient">
+        <Seg
+          small
+          label="ดูปก"
+          value={orient}
+          onChange={(v) => onSet({ coverOrient: v })}
+          options={[
+            {
+              value: "tall",
+              label: (
+                <>
+                  <IcTall />
+                  ปกตั้ง
+                </>
+              ),
+            },
+            {
+              value: "wide",
+              label: (
+                <>
+                  <IcWide />
+                  ปกนอน
+                </>
+              ),
+            },
+          ]}
+        />
+        <DisplayMenu />
+        {/* อ่านโฟลเดอร์ใหม่อยู่ข้างปุ่มการแสดงผล ท้ายแถวล่าง (BUGS ข้อ 178.16 "เอาไปไว้ปุ่มตั้งค่า") */}
+        {scanning ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon shelf-reload"
+            aria-disabled="true"
+            aria-label="กำลังอ่านโฟลเดอร์"
+            title="กำลังอ่านโฟลเดอร์อยู่ รอให้เสร็จก่อน"
+            data-shelf-reload
+          >
+            <span className="spinner" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon shelf-reload"
+            onClick={onScan}
+            aria-label="อ่านโฟลเดอร์ใหม่"
+            title="อ่านโฟลเดอร์ใหม่"
+            data-shelf-reload
+          >
+            <RefreshIcon />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

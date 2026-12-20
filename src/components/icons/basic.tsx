@@ -67,6 +67,27 @@ export const IbBack_C = ({ size = 15, stroke = "currentColor" }: P) =>
       <path d="m15 18-6-6 6-6" />
     </>,
   );
+/** ลูกศรคู่ เลื่อนทีละปีในปฏิทิน */
+export const IbYearBack_C = ({ size = 15, stroke = "currentColor" }: P) =>
+  svg(
+    size,
+    2.2,
+    stroke,
+    <>
+      <path d="m11 17-5-5 5-5" />
+      <path d="m18 17-5-5 5-5" />
+    </>,
+  );
+export const IbYearNext_C = ({ size = 15, stroke = "currentColor" }: P) =>
+  svg(
+    size,
+    2.2,
+    stroke,
+    <>
+      <path d="m6 17 5-5-5-5" />
+      <path d="m13 17 5-5-5-5" />
+    </>,
+  );
 export const IbNext_C = ({ size = 15, stroke = "currentColor" }: P) =>
   svg(
     size,

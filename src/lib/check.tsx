@@ -1,6 +1,7 @@
 /* คิวตรวจไฟล์ (ขั้น 6 · สเปกข้อ 8) · ตัวเดียวทั้งโปรแกรม
    งานรันฝั่ง Rust เบื้องหลัง หน้าตรวจไฟล์ ชั้นวาง เห็นสถานะเดียวกัน เปลี่ยนหน้าไปมาแล้วกลับมายังเห็นความคืบหน้า
    ผลตรวจแต่ละเรื่องมาทางเหตุการณ์ movie-updated ที่คลังหนังรับอยู่แล้ว ป้ายสีบนชั้นเปลี่ยนเอง */
+import { finishToast } from "./checkToast";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { checkApi, inApp, type CheckFinished, type CheckItem, type CheckMode, type CheckProgress } from "./api";
@@ -45,60 +46,75 @@ export function CheckHost({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!inApp) return;
     // เปิดหน้าต่างใหม่ระหว่างที่ชุดก่อนยังรัน (ตอนพัฒนา) ให้ปุ่มเริ่มตรวจกดไม่ได้
-    checkApi.running().then((r) => r && setS((x) => ({ ...x, running: true }))).catch(() => {});
+    checkApi
+      .running()
+      .then((r) => r && setS((x) => ({ ...x, running: true })))
+      .catch(() => {});
     const offs = [
       listen<{ ids: string[]; mode: CheckMode }>("check-started", (e) =>
-        setS((x) => ({ ...x, running: true, mode: e.payload.mode, queue: e.payload.ids, done: [], current: null, errors: {} }))),
+        setS((x) => ({
+          ...x,
+          running: true,
+          mode: e.payload.mode,
+          queue: e.payload.ids,
+          done: [],
+          current: null,
+          errors: {},
+        })),
+      ),
       listen<CheckProgress>("check-progress", (e) =>
-        setS((x) => ({ ...x, current: { id: e.payload.id, percent: e.payload.percent } }))),
+        setS((x) => ({ ...x, current: { id: e.payload.id, percent: e.payload.percent } })),
+      ),
       listen<CheckItem>("check-item", (e) =>
         setS((x) => ({
           ...x,
           done: x.done.concat(e.payload.id),
           current: x.current?.id === e.payload.id ? null : x.current,
           errors: e.payload.error ? { ...x.errors, [e.payload.id]: e.payload.error } : x.errors,
-        }))),
+        })),
+      ),
       listen<CheckFinished>("check-finished", (e) => {
         const r = e.payload;
         setS((x) => ({ ...x, running: false, current: null, last: r }));
-        const counts = [r.ok && `สมบูรณ์ ${r.ok}`, r.bad && `เสียหาย ${r.bad}`, r.changed && `ถูกเปลี่ยน ${r.changed}`, r.partial && `ตรวจได้บางส่วน ${r.partial}`, r.failed && `ตรวจไม่ได้ ${r.failed}`].filter(Boolean).join(", ");
-        if (r.cancelled) {
-          toast({ kind: "info", ms: 6000, title: `หยุดตรวจแล้ว ตรวจไป ${r.done} จาก ${r.total} เรื่อง`, detail: counts || undefined });
-        } else if (r.partial && !r.bad && !r.changed && !r.failed) {
-          // ไฟล์ที่ตรวจแบบเร็วบอกไม่ได้ว่าครบ ไม่ใช่ปัญหา แต่ชวนตรวจละเอียด (AUDIT ข้อ 28) · ไม่หายเอง
-          toast({ kind: "warn", title: `ตรวจ ${r.total} เรื่องเสร็จ มีเรื่องที่ควรตรวจละเอียด`, detail: counts });
-        } else if (r.bad || r.changed || r.failed) {
-          // มีเรื่องที่ต้องดู แถบไม่หายเอง (save-status ผิดพลาดไม่หาย)
-          toast({ kind: r.bad ? "bad" : "warn", title: `ตรวจ ${r.total} เรื่องเสร็จ มีเรื่องที่มีปัญหา`, detail: counts });
-        } else {
-          toast({ kind: "ok", title: `ตรวจ ${r.total} เรื่องเสร็จ ไฟล์สมบูรณ์ทุกเรื่อง` });
-        }
+        toast(finishToast(r));
       }),
     ];
-    return () => { offs.forEach((p) => p.then((f) => f())); };
+    return () => {
+      offs.forEach((p) => p.then((f) => f()));
+    };
   }, [toast]);
 
-  const start = useCallback(async (ids: string[], mode: CheckMode) => {
-    if (starting.current || !ids.length) return false;
-    starting.current = true;
-    // ตั้งกำลังตรวจก่อนสั่ง ปุ่มกดซ้ำไม่ได้ทันที · หลังคำสั่งตอบกลับไม่ตั้งซ้ำ
-    // เดิมตั้งหลังคำสั่งตอบกลับ ชุดที่จบเร็วมากส่งข่าวตรวจเสร็จมาก่อนคำตอบ หน้าจอตั้งกำลังตรวจทับแล้วค้าง (AUDIT 12 พ.ย. 2569 ข้อ 30)
-    setS((x) => ({ ...x, running: true, mode, queue: ids, done: [], current: null, errors: {} }));
-    try {
-      await checkApi.start(ids, mode);
-      return true;
-    } catch (e) {
-      setS((x) => ({ ...x, running: false, current: null }));
-      toast({ kind: "bad", title: "เริ่มตรวจไม่ได้", detail: String(e) });
-      return false;
-    } finally {
-      starting.current = false;
-    }
-  }, [toast]);
+  const start = useCallback(
+    async (ids: string[], mode: CheckMode) => {
+      if (starting.current || !ids.length) return false;
+      starting.current = true;
+      // ตั้งกำลังตรวจก่อนสั่ง ปุ่มกดซ้ำไม่ได้ทันที · หลังคำสั่งตอบกลับไม่ตั้งซ้ำ
+      // เดิมตั้งหลังคำสั่งตอบกลับ ชุดที่จบเร็วมากส่งข่าวตรวจเสร็จมาก่อนคำตอบ หน้าจอตั้งกำลังตรวจทับแล้วค้าง (AUDIT 12 พ.ย. 2569 ข้อ 30)
+      setS((x) => ({ ...x, running: true, mode, queue: ids, done: [], current: null, errors: {} }));
+      try {
+        await checkApi.start(ids, mode);
+        return true;
+      } catch (e) {
+        setS((x) => ({ ...x, running: false, current: null }));
+        toast({ kind: "bad", title: "เริ่มตรวจไม่ได้", detail: String(e) });
+        return false;
+      } finally {
+        starting.current = false;
+      }
+    },
+    [toast],
+  );
 
   // กดหยุดแล้วถามฝั่ง Rust ว่ายังตรวจอยู่ไหม ถ้าไม่ได้ตรวจแล้ว (ข่าวตรวจเสร็จหลุดไป) ปลดหน้าจอเอง ไม่ค้าง "กำลังหยุด…" (AUDIT ข้อ 30)
   const cancel = useCallback(() => {
-    checkApi.cancel().catch(() => {}).then(() => checkApi.running()).then((r) => { if (!r) setS((x) => ({ ...x, running: false, current: null })); }).catch(() => {});
+    checkApi
+      .cancel()
+      .catch(() => {})
+      .then(() => checkApi.running())
+      .then((r) => {
+        if (!r) setS((x) => ({ ...x, running: false, current: null }));
+      })
+      .catch(() => {});
   }, []);
 
   // ตั้งค่า ตรวจแบบเร็วทุกเรื่องตอนเปิดโปรแกรม (สเปกข้อ 9 · ปิดไว้เป็นค่าตั้งต้น) · รอคลังกับการอ่านโฟลเดอร์เสร็จก่อน
@@ -106,8 +122,12 @@ export function CheckHost({ children }: { children: React.ReactNode }) {
     if (startupDone || !inApp || !settings?.quickCheckOnStart || !loaded || scanning || s.running) return;
     const ids = movies.filter((m) => !m.missing).map((m) => m.id);
     if (!ids.length) return;
-    startupDone = true;
-    start(ids, "quick");
+    // เริ่มหลังหน้าวาดเสร็จ คลังเปลี่ยนก่อนถึงคิวก็ตั้งใหม่ด้วยรายชื่อล่าสุด
+    const t = window.setTimeout(() => {
+      startupDone = true;
+      start(ids, "quick");
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [settings?.quickCheckOnStart, loaded, scanning, movies, s.running, start]);
 
   return <CheckCtx.Provider value={{ s, start, cancel }}>{children}</CheckCtx.Provider>;

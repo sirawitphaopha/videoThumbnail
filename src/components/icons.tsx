@@ -21,6 +21,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   CircleQuestionMark,
   Clapperboard,
   ClipboardPaste,
@@ -121,6 +123,8 @@ import {
   IbTrash_C,
   IbBack_C,
   IbNext_C,
+  IbYearBack_C,
+  IbYearNext_C,
   IbStop_C,
   IbTick_C,
   IbPencil_C,
@@ -336,6 +340,8 @@ export const IbSwap = lu(IbSwap_C, ArrowLeftRight);
 export const IbTrash = lu(IbTrash_C, Trash2);
 export const IbBack = lu(IbBack_C, ChevronLeft);
 export const IbNext = lu(IbNext_C, ChevronRight);
+export const IbYearBack = lu(IbYearBack_C, ChevronsLeft);
+export const IbYearNext = lu(IbYearNext_C, ChevronsRight);
 export const IbStop = lu(IbStop_C, Square);
 export const IbTick = lu(IbTick_C, Check);
 export const IbPencil = lu(IbPencil_C, Pencil);

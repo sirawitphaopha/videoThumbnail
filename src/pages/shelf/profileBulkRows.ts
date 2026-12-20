@@ -12,7 +12,10 @@ export type Row = {
   state: "wait" | "run" | "ok" | "many" | "none" | "err";
   profile?: ActressProfile;
   verdict?: NameVerdict;
-  cands?: string[];
+  /** คนที่เว็บเจอ เก็บไว้หลังเลือกแล้ว กดดูคนอื่นต่อได้ */
+  cands?: { name: string; url: string }[];
+  /** คนที่เลือกเอง */
+  chosen?: string;
   msg?: string;
   pick: boolean;
   keys?: Key[];
@@ -51,6 +54,7 @@ export const EMPTY: Partial<Row> = {
   verdict: undefined,
   order: undefined,
   cands: undefined,
+  chosen: undefined,
   pick: false,
 };
 /** ยังดึงได้อีก ยังไม่ดึงหรือดึงแล้วอ่านไม่ได้ */

@@ -36,9 +36,16 @@ const inBand = (v: number, band: string) => {
 };
 
 /** คนนี้เข้าช่วงที่เลือกไหม · ไม่ได้เลือกผ่านทุกคน · ช่วง none คือยังไม่มีข้อมูล */
-export function matchProfile(p: ActressProfile | undefined, f: { age: AgeBand; height: HeightBand; cup: CupBand; bust?: string; waist?: string; hip?: string }): boolean {
+export function matchProfile(
+  p: ActressProfile | undefined,
+  f: { age: AgeBand; height: HeightBand; cup: CupBand; bust?: string; waist?: string; hip?: string },
+): boolean {
   // อก เอว สะโพก กรองแยกกัน (BUGS ข้อ 584.133.5) · ช่วงเขียนแบบ ต่ำ-สูง ตัวท้าย h ของสะโพกตัดทิ้งก่อนเทียบ
-  for (const [band, v] of [[f.bust, p?.bust ?? 0], [f.waist, p?.waist ?? 0], [f.hip, p?.hip ?? 0]] as [string | undefined, number][]) {
+  for (const [band, v] of [
+    [f.bust, p?.bust ?? 0],
+    [f.waist, p?.waist ?? 0],
+    [f.hip, p?.hip ?? 0],
+  ] as [string | undefined, number][]) {
     if (!band) continue;
     if (band === "none" ? v > 0 : !v || !inBand(v, band.replace(/h$/, ""))) return false;
   }
@@ -48,9 +55,29 @@ export function matchProfile(p: ActressProfile | undefined, f: { age: AgeBand; h
   if (f.age && (f.age === "none" ? age != null : age == null || !inBand(age, f.age))) return false;
   if (f.height && (f.height === "none" ? h > 0 : !h || !inBand(h, f.height))) return false;
   if (f.cup) {
-    if (f.cup === "none") { if (cup) return false; }
+    if (f.cup === "none") {
+      if (cup) return false;
+    }
     // ค่าตั้งเดิมที่จำช่วงไว้ (AB CD EF G-) ไม่กรอง เลือกใหม่ได้ทีละคัพ
     else if (f.cup.length === 1 && cup[0] !== f.cup.toUpperCase()) return false;
   }
   return true;
+}
+
+/** จัดประวัติที่อ่านจากเว็บ (BUGS ข้อ 911) · แท็กที่เว็บเขียนติดกันคั่นด้วย 、 แยกเป็นทีละแท็ก · ชื่ออื่นที่เหมือนชื่อหลักทุกตัวตัดออก */
+export function tidyProfile(p: ActressProfile): ActressProfile {
+  const same = (n: string) => !!p.kanji && n.replace(/\s+/g, "") === p.kanji.replace(/\s+/g, "");
+  return {
+    ...p,
+    tags: [
+      ...new Set(
+        (p.tags ?? [])
+          .flatMap((t) => t.split(/[、，,]/))
+          .map((t) => t.trim())
+          .filter(Boolean),
+      ),
+    ],
+    aliases: (p.aliases ?? []).filter((a) => !same(a.replace(/\s*\([^()]*\)\s*$/, ""))),
+    aliasNotes: p.aliasNotes?.filter((a) => !same(a.name)),
+  };
 }

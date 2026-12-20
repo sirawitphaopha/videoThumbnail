@@ -19,6 +19,7 @@ import { requestGrab } from "../../lib/grabJob";
 import LikesTab, { likeItems, type LikeItem } from "../framegrab/LikesTab";
 import FullView from "../../components/FullView";
 import { thumbUrl } from "../../lib/api";
+import { playerNames } from "../../lib/playerNames";
 import { clock } from "../framegrab/grabCalc";
 import { L } from "../../lib/ctxLabels";
 
@@ -63,19 +64,17 @@ export function PlayButtons({
         },
       },
     ],
-    (players ?? [])
-      .filter((x) => x.exists)
-      .map((x) => ({
-        id: `with:${x.name}`,
-        label: x.name,
-        icon: <IbPlay size={15} />,
-        run: () => {
-          setMenu(null);
-          api
-            .playMovieWith(m.path, x.path)
-            .catch((e) => toast({ kind: "bad", title: `เปิดด้วย ${x.name} ไม่ได้`, detail: String(e) }));
-        },
-      })),
+    playerNames((players ?? []).filter((x) => x.exists)).map(({ player: x, id, label }) => ({
+      id,
+      label,
+      icon: <IbPlay size={15} />,
+      run: () => {
+        setMenu(null);
+        api
+          .playMovieWith(m.path, x.path)
+          .catch((e) => toast({ kind: "bad", title: `เปิดด้วย ${label} ไม่ได้`, detail: String(e) }));
+      },
+    })),
   ];
   return (
     <>

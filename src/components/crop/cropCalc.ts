@@ -1,6 +1,7 @@
 /* ค่าคงที่ ชนิด และฟังก์ชันล้วนของหน้าต่างครอป ขนาดกรอบภาพ สัดส่วนปก ตำแหน่งกรอบครอป และสูตรขยายตอนปรับเอียง
    แยกจาก CropDialog.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 9) เนื้อโค้ดยกมาทั้งก้อน */
 import { type Geometry, type PosterInfo, type RenderInfo } from "../../lib/api";
+import { ADULT_COVER, ADULT_WIDE } from "../../lib/coverRatio";
 
 export const SW = 520,
   SH = 293;
@@ -10,16 +11,35 @@ export const RW = 428,
 /** ความสูงเนื้อหากับความสูงทั้งหน้าต่าง ที่ขนาดปกติ */
 export const BODY_H = 622,
   DIALOG_H = 786;
-export type Room = { /** ช่องภาพใหญ่กว่าปกติกี่เท่า */ k: number; left: number; right: number; stageH: number };
+export type Room = {
+  /** ช่องภาพใหญ่กว่าปกติกี่เท่า */ k: number;
+  left: number;
+  right: number;
+  stageH: number;
+  /** ภาพบนจอใหญ่กว่าที่คำนวณในช่อง 520 × 293 กี่เท่า */ scale: number;
+};
 /** หน้าต่างใหญ่ตามจอ ช่องภาพได้ที่ว่างทั้งหมดแบบหน้าครอปละเอียด ฝั่งขวากว้างตามให้ตัวอย่างใหญ่ขึ้น จอเล็กคงขนาดปกติ (BUGS ข้อ 742)
     การคำนวณกรอบครอปยังอยู่ในช่อง 520 × 293 เหมือนเดิม แค่ขยายทั้งช่องตอนแสดง */
-export function roomOf(w: number, h: number): Room {
+export function roomOf(w: number, h: number, low = SHORT_WINDOW): Room {
   const right = (k: number) => Math.round(Math.min(640, RW + (k - 1) * 110));
   const byH = 1 + (h - 48 - DIALOG_H) / SH,
     byW = (w - 48 - EDGES - RW + 110) / (SW + 110);
   const fit = Math.min(byH, Math.max(byW, (w - 48 - EDGES - 640) / SW));
-  const k = h < SHORT_WINDOW || fit < 1.05 ? 1 : fit;
-  return { k, left: Math.round(SW * k), right: right(k), stageH: Math.round(SH * k) };
+  const k = h < low || fit < 1.05 ? 1 : fit;
+  return { k, left: Math.round(SW * k), right: right(k), stageH: Math.round(SH * k), scale: k };
+}
+
+/** ช่องภาพแคบพอดีรูป เหลือขอบรอบรูปแค่ที่มุมจับต้องใช้ ที่เหลือยกให้ฝั่งขวา หน้าต่างกว้างเท่าเดิม (BUGS ข้อ 881)
+    pic ขนาดไฟล์รูปตอนยังไม่หมุน ใช้ตั้งความกว้างช่อง หมุนแล้วช่องกับฝั่งขวาอยู่ที่เดิม (BUGS ข้อ 886)
+    bw bh ขนาดรูปที่หมุนแล้วในช่อง 520 × 293 ใช้แค่ย่อขยายรูปให้พอดีช่อง · รูปแนวตั้งไม่แคบกว่าที่แถวเครื่องมือใต้ภาพต้องใช้ · จอเล็กคงขนาดปกติ */
+const RIM = 10,
+  TOOLS_W = 720;
+export function snugRoom(r: Room, pic: { width: number; height: number }, bw: number, bh: number): Room {
+  if (r.k <= 1) return r;
+  const tall = r.stageH - RIM * 2;
+  const left = Math.min(r.left, Math.max(TOOLS_W, Math.round((tall * pic.width) / Math.max(1, pic.height)) + RIM * 2));
+  const scale = Math.min(tall / bh, (left - RIM * 2) / bw);
+  return { ...r, left, right: r.right + r.left - left, scale };
 }
 
 /** เว้นขอบรอบภาพ มุมจับของกรอบครอปที่ซูม 100% ไม่โดนขอบกรอบภาพตัดครึ่ง */
@@ -30,6 +50,10 @@ export const PREVIEW_ROOM = 284,
 export const SHORT_WINDOW = 799,
   PREVIEW_K_SHORT = 0.6,
   PREVIEW_K_TALL = 1.57;
+/** หน้าที่มีแถวปรับเอียง สูงขึ้นอีกหนึ่งแถว จอเตี้ยกว่านี้ใช้แบบย่อ ตารางคุณภาพไม่ทับปุ่มล่าง (BUGS ข้อ 856) */
+export const SHORT_TILT = DIALOG_H + 48 + 44;
+/** ปกจับคู่มีแถวปรับเอียงเสมอ · หน้าใส่โปสเตอร์มีเมื่อรูปที่ส่งมาเอียงอยู่แล้ว (AUDIT ข้อ 53) */
+export const hasTilt = (p: { link?: unknown; start?: CropChoice | null }) => !!p.link || !!p.start?.geo.tilt;
 /** ความสูงตารางคุณภาพ JPG */
 export const TABLE_ROOM = 197;
 /** แถวคุณภาพ JPG กับการ์ด PNG สูงเท่ากัน สลับชนิดไฟล์แล้วแถวข้างล่างไม่ขยับ */
@@ -52,6 +76,11 @@ export const START: View = { rotate: 0, flip: false, cx: 0.5, cy: 0.5, z: 1, til
 /** สัดส่วนกรอบครอป กว้างหารสูง · ปกตั้ง 2 : 3 · ปกนอน 16 : 9 */
 export const TALL = 2 / 3,
   WIDE = 16 / 9;
+/** สัดส่วนช่องปกของคลังที่หนังอยู่ · คลังหนังผู้ใหญ่ 0.705 กับ 1.487 เท่าช่องบนชั้น (BUGS ข้อ 694.4 889) */
+export const slotRatio = (adult: boolean | undefined, wide: boolean) =>
+  adult ? (wide ? ADULT_WIDE : ADULT_COVER) : wide ? WIDE : TALL;
+/** กรอบนี้พอดีช่องอยู่แล้ว ต่างไม่ถึงครึ่งเปอร์เซ็นต์ */
+export const fitsSlot = (ratio: number, slot: number) => Math.abs(ratio / slot - 1) < 0.005;
 /** ขยายภาพจากจุดกลางให้เต็มกรอบตอนปรับเอียง สูตรเดียวกับ tilt_fill ฝั่ง Rust ตัวอย่างบนจอตรงกับรูปจริง */
 export const tiltScale = (w: number, h: number, deg: number) => {
   const t = (deg * Math.PI) / 180,

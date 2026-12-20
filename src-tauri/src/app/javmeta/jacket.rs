@@ -1,4 +1,4 @@
-//! ดูรูปปกด้วยเครต jacket-split ของพี่กัน (src-tauri/crates/jacket-split) ปกมีสัน ปกไม่มีสัน ปกตั้ง หรือรูปปกติ (BUGS ข้อ 787)
+//! ดูรูปปกด้วยเครต jacket-split ของพี่กันบน crates.io ปกมีสัน ปกไม่มีสัน ปกตั้ง หรือรูปปกติ (BUGS ข้อ 787)
 //! ใช้ทุกที่ที่ต้องรู้เรื่องสัน เลือกใบปก ครอปให้เอง เก็บกรอบสัน และตัวช่วยในหน้าครอปละเอียด
 use image::{DynamicImage, RgbImage};
 use jacket_split::{Confidence, Method, Options, Split};
@@ -63,10 +63,9 @@ pub struct Seen {
 /// has_spine ว่างให้เครตตัดสินเอง · คนบอกว่ามีหรือไม่มีสัน ใช้ตามนั้น
 pub fn see(img: &DynamicImage, has_spine: Option<bool>) -> Seen {
     let rgb = img.to_rgb8();
-    let opts = Options {
-        poster_ratio: FRONT_ASPECT,
-        has_spine,
-    };
+    let opts = Options::new()
+        .poster_ratio(FRONT_ASPECT)
+        .has_spine(has_spine);
     let split = jacket_split::split(&rgb, &opts);
     Seen { rgb, split }
 }
@@ -80,12 +79,13 @@ impl Seen {
                 Method::Spine => Kind::Spine,
                 Method::NoSpine => Kind::NoSpine,
                 Method::Portrait => Kind::Portrait,
-                Method::NotCover => Kind::NotCover,
+                // เครตเพิ่มชนิดใหม่ได้ทีหลัง ยังไม่รู้จักถือว่าไม่ใช่ปก ไม่ครอปให้เอง
+                _ => Kind::NotCover,
             },
             level: match s.confidence {
                 Confidence::High => Level::High,
                 Confidence::Medium => Level::Medium,
-                Confidence::Low => Level::Low,
+                _ => Level::Low,
             },
             sure: s.sure,
             spine_x: part(s.spine().map_or(s.front_x0, |(start, _)| start)),
@@ -119,8 +119,8 @@ pub fn look_at(path: &str) -> Option<Look> {
 }
 
 /// ผลให้ตัวช่วยในหน้าครอปละเอียด
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Help {
     #[serde(flatten)]
     pub look: Look,
@@ -130,37 +130,79 @@ pub struct Help {
     pub poster_w: f32,
 }
 
-/// ตัวช่วยหาสันในหน้าครอปละเอียด ดูอย่างเดียว ไม่บันทึกอะไร
+/// ผลของเครตที่เก็บไว้ตอนรับปกใบนี้เข้ามา
+fn look_of(app: &AppHandle, path: &str) -> Option<Look> {
+    super::covers::read_all(app)
+        .into_values()
+        .flat_map(|r| r.cands)
+        .find(|c| c.path == path)?
+        .look
+}
+
+/// ตัวช่วยหาสันในหน้าครอปละเอียด ดูอย่างเดียว ไม่แตะปก
+/// เคยดูรูปนี้แล้วใช้ผลที่จำไว้ ปกที่ดึงจากเว็บใช้ผลที่เก็บตอนรับเข้ามา ไม่ให้เครตดูซ้ำ (BUGS ข้อ 878)
+/// fresh คือคนกดครอปอัตโนมัติ ให้เครตดูรูปใหม่จริง แล้วจำผลใหม่ทับ (BUGS ข้อ 884)
 #[tauri::command]
 pub async fn jav_jacket_help(
     app: AppHandle,
     path: String,
     has_spine: Option<bool>,
+    fresh: Option<bool>,
 ) -> Result<Help, String> {
+    let fresh = fresh.unwrap_or(false);
     tauri::async_runtime::spawn_blocking(move || {
-        let img = open(&path)?;
-        let look = see(&img, has_spine).look();
-        let poster_w =
-            (img.height() as f32 * FRONT_ASPECT / img.width().max(1) as f32).clamp(0.01, 1.0);
-        let face_x = if look.kind == Kind::Spine {
-            None
-        } else {
-            let proxy = app
-                .state::<SettingsStore>()
-                .current
-                .lock_or_recover()
-                .jav_proxy
-                .clone();
-            super::face::center_of(&app, &img, &proxy).map(|c| super::face::window_for(c, poster_w))
+        let memo = super::covers::dir_of(&app)?.join("jacket_help.json");
+        if !fresh && let Some(help) = super::jacket_memo::recall(&memo, &path, has_spine) {
+            return Ok(help);
+        }
+        let kept = match has_spine {
+            None if !fresh => look_of(&app, &path),
+            _ => None,
         };
-        Ok(Help {
-            look,
-            face_x,
-            poster_w,
-        })
+        let help = help_of(&app, &path, has_spine, kept)?;
+        super::jacket_memo::remember(&memo, &path, has_spine, &help);
+        Ok(help)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// kept ผลของเครตที่มีอยู่แล้ว · มีสันแล้วไม่ต้องเปิดรูป อ่านแค่ขนาด
+fn help_of(
+    app: &AppHandle,
+    path: &str,
+    has_spine: Option<bool>,
+    kept: Option<Look>,
+) -> Result<Help, String> {
+    let poster = |(w, h): (u32, u32)| (h as f32 * FRONT_ASPECT / w.max(1) as f32).clamp(0.01, 1.0);
+    if let Some(look) = kept.as_ref().filter(|l| l.kind == Kind::Spine)
+        && let Ok(size) = image::image_dimensions(path)
+    {
+        return Ok(Help {
+            look: look.clone(),
+            face_x: None,
+            poster_w: poster(size),
+        });
+    }
+    let img = open(path)?;
+    let look = kept.unwrap_or_else(|| see(&img, has_spine).look());
+    let poster_w = poster((img.width(), img.height()));
+    let face_x = if look.kind == Kind::Spine {
+        None
+    } else {
+        let proxy = app
+            .state::<SettingsStore>()
+            .current
+            .lock_or_recover()
+            .jav_proxy
+            .clone();
+        super::face::center_of(app, &img, &proxy).map(|c| super::face::window_for(c, poster_w))
+    };
+    Ok(Help {
+        look,
+        face_x,
+        poster_w,
+    })
 }
 
 #[cfg(test)]

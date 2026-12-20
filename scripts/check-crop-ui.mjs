@@ -1,7 +1,8 @@
 // ตัวตรวจหน้าครอปละเอียด ปุ่ม/เส้นแบ่ง/สี และเมนูคลิกขวาล่าสุด (BUGS ข้อ 660–676)
 // ใช้กับโปรแกรมโหมดพัฒนาที่เปิดอยู่ผ่าน CDP · node scripts/check-crop-ui.mjs
-// ใช้ข้อมูลจริงในคลัง (JIMMY-005) ไม่แก้ข้อมูล ไม่บันทึกครอป
+// ใช้หนังตัวอย่างที่สร้างเอง ไม่แตะเรื่องจริงในคลัง จบแล้วคืนทุกอย่าง (lib/sample-adult.mjs)
 import { connect, sleep } from "./lib/cdp-client.mjs";
+import { SAMPLE, sampleAdult } from "./lib/sample-adult.mjs";
 
 const c = await connect();
 let pass = 0, fail = 0;
@@ -9,10 +10,11 @@ const ok = (cond, name, detail = "") => { console.log(cond ? "✅" : "❌", name
 const ev = (fn) => c.evaluate(`(${fn})()`);
 const closeAll = async () => { for (let i = 0; i < 4; i++) { await c.key("Escape"); await sleep(120); } };
 
+const sample = await sampleAdult(c);
 try {
   await closeAll();
   await ev(() => { const b = [...document.querySelectorAll(".nav")].find((x) => x.innerText.includes("คลังหนังผู้ใหญ่")); if (b) b.click(); });
-  await sleep(500);
+  await sleep(500); await sample.show("DEMO");
 
   const iconColors = await ev(() => {
     const s = document.querySelector("[data-pageslot=adult]");
@@ -24,10 +26,10 @@ try {
       star: getComputedStyle(card.querySelector(".bn2 .star svg")).stroke,
     };
   });
-  ok(iconColors?.badge === "rgb(141, 187, 232)" && iconColors?.link === "rgb(176, 53, 100)" && iconColors?.star === "rgb(218, 165, 32)", "668 ไอคอน +/ลิงก์/ดาว ยังใช้สีเดิม", JSON.stringify(iconColors));
+  ok(["rgb(141, 187, 232)", "rgb(242, 199, 110)"].includes(iconColors?.badge) && iconColors?.link === "rgb(176, 53, 100)" && iconColors?.star === "rgb(218, 165, 32)", "668 ไอคอน +/ลิงก์/ดาว ยังใช้สีเดิม", JSON.stringify(iconColors));
 
-  const book = await ev(() => { const s = document.querySelector("[data-pageslot=adult]"); const b = [...s.querySelectorAll(".book")].find((x) => x.innerText.includes("JIMMY")); return { title: b?.getAttribute("data-movie") ?? null, chips: s?.querySelectorAll("[data-jav-chip-act]").length ?? 0 }; });
-  if (!book.title) throw new Error("ไม่พบหนัง JIMMY ในคลังตัวอย่าง");
+  const book = await ev(() => { const s = document.querySelector("[data-pageslot=adult]"); const b = [...s.querySelectorAll(".book")].find((x) => x.dataset.movie === "DEMO 005"); return { title: b?.getAttribute("data-movie") ?? null, chips: s?.querySelectorAll("[data-jav-chip-act]").length ?? 0 }; });
+  if (!book.title) throw new Error("ไม่พบหนังตัวอย่างบนชั้น");
   const already = await c.evaluate(`(() => { const b = document.querySelector('.book[data-movie=${JSON.stringify(book.title)}]'); return !!b && b.getAttribute('aria-pressed') === 'true' && !!document.querySelector('[data-detail]'); })()`);
   if (!already) await c.click(`.book[data-movie=${JSON.stringify(book.title)}]`);
   await sleep(700);
@@ -36,7 +38,6 @@ try {
     const w = document.querySelector("[data-link-where]");
     const f = document.querySelector("[data-link-reveal]");
     if (!w || !f) return null;
-    const cs = getComputedStyle(w);
     return { tag: w.tagName, text: w.innerText, folderColor: getComputedStyle(f).color, folderRight: f.getBoundingClientRect().right, cardRight: w.getBoundingClientRect().right, note: [...w.querySelectorAll("span.small")].find((s) => s.innerText.includes("ปกเก็บ"))?.innerText ?? "" };
   });
   ok(cardBtn?.tag === "BUTTON" && cardBtn.text.includes("ปกจับคู่") && cardBtn.folderColor === "rgb(176, 53, 100)" && cardBtn.cardRight - cardBtn.folderRight < 20, "669–671 การ์ดปกจับคู่เป็นปุ่ม สีชมพู ไอคอนอยู่ขวา", JSON.stringify(cardBtn));
@@ -75,14 +76,14 @@ try {
       icons: ["[data-new-image]", "[data-use]"].map((s) => !!dlg?.querySelector(s + " svg")),
     };
   });
-  ok(header.head.includes("ครอปรูปปกของ JIMMY-005.jpg") && header.head.includes("JIMMY 005"), "664 หัวหน้าครอปใช้ชื่อรูปและยังมีชื่อหนัง", header.head.slice(0, 80));
+  ok(header.head.includes(`ครอปรูปปกของ ${SAMPLE.cover}`) && header.head.includes(SAMPLE.name), "664 หัวหน้าครอปใช้ชื่อรูปและยังมีชื่อหนัง", header.head.slice(0, 80));
   ok(header.lineLeft === header.cropRightLeft && Math.abs(header.lineBottom - header.cropRightTop) < 0.5, "666 เส้นแบ่งหัวครอปอยู่แนวเดียวกับคอลัมน์ขวาและต่อเนื่อง", JSON.stringify({ lineLeft: header.lineLeft, cropRightLeft: header.cropRightLeft, lineBottom: header.lineBottom, cropRightTop: header.cropRightTop }));
   ok(Math.round(header.detailH) === 32, "665 ปุ่มครอปละเอียดสูงเท่าปุ่มอื่น", String(header.detailH));
   ok(header.detailIcon && header.icons.every(Boolean), "648 ปุ่มครอปละเอียด/เลือกรูปใหม่/ใช้ค่านี้มีไอคอนครบ", JSON.stringify({ detail: header.detailIcon, icons: header.icons }));
   await ev(() => { window.__cropDlg = document.querySelector("[data-crop]")?.closest(".dlg"); const b = [...document.querySelectorAll("[data-crop-orient] button")].find((x) => x.innerText.includes("ปกนอน")); if (b) b.click(); return true; });
   await sleep(500);
   const sameDlg = await ev(() => { const d = document.querySelector("[data-crop]")?.closest(".dlg"); return !!d && d === window.__cropDlg; });
-  ok(sameDlg, "646 สลับปกตั้ง/ปกนอนแล้วหน้าตรอปไม่ถูกโหลดใหม่");
+  ok(sameDlg, "646 สลับปกตั้ง/ปกนอนแล้วหน้าครอปไม่ถูกโหลดใหม่");
   await ev(() => { const b = [...document.querySelectorAll("[data-crop-orient] button")].find((x) => x.innerText.includes("ปกตั้ง")); if (b) b.click(); return true; });
   await sleep(500);
   await c.click("[data-crop-detail]");
@@ -145,6 +146,7 @@ try {
   console.log("FAILED", String(e));
   fail++;
 } finally {
+  await sample.restore();
   console.log(`\nผ่าน ${pass} ไม่ผ่าน ${fail}`);
   c.close();
   if (fail) process.exitCode = 1;

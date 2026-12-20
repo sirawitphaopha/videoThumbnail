@@ -9,7 +9,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from "react-dom";
 import { visibleTop } from "../lib/popupFit";
 import { ABBR, ABBR_RE, type Tip } from "../lib/codecAdv";
-import { IbCrop, IbNext, IbSnapEnd, IbTick, IcClose, IcUnknown } from "./icons";
+import { IbCrop, IbJumpEnd, IbNext, IbSnapEnd, IbTick, IbWand, IcClose, IbProps, IcTall, IcUnknown } from "./icons";
+import CupBadge from "./CupBadge";
 import { keepNodes, thaiKeep } from "./ui";
 import { liveTip, onTipsChange, tipsVersion } from "../lib/tips";
 
@@ -340,6 +341,11 @@ const MARKS: Record<string, ReactNode> = {
   right: <IbNext size={14} />,
   tall: <IbSnapEnd size={14} />,
   ratio: <IbCrop size={14} />,
+  face: <IcTall size={14} />,
+  flush: <IbJumpEnd size={14} />,
+  auto: <IbWand size={14} />,
+  own: <IbProps size={14} />,
+  ...Object.fromEntries([..."ABCDEFGH"].map((c) => [`cup${c}`, <CupBadge key={c} cup={c} />])),
 };
 
 export function TipBody({

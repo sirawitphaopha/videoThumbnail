@@ -1,12 +1,19 @@
 /* คลังหนังผู้ใหญ่ หน้านักแสดงที่ชอบ ชื่ออื่น แถบรูป หน้าต่างดึงรูปนักแสดง
    แยกจาก jav-shelf.css ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) ตัดเป็นช่วงต่อเนื่อง ลำดับกฎเดิม */
 /* หน้านักแสดงที่ชอบ สองกลุ่ม ที่ชอบกับคนอื่นในคลัง หัวกลุ่มเหนือแต่ละตาราง (BUGS ข้อ 583.6) */
+/* หน้านักแสดง การ์ดสีขาว พื้นหลังสีจางตามธีม (BUGS ข้อ 921 แทนข้อ 914) */
+.shelfwrap:has(> .javact-page) {
+  background: var(--win2);
+}
 .javact-page {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 .javact-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 700;
   font-size: 14px;
   color: var(--txt);
@@ -45,7 +52,7 @@
   flex-direction: column;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: var(--win2);
+  background: #fff;
   overflow: hidden;
   cursor: pointer;
   transition: border-color 0.15s;
@@ -238,29 +245,23 @@
 .javact-heart:hover {
   background: #fff;
 }
+/* การ์ดแถวเดียวกันสูงเท่ากัน แถวปุ่มชิดล่าง ชื่อค่ายยาวสองบรรทัดปุ่มยังตรงกัน (BUGS ข้อ 912) */
 .javact-info {
+  flex: 1;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+/* ชื่อบนการ์ด Roboto สีเดียวกับปุ่มชื่อและแผงนักแสดง (BUGS ข้อ 913) */
 .javact-name {
+  font-family: Roboto, Sarabun, sans-serif;
   font-weight: 700;
   font-size: 14px;
-  color: var(--txt);
+  color: var(--accent-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.javact-acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 2px;
-}
-.javact-acts .btn {
-  padding: 0 8px;
-  min-width: 0;
 }
 .javchip.studio {
   background: var(--jav-blue-bg);
@@ -588,14 +589,6 @@
   background: #fdf0f4;
 }
 /* ไอคอนในปุ่มการ์ดนักแสดงไม่โดนบีบหาย · แถวชื่อจองที่สองบรรทัด การ์ดที่ไม่มีชื่อญี่ปุ่นปุ่มยังแนวเดียวกับการ์ดอื่น (BUGS ข้อ 584.54) */
-.javact-acts .btn svg {
-  flex: none;
-}
-.javact-acts .btn-main {
-  min-width: 0;
-  padding-left: 8px;
-  padding-right: 8px;
-}
 .javact-namerow > div {
   min-height: 43px;
 }
@@ -663,14 +656,6 @@
   margin-bottom: 0;
 }
 /* ปุ่มดูหนังกว้างเท่ากันทุกการ์ด ปุ่มรูปกว้างคงที่เท่าคำว่าเปลี่ยนรูป (BUGS ข้อ 584.73 · เดิมการ์ดที่ขึ้น ใส่รูป ปุ่มสั้นกว่า ปุ่มดูหนังยืดกว้างกว่า) */
-.javact-acts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 98px;
-  gap: 6px;
-}
-.javact-acts > .btn {
-  justify-content: center;
-}
 /* เส้นแบ่งแนวตั้งระหว่างช่องเลือกทุกคนกับตัวกรอง และเส้นใต้แถวหัวคั่นกับการ์ด (BUGS ข้อ 584.74 พี่กัน "ขอเส้นแบ่ง") */
 .jphoto-head {
   padding-bottom: 10px;
@@ -710,4 +695,86 @@
   border-top: 0;
   border-bottom: 0;
   border-radius: 0;
+}
+/* อายุ สัดส่วน คัพ ส่วนสูง บนการ์ดนักแสดง แถวเดียวชิดล่าง กระจายเต็มความกว้าง (BUGS ข้อ 917) */
+.javact-facts {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 29px;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--txt2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.javact-facts.none {
+  font-weight: 400;
+  color: var(--txt3);
+}
+/* คัพในวงกลม สีไล่ตามตัวอักษร ตัวหนังสือชัดจากพื้นเกิน 5 เท่าทุกสี (BUGS ข้อ 920) */
+.cupdot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  border: 1px solid transparent;
+}
+.cup-none {
+  border: 1px dashed var(--line);
+  color: var(--txt3);
+}
+.cup-A {
+  background: #dfe7f2;
+  color: #3f5675;
+  border-color: color-mix(in srgb, #3f5675 28%, #dfe7f2);
+}
+.cup-B {
+  background: #d3ebf7;
+  color: #1f5f80;
+  border-color: color-mix(in srgb, #1f5f80 28%, #d3ebf7);
+}
+.cup-C {
+  background: #d2f0e6;
+  color: #1c6650;
+  border-color: color-mix(in srgb, #1c6650 28%, #d2f0e6);
+}
+.cup-D {
+  background: #e2f1c9;
+  color: #4a6414;
+  border-color: color-mix(in srgb, #4a6414 28%, #e2f1c9);
+}
+.cup-E {
+  background: #fdeab5;
+  color: #7a5200;
+  border-color: color-mix(in srgb, #7a5200 28%, #fdeab5);
+}
+.cup-F {
+  background: #fdd9bd;
+  color: #8f4310;
+  border-color: color-mix(in srgb, #8f4310 28%, #fdd9bd);
+}
+/* สีชมพูแบบรหัสสีโดนตัวแปลงโทนเปลี่ยนตามธีม เขียนด้วยชื่อสีแทน คัพเดียวกันสีเดิมทุกธีม */
+.cup-G {
+  background: color-mix(in srgb, hotpink 38%, white);
+  color: color-mix(in srgb, mediumvioletred 78%, black);
+  border-color: color-mix(in srgb, mediumvioletred 34%, white);
+}
+.cup-H {
+  background: #e6d3f6;
+  color: #633094;
+  border-color: color-mix(in srgb, #633094 28%, #e6d3f6);
 }

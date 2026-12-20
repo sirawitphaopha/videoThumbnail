@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
+use crate::app::long_path::mkv_arg;
+
 /// ไม่ให้หน้าต่างดำของเครื่องมือเด้งขึ้นมาทุกครั้งที่เรียก
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// ความสำคัญต่ำกว่าปกติ เครื่องมือยังใช้ซีพียูเต็มตอนเครื่องว่าง แต่หลีกให้หน้าจอกับโปรแกรมอื่นเมื่อมีงานแย่ง (BUGS ข้อ 196.2)
@@ -69,6 +71,7 @@ pub fn tools_dir(app: &AppHandle) -> Result<PathBuf, String> {
 /// ส่งที่อยู่ไฟล์แบบเต็มเสมอ (ชื่อที่ขึ้นต้นด้วย @ หรือ - เครื่องมือจะอ่านเป็นคำสั่ง · TECH-REVIEW ข้อ 9)
 /// ไม่ตั้งโฟลเดอร์ทำงานเป็นโฟลเดอร์เครื่องมือ ไม่งั้นที่อยู่แบบสั้นที่ส่งพลาดไป จะไปเขียนไฟล์ลงโฟลเดอร์ติดตั้ง
 /// (MediaInfo หา LIBCURL.DLL ข้างตัวมันเองได้อยู่แล้ว ไม่ต้องพึ่งโฟลเดอร์ทำงาน)
+/// ชุด MKVToolNix เปิดที่อยู่ยาวเกิน 259 ตัวเองไม่ได้ เติมคำนำหน้าให้ตรงนี้ที่เดียว (BUGS ข้อ 856 · long_path.rs)
 /// รันความสำคัญต่ำกว่าปกติทุกตัว (BUGS ข้อ 196.2) · งานเล่นภาพหรือเสียงทันทีที่ต้องไม่สะดุด ตั้ง creation_flags(CREATE_NO_WINDOW) ทับคืนเป็นปกติเอง
 pub fn tool_command<I, S>(dir: &Path, name: &str, args: I) -> Command
 where
@@ -76,8 +79,12 @@ where
     S: AsRef<OsStr>,
 {
     let mut cmd = Command::new(dir.join(format!("{name}.exe")));
-    cmd.args(args)
-        .stdin(Stdio::null())
+    if name.starts_with("mkv") {
+        cmd.args(args.into_iter().map(|a| mkv_arg(a.as_ref())));
+    } else {
+        cmd.args(args);
+    }
+    cmd.stdin(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
     cmd
 }

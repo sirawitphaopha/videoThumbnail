@@ -1,10 +1,15 @@
 /* แผงรายละเอียด การ์ดสถานะไฟล์ หาไม่เจอ เสียหาย ยังไม่ตรวจ สมบูรณ์ · แยกจาก Detail.tsx (BUGS ข้อ 739) */
-import { CardIcon, J, Phr } from "../../components/ui";
+import type { ReactNode } from "react";
+import InfoTip from "../../components/InfoTip";
+import { CardIcon, Phr } from "../../components/ui";
+import { tip } from "../../lib/tips";
 import { IbNext, IcCheck, IcPoster } from "../../components/icons";
 import { fmtDateTime } from "../../lib/format";
 import { kindOf } from "../../lib/status";
 import type { Movie } from "../../lib/api";
 import type { CheckReq } from "../check/CheckPage";
+
+const WRAP_TIP = tip("DetailStatus.WRAP_TIP");
 
 /** การ์ดสถานะในแผงรายละเอียด ตามสภาพของไฟล์ (สเปกข้อ 1 การ์ดสถานะแบบอื่น) */
 export function StatusCard({
@@ -12,11 +17,14 @@ export function StatusCard({
   reminder,
   onCheck,
   onPoster,
+  beside,
 }: {
   m: Movie;
   reminder: number;
   onCheck: (r: CheckReq) => void;
   onPoster: () => void;
+  /** ปุ่มปกจับคู่ วางขวาของปุ่มห่อเป็น MKV (BUGS ข้อ 899) */
+  beside?: ReactNode;
 }) {
   if (m.missing) {
     return (
@@ -68,18 +76,17 @@ export function StatusCard({
   if (k === "info") {
     return (
       <>
-        <div className="stat info">
-          <CardIcon kind="info" />
-          <div>
-            <b>ยังไม่ได้ห่อเป็น MKV</b>
-            <Phr>{`ไฟล์นี้เป็น ${m.ext.toUpperCase()} ห่อ${J}เป็น MKV ก่อนแล้วจึงใส่โปสเตอร์ได้  ภาพและเสียงไม่ถูก${J}แปลง คุณภาพเท่าเดิม`}</Phr>
-          </div>
+        {/* บอกสั้นบรรทัดเดียว คำอธิบายอยู่ในปุ่ม ⓘ (BUGS ข้อ 900 902) */}
+        <div className="stat info" style={{ alignItems: "center", gap: 6 }}>
+          <b>ยังไม่ได้ห่อเป็น MKV</b>
+          <InfoTip title="ยังไม่ได้ห่อเป็น MKV" tip={WRAP_TIP} />
         </div>
-        <div className="minirow half" style={{ marginTop: -4 }}>
-          <button type="button" className="btn btn-main wide" onClick={onPoster}>
+        <div className="wraprow">
+          <button type="button" className="btn btn-main" onClick={onPoster}>
             <IcPoster size={15} />
             ห่อเป็น MKV พร้อมโปสเตอร์
           </button>
+          {beside}
         </div>
       </>
     );

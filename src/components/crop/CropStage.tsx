@@ -7,7 +7,9 @@ import { ImageLayer } from "./CropPreview";
 import type { CrCtx } from "./cropCtx";
 
 export function CropStage({ pg }: { pg: CrCtx }) {
-  const { ar, cropping, down, full, info, lay, move, sc, setFull, setView, setZoom, up, view } = pg;
+  const { ar, cropping, down, full, info, lay, move, room, sc, setFull, setView, setZoom, up, view } = pg;
+  // ช่องกว้างไม่เท่า 520 × 293 ที่ขยายแล้ว วางให้รูปอยู่กลางช่อง ส่วนที่เลยช่องเป็นพื้นว่าง ตัดทิ้งได้
+  const mid = `translate(${(room.left - SW * sc) / 2}px, ${(room.stageH - SH * sc) / 2}px) `;
   return (
     <div className="stageroom">
       <div className={full ? "cropfull" : "stagehold"} data-crop-fullview={full || undefined}>
@@ -16,7 +18,7 @@ export function CropStage({ pg }: { pg: CrCtx }) {
           style={
             sc !== 1
               ? ({
-                  transform: `scale(${sc})`,
+                  transform: `${full ? "" : mid}scale(${sc})`,
                   transformOrigin: full ? undefined : "0 0",
                   "--hs": 1 / sc,
                 } as CSSProperties)

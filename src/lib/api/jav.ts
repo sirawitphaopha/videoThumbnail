@@ -303,7 +303,9 @@ export const javApi = {
   /** รูปปกที่อยู่บนชั้นตอนนี้ */
   coverOnShelf: (code: string) => call<string | null>("jav_cover_on_shelf", { code }),
   /** ให้เครตดูรูป ไม่บันทึกอะไร · hasSpine คนบอกเองว่ามีหรือไม่มีสัน */
-  jacketHelp: (path: string, hasSpine: boolean | null) => call<JacketHelp>("jav_jacket_help", { path, hasSpine }),
+  /** fresh ให้เครตดูรูปใหม่ ไม่ใช้ผลที่จำไว้ */
+  jacketHelp: (path: string, hasSpine: boolean | null, fresh = false) =>
+    call<JacketHelp>("jav_jacket_help", { path, hasSpine, fresh }),
   coverLink: (code: string) => call<CoverRec>("jav_cover_link", { code }),
   /** รูปที่โหลดไว้เองในโฟลเดอร์ที่ตั้ง ตามรหัสเรื่อง (BUGS ข้อ 411) */
   localCovers: () => call<Record<string, { path: string; vsChosen: ImgCompare | null }[]>>("jav_local_covers"),

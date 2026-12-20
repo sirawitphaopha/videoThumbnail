@@ -1,5 +1,6 @@
 /* ตารางของหน้าต่างดึงข้อมูลจากรหัส แยกจาก JavBatchDialog.tsx 14 ธ.ค. 2569 ตัวคอมโพเนนต์เกิน 200 บรรทัด (ตัวเฝ้าขนาดไฟล์ · BUGS ข้อ 584)
    เนื้อเดิมไม่แก้ ช่องติ๊ก ชื่อไฟล์ตัวหนาเฉพาะรหัส คำบอกรุ่นสีเขียวหัวเป็ด แถวละเรื่อง */
+import JavCode from "../../components/JavCode";
 import { Swap } from "../../components/icons";
 import { Check as LuCheck } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
@@ -42,7 +43,9 @@ function SrcName({ name, code }: { name: string; code: string }) {
       return (
         <>
           <TagWords s={name.slice(0, i)} />
-          <b>{name.slice(i, j)}</b>
+          <b>
+            <JavCode>{name.slice(i, j)}</JavCode>
+          </b>
           <TagWords s={name.slice(j)} />
         </>
       );

@@ -11,6 +11,8 @@ import "@fontsource/sarabun/latin-600.css";
 import "@fontsource/sarabun/latin-700.css";
 // ฟอนต์ชื่อโปรแกรม Medikammer สามตัวที่พี่กันเลือก (BUGS ข้อ 301) Fraunces แบบปรับแกนได้ครบ SOFT WONK
 import "@fontsource-variable/fraunces/full.css";
+import "@fontsource/roboto/latin-600.css";
+import "@fontsource/roboto/latin-700.css";
 import "@fontsource/gloock/latin.css";
 import "@fontsource/dm-serif-display/latin-400.css";
 import { applyNameFont } from "./lib/nameFont";
@@ -39,7 +41,10 @@ startRightClickGuard();
 // รอให้เมาส์วางเคอร์เซอร์เสร็จก่อนค่อยคลุม · กดซ้ำตอนอยู่ในช่องแล้วเลื่อนเคอร์เซอร์ได้ตามปกติ
 document.addEventListener("focusin", (e) => {
   const t = e.target;
-  if (t instanceof HTMLInputElement && (t.inputMode === "numeric" || t.dataset.selectAll != null) && !t.readOnly) setTimeout(() => { if (document.activeElement === t) t.select(); }, 0);
+  if (t instanceof HTMLInputElement && (t.inputMode === "numeric" || t.dataset.selectAll != null) && !t.readOnly)
+    setTimeout(() => {
+      if (document.activeElement === t) t.select();
+    }, 0);
 });
 // ตัวจริงไม่มีเมนูคลิกขวาของเบราว์เซอร์ (ย้อนกลับ รีเฟรช บันทึกเป็น พิมพ์ เครื่องมือเพิ่มเติม) · รีเฟรชแล้วของที่เลือกไว้หาย บันทึกเป็น html ได้ทั้งหน้า (BUGS ข้อ 28)
 // ช่องพิมพ์ยังคลิกขวาคัดลอกวางได้ · ปุ่ม F5 Ctrl+R Ctrl+P Ctrl+S ไม่รีเฟรช ไม่พิมพ์ ไม่บันทึกหน้า (F5 ของหน้าแบบ Bitrate Viewer ยังทำงาน ตัวดักของหน้ายังได้รับ)
@@ -49,13 +54,23 @@ if (!import.meta.env.DEV) {
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
     e.preventDefault();
   });
-  window.addEventListener("keydown", (e) => {
-    const k = e.key.toLowerCase();
-    // เทียบรหัสปุ่ม (e.code) ด้วย แป้นเป็นไทย e.key เป็นตัวไทย (Ctrl+R ได้ "พ") แต่เบราว์เซอร์ยังรีเฟรชตามรหัสปุ่ม ที่แก้หาย (ผู้ช่วยตรวจทาน F15)
-    const ctrlKey = (e.ctrlKey || e.metaKey) && !e.altKey && (["KeyR", "KeyP", "KeyS"].includes(e.code) || ["r", "p", "s"].includes(k));
-    // จดไว้ว่าตัวนี้กันเพื่อเบราว์เซอร์ คีย์ลัดของโปรแกรมที่ใช้ปุ่มเดียวกันยังทำงาน (browserKeys.ts)
-    if (e.key === "F5" || e.code === "F5" || e.key === "BrowserRefresh" || ctrlKey) { browserBlocked.add(e); e.preventDefault(); }
-  }, true);
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      const k = e.key.toLowerCase();
+      // เทียบรหัสปุ่ม (e.code) ด้วย แป้นเป็นไทย e.key เป็นตัวไทย (Ctrl+R ได้ "พ") แต่เบราว์เซอร์ยังรีเฟรชตามรหัสปุ่ม ที่แก้หาย (ผู้ช่วยตรวจทาน F15)
+      const ctrlKey =
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        (["KeyR", "KeyP", "KeyS"].includes(e.code) || ["r", "p", "s"].includes(k));
+      // จดไว้ว่าตัวนี้กันเพื่อเบราว์เซอร์ คีย์ลัดของโปรแกรมที่ใช้ปุ่มเดียวกันยังทำงาน (browserKeys.ts)
+      if (e.key === "F5" || e.code === "F5" || e.key === "BrowserRefresh" || ctrlKey) {
+        browserBlocked.add(e);
+        e.preventDefault();
+      }
+    },
+    true,
+  );
 }
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

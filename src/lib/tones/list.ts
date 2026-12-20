@@ -1,19 +1,55 @@
 /* รายชื่อโทนสีทั้งโปรแกรม โทนละก้อน · แยกจาก tones.ts ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) สีไม่เปลี่ยน
    ลำดับใน TONES คือลำดับที่หน้าตั้งค่าแสดง */
+/** ชื่อสีที่ทุกโทนต้องมีครบ */
+export type ToneKey =
+  | "canvas"
+  | "surface"
+  | "panel"
+  | "line"
+  | "line-s"
+  | "txt"
+  | "txt2"
+  | "txt3"
+  | "accent"
+  | "accent-h"
+  | "on"
+  | "soft"
+  | "soft-ink"
+  | "gold"
+  | "side"
+  | "side-txt"
+  | "side-txt2"
+  | "side-line"
+  | "side-hover"
+  | "side-on"
+  | "side-ontxt"
+  | "side-brand"
+  | "st1"
+  | "st2"
+  | "dash"
+  | "ok-bg"
+  | "ok-line"
+  | "ok-ink"
+  | "warn-bg"
+  | "warn-ink";
 export type Tone = {
   id: string;
   name: string;
   rec?: boolean;
   dark?: boolean;
+  /** สองสีของปุ่มเข้มที่เลือกเอง · ไม่ใส่คิดจาก accent ของโทนนั้น (controls.css · BUGS ข้อ 863.4) */
+  btn?: [string, string];
   how: string;
   why: string;
-  v: Record<string, string>;
+  v: Record<ToneKey, string>;
 };
 
 const quartz: Tone = {
   id: "quartz",
   name: "โรสควอตซ์",
   rec: true,
+  // ราสป์เบอร์รีไปบานเย็น
+  btn: ["#8a1c4c", "#cb3d8b"],
   how: "สีตระกูลเดียว ไล่น้ำหนักจากขาวอมชมพูถึงไวน์เข้ม",
   why: "สว่าง สะอาด ละมุน เปลี่ยนจากของเดิมน้อยสุด ชมพูเหลือแค่จุดเน้น",
   v: {

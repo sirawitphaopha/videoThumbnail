@@ -5,6 +5,8 @@
 // ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
 //
 //   1  ไม่มีภาพ 18+ ติดตามอยู่ใน git          2  หน้าดูหนังใช้ได้ครบตั้งแต่เริ่มเล่น ไม่ต้องรอตารางเฟรม
+//   10 ปกจับคู่ที่เก็บเป็น PNG เปิดครอปยังเป็น PNG   15 หน้าครอปของปกจับคู่มีแถบปรับเอียง
+//   16 ตารางเฟรมมาทีหลัง หนังไปตรงเฟรมที่สั่ง       19 รูปเปิดไม่ได้ ใช้ภาพตัวอย่าง หรือขึ้นข้อความแทนค้าง
 //   11 ชื่อนักแสดงสะกดต่างกันรวมเป็นคนเดียว     12 ลบบางช่อง ช่องอื่นที่พิมพ์ค้างไว้ต้องอยู่
 //   13 กดไม่บันทึก ต้องไม่เขียนและไม่ลบข้อมูล    14 หาชื่อนักแสดงของเรื่องที่ยังไม่มีข้อมูล ต้องได้รหัสเรื่องด้วย
 //   17 คำบนปุ่มอ่านหน้าเว็บตรงกับที่ทำจริง       18 ปฏิทินไม่เด้งกลับเดือนเดิม และเลื่อนทีละปีได้
@@ -100,6 +102,54 @@ await item(2, async () => {
   await q.evaluate((m) => window.__watchOpen(m, null, 60000, true), path); await q.waitForTimeout(1500); await q.evaluate(() => document.querySelector("[data-wclose]")?.click()); await q.waitForTimeout(400);
   check(2, "ปิดก่อนตารางมา ยังจำตำแหน่งที่ดูค้าง", (await q.evaluate(() => Object.entries(localStorage).some(([, v]) => v.includes("ดาวเหนือ (2023).mkv") && v.includes('"ms"')))));
   return q;
+});
+
+/* ---------------------------------------------------------------- ข้อ 10 15 19 หน้าครอปของปกจับคู่ */
+/** เปิดหน้าครอปของแถวแรกที่มีปกตั้ง ปกเก็บเป็น PNG คุณภาพ 55 */
+const linkCrop = async () => {
+  const geo = { rotate: 0, flip: false, mode: "crop", x: 0.1, y: 0, w: 0.6, h: 0.9, pad: "#ffffff", tilt: 0 };
+  const p = await open({ over: { link_state: `const r = await window.__fxOverBase.link_state(a); const x = r.rows.find((y) => y.tall && y.status !== "saved"); Object.assign(x.tall, { format: "png", quality: 55, geo: ${JSON.stringify(geo)} }); window.__row = x.id; return r;` } });
+  await p.nav("จับคู่ปก"); if (!(await p.$("[data-link-row]"))) await p.click("[data-link-open]"); await p.waitForSelector("[data-link-row]"); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector(`[data-link-row="${CSS.escape(window.__row)}"] [data-link-crop]`).click()); await p.waitForSelector("[data-crop] .cropbox"); await p.waitForTimeout(600); return p;
+};
+await item(10, async () => {
+  const p = await linkCrop();
+  const on = await p.evaluate(() => [...document.querySelectorAll(".dlg .seg button")].filter((x) => /^(JPG|PNG)$/.test(x.textContent.trim()) && (x.classList.contains("on") || x.getAttribute("aria-pressed") === "true")).map((x) => x.textContent.trim()).join());
+  check(10, "ปกเก็บเป็น PNG เปิดครอปใหม่ยังเลือก PNG", on === "PNG", on || "ไม่มีปุ่มที่เลือก"); return p;
+});
+await item(15, async () => {
+  const p = await linkCrop();
+  const t = await p.evaluate(() => { const d = document.querySelector("[data-crop]").closest(".dlg"), r = d.querySelector("[data-tilt]")?.getBoundingClientRect(), b = d.getBoundingClientRect(); return { has: !!r, inside: !!r && r.height > 0 && r.right <= b.right && r.bottom <= b.bottom, over: d.scrollHeight - d.clientHeight }; });
+  check(15, "หน้าครอปของปกจับคู่มีแถบปรับเอียง อยู่ในหน้าต่างครบ ไม่ดันให้เลื่อน", t.has && t.inside && t.over <= 1, t);
+  if (t.has) { await p.click("[data-tilt-plus]"); await p.waitForTimeout(150); const v = await p.evaluate(() => document.querySelector("[data-tilt-val]").textContent); check(15, "กดเพิ่มแล้วเอียงครึ่งองศา", v === "+0.5°", v); }
+  return p;
+});
+await item(19, async () => {
+  // ชั้นวาง แผงรายละเอียด ครอปใหม่ แล้วครอปละเอียด · รูปต้นฉบับเปิดไม่ได้ทั้งสองกรณี
+  const go = async (both) => {
+    const p = await open({ over: { poster_open: `const r = await window.__fxOverBase.poster_open(a); return { ...r, path: "/ไม่มีรูปนี้.jpg"${both ? ', preview: "/ไม่มีรูปนี้ด้วย.jpg"' : ""} };`, link_open_row: `const r = await window.__fxOverBase.link_state(a); return { ...r, rows: r.rows.map((x, i) => (i ? x : { ...x, id: a.id, tall: r.rows.find((y) => y.tall).tall })) };` } });
+    for (const k of await p.$$(".book[data-mid]")) { if (await p.$("[data-link-recrop]")) break; await k.click(); await p.waitForTimeout(250); }
+    await p.click("[data-link-recrop]"); await p.waitForSelector("[data-crop] .cropbox"); await p.waitForTimeout(500); await p.click("[data-crop-detail]"); await p.waitForTimeout(1500); return p;
+  };
+  const a = await go(false); check(19, "รูปต้นฉบับเปิดไม่ได้ หน้าครอปละเอียดใช้ภาพตัวอย่างแทน", await a.evaluate(() => !!document.querySelector("[data-pxc]"))); await a.close();
+  const p = await go(true); const t = await p.evaluate(() => ({ msg: document.querySelector("[data-pxc-failed]")?.textContent ?? "", stuck: document.body.innerText.includes("กำลังเปิดรูป…"), save: document.querySelector("[data-pxc-save]")?.title }));
+  check(19, "เปิดไม่ได้เลย ขึ้นข้อความบอก ไม่ค้างที่กำลังเปิดรูป", t.msg.includes("เปิดรูปนี้ไม่ได้") && !t.stuck && t.save === "เปิดรูปนี้ไม่ได้", t); return p;
+});
+
+/* ---------------------------------------------------------------- ข้อ 16 ตารางเฟรมมาหลังเปิดหนัง */
+await item(16, async () => {
+  // ภาพเริ่มช้ากว่าเสียง 2 เฟรม ตารางเฟรมมาหลังหนังเปิดแล้ว และอีกกรณีมาระหว่างที่หนังกำลังเปิด
+  const table = "const t = await window.__fxOverBase.vid_table(a); return { ...t, base: 83, start: 0 };", path = "D:\\หนัง\\ดาวเหนือ (2023).mkv";
+  const hold = `await new Promise((r) => { window.__release = r; }); ${table}`;
+  const last = (p) => p.evaluate(() => { const x = window.__log.filter(([n]) => n === "mpv_watch_open" || n === "mpv_watch_seek").pop(); return x[1].t0 ?? x[1].t; });
+  for (const [name, over] of [["ตารางมาทีหลัง", { vid_table: hold }], ["ตารางมาระหว่างกำลังเปิด", { vid_table: `await new Promise((r) => setTimeout(r, 500)); ${table}`, mpv_watch_open: "await new Promise((r) => setTimeout(r, 1500)); return window.__fxOverBase.mpv_watch_open(a);" }]]) {
+    const p = await open({ over }); await p.nav("ดูหนัง"); await p.evaluate((m) => window.__watchOpen(m, null, 9400, false), path); await p.waitForTimeout(2500);
+    await p.evaluate(() => window.__release?.()); await p.waitForTimeout(800); const t = await last(p);
+    check(16, `${name} หนังปรับไปตรงเฟรมที่สั่ง`, Math.abs(t - 9.483) < 0.002, `ไปที่ ${t} ตรงเฟรมคือ 9.483`); await p.close();
+  }
+  // หนังเล่นไปแล้วก่อนตารางมา ต้องไม่ดึงกลับ
+  const p = await open({ over: { vid_table: hold } }); await p.nav("ดูหนัง"); await p.evaluate((m) => window.__watchOpen(m, null, 9400, true), path); await p.waitForTimeout(2000);
+  const n = await p.count("mpv_watch_seek"); await p.evaluate(() => window.__release()); await p.waitForTimeout(800); check(16, "หนังเล่นไปแล้ว ตารางมาไม่ดึงกลับ", (await p.count("mpv_watch_seek")) === n); return p;
 });
 
 /* ---------------------------------------------------------------- หน้าต่างแก้ข้อมูล */

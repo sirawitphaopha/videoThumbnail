@@ -18,8 +18,8 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::app::library::{LibraryStore, Movie};
-use crate::cover::poster_image::{self as pi, Geometry};
 use crate::app::store::write_atomic;
+use crate::cover::poster_image::{self as pi, Geometry};
 
 // ---------------------------------------------------------------- แถวในตารางตรวจผล
 
@@ -90,7 +90,10 @@ impl Row {
 /// ชื่อเรื่องสำหรับแสดงบนกระดาน ใช้ตัวเทียบชื่อตัวเดียวกับตาราง · ตัดปี ความละเอียด ชื่อทีมทำไฟล์
 #[tauri::command]
 pub fn link_titles(paths: Vec<String>) -> Vec<String> {
-    paths.iter().map(|p| movie_title(Path::new(p)).pretty).collect()
+    paths
+        .iter()
+        .map(|p| movie_title(Path::new(p)).pretty)
+        .collect()
 }
 
 /// ของที่ลากมาเป็นโฟลเดอร์ไหม · เดาจากจุดในชื่อไม่ได้ โฟลเดอร์ชื่อ Dune.2021 มีจุดเหมือนนามสกุล
@@ -104,7 +107,10 @@ pub fn link_is_dir(paths: Vec<String>) -> Vec<bool> {
 /// ปกตั้งที่ครอปให้เองจากรอบก่อนถูกเอาออกตอนใส่รูปแนวนอนใหม่
 pub fn assign(row: &mut Row, pick: Pick) {
     if pick.width > pick.height {
-        if row.derived_tall { row.tall = None; row.derived_tall = false; }
+        if row.derived_tall {
+            row.tall = None;
+            row.derived_tall = false;
+        }
         row.wide = Some(pick);
     } else {
         row.tall = Some(pick);
@@ -112,13 +118,21 @@ pub fn assign(row: &mut Row, pick: Pick) {
     }
 }
 
-
-
 pub mod commands;
 // เทสเรียกตัวช่วยในไฟล์คำสั่งผ่านที่อยู่ของโมดูลนี้ ตัวโปรแกรมเองไม่ได้ใช้ชื่อพวกนี้ผ่านทางนี้
-#[allow(unused_imports, reason = "เทสเรียกตัวช่วยในไฟล์คำสั่งผ่านที่อยู่ของโมดูลนี้ ตัวโปรแกรมเองไม่ได้ใช้ทางนี้ (BUGS ข้อ 571.7)")]
+#[allow(
+    unused_imports,
+    reason = "เทสเรียกตัวช่วยในไฟล์คำสั่งผ่านที่อยู่ของโมดูลนี้ ตัวโปรแกรมเองไม่ได้ใช้ทางนี้ (BUGS ข้อ 571.7)"
+)]
 pub use commands::*;
 
+pub mod migrate;
+// เทสเรียก migrate_movie ผ่านโมดูลนี้
+#[cfg(test)]
+pub use migrate::*;
+
+mod diskfile;
+pub(crate) use diskfile::*;
 mod save;
 pub use save::*;
 
@@ -139,5 +153,7 @@ pub use matcher::*;
 mod names;
 pub use names::*;
 
+#[cfg(test)]
+mod keep_kind_tests;
 #[cfg(test)]
 mod tests;

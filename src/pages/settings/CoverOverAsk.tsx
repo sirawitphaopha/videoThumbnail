@@ -1,4 +1,5 @@
 /* ถามก่อนทับปกที่คนจับคู่และครอปไว้เอง หลังดึงใหม่แล้วกดจับคู่ · วางปกบนชั้นกับปกใหม่ข้างกัน (BUGS ข้อ 794) */
+import JavCode from "../../components/JavCode";
 import { useEffect, useState } from "react";
 import Dialog from "../../components/Dialog";
 import { IbBack, IbTick, IcClose } from "../../components/icons";
@@ -49,7 +50,11 @@ export default function CoverOverAsk(p: { code: string; load: Promise<Pics>; onS
       kind="work"
       width={620}
       onClose={() => onSay("no")}
-      title={`${code} จับคู่และครอปเองไว้แล้ว ทับภาพเดิมไหม`}
+      title={
+        <>
+          <JavCode>{code}</JavCode> จับคู่และครอปเองไว้แล้ว ทับภาพเดิมไหม
+        </>
+      }
       actions={
         <>
           <button type="button" className="btn btn-ghost" onClick={() => onSay("no")}>

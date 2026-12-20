@@ -120,6 +120,13 @@ export const BUILD: ThanksGroup[] = [
         tag: "OFL",
         url: "fonts.google.com/specimen/DM+Serif+Display",
       },
+      {
+        icon: <b className="f-roboto">R</b>,
+        name: "ฟอนต์ Roboto",
+        what: "ฟอนต์ของรหัสหนังทุกจุด เลือกเป็นฟอนต์ชื่อได้\nออกแบบโดย Christian Robertson",
+        tag: "OFL",
+        url: "fonts.google.com/specimen/Roboto",
+      },
       // ไอคอนทั้งโปรแกรมตั้งต้น (BUGS ข้อ 608) · ลิงก์ต้องอยู่ใน THANK_LINKS ของ latest.rs · สัญญาอยู่ tools/licenses/Lucide-ISC.txt
       {
         icon: <IcPalette />,
@@ -166,6 +173,6 @@ export const TECH_STACK: [string, string[], string][] = [
     ["PaddleOCR", "ONNX Runtime", "Subtitle Edit", "BDSup2Sub++"],
     "PaddleOCR บน ONNX Runtime 1.32.0 · Tesseract 5.5.3 · Hunspell ตรวจคำ · SUPer กับ BDSup2Sub++ สร้างซับ PGS",
   ],
-  ["ฟอนต์", [], "Sarabun ออกแบบโดย Cadson Demak ชื่อโปรแกรมใช้ Fraunces Gloock DM Serif Display"],
+  ["ฟอนต์", [], "Sarabun ออกแบบโดย Cadson Demak ชื่อโปรแกรมใช้ Fraunces Gloock DM Serif Display รหัสเรื่องใช้ Roboto"],
   ["ตัวช่วยเขียนโปรแกรม", ["Claude"], "Claude Code กับโมเดล Claude Opus 5.5 ของ Anthropic"],
 ];

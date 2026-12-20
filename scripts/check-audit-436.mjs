@@ -90,7 +90,7 @@ const grab = await p.evaluate(async () => {
   return window.__calls.filter((c) => c[0] === "jav_web_grab").map((c) => c[1]);
 });
 check("ข้อ 2 อ่านทั้งหน้าส่ง movieId กับ code ของกล่องที่กด", grab.length === 1 && grab[0].movieId === "av1" && grab[0].code === "NHDTC-272", grab);
-const dialogPass = await p.evaluate(async () => (await (await fetch("/src/pages/shelf/JavWebDialog.tsx")).text()).includes("javApi.webGrab(p.m.id, code.trim())"));
+const dialogPass = await p.evaluate(async () => (await (await fetch("/src/pages/shelf/useJavWeb.ts")).text()).includes("javApi.webGrab(p.m.id, code.trim())"));
 check("ข้อ 2 หน้าต่างดึงข้อมูลเรียก webGrab ด้วยเรื่องของกล่องนั้น", dialogPass, dialogPass);
 
 check("ไม่มีข้อผิดพลาดในหน้า", errs.length === 0, errs);

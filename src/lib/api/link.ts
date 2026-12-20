@@ -5,16 +5,65 @@ import type { Geometry } from "./poster";
 import type { Movie } from "./types";
 
 /* จับคู่รูปปก (แผนจับคู่รูปปก · link.rs) · ทุกวิธีจับคู่ไปรอที่ตารางตรวจผล ยืนยันแล้วค่อยเก็บรูปจริง */
-export type LinkPick = { path: string; name: string; folder: string; width: number; height: number; thumb: string | null; geo: Geometry | null; cropThumb?: string | null };
+export type LinkPick = {
+  path: string;
+  name: string;
+  folder: string;
+  width: number;
+  height: number;
+  thumb: string | null;
+  geo: Geometry | null;
+  cropThumb?: string | null;
+  /** ชนิดไฟล์กับคุณภาพที่เลือกไว้ในหน้าครอป ไม่มี = ใช้ชนิดตามรูปต้นทาง */ format?: string | null;
+  quality?: number | null;
+};
 export type LinkStatus = "sure" | "unsure" | "none" | "manual" | "saved";
 export type LinkRow = {
-  id: string; movie: string; title: string; hasCover: boolean; status: LinkStatus; reason: string; via: "auto" | "board" | "explorer" | "shelf";
-  tall: LinkPick | null; wide: LinkPick | null; derivedTall: boolean; candidates: LinkPick[]; score: number; ticked: boolean;
-  error: string | null; prev: unknown | null; conflict: string | null; storeOverride: string | null; touched?: boolean;
+  id: string;
+  movie: string;
+  title: string;
+  hasCover: boolean;
+  status: LinkStatus;
+  reason: string;
+  via: "auto" | "board" | "explorer" | "shelf";
+  tall: LinkPick | null;
+  wide: LinkPick | null;
+  derivedTall: boolean;
+  candidates: LinkPick[];
+  score: number;
+  ticked: boolean;
+  error: string | null;
+  prev: unknown | null;
+  conflict: string | null;
+  storeOverride: string | null;
+  touched?: boolean;
 };
-export type LinkReplyData = { rows: LinkRow[]; imageFolders: string[]; loose: string[]; scope: "nocover" | "all"; waiting: number };
-export type LinkImage = { path: string; name: string; folder: string; width: number; height: number; thumb: string | null; used: boolean; error: string | null };
-export type AutoSummary = { images: number; sure: number; unsure: number; none: number; tall: number; wide: number; reply: LinkReplyData };
+export type LinkReplyData = {
+  rows: LinkRow[];
+  imageFolders: string[];
+  loose: string[];
+  scope: "nocover" | "all";
+  waiting: number;
+};
+export type LinkImage = {
+  path: string;
+  name: string;
+  folder: string;
+  width: number;
+  height: number;
+  thumb: string | null;
+  used: boolean;
+  error: string | null;
+};
+export type AutoSummary = {
+  images: number;
+  sure: number;
+  unsure: number;
+  none: number;
+  tall: number;
+  wide: number;
+  reply: LinkReplyData;
+};
 export type ConfirmResult = { done: number; failed: number; stopped: boolean; notes: string[]; reply: LinkReplyData };
 export type LinkProgress = { done: number; total: number; title: string };
 export type RowPatch = { ticked?: boolean; choose?: string; orient?: "tall" | "wide"; geo?: Geometry; skip?: boolean };
@@ -27,11 +76,13 @@ export const linkApi = {
   removeImages: (path: string) => call<LinkReplyData>("link_remove_images", { path }),
   auto: (scope: "nocover" | "all") => call<AutoSummary>("link_auto", { scope }),
   /** slot เปลี่ยนรูปเฉพาะช่องนั้น อีกช่องคงเดิม (BUGS ข้อ 709) */
-  pair: (id: string, paths: string[], via: "board" | "explorer" | "shelf", slot?: "tall" | "wide") => call<LinkReplyData>("link_pair", { id, paths, via, slot: slot ?? null }),
+  pair: (id: string, paths: string[], via: "board" | "explorer" | "shelf", slot?: "tall" | "wide") =>
+    call<LinkReplyData>("link_pair", { id, paths, via, slot: slot ?? null }),
   undo: (id: string) => call<LinkReplyData>("link_undo", { id }),
   update: (id: string, patch: RowPatch) => call<LinkReplyData>("link_row_update", { id, patch }),
   /** format quality ชนิดไฟล์กับคุณภาพที่เลือกในหน้าต่างครอป ไม่ส่ง = ใช้ชนิดตามรูปต้นทาง (BUGS ข้อ 203.79) */
-  setCrop: (id: string, orient: "tall" | "wide", geo: Geometry, format?: "jpg" | "png", quality?: number) => call<LinkReplyData>("link_set_crop", { id, orient, geo, format: format ?? null, quality: quality ?? null }),
+  setCrop: (id: string, orient: "tall" | "wide", geo: Geometry, format?: "jpg" | "png", quality?: number) =>
+    call<LinkReplyData>("link_set_crop", { id, orient, geo, format: format ?? null, quality: quality ?? null }),
   /** ticked ที่ติ๊กไว้ · all ทั้งหมด · ไม่งั้นเป็นเลขแถว */
   confirm: (which: string) => call<ConfirmResult>("link_confirm", { which }),
   cancel: () => call<void>("link_cancel"),
@@ -40,5 +91,6 @@ export const linkApi = {
   remove: (id: string) => call<{ notes: string[]; reply: LinkReplyData }>("link_remove", { id }),
   openRow: (id: string) => call<LinkReplyData>("link_open_row", { id }),
   coverPick: (id: string, pick: "file" | "linked") => call<Movie>("link_cover_pick", { id, pick }),
-  migrate: (to: "beside" | "app" | "link") => call<{ done: number; failed: number; notes: string[] }>("link_migrate", { to }),
+  migrate: (to: "beside" | "app" | "link") =>
+    call<{ done: number; failed: number; notes: string[] }>("link_migrate", { to }),
 };

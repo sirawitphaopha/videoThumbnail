@@ -3,7 +3,6 @@
 //! เช่น ชื่อเรื่องจาก r18.dev นักแสดงจาก JavLibrary ปกจาก FANZA แล้วรวมเป็นเรื่องเดียว
 //! ค่าตั้ง jav_field_priority (ช่อง -> เว็บที่ใช้ก่อน) · ช่องที่ไม่ได้ตั้ง ใช้เว็บแรกที่มีค่าตามลำดับที่ดึง
 //! ค่าตั้ง jav_fill_missing เปิดอยู่ ดึงเว็บถัดไปเมื่อช่องหลักยังว่าง (นักแสดง ปก แนว วันออก ค่าย)
-//! ตัวเติมช่องว่างจากหน้าต่างเว็บ (fill_empty) ย้ายมาจาก webview.rs ให้ใช้ร่วมกัน
 //! ห้ามใช้ unsafe / unwrap / expect
 
 use std::collections::BTreeMap;
@@ -11,10 +10,42 @@ use std::collections::BTreeMap;
 use super::{Actress, CoverSrc, JavMeta};
 
 /// ช่องที่ตั้งเว็บต่อช่องได้ (รหัสภาษาอังกฤษ เก็บลงค่าตั้ง หน้าจอแปลเป็นไทยเอง)
-pub const FIELDS: [&str; 12] = ["title", "actresses", "cover", "tags", "release", "studio", "label", "series", "director", "runtime", "rating", "plot"];
+pub const FIELDS: [&str; 12] = [
+    "title",
+    "actresses",
+    "cover",
+    "tags",
+    "release",
+    "studio",
+    "label",
+    "series",
+    "director",
+    "runtime",
+    "rating",
+    "plot",
+];
 /// เว็บที่ตัวดึงรู้จัก ชื่อตรงกับ JavMeta.source ของแต่ละตัวอ่าน
 /// เว็บที่เพิ่มตาม Javinizer ต่อท้าย (BUGS ข้อ 471.3 · fetch_more.rs) ค่ายตระกูล 1Pondo ใส่ชื่อค่ายจริงที่ได้เป็น source
-pub const SITES: [&str; 18] = ["MGStage", "FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary", "Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot", "libredmm", "AVEntertainment", "DLgetchu", "av-wiki"];
+pub const SITES: [&str; 18] = [
+    "MGStage",
+    "FANZA",
+    "r18.dev",
+    "JavDB",
+    "JavBus",
+    "JavLibrary",
+    "Jav321",
+    "FC2",
+    "Caribbeancom",
+    "1Pondo",
+    "10musume",
+    "pacopacomama",
+    "CaribbeancomPR",
+    "Tokyo-Hot",
+    "libredmm",
+    "AVEntertainment",
+    "DLgetchu",
+    "av-wiki",
+];
 /// ช่องหลัก ยังว่างอยู่ดึงเว็บถัดไปมาเติม (เมื่อเปิด jav_fill_missing)
 const CORE: [&str; 5] = ["actresses", "cover", "tags", "release", "studio"];
 
@@ -39,20 +70,20 @@ fn empty(m: &JavMeta, field: &str) -> bool {
 fn take(dst: &mut JavMeta, src: &JavMeta, field: &str) {
     match field {
         "title" => {
-            dst.title_orig = src.title_orig.clone();
-            dst.title_en = src.title_en.clone();
+            dst.title_orig.clone_from(&src.title_orig);
+            dst.title_en.clone_from(&src.title_en);
         }
-        "actresses" => dst.actresses = src.actresses.clone(),
-        "cover" => dst.cover_url = src.cover_url.clone(),
-        "tags" => dst.tags = src.tags.clone(),
-        "release" => dst.release_date = src.release_date.clone(),
-        "studio" => dst.studio = src.studio.clone(),
-        "label" => dst.label = src.label.clone(),
-        "series" => dst.series = src.series.clone(),
-        "director" => dst.director = src.director.clone(),
-        "runtime" => dst.runtime = src.runtime.clone(),
-        "rating" => dst.rating = src.rating.clone(),
-        "plot" => dst.plot = src.plot.clone(),
+        "actresses" => dst.actresses.clone_from(&src.actresses),
+        "cover" => dst.cover_url.clone_from(&src.cover_url),
+        "tags" => dst.tags.clone_from(&src.tags),
+        "release" => dst.release_date.clone_from(&src.release_date),
+        "studio" => dst.studio.clone_from(&src.studio),
+        "label" => dst.label.clone_from(&src.label),
+        "series" => dst.series.clone_from(&src.series),
+        "director" => dst.director.clone_from(&src.director),
+        "runtime" => dst.runtime.clone_from(&src.runtime),
+        "rating" => dst.rating.clone_from(&src.rating),
+        "plot" => dst.plot.clone_from(&src.plot),
         _ => {}
     }
 }
@@ -71,7 +102,9 @@ pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<Jav
     let first = results.first()?;
     let mut out = first.clone();
     for f in FIELDS {
-        if f == "title" { continue; }
+        if f == "title" {
+            continue;
+        }
         let chosen = prio
             .get(f)
             .and_then(|site| results.iter().find(|m| &m.source == site && !empty(m, f)))
@@ -93,7 +126,11 @@ pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<Jav
     // ชื่อเรื่องญี่ปุ่นกับอังกฤษเลือกแยกกัน เว็บที่ตั้งไว้ก่อน ว่างค่อยหาเว็บแรกที่มี · เดิมเลือกคู่กัน เว็บแรกมีแต่ญี่ปุ่น ชื่ออังกฤษจากเว็บถัดไปไม่ถูกเติม (Gemini ชี้ BUGS ข้อ 532)
     let pick = |get: fn(&JavMeta) -> &String| -> String {
         prio.get("title")
-            .and_then(|site| results.iter().find(|m| &m.source == site && !get(m).trim().is_empty()))
+            .and_then(|site| {
+                results
+                    .iter()
+                    .find(|m| &m.source == site && !get(m).trim().is_empty())
+            })
             .or_else(|| results.iter().find(|m| !get(m).trim().is_empty()))
             .map(|m| get(m).clone())
             .unwrap_or_default()
@@ -135,12 +172,20 @@ pub fn cover_sources(results: &[JavMeta]) -> Vec<CoverSrc> {
         match out.iter_mut().find(|c| c.url == url) {
             Some(c) if site.is_empty() || c.site.split(" + ").any(|s| s == site) => {}
             Some(c) => c.site = format!("{} + {site}", c.site),
-            None => out.push(CoverSrc { site: site.to_string(), url: url.to_string() }),
+            None => out.push(CoverSrc {
+                site: site.to_string(),
+                url: url.to_string(),
+            }),
         }
     };
     for m in results {
         // ชื่อแหล่งที่รวมมาแล้ว (JavDB + JavBus) แยกทีละเว็บ (Gemini ชี้ BUGS ข้อ 532)
-        for s in m.source.split(" + ").map(str::trim).filter(|s| !s.is_empty()) {
+        for s in m
+            .source
+            .split(" + ")
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             add(s, &m.cover_url);
         }
         // ไม่มีชื่อแหล่ง ปกหลักยังเข้ารายการ (Gemini รอบสอง BUGS ข้อ 584.239)
@@ -158,54 +203,31 @@ pub fn cover_sources(results: &[JavMeta]) -> Vec<CoverSrc> {
 
 /// ชื่อคิวของเว็บ · ค่ายลูกของ D2Pass ดึงผ่านคิว 1Pondo
 fn queue_of(site: &str) -> &str {
-    if matches!(site, "10musume" | "pacopacomama" | "CaribbeancomPR") { "1Pondo" } else { site }
+    if matches!(site, "10musume" | "pacopacomama" | "CaribbeancomPR") {
+        "1Pondo"
+    } else {
+        site
+    }
 }
 
 /// ดึงเว็บถัดไปไหม · ช่องหลักยังว่าง (เปิด fill) หรือช่องที่ตั้งเว็บไว้ ยังไม่ได้ค่าจากเว็บนั้น และเว็บนั้นยังอยู่ในคิวที่เหลือ
 /// เดิมดูแค่ว่าเคยถามหรือยัง ตั้งเว็บที่ไม่อยู่ในคิวของรหัสนั้น (MGStage กับรหัสค่ายทั่วไป) ไล่ถามทุกเว็บที่เหลือทุกครั้ง (Gemini ชี้ BUGS ข้อ 532)
-pub fn need_more(results: &[JavMeta], prio: &BTreeMap<String, String>, fill: bool, remaining: &[&str]) -> bool {
-    let Some(cur) = merge(results, prio) else { return true };
+pub fn need_more(
+    results: &[JavMeta],
+    prio: &BTreeMap<String, String>,
+    fill: bool,
+    remaining: &[&str],
+) -> bool {
+    let Some(cur) = merge(results, prio) else {
+        return true;
+    };
     if fill && CORE.iter().any(|f| empty(&cur, f)) {
         return true;
     }
-    prio.iter().any(|(f, site)| remaining.contains(&queue_of(site)) && !results.iter().any(|m| &m.source == site && !empty(m, f)))
-}
-
-/// ข้อมูลเดิมเป็นหลัก ช่องไหนว่างเอาจากอีกชุด (หน้าต่างเว็บเติมเรื่องที่มีข้อมูลอยู่แล้ว BUGS ข้อ 394.1)
-#[cfg(test)]
-pub fn fill_empty(old: JavMeta, web: JavMeta) -> JavMeta {
-    let mut out = old.clone();
-    for f in FIELDS {
-        if f != "title" && empty(&out, f) {
-            take(&mut out, &web, f);
-        }
-    }
-    // แท็กจากหน้าต่างเว็บต่อท้ายแท็กเดิมที่ยังไม่ซ้ำ แบบเดียวกับตัวรวมหลายเว็บ (Gemini รอบสอง BUGS ข้อ 584.239 · เดิมแท็กเดิมไม่ว่างแล้วแท็กใหม่หาย)
-    for tag in &web.tags {
-        let k = super::tags::norm(tag);
-        if !k.is_empty() && !out.tags.iter().any(|x| super::tags::norm(x) == k) {
-            out.tags.push(tag.trim().to_string());
-        }
-    }
-    // ชื่อเรื่องเติมทีละภาษา (Gemini ชี้ BUGS ข้อ 532)
-    if out.title_orig.trim().is_empty() { out.title_orig = web.title_orig.clone(); }
-    if out.title_en.trim().is_empty() { out.title_en = web.title_en.clone(); }
-    out.actresses = merge_actresses(out.actresses, &web.actresses);
-    // ชื่อติดกันแบ่งด้วยชื่อเรื่องอังกฤษกับชื่อนักแสดงของหน้าต่างเว็บ แบบเดียวกับตัวรวมหลายเว็บ (Gemini ชุดแรก BUGS ข้อ 592)
-    super::names::split_from_title(&mut out.actresses, &web.title_en);
-    for w in &web.actresses {
-        super::names::split_from_title(&mut out.actresses, &w.romaji);
-    }
-    // ปกที่เคยเก็บไว้คงไว้ เติมปกจากหน้าต่างเว็บต่อท้าย · ข้อมูลเก่าที่ยังไม่มีรายการปก ใช้ปกหลักของข้อมูลเดิม (BUGS ข้อ 476.1)
-    let base = if old.covers.is_empty() { JavMeta { cover_url: old.cover_url.clone(), source: old.source.clone(), ..Default::default() } } else { JavMeta { covers: old.covers.clone(), ..Default::default() } };
-    out.covers = cover_sources(&[base, web.clone()]);
-    // ชื่อแหล่งไม่ซ้ำ ไม่มีว่างท้าย (เดิมได้ JavDB + JavDB หรือ JavDB + · Gemini ชี้ BUGS ข้อ 532)
-    let mut srcs: Vec<&str> = vec![];
-    for s in old.source.split(" + ").chain(web.source.split(" + ")).map(str::trim).filter(|s| !s.is_empty()) {
-        if !srcs.contains(&s) { srcs.push(s); }
-    }
-    out.source = srcs.join(" + ");
-    out
+    prio.iter().any(|(f, site)| {
+        remaining.contains(&queue_of(site))
+            && !results.iter().any(|m| &m.source == site && !empty(m, f))
+    })
 }
 
 /// นักแสดงเดิมเป็นหลัก เติมชื่ออื่นและรูปที่อีกชุดบอก ให้คนที่ชื่อตรงกัน (BUGS ข้อ 395 r18.dev ไม่บอกชื่ออื่น JavLibrary บอก)
@@ -213,17 +235,28 @@ pub fn merge_actresses(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
     // คันจิต่างกันคือคนละคน · ชื่อโรมันเทียบแบบยุบขีดเสียงยาวและไม่สนลำดับคำ Rikka Ono กับ Ono Rikka คือคนเดียวกัน (Gemini รอบสอง BUGS ข้อ 584.239)
     let key = |s: &str| super::names_order::order_key(s.trim());
     let same = |a: &Actress, w: &Actress| {
-        if !a.kanji.trim().is_empty() && !w.kanji.trim().is_empty() && a.kanji.trim() != w.kanji.trim() {
+        if !a.kanji.trim().is_empty()
+            && !w.kanji.trim().is_empty()
+            && a.kanji.trim() != w.kanji.trim()
+        {
             return false;
         }
         let ks = [&a.name, &a.romaji, &a.kanji];
-        [&w.name, &w.romaji, &w.kanji].iter().any(|n| !n.trim().is_empty() && ks.iter().any(|k| k.trim().eq_ignore_ascii_case(n.trim()) || (!k.trim().is_empty() && key(k) == key(n))))
+        [&w.name, &w.romaji, &w.kanji].iter().any(|n| {
+            !n.trim().is_empty()
+                && ks.iter().any(|k| {
+                    k.trim().eq_ignore_ascii_case(n.trim())
+                        || (!k.trim().is_empty() && key(k) == key(n))
+                })
+        })
     };
     for a in &mut old {
         if let Some(w) = web.iter().find(|w| same(a, w)) {
             for al in w.aliases.iter().map(|x| x.trim()).filter(|x| !x.is_empty()) {
                 // ไม่เพิ่มชื่อซ้ำกับชื่อของตัวเอง (Gemini ชี้ BUGS ข้อ 532)
-                let own = [&a.name, &a.romaji, &a.kanji].iter().any(|k| k.trim().eq_ignore_ascii_case(al));
+                let own = [&a.name, &a.romaji, &a.kanji]
+                    .iter()
+                    .any(|k| k.trim().eq_ignore_ascii_case(al));
                 if !own && !a.aliases.iter().any(|x| x.eq_ignore_ascii_case(al)) {
                     a.aliases.push(al.to_string());
                 }

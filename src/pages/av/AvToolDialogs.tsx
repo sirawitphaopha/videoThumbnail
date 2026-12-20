@@ -114,6 +114,7 @@ export default function AvToolDialogs({ pg }: { pg: AvCtx }) {
         <CropDialog
           key={crop.slot + crop.info.path}
           info={crop.info}
+          movie={movie.path}
           start={crop.start}
           target={crop.slot}
           defaultFormat={(settings?.posterFormat ?? "jpg") as "jpg" | "png"}

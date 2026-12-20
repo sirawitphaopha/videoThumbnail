@@ -2,16 +2,18 @@
    พี่กันสั่ง "สร้างสักหน้าในตั้งค่า ที่รวบรวมปกทุกอันที่ปกติ เเล้วไฮไลต์ส่วนที่ตัดเอาไว้ เเล้วเราจะเข้าไปดูเเล้วกดยืนยัน เเล้วการยืนยันนั้นคือมันจะไปจับคู่หนังอีกรอบ"
    ตอนดึงข้อมูลระบบครอปและจับคู่ให้แล้ว หน้านี้ไว้ตรวจทาน · ไม่ครอปเป็นไฟล์จริง เก็บรูปต้นฉบับกับค่ากรอบ อยากได้ไฟล์จริงกดบันทึกเป็น PNG
    ตารางเลขค่ายของรหัสภายใน FANZA อยู่ท้ายหน้า (พี่กันสั่ง "เอาใส่ที่หน้าตั้งค่าสักที่เลยนะ") */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import ImagesViewer, { type ImagesView } from "../../components/ImagesViewer";
 import SearchBox from "../../components/SearchBox";
 import { IbTick, IcFolder } from "../../components/icons";
 import type { CoverRec } from "../../lib/api";
 import { actressLabel, useJavMeta } from "../../lib/javMeta";
+import { useOrderedCards } from "../../lib/orderedCards";
 import AskedTip from "./AskedTip";
 import { CoverCard } from "./CoverCard";
 import CoverFilter, { CoverCountFilter, coverCount, keepCover, type CoverFilterId } from "./CoverFilter";
 import CoverFetchDialog from "./CoverFetchDialog";
+import CoverSkeleton from "./CoverSkeleton";
 import { PickBar } from "./CoverPickBox";
 import { RefetchAll } from "./CoverRefetchButtons";
 import PrefixTable from "./PrefixTable";
@@ -57,6 +59,8 @@ export default function SetAdultCovers({ pg }: { pg: SetOpen }) {
     .filter((r) => !words.length || words.every((w) => hay(r).includes(w)));
   const list = counts.size ? found.filter((r) => counts.has(coverCount(r))) : found;
   const pick = useCoverPick(recs ?? [], list);
+  const grid = useRef<HTMLDivElement>(null);
+  useOrderedCards(grid, tab === "review" && list.length > 0);
   // แท็บ ตรวจทานปก กับ ตารางเลขค่าย อยู่แถวเดียวกับหัวข้อการ์ด ชิดขวา (BUGS ข้อ 413 "อันนี้ ทำเป้นเเทบให้กดบนบาร์" · 413.1 "เอาเเถวเดียวกันกับหัวข้อ เเละย้ายไปไว้ขวา")
   const tabsEl = (
     <div className="tabs jcov-tabs" role="tablist" aria-label="ปกหนังผู้ใหญ่" data-jcov-tabs>
@@ -155,13 +159,13 @@ export default function SetAdultCovers({ pg }: { pg: SetOpen }) {
             </div>
           )}
           {recs === null ? (
-            <div className="small">กำลังอ่านรายการปก…</div>
+            <CoverSkeleton />
           ) : list.length === 0 ? (
             <div className="small" style={{ color: "var(--txt3)" }}>
               {recs.length === 0 ? "ยังไม่มีปกที่ดึงมา ดึงข้อมูลจากรหัสในคลังหนังผู้ใหญ่ก่อน" : "ไม่มีปกในตัวกรองนี้"}
             </div>
           ) : (
-            <div className="jcov-grid">
+            <div className="jcov-grid" ref={grid}>
               {list.map((r) => (
                 <CoverCard
                   key={r.code}

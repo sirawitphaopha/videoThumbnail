@@ -17,15 +17,41 @@ div.avthumb {
 }
 /* ขยายให้เต็มพื้นที่ ไม่ทิ้งที่ว่างเหนือแถบปุ่ม (พี่กันสั่ง 9 พ.ย. 2569 "ลองขยายให้เต็ม") · ช่องลากไฟล์ยืด เนื้อหาอื่นสูงเท่าเดิม */
 /* แถวบนใช้ที่ที่เหลือพอดี ไม่ยืดตามเนื้อหา แถวล่างจึงอยู่ที่เดิมก่อนและหลังใส่ไฟล์ */
+/* สามการ์ดใช้แถวร่วมกัน หัว รูป ข้อความใต้รูป · รูปทั้งสามเริ่มและจบแนวเดียวกันเสมอ ไม่ว่าข้อความใต้รูปจะยาวแค่ไหน (BUGS ข้อ 887.5) */
 [data-poster-page] .three:has(> [data-card="movie"]) {
   flex: 1 1 0;
+  grid-template-rows: auto minmax(72px, 1fr) auto;
 }
 [data-poster-page] .three:has(> [data-card="movie"]) > .card {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-poster-page] :is(.vfile, .pprev, .resbox) {
+  display: contents;
+}
+/* ขนาดไฟล์รูปไม่ดันการ์ดให้ยาว รูปย่อเข้าที่ว่างที่เหลือ หน้านี้จึงไม่เลื่อน */
+[data-poster-page] .pbigwrap:not(.res) {
+  contain: size;
+}
+[data-poster-page] .pbigwrap.res {
+  vertical-align: top;
+}
+[data-poster-page] .cbelow,
+[data-poster-page] .rescap {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 10px;
 }
-[data-poster-page] .three:has(> [data-card="movie"]) > .card > .drop {
-  flex: 1 0 auto;
+[data-poster-page] .cbelow > .btn {
+  align-self: flex-start;
+}
+[data-poster-page] .cbelow > .pcap {
+  margin-top: auto;
 }
 /* ช่องตัวอย่างสูงเท่าช่องลากไฟล์ กึ่งกลางคอลัมน์ ความกว้างตามสัดส่วนปก · ใต้ช่องลากมีปุ่มกับคำอธิบายสูงรวม 91 จุด ใต้ตัวอย่างจึงเว้นเท่ากัน */
 .resbox {
@@ -127,6 +153,10 @@ div.avthumb {
   gap: 12px;
   flex: none;
 }
+/* จอเตี้ยที่มีแถวปรับเอียงเพิ่ม แถวชิดกันขึ้น หน้าต่างไม่มีแถบเลื่อน (BUGS ข้อ 856) */
+.cropleft.tight {
+  gap: 8px;
+}
 .cropleft.big {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -163,6 +193,7 @@ div.avthumb {
   position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 .stagebig {
   width: 26px;
@@ -201,8 +232,22 @@ div.avthumb {
 .stage .hd {
   transform: scale(var(--hs, 1));
 }
+/* เส้นกรอบชมพูสดประกบขอบขาวสองข้าง เห็นชัดทั้งบนปกสว่าง ปกมืด และส่วนที่มืดลงนอกกรอบ เดิมเส้นขาวล้วนกลืน (BUGS ข้อ 885) */
 .stage .cropbox {
-  border-width: calc(2px * var(--hs, 1));
+  border: calc(3px * var(--hs, 1)) solid #ff2e93;
+  box-shadow:
+    inset 0 0 0 calc(1px * var(--hs, 1)) #fff,
+    0 0 0 calc(1px * var(--hs, 1)) #fff,
+    0 0 0 999px rgb(60 25 40 / 0.55);
+}
+.stage .cropbox .hd {
+  border-color: #ff2e93;
+}
+/* พื้นรอบรูปเกือบดำ เห็นว่ารูปจบตรงไหน เดิมเป็นเทาอมชมพูกลืนกับรูปที่มืดลง */
+.stagehold,
+.stageroom .stage {
+  background: #0d0a0c;
+  border-radius: 6px;
 }
 /* เส้นแบ่งสามบางเท่าเดิมทุกขนาดช่อง */
 .stage .cropbox::before {
@@ -473,9 +518,6 @@ div.avthumb {
   justify-content: center;
   white-space: nowrap;
 }
-[data-poster-page] .three:has(> [data-card="movie"]) > .card > .small {
-  min-height: 98px;
-}
 /* ข้อความชิดล่างสุดของพื้นที่จอง ตรงแนวกันทั้งสามคอลัมน์ */
 [data-poster-page] .pcap {
   display: flex;
@@ -486,17 +528,6 @@ div.avthumb {
 /* ระยะขอบใน 6 จุด กับคำสั้นของปุ่มแรกตอนมีสองปุ่ม ทำให้อยู่แถวเดียวที่หน้าต่าง 1280 ได้จริง (ที่ข้างในช่องลาก 268 จุด สองปุ่มรวมช่องห่างราว 261 จุด · เดิม 10 จุดกับคำเต็มรวม 292 จุดจึงตกสองแถว) */
 [data-card="poster"] .drop span .btn {
   padding-inline: 6px;
-}
-/* รูปตัวอย่างหนังเต็มคอลัมน์ ขอบล่างของส่วนนี้ตรงกับช่องลากรูปข้าง ๆ */
-[data-poster-page] [data-card="movie"] .vfile {
-  flex: 1 1 0;
-  min-height: 0;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  padding: 0;
-  background: none;
-  border-radius: 0;
 }
 /* รูปตัวอย่างหดตามที่ว่าง เห็นทั้งภาพไม่ครอป */
 [data-poster-page] [data-card="movie"] .vthumb {
@@ -513,13 +544,6 @@ div.avthumb {
   background: var(--win2);
 }
 /* รูปเต็มความกว้าง ยืดตามที่ว่าง เห็นทั้งภาพ แบบเดียวกับการ์ดไฟล์หนัง · ข้อความซ้าย ปุ่มขวา อยู่ใต้รูป */
-[data-poster-page] [data-card="poster"] .pprev {
-  flex: 1 1 0;
-  min-height: 0;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-}
 [data-poster-page] [data-card="poster"] .pp {
   width: 100%;
   height: 0;
@@ -532,19 +556,28 @@ div.avthumb {
 [data-card="poster"] .ppinfo {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  align-items: center;
+  align-items: flex-start;
 }
 /* ข้อมูลรูปเป็นรายการทีละบรรทัด ไม่ใช่ย่อหน้า ชิดซ้าย ไม่กระจาย ชื่อไฟล์แนบตกบรรทัดแล้วคำข้างหน้าไม่ถ่าง (ภาพรวมชุด 9) */
 [data-card="poster"] .ppinfo > .small {
+  flex: 1 1 190px;
   text-align: start;
 }
+/* สองปุ่มครอปแถวบน สามปุ่มแถวล่าง · การ์ดแคบลงมาอยู่ใต้ข้อมูลรูปเต็มความกว้าง */
 [data-card="poster"] .ppbtns {
-  flex: none;
-  width: 132px;
-  display: flex;
-  flex-direction: column;
+  flex: 1 1 330px;
+  max-width: 390px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
+}
+[data-card="poster"] .ppbtns .btn {
+  grid-column: span 2;
+}
+[data-card="poster"] .ppbtns .btn:nth-child(-n + 2) {
+  grid-column: span 3;
 }
 [data-card="poster"] .ppbtns .btn {
   width: 100%;
@@ -565,11 +598,6 @@ div.avthumb {
   padding: 0 4px;
   gap: 4px;
   white-space: nowrap;
-}
-/* มีไฟล์หรือรูปแล้ว ไม่ต้องจองที่ให้ตรงกับช่องลาก คำอธิบายยังชิดล่าง ที่เหลือให้รูป */
-[data-poster-page] [data-card="poster"]:has(.pprev) > .small.pcap,
-[data-poster-page] [data-card="movie"]:has(.vfile) > .small.pcap {
-  min-height: 0;
 }
 /* หน้าต่างเตี้ยหรือแคบ ซ่อนคำอธิบายรอง หน้านี้ต้องไม่เลื่อน */
 @media (max-height: 700px), (max-width: 1100px) {
@@ -669,4 +697,9 @@ div.avthumb {
 }
 .avwrap > .card:has(> .drop) > .drop {
   flex: 1 0 auto;
+}
+/* ข้อความในหน้าต่างถามของหน้าใส่โปสเตอร์ */
+.ask-txt {
+  font-size: 14px;
+  line-height: 1.6;
 }
