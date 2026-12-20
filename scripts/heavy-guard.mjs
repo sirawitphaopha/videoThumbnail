@@ -65,9 +65,10 @@ if (existsSync(LOCK)) {
 }
 
 // ไดรฟ์ D เหลือน้อยกว่านี้นับว่าเต็ม งานสร้างหนึ่งรอบเขียนได้หลายกิกะไบต์ เต็มกลางคันแล้วไฟล์ที่กำลังเขียนเสีย
-const D_FULL = num("--min-disk", 3);
+// พี่กันสั่ง 500 MB 20 ธ.ค. 2569 (BUGS ข้อ 801.1) เดิม 3 GB แคลร์ตั้งเอง หยุดงานทั้งที่ไดรฟ์ยังไม่เต็ม
+const D_FULL = num("--min-disk", 0.5);
 const freeD = () => { try { const d = statfsSync("D:\\"); return (d.bavail * d.bsize) / 1024 ** 3; } catch { return Infinity; } };
-const tellFull = (g) => console.error(`\n🛑 หยุดงาน ไดรฟ์ D เต็ม เหลือ ${g.toFixed(1)} GB ต่ำกว่า ${D_FULL} GB · บอกพี่กันทันที อย่าลบอะไรเอง`);
+const tellFull = (g) => console.error(`\n🛑 หยุดงาน ไดรฟ์ D เต็ม เหลือ ${Math.round(g * 1024)} MB ต่ำกว่า ${Math.round(D_FULL * 1024)} MB · บอกพี่กันทันที อย่าลบอะไรเอง`);
 if (STRONG && freeD() < D_FULL) { tellFull(freeD()); process.exit(76); }
 
 // ① แรมก่อนเริ่ม

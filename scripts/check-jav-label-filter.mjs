@@ -2,6 +2,7 @@
 // พี่กัน "เราอยากได้ด้วย เเละกดกรองจากรายละเอียดหนังได้ด้วย"
 // อ่านซอร์ส ไม่ต้องเปิดโปรแกรม · --rev <commit> อ่านไฟล์จาก git รุ่นนั้น ใช้พิสูจน์ว่าตัวตรวจแดงกับโค้ดก่อนแก้
 // ใช้: node scripts/check-jav-label-filter.mjs [--rev HEAD]
+import { javCss } from "./lib/css-parts.mjs";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -18,11 +19,11 @@ const card = read("src/pages/shelf/JavParts.tsx");
 const shelf = read("src/pages/shelf/useJavShelf.ts");
 const page = read("src/pages/shelf/ShelfPage.tsx");
 const detail = read("src/pages/shelf/Detail.tsx") + read("src/pages/shelf/DetailCover.tsx") + read("src/pages/shelf/DetailActions.tsx");
-const css = read("src/styles/app/jav-shelf.css");
+const css = javCss();
 
 const shelfCss = (read("src/styles/app/shelf.css") + read("src/styles/app/shelf-detail.css")).replace(/\s+/g, " "); // จัดบรรทัดด้วย Prettier แล้วกฎแตกหลายบรรทัด ยุบก่อนค้น (BUGS ข้อ 728)
 const checks = [
-  ["ชิปค่าย ป้าย ซีรีส์ และป้ายค่ายใต้โปสเตอร์ สีฟ้าทั้งชิป ตัวแปรที่โทนไม่แปลง (BUGS ข้อ 584.170 เดิมพื้นกับตัวหนังสือชมพู ขอบฟ้า)", /--jav-blue-bg: #e4effb;/.test(css) && /\.javchip\.studio \{ background: var\(--jav-blue-bg\); border-color: var\(--jav-blue-line\); color: var\(--jav-blue-ink\);/.test(css) && /\.javmeta-studio \{[^}]*background: var\(--jav-blue-bg\); border: 1px solid var\(--jav-blue-line\); color: var\(--jav-blue-ink\);/.test(css) && !/\.javchip\.studio \{[^}]*--info/.test(css) && !/jav-blue/.test(read("src/lib/tones.ts"))],
+  ["ชิปค่าย ป้าย ซีรีส์ และป้ายค่ายใต้โปสเตอร์ สีฟ้าทั้งชิป ตัวแปรที่โทนไม่แปลง (BUGS ข้อ 584.170 เดิมพื้นกับตัวหนังสือชมพู ขอบฟ้า)", /--jav-blue-bg: #e4effb;/.test(css) && /\.javchip\.studio \{ background: var\(--jav-blue-bg\); border-color: var\(--jav-blue-line\); color: var\(--jav-blue-ink\);/.test(css) && /\.javmeta-studio \{[^}]*background: var\(--jav-blue-bg\); border: 1px solid var\(--jav-blue-line\); color: var\(--jav-blue-ink\);/.test(css) && !/\.javchip\.studio \{[^}]*--info/.test(css) && !/jav-blue/.test(["tones", "tones/color", "tones/paint", "tones/list"].map((f) => read(`src/lib/${f}.ts`)).join(""))],
   ["เรื่องที่สลับปกได้ พื้นที่ปกสูงคงที่ 300 ห้ามหด (แผงเป็นกล่องยืดหด เคยบีบเหลือ 215) ชื่อเรื่องไม่ขยับ (BUGS ข้อ 584.166.1)", /className=\{"dcover" \+ \(other \? " flip" : ""\)\}/.test(detail) && /\.dcover\.flip \{ height: 300px; flex: none;/.test(shelfCss)],
   ["ปกนอนในแผงรายละเอียดกว้างเต็มแผง ไม่ล็อก 290 (BUGS ข้อ 584.166)", /\.detail \.dpbig:has\(> \.dposter\.wide\) \{ width: 100%; \}/.test(shelfCss) && /\.detail \.dpbig \.dposter\.wide \{ width: 100%; max-width: none; \}/.test(shelfCss)],
   ["ปุ่มในแผงรายละเอียดชื่อ ดึงข้อมูลจากรหัสหนัง (BUGS ข้อ 584.160)", /<IcDownload size=\{13\} \/>ดึงข้อมูลจากรหัสหนัง<\/button>/.test(card)],

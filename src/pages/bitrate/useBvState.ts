@@ -1,11 +1,10 @@
 /* ค่าที่บิตเรตแบบเดิมจำ ไฟล์ วิธีคิด ตัวเลือกกราฟ ซูม เมนู และการวางเมนู
    แยกจาก BitrateClassic.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 7) เนื้อโค้ดยกมาทั้งก้อน */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { bitrateApi, inApp, type BrInfo, type BrTrack } from "../../lib/api";
-import { useClickOutside, useEscClose } from "../../lib/popup";
-import { useDropPlacement, useSideFit } from "../../lib/popupFit";
-import { Done, MODES, Mode, Prog, Raw, recentList, store } from "./classicParts";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { BrInfo, BrTrack } from "../../lib/api";
+import { MODES, Mode, Raw, store } from "./classicParts";
+import { useBvListen } from "./useBvListen";
+import { useBvMenus } from "./useBvMenus";
 
 export type BvProps = {
   initialPath?: string | null;
@@ -44,14 +43,11 @@ export function useBvState(p: BvProps) {
       store.set("bv-gaps", v ? "0" : "1");
       return !v;
     });
-  /** คำอธิบายของแถวเมนูที่ชี้อยู่ · why คือเหตุผลที่แถวนั้นกดไม่ได้ */
-  const [desc, setDesc] = useState<{ d: string; why?: string } | null>(null);
   const [marks, setMarks] = useState({ avg: false, max: false, min: false });
   const [zoom, setZoom] = useState<[number, number][]>([]);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [topBand, setTopBand] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const [recent, setRecent] = useState<string[]>(recentList);
+  const menus = useBvMenus();
   const raw = useRef<Raw | undefined>(undefined);
   const run = useRef(0);
   /** ตัวฟังเหตุการณ์พร้อมแล้ว · เริ่มอ่านหลังจากนี้ ข้อมูลก้อนแรกไม่หลุด */
@@ -61,32 +57,10 @@ export function useBvState(p: BvProps) {
   const hold = useRef(false);
   const plotRef = useRef<HTMLDivElement>(null);
   const cvRef = useRef<HTMLCanvasElement>(null);
-  const menuWrap = useRef<HTMLDivElement>(null);
-  const menuPanel = useRef<HTMLDivElement>(null);
-  const place = useDropPlacement(menu, menuWrap, menuPanel);
-  const side = useSideFit(menu, menuWrap, menuPanel, "left");
-  useEscClose(menu, () => setMenu(false));
-  // เมนูปิดแล้วล้างคำอธิบายในรอบวาดเดียวกัน เปิดใหม่ไม่เห็นของเก่าค้าง
-  const [menuWas, setMenuWas] = useState(menu);
-  if (menu !== menuWas) {
-    setMenuWas(menu);
-    if (!menu) setDesc(null);
-  }
   // บอกไฟล์กับแทร็กที่เปิดอยู่ให้แถบปุ่มคู่ด้านบน กดแบบชั้นหนังแล้วตามไปด้วย (BUGS ข้อ 83 85)
   useEffect(() => {
     onCurrent?.(path, info?.track ?? (stream || null));
   }, [path, info, stream]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** ดรอปดาวน์เลือกแทร็กข้างปุ่มแบบชั้นหนัง (BUGS ข้อ 83 · เดิมเลือกได้ในเมนูอย่างเดียว) */
-  const [trkOpen, setTrkOpen] = useState(false);
-  const trkWrap = useRef<HTMLDivElement>(null),
-    trkPanel = useRef<HTMLDivElement>(null);
-  const trkPlace = useDropPlacement(trkOpen, trkWrap, trkPanel);
-  const trkSide = useSideFit(trkOpen, trkWrap, trkPanel, "right");
-  useEscClose(trkOpen, () => setTrkOpen(false));
-  const closeTrk = useCallback(() => setTrkOpen(false), []);
-  useClickOutside(trkOpen, trkWrap, closeTrk);
-  const closeMenu = useCallback(() => setMenu(false), []);
-  useClickOutside(menu, menuWrap, closeMenu);
   const [box, setBox] = useState({ w: 600, h: 300 });
 
   useLayoutEffect(() => {
@@ -97,53 +71,8 @@ export function useBvState(p: BvProps) {
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (!inApp) return;
-    let live = true;
-    const offs: (() => void)[] = [];
-    const a = listen<Prog>("bitrate-progress", (e) => {
-      const p = e.payload,
-        r = raw.current;
-      if (p.run !== run.current || !r) return;
-      if (p.from !== r.t.length) {
-        r.t.length = p.from;
-        r.s.length = p.from;
-        r.k = r.k.slice(0, p.from);
-      }
-      for (let i = 0; i < p.t.length; i++) {
-        r.t.push(p.t[i]);
-        r.s.push(p.s[i]);
-        if (p.t[i] < r.tmin) r.tmin = p.t[i];
-      }
-      r.k += p.k;
-      r.readTo = p.readTo;
-      setVer((v) => v + 1);
-    });
-    a.then((u) => (live ? offs.push(u) : u()));
-    const b = listen<Done>("bitrate-done", (e) => {
-      const d = e.payload;
-      if (d.run !== run.current) return;
-      if (raw.current) {
-        raw.current.done = d.ok;
-        raw.current.partial = !!d.partial;
-      }
-      setRunning(false);
-      if (d.error) setErr(d.error);
-      setVer((v) => v + 1);
-    });
-    b.then((u) => (live ? offs.push(u) : u()));
-    ready.current = Promise.all([a, b]).then(
-      () => undefined,
-      () => undefined,
-    );
-    return () => {
-      live = false;
-      offs.forEach((f) => f());
-      bitrateApi.stop().catch(() => {});
-    };
-  }, []);
+  useBvListen({ raw, run, readyRef: ready, setVer, setRunning, setErr });
 
-  /** เปิดไฟล์ด้วยวิธีที่เลือก · มีผลจำไว้แล้วใช้ทันที ไม่อ่านใหม่ · force อ่านใหม่ (F5) */
   return {
     path,
     setPath,
@@ -179,8 +108,6 @@ export function useBvState(p: BvProps) {
     gaps,
     setGapsState,
     toggleGaps,
-    desc,
-    setDesc,
     marks,
     setMarks,
     zoom,
@@ -189,10 +116,6 @@ export function useBvState(p: BvProps) {
     setSel,
     topBand,
     setTopBand,
-    menu,
-    setMenu,
-    recent,
-    setRecent,
     raw,
     run,
     ready,
@@ -200,19 +123,7 @@ export function useBvState(p: BvProps) {
     hold,
     plotRef,
     cvRef,
-    menuWrap,
-    menuPanel,
-    place,
-    side,
-    trkOpen,
-    setTrkOpen,
-    trkWrap,
-    trkPanel,
-    trkPlace,
-    trkSide,
-    closeTrk,
-
-    closeMenu,
+    ...menus,
     box,
     setBox,
     initialPath,

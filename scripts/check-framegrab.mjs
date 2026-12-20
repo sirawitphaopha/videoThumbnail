@@ -20,7 +20,7 @@ const b = await chromium.launch();
 async function page(w = 1280, h = 800) {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   p.errs = []; p.on("pageerror", (e) => p.errs.push(String(e)));
-  await p.goto(URL); await p.waitForTimeout(2200);
+  await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
   return p;
 }
 const nav = (p, t) => p.evaluate((t) => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === t)?.click(), t);
@@ -98,7 +98,7 @@ const noHScroll = (p) => p.evaluate(() => { const m = document.querySelector(".m
   await nav(p, "ดูหนัง"); await sleep(400);
   check("หน้าดูหนังตอนยังไม่เปิดหนัง มีจุดลากไฟล์", !!(await p.$("[data-watchstart] [data-wdrop]")));
   await shot(p, "01-ดูหนัง-เริ่ม");
-  await p.evaluate(() => { window.__mpvStops = []; window.__fxOver = { ...(window.__fxOver ?? {}), mpv_stop: (a) => { window.__mpvStops.push(a.unload); return window.__fxOverBase?.mpv_stop?.(a) ?? null; } }; });
+  await p.evaluate(() => { window.__mpvStops = []; window.__fxOver = { ...window.__fxOver, mpv_stop: (a) => { window.__mpvStops.push(a.unload); return window.__fxOverBase?.mpv_stop?.(a) ?? null; } }; });
   await p.evaluate((m) => window.__watchOpen(m, null, 12_000), MOVIE); await sleep(1500);
   check("เปิดหนังแล้วมีเส้นเวลา ปุ่มเล่น และภาพ", !!(await p.$("[data-wtlbar]")) && !!(await p.$("[data-wplay]")) && !!(await p.$("[data-wbox] img")));
   const f0 = await p.$eval("[data-wframe]", (e) => e.textContent);

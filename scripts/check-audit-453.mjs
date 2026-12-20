@@ -37,7 +37,7 @@ check("ข้อ 53 ป้ายภาษาต้นฉบับที่ MP4 �
 const ver = rd("src-tauri/src/merge/verify.rs");
 check("ข้อ 53 ตัวตรวจไฟล์ใหม่ดูธง forced ทั้ง MKV และ MP4", ver.includes('p["forced_track"]') && ver.includes('(t.forced, "forced", "ธง forced")'), null);
 const tools = rd("src-tauri/src/app/tools.rs");
-const sweep = (tools.match(/pub const TMP_SWEEP[^\n]*/) ?? [""])[0];
+const sweep = (tools.match(/pub const TMP_SWEEP[\s\S]*?\];/) ?? [""])[0];
 check("ข้อ 54 รายชื่อกวาดมี merge-cover merge-verify- sizeprobe- delay-preview-", ['"merge-cover"', '"merge-verify-"', '"sizeprobe-"', '"delay-preview-"'].every((k) => sweep.includes(k)), sweep);
 check("ข้อ 55 ที่ว่างของคิวแปลงคิดสองไฟล์ตอนใส่ข้อมูลเพลงรอบสอง", conv.includes("let copies = if remux_kind(codec) && has_meta { 2.0 } else { 1.0 };") && conv.includes("let need = need_bytes("), null);
 check("ข้อ 56 ฝั่ง Rust ใช้ขนาดที่ลองแปลงได้ก่อนสูตร และสูตรดูบิตจริง", args.includes("t.conv_est.filter(|b| *b > 0)") && args.includes("lossless_bytes_per_sample(t, spec)"), null);
@@ -53,7 +53,7 @@ check("ข้อ 52 หน้าจอ ต้นทาง 32 บิต flac wavp
 check("ข้อ 51 หน้าจอ กติกาแต่งเสียงตรงกับฝั่ง Rust", al({ codec: "flac", encoder: "", p: {}, gain: -3 }, 2) === true && al({ codec: "flac", encoder: "", p: {}, channels: 2 }, 2) === false && al({ codec: "flac", encoder: "", p: {}, channels: 2 }, 6) === true && al({ codec: "flac", encoder: "", p: {} }, 2) === false, null);
 const out = rd("src/components/codec/useCodecOut.ts");
 check("ข้อ 52 แผงตั้งค่าเสียงส่ง srcFloat ไปกับคำสั่งตัวอย่างและตัวลองแปลง", out.includes("encodeApi.preview({ ...spec, srcFloat }") && out.includes("convertApi.sizeProbe(t.src, t.ff ?? t.tid, { ...spec, srcFloat }"), null);
-check("ข้อ 56 ปุ่มใช้ค่านี้ส่งขนาดที่ลองแปลงได้ไปกับแทร็ก", out.includes("p.onApply(spec, pair, pair && t.inMovie ? name : \"\", probed ? probed.bytes : null);") && rd("src/pages/av/AvDialogs.tsx").includes("convEst: convert ? est ?? null : null"), null);
+check("ข้อ 56 ปุ่มใช้ค่านี้ส่งขนาดที่ลองแปลงได้ไปกับแทร็ก", out.includes("p.onApply(spec, pair, pair && t.inMovie ? name : \"\", probed ? probed.bytes : null);") && rd("src/pages/av/AvToolDialogs.tsx").includes("convEst: convert && est != null ? Math.round(est) : null"), null);
 check("ข้อ 56 ตัวลองแปลงตอบว่างไม่ทำหน้าล้ม (เจอในระบบจำลองตอนเปิดแผงตั้งค่าเสียง)", out.includes("if (alive && r) setProbe("), null);
 const sum = rd("src/pages/av/useAvSummary.ts");
 const S = run(fnText(calc, "export function alters(") + "\n" + fnText(calc, "export function pipeBits(") + "\n" + (sum.match(/export const rawBytes[^\n]*/) ?? [""])[0] + "\n" + fnText(sum, "export function convBytes("), ["convBytes", "rawBytes"]);

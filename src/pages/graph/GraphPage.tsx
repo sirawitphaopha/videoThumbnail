@@ -18,7 +18,6 @@ import { plotBits } from "./graphPlot";
 import { cmpView, convertView, startView } from "./GraphHome";
 import { errorView, loadingView } from "./GraphState";
 import { PlayBar } from "./playBar";
-export { SPEK_RES_KEY } from "./graphPrefs";
 
 /** track ลำดับแทร็กเสียงที่จะเปิด (หน้าบิตเรตส่งแทร็กที่ดูอยู่ BUGS ข้อ 119) · ไม่ส่งเปิดแทร็กแรก */
 export type GraphReq = { path: string; t?: number; track?: number };
@@ -41,27 +40,65 @@ export default function GraphPage(props: GraphProps) {
   const g = { ...b3, ...plotBits(b3) };
   const { ctl, head, panel, plot, prefs, saving, tagDlg, view, viewSlow, gplay, dur, playStart } = g;
   return (
-    <SavingCtx.Provider value={saving}><div className="ag" data-graph data-graphview={view}>
-      {/* แถวเล่นอยู่ระหว่างปุ่มเลือกกราฟกับวงสีเมื่อหัวหน้ากว้างพอ แคบกว่านั้นอยู่บรรทัดล่างเหมือนเดิม (BUGS ข้อ 225 · graph-layout.css @container agstick) */}
-      <div className="agstick">{head}<div className="agctlrow">{ctl}<PlayBar ctl={gplay.ctl} dur={dur} at={playStart} /></div></div>
-      <div className={"agb" + (prefs.wide ? " wide" : "")}>{prefs.wide ? null : panel}{plot}{viewSlow && !saving && <LoadPill text="กำลังโหลดกราฟ…" />}</div>
-      {tagDlg}
-    </div></SavingCtx.Provider>
+    <SavingCtx.Provider value={saving}>
+      <div className="ag" data-graph data-graphview={view}>
+        {/* แถวเล่นอยู่ระหว่างปุ่มเลือกกราฟกับวงสีเมื่อหัวหน้ากว้างพอ แคบกว่านั้นอยู่บรรทัดล่างเหมือนเดิม (BUGS ข้อ 225 · graph-layout.css @container agstick) */}
+        <div className="agstick">
+          {head}
+          <div className="agctlrow">
+            {ctl}
+            <PlayBar ctl={gplay.ctl} dur={dur} at={playStart} />
+          </div>
+        </div>
+        <div className={"agb" + (prefs.wide ? " wide" : "")}>
+          {prefs.wide ? null : panel}
+          {plot}
+          {viewSlow && !saving && <LoadPill text="กำลังโหลดกราฟ…" />}
+        </div>
+        {tagDlg}
+      </div>
+    </SavingCtx.Provider>
   );
 }
 
 /** กรอบกันพัง · หน้ากราฟวาดพังกับไฟล์แปลก ๆ ขึ้นข้อความในหน้านี้ เมนูกับหน้าอื่นยังใช้ได้ ไม่ว่างทั้งโปรแกรม */
 export class GraphBoundary extends Component<{ children: React.ReactNode }, { err: string | null }> {
   state = { err: null as string | null };
-  static getDerivedStateFromError(e: unknown) { return { err: String(e) }; }
+  static getDerivedStateFromError(e: unknown) {
+    return { err: String(e) };
+  }
   render() {
     if (!this.state.err) return this.props.children;
     return (
       <div className="ag" data-graph>
         <div className="stat bad" data-graphcrash>
-          <Swap L={LuCircleAlert} c={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>} />
-          <div><b>หน้ากราฟเสียงวาดกราฟของไฟล์นี้ไม่ได้</b>{this.state.err} ไฟล์ไม่ถูกแก้
-            <div style={{ marginTop: 8 }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => this.setState({ err: null })}><IcGraph size={15} />เปิดหน้ากราฟใหม่</button></div></div>
+          <Swap
+            L={LuCircleAlert}
+            c={
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v6M12 16.5v.5" />
+              </svg>
+            }
+          />
+          <div>
+            <b>หน้ากราฟเสียงวาดกราฟของไฟล์นี้ไม่ได้</b>
+            {this.state.err} ไฟล์ไม่ถูกแก้
+            <div style={{ marginTop: 8 }}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => this.setState({ err: null })}>
+                <IcGraph size={15} />
+                เปิดหน้ากราฟใหม่
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     );

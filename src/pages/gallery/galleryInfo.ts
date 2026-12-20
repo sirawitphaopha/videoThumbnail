@@ -4,17 +4,37 @@
 import { infoApi } from "../../lib/api";
 import { FORMATS, formatOfPath } from "../framegrab/saveFormats";
 
-export type FileFacts = { bytes: number | null; sizeText: string; w: number | null; h: number | null; format: string; folder: string; name: string };
+export type FileFacts = {
+  bytes: number | null;
+  sizeText: string;
+  w: number | null;
+  h: number | null;
+  format: string;
+  folder: string;
+  name: string;
+};
 const memo = new Map<string, Promise<FileFacts>>();
 
-const split = (path: string) => { const i = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")); return { folder: path.slice(0, i), name: path.slice(i + 1) }; };
+const split = (path: string) => {
+  const i = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
+  return { folder: path.slice(0, i), name: path.slice(i + 1) };
+};
 /** ชื่อชนิดไฟล์ตามเมนูบันทึก (PNG JPG WebP HEIC TIFF) · ชนิดอื่นใช้นามสกุลตัวใหญ่ */
-export const formatLabel = (path: string) => { const f = formatOfPath(path); return FORMATS.find((x) => x.value === f)?.label ?? (path.split(".").pop() ?? "").toUpperCase(); };
+export const formatLabel = (path: string) => {
+  const f = formatOfPath(path);
+  return FORMATS.find((x) => x.value === f)?.label ?? (path.split(".").pop() ?? "").toUpperCase();
+};
 const UNIT: Record<string, number> = { Bytes: 1, Byte: 1, KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3 };
 /** \"81.4 KiB\" เป็นจำนวนไบต์โดยประมาณ */
-export const bytesOf = (s: string) => { const m = s.replace(/\s(?=\d)/g, "").match(/^([\d.]+)\s*(Bytes?|KiB|MiB|GiB)$/); return m ? Math.round(parseFloat(m[1]) * UNIT[m[2]]) : null; };
+export const bytesOf = (s: string) => {
+  const m = s.replace(/\s(?=\d)/g, "").match(/^([\d.]+)\s*(Bytes?|KiB|MiB|GiB)$/);
+  return m ? Math.round(parseFloat(m[1]) * UNIT[m[2]]) : null;
+};
 /** \"1 920 pixels\" เป็นตัวเลข */
-const px = (s: string | undefined) => { const n = parseInt((s ?? "").replace(/\D/g, ""), 10); return Number.isFinite(n) && n > 0 ? n : null; };
+const px = (s: string | undefined) => {
+  const n = parseInt((s ?? "").replace(/\D/g, ""), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
 
 export function fileFacts(path: string): Promise<FileFacts> {
   let p = memo.get(path);
@@ -22,7 +42,8 @@ export function fileFacts(path: string): Promise<FileFacts> {
   p = (async () => {
     const base = { ...split(path), format: formatLabel(path) };
     const r = await infoApi.mediaInfo(path);
-    const row = (kind: string, key: string) => r.sections.find((s) => s.kind === kind || s.title === kind)?.rows.find(([k]) => k === key)?.[1];
+    const row = (kind: string, key: string) =>
+      r.sections.find((s) => s.kind === kind || s.title === kind)?.rows.find(([k]) => k === key)?.[1];
     const sizeText = row("general", "File size") ?? row("General", "File size") ?? "";
     return { ...base, sizeText, bytes: bytesOf(sizeText), w: px(row("Image", "Width")), h: px(row("Image", "Height")) };
   })();
@@ -30,5 +51,3 @@ export function fileFacts(path: string): Promise<FileFacts> {
   memo.set(path, p);
   return p;
 }
-/** ล้างที่จำของไฟล์นี้ เช่นบันทึกทับ */
-export const forgetFacts = (path: string) => memo.delete(path);

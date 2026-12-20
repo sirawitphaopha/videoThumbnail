@@ -28,7 +28,7 @@ export async function uiChecks(check) {
       const p = await b.newPage({ viewport: { width: W, height: H } });
       const errs = []; p.on("pageerror", (e) => errs.push(e.message));
       const open = async (tone) => {
-        await p.goto(URL); await p.waitForTimeout(2200);
+        await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
         await p.evaluate(() => { try { localStorage.removeItem("lines-filter"); } catch { /* */ } });
         if (tone) await p.evaluate((t) => window.__applyTone(t), tone);
         await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า").click());
@@ -225,7 +225,7 @@ export async function uiChecks(check) {
       await p.mouse.move(0, 0);
 
       // จำตัวกรองข้ามการโหลดหน้าใหม่ แล้วคืนค่าตั้งต้น
-      await p.goto(URL); await p.waitForTimeout(2200);
+      await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
       await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า").click());
       await p.click("[data-setnav=lines]"); await p.waitForTimeout(300);
       await openPop();
@@ -284,7 +284,7 @@ export async function uiChecks(check) {
 /** จอใหญ่การ์ดเจ็ดใบ จอเล็กสามใบเท่าเดิม · ปุ่ม ⓘ วิธีซูม · ปุ่มบนแถบหัวไม่ชนเส้น (BUGS ข้อ 723.2 ถึง 723.4) */
 async function bigScreen(b, check) {
   const p = await b.newPage({ viewport: { width: 2544, height: 1383 } });
-  await p.goto(URL); await p.waitForTimeout(2200);
+  await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
   await p.evaluate(() => { localStorage.removeItem("lines-filter"); [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า").click(); });
   await p.waitForSelector("[data-setnav=lines]"); await p.click("[data-setnav=lines]"); await p.waitForTimeout(1200);
   const look = () => p.evaluate(() => {

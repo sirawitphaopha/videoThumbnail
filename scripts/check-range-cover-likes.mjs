@@ -24,7 +24,7 @@ const pinkish = (c) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
-await p.goto(URL); await p.waitForTimeout(2200);
+await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
 // ดักทุกคำสั่งที่หน้าเรียก จดชื่อกับค่า · หน่วงคำสั่งที่ตั้งใน __delay · คำสั่งจับคู่ปกที่หน้าจำลองไม่มี ตอบสำเร็จ
 await p.evaluate(() => {
   const ti = window.__TAURI_INTERNALS__, orig = ti.invoke.bind(ti);

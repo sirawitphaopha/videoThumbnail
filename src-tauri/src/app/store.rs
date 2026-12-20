@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 
-/// รหัสโทนสีที่ยอมรับ ต้องตรงกับรายการ TONES ใน src/lib/tones.ts ทุกตัว (เทส tone_ids_match_screen ตรวจให้)
+/// รหัสโทนสีที่ยอมรับ ต้องตรงกับรายการ TONES ใน src/lib/tones/list.ts ทุกตัว (เทส tone_ids_match_screen ตรวจให้)
 /// BUGS ข้อ 203.71 เดิมรายชื่อนี้มีห้าโทน ไม่มีเทลกับฟ้าน้ำทะเลที่เพิ่มฝั่งหน้าจอ 28 พ.ย. 2569 กดสองโทนนี้แล้วค่าตั้งกลับเป็นโรสควอตซ์
 pub(crate) const TONE_IDS: &[&str] = &["quartz", "wine", "night", "sage", "mauve", "teal", "ocean"];
 
@@ -74,7 +74,7 @@ pub struct Settings {
     pub link_store: String,
     /// แบบที่ติ๊กไว้ เลือกได้หลายแบบพร้อมกัน (พี่กันสั่ง 8 พ.ย. 2569) · link_store คือแบบหลักที่คิดจากค่านี้ ข้างไฟล์หนังก่อน แล้วในโปรแกรม แล้วจับคู่อย่างเดียว
     pub link_stores: Vec<String>,
-    /// โทนสีทั้งโปรแกรม รายชื่ออยู่ src/lib/tones.ts
+    /// โทนสีทั้งโปรแกรม รายชื่ออยู่ src/lib/tones/list.ts
     pub tone: String,
     /// กระดานจับคู่ แผงรูปกับแผงหนัง "list" รายการ | "only" แค่รูป (พี่กันสั่ง *"เเละเราขอเปลี่ยนมุมมองเป็นทั้งเเบบที่เธอมีตอนนี้ กับเเสดงเเค่รุป"*)
     pub link_board_images: String,

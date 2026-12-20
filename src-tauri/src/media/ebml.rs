@@ -57,6 +57,7 @@ mod tests {
         assert_eq!(id(&[0x1A, 0x45, 0xDF, 0xA3], 0), Some((0x1A45_DFA3, 4)));
         assert_eq!(id(&[0xBF], 0), Some((0xBF, 1)));
         assert_eq!(id(&[0x08, 0, 0, 0, 0], 0), None, "ยาวเกิน 4 ไบต์");
+        assert_eq!(id(&[0, 0x1A, 0x45, 0xDF], 1), None, "รหัส 4 ไบต์แต่เหลือ 3 ไบต์");
         assert_eq!(vint(&[0x81], 0), Some((1, 1, false)));
         assert_eq!(vint(&[0x40, 0x02], 0), Some((2, 2, false)));
         assert_eq!(vint(&[0xFF], 0), Some((0x7F, 1, true)), "ไม่ระบุขนาด");

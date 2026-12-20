@@ -47,12 +47,17 @@ export const pStr = (v: V2) => `(${vStr(v)})`;
 export const dStr = (v: V2) => `${Math.trunc(v.x)},${Math.trunc(v.y)}`;
 
 const add = (a: V2, b: V2): V2 => ({ x: a.x + b.x, y: a.y + b.y });
-const sub = (a: V2, b: V2): V2 => ({ x: a.x - b.x, y: a.y - b.y });
 
 /* ---------------------------------------------------------------- พิกัด */
 
-export const toScript = (p: V2, lay: Lay, res: [number, number]): V2 => ({ x: ((p.x - lay.x) * res[0]) / lay.w, y: ((p.y - lay.y) * res[1]) / lay.h });
-export const fromScript = (p: V2, lay: Lay, res: [number, number]): V2 => ({ x: (p.x * lay.w) / res[0] + lay.x, y: (p.y * lay.h) / res[1] + lay.y });
+export const toScript = (p: V2, lay: Lay, res: [number, number]): V2 => ({
+  x: ((p.x - lay.x) * res[0]) / lay.w,
+  y: ((p.y - lay.y) * res[1]) / lay.h,
+});
+export const fromScript = (p: V2, lay: Lay, res: [number, number]): V2 => ({
+  x: (p.x * lay.w) / res[0] + lay.x,
+  y: (p.y * lay.h) / res[1] + lay.y,
+});
 
 /** ข้อความพิกัดของเครื่องมือกากบาท ภาพบนจอใหญ่กว่าความละเอียดสคริปต์แสดงทศนิยม 3 ตำแหน่ง ไม่งั้นจำนวนเต็ม (VisualToolCross::Text) */
 export const crossText = (v: V2, lay: Lay, res: [number, number]) => (lay.w > res[0] ? vStr(v) : dStr(v));
@@ -65,11 +70,13 @@ type Block = { a: number; b: number; tags: Tag[] };
 /** แยกแท็กชั้นนอกในข้อความของกลุ่ม {…} ที่ตำแหน่ง off · แท็กที่ซ้อนใน \t(…) ไม่นับ */
 function splitTags(text: string, a: number, b: number): Tag[] {
   const out: Tag[] = [];
-  let depth = 0, start = -1;
+  let depth = 0,
+    start = -1;
   const push = (end: number) => {
     if (start < 0) return;
     const raw = text.slice(start + 1, end);
-    const m = /^(pos|move|org|an|a|fad|fade|clip|iclip)(?![a-z])\s*(.*)$/is.exec(raw) ?? /^([a-z0-9]+)(.*)$/is.exec(raw);
+    const m =
+      /^(pos|move|org|an|a|fad|fade|clip|iclip)(?![a-z])\s*(.*)$/is.exec(raw) ?? /^([a-z0-9]+)(.*)$/is.exec(raw);
     let name = m ? m[1].toLowerCase() : "";
     let rest = m ? m[2].trim() : "";
     // \a ตามด้วยตัวเลขเท่านั้น (\alpha ไม่ใช่) · \an ตามด้วยตัวเลข
@@ -81,7 +88,10 @@ function splitTags(text: string, a: number, b: number): Tag[] {
     const c = text[i];
     if (c === "(") depth++;
     else if (c === ")") depth = Math.max(0, depth - 1);
-    else if (c === "\\" && depth === 0) { push(i); start = i; }
+    else if (c === "\\" && depth === 0) {
+      push(i);
+      start = i;
+    }
   }
   push(b);
   return out;
@@ -108,14 +118,21 @@ function findTag(text: string, name: string): string[] | null {
   return null;
 }
 
-const num = (s: string | undefined) => { if (s === undefined || s.trim() === "") return NaN; return Number(s); };
+const num = (s: string | undefined) => {
+  if (s === undefined || s.trim() === "") return NaN;
+  return Number(s);
+};
 /** จุดจากค่าของแท็ก ตำแหน่ง xi yi · ค่าไม่ครบหรือไม่ใช่ตัวเลขได้ null (vec_or_bad) */
 function vecOrBad(p: string[] | null, xi: number, yi: number): V2 | null {
   if (!p || p.length <= xi || p.length <= yi) return null;
-  const x = num(p[xi]), y = num(p[yi]);
+  const x = num(p[xi]),
+    y = num(p[yi]);
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
-const int = (s: string | undefined, def: number) => { const v = num(s); return Number.isFinite(v) ? Math.trunc(v) : def; };
+const int = (s: string | undefined, def: number) => {
+  const v = num(s);
+  return Number.isFinite(v) ? Math.trunc(v) : def;
+};
 
 /** การจัดวางของ SSA เป็นของ ASS (AssStyle::SsaToAss) */
 export function ssaToAss(a: number) {
@@ -141,9 +158,13 @@ export function linePosition(d: SubDoc, e: SubEvent): V2 {
   let ovr = 0;
   const an = findTag(e.text, "an");
   if (an) ovr = int(an[0], ovr);
-  else { const a = findTag(e.text, "a"); if (a) ovr = ssaToAss(int(a[0], 2)); }
+  else {
+    const a = findTag(e.text, "a");
+    if (a) ovr = ssaToAss(int(a[0], 2));
+  }
   if (ovr > 0 && ovr <= 9) align = ovr;
-  const hor = (align - 1) % 3, vert = Math.trunc((align - 1) / 3);
+  const hor = (align - 1) % 3,
+    vert = Math.trunc((align - 1) / 3);
   const x = hor === 0 ? margin[0] : hor === 1 ? Math.trunc((res[0] + margin[0] - margin[1]) / 2) : res[0] - margin[1];
   const y = vert === 0 ? res[1] - margin[2] : vert === 1 ? Math.trunc(res[1] / 2) : margin[2];
   return { x, y };
@@ -155,7 +176,8 @@ export const lineOrigin = (e: SubEvent) => vecOrBad(findTag(e.text, "org"), 0, 1
 export function lineMove(e: SubEvent): { p1: V2; p2: V2; t1: number; t2: number } | null {
   const p = findTag(e.text, "move");
   if (!p) return null;
-  const p1 = vecOrBad(p, 0, 1), p2 = vecOrBad(p, 2, 3);
+  const p1 = vecOrBad(p, 0, 1),
+    p2 = vecOrBad(p, 2, 3);
   if (!p1 || !p2) return null;
   return { p1, p2, t1: int(p[4], 0), t2: int(p[5], 0) };
 }
@@ -173,7 +195,10 @@ export function setOverride(text: string, tag: PosTag, value: string): string {
   let inner = "";
   let at = first.a + 1;
   for (const t of first.tags) {
-    if (t.name === tag || (pair && t.name === pair)) { inner += text.slice(at, t.a); at = t.b; }
+    if (t.name === tag || (pair && t.name === pair)) {
+      inner += text.slice(at, t.a);
+      at = t.b;
+    }
   }
   inner += text.slice(at, first.b);
   return `{${inner}\\${tag}${value}${text.slice(first.b)}`;
@@ -192,7 +217,10 @@ export function shownAt(e: SubEvent, d: number, tVideo: number, fr: Framerate | 
 
 export type FeatKind = "start" | "end" | "org";
 export type Feat = {
-  key: string; kind: FeatKind; line: number; pos: V2;
+  key: string;
+  kind: FeatKind;
+  line: number;
+  pos: V2;
   /** เวลาของจุด ms นับจากเวลาเริ่มของบรรทัด (t1 t2 ของ \move) */
   time: number;
   /** ลำดับชั้นตอนชี้ทับกัน จุดตั้งต้นต่ำสุด จุดปลาย \move สูงสุด */
@@ -206,17 +234,41 @@ export function makeFeatures(d: SubDoc, lines: SubEvent[], lay: Lay): Feat[] {
   const out: Feat[] = [];
   for (const e of lines) {
     const mv = lineMove(e);
-    out.push({ key: featKey(e.id, "start"), kind: "start", line: e.id, pos: fromScript(linePosition(d, e), lay, res), time: mv ? mv.t1 : 0, layer: 0 });
-    if (mv) out.push({ key: featKey(e.id, "end"), kind: "end", line: e.id, pos: fromScript(mv.p2, lay, res), time: mv.t2, layer: 1 });
+    out.push({
+      key: featKey(e.id, "start"),
+      kind: "start",
+      line: e.id,
+      pos: fromScript(linePosition(d, e), lay, res),
+      time: mv ? mv.t1 : 0,
+      layer: 0,
+    });
+    if (mv)
+      out.push({
+        key: featKey(e.id, "end"),
+        kind: "end",
+        line: e.id,
+        pos: fromScript(mv.p2, lay, res),
+        time: mv.t2,
+        layer: 1,
+      });
     const org = lineOrigin(e);
-    if (org) out.push({ key: featKey(e.id, "org"), kind: "org", line: e.id, pos: fromScript(org, lay, res), time: 0, layer: -1 });
+    if (org)
+      out.push({
+        key: featKey(e.id, "org"),
+        kind: "org",
+        line: e.id,
+        pos: fromScript(org, lay, res),
+        time: 0,
+        layer: -1,
+      });
   }
   return out;
 }
 
 /** เมาส์อยู่บนจุดจับไหม (VisualDraggableFeature::IsMouseOver) สี่เหลี่ยม ±6 วงกลมรัศมี 6 สามเหลี่ยมหัวลง */
 export function overFeat(f: Feat, m: V2) {
-  const dx = m.x - f.pos.x, dy = m.y - f.pos.y;
+  const dx = m.x - f.pos.x,
+    dy = m.y - f.pos.y;
   if (f.kind === "start") return Math.abs(dx) < 6 && Math.abs(dy) < 6;
   if (f.kind === "end") return dx * dx + dy * dy < 36;
   if (dy < -10 || dy > 6) return false;
@@ -226,8 +278,13 @@ export function overFeat(f: Feat, m: V2) {
 
 /** จุดจับใต้เมาส์ ชั้นสูงกว่าชนะ ชั้นเท่ากันตัวหลังชนะ */
 export function hitFeat(feats: Feat[], m: V2): Feat | null {
-  let best: Feat | null = null, max = -Infinity;
-  for (const f of feats) if (overFeat(f, m) && f.layer >= max) { best = f; max = f.layer; }
+  let best: Feat | null = null,
+    max = -Infinity;
+  for (const f of feats)
+    if (overFeat(f, m) && f.layer >= max) {
+      best = f;
+      max = f.layer;
+    }
   return best;
 }
 
@@ -241,7 +298,11 @@ export function dragText(text: string, f: Feat, feats: Feat[], lay: Lay, res: [n
   const end = feats.find((x) => x.line === f.line && x.kind === "end");
   if (!start) return text;
   if (!end) return setOverride(text, "pos", pStr(toScript(start.pos, lay, res)));
-  return setOverride(text, "move", `(${vStr(toScript(start.pos, lay, res))},${vStr(toScript(end.pos, lay, res))},${start.time},${end.time})`);
+  return setOverride(
+    text,
+    "move",
+    `(${vStr(toScript(start.pos, lay, res))},${vStr(toScript(end.pos, lay, res))},${start.time},${end.time})`,
+  );
 }
 
 /** ย้ายบรรทัดไป d พิกัดสคริปต์ (ดับเบิลคลิกของสองเครื่องมือ) · fmt ตัวแปลงจุดเป็นข้อความ เครื่องมือกากบาทใช้ crossText เครื่องมือลากใช้ vStr */
@@ -249,16 +310,14 @@ export function shiftText(d: SubDoc, e: SubEvent, by: V2, fmt: (v: V2) => string
   let text = e.text;
   const mv = lineMove(e);
   if (mv) {
-    const a = fmt(add(mv.p1, by)), b = fmt(add(mv.p2, by));
+    const a = fmt(add(mv.p1, by)),
+      b = fmt(add(mv.p2, by));
     text = setOverride(text, "move", mv.t1 > 0 || mv.t2 > 0 ? `(${a},${b},${mv.t1},${mv.t2})` : `(${a},${b})`);
   } else text = setOverride(text, "pos", `(${fmt(add(linePosition(d, e), by))})`);
   const org = lineOrigin(e);
   if (org) text = setOverride(text, "org", `(${fmt(add(org, by))})`);
   return text;
 }
-
-/** ระยะที่ดับเบิลคลิกย้าย จุดที่ชี้ลบตำแหน่งของบรรทัดที่กำลังแก้ หรือจุดจับที่กดล่าสุด */
-export const dblDelta = (mouse: V2, from: V2) => sub(mouse, from);
 
 /** ปุ่มสลับ \move กับ \pos ของบรรทัดที่เลือก (VisualToolDrag::OnSubTool)
     มี \move เปลี่ยนเป็น \pos ที่จุดตั้งต้น · ไม่มี ใส่ \move อยู่กับที่ เวลาปัดเข้าขอบเฟรมตามเวลาเริ่มของบรรทัด */
@@ -273,4 +332,23 @@ export function togglePosMove(d: SubDoc, e: SubEvent, delay: number, fr: Framera
 }
 
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__subVisualLib = { fts, vStr, dStr, toScript, fromScript, crossText, linePosition, lineOrigin, lineMove, setOverride, makeFeatures, overFeat, hitFeat, dragText, shiftText, togglePosMove, ssaToAss };
+if (import.meta.env.DEV)
+  (window as unknown as Record<string, unknown>).__subVisualLib = {
+    fts,
+    vStr,
+    dStr,
+    toScript,
+    fromScript,
+    crossText,
+    linePosition,
+    lineOrigin,
+    lineMove,
+    setOverride,
+    makeFeatures,
+    overFeat,
+    hitFeat,
+    dragText,
+    shiftText,
+    togglePosMove,
+    ssaToAss,
+  };

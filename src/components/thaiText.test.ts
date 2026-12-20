@@ -1,21 +1,22 @@
-import { isValidElement } from "react";
-import { describe, expect, it } from "vitest";
+// ตัวตัดบรรทัดไทย วงเล็บกับเครื่องหมายหน้าเลขไม่ค้างตัวเดียวที่ขอบบรรทัด (BUGS ข้อ 835.3 844.3)
+import { isValidElement, type ReactNode } from "react";
+import { expect, test } from "vitest";
 import { keepNodes } from "./thaiText";
 
-/** ข้อความของกล่องที่ห้ามตัดบรรทัดข้างใน */
-const locked = (text: string) => {
-  let key = 0;
-  return keepNodes(text, () => key++)
-    .filter(isValidElement<{ children: string }>)
-    .map((node) => node.props.children);
+/** ข้อความของแต่ละชิ้น รอยต่อระหว่างชิ้นคือที่ที่บรรทัดขาดได้ */
+const pieces = (text: string) => {
+  let k = 0;
+  const textOf = (n: ReactNode): string =>
+    isValidElement<{ children: ReactNode }>(n) ? [n.props.children].flat().join("") : String(n);
+  return keepNodes(text, () => k++).map(textOf);
 };
 
-describe("ผูกตัวเลขกับคำข้าง ๆ", () => {
-  it.each(["−", "–", "+", "-"])("เครื่องหมาย %s อยู่ในกล่องเดียวกับตัวเลข บรรทัดไม่ขาดระหว่างกัน", (sign) => {
-    expect(locked(`(เสียง ${sign}120 ms)`).join("|")).toContain(`${sign}120 ms`);
-  });
+test("วงเล็บเปิดไม่ค้างท้ายบรรทัด วงเล็บปิดไม่ขึ้นต้นบรรทัด", () => {
+  const p = pieces("ใส่ดีเลย์จากคำสั่งไม่ได้ ตั้งเองในโปรแกรมเล่น (เสียง −120 ms, ซับ +500 ms)");
+  expect(p.join("")).toBe("ใส่ดีเลย์จากคำสั่งไม่ได้ ตั้งเองในโปรแกรมเล่น (เสียง −120 ms, ซับ +500 ms)");
+  expect(p.filter((x) => /[([“]$/.test(x) || /^[)\]”]/.test(x))).toEqual([]);
+});
 
-  it("เลขไม่มีเครื่องหมาย ล็อกเฉพาะคำที่ติดเลข ไม่ล็อกทั้งวลี", () => {
-    expect(locked("ผู้ทำแนะนำราว 256")).toEqual(["ราว 256"]);
-  });
+test("เครื่องหมายลบอยู่ติดตัวเลข", () => {
+  expect(pieces("เลื่อนเสียง −120 ms").filter((x) => /[−+]$/.test(x))).toEqual([]);
 });

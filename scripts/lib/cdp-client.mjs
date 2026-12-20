@@ -117,6 +117,8 @@ export async function connect({ guard = true } = {}) {
       const any = [...document.querySelectorAll(".book")].find((e) => e.getClientRects().length);
       let box = any?.parentElement;
       while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      // คลังเพิ่งโหลดหรือกำลังวาดใหม่ ยังไม่มีเรื่องนี้ รอก่อนไม่เกิน 5 วินาที แล้วค่อยเลื่อนหา (BUGS ข้อ 840.3)
+      for (let t = Date.now(); !seen() && Date.now() - t < 5000 && document.querySelectorAll('.book').length < 3; ) await new Promise((r) => setTimeout(r, 150));
       if (!box || seen()) return;
       for (let y = 0; y <= box.scrollHeight && !seen(); y += Math.max(200, box.clientHeight * 0.8)) {
         box.scrollTop = y;

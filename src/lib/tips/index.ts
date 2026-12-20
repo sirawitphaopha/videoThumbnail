@@ -43,12 +43,6 @@ export function fillTip(t: Tip, v: Record<string, unknown>): Tip {
   return out;
 }
 
-/** ไฟล์ทะเบียนที่เก็บรหัสนี้ */
-export function tipFileOf(id: string): string | null {
-  for (const [f, d] of Object.entries(TIP_FILES)) if (id in d) return f;
-  return null;
-}
-
 /** ข้อความทั้งไฟล์ทะเบียนแบบเดียวกับที่เก็บในโฟลเดอร์ (ย่อหน้าสองช่อง ขึ้นบรรทัดท้ายไฟล์) */
 export const tipFileText = (f: TipFile) => JSON.stringify(f, null, 2) + "\n";
 

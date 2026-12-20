@@ -419,7 +419,7 @@ T[90] = async (p, check) => {
   check("90 MP3 แบบ ABR ป้ายขึ้น ABR พร้อมบิตเรต ไม่ใช่ V2", r[0] === "MP3 ABR 192" && r[1] === "MP3 CBR 320" && r[2] === "MP3 V0", JSON.stringify(r));
 };
 T[93] = async (p, check) => {
-  const r = await mod(p, "/src/components/SubViewer.tsx", `return [m.cpsChars("ที่นี่ไม่มีใครรู้"), m.cpsChars("น้ำใจ ไม่เคยเปลี่ยน"), m.cpsChars("Hello world")];`);
+  const r = await mod(p, "/src/components/subviewer/TextView.tsx", `return [m.cpsChars("ที่นี่ไม่มีใครรู้"), m.cpsChars("น้ำใจ ไม่เคยเปลี่ยน"), m.cpsChars("Hello world")];`);
   // BUGS ข้อ 162.1 เปลี่ยนเป็นนับแบบ Aegisub สระอำนับรวมกับพยัญชนะด้วย น้ำใจ ไม่เคยเปลี่ยน ได้ 13 (เดิม 14)
   check("93 นับตัวอักษรต่อวินาทีไม่นับสระบนล่าง วรรณยุกต์ และเว้นวรรค", r[0] === 9 && r[1] === 13 && r[2] === 10, JSON.stringify(r));
   // ตัวดูซับตัวหนังสือยังวาดตารางได้หลังย้ายไป components/subviewer/ (ชุด 6 แบ่งไฟล์)
@@ -780,7 +780,7 @@ T[154] = async (p, check) => {
     r.crop > r.over && r.cropbar > r.crop && r.cropbar < r.viewer && r.thumb < r.viewer && r.thumb > r.cropbar && r.pad === r.pick, JSON.stringify(r));
 };
 T[156] = async (p, check) => {
-  const t = await SRC("src/styles/app/convert-panel.css"), g = await SRC("src/styles/app/graph.css"), gl = await SRC("src/styles/app/graph-layout.css");
+  const t = await SRC("src/styles/app/convert-panel.css"), g = (await SRC("src/styles/app/graph.css")) + (await SRC("src/styles/app/graph-zoom.css")), gl = (await SRC("src/styles/app/graph-layout.css")) + (await SRC("src/styles/app/graph-foot.css"));
   const n = (s, re) => (s.match(re) ?? []).length;
   const r = { ddgroup: n(t, /^\.menu \.ddgroup \{/gm), ddsub: n(t, /^\.menu \.ddsub \{/gm), plothead: n(g + gl, /^\.plothead \{/gm), agfoot: n(g + gl, /^\.agfoot \{/gm) };
   const cs = await p.evaluate(() => { const m = document.createElement("div"); m.className = "menu"; m.innerHTML = '<div class="ddgroup">ก</div><div class="ddsub">ข</div><div class="plothead"></div><div class="ddsub">ค</div>'; document.body.append(m);

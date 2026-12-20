@@ -5,21 +5,35 @@ import { useSyncExternalStore } from "react";
 
 export type IconSet = "lucide" | "classic";
 const KEY = "ms.iconSet";
-let current: IconSet = (() => { try { return localStorage.getItem(KEY) === "classic" ? "classic" : "lucide"; } catch { return "lucide"; } })();
+let current: IconSet = (() => {
+  try {
+    return localStorage.getItem(KEY) === "classic" ? "classic" : "lucide";
+  } catch {
+    return "lucide";
+  }
+})();
 const subs = new Set<() => void>();
 
 export function setIconSet(s: IconSet | undefined | null) {
   const next: IconSet = s === "classic" ? "classic" : "lucide";
   if (next === current) return;
   current = next;
-  try { localStorage.setItem(KEY, next); } catch { /* จำไม่ได้ ใช้ได้รอบนี้ */ }
+  try {
+    localStorage.setItem(KEY, next);
+  } catch {
+    /* จำไม่ได้ ใช้ได้รอบนี้ */
+  }
   subs.forEach((f) => f());
 }
 
-export function getIconSet(): IconSet {
-  return current;
-}
-
 export function useIconSet(): IconSet {
-  return useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb); }; }, () => current);
+  return useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => {
+        subs.delete(cb);
+      };
+    },
+    () => current,
+  );
 }

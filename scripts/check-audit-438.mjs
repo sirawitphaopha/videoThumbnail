@@ -71,7 +71,7 @@ check("ข้อ 21 ข้อความบนจอไม่ใช้ · ค�
 // ---------------------------------------------------------------- ข้อ 14 (อ่านซอร์ส Rust · ไฟดับจริงต้องลองบนคอม)
 // งานห่อเป็น MKV ส่งออก MP4 และรวมไฟล์ ต้องจด .partial ลงทะเบียนไฟล์ทำค้างพร้อมชื่อจริง และติดว่าเสร็จก่อนย้ายเข้าชื่อจริง
 // งานใส่ปกแบบไฟล์ใหม่แยกไป apply_new.rs ตอนแบ่ง apply.rs (BUGS ข้อ 456) ต่อกันตามลำดับที่ทำงาน · ชื่อตัวแปรในไฟล์ใหม่ไม่มี & (แก้ตัวตรวจตาม BUGS ข้อ 464)
-for (const [name, f] of [["ใส่ปก ห่อเป็น MKV ส่งออก MP4", ["src-tauri/src/cover/poster/apply_new.rs", "src-tauri/src/cover/poster/apply.rs"]], ["รวมไฟล์", ["src-tauri/src/merge/mod.rs"]]]) {
+for (const [name, f] of [["ใส่ปก ห่อเป็น MKV ส่งออก MP4", ["src-tauri/src/cover/poster/apply_new.rs", "src-tauri/src/cover/poster/apply.rs"]], ["รวมไฟล์", ["src-tauri/src/merge/apply.rs"]]]) {
   const t = f.map(rd).join("\n");
   const at = Math.max(t.indexOf("inflight::track(&partial, Some(&target)"), t.indexOf("inflight::track(partial, Some(target)"));
   const ready = t.indexOf("ready();", at);

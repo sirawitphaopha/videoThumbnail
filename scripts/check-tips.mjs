@@ -5,7 +5,7 @@
 import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync, readdirSync, statSync } from "fs";
-import { dirname, join, relative } from "path";
+import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -48,7 +48,7 @@ for (const f of SRC) {
 const missing = [...called].filter((id) => !REG[id]);
 check("ทุกรหัสที่โค้ดเรียก tip(\"…\") มีในทะเบียน", missing.length === 0, missing.join(" "));
 const unused = ids.filter((id) => !called.has(id) && !dyn.some((p) => id.startsWith(p)) && id !== "usePsdData.okMono");
-check("ทุกกล่องในทะเบียนมีโค้ดเรียกใช้ ไม่มีกล่องค้าง", unused.length === 0 || unused.every((id) => called.has(id)), unused.slice(0, 8).join(" "));
+check("ทุกกล่องในทะเบียนมีโค้ดเรียกใช้ ไม่มีกล่องค้าง", unused.every((id) => called.has(id)), unused.slice(0, 8).join(" "));
 // ป้ายตัวแปร ชื่อที่โค้ดเติมต้องตรงกับ vars ในทะเบียน
 const bad = [];
 for (const f of SRC) for (const m of code[f].matchAll(/fillTip\(tip\("([^"]+)"\), \{([^]*?)\}\)/g)) {
@@ -81,7 +81,7 @@ try {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   p.setDefaultTimeout(6000);
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto(URL); await p.waitForTimeout(2200);
+  await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
   const openSet = async (sec) => {
     await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า")?.click());
     await p.waitForSelector(`[data-setnav=${sec}]`); await p.click(`[data-setnav=${sec}]`); await p.waitForTimeout(450);

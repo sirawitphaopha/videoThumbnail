@@ -1,0 +1,82 @@
+// ลายนิ้วมือของโค้ดที่เทสผ่านแล้ว ใช้กันสร้างตัวติดตั้งก่อนเทสจบ (BUGS ข้อ 848) · เรียกจาก scripts/tested.mjs
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// ทุกอย่างที่เข้าไปอยู่ในตัวโปรแกรม หรือทำให้ผลเทสเปลี่ยน
+const PATHS = [
+  "src",
+  "public",
+  "*.html",
+  "package.json",
+  "package-lock.json",
+  "*.config.ts",
+  "tsconfig*.json",
+  "test-data",
+  ".cargo",
+  "src-tauri/src",
+  "src-tauri/crates",
+  "src-tauri/data",
+  "src-tauri/capabilities",
+  "src-tauri/icons",
+  "src-tauri/build.rs",
+  "src-tauri/Cargo.toml",
+  "src-tauri/Cargo.lock",
+  "src-tauri/clippy.toml",
+  "src-tauri/tauri.conf.json",
+];
+// ตัวเลขในหน้าบรรทัดโค้ด line-stats.mjs เขียนใหม่ทุกครั้งที่สร้างโปรแกรม ไม่ใช่การแก้โค้ด
+const MADE_BY_BUILD = new Set(["src/generated/lineStats.json", "src/pages/settings/lines/fmtStatus.json"]);
+
+export const stampFile = (root) => join(root, "src-tauri/target/tested.json");
+
+/** ลายนิ้วมือรายไฟล์ รวมไฟล์ใหม่ที่ยังไม่อยู่ใน git · ตัวจบบรรทัดต่างกันอย่างเดียวถือว่าเหมือนเดิม */
+export function fingerprint(root) {
+  const out = execFileSync(
+    "git",
+    [
+      "-c",
+      "core.quotepath=false",
+      "ls-files",
+      "-z",
+      "-co",
+      "--exclude-standard",
+      "--",
+      ...PATHS.map((p) => `:(glob)${p}`),
+      ...PATHS.map((p) => `:(glob)${p}/**`),
+    ],
+    { cwd: root, encoding: "utf8", maxBuffer: 64e6, windowsHide: true },
+  );
+  const files = {};
+  for (const f of [...new Set(out.split("\0"))].sort()) {
+    if (!f || MADE_BY_BUILD.has(f) || !existsSync(join(root, f))) continue;
+    const text = readFileSync(join(root, f)).toString("latin1").replaceAll("\r\n", "\n");
+    files[f] = createHash("sha256").update(text, "latin1").digest("hex");
+  }
+  return files;
+}
+
+/** ไฟล์ที่แก้ เพิ่ม หรือหายไป ระหว่างลายนิ้วมือสองชุด */
+export const changed = (before, now) =>
+  [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((f) => before[f] !== now[f]).sort();
+
+export function save(root, stamp) {
+  mkdirSync(dirname(stampFile(root)), { recursive: true });
+  writeFileSync(stampFile(root), JSON.stringify(stamp));
+}
+
+/** สร้างตัวติดตั้งได้ไหม · ok กับเหตุผลที่ไม่ได้ · files คือไฟล์ที่เปลี่ยนหลังเทสผ่าน */
+export function verdict(root) {
+  let stamp;
+  try {
+    stamp = JSON.parse(readFileSync(stampFile(root), "utf8"));
+  } catch {
+    return { ok: false, why: "ยังไม่เคยรันเทสทั้งชุดบนเครื่องนี้", files: [] };
+  }
+  if (!stamp.passed) return { ok: false, why: `เทสรอบล่าสุดยังไม่ผ่าน หรือหยุดกลางทาง (เริ่ม ${stamp.at})`, files: [] };
+  const files = changed(stamp.files, fingerprint(root));
+  return files.length
+    ? { ok: false, why: `มีไฟล์เปลี่ยนหลังเทสผ่านเมื่อ ${stamp.at}`, files }
+    : { ok: true, why: `เทสผ่านเมื่อ ${stamp.at} โค้ดไม่เปลี่ยนหลังจากนั้น`, files };
+}

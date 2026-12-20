@@ -17,7 +17,7 @@ const lab = rd("src/lib/ctxLabels.ts");
 const KEYS = JSON.parse(rd("src/lib/ctxLabels.json"));
 const MENUS = ["src/pages/shelf/MovieMenu.tsx", "src/pages/watch/WatchMenu.tsx", "src/pages/graph/graphMenus.tsx", "src/pages/link/linkMenu.tsx", "src/pages/check/checkMenu.tsx",
   "src/pages/gallery/galleryMenu.tsx", "src/pages/framegrab/GrabParts.tsx", "src/pages/framegrab/RestPeek.tsx", "src/pages/framegrab/RestViewer.tsx", "src/pages/shelf/DetailFrames.tsx", "src/components/saveMenu.tsx",
-  "src/components/menuItems.tsx", "src/pages/shelf/FolderMenu.tsx", "src/pages/shelf/SortMenu.tsx", "src/pages/shelf/JavActressesView.tsx", "src/pages/shelf/watchItems.tsx", "src/lib/ctxMenus.ts",
+  "src/components/menuItems.tsx", "src/pages/shelf/FolderMenu.tsx", "src/pages/shelf/SortMenu.tsx", "src/pages/shelf/JavActressesView.tsx", "src/pages/shelf/watchItems.tsx", "src/lib/ctxMenuList.ts",
   "src/pages/shelf/JavTagChips.tsx"]; // เมนูชิปแท็ก BUGS ข้อ 584.145
 const code = Object.fromEntries(MENUS.map((f) => [f, rd(f)]));
 check("ไฟล์กลางมีชื่อข้อตั้งแต่ 115 ชื่อ", Object.keys(KEYS).length >= 115, String(Object.keys(KEYS).length));
@@ -35,7 +35,7 @@ const dup = Object.entries(byText).filter(([, ks]) => ks.length > 1);
 check("ชื่อเดียวกันใช้รหัสเดียว ไม่มีข้อความซ้ำสองรหัส แก้ที่เดียวเปลี่ยนทุกเมนู", dup.length === 0, dup.map(([v, ks]) => `${v}=${ks.join(",")}`).join(" | "));
 // ตัวอย่างที่พี่กันยก ข้อ MediaInfo ของชั้นวางกับทะเบียนหน้าตั้งค่าใช้รหัสเดียวกัน
 const infoKey = byText["MediaInfo"]?.[0];
-check("ข้อ MediaInfo ในเมนูชั้นวางกับทะเบียนหน้าตั้งค่าใช้รหัสเดียวกัน", !!infoKey && code["src/pages/shelf/MovieMenu.tsx"].includes(`L("${infoKey}")`) && code["src/lib/ctxMenus.ts"].includes(`L("${infoKey}")`), String(infoKey));
+check("ข้อ MediaInfo ในเมนูชั้นวางกับทะเบียนหน้าตั้งค่าใช้รหัสเดียวกัน", !!infoKey && code["src/pages/shelf/MovieMenu.tsx"].includes(`L("${infoKey}")`) && code["src/lib/ctxMenuList.ts"].includes(`L("${infoKey}")`), String(infoKey));
 const ph = Object.entries(KEYS).filter(([, v]) => /\{\w+\}/.test(v)).map(([k]) => k);
 const phOk = ph.every((k) => MENUS.some((f) => new RegExp(`L\\("${k}", \\{`).test(code[f])));
 check("ชื่อที่มีป้ายตัวแปรทุกตัวเรียกพร้อมค่า", phOk, ph.join(" "));
@@ -44,7 +44,7 @@ check("ตัวช่วย L เติมค่าลงป้ายตัว�
 // เมนูที่ใช้แต่ละชื่อ แท็บชื่อข้อแสดงไว้ เป็นแผนที่ว่าชื่อนี้ขึ้นที่ไหน · node scripts/check-ctx-labels.mjs --update เขียนไฟล์ใหม่
 const NAME = { MovieMenu: "ชั้นวาง", WatchMenu: "หน้าดูหนัง", graphMenus: "กราฟเสียง", linkMenu: "จับคู่ปก", checkMenu: "ตรวจไฟล์", galleryMenu: "คลังภาพ", GrabParts: "หน้าเฟรม",
   RestPeek: "ภาพขยายหน้าเฟรม", RestViewer: "ภาพขยายหน้าเฟรม", DetailFrames: "แผงขวาชั้นวาง", saveMenu: "เมนูบันทึกภาพ", menuItems: "เมนูภาพทุกหน้า", FolderMenu: "เมนูโฟลเดอร์", SortMenu: "เมนูเรียงและกรอง",
-  JavActressesView: "นักแสดงที่ชอบ", watchItems: "ชั้นวาง", ctxMenus: "ช่องติ๊กหน้าตั้งค่า", JavTagChips: "ชิปแท็กคลังหนังผู้ใหญ่" };
+  JavActressesView: "นักแสดงที่ชอบ", watchItems: "ชั้นวาง", ctxMenuList: "ช่องติ๊กหน้าตั้งค่า", JavTagChips: "ชิปแท็กคลังหนังผู้ใหญ่" };
 const usesNow = {};
 for (const k of Object.keys(KEYS)) usesNow[k] = [...new Set(MENUS.filter((f) => new RegExp(`\\bL\\("${k}"`).test(code[f])).map((f) => NAME[f.split("/").pop().replace(/\.tsx?$/, "")]))];
 const usesTxt = JSON.stringify(usesNow, null, 2) + "\n";
@@ -69,7 +69,7 @@ if (!process.argv.includes("--no-ui")) {
   try {
     const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); p.setDefaultTimeout(6000);
     const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-    await p.goto(URL); await p.waitForTimeout(2200);
+    await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
     const nav = (t) => p.evaluate((t) => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === t)?.click(), t);
     const openTab = async () => { await nav("ตั้งค่า"); await p.waitForSelector("[data-setnav=ctxmenu]"); await p.click("[data-setnav=ctxmenu]"); await p.waitForTimeout(300);
       await p.evaluate(() => [...document.querySelectorAll("[data-ctxtabs] button")].find((x) => x.textContent.trim() === "ชื่อข้อ")?.click()); await p.waitForTimeout(300); };

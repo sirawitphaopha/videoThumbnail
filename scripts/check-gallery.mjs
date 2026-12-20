@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
-await p.goto(URL); await p.waitForTimeout(2200);
+await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
 await p.evaluate(() => {
   localStorage.removeItem("ms.galLayout");
   const ti = window.__TAURI_INTERNALS__, orig = ti.invoke.bind(ti);

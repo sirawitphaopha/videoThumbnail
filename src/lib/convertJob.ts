@@ -4,7 +4,15 @@
    หยุดทั้งคิว = สั่งหยุดไฟล์ที่กำลังทำ แล้วไม่เรียกไฟล์ถัดไป ไฟล์ที่ยังไม่เริ่มรออยู่ในคิวเหมือนเดิม */
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { convertApi, inApp, type ApplyProblem, type AudioFile, type ConvProgress, type ConvResult, type EncodeSpec } from "./api";
+import {
+  convertApi,
+  inApp,
+  type ApplyProblem,
+  type AudioFile,
+  type ConvProgress,
+  type ConvResult,
+  type EncodeSpec,
+} from "./api";
 
 export type QState = "wait" | "work" | "done" | "fail" | "stop";
 export type QItem = {
@@ -42,9 +50,24 @@ export type ConvQueue = {
 
 const ALL_KEY = "ms.convAll";
 /** ค่าตั้งต้นของคิว FLAC Level 5 ตัวต้นฉบับ (ไม่เสียคุณภาพ ไม่ว่าไฟล์ต้นทางเป็นอะไร) · แคลร์ตั้ง */
-const DEFAULT_SPEC: EncodeSpec = { codec: "flac", encoder: "native", channels: null, bits: null, rate: null, gain: 0, loudnorm: false, speed: null, p: { level: 5, threads: 4, verify: "On", block: "Auto" } };
+const DEFAULT_SPEC: EncodeSpec = {
+  codec: "flac",
+  encoder: "native",
+  channels: null,
+  bits: null,
+  rate: null,
+  gain: 0,
+  loudnorm: false,
+  speed: null,
+  p: { level: 5, threads: 4, verify: "On", block: "Auto" },
+};
 function loadAll(): EncodeSpec {
-  try { const v = JSON.parse(localStorage.getItem(ALL_KEY) ?? "null"); if (v && typeof v.codec === "string") return v; } catch { /* ใช้ค่าตั้งต้น */ }
+  try {
+    const v = JSON.parse(localStorage.getItem(ALL_KEY) ?? "null");
+    if (v && typeof v.codec === "string") return v;
+  } catch {
+    /* ใช้ค่าตั้งต้น */
+  }
   return DEFAULT_SPEC;
 }
 
@@ -59,11 +82,16 @@ function set(patch: Partial<ConvQueue>) {
 function patchItem(id: string, patch: Partial<QItem>) {
   set({ items: q.items.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
 }
-export function getConvQueue() {
-  return q;
-}
 export function useConvQueue() {
-  return useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb); }; }, () => q);
+  return useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => {
+        subs.delete(cb);
+      };
+    },
+    () => q,
+  );
 }
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -74,7 +102,19 @@ export function addFiles(paths: string[], unique = false, track = 0) {
   const add: QItem[] = [];
   for (const p of paths) {
     if (unique && q.items.some((x) => same(x.path, p) && x.track === track && x.state === "wait")) continue;
-    add.push({ id: `q${++seq}`, path: p, track, file: null, bad: null, spec: q.all, state: "wait", picked: true, progress: null, result: null, problem: null });
+    add.push({
+      id: `q${++seq}`,
+      path: p,
+      track,
+      file: null,
+      bad: null,
+      spec: q.all,
+      state: "wait",
+      picked: true,
+      progress: null,
+      result: null,
+      problem: null,
+    });
   }
   if (!add.length) return;
   set({ items: [...q.items, ...add] });
@@ -93,18 +133,35 @@ function pumpProbe() {
     const it = probeQ.shift()!;
     if (!q.items.some((x) => x.id === it.id)) continue;
     probing++;
-    convertApi.probe(it.path, it.track).then(async (f) => {
-      patchItem(it.id, { file: f, thumb: f.cover ? undefined : null });
-      // ปกที่ probe อ่านไว้แล้วไม่ต้องอ่านไฟล์ซ้ำ และขอรูปเล็ก 96 จุดพอสำหรับแถวคิวที่แสดง 40 จุด (AUDIT ข้อ 24 114)
-      if (f.cover) await convertApi.cover(it.path, f.cover, 96).then((c) => patchItem(it.id, { thumb: c?.url ?? null }), () => patchItem(it.id, { thumb: null }));
-    }, (e) => patchItem(it.id, { bad: String(e), state: "fail" })).finally(() => { probing--; pumpProbe(); });
+    convertApi
+      .probe(it.path, it.track)
+      .then(
+        async (f) => {
+          patchItem(it.id, { file: f, thumb: f.cover ? undefined : null });
+          // ปกที่ probe อ่านไว้แล้วไม่ต้องอ่านไฟล์ซ้ำ และขอรูปเล็ก 96 จุดพอสำหรับแถวคิวที่แสดง 40 จุด (AUDIT ข้อ 24 114)
+          if (f.cover)
+            await convertApi.cover(it.path, f.cover, 96).then(
+              (c) => patchItem(it.id, { thumb: c?.url ?? null }),
+              () => patchItem(it.id, { thumb: null }),
+            );
+        },
+        (e) => patchItem(it.id, { bad: String(e), state: "fail" }),
+      )
+      .finally(() => {
+        probing--;
+        pumpProbe();
+      });
   }
 }
 if (import.meta.env.DEV) (window as unknown as { __probeLive: () => number }).__probeLive = () => probing;
 
 /** ตั้งทีเดียวทั้งคิว · ใช้กับทุกไฟล์ที่ยังไม่เริ่ม (รอคิว ไม่สำเร็จ หยุดแล้ว) และไฟล์ที่เพิ่มต่อจากนี้ */
 export function setAll(spec: EncodeSpec) {
-  try { localStorage.setItem(ALL_KEY, JSON.stringify(spec)); } catch { /* จำไม่ได้ก็ใช้ค่านี้ไปก่อน */ }
+  try {
+    localStorage.setItem(ALL_KEY, JSON.stringify(spec));
+  } catch {
+    /* จำไม่ได้ก็ใช้ค่านี้ไปก่อน */
+  }
   set({ all: spec, items: q.items.map((x) => (x.state === "work" || x.state === "done" ? x : { ...x, spec })) });
 }
 export function setItemSpec(id: string, spec: EncodeSpec) {
@@ -120,7 +177,11 @@ export function removeItem(id: string) {
   if (!it || it.state === "work") return;
   // แถวที่ทำไปแล้วในรอบนี้เอาออก ตัวนับรอบต้องลดตาม ไม่งั้นบอกจำนวนเพี้ยน
   const inRun = q.runIds.includes(id);
-  set({ items: q.items.filter((x) => x.id !== id), runIds: q.runIds.filter((x) => x !== id), runDone: inRun && it.state !== "wait" ? Math.max(0, q.runDone - 1) : q.runDone });
+  set({
+    items: q.items.filter((x) => x.id !== id),
+    runIds: q.runIds.filter((x) => x !== id),
+    runDone: inRun && it.state !== "wait" ? Math.max(0, q.runDone - 1) : q.runDone,
+  });
 }
 /** ติ๊กหรือเอาติ๊กออกทีละแถว */
 export function setPicked(id: string, picked: boolean) {
@@ -136,7 +197,8 @@ export function clearDone() {
 /** ลองไฟล์ที่ไม่สำเร็จหรือหยุดไว้ใหม่ (ไฟล์ที่อ่านไม่ได้ลองไม่ได้) */
 export function retry(id: string) {
   const it = q.items.find((x) => x.id === id);
-  if (it && !it.bad && (it.state === "fail" || it.state === "stop")) patchItem(id, { state: "wait", problem: null, progress: null });
+  if (it && !it.bad && (it.state === "fail" || it.state === "stop"))
+    patchItem(id, { state: "wait", problem: null, progress: null });
 }
 
 /** เริ่มแปลงทีละไฟล์ตามลำดับ · ไม่ส่ง ids ทำไฟล์ที่ติ๊กไว้ · ส่ง ids ทำเฉพาะแถวนั้น (ปุ่มแปลงของแถว)
@@ -144,7 +206,10 @@ export function retry(id: string) {
 export async function startQueue(ids?: string[]) {
   const want = ids ?? q.items.filter((x) => x.state === "wait" && x.picked).map((x) => x.id);
   if (!want.length) return;
-  if (q.running) { set({ runIds: [...q.runIds, ...want.filter((x) => !q.runIds.includes(x))] }); return; }
+  if (q.running) {
+    set({ runIds: [...q.runIds, ...want.filter((x) => !q.runIds.includes(x))] });
+    return;
+  }
   set({ running: true, stopping: false, runIds: want, runDone: 0 });
   recancelled = null;
   try {
@@ -152,15 +217,35 @@ export async function startQueue(ids?: string[]) {
       if (q.stopping) break;
       const next = q.items.find((x) => x.state === "wait" && q.runIds.includes(x.id));
       if (!next) break;
-      if (!next.file && !next.bad) { await new Promise((r) => setTimeout(r, 150)); continue; }
-      if (next.bad) { patchItem(next.id, { state: "fail" }); set({ runDone: q.runDone + 1 }); continue; }
-      patchItem(next.id, { state: "work", progress: { id: next.id, percent: 0, eta: null, phase: "กำลังเริ่ม" }, problem: null, result: null });
+      if (!next.file && !next.bad) {
+        await new Promise((r) => setTimeout(r, 150));
+        continue;
+      }
+      if (next.bad) {
+        patchItem(next.id, { state: "fail" });
+        set({ runDone: q.runDone + 1 });
+        continue;
+      }
+      patchItem(next.id, {
+        state: "work",
+        progress: { id: next.id, percent: 0, eta: null, phase: "กำลังเริ่ม" },
+        problem: null,
+        result: null,
+      });
       try {
-        const r = await convertApi.one({ id: next.id, path: next.path, spec: next.spec, outDir: q.outDir, track: next.track });
+        const r = await convertApi.one({
+          id: next.id,
+          path: next.path,
+          spec: next.spec,
+          outDir: q.outDir,
+          track: next.track,
+        });
         patchItem(next.id, { state: "done", result: r, progress: null });
         set({ runDone: q.runDone + 1 });
       } catch (e) {
-        const p = (e && typeof e === "object" && "kind" in e ? e : { kind: "other", title: "แปลงไม่สำเร็จ", detail: [String(e)] }) as ApplyProblem;
+        const p = (
+          e && typeof e === "object" && "kind" in e ? e : { kind: "other", title: "แปลงไม่สำเร็จ", detail: [String(e)] }
+        ) as ApplyProblem;
         patchItem(next.id, { state: p.kind === "cancelled" ? "stop" : "fail", problem: p, progress: null });
         if (p.kind === "cancelled") break;
         set({ runDone: q.runDone + 1 });
@@ -187,7 +272,10 @@ export function onConvProgress(p: ConvProgress) {
   const it = q.items.find((x) => x.id === p.id);
   if (!it || it.state !== "work") return;
   patchItem(it.id, { progress: p });
-  if (q.stopping && recancelled !== it.id) { recancelled = it.id; convertApi.cancel().catch(() => {}); }
+  if (q.stopping && recancelled !== it.id) {
+    recancelled = it.id;
+    convertApi.cancel().catch(() => {});
+  }
 }
 
 if (inApp) {

@@ -42,7 +42,7 @@ const b = await chromium.launch();
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto(URL); await p.waitForTimeout(2200);
+  await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
   const nav = (l) => p.evaluate((l) => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === l)?.click(), l);
   // 84 ตัวตัดสินว่าต้องถามก่อนบันทึกไหม
   const rd84 = await p.evaluate(() => { const f = window.__hdrLib.richDecide, deep = { hdr: false, deep: true, bits: 10 }; return { on: f(deep, "png", undefined, true), off: f(deep, "png", undefined, false), jpg: f(deep, "jpg", undefined, true), sdr: f({ hdr: false, deep: false }, "png", undefined, true) }; });

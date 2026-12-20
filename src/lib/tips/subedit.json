@@ -528,9 +528,9 @@
       ]
     ],
     "r": "ไม่แน่ใจว่าเลื่อนเท่าไหร่ ลองฟังบรรทัดแรกบนคลื่นเสียงก่อน แล้วเลิกทำได้ทีเดียว",
-    "src": "src/components/subedit/CmdDialogs.tsx",
+    "src": "src/components/subedit/cmd/ShiftDialog.tsx",
     "uses": [
-      "src/components/subedit/CmdDialogs.tsx"
+      "src/components/subedit/cmd/ShiftDialog.tsx"
     ]
   },
   "CmdDialogs.POST_TIP": {
@@ -565,9 +565,9 @@
       ]
     ],
     "r": "ค่าตั้งต้นเป็นของ Aegisub ใช้ได้กับซับหนังทั่วไป",
-    "src": "src/components/subedit/CmdDialogs.tsx",
+    "src": "src/components/subedit/cmd/PostDialog.tsx",
     "uses": [
-      "src/components/subedit/CmdDialogs.tsx"
+      "src/components/subedit/cmd/PostDialog.tsx"
     ]
   },
   "CmdDialogs.MODE_TIP": {
@@ -596,9 +596,9 @@
       ]
     ],
     "r": "ใช้มีคำนี้เป็นหลัก",
-    "src": "src/components/subedit/CmdDialogs.tsx",
+    "src": "src/components/subedit/cmd/SelectDialog.tsx",
     "uses": [
-      "src/components/subedit/CmdDialogs.tsx"
+      "src/components/subedit/cmd/SelectDialog.tsx"
     ]
   },
   "CmdDialogs.FIND_TIP": {
@@ -627,9 +627,9 @@
       ]
     ],
     "r": "ลองกดค้นต่อไปดูทีละจุดก่อนกดแทนที่ทั้งหมด",
-    "src": "src/components/subedit/CmdDialogs.tsx",
+    "src": "src/components/subedit/cmd/FindDialog.tsx",
     "uses": [
-      "src/components/subedit/CmdDialogs.tsx"
+      "src/components/subedit/cmd/FindDialog.tsx"
     ]
   },
   "ToolDialogs.RES_TIP": {

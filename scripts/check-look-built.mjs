@@ -27,6 +27,7 @@ await nav("ชั้นวางหนัง");
 check("ตัวจริงเปิดจาก tauri.localhost ใช้กติกาความปลอดภัยจริง", (await q("return location.host;")) === "tauri.localhost", await q("return location.host;"));
 
 /* ---------- ปุ่มขยายอ่านสีมุมรูปผ่าน asset ---------- */
+await waitFor(`return !!document.querySelector('.book[data-movie="Harbor Lights (2021)"]');`, 15000);
 await c.book("Harbor Lights (2021)"); await sleep(800);
 const big = await q(`const im = document.querySelector('.dpbig img'), b = document.querySelector('.dpbig [data-bigbtn]'); return { src: im?.src.slice(0, 40), loaded: im?.naturalWidth > 0, style: b?.getAttribute('style') ?? '' };`);
 check("รูปในแผงขวาโหลดได้ใต้ CSP", big.loaded, big.src);

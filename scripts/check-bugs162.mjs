@@ -23,15 +23,8 @@ const clickText = (p, text, sel = "button,[role=tab],a") => p.evaluate(([t, s]) 
   if (!hit) throw new Error("ไม่เจอปุ่ม " + t);
   hit.click();
 }, [text, sel]);
-const pick = (p, path) => p.evaluate((x) => { window.__pickNext = x; }, path);
 /** สลับคำตอบของคำสั่งในระบบจำลอง · body เป็นฟังก์ชัน async ได้ตัวแปร a · เรียกตัวเดิมด้วย await window.__fxOverBase.<คำสั่ง>(a) */
 const over = (p, cmd, body) => p.evaluate(([c, b]) => { const AF = Object.getPrototypeOf(async function () {}).constructor; (window.__fxOver ??= {})[c] = new AF("a", b); }, [cmd, body]);
-/** สลับคำตอบตั้งแต่ก่อนหน้าโหลด (คำสั่งที่โปรแกรมเรียกตอนเปิด) แล้วโหลดหน้าใหม่ */
-const overBoot = async (p, cmd, body) => {
-  await p.addInitScript(([c, b]) => { const AF = Object.getPrototypeOf(async function () {}).constructor; (window.__fxOver ??= {})[c] = new AF("a", b); }, [cmd, body]);
-  await p.reload(); await p.waitForSelector("[data-navbar]"); await wait(p, 1500);
-};
-const text = (p, sel) => p.evaluate((s) => document.querySelector(s)?.innerText ?? null, sel);
 const wait = (p, ms) => p.waitForTimeout(ms);
 /** เรียกฟังก์ชันจากไฟล์ ts ในหน้า · fn เป็นข้อความ body ที่ได้ตัวแปร m (โมดูล) กับ a (ค่าที่ส่ง) */
 const mod = (p, file, body, arg) => p.evaluate(async ([f, b, a]) => new Function("m", "a", b)(await import(f), a), [file, body, arg]);
@@ -69,12 +62,11 @@ T[1] = async (p, check) => {
   check("162.1 สระบน สระล่าง วรรณยุกต์ สระอำ นับรวมกับพยัญชนะ ที่ 1 เที่ยว 4 น้ำใจ 3 แบบ Aegisub", r.thi === 1 && r.tiao === 4 && r.nam === 3, JSON.stringify(r));
   check("162.1 ไม่นับวรรคตอนกับช่องว่าง ไป!? ไหน... (ครับ) ได้ 8 Hello, world. ได้ 10", r.punct === 8 && r.en === 10 && r.mixed === 6, JSON.stringify(r));
   check("162.1 ตัวต่อวินาทีของหน้าแก้ซับไม่นับแท็กกับตัวขึ้นบรรทัด ที่นี่ เที่ยว ใน 1 วินาทีได้ 6", r.cps === 6, JSON.stringify(r));
-  const v = await mod(p, "/src/components/SubViewer.tsx", `return [m.cpsChars("ที่นี่ไม่มีใครรู้"), m.cpsChars("น้ำใจ ไม่เคยเปลี่ยน!")];`);
+  const v = await mod(p, "/src/components/subviewer/TextView.tsx", `return [m.cpsChars("ที่นี่ไม่มีใครรู้"), m.cpsChars("น้ำใจ ไม่เคยเปลี่ยน!")];`);
   check("162.1 ตัวดูซับใช้ตัวนับเดียวกัน ที่นี่ไม่มีใครรู้ 9 น้ำใจ ไม่เคยเปลี่ยน! 13", v[0] === 9 && v[1] === 13, JSON.stringify(v));
   // ช่องตัวต่อวินาทีใต้ช่องพิมพ์กับคอลัมน์ในตารางใช้ตัวนับใหม่
   await subEdit(p);
   const ui = await p.evaluate(async () => {
-    const m = await import("/src/lib/subText.ts");
     const row = document.querySelector("[data-se-grid] tbody tr.sel, [data-se-grid] tbody tr[aria-selected=true]") ?? document.querySelector("[data-se-grid] tbody tr");
     return { box: document.querySelector("[data-se-cps]")?.innerText ?? null, row: !!row };
   });

@@ -37,8 +37,8 @@ check("ข้อ 65 ตัวช่วยเทียบกับข้อคว
 check("ข้อ 65 PaddleOCR ขนาดที่ระบุผ่าน tidy_free เหมือนตัวหลัก", slice(ses, 'if let Some(size) = h.strip_prefix("paddle:")', "\n        }").includes(".map(|x| tidy_free(&x.0))"), null);
 const own = rd(R + "ocr/ownocr.rs") + rd(R + "ocr/ownocr_thai.rs");
 check("ข้อ 66 สระอาที่นิคหิตตามหลังรวมเป็นสระอำ ทั้งมีและไม่มีวรรณยุกต์", slice(own, "pub fn normalize_thai", "\n}").includes("if c[i] == '\\u{e32}' {") && slice(own, "pub fn normalize_thai", "\n}").includes("(Some(t), Some('\\u{e4d}')) if tone(t) => Some((Some(t), 3)),"), null);
-const job = rd("src/lib/ocrJob.ts");
-check("ข้อ 67 กดหยุดแล้วไม่เปิดหน้าต่างสอนอีก ตอบหยุดให้ Rust เอง", slice(job, "async function readOne(", "\n}").includes('if (j.stopping) { await ocrApi.teach({ kind: "stop" }, j.cfg); return false; }'), null);
+const job = ["ocrJob", "ocr/rows", "ocr/state"].map((f) => rd(`src/lib/${f}.ts`)).join("\n"); // แบ่งไฟล์แล้ว อ่านต่อกัน (BUGS ข้อ 841)
+check("ข้อ 67 กดหยุดแล้วไม่เปิดหน้าต่างสอนอีก ตอบหยุดให้ Rust เอง", slice(job, "async function readOne(", "\n}").replace(/\s+/g, " ").includes('if (j.stopping) { await ocrApi.teach({ kind: "stop" }, j.cfg); return false; }'), null);
 // ข้อ 68 รัน setRowText จริงกับสถานะจำลอง
 const rows = [{ state: "wait", text: "", edited: false }, { state: "fail", text: "", edited: false, error: "x" }, { state: "work", text: "", edited: false }, { state: "done", text: "a", edited: false }];
 const J = { rows, running: false };

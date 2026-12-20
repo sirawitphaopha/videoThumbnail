@@ -22,7 +22,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::app::outfile::{
     ApplyProblem, Counts, Run, StreamInfo, cancelled, count, drive_letter, duration_of, eta, fail,
-    ffprobe_json, finish_output, fmt_gb, free_space, has_attached_pic, kind_word, mkv_attachments,
+    ffprobe_json, finish_output, free_space, has_attached_pic, kind_word, mkv_attachments,
     not_in_use, run_live, scopeguard, streams_of,
 };
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
@@ -219,7 +219,9 @@ pub use apply::*;
 mod apply_cover;
 use apply_cover::{ApplyJob, replace_cover};
 mod apply_new;
-use apply_new::make_new;
+mod attached;
+mod precheck;
+pub(crate) use precheck::{mp4_refusal, new_target, target_problem};
 /// แผนแก้ไฟล์แนบ (AUDIT-2026-12-12 ข้อ 81) กับปกเดิมที่เก็บไว้ (ข้อ 77)
 mod cover_plan;
 mod folder;
@@ -229,12 +231,22 @@ pub use folder::*;
 pub use picture::*;
 pub mod oldcover;
 pub use oldcover::*;
+mod oldcover_files;
+pub(crate) use oldcover_files::*;
+mod oldcover_list;
+pub use oldcover_list::*;
 
 #[cfg(test)]
 mod name_tests;
 
 #[cfg(test)]
 mod state_tests;
+
+/// ลองกับไฟล์หนังสั้นที่สร้างเอง (BUGS ข้อ 840.5)
+#[cfg(test)]
+mod apply_tests;
+#[cfg(test)]
+mod oldcover_files_tests;
 
 #[cfg(test)]
 #[path = "cover_plan_tests.rs"]

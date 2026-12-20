@@ -13,27 +13,52 @@ import { lineRun } from "./lineRun";
 import { lineFind } from "./lineFind";
 import { lineMenus } from "./lineMenus";
 import { lineDialogs } from "./lineDialogs";
+import type { Ln0 } from "./lineCtx";
 
 /** ชนิดของค่าที่หน้าแก้ซับส่งมากับคำสั่งของแถบปุ่มย่อ ย้ายไป lineData.ts ส่งต่อจากที่เดิม */
-export type { LineCtx, ToolCmd } from "./lineData";
+export type { LineCtx } from "./lineData";
+
+/** ยังไม่มีเอกสาร ทุกคำสั่งว่าง */
+const NONE = {
+  bar: null,
+  note: null,
+  dialogs: null,
+  hotkeys: [] as Hotkey[],
+  split: () => {},
+  join: () => {},
+  insertAfter: () => {},
+  tools: null,
+};
 
 /** คำสั่งของบรรทัดทั้งหมด · คืนแถบปุ่ม หน้าต่าง และคีย์ลัดให้หน้าแก้ซับ */
 export function useLineCmds(c: LineCtx) {
   const c0 = useLineState(c);
-  const { setDlg, setFind, setFopts, setRepl } = c0;
-  // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ · ยังไม่มีเอกสาร ตัวแปรข้างล่างยังไม่ถูกสร้าง จึงต้องเช็กก่อน
+  const all = c.doc ? lineAll({ ...c0, doc: c.doc }) : null;
+  // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ
   useEffect(() => {
-    if (!import.meta.env.DEV || !c.doc) return;
-    (window as unknown as Record<string, unknown>).__subCmds = { run, findNext, doReplace, doReplaceAll, setFind, setRepl, setFopts, setDlg };
+    if (!import.meta.env.DEV || !all) return;
+    const { run, findNext, doReplace, doReplaceAll, setFind, setRepl, setFopts, setDlg } = all;
+    const cmds = { run, findNext, doReplace, doReplaceAll, setFind, setRepl, setFopts, setDlg };
+    (window as unknown as Record<string, unknown>).__subCmds = cmds;
   });
+  if (!all) return NONE;
+  const { bar, dialogs, hotkeys, noteEl, run, tools } = all;
+  return {
+    bar,
+    note: noteEl,
+    dialogs,
+    hotkeys,
+    split: run.split,
+    join: run.join,
+    insertAfter: () => run.insert(true, false),
+    tools,
+  };
+}
 
-  const doc = c.doc;
-  if (!doc) return { bar: null, note: null, dialogs: null, hotkeys: [] as Hotkey[], split: () => {}, join: () => {}, insertAfter: () => {}, tools: null };
-  const d0 = { ...c0, doc };
+/** ต่อคำสั่งทุกชุดตามลำดับ ชุดหลังใช้ของชุดก่อน (ไม่มี hook) */
+function lineAll(d0: Ln0) {
   const c1 = { ...d0, ...lineRun(d0) };
   const c2 = { ...c1, ...lineFind(c1) };
   const c3 = { ...c2, ...lineMenus(c2) };
-  const c4 = { ...c3, ...lineDialogs(c3) };
-  const { bar, dialogs, doReplace, doReplaceAll, findNext, hotkeys, noteEl, run, tools } = c4;
-  return { bar, note: noteEl, dialogs, hotkeys, split: run.split, join: run.join, insertAfter: () => run.insert(true, false), tools };
+  return { ...c3, ...lineDialogs(c3) };
 }

@@ -2,6 +2,7 @@
 // รันตรรกะจริงของ src/lib/tagGroups.ts กับชุดตั้งต้น src/lib/tagSeed.json แล้วเช็กว่าหน้าจอกับฝั่ง Rust ต่อสายครบ
 // ใช้: node --experimental-strip-types scripts/check-jav-tags.mjs · ไม่ต้องเปิดโปรแกรม
 // พิสูจน์แดง: ก่อนทำงานนี้ tagGroups.ts ไม่มี ตัวตรวจล้มตั้งแต่บรรทัด import
+import { javCss } from "./lib/css-parts.mjs";
 import { readFileSync } from "node:fs";
 import * as T from "../src/lib/tagGroups.ts";
 
@@ -75,7 +76,7 @@ check("ไม่มีค่าตั้งแท็ก แท็กเว็บ
 // ── ต่อสาย ──
 const chips = rd("src/pages/shelf/JavTagChips.tsx"), parts = rd("src/pages/shelf/JavParts.tsx"), pick = rd("src/pages/shelf/JavTagPick.tsx");
 const bar = rd("src/pages/shelf/JavFilterBar.tsx"), shelf = rd("src/pages/shelf/useJavShelf.ts"), page = rd("src/pages/shelf/ShelfPage.tsx");
-const setT = rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/JavTagBar.tsx"), setA = rd("src/pages/settings/SetAdult.tsx"), menus = rd("src/lib/ctxMenus.ts"), labels = rd("src/lib/ctxLabels.json");
+const setT = rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/JavTagBar.tsx"), setA = rd("src/pages/settings/SetAdult.tsx"), menus = rd("src/lib/ctxMenuList.ts"), labels = rd("src/lib/ctxLabels.json");
 const rs = rd("src-tauri/src/app/javmeta/tags.rs"), mod = rd("src-tauri/src/app/javmeta/mod.rs"), store = rd("src-tauri/src/app/store.rs"), sets = rd("src/lib/settings.tsx"), dd = rd("src/components/Dropdown.tsx");
 check("หน้ารายละเอียดใช้ชิปแท็กใหม่", /<JavTagChips meta=\{meta\}/.test(parts) && !/meta\?\.tags\.map/.test(parts));
 check("ชิปแท็กชี้แล้วเห็นความหมายกับคำเดิมของเว็บ", /v\.meaning, v\.manual \? "ใส่เอง" : `จากเว็บ \$\{v\.web\.join/.test(chips));
@@ -89,14 +90,14 @@ check("ดรอปดาวน์กรองแท็กนับตามแ�
 check("หน้าตั้งค่ามีการ์ดแท็ก ตาราง แท็กที่ยังไม่อยู่กลุ่ม สร้าง แก้ ลบ เลือกเรื่อง", /<SetJavTags movies=/.test(rd("src/pages/settings/SetAdultPages.tsx")) && !/SetJavTags/.test(setA) && ["data-jav-tags-table", "data-jav-tags-loose", "data-jav-tag-new-group", "data-jav-tag-edit-open", "data-jav-tag-del", "data-jav-tag-pick-movies"].every((a) => setT.includes(a)));
 check("คำที่นับเป็นแท็กแสดงทีละป้าย ไม่คั่นจุลภาค (3P, 4P เคยปนกับคำอื่น)", /className="javtag-word"/.test(setT) && !/g\.words[^\n]*\.join\(", "\)/.test(setT));
 check("ลบแท็กถามก่อน", /act\("del", g\)/.test(setT) && /a === "del"\) setDel\(g\)/.test(setT) && /data-jav-tag-del-yes/.test(setT));
-check("ป้ายแนะนำใช้คลาส suggest ไม่ใช่ tip (tip ชนกล่องอธิบายของ graph.css ป้ายลอยไปมุมบนจอ)", /className="javchip suggest"/.test(chips) && !/javchip tip/.test(chips) && /\.javchip\.suggest \{/.test(rd("src/styles/app/jav-shelf.css")));
+check("ป้ายแนะนำใช้คลาส suggest ไม่ใช่ tip (tip ชนกล่องอธิบายของ graph.css ป้ายลอยไปมุมบนจอ)", /className="javchip suggest"/.test(chips) && !/javchip tip/.test(chips) && /\.javchip\.suggest \{/.test(javCss()));
 check("หน้าต่างแก้แท็ก คำทีละป้าย ไม่หั่นด้วยจุลภาค (3P, 4P เคยถูกหั่นเป็นสองคำตอนบันทึก)", /function WordList/.test(rd("src/pages/settings/SetJavTagEdit.tsx")) && !/split\(words\)/.test(rd("src/pages/settings/SetJavTagEdit.tsx")));
 check("ป้ายแนะนำไม่มี ? ท้าย (BUGS ข้อ 584.157 พี่กัน เอาแบบนี้ดีกว่า)", /data-jav-chip-tip=\{g\.name\}>\+ \{g\.name\}<\/button>/.test(chips) && !/\{g\.name\}\?<\/button>/.test(chips));
-check("แท็กอยู่กรอบของตัวเอง ไม่ปนกับชิปนักแสดงค่าย (BUGS ข้อ 584.159)", /className="javtagbox"/.test(chips) && /\.javtagbox \{ border:/.test(rd("src/styles/app/jav-shelf.css")) && /<\/div>\s*\)\}\s*\{\/\* แท็กในกรอบของตัวเอง[^\n]*\n\s*\{meta && <JavTagChips/.test(parts));
+check("แท็กอยู่กรอบของตัวเอง ไม่ปนกับชิปนักแสดงค่าย (BUGS ข้อ 584.159)", /className="javtagbox"/.test(chips) && /\.javtagbox \{ border:/.test(javCss()) && /<\/div>\s*\)\}\s*\{\/\* แท็กในกรอบของตัวเอง[^\n]*\n\s*\{meta && <JavTagChips/.test(parts));
 check("ปุ่มหัวกรอบดูแท็กคุณภาพชั่วคราว ไม่บันทึกค่าตั้ง ค่าเริ่มต้นตามสวิตช์ มีไอคอน (BUGS ข้อ 584.159 584.172)", /data-jav-tag-hideq/.test(chips) && /<IbEye size=\{13\} \/>/.test(chips) && /onClick=\{\(\) => setPeek\(!hideQ\)\}/.test(chips) && /const hideQ = peek \?\? !tagConfig\(\)\.qualityShown;/.test(chips) && !/hideQuality/.test(chips));
 check("สวิตช์ในหน้าตั้งค่า ซ่อนแท็กคุณภาพเป็นค่าเริ่มต้น เก็บทั้งสองฝั่ง (BUGS ข้อ 584.172)", /data-jav-tag-quality-switch/.test(setT) && /on=\{!t\.qualityShown\}/.test(setT) && /pub quality_shown: bool/.test(rs) && /quality_shown: false/.test(rs) && /qualityShown\?: boolean/.test(rd("src/lib/tagGroups.ts")));
 check("ค่าตั้งเดิมไม่มีเลขรุ่น นับเป็นรุ่น 1 ฝั่ง Rust", /#\[serde\(default = "seed_ver_before_field"\)\]/.test(rs));
-check("ปุ่มซ่อนแท็กคุณภาพสองสถานะกว้างเท่ากัน ข้อความซ้อนช่องเดียว ไม่ตั้งความกว้างตายตัว (BUGS ข้อ 584.167)", /className="javtagbox-qlbl"/.test(chips) && /\.javtagbox-qlbl > span \{ grid-area: 1 \/ 1;/.test(rd("src/styles/app/jav-shelf.css")) && !/\.javtagbox-q \{[^}]*width:/.test(rd("src/styles/app/jav-shelf.css")));
+check("ปุ่มซ่อนแท็กคุณภาพสองสถานะกว้างเท่ากัน ข้อความซ้อนช่องเดียว ไม่ตั้งความกว้างตายตัว (BUGS ข้อ 584.167)", /className="javtagbox-qlbl"/.test(chips) && /\.javtagbox-qlbl > span \{ grid-area: 1 \/ 1;/.test(javCss()) && !/\.javtagbox-q \{[^}]*width:/.test(javCss()));
 check("ค่าตั้งส่งให้ตัวจัดแท็กกลาง", /setTagConfig\(settings\?\.javTags\)/.test(sets));
 check("ฝั่ง Rust อ่านชุดตั้งต้นไฟล์เดียวกัน มีช่องใส่เองกับซ่อนเฉพาะเรื่อง", /include_str!\("\.\.\/\.\.\/\.\.\/\.\.\/src\/lib\/tagSeed\.json"\)/.test(rs) && /pub hidden_for:/.test(rs) && /pub manual:/.test(rs) && /pub hints:/.test(rs));
 check("ค่าตั้งฝั่ง Rust มีช่อง jav_tags (ช่องที่ไม่มีในโครง Rust หายตอนบันทึก)", /pub jav_tags: crate::app::javmeta::tags::JavTags/.test(store));

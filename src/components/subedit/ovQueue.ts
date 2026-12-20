@@ -5,8 +5,15 @@ import { type SubDoc } from "../../lib/api";
 /* ---------------------------------------------------------------- ซับจริงบนภาพนิ่ง (libass ผ่าน subshot.rs) */
 
 export const docIds = new WeakMap<SubDoc, number>();
-export let docSeq = 0;
-export const docId = (d: SubDoc) => { let v = docIds.get(d); if (v == null) { v = ++docSeq; docIds.set(d, v); } return v; };
+let docSeq = 0;
+export const docId = (d: SubDoc) => {
+  let v = docIds.get(d);
+  if (v == null) {
+    v = ++docSeq;
+    docIds.set(d, v);
+  }
+  return v;
+};
 /** ภาพซับที่วาดแล้ว ตามเอกสาร เวลา ขนาด · เดินเฟรมกลับไปมาขึ้นทันที */
 export const ovCache = new Map<string, string>();
 export type OvReq = { key: string; run: () => Promise<string>; ok: (u: string) => void; bad: (e: unknown) => void };
@@ -25,9 +32,14 @@ export function ovPump() {
   const r = ovNext;
   ovNext = null;
   ovBusy = true;
-  r.run().then((u) => {
-    ovCache.set(r.key, u);
-    if (ovCache.size > 40) ovCache.delete(ovCache.keys().next().value!);
-    r.ok(u);
-  }, r.bad).finally(() => { ovBusy = false; ovPump(); });
+  r.run()
+    .then((u) => {
+      ovCache.set(r.key, u);
+      if (ovCache.size > 40) ovCache.delete(ovCache.keys().next().value!);
+      r.ok(u);
+    }, r.bad)
+    .finally(() => {
+      ovBusy = false;
+      ovPump();
+    });
 }

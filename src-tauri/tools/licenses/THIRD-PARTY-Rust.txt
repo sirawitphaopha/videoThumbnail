@@ -68,7 +68,7 @@ crate (ห้องสมุด Rust) ทั้งหมด 291 ตัว
 • compare 0.1.0 · MIT/Apache-2.0 · https://github.com/contain-rs/compare
     ★★☆☆☆ ตัวเปรียบเทียบให้ binary-heap-plus · ใช้ตั้งแต่ 7 ธ.ค. 2569
 • const-oid 0.10.3 · Apache-2.0 OR MIT · https://github.com/RustCrypto/formats
-    ★☆☆☆☆ รหัสประจำชนิดของตัวคิด hash · ใช้ตั้งแต่ 19 ธ.ค. 2569
+    ★☆☆☆☆ รหัสประจำชนิดของตัวคิด hash · ใช้ตั้งแต่ 20 ธ.ค. 2569
 • cookie 0.18.4 · MIT OR Apache-2.0 · https://github.com/SergioBenitez/cookie-rs
     ★★☆☆☆ คุกกี้ของหน้าเว็บ ติดมากับ wry · ใช้ตั้งแต่ 6 พ.ย. 2569
 • core_detect 1.0.0 · MIT/Apache-2.0 · https://github.com/thomcc/core_detect
@@ -184,7 +184,7 @@ crate (ห้องสมุด Rust) ทั้งหมด 291 ตัว
 • http-range 0.1.6 · MIT · https://github.com/bancek/rust-http-range.git
     ★★☆☆☆ ขอไฟล์ทีละช่วง ใช้เล่นเสียงกับดูรูปผ่านช่องทาง asset · ใช้ตั้งแต่ 6 พ.ย. 2569
 • hybrid-array 0.4.16 · MIT OR Apache-2.0 · https://github.com/RustCrypto/hybrid-array
-    ★★☆☆☆ อาร์เรย์ขนาดคงที่ให้ตัวคิด hash รุ่นใหม่ · ใช้ตั้งแต่ 19 ธ.ค. 2569
+    ★★☆☆☆ อาร์เรย์ขนาดคงที่ให้ตัวคิด hash รุ่นใหม่ · ใช้ตั้งแต่ 20 ธ.ค. 2569
 • ico 0.6.0 · MIT · https://github.com/mdsteele/rust-ico
     ★☆☆☆☆ อ่านเขียนไฟล์ไอคอน .ico ใช้ตอนคอมไพล์ใส่ไอคอนโปรแกรม · ใช้ตั้งแต่ 6 พ.ย. 2569
 • icu_collections 2.4.0 · Unicode-3.0 · https://github.com/unicode-org/icu4x

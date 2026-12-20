@@ -2,6 +2,7 @@
 // พี่กัน "มีหน้าเเสดงเรื่องนี้ว่า วันีนนี้ดุงเเล้วเป้นยังไง 1 เดือนย้อนหลังเป็นยังไง เอาไว้ที่หน้าตั้งค่า" · "เอามาเลย เเละลองทุกเว็บ"
 // อ่านซอร์ส ไม่ต้องเปิดโปรแกรม · ตรรกะฝั่ง Rust (จัดกลุ่มข้อความผิดพลาด นับช่อง เก็บ 31 วัน วันตามเครื่อง) อยู่ site_health_tests.rs
 // --rev <commit> อ่านไฟล์จาก git รุ่นนั้น ใช้พิสูจน์ว่าแดงกับโค้ดก่อนแก้
+import { javCss } from "./lib/css-parts.mjs";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -15,7 +16,7 @@ const read = (p) => {
 
 const card = read("src/pages/settings/SetSiteHealth.tsx");
 const hook = read("src/lib/siteHealth.ts");
-const css = read("src/styles/app/jav-shelf.css");
+const css = javCss();
 const rs = read("src-tauri/src/app/javmeta/site_health.rs");
 const adult = read("src/pages/settings/SetAdult.tsx");
 

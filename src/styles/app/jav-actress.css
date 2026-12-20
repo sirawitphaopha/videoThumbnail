@@ -1,0 +1,713 @@
+/* คลังหนังผู้ใหญ่ หน้านักแสดงที่ชอบ ชื่ออื่น แถบรูป หน้าต่างดึงรูปนักแสดง
+   แยกจาก jav-shelf.css ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) ตัดเป็นช่วงต่อเนื่อง ลำดับกฎเดิม */
+/* หน้านักแสดงที่ชอบ สองกลุ่ม ที่ชอบกับคนอื่นในคลัง หัวกลุ่มเหนือแต่ละตาราง (BUGS ข้อ 583.6) */
+.javact-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.javact-head {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--txt);
+  padding-top: 4px;
+}
+.javact-hint {
+  color: var(--txt2);
+}
+.javact-heart.off {
+  color: var(--txt2);
+}
+.javact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 14px;
+}
+.javact-grid.size-s {
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 10px;
+}
+.javact-grid.size-l {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+}
+.javact-grid.only {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.javact-grid.only.size-s {
+  grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+}
+.javact-grid.only.size-l {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+.javact-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--win2);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.javact-card:hover {
+  border-color: #d8a9b9;
+}
+.javact-card.sel {
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+}
+.javact-detail-photo {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--win);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.javact-detail-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+.javact-movies {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* ชื่ออื่นของนักแสดงในแผงขวา (BUGS ข้อ 395) */
+.javact-alias {
+  margin-top: 12px;
+}
+.javact-alias-h {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--txt2);
+  margin-bottom: 6px;
+}
+.javact-alias-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.javact-alias-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 4px 0 10px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--win2);
+  font-size: 12.5px;
+  color: var(--txt);
+}
+.javact-alias-src {
+  font-size: 11px;
+  color: var(--txt3);
+  padding-right: 6px;
+}
+.javact-alias-x {
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  border: 0;
+  background: transparent;
+  color: var(--txt2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.javact-alias-x:hover {
+  background: #faedf1;
+  color: var(--accent-ink);
+}
+.javact-alias-add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.javact-alias-add .inp {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+}
+.javact-alias-add .btn {
+  flex: none;
+  height: 30px;
+}
+.javact-mrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--win2);
+  cursor: pointer;
+}
+.javact-mrow:hover {
+  border-color: #d8a9b9;
+  background: #fdf4f7;
+}
+.javact-mthumb {
+  width: 36px;
+  height: 50px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--win);
+  border: 1px solid var(--line);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.javact-mthumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.javact-minfo {
+  flex: 1;
+  min-width: 0;
+}
+.javact-mcode {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--accent-ink);
+}
+.javact-mttl {
+  font-size: 12px;
+  color: var(--txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.javact-photo {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: var(--win);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.javact-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+.javact-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--txt3);
+  font-size: 12px;
+}
+.javact-heart {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.javact-heart:hover {
+  background: #fff;
+}
+.javact-info {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.javact-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.javact-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.javact-acts .btn {
+  padding: 0 8px;
+  min-width: 0;
+}
+.javchip.studio {
+  background: var(--jav-blue-bg);
+  border-color: var(--jav-blue-line);
+  color: var(--jav-blue-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.javchip.studio:hover {
+  border-color: var(--jav-blue-ink);
+}
+.javchip.studio.on {
+  background: var(--jav-blue-ink);
+  border-color: var(--jav-blue-ink);
+  color: #fff;
+}
+.javchip-k {
+  font-weight: 500;
+  opacity: 0.7;
+  margin-right: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.javpill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.javpill.code {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.javpill.ok {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.javpill.warn {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.javcard-date {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--txt2);
+  white-space: nowrap;
+}
+.javcard-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.javcard-acts .btn {
+  height: 29px;
+  min-width: 0;
+}
+.javform {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.javgrid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.javfld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt2);
+}
+/* กล่องเรื่องย่อหลายบรรทัด ระยะบรรทัดกว้างพอให้สระบนล่างไม่โดนตัด (BUGS ข้อ 583.2) */
+.javplot {
+  min-height: 104px;
+  resize: vertical;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--txt);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.75;
+  padding: 6px 10px;
+  text-align: left;
+}
+/* ชื่อเรื่องยาวเห็นได้สองบรรทัด ขึ้นบรรทัดใหม่ไม่ได้ ชื่อเรื่องเป็นบรรทัดเดียวในไฟล์ (BUGS ข้อ 583.6) */
+.javplot.jt2 {
+  min-height: 62px;
+  font-weight: 600;
+}
+.javplot:focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(200, 64, 111, 0.22);
+}
+.javfld .input {
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--txt);
+  font: inherit;
+  font-weight: 400;
+  padding: 0 10px;
+}
+/* แถบรูปทุกรูปของนักแสดงในแผงข้อมูลนักแสดง รูปที่ใช้อยู่ขอบชมพูเข้ม กากบาทมุมขวาบน (BUGS ข้อ 584.50) */
+.javact-photos {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.javact-photos-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt2);
+}
+.javact-photos-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.javact-photo-item {
+  position: relative;
+  display: block;
+}
+.javact-photo-pick {
+  display: block;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.javact-photo-pick img {
+  width: 54px;
+  height: 72px;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+.javact-photo-item.on .javact-photo-pick {
+  border-color: var(--accent);
+}
+.javact-photo-pick:hover {
+  border-color: #d98aa3;
+}
+.javact-photo-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--txt2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.javact-photo-x:hover {
+  color: #c2304f;
+  border-color: #c2304f;
+}
+/* หน้าต่างดึงรูปนักแสดง การ์ดละคนเรียงเป็นตาราง รูปที่ใช้อยู่ขอบชมพูกับเครื่องหมายถูก (BUGS ข้อ 584.53 584.57) */
+.jphoto-bar {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--txt2);
+  cursor: pointer;
+  padding: 2px 8px 2px 0;
+  border-radius: 6px;
+}
+.jphoto-bar:hover {
+  color: var(--accent-ink);
+}
+/* การ์ดแคบพอดีรูป ไม่มีที่ว่างฝั่งขวา (BUGS ข้อ 584.58 เดิมกว้างขั้นต่ำ 260 รูปกว้าง 72) */
+.jphoto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+}
+.jphoto-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.jphoto-card.picked {
+  border-color: #e9a9c0;
+  background: #fdf6f8;
+}
+.jphoto-card.can {
+  cursor: pointer;
+}
+.jphoto-card.can:hover {
+  border-color: #d98aa3;
+}
+.jphoto-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.jphoto-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.jphoto-name b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jphoto-name .small {
+  color: var(--txt2);
+}
+.jphoto-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jphoto-item {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.jphoto-item img {
+  width: 72px;
+  height: 96px;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+.jphoto-item.on {
+  border-color: var(--accent);
+}
+.jphoto-item:hover {
+  border-color: #d98aa3;
+}
+.jphoto-item.none {
+  width: 72px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  cursor: default;
+  line-height: 1.4;
+  color: var(--txt3);
+  background: repeating-linear-gradient(135deg, #fff 0 6px, #fbf2f5 6px 12px);
+  border-style: dashed;
+  border-color: #eeb3c8;
+}
+.jphoto-tick {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 99px;
+  background: var(--accent);
+  display: grid;
+  place-items: center;
+}
+/* การ์ดนักแสดง ชื่อญี่ปุ่นใต้ชื่อโรมัน ปุ่มหัวใจอยู่แถวปุ่มข้างล่าง (BUGS ข้อ 584.54) */
+.javact-kanji {
+  font-size: 12.5px;
+  color: var(--txt2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.javact-namerow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.javact-namerow > div {
+  flex: 1;
+  min-width: 0;
+}
+.javact-heart2 {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--txt2);
+}
+.javact-heart2:hover {
+  background: #fdf0f4;
+  border-color: #d98aa3;
+}
+.javact-heart2.on {
+  border-color: #e9a9c0;
+  background: #fdf0f4;
+}
+/* ไอคอนในปุ่มการ์ดนักแสดงไม่โดนบีบหาย · แถวชื่อจองที่สองบรรทัด การ์ดที่ไม่มีชื่อญี่ปุ่นปุ่มยังแนวเดียวกับการ์ดอื่น (BUGS ข้อ 584.54) */
+.javact-acts .btn svg {
+  flex: none;
+}
+.javact-acts .btn-main {
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.javact-namerow > div {
+  min-height: 43px;
+}
+/* หลายรูปเรียงแถวเดียว ล้นเลื่อนแนวนอนในการ์ด การ์ดกว้างขั้นต่ำพอสองรูป (BUGS ข้อ 584.59 · เดิมขึ้นแถวใหม่ Kurose Mei สองรูปซ้อนลง) */
+.jphoto-list {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.jphoto-item {
+  flex: none;
+}
+.jphoto-grid {
+  grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
+}
+/* แถวละ 5 คน รูปใหญ่ขึ้น 72 × 96 เป็น 98 × 131 สองรูปพอดีการ์ดไม่ต้องเลื่อน (BUGS ข้อ 584.63 พี่กัน "ขอเเถวละ 5 คนพอ เเละขยายภาพขึ้นอีก") */
+.jphoto-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.jphoto-item img,
+.jphoto-item.none {
+  width: 98px;
+  height: 131px;
+}
+.jphoto-card {
+  padding: 8px;
+}
+/* ช่องติ๊กของคนที่ดึงครบทุกลิงก์แล้ว จาง กดไม่ได้ (BUGS ข้อ 584.65) */
+.jphoto-card .chk.off-pick {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* การ์ดที่ดึงครบทุกลิงก์แล้ว รูปกับชื่อจางลงนิดหน่อย ยังกดรูปเลือกได้ (BUGS ข้อ 584.66) · ปุ่มใส่รูปเองกับครอปจากปกของคนที่ไม่มีลิงก์ (ข้อ 584.67) */
+.jphoto-card.done .jphoto-name,
+.jphoto-card.done .jphoto-item img {
+  opacity: 0.62;
+}
+.jphoto-card.done .jphoto-item:hover img {
+  opacity: 1;
+}
+.jphoto-own {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* ปุ่มเพิ่มชื่ออื่นจางจนกว่าจะพิมพ์ชื่อ (BUGS ข้อ 584.69 พี่กัน "มันควรจางไว้ก่อน ก่อนที่จะพิมเสร็จ" · เดิมสีเหลืองของปุ่มกดไม่ได้ ดูเหมือนกดได้) */
+.javact-alias-off {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* ตัวกรองยังไม่มีรูป มีรูปแล้ว ทั้งหมด ในหน้าต่างดึงรูป (BUGS ข้อ 584.70) */
+.jphoto-filter {
+  margin-bottom: 10px;
+}
+/* แถวหัวของหน้าต่างดึงรูป ช่องเลือกทุกคนซ้าย ตัวกรองต่อท้ายในแถวเดียวกัน (BUGS ข้อ 584.72) */
+.jphoto-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.jphoto-head .jphoto-bar,
+.jphoto-head .jphoto-filter {
+  margin-bottom: 0;
+}
+/* ปุ่มดูหนังกว้างเท่ากันทุกการ์ด ปุ่มรูปกว้างคงที่เท่าคำว่าเปลี่ยนรูป (BUGS ข้อ 584.73 · เดิมการ์ดที่ขึ้น ใส่รูป ปุ่มสั้นกว่า ปุ่มดูหนังยืดกว้างกว่า) */
+.javact-acts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px;
+  gap: 6px;
+}
+.javact-acts > .btn {
+  justify-content: center;
+}
+/* เส้นแบ่งแนวตั้งระหว่างช่องเลือกทุกคนกับตัวกรอง และเส้นใต้แถวหัวคั่นกับการ์ด (BUGS ข้อ 584.74 พี่กัน "ขอเส้นแบ่ง") */
+.jphoto-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.jphoto-head .jphoto-filter {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+/* ปุ่มใส่รูปเองกับครอปจากปกกว้างเท่ากัน เต็มการ์ด (BUGS ข้อ 584.75 พี่กัน "ปุ่มเท่ากัน") */
+.jphoto-own {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.jphoto-own > .btn {
+  justify-content: center;
+}
+/* ช่องเลือกทุกคนสูงเต็มแถวหัว ตัวหนังสือกลางแนวเดียวกับตัวกรอง (BUGS ข้อ 584.76 · เดิมสูงกว่ากลางแถว 4 จุด) */
+.jphoto-head {
+  align-items: stretch;
+}
+.jphoto-head .jphoto-bar {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.jphoto-head .jphoto-filter {
+  display: flex;
+  align-items: center;
+}
+/* ปุ่มกลับหน้านักแสดงทั้งหมดในแถบบนแบบแถวเดียว สูงเต็มแถบ ไม่มีขอบบนล่างแบบปุ่มอื่นในแถบ (BUGS ข้อ 584.84 · เดิมปุ่มสูง 32 แถบสูง 30 ขอบล่างโดนชั้นวางทับ) */
+.topbar.shelfhead.solo .javact-back {
+  height: 100%;
+  border-top: 0;
+  border-bottom: 0;
+  border-radius: 0;
+}

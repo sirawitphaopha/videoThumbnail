@@ -31,202 +31,24 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::jobs::Jobs;
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 
-/// ตารางเฟรมของหนังหนึ่งเรื่อง
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct VidTable {
-    /// ที่อยู่ ขนาด เวลาแก้ไฟล์ · ไฟล์เปลี่ยนแล้วไม่ตรง
-    pub key: String,
-    /// เวลาเริ่มแสดงของทุกเฟรม มิลลิวินาที เรียงตามลำดับภาพ เฟรม 0 อยู่ที่ 0
-    pub times: Vec<i32>,
-    /// เลขเฟรมที่เป็น keyframe เรียงจากน้อยไปมาก
-    pub keys: Vec<u32>,
-    /// เวลาเฟรมแรกในไฟล์ก่อนลบ มิลลิวินาที (ใช้คิดเวลาที่จะสั่ง ffmpeg ไปหา)
-    pub base: i64,
-    /// start_time ของไฟล์ วินาที · ffmpeg นับ -ss จากจุดนี้
-    pub start: f64,
-    pub w: u32,
-    pub h: u32,
-    /// อัตราส่วนพิกเซลกับอัตราส่วนภาพ เช่น 1:1 กับ 16:9
-    pub sar: String,
-    pub dar: String,
-    pub codec: String,
-    /// อัตราเฟรมที่ไฟล์บอก เช่น 24000/1001
-    pub rate: String,
-    /// อัตราเฟรมเฉลี่ยจากตาราง แบบ Aegisub (จำนวนเฟรมลบหนึ่ง หารเวลาเฟรมสุดท้าย)
-    pub fps: f64,
-    pub duration: f64,
-    /// ffprobe จบโดยรายงานผิดพลาด อ่านไม่ถึงท้ายไฟล์
-    pub partial: bool,
-}
-
-// ---------------------------------------------------------------- อ่านตาราง
-
-/// บรรทัดแพ็กเก็ต `pts_time=1.541667|dts_time=1.500000|flags=K__` · คืน (เวลาไมโครวินาที, keyframe, ทิ้ง)
-/// ffprobe พิมพ์เวลา 6 ตำแหน่ง ปัดเป็นไมโครวินาทีได้ค่าที่พิมพ์ตรงตัว ไม่เพี้ยนแบบทศนิยมลอย (0.083 × 1000 ต้องได้ 83 ไม่ใช่ 82)
-/// ไม่มีเวลาแสดงใช้เวลาถอด · แพ็กเก็ตที่มีป้าย D คือส่วนที่ตัวเล่นทิ้ง ไม่นับเป็นเฟรม
-fn parse_packet(l: &str) -> Option<(i64, bool, bool)> {
-    let (mut pts, mut dts, mut key, mut discard) = (None, None, false, false);
-    for kv in l.trim().split('|') {
-        let Some((k, v)) = kv.split_once('=') else { continue };
-        match k {
-            "pts_time" => pts = v.parse::<f64>().ok(),
-            "dts_time" => dts = v.parse::<f64>().ok(),
-            // ป้ายสามตัว K (keyframe) D (ตัวเล่นทิ้ง) C (เสีย) ตัวที่ไม่มีเป็นขีดล่าง · ดู D ทั้งป้าย ไม่ผูกกับตำแหน่ง
-            "flags" => { key = v.starts_with('K'); discard = v.contains('D'); }
-            _ => {}
-        }
-    }
-    Some(((pts.or(dts)? * 1e6).round() as i64, key, discard))
-}
-
-/// แทร็กภาพแรกที่ไม่ใช่รูปปก
-fn video_stream(j: &Value) -> Option<&Value> {
-    j["streams"].as_array()?.iter().find(|s| s["codec_type"] == "video" && s["disposition"]["attached_pic"].as_i64() != Some(1))
-}
-
-fn num(v: &Value) -> Option<f64> {
-    v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse().ok()))
-}
-
-/// สร้างตารางจากแพ็กเก็ตที่อ่านได้ · แยกจากตัวอ่านไว้เทส
-fn build(pk: &mut [(i64, bool)]) -> (Vec<i32>, Vec<u32>, i64) {
-    // แพ็กเก็ตมาตามลำดับถอด หนังที่มีเฟรม B เวลาแสดงสลับกัน เรียงตามเวลาแสดงก่อน (เรียงแบบคงลำดับ เวลาเท่ากันอยู่ลำดับเดิม)
-    pk.sort_by_key(|p| p.0);
-    // Aegisub ตัดเศษทศนิยมเป็นมิลลิวินาที (หารจำนวนเต็มปัดเข้าหาศูนย์แบบ C) แล้วลบเวลาเฟรมแรก
-    let raw: Vec<i64> = pk.iter().map(|p| p.0 / 1000).collect();
-    let base = raw.first().copied().unwrap_or(0);
-    let times = raw.iter().map(|t| (t - base).clamp(i32::MIN as i64, i32::MAX as i64) as i32).collect();
-    let keys = pk.iter().enumerate().filter(|(_, p)| p.1).map(|(i, _)| i as u32).collect();
-    (times, keys, base)
-}
-
-/// อ่านตารางเฟรมทั้งไฟล์ · on(วินาทีที่อ่านถึง) ระหว่างอ่าน · stop() จริง = หยุด คืน None
-pub fn scan(tools: &Path, movie: &Path, stop: &dyn Fn() -> bool, on: &mut dyn FnMut(f64, f64)) -> Result<Option<VidTable>, String> {
-    let j = crate::app::outfile::ffprobe_json(tools, movie)?;
-    let st = video_stream(&j).ok_or("ไฟล์นี้ไม่มีภาพวิดีโอ")?;
-    let mut t = VidTable {
-        key: key_of(movie),
-        start: num(&j["format"]["start_time"]).unwrap_or(0.0),
-        w: st["width"].as_u64().unwrap_or(0) as u32,
-        h: st["height"].as_u64().unwrap_or(0) as u32,
-        sar: st["sample_aspect_ratio"].as_str().unwrap_or("").to_string(),
-        dar: st["display_aspect_ratio"].as_str().unwrap_or("").to_string(),
-        codec: st["codec_name"].as_str().unwrap_or("").to_string(),
-        rate: st["r_frame_rate"].as_str().unwrap_or("").to_string(),
-        duration: crate::app::outfile::duration_of(&j).unwrap_or(0.0),
-        ..Default::default()
-    };
-    let mut child = crate::app::tools::tool_command(tools, "ffprobe", [
-        "-v".as_ref(), "error".as_ref(), "-select_streams".as_ref(), "V:0".as_ref(),
-        "-show_entries".as_ref(), "packet=pts_time,dts_time,flags".as_ref(), "-of".as_ref(), "compact=p=0".as_ref(), movie.as_os_str(),
-    ]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffprobe ไม่ได้: {e}"))?;
-    crate::app::winutil::kill_with_app(&child);
-    let out = child.stdout.take().ok_or("อ่านผลของ ffprobe ไม่ได้")?;
-    let mut pk: Vec<(i64, bool)> = Vec::new();
-    let (mut read_to, mut last) = (0i64, Instant::now());
-    for line in BufReader::new(out).lines() {
-        if stop() { let _ = child.kill(); let _ = child.wait(); return Ok(None); }
-        let Ok(line) = line else { break };
-        let Some((us, key, discard)) = parse_packet(&line) else { continue };
-        if discard { continue; }
-        pk.push((us, key));
-        read_to = read_to.max(us);
-        if last.elapsed() >= Duration::from_millis(150) { on(read_to as f64 / 1e6 - t.start, t.duration); last = Instant::now(); }
-    }
-    t.partial = !child.wait().map(|s| s.success()).unwrap_or(false);
-    if pk.is_empty() { return Err("อ่านเฟรมวิดีโอไม่ได้".into()); }
-    let (times, keys, base) = build(&mut pk);
-    // Aegisub เฟรมน้อยกว่าสองเฟรม ใช้ 25 fps (video_provider_ffmpegsource.cpp)
-    t.fps = match times.last() { Some(&l) if times.len() >= 2 && l > 0 => (times.len() - 1) as f64 * 1000.0 / l as f64, _ => 25.0 };
-    (t.times, t.keys, t.base) = (times, keys, base);
-    Ok(Some(t))
-}
-
-fn key_of(p: &Path) -> String {
-    let m = std::fs::metadata(p).ok();
-    let size = m.as_ref().map(|m| m.len()).unwrap_or(0);
-    let mt = m.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0);
-    format!("vid|{}|{size}|{mt}", p.display())
-}
-
 // ---------------------------------------------------------------- เก็บตารางไว้ ไม่อ่านซ้ำ
 
-/// รุ่นของไฟล์ที่เก็บ · เปลี่ยนวิธีคิดเวลาเมื่อไหร่ เพิ่มเลข ของเก่าไม่ถูกใช้
-const CACHE_VER: u32 = 1;
-/// หนังสองชั่วโมงราว 2.5 MB รวมกันเกินนี้ลบอันที่ไม่ได้ใช้นานที่สุดก่อน
-const CACHE_LIMIT: u64 = 60 * 1024 * 1024;
-/// จำในหน่วยความจำไม่เกินเท่านี้เรื่อง
-const MEM_MAX: usize = 4;
-
-static MEM: OnceLock<Mutex<Vec<Arc<VidTable>>>> = OnceLock::new();
 static TABLE_GEN: AtomicU64 = AtomicU64::new(0);
 static SCENE_GEN: AtomicU64 = AtomicU64::new(0);
 
-#[derive(Serialize, Deserialize)]
-struct Cached {
-    ver: u32,
-    key: String,
-    t: VidTable,
-}
-
-fn cache_dir(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_local_data_dir().ok().map(|d| d.join("vidcache"))
-}
-
-fn mem_get(key: &str) -> Option<Arc<VidTable>> {
-    let mut m = MEM.get_or_init(Default::default).lock_or_recover();
-    let i = m.iter().position(|t| t.key == key)?;
-    let t = m.remove(i);
-    m.push(t.clone());
-    Some(t)
-}
-
-fn mem_put(t: Arc<VidTable>) {
-    let mut m = MEM.get_or_init(Default::default).lock_or_recover();
-    m.retain(|x| x.key != t.key);
-    m.push(t);
-    while m.len() > MEM_MAX { m.remove(0); }
-}
-
-fn disk_load(dir: &Path, key: &str) -> Option<VidTable> {
-    let f = crate::audio::audiograph::cache_file(dir, key);
-    let c: Cached = serde_json::from_slice(&std::fs::read(&f).ok()?).ok()?;
-    if c.ver != CACHE_VER || c.key != key { return None; }
-    let _ = std::fs::File::options().write(true).open(&f).and_then(|h| h.set_modified(std::time::SystemTime::now()));
-    Some(c.t)
-}
-
-fn disk_save(dir: &Path, t: &VidTable) {
-    if std::fs::create_dir_all(dir).is_err() { return; }
-    let f = crate::audio::audiograph::cache_file(dir, &t.key);
-    let tmp = f.with_extension("tmp");
-    let Ok(bytes) = serde_json::to_vec(&Cached { ver: CACHE_VER, key: t.key.clone(), t: t.clone() }) else { return };
-    if std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, &f).is_err() { let _ = std::fs::remove_file(&tmp); }
-    crate::audio::audiograph::prune(dir, CACHE_LIMIT);
-}
-
-/// ตารางของหนัง · หน่วยความจำ ไฟล์ที่เก็บไว้ หรืออ่านใหม่ · ffprobe จบไม่ครบไม่เก็บลงเครื่อง เปิดครั้งหน้าลองอ่านใหม่
-fn table_of(tools: &Path, dir: Option<&Path>, movie: &Path, stop: &dyn Fn() -> bool, on: &mut dyn FnMut(f64, f64)) -> Result<Option<Arc<VidTable>>, String> {
-    let key = key_of(movie);
-    if let Some(t) = mem_get(&key) { return Ok(Some(t)); }
-    if let Some(t) = dir.and_then(|d| disk_load(d, &key)) { let t = Arc::new(t); mem_put(t.clone()); return Ok(Some(t)); }
-    let Some(t) = scan(tools, movie, stop, on)? else { return Ok(None) };
-    if let (Some(d), false) = (dir, t.partial) { disk_save(d, &t); }
-    let t = Arc::new(t);
-    mem_put(t.clone());
-    Ok(Some(t))
-}
-
 fn need(p: &str) -> Result<PathBuf, String> {
     let pb = PathBuf::from(p);
-    if pb.exists() { Ok(pb) } else { Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".into()) }
+    if pb.exists() {
+        Ok(pb)
+    } else {
+        Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".into())
+    }
 }
 
 /// ตารางเฟรมของหนัง · ระหว่างอ่านส่ง vid-table-progress { movie, t: วินาทีที่อ่านถึง }
@@ -240,9 +62,18 @@ pub async fn vid_table(app: AppHandle, movie: String) -> Result<VidTable, String
     tauri::async_runtime::spawn_blocking(move || {
         let p = need(&movie)?;
         let stop = || TABLE_GEN.load(Ordering::SeqCst) != my_gen || jobs.cancelled();
-        let mut on = |t: f64, dur: f64| { let _ = app.emit("vid-table-progress", json!({ "movie": movie, "t": t, "dur": dur })); };
-        table_of(&tools, dir.as_deref(), &p, &stop, &mut on)?.map(|t| (*t).clone()).ok_or_else(|| "stopped".to_string())
-    }).await.map_err(|e| e.to_string())?
+        let mut on = |t: f64, dur: f64| {
+            let _ = app.emit(
+                "vid-table-progress",
+                json!({ "movie": movie, "t": t, "dur": dur }),
+            );
+        };
+        table_of(&tools, dir.as_deref(), &p, &stop, &mut on)?
+            .map(|t| (*t).clone())
+            .ok_or_else(|| "stopped".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -256,8 +87,21 @@ pub fn vid_table_stop() {
 /// -ss ก่อน -i ffmpeg กระโดดไป keyframe ก่อนหน้าแล้วถอดทิ้งจนถึง ss (เฟรมที่เวลาก่อน ss ไม่ออกมา)
 /// map 0:V:0 คือภาพแรกที่ไม่ใช่รูปปก (MP4 ที่มีปกใหญ่กว่าภาพหนัง ffmpeg เลือกปกเอง) · passthrough ไม่ให้เพิ่มหรือทิ้งเฟรมตามอัตราเฟรม
 pub(crate) fn seek_args(movie: &Path, ss: f64, count: u32) -> Vec<OsString> {
-    vec!["-v".into(), "error".into(), "-nostdin".into(), "-ss".into(), format!("{:.6}", ss.max(0.0)).into(), "-i".into(), movie.into(),
-        "-map".into(), "0:V:0".into(), "-frames:v".into(), count.to_string().into(), "-fps_mode".into(), "passthrough".into()]
+    vec![
+        "-v".into(),
+        "error".into(),
+        "-nostdin".into(),
+        "-ss".into(),
+        format!("{:.6}", ss.max(0.0)).into(),
+        "-i".into(),
+        movie.into(),
+        "-map".into(),
+        "0:V:0".into(),
+        "-frames:v".into(),
+        count.to_string().into(),
+        "-fps_mode".into(),
+        "passthrough".into(),
+    ]
 }
 
 /// แยกไฟล์ JPEG ที่ต่อกันมาจาก image2pipe ตามโครงของ JPEG (ข้ามข้อมูลภาพหลังส่วน SOS จนเจอเครื่องหมายจริง) ไม่เดาจากไบต์ FFD9
@@ -265,27 +109,50 @@ pub(crate) fn split_jpegs(b: &[u8]) -> Vec<&[u8]> {
     let mut out = Vec::new();
     let mut i = 0usize;
     'outer: while i + 1 < b.len() {
-        if b[i] != 0xFF || b[i + 1] != 0xD8 { i += 1; continue; }
+        if b[i] != 0xFF || b[i + 1] != 0xD8 {
+            i += 1;
+            continue;
+        }
         let start = i;
         let mut j = i + 2;
         loop {
-            while j < b.len() && b[j] != 0xFF { j += 1; }
-            while j < b.len() && b[j] == 0xFF { j += 1; }
-            if j >= b.len() { break 'outer; }
+            while j < b.len() && b[j] != 0xFF {
+                j += 1;
+            }
+            while j < b.len() && b[j] == 0xFF {
+                j += 1;
+            }
+            if j >= b.len() {
+                break 'outer;
+            }
             let m = b[j];
             j += 1;
             match m {
-                0xD9 => { out.push(&b[start..j]); i = j; continue 'outer; }
+                0xD9 => {
+                    out.push(&b[start..j]);
+                    i = j;
+                    continue 'outer;
+                }
                 0x01 | 0xD0..=0xD7 => {}
                 _ => {
-                    if j + 1 >= b.len() { break 'outer; }
+                    if j + 1 >= b.len() {
+                        break 'outer;
+                    }
                     j += ((b[j] as usize) << 8) | b[j + 1] as usize;
                     if m == 0xDA {
                         // ข้อมูลภาพ ไบต์ FF ตามด้วย 00 หรือ RSTn ไม่ใช่เครื่องหมาย
                         loop {
-                            while j < b.len() && b[j] != 0xFF { j += 1; }
-                            if j + 1 >= b.len() { break 'outer; }
-                            match b[j + 1] { 0x00 | 0xD0..=0xD7 => j += 2, 0xFF => j += 1, _ => break }
+                            while j < b.len() && b[j] != 0xFF {
+                                j += 1;
+                            }
+                            if j + 1 >= b.len() {
+                                break 'outer;
+                            }
+                            match b[j + 1] {
+                                0x00 | 0xD0..=0xD7 => j += 2,
+                                0xFF => j += 1,
+                                _ => break,
+                            }
                         }
                     }
                 }
@@ -296,71 +163,89 @@ pub(crate) fn split_jpegs(b: &[u8]) -> Vec<&[u8]> {
 }
 
 /// ภาพต่อกัน count เฟรมตั้งแต่เวลา ss สูง h จุด เป็นไบต์ JPEG
-pub fn frames_jpg(tools: &Path, movie: &Path, ss: f64, count: u32, h: u32) -> Result<Vec<Vec<u8>>, String> {
+pub fn frames_jpg(
+    tools: &Path,
+    movie: &Path,
+    ss: f64,
+    count: u32,
+    h: u32,
+) -> Result<Vec<Vec<u8>>, String> {
     let mut args = seek_args(movie, ss, count);
-    args.extend(["-vf".into(), frames_filter(&crate::grab::hdr::color_of(tools, movie), h).into(), "-f".into(), "image2pipe".into(), "-c:v".into(), "mjpeg".into(), "-q:v".into(), "4".into(), "-".into()]);
+    args.extend([
+        "-vf".into(),
+        frames_filter(&crate::grab::hdr::color_of(tools, movie), h).into(),
+        "-f".into(),
+        "image2pipe".into(),
+        "-c:v".into(),
+        "mjpeg".into(),
+        "-q:v".into(),
+        "4".into(),
+        "-".into(),
+    ]);
     let o = run_tool_timeout(tools, "ffmpeg", &args, Duration::from_secs(60))?;
-    if !tool_succeeded("ffmpeg", &o.status) { return Err("ดึงภาพหนังไม่ได้".into()); }
-    let v: Vec<Vec<u8>> = split_jpegs(&o.stdout).into_iter().map(|x| x.to_vec()).collect();
-    if v.is_empty() { return Err("ดึงภาพหนังไม่ได้".into()); }
+    if !tool_succeeded("ffmpeg", &o.status) {
+        return Err("ดึงภาพหนังไม่ได้".into());
+    }
+    let v: Vec<Vec<u8>> = split_jpegs(&o.stdout)
+        .into_iter()
+        .map(|x| x.to_vec())
+        .collect();
+    if v.is_empty() {
+        return Err("ดึงภาพหนังไม่ได้".into());
+    }
     Ok(v)
 }
 
 /// ตัวกรองของภาพตรงเฟรม · แปลงแสง HDR และเมทริกซ์สีชุดเดียวกับภาพเล็ก แก้สัดส่วนจุดภาพ (SAR) ก่อนย่อ
 /// เดิมย่อตรง ๆ หนัง HDR สีซีด DVD anamorphic ภาพแคบ ต่างจากภาพเล็กในหน้าเดียวกัน (AUDIT-2026-12-12 ข้อ 17 · BUGS ข้อ 444.2)
 pub fn frames_filter(c: &crate::grab::hdr::ColorInfo, h: u32) -> String {
-    format!("{}{},scale=-2:{h}", crate::grab::hdr::sdr_pre(c), crate::grab::calc::full_filter())
+    format!(
+        "{}{},scale=-2:{h}",
+        crate::grab::hdr::sdr_pre(c),
+        crate::grab::calc::full_filter()
+    )
 }
 
 /// ภาพตรงเฟรม · ss คือเวลาที่หน้าจอคิดจากตาราง (เวลาเฟรมลบครึ่งมิลลิวินาที) · ได้ภาพเฟรมนั้นกับเฟรมถัดไปรวม count ภาพ ใกล้ท้ายเรื่องได้น้อยกว่า
 #[tauri::command]
-pub async fn vid_frames(app: AppHandle, movie: String, ss: f64, count: u32, h: u32) -> Result<Vec<String>, String> {
+pub async fn vid_frames(
+    app: AppHandle,
+    movie: String,
+    ss: f64,
+    count: u32,
+    h: u32,
+) -> Result<Vec<String>, String> {
     let tools = tools_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let v = frames_jpg(&tools, &need(&movie)?, ss, count.clamp(1, 8), h.clamp(90, 2160))?;
-        Ok(v.iter().map(|b| format!("data:image/jpeg;base64,{}", crate::audio::audiograph::b64(b))).collect())
-    }).await.map_err(|e| e.to_string())?
+        let v = frames_jpg(
+            &tools,
+            &need(&movie)?,
+            ss,
+            count.clamp(1, 8),
+            h.clamp(90, 2160),
+        )?;
+        Ok(v.iter()
+            .map(|b| {
+                format!(
+                    "data:image/jpeg;base64,{}",
+                    crate::audio::audiograph::b64(b)
+                )
+            })
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // ---------------------------------------------------------------- จุดเปลี่ยนฉาก
 
-/// เวลาที่ scdet เจอ จากข้อความของ ffmpeg `lavfi.scd.score: 16.139, lavfi.scd.time: 4`
-fn scene_times(stderr: &str) -> Vec<f64> {
-    stderr.lines().filter_map(|l| l.split("lavfi.scd.time:").nth(1)?.trim().split(|c: char| c.is_whitespace() || c == ',').next()?.parse().ok()).collect()
-}
-
-/// เวลาจาก ffmpeg (นับจาก start_time ของไฟล์) เป็นเลขเฟรมที่ใกล้ที่สุด
-fn frame_near(t: &VidTable, sec: f64) -> u32 {
-    let ms = sec * 1000.0 + t.start * 1000.0 - t.base as f64;
-    let i = t.times.partition_point(|&x| (x as f64) < ms);
-    if i == 0 { return 0; }
-    if i >= t.times.len() { return (t.times.len() - 1) as u32; }
-    if ms - t.times[i - 1] as f64 <= t.times[i] as f64 - ms { (i - 1) as u32 } else { i as u32 }
-}
-
-/// หาจุดเปลี่ยนฉาก · ถอดภาพทั้งเรื่องแบบย่อเล็ก on(วินาทีที่ถอดถึง) · คืนเลขเฟรมแรกของแต่ละฉาก
-pub fn scenes(tools: &Path, t: &VidTable, movie: &Path, threshold: f64, stop: &dyn Fn() -> bool, on: &mut dyn FnMut(f64)) -> Result<Option<Vec<u32>>, String> {
-    let vf = format!("scale=320:-2,scdet=t={threshold}");
-    let args: Vec<OsString> = vec!["-hide_banner".into(), "-nostdin".into(), "-nostats".into(), "-progress".into(), "pipe:1".into(), "-threads".into(), "4".into(),
-        "-i".into(), movie.into(), "-map".into(), "0:V:0".into(), "-an".into(), "-sn".into(), "-dn".into(), "-vf".into(), vf.into(), "-f".into(), "null".into(), "-".into()];
-    let mut on_line = |l: &str| {
-        if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<i64>().ok()) { on(us as f64 / 1e6); }
-    };
-    match crate::app::outfile::run_live(tools, "ffmpeg", &args, stop, &mut on_line)? {
-        crate::app::outfile::Run::Cancelled => Ok(None),
-        crate::app::outfile::Run::Done(st, err) => {
-            if !tool_succeeded("ffmpeg", &st) { return Err("หาจุดเปลี่ยนฉากไม่สำเร็จ ffmpeg ถอดภาพไม่จบ".into()); }
-            let mut v: Vec<u32> = scene_times(&err).into_iter().map(|s| frame_near(t, s)).collect();
-            v.sort_unstable();
-            v.dedup();
-            Ok(Some(v))
-        }
-    }
-}
-
 /// หาจุดเปลี่ยนฉาก · ส่ง vid-scenes-progress { movie, t } · หยุดด้วย vid_scenes_stop ตอบ "stopped"
 #[tauri::command]
-pub async fn vid_scenes(app: AppHandle, movie: String, threshold: Option<f64>) -> Result<Vec<u32>, String> {
+pub async fn vid_scenes(
+    app: AppHandle,
+    movie: String,
+    threshold: Option<f64>,
+) -> Result<Vec<u32>, String> {
     let tools = tools_dir(&app)?;
     let dir = cache_dir(&app);
     let jobs = app.state::<Arc<Jobs>>().inner().clone();
@@ -370,9 +255,24 @@ pub async fn vid_scenes(app: AppHandle, movie: String, threshold: Option<f64>) -
         let stop = || SCENE_GEN.load(Ordering::SeqCst) != my_gen || jobs.cancelled();
         let t = table_of(&tools, dir.as_deref(), &p, &stop, &mut |_, _| {})?.ok_or("stopped")?;
         let dur = t.duration;
-        let mut on = |s: f64| { let _ = app.emit("vid-scenes-progress", json!({ "movie": movie, "t": s, "dur": dur })); };
-        scenes(&tools, &t, &p, threshold.unwrap_or(10.0).clamp(1.0, 100.0), &stop, &mut on)?.ok_or_else(|| "stopped".to_string())
-    }).await.map_err(|e| e.to_string())?
+        let mut on = |s: f64| {
+            let _ = app.emit(
+                "vid-scenes-progress",
+                json!({ "movie": movie, "t": s, "dur": dur }),
+            );
+        };
+        scenes(
+            &tools,
+            &t,
+            &p,
+            threshold.unwrap_or(10.0).clamp(1.0, 100.0),
+            &stop,
+            &mut on,
+        )?
+        .ok_or_else(|| "stopped".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -381,72 +281,6 @@ pub fn vid_scenes_stop() {
 }
 
 // ---------------------------------------------------------------- ไฟล์ keyframe (keyframe.cpp)
-
-/// ไฟล์แบบนับเฟรมทีละบรรทัด · บรรทัดที่บอกชนิด I คือ keyframe P กับ B คือเฟรมธรรมดา บรรทัดอื่นไม่นับ
-fn enumerated(lines: &[&str], f: fn(&str) -> Option<char>) -> Vec<i64> {
-    let mut count = 0i64;
-    let mut v = Vec::new();
-    for l in lines {
-        match f(l).map(|c| c.to_ascii_lowercase()) {
-            Some('i') => { v.push(count); count += 1; }
-            Some('p') | Some('b') => count += 1,
-            _ => {}
-        }
-    }
-    v
-}
-
-fn xvid(l: &str) -> Option<char> { l.chars().next() }
-
-/// DivX หา I ก่อน ไม่เจอค่อยหา P แล้ว B ทั้งบรรทัด (ลำดับเดียวกับ Aegisub)
-fn divx(l: &str) -> Option<char> { ['I', 'P', 'B'].into_iter().find(|c| l.contains(*c)) }
-
-fn x264(l: &str) -> Option<char> {
-    let p = l.find("type:")?;
-    l[p + 5..].chars().next()
-}
-
-/// อ่านไฟล์ keyframe · คืนเลขเฟรมเรียงจากน้อยไปมาก ไม่ซ้ำ (Aegisub ไม่เรียง แต่เส้นบนกราฟกับตัวดูดติดต้องเรียง)
-pub fn load_keys(text: &str) -> Result<Vec<u32>, String> {
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let lines: Vec<&str> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
-    let header = lines.first().copied().unwrap_or("");
-    let rest = &lines[1.min(lines.len())..];
-    let v: Vec<i64> = if header == "# keyframe format v1" {
-        // บรรทัดถัดไปคือ fps ตามด้วยตัวเลข (Aegisub อ่านแล้วไม่ใช้) ที่เหลือบรรทัดละเลขเฟรม บรรทัดที่ไม่ใช่ตัวเลขข้าม
-        rest.iter().skip(1).filter_map(|l| l.trim().parse::<i64>().ok()).collect()
-    } else if header.starts_with("# XviD 2pass stat file") || header.starts_with("# ffmpeg 2-pass log file, using xvid codec") || header.starts_with("# avconv 2-pass log file, using xvid codec") {
-        enumerated(rest, xvid)
-    } else if header.starts_with("##map version") {
-        enumerated(rest, divx)
-    } else if header.starts_with("#options:") {
-        enumerated(rest, x264)
-    } else if header.starts_with("# WWXD log file, using qpfile format") {
-        let mut v = Vec::new();
-        for l in rest {
-            if l.is_empty() || l.starts_with('#') { continue; }
-            let mut it = l.split_whitespace();
-            let (Some(n), Some(k)) = (it.next().and_then(|n| n.parse::<i64>().ok()), it.next()) else {
-                return Err("ไฟล์ WWXD ไม่ได้เขียนแบบ qpfile อ่านเลขเฟรมไม่ได้".into());
-            };
-            if k.starts_with('I') { v.push(n); }
-        }
-        v
-    } else {
-        return Err("ไม่รู้จักไฟล์ keyframe แบบนี้ เปิดได้เฉพาะไฟล์ของ Aegisub, XviD, DivX, x264 และ WWXD".into());
-    };
-    let mut v: Vec<u32> = v.into_iter().filter(|&n| n >= 0 && n <= u32::MAX as i64).map(|n| n as u32).collect();
-    v.sort_unstable();
-    v.dedup();
-    Ok(v)
-}
-
-/// ไฟล์ keyframe แบบ Aegisub v1 (fps เขียนเป็น 0 แบบที่ Aegisub เขียน)
-pub fn keys_text(keys: &[u32]) -> String {
-    let mut s = String::from("# keyframe format v1\nfps 0\n");
-    for k in keys { s.push_str(&k.to_string()); s.push('\n'); }
-    s
-}
 
 #[tauri::command]
 pub fn vid_keys_load(path: String) -> Result<Vec<u32>, String> {
@@ -460,15 +294,32 @@ pub fn vid_keys_save(path: String, keys: Vec<u32>) -> Result<String, String> {
     use std::io::Write;
     let target = PathBuf::from(&path);
     // ไฟล์ keyframe เป็นไฟล์ข้อความ .txt เท่านั้น กันพิมพ์ชื่อหนังหรือไฟล์ซับในกล่องบันทึกแล้วไฟล์นั้นลงถังขยะ (ผู้ช่วยตรวจทาน R10)
-    if !target.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt")) { return Err("ไฟล์ keyframe ต้องเป็นไฟล์ .txt".into()); }
+    if !target
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("txt"))
+    {
+        return Err("ไฟล์ keyframe ต้องเป็นไฟล์ .txt".into());
+    }
     let bytes = keys_text(&keys).into_bytes();
     let partial = crate::subtitle::subdoc::partial_of(&target);
     {
-        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&partial).map_err(|e| format!("เขียนไฟล์ไม่ได้ {e}"))?;
-        f.write_all(&bytes).and_then(|_| f.sync_all()).map_err(|e| { let _ = std::fs::remove_file(&partial); format!("เขียนไฟล์ไม่ได้ {e}") })?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&partial)
+            .map_err(|e| format!("เขียนไฟล์ไม่ได้ {e}"))?;
+        f.write_all(&bytes)
+            .and_then(|_| f.sync_all())
+            .map_err(|e| {
+                let _ = std::fs::remove_file(&partial);
+                format!("เขียนไฟล์ไม่ได้ {e}")
+            })?;
     }
     crate::app::outfile::replace_with(&partial, &target)?;
-    crate::app::actlog::note("บันทึกไฟล์ keyframe", &format!("{} ({} เฟรม)", target.display(), keys.len()));
+    crate::app::actlog::note(
+        "บันทึกไฟล์ keyframe",
+        &format!("{} ({} เฟรม)", target.display(), keys.len()),
+    );
     Ok(target.display().to_string())
 }
 
@@ -477,8 +328,16 @@ pub fn vid_keys_save(path: String, keys: Vec<u32>) -> Result<String, String> {
 /// ค่า YCbCr Matrix ของซับจากชนิดสีของหนัง แบบ Aegisub ycbcr::Header::to_best_practice
 /// เฉพาะ BT.709 กับ BT.601 (smpte170m bt470bg) ที่รู้ช่วงสี ได้ TV หรือ PC ตามช่วง · นอกนั้นได้ None
 pub(crate) fn ycbcr_header(space: &str, range: &str) -> String {
-    let r = match range { "tv" | "mpeg" | "limited" => "TV", "pc" | "jpeg" | "full" => "PC", _ => return "None".into() };
-    match space { "bt709" => format!("{r}.709"), "smpte170m" | "bt470bg" => format!("{r}.601"), _ => "None".into() }
+    let r = match range {
+        "tv" | "mpeg" | "limited" => "TV",
+        "pc" | "jpeg" | "full" => "PC",
+        _ => return "None".into(),
+    };
+    match space {
+        "bt709" => format!("{r}.709"),
+        "smpte170m" | "bt470bg" => format!("{r}.601"),
+        _ => "None".into(),
+    }
 }
 
 /// ชนิดสีของภาพแรกของหนังจาก ffprobe แล้วแปลงเป็นค่า YCbCr Matrix
@@ -487,15 +346,42 @@ pub async fn vid_colorspace(app: AppHandle, movie: String) -> Result<String, Str
     let tools = tools_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let m = need(&movie)?;
-        let args: Vec<OsString> = vec!["-v".into(), "error".into(), "-select_streams".into(), "V:0".into(), "-show_entries".into(), "stream=color_space,color_range".into(),
-            "-of".into(), "default=nw=1".into(), m.into_os_string()];
+        let args: Vec<OsString> = vec![
+            "-v".into(),
+            "error".into(),
+            "-select_streams".into(),
+            "V:0".into(),
+            "-show_entries".into(),
+            "stream=color_space,color_range".into(),
+            "-of".into(),
+            "default=nw=1".into(),
+            m.into_os_string(),
+        ];
         let o = run_tool_timeout(&tools, "ffprobe", &args, Duration::from_secs(30))?;
-        if !tool_succeeded("ffprobe", &o.status) { return Err("อ่านชนิดสีของหนังไม่ได้".into()); }
+        if !tool_succeeded("ffprobe", &o.status) {
+            return Err("อ่านชนิดสีของหนังไม่ได้".into());
+        }
         let text = String::from_utf8_lossy(&o.stdout);
-        let val = |k: &str| text.lines().find_map(|l| l.strip_prefix(k)).map(|v| v.trim().to_lowercase()).unwrap_or_default();
+        let val = |k: &str| {
+            text.lines()
+                .find_map(|l| l.strip_prefix(k))
+                .map(|v| v.trim().to_lowercase())
+                .unwrap_or_default()
+        };
         Ok(ycbcr_header(&val("color_space="), &val("color_range=")))
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
+
+mod table;
+pub use table::*;
+
+mod keyfile;
+pub use keyfile::*;
+
+mod scenes;
+pub use scenes::*;
 
 #[cfg(test)]
 #[path = "vidframes_tests.rs"]

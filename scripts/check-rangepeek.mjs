@@ -19,13 +19,13 @@ const MOVIE = "D:\\หนัง\\ฉากตัด (2025).mkv";
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
-await p.goto(URL); await p.waitForTimeout(2200);
+await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
 await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ดูหนัง")?.click());
 await sleep(500);
 await p.evaluate((m) => window.__watchOpen(m, null, 30_000), MOVIE); await sleep(1500);
 // ภาพตอนชี้ช้าลง 1.5 วินาทีตั้งแต่ก่อนเปิดหน้าต่าง (ภาพที่ถอดล่วงหน้าก็ช้าด้วย) จะได้เห็นกล่องรอกับภาพใกล้ที่สุดแทนไปก่อน (สลับคำตอบของ grab_peek ผ่าน __fxOver ของระบบจำลอง เป็นภาพสีทึบตามเวลา)
 await p.evaluate(() => {
-  window.__fxOver = { ...(window.__fxOver ?? {}), grab_peek: (a) => new Promise((ok) => setTimeout(() => {
+  window.__fxOver = { ...window.__fxOver, grab_peek: (a) => new Promise((ok) => setTimeout(() => {
     const c = document.createElement("canvas"); c.width = 192; c.height = 108; const g = c.getContext("2d");
     g.fillStyle = `hsl(${Math.round(a.t * 7) % 360} 45% 40%)`; g.fillRect(0, 0, 192, 108); g.fillStyle = "#fff"; g.font = "20px sans-serif"; g.fillText(`${a.t.toFixed(1)} s`, 12, 60);
     ok(c.toDataURL("image/png"));
@@ -146,7 +146,7 @@ await p.mouse.click(8, 790); await sleep(300);
 check("175.17 กดนอกหน้าต่างเลือกช่วงแล้วหน้าต่างไม่ปิด", !!(await p.$("[data-rangedlg]")));
 // ---------- 175.16 175.20 กดภาพจุดเริ่มของช่วงแล้วเปิดภาพขนาดเต็ม ภาพเต็มขึ้นจริงไม่ค้างเป็นภาพเบลอ ----------
 // ภาพตรงเฟรมเป็น JPEG เล็กที่โหลดเสร็จทันทีแบบของจริง (เดิมโหลดเสร็จก่อนตัวดูรูปตั้งค่าเริ่ม แล้วค้างเป็นภาพเบลอตลอด)
-await p.evaluate(() => { window.__fxOver = { ...(window.__fxOver ?? {}), vid_frames: (a) => { const c = document.createElement("canvas"); c.width = Math.round(a.h * 16 / 9); c.height = a.h; const g = c.getContext("2d"); g.fillStyle = "#3a6"; g.fillRect(0, 0, c.width, c.height); return Promise.resolve([c.toDataURL("image/jpeg", 0.8)]); } }; });
+await p.evaluate(() => { window.__fxOver = { ...window.__fxOver, vid_frames: (a) => { const c = document.createElement("canvas"); c.width = Math.round(a.h * 16 / 9); c.height = a.h; const g = c.getContext("2d"); g.fillStyle = "#3a6"; g.fillRect(0, 0, c.width, c.height); return Promise.resolve([c.toDataURL("image/jpeg", 0.8)]); } }; });
 await sleep(400);
 // ภาพจำลองสีต่างกันทุกเฟรมตั้งแต่ก่อนเปิดภาพขยาย โปรแกรมโหลดล่วงหน้าแปดเฟรมรวด ตั้งทีหลังได้สีเดิมทั้งแปดเฟรม
 await p.evaluate(() => { window.__fxOver.vid_frames = (a) => { const out = []; for (let k = 0; k < a.count; k++) { const c = document.createElement("canvas"); c.width = Math.round(a.h * 16 / 9); c.height = a.h; const g = c.getContext("2d"); g.fillStyle = "hsl(" + (Math.round((a.ss * 24 + k) * 37) % 360) + " 50% 45%)"; g.fillRect(0, 0, c.width, c.height); out.push(c.toDataURL("image/jpeg", 0.8)); } return Promise.resolve(out); }; });

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 const ref = process.argv.includes("--ref") ? process.argv[process.argv.indexOf("--ref") + 1] : null;
-const ALLOW = new Set(["src/components/menuItems.tsx", "src/components/saveMenu.tsx", "src/lib/ctxMenus.ts"]);
+const ALLOW = new Set(["src/components/menuItems.tsx", "src/components/saveMenu.tsx", "src/lib/ctxMenus.ts", "src/lib/ctxMenuList.ts"]);
 const files = ref
   ? execFileSync("git", ["ls-tree", "-r", "--name-only", ref, "src"], { encoding: "utf8" }).split("\n").filter((f) => /\.(tsx?|ts)$/.test(f))
   : (function walk(d) { return readdirSync(d).flatMap((n) => { const p = join(d, n).replace(/\\/g, "/"); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(p) ? [p] : []; }); })("src");

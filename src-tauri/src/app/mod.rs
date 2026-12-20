@@ -6,6 +6,7 @@ pub mod actlog;
 pub mod actlog_view;
 pub mod boot;
 pub mod drives;
+pub mod finish;
 pub mod hashes;
 pub mod imgresize;
 pub mod inflight;
@@ -16,12 +17,19 @@ pub mod latest;
 pub mod library;
 pub mod lock;
 pub mod outfile;
+pub mod precheck;
 pub mod rename;
 pub mod store;
+pub mod streams;
+/// ของใช้ในเทส สร้างหนังสั้น แนบไฟล์ ดึงไฟล์แนบ
+#[cfg(test)]
+#[path = "testkit_tests.rs"]
+pub(crate) mod testkit;
 mod thank_links;
 /// เขียนทะเบียนหมายเหตุกลับไฟล์ในโฟลเดอร์โปรเจกต์ เฉพาะโหมดพัฒนา (BUGS ข้อ 490)
 #[cfg(debug_assertions)]
 pub mod tips;
+pub mod tool_reason;
 pub mod tools;
 pub mod trash;
 pub mod winutil;

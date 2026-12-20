@@ -5,7 +5,10 @@ export function fmtSize(bytes: number): string {
   const u = ["B", "KB", "MB", "GB", "TB"];
   let v = bytes;
   let i = 0;
-  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  while (v >= 1024 && i < u.length - 1) {
+    v /= 1024;
+    i++;
+  }
   return i === 0 ? `${v} B` : `${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)} ${u[i]}`;
 }
 
@@ -13,18 +16,12 @@ export function fmtSize(bytes: number): string {
 export function fmtDuration(sec?: number | null): string {
   if (sec == null || !isFinite(sec)) return "—"; // ค่าที่ไม่มีขึ้นขีด ไม่ใช้คำ (พี่กันเลือก 11 พ.ย. 2569)
   const s = Math.round(sec);
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const h = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60),
+    r = s % 60;
   if (h > 0) return `${h} ชั่วโมง ${String(m).padStart(2, "0")} นาที`;
   if (m > 0) return `${m} นาที ${String(r).padStart(2, "0")} วินาที`;
   return `${r} วินาที`;
-}
-
-/** เวลาเป็นนาที:วินาที หรือ ชั่วโมง:นาที:วินาที เช่น 1:12:30 */
-export function fmtClock(sec: number): string {
-  const s = Math.max(0, Math.round(sec));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
-  const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
-  return `${h > 0 ? h + ":" : ""}${mm}:${String(r).padStart(2, "0")}`;
 }
 
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -32,7 +29,8 @@ const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค."
 /** วันที่ปี พ.ศ. เช่น 6 พ.ย. 2569 เวลา 14:20 (สเปกข้อ 1) */
 export function fmtDateTime(unixSec: number): string {
   const d = new Date(unixSec * 1000);
-  const hh = String(d.getHours()).padStart(2, "0"), mi = String(d.getMinutes()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0"),
+    mi = String(d.getMinutes()).padStart(2, "0");
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear() + 543} เวลา ${hh}:${mi}`;
 }
 

@@ -17,8 +17,8 @@ const CH = [{ start: 0, title: "เปิดเรื่อง" }, { start: 40, 
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
-await p.goto(URL); await p.waitForTimeout(2200);
-await p.evaluate((ch) => { window.__fxOver = { ...(window.__fxOver ?? {}), chapters_read: () => ch }; }, CH);
+await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
+await p.evaluate((ch) => { window.__fxOver = { ...window.__fxOver, chapters_read: () => ch }; }, CH);
 await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ดูหนัง")?.click());
 await sleep(500);
 await p.evaluate((m) => window.__watchOpen(m, null, 30_000), MOVIE); await sleep(1500);

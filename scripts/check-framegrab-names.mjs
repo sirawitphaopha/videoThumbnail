@@ -24,7 +24,7 @@ async function section(fn) {
 async function page(w = 1280, h = 800) {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   p.errs = []; p.on("pageerror", (e) => p.errs.push(String(e)));
-  await p.goto(URL); await p.waitForTimeout(2200);
+  await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
   return p;
 }
 const nav = (p, t) => p.evaluate((t) => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === t)?.click(), t);
@@ -61,7 +61,7 @@ await section(async () => {
   await p.fill("[data-rename-ask] [data-rename] input", "ชื่อใหม่ทดสอบ"); await sleep(400);
   await p.press("[data-rename-ask] [data-rename] input", "Enter"); await sleep(800);
   const after = await p.evaluate(() => window.__grab().movie);
-  check("170.5 ① เปลี่ยนชื่อแล้วหน้าต่างปิด หน้าเฟรมตามชื่อไฟล์ใหม่", !(await p.$("[data-clash-ask]")) && !(await p.$("[data-rename-ask]")) && /ชื่อใหม่ทดสอบ\.mkv$/.test(after) && after !== before, `${before} → ${after}`);
+  check("170.5 ① เปลี่ยนชื่อแล้วหน้าต่างปิด หน้าเฟรมตามชื่อไฟล์ใหม่", !(await p.$("[data-clash-ask]")) && !(await p.$("[data-rename-ask]")) && after.endsWith('ชื่อใหม่ทดสอบ.mkv') && after !== before, `${before} → ${after}`);
   await p.evaluate(() => { window.__grabClash = []; });
   await p.click("[data-gvsave]"); await sleep(500);
   const out = await p.evaluate(() => window.__lastGrabSave?.[0]);
@@ -78,14 +78,14 @@ await section(async () => {
   const subId = await p.evaluate(() => window.__grab().subTrack);
   await p.click("[data-gvsave]"); await sleep(700);
   const s1 = await p.evaluate(() => window.__lastGrabSave?.[0]);
-  check("170.5 ② เปิดซับแล้วบันทึก ชื่อไฟล์ต่อท้าย sub กับภาษาของแทร็ก (sub tha)", s1?.status === "saved" && / sub tha\.png$/.test(s1.path), `${subId} ${JSON.stringify(s1)}`);
+  check("170.5 ② เปิดซับแล้วบันทึก ชื่อไฟล์ต่อท้าย sub กับภาษาของแทร็ก (sub tha)", s1?.status === "saved" && s1.path.endsWith(' sub tha.png'), `${subId} ${JSON.stringify(s1)}`);
   await p.click("[data-gvsave]"); await sleep(700);
   check("170.5 ② แทร็กเดิมบันทึกซ้ำ บอกว่าบันทึกไว้แล้ว", (await p.evaluate(() => window.__lastGrabSave?.[0]?.status)) === "exists");
   const other = await p.evaluate(() => { const g = window.__grab(); return g.subTrack; });
   await p.evaluate((cur) => { const ids = ["f:4"]; window.__setGrab({ subTrack: ids.find((x) => x !== cur) ?? cur }); }, other); await sleep(400);
   await p.click("[data-gvsave]"); await sleep(700);
   const s2 = await p.evaluate(() => window.__lastGrabSave?.[0]);
-  check("170.5 ② แทร็กภาษาอื่นได้ชื่อของภาษานั้น (sub eng) ไม่ทับภาพเดิม", s2?.status === "saved" && / sub eng\.png$/.test(s2.path), JSON.stringify(s2));
+  check("170.5 ② แทร็กภาษาอื่นได้ชื่อของภาษานั้น (sub eng) ไม่ทับภาพเดิม", s2?.status === "saved" && s2.path.endsWith(' sub eng.png'), JSON.stringify(s2));
   check("170.5 ② ปุ่มบันทึกตอนเปิดซับนับภาพพร้อมซับ ขึ้นว่าบันทึกแล้ว", /บันทึกแล้ว/.test(await p.$eval("[data-gvsave]", (e) => e.textContent)));
   await p.evaluate(() => window.__setGrab({ subTrack: null })); await sleep(300);
   await p.keyboard.press("Escape"); await sleep(300);
@@ -192,7 +192,7 @@ await section(async () => {
   await p.click("[data-gvsave]"); await sleep(600);
   await p.click("[data-hdr-keep]"); await sleep(700);
   const r1 = await p.evaluate(() => ({ req: window.__lastSaveReq, out: window.__lastGrabSave?.[0] }));
-  check("170.5 ④ ไม่เปลี่ยน บันทึกเป็นภาพธรรมดาตามชนิดที่ตั้ง (PNG) ไม่ส่งแบบ HDR", r1.req?.hdr === false && !r1.req?.format && /\.png$/.test(r1.out?.path ?? ""), JSON.stringify(r1));
+  check("170.5 ④ ไม่เปลี่ยน บันทึกเป็นภาพธรรมดาตามชนิดที่ตั้ง (PNG) ไม่ส่งแบบ HDR", r1.req?.hdr === false && !r1.req?.format && (r1.out?.path ?? "").endsWith(".png"), JSON.stringify(r1));
   await p.keyboard.press("ArrowRight"); await sleep(300);
   await p.click("[data-gvsave]"); await sleep(700);
   check("170.5 ④ ตอบแล้วจำไว้ เฟรมถัดไปไม่ถามซ้ำ", !(await p.$("[data-hdr-ask]")) && (await p.evaluate(() => window.__lastGrabSave?.[0]?.status)) === "saved");
@@ -203,7 +203,7 @@ await section(async () => {
   check("170.5 ④ หนังอีกเรื่องถามใหม่ (จำแยกตามเรื่อง)", !!(await p.$("[data-hdr-ask]")));
   await p.click("[data-hdr-heic]"); await sleep(700);
   const r2 = await p.evaluate(() => ({ req: window.__lastSaveReq, out: window.__lastGrabSave?.[0] }));
-  check("170.5 ④ เปลี่ยนเป็น HEIC ส่งแบบ HDR ได้ไฟล์ .heic", r2.req?.hdr === true && r2.req?.format === "heic" && /\.heic$/.test(r2.out?.path ?? ""), JSON.stringify(r2));
+  check("170.5 ④ เปลี่ยนเป็น HEIC ส่งแบบ HDR ได้ไฟล์ .heic", r2.req?.hdr === true && r2.req?.format === "heic" && (r2.out?.path ?? "").endsWith(".heic"), JSON.stringify(r2));
   check("170.5 ④ ตอบเปลี่ยนแล้วปุ่มบันทึกบอก HEIC เฉพาะเรื่องนี้", /บันทึก(แล้ว| HEIC)/.test(await p.$eval("[data-gvsave]", (e) => e.textContent)));
   // 4.5 ดรอปดาวน์ชนิดไฟล์
   await p.evaluate(() => { window.__grabColor = undefined; });

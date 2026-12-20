@@ -31,12 +31,12 @@ check("ข้อ 40 ไม่มีที่ไหนล้างพิษขอ
 check("ข้อ 40 ราวกั้น Rust ฟ้องเมื่อมีคนใช้ lock_or_recover กับข้อมูลที่ห้ามล้างพิษ", POISON_RE.test("let m = lib.movies.lock_or_recover();") && POISON_RE.test("let mut d = store.data.lock_or_recover();") && !POISON_RE.test("let g = OWN.lock_or_recover();"), null);
 const out = rd(R + "app/outfile.rs");
 check("ข้อ 41 ตัวเฝ้าโฟลเดอร์ใช้ no_writer ที่ไม่ขวางคนอ่าน", watch.includes("busy: !crate::app::outfile::no_writer(p)") && slice(out, "pub fn no_writer", "\n}").includes("share_mode(SHARE_READ_DELETE)"), null);
-check("ข้อ 41 หน้าใส่ปกยังใช้ not_in_use ก่อนแก้ไฟล์จริง", apply.includes("if !not_in_use(&src)"), null);
+check("ข้อ 41 หน้าใส่ปกยังใช้ not_in_use ก่อนแก้ไฟล์จริง", apply.includes("must_be_free(&src, &untouched)?;") && apply.includes("if !not_in_use(src)") && rd(R + "app/precheck.rs").includes("if not_in_use(src)"), null);
 const pairs = rd(R + "cover/pairs.rs");
 check("ข้อ 42 จำนวนไฟล์ที่ส่งนับจากคำสั่งเปิดจริง", pairs.includes("sent_count(a, &found)") && !pairs.includes("if a.len() > 1 { found.len() } else { 0 }"), null);
 const act = rd(R + "app/actlog.rs");
 check("ข้อ 43 บันทึกการใช้งานปิดค่าช่อง api aff proxy token password", act.includes("mask_secrets(&mut v);") && ['"api"', '"aff"', '"proxy"', '"token"', '"password"'].every((k) => slice(act, "pub fn mask_secrets", "\n}").includes(k)), null);
-const sweep = (rd(R + "app/tools.rs").match(/pub const TMP_SWEEP[^\n]*/) ?? [""])[0];
+const sweep = (rd(R + "app/tools.rs").match(/pub const TMP_SWEEP[\s\S]*?\];/) ?? [""])[0];
 check("ข้อ 44 รายชื่อกวาดมี poster- verify- decode-", ['"poster-"', '"verify-"', '"decode-"'].every((k) => sweep.includes(k)), sweep);
 check("ข้อ 44 ล้างโฟลเดอร์ previews ตอนเปิดโปรแกรมก่อนตั้งกติกา", rd(R + "app/boot.rs").includes("if sub == PREVIEWS_SWEEP { let _ = std::fs::remove_dir_all(&d); }"), null);
 

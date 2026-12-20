@@ -16,197 +16,14 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::jobs::Jobs;
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 
-/// ชื่อช่องตามลำดับที่ ffmpeg ถอดออกมา (ลำดับมาตรฐานของ ffmpeg ต่อแบบช่องเสียง)
-pub fn layout_names(layout: &str, n: usize) -> Vec<String> {
-    let v: &[&str] = match layout {
-        "mono" => &["FC"],
-        "stereo" => &["FL", "FR"],
-        "2.1" => &["FL", "FR", "LFE"],
-        "3.0" => &["FL", "FR", "FC"],
-        "3.0(back)" => &["FL", "FR", "BC"],
-        "3.1" => &["FL", "FR", "FC", "LFE"],
-        "4.0" => &["FL", "FR", "FC", "BC"],
-        "quad" => &["FL", "FR", "BL", "BR"],
-        "quad(side)" => &["FL", "FR", "SL", "SR"],
-        "4.1" => &["FL", "FR", "FC", "LFE", "BC"],
-        "5.0" => &["FL", "FR", "FC", "BL", "BR"],
-        "5.0(side)" => &["FL", "FR", "FC", "SL", "SR"],
-        "5.1" => &["FL", "FR", "FC", "LFE", "BL", "BR"],
-        "5.1(side)" => &["FL", "FR", "FC", "LFE", "SL", "SR"],
-        "6.0" => &["FL", "FR", "FC", "BC", "SL", "SR"],
-        "6.1" => &["FL", "FR", "FC", "LFE", "BC", "SL", "SR"],
-        "6.1(back)" => &["FL", "FR", "FC", "LFE", "BL", "BR", "BC"],
-        "7.0" => &["FL", "FR", "FC", "BL", "BR", "SL", "SR"],
-        "7.1" => &["FL", "FR", "FC", "LFE", "BL", "BR", "SL", "SR"],
-        "7.1(wide)" => &["FL", "FR", "FC", "LFE", "BL", "BR", "FLC", "FRC"],
-        "7.1(wide-side)" => &["FL", "FR", "FC", "LFE", "FLC", "FRC", "SL", "SR"],
-        _ => &[],
-    };
-    if v.len() == n {
-        v.iter().map(|s| s.to_string()).collect()
-    } else if n == 1 {
-        vec!["FC".into()]
-    } else if n == 2 {
-        vec!["FL".into(), "FR".into()]
-    } else {
-        (1..=n).map(|i| format!("CH{i}")).collect()
-    }
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct GTrack {
-    /// ลำดับในแทร็กเสียงด้วยกัน (0:a:index)
-    pub index: usize,
-    pub codec: String,
-    /// แบบช่องเสียงที่คนเห็น เช่น 5.1 · 2.0
-    pub layout: String,
-    /// ชื่อช่องตามลำดับที่ถอดออกมา เช่น FL FR FC LFE SL SR
-    pub names: Vec<String>,
-    pub lang: Option<String>,
-    pub title: Option<String>,
-    pub rate: u32,
-    pub bits: Option<u32>,
-    pub bitrate: Option<u64>,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct GInfo {
-    pub duration: f64,
-    pub size: u64,
-    /// ไม่มีภาพ (ไม่นับรูปปก) = ไฟล์เสียงอย่างเดียว
-    pub audio_only: bool,
-    pub tracks: Vec<GTrack>,
-}
-
-fn num<T: std::str::FromStr>(v: &Value, k: &str) -> Option<T> {
-    match &v[k] {
-        Value::String(s) => s.parse().ok(),
-        Value::Number(n) => n.to_string().parse().ok(),
-        _ => None,
-    }
-}
-
-/// อ่านผล ffprobe ของไฟล์ เป็นรายการแทร็กเสียง
-pub fn parse_info(j: &Value) -> GInfo {
-    let streams = j["streams"].as_array().cloned().unwrap_or_default();
-    let mut tracks = Vec::new();
-    let mut video = false;
-    let audio_only_rate = num::<u64>(&j["format"], "bit_rate");
-    for st in &streams {
-        match st["codec_type"].as_str() {
-            Some("video") if st["disposition"]["attached_pic"].as_i64() != Some(1) => video = true,
-            Some("audio") => {
-                let ch = num::<usize>(st, "channels").unwrap_or(2).max(1);
-                let lay = st["channel_layout"].as_str().unwrap_or("");
-                let short = match lay {
-                    "mono" => "1.0".to_string(),
-                    "stereo" => "2.0".to_string(),
-                    "" => crate::media::probe::layout(ch as u64),
-                    l => l.split('(').next().unwrap_or(l).to_string(),
-                };
-                let bits = num::<u32>(st, "bits_per_raw_sample").filter(|b| *b > 0).or(num::<u32>(st, "bits_per_sample").filter(|b| *b > 0));
-                tracks.push(GTrack {
-                    index: tracks.len(),
-                    codec: crate::media::probe::audio_name(st["codec_name"].as_str().unwrap_or(""), st["profile"].as_str().unwrap_or("")),
-                    layout: short,
-                    names: layout_names(lay, ch),
-                    lang: crate::media::probe::lang_th(st["tags"]["language"].as_str().unwrap_or("")),
-                    title: st["tags"]["title"].as_str().map(|s| s.to_string()).filter(|s| !s.is_empty()),
-                    rate: num::<u32>(st, "sample_rate").unwrap_or(48000),
-                    bits,
-                    bitrate: num::<u64>(st, "bit_rate"),
-                });
-            }
-            _ => {}
-        }
-    }
-    let audio_only = !video;
-    if audio_only && tracks.len() == 1 && tracks[0].bitrate.is_none() {
-        tracks[0].bitrate = audio_only_rate;
-    }
-    GInfo {
-        duration: num::<f64>(&j["format"], "duration").unwrap_or(0.0),
-        size: num::<u64>(&j["format"], "size").unwrap_or(0),
-        audio_only,
-        tracks,
-    }
-}
-
-pub fn info(tools: &Path, path: &Path) -> Result<GInfo, String> {
-    let out = run_tool_timeout(tools, "ffprobe", [
-        OsStr::new("-v"), OsStr::new("error"), OsStr::new("-print_format"), OsStr::new("json"),
-        OsStr::new("-show_format"), OsStr::new("-show_streams"), path.as_os_str(),
-    ], Duration::from_secs(60))?;
-    if !tool_succeeded("ffprobe", &out.status) {
-        // สาเหตุเป็นประโยคไทย ไม่ใช่แค่รหัส (BUGS ข้อ 150)
-        return Err(format!("อ่านไฟล์ไม่ได้ {}", crate::app::tools::output_fail("ffprobe", &out, true)));
-    }
-    let j: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้: {e}"))?;
-    let g = parse_info(&j);
-    if g.tracks.is_empty() {
-        return Err("ไฟล์นี้ไม่มีแทร็กเสียง".into());
-    }
-    Ok(g)
-}
-
 // ---------- คำสั่งที่หน้าจอเรียก ----------
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Overview {
-    pub duration: f64,
-    pub cols: usize,
-    pub env: Vec<Vec<f32>>,
-    pub spec_cols: usize,
-    pub spec_bins: usize,
-    /// ความถี่แบบเส้นตรง 0 ถึงครึ่งอัตราสุ่ม ต่อช่อง (แบบวิเคราะห์ทั้งเรื่อง)
-    pub spec: Vec<String>,
-    /// ความดังต่อคอลัมน์ LUFS · −70 = เงียบ
-    pub loud: Vec<f32>,
-    pub integrated: Option<f64>,
-    pub lra: Option<f64>,
-    pub true_peak: Option<f64>,
-    /// ต่อช่อง dBFS
-    pub peaks: Vec<f32>,
-    pub rms: Vec<f32>,
-    pub clips: Vec<u32>,
-    pub silences: Vec<[f64; 2]>,
-    /// อ่านได้ถึงวินาทีไหน (ไฟล์ขาดท้ายจะน้อยกว่าความยาว)
-    pub read_to: f64,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Window {
-    pub t0: f64,
-    pub t1: f64,
-    pub cols: usize,
-    pub env: Vec<Vec<f32>>,
-    pub bins: usize,
-    pub spec: Vec<String>,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Psd {
-    pub size: usize,
-    pub rate: u32,
-    /// ช่วงสั้นกว่าขนาด FFT คิดครั้งเดียวแบบเติมศูนย์ เส้นหยาบกว่าความละเอียดที่เลือก (AUDIT ข้อ 107)
-    pub short: bool,
-    /// ความยาวอย่างน้อยที่ขนาด FFT นี้ต้องใช้ วินาที
-    pub need: f64,
-    /// ต่อชุดเส้น dB ทีละช่องความถี่ (size/2 ช่อง)
-    pub db: Vec<Vec<f32>>,
-}
 
 static OVERVIEWS: OnceLock<Mutex<MemCache>> = OnceLock::new();
 /// เลขรอบของภาพรวม · ภาพรวมอันใหม่หรือปุ่มหยุดเพิ่มเลข อันที่อ่านอยู่หยุดเอง อ่านได้ทีละอัน ไม่ซ้อนกัน
@@ -216,23 +33,36 @@ static WINDOW_GEN: AtomicU64 = AtomicU64::new(0);
 fn cache_key(path: &Path, track: usize) -> String {
     let m = std::fs::metadata(path).ok();
     let size = m.as_ref().map(|m| m.len()).unwrap_or(0);
-    let mt = m.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+    let mt = m
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     format!("{}|{track}|{size}|{mt}", path.display())
 }
 
-
 #[tauri::command]
 pub fn graph_cache_info(app: AppHandle) -> CacheInfo {
-    cache_dir(&app).map(|d| cache_info_in(&d)).unwrap_or(CacheInfo { files: 0, bytes: 0 })
+    cache_dir(&app)
+        .map(|d| cache_info_in(&d))
+        .unwrap_or(CacheInfo { files: 0, bytes: 0 })
 }
 
 /// ล้างผลที่เก็บไว้ทั้งหมด ทั้งในเครื่องและในหน่วยความจำ · ไฟล์หนังไม่ถูกแตะ
 #[tauri::command]
 pub fn graph_cache_clear(app: AppHandle) -> CacheInfo {
-    OVERVIEWS.get_or_init(Default::default).lock_or_recover().clear();
+    OVERVIEWS
+        .get_or_init(Default::default)
+        .lock_or_recover()
+        .clear();
     if let Some(d) = cache_dir(&app) {
         if let Ok(rd) = std::fs::read_dir(&d) {
-            for e in rd.flatten().filter(|e| e.path().extension().map(|x| x == "json" || x == "tmp").unwrap_or(false)) {
+            for e in rd.flatten().filter(|e| {
+                e.path()
+                    .extension()
+                    .map(|x| x == "json" || x == "tmp")
+                    .unwrap_or(false)
+            }) {
                 let _ = std::fs::remove_file(e.path());
             }
         }
@@ -245,72 +75,17 @@ pub fn graph_cache_clear(app: AppHandle) -> CacheInfo {
 #[cfg(debug_assertions)]
 #[tauri::command]
 pub fn graph_dev_forget() {
-    OVERVIEWS.get_or_init(Default::default).lock_or_recover().clear();
-}
-
-fn rms_db(sq: f64, n: u64) -> f32 {
-    if n == 0 || sq <= 0.0 { -120.0 } else { (20.0 * (sq / n as f64).sqrt().log10()) as f32 }
-}
-
-/// อ่านทั้งไฟล์ครั้งเดียว · on ได้ 0–100
-pub fn overview(tools: &Path, path: &Path, track: &GTrack, duration: f64, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Overview>, String> {
-    let ch = track.names.len();
-    let total = (duration * track.rate as f64).max(1.0);
-    let (cols, spec_cols, spec_bins) = (1200usize, 800usize, 256usize);
-    let mut an = Analyzer::new(ch, track.rate, total, cols, 1024, spec_cols, 4);
-    // ความดังวัดในโปรแกรมไปพร้อมกัน ไม่ให้ ffmpeg วัด (ตัววัดของ ffmpeg ช้ากว่าการถอดเสียง 20 เท่า BUGS ข้อ 145)
-    let mut r128 = crate::audio::loudness::R128::new(&track.names, track.rate);
-    let mut last = Instant::now();
-    let mut feed = |f: &[f32]| {
-        an.push(f);
-        r128.push(f);
-        if an.frame.is_multiple_of(4096) && last.elapsed() >= Duration::from_millis(100) {
-            on((an.frame as f64 / total * 100.0).min(99.0));
-            last = Instant::now();
-        }
-    };
-    let Some(run) = decode(tools, path, track.index, ch, None, None, false, &mut feed, stop)? else { return Ok(None) };
-    if an.frame == 0 {
-        return Err(format!("อ่านเสียงไม่ได้  {}", run.tail.last().cloned().unwrap_or_default()));
-    }
-    let (r_loud, r_integrated, r_lra, r_tp) = r128.finish();
-    let run = Run { loud: r_loud, integrated: r_integrated, lra: r_lra, true_peak: r_tp, ..run };
-    // ความดังต่อคอลัมน์ เฉลี่ยพลังงานของค่า Momentary ที่ตกในคอลัมน์นั้น
-    let mut e = vec![0.0f64; cols];
-    let mut n = vec![0u32; cols];
-    for &(t, m) in &run.loud {
-        let c = ((t / duration.max(0.001)) * cols as f64) as usize;
-        if c < cols && m > -70.0 { e[c] += 10f64.powf(m / 10.0); }
-        if c < cols { n[c] += 1; }
-    }
-    // ebur128 ให้ค่า Momentary ทุก 0.1 วินาที · ไฟล์สั้นคอลัมน์แคบกว่านั้น คอลัมน์ที่ไม่มีค่าใช้ค่าของคอลัมน์ก่อนหน้า
-    // ไม่งั้นนับเป็น −70 เส้นความดังเป็นซี่หวี (เจอตอนเทสหน้าจอ 7 พ.ย. 2569 ไฟล์ 20 วินาที)
-    let mut loud: Vec<f32> = (0..cols).map(|c| if n[c] == 0 { f32::NAN } else if e[c] <= 0.0 { -70.0 } else { (10.0 * (e[c] / n[c] as f64).log10()) as f32 }).collect();
-    let mut prev = loud.iter().copied().find(|v| !v.is_nan()).unwrap_or(-70.0);
-    for v in loud.iter_mut() {
-        if v.is_nan() { *v = prev } else { prev = *v }
-    }
-    Ok(Some(Overview {
-        duration,
-        cols,
-        env: an.env(),
-        spec_cols,
-        spec_bins,
-        spec: an.spec(Scale::Lin, spec_bins, None),
-        loud,
-        integrated: run.integrated,
-        lra: run.lra,
-        true_peak: run.true_peak,
-        peaks: an.peak.iter().map(|&p| if p <= 0.0 { -120.0 } else { (20.0 * (p as f64).log10()) as f32 }).collect(),
-        rms: an.sq.iter().map(|&s| rms_db(s, an.frame)).collect(),
-        clips: an.clips.clone(),
-        silences: an.silences(0.0),
-        read_to: an.frame as f64 / track.rate as f64,
-    }))
+    OVERVIEWS
+        .get_or_init(Default::default)
+        .lock_or_recover()
+        .clear();
 }
 
 fn track_of(g: &GInfo, track: usize) -> Result<GTrack, String> {
-    g.tracks.get(track).cloned().ok_or_else(|| "ไม่มีแทร็กเสียงนี้".to_string())
+    g.tracks
+        .get(track)
+        .cloned()
+        .ok_or_else(|| "ไม่มีแทร็กเสียงนี้".to_string())
 }
 
 #[tauri::command]
@@ -318,9 +93,13 @@ pub async fn graph_info(app: AppHandle, path: String) -> Result<GInfo, String> {
     let tools = tools_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let p = Path::new(&path);
-        if !p.exists() { return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
+        if !p.exists() {
+            return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string());
+        }
         info(&tools, p)
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn exist_list(paths: &[String]) -> Vec<bool> {
@@ -331,15 +110,25 @@ fn exist_list(paths: &[String]) -> Vec<bool> {
 /// ไฟล์บนไดรฟ์ที่ถอดออกหรือไดรฟ์เครือข่ายตอบช้าได้ จึงทำนอกเธรดหลัก
 #[tauri::command]
 pub async fn graph_exist(paths: Vec<String>) -> Result<Vec<bool>, String> {
-    tauri::async_runtime::spawn_blocking(move || exist_list(&paths)).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || exist_list(&paths))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// ภาพรวมทั้งเรื่อง · ส่งความคืบหน้าทางเหตุการณ์ graph-progress · None = กดหยุด
 #[tauri::command]
-pub async fn graph_overview(app: AppHandle, path: String, track: usize) -> Result<Option<Overview>, String> {
+pub async fn graph_overview(
+    app: AppHandle,
+    path: String,
+    track: usize,
+) -> Result<Option<Overview>, String> {
     let tools = tools_dir(&app)?;
     let key = cache_key(Path::new(&path), track);
-    if let Some(o) = OVERVIEWS.get_or_init(Default::default).lock_or_recover().get(&key) {
+    if let Some(o) = OVERVIEWS
+        .get_or_init(Default::default)
+        .lock_or_recover()
+        .get(&key)
+    {
         return Ok(Some((*o).clone()));
     }
     // ผลที่เก็บไว้ในเครื่องจากครั้งก่อน (ปิดเปิดโปรแกรมแล้วก็ยังใช้ได้)
@@ -347,7 +136,10 @@ pub async fn graph_overview(app: AppHandle, path: String, track: usize) -> Resul
     if let Some(d) = dir.clone() {
         let k = key.clone();
         if let Ok(Some(o)) = tauri::async_runtime::spawn_blocking(move || disk_load(&d, &k)).await {
-            OVERVIEWS.get_or_init(Default::default).lock_or_recover().insert(key, Arc::new(o.clone()));
+            OVERVIEWS
+                .get_or_init(Default::default)
+                .lock_or_recover()
+                .insert(key, Arc::new(o.clone()));
             return Ok(Some(o));
         }
     }
@@ -359,12 +151,22 @@ pub async fn graph_overview(app: AppHandle, path: String, track: usize) -> Resul
         let p = Path::new(&path);
         let g = info(&tools, p)?;
         let t = track_of(&g, track)?;
-        let on = |pct: f64| { let _ = app2.emit("graph-progress", json!({ "path": path, "track": track, "percent": pct })); };
+        let on = |pct: f64| {
+            let _ = app2.emit(
+                "graph-progress",
+                json!({ "path": path, "track": track, "percent": pct }),
+            );
+        };
         let stop = || OVERVIEW_GEN.load(Ordering::SeqCst) != my_gen || jobs.cancelled();
         overview(&tools, p, &t, g.duration, &on, &stop)
-    }).await.map_err(|e| e.to_string())??;
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     if let Some(o) = &res {
-        OVERVIEWS.get_or_init(Default::default).lock_or_recover().insert(key.clone(), Arc::new(o.clone()));
+        OVERVIEWS
+            .get_or_init(Default::default)
+            .lock_or_recover()
+            .insert(key.clone(), Arc::new(o.clone()));
         // อ่านไม่ครบเพราะไฟล์ขาดท้ายก็เก็บ (ผลเหมือนเดิมทุกครั้ง) · ไฟล์เปลี่ยนแล้วชื่อไม่ตรงเอง
         if let Some(d) = dir {
             let o = o.clone();
@@ -383,11 +185,31 @@ pub fn graph_cancel() {
 /// ช่วงที่ซูม · คำขอใหม่ทำให้คำขอเก่าที่ยังอ่านอยู่หยุดเอง (เลื่อนซูมเร็ว ๆ ไม่ค้าง) · None = มีคำขอใหม่แทน
 /// คำขอช่วงซูมของ graph_window · รวมค่าของคำขอเป็นก้อนเดียว หน้าจอส่ง { req: {...} } (clippy too_many_arguments BUGS ข้อ 500.5)
 #[derive(Deserialize)]
-pub struct WindowReq { pub path: String, pub track: usize, pub t0: f64, pub t1: f64, pub cols: usize, pub bins: usize, pub log: bool, pub full: Option<bool>, pub nospec: Option<bool> }
+pub struct WindowReq {
+    pub path: String,
+    pub track: usize,
+    pub t0: f64,
+    pub t1: f64,
+    pub cols: usize,
+    pub bins: usize,
+    pub log: bool,
+    pub full: Option<bool>,
+    pub nospec: Option<bool>,
+}
 
 #[tauri::command]
 pub async fn graph_window(app: AppHandle, req: WindowReq) -> Result<Option<Window>, String> {
-    let WindowReq { path, track, t0, t1, cols, bins, log, full, nospec } = req;
+    let WindowReq {
+        path,
+        track,
+        t0,
+        t1,
+        cols,
+        bins,
+        log,
+        full,
+        nospec,
+    } = req;
     let tools = tools_dir(&app)?;
     let my_gen = WINDOW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
@@ -395,13 +217,39 @@ pub async fn graph_window(app: AppHandle, req: WindowReq) -> Result<Option<Windo
         let g = info(&tools, p)?;
         let t = track_of(&g, track)?;
         let stop = || WINDOW_GEN.load(Ordering::SeqCst) != my_gen;
-        window_read(&tools, p, &t, t0, t1, cols, bins.clamp(16, 512), log, full.unwrap_or(false), nospec.unwrap_or(false), &stop)
-    }).await.map_err(|e| e.to_string())?
+        window_read(
+            &tools,
+            p,
+            &t,
+            t0,
+            t1,
+            cols,
+            bins.clamp(16, 512),
+            log,
+            full.unwrap_or(false),
+            nospec.unwrap_or(false),
+            &stop,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
-pub async fn graph_psd(app: AppHandle, path: String, track: usize, t0: f64, t1: f64, series: Vec<Vec<usize>>, size: usize, ms: Option<Vec<usize>>) -> Result<Option<Psd>, String> {
+#[allow(
+    clippy::too_many_arguments,
+    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
+)]
+pub async fn graph_psd(
+    app: AppHandle,
+    path: String,
+    track: usize,
+    t0: f64,
+    t1: f64,
+    series: Vec<Vec<usize>>,
+    size: usize,
+    ms: Option<Vec<usize>>,
+) -> Result<Option<Psd>, String> {
     let ms = ms.and_then(|v| (v.len() == 2).then(|| [v[0], v[1]]));
     let tools = tools_dir(&app)?;
     // คำขอใหม่ (เลือกช่วงใหม่ หรือกดหยุด) ทำให้คำขอเก่าหยุดเอง เหมือนช่วงที่ซูม
@@ -412,18 +260,22 @@ pub async fn graph_psd(app: AppHandle, path: String, track: usize, t0: f64, t1: 
         let t = track_of(&g, track)?;
         let stop = || WINDOW_GEN.load(Ordering::SeqCst) != my_gen;
         psd(&tools, p, &t, t0, t1, &series, ms, size, &stop)
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// ถอดรหัส base64 ด้วย crate base64 (ห้องสมุด Rust) แทนตัวที่เขียนเอง (BUGS ข้อ 313.1)
 /// ยอมเหมือนตัวเดิม เว้นวรรคหรือขึ้นบรรทัดในข้อความ ไม่มี = ปิดท้าย บิตเศษท้ายไม่เป็นศูนย์
 pub(crate) fn unb64(s: &str) -> Result<Vec<u8>, String> {
-    use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
     use base64::engine::DecodePaddingMode;
-    use base64::{alphabet, Engine};
+    use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
+    use base64::{Engine, alphabet};
     const LOOSE: GeneralPurpose = GeneralPurpose::new(
         &alphabet::STANDARD,
-        GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent).with_decode_allow_trailing_bits(true),
+        GeneralPurposeConfig::new()
+            .with_decode_padding_mode(DecodePaddingMode::Indifferent)
+            .with_decode_allow_trailing_bits(true),
     );
     let clean: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
     LOOSE.decode(clean).map_err(|_| "ข้อมูลรูปเพี้ยน".to_string())
@@ -432,7 +284,12 @@ pub(crate) fn unb64(s: &str) -> Result<Vec<u8>, String> {
 /// บันทึกรูปกราฟ (PNG แบบ base64) หรือตาราง (ข้อความ) · ชื่อซ้ำไม่เขียนทับ ต่อท้าย (2) (3) · คืนที่อยู่ที่บันทึกจริง
 /// replace = ผ่านกล่องเลือกที่บันทึกของ Windows ซึ่งถามเขียนทับแล้ว เขียนตามชื่อที่เลือก (AUDIT ข้อ 112)
 #[tauri::command]
-pub fn graph_save(path: String, b64: Option<String>, text: Option<String>, replace: Option<bool>) -> Result<String, String> {
+pub fn graph_save(
+    path: String,
+    b64: Option<String>,
+    text: Option<String>,
+    replace: Option<bool>,
+) -> Result<String, String> {
     let data = match (b64, text) {
         (Some(b), _) => unb64(b.split(',').next_back().unwrap_or(""))?,
         (None, Some(t)) => format!("\u{feff}{t}").into_bytes(), // BOM ให้ Excel อ่านภาษาไทยถูก
@@ -457,6 +314,12 @@ mod range;
 pub use range::*;
 /// เสียงสำหรับเล่นในหน้ากราฟ เลือกตัวถอดได้ (BUGS ข้อ 163.4 164.3) · คำสั่ง graph_pcm ลงทะเบียนเป็น audio::audiograph::play::graph_pcm
 pub mod play;
+
+mod tracks;
+pub use tracks::*;
+
+mod overview;
+pub use overview::*;
 
 #[cfg(test)]
 mod tests;

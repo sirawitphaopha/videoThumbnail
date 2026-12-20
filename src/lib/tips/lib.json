@@ -357,7 +357,6 @@
       "src/components/InfoTip.tsx",
       "src/components/codec/CodecTabs.tsx",
       "src/components/subedit/CmdMenu.tsx",
-      "src/components/subedit/CmdDialogs.tsx",
       "src/pages/graph/PsdView.tsx",
       "src/pages/mediainfo/MkvTree.tsx",
       "src/pages/av/TrackTable.tsx"

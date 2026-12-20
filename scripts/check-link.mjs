@@ -503,6 +503,8 @@ const tabN = (v) => q(`return Number(document.querySelector('[data-shelf-tab="${
 const tabClick = async (v) => { await c.evaluate(`document.querySelector('[data-shelf-tab="${v}"]').click()`); await sleep(150); };
 const BOOK = (s) => `document.querySelector(${JSON.stringify(`[data-movie^="${s}"]`)})`;
 const pickBook = async (s) => {
+  // สลับมุมมองแล้วปกยังวาดไม่เสร็จ รอให้ขึ้นจอก่อน (BUGS ข้อ 840.2)
+  await waitFor(`return !!${BOOK(s)}`);
   // กดปกที่เลือกอยู่แล้วแผงจะปิด
   if (!(await q(`return ${BOOK(s)}.classList.contains('sel') && !!document.querySelector('[data-detail]')`))) await c.evaluate(`${BOOK(s)}.click()`);
   await waitFor(`return document.querySelector('[data-detail] .nm')?.textContent.startsWith(${JSON.stringify(s)})`);

@@ -37,11 +37,11 @@
    "allowLine": 0
   },
   "app/outfile.rs": {
-   "unwrap": 3,
+   "unwrap": 2,
    "expect": 0,
    "unsafe": 2,
    "allowFile": 1,
-   "allowLine": 2
+   "allowLine": 1
   },
   "app/winutil.rs": {
    "unwrap": 0,
@@ -181,7 +181,7 @@
    "expect": 1,
    "unsafe": 0,
    "allowFile": 0,
-   "allowLine": 0
+   "allowLine": 1
   },
   "media/bitrate.rs": {
    "unwrap": 1,
@@ -204,19 +204,19 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "merge/mod.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
   "merge/run.rs": {
    "unwrap": 0,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 0,
    "allowLine": 1
+  },
+  "ocr/binocr/db.rs": {
+   "unwrap": 2,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 2
   },
   "ocr/binocr/matcher.rs": {
    "unwrap": 2,
@@ -226,11 +226,18 @@
    "allowLine": 0
   },
   "ocr/binocr/mod.rs": {
-   "unwrap": 2,
+   "unwrap": 0,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,
-   "allowLine": 2
+   "allowLine": 0
+  },
+  "ocr/nocr/db.rs": {
+   "unwrap": 1,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 1
   },
   "ocr/nocr_lines.rs": {
    "unwrap": 0,
@@ -247,11 +254,11 @@
    "allowLine": 0
   },
   "ocr/nocr/mod.rs": {
-   "unwrap": 2,
+   "unwrap": 1,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,
-   "allowLine": 2
+   "allowLine": 1
   },
   "ocr/nocr_split.rs": {
    "unwrap": 6,
@@ -260,19 +267,47 @@
    "allowFile": 2,
    "allowLine": 0
   },
+  "ocr/nocr_text/height.rs": {
+   "unwrap": 3,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 1
+  },
   "ocr/nocr_text/mod.rs": {
-   "unwrap": 7,
+   "unwrap": 0,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,
-   "allowLine": 3
+   "allowLine": 0
   },
-  "ocr/nocr_train.rs": {
+  "ocr/nocr_text/spaces.rs": {
    "unwrap": 4,
    "expect": 0,
    "unsafe": 0,
-   "allowFile": 2,
+   "allowFile": 0,
    "allowLine": 2
+  },
+  "ocr/nocr_train/optimize.rs": {
+   "unwrap": 1,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 0
+  },
+  "ocr/nocr_train/render.rs": {
+   "unwrap": 0,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 1
+  },
+  "ocr/nocr_train.rs": {
+   "unwrap": 3,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 2,
+   "allowLine": 1
   },
   "ocr/ocrbreak.rs": {
    "unwrap": 0,
@@ -281,8 +316,15 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "ocr/ocrexport.rs": {
+  "ocr/ocrexport/doc.rs": {
    "unwrap": 1,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 0
+  },
+  "ocr/ocrexport.rs": {
+   "unwrap": 0,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,
@@ -295,19 +337,47 @@
    "allowFile": 1,
    "allowLine": 0
   },
+  "ocr/ocrfix_list/affix.rs": {
+   "unwrap": 1,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 0
+  },
   "ocr/ocrfix_list.rs": {
-   "unwrap": 3,
+   "unwrap": 1,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 2,
    "allowLine": 1
   },
+  "ocr/ocrfix_list/spell_regex.rs": {
+   "unwrap": 1,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 0
+  },
+  "ocr/ocrfix/misread.rs": {
+   "unwrap": 3,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 2
+  },
   "ocr/ocrfix/mod.rs": {
-   "unwrap": 8,
+   "unwrap": 0,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,
-   "allowLine": 6
+   "allowLine": 0
+  },
+  "ocr/ocrfix/symbols.rs": {
+   "unwrap": 2,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 2
   },
   "ocr/ocrfix/words.rs": {
    "unwrap": 1,
@@ -400,12 +470,12 @@
    "allowFile": 0,
    "allowLine": 1
   },
-  "subtitle/pgs/mod.rs": {
-   "unwrap": 2,
+  "subtitle/pgs/draw.rs": {
+   "unwrap": 0,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 0,
-   "allowLine": 2
+   "allowLine": 1
   },
   "subtitle/pgs/picture.rs": {
    "unwrap": 7,
@@ -482,7 +552,7 @@
    "expect": 0,
    "unsafe": 5,
    "allowFile": 1,
-   "allowLine": 0
+   "allowLine": 2
   },
   "video/mpvwatch.rs": {
    "unwrap": 0,

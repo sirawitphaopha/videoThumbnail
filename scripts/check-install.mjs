@@ -6,7 +6,7 @@
 //   ตัวติดตั้งตัวทดสอบเขียนทับทางลัด รายการในหน้าถอนโปรแกรม และค่าที่จำโฟลเดอร์ที่ลง (ชื่อเดียวกับของพี่กัน)
 //   ตัวถอนตอนจบลบทิ้งทั้งหมด · สำรองไว้ก่อนติดตั้ง แล้วคืนให้เหมือนเดิมหลังถอน
 // ใช้: node scripts/check-install.mjs  (หลัง npm run tauri build)
-import { mkdirSync, rmSync, readdirSync, existsSync, copyFileSync, readFileSync, writeFileSync, statSync } from "node:fs";
+import { mkdirSync, rmSync, readdirSync, existsSync, copyFileSync, readFileSync, writeFileSync, statSync, statfsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -165,9 +165,11 @@ if (c) {
 
   // ปิดโปรแกรมระหว่างห่อเป็น MKV ไฟล์ใหญ่ (ผู้ช่วยตรวจโค้ดข้อ 2) · เดิมปิดทันที ไฟล์ .partial ค้าง · ตอนนี้ต้องรองานลบไฟล์ที่ทำค้างก่อนปิด
   // ไฟล์ใหญ่ราว 1.6 GB ต่อจากคลิปเดิมแบบไม่แปลงใหม่ (แบบตัวเทสขั้น 4) · สั่งปิดผ่านคำสั่งเดียวกับปุ่ม หยุดงานแล้วปิดโปรแกรม
+  // ไดรฟ์เหลือน้อยใช้ไฟล์ 0.8 GB แทน งานต้องมีที่ทั้งไฟล์เดิมกับไฟล์ใหม่ ไม่งั้นโปรแกรมไม่เริ่มงาน ข้อนี้ไม่ได้เทสจริง (BUGS ข้อ 840.3)
+  const st = statfsSync(MOVIES), copies = st.bavail * st.bsize > 4e9 ? 100 : 50;
   const big = join(MOVIES, "หนังยาว (2020).mp4");
   const list = join(TMP, "__list-install.txt");
-  writeFileSync(list, Array.from({ length: 100 }, () => `file '${resolve("test-media", "สร้าง", "หนัง", "The Last Orchard (2022).mp4").replace(/\\/g, "/")}'`).join("\n"));
+  writeFileSync(list, Array.from({ length: copies }, () => `file '${resolve("test-media", "สร้าง", "หนัง", "The Last Orchard (2022).mp4").replace(/\\/g, "/")}'`).join("\n"));
   spawnSync(resolve("src-tauri", "tools", "ffmpeg.exe"), ["-v", "error", "-nostdin", "-n", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", big]);
   rmSync(list, { force: true });
   const bigSha = fileSha(big);
@@ -187,7 +189,7 @@ if (c) {
   let closed = false;
   for (let i = 0; i < 60 && !closed; i++) { await sleep(500); closed = !running(); }
   const closeSecs = ((Date.now() - tClose) / 1000).toFixed(1);
-  check("กด หยุดงานแล้วปิดโปรแกรม ระหว่างห่อเป็น MKV ไฟล์ 1.6 GB · โปรแกรมรองานหยุดแล้วปิดเอง ไฟล์ที่ทำค้างถูกลบ ไม่มีไฟล์ใหม่ ไฟล์เดิม hash เท่าเดิม",
+  check("กด หยุดงานแล้วปิดโปรแกรม ระหว่างห่อเป็น MKV ไฟล์ใหญ่ · โปรแกรมรองานหยุดแล้วปิดเอง ไฟล์ที่ทำค้างถูกลบ ไม่มีไฟล์ใหม่ ไฟล์เดิม hash เท่าเดิม",
     sawPartial && closed && partials().length === 0 && !existsSync(join(MOVIES, "หนังยาว (2020).mkv")) && fileSha(big) === bigSha,
     `เห็น .partial ก่อนปิด ${sawPartial} · ${applyNote} · ปิดเองใน ${closeSecs} วินาที ${closed} · .partial ที่เหลือ ${partials().length}`);
   await c.close?.();

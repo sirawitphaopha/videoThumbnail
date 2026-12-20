@@ -33,7 +33,8 @@ export function measure(text) {
     expect: count(t, /\.expect\(/g),
     unsafe: count(t, /\bunsafe\s*(\{|fn\b|impl\b|extern\b)/g),
     allowFile: count(text, /^#!\[(allow|expect)\(/gm),
-    allowLine: count(text, /^\s*#\[(allow|expect)\((clippy::|unsafe_code)/gm),
+    // rustfmt แตกป้ายที่มี reason ยาวเป็นหลายบรรทัด และป้ายหนึ่งใส่หลายกฎได้ (BUGS ข้อ 840.4)
+    allowLine: count(text, /^[ \t]*#\[(allow|expect)\(\s*(?:[\w:]+\s*,\s*)*?(clippy::|unsafe_code)/gm),
   };
 }
 
@@ -60,6 +61,20 @@ function checkConfig() {
   return bad;
 }
 
+/** ตัวนับเคยนับตกเงียบ ๆ สองครั้ง (BUGS ข้อ 708 840.4) ลองกับตัวอย่างที่รู้คำตอบก่อนนับของจริงทุกครั้ง */
+function selfCheck() {
+  const cases = [
+    ["ป้ายบรรทัดเดียว", '#[allow(clippy::unwrap_used, reason = "x")]\nfn a() {}', "allowLine", 1],
+    ["ป้ายหลายบรรทัด", '#[allow(\n    clippy::unwrap_used,\n    reason = "x"\n)]\nfn a() {}', "allowLine", 1],
+    ["ป้ายที่กฎอื่นมาก่อน", "    #[expect(\n        dead_code,\n        unsafe_code\n    )]\nfn a() {}", "allowLine", 1],
+    ["ป้ายกฎอื่นล้วน", "#[allow(dead_code)]\n#[derive(Debug)]\nstruct A;", "allowLine", 0],
+    ["ป้ายในคอมเมนต์", "// #[allow(clippy::unwrap_used)]\nfn a() {}", "allowLine", 0],
+    ["ป้ายหัวไฟล์หลายบรรทัด", '#![allow(\n    clippy::unwrap_used,\n    reason = "x"\n)]', "allowFile", 1],
+    ["unwrap ในข้อความ", 'fn a() { let _ = ".unwrap()"; b.unwrap(); }', "unwrap", 1],
+  ];
+  return cases.filter(([, t, k, n]) => measure(t)[k] !== n).map(([name, t, k, n]) => `ตัวนับผิดเอง ${name} ควรได้ ${n} ได้ ${measure(t)[k]}`);
+}
+
 const now = scan();
 if (update) {
   writeFileSync(BASE, JSON.stringify({ note: "รายการฐานของ scripts/check-rust-guard.mjs (BUGS ข้อ 195.4) จำนวนต่อไฟล์ห้ามเพิ่ม · เขียนใหม่ด้วย --update เมื่อจำนวนลดลงหรือพี่กันอนุญาต", files: now }, null, 1) + "\n");
@@ -67,7 +82,7 @@ if (update) {
   process.exit(0);
 }
 const base = existsSync(BASE) ? JSON.parse(readFileSync(BASE, "utf8").replace(/\r\n/g, "\n")).files : {};
-const fail = [...checkConfig()], down = [];
+const fail = [...selfCheck(), ...checkConfig()], down = [];
 const LABEL = { unwrap: ".unwrap()", expect: ".expect(", unsafe: "unsafe", allowFile: "ป้าย allow หัวไฟล์", allowLine: "ป้าย allow ในไฟล์" };
 for (const [f, m] of Object.entries(now)) {
   const b = base[f] ?? {};

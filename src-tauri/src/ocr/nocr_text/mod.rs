@@ -7,7 +7,10 @@
 //! src/ui/Features/Ocr/OcrViewModel.cs (RunNOcrLoop SplitNOcrLetters) ของ Subtitle Edit สัญญา MIT
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 
-#![allow(dead_code, reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)")]
+#![allow(
+    dead_code,
+    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
+)]
 
 use crate::app::lock::LockExt;
 use crate::ocr::nocr::{Bmp, NOcrDb, Piece};
@@ -15,12 +18,26 @@ use crate::ocr::nocr_split::split_letters;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
-fn round_away(v: f64) -> i32 { if v >= 0.0 { (v + 0.5).floor() as i32 } else { -((-v + 0.5).floor() as i32) } }
+fn round_away(v: f64) -> i32 {
+    if v >= 0.0 {
+        (v + 0.5).floor() as i32
+    } else {
+        -((-v + 0.5).floor() as i32)
+    }
+}
 
-fn is_space(p: &Piece) -> bool { p.bmp.is_none() && p.special.as_deref() == Some(" ") }
+fn is_space(p: &Piece) -> bool {
+    p.bmp.is_none() && p.special.as_deref() == Some(" ")
+}
 
 #[inline]
-fn alpha(b: &Bmp, x: i32, y: i32) -> u8 { if x < 0 || y < 0 || x >= b.width() as i32 || y >= b.height() as i32 { 0 } else { b.get_pixel(x as u32, y as u32)[3] } }
+fn alpha(b: &Bmp, x: i32, y: i32) -> u8 {
+    if x < 0 || y < 0 || x >= b.width() as i32 || y >= b.height() as i32 {
+        0
+    } else {
+        b.get_pixel(x as u32, y as u32)[3]
+    }
+}
 
 /// ตัวเลขฐานสิบทุกระบบที่พบบ่อย แทน char.IsDigit ของ .NET (Unicode Nd)
 pub fn is_digit(c: char) -> bool {
@@ -31,8 +48,12 @@ pub fn is_digit(c: char) -> bool {
         || ('\u{0E50}'..='\u{0E59}').contains(&c)
         || ('\u{FF10}'..='\u{FF19}').contains(&c)
 }
-fn is_letter(c: char) -> bool { c.is_alphabetic() && !is_digit(c) }
-fn is_letter_or_digit(c: char) -> bool { is_letter(c) || is_digit(c) }
+fn is_letter(c: char) -> bool {
+    c.is_alphabetic() && !is_digit(c)
+}
+fn is_letter_or_digit(c: char) -> bool {
+    is_letter(c) || is_digit(c)
+}
 
 // ---------------------------------------------------------------- ผลจับคู่หนึ่งชิ้น
 
@@ -50,319 +71,13 @@ pub struct Hit {
 }
 
 impl Hit {
-    pub fn text(t: &str, piece: Option<usize>) -> Self { Hit { text: t.into(), piece, ..Default::default() } }
-}
-
-// ---------------------------------------------------------------- เว้นวรรค
-
-const SPLIT_PIXELS_ARE_SPACE: i32 = 1;
-const DEFAULT_RELATIVE_THRESHOLD: f64 = 0.22;
-const MIN_JUMP_RATIO: f64 = 1.5;
-const MIN_JUMP_SIZE: f64 = 0.08;
-const MIN_SPACE: f64 = 0.18;
-const MAX_LETTER_GAP: f64 = 0.5;
-const MAX_HISTORY: usize = 100;
-const BODY_GAP_WEIGHT: f64 = 0.25;
-const WIDE_BODY_GAP_WEIGHT: f64 = 0.5;
-const WIDE_BOX_GAP_SHARE: f64 = 0.6;
-const MIN_OVERHANG_SHARE: f64 = 0.1;
-
-/// ตัดสินว่าช่องไหนเป็นเว้นวรรคจริง เทียบกับความสูงของตัวอักษร ไม่ใช้จำนวนจุดตายตัว
-/// ซับ DVD เว้นคำราว 7–9 จุด ส่วนซับ Blu-ray ตัวใหญ่ห่างตัวช่องระหว่างตัวอักษรก็ 12 จุดแล้ว · วัดจากซับจริง ช่องระหว่างตัวไม่เกินราว 0.19 ของความสูงบรรทัด
-/// เว้นคำเริ่มราว 0.22 จึงหาเกณฑ์ทีละภาพจากช่วงกระโดดที่ใหญ่ที่สุดของช่องที่เรียงแล้ว ภาพคำเดียวใช้ค่ากลางของภาพก่อน ๆ · ตาม NOcrSpaceDetector
-#[derive(Default)]
-pub struct SpaceDetector { history: Mutex<Vec<f64>> }
-
-impl SpaceDetector {
-    /// เอาชิ้นเว้นวรรคที่เป็นแค่ช่องระหว่างตัวอักษรออก · คืนรายการใหม่กับเกณฑ์เป็นจุดของบรรทัดแรก (ไม่มีบรรทัดได้ 12) · ตาม RemoveFalseSpaces
-    pub fn remove_false_spaces(&self, letters: Vec<Piece>) -> (Vec<Piece>, i32) {
-        let lines = get_lines(&letters);
-        let rel = self.find_relative_threshold(&letters, &lines);
-        let mut keep = vec![false; letters.len()];
-        let mut px = -1;
-        for &(start, end, height) in &lines {
-            let threshold = 2.max(round_away(height as f64 * rel));
-            if px < 0 && height > 0 { px = threshold; }
-            let gaps = effective_gaps(&letters, start, end, height, threshold);
-            for i in start..end { keep[i] = !(is_space(&letters[i]) && gaps[i - start] < threshold as f64); }
-            if end < letters.len() { keep[end] = true; }
-        }
-        if px < 0 { px = 12; }
-        (letters.into_iter().zip(keep).filter(|(_, k)| *k).map(|(p, _)| p).collect(), px)
-    }
-
-    fn find_relative_threshold(&self, letters: &[Piece], lines: &[(usize, usize, i32)]) -> f64 {
-        let mut gaps = vec![];
-        for &(start, end, height) in lines {
-            if height <= 0 { continue; }
-            for p in &letters[start..end] { if is_space(p) { gaps.push(p.space_pixels as f64 / height as f64); } }
-        }
-        gaps.sort_by(|a, b| a.total_cmp(b));
-        let (mut best_ratio, mut best) = (0.0, -1.0);
-        for w in gaps.windows(2) {
-            let (low, high) = (w[0], w[1]);
-            if high < MIN_SPACE || low > MAX_LETTER_GAP || high - low < MIN_JUMP_SIZE { continue; }
-            let ratio = high / low.max(0.02);
-            if ratio > best_ratio { best_ratio = ratio; best = (low + high) / 2.0; }
-        }
-        let mut h = self.history.lock_or_recover();
-        if best_ratio >= MIN_JUMP_RATIO {
-            if h.len() >= MAX_HISTORY { h.remove(0); }
-            h.push(best);
-            return best;
-        }
-        if !h.is_empty() {
-            let mut s = h.clone();
-            s.sort_by(|a, b| a.total_cmp(b));
-            return s[s.len() / 2];
-        }
-        DEFAULT_RELATIVE_THRESHOLD
-    }
-}
-
-/// ช่วงชิ้นของแต่ละบรรทัด (ไม่รวมชิ้นขึ้นบรรทัดใหม่) กับความสูงหมึกของบรรทัด · ตาม GetLines
-fn get_lines(letters: &[Piece]) -> Vec<(usize, usize, i32)> {
-    let mut lines = vec![];
-    let mut start = 0;
-    loop {
-        let (mut end, mut top, mut bottom) = (start, i32::MAX, i32::MIN);
-        while end < letters.len() && !letters[end].is_newline() {
-            if let Some(b) = &letters[end].bmp { top = top.min(letters[end].top); bottom = bottom.max(letters[end].top + b.height() as i32); }
-            end += 1;
-        }
-        lines.push((start, end, if bottom > top { bottom - top } else { 0 }));
-        if end >= letters.len() { break; }
-        start = end + 1;
-    }
-    lines
-}
-
-/// ความกว้างช่องของบรรทัดหนึ่ง บวกส่วนหนึ่งของที่ว่างระหว่างเนื้อตัวอักษรสองข้าง · หาง y j ขอ f คาน T ยื่นเข้าไปในช่อง กรอบจึงบอกช่องแคบกว่าจริง
-/// นับหนึ่งในสี่ ตัวที่จิกกันในคำ (To Ty) จึงยังเป็นช่องระหว่างตัว · กรอบห่างเกินครึ่งเกณฑ์แล้วและมีตัวยื่นจริง นับครึ่ง · ตาม GetEffectiveGaps
-#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
-fn effective_gaps(letters: &[Piece], start: usize, end: usize, height: i32, threshold: i32) -> Vec<f64> {
-    let mut gaps = vec![0.0; end - start];
-    for i in start..end {
-        let item = &letters[i];
-        if !is_space(item) { continue; }
-        gaps[i - start] = item.space_pixels as f64;
-        let mut before = i as i64 - 1;
-        while before >= start as i64 && letters[before as usize].bmp.is_none() { before -= 1; }
-        let mut after = i + 1;
-        while after < end && letters[after].bmp.is_none() { after += 1; }
-        if before < start as i64 || after >= end { continue; }
-        let (l, r) = (&letters[before as usize], &letters[after]);
-        let (lb, rb) = (l.bmp.as_ref().unwrap(), r.bmp.as_ref().unwrap());
-        if !letter_sized(lb, height) || !letter_sized(rb, height) { continue; }
-        let body = body_gap(l, r);
-        if body > item.space_pixels {
-            let mut w = BODY_GAP_WEIGHT;
-            if item.space_pixels as f64 >= threshold as f64 * WIDE_BOX_GAP_SHARE
-                && (right_overhang(lb) + left_overhang(rb)) as f64 >= 2f64.max(height as f64 * MIN_OVERHANG_SHARE)
-            { w = WIDE_BODY_GAP_WEIGHT; }
-            gaps[i - start] = item.space_pixels as f64 + w * (body - item.space_pixels) as f64;
+    pub fn text(t: &str, piece: Option<usize>) -> Self {
+        Hit {
+            text: t.into(),
+            piece,
+            ..Default::default()
         }
     }
-    gaps
-}
-
-/// กรอบยื่นขวาเลยหมึกในครึ่งล่างเท่าไร (แขน f r t คาน T ปากบนของ V W) · ตาม RightOverhang
-fn right_overhang(b: &Bmp) -> i32 {
-    let (w, h) = (b.width() as i32, b.height() as i32);
-    let mut right = -1;
-    for y in h / 2..h {
-        let mut x = w - 1;
-        while x > right { if alpha(b, x, y) > 150 { right = x; break; } x -= 1; }
-    }
-    if right < 0 { 0 } else { w - 1 - right }
-}
-
-/// กรอบยื่นซ้ายเลยหมึกในครึ่งบนเท่าไร (ขอของ j J ใต้ก้าน) · ตาม LeftOverhang
-fn left_overhang(b: &Bmp) -> i32 {
-    let (w, h) = (b.width() as i32, b.height() as i32);
-    let mut left = i32::MAX;
-    for y in 0..h / 2 {
-        let mut x = 0;
-        while x < left && x < w { if alpha(b, x, y) > 150 { left = x; break; } x += 1; }
-    }
-    if left == i32::MAX { 0 } else { left }
-}
-
-/// สูงอย่างน้อย 45% ของบรรทัดและมีหมึกอย่างน้อยสามในสี่ของแถว · ตาม IsLetterSized
-fn letter_sized(b: &Bmp, line_h: i32) -> bool {
-    let h = b.height() as i32;
-    if h * 100 < line_h * 45 { return false; }
-    let ink = (0..h).filter(|&y| (0..b.width() as i32).any(|x| alpha(b, x, y) > 150)).count() as i32;
-    ink * 4 >= h * 3
-}
-
-/// ระยะแนวนอนที่ใกล้ที่สุดระหว่างหมึกของสองชิ้นในแถวที่มีหมึกทั้งคู่ ไม่มีแถวร่วมได้ −1 · ตาม BodyGap
-#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
-fn body_gap(l: &Piece, r: &Piece) -> i32 {
-    let (a, b) = (l.bmp.as_ref().unwrap(), r.bmp.as_ref().unwrap());
-    let top = l.top.max(r.top);
-    let bottom = (l.top + a.height() as i32).min(r.top + b.height() as i32);
-    let mut best = i32::MAX;
-    for y in top..bottom {
-        let edge = (0..a.width() as i32).rev().find(|&x| alpha(a, x, y - l.top) > 150).map(|x| l.x + x);
-        let Some(edge) = edge else { continue };
-        if let Some(x) = (0..b.width() as i32).find(|&x| alpha(b, x, y - r.top) > 150) { best = best.min(r.x + x - edge - 1); }
-    }
-    if best == i32::MAX { -1 } else { best }
-}
-
-/// เอาเว้นวรรคในตัวเลขออก · เลข 1 ผอมเหลือที่ว่างสองข้าง ช่องข้าง 1 จึงเกินเกณฑ์ทั้งที่ตัวเลขอื่นในจำนวนเดียวกันไม่เกิน ("1 5" "1 940")
-/// ระหว่างตัวเลขสองตัว และจาก 1 ตัวตรงไปจุด จุลภาค ทวิภาค ยอมถึงสองเท่าของเกณฑ์ · จาก 1 ไปอย่างอื่นยอมเกินนิดเดียว · ตาม RemoveFalseSpacesInNumbers
-pub fn remove_false_spaces_in_numbers(hits: &mut Vec<Hit>, list: &[Piece], px: i32) {
-    let mut del = vec![];
-    for i in 0..hits.len().saturating_sub(1) {
-        let m = &hits[i];
-        if !m.text.chars().last().is_some_and(is_digit) { continue; }
-        let Some(space) = hits[i + 1].piece.and_then(|k| list.get(k)) else { continue };
-        if !is_space(space) { continue; }
-        let ends_one = m.text.ends_with('1');
-        let next = hits.get(i + 2).and_then(|h| h.text.chars().next()).unwrap_or('\0');
-        let limit = if is_digit(next) && (ends_one || next == '1') { px * 2 }
-            else if m.italic || !ends_one { continue }
-            else if matches!(next, '.' | ',' | ':') { px * 2 }
-            else { px + 1.max(round_away(px as f64 * 0.3)) };
-        if space.space_pixels < limit { del.push(i + 1); }
-    }
-    for k in del.into_iter().rev() { hits.remove(k); }
-}
-
-// ---------------------------------------------------------------- ตัวพิมพ์ใหญ่เล็ก
-
-/// ซีริลลิกที่ตัวเล็กเป็นตัวใหญ่ย่อส่วนในฟอนต์ซับทั่วไป คู่ตัวเล็กกับตัวใหญ่ · ตาม NOcrCaseFixer.CyrillicCaseTwins
-pub const CYRILLIC_CASE_TWINS: &str = "вВгГдДжЖзЗиИкКлЛмМнНоОпПсСтТуУхХцЦчЧшШщЩъЪыЫьЬэЭюЮяЯєЄѕЅљЉњЊџЏ";
-const UPPER_LIKE_LOWER: &[&str] = &["V", "W", "U", "S", "Z", "O", "X", "Ø", "C"];
-const LOWER_LIKE_UPPER: &[&str] = &["v", "w", "u", "s", "z", "o", "x", "ø", "c"];
-const UPPER_ACCENT: &[&str] = &["Č", "Š", "Ž", "Ś", "Ż", "Ö", "Ü", "Ú", "Ï", "Í", "Ç", "Ì", "Ò", "Ù", "Ó", "Й"];
-const LOWER_ACCENT: &[&str] = &["č", "š", "ž", "ś", "ż", "ö", "ü", "ú", "ï", "í", "ç", "ì", "ò", "ù", "ó", "й"];
-
-/// แก้ตัวพิมพ์ใหญ่เล็กของตัวที่หน้าตาเหมือนกันทั้งสองแบบ (ไม่รวม I กับ l) จากความสูงเทียบตัวอ้างอิงที่เห็นมาแล้วในงานเดียวกัน · ตาม NOcrCaseFixer
-#[derive(Default)]
-pub struct CaseFixer { lo_total: i64, lo_n: i32, up_total: i64, up_n: i32, x_total: i64, x_n: i32, cap_total: i64, cap_n: i32 }
-
-impl CaseFixer {
-    pub fn fix(&mut self, item: &Piece, r: &Hit) -> String {
-        let Some(bmp) = &item.bmp else { return r.text.clone() };
-        let h = bmp.height() as i64;
-        let t = r.text.as_str();
-        // p กับ P หน้าตาเดียวกัน มีแต่ p ที่ห้อยใต้เส้นฐาน
-        if matches!(t, "p" | "P") && let Some(base) = item.baseline {
-            let descent = item.top + h as i32 - base;
-            return if descent > 2.max(base / 10) { "p".into() } else { "P".into() };
-        }
-        let lower_ref = matches!(t, "e" | "a" | "d" | "t" | "а" | "е");
-        let upper_ref = matches!(t, "E" | "H" | "R" | "D" | "T" | "M" | "Б" | "Е" | "Р" | "А");
-        if lower_ref {
-            self.lo_n += 1; self.lo_total += h;
-            if self.up_n < 3 { self.up_n += 1; self.up_total += h + 10; }
-        }
-        if upper_ref {
-            self.up_n += 1; self.up_total += h;
-            if self.lo_n < 3 && h > 20 { self.lo_n += 1; self.lo_total += h - 10; }
-        }
-        if matches!(t, "e" | "a" | "а" | "е") { self.x_total += item.height_above_baseline() as i64; self.x_n += 1; }
-        else if upper_ref { self.cap_total += item.height_above_baseline() as i64; self.cap_n += 1; }
-
-        if !t.is_empty() && t.chars().all(|c| CYRILLIC_CASE_TWINS.contains(c)) && (t.chars().all(char::is_lowercase) || t.chars().all(char::is_uppercase)) {
-            return self.cyrillic(item, r);
-        }
-        if self.lo_n <= 2 || self.up_n <= 2 { return r.text.clone(); }
-        let (avg_lo, avg_up) = (self.lo_total / self.lo_n as i64, self.up_total / self.up_n as i64);
-        if UPPER_LIKE_LOWER.contains(&t) { return if (avg_lo - h).abs() < (avg_up - h).abs() { t.to_lowercase() } else { r.text.clone() }; }
-        if LOWER_LIKE_UPPER.contains(&t) { return if (avg_lo - h).abs() > (avg_up - h).abs() { t.to_uppercase() } else { r.text.clone() }; }
-        let accent_up = UPPER_ACCENT.contains(&t);
-        let accent_lo = LOWER_ACCENT.contains(&t);
-        if (accent_up || accent_lo) && let Some(s) = self.accent_from_baseline(item, t) { return s; }
-        let avg_up_f = self.up_total as f64 / self.up_n as f64;
-        if accent_up { return if (h as f64) < avg_up_f + 3.0 { t.to_lowercase() } else { r.text.clone() }; }
-        if accent_lo && h as f64 > avg_up_f + 4.0 { return t.to_uppercase(); }
-        r.text.clone()
-    }
-
-    /// สระบนตัวใหญ่สูงเลยความสูงตัวใหญ่ไปมาก สระบนตัวเล็กสูงราวตัวใหญ่ · เครื่องหมายใต้ตัว (เซดิลลา) ดูตัวเนื้อว่าใกล้ความสูงตัวเล็กหรือตัวใหญ่ · ตาม FixAccentedCaseFromBaseline
-    fn accent_from_baseline(&self, item: &Piece, t: &str) -> Option<String> {
-        if self.cap_n <= 2 || self.x_n <= 2 || item.baseline.is_none() { return None; }
-        let cap = self.cap_total as f64 / self.cap_n as f64;
-        let x = self.x_total as f64 / self.x_n as f64;
-        let h = item.height_above_baseline() as f64;
-        let below = matches!(t, "Ç" | "ç");
-        let upper = if below { (h - cap).abs() < (h - x).abs() } else { h > cap * 1.18 };
-        Some(if upper { t.to_uppercase() } else { t.to_lowercase() })
-    }
-
-    /// ซีริลลิกคู่แฝด เลือกตัวเล็กหรือใหญ่จากความสูงเหนือเส้นฐานเทียบตัวอ้างอิง · ตัวเล็กที่สอนไว้สูงเท่าตัวใหญ่ (д แบบ ∂) คงตัวเล็ก · ตาม FixCyrillicCase
-    fn cyrillic(&self, item: &Piece, r: &Hit) -> String {
-        let t = &r.text;
-        if self.x_n <= 2 || self.cap_n <= 2 || (t.chars().next().is_some_and(char::is_lowercase) && r.margin_top * 10 <= r.height) { return t.clone(); }
-        let x = self.x_total as f64 / self.x_n as f64;
-        let cap = self.cap_total as f64 / self.cap_n as f64;
-        let h = item.height_above_baseline() as f64;
-        if (h - x).abs() < (h - cap).abs() { t.to_lowercase() } else { t.to_uppercase() }
-    }
-}
-
-
-// ---------------------------------------------------------------- ความสูงบรรทัด
-
-/// จำความสูงเฉลี่ยของตัวอักษรตลอดงาน ให้ตัวแบ่งบรรทัดได้ความสูงขั้นต่ำที่ปรับตามซับ · ค่าตายตัวใหญ่ไปสำหรับ DVD (สองบรรทัดรวมเป็นหนึ่ง)
-/// และเล็กไปสำหรับ 4K (แถบสระบนแยกเป็นบรรทัดปลอม) · ตาม OcrLineHeightTracker
-pub struct LineHeightTracker { sum: Mutex<(i64, i32)>, pub fallback_min: i32 }
-
-impl Default for LineHeightTracker { fn default() -> Self { LineHeightTracker { sum: Mutex::new((0, 0)), fallback_min: 12 } } }
-
-impl LineHeightTracker {
-    const MAX_SAMPLES: i32 = 1000;
-    pub fn update(&self, letters: &[Piece]) {
-        let mut s = self.sum.lock_or_recover();
-        if s.1 >= Self::MAX_SAMPLES { return; }
-        for p in letters { if let Some(b) = &p.bmp { s.0 += b.height() as i64; s.1 += 1; } }
-    }
-    pub fn min_line_height(&self) -> i32 {
-        let s = self.sum.lock_or_recover();
-        if s.1 > 20 { (s.0 as f64 / s.1 as f64 * 0.9).round_ties_even() as i32 } else { self.fallback_min }
-    }
-    /// ความสูงเฉลี่ย ยังเห็นไม่พอได้ −1
-    pub fn average(&self) -> f64 { let s = self.sum.lock_or_recover(); if s.1 > 20 { s.0 as f64 / s.1 as f64 } else { -1.0 } }
-}
-
-// ---------------------------------------------------------------- เส้นฐาน
-
-/// บรรทัดสุดท้ายของภาพห้อยใต้เส้นฐานกี่จุด ไม่มีหางหรือบอกไม่ได้ได้ 0 · ใช้วางซับแบบชิดล่างตามเส้นฐาน "abc" กับ "jabc" จะได้อยู่ระดับเดียวกัน
-/// ใช้ตัวแยกตัวอักษรของ nOCR ไม่ต้องมีฐาน · min_h 25 สำหรับภาพขนาด Blu-ray ที่เหลือ 12 · ตาม ImageBaselineFinder.GetDescent
-pub fn baseline_descent(img: &Bmp, min_h: i32) -> i32 {
-    if img.width() == 0 || img.height() == 0 { return 0; }
-    let mut d = descent_at(img, 200, min_h);
-    if d < 0 { d = descent_at(img, 0, min_h); }
-    d.max(0)
-}
-
-#[allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4")]
-fn descent_at(img: &Bmp, min_rgb: u32, min_h: i32) -> i32 {
-    let two = crate::ocr::ocrprep::make_two_color(img, min_rgb);
-    let letters = split_letters(&two, 1, false, true, min_h, true, -1.0);
-    let Some(last) = letters.iter().rposition(|p| p.bmp.is_some()) else { return -1 };
-    let start = letters[..=last].iter().rposition(|p| p.is_newline()).map_or(0, |k| k + 1);
-    let glyphs: Vec<(i32, i32, i32)> = letters[start..].iter().filter_map(|p| p.bmp.as_ref().map(|b| (p.top, p.top + b.height() as i32, b.height() as i32))).collect();
-    let max_h = glyphs.iter().map(|g| g.2).max().unwrap_or(0);
-    let bottoms: Vec<i32> = glyphs.iter().filter(|g| g.2 * 100 >= max_h * 45).map(|g| g.1).collect();
-    if bottoms.is_empty() { return 0; }
-    // ตัวที่ไม่มีหางนั่งบนเส้นฐาน ขอบล่างที่สูงที่สุดของตัวอักษรจึงเป็นเส้นฐาน แม้บรรทัดที่ห้อยเกือบทั้งบรรทัด ("gypsy")
-    let base = *bottoms.iter().min().unwrap();
-    let bottom = glyphs.iter().map(|g| g.1).max().unwrap();
-    let top = glyphs.iter().map(|g| g.0).min().unwrap();
-    let d = bottom - base;
-    if d as f64 > (bottom - top) as f64 * 0.35 { 0 } else { d }
-}
-
-/// ตัดแถวใสด้านบนออก คืนภาพกับจำนวนแถวที่ตัด · ตาม NikseBitmap2.CropTop(0, ใส)
-pub fn crop_top(b: &Bmp) -> (Bmp, i32) {
-    let top = (0..b.height()).find(|&y| (0..b.width()).any(|x| b.get_pixel(x, y)[3] != 0)).unwrap_or(0);
-    if top == 0 { return (b.clone(), 0); }
-    (image::imageops::crop_imm(b, 0, top, b.width(), b.height() - top).to_image(), top as i32)
 }
 
 // ---------------------------------------------------------------- ตัวอ่านทีละภาพ
@@ -382,7 +97,17 @@ pub struct ReadOpts {
     pub teach: bool,
 }
 
-impl Default for ReadOpts { fn default() -> Self { ReadOpts { max_wrong: 25, italic: 0.2, space_px: 0, last_ditch: false, teach: false } } }
+impl Default for ReadOpts {
+    fn default() -> Self {
+        ReadOpts {
+            max_wrong: 25,
+            italic: 0.2,
+            space_px: 0,
+            last_ditch: false,
+            teach: false,
+        }
+    }
+}
 
 /// ผลอ่านหนึ่งภาพ เก็บชิ้นกับภาพสองสีไว้ให้หน้าต่างตรวจบรรทัด ตัวเติมเว้นวรรคในตัวเอียง และตัวสอน
 pub struct LineRead {
@@ -398,7 +123,11 @@ pub struct LineRead {
 pub enum ReadOut {
     Done(LineRead),
     /// หยุดรอสอน · letter คือลำดับชิ้นที่ไม่รู้จัก ภาพกับชิ้นทั้งหมดส่งให้หน้าต่างสอนตัวอักษร
-    Teach { letter: usize, parent: Bmp, pieces: Vec<Piece> },
+    Teach {
+        letter: usize,
+        parent: Bmp,
+        pieces: Vec<Piece>,
+    },
 }
 
 /// ฐานสำรองข้ามตัวอ่าน (ขั้น 6) · ได้ชิ้นที่ไม่รู้จักกับลำดับ คืนข้อความ ตัวเอียง จำนวนชิ้นที่ขยายจับ
@@ -416,17 +145,49 @@ impl NOcrReader {
     /// แบ่งภาพสองสีเป็นชิ้น · จุดเว้นวรรค 0 แบ่งทุกช่องแล้วให้ตัวตรวจเว้นวรรคตัดสิน · ตาม SplitNOcrLetters
     pub fn split(&self, parent: &Bmp, space_px: i32) -> (Vec<Piece>, i32) {
         let auto = space_px <= 0;
-        let letters = split_letters(parent, if auto { SPLIT_PIXELS_ARE_SPACE } else { space_px }, false, true, self.tracker.min_line_height(), true, self.tracker.average());
-        if auto { self.spaces.remove_false_spaces(letters) } else { (letters, space_px) }
+        let letters = split_letters(
+            parent,
+            if auto {
+                SPLIT_PIXELS_ARE_SPACE
+            } else {
+                space_px
+            },
+            false,
+            true,
+            self.tracker.min_line_height(),
+            true,
+            self.tracker.average(),
+        );
+        if auto {
+            self.spaces.remove_false_spaces(letters)
+        } else {
+            (letters, space_px)
+        }
     }
 
     /// อ่านภาพซับหนึ่งภาพ · skip ชิ้นที่ผู้ใช้กดข้าม (ใส่ *) run_once ชิ้นที่ผู้ใช้พิมพ์ใช้ครั้งเดียว ทั้งสองชี้ด้วยลำดับชิ้น
     /// ทำภาพสองสี ตัดแถวใสบน แบ่งชิ้น จับคู่ทีละชิ้น แก้ตัวพิมพ์ เอาเว้นวรรคในตัวเลขออก แล้วประกอบแท็กตัวเอียง · ตาม RunNOcrLoop กับ NOcrOcrEngine.Recognize
-    pub fn read(&self, db: &NOcrDb, img: &Bmp, o: &ReadOpts, skip: &HashSet<usize>, run_once: &HashMap<usize, String>, fallback: Option<Fallback>) -> ReadOut {
+    pub fn read(
+        &self,
+        db: &NOcrDb,
+        img: &Bmp,
+        o: &ReadOpts,
+        skip: &HashSet<usize>,
+        run_once: &HashMap<usize, String>,
+        fallback: Option<Fallback>,
+    ) -> ReadOut {
         if img.width() == 0 || img.height() == 0 {
-            return ReadOut::Done(LineRead { text: String::new(), hits: vec![], pieces: vec![], parent: img.clone(), space_px: 12, unknown: 0 });
+            return ReadOut::Done(LineRead {
+                text: String::new(),
+                hits: vec![],
+                pieces: vec![],
+                parent: img.clone(),
+                space_px: 12,
+                unknown: 0,
+            });
         }
-        let two = crate::ocr::ocrprep::make_two_color(img, crate::ocr::ocrprep::two_color_threshold(img));
+        let two =
+            crate::ocr::ocrprep::make_two_color(img, crate::ocr::ocrprep::two_color_threshold(img));
         let (parent, _) = crop_top(&two);
         let (letters, px) = self.split(&parent, o.space_px);
         self.tracker.update(&letters);
@@ -436,52 +197,115 @@ impl NOcrReader {
         while i < letters.len() {
             let item = &letters[i];
             if item.bmp.is_none() {
-                if let Some(s) = &item.special { hits.push(Hit::text(s, Some(i))); }
+                if let Some(s) = &item.special {
+                    hits.push(Hit::text(s, Some(i)));
+                }
                 i += 1;
                 continue;
             }
-            let m = db.get_match(&parent, &letters, i, item.top, crate::ocr::nocr::Look::new(true, o.max_wrong, o.last_ditch).with_italic(o.italic));
+            let m = db.get_match(
+                &parent,
+                &letters,
+                i,
+                item.top,
+                crate::ocr::nocr::Look::new(true, o.max_wrong, o.last_ditch).with_italic(o.italic),
+            );
             if m.is_none() {
-                if let Some((text, italic, expand)) = fallback.and_then(|f| f(&parent, &letters, i)).filter(|r| !r.0.is_empty()) {
-                    hits.push(Hit { text, italic, expand_count: expand, piece: Some(i), ..Default::default() });
+                if let Some((text, italic, expand)) = fallback
+                    .and_then(|f| f(&parent, &letters, i))
+                    .filter(|r| !r.0.is_empty())
+                {
+                    hits.push(Hit {
+                        text,
+                        italic,
+                        expand_count: expand,
+                        piece: Some(i),
+                        ..Default::default()
+                    });
                     i += expand.max(1) as usize;
                     continue;
                 }
                 if o.teach {
-                    if skip.contains(&i) { hits.push(Hit::text("*", Some(i))); unknown += 1; i += 1; continue; }
-                    if let Some(t) = run_once.get(&i) { hits.push(Hit::text(t, Some(i))); i += 1; continue; }
-                    return ReadOut::Teach { letter: i, parent, pieces: letters };
+                    if skip.contains(&i) {
+                        hits.push(Hit::text("*", Some(i)));
+                        unknown += 1;
+                        i += 1;
+                        continue;
+                    }
+                    if let Some(t) = run_once.get(&i) {
+                        hits.push(Hit::text(t, Some(i)));
+                        i += 1;
+                        continue;
+                    }
+                    return ReadOut::Teach {
+                        letter: i,
+                        parent,
+                        pieces: letters,
+                    };
                 }
             }
             match m {
-                None => { hits.push(Hit::text("*", Some(i))); unknown += 1; }
+                None => {
+                    hits.push(Hit::text("*", Some(i)));
+                    unknown += 1;
+                }
                 Some(c) => {
-                    if c.expand_count > 0 { i += c.expand_count as usize - 1; }
-                    let raw = Hit { text: c.text.clone(), italic: c.italic, expand_count: c.expand_count, piece: Some(i), margin_top: c.margin_top, height: c.height };
+                    if c.expand_count > 0 {
+                        i += c.expand_count as usize - 1;
+                    }
+                    let raw = Hit {
+                        text: c.text.clone(),
+                        italic: c.italic,
+                        expand_count: c.expand_count,
+                        piece: Some(i),
+                        margin_top: c.margin_top,
+                        height: c.height,
+                    };
                     // ตัวแก้ตัวพิมพ์ดูชิ้นแรกของกลุ่มที่ขยายจับ แบบ Subtitle Edit ที่ส่ง splitterItem ตัวแรก
                     let first = i + 1 - c.expand_count.max(1) as usize;
                     let text = self.case.lock_or_recover().fix(&letters[first], &raw);
-                    hits.push(Hit { text, piece: Some(first), ..raw });
+                    hits.push(Hit {
+                        text,
+                        piece: Some(first),
+                        ..raw
+                    });
                 }
             }
             i += 1;
         }
         remove_false_spaces_in_numbers(&mut hits, &letters, px);
         let text = merge_italic(&hits).trim().to_string();
-        ReadOut::Done(LineRead { text, hits, pieces: letters, parent, space_px: px, unknown })
+        ReadOut::Done(LineRead {
+            text,
+            hits,
+            pieces: letters,
+            parent,
+            space_px: px,
+            unknown,
+        })
     }
 
     /// อ่านแบบไม่หยุดสอน ไม่มีฐานสำรอง (แบบ SeConv)
     pub fn read_text(&self, db: &NOcrDb, img: &Bmp, o: &ReadOpts) -> LineRead {
-        let o = ReadOpts { teach: false, ..o.clone() };
-        match self.read(db, img, &o, &HashSet::new(), &HashMap::new(), None) { ReadOut::Done(r) => r, ReadOut::Teach { .. } => unreachable!() }
+        let o = ReadOpts {
+            teach: false,
+            ..o.clone()
+        };
+        match self.read(db, img, &o, &HashSet::new(), &HashMap::new(), None) {
+            ReadOut::Done(r) => r,
+            ReadOut::Teach { .. } => unreachable!(),
+        }
     }
 }
 
 /// ผลที่ใส่เว้นวรรคในตัวเอียงเพิ่ม ผู้เรียกเลือกใช้เมื่อคำที่ไม่รู้จักน้อยกว่า (Subtitle Edit ลองเมื่อมีแท็ก <i> และมีคำที่ไม่รู้จัก ค่าเอียง 0.33)
 pub fn italic_retry(r: &LineRead) -> Option<String> {
-    if !r.text.contains("<i>") { return None; }
-    Some(more_italic_spaces(&r.hits, &r.pieces, &r.parent, 0.33, r.space_px))
+    if !r.text.contains("<i>") {
+        return None;
+    }
+    Some(more_italic_spaces(
+        &r.hits, &r.pieces, &r.parent, 0.33, r.space_px,
+    ))
 }
 
 mod digits;
@@ -489,6 +313,15 @@ pub use digits::*;
 
 mod italic;
 pub use italic::*;
+
+mod spaces;
+pub use spaces::*;
+
+mod case;
+pub use case::*;
+
+mod height;
+pub use height::*;
 
 #[cfg(test)]
 mod tests;

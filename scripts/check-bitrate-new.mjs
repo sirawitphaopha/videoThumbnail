@@ -110,6 +110,13 @@ check("แทร็กเสียงไม่มีแถว I P B บอกเ
 check("วิธีคิดกดไม่ได้ตอนดูเสียง", await q(`return !!document.querySelector('.brn-ctl .seg.seg-off, [data-brnmodedd] .dd.off')`));
 check("ปุ่มแทร็กอยู่แถบบน เลือกได้สองแทร็ก", await q(`return !!document.querySelector('[data-brntrack]')`));
 await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+// ป้ายแกนซ้ายต้องชิดขวา จบก่อนเส้นแกน เดิมล้ำเข้าไปในกราฟ เส้นเพดานขีดทับเลข (BUGS ข้อ 844.1) · ดักตอนวาดจริง แล้วขยับเมาส์ในกราฟให้วาดใหม่
+const axis = await c.evaluate(`(async () => { const P = CanvasRenderingContext2D.prototype, f = P.fillText, got = []; P.fillText = function (t, x, y) { const w = this.measureText(t).width; got.push([t, x, this.textAlign === 'right' ? x : this.textAlign === 'left' ? x + w : x + w / 2]); return f.apply(this, arguments); }; const cv = [...document.querySelectorAll('canvas')].sort((a, b) => b.height * b.width - a.height * a.width)[0], b = cv.getBoundingClientRect(); for (const k of [0.5, 0.6]) { cv.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: b.left + b.width * k, clientY: b.top + b.height / 2 })); await new Promise((r) => setTimeout(r, 200)); } P.fillText = f; const unit = got.find((g) => /^[Mk]bps$/.test(g[0])); return { unit, nums: got.filter((g) => unit && g[1] === unit[1] && /^[0-9.]+$/.test(g[0])) }; })()`);
+check("ป้ายแกนบิตเรตชิดขวา ไม่ล้ำเข้ากราฟ", !!axis.unit && axis.nums.length >= 3 && axis.nums.every((n) => n[2] <= axis.unit[1] + 0.5), JSON.stringify(axis.nums.slice(0, 4)));
+// รูปคลื่นของแทร็กเสียงต้องอ่านจนได้ ไม่ค้างว่ายกเลิกการอ่าน (BUGS ข้อ 844.2)
+const waveNow = () => q("return document.querySelector('[data-brnwavecv]')?.dataset.brnwavecv + ' ' + (document.querySelector('[data-brnwavemsg]')?.innerText ?? '')");
+for (let i = 0; i < 60 && !(await waveNow()).startsWith("ready"); i++) await sleep(250);
+check("รูปคลื่นเสียงอ่านได้ ไม่ขึ้นว่าอ่านไม่ได้", (await waveNow()).startsWith("ready"), await waveNow());
 await c.shotRect(`${P}/23-แทร็กเสียงของหนัง.png`, 0, 0, 1280, 800);
 await q(`document.querySelector('[data-brntrack] button').click()`); await sleep(300);
 await c.shotRect(`${P}/24-ปุ่มแทร็ก.png`, 0, 0, 1280, 800);

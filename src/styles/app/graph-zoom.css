@@ -1,0 +1,341 @@
+/* ปกแนวนอนบนชั้น แถบซูมกับแถบเลื่อนของหน้ากราฟเสียง และหัวข้อเล่นวิดีโอ
+   แยกจาก graph.css ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) ตัดเป็นช่วงต่อเนื่อง ลำดับกฎเดิม */
+/* ปกแนวนอน (พี่กัน 7 พ.ย. 2569) · ชั้นวาง สูงเท่าเล่มอื่น กว้างตามสัดส่วน (ความกว้างตั้งที่ตัวเล่ม) · แผงขวา กว้างเต็มแผง · ตาราง ภาพเล็กแนวนอน */
+.book.wide .cover {
+  width: 100%;
+}
+.dposter.wide {
+  width: 100%;
+  max-width: 290px;
+  height: auto;
+  object-fit: contain;
+}
+.lv .th.wide {
+  width: 45px;
+  height: 26px;
+  margin: 9px auto;
+}
+/* ตารางคลังหนังผู้ใหญ่ ปกตั้งสูงเท่าเดิมกว้างตามรูป ปกนอนกว้างเท่าเดิมสูงตามรูป เห็นเต็มใบทุกขนาด แถวสูงเท่าปกตั้ง (BUGS ข้อ 694.7) */
+.tblwrap .lv .th.jav {
+  width: auto;
+}
+.tblwrap .lv .th.wide.jav {
+  width: 45px;
+  height: auto;
+  margin-block: 7px;
+}
+.tblwrap.tb-m .lv .th.wide.jav {
+  width: 62px;
+  margin-block: 9px;
+}
+.tblwrap.tb-l .lv .th.wide.jav {
+  width: 90px;
+  margin-block: 17px;
+}
+/* ตัวซูม ตัวเลื่อน แบบหน้าดูคลื่นของ Audacity */
+.zbtns {
+  display: inline-flex;
+  gap: 4px;
+}
+.zb {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #e8cdd6;
+  background-color: #fff;
+  color: var(--txt2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.zb:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
+.zb:disabled {
+  color: #c9aab4;
+  background-color: #f7f7f7;
+  cursor: not-allowed;
+}
+/* กดไม่ได้ ชี้แล้วยังเปลี่ยนนิดเดียวแบบปุ่มแถวที่กดไม่ได้ (.seg-off) · เดิม :hover กับ :disabled น้ำหนักเท่ากัน ตัวหลังชนะ ชี้แล้วนิ่ง (AUDIT ข้อ 155) */
+.zb:disabled:hover {
+  background-color: #f9e9ee;
+  color: #b8919e;
+}
+/* แถบเลื่อนเวลาบางลงครึ่งหนึ่ง สีเดิม (BUGS ข้อ 18 · พี่กัน "เเค่ลดความสูงของเส้นลงครึ่งนึง") · ที่กดยังสูง 12 จุดเท่าเดิม วาดร่องกับแท่งแค่ 6 จุดกลาง */
+.tscroll {
+  position: relative;
+  height: 12px;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: linear-gradient(#f7e2e9, #f7e2e9) center / 100% 6px no-repeat;
+  cursor: pointer;
+}
+.tscroll .thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  cursor: grab;
+  outline: none;
+}
+.tscroll .thumb:hover {
+  background: var(--accent-d);
+}
+.tscroll .thumb:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--accent-d);
+}
+.tscroll .thumb.all {
+  background: #e8cbd5;
+  cursor: default;
+}
+/* แถบเลื่อนแนวตั้งบีบยืดคลื่น อยู่ขวามือแถบคลื่น (กว้าง 22 + ช่องห่าง 8 = 30 ตรงกับ VZ_W) · ไม้บรรทัดตัวเลขนอกกราฟ */
+.lanewrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.lanewrap > .lanes {
+  flex: 1;
+  min-width: 0;
+}
+.vzoom {
+  width: 22px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+}
+/* หน้ากราฟเสียง ชิ้นขวาสุดเรียงแนวตั้งเดียวกัน ⓘ ของปุ่มเต็มจอ ปุ่มรีเซ็ต ลูกศรพับภาพรวม แถบซูมแนวตั้ง ตรงกลางเดียวกับปุ่มกว้าง 30 จุด
+   เดิมต่างกันราว 4 จุด ⓘ 1,249 ปุ่ม 1,247 แถบซูม 1,251 ที่หน้าต่าง 1280 (พี่กันสั่ง 13 พ.ย. 2569 "ขอเเนวเดียวกัน") */
+.ag[data-graphview] .vzoom {
+  width: 30px;
+}
+.ag[data-graphview] .agctl [data-fullbtn] + * {
+  margin-right: 2px;
+}
+.vzoom .ic {
+  color: var(--txt3);
+  line-height: 0;
+}
+.vzoom .track {
+  position: relative;
+  flex: 1;
+  width: 8px;
+  min-height: 60px;
+  border-radius: 4px;
+  background: #f7e2e9;
+  cursor: pointer;
+  touch-action: none;
+}
+.vzoom .fit {
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  height: 2px;
+  margin-bottom: -1px;
+  border-radius: 1px;
+  background: #daacbb;
+}
+.vzoom .knob {
+  position: absolute;
+  left: 50%;
+  width: 20px;
+  height: 12px;
+  transform: translate(-50%, 50%);
+  border-radius: 6px;
+  background: var(--accent);
+  cursor: grab;
+  outline: none;
+  transition: background-color 0.15s;
+}
+.vzoom .knob:hover {
+  background: var(--accent-d);
+}
+.vzoom .knob:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--accent-d);
+}
+.vzval {
+  min-width: 38px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+}
+.vrul {
+  width: 100%;
+  display: block;
+}
+/* แถบซูมเวลาแนวนอน ระหว่างปุ่มแว่นขยายสองปุ่ม · ส่วนที่ระบายบอกว่าซูมเข้าไปแค่ไหน */
+.hzoom {
+  display: inline-flex;
+  align-items: center;
+  width: 220px;
+  height: 30px;
+  padding: 0 8px;
+  touch-action: none;
+}
+.hzoom .track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: #f7e2e9;
+  cursor: pointer;
+}
+.hzoom .fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: #e7c8d2;
+  pointer-events: none;
+}
+.hzoom .knob {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  border-radius: 6px;
+  background: var(--accent);
+  cursor: grab;
+  outline: none;
+  transition: background-color 0.15s;
+}
+.hzoom .knob:hover {
+  background: var(--accent-d);
+}
+.hzoom .knob:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--accent-d);
+}
+.hzoom.off .track {
+  cursor: default;
+}
+.hzoom.off .knob {
+  background: #e8cbd5;
+  cursor: default;
+}
+/* ป้ายสีของความถี่เฉลี่ยแบบซ้อนทุกช่อง กดซ่อนแสดงทีละเส้น · ปิดอยู่เป็นกรอบสีโปร่ง ตัวหนังสือจาง */
+.psdlg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.psdk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  border: 1px solid #e8cdd6;
+  background-color: #fff;
+  color: var(--txt3);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.psdk.on {
+  color: var(--txt);
+}
+.psdk:hover {
+  background-color: #faedf1;
+}
+.psdk[aria-disabled] {
+  cursor: not-allowed;
+}
+.psdk i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 2px solid;
+  box-sizing: border-box;
+}
+/* ที่จับใต้แถบกราฟ ลากลงขยายความสูง */
+/* ตาราง ภาพเล็กอยู่กลางช่องทั้งปกตั้งและปกแนวนอน (พี่กัน 7 พ.ย. 2569 *"ตอนปรับเป็นมุมมองตารา เราอยากห้รู้มันอยู่เเนวกลาง"*) */
+.lv td .th {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* หัวข้อการเล่นวิดีโอ เรียงแนวแบบหัวข้อซับไตเติล (BUGS ข้อ 256.1 · 248.1) ปุ่มในกลุ่มกว้างเท่ากัน สองปุ่มกับดรอปดาวน์แนว 260 ห้าปุ่มแนว 391 */
+[data-setcard="video"] [data-vid-row] .seg {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  box-sizing: border-box;
+  width: 260px;
+}
+[data-setcard="video"]
+  :is([data-vid-row="subscale"], [data-vid-row="volume"], [data-vid-row="seek"], [data-vid-row="speed"])
+  .seg {
+  width: 391px;
+}
+[data-setcard="video"] [data-vid-row] .dd {
+  width: 260px;
+  box-sizing: border-box;
+}
+/* หน้าต่างเปิดหน้าแก้ซับเปล่า สองตัวเลือกเรียงคู่กัน (BUGS ข้อ 251) */
+.subnew {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+.subnew-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  height: auto;
+  padding: 12px 14px;
+  text-align: left;
+  white-space: normal;
+}
+.subnew-opt b {
+  font-size: 14px;
+}
+.subnew-opt .small {
+  font-weight: 400;
+  text-align: left;
+  color: var(--txt2);
+}
+/* ตัวเลือกเปิดหน้าแก้ซับเปล่าวางใต้กรอบลากไฟล์ในหน้าซับ (BUGS ข้อ 251.2) สองตัวเลือกกว้างไม่เกิน 720 */
+.subnew-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.subnew-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.subnew-head b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--txt);
+}

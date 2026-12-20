@@ -14,7 +14,7 @@ let pass = 0, failN = 0;
 const check = (name, ok, info = "") => { if (ok) pass++; else failN++; console.log(`${ok ? "ผ่าน" : "ตก  "} ${name}${ok ? "" : "  " + info}`); };
 
 // ---------- ① ซอร์ส
-const walk = (d) => readdirSync(d).flatMap((n) => { const f = join(d, n); return statSync(f).isDirectory() ? walk(f) : /\.tsx$/.test(n) ? [f] : []; });
+const walk = (d) => readdirSync(d).flatMap((n) => { const f = join(d, n); return statSync(f).isDirectory() ? walk(f) : n.endsWith(".tsx") ? [f] : []; });
 const files = walk(join(ROOT, "src")).map((f) => relative(ROOT, f).replace(/\\/g, "/")).filter((f) => !f.startsWith("src/mockups/"));
 const SKIP = new Set(["src/components/ThaiInput.tsx", "src/components/SearchBox.tsx"]); // สองตัวนี้คือโครงสามชั้นเอง
 // ช่องของ Chrome ที่ยังใช้ได้ ชนิดที่ไม่มีตัวหนังสือ หรือช่องตัวเลขเวลา (inputMode type=number หรือป้าย data-digits)
@@ -36,11 +36,11 @@ check("ช่องกรอกแบบของ Chrome ที่เหลื�
 check("ยังนับช่องตัวเลขเจอ ตัวอ่านซอร์สไม่หลุด", nativeDigits >= 30, String(nativeDigits));
 // ไฟล์ที่เปลี่ยนเป็น ThaiInput ใน 495.1 ต้องยังใช้อยู่
 const MUST = ["src/components/subviewer/TextView.tsx", "src/components/subedit/PgsPreview.tsx", "src/components/subedit/SubEditBox.tsx", "src/components/subedit/FontDialog.tsx",
-  "src/components/subedit/StyleDialogs.tsx", "src/components/subedit/CmdDialogs.tsx", "src/components/subedit/PropsDialog.tsx", "src/components/Dropdown.tsx", "src/pages/av/LangPicker.tsx",
+  "src/components/subedit/StyleDialogs.tsx", "src/components/subedit/cmd/SelectDialog.tsx", "src/components/subedit/cmd/FindDialog.tsx", "src/components/subedit/PropsDialog.tsx", "src/components/Dropdown.tsx", "src/pages/av/LangPicker.tsx",
   "src/pages/shelf/JavActressAliases.tsx", "src/pages/settings/UserDictDialog.tsx", "src/pages/settings/rows.tsx", "src/pages/ocr/OcrDialogs.tsx", "src/pages/ocr/OcrDbDialog.tsx",
   "src/pages/ocr/OcrInspectDialog.tsx", "src/pages/ocr/OcrTrainDialog.tsx", "src/browser/BrowserBar.tsx", "src/pages/settings/CtxLabelsTab.tsx", "src/pages/settings/tips/TipEditor.tsx"];
 const lost = MUST.filter((f) => !/<ThaiInput\b/.test(rd(f)));
-check("19 ไฟล์ที่เปลี่ยนใน 495.1 ยังใช้ ThaiInput ครบ", lost.length === 0, lost.join(" "));
+check("ไฟล์ที่เปลี่ยนใน 495.1 ยังใช้ ThaiInput ครบ", lost.length === 0, lost.join(" "));
 const dd = rd("src/components/Dropdown.tsx");
 check("ช่องค้นในดรอปดาวน์ยังมีป้าย data-ddsearch บนช่องพิมพ์จริง ตัวตรวจอื่นหาเจอ", /ThaiInput[^>]*inputProps=\{\{ "data-ddsearch": "" \}\}/.test(dd));
 const ti = rd("src/components/ThaiInput.tsx");
@@ -62,7 +62,7 @@ if (!process.argv.includes("--no-ui")) {
   try {
     const p = await b.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 3 }); p.setDefaultTimeout(6000);
     const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-    await p.goto(URL); await p.waitForTimeout(2200);
+    await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
     if (SAB) await p.addStyleTag({ content: ".sb-draw{visibility:hidden!important} .sb-field input{color:#222!important}" });
     await p.addStyleTag({ content: "*{caret-color:transparent!important}" });
     const nav = (t) => p.evaluate((t) => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === t)?.click(), t);

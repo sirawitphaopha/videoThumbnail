@@ -11,6 +11,10 @@ default:
 # ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · Rust กับหน้าจอคุยตรงกัน · clippy ต้องเป็นศูนย์ (ฐาน scripts/clippy-baseline.json) · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
 check: guard contract fmt-edit clippy test
 
+# เทสทั้งชุดก่อนสร้างตัวติดตั้ง check กับเทสหน้าจอทุกไฟล์ · ผ่านแล้วถึงสร้างได้ แก้โค้ดหลังจากนั้นต้องรันใหม่ (BUGS ข้อ 848)
+ready:
+    node scripts/tested.mjs run '{{just_executable()}}'
+
 # ราวกั้น Rust ตัวนับป้าย allow ต่อไฟล์ ไม่กี่วินาที
 guard:
     node scripts/check-rust-guard.mjs

@@ -102,8 +102,9 @@ try {
   await rclick("[data-wbox]");
   const wm = await waitFor(() => !!document.querySelector('[data-ctxmenu="watch"]'), 5000);
   // ภาพนิ่งมาแบบไม่รอ ขอภาพจาก mpv หลังเห็นว่ามีของทับกรอบ (useWatch.ts) รอไม่เกิน 6 วินาที
-  const still = await waitFor(() => !!document.querySelector("[data-mpvstill]"), 6000);
-  check("164.5 ตัวจริง คลิกขวาบนภาพหน้าดูหนังขึ้นเมนูของโปรแกรม ภาพนิ่งแทน mpv ระหว่างเมนูเปิด", wm && still, JSON.stringify({ wm, still, cm: await c.evaluate("window.__cm.slice()") }));
+  // ตั้งแต่ข้อ 175 เจาะช่องในภาพ mpv ตรงเมนูแทนการขึ้นภาพนิ่ง หนังเล่นต่อระหว่างเมนูเปิด
+  const still = await ev(() => !!document.querySelector("[data-mpvstill]"));
+  check("164.5 ตัวจริง คลิกขวาบนภาพหน้าดูหนังขึ้นเมนูของโปรแกรม ไม่ขึ้นภาพนิ่งแทนหนัง", wm && !still, JSON.stringify({ wm, still, cm: await c.evaluate("window.__cm.slice()") }));
   await key("Escape", "Escape", 27); await sleep(400);
 
   // ---------- 170.8 ④ แคชไดรฟ์ D ในตัวจริงใต้ CSP (asset scope เปิดตอนใช้ครั้งแรก) ----------

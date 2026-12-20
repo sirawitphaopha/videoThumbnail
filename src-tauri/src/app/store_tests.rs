@@ -329,23 +329,18 @@ fn hotkeys_are_cleaned() {
 #[test]
 fn tone_ids_match_screen() {
     // ยุบช่องว่างก่อนอ่าน ตัวจัดบรรทัดแตกแต่ละโทนเป็นหลายบรรทัด
-    let ts = include_str!("../../../src/lib/tones.ts")
+    let ts = include_str!("../../../src/lib/tones/list.ts")
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    let list = ts
-        .split("export const TONES")
-        .nth(1)
-        .and_then(|x| x.split("];").next())
-        .unwrap_or_default();
-    let screen: Vec<&str> = list
-        .split("{ id: \"")
+    let screen: Vec<&str> = ts
+        .split(": Tone = { id: \"")
         .skip(1)
         .filter_map(|x| x.split('"').next())
         .collect();
     assert!(
         screen.len() >= 7,
-        "อ่านรายการโทนจาก tones.ts ไม่ได้ ได้ {screen:?}"
+        "อ่านรายการโทนจาก tones/list.ts ไม่ได้ ได้ {screen:?}"
     );
     for id in &screen {
         assert!(TONE_IDS.contains(id), "โทน {id} มีในหน้าตั้งค่าแต่ไม่มีใน TONE_IDS");

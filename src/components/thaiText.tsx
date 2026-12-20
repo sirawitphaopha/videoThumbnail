@@ -6,10 +6,14 @@ type Part = { text: string; hit?: boolean };
  *  เช่น "ผู้ทำแนะนำราว 256" ล็อกแค่ "ราว 256" ส่วน "ผู้ทำแนะนำ" ตัดที่ขอบคำได้ บรรทัดเต็ม กระจายแบบไทยไม่ถ่าง (พี่กันทัก 11 พ.ย. 2569 "ระยะห่างมึงไปแหกตาด้วย") */
 const thaiWords =
   typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("th", { granularity: "word" }) : null;
-/** เครื่องหมายหน้าตัวเลขเป็นคำเดียวกับตัวเลข ไม่งั้นบรรทัดขาดระหว่าง − กับ 120 (BUGS ข้อ 835.3) */
+/** เครื่องหมายหน้าตัวเลขเป็นคำเดียวกับตัวเลข ไม่งั้นบรรทัดขาดระหว่าง − กับ 120 (BUGS ข้อ 835.3)
+ *  วงเล็บเปิดติดคำหลัง วงเล็บปิดติดคำหน้า ไม่ค้างท้ายหรือต้นบรรทัดตัวเดียว (BUGS ข้อ 844.3) */
 const glueSign = (words: string[]) =>
   words.reduce<string[]>((out, w) => {
-    if (/^\d/.test(w) && /^[−–+-]$/.test(out.at(-1) ?? "")) out[out.length - 1] += w;
+    const last = out.at(-1) ?? "";
+    const glued =
+      (/^\d/.test(w) && /^[−–+-]$/.test(last)) || /^[([“]$/.test(last) || (out.length > 0 && /^[)\]”]$/.test(w));
+    if (glued) out[out.length - 1] += w;
     else out.push(w);
     return out;
   }, []);

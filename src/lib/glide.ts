@@ -37,14 +37,10 @@ export function glideBox(el: HTMLElement, to: number, onDone?: () => void) {
     const k = Math.min(1, (now - t0) / dur);
     el.scrollTop = start + dist * ease(k);
     if (k < 1) raf = requestAnimationFrame(frame);
-    else { release(); onDone?.(); }
+    else {
+      release();
+      onDone?.();
+    }
   };
   raf = requestAnimationFrame(frame);
-}
-
-/** วางกล่องไว้บนสุดทันที ใช้ตอนเปลี่ยนหน้า (การวาง ไม่ใช่การเลื่อน) */
-export function placeTop(el: HTMLElement | null) {
-  if (!el) return;
-  runs.get(el)?.();
-  el.scrollTop = 0;
 }

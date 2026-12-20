@@ -1,14 +1,15 @@
 // ตัวตรวจในโปรแกรมจริง คลิกขวารัว ๆ บนภาพหนังที่กำลังเล่น (BUGS ข้อ 175.77 พี่กันสั่ง "ลองคลิกติดกันรัวๆๆดูสิ มันมีพื้นหลังดำขึ้นมาด้วย")
 // อ่านช่องที่เจาะในหน้าต่างภาพของ mpv ตรง ๆ (mpv_dev_props @in:x,y) เทียบกับเมนูบนหน้าทุกจังหวะ
 //   ช่องอยู่แต่ไม่มีเมนู = เห็นพื้นดำ · มีเมนูแต่ยังไม่เจาะ = เมนูโดนภาพหนังบัง
-// ใช้: หน้าดูหนังเปิดหนังอยู่ในโปรแกรมทดสอบ แล้ว node scripts/check-menu-rapid.mjs · ปิดเสียงระหว่างตรวจ หยุดหนังกับคืนความดังตอนจบ
+// ใช้: เปิดโปรแกรมทดสอบ (scripts/dev-app.ps1) แล้ว node scripts/check-menu-rapid.mjs · ปิดเสียงระหว่างตรวจ หยุดหนังกับคืนความดังตอนจบ
 import { connect, sleep } from "./lib/cdp-client.mjs";
+import { openClip } from "./lib/watch-clip.mjs";
 const c = await connect();
+const closeClip = await openClip(c);
 let pass = 0, fail = 0;
 const check = (n, ok, info = "") => { if (ok) pass++; else fail++; console.log(`${ok ? "✓" : "✗"} ${n}${info ? `  · ${info}` : ""}`); };
 const inv = (cmd, a = {}) => c.evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(a)})`);
 const fr = await c.box("[data-watch] .wframe");
-if (!fr) { console.log("ไม่ได้อยู่หน้าดูหนังที่เปิดหนัง"); process.exit(1); }
 const vol0 = (await inv("mpv_dev_props", { names: ["volume"] }))[0];
 await inv("mpv_volume", { volume: 0 });
 if ((await inv("mpv_state")).paused) await c.evaluate("document.querySelector('[data-watch] .wplay')?.click()");
@@ -51,5 +52,7 @@ check("ปิดเมนูแล้วช่องที่เจาะปิ�
 if (!(await inv("mpv_state")).paused) await c.evaluate("document.querySelector('[data-watch] .wplay')?.click()");
 await sleep(300);
 await inv("mpv_volume", { volume: Number(vol0) || 100 });
+await closeClip();
 console.log(`ผ่าน ${pass} จาก ${pass + fail} ข้อ`);
 c.close();
+process.exit(fail ? 1 : 0);

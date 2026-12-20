@@ -66,14 +66,16 @@ check("ไม่มีของโดนกติกาความปลอด�
     const load = (p) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth + "x" + i.naturalHeight); i.onerror = () => ok("โหลดไม่ได้"); i.src = window.__TAURI_INTERNALS__.convertFileSrc(p); });
     return { src: await load(info.preview), out: await load(out.preview) };
   })()`);
-  check("ภาพตัวอย่างของหน้าต่างครอปกับรูปที่จะแนบโหลดได้ (โฟลเดอร์ previews)", r.src === "1200x675" && r.out === "1000x1500", JSON.stringify(r));
+  check("ภาพตัวอย่างของหน้าต่างครอปกับรูปที่จะแนบโหลดได้ (โฟลเดอร์ previews)", r.src === "1920x1080" && r.out === "720x1080", JSON.stringify(r));
 }
 
 // ขั้น 5 · กดปุ่มคัดลอกบนหน้าจอจริง ① หน้าต่างไม่ได้โฟกัส คัดลอกไม่ได้ ต้องขึ้นแถบบอกเหตุผล ไม่เงียบ ② ได้โฟกัส ต้องขึ้นว่าคัดลอกแล้ว
 {
   const toastNow = () => q("return [...document.querySelectorAll('.toast')].map((t) => t.innerText.replace(/\\n/g, ' / ')).join(' || ')");
   await c.book("Harbor Lights (2021)"); await sleep(300);
-  await c.evaluate("[...document.querySelectorAll('.detail .btn')].find(b => b.innerText.includes('MediaInfo')).click()");
+  const mi = "[...document.querySelectorAll('.detail .btn')].find(b => b.innerText.includes('MediaInfo'))";
+  for (let i = 0; i < 40 && !(await q(`return !!${mi}`)); i++) await sleep(150);
+  await c.evaluate(`${mi}.click()`);
   for (let i = 0; i < 60 && !(await q("return !!document.querySelector('[data-mi]')")); i++) await sleep(150);
   const copyBtn = "[...document.querySelectorAll('button')].find(b => b.innerText === 'คัดลอกข้อมูลเป็นข้อความ').click()";
   // โฟกัสขึ้นกับว่าหน้าต่างอยู่หน้าหรือหลัง คุมไม่ได้ทุกรอบ จึงจำลองว่าระบบไม่ให้คัดลอก ด้วยข้อผิดพลาดแบบเดียวกับที่เจอจริง

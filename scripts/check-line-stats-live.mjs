@@ -43,7 +43,7 @@ export async function liveChecks(check) {
   const b = await chromium.launch();
   try {
     const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-    await p.goto(URL); await p.waitForTimeout(2200);
+    await p.goto(URL); await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 }); await p.waitForTimeout(2200);
     await p.evaluate(() => [...document.querySelectorAll("[data-navbar] button")].find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า").click());
     await p.waitForSelector("[data-setnav=lines]"); await p.click("[data-setnav=lines]"); await p.waitForSelector("[data-lines-row=now]");
     await p.evaluate(() => { window.__liveMark = 1; });

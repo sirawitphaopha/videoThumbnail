@@ -10,7 +10,10 @@ let state: State = {};
 let loaded = false;
 const subs = new Set<() => void>();
 // ตัวรวมชื่อนักแสดงอ่านข้อมูลทุกเรื่องชุดเดียวกัน (BUGS ข้อ 395)
-const notify = () => { setAliasMeta(state); subs.forEach((f) => f()); };
+const notify = () => {
+  setAliasMeta(state);
+  subs.forEach((f) => f());
+};
 
 /** โหลดข้อมูลเรื่องทั้งคลังใหม่ ใช้หลังฝั่ง Rust แก้หลายเรื่องทีเดียว เช่น เรียงชื่อนักแสดงนามสกุลก่อน (BUGS ข้อ 584.189) */
 export async function reloadJavMeta() {
@@ -39,7 +42,7 @@ export function actressLabel(a0: Actress, mode: "romaji" | "kanji" | "both" = "r
   if (mode === "kanji") return a.kanji || a.name || rom;
   if (mode === "both") {
     const r = rom || a.name;
-    return a.kanji && r && a.kanji !== r ? `${r} · ${a.kanji}` : (r || a.kanji);
+    return a.kanji && r && a.kanji !== r ? `${r} · ${a.kanji}` : r || a.kanji;
   }
   return rom || a.name || a.kanji;
 }
@@ -60,14 +63,6 @@ export function toggleFavActress(favs: string[] | undefined, name: string): stri
   return cur.some((x) => normAct(x) === k) ? cur.filter((x) => normAct(x) !== k) : [...cur, clean];
 }
 
-export function javMetaTime(m?: JavMeta): number {
-  const s = m?.updatedAt?.trim();
-  if (!s) return 0;
-  if (/^\d+$/.test(s)) return Number(s);
-  const t = Date.parse(s);
-  return Number.isNaN(t) ? 0 : t;
-}
-
 export function getActressPhoto(photos: Record<string, string> | undefined, name: string): string | undefined {
   if (!photos) return undefined;
   const k = normAct(name);
@@ -78,7 +73,11 @@ export function getActressPhoto(photos: Record<string, string> | undefined, name
   return undefined;
 }
 
-export function withActressPhoto(photos: Record<string, string> | undefined, name: string, path: string | null): Record<string, string> {
+export function withActressPhoto(
+  photos: Record<string, string> | undefined,
+  name: string,
+  path: string | null,
+): Record<string, string> {
   const next: Record<string, string> = {};
   const k = normAct(name);
   for (const [key, val] of Object.entries(photos ?? {})) {
@@ -105,7 +104,9 @@ export function useJavMeta() {
     const f = () => setTick((t) => t + 1);
     subs.add(f);
     void ensureLoaded();
-    return () => { subs.delete(f); };
+    return () => {
+      subs.delete(f);
+    };
   }, []);
 
   const save = async (meta: JavMeta) => {

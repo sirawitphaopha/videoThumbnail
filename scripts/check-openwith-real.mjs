@@ -2,15 +2,18 @@
 // คลิกขวาปกบนชั้นวาง เปิดเมนูย่อย เลือกโปรแกรมเล่นจำลอง แล้วดูว่าโปรแกรมได้ที่อยู่ไฟล์หนังจริง
 // และคำสั่ง play_movie_with ไม่ยอมรันโปรแกรมที่ไม่อยู่ในรายการโปรแกรมเล่นของเครื่อง
 // ใช้: เปิด scripts/dev-app.ps1 ก่อน แล้ว node scripts/check-openwith-real.mjs
-// โปรแกรมเล่นจำลอง D:\dev\tmp\fakeplayer\vlc-fake.cmd จดข้อโต้แย้งลง args.txt (หน้าต่างดำของ cmd แวบหนึ่งตอนรัน)
+// โปรแกรมเล่นจำลอง D:\dev\tmp\fakeplayer\vlc-fake.exe จดข้อโต้แย้งลง args.txt · สร้างเองแบบไม่มีหน้าต่าง เดิมเป็น .cmd หน้าต่างดำเด้ง (BUGS ข้อ 822 840.2)
 // หนังทดสอบลอกไป D:\dev\tmp\ชั้นเทสเปิดด้วย ตั้งเป็นโฟลเดอร์หนังกับโปรแกรมเล่นชั่วคราว คืนค่าตั้งเดิมแล้วลบโฟลเดอร์ตอนจบ
 import { mkdirSync, rmSync, copyFileSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const FAKE = "D:\\dev\\tmp\\fakeplayer", PLAYER = `${FAKE}\\vlc-fake.cmd`, ARGS = `${FAKE}\\args.txt`;
+const FAKE = "D:\\dev\\tmp\\fakeplayer", PLAYER = `${FAKE}\\vlc-fake.exe`, ARGS = `${FAKE}\\args.txt`;
 const DIR = "D:\\dev\\tmp\\ชั้นเทสเปิดด้วย", MOV = `${DIR}\\เปิดด้วย (2025).mkv`;
 mkdirSync(FAKE, { recursive: true });
-writeFileSync(PLAYER, `@echo %* > "${ARGS}"\r\n`);
+const SRC = `${FAKE}\\vlc-fake.cs`;
+writeFileSync(SRC, `class P { static void Main(string[] a) { System.IO.File.WriteAllText(@"${ARGS}", string.Join(System.Environment.NewLine, a)); } }`);
+execFileSync("C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe", ["/nologo", "/target:winexe", `/out:${PLAYER}`, SRC], { windowsHide: true });
 rmSync(ARGS, { force: true });
 rmSync(DIR, { recursive: true, force: true }); mkdirSync(DIR, { recursive: true });
 copyFileSync("D:\\dev\\tmp\\ชั้นเทสเฟรมพิเศษ\\DVD จอกว้าง (2025).mkv", MOV);
@@ -50,9 +53,8 @@ try {
   if (id) await ev((id) => document.querySelector(`[data-mm="${id}"]`)?.click(), id);
   for (let i = 0; i < 40 && !existsSync(ARGS); i++) await sleep(250);
   await sleep(500);
-  const got = existsSync(ARGS) ? readFileSync(ARGS, "latin1").trim() : "";
-  // ชื่อไฟล์ภาษาไทยผ่าน cmd เป็นรหัสหน้าของ Windows เทียบเฉพาะส่วนที่เป็นอังกฤษกับนามสกุล
-  check("เลือกแล้วโปรแกรมเล่นได้ที่อยู่ไฟล์หนังที่คลิก", /D:\\dev\\tmp\\.*\(2025\)\.mkv/i.test(got), got.slice(0, 120));
+  const got = existsSync(ARGS) ? readFileSync(ARGS, "utf8").trim() : "";
+  check("เลือกแล้วโปรแกรมเล่นได้ที่อยู่ไฟล์หนังที่คลิก ชื่อไทยครบทุกตัว", got.split(/\r?\n/).includes(MOV), got.slice(0, 120));
   const menuGone = await ev(() => !document.querySelector('[data-ctxmenu="shelf"]'));
   check("เลือกแล้วเมนูปิดเอง", menuGone);
   // โปรแกรมที่ไม่อยู่ในรายการ ต้องไม่รัน

@@ -1,5 +1,6 @@
 //! ช่องปกของหน้ารวมไฟล์ ดึงปกเดิมในหนังมาให้ดู และเอารูปใหม่ที่ครอปไว้ออก · แยกจาก mod.rs
 use super::*;
+use crate::app::lock::LockExt;
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
