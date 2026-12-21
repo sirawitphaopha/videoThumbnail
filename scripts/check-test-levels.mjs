@@ -15,27 +15,58 @@ const check = (name, pass, detail = "") => {
   results.push(!!pass);
   console.log(`${pass ? "✅" : "❌"} ${name}${pass ? "" : ` · ${detail}`}`);
 };
-const same = (name, got, want) => check(name, JSON.stringify(got) === JSON.stringify(want), `ได้ ${JSON.stringify(got)} ควรได้ ${JSON.stringify(want)}`);
+const same = (name, got, want) =>
+  check(name, JSON.stringify(got) === JSON.stringify(want), `ได้ ${JSON.stringify(got)} ควรได้ ${JSON.stringify(want)}`);
 
 // ตาราง map.json ครบ
-const have = readdirSync("scripts").filter((f) => /^check-.*\.mjs$/.test(f)).map((f) => f.slice(6, -4));
+const have = readdirSync("scripts")
+  .filter((f) => /^check-.*\.mjs$/.test(f))
+  .map((f) => f.slice(6, -4));
 const groups = ["shared", "deepOnly", "built", "install", "tools", "elsewhere"].flatMap((k) => MAP[k].checks);
 const listed = new Set([...MAP.areas.flatMap((a) => a.checks), ...groups]);
-same("ตัวตรวจทุกไฟล์มีที่อยู่ในตาราง", have.filter((n) => !listed.has(n)), []);
-same("ตารางไม่มีชื่อตัวตรวจที่ไม่มีไฟล์", [...listed].filter((n) => !have.includes(n)), []);
-same("ค่าที่ส่งให้ตัวตรวจ ชี้ตัวที่มีจริง", Object.keys(MAP.args).filter((n) => !have.includes(n)), []);
+same(
+  "ตัวตรวจทุกไฟล์มีที่อยู่ในตาราง",
+  have.filter((n) => !listed.has(n)),
+  [],
+);
+same(
+  "ตารางไม่มีชื่อตัวตรวจที่ไม่มีไฟล์",
+  [...listed].filter((n) => !have.includes(n)),
+  [],
+);
+same(
+  "ค่าที่ส่งให้ตัวตรวจ ชี้ตัวที่มีจริง",
+  Object.keys(MAP.args).filter((n) => !have.includes(n)),
+  [],
+);
 const code = allFiles(["src", "src-tauri/src"]);
-same("ไฟล์ของทุกหน้ามีเจ้าของ", code.filter((f) => f.startsWith("src/pages/") && !/\/dev\/|lines\/fmtStatus/.test(f) && !areasOf(f).length), []);
-same("นิพจน์ในตารางทุกตัวยังเจอไฟล์จริง", MAP.areas.flatMap((a) => a.files.filter((r) => !allFiles(["src", "src-tauri"]).some((f) => new RegExp(`^${r}`).test(f)))), []);
+same(
+  "ไฟล์ของทุกหน้ามีเจ้าของ",
+  code.filter((f) => f.startsWith("src/pages/") && !/\/dev\/|lines\/fmtStatus/.test(f) && !areasOf(f).length),
+  [],
+);
+same(
+  "นิพจน์ในตารางทุกตัวยังเจอไฟล์จริง",
+  MAP.areas.flatMap((a) =>
+    a.files.filter((r) => !allFiles(["src", "src-tauri"]).some((f) => new RegExp(`^${r}`).test(f))),
+  ),
+  [],
+);
 
 // เลือกหน้าจากไฟล์ที่แก้
 const map = {
-  areas: ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({ id, name: id, files: [`src/pages/${id}/`], checks: [`c-${id}`] })),
+  areas: ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({
+    id,
+    name: id,
+    files: [`src/pages/${id}/`],
+    checks: [`c-${id}`],
+  })),
   shared: { checks: ["กลาง"] },
 };
 const src = {
   "src/App.tsx": 'import A from "./pages/a/A"; import T from "./components/Title";',
-  "src/pages/a/A.tsx": 'import { x } from "../../lib/x"; import B from "../b/Part"; import Btn from "../../components/Btn";',
+  "src/pages/a/A.tsx":
+    'import { x } from "../../lib/x"; import B from "../b/Part"; import Btn from "../../components/Btn";',
   "src/pages/b/Part.tsx": 'import { y } from "../../lib/deep";',
   "src/lib/x.ts": 'import { y } from "./deep";',
   "src/lib/deep.ts": "",
@@ -44,7 +75,8 @@ const src = {
   "src/pages/a/A.test.ts": 'import { z } from "../c/C";',
   "src/pages/c/C.tsx": "",
 };
-for (const id of ["b", "c", "d", "e", "f", "g"]) src[`src/pages/${id}/P.tsx`] = 'import Btn from "../../components/Btn";';
+for (const id of ["b", "c", "d", "e", "f", "g"])
+  src[`src/pages/${id}/P.tsx`] = 'import Btn from "../../components/Btn";';
 const by = importers(Object.keys(src), (f) => src[f]);
 const ids = (f) => [...pick([f], { by, map }).areas.keys()].sort();
 same("แก้ไฟล์ของหน้า ได้หน้านั้น", ids("src/pages/a/A.tsx"), ["a"]);
@@ -53,16 +85,28 @@ same("แก้ของกลางที่ใช้ผ่านอีกไ�
 same("ไฟล์เทสที่เรียกใช้ ไม่นับเป็นหน้าที่ใช้", ids("src/pages/c/C.tsx"), ["c"]);
 same("ชิ้นที่เกือบทุกหน้าใช้ รันชุดกลาง ไม่ไล่ทั้งโปรแกรม", pick(["src/components/Btn.tsx"], { by, map }).checks, ["กลาง"]);
 same("ชิ้นที่ไม่มีหน้าไหนใช้ตรง ๆ รันชุดกลาง", pick(["src/components/Title.tsx"], { by, map }).checks, ["กลาง"]);
-same("แก้เอกสารหรือสคริปต์ ไม่เลือกหน้าไหน", pick(["docs/a.md", "scripts/x.mjs", "src/pages/a/A.test.ts"], { by, map }).checks, []);
+same(
+  "แก้เอกสารหรือสคริปต์ ไม่เลือกหน้าไหน",
+  pick(["docs/a.md", "scripts/x.mjs", "src/pages/a/A.test.ts"], { by, map }).checks,
+  [],
+);
 check("ของจริง แก้หน้ากราฟได้ตัวตรวจกราฟ", pick(["src/pages/graph/GraphPage.tsx"]).checks.includes("graph"));
 check("ของจริง แก้ตัวอ่านซับภาพฝั่ง Rust ได้ตัวตรวจ OCR", pick(["src-tauri/src/ocr/ocrfix/line.rs"]).checks.includes("ocr"));
 check("ของจริง แก้ตัวดูรูปเต็มจอ ได้มากกว่าหน้าคลังภาพหน้าเดียว", pick(["src/components/ImageViewer.tsx"]).areas.size > 1);
 
 // เทสลึกครบทุกไฟล์ ยกเว้นพวกที่ตารางบอกว่าอยู่ที่อื่น
-const every = new Set(everyCheck()), apart = new Set([...MAP.built.checks, ...MAP.install.checks, ...MAP.elsewhere.checks]);
-same("เทสลึกไม่ตกหล่นตัวตรวจไหน", have.filter((n) => !every.has(n) && !apart.has(n)), []);
-same("เลือกหน้าซ้ำกันไม่รันตัวตรวจซ้ำ", checksOf(["graph", "av"]).filter((x, i, a) => a.indexOf(x) !== i), []);
-
+const every = new Set(everyCheck()),
+  apart = new Set([...MAP.built.checks, ...MAP.install.checks, ...MAP.elsewhere.checks]);
+same(
+  "เทสลึกไม่ตกหล่นตัวตรวจไหน",
+  have.filter((n) => !every.has(n) && !apart.has(n)),
+  [],
+);
+same(
+  "เลือกหน้าซ้ำกันไม่รันตัวตรวจซ้ำ",
+  checksOf(["graph", "av"]).filter((x, i, a) => a.indexOf(x) !== i),
+  [],
+);
 
 // นับข้อและตัดสิน
 const j = (c, o, l) => judge(c, o, l);
@@ -72,61 +116,190 @@ check("รูปแบบ ผ่าน ตก", j(0, "ผ่าน 197 ตก 0"
 check("หยุดกลางทาง ไม่นับว่าผ่าน", !j(1, "✅ ก\n✅ ข").ok);
 check("จบเงียบไม่ได้ตรวจอะไร ไม่นับว่าผ่าน", !j(0, "เปิดหน้าแล้ว").ok);
 check("เกินเวลา ไม่นับว่าผ่าน", !j(0, "ผ่าน 3 จาก 3", true).ok);
-same("แยกพวกของตัวตรวจ", [kindOf('from "./lib/cdp-client.mjs"'), kindOf("playwright"), kindOf("readFileSync")], ["live", "sim", "read"]);
+same(
+  "แยกพวกของตัวตรวจ",
+  [kindOf('from "./lib/cdp-client.mjs"'), kindOf("playwright"), kindOf("readFileSync")],
+  ["live", "sim", "read"],
+);
 
 const dir = mkdtempSync(join(tmpdir(), "check-levels-"));
 try {
-  const calls = [], resets = [];
+  const calls = [],
+    resets = [];
   const run = async (name) => {
     calls.push(name);
     const ok = name !== "เสีย" && !(name === "ฟลุก" && calls.filter((x) => x === name).length === 1);
     return { name, seconds: 1, pass: ok ? 2 : 1, fail: ok ? 0 : 1, ok, why: ok ? "" : "มีข้อตก" };
   };
   const names = ["เสีย", "ฟลุก", "ดี"];
-  const r = await runChecks(names, dir, { log: () => {}, reset: async () => resets.push(1), run, kind: () => "live", keepTime: () => {} });
+  const r = await runChecks(names, dir, {
+    log: () => {},
+    reset: async () => resets.push(1),
+    run,
+    kind: () => "live",
+    keepTime: () => {},
+  });
   same("ไฟล์ที่ตกรันซ้ำครั้งเดียว ไม่วน", calls, ["เสีย", "เสีย", "ฟลุก", "ฟลุก", "ดี"]);
-  same("ตกแล้วรันไฟล์ถัดไปต่อจนจบ", r.map((x) => x.ok), [false, true, true]);
+  same(
+    "ตกแล้วรันไฟล์ถัดไปต่อจนจบ",
+    r.map((x) => x.ok),
+    [false, true, true],
+  );
   check("คืนค่าตั้งก่อนทุกครั้งที่รันบนโปรแกรมจริง", resets.length === calls.length);
   const s = JSON.parse(readFileSync(join(dir, "สรุป.json"), "utf8"));
-  check("ผลลงไฟล์ระหว่างทาง รอบหน้ารันเฉพาะที่ตกได้", s.results.length === 3 && s.left.length === 0 && existsSync(join(dir, "สรุป.json")));
-  same("สามบรรทัดรายงาน", threeLines(r.slice(0, 2), names, { ดี: { items: 7 } }), "① ทั้งหมด 11 ข้อ (3 ไฟล์)\n② ทำไปแล้ว 4 ข้อ (2 ไฟล์) ผ่าน 3 ตก 1\n③ เหลือ 7 ข้อ (1 ไฟล์)");
+  check(
+    "ผลลงไฟล์ระหว่างทาง รอบหน้ารันเฉพาะที่ตกได้",
+    s.results.length === 3 && s.left.length === 0 && existsSync(join(dir, "สรุป.json")),
+  );
+  same(
+    "สามบรรทัดรายงาน",
+    threeLines(r.slice(0, 2), names, { ดี: { items: 7 } }),
+    "① ทั้งหมด 11 ข้อ (3 ไฟล์)\n② ทำไปแล้ว 4 ข้อ (2 ไฟล์) ผ่าน 3 ตก 1\n③ เหลือ 7 ข้อ (1 ไฟล์)",
+  );
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
 
 // เทส Rust ของไฟล์ที่แตะ
-same("ที่อยู่ไฟล์เป็นชื่อโมดูล", ["ocr/ocrfix/line.rs", "merge/mod.rs", "merge/tests.rs", "app/store_tests.rs", "lib.rs"].map((f) => moduleOf(`src-tauri/src/${f}`)), ["ocr::ocrfix::line", "merge", "merge", "app::store", null]);
+same(
+  "ที่อยู่ไฟล์เป็นชื่อโมดูล",
+  ["ocr/ocrfix/line.rs", "merge/mod.rs", "merge/tests.rs", "app/store_tests.rs", "lib.rs"].map((f) =>
+    moduleOf(`src-tauri/src/${f}`),
+  ),
+  ["ocr::ocrfix::line", "merge", "merge", "app::store", null],
+);
 const tests = ["ocr::ocrfix::tests::a", "ocr::ocrfix::tests::b", "app::store::tests::c", "app::lock::tests::d"];
-same("ไฟล์ย่อยไม่มีเทสของตัวเอง ใช้เทสของโฟลเดอร์แม่", choose(["src-tauri/src/ocr/ocrfix/line.rs"], tests), { none: [], filters: ["ocr::ocrfix::"], count: 2 });
-same("ไม่มีเทสเลย บอกชื่อไฟล์ ไม่รันทั้งระบบแทน", choose(["src-tauri/src/app/trash.rs"], tests), { none: ["src-tauri/src/app/trash.rs"], filters: [], count: 0 });
+same("ไฟล์ย่อยไม่มีเทสของตัวเอง ใช้เทสของโฟลเดอร์แม่", choose(["src-tauri/src/ocr/ocrfix/line.rs"], tests), {
+  none: [],
+  filters: ["ocr::ocrfix::"],
+  count: 2,
+});
+same("ไม่มีเทสเลย บอกชื่อไฟล์ ไม่รันทั้งระบบแทน", choose(["src-tauri/src/app/trash.rs"], tests), {
+  none: ["src-tauri/src/app/trash.rs"],
+  filters: [],
+  count: 0,
+});
 
 // clippy รายไฟล์ กับกฎ pedantic ที่เปิด (BUGS ข้อ 853)
-const rs = ["#[tauri::command]", "#[allow(x)]", "pub async fn go(", "    app: AppHandle,", ") {}", "", "/// ช่วย", "fn help(a: String) {}"];
+const rs = [
+  "#[tauri::command]",
+  "#[allow(x)]",
+  "pub async fn go(",
+  "    app: AppHandle,",
+  ") {}",
+  "",
+  "/// ช่วย",
+  "fn help(a: String) {}",
+];
 const msg = (line, rule = "needless_pass_by_value", level = "warning") =>
-  JSON.stringify({ reason: "compiler-message", message: { level, message: "m", code: { code: `clippy::${rule}` }, spans: [{ is_primary: true, file_name: "src\\a.rs", line_start: line, column_start: 1 }] } });
+  JSON.stringify({
+    reason: "compiler-message",
+    message: {
+      level,
+      message: "m",
+      code: { code: `clippy::${rule}` },
+      spans: [{ is_primary: true, file_name: "src\\a.rs", line_start: line, column_start: 1 }],
+    },
+  });
 const p = parse([msg(4), msg(8), msg(8), msg(8, "map_unwrap_or"), msg(1, "unwrap_used", "error")].join("\n"), () => rs);
 same("ข้ามเฉพาะค่าที่คำสั่งหน้าจอต้องรับ ฟังก์ชันช่วยยังนับ", [p.skipped, p.warnings.length, p.errors.length], [1, 2, 1]);
 const now = perFile(p.warnings);
 same("นับรายไฟล์รายกฎ", now, { "src/a.rs": { "clippy::needless_pass_by_value": 1, "clippy::map_unwrap_or": 1 } });
 same("เท่าฐาน ผ่าน", above(now, now), []);
-same("ลดไฟล์หนึ่งมาเพิ่มอีกไฟล์ ไม่ผ่านแม้ยอดรวมเท่าเดิม", above(now, { "src/b.rs": { "clippy::needless_pass_by_value": 1, "clippy::map_unwrap_or": 1 } }).length, 2);
+same(
+  "ลดไฟล์หนึ่งมาเพิ่มอีกไฟล์ ไม่ผ่านแม้ยอดรวมเท่าเดิม",
+  above(now, { "src/b.rs": { "clippy::needless_pass_by_value": 1, "clippy::map_unwrap_or": 1 } }).length,
+  2,
+);
 const cargo = readFileSync("src-tauri/Cargo.toml", "utf8");
-same("กฎ pedantic ที่เคาะเปิดครบ", ["needless_pass_by_value", "map_unwrap_or", "redundant_closure_for_method_calls", "assigning_clones", "format_push_string", "explicit_iter_loop", "explicit_into_iter_loop"].filter((r) => !new RegExp(`^${r} = "(warn|deny)"`, "m").test(cargo)), []);
+same(
+  "กฎ pedantic ที่เคาะเปิดครบ",
+  [
+    "needless_pass_by_value",
+    "map_unwrap_or",
+    "redundant_closure_for_method_calls",
+    "assigning_clones",
+    "format_push_string",
+    "explicit_iter_loop",
+    "explicit_into_iter_loop",
+  ].filter((r) => !new RegExp(`^${r} = "(warn|deny)"`, "m").test(cargo)),
+  [],
+);
 
 // คำสั่ง just
 const jf = readFileSync("justfile", "utf8");
-for (const [name, level] of [["test-file", "file"], ["test-page", "page"], ["test-commit", "commit"], ["test-release", "release"], ["test-deep", "deep"]])
-  check(`มีคำสั่ง just ${name}`, new RegExp(`^${name}\\b[^\\n]*:\\n[^\\n]*scripts/test/level\\.mjs ${level}\\b`, "m").test(jf));
-const planned = spawnSync(process.execPath, ["scripts/test/level.mjs", "deep", "--plan"], { encoding: "utf8", windowsHide: true }).stdout;
-same("เทสลึกรันครบทุกอย่างที่เคาะ", ["check-install", "oxlint", "knip", "jscpd", "typos", "ห้องสมุด", "cargo llvm-cov", "แกล้งโค้ดผิด", "ตัวตรวจทุกหน้า", "ตัวโปรแกรมที่สร้างจริง", ...MAP.built.checks].filter((w) => !planned.includes(w)), []);
+for (const [name, level] of [
+  ["test-file", "file"],
+  ["test-page", "page"],
+  ["test-commit", "commit"],
+  ["test-release", "release"],
+  ["test-deep", "deep"],
+])
+  check(
+    `มีคำสั่ง just ${name}`,
+    new RegExp(`^${name}\\b[^\\n]*:\\n[^\\n]*scripts/test/level\\.mjs ${level}\\b`, "m").test(jf),
+  );
+const planned = spawnSync(process.execPath, ["scripts/test/level.mjs", "deep", "--plan"], {
+  encoding: "utf8",
+  windowsHide: true,
+}).stdout;
+same(
+  "เทสลึกรันครบทุกอย่างที่เคาะ",
+  [
+    "check-install",
+    "oxlint",
+    "knip",
+    "jscpd",
+    "typos",
+    "ห้องสมุด",
+    "cargo llvm-cov",
+    "แกล้งโค้ดผิด",
+    "ตัวตรวจทุกหน้า",
+    "ตัวโปรแกรมที่สร้างจริง",
+    ...MAP.built.checks,
+  ].filter((w) => !planned.includes(w)),
+  [],
+);
 
-const dry = (level) => spawnSync(process.execPath, ["scripts/test/level.mjs", level, "--plan"], { encoding: "utf8", windowsHide: true }).stdout;
-const inFile = ["guard", "contract", "rustfmt", "clippy", "cargo test", "Prettier", "oxlint", "ตัวนับโค้ดหน้าจอ", "tsc", "Vitest"];
-same("เทสคอมมิตครอบเทสไฟล์ทุกตัว", inFile.filter((w) => !dry("commit").includes(`จะรัน ${w}`)), []);
-same("เทสรุ่นครอบเทสคอมมิต บวกช่องโหว่ห้องสมุด", [...inFile, "cargo audit", "npm audit"].filter((w) => !dry("release").includes(w)), []);
-same("เทสลึกครอบเทสรุ่นทุกขั้น", [...inFile, "cargo audit", "npm audit"].filter((w) => !planned.includes(`จะรัน ${w}`)), []);
-same("ตัวตรวจหน้าจอทั้งชุดอยู่เทสลึกที่เดียว", ["commit", "release"].filter((l) => /ตัวตรวจหน้า|เทสหน้าจอ/.test(dry(l))), []);
-const part = spawnSync(process.execPath, ["scripts/test/level.mjs", "deep", "code", "--plan"], { encoding: "utf8", windowsHide: true }).stdout;
+const dry = (level) =>
+  spawnSync(process.execPath, ["scripts/test/level.mjs", level, "--plan"], { encoding: "utf8", windowsHide: true })
+    .stdout;
+const inFile = [
+  "guard",
+  "contract",
+  "rustfmt",
+  "clippy",
+  "cargo test",
+  "Prettier",
+  "oxlint",
+  "ตัวนับโค้ดหน้าจอ",
+  "tsc",
+  "Vitest",
+];
+same(
+  "เทสคอมมิตครอบเทสไฟล์ทุกตัว",
+  inFile.filter((w) => !dry("commit").includes(`จะรัน ${w}`)),
+  [],
+);
+same(
+  "เทสรุ่นครอบเทสคอมมิต บวกช่องโหว่ห้องสมุด",
+  [...inFile, "cargo audit", "npm audit"].filter((w) => !dry("release").includes(w)),
+  [],
+);
+same(
+  "เทสลึกครอบเทสรุ่นทุกขั้น",
+  [...inFile, "cargo audit", "npm audit"].filter((w) => !planned.includes(`จะรัน ${w}`)),
+  [],
+);
+same(
+  "ตัวตรวจหน้าจอทั้งชุดอยู่เทสลึกที่เดียว",
+  ["commit", "release"].filter((l) => /ตัวตรวจหน้า|เทสหน้าจอ/.test(dry(l))),
+  [],
+);
+const part = spawnSync(process.execPath, ["scripts/test/level.mjs", "deep", "code", "--plan"], {
+  encoding: "utf8",
+  windowsHide: true,
+}).stdout;
 check("สั่งเทสลึกบางส่วน ไม่พ่วงเทสคอมมิต", part.includes("knip") && !part.includes("cargo test"));
 
 const ok = results.filter(Boolean).length;

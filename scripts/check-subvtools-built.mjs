@@ -14,29 +14,62 @@ copyFileSync("D:/movie-shelf/test-media/สร้าง/แก้ซับ/ฉ�
 const c = await connect();
 const q = (js) => c.evaluate(`(async () => { ${js} })()`);
 const results = [];
-const check = (name, ok, note = "") => { results.push(!!ok); console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`); };
-const waitFor = async (js, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await q(js)) return true; await sleep(150); } return false; };
+const check = (name, ok, note = "") => {
+  results.push(!!ok);
+  console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`);
+};
+const waitFor = async (js, ms = 10000) => {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    if (await q(js)) return true;
+    await sleep(150);
+  }
+  return false;
+};
 const mouse = (type, x, y, extra = {}) => c.send("Input.dispatchMouseEvent", { type, x, y, ...extra });
 await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 try {
   check("เป็นตัวจริง ไม่มีทางลัดของโหมดพัฒนา", await q("return !window.__vidLib && !window.__subVisualLib"));
-  await q(`window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); return 1;`);
-  await q("[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().startsWith('ซับไตเติล'))?.click(); return 1;");
+  await q(
+    `window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); return 1;`,
+  );
+  await q(
+    "[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().startsWith('ซับไตเติล'))?.click(); return 1;",
+  );
   await sleep(300);
   await q(`window.__subClear(); window.__subOpen(${JSON.stringify(MOVIE)}); return 1;`);
-  check("เปิดสำเนาหนัง อ่านเวลาเฟรมเสร็จ", await waitFor("return / - \\d+$/.test(document.querySelector('[data-vpos]')?.innerText ?? '')", 30000));
+  check(
+    "เปิดสำเนาหนัง อ่านเวลาเฟรมเสร็จ",
+    await waitFor("return / - \\d+$/.test(document.querySelector('[data-vpos]')?.innerText ?? '')", 30000),
+  );
   // AUTO เปิดอยู่ เลือกบรรทัดป้าย \pos(640,90) แล้วภาพไปเวลาเริ่มของบรรทัด (4.00 วินาที)
-  if (await q("return document.querySelector('[data-vauto]')?.getAttribute('aria-pressed') !== 'true'")) await c.click("[data-vauto]");
+  if (await q("return document.querySelector('[data-vauto]')?.getAttribute('aria-pressed') !== 'true'"))
+    await c.click("[data-vauto]");
   // ตัวจริงไม่มี __subEdit เลือกแถวป้าย (เริ่ม 0:00:04.00) ด้วยเมาส์จริงในตาราง ตารางเลือกแถวตอนกดเมาส์ลง
-  const id = await q("return [...document.querySelectorAll('[data-sub-table] tbody tr')].find((x) => x.cells[2]?.innerText.trim() === '0:00:04.00')?.dataset.id ?? null;");
+  const id = await q(
+    "return [...document.querySelectorAll('[data-sub-table] tbody tr')].find((x) => x.cells[2]?.innerText.trim() === '0:00:04.00')?.dataset.id ?? null;",
+  );
   check("เจอแถวป้ายในตาราง", !!id);
   await c.click(`[data-sub-table] tr[data-id="${id}"]`);
-  const ov = await waitFor("const i = document.querySelector('[data-vsubimg][data-vsubnow]'); return !!i && i.complete && i.naturalWidth > 0 && i.src.startsWith('data:image/png');", 20000);
-  check("ภาพซับที่ libass วาดขึ้นใต้ CSP (data:image/png โหลดสำเร็จ)", ov, await q("const i = document.querySelector('[data-vsubimg]'); return i ? i.naturalWidth + ' × ' + i.naturalHeight : 'ไม่มีภาพ';"));
+  const ov = await waitFor(
+    "const i = document.querySelector('[data-vsubimg][data-vsubnow]'); return !!i && i.complete && i.naturalWidth > 0 && i.src.startsWith('data:image/png');",
+    20000,
+  );
+  check(
+    "ภาพซับที่ libass วาดขึ้นใต้ CSP (data:image/png โหลดสำเร็จ)",
+    ov,
+    await q(
+      "const i = document.querySelector('[data-vsubimg]'); return i ? i.naturalWidth + ' × ' + i.naturalHeight : 'ไม่มีภาพ';",
+    ),
+  );
   const b = await c.box("[data-vtools]");
   await mouse("mouseMoved", b.left + 80, b.top + 45);
   await sleep(200);
-  check("กากบาทกับพิกัดขึ้น", !!(await q("return document.querySelector('[data-vxtext]')?.textContent")), await q("return document.querySelector('[data-vxtext]')?.textContent"));
+  check(
+    "กากบาทกับพิกัดขึ้น",
+    !!(await q("return document.querySelector('[data-vxtext]')?.textContent")),
+    await q("return document.querySelector('[data-vxtext]')?.textContent"),
+  );
   await c.click("[data-vtool=drag]");
   await sleep(300);
   check("เครื่องมือลาก จุดจับขึ้น", (await q("return document.querySelectorAll('[data-vfeat]').length")) >= 1);
@@ -58,7 +91,11 @@ try {
   await q("window.__subClear(); return 1;").catch(() => {});
   await c.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
   c.close();
-  try { rmSync(TMP, { recursive: true, force: true }); } catch { console.log("ลบโฟลเดอร์ทดสอบไม่ได้"); }
+  try {
+    rmSync(TMP, { recursive: true, force: true });
+  } catch {
+    console.log("ลบโฟลเดอร์ทดสอบไม่ได้");
+  }
 }
 const pass = results.filter(Boolean).length;
 console.log(`\nผ่าน ${pass} จาก ${results.length}`);

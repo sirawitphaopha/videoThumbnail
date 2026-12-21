@@ -6,7 +6,10 @@ import { ROOT } from "../lib/edited-files.mjs";
 export const moduleOf = (file) => {
   const m = /^src-tauri\/src\/(.+)\.rs$/.exec(file);
   if (!m || /^(lib|main)$/.test(m[1])) return null;
-  return m[1].replace(/\/(mod|tests)$/, "").replace(/_tests$/, "").replaceAll("/", "::");
+  return m[1]
+    .replace(/\/(mod|tests)$/, "")
+    .replace(/_tests$/, "")
+    .replaceAll("/", "::");
 };
 
 /** โมดูลที่ใกล้ไฟล์ที่สุดซึ่งมีเทสอย่างน้อยหนึ่งข้อ ไม่ขึ้นไปถึงโฟลเดอร์บนสุด จะได้ไม่รันทั้งระบบ */
@@ -20,9 +23,11 @@ export function nearest(mod, tests) {
 }
 
 export function choose(files, tests) {
-  const none = [], found = new Set();
+  const none = [],
+    found = new Set();
   for (const f of files.filter((x) => x.endsWith(".rs"))) {
-    const mod = moduleOf(f), p = mod && nearest(mod, tests);
+    const mod = moduleOf(f),
+      p = mod && nearest(mod, tests);
     if (p) found.add(p);
     else none.push(f);
   }
@@ -31,14 +36,36 @@ export function choose(files, tests) {
 }
 
 const cargo = (args) => [
-  process.execPath, join(ROOT, "scripts/heavy-guard.mjs"), "--full", "--",
-  "cargo", "test", "--manifest-path", "src-tauri/Cargo.toml", "--lib", "--", ...args,
+  process.execPath,
+  join(ROOT, "scripts/heavy-guard.mjs"),
+  "--full",
+  "--",
+  "cargo",
+  "test",
+  "--manifest-path",
+  "src-tauri/Cargo.toml",
+  "--lib",
+  "--",
+  ...args,
 ];
 
 export function rustFilters(files) {
   const [cmd, ...args] = cargo(["--list"]);
   const r = spawnSync(cmd, args, { cwd: ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 1e9 });
-  if (r.status !== 0) return { none: [], filters: [], count: 0, error: `สร้างเทสไม่ผ่าน\n${(r.stdout + r.stderr).split("\n").filter((l) => /error|🛑/.test(l)).slice(0, 8).join("\n")}` };
-  const out = choose(files, [...r.stdout.matchAll(/^(\S+): test$/gm)].map((m) => m[1]));
+  if (r.status !== 0)
+    return {
+      none: [],
+      filters: [],
+      count: 0,
+      error: `สร้างเทสไม่ผ่าน\n${(r.stdout + r.stderr)
+        .split("\n")
+        .filter((l) => /error|🛑/.test(l))
+        .slice(0, 8)
+        .join("\n")}`,
+    };
+  const out = choose(
+    files,
+    [...r.stdout.matchAll(/^(\S+): test$/gm)].map((m) => m[1]),
+  );
   return { ...out, command: cargo(out.filters) };
 }

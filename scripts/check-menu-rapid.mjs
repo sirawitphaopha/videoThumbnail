@@ -6,9 +6,15 @@ import { connect, sleep } from "./lib/cdp-client.mjs";
 import { openClip } from "./lib/watch-clip.mjs";
 const c = await connect();
 const closeClip = await openClip(c);
-let pass = 0, fail = 0;
-const check = (n, ok, info = "") => { if (ok) pass++; else fail++; console.log(`${ok ? "✓" : "✗"} ${n}${info ? `  · ${info}` : ""}`); };
-const inv = (cmd, a = {}) => c.evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(a)})`);
+let pass = 0,
+  fail = 0;
+const check = (n, ok, info = "") => {
+  if (ok) pass++;
+  else fail++;
+  console.log(`${ok ? "✓" : "✗"} ${n}${info ? `  · ${info}` : ""}`);
+};
+const inv = (cmd, a = {}) =>
+  c.evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(a)})`);
 const fr = await c.box("[data-watch] .wframe");
 const vol0 = (await inv("mpv_dev_props", { names: ["volume"] }))[0];
 await inv("mpv_volume", { volume: 0 });
@@ -21,10 +27,21 @@ const probe = async () => {
   const m = await c.box("[data-watchmenu]").catch(() => null);
   return m ? { m, px: Math.round(m.x * d - rx), py: Math.round(m.y * d - ry) } : null;
 };
-const spots = [[0.3, 0.3], [0.55, 0.4], [0.4, 0.6], [0.7, 0.25], [0.25, 0.5], [0.6, 0.55]];
-let dark = 0, hidden = 0, samples = 0, last = null;
+const spots = [
+  [0.3, 0.3],
+  [0.55, 0.4],
+  [0.4, 0.6],
+  [0.7, 0.25],
+  [0.25, 0.5],
+  [0.6, 0.55],
+];
+let dark = 0,
+  hidden = 0,
+  samples = 0,
+  last = null;
 for (const [fx, fy] of spots) {
-  const x = Math.round(fr.left + fr.w * fx), y = Math.round(fr.top + fr.h * fy);
+  const x = Math.round(fr.left + fr.w * fx),
+    y = Math.round(fr.top + fr.h * fy);
   await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "right", clickCount: 1 });
   await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "right", clickCount: 1 });
@@ -44,7 +61,8 @@ for (const [fx, fy] of spots) {
     }
   }
 }
-await c.key("Escape"); await sleep(400);
+await c.key("Escape");
+await sleep(400);
 const after = last ? (await inv("mpv_dev_props", { names: [`@in:${last.px},${last.py}`] }))[0] : "true";
 check("คลิกขวารัว 6 ครั้ง เมนูไม่โดนภาพหนังบังหลังขึ้นเกิน 50 ms", hidden === 0, `โดนบัง ${hidden} จาก ${samples} จังหวะ`);
 check("คลิกขวารัว 6 ครั้ง ไม่มีช่องค้างตรงที่ไม่มีเมนู (ไม่เห็นพื้นดำ)", dark === 0, `พื้นดำ ${dark} จาก ${samples} จังหวะ`);

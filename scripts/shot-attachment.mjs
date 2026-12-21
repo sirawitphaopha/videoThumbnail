@@ -7,8 +7,10 @@ const OUT = "docs/report-2026-11-06/ขั้น5/11-ไฟล์แนบ.png";
 const c = await connect();
 const q = (js) => c.evaluate(`(() => { ${js} })()`);
 await c.evaluate(`window.__TAURI_INTERNALS__.invoke("set_settings", { patch: { folders: [${JSON.stringify(DIR)}] } })`);
-await c.evaluate("location.reload()"); await sleep(2500);
-await c.click('.book[data-movie="Harbor Lights (2021)"]'); await sleep(300);
+await c.evaluate("location.reload()");
+await sleep(2500);
+await c.click('.book[data-movie="Harbor Lights (2021)"]');
+await sleep(300);
 await c.evaluate("[...document.querySelectorAll('.detail .btn')].find(b => b.innerText.includes('MediaInfo')).click()");
 for (let i = 0; i < 60 && !(await q("return !!document.querySelector('[data-mi]')")); i++) await sleep(150);
 // หัวข้อ Attachment กับแถวข้างใต้จนถึงหัวข้อถัดไป
@@ -26,7 +28,8 @@ const r = await q(`
 `);
 console.log(JSON.stringify(r));
 if (r) {
-  await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 100, y: 700 }); await sleep(250);
+  await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 100, y: 700 });
+  await sleep(250);
   await c.shotRect(OUT, r.x, r.y, r.w, r.h);
   console.log("ถ่ายแล้ว " + OUT);
 }

@@ -15,7 +15,9 @@ export function inCommandHead(lines, at) {
 
 /** ผลของ cargo --message-format=json → error กับคำเตือนที่ไม่ซ้ำ · read อ่านไฟล์เป็นรายบรรทัด */
 export function parse(stdout, read) {
-  const seen = new Set(), errors = [], warnings = [];
+  const seen = new Set(),
+    errors = [],
+    warnings = [];
   let skipped = 0;
   for (const line of stdout.split(/\r?\n/)) {
     if (!line.startsWith("{")) continue;
@@ -25,9 +27,11 @@ export function parse(stdout, read) {
     } catch {
       continue;
     }
-    const msg = m.message, sp = m.reason === "compiler-message" && msg.spans?.find((s) => s.is_primary);
+    const msg = m.message,
+      sp = m.reason === "compiler-message" && msg.spans?.find((s) => s.is_primary);
     if (!sp) continue;
-    const rule = msg.code?.code ?? "(ไม่มีชื่อกฎ)", file = sp.file_name.replaceAll("\\", "/");
+    const rule = msg.code?.code ?? "(ไม่มีชื่อกฎ)",
+      file = sp.file_name.replaceAll("\\", "/");
     const key = `${msg.level}|${rule}|${file}|${sp.line_start}|${sp.column_start}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -49,5 +53,7 @@ export function perFile(warnings) {
 /** ไฟล์ที่คำเตือนกฎไหนเกินฐาน ไฟล์ใหม่ฐานเป็นศูนย์ */
 export const above = (now, base) =>
   Object.entries(now).flatMap(([f, rules]) =>
-    Object.entries(rules).filter(([r, n]) => n > (base[f]?.[r] ?? 0)).map(([r, n]) => `${f} ${r.replace("clippy::", "")} ${base[f]?.[r] ?? 0} → ${n}`),
+    Object.entries(rules)
+      .filter(([r, n]) => n > (base[f]?.[r] ?? 0))
+      .map(([r, n]) => `${f} ${r.replace("clippy::", "")} ${base[f]?.[r] ?? 0} → ${n}`),
   );

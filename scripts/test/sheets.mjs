@@ -4,18 +4,43 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, git } from "../lib/edited-files.mjs";
 
-const W = 640, H = 420, PER = 9;
+const W = 640,
+  H = 420,
+  PER = 9;
 
 /** ได้ที่อยู่ของแผ่นกลับไป เรียงตามลำดับภาพ ซ้ายไปขวา บนลงล่าง */
 export function sheets(images, dir) {
   mkdirSync(dir, { recursive: true });
   const out = [];
   for (let k = 0; k < images.length; k += PER) {
-    const part = images.slice(k, k + PER), to = join(dir, `แผ่น-${String(k / PER + 1).padStart(2, "0")}.png`);
-    const fit = part.map((_, i) => `[${i}:v]scale=${W - 8}:${H - 8}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:gray,setsar=1,format=rgb24[v${i}]`);
+    const part = images.slice(k, k + PER),
+      to = join(dir, `แผ่น-${String(k / PER + 1).padStart(2, "0")}.png`);
+    const fit = part.map(
+      (_, i) =>
+        `[${i}:v]scale=${W - 8}:${H - 8}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:gray,setsar=1,format=rgb24[v${i}]`,
+    );
     const at = part.map((_, i) => `${(i % 3) * W}_${Math.floor(i / 3) * H}`).join("|");
-    const join9 = part.length > 1 ? `${part.map((_, i) => `[v${i}]`).join("")}xstack=inputs=${part.length}:layout=${at}:fill=gray[o]` : "[v0]null[o]";
-    const r = spawnSync(join(ROOT, "src-tauri/tools/ffmpeg.exe"), ["-v", "error", "-y", ...part.flatMap((f) => ["-i", f]), "-filter_complex", [...fit, join9].join(";"), "-map", "[o]", "-frames:v", "1", to], { windowsHide: true, encoding: "utf8" });
+    const join9 =
+      part.length > 1
+        ? `${part.map((_, i) => `[v${i}]`).join("")}xstack=inputs=${part.length}:layout=${at}:fill=gray[o]`
+        : "[v0]null[o]";
+    const r = spawnSync(
+      join(ROOT, "src-tauri/tools/ffmpeg.exe"),
+      [
+        "-v",
+        "error",
+        "-y",
+        ...part.flatMap((f) => ["-i", f]),
+        "-filter_complex",
+        [...fit, join9].join(";"),
+        "-map",
+        "[o]",
+        "-frames:v",
+        "1",
+        to,
+      ],
+      { windowsHide: true, encoding: "utf8" },
+    );
     if (r.status !== 0) throw new Error(`รวมภาพไม่สำเร็จ ${r.stderr.trim().split("\n")[0]}`);
     out.push(to);
   }
@@ -34,6 +59,9 @@ export function look(shots, dirty, to, note, { run = git, merge = sheets, log = 
   const image = (f) => /\.(png|jpe?g)$/i.test(f);
   const back = run("diff", "--name-only", "--", "docs").filter((f) => image(f) && !dirty.includes(f));
   if (back.length) run("checkout", "--", ...back);
-  const left = run("ls-files", "--others", "--exclude-standard", "--", "docs").filter((f) => image(f) && shots.some((x) => x.replaceAll("\\", "/").endsWith(f)));
-  if (left.length) note("ภาพใหม่ที่ยังไม่อยู่ใน git", false, `${left.length} ภาพ ดูก่อนว่าติดชื่อหนังจริงไหม ${left.slice(0, 3).join(" ")}`);
+  const left = run("ls-files", "--others", "--exclude-standard", "--", "docs").filter(
+    (f) => image(f) && shots.some((x) => x.replaceAll("\\", "/").endsWith(f)),
+  );
+  if (left.length)
+    note("ภาพใหม่ที่ยังไม่อยู่ใน git", false, `${left.length} ภาพ ดูก่อนว่าติดชื่อหนังจริงไหม ${left.slice(0, 3).join(" ")}`);
 }

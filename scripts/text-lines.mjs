@@ -7,15 +7,27 @@ import { linesOf } from "./lib/lines.mjs";
 
 const args = process.argv.slice(2);
 const sel = args.find((a, i) => !a.startsWith("--") && !(i > 0 && args[i - 1].startsWith("--")));
-const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
-if (!sel) { console.log('ใช้: node scripts/text-lines.mjs "<ตัวเลือกกล่อง>" [--click "<ปุ่ม>"] [--size 1280x800]'); process.exit(2); }
+const opt = (k) => {
+  const i = args.indexOf(k);
+  return i >= 0 ? args[i + 1] : null;
+};
+if (!sel) {
+  console.log('ใช้: node scripts/text-lines.mjs "<ตัวเลือกกล่อง>" [--click "<ปุ่ม>"] [--size 1280x800]');
+  process.exit(2);
+}
 const [w, h] = (opt("--size") ?? "1280x800").split("x").map(Number);
 const c = await connect();
 const q = (js) => c.evaluate(`(async () => { ${js} })()`);
 await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
 try {
-  if (opt("--click")) { await c.click(opt("--click")); await sleep(500); }
+  if (opt("--click")) {
+    await c.click(opt("--click"));
+    await sleep(500);
+  }
   const lines = await linesOf(q, sel);
   if (!lines) console.log("ไม่เจอกล่อง", sel);
   for (const l of lines ?? []) console.log("•", l);
-} finally { await c.send("Emulation.clearDeviceMetricsOverride").catch(() => {}); c.close(); }
+} finally {
+  await c.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+  c.close();
+}

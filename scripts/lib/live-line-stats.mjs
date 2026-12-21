@@ -13,23 +13,59 @@ import { groupOf } from "./line-count.mjs";
 
 /** ตัวจัดจังหวะการนับ แยกออกมาให้ตัวตรวจเรียกตรงได้โดยไม่ต้องเปิด vite · run คืน Promise ที่จบเมื่อนับเสร็จ */
 export function makeScheduler(run, wait = 1500) {
-  let timer = null, busy = false, again = false, count = 0;
+  let timer = null,
+    busy = false,
+    again = false,
+    count = 0;
   const go = async () => {
     timer = null;
-    if (busy) { again = true; return; }
+    if (busy) {
+      again = true;
+      return;
+    }
     busy = true;
-    try { await run(); count++; } catch { /* นับไม่สำเร็จ รอเปลี่ยนครั้งหน้า */ }
+    try {
+      await run();
+      count++;
+    } catch {
+      /* นับไม่สำเร็จ รอเปลี่ยนครั้งหน้า */
+    }
     busy = false;
-    if (again) { again = false; poke(); }
+    if (again) {
+      again = false;
+      poke();
+    }
   };
-  const poke = () => { if (timer) clearTimeout(timer); timer = setTimeout(go, wait); };
-  return { poke, stop: () => { if (timer) clearTimeout(timer); timer = null; }, get count() { return count; }, get busy() { return busy; } };
+  const poke = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(go, wait);
+  };
+  return {
+    poke,
+    stop: () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    },
+    get count() {
+      return count;
+    },
+    get busy() {
+      return busy;
+    },
+  };
 }
 
 /** ไฟล์นี้ (ที่อยู่เทียบโฟลเดอร์โปรเจกต์ แบบ /) ทำให้ต้องนับใหม่ไหม */
 export function counts(rel) {
   const p = rel.split(sep).join("/");
-  if (!p || p.startsWith(".git/") || p.startsWith("node_modules/") || p.includes("/generated/") || p.startsWith("src-tauri/target/")) return false;
+  if (
+    !p ||
+    p.startsWith(".git/") ||
+    p.startsWith("node_modules/") ||
+    p.includes("/generated/") ||
+    p.startsWith("src-tauri/target/")
+  )
+    return false;
   return groupOf(p) != null;
 }
 
@@ -39,27 +75,61 @@ export default function liveLineStats(root) {
     apply: "serve",
     configureServer(server) {
       const log = (m) => server.config.logger.info(m, { timestamp: true });
-      const job = makeScheduler(() => new Promise((res) => {
-        const ch = spawn(process.execPath, [join(root, "scripts/line-stats.mjs")], { cwd: root, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-        let out = ""; ch.stdout.on("data", (d) => { out += d; }); ch.stderr.on("data", (d) => { out += d; });
-        ch.on("close", () => { if (out.trim()) log(out.trim()); res(); });
-        ch.on("error", () => res());
-      }));
+      const job = makeScheduler(
+        () =>
+          new Promise((res) => {
+            const ch = spawn(process.execPath, [join(root, "scripts/line-stats.mjs")], {
+              cwd: root,
+              stdio: ["ignore", "pipe", "pipe"],
+              windowsHide: true,
+            });
+            let out = "";
+            ch.stdout.on("data", (d) => {
+              out += d;
+            });
+            ch.stderr.on("data", (d) => {
+              out += d;
+            });
+            ch.on("close", () => {
+              if (out.trim()) log(out.trim());
+              res();
+            });
+            ch.on("error", () => res());
+          }),
+      );
       const watchers = [];
       // โฟลเดอร์ที่มีไฟล์ที่นับ · ระดับบนสุดเฝ้าแบบไม่ลงโฟลเดอร์ย่อย (ไฟล์ตั้งค่าอย่าง vite.config.ts กับ README.md)
-      for (const [dir, deep] of [["src", true], ["scripts", true], ["src-tauri/src", true], ["docs", true], ["test-media", true], ["src-tauri", false], [".", false]]) {
+      for (const [dir, deep] of [
+        ["src", true],
+        ["scripts", true],
+        ["src-tauri/src", true],
+        ["docs", true],
+        ["test-media", true],
+        ["src-tauri", false],
+        [".", false],
+      ]) {
         const abs = join(root, dir);
         if (!existsSync(abs)) continue;
         try {
-          watchers.push(watch(abs, { recursive: deep }, (_ev, name) => {
-            if (name && counts(relative(root, join(abs, String(name))))) job.poke();
-          }));
-        } catch { /* ระบบนี้เฝ้าโฟลเดอร์แบบลงลึกไม่ได้ ข้ามโฟลเดอร์นี้ */ }
+          watchers.push(
+            watch(abs, { recursive: deep }, (_ev, name) => {
+              if (name && counts(relative(root, join(abs, String(name))))) job.poke();
+            }),
+          );
+        } catch {
+          /* ระบบนี้เฝ้าโฟลเดอร์แบบลงลึกไม่ได้ ข้ามโฟลเดอร์นี้ */
+        }
       }
       // ประวัติ git ใช้การเช็กทุกวินาที เพราะ git เขียนไฟล์นี้แบบแทนที่ทั้งไฟล์ ตัวเฝ้าแบบเหตุการณ์บางระบบหลุด
       const gitLog = join(root, ".git/logs/HEAD");
-      watchFile(gitLog, { interval: 1000 }, (a, b) => { if (a.mtimeMs !== b.mtimeMs || a.size !== b.size) job.poke(); });
-      server.httpServer?.once("close", () => { job.stop(); watchers.forEach((w) => w.close()); unwatchFile(gitLog); });
+      watchFile(gitLog, { interval: 1000 }, (a, b) => {
+        if (a.mtimeMs !== b.mtimeMs || a.size !== b.size) job.poke();
+      });
+      server.httpServer?.once("close", () => {
+        job.stop();
+        watchers.forEach((w) => w.close());
+        unwatchFile(gitLog);
+      });
     },
   };
 }

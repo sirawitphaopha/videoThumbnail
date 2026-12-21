@@ -7,10 +7,17 @@ const t0 = Date.now();
 while (Date.now() - t0 < limit) {
   try {
     const c = await connect();
-    const r = await c.evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}).then(v => 'ok ' + JSON.stringify(v), e => 'err ' + e)`);
+    const r = await c.evaluate(
+      `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}).then(v => 'ok ' + JSON.stringify(v), e => 'err ' + e)`,
+    );
     await c.close?.();
-    if (String(r).startsWith("ok")) { console.log(`พร้อมแล้ว ${Math.round((Date.now() - t0) / 1000)} วินาที · ${cmd} ตอบ ${r}`); process.exit(0); }
-  } catch { /* ยังไม่พร้อม */ }
+    if (String(r).startsWith("ok")) {
+      console.log(`พร้อมแล้ว ${Math.round((Date.now() - t0) / 1000)} วินาที · ${cmd} ตอบ ${r}`);
+      process.exit(0);
+    }
+  } catch {
+    /* ยังไม่พร้อม */
+  }
   await sleep(2000);
 }
 console.log("รอเกินเวลา โปรแกรมยังไม่พร้อม");

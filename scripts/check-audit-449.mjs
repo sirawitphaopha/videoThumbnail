@@ -5,8 +5,14 @@
 import { readFileSync } from "fs";
 
 const results = [];
-const check = (name, ok, got) => { results.push(ok); console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`); };
-const slice = (s, a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined); };
+const check = (name, ok, got) => {
+  results.push(ok);
+  console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : `  ได้ ${JSON.stringify(got)}`}`);
+};
+const slice = (s, a, b) => {
+  const i = s.indexOf(a);
+  return i < 0 ? "" : s.slice(i, b ? s.indexOf(b, i + a.length) : undefined);
+};
 const sc = readFileSync("src-tauri/src/media/check/scan.rs", "utf8").replace(/\r\n/g, "\n");
 
 const ek = slice(sc, "pub(crate) fn exit_kind", "\n}");
@@ -15,7 +21,13 @@ const rp = slice(sc, "fn rough_pass(", "\n}\n");
 check("ข้อ 4 รอบแรกจดเหตุผลเมื่อ ffmpeg ตายกลางเรื่อง", rp.includes("Exit::Died => rough.died = Some(why())"), null);
 const dp = slice(sc, "pub fn deep(", "\n}\n");
 check("ข้อ 4 ตายกลางเรื่องนับเหมือนไฟล์ขาดตรงที่ถอดได้ถึง ไม่ขึ้นไม่พบที่เสีย", /\|\| died\.is_some\(\);/.test(sc), null);
-check("ข้อ 4 ผลตรวจบอกว่า ffmpeg หยุดถอดกลางเรื่องที่นาทีไหน", sc.includes("died_text(scan.last, w)") && sc.includes("died_text(from, w)") && sc.includes("ffmpeg หยุดถอดกลางเรื่องที่นาที"), null);
+check(
+  "ข้อ 4 ผลตรวจบอกว่า ffmpeg หยุดถอดกลางเรื่องที่นาทีไหน",
+  sc.includes("died_text(scan.last, w)") &&
+    sc.includes("died_text(from, w)") &&
+    sc.includes("ffmpeg หยุดถอดกลางเรื่องที่นาที"),
+  null,
+);
 
 const bad = results.filter((x) => !x).length;
 console.log(`\nผ่าน ${results.length - bad} ตก ${bad}`);

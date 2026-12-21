@@ -6,7 +6,10 @@ import { connect, sleep } from "./lib/cdp-client.mjs";
 const c = await connect();
 const q = (js) => c.evaluate(`(async () => { ${js} })()`);
 const results = [];
-const check = (name, ok, note = "") => { results.push(!!ok); console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`); };
+const check = (name, ok, note = "") => {
+  results.push(!!ok);
+  console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`);
+};
 await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 
 // ข้อความที่ตาเห็นในกรอบที่ส่งมา แยกทีละโหนดข้อความ พร้อม title กับ aria-label · คืนรายการที่เจอเครื่องหมายต้องห้าม
@@ -31,38 +34,63 @@ const SCAN = (root) => `
 
 const tipsIn = async (where) => {
   // เปิดกล่อง ⓘ ทีละกล่องที่มองเห็น อ่านข้อความ แล้วปิดด้วย Esc
-  const n = await q(`return [...document.querySelectorAll('${where} .infob, ${where} [data-info]')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).length;`);
+  const n = await q(
+    `return [...document.querySelectorAll('${where} .infob, ${where} [data-info]')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).length;`,
+  );
   const bad = [];
   for (let i = 0; i < n; i++) {
-    const name = await q(`const bs = [...document.querySelectorAll('${where} .infob, ${where} [data-info]')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; }); const b = bs[${i}]; if (!b) return null; b.scrollIntoView({ block: 'center' }); b.click(); return b.dataset.info ?? b.getAttribute('aria-label');`);
+    const name = await q(
+      `const bs = [...document.querySelectorAll('${where} .infob, ${where} [data-info]')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; }); const b = bs[${i}]; if (!b) return null; b.scrollIntoView({ block: 'center' }); b.click(); return b.dataset.info ?? b.getAttribute('aria-label');`,
+    );
     if (name == null) continue;
     await sleep(250);
-    for (const x of await q(SCAN("document.querySelector('.infotip')"))) bad.push({ ...x, why: `กล่อง ⓘ ${name} ${x.why}` });
-    await q("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 1;"); await sleep(150);
+    for (const x of await q(SCAN("document.querySelector('.infotip')")))
+      bad.push({ ...x, why: `กล่อง ⓘ ${name} ${x.why}` });
+    await q("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 1;");
+    await sleep(150);
   }
   return { n, bad };
 };
 
 const PAGES = ["ชั้นวางหนัง", "ใส่โปสเตอร์", "จับคู่ปก", "เสียงและซับ", "ซับไตเติล", "ตรวจไฟล์", "กราฟเสียง", "บิตเรต", "MediaInfo"];
 for (const p of PAGES) {
-  const ok = await q(`const b = [...document.querySelectorAll('.side .nav')].find((x) => x.innerText.trim().startsWith(${JSON.stringify(p)}) || x.getAttribute('aria-label') === ${JSON.stringify(p)}); if (!b) return false; b.click(); return true;`);
-  if (!ok) { check(`หน้า${p} เปิดได้`, false, "ไม่เจอปุ่มในเมนูซ้าย"); continue; }
+  const ok = await q(
+    `const b = [...document.querySelectorAll('.side .nav')].find((x) => x.innerText.trim().startsWith(${JSON.stringify(p)}) || x.getAttribute('aria-label') === ${JSON.stringify(p)}); if (!b) return false; b.click(); return true;`,
+  );
+  if (!ok) {
+    check(`หน้า${p} เปิดได้`, false, "ไม่เจอปุ่มในเมนูซ้าย");
+    continue;
+  }
   await sleep(700);
   const bad = await q(SCAN("document.querySelector('.main') ?? document.body"));
   const tips = await tipsIn(".main");
   const all = [...bad, ...tips.bad];
-  check(`หน้า${p} ไม่มีเครื่องหมายต้องห้ามในข้อความที่เห็น (กล่อง ⓘ ${tips.n} กล่อง)`, all.length === 0, all.length ? JSON.stringify(all) : "");
+  check(
+    `หน้า${p} ไม่มีเครื่องหมายต้องห้ามในข้อความที่เห็น (กล่อง ⓘ ${tips.n} กล่อง)`,
+    all.length === 0,
+    all.length ? JSON.stringify(all) : "",
+  );
 }
-await q("[...document.querySelectorAll('.side .nav')].find((x) => x.innerText.trim().startsWith('ตั้งค่า')).click(); return 1;"); await sleep(600);
+await q(
+  "[...document.querySelectorAll('.side .nav')].find((x) => x.innerText.trim().startsWith('ตั้งค่า')).click(); return 1;",
+);
+await sleep(600);
 const secs = await q("return [...document.querySelectorAll('[data-setnav]')].map((b) => b.dataset.setnav);");
 for (const s of secs) {
-  await c.setNav(s); await sleep(400);
+  await c.setNav(s);
+  await sleep(400);
   const bad = await q(SCAN(`document.querySelector('[data-setcard="${s}"]')`));
   const tips = await tipsIn(`[data-setcard="${s}"]`);
   const all = [...bad, ...tips.bad];
-  check(`ตั้งค่า หัวข้อ ${s} ไม่มีเครื่องหมายต้องห้าม (กล่อง ⓘ ${tips.n} กล่อง)`, all.length === 0, all.length ? JSON.stringify(all) : "");
+  check(
+    `ตั้งค่า หัวข้อ ${s} ไม่มีเครื่องหมายต้องห้าม (กล่อง ⓘ ${tips.n} กล่อง)`,
+    all.length === 0,
+    all.length ? JSON.stringify(all) : "",
+  );
 }
-await q("[...document.querySelectorAll('.side .nav')].find((x) => x.innerText.trim().startsWith('ชั้นวาง')).click(); return 1;");
+await q(
+  "[...document.querySelectorAll('.side .nav')].find((x) => x.innerText.trim().startsWith('ชั้นวาง')).click(); return 1;",
+);
 await c.send("Emulation.clearDeviceMetricsOverride");
 const pass = results.filter(Boolean).length;
 console.log(`\nผ่าน ${pass} จาก ${results.length} ข้อ`);

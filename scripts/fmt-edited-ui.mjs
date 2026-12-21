@@ -36,11 +36,20 @@ for (const f of files) {
     writeFileSync(path, out);
     const n = lines(out);
     // CSS ดูจำนวนกฎ จัดแล้วบรรทัดยาวขึ้นหลายเท่าทั้งที่เนื้อเท่าเดิม (BUGS ข้อ 733)
-    const css = f.endsWith(".css"), size = css ? cssRules(out) : n, [near, max] = css ? [CSS_WARN, CSS_MAX] : [450, 600], unit = css ? " กฎ" : "";
-    const long = size > max ? ` 🔴 เกิน ${max}${unit} แบ่งไฟล์ในงานนี้` : size > near ? ` 🟠 เกิน ${near}${unit} แบ่งไฟล์ในงานนี้` : "";
+    const css = f.endsWith(".css"),
+      size = css ? cssRules(out) : n,
+      [near, max] = css ? [CSS_WARN, CSS_MAX] : [450, 600],
+      unit = css ? " กฎ" : "";
+    const long =
+      size > max ? ` 🔴 เกิน ${max}${unit} แบ่งไฟล์ในงานนี้` : size > near ? ` 🟠 เกิน ${near}${unit} แบ่งไฟล์ในงานนี้` : "";
     console.log(`จัดแล้ว ${f} ${lines(src)} → ${n} บรรทัด${long}`);
   }
 }
 // ข้อมูลของหน้าต่างไฟล์ที่จัดบรรทัดแล้ว (BUGS ข้อ 726.1)
-if (fix) console.log(execFileSync(process.execPath, [join(ROOT, "scripts/fmt-status.mjs"), "ui"]).toString("utf8").trim());
+if (fix)
+  console.log(
+    execFileSync(process.execPath, [join(ROOT, "scripts/fmt-status.mjs"), "ui"])
+      .toString("utf8")
+      .trim(),
+  );
 process.exit(bad ? 1 : 0);

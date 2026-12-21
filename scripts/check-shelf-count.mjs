@@ -7,8 +7,12 @@ if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const URL = "http://127.0.0.1:1420/docs/mockups/theme-live-app.html";
-let pass = 0, fail = 0;
-const check = (name, ok, detail = "") => { ok ? pass++ : fail++; console.log(`${ok ? "✅" : "❌"} ${name} · ${detail}`); };
+let pass = 0,
+  fail = 0;
+const check = (name, ok, detail = "") => {
+  ok ? pass++ : fail++;
+  console.log(`${ok ? "✅" : "❌"} ${name} · ${detail}`);
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const browser = await chromium.launch();
@@ -26,11 +30,18 @@ try {
   });
   const emit = (ev, payload) => p.evaluate(([e, x]) => window.__emit(e, x), [ev, payload]);
   const movie = (i) => p.evaluate((n) => window.__emit("movie-updated", window.__tm(n)), i);
-  const read = async () => { await sleep(150); return p.evaluate(() => {
-    const h = document.querySelector(".shelfwrap .hint")?.innerText ?? "";
-    const m = h.match(/อ่านแล้ว (\d+) จาก (\d+)/);
-    return { said: m ? Number(m[1]) : null, total: m ? Number(m[2]) : null, books: document.querySelectorAll('.book[data-movie^="ทดสอบนับ"]').length };
-  }); };
+  const read = async () => {
+    await sleep(150);
+    return p.evaluate(() => {
+      const h = document.querySelector(".shelfwrap .hint")?.innerText ?? "";
+      const m = h.match(/อ่านแล้ว (\d+) จาก (\d+)/);
+      return {
+        said: m ? Number(m[1]) : null,
+        total: m ? Number(m[2]) : null,
+        books: document.querySelectorAll('.book[data-movie^="ทดสอบนับ"]').length,
+      };
+    });
+  };
 
   await emit("scan-started", ["D:\\หนัง"]);
   await emit("scan-progress", { done: 0, total: 5 });
@@ -42,7 +53,11 @@ try {
   await movie(5);
   await emit("scan-progress", { done: 5, total: 5 });
   r = await read();
-  check("ความคืบหน้าของ Rust บอก 5 แต่หนังขึ้นชั้น 4 เรื่อง คำบอกต้องเป็น 4 ตามปกบนชั้น", r.said === 4 && r.books === 4, JSON.stringify(r));
+  check(
+    "ความคืบหน้าของ Rust บอก 5 แต่หนังขึ้นชั้น 4 เรื่อง คำบอกต้องเป็น 4 ตามปกบนชั้น",
+    r.said === 4 && r.books === 4,
+    JSON.stringify(r),
+  );
 
   await movie(4);
   r = await read();

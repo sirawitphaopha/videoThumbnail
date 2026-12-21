@@ -21,16 +21,29 @@ for (const line of csv) {
   const chars = [...jp];
   if (L(k.kanaToHepburn(jp)) === L(last + first)) continue;
   for (let i = 1; i < chars.length; i++) {
-    const a = chars.slice(0, i).join(""), b = chars.slice(i).join("");
-    const ha = L(k.kanaToHepburn(a)), hb = L(k.kanaToHepburn(b));
-    let kana = "", spell = "";
-    if (ha === L(last) && hb !== L(first)) { kana = b; spell = first; }
-    else if (hb === L(first) && ha !== L(last)) { kana = a; spell = last; }
-    else continue;
+    const a = chars.slice(0, i).join(""),
+      b = chars.slice(i).join("");
+    const ha = L(k.kanaToHepburn(a)),
+      hb = L(k.kanaToHepburn(b));
+    let kana = "",
+      spell = "";
+    if (ha === L(last) && hb !== L(first)) {
+      kana = b;
+      spell = first;
+    } else if (hb === L(first) && ha !== L(last)) {
+      kana = a;
+      spell = last;
+    } else continue;
     const key = k.kanaToHepburn(kana);
     // ตัวสะกดต้องเป็นตัวอักษรล้วน และไม่ใช่แค่ตัวพิมพ์ต่าง
     if (!/^[A-Za-z'-]+$/.test(spell) || L(spell) === L(key)) continue;
-    const kh = [...kana].map((ch) => String.fromCharCode(ch.charCodeAt(0) >= 0x30a1 && ch.charCodeAt(0) <= 0x30f6 ? ch.charCodeAt(0) - 0x60 : ch.charCodeAt(0))).join("");
+    const kh = [...kana]
+      .map((ch) =>
+        String.fromCharCode(
+          ch.charCodeAt(0) >= 0x30a1 && ch.charCodeAt(0) <= 0x30f6 ? ch.charCodeAt(0) - 0x60 : ch.charCodeAt(0),
+        ),
+      )
+      .join("");
     const m = found.get(kh) ?? new Map();
     const sp = spell[0].toUpperCase() + spell.slice(1).toLowerCase();
     m.set(sp, (m.get(sp) ?? 0) + 1);
@@ -39,8 +52,19 @@ for (const line of csv) {
   }
 }
 const out = {};
-for (const [kana, m] of [...found].sort((x, y) => x[0].localeCompare(y[0], "ja"))) out[kana] = [...m].sort((x, y) => y[1] - x[1]).map(([s]) => s);
+for (const [kana, m] of [...found].sort((x, y) => x[0].localeCompare(y[0], "ja")))
+  out[kana] = [...m].sort((x, y) => y[1] - x[1]).map(([s]) => s);
 // เขียนผลดิบไว้ดูเทียบ ไฟล์จริงคัดแล้วเติมเองที่ src/lib/nameSpellings.json ห้ามเขียนทับ
 const file = (await import("node:path")).join((await import("node:os")).tmpdir(), "name-spellings-raw.json");
-writeFileSync(file, JSON.stringify({ _note: "ตัวอ่านคานะ → ตัวสะกดโรมันที่ไม่ตรงเฮปเบิร์น สร้างจาก scripts/make-name-spellings.mjs (BUGS ข้อ 584.191)", map: out }, null, 1) + "\n");
+writeFileSync(
+  file,
+  JSON.stringify(
+    {
+      _note: "ตัวอ่านคานะ → ตัวสะกดโรมันที่ไม่ตรงเฮปเบิร์น สร้างจาก scripts/make-name-spellings.mjs (BUGS ข้อ 584.191)",
+      map: out,
+    },
+    null,
+    1,
+  ) + "\n",
+);
 console.log(`อ่าน ${rows} คน ได้ ${Object.keys(out).length} ตัวอ่าน`);

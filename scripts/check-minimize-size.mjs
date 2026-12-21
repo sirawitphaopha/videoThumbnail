@@ -8,19 +8,35 @@ import { execFileSync } from "node:child_process";
 
 const c = await connect();
 const ev = c.evaluate;
-let pass = 0, fail = 0;
-const check = (ok, msg) => { ok ? pass++ : fail++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };
+let pass = 0,
+  fail = 0;
+const check = (ok, msg) => {
+  ok ? pass++ : fail++;
+  console.log(`${ok ? "✅" : "❌"} ${msg}`);
+};
 
 // คุมหน้าต่างหลักด้วย Win32 หาจากชื่อ Medikammer (หน้าต่างเว็บชื่อ Medikammer · <รหัส> ไม่โดน)
 // 🔴 ส่งชื่อคลาสเป็น [NullString]::Value ห้าม $null PowerShell แปลง $null เป็นข้อความว่าง หาหน้าต่างไม่เจอ
-const ps = (code) => execFileSync("powershell.exe", ["-NoProfile", "-Command", `
+const ps = (code) =>
+  execFileSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      `
 Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int c); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string n);'
 $h = [W.U]::FindWindow([NullString]::Value, "Medikammer")
 if ($h -eq [System.IntPtr]::Zero) { 'no window'; exit }
-${code}`], { encoding: "utf8" }).trim();
+${code}`,
+    ],
+    { encoding: "utf8" },
+  ).trim();
 
 const zoomed0 = ps("[W.U]::IsZoomed($h)");
-if (zoomed0 === "no window") { console.log("❌ หาหน้าต่าง Medikammer ไม่เจอ"); process.exit(1); }
+if (zoomed0 === "no window") {
+  console.log("❌ หาหน้าต่าง Medikammer ไม่เจอ");
+  process.exit(1);
+}
 
 // ตัวจดทุกเฟรม ความสูงหน้าเว็บกับความสูงปุ่มเมนูปุ่มแรก
 await ev(`(() => {
@@ -45,7 +61,10 @@ async function round(label) {
   const log = await ev("window.__minLog");
   const after = log[log.length - 1];
   const tiny = log.filter((r) => r.ih < 300 || r.iw < 600);
-  check(tiny.length === 0, `${label} ตอนย่อหน้าเว็บไม่หด (เล็กสุดที่เห็น ${Math.min(...log.map((r) => r.iw))} × ${Math.min(...log.map((r) => r.ih))} · ก่อนย่อ ${before.iw} × ${before.ih})`);
+  check(
+    tiny.length === 0,
+    `${label} ตอนย่อหน้าเว็บไม่หด (เล็กสุดที่เห็น ${Math.min(...log.map((r) => r.iw))} × ${Math.min(...log.map((r) => r.ih))} · ก่อนย่อ ${before.iw} × ${before.ih})`,
+  );
   check(after.iw === before.iw && after.ih === before.ih, `${label} เปิดกลับขนาดเท่าเดิม ${after.iw} × ${after.ih}`);
   const navs = [...new Set(log.map((r) => r.nav))];
   check(navs.length === 1 && navs[0] > 0, `${label} ปุ่มเมนูสูงคงที่ทุกเฟรม (ที่เห็น ${navs.join(", ")} จุด)`);

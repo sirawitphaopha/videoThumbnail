@@ -7,10 +7,14 @@ import { execFileSync } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
 const PS = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/winstate.ps1"];
-const win = (restore = false) => JSON.parse(execFileSync("powershell", restore ? [...PS, "-Restore"] : PS, { encoding: "utf8" }).trim());
+const win = (restore = false) =>
+  JSON.parse(execFileSync("powershell", restore ? [...PS, "-Restore"] : PS, { encoding: "utf8" }).trim());
 const c = await connect();
 const results = [];
-const check = (name, pass, detail = "") => { results.push({ name, pass: !!pass }); console.log(`${pass ? "✅" : "❌"} ${name}${detail ? " · " + detail : ""}`); };
+const check = (name, pass, detail = "") => {
+  results.push({ name, pass: !!pass });
+  console.log(`${pass ? "✅" : "❌"} ${name}${detail ? " · " + detail : ""}`);
+};
 const btn = ".titlebar .ctl button:nth-child(2)";
 
 // --front = โปรแกรมเปิดด้วย scripts/dev-app.ps1 -Front ขึ้นหน้าจอแบบตัวติดตั้งจริง ไม่เช็กเรื่องแย่งโฟกัส
@@ -18,17 +22,26 @@ const FRONT = process.argv.includes("--front");
 const s0 = win();
 if (FRONT) check("เปิดแบบขึ้นหน้าจอปกติ หน้าต่างมองเห็น", s0.visible, JSON.stringify(s0));
 else check("เปิดแบบทดสอบ หน้าต่างมองเห็น ไม่แย่งโฟกัสจากงานที่ทำอยู่", s0.visible && !s0.foreground, JSON.stringify(s0));
-if (s0.zoomed) { await c.click(btn); await sleep(1000); }
-await c.click(btn); await sleep(1000);
+if (s0.zoomed) {
+  await c.click(btn);
+  await sleep(1000);
+}
+await c.click(btn);
+await sleep(1000);
 const s1 = win();
 check("กดปุ่มขยายเต็มจอ หน้าต่างยังมองเห็น และขยายจริง", s1.visible && s1.zoomed, JSON.stringify(s1));
-await c.click(btn); await sleep(1000);
+await c.click(btn);
+await sleep(1000);
 const s2 = win();
 check("กดปุ่มคืนขนาด หน้าต่างยังมองเห็น และไม่ขยายแล้ว", s2.visible && !s2.zoomed, JSON.stringify(s2));
-for (let i = 0; i < 2; i++) { await c.click(btn); await sleep(800); }
+for (let i = 0; i < 2; i++) {
+  await c.click(btn);
+  await sleep(800);
+}
 const s3 = win();
 check("กดขยายกับคืนขนาดซ้ำอีก 2 รอบ หน้าต่างยังมองเห็น", s3.visible && !s3.zoomed, JSON.stringify(s3));
-await c.click(".titlebar .ctl button:nth-child(1)"); await sleep(1000);
+await c.click(".titlebar .ctl button:nth-child(1)");
+await sleep(1000);
 const s4 = win();
 check("กดปุ่มย่อ หน้าต่างลงไปอยู่แถบงาน", s4.iconic, JSON.stringify(s4));
 const s5 = win(true);

@@ -9,7 +9,11 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 export const UI_FILES = ["src/*.ts", "src/*.tsx", "src/*.css"];
 
 export const git = (...a) =>
-  execFileSync("git", ["-c", "core.quotepath=false", "-C", ROOT, ...a], { stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1e9, windowsHide: true })
+  execFileSync("git", ["-c", "core.quotepath=false", "-C", ROOT, ...a], {
+    stdio: ["ignore", "pipe", "ignore"],
+    maxBuffer: 1e9,
+    windowsHide: true,
+  })
     .toString("utf8")
     .split("\n")
     .map((x) => x.trim())

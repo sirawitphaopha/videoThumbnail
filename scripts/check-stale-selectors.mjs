@@ -47,11 +47,25 @@ const files = names.length ? names : readdirSync("scripts").filter((f) => /^chec
 let bad = 0;
 for (const f of files) {
   if (f === "check-stale-selectors.mjs") continue;
-  const text = readFileSync(join("scripts", f), "utf8").replace(/^\s*\/\/.*$/gm, "");
+  // ตัวตรวจที่แบ่งเป็นส่วนในโฟลเดอร์ชื่อเดียวกัน อ่านทุกส่วนด้วย (แบ่งไฟล์ BUGS ข้อ 936)
+  const parts = (() => {
+    try {
+      return walk(join("scripts", f.replace(/\.mjs$/, ""))).filter((x) => x.endsWith(".mjs"));
+    } catch {
+      return [];
+    }
+  })();
+  const text = [join("scripts", f), ...parts]
+    .map((x) => readFileSync(x, "utf8"))
+    .join("\n")
+    .replace(/^\s*\/\/.*$/gm, "");
   const miss = new Set();
   for (const [, a] of text.matchAll(/\[(data-[a-z0-9-]+)/g)) {
     // ป้ายที่ตัวตรวจติดเอง ไม่นับ
-    const own = text.includes(`setAttribute('${a}`) || text.includes(`setAttribute("${a}`) || text.includes(`dataset.${camel(a.slice(5))} =`);
+    const own =
+      text.includes(`setAttribute('${a}`) ||
+      text.includes(`setAttribute("${a}`) ||
+      text.includes(`dataset.${camel(a.slice(5))} =`);
     if (!src.includes(a) && !src.includes(`dataset.${camel(a.slice(5))}`) && !own) miss.add(`[${a}]`);
   }
   for (const [, w] of text.matchAll(/window\.(__[A-Za-z]\w*)/g)) {

@@ -11,21 +11,44 @@ import { ROOT, editedFiles } from "./lib/edited-files.mjs";
 const fix = process.argv.includes("--fix");
 // src-tauri/crates คัดลอกมาทั้งตัว เนื้อต้องตรงกับที่เก็บของเครต ไม่จัด (BUGS ข้อ 787)
 const files = editedFiles(["src-tauri/*.rs"]).filter((f) => !f.startsWith("src-tauri/crates/"));
-if (!files.length) { console.log("ไม่มีไฟล์ Rust ที่แก้หรือสร้างใหม่"); process.exit(0); }
+if (!files.length) {
+  console.log("ไม่มีไฟล์ Rust ที่แก้หรือสร้างใหม่");
+  process.exit(0);
+}
 
 const lines = (s) => s.split("\n").length - 1;
-let bad = 0, broken = 0;
+let bad = 0,
+  broken = 0;
 for (const f of files) {
-  const path = join(ROOT, f), src = readFileSync(path, "utf8");
+  const path = join(ROOT, f),
+    src = readFileSync(path, "utf8");
   const r = spawnSync("rustfmt", ["--edition", "2024", "--emit", "stdout"], { input: src, maxBuffer: 1e9 });
-  if (r.error || r.status !== 0) { broken++; console.log(`❌ ${f} จัดไม่ได้ ${r.error?.message ?? r.stderr.toString().split("\n")[0]}`); continue; }
+  if (r.error || r.status !== 0) {
+    broken++;
+    console.log(`❌ ${f} จัดไม่ได้ ${r.error?.message ?? r.stderr.toString().split("\n")[0]}`);
+    continue;
+  }
   const out = r.stdout.toString("utf8");
-  if (out === src) { console.log(`✅ ${f}`); continue; }
-  if (!fix) { bad++; console.log(`❌ ${f} ยังไม่จัดรูปแบบ รัน just fmt-edit-fix`); continue; }
+  if (out === src) {
+    console.log(`✅ ${f}`);
+    continue;
+  }
+  if (!fix) {
+    bad++;
+    console.log(`❌ ${f} ยังไม่จัดรูปแบบ รัน just fmt-edit-fix`);
+    continue;
+  }
   writeFileSync(path, out);
   const n = /(^|[/_])tests?\.rs$/.test(f) ? 0 : lines(out); // ไฟล์เทสไม่นับขนาด
-  console.log(`จัดแล้ว ${f} ${lines(src)} → ${lines(out)} บรรทัด${n > 450 ? ` ${n > 600 ? "🔴 เกิน 600" : "🟠 เกิน 450"} แบ่งไฟล์ในงานนี้` : ""}`);
+  console.log(
+    `จัดแล้ว ${f} ${lines(src)} → ${lines(out)} บรรทัด${n > 450 ? ` ${n > 600 ? "🔴 เกิน 600" : "🟠 เกิน 450"} แบ่งไฟล์ในงานนี้` : ""}`,
+  );
 }
 // อัปเดตข้อมูลแดชบอร์ดในหน้าตั้งค่าหัวข้อบรรทัดโค้ด (BUGS ข้อ 697)
-if (fix) console.log(execFileSync(process.execPath, [join(ROOT, "scripts/fmt-status.mjs"), "rust"]).toString("utf8").trim());
+if (fix)
+  console.log(
+    execFileSync(process.execPath, [join(ROOT, "scripts/fmt-status.mjs"), "rust"])
+      .toString("utf8")
+      .trim(),
+  );
 process.exit(bad || broken ? 1 : 0);

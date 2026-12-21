@@ -26,7 +26,12 @@ function hasRustfmt() {
 }
 const rustDone = (src) =>
   new Promise((ok) => {
-    const p = execFile(RUSTFMT, ["--edition", "2024", "--emit", "stdout"], { maxBuffer: 1e9, encoding: "utf8" }, (e, out) => ok(!e && out === src));
+    const p = execFile(
+      RUSTFMT,
+      ["--edition", "2024", "--emit", "stdout"],
+      { maxBuffer: 1e9, encoding: "utf8" },
+      (e, out) => ok(!e && out === src),
+    );
     p.stdin.on("error", () => {});
     p.stdin.end(src);
   });
@@ -51,8 +56,13 @@ async function scan(side, old) {
       const path = join(ROOT, files[i]);
       const src = readFileSync(path, "utf8");
       const f = files[i].slice(side.cut.length);
-      const first = () => (dirty.has(files[i]) ? TODAY : (git("log", "-1", "--format=%cs", "--", files[i])[0] ?? TODAY));
-      rows[i] = { f, n: src.split("\n").length - 1, at: (await side.done(src, path)) ? (was.get(f)?.at ?? first()) : null };
+      const first = () =>
+        dirty.has(files[i]) ? TODAY : (git("log", "-1", "--format=%cs", "--", files[i])[0] ?? TODAY);
+      rows[i] = {
+        f,
+        n: src.split("\n").length - 1,
+        at: (await side.done(src, path)) ? (was.get(f)?.at ?? first()) : null,
+      };
     }
   };
   await Promise.all(Array.from({ length: Math.max(2, cpus().length - 2) }, worker));

@@ -37,21 +37,48 @@ const clean = () => {
 };
 clean();
 mkdirSync(join(work, "src-tauri"), { recursive: true });
-for (const d of ["src", "test-data", "package.json", ".cargo"]) cpSync(join(root, d), join(work, d), { recursive: true });
-for (const d of ["src", "crates", "data", "icons", "capabilities", "gen", "build.rs", "Cargo.toml", "Cargo.lock", "clippy.toml", "tauri.conf.json"])
+for (const d of ["src", "test-data", "package.json", ".cargo"])
+  cpSync(join(root, d), join(work, d), { recursive: true });
+for (const d of [
+  "src",
+  "crates",
+  "data",
+  "icons",
+  "capabilities",
+  "gen",
+  "build.rs",
+  "Cargo.toml",
+  "Cargo.lock",
+  "clippy.toml",
+  "tauri.conf.json",
+])
   cpSync(join(root, "src-tauri", d), join(work, "src-tauri", d), { recursive: true });
 for (const l of LINKS) symlinkSync(join(root, l), join(work, l), "junction");
 
 // จุดที่มี "mini": true สร้างแยกเป็นเครตเล็ก ไฟล์ละไม่กี่วินาที · ที่เหลือต้องสร้างทั้งโปรแกรม
 const mini = join(work, "mini");
-const MINI = ["media/ebml.rs", "media/check/mkvcheck.rs", "media/check/mkvcheck_tests.rs", "media/check/structure.rs", "subtitle/pgs/picture.rs", "subtitle/pgs/segments.rs", "subtitle/pgs/timing.rs", "subtitle/pgs/timing_tests.rs"];
+const MINI = [
+  "media/ebml.rs",
+  "media/check/mkvcheck.rs",
+  "media/check/mkvcheck_tests.rs",
+  "media/check/structure.rs",
+  "subtitle/pgs/picture.rs",
+  "subtitle/pgs/segments.rs",
+  "subtitle/pgs/timing.rs",
+  "subtitle/pgs/timing_tests.rs",
+];
 for (const f of MINI) cpSync(join(root, "src-tauri/src", f), join(mini, "src", f));
 cpSync(join(root, "scripts/mutants-mini.rs"), join(mini, "src/lib.rs"));
 {
-  const f = join(mini, "src/subtitle/pgs/segments.rs"), t = readFileSync(f, "utf8"), doc = (i) => t.lastIndexOf("\n\n", i) + 2;
+  const f = join(mini, "src/subtitle/pgs/segments.rs"),
+    t = readFileSync(f, "utf8"),
+    doc = (i) => t.lastIndexOf("\n\n", i) + 2;
   writeFileSync(f, t.slice(0, doc(t.indexOf("pub fn script_play_res_y"))) + t.slice(doc(t.indexOf("pub fn rle("))));
 }
-writeFileSync(join(mini, "Cargo.toml"), `[package]\nname = "mutants-mini"\nversion = "0.0.0"\nedition = "2024"\n\n[dependencies]\ncrc32fast = "1"\n\n[workspace]\n`);
+writeFileSync(
+  join(mini, "Cargo.toml"),
+  `[package]\nname = "mutants-mini"\nversion = "0.0.0"\nedition = "2024"\n\n[dependencies]\ncrc32fast = "1"\n\n[workspace]\n`,
+);
 
 let code = 0;
 for (const p of points.filter((x) => want.includes("all") || want.includes(x.id))) {
@@ -63,7 +90,10 @@ for (const p of points.filter((x) => want.includes("all") || want.includes(x.id)
   const cmd = ["powershell.exe", "-NoProfile", "-Command", run];
   const r = listOnly
     ? spawnSync(cmd[0], cmd.slice(1), { stdio: "inherit", windowsHide: true })
-    : spawnSync(process.execPath, [join(root, "scripts/heavy-guard.mjs"), "--full", "--", ...cmd], { stdio: "inherit", windowsHide: true });
+    : spawnSync(process.execPath, [join(root, "scripts/heavy-guard.mjs"), "--full", "--", ...cmd], {
+        stdio: "inherit",
+        windowsHide: true,
+      });
   code ||= r.status ?? 1;
 }
 clean();

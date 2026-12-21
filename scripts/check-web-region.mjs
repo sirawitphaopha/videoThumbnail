@@ -8,7 +8,10 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 
 const src = readFileSync(new URL("../src-tauri/src/app/javmeta/webview_js.rs", import.meta.url), "utf8");
 const m = src.match(/pub\(super\) const REGION_JS: &str = r#"([\s\S]*?)"#;/);
-if (!m) { console.log("❌ หา REGION_JS ในไฟล์ไม่เจอ"); process.exit(1); }
+if (!m) {
+  console.log("❌ หา REGION_JS ในไฟล์ไม่เจอ");
+  process.exit(1);
+}
 const REGION_JS = m[1];
 
 // หน้าตัวอย่างแบบ JavBus ไม่มีชื่อหรือรูปจริง
@@ -24,14 +27,21 @@ const HTML = `<!doctype html><html><head><title>ตัวอย่าง</title>
 <div style="position:absolute;left:500px;top:60px">นอกกรอบ ไม่ควรติดมา</div>
 </body></html>`;
 
-let pass = 0, fail = 0;
-const check = (ok, msg) => { ok ? pass++ : fail++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };
+let pass = 0,
+  fail = 0;
+const check = (ok, msg) => {
+  ok ? pass++ : fail++;
+  console.log(`${ok ? "✅" : "❌"} ${msg}`);
+};
 
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 900, height: 500 } });
 await p.setContent(HTML);
 await p.evaluate(REGION_JS);
-const box = await p.evaluate(() => { const r = document.querySelector(".info").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+const box = await p.evaluate(() => {
+  const r = document.querySelector(".info").getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+});
 await p.mouse.move(box.x - 5, box.y - 5);
 await p.mouse.down();
 await p.mouse.move(box.x + box.w + 5, box.y + box.h + 5, { steps: 8 });
@@ -43,9 +53,19 @@ await b.close();
 const pre = "__MK_JAV_REGION__:";
 check(title.startsWith(pre), `ลากแล้วส่งผลผ่านชื่อหน้า (${title.slice(0, 30)}…)`);
 let got = { text: "", links: [] };
-try { got = JSON.parse(title.slice(pre.length)); } catch { /* ผลไม่ใช่ JSON ข้อถัดไปแดงเอง */ }
+try {
+  got = JSON.parse(title.slice(pre.length));
+} catch {
+  /* ผลไม่ใช่ JSON ข้อถัดไปแดงเอง */
+}
 const t = got.text || "";
-for (const [label, value] of [["識別碼:", "ABC-123"], ["發行日期:", "2026-07-31"], ["長度:", "120分鐘"], ["導演:", "ผู้กำกับ"], ["製作商:", "ค่ายตัวอย่าง"]]) {
+for (const [label, value] of [
+  ["識別碼:", "ABC-123"],
+  ["發行日期:", "2026-07-31"],
+  ["長度:", "120分鐘"],
+  ["導演:", "ผู้กำกับ"],
+  ["製作商:", "ค่ายตัวอย่าง"],
+]) {
   check(t.includes(`${label} ${value}`), `ได้ป้ายพร้อมค่า "${label} ${value}"`);
 }
 check(t.indexOf("識別碼") < t.indexOf("發行日期") && t.indexOf("發行日期") < t.indexOf("製作商"), "เรียงตามลำดับในหน้า");

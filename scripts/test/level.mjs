@@ -21,9 +21,13 @@ import { look } from "./sheets.mjs";
 import { withVite } from "./vite.mjs";
 
 const [level, ...rest] = process.argv.slice(2);
-const plan = rest.includes("--plan"), want = rest.filter((a) => !a.startsWith("--"));
+const plan = rest.includes("--plan"),
+  want = rest.filter((a) => !a.startsWith("--"));
 const started = Date.now();
-const dir = join(OUT, `${new Date(started - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace("T", "-").replace(":", "")}-${level}`);
+const dir = join(
+  OUT,
+  `${new Date(started - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace("T", "-").replace(":", "")}-${level}`,
+);
 const steps = [];
 const node = (...a) => [process.execPath, ...a];
 const just = (...a) => [process.env.JUST ?? "just", ...a];
@@ -40,7 +44,8 @@ function step(name, [cmd, ...args], { okCodes = [0], env = {} } = {}) {
   console.log(`\n── ${name}`);
   const t0 = Date.now();
   const r = spawnSync(cmd, args, { cwd: ROOT, stdio: "inherit", windowsHide: true, env: { ...process.env, ...env } });
-  const seconds = (Date.now() - t0) / 1000, ok = okCodes.includes(r.status);
+  const seconds = (Date.now() - t0) / 1000,
+    ok = okCodes.includes(r.status);
   if (ok) saveTime(`ขั้น ${name}`, seconds);
   note(name, ok, `${Math.round(seconds)} วินาที${ok ? "" : ` รหัส ${r.status ?? r.error?.message}`}`);
   return ok;
@@ -76,10 +81,14 @@ const auditSteps = () => {
 async function pages(names, title, { built = false } = {}) {
   const est = estimate(names);
   const kinds = names.reduce((o, n) => ({ ...o, [kindOfCheck(n)]: (o[kindOfCheck(n)] ?? 0) + 1 }), {});
-  console.log(`\n── ${title} ${names.length} ไฟล์ (โปรแกรมจริง ${kinds.live ?? 0} หน้าจำลอง ${kinds.sim ?? 0} อ่านโค้ด ${kinds.read ?? 0}) คาดว่า ${est.minutes} นาที${est.unknown ? ` ยังไม่เคยจับเวลา ${est.unknown} ไฟล์` : ""}`);
+  console.log(
+    `\n── ${title} ${names.length} ไฟล์ (โปรแกรมจริง ${kinds.live ?? 0} หน้าจำลอง ${kinds.sim ?? 0} อ่านโค้ด ${kinds.read ?? 0}) คาดว่า ${est.minutes} นาที${est.unknown ? ` ยังไม่เคยจับเวลา ${est.unknown} ไฟล์` : ""}`,
+  );
   if (plan || !names.length) return console.log(names.join(" "));
-  const t0 = Date.now(), dirty = git("diff", "--name-only", "--", "docs");
-  let app = null, results = [];
+  const t0 = Date.now(),
+    dirty = git("diff", "--name-only", "--", "docs");
+  let app = null,
+    results = [];
   try {
     if (kinds.live) {
       app = await openApp({ built });
@@ -96,7 +105,8 @@ async function pages(names, title, { built = false } = {}) {
   }
   console.log(`\n${threeLines(results, names)}`);
   const bad = results.filter((r) => !r.ok).map((r) => r.name);
-  if (results.length) note(title, !bad.length && results.length === names.length, bad.length ? `ตก ${bad.join(" ")}` : "");
+  if (results.length)
+    note(title, !bad.length && results.length === names.length, bad.length ? `ตก ${bad.join(" ")}` : "");
   look(newShots(join(ROOT, "docs"), t0), dirty, join(dir, "แผ่นภาพ"), note);
 }
 
@@ -109,15 +119,25 @@ function newShots(root, since) {
 
 function choose(files) {
   const { areas, shared, checks } = pick(files);
-  for (const [id, why] of areas) console.log(`หน้า ${MAP.areas.find((a) => a.id === id).name} เพราะแก้ ${why.slice(0, 3).join(" ")}${why.length > 3 ? ` และอีก ${why.length - 3} ไฟล์` : ""}`);
-  if (shared.length) console.log(`ชิ้นกลางหรือไฟล์ที่ไม่ผูกกับหน้าไหน ${shared.slice(0, 3).join(" ")}${shared.length > 3 ? ` และอีก ${shared.length - 3} ไฟล์` : ""} รันชุดกลาง ${MAP.shared.checks.join(" ")}`);
+  for (const [id, why] of areas)
+    console.log(
+      `หน้า ${MAP.areas.find((a) => a.id === id).name} เพราะแก้ ${why.slice(0, 3).join(" ")}${why.length > 3 ? ` และอีก ${why.length - 3} ไฟล์` : ""}`,
+    );
+  if (shared.length)
+    console.log(
+      `ชิ้นกลางหรือไฟล์ที่ไม่ผูกกับหน้าไหน ${shared.slice(0, 3).join(" ")}${shared.length > 3 ? ` และอีก ${shared.length - 3} ไฟล์` : ""} รันชุดกลาง ${MAP.shared.checks.join(" ")}`,
+    );
   return checks;
 }
 
-const UI = ["src/*.ts", "src/*.tsx", "src/*.css", "src/*.json"], SCRIPTS = ["scripts/*.mjs"], RUST = ["src-tauri/*.rs", "src-tauri/Cargo.toml"];
+const UI = ["src/*.ts", "src/*.tsx", "src/*.css", "src/*.json"],
+  SCRIPTS = ["scripts/*.mjs"],
+  RUST = ["src-tauri/*.rs", "src-tauri/Cargo.toml"];
 const levels = {
   file() {
-    const ui = editedFiles(UI), scripts = editedFiles(SCRIPTS), rust = editedFiles(RUST);
+    const ui = editedFiles(UI),
+      scripts = editedFiles(SCRIPTS),
+      rust = editedFiles(RUST);
     if (!ui.length && !scripts.length && !rust.length) return console.log("ไม่มีไฟล์โค้ดที่แก้ เพิ่ม หรือแบ่ง");
     console.log(`แตะหน้าจอ ${ui.length} สคริปต์ ${scripts.length} Rust ${rust.length} ไฟล์`);
     if (ui.length) step("just ui ไฟล์หน้าจอที่แตะ", just("ui"));
@@ -154,7 +174,8 @@ const levels = {
     commitSteps();
     auditSteps();
     if (plan) return;
-    const ok = steps.every((s) => s.ok), moved = finish(ROOT, stamp, ok);
+    const ok = steps.every((s) => s.ok),
+      moved = finish(ROOT, stamp, ok);
     if (moved.length) note("โค้ดไม่เปลี่ยนระหว่างเทส", false, moved.slice(0, 5).join(" "));
     else if (ok) console.log("✅ เทสรุ่นผ่านครบ สร้างตัวติดตั้งได้");
   },
@@ -170,7 +191,8 @@ const levels = {
       commitSteps();
       auditSteps();
     }
-    for (const k of want.length ? Object.keys(deep).filter((x) => want.includes(x)) : Object.keys(deep)) await deep[k]();
+    for (const k of want.length ? Object.keys(deep).filter((x) => want.includes(x)) : Object.keys(deep))
+      await deep[k]();
   },
 };
 
@@ -181,7 +203,10 @@ const deep = {
     await pages(MAP.built.checks, MAP.built.name, { built: true });
   },
   install() {
-    step("check-install ติดตั้งจริง เปิด แล้วถอน", node("scripts/heavy-guard.mjs", "--", process.execPath, "scripts/check-install.mjs"));
+    step(
+      "check-install ติดตั้งจริง เปิด แล้วถอน",
+      node("scripts/heavy-guard.mjs", "--", process.execPath, "scripts/check-install.mjs"),
+    );
   },
   code() {
     step("oxlint ทั้งโปรเจกต์", just("lint-ui-all"));
@@ -199,7 +224,8 @@ const deep = {
   mutants() {
     if (plan) return console.log("จะรัน แกล้งโค้ดผิด ทุกไฟล์ใน mutants.json ที่ยังไม่ได้ทำ");
     needClosed();
-    const file = join(OUT, "แกล้งโค้ดผิด.json"), done = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+    const file = join(OUT, "แกล้งโค้ดผิด.json"),
+      done = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
     for (const p of JSON.parse(readFileSync(join(ROOT, "scripts/mutants.json"), "utf8"))) {
       const key = mutantKey(p);
       if (done[p.id] === key) {
@@ -218,14 +244,26 @@ const deep = {
 
 /** โค้ดของจุดนั้นกับเทสในโฟลเดอร์เดียวกัน เปลี่ยนเมื่อไหร่ต้องแกล้งใหม่ */
 function mutantKey(p) {
-  const f = join(ROOT, "src-tauri", p.file), d = dirname(f);
-  const all = [f, ...readdirSync(d).filter((n) => /tests?\.rs$/.test(n)).sort().map((n) => join(d, n))];
-  return createHash("sha256").update(all.map((x) => readFileSync(x, "utf8")).join("\0")).digest("hex");
+  const f = join(ROOT, "src-tauri", p.file),
+    d = dirname(f);
+  const all = [
+    f,
+    ...readdirSync(d)
+      .filter((n) => /tests?\.rs$/.test(n))
+      .sort()
+      .map((n) => join(d, n)),
+  ];
+  return createHash("sha256")
+    .update(all.map((x) => readFileSync(x, "utf8")).join("\0"))
+    .digest("hex");
 }
 
 /** ไฟล์ที่ตกหรือยังไม่ได้รันในรอบล่าสุดที่มีตัวตรวจหน้าจอ */
 function lastFailed() {
-  const last = readdirSync(OUT).filter((d) => existsSync(join(OUT, d, "สรุป.json"))).sort().pop();
+  const last = readdirSync(OUT)
+    .filter((d) => existsSync(join(OUT, d, "สรุป.json")))
+    .sort()
+    .pop();
   if (!last) return [];
   const s = JSON.parse(readFileSync(join(OUT, last, "สรุป.json"), "utf8"));
   return [...s.results.filter((r) => !r.ok).map((r) => r.name), ...s.left];
@@ -242,6 +280,8 @@ const bad = steps.filter((s) => !s.ok);
 if (steps.length) {
   const seconds = (Date.now() - started) / 1000;
   if (!want.length && !bad.length) saveTime(`ระดับ ${level}`, seconds);
-  console.log(`\n${bad.length ? `❌ ตก ${bad.length} จาก ${steps.length} ขั้น\n${bad.map((s) => `   ${s.name} · ${s.why}`).join("\n")}` : `✅ ผ่านครบ ${steps.length} ขั้น`} · ${Math.ceil(seconds / 60)} นาที`);
+  console.log(
+    `\n${bad.length ? `❌ ตก ${bad.length} จาก ${steps.length} ขั้น\n${bad.map((s) => `   ${s.name} · ${s.why}`).join("\n")}` : `✅ ผ่านครบ ${steps.length} ขั้น`} · ${Math.ceil(seconds / 60)} นาที`,
+  );
 }
 process.exit(bad.length ? 1 : 0);

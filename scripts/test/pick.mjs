@@ -16,8 +16,12 @@ export const areasOf = (file, map = MAP) =>
   map.areas.filter((a) => a.files.some((r) => new RegExp(`^${r}`).test(file))).map((a) => a.id);
 
 /** ไฟล์หน้าจอแต่ละไฟล์ถูกเรียกจากไฟล์ไหนบ้าง */
-export function importers(files = allFiles(["src/*.ts", "src/*.tsx", "src/*.json", "src/*.css"]), read = (f) => readFileSync(join(ROOT, f), "utf8")) {
-  const all = new Set(files), by = new Map();
+export function importers(
+  files = allFiles(["src/*.ts", "src/*.tsx", "src/*.json", "src/*.css"]),
+  read = (f) => readFileSync(join(ROOT, f), "utf8"),
+) {
+  const all = new Set(files),
+    by = new Map();
   for (const f of files.filter((x) => /\.tsx?$/.test(x)))
     for (const m of read(f).matchAll(/(?:from|import)\s*\(?\s*"(\.[^"]+)"/g)) {
       const p = slash(normalize(join(dirname(f), m[1].split("?")[0])));
@@ -29,7 +33,9 @@ export function importers(files = allFiles(["src/*.ts", "src/*.tsx", "src/*.json
 
 /** หน้าที่ใช้ไฟล์นี้ ไล่ขึ้นไปจนเจอไฟล์ของหน้า แล้วหยุดที่หน้านั้น */
 export function usedBy(file, by, map = MAP) {
-  const found = new Set(), seen = new Set([file]), todo = [file];
+  const found = new Set(),
+    seen = new Set([file]),
+    todo = [file];
   while (todo.length)
     for (const f of by.get(todo.pop()) ?? []) {
       if (seen.has(f)) continue;
@@ -44,10 +50,14 @@ export function usedBy(file, by, map = MAP) {
 
 /** ไฟล์ที่แก้ → หน้า ตัวตรวจ และเหตุผล */
 export function pick(files, { by = importers(), map = MAP } = {}) {
-  const areas = new Map(), shared = [];
+  const areas = new Map(),
+    shared = [];
   const add = (id, why) => areas.set(id, [...(areas.get(id) ?? []), why]);
-  for (const f of files.filter((x) => CODE.test(x) && !TEST.test(x) && !MADE.test(x) && /^(src|src-tauri\/(src|crates))\//.test(x))) {
-    const own = areasOf(f, map), more = f.startsWith("src/") ? usedBy(f, by, map).filter((a) => !own.includes(a)) : [];
+  for (const f of files.filter(
+    (x) => CODE.test(x) && !TEST.test(x) && !MADE.test(x) && /^(src|src-tauri\/(src|crates))\//.test(x),
+  )) {
+    const own = areasOf(f, map),
+      more = f.startsWith("src/") ? usedBy(f, by, map).filter((a) => !own.includes(a)) : [];
     own.forEach((a) => add(a, f));
     if (own.length + more.length > SHARED_OVER || (!own.length && !more.length)) shared.push(f);
     else more.forEach((a) => add(a, `${f} (ใช้ร่วม)`));
@@ -56,10 +66,21 @@ export function pick(files, { by = importers(), map = MAP } = {}) {
 }
 
 export const checksOf = (ids, withShared = false, map = MAP) => [
-  ...new Set([...map.areas.filter((a) => ids.includes(a.id)).flatMap((a) => a.checks), ...(withShared ? map.shared.checks : [])]),
+  ...new Set([
+    ...map.areas.filter((a) => ids.includes(a.id)).flatMap((a) => a.checks),
+    ...(withShared ? map.shared.checks : []),
+  ]),
 ];
 
 /** ตัวตรวจทุกหน้าของเทสลึก ไม่รวมตัวที่ต้องสร้างโปรแกรมจริงก่อน */
 export const everyCheck = (map = MAP) => [
-  ...new Set([...checksOf(map.areas.map((a) => a.id), true, map), ...map.deepOnly.checks, ...map.tools.checks]),
+  ...new Set([
+    ...checksOf(
+      map.areas.map((a) => a.id),
+      true,
+      map,
+    ),
+    ...map.deepOnly.checks,
+    ...map.tools.checks,
+  ]),
 ];

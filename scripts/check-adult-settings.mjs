@@ -7,11 +7,20 @@ import { connect, sleep } from "./lib/cdp-client.mjs";
 const c = await connect();
 const q = (js) => c.evaluate(`(async () => { ${js} })()`);
 const results = [];
-const check = (name, ok, note = "") => { results.push(!!ok); console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`); };
-const nav = (t) => q(`[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().startsWith(${JSON.stringify(t)}))?.click(); return 1;`);
+const check = (name, ok, note = "") => {
+  results.push(!!ok);
+  console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`);
+};
+const nav = (t) =>
+  q(
+    `[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().startsWith(${JSON.stringify(t)}))?.click(); return 1;`,
+  );
 await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 try {
-  await nav("ตั้งค่า"); await sleep(600); await c.setNav("adult"); await sleep(1200);
+  await nav("ตั้งค่า");
+  await sleep(600);
+  await c.setNav("adult");
+  await sleep(1200);
 
   // ② ขอบของช่องฝั่งขวา (ตัวสุดท้ายของแถว) ทั้ง 6 แถว
   const rows = await q(`
@@ -26,10 +35,15 @@ try {
   const miss = rows.filter((x) => x.miss).map((x) => x.w);
   check("แถวครบ 6 แถว (ชื่อนักแสดง ตัวสะกด พร็อกซี รูปแบบชื่อไฟล์ แคช คุกกี้)", miss.length === 0, miss.join(" "));
   const ok = rows.filter((x) => !x.miss);
-  const lefts = [...new Set(ok.map((x) => x.l))], rights = [...new Set(ok.map((x) => x.r))];
+  const lefts = [...new Set(ok.map((x) => x.l))],
+    rights = [...new Set(ok.map((x) => x.r))];
   check("ขอบซ้ายของช่องกับปุ่มฝั่งขวาตรงกันทุกแถว", lefts.length === 1, ok.map((x) => `${x.w.slice(0, 8)} ${x.l}`).join(" | "));
   check("ขอบขวาตรงกันทุกแถว", rights.length === 1, rights.join(" "));
-  check("กว้าง 240 จุดเท่ากันทุกแถว", ok.every((x) => x.r - x.l === 240), ok.map((x) => x.r - x.l).join(" "));
+  check(
+    "กว้าง 240 จุดเท่ากันทุกแถว",
+    ok.every((x) => x.r - x.l === 240),
+    ok.map((x) => x.r - x.l).join(" "),
+  );
 
   // ① ปุ่ม ⓘ กับกล่องของแถวตัวสะกด
   const info = await q(`
@@ -46,7 +60,9 @@ try {
   check("คำอธิบายแถวตัวสะกดไม่มีจุดกลางคั่น", info.btn && !info.small.includes("·"), info.small);
 
   // ③ หัวข้อของหัวข้อคลังหนังผู้ใหญ่ไม่มีจุดกลาง
-  const heads = await q(`return [...document.querySelectorAll("h3")].map((h) => (h.querySelector("[data-adult-tabs]") ? h.firstElementChild : h).textContent.trim()).filter((t) => t);`);
+  const heads = await q(
+    `return [...document.querySelectorAll("h3")].map((h) => (h.querySelector("[data-adult-tabs]") ? h.firstElementChild : h).textContent.trim()).filter((t) => t);`,
+  );
   const dotted = heads.filter((h) => h.includes("·"));
   check("หัวข้อไม่มีจุดกลางคั่น", dotted.length === 0, dotted.join(" | "));
   check("หัวข้อโฟลเดอร์ใช้ชื่อ โฟลเดอร์คลังหนังผู้ใหญ่", heads.includes("โฟลเดอร์คลังหนังผู้ใหญ่"), heads.slice(0, 4).join(" | "));

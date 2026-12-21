@@ -24,6 +24,9 @@ for (const file of process.argv.slice(2)) {
   renameSync(tmp, file);
   const head = readFileSync(file).subarray(0, 3);
   if (head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) console.log(`แปลงแล้ว ${file}`);
-  else { console.log(`เขียนแล้วแต่ไม่มี BOM ${file}`); bad++; }
+  else {
+    console.log(`เขียนแล้วแต่ไม่มี BOM ${file}`);
+    bad++;
+  }
 }
 if (bad) process.exitCode = 1;

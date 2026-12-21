@@ -4,24 +4,42 @@ import { join, relative } from "node:path";
 import { inside, splitTop } from "./contract-rust.mjs";
 import { ROOT } from "./edited-files.mjs";
 
-const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /(?<!\.test)\.tsx?$/.test(e.name) ? [join(d, e.name)] : []));
-const clean = (s) => s.replace(/"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:"'])\/\/[^\n]*/g, (m) => (m[0] === "/" ? " " : m));
+const walk = (d) =>
+  readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(join(d, e.name)) : /(?<!\.test)\.tsx?$/.test(e.name) ? [join(d, e.name)] : [],
+  );
+const clean = (s) =>
+  s.replace(/"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:"'])\/\/[^\n]*/g, (m) =>
+    m[0] === "/" ? " " : m,
+  );
 
 /** ช่องของชนิดที่เขียนในปีกกา */
 const fieldsOf = (body) =>
-  splitTop(body, ";,\n").map((f) => f.match(/^(?:readonly\s+)?"?(\w+)"?(\?)?\s*:\s*([\s\S]+)$/)).filter(Boolean).map((m) => ({ name: m[1], optional: !!m[2] || /\bundefined\b/.test(m[3]), type: m[3] }));
+  splitTop(body, ";,\n")
+    .map((f) => f.match(/^(?:readonly\s+)?"?(\w+)"?(\?)?\s*:\s*([\s\S]+)$/))
+    .filter(Boolean)
+    .map((m) => ({ name: m[1], optional: !!m[2] || /\bundefined\b/.test(m[3]), type: m[3] }));
 
 export function readTs() {
-  const calls = [], types = new Map();
+  const calls = [],
+    types = new Map();
   for (const path of walk(join(ROOT, "src"))) {
-    const s = clean(readFileSync(path, "utf8")), file = relative(ROOT, path).replaceAll("\\", "/");
+    const s = clean(readFileSync(path, "utf8")),
+      file = relative(ROOT, path).replaceAll("\\", "/");
     for (const m of s.matchAll(/\b(?:type\s+(\w+)\s*=|interface\s+(\w+)(?:\s+extends\s+([\w,\s]+))?)\s*(?=\S)/g)) {
       const at = m.index + m[0].length;
-      const body = m[1] ? splitTop(s.slice(at, at + 20000), ";")[0] : `${(m[3] ?? "").split(",").map((x) => x.trim()).filter(Boolean).join(" & ")}${m[3] ? " & " : ""}{${inside(s, s.indexOf("{", at - 1))[0]}}`;
+      const body = m[1]
+        ? splitTop(s.slice(at, at + 20000), ";")[0]
+        : `${(m[3] ?? "")
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean)
+            .join(" & ")}${m[3] ? " & " : ""}{${inside(s, s.indexOf("{", at - 1))[0]}}`;
       if (!types.has(m[1] ?? m[2])) types.set(m[1] ?? m[2], body);
     }
     for (const m of s.matchAll(/\b(?:call|invoke)\s*(?=[<(])/g)) {
-      let at = m.index + m[0].length, type = "";
+      let at = m.index + m[0].length,
+        type = "";
       if (s[at] === "<") [type, at] = inside(s, at);
       if (s[at] !== "(") continue;
       const [cmd, args] = splitTop(inside(s, at)[0], ",");

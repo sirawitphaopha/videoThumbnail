@@ -11,5 +11,9 @@ if (!files.length) {
   process.exit(0);
 }
 console.log(`ตรวจ ${files.length} ไฟล์ที่แก้ในงานนี้`);
-const run = spawnSync(process.execPath, [join(ROOT, "node_modules/oxlint/bin/oxlint"), "--report-unused-disable-directives-severity=error", ...files], { cwd: ROOT, stdio: "inherit" });
+const run = spawnSync(
+  process.execPath,
+  [join(ROOT, "node_modules/oxlint/bin/oxlint"), "--report-unused-disable-directives-severity=error", ...files],
+  { cwd: ROOT, stdio: "inherit" },
+);
 process.exit(run.status ?? 1);

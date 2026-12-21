@@ -1,6 +1,6 @@
 // ตัวรันตัวตรวจ check-*.mjs หลายไฟล์ จับเวลา นับข้อ รันซ้ำไฟล์ที่ตกหนึ่งครั้ง (BUGS ข้อ 852)
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "../lib/edited-files.mjs";
@@ -19,7 +19,16 @@ export function kindOf(text) {
   if (/cdp-client|9222/.test(text)) return "live";
   return /playwright/.test(text) ? "sim" : "read";
 }
-export const kindOfCheck = (name) => kindOf(readFileSync(join(ROOT, `scripts/check-${name}.mjs`), "utf8"));
+/** ชนิดของตัวตรวจ อ่านทั้งไฟล์หลักกับส่วนในโฟลเดอร์ชื่อเดียวกัน (แบ่งไฟล์ BUGS ข้อ 936) */
+export const kindOfCheck = (name) => {
+  const dir = join(ROOT, `scripts/check-${name}`);
+  const parts = existsSync(dir) ? readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith(".mjs")) : [];
+  return kindOf(
+    [join(ROOT, `scripts/check-${name}.mjs`), ...parts.map((f) => join(dir, String(f)))]
+      .map((f) => readFileSync(f, "utf8"))
+      .join("\n"),
+  );
+};
 const ONCE = { live: 1, sim: 3, read: Math.max(2, Math.floor(cpus().length / 2)) };
 
 /** จำนวนข้อผ่านกับตกจากข้อความของตัวตรวจ */
@@ -44,9 +53,11 @@ export const judge = (code, out, late = false) => {
 };
 
 function once(name, dir) {
-  const t0 = Date.now(), limit = name === "spek-fakes" ? 1_200_000 : 420_000;
+  const t0 = Date.now(),
+    limit = name === "spek-fakes" ? 1_200_000 : 420_000;
   return new Promise((done) => {
-    let out = "", late = false;
+    let out = "",
+      late = false;
     const c = spawn(process.execPath, [join(ROOT, `scripts/check-${name}.mjs`), ...(MAP.args[name] ?? [])], {
       cwd: ROOT,
       windowsHide: true,
@@ -67,7 +78,11 @@ function once(name, dir) {
 }
 
 /** รันตามพวก อ่านโค้ดกับหน้าจำลองพร้อมกันหลายไฟล์ โปรแกรมจริงทีละไฟล์ */
-export async function runChecks(names, dir, { log = console.log, reset = resetSettings, run = once, kind = kindOfCheck, keepTime = saveTime } = {}) {
+export async function runChecks(
+  names,
+  dir,
+  { log = console.log, reset = resetSettings, run = once, kind = kindOfCheck, keepTime = saveTime } = {},
+) {
   mkdirSync(dir, { recursive: true });
   const results = [];
   const one = async (name, k) => {
@@ -80,23 +95,33 @@ export async function runChecks(names, dir, { log = console.log, reset = resetSe
     }
     results.push({ ...r, kind: k });
     if (r.ok) keepTime(name, r.seconds, r.pass);
-    log(`${r.ok ? "✅" : "❌"} ${name} ผ่าน ${r.pass} ตก ${r.fail} · ${Math.round(r.seconds)} วินาที${r.why ? ` · ${r.why}` : ""}${r.ok && r.retried ? " · ผ่านรอบสอง" : ""}`);
-    writeFileSync(join(dir, "สรุป.json"), JSON.stringify({ results, left: names.filter((n) => !results.some((x) => x.name === n)) }, null, 1));
+    log(
+      `${r.ok ? "✅" : "❌"} ${name} ผ่าน ${r.pass} ตก ${r.fail} · ${Math.round(r.seconds)} วินาที${r.why ? ` · ${r.why}` : ""}${r.ok && r.retried ? " · ผ่านรอบสอง" : ""}`,
+    );
+    writeFileSync(
+      join(dir, "สรุป.json"),
+      JSON.stringify({ results, left: names.filter((n) => !results.some((x) => x.name === n)) }, null, 1),
+    );
   };
   for (const k of ["read", "sim", "live"]) {
     const queue = names.filter((n) => kind(n) === k);
-    await Promise.all(Array.from({ length: ONCE[k] }, async () => {
-      while (queue.length) await one(queue.shift(), k);
-    }));
+    await Promise.all(
+      Array.from({ length: ONCE[k] }, async () => {
+        while (queue.length) await one(queue.shift(), k);
+      }),
+    );
   }
   return results;
 }
 
 /** สามบรรทัดที่พี่กันสั่ง นับเป็นข้อ วงเล็บจำนวนไฟล์ */
 export function threeLines(results, names, times = readTimes()) {
-  const sum = (a, k) => a.reduce((s, x) => s + (x[k] ?? 0), 0), n = (x) => x.toLocaleString("en-US");
+  const sum = (a, k) => a.reduce((s, x) => s + (x[k] ?? 0), 0),
+    n = (x) => x.toLocaleString("en-US");
   const left = names.filter((x) => !results.some((r) => r.name === x));
-  const pass = sum(results, "pass"), fail = sum(results, "fail"), rest = left.reduce((s, x) => s + (times[x]?.items ?? 0), 0);
+  const pass = sum(results, "pass"),
+    fail = sum(results, "fail"),
+    rest = left.reduce((s, x) => s + (times[x]?.items ?? 0), 0);
   return [
     `① ทั้งหมด ${n(pass + fail + rest)} ข้อ (${n(names.length)} ไฟล์)`,
     `② ทำไปแล้ว ${n(pass + fail)} ข้อ (${n(results.length)} ไฟล์) ผ่าน ${n(pass)} ตก ${n(fail)}`,
@@ -105,7 +130,11 @@ export function threeLines(results, names, times = readTimes()) {
 }
 
 export function estimate(names, times = readTimes(), kind = kindOfCheck) {
-  const by = { live: 0, sim: 0, read: 0 }, unknown = names.filter((n) => !times[n]);
+  const by = { live: 0, sim: 0, read: 0 },
+    unknown = names.filter((n) => !times[n]);
   for (const n of names) by[kind(n)] += times[n]?.seconds ?? 30;
-  return { minutes: Math.max(1, Math.ceil((by.live + by.sim / ONCE.sim + by.read / ONCE.read) / 60)), unknown: unknown.length };
+  return {
+    minutes: Math.max(1, Math.ceil((by.live + by.sim / ONCE.sim + by.read / ONCE.read) / 60)),
+    unknown: unknown.length,
+  };
 }

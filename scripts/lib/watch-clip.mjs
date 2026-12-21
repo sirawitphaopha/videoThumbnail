@@ -16,15 +16,20 @@ export async function openClip(c) {
     process.exit(2);
   }
   mkdirSync(DIR, { recursive: true });
-  const args = "-v error -y -f lavfi -i testsrc2=s=1280x720:r=30:d=60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p".split(" ");
+  const args =
+    "-v error -y -f lavfi -i testsrc2=s=1280x720:r=30:d=60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p".split(" ");
   execFileSync(resolve("src-tauri/tools/ffmpeg.exe"), [...args, CLIP], { windowsHide: true });
   const recent = await js("localStorage.getItem('watch-recent')");
-  await js("[...document.querySelectorAll('[data-navbar] button')].find((x) => x.querySelector('.navtxt')?.textContent.trim() === 'ดูหนัง')?.click()");
+  await js(
+    "[...document.querySelectorAll('[data-navbar] button')].find((x) => x.querySelector('.navtxt')?.textContent.trim() === 'ดูหนัง')?.click()",
+  );
   await sleep(800);
   await js(`window.__watchOpen(${JSON.stringify(CLIP)}, null, 0, true, true)`);
   const seen = () => js("window.__TAURI_INTERNALS__.invoke('mpv_dev_props', { names: ['@visible'] })");
   for (let i = 0; i < 60 && (await seen())[0] !== "true"; i++) await sleep(250);
   return async (cx = c) => {
-    await cx.evaluate(`document.querySelector('[data-watch] button[title^="ปิดหนังเรื่องนี้"]')?.click(); ${recent === null ? "localStorage.removeItem('watch-recent')" : `localStorage.setItem('watch-recent', ${JSON.stringify(recent)})`}; true`);
+    await cx.evaluate(
+      `document.querySelector('[data-watch] button[title^="ปิดหนังเรื่องนี้"]')?.click(); ${recent === null ? "localStorage.removeItem('watch-recent')" : `localStorage.setItem('watch-recent', ${JSON.stringify(recent)})`}; true`,
+    );
   };
 }

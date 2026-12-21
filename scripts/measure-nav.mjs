@@ -4,9 +4,11 @@ import { connect, sleep } from "./lib/cdp-client.mjs";
 const ROUNDS = Number(process.argv[2] ?? 4);
 const c = await connect();
 const q = (js) => c.evaluate(`(async () => { ${js} })()`);
-const inv = (cmd, args) => q(`return await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args ?? {})});`);
+const inv = (cmd, args) =>
+  q(`return await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args ?? {})});`);
 const before = (await inv("get_settings")).settings;
-const run = () => q(`const gaps = [], longs = []; let last = performance.now(), going = true;
+const run = () =>
+  q(`const gaps = [], longs = []; let last = performance.now(), going = true;
   const po = new PerformanceObserver((l) => { for (const e of l.getEntries()) longs.push(Math.round(e.duration)); }); try { po.observe({ entryTypes: ['longtask'] }); } catch {}
   const tick = (t) => { gaps.push(t - last); last = t; if (going) requestAnimationFrame(tick); };
   await new Promise((r) => requestAnimationFrame((t) => { last = t; requestAnimationFrame(tick); r(); }));
@@ -17,25 +19,50 @@ const run = () => q(`const gaps = [], longs = []; let last = performance.now(), 
   going = false; po.disconnect();
   const g = gaps.slice(1).map((x) => Math.round(x * 10) / 10);
   return { เฟรม: g.length, ยาวสุด: Math.max(...g), หลุด: g.filter((x) => x > 25).length, สลับคลาส: flip, งานยาว: longs };`);
-const summary = (name, list) => { const worst = Math.max(...list.map((r) => r.ยาวสุด)), drop = list.reduce((n, r) => n + r.หลุด, 0), frames = list.reduce((n, r) => n + r.เฟรม, 0), lt = list.flatMap((r) => r.งานยาว); console.log(`${name} · เฟรมรวม ${frames} · ยาวสุด ${worst} ms · หลุด ${drop} เฟรม · งานยาว ${lt.join(" ") || "ไม่มี"} · สลับคลาสหลังกด ${list.map((r) => r.สลับคลาส).join(" ")} ms`); };
+const summary = (name, list) => {
+  const worst = Math.max(...list.map((r) => r.ยาวสุด)),
+    drop = list.reduce((n, r) => n + r.หลุด, 0),
+    frames = list.reduce((n, r) => n + r.เฟรม, 0),
+    lt = list.flatMap((r) => r.งานยาว);
+  console.log(
+    `${name} · เฟรมรวม ${frames} · ยาวสุด ${worst} ms · หลุด ${drop} เฟรม · งานยาว ${lt.join(" ") || "ไม่มี"} · สลับคลาสหลังกด ${list.map((r) => r.สลับคลาส).join(" ")} ms`,
+  );
+};
 try {
   for (const view of ["grid", "table"]) {
     await inv("set_settings", { patch: { viewMode: view, sidebarCollapsed: false } });
     await q("location.reload();").catch(() => null);
     await sleep(2500);
-    for (let i = 0; i < 60 && !(await q("return !!document.querySelector('.book[data-movie], [data-table] tbody tr');").catch(() => false)); i++) await sleep(250);
+    for (
+      let i = 0;
+      i < 60 &&
+      !(await q("return !!document.querySelector('.book[data-movie], [data-table] tbody tr');").catch(() => false));
+      i++
+    )
+      await sleep(250);
     await q("[...document.querySelectorAll('.nav')].find((b) => b.textContent.includes('ชั้นวางหนัง')).click();");
     await sleep(800);
     const out = [];
-    for (let i = 0; i < ROUNDS; i++) { out.push(await run()); await sleep(300); }
+    for (let i = 0; i < ROUNDS; i++) {
+      out.push(await run());
+      await sleep(300);
+    }
     summary(view === "grid" ? "ชั้นวางภาพปก" : "ชั้นวางตาราง", out);
-    console.log(`  จำนวน ${await q("return { เรื่อง: document.querySelectorAll('.book[data-movie], [data-table] tbody tr').length, ชิ้น: document.querySelectorAll('*').length };").then(JSON.stringify)}`);
+    console.log(
+      `  จำนวน ${await q("return { เรื่อง: document.querySelectorAll('.book[data-movie], [data-table] tbody tr').length, ชิ้น: document.querySelectorAll('*').length };").then(JSON.stringify)}`,
+    );
   }
-  for (const [label, nav] of [["หน้าตั้งค่า", "ตั้งค่า"], ["หน้าเสียงและซับ", "เสียงและซับ"]]) {
+  for (const [label, nav] of [
+    ["หน้าตั้งค่า", "ตั้งค่า"],
+    ["หน้าเสียงและซับ", "เสียงและซับ"],
+  ]) {
     await q(`[...document.querySelectorAll('.nav')].find((b) => b.textContent.includes('${nav}')).click();`);
     await sleep(800);
     const out = [];
-    for (let i = 0; i < ROUNDS; i++) { out.push(await run()); await sleep(300); }
+    for (let i = 0; i < ROUNDS; i++) {
+      out.push(await run());
+      await sleep(300);
+    }
     summary(label, out);
   }
 } finally {

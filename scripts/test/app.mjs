@@ -12,13 +12,21 @@ import { ROOT } from "../lib/edited-files.mjs";
 export const OUT = process.env.TEST_OUT ?? join(ROOT, "test-media/ผลเทส");
 /** มีไฟล์นี้ แปลว่าข้อมูลจริงชุดที่สำรองไว้ยังไม่ได้คืน ห้ามสำรองทับ */
 const PENDING = join(OUT, "ยังไม่คืนข้อมูลจริง");
-const KEEP = join(OUT, "ข้อมูลจริง"), DATA = process.env.TEST_DATA ?? join(process.env.APPDATA ?? "", "com.pkh.medikammer");
+const KEEP = join(OUT, "ข้อมูลจริง"),
+  DATA = process.env.TEST_DATA ?? join(process.env.APPDATA ?? "", "com.pkh.medikammer");
 const invoke = (cmd, args = {}) => `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`;
 const json = (f) => JSON.parse(readFileSync(f, "utf8").replace(/^\uFEFF/, ""));
-const filesIn = (d) => (existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name) : []);
+const filesIn = (d) =>
+  existsSync(d)
+    ? readdirSync(d, { withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => e.name)
+    : [];
 
 export const processOpen = () =>
-  /medikammer\.exe/i.test(spawnSync("tasklist", ["/FI", "IMAGENAME eq medikammer.exe"], { encoding: "latin1", windowsHide: true }).stdout);
+  /medikammer\.exe/i.test(
+    spawnSync("tasklist", ["/FI", "IMAGENAME eq medikammer.exe"], { encoding: "latin1", windowsHide: true }).stdout,
+  );
 
 export async function reachable() {
   const c = await connect({ guard: false }).catch(() => null);
@@ -27,7 +35,11 @@ export async function reachable() {
 }
 
 /** เซิร์ฟเวอร์หน้าจอของโหมดพัฒนาเปิดอยู่ไหม */
-const devRunning = () => fetch("http://localhost:1420/").then(() => true, () => false);
+const devRunning = () =>
+  fetch("http://localhost:1420/").then(
+    () => true,
+    () => false,
+  );
 
 async function withApp(fn) {
   const c = await connect({ guard: false });
@@ -39,13 +51,32 @@ async function withApp(fn) {
 }
 
 function startDev(built) {
-  return spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(ROOT, "scripts/dev-app.ps1"), "-Front", ...(built ? ["-Built"] : [])], {
-    cwd: ROOT,
-    stdio: "ignore",
-    windowsHide: true,
-  });
+  return spawn(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      join(ROOT, "scripts/dev-app.ps1"),
+      "-Front",
+      ...(built ? ["-Built"] : []),
+    ],
+    {
+      cwd: ROOT,
+      stdio: "ignore",
+      windowsHide: true,
+    },
+  );
 }
-const REAL = { reachable, devRunning, processOpen, start: startDev, sleep, kill: (pid) => spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }) };
+const REAL = {
+  reachable,
+  devRunning,
+  processOpen,
+  start: startDev,
+  sleep,
+  kill: (pid) => spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }),
+};
 
 /** เปิดโปรแกรมเอง ได้ตัวปิดกลับไป · เปิดอยู่แล้วใช้ตัวนั้นและไม่ปิดให้ · built คือสร้างตัวจริงแล้วเปิด · sys ใส่แทนได้ตอนเทส */
 export async function openApp({ built = false, log = console.log, sys = REAL } = {}) {
@@ -77,7 +108,8 @@ export async function openApp({ built = false, log = console.log, sys = REAL } =
 
 /** สำรองข้อมูลจริงก่อนเทส · เห็นคนละชุดกับที่โปรแกรมใช้ ไม่ยอมเริ่ม */
 export async function backup(getLive = () => withApp((c) => c.evaluate(invoke("get_settings")))) {
-  if (existsSync(PENDING)) throw new Error("ข้อมูลจริงจากรอบก่อนยังไม่ได้คืน ปิดโปรแกรมแล้วสั่ง node scripts/test/app.mjs restore ก่อน");
+  if (existsSync(PENDING))
+    throw new Error("ข้อมูลจริงจากรอบก่อนยังไม่ได้คืน ปิดโปรแกรมแล้วสั่ง node scripts/test/app.mjs restore ก่อน");
   const live = await getLive();
   const onDisk = json(join(DATA, "settings.json"));
   if (JSON.stringify(onDisk.folders) !== JSON.stringify(live.settings.folders))
@@ -95,7 +127,9 @@ export async function resetSettings({ test = true } = {}) {
   const want = { ...real, folders: [...new Set([...real.folders, ...extra])] };
   await withApp(async (c) => {
     const now = (await c.evaluate(invoke("get_settings"))).settings;
-    const patch = Object.fromEntries(Object.entries(want).filter(([k, v]) => k in now && JSON.stringify(now[k]) !== JSON.stringify(v)));
+    const patch = Object.fromEntries(
+      Object.entries(want).filter(([k, v]) => k in now && JSON.stringify(now[k]) !== JSON.stringify(v)),
+    );
     if (Object.keys(patch).length) await c.evaluate(`${invoke("set_settings", { patch })}.then(() => true)`);
     if ("folders" in patch || "adultFolders" in patch) {
       await c.evaluate(`${invoke("scan_library")}.then(() => true, () => true)`);
@@ -115,8 +149,11 @@ export async function resetSettings({ test = true } = {}) {
 export function dataChanged() {
   const out = [];
   for (const n of filesIn(KEEP).filter((x) => x.endsWith(".json"))) {
-    const a = json(join(KEEP, n)), b = existsSync(join(DATA, n)) ? json(join(DATA, n)) : {};
-    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+    const a = json(join(KEEP, n)),
+      b = existsSync(join(DATA, n)) ? json(join(DATA, n)) : {};
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+      (k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]),
+    );
     if (keys.length) out.push(`${n} ช่อง ${keys.slice(0, 8).join(" ")}`);
   }
   if (!out.length) rmSync(PENDING, { force: true });

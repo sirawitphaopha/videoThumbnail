@@ -8,7 +8,10 @@ mkdirSync(OUT, { recursive: true });
 const c = await connect();
 const q = (js) => c.evaluate(`(async () => { ${js} })()`);
 const results = [];
-const check = (name, ok, note = "") => { results.push(!!ok); console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`); };
+const check = (name, ok, note = "") => {
+  results.push(!!ok);
+  console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`);
+};
 
 await q("[...document.querySelectorAll('.nav')].find((b) => b.textContent.includes('ชั้นวางหนัง')).click();");
 await sleep(800);
@@ -38,14 +41,21 @@ for (const n of names) {
   const ok = lefts.length === 2 && widths.length === 1 && icons.length === 1 && texts.length === 1 && over.length === 0;
   const key = m.state + "|" + m.rows.length;
   if (!ok || !seen.has(key)) {
-    check(`${n} · ${m.state} · ${m.rows.length} ปุ่ม`, ok, `ขอบซ้าย ${lefts.join(" ")} · กว้าง ${widths.join(" ")} · ไอคอนห่างขอบ ${icons.join(" ")} · ตัวหนังสือห่างขอบ ${texts.join(" ")}${over.length ? " · ล้นปุ่ม " + over.join(", ") : ""}`);
+    check(
+      `${n} · ${m.state} · ${m.rows.length} ปุ่ม`,
+      ok,
+      `ขอบซ้าย ${lefts.join(" ")} · กว้าง ${widths.join(" ")} · ไอคอนห่างขอบ ${icons.join(" ")} · ตัวหนังสือห่างขอบ ${texts.join(" ")}${over.length ? " · ล้นปุ่ม " + over.join(", ") : ""}`,
+    );
   }
   if (!seen.has(key)) {
     seen.add(key);
     shots += 1;
     await q("document.querySelector('.detail').scrollTop = 99999;");
     await sleep(150);
-    await c.shot(`${OUT}/${String(shots).padStart(2, "0")}-${m.state.replace(/[\\/:*?"<>| ]+/g, "-") || "ไม่มีการ์ด"}.png`, ".detail");
+    await c.shot(
+      `${OUT}/${String(shots).padStart(2, "0")}-${m.state.replace(/[\\/:*?"<>| ]+/g, "-") || "ไม่มีการ์ด"}.png`,
+      ".detail",
+    );
     await q("document.querySelector('.detail').scrollTop = 0;");
   }
 }

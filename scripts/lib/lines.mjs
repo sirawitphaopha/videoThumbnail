@@ -1,7 +1,8 @@
 // อ่านว่าข้อความในกล่องบนจอตัดบรรทัดตรงไหน ใช้ร่วมระหว่าง text-lines.mjs กับตัวตรวจ (กฎตัดบรรทัดตามความหมายใน CLAUDE.md)
 // ไล่ตัวอักษรทีละตัวด้วย Range ดูตำแหน่งแนวตั้ง · ผล หนึ่งย่อหน้าต่อหนึ่งข้อความ ⏎ คือจุดที่บรรทัดตัด · ไม่เจอกล่องได้ null
 // q คือตัวเรียก evaluate แบบ async ของ cdp-client ที่ห่อ (async () => { … })()
-export const linesOf = (q, sel) => q(`
+export const linesOf = (q, sel) =>
+  q(`
   const box = document.querySelector(${JSON.stringify(sel)});
   if (!box) return null;
   const blocks = [...box.querySelectorAll('p, li, div, td, span.small')].concat([box]).filter((b) => [...b.childNodes].some((n) => (n.nodeType === 3 && n.data.trim()) || (n.nodeType === 1 && getComputedStyle(n).display.startsWith('inline'))));
