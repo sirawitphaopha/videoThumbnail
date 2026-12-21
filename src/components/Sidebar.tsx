@@ -4,9 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { appVersion as shownVersion } from "../lib/appVersion";
 /** เลขรุ่นบนจอ · ไฟล์ตั้งค่าของ npm cargo tauri บังคับเลขสามหลัก รุ่นย่อยจึงเก็บเป็น 0.10.1-1 แล้วแสดงเป็น 0.10.1.1 ตามที่พี่กันเรียก (BUGS ข้อ 153 · 22 พ.ย. 2569) */
-import { IcAdult, IcClock, IcFrames, IcGallery, IcLike, IcWatch, IcBitrate, IcBrand, IcCheck, IcCollapse, IcGraph, IcInfo, IcLink, IcMix, IcSubtitle, IcPoster, IcSettings, IcShelf } from "./icons";
+import { IcAdult, IcClock, IcDash, IcFrames, IcGallery, IcLike, IcWatch, IcBitrate, IcBrand, IcCheck, IcCollapse, IcGraph, IcInfo, IcLink, IcMix, IcSubtitle, IcPoster, IcSettings, IcShelf } from "./icons";
 
-export type Page = "shelf" | "adult" | "recent" | "actresses" | "watch" | "framegrab" | "gallery" | "poster" | "link" | "av" | "subtitle" | "check" | "graph" | "bitrate" | "mediainfo" | "settings";
+export type Page = "shelf" | "adult" | "recent" | "actresses" | "dashboard" | "watch" | "framegrab" | "gallery" | "poster" | "link" | "av" | "subtitle" | "check" | "graph" | "bitrate" | "mediainfo" | "settings";
 
 /** en คำอังกฤษคำเดียวใต้ไอคอนตอนเมนูพับ (BUGS ข้อ 116 พี่กันสั่ง "เพิ่มคำภาษษอังกิดตัวเล็กๆ ใต้ icon ที เเค่ 1 คำ") */
 type Item = { id: Page; label: string; en: string; icon: React.ReactNode; count?: number; tip?: string };
@@ -48,6 +48,8 @@ export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shel
     { id: "recent", label: "ดึงล่าสุด", en: "Recent", icon: <IcClock />, count: recentCount || undefined },
     // ชื่อหน้าเป็น นักแสดง หน้านี้รวมนักแสดงทุกคนในคลังแล้ว ไม่ใช่แค่คนที่ชอบ (BUGS ข้อ 584.51 พี่กัน "เปลี่ยนเป้น นักแสดง เฉยๆ" "หน้านี้มันกลายเป้นรวมรายชื่อนักแสดงละ")
     { id: "actresses", label: "นักแสดง", en: "Actresses", icon: <IcLike />, count: actressCount || undefined },
+    // แดชบอร์ดนักแสดง ต่อจากหน้านักแสดง (BUGS ข้อ 944.9 พี่กัน "เอาเข้าโปรเจคเลย" ยืนยันว่าเป็นเมนูในคลังหนังผู้ใหญ่)
+    { id: "dashboard", label: "แดชบอร์ด", en: "Stats", icon: <IcDash /> },
     // หน้าดูหนังกับหน้าเฟรม ต่อจากชั้นวาง (BUGS ข้อ 170 · พี่กันเคาะ "1.1 สร้างเมนูใหม่ แต่ แตกเฟรมดูแปลกๆ ตั้งว่าเฟรมเฉยๆก็ได้" "22.1")
     { id: "watch", label: "ดูหนัง", en: "Watch", icon: <IcWatch /> },
     { id: "framegrab", label: "เฟรม", en: "Frames", icon: <IcFrames /> },

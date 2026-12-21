@@ -8,6 +8,16 @@ const USE = "เริ่มใช้";
 
 const OTHERS: EncHistoryRow[] = [
   {
+    date: "21 ธ.ค. 2569",
+    iso: "2026-12-21",
+    changes: [
+      { tool: "Chart.js", to: "4.6.3", first: USE },
+      { tool: "three.js", to: "0.188.0", first: USE },
+      { tool: "MakeHuman", to: "1.3.0", first: USE },
+      { tool: "jpn-atlas", to: "1.0.2", first: USE },
+    ],
+  },
+  {
     date: "19 ธ.ค. 2569",
     iso: "2026-12-19",
     changes: [

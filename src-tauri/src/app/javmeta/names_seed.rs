@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-const CSV: &str = include_str!("../../../data/javinizer-actresses.csv");
+pub(super) const CSV: &str = include_str!("../../../data/javinizer-actresses.csv");
 
 /// หนึ่งคนในตาราง
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,7 +51,10 @@ pub(crate) fn kanji_key(s: &str) -> String {
 
 /// คีย์อักษรโรมัน ยุบวรรคซ้ำ ตัวเล็ก
 pub(crate) fn romaji_key(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase()
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase()
 }
 
 /// รูปนักแสดงที่ใช้ได้ · nowprinting หรือไม่ใช่ลิงก์เว็บเป็นค่าว่าง · http เป็น https (Gemini ชี้ BUGS ข้อ 563)
@@ -71,10 +74,17 @@ pub(crate) fn clean_thumb(u: &str) -> String {
 /// สร้างตารางจากข้อความ CSV (หัวตาราง FullName LastName FirstName JapaneseName ThumbUrl Alias)
 pub(crate) fn build(csv: &str) -> Seed {
     let mut lines = csv.lines();
-    let head = lines.next().map(|h| split_csv(h.trim_start_matches('\u{feff}'))).unwrap_or_default();
+    let head = lines
+        .next()
+        .map(|h| split_csv(h.trim_start_matches('\u{feff}')))
+        .unwrap_or_default();
     let col = |name: &str| head.iter().position(|h| h.trim() == name);
-    let (Some(fi), Some(ji), Some(ti)) = (col("FullName"), col("JapaneseName"), col("ThumbUrl")) else {
-        return Seed { by_kanji: HashMap::new(), by_romaji: HashMap::new() };
+    let (Some(fi), Some(ji), Some(ti)) = (col("FullName"), col("JapaneseName"), col("ThumbUrl"))
+    else {
+        return Seed {
+            by_kanji: HashMap::new(),
+            by_romaji: HashMap::new(),
+        };
     };
     let mut by_kanji: HashMap<String, SeedActress> = HashMap::new();
     let mut by_romaji: HashMap<String, SeedActress> = HashMap::new();
@@ -83,7 +93,11 @@ pub(crate) fn build(csv: &str) -> Seed {
     for l in lines {
         let f = split_csv(l);
         let get = |i: usize| f.get(i).map(|s| s.trim().to_string()).unwrap_or_default();
-        let a = SeedActress { romaji: get(fi), kanji: get(ji), thumb: clean_thumb(&get(ti)) };
+        let a = SeedActress {
+            romaji: get(fi),
+            kanji: get(ji),
+            thumb: clean_thumb(&get(ti)),
+        };
         if a.romaji.is_empty() || !a.romaji.is_ascii() {
             continue;
         }
@@ -96,7 +110,7 @@ pub(crate) fn build(csv: &str) -> Seed {
                 }
                 Some(o) => {
                     if o.thumb.is_empty() && !a.thumb.is_empty() {
-                        o.thumb = a.thumb.clone();
+                        o.thumb.clone_from(&a.thumb);
                     }
                 }
                 None => {
@@ -125,7 +139,10 @@ pub(crate) fn build(csv: &str) -> Seed {
     for k in bad_romaji {
         by_romaji.remove(&k);
     }
-    Seed { by_kanji, by_romaji }
+    Seed {
+        by_kanji,
+        by_romaji,
+    }
 }
 
 fn seed() -> &'static Seed {

@@ -41,6 +41,8 @@ const real = {
   React: ofNpm("react"),
   TypeScript: ofNpm("typescript"),
   Lucide: ofNpm("lucide-react"),
+  "Chart.js": ofNpm("chart.js"),
+  "three.js": ofNpm("three"),
   Tauri: ofCrate("tauri"),
   "image (Rust)": ofCrate("image"),
   kham: ofCrate("kham-core"),

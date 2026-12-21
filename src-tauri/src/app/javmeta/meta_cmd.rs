@@ -15,6 +15,15 @@ pub fn jav_meta_list(store: State<'_, Arc<JavMetaStore>>) -> Vec<JavMeta> {
     store.list()
 }
 
+/// ขั้นหลังรวมผลของตัวดึง (fetch.rs jav_fetch_one) กับข้อมูลที่ได้มาจากที่อื่น จัดชื่อนักแสดงนามสกุลก่อน ล้างชื่อค่าย แก้คำที่เว็บเซ็นเซอร์ · ไม่บันทึก
+/// ใช้กับข้อมูลที่ดึงเก็บไว้แล้ว ให้ผลเหมือนดึงผ่านโปรแกรม (BUGS ข้อ 953.4 พี่กัน "มึงเเค่ทำตามโฟลโปรแกรม")
+#[tauri::command]
+pub fn jav_meta_tidy(app: AppHandle, mut meta: JavMeta) -> JavMeta {
+    names::fix(&app, &mut meta);
+    uncensor::fix(&mut meta);
+    meta
+}
+
 #[tauri::command]
 pub fn jav_meta_save(
     store: State<'_, Arc<JavMetaStore>>,

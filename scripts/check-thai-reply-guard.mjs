@@ -212,6 +212,11 @@ check(
     p2.stderr === "",
   [p2.status, p2.stdout.slice(0, 80)],
 );
+check(
+  "945 คำเตือนก่อนเรียกเครื่องมือขึ้นบนจอให้พี่กันเห็น (systemMessage) พร้อมบรรทัดที่หลุด",
+  /"systemMessage":"⚠️ ตัวกันภาษา:[^"]*Now แคลร์ will add/.test(p2.stdout),
+  p2.stdout.slice(0, 120),
+);
 const p3 = pre();
 check("610 เตือนแล้ว เรียกเครื่องมือซ้ำไม่เตือนซ้ำ ไม่กัน (เดิมกันซ้ำจนงานหยุด BUGS ข้อ 609)", p3.status === 0 && p3.stdout === "", [
   p3.status,

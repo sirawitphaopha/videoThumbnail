@@ -17,6 +17,7 @@ import DevParts from "./pages/dev/DevParts";
 import ShelfPage from "./pages/shelf/ShelfPage";
 import JavRecentPage from "./pages/shelf/JavRecentPage";
 import JavActressesPage from "./pages/shelf/JavActressesPage";
+import LazyDash from "./pages/adultdash/LazyDash";
 import { useShelfCounts } from "./lib/useShelfCounts";
 import { withCover } from "./pages/shelf/ShelfGrid";
 import PosterPage, { posterStartOf } from "./pages/poster/PosterPage";
@@ -40,7 +41,7 @@ import GalleryPage from "./pages/gallery/GalleryPage";
 import RenameAsk from "./components/RenameAsk";
 import HdrAsk from "./components/HdrAsk";
 import { useGrabNav } from "./pages/framegrab/useGrabNav";
-import { watchOpen } from "./lib/watchJob";
+import { useWatchNav } from "./pages/watch/useWatchNav";
 import { CheckHost } from "./lib/check";
 import { applyTone } from "./lib/tones";
 import { useWindowMinLock } from "./lib/windowMinLock";
@@ -108,16 +109,9 @@ function Frame() {
   /** หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170) · แตกเฟรมจากหน้าไหนก็ได้ ส่งคำขอแล้วไปหน้าเฟรม · ดูหนังตรงเวลา ไปหน้าดูหนัง */
   const grab = useGrabNav(page, setPage);
   const openGrab = grab.open;
-  /** หน้าดูหนังเปิดจากชั้นวาง ปิดหนังแล้วกลับชั้นวาง (BUGS ข้อ 278 พี่กันสั่ง "เราเปิดดูจากชั้นหนัง พอปิดเเล้วมันต้องกลับไปชั้นหนัง") */
-  const watchFromShelf = useRef(false);
-  /** หน้าที่เปิดหนังมา ปิดแล้วกลับหน้านั้น (BUGS ข้อ 651 · ปิดหนังผู้ใหญ่แล้วกลับไปหน้าคลังหนังผู้ใหญ่ ไม่ใช่ชั้นวางปกติ) */
-  const watchFromPage = useRef<Page>("shelf");
-  const openWatch = (path: string, id: string | null, ms = 0, play = false, fromShelf = false, fromStart = false) => {
-    watchFromShelf.current = fromShelf;
-    watchFromPage.current = page;
-    watchOpen(path, id, ms, play, fromStart);
-    setPage("watch");
-  };
+  /** เปิดหน้าดูหนัง ปิดหนังแล้วกลับหน้าที่เปิดมา (BUGS ข้อ 278 651 · pages/watch/useWatchNav.ts) */
+  const watch = useWatchNav(page, setPage);
+  const openWatch = watch.open;
   /** มาจากปุ่มบิตเรตวิดีโอในแผงขวาของชั้นวาง · หน้าบิตเรตเปิดไฟล์นี้ให้เลย */
   const [bitratePath, setBitratePath] = useState<string | null>(null);
   /** มาจากเมนูคลิกขวาของหน้าดูหนัง · หน้า MediaInfo กับหน้าซับไตเติลเปิดไฟล์หนังนั้นให้เลย (BUGS ข้อ 177.8) */
@@ -264,6 +258,17 @@ function Frame() {
                   )}
                   {slot("recent", <JavRecentPage {...go} />)}
                   {slot(
+                    "dashboard",
+                    // เมนูคลิกขวาที่ปกในหน้าต่างนักแสดง ใช้คำสั่งชุดเดียวกับชั้นหนังผู้ใหญ่ (BUGS ข้อ 951.4)
+                    <LazyDash
+                      {...go}
+                      onShelf={(id) => {
+                        setAdultSel(id);
+                        goPage("adult");
+                      }}
+                    />,
+                  )}
+                  {slot(
                     "actresses",
                     <JavActressesPage
                       onPage={goPage}
@@ -278,12 +283,7 @@ function Frame() {
                     <WatchPage
                       onGrab={openGrab}
                       go={{
-                        onClosed: () => {
-                          if (watchFromShelf.current) {
-                            watchFromShelf.current = false;
-                            setPage(watchFromPage.current);
-                          }
-                        },
+                        onClosed: watch.closed,
                         onCover: (movie, image) => poster.open(movie, posterStartOf(image)),
                         onAv: (path) => {
                           setAvPath(path);

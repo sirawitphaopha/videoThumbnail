@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ชั้นหนัง</title>
+<!-- หน้าจอจริงของโปรแกรม (src/main.tsx) รันในเบราว์เซอร์ผ่าน npm run dev · ไม่แก้โค้ดโปรแกรม
+     สคริปต์ข้างล่างแทนฝั่ง Rust ด้วยข้อมูลตัวอย่าง และเปลี่ยนสีตามโทนที่เลือกจาก theme-live.html
+     พี่กันสั่ง 8 พ.ย. 2569 "อย่าทำมอคอัปมักง่าย เราจะตีความว่าเธอยังไม่ใส่สิ่งๆนั้นในโปรแกรมเรา ควรเหมือน 100%" -->
+<script>
+(() => {
+  const poster = (t, y, a, b, c, w = 600, h = 900) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="44" y="${h - 118}" font-family="Georgia,serif" font-size="${w > h ? 72 : 62}" font-weight="700" fill="#fff">${t}</text><text x="44" y="${h - 62}" font-family="Tahoma,sans-serif" font-size="32" fill="#fff" opacity=".85">${y}</text></svg>`);
+  const T = [
+    ["ดาวเหนือ", 2023, "#0f2747", "#1e5a7a", "#7fc1c4"], ["Harbor Lights", 2021, "#0b3a42", "#147a78", "#e0b44c"], ["สายลมเดือนเมษา", 2017, "#7a1f2b", "#c9503a", "#f3b96a"],
+    ["Paper Kites", 2012, null], ["ฝนสุดท้ายของฤดู", 2019, "#1f3d2b", "#3f7a54", "#bcd9a5"], ["Iron Tide", 2024, "#16181f", "#3d4452", "#a8adb8"],
+    ["Silent Orbit", 2018, "#1b0f45", "#5a2aa8", "#d58be0"], ["เมืองในหมอก", 2015, "#23303b", "#51707f", "#d9e2e2"], ["Night Bus", 2020, "#0a1230", "#22358a", "#f0a640"],
+    ["Ember", 2022, "#2a0a06", "#a3320f", "#f2a23a"], ["Glass Harbor", 2016, null], ["ลมหนาว", 2020, "#0d3550", "#2f8fc0", "#d5eef5"],
+    ["Copper Sky", 2014, "#3a1c0b", "#a85b1f", "#f0c070"], ["The Long Tide", 2011, "#102a2e", "#2d6e6a", "#c7e0c4"],
+  ];
+  const SUMMARY = { ok: "ตรวจแบบเร็ว โครงไฟล์ครบ ค่า hash ตรงกับครั้งก่อน", changed: "ค่า hash ไม่ตรงกับตอนตรวจครั้งก่อน ไฟล์อาจเสียระหว่างย้ายไดรฟ์ ควรตรวจละเอียด", bad: "ไฟล์ขาดท้าย เล่นได้ถึง 1:12:08 จากความยาว 1:36:00" };
+  const STATUS = ["ok", "ok", "unchecked", "ok", "changed", "ok", "ok", "ok", "bad", "ok", "unchecked", "ok", "ok", "ok"];
+  const LINKED = new Set([1, 4, 6, 8, 9, 11]);
+  const now = Date.now() / 1000;
+  const slug = (t, y) => `${t.toLowerCase().replace(/ /g, "_")}_${y}`;
+  const linkedOf = (t, y, url) => [{ orient: "tall", source: `D:\\รูปปก\\${slug(t, y)}.jpg`, geo: null, store: "beside", file: `D:\\หนัง\\${t} (${y})-poster.jpg`, owned: true, sha256: "ตัวอย่าง", thumb: url, aspect: 0.6667, at: now, cropped: false }];
+  const movies = T.map(([t, y, a, b, c], i) => {
+    const url = a ? poster(t, y, a, b, c) : null, linked = !!url && LINKED.has(i), file = !!url && !linked;
+    const st = STATUS[i];
+    return {
+      id: `m${i}`, rating: (i * 3) % 6, path: `D:\\หนัง\\${t} (${y}).mkv`, root: "D:\\หนัง", name: `${t} (${y})`, ext: "mkv", size: 6e9 + i * 1.1e9, mtime: now - i * 86400, added: now - i * 86400, year: y, duration: 5400 + i * 420,
+      video: i % 3 ? "HEVC 3840x2160" : "AVC 1920x1080", videoShort: i % 3 ? "H.265" : "H.264", audio: [{ lang: "ไทย", codec: "E-AC-3", layout: "5.1" }, { lang: "อังกฤษ", codec: "TrueHD", layout: "7.1" }], subs: [{ lang: "ไทย", codec: "SRT", layout: null }, { lang: "อังกฤษ", codec: "PGS", layout: null }],
+      images: file ? 1 : 0, hasCover: file, coverName: file ? "cover.jpg" : null, coverSha256: file ? "ตัวอย่าง" : null, thumb: file ? url : null, coverAspect: file ? 0.6667 : null,
+      status: st, check: st === "unchecked" ? null : { at: now - 86400 * 3, mode: "quick", result: st, summary: SUMMARY[st], spans: [] }, sha256: null, missing: false, error: null, pairs: [], linked: linked ? linkedOf(t, y, url) : [],
+    };
+  });
+  const pick = (t, y, url) => ({ path: `D:\\รูปปก\\${slug(t, y)}.jpg`, name: `${slug(t, y)}.jpg`, folder: "D:\\รูปปก", width: 1000, height: 1500, thumb: url, geo: null });
+  const REASON = ["ชื่อกับปีตรง", "ชื่อกับปีตรง", "รูปอยู่ข้างไฟล์หนัง", "เลข IMDb ตรงกัน", "ชื่อตรง ไม่มีปีในชื่อรูป"];
+  const rows = T.filter((x) => x[2]).map(([t, y, a, b, c], i) => {
+    const url = poster(t, y, a, b, c), status = i === 4 || i === 8 ? "unsure" : "sure";
+    return { id: `r${i}`, movie: `D:\\หนัง\\${t} (${y}).mkv`, title: `${t} (${y})`, hasCover: false, status, reason: status === "unsure" ? REASON[4] : REASON[i % 4], via: "auto", tall: pick(t, y, url), wide: null, derivedTall: false, candidates: status === "unsure" ? [pick(t, y, url)] : [], score: status === "unsure" ? 70 : 100, ticked: status === "sure", error: null, prev: null, conflict: null, storeOverride: null };
+  });
+  rows.push({ id: "rn", movie: "D:\\หนัง\\Paper Kites (2012).mkv", title: "Paper Kites (2012)", hasCover: false, status: "none", reason: "หาคู่ไม่เจอ", via: "auto", tall: null, wide: null, derivedTall: false, candidates: [], score: 0, ticked: false, error: null, prev: null, conflict: null, storeOverride: null });
+  const reply = () => ({ rows, imageFolders: ["D:\\รูปปก"], loose: [], scope: "nocover", waiting: rows.filter((r) => r.tall).length });
+  const images = T.filter((x) => x[2]).map(([t, y, a, b, c]) => ({ ...pick(t, y, poster(t, y, a, b, c)), used: false, error: null }));
+  const savedTone = (() => { try { return localStorage.getItem("theme-pink") || "quartz"; } catch { return "quartz"; } })();
+  const settings = { tone: savedTone, linkStores: ["beside"], folders: ["D:\\หนัง", "E:\\หนังเก่า"], rescanOnStart: false, watchFolders: true, checkSourceBefore: true, checkOutputAfter: true, outputFormat: "mkv", originalAfter: "keep", originalsFolder: "", posterFormat: "jpg", jpgQuality: 90, shrinkLargePosters: true, defaultCheck: "quick", quickCheckOnStart: false, recheckReminderDays: 30, coverSize: "m", showNames: true, showDots: true, playerPath: "", sidebarCollapsed: false, viewMode: "grid", sort: "name-asc", coverOrient: "tall", linkStore: "beside", linkBoardImages: "list", linkBoardMovies: "list" };
+  /* ---------- หน้ากราฟเสียง · คิดจากเวลา เปิดซ้ำได้รูปเดิม ซูมแล้วตรงกับภาพรวม ---------- */
+  const hash1 = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const vnoise = (x, seed) => { const i = Math.floor(x), t = x - i, u = t * t * (3 - 2 * t); return hash1(i + seed * 57) * (1 - u) + hash1(i + 1 + seed * 57) * u; };
+  const CH = { FL: [0.72, 1], FR: [0.7, 2], FC: [0.92, 3], LFE: [0.5, 4], SL: [0.34, 5], SR: [0.33, 6], BL: [0.26, 7], BR: [0.25, 8] };
+  const TRACKS = [
+    { index: 0, codec: "E-AC-3", layout: "5.1", names: ["FL", "FR", "FC", "LFE", "SL", "SR"], lang: "tha", title: "พากย์ไทย", rate: 48000, bits: null, bitrate: 640000 },
+    { index: 1, codec: "TrueHD", layout: "7.1", names: ["FL", "FR", "FC", "LFE", "BL", "BR", "SL", "SR"], lang: "eng", title: "เสียงต้นฉบับ", rate: 48000, bits: 24, bitrate: 3800000 },
+  ];
+  const STEREO = [{ index: 0, codec: "FLAC", layout: "stereo", names: ["FL", "FR"], lang: null, title: null, rate: 44100, bits: 16, bitrate: 980000 }];
+  const MI_REAL = {"text":"General\nUnique ID                                : 121752912869685385996847245379575070668 (0x5B98C210F46DC39F4CBE03C573D9BFCC)\nComplete name                            : D:\\dev\\tmp\\ชั้นข้อมูลไฟล์\\ดาวเหนือ (2023).mkv\nFormat                                   : Matroska\nFormat version                           : Version 4\nFile size                                : 16.6 MiB\nDuration                                 : 20 s 21 ms\nOverall bit rate                         : 6 962 kb/s\nFrame rate                               : 24.000 FPS\nTitle                                    : Test Movie\nWriting application                      : Lavf63.1.102\nWriting library                          : Lavf63.1.102\nErrorDetectionType                       : Per level 1\n\nVideo\nID                                       : 1\nFormat                                   : AVC\nFormat/Info                              : Advanced Video Codec\nFormat profile                           : Constrained Baseline@L3.1\nFormat settings                          : 1 Ref Frames\nFormat settings, CABAC                   : No\nFormat settings, Reference frames        : 1 frame\nCodec ID                                 : V_MPEG4/ISO/AVC\nDuration                                 : 20 s 0 ms\nWidth                                    : 1 280 pixels\nHeight                                   : 720 pixels\nDisplay aspect ratio                     : 16:9\nFrame rate mode                          : Constant\nFrame rate                               : 24.000 FPS\nColor space                              : YUV\nChroma subsampling                       : 4:2:0\nBit depth                                : 8 bits\nScan type                                : Progressive\nWriting library                          : x264 core 165 r3223 0480cb0\nEncoding settings                        : cabac=0 / ref=1 / deblock=0:0:0 / analyse=0:0 / me=dia / subme=0 / psy=1 / psy_rd=1.00:0.00 / mixed_ref=0 / me_range=16 / chroma_me=1 / trellis=0 / 8x8dct=0 / cqm=0 / deadzone=21,11 / fast_pskip=1 / chroma_qp_offset=0 / threads=18 / lookahead_threads=3 / sliced_threads=0 / nr=0 / decimate=1 / interlaced=0 / bluray_compat=0 / constrained_intra=0 / bframes=0 / weightp=0 / keyint=250 / keyint_min=24 / scenecut=0 / intra_refresh=0 / rc=crf / mbtree=0 / crf=23.0 / qcomp=0.60 / qpmin=0 / qpmax=69 / qpstep=4 / ip_ratio=1.40 / aq=0\nDefault                                  : No\nForced                                   : No\nColor range                              : Limited\n\nAudio #1\nID                                       : 2\nFormat                                   : AAC LC\nFormat/Info                              : Advanced Audio Codec Low Complexity\nCodec ID                                 : A_AAC-2\nDuration                                 : 20 s 21 ms\nChannel(s)                               : 1 channel\nChannel layout                           : M\nSampling rate                            : 48.0 kHz\nFrame rate                               : 46.875 FPS (1024 SPF)\nCompression mode                         : Lossy\nWriting library                          : Lavc63.1.102 aac\nLanguage                                 : Thai\nDefault                                  : Yes\nForced                                   : No\n\nAudio #2\nID                                       : 3\nFormat                                   : AC-3\nFormat/Info                              : Audio Coding 3\nCommercial name                          : Dolby Digital\nCodec ID                                 : A_AC3\nDuration                                 : 20 s 0 ms\nBit rate mode                            : Constant\nBit rate                                 : 384 kb/s\nChannel(s)                               : 6 channels\nChannel layout                           : L R C LFE Ls Rs\nSampling rate                            : 48.0 kHz\nFrame rate                               : 31.250 FPS (1536 SPF)\nBit depth                                : 32 bits\nCompression mode                         : Lossy\nStream size                              : 938 KiB (6%)\nWriting library                          : Lavc63.1.102 ac3\nLanguage                                 : English\nService kind                             : Complete Main\nDefault                                  : No\nForced                                   : No\nDialog Normalization                     : -31 dB\ncmixlev                                  : -4.5 dB\nsurmixlev                                : -6 dB\ndialnorm_Average                         : -31 dB\ndialnorm_Minimum                         : -31 dB\ndialnorm_Maximum                         : -31 dB\n\nText #1\nID                                       : 4\nFormat                                   : UTF-8\nCodec ID                                 : S_TEXT/UTF8\nCodec ID/Info                            : UTF-8 Plain Text\nDuration                                 : 14 s 0 ms\nWriting library                          : Lavc63.1.102 srt\nLanguage                                 : Thai\nDefault                                  : Yes\nForced                                   : No\n\nText #2\nID                                       : 5\nFormat                                   : ASS\nCodec ID                                 : S_TEXT/ASS\nCodec ID/Info                            : Advanced Sub Station Alpha\nDuration                                 : 9 s 0 ms\nCompression mode                         : Lossless\nWriting library                          : Lavc63.1.102 ass\nLanguage                                 : English\nDefault                                  : No\nForced                                   : No\n\nMenu\n00:00:00.000                             : Chapter 01\n00:00:07.000                             : Chapter 02\n00:00:14.000                             : Chapter 03","sections":[{"title":"General","kind":"general","rows":[["Unique ID","121752912869685385996847245379575070668 (0x5B98C210F46DC39F4CBE03C573D9BFCC)"],["Complete name","D:\\dev\\tmp\\ชั้นข้อมูลไฟล์\\ดาวเหนือ (2023).mkv"],["Format","Matroska"],["Format version","Version 4"],["File size","16.6 MiB"],["Duration","20 s 21 ms"],["Overall bit rate","6 962 kb/s"],["Frame rate","24.000 FPS"],["Title","Test Movie"],["Writing application","Lavf63.1.102"],["Writing library","Lavf63.1.102"],["ErrorDetectionType","Per level 1"]],"ext":null,"lang":null},{"title":"Video","kind":"video","rows":[["ID","1"],["Format","AVC"],["Format/Info","Advanced Video Codec"],["Format profile","Constrained Baseline@L3.1"],["Format settings","1 Ref Frames"],["Format settings, CABAC","No"],["Format settings, Reference frames","1 frame"],["Codec ID","V_MPEG4/ISO/AVC"],["Duration","20 s 0 ms"],["Width","1 280 pixels"],["Height","720 pixels"],["Display aspect ratio","16:9"],["Frame rate mode","Constant"],["Frame rate","24.000 FPS"],["Color space","YUV"],["Chroma subsampling","4:2:0"],["Bit depth","8 bits"],["Scan type","Progressive"],["Writing library","x264 core 165 r3223 0480cb0"],["Encoding settings","cabac=0 / ref=1 / deblock=0:0:0 / analyse=0:0 / me=dia / subme=0 / psy=1 / psy_rd=1.00:0.00 / mixed_ref=0 / me_range=16 / chroma_me=1 / trellis=0 / 8x8dct=0 / cqm=0 / deadzone=21,11 / fast_pskip=1 / chroma_qp_offset=0 / threads=18 / lookahead_threads=3 / sliced_threads=0 / nr=0 / decimate=1 / interlaced=0 / bluray_compat=0 / constrained_intra=0 / bframes=0 / weightp=0 / keyint=250 / keyint_min=24 / scenecut=0 / intra_refresh=0 / rc=crf / mbtree=0 / crf=23.0 / qcomp=0.60 / qpmin=0 / qpmax=69 / qpstep=4 / ip_ratio=1.40 / aq=0"],["Default","No"],["Forced","No"],["Color range","Limited"]],"ext":"mkv","lang":null},{"title":"Audio #1","kind":"audio","rows":[["ID","2"],["Format","AAC LC"],["Format/Info","Advanced Audio Codec Low Complexity"],["Codec ID","A_AAC-2"],["Duration","20 s 21 ms"],["Channel(s)","1 channel"],["Channel layout","M"],["Sampling rate","48.0 kHz"],["Frame rate","46.875 FPS (1024 SPF)"],["Compression mode","Lossy"],["Writing library","Lavc63.1.102 aac"],["Language","Thai"],["Default","Yes"],["Forced","No"]],"ext":"aac","lang":"th"},{"title":"Audio #2","kind":"audio","rows":[["ID","3"],["Format","AC-3"],["Format/Info","Audio Coding 3"],["Commercial name","Dolby Digital"],["Codec ID","A_AC3"],["Duration","20 s 0 ms"],["Bit rate mode","Constant"],["Bit rate","384 kb/s"],["Channel(s)","6 channels"],["Channel layout","L R C LFE Ls Rs"],["Sampling rate","48.0 kHz"],["Frame rate","31.250 FPS (1536 SPF)"],["Bit depth","32 bits"],["Compression mode","Lossy"],["Stream size","938 KiB (6%)"],["Writing library","Lavc63.1.102 ac3"],["Language","English"],["Service kind","Complete Main"],["Default","No"],["Forced","No"],["Dialog Normalization","-31 dB"],["cmixlev","-4.5 dB"],["surmixlev","-6 dB"],["dialnorm_Average","-31 dB"],["dialnorm_Minimum","-31 dB"],["dialnorm_Maximum","-31 dB"]],"ext":"ac3","lang":"en"},{"title":"Text #1","kind":"text","rows":[["ID","4"],["Format","UTF-8"],["Codec ID","S_TEXT/UTF8"],["Codec ID/Info","UTF-8 Plain Text"],["Duration","14 s 0 ms"],["Writing library","Lavc63.1.102 srt"],["Language","Thai"],["Default","Yes"],["Forced","No"]],"ext":"srt","lang":"th"},{"title":"Text #2","kind":"text","rows":[["ID","5"],["Format","ASS"],["Codec ID","S_TEXT/ASS"],["Codec ID/Info","Advanced Sub Station Alpha"],["Duration","9 s 0 ms"],["Compression mode","Lossless"],["Writing library","Lavc63.1.102 ass"],["Language","English"],["Default","No"],["Forced","No"]],"ext":"ass","lang":"en"},{"title":"Menu","kind":"menu","rows":[["00:00:00.000","Chapter 01"],["00:00:07.000","Chapter 02"],["00:00:14.000","Chapter 03"]],"ext":"xml","lang":null}]};
+  const movieOf = (p) => movies.find((m) => m.path === p);
+  const infoOf = (p) => { const m = movieOf(p); return { duration: m ? m.duration : 248, size: m ? m.size : 31000000, audioOnly: !m, tracks: m ? TRACKS : STEREO }; };
+  const SILENT = [2412, 2416];
+  const level = (t, name) => {
+    if (t > SILENT[0] && t < SILENT[1]) return 0;
+    const [g, sd] = CH[name] ?? CH.FL;
+    const scene = 0.22 + 0.78 * Math.pow(vnoise(t / 210, 11), 1.5), beat = 0.35 + 0.65 * vnoise(t / 7, sd), fine = 0.72 + 0.28 * vnoise(t * 1.7, sd + 20), hit = 0.82 + 0.18 * vnoise(t * 40, sd + 40);
+    return Math.min(0.99, g * scene * beat * fine * hit);
+  };
+  const envOf = (names, t0, t1, cols) => names.map((n) => {
+    const e = new Array(cols * 3);
+    for (let c = 0; c < cols; c++) { const t = t0 + (t1 - t0) * (c + 0.5) / cols, a = level(t, n); e[c * 3] = a; e[c * 3 + 1] = -a * (0.9 + 0.1 * vnoise(t * 2.3, 31)); e[c * 3 + 2] = a * 0.36; }
+    return e;
+  });
+  const toB64 = (u8) => { let o = ""; for (let i = 0; i < u8.length; i += 8192) o += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(o); };
+  const specOf = (names, t0, t1, cols, bins, nyq, log) => names.map((n) => {
+    const sd = (CH[n] ?? CH.FL)[1], top = n === "LFE" ? 120 : 18000, out = new Uint8Array(cols * bins);
+    for (let c = 0; c < cols; c++) {
+      const t = t0 + (t1 - t0) * (c + 0.5) / cols, a = level(t, n);
+      if (a <= 0) continue;
+      const db0 = 20 * Math.log10(a) - 6;
+      for (let b = 0; b < bins; b++) {
+        const hz = log ? 20 * Math.pow(nyq / 20, (b + 0.5) / bins) : nyq * (b + 0.5) / bins;
+        if (hz > top) continue;
+        const db = db0 - 4.2 * Math.log2(Math.max(hz, 60) / 60) + (vnoise(c * 0.7 + b * 0.31, sd) - 0.5) * 16;
+        out[c * bins + b] = Math.max(0, Math.min(255, (db + 120) / 120 * 255));
+      }
+    }
+    return toB64(out);
+  });
+  const ovCache = new Map();
+  const overviewOf = (path, track) => {
+    const k = path + "|" + track;
+    if (ovCache.has(k)) return ovCache.get(k);
+    const inf = infoOf(path), tk = inf.tracks[track] ?? inf.tracks[0], names = tk.names, duration = inf.duration, cols = 2400, specCols = 640, specBins = 128;
+    const loud = Array.from({ length: cols }, (_, c) => { const a = level(duration * (c + 0.5) / cols, "FC"); return a <= 0 ? -70 : Math.max(-70, 20 * Math.log10(a) - 8); });
+    const ov = { duration, cols, env: envOf(names, 0, duration, cols), specCols, specBins, spec: specOf(names, 0, duration, specCols, specBins, tk.rate / 2, false), loud, integrated: -24.3, lra: 14.8, truePeak: -0.6,
+      peaks: names.map((n) => 20 * Math.log10((CH[n] ?? CH.FL)[0] * 0.94)), rms: names.map((n) => 20 * Math.log10((CH[n] ?? CH.FL)[0] * 0.11)), clips: names.map(() => 0), silences: duration > SILENT[1] ? [SILENT] : [], readTo: duration };
+    ovCache.set(k, ov);
+    return ov;
+  };
+  const GRAPH = {
+    graph_info: (a) => infoOf(a.path),
+    graph_overview: (a) => overviewOf(a.path, a.track),
+    // เสียงสำหรับเล่นในหน้ากราฟ (BUGS ข้อ 163.4) โทน 440 Hz ทุกช่อง ช่องหลังเบากว่าช่องหน้า แถบวัดระดับแต่ละช่องจึงต่างกัน · ถึงท้ายไฟล์ได้ก้อนสั้น
+    graph_pcm: (a) => { const d = infoOf(a.path).duration, n = Math.max(1, Math.min(8, a.ch)), fr = Math.max(0, Math.round(Math.min(a.dur, d - a.t0) * 48000)), b = new ArrayBuffer(fr * n * 2), v = new DataView(b);
+      for (let i = 0; i < fr; i++) { const x = Math.sin(2 * Math.PI * 440 * (a.t0 + i / 48000)); for (let k = 0; k < n; k++) v.setInt16((i * n + k) * 2, Math.round(x * 32767 * (0.7 / (k + 1))), true); }
+      window.__pcmCalls = (window.__pcmCalls ?? 0) + 1; return b; },
+    graph_window: (a) => { a = { ...a, ...a.req }; const tk = infoOf(a.path).tracks[a.track] ?? infoOf(a.path).tracks[0]; return { t0: a.t0, t1: a.t1, cols: a.cols, env: envOf(tk.names, a.t0, a.t1, a.cols), bins: a.bins, spec: specOf(tk.names, a.t0, a.t1, a.cols, a.bins, tk.rate / 2, a.log) }; },
+    graph_psd: (a) => { const rate = (infoOf(a.path).tracks[a.track] ?? infoOf(a.path).tracks[0]).rate, N = a.size / 2 + 1, count = a.series.length + (a.ms ? 2 : 0); return { size: a.size, rate, db: Array.from({ length: count }, (_, k) => Array.from({ length: N }, (_, i) => { const hz = i * rate / a.size; return hz > 18000 ? -118 + hash1(i + k) * 2 : -22 - k * 2.5 - 5.2 * Math.log2(Math.max(hz, 45) / 45) + (vnoise(i * 0.05, k + 2) - 0.5) * 7; })) }; },
+    graph_cancel: () => null,
+  };
+  const enc = (name, codecs, version, source = "bundled") => ({ name, codecs, source, version, ok: source !== "missing", problem: null, dir: "" });
+  const CMDS = { opus: "opusenc --bitrate 256 --vbr เสียง.wav เสียง.opus", aac: "qaac64 --tvbr 91 --quality 2 เสียง.wav -o เสียง.m4a", mp3: "lame -V 2 --vbr-new เสียง.wav เสียง.mp3", ac3: "ffmpeg -i เสียง.wav -c:a ac3 -b:a 640k เสียง.ac3", flac: "flac -5 --threads=4 --verify -o เสียง.flac เสียง.wav", wv: "wavpack -h -x4 เสียง.wav -o เสียง.wv", ape: "MACDll64 เสียง.wav เสียง.ape ระดับ Normal", tak: "Takc -e -p2 -v เสียง.wav เสียง.tak" };
+  /* หน้าเสียงและซับ ข้อมูลตัวอย่างหนังที่เปิด */
+  const trackOf = (src, ff, kind, codec, lang, name, extra) => ({ src, tid: ff, ff, kind, codec, profile: null, lang, name, default: ff <= 1, forced: false, channels: null, layout: null, rate: null, bits: null, bitrate: null, width: null, height: null, fps: null, duration: 5400, bytes: null, frames: null, mp4: "ok", why: null, charset: null, delay: 0, keep: true, inMovie: true, ...extra });
+  const mergeMovie = (p) => { const m = movieOf(p) ?? movies[0]; return { path: m.path, name: m.name, ext: "mkv", size: m.size, duration: m.duration, free: 512e9, drive: "D:", mp4Ok: true, attachments: m.hasCover ? [{ id: 1, name: "cover.jpg", mime: "image/jpeg", size: 412000 }] : [], tracks: [
+    trackOf(m.path, 0, "video", "hevc", "und", "", { width: 3840, height: 2160, fps: 23.976, frames: 129000, bitrate: 6900000 }),
+    trackOf(m.path, 1, "audio", "eac3", "tha", "พากย์ไทย", { channels: 6, layout: "5.1", rate: 48000, bitrate: 640000 }),
+    trackOf(m.path, 2, "audio", "truehd", "eng", "เสียงต้นฉบับ", { channels: 8, layout: "7.1", rate: 48000, bits: 24, bitrate: 3800000, mp4: "no", why: "MP4 ใส่ TrueHD ไม่ได้" }),
+    trackOf(m.path, 3, "subtitle", "subrip", "tha", "ซับไทย", { mp4: "style", why: "ซับข้อความแปลงเป็นแบบ MP4", charset: "UTF-8" }),
+    trackOf(m.path, 4, "subtitle", "subrip", "eng", "English", { mp4: "style", why: "ซับข้อความแปลงเป็นแบบ MP4", charset: "UTF-8" }),
+  ] }; };
+  // ซับตัวอย่างของหน้าซับไตเติล 40 บรรทัด เวลาเรียงต่อกัน มีบรรทัดยาวที่อ่านไม่ทันกับบรรทัดเวลาซ้อนให้เห็นป้ายเตือน
+  const SUB_LINES = ["เราต้องออกเดินทางก่อนฟ้าสาง", "ทางเหนือมีพายุเข้ามาแล้ว", "นายแน่ใจเหรอว่าดาวดวงนั้นยังอยู่ที่เดิม", "ไม่มีใครแน่ใจอะไรทั้งนั้นแหละ", "แต่เราไม่มีทางเลือกอื่น", "เก็บของเท่าที่จำเป็นพอ", "ตะเกียงล่ะ", "อยู่ในกระเป๋าใบเล็ก", "ถ้าหลงทางเราจะทำยังไง", "มองหาดาวเหนือ มันไม่เคยหลอกใคร", "พ่อเคยพูดแบบนี้เหมือนกัน", "แล้วพ่อหาทางกลับบ้านเจอไหม", "เจอสิ ทุกครั้งเลย", "ระวังทางลาดข้างหน้า หินมันลื่นมากโดยเฉพาะหลังฝนตกแบบนี้ ค่อย ๆ ก้าวนะ", "เสียงอะไรน่ะ", "แค่ลมพัดผ่านช่องเขา", "เราใกล้ถึงแล้วใช่ไหม", "อีกไม่ไกลแล้ว", "ฉันเหนื่อยมากเลย", "พักตรงนี้สักครู่ก็ได้", "ดูสิ ท้องฟ้าเปิดแล้ว", "นั่นไง ดาวเหนือ", "มันสว่างกว่าที่คิดไว้อีก", "เราต้องเดินตามมันไปทางนั้น", "แล้วหมู่บ้านล่ะ อยู่ตรงไหน", "เลยสันเขานั่นไป", "ถ้าไปถึงก่อนเที่ยงคืนจะดีมาก", "งั้นรีบไปกันเถอะ", "ขอบคุณที่มาด้วยกันนะ", "ไม่ต้องขอบคุณหรอก", "เราเป็นเพื่อนกันนี่", "ไฟข้างหน้านั่นใช่หมู่บ้านไหม", "ใช่ เราถึงแล้ว", "มีคนรอเราอยู่ด้วย", "แม่!", "ลูกกลับมาแล้ว", "แม่รู้ว่าลูกต้องกลับมา", "เพราะดาวดวงนั้นพาเรามา", "มันจะอยู่ตรงนั้นตลอดไป", "จบ"];
+  const SUBS = (() => {
+    let t = 1.0;
+    const cues = SUB_LINES.map((text, i) => { const len = text.length > 60 ? 2.2 : 1.6 + (text.length % 5) * 0.4; const c = { n: i + 1, start: +(i === 21 ? t - 0.4 : t).toFixed(2), end: +(t + len).toFixed(2), text }; t += len + 0.6 + (i % 4) * 0.3; return c; });
+    const ts = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${x.toFixed(3).padStart(6, "0").replace(".", ",")}`; };
+    const raw = cues.map((c) => `${c.n}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`).join("\n");
+    return { raw, kind: "srt", charset: "UTF-8", cues };
+  })();
+  /* หน้าแก้ซับ (แผนหน้าแก้ซับ ขั้น 10 อัปเดตมอคอัปให้เหมือนของจริง) · หนังตัวอย่าง ฉากตัด (2025).mkv ยาว 150 วินาที 24 เฟรมต่อวินาที
+     มีซับ ASS ครบทุกช่อง (บรรทัดจาก SUB_LINES สไตล์ 3 ตัว) กับซับ SRT · ภาพทีละเฟรมกับคลื่นเสียงเป็นภาพจำลอง · พิมพ์แก้ในแบบ notepad ไม่ได้ในมอคอัป */
+  const SE_DUR = 150, SE_FPS = 24;
+  const seMovie = (p) => ({ path: p, name: String(p).split("\\").pop(), ext: "mkv", size: 48e6, duration: SE_DUR, free: 512e9, drive: "D:", mp4Ok: true, attachments: [], tracks: [
+    trackOf(p, 0, "video", "h264", "und", "", { width: 1280, height: 720, fps: SE_FPS, frames: SE_DUR * SE_FPS, bitrate: 2400000, duration: SE_DUR }),
+    trackOf(p, 1, "audio", "aac", "tha", "", { channels: 2, layout: "stereo", rate: 48000, bitrate: 160000, duration: SE_DUR }),
+    trackOf(p, 2, "subtitle", "ass", "tha", "ครบทุกช่อง", { mp4: "no", why: "MP4 ใส่ซับ ASS ไม่ได้", charset: "UTF-8", duration: SE_DUR }),
+    trackOf(p, 3, "subtitle", "subrip", "tha", "แท็ก SRT", { default: false, mp4: "style", why: "ซับข้อความแปลงเป็นแบบ MP4", charset: "UTF-8", duration: SE_DUR }),
+  ] });
+  const SE_SFMT = ["Name", "Fontname", "Fontsize", "PrimaryColour", "SecondaryColour", "OutlineColour", "BackColour", "Bold", "Italic", "Underline", "StrikeOut", "ScaleX", "ScaleY", "Spacing", "Angle", "BorderStyle", "Outline", "Shadow", "Alignment", "MarginL", "MarginR", "MarginV", "Encoding"];
+  const SE_EFMT = ["Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"];
+  const seLine = (t) => ({ k: "line", t, e: "\r\n" });
+  const seDoc = (path, ass) => {
+    const ev = (c, i, extra) => ({ id: 10 + i, comment: false, layer: 0, start: Math.round(c.start * 1000), end: Math.round(c.end * 1000), style: "Default", actor: "", marginL: 0, marginR: 0, marginV: 0, effect: "", text: c.text, ident: ass ? null : String(i + 1), suffix: "", pre: [], raw: [], ...extra });
+    if (!ass) return { kind: "srt", enc: { charset: "UTF-8", bom: true }, eol: "\r\n", exact: true, bad: 0, renumber: false, skeleton: [], styleFormat: [], eventFormat: [], styles: [], source: { path, inMovie: true, size: 0, mtime: 0 },
+      events: SUBS.cues.map((c, i) => ev(c, i, {})) };
+    const styles = [
+      ["Default", "Sarabun", "52", "&H00FFFFFF", "&H000000FF", "&H00000000", "&H80000000", "0", "0", "0", "0", "100", "100", "0", "0", "1", "2.5", "1", "2", "40", "40", "36", "222"],
+      ["ป้ายในฉาก", "Arial", "40", "&H0000E0FF", "&H000000FF", "&H00202020", "&H00000000", "-1", "0", "0", "0", "100", "100", "0", "0", "1", "1.5", "0", "8", "20", "20", "20", "1"],
+      ["Song", "Leelawadee UI", "44", "&H00F0C0FF", "&H00FFFFFF", "&H00400040", "&H64000000", "0", "-1", "0", "0", "95", "100", "0", "0", "3", "1", "0", "2", "60", "60", "50", "222"],
+    ].map((fields, i) => ({ id: i + 1, fields, pre: [], raw: [] }));
+    // ตัวละครสลับสองคน บรรทัดท้ายเป็นเพลง มีป้ายในฉากซ้อนบนเลเยอร์ 1 และบรรทัดความคิดเห็นหนึ่งบรรทัด ให้ตารางมีของครบแบบไฟล์จริง
+    const events = SUBS.cues.map((c, i) => ev(c, i, { actor: i % 2 ? "เหนือ" : "ดาว", style: i >= 36 ? "Song" : "Default", text: i === 3 ? `{\\i1}${c.text}{\\i0}` : c.text }));
+    events.splice(5, 0, { ...ev({ start: 12, end: 16, text: "{\\pos(640,90)}หมู่บ้านดาวเหนือ" }, 90, {}), layer: 1, style: "ป้ายในฉาก" });
+    events.unshift({ ...ev({ start: 0, end: 1, text: "ตรวจคำแปลอีกรอบก่อนส่ง" }, 91, {}), comment: true });
+    const skeleton = ["[Script Info]", "; มอคอัปหน้าแก้ซับ ข้อมูลตัวอย่าง", "Title: ดาวเหนือ", "ScriptType: v4.00+", "WrapStyle: 0", "ScaledBorderAndShadow: yes", "PlayResX: 1280", "PlayResY: 720", "", "[V4+ Styles]", `Format: ${SE_SFMT.join(", ")}`].map(seLine)
+      .concat([{ k: "styles" }], ["", "[Events]", `Format: ${SE_EFMT.join(", ")}`].map(seLine), [{ k: "events" }]);
+    return { kind: "ass", enc: { charset: "UTF-8", bom: true }, eol: "\r\n", exact: true, bad: 0, renumber: false, skeleton, styleFormat: SE_SFMT, eventFormat: SE_EFMT, styles, events, source: { path, inMovie: true, size: 0, mtime: 0 } };
+  };
+  const seTime = (ms) => { const t = Math.max(0, Math.round(ms / 10)); return `${Math.floor(t / 360000)}:${String(Math.floor(t / 6000) % 60).padStart(2, "0")}:${String(Math.floor(t / 100) % 60).padStart(2, "0")}.${String(t % 100).padStart(2, "0")}`; };
+  const seSrtTime = (ms) => seTime(ms).replace(/^(\d+):/, (m, h) => String(h).padStart(2, "0") + ":").replace(/\.(\d\d)$/, ",$10");
+  // ข้อความทั้งไฟล์แบบที่ subdoc_render เขียน (แบบ notepad ของมอคอัป)
+  const seRender = (d) => d.kind === "ass"
+    ? d.skeleton.map((x) => x.k === "line" ? x.t + x.e : x.k === "styles" ? d.styles.map((s) => `Style: ${s.fields.join(",")}\r\n`).join("") : d.events.map((e) => `${e.comment ? "Comment" : "Dialogue"}: ${e.layer},${seTime(e.start)},${seTime(e.end)},${e.style},${e.actor},${e.marginL},${e.marginR},${e.marginV},${e.effect},${e.text}\r\n`).join("")).join("")
+    : d.events.map((e, i) => `${i + 1}\r\n${seSrtTime(e.start)} --> ${seSrtTime(e.end)}\r\n${e.text.replace(/\n/g, "\r\n")}\r\n`).join("\r\n");
+  const seFrame = (ms, h) => { const k = Math.floor(ms / 4000) % 6, P = [["ดาวเหนือ", "#0f2747", "#1e5a7a", "#7fc1c4"], ["ทางขึ้นเขา", "#0b3a42", "#147a78", "#e0b44c"], ["หมอก", "#23303b", "#51707f", "#d9e2e2"], ["ค่ำคืน", "#0a1230", "#22358a", "#f0a640"], ["กองไฟ", "#2a0a06", "#a3320f", "#f2a23a"], ["หมู่บ้าน", "#0d3550", "#2f8fc0", "#d5eef5"]][k]; return poster(P[0], "", P[1], P[2], P[3], Math.round(h * 16 / 9), h); };
+  const SE_PATH = (p) => String(p).includes("ฉากตัด");
+
+  /* มอคอัประบบ OCR ซับรูป (BUGS ข้อ 143) · หนังตัวอย่าง ซับรูปตัวอย่าง (2024).mkv มีซับ PGS ภาษาอังกฤษ 36 ภาพ
+     ภาพซับวาดในหน้าเองด้วย canvas ตัวขาวขอบดำแบบซับ Blu-ray ข้อความแคลร์แต่งเอง ไม่ใช้ภาพหรือบทจากหนังจริง (repo สาธารณะ · รุ่นแรกมีบทจากซับที่ใช้เทส แก้ก่อน commit 16 พ.ย. 2569)
+     บรรทัดที่มี top คือป้ายบนจอ (ชื่อสถานที่ ชื่อตัวละคร) ขึ้นพร้อมบทพูดล่างจอในภาพเดียวกัน · ตัวเอียงเขียนด้วยแท็ก i */
+  const OCR_PATH = (p) => String(p).includes("ซับรูป");
+  const OCR_SRC = [
+    ["Good morning, everyone."], ["We're live from Rōdan Station", "for the early report."], ["Trains are running on time today.", null, "Rōdan Station"],
+    ["I didn't know it was that late."], ["I... I see."], ["<i>Three weeks earlier</i>"], ["Have you been to the north district?", "It's quieter there."], ["Not once."],
+    ["This street never ends.", null, "Kōbe Street", "right"], ["I see..."], ["Thanks for the coffee."], ["The new clerk starts", "at the harbor office today."],
+    ["It's too sudden."], ["A surprise visit only works as a surprise."], ["Who knows?"], ["I'll take the early train tomorrow.", null, "<i>Harbor Records Office</i>"],
+    ["Huh?"], ["I'm supposed to meet a friend tonight."], ["Is something wrong?"], ["No."], ["That's an interesting rumor."], ["A naïve café owner in such quiet times?"],
+    ["Well, then..."], ["The river has been rising all week."], ["I wonder if that's another one."], ["It's nearly half past six."], ["You didn't know?"],
+    ["I thought she was speaking", "for the whole committee."], ["Sorry to keep you waiting."], ["Take care."], ["Hello, Mira."], ["Oh, hello..."], ["Checking the ledgers again?"],
+    ["Yes."], ["Those two never agree on anything."], ["<i>Next Episode:</i>", "<i>\"The Lantern by the Pier\"</i>"],
+  ];
+  const OCR_SAMPLE = (() => {
+    const CW = 1920, CH = 1080, FS = 54, LH = 66;
+    const strip = (s) => s.replace(/<\/?i>/g, ""), isIt = (s) => /^<i>.*<\/i>$/.test(s);
+    let t = 5.0;
+    const cues = OCR_SRC.map((r, i) => {
+      const [a, b, top, side] = r, lines = [a, b].filter((x) => x != null);
+      const len = 1.4 + strip(lines.join(" ")).length * 0.045;
+      const c = { n: i + 1, start: +t.toFixed(3), end: +(t + len).toFixed(3), lines, top: top ?? null, side: side ?? "center" };
+      t += len + 0.5 + (i % 3) * 0.4;
+      return c;
+    });
+    const draw = (c) => {
+      // ส่วนล่างจอ บรรทัดกลางจอ ขอบล่างที่ 1000 · ป้ายบนจอที่ 70 กลางหรือชิดขวา
+      const parts = [];
+      const mc = document.createElement("canvas").getContext("2d");
+      const font = (it) => `${it ? "italic " : ""}600 ${FS}px "Segoe UI", Arial, sans-serif`;
+      const measure = (s) => { mc.font = font(isIt(s)); return Math.ceil(mc.measureText(strip(s)).width); };
+      c.lines.forEach((s, k) => { const w = measure(s); parts.push({ s, x: Math.round((CW - w) / 2), y: 1000 - (c.lines.length - k) * LH, w }); });
+      if (c.top) { const w = measure(c.top); parts.push({ s: c.top, x: c.side === "right" ? CW - 90 - w : Math.round((CW - w) / 2), y: 62, w }); }
+      const x0 = Math.min(...parts.map((p) => p.x)) - 8, y0 = Math.min(...parts.map((p) => p.y)) - 6;
+      const x1 = Math.max(...parts.map((p) => p.x + p.w)) + 8, y1 = Math.max(...parts.map((p) => p.y)) + LH + 4;
+      const cv = document.createElement("canvas"); cv.width = x1 - x0; cv.height = y1 - y0;
+      const g = cv.getContext("2d");
+      g.lineJoin = "round"; g.textBaseline = "top";
+      for (const p of parts) { g.font = font(isIt(p.s)); g.lineWidth = 7; g.strokeStyle = "#101010"; g.strokeText(strip(p.s), p.x - x0, p.y - y0 + 6); g.fillStyle = "#f1f1f1"; g.fillText(strip(p.s), p.x - x0, p.y - y0 + 6); }
+      // ภาพแบบชิดกันสำหรับตารางของหน้า OCR · ตัดพื้นใสระหว่างป้ายบนจอกับบทพูดล่างจอออก วางทุกบรรทัดซ้อนกัน (ตัวอ่านก็อ่านทีละบรรทัดแบบนี้)
+      const order = [...parts].sort((a, b) => a.y - b.y), lw = Math.max(...parts.map((p) => p.w)) + 16;
+      const lc = document.createElement("canvas"); lc.width = lw; lc.height = order.length * LH + 6;
+      const lg = lc.getContext("2d"); lg.lineJoin = "round"; lg.textBaseline = "top";
+      order.forEach((p, k) => { lg.font = font(isIt(p.s)); lg.lineWidth = 7; lg.strokeStyle = "#101010"; lg.strokeText(strip(p.s), (lw - p.w) / 2, k * LH + 8); lg.fillStyle = "#f1f1f1"; lg.fillText(strip(p.s), (lw - p.w) / 2, k * LH + 8); });
+      return { n: c.n, start: c.start, end: c.end, w: cv.width, h: cv.height, canvas: [CW, CH], at: [x0, y0], png: cv.toDataURL("image/png"), line: lc.toDataURL("image/png") };
+    };
+    let imgs = null;
+    const all = () => (imgs ??= cues.map(draw));
+    return { cues, all };
+  })();
+  window.__ocrSample = OCR_SAMPLE;
+  const ocrMovie = (p) => ({ path: p, name: String(p).split("\\").pop(), ext: "mkv", size: 5.2e9, duration: 1440, free: 512e9, drive: "D:", mp4Ok: false, attachments: [], tracks: [
+    trackOf(p, 0, "video", "h264", "und", "", { width: 1920, height: 1080, fps: 23.976, frames: 34500, bitrate: 8400000, duration: 1440 }),
+    trackOf(p, 1, "audio", "flac", "jpn", "", { channels: 2, layout: "stereo", rate: 48000, bits: 24, duration: 1440 }),
+    trackOf(p, 2, "subtitle", "hdmv_pgs_subtitle", "eng", "English", { mp4: "no", why: "MP4 ใส่ซับ PGS ไม่ได้", duration: 1440 }),
+  ] });
+
+  const _pc = { chosen: false, prev: false }; // สถานะรูปที่กดใช้ของหน้าใส่โปสเตอร์ (poster_open poster_render poster_restore)
+  const FX = {
+    ...GRAPH,
+    merge_inspect: (a) => (OCR_PATH(a.path) ? ocrMovie(a.path) : SE_PATH(a.path) ? seMovie(a.path) : mergeMovie(a.path)),
+    sub_images: (a) => { const all = OCR_SAMPLE.all(), off = Math.round(a.page * a.per); return { total: all.length, items: all.slice(off, off + a.per) }; },
+    sub_image_times: () => OCR_SAMPLE.all().map(({ png, ...x }) => ({ ...x, png: "" })),
+    sub_images_cancel: () => null,
+    subdoc_open: (a) => seDoc(a.path, a.tid === 2),
+    subdoc_render: (a) => seRender(a.doc),
+    subdoc_set_dirty: () => null, subdoc_autosaves: () => [], subdoc_autosave: () => null,
+    font_families: () => ["Sarabun", "Tahoma", "Leelawadee UI", "Arial", "Segoe UI", "Noto Sans Thai", "Cordia New", "Angsana New"],
+    vid_table: (a) => ({ key: "mock", times: Array.from({ length: SE_DUR * SE_FPS }, (_, i) => Math.round(i * 1000 / SE_FPS)), keys: Array.from({ length: Math.ceil(SE_DUR * SE_FPS / 96) }, (_, i) => i * 96), base: 0, start: 0, w: 1280, h: 720, sar: "1:1", dar: "16:9", codec: "h264", rate: "24/1", fps: SE_FPS, duration: SE_DUR, partial: false }),
+    vid_frames: (a) => Array.from({ length: a.count }, (_, i) => seFrame((a.ss + i / SE_FPS) * 1000, a.h)),
+    sub_peaks: (a) => Array.from({ length: a.cols }, (_, i) => { const t = a.t0 + (a.t1 - a.t0) * i / a.cols; const inCue = SUBS.cues.some((c) => t >= c.start && t <= c.end); return inCue ? 0.3 + 0.55 * hash1(i * 7 + Math.floor(t * 10)) : 0.03 + 0.07 * hash1(i * 3 + 1); }),
+    sub_pcm: () => new ArrayBuffer(0),
+    // หน้าซับไตเติลกับตัวดูซับ (มอคอัปหน้าแก้ซับ BUGS ข้อ 109) · ซับตัวอย่าง 40 บรรทัด ภาพหนังกับคลื่นเสียงจำลอง
+    merge_add_file: (a) => ({ path: a.path, name: String(a.path).split("\\").pop(), ext: "srt", size: 48000, tracks: [trackOf(a.path, 0, "subtitle", "subrip", "tha", "", { charset: "UTF-8", inMovie: false })], delayFromName: null, langFromName: "tha", longerBy: null, notes: [], fonts: [] }),
+    sub_text: () => SUBS,
+    sub_frame: (a) => { const k = Math.floor(a.t / 20) % 6, P = [["ดาวเหนือ", "#0f2747", "#1e5a7a", "#7fc1c4"], ["Harbor Lights", "#0b3a42", "#147a78", "#e0b44c"], ["เมืองในหมอก", "#23303b", "#51707f", "#d9e2e2"], ["Night Bus", "#0a1230", "#22358a", "#f0a640"], ["Ember", "#2a0a06", "#a3320f", "#f2a23a"], ["ลมหนาว", "#0d3550", "#2f8fc0", "#d5eef5"]][k]; return poster(P[0], "", P[1], P[2], P[3], 1280, 720); },
+    sub_wave: (a) => Array.from({ length: a.cols }, (_, i) => { const t = a.t0 + (a.t1 - a.t0) * i / a.cols; const inCue = SUBS.cues.some((c) => t >= c.start && t <= c.end); return (inCue ? 0.35 + 0.5 * hash1(i * 7 + 3) : 0.04 + 0.08 * hash1(i * 3 + 1)); }),
+    merge_cover_drop: () => null,
+    convert_cover: () => null,
+    // โฟลเดอร์ที่ลากมาขยายเป็นไฟล์ (AUDIT ข้อ 115) · ระบบจำลองไม่มีดิสก์ ส่งต่อตามเดิม
+    convert_expand: (a) => a.paths,
+    graph_exist: (a) => a.paths.map(() => true),
+    set_rating: (a) => { const m = movies.find((x) => x.id === a.id); if (m) m.rating = a.stars; return m; },
+    set_frame_like: (a) => { const m = movies.find((x) => x.id === a.id); if (!m) throw "หาหนังในคลังไม่เจอ"; const was = (m.likes ?? []).find((l) => l.n === a.n)?.at; m.likes = (m.likes ?? []).filter((l) => l.n !== a.n); if (a.on) m.likes.push({ n: a.n, ms: a.ms, at: window.__noAt ? undefined : was ?? Date.now() }); /* จดเวลาที่กดแบบ toggle_like ของจริง BUGS ข้อ 202.5 · __noAt จำลองข้อมูลก่อนโปรแกรมจดวันที่ */ m.likes.sort((x, y) => x.n - y.n); if (!m.likes.length) delete m.likes; setTimeout(() => window.__emit("movie-updated", structuredClone(m)), 0); return m; },
+    // เปิดเล่นด้วยโปรแกรมที่เลือกจากเมนูคลิกขวา (BUGS ข้อ 164.5) จดไว้ให้ตัวตรวจอ่าน
+    play_movie_with: (a) => { window.__playedWith = a; return null; },
+    list_players: () => ({ players: [{ path: "C:\\Program Files (x86)\\K-Lite Codec Pack\\MPC-HC64\\mpc-hc64.exe", name: "MPC-HC", exists: true, added: false, isDefault: true }, { path: "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe", name: "VLC", exists: true, added: false, isDefault: false }], systemDefault: false }),
+    movie_frame: (a) => { const hit = T.find(([t, y, c]) => c && String(a.path).includes(slug(t, y))) ?? T[0]; const [t, y, c1, c2, c3] = hit; return poster(t, y, c1, c2, c3, 1280, 720); },
+    convert_one: (a) => ({ out: String(a.req.path).replace(/\.[^.]+$/, ".opus"), size: 5200000, srcSize: 31000000, tags: 1, cover: false, notes: [], tool: "opusenc", cmd: "opusenc --bitrate 160 เพลงตัวอย่าง.flac เพลงตัวอย่าง.opus", secs: 3.2 }),
+    merge_cover_preview: (a) => { const hit = T.find(([t, y, c]) => c && String(a.path).includes(slug(t, y))) ?? T[0]; const [t, y, c1, c2, c3] = hit; const land = a.slot === "cover_land"; const w = land ? 1920 : 1000, h = land ? 1080 : 1500; return { preview: poster(t, y, c1, c2, c3, w, h), width: w, height: h, bytes: 412000 }; },
+    convert_probe: (a) => ({ path: a.path, name: String(a.path).split("\\").pop(), size: 31000000, duration: 248, audioOnly: true, stream: 0, codec: "flac", profile: "", layout: "stereo", channels: 2, rate: 44100, bits: 16, bitrate: 980000, tags: [{ key: "TITLE", value: "เพลงตัวอย่าง" }], tagsInStream: false, cover: null }),
+    // ผล MediaInfo จริงของไฟล์ทดสอบ test-media ดาวเหนือ (2023).mkv ดึงจากโปรแกรม 12 พ.ย. 2569 · เปลี่ยนที่อยู่ไฟล์เป็นเรื่องที่เปิด
+    media_info: (x) => { const src = "D:\\dev\\tmp\\ชั้นข้อมูลไฟล์\\ดาวเหนือ (2023).mkv"; const r = JSON.parse(JSON.stringify(MI_REAL)); const swap = (v) => String(v).split(src).join(x.path); r.sections.forEach((c) => { c.rows = c.rows.map(([k, v]) => [k, swap(v)]); }); r.text = swap(r.text); return r; },
+    encode_preview: (a) => ({ steps: [], piped: false, text: CMDS[a.spec?.codec] ?? CMDS.flac, note: "" }),
+    poster_view: (a) => { const hit = T.find(([t, y, c]) => c && String(a.path).includes(slug(t, y))) ?? T[0]; const [t, y, c1, c2, c3] = hit; return { preview: poster(t, y, c1, c2, c3, 2000, 3000), width: 2000, height: 3000, fileSize: 1840000, ext: "jpg" }; },
+    get_settings: () => ({ settings, loadedFrom: "file" }),
+    set_settings: (a) => { if (a.patch.tone) { try { localStorage.setItem("theme-pink", a.patch.tone); } catch { /* ไม่จำก็ได้ */ } } return Object.assign(settings, a.patch); },
+    // เปลี่ยนชื่อหนังในระบบจำลอง (หน้าต่างเปลี่ยนชื่อของหน้าดูหนังกับหน้าเฟรม BUGS ข้อ 170.5 ①) · ชื่อ ชน ใช้ไม่ได้
+    check_rename: (a) => (/ชน/.test(a.stem) ? { kind: "duplicate", title: "มีไฟล์ชื่อนี้อยู่แล้ว", detail: null } : null),
+    rename_movie: (a) => { const m = movies.find((x) => x.id === a.id); if (!m) throw { kind: "missing", title: "ไม่เจอเรื่องนี้ในชั้น", detail: null }; const ext = m.path.slice(m.path.lastIndexOf(".")); m.path = m.path.slice(0, m.path.lastIndexOf("\\") + 1) + a.stem + ext; m.name = a.stem; setTimeout(() => window.__emit("movie-updated", structuredClone(m)), 0); return structuredClone(m); },
+    get_library: () => ({ movies, folders: [{ path: "D:\\หนัง", ok: true, count: 12, error: null }, { path: "E:\\หนังเก่า", ok: true, count: 2, error: null }], scanning: false }),
+    check_tools: () => [["mkvmerge", "mkvmerge v103.0 ('The Darkness') 64-bit"], ["mkvextract", "mkvextract v103.0 ('The Darkness') 64-bit"], ["mkvpropedit", "mkvpropedit v103.0 ('The Darkness') 64-bit"], ["ffmpeg", "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"], ["ffprobe", "ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers"], ["MediaInfo", "MediaInfo Command line, MediaInfoLib - v26.10"]].map(([name, version]) => ({ name, ok: true, version })),
+    check_icaros: () => false, running_jobs: () => 0, check_running: () => false, extract_running: () => false, hash_running: () => false, convert_running: () => false,
+    encoders_status: () => [enc("flac", "FLAC", "1.5.0"), enc("opusenc", "Opus", "0.2-52 (libopus 1.6.1)"), enc("lame", "MP3", "4.1"), enc("wavpack", "WavPack", "5.9.0"), enc("MACDll64", "Monkey's Audio · หน้าแปลงเสียง", "13.50"), enc("Takc", "TAK · หน้าแปลงเสียง", "2.3.3"), enc("qaac", "AAC ของ Apple", null, "missing"), enc("fdkaac", "AAC ของ Fraunhofer", null, "missing")],
+    encoders_user_dir: () => "C:\\Users\\ชื่อผู้ใช้\\AppData\\Local\\ชั้นหนัง\\ตัวแปลงที่ใส่เอง",
+    graph_cache_info: () => ({ files: 12, bytes: 88080384 }),
+    link_state: reply, link_images: () => images, link_add_images: reply, link_auto: () => ({ images: images.length, sure: 9, unsure: 2, none: 1, tall: 11, wide: 0, reply: reply() }), link_row_update: reply, link_set_crop: reply, link_undo: reply, link_pair: reply, link_open_row: reply, link_remove_images: reply, link_titles: (a) => (a.paths ?? []).map((p) => p.split("\\").pop()), link_is_dir: (a) => (a.paths ?? []).map(() => false), scan_library: () => null,
+    extract_default_folder: () => "D:\\หนัง",
+    // ระบบจำลองหน้าโปรแกรมบนเว็บ (แผนแบ่งไฟล์ขั้น 0) คำสั่งที่หน้าเรียกตอนเปิดแต่ยังไม่มีข้อมูลตัวอย่าง
+    drive_space: (a) => [{ root: "C:\\", total: 256e9, free: 18e9, folders: [], app: true }, { root: "D:\\", total: 1e12, free: 412e9, folders: a.folders ?? [], app: false }],
+    mpv_available: () => true,
+    // หน้า OCR ซับรูป ใช้ภาพซับตัวอย่างชุดเดียวกับ sub_images
+    ocr_paddle_langs: () => [["en", "English", 0], ["japan", "日本語 Japanese", 0], ["ch", "中文 Chinese", 0], ["th", "ไทย Thai", 0], ["korean", "한국어 Korean", 12.4], ["latin", "Latin", 8.1]].map(([code, name, mb]) => ({ code, name, mb, have: mb === 0 })),
+    ocr_tess_langs: () => [{ code: "eng", name: "English", have: "bundled" }, { code: "tha", name: "Thai", have: "bundled" }, { code: "jpn", name: "Japanese", have: "" }],
+    ocr_dbs: () => ({ nocr: ["Latin"], binary: ["Latin"], own: [] }),
+    ocr_export_formats: () => [{ id: "srt", name: "SubRip", ext: ".srt" }, { id: "ass", name: "Advanced Sub Station Alpha", ext: ".ass" }, { id: "vtt", name: "WebVTT", ext: ".vtt" }],
+    ocr_source: () => ({ kind: "pgs", items: OCR_SAMPLE.all().map(({ png, line, ...x }) => ({ ...x, forced: false, an: 2 })) }),
+    sub_overlay: () => "",
+    subdoc_free_name: (a) => String(a.path),
+    imgsub_tools: () => ({ bdsupOk: true, seconvOk: true }),
+    imgsub_preview: (a) => { const all = OCR_SAMPLE.all(), i = Math.min(a.index ?? 0, all.length - 1), c = all[i]; return { total: all.length, index: i, w: c.canvas[0], h: c.canvas[1], start: c.start, end: c.end, forced: false, graphics: [{ png: c.png, x: c.at[0], y: c.at[1], w: c.w, h: c.h }], warnings: [] }; },
+    extract_info: () => ({ mkv: true, tags: true, chapters: true, delays: [0, 0, 0, 0] }),
+    drive_free: () => ({ free: 412e9, drive: "D" }),
+    audio_codec_detail: (a) => infoOf(a.path).tracks.map((t) => t.codec === "E-AC-3" ? "E-AC-3 (Dolby Digital Plus)" : t.codec === "TrueHD" ? "MLP FBA 16-ch (Dolby TrueHD with Dolby Atmos)" : t.codec),
+    // ร่องรอยตัวเข้ารหัสกับตรวจ FLAC (BUGS ข้อ 164.2) · เพลงตัวอย่างเป็น FLAC มี MD5 · หนังเป็นเสียงจากแผ่นไม่มีชื่อตัวเข้ารหัส
+    audio_encoder_info: (a) => infoOf(a.path).tracks.map((t) => t.codec === "FLAC" ? { library: "reference libFLAC 1.4.3 20230623", settings: null, app: null, mode: "VBR", md5: "0a1b2c3d4e5f60718293a4b5c6d7e8f9", hint: "ตัวเข้ารหัส FLAC ต้นฉบับ" } : { library: null, settings: null, app: null, mode: null, md5: null, hint: null }),
+    flac_verify: async (a) => { await new Promise((r) => setTimeout(r, 600)); return /\.(flac|oga)$/i.test(a.path) ? { status: "ok", detail: "ถอดเสียงทั้งไฟล์มาเทียบแล้ว", secs: 1.4 } : { status: "unsupported", detail: "ปุ่มนี้ตรวจได้เฉพาะไฟล์ .flac", secs: 0 }; },
+    actlog_info: () => ({ dir: "C:\\Users\\ชื่อผู้ใช้\\AppData\\Local\\com.pkh.movieshelf\\logs", monthLines: 214 }),
+    poster_open: (a) => { if (!a.target) { if (_pc.chosen) _pc.prev = true; _pc.chosen = false; } const u = poster("ตัวอย่าง", 2023, "#0b3a42", "#147a78", "#e0b44c", 1000, 1500); return { path: a.path, name: String(a.path).split("\\").pop(), ext: (String(a.path).match(/\.([a-z0-9]+)$/i)?.[1] ?? "jpg").toLowerCase(), /* ชนิดตามไฟล์จริง BUGS ข้อ 203.76 */ attachable: true, width: 1000, height: 1500, aspect: "แนวตั้ง 2 : 3", twoThree: true, preview: u, fileSize: 412000, exif: 1, icc: false, crop: [0, 0, 1000, 1500] }; },
+    poster_render: (a) => { if (a?.req?.choose && !a.req.target) { _pc.chosen = true; _pc.prev = false; } const u = poster("ตัวอย่าง", 2023, "#0b3a42", "#147a78", "#e0b44c", 1000, 1500); return { bytes: 412000, width: 1000, height: 1500, cropW: 1000, cropH: 1500, small: false, preview: u, sizes: [[1000, 1500]] }; },
+    poster_clear: (a) => { if (!a?.target) { _pc.chosen = false; _pc.prev = false; } return null; },
+    // รูปที่กดใช้ไว้ก่อนเปิดรูปใหม่ ยกเลิกหน้าครอปแล้วคืน แบบ stash_for_open ฝั่ง Rust (AUDIT ข้อ 42)
+    poster_restore: () => { if (!_pc.prev) return false; _pc.prev = false; _pc.chosen = true; return true; },
+    poster_folder_images: () => [],
+    // ปกเดิมที่เก็บไว้ตอนเปลี่ยนปก (AUDIT-2026-12-12 ข้อ 77 · BUGS ข้อ 482.2) ค่าตั้งต้นไม่มี ตัวตรวจ check-old-cover ตั้งเองผ่าน __fxOver
+    // ภาพสรุปทั้งเรื่อง (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10) ภาพสีไล่ตามลำดับพร้อมเลข ตัวตรวจ check-audit-482b อ่าน window.__sheetSaved
+    grab_sheet_frames: (a) => { const fr = []; for (let i = 0; i < a.count; i++) { const c = document.createElement("canvas"); c.width = a.width; c.height = Math.round(a.width * 9 / 16); const g = c.getContext("2d"); g.fillStyle = `hsl(${(i * 37) % 360} 45% 38%)`; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.font = "bold 40px sans-serif"; g.fillText(String(i + 1), 20, 60); fr.push({ t: 6600 * (i + 0.5) / a.count, data: c.toDataURL("image/jpeg", 0.8) }); } return { duration: 6600, frames: fr }; },
+    grab_sheet_save: (a) => { window.__sheetSaved = { movie: a.movie, len: a.data.length, head: a.data.slice(0, 22), cols: a.cols, rows: a.rows }; return "D:\\Movies\\x frames\\x ภาพสรุป " + a.cols + "x" + a.rows + ".png"; },
+    // ภาพรวมปกเดิมกับสำเนาคลัง หน้าตั้งค่า (BUGS ข้อ 485) ค่าตั้งต้นยังไม่มีอะไรเก็บไว้ ตัวตรวจ check-audit-485 สลับผ่าน __fxOver
+    poster_old_cover_stats: () => ({ movies: 0, count: 0, bytes: 0, dir: null }),
+    // ตัวตรวจคำไทยของหน้าแก้ซับ ของจริงส่งรายการคำที่ไม่รู้จักกลับเสมอ (BUGS ข้อ 493.2 ไม่มีตัวนี้แล้วหน้าแก้ซับล้มตอนเปิดจากหน้าดูหนัง)
+    thai_check: () => [],
+    tips_save: (a) => { (window.__tipsSaved ??= []).push(a); if (window.__tipsSaveFail) throw window.__tipsSaveFail; return null; },
+    ctx_labels_save: (a) => { (window.__ctxLabelsSaved ??= []).push(a); if (window.__ctxLabelsSaveFail) throw window.__ctxLabelsSaveFail; return null; },
+    library_snapshots: () => ({ count: 0, newest: null, oldest: null, bytes: 0, file: null }),
+    poster_old_covers: () => [],
+    poster_restore_old: () => "cover.jpg",
+    poster_inspect: (a) => ({ path: a.path, name: String(a.path).split("\\").pop(), ext: "mkv", size: 8e9, duration: 6600, width: 3840, height: 2160, streams: [{ index: 0, kind: "video", codec: "hevc", lang: null, mp4: "ok", why: null }, { index: 1, kind: "audio", codec: "eac3", lang: "tha", mp4: "ok", why: null }, { index: 2, kind: "subtitle", codec: "subrip", lang: "tha", mp4: "style", why: "ซับข้อความแปลงเป็นแบบ MP4" }], counts: { video: 1, audio: 1, subs: 1 }, free: 5e11, drive: "D:" }),
+  };
+  const missing = (window.__missing = new Set());
+  /* ---------- หน้าบิตเรต · ตัวแทน bitrate.rs ยกจาก bitrate-redesign-app.html (ระบบจำลองหน้าโปรแกรมบนเว็บ แผนแบ่งไฟล์ขั้น 0)
+     ข้อมูลแพ็กเก็ตจริงของหนังตัวอย่างใน bitrate/data-ตัวอย่างหนัง.json ส่งเป็นช่วง ๆ ให้กราฟค่อย ๆ ขึ้น · ตัวถ่ายภาพรอจน window.__brDone เป็นจริง */
+  const BR = { data: null, run: 0 };
+  const brData = fetch(encodeURI("bitrate/data-ตัวอย่างหนัง.json")).then((r) => r.json()).then((d) => (BR.data = d));
+  const brStart = async ({ mode, run: want }) => {
+    const d = BR.data ?? (await brData);
+    const run = want ?? BR.run + 1; BR.run = run; window.__brDone = false;
+    const src = mode === "frm" ? d.frm : d.pkt, n = src.t.length;
+    const steps = 8, per = Math.ceil(n / steps);
+    let from = 0, readTo = 0;
+    const tick = () => {
+      if (BR.run !== run) { window.__emit("bitrate-done", { run, ok: false, stopped: true }); return; }
+      const to = Math.min(n, from + per);
+      const t = src.t.slice(from, to).map((x) => x / 1000);
+      for (const x of t) if (x > readTo) readTo = x;
+      window.__emit("bitrate-progress", { run, from, t, s: src.s.slice(from, to), k: src.k.slice(from, to), readTo });
+      from = to;
+      if (from < n) setTimeout(tick, 60); else { window.__emit("bitrate-done", { run, ok: true, frames: n }); window.__brDone = true; }
+    };
+    setTimeout(tick, 100);
+    return { run, kind: "video", track: "v", tracks: [{ id: "v", label: "วิดีโอ" }], sample_rate: 0, channels: 0, layout: "", lang: "", ...d.info };
+  };
+  // หน้าดูหนังกับหน้าเฟรม (BUGS ข้อ 170) · mpv จำลองเดินเวลาเองตอนเล่น · ภาพเล็กกับภาพตอนชี้ใช้ภาพจำลองชุดเดียวกับหน้าแก้ซับ · ภาพเต็มจาก /__simgrab (scripts/lib/sim-grab.mjs)
+  const WATCH = { t: 0, paused: true, at: 0, likes: {} };
+  const wNow = () => (WATCH.paused ? WATCH.t : Math.min(SE_DUR, WATCH.t + (performance.now() - WATCH.at) / 1000));
+  const chSend = async (ch, i, msg) => { const id = ch?.id ?? ch; window[`_${id}`]?.({ index: i, message: msg }); };
+  const jpegOf = (url, w, h) => new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(im, 0, 0, w, h); c.toBlob((b) => b.arrayBuffer().then(res), "image/jpeg", 0.5); }; im.src = url; });
+  Object.assign(FX, {
+    mpv_watch_open: (a) => { WATCH.t = a.t0; WATCH.paused = !a.play; WATCH.at = performance.now(); return [{ id: 1, kind: "audio", title: "ไทย", lang: "tha", codec: "aac", external: false, selected: true, image: false }, { id: 2, kind: "audio", title: "English 5.1", lang: "eng", codec: "ac3", external: false, selected: false, image: false }, { id: 1, kind: "sub", title: "ไทย", lang: "tha", codec: "subrip", external: false, selected: true, image: false }, { id: 2, kind: "sub", title: "English", lang: "eng", codec: "hdmv_pgs_subtitle", external: false, selected: false, image: true }]; },
+    mpv_watch_tracks: () => [], mpv_watch_track: () => null,
+    // บทของหนังบนเส้นเวลาหน้าดูหนัง (BUGS ข้อ 177.3) ค่าตั้งต้นไม่มีบท ตัวตรวจ check-watch-chapters ตั้งเองผ่าน __fxOver
+    chapters_read: () => [],
+    // ความเร็วการเล่นหน้าดูหนัง (BUGS ข้อ 177.8) ระบบจำลองเก็บค่าล่าสุดไว้ให้ตัวตรวจอ่าน
+    mpv_watch_speed: (a) => { window.__lastSpeed = a.speed; return null; },
+    mpv_watch_pause: (a) => { WATCH.t = wNow(); WATCH.paused = a.paused; WATCH.at = performance.now(); return null; },
+    mpv_watch_seek: (a) => { WATCH.t = a.t; WATCH.at = performance.now(); return null; },
+    mpv_watch_step: (a) => { WATCH.t = Math.max(0, wNow() + a.dir / SE_FPS); WATCH.paused = true; return null; },
+    mpv_state: () => { const t = wNow(); if (t >= SE_DUR) WATCH.paused = true; return { t, eof: t >= SE_DUR, paused: WATCH.paused }; },
+    mpv_rect: () => null, mpv_volume: () => null, mpv_stop: () => { WATCH.t = wNow(); WATCH.paused = true; return WATCH.t; },
+    mpv_still: () => seFrame(wNow() * 1000, 360),
+    grab_peek: (a) => seFrame(a.t * 1000, 108),
+    grab_thumbs: async (a) => { a = { ...a, ...a.req }; for (let i = 0; i < a.count; i++) { await chSend(a.out, i, await jpegOf(seFrame((a.ss + i / SE_FPS) * 1000, a.h), a.w, a.h)); if (i % 12 === 11) await new Promise((r) => setTimeout(r, 0)); } return a.count; },
+    grab_thumbs_stop: () => null,
+    grab_full: async (a) => { a = { ...a, ...a.req }; await new Promise((r) => setTimeout(r, window.__grabFullMs ?? 120)); await chSend(a.out, 0, { done: a.count, dir: "/__simgrab" }); await chSend(a.out, 1, { end: true, dir: "/__simgrab" }); return a.count; },
+    grab_full_stop: () => null, grab_clean: () => 0,
+    // ภาพที่บันทึกจำแยกตามเฟรมกับส่วนต่อท้ายของซับ (BUGS ข้อ 170.5 ②) · window.__grabClash ตั้งรายชื่อเรื่องที่ชื่อชน จำลองบันทึกไม่ได้ (ข้อ ①)
+    grab_save: (a) => {
+      window.__lastSaveReq = a.req;
+      if (window.__grabClash?.length) throw "clash:" + window.__grabClash.join("\n");
+      const lang = a.req.sub ? (/^[a-z]{3}$/i.test(a.req.sub.lang || "") && a.req.sub.lang !== "und" ? a.req.sub.lang.toLowerCase() : /\.th\./.test(a.req.sub.path || "") ? "tha" : "") : null;
+      WATCH.saved ??= {};
+      const mk = a.req.movie + "|";
+      return a.req.items.map((it) => {
+        if (a.req.dest === "copy") return { n: it.n, status: "copied", path: null, w: 1280, h: 720, error: null };
+        let tag = "", k = 1;
+        if (lang != null) for (;; k++) { tag = (lang ? "sub " + lang : "sub") + (k > 1 ? ` (${k})` : ""); const had = WATCH.saved[mk + it.n + "|" + tag]; if (!had) break; if (had.track === a.req.sub.key) return { n: it.n, status: "exists", path: had.path, w: 0, h: 0, error: null }; }
+        const had = WATCH.saved[mk + it.n + "|" + tag];
+        if (had) return { n: it.n, status: "exists", path: had.path, w: 0, h: 0, error: null };
+        const ext = a.req.hdr ? "heic" : ({ jpg: "jpg", tiff: "tif" }[a.req.format || settings.frameImg?.format] ?? (a.req.format || settings.frameImg?.format || "png"));
+        const path = `D:\\หนัง\\ฉากตัด (2025) frames\\ฉากตัด (2025) 00-00-00.000 frame ${it.n}${tag ? " " + tag : ""}.${ext}`;
+        WATCH.saved[mk + it.n + "|" + tag] = { path, track: a.req.sub?.key ?? "", at: window.__noAt ? undefined : Date.now() };
+        // จดลงรายการภาพที่บันทึกของเรื่องแล้วแจ้งหน้าจอ แบบ save.rs ของจริง (หน้าคลังภาพอ่านรายการใหม่จากตรงนี้ BUGS ข้อ 202.2)
+        const mv = movies.find((x) => x.id === a.req.id);
+        if (mv && !a.req.dry) { mv.framesSaved = [...(mv.framesSaved ?? []).filter((f) => !(f.n === it.n && (f.tag ?? "") === tag)), { n: it.n, path, tag, at: window.__noAt ? undefined : Date.now() }]; setTimeout(() => window.__emit("movie-updated", structuredClone(mv)), 0); }
+        return { n: it.n, status: "saved", path, w: 1280, h: 720, error: null };
+      });
+    },
+    // __savedExtra[เรื่อง] ภาพเพิ่มที่ตัวตรวจตั้งเอง เช่นไฟล์ที่บันทึกแล้วหายไป (check-gallery)
+    grab_saved: (a) => [...Object.entries(WATCH.saved ?? {}).filter(([k]) => k.startsWith(a.movie + "|")).map(([k, v]) => ({ n: Number(k.split("|")[1]), tag: k.split("|")[2], path: v.path, exists: true, recorded: true, at: v.at })), ...(window.__savedExtra?.[a.movie] ?? [])],
+    grab_clash: () => window.__grabClash ?? [],
+    // ข้อมูลสีของหนัง (BUGS ข้อ 170.5 ④) · window.__grabColor ตั้งเป็นหนัง HDR ได้ · ตั้งต้นเป็นหนังธรรมดา
+    grab_color: () => window.__grabColor ?? { transfer: "bt709", primaries: "bt709", matrix: "bt709", range: "tv", bits: 8, hdr: false, deep: false },
+    // ที่ว่างก่อนแตกเฟรม (BUGS ข้อ 170.5 ③) · window.__grabFree ไบต์ที่ว่างของไดรฟ์ C ตั้งน้อยไว้จำลองที่ว่างไม่พอ · ไดรฟ์อื่นว่างพอเสมอ
+    grab_space: (a) => {
+      const dir = a.target === "cache" ? (settings.frameImg?.cacheDir || "C:\\Users\\PKH\\AppData\\Local\\com.pkh.movieshelf") + "\\grab" : "D:\\หนัง\\frames";
+      const drive = dir[0].toUpperCase(), free = drive === "C" ? (window.__grabFree ?? 4e11) : 9e11;
+      const need = a.frames * Math.floor(a.w * a.h * 3 * (a.deep ? 2 : 1) / 2) + 2 * 1024 ** 3;
+      return { ok: free >= need, need, free, drive, dir };
+    },
+    grab_dir: () => "D:\\หนัง\\ฉากตัด (2025) frames",
+    vid_scenes: async () => { await new Promise((r) => setTimeout(r, 300)); return Array.from({ length: 20 }, (_, i) => 30 + i * 170); },
+    vid_scenes_stop: () => null,
+  });
+  FX.bitrate_start = (a) => brStart(a);
+  FX.bitrate_stop = () => { BR.run++; return null; };
+  FX.bitrate_tracks = () => [{ id: "v", label: "วิดีโอ" }];
+  let nextId = 1;
+  const listeners = [];
+  window.__emit = (event, payload) => { for (const l of listeners.filter((x) => x.event === event)) window[`_${l.handler}`]?.({ event, id: l.id, payload }); };
+  window.isTauri = true;
+  // ระบบจำลองไม่มี mpv วาดภาพ หน้าดูหนังขึ้นภาพของเฟรมแทน (BUGS ข้อ 170 · src/pages/watch/useWatch.ts)
+  window.__simView = true;
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+  window.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+    convertFileSrc: (p) => p,
+    transformCallback: (cb, once) => { const id = nextId++; window[`_${id}`] = (x) => { if (once) delete window[`_${id}`]; cb?.(x); }; return id; },
+    unregisterCallback: (id) => { delete window[`_${id}`]; },
+    invoke: async (cmd, args) => {
+      // window.__fxOver[ชื่อคำสั่ง] ตัวตรวจสลับคำตอบชั่วคราวได้ เช่นคลังหนังว่าง (BUGS ข้อ 161 check-audit161)
+      const f = window.__fxOver?.[cmd] ?? FX[cmd];
+      if (f) return structuredClone(await f(args ?? {}));
+      // ระบบจำลองหน้าโปรแกรมบนเว็บ (แผนแบ่งไฟล์ขั้น 0 · BUGS ข้อ 153) ส่งสัญญาณให้ตัวที่ฟังอยู่จริง เช่นลากไฟล์เข้า (tauri://drag-drop)
+      // window.__emit(ชื่อ, ข้อมูล) ใช้จากสคริปต์ถ่ายภาพ · กล่องเลือกไฟล์คืนค่าที่ตั้งไว้ใน window.__pickNext แทนการเปิดกล่องของ Windows
+      if (cmd === "plugin:event|listen") { const id = nextId++; listeners.push({ id, event: args.event, handler: args.handler }); return id; }
+      if (cmd === "plugin:event|unlisten") { const i = listeners.findIndex((l) => l.id === args.eventId); if (i >= 0) listeners.splice(i, 1); return null; }
+      if (cmd === "plugin:event|emit" || cmd === "plugin:event|emit_to") { window.__emit(args.event, args.payload); return null; }
+      if (cmd.startsWith("plugin:event|")) return nextId++;
+      if (cmd === "plugin:dialog|open" || cmd === "plugin:dialog|save") { const p = window.__pickNext ?? null; window.__pickNext = null; return p; }
+      if (cmd.startsWith("plugin:window|")) return cmd.includes("is_") ? false : null;
+      if (cmd.startsWith("plugin:")) return null;
+      missing.add(cmd);
+      return null;
+    },
+  };
+
+})();
+</script>
+<!-- ?ocr=<สภาพ> เปิดมอคอัประบบ OCR (src/mockups/ocr/main.tsx) ซึ่งเป็นโปรแกรมจริงทั้งตัวกับหน้า OCR ที่ยังไม่ได้ลงโปรแกรม · ไม่ใส่ เปิดโปรแกรมจริงตามเดิม -->
+<script type="module">
+  if (new URLSearchParams(location.search).has("ocr")) import("/src/mockups/ocr/main.tsx"); else import("/src/main.tsx");
+</script>
+<!-- รุ่นรวมก้อนของหน้ามอคอัปแดชบอร์ด (BUGS ข้อ 944.1) ตัววางแดชบอร์ดรวมมาในก้อนเดียวกัน -->
+<script type="module">import { mount } from "./adult-dashboard-mount.tsx"; window.__dashMount = mount;</script>
+</head>
+<body><div id="root"></div></body>
+</html>

@@ -73,6 +73,17 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
     ("tauri.app", "https://tauri.app/"),
     ("react.dev", "https://react.dev/"),
     ("lucide.dev", "https://lucide.dev/"),
+    // หน้าแดชบอร์ดนักแสดง (BUGS ข้อ 944.2)
+    ("chartjs.org", "https://www.chartjs.org/"),
+    ("threejs.org", "https://threejs.org/"),
+    (
+        "makehumancommunity.org",
+        "https://static.makehumancommunity.org/",
+    ),
+    (
+        "github.com/sugi2000/jpn-atlas",
+        "https://github.com/sugi2000/jpn-atlas",
+    ),
     (
         "github.com/image-rs/image",
         "https://github.com/image-rs/image",

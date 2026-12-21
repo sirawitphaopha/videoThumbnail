@@ -97,9 +97,9 @@ export default function CtxMenu({
     noteSeen(menu, groups);
   }, [menu]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = groups.map((g) => g.filter((it) => isShown(menu, it.id))).filter((g) => g.length);
-  // กรอบที่เมนูต้องอยู่ข้างใน
+  // กรอบที่เมนูต้องอยู่ข้างใน · ขอบบนเริ่มใต้แถบชื่อโปรแกรม เมนูยาวไม่ทับแถบบน (BUGS ข้อ 951.4 เมนูที่ปกในแดชบอร์ดเริ่มที่ 8 พิกเซล หัวเมนูโดนแถบชื่อโปรแกรมบัง)
   const L = bounds?.left ?? 0,
-    T = bounds?.top ?? 0,
+    T = bounds?.top ?? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h")) || 0),
     W = bounds?.right ?? window.innerWidth,
     H = bounds?.bottom ?? window.innerHeight;
   useLayoutEffect(() => {

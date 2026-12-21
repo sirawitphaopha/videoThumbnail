@@ -330,6 +330,9 @@ export const IcMix_C = ({ size = 18, stroke = "currentColor" }: P) =>
 /** กราฟเสียง (มอคอัป docs/mockups/audio-graph.html) */
 export const IcGraph_C = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(size, 2, stroke, <path d="M3 12h2M7 7v10M11 4v16M15 8v8M19 10v4" />);
+/** แดชบอร์ดนักแสดง วงกลมแบ่งส่วน (BUGS ข้อ 944.9) */
+export const IcDash_C = ({ size = 18, stroke = "currentColor" }: P) =>
+  svg(size, 2, stroke, <path d="M12 3a9 9 0 1 0 9 9h-9V3ZM15 3.5A9 9 0 0 1 20.5 9H15V3.5Z" />);
 /** แท่งบิตเรตกับเส้นค่าเฉลี่ย หน้าบิตเรตวิดีโอ */
 export const IcBitrate_C = ({ size = 18, stroke = "currentColor" }: P) =>
   svg(

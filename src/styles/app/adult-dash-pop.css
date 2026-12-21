@@ -1,0 +1,657 @@
+/* หน้าแดชบอร์ดนักแสดง ส่วนแผงรายชื่อ หน้าต่างนักแสดง การ์ดรูป ปุ่มซูม ป้ายอธิบาย แถวปกหนัง
+   แยกจาก adult-dash.css ตอนกฎเกิน 150 ตัดเป็นช่วงต่อเนื่อง ลำดับเดิม (BUGS ข้อ 946) */
+.adash-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.adash-list-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.adash-list ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+}
+.adash-list li button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.adash-list li button:hover {
+  background: var(--accent-soft);
+}
+.adash-list li span {
+  grid-column: 1;
+  font-size: 13px;
+  color: var(--txt3);
+}
+.adash-list li i {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--accent-ink);
+}
+/* หน้าต่างนักแสดง การ์ดโปรไฟล์ก้อนเดียววางกลางจอ กว้างไม่เกิน 1480 สามคอลัมน์สูงเท่ากัน (BUGS ข้อ 947) */
+.adash-pop {
+  position: fixed;
+  inset: var(--titlebar-h) 0 0 0;
+  z-index: var(--z-over);
+  background: rgb(20 8 14 / 45%);
+  backdrop-filter: blur(3px);
+  padding: 24px;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: adash-pop 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* ปุ่มปิดวางบนมุมกล่องหุ่น ไม่กินแถวของตัวเอง การ์ดไม่มีช่องว่างด้านบน (ข้อ 951.1) */
+.adash-pop-close {
+  position: absolute;
+  top: 38px;
+  right: 38px;
+  z-index: 2;
+  color: #fff;
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 30%);
+}
+.adash-pop-close:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 24%);
+}
+.adash-pop-card {
+  position: relative;
+  width: 100%;
+  max-width: 1320px;
+  padding: 28px;
+  border-radius: 22px;
+  background: var(--bg);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 30%);
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  margin: auto 0;
+}
+.adash-pop-id {
+  grid-area: 1 / 1;
+}
+.adash-pop-spec {
+  grid-area: 1 / 2;
+}
+.adash-pop-model {
+  grid-area: 1 / 3;
+}
+.adash-pop-id h2 {
+  margin: 16px 0 0;
+  font-size: 28px;
+}
+.adash-pop-id > p {
+  margin: 2px 0 0;
+  color: var(--txt3);
+}
+.adash-pop-photo {
+  aspect-ratio: 3 / 4;
+  border-radius: 18px;
+  background: var(--win2);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--txt3);
+  overflow: hidden;
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.adash-pop-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.adash-pop-tags {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.adash-pop-tags li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+}
+.adash-pop-spec {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 24px;
+  background: var(--win);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.adash-pop-spec h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.adash-pop-measure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.adash-pop-measure div {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: baseline;
+  row-gap: 6px;
+}
+.adash-pop-measure dt {
+  color: var(--txt3);
+}
+.adash-pop-measure dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.adash-pop-measure b {
+  font-size: 26px;
+  font-weight: 800;
+}
+.adash-pop-measure small {
+  color: var(--txt3);
+}
+.adash-pop-measure em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--txt3);
+}
+.adash-pop-measure em.up,
+.adash-pop-measure em.down {
+  color: var(--accent-ink);
+}
+/* แถบเทียบ ความยาวคือค่าของนักแสดง ขีดตั้งคือค่าเฉลี่ย */
+.adash-pop-bar {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--win2);
+}
+.adash-pop-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, #fff), var(--accent));
+}
+.adash-pop-bar u {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--txt2);
+  border-radius: 2px;
+}
+.adash-pop-cup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.adash-pop-cup > span {
+  width: 70px;
+  color: var(--txt3);
+}
+.adash-pop-cup b {
+  display: flex;
+}
+/* คัพในวงกลมสีแบบการ์ดนักแสดง วงใหญ่ของนักแสดง วงเล็กของค่าเฉลี่ย (ข้อ 946.2) */
+.adash-pop-cup b .cupdot {
+  min-width: 34px;
+  height: 34px;
+  font-size: 18px;
+}
+.adash-pop-cup em .cupdot {
+  margin-left: 6px;
+}
+.adash-pop-cup em {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--txt3);
+}
+.adash-pop-times {
+  margin: auto 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.adash-pop-times div {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.adash-pop-times dt {
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.adash-pop-times dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.adash-zodiac {
+  width: 22px;
+  height: 22px;
+}
+.adash-pop-model {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.adash-pop-model .adash-model {
+  flex: 1;
+  min-height: 0;
+  border-radius: 18px;
+}
+.adash-pop-model h3 {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  margin: 0;
+  font-size: 15px;
+  color: #fff;
+  pointer-events: none;
+}
+.adash-pop-model p {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 16px;
+  margin: 0;
+  font-size: 13px;
+  color: rgb(255 255 255 / 65%);
+  pointer-events: none;
+}
+.adash-list.out {
+  animation: adash-slide-out 0.22s ease both;
+}
+.adash-pop.out {
+  animation: adash-pop 0.22s ease reverse both;
+}
+@keyframes adash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes adash-fill {
+  from {
+    width: 0;
+  }
+}
+@keyframes adash-slide {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+/* ชื่ออนิเมชันเดิมสลับทิศไม่เล่นซ้ำ ตอนยุบต้องใช้ชื่อใหม่ (ข้อ 946.1) */
+@keyframes adash-slide-out {
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes adash-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adash *,
+  .adash-list,
+  .adash-pop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* ยังไม่มีประวัตินักแสดง (ข้อ 944.9) */
+.adash-empty h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+}
+.adash-empty p {
+  margin: 0;
+  color: var(--txt3);
+}
+/* ปุ่มซูมของกราฟ ใช้หน้าตาเดียวกับปุ่มบนแผนที่ วางมุมล่างขวาของกราฟ (BUGS ข้อ 946) */
+.adash-chart-zoom {
+  position: absolute;
+  right: 4px;
+  top: 0;
+}
+/* หัวกล่องกราฟ ชื่อกับสรุปซ้าย ป้ายอธิบายความหมายมุมบนขวา (พี่กัน "คพคำอธิบายควงามหมาย บนขวา") */
+.adash-box-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.adash-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.adash-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.adash-legend i {
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 85%, transparent);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* ป้ายจุดของกราฟส่วนสูงกับรอบอก สีแอมเบอร์ถึงแดงตรงกับ amberRed() */
+.adash-legend .dot-s {
+  width: 7px;
+  height: 7px;
+  background: rgba(245, 158, 11, 0.45);
+  border-color: rgba(245, 158, 11, 0.95);
+}
+.adash-legend .dot-l {
+  width: 15px;
+  height: 15px;
+  background: rgba(220, 38, 38, 0.45);
+  border-color: rgba(220, 38, 38, 0.95);
+}
+.adash-legend .dot-d {
+  width: 11px;
+  height: 11px;
+  background: rgba(232, 98, 24, 0.85);
+  border-color: rgba(232, 98, 24, 1);
+}
+.adash-legend .cup-n {
+  display: none;
+}
+/* ช่วงขนาดคัพ ตารางสองคอลัมน์ มุมบนขวา ทับลงบนพื้นที่กราฟ แท่ง I J K ทางขวาเตี้ย ไม่โดนบัง
+   (BUGS ข้อ 946 พี่กัน "ขอสองคอลัม ลงมาทับกราฟเลย ยังไงคับ J K ก้มีไม่กี่คน") */
+.k-cup {
+  position: relative;
+}
+.adash-legend.cups {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 1px 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--win) 88%, transparent);
+  pointer-events: none;
+}
+.adash-legend.cups li {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.adash-legend.cups li:first-child {
+  grid-column: 1 / -1;
+  margin-bottom: 3px;
+  color: var(--txt3);
+}
+.adash-legend .bar-g {
+  width: 26px;
+  height: 10px;
+  border: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 25%, var(--win)), var(--accent));
+}
+/* การ์ดหน้านักแสดงตอนชี้ชื่อในแผงรายชื่อ อยู่ซ้ายของแผง */
+.adash-peek {
+  position: fixed;
+  /* แผงรายชื่อกว้าง 300 ห่างขอบขวา 12 การ์ดห่างแผงอีก 12 */
+  right: 324px;
+  z-index: var(--z-over);
+  width: 200px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--win);
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 18%);
+  pointer-events: none;
+  animation: adash-rise 0.18s ease both;
+}
+.adash-peek img,
+.adash-peek > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 10px;
+  background: var(--win2);
+  color: var(--txt3);
+  font-size: 48px;
+  font-weight: 800;
+}
+.adash-peek b {
+  display: block;
+  margin-top: 8px;
+  font-size: 15px;
+}
+.adash-peek small {
+  display: block;
+  color: var(--txt3);
+}
+/* ตัวอย่างเส้นในป้ายสถิติ เส้นประเฉลี่ย เส้นจุดมัธยฐาน ตรงกับที่วาดบนกราฟ */
+.adash-legend .ln-mean,
+.adash-legend .ln-median {
+  width: 22px;
+  height: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.adash-legend .ln-mean {
+  border-top: 2px dashed var(--accent);
+}
+/* สีตรงข้ามของสีธีม หมุนครึ่งวงล้อสี ตรงกับ opposite() ใน chartStyle.ts */
+.adash-legend .ln-median {
+  border-top: 2px dotted hsl(from var(--accent) calc(h + 180) s l);
+}
+/* ชื่อนักแสดงทุกจุดในหน้านี้ Roboto ตัวหนา สีชื่อของโปรแกรม แบบ .javact-name ของการ์ดนักแสดง
+   แผงรายชื่อ การ์ดรูปตอนชี้ หน้าต่างนักแสดง (BUGS ข้อ 946 พี่กัน "roboto เเล้สีตามโปรแกรม") */
+.adash-list li b,
+.adash-peek b,
+.adash-pop-id h2 {
+  font-family: Roboto, Sarabun, sans-serif;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+/* แถวปกหนังใต้การ์ด กว้างเต็มสามคอลัมน์ ปกนอนเต็มใบ เห็นทั้งใบไม่ตัดขอบ */
+.adash-pop-covers {
+  grid-column: 1 / -1;
+  /* ดึงขึ้นจากระยะห่าง 28 ของการ์ด เหลือ 12 ถึงเส้นแบ่ง แล้ว 12 ถึงหัวข้อ (ข้อ 951.2 พี่กัน "ลดช่องว่าง เเล้วเอาเส้นเเบ่ง") */
+  margin-top: -16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.adash-pop-covers h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.adash-pop-covers ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* ปกใหญ่ แถวละราวสามใบ (พี่กัน "เเสดงปกใหญ่นะ") */
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 14px;
+}
+.adash-pop-covers span {
+  display: block;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--win2);
+  border: 1px solid var(--line);
+}
+.adash-pop-covers img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* รหัสหนังใช้คลาสกลาง .jcode ของโปรแกรม ฟอนต์กับสีเหมือนทุกหน้า */
+.adash-pop-covers small {
+  display: block;
+  margin-top: 4px;
+}
+/* ปกกดได้ ขยายดูเต็มจอ ชี้แล้วยกขึ้นเล็กน้อย */
+.adash-pop-covers button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  transition: transform 0.18s ease;
+}
+.adash-pop-covers button:hover {
+  transform: translateY(-2px);
+}
+.adash-pop-covers button:hover span {
+  border-color: var(--accent);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+/* แถบตรึงบนสุดของหน้าต่าง กล่องสูงศูนย์ติดขอบบนตอนเลื่อน แถบลอยทับเนื้อ ไม่ดันการ์ด */
+.adash-pop-stick {
+  grid-column: 1 / -1;
+  /* อยู่แถวเดียวกับรูป สัดส่วน หุ่น แถบสูงศูนย์จึงไม่กินแถวกับระยะห่าง (ข้อ 951.1) */
+  grid-row: 1;
+  position: sticky;
+  /* ชิดขอบบนของหน้าต่าง ไม่เว้นช่องตามระยะขอบ 24 จุด ปกไม่ลอดขึ้นเหนือแถบ */
+  top: -24px;
+  z-index: 3;
+  height: 0;
+  margin: -28px -28px 0;
+}
+.adash-pop-pin {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 22px;
+  border-radius: 22px 22px 14px 14px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 10%);
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.adash-pop-pin.on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.adash-pop-pin b {
+  font-family: Roboto, Sarabun, sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--accent-ink);
+}
+.adash-pop-pin > span {
+  color: var(--txt3);
+}
+.adash-pop-pin dl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 auto;
+  padding-right: 10px;
+}
+.adash-pop-pin dt {
+  color: var(--txt3);
+  font-size: 13px;
+  margin-left: 10px;
+}
+.adash-pop-pin dd {
+  margin: 0;
+  font-weight: 700;
+}
+/* ใต้ปก รหัส ป้ายค่าย วันวางขาย บรรทัดเดียว วันวางขายชิดขวา */
+.adash-pop-cmeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  min-width: 0;
+}
+.adash-pop-cmeta small {
+  margin: 0;
+}
+.adash-pop-cmeta .javchip {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.adash-pop-cmeta em {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--txt3);
+}

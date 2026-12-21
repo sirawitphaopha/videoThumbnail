@@ -1,0 +1,221 @@
+/* ตัวแปลงชื่อนักแสดงรุ่น 1 ฝั่ง TS ล็อกไว้ตามโค้ดที่ commit 96a4a0b ห้ามแก้ตรรกะ (BUGS ข้อ 943.4 พี่กัน "รุ่นสองเก็บไว้นะ ไม่ลบ ไม่ทับ" · ข้อ 954 เอาทุกรุ่นเข้าโปรแกรม)
+   ใช้ผ่าน src/lib/nameReaders.ts เท่านั้น · รุ่นปัจจุบันของ kana.ts คือรุ่น 2 */
+/* ตัวอ่านคานะเป็นอักษรโรมันแบบเฮปเบิร์น ใช้ประเมินชื่อโรมันของนักแสดงในคลัง (BUGS ข้อ 584.133.1 พี่กัน
+   "ดึงตัวอ่านมาด้วยหน่อย あいざわみゆ เเละตัวนี้แหละที่เอามาประเมินว่าเเฮปเบินเราถูกไหม เเละชื่อเริ่มนามสกุลก่อนจริงๆไหม")
+   เสียงยาวตัดทิ้งแบบเดียวกับที่โปรแกรมเก็บชื่อ (BUGS ข้อ 520) · ตัวอ่านจากเว็บไม่มีวรรคระหว่างนามสกุลกับชื่อ เทียบแบบไม่สนวรรค
+   ลำดับนามสกุลก่อนตัดสินจากชื่อโรมันของ minnano-av ซึ่งเขียนนามสกุลก่อนเสมอ */
+
+// ชื่อญี่ปุ่นที่สะกดตัวโรมันแบบฝรั่ง ありす เป็น Alice (BUGS ข้อ 584.191) ไฟล์ร่วมกับ scripts/make-name-spellings.mjs
+import SPELL from "./nameSpellings.json" with { type: "json" };
+const SPELLINGS: Record<string, string[]> = (SPELL as { map: Record<string, string[]> }).map;
+
+const BASE: Record<string, string> = {
+  あ: "a",
+  い: "i",
+  う: "u",
+  え: "e",
+  お: "o",
+  か: "ka",
+  き: "ki",
+  く: "ku",
+  け: "ke",
+  こ: "ko",
+  が: "ga",
+  ぎ: "gi",
+  ぐ: "gu",
+  げ: "ge",
+  ご: "go",
+  さ: "sa",
+  し: "shi",
+  す: "su",
+  せ: "se",
+  そ: "so",
+  ざ: "za",
+  じ: "ji",
+  ず: "zu",
+  ぜ: "ze",
+  ぞ: "zo",
+  た: "ta",
+  ち: "chi",
+  つ: "tsu",
+  て: "te",
+  と: "to",
+  だ: "da",
+  ぢ: "ji",
+  づ: "zu",
+  で: "de",
+  ど: "do",
+  な: "na",
+  に: "ni",
+  ぬ: "nu",
+  ね: "ne",
+  の: "no",
+  は: "ha",
+  ひ: "hi",
+  ふ: "fu",
+  へ: "he",
+  ほ: "ho",
+  ば: "ba",
+  び: "bi",
+  ぶ: "bu",
+  べ: "be",
+  ぼ: "bo",
+  ぱ: "pa",
+  ぴ: "pi",
+  ぷ: "pu",
+  ぺ: "pe",
+  ぽ: "po",
+  ま: "ma",
+  み: "mi",
+  む: "mu",
+  め: "me",
+  も: "mo",
+  や: "ya",
+  ゆ: "yu",
+  よ: "yo",
+  ら: "ra",
+  り: "ri",
+  る: "ru",
+  れ: "re",
+  ろ: "ro",
+  わ: "wa",
+  を: "o",
+  ん: "n",
+  ゔ: "vu",
+  ぁ: "a",
+  ぃ: "i",
+  ぅ: "u",
+  ぇ: "e",
+  ぉ: "o",
+};
+const YOON: Record<string, string> = { ゃ: "a", ゅ: "u", ょ: "o" };
+// เสียงควบที่เขียนด้วยสระตัวเล็ก (Gemini ตรวจ BUGS ข้อ 584.138)
+const DIGRAPH: Record<string, string> = {
+  ふぁ: "fa",
+  ふぃ: "fi",
+  ふぇ: "fe",
+  ふぉ: "fo",
+  てぃ: "ti",
+  でぃ: "di",
+  とぅ: "tu",
+  どぅ: "du",
+  うぃ: "wi",
+  うぇ: "we",
+  うぉ: "wo",
+  ゔぁ: "va",
+  ゔぃ: "vi",
+  ゔぇ: "ve",
+  ゔぉ: "vo",
+  しぇ: "she",
+  ちぇ: "che",
+  じぇ: "je",
+};
+
+/** คาตาคานะเป็นฮิรางานะ */
+function toHira(s: string): string {
+  return [...s]
+    .map((c) => {
+      const n = c.charCodeAt(0);
+      return n >= 0x30a1 && n <= 0x30f6 ? String.fromCharCode(n - 0x60) : c;
+    })
+    .join("");
+}
+
+/** ตัวอ่านคานะเป็นอักษรโรมันเฮปเบิร์น ตัวเล็กทั้งหมด · ตัวที่ไม่รู้จักข้าม */
+function kanaToHepburn(kana: string): string {
+  const s = [...toHira(kana.replace(/\s+/g, ""))];
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i],
+      nx = s[i + 1];
+    if (c === "っ") {
+      // ตัวซ้ำของพยัญชนะถัดไป ち เป็น tch
+      const r = nx ? (BASE[nx] ?? "") : "";
+      // ตัวถัดไปเป็นสระหรือไม่มี ไม่เบิ้ล (BUGS ข้อ 584.138)
+      if (r && !"aiueo".includes(r.charAt(0))) out += r.startsWith("ch") ? "t" : r.charAt(0);
+      continue;
+    }
+    if (nx && DIGRAPH[c + nx]) {
+      out += DIGRAPH[c + nx];
+      i++;
+      continue;
+    }
+    if (c === "ー") continue;
+    const base = BASE[c];
+    if (base === undefined) continue;
+    if (nx && YOON[nx]) {
+      const v = YOON[nx];
+      out += base === "shi" || base === "chi" || base === "ji" ? base.slice(0, -1) + v : base.slice(0, -1) + "y" + v;
+      i++;
+      continue;
+    }
+    out += base;
+  }
+  // ตัดเสียงยาวแบบที่โปรแกรมเก็บชื่อ (BUGS ข้อ 520) ひゅうが เป็น hyuga さとう เป็น sato
+  for (let prev = ""; prev !== out;) {
+    prev = out;
+    out = out.replace(/ou/g, "o").replace(/oo/g, "o").replace(/uu/g, "u");
+  }
+  return out;
+}
+
+/** ยุบเสียงยาวแบบที่โปรแกรมเก็บชื่อ ou oo uu เป็นตัวเดียว · ไม่สนวรรคกับตัวพิมพ์ */
+function looseRomaji(s: string): string {
+  // ยุบเสียงยาวซ้ำจนนิ่ง · oh ที่ไม่มีสระตาม Satoh Ohno · m หน้า b p m เป็น n Homma Namba (ตรงกับ names_split.rs · BUGS ข้อ 584.138)
+  let t = s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z]/g, "");
+  t = t.replace(/oh(?![aiueo])/g, "o").replace(/m(?=[bpm])/g, "n");
+  for (let prev = ""; prev !== t;) {
+    prev = t;
+    t = t.replace(/ou/g, "o").replace(/oo/g, "o").replace(/uu/g, "u");
+  }
+  return t;
+}
+
+/** ตัวอ่านของคานะหนึ่งท่อน เฮปเบิร์นก่อน แล้วตัวสะกดแบบฝรั่งที่จดไว้ */
+function readingsOf(part: string): string[] {
+  return [kanaToHepburn(part), ...(SPELLINGS[toHira(part)] ?? [])];
+}
+
+const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** แบ่งตัวอ่านเป็นนามสกุลกับชื่อต้นให้ตรงชื่อสองคำ · คืนจุดแบ่ง ตัวสะกดของสองท่อน และลำดับ order (ตรงลำดับ) หรือ swapped (สลับ) */
+function kanaSplit(kana: string, name: string): { a: string; b: string; how: "order" | "swapped" } | null {
+  const w = name.trim().split(/\s+/);
+  if (w.length !== 2) return null;
+  const ch = [...kana.replace(/\s+/g, "")];
+  const hit = (part: string, word: string) => readingsOf(part).find((r) => looseRomaji(r) === looseRomaji(word));
+  for (let i = 1; i < ch.length; i++) {
+    const A = ch.slice(0, i).join(""),
+      B = ch.slice(i).join("");
+    const a0 = hit(A, w[0]),
+      b1 = hit(B, w[1]);
+    if (a0 && b1) return { a: a0, b: b1, how: "order" };
+    const a1 = hit(A, w[1]),
+      b0 = hit(B, w[0]);
+    if (a1 && b0) return { a: a1, b: b0, how: "swapped" };
+  }
+  return null;
+}
+
+/** ตัวอ่านภาษาอังกฤษของคานะ แบ่งนามสกุลกับชื่อต้นถ้าเทียบชื่อได้ ไว้ให้คนที่อ่านญี่ปุ่นไม่ออกอ่าน (BUGS ข้อ 584.190 พี่กัน "เราก็อยากอ่านออก")
+ *  เรียงตามตัวอ่าน คือนามสกุลก่อนเสมอ */
+export function englishReading(kana: string, ...names: string[]): string {
+  if (!kana.trim()) return "";
+  for (const n of names) {
+    const s = kanaSplit(kana, n);
+    if (s) return `${cap(s.a.toLowerCase())} ${cap(s.b.toLowerCase())}`;
+  }
+  // นามสกุลอ่านต่างแต่ชื่อต้นตรง แบ่งตรงชื่อต้น Yukitani Chinami กับ ゆきやちなみ ได้ Yukiya Chinami (BUGS ข้อ 911.2)
+  const all = kanaToHepburn(kana).toLowerCase();
+  for (const n of names) {
+    const w = n.trim().toLowerCase().split(/\s+/);
+    const tail =
+      w.length === 2 ? w.find((x) => x.length > 2 && all.endsWith(x) && all.length - x.length > 1) : undefined;
+    if (tail) return `${cap(all.slice(0, -tail.length))} ${cap(tail)}`;
+  }
+  return cap(all);
+}

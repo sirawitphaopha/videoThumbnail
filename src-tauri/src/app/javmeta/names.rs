@@ -17,7 +17,10 @@ use crate::app::lock::LockExt;
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn file_of(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_local_data_dir().ok().map(|d| d.join("jav_actress_names.json"))
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|d| d.join("jav_actress_names.json"))
 }
 
 /// อักษรโรมัน รวมชื่อที่มีขีดเสียงยาว (Satō Shiori) · เดิมเช็กแค่ ASCII ชื่อมีขีดถูกนับเป็นคันจิแล้วโดนล้างช่องอักษรโรมัน (Gemini ชี้ BUGS ข้อ 524)
@@ -29,7 +32,11 @@ fn is_latin(s: &str) -> bool {
 /// หาในตารางตั้งต้นด้วยอักษรโรมัน ทั้งลำดับเดิมและสลับคำ (r18.dev เขียน Rikka Ono ตารางเขียน Ono Rikka)
 fn seed_by_romaji_any(r: &str) -> Option<super::names_seed::SeedActress> {
     let w: Vec<&str> = r.split_whitespace().collect();
-    super::names_seed::by_romaji(r).or_else(|| (w.len() == 2).then(|| super::names_seed::by_romaji(&format!("{} {}", w[1], w[0]))).flatten())
+    super::names_seed::by_romaji(r).or_else(|| {
+        (w.len() == 2)
+            .then(|| super::names_seed::by_romaji(&format!("{} {}", w[1], w[0])))
+            .flatten()
+    })
 }
 
 /// แบ่งชื่ออักษรโรมันที่ติดกันด้วยชื่อในข้อความของเรื่อง ใช้เฉพาะคนที่รูปของ DMM แบ่งให้ไม่ได้
@@ -53,46 +60,95 @@ pub(crate) fn split_from_title(list: &mut [Actress], title_en: &str) {
 
 /// จัดชื่อนักแสดงทั้งรายการ · คืนคู่ คันจิ → อักษรโรมัน ที่ต้องจดเพิ่มหรือแก้ในตารางที่เรียนเอง (เฉพาะคู่ที่เปลี่ยน)
 /// แยกจาก fix ให้เทสได้โดยไม่ต้องใช้แอป (BUGS ข้อ 524)
-pub(crate) fn fix_actresses(list: &mut [Actress], table: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+pub(crate) fn fix_actresses(
+    list: &mut [Actress],
+    table: &BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
     let mut added: BTreeMap<String, String> = BTreeMap::new();
     for a in list.iter_mut() {
         // ขีดเสียงยาวตัดทิ้งตามที่พี่กันเคาะ (BUGS ข้อ 520) · ช่องว่างหัวท้ายตัดก่อนเทียบ
-        if is_latin(&a.romaji) { a.romaji = super::names_split::fold_macrons(a.romaji.trim()); }
-        let mut kanji = if !a.kanji.trim().is_empty() && !is_latin(&a.kanji) { a.kanji.trim().to_string() } else if !a.name.trim().is_empty() && !is_latin(&a.name) { a.name.trim().to_string() } else { String::new() };
+        if is_latin(&a.romaji) {
+            a.romaji = super::names_split::fold_macrons(a.romaji.trim());
+        }
+        let mut kanji = if !a.kanji.trim().is_empty() && !is_latin(&a.kanji) {
+            a.kanji.trim().to_string()
+        } else if !a.name.trim().is_empty() && !is_latin(&a.name) {
+            a.name.trim().to_string()
+        } else {
+            String::new()
+        };
         // ชื่ออังกฤษล้วน (JavLibrary ภาษาอังกฤษ) หาคันจิกับรูปจากตารางตั้งต้นก่อนจัดชื่อ · เดิมเติมหลังจัดชื่อ ชื่อจึงค้างแบบชื่อต้นก่อน (Gemini ชี้ BUGS ข้อ 524)
         if kanji.is_empty() {
-            let probe = if is_latin(&a.romaji) { a.romaji.clone() } else { a.name.trim().to_string() };
-            if let Some(sd) = seed_by_romaji_any(&probe) { kanji = sd.kanji; }
+            let probe = if is_latin(&a.romaji) {
+                a.romaji.clone()
+            } else {
+                a.name.trim().to_string()
+            };
+            if let Some(sd) = seed_by_romaji_any(&probe) {
+                kanji = sd.kanji;
+            }
         }
-        let seed = if kanji.is_empty() { None } else { super::names_seed::by_kanji(&kanji) };
-        if let Some(sd) = &seed && a.thumb.trim().is_empty() && sd.thumb.starts_with("http") { a.thumb = sd.thumb.clone(); }
+        let seed = if kanji.is_empty() {
+            None
+        } else {
+            super::names_seed::by_kanji(&kanji)
+        };
+        if let Some(sd) = &seed
+            && a.thumb.trim().is_empty()
+            && sd.thumb.starts_with("http")
+        {
+            a.thumb = sd.thumb.clone();
+        }
         let seed_romaji = seed.as_ref().map(|s| s.romaji.clone());
         // ชื่อที่เคยจดไว้ของคันจินี้ ใช้เป็นหลักฐานจัดชื่อด้วย ชื่อติดกันหรือกลับลำดับจากเว็บจะไม่จดทับชื่อดีที่มีอยู่ (Gemini เสนอ BUGS ข้อ 584.208)
         // ใช้เฉพาะชื่อที่มีวรรค ชื่อคำเดียวไปทำให้ตัวจัดชื่อคิดว่าคนนี้ชื่อคำเดียว
-        let known = if kanji.is_empty() { None } else { added.get(&kanji).or_else(|| table.get(&kanji)).cloned() };
-        let reference = seed_romaji.as_deref().or_else(|| known.as_deref().filter(|k| k.trim().contains(' ')));
+        let known = if kanji.is_empty() {
+            None
+        } else {
+            added.get(&kanji).or_else(|| table.get(&kanji)).cloned()
+        };
+        let reference = seed_romaji
+            .as_deref()
+            .or_else(|| known.as_deref().filter(|k| k.trim().contains(' ')));
         // แบ่งชื่อที่ติดกันจากรูปของ DMM แล้วเรียงนามสกุลก่อน (BUGS ข้อ 514.6 517)
         if let Some(s) = super::names_split::normalize(&a.romaji, &a.thumb, reference) {
-            if is_latin(&a.name) || a.name.trim().is_empty() { a.name = s.clone(); }
+            if is_latin(&a.name) || a.name.trim().is_empty() {
+                a.name = s.clone();
+            }
             a.romaji = s;
         }
         // ยังติดกันอยู่ แต่ชื่อที่จดไว้มีวรรค แบ่งตามชื่อที่จดไว้ Asaminami เป็น Asami Nami
-        if is_latin(&a.romaji) && !a.romaji.trim().contains(' ')
-            && let Some(s) = known.as_deref().filter(|k| k.contains(' ')).and_then(|k| super::names_split::spaced_from_text(&a.romaji, k))
+        if is_latin(&a.romaji)
+            && !a.romaji.trim().contains(' ')
+            && let Some(s) = known
+                .as_deref()
+                .filter(|k| k.contains(' '))
+                .and_then(|k| super::names_split::spaced_from_text(&a.romaji, k))
         {
             // ตัวแบ่งคืนลำดับตามตัวอักษรที่เว็บส่ง ติดกันแบบชื่อต้นก่อนได้ชื่อกลับลำดับ เรียงตามชื่อที่จดไว้ก่อนจด (Gemini รอบสอง BUGS ข้อ 584.239)
             let s = super::names_split::family_first(&s, &a.thumb, known.as_deref()).unwrap_or(s);
-            if is_latin(&a.name) || a.name.trim().is_empty() { a.name = s.clone(); }
+            if is_latin(&a.name) || a.name.trim().is_empty() {
+                a.name = s.clone();
+            }
             a.romaji = s;
         }
-        if kanji.is_empty() { continue; }
+        if kanji.is_empty() {
+            continue;
+        }
         if is_latin(&a.romaji) {
-            if known.as_deref() != Some(a.romaji.as_str()) { added.insert(kanji.clone(), a.romaji.clone()); }
-            if a.kanji.trim().is_empty() || is_latin(&a.kanji) { a.kanji = kanji; }
+            if known.as_deref() != Some(a.romaji.as_str()) {
+                added.insert(kanji.clone(), a.romaji.clone());
+            }
+            if a.kanji.trim().is_empty() || is_latin(&a.kanji) {
+                a.kanji = kanji;
+            }
         } else if let Some(r) = known {
             // ชื่อที่เคยจดแบบติดกันหรือชื่อต้นก่อน จัดใหม่แล้วจดทับ
             let r = match super::names_split::normalize(&r, &a.thumb, seed_romaji.as_deref()) {
-                Some(s) => { added.insert(kanji.clone(), s.clone()); s }
+                Some(s) => {
+                    added.insert(kanji.clone(), s.clone());
+                    s
+                }
                 None => r,
             };
             a.romaji = r.clone();
@@ -118,7 +174,11 @@ pub(crate) fn fix_actresses(list: &mut [Actress], table: &BTreeMap<String, Strin
 
 /// ชื่อแรกของชื่อค่ายที่คั่นด้วยจุลภาคหรือจุลภาคญี่ปุ่น
 pub fn clean_studio(s: &str) -> String {
-    s.split([',', '、', '，']).map(str::trim).find(|p| !p.is_empty()).unwrap_or_default().to_string()
+    s.split([',', '、', '，'])
+        .map(str::trim)
+        .find(|p| !p.is_empty())
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// จดคู่ชื่อแล้วเติมอักษรโรมันให้นักแสดงที่มีแต่ชื่อญี่ปุ่น · ล้างชื่อค่าย
@@ -150,6 +210,8 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
     if !added.is_empty() && can_save {
         let _ = super::jsonfile::update::<BTreeMap<String, String>>(&path, |t| t.extend(added));
     }
+    // ตัวแปลงชื่อรุ่นฝั่ง Rust ที่เลือกในหน้าตั้งค่า แปลงจากคำอ่านคานะทับชื่อที่จัดแล้ว (BUGS ข้อ 954)
+    super::namekit::select::apply_selected(app, &mut m.actresses);
 }
 
 #[cfg(test)]

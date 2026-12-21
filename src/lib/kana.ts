@@ -119,9 +119,50 @@ function toHira(s: string): string {
     .join("");
 }
 
-/** ตัวอ่านคานะเป็นอักษรโรมันเฮปเบิร์น ตัวเล็กทั้งหมด · ตัวที่ไม่รู้จักข้าม */
-export function kanaToHepburn(kana: string): string {
-  const s = [...toHira(kana.replace(/\s+/g, ""))];
+// คันจิที่อ่านขึ้นต้นด้วย う ในชื่อคน 小梅 こうめ 瀬戸内 せとうち · う ตรงนี้เริ่มคำใหม่ ไม่ใช่เสียงยาวของ お ข้างหน้า (BUGS ข้อ 943.1)
+const U_START: Record<string, string[]> = {
+  梅: ["うめ"],
+  内: ["うち"],
+  浦: ["うら"],
+  上: ["うえ"],
+  植: ["うえ"],
+  歌: ["うた"],
+  詩: ["うた"],
+  唄: ["うた"],
+  海: ["うみ"],
+  宇: ["う"],
+  卯: ["う"],
+  鵜: ["う"],
+  牛: ["うし"],
+  臼: ["うす"],
+  碓: ["うす"],
+  潤: ["うる"],
+  麗: ["うら"],
+};
+
+/** จุดในคานะที่ う เริ่มคำใหม่ตามคันจิของชื่อ · ต้องมีสระ お หรือ う อยู่ข้างหน้า ถึงจะโดนยุบเป็นเสียงยาว */
+function wordStarts(hira: string, kanji: string): number[] {
+  const out = new Set<number>();
+  for (const k of kanji)
+    for (const r of U_START[k] ?? [])
+      for (let i = hira.indexOf(r, 1); i > 0; i = hira.indexOf(r, i + 1)) {
+        const prev = kanaToHepburnPart(hira[i - 1] ?? "");
+        if (/[ou]$/.test(prev)) out.add(i);
+      }
+  return [...out].sort((a, b) => a - b);
+}
+
+/** ตัวอ่านคานะเป็นอักษรโรมันเฮปเบิร์น ตัวเล็กทั้งหมด · ตัวที่ไม่รู้จักข้าม
+ *  ส่งคันจิของชื่อมาด้วย う ที่เริ่มคำใหม่ (小梅 こうめ) ไม่ถูกยุบเป็นเสียงยาว ได้ Koume ไม่ใช่ Kome (BUGS ข้อ 943.1) */
+export function kanaToHepburn(kana: string, kanji = ""): string {
+  const hira = toHira(kana.replace(/\s+/g, ""));
+  const cuts = kanji ? wordStarts(hira, kanji) : [];
+  if (!cuts.length) return kanaToHepburnPart(hira);
+  return [0, ...cuts].map((c, i) => kanaToHepburnPart(hira.slice(c, cuts[i]))).join("");
+}
+
+function kanaToHepburnPart(kana: string): string {
+  const s = [...toHira(kana)];
   let out = "";
   for (let i = 0; i < s.length; i++) {
     const c = s[i],
@@ -174,18 +215,28 @@ export function looseRomaji(s: string): string {
 }
 
 /** ตัวอ่านของคานะหนึ่งท่อน เฮปเบิร์นก่อน แล้วตัวสะกดแบบฝรั่งที่จดไว้ */
-function readingsOf(part: string): string[] {
-  return [kanaToHepburn(part), ...(SPELLINGS[toHira(part)] ?? [])];
+function readingsOf(part: string, kanji = ""): string[] {
+  return [kanaToHepburn(part, kanji), ...(SPELLINGS[toHira(part)] ?? [])];
+}
+
+/** ชื่อที่เขียนด้วยตัวอังกฤษอยู่แล้ว (AIKA JULIA EMILY) เป็นชื่อในวงการของเขา ใช้ตามที่เขียน ไม่แปลงจากคานะ (BUGS ข้อ 943.1 พี่กัน "คนนี้เขชื่อนี้อยู่เเล้ว") */
+export function latinName(name: string): string {
+  const t = name.trim();
+  return /^[A-Za-z][A-Za-z .'-]*$/.test(t) ? t : "";
 }
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** แบ่งตัวอ่านเป็นนามสกุลกับชื่อต้นให้ตรงชื่อสองคำ · คืนจุดแบ่ง ตัวสะกดของสองท่อน และลำดับ order (ตรงลำดับ) หรือ swapped (สลับ) */
-export function kanaSplit(kana: string, name: string): { a: string; b: string; how: "order" | "swapped" } | null {
+export function kanaSplit(
+  kana: string,
+  name: string,
+  kanji = "",
+): { a: string; b: string; how: "order" | "swapped" } | null {
   const w = name.trim().split(/\s+/);
   if (w.length !== 2) return null;
   const ch = [...kana.replace(/\s+/g, "")];
-  const hit = (part: string, word: string) => readingsOf(part).find((r) => looseRomaji(r) === looseRomaji(word));
+  const hit = (part: string, word: string) => readingsOf(part, kanji).find((r) => looseRomaji(r) === looseRomaji(word));
   for (let i = 1; i < ch.length; i++) {
     const A = ch.slice(0, i).join(""),
       B = ch.slice(i).join("");
@@ -202,18 +253,32 @@ export function kanaSplit(kana: string, name: string): { a: string; b: string; h
 /** ตัวอ่านภาษาอังกฤษของคานะ แบ่งนามสกุลกับชื่อต้นถ้าเทียบชื่อได้ ไว้ให้คนที่อ่านญี่ปุ่นไม่ออกอ่าน (BUGS ข้อ 584.190 พี่กัน "เราก็อยากอ่านออก")
  *  เรียงตามตัวอ่าน คือนามสกุลก่อนเสมอ */
 export function englishReading(kana: string, ...names: string[]): string {
+  return nameReading(kana, "", names);
+}
+
+/** ตัวอ่านภาษาอังกฤษของชื่อ รู้คันจิด้วย · ชื่อที่เป็นตัวอังกฤษอยู่แล้วใช้ตามนั้น · う ที่เริ่มคำใหม่ตามคันจิไม่ยุบ (BUGS ข้อ 943.1) */
+export function nameReading(kana: string, kanji: string, names: string[]): string {
+  const latin = latinName(kanji);
+  if (latin) return latin;
   if (!kana.trim()) return "";
   for (const n of names) {
-    const s = kanaSplit(kana, n);
+    const s = kanaSplit(kana, n, kanji);
     if (s) return `${cap(s.a.toLowerCase())} ${cap(s.b.toLowerCase())}`;
   }
   // นามสกุลอ่านต่างแต่ชื่อต้นตรง แบ่งตรงชื่อต้น Yukitani Chinami กับ ゆきやちなみ ได้ Yukiya Chinami (BUGS ข้อ 911.2)
-  const all = kanaToHepburn(kana).toLowerCase();
+  const all = kanaToHepburn(kana, kanji).toLowerCase();
   for (const n of names) {
     const w = n.trim().toLowerCase().split(/\s+/);
     const tail =
       w.length === 2 ? w.find((x) => x.length > 2 && all.endsWith(x) && all.length - x.length > 1) : undefined;
     if (tail) return `${cap(all.slice(0, -tail.length))} ${cap(tail)}`;
+  }
+  // ชื่อต้นอ่านต่างแต่นามสกุลตรง แบ่งตรงนามสกุล 合原槻羽 あいはらきう กับ Tsukiha Aihara ได้ Aihara Kiu (BUGS ข้อ 943.3)
+  for (const n of names) {
+    const w = n.trim().toLowerCase().split(/\s+/);
+    if (w.length !== 2) continue;
+    const head = w.find((x) => x.length > 2 && all.startsWith(x) && all.length - x.length > 1);
+    if (head) return `${cap(head)} ${cap(all.slice(head.length))}`;
   }
   return cap(all);
 }

@@ -4,6 +4,7 @@
 import Dropdown from "../../components/Dropdown";
 import { Switch } from "../../components/ui";
 import type { Settings } from "../../lib/api";
+import { DEFAULT_READER, NAME_READERS } from "../../lib/nameReaders";
 
 export const JAV_FIELDS: [string, string][] = [
   ["title", "ชื่อเรื่อง"],
@@ -43,6 +44,8 @@ export const JAV_SITES = [
 /** เว็บที่ให้แค่ปกความละเอียดสูง (fetch_hires.rs) ไม่อยู่ในรายชื่อเว็บต่อช่อง */
 export const HIRES_SITES = ["XCITY", "av-channel"];
 const AUTO = "";
+/** ความกว้างปุ่มกับดรอปดาวน์ของหน้าคลังหนังผู้ใหญ่ เท่า FIELD_W ใน SetAdult.tsx */
+const FIELD_W = 240;
 
 export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Settings>) => unknown }) {
   const prio = p.s.javFieldPriority ?? {};
@@ -68,6 +71,27 @@ export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Sett
           onChange={(v) => void p.set({ javFillMissing: v })}
           label="ดึงเว็บถัดไปมาเติมช่องที่ยังว่าง"
         />
+      </div>
+      {/* ตัวแปลงชื่อนักแสดงจากคำอ่านคานะ ฝั่ง TS กับ Rust อย่างละสี่รุ่น (BUGS ข้อ 954 พี่กัน "มีปุ่มเลือกที่ตั้งค่า") */}
+      <div className="setrow" data-jav-name-reader>
+        <div className="lbl">
+          <span>ตัวแปลงชื่อนักแสดง</span>
+          <span className="small">
+            แปลงคำอ่านคานะเป็นชื่อโรมันนามสกุลก่อนตอนดึงข้อมูล รุ่น 3 ใช้ชื่อจาก Javinizer ช่วย รุ่น 4 ใช้ประวัติจาก minnano-av ที่บันทึกไว้
+          </span>
+        </div>
+        {/* กว้างเท่าปุ่มกับดรอปดาวน์อื่นในหน้าคลังหนังผู้ใหญ่ (BUGS ข้อ 954.1 พี่กัน "ทำให้ปุ่มมันยาวเท่าตัวอื่นด้วย") */}
+        <div style={{ width: FIELD_W, flex: "none" }}>
+          <Dropdown
+            portal
+            fit
+            stretch
+            label="ตัวแปลงชื่อนักแสดง"
+            value={p.s.javNameReader ?? DEFAULT_READER}
+            onChange={(v) => void p.set({ javNameReader: v })}
+            options={NAME_READERS.map(([value, label]) => ({ value, label }))}
+          />
+        </div>
       </div>
       {/* ปกความละเอียดสูงแบบ Javinizer (BUGS ข้อ 475.4 พี่กันถาม "เว็บไหนนะที่รูปความละเอียดสูง") */}
       <div className="setrow" data-jav-hires>

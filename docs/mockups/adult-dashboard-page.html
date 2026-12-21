@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>มอคอัปหน้าแดชบอร์ดนักแสดงคลังหนังผู้ใหญ่</title>
+<!--
+  BUGS ข้อ 944 944.1 944.3 · 21 ธ.ค. 2569
+  ทุกกรอบเป็นหน้าจอจริงของโปรแกรม (src/main.tsx) ผ่าน theme-live-app.html แล้ววางคอมโพเนนต์ตัวจริง src/pages/adultdash/AdultDashboard.tsx
+  ลงในพื้นที่เนื้อหา ด้วย adult-dashboard-mount.tsx · โค้ดหน้านี้คือโค้ดที่จะย้ายเข้าโปรแกรม ไม่ได้วาดใหม่
+  ข้อมูลเป็นประวัติจริงจาก minnano-av ที่ดึงไว้ใน test-media (ไม่ขึ้น git) · รูปนักแสดงใช้กรอบเทาแทนเพราะที่เก็บเป็นสาธารณะ
+  กรอบเท่าหน้าต่างโปรแกรมตอนยังไม่กดขยาย 1280 × 800 (width height ใน src-tauri/tauri.conf.json)
+  เปิดด้วยเซิร์ฟเวอร์ทดสอบ แล้วเข้า http://127.0.0.1:1420/docs/mockups/adult-dashboard.html
+-->
+<style>
+  :root { --font: Sarabun, "Noto Sans Thai", Tahoma, sans-serif; --ink: #3a252c; --ink2: #7a5a66; --line: #ecd3dc; --acc: #a8456b; }
+  body { margin: 0; background: #fbf5f7; color: var(--ink); font-family: var(--font); }
+  .page { padding: 24px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { color: var(--ink2); margin: 0 0 22px; font-size: 15px; max-width: 1280px; }
+  .opt { margin: 22px 0 40px; }
+  .opt h3 { font-size: 18px; margin: 0 0 4px; }
+  .opt > p { margin: 0 0 12px; color: var(--ink2); font-size: 15px; max-width: 1280px; }
+  .frame { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 22px rgba(60, 25, 40, .12); background: #fff; display: block; }
+  .state { font-size: 13px; color: var(--ink2); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>หน้าแดชบอร์ดนักแสดงคลังหนังผู้ใหญ่</h1>
+  <p class="lead">ทุกกรอบเป็นหน้าจอจริงของโปรแกรมขนาด 1280 × 800 และหน้าแดชบอร์ดเป็นโค้ดตัวจริงที่จะย้ายเข้าโปรแกรม ตัวเลขทุกตัวคิดจากประวัตินักแสดงที่ดึงจาก minnano-av จริง กราฟ หุ่นสามมิติ แผนที่ และปุ่มในทุกกรอบกดได้ เลื่อนดูในกรอบได้</p>
+  <div class="opt">
+    <h3>แบบ 1 หน้าแดชบอร์ด</h3>
+    <p>การ์ดตัวเลขแถวบน ตัวกรองขอบเขตกับปีที่เดบิวต์ หุ่นสัดส่วนเฉลี่ยหมุนได้ แล้วกราฟส่วนสูง คัพ ส่วนสูงกับรอบอก อายุ อายุตอนเดบิวต์ ราศี จำนวนเรื่อง ช่วงที่เล่น และแผนที่บ้านเกิด</p>
+    <iframe class="frame" data-v="" width="1280" height="800" title="แบบ 1"></iframe>
+    <div class="state" data-state></div>
+  </div>
+  <div class="opt">
+    <h3>แบบ 2 กดกลุ่มในกราฟแล้วแผงรายชื่อเลื่อนเข้ามาจากขวา</h3>
+    <p>กรอบนี้เปิดรายชื่อของช่วงส่วนสูงที่มีคนมากสุดไว้ให้เห็น กดชื่อในแผงแล้วเปิดหน้าต่างนักแสดงเต็มจอ กดปิดแล้วแผงเลื่อนออก</p>
+    <iframe class="frame" data-v="pick" width="1280" height="800" title="แบบ 2"></iframe>
+    <div class="state" data-state></div>
+  </div>
+  <div class="opt">
+    <h3>แบบ 3 หน้าต่างนักแสดงเต็มจอ</h3>
+    <p>เปิดคนที่มีเรื่องในคลังมากสุดไว้ให้เห็น ประวัติที่ใช้ในแดชบอร์ด กับหุ่นของนักแสดงคนนั้นยืนข้างหุ่นค่าเฉลี่ย กด Esc หรือปุ่มปิดแล้วหน้าต่างหดกลับ</p>
+    <iframe class="frame" data-v="open" width="1280" height="800" title="แบบ 3"></iframe>
+    <div class="state" data-state></div>
+  </div>
+</div>
+<!-- สคริปต์ธรรมดา ไม่ใช่ module เซิร์ฟเวอร์ทดสอบจะไม่แปลงแล้วจำฉบับเก่าไว้ -->
+<script>import("/docs/mockups/adult-dashboard-drive.js?t=" + Date.now());</script>
+</body>
+</html>

@@ -128,6 +128,8 @@ pub struct Settings {
     pub jav_field_priority: std::collections::BTreeMap<String, String>,
     /// ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง · ปิดคือเว็บแรกที่ได้จบเลยแบบเดิม
     pub jav_fill_missing: bool,
+    /// ตัวแปลงชื่อนักแสดงที่ใช้ตอนดึง ts1 ถึง ts4 ฝั่งหน้าจอ rs1 ถึง rs4 ฝั่ง Rust (BUGS ข้อ 954 · javmeta/namekit/select.rs · src/lib/nameReaders.ts)
+    pub jav_name_reader: String,
     /// ส่งออก .nfo แล้วโหลดรูปนักแสดงลงโฟลเดอร์ .actors ข้างหนังแบบ Javinizer · ไม่ทับรูปเดิม (BUGS ข้อ 471.2 · app/javmeta/actors.rs)
     pub jav_actor_thumbs: bool,
     /// หาปกความละเอียดสูงจากที่เก็บรูปใหญ่ของ FANZA XCITY กับ av-channel แทนปก FANZA กว้าง 800 จุด (BUGS ข้อ 475.4 · app/javmeta/fetch_hires.rs)

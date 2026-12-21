@@ -1,5 +1,6 @@
 /* ช่องข้อมูลที่อ่านจากหน้าเว็บ กับตัวเทียบกับข้อมูลเดิม ของหน้าต่างเปิดเว็บหาข้อมูล (แยกจาก JavWebDialog.tsx BUGS ข้อ 856) */
 import type { JavMeta } from "../../lib/api";
+import { looseRomaji } from "../../lib/kana";
 
 export type RegionPick = { text: string; links: string[]; imageUrl: string; cancel?: boolean };
 export type Site = "javbus" | "javlibrary" | "javdb";
@@ -51,24 +52,20 @@ export const fieldState = (
   const was = old ? grabText(old, f).trim() : "";
   return { kind: !was ? "new" : nv === was ? "same" : "over", nv, was };
 };
-/** รวมรายชื่อนักแสดงจาก R18 (นามสกุลก่อน) กับชื่อจากหน้าเว็บ ไม่ให้ซ้ำ รวมชื่อกลับลำดับด้วย */
+/** รวมรายชื่อนักแสดงจาก R18 (นามสกุลก่อน) กับชื่อจากหน้าเว็บ ไม่ให้ซ้ำ รวมชื่อกลับลำดับด้วย
+ *  เทียบด้วยเสียง เสียงยาวสะกดต่าง Ohashi กับ Oohashi · Yua กับ Yuua · Sato กับ Satō เป็นคนเดียวกัน (รายงานตรวจทานข้อ 11 · BUGS ข้อ 943.1) */
 export function mergeActresses(primary: JavMeta["actresses"], extra: JavMeta["actresses"]): JavMeta["actresses"] {
-  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
-  const keyOf = (a: JavMeta["actresses"][number]) => norm(a.romaji || a.name || a.kanji);
-  const revOf = (a: JavMeta["actresses"][number]) => {
-    const w = keyOf(a).split(" ");
-    return w.length === 2 ? `${w[1]} ${w[0]}` : "";
+  // คำในชื่อยุบเสียงยาวแล้วเรียง ลำดับนามสกุลกับชื่อต้นไม่มีผล · ชื่อที่ไม่มีตัวโรมันเลยใช้ตัวเขียนเดิม
+  const keyOf = (a: JavMeta["actresses"][number]) => {
+    const raw = (a.romaji || a.name || a.kanji).trim();
+    const words = raw.split(/\s+/).map(looseRomaji).filter(Boolean);
+    return words.length ? words.sort().join(" ") : raw;
   };
   const out = [...primary];
   for (const a of extra) {
     const k = keyOf(a);
     if (!k) continue;
-    const r = revOf(a);
-    const dup = out.some((x) => {
-      const kx = keyOf(x),
-        rx = revOf(x);
-      return kx === k || (r && (kx === r || kx === k)) || (!!rx && rx === k) || (!!a.kanji && x.kanji === a.kanji);
-    });
+    const dup = out.some((x) => keyOf(x) === k || (!!a.kanji && x.kanji === a.kanji));
     if (!dup) out.push(a);
   }
   return out;

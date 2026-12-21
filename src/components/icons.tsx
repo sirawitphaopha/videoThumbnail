@@ -17,6 +17,7 @@ import {
   Calendar,
   Captions,
   ChartColumn,
+  ChartPie,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -150,6 +151,7 @@ import {
   IcMix_C,
   IcGraph_C,
   IcBitrate_C,
+  IcDash_C,
   IcSettings_C,
   IcCollapse_C,
   IcSideHide_C,
@@ -275,6 +277,7 @@ export const IcCompare = lu(IcCompare_C, GitCompare);
 export const IcMix = lu(IcMix_C, Combine);
 export const IcGraph = lu(IcGraph_C, AudioWaveform);
 export const IcBitrate = lu(IcBitrate_C, ChartColumn);
+export const IcDash = lu(IcDash_C, ChartPie);
 export const IcSettings = lu(IcSettings_C, Settings);
 export const IcCollapse = lu(IcCollapse_C, Minimize2);
 export const IcSideHide = lu(IcSideHide_C, PanelLeftClose);

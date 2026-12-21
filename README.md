@@ -154,6 +154,10 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | kham | 0.8.2 | ตัดคำไทยให้หน้า OCR ชี้คำไทยที่อ่านผิด | MIT · Apache-2.0 | [github.com/preedep/kham](https://github.com/preedep/kham) |
 | nlpo3 | 1.4.0 | ตัวตัดคำไทยของทีม PyThaiNLP เลือกแทน kham ได้ | Apache-2.0 | [github.com/PyThaiNLP/nlpo3](https://github.com/PyThaiNLP/nlpo3) |
 | Lucide | 1.94.0 | ไอคอนทุกปุ่มทั้งโปรแกรม (ตั้งต้น) | ISC | [lucide.dev](https://lucide.dev) |
+| Chart.js | 4.6.3 | กราฟในหน้าแดชบอร์ดนักแสดง | MIT | [chartjs.org](https://www.chartjs.org) |
+| three.js | 0.188.0 | หุ่นสามมิติในหน้าแดชบอร์ดนักแสดง | MIT | [threejs.org](https://threejs.org) |
+| MakeHuman | 1.3.0 | ปั้นหุ่นผู้หญิงของหน้าแดชบอร์ด (โมเดลที่ส่งออกเป็นสาธารณสมบัติ) | CC0 | [makehumancommunity.org](https://static.makehumancommunity.org) |
+| jpn-atlas | 1.0.2 | เส้นแบ่ง 47 จังหวัดของแผนที่บ้านเกิด | BSD-3-Clause | [github.com/sugi2000/jpn-atlas](https://github.com/sugi2000/jpn-atlas) |
 | crate (ห้องสมุด Rust) อื่น ๆ | – | serde อ่านเขียนข้อมูล · qcms แปลงสีรูป · jpeg-encoder · sha2 md-5 sha1 crc32fast คิดค่า hash · windows-sys · ort 2.0.0-rc.13 เรียก ONNX Runtime · spellbook 0.3.5 อ่านพจนานุกรม Hunspell (MPL-2.0 ซอร์สที่ [github.com/helix-editor/spellbook](https://github.com/helix-editor/spellbook)) · fancy-regex 0.20.2 นิพจน์ของรายการแก้คำ OCR | MIT · Apache-2.0 · MPL-2.0 | [crates.io](https://crates.io) |
 | ฟอนต์ Sarabun | – | ตัวหนังสือทั้งโปรแกรม · Cadson Demak · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Sarabun](https://fonts.google.com/specimen/Sarabun) |
 | ฟอนต์ Fraunces | – | ฟอนต์ชื่อโปรแกรม Medikammer ตั้งต้น · Undercase Type · ชุดแบบปรับแกนจาก Fontsource | OFL | [fonts.google.com/specimen/Fraunces](https://fonts.google.com/specimen/Fraunces) |

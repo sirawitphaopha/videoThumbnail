@@ -77,7 +77,7 @@ export function writeReport(dir, { total, sites }) {
 }
 
 /** หน้าเว็บของรายงาน โหลดตัวเองใหม่ทุก 2 วินาที เปิดค้างไว้แล้วเห็นเลขขึ้นทีละเรื่อง (BUGS ข้อ 934) */
-function toHtml(lines) {
+export function toHtml(lines) {
   const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const out = [];
   let inTable = false;

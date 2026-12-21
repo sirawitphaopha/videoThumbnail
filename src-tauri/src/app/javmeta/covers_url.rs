@@ -89,6 +89,21 @@ pub(super) fn fetch_image(
     pace::call("pics", || {
         download_with(url, dest, proxy, BROWSER_UA, referer.as_deref())
     })?;
+    checked(dest, want_wide)
+}
+
+/// คัดลอกรูปที่โหลดไว้ในเครื่องแทนการโหลด แล้วตรวจแบบเดียวกับรูปที่โหลด (BUGS ข้อ 953.1 พี่กัน "รูปเราโหลดมาหมดเเล้วนี่")
+pub(super) fn copy_image(
+    src: &Path,
+    dest: &Path,
+    want_wide: bool,
+) -> Result<Option<(u32, u32)>, String> {
+    fs::copy(src, dest).map_err(|e| format!("คัดลอกรูป {} ไม่ได้ {e}", src.display()))?;
+    checked(dest, want_wide)
+}
+
+/// เช็กว่าไฟล์ที่ได้เป็นปกจริง · รูปเล็กแนวตั้งตอนขอปกใหญ่คือรูปแทนที่ Now Printing
+fn checked(dest: &Path, want_wide: bool) -> Result<Option<(u32, u32)>, String> {
     // อ่านขนาดไม่ได้ (หน้า HTML ผิดพลาดหรือไฟล์เสีย) ลบทิ้ง ไม่ค้างบนดิสก์
     let dims = match image_dims(dest) {
         Ok(d) => d,

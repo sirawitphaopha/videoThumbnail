@@ -1,6 +1,6 @@
 /* หน้าขอบคุณ ห้องสมุดที่ใช้สร้างโปรแกรม ฟอนต์ ไอคอน และชุดเทคโนโลยี (แยกจาก settings/data.tsx BUGS ข้อ 726)
    เลขรุ่นต้องตรงกับที่ใช้จริง ตัวเช็ก scripts/check-thanks-versions.mjs */
-import { IbCrop, IbTable, IcPalette, IcSettings, IcShelf } from "../../../components/icons";
+import { IbCrop, IbTable, IcDash, IcPalette, IcSettings, IcShelf } from "../../../components/icons";
 import type { ThanksGroup } from "./types";
 
 export const BUILD: ThanksGroup[] = [
@@ -136,6 +136,39 @@ export const BUILD: ThanksGroup[] = [
         tag: "ISC",
         url: "lucide.dev",
       },
+      // หน้าแดชบอร์ดนักแสดง (BUGS ข้อ 944.2 944.9) · ลิงก์อยู่ THANK_LINKS ของ thank_links.rs
+      {
+        icon: <IcDash />,
+        name: "Chart.js",
+        ver: "4.6.3",
+        what: "กราฟทุกตัวในหน้าแดชบอร์ดนักแสดง\nแท่ง พื้นที่ จุด และวงกลมแฉก",
+        tag: "MIT",
+        url: "chartjs.org",
+      },
+      {
+        icon: <IcDash />,
+        name: "three.js",
+        ver: "0.188.0",
+        what: "หุ่นสามมิติในหน้าแดชบอร์ดนักแสดง\nแสง เงา และหมุนดูรอบตัว",
+        tag: "MIT",
+        url: "threejs.org",
+      },
+      {
+        icon: <IcDash />,
+        name: "MakeHuman",
+        ver: "1.3.0",
+        what: "หุ่นผู้หญิงในหน้าแดชบอร์ดปั้นจาก MakeHuman\nโมเดลที่ส่งออกจากโปรแกรมเป็นสาธารณสมบัติ",
+        tag: "CC0",
+        url: "makehumancommunity.org",
+      },
+      {
+        icon: <IcDash />,
+        name: "jpn-atlas",
+        ver: "1.0.2",
+        what: "เส้นแบ่ง 47 จังหวัดของแผนที่บ้านเกิด\nทำจากข้อมูล Global Map Japan",
+        tag: "BSD-3-Clause",
+        url: "github.com/sugi2000/jpn-atlas",
+      },
       {
         icon: <IcPalette />,
         name: "ไอคอนในหน้านี้",
@@ -174,5 +207,10 @@ export const TECH_STACK: [string, string[], string][] = [
     "PaddleOCR บน ONNX Runtime 1.32.0 · Tesseract 5.5.3 · Hunspell ตรวจคำ · SUPer กับ BDSup2Sub++ สร้างซับ PGS",
   ],
   ["ฟอนต์", [], "Sarabun ออกแบบโดย Cadson Demak ชื่อโปรแกรมใช้ Fraunces Gloock DM Serif Display รหัสเรื่องใช้ Roboto"],
+  [
+    "แดชบอร์ดนักแสดง",
+    ["Chart.js", "three.js", "MakeHuman", "jpn-atlas"],
+    "Chart.js 4.6.3 วาดกราฟ three.js 0.188.0 วาดหุ่นที่ปั้นจาก MakeHuman 1.3.0 แผนที่จังหวัดจาก jpn-atlas 1.0.2",
+  ],
   ["ตัวช่วยเขียนโปรแกรม", ["Claude"], "Claude Code กับโมเดล Claude Opus 5.5 ของ Anthropic"],
 ];

@@ -178,6 +178,7 @@ pub async fn jav_cover_prepare(
         covers: covers.unwrap_or_default(),
         asked: asked.unwrap_or_default(),
         web_ms: web_ms.unwrap_or_default(),
+        local: None,
     };
     tauri::async_runtime::spawn_blocking(move || {
         super::covers_prepare::prepare(&app, &movie_id, &code, got, &proxy)

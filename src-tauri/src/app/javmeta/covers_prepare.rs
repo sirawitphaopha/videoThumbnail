@@ -1,4 +1,5 @@
 //! เตรียมปกหนังผู้ใหญ่หนึ่งรหัส โหลดปกสองแบบ เลือกแบบ ครอปให้ · แยกจาก covers.rs ตอนจัดรูปแบบแล้วเกิน 450 บรรทัด (BUGS ข้อ 692) เนื้อเดิมไม่แก้
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,13 +11,13 @@ use super::covers::{
     CoverRec, cand_inputs, chosen_path, dir_of, file_key, has_choice, label_of, now, read_all,
     save_rec,
 };
-use super::covers_cands::{CandInput, bigger, build as build_cands};
+use super::covers_cands::{CandInput, bigger, build as build_cands, ext_of};
 use super::covers_img::watermark_of;
 use super::covers_keep::{
     best_cand, is_manual, keep_frame, keep_manual, merge_ids, relink_if_new_file, set_frame,
     use_new_bigger,
 };
-use super::covers_url::{cid_in_url, dvd_cids, fetch_image, ps_url};
+use super::covers_url::{cid_in_url, copy_image, dvd_cids, fetch_image, ps_url};
 use super::fetch_hires::{BIG_SITE, MIN_WIDTH, fanza_big};
 use super::jacket::see;
 use super::prefix;
@@ -26,28 +27,6 @@ use crate::app::library::LibraryStore;
 use crate::app::lock::LockExt;
 use crate::media::imghash::{compare, open};
 
-/// โหลดลงไฟล์ชั่วคราวก่อน ผ่านการตรวจแล้วค่อยย้ายมาทับไฟล์ปลายทาง · ดึงซ้ำแล้วได้ Now Printing หรือรูปเสีย ไฟล์ปกเดิมไม่หาย
-/// (เดิมโหลดทับตรง ตัวโหลดลบไฟล์ปลายทางตอนรูปไม่ผ่าน ปกที่เคยมีหาย · Gemini ชี้ BUGS ข้อ 547)
-fn fetch_into(
-    url: &str,
-    dest: &Path,
-    proxy: &str,
-    want_wide: bool,
-) -> Result<Option<(u32, u32)>, String> {
-    let tmp = dest.with_extension("new.jpg");
-    let r = fetch_image(url, &tmp, proxy, want_wide);
-    match &r {
-        Ok(Some(_)) => {
-            let _ = fs::remove_file(dest);
-            fs::rename(&tmp, dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))?;
-        }
-        _ => {
-            let _ = fs::remove_file(&tmp);
-        }
-    }
-    r
-}
-
 /// ผลจากการถามเว็บ ปกหลัก ปกทุกเว็บ และรายชื่อเว็บที่ถาม
 pub(super) struct Got {
     pub cover_url: String,
@@ -55,18 +34,64 @@ pub(super) struct Got {
     pub asked: Vec<AskedSite>,
     /// เวลาที่ถามเว็บก่อนมาถึงตรงนี้ (มิลลิวินาที)
     pub web_ms: u64,
+    /// รูปที่โหลดไว้ในเครื่อง ลิงก์ปกไปไฟล์ · มีแล้วไม่ออกเน็ตเลย ลิงก์ที่ไม่มีไฟล์ข้าม (BUGS ข้อ 953.1 covers_local.rs)
+    pub local: Option<HashMap<String, PathBuf>>,
 }
 
-/// ที่เก็บรูปของรหัสนี้ กับทางออกเน็ตที่ใช้โหลด
+/// ที่เก็บรูปของรหัสนี้ ทางออกเน็ตที่ใช้โหลด กับรูปในเครื่องที่ใช้แทนการโหลด
 struct Files<'a> {
     dir: &'a Path,
     key: &'a str,
     proxy: &'a str,
+    local: Option<&'a HashMap<String, PathBuf>>,
 }
 
 impl Files<'_> {
     fn path(&self, tail: &str) -> PathBuf {
         self.dir.join(format!("{}{tail}", self.key))
+    }
+
+    /// ได้รูปลงไฟล์ชั่วคราวก่อน ผ่านการตรวจแล้วค่อยย้ายมาทับไฟล์ปลายทาง · ดึงซ้ำแล้วได้ Now Printing หรือรูปเสีย ไฟล์ปกเดิมไม่หาย
+    /// (เดิมโหลดทับตรง ตัวโหลดลบไฟล์ปลายทางตอนรูปไม่ผ่าน ปกที่เคยมีหาย · Gemini ชี้ BUGS ข้อ 547)
+    /// มีรูปในเครื่องคัดลอกแทนการโหลด ลิงก์ที่ไม่มีไฟล์ไม่ออกเน็ต (BUGS ข้อ 953.1)
+    fn get(&self, url: &str, dest: &Path, want_wide: bool) -> Result<Option<(u32, u32)>, String> {
+        let tmp = dest.with_extension("new.jpg");
+        let r = match self.local {
+            Some(m) => match m.get(url) {
+                Some(src) => copy_image(src, &tmp, want_wide),
+                None => Err("ไม่มีรูปนี้ในเครื่อง".into()),
+            },
+            None => fetch_image(url, &tmp, self.proxy, want_wide),
+        };
+        match &r {
+            Ok(Some(_)) => {
+                let _ = fs::remove_file(dest);
+                fs::rename(&tmp, dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))?;
+            }
+            _ => {
+                let _ = fs::remove_file(&tmp);
+            }
+        }
+        r
+    }
+
+    /// ตัวเลือกปกจากทุกเว็บ · มีรูปในเครื่อง ใบที่มีไฟล์คัดลอกเข้าโฟลเดอร์ปก ใบที่ไม่มีตัดทิ้ง ตัวรวมตัวเลือกจะไม่ออกเน็ต
+    fn localize(&self, inputs: Vec<CandInput>) -> Vec<CandInput> {
+        let Some(m) = self.local else {
+            return inputs;
+        };
+        inputs
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, mut inp)| {
+                if inp.path.is_none() {
+                    let dest = self.path(&format!("-c{i}.{}", ext_of(&inp.url)));
+                    copy_image(m.get(&inp.url)?, &dest, true).ok().flatten()?;
+                    inp.path = Some(dest.to_string_lossy().to_string());
+                }
+                Some(inp)
+            })
+            .collect()
     }
 }
 
@@ -82,16 +107,12 @@ fn load_main(
     let mut digital_ps = None;
     if cover_url.starts_with("http") {
         let dest = files.path(".jpg");
-        match fetch_into(cover_url, &dest, files.proxy, true) {
+        match files.get(cover_url, &dest, true) {
             Ok(Some(_)) => {
                 rec.digital = Some(dest.to_string_lossy().to_string());
                 if let Some(u) = ps_url(cover_url) {
                     let p = files.path("-ps.jpg");
-                    if fetch_into(&u, &p, files.proxy, false)
-                        .ok()
-                        .flatten()
-                        .is_some()
-                    {
+                    if files.get(&u, &p, false).ok().flatten().is_some() {
                         digital_ps = Some(p);
                     }
                 }
@@ -117,11 +138,12 @@ fn load_dvd(
     for cid in dvd_cids(app, &code, cid_in_url(cover_url).as_deref()) {
         let url = format!("https://pics.dmm.co.jp/mono/movie/adult/{cid}/{cid}pl.jpg");
         let dest = files.path("-dvd.jpg");
-        if let Ok(Some(_)) = fetch_into(&url, &dest, files.proxy, true) {
+        if let Ok(Some(_)) = files.get(&url, &dest, true) {
             rec.dvd = Some(dest.to_string_lossy().to_string());
             dvd_url = url.clone();
             let p = files.path("-dvd-ps.jpg");
-            if fetch_into(&url.replace("pl.jpg", "ps.jpg"), &p, files.proxy, false)
+            if files
+                .get(&url.replace("pl.jpg", "ps.jpg"), &p, false)
                 .ok()
                 .flatten()
                 .is_some()
@@ -156,7 +178,7 @@ fn load_other(
         let cands = build_cands(
             files.dir,
             files.key,
-            &cand_inputs("", &others, None, "", None),
+            &files.localize(cand_inputs("", &others, None, "", None)),
             files.proxy,
         );
         if let Some(c) = bigger(&cands, (0, 0), false).or_else(|| cands.first()) {
@@ -258,7 +280,7 @@ fn collect_cands(
             path: None,
         });
     }
-    rec.cands = build_cands(files.dir, files.key, &inputs, files.proxy);
+    rec.cands = build_cands(files.dir, files.key, &files.localize(inputs), files.proxy);
     // ที่เก็บรูปใหญ่ของ FANZA บางเรื่องมีแค่รูปเล็ก ไม่เอาใบซ้ำ (BUGS ข้อ 769)
     rec.cands
         .retain(|c| c.w >= MIN_WIDTH || c.sites != [BIG_SITE]);
@@ -304,6 +326,7 @@ pub(super) fn prepare(
         dir: &dir,
         key: &key,
         proxy,
+        local: got.local.as_ref(),
     };
     let digital_ps = load_main(&files, cover_url, &mut rec, &mut notes, &mut np);
     let (dvd_ps, dvd_url) = load_dvd(app, &files, cover_url, &mut rec);

@@ -248,6 +248,8 @@ async function main() {
     st.save();
     process.stdout.write(
       JSON.stringify({
+        // ขึ้นบนจอให้พี่กันเห็นด้วย ไม่ใช่เตือนแคลร์คนเดียว (BUGS ข้อ 945 พี่กัน "ก็ให้มันเตือน เเต่เห้นเเล้วมันไม่เตือนอะไรเบลย")
+        systemMessage: `⚠️ ตัวกันภาษา: ${whatOf(fresh)}ของแคลร์หลุดเป็นภาษาอังกฤษ «${fresh.at(-1).bad[0]}»`,
         hookSpecificOutput: {
           hookEventName: "PostToolUse",
           additionalContext: `🔴🔴 ${whatOf(fresh)}ที่เพิ่งขึ้นจอเป็นภาษาอังกฤษ: «${fresh.at(-1).bad[0]}» · ผิดกฎบนสุดข้อที่สาม · คิดและพิมพ์ต่อจากนี้เป็นภาษาไทย ข้อความถัดไปบอกพี่กันเป็นภาษาไทยว่าเขียนว่าอะไร`,
@@ -266,6 +268,8 @@ async function main() {
     const bad = hit.flatMap((x) => x.bad);
     process.stdout.write(
       JSON.stringify({
+        // ขึ้นบนจอให้พี่กันเห็นด้วย ไม่ใช่เตือนแคลร์คนเดียว (BUGS ข้อ 945 พี่กัน "ก็ให้มันเตือน เเต่เห้นเเล้วมันไม่เตือนอะไรเบลย")
+        systemMessage: `⚠️ ตัวกันภาษา: ${whatOf(hit)}ของแคลร์หลุดเป็นภาษาอังกฤษ ${bad.length} บรรทัด «${bad[0]}»`,
         hookSpecificOutput: {
           hookEventName: "PreToolUse",
           additionalContext: `🔴🔴 ${whatOf(hit)}ก่อนเรียกเครื่องมือเป็นภาษาอังกฤษ ${bad.length} บรรทัด (กฎบนสุดข้อที่สาม)\n${listOf(bad)}\nข้อความถัดไปบอกพี่กันเป็นภาษาไทยว่าบรรทัดนั้นเขียนว่าอะไร ไม่ยกคำอังกฤษมาซ้ำ งานทำต่อได้`,

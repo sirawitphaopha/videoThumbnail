@@ -1,4 +1,5 @@
 /* คำสั่งฝั่ง Rust สำหรับคลังหนังผู้ใหญ่ตามรหัส (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md) */
+import { applyNameReader } from "../nameReaders";
 import { call } from "./core";
 import type { Geometry } from "./poster";
 
@@ -231,8 +232,12 @@ export const javApi = {
   nfoImport: (movieId: string, moviePath: string) => call<JavMeta | null>("jav_nfo_import", { movieId, moviePath }),
   nfoExport: (movieId: string, moviePath: string) => call<string>("jav_nfo_export", { movieId, moviePath }),
   /** quick = ถาม r18.dev เว็บเดียว ใช้กับชื่อใต้รูปที่ดึงเบื้องหลังในหน้าดึงล่าสุด (AUDIT-2026-12-12 ข้อ 37) */
-  fetchOne: (movieId: string, code: string, force = false, quick = false) =>
-    call<JavMeta>("jav_fetch_one", { movieId, code, force, quick }),
+  // ชื่อนักแสดงผ่านตัวแปลงรุ่นที่เลือกในหน้าตั้งค่า รุ่นฝั่ง Rust ตัวดึงจัดให้แล้ว (BUGS ข้อ 954)
+  fetchOne: async (movieId: string, code: string, force = false, quick = false) => {
+    const m = await call<JavMeta>("jav_fetch_one", { movieId, code, force, quick });
+    const actresses = await applyNameReader(m.actresses, undefined, () => javApi.actressProfiles());
+    return { ...m, actresses };
+  },
   downloadCover: (url: string, code: string) => call<string>("jav_download_cover", { url, code }),
   downloadCoverTo: (url: string, destPath: string) => call<string>("jav_download_cover_to", { url, destPath }),
   saveActressPhoto: (name: string, srcPath: string) => call<string>("jav_save_actress_photo", { name, srcPath }),
