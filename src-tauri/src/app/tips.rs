@@ -6,16 +6,25 @@ use std::path::{Path, PathBuf};
 
 /// ชื่อไฟล์ทะเบียนรับเฉพาะตัวอักษรอังกฤษ ตัวเลข ขีด กันเขียนออกนอกโฟลเดอร์
 pub(crate) fn valid_name(file: &str) -> bool {
-    !file.is_empty() && file.len() <= 40 && file.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    !file.is_empty()
+        && file.len() <= 40
+        && file
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 fn tips_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("src").join("lib").join("tips")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("src")
+        .join("lib")
+        .join("tips")
 }
 
 /// ตรวจว่าเป็นทะเบียนที่ใช้ได้ ทุกรายการต้องมี page where w เป็นข้อความ
 pub(crate) fn check_json(json: &str) -> Result<(), String> {
-    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("ข้อความทะเบียนอ่านไม่ได้ {e}"))?;
+    let v: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| format!("ข้อความทะเบียนอ่านไม่ได้ {e}"))?;
     let obj = v.as_object().ok_or("ทะเบียนต้องเป็นรายการรหัสกับกล่อง")?;
     for (id, e) in obj {
         for k in ["page", "where", "w"] {
@@ -46,7 +55,8 @@ pub fn tips_save(file: String, json: String) -> Result<(), String> {
 
 /// ชื่อข้อเมนูคลิกขวา ต้องเป็นรายการรหัสกับข้อความที่ไม่ว่าง (BUGS ข้อ 491.4)
 pub(crate) fn check_labels(json: &str) -> Result<(), String> {
-    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("ข้อความชื่อข้ออ่านไม่ได้ {e}"))?;
+    let v: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| format!("ข้อความชื่อข้ออ่านไม่ได้ {e}"))?;
     let obj = v.as_object().ok_or("ชื่อข้อต้องเป็นรายการรหัสกับชื่อ")?;
     if obj.is_empty() {
         return Err("ไม่มีชื่อข้อเลย".into());
@@ -63,7 +73,11 @@ pub(crate) fn check_labels(json: &str) -> Result<(), String> {
 #[tauri::command]
 pub fn ctx_labels_save(json: String) -> Result<(), String> {
     check_labels(&json)?;
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("src").join("lib").join("ctxLabels.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("src")
+        .join("lib")
+        .join("ctxLabels.json");
     if !path.is_file() {
         return Err(format!("ไม่เจอไฟล์ชื่อข้อ {}", path.display()));
     }

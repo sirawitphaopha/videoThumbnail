@@ -18,8 +18,15 @@ fn watcher_check_does_not_block_readers() {
     // ระหว่างตัวเช็กถือไฟล์อยู่ โปรแกรมอื่นเปิดอ่านได้ (แบบเดิม share_mode 0 เปิดไม่ได้)
     {
         use std::os::windows::fs::OpenOptionsExt;
-        let _probe = std::fs::OpenOptions::new().read(true).share_mode(0x1 | 0x4).open(&p).unwrap();
-        assert!(std::fs::File::open(&p).is_ok(), "โปรแกรมอื่นเปิดอ่านได้ระหว่างตัวเช็กถือไฟล์");
+        let _probe = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0x1 | 0x4)
+            .open(&p)
+            .unwrap();
+        assert!(
+            std::fs::File::open(&p).is_ok(),
+            "โปรแกรมอื่นเปิดอ่านได้ระหว่างตัวเช็กถือไฟล์"
+        );
     }
     let _ = std::fs::remove_file(&p);
 }

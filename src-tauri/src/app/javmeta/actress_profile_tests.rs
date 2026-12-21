@@ -116,7 +116,11 @@ fn alias_reading_from_last_bracket_with_slash() {
     // ตัวอ่านแล้วมีป้ายค่ายต่อท้าย ป้ายไม่ปนเข้าชื่อโรมัน (Gemini รอบสอง BUGS ข้อ 584.239 · เดิมได้ Shiraishi Mei）(企画)
     assert_eq!(
         split_name("白石芽依（しらいしめい / Shiraishi Mei）(企画)"),
-        ("白石芽依".to_string(), "しらいしめい".to_string(), "Shiraishi Mei".to_string())
+        (
+            "白石芽依".to_string(),
+            "しらいしめい".to_string(),
+            "Shiraishi Mei".to_string()
+        )
     );
     assert_eq!(
         split_name("白石芽依(着エロ) (しらいしめい / Shiraishi Mei)"),
@@ -145,8 +149,14 @@ fn alias_reading_from_last_bracket_with_slash() {
 fn periods_all_real_forms() {
     assert_eq!(parse_periods("2026年 -"), vec!["2026-"]);
     assert_eq!(parse_periods("2020年- 2026年"), vec!["2020-2026"]);
-    assert_eq!(parse_periods("2015年〜2018年、2019年〜"), vec!["2015-2018", "2019-"]);
-    assert_eq!(parse_periods("2009年 - 2012年 2014年‐2019年"), vec!["2009-2012", "2014-2019"]);
+    assert_eq!(
+        parse_periods("2015年〜2018年、2019年〜"),
+        vec!["2015-2018", "2019-"]
+    );
+    assert_eq!(
+        parse_periods("2009年 - 2012年 2014年‐2019年"),
+        vec!["2009-2012", "2014-2019"]
+    );
     assert_eq!(parse_periods("2014年"), vec!["2014"]);
     assert!(parse_periods("").is_empty());
 }

@@ -5,8 +5,8 @@
 //! 🔴 หน้าจอไม่มีสิทธิ์ destroy หน้าต่าง ทางเดียวที่ปิดตอนมีงานได้คือ `force_close` ฝั่งนี้
 
 use crate::app::lock::LockExt;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -72,7 +72,9 @@ pub fn force_close(app: AppHandle, jobs: State<'_, Arc<Jobs>>) {
 fn wait_idle(jobs: &Jobs, limit: std::time::Duration) -> bool {
     let t0 = std::time::Instant::now();
     while jobs.count() > 0 {
-        if t0.elapsed() >= limit { return false; }
+        if t0.elapsed() >= limit {
+            return false;
+        }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     true
@@ -90,7 +92,10 @@ pub fn guard_close(app: &AppHandle) -> bool {
     if jobs.force_exit.load(Ordering::SeqCst) {
         return false;
     }
-    let waiting = app.try_state::<Arc<crate::cover::link::LinkStore>>().map(|s| s.waiting()).unwrap_or(0);
+    let waiting = app
+        .try_state::<Arc<crate::cover::link::LinkStore>>()
+        .map(|s| s.waiting())
+        .unwrap_or(0);
     if waiting > 0 {
         let _ = app.emit("close-pairs", waiting);
         return true;

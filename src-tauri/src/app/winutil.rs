@@ -1,5 +1,8 @@
 //! เรื่องเฉพาะของ Windows ที่ Tauri ไม่มีให้
-#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
+#![allow(
+    unsafe_code,
+    reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4"
+)]
 
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
@@ -13,12 +16,19 @@ use windows_sys::Win32::Foundation::{HANDLE, HWND};
 pub type RawProc = <windows_sys::Win32::Foundation::FARPROC as OptionInner>::Inner;
 
 /// ชนิดตัวใน Option ใช้กับ RawProc ข้างบน
-pub trait OptionInner { type Inner; }
-impl<T> OptionInner for Option<T> { type Inner = T; }
-use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
+pub trait OptionInner {
+    type Inner;
+}
+impl<T> OptionInner for Option<T> {
+    type Inner = T;
+}
+use windows_sys::Win32::Storage::FileSystem::{
+    BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+};
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    SetInformationJobObject,
 };
 
 /// Job Object ตัวเดียวของโปรแกรม ปิดโปรแกรม (หรือโปรแกรมพัง) = Windows ปิด handle ให้ = เครื่องมือในนี้ตายหมด
@@ -48,12 +58,22 @@ pub fn kill_with_app(child: &std::process::Child) -> bool {
 /// เปิดโปรแกรมเล่นหนังที่ผู้ใช้ดูเอง ขอแยกออกจาก Job Object ของโปรเซสแม่ก่อน
 /// โหมดพัฒนา cargo ครอบชั้นหนังไว้ใน Job ที่ปิดลูกทั้งหมดตอน cargo หยุด สร้าง Rust ใหม่แล้ว MPC-HC ที่ดูอยู่ปิดตาม
 /// (BUGS ข้อ 269.2 พี่กันถาม "ตอนปิด dev เเล้วทำไมไปปิด mpc hc เราด้วยล่ะ") · Job ไม่ยอมให้แยก เปิดแบบเดิม
-pub fn spawn_free(exe: impl AsRef<std::ffi::OsStr>, arg: impl AsRef<std::ffi::OsStr>) -> std::io::Result<()> {
+pub fn spawn_free(
+    exe: impl AsRef<std::ffi::OsStr>,
+    arg: impl AsRef<std::ffi::OsStr>,
+) -> std::io::Result<()> {
     use std::os::windows::process::CommandExt;
     const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
-    match std::process::Command::new(exe.as_ref()).arg(arg.as_ref()).creation_flags(CREATE_BREAKAWAY_FROM_JOB).spawn() {
+    match std::process::Command::new(exe.as_ref())
+        .arg(arg.as_ref())
+        .creation_flags(CREATE_BREAKAWAY_FROM_JOB)
+        .spawn()
+    {
         Ok(_) => Ok(()),
-        Err(_) => std::process::Command::new(exe.as_ref()).arg(arg.as_ref()).spawn().map(|_| ()),
+        Err(_) => std::process::Command::new(exe.as_ref())
+            .arg(arg.as_ref())
+            .spawn()
+            .map(|_| ()),
     }
 }
 
@@ -62,13 +82,20 @@ pub fn spawn_free(exe: impl AsRef<std::ffi::OsStr>, arg: impl AsRef<std::ffi::Os
 /// เปิดแบบขออ่านแค่ข้อมูลไฟล์ ยอมให้โปรแกรมอื่นอ่าน เขียน ลบ ไม่ไปกันใคร
 pub fn file_id(path: &Path) -> Option<String> {
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
-    let f = std::fs::OpenOptions::new().access_mode(FILE_READ_ATTRIBUTES).share_mode(7).open(path).ok()?;
+    let f = std::fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .share_mode(7)
+        .open(path)
+        .ok()?;
     unsafe {
         let mut info: BY_HANDLE_FILE_INFORMATION = std::mem::zeroed();
         if GetFileInformationByHandle(f.as_raw_handle() as HANDLE, &mut info) == 0 {
             return None;
         }
-        Some(format!("{:08x}-{:08x}{:08x}", info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow))
+        Some(format!(
+            "{:08x}-{:08x}{:08x}",
+            info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow
+        ))
     }
 }
 
@@ -86,21 +113,40 @@ pub fn app_path_for(exe: &str) -> Option<std::path::PathBuf> {
 fn assoc_exe(ext: &str, more: u32) -> Option<std::path::PathBuf> {
     use std::os::windows::ffi::OsStrExt;
     // ASSOCF_INIT_IGNOREUNKNOWN ไม่ได้ตั้งโปรแกรมไว้ให้ตอบว่าไม่มี · ไม่ใส่ Windows ตอบเป็นหน้าต่างเลือกโปรแกรมที่จะเปิด (เจอตอนเทส 7 พ.ย. 2569)
-    use windows_sys::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_INIT_IGNOREUNKNOWN, ASSOCF_NOTRUNCATE, ASSOCSTR_EXECUTABLE};
-    let ext: Vec<u16> = std::ffi::OsStr::new(ext).encode_wide().chain(Some(0)).collect();
+    use windows_sys::Win32::UI::Shell::{
+        ASSOCF_INIT_IGNOREUNKNOWN, ASSOCF_NOTRUNCATE, ASSOCSTR_EXECUTABLE, AssocQueryStringW,
+    };
+    let ext: Vec<u16> = std::ffi::OsStr::new(ext)
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
     let mut buf = vec![0u16; 2048];
     let mut len = buf.len() as u32;
-    let hr = unsafe { AssocQueryStringW(ASSOCF_NOTRUNCATE | ASSOCF_INIT_IGNOREUNKNOWN | more, ASSOCSTR_EXECUTABLE, ext.as_ptr(), std::ptr::null(), buf.as_mut_ptr(), &mut len) };
+    let hr = unsafe {
+        AssocQueryStringW(
+            ASSOCF_NOTRUNCATE | ASSOCF_INIT_IGNOREUNKNOWN | more,
+            ASSOCSTR_EXECUTABLE,
+            ext.as_ptr(),
+            std::ptr::null(),
+            buf.as_mut_ptr(),
+            &mut len,
+        )
+    };
     if hr != 0 {
         return None;
     }
     let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     let p = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n]).trim());
-    let is_exe = p.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false);
+    let is_exe = p
+        .extension()
+        .map(|e| e.eq_ignore_ascii_case("exe"))
+        .unwrap_or(false);
     (is_exe && p.is_absolute() && p.is_file()).then_some(p)
 }
 
-use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
+};
 
 /// แสดงหน้าต่างโดยไม่แย่งโฟกัส แล้วส่งไปอยู่หลังหน้าต่างอื่นทั้งหมด
 /// ใช้ตอนแคลร์เปิดโปรแกรมเทส (scripts/dev-app.ps1) ไม่ให้เด้งขึ้นมาบังงานของพี่กัน (พี่กันขอ 6 พ.ย. 2569)
@@ -117,7 +163,15 @@ pub fn show_behind(w: &tauri::WebviewWindow) {
     let _ = w.show();
     if let Ok(h) = w.hwnd() {
         unsafe {
-            SetWindowPos(h.0 as HWND, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            SetWindowPos(
+                h.0 as HWND,
+                HWND_BOTTOM,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
         }
     }
     let _ = w.set_focusable(true);
@@ -170,7 +224,11 @@ extern "system" fn keep_size_proc(
     use windows_sys::Win32::UI::WindowsAndMessaging::{SIZE_MINIMIZED, WM_SIZE};
     let mut pass = lparam;
     if msg == WM_SIZE {
-        let (out, keep) = size_to_pass(wparam == SIZE_MINIMIZED as usize, lparam, LAST_SIZE.load(Ordering::Relaxed));
+        let (out, keep) = size_to_pass(
+            wparam == SIZE_MINIMIZED as usize,
+            lparam,
+            LAST_SIZE.load(Ordering::Relaxed),
+        );
         LAST_SIZE.store(keep, Ordering::Relaxed);
         pass = out;
     }
@@ -187,17 +245,24 @@ pub(crate) fn utf16_until_nul(buf: &[u16]) -> String {
 /// อ่านฝั่ง Rust เพราะ navigator.clipboard.readText ของ WebView2 ขึ้นหน้าต่างขออนุญาต · คลิปบอร์ดไม่มีข้อความได้ข้อความว่าง
 #[tauri::command]
 pub fn clipboard_text() -> Result<String, String> {
-    use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows_sys::Win32::System::DataExchange::{
+        CloseClipboard, GetClipboardData, OpenClipboard,
+    };
     use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     const CF_UNICODETEXT: u32 = 13;
     unsafe {
         // โปรแกรมอื่นถือคลิปบอร์ดอยู่ชั่วขณะ ลองซ้ำสั้น ๆ ก่อนบอกว่าเปิดไม่ได้
         let mut opened = false;
         for _ in 0..5 {
-            if OpenClipboard(std::ptr::null_mut()) != 0 { opened = true; break; }
+            if OpenClipboard(std::ptr::null_mut()) != 0 {
+                opened = true;
+                break;
+            }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        if !opened { return Err("เปิดคลิปบอร์ดไม่ได้ ลองกดอีกครั้ง".into()); }
+        if !opened {
+            return Err("เปิดคลิปบอร์ดไม่ได้ ลองกดอีกครั้ง".into());
+        }
         let h = GetClipboardData(CF_UNICODETEXT);
         let out = if h.is_null() {
             Ok(String::new())
@@ -222,18 +287,26 @@ pub fn clipboard_text() -> Result<String, String> {
 /// แบบ PNG เก็บพื้นโปร่งใสของภาพเฉพาะซับ โปรแกรมอย่าง Word เบราว์เซอร์ Photoshop อ่านแบบนี้ · แบบ DIB 32 บิตให้โปรแกรมเก่าอย่าง Paint
 /// hwnd ต้องเป็นหน้าต่างจริง OpenClipboard ด้วยหน้าต่างว่างแล้ว EmptyClipboard ตั้งเจ้าของเป็นว่าง SetClipboardData จะไม่สำเร็จ (เอกสารของ Windows)
 pub fn clipboard_image(hwnd: isize, png: &[u8], rgba: &image::RgbaImage) -> Result<(), String> {
-    use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
     use windows_sys::Win32::Foundation::GlobalFree;
-    use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    use windows_sys::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    };
+    use windows_sys::Win32::System::Memory::{
+        GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock,
+    };
     const CF_DIB: u32 = 8;
     let (w, h) = rgba.dimensions();
     // หัว BITMAPINFOHEADER 40 ไบต์ ตามด้วยจุดภาพ BGRA เรียงแถวล่างขึ้นบน (ความสูงเป็นบวก)
     let mut dib = Vec::with_capacity(40 + (w * h * 4) as usize);
-    for v in [40u32, w] { dib.extend_from_slice(&v.to_le_bytes()); }
+    for v in [40u32, w] {
+        dib.extend_from_slice(&v.to_le_bytes());
+    }
     dib.extend_from_slice(&(h as i32).to_le_bytes());
     dib.extend_from_slice(&1u16.to_le_bytes());
     dib.extend_from_slice(&32u16.to_le_bytes());
-    for v in [0u32, w * h * 4, 0, 0, 0, 0] { dib.extend_from_slice(&v.to_le_bytes()); }
+    for v in [0u32, w * h * 4, 0, 0, 0, 0] {
+        dib.extend_from_slice(&v.to_le_bytes());
+    }
     for y in (0..h).rev() {
         for x in 0..w {
             let p = rgba.get_pixel(x, y).0;
@@ -245,80 +318,47 @@ pub fn clipboard_image(hwnd: isize, png: &[u8], rgba: &image::RgbaImage) -> Resu
     unsafe fn put(fmt: u32, data: &[u8]) -> bool {
         unsafe {
             let g = GlobalAlloc(GMEM_MOVEABLE, data.len());
-            if g.is_null() { return false; }
+            if g.is_null() {
+                return false;
+            }
             let p = GlobalLock(g) as *mut u8;
-            if p.is_null() { GlobalFree(g); return false; }
+            if p.is_null() {
+                GlobalFree(g);
+                return false;
+            }
             std::ptr::copy_nonoverlapping(data.as_ptr(), p, data.len());
             GlobalUnlock(g);
-            if SetClipboardData(fmt, g as _).is_null() { GlobalFree(g); return false; }
+            if SetClipboardData(fmt, g as _).is_null() {
+                GlobalFree(g);
+                return false;
+            }
             true
         }
     }
     unsafe {
         let mut opened = false;
         for _ in 0..5 {
-            if OpenClipboard(hwnd as HWND) != 0 { opened = true; break; }
+            if OpenClipboard(hwnd as HWND) != 0 {
+                opened = true;
+                break;
+            }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        if !opened { return Err("เปิดคลิปบอร์ดไม่ได้ ลองกดอีกครั้ง".into()); }
+        if !opened {
+            return Err("เปิดคลิปบอร์ดไม่ได้ ลองกดอีกครั้ง".into());
+        }
         EmptyClipboard();
         let name: Vec<u16> = "PNG".encode_utf16().chain(Some(0)).collect();
         let png_fmt = RegisterClipboardFormatW(name.as_ptr());
         let a = png_fmt != 0 && put(png_fmt, png);
         let b = put(CF_DIB, &dib);
         CloseClipboard();
-        if a || b { Ok(()) } else { Err("ใส่ภาพลงคลิปบอร์ดไม่ได้".into()) }
+        if a || b {
+            Ok(())
+        } else {
+            Err("ใส่ภาพลงคลิปบอร์ดไม่ได้".into())
+        }
     }
-}
-
-/// ขนาดด้านในก่อนโดนย่อให้พอดีจอ (หน่วย logical) ไว้ขยายคืนเมื่อหน้าต่างย้ายไปจอที่ใหญ่พอ (BUGS ข้อ 317)
-static SHRUNK_FROM: std::sync::Mutex<Option<(f64, f64)>> = std::sync::Mutex::new(None);
-
-/// ขนาดด้านนอกใหม่ของหน้าต่าง · `want` ขนาดด้านนอกที่อยากได้คืนหลังโดนย่อ · คืน None ไม่ต้องเปลี่ยน
-/// ไม่เล็กกว่าขนาดตอนนี้ถ้าจอยังพอ (คนขยายเองทีหลังไม่ดึงกลับ) · ไม่ใหญ่กว่าพื้นที่ใช้ได้ของจอ
-/// `min` ขนาดด้านนอกเล็กสุดที่ล็อกไว้ ชนะพื้นที่จอ จอเล็กกว่าก็ไม่ย่อต่ำกว่านี้ (BUGS ข้อ 322 พี่กันทัก "ไหนบอก fix ยังจอเล็กอยู่เลย") · ไม่ล็อกส่ง (0, 0)
-pub(crate) fn fit_outer(outer: (i32, i32), work: (i32, i32), want: Option<(i32, i32)>, min: (i32, i32)) -> Option<(i32, i32)> {
-    let target = want.map_or(outer, |(w, h)| (w.max(outer.0), h.max(outer.1)));
-    let fit = (target.0.min(work.0).max(min.0), target.1.min(work.1).max(min.1));
-    if fit == outer { None } else { Some(fit) }
-}
-
-/// หน้าต่างสูงหรือกว้างกว่าพื้นที่ใช้ได้ของจอที่อยู่ ย่อให้พอดีแล้วเลื่อนเข้าในจอ · หน้าต่างที่พอดีอยู่แล้วไม่แตะ (คนวางเลยขอบเองไม่ดึงกลับ)
-/// จอที่สองของพี่กัน 1366×768 ใช้ได้สูง 720 แต่หน้าต่างตั้งไว้ 800 ส่วนล่างจมใต้แถบงาน (พี่กันส่งภาพ 11 พ.ย. 2569 *"ตกขอบ"*)
-/// ย่อแล้วจำขนาดเดิม ย้ายไปจอที่ใหญ่พอขยายคืน (BUGS ข้อ 317 จอหลักแนวตั้ง 900 กว้าง ย่อ 1,280 เหลือ 900 แล้วย้ายไปจอแนวนอนก็ยังเล็ก)
-/// ไม่ทำตอนขยายเต็ม เต็มจอ หรือย่อลงแถบงาน · ปรับขนาดผ่าน Tauri
-pub fn fit_monitor(w: &tauri::WebviewWindow) {
-    use crate::app::lock::LockExt;
-    use tauri::{PhysicalPosition, PhysicalSize};
-    if w.is_maximized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false) || w.is_minimized().unwrap_or(false) { return; }
-    let Ok(Some(m)) = w.current_monitor() else { return };
-    let wa = *m.work_area();
-    let scale = m.scale_factor();
-    let (Ok(outer), Ok(inner), Ok(pos)) = (w.outer_size(), w.inner_size(), w.outer_position()) else { return };
-    let (aw, ah) = (wa.size.width as i32, wa.size.height as i32);
-    let (ow, oh) = (outer.width as i32, outer.height as i32);
-    // ขนาดที่ตั้งเป็นขนาดด้านใน หักขอบหน้าต่างออก
-    let (dw, dh) = (ow - inner.width as i32, oh - inner.height as i32);
-    let mut saved = SHRUNK_FROM.lock_or_recover();
-    let want = saved.map(|(lw, lh)| ((lw * scale).round() as i32 + dw, (lh * scale).round() as i32 + dh));
-    // สวิตช์ล็อกขนาดเล็กสุดในหน้าตั้งค่า (BUGS ข้อ 322) ด้านใน 1,280 × 800 บวกขอบ
-    let lock = {
-        use tauri::Manager;
-        w.app_handle().try_state::<crate::app::store::SettingsStore>().is_some_and(|s| s.current.lock_or_recover().window_min_lock)
-    };
-    let min = if lock { ((1280.0 * scale).round() as i32 + dw, (800.0 * scale).round() as i32 + dh) } else { (0, 0) };
-    let Some((nw, nh)) = fit_outer((ow, oh), (aw, ah), want, min) else { return };
-    if nw < ow || nh < oh {
-        if saved.is_none() { *saved = Some((inner.width as f64 / scale, inner.height as f64 / scale)); }
-    } else if want.is_some_and(|(ww, wh)| nw >= ww && nh >= wh) {
-        *saved = None;
-    }
-    drop(saved);
-    let _ = w.set_size(PhysicalSize::new((nw - dw).max(1) as u32, (nh - dh).max(1) as u32));
-    // หน้าต่างที่ล็อกขนาดใหญ่กว่าจอ ชิดซ้ายบนของพื้นที่จอ (ใช้ min max แทน clamp ที่ล้มเมื่อขอบล่างเกินขอบบน)
-    let nx = pos.x.min(wa.position.x + aw - nw).max(wa.position.x);
-    let ny = pos.y.min(wa.position.y + ah - nh).max(wa.position.y);
-    let _ = w.set_position(PhysicalPosition::new(nx, ny));
 }
 
 #[cfg(test)]

@@ -40,7 +40,14 @@ fn fc2_reads_meta_not_hidden_text() {
     assert_eq!(m.cover_url, "https://storage.example/file/1.jpg");
     assert_eq!(m.source, "FC2");
     // เรื่องที่ถูกลบ หน้าไม่มี twitter:title ของรหัสนี้
-    assert!(parse_fc2("<title>お探しの商品が見つかりませんでした</title>", "m1", "FC2-PPV-4700001").is_err());
+    assert!(
+        parse_fc2(
+            "<title>お探しの商品が見つかりませんでした</title>",
+            "m1",
+            "FC2-PPV-4700001"
+        )
+        .is_err()
+    );
     assert!(parse_fc2(FC2, "m1", "FC2-PPV-4700002").is_err());
 }
 
@@ -58,14 +65,23 @@ fn carib_reads_spec_list() {
     let m = parse_carib(CARIB, "m2", "010123-001").unwrap_or_default();
     assert_eq!(m.title_orig, "タイトル例");
     assert_eq!(m.plot, "説明の文章");
-    assert_eq!(m.actresses.iter().map(|a| a.kanji.as_str()).collect::<Vec<_>>(), vec!["女優一", "女優二"]);
+    assert_eq!(
+        m.actresses
+            .iter()
+            .map(|a| a.kanji.as_str())
+            .collect::<Vec<_>>(),
+        vec!["女優一", "女優二"]
+    );
     assert_eq!(m.runtime, "60");
     assert_eq!(m.series, "シリーズ例");
     assert_eq!(m.tags, vec!["タグ一", "タグ二"]);
     assert_eq!(m.rating, "8.0");
     assert_eq!(m.release_date, "2023-01-01");
     assert_eq!(m.studio, "Caribbeancom");
-    assert_eq!(m.cover_url, "https://www.caribbeancom.com/moviepages/010123-001/images/l_l.jpg");
+    assert_eq!(
+        m.cover_url,
+        "https://www.caribbeancom.com/moviepages/010123-001/images/l_l.jpg"
+    );
     assert!(parse_carib(CARIB, "m2", "020223-002").is_err());
     assert!(parse_carib("<html>top page</html>", "m2", "010123-001").is_err());
 }
@@ -78,7 +94,13 @@ fn d2pass_json_fields_and_site() {
     assert_eq!(m.title_orig, "題名");
     assert_eq!(m.title_en, "English Title");
     assert_eq!(m.actresses.len(), 1);
-    assert_eq!((m.actresses[0].kanji.as_str(), m.actresses[0].romaji.as_str()), ("女優甲", "Kou Joyu"));
+    assert_eq!(
+        (
+            m.actresses[0].kanji.as_str(),
+            m.actresses[0].romaji.as_str()
+        ),
+        ("女優甲", "Kou Joyu")
+    );
     assert_eq!(m.runtime, "52");
     assert_eq!(m.rating, "9.0");
     assert_eq!(m.tags, vec!["美脚", "フェラ"]);
@@ -98,38 +120,75 @@ const TH_ITEM: &str = r#"<div class="contents"><h2>題名テスト</h2><div clas
 
 #[test]
 fn tokyohot_search_and_detail() {
-    assert_eq!(parse_tokyohot_search(TH_LIST, "n1000").as_deref(), Some("5896"));
-    assert_eq!(parse_tokyohot_search(TH_LIST, "N0999").as_deref(), Some("5895"));
+    assert_eq!(
+        parse_tokyohot_search(TH_LIST, "n1000").as_deref(),
+        Some("5896")
+    );
+    assert_eq!(
+        parse_tokyohot_search(TH_LIST, "N0999").as_deref(),
+        Some("5895")
+    );
     assert_eq!(parse_tokyohot_search(TH_LIST, "n1001"), None);
     let m = parse_tokyohot_detail(TH_ITEM, "m4", "n1000").unwrap_or_default();
     assert_eq!(m.title_orig, "題名テスト");
     assert_eq!(m.plot, "一行目 二行目");
-    assert_eq!(m.actresses.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["女優丙"]);
+    assert_eq!(
+        m.actresses
+            .iter()
+            .map(|a| a.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["女優丙"]
+    );
     // แท็กก่อน แล้วเติมประเภทการเล่นที่ยังไม่ซ้ำ
     assert_eq!(m.tags, vec!["中出し", "首輪", "フェラ"]);
-    assert_eq!((m.series.as_str(), m.label.as_str()), ("シリーズ乙", "東熱"));
+    assert_eq!(
+        (m.series.as_str(), m.label.as_str()),
+        ("シリーズ乙", "東熱")
+    );
     assert_eq!(m.release_date, "2014-11-18");
     assert_eq!(m.runtime, "109");
-    assert_eq!(m.cover_url, "https://my.cdn.tokyo-hot.com/media/5896/jacket/n1000.jpg");
+    assert_eq!(
+        m.cover_url,
+        "https://my.cdn.tokyo-hot.com/media/5896/jacket/n1000.jpg"
+    );
     assert_eq!(m.studio, "Tokyo-Hot");
     assert!(parse_tokyohot_detail(TH_ITEM, "m4", "n1001").is_err());
-    assert!(parse_tokyohot_detail("ただ今サーバーが大変混み合っております", "m4", "n1000").is_err());
+    assert!(
+        parse_tokyohot_detail("ただ今サーバーが大変混み合っております", "m4", "n1000").is_err()
+    );
 }
 
 /// ข้อ 531 เลข FC2 ไม่มีขีด · เลขซ้อนนำหน้า · ความยาวที่มีส่วนพัง · นักแสดง 1Pondo มีแต่ชื่ออังกฤษหรือ Actor หลายคน
 #[test]
 fn uncensored_edge_cases_from_review() {
-    assert_eq!(fc2_number("FC2 PPV 4700001"), "4700001", "เลข 2 จาก FC2 ไม่ติดมา");
+    assert_eq!(
+        fc2_number("FC2 PPV 4700001"),
+        "4700001",
+        "เลข 2 จาก FC2 ไม่ติดมา"
+    );
     assert_eq!(fc2_number("FC2PPV 4700001"), "4700001");
     assert_eq!(fc2_number("FC2-PPV-4700001"), "4700001");
-    assert!(parse_fc2(FC2, "m", "FC2-PPV-470000").is_err(), "470000 ไม่ตรงกับหน้าของ 4700001");
+    assert!(
+        parse_fc2(FC2, "m", "FC2-PPV-470000").is_err(),
+        "470000 ไม่ตรงกับหน้าของ 4700001"
+    );
     assert!(parse_fc2(FC2, "m", "FC2-PPV-4700001").is_ok());
-    assert_eq!(minutes_mmss("1:xx:30"), minutes_of("1:xx:30"), "มีส่วนพัง ไม่อ่านเป็น 2 นาที ส่งให้ตัวอ่านทั่วไป");
+    assert_eq!(
+        minutes_mmss("1:xx:30"),
+        minutes_of("1:xx:30"),
+        "มีส่วนพัง ไม่อ่านเป็น 2 นาที ส่งให้ตัวอ่านทั่วไป"
+    );
     assert_ne!(minutes_mmss("1:xx:30"), "2");
     assert_eq!(minutes_mmss("4294967295:00:00"), "", "ค่าล้นไม่พัง");
     let en_only = r#"{"MovieID":"010123_001","Title":"t","ActressesJa":[],"ActressesEn":["Kou Joyu"],"Release":"2023-01-01"}"#;
     let m = parse_d2pass_json(en_only, "m", "010123_001", "1Pondo").expect("อ่านได้");
-    assert_eq!(m.actresses.iter().map(|a| a.romaji.as_str()).collect::<Vec<_>>(), vec!["Kou Joyu"]);
+    assert_eq!(
+        m.actresses
+            .iter()
+            .map(|a| a.romaji.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Kou Joyu"]
+    );
     let actors = r#"{"MovieID":"010123_001","Title":"t","Actor":"女優甲, 女優乙、女優丙","Release":"2023-01-01"}"#;
     let m = parse_d2pass_json(actors, "m", "010123_001", "1Pondo").expect("อ่านได้");
     assert_eq!(m.actresses.len(), 3, "Actor หลายคนแยกเป็นรายคน");

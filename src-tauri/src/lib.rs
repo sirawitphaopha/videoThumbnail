@@ -51,7 +51,7 @@ pub fn run() {
         app::jobs::dev_fake_job,
         cover::poster::dev_fake_free,
         app::library::dev_set_check,
-        app::library::dev_clear_parked,
+        app::library::cmds::dev_clear_parked,
         audio::audiograph::graph_dev_forget,
     ));
     #[cfg(not(debug_assertions))]

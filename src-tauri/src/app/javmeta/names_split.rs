@@ -220,7 +220,11 @@ pub(crate) fn family_first(romaji: &str, thumb: &str, seed: Option<&str>) -> Opt
 
 /// แบ่งชื่อติดกันคำเดียวด้วยตารางนามสกุลกับชื่อต้น ใช้เมื่อไม่มีรูปของ DMM บอกจุดแบ่ง (BUGS ข้อ 584.115 584.116 พี่กัน "ระบบเเบ่งชื่อเธอมีปัญหานะ")
 /// ต้องเจอทั้งนามสกุลในตารางนามสกุล และส่วนที่เหลือในตารางชื่อต้น ถึงจะแบ่ง · แบ่งได้หลายแบบ (Asami Nami กับ Asa Minami) คืน None ไม่เดา (Gemini เสนอ BUGS ข้อ 584.117)
-pub(crate) fn by_parts(romaji: &str, family: &std::collections::HashSet<String>, given: &std::collections::HashSet<String>) -> Option<String> {
+pub(crate) fn by_parts(
+    romaji: &str,
+    family: &std::collections::HashSet<String>,
+    given: &std::collections::HashSet<String>,
+) -> Option<String> {
     let folded = fold_macrons(romaji);
     let r = folded.trim();
     if r.len() < 5 || !r.is_ascii() || !r.chars().all(|c| c.is_ascii_alphabetic()) {
@@ -232,7 +236,9 @@ pub(crate) fn by_parts(romaji: &str, family: &std::collections::HashSet<String>,
     if given.contains(&full) || family.contains(&full) {
         return None;
     }
-    let cuts: Vec<usize> = (2..low.len() - 1).filter(|&i| family.contains(&loose(&low[..i])) && given.contains(&loose(&low[i..]))).collect();
+    let cuts: Vec<usize> = (2..low.len() - 1)
+        .filter(|&i| family.contains(&loose(&low[..i])) && given.contains(&loose(&low[i..])))
+        .collect();
     match cuts.as_slice() {
         [cut] => Some(format!("{} {}", title(&low[..*cut]), title(&low[*cut..]))),
         _ => None,
@@ -254,8 +260,12 @@ pub(crate) fn spaced_from_text(romaji: &str, text: &str) -> Option<String> {
     let toks: Vec<String> = text
         .split_whitespace()
         .map(|w| {
-            let w = w.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '\'' && c != '\u{2019}');
-            let w = ["'s", "'S", "\u{2019}s", "\u{2019}S"].iter().find_map(|s| w.strip_suffix(s)).unwrap_or(w);
+            let w = w
+                .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '\'' && c != '\u{2019}');
+            let w = ["'s", "'S", "\u{2019}s", "\u{2019}S"]
+                .iter()
+                .find_map(|s| w.strip_suffix(s))
+                .unwrap_or(w);
             w.trim_matches(|c: char| !c.is_ascii_alphanumeric())
         })
         .filter(|w| w.len() >= 2 && w.chars().all(|c| c.is_ascii_alphabetic()))
@@ -303,7 +313,10 @@ pub(crate) fn kunrei(romaji: &str) -> String {
     if r.is_empty() || !r.is_ascii() {
         return String::new();
     }
-    r.split_whitespace().map(kunrei_word).collect::<Vec<_>>().join(" ")
+    r.split_whitespace()
+        .map(kunrei_word)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 const HEP_TO_KUN: &[(&str, &str)] = &[
@@ -344,7 +357,10 @@ fn kunrei_word(w: &str) -> String {
     // คงตัวใหญ่ตัวแรกตามชื่อเดิม
     if w.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
         let mut c = out.chars();
-        return c.next().map(|f| f.to_ascii_uppercase().to_string() + c.as_str()).unwrap_or_default();
+        return c
+            .next()
+            .map(|f| f.to_ascii_uppercase().to_string() + c.as_str())
+            .unwrap_or_default();
     }
     out
 }

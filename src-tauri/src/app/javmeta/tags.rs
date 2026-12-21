@@ -108,7 +108,8 @@ pub fn canon(tags: &[String], code: &str, t: &JavTags) -> Vec<String> {
             .cloned()
             .unwrap_or_else(|| raw.trim().to_string());
         // ซ่อนไว้ด้วยชื่อกลุ่มหรือคำเดิมของเว็บ (ซ่อนก่อนคำนั้นถูกรวมกลุ่ม) ซ่อนเหมือนหน้าจอ tagViews (Gemini ชุดแรก BUGS ข้อ 588.2)
-        if (off.contains(&norm(&name)) || off.contains(&k)) && !manual.iter().any(|m| norm(m) == k) {
+        if (off.contains(&norm(&name)) || off.contains(&k)) && !manual.iter().any(|m| norm(m) == k)
+        {
             continue;
         }
         if seen.insert(norm(&name)) {

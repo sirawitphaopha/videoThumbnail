@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { above, parse, perFile } from "./lib/clippy-count.mjs";
+import { above, inCommandHead, parse, perFile } from "./lib/clippy-count.mjs";
 import { allFiles } from "./lib/edited-files.mjs";
 import { MAP, areasOf, checksOf, everyCheck, importers, pick } from "./test/pick.mjs";
 import { judge, kindOf, runChecks, threeLines } from "./test/run.mjs";
@@ -211,6 +211,19 @@ same(
   above(now, { "src/b.rs": { "clippy::needless_pass_by_value": 1, "clippy::map_unwrap_or": 1 } }).length,
   2,
 );
+// ป้ายหลายบรรทัดหลัง rustfmt ระหว่าง #[tauri::command] กับ fn ยังนับเป็นหัวคำสั่ง (BUGS ข้อ 977.1)
+const multi = [
+  "#[tauri::command]",
+  "#[allow(",
+  "    clippy::unwrap_used,",
+  '    reason = "ของเดิม"',
+  ")]",
+  "pub fn get_library(",
+  "    lib: State<'_, Arc<LibraryStore>>,",
+  ") {}",
+];
+same("ป้ายหลายบรรทัดไม่ตัดหัวคำสั่ง", [inCommandHead(multi, 7)], [true]);
+same("ฟังก์ชันธรรมดาที่มีป้ายหลายบรรทัด ยังนับ", [inCommandHead(multi.slice(1), 6)], [false]);
 const cargo = readFileSync("src-tauri/Cargo.toml", "utf8");
 same(
   "กฎ pedantic ที่เคาะเปิดครบ",

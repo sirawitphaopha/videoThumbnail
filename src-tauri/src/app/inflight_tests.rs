@@ -1,12 +1,19 @@
 use super::*;
 
 fn tmpdir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ชั้นหนัง-inflight-{tag}-{}", crate::cover::poster_image::unique()));
+    let d = std::env::temp_dir().join(format!(
+        "ชั้นหนัง-inflight-{tag}-{}",
+        crate::cover::poster_image::unique()
+    ));
     std::fs::create_dir_all(&d).unwrap();
     d
 }
 fn e(path: &Path, target: Option<&Path>, kind: Kind) -> Entry {
-    Entry { path: path.display().to_string(), target: target.map(|t| t.display().to_string()), kind }
+    Entry {
+        path: path.display().to_string(),
+        target: target.map(|t| t.display().to_string()),
+        kind,
+    }
 }
 
 /// BUGS ข้อ 162.4 · ไฟล์ทำค้างแต่ละแบบหลังไฟดับ
@@ -41,11 +48,23 @@ fn sweep_cleans_or_restores_by_kind() {
         e(&d.join("หายไปแล้ว.partial"), None, Kind::Temp),
     ]);
     assert!(!temp.exists(), "ไฟล์ที่ยังเขียนไม่เสร็จต้องถูกลบ");
-    assert_eq!(std::fs::read(&sub).unwrap(), b"new", "ไฟล์ที่เขียนครบแล้วต้องเข้าชื่อจริง");
+    assert_eq!(
+        std::fs::read(&sub).unwrap(),
+        b"new",
+        "ไฟล์ที่เขียนครบแล้วต้องเข้าชื่อจริง"
+    );
     assert!(!ready.exists());
-    assert_eq!(std::fs::read(&kept).unwrap(), b"orig", "ไฟล์เดิมที่ยังอยู่ห้ามโดนทับ");
+    assert_eq!(
+        std::fs::read(&kept).unwrap(),
+        b"orig",
+        "ไฟล์เดิมที่ยังอยู่ห้ามโดนทับ"
+    );
     assert!(!ready2.exists());
-    assert_eq!(std::fs::read(&poster).unwrap(), b"oldcover", "ปกรุ่นก่อนต้องกลับที่เดิม");
+    assert_eq!(
+        std::fs::read(&poster).unwrap(),
+        b"oldcover",
+        "ปกรุ่นก่อนต้องกลับที่เดิม"
+    );
     assert!(user.exists(), "ชื่อที่ไม่ใช่ไฟล์ทำค้างห้ามลบ");
     assert_eq!(notes.len(), 4, "{notes:?}");
     let _ = std::fs::remove_dir_all(&d);
@@ -60,7 +79,10 @@ fn ready_wins_over_old() {
     let old = d.join("หนัง-poster.2.old");
     std::fs::write(&temp, b"new").unwrap();
     std::fs::write(&old, b"old").unwrap();
-    sweep(&[e(&old, Some(&poster), Kind::Old), e(&temp, Some(&poster), Kind::Ready)]);
+    sweep(&[
+        e(&old, Some(&poster), Kind::Old),
+        e(&temp, Some(&poster), Kind::Ready),
+    ]);
     assert_eq!(std::fs::read(&poster).unwrap(), b"new");
     assert!(!old.exists() && !temp.exists());
     let _ = std::fs::remove_dir_all(&d);
@@ -73,16 +95,31 @@ fn track_ready_drop_and_init() {
     let a = d.join("a.partial");
     {
         let t = track(&a, Some(&d.join("a")), Kind::Temp);
-        assert!(pending().iter().any(|x| x.path == a.display().to_string() && x.kind == Kind::Temp));
+        assert!(
+            pending()
+                .iter()
+                .any(|x| x.path == a.display().to_string() && x.kind == Kind::Temp)
+        );
         t.ready();
-        assert!(pending().iter().any(|x| x.path == a.display().to_string() && x.kind == Kind::Ready));
+        assert!(
+            pending()
+                .iter()
+                .any(|x| x.path == a.display().to_string() && x.kind == Kind::Ready)
+        );
     }
-    assert!(!pending().iter().any(|x| x.path == a.display().to_string()), "จบงานแล้วชื่อต้องออก");
+    assert!(
+        !pending().iter().any(|x| x.path == a.display().to_string()),
+        "จบงานแล้วชื่อต้องออก"
+    );
     // ทะเบียนที่ค้างจากรอบก่อน (ไฟดับ) init กวาดแล้วไฟล์ทะเบียนว่าง
     let ledger = d.join("inflight.json");
     let left = d.join("ค้าง.partial-1.mp3");
     std::fs::write(&left, b"x").unwrap();
-    std::fs::write(&ledger, serde_json::to_vec(&vec![e(&left, None, Kind::Temp)]).unwrap()).unwrap();
+    std::fs::write(
+        &ledger,
+        serde_json::to_vec(&vec![e(&left, None, Kind::Temp)]).unwrap(),
+    )
+    .unwrap();
     let notes = init(ledger.clone());
     assert!(!left.exists());
     assert_eq!(notes.len(), 1);

@@ -16,8 +16,10 @@ const KEEP_ALL: i64 = 48 * HOUR;
 /// ค่าตั้งต้น เก็บวันละหนึ่งสำเนาย้อนหลังถึงช่วงนี้
 const KEEP_DAILY: i64 = 30 * DAY;
 /// ค่าที่ใช้จริง ตั้งจากหน้าตั้งค่า โฟลเดอร์หนัง (BUGS ข้อ 487.2) ตอนเปิดโปรแกรมกับทุกครั้งที่เปลี่ยนค่าตั้ง
-static KEEP_HOURS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(KEEP_ALL / HOUR);
-static KEEP_DAYS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(KEEP_DAILY / DAY);
+static KEEP_HOURS: std::sync::atomic::AtomicI64 =
+    std::sync::atomic::AtomicI64::new(KEEP_ALL / HOUR);
+static KEEP_DAYS: std::sync::atomic::AtomicI64 =
+    std::sync::atomic::AtomicI64::new(KEEP_DAILY / DAY);
 
 /// ตั้งจำนวนชั่วโมงที่เก็บทุกสำเนา กับจำนวนวันที่เก็บวันละไฟล์
 pub(crate) fn set_keep(hours: u32, days: u32) {
@@ -32,7 +34,10 @@ pub(crate) fn name_at(t: i64) -> String {
 
 /// เวลาจากชื่อไฟล์สำเนา · ชื่ออื่นคืน None ไม่แตะ
 pub(crate) fn time_of(name: &str) -> Option<i64> {
-    name.strip_prefix("library-")?.strip_suffix(".json")?.parse().ok()
+    name.strip_prefix("library-")?
+        .strip_suffix(".json")?
+        .parse()
+        .ok()
 }
 
 /// ควรทำสำเนาใหม่ไหม · ไม่มีสำเนาเลย หรือสำเนาล่าสุดเก่ากว่าหนึ่งชั่วโมง
@@ -42,7 +47,10 @@ pub(crate) fn due(times: &[i64], now: i64) -> bool {
 
 /// สำเนาที่ต้องลบตามค่าตั้งตอนนี้
 pub(crate) fn prune(times: &[i64], now: i64) -> Vec<i64> {
-    let (h, d) = (KEEP_HOURS.load(std::sync::atomic::Ordering::SeqCst), KEEP_DAYS.load(std::sync::atomic::Ordering::SeqCst));
+    let (h, d) = (
+        KEEP_HOURS.load(std::sync::atomic::Ordering::SeqCst),
+        KEEP_DAYS.load(std::sync::atomic::Ordering::SeqCst),
+    );
     prune_with(times, now, h * HOUR, d * DAY)
 }
 
@@ -52,12 +60,19 @@ pub(crate) fn prune_with(times: &[i64], now: i64, keep_all: i64, keep_daily: i64
     let mut sorted = times.to_vec();
     sorted.sort_unstable_by(|a, b| b.cmp(a));
     let mut seen_days = std::collections::HashSet::new();
-    sorted.into_iter().filter(|&t| {
-        let age = now - t;
-        if age < keep_all { return false; }
-        if age >= keep_daily { return true; }
-        !seen_days.insert(t.div_euclid(DAY))
-    }).collect()
+    sorted
+        .into_iter()
+        .filter(|&t| {
+            let age = now - t;
+            if age < keep_all {
+                return false;
+            }
+            if age >= keep_daily {
+                return true;
+            }
+            !seen_days.insert(t.div_euclid(DAY))
+        })
+        .collect()
 }
 
 fn dir_of(path: &Path) -> PathBuf {
@@ -65,18 +80,31 @@ fn dir_of(path: &Path) -> PathBuf {
 }
 
 fn times_in(dir: &Path) -> Vec<i64> {
-    fs::read_dir(dir).map(|rd| rd.filter_map(|e| e.ok()?.file_name().to_str().and_then(time_of)).collect()).unwrap_or_default()
+    fs::read_dir(dir)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok()?.file_name().to_str().and_then(time_of))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// หลังบันทึกคลังสำเร็จ · `prev_ok` = ไฟล์ก่อนบันทึกอ่านได้ถูก (.bak ที่เพิ่งเขียนเป็นของดี) · พลาดไม่ทำให้การบันทึกล้ม
 pub(crate) fn after_save(path: &Path, prev_ok: bool, now: i64) {
-    if !prev_ok { return; }
+    if !prev_ok {
+        return;
+    }
     let bak = path.with_extension("json.bak");
     let dir = dir_of(path);
     let times = times_in(&dir);
-    if !due(&times, now) || !bak.exists() { return; }
-    if fs::create_dir_all(&dir).is_err() { return; }
-    if fs::copy(&bak, dir.join(name_at(now))).is_err() { return; }
+    if !due(&times, now) || !bak.exists() {
+        return;
+    }
+    if fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    if fs::copy(&bak, dir.join(name_at(now))).is_err() {
+        return;
+    }
     for t in prune(&times, now) {
         let _ = fs::remove_file(dir.join(name_at(t)));
     }
@@ -103,12 +131,24 @@ pub struct SnapshotInfo {
 pub(crate) fn info(path: &Path) -> SnapshotInfo {
     let dir = dir_of(path);
     let times = times_in(&dir);
-    let bytes = times.iter().filter_map(|t| fs::metadata(dir.join(name_at(*t))).ok()).map(|m| m.len()).sum();
+    let bytes = times
+        .iter()
+        .filter_map(|t| fs::metadata(dir.join(name_at(*t))).ok())
+        .map(|m| m.len())
+        .sum();
     let newest = times.iter().max().copied();
-    SnapshotInfo { count: times.len(), newest, oldest: times.iter().min().copied(), bytes, file: newest.map(|t| dir.join(name_at(t)).to_string_lossy().to_string()) }
+    SnapshotInfo {
+        count: times.len(),
+        newest,
+        oldest: times.iter().min().copied(),
+        bytes,
+        file: newest.map(|t| dir.join(name_at(t)).to_string_lossy().to_string()),
+    }
 }
 
 #[tauri::command]
-pub fn library_snapshots(lib: tauri::State<'_, std::sync::Arc<super::LibraryStore>>) -> SnapshotInfo {
+pub fn library_snapshots(
+    lib: tauri::State<'_, std::sync::Arc<super::LibraryStore>>,
+) -> SnapshotInfo {
     info(lib.store_path())
 }

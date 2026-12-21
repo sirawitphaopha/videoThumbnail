@@ -15,11 +15,23 @@ fn broken_main_uses_backup_and_keeps_it() {
     let d = dir("bak");
     let p = d.join("covers.json");
     fs::write(&p, b"{\"ABC-001\": 1, \"ABC-0").ok();
-    fs::write(p.with_extension("json.bak"), b"{\"ABC-001\": 1, \"ABC-002\": 2}").ok();
-    update::<BTreeMap<String, u32>>(&p, |m| { m.insert("ABC-003".into(), 3); }).unwrap();
+    fs::write(
+        p.with_extension("json.bak"),
+        b"{\"ABC-001\": 1, \"ABC-002\": 2}",
+    )
+    .ok();
+    update::<BTreeMap<String, u32>>(&p, |m| {
+        m.insert("ABC-003".into(), 3);
+    })
+    .unwrap();
     let now: BTreeMap<String, u32> = read_or_default(&p);
-    assert_eq!(now.len(), 3, "ของเดิม 2 เรื่องจาก .bak อยู่ครบ บวกเรื่องใหม่ {now:?}");
-    let bak: BTreeMap<String, u32> = serde_json::from_slice(&fs::read(p.with_extension("json.bak")).unwrap()).unwrap();
+    assert_eq!(
+        now.len(),
+        3,
+        "ของเดิม 2 เรื่องจาก .bak อยู่ครบ บวกเรื่องใหม่ {now:?}"
+    );
+    let bak: BTreeMap<String, u32> =
+        serde_json::from_slice(&fs::read(p.with_extension("json.bak")).unwrap()).unwrap();
     assert_eq!(bak.len(), 2, ".bak ที่ดีไม่ถูกไฟล์เสียทับ");
     let _ = fs::remove_dir_all(&d);
 }
@@ -31,7 +43,9 @@ fn both_broken_refuses_to_overwrite() {
     let p = d.join("covers.json");
     fs::write(&p, b"{broken").ok();
     fs::write(p.with_extension("json.bak"), b"{also broken").ok();
-    let r = update::<BTreeMap<String, u32>>(&p, |m| { m.insert("X".into(), 1); });
+    let r = update::<BTreeMap<String, u32>>(&p, |m| {
+        m.insert("X".into(), 1);
+    });
     assert!(r.is_err(), "ต้องไม่บันทึก");
     assert_eq!(fs::read(&p).ok().as_deref(), Some(&b"{broken"[..]));
     let _ = fs::remove_dir_all(&d);
@@ -42,8 +56,14 @@ fn both_broken_refuses_to_overwrite() {
 fn new_file_then_backup() {
     let d = dir("new");
     let p = d.join("memory.json");
-    update::<BTreeMap<String, u32>>(&p, |m| { m.insert("A".into(), 1); }).unwrap();
-    update::<BTreeMap<String, u32>>(&p, |m| { m.insert("B".into(), 2); }).unwrap();
+    update::<BTreeMap<String, u32>>(&p, |m| {
+        m.insert("A".into(), 1);
+    })
+    .unwrap();
+    update::<BTreeMap<String, u32>>(&p, |m| {
+        m.insert("B".into(), 2);
+    })
+    .unwrap();
     let main: BTreeMap<String, u32> = read_or_default(&p);
     let bak: BTreeMap<String, u32> = read_or_default(&p.with_extension("json.bak"));
     assert_eq!((main.len(), bak.len()), (2, 1));
@@ -56,12 +76,24 @@ fn missing_main_with_broken_backup_is_error() {
     let d = dir("nomain");
     let p = d.join("reg.json");
     fs::write(p.with_extension("json.bak"), b"{ broken").ok();
-    assert!(load::<BTreeMap<String, u32>>(&p).is_err(), "ไฟล์สำรองเสีย ห้ามคืนค่าว่าง");
-    let r = update::<BTreeMap<String, u32>>(&p, |m| { m.insert("a".into(), 1); });
+    assert!(
+        load::<BTreeMap<String, u32>>(&p).is_err(),
+        "ไฟล์สำรองเสีย ห้ามคืนค่าว่าง"
+    );
+    let r = update::<BTreeMap<String, u32>>(&p, |m| {
+        m.insert("a".into(), 1);
+    });
     assert!(r.is_err(), "ห้ามบันทึกทับ");
     assert!(!p.exists(), "ไม่สร้างไฟล์หลักใหม่ทับของเดิม");
-    assert_eq!(fs::read(p.with_extension("json.bak")).unwrap_or_default(), b"{ broken", "ไฟล์สำรองไม่ถูกแตะ");
+    assert_eq!(
+        fs::read(p.with_extension("json.bak")).unwrap_or_default(),
+        b"{ broken",
+        "ไฟล์สำรองไม่ถูกแตะ"
+    );
     let q = d.join("fresh.json");
-    assert!(load::<BTreeMap<String, u32>>(&q).is_ok_and(|l| l.ok && l.data.is_empty()), "ไม่มีทั้งสองไฟล์คือคลังใหม่");
+    assert!(
+        load::<BTreeMap<String, u32>>(&q).is_ok_and(|l| l.ok && l.data.is_empty()),
+        "ไม่มีทั้งสองไฟล์คือคลังใหม่"
+    );
     let _ = fs::remove_dir_all(&d);
 }

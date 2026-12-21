@@ -35,7 +35,12 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// คิดค่า hash ที่เลือก อ่านไฟล์รอบเดียว ทีละ 4 MB · on = (อ่านไปแล้ว, ทั้งหมด) ไม่เกิน 10 ครั้งต่อวินาที · stop = กดหยุด
-pub fn compute(path: &Path, algos: &[String], on: &dyn Fn(u64, u64), stop: &dyn Fn() -> bool) -> Result<Outcome, String> {
+pub fn compute(
+    path: &Path,
+    algos: &[String],
+    on: &dyn Fn(u64, u64),
+    stop: &dyn Fn() -> bool,
+) -> Result<Outcome, String> {
     let want = |a: &str| algos.iter().any(|x| x == a);
     let mut f = std::fs::File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
     let total = f.metadata().map(|m| m.len()).unwrap_or(0);
@@ -55,11 +60,21 @@ pub fn compute(path: &Path, algos: &[String], on: &dyn Fn(u64, u64), stop: &dyn 
             break;
         }
         let b = &buf[..n];
-        if let Some(h) = md5.as_mut() { h.update(b); }
-        if let Some(h) = sha1.as_mut() { h.update(b); }
-        if let Some(h) = sha256.as_mut() { h.update(b); }
-        if let Some(h) = sha512.as_mut() { h.update(b); }
-        if let Some(h) = crc.as_mut() { h.update(b); }
+        if let Some(h) = md5.as_mut() {
+            h.update(b);
+        }
+        if let Some(h) = sha1.as_mut() {
+            h.update(b);
+        }
+        if let Some(h) = sha256.as_mut() {
+            h.update(b);
+        }
+        if let Some(h) = sha512.as_mut() {
+            h.update(b);
+        }
+        if let Some(h) = crc.as_mut() {
+            h.update(b);
+        }
         done += n as u64;
         if last.elapsed() >= Duration::from_millis(100) {
             last = Instant::now();
@@ -89,29 +104,77 @@ pub struct Compare {
 }
 
 pub fn label(a: &str) -> &'static str {
-    match a { "md5" => "MD5", "sha1" => "SHA-1", "sha256" => "SHA-256", "crc32" => "CRC32", _ => "SHA-512" }
+    match a {
+        "md5" => "MD5",
+        "sha1" => "SHA-1",
+        "sha256" => "SHA-256",
+        "crc32" => "CRC32",
+        _ => "SHA-512",
+    }
 }
 
 /// เทียบค่าที่วางมากับค่าที่คิดได้ · เลือกแบบจากความยาว · ไม่สนตัวพิมพ์เล็กใหญ่ ช่องว่าง ชื่อไฟล์ที่ติดมา
 pub fn compare(pasted: &str, h: &Hashes) -> Compare {
-    let p: String = pasted.split_whitespace().next().unwrap_or("").trim_start_matches('*').to_lowercase();
+    let p: String = pasted
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .trim_start_matches('*')
+        .to_lowercase();
     // นับเฉพาะข้อความที่เป็นเลขฐานสิบหกล้วน เดิมนับความยาวเป็นไบต์ อีโมจิสองตัว (8 ไบต์ 2 ตัวอักษร) ถูกนับเป็น CRC32 แล้วลบเลขติดลบล้ม (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 7)
     let hex = !p.is_empty() && p.bytes().all(|b| b.is_ascii_hexdigit());
-    let algo = if !hex { "" } else { match p.len() { 32 => "md5", 40 => "sha1", 64 => "sha256", 8 => "crc32", 128 => "sha512", _ => "" } };
-    let mine = match algo { "md5" => &h.md5, "sha1" => &h.sha1, "sha256" => &h.sha256, "crc32" => &h.crc32, "sha512" => &h.sha512, _ => &None };
+    let algo = if !hex {
+        ""
+    } else {
+        match p.len() {
+            32 => "md5",
+            40 => "sha1",
+            64 => "sha256",
+            8 => "crc32",
+            128 => "sha512",
+            _ => "",
+        }
+    };
+    let mine = match algo {
+        "md5" => &h.md5,
+        "sha1" => &h.sha1,
+        "sha256" => &h.sha256,
+        "crc32" => &h.crc32,
+        "sha512" => &h.sha512,
+        _ => &None,
+    };
     let Some(mine) = mine.as_ref().map(|m| m.to_lowercase()) else {
-        return Compare { algo: (!algo.is_empty()).then(|| label(algo).to_string()), same: false, diff: None };
+        return Compare {
+            algo: (!algo.is_empty()).then(|| label(algo).to_string()),
+            same: false,
+            diff: None,
+        };
     };
     if mine == p {
-        return Compare { algo: Some(label(algo).into()), same: true, diff: None };
+        return Compare {
+            algo: Some(label(algo).into()),
+            same: true,
+            diff: None,
+        };
     }
     let a: Vec<char> = p.chars().collect();
     let b: Vec<char> = mine.chars().collect();
     let first = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(0);
-    let last = a.iter().rev().zip(b.iter().rev()).position(|(x, y)| x != y).unwrap_or(0);
+    let last = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .position(|(x, y)| x != y)
+        .unwrap_or(0);
     let count = a.iter().zip(&b).filter(|(x, y)| x != y).count();
     // ช่วงที่ต่างกับจำนวนที่ต่างไม่เท่ากัน บอกทั้งสองอย่าง (AUDIT ข้อ 128 · เดิมต่างที่ตัว 62 กับ 64 บอกว่าต่างกันที่ 3 ตัวท้าย)
-    let near = |span: usize, side: &str| if count == span { format!("ต่างกันที่ {span} ตัว{side}") } else { format!("ต่างกัน {count} ตัว อยู่ใน {span} ตัว{side}") };
+    let near = |span: usize, side: &str| {
+        if count == span {
+            format!("ต่างกันที่ {span} ตัว{side}")
+        } else {
+            format!("ต่างกัน {count} ตัว อยู่ใน {span} ตัว{side}")
+        }
+    };
     let tail = a.len().saturating_sub(3);
     let diff = if count <= 3 && first >= tail {
         near(a.len() - first, "ท้าย")
@@ -120,7 +183,11 @@ pub fn compare(pasted: &str, h: &Hashes) -> Compare {
     } else {
         format!("ต่างกัน {count} ตัว เริ่มต่างที่ตัวที่ {}", first + 1)
     };
-    Compare { algo: Some(label(algo).into()), same: false, diff: Some(diff) }
+    Compare {
+        algo: Some(label(algo).into()),
+        same: false,
+        diff: Some(diff),
+    }
 }
 
 /// ผลบันทึกไฟล์ .sha256 · saved สร้างใหม่ · exists มีไฟล์ชื่อนี้ที่ค่าตรงกันอยู่แล้ว ไม่สร้างซ้ำ · conflict มีไฟล์ชื่อนี้แต่ค่าไม่ตรง ยังไม่เขียน ให้หน้าจอถามก่อน
@@ -132,24 +199,46 @@ pub struct HashSaved {
 
 /// ค่า hash ตัวแรกในไฟล์ .sha256 · รูปแบบ "<ค่า> *<ชื่อไฟล์>" หรือค่าเดี่ยว ๆ
 fn first_hash(body: &str) -> Option<String> {
-    body.split_whitespace().next().map(|t| t.trim_start_matches('\u{feff}').to_ascii_lowercase())
+    body.split_whitespace()
+        .next()
+        .map(|t| t.trim_start_matches('\u{feff}').to_ascii_lowercase())
 }
 
 /// ไฟล์ .sha256 แบบที่ sha256sum ของ Linux และ 7-Zip อ่านได้ · target ว่าง = ข้างไฟล์หนัง ชื่อ <ไฟล์หนัง>.sha256 · ที่ผู้ใช้เลือกในหน้าต่างบันทึกส่งมาทาง target
 /// มีไฟล์ชื่อนี้อยู่แล้ว ค่าตรงกัน ไม่สร้างซ้ำ (BUGS ข้อ 30 เดิมกดซ้ำได้ไฟล์ (2) เนื้อเหมือนกันทุกไบต์) · ค่าไม่ตรง ไม่เขียน ตอบ conflict ให้ถามก่อน
 /// new_name จริง = ผู้ใช้ตอบแล้วว่าสร้างชื่อใหม่ ต่อท้าย (2) (3) · ไม่เขียนทับไฟล์ที่มีอยู่ทุกกรณี
-pub fn save_sha256(movie: &Path, sha256: &str, target: Option<&Path>, new_name: bool) -> Result<HashSaved, String> {
-    let name = movie.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+pub fn save_sha256(
+    movie: &Path,
+    sha256: &str,
+    target: Option<&Path>,
+    new_name: bool,
+) -> Result<HashSaved, String> {
+    let name = movie
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
     let first = match target {
         Some(t) => t.to_path_buf(),
-        None => movie.parent().unwrap_or(Path::new("")).join(format!("{name}.sha256")),
+        None => movie
+            .parent()
+            .unwrap_or(Path::new(""))
+            .join(format!("{name}.sha256")),
     };
     if first.exists() && !new_name {
-        let same = std::fs::read_to_string(&first).ok().and_then(|b| first_hash(&b)).is_some_and(|h| h == sha256.to_ascii_lowercase());
-        return Ok(HashSaved { path: first.to_string_lossy().to_string(), status: if same { "exists" } else { "conflict" } });
+        let same = std::fs::read_to_string(&first)
+            .ok()
+            .and_then(|b| first_hash(&b))
+            .is_some_and(|h| h == sha256.to_ascii_lowercase());
+        return Ok(HashSaved {
+            path: first.to_string_lossy().to_string(),
+            status: if same { "exists" } else { "conflict" },
+        });
     }
     let dir = first.parent().unwrap_or(Path::new("")).to_path_buf();
-    let file = first.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let file = first
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
     let base = file.strip_suffix(".sha256").unwrap_or(&file).to_string();
     let mut out = first.clone();
     let mut n = 2;
@@ -159,9 +248,16 @@ pub fn save_sha256(movie: &Path, sha256: &str, target: Option<&Path>, new_name: 
     }
     let body = format!("{sha256} *{name}\n");
     // สร้างใหม่เท่านั้น ถ้ามีไฟล์ชื่อนี้โผล่มาระหว่างทาง Windows ปฏิเสธ ไม่ทับ
-    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&out).map_err(|e| format!("บันทึกไฟล์ .sha256 ไม่ได้: {e}"))?;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&out)
+        .map_err(|e| format!("บันทึกไฟล์ .sha256 ไม่ได้: {e}"))?;
     std::io::Write::write_all(&mut f, body.as_bytes()).map_err(|e| e.to_string())?;
-    Ok(HashSaved { path: out.to_string_lossy().to_string(), status: "saved" })
+    Ok(HashSaved {
+        path: out.to_string_lossy().to_string(),
+        status: "saved",
+    })
 }
 
 #[cfg(test)]

@@ -3,7 +3,10 @@
 //! บรรทัดใหม่มีชนิดเป็นช่องที่สอง (KINDS) · ไฟล์รายเดือนของเดิม ปปปป-ดด.log ยังอ่านได้ บรรทัดเก่าไม่มีชนิดนับเป็น งาน
 //! ไว้ย้อนดูว่ากดอะไรไปก่อนเจอปัญหา (พี่กันเสนอ 12 พ.ย. 2569 "ทำ log ของโปรแกรม ว่าเราทำอะไรในโปรแกรมมั่ง เอาไว้ตรวจทาน")
 //! ไม่ส่งออกเน็ต · เก็บ 12 เดือนล่าสุด (แคลร์ตั้ง) · มีชื่อไฟล์หนังของผู้ใช้ จึงอยู่ในโฟลเดอร์ของโปรแกรมเท่านั้น
-#![allow(unsafe_code, reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4")]
+#![allow(
+    unsafe_code,
+    reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4"
+)]
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -26,7 +29,30 @@ const KEEP_MONTHS: u16 = 12;
 pub const KINDS: [&str; 6] = ["งาน", "คำสั่ง", "กด", "หน้า", "ผิดพลาด", "ระบบ"];
 
 /// คำสั่งที่เรียกถี่มากหรือเป็นตัวอ่านข้อมูลทีละชิ้น ไม่จด (ส่วนของชื่อ) · คำสั่งอื่นที่ซ้ำตัวเดิมภายใน 2 วินาทีจดครั้งเดียว
-const NOISY: &[&str] = &["actlog_", "running", "_peek", "_peaks", "_frame", "frames", "_wave", "_window", "_overview", "_pcm", "mpv_state", "mpv_rect", "mpv_holes", "mpv_still", "mpv_watch_seek", "mpv_dev_", "vid_table", "poster_view", "link_image", "_status", "_progress", "thai_check"];
+const NOISY: &[&str] = &[
+    "actlog_",
+    "running",
+    "_peek",
+    "_peaks",
+    "_frame",
+    "frames",
+    "_wave",
+    "_window",
+    "_overview",
+    "_pcm",
+    "mpv_state",
+    "mpv_rect",
+    "mpv_holes",
+    "mpv_still",
+    "mpv_watch_seek",
+    "mpv_dev_",
+    "vid_table",
+    "poster_view",
+    "link_image",
+    "_status",
+    "_progress",
+    "thai_check",
+];
 
 /// คำสั่งล่าสุดที่จด กับเวลา · กันคำสั่งตัวเดิมที่เรียกรัว ๆ จดซ้ำ
 static LAST: Mutex<Option<(String, Instant)>> = Mutex::new(None);
@@ -64,7 +90,10 @@ const WATCH: &[(&str, &str)] = &[
     ("ocr_export", "ส่งออกซับจาก OCR เป็นไฟล์ซับตัวหนังสือ"),
     ("ocr_save_html", "บันทึกภาพซับพร้อมหน้า HTML จาก OCR"),
     ("ocr_inspect_update", "แก้ตัวอักษรในฐาน OCR จากหน้าต่างตรวจบรรทัด"),
-    ("ocr_inspect_delete", "ลบตัวอักษรออกจากฐาน OCR จากหน้าต่างตรวจบรรทัด"),
+    (
+        "ocr_inspect_delete",
+        "ลบตัวอักษรออกจากฐาน OCR จากหน้าต่างตรวจบรรทัด",
+    ),
     ("pgs_export", "ส่งออกซับเป็น PGS"),
     ("imgsub_convert", "แปลงซับภาพเป็นซับภาพ"),
     ("vid_snapshot", "บันทึกหรือคัดลอกภาพจากหน้าแก้ซับ"),
@@ -84,11 +113,21 @@ const WATCH: &[(&str, &str)] = &[
 
 /// วันเวลาตามนาฬิกาเครื่อง
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Stamp { pub y: u16, pub mo: u16, pub d: u16, pub h: u16, pub mi: u16, pub s: u16 }
+pub struct Stamp {
+    pub y: u16,
+    pub mo: u16,
+    pub d: u16,
+    pub h: u16,
+    pub mi: u16,
+    pub s: u16,
+}
 
 impl Stamp {
     fn text(&self) -> String {
-        format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", self.y, self.mo, self.d, self.h, self.mi, self.s)
+        format!(
+            "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+            self.y, self.mo, self.d, self.h, self.mi, self.s
+        )
     }
     /// วันที่ ปปปป-ดด-วว
     pub fn ymd(&self) -> String {
@@ -104,7 +143,14 @@ pub(crate) fn now_local() -> Stamp {
     use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     let mut t = unsafe { std::mem::zeroed() };
     unsafe { GetLocalTime(&mut t) };
-    Stamp { y: t.wYear, mo: t.wMonth, d: t.wDay, h: t.wHour, mi: t.wMinute, s: t.wSecond }
+    Stamp {
+        y: t.wYear,
+        mo: t.wMonth,
+        d: t.wDay,
+        h: t.wHour,
+        mi: t.wMinute,
+        s: t.wSecond,
+    }
 }
 
 /// ตั้งโฟลเดอร์บันทึกตอนเปิดโปรแกรม แล้วลบไฟล์ที่เก่ากว่า 12 เดือน
@@ -115,11 +161,17 @@ pub fn init(dir: PathBuf) {
 }
 
 /// จดหนึ่งบรรทัดชนิด ระบบ · เขียนไม่ได้ก็ปล่อยผ่าน งานหลักต้องไม่ล้มเพราะบันทึก
-pub fn note(what: &str, detail: &str) { note_kind("ระบบ", what, detail); }
+pub fn note(what: &str, detail: &str) {
+    note_kind("ระบบ", what, detail);
+}
 
 /// จดหนึ่งบรรทัดพร้อมชนิด (KINDS) · ชนิดที่ไม่อยู่ในรายการนับเป็น ระบบ
 pub fn note_kind(kind: &str, what: &str, detail: &str) {
-    let kind = if KINDS.contains(&kind) { kind } else { "ระบบ" };
+    let kind = if KINDS.contains(&kind) {
+        kind
+    } else {
+        "ระบบ"
+    };
     let dir = DIR.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(d) = dir.as_ref() {
         let _ = append(d, now_local(), &format!("{kind}  {what}"), detail);
@@ -133,11 +185,21 @@ pub fn invoke(cmd: &str, body: &tauri::ipc::InvokeBody) {
         tauri::ipc::InvokeBody::Json(v) => json_detail(v),
         tauri::ipc::InvokeBody::Raw(b) => format!("ข้อมูล {} ไบต์", b.len()),
     };
-    if let Some((_, what)) = WATCH.iter().find(|(c, _)| *c == cmd) { note_kind("งาน", what, &detail()); return; }
-    if NOISY.iter().any(|n| cmd.contains(n)) || cmd.starts_with("plugin:") { return; }
+    if let Some((_, what)) = WATCH.iter().find(|(c, _)| *c == cmd) {
+        note_kind("งาน", what, &detail());
+        return;
+    }
+    if NOISY.iter().any(|n| cmd.contains(n)) || cmd.starts_with("plugin:") {
+        return;
+    }
     {
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        if last.as_ref().is_some_and(|(c, t)| c == cmd && t.elapsed().as_secs_f32() < 2.0) { return; }
+        if last
+            .as_ref()
+            .is_some_and(|(c, t)| c == cmd && t.elapsed().as_secs_f32() < 2.0)
+        {
+            return;
+        }
         *last = Some((cmd.to_string(), Instant::now()));
     }
     let d: String = detail().chars().take(300).collect();
@@ -148,7 +210,10 @@ pub fn invoke(cmd: &str, body: &tauri::ipc::InvokeBody) {
 /// เดิมเนื้อซับยาวจนบรรทัดถูกตัดก่อนถึงที่อยู่ไฟล์ บันทึกที่ล้มไม่มีที่อยู่ไฟล์เลย (ผู้ช่วยตรวจทาน R13)
 fn json_detail(v: &serde_json::Value) -> String {
     let mut v = v.clone();
-    if let Some(o) = v.as_object_mut() { o.remove("doc"); o.remove("bg"); }
+    if let Some(o) = v.as_object_mut() {
+        o.remove("doc");
+        o.remove("bg");
+    }
     mask_secrets(&mut v);
     brief(&v)
 }
@@ -157,30 +222,53 @@ fn json_detail(v: &serde_json::Value) -> String {
 /// (AUDIT 2026-12-12 ข้อ 43 · เดิมจดกุญแจ DMM API กับ proxy ที่อาจมีรหัสผ่านเต็ม ๆ ลงไฟล์ข้อความธรรมดา)
 pub fn mask_secrets(v: &mut serde_json::Value) {
     match v {
-        serde_json::Value::Object(o) => for (k, x) in o.iter_mut() {
-            let lk = k.to_lowercase();
-            if ["api", "aff", "proxy", "token", "password"].iter().any(|w| lk.contains(w)) && !matches!(x, serde_json::Value::Null) && x.as_str() != Some("") {
-                *x = serde_json::Value::String("•••".into());
-            } else {
-                mask_secrets(x);
+        serde_json::Value::Object(o) => {
+            for (k, x) in o.iter_mut() {
+                let lk = k.to_lowercase();
+                if ["api", "aff", "proxy", "token", "password"]
+                    .iter()
+                    .any(|w| lk.contains(w))
+                    && !matches!(x, serde_json::Value::Null)
+                    && x.as_str() != Some("")
+                {
+                    *x = serde_json::Value::String("•••".into());
+                } else {
+                    mask_secrets(x);
+                }
             }
-        },
+        }
         serde_json::Value::Array(a) => a.iter_mut().for_each(mask_secrets),
         _ => {}
     }
 }
 
 fn append(dir: &Path, t: Stamp, what: &str, detail: &str) -> std::io::Result<()> {
-    let mut f = OpenOptions::new().create(true).append(true).open(dir.join(t.file()))?;
+    let mut f = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join(t.file()))?;
     writeln!(f, "{}", line(t, what, detail))
 }
 
 /// หนึ่งบรรทัด วันเวลา ชื่องาน รายละเอียด คั่นด้วยเว้นวรรคสองช่อง · รายละเอียดยาวเกิน 1,500 ตัวอักษรตัดท้าย
 pub fn line(t: Stamp, what: &str, detail: &str) -> String {
-    let flat: String = detail.split(['\r', '\n']).map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
+    let flat: String = detail
+        .split(['\r', '\n'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
     let cut: String = flat.chars().take(1500).collect();
-    let more = if cut.chars().count() < flat.chars().count() { "…" } else { "" };
-    if cut.is_empty() { format!("{}  {what}", t.text()) } else { format!("{}  {what}  {cut}{more}", t.text()) }
+    let more = if cut.chars().count() < flat.chars().count() {
+        "…"
+    } else {
+        ""
+    };
+    if cut.is_empty() {
+        format!("{}  {what}", t.text())
+    } else {
+        format!("{}  {what}  {cut}{more}", t.text())
+    }
 }
 
 /// ค่าที่ส่งมาแบบอ่านง่าย · ข้อความไม่มีเครื่องหมายคำพูด ที่อยู่ไฟล์ไม่มีแบ็กสแลชซ้อน
@@ -189,10 +277,14 @@ pub fn brief(v: &Value) -> String {
         Value::Null => "ว่าง".into(),
         Value::String(s) => s.clone(),
         Value::Array(a) => format!("[{}]", a.iter().map(brief).collect::<Vec<_>>().join(", ")),
-        Value::Object(o) => o.iter().map(|(k, x)| match x {
-            Value::Object(_) => format!("{k} {{{}}}", brief(x)),
-            _ => format!("{k}: {}", brief(x)),
-        }).collect::<Vec<_>>().join(", "),
+        Value::Object(o) => o
+            .iter()
+            .map(|(k, x)| match x {
+                Value::Object(_) => format!("{k} {{{}}}", brief(x)),
+                _ => format!("{k}: {}", brief(x)),
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
         other => other.to_string(),
     }
 }
@@ -200,23 +292,39 @@ pub fn brief(v: &Value) -> String {
 /// ลบไฟล์บันทึกที่เก่ากว่าจำนวนเดือนที่เก็บ นับจากเดือนของวันนี้ · แตะเฉพาะไฟล์ชื่อแบบ ปปปป-ดด.log กับ ปปปป-ดด-วว.log
 pub(crate) fn prune(dir: &Path, today: Stamp, keep_months: u16) {
     let now = u32::from(today.y) * 12 + u32::from(today.mo) - 1;
-    for p in fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
-        let Some(n) = p.file_name().and_then(|n| n.to_str()) else { continue };
-        if !is_log_name(n) { continue; }
-        let (Ok(y), Ok(m)) = (n[..4].parse::<u32>(), n[5..7].parse::<u32>()) else { continue };
-        if (y * 12 + m.saturating_sub(1)) + u32::from(keep_months) <= now { let _ = fs::remove_file(&p); }
+    for p in fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+    {
+        let Some(n) = p.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if !is_log_name(n) {
+            continue;
+        }
+        let (Ok(y), Ok(m)) = (n[..4].parse::<u32>(), n[5..7].parse::<u32>()) else {
+            continue;
+        };
+        if (y * 12 + m.saturating_sub(1)) + u32::from(keep_months) <= now {
+            let _ = fs::remove_file(&p);
+        }
     }
 }
 
 /// ชื่อไฟล์บันทึก รายเดือน ปปปป-ดด.log (ของเดิม) หรือรายวัน ปปปป-ดด-วว.log
 pub(crate) fn is_log_name(n: &str) -> bool {
     let b = n.as_bytes();
-    let digits = |r: std::ops::Range<usize>| b.get(r).is_some_and(|x| x.iter().all(u8::is_ascii_digit));
+    let digits =
+        |r: std::ops::Range<usize>| b.get(r).is_some_and(|x| x.iter().all(u8::is_ascii_digit));
     let month = n.ends_with(".log") && b.get(4) == Some(&b'-') && digits(0..4) && digits(5..7);
     month && (n.len() == 11 || (n.len() == 14 && b.get(7) == Some(&b'-') && digits(8..10)))
 }
 
-pub(crate) fn dir() -> Option<PathBuf> { DIR.lock().unwrap_or_else(|e| e.into_inner()).clone() }
+pub(crate) fn dir() -> Option<PathBuf> {
+    DIR.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -229,18 +337,33 @@ pub struct LogInfo {
 /// ที่อยู่โฟลเดอร์บันทึกกับจำนวนรายการวันนี้ ให้การ์ดในหน้าตั้งค่า
 #[tauri::command]
 pub fn actlog_info() -> Result<LogInfo, String> {
-    let dir = DIR.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or("ยังไม่ได้ตั้งโฟลเดอร์บันทึก")?;
-    let month_lines = fs::read_to_string(dir.join(now_local().file())).map(|s| s.lines().count()).unwrap_or(0);
-    Ok(LogInfo { dir: dir.to_string_lossy().to_string(), month_lines })
+    let dir = DIR
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .ok_or("ยังไม่ได้ตั้งโฟลเดอร์บันทึก")?;
+    let month_lines = fs::read_to_string(dir.join(now_local().file()))
+        .map(|s| s.lines().count())
+        .unwrap_or(0);
+    Ok(LogInfo {
+        dir: dir.to_string_lossy().to_string(),
+        month_lines,
+    })
 }
 
 /// เปิดโฟลเดอร์บันทึกใน Explorer
 #[tauri::command]
 pub fn actlog_open_dir(app: AppHandle) -> Result<String, String> {
     use tauri_plugin_opener::OpenerExt;
-    let dir = DIR.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or("ยังไม่ได้ตั้งโฟลเดอร์บันทึก")?;
+    let dir = DIR
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .ok_or("ยังไม่ได้ตั้งโฟลเดอร์บันทึก")?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    app.opener().open_path(dir.to_string_lossy().to_string(), None::<&str>).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| e.to_string())?;
     Ok(dir.to_string_lossy().to_string())
 }
 

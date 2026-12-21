@@ -22,12 +22,19 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "app/library/mod.rs": {
-   "unwrap": 13,
+  "app/library/cmds.rs": {
+   "unwrap": 7,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 0,
-   "allowLine": 7
+   "allowLine": 3
+  },
+  "app/library/mod.rs": {
+   "unwrap": 6,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 4
   },
   "app/library/scan.rs": {
    "unwrap": 1,

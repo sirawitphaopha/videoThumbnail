@@ -67,7 +67,10 @@ fn profile_remove_only_this_person() {
     let mut m = BTreeMap::new();
     m.insert("Shino Megumi".to_string(), ActressProfile::default());
     m.insert("Aoi Shino".to_string(), ActressProfile::default());
-    assert!(remove_profile(&mut m, " Shino Megumi "), "ชื่อมีช่องว่างหัวท้ายก็ลบได้");
+    assert!(
+        remove_profile(&mut m, " Shino Megumi "),
+        "ชื่อมีช่องว่างหัวท้ายก็ลบได้"
+    );
     assert!(!m.contains_key("Shino Megumi"));
     assert!(m.contains_key("Aoi Shino"), "คนอื่นไม่หาย");
     assert!(!remove_profile(&mut m, "Shino Megumi"), "ลบซ้ำได้ false");
@@ -84,6 +87,9 @@ fn partial_download_is_not_moved() {
     let moved = move_photos_in(&d, "shino", "aoi");
     assert_eq!(moved.len(), 1, "{moved:?}");
     assert!(moved[0].1.ends_with("aoi--web-4.jpg"), "{moved:?}");
-    assert!(d.join("shino--web-3.part.jpg").is_file(), "ไฟล์ที่โหลดอยู่ยังอยู่ที่เดิม");
+    assert!(
+        d.join("shino--web-3.part.jpg").is_file(),
+        "ไฟล์ที่โหลดอยู่ยังอยู่ที่เดิม"
+    );
     let _ = fs::remove_dir_all(&d);
 }

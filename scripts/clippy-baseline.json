@@ -1,6 +1,6 @@
 {
  "note": "คำเตือน clippy ไม่ซ้ำ รายไฟล์รายกฎ ห้ามเพิ่ม ทยอยเก็บจนเหลือศูนย์ (BUGS ข้อ 853) · node scripts/check-clippy.mjs --update",
- "total": 416,
+ "total": 412,
  "files": {
   "src/app/actlog.rs": {
    "clippy::redundant_closure_for_method_calls": 6,
@@ -71,13 +71,12 @@
   "src/app/library/mod.rs": {
    "clippy::map_unwrap_or": 2,
    "clippy::redundant_closure_for_method_calls": 1,
-   "clippy::assigning_clones": 3
+   "clippy::assigning_clones": 1
   },
   "src/app/library/scan.rs": {
-   "clippy::map_unwrap_or": 5,
+   "clippy::map_unwrap_or": 4,
    "clippy::assigning_clones": 5,
-   "clippy::needless_pass_by_value": 1,
-   "clippy::redundant_closure_for_method_calls": 1
+   "clippy::needless_pass_by_value": 1
   },
   "src/app/library/tests.rs": {
    "clippy::map_unwrap_or": 1

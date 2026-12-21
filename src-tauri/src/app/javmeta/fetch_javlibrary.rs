@@ -2,7 +2,9 @@
 //! ช่องนักแสดงอ่านชื่ออื่นด้วย JavLibrary เขียนชื่ออื่นต่อท้ายชื่อนักแสดงใน `<span id="alias…">(ชื่อเก่า)</span>` เช่น Kurimiya Futaba
 //! ตามด้วย Mochino Yogi กับ Shitara Yuuhi (BUGS ข้อ 395 พี่กันส่งภาพ) · ห้ามใช้ unsafe / unwrap / expect
 
-use super::fetch_html::{attr_value, between, extract_anchors, norm_code, push_actress, strip_tags};
+use super::fetch_html::{
+    attr_value, between, extract_anchors, norm_code, push_actress, strip_tags,
+};
 use super::fields::{minutes_of, rating10};
 use super::{Actress, JavMeta};
 
@@ -35,11 +37,20 @@ pub(super) fn parse_cast(c: &str) -> Vec<Actress> {
             while let Some(j) = alias_at(ar) {
                 let tail = &ar[j..];
                 let Some(gt) = tail.find('>') else { break };
-                let Some(close) = tail[gt + 1..].find("</span>") else { break };
+                let Some(close) = tail[gt + 1..].find("</span>") else {
+                    break;
+                };
                 let al = strip_tags(&tail[gt + 1..gt + 1 + close]);
-                let al = al.trim_matches(|ch: char| ch == '(' || ch == ')' || ch == '（' || ch == '）' || ch.is_whitespace()).to_string();
+                let al = al
+                    .trim_matches(|ch: char| {
+                        ch == '(' || ch == ')' || ch == '（' || ch == '）' || ch.is_whitespace()
+                    })
+                    .to_string();
                 // ซ้ำแบบต่างแค่ตัวพิมพ์ไม่เก็บ (Gemini ชุดแรก BUGS ข้อ 592)
-                if !al.is_empty() && !al.eq_ignore_ascii_case(&name) && !aliases.iter().any(|x: &String| x.eq_ignore_ascii_case(&al)) {
+                if !al.is_empty()
+                    && !al.eq_ignore_ascii_case(&name)
+                    && !aliases.iter().any(|x: &String| x.eq_ignore_ascii_case(&al))
+                {
                     aliases.push(al);
                 }
                 ar = &tail[gt + 1 + close..];
@@ -91,7 +102,11 @@ pub fn parse_javlibrary_search(html: &str, code: &str) -> Option<String> {
 }
 
 /// แกะหน้าข้อมูลหนังของ JavLibrary (`https://www.javlibrary.com/en/?v=...`) เป็น `JavMeta`
-pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
+pub fn parse_javlibrary_detail(
+    html: &str,
+    movie_id: &str,
+    fallback_code: &str,
+) -> Result<JavMeta, String> {
     if !html.contains("video_title") && !html.contains("video_id") {
         return Err("ไม่พบข้อมูลหนังในหน้า JavLibrary".into());
     }
@@ -111,8 +126,14 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
     };
     // ชื่อเรื่องมีอักษรญี่ปุ่นเข้าช่องชื่อญี่ปุ่น ไม่มีเข้าช่องชื่ออังกฤษ · หน้า /en/ เคยใส่ชื่ออังกฤษในช่องญี่ปุ่น ช่องอังกฤษว่างเสมอ
     // ตัวแบ่งชื่อติดกันจากชื่อเรื่องอังกฤษ (split_from_title) จึงใช้ข้อมูล JavLibrary ไม่ได้ (Gemini ชุดแรก BUGS ข้อ 588.2)
-    let ja = title.chars().any(|c| matches!(c, '\u{3040}'..='\u{30FF}' | '\u{4E00}'..='\u{9FFF}'));
-    let (title_orig, title_en) = if ja { (title, String::new()) } else { (String::new(), title) };
+    let ja = title
+        .chars()
+        .any(|c| matches!(c, '\u{3040}'..='\u{30FF}' | '\u{4E00}'..='\u{9FFF}'));
+    let (title_orig, title_en) = if ja {
+        (title, String::new())
+    } else {
+        (String::new(), title)
+    };
     // ไล่ทุกที่ที่เจอชื่อนี้ เอาแท็กแรกที่มี src · #video_jacket_img ใน <style> <script> ไม่หลอกให้ได้ปกว่าง (Gemini ชี้ BUGS ข้อ 556)
     let cover_url = html
         .match_indices("video_jacket_img")
@@ -121,12 +142,27 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
             let end = html[i..].find('>')? + i + 1;
             attr_value(&html[start..end], "src").filter(|u| !u.is_empty())
         })
-        .map(|u| if u.starts_with("//") { format!("https:{u}") } else if u.starts_with('/') { format!("https://www.javlibrary.com{u}") } else { u })
+        .map(|u| {
+            if u.starts_with("//") {
+                format!("https:{u}")
+            } else if u.starts_with('/') {
+                format!("https://www.javlibrary.com{u}")
+            } else {
+                u
+            }
+        })
         .unwrap_or_default();
 
     let release_date = between(html, "id=\"video_date\"", "</tr>")
         .and_then(|s| between(s, "class=\"text\">", "</td>"))
-        .map(|s| strip_tags(s).trim().replace('/', "-").chars().take(10).collect())
+        .map(|s| {
+            strip_tags(s)
+                .trim()
+                .replace('/', "-")
+                .chars()
+                .take(10)
+                .collect()
+        })
         .unwrap_or_default();
     let director = between(html, "id=\"video_director\"", "</tr>")
         .and_then(|s| extract_anchors(s, None).into_iter().next())
@@ -145,10 +181,18 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str, fallback_code: &str) 
             }
         }
     }
-    let actresses = between(html, "id=\"video_cast\"", "</tr>").map(parse_cast).unwrap_or_default();
+    let actresses = between(html, "id=\"video_cast\"", "</tr>")
+        .map(parse_cast)
+        .unwrap_or_default();
     // ความยาวกับคะแนนผู้ใช้ (เต็ม 10 เช่น (7.80)) สำหรับ .nfo (AUDIT-2026-12-12 ข้อ 70)
-    let runtime = between(html, "id=\"video_length\"", "</tr>").and_then(|s| between(s, "class=\"text\">", "</span>")).map(|s| minutes_of(&strip_tags(s))).unwrap_or_default();
-    let rating = between(html, "id=\"video_review\"", "</tr>").and_then(|s| between(s, "class=\"score\">", "</span>")).map(|s| rating10(&strip_tags(s), 10.0)).unwrap_or_default();
+    let runtime = between(html, "id=\"video_length\"", "</tr>")
+        .and_then(|s| between(s, "class=\"text\">", "</span>"))
+        .map(|s| minutes_of(&strip_tags(s)))
+        .unwrap_or_default();
+    let rating = between(html, "id=\"video_review\"", "</tr>")
+        .and_then(|s| between(s, "class=\"score\">", "</span>"))
+        .map(|s| rating10(&strip_tags(s), 10.0))
+        .unwrap_or_default();
 
     if title_orig.is_empty() && title_en.is_empty() && studio.is_empty() && actresses.is_empty() {
         return Err("แกะข้อมูลจากหน้า JavLibrary ไม่สำเร็จ".into());

@@ -1,6 +1,6 @@
 //! เทสสำเนาคลังหลายชั้น (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
-use super::snapshots::*;
 use super::LibraryStore;
+use super::snapshots::*;
 
 const H: i64 = 3600;
 const D: i64 = 86_400;
@@ -32,7 +32,11 @@ fn keep_window_follows_setting() {
     assert!((0..24).all(|i| kept.contains(&(now - i * H))));
     assert!(kept.iter().all(|t| now - t < 7 * D), "เก่ากว่า 7 วันไม่เหลือ");
     // จำนวนวันน้อยกว่าชั่วโมง ใช้ช่วงชั่วโมงเป็นอย่างต่ำ ไม่ลบสำเนาในช่วงชั่วโมง
-    assert!(prune_with(&all, now, 48 * H, D).iter().all(|t| now - t >= 48 * H));
+    assert!(
+        prune_with(&all, now, 48 * H, D)
+            .iter()
+            .all(|t| now - t >= 48 * H)
+    );
 }
 
 #[test]
@@ -53,7 +57,10 @@ fn prune_keeps_two_days_then_one_per_day_for_thirty_days() {
     assert!(old.len() >= 27 && old.len() <= 29, "เหลือ {} ไฟล์", old.len());
     // ไฟล์ที่เหลือของแต่ละวันคือไฟล์ใหม่สุดของวันนั้น
     for t in &old {
-        assert!(!all.iter().any(|x| x.div_euclid(D) == t.div_euclid(D) && x > t && now - x >= 48 * H));
+        assert!(
+            !all.iter()
+                .any(|x| x.div_euclid(D) == t.div_euclid(D) && x > t && now - x >= 48 * H)
+        );
     }
 }
 
@@ -69,7 +76,11 @@ fn after_save_copies_previous_good_file_once_an_hour() {
     let d = tmp_dir("save");
     let lib = d.join("library.json");
     std::fs::write(&lib, br#"{"version":1,"movies":[]}"#).ok();
-    std::fs::write(lib.with_extension("json.bak"), br#"{"version":1,"movies":[]}"#).ok();
+    std::fs::write(
+        lib.with_extension("json.bak"),
+        br#"{"version":1,"movies":[]}"#,
+    )
+    .ok();
     after_save(&lib, true, 10 * D);
     after_save(&lib, true, 10 * D + 600);
     assert_eq!(newest_first(&lib).len(), 1, "ภายในชั่วโมงเดียวทำสำเนาเดียว");
@@ -92,7 +103,15 @@ fn load_falls_back_to_newest_readable_snapshot() {
     std::fs::write(snap.join(name_at(1000)), br#"{"version":1,"movies":[]}"#).ok();
     std::fs::write(snap.join(name_at(2000)), b"{broken snapshot").ok();
     let store = LibraryStore::load(lib.clone());
-    let warn = store.load_warning.lock().ok().and_then(|w| w.clone()).unwrap_or_default();
-    assert!(warn.contains(&name_at(1000)), "ต้องใช้สำเนาที่อ่านได้ใหม่สุด ได้ {warn}");
+    let warn = store
+        .load_warning
+        .lock()
+        .ok()
+        .and_then(|w| w.clone())
+        .unwrap_or_default();
+    assert!(
+        warn.contains(&name_at(1000)),
+        "ต้องใช้สำเนาที่อ่านได้ใหม่สุด ได้ {warn}"
+    );
     let _ = std::fs::remove_dir_all(&d);
 }

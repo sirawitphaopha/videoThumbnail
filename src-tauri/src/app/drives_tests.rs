@@ -12,7 +12,11 @@ fn groups_folders_by_drive_and_skips_missing() {
     let fb = b.to_string_lossy().to_string();
     let gone = "Q:\\ไม่มีไดรฟ์นี้\\หนัง".to_string();
     let ds = drives_for(&[fa.clone(), gone, fb.clone()], Some(&tmp));
-    assert_eq!(ds.len(), 1, "สองโฟลเดอร์ไดรฟ์เดียวกันกับไดรฟ์ของโปรแกรมรวมเป็นแถวเดียว ไดรฟ์ที่ไม่มีข้ามไป");
+    assert_eq!(
+        ds.len(),
+        1,
+        "สองโฟลเดอร์ไดรฟ์เดียวกันกับไดรฟ์ของโปรแกรมรวมเป็นแถวเดียว ไดรฟ์ที่ไม่มีข้ามไป"
+    );
     assert_eq!(ds[0].folders, vec![fa, fb]);
     assert!(ds[0].app);
     assert!(ds[0].total > 0 && ds[0].free <= ds[0].total);

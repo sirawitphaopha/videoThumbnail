@@ -11,7 +11,11 @@ fn guard_counts_and_releases_even_on_panic() {
     assert!(!jobs.may_close(), "มีงานอยู่ต้องปิดไม่ได้");
     drop(g);
     let j2 = jobs.clone();
-    let r = std::thread::spawn(move || { let _g = j2.start(); panic!("งานพังกลางทาง"); }).join();
+    let r = std::thread::spawn(move || {
+        let _g = j2.start();
+        panic!("งานพังกลางทาง");
+    })
+    .join();
     assert!(r.is_err());
     assert_eq!(jobs.count(), 1, "งานที่พังต้องคืนตัวนับ");
     drop(g2);
@@ -29,7 +33,10 @@ fn wait_idle_waits_for_jobs_to_finish() {
     drop(g);
     assert!(t.join().unwrap(), "งานจบแล้วต้องเลิกรอ");
     let _g = jobs.start();
-    assert!(!wait_idle(&jobs, std::time::Duration::from_millis(250)), "งานค้างเกินเวลาต้องเลิกรอ");
+    assert!(
+        !wait_idle(&jobs, std::time::Duration::from_millis(250)),
+        "งานค้างเกินเวลาต้องเลิกรอ"
+    );
 }
 
 #[test]

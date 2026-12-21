@@ -37,6 +37,7 @@ pub mod fetch_jav321;
 pub mod fetch_javbus;
 pub mod fetch_javlibrary;
 pub mod fetch_json;
+pub mod fetch_mgstage;
 pub mod fetch_more;
 pub mod fetch_net;
 pub mod fetch_sites;

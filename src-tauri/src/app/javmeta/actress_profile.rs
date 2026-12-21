@@ -8,9 +8,7 @@
 //! เก็บที่ AppData/cache/javmeta/actress_profiles.json กุญแจเป็นชื่อที่ขอ (ชื่อบนการ์ดนักแสดง)
 //! ห้ามใช้ unsafe / unwrap / expect
 
-
 use serde::{Deserialize, Serialize};
-
 
 use super::fetch_html::strip_tags;
 
@@ -73,8 +71,14 @@ fn label_of(s: &str) -> String {
     if !(s.ends_with(')') || s.ends_with('）')) {
         return String::new();
     }
-    let Some(open) = s.rfind(['(', '（']) else { return String::new() };
-    s[open..].trim_start_matches(['(', '（']).trim_end_matches([')', '）']).trim().to_string()
+    let Some(open) = s.rfind(['(', '（']) else {
+        return String::new();
+    };
+    s[open..]
+        .trim_start_matches(['(', '（'])
+        .trim_end_matches([')', '）'])
+        .trim()
+        .to_string()
 }
 
 /// ช่วงที่เล่นทุกช่วง · 2026年 - · 2020年- 2026年 · 2015年〜2018年、2019年〜 · 2009年 - 2012年 2014年‐2019年 (BUGS ข้อ 584.185)
@@ -82,31 +86,33 @@ pub(crate) fn parse_periods(s: &str) -> Vec<String> {
     let mut out = vec![];
     let (mut start, mut dash) = (None::<u32>, false);
     let mut num = String::new();
-    let flush_num = |num: &mut String, start: &mut Option<u32>, dash: &mut bool, out: &mut Vec<String>| {
-        // ปีคือเลขสี่หลัก เลขอื่น (วัน เดือน) ข้าม
-        if let Some(y) = (num.len() == 4).then(|| num.parse::<u32>().ok()).flatten() {
-            match *start {
-                Some(a) if *dash => {
-                    out.push(format!("{a}-{y}"));
-                    *start = None;
-                    *dash = false;
+    let flush_num =
+        |num: &mut String, start: &mut Option<u32>, dash: &mut bool, out: &mut Vec<String>| {
+            // ปีคือเลขสี่หลัก เลขอื่น (วัน เดือน) ข้าม
+            if let Some(y) = (num.len() == 4).then(|| num.parse::<u32>().ok()).flatten() {
+                match *start {
+                    Some(a) if *dash => {
+                        out.push(format!("{a}-{y}"));
+                        *start = None;
+                        *dash = false;
+                    }
+                    Some(a) => {
+                        out.push(a.to_string());
+                        *start = Some(y);
+                    }
+                    None => *start = Some(y),
                 }
-                Some(a) => {
-                    out.push(a.to_string());
-                    *start = Some(y);
-                }
-                None => *start = Some(y),
             }
-        }
-        num.clear();
-    };
+            num.clear();
+        };
     for c in s.chars() {
         if c.is_ascii_digit() {
             num.push(c);
             continue;
         }
         flush_num(&mut num, &mut start, &mut dash, &mut out);
-        if matches!(c, '-' | '〜' | '~' | '‐' | '－' | '–' | '—' | '～') && start.is_some() {
+        if matches!(c, '-' | '〜' | '~' | '‐' | '－' | '–' | '—' | '～') && start.is_some()
+        {
             dash = true;
         }
     }
@@ -119,13 +125,27 @@ pub(crate) fn parse_periods(s: &str) -> Vec<String> {
 
 /// กรุ๊ปเลือด O型 AB型 เป็น O AB · ตัวเต็มความกว้างเป็นตัวปกติ
 pub(crate) fn blood_of(s: &str) -> String {
-    s.trim().trim_end_matches('型').trim().chars().map(|c| match c { 'Ａ' => 'A', 'Ｂ' => 'B', 'Ｏ' => 'O', x => x }).collect()
+    s.trim()
+        .trim_end_matches('型')
+        .trim()
+        .chars()
+        .map(|c| match c {
+            'Ａ' => 'A',
+            'Ｂ' => 'B',
+            'Ｏ' => 'O',
+            x => x,
+        })
+        .collect()
 }
 
 /// ราศีท้ายแถววันเกิด 2005年01月12日 （現在 21歳）やぎ座 ได้ やぎ座
 fn zodiac_of(s: &str) -> String {
     let tail = s.rsplit(['）', ')']).next().unwrap_or("").trim();
-    if tail.ends_with('座') && tail.chars().count() <= 6 { tail.to_string() } else { String::new() }
+    if tail.ends_with('座') && tail.chars().count() <= 6 {
+        tail.to_string()
+    } else {
+        String::new()
+    }
 }
 
 /// ข้อความในช่อง p ถัดจากป้าย <span>ป้าย</span> ทุกช่องที่ป้ายตรง เรียงตามที่เจอ
@@ -220,7 +240,11 @@ fn split_name(s: &str) -> (String, String, String) {
     // วงเล็บหนึ่งคู่คือตั้งแต่วงเล็บเปิดถึงวงเล็บปิดตัวแรกหลังมัน · / ต้องอยู่ในคู่นั้น ป้ายค่ายต่อท้าย (企画) ไม่ปนเข้าตัวอ่าน (Gemini รอบสอง BUGS ข้อ 584.239)
     let pair = |i: usize| -> &str {
         let rest = &s[i..];
-        match rest.char_indices().skip(1).find(|(_, c)| *c == '）' || *c == ')') {
+        match rest
+            .char_indices()
+            .skip(1)
+            .find(|(_, c)| *c == '）' || *c == ')')
+        {
             Some((j, c)) => &rest[..j + c.len_utf8()],
             None => rest,
         }
@@ -272,7 +296,10 @@ fn tags_of(html: &str) -> Vec<String> {
         .split("<a")
         .skip(1)
         // ตัดจบที่ </a> ตัวคั่นหลังแท็กไม่ติดหางมา (Gemini เสนอ BUGS ข้อ 584.208)
-        .filter_map(|x| x.find('>').map(|g| strip_tags(x[g + 1..].split("</a>").next().unwrap_or(""))))
+        .filter_map(|x| {
+            x.find('>')
+                .map(|g| strip_tags(x[g + 1..].split("</a>").next().unwrap_or("")))
+        })
         .filter(|x| !x.is_empty())
         .collect()
 }
@@ -303,11 +330,20 @@ pub(crate) fn parse_profile(html: &str) -> Option<ActressProfile> {
         if k.is_empty() || (kana.is_empty() && r.is_empty() && k.chars().count() > 12) {
             continue;
         }
-        let note = AliasNote { name: k.clone(), kana, roman: r.clone(), note: label_of(&raw) };
+        let note = AliasNote {
+            name: k.clone(),
+            kana,
+            roman: r.clone(),
+            note: label_of(&raw),
+        };
         if !p.alias_notes.contains(&note) {
             p.alias_notes.push(note);
         }
-        let line = if r.is_empty() { k } else { format!("{k} ({r})") };
+        let line = if r.is_empty() {
+            k
+        } else {
+            format!("{k} ({r})")
+        };
         if !p.aliases.contains(&line) {
             p.aliases.push(line);
         }
@@ -329,13 +365,18 @@ pub(crate) fn parse_profile(html: &str) -> Option<ActressProfile> {
     p.periods = parse_periods(&p.active);
     p.debut = field(html, "デビュー作品");
     // วันเดบิวต์ในวงเล็บเต็มกว้างท้ายชื่อเรื่อง （2026年08月 04日）
-    p.debut_date = p.debut.rsplit_once('（').map(|(_, d)| parse_birth(d)).unwrap_or_default();
+    p.debut_date = p
+        .debut
+        .rsplit_once('（')
+        .map(|(_, d)| parse_birth(d))
+        .unwrap_or_default();
     p.tags = tags_of(html);
     Some(p)
 }
 
 fn norm(s: &str) -> String {
-    let n: String = s.chars()
+    let n: String = s
+        .chars()
         .filter(|c| !c.is_whitespace() && *c != '・')
         .flat_map(char::to_lowercase)
         .collect();

@@ -19,7 +19,11 @@ pub(crate) fn table(csv: &str) -> Vec<(String, String)> {
             let f = super::names_seed::split_csv(l.trim_end_matches('\r'));
             let from = f.first()?.to_string();
             let to = f.get(1).map(|s| s.to_string()).unwrap_or_default();
-            if from.trim().is_empty() { None } else { Some((from, to)) }
+            if from.trim().is_empty() {
+                None
+            } else {
+                Some((from, to))
+            }
         })
         .collect();
     out.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
@@ -48,7 +52,10 @@ pub(crate) fn fix_text(s: &str, t: &[(String, String)]) -> String {
     if !changed {
         return s.to_string();
     }
-    out.split('\n').map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n")
+    out.split('\n')
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// แทนคำในทุกช่องภาษาอังกฤษของเรื่อง
@@ -60,8 +67,15 @@ pub fn fix(m: &mut JavMeta) {
     m.label = fix_text(&m.label, t);
     // แท็กที่ซ้ำกันหลังแทนคำตัดออก คงลำดับเดิม (Gemini ชี้ BUGS ข้อ 536)
     let mut tags: Vec<String> = vec![];
-    for g in m.tags.iter().map(|g| fix_text(g, t)).filter(|g| !g.is_empty()) {
-        if !tags.contains(&g) { tags.push(g); }
+    for g in m
+        .tags
+        .iter()
+        .map(|g| fix_text(g, t))
+        .filter(|g| !g.is_empty())
+    {
+        if !tags.contains(&g) {
+            tags.push(g);
+        }
     }
     m.tags = tags;
 }

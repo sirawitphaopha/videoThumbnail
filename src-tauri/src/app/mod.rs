@@ -33,6 +33,8 @@ pub mod tips;
 pub mod tool_reason;
 pub mod tools;
 pub mod trash;
+/// ย่อหน้าต่างให้พอดีจอ (แยกจาก winutil.rs BUGS ข้อ 977.1)
+pub mod winfit;
 pub mod winutil;
 /// ตัวอ่าน XML กลาง ใช้ crate quick-xml (BUGS ข้อ 313.2)
 pub mod xml;

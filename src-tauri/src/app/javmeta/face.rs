@@ -60,12 +60,25 @@ pub fn decode(levels: &[Level], scale: f32, min_score: f32) -> Vec<Face> {
             if score.is_nan() || score < min_score {
                 continue;
             }
-            let Some(b) = lv.bbox.get(i * 4..i * 4 + 4) else { continue };
+            let Some(b) = lv.bbox.get(i * 4..i * 4 + 4) else {
+                continue;
+            };
             let (r, c) = ((i / cols) as f32, (i % cols) as f32);
             let (cx, cy) = ((c + b[0]) * st, (r + b[1]) * st);
             let (w, h) = (b[2].exp() * st, b[3].exp() * st);
-            let face = Face { score, x: (cx - w / 2.0) / scale, y: (cy - h / 2.0) / scale, w: w / scale, h: h / scale };
-            if [face.x, face.y, face.w, face.h].iter().all(|v| v.is_finite()) && face.w > 0.0 && face.h > 0.0 {
+            let face = Face {
+                score,
+                x: (cx - w / 2.0) / scale,
+                y: (cy - h / 2.0) / scale,
+                w: w / scale,
+                h: h / scale,
+            };
+            if [face.x, face.y, face.w, face.h]
+                .iter()
+                .all(|v| v.is_finite())
+                && face.w > 0.0
+                && face.h > 0.0
+            {
                 out.push(face);
             }
         }
@@ -111,12 +124,17 @@ pub fn window_for(center: f32, w: f32) -> f32 {
 }
 
 fn model_path(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_local_data_dir().ok().map(|d| d.join("models").join(MODEL_FILE))
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|d| d.join("models").join(MODEL_FILE))
 }
 
 fn sha256_ok(p: &Path) -> bool {
     use sha2::{Digest, Sha256};
-    let Ok(mut f) = std::fs::File::open(p) else { return false };
+    let Ok(mut f) = std::fs::File::open(p) else {
+        return false;
+    };
     let mut h = Sha256::new();
     if std::io::copy(&mut f, &mut h).is_err() {
         return false;
@@ -156,8 +174,16 @@ fn prepare_input(img: &DynamicImage) -> Result<(f32, Tensor<f32>), String> {
     // ย่อให้ด้านยาวเท่า 640 วางมุมซ้ายบน ที่เหลือดำ · สีเรียง BGR ค่า 0 ถึง 255 ตามที่โมเดลของ OpenCV อ่าน
     let (w, h) = (img.width().max(1), img.height().max(1));
     let scale = (SIDE as f32 / w as f32).min(SIDE as f32 / h as f32);
-    let (nw, nh) = (((w as f32 * scale) as u32).clamp(1, SIDE), ((h as f32 * scale) as u32).clamp(1, SIDE));
-    let small = image::imageops::resize(&img.to_rgb8(), nw, nh, image::imageops::FilterType::Triangle);
+    let (nw, nh) = (
+        ((w as f32 * scale) as u32).clamp(1, SIDE),
+        ((h as f32 * scale) as u32).clamp(1, SIDE),
+    );
+    let small = image::imageops::resize(
+        &img.to_rgb8(),
+        nw,
+        nh,
+        image::imageops::FilterType::Triangle,
+    );
     let plane = (SIDE * SIDE) as usize;
     let mut data = vec![0f32; 3 * plane];
     for (x, y, p) in small.enumerate_pixels() {
@@ -166,7 +192,8 @@ fn prepare_input(img: &DynamicImage) -> Result<(f32, Tensor<f32>), String> {
             data[c * plane + i] = v as f32;
         }
     }
-    let input = Tensor::from_array(([1usize, 3, SIDE as usize, SIDE as usize], data)).map_err(|e| e.to_string())?;
+    let input = Tensor::from_array(([1usize, 3, SIDE as usize, SIDE as usize], data))
+        .map_err(|e| e.to_string())?;
     Ok((scale, input))
 }
 
@@ -188,23 +215,45 @@ fn run(app: &AppHandle, model: &Path, img: &DynamicImage) -> Result<Vec<Face>, S
             return Err("ไฟล์ตัวหาใบหน้าเสีย ลบแล้ว จะโหลดใหม่รอบหน้า".into());
         }
         let fail = |e: String| format!("เปิดตัวหาใบหน้าไม่ได้ ไฟล์โมเดลอาจเสีย ({e})");
-        let s = Session::builder().map_err(|e| fail(e.to_string()))?
-            .with_intra_threads(2).map_err(|e| fail(e.to_string()))?
-            .commit_from_file(model).map_err(|e| fail(e.to_string()))?;
+        let s = Session::builder()
+            .map_err(|e| fail(e.to_string()))?
+            .with_intra_threads(2)
+            .map_err(|e| fail(e.to_string()))?
+            .commit_from_file(model)
+            .map_err(|e| fail(e.to_string()))?;
         *slot = Some(s);
     }
-    let Some(s) = slot.as_mut() else { return Err("เปิดตัวหาใบหน้าไม่ได้".into()) };
-    let out = s.run(ort::inputs!["input" => input]).map_err(|e| format!("ตัวหาใบหน้าทำงานไม่สำเร็จ ({e})"))?;
+    let Some(s) = slot.as_mut() else {
+        return Err("เปิดตัวหาใบหน้าไม่ได้".into());
+    };
+    let out = s
+        .run(ort::inputs!["input" => input])
+        .map_err(|e| format!("ตัวหาใบหน้าทำงานไม่สำเร็จ ({e})"))?;
     let get = |name: &str| -> Result<Vec<f32>, String> {
-        let v = out.get(name).ok_or_else(|| format!("ตัวหาใบหน้าไม่มีผล {name}"))?;
+        let v = out
+            .get(name)
+            .ok_or_else(|| format!("ตัวหาใบหน้าไม่มีผล {name}"))?;
         let (_, d) = v.try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
         Ok(d.to_vec())
     };
     let mut store = vec![];
     for st in [8u32, 16, 32] {
-        store.push((st, get(&format!("cls_{st}"))?, get(&format!("obj_{st}"))?, get(&format!("bbox_{st}"))?));
+        store.push((
+            st,
+            get(&format!("cls_{st}"))?,
+            get(&format!("obj_{st}"))?,
+            get(&format!("bbox_{st}"))?,
+        ));
     }
-    let levels: Vec<Level> = store.iter().map(|(st, c, o, b)| Level { stride: *st, cls: c, obj: o, bbox: b }).collect();
+    let levels: Vec<Level> = store
+        .iter()
+        .map(|(st, c, o, b)| Level {
+            stride: *st,
+            cls: c,
+            obj: o,
+            bbox: b,
+        })
+        .collect();
     Ok(decode(&levels, scale, MIN_SCORE))
 }
 

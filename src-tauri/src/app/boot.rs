@@ -18,21 +18,39 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     if let Ok(local) = app.path().app_local_data_dir() {
         app::actlog::init(local.join("logs"));
         app::actlog::note("เปิดโปรแกรม", &format!("รุ่น {}", app.package_info().version));
-        for m in renamed { app::actlog::note("เปลี่ยนชื่อโปรแกรมเป็น Medikammer", m); }
+        for m in renamed {
+            app::actlog::note("เปลี่ยนชื่อโปรแกรมเป็น Medikammer", m);
+        }
     }
     let path = app::store::settings_path(app.handle())?;
     let settings = SettingsStore::load(path);
     if settings.loaded_from == app::store::LoadedFrom::Partial {
-        app::actlog::note("ไฟล์ตั้งค่าเสียบางช่อง", &format!("กลับเป็นค่าตั้งต้นเฉพาะ {}", settings.reset_fields.join(", ")));
+        app::actlog::note(
+            "ไฟล์ตั้งค่าเสียบางช่อง",
+            &format!("กลับเป็นค่าตั้งต้นเฉพาะ {}", settings.reset_fields.join(", ")),
+        );
     }
     // จำนวนสำเนาคลังที่เก็บตามค่าตั้ง ก่อนคลังบันทึกครั้งแรก (BUGS ข้อ 487.2)
-    if let Ok(s) = settings.current.lock() { app::library::snapshots::set_keep(s.snapshot_hours, s.snapshot_days); }
+    if let Ok(s) = settings.current.lock() {
+        app::library::snapshots::set_keep(s.snapshot_hours, s.snapshot_days);
+    }
     let lib = app::library::library_path(app.handle())?;
     let library = app::library::LibraryStore::load(lib);
     // ไฟล์ตั้งค่าเสียทั้งสองชุด รายชื่อโฟลเดอร์คืนจากคลังหนัง ชั้นวางกับประวัติตรวจไม่หาย (AUDIT ข้อ 129)
-    let roots: Vec<String> = library.movies.lock_peek().iter().map(|m| m.root.clone()).filter(|r| !r.is_empty()).collect();
+    let roots: Vec<String> = library
+        .movies
+        .lock_peek()
+        .iter()
+        .map(|m| m.root.clone())
+        .filter(|r| !r.is_empty())
+        .collect();
     let n = settings.recover_folders(roots);
-    if n > 0 { app::actlog::note("ไฟล์ตั้งค่าเสียทั้งสองชุด", &format!("เอารายชื่อโฟลเดอร์หนังคืนจากคลังหนัง {n} โฟลเดอร์")); }
+    if n > 0 {
+        app::actlog::note(
+            "ไฟล์ตั้งค่าเสียทั้งสองชุด",
+            &format!("เอารายชื่อโฟลเดอร์หนังคืนจากคลังหนัง {n} โฟลเดอร์"),
+        );
+    }
     app.manage(settings);
     app.manage(Arc::new(library));
     // เฝ้าโฟลเดอร์หนัง หลังที่เก็บการตั้งค่ากับคลังพร้อม (BUGS ข้อ 312.1)
@@ -49,11 +67,16 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
         for sub in ["thumbs", "previews", "frames", "grab"] {
             let d = local.join(sub);
             // ภาพตัวอย่างของหน้าใส่โปสเตอร์ ภาพเล็กของรายการรูปในโฟลเดอร์ และปกเดิมของงานรวม ไม่มีอะไรต้องเก็บข้ามรอบ ล้างทิ้งก่อนตั้งกติกา (AUDIT 2026-12-12 ข้อ 44 · เดิมสะสมไม่มีวันลบ)
-            if sub == PREVIEWS_SWEEP { let _ = std::fs::remove_dir_all(&d); }
+            if sub == PREVIEWS_SWEEP {
+                let _ = std::fs::remove_dir_all(&d);
+            }
             let _ = std::fs::create_dir_all(&d);
             let probe = d.join(".scope-probe");
             if std::fs::write(&probe, b"").is_ok() {
-                if let Some(real) = std::fs::canonicalize(&probe).ok().and_then(|p| p.parent().map(|x| x.to_path_buf())) {
+                if let Some(real) = std::fs::canonicalize(&probe)
+                    .ok()
+                    .and_then(|p| p.parent().map(|x| x.to_path_buf()))
+                {
                     let _ = app.asset_protocol_scope().allow_directory(&real, true);
                 }
                 let _ = std::fs::remove_file(&probe);
@@ -63,25 +86,40 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     // ไฟล์ทำค้างข้างไฟล์ของผู้ใช้ที่จดไว้รอบก่อน ลบหรือย้ายเข้าชื่อจริง แล้วจดลงบันทึกการใช้งาน (BUGS ข้อ 162.4 · app/inflight.rs)
     if let Ok(local) = app.path().app_local_data_dir() {
         let _ = std::fs::create_dir_all(&local);
-        for n in crate::app::inflight::init(local.join("inflight.json")) { crate::app::actlog::note("เก็บกวาดไฟล์ทำค้าง", &n); }
+        for n in crate::app::inflight::init(local.join("inflight.json")) {
+            crate::app::actlog::note("เก็บกวาดไฟล์ทำค้าง", &n);
+        }
     }
     // กวาดไฟล์ชั่วคราวที่ค้างจากงานที่โดนปิดกลางทางหรือไฟดับ (โปรแกรมเปิดได้ทีละตัว ตอนนี้ยังไม่มีงานไหนถือไฟล์)
     // ไดรฟ์ C ที่ว่างน้อย เสียงที่แปลงตอนรวมค้างได้หลาย GB (ผู้ช่วยตรวจขั้น 10 ข้อ 11) · ภาพซับรูป subimg- เป็นของที่เก็บไว้ใช้ซ้ำ ไม่ลบ
     if let Ok(tmp) = app.path().app_local_data_dir().map(|d| d.join("tmp")) {
         for e in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            if crate::app::tools::TMP_SWEEP.iter().any(|p| n.starts_with(p)) && e.path().is_file() {
+            if crate::app::tools::TMP_SWEEP
+                .iter()
+                .any(|p| n.starts_with(p))
+                && e.path().is_file()
+            {
                 let _ = std::fs::remove_file(e.path());
             }
         }
     }
     // แคชภาพเต็มของหน้าเฟรมจากรอบก่อน ลบทิ้งทั้งหมด (BUGS ข้อ 170 · grab/full.rs) · โฟลเดอร์ว่างไว้ให้ asset protocol
     // โฟลเดอร์แคชที่ตั้งเองในหน้าตั้งค่า (BUGS ข้อ 170.5 ③) ลบเฉพาะโฟลเดอร์รอบข้างในโฟลเดอร์ grab ของมัน
-    let mut roots: Vec<std::path::PathBuf> = app.path().app_local_data_dir().map(|d| d.join("grab")).into_iter().collect();
-    if let Ok(c) = grab::full::cache_root(&app.handle().clone()) { roots.push(c); }
+    let mut roots: Vec<std::path::PathBuf> = app
+        .path()
+        .app_local_data_dir()
+        .map(|d| d.join("grab"))
+        .into_iter()
+        .collect();
+    if let Ok(c) = grab::full::cache_root(&app.handle().clone()) {
+        roots.push(c);
+    }
     for g in roots {
         for e in std::fs::read_dir(&g).into_iter().flatten().flatten() {
-            if e.path().is_dir() && e.file_name().to_str().is_some_and(grab::calc::run_ok) { let _ = std::fs::remove_dir_all(e.path()); }
+            if e.path().is_dir() && e.file_name().to_str().is_some_and(grab::calc::run_ok) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
         }
     }
     // หน้าต่างตั้งไว้ไม่แสดงตอนสร้าง (tauri.conf.json visible:false) แสดงที่นี่
@@ -91,15 +129,26 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     // หน้าต่างใหญ่กว่าจอ (จอเล็ก หรือจำขนาดจากจอใหญ่) ย่อให้พอดีก่อนแสดง
     // ล็อกขนาดเล็กสุด 1,280 × 800 ตามค่าตั้ง ตั้งก่อนแสดงหน้าต่าง (BUGS ข้อ 322) · หน้าจอสั่งซ้ำตอนสลับสวิตช์ในหน้าตั้งค่า
     if let Some(w) = app.get_webview_window("main") {
-        let lock = app.state::<SettingsStore>().current.lock_or_recover().window_min_lock;
-        let (mw, mh) = if lock { (1280.0, 800.0) } else { (1024.0, 640.0) };
+        let lock = app
+            .state::<SettingsStore>()
+            .current
+            .lock_or_recover()
+            .window_min_lock;
+        let (mw, mh) = if lock {
+            (1280.0, 800.0)
+        } else {
+            (1024.0, 640.0)
+        };
         // ขนาดเล็กสุดที่ Windows ใช้นับรวมขอบลากที่มองไม่เห็น บวกขอบเพิ่มให้พื้นที่ด้านในได้ 1,280 × 800 พอดี (วัดได้ขอบ 16 × 8 ไม่บวกแล้วเหลือ 1,264 × 792)
         let (dw, dh) = match (w.outer_size(), w.inner_size(), w.scale_factor()) {
-            (Ok(o), Ok(i), Ok(s)) => (f64::from(o.width.saturating_sub(i.width)) / s, f64::from(o.height.saturating_sub(i.height)) / s),
+            (Ok(o), Ok(i), Ok(s)) => (
+                f64::from(o.width.saturating_sub(i.width)) / s,
+                f64::from(o.height.saturating_sub(i.height)) / s,
+            ),
             _ => (0.0, 0.0),
         };
         let _ = w.set_min_size(Some(tauri::LogicalSize::new(mw + dw, mh + dh)));
-        app::winutil::fit_monitor(&w);
+        app::winfit::fit_monitor(&w);
         app::winutil::keep_size_when_minimized(&w);
     }
     match app.get_webview_window("main") {
@@ -109,7 +158,14 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
         }
         Some(w) => {
             // ปิดครั้งก่อนตอนขยายเต็มจอ เปิดมาขยายเต็มจอเลย (BUGS ข้อ 89) · ตัวเทสที่เปิดอยู่หลังสุดไม่ขยาย ไม่ไปกินทั้งจอของคนที่ใช้คอม
-            if app.state::<SettingsStore>().current.lock_or_recover().window_maximized { let _ = w.maximize(); }
+            if app
+                .state::<SettingsStore>()
+                .current
+                .lock_or_recover()
+                .window_maximized
+            {
+                let _ = w.maximize();
+            }
             w.show()?;
             w.set_focus()?;
         }
@@ -127,17 +183,24 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
         if let Some(w) = window.app_handle().get_webview_window(window.label()) {
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(400));
-                if MOVES.load(std::sync::atomic::Ordering::SeqCst) == n { app::winutil::fit_monitor(&w); }
+                if MOVES.load(std::sync::atomic::Ordering::SeqCst) == n {
+                    app::winfit::fit_monitor(&w);
+                }
             });
         }
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
         // หน้าต่างเว็บ (jav-web) ปิดได้เลย ไม่ถามปิดโปรแกรม ไม่จำขนาดแทนหน้าต่างหลัก
         // เดิมกดปิดหน้าต่างเว็บตอนมีงานค้าง ขึ้นกล่องถามปิดโปรแกรม กดยืนยันแล้วงานทั้งโปรแกรมถูกยกเลิก (AUDIT-2026-12-12 ข้อ 7 · BUGS ข้อ 441.5)
-        if !guards_close(window.label()) { return; }
+        if !guards_close(window.label()) {
+            return;
+        }
         // จำว่ากดปิดตอนขยายเต็มจอไหม (BUGS ข้อ 89) · ปิดจากแถบงานตอนย่ออยู่ ไม่รู้ว่าก่อนย่อเป็นแบบไหน จึงคงค่าเดิม
         if !window.is_minimized().unwrap_or(false) {
-            window.app_handle().state::<SettingsStore>().remember_maximized(window.is_maximized().unwrap_or(false));
+            window
+                .app_handle()
+                .state::<SettingsStore>()
+                .remember_maximized(window.is_maximized().unwrap_or(false));
         }
         if app::jobs::guard_close(window.app_handle()) {
             api.prevent_close();

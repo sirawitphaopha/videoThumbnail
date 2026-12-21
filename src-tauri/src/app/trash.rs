@@ -23,7 +23,10 @@ pub fn to_trash(p: &Path) -> Result<(), String> {
     let res = match trash::delete(p) {
         Ok(()) if p.exists() => Err(TrashError::StillThere),
         Ok(()) => Ok(()),
-        Err(trash::Error::Os { code, .. }) => Err(TrashError::Os { code, reason: trash_reason(code, p.exists()) }),
+        Err(trash::Error::Os { code, .. }) => Err(TrashError::Os {
+            code,
+            reason: trash_reason(code, p.exists()),
+        }),
         Err(e) => Err(TrashError::Other(e.to_string())),
     };
     // ทุกไฟล์ที่โปรแกรมส่งลงถังขยะจดลงบันทึกการใช้งาน ทั้งสำเร็จและไม่สำเร็จ · ทางนี้ทางเดียวทั้งโปรแกรม

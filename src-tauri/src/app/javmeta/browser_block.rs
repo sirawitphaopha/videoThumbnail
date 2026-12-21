@@ -41,7 +41,12 @@ pub(super) fn blocked_of(url: &Url, tab: &str, popup: bool) -> Option<Blocked> {
     if host.is_empty() {
         return None;
     }
-    Some(Blocked { url: url.to_string(), host, tab: tab.to_string(), popup })
+    Some(Blocked {
+        url: url.to_string(),
+        host,
+        tab: tab.to_string(),
+        popup,
+    })
 }
 
 /// เช็กล็อกโดเมน ไม่ผ่านจดลิงก์ไว้ให้แถบบนขึ้นป้าย · ใช้ทั้งการพาไปหน้าอื่นและการขอเปิดหน้าต่างใหม่
@@ -76,7 +81,11 @@ fn take() -> Option<Blocked> {
 /// ลิงก์ที่ส่งให้เบราว์เซอร์จริง · เฉพาะ http กับ https
 pub(super) fn external_ok(s: &str) -> Result<Url, String> {
     let u: Url = s.trim().parse().map_err(|_| format!("ลิงก์ไม่ถูกต้อง {s}"))?;
-    if matches!(u.scheme(), "http" | "https") { Ok(u) } else { Err("เปิดในเบราว์เซอร์ได้เฉพาะลิงก์ http กับ https".into()) }
+    if matches!(u.scheme(), "http" | "https") {
+        Ok(u)
+    } else {
+        Err("เปิดในเบราว์เซอร์ได้เฉพาะลิงก์ http กับ https".into())
+    }
 }
 
 /// อนุญาตเว็บของลิงก์ที่ถูกกัน แล้วไปลิงก์นั้น · ขอเปิดหน้าต่างใหม่ได้แท็บใหม่ ไม่งั้นไปในแท็บที่กดลิงก์
@@ -119,11 +128,16 @@ pub async fn jav_browser_open_external(app: AppHandle, url: Option<String>) -> R
                 from_blocked = true;
                 b.url
             }
-            None => active(&app).and_then(|v| v.url().ok()).map(|u| u.to_string()).ok_or_else(|| "ยังไม่มีแท็บที่เปิดอยู่".to_string())?,
+            None => active(&app)
+                .and_then(|v| v.url().ok())
+                .map(|u| u.to_string())
+                .ok_or_else(|| "ยังไม่มีแท็บที่เปิดอยู่".to_string())?,
         },
     };
     let u = external_ok(&s)?;
-    app.opener().open_url(u.as_str(), None::<&str>).map_err(|e| format!("เปิดเบราว์เซอร์ไม่ได้ {e}"))?;
+    app.opener()
+        .open_url(u.as_str(), None::<&str>)
+        .map_err(|e| format!("เปิดเบราว์เซอร์ไม่ได้ {e}"))?;
     if from_blocked {
         let mut g = BLOCKED.lock_or_recover();
         if g.as_ref().is_some_and(|b| b.url == s) {

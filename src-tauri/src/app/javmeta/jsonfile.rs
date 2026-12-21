@@ -4,8 +4,8 @@
 use std::fs;
 use std::path::Path;
 
-use serde::de::DeserializeOwned;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::app::store::write_atomic;
 
@@ -44,13 +44,20 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> Result<Loaded<T>, Str
     // ค่าว่างได้เฉพาะตอนไม่มีทั้งสองไฟล์ · ไฟล์หลักหายแต่ไฟล์สำรองเสีย ไม่ถือว่าคลังใหม่ (เดิมคืนค่าว่างแล้วบันทึกทับ · Gemini ชี้ BUGS ข้อ 560)
     let bak_why = match parse(&bak) {
         Read::Ok(d) => return Ok(Loaded { data: d, ok: false }),
-        Read::NotFound if main_why.is_none() => return Ok(Loaded { data: T::default(), ok: true }),
+        Read::NotFound if main_why.is_none() => {
+            return Ok(Loaded {
+                data: T::default(),
+                ok: true,
+            });
+        }
         Read::NotFound => "ไม่มีไฟล์".to_string(),
         Read::Failed(e) => e,
     };
     Err(format!(
         "อ่านไฟล์ {} ไม่ได้ทั้งไฟล์หลักและไฟล์สำรอง จึงยังไม่บันทึกทับ เพื่อไม่ให้ข้อมูลเดิมหาย (ไฟล์หลัก {} · ไฟล์สำรอง {})",
-        path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+        path.file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default(),
         main_why.as_deref().unwrap_or("ไม่มีไฟล์"),
         bak_why
     ))
@@ -63,7 +70,10 @@ pub fn read_or_default<T: DeserializeOwned + Default>(path: &Path) -> T {
 
 /// อ่าน แก้ แล้วบันทึกแบบปลอดภัย (ไฟล์ชั่วคราว ลงดิสก์ แล้วเปลี่ยนชื่อ) · อ่านไม่ได้ทั้งคู่ไม่บันทึก คืน Err
 /// ไฟล์หลักเสียอยู่ ไม่คัดลอกไปทับ .bak ที่ดี
-pub fn update<T: DeserializeOwned + Serialize + Default>(path: &Path, change: impl FnOnce(&mut T)) -> Result<(), String> {
+pub fn update<T: DeserializeOwned + Serialize + Default>(
+    path: &Path,
+    change: impl FnOnce(&mut T),
+) -> Result<(), String> {
     let Loaded { mut data, ok } = load::<T>(path)?;
     if !ok {
         // ไฟล์หลักอ่านไม่ได้ ใช้ไฟล์สำรอง จดไว้ให้รู้ (Gemini ชี้ BUGS ข้อ 560)
@@ -71,7 +81,14 @@ pub fn update<T: DeserializeOwned + Serialize + Default>(path: &Path, change: im
     }
     change(&mut data);
     let bytes = serde_json::to_vec_pretty(&data).map_err(|e| e.to_string())?;
-    write_atomic(path, &bytes, ok).map_err(|e| format!("บันทึก {} ไม่ได้ {e}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()))
+    write_atomic(path, &bytes, ok).map_err(|e| {
+        format!(
+            "บันทึก {} ไม่ได้ {e}",
+            path.file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default()
+        )
+    })
 }
 
 #[cfg(test)]

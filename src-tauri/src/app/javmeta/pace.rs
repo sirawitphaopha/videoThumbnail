@@ -37,13 +37,19 @@ pub fn wait(site: &str) {
         slot
     };
     let need = slot.saturating_duration_since(Instant::now());
-    if !need.is_zero() { sleep(need); }
+    if !need.is_zero() {
+        sleep(need);
+    }
 }
 
 /// เว็บกันหรือบอกให้ช้าลง เลื่อนคิวของเว็บนั้นออกไป d งานอื่นที่ถามเว็บเดียวกันจะรอด้วย
 fn push_back(site: &str, d: Duration) {
     let mut next = NEXT.lock_or_recover();
-    let at = next.get(site).copied().unwrap_or_else(Instant::now).max(Instant::now() + d);
+    let at = next
+        .get(site)
+        .copied()
+        .unwrap_or_else(Instant::now)
+        .max(Instant::now() + d);
     next.insert(site.to_string(), at);
 }
 
@@ -51,10 +57,18 @@ fn push_back(site: &str, d: Duration) {
 /// ดูเฉพาะรูปแบบสถานะ HTTP จริง (returned error: 429 · error: 403 · http 429) · เดิม contains("403") จับรหัสหนัง SSIS-403 หรือ FC2-PPV-4290001 แล้วพักฟรี (Gemini ชี้ BUGS ข้อ 533)
 pub fn backoff_for(err: &str) -> Option<Duration> {
     let low = err.to_ascii_lowercase();
-    let status = |code: &str| ["error: ", "http ", "http/1.1 ", "http/2 ", "status "].iter().any(|p| low.contains(&format!("{p}{code}")));
-    if status("429") { Some(Duration::from_secs(10)) }
-    else if status("403") { Some(Duration::from_secs(5)) }
-    else { None }
+    let status = |code: &str| {
+        ["error: ", "http ", "http/1.1 ", "http/2 ", "status "]
+            .iter()
+            .any(|p| low.contains(&format!("{p}{code}")))
+    };
+    if status("429") {
+        Some(Duration::from_secs(10))
+    } else if status("403") {
+        Some(Duration::from_secs(5))
+    } else {
+        None
+    }
 }
 
 /// ยิงเว็บแบบหน่วง · โดน 403 หรือ 429 พักแล้วลองใหม่หนึ่งรอบ
@@ -80,16 +94,25 @@ mod tests {
     #[test]
     fn gaps_and_backoff() {
         assert!(gap_of("JavDB") > gap_of("r18.dev"));
-        assert_eq!(backoff_for("curl: (22) The requested URL returned error: 429"), Some(Duration::from_secs(10)));
+        assert_eq!(
+            backoff_for("curl: (22) The requested URL returned error: 429"),
+            Some(Duration::from_secs(10))
+        );
         assert_eq!(backoff_for("error: 403"), Some(Duration::from_secs(5)));
         assert_eq!(backoff_for("404"), None);
         // ข้อ 533 เลข 403 429 ในรหัสหนังไม่ใช่สถานะ HTTP
         assert_eq!(backoff_for("ไม่พบรหัส SSIS-403 บน JavDB"), None);
         assert_eq!(backoff_for("FC2 ไม่มีเรื่อง FC2-PPV-4290001"), None);
-        assert_eq!(backoff_for("HTTP 429 Too Many Requests"), Some(Duration::from_secs(10)));
+        assert_eq!(
+            backoff_for("HTTP 429 Too Many Requests"),
+            Some(Duration::from_secs(10))
+        );
         // ไม่ใช่ 403 429 ไม่ลองซ้ำ
         let mut n = 0;
-        let r: Result<(), String> = call("test-a", || { n += 1; Err("404".into()) });
+        let r: Result<(), String> = call("test-a", || {
+            n += 1;
+            Err("404".into())
+        });
         assert!(r.is_err() && n == 1);
     }
 
@@ -99,9 +122,17 @@ mod tests {
         wait("Jav321-test");
         let t0 = Instant::now();
         wait("libredmm-test");
-        assert!(t0.elapsed() < Duration::from_millis(400), "คนละเว็บต้องไม่รอกัน {:?}", t0.elapsed());
+        assert!(
+            t0.elapsed() < Duration::from_millis(400),
+            "คนละเว็บต้องไม่รอกัน {:?}",
+            t0.elapsed()
+        );
         let t1 = Instant::now();
         wait("Jav321-test");
-        assert!(t1.elapsed() >= Duration::from_millis(800), "เว็บเดียวกันยังเว้นระยะ {:?}", t1.elapsed());
+        assert!(
+            t1.elapsed() >= Duration::from_millis(800),
+            "เว็บเดียวกันยังเว้นระยะ {:?}",
+            t1.elapsed()
+        );
     }
 }

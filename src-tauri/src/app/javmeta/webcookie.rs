@@ -27,7 +27,10 @@ pub struct Saved {
 }
 
 fn file_of(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_local_data_dir().ok().map(|d| d.join("jav_web_cookies.json"))
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|d| d.join("jav_web_cookies.json"))
 }
 
 pub(crate) fn delete_file(app: &AppHandle) {
@@ -48,26 +51,38 @@ pub(crate) fn site_of(host: &str) -> String {
 
 /// มีคุกกี้ของ Cloudflare ไหม (ผ่านด่านแล้ว)
 pub(crate) fn has_cf(pairs: &[(String, String)]) -> bool {
-    pairs.iter().any(|(n, v)| !v.is_empty() && (n == "cf_clearance" || n == "__cf_bm"))
+    pairs
+        .iter()
+        .any(|(n, v)| !v.is_empty() && (n == "cf_clearance" || n == "__cf_bm"))
 }
 
 /// ข้อความหัว Cookie · ค่าที่มีเครื่องหมาย ; หรือขึ้นบรรทัดทิ้ง (กันหัว HTTP เพี้ยน)
 pub(crate) fn header_of(pairs: &[(String, String)]) -> String {
     // ชื่อซ้ำ (.domain กับ www.domain) เก็บตัวล่าสุดตัวเดียว ตามลำดับที่เจอครั้งแรก (Gemini ชี้ BUGS ข้อ 537)
     let mut out: Vec<(&str, &str)> = vec![];
-    for (n, v) in pairs.iter().filter(|(n, v)| !n.is_empty() && !n.contains([';', '=', '\r', '\n', ' ']) && !v.contains([';', '\r', '\n'])) {
+    for (n, v) in pairs.iter().filter(|(n, v)| {
+        !n.is_empty() && !n.contains([';', '=', '\r', '\n', ' ']) && !v.contains([';', '\r', '\n'])
+    }) {
         match out.iter_mut().find(|(k, _)| *k == n.as_str()) {
             Some(slot) => slot.1 = v.as_str(),
             None => out.push((n.as_str(), v.as_str())),
         }
     }
-    out.iter().map(|(n, v)| format!("{n}={v}")).collect::<Vec<_>>().join("; ")
+    out.iter()
+        .map(|(n, v)| format!("{n}={v}"))
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 /// เขียนทับคุกกี้เดิมของเว็บไหม · ของเดิมมี cf_clearance แต่รอบใหม่ไม่มี (มีแค่ __cf_bm ที่อยู่ไม่นาน) ไม่ทับ · หัวว่างไม่ทับ (Gemini ชี้ BUGS ข้อ 537)
 pub(crate) fn should_replace(old: Option<&str>, new_header: &str) -> bool {
-    if new_header.is_empty() { return false; }
-    let has_clear = |h: &str| h.split(';').any(|kv| kv.trim().starts_with("cf_clearance="));
+    if new_header.is_empty() {
+        return false;
+    }
+    let has_clear = |h: &str| {
+        h.split(';')
+            .any(|kv| kv.trim().starts_with("cf_clearance="))
+    };
     !(old.is_some_and(has_clear) && !has_clear(new_header))
 }
 
@@ -78,7 +93,11 @@ pub(crate) fn merge_header(base: &str, saved: &str) -> String {
             .filter_map(|kv| {
                 let (k, v) = kv.split_once('=')?;
                 let k = k.trim();
-                if k.is_empty() { None } else { Some((k.to_string(), v.trim().to_string())) }
+                if k.is_empty() {
+                    None
+                } else {
+                    Some((k.to_string(), v.trim().to_string()))
+                }
             })
             .collect()
     };
@@ -93,7 +112,9 @@ pub(crate) fn merge_header(base: &str, saved: &str) -> String {
 
 /// คุกกี้ที่จะส่งไปกับคำขอของเว็บนี้ · ไม่เคยผ่านด่านในหน้าต่างเว็บ ได้คุกกี้ตั้งต้นตามเดิม
 pub fn cookie_for(app: &AppHandle, host: &str, base: &str) -> String {
-    let Some(f) = file_of(app) else { return base.to_string() };
+    let Some(f) = file_of(app) else {
+        return base.to_string();
+    };
     let all: BTreeMap<String, Saved> = super::jsonfile::read_or_default(&f);
     match all.get(&site_of(host)) {
         Some(s) if !s.cookie.is_empty() => merge_header(base, &s.cookie),
@@ -106,12 +127,19 @@ pub(super) fn capture(app: &AppHandle, wv: Webview, url: Url) {
     if !matches!(url.scheme(), "http" | "https") {
         return;
     }
-    let Some(host) = url.host_str().map(site_of) else { return };
+    let Some(host) = url.host_str().map(site_of) else {
+        return;
+    };
     let app = app.clone();
     // งานที่บล็อก (อ่านคุกกี้ ล็อก เขียนไฟล์) ไม่วิ่งบนเธรด async ของ Tokio และไม่วิ่งบนเธรดหลัก (Gemini ชี้ BUGS ข้อ 537)
     tauri::async_runtime::spawn_blocking(move || {
-        let Ok(list) = wv.cookies_for_url(url) else { return };
-        let pairs: Vec<(String, String)> = list.iter().map(|c| (c.name().to_string(), c.value().to_string())).collect();
+        let Ok(list) = wv.cookies_for_url(url) else {
+            return;
+        };
+        let pairs: Vec<(String, String)> = list
+            .iter()
+            .map(|c| (c.name().to_string(), c.value().to_string()))
+            .collect();
         if !has_cf(&pairs) {
             return;
         }
@@ -130,7 +158,9 @@ pub(super) fn capture(app: &AppHandle, wv: Webview, url: Url) {
 /// เว็บที่มีคุกกี้ผ่านด่านจดไว้ กับเวลาที่จด (หน้าตั้งค่าบอกผู้ใช้) · ไม่ส่งค่าคุกกี้ออกไปหน้าจอ
 #[tauri::command]
 pub fn jav_web_cookie_sites(app: AppHandle) -> Vec<(String, String)> {
-    let Some(f) = file_of(&app) else { return vec![] };
+    let Some(f) = file_of(&app) else {
+        return vec![];
+    };
     let all: BTreeMap<String, Saved> = super::jsonfile::read_or_default(&f);
     all.into_iter().map(|(k, v)| (k, v.at)).collect()
 }

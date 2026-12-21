@@ -1,13 +1,19 @@
 //! ตัวแกะหน้าข้อมูลหนังของ JavBus · แยกจาก fetch_html.rs 12 ธ.ค. 2569 ไฟล์นั้นเกิน 450 บรรทัดตอนเติมช่องความยาว (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1)
 //! เนื้อเดิมไม่แก้ นอกจากอ่านช่องความยาว · ห้ามใช้ unsafe / unwrap / expect
 
+use super::JavMeta;
 use super::fetch_html::{attr_value, between, extract_anchors, push_actress, strip_tags};
 use super::fields::minutes_of;
-use super::JavMeta;
 
 /// แกะหน้าข้อมูลหนังของ JavBus (`https://www.javbus.com/{CODE}`) เป็น `JavMeta`
-pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> Result<JavMeta, String> {
-    let title_raw = between(html, "<h3>", "</h3>").map(strip_tags).unwrap_or_default();
+pub fn parse_javbus_detail(
+    html: &str,
+    movie_id: &str,
+    fallback_code: &str,
+) -> Result<JavMeta, String> {
+    let title_raw = between(html, "<h3>", "</h3>")
+        .map(strip_tags)
+        .unwrap_or_default();
     let mut code = fallback_code.trim().to_ascii_uppercase();
     let title_orig = if !code.is_empty() && title_raw.to_ascii_uppercase().starts_with(&code) {
         title_raw[code.len()..].trim().to_string()
@@ -23,7 +29,15 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> R
             attr_value(&html[start..end], "href")
         })
         // //cdn... เติมแค่ https: ไม่ต่อชื่อเว็บซ้ำ (Gemini ชี้ BUGS ข้อ 555)
-        .map(|u| if u.starts_with("//") { format!("https:{u}") } else if u.starts_with('/') { format!("https://www.javbus.com{u}") } else { u })
+        .map(|u| {
+            if u.starts_with("//") {
+                format!("https:{u}")
+            } else if u.starts_with('/') {
+                format!("https://www.javbus.com{u}")
+            } else {
+                u
+            }
+        })
         .unwrap_or_default();
 
     let mut release_date = String::new();
@@ -46,7 +60,11 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> R
             *slot = v;
         }
     };
-    let value = |txt: &str| txt.split_once(':').map(|(_, v)| v.trim().to_string()).unwrap_or_default();
+    let value = |txt: &str| {
+        txt.split_once(':')
+            .map(|(_, v)| v.trim().to_string())
+            .unwrap_or_default()
+    };
     while let Some(pi) = rest.find("<p") {
         let after = &rest[pi..];
         // <pre> <picture> ไม่ใช่ <p> ข้ามไป
@@ -71,13 +89,37 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> R
         } else if txt.contains("發行日期:") || txt.contains("Release Date:") {
             set(&mut release_date, value(&txt).chars().take(10).collect());
         } else if txt.contains("導演:") || txt.contains("Director:") {
-            set(&mut director, extract_anchors(line, None).into_iter().next().unwrap_or_default());
+            set(
+                &mut director,
+                extract_anchors(line, None)
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default(),
+            );
         } else if txt.contains("製作商:") || txt.contains("Studio:") {
-            set(&mut studio, extract_anchors(line, None).into_iter().next().unwrap_or_default());
+            set(
+                &mut studio,
+                extract_anchors(line, None)
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default(),
+            );
         } else if txt.contains("發行商:") || txt.contains("Label:") {
-            set(&mut label, extract_anchors(line, None).into_iter().next().unwrap_or_default());
+            set(
+                &mut label,
+                extract_anchors(line, None)
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default(),
+            );
         } else if txt.contains("系列:") || txt.contains("Series:") {
-            set(&mut series, extract_anchors(line, None).into_iter().next().unwrap_or_default());
+            set(
+                &mut series,
+                extract_anchors(line, None)
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default(),
+            );
         }
         rest = &body[end + 4..];
     }
@@ -85,7 +127,9 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> R
     let mut grest = info;
     while let Some(gi) = grest.find("class=\"genre\"") {
         let after = &grest[gi..];
-        let Some(end) = after.find("</span>") else { break };
+        let Some(end) = after.find("</span>") else {
+            break;
+        };
         // JavBus ใช้กล่อง genre ครอบชื่อนักแสดงด้วย ลิงก์ /star/ ไม่ใช่แท็ก (Gemini ชี้ BUGS ข้อ 555)
         if after[..end].contains("/star/") {
             grest = &after[end + 7..];
@@ -102,7 +146,9 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str, fallback_code: &str) -> R
     let mut srest = info;
     while let Some(si) = srest.find("class=\"star-name\"") {
         let after = &srest[si..];
-        let Some(end) = after.find("</div>") else { break };
+        let Some(end) = after.find("</div>") else {
+            break;
+        };
         for name in extract_anchors(&after[..end], None) {
             push_actress(&mut actresses, name);
         }

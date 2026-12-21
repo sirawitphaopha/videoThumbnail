@@ -33,14 +33,19 @@ fn move_dir(old: &Path, new: &Path, fix: &[(&str, &str)]) -> Result<Moved, Strin
     if let Some(p) = new.parent() {
         fs::create_dir_all(p).map_err(|e| format!("สร้างโฟลเดอร์ {} ไม่ได้ {e}", p.display()))?;
     }
-    fs::rename(old, new).map_err(|e| format!("ย้าย {} ไป {} ไม่ได้ {e}", old.display(), new.display()))?;
+    fs::rename(old, new)
+        .map_err(|e| format!("ย้าย {} ไป {} ไม่ได้ {e}", old.display(), new.display()))?;
     let mut fixed = 0;
     for entry in fs::read_dir(new).map_err(|e| e.to_string())?.flatten() {
         let p = entry.path();
-        if p.extension().and_then(|x| x.to_str()) != Some("json") && !p.to_string_lossy().ends_with(".json.bak") {
+        if p.extension().and_then(|x| x.to_str()) != Some("json")
+            && !p.to_string_lossy().ends_with(".json.bak")
+        {
             continue;
         }
-        let Ok(text) = fs::read_to_string(&p) else { continue };
+        let Ok(text) = fs::read_to_string(&p) else {
+            continue;
+        };
         let mut out = text.clone();
         for (a, b) in fix {
             out = out.replace(a, b);
@@ -63,13 +68,25 @@ pub fn migrate(roaming: &Path, local: &Path) -> Vec<(PathBuf, Result<Moved, Stri
     let enc_new_j = format!("{NEW_NAME}\\\\{ENC_DIR}");
     let enc_old = format!("{OLD_NAME}\\{ENC_DIR}");
     let enc_new = format!("{NEW_NAME}\\{ENC_DIR}");
-    let fix: Vec<(&str, &str)> = vec![(OLD_ID, NEW_ID), (&enc_old_j, &enc_new_j), (&enc_old, &enc_new)];
+    let fix: Vec<(&str, &str)> = vec![
+        (OLD_ID, NEW_ID),
+        (&enc_old_j, &enc_new_j),
+        (&enc_old, &enc_new),
+    ];
     let jobs = [
         (roaming.join(OLD_ID), roaming.join(NEW_ID)),
         (local.join(OLD_ID), local.join(NEW_ID)),
-        (local.join(OLD_NAME).join(ENC_DIR), local.join(NEW_NAME).join(ENC_DIR)),
+        (
+            local.join(OLD_NAME).join(ENC_DIR),
+            local.join(NEW_NAME).join(ENC_DIR),
+        ),
     ];
-    jobs.into_iter().map(|(o, n)| { let r = move_dir(&o, &n, &fix); (n, r) }).collect()
+    jobs.into_iter()
+        .map(|(o, n)| {
+            let r = move_dir(&o, &n, &fix);
+            (n, r)
+        })
+        .collect()
 }
 
 /// เรียกตอนต้น run() ก่อนสร้างโปรแกรม · ล้มก็เปิดโปรแกรมต่อ ของเดิมยังอยู่ที่เดิมครบ ข้อความเก็บไว้จดลงบันทึกทีหลัง
@@ -79,12 +96,20 @@ pub fn migrate_from_env() -> Vec<String> {
     if std::env::var("MEDIKAMMER_NO_MIGRATE").as_deref() == Ok("1") {
         return Vec::new();
     }
-    let (Some(r), Some(l)) = (std::env::var_os("APPDATA"), std::env::var_os("LOCALAPPDATA")) else { return Vec::new() };
+    let (Some(r), Some(l)) = (
+        std::env::var_os("APPDATA"),
+        std::env::var_os("LOCALAPPDATA"),
+    ) else {
+        return Vec::new();
+    };
     migrate(Path::new(&r), Path::new(&l))
         .into_iter()
         .filter_map(|(dir, res)| match res {
             Ok(Moved::Skip) => None,
-            Ok(Moved::Done(n)) => Some(format!("ย้ายข้อมูลจากชื่อเดิมไป {} แล้ว แก้ที่อยู่ในไฟล์ {n} ไฟล์", dir.display())),
+            Ok(Moved::Done(n)) => Some(format!(
+                "ย้ายข้อมูลจากชื่อเดิมไป {} แล้ว แก้ที่อยู่ในไฟล์ {n} ไฟล์",
+                dir.display()
+            )),
             Err(e) => Some(format!("ย้ายข้อมูลจากชื่อเดิมไม่สำเร็จ {e} ของเดิมยังอยู่ที่เดิม")),
         })
         .collect()

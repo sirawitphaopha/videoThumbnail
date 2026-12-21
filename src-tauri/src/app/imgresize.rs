@@ -4,7 +4,7 @@
 //! ย่อไม่สำเร็จ (ขนาดผิด หรือชนิดพิกเซลไม่รองรับ) ถอยไปใช้ imageops เดิม ไม่มีทางได้ภาพว่าง
 
 use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
-use image::{imageops, RgbImage, RgbaImage};
+use image::{RgbImage, RgbaImage, imageops};
 
 /// ตัวกรอง · Smooth = Triangle ของ imageops (Bilinear) ใช้กับภาพเล็ก · Sharp = Lanczos3 ใช้กับปกที่ใส่ลงไฟล์หนัง
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,11 +14,17 @@ pub enum Q {
 }
 
 fn alg(q: Q) -> ResizeAlg {
-    ResizeAlg::Convolution(match q { Q::Smooth => FilterType::Bilinear, Q::Sharp => FilterType::Lanczos3 })
+    ResizeAlg::Convolution(match q {
+        Q::Smooth => FilterType::Bilinear,
+        Q::Sharp => FilterType::Lanczos3,
+    })
 }
 
 fn old(q: Q) -> imageops::FilterType {
-    match q { Q::Smooth => imageops::FilterType::Triangle, Q::Sharp => imageops::FilterType::Lanczos3 }
+    match q {
+        Q::Smooth => imageops::FilterType::Triangle,
+        Q::Sharp => imageops::FilterType::Lanczos3,
+    }
 }
 
 /// ภาพสี RGB 8 บิต

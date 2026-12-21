@@ -36,12 +36,18 @@ pub fn file_name(name: &str) -> Option<String> {
         out.push(ch);
     }
     let out = out.trim_end_matches(['.', '_']).to_string();
-    if out.is_empty() { None } else { Some(format!("{out}.jpg")) }
+    if out.is_empty() {
+        None
+    } else {
+        Some(format!("{out}.jpg"))
+    }
 }
 
 /// รูปที่ต้องโหลดของเรื่องนี้ (ลิงก์ ที่เก็บ) · เฉพาะนักแสดงที่มีลิงก์ http หรือ https · ข้ามไฟล์ที่มีอยู่แล้ว · ชื่อซ้ำเอาคนแรก
 pub fn plan(meta: &JavMeta, movie_path: &Path) -> Vec<(String, PathBuf)> {
-    let Some(dir) = movie_path.parent() else { return vec![] };
+    let Some(dir) = movie_path.parent() else {
+        return vec![];
+    };
     let dir = dir.join(DIR);
     let mut seen = BTreeSet::new();
     let mut out = vec![];
@@ -55,7 +61,9 @@ pub fn plan(meta: &JavMeta, movie_path: &Path) -> Vec<(String, PathBuf)> {
         if low.contains("nowprinting") || low.contains("now_printing") {
             continue;
         }
-        let Some(f) = file_name(super::nfo::nfo_name(a)) else { continue };
+        let Some(f) = file_name(super::nfo::nfo_name(a)) else {
+            continue;
+        };
         if !seen.insert(f.to_lowercase()) {
             continue;
         }
@@ -110,13 +118,31 @@ fn run(job: &Job) {
             continue;
         }
         let referer = referer_of(url);
-        let r = super::pace::call("pics", || super::fetch::download_with(url, dest, &job.proxy, super::fetch::BROWSER_UA, referer.as_deref()));
+        let r = super::pace::call("pics", || {
+            super::fetch::download_with(
+                url,
+                dest,
+                &job.proxy,
+                super::fetch::BROWSER_UA,
+                referer.as_deref(),
+            )
+        });
         match r {
             Ok(()) => ok += 1,
-            Err(e) => bad.push(format!("{} {e}", dest.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default())),
+            Err(e) => bad.push(format!(
+                "{} {e}",
+                dest.file_name()
+                    .map(|f| f.to_string_lossy().to_string())
+                    .unwrap_or_default()
+            )),
         }
     }
-    let mut line = format!("{} ได้ {ok} จาก {} รูป → {}", job.code, job.items.len(), job.dir);
+    let mut line = format!(
+        "{} ได้ {ok} จาก {} รูป → {}",
+        job.code,
+        job.items.len(),
+        job.dir
+    );
     if skip > 0 {
         line.push_str(&format!(" มีอยู่แล้ว {skip}"));
     }
@@ -131,7 +157,11 @@ pub fn spawn(app: &AppHandle, meta: JavMeta, movie_path: PathBuf) {
     let (on, online, proxy) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
-        (g.jav_actor_thumbs, g.jav_online_enabled, g.jav_proxy.clone())
+        (
+            g.jav_actor_thumbs,
+            g.jav_online_enabled,
+            g.jav_proxy.clone(),
+        )
     };
     if !on || !online {
         return;
@@ -140,9 +170,17 @@ pub fn spawn(app: &AppHandle, meta: JavMeta, movie_path: PathBuf) {
     if items.is_empty() {
         return;
     }
-    let dir = movie_path.parent().map(|d| d.join(DIR).display().to_string()).unwrap_or_default();
+    let dir = movie_path
+        .parent()
+        .map(|d| d.join(DIR).display().to_string())
+        .unwrap_or_default();
     if let Some(tx) = queue() {
-        let _ = tx.send(Job { code: meta.code, dir, proxy, items });
+        let _ = tx.send(Job {
+            code: meta.code,
+            dir,
+            proxy,
+            items,
+        });
     }
 }
 

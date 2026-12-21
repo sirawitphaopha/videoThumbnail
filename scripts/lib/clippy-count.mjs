@@ -1,13 +1,23 @@
 // นับคำเตือน clippy รายไฟล์รายกฎ เทียบฐาน (BUGS ข้อ 196.3 853) ใช้ใน scripts/check-clippy.mjs
 const FN = /^\s*(pub(\([^)]*\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s/;
 
-/** บรรทัดนี้อยู่ในหัวของคำสั่งที่หน้าจอเรียกไหม · Tauri บังคับให้รับค่าเป็นเจ้าของ เขียนแบบยืมไม่ได้ */
+/** บรรทัดนี้อยู่ในหัวของคำสั่งที่หน้าจอเรียกไหม · Tauri บังคับให้รับค่าเป็นเจ้าของ เขียนแบบยืมไม่ได้
+ * ป้ายที่ rustfmt แตกเป็นหลายบรรทัด (#[allow(\n    clippy::…,\n    reason = …\n)]) ข้ามทั้งก้อน เดิมหยุดที่บรรทัดกลางป้าย นับคำสั่งเป็นฟังก์ชันธรรมดา (BUGS ข้อ 977.1) */
 export function inCommandHead(lines, at) {
   let fn = at - 1;
   while (fn >= 0 && !FN.test(lines[fn])) fn--;
+  let inAttr = false;
   for (let i = fn - 1; i >= 0; i--) {
     const l = lines[i].trim();
+    if (inAttr) {
+      if (l.startsWith("#[")) inAttr = false;
+      continue;
+    }
     if (l.startsWith("#[tauri::command")) return true;
+    if (!l.startsWith("#") && l.endsWith(")]")) {
+      inAttr = true;
+      continue;
+    }
     if (!l.startsWith("#") && !l.startsWith("//")) return false;
   }
   return false;

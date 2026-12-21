@@ -30,10 +30,12 @@ impl<T: ?Sized> LockExt<T> for Mutex<T> {
         }
     }
     fn lock_peek(&self) -> MutexGuard<'_, T> {
-        self.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     fn lock_strict(&self) -> Result<MutexGuard<'_, T>, String> {
-        self.lock().map_err(|_| "ข้อมูลในโปรแกรมเสียจากงานที่ล้มก่อนหน้า ไม่บันทึกต่อ ปิดแล้วเปิดโปรแกรมใหม่".to_string())
+        self.lock()
+            .map_err(|_| "ข้อมูลในโปรแกรมเสียจากงานที่ล้มก่อนหน้า ไม่บันทึกต่อ ปิดแล้วเปิดโปรแกรมใหม่".to_string())
     }
 }
 

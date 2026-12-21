@@ -129,5 +129,8 @@ fn saved_without_seed_ver_is_ver_1() {
 fn hidden_raw_word_stays_hidden_after_grouping() {
     let mut t = JavTags::default();
     t.hidden_for.insert("AVOP-167".into(), s(&["Anal Sex"]));
-    assert_eq!(canon(&s(&["Anal Sex", "Creampie"]), "AVOP-167", &t), s(&["Creampie"]));
+    assert_eq!(
+        canon(&s(&["Anal Sex", "Creampie"]), "AVOP-167", &t),
+        s(&["Creampie"])
+    );
 }

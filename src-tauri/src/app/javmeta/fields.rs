@@ -11,7 +11,10 @@ pub fn minutes_of(text: &str) -> String {
         .filter_map(|s| s.parse().ok())
         .collect();
     // นับเป็นชั่วโมง:นาทีเมื่อมีเลขติดโคลอนทั้งสองข้าง "Length: 120 min (Bonus 30 min)" ไม่ใช่ 120 ชั่วโมง · คูณบวกแบบไม่ล้น (Gemini ชี้ BUGS ข้อ 559)
-    let colon = t.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b':' && w[2].is_ascii_digit());
+    let colon = t
+        .as_bytes()
+        .windows(3)
+        .any(|w| w[0].is_ascii_digit() && w[1] == b':' && w[2].is_ascii_digit());
     let hm = |h: u32, m: u32| h.saturating_mul(60).saturating_add(m);
     let mins = match (colon, nums.as_slice()) {
         (true, [h, m, _s, ..]) => hm(*h, *m),
@@ -20,7 +23,11 @@ pub fn minutes_of(text: &str) -> String {
         _ => 0,
     };
     // หนังยาวเกิน 24 ชั่วโมงถือว่าอ่านผิด (เลขปี เลขรหัส)
-    if mins == 0 || mins > 1440 { String::new() } else { mins.to_string() }
+    if mins == 0 || mins > 1440 {
+        String::new()
+    } else {
+        mins.to_string()
+    }
 }
 
 /// คะแนนเต็ม 10 จากเลขแรกในข้อความ เทียบกับคะแนนเต็มของเว็บ (JavDB กับ FANZA เต็ม 5 · JavLibrary เต็ม 10)
@@ -38,7 +45,9 @@ pub fn rating10(text: &str, full: f32) -> String {
             break;
         }
     }
-    let Ok(v) = num.trim_end_matches('.').parse::<f32>() else { return String::new() };
+    let Ok(v) = num.trim_end_matches('.').parse::<f32>() else {
+        return String::new();
+    };
     if !v.is_finite() || !full.is_finite() || v <= 0.0 || full <= 0.0 || v > full {
         return String::new();
     }
@@ -48,7 +57,11 @@ pub fn rating10(text: &str, full: f32) -> String {
 /// ปีจากวันออก YYYY-MM-DD
 pub fn year_of(date: &str) -> String {
     let y: String = date.trim().chars().take(4).collect();
-    if y.len() == 4 && y.chars().all(|c| c.is_ascii_digit()) { y } else { String::new() }
+    if y.len() == 4 && y.chars().all(|c| c.is_ascii_digit()) {
+        y
+    } else {
+        String::new()
+    }
 }
 
 #[cfg(test)]

@@ -56,15 +56,23 @@ pub(crate) fn clear_in(dir: &Path) -> (usize, usize) {
 #[tauri::command]
 pub async fn jav_cache_info(app: AppHandle) -> Result<CacheInfo, String> {
     let dir = cache_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || info_in(&dir)).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || info_in(&dir))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// ล้างแคชข้อมูลกับรูปปกที่ดึงมาในเครื่อง (รูปนักแสดงไม่ลบ) · ไฟล์ที่ลบไม่ได้ (ถูกเปิดค้าง) จดลงบันทึกการใช้งาน
 #[tauri::command]
 pub async fn jav_cache_clear(app: AppHandle) -> Result<usize, String> {
     let dir = cache_dir(&app)?;
-    let (removed, failed) = tauri::async_runtime::spawn_blocking(move || clear_in(&dir)).await.map_err(|e| e.to_string())?;
-    let msg = if failed > 0 { format!("ลบ {removed} ไฟล์ · ลบไม่ได้ {failed} ไฟล์") } else { format!("ลบ {removed} ไฟล์") };
+    let (removed, failed) = tauri::async_runtime::spawn_blocking(move || clear_in(&dir))
+        .await
+        .map_err(|e| e.to_string())?;
+    let msg = if failed > 0 {
+        format!("ลบ {removed} ไฟล์ · ลบไม่ได้ {failed} ไฟล์")
+    } else {
+        format!("ลบ {removed} ไฟล์")
+    };
     actlog::note("ล้างแคชข้อมูลหนังผู้ใหญ่", &msg);
     Ok(removed)
 }

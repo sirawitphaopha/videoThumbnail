@@ -3,9 +3,9 @@
 //! และซับภาพ BDN XML (subtitle/imgconv/preview.rs) · ตัวเดิมหาข้อความ <แท็ก> ตรง ๆ พลาดเมื่อมีคอมเมนต์ CDATA
 //! เลขอักขระแบบ &#x0E01; แอตทริบิวต์ใช้เครื่องหมายคำพูดเดี่ยว หรือชื่อไฟล์มี &amp;
 //! ตัวเขียนไฟล์ของผู้ใช้ยังแทรกข้อความแบบเดิม ไฟล์ที่ผู้ใช้จัดหน้าไว้ไม่ถูกจัดใหม่ทั้งไฟล์
+use quick_xml::Reader;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::Reader;
 
 /// แท็กหนึ่งตัวในเอกสาร
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -44,11 +44,20 @@ pub fn escape(s: &str) -> String {
 }
 
 fn make(e: &BytesStart, stack: &[usize], out: &[Elem]) -> Elem {
-    let attrs = e.attributes().with_checks(false).flatten()
+    let attrs = e
+        .attributes()
+        .with_checks(false)
+        .flatten()
         // ถอดตัวหนีอย่างเดียว ไม่แปลงแท็บกับขึ้นบรรทัดเป็นเว้นวรรค ค่าเหมือนตัวเดิม (นิพจน์ในรายการแก้คำ OCR ต้องได้ตามที่เขียน)
         .map(|a| (a.key.as_ref().to_string(), unescape(&a.value)))
         .collect();
-    Elem { name: e.name().as_ref().to_string(), attrs, text: String::new(), parents: stack.iter().map(|&i| out[i].name.clone()).collect(), up: stack.last().copied() }
+    Elem {
+        name: e.name().as_ref().to_string(),
+        attrs,
+        text: String::new(),
+        parents: stack.iter().map(|&i| out[i].name.clone()).collect(),
+        up: stack.last().copied(),
+    }
 }
 
 /// ทุกแท็กในเอกสารตามลำดับที่เปิด · เอกสารพังกลางทางคืนเท่าที่อ่านได้
@@ -86,7 +95,8 @@ pub fn elements(doc: &str) -> Vec<Elem> {
                     Ok(Some(ch)) => ch.to_string(),
                     _ => {
                         let name = g.xml10_content();
-                        resolve_predefined_entity(&name).map_or_else(|| format!("&{name};"), str::to_string)
+                        resolve_predefined_entity(&name)
+                            .map_or_else(|| format!("&{name};"), str::to_string)
                     }
                 };
                 push_text(&mut out, &stack, &s);

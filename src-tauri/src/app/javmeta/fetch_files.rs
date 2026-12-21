@@ -12,13 +12,19 @@ use super::fetch::{cache_dir, photo_key, safe_key};
 
 /// ชื่อไฟล์แคชปก รหัสกับลายนิ้วมือ FNV-1a ของลิงก์
 pub(crate) fn cover_cache_name(code: &str, url: &str) -> String {
-    let h = url.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    let h = url.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
     format!("{}-{:08x}.jpg", safe_key(code), h as u32)
 }
 
 /// โหลดรูปปกจาก coverUrl ลงแคชในเครื่อง (ใช้เปิดต่อใน CropDialog หรือจับคู่ปก)
 #[tauri::command]
-pub async fn jav_download_cover(app: AppHandle, url: String, code: String) -> Result<String, String> {
+pub async fn jav_download_cover(
+    app: AppHandle,
+    url: String,
+    code: String,
+) -> Result<String, String> {
     let url = url.trim().to_string();
     let (online, proxy) = {
         let s = app.state::<SettingsStore>();
@@ -33,11 +39,16 @@ pub async fn jav_download_cover(app: AppHandle, url: String, code: String) -> Re
     }
     // ชื่อแคชมีลายนิ้วมือของลิงก์ เว็บเปลี่ยนปกแล้วได้รูปใหม่ · ไฟล์ในแคชที่ไม่ใช่รูปโหลดใหม่ · รูป Now Printing ไม่เก็บ
     // เดิมตั้งชื่อตามรหัสอย่างเดียว โหลดครั้งเดียวไม่เคยอัปเดต และไม่เช็กว่าเป็นรูปจริง (AUDIT-2026-12-12 ข้อ 32 · BUGS ข้อ 450.5)
-    let dest = cache_dir(&app)?.join("covers").join(cover_cache_name(&code, &url));
+    let dest = cache_dir(&app)?
+        .join("covers")
+        .join(cover_cache_name(&code, &url));
     tauri::async_runtime::spawn_blocking(move || {
         if !(dest.is_file() && super::covers_url::image_dims(&dest).is_ok()) {
-            if let Some(d) = dest.parent() { let _ = fs::create_dir_all(d); }
-            super::covers_url::fetch_image(&url, &dest, &proxy, true)?.ok_or("ปกยังเป็นรูป Now Printing ลองใหม่ทีหลัง")?;
+            if let Some(d) = dest.parent() {
+                let _ = fs::create_dir_all(d);
+            }
+            super::covers_url::fetch_image(&url, &dest, &proxy, true)?
+                .ok_or("ปกยังเป็นรูป Now Printing ลองใหม่ทีหลัง")?;
         }
         Ok(dest.to_string_lossy().to_string())
     })
@@ -47,7 +58,11 @@ pub async fn jav_download_cover(app: AppHandle, url: String, code: String) -> Re
 
 /// โหลดรูปปกจาก coverUrl ไปยังตำแหน่งที่ผู้ใช้เลือก (คลิกขวา → ดาวน์โหลดรูปปก)
 #[tauri::command]
-pub async fn jav_download_cover_to(app: AppHandle, url: String, dest_path: String) -> Result<String, String> {
+pub async fn jav_download_cover_to(
+    app: AppHandle,
+    url: String,
+    dest_path: String,
+) -> Result<String, String> {
     let url = url.trim().to_string();
     if dest_path.trim().is_empty() {
         return Err("ยังไม่ได้เลือกที่บันทึก".into());
@@ -99,13 +114,25 @@ pub(crate) fn part_path(dest: &Path) -> PathBuf {
 
 /// นามสกุลรูปนักแสดงที่เก็บ · ตัวเล็ก เฉพาะชนิดรูปที่รู้จัก นอกนั้นใช้ jpg (Gemini ชี้ BUGS ข้อ 551)
 pub(crate) fn photo_ext(src: &Path) -> String {
-    let e = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    if matches!(e.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp") { e } else { "jpg".into() }
+    let e = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if matches!(e.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp") {
+        e
+    } else {
+        "jpg".into()
+    }
 }
 
 /// คัดลอกรูปนักแสดงที่ครอปแล้วมาเก็บถาวรใน AppData/cache/javmeta/actresses
 #[tauri::command]
-pub fn jav_save_actress_photo(app: AppHandle, name: String, src_path: String) -> Result<String, String> {
+pub fn jav_save_actress_photo(
+    app: AppHandle,
+    name: String,
+    src_path: String,
+) -> Result<String, String> {
     if name.trim().is_empty() {
         return Err("ยังไม่มีชื่อนักแสดง".into());
     }
@@ -114,10 +141,20 @@ pub fn jav_save_actress_photo(app: AppHandle, name: String, src_path: String) ->
     let src = Path::new(&src_path);
     let key = photo_key(&name);
     // รูปละไฟล์ เก็บได้หลายรูปต่อคน ไม่ลบรูปเดิม (BUGS ข้อ 584.50 พี่กัน "รูปนักแสดงสามารถเพิ่มกี่รูปก็ได้" · เดิมไฟล์เดียวต่อคน ลบนามสกุลอื่นทิ้ง)
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-    let dest = dir.join(format!("{key}{}crop-{stamp}.{}", super::actress_photos::SEP, photo_ext(src)));
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let dest = dir.join(format!(
+        "{key}{}crop-{stamp}.{}",
+        super::actress_photos::SEP,
+        photo_ext(src)
+    ));
     // ไฟล์เดียวกัน (เปิดรูปที่เก็บไว้แล้วกดบันทึกซ้ำ) ไม่คัดลอกทับตัวเอง (Gemini ชี้ BUGS ข้อ 551)
-    let same = dest.is_file() && fs::canonicalize(src).ok().is_some_and(|a| fs::canonicalize(&dest).ok().is_some_and(|b| a == b));
+    let same = dest.is_file()
+        && fs::canonicalize(src)
+            .ok()
+            .is_some_and(|a| fs::canonicalize(&dest).ok().is_some_and(|b| a == b));
     if !same {
         fs::copy(src, &dest).map_err(|e| format!("บันทึกรูปนักแสดงไม่ได้ {e}"))?;
     }

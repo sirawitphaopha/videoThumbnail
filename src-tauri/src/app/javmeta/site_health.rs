@@ -65,7 +65,10 @@ pub(crate) struct RunGuard;
 impl RunGuard {
     pub(crate) fn take() -> Option<Self> {
         use std::sync::atomic::Ordering;
-        RUNNING.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).ok().map(|_| Self)
+        RUNNING
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| Self)
     }
 }
 
@@ -189,7 +192,11 @@ pub async fn jav_site_health_run(app: AppHandle) -> Result<Vec<SiteResult>, Stri
                     code: (*code).into(),
                     status: ok_status(fields).into(),
                     ms,
-                    msg: if fields == 0 { "เว็บตอบแต่อ่านข้อมูลหลักไม่ได้สักช่อง".into() } else { String::new() },
+                    msg: if fields == 0 {
+                        "เว็บตอบแต่อ่านข้อมูลหลักไม่ได้สักช่อง".into()
+                    } else {
+                        String::new()
+                    },
                     fields,
                     at: today.clone(),
                 }

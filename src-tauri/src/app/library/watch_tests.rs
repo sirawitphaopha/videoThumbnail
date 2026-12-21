@@ -4,7 +4,11 @@ use notify::event::{AccessKind, CreateKind, DataChange, MetadataKind, RemoveKind
 use std::path::Path;
 
 fn file(size: u64, busy: bool) -> Probe {
-    Probe::File { size, mtime: 100, busy }
+    Probe::File {
+        size,
+        mtime: 100,
+        busy,
+    }
 }
 
 #[test]
@@ -12,20 +16,50 @@ fn copying_file_waits_until_size_stops_and_nobody_writes() {
     let t0 = Instant::now();
     let mut st = Pending::new(t0);
     // ยังไม่ครบช่วงเงียบ รอ
-    assert_eq!(judge(&mut st, t0 + Duration::from_secs(1), file(10, true), false, Known::No), Verdict::Wait);
+    assert_eq!(
+        judge(
+            &mut st,
+            t0 + Duration::from_secs(1),
+            file(10, true),
+            false,
+            Known::No
+        ),
+        Verdict::Wait
+    );
     // ครบช่วงเงียบครั้งแรก จดขนาดไว้ รออีกหนึ่งช่วง
     let t1 = t0 + QUIET;
-    assert_eq!(judge(&mut st, t1, file(10, true), false, Known::No), Verdict::Wait);
+    assert_eq!(
+        judge(&mut st, t1, file(10, true), false, Known::No),
+        Verdict::Wait
+    );
     // ขนาดโตขึ้น (ยังคัดลอกอยู่) เริ่มนับใหม่
     let t2 = t1 + QUIET;
-    assert_eq!(judge(&mut st, t2, file(50, true), false, Known::No), Verdict::Wait);
+    assert_eq!(
+        judge(&mut st, t2, file(50, true), false, Known::No),
+        Verdict::Wait
+    );
     // ขนาดนิ่งแล้ว แต่ยังมีโปรแกรมเปิดเขียนอยู่ รอ
     let t3 = t2 + QUIET;
-    assert_eq!(judge(&mut st, t3, file(50, true), false, Known::No), Verdict::Wait);
+    assert_eq!(
+        judge(&mut st, t3, file(50, true), false, Known::No),
+        Verdict::Wait
+    );
     // ไฟล์ที่ยังมีคนถือ เช็กซ้ำหลังเงียบครบหนึ่งช่วง ไม่ใช่ทุกวินาที (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 6 · เดิมเทสนี้สั่งอ่านที่ t3 + 1 วินาที)
-    assert_eq!(judge(&mut st, t3 + Duration::from_secs(1), file(50, false), false, Known::No), Verdict::Wait);
+    assert_eq!(
+        judge(
+            &mut st,
+            t3 + Duration::from_secs(1),
+            file(50, false),
+            false,
+            Known::No
+        ),
+        Verdict::Wait
+    );
     // ขนาดนิ่ง ไม่มีใครเปิดแล้ว สั่งอ่าน
-    assert_eq!(judge(&mut st, t3 + QUIET, file(50, false), false, Known::No), Verdict::Scan);
+    assert_eq!(
+        judge(&mut st, t3 + QUIET, file(50, false), false, Known::No),
+        Verdict::Scan
+    );
 }
 
 /// ไฟล์ที่โปรแกรมอื่นถือค้าง ทุกครั้งที่เช็กแล้วยังถืออยู่ เลื่อนเวลาเช็กครั้งถัดไปออกไปอีกหนึ่งช่วงเงียบ (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 6)
@@ -34,15 +68,38 @@ fn busy_file_rechecked_every_quiet_not_every_second() {
     let t0 = Instant::now();
     let mut st = Pending::new(t0);
     st.last_size = Some(50);
-    assert_eq!(judge(&mut st, t0 + QUIET, file(50, true), false, Known::No), Verdict::Wait);
+    assert_eq!(
+        judge(&mut st, t0 + QUIET, file(50, true), false, Known::No),
+        Verdict::Wait
+    );
     assert_eq!(st.last_event, t0 + QUIET, "เช็กแล้วยังถืออยู่ เริ่มนับช่วงเงียบใหม่");
     for s in 1..3 {
-        assert_eq!(judge(&mut st, t0 + QUIET + Duration::from_secs(s), file(50, true), false, Known::No), Verdict::Wait);
-        assert_eq!(st.last_event, t0 + QUIET, "ระหว่างช่วงเงียบไม่ได้เช็กไฟล์ เวลาไม่เลื่อน");
+        assert_eq!(
+            judge(
+                &mut st,
+                t0 + QUIET + Duration::from_secs(s),
+                file(50, true),
+                false,
+                Known::No
+            ),
+            Verdict::Wait
+        );
+        assert_eq!(
+            st.last_event,
+            t0 + QUIET,
+            "ระหว่างช่วงเงียบไม่ได้เช็กไฟล์ เวลาไม่เลื่อน"
+        );
     }
-    assert_eq!(judge(&mut st, t0 + QUIET * 2, file(50, true), false, Known::No), Verdict::Wait);
+    assert_eq!(
+        judge(&mut st, t0 + QUIET * 2, file(50, true), false, Known::No),
+        Verdict::Wait
+    );
     assert_eq!(st.last_event, t0 + QUIET * 2);
-    assert_eq!(st.busy_since, Some(t0 + QUIET), "นับเวลาถือค้างจากครั้งแรก ยังเลิกรอได้ตาม GIVE_UP");
+    assert_eq!(
+        st.busy_since,
+        Some(t0 + QUIET),
+        "นับเวลาถือค้างจากครั้งแรก ยังเลิกรอได้ตาม GIVE_UP"
+    );
 }
 
 /// จดบันทึกเฉพาะตอนรายชื่อโฟลเดอร์ที่เฝ้าไม่ได้เปลี่ยน ไม่จดทุกรอบที่ลองใหม่ (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 5)
@@ -54,9 +111,15 @@ fn watch_note_only_when_failed_list_changes() {
     let noted = Some(vec![r"E:\หนัง".to_string()]);
     assert!(!should_note(&noted, &off), "ไดรฟ์ยังถอดอยู่ ผลเหมือนเดิม ไม่จดซ้ำ");
     let other_err = vec![(r"E:\หนัง".to_string(), "ข้อความอื่น".to_string())];
-    assert!(!should_note(&noted, &other_err), "เหตุผลเปลี่ยนแต่โฟลเดอร์เดิม ไม่จดซ้ำ");
+    assert!(
+        !should_note(&noted, &other_err),
+        "เหตุผลเปลี่ยนแต่โฟลเดอร์เดิม ไม่จดซ้ำ"
+    );
     assert!(should_note(&noted, &[]), "เสียบไดรฟ์กลับมาแล้ว จดว่าเฝ้าได้ครบ");
-    assert_eq!(watch_note(2, &off), r"เฝ้า 1 จาก 2 โฟลเดอร์ · เฝ้าไม่ได้ E:\หนัง (ไม่พบไดรฟ์)");
+    assert_eq!(
+        watch_note(2, &off),
+        r"เฝ้า 1 จาก 2 โฟลเดอร์ · เฝ้าไม่ได้ E:\หนัง (ไม่พบไดรฟ์)"
+    );
     assert_eq!(watch_note(2, &[]), "เฝ้า 2 จาก 2 โฟลเดอร์");
 }
 
@@ -65,14 +128,20 @@ fn own_writes_never_trigger_scan() {
     let t0 = Instant::now();
     let mut st = Pending::new(t0);
     for probe in [file(50, false), Probe::Missing, Probe::Dir] {
-        assert_eq!(judge(&mut st, t0 + QUIET * 4, probe, true, Known::No), Verdict::Drop);
+        assert_eq!(
+            judge(&mut st, t0 + QUIET * 4, probe, true, Known::No),
+            Verdict::Drop
+        );
     }
     let a = Path::new(r"D:\หนัง\ทดสอบ own (2023).mkv");
     assert!(!is_own(a));
     {
         let _g = own(&[a]);
         assert!(is_own(a), "ระหว่างงานเขียนไฟล์ ต้องข้าม");
-        assert!(is_own(Path::new(r"d:\หนัง\ทดสอบ OWN (2023).MKV")), "Windows ไม่สนตัวพิมพ์ใหญ่เล็ก");
+        assert!(
+            is_own(Path::new(r"d:\หนัง\ทดสอบ OWN (2023).MKV")),
+            "Windows ไม่สนตัวพิมพ์ใหญ่เล็ก"
+        );
     }
     assert!(is_own(a), "งานจบแล้วยังข้ามเหตุการณ์ที่ตามมาช้า");
 }
@@ -82,21 +151,37 @@ fn file_already_recorded_in_library_is_skipped() {
     let t0 = Instant::now();
     let mut st = Pending::new(t0);
     st.last_size = Some(50);
-    assert_eq!(judge(&mut st, t0 + QUIET, file(50, false), false, Known::Same), Verdict::Drop);
+    assert_eq!(
+        judge(&mut st, t0 + QUIET, file(50, false), false, Known::Same),
+        Verdict::Drop
+    );
     let mut st = Pending::new(t0);
     st.last_size = Some(50);
-    assert_eq!(judge(&mut st, t0 + QUIET, file(50, false), false, Known::Listed), Verdict::Scan, "ไฟล์ในคลังที่ถูกแก้จากข้างนอก ต้องอ่านใหม่");
+    assert_eq!(
+        judge(&mut st, t0 + QUIET, file(50, false), false, Known::Listed),
+        Verdict::Scan,
+        "ไฟล์ในคลังที่ถูกแก้จากข้างนอก ต้องอ่านใหม่"
+    );
 }
 
 #[test]
 fn removed_paths_scan_only_when_library_has_them() {
     let t0 = Instant::now();
     let mut st = Pending::new(t0);
-    assert_eq!(judge(&mut st, t0 + QUIET, Probe::Missing, false, Known::Listed), Verdict::Scan);
+    assert_eq!(
+        judge(&mut st, t0 + QUIET, Probe::Missing, false, Known::Listed),
+        Verdict::Scan
+    );
     let mut st = Pending::new(t0);
-    assert_eq!(judge(&mut st, t0 + QUIET, Probe::Missing, false, Known::No), Verdict::Drop);
+    assert_eq!(
+        judge(&mut st, t0 + QUIET, Probe::Missing, false, Known::No),
+        Verdict::Drop
+    );
     let mut st = Pending::new(t0);
-    assert_eq!(judge(&mut st, t0 + QUIET, Probe::Dir, false, Known::No), Verdict::Expand);
+    assert_eq!(
+        judge(&mut st, t0 + QUIET, Probe::Dir, false, Known::No),
+        Verdict::Expand
+    );
 }
 
 #[test]
@@ -104,8 +189,20 @@ fn file_held_open_forever_is_given_up() {
     let t0 = Instant::now();
     let mut st = Pending::new(t0);
     st.last_size = Some(50);
-    assert_eq!(judge(&mut st, t0 + QUIET, file(50, true), false, Known::No), Verdict::Wait);
-    assert_eq!(judge(&mut st, t0 + QUIET + GIVE_UP + Duration::from_secs(1), file(50, true), false, Known::No), Verdict::Drop);
+    assert_eq!(
+        judge(&mut st, t0 + QUIET, file(50, true), false, Known::No),
+        Verdict::Wait
+    );
+    assert_eq!(
+        judge(
+            &mut st,
+            t0 + QUIET + GIVE_UP + Duration::from_secs(1),
+            file(50, true),
+            false,
+            Known::No
+        ),
+        Verdict::Drop
+    );
 }
 
 #[test]
@@ -114,14 +211,38 @@ fn wanted_events() {
     let dir = Path::new(r"D:\หนัง\เรื่องใหม่");
     let partial = Path::new(r"D:\หนัง\a.mkv.partial");
     assert!(wanted(&EventKind::Create(CreateKind::File), mkv));
-    assert!(wanted(&EventKind::Modify(ModifyKind::Data(DataChange::Any)), mkv));
-    assert!(wanted(&EventKind::Modify(ModifyKind::Name(RenameMode::To)), mkv));
+    assert!(wanted(
+        &EventKind::Modify(ModifyKind::Data(DataChange::Any)),
+        mkv
+    ));
+    assert!(wanted(
+        &EventKind::Modify(ModifyKind::Name(RenameMode::To)),
+        mkv
+    ));
     assert!(wanted(&EventKind::Remove(RemoveKind::Any), mkv));
-    assert!(!wanted(&EventKind::Access(AccessKind::Any), mkv), "เปิดอ่านอย่างเดียวไม่นับ");
+    assert!(
+        !wanted(&EventKind::Access(AccessKind::Any), mkv),
+        "เปิดอ่านอย่างเดียวไม่นับ"
+    );
     assert!(wanted(&EventKind::Create(CreateKind::Folder), dir));
-    assert!(wanted(&EventKind::Modify(ModifyKind::Name(RenameMode::From)), dir));
-    assert!(!wanted(&EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)), dir), "โฟลเดอร์ที่ของข้างในเปลี่ยนไม่นับ");
-    assert!(!wanted(&EventKind::Modify(ModifyKind::Data(DataChange::Any)), partial), "ไฟล์ .partial ที่กำลังเขียนไม่นับ");
+    assert!(wanted(
+        &EventKind::Modify(ModifyKind::Name(RenameMode::From)),
+        dir
+    ));
+    assert!(
+        !wanted(
+            &EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)),
+            dir
+        ),
+        "โฟลเดอร์ที่ของข้างในเปลี่ยนไม่นับ"
+    );
+    assert!(
+        !wanted(
+            &EventKind::Modify(ModifyKind::Data(DataChange::Any)),
+            partial
+        ),
+        "ไฟล์ .partial ที่กำลังเขียนไม่นับ"
+    );
     assert!(is_video(Path::new(r"D:\x\A.MKV")) && !is_video(partial));
 }
 
@@ -140,15 +261,33 @@ fn videos_in_skips_junction_loop_and_originals() {
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(d.join("ภาค 2")).unwrap();
     std::fs::create_dir_all(d.join("ไฟล์เดิม")).unwrap();
-    for f in ["a.mkv", "ภาค 2\\b.mp4", "ไฟล์เดิม\\c.mkv", "ปก.jpg"] { std::fs::write(d.join(f), b"1").unwrap(); }
+    for f in ["a.mkv", "ภาค 2\\b.mp4", "ไฟล์เดิม\\c.mkv", "ปก.jpg"] {
+        std::fs::write(d.join(f), b"1").unwrap();
+    }
     // ทางลัดโฟลเดอร์ (junction) ชี้กลับไปโฟลเดอร์แม่ สร้างด้วย mklink /J ไม่ต้องใช้สิทธิ์ผู้ดูแล
-    let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(d.join("ภาค 2").join("วน")).arg(&d).output().unwrap();
-    assert!(st.status.success(), "สร้าง junction ไม่ได้ {}", String::from_utf8_lossy(&st.stderr));
+    let st = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(d.join("ภาค 2").join("วน"))
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        st.status.success(),
+        "สร้าง junction ไม่ได้ {}",
+        String::from_utf8_lossy(&st.stderr)
+    );
     let mut out = vec![];
     videos_in(&d, 2000, &d.join("ไฟล์เดิม").to_string_lossy(), &mut out);
-    let mut names: Vec<String> = out.iter().map(|p| p.strip_prefix(&d).unwrap().to_string_lossy().to_string()).collect();
+    let mut names: Vec<String> = out
+        .iter()
+        .map(|p| p.strip_prefix(&d).unwrap().to_string_lossy().to_string())
+        .collect();
     names.sort();
-    assert_eq!(names, vec!["a.mkv".to_string(), "ภาค 2\\b.mp4".to_string()], "ไม่เข้า junction ไม่เข้าโฟลเดอร์ไฟล์เดิม ไม่นับรูป");
+    assert_eq!(
+        names,
+        vec!["a.mkv".to_string(), "ภาค 2\\b.mp4".to_string()],
+        "ไม่เข้า junction ไม่เข้าโฟลเดอร์ไฟล์เดิม ไม่นับรูป"
+    );
     // ลบ junction ก่อน ไม่งั้น remove_dir_all อาจตามเข้าไป
     let _ = std::fs::remove_dir(d.join("ภาค 2").join("วน"));
     let _ = std::fs::remove_dir_all(&d);

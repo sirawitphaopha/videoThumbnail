@@ -61,7 +61,10 @@ fn legacy_file(app: &AppHandle) -> Option<PathBuf> {
 
 pub(crate) fn now_text() -> String {
     let t = actlog::now_local();
-    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.y, t.mo, t.d, t.h, t.mi, t.s)
+    format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+        t.y, t.mo, t.d, t.h, t.mi, t.s
+    )
 }
 
 /// ชื่อชุดไม่ซ้ำกับที่มีอยู่ · เวลาเดียวกันเติม -2 -3
@@ -81,7 +84,14 @@ pub(crate) fn absorb_legacy(hist: &mut Vec<Batch>, legacy: Vec<(String, String)>
     if legacy.is_empty() || hist.iter().any(|b| b.id == "legacy") {
         return false;
     }
-    hist.insert(0, Batch { id: "legacy".into(), at: "ก่อนมีประวัติหลายชุด".into(), pairs: legacy });
+    hist.insert(
+        0,
+        Batch {
+            id: "legacy".into(),
+            at: "ก่อนมีประวัติหลายชุด".into(),
+            pairs: legacy,
+        },
+    );
     true
 }
 
@@ -102,7 +112,13 @@ pub(crate) fn info_of(hist: &[Batch]) -> Vec<BatchInfo> {
         .filter(|b| !b.pairs.is_empty())
         .map(|b| {
             let (f, t) = b.pairs.first().cloned().unwrap_or_default();
-            BatchInfo { id: b.id.clone(), at: b.at.clone(), files: b.pairs.len(), first_from: name(&f), first_to: name(&t) }
+            BatchInfo {
+                id: b.id.clone(),
+                at: b.at.clone(),
+                files: b.pairs.len(),
+                first_from: name(&f),
+                first_to: name(&t),
+            }
         })
         .collect()
 }
@@ -118,7 +134,11 @@ pub(crate) fn pick_index(hist: &[Batch], id: Option<&str>) -> Option<usize> {
 /// หนึ่งบรรทัดของไฟล์บันทึก ช่องที่มีจุลภาค อัญประกาศ หรือขึ้นบรรทัด ครอบด้วยอัญประกาศตามแบบ CSV
 pub(crate) fn csv_line(cols: &[&str]) -> String {
     let cell = |c: &str| {
-        if c.contains([',', '"', '\n', '\r']) { format!("\"{}\"", c.replace('"', "\"\"")) } else { c.to_string() }
+        if c.contains([',', '"', '\n', '\r']) {
+            format!("\"{}\"", c.replace('"', "\"\""))
+        } else {
+            c.to_string()
+        }
     };
     let mut s = cols.iter().map(|c| cell(c)).collect::<Vec<_>>().join(",");
     s.push_str("\r\n");
@@ -133,8 +153,12 @@ pub(crate) fn append_log(path: &Path, rows: &[[String; 5]]) {
         return;
     }
     // สร้างโฟลเดอร์แม่ให้ · ไฟล์ว่าง 0 ไบต์ก็ใส่ BOM กับหัวตาราง (เดิมดูแค่ว่ามีไฟล์ไหม · Gemini ชี้ BUGS ข้อ 535)
-    if let Some(dir) = path.parent() { let _ = fs::create_dir_all(dir); }
-    let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) else { return };
+    if let Some(dir) = path.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) else {
+        return;
+    };
     let fresh = f.metadata().is_ok_and(|m| m.len() == 0);
     let mut s = String::new();
     if fresh {
@@ -188,13 +212,28 @@ pub(super) fn record(app: &AppHandle, id: &str, new_pairs: &[(String, String)]) 
     let saved = super::jsonfile::update::<Vec<Batch>>(&f, |h| {
         match h.iter_mut().find(|b| b.id == id) {
             Some(b) => b.pairs.extend_from_slice(new_pairs),
-            None => h.push(Batch { id: id.to_string(), at: at.clone(), pairs: new_pairs.to_vec() }),
+            None => h.push(Batch {
+                id: id.to_string(),
+                at: at.clone(),
+                pairs: new_pairs.to_vec(),
+            }),
         }
         tidy(h);
     })
     .is_ok();
     if saved && let Some(log) = log_file(app) {
-        let rows: Vec<[String; 5]> = new_pairs.iter().map(|(a, b)| [at.clone(), id.to_string(), "เปลี่ยนชื่อ".into(), a.clone(), b.clone()]).collect();
+        let rows: Vec<[String; 5]> = new_pairs
+            .iter()
+            .map(|(a, b)| {
+                [
+                    at.clone(),
+                    id.to_string(),
+                    "เปลี่ยนชื่อ".into(),
+                    a.clone(),
+                    b.clone(),
+                ]
+            })
+            .collect();
         append_log(&log, &rows);
     }
 }
@@ -210,7 +249,14 @@ pub fn jav_rename_history(app: AppHandle) -> Result<Vec<BatchInfo>, String> {
 #[tauri::command]
 pub fn jav_rename_undo_count(app: AppHandle) -> usize {
     let _one = LOCK.lock_or_recover();
-    load_all(&app).ok().and_then(|(_, h)| pick_index(&h, None).and_then(|i| h.get(i)).map(|b| b.pairs.len())).unwrap_or(0)
+    load_all(&app)
+        .ok()
+        .and_then(|(_, h)| {
+            pick_index(&h, None)
+                .and_then(|i| h.get(i))
+                .map(|b| b.pairs.len())
+        })
+        .unwrap_or(0)
 }
 
 /// ย้อนชุดที่เลือก (ไม่ส่งชื่อชุดคือชุดล่าสุด) ไล่จากท้ายมาหน้า · ไฟล์ที่มีชื่อเดิมอยู่แล้วไม่เขียนทับ ข้ามและบอก
@@ -218,28 +264,55 @@ pub fn jav_rename_undo_count(app: AppHandle) -> usize {
 /// ทำงานเบื้องหลัง ย้อนชุดใหญ่หน้าจอไม่ค้าง (คำสั่งแบบธรรมดาของ Tauri ทำงานบนเธรดหลักของหน้าต่าง · Gemini ถาม BUGS ข้อ 535)
 #[tauri::command]
 pub async fn jav_rename_undo(app: AppHandle, id: Option<String>) -> Result<usize, String> {
-    tauri::async_runtime::spawn_blocking(move || undo_now(app, id)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || undo_now(app, id))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 fn undo_now(app: AppHandle, id: Option<String>) -> Result<usize, String> {
     let _one = LOCK.lock_or_recover();
     let (f, mut hist) = load_all(&app)?;
     let i = pick_index(&hist, id.as_deref()).ok_or("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้")?;
-    let Some(batch) = hist.get_mut(i) else { return Err("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้".into()) };
-    let (done, left) = super::rename::undo_all(&batch.pairs, &|a, b| super::rename::move_safe(a, b));
+    let Some(batch) = hist.get_mut(i) else {
+        return Err("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้".into());
+    };
+    let (done, left) =
+        super::rename::undo_all(&batch.pairs, &|a, b| super::rename::move_safe(a, b));
     let bid = batch.id.clone();
     let left_set: std::collections::HashSet<&(String, String)> = left.iter().collect();
-    let back: Vec<(String, String)> = batch.pairs.iter().filter(|p| !left_set.contains(p)).cloned().collect();
+    let back: Vec<(String, String)> = batch
+        .pairs
+        .iter()
+        .filter(|p| !left_set.contains(p))
+        .cloned()
+        .collect();
     batch.pairs = left.clone();
     // ย้อนไม่ได้สักไฟล์ ทะเบียนเหมือนเดิม ไม่ต้องเขียนซ้ำ
-    if done > 0 { save_all(&f, &mut hist)?; }
+    if done > 0 {
+        save_all(&f, &mut hist)?;
+    }
     if let Some(log) = log_file(&app) {
         let at = now_text();
-        let rows: Vec<[String; 5]> = back.iter().rev().map(|(a, b)| [at.clone(), bid.clone(), "ย้อนกลับ".into(), b.clone(), a.clone()]).collect();
+        let rows: Vec<[String; 5]> = back
+            .iter()
+            .rev()
+            .map(|(a, b)| {
+                [
+                    at.clone(),
+                    bid.clone(),
+                    "ย้อนกลับ".into(),
+                    b.clone(),
+                    a.clone(),
+                ]
+            })
+            .collect();
         append_log(&log, &rows);
     }
     let skipped: Vec<String> = left.iter().map(|(_, to)| to.clone()).collect();
-    actlog::note("ย้อนการตั้งชื่อไฟล์ตามรหัส", &format!("ชุด {bid} คืนชื่อ {done} ไฟล์ ข้าม {}", skipped.len()));
+    actlog::note(
+        "ย้อนการตั้งชื่อไฟล์ตามรหัส",
+        &format!("ชุด {bid} คืนชื่อ {done} ไฟล์ ข้าม {}", skipped.len()),
+    );
     if skipped.is_empty() {
         Ok(done)
     } else {
@@ -258,7 +331,9 @@ pub fn jav_rename_open_log(app: AppHandle) -> Result<(), String> {
     if !p.exists() {
         return Err("ยังไม่มีบันทึกการเปลี่ยนชื่อ เปลี่ยนชื่อครั้งแรกแล้วจะมีไฟล์นี้".into());
     }
-    app.opener().open_path(p.to_string_lossy(), None::<&str>).map_err(|e| format!("เปิดไฟล์บันทึกไม่ได้: {e}"))
+    app.opener()
+        .open_path(p.to_string_lossy(), None::<&str>)
+        .map_err(|e| format!("เปิดไฟล์บันทึกไม่ได้: {e}"))
 }
 
 #[cfg(test)]

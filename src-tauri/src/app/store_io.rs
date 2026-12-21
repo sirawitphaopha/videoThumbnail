@@ -12,7 +12,9 @@ use super::Settings;
 /// `backup_current` = ไฟล์ปัจจุบันอ่านได้ถูกต้องไหม · ไฟล์ปัจจุบันเสียอยู่ ห้ามคัดลอกไปทับ .bak ที่ดี
 /// (เดิมคัดลอกเสมอ ไฟล์เสียครึ่งไฟล์แล้วโปรแกรมใช้ .bak พอบันทึกครั้งถัดไป .bak ที่ดีโดนไฟล์เสียทับ)
 pub fn write_atomic(path: &Path, bytes: &[u8], backup_current: bool) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() { fs::create_dir_all(dir)?; }
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
     let tmp = path.with_extension("json.tmp");
     {
         let mut f = fs::File::create(&tmp)?;
@@ -30,8 +32,12 @@ pub fn write_atomic(path: &Path, bytes: &[u8], backup_current: bool) -> std::io:
 pub(super) fn read_settings(path: &Path) -> Option<Settings> {
     let bytes = fs::read(path).ok()?;
     let v: Value = serde_json::from_slice(&bytes).ok()?;
-    if !v.is_object() { return None; }
-    serde_json::from_value::<Settings>(v).ok().map(Settings::sanitize)
+    if !v.is_object() {
+        return None;
+    }
+    serde_json::from_value::<Settings>(v)
+        .ok()
+        .map(Settings::sanitize)
 }
 
 /// อ่านทีละช่อง ช่องที่ผิดชนิดใช้ค่าตั้งต้นเฉพาะช่องนั้น ช่องอื่นอยู่ครบ (AUDIT ข้อ 129)
@@ -39,21 +45,32 @@ pub(super) fn read_settings(path: &Path) -> Option<Settings> {
 /// ช่องที่เป็นชุดย่อย (ค่ารูปกราฟ) ลองทีละช่องย่อยด้วย · คืน None เฉพาะไฟล์ที่อ่านเป็น JSON ไม่ได้เลย
 pub(super) fn read_settings_lenient(path: &Path) -> Option<(Settings, Vec<String>)> {
     let bytes = fs::read(path).ok()?;
-    let Value::Object(file) = serde_json::from_slice::<Value>(&bytes).ok()? else { return None };
+    let Value::Object(file) = serde_json::from_slice::<Value>(&bytes).ok()? else {
+        return None;
+    };
     let mut cand = serde_json::to_value(Settings::default()).ok()?;
     let ok = |v: &Value| serde_json::from_value::<Settings>(v.clone()).is_ok();
     let mut bad = vec![];
     for (k, v) in file {
-        let Some(dflt) = cand.get(&k).cloned() else { continue }; // ช่องที่รุ่นนี้ไม่รู้จัก ข้ามไป
+        let Some(dflt) = cand.get(&k).cloned() else {
+            continue;
+        }; // ช่องที่รุ่นนี้ไม่รู้จัก ข้ามไป
         cand[&k] = v.clone();
-        if ok(&cand) { continue; }
+        if ok(&cand) {
+            continue;
+        }
         cand[&k] = dflt.clone();
         match (v, dflt) {
             (Value::Object(sub), Value::Object(_)) => {
                 for (k2, v2) in sub {
-                    let Some(d2) = cand[&k].get(&k2).cloned() else { continue };
+                    let Some(d2) = cand[&k].get(&k2).cloned() else {
+                        continue;
+                    };
                     cand[&k][&k2] = v2;
-                    if !ok(&cand) { cand[&k][&k2] = d2; bad.push(format!("{k}.{k2}")); }
+                    if !ok(&cand) {
+                        cand[&k][&k2] = d2;
+                        bad.push(format!("{k}.{k2}"));
+                    }
                 }
             }
             _ => bad.push(k),
@@ -62,4 +79,3 @@ pub(super) fn read_settings_lenient(path: &Path) -> Option<(Settings, Vec<String
     let s = serde_json::from_value::<Settings>(cand).ok()?.sanitize();
     Some((s, bad))
 }
-
