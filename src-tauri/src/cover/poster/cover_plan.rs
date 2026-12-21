@@ -30,7 +30,11 @@ pub(crate) struct CoverPlan {
 impl CoverPlan {
     /// เลขไฟล์แนบที่ภาพเดิมจะหายจากไฟล์ (แทนที่หรือลบ) ต้องเก็บสำเนาไว้ก่อน (ข้อ 77)
     pub fn lost(&self) -> Vec<u64> {
-        self.replace.iter().chain(self.delete.iter()).copied().collect()
+        self.replace
+            .iter()
+            .chain(self.delete.iter())
+            .copied()
+            .collect()
     }
 }
 
@@ -48,28 +52,53 @@ pub(crate) fn plan_cover(olds: &[OldAtt], land: bool) -> CoverPlan {
     if !land {
         let has_land_name = others.iter().any(|o| stem(&o.name) == "cover_land");
         for o in others.iter().filter(|o| stem(&o.name) == "cover") {
-            if has_land_name || rename.is_some() { delete.push(o.id); }
-            else {
-                let ext = Path::new(&o.name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "jpg".into());
+            if has_land_name || rename.is_some() {
+                delete.push(o.id);
+            } else {
+                let ext = Path::new(&o.name)
+                    .extension()
+                    .map(|e| e.to_string_lossy().to_lowercase())
+                    .unwrap_or_else(|| "jpg".into());
                 rename = Some((o.id, format!("cover_land.{ext}")));
             }
         }
     }
     let keep_other = !others.is_empty();
-    CoverPlan { replace, delete, rename, keep_other }
+    CoverPlan {
+        replace,
+        delete,
+        rename,
+        keep_other,
+    }
 }
 
 /// อาร์กิวเมนต์ของ mkvpropedit ตามแผน · ชื่อกับชนิดมาก่อนคำสั่งแนบหรือแทนที่เสมอ (TECH-REVIEW ข้อ 2)
-pub(crate) fn propedit_args(src: &Path, plan: &CoverPlan, cover_name: &str, mime: &str, cover_file: &Path) -> Vec<OsString> {
+pub(crate) fn propedit_args(
+    src: &Path,
+    plan: &CoverPlan,
+    cover_name: &str,
+    mime: &str,
+    cover_file: &Path,
+) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec![src.as_os_str().to_owned()];
     for id in &plan.delete {
         args.push("--delete-attachment".into());
         args.push(id.to_string().into());
     }
     if let Some((id, to)) = &plan.rename {
-        args.extend(["--attachment-name".into(), to.into(), "--update-attachment".into(), id.to_string().into()]);
+        args.extend([
+            "--attachment-name".into(),
+            to.into(),
+            "--update-attachment".into(),
+            id.to_string().into(),
+        ]);
     }
-    args.extend(["--attachment-name".into(), cover_name.into(), "--attachment-mime-type".into(), mime.into()]);
+    args.extend([
+        "--attachment-name".into(),
+        cover_name.into(),
+        "--attachment-mime-type".into(),
+        mime.into(),
+    ]);
     match plan.replace {
         // เลข:ที่อยู่ไฟล์ · ที่อยู่ที่มีโคลอนของไดรฟ์ (C:\) ใช้ได้ ตัวอ่านแยกที่โคลอนแรกหลังเลข (ลองจริงแล้ว)
         Some(id) => {

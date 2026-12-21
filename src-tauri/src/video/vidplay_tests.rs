@@ -7,9 +7,20 @@ fn play_args_seek_and_size() {
     let s = play_args("D:\\หนัง\\a.mkv", 12.3456789, 541).join(" ");
     assert!(s.contains("-ss 12.345679 "), "{s}");
     assert!(s.contains("scale=-2:540"), "ความสูงเป็นเลขคู่ {s}");
-    assert!(s.contains("-fps_mode passthrough"), "ทุกเฟรมตามไฟล์ ไม่เพิ่มไม่ทิ้ง {s}");
-    assert!(play_args("a.mkv", -5.0, 9999).join(" ").contains("-ss 0.000000 "));
-    assert!(play_args("a.mkv", 0.0, 9999).join(" ").contains("scale=-2:1080"));
+    assert!(
+        s.contains("-fps_mode passthrough"),
+        "ทุกเฟรมตามไฟล์ ไม่เพิ่มไม่ทิ้ง {s}"
+    );
+    assert!(
+        play_args("a.mkv", -5.0, 9999)
+            .join(" ")
+            .contains("-ss 0.000000 ")
+    );
+    assert!(
+        play_args("a.mkv", 0.0, 9999)
+            .join(" ")
+            .contains("scale=-2:1080")
+    );
 }
 
 #[test]

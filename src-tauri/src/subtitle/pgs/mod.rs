@@ -125,15 +125,24 @@ pub use estimate::*;
 
 mod engines;
 pub use engines::*;
+/// ตัวสร้างแบบ Subtitle Edit (แยกไฟล์ BUGS ข้อ 977.4)
+mod engines_seconv;
+pub use engines_seconv::*;
 
 mod decode;
 pub use decode::*;
 
 mod segments;
 pub use segments::*;
+/// เตรียมก่อนเขียนส่วนข้อมูล (แยกไฟล์ BUGS ข้อ 977.4)
+mod segments_prep;
+pub use segments_prep::*;
 
 mod picture;
 pub use picture::*;
+/// จานสีของภาพซับ (แยกไฟล์ BUGS ข้อ 977.4)
+mod picture_palette;
+pub use picture_palette::*;
 
 mod timing;
 pub use timing::*;

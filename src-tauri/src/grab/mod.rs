@@ -15,21 +15,21 @@ pub mod calc;
 pub mod full;
 pub mod hdr;
 pub mod names;
-pub mod save;
-pub mod space;
-pub mod thumbs;
-pub mod trick;
-pub mod pngopt;
 /// PNG 16 บิตกับก้อนสี cICP ของหนัง 10 บิตและ HDR (AUDIT-2026-12-12 ข้อ 84 · BUGS ข้อ 482.9)
 pub mod png16;
+#[cfg(test)]
+#[path = "png16_tests.rs"]
+mod png16_tests;
+pub mod pngopt;
+pub mod save;
 /// ภาพสรุปทั้งเรื่อง (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10)
 pub mod sheet;
 #[cfg(test)]
 #[path = "sheet_tests.rs"]
 mod sheet_tests;
-#[cfg(test)]
-#[path = "png16_tests.rs"]
-mod png16_tests;
+pub mod space;
+pub mod thumbs;
+pub mod trick;
 
 /// ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม · ROADMAP 28.15 28.17)
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -59,37 +59,89 @@ pub struct FrameImg {
 }
 
 impl Default for FrameImg {
-    fn default() -> Self { Self { format: "png".into(), quality: 92, dir_mode: "beside".into(), dir: String::new(), cache_dir: String::new(), hdr_pick: Default::default(), png_optimize: false, png16: true, sheet_cols: 4, sheet_rows: 4, sheet_width: 1920 } }
+    fn default() -> Self {
+        Self {
+            format: "png".into(),
+            quality: 92,
+            dir_mode: "beside".into(),
+            dir: String::new(),
+            cache_dir: String::new(),
+            hdr_pick: Default::default(),
+            png_optimize: false,
+            png16: true,
+            sheet_cols: 4,
+            sheet_rows: 4,
+            sheet_width: 1920,
+        }
+    }
 }
 
 impl FrameImg {
     /// ค่าที่อยู่นอกรายการกลับเป็นค่าตั้งต้น (store.rs sanitize)
     pub fn sanitized(mut self) -> Self {
         let d = Self::default();
-        if !["png", "jpg", "webp", "heic", "tiff"].contains(&self.format.as_str()) { self.format = d.format; }
-        if !(1..=100).contains(&self.quality) { self.quality = d.quality; }
-        if !(1..=10).contains(&self.sheet_cols) { self.sheet_cols = d.sheet_cols; }
-        if !(1..=10).contains(&self.sheet_rows) { self.sheet_rows = d.sheet_rows; }
-        if ![1280, 1920, 2560, 3840].contains(&self.sheet_width) { self.sheet_width = d.sheet_width; }
-        if !["beside", "folder"].contains(&self.dir_mode.as_str()) { self.dir_mode = d.dir_mode; }
-        if self.dir.trim().is_empty() { self.dir = String::new(); if self.dir_mode == "folder" { self.dir_mode = "beside".into(); } }
+        if !["png", "jpg", "webp", "heic", "tiff"].contains(&self.format.as_str()) {
+            self.format = d.format;
+        }
+        if !(1..=100).contains(&self.quality) {
+            self.quality = d.quality;
+        }
+        if !(1..=10).contains(&self.sheet_cols) {
+            self.sheet_cols = d.sheet_cols;
+        }
+        if !(1..=10).contains(&self.sheet_rows) {
+            self.sheet_rows = d.sheet_rows;
+        }
+        if ![1280, 1920, 2560, 3840].contains(&self.sheet_width) {
+            self.sheet_width = d.sheet_width;
+        }
+        if !["beside", "folder"].contains(&self.dir_mode.as_str()) {
+            self.dir_mode = d.dir_mode;
+        }
+        if self.dir.trim().is_empty() {
+            self.dir = String::new();
+            if self.dir_mode == "folder" {
+                self.dir_mode = "beside".into();
+            }
+        }
         // โฟลเดอร์แคชต้องเป็นที่อยู่เต็มแบบมีไดรฟ์ (C:\... หรือ \\server\...) ที่อยู่แบบอื่นกลับเป็นค่าตั้งต้น
         let c = self.cache_dir.trim();
-        let full = c.len() >= 3 && c.as_bytes()[1] == b':' && (c.as_bytes()[2] == b'\\' || c.as_bytes()[2] == b'/') || c.starts_with("\\\\");
-        self.cache_dir = if full && !c.contains("..") { c.to_string() } else { String::new() };
+        let full = c.len() >= 3
+            && c.as_bytes()[1] == b':'
+            && (c.as_bytes()[2] == b'\\' || c.as_bytes()[2] == b'/')
+            || c.starts_with("\\\\");
+        self.cache_dir = if full && !c.contains("..") {
+            c.to_string()
+        } else {
+            String::new()
+        };
         // คำตอบ HDR รับแค่สองค่า ไม่เกิน 5,000 เรื่อง
-        self.hdr_pick.retain(|k, v| !k.is_empty() && k.len() <= 1024 && (v == "heic" || v == "sdr"));
-        while self.hdr_pick.len() > 5000 { let k = self.hdr_pick.keys().next().cloned().unwrap_or_default(); self.hdr_pick.remove(&k); }
+        self.hdr_pick
+            .retain(|k, v| !k.is_empty() && k.len() <= 1024 && (v == "heic" || v == "sdr"));
+        while self.hdr_pick.len() > 5000 {
+            let k = self.hdr_pick.keys().next().cloned().unwrap_or_default();
+            self.hdr_pick.remove(&k);
+        }
         self
     }
     /// โฟลเดอร์ที่เลือก · None = ข้างไฟล์หนัง
     pub fn folder(&self) -> Option<PathBuf> {
-        (self.dir_mode == "folder" && !self.dir.trim().is_empty()).then(|| PathBuf::from(self.dir.trim()))
+        (self.dir_mode == "folder" && !self.dir.trim().is_empty())
+            .then(|| PathBuf::from(self.dir.trim()))
     }
     /// ค่าของตัวแปลงรูปกราฟ (encode_image) สำหรับชนิดที่ไม่ใช่ PNG
     pub fn graph_img(&self) -> crate::audio::graphimg::GraphImg {
-        crate::audio::graphimg::GraphImg { format: self.format.clone(), quality: self.quality, bits: 8, gray: false, dpi: 72, subsampling: "444".into(),
-            compress: "default".into(), transparent: false, ..Default::default() }
+        crate::audio::graphimg::GraphImg {
+            format: self.format.clone(),
+            quality: self.quality,
+            bits: 8,
+            gray: false,
+            dpi: 72,
+            subsampling: "444".into(),
+            compress: "default".into(),
+            transparent: false,
+            ..Default::default()
+        }
     }
 }
 
@@ -122,7 +174,10 @@ pub struct SavedFrame {
 
 /// เวลาตอนนี้ มิลลิวินาทีนับจาก 1970 (นาฬิกาเครื่องเพี้ยนก่อน 1970 ได้ 0)
 pub fn now_ms() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
 }
 
 /// วันที่แก้ไฟล์ล่าสุด มิลลิวินาทีนับจาก 1970 · ใช้กับภาพที่เจอในโฟลเดอร์แต่โปรแกรมไม่ได้จดเวลาไว้
@@ -133,9 +188,22 @@ pub fn file_ms(path: &str) -> Option<i64> {
 }
 
 /// จดภาพที่บันทึก เฟรมเดียวกันแบบเดียวกัน (tag) จดที่อยู่ล่าสุดแทนของเดิม เรียงตามเลขเฟรมแล้วตามแบบ · at เวลาที่บันทึก (บันทึกซ้ำได้เวลาใหม่)
-pub fn record_saved(list: &mut Vec<SavedFrame>, n: u32, tag: &str, track: &str, path: &str, at: i64) {
+pub fn record_saved(
+    list: &mut Vec<SavedFrame>,
+    n: u32,
+    tag: &str,
+    track: &str,
+    path: &str,
+    at: i64,
+) {
     list.retain(|s| !(s.n == n && s.tag == tag));
-    list.push(SavedFrame { n, path: path.to_string(), tag: tag.to_string(), track: track.to_string(), at: Some(at) });
+    list.push(SavedFrame {
+        n,
+        path: path.to_string(),
+        tag: tag.to_string(),
+        track: track.to_string(),
+        at: Some(at),
+    });
     list.sort_by(|a, b| a.n.cmp(&b.n).then(a.tag.cmp(&b.tag)));
 }
 
@@ -143,18 +211,39 @@ pub fn record_saved(list: &mut Vec<SavedFrame>, n: u32, tag: &str, track: &str, 
 pub fn toggle_like(list: &mut Vec<FrameLike>, n: u32, ms: i64, on: bool, at: i64) {
     let was = list.iter().find(|l| l.n == n).and_then(|l| l.at);
     list.retain(|l| l.n != n);
-    if on { list.push(FrameLike { n, ms, at: Some(was.unwrap_or(at)) }); list.sort_by_key(|l| l.n); }
+    if on {
+        list.push(FrameLike {
+            n,
+            ms,
+            at: Some(was.unwrap_or(at)),
+        });
+        list.sort_by_key(|l| l.n);
+    }
 }
 
 /// กดหรือเลิกหัวใจเฟรม n ของหนังเรื่อง id (ไม่เกิน 5,000 เฟรมต่อเรื่อง)
 #[tauri::command]
-pub fn set_frame_like(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, id: String, n: u32, ms: i64, on: bool) -> Result<Movie, String> {
+pub fn set_frame_like(
+    app: AppHandle,
+    lib: State<'_, Arc<LibraryStore>>,
+    id: String,
+    n: u32,
+    ms: i64,
+    on: bool,
+) -> Result<Movie, String> {
     let mut full = false;
-    let m = lib.update_movie(&id, |m| {
-        if on && m.likes.len() >= 5000 && !m.likes.iter().any(|l| l.n == n) { full = true; return; }
-        toggle_like(&mut m.likes, n, ms, on, now_ms());
-    }).ok_or("หาหนังในคลังไม่เจอ")?;
-    if full { return Err("กดหัวใจได้ไม่เกิน 5,000 เฟรมต่อเรื่อง".into()); }
+    let m = lib
+        .update_movie(&id, |m| {
+            if on && m.likes.len() >= 5000 && !m.likes.iter().any(|l| l.n == n) {
+                full = true;
+                return;
+            }
+            toggle_like(&mut m.likes, n, ms, on, now_ms());
+        })
+        .ok_or("หาหนังในคลังไม่เจอ")?;
+    if full {
+        return Err("กดหัวใจได้ไม่เกิน 5,000 เฟรมต่อเรื่อง".into());
+    }
     lib.save()?;
     let _ = app.emit("movie-updated", &m);
     Ok(m)
@@ -178,43 +267,103 @@ pub struct SavedOut {
 /// รวมรายการที่จดไว้กับไฟล์ที่เจอในโฟลเดอร์ (ชื่อบอกเลขเฟรม 28.28.2) · นับภาพละแบบ (เลขเฟรมกับส่วนต่อท้าย) · แบบเดียวกันเอาไฟล์ที่ยังอยู่ก่อน
 /// เรียงตามเลขเฟรม ภาพไม่มีซับขึ้นก่อนภาพพร้อมซับ
 pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String, String)]) -> Vec<SavedOut> {
-    let mut out: Vec<SavedOut> = found.iter().map(|(n, tag, p)| {
-        let rec = recorded.iter().find(|r| r.n == *n && r.tag == *tag);
-        SavedOut { n: *n, path: p.clone(), tag: tag.clone(), exists: true, recorded: rec.is_some(), at: rec.and_then(|r| r.at).or_else(|| file_ms(p)) }
-    }).collect();
+    let mut out: Vec<SavedOut> = found
+        .iter()
+        .map(|(n, tag, p)| {
+            let rec = recorded.iter().find(|r| r.n == *n && r.tag == *tag);
+            SavedOut {
+                n: *n,
+                path: p.clone(),
+                tag: tag.clone(),
+                exists: true,
+                recorded: rec.is_some(),
+                at: rec.and_then(|r| r.at).or_else(|| file_ms(p)),
+            }
+        })
+        .collect();
     for r in recorded {
         if !out.iter().any(|o| o.n == r.n && o.tag == r.tag) {
-            out.push(SavedOut { n: r.n, path: r.path.clone(), tag: r.tag.clone(), exists: std::path::Path::new(&r.path).is_file(), recorded: true, at: r.at.or_else(|| file_ms(&r.path)) });
+            out.push(SavedOut {
+                n: r.n,
+                path: r.path.clone(),
+                tag: r.tag.clone(),
+                exists: std::path::Path::new(&r.path).is_file(),
+                recorded: true,
+                at: r.at.or_else(|| file_ms(&r.path)),
+            });
         }
     }
-    out.sort_by(|a, b| a.n.cmp(&b.n).then(a.tag.cmp(&b.tag)).then(b.exists.cmp(&a.exists)).then(a.path.cmp(&b.path)));
+    out.sort_by(|a, b| {
+        a.n.cmp(&b.n)
+            .then(a.tag.cmp(&b.tag))
+            .then(b.exists.cmp(&a.exists))
+            .then(a.path.cmp(&b.path))
+    });
     out.dedup_by(|b, a| a.n == b.n && a.tag == b.tag);
     out
 }
 
 /// ไฟล์ภาพเฟรมของหนังเรื่องนี้ในโฟลเดอร์ (เลขเฟรม ส่วนต่อท้าย ที่อยู่)
 pub fn found_in(dir: &std::path::Path, stem: &str) -> Vec<(u32, String, String)> {
-    std::fs::read_dir(dir).into_iter().flatten().flatten()
-        .filter_map(|e| calc::parse_frame_tag_of(stem, &e.file_name().to_string_lossy()).map(|(n, t)| (n, t, e.path().to_string_lossy().to_string()))).collect()
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            calc::parse_frame_tag_of(stem, &e.file_name().to_string_lossy())
+                .map(|(n, t)| (n, t, e.path().to_string_lossy().to_string()))
+        })
+        .collect()
 }
 
 /// ภาพที่บันทึกแล้วของหนัง (แท็บเฟรมของเรื่อง 28.24.8) · id ว่าง = ไฟล์ที่ไม่อยู่บนชั้นวาง ดูจากโฟลเดอร์อย่างเดียว
 #[tauri::command]
-pub fn grab_saved(settings: State<'_, SettingsStore>, lib: State<'_, Arc<LibraryStore>>, movie: String, id: Option<String>) -> Result<Vec<SavedOut>, String> {
-    let fi = settings.current.lock().map_err(|_| "อ่านค่าตั้งไม่ได้")?.frame_img.clone();
+pub fn grab_saved(
+    settings: State<'_, SettingsStore>,
+    lib: State<'_, Arc<LibraryStore>>,
+    movie: String,
+    id: Option<String>,
+) -> Result<Vec<SavedOut>, String> {
+    let fi = settings
+        .current
+        .lock()
+        .map_err(|_| "อ่านค่าตั้งไม่ได้")?
+        .frame_img
+        .clone();
     let mp = std::path::Path::new(&movie);
     let dir = calc::save_dir(mp, fi.folder().as_deref());
-    let stem = mp.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let stem = mp
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
     let found = found_in(&dir, &stem);
-    let recorded = id.and_then(|id| lib.movies.lock().ok()?.iter().find(|m| m.id == id).map(|m| m.frames_saved.clone())).unwrap_or_default();
+    let recorded = id
+        .and_then(|id| {
+            lib.movies
+                .lock()
+                .ok()?
+                .iter()
+                .find(|m| m.id == id)
+                .map(|m| m.frames_saved.clone())
+        })
+        .unwrap_or_default();
     Ok(merge_saved(&recorded, &found))
 }
 
 /// โฟลเดอร์ที่เก็บภาพของหนังเรื่องนี้ตามค่าตั้งตอนนี้ (หน้าจอบอกในคำอธิบายปุ่ม)
 #[tauri::command]
 pub fn grab_dir(settings: State<'_, SettingsStore>, movie: String) -> Result<String, String> {
-    let fi = settings.current.lock().map_err(|_| "อ่านค่าตั้งไม่ได้")?.frame_img.clone();
-    Ok(calc::save_dir(std::path::Path::new(&movie), fi.folder().as_deref()).to_string_lossy().to_string())
+    let fi = settings
+        .current
+        .lock()
+        .map_err(|_| "อ่านค่าตั้งไม่ได้")?
+        .frame_img
+        .clone();
+    Ok(
+        calc::save_dir(std::path::Path::new(&movie), fi.folder().as_deref())
+            .to_string_lossy()
+            .to_string(),
+    )
 }
 
 #[cfg(test)]

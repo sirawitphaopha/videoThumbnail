@@ -1,6 +1,6 @@
 {
  "note": "คำเตือน clippy ไม่ซ้ำ รายไฟล์รายกฎ ห้ามเพิ่ม ทยอยเก็บจนเหลือศูนย์ (BUGS ข้อ 853) · node scripts/check-clippy.mjs --update",
- "total": 399,
+ "total": 387,
  "files": {
   "src/app/actlog.rs": {
    "clippy::redundant_closure_for_method_calls": 6,
@@ -263,7 +263,7 @@
    "clippy::assigning_clones": 1
   },
   "src/grab/save.rs": {
-   "clippy::map_unwrap_or": 3
+   "clippy::map_unwrap_or": 2
   },
   "src/grab/sheet.rs": {
    "clippy::map_unwrap_or": 1
@@ -334,7 +334,7 @@
    "clippy::map_unwrap_or": 1
   },
   "src/merge/run.rs": {
-   "clippy::map_unwrap_or": 6
+   "clippy::map_unwrap_or": 4
   },
   "src/merge/tracks.rs": {
    "clippy::map_unwrap_or": 1,
@@ -498,17 +498,13 @@
   },
   "src/subtitle/pgs/engines.rs": {
    "clippy::format_push_string": 3,
-   "clippy::map_unwrap_or": 3
+   "clippy::map_unwrap_or": 1
   },
   "src/subtitle/pgs/picture.rs": {
    "clippy::explicit_iter_loop": 1
   },
   "src/subtitle/pgs/preview.rs": {
    "clippy::map_unwrap_or": 1
-  },
-  "src/subtitle/pgs/segments.rs": {
-   "clippy::map_unwrap_or": 1,
-   "clippy::explicit_iter_loop": 1
   },
   "src/subtitle/pgs/sup.rs": {
    "clippy::explicit_iter_loop": 1,
@@ -583,7 +579,7 @@
    "clippy::map_unwrap_or": 2
   },
   "src/video/mpvwatch.rs": {
-   "clippy::map_unwrap_or": 6
+   "clippy::map_unwrap_or": 1
   },
   "src/video/vidframes.rs": {
    "clippy::redundant_closure_for_method_calls": 1

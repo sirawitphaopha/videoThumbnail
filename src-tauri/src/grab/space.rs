@@ -27,8 +27,13 @@ pub fn need_of(frames: u32, w: u32, h: u32, deep: bool) -> u64 {
 pub fn existing_dir(p: &Path) -> PathBuf {
     let mut cur = p.to_path_buf();
     loop {
-        if cur.is_dir() { return cur; }
-        match cur.parent() { Some(x) if !x.as_os_str().is_empty() => cur = x.to_path_buf(), _ => return p.to_path_buf() }
+        if cur.is_dir() {
+            return cur;
+        }
+        match cur.parent() {
+            Some(x) if !x.as_os_str().is_empty() => cur = x.to_path_buf(),
+            _ => return p.to_path_buf(),
+        }
     }
 }
 
@@ -46,21 +51,45 @@ pub struct SpaceOut {
 }
 
 pub fn judge(need: u64, free: u64, dir: &Path) -> SpaceOut {
-    SpaceOut { ok: free >= need, need, free, drive: crate::app::outfile::drive_letter(dir), dir: dir.to_string_lossy().to_string() }
+    SpaceOut {
+        ok: free >= need,
+        need,
+        free,
+        drive: crate::app::outfile::drive_letter(dir),
+        dir: dir.to_string_lossy().to_string(),
+    }
 }
 
 /// ที่ว่างพอไหม · target "cache" แคชภาพเต็มของหน้าเฟรม (frames ภาพในหน้าต่างแคช) · "save" โฟลเดอร์ที่เก็บภาพของหนัง movie (frames ภาพที่จะบันทึก)
 #[tauri::command]
-pub fn grab_space(app: AppHandle, target: String, movie: Option<String>, frames: u32, w: u32, h: u32, deep: bool) -> Result<SpaceOut, String> {
+pub fn grab_space(
+    app: AppHandle,
+    target: String,
+    movie: Option<String>,
+    frames: u32,
+    w: u32,
+    h: u32,
+    deep: bool,
+) -> Result<SpaceOut, String> {
     let dir = if target == "save" {
-        let fi = app.state::<crate::app::store::SettingsStore>().current.lock().map_err(|_| "อ่านค่าตั้งไม่ได้")?.frame_img.clone();
+        let fi = app
+            .state::<crate::app::store::SettingsStore>()
+            .current
+            .lock()
+            .map_err(|_| "อ่านค่าตั้งไม่ได้")?
+            .frame_img
+            .clone();
         let m = movie.ok_or("ไม่ได้บอกไฟล์หนัง")?;
         calc::save_dir(Path::new(&m), fi.folder().as_deref())
     } else {
         super::full::cache_root(&app)?
     };
     let at = existing_dir(&dir);
-    Ok(judge(need_of(frames, w, h, deep), crate::app::outfile::free_space(&at), &dir))
+    Ok(judge(
+        need_of(frames, w, h, deep),
+        crate::app::outfile::free_space(&at),
+        &dir,
+    ))
 }
 
 #[cfg(test)]

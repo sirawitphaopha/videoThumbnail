@@ -12,8 +12,8 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::AppHandle;
+use tauri::ipc::{Channel, InvokeResponseBody};
 
 use crate::app::tools::tools_dir;
 
@@ -25,13 +25,32 @@ pub fn play_args(movie: &str, ss: f64, h: u32) -> Vec<String> {
     let h = (h.clamp(90, 1080) / 2) * 2;
     let s = |x: &str| x.to_string();
     vec![
-        s("-v"), s("error"), s("-nostdin"),
-        s("-ss"), format!("{:.6}", ss.max(0.0)),
-        s("-readrate"), s("1"), s("-readrate_initial_burst"), s("2"),
-        s("-i"), s(movie),
-        s("-map"), s("0:V:0"), s("-an"), s("-sn"), s("-dn"), s("-fps_mode"), s("passthrough"),
-        s("-vf"), format!("scale=-2:{h}"),
-        s("-f"), s("image2pipe"), s("-c:v"), s("mjpeg"), s("-q:v"), s("5"),
+        s("-v"),
+        s("error"),
+        s("-nostdin"),
+        s("-ss"),
+        format!("{:.6}", ss.max(0.0)),
+        s("-readrate"),
+        s("1"),
+        s("-readrate_initial_burst"),
+        s("2"),
+        s("-i"),
+        s(movie),
+        s("-map"),
+        s("0:V:0"),
+        s("-an"),
+        s("-sn"),
+        s("-dn"),
+        s("-fps_mode"),
+        s("passthrough"),
+        s("-vf"),
+        format!("scale=-2:{h}"),
+        s("-f"),
+        s("image2pipe"),
+        s("-c:v"),
+        s("mjpeg"),
+        s("-q:v"),
+        s("5"),
         s("pipe:1"),
     ]
 }
@@ -39,42 +58,71 @@ pub fn play_args(movie: &str, ss: f64, h: u32) -> Vec<String> {
 /// ภาพ JPEG ที่ครบแล้วในก้อนที่อ่านมา · คืนรายการภาพกับจำนวนไบต์ที่ใช้ไป (ที่เหลือคือภาพที่ยังมาไม่ครบ)
 fn take_jpegs(b: &[u8]) -> (Vec<Vec<u8>>, usize) {
     let v = crate::video::vidframes::split_jpegs(b);
-    let used = v.last().map(|s| s.as_ptr() as usize + s.len() - b.as_ptr() as usize).unwrap_or(0);
+    let used = v
+        .last()
+        .map(|s| s.as_ptr() as usize + s.len() - b.as_ptr() as usize)
+        .unwrap_or(0);
     (v.into_iter().map(|x| x.to_vec()).collect(), used)
 }
 
 /// เล่นภาพตั้งแต่ ss วินาที · ส่งทีละเฟรม (ไบต์ JPEG) เข้า out ตามลำดับจนจบเรื่องหรือถูกหยุด
 #[tauri::command]
-pub async fn vid_play(app: AppHandle, movie: String, ss: f64, h: u32, out: Channel<InvokeResponseBody>) -> Result<(), String> {
+pub async fn vid_play(
+    app: AppHandle,
+    movie: String,
+    ss: f64,
+    h: u32,
+    out: Channel<InvokeResponseBody>,
+) -> Result<(), String> {
     let tools = tools_dir(&app)?;
     let my = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
-        if !PathBuf::from(&movie).exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string()); }
+        if !PathBuf::from(&movie).exists() {
+            return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string());
+        }
         // เล่นภาพทันที คืนความสำคัญปกติ ไม่ให้ภาพสะดุดตอนเครื่องมีงานอื่น (BUGS ข้อ 196.2)
         let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", play_args(&movie, ss, h))
             .creation_flags(crate::app::tools::CREATE_NO_WINDOW)
-            .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
         let mut stdout = child.stdout.take().ok_or("อ่านภาพจาก ffmpeg ไม่ได้")?;
         let mut chunk = vec![0u8; 256 * 1024];
         let mut buf: Vec<u8> = Vec::new();
         let mut sent = 0usize;
         loop {
-            if GEN.load(Ordering::SeqCst) != my { let _ = child.kill(); let _ = child.wait(); return Ok(()); }
-            let n = match stdout.read(&mut chunk) { Ok(0) | Err(_) => break, Ok(n) => n };
+            if GEN.load(Ordering::SeqCst) != my {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Ok(());
+            }
+            let n = match stdout.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => n,
+            };
             buf.extend_from_slice(&chunk[..n]);
             let (imgs, used) = take_jpegs(&buf);
             buf.drain(..used);
             for img in imgs {
                 // หน้าจอปิดหรือโหลดใหม่ ส่งไม่ได้ ปิด ffmpeg
-                if out.send(InvokeResponseBody::Raw(img)).is_err() { let _ = child.kill(); let _ = child.wait(); return Ok(()); }
+                if out.send(InvokeResponseBody::Raw(img)).is_err() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Ok(());
+                }
                 sent += 1;
             }
         }
         let _ = child.wait();
-        if GEN.load(Ordering::SeqCst) == my && sent == 0 { return Err("อ่านภาพจากไฟล์หนังไม่ได้".into()); }
+        if GEN.load(Ordering::SeqCst) == my && sent == 0 {
+            return Err("อ่านภาพจากไฟล์หนังไม่ได้".into());
+        }
         Ok(())
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// หยุดเล่น · ffmpeg ที่กำลังอ่านภาพปิดเองในก้อนถัดไป

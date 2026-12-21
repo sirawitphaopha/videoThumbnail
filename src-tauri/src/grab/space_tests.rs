@@ -36,7 +36,14 @@ fn nearest_existing_folder() {
 
 #[test]
 fn cache_dir_must_be_full_path() {
-    let f = |d: &str| crate::grab::FrameImg { cache_dir: d.into(), ..Default::default() }.sanitized().cache_dir;
+    let f = |d: &str| {
+        crate::grab::FrameImg {
+            cache_dir: d.into(),
+            ..Default::default()
+        }
+        .sanitized()
+        .cache_dir
+    };
     assert_eq!(f("D:\\แคช"), "D:\\แคช");
     assert_eq!(f(" E:/cache "), "E:/cache");
     assert_eq!(f("\\\\nas\\share"), "\\\\nas\\share");
@@ -44,11 +51,27 @@ fn cache_dir_must_be_full_path() {
     assert_eq!(f("D:"), "");
     assert_eq!(f("D:\\a\\..\\b"), "");
     // ค่าตั้งเก่าไม่มีช่องนี้ อ่านได้เป็นว่าง
-    let old: crate::grab::FrameImg = serde_json::from_str(r#"{"format":"png","quality":92,"dirMode":"beside","dir":""}"#).unwrap();
+    let old: crate::grab::FrameImg =
+        serde_json::from_str(r#"{"format":"png","quality":92,"dirMode":"beside","dir":""}"#)
+            .unwrap();
     assert_eq!(old.cache_dir, "");
     assert!(old.hdr_pick.is_empty());
     // คำตอบ HDR รับแค่ heic กับ sdr
-    let f = crate::grab::FrameImg { hdr_pick: [("m1".to_string(), "heic".to_string()), ("m2".to_string(), "sdr".to_string()), ("m3".to_string(), "x".to_string())].into(), ..Default::default() }.sanitized();
+    let f = crate::grab::FrameImg {
+        hdr_pick: [
+            ("m1".to_string(), "heic".to_string()),
+            ("m2".to_string(), "sdr".to_string()),
+            ("m3".to_string(), "x".to_string()),
+        ]
+        .into(),
+        ..Default::default()
+    }
+    .sanitized();
     assert_eq!(f.hdr_pick.len(), 2);
-    assert!(!serde_json::to_string(&crate::grab::FrameImg::default()).unwrap().contains("hdrPick"), "ไม่มีคำตอบไม่เขียนช่องนี้");
+    assert!(
+        !serde_json::to_string(&crate::grab::FrameImg::default())
+            .unwrap()
+            .contains("hdrPick"),
+        "ไม่มีคำตอบไม่เขียนช่องนี้"
+    );
 }

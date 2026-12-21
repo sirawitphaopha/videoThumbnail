@@ -2,7 +2,9 @@
 use super::*;
 
 fn img(v: u8) -> Source {
-    Source { img: RgbImage::from_pixel(2, 3, image::Rgb([v, v, v])) }
+    Source {
+        img: RgbImage::from_pixel(2, 3, image::Rgb([v, v, v])),
+    }
 }
 
 /// มีรูปที่กดใช้ เปิดรูปใหม่แล้วยกเลิก ต้องได้รูปเดิม ไบต์เดิม และภาพตัวอย่างเดิมคืน
@@ -12,7 +14,11 @@ fn cancel_after_open_restores_chosen() {
     let dir = std::env::temp_dir().join(format!("poster-prev-{}", std::process::id()));
     // ลบโฟลเดอร์ชั่วคราวแม้เทสล้มกลางทาง (BUGS ข้อ 601.5)
     struct Gone(PathBuf);
-    impl Drop for Gone { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
     let _gone = Gone(dir.clone());
     std::fs::create_dir_all(&dir).unwrap();
     let (old_prev, new_prev) = (dir.join("old.jpg"), dir.join("new.jpg"));
@@ -24,11 +30,24 @@ fn cancel_after_open_restores_chosen() {
     // เปิดรูปใหม่ (ลำดับเดียวกับ poster_open)
     st.open_source(img(200));
     st.keep_preview("src", new_prev.clone());
-    assert!(st.chosen.lock().unwrap().is_none(), "เปิดรูปใหม่แล้วยังไม่มีรูปที่กดใช้");
+    assert!(
+        st.chosen.lock().unwrap().is_none(),
+        "เปิดรูปใหม่แล้วยังไม่มีรูปที่กดใช้"
+    );
     assert!(old_prev.exists(), "ภาพตัวอย่างของรูปเดิมต้องยังอยู่ ไว้คืนหน้าครอป");
     assert!(st.restore_prev());
     assert_eq!(st.chosen.lock().unwrap().as_ref().unwrap().0, vec![1, 2, 3]);
-    assert_eq!(st.source.lock().unwrap().as_ref().unwrap().img.get_pixel(0, 0).0, [10, 10, 10]);
+    assert_eq!(
+        st.source
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .img
+            .get_pixel(0, 0)
+            .0,
+        [10, 10, 10]
+    );
     assert_eq!(st.previews.lock().unwrap().get("src"), Some(&old_prev));
     assert!(!new_prev.exists(), "ภาพตัวอย่างของรูปที่ยกเลิกถูกลบ");
     assert!(!st.restore_prev(), "คืนแล้วไม่มีอะไรให้คืนซ้ำ");
@@ -45,7 +64,17 @@ fn second_open_keeps_last_chosen() {
     st.open_source(img(90));
     assert!(st.restore_prev());
     assert_eq!(st.chosen.lock().unwrap().as_ref().unwrap().0, vec![9]);
-    assert_eq!(st.source.lock().unwrap().as_ref().unwrap().img.get_pixel(0, 0).0, [10, 10, 10]);
+    assert_eq!(
+        st.source
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .img
+            .get_pixel(0, 0)
+            .0,
+        [10, 10, 10]
+    );
 }
 
 /// ไม่มีรูปที่กดใช้ก่อนเปิด ยกเลิกแล้วไม่มีอะไรให้คืน · ล้างรูปแล้วของที่จำไว้หายด้วย
@@ -73,7 +102,9 @@ fn open_never_leaves_slot_empty() {
         s.spawn(|| {
             while !done.load(std::sync::atomic::Ordering::Relaxed) {
                 let _cache = st.rendered.lock().unwrap();
-                if st.source.lock().unwrap().is_none() { empty.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+                if st.source.lock().unwrap().is_none() {
+                    empty.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
             }
         });
         for i in 0..2000u32 {
@@ -82,19 +113,32 @@ fn open_never_leaves_slot_empty() {
         }
         done.store(true, std::sync::atomic::Ordering::Relaxed);
     });
-    assert_eq!(empty.load(std::sync::atomic::Ordering::Relaxed), 0, "คำสั่งทำรูปเห็นช่องรูปว่าง");
+    assert_eq!(
+        empty.load(std::sync::atomic::Ordering::Relaxed),
+        0,
+        "คำสั่งทำรูปเห็นช่องรูปว่าง"
+    );
 }
 
 /// AUDIT 2026-12-12 ข้อ 38 39 · mkvpropedit ไม่ถูกตัดที่ 5 นาที · ธงกำลังใส่โปสเตอร์ใช้ตัวที่คืนเองตอนพัง
 /// ทั้งสองต้องเปิดโปรแกรมกับไฟล์จริงถึงจะเห็น ตรวจที่ซอร์ส แก้กลับแบบเดิมแล้วเทสนี้แดง
 #[test]
 fn propedit_not_cut_and_flag_released() {
-    assert!(PROPEDIT_LIMIT >= std::time::Duration::from_secs(3600), "เวลารอต้องไม่ต่ำกว่า 1 ชั่วโมง");
+    assert!(
+        PROPEDIT_LIMIT >= std::time::Duration::from_secs(3600),
+        "เวลารอต้องไม่ต่ำกว่า 1 ชั่วโมง"
+    );
     let apply = include_str!("apply_cover.rs");
-    assert!(apply.contains("run_tool_timeout(&d.tools, \"mkvpropedit\", &args, PROPEDIT_LIMIT)"), "mkvpropedit ใช้ PROPEDIT_LIMIT");
+    assert!(
+        apply.contains("run_tool_timeout(&d.tools, \"mkvpropedit\", &args, PROPEDIT_LIMIT)"),
+        "mkvpropedit ใช้ PROPEDIT_LIMIT"
+    );
     assert!(!apply.contains("Duration::from_secs(300)"), "ไม่มีตัวตัด 5 นาที");
     let m = include_str!("mod.rs");
     let at = m.find("pub async fn poster_apply").unwrap();
     let body = &m[at..at + m[at..].find("\n}").unwrap()];
-    assert!(body.contains("Running::take(&st.running)") && !body.contains("st.running.store(false"), "{body}");
+    assert!(
+        body.contains("Running::take(&st.running)") && !body.contains("st.running.store(false"),
+        "{body}"
+    );
 }

@@ -176,7 +176,7 @@
    "allowFile": 2,
    "allowLine": 0
   },
-  "grab/save.rs": {
+  "grab/save_img.rs": {
    "unwrap": 0,
    "expect": 0,
    "unsafe": 0,
@@ -519,14 +519,21 @@
    "allowFile": 0,
    "allowLine": 1
   },
-  "subtitle/pgs/picture.rs": {
-   "unwrap": 7,
+  "subtitle/pgs/picture_palette.rs": {
+   "unwrap": 6,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,
    "allowLine": 0
   },
-  "subtitle/pgs/segments.rs": {
+  "subtitle/pgs/picture.rs": {
+   "unwrap": 1,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 1,
+   "allowLine": 0
+  },
+  "subtitle/pgs/segments_prep.rs": {
    "unwrap": 1,
    "expect": 0,
    "unsafe": 0,

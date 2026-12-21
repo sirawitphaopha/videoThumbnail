@@ -1,7 +1,7 @@
 //! จำรูปที่กดใช้ไว้ก่อนเปิดรูปใหม่ ยกเลิกหน้าครอปของรูปใหม่แล้วคืน (AUDIT ข้อ 42)
 //! แยกจาก mod.rs ตามเกณฑ์ไฟล์ยาว 450 บรรทัด
-use crate::app::lock::LockExt;
 use super::*;
+use crate::app::lock::LockExt;
 
 /// รูปเดิม ไบต์ที่กดใช้ และไฟล์ภาพตัวอย่างของหน้าครอปเดิม
 pub(super) struct Prev {
@@ -14,9 +14,10 @@ impl PosterState {
     /// ทิ้งรูปที่จำไว้คืน พร้อมลบภาพตัวอย่างของมัน
     pub(super) fn drop_prev(&self) {
         if let Some(p) = self.prev.lock_or_recover().take()
-            && let Some(f) = p.src_preview {
-                let _ = std::fs::remove_file(f);
-            }
+            && let Some(f) = p.src_preview
+        {
+            let _ = std::fs::remove_file(f);
+        }
     }
     /// ใส่รูปที่เปิดใหม่ลงช่องของหน้าใส่โปสเตอร์ แล้วจำรูปเดิมไว้คืน
     /// สลับทีเดียวใต้กุญแจของรูปที่ทำแล้ว ลำดับกุญแจเดียวกับ poster_render (rendered แล้ว source) คำสั่งทำรูปที่วิ่งอยู่จึงเห็นรูปเดิมหรือรูปใหม่เสมอ
@@ -38,12 +39,18 @@ impl PosterState {
         if let (Some(chosen), Some(source)) = (chosen, old) {
             self.drop_prev();
             let src_preview = self.previews.lock_or_recover().remove("src");
-            *self.prev.lock_or_recover() = Some(Prev { source, chosen, src_preview });
+            *self.prev.lock_or_recover() = Some(Prev {
+                source,
+                chosen,
+                src_preview,
+            });
         }
     }
     /// คืนรูปที่จำไว้ · ไม่มีอะไรให้คืนตอบ false
     pub(super) fn restore_prev(&self) -> bool {
-        let Some(p) = self.prev.lock_or_recover().take() else { return false };
+        let Some(p) = self.prev.lock_or_recover().take() else {
+            return false;
+        };
         *self.rendered.lock_or_recover() = None;
         *self.source.lock_or_recover() = Some(p.source);
         *self.chosen.lock_or_recover() = Some(p.chosen);

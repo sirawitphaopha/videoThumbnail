@@ -6,7 +6,10 @@
 //! MPC-HC MPC-BE  /dub /sub · ใส่ดีเลย์จากคำสั่งไม่ได้
 //! PotPlayer  /sub= (ไฟล์เดียว) · ใส่เสียงแยกกับดีเลย์จากคำสั่งไม่ได้
 //! โปรแกรมหลักของ Windows (ภาพยนตร์และทีวี) รับไฟล์แยกไม่ได้ เปิดได้เฉพาะหนัง
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+#![allow(
+    clippy::unwrap_used,
+    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
+)]
 
 use crate::app::library::LibraryStore;
 use serde::{Deserialize, Serialize};
@@ -44,7 +47,20 @@ pub struct PlayPlan {
 
 /// ISO 639-2 เป็นรหัสสองตัวที่ mpv VLC ใช้เลือกแทร็กตามภาษา · ไม่รู้จักส่งตามเดิม
 fn lang2(l: &str) -> String {
-    match l { "tha" => "th", "eng" => "en", "jpn" => "ja", "kor" => "ko", "chi" | "zho" => "zh", "fre" | "fra" => "fr", "ger" | "deu" => "de", "spa" => "es", "ita" => "it", "rus" => "ru", _ => l }.to_string()
+    match l {
+        "tha" => "th",
+        "eng" => "en",
+        "jpn" => "ja",
+        "kor" => "ko",
+        "chi" | "zho" => "zh",
+        "fre" | "fra" => "fr",
+        "ger" | "deu" => "de",
+        "spa" => "es",
+        "ita" => "it",
+        "rus" => "ru",
+        _ => l,
+    }
+    .to_string()
 }
 
 fn secs(ms: i64) -> String {
@@ -54,58 +70,156 @@ fn secs(ms: i64) -> String {
 }
 
 /// อาร์กิวเมนต์ของโปรแกรมเล่นแต่ละตัว · None = โปรแกรมนี้รับไฟล์แยกไม่ได้เลย · notes = สิ่งที่ทำไม่ได้
-pub fn player_args(player: Option<&Path>, movie: &Path, pairs: &[Pair]) -> (Option<Vec<OsString>>, Vec<String>) {
-    let name = player.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+pub fn player_args(
+    player: Option<&Path>,
+    movie: &Path,
+    pairs: &[Pair],
+) -> (Option<Vec<OsString>>, Vec<String>) {
+    let name = player
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
     let audio: Vec<&Pair> = pairs.iter().filter(|p| p.kind == "audio").collect();
     let subs: Vec<&Pair> = pairs.iter().filter(|p| p.kind == "subtitle").collect();
     let mut notes = Vec::new();
     let mut a: Vec<OsString> = vec![movie.into()];
     if name.contains("mpv") {
-        for p in &audio { a.push(format!("--audio-file={}", p.path).into()); }
-        for p in &subs { a.push(format!("--sub-file={}", p.path).into()); }
+        for p in &audio {
+            a.push(format!("--audio-file={}", p.path).into());
+        }
+        for p in &subs {
+            a.push(format!("--sub-file={}", p.path).into());
+        }
         if let Some(p) = audio.first() {
-            if p.delay != 0 { a.push(format!("--audio-delay={}", secs(p.delay)).into()); }
-            if !p.lang.is_empty() { a.push(format!("--alang={}", lang2(&p.lang)).into()); }
+            if p.delay != 0 {
+                a.push(format!("--audio-delay={}", secs(p.delay)).into());
+            }
+            if !p.lang.is_empty() {
+                a.push(format!("--alang={}", lang2(&p.lang)).into());
+            }
         }
         if let Some(p) = subs.first() {
-            if p.delay != 0 { a.push(format!("--sub-delay={}", secs(p.delay)).into()); }
-            if !p.lang.is_empty() { a.push(format!("--slang={}", lang2(&p.lang)).into()); }
+            if p.delay != 0 {
+                a.push(format!("--sub-delay={}", secs(p.delay)).into());
+            }
+            if !p.lang.is_empty() {
+                a.push(format!("--slang={}", lang2(&p.lang)).into());
+            }
         }
-        if audio.iter().skip(1).any(|p| p.delay != audio[0].delay) || subs.iter().skip(1).any(|p| p.delay != subs[0].delay) {
+        if audio.iter().skip(1).any(|p| p.delay != audio[0].delay)
+            || subs.iter().skip(1).any(|p| p.delay != subs[0].delay)
+        {
             notes.push("mpv ใส่ดีเลย์ได้ค่าเดียวต่อชนิด ใช้ของไฟล์แรก".into());
         }
-        if audio.first().is_some_and(|p| p.delay != 0) { notes.push("ดีเลย์เสียงของ mpv ใช้กับทุกเสียง สลับไปเสียงเดิมของหนังในโปรแกรมเล่นจะเลื่อนตามด้วย".into()); }
+        if audio.first().is_some_and(|p| p.delay != 0) {
+            notes.push(
+                "ดีเลย์เสียงของ mpv ใช้กับทุกเสียง สลับไปเสียงเดิมของหนังในโปรแกรมเล่นจะเลื่อนตามด้วย".into(),
+            );
+        }
     } else if name.contains("vlc") {
-        if !audio.is_empty() { a.push(format!("--input-slave={}", audio.iter().map(|p| p.path.as_str()).collect::<Vec<_>>().join("#")).into()); }
-        if let Some(p) = subs.first() { a.push(format!("--sub-file={}", p.path).into()); }
-        if let Some(p) = audio.first() {
-            if p.delay != 0 { a.push(format!("--audio-desync={}", p.delay).into()); }
-            if !p.lang.is_empty() { a.push(format!("--audio-language={}", lang2(&p.lang)).into()); }
+        if !audio.is_empty() {
+            a.push(
+                format!(
+                    "--input-slave={}",
+                    audio
+                        .iter()
+                        .map(|p| p.path.as_str())
+                        .collect::<Vec<_>>()
+                        .join("#")
+                )
+                .into(),
+            );
         }
         if let Some(p) = subs.first() {
-            if p.delay != 0 { a.push(format!("--sub-delay={}", (p.delay as f64 / 100.0).round() as i64).into()); }
-            if !p.lang.is_empty() { a.push(format!("--sub-language={}", lang2(&p.lang)).into()); }
+            a.push(format!("--sub-file={}", p.path).into());
         }
-        if subs.len() > 1 { notes.push("VLC ใส่ซับจากคำสั่งได้ไฟล์เดียว ส่งไฟล์แรก".into()); }
-        if audio.iter().skip(1).any(|p| p.delay != audio[0].delay) { notes.push("VLC ใส่ดีเลย์เสียงได้ค่าเดียว ใช้ของไฟล์แรก".into()); }
-        if audio.first().is_some_and(|p| p.delay != 0) { notes.push("ดีเลย์เสียงของ VLC ใช้กับทุกเสียง สลับไปเสียงเดิมของหนังในโปรแกรมเล่นจะเลื่อนตามด้วย".into()); }
+        if let Some(p) = audio.first() {
+            if p.delay != 0 {
+                a.push(format!("--audio-desync={}", p.delay).into());
+            }
+            if !p.lang.is_empty() {
+                a.push(format!("--audio-language={}", lang2(&p.lang)).into());
+            }
+        }
+        if let Some(p) = subs.first() {
+            if p.delay != 0 {
+                a.push(format!("--sub-delay={}", (p.delay as f64 / 100.0).round() as i64).into());
+            }
+            if !p.lang.is_empty() {
+                a.push(format!("--sub-language={}", lang2(&p.lang)).into());
+            }
+        }
+        if subs.len() > 1 {
+            notes.push("VLC ใส่ซับจากคำสั่งได้ไฟล์เดียว ส่งไฟล์แรก".into());
+        }
+        if audio.iter().skip(1).any(|p| p.delay != audio[0].delay) {
+            notes.push("VLC ใส่ดีเลย์เสียงได้ค่าเดียว ใช้ของไฟล์แรก".into());
+        }
+        if audio.first().is_some_and(|p| p.delay != 0) {
+            notes.push(
+                "ดีเลย์เสียงของ VLC ใช้กับทุกเสียง สลับไปเสียงเดิมของหนังในโปรแกรมเล่นจะเลื่อนตามด้วย".into(),
+            );
+        }
         // VLC ใช้ # คั่นไฟล์ใน --input-slave ที่อยู่ที่มี # จะขาด (ผู้ช่วยตรวจขั้น 10 ข้อ 17)
-        if audio.iter().any(|p| p.path.contains('#')) { notes.push("ที่อยู่ไฟล์เสียงมีเครื่องหมาย # VLC อ่านไม่ได้ ย้ายไฟล์ไปโฟลเดอร์ที่ชื่อไม่มี # หรือใช้โปรแกรมเล่นอื่น".into()); }
+        if audio.iter().any(|p| p.path.contains('#')) {
+            notes.push(
+                "ที่อยู่ไฟล์เสียงมีเครื่องหมาย # VLC อ่านไม่ได้ ย้ายไฟล์ไปโฟลเดอร์ที่ชื่อไม่มี # หรือใช้โปรแกรมเล่นอื่น"
+                    .into(),
+            );
+        }
     } else if name.contains("mpc-hc") || name.contains("mpc-be") {
-        for p in &audio { a.push("/dub".into()); a.push((&p.path).into()); }
-        for p in &subs { a.push("/sub".into()); a.push((&p.path).into()); }
+        for p in &audio {
+            a.push("/dub".into());
+            a.push((&p.path).into());
+        }
+        for p in &subs {
+            a.push("/sub".into());
+            a.push((&p.path).into());
+        }
         if pairs.iter().any(|p| p.delay != 0) {
-            let who = if name.contains("mpc-be") { "MPC-BE" } else { "MPC-HC" };
-            notes.push(format!("{who} ใส่ดีเลย์จากคำสั่งไม่ได้ ตั้งเองในโปรแกรมเล่น ({})", pairs.iter().filter(|p| p.delay != 0).map(|p| format!("{} {}{} ms", if p.kind == "audio" { "เสียง" } else { "ซับ" }, if p.delay < 0 { "−" } else { "+" }, p.delay.abs())).collect::<Vec<_>>().join(", ")));
+            let who = if name.contains("mpc-be") {
+                "MPC-BE"
+            } else {
+                "MPC-HC"
+            };
+            notes.push(format!(
+                "{who} ใส่ดีเลย์จากคำสั่งไม่ได้ ตั้งเองในโปรแกรมเล่น ({})",
+                pairs
+                    .iter()
+                    .filter(|p| p.delay != 0)
+                    .map(|p| format!(
+                        "{} {}{} ms",
+                        if p.kind == "audio" {
+                            "เสียง"
+                        } else {
+                            "ซับ"
+                        },
+                        if p.delay < 0 { "−" } else { "+" },
+                        p.delay.abs()
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
         }
     } else if name.contains("potplayer") {
-        if let Some(p) = subs.first() { a.push(format!("/sub={}", p.path).into()); }
-        if !audio.is_empty() { notes.push("PotPlayer ใส่เสียงแยกจากคำสั่งไม่ได้ เปิดได้เฉพาะหนังกับซับ".into()); }
-        if subs.len() > 1 { notes.push("PotPlayer ใส่ซับจากคำสั่งได้ไฟล์เดียว ส่งไฟล์แรก".into()); }
-        if pairs.iter().any(|p| p.delay != 0) { notes.push("PotPlayer ใส่ดีเลย์จากคำสั่งไม่ได้ ตั้งเองในโปรแกรมเล่น".into()); }
+        if let Some(p) = subs.first() {
+            a.push(format!("/sub={}", p.path).into());
+        }
+        if !audio.is_empty() {
+            notes.push("PotPlayer ใส่เสียงแยกจากคำสั่งไม่ได้ เปิดได้เฉพาะหนังกับซับ".into());
+        }
+        if subs.len() > 1 {
+            notes.push("PotPlayer ใส่ซับจากคำสั่งได้ไฟล์เดียว ส่งไฟล์แรก".into());
+        }
+        if pairs.iter().any(|p| p.delay != 0) {
+            notes.push("PotPlayer ใส่ดีเลย์จากคำสั่งไม่ได้ ตั้งเองในโปรแกรมเล่น".into());
+        }
     } else if player.is_some() {
         // โปรแกรมเล่นที่ตั้งไว้แต่ไม่รู้จัก เปิดหนังด้วยโปรแกรมนั้น ส่งแค่ไฟล์หนัง (ผู้ช่วยตรวจขั้น 10 ข้อ 16 · เดิมเปิดโปรแกรมหลักของ Windows แทน)
-        let who = player.and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let who = player
+            .and_then(|p| p.file_stem())
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
         notes.push(format!("โปรแกรมไม่รู้วิธีส่งเสียงกับซับแยกให้ {who} เปิดได้เฉพาะหนัง  ถ้าอยากได้ไฟล์ที่จับคู่ด้วย ให้เลือก VLC MPC-HC PotPlayer หรือ mpv ในหน้าตั้งค่า"));
         return (Some(a), notes);
     } else {
@@ -118,21 +232,45 @@ pub fn player_args(player: Option<&Path>, movie: &Path, pairs: &[Pair]) -> (Opti
 /// จำนวนไฟล์ที่จับคู่ที่อยู่ในคำสั่งเปิดจริง · VLC กับ PotPlayer รับซับได้ไฟล์เดียว PotPlayer ไม่รับเสียงแยก
 /// (AUDIT 2026-12-12 ข้อ 42 · เดิมนับทุกไฟล์ที่เจอเมื่อคำสั่งมีมากกว่าไฟล์หนัง จอบอกส่ง 3 ไฟล์ทั้งที่ส่งไปไฟล์เดียว)
 pub fn sent_count(args: &[OsString], found: &[Pair]) -> usize {
-    found.iter().filter(|p| args.iter().skip(1).any(|a| a.to_string_lossy().contains(p.path.as_str()))).count()
+    found
+        .iter()
+        .filter(|p| {
+            args.iter()
+                .skip(1)
+                .any(|a| a.to_string_lossy().contains(p.path.as_str()))
+        })
+        .count()
 }
 
 fn quote(a: &OsString) -> String {
     let s = a.to_string_lossy();
-    if s.contains([' ', '(', ')']) { format!("\"{s}\"") } else { s.to_string() }
+    if s.contains([' ', '(', ')']) {
+        format!("\"{s}\"")
+    } else {
+        s.to_string()
+    }
 }
 
 /// บันทึกการจับคู่ของหนังหนึ่งเรื่อง (แทนของเดิมทั้งชุด) · ว่าง = เลิกจับคู่
 #[tauri::command]
-pub fn pair_set(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, movie: String, pairs: Vec<Pair>) -> Result<crate::app::library::Movie, String> {
+pub fn pair_set(
+    app: AppHandle,
+    lib: State<'_, Arc<LibraryStore>>,
+    movie: String,
+    pairs: Vec<Pair>,
+) -> Result<crate::app::library::Movie, String> {
     let key = movie.to_lowercase();
-    let id = lib.movies.lock().unwrap().iter().find(|m| m.path.to_lowercase() == key).map(|m| m.id.clone())
+    let id = lib
+        .movies
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|m| m.path.to_lowercase() == key)
+        .map(|m| m.id.clone())
         .ok_or("หนังเรื่องนี้ไม่ได้อยู่บนชั้น เพิ่มโฟลเดอร์ของหนังในหน้าตั้งค่าก่อน")?;
-    let m = lib.update_movie(&id, |m| m.pairs = pairs).ok_or("หาหนังในคลังไม่เจอ")?;
+    let m = lib
+        .update_movie(&id, |m| m.pairs = pairs)
+        .ok_or("หาหนังในคลังไม่เจอ")?;
     lib.save()?;
     let _ = app.emit("movie-updated", &m);
     Ok(m)
@@ -146,38 +284,91 @@ pub fn pair_check(paths: Vec<String>) -> Vec<bool> {
 
 /// เปิดเล่นพร้อมไฟล์ที่จับคู่ · ไฟล์ที่หาไม่เจอไม่ส่ง บอกใน notes · dry (เฉพาะรุ่นทดสอบ) ไม่เปิด คืนคำสั่ง
 #[tauri::command]
-pub fn pair_play(app: AppHandle, lib: State<'_, Arc<LibraryStore>>, movie: String, dry: Option<bool>) -> Result<PlayPlan, String> {
+pub fn pair_play(
+    app: AppHandle,
+    lib: State<'_, Arc<LibraryStore>>,
+    movie: String,
+    dry: Option<bool>,
+) -> Result<PlayPlan, String> {
     let dry = cfg!(debug_assertions) && dry.unwrap_or(false);
     let key = movie.to_lowercase();
-    let m = lib.movies.lock().unwrap().iter().find(|m| m.path.to_lowercase() == key).cloned().ok_or("หาหนังในคลังไม่เจอ")?;
+    let m = lib
+        .movies
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|m| m.path.to_lowercase() == key)
+        .cloned()
+        .ok_or("หาหนังในคลังไม่เจอ")?;
     let file = PathBuf::from(&m.path);
-    if !file.exists() { return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".into()); }
+    if !file.exists() {
+        return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
+    }
     let mut notes = Vec::new();
-    let found: Vec<Pair> = m.pairs.iter().filter(|p| {
-        let ok = Path::new(&p.path).exists();
-        if !ok { notes.push(format!("หา{}ที่จับคู่ไม่เจอ {}  ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้าย", if p.kind == "audio" { "เสียง" } else { "ซับ" }, p.path)); }
-        ok
-    }).cloned().collect();
+    let found: Vec<Pair> = m
+        .pairs
+        .iter()
+        .filter(|p| {
+            let ok = Path::new(&p.path).exists();
+            if !ok {
+                notes.push(format!(
+                    "หา{}ที่จับคู่ไม่เจอ {}  ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้าย",
+                    if p.kind == "audio" {
+                        "เสียง"
+                    } else {
+                        "ซับ"
+                    },
+                    p.path
+                ));
+            }
+            ok
+        })
+        .cloned()
+        .collect();
     let player = crate::media::check::player_for(&app, &file)?;
     let (args, more) = player_args(player.as_deref(), &file, &found);
     notes.extend(more);
-    let name = player.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let name = player
+        .as_ref()
+        .and_then(|p| p.file_stem())
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
     let (cmd, sent) = match (&player, &args) {
-        (Some(exe), Some(a)) => (format!("{} {}", quote(&exe.clone().into_os_string()), a.iter().map(quote).collect::<Vec<_>>().join(" ")), sent_count(a, &found)),
+        (Some(exe), Some(a)) => (
+            format!(
+                "{} {}",
+                quote(&exe.clone().into_os_string()),
+                a.iter().map(quote).collect::<Vec<_>>().join(" ")
+            ),
+            sent_count(a, &found),
+        ),
         _ => (quote(&file.clone().into_os_string()), 0),
     };
     let mut opened = false;
     if !dry {
         match (&player, args) {
-            (Some(exe), Some(a)) => { std::process::Command::new(exe).args(a).spawn().map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}"))?; }
+            (Some(exe), Some(a)) => {
+                std::process::Command::new(exe)
+                    .args(a)
+                    .spawn()
+                    .map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}"))?;
+            }
             _ => {
                 use tauri_plugin_opener::OpenerExt;
-                app.opener().open_path(m.path.clone(), None::<&str>).map_err(|e| format!("เปิดเล่นไม่ได้: {e}"))?;
+                app.opener()
+                    .open_path(m.path.clone(), None::<&str>)
+                    .map_err(|e| format!("เปิดเล่นไม่ได้: {e}"))?;
             }
         }
         opened = true;
     }
-    Ok(PlayPlan { player: name, cmd, notes, sent, opened })
+    Ok(PlayPlan {
+        player: name,
+        cmd,
+        notes,
+        sent,
+        opened,
+    })
 }
 
 #[cfg(test)]

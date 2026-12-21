@@ -72,6 +72,9 @@ mod precheck;
 
 mod run;
 pub use run::*;
+/// ตัวช่วยของการทำไฟล์ใหม่ (แยกไฟล์ BUGS ข้อ 977.4)
+mod run_parts;
+pub use run_parts::*;
 
 mod convaudio;
 use convaudio::{ConvJob, convert_audio};

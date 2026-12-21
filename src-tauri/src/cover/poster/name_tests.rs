@@ -12,8 +12,14 @@ fn folder(tag: &str) -> PathBuf {
 #[test]
 fn no_name_uses_source_stem() {
     let src = Path::new("D:/หนัง/UX2gc.mp4");
-    assert_eq!(new_target(src, "mkv", None).unwrap(), Path::new("D:/หนัง/UX2gc.mkv"));
-    assert_eq!(new_target(src, "mp4", Some("UX2gc")).unwrap(), Path::new("D:/หนัง/UX2gc.mp4"));
+    assert_eq!(
+        new_target(src, "mkv", None).unwrap(),
+        Path::new("D:/หนัง/UX2gc.mkv")
+    );
+    assert_eq!(
+        new_target(src, "mp4", Some("UX2gc")).unwrap(),
+        Path::new("D:/หนัง/UX2gc.mp4")
+    );
 }
 
 #[test]
@@ -21,8 +27,18 @@ fn typed_name_keeps_folder_and_output_extension() {
     let d = folder("typed");
     let src = d.join("UX2gc.mp4");
     fs::write(&src, b"x").unwrap();
-    assert_eq!(new_target(&src, "mkv", Some("ดาวเหนือ (2023)")).unwrap(), d.join("ดาวเหนือ (2023).mkv"));
-    assert_eq!(poster_check_name(src.to_string_lossy().into(), "mkv".into(), "ดาวเหนือ (2023)".into()), None);
+    assert_eq!(
+        new_target(&src, "mkv", Some("ดาวเหนือ (2023)")).unwrap(),
+        d.join("ดาวเหนือ (2023).mkv")
+    );
+    assert_eq!(
+        poster_check_name(
+            src.to_string_lossy().into(),
+            "mkv".into(),
+            "ดาวเหนือ (2023)".into()
+        ),
+        None
+    );
 }
 
 #[test]
@@ -30,7 +46,9 @@ fn bad_names_refused() {
     let d = folder("bad");
     let src = d.join("a.mp4");
     fs::write(&src, b"x").unwrap();
-    let kind = |n: &str| poster_check_name(src.to_string_lossy().into(), "mkv".into(), n.into()).map(|p| p.kind);
+    let kind = |n: &str| {
+        poster_check_name(src.to_string_lossy().into(), "mkv".into(), n.into()).map(|p| p.kind)
+    };
     assert_eq!(kind(""), Some("empty"));
     assert_eq!(kind("a/b"), Some("chars"));
     assert_eq!(kind("..\\ออกนอกโฟลเดอร์"), Some("chars"));
@@ -41,17 +59,39 @@ fn bad_names_refused() {
 /// AUDIT 12 พ.ย. 2569 ข้อ 7 · ทิ้งแทร็กภาพที่ใส่ MP4 ไม่ได้แล้วไฟล์ใหม่ไม่เหลือภาพ ต้องปฏิเสธ · ทิ้งเสียงหรือซับที่ใส่ไม่ได้ยังทำต่อได้
 #[test]
 fn mp4_never_drops_all_video() {
-    let st = |index: u64, kind: &str, mp4: &str| StreamInfo { index, kind: kind.into(), codec: "x".into(), lang: None, mp4: mp4.into(), why: Some(format!("แทร็ก {index}")) };
-    let src = vec![st(0, "video", "no"), st(1, "audio", "ok"), st(2, "subtitle", "no")];
-    assert!(mp4_refusal(&src, &[]).is_some_and(|(t, _)| t == "ส่งออกเป็น MP4 ไม่ได้"), "ภาพใส่ไม่ได้ ห้ามส่งออก");
+    let st = |index: u64, kind: &str, mp4: &str| StreamInfo {
+        index,
+        kind: kind.into(),
+        codec: "x".into(),
+        lang: None,
+        mp4: mp4.into(),
+        why: Some(format!("แทร็ก {index}")),
+    };
+    let src = vec![
+        st(0, "video", "no"),
+        st(1, "audio", "ok"),
+        st(2, "subtitle", "no"),
+    ];
+    assert!(
+        mp4_refusal(&src, &[]).is_some_and(|(t, _)| t == "ส่งออกเป็น MP4 ไม่ได้"),
+        "ภาพใส่ไม่ได้ ห้ามส่งออก"
+    );
     let (t, d) = mp4_refusal(&src, &[0, 2]).expect("ทิ้งภาพแล้วไม่เหลือภาพ ต้องปฏิเสธ");
     assert_eq!(t, "ส่งออกเป็น MP4 ไม่ได้");
     assert!(d.iter().any(|x| x.contains("ไม่มีภาพ")), "{d:?}");
-    let ok = vec![st(0, "video", "ok"), st(1, "audio", "ok"), st(2, "subtitle", "no")];
+    let ok = vec![
+        st(0, "video", "ok"),
+        st(1, "audio", "ok"),
+        st(2, "subtitle", "no"),
+    ];
     assert!(mp4_refusal(&ok, &[]).is_some(), "ซับที่ใส่ไม่ได้ต้องได้รับอนุญาตก่อน");
     assert_eq!(mp4_refusal(&ok, &[2]), None, "ทิ้งซับที่ใส่ไม่ได้แล้วทำต่อได้");
     let audio_only = vec![st(0, "audio", "ok")];
-    assert_eq!(mp4_refusal(&audio_only, &[]), None, "ไฟล์เสียงล้วนไม่มีภาพมาแต่แรก ไม่เกี่ยว");
+    assert_eq!(
+        mp4_refusal(&audio_only, &[]),
+        None,
+        "ไฟล์เสียงล้วนไม่มีภาพมาแต่แรก ไม่เกี่ยว"
+    );
 }
 
 #[test]
@@ -61,7 +101,9 @@ fn existing_file_is_duplicate_and_untouched() {
     fs::write(&src, b"x").unwrap();
     fs::write(d.join("ชื่อซ้ำ.mkv"), b"keep").unwrap();
     fs::write(d.join("a.mkv"), b"keep").unwrap();
-    let kind = |n: &str| poster_check_name(src.to_string_lossy().into(), "mkv".into(), n.into()).map(|p| p.kind);
+    let kind = |n: &str| {
+        poster_check_name(src.to_string_lossy().into(), "mkv".into(), n.into()).map(|p| p.kind)
+    };
     assert_eq!(kind("ชื่อซ้ำ"), Some("duplicate"));
     // ชื่อเดิมก็ชนได้ ต้องบอกตั้งแต่ก่อนกดเริ่ม
     assert_eq!(kind("a"), Some("duplicate"));
@@ -74,7 +116,10 @@ fn same_file_as_source_is_not_duplicate() {
     let d = folder("same");
     let src = d.join("a.mp4");
     fs::write(&src, b"x").unwrap();
-    assert_eq!(poster_check_name(src.to_string_lossy().into(), "mp4".into(), "a".into()), None);
+    assert_eq!(
+        poster_check_name(src.to_string_lossy().into(), "mp4".into(), "a".into()),
+        None
+    );
 }
 
 #[test]
@@ -104,5 +149,9 @@ fn folder_images_put_this_movie_first_and_count_all() {
     assert_eq!(names[o[2]], "ABC-000.jpg");
     let (q, _) = order_images(&names, "SSIS-001", "abc-12");
     assert_eq!(q.len(), 10, "ABC-120 ถึง ABC-129");
-    assert_eq!(movie_keys("[Sub] SSIS-001 ชื่อ").last().map(String::as_str), Some("ssis001"), "รหัสเรื่องแยกเป็นคำค้นของตัวเอง");
+    assert_eq!(
+        movie_keys("[Sub] SSIS-001 ชื่อ").last().map(String::as_str),
+        Some("ssis001"),
+        "รหัสเรื่องแยกเป็นคำค้นของตัวเอง"
+    );
 }
