@@ -1,5 +1,16 @@
 //! แปลงหนึ่งไฟล์ของคิวแปลง ตรวจผล เทียบเสียงทุกบิต · แยกจาก convert.rs ตอนแปลงเป็นโฟลเดอร์ (AUDIT ข้อ 24 114 116 ไฟล์เดิม 589 บรรทัด ใกล้เพดาน 600) ย้ายมาทั้งก้อน
+//! ขั้นย่อยแยกไป run_steps.rs ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980)
 use super::*;
+use crate::app::outfile::TempFile;
+
+/// ค่าที่ทุกขั้นของการแปลงไฟล์หนึ่งไฟล์ใช้ร่วม
+struct Ctx<'a> {
+    tools: &'a Path,
+    encs: &'a [encode::EncoderInfo],
+    stop: &'a dyn Fn() -> bool,
+    emit: &'a dyn Fn(&str, f64, Option<f64>),
+    untouched: &'a str,
+}
 
 pub(super) fn convert(
     app: &AppHandle,
@@ -57,45 +68,11 @@ pub(super) fn convert(
     // ที่ว่าง (need_bytes) · ใส่ข้อมูลเพลงรอบสองคิดสองไฟล์
     let speedk = spec
         .speed
-        .map(|[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 })
-        .unwrap_or(1.0);
+        .map_or(1.0, |[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 });
     let secs = f.duration * speedk;
-    let mut ch = spec.channels.unwrap_or(f.channels).max(1);
-    if codec == "mp3" {
-        ch = ch.min(2);
-    }
-    if codec == "ac3" || codec == "eac3" {
-        ch = ch.min(6);
-    }
-    let rate = spec.rate.unwrap_or(f.rate).max(8000);
     let lossless = matches!(codec, "flac" | "alac" | "wv" | "ape" | "tak");
     let has_meta = !f.tags.is_empty() || f.cover.is_some();
-    // ไบต์ต่อตัวอย่างตามที่ตัวแปลงได้รับจริง (depth.rs) · ต้นทาง 16 บิตที่แต่งเสียงได้ 24 บิต
-    let mut sd = spec.clone();
-    sd.src_rate = Some(f.rate);
-    sd.src_float = f.codec.starts_with("pcm_f");
-    if sd.channels.is_some_and(|c| c >= f.channels) {
-        sd.channels = None;
-    }
-    let need = need_bytes(
-        codec,
-        secs,
-        rate,
-        ch,
-        encode::depth::plan(&sd, f.bits).pipe as f64 / 8.0,
-        has_meta,
-    );
-    let free = free_space(&dir);
-    if free < need {
-        return Err(fail(
-            "space",
-            format!("ที่ว่างในไดรฟ์ {} ไม่พอ", drive_letter(&dir)),
-            vec![
-                format!("ต้องใช้ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)),
-                untouched,
-            ],
-        ));
-    }
+    check_space(spec, &f, secs, &dir, &untouched)?;
 
     let user = encode::user_dir(app).unwrap_or_default();
     let encs = encode::status(&tools, &user);
@@ -108,23 +85,14 @@ pub(super) fn convert(
     let _t1 = crate::app::inflight::track(&partial, None, crate::app::inflight::Kind::Temp);
     let opus_native = codec == "opus" && (spec.encoder.is_empty() || spec.encoder == "native");
     let own_tag = matches!(codec, "wv" | "ape" | "tak");
-    // รูปปกสำหรับ opusenc กับแท็ก APEv2 · ดึงลงโฟลเดอร์ชั่วคราวของโปรแกรม เสร็จแล้วลบ
-    let mut cover_file: Option<(PathBuf, Vec<u8>)> = None;
-    let mut _g2 = None;
-    if let Some(c) = &f.cover
-        && (opus_native || own_tag)
-        && let Ok(b) = cover_bytes(&tools, &src, c.stream)
-    {
-        let p = work.join(format!(
-            "conv-cover-{}.{}",
-            crate::cover::poster_image::unique(),
-            cover_ext(&c.codec)
-        ));
-        if std::fs::write(&p, &b).is_ok() {
-            _g2 = Some(scopeguard(p.clone()));
-            cover_file = Some((p, b));
-        }
-    }
+    let ctx = Ctx {
+        tools: &tools,
+        encs: &encs,
+        stop: &stop,
+        emit: &emit,
+        untouched: &untouched,
+    };
+    let (cover_file, _g2) = cover_for_tags(&ctx, &src, &work, &f, opus_native || own_tag);
 
     let mut spec_r = spec.clone();
     spec_r.src_rate = Some(f.rate);
@@ -135,34 +103,11 @@ pub(super) fn convert(
     } else {
         (0.0, 96.0)
     };
-    let mut loud_note = None;
-    if spec_r.loudnorm {
-        let ph = "กำลังวัดความดังทั้งแทร็ก";
-        emit(ph, 0.0, None);
-        let r = encode::loud::measure(
-            &encode::dir_for(&encs, &tools, "ffmpeg"),
-            &spec_r,
-            &req.path,
-            f.stream,
-            Some(secs),
-            &stop,
-            &mut |p| emit(ph, p * 0.25, None),
-        )
-        .map_err(|e| fail("tool", "วัดความดังไม่สำเร็จ", vec![e, untouched.clone()]))?;
-        match r {
-            encode::loud::Measure::Cancelled => {
-                return Err(fail(
-                    "cancelled",
-                    "หยุดแปลงแล้ว",
-                    vec!["ยังไม่ได้เขียนไฟล์ใหม่".into(), untouched],
-                ));
-            }
-            encode::loud::Measure::Done(None) => {
-                loud_note = Some("แทร็กนี้เงียบ วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน".to_string())
-            }
-            encode::loud::Measure::Done(m) => spec_r.loud_measured = m,
-        }
-    }
+    let loud_note = if spec_r.loudnorm {
+        measure_loud(&ctx, &mut spec_r, req, &f, secs)?
+    } else {
+        None
+    };
     let mut plan = encode::build(
         &spec_r,
         &req.path,
@@ -172,96 +117,9 @@ pub(super) fn convert(
         f.bits,
     )
     .map_err(|e| fail("tool", "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.clone()]))?;
-    // ชนิดที่โปรแกรมใส่ข้อมูลเพลงเอง ให้ ffmpeg ไม่ส่งต่อข้อมูลเดิม (ไม่ซ้อนสองชุด และ WavPack ไม่เก็บหัว WAV ที่มีข้อมูลเพลงติดไป)
-    if own_tag || opus_native {
-        insert_before(
-            &mut plan.steps[0].args,
-            "-vn",
-            vec!["-map_metadata".into(), "-1".into()],
-        );
-    }
-    if opus_native && plan.steps.len() > 1 {
-        let mut add = vec![];
-        for t in &f.tags {
-            add.extend([
-                "--comment".to_string(),
-                format!("{}={}", vorbis_key(&t.key), t.value),
-            ]);
-        }
-        if let Some((p, _)) = &cover_file {
-            add.extend(["--picture".to_string(), p.to_string_lossy().to_string()]);
-        }
-        insert_before(&mut plan.steps[1].args, "-", add);
-    }
-    // ความดังมาตรฐานรันสองรอบ แสดงคำสั่งรอบวัดไว้บรรทัดแรก
-    let cmd = if spec_r.loud_measured.is_some() {
-        format!(
-            "{}\n{}",
-            encode::loud::measure_text(&spec_r, &req.path, f.stream),
-            encode::text_of(&plan.steps)
-        )
-    } else {
-        encode::text_of(&plan.steps)
-    };
-    let main_tool = plan
-        .steps
-        .get(1)
-        .map(|s| s.tool.clone())
-        .unwrap_or_else(|| "ffmpeg".into());
-    let tool = match encs
-        .iter()
-        .find(|e| e.name == main_tool)
-        .and_then(|e| e.version.clone())
-    {
-        Some(v) if main_tool == "opusenc" => format!("opusenc {v}"),
-        Some(v) if main_tool == "MACDll64" => format!("Monkey's Audio {v} (MACDll64.dll)"),
-        Some(v) => format!("{main_tool} {v}"),
-        None => main_tool.clone(),
-    };
-
-    let phase = format!(
-        "กำลังแปลงเป็น {}",
-        match codec {
-            "wv" => "WavPack".to_string(),
-            "ape" => "Monkey's Audio".into(),
-            c => c.to_uppercase(),
-        }
-    );
-    emit(&phase, base, None);
-    let t0 = Instant::now();
-    let eta = |p: f64| {
-        if p > 3.0 {
-            Some(t0.elapsed().as_secs_f64() * (100.0 - p) / p)
-        } else {
-            None
-        }
-    };
-    let r = encode::run(
-        &|n| encode::dir_for(&encs, &tools, n),
-        &plan,
-        Some(f.duration),
-        &stop,
-        &mut |p| emit(&phase, base + p * span / 100.0, eta(p)),
-    )
-    .map_err(|e| fail("tool", "แปลงไม่สำเร็จ", vec![e, untouched.clone()]))?;
-    match r {
-        encode::Done::Ok => {}
-        encode::Done::Cancelled => {
-            return Err(fail(
-                "cancelled",
-                "หยุดแปลงแล้ว",
-                vec!["ไฟล์ที่ทำค้างถูกลบ".into(), untouched],
-            ));
-        }
-        encode::Done::Failed(m) => return Err(fail("tool", "แปลงไม่สำเร็จ", vec![m, untouched])),
-    }
-    if stop() {
-        return Err(fail(
-            "cancelled",
-            "หยุดแปลงแล้ว",
-            vec!["ไฟล์ที่ทำค้างถูกลบ".into(), untouched],
-        ));
-    }
+    add_tag_args(&mut plan, &f, cover_file.as_ref(), own_tag, opus_native);
+    let (cmd, tool) = cmd_and_tool(&ctx, &spec_r, req, &f, &plan);
+    run_encode(&ctx, &plan, &f, codec, (base, span))?;
 
     // ข้อมูลเพลงกับปก
     emit("กำลังใส่ข้อมูลเพลง", 97.0, None);
@@ -269,140 +127,25 @@ pub(super) fn convert(
     if let Some(n) = loud_note {
         notes.push(n);
     }
-    let mut tags_n = 0usize;
-    let mut cover_ok = false;
-    let mut final_tmp = partial.clone();
-    let mut _g3 = None;
-    if remux_kind(codec) && has_meta {
-        let p2 = dir.join(format!(
-            "{stem}.partial-{}.{ext}",
-            crate::cover::poster_image::unique()
-        ));
-        _g3 = Some((
-            scopeguard(p2.clone()),
-            crate::app::inflight::track(&p2, None, crate::app::inflight::Kind::Temp),
-        ));
-        let cover_fits = f
-            .cover
-            .as_ref()
-            .is_some_and(|c| matches!(c.codec.as_str(), "mjpeg" | "png"));
-        let try_once = |with_cover: bool| -> bool {
-            let _ = std::fs::remove_file(&p2);
-            let a = remux_args(
-                &partial.to_string_lossy(),
-                &req.path,
-                &p2.to_string_lossy(),
-                codec,
-                &f,
-                with_cover,
-            );
-            // ฟังตัวหยุดระหว่างคัดลอกเสียงลงไฟล์ชั่วคราวที่สอง · ปิดโปรแกรมแล้วงานจบเอง ลบไฟล์ทำค้างได้ (ผู้ช่วยตรวจขั้น 10 ข้อ 10 · เดิมรอได้ถึง 600 วินาที)
-            let a: Vec<std::ffi::OsString> = a.iter().map(std::ffi::OsString::from).collect();
-            matches!(crate::app::outfile::run_live(&tools, "ffmpeg", &a, &stop, &mut |_| {}), Ok(crate::app::outfile::Run::Done(st, _)) if tool_succeeded("ffmpeg", &st))
-        };
-        if try_once(cover_fits) {
-            cover_ok = cover_fits;
-            tags_n = f.tags.len();
-            final_tmp = p2.clone();
-        } else if cover_fits && try_once(false) {
-            tags_n = f.tags.len();
-            final_tmp = p2.clone();
-            notes.push("ใส่รูปปกไม่ได้ ใส่แค่ข้อมูลเพลง".into());
-        } else {
-            notes.push("ใส่ข้อมูลเพลงกับรูปปกไม่ได้ ไฟล์ใหม่ไม่มีข้อมูลเพลง".into());
-        }
-        if f.cover.is_some() && !cover_fits {
-            notes.push(format!(
-                "รูปปกเดิมเป็น {} ไฟล์ชนิดนี้เก็บได้แค่ JPG กับ PNG",
-                f.cover
-                    .as_ref()
-                    .map(|c| c.codec.to_uppercase())
-                    .unwrap_or_default()
-            ));
-        }
-    } else if codec == "opus" {
-        tags_n = f.tags.len();
-        if opus_native {
-            cover_ok = cover_file.is_some();
-        } else if f.cover.is_some() {
-            notes.push("Opus ที่แปลงด้วย ffmpeg ใส่รูปปกไม่ได้  ถ้าอยากได้รูปปกให้ใช้ตัวต้นฉบับ opusenc".into());
-        }
-    } else if own_tag && has_meta {
-        if crate::audio::ape::has_ape_tag(&final_tmp) {
-            notes.push("ตัวแปลงเขียนข้อมูลเพลงไว้แล้ว ไม่เขียนซ้อน".into());
-        } else {
-            let mut items: Vec<crate::audio::ape::ApeItem> = f
-                .tags
-                .iter()
-                .map(|t| crate::audio::ape::ApeItem {
-                    key: ape_key(&t.key),
-                    value: t.value.as_bytes().to_vec(),
-                    binary: false,
-                })
-                .collect();
-            if let Some((p, b)) = &cover_file {
-                let mut v = format!(
-                    "cover.{}",
-                    p.extension()
-                        .map(|e| e.to_string_lossy().to_string())
-                        .unwrap_or_else(|| "jpg".into())
-                )
-                .into_bytes();
-                v.push(0);
-                v.extend_from_slice(b);
-                items.push(crate::audio::ape::ApeItem {
-                    key: "Cover Art (Front)".into(),
-                    value: v,
-                    binary: true,
-                });
-            }
-            match crate::audio::ape::append_tag(&final_tmp, &items) {
-                Ok(()) => {
-                    tags_n = f.tags.len();
-                    cover_ok = cover_file.is_some();
-                }
-                Err(e) => notes.push(e),
-            }
-        }
-    } else if has_meta && matches!(codec, "ac3" | "eac3") {
-        notes.push(format!(
-            "{} ไม่มีที่เก็บข้อมูลเพลงกับรูปปก",
-            if codec == "ac3" { "AC-3" } else { "E-AC-3" }
-        ));
-    }
+    let (tags_n, cover_ok, final_tmp, _g3) = add_meta(
+        &ctx,
+        &Meta {
+            req,
+            f: &f,
+            codec,
+            has_meta,
+            partial: &partial,
+            dir: &dir,
+            stem: &stem,
+            ext,
+            cover_file: cover_file.as_ref(),
+            opus_native,
+            own_tag,
+        },
+        &mut notes,
+    );
 
-    // ตรวจไฟล์ใหม่ · ชนิดตรง ความยาวตรง (เผื่อ 1 วินาที หรือ 1%)
-    emit("กำลังตรวจไฟล์ใหม่", 99.0, None);
-    let g = probe(&tools, &final_tmp).map_err(|e| {
-        fail(
-            "verify",
-            "ไฟล์ใหม่อ่านไม่ได้",
-            vec![e, "ลบไฟล์ใหม่แล้ว".into(), untouched.clone()],
-        )
-    })?;
-    if g.codec != spec.probe_codec() {
-        return Err(fail(
-            "verify",
-            "ไฟล์ใหม่ไม่ใช่ชนิดที่ตั้ง",
-            vec![
-                format!("ได้ {} แทน {}", g.codec, spec.probe_codec()),
-                "ลบไฟล์ใหม่แล้ว".into(),
-                untouched,
-            ],
-        ));
-    }
-    let want = f.duration * speedk;
-    if f.duration > 0.0 && (g.duration - want).abs() > (want * 0.01).max(1.0) {
-        return Err(fail(
-            "verify",
-            "ไฟล์ใหม่ยาวไม่เท่าต้นฉบับ",
-            vec![
-                format!("ได้ {:.1} วินาที ควรได้ {:.1} วินาที", g.duration, want),
-                "ลบไฟล์ใหม่แล้ว".into(),
-                untouched,
-            ],
-        ));
-    }
+    verify_new(&ctx, &final_tmp, spec, &f, speedk)?;
 
     // เสียงเหมือนต้นฉบับทุกบิตไหม (BUGS ข้อ 121) · แปลงแบบไม่เสียคุณภาพแล้วถอดเสียงทั้งสองไฟล์มาเทียบ MD5
     let (same, same_note) = if lossless {
@@ -417,21 +160,11 @@ pub(super) fn convert(
         return Err(fail(
             "cancelled",
             "หยุดแปลงแล้ว",
-            vec!["ไฟล์ที่ทำค้างถูกลบ".into(), untouched],
+            vec!["ไฟล์ที่ทำค้างถูกลบ".into(), untouched.clone()],
         ));
     }
-    // ย้ายชื่อแบบไม่เขียนทับ · ระหว่างแปลงมีไฟล์ชื่อนี้โผล่มา ใช้ชื่อถัดไป
-    let mut dest = free_name(&dir, Path::new(&format!("{stem}.{ext}")));
-    if let Err(p) = crate::cover::rename::move_no_replace(&final_tmp, &dest) {
-        if p.kind == "duplicate" {
-            dest = free_name(&dir, Path::new(&format!("{stem}.{ext}")));
-            crate::cover::rename::move_no_replace(&final_tmp, &dest)
-                .map_err(|p| fail("other", "ตั้งชื่อไฟล์ใหม่ไม่ได้", vec![p.title, untouched.clone()]))?;
-        } else {
-            return Err(fail("other", "ตั้งชื่อไฟล์ใหม่ไม่ได้", vec![p.title, untouched]));
-        }
-    }
-    let size = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+    let dest = move_into(&dir, &stem, ext, &final_tmp, &untouched)?;
+    let size = std::fs::metadata(&dest).map_or(0, |m| m.len());
     emit("เสร็จ", 100.0, Some(0.0));
     Ok(ConvResult {
         out: dest.to_string_lossy().into(),
@@ -447,3 +180,8 @@ pub(super) fn convert(
         same_note,
     })
 }
+
+/// ขั้นย่อยของการแปลง (แยกไฟล์ BUGS ข้อ 980)
+#[path = "run_steps.rs"]
+mod steps;
+use steps::*;

@@ -47,334 +47,7 @@ pub fn build(
         if let Some(x) = lossless::steps(spec, src, stream, out, native, &depth) {
             x
         } else {
-            match (spec.codec.as_str(), native, spec.encoder.as_str()) {
-                ("opus", true, _) => {
-                    let mut ff = ff_head(src, stream, spec, false, None);
-                    ff_pipe_tail(&mut ff, 24);
-                    let mode = match spec.s("mode", "VBR").as_str() {
-                        "Constrained VBR" => "--cvbr",
-                        "Hard CBR" => "--hard-cbr",
-                        _ => "--vbr",
-                    };
-                    let mut e = vec![
-                        "--quiet".to_string(),
-                        "--ignorelength".into(),
-                        "--bitrate".into(),
-                        fmt_num(spec.n("bitrate", 160.0)),
-                        mode.into(),
-                        "--comp".into(),
-                        fmt_num(spec.n("comp", 10.0)),
-                        "--framesize".into(),
-                        fmt_num(spec.n("framesize", 20.0)),
-                    ];
-                    match spec.s("tune", "Auto").as_str() {
-                        "Music" => e.push("--music".into()),
-                        "Speech" => e.push("--speech".into()),
-                        _ => {}
-                    }
-                    e.extend(["-".into(), out.into()]);
-                    (
-                        vec![
-                            Step {
-                                tool: "ffmpeg".into(),
-                                args: ff,
-                            },
-                            Step {
-                                tool: "opusenc".into(),
-                                args: e,
-                            },
-                        ],
-                        true,
-                        "ffmpeg ถอดเสียงเป็นเสียงดิบ ส่งทางท่อให้ opusenc บีบ".into(),
-                    )
-                }
-                ("opus", false, _) => {
-                    let mut ff = ff_head(src, stream, spec, false, None);
-                    let vbr = match spec.s("mode", "VBR").as_str() {
-                        "Constrained VBR" => "constrained",
-                        "Hard CBR" => "off",
-                        _ => "on",
-                    };
-                    ff.extend([
-                        "-c:a".into(),
-                        "libopus".into(),
-                        "-b:a".into(),
-                        format!("{}k", fmt_num(spec.n("bitrate", 160.0))),
-                        "-vbr".into(),
-                        vbr.into(),
-                        "-compression_level".into(),
-                        fmt_num(spec.n("comp", 10.0)),
-                        "-frame_duration".into(),
-                        fmt_num(spec.n("framesize", 20.0)),
-                    ]);
-                    match spec.s("tune", "Auto").as_str() {
-                        "Music" => ff.extend(["-application".into(), "audio".into()]),
-                        "Speech" => ff.extend(["-application".into(), "voip".into()]),
-                        _ => {}
-                    }
-                    ff.extend(["-n".into(), out.into()]);
-                    (
-                        vec![Step {
-                            tool: "ffmpeg".into(),
-                            args: ff,
-                        }],
-                        false,
-                        "ffmpeg ถอดและบีบในคำสั่งเดียว ใช้ libopus ข้างใน".into(),
-                    )
-                }
-                ("mp3", true, _) => {
-                    // MP3 เก็บได้สูงสุด 2 ช่อง ffmpeg รวม 5.1 เป็น 2 ช่องก่อน
-                    let mono = spec.s("stereo", "Joint stereo") == "Mono";
-                    let mut ff = ff_head(
-                        src,
-                        stream,
-                        spec,
-                        false,
-                        Some(if mono { 1 } else { 2 }.min(src_channels.unwrap_or(2).max(1))),
-                    );
-                    // lame รับเสียงดิบ 16 บิต
-                    ff.extend([
-                        "-c:a".into(),
-                        "pcm_s16le".into(),
-                        "-f".into(),
-                        "wav".into(),
-                        "-".into(),
-                    ]);
-                    let mut e = vec!["--quiet".to_string()];
-                    match spec.s("mode", "VBR").as_str() {
-                        "ABR" => e.extend(["--abr".into(), fmt_num(spec.n("bitrate", 192.0))]),
-                        "CBR" => e.extend([
-                            "-b".into(),
-                            fmt_num(spec.n("bitrate", 192.0)),
-                            "--cbr".into(),
-                        ]),
-                        _ => e.extend(["-V".into(), fmt_num(spec.n("vbrq", 2.0))]),
-                    }
-                    let st = match spec.s("stereo", "Joint stereo").as_str() {
-                        "Stereo" => "s",
-                        "Mono" => "m",
-                        _ => "j",
-                    };
-                    e.extend([
-                        "-q".into(),
-                        fmt_num(spec.n("quality", 2.0)),
-                        "-m".into(),
-                        st.into(),
-                    ]);
-                    // lame รับ Lowpass เป็น kHz
-                    if let Some(hz) = lowpass_hz(spec) {
-                        e.extend(["--lowpass".into(), fmt_num(hz / 1000.0)]);
-                    }
-                    e.extend(["-".into(), out.into()]);
-                    (
-                        vec![
-                            Step {
-                                tool: "ffmpeg".into(),
-                                args: ff,
-                            },
-                            Step {
-                                tool: "lame".into(),
-                                args: e,
-                            },
-                        ],
-                        true,
-                        "MP3 เก็บได้สูงสุด 2 ช่อง ffmpeg รวมช่องก่อน แล้วส่งเสียงดิบให้ lame".into(),
-                    )
-                }
-                ("mp3", false, _) => {
-                    let mono = spec.s("stereo", "Joint stereo") == "Mono";
-                    let mut ff = ff_head(
-                        src,
-                        stream,
-                        spec,
-                        false,
-                        Some(if mono { 1 } else { 2 }.min(src_channels.unwrap_or(2).max(1))),
-                    );
-                    ff.extend(["-c:a".into(), "libmp3lame".into()]);
-                    match spec.s("mode", "VBR").as_str() {
-                        "ABR" => ff.extend([
-                            "-abr".into(),
-                            "1".into(),
-                            "-b:a".into(),
-                            format!("{}k", fmt_num(spec.n("bitrate", 192.0))),
-                        ]),
-                        "CBR" => ff.extend([
-                            "-b:a".into(),
-                            format!("{}k", fmt_num(spec.n("bitrate", 192.0))),
-                        ]),
-                        _ => ff.extend(["-q:a".into(), fmt_num(spec.n("vbrq", 2.0))]),
-                    }
-                    ff.extend([
-                        "-compression_level".into(),
-                        fmt_num(spec.n("quality", 2.0)),
-                        "-joint_stereo".into(),
-                        if spec.s("stereo", "Joint stereo") == "Joint stereo" {
-                            "1".into()
-                        } else {
-                            "0".into()
-                        },
-                    ]);
-                    if let Some(hz) = lowpass_hz(spec) {
-                        ff.extend(["-cutoff".into(), fmt_num(hz)]);
-                    }
-                    ff.extend(["-n".into(), out.into()]);
-                    (
-                        vec![Step {
-                            tool: "ffmpeg".into(),
-                            args: ff,
-                        }],
-                        false,
-                        "ffmpeg ใช้ LAME ข้างใน ค่าเหมือนตัวต้นฉบับ".into(),
-                    )
-                }
-                ("ac3" | "eac3", _, _) => {
-                    let mut ff = ff_head(
-                        src,
-                        stream,
-                        spec,
-                        false,
-                        Some(6.min(src_channels.unwrap_or(6).max(1))),
-                    );
-                    let cm = match spec.s("cmix", "−4.5 dB").as_str() {
-                        "−3 dB" => "0.707",
-                        "−6 dB" => "0.500",
-                        _ => "0.595",
-                    };
-                    let sm = match spec.s("smix", "−6 dB").as_str() {
-                        "−3 dB" => "0.707",
-                        "Off" => "0.000",
-                        _ => "0.500",
-                    };
-                    let rt = match spec.s("room", "Not indicated").as_str() {
-                        "Large" => "large",
-                        "Small" => "small",
-                        _ => "notindicated",
-                    };
-                    ff.extend([
-                        "-c:a".into(),
-                        spec.codec.clone(),
-                        "-b:a".into(),
-                        format!("{}k", fmt_num(spec.n("bitrate", 640.0))),
-                        "-dialnorm".into(),
-                        fmt_num(spec.n("dialnorm", -31.0)),
-                        "-center_mixlev".into(),
-                        cm.into(),
-                        "-surround_mixlev".into(),
-                        sm.into(),
-                    ]);
-                    // ffmpeg ตั้งชนิดห้องได้เฉพาะคู่กับระดับเสียงห้อง (ลองแล้วขึ้น mixing_level must be set if room_type is set) · ไม่ระบุห้อง ไม่ส่งทั้งคู่
-                    if rt != "notindicated" {
-                        ff.extend([
-                            "-mixing_level".into(),
-                            "105".into(),
-                            "-room_type".into(),
-                            rt.into(),
-                        ]);
-                    }
-                    ff.extend(["-n".into(), out.into()]);
-                    (
-                        vec![Step {
-                            tool: "ffmpeg".into(),
-                            args: ff,
-                        }],
-                        false,
-                        format!(
-                            "{} ไม่มีตัวต้นฉบับ ffmpeg บีบเอง",
-                            if spec.codec == "ac3" {
-                                "AC-3"
-                            } else {
-                                "E-AC-3"
-                            }
-                        ),
-                    )
-                }
-                ("aac", _, "qaac") => {
-                    let mut ff = ff_head(src, stream, spec, false, None);
-                    ff_pipe_tail(&mut ff, 24);
-                    let mut e = vec!["--silent".to_string(), "--ignorelength".into()];
-                    match spec.s("mode", "TVBR").as_str() {
-                        "CVBR" => e.extend(["--cvbr".into(), fmt_num(spec.n("bitrate", 256.0))]),
-                        "ABR" => e.extend(["--abr".into(), fmt_num(spec.n("bitrate", 256.0))]),
-                        "CBR" => e.extend(["--cbr".into(), fmt_num(spec.n("bitrate", 256.0))]),
-                        _ => e.extend(["--tvbr".into(), fmt_num(spec.n("tvbr", 91.0))]),
-                    }
-                    if spec.s("profile", "AAC-LC") != "AAC-LC" && spec.s("mode", "TVBR") != "TVBR" {
-                        e.push("--he".into());
-                    }
-                    e.extend(["--quality".into(), fmt_num(spec.n("quality", 2.0))]);
-                    if let Some(hz) = lowpass_hz(spec) {
-                        e.extend(["--lowpass".into(), fmt_num(hz)]);
-                    }
-                    e.extend(["-".into(), "-o".into(), out.into()]);
-                    (
-                        vec![
-                            Step {
-                                tool: "ffmpeg".into(),
-                                args: ff,
-                            },
-                            Step {
-                                tool: "qaac64".into(),
-                                args: e,
-                            },
-                        ],
-                        true,
-                        "ffmpeg ถอดเสียงส่งทางท่อให้ qaac บีบด้วยตัวของ Apple".into(),
-                    )
-                }
-                ("aac", _, "fdkaac") => {
-                    let mut ff = ff_head(src, stream, spec, false, None);
-                    ff_pipe_tail(&mut ff, 24);
-                    let mut e = vec!["--silent".to_string(), "--ignorelength".into()];
-                    match spec.s("mode", "VBR").as_str() {
-                        "CBR" => e.extend(["-b".into(), fmt_num(spec.n("bitrate", 256.0))]),
-                        _ => e.extend(["-m".into(), fmt_num(spec.n("vbr", 5.0))]),
-                    }
-                    if spec.s("profile", "AAC-LC") != "AAC-LC" {
-                        e.extend(["-p".into(), "5".into()]);
-                    }
-                    if let Some(hz) = lowpass_hz(spec) {
-                        e.extend(["-w".into(), fmt_num(hz)]);
-                    }
-                    e.extend(["-o".into(), out.into(), "-".into()]);
-                    (
-                        vec![
-                            Step {
-                                tool: "ffmpeg".into(),
-                                args: ff,
-                            },
-                            Step {
-                                tool: "fdkaac".into(),
-                                args: e,
-                            },
-                        ],
-                        true,
-                        "ffmpeg ถอดเสียงส่งทางท่อให้ fdkaac บีบด้วยตัวของ Fraunhofer".into(),
-                    )
-                }
-                ("aac", _, _) => {
-                    // AAC ของ ffmpeg ไม่มี TVBR ใช้บิตเรตเฉลี่ย
-                    let mut ff = ff_head(src, stream, spec, false, None);
-                    ff.extend([
-                        "-c:a".into(),
-                        "aac".into(),
-                        "-b:a".into(),
-                        format!("{}k", fmt_num(spec.n("bitrate", 256.0))),
-                    ]);
-                    if let Some(hz) = lowpass_hz(spec) {
-                        ff.extend(["-cutoff".into(), fmt_num(hz)]);
-                    }
-                    ff.extend(["-n".into(), out.into()]);
-                    (
-                        vec![Step {
-                            tool: "ffmpeg".into(),
-                            args: ff,
-                        }],
-                        false,
-                        "AAC ของ ffmpeg ไม่มี TVBR ใช้บิตเรตเฉลี่ย".into(),
-                    )
-                }
-                (c, _, _) => return Err(format!("ยังแปลงเป็นชนิด {c} ไม่ได้")),
-            }
+            lossy(spec, src, stream, out, native, src_channels)?
         };
     let note = match depth::note(&depth, src_bits, spec.src_float) {
         Some(d) => format!("{note}  {d}"),
@@ -386,5 +59,360 @@ pub fn build(
         piped,
         text,
         note,
+    })
+}
+
+/// ชนิดที่เสียคุณภาพ Opus กับ MP3 ทั้งตัวเข้ารหัสของผู้ทำและของ ffmpeg · ชนิดอื่นส่งต่อ lossy_more
+/// แยกจาก build ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) เนื้อโค้ดของแต่ละชนิดเดิมทุกบรรทัด
+fn lossy(
+    spec: &EncodeSpec,
+    src: &str,
+    stream: u64,
+    out: &str,
+    native: bool,
+    src_channels: Option<u32>,
+) -> Result<(Vec<Step>, bool, String), String> {
+    Ok(match (spec.codec.as_str(), native, spec.encoder.as_str()) {
+        ("opus", true, _) => {
+            let mut ff = ff_head(src, stream, spec, false, None);
+            ff_pipe_tail(&mut ff, 24);
+            let mode = match spec.s("mode", "VBR").as_str() {
+                "Constrained VBR" => "--cvbr",
+                "Hard CBR" => "--hard-cbr",
+                _ => "--vbr",
+            };
+            let mut e = vec![
+                "--quiet".to_string(),
+                "--ignorelength".into(),
+                "--bitrate".into(),
+                fmt_num(spec.n("bitrate", 160.0)),
+                mode.into(),
+                "--comp".into(),
+                fmt_num(spec.n("comp", 10.0)),
+                "--framesize".into(),
+                fmt_num(spec.n("framesize", 20.0)),
+            ];
+            match spec.s("tune", "Auto").as_str() {
+                "Music" => e.push("--music".into()),
+                "Speech" => e.push("--speech".into()),
+                _ => {}
+            }
+            e.extend(["-".into(), out.into()]);
+            (
+                vec![
+                    Step {
+                        tool: "ffmpeg".into(),
+                        args: ff,
+                    },
+                    Step {
+                        tool: "opusenc".into(),
+                        args: e,
+                    },
+                ],
+                true,
+                "ffmpeg ถอดเสียงเป็นเสียงดิบ ส่งทางท่อให้ opusenc บีบ".into(),
+            )
+        }
+        ("opus", false, _) => {
+            let mut ff = ff_head(src, stream, spec, false, None);
+            let vbr = match spec.s("mode", "VBR").as_str() {
+                "Constrained VBR" => "constrained",
+                "Hard CBR" => "off",
+                _ => "on",
+            };
+            ff.extend([
+                "-c:a".into(),
+                "libopus".into(),
+                "-b:a".into(),
+                format!("{}k", fmt_num(spec.n("bitrate", 160.0))),
+                "-vbr".into(),
+                vbr.into(),
+                "-compression_level".into(),
+                fmt_num(spec.n("comp", 10.0)),
+                "-frame_duration".into(),
+                fmt_num(spec.n("framesize", 20.0)),
+            ]);
+            match spec.s("tune", "Auto").as_str() {
+                "Music" => ff.extend(["-application".into(), "audio".into()]),
+                "Speech" => ff.extend(["-application".into(), "voip".into()]),
+                _ => {}
+            }
+            ff.extend(["-n".into(), out.into()]);
+            (
+                vec![Step {
+                    tool: "ffmpeg".into(),
+                    args: ff,
+                }],
+                false,
+                "ffmpeg ถอดและบีบในคำสั่งเดียว ใช้ libopus ข้างใน".into(),
+            )
+        }
+        ("mp3", true, _) => {
+            // MP3 เก็บได้สูงสุด 2 ช่อง ffmpeg รวม 5.1 เป็น 2 ช่องก่อน
+            let mono = spec.s("stereo", "Joint stereo") == "Mono";
+            let mut ff = ff_head(
+                src,
+                stream,
+                spec,
+                false,
+                Some(if mono { 1 } else { 2 }.min(src_channels.unwrap_or(2).max(1))),
+            );
+            // lame รับเสียงดิบ 16 บิต
+            ff.extend([
+                "-c:a".into(),
+                "pcm_s16le".into(),
+                "-f".into(),
+                "wav".into(),
+                "-".into(),
+            ]);
+            let mut e = vec!["--quiet".to_string()];
+            match spec.s("mode", "VBR").as_str() {
+                "ABR" => e.extend(["--abr".into(), fmt_num(spec.n("bitrate", 192.0))]),
+                "CBR" => e.extend([
+                    "-b".into(),
+                    fmt_num(spec.n("bitrate", 192.0)),
+                    "--cbr".into(),
+                ]),
+                _ => e.extend(["-V".into(), fmt_num(spec.n("vbrq", 2.0))]),
+            }
+            let st = match spec.s("stereo", "Joint stereo").as_str() {
+                "Stereo" => "s",
+                "Mono" => "m",
+                _ => "j",
+            };
+            e.extend([
+                "-q".into(),
+                fmt_num(spec.n("quality", 2.0)),
+                "-m".into(),
+                st.into(),
+            ]);
+            // lame รับ Lowpass เป็น kHz
+            if let Some(hz) = lowpass_hz(spec) {
+                e.extend(["--lowpass".into(), fmt_num(hz / 1000.0)]);
+            }
+            e.extend(["-".into(), out.into()]);
+            (
+                vec![
+                    Step {
+                        tool: "ffmpeg".into(),
+                        args: ff,
+                    },
+                    Step {
+                        tool: "lame".into(),
+                        args: e,
+                    },
+                ],
+                true,
+                "MP3 เก็บได้สูงสุด 2 ช่อง ffmpeg รวมช่องก่อน แล้วส่งเสียงดิบให้ lame".into(),
+            )
+        }
+        ("mp3", false, _) => {
+            let mono = spec.s("stereo", "Joint stereo") == "Mono";
+            let mut ff = ff_head(
+                src,
+                stream,
+                spec,
+                false,
+                Some(if mono { 1 } else { 2 }.min(src_channels.unwrap_or(2).max(1))),
+            );
+            ff.extend(["-c:a".into(), "libmp3lame".into()]);
+            match spec.s("mode", "VBR").as_str() {
+                "ABR" => ff.extend([
+                    "-abr".into(),
+                    "1".into(),
+                    "-b:a".into(),
+                    format!("{}k", fmt_num(spec.n("bitrate", 192.0))),
+                ]),
+                "CBR" => ff.extend([
+                    "-b:a".into(),
+                    format!("{}k", fmt_num(spec.n("bitrate", 192.0))),
+                ]),
+                _ => ff.extend(["-q:a".into(), fmt_num(spec.n("vbrq", 2.0))]),
+            }
+            ff.extend([
+                "-compression_level".into(),
+                fmt_num(spec.n("quality", 2.0)),
+                "-joint_stereo".into(),
+                if spec.s("stereo", "Joint stereo") == "Joint stereo" {
+                    "1".into()
+                } else {
+                    "0".into()
+                },
+            ]);
+            if let Some(hz) = lowpass_hz(spec) {
+                ff.extend(["-cutoff".into(), fmt_num(hz)]);
+            }
+            ff.extend(["-n".into(), out.into()]);
+            (
+                vec![Step {
+                    tool: "ffmpeg".into(),
+                    args: ff,
+                }],
+                false,
+                "ffmpeg ใช้ LAME ข้างใน ค่าเหมือนตัวต้นฉบับ".into(),
+            )
+        }
+        _ => return lossy_more(spec, src, stream, out, native, src_channels),
+    })
+}
+
+/// ต่อจาก lossy ชนิด AC-3 E-AC-3 และ AAC ทั้ง qaac fdkaac และของ ffmpeg · ชนิดที่ยังไม่รองรับคืนข้อผิดพลาด
+/// แยกจาก build ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) เนื้อโค้ดของแต่ละชนิดเดิมทุกบรรทัด
+fn lossy_more(
+    spec: &EncodeSpec,
+    src: &str,
+    stream: u64,
+    out: &str,
+    native: bool,
+    src_channels: Option<u32>,
+) -> Result<(Vec<Step>, bool, String), String> {
+    Ok(match (spec.codec.as_str(), native, spec.encoder.as_str()) {
+        ("ac3" | "eac3", _, _) => {
+            let mut ff = ff_head(
+                src,
+                stream,
+                spec,
+                false,
+                Some(6.min(src_channels.unwrap_or(6).max(1))),
+            );
+            let cm = match spec.s("cmix", "−4.5 dB").as_str() {
+                "−3 dB" => "0.707",
+                "−6 dB" => "0.500",
+                _ => "0.595",
+            };
+            let sm = match spec.s("smix", "−6 dB").as_str() {
+                "−3 dB" => "0.707",
+                "Off" => "0.000",
+                _ => "0.500",
+            };
+            let rt = match spec.s("room", "Not indicated").as_str() {
+                "Large" => "large",
+                "Small" => "small",
+                _ => "notindicated",
+            };
+            ff.extend([
+                "-c:a".into(),
+                spec.codec.clone(),
+                "-b:a".into(),
+                format!("{}k", fmt_num(spec.n("bitrate", 640.0))),
+                "-dialnorm".into(),
+                fmt_num(spec.n("dialnorm", -31.0)),
+                "-center_mixlev".into(),
+                cm.into(),
+                "-surround_mixlev".into(),
+                sm.into(),
+            ]);
+            // ffmpeg ตั้งชนิดห้องได้เฉพาะคู่กับระดับเสียงห้อง (ลองแล้วขึ้น mixing_level must be set if room_type is set) · ไม่ระบุห้อง ไม่ส่งทั้งคู่
+            if rt != "notindicated" {
+                ff.extend([
+                    "-mixing_level".into(),
+                    "105".into(),
+                    "-room_type".into(),
+                    rt.into(),
+                ]);
+            }
+            ff.extend(["-n".into(), out.into()]);
+            (
+                vec![Step {
+                    tool: "ffmpeg".into(),
+                    args: ff,
+                }],
+                false,
+                format!(
+                    "{} ไม่มีตัวต้นฉบับ ffmpeg บีบเอง",
+                    if spec.codec == "ac3" {
+                        "AC-3"
+                    } else {
+                        "E-AC-3"
+                    }
+                ),
+            )
+        }
+        ("aac", _, "qaac") => {
+            let mut ff = ff_head(src, stream, spec, false, None);
+            ff_pipe_tail(&mut ff, 24);
+            let mut e = vec!["--silent".to_string(), "--ignorelength".into()];
+            match spec.s("mode", "TVBR").as_str() {
+                "CVBR" => e.extend(["--cvbr".into(), fmt_num(spec.n("bitrate", 256.0))]),
+                "ABR" => e.extend(["--abr".into(), fmt_num(spec.n("bitrate", 256.0))]),
+                "CBR" => e.extend(["--cbr".into(), fmt_num(spec.n("bitrate", 256.0))]),
+                _ => e.extend(["--tvbr".into(), fmt_num(spec.n("tvbr", 91.0))]),
+            }
+            if spec.s("profile", "AAC-LC") != "AAC-LC" && spec.s("mode", "TVBR") != "TVBR" {
+                e.push("--he".into());
+            }
+            e.extend(["--quality".into(), fmt_num(spec.n("quality", 2.0))]);
+            if let Some(hz) = lowpass_hz(spec) {
+                e.extend(["--lowpass".into(), fmt_num(hz)]);
+            }
+            e.extend(["-".into(), "-o".into(), out.into()]);
+            (
+                vec![
+                    Step {
+                        tool: "ffmpeg".into(),
+                        args: ff,
+                    },
+                    Step {
+                        tool: "qaac64".into(),
+                        args: e,
+                    },
+                ],
+                true,
+                "ffmpeg ถอดเสียงส่งทางท่อให้ qaac บีบด้วยตัวของ Apple".into(),
+            )
+        }
+        ("aac", _, "fdkaac") => {
+            let mut ff = ff_head(src, stream, spec, false, None);
+            ff_pipe_tail(&mut ff, 24);
+            let mut e = vec!["--silent".to_string(), "--ignorelength".into()];
+            match spec.s("mode", "VBR").as_str() {
+                "CBR" => e.extend(["-b".into(), fmt_num(spec.n("bitrate", 256.0))]),
+                _ => e.extend(["-m".into(), fmt_num(spec.n("vbr", 5.0))]),
+            }
+            if spec.s("profile", "AAC-LC") != "AAC-LC" {
+                e.extend(["-p".into(), "5".into()]);
+            }
+            if let Some(hz) = lowpass_hz(spec) {
+                e.extend(["-w".into(), fmt_num(hz)]);
+            }
+            e.extend(["-o".into(), out.into(), "-".into()]);
+            (
+                vec![
+                    Step {
+                        tool: "ffmpeg".into(),
+                        args: ff,
+                    },
+                    Step {
+                        tool: "fdkaac".into(),
+                        args: e,
+                    },
+                ],
+                true,
+                "ffmpeg ถอดเสียงส่งทางท่อให้ fdkaac บีบด้วยตัวของ Fraunhofer".into(),
+            )
+        }
+        ("aac", _, _) => {
+            // AAC ของ ffmpeg ไม่มี TVBR ใช้บิตเรตเฉลี่ย
+            let mut ff = ff_head(src, stream, spec, false, None);
+            ff.extend([
+                "-c:a".into(),
+                "aac".into(),
+                "-b:a".into(),
+                format!("{}k", fmt_num(spec.n("bitrate", 256.0))),
+            ]);
+            if let Some(hz) = lowpass_hz(spec) {
+                ff.extend(["-cutoff".into(), fmt_num(hz)]);
+            }
+            ff.extend(["-n".into(), out.into()]);
+            (
+                vec![Step {
+                    tool: "ffmpeg".into(),
+                    args: ff,
+                }],
+                false,
+                "AAC ของ ffmpeg ไม่มี TVBR ใช้บิตเรตเฉลี่ย".into(),
+            )
+        }
+        (c, _, _) => return Err(format!("ยังแปลงเป็นชนิด {c} ไม่ได้")),
     })
 }

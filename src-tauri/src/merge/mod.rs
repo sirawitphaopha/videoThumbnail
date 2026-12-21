@@ -75,6 +75,9 @@ pub use run::*;
 /// ตัวช่วยของการทำไฟล์ใหม่ (แยกไฟล์ BUGS ข้อ 977.4)
 mod run_parts;
 pub use run_parts::*;
+/// ขั้นย่อยของการทำไฟล์ใหม่ (แยกไฟล์ BUGS ข้อ 980)
+mod run_prep;
+use run_prep::*;
 
 mod convaudio;
 use convaudio::{ConvJob, convert_audio};

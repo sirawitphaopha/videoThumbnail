@@ -53,29 +53,7 @@ pub fn produce(
     let mut guards = vec![];
     // บทที่แก้ในหน้าต่างดูและแก้บท เขียนเป็นไฟล์บทในโฟลเดอร์ชั่วคราว ลบเองเมื่อจบงาน (BUGS ข้อ 99)
     // MKV ใช้ไฟล์บทแบบง่ายของ mkvmerge · MP4 ใช้ไฟล์ข้อมูลของ ffmpeg · รายการว่าง = ไม่มีบท ไม่ต้องเขียนไฟล์
-    let chap_file: Option<PathBuf> = match &req.chapters {
-        Some(chs) if !chs.is_empty() => {
-            let f = work.join(format!(
-                "merge-chap-{}.txt",
-                crate::cover::poster_image::unique()
-            ));
-            let text = if mp4 {
-                crate::media::chapters::ffmetadata_text(chs, movie_duration)
-            } else {
-                crate::media::chapters::ogm_text(chs)
-            };
-            std::fs::write(&f, text).map_err(|e| {
-                fail(
-                    "other",
-                    "เขียนไฟล์บทที่แก้ไม่ได้",
-                    vec![e.to_string(), untouched.into()],
-                )
-            })?;
-            guards.push(scopeguard(f.clone()));
-            Some(f)
-        }
-        _ => None,
-    };
+    let chap_file = chapter_file(work, req, movie_duration, &mut guards, untouched)?;
     let chap: Option<Option<&Path>> = req.chapters.as_ref().map(|_| chap_file.as_deref());
     // ซับ VTT จากไฟล์แยก แปลงเป็น SRT ก่อนใส่ MKV (vtt_to_srt)
     if !mp4 {
@@ -98,94 +76,11 @@ pub fn produce(
     )?;
 
     // รูปปกใหม่เขียนลงโฟลเดอร์ชั่วคราว
-    let mut covers: Vec<NewCover> = vec![];
-    for (slot, plan) in [
-        ("cover", &req.covers.portrait),
-        ("cover_land", &req.covers.land),
-    ] {
-        if plan != "new" {
-            continue;
-        }
-        let Some((bytes, fmt)) = new_covers.get(slot) else {
-            return Err(fail(
-                "nocover",
-                "ยังไม่ได้ใส่รูปปก",
-                vec![
-                    format!(
-                        "ช่อง{} ตั้งว่าใช้รูปใหม่ แต่ยังไม่มีรูป",
-                        if slot == "cover" {
-                            "ปกตั้ง"
-                        } else {
-                            "ปกนอน"
-                        }
-                    ),
-                    untouched.into(),
-                ],
-            ));
-        };
-        let fmt = if fmt == "png" { "png" } else { "jpg" };
-        let file = work.join(format!(
-            "merge-{slot}-{}.{fmt}",
-            crate::cover::poster_image::unique()
-        ));
-        std::fs::write(&file, bytes)
-            .map_err(|e| fail("other", "เขียนรูปปกไม่ได้", vec![e.to_string()]))?;
-        guards.push(scopeguard(file.clone()));
-        covers.push(NewCover {
-            name: format!("{slot}.{fmt}"),
-            mime: if fmt == "png" {
-                "image/png".into()
-            } else {
-                "image/jpeg".into()
-            },
-            file,
-            sha: crate::media::probe::hex(&Sha256::digest(bytes)),
-        });
-    }
+    let covers = write_new_covers(work, req, new_covers, &mut guards, untouched)?;
     // ไฟล์แนบของหนังที่เก็บไว้ · ปกช่องที่ใส่ใหม่หรือเอาออก ไม่เก็บ · ไฟล์แนบอื่น (ฟอนต์ของซับ ASS) เก็บทั้งหมด
-    let drop_slot = |slot: &str| {
-        if slot == "cover" {
-            req.covers.portrait != "keep"
-        } else {
-            req.covers.land != "keep"
-        }
-    };
-    let kept_atts: Vec<&Attachment> = movie_atts
-        .iter()
-        .filter(|a| cover_slot(&a.name).map(|s| !drop_slot(s)).unwrap_or(true))
-        .collect();
-    for a in movie_atts
-        .iter()
-        .filter(|a| cover_slot(&a.name).map(drop_slot).unwrap_or(false))
-    {
-        let replaced = covers
-            .iter()
-            .any(|c| cover_slot(&c.name) == cover_slot(&a.name));
-        notes.push(if replaced {
-            format!("รูปปก {} เดิมเปลี่ยนเป็นรูปใหม่", a.name)
-        } else {
-            format!("เอารูปปก {} ออก", a.name)
-        });
-    }
+    let kept_atts = kept_attachments(req, &movie_atts, &covers, notes);
     // ไฟล์แนบของไฟล์ที่เพิ่ม (เช่น MKS ที่มีฟอนต์ของซับ) เก็บเฉพาะที่ไม่ใช่รูปปก
-    let mut other_atts: HashMap<String, Vec<u64>> = HashMap::new();
-    let mut other_names: Vec<String> = vec![];
-    for src in inputs_of(&req.movie, &tracks).iter().skip(1) {
-        let ext = Path::new(src)
-            .extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
-        if matches!(ext.as_str(), "mkv" | "mka" | "mks" | "mk3d" | "webm")
-            && let Ok(j) = mkv_json(tools, Path::new(src))
-        {
-            let keep: Vec<Attachment> = attachments_of(&j)
-                .into_iter()
-                .filter(|a| cover_slot(&a.name).is_none())
-                .collect();
-            other_names.extend(keep.iter().map(|a| a.name.clone()));
-            other_atts.insert(src.clone(), keep.iter().map(|a| a.id).collect());
-        }
-    }
+    let (other_atts, other_names) = other_attachments(tools, req, &tracks);
 
     // ฟอนต์ของซับ ASS ที่เลือกฝัง · MP4 ใส่ไม่ได้
     let fonts: Vec<NewCover> = if mp4 {
@@ -197,85 +92,16 @@ pub fn produce(
     let total = movie_duration.unwrap_or(0.0);
     let (tool, args, mp4_cover) = if mp4 {
         // MP4 เก็บปกได้รูปเดียว ใช้ปกตั้ง · ปกนอนกับฟอนต์ใส่ไม่ได้ บอกในผล
-        let cover = if let Some(c) = covers.iter().find(|c| c.name.starts_with("cover.")) {
-            Some(Mp4Cover::File(c.file.clone()))
-        } else if req.covers.portrait == "keep" {
-            // mkvmerge รายงานปกที่ฝังใน MP4 เป็นไฟล์แนบชื่อ cover.jpg ด้วย แต่ mkvextract เปิดได้เฉพาะ Matroska
-            // (ผู้ช่วยตรวจขั้น 10 ข้อ 1 · ลองแล้ว mkvextract กับ MP4 ตอบ Not a valid Matroska file รหัส 2 · เดิมปกหายเงียบ ตรวจไฟล์ใหม่ผ่าน)
-            let had_cover = kept_atts
-                .iter()
-                .any(|a| cover_slot(&a.name) == Some("cover"));
-            let found = if let Some(a) = kept_atts
-                .iter()
-                .find(|a| cover_slot(&a.name) == Some("cover"))
-                .filter(|_| is_matroska(movie))
-            {
-                // ปกเดิมที่เป็นไฟล์แนบของ MKV ดึงออกมาเป็นไฟล์ก่อน
-                let out = work.join(format!(
-                    "merge-oldcover-{}.{}",
-                    crate::cover::poster_image::unique(),
-                    Path::new(&a.name)
-                        .extension()
-                        .map(|e| e.to_string_lossy().to_string())
-                        .unwrap_or("jpg".into())
-                ));
-                let mut target = OsString::from(format!("{}:", a.id));
-                target.push(out.as_os_str());
-                let ok = run_tool_timeout(
-                    tools,
-                    "mkvextract",
-                    [movie.as_os_str(), OsStr::new("attachments"), &target],
-                    Duration::from_secs(120),
-                )
-                .map(|r| tool_succeeded("mkvextract", &r.status))
-                .unwrap_or(false);
-                guards.push(scopeguard(out.clone()));
-                ok.then_some(Mp4Cover::File(out))
-            } else {
-                // หนัง MP4 MOV ที่มีปกฝังอยู่แล้ว ใช้สตรีมรูปปกของ ffprobe
-                attached_pic_index(tools, movie).map(Mp4Cover::Stream)
-            };
-            // หนังมีปกแต่ดึงไม่ได้ ไม่ทำต่อเงียบ ๆ ให้ปกหายจากไฟล์ใหม่
-            if had_cover && found.is_none() {
-                return Err(fail(
-                    "tool",
-                    "ดึงรูปปกเดิมของหนังไม่ได้",
-                    vec![
-                        "ไม่ได้รวม เพื่อไม่ให้ปกหายจากไฟล์ใหม่".into(),
-                        "เลือกเอาปกออก หรือใส่รูปปกใหม่ แล้วรวมอีกครั้ง".into(),
-                        untouched.into(),
-                    ],
-                ));
-            }
-            found
-        } else {
-            None
-        };
-        if covers.iter().any(|c| c.name.starts_with("cover_land"))
-            || kept_atts
-                .iter()
-                .any(|a| cover_slot(&a.name) == Some("cover_land"))
-        {
-            notes.push("MP4 เก็บรูปปกได้รูปเดียว ใช้ปกตั้ง ปกนอนไม่ได้ใส่".into());
-        }
-        if kept_atts.iter().any(|a| cover_slot(&a.name).is_none())
-            || !other_names.is_empty()
-            || !req.fonts.is_empty()
-        {
-            notes.push("MP4 เก็บไฟล์แนบไม่ได้ ฟอนต์ของซับไม่ได้ใส่".into());
-        }
-        // ธง forced กับป้ายพิเศษอื่นส่งให้ ffmpeg แล้ว (args::mp4_disposition) · ป้ายภาษาต้นฉบับ MP4 ไม่มีที่เก็บ บอกในผล (AUDIT 2026-12-12 ข้อ 53)
-        if tracks.iter().any(|t| t.keep && t.original) {
-            notes.push("MP4 เก็บป้ายภาษาต้นฉบับไม่ได้ ป้ายนี้หายในไฟล์ใหม่".into());
-        }
-        // MP4 ตั้งแทร็กแรกของแต่ละชนิดเป็นหลักเอง เมื่อไม่ได้เลือกแทร็กหลักของชนิดนั้น (กติกาของตัวเขียน MP4 ใน ffmpeg)
-        if tracks.iter().any(|t| t.keep && t.kind == "subtitle")
-            && !tracks
-                .iter()
-                .any(|t| t.keep && t.kind == "subtitle" && t.default)
-        {
-            notes.push("ไม่ได้เลือกซับหลัก MP4 ตั้งซับแรกเป็นหลักเอง โปรแกรมเล่นบางตัวจะเปิดซับนี้ให้".into());
-        }
+        let cover = mp4_cover(
+            tools,
+            work,
+            req,
+            &covers,
+            &kept_atts,
+            &mut guards,
+            untouched,
+        )?;
+        mp4_notes(req, &covers, &kept_atts, &other_names, &tracks, notes);
         let args = mp4_args(&req.movie, &tracks, cover.as_ref(), chap, partial);
         ("ffmpeg", args, cover.is_some())
     } else {
@@ -307,22 +133,7 @@ pub fn produce(
     let mut last = Instant::now() - Duration::from_secs(1);
     let mut tool_errors: Vec<String> = vec![];
     let r = run_live(tools, tool, &args, stop, &mut |l| {
-        let pct = if let Some(p) = l
-            .strip_prefix("#GUI#progress ")
-            .and_then(|v| v.trim_end_matches('%').parse::<f64>().ok())
-        {
-            Some(p)
-        } else if let Some(us) = l
-            .strip_prefix("out_time_us=")
-            .and_then(|v| v.parse::<f64>().ok())
-        {
-            (total > 0.0).then(|| (us / 1e6 / total * 100.0).clamp(0.0, 100.0))
-        } else {
-            if l.starts_with("#GUI#error") || l.starts_with("Error:") {
-                tool_errors.push(l.to_string());
-            }
-            None
-        };
+        let pct = progress_of(l, total, &mut tool_errors);
         if let Some(p) = pct
             && last.elapsed() >= Duration::from_millis(100)
         {
@@ -342,25 +153,7 @@ pub fn produce(
         Run::Done(status, stderr) => {
             if !tool_succeeded(tool, &status) || !partial.exists() {
                 let _ = std::fs::remove_file(partial);
-                let msg = tool_errors
-                    .first()
-                    .cloned()
-                    .or_else(|| {
-                        stderr
-                            .lines()
-                            .find(|l| !l.trim().is_empty())
-                            .map(String::from)
-                    })
-                    .unwrap_or_default();
-                return Err(fail(
-                    "tool",
-                    if mp4 {
-                        "รวมเป็น MP4 ไม่สำเร็จ"
-                    } else {
-                        "รวมเข้าไฟล์ใหม่ไม่สำเร็จ"
-                    },
-                    vec![msg.chars().take(200).collect(), untouched.into()],
-                ));
+                return Err(tool_failed(&tool_errors, &stderr, mp4, untouched));
             }
         }
     }

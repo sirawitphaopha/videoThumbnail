@@ -135,6 +135,23 @@ pub(super) fn steps(
                 "ALAC ของ ffmpeg ผลเหมือนกัน ไฟล์ใหญ่กว่าเล็กน้อย".into(),
             )
         }
+        // WavPack Monkey's Audio TAK แยกไป steps_more (BUGS ข้อ 980 ฟังก์ชันยาวเกิน 200 บรรทัด)
+        _ => return steps_more(spec, src, stream, out, native, depth),
+    })
+}
+
+/// ต่อจาก steps ชนิด WavPack Monkey's Audio TAK · แยกตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) เนื้อโค้ดเดิม
+fn steps_more(
+    spec: &EncodeSpec,
+    src: &str,
+    stream: u64,
+    out: &str,
+    native: bool,
+    depth: &Depth,
+) -> Option<(Vec<Step>, bool, String)> {
+    let (dither16, pipe) = (depth.dither16, depth.pipe);
+    let pcm16 = pipe == 16;
+    Some(match (spec.codec.as_str(), native) {
         ("wv", true) => {
             let mut ff = ff_head(src, stream, spec, dither16, None);
             ff_pipe_tail(&mut ff, pipe);
@@ -199,9 +216,7 @@ pub(super) fn steps(
         ("ape", _) => {
             let mut ff = ff_head(src, stream, spec, dither16, None);
             ff_pipe_tail(&mut ff, pipe);
-            let threads = std::thread::available_parallelism()
-                .map(|n| n.get().min(8))
-                .unwrap_or(2);
+            let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(8));
             let e = vec![
                 "--level".to_string(),
                 crate::audio::ape::level_of(&spec.s("level", "Normal")).to_string(),

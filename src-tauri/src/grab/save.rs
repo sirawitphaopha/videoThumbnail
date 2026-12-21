@@ -108,8 +108,7 @@ pub async fn grab_save(
     let hwnd = app
         .get_webview_window("main")
         .and_then(|w| w.hwnd().ok())
-        .map(|h| h.0 as isize)
-        .unwrap_or(0);
+        .map_or(0, |h| h.0 as isize);
     let lib = app.state::<Arc<LibraryStore>>().inner().clone();
     let paths: Vec<String> = lib
         .movies
@@ -141,8 +140,7 @@ pub async fn grab_save(
         let dir = calc::save_dir(&movie, fi.folder().as_deref());
         let stem = movie
             .file_stem()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_else(|| "video".into());
+            .map_or_else(|| "video".into(), |s| s.to_string_lossy().to_string());
         let lang = req.sub.as_ref().map(sub_lang);
         let key = req.sub.as_ref().map(|s| s.key.clone()).unwrap_or_default();
         let recorded: Vec<SavedFrame> = req
@@ -173,238 +171,75 @@ pub async fn grab_save(
             format: fmt.clone(),
             ..fi.clone()
         };
+        let one = One {
+            tools: &tools,
+            work: &work,
+            cache_root: &cache_root,
+            movie: &movie,
+            dir: &dir,
+            stem: &stem,
+            doc: doc.as_ref(),
+            bg: bg.as_ref(),
+            fonts: fonts.as_deref(),
+            color: &color,
+            pre,
+            fmt: &fmt,
+            rich,
+            enc: &enc,
+            fi: &fi,
+            req: &req,
+            hwnd,
+            lang: lang.as_deref(),
+            key: &key,
+            recorded: &recorded,
+            copy,
+        };
         let mut outs = vec![];
-        let mut saved: Vec<(u32, String, String)> = vec![];
+        let mut saved: Frames = vec![];
+        // บันทึกทีละภาพแยกไป save_one.rs (BUGS ข้อ 980 grab_save ยาวเกิน 200 บรรทัด)
         for (i, it) in req.items.iter().enumerate() {
-            let fail = |e: String| SaveOut {
-                n: it.n,
-                status: "failed".into(),
-                path: None,
-                w: 0,
-                h: 0,
-                error: Some(e),
-            };
-            let mut tag = String::new();
-            if !copy {
-                // นับว่ามีแล้วเฉพาะไฟล์นามสกุลเดียวกัน บันทึกซ้ำเป็นชนิดอื่นได้ (AUDIT-2026-12-12 ข้อ 20 · BUGS ข้อ 443.4)
-                match pick_tag(
-                    it.n,
-                    lang.as_deref(),
-                    &key,
-                    &same_ext(&found, out_ext(&fmt, rich, fi.png16)),
-                    &recorded,
-                ) {
-                    Ok(t) => tag = t,
-                    Err(p) => {
-                        outs.push(SaveOut {
-                            n: it.n,
-                            status: "exists".into(),
-                            path: Some(p),
-                            w: 0,
-                            h: 0,
-                            error: None,
-                        });
-                        continue;
-                    }
-                }
-            }
-            let ov_png = bg
-                .as_ref()
-                .and_then(|v| v.get(i).cloned().flatten())
-                .and_then(|s| {
-                    crate::audio::audiograph::unb64(s.split(',').next_back().unwrap_or("")).ok()
-                });
-            // HDR หรือ 10 บิต ถอดใหม่จากไฟล์หนังเป็น 16 bit (แคชเป็นภาพธรรมดาที่แปลงแสงแล้ว) วางซับแบบแปลงสี แล้วเป็น HEIC 10 bit (BUGS ข้อ 170.5 ④)
-            if rich {
-                let rext = out_ext(&fmt, true, fi.png16);
-                match save_rich(
-                    &tools,
-                    &work,
-                    &movie,
-                    it,
-                    doc.as_ref(),
-                    ov_png.as_deref(),
-                    fonts.as_deref(),
-                    req.ow,
-                    req.oh,
-                    fi.quality,
-                    &color,
-                    rext,
-                ) {
-                    Ok((data, w, h)) => {
-                        if let Err(e) = std::fs::create_dir_all(&dir) {
-                            outs.push(fail(format!("สร้างโฟลเดอร์เก็บภาพไม่ได้ {e}")));
-                            continue;
-                        }
-                        let p = dir.join(calc::frame_name(&stem, it.ms, it.n, &tag, rext));
-                        match write_new(&p, &data) {
-                            Ok(()) => {
-                                found.push((it.n, tag.clone(), p.to_string_lossy().to_string()));
-                                saved.push((it.n, tag, p.to_string_lossy().to_string()));
-                                outs.push(SaveOut {
-                                    n: it.n,
-                                    status: "saved".into(),
-                                    path: Some(p.to_string_lossy().to_string()),
-                                    w,
-                                    h,
-                                    error: None,
-                                });
-                            }
-                            Err(e) => outs.push(fail(e)),
-                        }
-                    }
-                    Err(e) => outs.push(fail(e)),
-                }
-                continue;
-            }
-            // แคชต้องอยู่ในโฟลเดอร์แคชของโปรแกรมเท่านั้น
-            let cached = it
-                .cache
-                .as_deref()
-                .map(PathBuf::from)
-                .filter(|p| cache_ok(&cache_root, p))
-                .and_then(|p| std::fs::read(p).ok());
-            let base = match cached {
-                Some(b) => b,
-                None => match frame_png(&tools, &movie, it.ss, pre) {
-                    Ok(b) => b,
-                    Err(e) => {
-                        outs.push(fail(e));
-                        continue;
-                    }
-                },
-            };
-            let png = match (&doc, ov_png, it.ov) {
-                (_, Some(sub), Some(g)) => overlay_sub(&base, &sub, g),
-                (Some(d), _, _) => image::load_from_memory(&base)
-                    .map_err(|e| format!("อ่านภาพเฟรมไม่ได้ {e}"))
-                    .and_then(|im| {
-                        crate::subtitle::subshot::subs_on_png(
-                            &tools,
-                            &work,
-                            d,
-                            &base,
-                            fonts.as_deref(),
-                            it.t_sub,
-                            im.width(),
-                            im.height(),
-                            req.ow,
-                            req.oh,
-                        )
-                    }),
-                _ => Ok(base),
-            };
-            let png = match png {
-                Ok(p) => p,
-                Err(e) => {
-                    outs.push(fail(e));
-                    continue;
-                }
-            };
-            let img = match image::load_from_memory_with_format(&png, image::ImageFormat::Png) {
-                Ok(i) => i,
-                Err(e) => {
-                    outs.push(fail(format!("อ่านภาพที่วาดไม่ได้ {e}")));
-                    continue;
-                }
-            };
-            let (w, h) = (img.width(), img.height());
-            if copy {
-                if !req.dry {
-                    crate::app::winutil::clipboard_image(hwnd, &png, &img.to_rgba8())?;
-                }
-                outs.push(SaveOut {
-                    n: it.n,
-                    status: "copied".into(),
-                    path: None,
-                    w,
-                    h,
-                    error: None,
-                });
-                continue;
-            }
-            // HEIC ใช้ตัวเข้ารหัส libheif (เดิมส่งเข้า encode_image ที่ไม่รู้จัก HEIC ได้ข้อมูล PNG ในไฟล์ชื่อ .heic BUGS ข้อ 170.5)
-            let (data, ext) = match fmt.as_str() {
-                // บีบ PNG ตามค่าตั้ง บีบไม่สำเร็จใช้ไฟล์เดิม ไม่ทำให้บันทึกล้ม (BUGS ข้อ 309)
-                "png" => (
-                    if fi.png_optimize {
-                        super::pngopt::optimize(&png)
-                    } else {
-                        png
-                    },
-                    "png",
-                ),
-                "heic" => match crate::audio::graphimg::encode_heic(&tools, &png, &enc.graph_img())
-                {
-                    Ok((b, _, _)) => (b, "heic"),
-                    Err(e) => {
-                        outs.push(fail(e));
-                        continue;
-                    }
-                },
-                f => match crate::audio::graphimg::encode_image(&png, &enc.graph_img()) {
-                    Ok((b, _, _)) => (
-                        b,
-                        if f == "jpg" {
-                            "jpg"
-                        } else if f == "tiff" {
-                            "tif"
-                        } else {
-                            f
-                        },
-                    ),
-                    Err(e) => {
-                        outs.push(fail(e));
-                        continue;
-                    }
-                },
-            };
-            if let Err(e) = std::fs::create_dir_all(&dir) {
-                outs.push(fail(format!("สร้างโฟลเดอร์เก็บภาพไม่ได้ {e}")));
-                continue;
-            }
-            let p = dir.join(calc::frame_name(&stem, it.ms, it.n, &tag, ext));
-            match write_new(&p, &data) {
-                Ok(()) => {
-                    found.push((it.n, tag.clone(), p.to_string_lossy().to_string()));
-                    saved.push((it.n, tag, p.to_string_lossy().to_string()));
-                    outs.push(SaveOut {
-                        n: it.n,
-                        status: "saved".into(),
-                        path: Some(p.to_string_lossy().to_string()),
-                        w,
-                        h,
-                        error: None,
-                    });
-                }
-                Err(e) => outs.push(fail(e)),
-            }
+            outs.push(save_one(&one, i, it, &mut found, &mut saved)?);
         }
-        // จดไว้ในคลังด้วย (28.28.2 "มี 26.1 บันทึกไว้ด้วยแหละ")
-        if let (Some(id), false) = (req.id.as_deref(), saved.is_empty()) {
-            // เวลาที่บันทึก หน้าคลังภาพแบบตามวันที่เก็บใช้แบ่งกลุ่ม (BUGS ข้อ 202.5)
-            let now = super::now_ms();
-            if let Some(m) = lib.update_movie(id, |m| {
-                for (n, t, p) in &saved {
-                    super::record_saved(
-                        &mut m.frames_saved,
-                        *n,
-                        t,
-                        if t.is_empty() { "" } else { &key },
-                        p,
-                        now,
-                    );
-                }
-            }) {
-                let _ = lib.save();
-                let _ = app2.emit("movie-updated", &m);
-            }
-        }
+        record_frames(&lib, &app2, req.id.as_deref(), &saved, &key);
         Ok(outs)
     })
     .await
     .map_err(|e| e.to_string())?
 }
+
+/// จดภาพที่บันทึกลงคลังด้วย (28.28.2 "มี 26.1 บันทึกไว้ด้วยแหละ") · แยกจาก grab_save (BUGS ข้อ 980)
+fn record_frames(
+    lib: &LibraryStore,
+    app: &AppHandle,
+    id: Option<&str>,
+    saved: &[(u32, String, String)],
+    key: &str,
+) {
+    if let (Some(id), false) = (id, saved.is_empty()) {
+        // เวลาที่บันทึก หน้าคลังภาพแบบตามวันที่เก็บใช้แบ่งกลุ่ม (BUGS ข้อ 202.5)
+        let now = super::now_ms();
+        if let Some(m) = lib.update_movie(id, |m| {
+            for (n, t, p) in saved {
+                super::record_saved(
+                    &mut m.frames_saved,
+                    *n,
+                    t,
+                    if t.is_empty() { "" } else { key },
+                    p,
+                    now,
+                );
+            }
+        }) {
+            let _ = lib.save();
+            let _ = app.emit("movie-updated", &m);
+        }
+    }
+}
+
+/// บันทึกทีละภาพ (แยกไฟล์ BUGS ข้อ 980)
+#[path = "save_one.rs"]
+mod one;
+use one::*;
 
 /// ชื่อไฟล์ภาพ (แยกไฟล์ BUGS ข้อ 977.4)
 #[path = "save_name.rs"]

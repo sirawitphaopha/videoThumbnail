@@ -55,8 +55,7 @@ fn walk(dir: &Path, root: &str, skip: &[PathBuf], out: &mut Vec<Found>) {
                 .modified()
                 .ok()
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0);
+                .map_or(0, |d| d.as_secs() as i64);
             out.push(Found {
                 path: p,
                 root: root.to_string(),
@@ -113,22 +112,13 @@ pub(crate) fn unchanged(m: &Movie, size: u64, mtime: i64) -> bool {
         && m.error.is_none()
         && (!m.has_cover
             || m.cover_error.is_some()
-            || m.thumb
-                .as_deref()
-                .map(probe::thumb_is_current)
-                .unwrap_or(false))
-        && m.thumb2
-            .as_deref()
-            .map(probe::thumb_is_current)
-            .unwrap_or(true)
+            || m.thumb.as_deref().is_some_and(probe::thumb_is_current))
+        && m.thumb2.as_deref().is_none_or(probe::thumb_is_current)
 }
 
-/// อ่านทุกโฟลเดอร์ เทียบกับคลังเดิม คืนคลังใหม่ · `on_movie` ถูกเรียกทุกครั้งที่หนังเรื่องหนึ่งอ่านเสร็จ (ปกขึ้นทีละเรื่อง)
-pub fn scan_core(
-    env: &ScanEnv,
-    existing: Vec<Movie>,
-    on_movie: &(dyn Fn(&Movie, usize, usize) + Sync),
-) -> ScanResult {
+/// ไล่ทุกโฟลเดอร์ในชั้น เก็บไฟล์หนังที่เจอกับสถานะของแต่ละโฟลเดอร์ · ข้ามโฟลเดอร์เก็บไฟล์เดิมที่ตั้งไว้
+/// แยกจาก scan_core ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) เนื้อโค้ดเดิม
+fn walk_roots(env: &ScanEnv) -> (Vec<Found>, Vec<FolderState>) {
     let mut skip: Vec<PathBuf> = vec![];
     if !env.originals.trim().is_empty() {
         skip.push(PathBuf::from(env.originals));
@@ -155,6 +145,16 @@ pub fn scan_core(
             error: None,
         });
     }
+    (found, folders)
+}
+
+/// อ่านทุกโฟลเดอร์ เทียบกับคลังเดิม คืนคลังใหม่ · `on_movie` ถูกเรียกทุกครั้งที่หนังเรื่องหนึ่งอ่านเสร็จ (ปกขึ้นทีละเรื่อง)
+pub fn scan_core(
+    env: &ScanEnv,
+    existing: Vec<Movie>,
+    on_movie: &(dyn Fn(&Movie, usize, usize) + Sync),
+) -> ScanResult {
+    let (found, mut folders) = walk_roots(env);
     let missing_roots: HashSet<&str> = folders
         .iter()
         .filter(|f| !f.ok)
@@ -191,8 +191,8 @@ pub fn scan_core(
                 // ไม่เปลี่ยน · อาจแค่เปลี่ยนชื่อหรือย้ายใน Explorer
                 m.id = fid;
                 m.path = f.path.to_string_lossy().to_string();
-                m.root = f.root.clone();
-                m.name = name.clone();
+                m.root.clone_from(&f.root);
+                m.name.clone_from(&name);
                 m.ext = ext;
                 m.year = probe::year_of(&name);
                 m.missing = false;
@@ -276,8 +276,8 @@ pub fn scan_core(
                     .iter_mut()
                     .find(|n| n.likes.is_empty() && n.path.eq_ignore_ascii_case(&m.path))
                 {
-                    n.likes = m.likes.clone();
-                    n.frames_saved = m.frames_saved.clone();
+                    n.likes.clone_from(&m.likes);
+                    n.frames_saved.clone_from(&m.frames_saved);
                 }
                 continue;
             }
@@ -333,16 +333,15 @@ pub(crate) fn read_one(env: &ScanEnv, f: &Found, fid: &str, old: Option<Movie>) 
     let (name, ext) = split_name(&f.path);
     let changed = old
         .as_ref()
-        .map(|o| o.size != f.size || o.mtime != f.mtime)
-        .unwrap_or(false);
-    let mut m = old.clone().unwrap_or_else(|| Movie {
+        .is_some_and(|o| o.size != f.size || o.mtime != f.mtime);
+    let mut m = old.unwrap_or_else(|| Movie {
         added: now(),
         status: "unchecked".into(),
         ..Default::default()
     });
     m.id = fid.to_string();
     m.path = f.path.to_string_lossy().to_string();
-    m.root = f.root.clone();
+    m.root.clone_from(&f.root);
     m.year = probe::year_of(&name);
     m.name = name;
     m.ext = ext;
