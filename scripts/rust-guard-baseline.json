@@ -253,8 +253,15 @@
    "allowFile": 1,
    "allowLine": 0
   },
+  "ocr/nocr/matching_ink.rs": {
+   "unwrap": 1,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 1,
+   "allowLine": 0
+  },
   "ocr/nocr/matching.rs": {
-   "unwrap": 5,
+   "unwrap": 4,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,
@@ -407,8 +414,15 @@
    "allowFile": 1,
    "allowLine": 0
   },
+  "ocr/ocrjob/inspect_edit.rs": {
+   "unwrap": 1,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 0
+  },
   "ocr/ocrjob/inspect.rs": {
-   "unwrap": 2,
+   "unwrap": 1,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,

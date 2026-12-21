@@ -373,6 +373,9 @@ impl FixEngine {
 mod lookup;
 mod words;
 pub use words::*;
+/// จัดข้อความทั้งบรรทัด (แยกไฟล์ BUGS ข้อ 977.3)
+mod words_tidy;
+pub use words_tidy::*;
 
 mod line;
 pub use line::*;

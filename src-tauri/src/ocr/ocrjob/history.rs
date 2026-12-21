@@ -18,28 +18,66 @@ impl Session {
     /// ตัวที่สอนยังอยู่ในฐานที่โหลดอยู่ไหม · ฐานไม่ได้โหลดหรือไม่มีกุญแจ ถือว่ายังอยู่ (ไม่ตัดทิ้งเอง)
     fn taught_alive(&self, t: &Taught) -> bool {
         match (&t.key, t.engine.as_str()) {
-            (HistKey::N(c), "own") => self.own.as_ref().filter(|o| o.0 == t.db).map(|o| o.1.chars.contains(c) || o.1.expanded.contains(c)).unwrap_or(true),
-            (HistKey::N(c), _) => self.nocr.as_ref().filter(|o| o.0 == t.db).map(|o| o.1.chars.contains(c) || o.1.expanded.contains(c)).unwrap_or(true),
-            (HistKey::B(k), _) => self.bin.as_ref().filter(|o| o.0 == t.db).map(|o| o.1.images.iter().chain(&o.1.expanded).any(|b| b.key() == *k)).unwrap_or(true),
+            (HistKey::N(c), "own") => self
+                .own
+                .as_ref()
+                .filter(|o| o.0 == t.db)
+                .map(|o| o.1.chars.contains(c) || o.1.expanded.contains(c))
+                .unwrap_or(true),
+            (HistKey::N(c), _) => self
+                .nocr
+                .as_ref()
+                .filter(|o| o.0 == t.db)
+                .map(|o| o.1.chars.contains(c) || o.1.expanded.contains(c))
+                .unwrap_or(true),
+            (HistKey::B(k), _) => self
+                .bin
+                .as_ref()
+                .filter(|o| o.0 == t.db)
+                .map(|o| {
+                    o.1.images
+                        .iter()
+                        .chain(&o.1.expanded)
+                        .any(|b| b.key() == *k)
+                })
+                .unwrap_or(true),
             (HistKey::None, _) => true,
         }
     }
 
     /// ฐาน nOCR หรือตัวสอนเองของรายการประวัติ
     fn hist_ndb(&mut self, t: &Taught) -> Result<&mut NOcrDb, String> {
-        let slot = if t.engine == "own" { &mut self.own } else { &mut self.nocr };
-        slot.as_mut().filter(|o| o.0 == t.db).map(|o| &mut o.1).ok_or_else(|| format!("ฐาน {} ไม่ได้โหลดอยู่ เลือกฐานนี้ในแถวตัวอ่านก่อน", t.db))
+        let slot = if t.engine == "own" {
+            &mut self.own
+        } else {
+            &mut self.nocr
+        };
+        slot.as_mut()
+            .filter(|o| o.0 == t.db)
+            .map(|o| &mut o.1)
+            .ok_or_else(|| format!("ฐาน {} ไม่ได้โหลดอยู่ เลือกฐานนี้ในแถวตัวอ่านก่อน", t.db))
     }
 }
 
 /// แก้ข้อความกับตัวเอียงของตัวที่สอนไปแล้วลำดับ k แล้วบันทึกฐาน · ตาม Update ของ NOcrCharacterHistoryViewModel
 pub fn history_update(s: &mut Session, k: usize, text: &str, italic: bool) -> Result<(), String> {
-    if text.is_empty() { return Err("ข้อความของตัวอักษรว่างไม่ได้".into()); }
-    let t = s.history.get(k).cloned().ok_or("หาตัวนี้ในประวัติไม่เจอ เปิดหน้าต่างใหม่")?;
+    if text.is_empty() {
+        return Err("ข้อความของตัวอักษรว่างไม่ได้".into());
+    }
+    let t = s
+        .history
+        .get(k)
+        .cloned()
+        .ok_or("หาตัวนี้ในประวัติไม่เจอ เปิดหน้าต่างใหม่")?;
     let key = match &t.key {
         HistKey::N(c) => {
             let db = s.hist_ndb(&t)?;
-            let slot = db.chars.iter_mut().chain(db.expanded.iter_mut()).find(|x| *x == c).ok_or("ตัวนี้ไม่อยู่ในฐานแล้ว")?;
+            let slot = db
+                .chars
+                .iter_mut()
+                .chain(db.expanded.iter_mut())
+                .find(|x| *x == c)
+                .ok_or("ตัวนี้ไม่อยู่ในฐานแล้ว")?;
             slot.text = text.into();
             slot.italic = italic;
             let nk = slot.clone();
@@ -49,8 +87,17 @@ pub fn history_update(s: &mut Session, k: usize, text: &str, italic: bool) -> Re
             HistKey::N(nk)
         }
         HistKey::B(kk) => {
-            let (_, db) = s.bin.as_mut().filter(|o| o.0 == t.db).ok_or_else(|| format!("ฐาน {} ไม่ได้โหลดอยู่ เลือกฐานนี้ในแถวตัวอ่านก่อน", t.db))?;
-            let b = db.images.iter_mut().chain(db.expanded.iter_mut()).find(|b| b.key() == *kk).ok_or("ตัวนี้ไม่อยู่ในฐานแล้ว")?;
+            let (_, db) = s
+                .bin
+                .as_mut()
+                .filter(|o| o.0 == t.db)
+                .ok_or_else(|| format!("ฐาน {} ไม่ได้โหลดอยู่ เลือกฐานนี้ในแถวตัวอ่านก่อน", t.db))?;
+            let b = db
+                .images
+                .iter_mut()
+                .chain(db.expanded.iter_mut())
+                .find(|b| b.key() == *kk)
+                .ok_or("ตัวนี้ไม่อยู่ในฐานแล้ว")?;
             b.text = Some(text.into());
             b.italic = italic;
             let nk = b.key();
@@ -69,17 +116,31 @@ pub fn history_update(s: &mut Session, k: usize, text: &str, italic: bool) -> Re
 
 /// ลบตัวที่สอนไปแล้วลำดับ k ออกจากฐานและประวัติ · ตาม Delete ของ NOcrCharacterHistoryViewModel
 pub fn history_delete(s: &mut Session, k: usize) -> Result<(), String> {
-    let t = s.history.get(k).cloned().ok_or("หาตัวนี้ในประวัติไม่เจอ เปิดหน้าต่างใหม่")?;
+    let t = s
+        .history
+        .get(k)
+        .cloned()
+        .ok_or("หาตัวนี้ในประวัติไม่เจอ เปิดหน้าต่างใหม่")?;
     match &t.key {
         HistKey::N(c) => {
             let db = s.hist_ndb(&t)?;
-            if let Some(i) = db.chars.iter().position(|x| x == c) { db.chars.remove(i); } else if let Some(i) = db.expanded.iter().position(|x| x == c) { db.expanded.remove(i); } else { return Err("ตัวนี้ไม่อยู่ในฐานแล้ว".into()); }
+            if let Some(i) = db.chars.iter().position(|x| x == c) {
+                db.chars.remove(i);
+            } else if let Some(i) = db.expanded.iter().position(|x| x == c) {
+                db.expanded.remove(i);
+            } else {
+                return Err("ตัวนี้ไม่อยู่ในฐานแล้ว".into());
+            }
             db.clear_cache();
             ensure_parent(&db.file)?;
             db.save()?;
         }
         HistKey::B(kk) => {
-            let (_, db) = s.bin.as_mut().filter(|o| o.0 == t.db).ok_or_else(|| format!("ฐาน {} ไม่ได้โหลดอยู่ เลือกฐานนี้ในแถวตัวอ่านก่อน", t.db))?;
+            let (_, db) = s
+                .bin
+                .as_mut()
+                .filter(|o| o.0 == t.db)
+                .ok_or_else(|| format!("ฐาน {} ไม่ได้โหลดอยู่ เลือกฐานนี้ในแถวตัวอ่านก่อน", t.db))?;
             db.remove(kk);
             ensure_parent(&db.file)?;
             db.save()?;
@@ -94,7 +155,12 @@ pub fn history_delete(s: &mut Session, k: usize) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn ocr_history_update(k: usize, text: String, italic: bool) -> Result<(), String> {
     let mut g = session();
-    history_update(g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?, k, &text, italic)
+    history_update(
+        g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?,
+        k,
+        &text,
+        italic,
+    )
 }
 
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)

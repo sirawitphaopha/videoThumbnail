@@ -8,7 +8,7 @@
 
 use crate::ocr::binocr::{BinDb, BinOpts, BinReader};
 use crate::ocr::nocr::{Bmp, NChar, NLine, NOcrDb, Piece};
-use crate::ocr::nocr_lines::{generate, Algo, Rng};
+use crate::ocr::nocr_lines::{Algo, Rng, generate};
 use crate::ocr::nocr_text::{LineRead, NOcrReader, ReadOpts, ReadOut};
 use crate::ocr::ocrfix::{Ctx, FixEngine, Hunspell, NoSpell, Spell};
 use crate::ocr::ocrprep::Prep;
@@ -79,11 +79,29 @@ pub struct OcrCfg {
 impl Default for OcrCfg {
     fn default() -> Self {
         OcrCfg {
-            engine: "paddle".into(), paddle: PaddleOpts::default(), tess: TessOpts::default(),
-            nocr_db: "Latin".into(), max_wrong: 25, italic: true, space_px: 0, last_ditch: false,
-            bin_db: "Latin".into(), bin_max_err: 0.5, bin_space_px: 12, own_db: "Thai".into(),
-            fallback: false, teach: true, lines: 60, algo: Algo::Random, helpers: vec![], prep: Prep::default(),
-            fix: true, lang3: "eng".into(), dict: "en_US".into(), guess: true, conf_min: crate::ocr::suspect::CONF_MIN,
+            engine: "paddle".into(),
+            paddle: PaddleOpts::default(),
+            tess: TessOpts::default(),
+            nocr_db: "Latin".into(),
+            max_wrong: 25,
+            italic: true,
+            space_px: 0,
+            last_ditch: false,
+            bin_db: "Latin".into(),
+            bin_max_err: 0.5,
+            bin_space_px: 12,
+            own_db: "Thai".into(),
+            fallback: false,
+            teach: true,
+            lines: 60,
+            algo: Algo::Random,
+            helpers: vec![],
+            prep: Prep::default(),
+            fix: true,
+            lang3: "eng".into(),
+            dict: "en_US".into(),
+            guess: true,
+            conf_min: crate::ocr::suspect::CONF_MIN,
             auto_break: true,
             thai_seg: "kham".into(),
             break_max: 43,
@@ -95,7 +113,10 @@ impl Default for OcrCfg {
 #[derive(Clone)]
 pub struct Dirs {
     /// ffmpeg ที่ใช้วาดตัวอักษรตอนฝึกจากฟอนต์ (หน้าต่างฝึกจากฟอนต์ ขั้น 11)
-    #[allow(dead_code, reason = "ffmpeg ใช้วาดตัวอักษรตอนฝึกจากฟอนต์ หน้าต่างฝึกจากฟอนต์ยังไม่ได้เรียก (BUGS ข้อ 571.7)")]
+    #[allow(
+        dead_code,
+        reason = "ffmpeg ใช้วาดตัวอักษรตอนฝึกจากฟอนต์ หน้าต่างฝึกจากฟอนต์ยังไม่ได้เรียก (BUGS ข้อ 571.7)"
+    )]
     pub tools: PathBuf,
     pub ocr: PathBuf,
     pub user: PathBuf,
@@ -106,80 +127,20 @@ impl Dirs {
     pub fn of(app: &tauri::AppHandle) -> Result<Dirs, String> {
         use tauri::Manager;
         let tools = crate::app::tools::tools_dir(app)?;
-        let user = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("ocr");
+        let user = app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("ocr");
         // โมเดลภาษาของ PaddleOCR ที่ผู้ใช้โหลดเอง (BUGS ข้อ 152)
         crate::ocr::paddle::set_user_dir(user.join("paddle"));
-        Ok(Dirs { ocr: tools.join("ocr"), tools, user, work: crate::subtitle::subs::work_dir(app)? })
+        Ok(Dirs {
+            ocr: tools.join("ocr"),
+            tools,
+            user,
+            work: crate::subtitle::subs::work_dir(app)?,
+        })
     }
-}
-
-// ---------------------------------------------------------------- ฐาน
-
-/// ชนิดฐาน nocr binary own → โฟลเดอร์ย่อยกับนามสกุล
-fn db_kind(kind: &str) -> (&'static str, &'static str) {
-    match kind { "binary" => ("binary", "db"), "own" => ("own", "nocr"), _ => ("nocr", "nocr") }
-}
-
-/// ชื่อฐานต้องเป็นชื่อไฟล์ล้วน กันชื่อที่พาออกนอกโฟลเดอร์
-pub(crate) fn check_name(name: &str) -> Result<(), String> {
-    if name.trim().is_empty() || name.contains(['/', '\\', ':']) || name.contains("..") { return Err(format!("ชื่อฐาน \"{name}\" ใช้ไม่ได้")); }
-    Ok(())
-}
-
-/// ที่เปิดกับที่บันทึกของฐาน · มีฐานของผู้ใช้เปิดฐานของผู้ใช้ ไม่มีเปิดฐานที่แนบมา · บันทึกลงโฟลเดอร์ของผู้ใช้เสมอ
-pub fn db_paths(d: &Dirs, kind: &str, name: &str) -> (PathBuf, PathBuf) {
-    let (sub, ext) = db_kind(kind);
-    let user = d.user.join(sub).join(format!("{name}.{ext}"));
-    let bundled = d.ocr.join("Ocr").join(format!("{name}.{ext}"));
-    (if user.is_file() || !bundled.is_file() { user.clone() } else { bundled }, user)
-}
-
-pub(crate) fn load_nocr(d: &Dirs, kind: &str, name: &str) -> Result<NOcrDb, String> {
-    check_name(name)?;
-    let (from, to) = db_paths(d, kind, name);
-    let mut db = if from.is_file() { NOcrDb::load(&from)? } else { NOcrDb::empty(&to) };
-    db.file = to;
-    Ok(db)
-}
-
-pub(crate) fn load_bin(d: &Dirs, name: &str) -> Result<BinDb, String> {
-    check_name(name)?;
-    let (from, to) = db_paths(d, "binary", name);
-    let mut db = if from.is_file() { BinDb::load(&from)? } else { BinDb::empty(&to) };
-    db.file = to;
-    Ok(db)
-}
-
-pub(crate) fn ensure_parent(f: &Path) -> Result<(), String> {
-    if let Some(p) = f.parent() { std::fs::create_dir_all(p).map_err(|e| format!("สร้างโฟลเดอร์เก็บฐานไม่ได้ {e}"))?; }
-    Ok(())
-}
-
-/// รายชื่อฐานที่มี ทั้งที่แนบมาและของผู้ใช้
-#[derive(Serialize, Clone, Debug, Default)]
-pub struct DbList { pub nocr: Vec<String>, pub binary: Vec<String>, pub own: Vec<String> }
-
-pub fn db_list(d: &Dirs) -> DbList {
-    let merge = |mut a: Vec<String>, b: Vec<String>| { for x in b { if !a.contains(&x) { a.push(x); } } a.sort(); a };
-    DbList {
-        nocr: merge(crate::ocr::nocr::databases(&d.ocr.join("Ocr")), crate::ocr::nocr::databases(&d.user.join("nocr"))),
-        binary: merge(crate::ocr::binocr::databases(&d.ocr.join("Ocr")), crate::ocr::binocr::databases(&d.user.join("binary"))),
-        own: crate::ocr::nocr::databases(&d.user.join("own")),
-    }
-}
-
-// ---------------------------------------------------------------- พจนานุกรม
-
-/// พจนานุกรม Hunspell · ของผู้ใช้ก่อน (โหลดเพิ่ม) แล้วที่แนบมา (tools/ocr/hunspell ชุด LibreOffice)
-/// ไม่ใช้ชุดในโฟลเดอร์ Dictionaries ของ Subtitle Edit เพราะ spellbook อ่านเครื่องหมายคำแบบตัวเลขของชุดนั้นไม่ครบ (เทส bundled_hunspell_knows_inflected_words)
-fn open_spell(d: &Dirs, five: &str) -> Option<Box<dyn Spell>> {
-    if five.is_empty() || five.contains(['/', '\\']) { return None; }
-    for dir in [d.user.join("hunspell"), d.ocr.join("hunspell")] {
-        let (aff, dic) = (dir.join(format!("{five}.aff")), dir.join(format!("{five}.dic")));
-        if aff.is_file() && dic.is_file()
-            && let Ok(h) = Hunspell::open(&aff, &dic) { return Some(Box::new(h)); }
-    }
-    None
 }
 
 // ---------------------------------------------------------------- คำสั่งของหน้าจอ
@@ -192,16 +153,24 @@ fn with_session<T>(f: impl FnOnce(&mut Session) -> Result<T, String>) -> Result<
 
 /// อ่านภาพลำดับ index (นับจาก 0) · ผลหรือคำขอสอน
 #[tauri::command]
-pub async fn ocr_read(app: tauri::AppHandle, index: usize, cfg: OcrCfg) -> Result<ReadResult, String> {
+pub async fn ocr_read(
+    app: tauri::AppHandle,
+    index: usize,
+    cfg: OcrCfg,
+) -> Result<ReadResult, String> {
     let d = Dirs::of(&app)?;
     crate::ocr::tesseract::TESS_STOP.store(false, std::sync::atomic::Ordering::SeqCst);
-    tauri::async_runtime::spawn_blocking(move || with_session(|s| read(s, &d, &cfg, index))).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || with_session(|s| read(s, &d, &cfg, index)))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// คำตอบของหน้าต่างสอน
 #[tauri::command]
 pub async fn ocr_teach(answer: TeachAnswer, cfg: OcrCfg) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || with_session(|s| teach(s, &cfg, answer))).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || with_session(|s| teach(s, &cfg, answer)))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// ปุ่มของหน้าต่างคำที่ไม่รู้จัก
@@ -215,31 +184,72 @@ pub fn ocr_word(action: String, word: String, to: Option<String>) -> Result<(), 
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
 #[tauri::command(async)]
 pub fn ocr_suggest(word: String) -> Result<Vec<String>, String> {
-    with_session(|s| Ok(s.fix.as_ref().map(|f| f.1.suggestions(&word)).unwrap_or_default()))
+    with_session(|s| {
+        Ok(s.fix
+            .as_ref()
+            .map(|f| f.1.suggestions(&word))
+            .unwrap_or_default())
+    })
 }
 
 /// ชื่อเดียวกันเขียนสองแบบ ดูทั้งไฟล์ · หน้าจอเรียกหลังอ่านครบหรือหลังแก้ข้อความ
 #[tauri::command]
-pub fn ocr_names(lines: Vec<String>) -> Vec<Vec<Reason>> { crate::ocr::suspect::name_variants(&lines) }
+pub fn ocr_names(lines: Vec<String>) -> Vec<Vec<Reason>> {
+    crate::ocr::suspect::name_variants(&lines)
+}
 
 /// รายชื่อฐานที่มี
 #[tauri::command]
-pub fn ocr_dbs(app: tauri::AppHandle) -> Result<DbList, String> { Ok(db_list(&Dirs::of(&app)?)) }
-
-#[tauri::command]
-pub async fn ocr_inspect(app: tauri::AppHandle, index: usize, cfg: OcrCfg) -> Result<InspView, String> {
-    let d = Dirs::of(&app)?;
-    tauri::async_runtime::spawn_blocking(move || { let mut g = session(); inspect(g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?, &d, &cfg, index) }).await.map_err(|e| e.to_string())?
+pub fn ocr_dbs(app: tauri::AppHandle) -> Result<DbList, String> {
+    Ok(db_list(&Dirs::of(&app)?))
 }
 
 #[tauri::command]
-pub async fn ocr_inspect_update(li: usize, text: String, italic: bool, lines: Option<DrawnLines>, cfg: OcrCfg) -> Result<InspView, String> {
-    tauri::async_runtime::spawn_blocking(move || { let mut g = session(); inspect_update(g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?, &cfg, li, &text, italic, lines.as_ref()) }).await.map_err(|e| e.to_string())?
+pub async fn ocr_inspect(
+    app: tauri::AppHandle,
+    index: usize,
+    cfg: OcrCfg,
+) -> Result<InspView, String> {
+    let d = Dirs::of(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut g = session();
+        inspect(g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?, &d, &cfg, index)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn ocr_inspect_update(
+    li: usize,
+    text: String,
+    italic: bool,
+    lines: Option<DrawnLines>,
+    cfg: OcrCfg,
+) -> Result<InspView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut g = session();
+        inspect_update(
+            g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?,
+            &cfg,
+            li,
+            &text,
+            italic,
+            lines.as_ref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn ocr_inspect_delete(li: usize, cfg: OcrCfg) -> Result<InspView, String> {
-    tauri::async_runtime::spawn_blocking(move || { let mut g = session(); inspect_delete(g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?, &cfg, li) }).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut g = session();
+        inspect_delete(g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?, &cfg, li)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
@@ -271,15 +281,25 @@ pub fn ocr_inspect_reload(cfg: OcrCfg) -> Result<InspView, String> {
 #[tauri::command]
 pub async fn ocr_prep_preview(index: usize, prep: Prep) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let file = session().as_ref().and_then(|s| s.items.get(index)).map(|it| it.img.file.clone()).ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?;
-        let img = image::open(&file).map_err(|e| format!("เปิดภาพซับไม่ได้ {e}"))?.to_rgba8();
+        let file = session()
+            .as_ref()
+            .and_then(|s| s.items.get(index))
+            .map(|it| it.img.file.clone())
+            .ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?;
+        let img = image::open(&file)
+            .map_err(|e| format!("เปิดภาพซับไม่ได้ {e}"))?
+            .to_rgba8();
         Ok(png_url(&crate::ocr::ocrprep::preprocess(&img, &prep)))
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// โมเดล PaddleOCR ที่แนบมา (ชื่อโฟลเดอร์ที่มี inference.onnx)
 #[tauri::command]
-pub fn ocr_paddle_models(app: tauri::AppHandle) -> Result<Vec<String>, String> { Ok(crate::ocr::paddle::models(&Dirs::of(&app)?.ocr)) }
+pub fn ocr_paddle_models(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    Ok(crate::ocr::paddle::models(&Dirs::of(&app)?.ocr))
+}
 
 /// ลบฐานของผู้ใช้ลงถังขยะ (หน้าต่างตั้งค่า nOCR ปุ่มลบ) · ฐานที่แนบมาลบไม่ได้ · ฐานที่โหลดอยู่ในงานนี้ปิดก่อน
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
@@ -288,7 +308,9 @@ pub fn ocr_db_delete(app: tauri::AppHandle, kind: String, name: String) -> Resul
     check_name(&name)?;
     let d = Dirs::of(&app)?;
     let (_, user) = db_paths(&d, &kind, &name);
-    if !user.is_file() { return Err(format!("ฐาน {name} เป็นฐานที่แนบมากับโปรแกรม ลบไม่ได้")); }
+    if !user.is_file() {
+        return Err(format!("ฐาน {name} เป็นฐานที่แนบมากับโปรแกรม ลบไม่ได้"));
+    }
     crate::app::outfile::to_trash(&user)?;
     forget_db(&kind, &name);
     Ok(())
@@ -297,35 +319,68 @@ pub fn ocr_db_delete(app: tauri::AppHandle, kind: String, name: String) -> Resul
 /// ฐานที่โหลดค้างในงานนี้ปิดทิ้ง ให้อ่านครั้งต่อไปโหลดจากไฟล์ใหม่ (หลังลบ เปลี่ยนชื่อ แก้ฐานจากหน้าต่างอื่น)
 pub(crate) fn forget_db(kind: &str, name: &str) {
     if let Some(s) = session().as_mut() {
-        if s.nocr.as_ref().is_some_and(|x| x.0 == name) && kind == "nocr" { s.nocr = None; }
-        if s.bin.as_ref().is_some_and(|x| x.0 == name) && kind == "binary" { s.bin = None; }
-        if s.own.as_ref().is_some_and(|x| x.0 == name) && kind == "own" { s.own = None; }
+        if s.nocr.as_ref().is_some_and(|x| x.0 == name) && kind == "nocr" {
+            s.nocr = None;
+        }
+        if s.bin.as_ref().is_some_and(|x| x.0 == name) && kind == "binary" {
+            s.bin = None;
+        }
+        if s.own.as_ref().is_some_and(|x| x.0 == name) && kind == "own" {
+            s.own = None;
+        }
     }
 }
 
 /// คัดลอกภาพซับลงคลิปบอร์ด (dest copy) หรือบันทึกเป็น PNG ที่ path (dest save) · ปุ่มคัดลอกภาพ บันทึกภาพ ของ Subtitle Edit
 /// บันทึกไม่เขียนทับ ชื่อชนต่อท้ายเลข คืนที่อยู่ไฟล์ที่ได้ · dry ไม่แตะคลิปบอร์ด (ตัวตรวจ ห้ามแตะคลิปบอร์ดของคนที่ใช้คอม)
 #[tauri::command]
-pub async fn ocr_image_out(app: tauri::AppHandle, index: usize, dest: String, path: Option<String>, dry: bool) -> Result<String, String> {
+pub async fn ocr_image_out(
+    app: tauri::AppHandle,
+    index: usize,
+    dest: String,
+    path: Option<String>,
+    dry: bool,
+) -> Result<String, String> {
     use tauri::Manager;
-    let hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize).unwrap_or(0);
+    let hwnd = app
+        .get_webview_window("main")
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as isize)
+        .unwrap_or(0);
     tauri::async_runtime::spawn_blocking(move || {
-        let file = session().as_ref().and_then(|s| s.items.get(index)).map(|it| it.img.file.clone()).ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?;
+        let file = session()
+            .as_ref()
+            .and_then(|s| s.items.get(index))
+            .map(|it| it.img.file.clone())
+            .ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?;
         let png = std::fs::read(&file).map_err(|e| format!("อ่านภาพซับไม่ได้ {e}"))?;
         if dest == "copy" {
-            let img = image::load_from_memory(&png).map_err(|e| format!("อ่านภาพซับไม่ได้ {e}"))?.to_rgba8();
-            if !dry { crate::app::winutil::clipboard_image(hwnd, &png, &img)?; }
+            let img = image::load_from_memory(&png)
+                .map_err(|e| format!("อ่านภาพซับไม่ได้ {e}"))?
+                .to_rgba8();
+            if !dry {
+                crate::app::winutil::clipboard_image(hwnd, &png, &img)?;
+            }
             return Ok(String::new());
         }
         let want = PathBuf::from(path.ok_or("ยังไม่ได้เลือกที่เก็บ")?);
-        let dir = want.parent().filter(|d| d.is_dir()).ok_or("หาโฟลเดอร์ที่เก็บไม่เจอ")?.to_path_buf();
+        let dir = want
+            .parent()
+            .filter(|d| d.is_dir())
+            .ok_or("หาโฟลเดอร์ที่เก็บไม่เจอ")?
+            .to_path_buf();
         let out = crate::app::outfile::free_name(&dir, &want);
         // เขียนไฟล์ชั่วคราวแล้วย้ายแบบไม่ทับ ตามกฎไฟล์ของโปรแกรม (ผู้ช่วยตรวจทาน R14 · เดิมเขียนตรงที่ชื่อว่าง)
         let part = crate::subtitle::subdoc::partial_of(&out);
         std::fs::write(&part, &png).map_err(|e| format!("บันทึกภาพไม่ได้ {e}"))?;
-        crate::cover::rename::move_no_replace(&part, &out).map_err(|p| { let _ = std::fs::remove_file(&part); format!("บันทึกภาพไม่ได้ {}", p.title) })?;
+        crate::cover::rename::move_no_replace(&part, &out).map_err(|p| {
+            let _ = std::fs::remove_file(&part);
+            format!("บันทึกภาพไม่ได้ {}", p.title)
+        })?;
         Ok(out.display().to_string())
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// หยุดงาน · ล้างตัวที่รอสอนกับคำตอบที่ผูกกับภาพ
@@ -334,7 +389,11 @@ pub async fn ocr_image_out(app: tauri::AppHandle, index: usize, dest: String, pa
 pub fn ocr_stop() {
     // บอก Tesseract ก่อนรอล็อก ภาพที่อ่านอยู่ไม่ลองซ้ำต่อ (AUDIT 2026-12-12 ข้อ 69)
     crate::ocr::tesseract::TESS_STOP.store(true, std::sync::atomic::Ordering::SeqCst);
-    if let Some(s) = session().as_mut() { s.pending = None; s.skip.clear(); s.once.clear(); }
+    if let Some(s) = session().as_mut() {
+        s.pending = None;
+        s.skip.clear();
+        s.once.clear();
+    }
 }
 
 mod history;
@@ -351,6 +410,10 @@ pub use results::*;
 
 mod session;
 pub use session::*;
+
+/// ฐานกับพจนานุกรม (แยกไฟล์ BUGS ข้อ 977.3)
+mod dbs;
+pub use dbs::*;
 
 #[cfg(test)]
 mod tests;

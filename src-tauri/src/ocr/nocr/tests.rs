@@ -4,7 +4,15 @@ use image::Rgba;
 
 #[test]
 fn line_points_match_se() {
-    assert_eq!(NLine::new(0, 0, 3, 1).points(), vec![Pt { x: 0, y: 0 }, Pt { x: 1, y: 0 }, Pt { x: 2, y: 1 }, Pt { x: 3, y: 1 }]);
+    assert_eq!(
+        NLine::new(0, 0, 3, 1).points(),
+        vec![
+            Pt { x: 0, y: 0 },
+            Pt { x: 1, y: 0 },
+            Pt { x: 2, y: 1 },
+            Pt { x: 3, y: 1 }
+        ]
+    );
     assert_eq!(NLine::new(2, 5, 2, 2).points().len(), 4);
     // เส้นจุดเดียว Subtitle Edit ได้ NaN แล้ว .NET แปลงเป็น 0 จุดอยู่คอลัมน์ 0
     assert_eq!(NLine::new(1, 1, 1, 1).points(), vec![Pt { x: 0, y: 1 }]);
@@ -12,8 +20,26 @@ fn line_points_match_se() {
 
 #[test]
 fn char_roundtrip_short_and_long() {
-    let a = NChar { text: "ก".into(), width: 20, height: 30, margin_top: 5, italic: true, fg: vec![NLine::new(1, 2, 3, 4)], bg: vec![NLine::new(0, 0, 19, 29)], expand_count: 0 };
-    let b = NChar { text: "W".into(), width: 300, height: 40, margin_top: 2, italic: false, fg: vec![NLine::new(0, 0, 299, 39)], bg: vec![], expand_count: 2 };
+    let a = NChar {
+        text: "ก".into(),
+        width: 20,
+        height: 30,
+        margin_top: 5,
+        italic: true,
+        fg: vec![NLine::new(1, 2, 3, 4)],
+        bg: vec![NLine::new(0, 0, 19, 29)],
+        expand_count: 0,
+    };
+    let b = NChar {
+        text: "W".into(),
+        width: 300,
+        height: 40,
+        margin_top: 2,
+        italic: false,
+        fg: vec![NLine::new(0, 0, 299, 39)],
+        bg: vec![],
+        expand_count: 2,
+    };
     let mut buf = vec![];
     a.write(&mut buf);
     b.write(&mut buf);
@@ -44,13 +70,38 @@ fn char_roundtrip_short_and_long() {
 #[test]
 fn exact_and_scaled_match() {
     let mut db = NOcrDb::empty(Path::new("x.nocr"));
-    let bar = NChar { text: "l".into(), width: 10, height: 20, margin_top: 0, fg: vec![NLine::new(5, 0, 5, 19), NLine::new(2, 10, 7, 10)], bg: vec![], ..Default::default() };
+    let bar = NChar {
+        text: "l".into(),
+        width: 10,
+        height: 20,
+        margin_top: 0,
+        fg: vec![NLine::new(5, 0, 5, 19), NLine::new(2, 10, 7, 10)],
+        bg: vec![],
+        ..Default::default()
+    };
     db.add(bar);
     let img = RgbaImage::from_pixel(10, 20, Rgba([255, 255, 255, 255]));
-    assert_eq!(db.match_single(&img, 0, crate::ocr::nocr::Look::new(false, 10, false), false, Placement::Unknown).0.map(|c| c.text), Some("l".into()));
+    assert_eq!(
+        db.match_single(
+            &img,
+            0,
+            crate::ocr::nocr::Look::new(false, 10, false),
+            false,
+            Placement::Unknown
+        )
+        .0
+        .map(|c| c.text),
+        Some("l".into())
+    );
     // ภาพใหญ่ขึ้นเล็กน้อยยังเข้ากันในชั้นที่ยอมให้ขนาดต่าง
     let big = RgbaImage::from_pixel(12, 23, Rgba([255, 255, 255, 255]));
-    let (m, r) = db.match_single(&big, 0, crate::ocr::nocr::Look::new(false, 10, false), false, Placement::Unknown);
+    let (m, r) = db.match_single(
+        &big,
+        0,
+        crate::ocr::nocr::Look::new(false, 10, false),
+        false,
+        Placement::Unknown,
+    );
     assert_eq!(m.map(|c| c.text), Some("l".into()));
     assert_eq!(r, 0.0);
 }
@@ -59,17 +110,32 @@ fn exact_and_scaled_match() {
 fn harmonize_and_unitalic() {
     let a = RgbaImage::new(5, 10);
     assert_eq!(harmonize_case("r", "S", &a, &a, 0, 0), "rs");
-    assert_eq!(harmonize_case("r", "S", &a, &RgbaImage::new(5, 20), 0, 0), "rS");
+    assert_eq!(
+        harmonize_case("r", "S", &a, &RgbaImage::new(5, 20), 0, 0),
+        "rS"
+    );
     let mut it = RgbaImage::new(4, 10);
-    for y in 0..10 { it.put_pixel(0, y, Rgba([255, 255, 255, 255])); }
-    assert_eq!(un_italic(&it, 0.3).width(), 1 + 3, "แนวตั้งตรงบิดแล้วเป็นแนวเอียง กว้างขึ้นเท่าการเลื่อนสูงสุด");
+    for y in 0..10 {
+        it.put_pixel(0, y, Rgba([255, 255, 255, 255]));
+    }
+    assert_eq!(
+        un_italic(&it, 0.3).width(),
+        1 + 3,
+        "แนวตั้งตรงบิดแล้วเป็นแนวเอียง กว้างขึ้นเท่าการเลื่อนสูงสุด"
+    );
 }
 
 /// ฐาน Latin.nocr ของ Subtitle Edit ที่แนบมาเปิดได้ บันทึกแล้วได้ข้อมูลเดิมทุกตัว (เปิดใน Subtitle Edit ได้)
 #[test]
 fn se_latin_db_roundtrip() {
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools").join("ocr").join("Ocr").join("Latin.nocr");
-    if !p.is_file() { panic!("ไม่มี {} รัน scripts/fetch-ocr-tools.ps1 ก่อน", p.display()); }
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tools")
+        .join("ocr")
+        .join("Ocr")
+        .join("Latin.nocr");
+    if !p.is_file() {
+        panic!("ไม่มี {} รัน scripts/fetch-ocr-tools.ps1 ก่อน", p.display());
+    }
     let db = NOcrDb::load(&p).unwrap();
     assert!(db.total() > 1000, "ตัวอักษรน้อยผิดปกติ {}", db.total());
     let tmp = std::env::temp_dir().join(format!("ms-nocr-{}.nocr", std::process::id()));

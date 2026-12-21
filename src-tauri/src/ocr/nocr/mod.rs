@@ -294,6 +294,9 @@ pub(crate) mod unicode_normalization_lite {
 
 mod matching;
 pub use matching::*;
+/// เทียบแบบนับจุด (แยกไฟล์ BUGS ข้อ 977.3)
+mod matching_ink;
+pub use matching_ink::*;
 
 mod bitmap;
 pub use bitmap::*;
