@@ -14,7 +14,10 @@ id: en, index: 1\ntimestamp: 00:01:00:000, filepos: 00000a800\n";
     assert_eq!(f.langs.len(), 2);
     assert_eq!(f.langs[0].code, "ja");
     assert_eq!(f.langs[0].entries[0], (15.516, 0));
-    assert!((f.langs[0].entries[1].0 - 28.694).abs() < 1e-9, "ดีเลย์ต้องบวกเข้าเวลาที่ตามมา");
+    assert!(
+        (f.langs[0].entries[1].0 - 28.694).abs() < 1e-9,
+        "ดีเลย์ต้องบวกเข้าเวลาที่ตามมา"
+    );
     assert_eq!(f.langs[0].entries[1].1, 0x1000);
     assert_eq!(f.langs[1].entries, vec![(60.0, 0xa800)]);
 }
@@ -34,7 +37,13 @@ fn tiny_spu() -> Vec<u8> {
     d.extend_from_slice(&[0x03, 0x32, 0x10]);
     d.extend_from_slice(&[0x04, 0xFF, 0xF0]);
     d.extend_from_slice(&[0x05, 0x00, 0xA0, 0x11, 0x01, 0x40, 0x15]);
-    d.extend_from_slice(&[0x06, (top >> 8) as u8, top as u8, (bottom >> 8) as u8, bottom as u8]);
+    d.extend_from_slice(&[
+        0x06,
+        (top >> 8) as u8,
+        top as u8,
+        (bottom >> 8) as u8,
+        bottom as u8,
+    ]);
     d.push(0x01);
     d.push(0xFF);
     // ลำดับที่สอง หยุดแสดงหลัง 90 หน่วย (90 << 10 / 90 ms = 1.024 วินาที)
@@ -62,7 +71,27 @@ fn spu_commands_and_rle() {
     assert_eq!((w, h), (8, 2));
     assert_eq!(&px[..8], &[1, 1, 1, 0, 0, 0, 0, 0]);
     assert_eq!(&px[8..], &[2; 8]);
-    let rgba = spu_rgba(&s, &[[9, 9, 9], [200, 0, 0], [0, 200, 0], [0, 0, 200], [0; 3], [0; 3], [0; 3], [0; 3], [0; 3], [0; 3], [0; 3], [0; 3], [0; 3], [0; 3], [0; 3], [0; 3]]);
+    let rgba = spu_rgba(
+        &s,
+        &[
+            [9, 9, 9],
+            [200, 0, 0],
+            [0, 200, 0],
+            [0, 0, 200],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+            [0; 3],
+        ],
+    );
     assert_eq!(rgba[0][3], 0, "พื้นใส");
     assert_eq!(rgba[1], [200, 0, 0, 255]);
 }
@@ -74,7 +103,18 @@ fn packs_are_joined_and_other_streams_skipped() {
     let pack = |id: u8, body: &[u8]| -> Vec<u8> {
         let mut v = vec![0, 0, 1, 0xBA, 0x44, 0, 4, 0, 4, 1, 1, 0x89, 0xC3, 0xF8];
         let len = 3 + 1 + body.len();
-        v.extend_from_slice(&[0, 0, 1, 0xBD, (len >> 8) as u8, len as u8, 0x81, 0x00, 0x00, id]);
+        v.extend_from_slice(&[
+            0,
+            0,
+            1,
+            0xBD,
+            (len >> 8) as u8,
+            len as u8,
+            0x81,
+            0x00,
+            0x00,
+            id,
+        ]);
         v.extend_from_slice(body);
         v
     };
@@ -89,18 +129,34 @@ fn packs_are_joined_and_other_streams_skipped() {
 /// เทียบจำนวนภาพกับในไฟล์ .idx และจับเวลาอ่านทั้งไฟล์
 #[test]
 fn real_vobsub_file() {
-    let Ok(p) = std::env::var("MOVIE_SHELF_VOBSUB") else { eprintln!("ข้าม ไม่ได้ตั้ง MOVIE_SHELF_VOBSUB"); return };
+    let Ok(p) = std::env::var("MOVIE_SHELF_VOBSUB") else {
+        eprintln!("ข้าม ไม่ได้ตั้ง MOVIE_SHELF_VOBSUB");
+        return;
+    };
     let idx = parse_idx(&String::from_utf8_lossy(&std::fs::read(&p).unwrap()));
     let sub = std::fs::read(Path::new(&p).with_extension("sub")).unwrap();
     let t = std::time::Instant::now();
     let shows = read(&idx, &sub, 0, &|_| {});
     let n = idx.langs[0].entries.len();
-    eprintln!("อ่าน {} จาก {} ภาพ ใน {:.2} วินาที · จอ {:?}", shows.len(), n, t.elapsed().as_secs_f64(), idx.size);
+    eprintln!(
+        "อ่าน {} จาก {} ภาพ ใน {:.2} วินาที · จอ {:?}",
+        shows.len(),
+        n,
+        t.elapsed().as_secs_f64(),
+        idx.size
+    );
     assert!(shows.len() + 5 >= n, "ภาพหายเกินห้าภาพ");
-    let vert = shows.iter().filter(|s| s.img.height() > s.img.width()).count();
+    let vert = shows
+        .iter()
+        .filter(|s| s.img.height() > s.img.width())
+        .count();
     eprintln!("ภาพแนวตั้ง {vert}");
     if let Ok(out) = std::env::var("MOVIE_SHELF_VOBSUB_DUMP") {
-        for s in shows.iter().take(40) { let _ = s.img.save(Path::new(&out).join(format!("{:08.3}.png", s.start))); }
+        for s in shows.iter().take(40) {
+            let _ = s
+                .img
+                .save(Path::new(&out).join(format!("{:08.3}.png", s.start)));
+        }
     }
 }
 
@@ -109,7 +165,13 @@ fn real_vobsub_file() {
 fn idx_from_sub_reads_pts() {
     fn pes(pts: u64, sid: u8) -> Vec<u8> {
         let mut v = vec![0, 0, 1, 0xBA, 0x44, 0, 4, 0, 4, 1, 1, 0x89, 0xC3, 0xF8];
-        let p = [0x21 | ((pts >> 29) & 0x0E) as u8, (pts >> 22) as u8, (((pts >> 14) & 0xFE) | 1) as u8, (pts >> 7) as u8, (((pts << 1) & 0xFE) | 1) as u8];
+        let p = [
+            0x21 | ((pts >> 29) & 0x0E) as u8,
+            (pts >> 22) as u8,
+            (((pts >> 14) & 0xFE) | 1) as u8,
+            (pts >> 7) as u8,
+            (((pts << 1) & 0xFE) | 1) as u8,
+        ];
         let body = [&[0x81, 0x80, 5][..], &p[..], &[sid, 0, 4, 0, 0][..]].concat();
         v.extend_from_slice(&[0, 0, 1, 0xBD, 0, body.len() as u8]);
         v.extend_from_slice(&body);

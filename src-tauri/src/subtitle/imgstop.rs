@@ -33,30 +33,45 @@ impl Drop for Scope {
     fn drop(&mut self) {
         CURRENT.with(|c| {
             let mut c = c.borrow_mut();
-            if c.as_ref().is_some_and(|t| Arc::ptr_eq(t, &self.token)) { *c = None; }
+            if c.as_ref().is_some_and(|t| Arc::ptr_eq(t, &self.token)) {
+                *c = None;
+            }
         });
-        STOPS.lock_or_recover().retain(|(k, t)| !(k == &self.key && Arc::ptr_eq(t, &self.token)));
+        STOPS
+            .lock_or_recover()
+            .retain(|(k, t)| !(k == &self.key && Arc::ptr_eq(t, &self.token)));
     }
 }
 
 /// เริ่มงานถอดของไฟล์กับแทร็กนี้ ได้ตัวหยุดใหม่ของรอบนี้ ผูกกับเธรดปัจจุบัน
 pub fn begin(key: &str) -> Scope {
     let token = Arc::new(AtomicBool::new(false));
-    STOPS.lock_or_recover().push((key.to_string(), token.clone()));
+    STOPS
+        .lock_or_recover()
+        .push((key.to_string(), token.clone()));
     CURRENT.with(|c| *c.borrow_mut() = Some(token.clone()));
-    Scope { key: key.to_string(), token }
+    Scope {
+        key: key.to_string(),
+        token,
+    }
 }
 
 /// กดยกเลิก · มีกุญแจหยุดเฉพาะงานของไฟล์กับแทร็กนั้น · ไม่มีหยุดทุกงาน (คำสั่งแบบเดิมที่ไม่ส่งไฟล์มา)
 pub fn cancel(key: Option<&str>) {
     for (k, t) in STOPS.lock_or_recover().iter() {
-        if key.is_none_or(|x| x == k) { t.store(true, Ordering::SeqCst); }
+        if key.is_none_or(|x| x == k) {
+            t.store(true, Ordering::SeqCst);
+        }
     }
 }
 
 /// งานบนเธรดนี้ถูกยกเลิกแล้วไหม · เธรดที่ไม่ได้เริ่มงานไว้ตอบว่าไม่
 pub fn stopped() -> bool {
-    CURRENT.with(|c| c.borrow().as_ref().is_some_and(|t| t.load(Ordering::SeqCst)))
+    CURRENT.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|t| t.load(Ordering::SeqCst))
+    })
 }
 
 #[cfg(test)]

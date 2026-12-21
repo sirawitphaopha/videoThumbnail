@@ -18,20 +18,35 @@ pub(crate) fn split_lines(s: &str) -> Vec<Raw> {
     while i < b.len() {
         match b[i] {
             b'\r' => {
-                let e = if b.get(i + 1) == Some(&b'\n') { "\r\n" } else { "\r" };
-                out.push(Raw { t: s[start..i].into(), e: e.into() });
+                let e = if b.get(i + 1) == Some(&b'\n') {
+                    "\r\n"
+                } else {
+                    "\r"
+                };
+                out.push(Raw {
+                    t: s[start..i].into(),
+                    e: e.into(),
+                });
                 i += e.len();
                 start = i;
             }
             b'\n' => {
-                out.push(Raw { t: s[start..i].into(), e: "\n".into() });
+                out.push(Raw {
+                    t: s[start..i].into(),
+                    e: "\n".into(),
+                });
                 i += 1;
                 start = i;
             }
             _ => i += 1,
         }
     }
-    if start < b.len() { out.push(Raw { t: s[start..].into(), e: String::new() }); }
+    if start < b.len() {
+        out.push(Raw {
+            t: s[start..].into(),
+            e: String::new(),
+        });
+    }
     out
 }
 
@@ -39,7 +54,11 @@ pub(crate) fn split_lines(s: &str) -> Vec<Raw> {
 pub(crate) fn main_eol(lines: &[Raw]) -> String {
     let crlf = lines.iter().filter(|l| l.e == "\r\n").count();
     let lf = lines.iter().filter(|l| l.e == "\n").count();
-    if crlf >= lf && crlf > 0 { "\r\n".into() } else { "\n".into() }
+    if crlf >= lf && crlf > 0 {
+        "\r\n".into()
+    } else {
+        "\n".into()
+    }
 }
 
 // ---------------------------------------------------------------- เวลา (libaegisub/ass/time.cpp)
@@ -53,16 +72,36 @@ pub fn parse_time(text: &str) -> i64 {
         match c {
             // คูณบวกแบบไม่ล้น ตัวเลขยาวเกิน 19 หลัก (ไฟล์เสียหรือพิมพ์ผิดในแบบ notepad) รุ่นทดสอบเดิมพังทั้งโปรแกรม ตัวจริงได้เวลาเพี้ยน (ผู้ช่วยตรวจทาน R14)
             // ค่าที่อ่านได้ถูกบีบไว้ที่เวลาสูงสุดอยู่แล้ว ผลของไฟล์ปกติเหมือนเดิมทุกตัว
-            ':' => { time = time.saturating_mul(60).saturating_add(current); current = 0; }
-            '.' | ',' => { time = time.saturating_mul(60).saturating_add(current).saturating_mul(1000); current = 0; after = 100; }
+            ':' => {
+                time = time.saturating_mul(60).saturating_add(current);
+                current = 0;
+            }
+            '.' | ',' => {
+                time = time
+                    .saturating_mul(60)
+                    .saturating_add(current)
+                    .saturating_mul(1000);
+                current = 0;
+                after = 100;
+            }
             '0'..='9' => {
                 let d = c as i64 - '0' as i64;
-                if after < 0 { current = current.saturating_mul(10).saturating_add(d); } else { time = time.saturating_add(d * after); after /= 10; }
+                if after < 0 {
+                    current = current.saturating_mul(10).saturating_add(d);
+                } else {
+                    time = time.saturating_add(d * after);
+                    after /= 10;
+                }
             }
             _ => {}
         }
     }
-    if after < 0 { time = time.saturating_mul(60).saturating_add(current).saturating_mul(1000); }
+    if after < 0 {
+        time = time
+            .saturating_mul(60)
+            .saturating_add(current)
+            .saturating_mul(1000);
+    }
     time.clamp(0, MAX_MS)
 }
 
@@ -70,13 +109,25 @@ pub fn parse_time(text: &str) -> i64 {
 pub fn ass_time(ms: i64) -> String {
     let t = ms.clamp(0, MAX_MS);
     let t = (t + 5) - (t + 5) % 10;
-    format!("{}:{:02}:{:02}.{:02}", t / 3_600_000, t / 60_000 % 60, t / 1000 % 60, t % 1000 / 10)
+    format!(
+        "{}:{:02}:{:02}.{:02}",
+        t / 3_600_000,
+        t / 60_000 % 60,
+        t / 1000 % 60,
+        t % 1000 / 10
+    )
 }
 
 /// hh:mm:ss,mmm ของ SRT · hh:mm:ss.mmm ของ VTT
 pub fn srt_time(ms: i64, sep: char) -> String {
     let t = ms.clamp(0, MAX_MS);
-    format!("{:02}:{:02}:{:02}{sep}{:03}", t / 3_600_000, t / 60_000 % 60, t / 1000 % 60, t % 1000)
+    format!(
+        "{:02}:{:02}:{:02}{sep}{:03}",
+        t / 3_600_000,
+        t / 60_000 % 60,
+        t / 1000 % 60,
+        t % 1000
+    )
 }
 
 // ---------------------------------------------------------------- เอกสาร
@@ -194,6 +245,8 @@ fn yes() -> bool {
 
 /// เลขลำดับของ SRT เรียง 1 2 3 ตามตำแหน่งทุกบรรทัดไหม
 pub(crate) fn numbers_in_order(events: &[Event]) -> bool {
-    events.iter().enumerate().all(|(k, e)| e.ident.as_deref().map(str::trim) == Some((k + 1).to_string().as_str()))
+    events
+        .iter()
+        .enumerate()
+        .all(|(k, e)| e.ident.as_deref().map(str::trim) == Some((k + 1).to_string().as_str()))
 }
-

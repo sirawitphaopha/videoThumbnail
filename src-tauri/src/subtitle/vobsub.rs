@@ -15,7 +15,6 @@
 //!   of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
 //! ตัวถอดภาพแบบ RLE เขียนตามแบบมาตรฐานของ DVD (http://www.mpucoder.com/DVD/spu.html) แบบเดียวกับตัวถอดของ ffmpeg
 //! ไม่แตะไฟล์หนังและไฟล์ซับต้นฉบับ อ่านอย่างเดียว ไฟล์ชั่วคราวอยู่ในโฟลเดอร์ทำงานของโปรแกรม ลบเมื่อจบ
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use crate::app::tools::{run_tool_timeout, tool_command, tool_succeeded};
 use std::ffi::OsString;
@@ -24,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-pub use super::vobidx::{idx_or_sub, IdxFile};
+pub use super::vobidx::{IdxFile, idx_or_sub};
 
 /// ภาพหนึ่งหน่วยของ DVD (SPU) ที่อ่านคำสั่งแล้ว · ตาม SubPicture.cs
 #[derive(Debug, Clone, PartialEq)]
@@ -42,13 +41,26 @@ pub struct Spu {
     pub contrast: Option<[u8; 4]>,
 }
 
-pub(super) fn be16(d: &[u8], i: usize) -> usize { d.get(i..i + 2).map(|b| ((b[0] as usize) << 8) | b[1] as usize).unwrap_or(0) }
+pub(super) fn be16(d: &[u8], i: usize) -> usize {
+    d.get(i..i + 2)
+        .map(|b| ((b[0] as usize) << 8) | b[1] as usize)
+        .unwrap_or(0)
+}
 
 /// อ่านลำดับคำสั่งของภาพ · ตาม ParseDisplayControlCommands ของ SubPicture.cs
 /// ภาพที่มีคำสั่งหยุดแสดงหลายครั้ง ใช้ค่าตอนหยุดแสดงที่นานที่สุดแบบ Subtitle Edit
 pub fn parse_spu(d: &[u8]) -> Option<Spu> {
-    if d.len() < 4 { return None; }
-    let mut cur = Spu { forced: false, delay: None, area: (0, 0, 0, 0), fields: (0, 0), colors: [0, 1, 2, 3], contrast: None };
+    if d.len() < 4 {
+        return None;
+    }
+    let mut cur = Spu {
+        forced: false,
+        delay: None,
+        area: (0, 0, 0, 0),
+        fields: (0, 0),
+        colors: [0, 1, 2, 3],
+        contrast: None,
+    };
     let mut area_set = false;
     let mut best: Option<Spu> = None;
     let mut addr = be16(d, 2);
@@ -62,21 +74,40 @@ pub fn parse_spu(d: &[u8]) -> Option<Spu> {
         while i < d.len() && d[i] != 0xFF && n < 1000 {
             n += 1;
             match d[i] {
-                0x00 => { cur.forced = true; i += 1; }
-                0x01 => { i += 1; }
+                0x00 => {
+                    cur.forced = true;
+                    i += 1;
+                }
+                0x01 => {
+                    i += 1;
+                }
                 0x02 => {
                     let t = ((wait << 10) as f64) / 90.0 / 1000.0;
                     cur.delay = Some(t);
-                    if best.as_ref().and_then(|b| b.delay).is_none_or(|bd| t > bd) { best = Some(cur.clone()); }
+                    if best.as_ref().and_then(|b| b.delay).is_none_or(|bd| t > bd) {
+                        best = Some(cur.clone());
+                    }
                     i += 1;
                 }
                 0x03 => {
-                    if i + 2 < d.len() { cur.colors = [d[i + 2] & 0x0F, d[i + 2] >> 4, d[i + 1] & 0x0F, d[i + 1] >> 4]; }
+                    if i + 2 < d.len() {
+                        cur.colors = [
+                            d[i + 2] & 0x0F,
+                            d[i + 2] >> 4,
+                            d[i + 1] & 0x0F,
+                            d[i + 1] >> 4,
+                        ];
+                    }
                     i += 3;
                 }
                 0x04 => {
                     if i + 2 < d.len() && (d[i + 1] as u16 + d[i + 2] as u16) > 0 {
-                        cur.contrast = Some([d[i + 2] & 0x0F, d[i + 2] >> 4, d[i + 1] & 0x0F, d[i + 1] >> 4]);
+                        cur.contrast = Some([
+                            d[i + 2] & 0x0F,
+                            d[i + 2] >> 4,
+                            d[i + 1] & 0x0F,
+                            d[i + 1] >> 4,
+                        ]);
                     }
                     i += 3;
                 }
@@ -91,13 +122,22 @@ pub fn parse_spu(d: &[u8]) -> Option<Spu> {
                     }
                     i += 7;
                 }
-                0x06 => { cur.fields = (be16(d, i + 1), be16(d, i + 3)); i += 5; }
+                0x06 => {
+                    cur.fields = (be16(d, i + 1), be16(d, i + 3));
+                    i += 5;
+                }
                 0x07 => {
                     // เปลี่ยนสีกับความทึบทีละช่วง · Subtitle Edit ข้ามไปตามความยาวพารามิเตอร์ ไม่ใช้ค่า ทำแบบเดียวกัน
                     i += 1;
-                    if i + 1 < d.len() { i += (d[i + 1] as usize).max(1); } else { i += 1; }
+                    if i + 1 < d.len() {
+                        i += (d[i + 1] as usize).max(1);
+                    } else {
+                        i += 1;
+                    }
                 }
-                _ => { i += 1; }
+                _ => {
+                    i += 1;
+                }
             }
         }
         last = addr;
@@ -107,20 +147,33 @@ pub fn parse_spu(d: &[u8]) -> Option<Spu> {
     let forced = cur.forced;
     let mut s = best.unwrap_or(cur);
     s.forced |= forced;
-    if s.area.2 < s.area.0 || s.area.3 < s.area.1 { return None; }
+    if s.area.2 < s.area.0 || s.area.3 < s.area.1 {
+        return None;
+    }
     Some(s)
 }
 
 /// ตัวอ่านทีละสี่บิตของข้อมูลภาพ
-struct Nib<'a> { d: &'a [u8], p: usize }
+struct Nib<'a> {
+    d: &'a [u8],
+    p: usize,
+}
 impl Nib<'_> {
     fn get(&mut self) -> Option<u32> {
         let b = *self.d.get(self.p / 2)?;
-        let v = if self.p.is_multiple_of(2) { b >> 4 } else { b & 0x0F };
+        let v = if self.p.is_multiple_of(2) {
+            b >> 4
+        } else {
+            b & 0x0F
+        };
         self.p += 1;
         Some(v as u32)
     }
-    fn align(&mut self) { if self.p % 2 == 1 { self.p += 1; } }
+    fn align(&mut self) {
+        if self.p % 2 == 1 {
+            self.p += 1;
+        }
+    }
 }
 
 /// ถอดภาพทั้งกรอบเป็นเลขสี 0–3 ทีละจุด · แถวคู่อ่านจาก fields.0 แถวคี่จาก fields.1
@@ -137,21 +190,28 @@ pub fn decode_indices(d: &[u8], spu: &Spu) -> (u32, u32, Vec<u8>) {
             while x < w {
                 let Some(mut v) = r.get() else { break 'rows };
                 if v < 0x4 {
-                    let Some(n) = r.get() else { break 'rows }; v = (v << 4) | n;
+                    let Some(n) = r.get() else { break 'rows };
+                    v = (v << 4) | n;
                     if v < 0x10 {
-                        let Some(n) = r.get() else { break 'rows }; v = (v << 4) | n;
+                        let Some(n) = r.get() else { break 'rows };
+                        v = (v << 4) | n;
                         if v < 0x40 {
-                            let Some(n) = r.get() else { break 'rows }; v = (v << 4) | n;
+                            let Some(n) = r.get() else { break 'rows };
+                            v = (v << 4) | n;
                         }
                     }
                 }
                 let c = (v & 3) as u8;
                 let mut len = v >> 2;
-                if len == 0 { len = w - x; }
+                if len == 0 {
+                    len = w - x;
+                }
                 let len = len.min(w - x);
                 if c != 0 {
                     let row = (y * w) as usize;
-                    for k in x..x + len { px[row + k as usize] = c; }
+                    for k in x..x + len {
+                        px[row + k as usize] = c;
+                    }
                 }
                 x += len;
             }
@@ -165,16 +225,32 @@ pub fn decode_indices(d: &[u8], spu: &Spu) -> (u32, u32, Vec<u8>) {
 /// สีจริงของสี่สีจากจานสีของ .idx กับความทึบในภาพ · ตาม GetBitmap ของ VobSubMergedPack (พื้นเริ่มต้นใส)
 /// ไม่มีจานสี (ไฟล์ .sub ไม่มี .idx) ใช้ตัวขาวขอบดำแบบ Subtitle Edit เดาจากภาพในตัวคุมงาน OCR ภายหลัง ตอนนี้ใช้ขาว ดำ เทา
 pub fn spu_rgba(spu: &Spu, palette: &[[u8; 3]]) -> [[u8; 4]; 4] {
-    let mut out = [[0, 0, 0, 0], [0, 0, 0, 255], [255, 255, 255, 255], [0, 0, 0, 255]];
+    let mut out = [
+        [0, 0, 0, 0],
+        [0, 0, 0, 255],
+        [255, 255, 255, 255],
+        [0, 0, 0, 255],
+    ];
     if palette.len() >= 16 {
         for k in 0..4 {
             let [r, g, b] = palette[spu.colors[k] as usize & 15];
             out[k] = [r, g, b, 255];
         }
     } else {
-        out = [[0, 0, 0, 0], [255, 255, 255, 255], [0, 0, 0, 255], [128, 128, 128, 255]];
+        out = [
+            [0, 0, 0, 0],
+            [255, 255, 255, 255],
+            [0, 0, 0, 255],
+            [128, 128, 128, 255],
+        ];
     }
-    if let Some(c) = spu.contrast { for k in 0..4 { out[k][3] = c[k] * 17; } } else { out[0][3] = 0; }
+    if let Some(c) = spu.contrast {
+        for k in 0..4 {
+            out[k][3] = c[k] * 17;
+        }
+    } else {
+        out[0][3] = 0;
+    }
     out
 }
 
@@ -182,7 +258,9 @@ pub fn spu_rgba(spu: &Spu, palette: &[[u8; 3]]) -> [[u8; 4]; 4] {
 pub fn render(d: &[u8], spu: &Spu, rgba: [[u8; 4]; 4]) -> image::RgbaImage {
     let (w, h, px) = decode_indices(d, spu);
     let mut img = image::RgbaImage::new(w, h);
-    for (p, &c) in img.pixels_mut().zip(px.iter()) { *p = image::Rgba(rgba[c as usize]); }
+    for (p, &c) in img.pixels_mut().zip(px.iter()) {
+        *p = image::Rgba(rgba[c as usize]);
+    }
     img
 }
 
@@ -198,26 +276,58 @@ pub fn spu_at(sub: &[u8], pos: usize) -> Option<Vec<u8>> {
         guard += 1;
         if sub[p..p + 4] == [0, 0, 1, 0xBA] {
             // หัวแพ็กแบบ MPEG-2 ยาว 14 ไบต์บวกไบต์เติม · แบบ MPEG-1 ยาว 12
-            p += if sub[p + 4] & 0xC0 == 0x40 { 14 + (sub.get(p + 13).copied().unwrap_or(0) & 7) as usize } else { 12 };
+            p += if sub[p + 4] & 0xC0 == 0x40 {
+                14 + (sub.get(p + 13).copied().unwrap_or(0) & 7) as usize
+            } else {
+                12
+            };
             continue;
         }
-        if sub.get(p..p + 3) != Some(&[0, 0, 1]) { return None; }
+        if sub.get(p..p + 3) != Some(&[0, 0, 1]) {
+            return None;
+        }
         let code = sub[p + 3];
         let len = be16(sub, p + 4);
-        if code == 0xBE || code == 0xB9 { p += if code == 0xB9 { 4 } else { 6 + len }; continue; }
-        if code != 0xBD { p += 6 + len; continue; }
+        if code == 0xBE || code == 0xB9 {
+            p += if code == 0xB9 { 4 } else { 6 + len };
+            continue;
+        }
+        if code != 0xBD {
+            p += 6 + len;
+            continue;
+        }
         let hdr = sub.get(p + 8).copied()? as usize;
         let ps = p + 9 + hdr;
         let id = *sub.get(ps)?;
         let end = (p + 6 + len).min(sub.len());
         p += 6 + len;
-        if !(0x20..=0x3F).contains(&id) { continue; }
-        if *sid.get_or_insert(id) != id { continue; }
-        if ps < end { out.extend_from_slice(&sub[ps + 1..end]); }
-        if want.is_none() && out.len() >= 2 { want = Some(be16(&out, 0)); }
-        if let Some(n) = want && n >= 4 && out.len() >= n { out.truncate(n); return Some(out); }
+        if !(0x20..=0x3F).contains(&id) {
+            continue;
+        }
+        if *sid.get_or_insert(id) != id {
+            continue;
+        }
+        if ps < end {
+            out.extend_from_slice(&sub[ps + 1..end]);
+        }
+        if want.is_none() && out.len() >= 2 {
+            want = Some(be16(&out, 0));
+        }
+        if let Some(n) = want
+            && n >= 4
+            && out.len() >= n
+        {
+            out.truncate(n);
+            return Some(out);
+        }
     }
-    match want { Some(n) if n >= 4 && out.len() >= n => { out.truncate(n); Some(out) } _ => None }
+    match want {
+        Some(n) if n >= 4 && out.len() >= n => {
+            out.truncate(n);
+            Some(out)
+        }
+        _ => None,
+    }
 }
 
 /// ซับหนึ่งภาพที่อ่านจาก VobSub
@@ -232,158 +342,88 @@ pub struct VobShow {
     /// ภาพทั้งกรอบแสดงผล
     pub img: image::RgbaImage,
     /// ข้อมูลดิบของภาพ ไว้วาดใหม่ด้วยสีที่ผู้ใช้เลือกในหน้าต่างสีของ VobSub (แผน OCR ขั้น 11)
-    #[allow(dead_code, reason = "ข้อมูลดิบไว้วาดภาพใหม่ด้วยสีที่ผู้ใช้เลือก หน้าต่างสีของ VobSub ยังไม่ได้ใช้ (BUGS ข้อ 571.7)")]
+    #[allow(
+        dead_code,
+        reason = "ข้อมูลดิบไว้วาดภาพใหม่ด้วยสีที่ผู้ใช้เลือก หน้าต่างสีของ VobSub ยังไม่ได้ใช้ (BUGS ข้อ 571.7)"
+    )]
     pub spu: Vec<u8>,
 }
 
 /// อ่านทุกภาพของภาษาที่เลือกจากไฟล์ .idx กับ .sub · ภาพที่เสียหรือเล็กผิดปกติตัดทิ้งแบบ MergeVobSubPacks ของ Subtitle Edit
 /// เวลาจบใช้คำสั่งหยุดแสดงในภาพ ไม่มีใช้เวลาเริ่มของภาพถัดไป (ไม่เกิน 60 วินาทีแบบตัวดูซับรูปเดิม)
 pub fn read(idx: &IdxFile, sub: &[u8], lang: usize, progress: &dyn Fn(f64)) -> Vec<VobShow> {
-    let Some(l) = idx.langs.get(lang).or_else(|| idx.langs.iter().find(|l| !l.entries.is_empty())) else { return vec![] };
+    let Some(l) = idx
+        .langs
+        .get(lang)
+        .or_else(|| idx.langs.iter().find(|l| !l.entries.is_empty()))
+    else {
+        return vec![];
+    };
     // ขนาดจอไม่มีในไฟล์ เดาจากกรอบที่ไกลที่สุด ปัดเป็น 720 × 480 หรือ 720 × 576 แบบ DVD
     let mut out: Vec<VobShow> = Vec::with_capacity(l.entries.len());
     let total = l.entries.len().max(1);
     for (k, &(t, pos)) in l.entries.iter().enumerate() {
-        if k % 50 == 0 { progress(k as f64 * 100.0 / total as f64); }
-        let Some(data) = spu_at(sub, pos as usize) else { continue };
-        let Some(spu) = parse_spu(&data) else { continue };
+        if k % 50 == 0 {
+            progress(k as f64 * 100.0 / total as f64);
+        }
+        let Some(data) = spu_at(sub, pos as usize) else {
+            continue;
+        };
+        let Some(spu) = parse_spu(&data) else {
+            continue;
+        };
         let (w, h) = (spu.area.2 - spu.area.0 + 1, spu.area.3 - spu.area.1 + 1);
-        if w <= 3 || h <= 2 { continue; }
-        if spu.delay.is_some_and(|d| d < 0.1) && w <= 10 && h <= 10 { continue; }
+        if w <= 3 || h <= 2 {
+            continue;
+        }
+        if spu.delay.is_some_and(|d| d < 0.1) && w <= 10 && h <= 10 {
+            continue;
+        }
         let img = render(&data, &spu, spu_rgba(&spu, &idx.palette));
-        out.push(VobShow { start: t, end: spu.delay.filter(|d| *d > 0.0).map(|d| t + d), canvas: idx.size, at: (spu.area.0, spu.area.1), forced: spu.forced, img, spu: data });
+        out.push(VobShow {
+            start: t,
+            end: spu.delay.filter(|d| *d > 0.0).map(|d| t + d),
+            canvas: idx.size,
+            at: (spu.area.0, spu.area.1),
+            forced: spu.forced,
+            img,
+            spu: data,
+        });
     }
     for i in 0..out.len() {
         if out[i].end.is_none()
-            && let Some(n) = out.get(i + 1).map(|n| n.start) && n > out[i].start && n - out[i].start <= 60.0 { out[i].end = Some(n); }
+            && let Some(n) = out.get(i + 1).map(|n| n.start)
+            && n > out[i].start
+            && n - out[i].start <= 60.0
+        {
+            out[i].end = Some(n);
+        }
     }
     if idx.size.0 == 0 {
-        let maxy = out.iter().map(|s| s.at.1 + s.img.height()).max().unwrap_or(0);
-        let maxx = out.iter().map(|s| s.at.0 + s.img.width()).max().unwrap_or(0);
+        let maxy = out
+            .iter()
+            .map(|s| s.at.1 + s.img.height())
+            .max()
+            .unwrap_or(0);
+        let maxx = out
+            .iter()
+            .map(|s| s.at.0 + s.img.width())
+            .max()
+            .unwrap_or(0);
         let canvas = (maxx.max(720), if maxy > 480 { maxy.max(576) } else { 480 });
-        for s in out.iter_mut() { s.canvas = canvas; }
+        for s in out.iter_mut() {
+            s.canvas = canvas;
+        }
     }
     progress(100.0);
     out
 }
 
-// ---------------------------------------------------------------- หาไฟล์ .idx กับ .sub จากไฟล์ที่เปิด
-
-/// ไฟล์ .sub ที่เป็นซับรูปของ DVD (ขึ้นต้นด้วยหัวแพ็ก MPEG-PS) ไม่ใช่ซับข้อความแบบ MicroDVD
-pub fn is_vobsub_file(sub: &Path) -> bool {
-    use std::io::Read;
-    let mut b = [0u8; 4];
-    std::fs::File::open(sub).and_then(|mut f| f.read_exact(&mut b)).is_ok() && b == [0, 0, 1, 0xBA]
-}
-
-/// คู่ .idx กับ .sub ของไฟล์ที่เปิด (เปิดไฟล์ไหนของคู่ก็ได้) · ไม่ใช่ VobSub คืน None
-/// ไฟล์ .sub ที่ไม่มี .idx คู่ก็คืนคู่ ที่อยู่ .idx เป็นไฟล์ที่ไม่มีจริง ตัวอ่านใช้เวลาจาก PTS ใน .sub แทน (idx_or_sub · BUGS ข้อ 326.4)
-pub fn pair_of(path: &Path) -> Option<(PathBuf, PathBuf)> {
-    let ext = path.extension()?.to_string_lossy().to_lowercase();
-    if ext != "idx" && ext != "sub" { return None; }
-    let idx = path.with_extension("idx");
-    let sub = path.with_extension("sub");
-    (sub.is_file() && is_vobsub_file(&sub)).then_some((idx, sub))
-}
-
-/// ชนิดของสตรีมที่ ff กับความยาวไฟล์ (วินาที) จาก ffprobe
-pub(crate) fn stream_codec(tools: &Path, file: &Path, ff: u64) -> (String, f64) {
-    let args: Vec<OsString> = vec!["-v".into(), "error".into(), "-print_format".into(), "json".into(), "-show_streams".into(), "-show_format".into(), file.into()];
-    let Ok(o) = run_tool_timeout(tools, "ffprobe", &args, Duration::from_secs(60)) else { return (String::new(), 0.0) };
-    let j: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap_or_default();
-    let codec = j["streams"].as_array().and_then(|s| s.iter().find(|x| x["index"].as_u64() == Some(ff)))
-        .and_then(|x| x["codec_name"].as_str()).unwrap_or("").to_string();
-    let dur = j["format"]["duration"].as_str().and_then(|v| v.parse().ok()).unwrap_or(0.0);
-    (codec, dur)
-}
-
-/// สตรีมที่ ff ของไฟล์นี้เป็นซับ VobSub ไหม
-pub fn is_vobsub_stream(tools: &Path, file: &Path, ff: u64) -> bool { stream_codec(tools, file, ff).0 == "dvd_subtitle" }
-
-// ตัวหยุดของการเปิดซับรูป กดยกเลิกในตัวดูซับรูปหรือหน้า OCR แล้วเครื่องมือที่อ่านหนังอยู่หยุดทันที (ผู้ช่วยตรวจทาน R23 · BUGS ข้อ 162.8)
-// แยกตามไฟล์กับแทร็กแล้ว อยู่ subtitle/imgstop.rs (AUDIT-2026-12-12 ข้อ 22 · BUGS ข้อ 438.5)
-/// ข้อความตอนยกเลิก หน้าจอเทียบคำนี้เพื่อขึ้นว่ายกเลิกแล้ว ไม่ใช่เปิดไม่ได้
-pub const IMG_CANCELLED: &str = "ยกเลิกการเปิดซับรูปแล้ว";
-pub fn img_stopped() -> bool { crate::subtitle::imgstop::stopped() }
-
-/// รันเครื่องมือแล้วอ่านความคืบหน้าทีละบรรทัด · mkvextract แบบ --gui-mode บอก #GUI#progress N%
-/// ffmpeg แบบ -progress pipe:1 บอก out_time_us เทียบกับความยาวไฟล์ · คืนบรรทัดผิดพลาดท้าย ๆ ไว้บอกสาเหตุ
-pub(crate) fn run_progress(tools: &Path, tool: &str, args: &[OsString], dur: f64, on: &dyn Fn(f64)) -> Result<(bool, Vec<String>, String), String> {
-    let mut child = tool_command(tools, tool, args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
-        .spawn().map_err(|e| format!("เรียก {tool} ไม่ได้: {e}"))?;
-    crate::app::winutil::kill_with_app(&child);
-    let err = child.stderr.take().unwrap();
-    let err_t = std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = std::io::Read::read_to_string(&mut BufReader::new(err), &mut s);
-        s
-    });
-    let mut tail: Vec<String> = Vec::new();
-    // ffmpeg แบบ -progress กับ mkvextract แบบ --gui-mode พิมพ์บรรทัดความคืบหน้าทุกครึ่งวินาทีโดยประมาณ จึงเช็กตัวหยุดทุกบรรทัดได้ทัน
-    for l in BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok) {
-        if img_stopped() {
-            let _ = child.kill();
-            let _ = child.wait();
-            let _ = err_t.join();
-            return Err(IMG_CANCELLED.into());
-        }
-        if let Some(p) = l.strip_prefix("#GUI#progress ").and_then(|v| v.trim().trim_end_matches('%').parse::<f64>().ok()) {
-            on(p.clamp(0.0, 100.0));
-        } else if let Some(us) = l.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok()) {
-            if dur > 0.0 { on((us / 1e6 / dur * 100.0).clamp(0.0, 100.0)); }
-        } else if l.starts_with("#GUI#error") || l.starts_with("#GUI#warning") {
-            tail.push(l);
-        }
-    }
-    let st = child.wait().map_err(|e| e.to_string())?;
-    let errs = err_t.join().unwrap_or_default();
-    if img_stopped() { return Err(IMG_CANCELLED.into()); }
-    tail.extend(errs.lines().filter(|l| !l.trim().is_empty() && !l.contains("Parsed_showinfo")).map(str::to_string));
-    if tail.len() > 6 { tail.drain(..tail.len() - 6); }
-    Ok((tool_succeeded(tool, &st), tail, errs))
-}
-
-/// เหตุผลเป็นภาษาคนจากบรรทัดผิดพลาดของเครื่องมือ
-fn why(tool: &str, tail: &[String]) -> String {
-    crate::app::tools::explain_fail(tool, tail, None).line()
-}
-
-/// ไฟล์ .idx กับ .sub ของซับ VobSub ในหนัง · ส่วนที่ใช้เวลานานคืออ่านไฟล์หนังทั้งไฟล์ รายงานความคืบหน้า 0–100
-/// MKV ใช้ mkvextract ตรง ถ้าแทร็กที่ตรงเลข ff เป็น VobSub (MKV เลขสตรีมของ ffmpeg เรียงเท่าเลขแทร็กของ mkvmerge)
-/// ไฟล์อื่นให้ ffmpeg ลอกแทร็กนั้นลง MKV ชั่วคราวก่อน (คืบหน้าครึ่งแรก) แล้ว mkvextract (ครึ่งหลัง)
-pub fn extract_pair(tools: &Path, dir: &Path, file: &Path, ff: u64, on: &dyn Fn(f64)) -> Result<(PathBuf, PathBuf), String> {
-    let base = dir.join("track.sub");
-    let (idx, sub) = (dir.join("track.idx"), dir.join("track.sub"));
-    let mkv_tid = |src: &Path, id: u64| -> bool {
-        let args: Vec<OsString> = vec!["-J".into(), src.into()];
-        run_tool_timeout(tools, "mkvmerge", &args, Duration::from_secs(60)).ok()
-            .and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok())
-            .and_then(|j| j["tracks"].as_array().and_then(|t| t.iter().find(|x| x["id"].as_u64() == Some(id))).and_then(|x| x["properties"]["codec_id"].as_str().map(|c| c == "S_VOBSUB")))
-            .unwrap_or(false)
-    };
-    let mkvx = |src: &Path, id: u64, on: &dyn Fn(f64)| -> Result<(), String> {
-        let args: Vec<OsString> = vec!["--gui-mode".into(), src.into(), "tracks".into(), format!("{id}:{}", base.display()).into()];
-        let (ok, tail, _) = run_progress(tools, "mkvextract", &args, 0.0, on)?;
-        // mkvextract เขียน VobSub เป็นสองไฟล์ เปลี่ยนนามสกุลของชื่อที่ส่งไปเอง (BUGS ข้อ 150) · ส่ง track.sub ได้ track.idx กับ track.sub
-        if !ok || !idx.is_file() || !sub.is_file() { return Err(format!("ดึงซับ VobSub จากหนังไม่สำเร็จ {}", why("mkvextract", &tail))); }
-        Ok(())
-    };
-    let is_mkv = matches!(file.extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref(), Some("mkv" | "mks" | "mka" | "mk3d" | "webm"));
-    if is_mkv && mkv_tid(file, ff) {
-        mkvx(file, ff, on)?;
-        return Ok((idx, sub));
-    }
-    let (_, dur) = stream_codec(tools, file, ff);
-    let tmp = dir.join("track.mks");
-    let args: Vec<OsString> = vec!["-v".into(), "error".into(), "-nostdin".into(), "-nostats".into(), "-y".into(), "-progress".into(), "pipe:1".into(), "-copyts".into(),
-        "-i".into(), file.into(), "-map".into(), format!("0:{ff}").into(), "-c".into(), "copy".into(), "-f".into(), "matroska".into(), tmp.clone().into()];
-    let (ok, tail, _) = run_progress(tools, "ffmpeg", &args, dur, &|p| on(p * 0.5))?;
-    if !ok || !tmp.is_file() { let _ = std::fs::remove_file(&tmp); return Err(format!("ลอกซับ VobSub จากไฟล์ไม่สำเร็จ {}", why("ffmpeg", &tail))); }
-    let r = mkvx(&tmp, 0, &|p| on(50.0 + p * 0.5));
-    let _ = std::fs::remove_file(&tmp);
-    r.map(|_| (idx, sub))
-}
-
 #[cfg(test)]
 #[path = "vobsub_tests.rs"]
 mod tests;
+
+/// หาไฟล์กับแยกคู่ไฟล์ (แยกไฟล์ BUGS ข้อ 977.6)
+#[path = "vobsub_files.rs"]
+mod files;
+pub use files::*;

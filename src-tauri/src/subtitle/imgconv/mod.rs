@@ -301,6 +301,9 @@ pub fn imgsub_tools(app: AppHandle) -> Result<ImgTools, String> {
 
 mod preview;
 pub use preview::*;
+/// ภาพตัวอย่างจากไฟล์ .sup (แยกไฟล์ BUGS ข้อ 977.6)
+mod preview_sup;
+pub(crate) use preview_sup::*;
 
 mod args;
 pub use args::*;

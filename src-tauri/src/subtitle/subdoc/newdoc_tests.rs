@@ -8,7 +8,11 @@ fn new_doc_files_parse_and_get_free_names() {
     let a = create_in(&dir, false).unwrap_or_default();
     let b = create_in(&dir, false).unwrap_or_default();
     let c = create_in(&dir, true).unwrap_or_default();
-    let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let name = |p: &Path| {
+        p.file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default()
+    };
     assert_eq!(name(&a), "ซับใหม่ 1.ass");
     assert_eq!(name(&b), "ซับใหม่ 2.ass");
     assert_eq!(name(&c), "ซับภาพใหม่ 1.ass");

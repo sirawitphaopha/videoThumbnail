@@ -24,7 +24,10 @@ fn cancel_is_per_track_and_sticks() {
     std::thread::sleep(std::time::Duration::from_millis(50));
     cancel(Some(&a));
     // คำขอใหม่ของแทร็กเดียวกันหลังยกเลิก ได้ตัวหยุดใหม่ ไม่ล้างของงานที่ยกเลิก
-    let fresh = { let _s = begin(&a); stopped() };
+    let fresh = {
+        let _s = begin(&a);
+        stopped()
+    };
     assert!(job_a.join().unwrap_or(false), "งาน A ที่ยกเลิกต้องหยุด");
     assert!(!job_b.join().unwrap_or(true), "งาน B อีกแทร็กต้องไม่หยุด");
     assert!(!fresh, "คำขอใหม่หลังยกเลิกเริ่มได้");

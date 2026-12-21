@@ -561,14 +561,21 @@
    "allowFile": 1,
    "allowLine": 0
   },
+  "subtitle/subshot_png.rs": {
+   "unwrap": 0,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 2
+  },
   "subtitle/subshot.rs": {
    "unwrap": 0,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 0,
-   "allowLine": 3
+   "allowLine": 1
   },
-  "subtitle/subs/picture.rs": {
+  "subtitle/subs/picture_sup.rs": {
    "unwrap": 4,
    "expect": 0,
    "unsafe": 0,
@@ -582,7 +589,7 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "subtitle/vobsub.rs": {
+  "subtitle/vobsub_files.rs": {
    "unwrap": 2,
    "expect": 0,
    "unsafe": 0,

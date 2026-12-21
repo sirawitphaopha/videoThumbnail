@@ -1,6 +1,6 @@
 {
  "note": "คำเตือน clippy ไม่ซ้ำ รายไฟล์รายกฎ ห้ามเพิ่ม ทยอยเก็บจนเหลือศูนย์ (BUGS ข้อ 853) · node scripts/check-clippy.mjs --update",
- "total": 379,
+ "total": 367,
  "files": {
   "src/app/actlog.rs": {
    "clippy::redundant_closure_for_method_calls": 6,
@@ -474,7 +474,7 @@
    "clippy::redundant_closure_for_method_calls": 1
   },
   "src/subtitle/fonts.rs": {
-   "clippy::map_unwrap_or": 4,
+   "clippy::map_unwrap_or": 3,
    "clippy::assigning_clones": 1,
    "clippy::redundant_closure_for_method_calls": 1
   },
@@ -483,9 +483,6 @@
   },
   "src/subtitle/imgconv/mod.rs": {
    "clippy::map_unwrap_or": 1
-  },
-  "src/subtitle/imgconv/preview.rs": {
-   "clippy::redundant_closure_for_method_calls": 1
   },
   "src/subtitle/pgs/decode.rs": {
    "clippy::map_unwrap_or": 1
@@ -531,8 +528,8 @@
    "clippy::needless_pass_by_value": 1
   },
   "src/subtitle/subdoc/mod.rs": {
-   "clippy::map_unwrap_or": 4,
-   "clippy::redundant_closure_for_method_calls": 2
+   "clippy::map_unwrap_or": 2,
+   "clippy::redundant_closure_for_method_calls": 1
   },
   "src/subtitle/subdoc/tests.rs": {
    "clippy::redundant_closure_for_method_calls": 3
@@ -543,8 +540,7 @@
   },
   "src/subtitle/subshot.rs": {
    "clippy::format_push_string": 2,
-   "clippy::map_unwrap_or": 3,
-   "clippy::needless_pass_by_value": 1
+   "clippy::map_unwrap_or": 1
   },
   "src/subtitle/subshot_tests.rs": {
    "clippy::explicit_iter_loop": 3,
@@ -554,9 +550,8 @@
    "clippy::map_unwrap_or": 1
   },
   "src/subtitle/subs/picture.rs": {
-   "clippy::map_unwrap_or": 6,
+   "clippy::map_unwrap_or": 3,
    "clippy::redundant_closure_for_method_calls": 1,
-   "clippy::explicit_into_iter_loop": 1,
    "clippy::explicit_iter_loop": 2
   },
   "src/subtitle/subs/text.rs": {

@@ -16,8 +16,15 @@ Style: Default,Tahoma,64,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100
 
 /// ชื่อไฟล์ที่ยังไม่มีในโฟลเดอร์ ซับใหม่ 1.ass ซับใหม่ 2.ass · ซับภาพใช้ ซับภาพใหม่ n.ass
 pub fn free_name(dir: &Path, image: bool) -> PathBuf {
-    let stem = if image { "ซับภาพใหม่" } else { "ซับใหม่" };
-    (1..).map(|n| dir.join(format!("{stem} {n}.ass"))).find(|p| !p.exists()).unwrap_or_else(|| dir.join(format!("{stem}.ass")))
+    let stem = if image {
+        "ซับภาพใหม่"
+    } else {
+        "ซับใหม่"
+    };
+    (1..)
+        .map(|n| dir.join(format!("{stem} {n}.ass")))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| dir.join(format!("{stem}.ass")))
 }
 
 /// เขียนซับเปล่าลงโฟลเดอร์ คืนที่อยู่ไฟล์ · UTF-8 มี BOM แบบ Aegisub
@@ -32,7 +39,11 @@ pub fn create_in(dir: &Path, image: bool) -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub fn subdoc_new(app: AppHandle, image: bool) -> Result<String, String> {
-    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join(NEW_DIR);
+    let dir = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| e.to_string())?
+        .join(NEW_DIR);
     Ok(create_in(&dir, image)?.display().to_string())
 }
 

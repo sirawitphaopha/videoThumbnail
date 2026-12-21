@@ -1,13 +1,41 @@
 //! หน้าแก้ซับ ตัวอ่าน ASS SSA (ass_parser.cpp ass_dialogue.cpp) กับ SRT VTT (subtitle_format_srt.cpp)
 //! แยกจาก subdoc/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
+#![allow(
+    clippy::unwrap_used,
+    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
+)]
 use super::*;
 
 // ---------------------------------------------------------------- ASS SSA (ass_parser.cpp ass_dialogue.cpp ass_style.cpp)
 
-pub(crate) const EVENT_FORMAT: [&str; 10] = ["Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"];
-pub(crate) const STYLE_FORMAT: [&str; 23] = ["Name", "Fontname", "Fontsize", "PrimaryColour", "SecondaryColour", "OutlineColour", "BackColour", "Bold", "Italic",
-    "Underline", "StrikeOut", "ScaleX", "ScaleY", "Spacing", "Angle", "BorderStyle", "Outline", "Shadow", "Alignment", "MarginL", "MarginR", "MarginV", "Encoding"];
+pub(crate) const EVENT_FORMAT: [&str; 10] = [
+    "Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text",
+];
+pub(crate) const STYLE_FORMAT: [&str; 23] = [
+    "Name",
+    "Fontname",
+    "Fontsize",
+    "PrimaryColour",
+    "SecondaryColour",
+    "OutlineColour",
+    "BackColour",
+    "Bold",
+    "Italic",
+    "Underline",
+    "StrikeOut",
+    "ScaleX",
+    "ScaleY",
+    "Spacing",
+    "Angle",
+    "BorderStyle",
+    "Outline",
+    "Shadow",
+    "Alignment",
+    "MarginL",
+    "MarginR",
+    "MarginV",
+    "Encoding",
+];
 
 pub(crate) fn fmt_list(s: &str) -> Vec<String> {
     s.split(',').map(|x| x.trim().to_string()).collect()
@@ -16,21 +44,39 @@ pub(crate) fn fmt_list(s: &str) -> Vec<String> {
 /// แยกช่องของบรรทัด Dialogue หรือ Comment ตามบรรทัด Format · ข้อความคือทุกอย่างหลังจุลภาคตัวที่ (ช่อง − 1)
 /// ตัด "Dialogue:" กับอีกหนึ่งไบต์ถ้ามี แบบ AssDialogue::Parse · ช่องไม่ครบ = None (เก็บเป็นบรรทัดอ่านไม่ออก)
 pub(crate) fn parse_event_line(t: &str, format: &[String]) -> Option<Event> {
-    let (comment, rest) = if let Some(r) = t.strip_prefix("Dialogue:") { (false, r) } else {
-        let r = t.strip_prefix("Comment:")?; (true, r) };
+    let (comment, rest) = if let Some(r) = t.strip_prefix("Dialogue:") {
+        (false, r)
+    } else {
+        let r = t.strip_prefix("Comment:")?;
+        (true, r)
+    };
     let rest = rest.strip_prefix(' ').unwrap_or(rest);
     let n = format.len().max(1);
     let parts: Vec<&str> = rest.splitn(n, ',').collect();
-    if parts.len() < n { return None; }
-    let mut e = Event { comment, ..Default::default() };
+    if parts.len() < n {
+        return None;
+    }
+    let mut e = Event {
+        comment,
+        ..Default::default()
+    };
     let mut has_start = false;
     for (name, v) in format.iter().zip(parts.iter()) {
         let v = *v;
         match name.to_ascii_lowercase().as_str() {
             // ช่องเลเยอร์ที่เป็น Marked= อ่านเป็นเลเยอร์ 0 แบบ AssDialogue::Parse ของ Aegisub ไม่ดูบรรทัด Format (ผู้ช่วยตรวจทาน R8)
-            "layer" => e.layer = if v.trim().starts_with("Marked=") { 0 } else { v.trim().parse().ok()? },
+            "layer" => {
+                e.layer = if v.trim().starts_with("Marked=") {
+                    0
+                } else {
+                    v.trim().parse().ok()?
+                }
+            }
             "marked" => {}
-            "start" => { e.start = parse_time(v.trim()); has_start = true; }
+            "start" => {
+                e.start = parse_time(v.trim());
+                has_start = true;
+            }
             "end" => e.end = parse_time(v.trim()),
             "style" => e.style = v.trim().into(),
             "name" | "actor" => e.actor = v.trim().into(),
@@ -44,7 +90,12 @@ pub(crate) fn parse_event_line(t: &str, format: &[String]) -> Option<Event> {
         }
     }
     // SSA เก่า ช่องแรกเป็น Marked=0 แทนเลเยอร์
-    if format.first().is_some_and(|f| f.eq_ignore_ascii_case("marked")) { e.layer = 0; }
+    if format
+        .first()
+        .is_some_and(|f| f.eq_ignore_ascii_case("marked"))
+    {
+        e.layer = 0;
+    }
     has_start.then_some(e)
 }
 
@@ -52,20 +103,50 @@ pub(crate) fn parse_event_line(t: &str, format: &[String]) -> Option<Event> {
 pub(crate) fn write_event_line(e: &Event, format: &[String], ssa: bool) -> String {
     let safe = |s: &str| s.replace(',', ";");
     let mut out = String::from(if e.comment { "Comment: " } else { "Dialogue: " });
-    let cols: Vec<String> = format.iter().map(|name| match name.to_ascii_lowercase().as_str() {
-        "layer" => e.layer.to_string(),
-        "marked" => "Marked=0".into(),
-        "start" => ass_time(e.start),
-        "end" => ass_time(e.end),
-        "style" => safe(&e.style),
-        "name" | "actor" => safe(&e.actor),
-        "marginl" => if ssa { format!("{:04}", e.margin_l) } else { e.margin_l.to_string() },
-        "marginr" => if ssa { format!("{:04}", e.margin_r) } else { e.margin_r.to_string() },
-        "marginv" => if ssa { format!("{:04}", e.margin_v) } else { e.margin_v.to_string() },
-        "effect" => safe(&e.effect),
-        "text" => e.text.chars().filter(|c| *c != '\n' && *c != '\r').collect(),
-        _ => e.extra.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone()).unwrap_or_default(),
-    }).collect();
+    let cols: Vec<String> = format
+        .iter()
+        .map(|name| match name.to_ascii_lowercase().as_str() {
+            "layer" => e.layer.to_string(),
+            "marked" => "Marked=0".into(),
+            "start" => ass_time(e.start),
+            "end" => ass_time(e.end),
+            "style" => safe(&e.style),
+            "name" | "actor" => safe(&e.actor),
+            "marginl" => {
+                if ssa {
+                    format!("{:04}", e.margin_l)
+                } else {
+                    e.margin_l.to_string()
+                }
+            }
+            "marginr" => {
+                if ssa {
+                    format!("{:04}", e.margin_r)
+                } else {
+                    e.margin_r.to_string()
+                }
+            }
+            "marginv" => {
+                if ssa {
+                    format!("{:04}", e.margin_v)
+                } else {
+                    e.margin_v.to_string()
+                }
+            }
+            "effect" => safe(&e.effect),
+            "text" => e
+                .text
+                .chars()
+                .filter(|c| *c != '\n' && *c != '\r')
+                .collect(),
+            _ => e
+                .extra
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(name))
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default(),
+        })
+        .collect();
     out.push_str(&cols.join(","));
     out
 }
@@ -76,7 +157,14 @@ pub(crate) fn parse_style_line(t: &str) -> Option<Vec<String>> {
 }
 
 pub(crate) fn write_style_line(s: &Style) -> String {
-    format!("Style: {}", s.fields.iter().map(|f| f.replace(',', ";")).collect::<Vec<_>>().join(","))
+    format!(
+        "Style: {}",
+        s.fields
+            .iter()
+            .map(|f| f.replace(',', ";"))
+            .collect::<Vec<_>>()
+            .join(",")
+    )
 }
 
 pub(crate) fn section_of(t: &str) -> Option<String> {
@@ -86,9 +174,18 @@ pub(crate) fn section_of(t: &str) -> Option<String> {
 
 pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
     let mut sk = Vec::new();
-    let (mut sfmt, mut efmt): (Vec<String>, Vec<String>) = (STYLE_FORMAT.iter().map(|s| s.to_string()).collect(), EVENT_FORMAT.iter().map(|s| s.to_string()).collect());
+    let (mut sfmt, mut efmt): (Vec<String>, Vec<String>) = (
+        STYLE_FORMAT.iter().map(|s| s.to_string()).collect(),
+        EVENT_FORMAT.iter().map(|s| s.to_string()).collect(),
+    );
     if kind == "ssa" {
-        efmt = ["Marked", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"].iter().map(|s| s.to_string()).collect();
+        efmt = [
+            "Marked", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect",
+            "Text",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     }
     let (mut styles, mut events) = (Vec::<Style>::new(), Vec::<Event>::new());
     let (mut s_anchor, mut e_anchor) = (false, false);
@@ -96,7 +193,10 @@ pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
     let mut section = String::new();
     let mut bad = 0;
     let mut id = 0u32;
-    let line = |r: &Raw| Item::Line { t: r.t.clone(), e: r.e.clone() };
+    let line = |r: &Raw| Item::Line {
+        t: r.t.clone(),
+        e: r.e.clone(),
+    };
     let in_styles = |s: &str| s.contains("styles");
     for r in lines {
         let t = r.t.trim_start_matches('\u{FEFF}');
@@ -108,18 +208,39 @@ pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
             continue;
         }
         if in_styles(&section) {
-            if let Some(f) = t.strip_prefix("Format:") && !s_anchor { sfmt = fmt_list(f); }
+            if let Some(f) = t.strip_prefix("Format:")
+                && !s_anchor
+            {
+                sfmt = fmt_list(f);
+            }
             if let Some(fields) = parse_style_line(t) {
-                if !s_anchor { s_anchor = true; sk.extend(pending.drain(..).map(|p| line(&p))); sk.push(Item::Styles); }
+                if !s_anchor {
+                    s_anchor = true;
+                    sk.extend(pending.drain(..).map(|p| line(&p)));
+                    sk.push(Item::Styles);
+                }
                 id += 1;
-                styles.push(Style { id, fields, pre: std::mem::take(&mut pending), raw: vec![r] });
+                styles.push(Style {
+                    id,
+                    fields,
+                    pre: std::mem::take(&mut pending),
+                    raw: vec![r],
+                });
                 continue;
             }
         } else if section == "events" {
-            if let Some(f) = t.strip_prefix("Format:") && !e_anchor { efmt = fmt_list(f); }
+            if let Some(f) = t.strip_prefix("Format:")
+                && !e_anchor
+            {
+                efmt = fmt_list(f);
+            }
             if t.starts_with("Dialogue:") || t.starts_with("Comment:") {
                 if let Some(mut e) = parse_event_line(t, &efmt) {
-                    if !e_anchor { e_anchor = true; sk.extend(pending.drain(..).map(|p| line(&p))); sk.push(Item::Events); }
+                    if !e_anchor {
+                        e_anchor = true;
+                        sk.extend(pending.drain(..).map(|p| line(&p)));
+                        sk.push(Item::Events);
+                    }
                     id += 1;
                     e.id = id;
                     e.pre = std::mem::take(&mut pending);
@@ -130,7 +251,11 @@ pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
                 bad += 1;
             }
         }
-        if (in_styles(&section) && s_anchor) || (section == "events" && e_anchor) { pending.push(r); } else { sk.push(line(&r)); }
+        if (in_styles(&section) && s_anchor) || (section == "events" && e_anchor) {
+            pending.push(r);
+        } else {
+            sk.push(line(&r));
+        }
     }
     sk.extend(pending.drain(..).map(|p| line(&p)));
     (sk, sfmt, efmt, styles, events, bad)
@@ -143,10 +268,19 @@ fn parse_timing(t: &str) -> Option<(i64, i64, String)> {
     let (a, b) = t.split_once("-->")?;
     let a = a.trim();
     let b_trim = b.trim_start();
-    let end_len = b_trim.find(|c: char| c.is_whitespace()).unwrap_or(b_trim.len());
+    let end_len = b_trim
+        .find(|c: char| c.is_whitespace())
+        .unwrap_or(b_trim.len());
     let bt = &b_trim[..end_len];
-    let ok = |s: &str| !s.is_empty() && s.contains(':') && s.chars().all(|c| c.is_ascii_digit() || matches!(c, ':' | ',' | '.'));
-    if !ok(a) || !ok(bt) { return None; }
+    let ok = |s: &str| {
+        !s.is_empty()
+            && s.contains(':')
+            && s.chars()
+                .all(|c| c.is_ascii_digit() || matches!(c, ':' | ',' | '.'))
+    };
+    if !ok(a) || !ok(bt) {
+        return None;
+    }
     Some((parse_time(a), parse_time(bt), b_trim[end_len..].to_string()))
 }
 
@@ -157,12 +291,19 @@ pub(crate) fn parse_block(raw: &[Raw]) -> Option<(Option<String>, i64, i64, Stri
         None => (Some(raw.first()?.t.clone()), 1),
     };
     let (s, e, suf) = parse_timing(raw.get(at)?.t.trim())?;
-    let text = raw[at + 1..].iter().map(|r| r.t.as_str()).collect::<Vec<_>>().join("\n");
+    let text = raw[at + 1..]
+        .iter()
+        .map(|r| r.t.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
     Some((ident, s, e, suf, text))
 }
 
 fn is_vtt_block(t: &str) -> bool {
-    t.starts_with("NOTE") || t.starts_with("STYLE") || t.starts_with("REGION") || t.starts_with("WEBVTT")
+    t.starts_with("NOTE")
+        || t.starts_with("STYLE")
+        || t.starts_with("REGION")
+        || t.starts_with("WEBVTT")
 }
 
 /// SRT กับ VTT · บล็อกคือ (ชื่อ) บรรทัดเวลา ข้อความจนเจอบรรทัดว่าง · บรรทัดว่างก่อนบล็อกเป็น pre ของบล็อกนั้น
@@ -178,11 +319,23 @@ pub(crate) fn parse_timed(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<Event>
     let mut anchor = false;
     while i < n {
         let t = lines[i].t.trim().trim_start_matches('\u{FEFF}');
-        if t.is_empty() { pending.push(lines[i].clone()); i += 1; continue; }
-        let start_at = if ts(i) { Some(i) } else if ts(i + 1) && (kind == "vtt" || t.chars().all(|c| c.is_ascii_digit())) { Some(i + 1) } else { None };
+        if t.is_empty() {
+            pending.push(lines[i].clone());
+            i += 1;
+            continue;
+        }
+        let start_at = if ts(i) {
+            Some(i)
+        } else if ts(i + 1) && (kind == "vtt" || t.chars().all(|c| c.is_ascii_digit())) {
+            Some(i + 1)
+        } else {
+            None
+        };
         if let Some(tline) = start_at {
             let mut j = tline + 1;
-            while j < n && !lines[j].t.trim().is_empty() { j += 1; }
+            while j < n && !lines[j].t.trim().is_empty() {
+                j += 1;
+            }
             let raw: Vec<Raw> = lines[i..j].to_vec();
             if let Some((ident, s, e, suffix, text)) = parse_block(&raw) {
                 if !anchor {
@@ -190,29 +343,64 @@ pub(crate) fn parse_timed(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<Event>
                     sk.extend(pending.drain(..).map(|p| Item::Line { t: p.t, e: p.e }));
                     sk.push(Item::Events);
                 }
-                events.push(Event { id: events.len() as u32 + 1, start: s, end: e, text, ident, suffix, pre: std::mem::take(&mut pending), raw, ..Default::default() });
+                events.push(Event {
+                    id: events.len() as u32 + 1,
+                    start: s,
+                    end: e,
+                    text,
+                    ident,
+                    suffix,
+                    pre: std::mem::take(&mut pending),
+                    raw,
+                    ..Default::default()
+                });
                 i = j;
                 continue;
             }
         }
         // ไม่ใช่บล็อก · VTT หัวไฟล์ NOTE STYLE ทั้งก้อนเก็บตามเดิม · SRT ต่อจากบล็อกก่อนเป็นข้อความต่อ
         let mut j = i;
-        while j < n && !lines[j].t.trim().is_empty() { j += 1; }
-        if kind == "srt" && !events.is_empty() && pending.iter().all(|p| p.t.trim().is_empty()) && !is_vtt_block(t) {
+        while j < n && !lines[j].t.trim().is_empty() {
+            j += 1;
+        }
+        if kind == "srt"
+            && !events.is_empty()
+            && pending.iter().all(|p| p.t.trim().is_empty())
+            && !is_vtt_block(t)
+        {
             let last = events.last_mut().unwrap();
             last.raw.append(&mut pending);
             last.raw.extend(lines[i..j].iter().cloned());
             last.text = parse_block(&last.raw).map(|b| b.4).unwrap_or_default();
         } else {
-            if kind == "srt" { bad += 1; }
-            if anchor { pending.extend(lines[i..j].iter().cloned()); } else { sk.extend(pending.drain(..).map(|p| Item::Line { t: p.t, e: p.e })); sk.extend(lines[i..j].iter().map(|p| Item::Line { t: p.t.clone(), e: p.e.clone() })); }
+            if kind == "srt" {
+                bad += 1;
+            }
+            if anchor {
+                pending.extend(lines[i..j].iter().cloned());
+            } else {
+                sk.extend(pending.drain(..).map(|p| Item::Line { t: p.t, e: p.e }));
+                sk.extend(lines[i..j].iter().map(|p| Item::Line {
+                    t: p.t.clone(),
+                    e: p.e.clone(),
+                }));
+            }
         }
         i = j;
     }
-    if !anchor { sk.push(Item::Events); }
+    if !anchor {
+        sk.push(Item::Events);
+    }
     sk.extend(pending.into_iter().map(|p| Item::Line { t: p.t, e: p.e }));
     (sk, events, bad)
 }
 
 /// ผลอ่าน ASS ทั้งไฟล์ (clippy type_complexity BUGS ข้อ 500.7)
-pub(crate) type ParsedAss = (Vec<Item>, Vec<String>, Vec<String>, Vec<Style>, Vec<Event>, usize);
+pub(crate) type ParsedAss = (
+    Vec<Item>,
+    Vec<String>,
+    Vec<String>,
+    Vec<Style>,
+    Vec<Event>,
+    usize,
+);
