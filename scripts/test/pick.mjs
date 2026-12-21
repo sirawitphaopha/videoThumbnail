@@ -1,8 +1,8 @@
 // เลือกตัวตรวจหน้าจอจากไฟล์ที่แก้ (BUGS ข้อ 852) · ตารางหน้ากับตัวตรวจอยู่ map.json
 // หน้าที่แก้ และหน้าที่ใช้ชิ้นเดียวกันโดยตรงหรือผ่านชิ้นกลาง · ชิ้นที่ใช้เกือบทุกหน้ารันชุดกลาง ไม่ไล่ทั้งโปรแกรม
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { ROOT, allFiles, git } from "../lib/edited-files.mjs";
+import { ROOT, allFiles } from "../lib/edited-files.mjs";
 
 export const MAP = JSON.parse(readFileSync(new URL("./map.json", import.meta.url), "utf8"));
 /** ชิ้นที่ใช้มากกว่านี้ถือเป็นชิ้นกลางของทั้งโปรแกรม */
@@ -63,17 +63,3 @@ export const checksOf = (ids, withShared = false, map = MAP) => [
 export const everyCheck = (map = MAP) => [
   ...new Set([...checksOf(map.areas.map((a) => a.id), true, map), ...map.deepOnly.checks, ...map.tools.checks]),
 ];
-
-/** commit ที่ขยับรุ่นครั้งก่อน · รุ่นที่กำลังจะออกไม่นับ */
-export function lastRelease(subjects, version) {
-  const hit = subjects.map((s) => /^(\w+) v(\d[\w.]*)[: ]/.exec(s)).find((m) => m && m[2] !== version);
-  return hit?.[1] ?? null;
-}
-
-export function filesSinceRelease() {
-  const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-  const from = lastRelease(git("log", "--format=%h %s"), version);
-  if (!from) return { from: "ต้นโปรเจกต์", files: allFiles(["src", "src-tauri/src", "src-tauri/crates"]) };
-  const fresh = git("ls-files", "--others", "--exclude-standard", "--", "src", "src-tauri");
-  return { from, files: [...new Set([...git("diff", "--name-only", from, "--", "src", "src-tauri"), ...fresh])].filter((f) => existsSync(join(ROOT, f))) };
-}

@@ -253,7 +253,7 @@ pub async fn jav_web_grab(
     // แทนคำเซ็นเซอร์แบบเดียวกับฝั่งดึงอัตโนมัติ (Gemini ชี้ BUGS ข้อ 538)
     super::uncensor::fix(&mut meta);
     actlog::note("อ่านข้อมูลจากหน้าต่างเว็บ", &format!("{code} ← {}", meta.source));
-    browser::hide(&app);
+    // อ่านเสร็จไม่ซ่อนหน้าต่าง ดึงทีละหลายเรื่องหน้าต่างจะได้ไม่เปิดปิดทุกเรื่อง หน้าจอที่อยากซ่อนเรียก jav_web_close เอง (BUGS ข้อ 934)
     Ok(meta)
 }
 

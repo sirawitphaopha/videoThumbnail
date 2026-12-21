@@ -282,7 +282,11 @@ pub(super) async fn open(app: &AppHandle, url: Url, title: &str) -> Result<(), S
                 add_tab(app, &w, url)?;
             }
         }
-        show(app);
+        // เปิดอยู่บนจอแล้วเปลี่ยนแค่หน้า ไม่ดึงหน้าต่างขึ้นหน้าสุดทุกเรื่อง ดึงทีละหลายเรื่องจะได้ไม่เด้งใส่จอ (BUGS ข้อ 934)
+        let on_screen = w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
+        if !on_screen {
+            show(app);
+        }
         return Ok(());
     }
     let w = Window::builder(app, WIN_LABEL)

@@ -6,10 +6,17 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const NAMES = { commit: "เทสคอมมิต", release: "เทสรุ่น", deep: "เทสลึก", installer: "สร้างตัวติดตั้ง" };
+export const NAMES = { file: "เทสไฟล์", commit: "เทสคอมมิต", release: "เทสรุ่น", deep: "เทสลึก", installer: "สร้างตัวติดตั้ง" };
 /** สั่งระดับไหน ปล่อยอะไรบ้าง · เทสลึกปิดท้ายด้วยเทสคอมมิต */
-const GRANTS = { commit: ["commit"], release: ["release", "commit"], deep: ["deep", "commit"], installer: ["installer"] };
-const HOURS = { commit: 6, release: 12, deep: 16, installer: 6 };
+// ระดับใหญ่ครอบเทสไฟล์ · เทสไฟล์ต้องรอพี่กันสั่งด้วย (BUGS ข้อ 933 ตัวจัดบรรทัดของเทสไฟล์เขียนไฟล์ Rust ทำให้โปรแกรมปิดตอนพี่กันห้ามปิด)
+const GRANTS = {
+  file: ["file"],
+  commit: ["commit", "file"],
+  release: ["release", "commit", "file"],
+  deep: ["deep", "commit", "file"],
+  installer: ["installer"],
+};
+const HOURS = { file: 2, commit: 6, release: 12, deep: 16, installer: 6 };
 
 /* ---------- คำสั่งที่แคลร์จะรัน ---------- */
 const RULES = [
@@ -20,6 +27,8 @@ const RULES = [
   [/^node\b.*scripts\/test\/level\.mjs\s+deep\b/, "deep"],
   [/^node\b.*scripts\/test\/level\.mjs\s+release\b/, "release"],
   [/^node\b.*scripts\/test\/level\.mjs\s+commit\b/, "commit"],
+  [/^just\b.*\stest-file\b/, "file"],
+  [/^node\b.*scripts\/test\/level\.mjs\s+file\b/, "file"],
   [/^node\b.*scripts\/(mutants\.mjs\s+(?!--list)\S|check-install\.mjs)/, "deep"],
   [/^node\b.*test-media\/live\/run\.mjs\b/, "deep"],
   [/^(ba)?sh\b.*scripts\/run-[\w-]+-all\.sh/, "deep"],
@@ -33,26 +42,45 @@ const FREE = /\s(--plan|--list|--dry-run|--no-run|--debug)\b/;
 /** cargo test ที่ไม่ระบุว่าเทสส่วนไหน คือทั้งชุด */
 function wholeCargo(c) {
   if (!/^cargo\s+(test|nextest\s+run)\b/.test(c)) return false;
-  const words = c.replace(/^cargo\s+(test|nextest\s+run)/, "").replace(/--(manifest-path|features|target|profile|jobs|test-threads|package)[= ]\S+/g, "").replace(/\s-[jp]\s*\S+/g, "").split(/\s+/);
+  const words = c
+    .replace(/^cargo\s+(test|nextest\s+run)/, "")
+    .replace(/--(manifest-path|features|target|profile|jobs|test-threads|package)[= ]\S+/g, "")
+    .replace(/\s-[jp]\s*\S+/g, "")
+    .split(/\s+/);
   return !words.some((w) => w && !w.startsWith("-") && !/^\d?>/.test(w));
 }
 
 /** แยกเป็นคำสั่งย่อย · ข้อความในเครื่องหมายคำพูดกับ heredoc ไม่ใช่คำสั่ง เว้นแต่ส่งให้เชลล์รันต่อ */
 export function commands(text) {
-  let t = String(text ?? "").replace(/\r/g, "").replace(/\\\n/g, " ");
+  let t = String(text ?? "")
+    .replace(/\r/g, "")
+    .replace(/\\\n/g, " ");
   t = t.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2(?=\n|$)/g, " $3");
   const inner = [];
-  t = t.replace(/\b(powershell(?:\.exe)?|pwsh|bash|sh|cmd)\b([^"'\n;|&]*?\s(?:-Command|-c|-lc|\/c)\s+)(["'])([\s\S]*?)\3/gi, (_, a, b, q, body) => (inner.push(body), `${a}${b}`));
+  t = t.replace(
+    /\b(powershell(?:\.exe)?|pwsh|bash|sh|cmd)\b([^"'\n;|&]*?\s(?:-Command|-c|-lc|\/c)\s+)(["'])([\s\S]*?)\3/gi,
+    (_, a, b, q, body) => (inner.push(body), `${a}${b}`),
+  );
   // ที่อยู่โปรแกรมในเครื่องหมายคำพูดตอนต้นคำสั่ง ยังเป็นคำสั่ง
-  t = t.replace(/(^|[\n;|&(]\s*)(["'])([^"'\n]*(?:just|node|cargo|npm)(?:\.exe|\.cmd)?)\2/g, "$1$3").replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "''");
-  const own = t.split(/&&|\|\||[;\n|&(){}]/).map((c) => c.trim()).filter(Boolean).map((c) => {
-    let x = c.replaceAll("\\", "/").replace(/^(do|then|else|time|!|exec|nohup|start)\s+/g, "");
-    for (let p = ""; p !== x; ) {
-      p = x;
-      x = x.replace(/^(\w+=\S*|timeout\s+(-\S+\s+)*\S+|time|env)\s+/, "").replace(/^node\s+\S*heavy-guard\.mjs\b.*?\s--\s+/, "");
-    }
-    return x.replace(/^\S*\/(?=(just|node|cargo|npm|npx|bash|sh)(\.exe|\.cmd)?(\s|$))/, "").replace(/^(just|node|cargo|npm|npx|bash|sh)\.(exe|cmd)/, "$1");
-  });
+  t = t
+    .replace(/(^|[\n;|&(]\s*)(["'])([^"'\n]*(?:just|node|cargo|npm)(?:\.exe|\.cmd)?)\2/g, "$1$3")
+    .replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "''");
+  const own = t
+    .split(/&&|\|\||[;\n|&(){}]/)
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .map((c) => {
+      let x = c.replaceAll("\\", "/").replace(/^(do|then|else|time|!|exec|nohup|start)\s+/g, "");
+      for (let p = ""; p !== x;) {
+        p = x;
+        x = x
+          .replace(/^(\w+=\S*|timeout\s+(-\S+\s+)*\S+|time|env)\s+/, "")
+          .replace(/^node\s+\S*heavy-guard\.mjs\b.*?\s--\s+/, "");
+      }
+      return x
+        .replace(/^\S*\/(?=(just|node|cargo|npm|npx|bash|sh)(\.exe|\.cmd)?(\s|$))/, "")
+        .replace(/^(just|node|cargo|npm|npx|bash|sh)\.(exe|cmd)/, "$1");
+    });
   return [...own, ...inner.flatMap(commands)];
 }
 
@@ -74,19 +102,29 @@ const WORDS = [
   ["release", String.raw`(?:เทสรุ่น|(?:commit|คอมมิต|คอมมิท)${VER}|ขยับรุ่น${VER})`],
   ["commit", String.raw`(?:เทส\s*)?(?:commit|คอมมิต|คอมมิท)`],
   ["installer", String.raw`(?:สร้าง|ทำ)ตัวติดตั้ง`],
+  ["file", String.raw`เทสไฟล์`],
 ];
 const BEFORE = String.raw`(?:(?:ก็|งั้น|โอเค|เธอ|แคลร์|ช่วย|ฝาก|สั่ง|ไป|ให้|เอา|เริ่ม|รัน|ทำ|แล้ว|และ|เรา|ไปนอน|นอน|ละ|แล้วนะ|ตอนนี้)\s*)*`;
 const AFTER = String.raw`(?:\s*(?:เลย|ได้|ทั้งหมด|ให้(?:หมด|เสร็จ|ครบ)|ตามสกิล|ทีเดียว|ด้วย|นะ|สิ|เถอะ|ที|ต่อ|ก่อน|ละ|วะ|โว้ย|ครับ|ค่ะ|push|พุช|และ|แล้ว|ก็|รัน|ทำ|ไป))*`;
-const NOT = /ไหม|มั้ย|มั๊ย|มะ\s*$|ทำไม|ตอนไหน|เมื่อไหร่|เมื่อไร|อันไหน|อยู่ไหน|อะไร|ยังไง|เหรอ|หรอ|รึ|หรือ|ยัง\s*$|\?|ถ้า|สมมุ?ติ|สมมุต|แปลว่า|คือ|อย่า|ห้าม|ไม่|ยกเลิก|เดี๋ยว|ไว้ก่อน/;
+const NOT =
+  /ไหม|มั้ย|มั๊ย|มะ\s*$|ทำไม|ตอนไหน|เมื่อไหร่|เมื่อไร|อันไหน|อยู่ไหน|อะไร|ยังไง|เหรอ|หรอ|รึ|หรือ|ยัง\s*$|\?|ถ้า|สมมุ?ติ|สมมุต|แปลว่า|คือ|อย่า|ห้าม|ไม่|ยกเลิก|เดี๋ยว|ไว้ก่อน/;
 
 /** ตัดข้อความที่ระบบแทรกกับที่ยกมาตอบ · เเ สองตัวคือ แ */
-const own = (t) => String(t ?? "").replace(/<(system-reminder|task-notification|pasted_content)[\s\S]*?<\/\1[^>]*>/g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/เเ/g, "แ");
+const own = (t) =>
+  String(t ?? "")
+    .replace(/<(system-reminder|task-notification|pasted_content)[\s\S]*?<\/\1[^>]*>/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/เเ/g, "แ");
 
 /** ข้อความนี้สั่งระดับไหน · "stop" คือสั่งหยุด · ไม่ใช่คำสั่งได้ null */
 export function orderIn(text) {
-  const t = own(text), quoted = /^\s*>/m.test(t);
+  const t = own(text),
+    quoted = /^\s*>/m.test(t);
   let found = null;
-  for (const l of t.split("\n").map((x) => x.trim().toLowerCase()).filter((x) => x && !x.startsWith(">"))) {
+  for (const l of t
+    .split("\n")
+    .map((x) => x.trim().toLowerCase())
+    .filter((x) => x && !x.startsWith(">"))) {
     if (/หยุด/.test(l) && !/ไหม|ทำไม|ตอนไหน|อย่าหยุด|ห้ามหยุด|ไม่(ได้|เคย|ต้อง)/.test(l)) found = "stop";
     if (NOT.test(l)) continue;
     for (const [id, w] of WORDS) {
@@ -103,7 +141,10 @@ export function orderIn(text) {
 
 /** ข้อความที่พี่กันพิมพ์เอง เรียงจากเก่าไปใหม่ · อ่านจากท้ายไฟล์ บทสนทนายาวหลายร้อย MB */
 function said(path, bytes) {
-  const size = statSync(path).size, from = Math.max(0, size - bytes), buf = Buffer.alloc(size - from), fd = openSync(path, "r");
+  const size = statSync(path).size,
+    from = Math.max(0, size - bytes),
+    buf = Buffer.alloc(size - from),
+    fd = openSync(path, "r");
   try {
     readSync(fd, buf, 0, buf.length, from);
   } finally {
@@ -120,9 +161,25 @@ function said(path, bytes) {
     }
     let c = null;
     if (d.type === "queue-operation") c = d.operation === "enqueue" ? d.content : null;
-    else if (d.type === "user" && !d.isMeta && !d.isSidechain && !d.isCompactSummary && (d.origin?.kind ?? "human") === "human") c = d.message?.content;
-    const text = typeof c === "string" ? c : Array.isArray(c) && !c.some((x) => x.type === "tool_result") ? c.filter((x) => x.type === "text").map((x) => x.text).join("\n") : "";
-    if (text && !/^\s*<task-notification|^\s*Stop hook/.test(text)) out.push({ at: Date.parse(d.timestamp) || 0, text });
+    else if (
+      d.type === "user" &&
+      !d.isMeta &&
+      !d.isSidechain &&
+      !d.isCompactSummary &&
+      (d.origin?.kind ?? "human") === "human"
+    )
+      c = d.message?.content;
+    const text =
+      typeof c === "string"
+        ? c
+        : Array.isArray(c) && !c.some((x) => x.type === "tool_result")
+          ? c
+              .filter((x) => x.type === "text")
+              .map((x) => x.text)
+              .join("\n")
+          : "";
+    if (text && !/^\s*<task-notification|^\s*Stop hook/.test(text))
+      out.push({ at: Date.parse(d.timestamp) || 0, text });
   }
   return { out, whole: from === 0 };
 }
@@ -143,7 +200,11 @@ export function lastOrder(path) {
 /** commit หลังคำสั่งแล้ว คำสั่งนั้นจบ รอบหน้าต้องสั่งใหม่ */
 function committedAt(cwd) {
   try {
-    const l = readFileSync(join(cwd, ".git/logs/HEAD"), "utf8").trim().split("\n").filter((x) => /\tcommit/.test(x)).pop();
+    const l = readFileSync(join(cwd, ".git/logs/HEAD"), "utf8")
+      .trim()
+      .split("\n")
+      .filter((x) => /\tcommit/.test(x))
+      .pop();
     return Number(/> (\d+) /.exec(l)?.[1] ?? 0) * 1000;
   } catch {
     return 0;
@@ -152,7 +213,7 @@ function committedAt(cwd) {
 
 export function allowed(need, order, { now = Date.now(), committed = 0 } = {}) {
   if (!order || !GRANTS[order.id].includes(need) || now - order.at > HOURS[order.id] * 3600e3) return false;
-  return order.id === "deep" || order.id === "installer" || committed <= order.at;
+  return order.id === "deep" || order.id === "installer" || order.id === "file" || committed <= order.at;
 }
 
 function main() {
@@ -171,7 +232,17 @@ function main() {
     order = null;
   }
   if (allowed(need, order, { committed: committedAt(process.env.CLAUDE_PROJECT_DIR ?? d.cwd ?? ".") })) return;
-  const reason = `🛑 พี่กันยังไม่ได้สั่ง${NAMES[need].startsWith("สร้าง") ? "" : "รัน"}${NAMES[need]} ห้ามรัน และห้ามหาทางเลี่ยง · แก้ไฟล์เสร็จใช้ just test-file กับ just test-page ได้ · อยากรู้ว่าจะรันอะไรบ้างเติม --plan · จำเป็นต้องรันจริง บอกเหตุผลกับเวลาที่คาด แล้วให้พี่กันพิมพ์ชื่อ "${NAMES[need]}" เอง คำว่าทำเลยไม่นับ (BUGS ข้อ 852 854)`;
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }));
+  const reason = `🛑 พี่กันยังไม่ได้สั่ง${NAMES[need].startsWith("สร้าง") ? "" : "รัน"}${NAMES[need]} ห้ามรัน และห้ามหาทางเลี่ยง · อยากรู้ว่าจะรันอะไรบ้างเติม --plan · จำเป็นต้องรันจริง บอกเหตุผลกับเวลาที่คาด แล้วให้พี่กันพิมพ์ชื่อ "${NAMES[need]}" เอง คำว่าทำเลยไม่นับ (BUGS ข้อ 852 854 933)`;
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason },
+    }),
+  );
 }
-if (process.argv[1] && fileURLToPath(import.meta.url).replaceAll("\\", "/").toLowerCase() === process.argv[1].replaceAll("\\", "/").toLowerCase()) main();
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url)
+    .replaceAll("\\", "/")
+    .toLowerCase() === process.argv[1].replaceAll("\\", "/").toLowerCase()
+)
+  main();

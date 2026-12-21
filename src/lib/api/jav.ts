@@ -327,6 +327,8 @@ export const javApi = {
     call<void>("jav_web_open", { site, code, movieId }),
   /** ส่งเรื่องกับรหัสของกล่องที่กด ฝั่ง Rust ไม่บันทึกถ้ารหัสบนหน้าเว็บไม่ตรง (AUDIT-2026-12-12 ข้อ 2) */
   webGrab: (movieId: string, code: string) => call<JavMeta>("jav_web_grab", { movieId, code }),
+  /** หน้าเว็บทั้งหน้าของแท็บที่เปิดอยู่ ตรงตามที่เว็บส่งมา อ่านอย่างเดียว (BUGS ข้อ 931.9) */
+  webHtml: () => call<{ html: string; url: string }>("jav_web_html"),
   webRegionStart: () => call<void>("jav_web_region_start"),
   webRegionPoll: () =>
     call<{ text: string; links: string[]; imageUrl: string; cancel?: boolean } | null>("jav_web_region_poll"),

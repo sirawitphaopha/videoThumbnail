@@ -1,0 +1,130 @@
+//! คำสั่งของคลังข้อมูลหนังผู้ใหญ่ที่หน้าจอเรียก แกะรหัส อ่าน บันทึก ลบ นำเข้าและส่งออก .nfo
+//! แยกจาก mod.rs ให้ไฟล์นั้นต่ำกว่า 450 บรรทัด (BUGS ข้อ 931.9) · ที่อยู่ในรายการคำสั่งเป็น app::javmeta::meta_cmd::<ชื่อ>
+
+use super::*;
+
+/// แกะรหัสพร้อมป้ายเวอร์ชันกับเลขแผ่น (BUGS ข้อ 374) · ชื่อรูปปก FANZA สอนเลขค่ายให้ตารางเลขค่ายด้วย (ข้อ 373.1)
+#[tauri::command]
+pub fn jav_parse_code(app: AppHandle, filename: String) -> crate::media::javname::ParsedName {
+    prefix::learn_from_name(&app, &filename, "ชื่อไฟล์");
+    crate::media::javname::parse_name(&filename)
+}
+
+#[tauri::command]
+pub fn jav_meta_list(store: State<'_, Arc<JavMetaStore>>) -> Vec<JavMeta> {
+    store.list()
+}
+
+#[tauri::command]
+pub fn jav_meta_save(
+    store: State<'_, Arc<JavMetaStore>>,
+    mut meta: JavMeta,
+) -> Result<JavMeta, String> {
+    meta.asked.clear();
+    let saved = store.upsert(meta)?;
+    actlog::note(
+        "บันทึกข้อมูลหนังผู้ใหญ่",
+        &format!("{} ({})", saved.code, saved.source),
+    );
+    Ok(saved)
+}
+
+#[tauri::command]
+pub fn jav_meta_remove(
+    store: State<'_, Arc<JavMetaStore>>,
+    movie_id: String,
+) -> Result<bool, String> {
+    let ok = store.remove(&movie_id)?;
+    if ok {
+        actlog::note("ลบข้อมูลหนังผู้ใหญ่", &movie_id);
+    }
+    Ok(ok)
+}
+
+/// อ่านไฟล์ .nfo ข้างไฟล์หนัง (ออฟไลน์ 100%) แล้วบันทึกลงคลัง
+#[tauri::command]
+pub fn jav_nfo_import(
+    store: State<'_, Arc<JavMetaStore>>,
+    movie_id: String,
+    movie_path: String,
+) -> Result<Option<JavMeta>, String> {
+    if movie_path.trim().is_empty() {
+        return Err("ไม่มีที่อยู่ไฟล์หนัง".into());
+    }
+    let nfo_path = nfo::nfo_path_for(Path::new(&movie_path));
+    if !nfo_path.is_file() {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(&nfo_path)
+        .map_err(|e| format!("อ่านไฟล์ {} ไม่ได้ {e}", nfo_path.display()))?;
+    let mut meta = nfo::parse_nfo(&text, &movie_id)?;
+    if meta.code.is_empty() {
+        let p = parse_code(&movie_path);
+        if !p.code.is_empty() {
+            meta.code = p.code;
+        }
+    }
+    let saved = store.upsert(meta)?;
+    actlog::note(
+        "นำเข้า .nfo",
+        &format!("{} ← {}", saved.code, nfo_path.display()),
+    );
+    Ok(Some(saved))
+}
+
+/// ส่งออกข้อมูลของเรื่องเป็นไฟล์ .nfo ข้างไฟล์หนัง (เขียนผ่านไฟล์ชั่วคราวแล้วค่อยแทนที่)
+#[tauri::command]
+pub fn jav_nfo_export(
+    app: AppHandle,
+    store: State<'_, Arc<JavMetaStore>>,
+    movie_id: String,
+    movie_path: String,
+) -> Result<String, String> {
+    let meta = store
+        .get(&movie_id)
+        .ok_or_else(|| "ยังไม่มีข้อมูลของเรื่องนี้ในคลัง".to_string())?;
+    if movie_path.trim().is_empty() {
+        return Err("ไม่มีที่อยู่ไฟล์หนัง".into());
+    }
+    let nfo_path = nfo::nfo_path_for(Path::new(&movie_path));
+    // แท็กในไฟล์ใช้ชื่อกลุ่มที่รวมไว้กับแท็กที่ใส่เอง ข้อมูลในคลังไม่เปลี่ยน (BUGS ข้อ 584.145)
+    let mut meta = meta;
+    {
+        let s = app.state::<crate::app::store::SettingsStore>();
+        let g = s.current.lock_or_recover();
+        meta.tags = tags::canon(&meta.tags, &meta.code, &g.jav_tags);
+    }
+    let mut xml = nfo::render_nfo(&meta);
+    // มีไฟล์ .nfo อยู่แล้ว เก็บสำเนา .nfo.bak ครั้งแรก (ไม่ทับสำเนาเดิม) แล้วคงแท็กที่โปรแกรมไม่ได้ดูแลไว้
+    // เดิมเขียนทับทันที แท็กที่โปรแกรมอื่นเขียนไว้หายหมด (AUDIT-2026-12-12 ข้อ 12 · BUGS ข้อ 441.3)
+    if nfo_path.exists() {
+        let old =
+            fs::read(&nfo_path).map_err(|e| format!("อ่านไฟล์ .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
+        let bak = PathBuf::from(format!("{}.bak", nfo_path.display()));
+        if !bak.exists() {
+            // เขียนสำเนาพังกลางทาง ลบไฟล์ครึ่งเดียวทิ้ง รอบหน้าจะได้เขียนใหม่ (Gemini รอบสอง BUGS ข้อ 584.239)
+            fs::write(&bak, &old).map_err(|e| {
+                let _ = fs::remove_file(&bak);
+                format!("เก็บสำเนา .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}")
+            })?;
+        }
+        xml = nfo::merge_nfo(&String::from_utf8_lossy(&old), &xml);
+    }
+    let part = PathBuf::from(format!("{}.partial", nfo_path.display()));
+    fs::write(&part, xml.as_bytes()).map_err(|e| {
+        let _ = fs::remove_file(&part);
+        format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display())
+    })?;
+    // ย้ายทับไม่สำเร็จ ลบไฟล์ .partial ไม่ทิ้งค้าง (Gemini ชี้ BUGS ข้อ 567)
+    if let Err(e) = crate::app::outfile::replace_often(&part, &nfo_path) {
+        let _ = fs::remove_file(&part);
+        return Err(e);
+    }
+    actlog::note(
+        "ส่งออก .nfo",
+        &format!("{} → {}", meta.code, nfo_path.display()),
+    );
+    // รูปนักแสดงลง .actors ข้างหนังแบบ Javinizer บนเธรดแยก ปุ่มส่งออกไม่ต้องรอ (BUGS ข้อ 471.2 · actors.rs)
+    actors::spawn(&app, meta, PathBuf::from(&movie_path));
+    Ok(nfo_path.to_string_lossy().to_string())
+}

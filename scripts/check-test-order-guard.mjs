@@ -10,7 +10,9 @@ const results = [];
 const same = (name, got, want) => {
   const pass = JSON.stringify(got) === JSON.stringify(want);
   results.push(pass);
-  console.log(`${pass ? "✅" : "❌"} ${name}${pass ? "" : ` · ได้ ${JSON.stringify(got)} ควรได้ ${JSON.stringify(want)}`}`);
+  console.log(
+    `${pass ? "✅" : "❌"} ${name}${pass ? "" : ` · ได้ ${JSON.stringify(got)} ควรได้ ${JSON.stringify(want)}`}`,
+  );
 };
 
 for (const [cmd, want] of [
@@ -24,7 +26,7 @@ for (const [cmd, want] of [
   ["just cov", "deep"],
   ["node scripts/test/level.mjs deep failed", "deep"],
   ["node scripts/heavy-guard.mjs --full -- cargo test --manifest-path src-tauri/Cargo.toml", "commit"],
-  ["powershell.exe -NoProfile -Command \"cd src-tauri; cargo test --lib\"", "commit"],
+  ['powershell.exe -NoProfile -Command "cd src-tauri; cargo test --lib"', "commit"],
   ["node scripts/heavy-guard.mjs -- cargo test ocrfix", null],
   ["cargo test --lib -- ocr::ocrfix::", null],
   ["cargo llvm-cov --html", "deep"],
@@ -32,7 +34,8 @@ for (const [cmd, want] of [
   ["for n in graph link; do timeout 200 node scripts/check-install.mjs; done", "deep"],
   ["npm run tauri build", "installer"],
   ["npm run tauri build -- --debug --no-bundle", null],
-  ["just test-file", null],
+  ["just test-file", "file"],
+  ["node scripts/test/level.mjs file", "file"],
   ["just test-page graph", null],
   ["just ui", null],
   ["just deps", null],
@@ -42,7 +45,8 @@ for (const [cmd, want] of [
   ['grep -rn "just test-commit" docs; git log --oneline', null],
   ["python - <<'E'\nx = 'a'\njust test-commit\nE\nls", null],
   ['echo "รัน just check; just test-deep"', null],
-]) same(`คำสั่ง ${cmd.replace(/\n/g, " ⏎ ").slice(0, 70)}`, needs(cmd), want);
+])
+  same(`คำสั่ง ${cmd.replace(/\n/g, " ⏎ ").slice(0, 70)}`, needs(cmd), want);
 
 for (const [text, want] of [
   ["commit เลย", "commit"],
@@ -72,37 +76,104 @@ for (const [text, want] of [
   ["เทสทำไม\nเราสั่ง commit ตแอนไหน\nหยุดทิ้งให้เฟหมด", "stop"],
   ["เธอหยุดทำไม", null],
   ["<task-notification>commit เลย</task-notification>", null],
-]) same(`พี่กันพิมพ์ ${text.replace(/\n/g, " ⏎ ").slice(0, 60)}`, orderIn(text), want);
+])
+  same(`พี่กันพิมพ์ ${text.replace(/\n/g, " ⏎ ").slice(0, 60)}`, orderIn(text), want);
 
-const at = 1e12, h = 3600e3;
-same("สั่ง commit แล้ว รันเทสคอมมิตได้ เทสลึกไม่ได้", [allowed("commit", { id: "commit", at }, { now: at + h }), allowed("deep", { id: "commit", at }, { now: at + h })], [true, false]);
-same("สั่งเทสลึกแล้ว ใช้ได้ทั้งคืน และปิดท้ายด้วยเทสคอมมิตได้", [allowed("deep", { id: "deep", at }, { now: at + 10 * h }), allowed("commit", { id: "deep", at }, { now: at + 10 * h }), allowed("deep", { id: "deep", at }, { now: at + 20 * h })], [true, true, false]);
-same("commit ไปแล้ว คำสั่งเดิมหมดอายุ", allowed("commit", { id: "commit", at }, { now: at + h, committed: at + 1000 }), false);
+const at = 1e12,
+  h = 3600e3;
+same(
+  "สั่ง commit แล้ว รันเทสคอมมิตได้ เทสลึกไม่ได้",
+  [allowed("commit", { id: "commit", at }, { now: at + h }), allowed("deep", { id: "commit", at }, { now: at + h })],
+  [true, false],
+);
+same(
+  "สั่งเทสลึกแล้ว ใช้ได้ทั้งคืน และปิดท้ายด้วยเทสคอมมิตได้",
+  [
+    allowed("deep", { id: "deep", at }, { now: at + 10 * h }),
+    allowed("commit", { id: "deep", at }, { now: at + 10 * h }),
+    allowed("deep", { id: "deep", at }, { now: at + 20 * h }),
+  ],
+  [true, true, false],
+);
+same(
+  "commit ไปแล้ว คำสั่งเดิมหมดอายุ",
+  allowed("commit", { id: "commit", at }, { now: at + h, committed: at + 1000 }),
+  false,
+);
 same("สั่งเทสไม่ได้แปลว่าให้สร้างตัวติดตั้ง", allowed("installer", { id: "release", at }, { now: at + 1 }), false);
 
 // เรียก hook ทั้งตัวแบบที่ระบบเรียก
 const dir = mkdtempSync(join(tmpdir(), "check-order-"));
 try {
   mkdirSync(join(dir, ".git/logs"), { recursive: true });
-  const log = join(dir, "t.jsonl"), now = (s) => new Date(Date.now() + s * 1000).toISOString();
-  const human = (text, s) => JSON.stringify({ type: "user", timestamp: now(s), origin: { kind: "human" }, message: { content: text } });
+  const log = join(dir, "t.jsonl"),
+    now = (s) => new Date(Date.now() + s * 1000).toISOString();
+  const human = (text, s) =>
+    JSON.stringify({ type: "user", timestamp: now(s), origin: { kind: "human" }, message: { content: text } });
   const call = (lines, command) => {
     writeFileSync(log, lines.join("\n"));
-    const r = spawnSync(process.execPath, ["scripts/hooks/test-order-guard.mjs"], { input: JSON.stringify({ cwd: dir, transcript_path: log, tool_input: { command } }), encoding: "utf8", windowsHide: true, env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+    const r = spawnSync(process.execPath, ["scripts/hooks/test-order-guard.mjs"], {
+      input: JSON.stringify({ cwd: dir, transcript_path: log, tool_input: { command } }),
+      encoding: "utf8",
+      windowsHide: true,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+    });
     return r.status === 0 && !r.stdout ? "ผ่าน" : JSON.parse(r.stdout).hookSpecificOutput.permissionDecision;
   };
   same("พิมพ์แค่ทำเลย รันเทสคอมมิตไม่ได้", call([human("ทำเลย", -60)], "just test-commit"), "deny");
   same("สั่ง commit แล้วรันได้", call([human("commit เลย", -60), human("ถึงไหนแล้ว", -30)], "just test-commit"), "ผ่าน");
   same("สั่งแล้วสั่งหยุด รันไม่ได้", call([human("เทสลึก", -60), human("หยุด", -30)], "just test-deep"), "deny");
-  same("ข้อความที่แทรกระหว่างทำงานนับด้วย", call([JSON.stringify({ type: "queue-operation", operation: "enqueue", timestamp: now(-9), content: "เทสลึก" })], "just test-deep"), "ผ่าน");
-  same("ผลเครื่องมือหรือบทสรุปที่มีคำว่า commit เลย ไม่นับ", call([JSON.stringify({ type: "user", timestamp: now(-9), message: { content: [{ type: "tool_result", content: "commit เลย" }, { type: "text", text: "commit เลย" }] } }), JSON.stringify({ type: "user", isCompactSummary: true, timestamp: now(-9), message: { content: "commit เลย" } })], "just test-commit"), "deny");
+  same(
+    "ข้อความที่แทรกระหว่างทำงานนับด้วย",
+    call(
+      [JSON.stringify({ type: "queue-operation", operation: "enqueue", timestamp: now(-9), content: "เทสลึก" })],
+      "just test-deep",
+    ),
+    "ผ่าน",
+  );
+  same(
+    "ผลเครื่องมือหรือบทสรุปที่มีคำว่า commit เลย ไม่นับ",
+    call(
+      [
+        JSON.stringify({
+          type: "user",
+          timestamp: now(-9),
+          message: {
+            content: [
+              { type: "tool_result", content: "commit เลย" },
+              { type: "text", text: "commit เลย" },
+            ],
+          },
+        }),
+        JSON.stringify({
+          type: "user",
+          isCompactSummary: true,
+          timestamp: now(-9),
+          message: { content: "commit เลย" },
+        }),
+      ],
+      "just test-commit",
+    ),
+    "deny",
+  );
   same("ไม่มีบันทึกบทสนทนา กันไว้ก่อน", call([], "just test-commit"), "deny");
-  same("เทสไฟล์ไม่ต้องสั่ง", call([], "just test-file"), "ผ่าน");
+  same("เทสไฟล์ต้องรอพี่กันสั่ง (BUGS ข้อ 933)", call([], "just test-file"), "deny");
+  same("พิมพ์เทสไฟล์แล้วรันได้", call([human("เทสไฟล์", -60)], "just test-file"), "ผ่าน");
+  same("สั่งเทสคอมมิตแล้วรันเทสไฟล์ได้", call([human("commit เลย", -60)], "just test-file"), "ผ่าน");
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
-const wired = JSON.parse(readFileSync(".claude/settings.json", "utf8")).hooks?.PreToolUse?.filter((h2) => h2.hooks.some((x) => x.command.includes("test-order-guard.mjs"))) ?? [];
-same("ผูกกับทุกทางที่แคลร์รันคำสั่งได้", ["Bash", "PowerShell", "mcp__terminal__run_in_terminal"].filter((t) => !wired.some((w) => new RegExp(`^(${w.matcher})$`).test(t))), []);
+const wired =
+  JSON.parse(readFileSync(".claude/settings.json", "utf8")).hooks?.PreToolUse?.filter((h2) =>
+    h2.hooks.some((x) => x.command.includes("test-order-guard.mjs")),
+  ) ?? [];
+same(
+  "ผูกกับทุกทางที่แคลร์รันคำสั่งได้",
+  ["Bash", "PowerShell", "mcp__terminal__run_in_terminal"].filter(
+    (t) => !wired.some((w) => new RegExp(`^(${w.matcher})$`).test(t)),
+  ),
+  [],
+);
 
 const ok = results.filter(Boolean).length;
 console.log(`\nผ่าน ${ok} จาก ${results.length} ข้อ`);

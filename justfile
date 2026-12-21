@@ -17,7 +17,7 @@ check: guard contract fmt-edit clippy test
 test-file *args:
     $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs file {{args}}
 
-# เทสหน้าจอ · แก้หน้าไหนเสร็จรันตัวตรวจของหน้านั้น ไม่ใส่ชื่อหน้าเลือกให้จากไฟล์ที่แก้ · รันจากแท็บ Terminal
+# เทสหน้าจอ · ส่วนหนึ่งของเทสลึก รันเดี่ยวเมื่อพี่กันสั่ง (BUGS ข้อ 929.1) ไม่ใส่ชื่อหน้าเลือกให้จากไฟล์ที่แก้ · รันจากแท็บ Terminal
 test-page *args:
     $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs page {{args}}
 

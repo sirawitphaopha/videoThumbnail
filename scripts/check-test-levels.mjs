@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { above, parse, perFile } from "./lib/clippy-count.mjs";
 import { allFiles } from "./lib/edited-files.mjs";
-import { MAP, areasOf, checksOf, everyCheck, importers, lastRelease, pick } from "./test/pick.mjs";
+import { MAP, areasOf, checksOf, everyCheck, importers, pick } from "./test/pick.mjs";
 import { judge, kindOf, runChecks, threeLines } from "./test/run.mjs";
 import { choose, moduleOf } from "./test/rust-filter.mjs";
 
@@ -63,10 +63,6 @@ const every = new Set(everyCheck()), apart = new Set([...MAP.built.checks, ...MA
 same("เทสลึกไม่ตกหล่นตัวตรวจไหน", have.filter((n) => !every.has(n) && !apart.has(n)), []);
 same("เลือกหน้าซ้ำกันไม่รันตัวตรวจซ้ำ", checksOf(["graph", "av"]).filter((x, i, a) => a.indexOf(x) !== i), []);
 
-// รุ่นก่อนหน้า
-const log = ["aa แก้เล็ก", "bb v0.2.0: ออกแล้ว", "cc v0.1.9: เก่า"];
-same("ยังไม่ commit รุ่นใหม่ เทียบกับรุ่นล่าสุด", lastRelease(log, "0.2.1"), "bb");
-same("commit รุ่นใหม่ไปแล้ว เทียบกับรุ่นก่อนหน้า", lastRelease(log, "0.2.0"), "cc");
 
 // นับข้อและตัดสิน
 const j = (c, o, l) => judge(c, o, l);
@@ -127,7 +123,11 @@ same("เทสลึกรันครบทุกอย่างที่เ�
 const dry = (level) => spawnSync(process.execPath, ["scripts/test/level.mjs", level, "--plan"], { encoding: "utf8", windowsHide: true }).stdout;
 const inFile = ["guard", "contract", "rustfmt", "clippy", "cargo test", "Prettier", "oxlint", "ตัวนับโค้ดหน้าจอ", "tsc", "Vitest"];
 same("เทสคอมมิตครอบเทสไฟล์ทุกตัว", inFile.filter((w) => !dry("commit").includes(`จะรัน ${w}`)), []);
-same("เทสรุ่นครอบเทสคอมมิต บวกช่องโหว่ห้องสมุดกับหน้าที่แก้", [...inFile, "cargo audit", "npm audit", "── ตัวตรวจหน้าที่แก้"].filter((w) => !dry("release").includes(w)), []);
+same("เทสรุ่นครอบเทสคอมมิต บวกช่องโหว่ห้องสมุด", [...inFile, "cargo audit", "npm audit"].filter((w) => !dry("release").includes(w)), []);
+same("เทสลึกครอบเทสรุ่นทุกขั้น", [...inFile, "cargo audit", "npm audit"].filter((w) => !planned.includes(`จะรัน ${w}`)), []);
+same("ตัวตรวจหน้าจอทั้งชุดอยู่เทสลึกที่เดียว", ["commit", "release"].filter((l) => /ตัวตรวจหน้า|เทสหน้าจอ/.test(dry(l))), []);
+const part = spawnSync(process.execPath, ["scripts/test/level.mjs", "deep", "code", "--plan"], { encoding: "utf8", windowsHide: true }).stdout;
+check("สั่งเทสลึกบางส่วน ไม่พ่วงเทสคอมมิต", part.includes("knip") && !part.includes("cargo test"));
 
 const ok = results.filter(Boolean).length;
 console.log(`\nผ่าน ${ok} จาก ${results.length} ข้อ`);

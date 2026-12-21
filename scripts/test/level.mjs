@@ -4,6 +4,7 @@
 //   node scripts/test/level.mjs file
 //   node scripts/test/level.mjs page [หน้า…]           ไม่ใส่หน้า เลือกจากไฟล์ที่แก้
 //   node scripts/test/level.mjs commit | release
+// ระดับใหญ่กว่ารันทุกอย่างของระดับที่เล็กกว่าด้วย · ตัวตรวจหน้าจอทั้งชุดอยู่เทสลึกที่เดียว (BUGS ข้อ 929 929.1)
 //   node scripts/test/level.mjs deep [pages install code libs map mutants | failed]
 //   เติม --plan บอกว่าจะรันอะไรและใช้เวลาเท่าไหร่ ยังไม่รัน
 import { spawnSync } from "node:child_process";
@@ -13,7 +14,7 @@ import { dirname, join } from "node:path";
 import { ROOT, editedFiles, git } from "../lib/edited-files.mjs";
 import { begin, finish } from "../lib/tested-state.mjs";
 import { OUT, backup, openApp, processOpen, resetSettings, settle } from "./app.mjs";
-import { MAP, checksOf, everyCheck, filesSinceRelease, pick } from "./pick.mjs";
+import { MAP, checksOf, everyCheck, pick } from "./pick.mjs";
 import { estimate, kindOfCheck, readTimes, runChecks, saveTime, threeLines } from "./run.mjs";
 import { rustFilters } from "./rust-filter.mjs";
 import { look } from "./sheets.mjs";
@@ -63,6 +64,12 @@ const commitSteps = () => {
   step("ตัวนับโค้ดหน้าจอ", just("debt-ui"));
   step("tsc ชนิดข้อมูล", npx("typescript/bin/tsc", "--noEmit", "-p", "."));
   step("Vitest ทั้งชุด", npx("vitest/vitest.mjs", "run", "--reporter=dot"));
+};
+
+/** ที่เทสรุ่นเพิ่มจากเทสคอมมิต */
+const auditSteps = () => {
+  step("cargo audit", just("audit"));
+  step("npm audit", [process.platform === "win32" ? "npm.cmd" : "npm", "audit"]);
 };
 
 /** รันตัวตรวจหน้าจอ เปิดโปรแกรมให้เอง สำรองข้อมูลจริงก่อน และคืนตอนจบ */
@@ -141,15 +148,11 @@ const levels = {
     needClosed();
     commitSteps();
   },
-  async release() {
+  release() {
     needClosed();
     const stamp = plan ? null : begin(ROOT);
     commitSteps();
-    step("cargo audit", just("audit"));
-    step("npm audit", [process.platform === "win32" ? "npm.cmd" : "npm", "audit"]);
-    const since = filesSinceRelease();
-    console.log(`\nหน้าที่แก้ตั้งแต่ commit รุ่นก่อน ${since.from}`);
-    await pages(choose(since.files), "ตัวตรวจหน้าที่แก้ในรุ่นนี้");
+    auditSteps();
     if (plan) return;
     const ok = steps.every((s) => s.ok), moved = finish(ROOT, stamp, ok);
     if (moved.length) note("โค้ดไม่เปลี่ยนระหว่างเทส", false, moved.slice(0, 5).join(" "));
@@ -161,6 +164,11 @@ const levels = {
     if (unknown.length) {
       console.log(`❌ ไม่มี ${unknown.join(" ")} มี ${Object.keys(deep).join(" ")} failed`);
       process.exit(2);
+    }
+    if (!want.length) {
+      needClosed();
+      commitSteps();
+      auditSteps();
     }
     for (const k of want.length ? Object.keys(deep).filter((x) => want.includes(x)) : Object.keys(deep)) await deep[k]();
   },

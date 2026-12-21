@@ -10,7 +10,7 @@
     {
       "id": "adult",
       "name": "คลังหนังผู้ใหญ่",
-      "files": ["src/pages/shelf/(Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/pages/settings/(SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)", "src/browser/", "src/lib/(actress|alias|adult|jav|kana|zodiac|tag|siteHealth|profile|nameSpell|phonetic|coverR)", "src/styles/app/jav-", "src-tauri/src/app/javmeta", "src-tauri/src/media/jav", "src-tauri/crates/jacket-split/"],
+      "files": ["src/pages/shelf/(Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/pages/settings/(SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)", "src/browser/", "src/lib/(actress|alias|adult|jav|kana|zodiac|tag|siteHealth|profile|nameSpell|phonetic|coverR)", "src/styles/app/jav-", "src-tauri/src/app/javmeta", "src-tauri/src/media/jav"],
       "checks": ["actress-alias", "actress-main", "adult-covers-live", "adult-pages-live", "adult-settings", "alias-compare", "audit-450", "audit-464", "audit-684-live", "audit-684-sim", "browser-bar", "bugs-694", "cover-review-live", "cover-setup", "jav-batch", "jav-cover-cands", "jav-covers", "jav-label-filter", "jav-profile-bulk", "jav-refetch", "jav-release", "jav-tags", "kana", "site-health", "web-region", "zodiac"]
     },
     {
