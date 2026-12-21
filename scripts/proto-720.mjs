@@ -69,6 +69,14 @@ const grabCover = async (site, code, url) => {
   store.putCover(site, code, buf);
   return buf.length;
 };
+/** รหัสภายในจากข้อมูลดิบของ r18.dev · ไม่มีคืนค่าว่าง */
+const r18Cid = (raw) => {
+  try {
+    return JSON.parse(String(raw ?? "").replace(/[^\P{Cc}]/gu, " ")).content_id ?? "";
+  } catch {
+    return "";
+  }
+};
 const all = {};
 const PULL = process.env.PULL_ONLY === "1";
 const pullSites = SITES.map(([s]) => s).filter((s) => !WEB_SITES.includes(s));
@@ -91,6 +99,8 @@ async function pullOne(code) {
       const done = store.how(site, code);
       if (done?.ok || done?.skipped) {
         if (done.id && site === "FANZA") cid = done.id;
+        // FANZA ไม่มีเรื่องนี้แล้ว ใช้รหัสภายในที่ r18.dev บอก Jav321 จะได้หาเจอ (พี่กันสั่ง 21 ธ.ค. 2569 BUGS ข้อ 939)
+        if (site === "r18.dev" && !cid) cid = r18Cid(store.raw(site, code)?.raw);
         continue; // ได้แล้วหรือข้ามแล้ว ไม่ดึงซ้ำ
       }
       if (notHere(site, code)) {
@@ -116,6 +126,7 @@ async function pullOne(code) {
         throw e;
       });
       if (got.cid) cid = got.cid;
+      if (site === "r18.dev" && !cid) cid = r18Cid(got.raw);
       store.putRaw(site, code, got.ext, got.raw);
       store.putMeta(site, code, got.meta);
       if (got.meta.coverUrl) got.meta.coverBytes = await grabCover(site, code, got.meta.coverUrl);

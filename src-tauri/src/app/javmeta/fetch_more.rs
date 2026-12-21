@@ -5,17 +5,18 @@
 
 use super::fetch::{BROWSER_UA, checked_code, http_get_bytes, http_get_opts};
 use super::fetch_avwiki::{avwiki_url, parse_avwiki};
-use super::fetch_extra::{
-    Libre, ave_detail_links, dlgetchu_pick, parse_ave, parse_dlgetchu, parse_libredmm,
-};
+use super::fetch_dlgetchu::{dlgetchu_pick, parse_dlgetchu};
+use super::fetch_extra::{Libre, ave_detail_links, parse_ave, parse_libredmm};
 use super::fetch_jav321::parse_jav321;
 use super::fetch_uncensored::{
     D2PASS, fc2_number, parse_carib, parse_d2pass_json, parse_fc2, parse_tokyohot_detail,
     parse_tokyohot_search,
 };
 use super::{JavMeta, pace};
+use crate::app::lock::LockExt;
 
-pub(super) type Run<'a> = Box<dyn Fn() -> Result<JavMeta, String> + 'a>;
+/// ตัวดึงของเว็บหนึ่ง · Send Sync เพื่อถามหลายเว็บพร้อมกันได้ (BUGS ข้อ 941 ข้อ 1.5 ในแผน)
+pub(super) type Run<'a> = Box<dyn Fn() -> Result<JavMeta, String> + Send + Sync + 'a>;
 
 /// รหัสแบบวันที่ 6 หลัก ตามด้วยตัวคั่นที่ให้ แล้วเลข 3 หลัก
 fn date_code(code: &str, sep: char) -> bool {
@@ -152,6 +153,7 @@ pub(super) fn late_sources<'a>(
     movie_id: &'a str,
     proxy: &'a str,
     cids: &'a [String],
+    r18_cid: &'a std::sync::Mutex<String>,
 ) -> Vec<(&'static str, Run<'a>)> {
     let mut out: Vec<(&'static str, Run<'a>)> = vec![];
     for name in late_site_names(kind, !cids.is_empty()) {
@@ -159,7 +161,10 @@ pub(super) fn late_sources<'a>(
             // Jav321 เปิดตามรหัสภายใน (รหัสจากตารางเลขค่ายก่อน แล้วแบบไม่มีเลขค่าย)
             "Jav321" => Box::new(move || {
                 let mut why = vec![];
-                for cid in cids {
+                // รหัสจากตารางก่อน แล้วรหัสที่ r18.dev บอก (BUGS ข้อ 940)
+                let extra = r18_cid.lock_or_recover().clone();
+                let extra = (!extra.is_empty() && !cids.contains(&extra)).then_some(extra);
+                for cid in cids.iter().chain(extra.as_ref()) {
                     match pace::call("Jav321", || {
                         get(&format!("https://www.jav321.com/video/{cid}"), proxy)
                     })

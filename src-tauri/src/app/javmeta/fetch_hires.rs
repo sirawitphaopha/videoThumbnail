@@ -205,31 +205,47 @@ pub(super) fn hires_covers(
             .and_then(|b| jpeg_size(&b))
             .is_some_and(is_big_spread)
     };
-    let mut out: Vec<(&'static str, String)> = vec![];
-    if on("FANZA") {
+    let fanza = || -> Option<String> {
         let mut tried: Vec<String> = vec![];
         for url in known.iter().filter_map(|u| fanza_big(u)) {
             if !tried.contains(&url) && big(&url) {
-                out.push((BIG_SITE, url));
-                break;
+                return Some(url);
             }
             tried.push(url);
         }
-    }
-    let Some((label, number)) = label_number(code) else {
-        return out;
+        None
     };
-    if on("XCITY")
-        && (all || out.is_empty())
-        && let Some(url) = from_xcity(&label, &number, proxy).filter(|u| big(u))
-    {
-        out.push(("XCITY", url));
+    let lab = label_number(code);
+    let xcity = || {
+        lab.as_ref()
+            .and_then(|(l, n)| from_xcity(l, n, proxy).filter(|u| big(u)))
+    };
+    let avch = || lab.as_ref().and_then(|(l, n)| from_avch(l, n, proxy, &big));
+    let mut out: Vec<(&'static str, String)> = vec![];
+    // เก็บปกจากทุกเว็บ ถามสามที่พร้อมกัน ผลเรียงตามลำดับเดิม (พี่กันสั่ง "ทำเลย ถามสามที่พร้อมกัน" BUGS ข้อ 941)
+    if all {
+        let (f, x, a) = std::thread::scope(|sc| {
+            let f = sc.spawn(|| if on("FANZA") { fanza() } else { None });
+            let x = sc.spawn(|| if on("XCITY") { xcity() } else { None });
+            let a = sc.spawn(|| if on("av-channel") { avch() } else { None });
+            (
+                f.join().ok().flatten(),
+                x.join().ok().flatten(),
+                a.join().ok().flatten(),
+            )
+        });
+        out.extend(f.map(|u| (BIG_SITE, u)));
+        out.extend(x.map(|u| ("XCITY", u)));
+        out.extend(a.map(|u| ("av-channel", u)));
+        return out;
     }
-    if on("av-channel")
-        && (all || out.is_empty())
-        && let Some(url) = from_avch(&label, &number, proxy, &big)
-    {
-        out.push(("av-channel", url));
+    // ไม่เก็บทุกเว็บ ถามทีละที่ เจอใบแรกแล้วหยุด ไม่ยิงเว็บเกินจำเป็น
+    if let Some(u) = on("FANZA").then(fanza).flatten() {
+        out.push((BIG_SITE, u));
+    } else if let Some(u) = on("XCITY").then(xcity).flatten() {
+        out.push(("XCITY", u));
+    } else if let Some(u) = on("av-channel").then(avch).flatten() {
+        out.push(("av-channel", u));
     }
     out
 }

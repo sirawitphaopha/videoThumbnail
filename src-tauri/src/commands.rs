@@ -312,6 +312,7 @@ macro_rules! handlers {
             app::javmeta::webview::jav_web_open,
             app::javmeta::webview::jav_web_grab,
             app::javmeta::webview_html::jav_web_html,
+            app::javmeta::net_country::jav_net_country,
             app::javmeta::webview::jav_web_region_start,
             app::javmeta::webview::jav_web_region_poll,
             app::javmeta::webview::jav_web_close,

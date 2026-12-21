@@ -12,6 +12,7 @@ use super::fetch_more::Run;
 use super::fetch_net::{http_get, url_part};
 use super::fetch_sites::{fetch_javbus, fetch_javdb, fetch_javlibrary, fetch_mgstage};
 use super::{AskedSite, CoverSrc, JavMeta, fetch_hires, fetch_more, pace, prefix};
+use crate::app::lock::LockExt;
 use crate::media::javcode::{ParsedCode, same_code};
 
 /// เรื่องที่กำลังถาม กับของที่ทุกเว็บใช้ร่วมกัน
@@ -22,6 +23,9 @@ pub(super) struct Ask {
     pub parsed: ParsedCode,
     /// รหัสภายในของ FANZA ที่เป็นไปได้ แบบมีเลขค่ายก่อน (BUGS ข้อ 373.1 471.3)
     pub cids: Vec<String>,
+    /// รหัสภายในที่ r18.dev บอกตอนถามด้วยรหัสบนกล่อง · Jav321 ลองต่อเมื่อรหัสจากตารางไม่เจอ
+    /// (FANZA ถอดเรื่องออกจากร้านแล้วรหัสเดาผิด เจอตอนดึงคลังทดสอบ 21 ธ.ค. 2569 BUGS ข้อ 940)
+    pub r18_cid: std::sync::Mutex<String>,
     pub proxy: String,
     /// ถาม r18.dev เว็บเดียว
     pub quick: bool,
@@ -65,8 +69,9 @@ impl Ask {
             let run = move || pace::call("MGStage", || fetch_mgstage(code, id, proxy));
             out.push(("MGStage", Box::new(run)));
         }
-        if kind == "standard" && !self.fanza_key.0.is_empty() && !self.fanza_key.1.is_empty() {
-            out.push(("FANZA", Box::new(|| self.fanza())));
+        // FANZA ช่องทางใหม่ไม่ต้องใช้กุญแจ ลองก่อน · ตั้งกุญแจไว้และช่องทางใหม่ไม่ได้ ค่อยถาม API v3 (BUGS ข้อ 941)
+        if kind == "standard" {
+            out.push(("FANZA", Box::new(|| self.fanza_new())));
         }
         out.push(("r18.dev", Box::new(|| self.r18())));
         out.push((
@@ -93,8 +98,72 @@ impl Ask {
             }),
         ));
         // Jav321 เว็บเสริมแบบ Javinizer (BUGS ข้อ 471.3)
-        out.extend(fetch_more::late_sources(kind, code, id, proxy, &self.cids));
+        out.extend(fetch_more::late_sources(
+            kind,
+            code,
+            id,
+            proxy,
+            &self.cids,
+            &self.r18_cid,
+        ));
         out
+    }
+
+    /// FANZA ช่องทางใหม่ ลองรหัสภายในทีละตัว เติมศูนย์ → ตารางเลขค่าย → r18.dev บอก (BUGS ข้อ 941)
+    fn fanza_new(&self) -> Result<JavMeta, String> {
+        let mut tried = super::fetch_fanza::candidates(&self.code, &self.cids);
+        let ask = |cid: &str| -> Result<Option<JavMeta>, String> {
+            let body = super::fetch_fanza::body_of(cid);
+            let text = pace::call("FANZA", || {
+                super::fetch_net::http_post_json(
+                    super::fetch_fanza::URL,
+                    &body,
+                    &super::fetch_fanza::HEADERS,
+                    &self.proxy,
+                )
+            })
+            .map_err(|e| super::fetch_fanza::net_hint(&e))?;
+            super::fetch_fanza::parse(&text, &self.movie_id, &self.code)
+        };
+        for cid in &tried {
+            if let Some(m) = ask(cid)? {
+                return Ok(m);
+            }
+        }
+        // วิธีที่สาม ให้ r18.dev บอกรหัสภายใน · เก็บไว้ให้ Jav321 ใช้ต่อด้วย
+        let r18 = self.r18_content_id();
+        for cid in super::fetch_fanza::from_r18(&r18, &tried) {
+            if let Some(m) = ask(&cid)? {
+                return Ok(m);
+            }
+            tried.push(cid);
+        }
+        if !self.fanza_key.0.is_empty() && !self.fanza_key.1.is_empty() {
+            return self.fanza();
+        }
+        Err(format!("FANZA ไม่มีเรื่องนี้ในร้านดิจิทัล ลอง {}", tried.join(" ")))
+    }
+
+    /// รหัสภายในที่ r18.dev บอกเมื่อถามด้วยรหัสบนกล่อง · จำไว้ใน r18_cid ถามครั้งเดียว · ไม่มีคืนค่าว่าง
+    fn r18_content_id(&self) -> String {
+        let known = self.r18_cid.lock_or_recover().clone();
+        if !known.is_empty() {
+            return known;
+        }
+        let url = format!(
+            "https://r18.dev/videos/vod/movies/detail/-/dvd_id={}/json",
+            url_part(&self.code)
+        );
+        let cid = pace::call("r18.dev", || http_get(&url, &self.proxy))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .map(|v| jstr(&v, "content_id"))
+            .filter(|c| same_code(c, &self.code))
+            .unwrap_or_default();
+        if !cid.is_empty() {
+            self.r18_cid.lock_or_recover().clone_from(&cid);
+        }
+        cid
     }
 
     /// FANZA API v3 · กุญแจกับคำค้นเข้ารหัสก่อนใส่ลิงก์ ตัดช่องว่างหัวท้าย (Gemini ชุดแรก BUGS ข้อ 592)
@@ -146,6 +215,7 @@ impl Ask {
                 why.push(format!("ส่งเรื่องอื่นมา ({cid}) ไม่ใช่ {}", self.code));
                 return Err(why.join(" · "));
             }
+            self.r18_cid.lock_or_recover().clone_from(&cid);
             if let Ok(m) = self.r18_by_cid(&cid) {
                 return Ok(m);
             }
@@ -164,6 +234,8 @@ pub(super) struct Steps<'a> {
     code: &'a str,
     total: usize,
     marks: Vec<(String, Instant)>,
+    /// เวลาที่แต่ละเว็บใช้จริงตอนถามพร้อมกัน · ว่างคือถามทีละเว็บ ใช้ช่วงห่างของ marks แทน
+    took_each: Vec<(String, f64)>,
 }
 
 impl<'a> Steps<'a> {
@@ -173,6 +245,7 @@ impl<'a> Steps<'a> {
             code,
             total,
             marks: vec![],
+            took_each: vec![],
         }
     }
 
@@ -184,7 +257,21 @@ impl<'a> Steps<'a> {
         );
     }
 
+    /// จดเวลาที่เว็บหนึ่งใช้ ตอนถามพร้อมกัน
+    pub fn done(&mut self, source: &str, secs: f64) {
+        self.took_each.push((source.to_string(), secs));
+    }
+
     pub fn took(&self) -> String {
+        if !self.took_each.is_empty() {
+            let parts: Vec<String> = self
+                .took_each
+                .iter()
+                .map(|(s, t)| format!("{s} {t:.1}"))
+                .collect();
+            // ไม่ใส่วงเล็บ หน้าจอแยกเหตุผลทีละเว็บด้วยวงเล็บปิดตัวสุดท้าย (JavFetchErr.tsx splitFetchErr)
+            return format!("{} วินาที ถามพร้อมกัน", parts.join(" · "));
+        }
         let ends = self.marks.iter().skip(1).map(|x| x.1);
         let parts: Vec<String> = self
             .marks
@@ -194,6 +281,68 @@ impl<'a> Steps<'a> {
             .collect();
         format!("{} วินาที", parts.join(" · "))
     }
+}
+
+/// ถามทุกเว็บพร้อมกัน · Jav321 รอรหัสภายในจาก FANZA หรือ r18.dev จึงถามรอบหลัง · ผลเรียงตามลำดับเว็บเดิม ตัวรวมผลเลือกเว็บต่อช่องตามค่าตั้งเหมือนเดิม
+/// (พี่กันเคาะ "การดึงข้อมูลจากเว็บ เราดึงพร้อมกันทุกเว็บก็ได้นี่นา" BUGS ข้อ 941 · แยกจาก jav_fetch_one ที่ยาวเกิน 200 บรรทัด)
+pub(super) fn ask_parallel(
+    sources: &[(&'static str, Run<'_>)],
+    steps: &mut Steps<'_>,
+    errs: &mut Vec<String>,
+) -> (Vec<JavMeta>, Vec<AskedSite>) {
+    let mut got: Vec<JavMeta> = vec![];
+    let mut asked: Vec<AskedSite> = vec![];
+    let (late, early): (Vec<_>, Vec<_>) = sources
+        .iter()
+        .enumerate()
+        .partition(|(_, (n, _))| *n == "Jav321");
+    let mut results: Vec<(usize, &str, Result<JavMeta, String>, f64)> = vec![];
+    for wave in [early, late] {
+        for (_, (name, _)) in &wave {
+            steps.begin(name);
+        }
+        let out: Vec<_> = std::thread::scope(|sc| {
+            let hs: Vec<_> = wave
+                .iter()
+                .map(|(i, (name, run))| {
+                    sc.spawn(move || {
+                        let t0 = std::time::Instant::now();
+                        let r = run();
+                        (*i, *name, r, t0.elapsed().as_secs_f64())
+                    })
+                })
+                .collect();
+            hs.into_iter()
+                .zip(wave.iter())
+                .map(|(h, (i, (name, _)))| {
+                    h.join()
+                        .unwrap_or_else(|_| (*i, *name, Err("ตัวดึงหยุดกลางทาง".into()), 0.0))
+                })
+                .collect()
+        });
+        results.extend(out);
+    }
+    results.sort_by_key(|r| r.0);
+    for (_, name, r, secs) in results {
+        steps.done(name, secs);
+        let mut seen = super::AskedSite {
+            site: name.to_string(),
+            ..Default::default()
+        };
+        match r {
+            Ok(m) => {
+                seen.cover = m.cover_url.starts_with("http")
+                    || m.covers.iter().any(|c| c.url.starts_with("http"));
+                got.push(m);
+            }
+            Err(e) => {
+                errs.push(format!("{name}: {e}"));
+                seen.err = e;
+            }
+        }
+        asked.push(seen);
+    }
+    (got, asked)
 }
 
 /// หาปกความละเอียดสูงแทนปกเดิม ใบแรกที่เจอเป็นปกหลัก ที่เหลือเป็นตัวเลือก (BUGS ข้อ 475.4 738 · fetch_hires.rs)

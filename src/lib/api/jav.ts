@@ -181,6 +181,8 @@ export type Actress = {
   kunrei?: string;
   /** ลิงก์รูปนักแสดงจากเว็บ เขียนลง .nfo (AUDIT-2026-12-12 ข้อ 70) */
   thumb?: string;
+  /** คำอ่านคานะจาก FANZA (BUGS ข้อ 941) */
+  kana?: string;
 };
 
 export type JavMeta = {
@@ -329,6 +331,8 @@ export const javApi = {
   webGrab: (movieId: string, code: string) => call<JavMeta>("jav_web_grab", { movieId, code }),
   /** หน้าเว็บทั้งหน้าของแท็บที่เปิดอยู่ ตรงตามที่เว็บส่งมา อ่านอย่างเดียว (BUGS ข้อ 931.9) */
   webHtml: () => call<{ html: string; url: string }>("jav_web_html"),
+  /** ประเทศที่เครื่องออกเน็ต เช่น JP · ไม่ใช่ JP หน้าต่างดึงเตือนให้ต่อ VPN (BUGS ข้อ 942) */
+  netCountry: () => call<string>("jav_net_country"),
   webRegionStart: () => call<void>("jav_web_region_start"),
   webRegionPoll: () =>
     call<{ text: string; links: string[]; imageUrl: string; cancel?: boolean } | null>("jav_web_region_poll"),

@@ -24,7 +24,9 @@ pub mod face;
 pub mod fetch;
 pub mod fetch_avwiki;
 pub mod fetch_cache;
+pub mod fetch_dlgetchu;
 pub mod fetch_extra;
+pub mod fetch_fanza;
 pub mod fetch_files;
 pub mod fetch_hires;
 pub mod fetch_html;
@@ -49,6 +51,7 @@ pub mod names;
 pub mod names_order;
 pub mod names_seed;
 mod names_split;
+pub mod net_country;
 pub mod nfo;
 pub mod pace;
 pub mod prefix;
@@ -87,6 +90,8 @@ pub struct Actress {
     pub kunrei: String,
     /// ลิงก์รูปนักแสดงจากเว็บ เขียนลง .nfo `<actor><thumb>` ให้ Jellyfin ขึ้นรูป (AUDIT-2026-12-12 ข้อ 70)
     pub thumb: String,
+    /// คำอ่านคานะของชื่อ (FANZA ให้มา nameRuby) เก็บไว้ให้ตัวแปลงชื่อใช้ทีหลัง (BUGS ข้อ 941)
+    pub kana: String,
 }
 
 /// ข้อมูลหนังผู้ใหญ่ต่อเรื่อง ผูกกับ movie.id ของคลังหนัง

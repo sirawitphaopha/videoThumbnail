@@ -135,6 +135,7 @@ pub async fn jav_fetch_one(
     let parsed = parse_code(&code);
     let ask = Ask {
         cids: fetch_sources::cids_of(&app, &code, parsed.dmm_cid.as_deref()),
+        r18_cid: std::sync::Mutex::default(),
         parsed,
         code,
         movie_id,
@@ -179,7 +180,15 @@ pub async fn jav_fetch_one(
         let mut steps = Steps::new(&ask.app, code, sources.len());
         let mut got: Vec<JavMeta> = vec![];
         let mut asked: Vec<super::AskedSite> = vec![];
+        // ถามทุกเว็บพร้อมกัน ยกเว้นดึงแบบเร็วกับทดสอบเว็บเดียว · Jav321 รอรหัสภายในจาก FANZA หรือ r18.dev จึงถามรอบหลัง
+        // ผลเรียงตามลำดับเว็บเดิม ตัวรวมผลเลือกเว็บต่อช่องตามค่าตั้งเหมือนเดิม (พี่กันเคาะ BUGS ข้อ 941)
+        if !quick && !probe && sources.len() > 1 {
+            (got, asked) = fetch_sources::ask_parallel(&sources, &mut steps, &mut errs);
+        }
         for (i, (name, run)) in sources.iter().enumerate() {
+            if !asked.is_empty() {
+                break;
+            }
             // ได้ข้อมูลแล้วและช่องที่ต้องการครบ หยุด ไม่ไล่เว็บที่เหลือ · เปิดเก็บปกจากทุกเว็บไว้ให้เลือก ไล่ครบทุกเว็บ (BUGS ข้อ 476.5 พี่กัน "ตอนดึงอาจจะช้า ไม่เป็นไร")
             if !got.is_empty()
                 && !(collect && !quick)

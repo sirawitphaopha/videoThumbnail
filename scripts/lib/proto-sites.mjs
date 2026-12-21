@@ -189,9 +189,9 @@ async function libredmm(code) {
     });
     const raw = await r.text();
     const v = JSON.parse(raw);
-    const m = v.movie;
+    const m = v?.movie;
     if (!m) {
-      const err = String(v.err ?? v.detail ?? "");
+      const err = String(v?.err ?? v?.detail ?? "");
       if (/process|queue/i.test(err) || r.status === 202) continue;
       throw new Error(err || `ไม่มีเรื่องนี้ ตอบ ${r.status}`);
     }

@@ -380,3 +380,16 @@
 .jwait-pill.short {
   width: 62px;
 }
+
+/* แถบเตือนตัวใหญ่ เครื่องไม่ได้ออกเน็ตจากญี่ปุ่น (BUGS ข้อ 942 พี่กันสั่ง "เอาแบบเตือนตัวใกญ่ๆ") */
+.jvpn {
+  margin: 0 0 10px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}

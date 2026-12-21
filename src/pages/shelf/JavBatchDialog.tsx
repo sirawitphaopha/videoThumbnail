@@ -12,6 +12,7 @@ import { CoverSetDialog, castSite } from "./JavBatchCells";
 import BatchFoot from "./JavBatchFoot";
 import { saveRows } from "./javBatchSave";
 import JavWebDialog from "./JavWebDialog";
+import JavVpnBanner from "./JavVpnBanner";
 import { BatchTable } from "./JavBatchTable";
 import { useJavBatch, type Row } from "./useJavBatch";
 
@@ -67,10 +68,11 @@ export default function JavBatchDialog(p: {
       title="ดึงข้อมูลจากรหัส ตรวจผลก่อนยืนยัน"
       actions={<BatchFoot b={b} onClose={p.onClose} onConfirm={() => void confirmAll()} />}
     >
+      <JavVpnBanner online={online} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 }}>
         <div className="small" style={{ color: "var(--txt2)" }}>
           {online
-            ? "โหมดออนไลน์เปิดอยู่ ลอง MGStage (รหัส MGS) หรือ FANZA (ถ้าใส่คีย์) → r18.dev → JavDB → JavBus → JavLibrary โดยหน่วงเวลาแยกตามเว็บให้เอง"
+            ? "โหมดออนไลน์เปิดอยู่ ถามทุกเว็บพร้อมกัน Jav321 ถามต่อเมื่อได้รหัสภายใน หน่วงเวลาแยกตามเว็บให้เอง"
             : "โหมดออฟไลน์: แกะรหัสให้ก่อน (เปิดสวิตช์ด้านขวาเพื่ออนุญาตดึงข้อมูลจากเว็บ)"}
         </div>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7, flex: "none" }}>

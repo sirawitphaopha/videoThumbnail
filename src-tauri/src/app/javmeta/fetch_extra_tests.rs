@@ -17,22 +17,51 @@ fn libredmm_movie_fields() {
     assert_eq!(m.title_orig, "題名例");
     assert_eq!(m.runtime, "147");
     assert_eq!(m.rating, "8.4");
-    assert_eq!((m.studio.as_str(), m.label.as_str(), m.director.as_str(), m.series.as_str()), ("メーカー", "レーベル", "監督", ""));
+    assert_eq!(
+        (
+            m.studio.as_str(),
+            m.label.as_str(),
+            m.director.as_str(),
+            m.series.as_str()
+        ),
+        ("メーカー", "レーベル", "監督", "")
+    );
     assert_eq!(m.tags, vec!["美少女"]);
     assert_eq!(m.actresses[0].thumb, "https://pics.example/a.jpg");
     assert_eq!(m.cover_url, "https://pics.example/abc00001pl.jpg");
     assert_eq!(m.source, "libredmm");
     // ความยาวเป็นข้อความก็อ่านได้
-    let m2 = found(parse_libredmm(&LIBRE.replace("\"runtime_minutes\":147", "\"runtime_minutes\":\"120\""), "m1", "ABC-001"));
+    let m2 = found(parse_libredmm(
+        &LIBRE.replace("\"runtime_minutes\":147", "\"runtime_minutes\":\"120\""),
+        "m1",
+        "ABC-001",
+    ));
     assert_eq!(m2.runtime, "120");
 }
 
 #[test]
 fn libredmm_retry_pending_and_missing() {
+    // ตอบเนื้อว่างตอนยังเตรียมข้อมูล นับว่ากำลังเตรียม (BUGS ข้อ 940)
+    assert!(matches!(
+        parse_libredmm("null", "m", "ABC-001"),
+        Ok(Libre::Pending)
+    ));
     let works = r#"{"works":[{"code":"ABC-001~1","preferred":false},{"code":"ABC-001~2","preferred":true}]}"#;
-    assert!(matches!(parse_libredmm(works, "m", "ABC-001"), Ok(Libre::Retry(c)) if c == "ABC-001~2"));
-    assert!(matches!(parse_libredmm(r#"{"err":"processing"}"#, "m", "ABC-001"), Ok(Libre::Pending)));
-    assert!(parse_libredmm(r#"{"title":"Not Found","status":404,"detail":"movie not found"}"#, "m", "ABC-001").is_err());
+    assert!(
+        matches!(parse_libredmm(works, "m", "ABC-001"), Ok(Libre::Retry(c)) if c == "ABC-001~2")
+    );
+    assert!(matches!(
+        parse_libredmm(r#"{"err":"processing"}"#, "m", "ABC-001"),
+        Ok(Libre::Pending)
+    ));
+    assert!(
+        parse_libredmm(
+            r#"{"title":"Not Found","status":404,"detail":"movie not found"}"#,
+            "m",
+            "ABC-001"
+        )
+        .is_err()
+    );
     assert!(parse_libredmm("nope", "m", "ABC-001").is_err());
 }
 
@@ -49,52 +78,47 @@ fn ave_search_detail_and_match() {
     let m = parse_ave(AVE, "m2", "SKY-300").unwrap_or_default();
     assert_eq!(m.title_orig, "シリーズ例 Vol.1");
     assert_eq!(m.plot, "説明文です");
-    assert_eq!(m.actresses.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["女優乙"]);
-    assert_eq!((m.studio.as_str(), m.series.as_str()), ("スカイハイ", "シリーズ例"));
+    assert_eq!(
+        m.actresses
+            .iter()
+            .map(|a| a.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["女優乙"]
+    );
+    assert_eq!(
+        (m.studio.as_str(), m.series.as_str()),
+        ("スカイハイ", "シリーズ例")
+    );
     assert_eq!(m.tags, vec!["コスプレ", "パイズリ"]);
     assert_eq!(m.release_date, "2014-10-28");
     assert_eq!(m.runtime, "120");
-    assert_eq!(m.cover_url, "https://imgs02.aventertainments.com/vodimages/xlarge/sky-300.webp");
+    assert_eq!(
+        m.cover_url,
+        "https://imgs02.aventertainments.com/vodimages/xlarge/sky-300.webp"
+    );
     assert_eq!(m.source, "AVEntertainment");
     assert!(parse_ave(AVE, "m2", "SKY-301").is_err());
     assert!(parse_ave("<html>404</html>", "m2", "SKY-300").is_err());
     // เรื่องย่อเป็นขีดสองตัวคือไม่มี
-    assert_eq!(parse_ave(&AVE.replace("説明文です", "--"), "m2", "SKY-300").unwrap_or_default().plot, "");
-}
-
-const DLG_LIST: &str = r#"<td class="waku_main"><a href="/i/item1111">別の作品</a><a href="https://dl.getchu.com/i/item4045373">【GCOS-012】作品の題名</a></td>"#;
-const DLG: &str = r#"<meta property="og:title" content="【GCOS-012】作品の題名"><table><tr><td>配信開始日</td><td>2023/05/01</td></tr><tr><td>収録時間</td><td>部分 ６５分</td></tr><tr><td>作品内容</td><td>説明一<br>説明二</td></tr></table><a href="dojin_circle_detail.php?id=12">サークル名</a><a href="?genre_id=1">ジャンル一</a><a href="?genre_id=2">ジャンル二</a><img src="/data/item_img/4045000/4045373/4045373top.jpg">"#;
-
-#[test]
-fn dlgetchu_pick_and_detail() {
-    assert_eq!(dlgetchu_pick(DLG_LIST, "GCOS-012").as_deref(), Some("4045373"));
-    assert_eq!(dlgetchu_pick(DLG_LIST, "GCOS-013"), None);
-    assert_eq!(fw_minutes("部分 ６５分"), "65");
-    assert_eq!(fw_minutes("120 分"), "120");
-    assert_eq!(fw_minutes("部分だけ"), "");
-    let m = parse_dlgetchu(DLG, "m3", "GCOS-012").unwrap_or_default();
-    assert_eq!(m.title_orig, "【GCOS-012】作品の題名");
-    assert_eq!(m.release_date, "2023-05-01");
-    assert_eq!(m.runtime, "65");
-    assert_eq!(m.plot, "説明一 説明二");
-    assert_eq!(m.studio, "サークル名");
-    assert_eq!(m.tags, vec!["ジャンル一", "ジャンル二"]);
-    assert_eq!(m.cover_url, "https://dl.getchu.com/data/item_img/4045000/4045373/4045373top.jpg");
-    assert!(parse_dlgetchu(DLG, "m3", "GCOS-013").is_err());
+    assert_eq!(
+        parse_ave(&AVE.replace("説明文です", "--"), "m2", "SKY-300")
+            .unwrap_or_default()
+            .plot,
+        ""
+    );
 }
 
 /// ข้อ 550 รหัสต้องตรงเต็มตัว · 3分の1 ไม่ใช่ความยาว · Processing คือกำลังเตรียม · เลขท้าย AVE ไม่มีเลขติดหน้า
 #[test]
 fn extra_parsers_tighter_matching() {
-    let html = r#"<a href="/i/item1234">ABC-123 題名</a><a href="/i/item5678">ABC-12 題名</a>"#;
-    assert_eq!(dlgetchu_pick(html, "ABC-12").as_deref(), Some("5678"), "ABC-12 ไม่ตรงกับ ABC-123");
-    assert!(contains_code("ABC-12 2nd", "ABC12"), "ขอบดูจากข้อความจริง");
-    assert!(!contains_code("XABC-12", "ABC12"));
-    assert!(!contains_code("ABC-123", "ABC12"));
-    assert_eq!(fw_minutes("3分の1 収録時間 １２０分"), "120");
-    assert_eq!(fw_minutes("0分 収録 95分"), "95", "เลขใช้ไม่ได้ดูตัวถัดไป");
-    assert!(matches!(parse_libredmm(r#"{"err":"Processing"}"#, "m", "ABC-001"), Ok(Libre::Pending)));
-    assert!(matches!(parse_libredmm(r#"{"detail":"Queued"}"#, "m", "ABC-001"), Ok(Libre::Pending)));
+    assert!(matches!(
+        parse_libredmm(r#"{"err":"Processing"}"#, "m", "ABC-001"),
+        Ok(Libre::Pending)
+    ));
+    assert!(matches!(
+        parse_libredmm(r#"{"detail":"Queued"}"#, "m", "ABC-001"),
+        Ok(Libre::Pending)
+    ));
     assert!(!ave_same("9010123001", "010123-001"));
     assert!(ave_same("DL010123001", "010123-001"));
 }

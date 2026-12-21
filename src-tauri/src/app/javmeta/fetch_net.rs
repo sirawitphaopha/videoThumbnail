@@ -47,6 +47,22 @@ pub(crate) fn http_get_timeout(
         .map_err(|e| format!("ข้อมูลที่ได้ไม่ใช่ UTF-8 {e}"))
 }
 
+/// ส่งข้อความ JSON แบบ POST แล้วคืนคำตอบ · หัวคำขอส่งเป็นรายการ "ชื่อ: ค่า" (FANZA ช่องทางใหม่ BUGS ข้อ 941)
+pub(crate) fn http_post_json(
+    url: &str,
+    body: &str,
+    headers: &[&str],
+    proxy: &str,
+) -> Result<String, String> {
+    let mut extra: Vec<&str> = vec!["-X", "POST", "--data-binary", body];
+    for h in headers {
+        extra.push("-H");
+        extra.push(h);
+    }
+    let bytes = curl_bytes(url, proxy, None, BROWSER_UA, 15, &extra)?;
+    String::from_utf8(bytes).map_err(|e| format!("ข้อมูลที่ได้ไม่ใช่ UTF-8 {e}"))
+}
+
 /// ไบต์ดิบของหน้าเว็บ ไว้ถอดรหัสเองสำหรับเว็บที่ไม่ใช่ UTF-8 เช่น Caribbeancom ใช้ EUC-JP (BUGS ข้อ 471.3)
 pub(crate) fn http_get_bytes(
     url: &str,
