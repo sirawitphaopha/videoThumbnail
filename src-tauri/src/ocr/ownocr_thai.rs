@@ -17,7 +17,9 @@ pub fn normalize_thai(s: &str) -> String {
             let t = c.get(i + 1).copied().filter(|x| tone(*x));
             let k = i + 1 + t.is_some() as usize;
             if c.get(k) == Some(&'\u{e32}') {
-                if let Some(t) = t { out.push(t); }
+                if let Some(t) = t {
+                    out.push(t);
+                }
                 out.push('\u{e33}');
                 i = k + 1;
                 continue;
@@ -34,18 +36,28 @@ pub fn normalize_thai(s: &str) -> String {
                 _ => None,
             };
             if let Some((t, n)) = hit {
-                if let Some(t) = t && !out.last().is_some_and(|x| tone(*x)) { out.push(t); }
+                if let Some(t) = t
+                    && !out.last().is_some_and(|x| tone(*x))
+                {
+                    out.push(t);
+                }
                 out.push('\u{e33}');
                 i += n;
                 continue;
             }
         }
-        if c[i] == '\u{e40}' && c.get(i + 1) == Some(&'\u{e40}') { out.push('\u{e41}'); i += 2; continue; }
+        if c[i] == '\u{e40}' && c.get(i + 1) == Some(&'\u{e40}') {
+            out.push('\u{e41}');
+            i += 2;
+            continue;
+        }
         // วรรณยุกต์ตามหลังสระอำ ย้ายไปก่อนสระอำ
         if tone(c[i]) && out.last() == Some(&'\u{e33}') {
             // ย้ายมาไฟล์ใหม่แล้วเลิก unwrap (ราวกั้น Rust) · out.last() เป็นสระอำอยู่แล้ว pop ได้เสมอ
             if let Some(am) = out.pop() {
-                if !out.last().is_some_and(|x| tone(*x)) { out.push(c[i]); }
+                if !out.last().is_some_and(|x| tone(*x)) {
+                    out.push(c[i]);
+                }
                 out.push(am);
             }
             i += 1;
@@ -64,9 +76,15 @@ pub fn normalize_thai(s: &str) -> String {
     let mut res = String::with_capacity(s.len());
     let mut k = 0;
     while k < out.len() {
-        if rank(out[k]).is_none() { res.push(out[k]); k += 1; continue; }
+        if rank(out[k]).is_none() {
+            res.push(out[k]);
+            k += 1;
+            continue;
+        }
         let mut j = k;
-        while j < out.len() && rank(out[j]).is_some() { j += 1; }
+        while j < out.len() && rank(out[j]).is_some() {
+            j += 1;
+        }
         let mut run = out[k..j].to_vec();
         run.sort_by_key(|x| rank(*x));
         run.dedup();
@@ -79,11 +97,18 @@ pub fn normalize_thai(s: &str) -> String {
 /// พยางค์ที่ใช้ฝึก · ตัวหลักเดี่ยวทุกตัว พยัญชนะกับสระล่าง สระบน วรรณยุกต์ สระบนซ้อนวรรณยุกต์ (วรรณยุกต์ชั้นบน) และสระอำ
 pub fn thai_clusters() -> Vec<String> {
     let mut v: Vec<String> = THAI_BASES.chars().map(|c| c.to_string()).collect();
-    for m in THAI_BELOW.chars().chain(THAI_ABOVE.chars()) { v.push(format!("ก{m}")); }
-    for up in ['\u{e34}', '\u{e35}', '\u{e36}', '\u{e37}'] {
-        for t in ['\u{e48}', '\u{e49}', '\u{e4a}', '\u{e4b}', '\u{e4c}'] { v.push(format!("ก{up}{t}")); }
+    for m in THAI_BELOW.chars().chain(THAI_ABOVE.chars()) {
+        v.push(format!("ก{m}"));
     }
-    for t in ['\u{e48}', '\u{e49}', '\u{e4a}', '\u{e4b}'] { v.push(format!("ป{t}")); v.push(format!("น{t}\u{e33}")); }
+    for up in ['\u{e34}', '\u{e35}', '\u{e36}', '\u{e37}'] {
+        for t in ['\u{e48}', '\u{e49}', '\u{e4a}', '\u{e4b}', '\u{e4c}'] {
+            v.push(format!("ก{up}{t}"));
+        }
+    }
+    for t in ['\u{e48}', '\u{e49}', '\u{e4a}', '\u{e4b}'] {
+        v.push(format!("ป{t}"));
+        v.push(format!("น{t}\u{e33}"));
+    }
     v.push("กำ".into());
     v.push("ป\u{e38}\u{e48}".into());
     v.push("'".into());
@@ -96,13 +121,24 @@ pub fn split_cluster(s: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
     let (mut b, mut lo, mut up) = (vec![], vec![], vec![]);
     let mut tail = vec![];
     for c in s.chars() {
-        if c == '\u{e33}' { up.push("\u{e4d}".to_string()); tail.push("\u{e32}".to_string()); }
-        else if THAI_BELOW.contains(c) { lo.push(c.to_string()); }
-        else if THAI_ABOVE.contains(c) { up.push(c.to_string()); }
-        else { b.push(c.to_string()); }
+        if c == '\u{e33}' {
+            up.push("\u{e4d}".to_string());
+            tail.push("\u{e32}".to_string());
+        } else if THAI_BELOW.contains(c) {
+            lo.push(c.to_string());
+        } else if THAI_ABOVE.contains(c) {
+            up.push(c.to_string());
+        } else {
+            b.push(c.to_string());
+        }
     }
     // นิคหิตของสระอำอยู่ใต้วรรณยุกต์ (นิคหิตก่อน)
-    if up.len() > 1 && up.last().map(|s| s.as_str()) == Some("\u{e4d}") && let Some(n) = up.pop() { up.insert(0, n); }
+    if up.len() > 1
+        && up.last().map(|s| s.as_str()) == Some("\u{e4d}")
+        && let Some(n) = up.pop()
+    {
+        up.insert(0, n);
+    }
     b.extend(tail);
     (b, lo, up)
 }

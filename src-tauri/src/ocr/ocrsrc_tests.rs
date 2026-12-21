@@ -18,9 +18,25 @@ fn assa_position_grid() {
 
 #[test]
 fn an_of_unknown_screen_is_bottom_center() {
-    let i = SubImg { n: 1, start: 0.0, end: None, w: 10, h: 10, canvas: [0, 0], at: [0, 0], forced: false, file: PathBuf::new() };
+    let i = SubImg {
+        n: 1,
+        start: 0.0,
+        end: None,
+        w: 10,
+        h: 10,
+        canvas: [0, 0],
+        at: [0, 0],
+        forced: false,
+        file: PathBuf::new(),
+    };
     assert_eq!(an_of(&i), 2);
-    let top = SubImg { canvas: [1920, 1080], at: [700, 40], w: 520, h: 60, ..i };
+    let top = SubImg {
+        canvas: [1920, 1080],
+        at: [700, 40],
+        w: 520,
+        h: 60,
+        ..i
+    };
     assert_eq!(an_of(&top), 8);
 }
 
@@ -28,24 +44,53 @@ fn an_of_unknown_screen_is_bottom_center() {
 #[test]
 fn an_per_block() {
     let mut img = image::RgbaImage::new(600, 900);
-    let mut bar = |y0: u32, h: u32| for y in y0..y0 + h { for x in 50..550 { img.put_pixel(x, y, image::Rgba([255, 255, 255, 255])); } };
+    let mut bar = |y0: u32, h: u32| {
+        for y in y0..y0 + h {
+            for x in 50..550 {
+                img.put_pixel(x, y, image::Rgba([255, 255, 255, 255]));
+            }
+        }
+    };
     bar(0, 40);
     bar(780, 40);
     bar(840, 40);
-    let i = SubImg { n: 1, start: 0.0, end: None, w: 600, h: 900, canvas: [1920, 1080], at: [660, 60], forced: false, file: PathBuf::new() };
+    let i = SubImg {
+        n: 1,
+        start: 0.0,
+        end: None,
+        w: 600,
+        h: 900,
+        canvas: [1920, 1080],
+        at: [660, 60],
+        forced: false,
+        file: PathBuf::new(),
+    };
     assert_eq!(an_lines(&img, &i, 3), Some(vec![8, 2, 2]));
     // ข้อความอ่านได้แค่สองบรรทัด บรรทัดแรกคู่ก้อนบน บรรทัดสุดท้ายคู่ก้อนล่าง
     assert_eq!(an_lines(&img, &i, 2), Some(vec![8, 2]));
     assert_eq!(an_lines(&img, &i, 1), None);
     let short = image::RgbaImage::new(600, 120);
-    assert_eq!(an_lines(&short, &SubImg { h: 120, ..i.clone() }, 2), None);
+    assert_eq!(
+        an_lines(
+            &short,
+            &SubImg {
+                h: 120,
+                ..i.clone()
+            },
+            2
+        ),
+        None
+    );
 }
 
 #[test]
 fn png_names_give_times() {
     assert_eq!(png_times("sub_1000-to-2500"), Some((1.0, 2.5)));
     assert_eq!(png_times("0_00_01_234__0_00_03_456"), Some((1.234, 3.456)));
-    assert_eq!(png_times("0_00_01_234__0_00_03_456_7"), Some((1.234, 3.456)));
+    assert_eq!(
+        png_times("0_00_01_234__0_00_03_456_7"),
+        Some((1.234, 3.456))
+    );
     assert_eq!(png_times("ภาพที่ 1"), None);
 }
 
@@ -53,12 +98,26 @@ fn png_names_give_times() {
 #[test]
 fn solid_black_png_splits_into_two_lines() {
     let mut img = image::RgbaImage::from_pixel(200, 80, image::Rgba([0, 0, 0, 255]));
-    for y in [10u32, 50] { for yy in y..y + 15 { for x in 20..180 { img.put_pixel(x, yy, image::Rgba([255, 255, 255, 255])); } } }
-    assert_eq!(crate::ocr::ocrprep::split_lines(&img).len(), 1, "ก่อนทำพื้นใส ทั้งภาพเป็นบรรทัดเดียว");
+    for y in [10u32, 50] {
+        for yy in y..y + 15 {
+            for x in 20..180 {
+                img.put_pixel(x, yy, image::Rgba([255, 255, 255, 255]));
+            }
+        }
+    }
+    assert_eq!(
+        crate::ocr::ocrprep::split_lines(&img).len(),
+        1,
+        "ก่อนทำพื้นใส ทั้งภาพเป็นบรรทัดเดียว"
+    );
     assert!(clear_solid_bg(&mut img));
     assert_eq!(img.get_pixel(0, 0)[3], 0, "พื้นใส");
     assert_eq!(img.get_pixel(30, 15)[3], 255, "ตัวอักษรยังทึบ");
-    assert_eq!(crate::ocr::ocrprep::split_lines(&img).len(), 2, "แบ่งได้สองบรรทัด");
+    assert_eq!(
+        crate::ocr::ocrprep::split_lines(&img).len(),
+        2,
+        "แบ่งได้สองบรรทัด"
+    );
     let mut clear = image::RgbaImage::from_pixel(50, 20, image::Rgba([0, 0, 0, 0]));
     clear.put_pixel(10, 10, image::Rgba([255, 255, 255, 255]));
     assert!(!clear_solid_bg(&mut clear), "ภาพที่มีส่วนใสอยู่แล้วไม่แตะ");

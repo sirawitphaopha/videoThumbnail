@@ -1,0 +1,288 @@
+//! ฝึกฐาน OCR จากฟอนต์ ดูตัวอย่างก่อนฝึก และย่อฐานให้เล็กลง พร้อมตัวกันฐานที่ถูกแก้ระหว่างทำงาน
+//! แยกจาก ocrmanual.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R2 (BUGS ข้อ 977.2) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
+use super::*;
+
+// ---------------------------------------------------------------- ฝึกจากฟอนต์ ย่อฐาน
+
+pub(super) static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// ค่าของหน้าต่างฝึกจากฟอนต์ · ตาม NOcrTrainViewModel · base ว่างคือเริ่มจากฐานว่าง · kind own ใช้ชุดพยางค์ไทยของตัวสอนเอง (ไม่ใช้ chars merged)
+#[derive(serde::Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TrainReq {
+    pub kind: String,
+    pub name: String,
+    pub base: String,
+    pub overwrite: bool,
+    pub fonts: Vec<String>,
+    pub sizes: Vec<f32>,
+    pub bold: bool,
+    pub italic: bool,
+    pub lines: usize,
+    pub chars: String,
+    pub merged: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TrainTick {
+    pub percent: f64,
+    pub font: String,
+    pub size: f32,
+    pub text: String,
+    pub learned: usize,
+    pub skipped: usize,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TrainDone {
+    pub name: String,
+    pub learned: usize,
+    pub skipped: usize,
+    pub total: usize,
+    pub stopped: bool,
+}
+
+/// ขนาดฟอนต์จากข้อความ "30, 40" · 10 ถึง 200 ไม่ซ้ำ · ตาม ParseFontSizes
+/// หน้าต่างฝึกจากฟอนต์ (OcrTrainDialog.tsx) แยกขนาดด้วยกติกาเดียวกันแล้วส่งเป็นตัวเลข ตัวนี้เหลือไว้เป็นต้นแบบให้เทสเทียบ จึงสร้างเฉพาะตอนเทส (ตัวจริงเตือนว่าไม่ถูกเรียก)
+#[cfg(test)]
+pub fn parse_sizes(s: &str) -> Vec<f32> {
+    let mut v: Vec<f32> = vec![];
+    for t in s.split([',', ';', ' ']) {
+        if let Ok(x) = t.trim().parse::<f32>()
+            && (10.0..=200.0).contains(&x)
+            && !v.contains(&x)
+        {
+            v.push(x);
+        }
+    }
+    v
+}
+
+/// ฝึกฐานจากฟอนต์ในเครื่อง ทุกขนาดที่ตั้ง แล้วบันทึกฐาน (หยุดกลางทางบันทึกเท่าที่ได้ แบบ Subtitle Edit) · ตาม StartOrAbortTraining
+pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainDone, String> {
+    if !matches!(r.kind.as_str(), "nocr" | "own") {
+        return Err("ฝึกจากฟอนต์ได้เฉพาะฐาน nOCR กับตัวสอนเอง".into());
+    }
+    let name = r.name.trim();
+    check_name(name)?;
+    if r.fonts.is_empty() {
+        return Err("เลือกฟอนต์อย่างน้อยหนึ่งตัว".into());
+    }
+    if r.sizes.is_empty() {
+        return Err("ใส่ขนาดฟอนต์ 10 ถึง 200 อย่างน้อยหนึ่งขนาด คั่นด้วยจุลภาค".into());
+    }
+    let (_, user) = db_paths(d, &r.kind, name);
+    if user.is_file() && !r.overwrite && r.base != name {
+        return Err(format!("มีฐานชื่อ {name} อยู่แล้ว"));
+    }
+    let stamp0 = stamp(&user);
+    let mut db = if r.base.is_empty() {
+        crate::ocr::nocr::NOcrDb::empty(&user)
+    } else {
+        let mut b = load_nocr(d, &r.kind, &r.base)?;
+        b.file.clone_from(&user);
+        b
+    };
+    std::fs::create_dir_all(&d.work).map_err(|e| e.to_string())?;
+    STOP.store(false, std::sync::atomic::Ordering::SeqCst);
+    let stop = || STOP.load(std::sync::atomic::Ordering::SeqCst);
+    let (mut learned, mut skipped) = (0usize, 0usize);
+    if r.kind == "own" {
+        let steps = (r.fonts.len() * r.sizes.len()).max(1);
+        let mut rng = crate::ocr::nocr_lines::Rng::from_time();
+        let mut done = 0;
+        'outer: for size in &r.sizes {
+            for font in &r.fonts {
+                if stop() {
+                    break 'outer;
+                }
+                tick(&TrainTick {
+                    percent: done as f64 * 100.0 / steps as f64,
+                    font: font.clone(),
+                    size: *size,
+                    text: String::new(),
+                    learned,
+                    skipped,
+                });
+                let (n, sk) = crate::ocr::ownocr::train_font(
+                    &d.tools,
+                    &d.work,
+                    &mut db,
+                    crate::ocr::ownocr::FontSpec {
+                        name: font,
+                        size: *size,
+                        bold: r.bold,
+                        italic: r.italic,
+                    },
+                    crate::ocr::ownocr::LineGen {
+                        lines: r.lines,
+                        algo: crate::ocr::nocr_lines::Algo::Random,
+                    },
+                    &mut rng,
+                )?;
+                learned += n;
+                skipped += sk.len();
+                done += 1;
+            }
+        }
+    } else {
+        let per = r.chars.chars().filter(|c| !c.is_whitespace()).count()
+            + r.merged
+                .split(' ')
+                .filter(|m| m.trim().chars().count() > 1)
+                .count();
+        let total = (per * r.fonts.len() * r.sizes.len()).max(1);
+        let step = std::cell::Cell::new(0usize);
+        for size in &r.sizes {
+            if stop() {
+                break;
+            }
+            let o = crate::ocr::nocr_train::TrainOpts {
+                fonts: r.fonts.clone(),
+                size: *size,
+                bold: r.bold,
+                italic: r.italic,
+                lines: r.lines,
+                chars: r.chars.clone(),
+                merged: r.merged.clone(),
+                ..Default::default()
+            };
+            let (l0, s0) = (learned, skipped);
+            let last = std::cell::Cell::new((0usize, 0usize));
+            crate::ocr::nocr_train::train(&d.tools, &d.work, &o, &mut db, &stop, &|p| {
+                step.set(step.get() + 1);
+                last.set((p.learned, p.skipped));
+                tick(&TrainTick {
+                    percent: (step.get() as f64 * 100.0 / total as f64).min(100.0),
+                    font: p.font.clone(),
+                    size: *size,
+                    text: p.text.clone(),
+                    learned: l0 + p.learned,
+                    skipped: s0 + p.skipped,
+                });
+            })?;
+            learned = l0 + last.get().0;
+            skipped = s0 + last.get().1;
+        }
+    }
+    ensure_parent(&user)?;
+    unchanged(&user, stamp0)?;
+    db.save()?;
+    forget_db(&r.kind, name);
+    Ok(TrainDone {
+        name: name.into(),
+        learned,
+        skipped,
+        total: db.total(),
+        stopped: stop(),
+    })
+}
+
+/// ภาพตัวอย่างของฟอนต์ที่ชี้ · วาดตัวอักษรแรก ๆ ของชุดที่ฝึกด้วยตัววาดเดียวกับตอนฝึก
+pub fn train_preview(
+    d: &Dirs,
+    font: &str,
+    size: f32,
+    bold: bool,
+    italic: bool,
+    text: &str,
+) -> Result<String, String> {
+    std::fs::create_dir_all(&d.work).map_err(|e| e.to_string())?;
+    let t: String = text
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .take(26)
+        .collect();
+    if t.is_empty() {
+        return Err("ยังไม่มีตัวอักษรที่จะฝึก".into());
+    }
+    let r = crate::ocr::nocr_train::render_with(
+        &d.tools,
+        &d.work,
+        &[t],
+        "",
+        1.0,
+        font,
+        size.clamp(10.0, 60.0),
+        bold,
+        italic,
+    )?;
+    let two = r
+        .into_iter()
+        .next()
+        .flatten()
+        .map(|x| x.two)
+        .ok_or("วาดตัวอย่างของฟอนต์นี้ไม่ได้")?;
+    // ภาพที่วาดกว้างกว่าตัวอักษรมาก ตัดส่วนใสรอบตัวออก ตัวอย่างจึงไม่ถูกย่อจนเล็ก
+    Ok(png_url(&crate::ocr::ocrprep::crop_transparent(&two).0))
+}
+
+/// ย่อฐาน nOCR · สำรองไฟล์เดิมเป็น .bak ชื่อที่ยังว่างก่อน แล้วเอาเส้นที่ไม่ช่วยแยกตัวคล้ายออก · ตาม OptimizeNOcrDb
+pub fn optimize(
+    d: &Dirs,
+    name: &str,
+    max_wrong: i32,
+    tick: &(dyn Fn(usize, usize) + Sync),
+) -> Result<(crate::ocr::nocr_train::OptimizeResult, String), String> {
+    check_name(name)?;
+    let (from, user) = db_paths(d, "nocr", name);
+    if !from.is_file() {
+        return Err(format!("ฐาน {name} ยังไม่มีไฟล์ ไม่มีอะไรให้ย่อ"));
+    }
+    ensure_parent(&user)?;
+    let backup = crate::ocr::nocr_train::free_backup_name(&user);
+    std::fs::copy(&from, &backup).map_err(|e| format!("สำรองฐานก่อนย่อไม่ได้ {e}"))?;
+    let stamp0 = stamp(&user);
+    let mut db = load_nocr(d, "nocr", name)?;
+    let o = crate::ocr::nocr_train::OptimizeOpts {
+        max_wrong: crate::ocr::nocr_train::OptimizeOpts::default()
+            .max_wrong
+            .max(max_wrong * 2),
+        ..Default::default()
+    };
+    std::fs::create_dir_all(&d.work).map_err(|e| e.to_string())?;
+    let (glyphs, fonts) = crate::ocr::nocr_train::validation_glyphs(&d.tools, &d.work, &db, &o)?;
+    STOP.store(false, std::sync::atomic::Ordering::SeqCst);
+    let res = crate::ocr::nocr_train::optimize(
+        &mut db,
+        &glyphs,
+        fonts,
+        &o,
+        &|| STOP.load(std::sync::atomic::Ordering::SeqCst),
+        tick,
+    )
+    .ok_or("หยุดย่อฐานแล้ว ฐานไม่เปลี่ยน")?;
+    unchanged(&user, stamp0)?;
+    db.save()?;
+    forget_db("nocr", name);
+    Ok((
+        res,
+        backup
+            .file_name()
+            .map(|f| f.to_string_lossy().to_string())
+            .unwrap_or_default(),
+    ))
+}
+
+/// ขนาดกับเวลาแก้ของไฟล์ฐาน · ไม่มีไฟล์คือ None
+fn stamp(p: &std::path::Path) -> Option<(u64, std::time::SystemTime)> {
+    std::fs::metadata(p)
+        .ok()
+        .and_then(|m| Some((m.len(), m.modified().ok()?)))
+}
+
+/// ฝึกหรือย่อฐานใช้เวลาหลายนาที ถือสำเนาที่โหลดตอนเริ่ม · ระหว่างนั้นฐานถูกบันทึกจากที่อื่น (สอนตัวอักษรจากหน้า OCR) ไม่บันทึกทับ บอกให้ทำใหม่
+/// เดิมบันทึกทับ ตัวที่สอนระหว่างนั้นหาย (ผู้ช่วยตรวจทาน R9)
+fn unchanged(
+    p: &std::path::Path,
+    at_start: Option<(u64, std::time::SystemTime)>,
+) -> Result<(), String> {
+    if stamp(p) != at_start {
+        return Err(
+            "ฐานนี้ถูกบันทึกจากที่อื่นระหว่างทำงาน (เช่นสอนตัวอักษรจากหน้า OCR) ไม่บันทึกทับ ทำใหม่อีกครั้ง".into(),
+        );
+    }
+    Ok(())
+}

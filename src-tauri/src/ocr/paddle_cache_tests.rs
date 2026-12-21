@@ -1,14 +1,22 @@
 use super::*;
 
 static A: Slot<u32> = OnceLock::new();
-fn rel() { clear(&A); }
+fn rel() {
+    clear(&A);
+}
 
 /// BUGS ข้อ 162.7 · เก็บไม่เกินสองตัวล่าสุด ตัวที่ใช้ซ้ำขึ้นหน้า ปล่อยแล้วว่าง Arc ที่ถืออยู่ยังใช้ได้
 #[test]
 fn keeps_two_latest_and_releases() {
     on_release(rel);
     let loads = std::cell::Cell::new(0);
-    let get = |k: &str, v: u32| cached(&A, Path::new(k), || { loads.set(loads.get() + 1); Ok(v) }).unwrap();
+    let get = |k: &str, v: u32| {
+        cached(&A, Path::new(k), || {
+            loads.set(loads.get() + 1);
+            Ok(v)
+        })
+        .unwrap()
+    };
     assert_eq!(*get("a", 1), 1);
     assert_eq!(*get("b", 2), 2);
     assert_eq!(*get("a", 9), 1, "ตัวที่โหลดแล้วใช้ซ้ำ ไม่โหลดใหม่");

@@ -13,12 +13,26 @@ fn add_list_edit_remove_round_trip() {
     assert_eq!(l.len(), 2);
     let w = l.iter().find(|f| f.file == "th_TH_user.xml").unwrap();
     assert_eq!((w.kind.as_str(), w.lang.as_str()), ("words", "th_TH"));
-    assert_eq!(w.entries, vec!["R&D".to_string(), "ซากุระจัง".to_string()], "ไม่ซ้ำ และอักษร & อ่านกลับถูก");
+    assert_eq!(
+        w.entries,
+        vec!["R&D".to_string(), "ซากุระจัง".to_string()],
+        "ไม่ซ้ำ และอักษร & อ่านกลับถูก"
+    );
     let n = l.iter().find(|f| f.file == "en_names_user.xml").unwrap();
-    assert_eq!((n.kind.as_str(), n.lang.as_str(), n.entries.len()), ("names", "en", 1));
+    assert_eq!(
+        (n.kind.as_str(), n.lang.as_str(), n.entries.len()),
+        ("names", "en", 1)
+    );
     assert!(remove_in(&dir, "th_TH_user.xml", "R&D").unwrap());
     assert!(!remove_in(&dir, "th_TH_user.xml", "ไม่มีคำนี้").unwrap());
-    assert_eq!(list_in(&dir).iter().find(|f| f.file == "th_TH_user.xml").unwrap().entries, vec!["ซากุระจัง".to_string()]);
+    assert_eq!(
+        list_in(&dir)
+            .iter()
+            .find(|f| f.file == "th_TH_user.xml")
+            .unwrap()
+            .entries,
+        vec!["ซากุระจัง".to_string()]
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -28,22 +42,47 @@ fn removes_old_unescaped_quotes() {
     let dir = std::env::temp_dir().join(format!("ชั้นหนัง-userdict-q-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("en_US_user.xml"), "<words><word>don't</word><word>say \"hi\"</word><word>keep</word></words>").unwrap();
-    assert!(remove_in(&dir, "en_US_user.xml", "don't").unwrap(), "คำเก่าที่ไม่ได้แปลง ' ต้องลบได้");
-    assert!(remove_in(&dir, "en_US_user.xml", "say \"hi\"").unwrap(), "คำเก่าที่ไม่ได้แปลง \" ต้องลบได้");
+    std::fs::write(
+        dir.join("en_US_user.xml"),
+        "<words><word>don't</word><word>say \"hi\"</word><word>keep</word></words>",
+    )
+    .unwrap();
+    assert!(
+        remove_in(&dir, "en_US_user.xml", "don't").unwrap(),
+        "คำเก่าที่ไม่ได้แปลง ' ต้องลบได้"
+    );
+    assert!(
+        remove_in(&dir, "en_US_user.xml", "say \"hi\"").unwrap(),
+        "คำเก่าที่ไม่ได้แปลง \" ต้องลบได้"
+    );
     assert_eq!(list_in(&dir)[0].entries, vec!["keep".to_string()]);
     // แบบที่เขียนตอนนี้ (แปลงแล้ว) ก็ยังลบได้
     add_in(&dir, "en_US_user.xml", "it's").unwrap();
     assert!(remove_in(&dir, "en_US_user.xml", "it's").unwrap());
     assert_eq!(list_in(&dir)[0].entries, vec!["keep".to_string()]);
-    assert_eq!(entry_forms("abc"), vec!["abc".to_string()], "คำที่ไม่มีอักษรพิเศษเทียบแบบเดียว");
+    assert_eq!(
+        entry_forms("abc"),
+        vec!["abc".to_string()],
+        "คำที่ไม่มีอักษรพิเศษเทียบแบบเดียว"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn only_user_files_in_folder() {
-    for bad in ["..\\settings.json", "th_TH.dic", "a/b_user.xml", "C:\\x_user.xml", "_user.xml", "..user.xml"] { assert!(!valid_file(bad), "{bad}"); }
-    for ok in ["th_TH_user.xml", "en_names_user.xml"] { assert!(valid_file(ok), "{ok}"); }
+    for bad in [
+        "..\\settings.json",
+        "th_TH.dic",
+        "a/b_user.xml",
+        "C:\\x_user.xml",
+        "_user.xml",
+        "..user.xml",
+    ] {
+        assert!(!valid_file(bad), "{bad}");
+    }
+    for ok in ["th_TH_user.xml", "en_names_user.xml"] {
+        assert!(valid_file(ok), "{ok}");
+    }
 }
 
 /// AUDIT-2026-12-12 ข้อ 27 · BUGS ข้อ 438.3 ไฟล์ของผู้ใช้อ่านไม่ได้ (ไม่ใช่ UTF-8) เพิ่มคำต้องหยุด ไฟล์เดิมต้องไม่ถูกทับ · ไฟล์ยังไม่มีสร้างใหม่ได้
@@ -58,6 +97,9 @@ fn unreadable_user_file_is_not_overwritten() {
     let r = add_in(&dir, "th_TH_user.xml", "ซากุระ");
     assert!(r.is_err(), "อ่านไม่ได้ต้องหยุด");
     assert_eq!(std::fs::read(&p).ok(), Some(bad), "ไฟล์เดิมต้องเหมือนเดิมทุกไบต์");
-    assert!(read_or_new(&dir.join("ไม่มี_user.xml"), "<words></words>").is_ok_and(|s| s == "<words></words>"));
+    assert!(
+        read_or_new(&dir.join("ไม่มี_user.xml"), "<words></words>")
+            .is_ok_and(|s| s == "<words></words>")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

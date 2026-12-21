@@ -1,6 +1,6 @@
 {
  "note": "คำเตือน clippy ไม่ซ้ำ รายไฟล์รายกฎ ห้ามเพิ่ม ทยอยเก็บจนเหลือศูนย์ (BUGS ข้อ 853) · node scripts/check-clippy.mjs --update",
- "total": 412,
+ "total": 402,
  "files": {
   "src/app/actlog.rs": {
    "clippy::redundant_closure_for_method_calls": 6,
@@ -415,8 +415,7 @@
   },
   "src/ocr/ocrfix_words.rs": {
    "clippy::map_unwrap_or": 1,
-   "clippy::explicit_iter_loop": 1,
-   "clippy::redundant_closure_for_method_calls": 2
+   "clippy::explicit_iter_loop": 1
   },
   "src/ocr/ocrfix_words_tests.rs": {
    "clippy::redundant_closure_for_method_calls": 1
@@ -442,16 +441,12 @@
    "clippy::explicit_iter_loop": 2,
    "clippy::redundant_closure_for_method_calls": 2
   },
-  "src/ocr/ocrmanual.rs": {
-   "clippy::assigning_clones": 1
-  },
   "src/ocr/ocrprep_tests.rs": {
    "clippy::map_unwrap_or": 1
   },
   "src/ocr/ownocr.rs": {
-   "clippy::redundant_closure_for_method_calls": 2,
-   "clippy::assigning_clones": 1,
-   "clippy::explicit_iter_loop": 1
+   "clippy::redundant_closure_for_method_calls": 1,
+   "clippy::assigning_clones": 1
   },
   "src/ocr/ownocr_tests.rs": {
    "clippy::map_unwrap_or": 1
@@ -466,8 +461,6 @@
    "clippy::map_unwrap_or": 2
   },
   "src/ocr/paddle.rs": {
-   "clippy::map_unwrap_or": 1,
-   "clippy::redundant_closure_for_method_calls": 2,
    "clippy::explicit_iter_loop": 1
   },
   "src/ocr/paddle_tests.rs": {
@@ -483,7 +476,7 @@
   },
   "src/ocr/tesseract.rs": {
    "clippy::assigning_clones": 1,
-   "clippy::map_unwrap_or": 3,
+   "clippy::map_unwrap_or": 1,
    "clippy::redundant_closure_for_method_calls": 1
   },
   "src/subtitle/fonts.rs": {

@@ -5,5 +5,9 @@ fn guesses() {
     let g = guesses_from_letters("ofit", "eng");
     assert!(g.contains(&"of it".to_string()), "{g:?}");
     assert!(guesses_from_letters("Andy", "eng").is_empty());
-    assert!(guesses_from_letters("thecatsat", "eng").iter().any(|s| s == "the catsat"));
+    assert!(
+        guesses_from_letters("thecatsat", "eng")
+            .iter()
+            .any(|s| s == "the catsat")
+    );
 }

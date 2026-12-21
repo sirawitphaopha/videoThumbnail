@@ -267,8 +267,15 @@
    "allowFile": 1,
    "allowLine": 1
   },
+  "ocr/nocr_split_lines.rs": {
+   "unwrap": 2,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 0
+  },
   "ocr/nocr_split.rs": {
-   "unwrap": 6,
+   "unwrap": 4,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 2,
@@ -421,11 +428,18 @@
    "allowFile": 0,
    "allowLine": 1
   },
-  "ocr/ocrprep.rs": {
+  "ocr/ocrprep_blobs.rs": {
    "unwrap": 3,
    "expect": 0,
    "unsafe": 0,
-   "allowFile": 2,
+   "allowFile": 1,
+   "allowLine": 0
+  },
+  "ocr/ocrprep.rs": {
+   "unwrap": 0,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 1,
    "allowLine": 0
   },
   "ocr/ocrsrc.rs": {
@@ -442,11 +456,18 @@
    "allowFile": 2,
    "allowLine": 0
   },
-  "ocr/paddle.rs": {
+  "ocr/paddle_models.rs": {
    "unwrap": 2,
    "expect": 0,
    "unsafe": 0,
-   "allowFile": 2,
+   "allowFile": 1,
+   "allowLine": 0
+  },
+  "ocr/paddle.rs": {
+   "unwrap": 0,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 1,
    "allowLine": 0
   },
   "ocr/suspect.rs": {

@@ -1,7 +1,9 @@
 //! เทสของ ocrbreak.rs · แยกออกจากท้ายไฟล์ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 11) เนื้อเทสไม่เปลี่ยน
 use super::*;
 
-fn ab(s: &str) -> String { auto_break_line(s, "en") }
+fn ab(s: &str) -> String {
+    auto_break_line(s, "en")
+}
 
 #[test]
 fn keeps_music_and_dialog() {
@@ -22,10 +24,19 @@ fn balanced_only(t: &str) -> String {
     let one = remove_line_breaks(t);
     let cs: Vec<char> = one.chars().collect();
     let space = get_width(" ");
-    let all: Vec<Split> = (1..cs.len() - 1).filter(|&i| cs[i] == ' ' && can_break(&cs, i, "en"))
-        .map(|i| Split::new(cs[..i].iter().collect::<String>().trim().into(), cs[i + 1..].iter().collect::<String>().trim().into())).collect();
+    let all: Vec<Split> = (1..cs.len() - 1)
+        .filter(|&i| cs[i] == ' ' && can_break(&cs, i, "en"))
+        .map(|i| {
+            Split::new(
+                cs[..i].iter().collect::<String>().trim().into(),
+                cs[i + 1..].iter().collect::<String>().trim().into(),
+            )
+        })
+        .collect();
     let refs: Vec<&Split> = all.iter().collect();
-    min_by(&refs, |p| p.line_len_ok(MAX_LEN), |p| p.diff_avg_px(space)).unwrap().joined()
+    min_by(&refs, |p| p.line_len_ok(MAX_LEN), |p| p.diff_avg_px(space))
+        .unwrap()
+        .joined()
 }
 
 #[test]
@@ -42,9 +53,14 @@ fn prefers_bottom_heavy() {
         assert_eq!(l.len(), 2, "{r}");
         let (a, b) = (get_width(&l[0]), get_width(&l[1]));
         assert!(b + 2.0 > a, "บรรทัดล่างต้องไม่สั้นกว่าบรรทัดบน {a} {b} {r}");
-        if balanced_only(t) != r { differ += 1; }
+        if balanced_only(t) != r {
+            differ += 1;
+        }
     }
-    assert!(differ > 0, "ทุกประโยคได้จุดเดียวกับแบบสมดุลอย่างเดียว เทสนี้จับการเอียงให้บรรทัดล่างไม่ได้");
+    assert!(
+        differ > 0,
+        "ทุกประโยคได้จุดเดียวกับแบบสมดุลอย่างเดียว เทสนี้จับการเอียงให้บรรทัดล่างไม่ได้"
+    );
 }
 
 #[test]
@@ -79,13 +95,18 @@ fn no_break_after_mr_dr() {
 
 #[test]
 fn keeps_italic_tags() {
-    let t = "<i>I never thought that I would\nsee you again after all these\nyears in this town.</i>";
+    let t =
+        "<i>I never thought that I would\nsee you again after all these\nyears in this town.</i>";
     let r = ab(t);
     assert!(r.starts_with("<i>") && r.ends_with("</i>"), "{r}");
     assert_eq!(number_of_lines(&r), 2, "{r}");
-    assert_eq!(remove_html_tags(&r, true).replace('\n', " "), remove_html_tags(t, true).replace('\n', " "));
+    assert_eq!(
+        remove_html_tags(&r, true).replace('\n', " "),
+        remove_html_tags(t, true).replace('\n', " ")
+    );
     // แท็กปิดกลางข้อความที่ตกไปหัวบรรทัดล่าง ย้ายกลับไปท้ายบรรทัดบน
-    let t2 = "<i>I never thought that I would see you</i>\nagain after all these years\nin this town.";
+    let t2 =
+        "<i>I never thought that I would see you</i>\nagain after all these years\nin this town.";
     let r2 = ab(t2);
     assert!(!r2.contains("\n</i>"), "{r2}");
 }
@@ -107,7 +128,10 @@ fn counts_thai_clusters_and_strips_tags() {
     assert_eq!(count_characters("<i>abc</i>"), 3);
     // กิ่ง = ก ิ ่ ง นับสองตัวแบบกลุ่มตัวอักษร
     assert_eq!(count_characters("กิ่ง"), 2);
-    assert_eq!(remove_html_tags("<font color=\"red\">a</font>{\\an8}b", true), "ab");
+    assert_eq!(
+        remove_html_tags("<font color=\"red\">a</font>{\\an8}b", true),
+        "ab"
+    );
     assert_eq!(fix_upper_tags("<I>a</I>"), "<i>a</i>");
     assert_eq!(lang_of_dict("en_US"), "en");
     assert_eq!(lang_of_dict(""), "");

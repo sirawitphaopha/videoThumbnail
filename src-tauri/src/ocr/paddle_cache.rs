@@ -21,16 +21,28 @@ fn touch() {
     *LAST_USE.lock_or_recover() = Some(Instant::now());
     // ตัวเฝ้าเวลาว่างเริ่มครั้งแรกที่ใช้โมเดล ตื่นทุก 30 วินาที
     WATCH.get_or_init(|| {
-        let _ = std::thread::Builder::new().name("paddle-idle".into()).spawn(|| loop {
-            std::thread::sleep(Duration::from_secs(30));
-            let idle = LAST_USE.lock_or_recover().is_some_and(|t| t.elapsed() >= IDLE);
-            if idle { release_all(); }
-        });
+        let _ = std::thread::Builder::new()
+            .name("paddle-idle".into())
+            .spawn(|| {
+                loop {
+                    std::thread::sleep(Duration::from_secs(30));
+                    let idle = LAST_USE
+                        .lock_or_recover()
+                        .is_some_and(|t| t.elapsed() >= IDLE);
+                    if idle {
+                        release_all();
+                    }
+                }
+            });
     });
 }
 
 /// โมเดลจากตัวเก็บ ไม่มีก็โหลดแล้วเก็บไว้หน้าสุด เกินสองตัวทิ้งตัวที่ใช้นานสุด
-pub(crate) fn cached<T: Send + Sync + 'static>(slot: &'static Slot<T>, key: &Path, load: impl FnOnce() -> Result<T, String>) -> Result<Arc<T>, String> {
+pub(crate) fn cached<T: Send + Sync + 'static>(
+    slot: &'static Slot<T>,
+    key: &Path,
+    load: impl FnOnce() -> Result<T, String>,
+) -> Result<Arc<T>, String> {
     let m = slot.get_or_init(Default::default);
     touch();
     {
@@ -53,19 +65,25 @@ pub(crate) fn cached<T: Send + Sync + 'static>(slot: &'static Slot<T>, key: &Pat
 /// ลงทะเบียนตัวล้างของแต่ละชนิดโมเดล (paddle.rs เรียกตอนเริ่ม)
 pub(crate) fn on_release(f: fn()) {
     let mut r = RELEASERS.lock_or_recover();
-    if !r.contains(&f) { r.push(f); }
+    if !r.contains(&f) {
+        r.push(f);
+    }
 }
 
 /// ปล่อยทุกโมเดลออกจากตัวเก็บ
 pub fn release_all() {
     let fs: Vec<fn()> = RELEASERS.lock_or_recover().clone();
-    for f in fs { f(); }
+    for f in fs {
+        f();
+    }
     *LAST_USE.lock_or_recover() = None;
 }
 
 /// ล้างหนึ่งช่อง
 pub(crate) fn clear<T>(slot: &Slot<T>) {
-    if let Some(m) = slot.get() { m.lock_or_recover().clear(); }
+    if let Some(m) = slot.get() {
+        m.lock_or_recover().clear();
+    }
 }
 
 /// จำนวนโมเดลในช่อง (เทส)
