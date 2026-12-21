@@ -57,7 +57,7 @@ try {
   );
   await q("document.querySelector('[data-graphtrack] button.dd')?.click(); return 1");
   await sleep(300);
-  await q("[...document.querySelectorAll('[role=option]')].find((o) => /5\.1/.test(o.innerText))?.click(); return 1");
+  await q("[...document.querySelectorAll('[role=option]')].find((o) => /5\\.1/.test(o.innerText))?.click(); return 1");
   await sleep(400);
   await waitFor(
     "return !!document.querySelector('[data-plot]') && !document.querySelector('[data-graphloading]')",

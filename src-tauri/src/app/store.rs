@@ -128,6 +128,8 @@ pub struct Settings {
     pub jav_field_priority: std::collections::BTreeMap<String, String>,
     /// ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง · ปิดคือเว็บแรกที่ได้จบเลยแบบเดิม
     pub jav_fill_missing: bool,
+    /// งานดึงแต่ละเว็บมีแท็บของตัวเองในหน้าต่างเว็บ ดึงหลายเว็บพร้อมกันได้ ตัวอ่านอ่านแท็บของงานนั้น · ปิดคือใช้แท็บที่เลือกอยู่แท็บเดียวแบบเดิม (BUGS ข้อ 968 · javmeta/browser.rs)
+    pub jav_web_tab_per_job: bool,
     /// ตัวแปลงชื่อนักแสดงที่ใช้ตอนดึง ts1 ถึง ts4 ฝั่งหน้าจอ rs1 ถึง rs4 ฝั่ง Rust (BUGS ข้อ 954 · javmeta/namekit/select.rs · src/lib/nameReaders.ts)
     pub jav_name_reader: String,
     /// ส่งออก .nfo แล้วโหลดรูปนักแสดงลงโฟลเดอร์ .actors ข้างหนังแบบ Javinizer · ไม่ทับรูปเดิม (BUGS ข้อ 471.2 · app/javmeta/actors.rs)

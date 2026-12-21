@@ -5,7 +5,8 @@ import { chromium } from "playwright";
 let pass = 0,
   fail = 0;
 const check = (name, ok, info = "") => {
-  ok ? pass++ : fail++;
+  if (ok) pass++;
+  else fail++;
   console.log(`${ok ? "✓" : "✗"} ${name}${info ? "  · " + info : ""}`);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

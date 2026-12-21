@@ -22,14 +22,18 @@ const flag = (k) => {
   const i = rest.indexOf(k);
   return i >= 0 ? rest[i + 1] : undefined;
 };
+// รหัสไม่ซ้ำ ไฟล์ซ้ำของรหัสเดียวกัน (MIDV-286 สามไฟล์) ดึงครั้งเดียว รายงานนับเป็นรหัส ไม่นับเป็นไฟล์ (BUGS ข้อ 969)
 const codes = flag("--codes")
-  ? readFileSync(flag("--codes"), "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((l) => JSON.parse(l))
-      .map((o) => (o.ok ? o.code : o.manualCode))
-      .filter(Boolean)
-      .slice(0, Number(flag("--limit") ?? Infinity))
+  ? [
+      ...new Set(
+        readFileSync(flag("--codes"), "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .map((l) => JSON.parse(l))
+          .map((o) => (o.ok ? o.code : o.manualCode))
+          .filter(Boolean),
+      ),
+    ].slice(0, Number(flag("--limit") ?? Infinity))
   : rest;
 const BATCH = 15;
 

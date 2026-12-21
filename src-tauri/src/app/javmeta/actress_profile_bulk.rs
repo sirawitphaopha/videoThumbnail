@@ -84,7 +84,7 @@ pub(crate) fn step_of(raw: &str, today: &str) -> Result<ProfileStep, String> {
         );
     }
     if let Some(mut p) = parse_profile(&page.html) {
-        p.url = page.url.clone();
+        p.url.clone_from(&page.url);
         p.photo = page.photo;
         p.at = today.to_string();
         return Ok(ProfileStep {
@@ -111,8 +111,12 @@ pub(crate) fn step_of(raw: &str, today: &str) -> Result<ProfileStep, String> {
 
 /// อ่านหน้า minnano-av ที่เปิดอยู่ในหน้าต่างเว็บหนึ่งขั้น ไม่บันทึก
 #[tauri::command]
-pub async fn jav_actress_profile_step(app: AppHandle, want: String) -> Result<ProfileStep, String> {
-    let raw = super::webview::eval_for_title(&app, &step_js(&want)).await?;
+pub async fn jav_actress_profile_step(
+    app: AppHandle,
+    want: String,
+    tab: Option<String>,
+) -> Result<ProfileStep, String> {
+    let raw = super::webview::eval_for_title(&app, tab.as_deref(), &step_js(&want)).await?;
     step_of(&raw, &crate::app::actlog::now_local().ymd())
 }
 

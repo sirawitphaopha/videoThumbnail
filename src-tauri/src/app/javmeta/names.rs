@@ -51,7 +51,7 @@ pub(crate) fn split_from_title(list: &mut [Actress], title_en: &str) {
         }
         if let Some(s) = super::names_split::spaced_from_text(&a.romaji, title_en) {
             if a.name.trim().eq_ignore_ascii_case(a.romaji.trim()) || a.name.trim().is_empty() {
-                a.name = s.clone();
+                a.name.clone_from(&s);
             }
             a.romaji = s;
         }

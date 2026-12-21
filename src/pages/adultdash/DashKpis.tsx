@@ -7,11 +7,12 @@ import { debutAge, type DashActress, type summary } from "../../lib/actressStats
 function Count({ to, digits = 0 }: { to: number; digits?: number }) {
   const [shown, setShown] = useState(0);
   const from = useRef(0);
+  // ลดการเคลื่อนไหว ขึ้นค่าจริงตอนวาดเลย ไม่ตั้งค่าใน effect (oxlint set-state-in-effect · BUGS ข้อ 970)
+  const [still] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
     const start = from.current;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (still) {
       from.current = to;
-      setShown(to);
       return;
     }
     const t0 = performance.now();
@@ -25,8 +26,12 @@ function Count({ to, digits = 0 }: { to: number; digits?: number }) {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [to]);
-  return <>{shown.toLocaleString("th-TH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}</>;
+  }, [to, still]);
+  return (
+    <>
+      {(still ? to : shown).toLocaleString("th-TH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}
+    </>
+  );
 }
 
 type Sum = ReturnType<typeof summary>;

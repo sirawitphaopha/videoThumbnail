@@ -62,6 +62,7 @@ impl Default for Settings {
             jav_cover_folders: vec![],
             jav_field_priority: Default::default(),
             jav_fill_missing: true,
+            jav_web_tab_per_job: true,
             jav_name_reader: "ts1".into(),
             jav_actor_thumbs: true,
             jav_hires_covers: true,

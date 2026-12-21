@@ -15,7 +15,24 @@
 //   25 หนังที่อยู่ยาวเกิน 260 ตัวอักษรเปิดดูได้  26 หนังที่อยู่ยาวเปิดในหน้าเสียงและซับได้
 //   28 ปกหนังผู้ใหญ่ที่ครอปให้เองคงสัดส่วนจริง เลือกตัดขอบ 2 : 3 ได้ ปกนอนเดิมอยู่ (BUGS ข้อ 694)
 // แบ่งเป็นส่วนในโฟลเดอร์ check-audit-684-live/ (BUGS ข้อ 936) head · part-1 · ไฟล์หลักคงบล็อกเดิมแล้วเรียกเนื้อทีละส่วน
-import { DIR, INAPP, MOV, check, esc, existsSync, folders0, id, inv, js, orient0, results, rmSync, scanned, sleep, tryInv } from "./check-audit-684-live/head.mjs";
+import {
+  DIR,
+  INAPP,
+  MOV,
+  check,
+  esc,
+  existsSync,
+  folders0,
+  id,
+  inv,
+  js,
+  orient0,
+  results,
+  rmSync,
+  scanned,
+  sleep,
+  tryInv,
+} from "./check-audit-684-live/head.mjs";
 
 try {
   await import("./check-audit-684-live/part-1.mjs");

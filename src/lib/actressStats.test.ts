@@ -1,6 +1,16 @@
 /* ตัวคำนวณสถิติของหน้าแดชบอร์ดนักแสดง (BUGS ข้อ 944) */
 import { expect, it } from "vitest";
-import { activeSpan, ageAt, averageBody, bins, byLabel, CUPS, debutAge, summary, type DashActress } from "./actressStats";
+import {
+  activeSpan,
+  ageAt,
+  averageBody,
+  bins,
+  byLabel,
+  CUPS,
+  debutAge,
+  summary,
+  type DashActress,
+} from "./actressStats";
 import { prefOf } from "../pages/adultdash/JapanMap";
 
 const a = (x: Partial<DashActress>): DashActress => ({ kanji: "A", movies: 1, ...x });
@@ -25,7 +35,12 @@ it("ช่วงที่เล่น หลายช่วงเอาต้น
 });
 
 it("นับเป็นช่วง บอกคนที่ไม่มีค่า", () => {
-  const b = bins([a({ height: 158 }), a({ height: 161 }), a({ height: 0 })], (x) => (x.height ? x.height : null), 5, " cm");
+  const b = bins(
+    [a({ height: 158 }), a({ height: 161 }), a({ height: 0 })],
+    (x) => (x.height ? x.height : null),
+    5,
+    " cm",
+  );
   expect(b.labels).toEqual(["155–159 cm", "160–164 cm"]);
   expect(b.groups.map((g) => g.length)).toEqual([1, 1]);
   expect(b.missing).toBe(1);

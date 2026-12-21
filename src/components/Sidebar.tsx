@@ -1,12 +1,49 @@
 /* เมนูซ้าย กาง 200 · ย่อ 64 เหลือไอคอน (ต้นแบบบรรทัด 460–489 · web-craft 6.22 ③)
    ย่ออยู่ ชี้ไอคอนแล้วขึ้นกล่องชื่อเมนูข้างไอคอนทางขวา ไม่บังเมนูอื่น · เลขนับกลายเป็นจุดชมพูที่มุมไอคอน
    ค่าย่อกางจำไว้ในการตั้งค่า (sidebarCollapsed) เปิดครั้งหน้ายังเหมือนเดิม */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { appVersion as shownVersion } from "../lib/appVersion";
 /** เลขรุ่นบนจอ · ไฟล์ตั้งค่าของ npm cargo tauri บังคับเลขสามหลัก รุ่นย่อยจึงเก็บเป็น 0.10.1-1 แล้วแสดงเป็น 0.10.1.1 ตามที่พี่กันเรียก (BUGS ข้อ 153 · 22 พ.ย. 2569) */
-import { IcAdult, IcClock, IcDash, IcFrames, IcGallery, IcLike, IcWatch, IcBitrate, IcBrand, IcCheck, IcCollapse, IcGraph, IcInfo, IcLink, IcMix, IcSubtitle, IcPoster, IcSettings, IcShelf } from "./icons";
+import {
+  IcAdult,
+  IcClock,
+  IcDash,
+  IcFrames,
+  IcGallery,
+  IcLike,
+  IcWatch,
+  IcBitrate,
+  IcBrand,
+  IcCheck,
+  IcCollapse,
+  IcGraph,
+  IcInfo,
+  IcLink,
+  IcMix,
+  IcSubtitle,
+  IcPoster,
+  IcSettings,
+  IcShelf,
+} from "./icons";
 
-export type Page = "shelf" | "adult" | "recent" | "actresses" | "dashboard" | "watch" | "framegrab" | "gallery" | "poster" | "link" | "av" | "subtitle" | "check" | "graph" | "bitrate" | "mediainfo" | "settings";
+export type Page =
+  | "shelf"
+  | "adult"
+  | "recent"
+  | "actresses"
+  | "dashboard"
+  | "watch"
+  | "framegrab"
+  | "gallery"
+  | "poster"
+  | "link"
+  | "av"
+  | "subtitle"
+  | "check"
+  | "graph"
+  | "bitrate"
+  | "mediainfo"
+  | "settings";
 
 /** en คำอังกฤษคำเดียวใต้ไอคอนตอนเมนูพับ (BUGS ข้อ 116 พี่กันสั่ง "เพิ่มคำภาษษอังกิดตัวเล็กๆ ใต้ icon ที เเค่ 1 คำ") */
 type Item = { id: Page; label: string; en: string; icon: React.ReactNode; count?: number; tip?: string };
@@ -28,17 +65,36 @@ type Props = {
   foot?: { folders: number; totalSize: string } | null;
 };
 
-export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shelfCount, adultCount, recentCount, actressCount, checkCount, linkCount, foot }: Props) {
+export default function Sidebar({
+  page,
+  onPage,
+  collapsed: saved,
+  onToggle,
+  shelfCount,
+  adultCount,
+  recentCount,
+  actressCount,
+  checkCount,
+  linkCount,
+  foot,
+}: Props) {
   // กดย่อขยายแล้วเปลี่ยนเฉพาะแถบเมนู ไม่ให้โปรแกรมหลักวาดใหม่ทุกหน้าระหว่างเมนูเลื่อน บันทึกค่าตั้งหลังเลื่อนจบ 320 ms
   // (BUGS ข้อ 203.67 "ตอนกดยุบขยายมัน lag มากๆ" เดิมทุกหน้าที่เปิดค้างวาดใหม่สามรอบระหว่างเลื่อน เฟรมช้าสุด 150 ถึง 267 ms)
   const [collapsed, setCollapsed] = useState(saved);
-  useEffect(() => { setCollapsed(saved); }, [saved]);
+  // ค่าตั้งเปลี่ยนจากที่อื่น ตามค่านั้นตอนวาด ไม่ต้องรอ effect วาดซ้ำอีกรอบ (oxlint set-state-in-effect · BUGS ข้อ 970)
+  const [prevSaved, setPrevSaved] = useState(saved);
+  if (saved !== prevSaved) {
+    setPrevSaved(saved);
+    setCollapsed(saved);
+  }
   const saveT = useRef(0);
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);
     window.clearTimeout(saveT.current);
-    saveT.current = window.setTimeout(() => { void Promise.resolve(onToggle(next)).catch(() => setCollapsed(saved)); }, 320);
+    saveT.current = window.setTimeout(() => {
+      void Promise.resolve(onToggle(next)).catch(() => setCollapsed(saved));
+    }, 320);
   };
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
 
@@ -58,7 +114,11 @@ export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shel
     { id: "poster", label: "ใส่โปสเตอร์", en: "Poster", icon: <IcPoster /> },
     // หน้าจับคู่ปก ต่อจากใส่โปสเตอร์ (พี่กันเคาะ *"แยกหน้า"* · มอคอัป docs/mockups/poster-link.html)
     {
-      id: "link", label: "จับคู่ปก", en: "Link", icon: <IcLink />, count: linkCount || undefined,
+      id: "link",
+      label: "จับคู่ปก",
+      en: "Link",
+      icon: <IcLink />,
+      count: linkCount || undefined,
       tip: linkCount ? `จับคู่ปก มีคู่รอยืนยัน ${linkCount} คู่` : undefined,
     },
     // หน้าเสียงและซับ ต่อจากใส่โปสเตอร์ (มอคอัป docs/mockups/audio-merge.html · แผนเสียงและซับ ขั้น 2)
@@ -66,7 +126,11 @@ export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shel
     // หน้าซับไตเติล ไว้รอ งานเต็มอยู่ ROADMAP (BUGS ข้อ 101 พี่กันสั่ง 13 พ.ย. 2569 "สร้าเมนู ซับไตเติลไว้รอด้วย")
     { id: "subtitle", label: "ซับไตเติล", en: "Subtitle", icon: <IcSubtitle /> },
     {
-      id: "check", label: "ตรวจไฟล์", en: "Check", icon: <IcCheck />, count: checkCount || undefined,
+      id: "check",
+      label: "ตรวจไฟล์",
+      en: "Check",
+      icon: <IcCheck />,
+      count: checkCount || undefined,
       tip: checkCount ? `ตรวจไฟล์ มี ${checkCount} เรื่องที่ควรตรวจ` : undefined,
     },
     { id: "graph", label: "กราฟเสียง", en: "Audio", icon: <IcGraph /> },
@@ -87,55 +151,69 @@ export default function Sidebar({ page, onPage, collapsed: saved, onToggle, shel
   return (
     /* กรอบนอกเปลี่ยนความกว้างทันที เนื้อหาจัดแถวครั้งเดียวตอนกด · แถบเมนูข้างในค่อย ๆ เลื่อนทับ */
     <div className={"sidewrap" + (collapsed ? " mini" : "")}>
-    <aside className={"side" + (collapsed ? " mini-nav" : "")} data-navbar role="navigation" aria-label="เมนูหลัก">
-      <div className="brand"><IcBrand /><span className="navtxt">Medikammer</span></div>
-      {/* รายการเมนูเลื่อนได้ในตัวเมื่อหน้าต่างเตี้ย ส่วนท้าย (พื้นที่ ปุ่มย่อเมนู เลขรุ่น) ตรึงล่างไม่โดนตัด (BUGS ข้อ 203.66) */}
-      <div className="navlist" data-navlist>
-      {items.map((it) => (
+      <aside className={"side" + (collapsed ? " mini-nav" : "")} data-navbar role="navigation" aria-label="เมนูหลัก">
+        <div className="brand">
+          <IcBrand />
+          <span className="navtxt">Medikammer</span>
+        </div>
+        {/* รายการเมนูเลื่อนได้ในตัวเมื่อหน้าต่างเตี้ย ส่วนท้าย (พื้นที่ ปุ่มย่อเมนู เลขรุ่น) ตรึงล่างไม่โดนตัด (BUGS ข้อ 203.66) */}
+        <div className="navlist" data-navlist>
+          {items.map((it) => (
+            <button
+              key={it.id}
+              type="button"
+              className={"nav" + (page === it.id ? " on" : "")}
+              aria-current={page === it.id ? "page" : undefined}
+              aria-label={it.tip ?? it.label}
+              onClick={() => onPage(it.id)}
+              onMouseEnter={(e) => showTip(e, it.tip ?? it.label)}
+              onMouseLeave={hideTip}
+              onFocus={(e) => showTip(e, it.tip ?? it.label)}
+              onBlur={hideTip}
+            >
+              {it.icon}
+              <span className="navtxt">{it.label}</span>
+              <span className="naven" aria-hidden="true">
+                {it.en}
+              </span>
+              {it.count != null && <span className="count">{it.count}</span>}
+            </button>
+          ))}
+        </div>
+        {foot && (
+          <div className="foot">
+            โฟลเดอร์หนัง {foot.folders} โฟลเดอร์
+            <br />
+            ใช้พื้นที่รวม <span className="nw">{foot.totalSize}</span>
+          </div>
+        )}
         <button
-          key={it.id}
           type="button"
-          className={"nav" + (page === it.id ? " on" : "")}
-          aria-current={page === it.id ? "page" : undefined}
-          aria-label={it.tip ?? it.label}
-          onClick={() => onPage(it.id)}
-          onMouseEnter={(e) => showTip(e, it.tip ?? it.label)}
+          className="nav navtoggle"
+          aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
+          aria-expanded={!collapsed}
+          onClick={() => {
+            hideTip();
+            toggle();
+          }}
+          onMouseEnter={(e) => showTip(e, "ขยายเมนู")}
           onMouseLeave={hideTip}
-          onFocus={(e) => showTip(e, it.tip ?? it.label)}
-          onBlur={hideTip}
         >
-          {it.icon}
-          <span className="navtxt">{it.label}</span>
-          <span className="naven" aria-hidden="true">{it.en}</span>
-          {it.count != null && <span className="count">{it.count}</span>}
+          <IcCollapse />
+          <span className="navtxt">{collapsed ? "ขยายเมนู" : "ย่อเมนู"}</span>
+          <span className="naven" aria-hidden="true">
+            Expand
+          </span>
         </button>
-      ))}
-      </div>
-      {foot && (
-        <div className="foot">
-          โฟลเดอร์หนัง {foot.folders} โฟลเดอร์<br />ใช้พื้นที่รวม <span className="nw">{foot.totalSize}</span>
+        <div className="navver" title={"Medikammer รุ่น " + shownVersion} data-version>
+          v{shownVersion}
         </div>
-      )}
-      <button
-        type="button"
-        className="nav navtoggle"
-        aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"}
-        aria-expanded={!collapsed}
-        onClick={() => { hideTip(); toggle(); }}
-        onMouseEnter={(e) => showTip(e, "ขยายเมนู")}
-        onMouseLeave={hideTip}
-      >
-        <IcCollapse />
-        <span className="navtxt">{collapsed ? "ขยายเมนู" : "ย่อเมนู"}</span>
-        <span className="naven" aria-hidden="true">Expand</span>
-      </button>
-      <div className="navver" title={"Medikammer รุ่น " + shownVersion} data-version>v{shownVersion}</div>
-      {tip && (
-        <div className="navtip" role="tooltip" style={{ left: tip.x, top: tip.y, translate: "0 -50%" }}>
-          {tip.text}
-        </div>
-      )}
-    </aside>
+        {tip && (
+          <div className="navtip" role="tooltip" style={{ left: tip.x, top: tip.y, translate: "0 -50%" }}>
+            {tip.text}
+          </div>
+        )}
+      </aside>
     </div>
   );
 }

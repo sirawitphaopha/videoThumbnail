@@ -10,12 +10,13 @@ use tauri::AppHandle;
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 
-use super::{names, Actress, JavMeta};
+use super::{Actress, JavMeta, names};
 
 // หน้าต่างเว็บเป็นแบบเบราว์เซอร์ แถบบนกับหลายแท็บ อยู่ browser.rs (BUGS ข้อ 394.6)
 use super::browser;
 // สคริปต์ที่ฝังในหน้าเว็บ (ลากกรอบ บล็อกโฆษณา อ่านทั้งหน้า) แยกไป webview_js.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 430)
 use super::webview_js::{GRAB_JS, REGION_JS, REGION_PREFIX, TITLE_PREFIX};
+use super::webview_title as titles;
 
 #[derive(Default)]
 struct WebTarget {
@@ -25,30 +26,36 @@ struct WebTarget {
 }
 
 static WEB_TARGET: Mutex<Option<WebTarget>> = Mutex::new(None);
-/// ชื่อหน้าเว็บล่าสุด (document.title) ทางส่งข้อมูลจากสคริปต์ในหน้าเว็บกลับมา
-/// เดิมอ่านด้วย w.title() ซึ่งคืนชื่อหน้าต่าง Medikammer · รหัส ไม่ใช่ชื่อหน้าเว็บ อ่านทั้งหน้ากับลากกรอบจึงไม่เคยได้ผล (BUGS ข้อ 394.2)
-static DOC_TITLE: Mutex<String> = Mutex::new(String::new());
+/// แท็บที่กำลังลากกรอบ ผลลากกรอบอ่านจากแท็บนี้แม้ผู้ใช้สลับแท็บระหว่างลาก (BUGS ข้อ 968)
+static REGION_TAB: Mutex<String> = Mutex::new(String::new());
 
 /// เว็บที่เปิดจากรหัสล่าสุด ใช้ล็อกโดเมนของหน้าต่างเว็บ
 pub(super) fn base_host() -> String {
-    WEB_TARGET.lock_or_recover().as_ref().map(|t| t.base_host.clone()).unwrap_or_default()
+    WEB_TARGET
+        .lock_or_recover()
+        .as_ref()
+        .map(|t| t.base_host.clone())
+        .unwrap_or_default()
 }
 
 /// รันสคริปต์ในแท็บที่เลือกของหน้าต่างเว็บ สคริปต์ตั้ง document.title เป็น TITLE_PREFIX ตามด้วยผล แล้วรอผลไม่เกิน 3 วินาที
 /// ใช้ทางเดียวกับปุ่มอ่านทั้งหน้า (ประวัตินักแสดงจาก minnano-av BUGS ข้อ 584.94)
-pub(super) async fn eval_for_title(app: &AppHandle, js: &str) -> Result<String, String> {
-    let w = browser::active(app).ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ".to_string())?;
-    DOC_TITLE.lock_or_recover().clear();
-    w.eval(js).map_err(|e| format!("อ่านข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
-    let got: Option<String> = tauri::async_runtime::spawn_blocking(|| {
+pub(super) async fn eval_for_title(
+    app: &AppHandle,
+    tab: Option<&str>,
+    js: &str,
+) -> Result<String, String> {
+    // tab คืองานที่ขออ่าน แท็บของงานนั้น ไม่บอกอ่านแท็บที่เลือกอยู่ (BUGS ข้อ 968)
+    let w = browser::tab_for(app, tab).ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ".to_string())?;
+    let label = w.label().to_string();
+    titles::clear(&label);
+    w.eval(js)
+        .map_err(|e| format!("อ่านข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
+    let got: Option<String> = tauri::async_runtime::spawn_blocking(move || {
         let deadline = Instant::now() + Duration::from_secs(3);
         while Instant::now() < deadline {
-            {
-                let mut g = DOC_TITLE.lock_or_recover();
-                if g.starts_with(TITLE_PREFIX) {
-                    let t = std::mem::take(&mut *g);
-                    return t.strip_prefix(TITLE_PREFIX).map(str::to_string);
-                }
+            if let Some(t) = titles::take(&label, TITLE_PREFIX) {
+                return Some(t);
             }
             std::thread::sleep(Duration::from_millis(80));
         }
@@ -57,11 +64,6 @@ pub(super) async fn eval_for_title(app: &AppHandle, js: &str) -> Result<String, 
     .await
     .map_err(|e| e.to_string())?;
     got.ok_or_else(|| "อ่านข้อมูลไม่ทัน รอหน้าเว็บโหลดเสร็จแล้วกดอีกครั้ง".to_string())
-}
-
-/// ชื่อหน้าเว็บของแท็บที่เลือก (browser.rs ส่งมา)
-pub(super) fn set_doc_title(t: String) {
-    *DOC_TITLE.lock_or_recover() = t;
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -90,7 +92,13 @@ pub(super) fn site_url(site: &str, code: &str) -> Result<(String, &'static str),
         if n.is_empty() {
             return Err("กรุณาระบุชื่อนักแสดงก่อนเปิดเว็บ".into());
         }
-        return Ok((format!("https://www.minnano-av.com/search_result.php?search_scope=actress&search_word={}", super::fetch::url_part(n)), "minnano-av.com"));
+        return Ok((
+            format!(
+                "https://www.minnano-av.com/search_result.php?search_scope=actress&search_word={}",
+                super::fetch::url_part(n)
+            ),
+            "minnano-av.com",
+        ));
     }
     let c = code.trim().to_ascii_uppercase();
     if c.is_empty() {
@@ -100,8 +108,14 @@ pub(super) fn site_url(site: &str, code: &str) -> Result<(String, &'static str),
     let c = super::fetch::url_part(&c);
     match site {
         "javbus" => Ok((format!("https://www.javbus.com/{c}"), "javbus.com")),
-        "javlibrary" => Ok((format!("https://www.javlibrary.com/en/vl_searchbyid.php?keyword={c}"), "javlibrary.com")),
-        "javdb" => Ok((format!("https://javdb.com/search?q={c}&f=all&locale=en"), "javdb.com")),
+        "javlibrary" => Ok((
+            format!("https://www.javlibrary.com/en/vl_searchbyid.php?keyword={c}"),
+            "javlibrary.com",
+        )),
+        "javdb" => Ok((
+            format!("https://javdb.com/search?q={c}&f=all&locale=en"),
+            "javdb.com",
+        )),
         _ => Err("ไม่รู้จักเว็บที่เลือก".into()),
     }
 }
@@ -115,9 +129,7 @@ pub async fn jav_web_open(
     movie_id: String,
 ) -> Result<(), String> {
     let (url_str, base_host) = site_url(&site, &code)?;
-    let parsed_url: tauri::Url = url_str
-        .parse()
-        .map_err(|e| format!("ลิงก์เว็บไม่ถูกต้อง {e}"))?;
+    let parsed_url: tauri::Url = url_str.parse().map_err(|e| format!("ลิงก์เว็บไม่ถูกต้อง {e}"))?;
 
     {
         let mut g = WEB_TARGET.lock_or_recover();
@@ -130,7 +142,14 @@ pub async fn jav_web_open(
     browser::allow_host(base_host);
 
     // หน้าต่างเบราว์เซอร์ แท็บที่เลือกไปหน้านี้ ยังไม่เปิดก็สร้างพร้อมแถบบน (BUGS ข้อ 394.6)
-    browser::open(&app, parsed_url, &format!("Medikammer {}", code.trim().to_ascii_uppercase())).await
+    // งานของเว็บนี้ใช้แท็บของตัวเองเมื่อเปิดค่าตั้งแยกแท็บ (BUGS ข้อ 968)
+    browser::open(
+        &app,
+        parsed_url,
+        &format!("Medikammer {}", code.trim().to_ascii_uppercase()),
+        &site,
+    )
+    .await
 }
 
 /// อ่านข้อมูลหนังจากหน้าที่เปิดอยู่ในหน้าต่าง WebView2 แล้วส่งกลับให้หน้าจอตรวจก่อนบันทึก (BUGS ข้อ 638)
@@ -139,33 +158,13 @@ pub async fn jav_web_grab(
     app: AppHandle,
     movie_id: Option<String>,
     code: Option<String>,
+    tab: Option<String>,
 ) -> Result<JavMeta, String> {
-    let w = browser::active(&app)
-        .ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ กด “เปิดหน้าต่างเว็บ” ก่อน".to_string())?;
-
-    DOC_TITLE.lock_or_recover().clear();
-    w.eval(GRAB_JS)
-        .map_err(|e| format!("อ่านข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
-
-    // รอบนเธรดแยก ไม่บล็อกเธรด async · เจอแล้วดึงค่าออก ไม่ค้างในหน่วยความจำ (Gemini ชี้ BUGS ข้อ 538)
-    let raw_json: Option<String> = tauri::async_runtime::spawn_blocking(|| {
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while Instant::now() < deadline {
-            {
-                let mut g = DOC_TITLE.lock_or_recover();
-                if g.starts_with(TITLE_PREFIX) {
-                    let t = std::mem::take(&mut *g);
-                    return t.strip_prefix(TITLE_PREFIX).map(str::to_string);
-                }
-            }
-            std::thread::sleep(Duration::from_millis(80));
-        }
-        None
-    })
-    .await
-    .map_err(|e| e.to_string())?;
-
-    let json_str = raw_json.ok_or_else(|| "อ่านข้อมูลไม่ทัน รอหน้าเว็บโหลดเสร็จแล้วกดอีกครั้ง".to_string())?;
+    if browser::tab_for(&app, tab.as_deref()).is_none() {
+        return Err("ยังไม่ได้เปิดหน้าต่างเว็บ กด “เปิดหน้าต่างเว็บ” ก่อน".to_string());
+    }
+    // ทางเดียวกับอ่านประวัติและอ่านทั้งหน้า รอผลบนเธรดแยก อ่านเฉพาะแท็บของงานนี้ (BUGS ข้อ 968)
+    let json_str = eval_for_title(&app, tab.as_deref(), GRAB_JS).await?;
     let p: GrabPayload =
         serde_json::from_str(&json_str).map_err(|e| format!("แปลงข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
 
@@ -177,14 +176,23 @@ pub async fn jav_web_grab(
     // ไม่ส่งมาค่อยใช้ค่ากลางแบบเดิม
     let target = match movie_id.filter(|m| !m.trim().is_empty()) {
         Some(m) => {
-            let c = code.map(|c| c.trim().to_ascii_uppercase()).filter(|c| !c.is_empty());
+            let c = code
+                .map(|c| c.trim().to_ascii_uppercase())
+                .filter(|c| !c.is_empty());
             // ใช้รหัสของหน้าต่างเว็บเฉพาะตอนเป็นเรื่องเดียวกัน ไม่เอารหัสของเรื่องที่เปิดไว้ก่อนมาเทียบ (Gemini ชี้ BUGS ข้อ 538)
-            let fallback = WEB_TARGET.lock_or_recover().as_ref().filter(|t| t.movie_id == m).map(|t| t.code.clone()).unwrap_or_default();
+            let fallback = WEB_TARGET
+                .lock_or_recover()
+                .as_ref()
+                .filter(|t| t.movie_id == m)
+                .map(|t| t.code.clone())
+                .unwrap_or_default();
             (m, c.unwrap_or(fallback))
         }
         None => {
             let g = WEB_TARGET.lock_or_recover();
-            g.as_ref().map(|t| (t.movie_id.clone(), t.code.clone())).unwrap_or_default()
+            g.as_ref()
+                .map(|t| (t.movie_id.clone(), t.code.clone()))
+                .unwrap_or_default()
         }
     };
     if target.0.is_empty() {
@@ -215,13 +223,22 @@ pub async fn jav_web_grab(
         .filter(|s| !s.trim().is_empty())
         .map(|raw| {
             // ชื่อตัดช่องว่าง ชื่ออื่นหาด้วยชื่อเดิมก่อนตัด (Gemini ชี้ BUGS ข้อ 538)
-            let aliases = p.actress_aliases.get(&raw).or_else(|| p.actress_aliases.get(raw.trim())).cloned().unwrap_or_default();
+            let aliases = p
+                .actress_aliases
+                .get(&raw)
+                .or_else(|| p.actress_aliases.get(raw.trim()))
+                .cloned()
+                .unwrap_or_default();
             let name = raw.trim().to_string();
             // ชื่อมีขีดเสียงยาว Satō Shiori ยังเป็นอักษรโรมัน (Gemini ชุดแรก BUGS ข้อ 588.2)
             let is_ascii = super::names_split::fold_macrons(&name).is_ascii();
             Actress {
                 name: name.clone(),
-                romaji: if is_ascii { name.clone() } else { String::new() },
+                romaji: if is_ascii {
+                    name.clone()
+                } else {
+                    String::new()
+                },
                 kanji: if is_ascii { String::new() } else { name },
                 aliases,
                 ..Default::default()
@@ -242,7 +259,11 @@ pub async fn jav_web_grab(
         actresses,
         tags: p.tags,
         cover_url: p.cover_url,
-        source: if p.source.is_empty() { "WebView".into() } else { p.source },
+        source: if p.source.is_empty() {
+            "WebView".into()
+        } else {
+            p.source
+        },
         updated_at: String::new(),
         ..Default::default()
     };
@@ -263,7 +284,12 @@ pub(super) fn code_mismatch(page: &str, want: &str) -> Option<String> {
     if page.is_empty() || want.is_empty() || crate::media::javcode::same_code(page, want) {
         return None;
     }
-    Some(format!("หน้าเว็บนี้เป็นเรื่อง {} ไม่ใช่ {} จึงไม่ได้บันทึก เปิดหน้าของ {} ก่อนแล้วกดอ่านทั้งหน้าอีกครั้ง", page.to_ascii_uppercase(), want.to_ascii_uppercase(), want.to_ascii_uppercase()))
+    Some(format!(
+        "หน้าเว็บนี้เป็นเรื่อง {} ไม่ใช่ {} จึงไม่ได้บันทึก เปิดหน้าของ {} ก่อนแล้วกดอ่านทั้งหน้าอีกครั้ง",
+        page.to_ascii_uppercase(),
+        want.to_ascii_uppercase(),
+        want.to_ascii_uppercase()
+    ))
 }
 
 /// เริ่มโหมดลากกรอบเลือกส่วนบนหน้าต่าง WebView2 (เหมือนแคปภาพ)
@@ -274,7 +300,8 @@ pub async fn jav_web_region_start(app: AppHandle) -> Result<(), String> {
     browser::show(&app);
     let _ = w.set_focus();
     // ล้างค่าที่ค้างจากรอบก่อน ตัวตรวจผลลากกรอบจะได้ไม่อ่านค่าเก่า (Gemini ชี้ BUGS ข้อ 538)
-    DOC_TITLE.lock_or_recover().clear();
+    titles::clear(w.label());
+    *REGION_TAB.lock_or_recover() = w.label().to_string();
     w.eval(REGION_JS)
         .map_err(|e| format!("เริ่มโหมดลากกรอบไม่ได้ {e}"))
 }
@@ -294,17 +321,17 @@ pub struct RegionPick {
 pub fn jav_web_region_poll(app: AppHandle) -> Result<Option<RegionPick>, String> {
     // ปิดหน้าต่างเว็บระหว่างลากกรอบ บอกหน้าจอให้เลิกรอ เดิมรอไม่จบ (Gemini ชุดแรก BUGS ข้อ 588.2)
     if !browser::is_open(&app) {
-        return Ok(Some(RegionPick { cancel: true, ..Default::default() }));
+        return Ok(Some(RegionPick {
+            cancel: true,
+            ..Default::default()
+        }));
     }
-    let t = {
-        let mut g = DOC_TITLE.lock_or_recover();
-        if !g.starts_with(REGION_PREFIX) {
-            return Ok(None);
-        }
-        std::mem::take(&mut *g)
+    let label = REGION_TAB.lock_or_recover().clone();
+    let Some(rest) = titles::take(&label, REGION_PREFIX) else {
+        return Ok(None);
     };
-    let rest = t.strip_prefix(REGION_PREFIX).unwrap_or_default();
-    let pick: RegionPick = serde_json::from_str(rest).map_err(|e| format!("อ่านผลลากกรอบไม่ได้ {e}"))?;
+    let pick: RegionPick =
+        serde_json::from_str(&rest).map_err(|e| format!("อ่านผลลากกรอบไม่ได้ {e}"))?;
     Ok(Some(pick))
 }
 
@@ -335,7 +362,9 @@ pub async fn jav_web_clear_profile(app: AppHandle) -> Result<(), String> {
                 Err(e) => e,
             };
             if Instant::now() >= deadline {
-                return Err(format!("ล้างคุกกี้ไม่สำเร็จ โปรแกรมเว็บยังใช้ไฟล์อยู่ ปิดโปรแกรมแล้วเปิดใหม่ แล้วกดล้างอีกครั้ง ({err})"));
+                return Err(format!(
+                    "ล้างคุกกี้ไม่สำเร็จ โปรแกรมเว็บยังใช้ไฟล์อยู่ ปิดโปรแกรมแล้วเปิดใหม่ แล้วกดล้างอีกครั้ง ({err})"
+                ));
             }
             std::thread::sleep(Duration::from_millis(250));
         }

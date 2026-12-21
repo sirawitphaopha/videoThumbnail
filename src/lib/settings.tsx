@@ -32,6 +32,16 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
         if (!live) return;
         setSettings(settings);
         warnLoaded(loadedFrom, recoveredFolders ?? 0, toast);
+        // ค่าตั้งแท็กจากชุดตั้งต้นรุ่นเก่า อัปเกรดเป็นรุ่นใหม่ครั้งเดียวตอนโหลด คงแท็กที่สร้างเอง ใส่เอง ซ่อนเฉพาะเรื่อง (BUGS ข้อ 584.158 · tagGroups.ts upgradeTags)
+        // เดิมทำใน effect ที่ตามค่าตั้ง ย้ายมาตอนโหลด ไม่ตั้งค่าใน effect (oxlint set-state-in-effect · BUGS ข้อ 970)
+        const jt = settings.javTags;
+        if (jt && (jt.seedVer ?? 1) < SEED_VER)
+          api
+            .setSettings({ javTags: upgradeTags(jt, tagSeed as TagGroup[]) })
+            .then((next) => {
+              if (live) setSettings((old) => keepSame(old, next));
+            })
+            .catch((e) => toast({ kind: "bad", title: "บันทึกการตั้งค่าไม่สำเร็จ", detail: String(e) }));
       })
       .catch((e) => {
         if (live) toast({ kind: "bad", title: "อ่านการตั้งค่าไม่สำเร็จ", detail: String(e) });
@@ -91,13 +101,6 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
     },
     [toast],
   );
-
-  // ค่าตั้งแท็กจากชุดตั้งต้นรุ่นเก่า อัปเกรดเป็นรุ่นใหม่ครั้งเดียว คงแท็กที่สร้างเอง ใส่เอง ซ่อนเฉพาะเรื่อง (BUGS ข้อ 584.158 · tagGroups.ts upgradeTags)
-  const jt = settings?.javTags;
-  useEffect(() => {
-    if (!jt || (jt.seedVer ?? 1) >= SEED_VER) return;
-    void update({ javTags: upgradeTags(jt, tagSeed as TagGroup[]) });
-  }, [jt, update]);
 
   // ค่าเดิมต้องเป็นชิ้นเดิม ไม่งั้นทุกที่ที่อ่านค่าตั้งคิดใหม่ทั้งที่ไม่มีอะไรเปลี่ยน (BUGS ข้อ 693.2)
   const value = useMemo(() => ({ settings, update }), [settings, update]);

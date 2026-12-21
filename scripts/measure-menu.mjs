@@ -164,7 +164,7 @@ try {
 }
 
 const S = summarize(rows);
-for (const set of [...new Set(S.map((r) => r.set))]) {
+for (const set of new Set(S.map((r) => r.set))) {
   const g = S.filter((r) => r.set === set);
   console.log(
     `\n${set}  ${g.length} การกด · ขึ้นจอเฉลี่ย ${avg(g.map((r) => r.show)).toFixed(0)} ms · นิ่งเฉลี่ย ${avg(g.map((r) => r.done)).toFixed(0)} ms`,

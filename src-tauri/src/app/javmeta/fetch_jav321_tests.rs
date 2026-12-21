@@ -9,15 +9,27 @@ fn jav321_fields() {
     let m = parse_jav321(PAGE, "m5", "ABC-001").unwrap_or_default();
     assert_eq!(m.code, "ABC-001");
     assert_eq!(m.title_orig, "題名の例");
-    assert_eq!(m.actresses.iter().map(|a| a.kanji.as_str()).collect::<Vec<_>>(), vec!["女優A", "女優B"]);
-    assert_eq!(m.actresses[0].thumb, "https://pics.dmm.co.jp/mono/actjpgs/joyu_a.jpg");
+    assert_eq!(
+        m.actresses
+            .iter()
+            .map(|a| a.kanji.as_str())
+            .collect::<Vec<_>>(),
+        vec!["女優A", "女優B"]
+    );
+    assert_eq!(
+        m.actresses[0].thumb,
+        "https://pics.dmm.co.jp/mono/actjpgs/joyu_a.jpg"
+    );
     assert_eq!(m.actresses[1].thumb, "");
     assert_eq!(m.studio, "メーカー例");
     assert_eq!(m.tags, vec!["ジャンル一", "ジャンル二"]);
     assert_eq!(m.release_date, "2021-02-19");
     assert_eq!(m.runtime, "147");
     assert_eq!(m.rating, "9.0");
-    assert_eq!(m.cover_url, "https://pics.dmm.co.jp/digital/video/abc00001/abc00001pl.jpg");
+    assert_eq!(
+        m.cover_url,
+        "https://pics.dmm.co.jp/digital/video/abc00001/abc00001pl.jpg"
+    );
     assert_eq!(m.plot, "これは説明の文章で二十文字を超える長さがあります。");
     assert_eq!(m.source, "Jav321");
     assert!(parse_jav321("<html>no result</html>", "m5", "ABC-001").is_err());
@@ -28,15 +40,43 @@ fn jav321_fields() {
 fn jav321_no_video_and_loose_markup() {
     let page = PAGE
         .replace("</video>", "")
-        .replace("<div class=\"col-md-3\"><img", "<div class=\"col-md-3\">\n  <img")
+        .replace(
+            "<div class=\"col-md-3\"><img",
+            "<div class=\"col-md-3\">\n  <img",
+        )
         .replace("2021-02-19", "2021/02/19");
     let m = parse_jav321(&page, "m5", "ABC-001").unwrap_or_default();
-    assert_eq!(m.plot, "これは説明の文章で二十文字を超える長さがあります。", "ไม่มีวิดีโอยังได้เรื่องย่อ");
-    assert_eq!(m.cover_url, "https://pics.dmm.co.jp/digital/video/abc00001/abc00001pl.jpg");
+    assert_eq!(
+        m.plot, "これは説明の文章で二十文字を超える長さがあります。",
+        "ไม่มีวิดีโอยังได้เรื่องย่อ"
+    );
+    assert_eq!(
+        m.cover_url,
+        "https://pics.dmm.co.jp/digital/video/abc00001/abc00001pl.jpg"
+    );
     assert_eq!(m.release_date, "2021-02-19");
     let plain = r#"<div class="col-md-9"><b>品番</b>: ABC-002<br><b>出演者</b>：女優C<br></div>"#;
     let p = parse_jav321(plain, "m6", "ABC-002").unwrap_or_default();
-    assert_eq!(p.actresses.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), vec!["女優C"]);
+    assert_eq!(
+        p.actresses
+            .iter()
+            .map(|a| a.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["女優C"]
+    );
     let dash = r#"<div class="col-md-9"><b>品番</b>: ABC-003<br><b>出演者</b>: ----<br></div>"#;
-    assert!(parse_jav321(dash, "m7", "ABC-003").unwrap_or_default().actresses.is_empty());
+    assert!(
+        parse_jav321(dash, "m7", "ABC-003")
+            .unwrap_or_default()
+            .actresses
+            .is_empty()
+    );
+}
+
+/// เลขนักแสดง DMM จากลิงก์ /star/<เลข>/1 ของแต่ละชื่อ (BUGS ข้อ 966)
+#[test]
+fn jav321_keeps_dmm_id() {
+    let m = parse_jav321(PAGE, "m5", "ABC-001").unwrap_or_default();
+    let ids: Vec<u64> = m.actresses.iter().map(|a| a.dmm_id).collect();
+    assert_eq!(ids, vec![1, 2]);
 }

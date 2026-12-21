@@ -182,8 +182,10 @@ export type Actress = {
   kunrei?: string;
   /** ลิงก์รูปนักแสดงจากเว็บ เขียนลง .nfo (AUDIT-2026-12-12 ข้อ 70) */
   thumb?: string;
-  /** คำอ่านคานะจาก FANZA (BUGS ข้อ 941) */
+  /** คำอ่านคานะ FANZA r18.dev libredmm ให้มา (BUGS ข้อ 941 966) */
   kana?: string;
+  /** เลขประจำตัวนักแสดงของ DMM คนเดียวกันทุกเว็บ ใช้จับคู่ข้ามเว็บ 0 คือเว็บไม่ได้ให้ (BUGS ข้อ 966) */
+  dmmId?: number;
 };
 
 export type JavMeta = {

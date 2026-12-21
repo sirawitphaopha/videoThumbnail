@@ -2,7 +2,7 @@
 // ใช้: เปิดโปรแกรม (dev-app.ps1 หรือ -Built) แล้ว node scripts/check-audit-ram-real.mjs
 // เปิดไฟล์ D:\dev\tmp\ชั้นเทสแรม\เสียง 7.1.flac (เสียงชมพู 8 ช่อง 10 นาที สร้างด้วย ffmpeg) ผ่านรายการเปิดล่าสุดของหน้ากราฟ
 // ตั้งบันทึกรูปไม่ถามที่เก็บชั่วคราว ลงโฟลเดอร์ทดสอบ แล้วคืนค่าตั้ง graphImg เดิมตอนจบ · วัดแรมของ medikammer.exe ทุก 150 ms ระหว่างบันทึก
-import { existsSync, mkdirSync, rmSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, readdirSync, readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
@@ -97,7 +97,7 @@ const saveOnce = async () => {
   await sleep(400);
   const t0 = Date.now();
   await c.click("[data-graphsave]");
-  const done = await waitFor((n0) => !document.querySelector("[data-graphsave][aria-busy]") && true, 120000, n0);
+  const done = await waitFor(() => !document.querySelector("[data-graphsave][aria-busy]") && true, 120000, n0);
   for (let i = 0; i < 100 && readdirSync(OUT).length <= n0; i++) await sleep(300);
   await sleep(600);
   sp.kill();

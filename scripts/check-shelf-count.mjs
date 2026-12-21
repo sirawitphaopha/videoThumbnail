@@ -10,7 +10,8 @@ const URL = "http://127.0.0.1:1420/docs/mockups/theme-live-app.html";
 let pass = 0,
   fail = 0;
 const check = (name, ok, detail = "") => {
-  ok ? pass++ : fail++;
+  if (ok) pass++;
+  else fail++;
   console.log(`${ok ? "✅" : "❌"} ${name} · ${detail}`);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

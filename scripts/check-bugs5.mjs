@@ -122,7 +122,7 @@ const bandAt = async (fy) => {
   await sleep(150);
   await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y });
   await sleep(500);
-  return q(`return document.querySelector('${G} [data-spektip]')?.innerText.replace(/\s+/g, ' ') ?? ''`);
+  return q(`return document.querySelector('${G} [data-spektip]')?.innerText.replace(/\\s+/g, ' ') ?? ''`);
 };
 const upper = await bandAt(0.3),
   lower = await bandAt(0.75);

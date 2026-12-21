@@ -94,6 +94,8 @@ export type Settings = {
   javFieldPriority?: Record<string, string>;
   /** ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง (ตั้งต้นเปิด) */
   javFillMissing?: boolean;
+  /** แต่ละเว็บมีแท็บของตัวเองในหน้าต่างเว็บ ดึงหลายเว็บพร้อมกันได้ (ตั้งต้นเปิด · BUGS ข้อ 968 · javmeta/browser.rs) */
+  javWebTabPerJob?: boolean;
   /** ตัวแปลงชื่อนักแสดงที่ใช้ตอนดึง ts1 ถึง ts4 หรือ rs1 ถึง rs4 (BUGS ข้อ 954 · lib/nameReaders.ts) */
   javNameReader?: string;
   /** ส่งออก .nfo แล้วโหลดรูปนักแสดงลงโฟลเดอร์ .actors ข้างหนัง (ตั้งต้นเปิด BUGS ข้อ 471.2) */

@@ -2,7 +2,7 @@
 // ใช้: เปิดโปรแกรม (dev-app.ps1 หรือ -Built ที่เป็นรุ่น debug มีคำสั่ง mpv_dev_*) แล้ว node scripts/check-pgs-fx-real.mjs
 // สร้างซับ ASS 1920 × 1080 ยาว 30 วินาที ขึ้นบรรทัดใหม่ทุก 150 ms พร้อม \move \fad \t \blur \k ซ้อนสามชั้น กับหนังสังเคราะห์ 40 วินาที ใน D:\dev\tmp\ชั้นเทสPGS
 // ตั้งโฟลเดอร์หนังชั่วคราวแล้วคืนเดิม · ความดังศูนย์ · ไม่แตะไฟล์หนังจริง
-import { mkdirSync, writeFileSync, existsSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 

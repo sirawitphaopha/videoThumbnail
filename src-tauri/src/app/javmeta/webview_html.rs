@@ -90,11 +90,11 @@ fn parse_part(json: &str, start: usize) -> Result<Part, String> {
 }
 
 /// อ่านทุกท่อนต่อกันจนครบความยาว
-async fn read_parts(app: &AppHandle, len: usize) -> Result<String, String> {
+async fn read_parts(app: &AppHandle, tab: Option<&str>, len: usize) -> Result<String, String> {
     let mut html = String::with_capacity(len);
     let mut at = 0;
     while at < len {
-        let json = eval_for_title(app, &chunk_js(at))
+        let json = eval_for_title(app, tab, &chunk_js(at))
             .await
             .map_err(|e| format!("ท่อนที่ตำแหน่ง {at} จาก {len} {e}"))?;
         let p = parse_part(&json, at)?;
@@ -104,17 +104,17 @@ async fn read_parts(app: &AppHandle, len: usize) -> Result<String, String> {
     Ok(html)
 }
 
-/// หน้าเว็บทั้งหน้าของแท็บที่เลือกในหน้าต่างเว็บ อ่านอย่างเดียว
+/// หน้าเว็บทั้งหน้าของแท็บที่เลือกในหน้าต่างเว็บ อ่านอย่างเดียว · tab คืองานที่ขออ่าน แท็บของงานนั้น (BUGS ข้อ 968)
 #[tauri::command]
-pub async fn jav_web_html(app: AppHandle) -> Result<PageHtml, String> {
+pub async fn jav_web_html(app: AppHandle, tab: Option<String>) -> Result<PageHtml, String> {
     let head = parse_head(
-        &eval_for_title(&app, START_JS)
+        &eval_for_title(&app, tab.as_deref(), START_JS)
             .await
             .map_err(|e| format!("ขั้นเริ่ม {e}"))?,
     )?;
-    let res = read_parts(&app, head.len).await;
+    let res = read_parts(&app, tab.as_deref(), head.len).await;
     // ล้างที่เก็บในหน้าทุกทางออก ล้างไม่ได้ก็ไม่เสียหาย หน้าถัดไปที่เปิดล้างเอง
-    if let Some(w) = super::browser::active(&app) {
+    if let Some(w) = super::browser::tab_for(&app, tab.as_deref()) {
         w.eval(CLEAR_JS).ok();
     }
     Ok(PageHtml {

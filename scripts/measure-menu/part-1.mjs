@@ -47,7 +47,7 @@ if (has("compare")) {
     [a, b] = [process.argv[i + 1], process.argv[i + 2]].map((l) => JSON.parse(readFileSync(fileOf(l), "utf8")));
   const A = summarize(a.rows),
     B = new Map(summarize(b.rows).map((r) => [[r.set, r.where, r.from, r.to].join("|"), r]));
-  for (const set of [...new Set(A.map((r) => r.set))]) {
+  for (const set of new Set(A.map((r) => r.set))) {
     const pair = A.filter((r) => r.set === set)
       .map((r) => [r, B.get([r.set, r.where, r.from, r.to].join("|"))])
       .filter(([, y]) => y);
@@ -151,7 +151,7 @@ if (has("tables")) {
     of("เลือกหนัง").map((r) => [`${r.where} · ${r.to}`, f(r.show), f(r.done), f(r.showMax)]),
   );
   table("ย่อและขยายเมนูซ้าย", ["หน้า", ...H], nums(by(of("ย่อเมนูซ้าย"), "where")));
-  console.log(out.filter((t) => !/\|\n$/.test(t)).join("\n"));
+  console.log(out.filter((t) => !t.endsWith("|\n")).join("\n"));
   process.exit(0);
 }
 

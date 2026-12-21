@@ -68,7 +68,7 @@ const coverPx = (file, fx, fy) => {
   const j = JSON.parse(execFileSync(`${T}/mkvmerge.exe`, ["-J", file]).toString("utf8"));
   const a =
     (j.attachments ?? []).find((x) => x.file_name === "cover.jpg") ??
-    (j.attachments ?? []).find((x) => /^image\//.test(x.content_type));
+    (j.attachments ?? []).find((x) => x.content_type?.startsWith("image/"));
   if (!a) return null;
   const out = `${DIR}\\ปกที่แนบ.jpg`;
   execFileSync(`${T}/mkvextract.exe`, [file, "attachments", `${a.id}:${out}`], { stdio: "ignore" });

@@ -126,7 +126,8 @@ function kanaToHepburn(kana: string): string {
   const s = [...toHira(kana.replace(/\s+/g, ""))];
   let out = "";
   for (let i = 0; i < s.length; i++) {
-    const c = s[i],
+    // i อยู่ในช่วงเสมอ ค่าสำรองไว้ให้ตัวตรวจชนิดแบบเข้มรู้ ผลเหมือนเดิม (BUGS ข้อ 968)
+    const c = s[i] ?? "",
       nx = s[i + 1];
     if (c === "っ") {
       // ตัวซ้ำของพยัญชนะถัดไป ち เป็น tch
@@ -180,22 +181,25 @@ function readingsOf(part: string): string[] {
   return [kanaToHepburn(part), ...(SPELLINGS[toHira(part)] ?? [])];
 }
 
-const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 /** แบ่งตัวอ่านเป็นนามสกุลกับชื่อต้นให้ตรงชื่อสองคำ · คืนจุดแบ่ง ตัวสะกดของสองท่อน และลำดับ order (ตรงลำดับ) หรือ swapped (สลับ) */
 function kanaSplit(kana: string, name: string): { a: string; b: string; how: "order" | "swapped" } | null {
   const w = name.trim().split(/\s+/);
   if (w.length !== 2) return null;
+  // มีสองคำแน่นอนจากบรรทัดบน ค่าสำรองไว้ให้ตัวตรวจชนิดแบบเข้มรู้ (BUGS ข้อ 968)
+  const w0 = w[0] ?? "",
+    w1 = w[1] ?? "";
   const ch = [...kana.replace(/\s+/g, "")];
   const hit = (part: string, word: string) => readingsOf(part).find((r) => looseRomaji(r) === looseRomaji(word));
   for (let i = 1; i < ch.length; i++) {
     const A = ch.slice(0, i).join(""),
       B = ch.slice(i).join("");
-    const a0 = hit(A, w[0]),
-      b1 = hit(B, w[1]);
+    const a0 = hit(A, w0),
+      b1 = hit(B, w1);
     if (a0 && b1) return { a: a0, b: b1, how: "order" };
-    const a1 = hit(A, w[1]),
-      b0 = hit(B, w[0]);
+    const a1 = hit(A, w1),
+      b0 = hit(B, w0);
     if (a1 && b0) return { a: a1, b: b0, how: "swapped" };
   }
   return null;

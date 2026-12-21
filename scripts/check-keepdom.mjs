@@ -12,7 +12,8 @@ const MOVIE = "D:\\หนัง\\ดาวเหนือ (2023).mkv";
 let pass = 0,
   fail = 0;
 const check = (name, ok, detail = "") => {
-  ok ? pass++ : fail++;
+  if (ok) pass++;
+  else fail++;
   console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : " · " + detail}`);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

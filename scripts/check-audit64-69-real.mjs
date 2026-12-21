@@ -136,7 +136,7 @@ try {
   console.log(`   อ่านหนัง ${NM} เรื่องขึ้นชั้น ${((Date.now() - s0) / 1000).toFixed(1)} วินาที`);
   await clearLink();
   const a0 = Date.now();
-  const add = await inv("link_add_images", { paths: [IMG] });
+  await inv("link_add_images", { paths: [IMG] });
   const addMs = Date.now() - a0;
   // ---------- 64 ----------
   const t0 = Date.now();

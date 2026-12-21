@@ -2,9 +2,11 @@
    แบบ Javinizer ที่ตั้งลำดับแหล่งแยกต่อช่อง เช่น ชื่อเรื่องจาก r18.dev นักแสดงจาก JavLibrary ปกจาก FANZA แล้วรวมเป็นเรื่องเดียว
    ฝั่ง Rust src-tauri/src/app/javmeta/merge.rs · รหัสช่องกับชื่อเว็บต้องตรงกับ FIELDS กับ SITES ในไฟล์นั้น */
 import Dropdown from "../../components/Dropdown";
+import InfoTip from "../../components/InfoTip";
 import { Switch } from "../../components/ui";
 import type { Settings } from "../../lib/api";
 import { DEFAULT_READER, NAME_READERS } from "../../lib/nameReaders";
+import { tip } from "../../lib/tips";
 
 export const JAV_FIELDS: [string, string][] = [
   ["title", "ชื่อเรื่อง"],
@@ -44,8 +46,6 @@ export const JAV_SITES = [
 /** เว็บที่ให้แค่ปกความละเอียดสูง (fetch_hires.rs) ไม่อยู่ในรายชื่อเว็บต่อช่อง */
 export const HIRES_SITES = ["XCITY", "av-channel"];
 const AUTO = "";
-/** ความกว้างปุ่มกับดรอปดาวน์ของหน้าคลังหนังผู้ใหญ่ เท่า FIELD_W ใน SetAdult.tsx */
-const FIELD_W = 240;
 
 export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Settings>) => unknown }) {
   const prio = p.s.javFieldPriority ?? {};
@@ -58,7 +58,10 @@ export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Sett
   };
   return (
     <div className="setcard" data-jav-fields>
-      <h3>เลือกเว็บต่อช่องข้อมูล</h3>
+      <h3>
+        เลือกเว็บต่อช่องข้อมูล <InfoTip title="แต่ละเว็บให้ข้อมูลอะไร" tip={tip("SetJavFields.sites")} />{" "}
+        <InfoTip title="แต่ละเว็บค้นยังไง" tip={tip("SetJavFields.search")} />
+      </h3>
       <div className="setrow">
         <div className="lbl">
           <span>ดึงเว็บถัดไปมาเติมช่องที่ยังว่าง</span>
@@ -72,6 +75,18 @@ export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Sett
           label="ดึงเว็บถัดไปมาเติมช่องที่ยังว่าง"
         />
       </div>
+      {/* แต่ละเว็บมีแท็บของตัวเองในหน้าต่างเว็บ ดึง JavLibrary กับค้น minnano-av พร้อมกันได้ (BUGS ข้อ 968 พี่กัน "แก้เลยงั้น เเต่ให้ตั้งในตั้งค่าได้") */}
+      <div className="setrow" data-jav-tab-per-job>
+        <div className="lbl">
+          <span>แยกแท็บตามเว็บในหน้าต่างเว็บ</span>
+          <span className="small">แต่ละเว็บเปิดในแท็บของตัวเอง ดึงหลายเว็บพร้อมกันได้ ปิดไว้คือทุกเว็บใช้แท็บที่เลือกอยู่แท็บเดียวแบบเดิม</span>
+        </div>
+        <Switch
+          on={p.s.javWebTabPerJob ?? true}
+          onChange={(v) => void p.set({ javWebTabPerJob: v })}
+          label="แยกแท็บตามเว็บในหน้าต่างเว็บ"
+        />
+      </div>
       {/* ตัวแปลงชื่อนักแสดงจากคำอ่านคานะ ฝั่ง TS กับ Rust อย่างละสี่รุ่น (BUGS ข้อ 954 พี่กัน "มีปุ่มเลือกที่ตั้งค่า") */}
       <div className="setrow" data-jav-name-reader>
         <div className="lbl">
@@ -81,7 +96,7 @@ export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Sett
           </span>
         </div>
         {/* กว้างเท่าปุ่มกับดรอปดาวน์อื่นในหน้าคลังหนังผู้ใหญ่ (BUGS ข้อ 954.1 พี่กัน "ทำให้ปุ่มมันยาวเท่าตัวอื่นด้วย") */}
-        <div style={{ width: FIELD_W, flex: "none" }}>
+        <div className="setfield">
           <Dropdown
             portal
             fit

@@ -10,6 +10,8 @@ pub mod actress_rename;
 pub mod autocrop;
 pub mod browser;
 pub mod browser_block;
+pub mod browser_cmd;
+pub mod browser_tab;
 pub mod covers;
 pub mod covers_cands;
 pub mod covers_img;
@@ -66,6 +68,7 @@ pub mod webcookie;
 pub mod webview;
 pub mod webview_html;
 pub mod webview_js;
+pub mod webview_title;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -94,6 +97,9 @@ pub struct Actress {
     pub thumb: String,
     /// คำอ่านคานะของชื่อ (FANZA ให้มา nameRuby) เก็บไว้ให้ตัวแปลงชื่อใช้ทีหลัง (BUGS ข้อ 941)
     pub kana: String,
+    /// เลขประจำตัวนักแสดงของ DMM (r18.dev libredmm Jav321 ให้มา) คนเดียวกันได้เลขเดียวกันทุกเว็บ ใช้จับคู่ข้ามเว็บ
+    /// เปลี่ยนชื่อแล้ว DMM ออกเลขใหม่ · 0 คือเว็บไม่ได้ให้ (BUGS ข้อ 965 966)
+    pub dmm_id: u64,
 }
 
 /// ข้อมูลหนังผู้ใหญ่ต่อเรื่อง ผูกกับ movie.id ของคลังหนัง

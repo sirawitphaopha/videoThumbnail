@@ -8,3 +8,7 @@ CFLAGS_x86_64_pc_windows_msvc = "/std:c11"
 # โค้ดของโปรเจกต์เองยังมีข้อมูลดีบักเต็มเหมือนเดิม (พี่กันสั่ง 15 ธ.ค. 2569)
 [profile.dev.package."*"]
 debug = false
+
+# ตัวต่อไฟล์ rust-lld แทน link.exe ของ MSVC ต่อไฟล์ exe เร็วกว่า เฉพาะเป้าหมาย Windows MSVC (BUGS ข้อ 938 · 21 ธ.ค. 2569)
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"

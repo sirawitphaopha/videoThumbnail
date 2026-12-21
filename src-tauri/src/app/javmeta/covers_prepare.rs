@@ -140,7 +140,7 @@ fn load_dvd(
         let dest = files.path("-dvd.jpg");
         if let Ok(Some(_)) = files.get(&url, &dest, true) {
             rec.dvd = Some(dest.to_string_lossy().to_string());
-            dvd_url = url.clone();
+            dvd_url.clone_from(&url);
             let p = files.path("-dvd-ps.jpg");
             if files
                 .get(&url.replace("pl.jpg", "ps.jpg"), &p, false)
@@ -201,7 +201,7 @@ fn nothing_loaded(
         o.note = format!("ดึงซ้ำแล้วโหลดปกใหม่ไม่ได้ ใช้ปกเดิม {}", notes.join(" · "))
             .trim()
             .to_string();
-        o.movie_ids = rec.movie_ids.clone();
+        o.movie_ids.clone_from(&rec.movie_ids);
         save_rec(app, &o)?;
         return Ok(o);
     }
@@ -226,7 +226,7 @@ fn choose_kind(app: &AppHandle, movie_id: &str, cover_url: &str, rec: &mut Cover
         .iter()
         .find(|m| m.id == movie_id)
         .and_then(|m| m.thumb.clone());
-    rec.existing_path = existing.clone();
+    rec.existing_path.clone_from(&existing);
     rec.watermark = watermark_of(cover_url).unwrap_or_default().to_string();
     // ลำดับ ปกที่ไม่มีลายน้ำก่อน ในบรรดาที่ไม่มีลายน้ำ ปกกล่องดีวีดีก่อน เป็นแบบที่พี่กันโหลดเก็บไว้ (BUGS ข้อ 391 391.1 พี่กัน "ดูที่ลลายน้ำ ถ้ามีจะเป้นตัวเลือกรอง")
     let mut pick = if rec.dvd.is_some() { "dvd" } else { "digital" };
@@ -355,7 +355,7 @@ pub(super) fn prepare(
         .as_ref()
         .filter(|o| o.picked && has_choice(&rec, &o.chosen))
     {
-        rec.chosen = o.chosen.clone();
+        rec.chosen.clone_from(&o.chosen);
         rec.picked = true;
     }
     // ได้รูปครบและเลือกใบแล้ว กำลังจะครอป หน้าต่างดึงปกขึ้นการ์ดกับภาพกำลังครอปตามขั้นนี้ (BUGS ข้อ 768)

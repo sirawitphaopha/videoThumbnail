@@ -6,17 +6,26 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const NAMES = { file: "เทสไฟล์", commit: "เทสคอมมิต", release: "เทสรุ่น", deep: "เทสลึก", installer: "สร้างตัวติดตั้ง" };
+export const NAMES = {
+  file: "เทสไฟล์",
+  commit: "เทสคอมมิต",
+  night: "เทสคอมมิตตอนนอน",
+  release: "เทสรุ่น",
+  deep: "เทสลึก",
+  installer: "สร้างตัวติดตั้ง",
+};
 /** สั่งระดับไหน ปล่อยอะไรบ้าง · เทสลึกปิดท้ายด้วยเทสคอมมิต */
 // ระดับใหญ่ครอบเทสไฟล์ · เทสไฟล์ต้องรอพี่กันสั่งด้วย (BUGS ข้อ 933 ตัวจัดบรรทัดของเทสไฟล์เขียนไฟล์ Rust ทำให้โปรแกรมปิดตอนพี่กันห้ามปิด)
 const GRANTS = {
   file: ["file"],
   commit: ["commit", "file"],
+  // สั่งเทสคอมมิตตอนจะนอน ใช้ได้หลายรอบทั้งคืน ไม่หมดตอน commit แต่ไม่ปล่อยเทสรุ่น เทสลึก ตัวติดตั้ง (BUGS ข้อ 976 พี่กัน "ยกเว้นถ้าเป็นการสั่งงานตอนนอน")
+  night: ["commit", "file"],
   release: ["release", "commit", "file"],
   deep: ["deep", "commit", "file"],
   installer: ["installer"],
 };
-const HOURS = { file: 2, commit: 6, release: 12, deep: 16, installer: 6 };
+const HOURS = { file: 2, commit: 6, night: 16, release: 12, deep: 16, installer: 6 };
 
 /* ---------- คำสั่งที่แคลร์จะรัน ---------- */
 const RULES = [
@@ -105,7 +114,7 @@ const WORDS = [
   ["file", String.raw`เทสไฟล์`],
 ];
 const BEFORE = String.raw`(?:(?:ก็|งั้น|โอเค|เธอ|แคลร์|ช่วย|ฝาก|สั่ง|ไป|ให้|เอา|เริ่ม|รัน|ทำ|แล้ว|และ|เรา|ไปนอน|นอน|ละ|แล้วนะ|ตอนนี้)\s*)*`;
-const AFTER = String.raw`(?:\s*(?:เลย|ได้|ทั้งหมด|ให้(?:หมด|เสร็จ|ครบ)|ตามสกิล|ทีเดียว|ด้วย|นะ|สิ|เถอะ|ที|ต่อ|ก่อน|ละ|วะ|โว้ย|ครับ|ค่ะ|push|พุช|และ|แล้ว|ก็|รัน|ทำ|ไป))*`;
+const AFTER = String.raw`(?:\s*(?:เลย|ได้|ทั้งหมด|ทั้งคืน|คืนนี้|ตอนนอน|ให้(?:หมด|เสร็จ|ครบ)|ตามสกิล|ทีเดียว|ด้วย|นะ|สิ|เถอะ|ที|ต่อ|ก่อน|ละ|วะ|โว้ย|ครับ|ค่ะ|push|พุช|และ|แล้ว|ก็|รัน|ทำ|ไป))*`;
 const NOT =
   /ไหม|มั้ย|มั๊ย|มะ\s*$|ทำไม|ตอนไหน|เมื่อไหร่|เมื่อไร|อันไหน|อยู่ไหน|อะไร|ยังไง|เหรอ|หรอ|รึ|หรือ|ยัง\s*$|\?|ถ้า|สมมุ?ติ|สมมุต|แปลว่า|คือ|อย่า|ห้าม|ไม่|ยกเลิก|เดี๋ยว|ไว้ก่อน/;
 
@@ -136,6 +145,8 @@ export function orderIn(text) {
       break;
     }
   }
+  // เทสคอมมิตที่สั่งพร้อมบอกว่าจะนอน ทั้งคืน หรือคืนนี้ นับเป็นคำสั่งตอนนอน (BUGS ข้อ 976)
+  if (found === "commit" && /นอน|ทั้งคืน|คืนนี้/.test(t)) return "night";
   return found;
 }
 
@@ -213,7 +224,13 @@ function committedAt(cwd) {
 
 export function allowed(need, order, { now = Date.now(), committed = 0 } = {}) {
   if (!order || !GRANTS[order.id].includes(need) || now - order.at > HOURS[order.id] * 3600e3) return false;
-  return order.id === "deep" || order.id === "installer" || order.id === "file" || committed <= order.at;
+  return (
+    order.id === "deep" ||
+    order.id === "night" ||
+    order.id === "installer" ||
+    order.id === "file" ||
+    committed <= order.at
+  );
 }
 
 function main() {

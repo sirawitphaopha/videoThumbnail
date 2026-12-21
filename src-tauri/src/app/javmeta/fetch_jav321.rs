@@ -28,7 +28,9 @@ fn anchors(block: &str) -> Vec<String> {
 }
 
 pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
-    let Some(info) = between(html, "<div class=\"col-md-9\">", "</div>") else { return Err(format!("Jav321 ไม่มีเรื่อง {code}")) };
+    let Some(info) = between(html, "<div class=\"col-md-9\">", "</div>") else {
+        return Err(format!("Jav321 ไม่มีเรื่อง {code}"));
+    };
     let no = field(info, "品番").map(strip_tags).unwrap_or_default();
     if no.is_empty() {
         return Err(format!("Jav321 ไม่มีเรื่อง {code}"));
@@ -44,7 +46,11 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
                 return a;
             }
             let t = strip_tags(b);
-            if t.is_empty() || t.chars().all(|c| c == '-') { vec![] } else { vec![t] }
+            if t.is_empty() || t.chars().all(|c| c == '-') {
+                vec![]
+            } else {
+                vec![t]
+            }
         })
         .unwrap_or_default();
     for n in names.iter().rev() {
@@ -57,8 +63,13 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
     let thumb_of = |name: &str| -> String {
         for part in html.split("<img").skip(1) {
             let Some(gt) = part.find('>') else { continue };
-            let Some(src) = between(&part[..gt], "src=\"", "\"") else { continue };
-            if !src.contains("/mono/actjpgs/") || !src.ends_with(".jpg") || src.to_ascii_lowercase().contains("nowprinting") {
+            let Some(src) = between(&part[..gt], "src=\"", "\"") else {
+                continue;
+            };
+            if !src.contains("/mono/actjpgs/")
+                || !src.ends_with(".jpg")
+                || src.to_ascii_lowercase().contains("nowprinting")
+            {
                 continue;
             }
             if strip_tags(part[gt + 1..].split("</a>").next().unwrap_or("")) == name {
@@ -67,11 +78,32 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
         }
         String::new()
     };
+    // เลขนักแสดง DMM จากลิงก์ /star/<เลข>/1 ของชื่อนั้น ชื่อซ้ำหลายเลข (AIKA สองคน) ใช้เลขแรก (BUGS ข้อ 966)
+    let id_of = |name: &str| -> u64 {
+        for part in info.split("href=\"/star/").skip(1) {
+            let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
+            let text = part
+                .split_once('>')
+                .map_or("", |(_, t)| t.split("</a>").next().unwrap_or(""));
+            if strip_tags(text) == name {
+                return digits.parse().unwrap_or(0);
+            }
+        }
+        0
+    };
     let actresses = names
         .iter()
         .map(|n| {
             let ascii = n.is_ascii();
-            Actress { name: n.clone(), romaji: if ascii { n.clone() } else { String::new() }, kanji: if ascii { String::new() } else { n.clone() }, aliases: vec![], thumb: thumb_of(n), ..Default::default() }
+            Actress {
+                name: n.clone(),
+                romaji: if ascii { n.clone() } else { String::new() },
+                kanji: if ascii { String::new() } else { n.clone() },
+                aliases: vec![],
+                thumb: thumb_of(n),
+                dmm_id: id_of(n),
+                ..Default::default()
+            }
         })
         .collect();
     // หาในกล่อง col-md-3 ก่อนแล้วค่อยหา <img ข้างใน มีวรรคหรือขึ้นบรรทัดก็ยังเจอ (เดิมต้องติดกันเป๊ะ · Gemini ชี้ BUGS ข้อ 554)
@@ -102,7 +134,14 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
         // 2021/02/18 เป็น 2021-02-18 สิบตัวแรก ให้ตรงกับเว็บอื่น (Gemini ชี้ BUGS ข้อ 554)
         release_date: field(info, "配信開始日")
             .or_else(|| field(info, "発売日"))
-            .map(|d| strip_tags(d).trim().replace('/', "-").chars().take(10).collect())
+            .map(|d| {
+                strip_tags(d)
+                    .trim()
+                    .replace('/', "-")
+                    .chars()
+                    .take(10)
+                    .collect()
+            })
             .unwrap_or_default(),
         studio: field(info, "メーカー").map(strip_tags).unwrap_or_default(),
         label: field(info, "レーベル").map(strip_tags).unwrap_or_default(),
@@ -111,8 +150,12 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
         tags: field(info, "ジャンル").map(anchors).unwrap_or_default(),
         cover_url: cover,
         plot,
-        runtime: field(info, "収録時間").map(|t| minutes_of(&strip_tags(t))).unwrap_or_default(),
-        rating: field(info, "平均評価").map(|t| rating10(&strip_tags(t), 5.0)).unwrap_or_default(),
+        runtime: field(info, "収録時間")
+            .map(|t| minutes_of(&strip_tags(t)))
+            .unwrap_or_default(),
+        rating: field(info, "平均評価")
+            .map(|t| rating10(&strip_tags(t), 5.0))
+            .unwrap_or_default(),
         source: "Jav321".into(),
         ..Default::default()
     })

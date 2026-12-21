@@ -3,7 +3,7 @@
    สีเข้มตามจำนวนนักแสดงที่เกิด หมุนล้อซูมตรงตำแหน่งเมาส์ ลากเลื่อน ปุ่มซูมเข้าออก ปุ่มกลับเต็มประเทศ
    ชื่อจังหวัดเป็นโรมันจิ ญี่ปุ่นตัวเล็กใต้ (ข้อ 944.6 พี่กัน "ใส่โรมันจิด้วยนะ") · กดจังหวัดแล้วขึ้นรายชื่อ */
 import { IbZoomIn, IbZoomOut, IcExpand } from "../../components/icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DashActress } from "../../lib/actressStats";
 import MAP from "./japanPrefs.json";
 
@@ -120,11 +120,14 @@ export default function JapanMap({
     });
   // ล้อเมาส์ต้องดักแบบไม่ passive หน้าจะได้ไม่เลื่อนตามตอนซูม
   const wheel = useRef<(e: WheelEvent) => void>(() => {});
-  wheel.current = (e) => {
-    e.preventDefault();
-    const p = toMap(e.clientX, e.clientY);
-    zoomAt(p.x, p.y, e.deltaY < 0 ? 1.25 : 0.8);
-  };
+  // ตัวดักล่าสุดตั้งหลังวาด ไม่แตะ ref ระหว่างวาด (oxlint react refs · BUGS ข้อ 970)
+  useLayoutEffect(() => {
+    wheel.current = (e) => {
+      e.preventDefault();
+      const p = toMap(e.clientX, e.clientY);
+      zoomAt(p.x, p.y, e.deltaY < 0 ? 1.25 : 0.8);
+    };
+  });
   useEffect(() => {
     const el = svg.current;
     if (!el) return;

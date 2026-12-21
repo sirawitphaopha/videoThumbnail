@@ -19,7 +19,6 @@ const ek = slice(sc, "pub(crate) fn exit_kind", "\n}");
 check("ข้อ 4 ถอดไปแล้วล้ม นับเป็นตายกลางทาง ไม่ใช่ปกติ", ek.includes("else if !ok { Exit::Died }"), ek);
 const rp = slice(sc, "fn rough_pass(", "\n}\n");
 check("ข้อ 4 รอบแรกจดเหตุผลเมื่อ ffmpeg ตายกลางเรื่อง", rp.includes("Exit::Died => rough.died = Some(why())"), null);
-const dp = slice(sc, "pub fn deep(", "\n}\n");
 check("ข้อ 4 ตายกลางเรื่องนับเหมือนไฟล์ขาดตรงที่ถอดได้ถึง ไม่ขึ้นไม่พบที่เสีย", /\|\| died\.is_some\(\);/.test(sc), null);
 check(
   "ข้อ 4 ผลตรวจบอกว่า ffmpeg หยุดถอดกลางเรื่องที่นาทีไหน",

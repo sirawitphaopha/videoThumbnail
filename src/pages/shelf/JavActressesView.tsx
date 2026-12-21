@@ -2,7 +2,7 @@
 import { Swap } from "../../components/icons";
 import { User as LuUser } from "lucide-react";
 import { matchEra, matchZodiac } from "../../lib/zodiac";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
 import CupBadge from "../../components/CupBadge";
 import InfoTip from "../../components/InfoTip";
@@ -51,6 +51,10 @@ function CardFacts({ prof }: { prof?: ActressProfile }) {
   );
 }
 
+/** ค่าว่างชิ้นเดิมทุกครั้ง รายการการ์ดที่จำไว้จะไม่ถูกคิดใหม่เพราะได้ชิ้นใหม่ (BUGS ข้อ 971) */
+const NO_FAVS: string[] = [];
+const NO_PHOTOS: Record<string, string> = {};
+
 export default function JavActressesView(p: {
   movies: Movie[];
   javMap: Record<string, JavMeta>;
@@ -66,94 +70,98 @@ export default function JavActressesView(p: {
   filter: ActFilter;
 }) {
   const { settings, update } = useSettings();
-  const favs = settings?.javFavActresses ?? [];
-  const photos = settings?.javActressPhotos ?? {};
+  const favs = settings?.javFavActresses ?? NO_FAVS;
+  const photos = settings?.javActressPhotos ?? NO_PHOTOS;
   const [ctx, setCtx] = useState<{ name: string; count: number; hasPhoto: boolean; x: number; y: number } | null>(null);
   const [cropReq, setCropReq] = useState<{ name: string; path: string } | null>(null);
   const favOnly = p.filter.favOnly;
   const q = p.query.trim().toLowerCase();
 
-  // คนเดียวหลายชื่อที่กดหัวใจไว้ทั้งชื่อเก่าและชื่อใหม่ รวมเป็นการ์ดเดียวชื่อหลักของกลุ่ม · ค้นด้วยชื่ออื่นก็เจอ (BUGS ข้อ 395)
-  // นักแสดงอื่นในคลังที่ยังไม่กดหัวใจ ขึ้นต่อท้ายให้กดหัวใจเพิ่มได้จากหน้านี้ (BUGS ข้อ 583.6 เดิมหน้านี้ว่างทั้งหน้าจนกว่าจะไปกดหัวใจในแผงข้างทีละเรื่อง)
-  const favKeys = new Set(favs.map((n) => aliasKey(canonName(n))));
-  const libNames = [
-    ...new Set(
-      p.movies
-        .flatMap((m) => (p.javMap[m.id]?.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji)))
-        .filter(Boolean),
-    ),
-  ]
-    .filter((n) => !favKeys.has(aliasKey(n)))
-    .sort((a, b) => a.localeCompare(b));
   const profiles = useActressProfiles();
-  // ข้อมูลหนังไม่มีชื่อญี่ปุ่น ใช้ชื่อจากประวัติ แบบเดียวกับปุ่มชื่อ (BUGS ข้อ 909 913)
-  const nameFromProfile = (name: string) => {
-    const jp = japaneseName({ name, romaji: name, kanji: "", aliases: [] }, profiles);
-    return jp === name ? "" : jp;
-  };
-  const rank = (names: string[]) => {
-    const seen = new Set<string>();
-    return (
-      names
-        .map((name) => canonName(name))
-        .filter((name) => {
-          const k = aliasKey(name);
-          if (seen.has(k)) return false;
-          seen.add(k);
-          return true;
-        })
-        // ตรงตัวอักษรก่อน ตรงตามเสียงตามมา พิมพ์ผิดนิดหน่อยไว้ท้าย (BUGS ข้อ 522)
-        .map((name) => {
-          if (!q) return { name, score: 3 };
-          // ค้นด้วยตัวอ่านของ minnano-av ก็เจอ (BUGS ข้อ 916)
-          const ns = [name, webReading(name, profiles[name.trim()]), ...aliasesOf(name).map((x) => x.name)].filter(
-            Boolean,
-          );
-          return {
-            name,
-            score: ns.some((n) => n.toLowerCase().includes(q)) ? 3 : Math.max(0, ...ns.map((n) => soundMatch(q, n))),
-          };
-        })
-        .filter((x) => x.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map(({ name }) => {
-          const matched = p.movies.filter((m) => (p.javMap[m.id]?.actresses ?? []).some((a) => actressIs(a, name)));
-          const studios = [...new Set(matched.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
-          const photoPath = getActressPhoto(photos, name) ?? null;
-          // ชื่อญี่ปุ่นของคนนี้จากข้อมูลเรื่อง ขึ้นใต้ชื่อโรมันในการ์ด (BUGS ข้อ 584.54 พี่กัน "เอาชื่อญี่ปุ่นด้วย")
-          const kanji =
-            matched
-              .flatMap((m) => p.javMap[m.id]?.actresses ?? [])
-              .find((a) => actressIs(a, name) && a.kanji.trim() && a.kanji.trim() !== name)
-              ?.kanji.trim() || nameFromProfile(name);
-          return {
-            name,
-            kanji,
-            count: matched.length,
-            studios,
-            photoUrl: thumbUrl(photoPath),
-            hasPhoto: !!photoPath,
-            photoWeb: isWebPhoto(photoPath),
-          };
-        })
-    );
-  };
-  // ตัวกรองค่าย รูป และการเรียงจากแถบตรึง (BUGS ข้อ 584.56)
-  const f = p.filter.photo;
-  const keep = (x: { name: string; studios: string[]; hasPhoto: boolean; photoWeb: boolean }) =>
-    matchProfile(profiles[x.name.trim()], p.filter) &&
-    matchEra(profiles[x.name.trim()], p.filter.era) &&
-    matchZodiac(profiles[x.name.trim()], p.filter.zodiac) &&
-    (!p.filter.studio || x.studios.includes(p.filter.studio)) &&
-    (f === "all" ||
-      (f === "has" && x.hasPhoto) ||
-      (f === "none" && !x.hasPhoto) ||
-      (f === "web" && x.hasPhoto && x.photoWeb) ||
-      (f === "own" && x.hasPhoto && !x.photoWeb));
-  const order = <T extends { count: number }>(xs: T[]) =>
-    p.filter.sort === "count" && !q ? [...xs].sort((a, b) => b.count - a.count) : xs;
-  const items = order(rank(favs).filter(keep));
-  const others = order(rank(libNames).filter(keep));
+  // รายการการ์ดคิดใหม่เฉพาะตอนค่าที่ใช้เปลี่ยน · เดิมคิดชื่อทุกคนทุกครั้งที่วาด กดพับเมนูแล้วหน้าค้าง (BUGS ข้อ 971)
+  const { items, others, libNames, favKeys } = useMemo(() => {
+    // คนเดียวหลายชื่อที่กดหัวใจไว้ทั้งชื่อเก่าและชื่อใหม่ รวมเป็นการ์ดเดียวชื่อหลักของกลุ่ม · ค้นด้วยชื่ออื่นก็เจอ (BUGS ข้อ 395)
+    // นักแสดงอื่นในคลังที่ยังไม่กดหัวใจ ขึ้นต่อท้ายให้กดหัวใจเพิ่มได้จากหน้านี้ (BUGS ข้อ 583.6 เดิมหน้านี้ว่างทั้งหน้าจนกว่าจะไปกดหัวใจในแผงข้างทีละเรื่อง)
+    const favKeys = new Set(favs.map((n) => aliasKey(canonName(n))));
+    const libNames = [
+      ...new Set(
+        p.movies
+          .flatMap((m) => (p.javMap[m.id]?.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji)))
+          .filter(Boolean),
+      ),
+    ]
+      .filter((n) => !favKeys.has(aliasKey(n)))
+      .sort((a, b) => a.localeCompare(b));
+    // ข้อมูลหนังไม่มีชื่อญี่ปุ่น ใช้ชื่อจากประวัติ แบบเดียวกับปุ่มชื่อ (BUGS ข้อ 909 913)
+    const nameFromProfile = (name: string) => {
+      const jp = japaneseName({ name, romaji: name, kanji: "", aliases: [] }, profiles);
+      return jp === name ? "" : jp;
+    };
+    const rank = (names: string[]) => {
+      const seen = new Set<string>();
+      return (
+        names
+          .map((name) => canonName(name))
+          .filter((name) => {
+            const k = aliasKey(name);
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          })
+          // ตรงตัวอักษรก่อน ตรงตามเสียงตามมา พิมพ์ผิดนิดหน่อยไว้ท้าย (BUGS ข้อ 522)
+          .map((name) => {
+            if (!q) return { name, score: 3 };
+            // ค้นด้วยตัวอ่านของ minnano-av ก็เจอ (BUGS ข้อ 916)
+            const ns = [name, webReading(name, profiles[name.trim()]), ...aliasesOf(name).map((x) => x.name)].filter(
+              Boolean,
+            );
+            return {
+              name,
+              score: ns.some((n) => n.toLowerCase().includes(q)) ? 3 : Math.max(0, ...ns.map((n) => soundMatch(q, n))),
+            };
+          })
+          .filter((x) => x.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .map(({ name }) => {
+            const matched = p.movies.filter((m) => (p.javMap[m.id]?.actresses ?? []).some((a) => actressIs(a, name)));
+            const studios = [...new Set(matched.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
+            const photoPath = getActressPhoto(photos, name) ?? null;
+            // ชื่อญี่ปุ่นของคนนี้จากข้อมูลเรื่อง ขึ้นใต้ชื่อโรมันในการ์ด (BUGS ข้อ 584.54 พี่กัน "เอาชื่อญี่ปุ่นด้วย")
+            const kanji =
+              matched
+                .flatMap((m) => p.javMap[m.id]?.actresses ?? [])
+                .find((a) => actressIs(a, name) && a.kanji.trim() && a.kanji.trim() !== name)
+                ?.kanji.trim() || nameFromProfile(name);
+            return {
+              name,
+              kanji,
+              count: matched.length,
+              studios,
+              photoUrl: thumbUrl(photoPath),
+              hasPhoto: !!photoPath,
+              photoWeb: isWebPhoto(photoPath),
+            };
+          })
+      );
+    };
+    // ตัวกรองค่าย รูป และการเรียงจากแถบตรึง (BUGS ข้อ 584.56)
+    const f = p.filter.photo;
+    const keep = (x: { name: string; studios: string[]; hasPhoto: boolean; photoWeb: boolean }) =>
+      matchProfile(profiles[x.name.trim()], p.filter) &&
+      matchEra(profiles[x.name.trim()], p.filter.era) &&
+      matchZodiac(profiles[x.name.trim()], p.filter.zodiac) &&
+      (!p.filter.studio || x.studios.includes(p.filter.studio)) &&
+      (f === "all" ||
+        (f === "has" && x.hasPhoto) ||
+        (f === "none" && !x.hasPhoto) ||
+        (f === "web" && x.hasPhoto && x.photoWeb) ||
+        (f === "own" && x.hasPhoto && !x.photoWeb));
+    const order = <T extends { count: number }>(xs: T[]) =>
+      p.filter.sort === "count" && !q ? [...xs].sort((a, b) => b.count - a.count) : xs;
+    const items = order(rank(favs).filter(keep));
+    const others = order(rank(libNames).filter(keep));
+    return { items, others, libNames, favKeys };
+  }, [favs, p.movies, p.javMap, q, p.filter, profiles, photos]);
 
   const pickPhoto = async (name: string) => {
     const picked = await pickFile("image");

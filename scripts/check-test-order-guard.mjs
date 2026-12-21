@@ -58,6 +58,11 @@ for (const [text, want] of [
   ["เทสรุ่น", "release"],
   ["เทสลึก", "deep"],
   ["เราไปนอนละ เทสลึก", "deep"],
+  // สั่งเทสคอมมิตตอนนอน ใช้ได้หลายรอบทั้งคืน (BUGS ข้อ 976)
+  ["เราไปนอนละ เทสคอมมิต", "night"],
+  ["เทสคอมมิตทั้งคืน", "night"],
+  ["เทสคอมมิตคืนนี้", "night"],
+  ["เทสคอมมิต", "commit"],
   ["รันเทสทั้งหมดเลย", "deep"],
   ["สร้างตัวติดตั้งเลย", "installer"],
   ["ทำเลย", null],
@@ -99,6 +104,17 @@ same(
   "commit ไปแล้ว คำสั่งเดิมหมดอายุ",
   allowed("commit", { id: "commit", at }, { now: at + h, committed: at + 1000 }),
   false,
+);
+same(
+  "สั่งเทสคอมมิตตอนนอน commit แล้วยังรันรอบถัดไปได้ ไม่เกิน 16 ชั่วโมง ไม่ปล่อยเทสรุ่น เทสลึก ตัวติดตั้ง",
+  [
+    allowed("commit", { id: "night", at }, { now: at + 5 * h, committed: at + 2 * h }),
+    allowed("commit", { id: "night", at }, { now: at + 17 * h }),
+    allowed("release", { id: "night", at }, { now: at + h }),
+    allowed("deep", { id: "night", at }, { now: at + h }),
+    allowed("installer", { id: "night", at }, { now: at + h }),
+  ],
+  [true, false, false, false, false],
 );
 same("สั่งเทสไม่ได้แปลว่าให้สร้างตัวติดตั้ง", allowed("installer", { id: "release", at }, { now: at + 1 }), false);
 

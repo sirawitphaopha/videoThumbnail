@@ -21,5 +21,7 @@ export const git = (...a) =>
 
 const here = (list) => [...new Set(list)].filter((f) => existsSync(join(ROOT, f))).sort();
 const fresh = (globs) => git("ls-files", "--others", "--exclude-standard", "--", ...globs);
-export const editedFiles = (globs) => here([...git("diff", "--name-only", "HEAD", "--", ...globs), ...fresh(globs)]);
+// EDIT_BASE เทียบกับ commit ที่บอก นับไฟล์ที่ commit หลังจากนั้นแตะด้วย ใช้ตรวจ commit ที่ยังไม่เคยรันเทส ไม่ตั้งเทียบกับ commit ล่าสุดแบบเดิม (BUGS ข้อ 970)
+const base = () => process.env.EDIT_BASE?.trim() || "HEAD";
+export const editedFiles = (globs) => here([...git("diff", "--name-only", base(), "--", ...globs), ...fresh(globs)]);
 export const allFiles = (globs) => here([...git("ls-files", "--", ...globs), ...fresh(globs)]);

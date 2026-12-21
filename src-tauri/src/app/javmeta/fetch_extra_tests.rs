@@ -122,3 +122,14 @@ fn extra_parsers_tighter_matching() {
     assert!(!ave_same("9010123001", "010123-001"));
     assert!(ave_same("DL010123001", "010123-001"));
 }
+
+/// libredmm ให้คำอ่าน (ruby) กับเลขนักแสดง DMM ต้องเก็บไว้ เดิมทิ้งทั้งคู่ คานะหาย 1,127 จาก 1,127 ครั้ง (BUGS ข้อ 965 966)
+#[test]
+fn libredmm_keeps_kana_and_dmm_id() {
+    let t = r#"{"movie":{"code":"ABC-001","title":"題名","actresses":[{"id":1021359,"name":"夏目彩春","ruby":"なつめいろは","image_url":"https://pics.dmm.co.jp/mono/actjpgs/natume_iroha.jpg"}]}}"#;
+    let m = found(parse_libredmm(t, "m", "ABC-001"));
+    assert_eq!(m.actresses.len(), 1);
+    assert_eq!(m.actresses[0].kana, "なつめいろは");
+    assert_eq!(m.actresses[0].dmm_id, 1_021_359);
+    assert_eq!(m.actresses[0].kanji, "夏目彩春");
+}

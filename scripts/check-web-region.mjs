@@ -30,7 +30,8 @@ const HTML = `<!doctype html><html><head><title>ตัวอย่าง</title>
 let pass = 0,
   fail = 0;
 const check = (ok, msg) => {
-  ok ? pass++ : fail++;
+  if (ok) pass++;
+  else fail++;
   console.log(`${ok ? "✅" : "❌"} ${msg}`);
 };
 

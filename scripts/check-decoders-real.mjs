@@ -8,7 +8,7 @@
 // การฟังจริงทางลำโพงยังเป็นของพี่กัน · ไม่แตะไฟล์ของผู้ใช้
 import { mkdirSync, rmSync, existsSync, readdirSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { connect, sleep } from "./lib/cdp-client.mjs";
+import { connect } from "./lib/cdp-client.mjs";
 
 const T = "D:/movie-shelf/src-tauri/tools";
 const DIR = "D:/dev/tmp/ชั้นเทสตัวถอดเสียง";

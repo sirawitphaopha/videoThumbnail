@@ -78,8 +78,8 @@ const coverColor = (file) => {
   const j = JSON.parse(execFileSync(`${T}/mkvmerge.exe`, ["-J", file]).toString("utf8"));
   const a =
     (j.attachments ?? []).find(
-      (x) => /^image\//.test(x.content_type) && /cover/i.test(x.file_name) && !/small|land/i.test(x.file_name),
-    ) ?? (j.attachments ?? []).find((x) => /^image\//.test(x.content_type));
+      (x) => x.content_type?.startsWith("image/") && /cover/i.test(x.file_name) && !/small|land/i.test(x.file_name),
+    ) ?? (j.attachments ?? []).find((x) => x.content_type?.startsWith("image/"));
   if (!a) return { names: (j.attachments ?? []).map((x) => x.file_name) };
   const out = `${DIR}\\ปกที่แนบ.jpg`;
   execFileSync(`${T}/mkvextract.exe`, [file, "attachments", `${a.id}:${out}`], { stdio: "ignore" });

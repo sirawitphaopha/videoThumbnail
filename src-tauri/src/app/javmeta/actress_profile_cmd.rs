@@ -50,7 +50,7 @@ struct WebPage {
 /// ผลขึ้นหน้าต่างให้ผู้ใช้อ่านและเลือกช่องก่อน แล้วค่อยบันทึกด้วย jav_actress_profile_save (BUGS ข้อ 584.122 584.123 พี่กัน "พอกดอ่านเเล้ว ข้อมูลจะขึ้นเป็น popup ให้เราอ่านเเละเลือกก่อน")
 #[tauri::command]
 pub async fn jav_actress_profile_read(app: AppHandle) -> Result<ActressProfile, String> {
-    let raw = super::webview::eval_for_title(&app, PROFILE_JS).await?;
+    let raw = super::webview::eval_for_title(&app, None, PROFILE_JS).await?;
     let page: WebPage =
         serde_json::from_str(&raw).map_err(|e| format!("แปลงข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
     if !page.url.contains("minnano-av.com") {

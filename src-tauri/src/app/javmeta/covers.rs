@@ -86,8 +86,7 @@ static LOCK: Mutex<()> = Mutex::new(());
 pub(super) fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }
 
 pub(super) fn dir_of(app: &AppHandle) -> Result<PathBuf, String> {
@@ -361,8 +360,10 @@ pub(super) fn chosen_label(rec: &CoverRec) -> String {
             .cands
             .iter()
             .find(|x| Some(x.id.as_str()) == c.strip_prefix("cand:"))
-            .map(|x| format!("จาก {}", x.sites.join(" + ")))
-            .unwrap_or_else(|| "ฉบับดาวน์โหลด".into()),
+            .map_or_else(
+                || "ฉบับดาวน์โหลด".into(),
+                |x| format!("จาก {}", x.sites.join(" + ")),
+            ),
     }
 }
 

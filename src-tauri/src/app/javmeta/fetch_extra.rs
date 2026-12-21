@@ -111,7 +111,13 @@ pub fn parse_libredmm(text: &str, movie_id: &str, code: &str) -> Result<Libre, S
         .map(|a| {
             a.iter()
                 .filter(|x| !jstr(x, "name").is_empty())
-                .map(|x| actress(jstr(x, "name"), String::new(), jstr(x, "image_url")))
+                .map(|x| {
+                    // เก็บคำอ่าน (ช่อง ruby) กับเลขนักแสดง DMM ด้วย เดิมทิ้งทั้งคู่ คานะหาย 1,127 จาก 1,127 ครั้ง (BUGS ข้อ 965 966)
+                    let mut a = actress(jstr(x, "name"), String::new(), jstr(x, "image_url"));
+                    a.kana = jstr(x, "ruby");
+                    a.dmm_id = x.get("id").and_then(Value::as_u64).unwrap_or(0);
+                    a
+                })
                 .collect()
         })
         .unwrap_or_default();

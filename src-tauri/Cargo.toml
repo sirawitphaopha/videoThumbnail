@@ -1,6 +1,6 @@
 [package]
 name = "medikammer"
-version = "0.13.24"
+version = "0.13.25"
 # สัญญาของโปรแกรม ต้องเข้ากับ libmpv ที่โหลดเข้ามาตรง ๆ (BUGS ข้อ 721.1) ข้อความเต็มอยู่ไฟล์ LICENSE
 license = "GPL-3.0-or-later"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"
@@ -9,7 +9,9 @@ rust-version = "1.94"
 
 [lib]
 name = "medikammer_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# เหลือ rlib แบบเดียว staticlib กับ cdylib มีไว้ทำแอป iOS Android โปรแกรมนี้ทำแค่ Windows
+# เดิมทุกรอบต้องต่อ DLL ทั้งโปรแกรมอีกตัวและเขียนก้อนห้องสมุดใหญ่อีกก้อน (BUGS ข้อ 938 · 21 ธ.ค. 2569 ผลวัดอยู่ docs/REPORT-2026-12-22-ลดเวลาคอมไพล์-Rust.md)
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.8.1", features = [] }
@@ -89,6 +91,8 @@ opt-level = 3
 # ไม่เปิดตัวนี้ หน้าต่างครอปคิดขนาดไฟล์ช้า 1.5 วินาทีต่อครั้งในโหมดทดสอบ (วัดแล้ว ขั้น 4)
 [profile.dev.package.medikammer]
 opt-level = 2
+# ข้อมูลดีบักเหลือแค่เลขบรรทัด ล่มแล้วยังรู้ว่าล่มบรรทัดไหน ดูค่าตัวแปรไม่ได้ ไม่ทำให้โปรแกรมช้าลง ต่อไฟล์เร็วขึ้น (BUGS ข้อ 938 พี่กันเคาะ "งั้นก็เอาตามที่เธอเสนอ")
+debug = "line-tables-only"
 
 # ราวกั้นให้คอมไพเลอร์คุมโค้ดที่ AI เขียน (BUGS ข้อ 195.4 · แผน docs/PLAN-2026-12-02-Rust-ราวกั้น.md)
 # unsafe_code คุมทุกการสร้าง ไฟล์ที่เรียก Win32 หรือ DLL ภายนอกตรงมี #![allow(unsafe_code, reason = ...)] หัวไฟล์

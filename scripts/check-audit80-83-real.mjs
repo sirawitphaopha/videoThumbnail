@@ -2,7 +2,7 @@
 // 80 ขนาดที่คาดของเสียงที่ตั้งแปลง (convBytes ใน src/pages/av/useAvSummary.ts โหลดจากเซิร์ฟเวอร์ทดสอบ) ใกล้ขนาดที่ได้จริง
 // 83 ปิดการตรวจไฟล์ใหม่แล้วเลือกเอาไฟล์เดิมออก ไฟล์เดิมย้ายไปโฟลเดอร์ไฟล์เดิม ไม่ลงถังขยะ
 // ใช้: เปิด scripts/dev-app.ps1 ก่อน แล้ว node scripts/check-audit80-83-real.mjs · สำเนาหนังทดสอบใน D:\dev\tmp\ชั้นเทสรวม ลบตอนจบ
-import { mkdirSync, rmSync, copyFileSync, statSync, existsSync, readdirSync } from "node:fs";
+import { mkdirSync, rmSync, copyFileSync, statSync, existsSync } from "node:fs";
 import { connect } from "./lib/cdp-client.mjs";
 
 const AV = "D:\\movie-shelf\\test-media\\สร้าง\\เสียงซับ",
