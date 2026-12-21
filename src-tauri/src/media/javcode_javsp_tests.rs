@@ -19,8 +19,15 @@ fn norm(s: &str) -> String {
         Some((pre, num)) => {
             // ตัดเลขค่ายเฉพาะส่วนหน้าที่มีตัวอักษร รหัสตัวเลขล้วน 010120-001 คงเลขไว้ · เดิมตัดทิ้งหมด ทุกรหัสตัวเลขล้วนได้ -1 เท่ากัน นับถูกเกินจริง
             // เลขเรื่องเป็นศูนย์ล้วนเหลือ 0 (Gemini ชุดแรก BUGS ข้อ 588.2)
-            let pre = if pre.chars().any(|c| c.is_ascii_alphabetic()) { pre.trim_start_matches(|c: char| c.is_ascii_digit()) } else { pre };
-            let num = match num.trim_start_matches('0') { "" => "0", n => n };
+            let pre = if pre.chars().any(|c| c.is_ascii_alphabetic()) {
+                pre.trim_start_matches(|c: char| c.is_ascii_digit())
+            } else {
+                pre
+            };
+            let num = match num.trim_start_matches('0') {
+                "" => "0",
+                n => n,
+            };
             format!("{pre}-{num}")
         }
         None => u,

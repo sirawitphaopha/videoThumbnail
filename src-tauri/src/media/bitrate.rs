@@ -9,7 +9,6 @@
 //!   เสียงอ่านแพ็กเก็ตอย่างเดียว ไม่มีคีย์เฟรมกับชนิดเฟรม ทุกแพ็กเก็ตส่งชนิดเป็น _
 //!
 //! หน้าจอวาดจากซ้ายไปขวาตามที่อ่าน (พี่กันบอก "ตอนที่มันรัน มันจะค่อย ๆ อ่านจากซ้ายมาขวา") · อ่านอย่างเดียว ไม่แตะไฟล์
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -18,7 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter};
 
 /// รอบอ่านล่าสุด · เริ่มไฟล์ใหม่หรือกดหยุด เลขเปลี่ยน รอบเก่าหยุดเอง
@@ -68,7 +67,10 @@ pub struct BrInfo {
 
 fn rate(s: &str) -> f64 {
     let mut it = s.split('/');
-    match (it.next().and_then(|a| a.parse::<f64>().ok()), it.next().and_then(|b| b.parse::<f64>().ok())) {
+    match (
+        it.next().and_then(|a| a.parse::<f64>().ok()),
+        it.next().and_then(|b| b.parse::<f64>().ok()),
+    ) {
         (Some(a), Some(b)) if b > 0.0 => a / b,
         (Some(a), None) => a,
         _ => 0.0,
@@ -77,149 +79,237 @@ fn rate(s: &str) -> f64 {
 
 /// ชื่อ codec เสียงแบบสั้นบนปุ่มเลือกแทร็ก
 fn acodec(c: &str) -> String {
-    match c { "aac" => "AAC", "mp3" => "MP3", "flac" => "FLAC", "opus" => "Opus", "vorbis" => "Vorbis", "ac3" => "AC-3", "eac3" => "E-AC-3", "dts" => "DTS", "truehd" => "TrueHD", "alac" => "ALAC", "ape" => "APE", "tak" => "TAK", "wavpack" => "WavPack", _ if c.starts_with("pcm") => "PCM", _ => return c.to_uppercase() }.to_string()
+    match c {
+        "aac" => "AAC",
+        "mp3" => "MP3",
+        "flac" => "FLAC",
+        "opus" => "Opus",
+        "vorbis" => "Vorbis",
+        "ac3" => "AC-3",
+        "eac3" => "E-AC-3",
+        "dts" => "DTS",
+        "truehd" => "TrueHD",
+        "alac" => "ALAC",
+        "ape" => "APE",
+        "tak" => "TAK",
+        "wavpack" => "WavPack",
+        _ if c.starts_with("pcm") => "PCM",
+        _ => return c.to_uppercase(),
+    }
+    .to_string()
 }
 /// ชื่อชนิดวิดีโอแบบที่คนรู้จัก (ชื่อเดียวกับ codecName ในหน้าบิตเรต)
 fn vcodec(c: &str) -> String {
-    match c { "h264" => "H.264", "hevc" => "HEVC", "av1" => "AV1", "vp9" => "VP9", "vp8" => "VP8", "mpeg2video" => "MPEG-2", "mpeg1video" => "MPEG-1", "mpeg4" => "MPEG-4", "vc1" => "VC-1", "" => "", _ => return c.to_uppercase() }.to_string()
+    match c {
+        "h264" => "H.264",
+        "hevc" => "HEVC",
+        "av1" => "AV1",
+        "vp9" => "VP9",
+        "vp8" => "VP8",
+        "mpeg2video" => "MPEG-2",
+        "mpeg1video" => "MPEG-1",
+        "mpeg4" => "MPEG-4",
+        "vc1" => "VC-1",
+        "" => "",
+        _ => return c.to_uppercase(),
+    }
+    .to_string()
 }
 
 /// ข้อมูลไฟล์กับแทร็กที่จะอ่าน · track ว่างหรือ auto = วิดีโอถ้ามี ไม่มีใช้เสียงแทร็กแรก · คืนข้อมูลกับตัวเลือกแทร็กของ ffprobe (V:0 a:1)
 fn info(tools: &Path, path: &Path, track: &str) -> Result<(BrInfo, String), String> {
-    let out = crate::app::tools::run_tool_timeout(tools, "ffprobe", [
-        "-v".as_ref(), "error".as_ref(), "-print_format".as_ref(), "json".as_ref(), "-show_format".as_ref(), "-show_streams".as_ref(), path.as_os_str(),
-    ], Duration::from_secs(60))?;
+    let out = crate::app::tools::run_tool_timeout(
+        tools,
+        "ffprobe",
+        [
+            "-v".as_ref(),
+            "error".as_ref(),
+            "-print_format".as_ref(),
+            "json".as_ref(),
+            "-show_format".as_ref(),
+            "-show_streams".as_ref(),
+            path.as_os_str(),
+        ],
+        Duration::from_secs(60),
+    )?;
     let j: Value = serde_json::from_slice(&out.stdout).map_err(|_| "อ่านข้อมูลไฟล์ไม่ได้".to_string())?;
     let streams = j["streams"].as_array().cloned().unwrap_or_default();
-    let vids: Vec<&Value> = streams.iter().filter(|s| s["codec_type"] == "video" && s["disposition"]["attached_pic"].as_i64() != Some(1)).collect();
-    let auds: Vec<&Value> = streams.iter().filter(|s| s["codec_type"] == "audio").collect();
-    let want = match track { "" | "auto" => if vids.is_empty() { "a0" } else { "v" }, t => t };
+    let vids: Vec<&Value> = streams
+        .iter()
+        .filter(|s| {
+            s["codec_type"] == "video" && s["disposition"]["attached_pic"].as_i64() != Some(1)
+        })
+        .collect();
+    let auds: Vec<&Value> = streams
+        .iter()
+        .filter(|s| s["codec_type"] == "audio")
+        .collect();
+    let want = match track {
+        "" | "auto" => {
+            if vids.is_empty() {
+                "a0"
+            } else {
+                "v"
+            }
+        }
+        t => t,
+    };
     let (kind, v, sel) = if want == "v" {
-        ("video", *vids.first().ok_or("ไฟล์นี้ไม่มีแทร็กวิดีโอ")?, "V:0".to_string())
+        (
+            "video",
+            *vids.first().ok_or("ไฟล์นี้ไม่มีแทร็กวิดีโอ")?,
+            "V:0".to_string(),
+        )
     } else {
         let n: usize = want.trim_start_matches('a').parse().unwrap_or(0);
-        ("audio", *auds.get(n).ok_or(if auds.is_empty() { "ไฟล์นี้ไม่มีทั้งวิดีโอและเสียง" } else { "ไม่มีแทร็กเสียงนี้ในไฟล์" })?, format!("a:{n}"))
+        (
+            "audio",
+            *auds.get(n).ok_or(if auds.is_empty() {
+                "ไฟล์นี้ไม่มีทั้งวิดีโอและเสียง"
+            } else {
+                "ไม่มีแทร็กเสียงนี้ในไฟล์"
+            })?,
+            format!("a:{n}"),
+        )
     };
-    let want = if kind == "video" { "v".to_string() } else { format!("a{}", sel.trim_start_matches("a:")) };
-    let num = |x: &Value| x.as_str().and_then(|s| s.parse::<f64>().ok()).or_else(|| x.as_f64());
+    let want = if kind == "video" {
+        "v".to_string()
+    } else {
+        format!("a{}", sel.trim_start_matches("a:"))
+    };
+    let num = |x: &Value| {
+        x.as_str()
+            .and_then(|s| s.parse::<f64>().ok())
+            .or_else(|| x.as_f64())
+    };
     // ป้ายแทร็กวิดีโอบอกชนิดกับขนาดภาพ แบบเดียวกับป้ายเสียงที่บอกชนิดกับช่อง (พี่กันสั่ง 13 พ.ย. 2569 "วิดีโอ เขียนชนิดด้วย")
-    let mut tracks: Vec<BrTrack> = vids.first().map(|x| {
-        let size = match (x["width"].as_u64(), x["height"].as_u64()) { (Some(w), Some(h)) if w > 0 && h > 0 => format!("{w} × {h}"), _ => String::new() };
-        let parts: Vec<String> = [vcodec(x["codec_name"].as_str().unwrap_or("")), size].into_iter().filter(|s| !s.is_empty()).collect();
-        BrTrack { id: "v".into(), label: if parts.is_empty() { "วิดีโอ".into() } else { format!("วิดีโอ {}", parts.join(" ")) } }
-    }).into_iter().collect();
+    let mut tracks: Vec<BrTrack> = vids
+        .first()
+        .map(|x| {
+            let size = match (x["width"].as_u64(), x["height"].as_u64()) {
+                (Some(w), Some(h)) if w > 0 && h > 0 => format!("{w} × {h}"),
+                _ => String::new(),
+            };
+            let parts: Vec<String> = [vcodec(x["codec_name"].as_str().unwrap_or("")), size]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect();
+            BrTrack {
+                id: "v".into(),
+                label: if parts.is_empty() {
+                    "วิดีโอ".into()
+                } else {
+                    format!("วิดีโอ {}", parts.join(" "))
+                },
+            }
+        })
+        .into_iter()
+        .collect();
     for (i, a) in auds.iter().enumerate() {
         let ch = a["channels"].as_u64().unwrap_or(0);
-        let lay = match ch { 1 => "1.0 ch".to_string(), 2 => "2.0 ch".to_string(), 6 => "5.1 ch".to_string(), 8 => "7.1 ch".to_string(), 0 => String::new(), n => format!("{n} ch") };
-        let lang = a["tags"]["language"].as_str().filter(|l| *l != "und").unwrap_or("");
-        let parts: Vec<String> = [acodec(a["codec_name"].as_str().unwrap_or("")), lay, lang.to_string()].into_iter().filter(|x| !x.is_empty()).collect();
-        tracks.push(BrTrack { id: format!("a{i}"), label: format!("เสียง {} {}", i + 1, parts.join(" ")) });
+        let lay = match ch {
+            1 => "1.0 ch".to_string(),
+            2 => "2.0 ch".to_string(),
+            6 => "5.1 ch".to_string(),
+            8 => "7.1 ch".to_string(),
+            0 => String::new(),
+            n => format!("{n} ch"),
+        };
+        let lang = a["tags"]["language"]
+            .as_str()
+            .filter(|l| *l != "und")
+            .unwrap_or("");
+        let parts: Vec<String> = [
+            acodec(a["codec_name"].as_str().unwrap_or("")),
+            lay,
+            lang.to_string(),
+        ]
+        .into_iter()
+        .filter(|x| !x.is_empty())
+        .collect();
+        tracks.push(BrTrack {
+            id: format!("a{i}"),
+            label: format!("เสียง {} {}", i + 1, parts.join(" ")),
+        });
     }
-    let duration = num(&j["format"]["duration"]).or_else(|| num(&v["duration"])).unwrap_or(0.0);
+    let duration = num(&j["format"]["duration"])
+        .or_else(|| num(&v["duration"]))
+        .unwrap_or(0.0);
     let audio = kind == "audio";
-    Ok((BrInfo {
-        run: 0,
-        kind: kind.into(),
-        track: want,
-        tracks,
-        sample_rate: if audio { num(&v["sample_rate"]).unwrap_or(0.0) as u32 } else { 0 },
-        channels: if audio { v["channels"].as_u64().unwrap_or(0) as u32 } else { 0 },
-        layout: if audio { v["channel_layout"].as_str().unwrap_or("").to_string() } else { String::new() },
-        lang: v["tags"]["language"].as_str().filter(|l| *l != "und").unwrap_or("").to_string(),
-        duration,
-        size: num(&j["format"]["size"]).unwrap_or(0.0) as u64,
-        codec: v["codec_name"].as_str().unwrap_or("").to_string(),
-        tag: v["codec_tag_string"].as_str().unwrap_or("").to_string(),
-        profile: v["profile"].as_str().unwrap_or("").to_string(),
-        format: j["format"]["format_name"].as_str().unwrap_or("").split(',').next().unwrap_or("").to_string(),
-        width: v["width"].as_u64().unwrap_or(0) as u32,
-        height: v["height"].as_u64().unwrap_or(0) as u32,
-        fps: if audio { 0.0 } else { rate(v["avg_frame_rate"].as_str().unwrap_or("")).max(0.0) },
-        video: vids.len(),
-        audio: auds.len(),
-        pix_fmt: v["pix_fmt"].as_str().unwrap_or("").to_string(),
-        bit_depth: num(&v["bits_per_raw_sample"]).filter(|b| *b > 0.0).or_else(|| num(&v["bits_per_sample"]).filter(|b| *b > 0.0)).map(|b| b as u32).or_else(|| {
-            if audio { return None; }
-            // ไม่มีค่าตรง ๆ เดาจากชื่อรูปแบบพิกเซล p10 p12 p16
-            let p = v["pix_fmt"].as_str().unwrap_or("");
-            ["16", "14", "12", "10"].iter().find(|b| p.contains(&format!("p{b}"))).and_then(|b| b.parse().ok()).or(if p.is_empty() { None } else { Some(8) })
-        }).unwrap_or(0),
-        primaries: v["color_primaries"].as_str().unwrap_or("").to_string(),
-        transfer: v["color_transfer"].as_str().unwrap_or("").to_string(),
-        field_order: v["field_order"].as_str().unwrap_or("").to_string(),
-        stream_bitrate: num(&v["bit_rate"]).or_else(|| num(&v["tags"]["BPS"])).unwrap_or(0.0) as u64,
-    }, sel))
-}
-
-/// บรรทัดของ ffprobe แบบ compact · คืน (เวลา, ไบต์, ชนิด)
-/// แพ็กเก็ต `pts_time=1.234|dts_time=1.200|size=5120|flags=K__` ชนิดเป็น K หรือ _
-/// เฟรม `best_effort_timestamp_time=1.234|pkt_dts_time=..|pkt_size=5120|pict_type=I` ชนิดเป็น I P B (ไม่รู้เป็น ?)
-/// ใช้เวลาแสดงก่อน ไม่มีค่อยใช้เวลาถอด · ไม่มีเวลาหรือขนาด คืน None
-pub fn parse_line(l: &str) -> Option<(f64, u64, char)> {
-    let (mut pts, mut dts, mut size, mut typ) = (None, None, None, '_');
-    for kv in l.trim().split('|') {
-        let Some((k, v)) = kv.split_once('=') else { continue };
-        match k {
-            "pts_time" | "best_effort_timestamp_time" => pts = pts.or(v.parse::<f64>().ok()),
-            "dts_time" | "pkt_dts_time" => dts = v.parse::<f64>().ok(),
-            "size" | "pkt_size" => size = v.parse::<u64>().ok(),
-            "flags" => typ = if v.starts_with('K') { 'K' } else { '_' },
-            "pict_type" => typ = match v { "I" | "P" | "B" => v.chars().next().unwrap(), _ => '?' },
-            _ => {}
-        }
-    }
-    Some((pts.or(dts)?, size?, typ))
-}
-
-/// ผลที่อ่าน เรียงตามลำดับในไฟล์
-/// keep = false เก็บเฉพาะก้อนที่ยังไม่ได้ส่ง ส่งแล้วล้างทิ้ง (ใช้ตอนส่งให้หน้าจอ) · total นับทุกเฟรมที่อ่านได้ · first = ลำดับของเฟรมแรกในก้อนนี้
-/// exit_ok = ffprobe จบโดยไม่รายงานผิดพลาด (AUDIT ข้อ 118 ไฟล์เสียกลางทาง ffprobe หยุดส่งบรรทัด เดิมไม่ดูรหัสจบ หน้าจอเข้าใจว่าอ่านครบ)
-#[derive(Default, Debug)]
-pub struct Frames {
-    pub t: Vec<f64>,
-    pub s: Vec<u64>,
-    pub k: String,
-    pub read_to: f64,
-    pub total: usize,
-    pub first: usize,
-    pub exit_ok: bool,
-}
-
-/// อ่านทั้งไฟล์ · sel ตัวเลือกแทร็กของ ffprobe (V:0 หรือ a:N) · frames = ถอดภาพเอาชนิดเฟรม (เฉพาะวิดีโอ)
-/// on ถูกเรียกระหว่างอ่าน · stop() จริง = หยุด คืน None · แทร็กเสียงส่งชนิดเป็น _ ทุกแพ็กเก็ต เพราะเสียงไม่มีคีย์เฟรมแบบวิดีโอ
-/// keep = false หลังเรียก on แล้วล้างก้อนที่ส่งไป ไม่เก็บทั้งไฟล์ซ้ำกับหน้าจอ (AUDIT ข้อ 119 · TrueHD หนังสองชั่วโมงราว 8 ล้านแพ็กเก็ต)
-pub fn read_frames(tools: &Path, path: &Path, sel: &str, frames: bool, keep: bool, stop: &dyn Fn() -> bool, on: &mut dyn FnMut(&Frames)) -> Result<Option<Frames>, String> {
-    let audio = sel.starts_with('a');
-    let frames = frames && !audio;
-    let what = if frames { "frame=best_effort_timestamp_time,pkt_dts_time,pkt_size,pict_type" } else { "packet=pts_time,dts_time,size,flags" };
-    let mut child = crate::app::tools::tool_command(tools, "ffprobe", [
-        "-v".as_ref(), "error".as_ref(), "-select_streams".as_ref(), sel.as_ref(),
-        "-show_entries".as_ref(), what.as_ref(), "-of".as_ref(), "compact=p=0".as_ref(), path.as_os_str(),
-    ]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("เรียก ffprobe ไม่ได้: {e}"))?;
-    crate::app::winutil::kill_with_app(&child);
-    let out = child.stdout.take().ok_or("อ่านผลของ ffprobe ไม่ได้")?;
-    let mut f = Frames::default();
-    let mut last = Instant::now();
-    for line in BufReader::new(out).lines() {
-        if stop() { let _ = child.kill(); let _ = child.wait(); return Ok(None); }
-        let Ok(line) = line else { break };
-        if let Some((t, s, k)) = parse_line(&line) {
-            f.t.push(t); f.s.push(s); f.k.push(if audio { '_' } else { k });
-            f.total += 1;
-            if t > f.read_to { f.read_to = t; }
-        }
-        if last.elapsed() >= Duration::from_millis(120) { on(&f); if !keep { drain(&mut f); } last = Instant::now(); }
-    }
-    f.exit_ok = child.wait().map(|s| s.success()).unwrap_or(false);
-    on(&f);
-    if !keep { drain(&mut f); }
-    if f.total == 0 { return Err(if audio { "อ่านข้อมูลแทร็กเสียงไม่ได้" } else { "อ่านเฟรมวิดีโอไม่ได้" }.into()); }
-    Ok(Some(f))
-}
-
-/// ล้างก้อนที่ส่งไปแล้ว · ลำดับของเฟรมแรกในก้อนถัดไปเท่ากับจำนวนที่อ่านแล้วทั้งหมด
-fn drain(f: &mut Frames) {
-    f.t.clear(); f.s.clear(); f.k.clear(); f.first = f.total;
+    Ok((
+        BrInfo {
+            run: 0,
+            kind: kind.into(),
+            track: want,
+            tracks,
+            sample_rate: if audio {
+                num(&v["sample_rate"]).unwrap_or(0.0) as u32
+            } else {
+                0
+            },
+            channels: if audio {
+                v["channels"].as_u64().unwrap_or(0) as u32
+            } else {
+                0
+            },
+            layout: if audio {
+                v["channel_layout"].as_str().unwrap_or("").to_string()
+            } else {
+                String::new()
+            },
+            lang: v["tags"]["language"]
+                .as_str()
+                .filter(|l| *l != "und")
+                .unwrap_or("")
+                .to_string(),
+            duration,
+            size: num(&j["format"]["size"]).unwrap_or(0.0) as u64,
+            codec: v["codec_name"].as_str().unwrap_or("").to_string(),
+            tag: v["codec_tag_string"].as_str().unwrap_or("").to_string(),
+            profile: v["profile"].as_str().unwrap_or("").to_string(),
+            format: j["format"]["format_name"]
+                .as_str()
+                .unwrap_or("")
+                .split(',')
+                .next()
+                .unwrap_or("")
+                .to_string(),
+            width: v["width"].as_u64().unwrap_or(0) as u32,
+            height: v["height"].as_u64().unwrap_or(0) as u32,
+            fps: if audio {
+                0.0
+            } else {
+                rate(v["avg_frame_rate"].as_str().unwrap_or("")).max(0.0)
+            },
+            video: vids.len(),
+            audio: auds.len(),
+            pix_fmt: v["pix_fmt"].as_str().unwrap_or("").to_string(),
+            bit_depth: num(&v["bits_per_raw_sample"])
+                .filter(|b| *b > 0.0)
+                .or_else(|| num(&v["bits_per_sample"]).filter(|b| *b > 0.0))
+                .map(|b| b as u32)
+                .or_else(|| {
+                    if audio {
+                        return None;
+                    }
+                    // ไม่มีค่าตรง ๆ เดาจากชื่อรูปแบบพิกเซล p10 p12 p16
+                    let p = v["pix_fmt"].as_str().unwrap_or("");
+                    ["16", "14", "12", "10"]
+                        .iter()
+                        .find(|b| p.contains(&format!("p{b}")))
+                        .and_then(|b| b.parse().ok())
+                        .or(if p.is_empty() { None } else { Some(8) })
+                })
+                .unwrap_or(0),
+            primaries: v["color_primaries"].as_str().unwrap_or("").to_string(),
+            transfer: v["color_transfer"].as_str().unwrap_or("").to_string(),
+            field_order: v["field_order"].as_str().unwrap_or("").to_string(),
+            stream_bitrate: num(&v["bit_rate"])
+                .or_else(|| num(&v["tags"]["BPS"]))
+                .unwrap_or(0.0) as u64,
+        },
+        sel,
+    ))
 }
 
 /// เริ่มอ่านไฟล์ · mode `pkt` หรือ `frm` · คืนข้อมูลไฟล์ทันที แล้วส่ง bitrate-progress ระหว่างอ่าน และ bitrate-done ตอนจบ
@@ -227,21 +317,37 @@ fn drain(f: &mut Frames) {
 /// (เจอ 10 พ.ย. 2569 กดดูบิตเรตไฟล์ทดสอบ 2 วินาทีจากชั้นวาง กราฟว่าง เพราะหน้าจอทิ้งข้อมูลที่เลขรอบยังไม่ตรง)
 #[tauri::command]
 /// track v หรือ a0 a1 … · ไม่ส่งหรือ auto = วิดีโอถ้ามี ไม่มีใช้เสียงแทร็กแรก
-pub async fn bitrate_start(app: AppHandle, path: String, mode: Option<String>, run: Option<u64>, track: Option<String>) -> Result<BrInfo, String> {
+pub async fn bitrate_start(
+    app: AppHandle,
+    path: String,
+    mode: Option<String>,
+    run: Option<u64>,
+    track: Option<String>,
+) -> Result<BrInfo, String> {
     let tools = crate::app::tools::tools_dir(&app)?;
-    let run = match run { Some(r) => { RUN.store(r, Ordering::SeqCst); r } None => RUN.fetch_add(1, Ordering::SeqCst) + 1 };
+    let run = match run {
+        Some(r) => {
+            RUN.store(r, Ordering::SeqCst);
+            r
+        }
+        None => RUN.fetch_add(1, Ordering::SeqCst) + 1,
+    };
     let frm = mode.as_deref() == Some("frm");
     let p = std::path::PathBuf::from(&path);
     let t2 = tools.clone();
     let trk = track.unwrap_or_default();
-    let (mut inf, sel) = tauri::async_runtime::spawn_blocking(move || info(&t2, &p, &trk)).await.map_err(|e| e.to_string())??;
+    let (mut inf, sel) = tauri::async_runtime::spawn_blocking(move || info(&t2, &p, &trk))
+        .await
+        .map_err(|e| e.to_string())??;
     inf.run = run;
     let p = std::path::PathBuf::from(&path);
     std::thread::spawn(move || {
         let stop = || RUN.load(Ordering::SeqCst) != run;
         // ส่งเฉพาะก้อนใหม่ · from คือลำดับของเฟรมแรกในก้อน หน้าจอใช้ต่อท้ายข้อมูลเดิม
         let mut on = |f: &Frames| {
-            if f.t.is_empty() { return; }
+            if f.t.is_empty() {
+                return;
+            }
             let _ = app.emit("bitrate-progress", json!({ "run": run, "from": f.first, "t": &f.t, "s": &f.s, "k": &f.k, "readTo": f.read_to }));
         };
         let r = read_frames(&tools, &p, &sel, frm, false, &stop, &mut on);
@@ -260,7 +366,11 @@ pub async fn bitrate_start(app: AppHandle, path: String, mode: Option<String>, r
 #[tauri::command]
 pub async fn bitrate_tracks(app: AppHandle, path: String) -> Result<Vec<BrTrack>, String> {
     let tools = crate::app::tools::tools_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || info(&tools, std::path::Path::new(&path), "auto").map(|(i, _)| i.tracks)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        info(&tools, std::path::Path::new(&path), "auto").map(|(i, _)| i.tracks)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// หยุดรอบที่อ่านอยู่
@@ -272,3 +382,8 @@ pub fn bitrate_stop() {
 #[cfg(test)]
 #[path = "bitrate_tests.rs"]
 mod tests;
+
+/// อ่านทุกเฟรม (แยกไฟล์ BUGS ข้อ 977.5)
+#[path = "bitrate_frames.rs"]
+mod frames;
+pub use frames::*;

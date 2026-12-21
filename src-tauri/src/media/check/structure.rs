@@ -20,7 +20,9 @@ const UNKNOWN_TS: &str = "ไฟล์ชนิดนี้ไม่ได้จ
 const UNKNOWN_SIZE: &str = "หัวไฟล์ไม่ได้บอกขนาด";
 
 pub(crate) fn ext_of(path: &Path) -> String {
-    path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+    path.extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default()
 }
 
 /// อ่านโครงไฟล์ตามชนิด · อ่านแค่หัวกับหัวกล่อง ไม่อ่านทั้งไฟล์
@@ -32,14 +34,23 @@ pub fn structure(path: &Path) -> Result<Structure, String> {
 /// mkv = สวิตช์ตรวจโครง MKV ในหน้าตั้งค่า ส่งตรงเข้าฟังก์ชัน (BUGS ข้อ 601.8 · เดิมเป็นตัวแปรรวมทั้งโปรแกรม)
 pub fn structure_with(path: &Path, mkv: bool) -> Result<Structure, String> {
     let mut f = File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
-    let size = f.metadata().map_err(|e| format!("อ่านขนาดไฟล์ไม่ได้: {e}"))?.len();
+    let size = f
+        .metadata()
+        .map_err(|e| format!("อ่านขนาดไฟล์ไม่ได้: {e}"))?
+        .len();
     let r = match ext_of(path).as_str() {
         // โครงครบแล้วตรวจต่อแบบ mkvalidator CRC-32 ของชั้นที่ไม่ใช่ Cluster SeekHead Cues (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) ตรวจไม่ได้คงผลเดิม
         "mkv" | "webm" => ebml(&mut f, size).map(|s| match s {
-            Structure::Complete | Structure::Unknown(_) if mkv => match super::mkvcheck::check(path, false, &|| false).ok().flatten().and_then(|r| r.meta_problem()) {
-                Some(why) => Structure::Broken(why),
-                None => s,
-            },
+            Structure::Complete | Structure::Unknown(_) if mkv => {
+                match super::mkvcheck::check(path, false, &|| false)
+                    .ok()
+                    .flatten()
+                    .and_then(|r| r.meta_problem())
+                {
+                    Some(why) => Structure::Broken(why),
+                    None => s,
+                }
+            }
             other => other,
         }),
         "mp4" | "mov" | "m4v" => boxes(&mut f, size),
@@ -85,8 +96,14 @@ fn ebml(f: &mut File, size: u64) -> std::io::Result<Structure> {
     if unknown {
         return Ok(Structure::Unknown(UNKNOWN_SIZE));
     }
-    let Some(need) = seg0.checked_add(ss) else { return broken("หัวไฟล์เสีย") };
-    Ok(if size < need { Structure::Truncated(Some(need - size)) } else { Structure::Complete })
+    let Some(need) = seg0.checked_add(ss) else {
+        return broken("หัวไฟล์เสีย");
+    };
+    Ok(if size < need {
+        Structure::Truncated(Some(need - size))
+    } else {
+        Structure::Complete
+    })
 }
 
 /// MP4 MOV M4V · กล่องชั้นบนสุดต่อกันจนจบไฟล์ กล่องไหนยาวเลยท้ายไฟล์ = ขาดท้าย · ต้องมีสารบัญ moov
@@ -108,21 +125,31 @@ fn boxes(f: &mut File, size: u64) -> std::io::Result<Structure> {
             len = size - pos;
         }
         if len < 8 {
-            return Ok(Structure::Broken(format!("ขนาดกล่อง {} เพี้ยน", String::from_utf8_lossy(&kind))));
+            return Ok(Structure::Broken(format!(
+                "ขนาดกล่อง {} เพี้ยน",
+                String::from_utf8_lossy(&kind)
+            )));
         }
         if &kind == b"moov" {
             moov = true;
         }
         // ขนาดกล่องเพี้ยนจนบวกแล้วล้น นับว่าเสีย ไม่วนหรือได้ผลผิด (AUDIT 2026-12-12 ข้อ 50)
         let Some(end) = pos.checked_add(len) else {
-            return Ok(Structure::Broken(format!("ขนาดกล่อง {} เพี้ยน", String::from_utf8_lossy(&kind))));
+            return Ok(Structure::Broken(format!(
+                "ขนาดกล่อง {} เพี้ยน",
+                String::from_utf8_lossy(&kind)
+            )));
         };
         if end > size {
             return Ok(Structure::Truncated(Some(end - size)));
         }
         pos = end;
     }
-    Ok(if moov { Structure::Complete } else { Structure::Broken("ไม่มีสารบัญของไฟล์ (moov) เล่นไม่ได้".into()) })
+    Ok(if moov {
+        Structure::Complete
+    } else {
+        Structure::Broken("ไม่มีสารบัญของไฟล์ (moov) เล่นไม่ได้".into())
+    })
 }
 
 /// AVI · ก้อน RIFF ต่อกัน (ก้อนแรก AVI ก้อนต่อไป AVIX สำหรับไฟล์ใหญ่) ก้อนไหนยาวเลยท้ายไฟล์ = ขาดท้าย
@@ -152,7 +179,11 @@ fn riff(f: &mut File, size: u64) -> std::io::Result<Structure> {
         pos = end;
         first = false;
     }
-    Ok(if first { Structure::Broken("ไฟล์สั้นผิดปกติ".into()) } else { Structure::Complete })
+    Ok(if first {
+        Structure::Broken("ไฟล์สั้นผิดปกติ".into())
+    } else {
+        Structure::Complete
+    })
 }
 
 /// FLV · 4 ไบต์ท้ายไฟล์บอกความยาวก้อนสุดท้าย ย้อนไปต้องเจอหัวก้อนภาพ เสียง หรือข้อมูล ไม่เจอ = ท้ายไฟล์ไม่ครบ
@@ -172,14 +203,23 @@ fn flv(f: &mut File, size: u64) -> std::io::Result<Structure> {
     if prev == 0 || prev + 4 + 13 > size {
         return Ok(Structure::Truncated(None));
     }
-    let ty = read_at(f, size - 4 - prev, 1)?.first().map(|b| b & 0x1F).unwrap_or(0);
-    Ok(if [8, 9, 18].contains(&ty) { Structure::Complete } else { Structure::Truncated(None) })
+    let ty = read_at(f, size - 4 - prev, 1)?
+        .first()
+        .map(|b| b & 0x1F)
+        .unwrap_or(0);
+    Ok(if [8, 9, 18].contains(&ty) {
+        Structure::Complete
+    } else {
+        Structure::Truncated(None)
+    })
 }
 
 pub(crate) fn truncated_text(missing: Option<u64>) -> String {
     match missing {
-        Some(n) => format!("ไฟล์ขาดท้าย หายไปราว {} จากขนาดที่หัวไฟล์บอก  ไฟล์น่าจะโหลดมาไม่ครบ", human(n)),
+        Some(n) => format!(
+            "ไฟล์ขาดท้าย หายไปราว {} จากขนาดที่หัวไฟล์บอก  ไฟล์น่าจะโหลดมาไม่ครบ",
+            human(n)
+        ),
         None => "ไฟล์ขาดท้ายเพราะท้ายไฟล์ไม่ครบ  ไฟล์น่าจะโหลดมาไม่ครบ".into(),
     }
 }
-

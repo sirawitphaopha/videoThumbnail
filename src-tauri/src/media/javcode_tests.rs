@@ -1,5 +1,5 @@
+use super::{Confidence, parse_code};
 use super::{same_code, split_cid};
-use super::{parse_code, Confidence};
 
 #[test]
 fn standard_codes_with_domain_and_tags() {
@@ -134,12 +134,21 @@ fn fanza_cover_image_names() {
     }
     // 118ABF ห้ามกลายเป็นรหัส MGS แบบมีเลขนำหน้า 118ABF-387
     assert_ne!(parse_code("118abf387pl.jpg").code, "118ABF-387");
-    assert_eq!(parse_code("snos145pl.jpg").dmm_cid.as_deref(), Some("snos145"));
+    assert_eq!(
+        parse_code("snos145pl.jpg").dmm_cid.as_deref(),
+        Some("snos145")
+    );
     // รหัส MGS ที่มีเลขนำหน้าจริงยังแกะแบบเดิม
     assert_eq!(parse_code("200GANA-2814.mp4").code, "200GANA-2814");
     // รูปที่ไม่ใช่ปก FANZA ไม่ถูกเดาเป็นรหัส
-    assert_eq!(parse_code("Gemini_Generated_Image_1534361534361534.png").confidence, Confidence::None);
-    assert_eq!(parse_code("493287966_10018336424845586_7173808950126191519_n.jpg").confidence, Confidence::None);
+    assert_eq!(
+        parse_code("Gemini_Generated_Image_1534361534361534.png").confidence,
+        Confidence::None
+    );
+    assert_eq!(
+        parse_code("493287966_10018336424845586_7173808950126191519_n.jpg").confidence,
+        Confidence::None
+    );
 }
 
 /// content id ของ FANZA แยกเป็นรหัสได้ และเทียบรหัสสองแบบว่าเรื่องเดียวกันไหม (BUGS ข้อ 370.7)
@@ -147,8 +156,14 @@ fn fanza_cover_image_names() {
 fn split_cid_and_same_code() {
     assert_eq!(split_cid("cawb00040"), Some(("CAWB".into(), "040".into())));
     assert_eq!(split_cid("118abf387"), Some(("ABF".into(), "387".into())));
-    assert_eq!(split_cid("h_346rebd01086"), Some(("REBD".into(), "1086".into())));
-    assert_eq!(split_cid("1start00608"), Some(("START".into(), "608".into())));
+    assert_eq!(
+        split_cid("h_346rebd01086"),
+        Some(("REBD".into(), "1086".into()))
+    );
+    assert_eq!(
+        split_cid("1start00608"),
+        Some(("START".into(), "608".into()))
+    );
     assert_eq!(split_cid("hello"), None);
     assert!(same_code("cawb00040", "CAWB-040"));
     assert!(same_code("SSIS-001", "ssis00001"));
@@ -165,25 +180,32 @@ fn split_cid_and_same_code() {
 #[test]
 fn javinizer_style_names() {
     for (name, code) in [
-        ("SSIS-001A.mp4", "SSIS-001"),       // อักษรแผ่นติดท้ายเลข
-        ("SSIS-001Z.mp4", "SSIS-001Z"),      // Z เป็นส่วนของรหัส
-        ("SSIS-001E.mp4", "SSIS-001E"),      // E เป็นส่วนของรหัส
-        ("t28123.mp4", "T28-123"),           // T28 ไม่มีขีด
+        ("SSIS-001A.mp4", "SSIS-001"),  // อักษรแผ่นติดท้ายเลข
+        ("SSIS-001Z.mp4", "SSIS-001Z"), // Z เป็นส่วนของรหัส
+        ("SSIS-001E.mp4", "SSIS-001E"), // E เป็นส่วนของรหัส
+        ("t28123.mp4", "T28-123"),      // T28 ไม่มีขีด
         ("r18456.mp4", "R18-456"),
-        ("SSIS-1.mp4", "SSIS-001"),          // เลขสั้นเติมศูนย์เป็น 3 หลัก
-        ("SSIS-0001.mp4", "SSIS-001"),       // ศูนย์นำหน้าเกินตัดออก
-        ("SSIS-001ch.mp4", "SSIS-001"),      // ซับจีนติดท้ายเลข
-        ("fhdssis001.mp4", "SSIS-001"),      // FHD ติดหน้ารหัส
+        ("SSIS-1.mp4", "SSIS-001"),     // เลขสั้นเติมศูนย์เป็น 3 หลัก
+        ("SSIS-0001.mp4", "SSIS-001"),  // ศูนย์นำหน้าเกินตัดออก
+        ("SSIS-001ch.mp4", "SSIS-001"), // ซับจีนติดท้ายเลข
+        ("fhdssis001.mp4", "SSIS-001"), // FHD ติดหน้ารหัส
         ("FHD-SSIS001.mp4", "SSIS-001"),
-        ("DMM-070807-1.mp4", "DMM-070807"),  // เลข 6 หลักแบบวันที่คงเดิม
+        ("DMM-070807-1.mp4", "DMM-070807"), // เลข 6 หลักแบบวันที่คงเดิม
         ("heyzo_hd_1234.mp4", "HEYZO-1234"),
-        ("SSIS-1234.mp4", "SSIS-1234"),      // เลข 4 หลักไม่มีศูนย์นำหน้าคงเดิม
+        ("SSIS-1234.mp4", "SSIS-1234"), // เลข 4 หลักไม่มีศูนย์นำหน้าคงเดิม
     ] {
         assert_eq!(parse_code(name).code, code, "{name}");
     }
-    assert_eq!(parse_code("SSIS-1.mp4").dmm_cid.as_deref(), Some("ssis00001"));
+    assert_eq!(
+        parse_code("SSIS-1.mp4").dmm_cid.as_deref(),
+        Some("ssis00001")
+    );
     for name in ["Season-1.mkv", "EP-03.mp4", "Track-12.flac", "Scene-2.mp4"] {
-        assert_eq!(parse_code(name).confidence, Confidence::None, "{name} ไม่ใช่รหัสหนัง");
+        assert_eq!(
+            parse_code(name).confidence,
+            Confidence::None,
+            "{name} ไม่ใช่รหัสหนัง"
+        );
     }
 }
 
@@ -202,6 +224,10 @@ fn gemini_572_edge_names() {
     ] {
         assert_eq!(parse_code(name).code, want, "{name}");
     }
-    assert_eq!(parse_code("MP4-1080.mkv").confidence, Confidence::None, "นามสกุลไฟล์ติดเลขไม่ใช่รหัส");
+    assert_eq!(
+        parse_code("MP4-1080.mkv").confidence,
+        Confidence::None,
+        "นามสกุลไฟล์ติดเลขไม่ใช่รหัส"
+    );
     assert_ne!(parse_code("001CD-001.mkv").kind, "mgs", "เลขแผ่นไม่ใช่รหัส MGS");
 }

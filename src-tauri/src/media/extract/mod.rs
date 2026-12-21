@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::app::tools::{run_tool_timeout, tool_command, tool_succeeded, ToolFail};
+use crate::app::tools::{ToolFail, run_tool_timeout, tool_command, tool_succeeded};
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -34,9 +34,16 @@ pub struct Item {
 
 /// ขนาดจริงของสิ่งที่จะแยก จาก mkvmerge -J · แทร็กดูสถิติ NUMBER_OF_BYTES ไฟล์แนบดูขนาดไฟล์ · ไม่รู้คืน None
 pub fn known_bytes(j: &Value, it: &Item) -> Option<u64> {
-    let num = |v: &Value| v.as_u64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
+    let num = |v: &Value| {
+        v.as_u64()
+            .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+    };
     match it.kind.as_str() {
-        "attachment" => j["attachments"].as_array()?.iter().find(|a| it.name.as_deref().is_some_and(|n| a["file_name"] == n)).and_then(|a| num(&a["size"])),
+        "attachment" => j["attachments"]
+            .as_array()?
+            .iter()
+            .find(|a| it.name.as_deref().is_some_and(|n| a["file_name"] == n))
+            .and_then(|a| num(&a["size"])),
         "video" | "audio" | "text" => {
             let p = &find_track(j, &it.kind, it.nth)?["properties"];
             num(&p["tag_number_of_bytes"]).or_else(|| num(&p["number_of_bytes"]))
@@ -49,53 +56,15 @@ pub fn known_bytes(j: &Value, it: &Item) -> Option<u64> {
 /// เดิมแยกซับไม่กี่ KB จากไฟล์ 40 GB ต้องการที่ว่าง 10 GB ขึ้นว่าที่ว่างไม่พอทั้งที่พอ (AUDIT-2026-12-12 ข้อ 18 · BUGS ข้อ 443.5)
 pub fn need_space(kind: &str, src_size: u64, known: Option<u64>) -> u64 {
     // ขนาดมาจากแท็กในไฟล์หนัง แท็กเพี้ยนได้เลขใหญ่สุด บวกแล้ววนกลับเป็นเลขน้อย จะผ่านด่านที่ว่างผิด ๆ
-    if let Some(b) = known { return b.saturating_add(b / 20).saturating_add(16 << 20); }
+    if let Some(b) = known {
+        return b.saturating_add(b / 20).saturating_add(16 << 20);
+    }
     match kind {
         "video" => src_size,
         "text" | "menu" | "timestamps" => (256u64 << 20).min(src_size.saturating_add(64 << 20)),
-        _ => (src_size / 4).max(64 << 20).min(src_size.saturating_add(64 << 20)),
-    }
-}
-
-/// รูปแบบชื่อตั้งต้น ได้ชื่อเหมือนเดิม ดาวเหนือ (2023).Audio1.th.ac3 และเติม DELAY 120ms เมื่อเสียงมีดีเลย์
-pub const DEFAULT_PATTERN: &str = "{Filename}.{Type}{Number}.{Language}{Delay}";
-
-/// ชื่อแทร็กตามรูปแบบแบบ gMKVExtractGUI (BUGS ข้อ 130 พี่กันสั่ง "เอาเข้าคิว" · README ของที่เก็บ Gpower2/gMKVExtractGUI)
-/// ตัวแทนว่างไม่ทิ้งจุดซ้อน อักษรที่ Windows ห้ามเปลี่ยนเป็นขีดล่าง · ดีเลย์เขียนแบบ DELAY -120ms ที่หน้าเสียงและซับอ่านกลับได้ (merge::delay_from_name)
-pub fn pattern_name(pattern: &str, stem: &str, it: &Item, delay: Option<i64>, track_name: Option<&str>) -> String {
-    let ty = match track_kind(it) { "video" => "Video", "audio" => "Audio", _ => "Text" };
-    let lang = it.lang.clone().unwrap_or_default();
-    let d = match delay { Some(v) if v != 0 => format!(" DELAY {v}ms"), _ => String::new() };
-    let tn: String = track_name.unwrap_or("").chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
-    let p = if pattern.trim().is_empty() { DEFAULT_PATTERN } else { pattern };
-    // ชื่อหนังใส่ตอนท้ายสุด ตัวเก็บกวาดไม่แตะ · เดิม "Dept. (2017)" กลายเป็น "Dept (2017)" เพราะลบจุดหน้าเว้นวรรค (พี่กันเจอ 15 พ.ย. 2569)
-    const STEM: &str = "\u{E000}";
-    let mut s = p.replace("{Filename}", STEM).replace("{Type}", ty).replace("{Number}", &it.nth.to_string()).replace("{Language}", &lang).replace("{Delay}", &d).replace("{TrackName}", tn.trim());
-    s = s.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
-    while s.contains("..") { s = s.replace("..", "."); }
-    while s.contains(". ") { s = s.replace(". ", " "); }
-    // ตัวแทนว่างระหว่างเว้นวรรค เช่น " - {Language} - " ไม่ทิ้งเว้นวรรคซ้อน
-    while s.contains("  ") { s = s.replace("  ", " "); }
-    let s = s.trim().trim_matches('.').trim().replace(STEM, stem);
-    let s = if s.is_empty() { format!("{stem}.{ty}{}", it.nth) } else { s };
-    if it.kind == "timestamps" { format!("{s}.timestamps.txt") } else { format!("{s}.{}", it.ext) }
-}
-
-/// ชื่อไฟล์ที่แยกออกมาด้วยรูปแบบตั้งต้น · ดาวเหนือ (2023).Audio1.th.ac3 · ดาวเหนือ (2023).cover.jpg · ดาวเหนือ (2023).chapters.xml (เทสใช้)
-#[cfg(test)]
-pub fn out_name(stem: &str, it: &Item) -> String {
-    out_name_with(stem, it, DEFAULT_PATTERN, None, None)
-}
-
-pub fn out_name_with(stem: &str, it: &Item, pattern: &str, delay: Option<i64>, track_name: Option<&str>) -> String {
-    match it.kind.as_str() {
-        "video" | "audio" | "text" | "timestamps" => pattern_name(pattern, stem, it, delay, track_name),
-        "menu" => format!("{stem}.chapters.xml"),
-        // แท็กเป็น XML · chapter แบบ OGM เป็นข้อความ CHAPTER01=… · CUE sheet ของไฟล์เพลงที่มี chapter (BUGS ข้อ 130)
-        "tags" => format!("{stem}.tags.xml"),
-        "ogm" => format!("{stem}.chapters.txt"),
-        "cue" => format!("{stem}.cue"),
-        _ => format!("{stem}.{}", safe_att_name(it)),
+        _ => (src_size / 4)
+            .max(64 << 20)
+            .min(src_size.saturating_add(64 << 20)),
     }
 }
 
@@ -111,7 +80,12 @@ pub struct ExtractInfo {
 }
 
 fn mkv_json(tools: &Path, file: &Path) -> Result<Value, String> {
-    let out = run_tool_timeout(tools, "mkvmerge", [OsStr::new("-J"), file.as_os_str()], Duration::from_secs(60))?;
+    let out = run_tool_timeout(
+        tools,
+        "mkvmerge",
+        [OsStr::new("-J"), file.as_os_str()],
+        Duration::from_secs(60),
+    )?;
     tool_json("mkvmerge", &out)
 }
 
@@ -119,11 +93,21 @@ fn mkv_json(tools: &Path, file: &Path) -> Result<Value, String> {
 /// mkvmerge บอกปัญหาในช่อง errors ของ JSON ส่วน ffprobe บอกทาง stderr
 fn tool_json(tool: &str, out: &std::process::Output) -> Result<Value, String> {
     let j: Option<Value> = serde_json::from_slice(&out.stdout).ok();
-    let mut lines: Vec<String> = j.as_ref().and_then(|j| j["errors"].as_array()).map(|a| a.iter().filter_map(|e| e.as_str().map(String::from)).collect()).unwrap_or_default();
+    let mut lines: Vec<String> = j
+        .as_ref()
+        .and_then(|j| j["errors"].as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|e| e.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
     match j {
         Some(j) if tool_succeeded(tool, &out.status) && lines.is_empty() => Ok(j),
         _ => {
-            lines.extend(crate::app::tools::tool_lines(&String::from_utf8_lossy(&out.stderr)));
+            lines.extend(crate::app::tools::tool_lines(&String::from_utf8_lossy(
+                &out.stderr,
+            )));
             Err(crate::app::tools::explain_fail(tool, &lines, Some(&out.status)).line())
         }
     }
@@ -131,12 +115,37 @@ fn tool_json(tool: &str, out: &std::process::Output) -> Result<Value, String> {
 
 /// แท็ก chapter และดีเลย์จาก mkvmerge -J · ดีเลย์ = เวลาแรกของเสียงลบเวลาแรกของภาพ (minimum_timestamp หน่วยนาโนวินาที) · ไม่มีภาพนับจากศูนย์
 pub fn info_of(j: &Value) -> ExtractInfo {
-    let count = |k: &str| j[k].as_array().map(|a| a.iter().map(|x| x["num_entries"].as_u64().unwrap_or(1)).sum::<u64>()).unwrap_or(0);
+    let count = |k: &str| {
+        j[k].as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|x| x["num_entries"].as_u64().unwrap_or(1))
+                    .sum::<u64>()
+            })
+            .unwrap_or(0)
+    };
     let tracks = j["tracks"].as_array().cloned().unwrap_or_default();
-    let ms = |t: &Value| t["properties"]["minimum_timestamp"].as_i64().map(|ns| ns / 1_000_000);
-    let video = tracks.iter().find(|t| t["type"] == "video").and_then(ms).unwrap_or(0);
-    let delays = tracks.iter().filter(|t| t["type"] == "audio").map(|t| ms(t).map(|a| a - video).unwrap_or(0)).collect();
-    ExtractInfo { mkv: true, tags: count("global_tags") + count("track_tags") > 0, chapters: count("chapters") > 0, delays }
+    let ms = |t: &Value| {
+        t["properties"]["minimum_timestamp"]
+            .as_i64()
+            .map(|ns| ns / 1_000_000)
+    };
+    let video = tracks
+        .iter()
+        .find(|t| t["type"] == "video")
+        .and_then(ms)
+        .unwrap_or(0);
+    let delays = tracks
+        .iter()
+        .filter(|t| t["type"] == "audio")
+        .map(|t| ms(t).map(|a| a - video).unwrap_or(0))
+        .collect();
+    ExtractInfo {
+        mkv: true,
+        tags: count("global_tags") + count("track_tags") > 0,
+        chapters: count("chapters") > 0,
+        delays,
+    }
 }
 
 mod one;
@@ -149,13 +158,20 @@ pub use multi::*;
 mod multi_tests;
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 #[path = "ext_tests.rs"]
 mod ext_tests;
 #[cfg(test)]
 #[path = "names_tests.rs"]
 mod names_tests;
+#[cfg(test)]
+mod tests;
+
+/// ชื่อไฟล์ (แยกไฟล์ BUGS ข้อ 977.5)
+mod names;
+pub use names::*;
+/// เตรียมแทร็กกับวางไฟล์ (แยกไฟล์ BUGS ข้อ 977.5)
+mod place;
+pub use place::*;
 
 // ---------------------------------------------------------------- คำสั่งให้หน้าจอเรียก
 
@@ -190,9 +206,13 @@ pub async fn extract_info(app: tauri::AppHandle, path: String) -> Result<Extract
     tauri::async_runtime::spawn_blocking(move || {
         let tools = crate::app::tools::tools_dir(&app)?;
         let p = PathBuf::from(&path);
-        if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv")) { return Ok(ExtractInfo::default()); }
+        if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv")) {
+            return Ok(ExtractInfo::default());
+        }
         Ok(info_of(&mkv_json(&tools, &p)?))
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize, Clone, Default)]
@@ -220,85 +240,11 @@ struct ExtractProgress {
     percent: f64,
 }
 
-/// ชื่อแทร็กแบบหัวข้อ MediaInfo
-fn track_title(kind: &str, nth: usize) -> String {
-    match kind { "video" => "Video".into(), "audio" => format!("Audio #{nth}"), "text" => format!("Text #{nth}"), _ => String::new() }
-}
-
-/// ชื่อชิ้นแบบหัวข้อ MediaInfo บนจอ · Audio #2 · ไฟล์แนบใช้ชื่อของมัน · เดิมข้อความผิดพลาดบอกชนิดภาษาอังกฤษตัวเล็ก (audio) ไม่ตรงกับหัวข้อบนจอ (ผู้ช่วยตรวจสเปกเจอ)
-fn title_of(it: &Item) -> String {
-    match it.kind.as_str() {
-        "video" | "audio" | "text" => track_title(&it.kind, it.nth), "menu" => "Menu".into(),
-        "tags" => "แท็ก".into(), "ogm" => "Chapter แบบ OGM".into(), "cue" => "CUE sheet".into(), "timestamps" => format!("เวลาของแต่ละเฟรม {}", track_title(track_kind(it), it.nth)),
-        _ => it.name.clone().unwrap_or_default(),
-    }
-}
-
-/// ปรับชิ้นให้ตรงกับไฟล์นี้ตอนแยกหลายไฟล์ · คืน None เมื่อไฟล์นี้ไม่มีชิ้นนั้น
-fn fit_item(j: &Value, info: &ExtractInfo, it: &Item) -> Option<Item> {
-    let mut x = it.clone();
-    match it.kind.as_str() {
-        "menu" | "ogm" | "cue" => return info.chapters.then_some(x),
-        "tags" => return info.tags.then_some(x),
-        "video" | "audio" | "text" | "timestamps" => {}
-        _ => return None,
-    }
-    let t = find_track(j, track_kind(it), it.nth)?;
-    x.lang = short_lang(t["properties"]["language_ietf"].as_str().or(t["properties"]["language"].as_str()).unwrap_or(""));
-    if it.kind != "timestamps" {
-        let raw = if is_raw_video(&it.ext) { Some(it.ext.as_str()) } else { None };
-        x.ext = ext_of_codec(&it.kind, t["properties"]["codec_id"].as_str().unwrap_or(""), raw);
-    }
-    Some(x)
-}
-
-/// ชิ้นที่พร้อมแยกของไฟล์นี้ · None = แยกหลายไฟล์แล้วไฟล์นี้ไม่มีชิ้นนั้น
-pub(crate) fn ready_item(j: Option<&Value>, info: &ExtractInfo, it: &Item, batch: bool, src_mkv: bool) -> Option<Item> {
-    let fit = j.and_then(|j| fit_item(j, info, it));
-    if batch { return fit; }
-    let mut x = it.clone();
-    // ไฟล์ MKV ไฟล์เดียวใช้ตารางนามสกุลเดียวกับแยกหลายไฟล์ (codec id ของ mkvmerge) ไม่ใช้ Format ของ MediaInfo (AUDIT 2026-12-12 ข้อ 45)
-    if let Some(f) = fit { x.ext = f.ext; }
-    // ภาษาที่หน้าจอส่งมาผ่านตารางกลางด้วย ไฟล์เดียวกับหลายไฟล์ได้รหัสเดียวกัน (German เป็น de · BUGS ข้อ 601.9.2 ①)
-    x.lang = x.lang.as_deref().and_then(crate::media::lang::short);
-    if !src_mkv { fix_ext_for_ffmpeg(&mut x); }
-    Some(x)
-}
-
-/// โฟลเดอร์ "แยกไฟล์" ข้างไฟล์หนัง · ไฟล์ที่แยกขึ้นต้นด้วยชื่อหนังอยู่แล้ว หลายเรื่องอยู่โฟลเดอร์เดียวกันได้
-/// เดิม "<ชื่อหนัง> แยกไฟล์" ชื่อหนังซ้ำสองรอบในที่อยู่ ซีรีส์ที่โฟลเดอร์ยาวเกิน 259 ตัว แยกไม่ได้เลย (พี่กันเจอ 15 พ.ย. 2569 "เเล้วจะเอาชื่อโฟลเด้อมาตั้งทำไมมมม")
-pub fn default_folder(movie: &Path) -> PathBuf {
-    movie.parent().unwrap_or(Path::new("")).join("แยกไฟล์")
-}
-
-/// ชื่อไฟล์ที่ไม่ทำให้ที่อยู่ (รวม .partial) ยาวเกินที่ Windows รับ · ยาวเกินตัดท้ายชื่อหนังลงจนพอดี ส่วนแทร็ก ภาษา นามสกุลคงไว้
-/// คืน (ชื่อ, ตัดไหม) · โฟลเดอร์ยาวจนชื่อหนังเหลือไม่ถึง 8 ตัวอักษร คืนชื่อเต็มให้ตัวตรวจความยาวบอกว่าไม่สำเร็จ
-/// งานจริงใช้ fit_name_with ที่บอกความยาวของชื่อชั่วคราวเอง (เทสใช้)
-#[cfg(test)]
-pub fn fit_name(dir: &Path, stem: &str, name_of: &dyn Fn(&str) -> String) -> (String, bool) {
-    fit_name_with(dir, stem, ".partial".len(), name_of)
-}
-
-/// extra ความยาวที่ชื่อชั่วคราวยาวกว่าชื่อจริง · VobSub ใช้ .partial.sub กับ .partial.idx (BUGS ข้อ 150)
-pub fn fit_name_with(dir: &Path, stem: &str, extra: usize, name_of: &dyn Fn(&str) -> String) -> (String, bool) {
-    let len = |n: &str| dir.join(n).to_string_lossy().encode_utf16().count() + extra;
-    let full = name_of(stem);
-    let over = len(&full).saturating_sub(crate::cover::rename::MAX_PATH_LEN);
-    if over == 0 { return (full, false); }
-    let chars: Vec<char> = stem.chars().collect();
-    let mut keep = chars.len().saturating_sub(over + 1);
-    while keep >= 8 {
-        let short: String = chars[..keep].iter().collect::<String>().trim_end_matches([' ', '.', '-', '_']).to_string() + "…";
-        let n = name_of(&short);
-        if len(&n) <= crate::cover::rename::MAX_PATH_LEN { return (n, true); }
-        keep -= 1;
-    }
-    (full, false)
-}
-
 #[tauri::command]
 pub fn extract_default_folder(path: String) -> String {
-    default_folder(Path::new(&path)).to_string_lossy().to_string()
+    default_folder(Path::new(&path))
+        .to_string_lossy()
+        .to_string()
 }
 
 #[tauri::command]
@@ -306,38 +252,24 @@ pub fn extract_cancel() {
     STOP.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
-pub enum Placed {
-    /// ไฟล์ปลายทางที่ได้ · VobSub เรียง .idx ก่อน .sub
-    Done(Vec<PathBuf>),
-    Cancelled,
-}
-
-/// แยกหนึ่งชิ้นลงไฟล์ชั่วคราวแล้วย้ายเข้าชื่อจริงแบบไม่เขียนทับ · target ชื่อจริงของชิ้น (VobSub คือไฟล์ .sub ส่วน .idx อยู่ข้างกัน)
-/// ย้ายไม่ครบ ลบไฟล์ที่ย้ายไปแล้วกับไฟล์ชั่วคราวที่เหลือ ไม่ทิ้งไว้ครึ่งคู่ (BUGS ข้อ 150)
-pub fn place_item(tools: &Path, src: &Path, it: &Item, target: &Path, vobsub: bool, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Placed, ToolFail> {
-    let partial = partial_of(target, vobsub);
-    let temps = if vobsub { vobsub_outputs(&partial) } else { vec![partial.clone()] };
-    for t in &temps { let _ = std::fs::remove_file(t); }
-    // จดไว้ ไฟดับกลางทางแล้วตอนเปิดครั้งหน้าลบไฟล์ที่แยกไม่เสร็จข้างหนัง (BUGS ข้อ 162.4)
-    let _tracked: Vec<_> = temps.iter().map(|t| crate::app::inflight::track(t, None, crate::app::inflight::Kind::Temp)).collect();
-    let made = match extract_one(tools, src, it, &partial, on, stop)? {
-        Done::Cancelled => return Ok(Placed::Cancelled),
-        Done::Ok(made) => made,
-    };
-    Ok(Placed::Done(move_made(&made, target)?))
-}
-
 /// แยกชิ้นที่ติ๊กทีละชิ้นตามลำดับ · ความคืบหน้าทางเหตุการณ์ extract-progress · ชื่อชนไม่ทำ บอกกลับให้ถาม
 #[tauri::command]
-pub async fn extract_start(app: tauri::AppHandle, req: ExtractReq) -> Result<ExtractResult, String> {
-    use tauri::{Emitter, Manager};
+pub async fn extract_start(
+    app: tauri::AppHandle,
+    req: ExtractReq,
+) -> Result<ExtractResult, String> {
     use std::sync::atomic::Ordering;
+    use tauri::{Emitter, Manager};
     if RUNNING.swap(true, Ordering::SeqCst) {
         return Err("กำลังแยกไฟล์อีกงานอยู่ รอให้เสร็จก่อน หรือกดหยุดงานนั้น".into());
     }
     STOP.store(false, Ordering::SeqCst);
     struct Release;
-    impl Drop for Release { fn drop(&mut self) { RUNNING.store(false, std::sync::atomic::Ordering::SeqCst); } }
+    impl Drop for Release {
+        fn drop(&mut self) {
+            RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
     let _release = Release;
     tauri::async_runtime::spawn_blocking(move || {
         let tools = crate::app::tools::tools_dir(&app)?;

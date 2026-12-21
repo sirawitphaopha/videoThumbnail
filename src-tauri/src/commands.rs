@@ -250,7 +250,7 @@ macro_rules! handlers {
             media::check::check_start,
             media::check::check_cancel,
             media::check::check_running,
-            media::check::play_at,
+            media::check::play::play_at,
             media::players::list_players,
             audio::audiograph::graph_info,
             audio::audiograph::graph_exist,

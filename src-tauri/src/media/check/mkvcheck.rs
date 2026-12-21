@@ -32,9 +32,13 @@ pub fn children(b: &[u8]) -> Vec<(u32, usize, usize)> {
     let mut i = 0;
     while i < b.len() {
         let Some((id, il)) = read_id(b, i) else { break };
-        let Some((sz, sl, unknown)) = read_size(b, i + il) else { break };
+        let Some((sz, sl, unknown)) = read_size(b, i + il) else {
+            break;
+        };
         let d = i + il + sl;
-        if unknown || d as u64 + sz > b.len() as u64 { break; }
+        if unknown || d as u64 + sz > b.len() as u64 {
+            break;
+        }
         out.push((id, d, sz as usize));
         i = d + sz as usize;
     }
@@ -43,7 +47,9 @@ pub fn children(b: &[u8]) -> Vec<(u32, usize, usize)> {
 
 /// ข้อมูลของชั้นนี้ขึ้นต้นด้วย CRC-32 ไหม และตรงไหม · None = ไม่มี CRC-32 · Some(true) ตรง
 pub fn crc_ok(data: &[u8]) -> Option<bool> {
-    if data.len() < 6 || data[0] != 0xBF || data[1] != 0x84 { return None; }
+    if data.len() < 6 || data[0] != 0xBF || data[1] != 0x84 {
+        return None;
+    }
     let stored = u32::from_le_bytes([data[2], data[3], data[4], data[5]]);
     Some(crc32fast::hash(&data[6..]) == stored)
 }
@@ -56,8 +62,15 @@ pub fn uint(b: &[u8]) -> u64 {
 /// ชื่อชั้นที่บอกพี่กัน
 pub fn name_of(id: u32) -> &'static str {
     match id {
-        ID_SEEKHEAD => "SeekHead", ID_INFO => "Info", 0x1654_AE6B => "Tracks", ID_CUES => "Cues", ID_CLUSTER => "Cluster",
-        0x1254_C367 => "Tags", 0x1043_A770 => "Chapters", 0x1941_A469 => "Attachments", _ => "ชั้นที่ไม่รู้จัก",
+        ID_SEEKHEAD => "SeekHead",
+        ID_INFO => "Info",
+        0x1654_AE6B => "Tracks",
+        ID_CUES => "Cues",
+        ID_CLUSTER => "Cluster",
+        0x1254_C367 => "Tags",
+        0x1043_A770 => "Chapters",
+        0x1941_A469 => "Attachments",
+        _ => "ชั้นที่ไม่รู้จัก",
     }
 }
 
@@ -74,11 +87,25 @@ pub struct Report {
 impl Report {
     /// ข้อความเหตุผลของโครงที่เสีย (ไม่นับ Cluster ซึ่งตรวจละเอียดบอกเป็นจุดเสียแยก) · ไม่เสียได้ None
     pub fn meta_problem(&self) -> Option<String> {
-        let meta: Vec<&str> = self.crc_bad.iter().filter(|c| c.0 != "Cluster").map(|c| c.0).collect();
+        let meta: Vec<&str> = self
+            .crc_bad
+            .iter()
+            .filter(|c| c.0 != "Cluster")
+            .map(|c| c.0)
+            .collect();
         let mut why = vec![];
-        if !meta.is_empty() { why.push(format!("CRC-32 ของ {} ไม่ตรง", meta.join(" "))); }
-        if !self.seek_bad.is_empty() { why.push(format!("SeekHead ชี้ {} ผิดที่", self.seek_bad.join(" "))); }
-        if self.cue_bad > 0 { why.push(format!("Cues ชี้หัว Cluster ผิด {} จาก {} จุด", self.cue_bad, self.cue_checked)); }
+        if !meta.is_empty() {
+            why.push(format!("CRC-32 ของ {} ไม่ตรง", meta.join(" ")));
+        }
+        if !self.seek_bad.is_empty() {
+            why.push(format!("SeekHead ชี้ {} ผิดที่", self.seek_bad.join(" ")));
+        }
+        if self.cue_bad > 0 {
+            why.push(format!(
+                "Cues ชี้หัว Cluster ผิด {} จาก {} จุด",
+                self.cue_bad, self.cue_checked
+            ));
+        }
         (!why.is_empty()).then(|| why.join(" "))
     }
 }
@@ -89,7 +116,9 @@ fn read_at(f: &mut File, pos: u64, n: usize) -> std::io::Result<Vec<u8>> {
     let mut got = 0;
     while got < n {
         let k = f.read(&mut b[got..])?;
-        if k == 0 { break; }
+        if k == 0 {
+            break;
+        }
         got += k;
     }
     b.truncate(got);
@@ -98,12 +127,19 @@ fn read_at(f: &mut File, pos: u64, n: usize) -> std::io::Result<Vec<u8>> {
 
 /// ID ของชั้นที่ตำแหน่งนี้ (นับจากต้นไฟล์)
 fn id_at(f: &mut File, pos: u64) -> Option<u32> {
-    read_at(f, pos, 4).ok().and_then(|b| read_id(&b, 0)).map(|x| x.0)
+    read_at(f, pos, 4)
+        .ok()
+        .and_then(|b| read_id(&b, 0))
+        .map(|x| x.0)
 }
 
 /// ตรวจโครง · clusters = ตรวจ CRC-32 ของ Cluster ด้วย (อ่านทั้งไฟล์) · stop กดหยุดได้ None
 /// ตัวเดิมที่ไม่ส่งความคืบหน้า ใช้กับตรวจแบบเร็วที่อ่านไม่กี่ MB
-pub fn check(path: &Path, clusters: bool, stop: &dyn Fn() -> bool) -> Result<Option<Report>, String> {
+pub fn check(
+    path: &Path,
+    clusters: bool,
+    stop: &dyn Fn() -> bool,
+) -> Result<Option<Report>, String> {
     check_with(path, clusters, &|_| {}, stop)
 }
 
@@ -117,13 +153,26 @@ const CHUNK: usize = 1 << 20;
 /// คืน (ตำแหน่งเริ่มข้อมูลของ Segment, ขนาด, ไม่ระบุขนาด)
 pub(crate) fn segment_at(f: &mut File, size: u64) -> Result<(u64, u64, bool), String> {
     let head = read_at(f, 0, 16).map_err(|e| e.to_string())?;
-    let Some((_, hl)) = read_id(&head, 0) else { return Err("หัวไฟล์ไม่ใช่ EBML".into()) };
-    let Some((hs, hsl, _)) = read_size(&head, hl) else { return Err("หัวไฟล์เสีย".into()) };
-    let i = ((hl + hsl) as u64).checked_add(hs).filter(|i| *i < size).ok_or("หัวไฟล์เสีย")?;
+    let Some((_, hl)) = read_id(&head, 0) else {
+        return Err("หัวไฟล์ไม่ใช่ EBML".into());
+    };
+    let Some((hs, hsl, _)) = read_size(&head, hl) else {
+        return Err("หัวไฟล์เสีย".into());
+    };
+    let i = ((hl + hsl) as u64)
+        .checked_add(hs)
+        .filter(|i| *i < size)
+        .ok_or("หัวไฟล์เสีย")?;
     let sh = read_at(f, i, 12).map_err(|e| e.to_string())?;
-    let Some((sid, sil)) = read_id(&sh, 0) else { return Err("หัวไฟล์เสีย".into()) };
-    if sid != ID_SEGMENT { return Err("ไม่เจอ Segment".into()); }
-    let Some((ss, ssl, unknown)) = read_size(&sh, sil) else { return Err("หัวไฟล์เสีย".into()) };
+    let Some((sid, sil)) = read_id(&sh, 0) else {
+        return Err("หัวไฟล์เสีย".into());
+    };
+    if sid != ID_SEGMENT {
+        return Err("ไม่เจอ Segment".into());
+    }
+    let Some((ss, ssl, unknown)) = read_size(&sh, sil) else {
+        return Err("หัวไฟล์เสีย".into());
+    };
     Ok((i + (sil + ssl) as u64, ss, unknown))
 }
 
@@ -133,52 +182,93 @@ pub(crate) fn segment_at(f: &mut File, size: u64) -> Result<(u64, u64, bool), St
 /// ผล CRC ของ Cluster กับส่วนหัวที่อ่านไว้ · Err(()) = กดหยุด
 type ClusterCrc = Result<(Option<bool>, Vec<u8>), ()>;
 
-fn cluster_crc(f: &mut File, data: u64, sz: u64, stop: &dyn Fn() -> bool) -> std::io::Result<ClusterCrc> {
+fn cluster_crc(
+    f: &mut File,
+    data: u64,
+    sz: u64,
+    stop: &dyn Fn() -> bool,
+) -> std::io::Result<ClusterCrc> {
     let head = read_at(f, data, sz.min(CLUSTER_HEAD) as usize)?;
-    if head.len() < 6 || head[0] != 0xBF || head[1] != 0x84 { return Ok(Ok((None, head))); }
+    if head.len() < 6 || head[0] != 0xBF || head[1] != 0x84 {
+        return Ok(Ok((None, head)));
+    }
     let stored = u32::from_le_bytes([head[2], head[3], head[4], head[5]]);
     let mut h = crc32fast::Hasher::new();
     h.update(&head[6..]);
     let mut left = sz - head.len() as u64;
     let mut buf = vec![0u8; CHUNK];
     while left > 0 {
-        if stop() { return Ok(Err(())); }
+        if stop() {
+            return Ok(Err(()));
+        }
         let n = left.min(CHUNK as u64) as usize;
         let k = f.read(&mut buf[..n])?;
-        if k == 0 { break; }
+        if k == 0 {
+            break;
+        }
         h.update(&buf[..k]);
         left -= k as u64;
     }
     // ไฟล์สั้นกว่าที่ชั้นบอก (ขาดท้าย) ไม่ตัดสินว่า CRC ไม่ตรง ตัวตรวจโครงบอกขาดท้ายแล้ว
-    Ok(Ok((if left > 0 { None } else { Some(h.finalize() == stored) }, head)))
+    Ok(Ok((
+        if left > 0 {
+            None
+        } else {
+            Some(h.finalize() == stored)
+        },
+        head,
+    )))
 }
 
 /// ตรวจโครงพร้อมความคืบหน้า 0–100 ตามตำแหน่งที่อ่านถึง (BUGS ข้อ 601.9.2 ② · เดิมแถบค้างที่ 90% ระหว่างอ่าน Cluster ทั้งไฟล์)
-pub fn check_with(path: &Path, clusters: bool, on: &dyn Fn(f64), stop: &dyn Fn() -> bool) -> Result<Option<Report>, String> {
+pub fn check_with(
+    path: &Path,
+    clusters: bool,
+    on: &dyn Fn(f64),
+    stop: &dyn Fn() -> bool,
+) -> Result<Option<Report>, String> {
     let mut f = File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้ {e}"))?;
     let size = f.metadata().map_err(|e| e.to_string())?.len();
     let (seg0, ss, unknown) = segment_at(&mut f, size)?;
-    let seg_end = if unknown { size } else { seg0.saturating_add(ss).min(size) };
+    let seg_end = if unknown {
+        size
+    } else {
+        seg0.saturating_add(ss).min(size)
+    };
     let mut r = Report::default();
     let (mut seeks, mut cues): (Vec<(u32, u64)>, Vec<u64>) = (vec![], vec![]);
     let mut scale = 1_000_000u64;
     let mut pos = seg0;
     while pos + 2 < seg_end {
-        if stop() { return Ok(None); }
+        if stop() {
+            return Ok(None);
+        }
         on(pos as f64 / seg_end.max(1) as f64 * 100.0);
         let h = read_at(&mut f, pos, 12).map_err(|e| e.to_string())?;
-        let Some((id, il)) = read_id(&h, 0) else { break };
-        let Some((sz, sl, unk)) = read_size(&h, il) else { break };
+        let Some((id, il)) = read_id(&h, 0) else {
+            break;
+        };
+        let Some((sz, sl, unk)) = read_size(&h, il) else {
+            break;
+        };
         let data = pos + (il + sl) as u64;
-        if unk || data.checked_add(sz).is_none_or(|e| e > seg_end) { break; }
+        if unk || data.checked_add(sz).is_none_or(|e| e > seg_end) {
+            break;
+        }
         let is_cluster = id == ID_CLUSTER;
         if is_cluster && clusters {
-            let Ok((ok, head)) = cluster_crc(&mut f, data, sz, stop).map_err(|e| e.to_string())? else { return Ok(None) };
+            let Ok((ok, head)) = cluster_crc(&mut f, data, sz, stop).map_err(|e| e.to_string())?
+            else {
+                return Ok(None);
+            };
             if let Some(ok) = ok {
                 r.crc_checked += 1;
                 if !ok {
                     // นาทีของ Cluster จาก Timestamp (0xE7) คูณ TimestampScale ของ Info
-                    let t = children(&head).iter().find(|c| c.0 == 0xE7).map(|c| uint(&head[c.1..c.1 + c.2]) as f64 * scale as f64 / 1e9);
+                    let t = children(&head)
+                        .iter()
+                        .find(|c| c.0 == 0xE7)
+                        .map(|c| uint(&head[c.1..c.1 + c.2]) as f64 * scale as f64 / 1e9);
                     r.crc_bad.push((name_of(id), pos, t));
                 }
             }
@@ -186,24 +276,45 @@ pub fn check_with(path: &Path, clusters: bool, on: &dyn Fn(f64), stop: &dyn Fn()
             let b = read_at(&mut f, data, sz as usize).map_err(|e| e.to_string())?;
             if let Some(ok) = crc_ok(&b) {
                 r.crc_checked += 1;
-                if !ok { r.crc_bad.push((name_of(id), pos, None)); }
+                if !ok {
+                    r.crc_bad.push((name_of(id), pos, None));
+                }
             }
             match id {
-                ID_INFO => if let Some(c) = children(&b).iter().find(|c| c.0 == 0x2AD7B1) { scale = uint(&b[c.1..c.1 + c.2]).max(1); },
-                ID_SEEKHEAD => for s in children(&b).iter().filter(|c| c.0 == 0x4DBB) {
-                    let kids = children(&b[s.1..s.1 + s.2]);
-                    let sub = &b[s.1..s.1 + s.2];
-                    let sid = kids.iter().find(|k| k.0 == 0x53AB).and_then(|k| read_id(&sub[k.1..k.1 + k.2], 0)).map(|x| x.0);
-                    let sp = kids.iter().find(|k| k.0 == 0x53AC).map(|k| uint(&sub[k.1..k.1 + k.2]));
-                    if let (Some(sid), Some(sp)) = (sid, sp) { seeks.push((sid, sp)); }
-                },
-                ID_CUES => for cp in children(&b).iter().filter(|c| c.0 == 0xBB) {
-                    let sub = &b[cp.1..cp.1 + cp.2];
-                    for tp in children(sub).iter().filter(|k| k.0 == 0xB7) {
-                        let tsub = &sub[tp.1..tp.1 + tp.2];
-                        if let Some(cc) = children(tsub).iter().find(|k| k.0 == 0xF1) { cues.push(uint(&tsub[cc.1..cc.1 + cc.2])); }
+                ID_INFO => {
+                    if let Some(c) = children(&b).iter().find(|c| c.0 == 0x2AD7B1) {
+                        scale = uint(&b[c.1..c.1 + c.2]).max(1);
                     }
-                },
+                }
+                ID_SEEKHEAD => {
+                    for s in children(&b).iter().filter(|c| c.0 == 0x4DBB) {
+                        let kids = children(&b[s.1..s.1 + s.2]);
+                        let sub = &b[s.1..s.1 + s.2];
+                        let sid = kids
+                            .iter()
+                            .find(|k| k.0 == 0x53AB)
+                            .and_then(|k| read_id(&sub[k.1..k.1 + k.2], 0))
+                            .map(|x| x.0);
+                        let sp = kids
+                            .iter()
+                            .find(|k| k.0 == 0x53AC)
+                            .map(|k| uint(&sub[k.1..k.1 + k.2]));
+                        if let (Some(sid), Some(sp)) = (sid, sp) {
+                            seeks.push((sid, sp));
+                        }
+                    }
+                }
+                ID_CUES => {
+                    for cp in children(&b).iter().filter(|c| c.0 == 0xBB) {
+                        let sub = &b[cp.1..cp.1 + cp.2];
+                        for tp in children(sub).iter().filter(|k| k.0 == 0xB7) {
+                            let tsub = &sub[tp.1..tp.1 + tp.2];
+                            if let Some(cc) = children(tsub).iter().find(|k| k.0 == 0xF1) {
+                                cues.push(uint(&tsub[cc.1..cc.1 + cc.2]));
+                            }
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -222,9 +333,13 @@ pub fn check_with(path: &Path, clusters: bool, on: &dyn Fn(f64), stop: &dyn Fn()
     cues.sort_unstable();
     cues.dedup();
     for c in cues {
-        if stop() { return Ok(None); }
+        if stop() {
+            return Ok(None);
+        }
         r.cue_checked += 1;
-        if seg0.checked_add(c).and_then(|at| id_at(&mut f, at)) != Some(ID_CLUSTER) { r.cue_bad += 1; }
+        if seg0.checked_add(c).and_then(|at| id_at(&mut f, at)) != Some(ID_CLUSTER) {
+            r.cue_bad += 1;
+        }
     }
     Ok(Some(r))
 }

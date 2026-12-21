@@ -8,8 +8,15 @@ pub(crate) fn strip_fhd(s: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         let next = b.get(i + 3).copied();
-        if b[i..].starts_with(b"FHD") && is_boundary_before(b, i) && next.is_some_and(|c| c == b'-' || c == b'_' || c.is_ascii_alphabetic()) {
-            i += if matches!(next, Some(b'-' | b'_')) { 4 } else { 3 };
+        if b[i..].starts_with(b"FHD")
+            && is_boundary_before(b, i)
+            && next.is_some_and(|c| c == b'-' || c == b'_' || c.is_ascii_alphabetic())
+        {
+            i += if matches!(next, Some(b'-' | b'_')) {
+                4
+            } else {
+                3
+            };
             continue;
         }
         let ch = s[i..].chars().next().unwrap_or(' ');
@@ -64,10 +71,14 @@ pub(crate) fn match_t28_r18(s: &str) -> Option<ParsedCode> {
                 k += 1;
             }
             if (3..=5).contains(&(k - d0)) && id_tail(b, k).is_some() {
-                return Some(ParsedCode { code: format!("{}-{}", &s[i..d0], norm_num(&s[d0..k])), kind: "standard".into(), confidence: Confidence::Guess, dmm_cid: None });
+                return Some(ParsedCode {
+                    code: format!("{}-{}", &s[i..d0], norm_num(&s[d0..k])),
+                    kind: "standard".into(),
+                    confidence: Confidence::Guess,
+                    dmm_cid: None,
+                });
             }
         }
     }
     None
 }
-

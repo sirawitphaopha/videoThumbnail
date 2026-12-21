@@ -13,20 +13,30 @@ pub(super) fn match_fanza_cover(s: &str) -> Option<ParsedCode> {
             b
         } else if let Some(i) = tok.rfind("JP-") {
             let n = &tok[i + 3..];
-            if n.is_empty() || !n.bytes().all(|c| c.is_ascii_digit()) { continue; }
+            if n.is_empty() || !n.bytes().all(|c| c.is_ascii_digit()) {
+                continue;
+            }
             &tok[..i]
         } else {
             continue;
         };
-        let Some((prefix, num)) = split_cid(body) else { continue };
+        let Some((prefix, num)) = split_cid(body) else {
+            continue;
+        };
         let (prefix, num) = (prefix.as_str(), num.as_str());
-        if is_noise_prefix(prefix) { continue; }
+        if is_noise_prefix(prefix) {
+            continue;
+        }
         let is_mgs = MGS_PREFIXES.contains(&prefix);
         return Some(ParsedCode {
             code: format!("{prefix}-{num}"),
             kind: if is_mgs { "mgs" } else { "standard" }.into(),
             confidence: Confidence::Exact,
-            dmm_cid: if is_mgs { None } else { Some(body.to_ascii_lowercase()) },
+            dmm_cid: if is_mgs {
+                None
+            } else {
+                Some(body.to_ascii_lowercase())
+            },
         });
     }
     None
@@ -42,20 +52,39 @@ pub fn split_cid(cid: &str) -> Option<(String, String)> {
     if b.len() > 2 && matches!(b[0], b'H' | b'N') && b[1] == b'_' {
         i = 2;
         let d0 = i;
-        while i < b.len() && b[i].is_ascii_digit() { i += 1; }
-        if i == d0 { return None; }
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == d0 {
+            return None;
+        }
     } else {
-        while i < b.len() && i < 4 && b[i].is_ascii_digit() { i += 1; }
+        while i < b.len() && i < 4 && b[i].is_ascii_digit() {
+            i += 1;
+        }
     }
     let p0 = i;
-    while i < b.len() && b[i].is_ascii_alphabetic() { i += 1; }
+    while i < b.len() && b[i].is_ascii_alphabetic() {
+        i += 1;
+    }
     let prefix = &up[p0..i];
-    if !(2..=8).contains(&prefix.len()) { return None; }
+    if !(2..=8).contains(&prefix.len()) {
+        return None;
+    }
     let d0 = i;
-    while i < b.len() && b[i].is_ascii_digit() { i += 1; }
-    if !(3..=5).contains(&(i - d0)) || !up[i..].bytes().all(|c| c.is_ascii_alphabetic()) || up.len() - i > 3 { return None; }
+    while i < b.len() && b[i].is_ascii_digit() {
+        i += 1;
+    }
+    if !(3..=5).contains(&(i - d0))
+        || !up[i..].bytes().all(|c| c.is_ascii_alphabetic())
+        || up.len() - i > 3
+    {
+        return None;
+    }
     let mut num = &up[d0..i];
-    while num.len() > 3 && num.starts_with('0') { num = &num[1..]; }
+    while num.len() > 3 && num.starts_with('0') {
+        num = &num[1..];
+    }
     Some((prefix.to_string(), num.to_string()))
 }
 
@@ -71,8 +100,13 @@ pub fn same_code(a: &str, b: &str) -> bool {
         Some((p.to_string(), n.parse().ok()?))
     }
     let (a2, b2) = (a.trim().to_ascii_uppercase(), b.trim().to_ascii_uppercase());
-    if a2 == b2 { return true; }
-    match (key(&a2), key(&b2)) { (Some(x), Some(y)) => x == y, _ => false }
+    if a2 == b2 {
+        return true;
+    }
+    match (key(&a2), key(&b2)) {
+        (Some(x), Some(y)) => x == y,
+        _ => false,
+    }
 }
 
 /// ข้อ 0.1 ชื่อไฟล์ที่เป็นรหัสภายในของ FANZA แบบมีเลขค่าย h_ หรือ n_ เช่น h_346rebd01086.mp4 → REBD-1086
@@ -80,10 +114,21 @@ pub fn same_code(a: &str, b: &str) -> bool {
 pub(super) fn match_prefixed_cid(s: &str) -> Option<ParsedCode> {
     for tok in s.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
         let b = tok.as_bytes();
-        if b.len() < 6 || !matches!(b[0], b'H' | b'N') || b[1] != b'_' || !b[2].is_ascii_digit() { continue; }
-        let Some((prefix, num)) = split_cid(tok) else { continue };
-        if is_noise_prefix(&prefix) { continue; }
-        return Some(ParsedCode { code: format!("{prefix}-{num}"), kind: "standard".into(), confidence: Confidence::Exact, dmm_cid: Some(tok.to_ascii_lowercase()) });
+        if b.len() < 6 || !matches!(b[0], b'H' | b'N') || b[1] != b'_' || !b[2].is_ascii_digit() {
+            continue;
+        }
+        let Some((prefix, num)) = split_cid(tok) else {
+            continue;
+        };
+        if is_noise_prefix(&prefix) {
+            continue;
+        }
+        return Some(ParsedCode {
+            code: format!("{prefix}-{num}"),
+            kind: "standard".into(),
+            confidence: Confidence::Exact,
+            dmm_cid: Some(tok.to_ascii_lowercase()),
+        });
     }
     None
 }

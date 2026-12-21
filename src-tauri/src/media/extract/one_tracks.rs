@@ -1,0 +1,146 @@
+//! หาแทร็กในไฟล์ด้วย mkvmerge กับ ffprobe เลขแทร็ก เลขไฟล์แนบ และข้อโต้แย้งของ ffmpeg
+//! แยกจาก media/extract/one.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R5 (BUGS ข้อ 977.5) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
+use super::*;
+
+/// ชนิดแทร็กของชิ้นนี้ video audio text · ชิ้นเวลาของแต่ละเฟรมดูที่ of ไม่บอกถือเป็นภาพ
+pub(crate) fn track_kind(it: &Item) -> &str {
+    if it.kind == "timestamps" {
+        it.of.as_deref().unwrap_or("video")
+    } else {
+        &it.kind
+    }
+}
+
+/// แทร็กลำดับที่ nth (เริ่ม 1) ของชนิดนั้นในผล mkvmerge -J · ที่เดียวของทั้งโมดูล · ชนิดอื่นที่ไม่ใช่ภาพ เสียง ซับ ได้ None
+pub(crate) fn find_track<'a>(j: &'a Value, kind: &str, nth: usize) -> Option<&'a Value> {
+    let want = match kind {
+        "video" => "video",
+        "audio" => "audio",
+        "text" => "subtitles",
+        _ => return None,
+    };
+    j["tracks"]
+        .as_array()?
+        .iter()
+        .filter(|t| t["type"] == want)
+        .nth(nth.checked_sub(1)?)
+}
+
+/// เลขแทร็กของ mkvmerge (เริ่ม 0) ของแทร็กลำดับที่ nth ในชนิดนั้น
+pub(super) fn mkv_track_id(
+    tools: &Path,
+    file: &Path,
+    kind: &str,
+    nth: usize,
+) -> Result<u64, String> {
+    mkv_track(tools, file, kind, nth).map(|(id, _)| id)
+}
+
+/// เลขแทร็กของ mkvmerge กับ codec id ของ Matroska (ซับ VobSub คือ S_VOBSUB · BUGS ข้อ 150)
+pub(super) fn mkv_track(
+    tools: &Path,
+    file: &Path,
+    kind: &str,
+    nth: usize,
+) -> Result<(u64, String), String> {
+    track_in(&mkv_json(tools, file)?, kind, nth).ok_or_else(|| format!("ไม่เจอแทร็กที่ {nth} ในไฟล์"))
+}
+
+pub(super) fn mkv_attachment_id(tools: &Path, file: &Path, nth: usize) -> Result<u64, String> {
+    let j = mkv_json(tools, file)?;
+    j["attachments"]
+        .as_array()
+        .and_then(|a| a.get(nth.checked_sub(1)?))
+        .and_then(|x| x["id"].as_u64())
+        .ok_or_else(|| "ไม่เจอไฟล์แนบ".into())
+}
+
+/// เลขสตรีมของ ffmpeg กับชนิดข้อมูล ของแทร็กลำดับที่ nth ในชนิดนั้น (ไม่นับรูปปก)
+pub(super) fn ff_stream(
+    tools: &Path,
+    file: &Path,
+    kind: &str,
+    nth: usize,
+) -> Result<(u64, String), String> {
+    ff_pick(&ff_streams(tools, file)?, kind, nth)
+}
+
+/// ผล ffprobe -show_streams ของไฟล์ อ่านครั้งเดียวใช้ได้ทั้งกลุ่ม (BUGS ข้อ 601.9.2 ⑥)
+pub(crate) fn ff_streams(tools: &Path, file: &Path) -> Result<Value, String> {
+    let out = run_tool_timeout(
+        tools,
+        "ffprobe",
+        [
+            OsStr::new("-v"),
+            OsStr::new("error"),
+            OsStr::new("-print_format"),
+            OsStr::new("json"),
+            OsStr::new("-show_streams"),
+            file.as_os_str(),
+        ],
+        Duration::from_secs(60),
+    )?;
+    tool_json("ffprobe", &out)
+}
+
+/// เลขสตรีมของ ffmpeg กับชนิดข้อมูล ของแทร็กลำดับที่ nth จากผล ffprobe ที่อ่านไว้แล้ว
+pub(crate) fn ff_pick(j: &Value, kind: &str, nth: usize) -> Result<(u64, String), String> {
+    // ชนิดอื่น (บท ไฟล์แนบ) ไม่ใช่สตรีมของ ffmpeg · เดิมนับเป็นซับ ติ๊กบทของ MP4 ได้ซับแทร็กแรกใต้ชื่อ .chapters.xml (AUDIT 12 พ.ย. 2569 ข้อ 17)
+    let want = match kind {
+        "video" => "video",
+        "audio" => "audio",
+        "text" => "subtitle",
+        k => return Err(format!("แยก {k} จากไฟล์ที่ไม่ใช่ MKV ด้วยวิธีนี้ไม่ได้")),
+    };
+    j["streams"]
+        .as_array()
+        .and_then(|s| {
+            s.iter()
+                .filter(|x| {
+                    x["codec_type"] == want && x["disposition"]["attached_pic"].as_i64() != Some(1)
+                })
+                .nth(nth.checked_sub(1)?)
+        })
+        .and_then(|x| {
+            Some((
+                x["index"].as_u64()?,
+                x["codec_name"].as_str().unwrap_or("").to_string(),
+            ))
+        })
+        .ok_or_else(|| format!("ไม่เจอแทร็กที่ {nth} ในไฟล์"))
+}
+
+/// อาร์กิวเมนต์ ffmpeg ของหนึ่งไฟล์ปลายทาง · ซับตัวหนังสือของ MP4 (mov_text) ตัวเขียน srt ของ ffmpeg รับแบบ copy ไม่ได้ ต้องแปลงตัวหนังสือเป็น SRT (ไม่ใช่ภาพหรือเสียง ไม่เสียคุณภาพ)
+pub(crate) fn ff_out_args(idx: u64, codec: &str, ext: &str, out: &Path) -> Vec<OsString> {
+    let fmt = ff_format(ext).unwrap_or("matroska");
+    let codec_arg = if fmt == "srt" && codec != "subrip" && codec != "text" {
+        "srt"
+    } else {
+        "copy"
+    };
+    vec![
+        "-map".into(),
+        format!("0:{idx}").into(),
+        "-c".into(),
+        codec_arg.into(),
+        "-f".into(),
+        fmt.into(),
+        out.into(),
+    ]
+}
+
+/// หัวคำสั่ง ffmpeg ที่แยกไฟล์ · ความคืบหน้าทาง -progress pipe:1
+pub(crate) fn ff_head(file: &Path) -> Vec<OsString> {
+    vec![
+        "-hide_banner".into(),
+        "-nostdin".into(),
+        "-n".into(),
+        "-v".into(),
+        "error".into(),
+        "-nostats".into(),
+        "-progress".into(),
+        "pipe:1".into(),
+        "-i".into(),
+        file.into(),
+    ]
+}

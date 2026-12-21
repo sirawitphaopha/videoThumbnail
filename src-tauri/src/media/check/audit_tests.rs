@@ -6,7 +6,11 @@ use super::*;
 fn mp4_box_size_overflow_is_broken() {
     // ลบไฟล์ตอนจบแม้เทสล้ม (BUGS ข้อ 601.8)
     struct Gone(std::path::PathBuf);
-    impl Drop for Gone { fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); } }
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
     let p = std::env::temp_dir().join(format!("ms-box-{}.mp4", std::process::id()));
     let _gone = Gone(p.clone());
     let mut b = Vec::new();
@@ -36,16 +40,33 @@ fn ffprobe_time_is_made_relative() {
 #[test]
 fn exact_pass_stops_at_once() {
     let tools = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools");
-    let f = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("test-media").join("สร้าง").join("หนัง").join("ดาวเหนือ (2023).mkv");
-    if !f.exists() { return; }
+    let f = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("test-media")
+        .join("สร้าง")
+        .join("หนัง")
+        .join("ดาวเหนือ (2023).mkv");
+    if !f.exists() {
+        return;
+    }
     let t0 = std::time::Instant::now();
-    assert_eq!(exact_pass_with(&tools, &f, 0.0, 60.0, 0.0, true, &|| true), Ok(None));
-    assert!(t0.elapsed() < std::time::Duration::from_secs(5), "{:?}", t0.elapsed());
+    assert_eq!(
+        exact_pass_with(&tools, &f, 0.0, 60.0, 0.0, true, &|| true),
+        Ok(None)
+    );
+    assert!(
+        t0.elapsed() < std::time::Duration::from_secs(5),
+        "{:?}",
+        t0.elapsed()
+    );
 }
 
 /// ข้อ 50 · ธงกำลังตรวจคืนเองตอนตัวตรวจพัง
 #[test]
 fn check_flag_uses_running_guard() {
     let src = include_str!("mod.rs");
-    assert!(src.contains("crate::app::lock::Running::take(&RUNNING)") && !src.contains("RUNNING.store(false"));
+    assert!(
+        src.contains("crate::app::lock::Running::take(&RUNNING)")
+            && !src.contains("RUNNING.store(false")
+    );
 }

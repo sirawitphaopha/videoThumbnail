@@ -190,7 +190,7 @@
    "allowFile": 0,
    "allowLine": 1
   },
-  "media/bitrate.rs": {
+  "media/bitrate_frames.rs": {
    "unwrap": 1,
    "expect": 0,
    "unsafe": 0,

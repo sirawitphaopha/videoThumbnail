@@ -51,19 +51,36 @@ pub struct Probe {
 
 /// ชื่อไฟล์แนบตัด นามสกุลออก ตัวเล็ก · cover.jpg → cover · Cover_Land.PNG → cover_land
 pub fn att_stem(name: &str) -> String {
-    Path::new(&name.to_lowercase()).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+    Path::new(&name.to_lowercase())
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default()
 }
 
 /// อ่านข้อมูลไฟล์หนังหนึ่งไฟล์
 pub fn probe(tools: &Path, file: &Path) -> Result<Probe, String> {
-    let out = run_tool_timeout(tools, "ffprobe", [
-        OsStr::new("-v"), OsStr::new("error"), OsStr::new("-print_format"), OsStr::new("json"),
-        OsStr::new("-show_format"), OsStr::new("-show_streams"), file.as_os_str(),
-    ], PROBE_TIMEOUT)?;
+    let out = run_tool_timeout(
+        tools,
+        "ffprobe",
+        [
+            OsStr::new("-v"),
+            OsStr::new("error"),
+            OsStr::new("-print_format"),
+            OsStr::new("json"),
+            OsStr::new("-show_format"),
+            OsStr::new("-show_streams"),
+            file.as_os_str(),
+        ],
+        PROBE_TIMEOUT,
+    )?;
     if !tool_succeeded("ffprobe", &out.status) {
-        return Err(format!("อ่านข้อมูลไฟล์ไม่ได้ {}", fail_line("ffprobe", &out, true)));
+        return Err(format!(
+            "อ่านข้อมูลไฟล์ไม่ได้ {}",
+            fail_line("ffprobe", &out, true)
+        ));
     }
-    let j: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้: {e}"))?;
+    let j: Value =
+        serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้: {e}"))?;
     Ok(parse(&j))
 }
 
@@ -74,7 +91,10 @@ fn s<'a>(v: &'a Value, k: &str) -> &'a str {
 /// แปลงผลแบบ JSON ของ ffprobe เป็นข้อมูลที่หน้าจอใช้
 pub fn parse(j: &Value) -> Probe {
     let mut p = Probe {
-        duration: j["format"].get("duration").and_then(Value::as_str).and_then(|d| d.parse().ok()),
+        duration: j["format"]
+            .get("duration")
+            .and_then(Value::as_str)
+            .and_then(|d| d.parse().ok()),
         ..Default::default()
     };
     let empty = vec![];
@@ -83,34 +103,62 @@ pub fn parse(j: &Value) -> Probe {
         let kind = s(st, "codec_type");
         let codec = s(st, "codec_name");
         let attached = st["disposition"]["attached_pic"].as_i64() == Some(1);
-        let lang = lang_th(st["tags"].get("language").and_then(Value::as_str).unwrap_or(""));
+        let lang = lang_th(
+            st["tags"]
+                .get("language")
+                .and_then(Value::as_str)
+                .unwrap_or(""),
+        );
         match kind {
             // ffmpeg 9 รายงานรูปที่แนบใน MKV เป็นสตรีมภาพปกที่มีชื่อไฟล์แนบในป้าย · MP4 ไม่มีชื่อ
             "video" if attached => {
                 p.images += 1;
                 let fname = st["tags"].get("filename").and_then(Value::as_str);
                 let src = match fname {
-                    Some(n) => CoverSource::Attachment { name: n.to_string() },
-                    None => CoverSource::AttachedPic { index: st["index"].as_u64().unwrap_or(0), codec: codec.to_string() },
+                    Some(n) => CoverSource::Attachment {
+                        name: n.to_string(),
+                    },
+                    None => CoverSource::AttachedPic {
+                        index: st["index"].as_u64().unwrap_or(0),
+                        codec: codec.to_string(),
+                    },
                 };
                 put_cover(&mut p, src);
             }
             "video" if p.video.is_none() => {
-                let (w, h) = (st["width"].as_u64().unwrap_or(0), st["height"].as_u64().unwrap_or(0));
+                let (w, h) = (
+                    st["width"].as_u64().unwrap_or(0),
+                    st["height"].as_u64().unwrap_or(0),
+                );
                 let (long, short) = video_names(codec);
                 let hdr = matches!(s(st, "color_transfer"), "smpte2084" | "arib-std-b67");
                 p.video = Some(format!("{w} × {h} {long}"));
-                p.video_short = Some(format!("{short} {}{}", res_label(w, h), if hdr { " HDR" } else { "" }));
+                p.video_short = Some(format!(
+                    "{short} {}{}",
+                    res_label(w, h),
+                    if hdr { " HDR" } else { "" }
+                ));
             }
             "audio" => p.audio.push(Track {
                 lang,
                 codec: audio_name(codec, s(st, "profile")),
                 layout: st["channels"].as_u64().map(layout),
             }),
-            "subtitle" => p.subs.push(Track { lang, codec: sub_name(codec), layout: None }),
+            "subtitle" => p.subs.push(Track {
+                lang,
+                codec: sub_name(codec),
+                layout: None,
+            }),
             "attachment" => {
-                let name = st["tags"].get("filename").and_then(Value::as_str).unwrap_or("").to_string();
-                let mime = st["tags"].get("mimetype").and_then(Value::as_str).unwrap_or("");
+                let name = st["tags"]
+                    .get("filename")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let mime = st["tags"]
+                    .get("mimetype")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
                 if mime.starts_with("image/") {
                     p.images += 1;
                     put_cover(&mut p, CoverSource::Attachment { name });
@@ -223,105 +271,6 @@ pub(crate) fn lang_th(code: &str) -> Option<String> {
     super::lang::thai(code)
 }
 
-/// ภาพเล็กของปกที่ทำเสร็จ
-#[derive(Debug, Clone)]
-pub struct Thumb {
-    pub path: PathBuf,
-    /// ค่า SHA-256 ของรูปปกในไฟล์ (ก่อนย่อ) ไว้เทียบว่าปกบนชั้นตรงกับปกในไฟล์
-    pub cover_sha256: String,
-    pub cover_name: String,
-    /// กว้างหารสูงของปก (ภาพเล็กคงสัดส่วน) · 2:3 = 0.667 · 16:9 = 1.778
-    pub aspect: f32,
-}
-
-/// สาเหตุที่เครื่องมือทำไม่สำเร็จเป็นประโยคไทย (BUGS ข้อ 150) เดิมบอกแค่รหัส · made = เครื่องมือจบแล้วได้ไฟล์ไหม
-fn fail_line(tool: &str, out: &std::process::Output, made: bool) -> String {
-    crate::app::tools::output_fail(tool, out, made)
-}
-
-/// ดึงปกออกจากไฟล์หนัง แล้วย่อเป็น 300 × 450 (คมพอสำหรับปกใหญ่ 150 × 225 บนจอขยาย 200%)
-/// ชื่อภาพเล็กมีค่า hash ของปก เปลี่ยนปกแล้วได้ชื่อใหม่ หน้าจอไม่ได้ภาพเก่าค้าง (TECH-REVIEW ข้อ 5)
-pub fn make_thumb(tools: &Path, file: &Path, cover: &CoverSource, work: &Path, thumbs: &Path, id: &str) -> Result<Thumb, String> {
-    std::fs::create_dir_all(work).map_err(|e| format!("สร้างโฟลเดอร์ชั่วคราวไม่ได้: {e}"))?;
-    std::fs::create_dir_all(thumbs).map_err(|e| format!("สร้างโฟลเดอร์ภาพเล็กไม่ได้: {e}"))?;
-    let (raw, cover_name) = match cover {
-        CoverSource::Attachment { name } => {
-            let id_num = mkv_attachment_id(tools, file, name)?;
-            let ext = Path::new(name).extension().and_then(OsStr::to_str).unwrap_or("img").to_lowercase();
-            let raw = work.join(format!("{id}-ปก.{ext}"));
-            let _ = std::fs::remove_file(&raw);
-            let mut target = std::ffi::OsString::from(format!("{id_num}:"));
-            target.push(raw.as_os_str());
-            let out = run_tool_timeout(tools, "mkvextract", [file.as_os_str(), OsStr::new("attachments"), &target], PROBE_TIMEOUT)?;
-            if !tool_succeeded("mkvextract", &out.status) || !raw.exists() {
-                return Err(format!("ดึงปกออกจากไฟล์ไม่ได้ {}", fail_line("mkvextract", &out, raw.exists())));
-            }
-            (raw, name.clone())
-        }
-        CoverSource::AttachedPic { index, codec } => {
-            let ext = if codec == "png" { "png" } else { "jpg" };
-            let raw = work.join(format!("{id}-ปก.{ext}"));
-            let _ = std::fs::remove_file(&raw);
-            let out = run_tool_timeout(tools, "ffmpeg", [
-                OsStr::new("-hide_banner"), OsStr::new("-nostdin"), OsStr::new("-v"), OsStr::new("error"), OsStr::new("-n"),
-                OsStr::new("-i"), file.as_os_str(), OsStr::new("-map"), OsStr::new(&format!("0:{index}")),
-                OsStr::new("-c"), OsStr::new("copy"), OsStr::new("-frames:v"), OsStr::new("1"), OsStr::new("-f"), OsStr::new("image2"),
-                raw.as_os_str(),
-            ], PROBE_TIMEOUT)?;
-            if !tool_succeeded("ffmpeg", &out.status) || !raw.exists() {
-                return Err(format!("ดึงภาพปกออกจากไฟล์ไม่ได้ {}", fail_line("ffmpeg", &out, raw.exists())));
-            }
-            (raw, format!("ภาพปก.{ext}"))
-        }
-    };
-    let bytes = std::fs::read(&raw).map_err(|e| format!("อ่านปกที่ดึงออกมาไม่ได้: {e}"))?;
-    let sha = hex(&Sha256::digest(&bytes));
-    // ภาพเล็กคงสัดส่วนเดิม สูง 450 (ปก 2:3 ได้ 300 × 450 · ปกแนวนอน 16:9 ได้ 800 × 450) ชั้นวางวางปกแนวนอนเป็นกรอบแนวนอน
-    // เดิมตัดเป็น 300 × 450 ทุกปก ปกแนวนอนเหลือแค่กลางภาพ (พี่กัน 7 พ.ย. 2569 *"ถ้าเราเอาโปสเตอร์แบบเเนวนอนมา มันก็จะเเสดงเป็เเเนวนอนด้วยนะ"*)
-    // ชื่อลงท้าย -a = ภาพเล็กแบบคงสัดส่วน ภาพเล็กแบบเก่าที่ตัดแล้วไม่มี -a ตัวอ่านโฟลเดอร์สร้างใหม่ให้ (library.rs scan)
-    let thumb = thumbs.join(format!("{id}-{}-a.jpg", &sha[..12]));
-    let made = if thumb.exists() {
-        Ok(())
-    } else {
-        let out = run_tool_timeout(tools, "ffmpeg", [
-            OsStr::new("-hide_banner"), OsStr::new("-nostdin"), OsStr::new("-v"), OsStr::new("error"), OsStr::new("-n"),
-            OsStr::new("-i"), raw.as_os_str(),
-            OsStr::new("-vf"), OsStr::new("scale=-2:450"),
-            OsStr::new("-frames:v"), OsStr::new("1"), OsStr::new("-q:v"), OsStr::new("3"), thumb.as_os_str(),
-        ], PROBE_TIMEOUT);
-        match out {
-            Ok(o) if tool_succeeded("ffmpeg", &o.status) && thumb.exists() => Ok(()),
-            Ok(o) => Err(cover_fail(&fail_line("ffmpeg", &o, thumb.exists()))),
-            Err(e) => Err(e),
-        }
-    };
-    let _ = std::fs::remove_file(&raw);
-    made?;
-    let aspect = image::image_dimensions(&thumb).map(|(w, h)| w as f32 / h.max(1) as f32).unwrap_or(2.0 / 3.0);
-    Ok(Thumb { path: thumb, cover_sha256: sha, cover_name, aspect })
-}
-
-/// ข้อความตอนย่อปกไม่ได้ · ตัวที่ ffmpeg อ่านคือไฟล์รูปปกที่ดึงออกมา ไม่ใช่ไฟล์หนัง
-/// ตัวแปลข้อความกลาง (app/tools.rs) เขียนว่าไฟล์หนังเสีย คนอ่านจะเข้าใจว่าหนังเสียทั้งที่หนังเล่นได้ปกติ (BUGS ข้อ 174.10 พี่กันสั่ง "แก้")
-pub(crate) fn cover_fail(why: &str) -> String {
-    if why.contains("ไฟล์หนังเสีย") { "ย่อปกไม่ได้ รูปปกที่แนบในไฟล์เสียหรือไม่ใช่ไฟล์รูป หนังยังเล่นได้ตามปกติ".into() } else { format!("ย่อปกไม่ได้ {why}") }
-}
-
-/// ภาพเล็กรุ่นปัจจุบัน (คงสัดส่วน) ไหม · รุ่นเก่าที่ตัดเป็น 2:3 ต้องสร้างใหม่
-pub fn thumb_is_current(path: &str) -> bool {
-    path.ends_with("-a.jpg") && Path::new(path).exists()
-}
-
-/// เลขไฟล์แนบใน MKV ที่ mkvextract ใช้ หาจากชื่อไฟล์แนบ
-fn mkv_attachment_id(tools: &Path, file: &Path, name: &str) -> Result<u64, String> {
-    let out = run_tool_timeout(tools, "mkvmerge", [OsStr::new("-J"), file.as_os_str()], PROBE_TIMEOUT)?;
-    let j: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านรายการไฟล์แนบไม่ได้: {e}"))?;
-    j["attachments"].as_array()
-        .and_then(|a| a.iter().find(|x| x["file_name"].as_str() == Some(name)))
-        .and_then(|x| x["id"].as_u64())
-        .ok_or_else(|| format!("หาไฟล์แนบ {name} ในไฟล์ไม่เจอ"))
-}
-
 pub fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
@@ -342,3 +291,8 @@ pub fn year_of(name: &str) -> Option<u32> {
 #[cfg(test)]
 #[path = "probe_tests.rs"]
 mod tests;
+
+/// ภาพเล็กของปก (แยกไฟล์ BUGS ข้อ 977.5)
+#[path = "probe_thumb.rs"]
+mod thumb;
+pub use thumb::*;
