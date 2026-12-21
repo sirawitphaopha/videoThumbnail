@@ -17,21 +17,53 @@ pub enum Done {
 
 /// รันงานแปลง · dir_of = โฟลเดอร์ของตัวแปลงแต่ละตัว (ตัวที่แนบมา หรือโฟลเดอร์ตัวแปลงที่ใส่เอง) · progress รับเปอร์เซ็นต์ (ต้องรู้ความยาวต้นทาง)
 /// stop = กดหยุด · ไฟล์ปลายทางที่ทำค้าง คนเรียกลบเอง
-pub fn run(dir_of: &dyn Fn(&str) -> PathBuf, plan: &Plan, total_secs: Option<f64>, stop: &dyn Fn() -> bool, progress: &mut dyn FnMut(f64)) -> Result<Done, String> {
+pub fn run(
+    dir_of: &dyn Fn(&str) -> PathBuf,
+    plan: &Plan,
+    total_secs: Option<f64>,
+    stop: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(f64),
+) -> Result<Done, String> {
     // Monkey's Audio ไม่ใช่โปรแกรม เป็น DLL ที่โปรแกรมป้อนเสียงให้เอง (ape.rs)
     if plan.piped && plan.steps.get(1).is_some_and(|s| s.tool == "MACDll64") {
-        return crate::audio::ape::run(&dir_of("MACDll64"), &dir_of(&plan.steps[0].tool), plan, total_secs, stop, progress);
+        return crate::audio::ape::run(
+            &dir_of("MACDll64"),
+            &dir_of(&plan.steps[0].tool),
+            plan,
+            total_secs,
+            stop,
+            progress,
+        );
     }
-    let mut ff =tool_command(&dir_of(&plan.steps[0].tool), &plan.steps[0].tool, plan.steps[0].args.iter().map(OsStr::new))
-        .stdout(if plan.piped { Stdio::piped() } else { Stdio::null() }).stderr(Stdio::piped())
-        .spawn().map_err(|e| format!("เรียก {} ไม่ได้: {e}", plan.steps[0].tool))?;
+    let mut ff = tool_command(
+        &dir_of(&plan.steps[0].tool),
+        &plan.steps[0].tool,
+        plan.steps[0].args.iter().map(OsStr::new),
+    )
+    .stdout(if plan.piped {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    })
+    .stderr(Stdio::piped())
+    .spawn()
+    .map_err(|e| format!("เรียก {} ไม่ได้: {e}", plan.steps[0].tool))?;
     crate::app::winutil::kill_with_app(&ff);
     let mut enc = if plan.piped {
         let pipe = ff.stdout.take().ok_or("ต่อท่อเสียงไม่ได้")?;
         let s = &plan.steps[1];
-        let child = match tool_command(&dir_of(&s.tool), &s.tool, s.args.iter().map(OsStr::new)).stdin(Stdio::from(pipe)).stdout(Stdio::null()).stderr(Stdio::piped()).spawn() {
+        let child = match tool_command(&dir_of(&s.tool), &s.tool, s.args.iter().map(OsStr::new))
+            .stdin(Stdio::from(pipe))
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+        {
             Ok(c) => c,
-            Err(e) => { let _ = ff.kill(); let _ = ff.wait(); return Err(format!("เรียก {} ไม่ได้: {e}", s.tool)); }
+            Err(e) => {
+                let _ = ff.kill();
+                let _ = ff.wait();
+                return Err(format!("เรียก {} ไม่ได้: {e}", s.tool));
+            }
         };
         crate::app::winutil::kill_with_app(&child);
         Some(child)
@@ -39,22 +71,47 @@ pub fn run(dir_of: &dyn Fn(&str) -> PathBuf, plan: &Plan, total_secs: Option<f64
         None
     };
     // ffmpeg เขียนความคืบหน้าลงช่องข้อผิดพลาด (-progress pipe:2) · อ่านทีละบรรทัดอีกเส้นทาง
-    let Some(err) = ff.stderr.take() else { let _ = ff.kill(); let _ = ff.wait(); if let Some(e) = enc.as_mut() { let _ = e.kill(); let _ = e.wait(); } return Err("อ่านผลของ ffmpeg ไม่ได้".into()) };
+    let Some(err) = ff.stderr.take() else {
+        let _ = ff.kill();
+        let _ = ff.wait();
+        if let Some(e) = enc.as_mut() {
+            let _ = e.kill();
+            let _ = e.wait();
+        }
+        return Err("อ่านผลของ ffmpeg ไม่ได้".into());
+    };
     let (tx, rx) = mpsc::channel::<String>();
     let reader = std::thread::spawn(move || {
         let mut other = String::new();
         for line in BufReader::new(err).split(b'\n').flatten() {
-            let l = String::from_utf8_lossy(&line).trim_end_matches('\r').to_string();
-            if l.starts_with("out_time_us=") { let _ = tx.send(l); } else if !l.contains('=') || l.starts_with("[") { other.push_str(&l); other.push('\n'); }
+            let l = String::from_utf8_lossy(&line)
+                .trim_end_matches('\r')
+                .to_string();
+            if l.starts_with("out_time_us=") {
+                let _ = tx.send(l);
+            } else if !l.contains('=') || l.starts_with("[") {
+                other.push_str(&l);
+                other.push('\n');
+            }
         }
         other
     });
-    let enc_err = enc.as_mut().and_then(|c| c.stderr.take()).map(|mut e| std::thread::spawn(move || { let mut s = String::new(); let _ = e.read_to_string(&mut s); s }));
+    let enc_err = enc.as_mut().and_then(|c| c.stderr.take()).map(|mut e| {
+        std::thread::spawn(move || {
+            let mut s = String::new();
+            let _ = e.read_to_string(&mut s);
+            s
+        })
+    });
     let mut last = Instant::now() - Duration::from_secs(1);
     let status = loop {
         while let Ok(l) = rx.try_recv() {
-            if let (Some(us), Some(total)) = (l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()), total_secs)
-                && total > 0.0 && last.elapsed() >= Duration::from_millis(100)
+            if let (Some(us), Some(total)) = (
+                l.strip_prefix("out_time_us=")
+                    .and_then(|v| v.parse::<f64>().ok()),
+                total_secs,
+            ) && total > 0.0
+                && last.elapsed() >= Duration::from_millis(100)
             {
                 last = Instant::now();
                 progress((us / 1e6 / total * 100.0).clamp(0.0, 100.0));
@@ -62,17 +119,28 @@ pub fn run(dir_of: &dyn Fn(&str) -> PathBuf, plan: &Plan, total_secs: Option<f64
         }
         if stop() {
             let _ = ff.kill();
-            if let Some(e) = enc.as_mut() { let _ = e.kill(); }
+            if let Some(e) = enc.as_mut() {
+                let _ = e.kill();
+            }
             let _ = ff.wait();
-            if let Some(e) = enc.as_mut() { let _ = e.wait(); }
+            if let Some(e) = enc.as_mut() {
+                let _ = e.wait();
+            }
             return Ok(Done::Cancelled);
         }
         let ff_done = ff.try_wait().map_err(|e| e.to_string())?;
-        let enc_done = match enc.as_mut() { Some(e) => e.try_wait().map_err(|e| e.to_string())?.map(Some), None => Some(None) };
+        let enc_done = match enc.as_mut() {
+            Some(e) => e.try_wait().map_err(|e| e.to_string())?.map(Some),
+            None => Some(None),
+        };
         match (ff_done, enc_done) {
             (Some(a), Some(b)) => break (a, b),
             // ตัวแปลงตายก่อน ffmpeg จะค้างเขียนลงท่อที่ไม่มีคนอ่าน · ฆ่า ffmpeg ด้วย
-            (None, Some(Some(b))) if !b.success() => { let _ = ff.kill(); let a = ff.wait().map_err(|e| e.to_string())?; break (a, Some(b)); }
+            (None, Some(Some(b))) if !b.success() => {
+                let _ = ff.kill();
+                let a = ff.wait().map_err(|e| e.to_string())?;
+                break (a, Some(b));
+            }
             _ => std::thread::sleep(Duration::from_millis(40)),
         }
     };
@@ -80,14 +148,32 @@ pub fn run(dir_of: &dyn Fn(&str) -> PathBuf, plan: &Plan, total_secs: Option<f64
     let enc_msg = enc_err.and_then(|h| h.join().ok()).unwrap_or_default();
     let (a, b) = status;
     if !a.success() {
-        return Ok(Done::Failed(format!("ffmpeg ถอดเสียงไม่สำเร็จ {}", ff_msg.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>())));
+        return Ok(Done::Failed(format!(
+            "ffmpeg ถอดเสียงไม่สำเร็จ {}",
+            ff_msg
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("")
+                .chars()
+                .take(160)
+                .collect::<String>()
+        )));
     }
     if let Some(b) = b
         && !b.success()
     {
-        return Ok(Done::Failed(format!("{} บีบเสียงไม่สำเร็จ {}", plan.steps[1].tool, enc_msg.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>())));
+        return Ok(Done::Failed(format!(
+            "{} บีบเสียงไม่สำเร็จ {}",
+            plan.steps[1].tool,
+            enc_msg
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("")
+                .chars()
+                .take(160)
+                .collect::<String>()
+        )));
     }
     progress(100.0);
     Ok(Done::Ok)
 }
-

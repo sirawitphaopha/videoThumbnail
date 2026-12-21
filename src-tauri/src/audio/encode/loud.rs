@@ -8,7 +8,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{pre_filters, EncodeSpec};
+use super::{EncodeSpec, pre_filters};
 
 /// ความดังเป้าหมาย LUFS กับยอดเสียงจริงสูงสุด dBTP
 pub const TARGET_I: f64 = -23.0;
@@ -30,12 +30,19 @@ fn num(v: f64) -> String {
 
 /// ตัวกรอง loudnorm · ไม่มีผลวัด = ผ่านเดียวแบบเดิม · มีผลวัด = รอบสองแบบเส้นตรง
 pub fn filter(m: Option<&LoudMeasured>) -> String {
-    let Some(m) = m else { return "loudnorm=I=-23:TP=-1".into() };
+    let Some(m) = m else {
+        return "loudnorm=I=-23:TP=-1".into();
+    };
     // LRA เป้าหมายต่ำกว่าของจริง ffmpeg ไม่ยอมปรับเส้นตรง · ตั้งเท่าของจริง (ขั้นต่ำ 7 ค่าตั้งต้นของ loudnorm เพดาน 50)
     let lra = m.input_lra.clamp(7.0, 50.0);
     format!(
         "loudnorm=I=-23:TP=-1:LRA={}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true",
-        num(lra), num(m.input_i), num(m.input_tp), num(m.input_lra), num(m.input_thresh), num(m.target_offset)
+        num(lra),
+        num(m.input_i),
+        num(m.input_tp),
+        num(m.input_lra),
+        num(m.input_thresh),
+        num(m.target_offset)
     )
 }
 
@@ -46,20 +53,55 @@ pub fn parse(stderr: &str) -> Option<LoudMeasured> {
     let end = start + stderr[start..].find('}')?;
     let v: Value = serde_json::from_str(&stderr[start..=end]).ok()?;
     let f = |k: &str| -> Option<f64> {
-        let x = match &v[k] { Value::String(s) => s.trim().parse::<f64>().ok()?, Value::Number(n) => n.as_f64()?, _ => return None };
+        let x = match &v[k] {
+            Value::String(s) => s.trim().parse::<f64>().ok()?,
+            Value::Number(n) => n.as_f64()?,
+            _ => return None,
+        };
         x.is_finite().then_some(x)
     };
-    Some(LoudMeasured { input_i: f("input_i")?, input_tp: f("input_tp")?, input_lra: f("input_lra")?, input_thresh: f("input_thresh")?, target_offset: f("target_offset")? })
+    Some(LoudMeasured {
+        input_i: f("input_i")?,
+        input_tp: f("input_tp")?,
+        input_lra: f("input_lra")?,
+        input_thresh: f("input_thresh")?,
+        target_offset: f("target_offset")?,
+    })
 }
 
 /// คำสั่ง ffmpeg รอบวัด · ตัวกรองก่อนความดังมาตรฐานชุดเดียวกับรอบแปลง · ความคืบหน้าออกช่องผลปกติ JSON ออกช่องข้อผิดพลาด
 pub fn measure_args(spec: &EncodeSpec, src: &str, stream: u64) -> Vec<String> {
-    let mut a: Vec<String> = ["-hide_banner", "-nostdin", "-nostats", "-progress", "pipe:1", "-i"].iter().map(|s| s.to_string()).collect();
+    let mut a: Vec<String> = [
+        "-hide_banner",
+        "-nostdin",
+        "-nostats",
+        "-progress",
+        "pipe:1",
+        "-i",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
     a.push(src.into());
-    a.extend(["-map".into(), format!("0:{stream}"), "-vn".into(), "-sn".into(), "-dn".into()]);
+    a.extend([
+        "-map".into(),
+        format!("0:{stream}"),
+        "-vn".into(),
+        "-sn".into(),
+        "-dn".into(),
+    ]);
     let mut f = pre_filters(spec);
-    f.push(format!("loudnorm=I={}:TP={}:print_format=json", TARGET_I, TARGET_TP));
-    a.extend(["-af".into(), f.join(","), "-f".into(), "null".into(), "-".into()]);
+    f.push(format!(
+        "loudnorm=I={}:TP={}:print_format=json",
+        TARGET_I, TARGET_TP
+    ));
+    a.extend([
+        "-af".into(),
+        f.join(","),
+        "-f".into(),
+        "null".into(),
+        "-".into(),
+    ]);
     a
 }
 
@@ -70,11 +112,25 @@ pub enum Measure {
 }
 
 /// วัดความดังทั้งแทร็ก · progress รับเปอร์เซ็นต์ของรอบวัด · วัดไม่ได้ (เงียบทั้งแทร็ก) คืน Done(None)
-pub fn measure(tools: &Path, spec: &EncodeSpec, src: &str, stream: u64, total_secs: Option<f64>, stop: &dyn Fn() -> bool, progress: &mut dyn FnMut(f64)) -> Result<Measure, String> {
-    let args: Vec<OsString> = measure_args(spec, src, stream).into_iter().map(OsString::from).collect();
+pub fn measure(
+    tools: &Path,
+    spec: &EncodeSpec,
+    src: &str,
+    stream: u64,
+    total_secs: Option<f64>,
+    stop: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(f64),
+) -> Result<Measure, String> {
+    let args: Vec<OsString> = measure_args(spec, src, stream)
+        .into_iter()
+        .map(OsString::from)
+        .collect();
     let mut on_line = |l: &str| {
-        if let (Some(us), Some(total)) = (l.strip_prefix("out_time_us=").and_then(|v| v.parse::<f64>().ok()), total_secs)
-            && total > 0.0
+        if let (Some(us), Some(total)) = (
+            l.strip_prefix("out_time_us=")
+                .and_then(|v| v.parse::<f64>().ok()),
+            total_secs,
+        ) && total > 0.0
         {
             progress((us / 1e6 / total * 100.0).clamp(0.0, 100.0));
         }
@@ -82,13 +138,25 @@ pub fn measure(tools: &Path, spec: &EncodeSpec, src: &str, stream: u64, total_se
     match crate::app::outfile::run_live(tools, "ffmpeg", &args, stop, &mut on_line)? {
         crate::app::outfile::Run::Cancelled => Ok(Measure::Cancelled),
         crate::app::outfile::Run::Done(st, err) if st.success() => Ok(Measure::Done(parse(&err))),
-        crate::app::outfile::Run::Done(_, err) => Err(format!("วัดความดังไม่สำเร็จ {}", err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>())),
+        crate::app::outfile::Run::Done(_, err) => Err(format!(
+            "วัดความดังไม่สำเร็จ {}",
+            err.lines()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("")
+                .chars()
+                .take(160)
+                .collect::<String>()
+        )),
     }
 }
 
 /// คำสั่งรอบวัดแบบพิมพ์ใน Command Prompt ได้ · ผลแปลงแสดงคู่กับคำสั่งรอบแปลง
 pub fn measure_text(spec: &EncodeSpec, src: &str, stream: u64) -> String {
-    super::text_of(&[super::Step { tool: "ffmpeg".into(), args: measure_args(spec, src, stream) }])
+    super::text_of(&[super::Step {
+        tool: "ffmpeg".into(),
+        args: measure_args(spec, src, stream),
+    }])
 }
 
 #[cfg(test)]

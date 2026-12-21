@@ -1,0 +1,109 @@
+//! ตรวจว่าเสียงหลังแปลงตรงกับต้นฉบับทุกตัวอย่าง ด้วย MD5 ของเสียงล้วนที่ถอดแล้ว
+//! แยกจาก audio/convert/run.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R7 (BUGS ข้อ 977.7) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
+use super::*;
+
+/// MD5 ของเสียงล้วนที่ถอดแล้ว · ถอดเป็นเสียงดิบความลึกบิตเดียวกันทั้งสองไฟล์ (16 หรือ 32 บิต) ไม่นับแท็กกับปก
+pub(super) fn pcm_md5(tools: &Path, file: &Path, map: &str, wide: bool) -> Result<String, String> {
+    let mut a: Vec<std::ffi::OsString> = ["-v", "error", "-nostdin", "-i"]
+        .iter()
+        .map(std::ffi::OsString::from)
+        .collect();
+    a.push(file.as_os_str().to_owned());
+    a.extend(
+        [
+            "-map",
+            map,
+            "-vn",
+            "-sn",
+            "-dn",
+            "-c:a",
+            if wide { "pcm_s32le" } else { "pcm_s16le" },
+            "-f",
+            "md5",
+            "-",
+        ]
+        .iter()
+        .map(std::ffi::OsString::from),
+    );
+    let o = run_tool_timeout(tools, "ffmpeg", &a, Duration::from_secs(1800))?;
+    if !tool_succeeded("ffmpeg", &o.status) {
+        return Err(String::from_utf8_lossy(&o.stderr)
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("ถอดเสียงไม่ได้")
+            .trim()
+            .to_string());
+    }
+    String::from_utf8_lossy(&o.stdout)
+        .trim()
+        .strip_prefix("MD5=")
+        .map(str::to_lowercase)
+        .ok_or_else(|| "อ่าน MD5 ไม่ได้".into())
+}
+
+/// เทียบเสียงไฟล์ใหม่กับต้นฉบับทุกตัวอย่าง (BUGS ข้อ 121 · เพื่อนแคลร์เสนอ พี่กันสั่ง "เอาเข้าคิวเลยละกัน")
+/// ตัวเลือก Verify ของ flac ตรวจแค่ว่า flac ถอดไฟล์ของตัวเองได้ตรงกับที่ ffmpeg ส่งให้ ไม่ได้เทียบกับไฟล์ต้นฉบับ อันนี้เทียบปลายทางกับต้นทางจริง
+/// คืน Some(true) ตรงทุกบิต · Some(false) ไม่ตรง · None เทียบไม่ได้ พร้อมเหตุผล (ต้นฉบับเสียคุณภาพ หรือตั้งให้เสียงเปลี่ยนโดยตั้งใจ)
+pub fn bit_exact(
+    tools: &Path,
+    src: &Path,
+    f: &AudioFile,
+    out: &Path,
+    spec: &EncodeSpec,
+) -> (Option<bool>, String) {
+    let src_lossless = matches!(
+        f.codec.as_str(),
+        "flac" | "alac" | "wavpack" | "ape" | "tak" | "tta" | "truehd" | "mlp"
+    ) || f.codec.starts_with("pcm_");
+    if !src_lossless {
+        return (None, "ต้นฉบับเป็นแบบเสียคุณภาพ จึงไม่มีเสียงต้นฉบับก่อนบีบให้เทียบ".into());
+    }
+    let mut why: Vec<&str> = vec![];
+    if spec.channels.is_some_and(|c| c != f.channels) {
+        why.push("เปลี่ยนจำนวนช่อง");
+    }
+    if spec.bits.is_some_and(|b| Some(b) != f.bits) {
+        why.push("เปลี่ยนบิต");
+    }
+    if spec.rate.is_some_and(|r| r != f.rate) {
+        why.push("เปลี่ยนอัตราสุ่ม");
+    }
+    if spec.gain.abs() > 1e-9 {
+        why.push("ปรับความดัง");
+    }
+    if spec.loudnorm {
+        why.push("ปรับความดังมาตรฐาน");
+    }
+    if spec.speed.is_some() {
+        why.push("เปลี่ยนความเร็ว");
+    }
+    if !why.is_empty() {
+        return (
+            None,
+            format!(
+                "ไม่ได้เทียบ เพราะตั้งให้{} เสียงจึงต่างจากต้นฉบับโดยตั้งใจ",
+                why.join(" ")
+            ),
+        );
+    }
+    // ต้นทาง 32 บิตที่ตัวแปลงเก็บได้แค่ 24 บิต ไม่ใช่ที่ผู้ใช้ตั้ง บอกเหตุตรง ๆ ไม่ขึ้นว่าไม่ตรงเฉย ๆ (AUDIT 2026-12-12 ข้อ 52)
+    if crate::audio::encode::depth::cuts_to_24(spec, f.bits) {
+        return (
+            None,
+            format!(
+                "ไม่ได้เทียบ เพราะต้นทาง {} บิต ตัวแปลงนี้เก็บได้ 24 บิต ลดบิตแล้ว",
+                f.bits.unwrap_or(32)
+            ),
+        );
+    }
+    let wide = f.bits.unwrap_or(24) > 16;
+    match (
+        pcm_md5(tools, src, &format!("0:{}", f.stream), wide),
+        pcm_md5(tools, out, "0:a:0", wide),
+    ) {
+        (Ok(a), Ok(b)) if a == b => (Some(true), format!("MD5 ของเสียง {a}")),
+        (Ok(a), Ok(b)) => (Some(false), format!("MD5 ของเสียงต้นฉบับ {a} ไฟล์ใหม่ {b}")),
+        (Err(e), _) | (_, Err(e)) => (None, format!("เทียบเสียงไม่ได้ {e}")),
+    }
+}

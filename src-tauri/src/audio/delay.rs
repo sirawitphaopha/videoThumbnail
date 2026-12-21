@@ -3,10 +3,9 @@
 //! เสียงที่เร็วไม่เท่าหนัง (แผ่นยุโรป 25 fps) เทียบตรง ๆ ไม่ติด · ลองยืดเสียงใหม่ตามคู่ความเร็วที่เจอบ่อยก่อนเทียบ คู่ที่ตรงกันมากสุดคือคำตอบ
 //! ค่าดีเลย์ที่ได้คือค่าที่ใส่ให้เสียงใหม่ (mkvmerge --sync) · ติดลบ = เสียงใหม่ต้องมาเร็วขึ้น
 //! ลองฟัง 20 วินาที ทำไฟล์ MKV ชั่วคราวช่วงนั้น ภาพจากหนัง เสียงใหม่ใส่ดีเลย์แล้ว เปิดด้วยโปรแกรมเล่นที่ตั้งไว้ · ไฟล์หนังไม่ถูกแก้
-#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4")]
 
-use realfft::RealFftPlanner;
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
+use realfft::RealFftPlanner;
 use serde::Serialize;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -17,7 +16,12 @@ const FS: f64 = 8000.0;
 /// ค่าเลื่อนที่หาได้ไกลสุด ±วินาที
 const MARGIN: f64 = 5.0;
 /// คู่ความเร็วที่ลอง [จาก, เป็น] · เวลาในไฟล์เสียงใหม่ = เวลาในหนัง × เป็น/จาก
-const PAIRS: [[f64; 2]; 4] = [[25.0, 23.976], [23.976, 25.0], [24.0, 23.976], [23.976, 24.0]];
+const PAIRS: [[f64; 2]; 4] = [
+    [25.0, 23.976],
+    [23.976, 25.0],
+    [24.0, 23.976],
+    [23.976, 24.0],
+];
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -47,20 +51,61 @@ pub struct Found {
 }
 
 /// ถอดเสียงช่วงหนึ่งเป็นช่องเดียว 8 kHz
-pub(crate) fn decode(tools: &Path, path: &Path, stream: u64, start: f64, len: f64) -> Result<Vec<f32>, String> {
+pub(crate) fn decode(
+    tools: &Path,
+    path: &Path,
+    stream: u64,
+    start: f64,
+    len: f64,
+) -> Result<Vec<f32>, String> {
     let args: Vec<OsString> = vec![
-        "-v".into(), "error".into(), "-nostdin".into(), "-ss".into(), format!("{:.3}", start.max(0.0)).into(), "-t".into(), format!("{:.3}", len.max(0.1)).into(),
-        "-i".into(), path.into(), "-map".into(), format!("0:{stream}").into(), "-vn".into(), "-ac".into(), "1".into(), "-ar".into(), "8000".into(), "-f".into(), "f32le".into(), "-".into(),
+        "-v".into(),
+        "error".into(),
+        "-nostdin".into(),
+        "-ss".into(),
+        format!("{:.3}", start.max(0.0)).into(),
+        "-t".into(),
+        format!("{:.3}", len.max(0.1)).into(),
+        "-i".into(),
+        path.into(),
+        "-map".into(),
+        format!("0:{stream}").into(),
+        "-vn".into(),
+        "-ac".into(),
+        "1".into(),
+        "-ar".into(),
+        "8000".into(),
+        "-f".into(),
+        "f32le".into(),
+        "-".into(),
     ];
     let o = run_tool_timeout(tools, "ffmpeg", args, Duration::from_secs(180))?;
     if !tool_succeeded("ffmpeg", &o.status) {
-        return Err(format!("ถอดเสียงไม่ได้  {}", String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("")));
+        return Err(format!(
+            "ถอดเสียงไม่ได้  {}",
+            String::from_utf8_lossy(&o.stderr)
+                .lines()
+                .last()
+                .unwrap_or("")
+        ));
     }
-    Ok(o.stdout.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+    Ok(o.stdout
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect())
 }
 
 /// ช่วงของเสียงใหม่ในเวลาของหนัง [t0, t0 + len] ยืดตามความเร็ว s (เวลาในไฟล์ = เวลาในหนัง × s) · ส่วนก่อนต้นไฟล์เป็นเงียบ
-fn decode_b(tools: &Path, path: &Path, stream: u64, t0: f64, len: f64, s: f64) -> Result<Vec<f32>, String> {
+fn decode_b(
+    tools: &Path,
+    path: &Path,
+    stream: u64,
+    t0: f64,
+    len: f64,
+    s: f64,
+) -> Result<Vec<f32>, String> {
     let f0 = t0 * s;
     let lead = (-f0).max(0.0);
     let raw = decode(tools, path, stream, f0.max(0.0), len * s - lead + 0.05)?;
@@ -69,9 +114,13 @@ fn decode_b(tools: &Path, path: &Path, stream: u64, t0: f64, len: f64, s: f64) -
     let mut out = vec![0f32; n];
     for (j, o) in out.iter_mut().enumerate() {
         let x = j as f64 * s - off;
-        if x < 0.0 { continue; }
+        if x < 0.0 {
+            continue;
+        }
         let i = x as usize;
-        if i + 1 >= raw.len() { break; }
+        if i + 1 >= raw.len() {
+            break;
+        }
         let f = (x - i as f64) as f32;
         *o = raw[i] * (1.0 - f) + raw[i + 1] * f;
     }
@@ -80,15 +129,23 @@ fn decode_b(tools: &Path, path: &Path, stream: u64, t0: f64, len: f64, s: f64) -
 
 /// เอาค่าเฉลี่ยออก แล้วเน้นเสียงสูง (pre-emphasis) ให้ยอดของ cross-correlation แหลม
 fn prep(x: &mut [f32]) {
-    if x.is_empty() { return; }
+    if x.is_empty() {
+        return;
+    }
     let m = x.iter().map(|&v| v as f64).sum::<f64>() / x.len() as f64;
-    for v in x.iter_mut() { *v -= m as f32; }
-    for i in (1..x.len()).rev() { x[i] -= 0.95 * x[i - 1]; }
+    for v in x.iter_mut() {
+        *v -= m as f32;
+    }
+    for i in (1..x.len()).rev() {
+        x[i] -= 0.95 * x[i - 1];
+    }
 }
 
 /// เทียบ a (สั้น) กับทุกตำแหน่งที่ a อยู่ใน b ทั้งท่อน · คืนตำแหน่งในหน่วยตัวอย่าง (ละเอียดกว่าหนึ่งตัวอย่าง) กับคะแนน 0–1
 pub fn xcorr(a: &[f32], b: &[f32]) -> Option<(f64, f64)> {
-    if a.len() < 64 || b.len() < a.len() { return None; }
+    if a.len() < 64 || b.len() < a.len() {
+        return None;
+    }
     let n = (a.len() + b.len()).next_power_of_two();
     // FFT ด้วย crate realfft ที่ครอบ rustfft (ห้องสมุด Rust) แทนตัวที่เขียนเอง (BUGS ข้อ 313.4)
     let mut planner = RealFftPlanner::<f32>::new();
@@ -104,36 +161,62 @@ pub fn xcorr(a: &[f32], b: &[f32]) -> Option<(f64, f64)> {
         *x = x.conj() * y;
     }
     // ช่อง DC กับช่องกลางของสัญญาณจริงต้องไม่มีส่วนจินตภาพ เศษทศนิยมที่เหลือตัดทิ้ง ตัวถอดกลับถึงยอม
-    if let Some(f) = sa.first_mut() { f.im = 0.0; }
-    if let Some(l) = sa.last_mut() { l.im = 0.0; }
+    if let Some(f) = sa.first_mut() {
+        f.im = 0.0;
+    }
+    if let Some(l) = sa.last_mut() {
+        l.im = 0.0;
+    }
     let mut ar = inv.make_output_vec();
     inv.process(&mut sa, &mut ar).ok()?;
     let ea: f64 = a.iter().map(|&v| (v as f64) * (v as f64)).sum();
     let mut pre = vec![0f64; b.len() + 1];
-    for (i, &v) in b.iter().enumerate() { pre[i + 1] = pre[i] + (v as f64) * (v as f64); }
+    for (i, &v) in b.iter().enumerate() {
+        pre[i + 1] = pre[i] + (v as f64) * (v as f64);
+    }
     let last = b.len() - a.len();
     let score = |k: usize| {
         let eb = pre[k + a.len()] - pre[k];
-        if ea <= 0.0 || eb <= 0.0 { 0.0 } else { (ar[k] as f64 / n as f64) / (ea * eb).sqrt() }
+        if ea <= 0.0 || eb <= 0.0 {
+            0.0
+        } else {
+            (ar[k] as f64 / n as f64) / (ea * eb).sqrt()
+        }
     };
     let (mut bk, mut bs) = (0usize, f64::MIN);
     for k in 0..=last {
         let s = score(k);
-        if s > bs { bs = s; bk = k; }
+        if s > bs {
+            bs = s;
+            bk = k;
+        }
     }
     // ยอดระหว่างตัวอย่าง จากพาราโบลาสามจุด
     let mut pos = bk as f64;
     if bk > 0 && bk < last {
         let (l, c, r) = (score(bk - 1), bs, score(bk + 1));
         let d = l - 2.0 * c + r;
-        if d.abs() > 1e-12 { pos += (0.5 * (l - r) / d).clamp(-0.5, 0.5); }
+        if d.abs() > 1e-12 {
+            pos += (0.5 * (l - r) / d).clamp(-0.5, 0.5);
+        }
     }
     Some((pos, bs.max(0.0)))
 }
 
 /// ดีเลย์ของช่วงหนึ่ง · เสียงเดิม [p, p + win] · เสียงใหม่ [p − MARGIN, p + win + MARGIN] ยืดตาม s
-fn window(tools: &Path, (a_path, a_stream): (&Path, u64), (b_path, b_stream): (&Path, u64), p: f64, win: f64, s: f64, a_cache: Option<&[f32]>) -> Result<Win, String> {
-    let mut a = match a_cache { Some(x) => x.to_vec(), None => decode(tools, a_path, a_stream, p, win)? };
+fn window(
+    tools: &Path,
+    (a_path, a_stream): (&Path, u64),
+    (b_path, b_stream): (&Path, u64),
+    p: f64,
+    win: f64,
+    s: f64,
+    a_cache: Option<&[f32]>,
+) -> Result<Win, String> {
+    let mut a = match a_cache {
+        Some(x) => x.to_vec(),
+        None => decode(tools, a_path, a_stream, p, win)?,
+    };
     let b0 = p - MARGIN;
     let mut b = decode_b(tools, b_path, b_stream, b0, win + 2.0 * MARGIN, s)?;
     prep(&mut a);
@@ -141,7 +224,11 @@ fn window(tools: &Path, (a_path, a_stream): (&Path, u64), (b_path, b_stream): (&
     let (k, score) = xcorr(&a, &b).unwrap_or((MARGIN * FS, 0.0));
     // เสียงใหม่ช้ากว่าหนัง d วินาที = เนื้อเสียงที่เวลา t ในหนัง อยู่ที่ t + d ในเสียงใหม่ · ใส่ดีเลย์ −d
     let d = k / FS - (p - b0);
-    Ok(Win { at: p, delay: (-d * 1000.0).round(), score: (score * 100.0).round() / 100.0 })
+    Ok(Win {
+        at: p,
+        delay: (-d * 1000.0).round(),
+        score: (score * 100.0).round() / 100.0,
+    })
 }
 
 fn median(mut v: Vec<f64>) -> f64 {
@@ -164,30 +251,71 @@ fn spots(dur: f64) -> (Vec<f64>, f64) {
 }
 
 /// หาค่าดีเลย์ของเสียงใหม่เทียบเสียงเดิมในหนัง
-pub fn find(tools: &Path, a_path: &Path, a_stream: u64, b_path: &Path, b_stream: u64) -> Result<Found, String> {
+pub fn find(
+    tools: &Path,
+    a_path: &Path,
+    a_stream: u64,
+    b_path: &Path,
+    b_stream: u64,
+) -> Result<Found, String> {
     let da = duration(tools, a_path)?;
     let db = duration(tools, b_path)?;
     let dur = da.min(db);
-    if dur < 2.0 * MARGIN + 4.0 { return Err("เสียงสั้นเกินไป หาค่าดีเลย์ไม่ได้ (ต้องยาวอย่างน้อย 14 วินาที)".into()); }
+    if dur < 2.0 * MARGIN + 4.0 {
+        return Err("เสียงสั้นเกินไป หาค่าดีเลย์ไม่ได้ (ต้องยาวอย่างน้อย 14 วินาที)".into());
+    }
     let (ps, win) = spots(dur);
     // ช่วงกลาง ลองทุกความเร็ว · เสียงเดิมถอดครั้งเดียว
     let a_mid = decode(tools, a_path, a_stream, ps[1], win)?;
-    let direct = window(tools, (a_path, a_stream), (b_path, b_stream), ps[1], win, 1.0, Some(&a_mid))?;
+    let direct = window(
+        tools,
+        (a_path, a_stream),
+        (b_path, b_stream),
+        ps[1],
+        win,
+        1.0,
+        Some(&a_mid),
+    )?;
     let mut best: (Option<[f64; 2]>, f64) = (None, direct.score);
     for pr in PAIRS {
         let s = pr[1] / pr[0];
         // เสียงใหม่ต้องยาวพอสำหรับช่วงท้าย
-        if (ps[2] + win + MARGIN) * s > db + 1.0 { continue; }
-        let w = window(tools, (a_path, a_stream), (b_path, b_stream), ps[1], win, s, Some(&a_mid))?;
-        if w.score > best.1 + 0.05 { best = (Some(pr), w.score); }
+        if (ps[2] + win + MARGIN) * s > db + 1.0 {
+            continue;
+        }
+        let w = window(
+            tools,
+            (a_path, a_stream),
+            (b_path, b_stream),
+            ps[1],
+            win,
+            s,
+            Some(&a_mid),
+        )?;
+        if w.score > best.1 + 0.05 {
+            best = (Some(pr), w.score);
+        }
     }
     let s = best.0.map(|p| p[1] / p[0]).unwrap_or(1.0);
     let mut wins = Vec::new();
     for (i, &p) in ps.iter().enumerate() {
-        wins.push(if i == 1 && best.0.is_none() { direct.clone() } else { window(tools, (a_path, a_stream), (b_path, b_stream), p, win, s, if i == 1 { Some(&a_mid) } else { None })? });
+        wins.push(if i == 1 && best.0.is_none() {
+            direct.clone()
+        } else {
+            window(
+                tools,
+                (a_path, a_stream),
+                (b_path, b_stream),
+                p,
+                win,
+                s,
+                if i == 1 { Some(&a_mid) } else { None },
+            )?
+        });
     }
     let ds: Vec<f64> = wins.iter().map(|w| w.delay).collect();
-    let spread = ds.iter().cloned().fold(f64::MIN, f64::max) - ds.iter().cloned().fold(f64::MAX, f64::min);
+    let spread =
+        ds.iter().cloned().fold(f64::MIN, f64::max) - ds.iter().cloned().fold(f64::MAX, f64::min);
     Ok(Found {
         delay: median(ds),
         score: median(wins.iter().map(|w| w.score).collect()),
@@ -198,134 +326,94 @@ pub fn find(tools: &Path, a_path: &Path, a_stream: u64, b_path: &Path, b_stream:
     })
 }
 
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct View {
-    /// ยอดคลื่นเสียงเดิมทีละคอลัมน์ 0–1 ช่วง [at, at + len]
-    pub a: Vec<f32>,
-    /// ยอดคลื่นเสียงใหม่ ช่วง [at − margin, at + len + margin] ยังไม่ใส่ดีเลย์
-    pub b: Vec<f32>,
-    /// คอลัมน์ต่อวินาที
-    pub cps: f64,
-    pub at: f64,
-    pub len: f64,
-    pub margin: f64,
-}
-
-pub(crate) fn peaks(x: &[f32], per: usize) -> Vec<f32> {
-    let v: Vec<f32> = x.chunks(per.max(1)).map(|c| c.iter().fold(0f32, |m, &s| m.max(s.abs()))).collect();
-    let top = v.iter().cloned().fold(1e-6f32, f32::max);
-    v.iter().map(|&p| (p / top * 1000.0).round() / 1000.0).collect()
-}
-
-/// คลื่นเสียงสองแทร็กไว้วาดซ้อน · เลื่อนเสียงใหม่บนจอได้ ±margin โดยไม่ต้องถอดใหม่
-pub fn view(tools: &Path, (a_path, a_stream): (&Path, u64), (b_path, b_stream): (&Path, u64), (at, len): (f64, f64), margin: f64, speed: Option<[f64; 2]>, cols: usize) -> Result<View, String> {
-    let s = speed.map(|p| p[1] / p[0]).unwrap_or(1.0);
-    let a = decode(tools, a_path, a_stream, at, len)?;
-    let b = decode_b(tools, b_path, b_stream, at - margin, len + 2.0 * margin, s)?;
-    let per = ((len * FS) as usize / cols.max(50)).max(1);
-    Ok(View { a: peaks(&a, per), b: peaks(&b, per), cps: FS / per as f64, at, len, margin })
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Preview {
-    /// ไฟล์ลองฟังในโฟลเดอร์ชั่วคราว
-    pub file: String,
-    /// ชื่อโปรแกรมเล่น · ว่าง = โปรแกรมหลักของ Windows
-    pub player: String,
-    /// คำสั่งที่ใช้ทำไฟล์กับคำสั่งเปิด (แสดงในรุ่นทดสอบ)
-    pub cmd: String,
-    /// เปิดโปรแกรมเล่นแล้วไหม (รุ่นทดสอบสั่งไม่เปิดได้)
-    pub opened: bool,
-}
-
-fn hms(t: f64) -> String {
-    let t = t.max(0.0);
-    format!("{:02}:{:02}:{:06.3}", (t / 3600.0) as u64, ((t % 3600.0) / 60.0) as u64, t % 60.0)
-}
-
-/// อาร์กิวเมนต์ mkvmerge ของไฟล์ลองฟัง · ภาพจากหนังอย่างเดียว เสียงใหม่ใส่ดีเลย์ ตัดเฉพาะช่วง [at, at + len]
-pub fn preview_args(movie: &Path, file: &Path, tid: u64, delay_ms: f64, at: f64, len: f64, out: &Path) -> Vec<OsString> {
-    vec![
-        "--ui-language".into(), "en".into(), "-q".into(), "-o".into(), out.into(), "--split".into(), format!("parts:{}-{}", hms(at), hms(at + len)).into(),
-        "-A".into(), "-S".into(), "-B".into(), "-M".into(), "--no-chapters".into(), "--no-global-tags".into(), movie.into(),
-        "-a".into(), tid.to_string().into(), "-D".into(), "-S".into(), "-B".into(), "-M".into(), "--no-chapters".into(), "--no-global-tags".into(),
-        "--sync".into(), format!("{tid}:{}", delay_ms.round() as i64).into(), "--default-track-flag".into(), format!("{tid}:1").into(), file.into(),
-    ]
-}
-
-fn quote(a: &OsString) -> String {
-    let s = a.to_string_lossy();
-    if s.contains([' ', '(', ')']) { format!("\"{s}\"") } else { s.to_string() }
-}
-
-/// ทำไฟล์ลองฟังแล้วเปิด · dry (เฉพาะรุ่นทดสอบ) ทำไฟล์แต่ไม่เปิดโปรแกรมเล่น คืนคำสั่งให้ตัวตรวจ
-fn make_preview(app: &AppHandle, movie: &Path, file: &Path, tid: u64, delay_ms: f64, at: f64, dry: bool) -> Result<Preview, String> {
-    let tools = tools_dir(app)?;
-    let tmp = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("tmp");
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    // ไฟล์ลองฟังรอบก่อนลบทิ้ง ไม่ให้สะสมในโฟลเดอร์ชั่วคราว
-    if let Ok(rd) = std::fs::read_dir(&tmp) {
-        for e in rd.flatten() {
-            if e.file_name().to_string_lossy().starts_with("delay-preview-") { let _ = std::fs::remove_file(e.path()); }
-        }
-    }
-    let base = tmp.join(format!("delay-preview-{}.mkv", crate::cover::poster_image::unique()));
-    let args = preview_args(movie, file, tid, delay_ms, at, 20.0, &base);
-    let o = run_tool_timeout(&tools, "mkvmerge", &args, Duration::from_secs(120))?;
-    if !tool_succeeded("mkvmerge", &o.status) {
-        return Err(format!("ทำไฟล์ลองฟังไม่ได้  {}", String::from_utf8_lossy(&o.stdout).lines().rfind(|l| l.contains("Error")).unwrap_or("")));
-    }
-    // mkvmerge ตอนตัดช่วงเติมเลขลำดับท้ายชื่อ (-001)
-    let stem = base.file_stem().unwrap().to_string_lossy().to_string();
-    let made = std::fs::read_dir(&tmp).ok().and_then(|rd| rd.flatten().map(|e| e.path()).find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&stem))))
-        .ok_or("ทำไฟล์ลองฟังไม่สำเร็จ หาไฟล์ที่ได้ไม่เจอ")?;
-    let mut cmd = format!("mkvmerge {}", args.iter().map(quote).collect::<Vec<_>>().join(" "));
-    let player = crate::media::check::player_for(app, &made)?;
-    let name = player.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-    if let Some(exe) = &player {
-        cmd.push_str(&format!("\n{} {}", quote(&exe.clone().into_os_string()), quote(&made.clone().into_os_string())));
-    }
-    let mut opened = false;
-    if !dry {
-        match &player {
-            Some(exe) => { std::process::Command::new(exe).arg(&made).spawn().map_err(|e| format!("เปิดโปรแกรมเล่นหนังไม่ได้: {e}"))?; }
-            None => {
-                use tauri_plugin_opener::OpenerExt;
-                app.opener().open_path(made.to_string_lossy().to_string(), None::<&str>).map_err(|e| format!("เปิดเล่นไม่ได้: {e}"))?;
-            }
-        }
-        opened = true;
-    }
-    Ok(Preview { file: made.to_string_lossy().to_string(), player: name, cmd, opened })
-}
-
 fn need(p: &str) -> Result<PathBuf, String> {
     let pb = PathBuf::from(p);
-    if pb.exists() { Ok(pb) } else { Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into()) }
+    if pb.exists() {
+        Ok(pb)
+    } else {
+        Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into())
+    }
 }
 
 #[tauri::command]
-pub async fn delay_find(app: AppHandle, movie: String, movie_stream: u64, file: String, file_stream: u64) -> Result<Found, String> {
+pub async fn delay_find(
+    app: AppHandle,
+    movie: String,
+    movie_stream: u64,
+    file: String,
+    file_stream: u64,
+) -> Result<Found, String> {
     let tools = tools_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || find(&tools, &need(&movie)?, movie_stream, &need(&file)?, file_stream)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        find(
+            &tools,
+            &need(&movie)?,
+            movie_stream,
+            &need(&file)?,
+            file_stream,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments, reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)")]
-pub async fn delay_view(app: AppHandle, movie: String, movie_stream: u64, file: String, file_stream: u64, at: f64, len: f64, margin: f64, speed: Option<[f64; 2]>, cols: usize) -> Result<View, String> {
+#[allow(
+    clippy::too_many_arguments,
+    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
+)]
+pub async fn delay_view(
+    app: AppHandle,
+    movie: String,
+    movie_stream: u64,
+    file: String,
+    file_stream: u64,
+    at: f64,
+    len: f64,
+    margin: f64,
+    speed: Option<[f64; 2]>,
+    cols: usize,
+) -> Result<View, String> {
     let tools = tools_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || view(&tools, (&need(&movie)?, movie_stream), (&need(&file)?, file_stream), (at, len), margin.clamp(0.5, 10.0), speed, cols)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        view(
+            &tools,
+            (&need(&movie)?, movie_stream),
+            (&need(&file)?, file_stream),
+            (at, len),
+            margin.clamp(0.5, 10.0),
+            speed,
+            cols,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// ลองฟัง 20 วินาที · dry มีผลเฉพาะรุ่นทดสอบ (ตัวตรวจไม่เปิดโปรแกรมเล่นขึ้นจอ) รุ่นจริงเปิดเสมอ
 #[tauri::command]
-pub async fn delay_preview(app: AppHandle, movie: String, file: String, tid: u64, delay: f64, at: f64, dry: Option<bool>) -> Result<Preview, String> {
+pub async fn delay_preview(
+    app: AppHandle,
+    movie: String,
+    file: String,
+    tid: u64,
+    delay: f64,
+    at: f64,
+    dry: Option<bool>,
+) -> Result<Preview, String> {
     let dry = cfg!(debug_assertions) && dry.unwrap_or(false);
-    tauri::async_runtime::spawn_blocking(move || make_preview(&app, &need(&movie)?, &need(&file)?, tid, delay, at, dry)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        make_preview(&app, &need(&movie)?, &need(&file)?, tid, delay, at, dry)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
 #[path = "delay_tests.rs"]
 mod tests;
+
+/// ภาพคลื่นเสียงกับตัวอย่างเสียง (แยกไฟล์ BUGS ข้อ 977.7)
+#[path = "delay_preview.rs"]
+mod preview;
+pub use preview::*;

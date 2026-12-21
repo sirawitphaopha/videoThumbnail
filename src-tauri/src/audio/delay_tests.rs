@@ -5,11 +5,19 @@ fn tools() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools")
 }
 fn av(name: &str) -> Option<PathBuf> {
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("test-media").join("สร้าง").join("เสียงซับ").join(name);
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("test-media")
+        .join("สร้าง")
+        .join("เสียงซับ")
+        .join(name);
     match dunce::canonicalize(&p) {
         Ok(p) => Some(p),
         Err(_) if std::env::var("MOVIE_SHELF_SKIP_MEDIA").as_deref() == Ok("1") => None,
-        Err(e) => panic!("ไม่มีไฟล์ทดสอบ {} ({e}) · รัน node scripts/make-test-media.mjs ก่อน", p.display()),
+        Err(e) => panic!(
+            "ไม่มีไฟล์ทดสอบ {} ({e}) · รัน node scripts/make-test-media.mjs ก่อน",
+            p.display()
+        ),
     }
 }
 
@@ -39,7 +47,10 @@ fn old_fft(re: &mut [f32], im: &mut [f32]) {
             let (mut cr, mut ci) = (1.0f64, 0.0f64);
             for k in 0..half {
                 let (a, b) = (start + k, start + k + half);
-                let (br, bi) = (re[b] as f64 * cr - im[b] as f64 * ci, re[b] as f64 * ci + im[b] as f64 * cr);
+                let (br, bi) = (
+                    re[b] as f64 * cr - im[b] as f64 * ci,
+                    re[b] as f64 * ci + im[b] as f64 * cr,
+                );
                 let (ar, ai) = (re[a] as f64, im[a] as f64);
                 re[a] = (ar + br) as f32;
                 im[a] = (ai + bi) as f32;
@@ -55,7 +66,9 @@ fn old_fft(re: &mut [f32], im: &mut [f32]) {
 }
 
 fn old_xcorr(a: &[f32], b: &[f32]) -> Option<(f64, f64)> {
-    if a.len() < 64 || b.len() < a.len() { return None; }
+    if a.len() < 64 || b.len() < a.len() {
+        return None;
+    }
     let n = (a.len() + b.len()).next_power_of_two();
     let (mut ar, mut ai) = (vec![0f32; n], vec![0f32; n]);
     let (mut br, mut bi) = (vec![0f32; n], vec![0f32; n]);
@@ -72,44 +85,75 @@ fn old_xcorr(a: &[f32], b: &[f32]) -> Option<(f64, f64)> {
     old_fft(&mut ar, &mut ai);
     let ea: f64 = a.iter().map(|&v| (v as f64) * (v as f64)).sum();
     let mut pre = vec![0f64; b.len() + 1];
-    for (i, &v) in b.iter().enumerate() { pre[i + 1] = pre[i] + (v as f64) * (v as f64); }
+    for (i, &v) in b.iter().enumerate() {
+        pre[i + 1] = pre[i] + (v as f64) * (v as f64);
+    }
     let last = b.len() - a.len();
     let score = |k: usize| {
         let eb = pre[k + a.len()] - pre[k];
-        if ea <= 0.0 || eb <= 0.0 { 0.0 } else { (ar[k] as f64 / n as f64) / (ea * eb).sqrt() }
+        if ea <= 0.0 || eb <= 0.0 {
+            0.0
+        } else {
+            (ar[k] as f64 / n as f64) / (ea * eb).sqrt()
+        }
     };
     let (mut bk, mut bs) = (0usize, f64::MIN);
     for k in 0..=last {
         let s = score(k);
-        if s > bs { bs = s; bk = k; }
+        if s > bs {
+            bs = s;
+            bk = k;
+        }
     }
     // ยอดระหว่างตัวอย่าง จากพาราโบลาสามจุด
     let mut pos = bk as f64;
     if bk > 0 && bk < last {
         let (l, c, r) = (score(bk - 1), bs, score(bk + 1));
         let d = l - 2.0 * c + r;
-        if d.abs() > 1e-12 { pos += (0.5 * (l - r) / d).clamp(-0.5, 0.5); }
+        if d.abs() > 1e-12 {
+            pos += (0.5 * (l - r) / d).clamp(-0.5, 0.5);
+        }
     }
     Some((pos, bs.max(0.0)))
 }
 
 fn noise(seed: u32, n: usize) -> Vec<f32> {
     let mut x = seed;
-    (0..n).map(|_| { x ^= x << 13; x ^= x >> 17; x ^= x << 5; (x as f32 / u32::MAX as f32) - 0.5 }).collect()
+    (0..n)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            (x as f32 / u32::MAX as f32) - 0.5
+        })
+        .collect()
 }
 
 /// ตัวหาเสียงช้าเร็วได้ตำแหน่งกับคะแนนเท่าตัวเดิม · เสียงซ่าเลื่อนหลายระยะ ความยาวหลายแบบ
 #[test]
 fn xcorr_same_as_old_code() {
-    for (seed, total, start, len) in [(1u32, 20000usize, 5037usize, 8000usize), (2, 50000, 123, 4096), (3, 33333, 20000, 9000), (4, 9000, 0, 64)] {
+    for (seed, total, start, len) in [
+        (1u32, 20000usize, 5037usize, 8000usize),
+        (2, 50000, 123, 4096),
+        (3, 33333, 20000, 9000),
+        (4, 9000, 0, 64),
+    ] {
         let b = noise(seed, total);
         let mut a = b[start..start + len].to_vec();
         // ใส่เสียงรบกวนเล็กน้อยให้ยอดไม่ตรงพอดีตัวอย่าง
-        for (v, e) in a.iter_mut().zip(noise(seed + 100, len)) { *v += 0.05 * e; }
+        for (v, e) in a.iter_mut().zip(noise(seed + 100, len)) {
+            *v += 0.05 * e;
+        }
         let (pn, sn) = xcorr(&a, &b).unwrap();
         let (po, so) = old_xcorr(&a, &b).unwrap();
-        assert!((pn - po).abs() < 1e-3 && (sn - so).abs() < 1e-4, "seed {seed} ตัวใหม่ {pn} {sn} ตัวเดิม {po} {so}");
-        assert!((pn - start as f64).abs() < 0.6, "seed {seed} ได้ {pn} ต้องได้ราว {start}");
+        assert!(
+            (pn - po).abs() < 1e-3 && (sn - so).abs() < 1e-4,
+            "seed {seed} ตัวใหม่ {pn} {sn} ตัวเดิม {po} {so}"
+        );
+        assert!(
+            (pn - start as f64).abs() < 0.6,
+            "seed {seed} ได้ {pn} ต้องได้ราว {start}"
+        );
     }
 }
 
@@ -117,7 +161,14 @@ fn xcorr_same_as_old_code() {
 #[test]
 fn xcorr_finds_shift() {
     let mut x = 12345u32;
-    let noise: Vec<f32> = (0..20000).map(|_| { x ^= x << 13; x ^= x >> 17; x ^= x << 5; (x as f32 / u32::MAX as f32) - 0.5 }).collect();
+    let noise: Vec<f32> = (0..20000)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            (x as f32 / u32::MAX as f32) - 0.5
+        })
+        .collect();
     let a = noise[5037..13037].to_vec();
     let (k, s) = xcorr(&a, &noise[..]).unwrap();
     assert!((k - 5037.0).abs() < 0.6 && s > 0.99, "ได้ {k} คะแนน {s}");
@@ -128,30 +179,80 @@ fn xcorr_finds_shift() {
 fn spots_and_args() {
     let (ps, win) = spots(60.0);
     assert_eq!(win, 12.0);
-    assert!(ps[0] >= MARGIN && ps[2] + win + MARGIN <= 60.0 && ps[0] < ps[1] && ps[1] < ps[2], "{ps:?}");
+    assert!(
+        ps[0] >= MARGIN && ps[2] + win + MARGIN <= 60.0 && ps[0] < ps[1] && ps[1] < ps[2],
+        "{ps:?}"
+    );
     let (ps2, win2) = spots(7200.0);
     assert_eq!(win2, 15.0);
-    assert!((ps2[0] - 576.0).abs() < 1e-9 && ps2[2] < 7200.0 * 0.9, "{ps2:?}");
-    let a = preview_args(Path::new("D:\\หนัง\\ดาวตก (2024).mkv"), Path::new("D:\\พากย์ไทย.ac3"), 0, -120.0, 24.0, 20.0, Path::new("C:\\tmp\\p.mkv"));
-    let s = a.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>().join(" ");
-    assert!(s.contains("--split parts:00:00:24.000-00:00:44.000") && s.contains("-A -S -B -M") && s.contains("--sync 0:-120 --default-track-flag 0:1 D:\\พากย์ไทย.ac3"), "{s}");
+    assert!(
+        (ps2[0] - 576.0).abs() < 1e-9 && ps2[2] < 7200.0 * 0.9,
+        "{ps2:?}"
+    );
+    let a = preview_args(
+        Path::new("D:\\หนัง\\ดาวตก (2024).mkv"),
+        Path::new("D:\\พากย์ไทย.ac3"),
+        0,
+        -120.0,
+        24.0,
+        20.0,
+        Path::new("C:\\tmp\\p.mkv"),
+    );
+    let s = a
+        .iter()
+        .map(|x| x.to_string_lossy().to_string())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        s.contains("--split parts:00:00:24.000-00:00:44.000")
+            && s.contains("-A -S -B -M")
+            && s.contains("--sync 0:-120 --default-track-flag 0:1 D:\\พากย์ไทย.ac3"),
+        "{s}"
+    );
 }
 
 /// พากย์ไทยที่เลื่อนจริง 120 ms (ชื่อไฟล์ DELAY -120ms) หาได้ −120 ±10 ms สามช่วงเท่ากัน ไม่ต้องตั้งความเร็ว
 /// เสียง PAL 25 fps เทียบตรง ๆ ไม่ติด ลองยืดแล้วได้คู่ 25 → 23.976
 #[test]
 fn finds_real_delay_and_speed() {
-    let Some(movie) = av("ดาวตก (2024).mkv") else { return };
+    let Some(movie) = av("ดาวตก (2024).mkv") else {
+        return;
+    };
     let th = av("ดาวตก (2024) พากย์ไทย DELAY -120ms.ac3").unwrap();
     let f = find(&tools(), &movie, 1, &th, 0).unwrap();
-    assert!((f.delay + 120.0).abs() <= 10.0 && f.speed.is_none() && !f.uneven && f.score > 0.5, "{f:?}");
-    assert!(f.windows.iter().all(|w| (w.delay + 120.0).abs() <= 10.0), "{f:?}");
+    assert!(
+        (f.delay + 120.0).abs() <= 10.0 && f.speed.is_none() && !f.uneven && f.score > 0.5,
+        "{f:?}"
+    );
+    assert!(
+        f.windows.iter().all(|w| (w.delay + 120.0).abs() <= 10.0),
+        "{f:?}"
+    );
     let pal = av("ดาวตก (2024) PAL 25fps.ac3").unwrap();
     let g = find(&tools(), &movie, 1, &pal, 0).unwrap();
     assert_eq!(g.speed, Some([25.0, 23.976]), "{g:?}");
-    assert!(g.score > 0.4 && g.direct < g.score - 0.2 && g.delay.abs() <= 30.0, "{g:?}");
+    assert!(
+        g.score > 0.4 && g.direct < g.score - 0.2 && g.delay.abs() <= 30.0,
+        "{g:?}"
+    );
     // คลื่นเสียงไว้วาด
-    let v = view(&tools(), (&movie, 1), (&th, 0), (24.0, 12.0), 1.0, None, 600).unwrap();
-    assert!(v.a.len() >= 590 && v.a.len() <= 610 && (v.b.len() as f64 - v.a.len() as f64 * 14.0 / 12.0).abs() < 4.0, "{} {}", v.a.len(), v.b.len());
+    let v = view(
+        &tools(),
+        (&movie, 1),
+        (&th, 0),
+        (24.0, 12.0),
+        1.0,
+        None,
+        600,
+    )
+    .unwrap();
+    assert!(
+        v.a.len() >= 590
+            && v.a.len() <= 610
+            && (v.b.len() as f64 - v.a.len() as f64 * 14.0 / 12.0).abs() < 4.0,
+        "{} {}",
+        v.a.len(),
+        v.b.len()
+    );
     assert!(v.a.iter().any(|&x| x > 0.99) && v.b.iter().all(|&x| (0.0..=1.0).contains(&x)));
 }

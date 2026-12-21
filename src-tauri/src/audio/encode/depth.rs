@@ -32,7 +32,9 @@ pub fn native(spec: &EncodeSpec) -> bool {
 /// ค่าในการ์ดทำให้ตัวอย่างเสียงเปลี่ยนไหม · ติดป้ายช่อง 7.1(wide) ของ ALAC ไม่นับ เพราะไม่ผสมเสียง
 /// channels ต้องเป็นค่าหลังตัดช่องที่ไม่ลดออกแล้ว (build ทำให้) · มีค่า = ผสมช่องลง
 pub fn alters_samples(spec: &EncodeSpec) -> bool {
-    let speed = spec.speed.is_some_and(|[a, b]| a > 0.0 && b > 0.0 && (a - b).abs() > 1e-6);
+    let speed = spec
+        .speed
+        .is_some_and(|[a, b]| a > 0.0 && b > 0.0 && (a - b).abs() > 1e-6);
     let rate = spec.rate.is_some_and(|r| spec.src_rate != Some(r));
     speed || spec.gain.abs() > 1e-9 || spec.loudnorm || rate || spec.channels.is_some()
 }
@@ -48,24 +50,48 @@ pub fn plan(spec: &EncodeSpec, src_bits: Option<u32>) -> Depth {
     let dither16 = ll && spec.bits == Some(16) && (!src16 || altered);
     let pcm16 = ll && (spec.bits == Some(16) || keep16);
     // flac 1.4 ขึ้นไป (ที่แนบมา 1.5.0) กับ wavpack 5 รับเสียงดิบ 32 บิตแบบจำนวนเต็ม · float แปลงเป็นจำนวนเต็มไม่ตรงทุกตัวอย่าง
-    let pass32 = ll && wide && spec.bits.is_none() && !spec.src_float && nat && matches!(spec.codec.as_str(), "flac" | "wv");
+    let pass32 = ll
+        && wide
+        && spec.bits.is_none()
+        && !spec.src_float
+        && nat
+        && matches!(spec.codec.as_str(), "flac" | "wv");
     // WavPack ของ ffmpeg เลือกรูปแบบตัวอย่างตามต้นทางเอง เก็บ 32 บิตได้ทั้งจำนวนเต็มและ float
     let ff_wv = spec.codec == "wv" && !nat;
     let cut24 = ll && wide && spec.bits.is_none() && !pass32 && !ff_wv;
-    Depth { dither16, pipe: if pcm16 { 16 } else if pass32 { 32 } else { 24 }, cut24, altered, src16 }
+    Depth {
+        dither16,
+        pipe: if pcm16 {
+            16
+        } else if pass32 {
+            32
+        } else {
+            24
+        },
+        cut24,
+        altered,
+        src16,
+    }
 }
 
 /// คำอธิบายเรื่องความลึกบิตต่อท้ายคำอธิบายใต้คำสั่ง · ไม่มีเรื่องต้องบอก = None
 pub fn note(d: &Depth, src_bits: Option<u32>, src_float: bool) -> Option<String> {
     let b = src_bits.unwrap_or(32);
     if d.cut24 {
-        return Some(format!("ต้นทาง {b} บิต{} ตัวแปลงนี้เก็บได้ 24 บิต ลดเป็น 24 บิต เสียงจึงไม่ครบทุกบิต", if src_float { " float" } else { "" }));
+        return Some(format!(
+            "ต้นทาง {b} บิต{} ตัวแปลงนี้เก็บได้ 24 บิต ลดเป็น 24 บิต เสียงจึงไม่ครบทุกบิต",
+            if src_float { " float" } else { "" }
+        ));
     }
     if d.pipe == 32 {
         return Some("ต้นทาง 32 บิต ส่งเสียงดิบ 32 บิต ครบทุกบิต".into());
     }
     if d.src16 && d.altered {
-        return Some(if d.dither16 { "ต้นทาง 16 บิต แต่งเสียงแล้วลดกลับเป็น 16 บิต ใส่ dither ให้".into() } else { "ต้นทาง 16 บิต แต่ตั้งให้แต่งเสียง ส่ง 24 บิตเก็บส่วนที่แต่งไว้ ไม่ปัดทิ้ง".into() });
+        return Some(if d.dither16 {
+            "ต้นทาง 16 บิต แต่งเสียงแล้วลดกลับเป็น 16 บิต ใส่ dither ให้".into()
+        } else {
+            "ต้นทาง 16 บิต แต่ตั้งให้แต่งเสียง ส่ง 24 บิตเก็บส่วนที่แต่งไว้ ไม่ปัดทิ้ง".into()
+        });
     }
     None
 }

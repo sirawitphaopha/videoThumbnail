@@ -97,16 +97,30 @@
    "expect": 0,
    "unsafe": 0,
    "allowFile": 0,
-   "allowLine": 2
+   "allowLine": 1
   },
-  "audio/delay.rs": {
+  "audio/convert/probe.rs": {
+   "unwrap": 0,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
+   "allowLine": 1
+  },
+  "audio/delay_preview.rs": {
    "unwrap": 1,
    "expect": 0,
    "unsafe": 0,
    "allowFile": 1,
+   "allowLine": 0
+  },
+  "audio/delay.rs": {
+   "unwrap": 0,
+   "expect": 0,
+   "unsafe": 0,
+   "allowFile": 0,
    "allowLine": 1
   },
-  "audio/graphimg/mod.rs": {
+  "audio/graphimg/heif.rs": {
    "unwrap": 0,
    "expect": 0,
    "unsafe": 23,

@@ -314,6 +314,8 @@ mod range;
 pub use range::*;
 /// เสียงสำหรับเล่นในหน้ากราฟ เลือกตัวถอดได้ (BUGS ข้อ 163.4 164.3) · คำสั่ง graph_pcm ลงทะเบียนเป็น audio::audiograph::play::graph_pcm
 pub mod play;
+/// ถอดทั้งไฟล์ แยกจาก play.rs ไม่อยู่ใต้ป้าย unsafe (BUGS ข้อ 977.7)
+mod play_whole;
 
 mod tracks;
 pub use tracks::*;
