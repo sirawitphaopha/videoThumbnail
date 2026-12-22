@@ -4,7 +4,19 @@ import { useState } from "react";
 import type { Page } from "../components/Sidebar";
 import { BACK } from "./backLabel";
 
-const USES: ReadonlySet<Page> = new Set<Page>(["check", "graph", "av", "bitrate", "mediainfo", "miguide", "subtitle"]);
+const USES: ReadonlySet<Page> = new Set<Page>([
+  "check",
+  "graph",
+  "av",
+  "bitrate",
+  "mediainfo",
+  "miguide",
+  "subtitle",
+  "encode",
+  "encguide",
+  "scene",
+  "compare",
+]);
 
 /** ต่อทางเดิม · ไปหน้าที่เคยผ่านแล้วตัดทางกลับถึงหน้านั้น สลับกราฟกับบิตเรตไปมาแล้วยังกลับคลังได้ */
 export function trailTo(trail: Page[], now: Page, to: Page): Page[] {

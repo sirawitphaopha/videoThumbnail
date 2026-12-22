@@ -1,0 +1,6 @@
+/* หน้าฉาก (pages/scene) */
+.scenepage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}

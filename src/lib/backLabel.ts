@@ -15,4 +15,10 @@ export const BACK: Partial<Record<Page, string>> = {
   bitrate: "กลับไปบิตเรต",
   mediainfo: "กลับไป MediaInfo",
   subtitle: "กลับไปซับไตเติล",
+  scene: "กลับไปหน้าฉาก",
+  galleryadult: "กลับไปคลังภาพผู้ใหญ่",
+  encode: "กลับไป encode",
+  encshelf: "กลับไปไฟล์ที่แปลง",
+  encadult: "กลับไปไฟล์ที่แปลง",
+  compare: "กลับไปเทียบเฟรม",
 };

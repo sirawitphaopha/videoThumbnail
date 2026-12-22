@@ -61,6 +61,10 @@ export type Settings = {
   extractPattern?: string;
   /** ภาพเฟรมที่บันทึกจากหน้าเฟรม (BUGS ข้อ 170 · grab/mod.rs FrameImg) */
   frameImg?: import("./grab").FrameImg;
+  /** ระบบ encode (BUGS ข้อ 1065 · lib/api/vencode.ts) */
+  encode?: import("./vencode").EncodeSet;
+  /** ภาพเคลื่อนไหวจากฉาก (lib/api/scene.ts) */
+  anim?: import("./scene").AnimSet;
   /** โฟลเดอร์ของหน้าคลังหนังผู้ใหญ่ แยกจาก folders ของชั้นวางปกติ (ROADMAP ข้อ 20.8) */
   adultFolders?: string[];
   /** อนุญาตออกเน็ตดึงข้อมูลหนังผู้ใหญ่ตามรหัส · ตั้งต้นปิด (ROADMAP ข้อ 20.7) */

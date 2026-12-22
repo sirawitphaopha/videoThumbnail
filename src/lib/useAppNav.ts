@@ -10,6 +10,7 @@ import { usePosterNav } from "../pages/poster/usePosterNav";
 import { useWatchNav } from "../pages/watch/useWatchNav";
 import { useSettings } from "./settings";
 import { usePageTrail } from "./usePageTrail";
+import { useMakeNav } from "./useMakeNav";
 import { useShelfCounts } from "./useShelfCounts";
 
 export type AppNav = ReturnType<typeof useAppNav>;
@@ -18,6 +19,8 @@ export function useAppNav() {
   const [page, setPage] = useState<Page>("shelf");
   const poster = usePosterNav(page, setPage);
   const trail = usePageTrail(page, setPage);
+  /** หน้า encode ฉาก เทียบเฟรม */
+  const make = useMakeNav(trail.send);
   /** มาจากปุ่มเสียงและซับบนชั้นวาง · หน้าเสียงและซับใส่ไฟล์หนังให้เลย */
   const [avPath, setAvPath] = useState<string | null>(null);
   /** หน้าข้อมูลไฟล์ เปิดจากปุ่มข้อมูลไฟล์ในแผงขวาของชั้นวาง (pages/mediainfo/useInfoNav.ts) */
@@ -89,6 +92,7 @@ export function useAppNav() {
     setPage,
     poster,
     trail,
+    make,
     avPath,
     setAvPath,
     info,

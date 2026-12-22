@@ -383,3 +383,26 @@ fn adult_and_cover_folders_deduped() {
     );
     assert_eq!(s.jav_cover_folders, vec!["D:\\ปก".to_string()]);
 }
+
+/// ไฟล์ค่าตั้งก่อนมีระบบ encode ไม่มีช่อง encode กับ anim ต้องเปิดได้ ค่าเดิมอยู่ครบ ช่องใหม่เป็นค่าตั้งต้น (BUGS ข้อ 1065)
+#[test]
+fn settings_from_before_encode_still_open() {
+    let d = tmp_dir("ก่อนมี encode");
+    let p = d.join("settings.json");
+    fs::write(&p, r#"{"folders":["D:\\หนัง"],"tone":"night"}"#.as_bytes()).unwrap();
+    let st = SettingsStore::load(p.clone());
+    assert_eq!(st.loaded_from, LoadedFrom::File);
+    let mut s = st.current.lock().unwrap().clone();
+    assert_eq!((s.folders.len(), s.tone.as_str()), (1, "night"));
+    assert_eq!(s.encode, crate::vencode::EncodeSet::default());
+    assert_eq!(s.anim, crate::scene::AnimSet::default());
+    // บันทึกแล้วเปิดใหม่ ค่าที่ตั้งยังอยู่
+    s.encode.dir = "E:\\แปลงแล้ว".into();
+    s.encode.jobs = 3;
+    s.anim.dir = " E:\\ภาพ ".into();
+    st.save(&s.clone().sanitize()).unwrap();
+    let back = SettingsStore::load(p);
+    let b = back.current.lock().unwrap().clone();
+    assert_eq!((b.encode.dir.as_str(), b.encode.jobs), ("E:\\แปลงแล้ว", 3));
+    assert_eq!(b.anim.dir, "E:\\ภาพ");
+}

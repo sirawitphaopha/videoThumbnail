@@ -58,6 +58,10 @@ pub struct Settings {
     pub graph_img: crate::audio::graphimg::GraphImg,
     /// ภาพเฟรมที่บันทึกจากหน้าเฟรม ชนิด คุณภาพ ที่เก็บ (BUGS ข้อ 170 · grab/mod.rs)
     pub frame_img: crate::grab::FrameImg,
+    /// ระบบ encode โฟลเดอร์ไฟล์ที่แปลง ทำพร้อมกันกี่เรื่อง ความสำคัญของงาน (BUGS ข้อ 1065 · vencode/mod.rs)
+    pub encode: crate::vencode::EncodeSet,
+    /// ภาพเคลื่อนไหวจากฉาก (scene/mod.rs)
+    pub anim: crate::scene::AnimSet,
     // การ์ดเปิดเล่นหนัง · ว่าง = โปรแกรมเลือกเอง MPC-HC ก่อน (players.rs) · "system" = โปรแกรมหลักของ Windows · นอกนั้นคือที่อยู่โปรแกรม
     pub player_path: String,
     /// โปรแกรมเล่นที่พี่กันเพิ่มเอง

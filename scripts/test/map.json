@@ -56,6 +56,12 @@
       "checks": ["stage6", "audit126-real", "statgo"]
     },
     {
+      "id": "encode",
+      "name": "encode ฉาก และเทียบเฟรม",
+      "files": ["src/pages/(encode|scene|compare)/", "src/components/(AppMakePages|sidebar/)", "src/lib/(pageReady|useMakeNav)", "src/lib/api/(vencode|scene)", "src/styles/(encode|scene|compare)", "src-tauri/src/(vencode|scene|compare)/"],
+      "checks": ["encode-nav", "encode-nav-live"]
+    },
+    {
       "id": "mediainfo",
       "name": "ข้อมูลไฟล์",
       "files": ["src/pages/mediainfo/", "src/styles/app/(info-page|mi-guide)", "src/lib/miWiki/", "src-tauri/src/media/(fileinfo|mkvtree|encinfo|codec_name)", "src-tauri/src/app/hashes"],

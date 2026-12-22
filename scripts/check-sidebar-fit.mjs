@@ -33,7 +33,9 @@ const measure = () =>
       verB: ver && Math.round(ver.bottom),
       verVis: ver ? getComputedStyle(s.querySelector("[data-version]")).visibility : null,
       listB: lb && Math.round(lb.bottom),
-      next: Math.round((foot ?? tg).top),
+      // ย่อเมนูในหน้าต่างเตี้ย บรรทัดพื้นที่ซ่อนอยู่และไม่กินที่ในผัง (BUGS ข้อ 1038.3) ของถัดจากรายการคือปุ่มย่อขยาย
+      next: Math.round((foot && getComputedStyle(s.querySelector(".foot")).position !== "absolute" ? foot : tg).top),
+      n: l?.querySelectorAll(".nav").length,
       sh: l?.scrollHeight,
       ch: l?.clientHeight,
       badgeT: badge && Math.round(badge.top),
@@ -85,7 +87,8 @@ for (const [w, h] of [
       });
       check(`${tag} รายการเตี้ยกว่าเมนู เลื่อนในตัวได้ถึงเมนูสุดท้าย`, last, JSON.stringify({ sh: m.sh, ch: m.ch }));
     }
-    if (h >= 800) check(`${tag} ไม่ต้องเลื่อนรายการเมนู`, m.sh <= m.ch, JSON.stringify({ sh: m.sh, ch: m.ch }));
+    // เกิน 18 ปุ่มปล่อยยาวแล้วเลื่อน ไม่บีบปุ่ม (BUGS ข้อ 1065) ตรวจต่อใน check-encode-nav.mjs
+    if (h >= 800 && m.n <= 18) check(`${tag} ไม่ต้องเลื่อนรายการเมนู`, m.sh <= m.ch, JSON.stringify({ sh: m.sh, ch: m.ch }));
     if (mini && m.badgeT != null)
       check(
         `${tag} จุดตัวเลขมุมขวาบนไม่โดนขอบรายการตัดทั้งขอบบนและขอบขวา (BUGS ข้อ 249)`,
@@ -115,7 +118,7 @@ for (const mini of [false, true]) {
   for (let h = 800; h <= 1400; h += 5) {
     await p.setViewportSize({ width: 1600, height: h });
     const m = await measure();
-    if (m.sh > m.ch) over.push(`${h}:${m.sh - m.ch}`);
+    if (m.sh > m.ch && m.n <= 18) over.push(`${h}:${m.sh - m.ch}`);
   }
   check(
     `ความสูง 800 ถึง 1400 ทุก 5 จุด ${mini ? "ย่อเมนู" : "กางเมนู"} ไม่มีความสูงไหนที่เมนูล้น`,

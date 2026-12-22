@@ -3,12 +3,15 @@
 mod app;
 mod audio;
 mod commands;
+mod compare;
 mod cover;
 mod grab;
 mod media;
 mod merge;
 mod ocr;
+mod scene;
 mod subtitle;
+mod vencode;
 mod video;
 
 use std::sync::Arc;

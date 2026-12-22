@@ -16,6 +16,7 @@ import WatchPage from "../pages/watch/WatchPage";
 import FrameGrabPage from "../pages/framegrab/FrameGrabPage";
 import GalleryPage from "../pages/gallery/GalleryPage";
 import { requestSettingsSec } from "../lib/drives";
+import AppMakePages from "./AppMakePages";
 import AppToolPages from "./AppToolPages";
 import PageSlot from "./PageSlot";
 
@@ -178,6 +179,7 @@ export default function AppPages({ nav }: { nav: AppNav }) {
         />,
       )}
       <AppToolPages nav={nav} slot={slot} />
+      <AppMakePages nav={nav} slot={slot} />
     </>
   );
 }

@@ -27,6 +27,8 @@ impl Default for Settings {
             graph_zoom_all: false,
             graph_img: Default::default(),
             frame_img: Default::default(),
+            encode: Default::default(),
+            anim: Default::default(),
             player_path: String::new(),
             players: vec![],
             sidebar_collapsed: false,

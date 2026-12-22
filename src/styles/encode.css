@@ -1,0 +1,6 @@
+/* หน้า encode ชั้นไฟล์ที่แปลง และคู่มือ encode (pages/encode) */
+.encpage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}

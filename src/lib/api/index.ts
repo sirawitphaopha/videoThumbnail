@@ -23,6 +23,8 @@ export * from "./grab";
 export * from "./jav";
 export * from "./javSites";
 export * from "./tips";
+export * from "./vencode";
+export * from "./scene";
 
 export const api = {
   getSettings: () => call<{ settings: Settings; loadedFrom: LoadedFrom; recoveredFolders?: number }>("get_settings"),

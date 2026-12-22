@@ -132,6 +132,8 @@ impl Settings {
             .retain(|f| !f.trim().is_empty() && seen.insert(folder_key(f)));
         self.hotkeys = clean_hotkeys(std::mem::take(&mut self.hotkeys));
         self.frame_img = std::mem::take(&mut self.frame_img).sanitized();
+        self.encode = std::mem::take(&mut self.encode).sanitized();
+        self.anim = std::mem::take(&mut self.anim).sanitized();
         self
     }
 }
