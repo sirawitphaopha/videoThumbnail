@@ -171,14 +171,15 @@ for (const size of [
       const lines = [...document.querySelectorAll("[data-shelf]")]
         .filter((e) => e.offsetParent)
         .flatMap((s) =>
-          [...s.children].filter((e) => !e.matches(".shelf-day")).reduce(
-            (l, e) => (e.hasAttribute("data-rowend") ? l.push([]) : l.at(-1).push(e), l),
-            [[]],
-          ),
+          [...s.children]
+            .filter((e) => !e.matches(".shelf-day"))
+            .reduce((l, e) => (e.hasAttribute("data-rowend") ? l.push([]) : l.at(-1).push(e), l), [[]]),
         )
         .filter((l) => l.length);
       const rows = lines.map((l) =>
-            l.filter((k) => !k.hasAttribute("data-skel")).map((k) => {
+          l
+            .filter((k) => !k.hasAttribute("data-skel"))
+            .map((k) => {
               const e = k.querySelector(".cover");
               const b = e.getBoundingClientRect();
               return {
@@ -188,7 +189,7 @@ for (const size of [
                 fit: getComputedStyle(e.querySelector("img") ?? e).objectFit,
               };
             }),
-          ),
+        ),
         all = rows.flat();
       let off = 0;
       for (const r of rows)
@@ -240,7 +241,9 @@ for (const size of [
       await p.evaluate(() => {
         const d = document.querySelector(".detail"),
           t = d.querySelector(".dcover-tools");
-        const row = t ? t.getBoundingClientRect().bottom - d.querySelector(".dcover").getBoundingClientRect().bottom : 0;
+        const row = t
+          ? t.getBoundingClientRect().bottom - d.querySelector(".dcover").getBoundingClientRect().bottom
+          : 0;
         return Math.round(d.querySelector(".fname").getBoundingClientRect().top - row);
       }),
     );

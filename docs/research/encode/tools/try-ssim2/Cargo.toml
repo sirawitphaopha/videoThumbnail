@@ -1,0 +1,15 @@
+[package]
+name = "try-ssim2"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ssimulacra2 = "0.5.1"
+fast-ssim2 = "0.10.1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+debug = false
+
+[workspace]

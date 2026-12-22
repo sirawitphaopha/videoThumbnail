@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inCommandHead, parse } from "./lib/clippy-count.mjs";
-import { allFiles } from "./lib/edited-files.mjs";
+import { PRETTIER_FILES, allFiles } from "./lib/edited-files.mjs";
 import { MAP, areasOf, checksOf, everyCheck, importers, pick } from "./test/pick.mjs";
 import { judge, kindOf, runChecks, threeLines } from "./test/run.mjs";
 import { choose, moduleOf } from "./test/rust-filter.mjs";
@@ -308,6 +308,16 @@ const inFile = [
   "tsc",
   "Vitest",
 ];
+// Prettier เคยดูแค่โค้ดหน้าจอ สคริปต์ที่แก้หลุดไป 4 ไฟล์ (BUGS ข้อ 1058)
+check(
+  "Prettier ครอบทั้งโค้ดหน้าจอและสคริปต์",
+  ["src/*.ts", "src/*.tsx", "src/*.css", "scripts/*.mjs"].every((g) => PRETTIER_FILES.includes(g)) &&
+    /editedFiles\(PRETTIER_FILES\)/.test(readFileSync("scripts/fmt-edited-ui.mjs", "utf8")),
+);
+check(
+  "hook ก่อน commit เตือนไฟล์ที่ Prettier ยังไม่จัด",
+  /^node scripts\/fmt-edited-ui\.mjs --staged$/m.test(readFileSync(".githooks/pre-commit", "utf8")),
+);
 same(
   "เทสคอมมิตครอบเทสไฟล์ทุกตัว",
   inFile.filter((w) => !dry("commit").includes(`จะรัน ${w}`)),

@@ -28,7 +28,11 @@
 | `tools/2-fftest.mjs` กับ `3-fftest-special.mjs` | ป้อนทีละค่าให้ ffmpeg ที่แนบ ดูว่ารับไหม ใช้ภาพทดสอบ 3 เฟรม ไม่เขียนหนัง |
 | `tools/4-build.mjs` | รวมทุกอย่างเป็น json กับ md หยุดเองถ้าค่าย่อยตัวไหนไม่มีคำอธิบายไทย |
 | `tools/5-fftest-gpu.mjs` | ลองตัวเลือกการ์ดจอของ ffmpeg กับการ์ดในเครื่องที่รัน แล้วรัน 4 ต่อ |
-| `presets.md` กับ `data/presets.json` | ร่างชุดตั้งต้น สร้างจาก `tools/6-presets.mjs` ใส่ `--test` เพื่อลองทุกชุด |
+| `tools/7-bugs-map.mjs` | สร้างตารางเลขข้อ BUGS หัวข้อ 16 ของรายงาน |
+| `tools/8-build-encoders.sh` | คอมไพล์ vvenc SVT-AV1 aom x265 จากซอร์ส |
+| `tools/9-plan-check.mjs` | ตรวจว่าแผนระบบ encode ครอบทุกฟังก์ชันและทุกคำเคาะ ไฟล์ที่อ้างมีจริง และประโยคสั่งงานผ่านตัวบังคับ |
+| `tools/try-ssim2/` | ตัวลองเทียบ fast-ssim2 กับ ssimulacra2 |
+| `presets.md` กับ `data/presets.json` | ชุดตั้งต้นที่เคาะแล้ว สร้างจาก `tools/6-presets.mjs` ใส่ `--test` เพื่อลองทุกชุด |
 | `tools/th/gpu-sub.txt` | คำอธิบายไทยของค่าย่อยการ์ดจอ |
 
 ## ช่องใน json

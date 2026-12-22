@@ -1,5 +1,5 @@
-// ไฟล์ไหนจัดบรรทัดแล้วบ้าง ให้หน้าต่างไฟล์ที่จัดบรรทัดแล้วในหัวข้อบรรทัดโค้ด · Rust ใช้ rustfmt (BUGS ข้อ 697) หน้าจอใช้ Prettier (ข้อ 726.1)
-// node scripts/fmt-status.mjs [rust|ui]   ไม่ใส่ทำทั้งสองฝั่ง · ปกติ just fmt-edit-fix กับ just fmt-ui-fix เรียกให้เองหลังจัดไฟล์
+// ไฟล์ไหนจัดบรรทัดแล้วบ้าง ให้หน้าต่างไฟล์ที่จัดบรรทัดแล้วในหัวข้อบรรทัดโค้ด · Rust ใช้ rustfmt (BUGS ข้อ 697) หน้าจอกับสคริปต์ใช้ Prettier (ข้อ 726.1 1060.1)
+// node scripts/fmt-status.mjs [rust|ui|scripts …]   ไม่ใส่ทำทุกฝั่ง · ปกติ just fmt-edit-fix กับ just fmt-ui-fix เรียกให้เองหลังจัดไฟล์
 // อ่านอย่างเดียว ไม่จัดไฟล์ไหน · หา rustfmt ไม่เจอคงผลเดิมของ Rust ไว้
 // ผลอยู่ src/pages/settings/lines/fmtStatus.json ขึ้น git ตัวติดตั้งจึงมีข้อมูลด้วย
 // at วันที่จัด · จัดอยู่แล้วตอนเห็นครั้งแรกใช้วันที่ commit ล่าสุดของไฟล์ · จัดในงานที่ยังไม่ commit ใช้วันนี้
@@ -42,10 +42,12 @@ async function uiDone(src, path) {
 const SIDES = {
   rust: { name: "Rust", globs: ["src-tauri/src/*.rs"], cut: "src-tauri/src/", done: rustDone, ready: hasRustfmt },
   ui: { name: "หน้าจอ", globs: UI_FILES, cut: "src/", done: uiDone, ready: () => true },
+  scripts: { name: "สคริปต์", globs: ["scripts/*.mjs"], cut: "scripts/", done: uiDone, ready: () => true },
 };
 
 async function scan(side, old) {
-  const files = allFiles(side.globs);
+  // ไฟล์ชั่วคราวขึ้นต้นด้วยจุด (scripts/.tmp-…) ไม่นับ
+  const files = allFiles(side.globs).filter((f) => !f.includes("/."));
   const dirty = new Set(editedFiles(side.globs));
   const was = new Map(old.map((r) => [r.f, r]));
   const rows = [];
@@ -54,7 +56,8 @@ async function scan(side, old) {
     while (next < files.length) {
       const i = next++;
       const path = join(ROOT, files[i]);
-      const src = readFileSync(path, "utf8");
+      // ตัวจบบรรทัดแบบ Windows ไม่นับว่ายังไม่จัด git เก็บเป็น LF เหมือนกันหมด (BUGS ข้อ 1060)
+      const src = readFileSync(path, "utf8").replace(/\r\n/g, "\n");
       const f = files[i].slice(side.cut.length);
       const first = () =>
         dirty.has(files[i]) ? TODAY : (git("log", "-1", "--format=%cs", "--", files[i])[0] ?? TODAY);
@@ -70,8 +73,8 @@ async function scan(side, old) {
 }
 
 const saved = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
-const result = { rust: saved.rust ?? saved.files ?? [], ui: saved.ui ?? [] };
-const want = process.argv[2] ? [process.argv[2]] : Object.keys(SIDES);
+const result = { rust: saved.rust ?? saved.files ?? [], ui: saved.ui ?? [], scripts: saved.scripts ?? [] };
+const want = process.argv[2] ? process.argv.slice(2) : Object.keys(SIDES);
 for (const k of want) {
   const side = SIDES[k];
   if (!side.ready()) {

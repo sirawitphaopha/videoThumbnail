@@ -46,6 +46,13 @@ await c.evaluate(`${live}.scrollTop = ${top}`);
 if (was !== "คลังหนังผู้ใหญ่") await tap(nav(was));
 await sleep(100);
 const mid = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
-for (const [k, l] of Object.entries(out)) console.log(`${k}  ภาพแรกขึ้น ${mid(l.map((x) => x.paint))} ms  เฟรมช้าสุดหลังจากนั้น ${mid(l.map((x) => x.gap))} ms  ทุกรอบ ${l.map((x) => (x.หาไม่เจอ ? "หาไม่เจอ" : x.paint)).join(" ")}`);
-console.log(await c.evaluate(`(() => { const w = ${live}; return w ? 'จอ ' + innerWidth + 'x' + innerHeight + ' การ์ดที่วาด ' + w.querySelectorAll('.book').length : ''; })()`));
+for (const [k, l] of Object.entries(out))
+  console.log(
+    `${k}  ภาพแรกขึ้น ${mid(l.map((x) => x.paint))} ms  เฟรมช้าสุดหลังจากนั้น ${mid(l.map((x) => x.gap))} ms  ทุกรอบ ${l.map((x) => (x.หาไม่เจอ ? "หาไม่เจอ" : x.paint)).join(" ")}`,
+  );
+console.log(
+  await c.evaluate(
+    `(() => { const w = ${live}; return w ? 'จอ ' + innerWidth + 'x' + innerHeight + ' การ์ดที่วาด ' + w.querySelectorAll('.book').length : ''; })()`,
+  ),
+);
 process.exit(0);

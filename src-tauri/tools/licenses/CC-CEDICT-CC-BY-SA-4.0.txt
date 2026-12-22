@@ -8,5 +8,5 @@ https://creativecommons.org/licenses/by-sa/4.0/legalcode
 
 Changes made in Medikammer: src/lib/kanji-more.tsv keeps only the English
 meanings of 317 single characters (rows marked "cedict") that have no meaning in
-KANJIDIC2. Pinyin was removed and a Thai translation was added. The file is
-available under the same licence, CC BY-SA 4.0.
+KANJIDIC2. Pinyin was removed. A Thai translation of them is in
+src/lib/kanji-thai.tsv. Both files are available under the same licence, CC BY-SA 4.0.

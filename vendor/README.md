@@ -301,13 +301,27 @@
 | `x264-mod-patman` | `x264-0.165.3223+44-518da5b-.Mod-by-Patman.-x64-clang22.1.8.7z` | https://github.com/Patman86/x264-Mod-by-Patman | https://github.com/Patman86/x264-Mod-by-Patman/releases/download/0.165.3223%2B44/x264-0.165.3223%2B44-518da5b-.Mod-by-Patman.-x64-clang22.1.8.7z | 3,007,383 ไบต์ | `192f2317f441c511480889bc088b373443358fb8f8630d60dfc591274281ec45` | ตรง |
 | `x265-mod-patman` | `x265-4.3+22+73-1e85ca6eb-.Mod-by-Patman.-x64-avx2-clang22.1.8.7z` | https://github.com/Patman86/x265-Mod-by-Patman | https://github.com/Patman86/x265-Mod-by-Patman/releases/download/4.3%2B22%2B73/x265-4.3%2B22%2B73-1e85ca6eb-.Mod-by-Patman.-x64-avx2-clang22.1.8.7z | 1,498,656 ไบต์ | `60140b6eae00ae6a0c5355a7683f3be57d034dd0b1fe4f324c3c6652c8f12624` | ตรง |
 | `svt-av1-hdr` | `Windows_x86-64_x86-64-v3+znver2.tar.xz` | https://github.com/juliobbv-p/svt-av1-hdr | https://github.com/juliobbv-p/SVT-AV1-HDR/releases/download/pgo-build-2026-12-20-5ccaa59/Windows_x86-64_x86-64-v3%2Bznver2.tar.xz | 2,499,692 ไบต์ | `9d5dae37f82c427ea95a99a4b80e0234bdcdf6bf06a33bd6589e7ee7a55295ea` | ตรง |
+| `msys2-runtime` | `mingw-w64-ucrt-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst` | https://packages.msys2.org/ | https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst | 77,135 ไบต์ | `bc0ae31c582e0847964b4c8c4b55bb2404a9b7ddce7ebf0b176b6693b76e0c62` | ตรง |
+| `msys2-runtime` | `mingw-w64-ucrt-x86_64-libstdc++-16.2.0-7-any.pkg.tar.zst` | https://packages.msys2.org/ | https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libstdc%2B%2B-16.2.0-7-any.pkg.tar.zst | 795,665 ไบต์ | `4dd4b216b0e92ffa160127dd50620372609e98cb219ff1c5dcb9b3fbfe153253` | ตรง |
 
 - ไฟล์ `.pkg.tar.zst` ของ MSYS2 ห่อเป็น zip โฟลเดอร์ละไฟล์ เพราะ .gitignore ไม่ได้กัน .zst · ขนาดกับค่า SHA-256 ในตารางเป็นของไฟล์ข้างใน
 - MSYS2 คือที่แจกโปรแกรมที่คอมไพล์แล้วสำหรับ Windows ffmpeg ที่แนบอยู่ก็สร้างด้วยเครื่องมือของ MSYS2 · x265 SVT-AV1 aom คนทำแจกแต่ซอร์ส จึงใช้ของที่นี่
 - vvenc คนทำแจกแต่ซอร์ส ไฟล์นี้เป็นของ f11894 ที่สร้างบน GitHub Actions StaxRip ชี้ให้โหลดจากที่เดียวกัน · เป็นที่เก็บเล็กของคนนอก ก่อนแนบไปกับโปรแกรมควรคอมไพล์เองจากซอร์ส
 - สแกนด้วย Windows Defender แล้วไม่เจออะไร (22 ธ.ค. 2569)
-- ⏳ ยังไม่ได้รันสักตัว · แพ็กเกจ `gcc-libs` ของ MSYS2 เป็นตัวรวมชื่อเปล่า ๆ ยังต้องโหลด libgcc กับ libstdc++ เพิ่มให้ตัวที่มาจาก MSYS2
+- ✅ รันลองครบ 9 ตัว 22 ธ.ค. 2569 ภาพทดสอบ 640x360 24 เฟรม ทั้ง 8 และ 10 บิต ได้ครบ 24 เฟรมทุกตัว · vvenc ออกเป็น 10 บิตเสมอแม้ป้อน 8 บิต (ค่าตั้งต้นของมัน) · ตัวที่มาจาก MSYS2 ต้องมี dll ใน `_runtime/ucrt64/bin` อยู่ข้างกัน ได้แก่ libgcc libstdc++ libwinpthread
 - สัญญา x264 x265 GPL-2.0 ขึ้นไป · SVT-AV1 aom vvenc BSD-3-Clause-Clear หรือ BSD ตามไฟล์ LICENSE ของแต่ละตัว · rav1e BSD-2-Clause · ต้องแนบไฟล์สัญญาตอนแนบไปกับโปรแกรม
+
+## เครื่องมือคอมไพล์ตัวเข้ารหัสวิดีโอ
+
+โหลด 22 ธ.ค. 2569 (BUGS ข้อ 994.9) · เก็บที่ `build-tools/` แตกไว้ที่ `D:\dev\build-tools` ใช้ได้เลยไม่ต้องติดตั้ง ไม่ได้แก้ค่าของ Windows · ไม่แนบไปกับโปรแกรม · ไม่ขึ้น git
+
+| ไฟล์ | โหลดจาก | ขนาด | SHA-256 | เทียบกับค่าที่ต้นทางประกาศ |
+|---|---|---|---|---|
+| `cmake-4.5.2-windows-x86_64.zip` | https://github.com/Kitware/CMake/releases/tag/v4.5.2 | 56,586,402 ไบต์ | `146cb18047db605762c0ac1297fc52236d6d03ac0b866a40bbd680534d96d01d` | ตรง |
+| `nasm-3.02-win64.zip` | https://www.nasm.us/pub/nasm/releasebuilds/3.02/win64/ | 641,314 ไบต์ | `161d0bfaff53c2f9e9f3e69fd0672323ebabafd1268976a5cec11be92a19aee7` | ต้นทางไม่ประกาศ |
+
+- เปิดดูเลขรุ่นได้ทั้งสองตัว · Windows Defender ไม่เจออะไร · ตัวคอมไพล์ C++ ใช้ของ Visual Studio Build Tools ที่ `D:\VS\BuildTools` ที่มีอยู่แล้ว
+- ✅ ลองคอมไพล์แล้ว 22 ธ.ค. 2569 (BUGS ข้อ 1005.2) vvenc SVT-AV1 aom x265 ผ่านครบ ผลอยู่ `D:\dev\encoders\_built` สคริปต์ `docs/research/encode/tools/8-build-encoders.sh` · 🔴 CMake 4.5 ไม่ส่งค่าให้ nasm ตอนทำ x265 สคริปต์ใส่ให้เองแล้ว
 
 ## พจนานุกรมเสียงอ่านคันจิ KANJIDIC2 · แคลร์โหลด 22 ธ.ค. 2569 (BUGS ข้อ 1035.1)
 
@@ -324,4 +338,8 @@
 | `Unihan.zip` (Unicode 18.0 ไม่ได้เก็บไว้ โหลดใหม่ได้) | https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip (ทางการของ Unicode) | 8,340,649 | `4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e` |
 | `cedict_1_0_ts_utf-8_mdbg.txt.gz` (ไม่ได้เก็บไว้ อัปเดตเรื่อย ๆ ค่า SHA-256 เปลี่ยนตามวัน) | https://www.mdbg.net/chinese/export/cedict/ (ทางการของ CC-CEDICT) | 3,992,323 | `b194594c7d513831fb534948cc38d7731fd8ed981b8966dd8413c1094490689d` |
 
-ใช้เติมความหมายให้คันจิที่ KANJIDIC2 ไม่ได้ให้ไว้ ผลอยู่ `src/lib/kanji-more.tsv` คอลัมน์ที่มาบอกว่าแต่ละตัวมาจากไหน (unicode cedict kun same) คำไทยแปลเอง แก้ในไฟล์นั้นได้ตรง ๆ
+ใช้เติมความหมายให้คันจิที่ KANJIDIC2 ไม่ได้ให้ไว้ ผลอยู่ `src/lib/kanji-more.tsv` คอลัมน์ที่มาบอกว่าแต่ละตัวมาจากไหน (unicode cedict same)
+
+## ความหมายภาษาญี่ปุ่นของคันจิ วิกิพจนานุกรมภาษาญี่ปุ่น · แคลร์ดึง 23 ธ.ค. 2569 (BUGS ข้อ 1037.6)
+
+ดึงหน้าคันจิ 13,108 ตัวผ่าน API ของ https://ja.wiktionary.org/ ไม่ได้เก็บไว้ ใช้แปลเป็นไทยทีละคันจิ ผลอยู่ `src/lib/kanji-thai.tsv` คอลัมน์แปลจากบอกว่าแต่ละตัวแปลจากญี่ปุ่น (ja) อังกฤษ (en) หรือเสียงอ่าน (kun) คอลัมน์สุดท้ายเป็น ? คือยังไม่แน่ใจ แก้คำแปลในไฟล์นั้นได้ตรง ๆ · สัญญา CC BY-SA 4.0 ข้อความอยู่ `src-tauri/tools/licenses/Wiktionary-CC-BY-SA-4.0.txt`

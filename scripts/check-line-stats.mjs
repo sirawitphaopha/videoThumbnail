@@ -5,7 +5,7 @@
 // ไม่ต้องเปิดโปรแกรม ใช้ได้ทั้งคอม Windows และเครื่องคลาวด์
 // พิสูจน์ว่าแดง ส่ง LINECOUNT_LIB=<ไฟล์กติกาที่แก้ให้ผิด> ตัวตรวจจะใช้ไฟล์นั้นแทน
 import { execFileSync } from "child_process";
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 
@@ -170,6 +170,21 @@ if (!process.env.LINECOUNT_LIB) {
     !!d.now?.n?.ui &&
       d.now.v === JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8").replace(/\r\n/g, "\n")).version,
   );
+}
+
+// ---------------------------------------------------------------- หน้าต่างไฟล์ที่จัดบรรทัดแล้ว
+// เคยนับไฟล์ที่จบบรรทัดแบบ Windows ว่ายังไม่จัด Rust ขึ้น 571 จาก 580 ทั้งที่ครบ (BUGS ข้อ 1060) · เครื่องที่ไม่มี rustfmt ข้าม
+const RUSTFMT = "D:/dev/cargo/bin/rustfmt.exe";
+if (existsSync(RUSTFMT)) {
+  const { rust } = JSON.parse(readFileSync(join(ROOT, "src/pages/settings/lines/fmtStatus.json"), "utf8"));
+  const lying = rust
+    .filter((r) => !r.at)
+    .filter((r) => {
+      const src = readFileSync(join(ROOT, "src-tauri/src", r.f), "utf8").replace(/\r\n/g, "\n");
+      const out = execFileSync(RUSTFMT, ["--edition", "2024", "--emit", "stdout"], { input: src, windowsHide: true });
+      return out.toString("utf8") === src;
+    });
+  check("ไฟล์ Rust ที่ขึ้นว่ายังไม่จัด ต้องยังไม่จัดจริง", rust.length > 0 && !lying.length, lying.map((r) => r.f).join(" "));
 }
 
 if (process.argv.includes("--live")) {

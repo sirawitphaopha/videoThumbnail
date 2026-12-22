@@ -1,0 +1,16 @@
+Japanese Wiktionary (ウィクショナリー日本語版)
+Copyright (C) the Wiktionary contributors
+https://ja.wiktionary.org/
+
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+The authors of each entry are listed on the history tab of its page, for
+example https://ja.wiktionary.org/w/index.php?title=%E5%85%89&action=history
+
+Retrieved: 23 December 2026
+
+Changes made in Medikammer: src/lib/kanji-thai.tsv holds a Thai translation of
+the meanings of 6,202 kanji (rows marked "ja"). The Japanese text itself is not
+included. The file is available under the same licence, CC BY-SA 4.0.

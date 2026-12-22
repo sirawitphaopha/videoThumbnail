@@ -1,7 +1,7 @@
 /* เสียงอ่าน ความหมาย ขีด ของตัวอักษรเดียว ใช้ทั้งหน้าพจนานุกรมคันจิและหน้าต่างดูคันจิของชื่อ (BUGS ข้อ 1037) */
 import { kindOf } from "../../lib/charCount";
 import { kanaToHepburn, toHira } from "../../lib/kana";
-import { MORE_FROM, gradeText, roman, type Kanji } from "../../lib/kanjiDict";
+import { FROM_NOTE, gradeText, roman, type Kanji } from "../../lib/kanjiDict";
 import { soundsOf, stopped } from "../../lib/kanjiReading";
 import { nameSound } from "../../lib/nameSound";
 import "../../styles/kanji.css";
@@ -69,7 +69,14 @@ export default function KanjiFacts({ char, k, sound = "", sideBySide = false }: 
       <Reads label="ในชื่อคน" list={k.nanori} sound={sound} keep={sideBySide} />
       <div className="kj-line" data-kj-th>
         <span className="k">ไทย</span>
-        <span>{k.th.join(", ") || (k.en.length ? "ยังไม่ได้แปล" : "ไม่มีความหมายในพจนานุกรม")}</span>
+        <span>
+          {k.th.join(", ") || (k.en.length ? "ยังไม่ได้แปล" : "ไม่มีความหมายในพจนานุกรม")}
+          {k.unsure && (
+            <span className="kj-unsure" data-kj-unsure>
+              ยังไม่แน่ใจ
+            </span>
+          )}
+        </span>
       </div>
       {(k.en.length > 0 || sideBySide) && (
         <div className="kj-line" data-kj-en>
@@ -77,9 +84,13 @@ export default function KanjiFacts({ char, k, sound = "", sideBySide = false }: 
           <span>{k.en.join(", ") || "—"}</span>
         </div>
       )}
-      {k.from && (
-        <div className="small kj-from" data-kj-from={k.from}>
-          {MORE_FROM[k.from]}
+      {k.from.length > 0 && (
+        <div className="small kj-from">
+          {k.from.map((x) => (
+            <span key={x} data-kj-from={x}>
+              {FROM_NOTE[x]}
+            </span>
+          ))}
         </div>
       )}
     </>

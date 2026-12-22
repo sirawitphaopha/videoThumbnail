@@ -4,4 +4,6 @@
 node scripts/file-size.mjs --staged
 # ราวกั้น Rust (BUGS ข้อ 195.4) นับ unwrap unsafe ป้าย allow ต่อไฟล์เทียบรายการฐาน เตือนอย่างเดียวเหมือนตัวเฝ้าขนาดไฟล์ ไม่กัน commit
 node scripts/check-rust-guard.mjs --staged
+# Prettier ทั้งโค้ดหน้าจอและสคริปต์ scripts/*.mjs (BUGS ข้อ 1058) ดูเนื้อที่กำลังจะ commit เตือนอย่างเดียว ไม่กัน commit
+node scripts/fmt-edited-ui.mjs --staged
 exit 0

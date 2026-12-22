@@ -71,7 +71,7 @@ const commitSteps = () => {
   step("rustfmt ไฟล์ที่แก้", just("fmt-edit"));
   step("clippy ต้องเป็น 0", node("scripts/check-clippy.mjs"));
   step("cargo test ทั้งชุด", just("test"));
-  step("Prettier ไฟล์หน้าจอที่แก้", just("fmt-ui"));
+  step("Prettier ไฟล์หน้าจอกับสคริปต์ที่แก้", just("fmt-ui"));
   step("oxlint ไฟล์ที่แก้", just("lint-ui"));
   step("ตัวนับโค้ดหน้าจอ", just("debt-ui"));
   step("tsc ชนิดข้อมูล", npx("typescript/bin/tsc", "--noEmit", "-p", "."));

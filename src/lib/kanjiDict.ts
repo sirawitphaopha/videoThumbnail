@@ -1,17 +1,21 @@
 /* พจนานุกรมคันจิ 13,108 ตัว จาก KANJIDIC2 ของ EDRDG (BUGS ข้อ 1037) ไฟล์อยู่ข้างกัน โหลดเมื่อเปิดใช้ครั้งแรก
-   ความหมายไทยแยกไฟล์ kanji-thai.tsv แปลเองจากความหมายอังกฤษทีละคำ คำเดียวกันใช้ร่วมกันทุกตัว (BUGS ข้อ 1037.2)
-   คันจิหายาก 2,724 ตัวที่ KANJIDIC2 ไม่ให้ความหมาย หาจากที่อื่นได้ 2,007 ตัว อยู่ kanji-more.tsv (BUGS ข้อ 1037.4) */
+   ความหมายไทยแยกไฟล์ kanji-thai.tsv แปลเองทีละคันจิจากความหมายภาษาญี่ปุ่น ใช้อังกฤษช่วยเช็ก (BUGS ข้อ 1037.6)
+   เดิมแปลทีละคำอังกฤษแล้วใช้ร่วมกันทุกตัว 光 เลยขึ้นปลากระเบนเพราะ ray แปลได้สองอย่าง
+   ความหมายอังกฤษของคันจิหายากที่ KANJIDIC2 ไม่ให้ไว้ อยู่ kanji-more.tsv (BUGS ข้อ 1037.4) */
 import { kanaToHepburn, toHira } from "./kana";
 import { nameSound } from "./nameSound";
 
-/** ที่มาของความหมายที่ไม่ได้มาจาก KANJIDIC2 */
-export const MORE_FROM = {
-  unicode: "ความหมายจาก Unihan ของ Unicode",
-  cedict: "ความหมายจาก CC-CEDICT เป็นความหมายในภาษาจีน",
-  kun: "แปลจากเสียงญี่ปุ่นของตัวนี้",
-  same: "ความหมายของคันจิตัวเดียวกันที่เขียนอีกแบบ",
+/** หมายเหตุใต้ความหมาย บอกเฉพาะตัวที่ไม่ได้มาทางปกติ ปกติคือไทยแปลจากญี่ปุ่น อังกฤษมาจาก KANJIDIC2 */
+export const FROM_NOTE = {
+  // ความหมายไทยแปลจากอะไร
+  en: "แปลไทยจากภาษาอังกฤษ ไม่มีความหมายภาษาญี่ปุ่นให้เทียบ",
+  kun: "แปลไทยจากเสียงญี่ปุ่นของตัวนี้ อาจคลาดเคลื่อน",
+  // ความหมายอังกฤษมาจากไหน
+  unicode: "ความหมายอังกฤษจาก Unihan ของ Unicode",
+  cedict: "ความหมายอังกฤษจาก CC-CEDICT เป็นความหมายในภาษาจีน",
+  same: "ความหมายอังกฤษของคันจิตัวเดียวกันที่เขียนอีกแบบ",
 } as const;
-export type MoreFrom = keyof typeof MORE_FROM;
+export type FromNote = keyof typeof FROM_NOTE;
 
 export type Kanji = {
   char: string;
@@ -27,8 +31,9 @@ export type Kanji = {
   en: string[];
   /** ว่างคือยังไม่ได้แปลหรือไม่มีความหมาย */
   th: string[];
-  /** ว่างคือความหมายมาจาก KANJIDIC2 */
-  from?: MoreFrom;
+  /** แหล่งขัดกันหรือมีแหล่งเดียวที่ไม่ชัด คำแปลไทยอาจผิด */
+  unsure: boolean;
+  from: FromNote[];
   /** เสียงอ่านทุกแบบ ไว้ค้น */
   sounds: Set<string>;
 };
@@ -36,13 +41,14 @@ const list = (s: string | undefined, by: string) => (s ? s.split(by) : []);
 export const roman = (kana: string) => kanaToHepburn(kana.replace(/[-.]/g, ""));
 
 export function parseKanji(dic: string, thai: string, more = ""): Map<string, Kanji> {
-  const th = new Map(thai.split("\n").map((l) => l.trimEnd().split("\t") as [string, string]));
+  const th = new Map(thai.split("\n").map((l) => [l.split("\t")[0]!, l.trimEnd().split("\t").slice(1)]));
   const out = new Map<string, Kanji>();
   for (const line of dic.split("\n").slice(1)) {
     const [char, strokes, grade, freq, on, kun, nanori, mean] = line.trimEnd().split("\t");
     if (!char) continue;
     const en = list(mean, "; ");
     const reads = { on: list(on, " "), kun: list(kun, " "), nanori: list(nanori, " ") };
+    const [meanTh, by, unsure] = th.get(char) ?? [];
     const sounds = new Set<string>();
     for (const r of [...reads.on, ...reads.kun, ...reads.nanori]) {
       sounds.add(nameSound(roman(r)));
@@ -56,14 +62,19 @@ export function parseKanji(dic: string, thai: string, more = ""): Map<string, Ka
       freq: Number(freq),
       ...reads,
       en,
-      th: [...new Set(en.flatMap((x) => th.get(x) || []))],
+      th: list(meanTh, ", "),
+      unsure: unsure === "?",
+      from: by === "en" || by === "kun" ? [by] : [],
       sounds,
     });
   }
   for (const line of more.split("\n").slice(1)) {
-    const [char, from, en, th] = line.trimEnd().split("\t");
+    const [char, from, en] = line.trimEnd().split("\t");
     const k = char && out.get(char);
-    if (k && !k.en.length) Object.assign(k, { from, en: list(en, "; "), th: list(th, ", ") });
+    if (k && !k.en.length) {
+      k.en = list(en, "; ");
+      k.from.push(from as FromNote);
+    }
   }
   return out;
 }

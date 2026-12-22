@@ -5,8 +5,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
-/** โค้ดหน้าจอที่ Prettier จัด */
+/** โค้ดหน้าจอ */
 export const UI_FILES = ["src/*.ts", "src/*.tsx", "src/*.css"];
+/** ที่ Prettier จัดและตรวจ รวมสคริปต์ตัวตรวจด้วย (BUGS ข้อ 1058) */
+export const PRETTIER_FILES = [...UI_FILES, "scripts/*.mjs"];
 
 export const git = (...a) =>
   execFileSync("git", ["-c", "core.quotepath=false", "-C", ROOT, ...a], {
@@ -33,4 +35,6 @@ export const editedFiles = (globs) => {
     pick = only();
   return pick ? all.filter((f) => pick.has(f)) : all;
 };
+/** ไฟล์ที่อยู่ในพื้นที่เตรียม commit ใช้ใน hook ก่อน commit */
+export const stagedFiles = (globs) => git("diff", "--cached", "--name-only", "--diff-filter=d", "--", ...globs);
 export const allFiles = (globs) => here([...git("ls-files", "--", ...globs), ...fresh(globs)]);

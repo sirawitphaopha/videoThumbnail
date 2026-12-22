@@ -117,6 +117,14 @@ export const IDEAS: ThanksGroup[] = [
         tag: "ข้อมูล, CC BY-SA 4.0",
         url: "edrdg.org/wiki/index.php/KANJIDIC_Project",
       },
+      // ต้นทางของคำแปลไทยทีละคันจิ (BUGS ข้อ 1037.6)
+      {
+        icon: <IcSearch />,
+        name: "วิกิพจนานุกรม ภาษาญี่ปุ่น",
+        what: "ความหมายภาษาญี่ปุ่นของคันจิ 6,202 ตัว\nใช้แปลเป็นไทยในพจนานุกรมคันจิ",
+        tag: "ข้อมูล, CC BY-SA 4.0",
+        url: "ja.wiktionary.org",
+      },
       // ความหมายของคันจิหายากที่ KANJIDIC2 ไม่ได้ให้ไว้ (BUGS ข้อ 1037.4)
       {
         icon: <IcSearch />,

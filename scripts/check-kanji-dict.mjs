@@ -173,6 +173,26 @@ check(
       document.querySelector("[data-kj-from]")?.dataset.kjFrom === "kun",
   ),
 );
+// คำแปลเป็นของตัวเอง และบอกตัวที่ยังไม่แน่ใจ (BUGS ข้อ 1037.6)
+const factsOf = async (c) => {
+  await find(c);
+  await p.click(`[data-kj="${c}"]`);
+  await p.waitForTimeout(150);
+  return E(() => ({
+    th: document.querySelector("[data-kj-th]").textContent,
+    unsure: !!document.querySelector("[data-kj-unsure]"),
+    from: [...document.querySelectorAll("[data-kj-from]")].map((x) => x.dataset.kjFrom),
+  }));
+};
+const light = await factsOf("光");
+check(
+  "光 แปลว่าแสง ไม่ขึ้นปลากระเบน ไม่มีหมายเหตุ",
+  /แสง/.test(light.th) && !/กระเบน/.test(light.th) && !light.unsure && !light.from.length,
+  light,
+);
+const doubt = await factsOf("恷");
+check("คำแปลที่ยังไม่แน่ใจมีป้ายบอก", doubt.unsure && doubt.from.includes("en"), doubt);
+await shot("ยังไม่แน่ใจ");
 await find("");
 await E(() => (document.querySelector(".kj-wrap").scrollTop = 5000));
 await p.waitForTimeout(200);

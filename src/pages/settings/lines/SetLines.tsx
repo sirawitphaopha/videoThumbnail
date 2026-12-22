@@ -46,7 +46,7 @@ export default function SetLines({ pg }: { pg: SetOpen }) {
           type="button"
           className="btn btn-ghost btn-sm lst-fmtbtn"
           onClick={() => setFmtOpen(true)}
-          title="ดูว่าไฟล์ไหนจัดบรรทัดแล้ว ทั้งฝั่ง Rust และหน้าจอ"
+          title="ดูว่าไฟล์ไหนจัดบรรทัดแล้ว ทั้งฝั่ง Rust หน้าจอ และสคริปต์"
           data-fmt-open
         >
           <IcLines size={14} />

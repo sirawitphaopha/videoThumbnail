@@ -130,6 +130,8 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "edrdg.org/wiki/index.php/KANJIDIC_Project",
         "https://www.edrdg.org/wiki/index.php/KANJIDIC_Project",
     ),
+    // ความหมายภาษาญี่ปุ่นที่ใช้แปลไทย (BUGS ข้อ 1037.6)
+    ("ja.wiktionary.org", "https://ja.wiktionary.org/"),
     // ความหมายของคันจิหายาก (BUGS ข้อ 1037.4)
     (
         "unicode.org/charts/unihan.html",

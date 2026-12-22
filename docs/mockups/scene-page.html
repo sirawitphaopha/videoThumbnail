@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>มอคอัปหน้าฉาก</title>
+<!--
+  BUGS ข้อ 1047.2 · 23 ธ.ค. 2569 · รายงานคุยระบบเข้ารหัสวิดีโอ ข้อ 14.13
+  ทุกกรอบเป็นหน้าจอจริงของโปรแกรม (src/main.tsx) ผ่าน theme-live-app.html แล้ววางหน้าฉากลงไปด้วย scene-page-mount.tsx สร้างเป็นไฟล์สำเร็จด้วย node docs/mockups/scene-page-build.mjs
+  กรอบเท่าหน้าต่างโปรแกรมตอนยังไม่กดขยาย 1280 × 800 (width height ใน src-tauri/tauri.conf.json) สี ปุ่ม ไอคอน กล่อง ⓘ เป็นของจริง
+  ภาพหนังวาดเองใน scene-page-data.ts · ต่อท้ายลิงก์ด้วย ?f=look (look zoom join mixed) เปิดกรอบเดียว
+-->
+<style>
+  :root { --ink: #3a252c; --ink2: #7a5a66; --line: #ecd3dc; }
+  body { margin: 0; background: #fbf5f7; color: var(--ink); font-family: Sarabun, "Noto Sans Thai", Tahoma, sans-serif; }
+  .page { padding: 24px 20px 60px; width: 1282px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead, .opt > p { color: var(--ink2); margin: 0 0 12px; font-size: 15px; }
+  .opt { margin: 22px 0 40px; }
+  .opt h2 { font-size: 18px; margin: 0 0 4px; }
+  iframe { border: 1px solid var(--line); background: #fff; display: block; width: 1280px; height: 800px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>หน้าฉาก เมนูย่อยใต้หน้าดูหนัง</h1>
+  <p class="lead">แบบเดียวกันทั้งสี่กรอบ ต่างกันที่สถานะ ลากปลายฉาก ลากเส้นตำแหน่ง ซูม และกดเลือกฉากได้จริง ภาพหนังเป็นภาพวาดแทนของจริง</p>
+  <div class="opt"><h2>1 เปิดฉากที่จำไว้</h2>
+    <p>ภาพอยู่ซ้าย รายชื่อฉากอยู่ขวา เส้นบางคือทั้งเรื่อง แถบภาพข้างล่างคือช่วงที่ซูมอยู่ มีคลื่นเสียงให้หาจังหวะตัด</p>
+    <iframe data-v="look" title="เปิดฉากที่จำไว้"></iframe></div>
+  <div class="opt"><h2>2 ซูมจนเห็นทีละเฟรม ตอนลากจุดจบฉาก</h2>
+    <p>ภาพหนึ่งช่องคือหนึ่งเฟรม ภาพใหญ่เปลี่ยนตามที่ลาก เส้นเขียวบอกว่าตรงจุดเปลี่ยนฉากพอดี</p>
+    <iframe data-v="zoom" title="ซูมทีละเฟรม"></iframe></div>
+  <div class="opt"><h2>3 รวมสามฉาก แบบต่อตรง ๆ</h2>
+    <p>แผงขวาเปลี่ยนเป็นรายการที่จะรวม ลากขึ้นลงเพื่อเรียงลำดับ และบอกว่าฉากไหนจะเริ่มเร็วกว่าที่เลือก</p>
+    <iframe data-v="join" title="รวมสามฉาก"></iframe></div>
+  <div class="opt"><h2>4 รวมฉากจากหนังสองเรื่องที่ขนาดภาพไม่เท่ากัน</h2>
+    <p>ต่อตรง ๆ กดไม่ได้ พร้อมเหตุผล ต้องเข้ารหัสใหม่</p>
+    <iframe data-v="mixed" title="รวมจากหนังสองเรื่อง"></iframe></div>
+</div>
+<script type="module">
+  const only = new URLSearchParams(location.search).get("f");
+  for (const o of document.querySelectorAll(".opt")) if (only && o.querySelector("iframe").dataset.v !== only) o.remove();
+  // โหลดทีละกรอบ พร้อมกันหลายกรอบแย่งช่องต่อของเบราว์เซอร์จนหน้าโปรแกรมโหลดไม่ทัน
+  for (const f of document.querySelectorAll("iframe[data-v]")) {
+    // ไฟล์สำเร็จจาก scene-page-build.mjs ไม่เรียกโค้ดดิบ .ts ที่ IDM ดักไปดาวน์โหลด (BUGS ข้อ 1047.4)
+    await new Promise((ok) => { f.addEventListener("load", ok, { once: true }); f.src = "scene-page/dist/docs/mockups/scene-page-app.html"; });
+    const d = f.contentDocument;
+    for (let i = 0; i < 300 && !d.documentElement.dataset.sceneReady; i++) await new Promise((r) => setTimeout(r, 100));
+    f.dataset.ready = d.documentElement.dataset.sceneReady ?? "0";
+  }
+</script>
+</body>
+</html>

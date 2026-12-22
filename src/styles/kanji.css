@@ -181,6 +181,19 @@
   color: var(--txt3);
   text-align: left;
 }
+.kj-from span {
+  display: block;
+}
+/* คำแปลที่แหล่งขัดกัน (BUGS ข้อ 1037.6) */
+.kj-unsure {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
 /* เสียงที่ใช้ในชื่อที่กำลังดู สีอ่อนแบบป้าย สีเข้มดูเหมือนปุ่มแล้วชวนกด */
 .kj-reads .hit {
   padding: 0 8px;

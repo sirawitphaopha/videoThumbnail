@@ -44,7 +44,7 @@ describe("นับอักษร", () => {
 });
 
 describe("พจนานุกรม", () => {
-  const dict = parseKanji(DIC, "flower\tดอกไม้\nhunt\tล่า\n");
+  const dict = parseKanji(DIC, "คันจิ\tความหมายไทย\tแปลจาก\n花\tดอกไม้\tja\n狩\tล่าสัตว์, ไล่จับ\ten\t?\n");
   const find = (q: string) => {
     const hit = charFinder(q);
     return [...dict.values()].filter((k) => hit(k.char, k)).map((k) => k.char);
@@ -56,8 +56,11 @@ describe("พจนานุกรม", () => {
       on: ["シュ"],
       nanori: ["かり"],
       en: ["hunt", "raid", "gather"],
-      th: ["ล่า"],
+      th: ["ล่าสัตว์", "ไล่จับ"],
+      from: ["en"],
+      unsure: true,
     }));
+  it("แปลจากญี่ปุ่นไม่ต้องมีหมายเหตุ", () => expect(dict.get("花")).toMatchObject({ th: ["ดอกไม้"], from: [], unsure: false }));
   it("ค้นได้ด้วยตัวอักษร โรมัน คานะ ไทย และอังกฤษทั้งคำ", () => {
     expect(find("花狩")).toEqual(["花", "狩"]);
     expect(find("kari")).toContain("狩");
@@ -67,29 +70,47 @@ describe("พจนานุกรม", () => {
     expect(find("flow")).not.toContain("花");
   });
   it("คำในวงเล็บของความหมายอังกฤษไม่นับเป็นคำค้น 乙 radical (no. 5)", () => expect(find("no")).not.toContain("乙"));
-  it("คำแปลไทยทุกคำมีความหมายอังกฤษคู่กันในพจนานุกรม และเป็นภาษาไทย", () => {
-    const en = new Set([...dict.values()].flatMap((k) => k.en));
-    const rows = THAI.trim()
-      .split("\n")
-      .map((l) => l.split("\t"));
-    expect(rows.filter(([a, b]) => !en.has(a!) || !/[\u0e00-\u0e7f]/.test(b ?? ""))).toEqual([]);
-    expect(new Set(rows.map((x) => x[0])).size).toBe(rows.length);
-  });
-  it("คันจิหายากที่ KANJIDIC2 ไม่ให้ความหมาย ได้ความหมายจากที่อื่นพร้อมบอกที่มา", () => {
-    const full = parseKanji(DIC, THAI, MORE);
-    expect(full.get("仯")).toMatchObject({ from: "kun", en: [], th: ["เล็ก"] });
-    expect(full.get("乴")).toMatchObject({ from: "cedict", en: ["to grasp"] });
-    expect(full.get("狩")?.from).toBeUndefined();
-    const rows = MORE.trim()
+  const rowsOf = (tsv: string) =>
+    tsv
+      .trim()
       .split("\n")
       .slice(1)
       .map((l) => l.split("\t"));
-    // ทุกแถวเป็นตัวที่พจนานุกรมหลักไม่มีความหมาย ไม่ซ้ำ และมีภาษาไทย
-    expect(
-      rows.filter(([c, , , th]) => !dict.has(c!) || dict.get(c!)!.en.length || !/[\u0e00-\u0e7f]/.test(th ?? "")),
-    ).toEqual([]);
+  const full = parseKanji(DIC, THAI, MORE);
+  it("คำแปลไทยทุกแถวเป็นคันจิในพจนานุกรม ไม่ซ้ำ เป็นภาษาไทย บอกว่าแปลจากอะไร", () => {
+    const rows = rowsOf(THAI);
+    const bad = rows.filter(
+      ([c, th, by, unsure = ""]) =>
+        !dict.has(c!) ||
+        !/[\u0e00-\u0e7f]/.test(th!) ||
+        !["ja", "en", "kun"].includes(by!) ||
+        !["", "?"].includes(unsure),
+    );
+    expect(bad).toEqual([]);
+    expect(new Set(rows.map((x) => x[0])).size).toBe(rows.length);
+    // ไม่มีความหมายซ้ำในตัวเดียวกัน
+    expect([...full.values()].filter((k) => new Set(k.th).size < k.th.length).map((k) => k.char)).toEqual([]);
+  });
+  it("แต่ละตัวได้เฉพาะความหมายของตัวเอง คำอังกฤษที่แปลได้หลายเรื่องไม่ปนกัน (BUGS ข้อ 1037.6)", () => {
+    const th = (c: string) => full.get(c)!.th.join(", ");
+    // ray lead bear light
+    expect(th("光")).not.toContain("กระเบน");
+    expect(th("光")).toContain("แสง");
+    expect(th("鱝")).toContain("กระเบน");
+    expect(th("鉛")).toBe("ตะกั่ว");
+    expect(th("産")).not.toContain("หมี");
+    expect(th("軽")).not.toContain("แสง");
+  });
+  it("คันจิหายากที่ KANJIDIC2 ไม่ให้ความหมาย ได้ความหมายอังกฤษจากที่อื่นพร้อมบอกที่มา", () => {
+    expect(full.get("仯")).toMatchObject({ from: ["kun"], en: [], th: ["เล็ก"] });
+    expect(full.get("乴")).toMatchObject({ from: expect.arrayContaining(["cedict"]), en: ["to grasp"] });
+    expect(full.get("狩")?.from).toEqual([]);
+    const rows = rowsOf(MORE);
+    // ทุกแถวเป็นตัวที่พจนานุกรมหลักไม่มีความหมาย ไม่ซ้ำ และมีภาษาอังกฤษ
+    expect(rows.filter(([c, , en]) => !dict.has(c!) || dict.get(c!)!.en.length || !en)).toEqual([]);
     expect(new Set(rows.map((r) => r[0])).size).toBe(rows.length);
-    expect([...full.values()].filter((k) => !k.th.length).length).toBe(2724 - rows.length);
+    // ที่เหลือไม่มีแหล่งไหนให้ความหมาย เว้นว่างไว้ไม่เดา
+    expect([...full.values()].filter((k) => !k.th.length).length).toBe(13108 - rowsOf(THAI).length);
   });
   it("คานะค้นด้วยเสียงได้", () => {
     const hit = charFinder("no");

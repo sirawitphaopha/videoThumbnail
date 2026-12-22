@@ -13,7 +13,8 @@ const check = (name, ok, got) => {
   if (!ok) bad++;
   console.log(`${ok ? "✅" : "❌"} ${name}  ${JSON.stringify(got)}`);
 };
-const js = async (code) => JSON.parse(await c.evaluate(`(async () => JSON.stringify(await (async () => { ${code} })()))()`));
+const js = async (code) =>
+  JSON.parse(await c.evaluate(`(async () => JSON.stringify(await (async () => { ${code} })()))()`));
 
 /** ถ่ายจอระหว่างทำ act คืนภาพขาวดำทีละเฟรม */
 async function film(act) {
@@ -31,7 +32,11 @@ async function film(act) {
   const w = shots[0].readUInt32BE(16),
     h = shots[0].readUInt32BE(20);
   const same = shots.filter((s) => s.readUInt32BE(16) === w && s.readUInt32BE(20) === h);
-  const raw = spawnSync(FF, ["-v", "error", "-f", "image2pipe", "-c:v", "png", "-i", "-", "-f", "rawvideo", "-pix_fmt", "gray", "-"], { input: Buffer.concat(same), maxBuffer: 1 << 30, windowsHide: true }).stdout;
+  const raw = spawnSync(
+    FF,
+    ["-v", "error", "-f", "image2pipe", "-c:v", "png", "-i", "-", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+    { input: Buffer.concat(same), maxBuffer: 1 << 30, windowsHide: true },
+  ).stdout;
   return { r, w, h, frames: same.map((_, i) => raw.subarray(i * w * h, (i + 1) * w * h)) };
 }
 /** จุดภาพในกรอบที่ต่างจากภาพอ้างอิงชัดเจน เป็นร้อยละ · skip กรอบที่ไม่นับ (การ์ดที่กด มีกรอบเลือกขึ้น) */
@@ -47,9 +52,12 @@ function differ(f, a, b, box, skip) {
   return +((100 * n) / all).toFixed(2);
 }
 
-await js(`document.querySelector('button.nav[aria-label="คลังหนังผู้ใหญ่"]').click(); await new Promise((r) => setTimeout(r, 600)); ${shut}?.click(); await new Promise((r) => setTimeout(r, 500)); return 0;`);
+await js(
+  `document.querySelector('button.nav[aria-label="คลังหนังผู้ใหญ่"]').click(); await new Promise((r) => setTimeout(r, 600)); ${shut}?.click(); await new Promise((r) => setTimeout(r, 500)); return 0;`,
+);
 const was = await js(`return ${live}.scrollTop;`);
-if (process.argv.includes("กลาง")) await js(`${live}.scrollTop = ${live}.scrollHeight / 2; await new Promise((r) => setTimeout(r, 1200)); return 0;`);
+if (process.argv.includes("กลาง"))
+  await js(`${live}.scrollTop = ${live}.scrollHeight / 2; await new Promise((r) => setTimeout(r, 1200)); return 0;`);
 
 const act = (find) => () =>
   js(`const w = ${live}, l = [...w.querySelectorAll('.book[data-mid]')], box = () => { const r = w.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
@@ -71,24 +79,49 @@ for (const [name, find] of [
     k = f.w / f.r.จอ[0],
     px = (v) => Math.round(v * k);
   panel = f.r.แผง ?? panel;
-  const box = { x0: px(f.r.box[0]) + 2, x1: px(Math.min(f.r.box[2], panel?.[0] ?? 1e9)) - 12, y0: px(f.r.box[1]) + 2, y1: px(f.r.box[3]) - 2 },
+  const box = {
+      x0: px(f.r.box[0]) + 2,
+      x1: px(Math.min(f.r.box[2], panel?.[0] ?? 1e9)) - 12,
+      y0: px(f.r.box[1]) + 2,
+      y1: px(f.r.box[3]) - 2,
+    },
     skip = { x0: px(f.r.pick[0]) - 6, x1: px(f.r.pick[2]) + 6, y0: px(f.r.pick[1]) - 6, y1: px(f.r.pick[3]) + 6 },
     end = f.frames.at(-1),
     vs = f.frames.map((x) => [differ(f, x, f.frames[0], box, skip), differ(f, x, end, box, skip)]);
   // กระพริบ = เฟรมที่ไม่เหมือนทั้งภาพก่อนกดและภาพหลังจบ
   const flash = Math.max(...vs.map(([a, b]) => Math.min(a, b)));
-  check(`${name} การ์ดที่เห็นไม่ขยับสักใบ คลังกว้างเท่าเดิม`, f.r.ขยับมากสุด === 0 && f.r.กว้างก่อน === f.r.กว้างหลัง, { การ์ดบนจอ: f.r.การ์ดบนจอ, ขยับ: f.r.ขยับมากสุด, กว้าง: [f.r.กว้างก่อน, f.r.กว้างหลัง], แผง: f.r.แผง });
-  check(`${name} ส่วนของคลังไม่กระพริบ`, flash < 0.5 && vs.at(-1)[0] < 0.5, { เฟรม: f.frames.length, ต่างจากก่อนกดและหลังจบ: flash + "%", ก่อนกับหลังต่างกัน: vs.at(-1)[0] + "%", ทีละเฟรม: vs.slice(0, 24).map((v) => Math.min(...v)).join(" ") });
+  check(`${name} การ์ดที่เห็นไม่ขยับสักใบ คลังกว้างเท่าเดิม`, f.r.ขยับมากสุด === 0 && f.r.กว้างก่อน === f.r.กว้างหลัง, {
+    การ์ดบนจอ: f.r.การ์ดบนจอ,
+    ขยับ: f.r.ขยับมากสุด,
+    กว้าง: [f.r.กว้างก่อน, f.r.กว้างหลัง],
+    แผง: f.r.แผง,
+  });
+  check(`${name} ส่วนของคลังไม่กระพริบ`, flash < 0.5 && vs.at(-1)[0] < 0.5, {
+    เฟรม: f.frames.length,
+    ต่างจากก่อนกดและหลังจบ: flash + "%",
+    ก่อนกับหลังต่างกัน: vs.at(-1)[0] + "%",
+    ทีละเฟรม: vs
+      .slice(0, 24)
+      .map((v) => Math.min(...v))
+      .join(" "),
+  });
 }
 // หมุนล้อเมาส์จริงบนคลังตอนแผงเปิด แถบเลื่อนของคลังต้องชิดขอบแผง ไม่ลอยบนแผง
-await js(`${live}.querySelectorAll('.book[data-mid]')[1].click(); await new Promise((r) => setTimeout(r, 500)); return 0;`);
+await js(
+  `${live}.querySelectorAll('.book[data-mid]')[1].click(); await new Promise((r) => setTimeout(r, 500)); return 0;`,
+);
 const at = await js(`const w = ${live}.getBoundingClientRect(); return [w.left + 200, w.top + w.height / 2];`);
 await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: at[0], y: at[1], deltaX: 0, deltaY: 200 });
 await sleep(200);
-const bar = await js(`const t = [...document.querySelectorAll('.ovthumb')].find((e) => e._el === ${live}), d = document.querySelector('[data-pageslot="adult"] [data-detail]').getBoundingClientRect(); let under = 0;
+const bar =
+  await js(`const t = [...document.querySelectorAll('.ovthumb')].find((e) => e._el === ${live}), d = document.querySelector('[data-pageslot="adult"] [data-detail]').getBoundingClientRect(); let under = 0;
   for (let y = d.top + 6; y < d.bottom - 6; y += 40) for (let x = d.left + 6; x < d.right - 6; x += 40) if (!document.elementFromPoint(x, y)?.closest('[data-detail]')) under++;
   return { ขอบขวาแถบ: t && Math.round(t.getBoundingClientRect().right), ขอบซ้ายแผง: Math.round(d.left), จุดที่โดนทับ: under };`);
-check("แถบเลื่อนของคลังอยู่ชิดขอบแผง ไม่มีอะไรทับแผง", bar.ขอบขวาแถบ > bar.ขอบซ้ายแผง - 12 && bar.ขอบขวาแถบ <= bar.ขอบซ้ายแผง && !bar.จุดที่โดนทับ, bar);
+check(
+  "แถบเลื่อนของคลังอยู่ชิดขอบแผง ไม่มีอะไรทับแผง",
+  bar.ขอบขวาแถบ > bar.ขอบซ้ายแผง - 12 && bar.ขอบขวาแถบ <= bar.ขอบซ้ายแผง && !bar.จุดที่โดนทับ,
+  bar,
+);
 await js(`${shut}.click(); return 0;`);
 await js(`${live}.scrollTop = ${was}; return 0;`);
 console.log(bad ? `\nตก ${bad} ข้อ` : "\nผ่านครบ");
