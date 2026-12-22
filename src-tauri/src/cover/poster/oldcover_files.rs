@@ -16,8 +16,7 @@ pub(crate) struct KeepAt {
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs() as i64)
 }
 
 /// ดึงไฟล์แนบเลขเหล่านี้ออกมาเก็บก่อนแก้ไฟล์ · คืนจำนวนที่เก็บใหม่ · ดึงไม่ได้สักอันคืนข้อผิดพลาด ผู้เรียกต้องไม่แก้ไฟล์
@@ -44,8 +43,7 @@ pub(crate) fn keep_files(
         };
         let ext = Path::new(name)
             .extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .unwrap_or_else(|| "bin".into());
+            .map_or_else(|| "bin".into(), |e| e.to_string_lossy().to_lowercase());
         let key = format!("{}-{}", now(), pi::unique());
         let out = root.join(format!("{key}.{ext}"));
         let mut target = OsString::from(format!("{id}:"));
@@ -123,8 +121,7 @@ pub(super) fn put_back(
     let land = w > h;
     let ext = Path::new(&e.name)
         .extension()
-        .map(|x| x.to_string_lossy().to_lowercase())
-        .unwrap_or_else(|| "jpg".into());
+        .map_or_else(|| "jpg".into(), |x| x.to_string_lossy().to_lowercase());
     let name = format!("{}.{ext}", if land { "cover_land" } else { "cover" });
     let atts = mkv_attachments(&d.tools, file)?;
     let olds = old_covers(d, file, &atts);

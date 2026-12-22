@@ -80,7 +80,7 @@ pub fn measure_args(spec: &EncodeSpec, src: &str, stream: u64) -> Vec<String> {
         "-i",
     ]
     .iter()
-    .map(|s| s.to_string())
+    .map(ToString::to_string)
     .collect();
     a.push(src.into());
     a.extend([

@@ -1,6 +1,7 @@
 //! แปลงผลอ่านเป็นบรรทัดซับก่อนเขียนไฟล์ (แบ่งจาก ocrexport.rs BUGS ข้อ 850)
 
 use super::*;
+use std::fmt::Write as _;
 
 /// หนึ่งบรรทัดของผล OCR · an ตำแหน่งแบบ ASS ของแต่ละบรรทัดในข้อความ (ขาดให้ใช้ตัวสุดท้าย ไม่มีเลยคือล่างกลาง)
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -34,7 +35,7 @@ pub(super) fn end_of(rows: &[ExpRow], k: usize) -> f64 {
         return e;
     }
     let next = rows[k + 1..].iter().map(|x| x.start).find(|s| *s > r.start);
-    next.map(|n| n.min(r.start + 5.0)).unwrap_or(r.start + 5.0)
+    next.map_or(r.start + 5.0, |n| n.min(r.start + 5.0))
 }
 
 pub(super) fn strip_italic(s: &str) -> String {
@@ -67,10 +68,9 @@ pub fn lines_of(req: &ExpReq) -> Vec<(i64, i64, String)> {
         // ตำแหน่งรายบรรทัดมาจากตอนอ่าน · ผู้ใช้แก้จนจำนวนบรรทัดไม่เท่าเดิม จับคู่บรรทัดกับตำแหน่งไม่ได้แล้ว ใช้ตำแหน่งของบรรทัดสุดท้าย (บทพูด) ทั้งภาพ
         // ไม่ให้บทพูดเลื่อนไปได้ตำแหน่งของป้ายที่ถูกลบ (ผู้ช่วยตรวจทาน T10)
         let an_ok = |a: &u8| (1..=9).contains(a);
-        let an: Vec<u8> = if r.an.len() == lines.len() || r.an.len() <= 1 {
-            r.an.clone()
-        } else {
-            vec![*r.an.last().unwrap(); lines.len()]
+        let an: Vec<u8> = match r.an[..] {
+            [_, .., last] if r.an.len() != lines.len() => vec![last; lines.len()],
+            _ => r.an.clone(),
         };
         let an_at =
             |i: usize| -> u8 { an.get(i).or(an.last()).copied().filter(an_ok).unwrap_or(2) };
@@ -100,7 +100,7 @@ pub fn lines_of(req: &ExpReq) -> Vec<(i64, i64, String)> {
                 }
             }
             for t in open.iter().rev() {
-                body.push_str(&format!("</{t}>"));
+                let _ = write!(body, "</{t}>");
             }
             out.push((
                 s,

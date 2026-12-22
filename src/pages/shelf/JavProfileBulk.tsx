@@ -16,7 +16,7 @@ import JavBulkAskClose from "./JavBulkAskClose";
 import JavBulkRow from "./JavBulkRow";
 import { EMPTY, canFetch, flip, type Row } from "./profileBulkRows";
 import { saveBulk } from "./profileBulkSave";
-import { namesOf, type Key } from "./profileFields";
+import { namesOf, oldNamesOf, type Key } from "./profileFields";
 import { useBulkRun } from "./useBulkRun";
 
 /** ปุ่มบนหน้านักแสดง ข้างปุ่มดึงรูป · เลขคือคนที่ยังไม่มีประวัติ */
@@ -49,7 +49,10 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
   const toast = useToast();
   const { settings, update } = useSettings();
   const { rows, setRows, set, running, run, halt } = useBulkRun(() =>
-    p.names.map<Row>((n) => ({ name: n, want: namesOf(n, p.javMap)[0] ?? n, state: "wait", go: true, pick: false })),
+    p.names.map<Row>((n) => {
+      const want = namesOf(n, p.javMap)[0] ?? n;
+      return { name: n, want, old: oldNamesOf(n, p.javMap, want), state: "wait", go: true, pick: false };
+    }),
   );
   const [saving, setSaving] = useState(false);
   const [askClose, setAskClose] = useState(false);

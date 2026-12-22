@@ -148,8 +148,7 @@ fn line_mismatch(
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
             l.split_once('\t')
-                .map(|(_, t)| t)
-                .unwrap_or(l)
+                .map_or(l, |(_, t)| t)
                 .matches('¶')
                 .count()
                 + 1

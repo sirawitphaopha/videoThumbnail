@@ -15,18 +15,20 @@ export const sendScan = (s: BulkScan) => {
   void emit(EV_BULK_SCAN, s).catch(() => {});
 };
 
-/** ดึงประวัติหนึ่งคน · want คือคำค้น (ชื่อญี่ปุ่นก่อน) name คือชื่อที่แสดง at คือลำดับในชุด · ติดด่านโยนข้อผิดพลาด */
+/** ดึงประวัติหนึ่งคน · want คือคำค้น (ชื่อญี่ปุ่นก่อน) name คือชื่อที่แสดง at คือลำดับในชุด · ติดด่านโยนข้อผิดพลาด
+ *  old คือชื่อเก่าของคนนี้ ค้นต่อเฉพาะตอนชื่อหลักไม่เจอ (BUGS ข้อ 985.1 พี่กัน "ชื่อในวงเล็บก็ยังสามารถเอามาค้นได้นะ") */
 export async function readProfile(
   want: string,
   name: string,
   at: { i: number; n: number },
   scan: (s: BulkScan) => void = sendScan,
   url?: string,
+  old: string[] = [],
 ): Promise<ProfileStep> {
   const s = await readOnce(want, name, at, scan, url);
   if (s.kind !== "none" || url) return s;
   // ค้นด้วยชื่อโรมันแล้วไม่เจอ ลองแบบเสียงสั้น Itou Miyuu เป็น Ito Miyu (BUGS ข้อ 916)
-  for (const w of shortVowelForms(want)) {
+  for (const w of [...shortVowelForms(want), ...old]) {
     const x = await readOnce(w, name, at, scan);
     if (x.kind !== "none") return x;
   }

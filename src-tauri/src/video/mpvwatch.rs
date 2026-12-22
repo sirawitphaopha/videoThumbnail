@@ -186,13 +186,9 @@ fn tracks_of(m: &Mpv) -> Vec<WatchTrack> {
 
 /// เปิดหนังที่เวลา t0 (วินาทีนับจาก start_time ของไฟล์) พร้อมซับที่จับคู่ไว้ (subs ที่อยู่ไฟล์) · aid sid เลขแทร็กที่เลือกไว้ ไม่ส่ง = ตามไฟล์
 /// วางภาพตรงกรอบ x y w h · play false เปิดแล้วหยุดไว้ที่ t0 · คืนรายการแทร็ก
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
-#[tauri::command]
-pub async fn mpv_watch_open(
-    app: AppHandle,
+/// หน้าจอส่ง { req: {...} } (BUGS ข้อ 983)
+#[derive(Deserialize)]
+pub struct WatchOpenReq {
     movie: String,
     t0: f64,
     subs: Vec<String>,
@@ -205,7 +201,24 @@ pub async fn mpv_watch_open(
     volume: f64,
     play: bool,
     prefs: Option<WatchPrefs>,
-) -> Result<Vec<WatchTrack>, String> {
+}
+
+#[tauri::command]
+pub async fn mpv_watch_open(app: AppHandle, req: WatchOpenReq) -> Result<Vec<WatchTrack>, String> {
+    let WatchOpenReq {
+        movie,
+        t0,
+        subs,
+        aid,
+        sid,
+        x,
+        y,
+        w,
+        h,
+        volume,
+        play,
+        prefs,
+    } = req;
     let prefs = prefs.unwrap_or(WatchPrefs {
         hwdec: true,
         sub_scale: 1.0,
@@ -276,9 +289,9 @@ pub fn mpv_watch_tracks() -> Vec<WatchTrack> {
 
 /// เลือกแทร็ก kind "audio" | "sub" · id 0 คือปิดซับหรือปิดเสียง
 #[tauri::command(async)]
-pub fn mpv_watch_track(kind: String, id: i64) -> Result<(), String> {
+pub fn mpv_watch_track(kind: &str, id: i64) -> Result<(), String> {
     let m = cur().ok_or("ยังไม่ได้เปิดหนัง")?;
-    match (kind.as_str(), id) {
+    match (kind, id) {
         ("sub", 0) => m.set("sid", "no"),
         ("sub", i) => m.set("sid", &i.to_string()),
         // id 0 ของเสียงคือปิดเสียง (BUGS ข้อ 275 พี่กันสั่ง "ต้องมีปุ่มปิดเสียงด้วย")
@@ -290,12 +303,12 @@ pub fn mpv_watch_track(kind: String, id: i64) -> Result<(), String> {
 
 /// เปิดไฟล์ซับจากเครื่องมาใส่หนังที่เล่นอยู่ แล้วเลือกแทร็กนั้นเลย (BUGS ข้อ 269 พี่กันถาม "ทำไมไม่มีเมนูเปิดซับ")
 #[tauri::command(async)]
-pub fn mpv_watch_sub_add(path: String) -> Result<Vec<WatchTrack>, String> {
+pub fn mpv_watch_sub_add(path: &str) -> Result<Vec<WatchTrack>, String> {
     let m = cur().ok_or("ยังไม่ได้เปิดหนัง")?;
     if !Path::new(&path).is_file() {
         return Err("หาไฟล์ซับไม่เจอ".into());
     }
-    m.command(&["sub-add", &path, "select"])?;
+    m.command(&["sub-add", path, "select"])?;
     Ok(tracks_of(&m))
 }
 
@@ -362,10 +375,7 @@ pub async fn mpv_still(app: AppHandle) -> Result<String, String> {
         let t = Instant::now();
         // รอจน mpv เขียนไฟล์ครบ ไฟล์ JPG จบด้วย FF D9 · เดิมส่งกลับทันทีที่ไฟล์โผล่ หน้าจอได้ไฟล์ครึ่งเดียวแล้วกรอบดำ
         loop {
-            if std::fs::read(&p)
-                .map(|b| b.len() > 4 && b.ends_with(&[0xFF, 0xD9]))
-                .unwrap_or(false)
-            {
+            if std::fs::read(&p).is_ok_and(|b| b.len() > 4 && b.ends_with(&[0xFF, 0xD9])) {
                 break;
             }
             if t.elapsed() > Duration::from_secs(3) {

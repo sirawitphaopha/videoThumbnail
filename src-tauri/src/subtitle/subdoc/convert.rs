@@ -1,10 +1,7 @@
 //! หน้าแก้ซับ แปลงชนิดซับ ASS SSA SRT VTT (ยกจาก Aegisub)
 //! แยกจาก subdoc/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
+use std::fmt::Write as _;
 
 // ---------------------------------------------------------------- แปลงชนิด
 
@@ -57,17 +54,16 @@ pub fn ass_to_srt_text(text: &str) -> String {
                     drawing = val.parse::<i32>().unwrap_or(0) > 0;
                     continue;
                 }
-                if name.len() != 1 {
+                let Some(ch) = name.chars().next().filter(|_| name.len() == 1) else {
                     continue;
-                }
-                let ch = name.chars().next().unwrap();
+                };
                 if let Some(st) = state.iter_mut().find(|s| s.0 == ch) {
-                    let on = val.parse::<i32>().map(|v| v != 0).unwrap_or(false);
+                    let on = val.parse::<i32>().is_ok_and(|v| v != 0);
                     if on && !st.1 {
-                        out.push_str(&format!("<{ch}>"));
+                        let _ = write!(out, "<{ch}>");
                     }
                     if !on && st.1 {
-                        out.push_str(&format!("</{ch}>"));
+                        let _ = write!(out, "</{ch}>");
                     }
                     st.1 = on;
                 }
@@ -91,7 +87,7 @@ pub fn ass_to_srt_text(text: &str) -> String {
     }
     for (ch, on) in state {
         if on {
-            out.push_str(&format!("</{ch}>"));
+            let _ = write!(out, "</{ch}>");
         }
     }
     out
@@ -164,15 +160,17 @@ pub fn srt_to_ass_text(srt: &str) -> String {
         let name = inner[..name_len].to_ascii_lowercase();
         let attrs = &inner[name_len..];
         let toggle = |out: &mut String, lv: &mut [(char, i32); 4], ch: char, open: bool| {
-            let s = lv.iter_mut().find(|x| x.0 == ch).unwrap();
+            let Some(s) = lv.iter_mut().find(|x| x.0 == ch) else {
+                return;
+            };
             if open {
                 if s.1 == 0 {
-                    out.push_str(&format!("{{\\{ch}1}}"));
+                    let _ = write!(out, "{{\\{ch}1}}");
                 }
                 s.1 += 1;
             } else {
                 if s.1 == 1 {
-                    out.push_str(&format!("{{\\{ch}}}"));
+                    let _ = write!(out, "{{\\{ch}}}");
                 }
                 if s.1 > 0 {
                     s.1 -= 1;
@@ -180,9 +178,11 @@ pub fn srt_to_ass_text(srt: &str) -> String {
             }
         };
         match name.as_str() {
-            "b" | "i" | "u" | "s" => toggle(&mut out, &mut lv, name.chars().next().unwrap(), true),
-            "/b" | "/i" | "/u" | "/s" => {
-                toggle(&mut out, &mut lv, name.chars().nth(1).unwrap(), false)
+            "b" | "i" | "u" | "s" | "/b" | "/i" | "/u" | "/s" => {
+                let open = !name.starts_with('/');
+                if let Some(ch) = name.chars().last() {
+                    toggle(&mut out, &mut lv, ch, open);
+                }
             }
             "font" => {
                 let old = fonts.last().cloned().unwrap_or_default();
@@ -272,7 +272,7 @@ pub fn to_srt(doc: &SubDoc) -> (SubDoc, Vec<Lost>) {
                     let mut t = e.text.as_str();
                     let mut other = false;
                     while let Some(k) = t.find('{') {
-                        let end = t[k..].find('}').map(|x| k + x).unwrap_or(t.len());
+                        let end = t[k..].find('}').map_or(t.len(), |x| k + x);
                         other |= tags_of(&t[k + 1..end])
                             .iter()
                             .any(|(n, _)| !matches!(n.as_str(), "b" | "i" | "u" | "s"));
@@ -397,8 +397,8 @@ pub fn to_ass(doc: &SubDoc, play_res: (u32, u32)) -> SubDoc {
             l(&format!("Format: {}", EVENT_FORMAT.join(", "))),
             Item::Events,
         ],
-        style_format: STYLE_FORMAT.iter().map(|s| s.to_string()).collect(),
-        event_format: EVENT_FORMAT.iter().map(|s| s.to_string()).collect(),
+        style_format: STYLE_FORMAT.iter().map(ToString::to_string).collect(),
+        event_format: EVENT_FORMAT.iter().map(ToString::to_string).collect(),
         styles: vec![style],
         events,
         source: None,

@@ -1,9 +1,5 @@
 //! จับคู่รูปปก คำสั่งที่หน้าจอเรียกหลังยืนยัน ยืนยัน ยกเลิก เลือกที่เก็บ เลิกแก้ เอาออก เปิดแถว เลือกปก · ย้ายที่เก็บอยู่ migrate.rs
 //! แยกจาก link/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 use crate::app::lock::LockExt;
 
@@ -87,7 +83,7 @@ pub async fn link_confirm(app: AppHandle, which: String) -> Result<ConfirmResult
             also_app,
         };
         store.stop.store(false, Ordering::SeqCst);
-        let ids = select_rows(&store.data.lock().unwrap().rows, &which);
+        let ids = select_rows(&store.data.lock_strict()?.rows, &which);
         let total = ids.len();
         let (mut done, mut failed, mut notes, mut stopped) = (0, 0, vec![], false);
         for (i, id) in ids.iter().enumerate() {
@@ -97,8 +93,7 @@ pub async fn link_confirm(app: AppHandle, which: String) -> Result<ConfirmResult
             }
             let Some(row) = store
                 .data
-                .lock()
-                .unwrap()
+                .lock_strict()?
                 .rows
                 .iter()
                 .find(|r| &r.id == id)
@@ -116,8 +111,7 @@ pub async fn link_confirm(app: AppHandle, which: String) -> Result<ConfirmResult
             );
             let Some(m) = lib
                 .movies
-                .lock()
-                .unwrap()
+                .lock_strict()?
                 .iter()
                 .find(|m| &m.id == id)
                 .cloned()
@@ -126,7 +120,7 @@ pub async fn link_confirm(app: AppHandle, which: String) -> Result<ConfirmResult
             };
             let how = row.store_override.clone().unwrap_or_else(|| mode.clone());
             let result = apply_row(&env, &m, &row, &how);
-            let mut d = store.data.lock().unwrap();
+            let mut d = store.data.lock_strict()?;
             let Some(r) = d.rows.iter_mut().find(|r| &r.id == id) else {
                 continue;
             };
@@ -212,8 +206,7 @@ pub async fn link_resolve(app: AppHandle, id: String, how: String) -> Result<Lin
         let movies = movies_of(&app.state::<Arc<LibraryStore>>());
         let conflict = store
             .data
-            .lock()
-            .unwrap()
+            .lock_strict()?
             .rows
             .iter()
             .find(|r| r.id == id)
@@ -225,7 +218,7 @@ pub async fn link_resolve(app: AppHandle, id: String, how: String) -> Result<Lin
             None
         };
         {
-            let mut x = store.data.lock().unwrap();
+            let mut x = store.data.lock_strict()?;
             let r = x.rows.iter_mut().find(|r| r.id == id).ok_or("ไม่เจอแถวนี้")?;
             if let Some(p) = existing {
                 let wide = conflict.to_lowercase().contains("-landscape.");
@@ -290,12 +283,12 @@ pub fn link_unsave(
     app: AppHandle,
     store: State<'_, Arc<LinkStore>>,
     lib: State<'_, Arc<LibraryStore>>,
-    id: String,
+    id: &str,
 ) -> Result<RemoveResult, String> {
     store.idle()?;
     // เอาออกเฉพาะช่องที่แถวนี้เขียน · ปกช่องที่ไม่ได้แตะต้องอยู่ (ผู้ช่วยตรวจขั้น 8)
     let slots: Vec<&str> = {
-        let x = store.data.lock().unwrap();
+        let x = store.data.lock_strict()?;
         x.rows
             .iter()
             .find(|r| r.id == id)
@@ -308,9 +301,9 @@ pub fn link_unsave(
             })
             .unwrap_or_default()
     };
-    let notes = drop_covers(&lib, &id, Some(&slots))?;
+    let notes = drop_covers(&lib, id, Some(&slots))?;
     {
-        let mut x = store.data.lock().unwrap();
+        let mut x = store.data.lock_strict()?;
         if let Some(r) = x.rows.iter_mut().find(|r| r.id == id) {
             r.status = if r.via != "auto" {
                 "manual".into()
@@ -327,7 +320,7 @@ pub fn link_unsave(
     }
     store.save()?;
     lib.save()?;
-    if let Some(m) = lib.movies.lock().unwrap().iter().find(|m| m.id == id) {
+    if let Some(m) = lib.movies.lock_peek().iter().find(|m| m.id == id) {
         let _ = app.emit("movie-updated", m);
     }
     Ok(RemoveResult {
@@ -342,12 +335,12 @@ pub fn link_remove(
     app: AppHandle,
     store: State<'_, Arc<LinkStore>>,
     lib: State<'_, Arc<LibraryStore>>,
-    id: String,
+    id: &str,
 ) -> Result<RemoveResult, String> {
     store.idle()?;
-    let notes = drop_covers(&lib, &id, None)?;
+    let notes = drop_covers(&lib, id, None)?;
     {
-        let mut x = store.data.lock().unwrap();
+        let mut x = store.data.lock_strict()?;
         x.rows.retain(|r| !(r.id == id && r.status == "saved"));
         if let Some(r) = x.rows.iter_mut().find(|r| r.id == id) {
             clear_dead_crops(r);
@@ -355,7 +348,7 @@ pub fn link_remove(
     }
     store.save()?;
     lib.save()?;
-    if let Some(m) = lib.movies.lock().unwrap().iter().find(|m| m.id == id) {
+    if let Some(m) = lib.movies.lock_peek().iter().find(|m| m.id == id) {
         let _ = app.emit("movie-updated", m);
     }
     Ok(RemoveResult {
@@ -378,7 +371,7 @@ pub async fn link_open_row(app: AppHandle, id: String) -> Result<LinkReply, Stri
             .find(|m| m.id == id)
             .ok_or("หาหนังในคลังไม่เจอ")?;
         {
-            let mut x = store.data.lock().unwrap();
+            let mut x = store.data.lock_strict()?;
             x.rows.retain(|r| !(r.id == id && r.status == "saved"));
             if !x.rows.iter().any(|r| r.id == id) {
                 let mut r = blank_row(m);
@@ -387,7 +380,7 @@ pub async fn link_open_row(app: AppHandle, id: String) -> Result<LinkReply, Stri
                     if let Ok(mut p) = pick_of(&d, &c.source) {
                         p.keep_kind(c);
                         if c.cropped {
-                            p.geo = c.geo.clone();
+                            p.geo.clone_from(&c.geo);
                             p.crop_thumb = Some(c.thumb.clone());
                         }
                         if c.orient == "wide" {
@@ -419,11 +412,11 @@ pub async fn link_open_row(app: AppHandle, id: String) -> Result<LinkReply, Stri
 pub fn link_cover_pick(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
-    id: String,
-    pick: String,
+    id: &str,
+    pick: &str,
 ) -> Result<Movie, String> {
     let m = lib
-        .update_movie(&id, |m| {
+        .update_movie(id, |m| {
             m.cover_pick = if pick == "file" {
                 "file".into()
             } else {

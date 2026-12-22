@@ -137,10 +137,7 @@ fn assoc_exe(ext: &str, more: u32) -> Option<std::path::PathBuf> {
     }
     let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     let p = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n]).trim());
-    let is_exe = p
-        .extension()
-        .map(|e| e.eq_ignore_ascii_case("exe"))
-        .unwrap_or(false);
+    let is_exe = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"));
     (is_exe && p.is_absolute() && p.is_file()).then_some(p)
 }
 

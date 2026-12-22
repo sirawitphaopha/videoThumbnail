@@ -87,17 +87,20 @@ pub(super) fn apply(
     // จดไฟล์ .partial ลงทะเบียนไฟล์ทำค้าง ไฟดับกลางทางเปิดครั้งหน้าลบให้ ทำเสร็จแล้วแต่ยังไม่ทันย้ายเข้าชื่อจริง ย้ายให้
     // เดิมงานรวมไฟล์ไม่จด ไฟล์ขนาดเท่าหนังค้างข้างหนังตลอดไป (AUDIT-2026-12-12 ข้อ 14 · BUGS ข้อ 438.1)
     let tracked =
-        crate::app::inflight::track(&partial, Some(&target), crate::app::inflight::Kind::Temp);
+        crate::app::inflight::track(&partial, Some(&target), crate::app::inflight::Kind::Temp)
+            .map_err(|e| fail("other", e, vec![untouched.clone()]))?;
     let made = produce(
-        &tools,
-        &work,
+        &ConvJob {
+            tools: &tools,
+            work: &work,
+            stop: &stop,
+            emit: &emit,
+            untouched: &untouched,
+        },
         req,
         &new_covers,
         &partial,
-        &stop,
-        &emit,
         &mut notes,
-        &untouched,
     )?;
     // กดหยุดระหว่างตรวจไฟล์ใหม่ · หยุดจริงก่อนแตะไฟล์เดิม ตามที่ข้อความยืนยันหยุดบอก (ผู้ช่วยตรวจขั้น 10 ข้อ 9)
     if stop() {
@@ -112,14 +115,15 @@ pub(super) fn apply(
             .lock_peek()
             .iter()
             .find(|m| m.path.to_lowercase() == k)
-            .map(|m| m.pairs.len())
-            .unwrap_or(0)
+            .map_or(0, |m| m.pairs.len())
     };
     // จากนี้ไฟล์เดิมจะถูกย้าย หยุดไม่ได้แล้ว บอกหน้าจอก่อนแตะไฟล์เดิม (AUDIT ข้อ 14)
     // เดิมปุ่มหยุดยังอยู่จนจบ กล่องยืนยันบอกว่าไฟล์เดิมไม่ถูกแตะ ทั้งที่ไฟล์เดิมย้ายไปแล้วและงานไม่หยุด
     emit_final("กำลังย้ายไฟล์ใหม่เข้าที่", 100.0);
     // เช็กซ้ำก่อนย้ายไฟล์เดิม · ระหว่างรวมผู้ใช้อาจเปิดหนังเรื่องนี้ดู
-    tracked.ready();
+    tracked
+        .ready()
+        .map_err(|e| fail("other", e, vec![untouched.clone()]))?;
     let (original, original_to) = finish_output(
         app,
         &src,

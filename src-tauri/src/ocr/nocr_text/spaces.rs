@@ -82,7 +82,7 @@ impl SpaceDetector {
                 }
             }
         }
-        gaps.sort_by(|a, b| a.total_cmp(b));
+        gaps.sort_by(f64::total_cmp);
         let (mut best_ratio, mut best) = (0.0, -1.0);
         for w in gaps.windows(2) {
             let (low, high) = (w[0], w[1]);
@@ -105,7 +105,7 @@ impl SpaceDetector {
         }
         if !h.is_empty() {
             let mut s = h.clone();
-            s.sort_by(|a, b| a.total_cmp(b));
+            s.sort_by(f64::total_cmp);
             return s[s.len() / 2];
         }
         DEFAULT_RELATIVE_THRESHOLD
@@ -136,10 +136,6 @@ pub(super) fn get_lines(letters: &[Piece]) -> Vec<(usize, usize, i32)> {
 
 /// ความกว้างช่องของบรรทัดหนึ่ง บวกส่วนหนึ่งของที่ว่างระหว่างเนื้อตัวอักษรสองข้าง · หาง y j ขอ f คาน T ยื่นเข้าไปในช่อง กรอบจึงบอกช่องแคบกว่าจริง
 /// นับหนึ่งในสี่ ตัวที่จิกกันในคำ (To Ty) จึงยังเป็นช่องระหว่างตัว · กรอบห่างเกินครึ่งเกณฑ์แล้วและมีตัวยื่นจริง นับครึ่ง · ตาม GetEffectiveGaps
-#[allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-)]
 pub(super) fn effective_gaps(
     letters: &[Piece],
     start: usize,
@@ -166,7 +162,9 @@ pub(super) fn effective_gaps(
             continue;
         }
         let (l, r) = (&letters[before as usize], &letters[after]);
-        let (lb, rb) = (l.bmp.as_ref().unwrap(), r.bmp.as_ref().unwrap());
+        let (Some(lb), Some(rb)) = (&l.bmp, &r.bmp) else {
+            continue;
+        };
         if !letter_sized(lb, height) || !letter_sized(rb, height) {
             continue;
         }
@@ -232,12 +230,10 @@ pub(super) fn letter_sized(b: &Bmp, line_h: i32) -> bool {
 }
 
 /// ระยะแนวนอนที่ใกล้ที่สุดระหว่างหมึกของสองชิ้นในแถวที่มีหมึกทั้งคู่ ไม่มีแถวร่วมได้ −1 · ตาม BodyGap
-#[allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-)]
 pub(super) fn body_gap(l: &Piece, r: &Piece) -> i32 {
-    let (a, b) = (l.bmp.as_ref().unwrap(), r.bmp.as_ref().unwrap());
+    let (Some(a), Some(b)) = (&l.bmp, &r.bmp) else {
+        return -1;
+    };
     let top = l.top.max(r.top);
     let bottom = (l.top + a.height() as i32).min(r.top + b.height() as i32);
     let mut best = i32::MAX;

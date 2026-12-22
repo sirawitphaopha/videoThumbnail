@@ -13,15 +13,7 @@
 //!      รับผลซ้ำเมื่อคำที่ไม่รู้จักน้อยลง คำที่ถูกไม่น้อยลง และไม่มีตัวเลขที่ผลแรกไม่มี · ไม่งั้นเอาเฉพาะคำที่ไม่รู้จักจากผลซ้ำมาแทนทีละคำ
 //!      ตัวนับคำมาจากตัวแก้คำในขั้น 8 ส่งเข้ามาเป็นฟังก์ชัน ไม่มีตัวนับ (ไม่ใช้พจนานุกรม) ลองซ้ำเฉพาะผลที่ว่าง แบบ Subtitle Edit
 //! ซับญี่ปุ่นแนวตั้งใช้ชุดภาษา jpn_vert กับการแบ่งหน้าแบบข้อความแนวตั้ง (psm 5)
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 // ตัวคุมงาน OCR (ขั้น 10) เป็นคนเรียกตัวอ่าน ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
 
 use crate::app::tools::{run_tool_timeout, tool_command};
 use image::{Rgba, RgbaImage};
@@ -36,14 +28,6 @@ pub const PSM_BLOCK: u32 = 6;
 pub const PSM_AUTO: u32 = 3;
 pub const PSM_LINE: u32 = 7;
 pub const PSM_VERTICAL: u32 = 5;
-
-/// โหมดเครื่องยนต์ (--oem) 0 แบบเก่า 1 แบบโครงข่ายประสาท 2 ทั้งสองแบบ 3 ค่าตั้งต้นของ Tesseract
-pub const ENGINE_MODES: [(u32, &str); 4] = [
-    (0, "Legacy"),
-    (1, "LSTM"),
-    (2, "Legacy + LSTM"),
-    (3, "Default"),
-];
 
 /// ที่อยู่โหลดชุดภาษาแบบที่ Subtitle Edit ใช้ (tessdata มาตรฐาน มีทั้งเครื่องยนต์แบบเก่าและแบบใหม่)
 pub const DOWNLOAD_URL: &str =
@@ -164,11 +148,13 @@ fn tokens(s: &str) -> Vec<String> {
     let mut out = vec![String::new()];
     let mut ws = false;
     for c in s.chars() {
-        if c.is_whitespace() != ws {
-            out.push(String::new());
-            ws = !ws;
+        match out.last_mut() {
+            Some(last) if c.is_whitespace() == ws => last.push(c),
+            _ => {
+                out.push(c.into());
+                ws = !ws;
+            }
         }
-        out.last_mut().unwrap().push(c);
     }
     out
 }
@@ -206,7 +192,7 @@ pub fn merge_unknown(first: &str, retry: &str, unknown: &[String]) -> Option<Str
         if !has_unknown(&a[i], unknown) {
             continue;
         }
-        a[i] = b[i].clone();
+        a[i].clone_from(&b[i]);
         changed = true;
     }
     changed.then(|| a.concat())
@@ -287,8 +273,7 @@ pub fn read(
 /// จำนวนเธรดที่ให้ Tesseract ใช้ เท่ากับ PaddleOCR ครึ่งหนึ่งของเครื่อง ไม่เกิน 4
 pub fn omp_threads() -> usize {
     std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
+        .map_or(4, std::num::NonZero::get)
         .div_ceil(2)
         .clamp(1, 4)
 }

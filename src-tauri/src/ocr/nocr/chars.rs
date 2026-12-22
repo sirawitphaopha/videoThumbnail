@@ -30,10 +30,6 @@ impl NLine {
             end: Pt { x: ex, y: ey },
         }
     }
-    pub fn is_empty(&self) -> bool {
-        self.start == self.end
-    }
-
     /// จุดทุกจุดบนเส้น · ด้านที่ยาวกว่าเดินทีละหนึ่ง อีกด้านปัดแบบห่างจากศูนย์ · ตาม GetPoints กับ LinePointWalker
     pub fn points_of(start: Pt, end: Pt) -> Vec<Pt> {
         let (dx, dy) = (end.x - start.x, end.y - start.y);
@@ -108,12 +104,6 @@ pub struct NChar {
 }
 
 impl NChar {
-    pub fn named(text: &str) -> Self {
-        NChar {
-            text: text.into(),
-            ..Default::default()
-        }
-    }
     /// ความสูงเป็นร้อยละของความกว้าง ใช้กรองสัดส่วนก่อนเทียบจุด
     pub fn h2w(&self) -> f64 {
         self.height as f64 * 100.0 / self.width as f64
@@ -240,7 +230,7 @@ impl NChar {
             out.extend(&text[..tlen]);
             for l in [&self.fg, &self.bg] {
                 out.push(l.len() as u8);
-                for p in l.iter() {
+                for p in l {
                     out.extend([
                         p.start.x as u8,
                         p.start.y as u8,
@@ -262,7 +252,7 @@ impl NChar {
             out.extend(&text[..tlen]);
             for l in [&self.fg, &self.bg] {
                 w16(out, l.len() as i32);
-                for p in l.iter() {
+                for p in l {
                     w16(out, p.start.x);
                     w16(out, p.start.y);
                     w16(out, p.end.x);
@@ -283,7 +273,6 @@ pub struct Piece {
     pub space_pixels: i32,
     pub bmp: Option<Bmp>,
     pub special: Option<String>,
-    pub could_be_space_before: bool,
     /// เส้นฐานของบรรทัดในพิกัดเดียวกับ top · ไม่รู้เป็น None
     pub baseline: Option<i32>,
 }

@@ -1,6 +1,7 @@
 //! ส่งออก PGS ถอดไฟล์ .sup กับสีแบบตัวเล่น (ใช้ตรวจผลกับภาพตัวอย่าง)
 //! แยกจาก pgs/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
+use crate::subtitle::subshot::Canvas;
 
 // ---------------------------------------------------------------- ถอดไฟล์ .sup กับสีแบบตัวเล่น
 
@@ -200,22 +201,15 @@ pub fn straight_px(rgba: &[u8], mangle: bool, viv: f64) -> Vec<u8> {
 }
 
 /// วาดซับไฟล์ sub หนึ่งภาพที่เวลา t_us (ไมโครวินาที) ขนาด w × h ของหนังขนาดจริง ow × oh ได้ RGBA แบบคูณความโปร่งใส (ภาพนิ่งของหน้าแก้ซับ)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 pub(crate) fn render_pair(
     tools: &Path,
     sub: &Path,
     fonts: Option<&Path>,
-    w: u32,
-    h: u32,
-    ow: u32,
-    oh: u32,
+    size: Canvas,
     t_us: i64,
 ) -> Result<Vec<u8>, String> {
-    let (mut c, mut o) = spawn_pair(tools, sub, fonts, w, h, ow, oh, &[t_us])?;
-    let mut buf = vec![0u8; (w * h * 4) as usize];
+    let (mut c, mut o) = spawn_pair(tools, sub, fonts, size, &[t_us])?;
+    let mut buf = vec![0u8; (size.w * size.h * 4) as usize];
     if let Err(e) = read_frame(&mut o, &mut vec![], &mut buf) {
         let m = ffmpeg_err(&mut c);
         let _ = c.kill();
@@ -282,8 +276,7 @@ pub(crate) fn render_all(
         }
         let ok = c
             .wait()
-            .map(|s| crate::app::tools::tool_succeeded("ffmpeg", &s))
-            .unwrap_or(false);
+            .is_ok_and(|s| crate::app::tools::tool_succeeded("ffmpeg", &s));
         if !ok {
             return Err(ffmpeg_err(&mut c));
         }

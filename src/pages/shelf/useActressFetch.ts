@@ -7,8 +7,8 @@ import { javApi, type ActressProfile } from "../../lib/api";
 import { readProfile, sendScan } from "../../lib/profileFetch";
 import { openProfileReview } from "../../lib/profileReview";
 
-/** want ชื่อที่ใช้ค้นบนเว็บ */
-export function useActressFetch(name: string, want: string, prof: ActressProfile | null) {
+/** want ชื่อที่ใช้ค้นบนเว็บ · old ชื่อเก่าไว้ค้นต่อเมื่อไม่เจอ */
+export function useActressFetch(name: string, want: string, prof: ActressProfile | null, old: string[] = []) {
   const toast = useToast();
   // ปุ่มดึงของคนเดียว ขั้นตอนเดียวกับดึงรวม (สแกน ข้ามผลค้นหา) แล้วขึ้นหน้าต่างตรวจทีละคน ไม่เปิดหน้าต่างรวม
   // (BUGS ข้อ 584.210 พี่กัน "ก็ทำให้มันเหมือนกันสิวะ" · 584.210.2 "จะขึ้นหน้าต่างรวใทำไม มันดึงคนเดียว") · เดิมเปิดหน้าเว็บแล้วรอผู้ใช้กดอ่านเอง (ข้อ 584.128)
@@ -18,7 +18,7 @@ export function useActressFetch(name: string, want: string, prof: ActressProfile
     setBusy(true);
     let keepWeb = false;
     try {
-      const s = await readProfile(want, name, { i: 1, n: 1 });
+      const s = await readProfile(want, name, { i: 1, n: 1 }, sendScan, undefined, old);
       if (s.kind === "profile" && s.profile) openProfileReview(name, s.profile);
       else if (s.kind === "many") {
         keepWeb = true;

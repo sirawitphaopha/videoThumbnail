@@ -1,0 +1,87 @@
+/* มอคอัปตารางเทียบหลายเว็บ (BUGS ข้อ 987.3) ใช้ตัวแปรสีของโปรแกรม · ของที่มีคลาสจริงอยู่แล้ว (btn tabs tabchip search dlg javpill) ไม่เขียนทับ */
+.jcmp { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; min-height: 0; }
+.jcmp h3 { justify-content: space-between; }
+.jcmp .small { color: var(--txt2); }
+.jcmp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.jcmp-leg { display: flex; align-items: center; gap: 14px; font-size: 12.5px; color: var(--txt2); }
+.jcmp-leg i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 5px; vertical-align: -2px; box-sizing: border-box; }
+.k-use { background: var(--accent-soft); border: 1.5px solid var(--accent); }
+.k-diff { background: #fdeccb; border: 1px solid #e3b75c; }
+.k-none { background: repeating-linear-gradient(135deg, #fff 0 4px, #f3e4e9 4px 8px); border: 1px solid #ecd3dc; }
+.jcmp-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.jcmp-t { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; font-size: 13px; }
+.jcmp-t th { position: sticky; top: 0; z-index: 2; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 700; text-align: left; padding: 7px 9px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.jcmp-t th button { all: unset; cursor: pointer; }
+.jcmp-t th svg { vertical-align: -2px; margin-left: 3px; }
+.jcmp-t td { padding: 6px 9px; border-bottom: 1px solid #f5e6eb; border-left: 1px solid #f9eef2; vertical-align: top; line-height: 1.45; text-align: left; text-justify: auto; overflow: hidden; }
+.jcmp-t td * { text-align: left; text-justify: auto; }
+.jcmp-t td:first-child { border-left: 0; }
+.jcmp-t tbody tr:hover td { background-color: #fbf2f5; }
+.jcmp-t b.code { color: var(--txt); font-size: 13px; white-space: nowrap; }
+.jcmp-t .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.jcmp-t td.use { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.jcmp-t tbody tr:hover td.use { background-color: #f6d9e3; }
+.jcmp-t td.diff { background: #fdf3df; }
+.jcmp-t td.none { background: repeating-linear-gradient(135deg, #fff 0 6px, #fbf2f5 6px 12px); color: #b893a0; text-align: center; vertical-align: middle; }
+.jcmp-t .yomi { color: var(--txt2); font-size: 12px; }
+.jcmp-t .rom { color: var(--accent-ink); font-size: 12.5px; font-weight: 600; }
+.jcmp-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; font-size: 12.5px; color: var(--txt2); }
+/* แบบ 2 ช่องสี */
+.jcmp-m td { padding: 5px 4px; vertical-align: middle; border-left: 0; }
+.jcmp-m td:first-child, .jcmp-m td:nth-child(2) { padding-left: 9px; }
+.jcmp-m th { padding-inline: 4px; text-align: center; font-size: 12.5px; }
+.jcmp-m th:first-child, .jcmp-m th:nth-child(2) { text-align: left; padding-left: 9px; }
+.jcmp-t .jcmp-c { display: block; text-align: center; border-radius: 6px; font-size: 11.5px; font-weight: 600; line-height: 24px; height: 24px; white-space: nowrap; background: #e9f3ea; color: #2f6b3a; }
+.jcmp-t .jcmp-c.diff { background: #fdeccb; color: #7a5208; }
+.jcmp-t .jcmp-c.none { background: repeating-linear-gradient(135deg, #fff 0 4px, #f3e4e9 4px 8px); color: #a98391; }
+/* แบบ 3 csv กว้าง */
+.jcmp-w { width: max-content; table-layout: fixed; }
+.jcmp-w th.g { text-align: center; border-left: 2px solid #e2b3c3; }
+.jcmp-w tr.sub th { top: 33px; font-weight: 600; font-size: 12px; background: #faeaf0; }
+.jcmp-w .gs { border-left: 2px solid #e2b3c3; }
+.jcmp-w th.fx, .jcmp-w td.fx { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: inset -1px 0 0 #e2b3c3; }
+.jcmp-w th.fx { z-index: 3; background: var(--accent-soft); }
+/* หน้าต่าง */
+.jcmp-dlg { display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 10px; }
+.jcmp-top { display: flex; align-items: center; gap: 12px; }
+.jcmp-top .ttl { flex: 1; min-width: 0; }
+.jcmp-top .ttl div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; text-justify: auto; }
+.jcmp-dlg .jcmp-wrap { border-radius: 8px; }
+.jcmp-p th.site { padding: 5px 9px; }
+.jcmp-p th.site .sub { display: block; font-weight: 400; font-size: 11.5px; color: var(--txt2); }
+.jcmp-p th.site .lk { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+.jcmp-p th.site.on { background: var(--accent); color: #fff; }
+.jcmp-p th.site.on .lk, .jcmp-p th.site.on .sub { color: #fff; }
+.jcmp-p td.f { font-weight: 700; color: var(--accent-ink); background: #fdf7f9; }
+.jcmp-p td.pick { cursor: pointer; }
+.jcmp-p .cov { width: 62px; height: 42px; background: repeating-linear-gradient(135deg, #fff 0 6px, #f5e3e9 6px 12px); border: 1px dashed #e3b1c2; }
+.jcmp-two { display: grid; grid-template-columns: 664px 1fr; gap: 12px; flex: 1; min-height: 0; }
+.jcmp-web { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; min-height: 0; overflow: hidden; }
+.jcmp-url { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--win2); border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.jcmp-url span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--txt2); }
+.jcmp-page { flex: 1; overflow: auto; background: #fff; padding: 12px 14px; font: 13px/1.5 Arial, sans-serif; color: #222; }
+.jcmp-page .logo { background: #f7a8c4; color: #fff; font-weight: 700; padding: 6px 10px; margin: -12px -14px 10px; font-size: 16px; }
+.jcmp-page h5 { margin: 0 0 8px; font-size: 14px; color: #1a4fa0; text-align: left; }
+.jcmp-page .cov { height: 176px; margin-bottom: 10px; background: repeating-linear-gradient(135deg, #fff 0 8px, #f0f0f0 8px 16px); border: 1px solid #ddd; display: flex; align-items: center; justify-content: center; color: #999; }
+.jcmp-page dl { display: grid; grid-template-columns: 104px 1fr; gap: 3px 8px; margin: 0; }
+.jcmp-page dt { font-weight: 700; }
+.jcmp-page dd { margin: 0; color: #1a4fa0; }
+.jcmp-one { display: grid; grid-template-columns: 212px 1fr; gap: 14px; flex: 1; min-height: 0; }
+.jcmp-list { border: 1px solid var(--line); border-radius: 8px; overflow: auto; padding: 6px; }
+.jcmp-list button { all: unset; box-sizing: border-box; display: flex; width: 100%; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.jcmp-list button:hover { background: #fbf2f5; }
+.jcmp-list button.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+.jcmp-vals { overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.jcmp-v { display: grid; grid-template-columns: 22px 108px 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; cursor: pointer; }
+.jcmp-v:hover { background: #fbf2f5; }
+.jcmp-v.use { border-color: var(--accent); background: var(--accent-soft); }
+.jcmp-v.diff { background: #fdf3df; border-color: #ecc98a; }
+.jcmp-v.none { background: repeating-linear-gradient(135deg, #fff 0 6px, #fbf2f5 6px 12px); color: #b893a0; cursor: default; }
+.jcmp-v .rd { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #c98fa5; box-sizing: border-box; background: #fff; }
+.jcmp-v.use .rd { border: 5px solid var(--accent); }
+.jcmp-v .val { text-align: left; text-justify: auto; overflow-wrap: anywhere; }
+.jcmp-p td { padding-block: 4px; }
+.jcmp-p .cov { height: 34px; width: 52px; }
+.jcmp-top .jcmp-leg { flex: none; }
+.jcmp-i { all: unset; cursor: pointer; color: #b0768c; line-height: 0; }
+.jcmp-i:hover { color: var(--accent); }

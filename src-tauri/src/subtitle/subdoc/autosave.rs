@@ -59,8 +59,7 @@ fn next_seq() -> u64 {
     use std::sync::atomic::Ordering;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_micros() as u64)
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_micros() as u64);
     let mut cur = AUTO_SEQ.load(Ordering::SeqCst);
     loop {
         let want = now.max(cur + 1);
@@ -105,7 +104,7 @@ fn remove(item: &AutoItem) {
 }
 
 fn bytes_of(item: &AutoItem) -> u64 {
-    let f = |p: &str| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+    let f = |p: &str| std::fs::metadata(p).map_or(0, |m| m.len());
     f(&item.path) + f(&format!("{}.json", item.path))
 }
 

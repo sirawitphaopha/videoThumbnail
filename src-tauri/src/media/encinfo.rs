@@ -42,7 +42,7 @@ fn opt_num(settings: &str, flag: &str) -> Option<String> {
     let parts: Vec<&str> = settings.split_whitespace().collect();
     for (i, p) in parts.iter().enumerate() {
         if *p == flag {
-            return parts.get(i + 1).map(|x| x.to_string());
+            return parts.get(i + 1).map(ToString::to_string);
         }
         if let Some(rest) = p.strip_prefix(flag)
             && !rest.is_empty()

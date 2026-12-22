@@ -5,14 +5,6 @@
 //! แล้วเรียงเป็นข้อความตามลำดับที่ภาษาไทยเก็บ ตัวหลัก สระล่าง สระบน วรรณยุกต์ · นิคหิตกับสระอาต่อเป็นสระอำ
 //! ฝึกจากฟอนต์ได้เอง วาดพยางค์ที่รู้ว่าก้อนไหนคืออะไร (พยัญชนะกับสระบนสองชั้น) แล้วสอนทีละก้อน
 //! ไม่ได้แปลจากโปรแกรมอื่น ใช้ตัวจับคู่ nOCR (nocr.rs) และตัวสร้างเส้น (nocr_lines.rs) ที่แปลจาก Subtitle Edit
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
 
 use crate::ocr::nocr::{Bmp, NChar, NOcrDb, Piece, Placement};
 use crate::ocr::nocr_lines::{Algo, Rng, generate};
@@ -44,7 +36,7 @@ impl Default for OwnOpts {
 /// ช่องระหว่างกลุ่มที่นับเป็นเว้นวรรค เทียบความสูงแถบ · หาช่วงกระโดดใหญ่สุดของช่องที่เรียงแล้วแบบตัวตรวจเว้นวรรคของ nOCR ไม่เจอใช้ 0.35
 fn space_threshold(gaps: &[f64]) -> f64 {
     let mut g = gaps.to_vec();
-    g.sort_by(|a, b| a.total_cmp(b));
+    g.sort_by(f64::total_cmp);
     let (mut best, mut thr) = (0.0, 0.35);
     for w in g.windows(2) {
         let (lo, hi) = (w[0], w[1]);
@@ -179,7 +171,7 @@ impl OwnReader {
                                 piece: Some(order[&low[0]]),
                                 ..Default::default()
                             });
-                            rest = g.above.clone();
+                            rest.clone_from(&g.above);
                         }
                     }
                     for &bi in &rest {
@@ -360,12 +352,12 @@ fn zone_best(db: &NOcrDb, b: &Bmp, set: &str) -> Option<NChar> {
 /// ภาพรวมของหลายก้อนในกรอบที่ครอบทุกก้อน
 fn union(l: &Layout, parts: &[usize]) -> (Bmp, i32) {
     let (x0, y0) = (
-        parts.iter().map(|&i| l.blobs[i].x0).min().unwrap(),
-        parts.iter().map(|&i| l.blobs[i].y0).min().unwrap(),
+        parts.iter().map(|&i| l.blobs[i].x0).min().unwrap_or(0),
+        parts.iter().map(|&i| l.blobs[i].y0).min().unwrap_or(0),
     );
     let (x1, y1) = (
-        parts.iter().map(|&i| l.blobs[i].x1).max().unwrap(),
-        parts.iter().map(|&i| l.blobs[i].y1).max().unwrap(),
+        parts.iter().map(|&i| l.blobs[i].x1).max().unwrap_or(0),
+        parts.iter().map(|&i| l.blobs[i].y1).max().unwrap_or(0),
     );
     let mut im = RgbaImage::new((x1 - x0) as u32, (y1 - y0) as u32);
     for &i in parts {

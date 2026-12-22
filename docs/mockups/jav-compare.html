@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>มอคอัปตารางเทียบข้อมูลจากหลายเว็บ</title>
+<!--
+  BUGS ข้อ 987.3 · 22 ธ.ค. 2569
+  ทุกกรอบเป็นหน้าจอจริงของโปรแกรม (src/main.tsx) ผ่าน theme-live-app.html แล้ววางตารางลงในหน้าตั้งค่าด้วย jav-compare-mount.js
+  กรอบเท่าหน้าต่างโปรแกรมตอนยังไม่กดขยาย 1280 × 800 (width height ใน src-tauri/tauri.conf.json) สีและปุ่มใช้คลาสจริงของโปรแกรม
+  ข้อมูลอ่านจาก test-media/ผลลอง-720/มอคอัปเทียบเว็บ/data.json (ไม่ขึ้น git) ไฟล์นี้ไม่มีข้อมูลหนัง
+  ต่อท้ายลิงก์ด้วย ?v=t1 (t1 t2 t3 p1 p2 p3) เปิดกรอบเดียว
+-->
+<style>
+  :root { --ink: #3a252c; --ink2: #7a5a66; --line: #ecd3dc; }
+  body { margin: 0; background: #fbf5f7; color: var(--ink); font-family: Sarabun, "Noto Sans Thai", Tahoma, sans-serif; }
+  .page { padding: 24px 20px 60px; width: 1282px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 34px 0 0; }
+  .lead, .opt > p { color: var(--ink2); margin: 0 0 12px; font-size: 15px; }
+  .opt { margin: 18px 0 36px; }
+  .opt h3 { font-size: 18px; margin: 0 0 4px; }
+  iframe { border: 1px solid var(--line); background: #fff; display: block; width: 1280px; height: 800px; }
+  .state { font-size: 13px; color: var(--ink2); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>ตารางเทียบข้อมูลจากหลายเว็บ</h1>
+  <p class="lead">ทุกกรอบเป็นหน้าจอจริงของโปรแกรมขนาด 1280 × 800 ตัวเลขบนปุ่มกรองนับจากคลังทดสอบ 905 รหัสจริง ส่วนแถวในตารางเป็นตัวอย่าง 14 เรื่อง ปกใช้กรอบว่างแทน</p>
+
+  <h2>ตารางรวมทั้งคลัง อยู่ในหน้าตั้งค่า</h2>
+  <div class="opt"><h3>ตาราง แบบ 1 ดูทีละช่องข้อมูล คอลัมน์ละเว็บ</h3>
+    <p>เลือกช่องข้อมูลที่แถวบน เช่น นักแสดง แล้วเห็นว่าแต่ละเว็บให้อะไรมา อ่านค่าจริงได้ทันทีเหมือน csv</p>
+    <iframe data-v="t1"></iframe><div class="state" data-state></div></div>
+  <div class="opt"><h3>ตาราง แบบ 2 เห็นทุกช่องพร้อมกัน ใช้สีบอก</h3>
+    <p>แต่ละช่องบอกว่าใช้ของเว็บไหนอยู่ และเว็บอื่นให้ตรงกันไหม ไล่หาเรื่องที่มีปัญหาได้เร็วสุด แต่ต้องกดเข้าไปถึงจะเห็นค่า</p>
+    <iframe data-v="t2"></iframe><div class="state" data-state></div></div>
+  <div class="opt"><h3>ตาราง แบบ 3 ทุกช่องทุกเว็บแบบ csv เลื่อนขวาได้</h3>
+    <p>คอลัมน์รหัสตรึงไว้ซ้าย ที่เหลือเรียงเป็นกลุ่มทีละช่องข้อมูล ครบที่สุดแต่ต้องเลื่อนขวายาว</p>
+    <iframe data-v="t3"></iframe><div class="state" data-state></div></div>
+
+  <h2>หน้าต่างเทียบของเรื่องเดียว กดจากแถวในตารางหรือจากปกบนชั้น</h2>
+  <div class="opt"><h3>หน้าต่าง แบบ 1 ตารางเต็ม แถวละช่อง คอลัมน์ละเว็บ</h3>
+    <p>เห็นครบทุกช่องทุกเว็บในหน้าเดียว กดช่องไหนก็เปลี่ยนไปใช้ค่าของเว็บนั้น กดชื่อเว็บเปิดหน้าเว็บที่เก็บไว้</p>
+    <iframe data-v="p1"></iframe><div class="state" data-state></div></div>
+  <div class="opt"><h3>หน้าต่าง แบบ 2 ตารางซ้าย หน้าเว็บที่เก็บไว้ขวา</h3>
+    <p>ดูตารางกับหน้าเว็บต้นทางคู่กันโดยไม่ต้องเปิดหน้าต่างใหม่ กดหัวคอลัมน์สลับเว็บทางขวา แต่ตารางแคบลง</p>
+    <iframe data-v="p2"></iframe><div class="state" data-state></div></div>
+  <div class="opt"><h3>หน้าต่าง แบบ 3 เลือกทีละช่อง ค่าของแต่ละเว็บเรียงลงมา</h3>
+    <p>ช่องข้อมูลอยู่ซ้าย มีป้ายบอกช่องที่เว็บให้ไม่ตรงกัน ทางขวาอ่านข้อความยาวได้เต็ม เหมาะกับไล่แก้ทีละช่อง แต่ไม่เห็นภาพรวม</p>
+    <iframe data-v="p3"></iframe><div class="state" data-state></div></div>
+</div>
+<script type="module">
+  const only = new URLSearchParams(location.search).get("v");
+  for (const o of document.querySelectorAll(".opt")) if (only && o.querySelector("iframe").dataset.v !== only) o.remove();
+  // โหลดทีละกรอบ พร้อมกันหลายกรอบแย่งช่องต่อของเบราว์เซอร์จนหน้าโปรแกรมโหลดไม่ทัน
+  for (const f of document.querySelectorAll("iframe[data-v]")) {
+    await new Promise((ok) => { f.addEventListener("load", ok, { once: true }); f.src = "theme-live-app.html"; });
+    const d = f.contentDocument;
+    for (let i = 0; i < 600 && !d.querySelector("main.main"); i++) await new Promise((r) => setTimeout(r, 100));
+    const { mount } = await import("/docs/mockups/jav-compare-mount.js?ver=" + Date.now());
+    f.parentElement.querySelector("[data-state]").textContent = await mount(d, f.dataset.v);
+    f.dataset.ready = "1";
+  }
+</script>
+</body>
+</html>

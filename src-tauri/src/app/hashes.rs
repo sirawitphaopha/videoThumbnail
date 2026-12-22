@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use md5::Digest as _;
 use serde::{Deserialize, Serialize};
 
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub const ALGOS: [&str; 5] = ["md5", "sha1", "sha256", "crc32", "sha512"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -43,7 +43,7 @@ pub fn compute(
 ) -> Result<Outcome, String> {
     let want = |a: &str| algos.iter().any(|x| x == a);
     let mut f = std::fs::File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
-    let total = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let total = f.metadata().map_or(0, |m| m.len());
     let mut md5 = want("md5").then(md5::Md5::new);
     let mut sha1 = want("sha1").then(sha1::Sha1::new);
     let mut sha256 = want("sha256").then(sha2::Sha256::new);

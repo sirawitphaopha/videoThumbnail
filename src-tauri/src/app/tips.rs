@@ -28,7 +28,7 @@ pub(crate) fn check_json(json: &str) -> Result<(), String> {
     let obj = v.as_object().ok_or("ทะเบียนต้องเป็นรายการรหัสกับกล่อง")?;
     for (id, e) in obj {
         for k in ["page", "where", "w"] {
-            if !e.get(k).is_some_and(|x| x.is_string()) {
+            if !e.get(k).is_some_and(serde_json::Value::is_string) {
                 return Err(format!("กล่อง {id} ไม่มีช่อง {k}"));
             }
         }
@@ -37,11 +37,11 @@ pub(crate) fn check_json(json: &str) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn tips_save(file: String, json: String) -> Result<(), String> {
-    if !valid_name(&file) {
+pub fn tips_save(file: &str, json: &str) -> Result<(), String> {
+    if !valid_name(file) {
         return Err(format!("ชื่อไฟล์ทะเบียน {file} ใช้ไม่ได้"));
     }
-    check_json(&json)?;
+    check_json(json)?;
     let path = tips_dir().join(format!("{file}.json"));
     if !path.is_file() {
         return Err(format!("ไม่เจอไฟล์ทะเบียน {}", path.display()));
@@ -71,8 +71,8 @@ pub(crate) fn check_labels(json: &str) -> Result<(), String> {
 
 /// เขียนชื่อข้อเมนูคลิกขวาทั้งไฟล์กลับ src/lib/ctxLabels.json · หน้าตั้งค่าเมนูคลิกขวา แท็บชื่อข้อ
 #[tauri::command]
-pub fn ctx_labels_save(json: String) -> Result<(), String> {
-    check_labels(&json)?;
+pub fn ctx_labels_save(json: &str) -> Result<(), String> {
+    check_labels(json)?;
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("src")

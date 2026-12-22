@@ -61,7 +61,7 @@ fn hashes(dir: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 fn kind(r: Result<PathBuf, RenameProblem>) -> &'static str {
-    r.err().map(|p| p.kind).unwrap_or("ok")
+    r.err().map_or("ok", |p| p.kind)
 }
 
 #[test]

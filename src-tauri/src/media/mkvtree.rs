@@ -99,9 +99,10 @@ fn parse(r: &mut Reader, start: u64, end: u64, parent: &str, depth: usize) -> (V
         }
         let Some((size, sl)) = r.size() else { break };
         let data = pos + il + sl;
-        let (name, t) = element(id)
-            .map(|(n, t)| (n.to_string(), t))
-            .unwrap_or_else(|| (format!("ไม่รู้จัก 0x{id:X}"), T::B));
+        let (name, t) = element(id).map_or_else(
+            || (format!("ไม่รู้จัก 0x{id:X}"), T::B),
+            |(n, t)| (n.to_string(), t),
+        );
         let mut node = Node {
             name: name.clone(),
             id: format!("0x{id:X}"),
@@ -110,10 +111,7 @@ fn parse(r: &mut Reader, start: u64, end: u64, parent: &str, depth: usize) -> (V
             value: None,
             kids: vec![],
         };
-        let elem_end = size
-            .map(|s| data.saturating_add(s))
-            .unwrap_or(end)
-            .min(r.len);
+        let elem_end = size.map_or(end, |s| data.saturating_add(s)).min(r.len);
         // นับไว้ แต่ไม่แสดงทั้งหมด · ก้อนข้อมูลกับสารบัญกระโดดมีเป็นพัน
         let hide = (name == "Cluster" && clusters >= SHOW_CLUSTERS)
             || (name == "CuePoint" && cues >= SHOW_CUES)

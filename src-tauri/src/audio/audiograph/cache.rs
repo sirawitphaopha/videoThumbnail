@@ -76,7 +76,7 @@ pub(crate) fn prune(dir: &Path, limit: u64) {
     };
     let mut files: Vec<(std::time::SystemTime, u64, std::path::PathBuf)> = rd
         .flatten()
-        .filter(|e| e.path().extension().map(|x| x == "json").unwrap_or(false))
+        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
         .filter_map(|e| {
             let m = e.metadata().ok()?;
             Some((m.modified().ok()?, m.len(), e.path()))
@@ -107,10 +107,10 @@ pub(crate) fn cache_info_in(dir: &Path) -> CacheInfo {
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd
             .flatten()
-            .filter(|e| e.path().extension().map(|x| x == "json").unwrap_or(false))
+            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
         {
             ci.files += 1;
-            ci.bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+            ci.bytes += e.metadata().map_or(0, |m| m.len());
         }
     }
     ci
@@ -135,8 +135,8 @@ impl MemCache {
         Some(o)
     }
     pub(crate) fn insert(&mut self, key: String, o: Arc<Overview>) {
-        self.map.insert(key.clone(), o);
         self.touch(&key);
+        self.map.insert(key, o);
         while self.order.len() > MEM_LIMIT {
             if let Some(old) = self.order.pop_front() {
                 self.map.remove(&old);

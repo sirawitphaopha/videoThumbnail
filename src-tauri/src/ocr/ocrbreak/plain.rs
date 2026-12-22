@@ -221,7 +221,7 @@ pub fn is_dialog(lines: &[String], lang: &str) -> bool {
         }
         if starts_dash(&l0) && l0.ends_with("--") && !l0.ends_with("---") && starts_dash(&l1) {
             let trimmed = l0.trim_end_matches('-').trim_end();
-            if trimmed.chars().last().is_some_and(|c| c.is_alphanumeric()) {
+            if trimmed.chars().last().is_some_and(char::is_alphanumeric) {
                 return true;
             }
         }

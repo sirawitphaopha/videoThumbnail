@@ -70,7 +70,7 @@ pub async fn movie_frame(
                 continue;
             };
             let enough = jpg.len() >= FRAME_MIN_BYTES;
-            if best.as_ref().map(|b| jpg.len() > b.len()).unwrap_or(true) {
+            if best.as_ref().is_none_or(|b| jpg.len() > b.len()) {
                 best = Some(jpg);
             }
             if enough {

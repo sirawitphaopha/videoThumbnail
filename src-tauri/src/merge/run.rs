@@ -22,21 +22,20 @@ pub struct Produced {
 }
 
 /// ทำไฟล์ใหม่ลง partial แล้วตรวจ · ไม่แตะไฟล์เดิม ไม่ย้ายอะไร (ส่วนที่ใช้ได้ในเทสโดยไม่ต้องเปิดโปรแกรม)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
-pub fn produce(
-    tools: &Path,
-    work: &Path,
+pub(crate) fn produce(
+    job: &ConvJob,
     req: &MergeReq,
     new_covers: &HashMap<String, (Vec<u8>, String)>,
     partial: &Path,
-    stop: &dyn Fn() -> bool,
-    emit: crate::merge::convaudio::EmitFn<'_>,
     notes: &mut Vec<String>,
-    untouched: &str,
 ) -> Result<Produced, ApplyProblem> {
+    let ConvJob {
+        tools,
+        work,
+        stop,
+        emit,
+        untouched,
+    } = *job;
     let movie = Path::new(&req.movie);
     let mk = mkv_json(tools, movie)
         .map_err(|e| fail("badsource", "อ่านไฟล์หนังไม่ได้", vec![e, untouched.into()]))?;
@@ -61,19 +60,7 @@ pub fn produce(
     }
 
     // แปลงชนิดเสียงก่อนรวม (ช่วงที่นานสุด) · แยกไป convaudio.rs ตอนแตะงานรวมรอบ AUDIT 2026-12-12 ข้อ 52 (produce ยาวเกิน 200 บรรทัด)
-    tracks = convert_audio(
-        &ConvJob {
-            tools,
-            work,
-            stop,
-            emit,
-            untouched,
-        },
-        tracks,
-        movie_duration,
-        notes,
-        &mut guards,
-    )?;
+    tracks = convert_audio(job, tracks, movie_duration, notes, &mut guards)?;
 
     // รูปปกใหม่เขียนลงโฟลเดอร์ชั่วคราว
     let covers = write_new_covers(work, req, new_covers, &mut guards, untouched)?;

@@ -51,7 +51,10 @@ fn dict_from_yml() {
 
 #[test]
 fn ctc_collapses_repeats_and_blanks() {
-    let chars: Vec<String> = ["", "a", "b", " "].iter().map(|s| s.to_string()).collect();
+    let chars: Vec<String> = ["", "a", "b", " "]
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     // ช่วง: a a blank a b blank → "aab"
     let rows = [
         [0.1, 0.8, 0.05, 0.05],
@@ -145,7 +148,7 @@ fn acca_accuracy() {
         .unwrap()
         .lines()
         .filter(|l| !l.trim().is_empty())
-        .map(|l| l.split_once('\t').map(|(_, t)| t).unwrap_or(l).to_string())
+        .map(|l| l.split_once('\t').map_or(l, |(_, t)| t).to_string())
         .collect();
     let norm = |s: &str| {
         s.replace("<i>", "")
@@ -378,4 +381,75 @@ fn thai_test_sub() {
     );
     assert!(shape.is_empty(), "ไทยผิดเกินวรรณยุกต์ {shape:?}");
     assert!(shows.len() - bad.len() >= 11, "ไทยถูกทั้งภาพน้อยลง {bad:?}");
+}
+
+/// อ่านซ้ำแบบขาวเฉพาะภาพที่มีสี · ซับขาวดำเทาอ่านรอบเดียวเหมือนเดิม ตัวขาวขอบน้ำเงินไม่ลองเพราะขอบกลืนกับตัวหนังสือ (BUGS ข้อ 983.1)
+#[test]
+fn whiten_only_when_it_can_help() {
+    // ครึ่งซ้ายเป็นตัวหนังสือ ครึ่งขวาเป็นขอบ
+    let pic = |text: [u8; 3], edge: [u8; 3]| {
+        RgbaImage::from_fn(20, 10, |x, _| {
+            let [r, g, b] = if x < 10 { text } else { edge };
+            Rgba([r, g, b, 255])
+        })
+    };
+    let (white, black) = ([255; 3], [0; 3]);
+    assert!(!whiten_helps(&pic(white, black)));
+    assert!(!whiten_helps(&pic([190; 3], [40; 3])));
+    assert!(!whiten_helps(&RgbaImage::new(20, 10)));
+    assert!(whiten_helps(&pic([255, 255, 0], black)));
+    assert!(whiten_helps(&pic(white, [200, 0, 0])));
+    assert!(!whiten_helps(&pic(white, [0, 0, 255])));
+    let w = whiten(&pic([255, 215, 0], [0, 0, 90]));
+    assert_eq!(
+        (w.get_pixel(0, 0).0, w.get_pixel(19, 0).0),
+        ([255; 4], [90, 90, 90, 255])
+    );
+}
+
+/// ซับไทยขาวขอบแดง 24 ประโยค อ่านสองแบบแล้วต้องถูกมากกว่าอ่านแบบเดิมอย่างเดียว และไม่มีประโยคไหนที่เดิมถูกแล้วกลายเป็นผิด
+/// วัดกว้างตอนเลือกเกณฑ์ 24 ประโยค 11 สี 3 ขนาด ถูก 589 → 606 จาก 792 ภาพ (BUGS ข้อ 983.1)
+#[test]
+fn colored_thai_reads_better_with_white_retry() {
+    let tools = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools");
+    if !ocr_dir().exists() || !Path::new("C:/Windows/Fonts/LeelawUI.ttf").exists() {
+        eprintln!("ข้าม ยังไม่มีโมเดล PaddleOCR หรือฟอนต์ Leelawadee UI");
+        return;
+    }
+    let work = std::env::temp_dir().join(format!("ms-white-retry-{}", std::process::id()));
+    std::fs::create_dir_all(&work).unwrap();
+    let o = PaddleOpts {
+        lang: "th".into(),
+        ..Default::default()
+    };
+    let rec = rec_for(&ocr_dir(), "th", &o.size).unwrap();
+    let says = "สวัสดีครับ ผู้ใหญ่บ้านอยู่ไหม|เดี๋ยวก่อน อย่าเพิ่งไป|ฉันไม่รู้เรื่องอะไรเลย|พรุ่งนี้เช้าเจอกันที่สถานี|ขอบคุณมากนะคะ|เธอโกหกฉันมาตลอด|ปล่อยเขาไปเดี๋ยวนี้|ทำไมไม่บอกกันก่อน|นายจะทำอะไรของนาย|เราไม่มีเวลาแล้ว|ช่วยด้วย มีคนตกน้ำ|พ่อกับแม่รออยู่ที่บ้าน|อย่ามายุ่งกับฉัน|คืนนี้ฝนจะตกหนัก|เรื่องนี้เกิดขึ้นเมื่อสิบปีก่อน|ใครเป็นคนฆ่าเขา|ตำรวจกำลังมา รีบหนีเร็ว|ฉันรักเธอนะ|กินข้าวหรือยัง|หมอบอกว่าเขาจะไม่รอด|ประตูถูกล็อกจากข้างนอก|เขาหายไปตั้งแต่เมื่อวาน|นี่คือโอกาสสุดท้าย|วางปืนลงเดี๋ยวนี้";
+    let (mut plain, mut both) = (0, 0);
+    for text in says.split('|') {
+        let ass = format!(
+            "[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Leelawadee UI,58,&H00FFFFFF,&H00FFFFFF,&H000000C8,&H00000000,0,0,0,0,100,100,0,0,1,3,0,2,20,20,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{text}\n"
+        );
+        let doc = crate::subtitle::subdoc::parse_doc(ass.as_bytes(), "ass", None);
+        let png = crate::subtitle::subshot::overlay_png(&crate::subtitle::subshot::SubPaint {
+            tools: &tools,
+            work: &work,
+            doc: &doc,
+            fonts: None,
+            t_ms: 1000.0,
+            size: crate::subtitle::subshot::Canvas::same(1920, 1080),
+        })
+        .unwrap();
+        let img = image::load_from_memory(&png).unwrap().to_rgba8();
+        let img = crate::ocr::ocrprep::crop_transparent(&img).0;
+        let right = |s: &str| s.replace(' ', "") == text.replace(' ', "");
+        let line = &crate::ocr::ocrprep::split_lines(&img)[0].img;
+        let old = right(&rec.line(line).unwrap().text);
+        let new = right(&read_text(&ocr_dir(), &img, &o).unwrap().0);
+        assert!(new || !old, "{text} เดิมอ่านถูก อ่านสองแบบแล้วผิด");
+        plain += usize::from(old);
+        both += usize::from(new);
+    }
+    eprintln!("ขาวขอบแดงถูก {plain} → {both} จาก 24 ประโยค");
+    assert!(both > plain, "อ่านสองแบบไม่ได้ช่วย {plain} → {both}");
+    let _ = std::fs::remove_dir_all(&work);
 }

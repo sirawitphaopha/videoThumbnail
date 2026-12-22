@@ -131,7 +131,7 @@ pub fn start(app: &AppHandle) {
     let a = app.clone();
     if let Err(e) = std::thread::Builder::new()
         .name("watch-folders".into())
-        .spawn(move || worker(a, rx))
+        .spawn(move || worker(&a, &rx))
     {
         note("เฝ้าโฟลเดอร์หนังไม่ได้", &e.to_string());
         return;
@@ -281,7 +281,7 @@ pub(crate) fn videos_in(dir: &Path, limit: usize, originals: &str, out: &mut Vec
     }
 }
 
-fn worker(app: AppHandle, rx: Receiver<Ev>) {
+fn worker(app: &AppHandle, rx: &Receiver<Ev>) {
     let mut pending: HashMap<PathBuf, Pending> = HashMap::new();
     let mut last_retry = Instant::now();
     loop {
@@ -313,9 +313,9 @@ fn worker(app: AppHandle, rx: Receiver<Ev>) {
         {
             last_retry = Instant::now();
             if REBUILD.swap(false, Ordering::SeqCst) {
-                refresh(&app)
+                refresh(app)
             } else {
-                retry_failed(&app)
+                retry_failed(app)
             }
         }
         if pending.is_empty() {

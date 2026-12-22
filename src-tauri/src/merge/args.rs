@@ -193,7 +193,7 @@ pub fn mkv_args(
         let atts: &[u64] = if fi == 0 {
             movie_atts
         } else {
-            other_atts.get(src).map(|v| v.as_slice()).unwrap_or(&[])
+            other_atts.get(src).map_or(&[], Vec::as_slice)
         };
         if atts.is_empty() {
             a.push("--no-attachments".into());
@@ -201,7 +201,7 @@ pub fn mkv_args(
             a.push("--attachments".into());
             a.push(
                 atts.iter()
-                    .map(|i| i.to_string())
+                    .map(ToString::to_string)
                     .collect::<Vec<_>>()
                     .join(",")
                     .into(),

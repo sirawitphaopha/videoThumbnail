@@ -85,11 +85,11 @@ pub fn overview(
     let Some(run) = decode(
         tools,
         path,
-        track.index,
-        ch,
-        None,
-        None,
-        false,
+        &Cut {
+            track: track.index,
+            ch,
+            ..Default::default()
+        },
         &mut feed,
         stop,
     )?
@@ -136,7 +136,7 @@ pub fn overview(
         })
         .collect();
     let mut prev = loud.iter().copied().find(|v| !v.is_nan()).unwrap_or(-70.0);
-    for v in loud.iter_mut() {
+    for v in &mut loud {
         if v.is_nan() { *v = prev } else { prev = *v }
     }
     Ok(Some(Overview {

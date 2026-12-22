@@ -1,10 +1,12 @@
 /* ตัวแปลงชื่อนักแสดงจากคำอ่านคานะเป็นอักษรโรมัน เลือกรุ่นได้ในหน้าตั้งค่า (BUGS ข้อ 954 พี่กัน "เอาเข้าเดี๋ยวนี้ ทั้ง TS rust ทั้งสี่รุ่น มีปุ่มเลือกที่ตั้งค่า")
    ฝั่ง TS สี่รุ่นอยู่ไฟล์นี้ ฝั่ง Rust สี่รุ่นอยู่ src-tauri/src/app/javmeta/namekit/ ตัวดึงเรียกเองตอนจัดชื่อ (names.rs)
    รุ่น 1 ตัวเดิมที่ commit 96a4a0b (kanaV1.ts ล็อกไว้) · รุ่น 2 kana.ts ปัจจุบัน แก้ 5 ข้อจากคลังทดสอบ
-   รุ่น 3 รุ่น 2 ต่อชื่อจากตาราง Javinizer เป็นคำใบ้ · รุ่น 4 ชื่อโรมันจากประวัติ minnano-av ที่บันทึกไว้ ไม่มีประวัติใช้รุ่น 3
+   รุ่น 3 รุ่น 2 ต่อชื่อจากตาราง Javinizer เป็นคำใบ้ · รุ่น 4 ชื่อโรมันจากประวัติ minnano-av ที่อ่านตรงกับคานะ ไม่มีหรือไม่ตรงใช้รุ่น 3
+   เว็บไม่ให้คานะ ทุกรุ่นใช้คานะจากประวัติ minnano-av ของคันจิเดียวกัน (BUGS ข้อ 985.1) · ชื่อเก่าในวงเล็บ ฝั่ง Rust ตัดไปเป็นชื่ออื่นก่อนแล้ว (names_old.rs)
    รายงานเทียบรุ่น test-media/ผลลอง-720/ทั้งคลัง/ตัวแปลง/รายงาน-ตัวแปลงแต่ละรุ่น.md · docs/REPORT-2026-12-21-ตัวแปลงชื่อ-Rust.md */
 import type { Actress, ActressProfile } from "./api";
-import { nameReading } from "./kana";
+import { bareKanji } from "./actressPeople";
+import { kanaToHepburn, looseRomaji, nameReading } from "./kana";
 import { englishReading } from "./kanaV1";
 
 /** รุ่นที่เลือกได้ ts1 ถึง ts4 ฝั่งหน้าจอ · rs1 ถึง rs4 ฝั่ง Rust */
@@ -47,28 +49,44 @@ function javinizer(): Promise<Map<string, string>> {
   return jv;
 }
 
-/** ชื่อโรมันของคนนี้จากประวัติ minnano-av · ชื่อในบันทึกชื่อที่คานะตรงก่อน แล้วชื่อโรมันของประวัติ */
-function fromProfile(a: Actress, profiles: Record<string, ActressProfile>): string {
-  const kana = hira(noSpace(a.kana ?? ""));
-  const p = Object.values(profiles).find((x) => x.kanji && x.kanji === a.kanji);
-  if (!p) return "";
-  const note = (p.aliasNotes ?? []).find((n) => n.roman && hira(noSpace(n.kana ?? "")) === kana);
-  return (note?.roman || p.roman || "").trim();
+type Reading = { kana: string; roman: string };
+const kanaKey = (s: string) => hira(noSpace(s));
+
+/** คำอ่านกับชื่อโรมันของคนนี้จากประวัติ minnano-av · ชื่อที่คานะตรงก่อน แล้วชื่อหลักของประวัติ แล้วชื่ออื่นที่คันจิตรง */
+function fromProfile(a: Actress, profiles: Record<string, ActressProfile>): Reading | null {
+  const k = bareKanji(a.kanji);
+  if (!k) return null;
+  const all = Object.values(profiles);
+  const notes = (p: ActressProfile) => p.aliasNotes ?? [];
+  const main = all.find((x) => bareKanji(x.kanji) === k);
+  const p = main ?? all.find((x) => notes(x).some((n) => bareKanji(n.name) === k));
+  if (!p) return null;
+  const kana = kanaKey(a.kana ?? "");
+  return (
+    notes(p).find((n) => n.roman && kana && kanaKey(n.kana) === kana) ??
+    main ??
+    notes(p).find((n) => bareKanji(n.name) === k) ??
+    null
+  );
 }
+
+/** ชื่อโรมันอ่านตรงกับคานะและเรียงนามสกุลก่อนไหม · มินนาโนพิมพ์ผิดหรือสลับลำดับบางคน Ksaragi Yuno ของ きさらぎゆの (BUGS ข้อ 985.1) */
+const readsAs = (kana: string, roman: string) => looseRomaji(kanaToHepburn(kana)) === looseRomaji(roman);
 
 /** แปลงชื่อหนึ่งคนตามรุ่นฝั่ง TS · ไม่มีคานะหรือแปลงไม่ได้ได้สตริงว่าง */
 export async function readTs(ver: number, a: Actress, profiles: Record<string, ActressProfile> = {}): Promise<string> {
-  const kana = (a.kana ?? "").trim();
-  const hints = [a.romaji, a.name, ...(a.aliases ?? [])].filter((x) => x && isLatin(x));
-  if (ver >= 4) {
-    const got = fromProfile(a, profiles);
-    if (got) return got;
-  }
+  const web = fromProfile(a, profiles);
+  const roman = web?.roman.trim() ?? "";
+  // ชื่อฝรั่งเขียนคาตาคานะคั่นจุด ジューン・ラブジョイ แปลงกลับจากคานะไม่ได้ ใช้ชื่อที่เว็บเขียน
+  if (a.kanji.includes("・")) return ver >= 4 ? roman : "";
+  const kana = (a.kana ?? "").trim() || (web?.kana.trim() ?? "");
   if (!kana) return "";
+  if (ver >= 4 && roman && readsAs(kana, roman)) return roman;
+  const hints = [a.romaji, a.name, ...(a.aliases ?? [])].filter((x) => x && isLatin(x));
   if (ver === 1) return englishReading(kana, ...hints);
   if (ver >= 3) {
     const by = await javinizer();
-    const j = by.get(a.kanji) ?? by.get(hira(noSpace(kana)));
+    const j = by.get(a.kanji) ?? by.get(kanaKey(kana));
     if (j) hints.push(j);
   }
   return nameReading(kana, a.kanji, hints);
@@ -82,7 +100,7 @@ export async function applyNameReader(
 ): Promise<Actress[]> {
   if (!reader.startsWith("ts")) return list;
   const ver = Number(reader.slice(2));
-  const profiles = ver >= 4 && loadProfiles ? await loadProfiles().catch(() => ({})) : {};
+  const profiles = loadProfiles ? await loadProfiles().catch(() => ({})) : {};
   return Promise.all(
     list.map(async (a) => {
       const r = await readTs(ver, a, profiles);

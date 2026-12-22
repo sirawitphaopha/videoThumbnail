@@ -1,9 +1,5 @@
 //! ซับข้อความ รหัสอักษร แยกบรรทัด SRT VTT ASS ดึงซับจากไฟล์ และภาพหนังหนึ่งภาพ
 //! แยกจาก subs/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 // ---------------------------------------------------------------- แยกบรรทัด
@@ -44,7 +40,7 @@ fn clean(t: &str) -> String {
         }
     }
     out.lines()
-        .map(|l| l.trim_end())
+        .map(str::trim_end)
         .collect::<Vec<_>>()
         .join("\n")
         .trim()
@@ -281,7 +277,7 @@ pub fn bytes_of(
         let o = run_tool_timeout(tools, "mkvextract", &args, Duration::from_secs(600))?;
         let b = std::fs::read(&out);
         let _ = std::fs::remove_file(&out);
-        if !tool_succeeded("mkvextract", &o.status) || b.is_err() {
+        let Some(b) = b.ok().filter(|_| tool_succeeded("mkvextract", &o.status)) else {
             return Err(format!(
                 "ดึงซับจากหนังไม่ได้  {}",
                 String::from_utf8_lossy(&o.stdout)
@@ -289,8 +285,8 @@ pub fn bytes_of(
                     .rfind(|l| l.contains("Error"))
                     .unwrap_or("")
             ));
-        }
-        b.unwrap()
+        };
+        b
     } else {
         let args: Vec<OsString> = vec![
             "-v".into(),

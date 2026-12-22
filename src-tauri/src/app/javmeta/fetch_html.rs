@@ -107,7 +107,7 @@ pub(super) fn extract_anchors(html: &str, only_class: Option<&str>) -> Vec<Strin
 
 pub(super) fn norm_code(s: &str) -> String {
     s.chars()
-        .filter(|c| c.is_ascii_alphanumeric())
+        .filter(char::is_ascii_alphanumeric)
         .map(|c| c.to_ascii_uppercase())
         .collect()
 }

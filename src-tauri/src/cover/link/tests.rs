@@ -1549,7 +1549,7 @@ fn replace_own_moves_old_out_of_folder() {
     assert_eq!(fs::read(&target).unwrap(), b"new");
     let left: Vec<_> = fs::read_dir(&dir)
         .unwrap()
-        .filter_map(|e| e.ok())
+        .filter_map(Result::ok)
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
     assert_eq!(

@@ -28,16 +28,13 @@ fn rgba(png: &[u8]) -> Vec<u8> {
 /// สีที่เจอมากที่สุดของจุดที่ทึบเต็มที่และไม่ใช่สีพื้นหรือเงา
 fn top(px: &[u8], skip: [u8; 3]) -> [u8; 3] {
     let mut m: std::collections::HashMap<[u8; 3], u32> = std::collections::HashMap::new();
-    for p in px.as_chunks::<4>().0.iter() {
+    for p in px.as_chunks::<4>().0 {
         let c = [p[0], p[1], p[2]];
         if p[3] == 255 && c != skip && c.iter().map(|&v| v as u32).sum::<u32>() > 200 {
             *m.entry(c).or_insert(0) += 1;
         }
     }
-    m.into_iter()
-        .max_by_key(|x| x.1)
-        .map(|x| x.0)
-        .unwrap_or([0, 0, 0])
+    m.into_iter().max_by_key(|x| x.1).map_or([0, 0, 0], |x| x.0)
 }
 fn near(a: [u8; 3], b: [u8; 3], tol: i32) -> bool {
     (0..3).all(|k| (a[k] as i32 - b[k] as i32).abs() <= tol)
@@ -49,17 +46,19 @@ fn near(a: [u8; 3], b: [u8; 3], tol: i32) -> bool {
 fn overlay_exact_color_and_half_alpha() {
     let dir = tmpd("ov");
     let px = rgba(
-        &overlay_png(
-            &tools(),
-            &dir,
-            &yellow("TV.709"),
-            None,
-            1000.0,
-            1280,
-            720,
-            1280,
-            720,
-        )
+        &overlay_png(&SubPaint {
+            tools: &tools(),
+            work: &dir,
+            doc: &yellow("TV.709"),
+            fonts: None,
+            t_ms: 1000.0,
+            size: Canvas {
+                w: 1280,
+                h: 720,
+                ow: 1280,
+                oh: 720,
+            },
+        })
         .unwrap(),
     );
     let got = top(&px, [0, 0, 0]);
@@ -68,7 +67,7 @@ fn overlay_exact_color_and_half_alpha() {
         "สีตัวหนังสือได้ {got:?} ต้อง 255,215,0"
     );
     let mut m: std::collections::HashMap<u8, u32> = std::collections::HashMap::new();
-    for p in px.as_chunks::<4>().0.iter() {
+    for p in px.as_chunks::<4>().0 {
         if p[3] > 0 && p[3] < 255 && p[0] < 8 && p[1] < 8 && p[2] < 8 {
             *m.entry(p[3]).or_insert(0) += 1;
         }
@@ -88,17 +87,19 @@ fn overlay_tv601_on_hd_like_player() {
     let want = crate::subtitle::pgs::mangle601([255, 215, 0]);
     for m in ["TV.601", ""] {
         let px = rgba(
-            &overlay_png(
-                &tools(),
-                &dir,
-                &yellow(m),
-                None,
-                1000.0,
-                1280,
-                720,
-                1280,
-                720,
-            )
+            &overlay_png(&SubPaint {
+                tools: &tools(),
+                work: &dir,
+                doc: &yellow(m),
+                fonts: None,
+                t_ms: 1000.0,
+                size: Canvas {
+                    w: 1280,
+                    h: 720,
+                    ow: 1280,
+                    oh: 720,
+                },
+            })
             .unwrap(),
         );
         let got = top(&px, [0, 0, 0]);
@@ -120,16 +121,20 @@ fn subs_on_image_exact_color() {
         .unwrap();
     let px = rgba(
         &subs_on_png(
-            &tools(),
-            &dir,
-            &yellow("TV.709"),
+            &SubPaint {
+                tools: &tools(),
+                work: &dir,
+                doc: &yellow("TV.709"),
+                fonts: None,
+                t_ms: 1000.0,
+                size: Canvas {
+                    w: 1280,
+                    h: 720,
+                    ow: 1280,
+                    oh: 720,
+                },
+            },
             base.get_ref(),
-            None,
-            1000.0,
-            1280,
-            720,
-            1280,
-            720,
         )
         .unwrap(),
     );
@@ -139,7 +144,7 @@ fn subs_on_image_exact_color() {
         "สีตัวหนังสือบนภาพได้ {got:?} ต้อง 255,215,0"
     );
     let mut m: std::collections::HashMap<u8, u32> = std::collections::HashMap::new();
-    for p in px.as_chunks::<4>().0.iter() {
+    for p in px.as_chunks::<4>().0 {
         if p[0] == p[1] && p[1] == p[2] && p[0] > 20 && p[0] < 80 {
             *m.entry(p[0]).or_insert(0) += 1;
         }
@@ -168,17 +173,19 @@ fn time_uses_microsecond_base() {
     let dir = tmpd("time");
     let has = |t: f64| {
         rgba(
-            &overlay_png(
-                &tools(),
-                &dir,
-                &yellow("TV.709"),
-                None,
-                t,
-                640,
-                360,
-                1280,
-                720,
-            )
+            &overlay_png(&SubPaint {
+                tools: &tools(),
+                work: &dir,
+                doc: &yellow("TV.709"),
+                fonts: None,
+                t_ms: t,
+                size: Canvas {
+                    w: 640,
+                    h: 360,
+                    ow: 1280,
+                    oh: 720,
+                },
+            })
             .unwrap(),
         )
         .as_chunks::<4>()

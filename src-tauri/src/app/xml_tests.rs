@@ -1,8 +1,8 @@
 //! เทสตัวอ่าน XML กลาง (BUGS ข้อ 313.2) · ตัวอ่านที่เขียนเองก่อนเปลี่ยนเป็น crate quick-xml เก็บไว้ข้างล่างเป็นตัวเทียบ
 //! เทียบผลกับไฟล์รายการคำของ Subtitle Edit ที่แนบมาทุกไฟล์ (tools/ocr/Dictionaries) ต้องได้ของเดียวกันทุกคำ
-#![allow(clippy::unwrap_used, reason = "เทส")]
 use super::*;
 use crate::subtitle::imgconv::{BdnEvent, parse_bdn};
+use std::fmt::Write as _;
 use std::path::Path;
 
 // ---------------------------------------------------------------- ตัวเดิม ocr/ocrfix_words.rs
@@ -135,10 +135,9 @@ fn old_bdn_attr(tag: &str, k: &str) -> Option<String> {
 
 /// อ่าน BDN XML ที่ BDSup2Sub++ เขียน · ขนาดจอจาก VideoFormat · เวลา HH:MM:SS:FF คิดด้วย FrameRate
 fn old_parse_bdn(xml: &str) -> ((u32, u32), Vec<BdnEvent>) {
-    let fmt = xml
-        .find("<Format")
-        .map(|i| &xml[i..xml[i..].find('>').map_or(xml.len(), |j| i + j)])
-        .unwrap_or("");
+    let fmt = xml.find("<Format").map_or("", |i| {
+        &xml[i..xml[i..].find('>').map_or(xml.len(), |j| i + j)]
+    });
     let canvas = match old_bdn_attr(fmt, "VideoFormat")
         .unwrap_or_default()
         .to_ascii_lowercase()
@@ -243,7 +242,7 @@ fn plain_section(doc: &str, sec: &str) -> String {
     while let Some(a) = rest.find(&open) {
         let Some(gt) = rest[a..].find('>') else { break };
         out.push_str(&rest[..a]);
-        out.push_str(&format!("<{sec}>"));
+        let _ = write!(out, "<{sec}>");
         rest = &rest[a + gt + 1..];
     }
     out.push_str(rest);

@@ -130,8 +130,8 @@ pub(crate) fn photo_ext(src: &Path) -> String {
 #[tauri::command]
 pub fn jav_save_actress_photo(
     app: AppHandle,
-    name: String,
-    src_path: String,
+    name: &str,
+    src_path: &str,
 ) -> Result<String, String> {
     if name.trim().is_empty() {
         return Err("ยังไม่มีชื่อนักแสดง".into());
@@ -139,12 +139,11 @@ pub fn jav_save_actress_photo(
     let dir = cache_dir(&app)?.join("actresses");
     fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์รูปนักแสดงไม่ได้ {e}"))?;
     let src = Path::new(&src_path);
-    let key = photo_key(&name);
+    let key = photo_key(name);
     // รูปละไฟล์ เก็บได้หลายรูปต่อคน ไม่ลบรูปเดิม (BUGS ข้อ 584.50 พี่กัน "รูปนักแสดงสามารถเพิ่มกี่รูปก็ได้" · เดิมไฟล์เดียวต่อคน ลบนามสกุลอื่นทิ้ง)
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_millis());
     let dest = dir.join(format!(
         "{key}{}crop-{stamp}.{}",
         super::actress_photos::SEP,
@@ -158,6 +157,6 @@ pub fn jav_save_actress_photo(
     if !same {
         fs::copy(src, &dest).map_err(|e| format!("บันทึกรูปนักแสดงไม่ได้ {e}"))?;
     }
-    actlog::note("บันทึกรูปนักแสดง", &name);
+    actlog::note("บันทึกรูปนักแสดง", name);
     Ok(dest.to_string_lossy().to_string())
 }

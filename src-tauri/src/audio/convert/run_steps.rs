@@ -254,7 +254,7 @@ pub(super) type MetaOut = (
     usize,
     bool,
     PathBuf,
-    Option<(TempFile, crate::app::inflight::Tracked)>,
+    Option<(TempFile, Option<crate::app::inflight::Tracked>)>,
 );
 
 /// ใส่ข้อมูลเพลงกับรูปปก · FLAC MP3 M4A ให้ ffmpeg คัดลอกเสียงพร้อมข้อมูล · Opus ใส่ไปตอนแปลงแล้ว · WavPack APE TAK เขียนแท็ก APEv2 เอง
@@ -283,7 +283,7 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
         ));
         _g3 = Some((
             scopeguard(p2.clone()),
-            crate::app::inflight::track(&p2, None, crate::app::inflight::Kind::Temp),
+            crate::app::inflight::track(&p2, None, crate::app::inflight::Kind::Temp).ok(),
         ));
         let cover_fits = f
             .cover

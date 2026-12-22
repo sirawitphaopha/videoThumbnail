@@ -1,6 +1,7 @@
 //! วาดซับเป็นภาพด้วย ffmpeg (แบ่งจาก mod.rs BUGS ข้อ 850)
 
 use super::*;
+use crate::subtitle::subshot::Canvas;
 
 /// ffmpeg หนึ่งรอบ วาดซับที่เวลาที่ส่งมา · หนึ่งภาพได้สองภาพซ้อนบนล่าง คือซับบนพื้นดำทึบกับบนพื้นขาวทึบ (RGB) อ่านด้วย read_frame
 /// ไม่ใช้โหมดพื้นโปร่งใสของตัวกรอง subtitles (alpha=1) เพราะคิดความโปร่งใสของสีโปร่งแสงผิด คูณซ้ำสองรอบ
@@ -15,26 +16,19 @@ pub(super) fn spawn_batch(
     times: &[i64],
 ) -> Result<(Child, ChildStdout), String> {
     let us: Vec<i64> = times.iter().map(|t| t * 1000).collect();
-    spawn_pair(tools, sub, fonts, w, h, w, h, &us)
+    spawn_pair(tools, sub, fonts, Canvas::same(w, h), &us)
 }
 
 /// แบบเดียวกับ spawn_batch แต่วาดที่ขนาด w × h โดยบอก libass ว่าหนังจริงขนาด ow × oh (เส้นขอบกับเงาตอน ScaledBorderAndShadow ไม่ใช่ yes)
 /// และเวลาเป็นไมโครวินาที · ภาพนิ่งของหน้าแก้ซับใช้ตัวนี้ด้วย (subshot.rs BUGS ข้อ 124)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 pub(crate) fn spawn_pair(
     tools: &Path,
     sub: &Path,
     fonts: Option<&Path>,
-    w: u32,
-    h: u32,
-    ow: u32,
-    oh: u32,
-    times_us: &[i64],
+    size: Canvas,
+    times: &[i64],
 ) -> Result<(Child, ChildStdout), String> {
-    let times = times_us;
+    let Canvas { w, h, ow, oh } = size;
     // เวลาของภาพที่ N เป็นไมโครวินาที ผลรวม T × (N เท่ากับ i) · หน่วยเวลา AVTB ไม่ปัดเป็นวินาที (ภาพแหล่ง 1 ภาพต่อวินาทีปัด 4.5 วินาทีเป็น 4 บรรทัดที่เริ่ม 4.1 หาย)
     let expr = times
         .iter()

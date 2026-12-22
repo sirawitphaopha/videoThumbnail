@@ -14,7 +14,6 @@ pub enum PartKind {
 #[derive(Clone, Debug)]
 pub struct Part {
     pub kind: PartKind,
-    pub index: usize,
     pub word: String,
     pub fixed: String,
     pub ok: Option<bool>,
@@ -26,7 +25,6 @@ pub struct Part {
 /// ผลแก้หนึ่งบรรทัด · ตาม OcrFixLineResult
 #[derive(Clone, Debug, Default)]
 pub struct LineFix {
-    pub line: usize,
     pub parts: Vec<Part>,
     pub replacement: Option<(String, String)>,
 }

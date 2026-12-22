@@ -35,7 +35,7 @@ pub fn encoders_open_dir(app: tauri::AppHandle) -> Result<String, String> {
 #[tauri::command]
 pub fn encode_preview(
     mut spec: EncodeSpec,
-    src_name: String,
+    src_name: &str,
     stream: u64,
     channels: Option<u32>,
     bits: Option<u32>,
@@ -43,5 +43,5 @@ pub fn encode_preview(
 ) -> Result<Plan, String> {
     spec.src_rate = rate;
     let out = format!("เสียง {}.{}", stream, spec.ext());
-    build(&spec, &src_name, stream, &out, channels, bits)
+    build(&spec, src_name, stream, &out, channels, bits)
 }

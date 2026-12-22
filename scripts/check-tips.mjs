@@ -131,7 +131,7 @@ check(
 );
 check(
   "คำสั่งเขียนทะเบียนรับชื่อไฟล์ปลอดภัย ตรวจทะเบียนก่อนเขียน เขียนไฟล์ชั่วคราวแล้วสลับ",
-  /fn valid_name/.test(tipsRs) && /check_json\(&json\)\?/.test(tipsRs) && /std::fs::rename\(&tmp, &path\)/.test(tipsRs),
+  /fn valid_name/.test(tipsRs) && /check_json\(json\)\?/.test(tipsRs) && /std::fs::rename\(&tmp, &path\)/.test(tipsRs),
 );
 const ib = rd("src/components/InfoTip.tsx"),
   st = rd("src/pages/settings/tips/SetTips.tsx");

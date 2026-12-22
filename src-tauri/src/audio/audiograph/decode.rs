@@ -1,9 +1,5 @@
 //! กราฟเสียง ถอดเสียงด้วย ffmpeg เป็นตัวเลขทีละช่อง
 //! แยกจาก audiograph/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 use crate::app::lock::LockExt;
 
@@ -29,22 +25,35 @@ fn after_num(l: &str, key: &str) -> Option<f64> {
     s.parse().ok()
 }
 
+/// ส่วนของแทร็กที่จะถอด
+#[derive(Default)]
+pub(crate) struct Cut {
+    pub(crate) track: usize,
+    /// จำนวนช่องเสียง
+    pub(crate) ch: usize,
+    /// วินาทีที่เริ่ม ไม่ใส่คือต้นไฟล์
+    pub(crate) start: Option<f64>,
+    /// ความยาวเป็นวินาที ไม่ใส่คือจนจบ
+    pub(crate) len: Option<f64>,
+    /// ให้ ffmpeg วัดความดังด้วย
+    pub(crate) loudness: bool,
+}
+
 /// เปิด ffmpeg ถอดแทร็ก แล้วป้อนตัวเลขทีละเฟรม (ทุกช่องของเวลาเดียวกัน) · stop คืน true = หยุด · คืน None ถ้าโดนหยุด
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 pub(crate) fn decode(
     tools: &Path,
     path: &Path,
-    track: usize,
-    ch: usize,
-    start: Option<f64>,
-    len: Option<f64>,
-    loudness: bool,
+    cut: &Cut,
     feed: &mut dyn FnMut(&[f32]),
     stop: &dyn Fn() -> bool,
 ) -> Result<Option<Run>, String> {
+    let Cut {
+        track,
+        ch,
+        start,
+        len,
+        loudness,
+    } = *cut;
     let mut args: Vec<OsString> = vec![
         "-nostdin".into(),
         "-hide_banner".into(),
@@ -95,7 +104,7 @@ pub(crate) fn decode(
         .spawn()
         .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
-    let err = child.stderr.take().unwrap();
+    let err = child.stderr.take().ok_or("อ่านผลของ ffmpeg ไม่ได้")?;
     let state = Arc::new(Mutex::new(Run {
         tail: Vec::new(),
         loud: Vec::new(),
@@ -137,7 +146,7 @@ pub(crate) fn decode(
             }
         }
     });
-    let mut out = child.stdout.take().unwrap();
+    let mut out = child.stdout.take().ok_or("อ่านผลของ ffmpeg ไม่ได้")?;
     let mut buf = vec![0u8; 1 << 16];
     let mut carry: Vec<u8> = Vec::new();
     let frame_bytes = ch * 4;

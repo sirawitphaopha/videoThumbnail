@@ -4,7 +4,7 @@
 //! ที่อยู่ล็อกที่ commit เดียวกับที่เคยแนบ (vendor/ocr/manifest.json) ตรวจค่า SHA-256 ทุกไฟล์หลังโหลด
 //! โหลดลงโฟลเดอร์ชั่วคราวข้างที่เก็บ ครบและตรงแล้วจึงย้ายเข้าชื่อจริง · แบบชุดภาษาของ Tesseract (tesseract.rs download)
 
-use crate::app::tools::{run_tool_timeout, tool_command};
+use crate::app::tools::tool_command;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -299,7 +299,7 @@ fn download_model(
                 Ok(None) => {}
                 Err(e) => return fail(e.to_string()),
             }
-            let now = std::fs::metadata(&part).map(|x| x.len()).unwrap_or(0);
+            let now = std::fs::metadata(&part).map_or(0, |x| x.len());
             on(((done + now) as f64 / total * 100.0).min(99.0));
             std::thread::sleep(Duration::from_millis(250));
         };
@@ -333,24 +333,6 @@ fn download_model(
     }
     on(100.0);
     Ok(dest)
-}
-
-/// ขนาดหัวของคำตอบ ใช้ตรวจว่าที่อยู่ยังโหลดได้ (เทสออกเน็ตเท่านั้น)
-#[allow(
-    dead_code,
-    reason = "ใช้ตรวจว่าที่อยู่โมเดลยังโหลดได้ เทสออนไลน์เรียก ตัวโปรแกรมไม่เรียก (BUGS ข้อ 571.7)"
-)]
-pub fn head_ok(url: &str) -> bool {
-    let sys = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()))
-        .join("System32");
-    run_tool_timeout(
-        &sys,
-        "curl",
-        ["-sIfL", "--max-time", "20", url],
-        Duration::from_secs(25),
-    )
-    .map(|o| o.status.success())
-    .unwrap_or(false)
 }
 
 // ---------------------------------------------------------------- คำสั่งให้หน้าจอ

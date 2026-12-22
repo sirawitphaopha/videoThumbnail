@@ -308,7 +308,7 @@ fn tiff_rows_match_image_conversion() {
     assert!(e.contains("ขาวดำแบบมีช่องโปร่งใส"), "{e}");
 }
 
-fn png_of(img: DynamicImage) -> Vec<u8> {
+fn png_of(img: &DynamicImage) -> Vec<u8> {
     let mut b = Vec::new();
     img.write_with_encoder(image::codecs::png::PngEncoder::new(&mut b))
         .unwrap();
@@ -329,8 +329,8 @@ fn header_part_stacks_on_top() {
     image::imageops::replace(&mut both, &head, 0, 0);
     image::imageops::replace(&mut both, &body, 0, 7);
     let (hp, bp, whole) = (
-        png_of(DynamicImage::ImageRgba8(head)),
-        png_of(DynamicImage::ImageRgba8(body)),
+        png_of(&DynamicImage::ImageRgba8(head)),
+        png_of(&DynamicImage::ImageRgba8(body)),
         DynamicImage::ImageRgba8(both),
     );
     for (f, bits) in [
@@ -354,7 +354,7 @@ fn header_part_stacks_on_top() {
     // JPG ภาพมีเสียไปตามการบีบ ดูแค่ขนาดรวม
     let (_, w, h) = encode_parts(&[&hp, &bp], &opt("jpg", 8, false)).unwrap();
     assert_eq!((w, h), (40, 20));
-    let narrow = png_of(DynamicImage::ImageRgba8(image::RgbaImage::new(30, 5)));
+    let narrow = png_of(&DynamicImage::ImageRgba8(image::RgbaImage::new(30, 5)));
     assert!(
         encode_parts(&[&narrow, &bp], &opt("png", 8, false))
             .unwrap_err()
@@ -387,7 +387,7 @@ fn transparent_matches_old_alpha_formula() {
             image::Rgba([220, 230, 250, 255])
         }
     });
-    let png = png_of(DynamicImage::ImageRgba8(img));
+    let png = png_of(&DynamicImage::ImageRgba8(img));
     for f in ["png", "webp", "tiff"] {
         let (d, ..) = encode_parts(
             &[&png],
@@ -418,7 +418,7 @@ fn dark_graph_keeps_solid_background() {
             image::Rgba([10, 10, 30, 255])
         }
     });
-    let png = png_of(DynamicImage::ImageRgba8(dark));
+    let png = png_of(&DynamicImage::ImageRgba8(dark));
     let (d, ..) = encode_parts(
         &[&png],
         &GraphImg {
@@ -434,7 +434,7 @@ fn dark_graph_keeps_solid_background() {
         "ตัวหนังสือสีขาวบนพื้นมืดยังทึบ"
     );
     // หัวรูปสีขาวสูงพอให้จุดมืดเหลือไม่ถึงสี่ในสิบ กลับมาทำพื้นโปร่งใส
-    let head = png_of(DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+    let head = png_of(&DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
         32,
         20,
         image::Rgba([255, 255, 255, 255]),
@@ -477,7 +477,7 @@ fn write_out_with_cleans_up_on_failure() {
     assert!(crate::audio::audiograph::write_out_with(&f, true, fail).is_err());
     let left: Vec<String> = std::fs::read_dir(&dir)
         .unwrap()
-        .filter_map(|e| e.ok())
+        .filter_map(Result::ok)
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
     assert_eq!(left, vec!["กราฟ.tif".to_string()], "ไม่มีไฟล์ค้างครึ่งไฟล์");

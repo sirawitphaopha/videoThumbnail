@@ -1,9 +1,5 @@
 //! อ่านไฟล์ซับรูป .sup (PGS) เป็นภาพทีละภาพ ถอดรหัส RLE ตามจานสี เวลาแสดง และแปลงทั้งไฟล์เป็นภาพ PNG
 //! แยกจาก subtitle/subs/picture.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R6 (BUGS ข้อ 977.6) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 /// ภาพซับหนึ่งภาพที่อ่านจากไฟล์ .sup · ตำแหน่งบนจอกับภาพเฉพาะกรอบที่มีตัวหนังสือ
@@ -150,13 +146,14 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
                             .map(|(w, h, d)| (*x, *y, pgs_rle(d, *w, *h, &pal)))
                     })
                     .collect();
-                if parts.is_empty() {
+                let (Some(x0), Some(y0), Some(x1), Some(y1)) = (
+                    parts.iter().map(|p| p.0).min(),
+                    parts.iter().map(|p| p.1).min(),
+                    parts.iter().map(|p| p.0 + p.2.width()).max(),
+                    parts.iter().map(|p| p.1 + p.2.height()).max(),
+                ) else {
                     continue;
-                }
-                let x0 = parts.iter().map(|p| p.0).min().unwrap();
-                let y0 = parts.iter().map(|p| p.1).min().unwrap();
-                let x1 = parts.iter().map(|p| p.0 + p.2.width()).max().unwrap();
-                let y1 = parts.iter().map(|p| p.1 + p.2.height()).max().unwrap();
+                };
                 if x1 - x0 > 4096 || y1 - y0 > 2304 {
                     continue;
                 }

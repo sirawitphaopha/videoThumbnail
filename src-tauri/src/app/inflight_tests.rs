@@ -94,13 +94,13 @@ fn track_ready_drop_and_init() {
     let d = tmpdir("ledger");
     let a = d.join("a.partial");
     {
-        let t = track(&a, Some(&d.join("a")), Kind::Temp);
+        let t = track(&a, Some(&d.join("a")), Kind::Temp).unwrap();
         assert!(
             pending()
                 .iter()
                 .any(|x| x.path == a.display().to_string() && x.kind == Kind::Temp)
         );
-        t.ready();
+        t.ready().unwrap();
         assert!(
             pending()
                 .iter()

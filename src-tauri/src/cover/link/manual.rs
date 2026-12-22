@@ -1,9 +1,5 @@
 //! จับคู่เองลงแถวและย้อน (กระดาน Explorer ปุ่มบนชั้นวาง) · แยกจาก rows.rs ตามเกณฑ์ไฟล์ยาว 450 บรรทัด (AUDIT ข้อ 74)
 //! คำสั่ง link_pair กับ link_undo ยังอยู่ rows.rs
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 /// จับคู่เองจากกระดาน Explorer หรือปุ่มบนชั้นวาง · หลายรูปแยกปกตั้งปกนอนตามแนวของรูป · แทนรูปเดิมของแถว · ไปรอยืนยันที่ตาราง
@@ -58,14 +54,14 @@ fn mark_manual(row: &mut Row, via: &str, before: Row) {
 
 /// จับคู่เองลงแถวของหนัง · ยังไม่มีแถว สร้างแถวว่างแล้วจำว่าจับคู่เองสร้าง (from_pair)
 pub(crate) fn pair_into(rows: &mut Vec<Row>, m: &Movie, picks: Vec<Pick>, via: &str) {
-    if !rows.iter().any(|r| r.id == m.id) {
+    let at = rows.iter().position(|r| r.id == m.id).unwrap_or_else(|| {
         rows.push(Row {
             from_pair: true,
             ..blank_row(m)
         });
-    }
-    let r = rows.iter_mut().find(|r| r.id == m.id).unwrap();
-    pair_row(r, picks, via);
+        rows.len() - 1
+    });
+    pair_row(&mut rows[at], picks, via);
 }
 
 /// ย้อนการจับคู่เองของแถว · แถวก่อนหน้าเป็นแถวว่างที่จับคู่เองสร้าง เอาแถวออกทั้งแถว

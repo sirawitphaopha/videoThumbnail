@@ -78,28 +78,12 @@ impl NOcrDb {
         self.cache.lock_or_recover().clear();
     }
 
-    pub fn remove(&mut self, c: &NChar) {
-        let list = if c.expand_count > 0 {
-            &mut self.expanded
-        } else {
-            &mut self.chars
-        };
-        if let Some(i) = list.iter().position(|x| x == c) {
-            list.remove(i);
-        }
-        self.cache.lock_or_recover().clear();
-    }
-
     pub fn clear_cache(&self) {
         self.cache.lock_or_recover().clear();
     }
 }
 
 /// ฐานที่มีในโฟลเดอร์ (ชื่อไม่มีนามสกุล เรียงตามชื่อ) · ตาม GetDatabases
-#[allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-)]
 pub fn databases(dir: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -107,9 +91,8 @@ pub fn databases(dir: &Path) -> Vec<String> {
         .flatten()
         .filter_map(|e| {
             let p = e.path();
-            (p.extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("nocr")))
-            .then(|| p.file_stem().unwrap().to_string_lossy().to_string())
+            p.extension().filter(|x| x.eq_ignore_ascii_case("nocr"))?;
+            Some(p.file_stem()?.to_string_lossy().to_string())
         })
         .collect();
     v.sort();

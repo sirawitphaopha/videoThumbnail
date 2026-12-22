@@ -26,7 +26,10 @@ fn spec(codec: &str, encoder: &str, p: Value) -> EncodeSpec {
     EncodeSpec {
         codec: codec.into(),
         encoder: encoder.into(),
-        p: p.as_object().cloned().unwrap_or_default(),
+        p: match p {
+            Value::Object(m) => m,
+            _ => Default::default(),
+        },
         ..Default::default()
     }
 }
@@ -610,7 +613,7 @@ fn real_encodes() {
         let d = crate::app::outfile::duration_of(&j).unwrap();
         assert!((d - 60.0).abs() < 0.2, "{} {} ยาว {d}", s.codec, s.encoder);
         // บิตเรตเป๊ะเฉพาะโหมดบิตเรตคงที่ · VBR ตัวเข้ารหัสใช้บิตตามเนื้อเสียง (เสียงซ่าทดสอบ Opus VBR 96 ได้ราว 62) เช็กแค่ไม่เกิน
-        if let Some(k) = s.p.get("bitrate").and_then(|v| v.as_f64()) {
+        if let Some(k) = s.p.get("bitrate").and_then(serde_json::Value::as_f64) {
             let size = std::fs::metadata(&out).unwrap().len() as f64;
             let kbps = size * 8.0 / d / 1000.0;
             let cbr =

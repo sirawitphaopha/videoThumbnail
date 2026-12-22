@@ -13,7 +13,7 @@ impl FixEngine {
             return text.into();
         }
         let st = Strippable::new(text);
-        let first_lower = st.text.chars().next().is_some_and(|c| c.is_lowercase());
+        let first_lower = st.text.chars().next().is_some_and(char::is_lowercase);
         if st.text.is_empty()
             || !first_lower
             || st.pre.ends_with('[')

@@ -28,7 +28,9 @@ impl SpellRegex {
             let Ok(Some(caps)) = self.re.captures_from_pos(input, pos) else {
                 break;
             };
-            let m = caps.get(0).unwrap();
+            let Some(m) = caps.get(0) else {
+                break;
+            };
             out.push_str(&input[last..m.start()]);
             let v = m.as_str();
             let mut rep = v.to_string();
@@ -54,7 +56,7 @@ impl SpellRegex {
             pos = if m.end() > m.start() {
                 m.end()
             } else {
-                m.end() + input[m.end()..].chars().next().map_or(1, |c| c.len_utf8())
+                m.end() + input[m.end()..].chars().next().map_or(1, char::len_utf8)
             };
         }
         out.push_str(&input[last.min(input.len())..]);

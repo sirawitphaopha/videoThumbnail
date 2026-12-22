@@ -143,7 +143,7 @@ fn find_sidecars(movie_path: &Path) -> Vec<(PathBuf, String)> {
             continue;
         }
         // ".5.srt" ของหนัง "<stem>.5.mkv" เป็นของเรื่องนั้น ไม่ใช่ของเรื่องนี้
-        let label = tail.rsplit_once('.').map(|(a, _)| a).unwrap_or("");
+        let label = tail.rsplit_once('.').map_or("", |(a, _)| a);
         if !label.is_empty()
             && !tail.starts_with('-')
             && videos.contains(&format!("{stem}{label}").to_lowercase())
@@ -160,8 +160,8 @@ pub fn jav_rename_preview(
     store: State<'_, Arc<JavMetaStore>>,
     lib: State<'_, Arc<crate::app::library::LibraryStore>>,
     items: Vec<RenameTarget>,
-    pattern: String,
-    name_mode: String,
+    pattern: &str,
+    name_mode: &str,
 ) -> Vec<RenamePreview> {
     let mut seen_targets: HashSet<String> = HashSet::new();
     // ล็อกคลังครั้งเดียวก่อนเข้าลูป (Gemini ชี้ BUGS ข้อ 525)
@@ -214,15 +214,15 @@ pub fn jav_rename_preview(
         // ป้ายฉบับกับเลขแผ่นจากชื่อเดิม ต่อท้ายหลังตัดความยาว (AUDIT-2026-12-12 ข้อ 13)
         // ความละเอียดจริงจากที่คลังอ่านไว้ตอนสแกน (BUGS ข้อ 514.1)
         let real = sizes.get(&it.movie_id).copied().flatten();
-        let (pat, tail) = split_tail(&pattern, &old_name, real);
+        let (pat, tail) = split_tail(pattern, &old_name, real);
         let tail_n = tail.chars().count();
         let (mut new_stem, trimmed) = match p.parent() {
             Some(dir) => fit_stem(
                 dir,
-                &format_pattern(&pat, &meta, &name_mode),
+                &format_pattern(&pat, &meta, name_mode),
                 longest + tail_n,
             ),
-            None => (format_pattern(&pat, &meta, &name_mode), false),
+            None => (format_pattern(&pat, &meta, name_mode), false),
         };
         if !new_stem.is_empty() {
             new_stem.push_str(&tail);

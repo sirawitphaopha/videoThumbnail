@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use windows_sys::Win32::Foundation::{HWND, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
@@ -30,9 +30,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 mod open;
+pub mod play;
 mod tracks;
 use open::disable_one;
 pub(crate) use open::{Mpv, load};
+pub(crate) use play::open_new;
 use tracks::{audio_id, put_sub};
 
 static MPV: OnceLock<Mutex<Option<Mpv>>> = OnceLock::new();
@@ -102,143 +104,6 @@ pub struct MpvState {
     drop: u64,
 }
 
-/// เล่นหนังจาก t0 วินาที (นับแบบ ffmpeg -ss จาก start_time ของไฟล์) · ภาพวาดในหน้าต่างลูกตรงตำแหน่ง x y w h
-/// audio_ff เลขสตรีมเสียงในไฟล์หนัง (แทร็กเดียวกับคลื่นเสียงของหน้าแก้ซับ) · audio_file ไฟล์เสียงแยกที่เปิดไว้
-/// sub ข้อความทั้งไฟล์ของซับที่กำลังแก้ · sub_delay วินาทีที่เลื่อนซับ (ดีเลย์ของแทร็กซับกับฐานเวลาของเฟรมแรก)
-/// volume 0 ถึง 200 แบบ mpv (ยกกำลังสามในตัว ตรงกับความดังแบบ Aegisub ของหน้าแก้ซับ) · zoom pan ภาพที่ซูมเกินกรอบ
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
-#[tauri::command]
-pub async fn mpv_play(
-    app: AppHandle,
-    movie: String,
-    t0: f64,
-    audio_ff: Option<i64>,
-    audio_file: Option<String>,
-    sub: Option<String>,
-    sub_delay: f64,
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-    zoom: f64,
-    pan_x: f64,
-    pan_y: f64,
-    volume: f64,
-) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        if !Path::new(&movie).exists() {
-            return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string());
-        }
-        let _one = PLAY.lock().map_err(|_| "ตัวเล่น mpv ค้าง".to_string())?;
-        let m = match cur() {
-            Some(m) => m,
-            None => {
-                let m = load(&app)?;
-                *slot().lock().map_err(|_| "ตัวเล่น mpv ค้าง".to_string())? = Some(m);
-                m
-            }
-        };
-        m.set("pause", "yes")?;
-        m.set("volume", &format!("{:.1}", volume.clamp(0.0, 200.0)))?;
-        // ค่าตั้งการเล่นวิดีโอของหน้าดูหนังไม่ติดมาหน้าแก้ซับ (ขนาดซับ ตัดขอบ ภาษา) mpv ตัวเดียวกัน (BUGS ข้อ 256.1)
-        for (k, v) in super::mpvwatch::default_props() {
-            let _ = m.set(k, &v);
-        }
-        m.view(zoom, pan_x, pan_y);
-        let t0 = t0.max(0.0);
-        // รอไฟล์เปิดเสร็จ (รายการแทร็กมาแล้ว) ไม่เกิน 10 วินาที
-        let ready = |m: &Mpv| -> bool {
-            let t = Instant::now();
-            while m
-                .get("track-list/count")
-                .and_then(|v| v.parse::<i64>().ok())
-                .unwrap_or(0)
-                == 0
-            {
-                if t.elapsed() > Duration::from_secs(10) {
-                    return false;
-                }
-                std::thread::sleep(Duration::from_millis(30));
-            }
-            true
-        };
-        // ไฟล์เดิมยังเปิดอยู่ (ย้ายภาพระหว่างเล่น) ไปเวลาใหม่แบบตรงเฟรม ไม่ต้องเปิดไฟล์ใหม่
-        // ไฟล์ที่กำลังเปิดอยู่ (กดเล่นแล้วเลือกบรรทัดทันที) รอให้เปิดเสร็จก่อน ไม่งั้นคำสั่ง seek ล้ม · seek ไม่ได้ เปิดไฟล์ใหม่จากเวลานั้นแทน
-        let loaded = m.is_open(&movie) && m.get("idle-active").as_deref() == Some("no");
-        let sought = loaded
-            && ready(&m)
-            && m.command(&["seek", &format!("{t0:.4}"), "absolute+exact"])
-                .is_ok();
-        if !sought {
-            *SUB_ID.lock().map_err(|_| "ตัวเล่น mpv ค้าง".to_string())? = None;
-            m.set("start", &format!("{t0:.4}"))?;
-            m.set("sid", "no")?;
-            // แทร็กเสียงที่หน้าดูหนังเลือกไว้ไม่ติดมา (ผู้ช่วยตรวจทานระบบเฟรม ข้อ 7)
-            m.set("aid", "auto")?;
-            if !open_new(&m, &movie) {
-                return Err("mpv เปิดไฟล์หนังไม่สำเร็จ".into());
-            }
-        }
-        if let Some(f) = audio_file.as_deref().filter(|f| Path::new(f).exists()) {
-            let have = audio_id(&m, None, true);
-            match have {
-                Some(id)
-                    if m.get("current-tracks/audio/external-filename").as_deref() == Some(f) =>
-                {
-                    let _ = m.set("aid", &id);
-                }
-                _ => {
-                    m.command(&["audio-add", f, "select"])?;
-                    if let Some(id) = audio_id(&m, None, true) {
-                        let _ = m.set("aid", &id);
-                    }
-                }
-            }
-        } else if let Some(id) = audio_id(&m, audio_ff, false) {
-            let _ = m.set("aid", &id);
-        }
-        let _ = m.set("sub-delay", &format!("{sub_delay:.4}"));
-        put_sub(&m, sub.as_deref())?;
-        place(m.wnd, x, y, w, h, true);
-        m.set("pause", "no")?;
-        Ok(())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// เปิดไฟล์ใหม่แทนไฟล์เดิม แล้วรอจนเป็นไฟล์ใหม่จริง (path ตรง ไม่ว่าง มีรายการแทร็ก) ไม่เกิน 10 วินาที
-/// loadfile แค่ต่อคิว ไฟล์เดิมยังเปิดอยู่ตอนคำสั่งคืนค่า เดิมดูแค่จำนวนแทร็กแล้วเห็นแทร็กของไฟล์เดิม ใส่ซับหรือเสียงเข้าไฟล์เดิมที่กำลังจะปิด (ผู้ช่วยตรวจทานระบบเฟรม ข้อ 2)
-pub(crate) fn open_new(m: &Mpv, movie: &str) -> bool {
-    let _ = m.command(&["stop"]);
-    let t = Instant::now();
-    while m.get("idle-active").as_deref() != Some("yes") && t.elapsed() < Duration::from_secs(3) {
-        std::thread::sleep(Duration::from_millis(15));
-    }
-    if m.command(&["loadfile", movie, "replace"]).is_err() {
-        return false;
-    }
-    let t = Instant::now();
-    loop {
-        let ok = m.is_open(movie)
-            && m.get("idle-active").as_deref() == Some("no")
-            && m.get("track-list/count")
-                .and_then(|v| v.parse::<i64>().ok())
-                .unwrap_or(0)
-                > 0;
-        if ok {
-            return true;
-        }
-        if t.elapsed() > Duration::from_secs(10) {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(30));
-    }
-}
-
 /// เวลาที่เล่นถึง (วินาทีของไฟล์ นับจาก start_time) จบเรื่องหรือยัง หยุดอยู่ไหม · รันนอกเธรดหลัก หน้าจอถามถี่ได้
 #[tauri::command(async)]
 pub fn mpv_state() -> MpvState {
@@ -261,12 +126,32 @@ pub fn mpv_state() -> MpvState {
 }
 
 /// ย้ายหรือซ่อนกรอบภาพ (หน้าจอส่งมาเมื่อกรอบวิดีโอขยับ เปลี่ยนขนาด ซูม หรือมีของอื่นเปิดทับ)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
+/// หน้าจอส่ง { req: {...} } (BUGS ข้อ 983)
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub struct RectReq {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    show: bool,
+    zoom: f64,
+    pan_x: f64,
+    pan_y: f64,
+}
+
 #[tauri::command]
-pub fn mpv_rect(x: i32, y: i32, w: i32, h: i32, show: bool, zoom: f64, pan_x: f64, pan_y: f64) {
+pub fn mpv_rect(req: RectReq) {
+    let RectReq {
+        x,
+        y,
+        w,
+        h,
+        show,
+        zoom,
+        pan_x,
+        pan_y,
+    } = req;
     if let Some(m) = cur() {
         m.view(zoom, pan_x, pan_y);
         place(m.wnd, x, y, w, h, show);
@@ -293,7 +178,7 @@ pub fn mpv_holes(holes: Vec<[i32; 5]>) {
             SetWindowRgn(hwnd, rgn, 1);
             return;
         }
-        for h in &holes {
+        for h in holes {
             let hr = if h[4] > 0 {
                 CreateRoundRectRgn(
                     h[0],
@@ -316,11 +201,11 @@ pub fn mpv_holes(holes: Vec<[i32; 5]>) {
 
 /// ซับที่กำลังแก้เปลี่ยนระหว่างเล่น ใส่ฉบับใหม่
 #[tauri::command(async)]
-pub fn mpv_sub(sub: Option<String>, sub_delay: f64) -> Result<(), String> {
+pub fn mpv_sub(sub: Option<&str>, sub_delay: f64) -> Result<(), String> {
     match cur() {
         Some(m) => {
             let _ = m.set("sub-delay", &format!("{sub_delay:.4}"));
-            put_sub(&m, sub.as_deref())
+            put_sub(&m, sub)
         }
         None => Ok(()),
     }
@@ -356,10 +241,10 @@ pub fn mpv_stop(unload: bool) -> Option<f64> {
 #[tauri::command(async)]
 pub fn mpv_dev_props(names: Vec<String>) -> Vec<Option<String>> {
     let Some(m) = cur() else {
-        return names.iter().map(|_| None).collect();
+        return vec![None; names.len()];
     };
     names
-        .iter()
+        .into_iter()
         .map(|n| {
             if n == "@visible" {
                 return Some(
@@ -419,7 +304,7 @@ pub fn mpv_dev_props(names: Vec<String>) -> Vec<Option<String>> {
                     r.bottom - r.top
                 ));
             }
-            m.get(n)
+            m.get(&n)
         })
         .collect()
 }

@@ -50,7 +50,7 @@ pub(crate) fn convert_audio(
         let encs = crate::audio::encode::status(tools, &user);
         let mut n = 0;
         let mut list = vec![];
-        for t in tracks.into_iter() {
+        for t in tracks {
             let Some(spec) = t.convert.clone().filter(|_| t.keep && t.kind == "audio") else {
                 list.push(t);
                 continue;
@@ -70,8 +70,7 @@ pub(crate) fn convert_audio(
                 emit(&ph, 0.0, None, Some("แปลงเสียง"));
                 let sk = spec
                     .speed
-                    .map(|[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 })
-                    .unwrap_or(1.0);
+                    .map_or(1.0, |[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 });
                 let r = crate::audio::encode::loud::measure(
                     &crate::audio::encode::dir_for(&encs, tools, "ffmpeg"),
                     &spec,

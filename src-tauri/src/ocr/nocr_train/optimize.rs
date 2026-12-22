@@ -27,7 +27,7 @@ pub const DEFAULT_OPT_FONTS: [&str; 8] = [
 impl Default for OptimizeOpts {
     fn default() -> Self {
         OptimizeOpts {
-            fonts: DEFAULT_OPT_FONTS.iter().map(|s| s.to_string()).collect(),
+            fonts: DEFAULT_OPT_FONTS.iter().map(ToString::to_string).collect(),
             sizes: vec![24.0, 30.0, 40.0],
             min_lines: 52,
             max_wrong: 50,
@@ -91,14 +91,23 @@ pub fn validation_glyphs(
     for f in &fonts {
         for &s in &o.sizes {
             for (bold, italic) in [(false, false), (true, false), (false, true)] {
-                for (t, r) in texts
-                    .iter()
-                    .zip(render(tools, work, &texts, f, s, bold, italic)?)
-                {
+                for (t, r) in texts.iter().zip(render(
+                    tools,
+                    work,
+                    &texts,
+                    FontSpec {
+                        name: f,
+                        size: s,
+                        bold,
+                        italic,
+                    },
+                )?) {
                     let Some(p) = r.as_ref().and_then(|r| r.target()) else {
                         continue;
                     };
-                    let b = p.bmp.as_ref().unwrap();
+                    let Some(b) = p.bmp.as_ref() else {
+                        continue;
+                    };
                     out.push(Glyph {
                         text: t.clone(),
                         ink: b.pixels().map(|px| px[3] > 150).collect(),
@@ -127,8 +136,7 @@ pub fn optimize(
     let done = std::sync::atomic::AtomicUsize::new(0);
     let stop = std::sync::atomic::AtomicBool::new(false);
     let threads = std::thread::available_parallelism()
-        .map(|x| x.get())
-        .unwrap_or(2)
+        .map_or(2, std::num::NonZero::get)
         .clamp(1, 6);
     let chars = &db.chars;
     let mut new_lines: Vec<Option<(Vec<NLine>, Vec<NLine>)>> = vec![None; n];

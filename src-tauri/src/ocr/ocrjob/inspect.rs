@@ -1,9 +1,5 @@
 //! งาน OCR ตรวจบรรทัด ดูตัวอักษรทีละตัวกับตัวที่ตรงในฐาน
 //! แยกจาก ocrjob/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 use crate::app::lock::LockExt;
 
@@ -113,17 +109,16 @@ impl Session {
             let (n, cont) = if p.engine == "binary" {
                 let m = p.bm.get(i).cloned().flatten();
                 let cont = i > 0
-                    && m.as_ref().is_some_and(|x| x.expand > 1)
-                    && p.bm[i - 1]
-                        .as_ref()
-                        .is_some_and(|y| y.name == m.as_ref().unwrap().name && y.expand > 1);
-                (m.map(|x| x.expand.max(1) as usize).unwrap_or(1), cont)
+                    && m.as_ref()
+                        .zip(p.bm[i - 1].as_ref())
+                        .is_some_and(|(x, y)| x.expand > 1 && y.name == x.name && y.expand > 1);
+                (m.map_or(1, |x| x.expand.max(1) as usize), cont)
             } else {
                 let m = p.nm.get(i).cloned().flatten();
                 let cont = i > 0
                     && m.as_ref().is_some_and(|x| x.expand_count > 1)
                     && p.nm[i - 1].as_ref() == m.as_ref();
-                (m.map(|x| x.expand_count.max(1) as usize).unwrap_or(1), cont)
+                (m.map_or(1, |x| x.expand_count.max(1) as usize), cont)
             };
             let Some((img, (x, y, w, h), top)) = Self::insp_display(p, i, if cont { 1 } else { n })
             else {
@@ -230,11 +225,11 @@ impl Session {
                         crate::ocr::nocr::Look::new(true, cfg.max_wrong, cfg.last_ditch)
                             .with_italic(if cfg.italic { 0.2 } else { 0.0 }),
                     );
-                    let ex = m.as_ref().map(|c| c.expand_count).unwrap_or(0);
+                    let ex = m.as_ref().map_or(0, |c| c.expand_count);
                     if ex > 1 {
                         for k in 0..ex as usize {
                             if i + k < n {
-                                p.nm[i + k] = m.clone();
+                                p.nm[i + k].clone_from(&m);
                             }
                         }
                         i += ex as usize;

@@ -105,7 +105,11 @@ fn preview_one(
     index: usize,
     cancel: &dyn Fn() -> bool,
 ) -> Result<Option<ImgPreview>, String> {
-    if req.kind == "vobsub" || (req.fps_source == "auto" && req.fps_target != "keep") {
+    // จัดเส้นฐานต้องเห็นทุกภาพก่อนจึงรู้ว่าเส้นฐานส่วนมากอยู่ที่ไหน แปลงทั้งไฟล์
+    if req.kind == "vobsub"
+        || req.align_base
+        || (req.fps_source == "auto" && req.fps_target != "keep")
+    {
         return Ok(None);
     }
     let src = sup_source(tools, work, req)?;
@@ -309,6 +313,9 @@ pub(crate) fn preview_full(
         let log = run(tools, &cfg, &req.engine, &args, &|_, _| {}, cancel)?;
         if req.engine == "seconv" {
             seconv_settle(kind, &out)?;
+        }
+        if req.align_base {
+            baseline::align(kind, &out)?;
         }
         let warns: Vec<String> = log
             .iter()

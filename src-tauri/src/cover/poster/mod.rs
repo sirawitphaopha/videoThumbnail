@@ -173,9 +173,9 @@ pub fn dev_fake_free(bytes: u64) {
 /// เช็กชื่อไฟล์ใหม่ตอนพิมพ์ในหน้าใส่โปสเตอร์ · ไม่มีปัญหาคืนค่าว่าง · ตอนกดเริ่มเช็กซ้ำอีกรอบใน apply
 /// ทำนอกเธรดหน้าจอ ไดรฟ์หนังหลับแล้วพิมพ์ไม่ค้าง (BUGS ข้อ 601.5)
 #[tauri::command(async)]
-pub fn poster_check_name(path: String, output: String, name: String) -> Option<RenameProblem> {
+pub fn poster_check_name(path: &str, output: &str, name: &str) -> Option<RenameProblem> {
     let src = PathBuf::from(&path);
-    match new_target(&src, &output, Some(&name)) {
+    match new_target(&src, output, Some(name)) {
         Err(p) => Some(p),
         Ok(target) => target_problem(&src, &target),
     }

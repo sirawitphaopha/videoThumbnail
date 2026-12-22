@@ -60,9 +60,8 @@ fn take_jpegs(b: &[u8]) -> (Vec<Vec<u8>>, usize) {
     let v = crate::video::vidframes::split_jpegs(b);
     let used = v
         .last()
-        .map(|s| s.as_ptr() as usize + s.len() - b.as_ptr() as usize)
-        .unwrap_or(0);
-    (v.into_iter().map(|x| x.to_vec()).collect(), used)
+        .map_or(0, |s| s.as_ptr() as usize + s.len() - b.as_ptr() as usize);
+    (v.into_iter().map(<[u8]>::to_vec).collect(), used)
 }
 
 /// เล่นภาพตั้งแต่ ss วินาที · ส่งทีละเฟรม (ไบต์ JPEG) เข้า out ตามลำดับจนจบเรื่องหรือถูกหยุด

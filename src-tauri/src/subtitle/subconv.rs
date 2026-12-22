@@ -3,6 +3,8 @@
 //! ชนิดที่ ffmpeg อ่านได้ (SAMI MicroDVD LRC RealText JACOsub และอื่น ๆ) แปลงด้วย ffmpeg เป็น ASS ใน subs.rs bytes_of
 //! ไฟล์นี้ทำสองชนิดที่ ffmpeg ไม่มีตัวอ่าน คือ SBV ของ YouTube กับ TTML (DFXP) · อ่านอย่างเดียว ไม่เขียนกลับเป็นชนิดเดิม
 
+use std::fmt::Write as _;
+
 /// เวลา ms เป็นเวลาแบบ SRT
 fn srt_time(ms: i64) -> String {
     let ms = ms.max(0);
@@ -23,13 +25,14 @@ fn to_srt_text(items: &[(i64, i64, String)]) -> String {
         .filter(|x| x.1 > x.0 && !x.2.trim().is_empty())
         .enumerate()
     {
-        out.push_str(&format!(
+        let _ = write!(
+            out,
             "{}\r\n{} --> {}\r\n{}\r\n\r\n",
             n + 1,
             srt_time(*s),
             srt_time(*e),
             t.trim().replace('\n', "\r\n")
-        ));
+        );
     }
     out
 }
@@ -236,8 +239,7 @@ fn ttml_text(body: &str) -> String {
 pub fn ttml_to_srt(text: &str) -> Result<String, String> {
     let root = text
         .find("<tt")
-        .map(|i| &text[i..i + text[i..].find('>').unwrap_or(0)])
-        .unwrap_or("");
+        .map_or("", |i| &text[i..i + text[i..].find('>').unwrap_or(0)]);
     let fps = attr(root, "frameRate")
         .and_then(|v| v.parse::<f64>().ok())
         .unwrap_or(30.0)

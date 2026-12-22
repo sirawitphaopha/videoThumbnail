@@ -61,7 +61,18 @@ fn train_from_arial_and_read_back() {
         ..Default::default()
     };
     // ภาพที่วาดต้องแบ่งได้ [H][เว้นวรรค][ตัว] พอดี · ภาพสูงเกินเคยได้บรรทัดว่างปลอมนำหน้า ฝึกไม่ได้สักตัว
-    let probe = render(&tools, &work, &["a".into()], "Arial", 40.0, false, false).unwrap();
+    let probe = render(
+        &tools,
+        &work,
+        &["a".into()],
+        FontSpec {
+            name: "Arial",
+            size: 40.0,
+            bold: false,
+            italic: false,
+        },
+    )
+    .unwrap();
     assert!(
         probe[0].as_ref().unwrap().target().is_some(),
         "ภาพที่วาดแบ่งเป็น [H][เว้นวรรค][ตัว] ไม่ได้"
@@ -69,9 +80,19 @@ fn train_from_arial_and_read_back() {
     // วาดทีละ 64 ข้อความ ชุดใหญ่กว่า 64 ต้องได้ครบทุกภาพ (ทีละ 100 ffmpeg ฟ้องหน่วยความจำไม่พอ)
     let many: Vec<String> = DEFAULT_CHARS.chars().map(|c| c.to_string()).collect();
     assert_eq!(
-        render(&tools, &work, &many, "Arial", 30.0, false, false)
-            .unwrap()
-            .len(),
+        render(
+            &tools,
+            &work,
+            &many,
+            FontSpec {
+                name: "Arial",
+                size: 30.0,
+                bold: false,
+                italic: false
+            }
+        )
+        .unwrap()
+        .len(),
         many.len()
     );
     let n = train(&tools, &work, &o, &mut db, &|| false, &|_| {}).unwrap();
@@ -81,10 +102,12 @@ fn train_from_arial_and_read_back() {
         &tools,
         &work,
         &["abcde".into()],
-        "Arial",
-        40.0,
-        false,
-        false,
+        FontSpec {
+            name: "Arial",
+            size: 40.0,
+            bold: false,
+            italic: false,
+        },
     )
     .unwrap();
     let rd = r[0].as_ref().unwrap();
@@ -98,8 +121,7 @@ fn train_from_arial_and_read_back() {
                 rd.pieces[i].top,
                 crate::ocr::nocr::Look::new(true, 25, false),
             )
-            .map(|c| c.text)
-            .unwrap_or("*".into())
+            .map_or("*".into(), |c| c.text)
         })
         .collect();
     assert_eq!(text, "Habcde");
@@ -143,8 +165,7 @@ fn train_from_arial_and_read_back() {
                 rd.pieces[i].top,
                 crate::ocr::nocr::Look::new(true, 25, false),
             )
-            .map(|c| c.text)
-            .unwrap_or("*".into())
+            .map_or("*".into(), |c| c.text)
         })
         .collect();
     assert_eq!(text2, "Habcde");

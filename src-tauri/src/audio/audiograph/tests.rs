@@ -275,10 +275,10 @@ fn save_never_overwrites() {
     let dir = std::env::temp_dir().join(format!("ชั้นหนังบันทึก-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("กราฟ.csv");
-    let a = graph_save(p.display().to_string(), None, Some("Hz,dB".into()), None).unwrap();
-    let b = graph_save(p.display().to_string(), None, Some("Hz,dB".into()), None).unwrap();
+    let a = graph_save(&p.display().to_string(), None, Some("Hz,dB".into()), None).unwrap();
+    let b = graph_save(&p.display().to_string(), None, Some("Hz,dB".into()), None).unwrap();
     let png = graph_save(
-        dir.join("รูป.png").display().to_string(),
+        &dir.join("รูป.png").display().to_string(),
         Some("data:image/png;base64,TWFu".into()),
         None,
         None,
@@ -341,11 +341,13 @@ fn loudness_matches_ffmpeg() {
             let ff = decode(
                 &tools(),
                 f,
-                t.index,
-                ch,
-                None,
-                len,
-                true,
+                &Cut {
+                    track: t.index,
+                    ch,
+                    start: None,
+                    len,
+                    loudness: true,
+                },
                 &mut |fr| r.push(fr),
                 &|| false,
             )
@@ -464,11 +466,15 @@ fn psd_shows_a_peak_at_the_tone() {
         &tools(),
         &f,
         &g.tracks[0],
-        0.5,
-        2.5,
-        &[vec![0]],
-        None,
-        4096,
+        &PsdReq {
+            path: String::new(),
+            track: 0,
+            t0: 0.5,
+            t1: 2.5,
+            series: vec![vec![0]],
+            size: 4096,
+            ms: None,
+        },
         &|| false,
     )
     .unwrap()
@@ -520,11 +526,15 @@ fn quiet_24bit_tone_is_not_lost() {
         &tools(),
         &f,
         &g.tracks[0],
-        0.5,
-        2.5,
-        &[vec![0]],
-        None,
-        4096,
+        &PsdReq {
+            path: String::new(),
+            track: 0,
+            t0: 0.5,
+            t1: 2.5,
+            series: vec![vec![0]],
+            size: 4096,
+            ms: None,
+        },
         &|| false,
     )
     .unwrap()
@@ -625,11 +635,15 @@ fn psd_mid_side_of_identical_channels() {
         &tools(),
         &f,
         &g.tracks[0],
-        0.5,
-        2.5,
-        &[vec![0], vec![1]],
-        Some([0, 1]),
-        4096,
+        &PsdReq {
+            path: String::new(),
+            track: 0,
+            t0: 0.5,
+            t1: 2.5,
+            series: vec![vec![0], vec![1]],
+            size: 4096,
+            ms: Some(vec![0, 1]),
+        },
         &|| false,
     )
     .unwrap()
@@ -744,11 +758,15 @@ fn psd_short_range_is_flagged_not_flat() {
         &tools(),
         &f,
         &g.tracks[0],
-        1.0,
-        1.05,
-        &[vec![0]],
-        None,
-        4096,
+        &PsdReq {
+            path: String::new(),
+            track: 0,
+            t0: 1.0,
+            t1: 1.05,
+            series: vec![vec![0]],
+            size: 4096,
+            ms: None,
+        },
         &|| false,
     )
     .unwrap()
@@ -757,11 +775,15 @@ fn psd_short_range_is_flagged_not_flat() {
         &tools(),
         &f,
         &g.tracks[0],
-        0.5,
-        2.5,
-        &[vec![0]],
-        None,
-        4096,
+        &PsdReq {
+            path: String::new(),
+            track: 0,
+            t0: 0.5,
+            t1: 2.5,
+            series: vec![vec![0]],
+            size: 4096,
+            ms: None,
+        },
         &|| false,
     )
     .unwrap()
@@ -783,7 +805,7 @@ fn nospec_window_skips_spectrum() {
     }
     an.finish();
     let spec = an.spec(Scale::Log, 64, None);
-    assert!(spec.iter().all(|s| s.is_empty()), "ไม่มีคอลัมน์ความถี่");
+    assert!(spec.iter().all(String::is_empty), "ไม่มีคอลัมน์ความถี่");
     assert_eq!(an.env()[0].len(), 100 * 3);
 }
 

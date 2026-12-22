@@ -96,48 +96,37 @@ pub struct SizeProbe {
     whole: bool,
 }
 
+/// คำขอลองแปลงเพื่อคาดขนาด · หน้าจอส่ง { req: {...} } (BUGS ข้อ 983)
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SizeReq {
+    pub path: String,
+    pub stream: u64,
+    pub spec: EncodeSpec,
+    pub channels: Option<u32>,
+    pub bits: Option<u32>,
+    pub rate: Option<u32>,
+    pub duration: f64,
+    pub with_cover: bool,
+}
+
 #[tauri::command]
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
-pub async fn convert_size_probe(
-    app: AppHandle,
-    path: String,
-    stream: u64,
-    spec: EncodeSpec,
-    channels: Option<u32>,
-    bits: Option<u32>,
-    rate: Option<u32>,
-    duration: f64,
-    with_cover: bool,
-) -> Result<SizeProbe, String> {
+pub async fn convert_size_probe(app: AppHandle, req: SizeReq) -> Result<SizeProbe, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (tools, work) = tools_of(&app)?;
-        let src = PathBuf::from(&path);
+        let src = PathBuf::from(&req.path);
         if !src.exists() {
             return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
         }
         let user = encode::user_dir(&app).unwrap_or_default();
         let encs = encode::status(&tools, &user);
-        let (bytes, whole) = size_probe(
-            &work,
-            &|n| encode::dir_for(&encs, &tools, n),
-            &path,
-            stream,
-            &spec,
-            channels,
-            bits,
-            rate,
-            duration,
-        )?;
-        let cover = if with_cover {
+        let (bytes, whole) = size_probe(&work, &|n| encode::dir_for(&encs, &tools, n), &req)?;
+        let cover = if req.with_cover {
             probe(&tools, &src)
                 .ok()
                 .and_then(|f| f.cover)
                 .and_then(|c| cover_bytes(&tools, &src, c.stream).ok())
-                .map(|b| b.len() as u64)
-                .unwrap_or(0)
+                .map_or(0, |b| b.len() as u64)
         } else {
             0
         };

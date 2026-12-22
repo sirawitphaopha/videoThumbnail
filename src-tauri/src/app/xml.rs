@@ -35,7 +35,7 @@ impl Elem {
 
 /// ถอดตัวหนี (&amp; &lt; &#10; &#xD; …) · ข้อความที่ถอดไม่ได้คืนตามเดิม
 pub fn unescape(s: &str) -> String {
-    quick_xml::escape::unescape(s).map_or_else(|_| s.to_string(), |c| c.into_owned())
+    quick_xml::escape::unescape(s).map_or_else(|_| s.to_string(), std::borrow::Cow::into_owned)
 }
 
 /// ใส่ตัวหนีให้ใช้ในข้อความหรือค่าแอตทริบิวต์ได้ (& < > " ')

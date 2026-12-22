@@ -9,10 +9,6 @@
 //! ตัวอักษรสองตัวที่เขียนติดกัน ตัดตามคอลัมน์ที่บางที่สุดแล้วจับคู่ทีละครึ่ง · จุด จุลภาค เครื่องหมายคำพูด ตัดสินด้วยเส้นฐานของบรรทัด
 
 // ตัวคุมงาน OCR (ขั้น 10) เป็นคนเรียก ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
 
 use crate::app::lock::LockExt;
 use image::RgbaImage;
@@ -137,10 +133,6 @@ impl NOcrDb {
         place_mark(m, place, item)
     }
 
-    #[allow(
-        clippy::unwrap_used,
-        reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-    )]
     fn match_inner(
         &self,
         parent: &Bmp,
@@ -157,7 +149,7 @@ impl NOcrDb {
             italic,
         } = look;
         let item = &list[idx];
-        let bmp = item.bmp.as_ref().unwrap();
+        let bmp = item.bmp.as_ref()?;
         let key = CacheKey {
             px: bmp.as_raw().clone(),
             w: bmp.width(),

@@ -1,9 +1,5 @@
 //! เทียบภาพกับตัวในฐานแบบนับจุด แถวว่างหรือคอคอด จุดของเส้นบน นับจุดที่ผิด ตัวพิมพ์เล็กใหญ่ ตัดถึงหมึก และปลายเส้นย้อน
 //! แยกจาก nocr/matching.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R3 (BUGS ข้อ 977.3) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 /// แถวที่ว่างหรือคอคอดระหว่างส่วนบนกับส่วนที่เหลือ (จุดของ i) · ตาม HasGapOrNeck
@@ -160,9 +156,7 @@ pub(crate) fn return_stroke_ends(
     if sizes.len() <= 2 {
         return None;
     }
-    let main = (1..sizes.len())
-        .max_by_key(|i| (sizes[*i], std::cmp::Reverse(*i)))
-        .unwrap();
+    let main = (1..sizes.len()).max_by_key(|i| (sizes[*i], std::cmp::Reverse(*i)))?;
     let mut extent = 0;
     for id in 1..sizes.len() {
         if id != main

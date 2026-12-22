@@ -65,7 +65,7 @@ const commitSteps = () => {
   step("guard", node("scripts/check-rust-guard.mjs"));
   step("contract", node("scripts/check-contract.mjs"));
   step("rustfmt ไฟล์ที่แก้", just("fmt-edit"));
-  step("clippy ทั้งโปรเจกต์", node("scripts/check-clippy.mjs"));
+  step("clippy ต้องเป็น 0", node("scripts/check-clippy.mjs"));
   step("cargo test ทั้งชุด", just("test"));
   step("Prettier ไฟล์หน้าจอที่แก้", just("fmt-ui"));
   step("oxlint ไฟล์ที่แก้", just("lint-ui"));
@@ -149,7 +149,7 @@ const levels = {
     step("rustfmt ไฟล์ที่แตะ", just("fmt-edit-fix"));
     step("guard", node("scripts/check-rust-guard.mjs"));
     if (!ui.length) step("contract", node("scripts/check-contract.mjs"));
-    step("clippy ไฟล์ที่แตะ", node("scripts/check-clippy.mjs", "--edited"));
+    step("clippy ต้องเป็น 0", node("scripts/check-clippy.mjs"));
     if (plan) return console.log(`จะรัน cargo test ของ ${rust.length} ไฟล์`);
     const f = rustFilters(rust);
     for (const x of f.none) console.log(`ไม่มีเทส Rust ของ ${x}`);

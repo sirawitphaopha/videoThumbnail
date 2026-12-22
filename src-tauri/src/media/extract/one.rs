@@ -69,8 +69,7 @@ pub fn extract_one(
 ) -> Result<Done, ToolFail> {
     let mkv = file
         .extension()
-        .map(|e| e.eq_ignore_ascii_case("mkv"))
-        .unwrap_or(false);
+        .is_some_and(|e| e.eq_ignore_ascii_case("mkv"));
     let mut outs = vec![partial.to_path_buf()];
     let mut ff_dur: Option<f64> = None;
     let (tool, args): (&str, Vec<OsString>) = if mkv {

@@ -113,10 +113,6 @@ impl Default for OcrCfg {
 #[derive(Clone)]
 pub struct Dirs {
     /// ffmpeg ที่ใช้วาดตัวอักษรตอนฝึกจากฟอนต์ (หน้าต่างฝึกจากฟอนต์ ขั้น 11)
-    #[allow(
-        dead_code,
-        reason = "ffmpeg ใช้วาดตัวอักษรตอนฝึกจากฟอนต์ หน้าต่างฝึกจากฟอนต์ยังไม่ได้เรียก (BUGS ข้อ 571.7)"
-    )]
     pub tools: PathBuf,
     pub ocr: PathBuf,
     pub user: PathBuf,
@@ -176,18 +172,18 @@ pub async fn ocr_teach(answer: TeachAnswer, cfg: OcrCfg) -> Result<(), String> {
 /// ปุ่มของหน้าต่างคำที่ไม่รู้จัก
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
 #[tauri::command(async)]
-pub fn ocr_word(action: String, word: String, to: Option<String>) -> Result<(), String> {
-    with_session(|s| self::word(s, &action, &word, to.as_deref()))
+pub fn ocr_word(action: &str, word: &str, to: Option<&str>) -> Result<(), String> {
+    with_session(|s| self::word(s, action, word, to))
 }
 
 /// คำแนะนำของคำที่ไม่รู้จัก
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
 #[tauri::command(async)]
-pub fn ocr_suggest(word: String) -> Result<Vec<String>, String> {
+pub fn ocr_suggest(word: &str) -> Result<Vec<String>, String> {
     with_session(|s| {
         Ok(s.fix
             .as_ref()
-            .map(|f| f.1.suggestions(&word))
+            .map(|f| f.1.suggestions(word))
             .unwrap_or_default())
     })
 }
@@ -304,15 +300,15 @@ pub fn ocr_paddle_models(app: tauri::AppHandle) -> Result<Vec<String>, String> {
 /// ลบฐานของผู้ใช้ลงถังขยะ (หน้าต่างตั้งค่า nOCR ปุ่มลบ) · ฐานที่แนบมาลบไม่ได้ · ฐานที่โหลดอยู่ในงานนี้ปิดก่อน
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
 #[tauri::command(async)]
-pub fn ocr_db_delete(app: tauri::AppHandle, kind: String, name: String) -> Result<(), String> {
-    check_name(&name)?;
+pub fn ocr_db_delete(app: tauri::AppHandle, kind: &str, name: &str) -> Result<(), String> {
+    check_name(name)?;
     let d = Dirs::of(&app)?;
-    let (_, user) = db_paths(&d, &kind, &name);
+    let (_, user) = db_paths(&d, kind, name);
     if !user.is_file() {
         return Err(format!("ฐาน {name} เป็นฐานที่แนบมากับโปรแกรม ลบไม่ได้"));
     }
     crate::app::outfile::to_trash(&user)?;
-    forget_db(&kind, &name);
+    forget_db(kind, name);
     Ok(())
 }
 
@@ -345,8 +341,7 @@ pub async fn ocr_image_out(
     let hwnd = app
         .get_webview_window("main")
         .and_then(|w| w.hwnd().ok())
-        .map(|h| h.0 as isize)
-        .unwrap_or(0);
+        .map_or(0, |h| h.0 as isize);
     tauri::async_runtime::spawn_blocking(move || {
         let file = session()
             .as_ref()

@@ -131,7 +131,7 @@ fn thai_test_sub_after_font_training() {
         let rows: Vec<u32> = (0..two.height())
             .filter(|&y| (0..two.width()).any(|x| two.get_pixel(x, y)[3] > 0))
             .collect();
-        rows.last().map(|l| l - rows[0] + 1).unwrap_or(1) as f32
+        rows.last().map_or(1, |l| l - rows[0] + 1) as f32
     };
     let probe = crate::ocr::nocr_train::render_with(
         &tools,
@@ -139,10 +139,12 @@ fn thai_test_sub_after_font_training() {
         &[want[0].clone()],
         "",
         1.7,
-        "Leelawadee UI",
-        64.0,
-        false,
-        false,
+        crate::ocr::ownocr::FontSpec {
+            name: "Leelawadee UI",
+            size: 64.0,
+            bold: false,
+            italic: false,
+        },
     )
     .unwrap()
     .remove(0)

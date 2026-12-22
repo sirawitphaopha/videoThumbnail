@@ -154,7 +154,7 @@ pub fn scan(
             last = Instant::now();
         }
     }
-    t.partial = !child.wait().map(|s| s.success()).unwrap_or(false);
+    t.partial = !child.wait().is_ok_and(|s| s.success());
     if pk.is_empty() {
         return Err("อ่านเฟรมวิดีโอไม่ได้".into());
     }
@@ -170,12 +170,11 @@ pub fn scan(
 
 pub(super) fn key_of(p: &Path) -> String {
     let m = std::fs::metadata(p).ok();
-    let size = m.as_ref().map(|m| m.len()).unwrap_or(0);
+    let size = m.as_ref().map_or(0, std::fs::Metadata::len);
     let mt = m
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_millis());
     format!("vid|{}|{size}|{mt}", p.display())
 }
 

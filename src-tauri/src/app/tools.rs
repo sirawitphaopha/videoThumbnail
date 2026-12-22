@@ -90,7 +90,7 @@ where
 }
 
 /// รันเครื่องมือหนึ่งตัวจนจบ รับผลทั้งหมดกลับมา · ไม่มีเวลาหมด ใช้ในเทสกับคำสั่งที่รู้ว่าจบเร็ว
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub fn run_tool<I, S>(dir: &Path, name: &str, args: I) -> std::io::Result<Output>
 where
     I: IntoIterator<Item = S>,

@@ -11,17 +11,15 @@ use tauri::AppHandle;
 /// มี libmpv-2.dll ให้ใช้ไหม (หน้าตั้งค่าบอก และหน้าแก้ซับเลือกตัวเล่น)
 #[tauri::command]
 pub fn mpv_available(app: AppHandle) -> bool {
-    tools_dir(&app)
-        .map(|d| d.join("libmpv-2.dll").exists())
-        .unwrap_or(false)
+    tools_dir(&app).is_ok_and(|d| d.join("libmpv-2.dll").exists())
 }
 
 /// รุ่นทดสอบเท่านั้น ให้ตัวตรวจถ่ายภาพที่ mpv วาดอยู่ (ภาพกับซับ) ลงไฟล์ในโฟลเดอร์ทดสอบ · ภาพหน้าจอผ่าน CDP มองไม่เห็นหน้าต่างของ mpv
 #[cfg(debug_assertions)]
 #[tauri::command(async)]
-pub fn mpv_dev_shot(path: String) -> Result<(), String> {
+pub fn mpv_dev_shot(path: &str) -> Result<(), String> {
     let m = cur().ok_or("ยังไม่ได้เปิด mpv")?;
-    m.command(&["screenshot-to-file", &path, "subtitles"])
+    m.command(&["screenshot-to-file", path, "subtitles"])
 }
 #[cfg(not(debug_assertions))]
 #[tauri::command]
@@ -36,8 +34,7 @@ pub(crate) fn run_log_path() -> PathBuf {
     let dir = std::env::temp_dir();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs());
     if let Ok(rd) = std::fs::read_dir(&dir) {
         let mut old: Vec<_> = rd
             .flatten()

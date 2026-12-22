@@ -26,13 +26,10 @@ pub fn need(p: &str) -> Result<PathBuf, String> {
 
 /// ตัวเลือกแทร็กที่หน้าจอส่งมา รับเฉพาะแบบ 0:2 (เลขแทร็กของทั้งไฟล์) กับ 0:a:0 (ลำดับในแทร็กเสียง) กันส่งตัวเลือกอื่นเข้า ffmpeg
 fn map_ok(m: &str) -> Result<String, String> {
-    let ok = m
-        .strip_prefix("0:")
-        .map(|r| {
-            let r = r.strip_prefix("a:").unwrap_or(r);
-            !r.is_empty() && r.len() <= 3 && r.bytes().all(|b| b.is_ascii_digit())
-        })
-        .unwrap_or(false);
+    let ok = m.strip_prefix("0:").is_some_and(|r| {
+        let r = r.strip_prefix("a:").unwrap_or(r);
+        !r.is_empty() && r.len() <= 3 && r.bytes().all(|b| b.is_ascii_digit())
+    });
     if ok {
         Ok(m.to_string())
     } else {
@@ -50,8 +47,7 @@ fn starts(tools: &std::path::Path, path: &std::path::Path, map: &str) -> Option<
         .modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_millis());
     let key = format!("{}|{}|{}|{map}", path.display(), md.len(), mt);
     let memo = MEMO.get_or_init(|| Mutex::new(Default::default()));
     if let Some(v) = memo.lock().ok()?.get(&key) {

@@ -25,7 +25,8 @@ pub(crate) fn make_new(
     // ② ③ ทำไฟล์ใหม่เป็น .partial ในโฟลเดอร์เดียวกัน
     let _ = std::fs::remove_file(partial); // .partial ของรอบก่อนที่ค้าง เป็นของโปรแกรมเอง ไม่ใช่ไฟล์หนัง
     let tracked =
-        crate::app::inflight::track(partial, Some(target), crate::app::inflight::Kind::Temp);
+        crate::app::inflight::track(partial, Some(target), crate::app::inflight::Kind::Temp)
+            .map_err(|e| fail("other", e, vec![]))?;
     let mut verified = false;
     let phase = if mode == "mp4" {
         "กำลังส่งออกเป็น MP4"

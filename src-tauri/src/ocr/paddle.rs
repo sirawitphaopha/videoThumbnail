@@ -14,10 +14,6 @@
 //!
 //! ห้องสมุด ort แบบ load-dynamic เรียก onnxruntime.dll ที่แนบมา ไม่ดาวน์โหลดอะไรตอนสร้างหรือตอนใช้
 // ตัวคุมงาน OCR (ขั้น 10) เป็นคนเรียก ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
 
 use crate::app::lock::LockExt;
 use crate::ocr::paddle_cache::{Slot, clear, on_release};
@@ -179,7 +175,17 @@ pub fn read(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<Vec<LineText>
             Some(r) if r.upside_down(&line)? => image::imageops::rotate180(&line),
             _ => line,
         };
-        rec.line(&line)
+        let plain = rec.line(&line)?;
+        // ซับสีที่อ่านไม่ชัด อ่านซ้ำแบบขาว เอาแบบที่มั่นใจกว่า
+        if plain.conf >= SURE || !whiten_helps(&line) {
+            return Ok(plain);
+        }
+        let white = rec.line(&whiten(&line))?;
+        Ok(if white.conf > plain.conf && !white.text.is_empty() {
+            white
+        } else {
+            plain
+        })
     };
     if is_vertical(img, &o.vertical) {
         let dd = det_dir(&ocr.join("paddle"), &o.size);
@@ -284,7 +290,7 @@ pub(crate) fn vertical_columns(cols: &[(u32, u32, u32, u32)]) -> (Vec<Vec<usize>
             None => groups.push(vec![k]),
         }
     }
-    for g in groups.iter_mut() {
+    for g in &mut groups {
         g.sort_by_key(|&k| cols[k].1);
     }
     (groups, ruby)
@@ -333,7 +339,24 @@ pub fn read_text(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<(String,
     ))
 }
 
-/// ทำให้ภาพเป็นสีขาวบนพื้นใส ใช้กับภาพตัวอักษรสีอื่นที่ตัวอ่านอ่านพลาด (เช่นซับเหลือง) · ตัวคุมงานเลือกใช้
+/// ความมั่นใจที่ถือว่าอ่านชัดแล้ว ไม่ต้องอ่านซ้ำแบบขาว
+const SURE: f32 = 0.98;
+
+/// ภาพนี้ควรลองอ่านแบบขาวไหม · ต้องมีจุดสี (ช่องสีต่างกันเกิน 40) เกิน 2% ของจุดทึบ ซับขาวดำเทาจึงอ่านรอบเดียวเหมือนเดิม
+/// ตัวขาวขอบสีสดอย่างน้ำเงินไม่ลอง ทำขาวแล้วขอบสว่างเท่าตัวหนังสือ กลืนกันจนอ่านแย่ลง
+fn whiten_helps(img: &RgbaImage) -> bool {
+    let (mut ink, mut hue, mut white, mut vivid) = (0usize, 0usize, 0usize, 0usize);
+    for p in img.pixels().filter(|p| p[3] > 40) {
+        let (hi, lo) = (p[0].max(p[1]).max(p[2]), p[0].min(p[1]).min(p[2]));
+        ink += 1;
+        hue += usize::from(hi - lo > 40);
+        white += usize::from(lo > 200);
+        vivid += usize::from(hi > 240 && lo < 60);
+    }
+    hue * 50 > ink && !(white * 10 > ink && vivid * 10 > ink)
+}
+
+/// ทำให้ตัวอักษรสีเป็นสีขาวบนพื้นใส ใช้ค่าของช่องสีที่สว่างสุดในแต่ละจุด (BUGS ข้อ 983.1)
 pub fn whiten(img: &RgbaImage) -> RgbaImage {
     let mut out = img.clone();
     for p in out.pixels_mut() {

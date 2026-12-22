@@ -96,7 +96,7 @@ pub(super) struct Space {
 impl Space {
     /// covers ขนาดรูปปกใหม่รวมกัน
     pub(super) fn of(req: &MergeReq, src_size: u64, covers: u64) -> Self {
-        let size = |f: &String| std::fs::metadata(f).map(|m| m.len()).unwrap_or(0);
+        let size = |f: &String| std::fs::metadata(f).map_or(0, |m| m.len());
         let inputs = inputs_of(&req.movie, &req.tracks);
         let added: u64 = inputs.iter().skip(1).map(size).sum();
         let fonts: u64 = req.fonts.iter().map(size).sum();

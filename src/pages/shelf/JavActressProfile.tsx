@@ -7,7 +7,7 @@ import { useActressProfiles } from "../../lib/actressProfiles";
 import type { JavMeta } from "../../lib/api";
 import JavActressBox from "./JavActressBox";
 import JavMainNames from "./JavMainNames";
-import { namesOf } from "./profileFields";
+import { namesOf, oldNamesOf } from "./profileFields";
 import { useActressFetch } from "./useActressFetch";
 
 export default function JavActressProfile(p: { name: string; javMap: Record<string, JavMeta> }) {
@@ -15,7 +15,12 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
   const all = useActressProfiles();
   const prof = all[p.name.trim()] ?? null;
   const want = namesOf(p.name, p.javMap)[0] ?? p.name;
-  const { busy, fetchNow, photoTodo, takePhoto, removeProf } = useActressFetch(p.name, want, prof);
+  const { busy, fetchNow, photoTodo, takePhoto, removeProf } = useActressFetch(
+    p.name,
+    want,
+    prof,
+    oldNamesOf(p.name, p.javMap, want),
+  );
   // ลบประวัติที่บันทึกไว้ ถามก่อนลบ รูปไม่แตะ ดึงใหม่ได้ (BUGS ข้อ 584.235 พี่กัน "ขอปุ่มลบข้อมูลได้")
   const [askDel, setAskDel] = useState(false);
   return (

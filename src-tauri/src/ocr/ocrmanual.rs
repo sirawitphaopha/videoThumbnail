@@ -290,19 +290,19 @@ pub fn db_char_delete(
 
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
 #[tauri::command(async)]
-pub fn ocr_db_new(app: tauri::AppHandle, kind: String, name: String) -> Result<(), String> {
-    db_new(&Dirs::of(&app)?, &kind, &name)
+pub fn ocr_db_new(app: tauri::AppHandle, kind: &str, name: &str) -> Result<(), String> {
+    db_new(&Dirs::of(&app)?, kind, name)
 }
 
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
 #[tauri::command(async)]
 pub fn ocr_db_rename(
     app: tauri::AppHandle,
-    kind: String,
-    from: String,
-    to: String,
+    kind: &str,
+    from: &str,
+    to: &str,
 ) -> Result<(), String> {
-    db_rename(&Dirs::of(&app)?, &kind, &from, &to)
+    db_rename(&Dirs::of(&app)?, kind, from, to)
 }
 
 #[tauri::command]
@@ -321,26 +321,26 @@ pub async fn ocr_db_chars(
 #[tauri::command(async)]
 pub fn ocr_db_char_update(
     app: tauri::AppHandle,
-    kind: String,
-    name: String,
+    kind: &str,
+    name: &str,
     key: usize,
-    was: String,
-    text: String,
+    was: &str,
+    text: &str,
     italic: bool,
 ) -> Result<(), String> {
-    db_char_update(&Dirs::of(&app)?, &kind, &name, key, &was, &text, italic)
+    db_char_update(&Dirs::of(&app)?, kind, name, key, was, text, italic)
 }
 
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
 #[tauri::command(async)]
 pub fn ocr_db_char_delete(
     app: tauri::AppHandle,
-    kind: String,
-    name: String,
+    kind: &str,
+    name: &str,
     key: usize,
-    was: String,
+    was: &str,
 ) -> Result<(), String> {
-    db_char_delete(&Dirs::of(&app)?, &kind, &name, key, &was)
+    db_char_delete(&Dirs::of(&app)?, kind, name, key, was)
 }
 
 #[tauri::command]

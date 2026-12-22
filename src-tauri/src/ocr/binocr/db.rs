@@ -45,21 +45,6 @@ pub fn alike_nb(n: &Bmp, b: &BBmp) -> i32 {
     d
 }
 
-/// จุดที่ต่างกันของสองภาพในฐาน · ตาม IsBitmapsAlike(BinaryOcrBitmap, BinaryOcrBitmap)
-pub fn alike_bb(a: &BBmp, b: &BBmp) -> i32 {
-    let max = a.w * a.h / 5;
-    let mut d = 0;
-    for (i, c) in a.colors.iter().enumerate().take((a.w * a.h) as usize) {
-        if c != b.colors.get(i).unwrap_or(&0) {
-            d += 1;
-            if d > max {
-                return d + 10;
-            }
-        }
-    }
-    d
-}
-
 pub(super) const MAX_COMMA_QUOTE_TOP_DIFF: i32 = 15;
 
 /// จุลภาคกับอะพอสทรอฟีภาพเดียวกัน ต่างแค่ตำแหน่งบน · ตาม AllowEqual
@@ -130,7 +115,7 @@ impl BinDb {
 
     pub fn save(&self) -> Result<(), String> {
         let mut raw = vec![];
-        for i in self.order.lock_or_recover().list.iter() {
+        for i in &self.order.lock_or_recover().list {
             self.images[*i as usize].write(&mut raw);
         }
         for b in &self.expanded {
@@ -150,28 +135,19 @@ impl BinDb {
         crate::app::outfile::replace_often(&part, &self.file)
     }
 
-    pub fn total(&self) -> usize {
-        self.images.len() + self.expanded.len()
-    }
-
     /// ภาพในฐานที่ขนาดตรงนี้ ตามลำดับปัจจุบัน · ตาม GetCompareImagesBySize
-    #[allow(
-        clippy::unwrap_used,
-        reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-    )]
     pub(super) fn by_size(&self, w: i32, h: i32) -> Vec<u32> {
         let mut o = self.order.lock_or_recover();
-        if o.by_size.is_none() {
-            let mut m: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
-            for &i in &o.list {
-                let b = &self.images[i as usize];
-                m.entry((b.w, b.h)).or_default().push(i);
-            }
-            o.by_size = Some(m);
-        }
+        let o = &mut *o;
         o.by_size
-            .as_ref()
-            .unwrap()
+            .get_or_insert_with(|| {
+                let mut m: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
+                for &i in &o.list {
+                    let b = &self.images[i as usize];
+                    m.entry((b.w, b.h)).or_default().push(i);
+                }
+                m
+            })
             .get(&(w, h))
             .cloned()
             .unwrap_or_default()
@@ -253,10 +229,6 @@ impl BinDb {
 }
 
 /// ฐานที่มีในโฟลเดอร์ (ไฟล์ .db) · ตาม GetDatabases
-#[allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-)]
 pub fn databases(dir: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -264,9 +236,8 @@ pub fn databases(dir: &Path) -> Vec<String> {
         .flatten()
         .filter_map(|e| {
             let p = e.path();
-            p.extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("db"))
-                .then(|| p.file_stem().unwrap().to_string_lossy().to_string())
+            p.extension().filter(|x| x.eq_ignore_ascii_case("db"))?;
+            Some(p.file_stem()?.to_string_lossy().to_string())
         })
         .collect();
     v.sort();

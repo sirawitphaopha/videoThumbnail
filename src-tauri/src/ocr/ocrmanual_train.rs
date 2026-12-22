@@ -204,10 +204,12 @@ pub fn train_preview(
         &[t],
         "",
         1.0,
-        font,
-        size.clamp(10.0, 60.0),
-        bold,
-        italic,
+        crate::ocr::ownocr::FontSpec {
+            name: font,
+            size: size.clamp(10.0, 60.0),
+            bold,
+            italic,
+        },
     )?;
     let two = r
         .into_iter()

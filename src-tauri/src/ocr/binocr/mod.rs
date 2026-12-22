@@ -7,11 +7,6 @@
 //! src/ui/Features/Ocr/OcrViewModel.cs (RunBinaryImageCompareOcrLoop) ของ Subtitle Edit สัญญา MIT
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
-
 use crate::app::lock::LockExt;
 use crate::ocr::nocr::{Bmp, Piece, copy_rect};
 use crate::ocr::nocr_split::split_letters;
@@ -115,7 +110,6 @@ impl BinReader {
                     hits.push(Hit {
                         text,
                         italic,
-                        expand_count: expand,
                         piece: Some(i),
                         ..Default::default()
                     });
@@ -154,7 +148,6 @@ impl BinReader {
                     hits.push(Hit {
                         text: c.text,
                         italic: c.italic,
-                        expand_count: c.expand,
                         piece: Some(first),
                         ..Default::default()
                     });
@@ -243,7 +236,6 @@ pub fn nocr_fallback<'a>(
         let hit = Hit {
             text: m.text.clone(),
             italic: m.italic,
-            expand_count: m.expand_count,
             piece: Some(i),
             margin_top: m.margin_top,
             height: m.height,

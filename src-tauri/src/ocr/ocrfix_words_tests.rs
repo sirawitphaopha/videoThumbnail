@@ -5,7 +5,7 @@ use super::*;
 fn split_and_two_letter() {
     let w: Vec<String> = ["so", "proud", "of", "you", "pro", "ud"]
         .iter()
-        .map(|s| s.to_string())
+        .map(ToString::to_string)
         .collect();
     assert_eq!(split_word(&w, "soproudofyou", "eng"), "so proud of you");
     assert_eq!(split_word(&w, "Andy", "eng"), "Andy");

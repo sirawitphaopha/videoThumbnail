@@ -160,3 +160,15 @@ export function namesOf(name: string, javMap: Record<string, JavMeta>): string[]
     }
   return [...kanji, ...roman, name].filter((x, i, all) => all.indexOf(x) === i);
 }
+
+/** ชื่อเก่าของคนนี้ (ชื่อในวงเล็บที่เว็บเขียน กับชื่ออื่นของ JavLibrary) ไว้ค้นต่อเมื่อชื่อหลักไม่เจอ · ชื่อญี่ปุ่นก่อน ไม่เกินสามชื่อ (BUGS ข้อ 985.1) */
+export function oldNamesOf(name: string, javMap: Record<string, JavMeta>, want: string): string[] {
+  const all = Object.values(javMap)
+    .flatMap((m) => m.actresses ?? [])
+    .filter((a) => a.aliases?.length && actressIs(a, name))
+    .flatMap((a) => a.aliases.map((x) => x.trim()));
+  const latin = (s: string) => /^\p{ASCII}+$/u.test(s);
+  return [...new Set([...all.filter((x) => !latin(x)), ...all.filter(latin)])]
+    .filter((x) => x && x !== want && x !== name)
+    .slice(0, 3);
+}

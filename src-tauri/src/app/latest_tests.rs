@@ -145,7 +145,7 @@ fn file_types_match_frontend() {
         v.dedup();
         v
     };
-    let own = |v: &[&str]| sorted(v.iter().map(|s| s.to_string()).collect());
+    let own = |v: &[&str]| sorted(v.iter().map(ToString::to_string).collect());
     assert_eq!(
         sorted(list("MOVIE_EXT")),
         own(&crate::app::library::ACCEPTED),

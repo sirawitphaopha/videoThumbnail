@@ -139,9 +139,9 @@ pub(crate) fn parse_frame(line: &str) -> (bool, Option<f64>, bool, usize) {
         for (i, _) in part.match_indices("level=") {
             let num: String = part[i + 6..]
                 .chars()
-                .take_while(|c| c.is_ascii_digit())
+                .take_while(char::is_ascii_digit)
                 .collect();
-            if num.parse::<i32>().map(|n| n <= 16).unwrap_or(false) {
+            if num.parse::<i32>().is_ok_and(|n| n <= 16) {
                 errs += 1;
             }
         }

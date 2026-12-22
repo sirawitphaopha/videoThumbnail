@@ -140,8 +140,7 @@ pub struct LibraryStore {
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs() as i64)
 }
 
 /// คัดลอกไฟล์คลังที่อ่านไม่ได้ไว้ข้างกัน ชื่อ library.broken-<เวลา>.json กับ .bak · คืนข้อความบอกผู้ใช้
@@ -223,15 +222,14 @@ impl LibraryStore {
         }
     }
 
-    #[allow(
-        clippy::unwrap_used,
-        reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-    )]
     pub fn save(&self) -> Result<(), String> {
         // ถ่ายสำเนาในล็อกเดียวกับที่เขียน · ทางที่เขียนทีหลังถือสำเนาที่ใหม่กว่าเสมอ
-        let _one_at_a_time = self.save_lock.lock().unwrap_or_else(|e| e.into_inner());
-        let movies = self.movies.lock().unwrap().clone();
-        let parked = self.parked.lock().unwrap().clone();
+        let _one_at_a_time = self
+            .save_lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let movies = self.movies.lock_strict()?.clone();
+        let parked = self.parked.lock_strict()?.clone();
         let bytes = serde_json::to_vec(&LibraryFile {
             version: 1,
             movies,
@@ -277,12 +275,8 @@ impl LibraryStore {
     }
 
     /// แก้หนังหนึ่งเรื่องในคลัง (ในหน่วยความจำ) แล้วคืนของที่แก้แล้ว · บันทึกลงไฟล์ด้วย save
-    #[allow(
-        clippy::unwrap_used,
-        reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-    )]
     pub fn update_movie(&self, id: &str, f: impl FnOnce(&mut Movie)) -> Option<Movie> {
-        let mut list = self.movies.lock().unwrap();
+        let mut list = self.movies.lock_strict().ok()?;
         let m = list.iter_mut().find(|m| m.id == id)?;
         f(m);
         Some(m.clone())
@@ -292,14 +286,10 @@ impl LibraryStore {
 /// ตั้งสถานะตรวจกับค่า hash ให้หนังหนึ่งเรื่อง ใช้ในเทสหน้าจอขั้น 4 (ยังไม่มีหน้าตรวจไฟล์) · ตัวติดตั้งจริงไม่มีคำสั่งนี้
 #[cfg(debug_assertions)]
 #[tauri::command]
-#[allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-)]
 pub fn dev_set_check(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
-    path: String,
+    path: &str,
     status: String,
     sha256: Option<String>,
     check_at: Option<i64>,
@@ -307,24 +297,23 @@ pub fn dev_set_check(
 ) -> Result<(), String> {
     let id = lib
         .movies
-        .lock()
-        .unwrap()
+        .lock_strict()?
         .iter()
-        .find(|m| m.path.eq_ignore_ascii_case(&path))
+        .find(|m| m.path.eq_ignore_ascii_case(path))
         .map(|m| m.id.clone())
         .ok_or("ไม่เจอเรื่องนี้ในคลัง")?;
     // check_at ใช้เทสเตือนตรวจซ้ำ (ขั้น 6) ตั้งเวลาตรวจครั้งล่าสุดย้อนหลังได้
     // spans ใช้เทสหน้ากราฟเสียง ผลตรวจละเอียดที่มีจุดเสียเป็นเสียง (ไฟล์ทดสอบที่ทำเสีย ตัวตรวจจับได้แค่ภาพแตก)
     let m = lib.update_movie(&id, |m| {
         if let Some(at) = check_at {
-            m.check = Some(match &spans {
+            m.check = Some(match spans {
                 Some(sp) => serde_json::json!({ "at": at, "mode": "full", "result": status, "summary": "ตรวจละเอียด เจอจุดเสีย", "spans": sp }),
                 None => serde_json::json!({ "at": at, "mode": "quick", "result": status, "summary": "ตรวจแบบเร็ว โครงไฟล์ครบ ค่า hash ตรงกับครั้งก่อน", "spans": [] }),
             });
         }
         m.status = status;
         m.sha256 = sha256;
-    }).unwrap();
+    }).ok_or("ไม่เจอเรื่องนี้ในคลัง")?;
     let _ = app.emit("movie-updated", &m);
     lib.save()
 }
@@ -347,17 +336,12 @@ fn safe_id(id: &str) -> String {
 /// ประวัติตรวจคงเดิม ไม่ขึ้นว่าไฟล์ถูกเปลี่ยน (แผนขั้น 4 หลังโปรแกรมแก้ไฟล์เอง จดค่า hash ใหม่)
 /// ค่า hash ทั้งไฟล์ที่จดไว้คิดใหม่จากไฟล์จริง ไม่งั้นตรวจแบบเร็วครั้งหน้าจะบอกว่าไฟล์ถูกแก้
 /// suspect = ตรวจหลังแก้ไม่ผ่าน (แทร็กหายหรือปกไม่ตรง) ดู own_edit_status
-#[allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-)]
 pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &dyn Fn(f64)) {
     let lib = app.state::<Arc<LibraryStore>>();
     let key = path.to_string_lossy().to_lowercase();
     let Some(old) = lib
         .movies
-        .lock()
-        .unwrap()
+        .lock_peek()
         .iter()
         .find(|m| m.path.to_lowercase() == key)
         .cloned()
@@ -394,8 +378,7 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &d
         .modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs() as i64);
     let f = Found {
         path: path.to_path_buf(),
         root: old.root.clone(),
@@ -405,7 +388,7 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &d
     let mut m = read_one(&env, &f, &old.id, Some(old.clone()));
     let (status, rehash) = own_edit_status(&old, suspect);
     m.status = status;
-    m.check = old.check.clone();
+    m.check.clone_from(&old.check);
     m.sha256 = if rehash && old.sha256.is_some() {
         crate::app::outfile::sha256_file(path, on_hash).ok()
     } else {

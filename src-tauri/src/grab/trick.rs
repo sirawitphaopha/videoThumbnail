@@ -86,8 +86,7 @@ pub(crate) fn key_of(movie: &Path) -> String {
         m.len().hash(&mut h);
         if let Ok(t) = m.modified() {
             t.duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0)
+                .map_or(0, |d| d.as_secs())
                 .hash(&mut h);
         }
     }

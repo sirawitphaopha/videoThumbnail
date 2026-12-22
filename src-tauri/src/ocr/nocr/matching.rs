@@ -1,9 +1,5 @@
 //! ตัวช่วยเทียบภาพตัวอักษร รวมชิ้น ขยายชิ้น เส้นฐาน กรองรอบ นับจุดต่าง ตัวพิมพ์เล็กใหญ่ ตัดหาง
 //! แยกจาก nocr/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 /// ทุกชิ้นที่ตัวอักษรหลายชิ้นอ้าง ต้องมีส่วนบนของชิ้นอื่นอยู่เหนือตัวหลัก (ตัวมีเครื่องหมายเช่น û) · ตาม IsPlausibleGroup
@@ -15,19 +11,22 @@ pub(crate) fn plausible_group(oc: &NChar, list: &[Piece], idx: usize) -> bool {
         return true;
     }
     let parts = &list[idx..idx + oc.expand_count as usize];
-    if parts.iter().any(|p| p.bmp.is_none()) {
+    // ขอบบนกับความสูงของทุกชิ้น มีชิ้นที่ไม่ใช่ภาพ ไม่ตัดสิน
+    let Some(sizes) = parts
+        .iter()
+        .map(|p| Some((p.top, p.bmp.as_ref()?.height() as i32)))
+        .collect::<Option<Vec<_>>>()
+    else {
         return true;
-    }
-    let (li, letter) = parts
+    };
+    let Some((li, &(top, lh))) = sizes.iter().enumerate().max_by_key(|(_, s)| s.1) else {
+        return true;
+    };
+    let tol = 2.max(lh / 6);
+    sizes
         .iter()
         .enumerate()
-        .max_by_key(|(_, p)| p.bmp.as_ref().unwrap().height())
-        .unwrap();
-    let lh = letter.bmp.as_ref().unwrap().height() as i32;
-    let tol = 2.max(lh / 6);
-    parts.iter().enumerate().all(|(i, p)| {
-        i == li || p.top + p.bmp.as_ref().unwrap().height() as i32 <= letter.top + tol
-    })
+        .all(|(i, s)| i == li || s.0 + s.1 <= top + tol)
 }
 
 /// ย่อขยายตัวหลายชิ้นได้ไม่เกิน 2.5 เท่า · ตาม IsScaleRatioSane

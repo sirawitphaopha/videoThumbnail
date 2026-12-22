@@ -34,8 +34,10 @@ pub fn strip_affixes(input: &str) -> (String, String, String) {
         post.insert_str(0, "</i>");
         w.truncate(w.len() - 4);
     }
-    while w.chars().count() > 1 && w.chars().last().is_some_and(|c| "\".,!?)]:;".contains(c)) {
-        let c = w.pop().unwrap();
+    while w.chars().count() > 1
+        && let Some(c) = w.chars().last().filter(|c| "\".,!?)]:;".contains(*c))
+    {
+        w.pop();
         post.insert(0, c);
     }
     if w.ends_with("</i>") {

@@ -1,15 +1,20 @@
 /* นักแสดงคนเดียวหลายชื่อ (BUGS ข้อ 395 · 433.2 · ROADMAP ข้อ 20.9.4)
-   รวมชื่อเป็นกลุ่มด้วยสองแหล่ง ① ชื่ออื่นที่เว็บบอกมาในข้อมูลเรื่อง (Actress.aliases เช่น JavLibrary Kurimiya Futaba มี Mochino Yogi กับ Shitara Yuuhi)
+   รวมชื่อเป็นกลุ่มด้วยสามแหล่ง ① ชื่ออื่นที่เว็บบอกมาในข้อมูลเรื่อง (Actress.aliases เช่น JavLibrary Kurimiya Futaba มี Mochino Yogi กับ Shitara Yuuhi)
    ② ตารางชื่ออื่นที่ตั้งเองในค่าตั้ง javActressAliases (ชื่อหลัก -> ชื่ออื่น)
+   ③ รายชื่ออื่นในประวัติ minnano-av คนที่เปลี่ยนชื่อในวงการ (actressPeople.ts · BUGS ข้อ 985.1)
    ทุกจุดที่จัดกลุ่มนักแสดง (การ์ดนักแสดงที่ชอบ ตัวกรอง ป้ายหัวใจ รูปนักแสดง) เทียบด้วยกลุ่ม คนเดียวกันจึงเป็นการ์ดเดียว
    ชื่อหลักของกลุ่ม ชื่อที่ตั้งเองชนะ · ไม่มีก็ใช้ชื่อที่เว็บวางเป็นชื่อหลัก (คนที่มีรายการชื่ออื่นติดมา) */
-import type { Actress, JavMeta } from "./api";
+import { apartKey, apartNames, bareKanji, personFinder } from "./actressPeople";
+import type { Actress, ActressProfile, JavMeta } from "./api";
 import { soundKey } from "./phonetic";
 
 const norm = (s: string) => s.trim().toLowerCase();
 
 let manual: Record<string, string[]> = {};
 let metaMap: Record<string, JavMeta> = {};
+let profiles: Record<string, ActressProfile> = {};
+/** คนละคนที่ชื่อโรมันตรงกัน ชื่อที่ต่อคันจิแล้ว (actressPeople.ts) */
+let apart = new Map<string, string>();
 let idx: { root: Map<string, string>; canon: Map<string, Actress>; members: Map<string, string[]> } | null = null;
 
 // ตัวสะกดอักษรโรมันบนจอ เฮปเบิร์นตั้งต้น · คุนเรใช้ช่อง kunrei ที่ Rust เติมให้ (BUGS ข้อ 520)
@@ -56,6 +61,27 @@ export function setAliasMeta(m: Record<string, JavMeta>) {
   }
 }
 
+/** ประวัติที่ดึงไว้จาก minnano-av ใช้รายชื่ออื่นรวมคนที่เปลี่ยนชื่อ (BUGS ข้อ 985.1) */
+export function setAliasProfiles(p: Record<string, ActressProfile>) {
+  if (p !== profiles) {
+    profiles = p;
+    idx = null;
+  }
+}
+
+/** นักแสดงที่ชื่อโรมันไปตรงกับคนอื่น ใช้ชื่อที่ต่อคันจิแล้ว คนอื่นคืนตัวเดิม */
+function distinct(a: Actress): Actress {
+  const label = apart.size ? apart.get(apartKey(a)) : undefined;
+  if (!label) return a;
+  const latin = a.name.trim().toLowerCase() === a.romaji.trim().toLowerCase();
+  return {
+    ...a,
+    romaji: label,
+    kunrei: a.kunrei && `${a.kunrei} (${bareKanji(a.kanji)})`,
+    name: latin ? label : a.name,
+  };
+}
+
 const namesOf = (a: Actress) =>
   [a.romaji, a.kunrei ?? "", a.name, a.kanji, ...(a.aliases ?? [])].filter((s) => s && s.trim());
 
@@ -86,15 +112,34 @@ function build() {
   // บันทึกตัวแทนของแต่ละชื่อ ไว้หยิบชื่อญี่ปุ่นกับอักษรโรมันของชื่อหลัก
   const recOf = new Map<string, Actress>();
   const primary: Actress[] = [];
-  for (const m of Object.values(metaMap)) {
-    for (const a of m.actresses ?? []) {
-      const ns = namesOf(a).map(norm);
-      if (!ns.length) continue;
-      ns.forEach(add);
-      for (const n of ns.slice(1)) union(ns[0], n);
-      for (const n of [a.romaji, a.name, a.kanji].filter(Boolean).map(norm)) if (!recOf.has(n)) recOf.set(n, a);
-      if ((a.aliases ?? []).length) primary.push(a);
+  const person = personFinder(profiles);
+  const raw = Object.values(metaMap).flatMap((m) => m.actresses ?? []);
+  apart = apartNames(raw, person);
+  /** ชื่อแรกที่เจอของแต่ละประวัติ minnano-av ชื่อถัดไปของคนเดียวกันรวมเข้าชื่อนี้ */
+  const personName = new Map<number, string>();
+  /** จำนวนเรื่องของแต่ละแบบเขียน ไว้เลือกชื่อหลักของคนที่เขียนหลายแบบ */
+  const films = new Map<string, { a: Actress; first: string; n: number }>();
+  for (const a0 of raw) {
+    const a = distinct(a0);
+    const ns = namesOf(a).map(norm);
+    const [head, ...others] = ns;
+    if (head === undefined) continue;
+    ns.forEach(add);
+    for (const n of others) union(head, n);
+    for (const n of [a.romaji, a.name, a.kanji].filter(Boolean).map(norm)) if (!recOf.has(n)) recOf.set(n, a);
+    if ((a.aliases ?? []).length) primary.push(a);
+    const id = person(a0);
+    if (id >= 0) {
+      const had = personName.get(id);
+      if (had) union(had, head);
+      else personName.set(id, head);
     }
+    const way = `${head}|${norm(a.kanji)}`;
+    const f = films.get(way);
+    if (f) {
+      f.n++;
+      if (!f.a.kana && a.kana) f.a = a;
+    } else films.set(way, { a, first: head, n: 1 });
   }
   // ชื่อเดียวกันที่สลับนามสกุลกับชื่อต้น (Aoi Rena กับ Rena Aoi) รวมเป็นคนเดียว · ทั้งคู่มีชื่อญี่ปุ่นที่ต่างกันถือว่าคนละคน · คู่ที่ผู้ใช้สั่งแยกไม่รวม (BUGS ข้อ 518)
   const bySwap = new Map<string, Map<string, string>>();
@@ -156,6 +201,15 @@ function build() {
     const r = root.get(norm(namesOf(a)[0]));
     if (r && !canon.has(r)) canon.set(r, a);
   }
+  // คนที่มินนาโนบอกว่าเปลี่ยนชื่อ ใช้ชื่อที่อยู่ในคลังมากเรื่องสุด ไม่ใช่ชื่อที่ JavLibrary วางไว้
+  const ways = [...films.values()].sort((x, y) => Number(!!y.a.kanji) - Number(!!x.a.kanji) || y.n - x.n);
+  const best = (r: string | undefined, kana: boolean) =>
+    ways.find((w) => root.get(w.first) === r && (!kana || !!w.a.kana))?.a;
+  for (const n of personName.values()) {
+    const r = root.get(n);
+    const a = best(r, false);
+    if (r && a) canon.set(r, a);
+  }
   for (const main of mains) {
     const r = root.get(norm(main));
     if (r) canon.set(r, asAct(main));
@@ -164,8 +218,18 @@ function build() {
   for (const ns of sounds) {
     const r = root.get(ns.at(0) ?? "");
     const recs = ns.map((n) => recOf.get(n)).filter((a) => !!a);
-    const best = recs.find((a) => a.kanji.trim()) ?? recs.at(0);
-    if (r && best && !canon.has(r)) canon.set(r, best);
+    const pick = recs.find((a) => a.kanji.trim()) ?? recs.at(0);
+    if (r && pick && !canon.has(r)) canon.set(r, pick);
+  }
+  // คนเดียวกันที่บางเรื่องเขียนโรมันต่างกัน (芹沢恋 เป็น Serizawa Ren กับ Serizawa Rin) ขึ้นแบบที่มีคานะยืนยัน ไม่มีใช้แบบที่เจอมากสุด (BUGS ข้อ 985.1)
+  const seen = new Map<string, string>();
+  for (const { first: n } of ways) {
+    const r = root.get(n) ?? n;
+    if ((seen.get(r) ?? n) !== n && !canon.has(r)) {
+      const pick = best(r, true) ?? best(r, false);
+      if (pick) canon.set(r, pick);
+    }
+    seen.set(r, n);
   }
   idx = { root, canon, members };
   return idx;
@@ -187,8 +251,9 @@ export function aliasKey(name: string): string {
 }
 
 /** นักแสดงตัวแทนของกลุ่ม ไม่มีกลุ่มคืนตัวเดิม */
-export function canonActress(a: Actress): Actress {
+export function canonActress(a0: Actress): Actress {
   const i = ix();
+  const a = distinct(a0);
   for (const n of namesOf(a)) {
     const r = i.root.get(norm(n));
     const c = r ? i.canon.get(r) : undefined;
@@ -208,7 +273,7 @@ export function canonName(name: string): string {
 /** นักแสดงในเรื่องตรงกับชื่อนี้ไหม เทียบทั้งกลุ่ม */
 export function actressIs(a: Actress, name: string): boolean {
   const k = aliasKey(name);
-  return !!k && namesOf(a).some((n) => aliasKey(n) === k);
+  return !!k && namesOf(distinct(a)).some((n) => aliasKey(n) === k);
 }
 
 /** ชื่ออื่นทั้งหมดในกลุ่มของชื่อนี้ แยกที่มา ตั้งเองกับเว็บบอก (ไม่รวมชื่อหลักกับชื่อญี่ปุ่นของคนเดียวกัน) */

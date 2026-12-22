@@ -3,6 +3,7 @@
 //! โหลดหลังส่งออก .nfo บนเธรดแยก ไม่ให้ปุ่มส่งออกรอ · ไม่ทับรูปที่มีอยู่แล้ว (ผู้ใช้อาจเปลี่ยนรูปเอง) · ตรวจสวิตช์ออกเน็ตกับค่าตั้งทุกครั้ง
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::mpsc::{Sender, channel};
@@ -144,16 +145,16 @@ fn run(job: &Job) {
         job.dir
     );
     if skip > 0 {
-        line.push_str(&format!(" มีอยู่แล้ว {skip}"));
+        let _ = write!(line, " มีอยู่แล้ว {skip}");
     }
     if !bad.is_empty() {
-        line.push_str(&format!(" ไม่ได้ {}", bad.join(", ")));
+        let _ = write!(line, " ไม่ได้ {}", bad.join(", "));
     }
     actlog::note("โหลดรูปนักแสดงลง .actors", &line);
 }
 
 /// โหลดรูปนักแสดงของเรื่องนี้ผ่านคิวเบื้องหลัง · ปิดค่าตั้งหรือปิดออกเน็ตไม่โหลด
-pub fn spawn(app: &AppHandle, meta: JavMeta, movie_path: PathBuf) {
+pub fn spawn(app: &AppHandle, meta: JavMeta, movie_path: &Path) {
     let (on, online, proxy) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
@@ -166,7 +167,7 @@ pub fn spawn(app: &AppHandle, meta: JavMeta, movie_path: PathBuf) {
     if !on || !online {
         return;
     }
-    let items = plan(&meta, &movie_path);
+    let items = plan(&meta, movie_path);
     if items.is_empty() {
         return;
     }

@@ -46,15 +46,17 @@ fn run(
 ) -> (Result<Produced, ApplyProblem>, Vec<String>) {
     let mut notes = vec![];
     let r = produce(
-        &tools(),
-        work,
+        &ConvJob {
+            tools: &tools(),
+            work,
+            stop: &|| false,
+            emit: &|_, _, _, _| {},
+            untouched: "ไม่แตะ",
+        },
         req,
         covers,
         out,
-        &|| false,
-        &|_, _, _, _| {},
         &mut notes,
-        "ไม่แตะ",
     );
     (r, notes)
 }
@@ -1422,15 +1424,17 @@ fn cancel_removes_partial() {
     let out = dir.0.join("s.mkv.partial");
     let mut notes = vec![];
     let r = produce(
-        &tl,
-        &dir.0,
+        &ConvJob {
+            tools: &tl,
+            work: &dir.0,
+            stop: &|| true,
+            emit: &|_, _, _, _| {},
+            untouched: "ไม่แตะ",
+        },
         &req(&movie, m.tracks.clone(), "mkv"),
         &HashMap::new(),
         &out,
-        &|| true,
-        &|_, _, _, _| {},
         &mut notes,
-        "ไม่แตะ",
     );
     let p = r.err().expect("ต้องหยุด");
     assert_eq!(p.kind, "cancelled");

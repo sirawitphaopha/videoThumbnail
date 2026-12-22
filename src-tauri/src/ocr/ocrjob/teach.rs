@@ -107,18 +107,8 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
                 }
                 _ => {
                     let (name, db) = s.nocr.as_mut().ok_or("ยังไม่ได้โหลดฐาน nOCR")?;
-                    let c = nocr_char(
-                        &p.parent,
-                        &p.pieces,
-                        p.letter,
-                        n,
-                        &text,
-                        italic,
-                        lines.as_ref(),
-                        cfg,
-                        rng,
-                    )
-                    .ok_or("สร้างตัวอักษรไม่ได้")?;
+                    let c = nocr_char(&p, n, (&text, italic), lines.as_ref(), cfg, rng)
+                        .ok_or("สร้างตัวอักษรไม่ได้")?;
                     db.add(c.clone());
                     ensure_parent(&db.file)?;
                     db.save()?;
@@ -133,8 +123,7 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
             };
             let at = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis() as u64)
-                .unwrap_or(0);
+                .map_or(0, |d| d.as_millis() as u64);
             s.history.push(Taught {
                 index: p.index,
                 engine: p.engine.clone(),
@@ -152,23 +141,16 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
 }
 
 /// ตัว nOCR จากชิ้นเดียวหรือหลายชิ้น · ตาม NOcrCharacterAddViewModel (ขนาด ระยะบน เส้นที่วาดเองหรือวาดตามจำนวนที่ตั้ง)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 fn nocr_char(
-    parent: &Bmp,
-    pieces: &[Piece],
-    letter: usize,
+    wait: &Pending,
     n: usize,
-    text: &str,
-    italic: bool,
+    (text, italic): (&str, bool),
     lines: Option<&DrawnLines>,
     cfg: &OcrCfg,
     rng: &mut Rng,
 ) -> Option<NChar> {
     let (mut c, bmp) = if n <= 1 {
-        let p = pieces.get(letter)?;
+        let p = wait.pieces.get(wait.letter)?;
         let b = p.bmp.clone()?;
         (
             NChar {
@@ -180,8 +162,8 @@ fn nocr_char(
             b,
         )
     } else {
-        let g = crate::ocr::nocr_train::Group::create(parent, pieces, letter, n)?;
-        let c = g.nchar(pieces);
+        let g = crate::ocr::nocr_train::Group::create(&wait.parent, &wait.pieces, wait.letter, n)?;
+        let c = g.nchar(&wait.pieces);
         (c, g.preview)
     };
     c.text = text.into();

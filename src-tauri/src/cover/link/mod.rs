@@ -91,15 +91,15 @@ impl Row {
 #[tauri::command]
 pub fn link_titles(paths: Vec<String>) -> Vec<String> {
     paths
-        .iter()
-        .map(|p| movie_title(Path::new(p)).pretty)
+        .into_iter()
+        .map(|p| movie_title(Path::new(&p)).pretty)
         .collect()
 }
 
 /// ของที่ลากมาเป็นโฟลเดอร์ไหม · เดาจากจุดในชื่อไม่ได้ โฟลเดอร์ชื่อ Dune.2021 มีจุดเหมือนนามสกุล
 #[tauri::command]
 pub fn link_is_dir(paths: Vec<String>) -> Vec<bool> {
-    paths.iter().map(|p| Path::new(p).is_dir()).collect()
+    paths.into_iter().map(|p| Path::new(&p).is_dir()).collect()
 }
 
 /// ใส่รูปลงช่องตามแนวของรูป · รูปแนวนอนเป็นปกนอนอย่างเดียว ไม่ครอปกลางเป็นปกตั้งให้เอง
@@ -120,10 +120,6 @@ pub fn assign(row: &mut Row, pick: Pick) {
 
 pub mod commands;
 // เทสเรียกตัวช่วยในไฟล์คำสั่งผ่านที่อยู่ของโมดูลนี้ ตัวโปรแกรมเองไม่ได้ใช้ชื่อพวกนี้ผ่านทางนี้
-#[allow(
-    unused_imports,
-    reason = "เทสเรียกตัวช่วยในไฟล์คำสั่งผ่านที่อยู่ของโมดูลนี้ ตัวโปรแกรมเองไม่ได้ใช้ทางนี้ (BUGS ข้อ 571.7)"
-)]
 pub use commands::*;
 
 pub mod migrate;

@@ -69,9 +69,9 @@ pub(super) fn write_thumb(
 pub(super) fn write_new(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let temp = target.with_extension(format!("{}.partial", pi::unique()));
     // จดไว้ ไฟดับกลางทาง ตอนเปิดครั้งหน้าลบหรือย้ายเข้าชื่อจริง (BUGS ข้อ 162.4)
-    let t = inflight::track(&temp, Some(target), inflight::Kind::Temp);
+    let t = inflight::track(&temp, Some(target), inflight::Kind::Temp)?;
     fs::write(&temp, bytes).map_err(|e| e.to_string())?;
-    t.ready();
+    t.ready()?;
     if let Err(p) = crate::cover::rename::move_no_replace(&temp, target) {
         let _ = fs::remove_file(&temp);
         return Err(p.title);
@@ -93,12 +93,12 @@ pub(crate) fn old_name(target: &Path) -> PathBuf {
 /// แทนไฟล์ของโปรแกรมเอง · ไฟล์ใหม่เขียนเสร็จก่อน ค่อยเอาของเก่าออก พังกลางทางของเก่ากลับที่เดิม
 pub(crate) fn replace_own(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let temp = target.with_extension(format!("{}.partial", pi::unique()));
-    let t = inflight::track(&temp, Some(target), inflight::Kind::Temp);
+    let t = inflight::track(&temp, Some(target), inflight::Kind::Temp)?;
     fs::write(&temp, bytes).map_err(|e| e.to_string())?;
-    t.ready();
+    t.ready()?;
     let old = old_name(target);
     // ปกรุ่นก่อนที่ย้ายหลบ ไฟดับก่อนไฟล์ใหม่เข้าที่ ตอนเปิดครั้งหน้าย้ายกลับ (BUGS ข้อ 162.4)
-    let _o = inflight::track(&old, Some(target), inflight::Kind::Old);
+    let _o = inflight::track(&old, Some(target), inflight::Kind::Old)?;
     if let Err(p) = crate::cover::rename::move_no_replace(target, &old) {
         let _ = fs::remove_file(&temp);
         return Err(p.title);

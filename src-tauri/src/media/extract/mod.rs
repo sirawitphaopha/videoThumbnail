@@ -116,13 +116,11 @@ fn tool_json(tool: &str, out: &std::process::Output) -> Result<Value, String> {
 /// แท็ก chapter และดีเลย์จาก mkvmerge -J · ดีเลย์ = เวลาแรกของเสียงลบเวลาแรกของภาพ (minimum_timestamp หน่วยนาโนวินาที) · ไม่มีภาพนับจากศูนย์
 pub fn info_of(j: &Value) -> ExtractInfo {
     let count = |k: &str| {
-        j[k].as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|x| x["num_entries"].as_u64().unwrap_or(1))
-                    .sum::<u64>()
-            })
-            .unwrap_or(0)
+        j[k].as_array().map_or(0, |a| {
+            a.iter()
+                .map(|x| x["num_entries"].as_u64().unwrap_or(1))
+                .sum::<u64>()
+        })
     };
     let tracks = j["tracks"].as_array().cloned().unwrap_or_default();
     let ms = |t: &Value| {
@@ -138,7 +136,7 @@ pub fn info_of(j: &Value) -> ExtractInfo {
     let delays = tracks
         .iter()
         .filter(|t| t["type"] == "audio")
-        .map(|t| ms(t).map(|a| a - video).unwrap_or(0))
+        .map(|t| ms(t).map_or(0, |a| a - video))
         .collect();
     ExtractInfo {
         mkv: true,
@@ -241,7 +239,7 @@ struct ExtractProgress {
 }
 
 #[tauri::command]
-pub fn extract_default_folder(path: String) -> String {
+pub fn extract_default_folder(path: &str) -> String {
     default_folder(Path::new(&path))
         .to_string_lossy()
         .to_string()
@@ -277,13 +275,13 @@ pub async fn extract_start(
         let _guard = jobs.start();
         let src = PathBuf::from(&req.path);
         let stem = src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        let dir = req.folder.clone().filter(|f| !f.trim().is_empty()).map(PathBuf::from).unwrap_or_else(|| default_folder(&src));
+        let dir = req.folder.clone().filter(|f| !f.trim().is_empty()).map_or_else(|| default_folder(&src), PathBuf::from);
         // สาเหตุเป็นประโยคไทย ไม่ใช่ข้อความภาษาอังกฤษของ Windows (BUGS ข้อ 150)
-        std::fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์ที่เก็บไม่ได้ {}", e.raw_os_error().map(crate::app::tools::win_reason).unwrap_or_else(|| e.to_string())))?;
+        std::fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์ที่เก็บไม่ได้ {}", e.raw_os_error().map_or_else(|| e.to_string(), crate::app::tools::win_reason)))?;
         let n = req.items.len();
         let mut r = ExtractResult { folder: dir.to_string_lossy().to_string(), states: vec!["queued".into(); n], files: vec![None; n], pair: vec![None; n], ..Default::default() };
-        let src_size = std::fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
-        let src_mkv = src.extension().map(|e| e.eq_ignore_ascii_case("mkv")).unwrap_or(false);
+        let src_size = std::fs::metadata(&src).map_or(0, |m| m.len());
+        let src_mkv = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv"));
         // ข้อมูลแทร็กของไฟล์นี้ ใช้ทำดีเลย์ในชื่อเสียง ชื่อแทร็ก และแยกหลายไฟล์ (BUGS ข้อ 130)
         let j = if src_mkv { mkv_json(&tools, &src).ok() } else { None };
         let info = j.as_ref().map(info_of).unwrap_or_default();

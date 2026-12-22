@@ -99,6 +99,7 @@ pub fn clean_priority(p: &BTreeMap<String, String>) -> BTreeMap<String, String> 
 /// รวมผลจากหลายเว็บ (เรียงตามลำดับที่ดึง) เป็นเรื่องเดียว · ช่องที่ตั้งเว็บไว้ เว็บนั้นมีค่าใช้ของเว็บนั้น ไม่มีใช้เว็บแรกที่มีค่า
 /// ชื่อนักแสดงอื่นกับรูปนักแสดงจากเว็บอื่นเติมให้คนที่ชื่อตรงกัน · source บอกทุกเว็บที่ได้ข้อมูลมา
 pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<JavMeta> {
+    let results = &super::names_old::cleaned(results)[..];
     let first = results.first()?;
     let mut out = first.clone();
     for f in FIELDS {
@@ -235,6 +236,10 @@ pub fn merge_actresses(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
     // คันจิต่างกันคือคนละคน · ชื่อโรมันเทียบแบบยุบขีดเสียงยาวและไม่สนลำดับคำ Rikka Ono กับ Ono Rikka คือคนเดียวกัน (Gemini รอบสอง BUGS ข้อ 584.239)
     let key = |s: &str| super::names_order::order_key(s.trim());
     let same = |a: &Actress, w: &Actress| {
+        // เลขนักแสดง DMM ตรงกันคือคนเดียวกัน ไม่ต้องดูชื่อ (BUGS ข้อ 985.1)
+        if a.dmm_id != 0 && a.dmm_id == w.dmm_id {
+            return true;
+        }
         if !a.kanji.trim().is_empty()
             && !w.kanji.trim().is_empty()
             && a.kanji.trim() != w.kanji.trim()
@@ -269,6 +274,13 @@ pub fn merge_actresses(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
             }
             if a.romaji.trim().is_empty() && !w.romaji.trim().is_empty() {
                 a.romaji = w.romaji.clone();
+            }
+            // เว็บหลักไม่ให้คานะกับเลข DMM เอาของเว็บอื่น ตัวแปลงชื่อกับตัวแยกคนชื่อตรงกันใช้ต่อ (BUGS ข้อ 985.1)
+            if a.kana.trim().is_empty() {
+                a.kana = w.kana.clone();
+            }
+            if a.dmm_id == 0 {
+                a.dmm_id = w.dmm_id;
             }
         }
     }

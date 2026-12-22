@@ -240,11 +240,7 @@ pub struct CoverPatch {
 
 /// เปลี่ยนแบบปกที่เลือก ขยับกรอบ หรือกดยืนยัน · เปลี่ยนใบปกแล้วคิดกรอบใหม่จากใบนั้น เปิดรูปอ่านจริงจึงทำนอกเธรดหน้าจอ · ยืนยันแล้วจดลงที่จำตามค่าย กรอบที่คนขยับนับว่าระบบเดาพลาด
 #[tauri::command(async)]
-pub fn jav_cover_update(
-    app: AppHandle,
-    code: String,
-    patch: CoverPatch,
-) -> Result<CoverRec, String> {
+pub fn jav_cover_update(app: AppHandle, code: &str, patch: CoverPatch) -> Result<CoverRec, String> {
     let CoverPatch {
         chosen,
         x,

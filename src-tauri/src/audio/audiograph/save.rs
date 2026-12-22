@@ -41,13 +41,15 @@ pub(crate) fn write_out_with(
     // ไม่เขียนทับ ชื่อชนต่อท้าย (2) (3)
     let stem = want
         .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "กราฟเสียง".into());
+        .map_or_else(|| "กราฟเสียง".into(), |s| s.to_string_lossy().to_string());
     let ext = want
         .extension()
         .map(|e| format!(".{}", e.to_string_lossy()))
         .unwrap_or_default();
-    let dir = want.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let dir = want
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
     let mut target = want.to_path_buf();
     let mut i = 2;
     while target.exists() {

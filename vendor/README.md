@@ -256,3 +256,19 @@
 - 🔴 โมเดล PaddleOCR ใน vendor ยังโหลดครบ 19 โมเดล แต่ตัวติดตั้งแนบ 10 โมเดล (PP-OCRv6 ทั้งหมด ตัวหมุนบรรทัด PP-OCRv5 th กับ en) · PP-OCRv5 ของ latin korean cyrillic arabic devanagari el eslav ta te ผู้ใช้กดโหลดในโปรแกรมจากที่อยู่เดียวกับ manifest.json แล้วตรวจค่า SHA-256 (`src-tauri/src/paddle_dl.rs`) · พี่กันสั่ง 17 พ.ย. 2569 *"ส่วนโมเดลภาษาอ่ะ เราต้องการแค่ อัฃกิด  ไทย ญี่ปุ่น ที่เหลือไว้โหลดเพิ่ม (ทำตอนนี้)"* (BUGS ข้อ 152) · `fetch-ocr-tools.ps1` ข้ามเก้าโฟลเดอร์นี้ตอนแตก
 - ไฟล์ zip ของ ONNX Runtime ใหญ่ 97 MB เพราะมีไฟล์ของนักพัฒนา ที่แนบในตัวติดตั้งมีแค่ dll สองไฟล์
 - ไม่ขึ้น git (`.gitignore` กัน `vendor/ocr/*` ยกเว้น `manifest.json` และกัน `src-tauri/tools/ocr/`)
+
+## ซอร์สโค้ดโปรแกรมเข้ารหัสวิดีโอ (ไว้อ่านแนวทาง)
+
+โหลด 22 ธ.ค. 2569 ตามที่พี่กันสั่ง (BUGS ข้อ 988.8) · ใช้อ่านอย่างเดียว ไม่คอมไพล์ ไม่แนบไปกับโปรแกรม · zip ไม่ขึ้น git · แตกไว้ที่ `D:\dev\encode-source\` · โหลดซ้ำได้จาก `https://codeload.github.com/<ที่เก็บ>/zip/<commit>`
+
+| ไฟล์ใน `encode-source/` | ที่เก็บ | commit เต็ม | ขนาด | SHA-256 |
+|---|---|---|---|---|
+| `megui-1bc50f8b00.zip` | https://github.com/Kurtnoise-zeus/megui | `1bc50f8b00a1ec3da8527f016d42df308f92b51f` | 32,495,940 ไบต์ | `c95ccae8213106a4c66a28e41007e417bdc35d36985774235ce44643ffe7cd9c` |
+| `vsgui-bf3955468d.zip` | https://github.com/YohoYang/VSGUI | `bf3955468de80653061af4fc73097c41363c4f76` | 327,805 ไบต์ | `50d92478cb6ff55b7ff09ae94ab187bfbfe5a71817f0d75b2eb4d4d0ba077a9f` |
+| `hybrid-vapoursynth-d2fa8d8676.zip` | https://github.com/Selur/VapoursynthScriptsInHybrid | `d2fa8d867602346a5d02085f69c3a6106a27d369` | 6,881,428 ไบต์ | `b38bf65e78c93dac87b32e5718fc460a1f2801cd8ad1c6e04f6033cb4eb8798e` |
+| `staxrip-2283bfd0a8.zip` | https://github.com/staxrip/staxrip | `2283bfd0a892542feecdbb813b1fcda144f7d610` | 3,055,528 ไบต์ | `885921af6a75d80b5ee92d998aca8d6dcc4cab8842b48e5c1432a2f24a93d6c9` |
+| `av1an-e74c3e23f0.zip` | https://github.com/rust-av/Av1an | `e74c3e23f09a696107345876ba256edecd34ab23` | 7,196,755 ไบต์ | `dad7c99d170b1d19ad4957f085bf017f2fceef906a8cfe896ba8a21c984f8683` |
+| `handbrake-40e20a4066.zip` | https://github.com/HandBrake/HandBrake | `40e20a406680ebbe7deff01bfffd87a442ef27e2` | 14,438,844 ไบต์ | `fdee25923cf55e8f1a0e071c166942b7979d6bdd786d40f19a12abf0bf2174d7` |
+| `shutter-encoder-40d376979a.zip` | https://github.com/paulpacifico/shutter-encoder | `40d376979a8590cfb31578ea950a46ca07e7c096` | 21,902,343 ไบต์ | `d86a6ceb99e787804cd33de3b9b56fddf1e3783e0e9253daecf1c5a776a963b6` |
+
+- สัญญา MeGUI Av1an Shutter Encoder VSGUI เป็น GPL-3.0 · StaxRip เป็น MIT · HandBrake ส่วนใหญ่ GPLv2 · สคริปต์ของ Hybrid GitHub อ่านสัญญาไม่ออก ต้องดูทีละไฟล์ก่อนยกโค้ดมาใช้

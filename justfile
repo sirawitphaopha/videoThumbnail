@@ -8,7 +8,7 @@ set shell := ["powershell.exe", "-NoProfile", "-Command"]
 default:
     @just --list
 
-# ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · Rust กับหน้าจอคุยตรงกัน · clippy ต้องเป็นศูนย์ (ฐาน scripts/clippy-baseline.json) · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
+# ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · Rust กับหน้าจอคุยตรงกัน · clippy ต้องเป็นศูนย์ · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
 check: guard contract fmt-edit clippy test
 
 # ── เทสตามระดับ (BUGS ข้อ 852) ตารางเต็มอยู่สกิล rust-guardrails ไฟล์ test-tools.md ข้อ 6 ──
@@ -37,7 +37,7 @@ test-deep *args:
 guard:
     node scripts/check-rust-guard.mjs
 
-# cargo clippy --all-targets ผ่านตัวคุม คำเตือนห้ามเกินฐาน
+# cargo clippy --all-targets ผ่านตัวคุม คำเตือนต้องเป็น 0
 clippy:
     node scripts/check-clippy.mjs
 

@@ -1,9 +1,5 @@
 //! ส่งออก PGS ภาพหนึ่งชุด ตัวแบ่งภาพ ตารางสี ตัวลดสี
 //! แยกจาก pgs/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 // ---------------------------------------------------------------- ภาพหนึ่งชุด
@@ -64,9 +60,9 @@ pub(crate) fn row_groups(used: &[bool], max: usize) -> (Vec<(usize, usize)>, boo
     }
     let merged = g.len() > max;
     while g.len() > max {
-        let k = (0..g.len() - 1)
-            .min_by_key(|&i| g[i + 1].0 - g[i].1)
-            .unwrap();
+        let Some(k) = (0..g.len() - 1).min_by_key(|&i| g[i + 1].0 - g[i].1) else {
+            break;
+        };
         g[k].1 = g[k + 1].1;
         g.remove(k + 1);
     }
@@ -148,7 +144,7 @@ pub fn image_of(rgba: &[u8], w: usize, h: usize, enc: &Enc) -> Option<Image> {
             (x0, y0, x1, y1)
         })
         .collect();
-    for b in boxes.iter_mut() {
+    for b in &mut boxes {
         while b.2 + 1 - b.0 < 8 {
             if b.2 + 1 < w {
                 b.2 += 1;

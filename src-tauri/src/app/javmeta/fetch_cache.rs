@@ -33,7 +33,7 @@ pub(crate) fn info_in(dir: &Path) -> CacheInfo {
     let (mut files, mut bytes) = (0usize, 0u64);
     for e in files_in(dir) {
         files = files.saturating_add(1);
-        bytes = bytes.saturating_add(e.metadata().map(|m| m.len()).unwrap_or(0));
+        bytes = bytes.saturating_add(e.metadata().map_or(0, |m| m.len()));
     }
     CacheInfo { files, bytes }
 }

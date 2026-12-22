@@ -193,7 +193,7 @@ pub async fn grab_full(
                 let _ = out.send(json!({ "done": done, "dir": dir.to_string_lossy() }));
             }
         }
-        let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+        let ok = child.wait().is_ok_and(|s| s.success());
         let _ = out.send(json!({ "end": true, "dir": dir.to_string_lossy() }));
         if done == 0 && !stopped(job) {
             return Err("ถอดภาพเต็มจากไฟล์หนังไม่ได้".into());
@@ -234,16 +234,14 @@ pub fn grab_full_stop(job: u64) {
 
 /// ลบไฟล์แคชของรอบที่อยู่นอกช่วง keep (เลขเฟรมรวมสองปลาย) · ไม่ส่งช่วง = ลบทั้งรอบ · คืนจำนวนไฟล์ที่ลบ
 #[tauri::command]
-pub fn grab_clean(app: AppHandle, run: String, keep: Option<(u32, u32)>) -> Result<u32, String> {
-    let dir = run_dir(&app, &run)?;
+pub fn grab_clean(app: AppHandle, run: &str, keep: Option<(u32, u32)>) -> Result<u32, String> {
+    let dir = run_dir(&app, run)?;
     Ok(clean_dir(&dir, keep))
 }
 
 pub(crate) fn clean_dir(dir: &Path, keep: Option<(u32, u32)>) -> u32 {
     let Some((a, b)) = keep else {
-        let n = std::fs::read_dir(dir)
-            .map(|r| r.count() as u32)
-            .unwrap_or(0);
+        let n = std::fs::read_dir(dir).map_or(0, |r| r.count() as u32);
         let _ = std::fs::remove_dir_all(dir);
         return n;
     };

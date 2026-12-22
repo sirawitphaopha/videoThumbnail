@@ -233,7 +233,7 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
             let next = s.items.get(i + 1).map(|n| n.img.start * 1000.0);
             let end_ms = item.img.end.unwrap_or(item.img.start) * 1000.0;
             let ctx = Ctx::new(prev.as_deref(), end_ms, next.map(|t| (t, "")));
-            let mut lf = fx.fix(i, src, &ctx, cfg.guess);
+            let mut lf = fx.fix(src, &ctx, cfg.guess);
             // ตัวเอียงที่เว้นวรรคหาย ลองใส่เว้นวรรคเพิ่ม ใช้เมื่อคำที่ไม่รู้จักน้อยกว่า · ตาม Subtitle Edit
             if let Some(alt) = lr.as_ref().and_then(|r| {
                 if cfg.engine == "binary" {
@@ -254,7 +254,7 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
                 } else {
                     alt
                 };
-                let lf2 = fx.fix(i, &alt, &ctx, cfg.guess);
+                let lf2 = fx.fix(&alt, &ctx, cfg.guess);
                 if lf2.unknown().len() < lf.unknown().len() {
                     lf = lf2;
                 }

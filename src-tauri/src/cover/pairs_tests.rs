@@ -145,8 +145,7 @@ fn sent_counts_only_files_in_command() {
     let sent = |exe: &str| {
         player_args(Some(Path::new(exe)), Path::new(M), &three)
             .0
-            .map(|a| sent_count(&a, &three))
-            .unwrap_or(0)
+            .map_or(0, |a| sent_count(&a, &three))
     };
     assert_eq!(sent("mpv.exe"), n, "mpv รับครบทุกไฟล์");
     assert_eq!(sent("mpc-hc64.exe"), n, "MPC-HC รับครบทุกไฟล์");

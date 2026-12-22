@@ -171,11 +171,8 @@ pub fn mkv_attachments(tools: &Path, file: &Path) -> Result<Vec<(String, String,
 }
 
 pub fn has_attached_pic(j: &Value) -> bool {
-    j["streams"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .any(|s| s["disposition"]["attached_pic"].as_i64() == Some(1))
-        })
-        .unwrap_or(false)
+    j["streams"].as_array().is_some_and(|a| {
+        a.iter()
+            .any(|s| s["disposition"]["attached_pic"].as_i64() == Some(1))
+    })
 }

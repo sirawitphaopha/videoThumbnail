@@ -6,14 +6,6 @@
 //! SplitToLinesNew SplitHorizontalNew RemoveCrumbs IsVerticalLineTransparent CropTopAndBottom IsBitmapsAlike) กับตัวช่วยใน NikseBitmap2.cs
 //! ของ Subtitle Edit สัญญา MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ตัวแบ่งบรรทัดตามแถวใส (SplitToLines) อยู่ใน ocrprep::split_lines_se
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
 
 use crate::ocr::nocr::{Bmp, Piece, copy_rect};
 use image::{Rgba, RgbaImage};
@@ -117,7 +109,9 @@ fn remove_crumbs(parts: &mut Vec<Piece>) {
             return false;
         }
         let (c, g) = (&parts[i], &parts[j as usize]);
-        let (ab, bb) = (c.bmp.as_ref().unwrap(), g.bmp.as_ref().unwrap());
+        let (Some(ab), Some(bb)) = (&c.bmp, &g.bmp) else {
+            return false;
+        };
         let (aw, ah, bw, bh) = (
             ab.width() as i32,
             ab.height() as i32,
@@ -148,7 +142,7 @@ fn remove_crumbs(parts: &mut Vec<Piece>) {
             && parts[i - 1].special.as_deref() == Some(" ")
             && parts[i].special.as_deref() == Some(" ")
         {
-            let extra = parts[i].space_pixels + crumb.bmp.as_ref().unwrap().width() as i32;
+            let extra = parts[i].space_pixels + crumb.bmp.as_ref().map_or(0, |b| b.width() as i32);
             parts[i - 1].space_pixels += extra;
             parts.remove(i);
         }
@@ -188,9 +182,7 @@ pub fn split_horizontal(line: &Piece, space_px: i32) -> Vec<Piece> {
             width += add;
             sub_space = add;
         }
-        let new_start = pts
-            .map(|p| p.iter().map(|q| q.0).fold(x, i32::min))
-            .unwrap_or(0);
+        let new_start = pts.map_or(0, |p| p.iter().map(|q| q.0).fold(x, i32::min));
         match pts {
             None => width += 1,
             Some(p) if width > 0 && new_start > start_x + 1 => {
@@ -272,14 +264,14 @@ fn set_baseline(list: &mut [Piece], start: usize) {
     let mut base = med.0;
     let letters: Vec<i32> = g.iter().filter(|x| !x.1).map(|x| x.0).collect();
     let tol = 1.max(max_h / 20);
-    if med.1 && !letters.is_empty() {
-        let lmin = *letters.iter().min().unwrap();
-        if med.0 < lmin - tol {
-            let gr: Vec<&(i32, bool)> = g.iter().filter(|x| x.0 >= lmin - tol).collect();
-            base = gr[(gr.len() - 1) / 2].0;
-        }
+    if med.1
+        && let Some(&lmin) = letters.iter().min()
+        && med.0 < lmin - tol
+    {
+        let gr: Vec<&(i32, bool)> = g.iter().filter(|x| x.0 >= lmin - tol).collect();
+        base = gr[(gr.len() - 1) / 2].0;
     }
-    for p in list[start..].iter_mut() {
+    for p in &mut list[start..] {
         if p.bmp.is_some() {
             p.baseline = Some(base);
         }
@@ -355,6 +347,7 @@ pub fn split_letters(
 }
 
 /// จำนวนจุดที่ต่างกันของสองภาพขนาดเท่ากัน · ต่างเกินหนึ่งในห้าบวกสิบ · ตาม IsBitmapsAlike (ใช้ตรวจตัวที่สอนซ้ำ)
+#[cfg(test)]
 pub fn bitmaps_alike(b1: &Bmp, b2: &Bmp) -> i32 {
     let (w, h) = (
         b1.width().min(b2.width()) as i32,

@@ -79,8 +79,7 @@ pub(super) fn cover_name(poster: &[u8], format: &str) -> (bool, String, &'static
         .with_guessed_format()
         .ok()
         .and_then(|r| r.into_dimensions().ok())
-        .map(|(w, h)| w > h)
-        .unwrap_or(false);
+        .is_some_and(|(w, h)| w > h);
     let stem = if land { "cover_land" } else { "cover" };
     let mime = if format == "png" {
         "image/png"

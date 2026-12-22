@@ -45,7 +45,10 @@ fn v4_prefers_alias_note_with_same_kana() {
         },
     );
     let a = actress("川上奈々美", "カワカミナナミ", "Nanami Kawakami");
-    assert_eq!(from_profile(&a, &profiles), "Kawakami Nanami");
+    assert_eq!(
+        from_profile(&a, &profiles),
+        Some(("かわかみななみ", "Kawakami Nanami"))
+    );
     assert_eq!(read_one(4, &a, &profiles), "Kawakami Nanami");
 }
 
@@ -63,4 +66,45 @@ fn v4_without_profile_falls_back_to_v3() {
 fn no_kana_gives_empty() {
     let a = actress("夏目彩春", "", "Iroha Natsume");
     assert_eq!(read_one(2, &a, &BTreeMap::new()), "");
+}
+
+fn one_profile(kanji: &str, kana: &str, roman: &str) -> BTreeMap<String, ActressProfile> {
+    BTreeMap::from([(
+        "x".to_string(),
+        ActressProfile {
+            kanji: kanji.into(),
+            kana: kana.into(),
+            roman: roman.into(),
+            ..Default::default()
+        },
+    )])
+}
+
+/// เว็บไม่ให้คานะ ใช้คานะจากประวัติ 芹沢恋 เป็น Ren ไม่ใช่ Rin ตามที่ r18.dev เขียน (BUGS ข้อ 985.1)
+#[test]
+fn missing_kana_comes_from_profile() {
+    let p = one_profile("芹沢恋", "せりざわれん", "Serizawa Ren");
+    let a = actress("芹沢恋", "", "Serizawa Rin");
+    assert_eq!(read_one(2, &a, &p), "Serizawa Ren");
+    assert_eq!(read_one(4, &a, &p), "Serizawa Ren");
+}
+
+/// ชื่อโรมันที่มินนาโนพิมพ์ผิดหรือสลับลำดับ ไม่ใช้ แปลงจากคานะแทน (BUGS ข้อ 985.1)
+#[test]
+fn v4_rejects_roman_that_does_not_match_kana() {
+    let p = one_profile("如月ゆの", "きさらぎゆの", "Ksaragi Yuno");
+    let a = actress("如月ゆの", "きさらぎゆの", "Yuno Kisaragi");
+    assert_eq!(read_one(4, &a, &p), "Kisaragi Yuno");
+    let p = one_profile("水川スミレ", "みずかわすみれ", "Sumire Mizukawa");
+    let a = actress("水川スミレ", "みずかわすみれ", "Sumire Mizukawa");
+    assert_eq!(read_one(4, &a, &p), "Mizukawa Sumire");
+}
+
+/// ชื่อฝรั่งคั่นจุด ไม่แปลงกลับจากคานะ (BUGS ข้อ 985.1)
+#[test]
+fn foreign_name_keeps_site_spelling() {
+    let p = one_profile("ジューン・ラブジョイ", "じゅーんらぶじょい", "June Lovejoy");
+    let a = actress("ジューン・ラブジョイ", "じゅーんらぶじょい", "Lovejoy June");
+    assert_eq!(read_one(4, &a, &p), "June Lovejoy");
+    assert_eq!(read_one(2, &a, &p), "", "รุ่นอื่นคงชื่อเดิม");
 }

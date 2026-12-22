@@ -57,8 +57,7 @@ pub(crate) fn plan_cover(olds: &[OldAtt], land: bool) -> CoverPlan {
             } else {
                 let ext = Path::new(&o.name)
                     .extension()
-                    .map(|e| e.to_string_lossy().to_lowercase())
-                    .unwrap_or_else(|| "jpg".into());
+                    .map_or_else(|| "jpg".into(), |e| e.to_string_lossy().to_lowercase());
                 rename = Some((o.id, format!("cover_land.{ext}")));
             }
         }

@@ -13,10 +13,6 @@
 //! เวลาเริ่มถอดเพิ่มขึ้นเสมอ และน้อยกว่าเวลาแสดงอย่างน้อยหนึ่งจังหวะ ตามข้อห้ามของ H.222 ที่ SUPer เขียนไว้
 //! ชุดที่เก่ากว่าเวลาถอดนานสุดที่เป็นได้ ไม่มีทางขวางชุดใหม่แล้ว เขียนลงไฟล์ไปเลย คิวจึงสั้น ไม่กินหน่วยความจำ
 //! ยังไม่ได้ลองกับเครื่องเล่น Blu-ray จริง (พี่กันบอกว่าไม่ต้อง) ตัวตรวจเทียบกับแบบจำลองในเทส
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 
 use super::*;
 use std::collections::VecDeque;
@@ -173,12 +169,10 @@ impl Planner {
 
     pub fn push(&mut self, mut p: Pend, out: &mut impl Write) -> std::io::Result<()> {
         // ชุดที่เก่าเกินจะขวางชุดนี้ได้ เขียนลงไฟล์เลย
-        while self
+        while let Some(f) = self
             .q
-            .front()
-            .is_some_and(|f| f.pts.saturating_add(self.horizon) < p.pts)
+            .pop_front_if(|f| f.pts.saturating_add(self.horizon) < p.pts)
         {
-            let f = self.q.pop_front().unwrap();
             self.write(f, out)?;
         }
         if p.pal_only() {

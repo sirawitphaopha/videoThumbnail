@@ -33,6 +33,8 @@ pub struct Spu {
     pub delay: Option<f64>,
     /// กรอบแสดงผล x1 y1 x2 y2 (รวมจุดปลาย)
     pub area: (u32, u32, u32, u32),
+    /// ไบต์แรกของกรอบในข้อมูลภาพ (x สามไบต์ แล้ว y สามไบต์) · ใช้ตอนเลื่อนตำแหน่งในไฟล์
+    pub area_at: Option<usize>,
     /// ตำแหน่งข้อมูลภาพของแถวคู่กับแถวคี่
     pub fields: (usize, usize),
     /// เลขสีในจานสี 16 สีของ พื้น ตัว เน้น 1 เน้น 2
@@ -43,8 +45,7 @@ pub struct Spu {
 
 pub(super) fn be16(d: &[u8], i: usize) -> usize {
     d.get(i..i + 2)
-        .map(|b| ((b[0] as usize) << 8) | b[1] as usize)
-        .unwrap_or(0)
+        .map_or(0, |b| ((b[0] as usize) << 8) | b[1] as usize)
 }
 
 /// อ่านลำดับคำสั่งของภาพ · ตาม ParseDisplayControlCommands ของ SubPicture.cs
@@ -57,11 +58,11 @@ pub fn parse_spu(d: &[u8]) -> Option<Spu> {
         forced: false,
         delay: None,
         area: (0, 0, 0, 0),
+        area_at: None,
         fields: (0, 0),
         colors: [0, 1, 2, 3],
         contrast: None,
     };
-    let mut area_set = false;
     let mut best: Option<Spu> = None;
     let mut addr = be16(d, 2);
     let mut last = 0usize;
@@ -112,13 +113,13 @@ pub fn parse_spu(d: &[u8]) -> Option<Spu> {
                     i += 3;
                 }
                 0x05 => {
-                    if i + 6 < d.len() && !area_set {
+                    if i + 6 < d.len() && cur.area_at.is_none() {
                         let x1 = ((d[i + 1] as u32) << 4) | (d[i + 2] as u32 >> 4);
                         let x2 = ((d[i + 2] as u32 & 0x0F) << 8) | d[i + 3] as u32;
                         let y1 = ((d[i + 4] as u32) << 4) | (d[i + 5] as u32 >> 4);
                         let y2 = ((d[i + 5] as u32 & 0x0F) << 8) | d[i + 6] as u32;
                         cur.area = (x1, y1, x2, y2);
-                        area_set = true;
+                        cur.area_at = Some(i + 1);
                     }
                     i += 7;
                 }
@@ -267,7 +268,12 @@ pub fn render(d: &[u8], spu: &Spu, rgba: [[u8; 4]; 4]) -> image::RgbaImage {
 /// อ่าน SPU หนึ่งภาพจากไฟล์ .sub เริ่มที่ตำแหน่ง pos · ต่อข้อมูลจากหลายแพ็กของ MPEG-PS จนครบตามขนาดในสองไบต์แรก
 /// แพ็กของสตรีมย่อยอื่น (ซับภาษาอื่นในไฟล์เดียวกัน) ข้าม · ตาม OpenSubIdx ของ VobSubParser.cs
 pub fn spu_at(sub: &[u8], pos: usize) -> Option<Vec<u8>> {
-    let mut out: Vec<u8> = Vec::new();
+    Some(spu_map(sub, pos)?.iter().map(|&i| sub[i]).collect())
+}
+
+/// ตำแหน่งในไฟล์ .sub ของทุกไบต์ใน SPU หนึ่งภาพ เรียงตามลำดับในภาพ · ใช้ตอนแก้ค่าในไฟล์ เพราะภาพหนึ่งภาพถูกแบ่งเป็นหลายแพ็ก
+pub fn spu_map(sub: &[u8], pos: usize) -> Option<Vec<usize>> {
+    let mut out: Vec<usize> = Vec::new();
     let mut want: Option<usize> = None;
     let mut sid: Option<u8> = None;
     let mut p = pos;
@@ -308,10 +314,10 @@ pub fn spu_at(sub: &[u8], pos: usize) -> Option<Vec<u8>> {
             continue;
         }
         if ps < end {
-            out.extend_from_slice(&sub[ps + 1..end]);
+            out.extend(ps + 1..end);
         }
         if want.is_none() && out.len() >= 2 {
-            want = Some(be16(&out, 0));
+            want = Some(((sub[out[0]] as usize) << 8) | sub[out[1]] as usize);
         }
         if let Some(n) = want
             && n >= 4
@@ -342,10 +348,6 @@ pub struct VobShow {
     /// ภาพทั้งกรอบแสดงผล
     pub img: image::RgbaImage,
     /// ข้อมูลดิบของภาพ ไว้วาดใหม่ด้วยสีที่ผู้ใช้เลือกในหน้าต่างสีของ VobSub (แผน OCR ขั้น 11)
-    #[allow(
-        dead_code,
-        reason = "ข้อมูลดิบไว้วาดภาพใหม่ด้วยสีที่ผู้ใช้เลือก หน้าต่างสีของ VobSub ยังไม่ได้ใช้ (BUGS ข้อ 571.7)"
-    )]
     pub spu: Vec<u8>,
 }
 
@@ -411,7 +413,7 @@ pub fn read(idx: &IdxFile, sub: &[u8], lang: usize, progress: &dyn Fn(f64)) -> V
             .max()
             .unwrap_or(0);
         let canvas = (maxx.max(720), if maxy > 480 { maxy.max(576) } else { 480 });
-        for s in out.iter_mut() {
+        for s in &mut out {
             s.canvas = canvas;
         }
     }

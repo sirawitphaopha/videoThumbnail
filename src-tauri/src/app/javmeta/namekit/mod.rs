@@ -40,8 +40,7 @@ pub struct NameReading {
 }
 
 /// แปลงชื่อนักแสดงหนึ่งคนตามรุ่นที่เลือก · hints คือชื่อโรมันที่เว็บอื่นเขียนให้คนเดียวกัน
-pub fn reading(ver: Ver, kana: &str, kanji: &str, hints: &[String]) -> NameReading {
-    let mut hints = hints.to_vec();
+pub fn reading(ver: Ver, kana: &str, kanji: &str, mut hints: Vec<String>) -> NameReading {
     if ver == Ver::V3 {
         let jv = JAVINIZER.name_of(kanji, kana);
         if !jv.is_empty() {
@@ -54,8 +53,8 @@ pub fn reading(ver: Ver, kana: &str, kanji: &str, hints: &[String]) -> NameReadi
 
 /// คำสั่งหน้าจอ แปลงชื่อหนึ่งคน · ver 1 2 3
 #[tauri::command]
-pub fn jav_name_reading(kana: String, kanji: String, hints: Vec<String>, ver: u8) -> NameReading {
-    reading(ver_of(ver), &kana, &kanji, &hints)
+pub fn jav_name_reading(kana: &str, kanji: &str, hints: Vec<String>, ver: u8) -> NameReading {
+    reading(ver_of(ver), kana, kanji, hints)
 }
 
 /// ผลแปลงทั้งคลังที่เขียนลงไฟล์

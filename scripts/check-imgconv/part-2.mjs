@@ -302,7 +302,7 @@ await sleep(100);
 await dd("ย้ายแนวตั้ง", "ย้ายเข้าในภาพ");
 await sleep(300);
 const titles = await q("return [...document.querySelectorAll('[data-icv] .infob')].map((b) => b.dataset.info)");
-check("กล่อง ⓘ ครบทุกตัวเลือก (20 กล่องตอนเปิด VobSub กับย้ายเข้าในภาพ)", titles.length === 20, titles.join(", "));
+check("กล่อง ⓘ ครบทุกตัวเลือก (21 กล่องตอนเปิด VobSub กับย้ายเข้าในภาพ)", titles.length === 21, titles.join(", "));
 for (const t of titles) {
   const got = await tipLines(t);
   if (DUMP) {

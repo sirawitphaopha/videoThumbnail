@@ -157,7 +157,8 @@ pub(crate) fn now_local() -> Stamp {
 pub fn init(dir: PathBuf) {
     let _ = fs::create_dir_all(&dir);
     prune(&dir, now_local(), KEEP_MONTHS);
-    *DIR.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir);
+    *DIR.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(dir);
 }
 
 /// จดหนึ่งบรรทัดชนิด ระบบ · เขียนไม่ได้ก็ปล่อยผ่าน งานหลักต้องไม่ล้มเพราะบันทึก
@@ -172,7 +173,9 @@ pub fn note_kind(kind: &str, what: &str, detail: &str) {
     } else {
         "ระบบ"
     };
-    let dir = DIR.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = DIR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(d) = dir.as_ref() {
         let _ = append(d, now_local(), &format!("{kind}  {what}"), detail);
     }
@@ -193,7 +196,9 @@ pub fn invoke(cmd: &str, body: &tauri::ipc::InvokeBody) {
         return;
     }
     {
-        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        let mut last = LAST
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if last
             .as_ref()
             .is_some_and(|(c, t)| c == cmd && t.elapsed().as_secs_f32() < 2.0)
@@ -323,7 +328,9 @@ pub(crate) fn is_log_name(n: &str) -> bool {
 }
 
 pub(crate) fn dir() -> Option<PathBuf> {
-    DIR.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    DIR.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
 }
 
 #[derive(Serialize)]
@@ -339,12 +346,11 @@ pub struct LogInfo {
 pub fn actlog_info() -> Result<LogInfo, String> {
     let dir = DIR
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
         .ok_or("ยังไม่ได้ตั้งโฟลเดอร์บันทึก")?;
-    let month_lines = fs::read_to_string(dir.join(now_local().file()))
-        .map(|s| s.lines().count())
-        .unwrap_or(0);
+    let month_lines =
+        fs::read_to_string(dir.join(now_local().file())).map_or(0, |s| s.lines().count());
     Ok(LogInfo {
         dir: dir.to_string_lossy().to_string(),
         month_lines,
@@ -357,7 +363,7 @@ pub fn actlog_open_dir(app: AppHandle) -> Result<String, String> {
     use tauri_plugin_opener::OpenerExt;
     let dir = DIR
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
         .ok_or("ยังไม่ได้ตั้งโฟลเดอร์บันทึก")?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

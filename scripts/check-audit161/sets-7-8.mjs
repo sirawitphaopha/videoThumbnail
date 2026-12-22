@@ -10,7 +10,7 @@ T[103] = async (p, check) => {
     p,
     "graph_psd",
     `const r = await window.__fxOverBase.graph_psd(a); const bin = r.rate / r.size;
-    r.db = r.db.map((d, k) => d.map((v, i) => { const f = i * bin; const flat = -60 - f / 1000; if (k !== 2 || a.series.length < 2) return flat; return [50, 100, 150].some((h) => Math.abs(f - h) < bin * 0.6) ? -20 : flat; }));
+    r.db = r.db.map((d, k) => d.map((v, i) => { const f = i * bin; const flat = -60 - f / 1000; if (k !== 2 || a.req.series.length < 2) return flat; return [50, 100, 150].some((h) => Math.abs(f - h) < bin * 0.6) ? -20 : flat; }));
     return r;`,
   );
   await graphOpen(p, MOVIE);

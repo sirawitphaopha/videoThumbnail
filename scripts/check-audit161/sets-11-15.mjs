@@ -283,7 +283,7 @@ T[107] = async (p, check) => {
   await over(
     p,
     "graph_psd",
-    `const r = await window.__fxOverBase.graph_psd(a); return { ...r, short: true, need: a.size / r.rate };`,
+    `const r = await window.__fxOverBase.graph_psd(a); return { ...r, short: true, need: a.req.size / r.rate };`,
   );
   // เปลี่ยนช่องที่ดู หน้าอ่านความถี่เฉลี่ยใหม่ผ่านคำสั่งที่สลับไว้
   await p.evaluate(() =>

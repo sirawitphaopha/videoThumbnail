@@ -196,7 +196,7 @@ pub(crate) fn parse_size(s: &str, p: &mut ActressProfile) {
                     p.cup = head
                         .chars()
                         .rev()
-                        .take_while(|c| c.is_ascii_alphabetic())
+                        .take_while(char::is_ascii_alphabetic)
                         .collect::<String>()
                         .chars()
                         .rev()

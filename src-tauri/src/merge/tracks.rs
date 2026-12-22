@@ -194,15 +194,15 @@ pub fn probe_source(tools: &Path, file: &Path, in_movie: bool) -> Result<Vec<Tra
             let p = &m["properties"];
             let f = if paired { ff_streams[i] } else { &Value::Null };
             let kind = kind_of_mkv(m["type"].as_str().unwrap_or("")).to_string();
-            let codec = f["codec_name"]
-                .as_str()
-                .map(String::from)
-                .unwrap_or_else(|| {
+            let codec = f["codec_name"].as_str().map_or_else(
+                || {
                     codec_from_mkv(
                         p["codec_id"].as_str().unwrap_or(""),
                         m["codec"].as_str().unwrap_or(""),
                     )
-                });
+                },
+                String::from,
+            );
             let (fit, why) = mp4_fit(&kind, &codec);
             let tags = &f["tags"];
             let fps = f["avg_frame_rate"].as_str().and_then(|r| {
@@ -286,7 +286,7 @@ pub fn delay_from_name(name: &str) -> Option<i64> {
             Some('+') => (1, &rest[1..]),
             _ => (1, rest),
         };
-        let n: String = digits.chars().take_while(|c| c.is_ascii_digit()).collect();
+        let n: String = digits.chars().take_while(char::is_ascii_digit).collect();
         if !n.is_empty() {
             let after = digits[n.len()..].trim_start_matches([' ', '_']);
             // ต้องตามด้วย ms หรือจบคำ · กันชื่อแบบ "delay2" ที่ไม่ใช่ดีเลย์

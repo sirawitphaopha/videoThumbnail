@@ -2,12 +2,10 @@
 //! ข้อความเป็นภาษาอังกฤษแบบหน้า Text ของ MediaInfo (สเปก) · แต่ละหัวข้อบอกนามสกุลที่จะได้ถ้าแยกออกมา
 //! ไฟล์แนบใน MKV MediaInfo ไม่แยกหัวข้อให้ อ่านจาก mkvmerge -J เพิ่มเอง
 //! 🔴 อ่านอย่างเดียว ไฟล์หนังเดิมไม่ถูกแตะ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 
+use crate::app::lock::LockExt;
 use std::ffi::OsStr;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -177,10 +175,7 @@ pub async fn media_info(app: AppHandle, path: String) -> Result<MediaInfoReply, 
             .trim_end()
             .to_string();
         let mut sections = parse(&text);
-        if p.extension()
-            .map(|e| e.eq_ignore_ascii_case("mkv"))
-            .unwrap_or(false)
-        {
+        if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv")) {
             let work = app
                 .path()
                 .app_local_data_dir()
@@ -202,13 +197,14 @@ pub async fn media_info(app: AppHandle, path: String) -> Result<MediaInfoReply, 
                 {
                     rows.push(("Dimensions".into(), format!("{w} × {h} pixels")));
                 }
-                text.push_str(&format!(
+                let _ = write!(
+                    text,
                     "\n\n{title}\n{}",
                     rows.iter()
                         .map(|(k, v)| format!("{k:<41}: {v}"))
                         .collect::<Vec<_>>()
                         .join("\n")
-                ));
+                );
                 sections.push(Section {
                     title,
                     kind: "attachment".into(),
@@ -346,8 +342,7 @@ pub async fn hash_file(
             let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
             let id = lib
                 .movies
-                .lock()
-                .unwrap()
+                .lock_peek()
                 .iter()
                 .find(|m| m.path.eq_ignore_ascii_case(&path))
                 .map(|m| m.id.clone());
@@ -384,21 +379,21 @@ pub fn hash_cancel() {
 }
 
 #[tauri::command]
-pub fn hash_compare(pasted: String, hashes: Hashes) -> hashes::Compare {
-    hashes::compare(&pasted, &hashes)
+pub fn hash_compare(pasted: &str, hashes: Hashes) -> hashes::Compare {
+    hashes::compare(pasted, &hashes)
 }
 
 #[tauri::command]
 pub fn hash_save(
-    path: String,
-    sha256: String,
-    target: Option<String>,
+    path: &str,
+    sha256: &str,
+    target: Option<&str>,
     new_name: Option<bool>,
 ) -> Result<hashes::HashSaved, String> {
     hashes::save_sha256(
         Path::new(&path),
-        &sha256,
-        target.as_deref().filter(|t| !t.is_empty()).map(Path::new),
+        sha256,
+        target.filter(|t| !t.is_empty()).map(Path::new),
         new_name.unwrap_or(false),
     )
 }

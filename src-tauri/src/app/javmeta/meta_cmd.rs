@@ -5,9 +5,9 @@ use super::*;
 
 /// แกะรหัสพร้อมป้ายเวอร์ชันกับเลขแผ่น (BUGS ข้อ 374) · ชื่อรูปปก FANZA สอนเลขค่ายให้ตารางเลขค่ายด้วย (ข้อ 373.1)
 #[tauri::command]
-pub fn jav_parse_code(app: AppHandle, filename: String) -> crate::media::javname::ParsedName {
-    prefix::learn_from_name(&app, &filename, "ชื่อไฟล์");
-    crate::media::javname::parse_name(&filename)
+pub fn jav_parse_code(app: AppHandle, filename: &str) -> crate::media::javname::ParsedName {
+    prefix::learn_from_name(&app, filename, "ชื่อไฟล์");
+    crate::media::javname::parse_name(filename)
 }
 
 #[tauri::command]
@@ -41,11 +41,11 @@ pub fn jav_meta_save(
 #[tauri::command]
 pub fn jav_meta_remove(
     store: State<'_, Arc<JavMetaStore>>,
-    movie_id: String,
+    movie_id: &str,
 ) -> Result<bool, String> {
-    let ok = store.remove(&movie_id)?;
+    let ok = store.remove(movie_id)?;
     if ok {
-        actlog::note("ลบข้อมูลหนังผู้ใหญ่", &movie_id);
+        actlog::note("ลบข้อมูลหนังผู้ใหญ่", movie_id);
     }
     Ok(ok)
 }
@@ -54,8 +54,8 @@ pub fn jav_meta_remove(
 #[tauri::command]
 pub fn jav_nfo_import(
     store: State<'_, Arc<JavMetaStore>>,
-    movie_id: String,
-    movie_path: String,
+    movie_id: &str,
+    movie_path: &str,
 ) -> Result<Option<JavMeta>, String> {
     if movie_path.trim().is_empty() {
         return Err("ไม่มีที่อยู่ไฟล์หนัง".into());
@@ -66,9 +66,9 @@ pub fn jav_nfo_import(
     }
     let text = fs::read_to_string(&nfo_path)
         .map_err(|e| format!("อ่านไฟล์ {} ไม่ได้ {e}", nfo_path.display()))?;
-    let mut meta = nfo::parse_nfo(&text, &movie_id)?;
+    let mut meta = nfo::parse_nfo(&text, movie_id)?;
     if meta.code.is_empty() {
-        let p = parse_code(&movie_path);
+        let p = parse_code(movie_path);
         if !p.code.is_empty() {
             meta.code = p.code;
         }
@@ -86,11 +86,11 @@ pub fn jav_nfo_import(
 pub fn jav_nfo_export(
     app: AppHandle,
     store: State<'_, Arc<JavMetaStore>>,
-    movie_id: String,
-    movie_path: String,
+    movie_id: &str,
+    movie_path: &str,
 ) -> Result<String, String> {
     let meta = store
-        .get(&movie_id)
+        .get(movie_id)
         .ok_or_else(|| "ยังไม่มีข้อมูลของเรื่องนี้ในคลัง".to_string())?;
     if movie_path.trim().is_empty() {
         return Err("ไม่มีที่อยู่ไฟล์หนัง".into());
@@ -134,6 +134,6 @@ pub fn jav_nfo_export(
         &format!("{} → {}", meta.code, nfo_path.display()),
     );
     // รูปนักแสดงลง .actors ข้างหนังแบบ Javinizer บนเธรดแยก ปุ่มส่งออกไม่ต้องรอ (BUGS ข้อ 471.2 · actors.rs)
-    actors::spawn(&app, meta, PathBuf::from(&movie_path));
+    actors::spawn(&app, meta, Path::new(&movie_path));
     Ok(nfo_path.to_string_lossy().to_string())
 }

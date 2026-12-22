@@ -89,7 +89,7 @@ pub(crate) fn clear<T>(slot: &Slot<T>) {
 /// จำนวนโมเดลในช่อง (เทส)
 #[cfg(test)]
 pub(crate) fn count<T>(slot: &Slot<T>) -> usize {
-    slot.get().map(|m| m.lock_or_recover().len()).unwrap_or(0)
+    slot.get().map_or(0, |m| m.lock_or_recover().len())
 }
 
 #[cfg(test)]

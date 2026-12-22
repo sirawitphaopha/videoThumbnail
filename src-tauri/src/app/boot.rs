@@ -75,7 +75,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
             if std::fs::write(&probe, b"").is_ok() {
                 if let Some(real) = std::fs::canonicalize(&probe)
                     .ok()
-                    .and_then(|p| p.parent().map(|x| x.to_path_buf()))
+                    .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
                 {
                     let _ = app.asset_protocol_scope().allow_directory(&real, true);
                 }

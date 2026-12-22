@@ -96,7 +96,7 @@ pub fn parse_fc2(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
     let meta = |prop: &str| -> String {
         for key in [format!("name=\"{prop}\""), format!("property=\"{prop}\"")] {
             if let Some(i) = html.find(&key) {
-                let tag_end = html[i..].find('>').map(|j| i + j).unwrap_or(html.len());
+                let tag_end = html[i..].find('>').map_or(html.len(), |j| i + j);
                 let start = html[..i].rfind('<').unwrap_or(i);
                 if let Some(v) = attr_value(&html[start..tag_end], "content") {
                     return v;
@@ -208,9 +208,7 @@ pub fn parse_carib(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, St
         .and_then(|v| v.into_iter().next())
         .unwrap_or_default();
     let tags = spec("タグ").map(anchor_texts).unwrap_or_default();
-    let stars = spec("ユーザー評価")
-        .map(|b| b.matches('★').count())
-        .unwrap_or(0);
+    let stars = spec("ユーザー評価").map_or(0, |b| b.matches('★').count());
     if title.is_empty() {
         return Err(format!("Caribbeancom ไม่มีชื่อเรื่องของ {code}"));
     }

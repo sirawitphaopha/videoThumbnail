@@ -7,6 +7,8 @@ import type { Key } from "./profileFields";
 export type Row = {
   name: string;
   want: string;
+  /** ชื่อเก่า ค้นต่อเมื่อ want ไม่เจอ (BUGS ข้อ 985.1) */
+  old?: string[];
   go: boolean;
   order?: string;
   state: "wait" | "run" | "ok" | "many" | "none" | "err";

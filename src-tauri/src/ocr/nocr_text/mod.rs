@@ -7,11 +7,6 @@
 //! src/ui/Features/Ocr/OcrViewModel.cs (RunNOcrLoop SplitNOcrLetters) ของ Subtitle Edit สัญญา MIT
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
-
 use crate::app::lock::LockExt;
 use crate::ocr::nocr::{Bmp, NOcrDb, Piece};
 use crate::ocr::nocr_split::split_letters;
@@ -62,7 +57,6 @@ fn is_letter_or_digit(c: char) -> bool {
 pub struct Hit {
     pub text: String,
     pub italic: bool,
-    pub expand_count: i32,
     /// ลำดับชิ้นในรายการชิ้นของบรรทัด
     pub piece: Option<usize>,
     /// ระยะบนกับความสูงของตัวในฐานที่จับคู่ได้ ตัวแก้ตัวพิมพ์ซีริลลิกใช้
@@ -218,7 +212,6 @@ impl NOcrReader {
                     hits.push(Hit {
                         text,
                         italic,
-                        expand_count: expand,
                         piece: Some(i),
                         ..Default::default()
                     });
@@ -256,7 +249,6 @@ impl NOcrReader {
                     let raw = Hit {
                         text: c.text.clone(),
                         italic: c.italic,
-                        expand_count: c.expand_count,
                         piece: Some(i),
                         margin_top: c.margin_top,
                         height: c.height,

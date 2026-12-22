@@ -180,7 +180,7 @@ pub(super) fn stream(
     );
     let o = d.wait_with_output().map_err(|e| format!("DECODER: {e}"))?;
     // ช่วงเลยท้ายไฟล์ flac กับ wvunpack ตอบผิดพลาด แต่ได้เสียงว่างตามจริง ถือว่าได้ก้อนสั้น
-    if !o.status.success() && out.as_ref().map(|b| b.is_empty()).unwrap_or(true) {
+    if !o.status.success() && out.as_ref().map_or(true, Vec::is_empty) {
         let why = String::from_utf8_lossy(&o.stderr)
             .lines()
             .rev()

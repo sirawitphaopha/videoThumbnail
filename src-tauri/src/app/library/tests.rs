@@ -238,8 +238,7 @@ fn scan_test_media() {
         r.movies
             .iter()
             .find(|m| m.ext == "mp4")
-            .map(|m| m.video_short.as_deref() == Some("AVC 720p"))
-            .unwrap_or(false)
+            .is_some_and(|m| m.video_short.as_deref() == Some("AVC 720p"))
     );
 
     // อ่านรอบสอง ไม่มีอะไรเปลี่ยน ต้องไม่อ่านข้อมูลไฟล์ซ้ำ (เร็ว) และคลังเท่าเดิม

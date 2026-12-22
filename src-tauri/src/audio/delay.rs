@@ -6,7 +6,7 @@
 
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 use realfft::RealFftPlanner;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -296,7 +296,7 @@ pub fn find(
             best = (Some(pr), w.score);
         }
     }
-    let s = best.0.map(|p| p[1] / p[0]).unwrap_or(1.0);
+    let s = best.0.map_or(1.0, |p| p[1] / p[0]);
     let mut wins = Vec::new();
     for (i, &p) in ps.iter().enumerate() {
         wins.push(if i == 1 && best.0.is_none() {
@@ -357,13 +357,10 @@ pub async fn delay_find(
     .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
-pub async fn delay_view(
-    app: AppHandle,
+/// คำขอภาพคลื่นสองแทร็กเทียบกัน · หน้าจอส่ง { req: {...} } (BUGS ข้อ 983)
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewReq {
     movie: String,
     movie_stream: u64,
     file: String,
@@ -373,17 +370,20 @@ pub async fn delay_view(
     margin: f64,
     speed: Option<[f64; 2]>,
     cols: usize,
-) -> Result<View, String> {
+}
+
+#[tauri::command]
+pub async fn delay_view(app: AppHandle, req: ViewReq) -> Result<View, String> {
     let tools = tools_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         view(
             &tools,
-            (&need(&movie)?, movie_stream),
-            (&need(&file)?, file_stream),
-            (at, len),
-            margin.clamp(0.5, 10.0),
-            speed,
-            cols,
+            (&need(&req.movie)?, req.movie_stream),
+            (&need(&req.file)?, req.file_stream),
+            (req.at, req.len),
+            req.margin.clamp(0.5, 10.0),
+            req.speed,
+            req.cols,
         )
     })
     .await

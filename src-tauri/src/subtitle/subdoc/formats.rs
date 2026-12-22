@@ -1,9 +1,5 @@
 //! หน้าแก้ซับ ตัวอ่าน ASS SSA (ass_parser.cpp ass_dialogue.cpp) กับ SRT VTT (subtitle_format_srt.cpp)
 //! แยกจาก subdoc/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 // ---------------------------------------------------------------- ASS SSA (ass_parser.cpp ass_dialogue.cpp ass_style.cpp)
@@ -175,8 +171,8 @@ pub(crate) fn section_of(t: &str) -> Option<String> {
 pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
     let mut sk = Vec::new();
     let (mut sfmt, mut efmt): (Vec<String>, Vec<String>) = (
-        STYLE_FORMAT.iter().map(|s| s.to_string()).collect(),
-        EVENT_FORMAT.iter().map(|s| s.to_string()).collect(),
+        STYLE_FORMAT.iter().map(ToString::to_string).collect(),
+        EVENT_FORMAT.iter().map(ToString::to_string).collect(),
     );
     if kind == "ssa" {
         efmt = [
@@ -184,7 +180,7 @@ pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
             "Text",
         ]
         .iter()
-        .map(|s| s.to_string())
+        .map(ToString::to_string)
         .collect();
     }
     let (mut styles, mut events) = (Vec::<Style>::new(), Vec::<Event>::new());
@@ -308,7 +304,7 @@ fn is_vtt_block(t: &str) -> bool {
 
 /// SRT กับ VTT · บล็อกคือ (ชื่อ) บรรทัดเวลา ข้อความจนเจอบรรทัดว่าง · บรรทัดว่างก่อนบล็อกเป็น pre ของบล็อกนั้น
 /// บรรทัดที่ไม่ใช่เลขลำดับหรือเวลาต่อจากบรรทัดว่างใน SRT นับเป็นข้อความต่อของบรรทัดก่อน (ParseState::LAST_WAS_BLANK ของ Aegisub)
-pub(crate) fn parse_timed(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<Event>, usize) {
+pub(crate) fn parse_timed(lines: &[Raw], kind: &str) -> (Vec<Item>, Vec<Event>, usize) {
     let mut sk = Vec::new();
     let mut events: Vec<Event> = Vec::new();
     let mut pending: Vec<Raw> = Vec::new();
@@ -364,11 +360,10 @@ pub(crate) fn parse_timed(lines: Vec<Raw>, kind: &str) -> (Vec<Item>, Vec<Event>
             j += 1;
         }
         if kind == "srt"
-            && !events.is_empty()
             && pending.iter().all(|p| p.t.trim().is_empty())
             && !is_vtt_block(t)
+            && let Some(last) = events.last_mut()
         {
-            let last = events.last_mut().unwrap();
             last.raw.append(&mut pending);
             last.raw.extend(lines[i..j].iter().cloned());
             last.text = parse_block(&last.raw).map(|b| b.4).unwrap_or_default();

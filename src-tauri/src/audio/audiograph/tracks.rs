@@ -29,7 +29,7 @@ pub fn layout_names(layout: &str, n: usize) -> Vec<String> {
         _ => &[],
     };
     if v.len() == n {
-        v.iter().map(|s| s.to_string()).collect()
+        v.iter().map(ToString::to_string).collect()
     } else if n == 1 {
         vec!["FC".into()]
     } else if n == 2 {
@@ -108,7 +108,7 @@ pub fn parse_info(j: &Value) -> GInfo {
                     ),
                     title: st["tags"]["title"]
                         .as_str()
-                        .map(|s| s.to_string())
+                        .map(ToString::to_string)
                         .filter(|s| !s.is_empty()),
                     rate: num::<u32>(st, "sample_rate").unwrap_or(48000),
                     bits,

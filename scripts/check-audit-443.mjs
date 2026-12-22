@@ -41,12 +41,12 @@ check(
 );
 check(
   "ข้อ 26 forget_fix ล้าง Session.fix",
-  /fn forget_fix\(&mut self\) \{ self\.fix = None; \}/.test(rd("src-tauri/src/ocr/ocrjob/session.rs")),
+  /fn forget_fix\(&mut self\) \{\s*self\.fix = None;\s*\}/.test(rd("src-tauri/src/ocr/ocrjob/session.rs")),
   null,
 );
 
 const run = rd("src/components/imgconv/useIcvRun.ts"),
-  left = rd("src/components/imgconv/IcvLeft.tsx");
+  left = rd("src/components/imgconv/IcvSizeTime.tsx");
 check(
   "ข้อ 23 เลื่อนเวลาติดลบกับ Subtitle Edit ปุ่มแปลงกดไม่ได้พร้อมเหตุผล",
   run.includes("const delayBad = se && opts.delay < 0;") && /delayBad \? DELAY_SE/.test(run),
@@ -55,7 +55,7 @@ check(
 const fb = slice(
   run,
   "setBdBad(true);\n        if (!tools?.seconvOk) throw e;",
-  'r = await imgApi.convert({ ...reqOf("seconv")',
+  'r = await imgApi.convert({ ...icvReq(hk, "seconv")',
 );
 check(
   "ข้อ 23 สลับเป็น Subtitle Edit กลางคันตอนเลื่อนเวลาติดลบ หยุดบอกก่อน ไม่เขียนไฟล์",
@@ -64,21 +64,23 @@ check(
 );
 check(
   "ข้อ 23 ช่องเลื่อนเวลาบอกว่าค่าติดลบใช้กับ Subtitle Edit ไม่ได้",
-  left.includes("se && opts.delay < 0 && <span") && left.includes("data-icv-delay-bad"),
+  /se && opts\.delay < 0 && \(\s*<span/.test(left) && left.includes("data-icv-delay-bad"),
   null,
 );
 
-const sv = rd("src-tauri/src/grab/save.rs");
+// แยกไฟล์แล้ว ชื่อไฟล์อยู่ save_name.rs บันทึกทีละภาพอยู่ save_one.rs (BUGS ข้อ 977.4 980)
+const sv = rd("src-tauri/src/grab/save_name.rs"),
+  one = rd("src-tauri/src/grab/save_one.rs");
 check(
   "ข้อ 20 ตัวบันทึกนับว่ามีแล้วเฉพาะไฟล์นามสกุลเดียวกัน",
-  sv.includes("pick_tag(it.n, lang.as_deref(), &key, &same_ext(&found, out_ext(&fmt, rich, fi.png16)), &recorded)"),
+  one.includes("&same_ext(found, out_ext(c.fmt, c.rich, c.fi.png16)),"),
   null,
 ); // รุ่น 0.13.12 เพิ่ม png16 (BUGS ข้อ 482.9)
 const oe = slice(sv, "pub fn out_ext", "\n}");
 check(
   "ข้อ 20 นามสกุลตรงกับที่ตัวบันทึกเขียน (tiff เป็น tif · HDR เป็น heic)",
   oe.includes('"tiff" => "tif"') &&
-    oe.includes('if rich { return if fmt == "png" && png16 { "png" } else { "heic" }; }'),
+    /if rich \{\s*return if fmt == "png" && png16 \{ "png" \} else \{ "heic" \};/.test(oe),
   oe,
 ); // HDR เป็น heic เว้นตั้ง PNG 16 บิต (BUGS ข้อ 482.9)
 

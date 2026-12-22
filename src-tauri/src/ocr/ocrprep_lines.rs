@@ -13,34 +13,10 @@ pub struct Line {
     pub img: RgbaImage,
 }
 
-/// แถวที่มีจุดทึบเกิน 40 อย่างน้อยหนึ่งจุด (ค่าเดียวกับตอนลองกับซับ ACCA)
-fn ink_rows(img: &RgbaImage, min_alpha: u8) -> Vec<bool> {
-    (0..img.height())
-        .map(|y| (0..img.width()).any(|x| img.get_pixel(x, y)[3] > min_alpha))
-        .collect()
-}
-
-/// ช่วงแถวที่มีหมึกติดกัน (เริ่ม, สิ้นสุดแบบไม่รวม)
-fn runs(rows: &[bool]) -> Vec<(u32, u32)> {
-    let mut out = vec![];
-    let mut y = 0usize;
-    while y < rows.len() {
-        if !rows[y] {
-            y += 1;
-            continue;
-        }
-        let s = y;
-        while y < rows.len() && rows[y] {
-            y += 1;
-        }
-        out.push((s as u32, y as u32));
-    }
-    out
-}
-
 /// ต่อแถบบางเข้าบรรทัดของมัน · แถบที่สูงไม่ถึง 45% ของแถบที่สูงที่สุด (เกณฑ์เดียวกับเครื่องหมายลอยในตัวหาเส้นฐานของ Subtitle Edit)
 /// คือสระบน วรรณยุกต์ สระล่าง จุด หรือเครื่องหมายเหนือตัวอักษร · ต่อเข้าบรรทัดหลักที่ช่องว่างใกล้กว่า เท่ากันเลือกบรรทัดล่าง (ของที่ลอยเหนือบรรทัดพบบ่อยกว่า)
 /// ช่องว่างไกลเกินครึ่งความสูงของบรรทัดหลักนั้น ไม่ต่อ เป็นบรรทัดของตัวเอง (บรรทัดที่มีแต่จุดสามจุด ขีด)
+#[cfg(test)]
 pub fn merge_marks(runs: &[(u32, u32)]) -> Vec<(u32, u32)> {
     if runs.len() < 2 {
         return runs.to_vec();

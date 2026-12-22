@@ -169,8 +169,8 @@ pub(super) fn text_split(
     if let Some(b) = best {
         return Some(b.joined());
     }
-    if let Some(b) = min_by(&splits, |_| true, |p| p.diff_avg()) {
+    if let Some(b) = min_by(&splits, |_| true, Split::diff_avg) {
         return Some(b.joined());
     }
-    min_by(&all_refs, |_| true, |p| p.diff_avg()).map(|b| b.joined())
+    min_by(&all_refs, |_| true, Split::diff_avg).map(Split::joined)
 }

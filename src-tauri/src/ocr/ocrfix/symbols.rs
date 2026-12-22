@@ -4,10 +4,6 @@ use super::*;
 
 impl FixEngine {
     /// * กลางคำลองทุกตัวอักษร เปลี่ยนเมื่อมีคำในพจนานุกรมคำเดียว · * ท้ายคำไม่แตะ ช่องเกินสองหรืออักษรน้อยกว่าสามไม่แตะ · ตาม FillUnknownCharactersInWords
-    #[allow(
-        clippy::unwrap_used,
-        reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-    )]
     pub fn fill_unknown_chars(&self, text: &str) -> String {
         if !text.contains('*') {
             return text.into();
@@ -50,11 +46,12 @@ impl FixEngine {
             }
             let mut chars: Vec<char> = word.chars().collect();
             let mut found: Option<String> = None;
-            if !self.fill_gap(&mut chars, 0, &mut found) || found.is_none() {
+            let filled = self.fill_gap(&mut chars, 0, &mut found);
+            let Some(found) = found.filter(|_| filled) else {
                 out.push_str(&m);
                 continue;
-            }
-            out.push_str(&found.unwrap());
+            };
+            out.push_str(&found);
             out.push_str(trailing);
         }
         out
@@ -166,17 +163,9 @@ impl FixEngine {
         )
     }
 
-    #[allow(
-        clippy::unwrap_used,
-        reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-    )]
     pub(super) fn slash_token(&self, token: &str, _cs: &[char], text: &str, at: usize) -> String {
         // ตำแหน่งไบต์ของชิ้นนี้จริง ไม่ใช่ของคำแรกที่หน้าตาเหมือนกัน (ผู้ช่วยตรวจทาน R22)
-        let idx = text
-            .char_indices()
-            .nth(at)
-            .map(|(b, _)| b)
-            .unwrap_or(text.len());
+        let idx = text.char_indices().nth(at).map_or(text.len(), |(b, _)| b);
         if token.starts_with("//") || (idx > 0 && text[..idx].ends_with(':')) {
             return token.into();
         }
@@ -219,7 +208,9 @@ impl FixEngine {
         let mut picks = vec![0usize; readings.len()];
         loop {
             for (k, &s) in slashes.iter().enumerate() {
-                chars[s] = readings[k].chars().nth(picks[k]).unwrap();
+                if let Some(c) = readings[k].chars().nth(picks[k]) {
+                    chars[s] = c;
+                }
             }
             let cand: String = chars.iter().collect();
             if self.word_or_name(&cand) {

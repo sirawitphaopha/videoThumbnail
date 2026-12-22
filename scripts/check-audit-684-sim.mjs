@@ -65,7 +65,7 @@ await item(16, async () => {
   const last = (p) =>
     p.evaluate(() => {
       const x = window.__log.filter(([n]) => n === "mpv_watch_open" || n === "mpv_watch_seek").pop();
-      return x[1].t0 ?? x[1].t;
+      return x[1].req?.t0 ?? x[1].t;
     });
   for (const [name, over] of [
     ["ตารางมาทีหลัง", { vid_table: hold }],

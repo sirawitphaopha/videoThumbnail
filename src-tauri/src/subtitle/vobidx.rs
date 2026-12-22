@@ -25,7 +25,7 @@ pub struct IdxFile {
 /// เวลาแบบ hh:mm:ss:ms ของไฟล์ .idx เป็นวินาที · ขึ้นต้นด้วย - คือติดลบ (ใช้กับบรรทัด delay:)
 fn idx_time(s: &str) -> Option<f64> {
     let s = s.trim();
-    let (neg, s) = s.strip_prefix('-').map(|r| (true, r)).unwrap_or((false, s));
+    let (neg, s) = s.strip_prefix('-').map_or((false, s), |r| (true, r));
     let p: Vec<f64> = s
         .split(':')
         .map(|x| x.trim().parse::<f64>())

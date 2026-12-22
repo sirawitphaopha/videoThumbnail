@@ -108,7 +108,7 @@ expect_used = "deny"
 # วัดแล้ว 1,323 จุด เกือบทั้งหมดคือคอมเมนต์ภาษาไทยที่มีชื่ออังกฤษ (PNG Opus Jellyfin) ไม่ได้ใส่ backtick ไม่มีผลกับโปรแกรม · ใส่ไว้ก่อนเปิด pedantic บางกลุ่ม (ROADMAP ข้อ 91)
 doc_markdown = "allow"
 # pedantic เฉพาะกลุ่มที่พี่กันเคาะ (BUGS ข้อ 853 · ROADMAP ข้อ 91) ระดับเตือน รันไปกับ clippy เอง
-# ไฟล์ที่แตะต้องไม่มีคำเตือน ไฟล์อื่นห้ามเกินฐาน scripts/clippy-baseline.json ทยอยเก็บจนเหลือศูนย์
+# คำเตือนต้องเป็น 0 ทั้งโปรเจกต์ มีจุดเดียวเทสไฟล์กับเทสคอมมิตไม่ผ่าน (scripts/check-clippy.mjs · BUGS ข้อ 981)
 needless_pass_by_value = "warn"
 map_unwrap_or = "warn"
 redundant_closure_for_method_calls = "warn"

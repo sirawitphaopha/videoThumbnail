@@ -134,7 +134,7 @@ pub fn split_cluster(s: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
     }
     // นิคหิตของสระอำอยู่ใต้วรรณยุกต์ (นิคหิตก่อน)
     if up.len() > 1
-        && up.last().map(|s| s.as_str()) == Some("\u{e4d}")
+        && up.last().map(String::as_str) == Some("\u{e4d}")
         && let Some(n) = up.pop()
     {
         up.insert(0, n);

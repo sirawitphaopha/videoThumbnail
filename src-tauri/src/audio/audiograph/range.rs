@@ -3,10 +3,6 @@
 use super::*;
 
 /// อ่านเฉพาะช่วง t0–t1 · cols คอลัมน์ · ความถี่แบบล็อก (แถบทุกช่อง) หรือเส้นตรง (แบบวิเคราะห์)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 /// full = ตอนบันทึกรูป อ่านความถี่ต่อเนื่องครบทุกช่วงไม่สุ่มข้าม คอลัมน์ถึง 8,192 (พี่กันเคาะ 9 พ.ย. 2569 "เอาเท่านี้")
 /// ดูบนจอยังสุ่มคอลัมน์ละ 3 ครั้ง ซูมจะได้ไม่ช้าลง
 /// nospec = ไม่ต้องใช้ภาพความถี่ (บันทึกรูปคลื่น) ไม่จองที่เก็บความถี่ (AUDIT ข้อ 108 · เดิม 8,192 คอลัมน์ 7.1 จองราว 270 MB ทั้งที่ไม่ได้ใช้)
@@ -14,15 +10,14 @@ pub fn window_read(
     tools: &Path,
     path: &Path,
     track: &GTrack,
-    t0: f64,
-    t1: f64,
-    cols: usize,
-    bins: usize,
-    log: bool,
-    full: bool,
-    nospec: bool,
+    req: &WindowReq,
     stop: &dyn Fn() -> bool,
 ) -> Result<Option<Window>, String> {
+    let WindowReq {
+        t0, t1, cols, log, ..
+    } = *req;
+    let bins = req.bins.clamp(16, 512);
+    let (full, nospec) = (req.full.unwrap_or(false), req.nospec.unwrap_or(false));
     let ch = track.names.len();
     let len = (t1 - t0).max(0.002);
     let total = (len * track.rate as f64).max(1.0);
@@ -53,11 +48,13 @@ pub fn window_read(
     let Some(_) = decode(
         tools,
         path,
-        track.index,
-        ch,
-        Some(start),
-        Some(len + (t0.max(0.0) - start) + post),
-        false,
+        &Cut {
+            track: track.index,
+            ch,
+            start: Some(start),
+            len: Some(len + (t0.max(0.0) - start) + post),
+            loudness: false,
+        },
         &mut feed,
         stop,
     )?
@@ -78,23 +75,20 @@ pub fn window_read(
 /// ความถี่เฉลี่ยของช่วง · series = ชุดของช่องที่เอามารวมกันต่อเส้น · size ขนาด FFT
 /// ms = คู่ช่องซ้ายขวา ได้เส้นเพิ่มท้าย 2 เส้น กลาง (ซ้าย+ขวา)÷2 กับ ข้าง (ซ้าย−ขวา)÷2 รวมเสียงก่อนคิด ไม่ใช่เฉลี่ยกำลัง
 /// (พี่กันส่งภาพ SpectrumAnalyzer 7 พ.ย. 2569 *"เราอยากให้มันซ้อนกันแบบนี้ได้ของ spectrum ที่ดูได้ทุกความถี่ เเละมีสีที่ต่างกัน"*)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 pub fn psd(
     tools: &Path,
     path: &Path,
     track: &GTrack,
-    t0: f64,
-    t1: f64,
-    series: &[Vec<usize>],
-    ms: Option<[usize; 2]>,
-    size: usize,
+    req: &PsdReq,
     stop: &dyn Fn() -> bool,
 ) -> Result<Option<Psd>, String> {
+    let (t0, t1, series) = (req.t0, req.t1, &req.series);
+    let ms = req
+        .ms
+        .as_ref()
+        .and_then(|v| (v.len() == 2).then(|| [v[0], v[1]]));
     let ch = track.names.len();
-    let size = size.clamp(256, 65536).next_power_of_two();
+    let size = req.size.clamp(256, 65536).next_power_of_two();
     let len = (t1 - t0).max(0.05);
     let total_frames = (len * track.rate as f64) as u64;
     let hop = size / 2;
@@ -165,11 +159,13 @@ pub fn psd(
     let Some(_) = decode(
         tools,
         path,
-        track.index,
-        ch,
-        Some(t0.max(0.0)),
-        Some(len),
-        false,
+        &Cut {
+            track: track.index,
+            ch,
+            start: Some(t0.max(0.0)),
+            len: Some(len),
+            loudness: false,
+        },
         &mut feed,
         stop,
     )?

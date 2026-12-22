@@ -205,8 +205,7 @@ fn flv(f: &mut File, size: u64) -> std::io::Result<Structure> {
     }
     let ty = read_at(f, size - 4 - prev, 1)?
         .first()
-        .map(|b| b & 0x1F)
-        .unwrap_or(0);
+        .map_or(0, |b| b & 0x1F);
     Ok(if [8, 9, 18].contains(&ty) {
         Structure::Complete
     } else {

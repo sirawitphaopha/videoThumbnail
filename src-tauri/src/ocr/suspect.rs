@@ -2,11 +2,6 @@
 //! ① ตัวช่วยอ่านภาพเดียวกันได้ไม่ตรงกับตัวหลัก ② คำที่ตัวแก้คำไม่รู้จัก ③ ชื่อเดียวกันเขียนสองแบบในไฟล์เดียวกัน ④ ค่าความมั่นใจต่ำ ⑤ มี * ที่อ่านไม่ออก
 //! ไม่ได้แปลจากโปรแกรมอื่น เป็นของที่ชั้นหนังเพิ่มเอง
 
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
-
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -68,6 +63,7 @@ pub fn same_text(a: &str, b: &str) -> bool {
 }
 
 /// ชี้เหตุของหนึ่งบรรทัด · helpers ผลของตัวช่วยแต่ละตัว (ชื่อ ข้อความ) · unknown คำที่ไม่รู้จักจากตัวแก้คำ · conf ค่าความมั่นใจของตัวหลัก
+#[cfg(test)]
 pub fn check_line(
     primary: &str,
     conf: Option<f32>,
@@ -142,7 +138,7 @@ fn name_like(line: &str) -> Vec<String> {
             .collect::<String>()
             .trim_matches('\'')
             .to_string();
-        let first_upper = core.chars().next().is_some_and(|c| c.is_uppercase());
+        let first_upper = core.chars().next().is_some_and(char::is_uppercase);
         let all_upper = core.chars().all(|c| !c.is_lowercase());
         if !sentence_start && first_upper && !all_upper && core.chars().count() >= 4 {
             out.push(core.trim_end_matches("'s").to_string());

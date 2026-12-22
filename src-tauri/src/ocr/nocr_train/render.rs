@@ -1,13 +1,14 @@
 //! วาดตัวอักษรจากฟอนต์ไว้ฝึกและตรวจ (แบ่งจาก nocr_train.rs BUGS ข้อ 850)
 
 use super::*;
+use crate::subtitle::subshot::Canvas;
+use std::fmt::Write as _;
 
 /// ชิ้นหลายชิ้นที่รวมเป็นตัวอักษรเดียว (สระกับพยัญชนะ เครื่องหมายคำพูด %) · ตาม ExpandedOcrGroup
 pub struct Group {
     pub first: usize,
     pub count: usize,
     pub min_top: i32,
-    pub min_y: i32,
     pub bounds: (i32, i32, i32, i32),
     pub preview: Bmp,
 }
@@ -33,7 +34,6 @@ impl Group {
             first: start,
             count,
             min_top,
-            min_y: y0,
             bounds: (x0, y0, x1, y1),
             preview,
         })
@@ -84,30 +84,26 @@ pub fn render(
     tools: &Path,
     work: &Path,
     texts: &[String],
-    font: &str,
-    size: f32,
-    bold: bool,
-    italic: bool,
+    spec: FontSpec<'_>,
 ) -> Result<Vec<Option<Rendered>>, String> {
-    render_with(tools, work, texts, "H   ", 1.0, font, size, bold, italic)
+    render_with(tools, work, texts, "H   ", 1.0, spec)
 }
 
 /// แบบ render แต่เลือกข้อความนำหน้าได้ และความสูงภาพเป็นกี่เท่าของขนาดฟอนต์ (ตัวสอนเองของไทยนำด้วย "กกก" และเผื่อที่ให้สระวรรณยุกต์สองชั้น)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 pub fn render_with(
     tools: &Path,
     work: &Path,
     texts: &[String],
     prefix: &str,
     tall: f32,
-    font: &str,
-    size: f32,
-    bold: bool,
-    italic: bool,
+    spec: FontSpec<'_>,
 ) -> Result<Vec<Option<Rendered>>, String> {
+    let FontSpec {
+        name: font,
+        size,
+        bold,
+        italic,
+    } = spec;
     let mut out: Vec<Option<Rendered>> = Vec::with_capacity(texts.len());
     // ทีละไม่เกิน 64 ข้อความแบบ BATCH ของ pgs.rs · 100 ภาพต่อรอบ ffmpeg ฟ้องหน่วยความจำไม่พอ (นิพจน์ setpts ยาวเกิน เจอตอนเทส 16 พ.ย. 2569)
     for chunk in texts.chunks(64) {
@@ -131,11 +127,12 @@ pub fn render_with(
             used.push(ok);
             times.push(i as i64 * 1_000_000 + 500_000);
             if ok {
-                ass.push_str(&format!(
-                    "Dialogue: 0,{},{},T,,0,0,0,,{prefix}{t}\n",
+                let _ = writeln!(
+                    ass,
+                    "Dialogue: 0,{},{},T,,0,0,0,,{prefix}{t}",
                     ass_time(i as u64 * 100),
                     ass_time(i as u64 * 100 + 100)
-                ));
+                );
             }
         }
         // ชื่อไม่ซ้ำต่อครั้ง · ภาพตัวอย่างกับการฝึกที่รันพร้อมกันไม่เขียนทับไฟล์ของกันและกัน (ผู้ช่วยตรวจทาน R4 · เดิมผูกเลขโปรเซสอย่างเดียว ฝึกผิดฟอนต์ได้)
@@ -147,7 +144,7 @@ pub fn render_with(
         std::fs::write(&file, ass).map_err(|e| format!("เขียนไฟล์ชั่วคราวไม่ได้ {e}"))?;
         let res = (|| {
             let (mut child, mut o) =
-                crate::subtitle::pgs::spawn_pair(tools, &file, None, w, h, w, h, &times)?;
+                crate::subtitle::pgs::spawn_pair(tools, &file, None, Canvas::same(w, h), &times)?;
             let mut pair = vec![0u8; (w * h * 6) as usize];
             let mut buf = vec![0u8; (w * h * 4) as usize];
             let mut part = vec![];

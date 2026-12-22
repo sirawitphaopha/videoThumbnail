@@ -6,10 +6,7 @@
 //! ② Ready ไฟล์ที่เขียนและตรวจครบแล้ว ปลายทางหายไป (ไฟล์เดิมลงถังขยะไปแล้ว) ย้ายเข้าชื่อจริงให้ ปลายทางยังอยู่ ลบไฟล์ทำค้าง
 //! ③ Old ไฟล์รุ่นก่อนที่ย้ายหลบ ปลายทางหาย ย้ายกลับที่เดิม ปลายทางมีแล้ว ส่งลงถังขยะ
 //! กันลบไฟล์ของผู้ใช้ผิดตัว ชื่อที่ลบหรือย้ายต้องมีคำว่า partial หรือ .old เท่านั้น
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
+use crate::app::lock::LockExt;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -59,18 +56,23 @@ pub struct Tracked {
 
 impl Tracked {
     /// ไฟล์เขียนและตรวจครบแล้ว ไฟดับหลังจากนี้ ถ้าปลายทางหาย ย้ายเข้าชื่อจริงให้ตอนเปิดครั้งหน้า
-    pub fn ready(&self) {
-        let mut s = STATE.lock().unwrap();
+    /// ทะเบียนเสียคืนข้อผิดพลาด งานหยุดก่อนแตะไฟล์เดิม
+    pub fn ready(&self) -> Result<(), String> {
+        let mut s = STATE.lock_strict()?;
         if let Some(e) = s.items.iter_mut().find(|e| e.path == self.path) {
             e.kind = Kind::Ready;
         }
         persist(&s);
+        Ok(())
     }
 }
 
 impl Drop for Tracked {
     fn drop(&mut self) {
-        let mut s = STATE.lock().unwrap();
+        // ทะเบียนเสีย ไม่แตะ ชื่อที่ค้างไว้ตัวกวาดตอนเปิดครั้งหน้าจัดการเอง
+        let Ok(mut s) = STATE.lock_strict() else {
+            return;
+        };
         let before = s.items.len();
         s.items.retain(|e| e.path != self.path);
         if s.items.len() != before {
@@ -79,10 +81,10 @@ impl Drop for Tracked {
     }
 }
 
-/// จดไฟล์ทำค้างก่อนเขียน · target ชื่อจริงที่ไฟล์นี้จะไปแทน
-pub fn track(path: &Path, target: Option<&Path>, kind: Kind) -> Tracked {
+/// จดไฟล์ทำค้างก่อนเขียน · ทะเบียนเสียคืนข้อผิดพลาด งานหยุดก่อนเขียนไฟล์ · target ชื่อจริงที่ไฟล์นี้จะไปแทน
+pub fn track(path: &Path, target: Option<&Path>, kind: Kind) -> Result<Tracked, String> {
     let p = path.display().to_string();
-    let mut s = STATE.lock().unwrap();
+    let mut s = STATE.lock_strict()?;
     s.items.retain(|e| e.path != p);
     s.items.push(Entry {
         path: p.clone(),
@@ -90,7 +92,7 @@ pub fn track(path: &Path, target: Option<&Path>, kind: Kind) -> Tracked {
         kind,
     });
     persist(&s);
-    Tracked { path: p }
+    Ok(Tracked { path: p })
 }
 
 /// ชื่อแบบที่โปรแกรมตั้งให้ไฟล์ทำค้างเท่านั้น
@@ -155,7 +157,9 @@ pub fn init(file: PathBuf) -> Vec<String> {
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
     let notes = sweep(&old);
-    let mut s = STATE.lock().unwrap();
+    let Ok(mut s) = STATE.lock_strict() else {
+        return notes;
+    };
     s.file = Some(file);
     s.items.retain(|e| !old.contains(e));
     persist(&s);
@@ -165,7 +169,7 @@ pub fn init(file: PathBuf) -> Vec<String> {
 /// ชื่อที่ยังจดอยู่ (เทส)
 #[cfg(test)]
 pub fn pending() -> Vec<Entry> {
-    STATE.lock().unwrap().items.clone()
+    STATE.lock_peek().items.clone()
 }
 
 #[cfg(test)]

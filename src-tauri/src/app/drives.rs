@@ -115,8 +115,8 @@ pub struct FreeInfo {
 /// ที่ว่างของไดรฟ์ที่จะเขียนไฟล์ ใช้เตือนข้างปุ่มเริ่มก่อนกด (BUGS ข้อ 94 พี่กันสั่ง 13 พ.ย. 2569 "ถ้ารันไฟล์ไปแล้วเนื้อที่เต็มแน่ ๆ ต้องบอกนะ")
 /// ส่งได้ทั้งไฟล์และโฟลเดอร์ ไฟล์ใช้โฟลเดอร์ของมัน โฟลเดอร์ที่ยังไม่มีใช้โฟลเดอร์แม่ที่มีอยู่ · ใช้ free_space ตัวเดียวกับที่งานเช็กตอนเริ่ม ตัวเลขจึงตรงกัน
 #[tauri::command]
-pub fn drive_free(path: String) -> FreeInfo {
-    let mut p = std::path::PathBuf::from(&path);
+pub fn drive_free(path: &str) -> FreeInfo {
+    let mut p = std::path::PathBuf::from(path);
     if p.is_file() {
         p.pop();
     }
@@ -137,19 +137,19 @@ pub fn drive_free(path: String) -> FreeInfo {
 pub fn drive_open(
     app: tauri::AppHandle,
     store: tauri::State<'_, crate::app::store::SettingsStore>,
-    root: String,
+    root: &str,
 ) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let folders = store.current.lock_or_recover().folders.clone();
     let app_dir = app.path().app_data_dir().ok();
     let ok = drives_for(&folders, app_dir.as_deref())
         .into_iter()
-        .any(|d| d.root.eq_ignore_ascii_case(&root));
+        .any(|d| d.root.eq_ignore_ascii_case(root));
     if !ok {
         return Err("ไดรฟ์นี้ไม่ได้อยู่ในรายการความจุไดรฟ์".into());
     }
     app.opener()
-        .open_path(&root, None::<&str>)
+        .open_path(root, None::<&str>)
         .map_err(|e| format!("เปิดไดรฟ์ไม่ได้: {e}"))
 }
 
@@ -159,7 +159,7 @@ pub fn drive_open(
 pub fn folder_open(
     app: tauri::AppHandle,
     store: tauri::State<'_, crate::app::store::SettingsStore>,
-    path: String,
+    path: &str,
 ) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let key = |s: &str| {
@@ -172,7 +172,7 @@ pub fn folder_open(
         .lock_or_recover()
         .folders
         .iter()
-        .any(|f| key(f) == key(&path));
+        .any(|f| key(f) == key(path));
     if !ok {
         return Err("โฟลเดอร์นี้ไม่ได้อยู่ในรายการโฟลเดอร์หนัง".into());
     }
@@ -180,7 +180,7 @@ pub fn folder_open(
         return Err("หาโฟลเดอร์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
     }
     app.opener()
-        .open_path(&path, None::<&str>)
+        .open_path(path, None::<&str>)
         .map_err(|e| format!("เปิดโฟลเดอร์ไม่ได้: {e}"))
 }
 

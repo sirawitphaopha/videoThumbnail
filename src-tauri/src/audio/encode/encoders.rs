@@ -123,7 +123,7 @@ pub fn version_of(name: &str, text: &str) -> Option<String> {
         return pick(&text[i + 8..]).map(|v| format!("libopus {v}"));
     }
     let line = text.lines().find(|l| !l.trim().is_empty())?;
-    let after = line.find("version").map(|i| &line[i..]).unwrap_or(line);
+    let after = line.find("version").map_or(line, |i| &line[i..]);
     pick(after)
 }
 
@@ -193,8 +193,7 @@ pub fn status(tools: &Path, user: &Path) -> Vec<EncoderInfo> {
     let at = list
         .iter()
         .position(|e| e.name == "wavpack")
-        .map(|i| i + 1)
-        .unwrap_or(list.len());
+        .map_or(list.len(), |i| i + 1);
     list.insert(
         at,
         EncoderInfo {
@@ -301,6 +300,5 @@ fn cli_status(tools: &Path, user: &Path) -> Vec<EncoderInfo> {
 pub fn dir_for(list: &[EncoderInfo], tools: &Path, name: &str) -> PathBuf {
     list.iter()
         .find(|e| e.name == name && e.ok)
-        .map(|e| PathBuf::from(&e.dir))
-        .unwrap_or_else(|| tools.to_path_buf())
+        .map_or_else(|| tools.to_path_buf(), |e| PathBuf::from(&e.dir))
 }

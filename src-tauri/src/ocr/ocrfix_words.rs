@@ -6,18 +6,8 @@
 //! AbbreviationList.cs และ Iso639Dash2LanguageCode ของ Subtitle Edit สัญญา MIT
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
-
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-
-/// ถอดตัวหนีของ XML · ใช้ตัวอ่านกลาง crate quick-xml (BUGS ข้อ 313.2)
-pub fn xml_unescape(s: &str) -> String {
-    crate::app::xml::unescape(s)
-}
 
 pub fn xml_escape(s: &str) -> String {
     crate::app::xml::escape(s)
@@ -119,8 +109,7 @@ pub fn two_letter(lang3: &str) -> String {
     ];
     MAP.iter()
         .find(|m| m.0 == lang3)
-        .map(|m| m.1.to_string())
-        .unwrap_or_else(|| lang3.chars().take(2).collect())
+        .map_or_else(|| lang3.chars().take(2).collect(), |m| m.1.to_string())
 }
 
 // ---------------------------------------------------------------- รายชื่อเฉพาะ
@@ -149,7 +138,7 @@ impl NameList {
             dict_dir.join(format!("{five}_names.xml")),
             dict_dir.join("names.xml"),
         ];
-        for f in files.iter() {
+        for f in &files {
             let Some(doc) = read(f) else { continue };
             let (black, rest) = xml_tags_split(&doc, "name", "blacklist");
             n.black.extend(black);

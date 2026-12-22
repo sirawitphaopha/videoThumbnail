@@ -210,21 +210,21 @@ pub(super) fn cover_ext(codec: &str) -> &'static str {
 }
 
 /// ตัวลองแปลงของ convert_size_probe · แยกไว้ให้เทสเรียกตรง · คืน (ขนาดเสียงที่คาดทั้งเพลง ไบต์, แปลงทั้งเพลงไหม)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 pub fn size_probe(
     work: &Path,
     dir_of: &dyn Fn(&str) -> PathBuf,
-    path: &str,
-    stream: u64,
-    spec: &EncodeSpec,
-    channels: Option<u32>,
-    bits: Option<u32>,
-    rate: Option<u32>,
-    duration: f64,
+    req: &SizeReq,
 ) -> Result<(f64, bool), String> {
+    let SizeReq {
+        ref path,
+        stream,
+        ref spec,
+        channels,
+        bits,
+        rate,
+        duration,
+        ..
+    } = *req;
     {
         let mut spec_r = spec.clone();
         if spec_r.src_rate.is_none() {

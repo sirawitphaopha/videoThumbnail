@@ -1,6 +1,7 @@
 //! ภาพซับพร้อมหน้า HTML ไว้เปิดตรวจในเบราว์เซอร์ OcrHtmlExporter.cs (แบ่งจาก ocrexport.rs BUGS ข้อ 850)
 
 use super::*;
+use std::fmt::Write as _;
 
 pub(super) fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -55,8 +56,7 @@ pub fn save_html(
     }
     let stem = Path::new(source)
         .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "ซับรูป".into());
+        .map_or_else(|| "ซับรูป".into(), |s| s.to_string_lossy().to_string());
     let folder = crate::app::outfile::free_name(parent, Path::new(&format!("{stem} OCR")));
     let images = folder.join("images");
     std::fs::create_dir_all(&images).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
@@ -79,21 +79,29 @@ pub fn save_html(
         if is_empty {
             empty += 1;
         }
-        let dur = end
-            .map(|e| format!("{:.3}", (e - start).max(0.0)))
-            .unwrap_or_else(|| "–".into());
+        let dur = end.map_or_else(|| "–".into(), |e| format!("{:.3}", (e - start).max(0.0)));
         let search = esc(&plain.replace(['\r', '\n'], " ").to_lowercase());
-        rows.push_str(&format!(
-            "<article class=\"item\" data-text=\"{search}\" data-empty=\"{}\">\n",
+        let _ = writeln!(
+            rows,
+            "<article class=\"item\" data-text=\"{search}\" data-empty=\"{}\">",
             if is_empty { 1 } else { 0 }
-        ));
-        rows.push_str(&format!("<div class=\"bar\"><span class=\"num\">#{}</span><span class=\"time\">{}<span class=\"arrow\">&#8594;</span>{}</span><span class=\"chip\">{dur}&#8201;s</span><span class=\"chip dim\">{w}&#215;{h}</span></div>\n",
-            k + 1, tc(*start), end.map(tc).unwrap_or_else(|| "–".into())));
-        rows.push_str(&format!("<div class=\"body\"><div class=\"shot\"><img src=\"images/{name}\" alt=\"#{}\" loading=\"lazy\" /></div>\n", k + 1));
+        );
+        let _ = writeln!(
+            rows,
+            "<div class=\"bar\"><span class=\"num\">#{}</span><span class=\"time\">{}<span class=\"arrow\">&#8594;</span>{}</span><span class=\"chip\">{dur}&#8201;s</span><span class=\"chip dim\">{w}&#215;{h}</span></div>",
+            k + 1,
+            tc(*start),
+            end.map_or_else(|| "–".into(), tc)
+        );
+        let _ = writeln!(
+            rows,
+            "<div class=\"body\"><div class=\"shot\"><img src=\"images/{name}\" alt=\"#{}\" loading=\"lazy\" /></div>",
+            k + 1
+        );
         if is_empty {
             rows.push_str("<div class=\"text empty\">ภาพนี้ยังไม่มีข้อความ</div>\n");
         } else {
-            rows.push_str(&format!("<div class=\"text\">{}</div>\n", fmt_text(text)));
+            let _ = writeln!(rows, "<div class=\"text\">{}</div>", fmt_text(text));
         }
         rows.push_str("</div></article>\n");
         on((k + 1) as f64 / files.len() as f64);
@@ -103,8 +111,7 @@ pub fn save_html(
             "{TITLE}",
             &esc(&Path::new(source)
                 .file_name()
-                .map(|s| s.to_string_lossy().to_string())
-                .unwrap_or_else(|| stem.clone())),
+                .map_or_else(|| stem.clone(), |s| s.to_string_lossy().to_string())),
         )
         .replace("{SUB}", &format!("{} ภาพ ไม่มีข้อความ {} ภาพ", count, empty))
         .replace("{ROWS}", &rows);

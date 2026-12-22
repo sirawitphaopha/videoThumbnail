@@ -121,6 +121,8 @@ export type ImgReq = {
   moveX: "none" | "left" | "right" | "center" | "origin";
   moveXOffset: number;
   cropY: number;
+  /** จัดซับชิดล่างให้เส้นฐานเท่ากันหลังแปลง (imgconv/baseline.rs · BUGS ข้อ 983.1) */
+  alignBase: boolean;
   alphaThr: number;
   lumLow: number;
   lumHi: number;

@@ -6,10 +6,6 @@
 //! สูตรตัวกรอง K-weighting ที่คิดตามอัตราสุ่ม ค่าน้ำหนักช่อง และตัวกรองขยาย 4 เท่าของ true peak
 //! ยกวิธีจาก libebur128 (Copyright (c) 2011 Jan Kokemüller · สัญญา MIT)
 //! ค่าที่ได้เทียบกับตัววัด ebur128 ของ ffmpeg ใน cargo test (loudness_matches_ffmpeg)
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 
 use std::f64::consts::PI;
 
@@ -36,7 +32,7 @@ impl Interp {
             let w = 0.5 * (1.0 - (2.0 * PI * j as f64 / (taps as f64 - 1.0)).cos());
             phases[j % factor].push(c * w);
         }
-        let taps_per_phase = phases.iter().map(|p| p.len()).max().unwrap_or(0);
+        let taps_per_phase = phases.iter().map(Vec::len).max().unwrap_or(0);
         let gain = phases
             .iter()
             .map(|p| p.iter().map(|c| c.abs()).sum::<f64>())
@@ -134,7 +130,7 @@ impl R128 {
         } else {
             None
         };
-        let taps = interp.as_ref().map(|i| i.taps_per_phase).unwrap_or(1);
+        let taps = interp.as_ref().map_or(1, |i| i.taps_per_phase);
         let mut weight: Vec<f64> = names.iter().map(|n| weight_of(n)).collect();
         if weight.is_empty() {
             weight.push(1.0);
@@ -276,7 +272,7 @@ impl R128 {
         let integrated = gated(&self.blocks, -10.0).map(|x| x.0);
         let lra = gated(&self.short, -20.0).map(|(_, keep)| {
             let mut l: Vec<f64> = keep.iter().map(|&e| lufs(e)).collect();
-            l.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            l.sort_by(f64::total_cmp);
             let at = |p: f64| l[((l.len() - 1) as f64 * p).round() as usize];
             at(0.95) - at(0.10)
         });

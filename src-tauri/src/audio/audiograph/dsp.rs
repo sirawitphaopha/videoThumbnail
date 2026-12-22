@@ -327,9 +327,7 @@ impl Analyzer {
         let half = self.n_fft / 2;
         let nyq = self.rate as f32 / 2.0;
         let df = nyq / half as f32;
-        let list: Vec<usize> = chans
-            .map(|c| c.to_vec())
-            .unwrap_or_else(|| (0..self.ch).collect());
+        let list: Vec<usize> = chans.map_or_else(|| (0..self.ch).collect(), <[usize]>::to_vec);
         list.iter()
             .map(|&i| {
                 let mut out = vec![0u8; self.spec_cols * bins];

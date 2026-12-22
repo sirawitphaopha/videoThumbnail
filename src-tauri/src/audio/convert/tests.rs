@@ -405,13 +405,16 @@ fn size_probe_close_to_real() {
     let (est, whole) = size_probe(
         &dir,
         &|_| tools(),
-        &src.to_string_lossy(),
-        f.stream,
-        &spec,
-        Some(f.channels),
-        f.bits,
-        Some(f.rate),
-        f.duration,
+        &SizeReq {
+            path: src.to_string_lossy().into(),
+            stream: f.stream,
+            spec: spec.clone(),
+            channels: Some(f.channels),
+            bits: f.bits,
+            rate: Some(f.rate),
+            duration: f.duration,
+            with_cover: false,
+        },
     )
     .unwrap();
     assert!(!whole);
@@ -461,13 +464,16 @@ fn size_probe_close_to_real() {
     let (est2, whole2) = size_probe(
         &dir,
         &|_| tools(),
-        &short.to_string_lossy(),
-        fs.stream,
-        &spec,
-        Some(fs.channels),
-        fs.bits,
-        Some(fs.rate),
-        fs.duration,
+        &SizeReq {
+            path: short.to_string_lossy().into(),
+            stream: fs.stream,
+            spec: spec.clone(),
+            channels: Some(fs.channels),
+            bits: fs.bits,
+            rate: Some(fs.rate),
+            duration: fs.duration,
+            with_cover: false,
+        },
     )
     .unwrap();
     assert!(whole2 && est2 > 0.0);
@@ -720,7 +726,7 @@ fn expand_folder_to_audio_files() {
     ] {
         std::fs::write(f, b"x").unwrap();
     }
-    let exts: Vec<String> = ["flac", "mp3"].iter().map(|s| s.to_string()).collect();
+    let exts: Vec<String> = ["flac", "mp3"].iter().map(ToString::to_string).collect();
     let alone = root.join("เดี่ยว.wav").to_string_lossy().to_string();
     let got = expand_paths(
         &[
@@ -735,8 +741,7 @@ fn expand_folder_to_audio_files() {
         .map(|p| {
             PathBuf::from(p)
                 .strip_prefix(&root)
-                .map(|x| x.to_string_lossy().replace('\\', "/"))
-                .unwrap_or_else(|_| p.clone())
+                .map_or_else(|_| p.clone(), |x| x.to_string_lossy().replace('\\', "/"))
         })
         .collect();
     assert_eq!(

@@ -66,8 +66,8 @@ pub(crate) fn move_profile(m: &mut BTreeMap<String, ActressProfile>, old: &str, 
 #[tauri::command]
 pub fn jav_actress_set_main(
     app: AppHandle,
-    old: String,
-    new: String,
+    old: &str,
+    new: &str,
 ) -> Result<Vec<(String, String)>, String> {
     let (old, new) = (old.trim().to_string(), new.trim().to_string());
     if old.is_empty() || new.is_empty() {
@@ -100,7 +100,7 @@ pub(crate) fn remove_profile(m: &mut BTreeMap<String, ActressProfile>, name: &st
 
 /// ลบประวัติที่บันทึกไว้ของนักแสดงคนนี้ รูปไม่แตะ ดึงใหม่ได้ทุกเมื่อ (BUGS ข้อ 584.235 พี่กัน "ขอปุ่มลบข้อมูลได้")
 #[tauri::command]
-pub fn jav_actress_profile_remove(app: AppHandle, name: String) -> Result<bool, String> {
+pub fn jav_actress_profile_remove(app: AppHandle, name: &str) -> Result<bool, String> {
     let name = name.trim().to_string();
     if name.is_empty() {
         return Err("ชื่อว่าง".into());

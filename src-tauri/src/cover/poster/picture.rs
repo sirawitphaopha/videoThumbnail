@@ -272,7 +272,7 @@ pub async fn poster_view(
 
 /// ล้างรูปที่เลือกไว้ (ปุ่ม ล้างทั้งหมด · เปลี่ยนรูป)
 #[tauri::command]
-pub fn poster_clear(st: State<'_, PosterState>, target: Option<String>) {
+pub fn poster_clear(st: State<'_, PosterState>, target: Option<&str>) {
     if target.is_some() {
         *st.m_source.lock_or_recover() = None;
         *st.m_rendered.lock_or_recover() = None;

@@ -295,7 +295,7 @@ for (const size of [
   const o = await p.logs("mpv_watch_open");
   check(
     "695 กดหนังที่เปิดล่าสุด เล่นทันที",
-    o.length === 1 && o[0].play === true && (await p.evaluate(() => window.__watch().playing)),
+    o.length === 1 && o[0].req.play === true && (await p.evaluate(() => window.__watch().playing)),
   );
   const st = () =>
       p.evaluate(() => ({ full: !!document.querySelector("[data-watch].wfull"), play: window.__watch().playing })),
@@ -324,7 +324,7 @@ for (const size of [
   await q.nav("ดูหนัง");
   await q.click("[data-wshelf] >> nth=0");
   await q.waitForTimeout(1200);
-  check("695 เลือกจากชั้นวางในหน้านี้ก็เล่นทันที", (await q.logs("mpv_watch_open"))[0]?.play === true);
+  check("695 เลือกจากชั้นวางในหน้านี้ก็เล่นทันที", (await q.logs("mpv_watch_open"))[0]?.req.play === true);
   await q.close();
 }
 /* ---------------------------------------------------------------- 697 */

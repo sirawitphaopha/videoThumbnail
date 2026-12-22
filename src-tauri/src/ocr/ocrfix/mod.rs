@@ -7,11 +7,6 @@
 //! (src/libse/Common/StrippableText.cs) ของ Subtitle Edit สัญญา MIT
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
-
 use crate::ocr::ocrfix_list::ReplaceList;
 use crate::ocr::ocrfix_words::WordLists;
 use std::collections::{HashMap, HashSet};
@@ -152,7 +147,7 @@ impl FixEngine {
     }
 
     /// แก้หนึ่งบรรทัด · ctx บรรทัดก่อนกับบรรทัดถัดไป · guess ลองเดาคำที่ไม่รู้จัก · ตาม FixOcrErrors
-    pub fn fix(&self, index: usize, text: &str, ctx: &Ctx, guess: bool) -> LineFix {
+    pub fn fix(&self, text: &str, ctx: &Ctx, guess: bool) -> LineFix {
         let prev = ctx.prev;
         let mut ignore: Vec<String> = vec![];
         let mut t = text.to_string();
@@ -165,20 +160,21 @@ impl FixEngine {
             t = fix_spaced_thousands(&t);
             t = fix_space_before_closing_quote(&t, matches!(self.lang3.as_str(), "fra" | "fre"));
         }
-        let mut line = self.replace_line(index, &t, ctx.next_soon_lower, &mut ignore);
+        let mut line = self.replace_line(&t, ctx.next_soon_lower, &mut ignore);
         if self.hardcoded {
             line = normalize_apostrophes(&line);
             line = normalize_spaced_ellipses(&line);
         }
         line = self.upper_after_sentence_end(&line, prev);
-        let mut res = split_line(&line, index);
+        let mut res = split_line(&line);
         if line != text {
             res.replacement = Some((text.into(), line.clone()));
         }
         for i in 0..res.parts.len() {
             if res.parts[i].kind != PartKind::Word {
-                res.parts[i].fixed = res.parts[i].word.clone();
-                res.parts[i].ok = Some(true);
+                let part = &mut res.parts[i];
+                part.fixed.clone_from(&part.word);
+                part.ok = Some(true);
                 continue;
             }
             // คำไทยตัดคำแล้วเทียบรายการคำทีละชิ้น ทำก่อนทางพจนานุกรม เพราะ Hunspell ตรวจวลีไทยที่ไม่เว้นวรรคไม่ได้ (BUGS ข้อ 242.4)
@@ -217,23 +213,13 @@ impl FixEngine {
         res
     }
 
-    fn replace_line(
-        &self,
-        index: usize,
-        text: &str,
-        next_soon_lower: bool,
-        ignore: &mut Vec<String>,
-    ) -> String {
+    fn replace_line(&self, text: &str, next_soon_lower: bool, ignore: &mut Vec<String>) -> String {
         let ok = self.spelled(text);
-        let line = self.replace.fix_line(
-            text,
-            next_soon_lower,
-            index,
-            self.spell(),
-            ignore,
-            ok,
-            &|w| self.known(w, text),
-        );
+        let line = self
+            .replace
+            .fix_line(text, next_soon_lower, self.spell(), ignore, ok, &|w| {
+                self.known(w, text)
+            });
         if self.lang2 == "fr" {
             crate::ocr::ocrfix_list::add_space_before_french_punctuation(&line)
         } else {

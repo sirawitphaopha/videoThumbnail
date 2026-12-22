@@ -53,7 +53,7 @@ pub fn parse_color(v: &serde_json::Value) -> ColorInfo {
         .unwrap_or_else(|| bits_of_pix(&pix));
     let transfer = s("color_transfer");
     let hdr = matches!(transfer.as_str(), "smpte2084" | "arib-std-b67");
-    let n = |k: &str| st[k].as_u64().map(|v| v as u32).unwrap_or(0);
+    let n = |k: &str| st[k].as_u64().map_or(0, |v| v as u32);
     ColorInfo {
         primaries: s("color_primaries"),
         matrix: s("color_space"),

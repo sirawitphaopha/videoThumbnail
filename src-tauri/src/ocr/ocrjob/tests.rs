@@ -170,7 +170,7 @@ fn images_follow_file_not_order() {
     remove_items(&mut s, &[1]);
     let mut fresh: Vec<crate::subtitle::subs::SubImg> =
         items.iter().map(|i| i.img.clone()).collect();
-    for f in fresh.iter_mut() {
+    for f in &mut fresh {
         f.w += 1000;
     }
     apply_images(&mut s, &fresh);
@@ -186,7 +186,7 @@ fn images_follow_file_not_order() {
     assert!(s.items.iter().all(|it| it.img.n != items[1].img.n));
     // ภาพของซับอื่น (ไฟล์คนละที่) ไม่แตะ
     let mut other = fresh.clone();
-    for f in other.iter_mut() {
+    for f in &mut other {
         f.file = std::path::PathBuf::from("Z:/อื่น").join(f.file.file_name().unwrap());
         f.w = 1;
     }
@@ -443,8 +443,8 @@ fn auto_break_three_line_image() {
         .take(3)
         .collect();
     assert_eq!(parts.len(), 3, "ซับไทยทดสอบต้องมีภาพบรรทัดเดียวอย่างน้อยสามภาพ");
-    let w = parts.iter().map(|p| p.width()).max().unwrap();
-    let h = parts.iter().map(|p| p.height()).sum::<u32>() + 20;
+    let w = parts.iter().map(image::ImageBuffer::width).max().unwrap();
+    let h = parts.iter().map(image::ImageBuffer::height).sum::<u32>() + 20;
     let mut big = image::RgbaImage::new(w, h);
     let mut y = 0;
     for p in &parts {

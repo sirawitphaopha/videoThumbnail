@@ -82,7 +82,8 @@ pub(super) fn convert(
     ));
     let _g1 = scopeguard(partial.clone());
     // จดไว้ ไฟดับกลางทางแล้วตอนเปิดครั้งหน้าลบให้ (BUGS ข้อ 162.4)
-    let _t1 = crate::app::inflight::track(&partial, None, crate::app::inflight::Kind::Temp);
+    let _t1 = crate::app::inflight::track(&partial, None, crate::app::inflight::Kind::Temp)
+        .map_err(|e| fail("other", "แปลงไม่สำเร็จ", vec![e, untouched.clone()]))?;
     let opus_native = codec == "opus" && (spec.encoder.is_empty() || spec.encoder == "native");
     let own_tag = matches!(codec, "wv" | "ape" | "tak");
     let ctx = Ctx {

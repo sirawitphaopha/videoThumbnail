@@ -3,6 +3,7 @@
 //! ไม่แตะไฟล์หนังเดิม บทที่แก้ลงเฉพาะไฟล์ใหม่ตอนรวม
 
 use std::ffi::OsStr;
+use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
 
@@ -89,11 +90,12 @@ pub fn ogm_text(chs: &[Chapter]) -> String {
     let mut s = String::new();
     for (i, c) in sorted(chs).iter().enumerate() {
         let n = i + 1;
-        s.push_str(&format!(
-            "CHAPTER{n:02}={}\nCHAPTER{n:02}NAME={}\n",
+        let _ = writeln!(
+            s,
+            "CHAPTER{n:02}={}\nCHAPTER{n:02}NAME={}",
             hms(c.start),
             one_line(&c.title)
-        ));
+        );
     }
     s
 }
@@ -120,9 +122,10 @@ pub fn ffmetadata_text(chs: &[Chapter], duration: Option<f64>) -> String {
                 }
             })
             .collect();
-        s.push_str(&format!(
-            "[CHAPTER]\nTIMEBASE=1/1000\nSTART={start}\nEND={end}\ntitle={title}\n"
-        ));
+        let _ = writeln!(
+            s,
+            "[CHAPTER]\nTIMEBASE=1/1000\nSTART={start}\nEND={end}\ntitle={title}"
+        );
     }
     s
 }
@@ -152,22 +155,24 @@ pub fn xml_text(chs: &[Chapter], duration: Option<f64>) -> String {
     );
     for (i, c) in list.iter().enumerate() {
         s.push_str("    <ChapterAtom>\n");
-        s.push_str(&format!(
-            "      <ChapterTimeStart>{}</ChapterTimeStart>\n",
+        let _ = writeln!(
+            s,
+            "      <ChapterTimeStart>{}</ChapterTimeStart>",
             t(c.start)
-        ));
+        );
         if let Some(end) = list
             .get(i + 1)
             .map(|n| n.start)
             .or(duration)
             .filter(|e| *e > c.start)
         {
-            s.push_str(&format!(
-                "      <ChapterTimeEnd>{}</ChapterTimeEnd>\n",
-                t(end)
-            ));
+            let _ = writeln!(s, "      <ChapterTimeEnd>{}</ChapterTimeEnd>", t(end));
         }
-        s.push_str(&format!("      <ChapterDisplay>\n        <ChapterString>{}</ChapterString>\n        <ChapterLanguage>und</ChapterLanguage>\n      </ChapterDisplay>\n", esc(&one_line(&c.title))));
+        let _ = writeln!(
+            s,
+            "      <ChapterDisplay>\n        <ChapterString>{}</ChapterString>\n        <ChapterLanguage>und</ChapterLanguage>\n      </ChapterDisplay>",
+            esc(&one_line(&c.title))
+        );
         s.push_str("    </ChapterAtom>\n");
     }
     s.push_str("  </EditionEntry>\n</Chapters>\n");

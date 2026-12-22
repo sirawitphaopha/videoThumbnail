@@ -182,7 +182,7 @@ pub fn compare(
         .into_iter()
         .map(|(c, m)| {
             let tot = m.values().sum();
-            let best = m.into_iter().max_by_key(|x| x.1).map(|x| x.0).unwrap_or(c);
+            let best = m.into_iter().max_by_key(|x| x.1).map_or(c, |x| x.0);
             (c, tot, best)
         })
         .collect();

@@ -230,8 +230,7 @@ pub fn write_cover(
     }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs() as i64);
     let dec = pi::decode(env.tools, env.work, src).map_err(fail)?;
     let (w, h) = dec.img.dimensions();
     let fmt = pick_format(pick, env);
@@ -435,8 +434,7 @@ pub fn rename_beside(m: &mut Movie, new_movie: &Path) {
         let old = PathBuf::from(old);
         let ext = old
             .extension()
-            .map(|e| e.to_string_lossy().to_string())
-            .unwrap_or_else(|| "jpg".into());
+            .map_or_else(|| "jpg".into(), |e| e.to_string_lossy().to_string());
         let new = beside_target(new_movie, &c.orient, &ext);
         // ไฟล์ที่ผู้ใช้แก้เองแล้วไม่ใช่ของโปรแกรมอีกต่อไป ไม่เปลี่ยนชื่อให้
         if !same_file(&old, &new)

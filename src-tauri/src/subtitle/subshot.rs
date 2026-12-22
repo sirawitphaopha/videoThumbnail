@@ -6,6 +6,7 @@
 //! ฟอนต์ที่ฝังในหนัง MKV ดึงออกมาครั้งเดียวต่อเรื่องไว้ในโฟลเดอร์ tmp ของโปรแกรม ซับจึงขึ้นฟอนต์เดียวกับตอนเล่นด้วย mpv
 //! ไฟล์หนังถูกอ่านอย่างเดียว ไม่ถูกแก้
 use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -47,10 +48,10 @@ pub(crate) fn subs_filter(
 ) -> String {
     let mut s = format!("subtitles=f={}", filter_path(sub));
     if ow > 0 && oh > 0 {
-        s.push_str(&format!(":original_size={ow}x{oh}"));
+        let _ = write!(s, ":original_size={ow}x{oh}");
     }
     if let Some(f) = fonts {
-        s.push_str(&format!(":fontsdir={}", filter_path(f)));
+        let _ = write!(s, ":fontsdir={}", filter_path(f));
     }
     if alpha {
         s.push_str(":alpha=1");
@@ -117,35 +118,49 @@ fn prep(doc: &SubDoc, oh: u32) -> (SubDoc, bool) {
     (doc.clone(), false)
 }
 
+/// ผืนที่วาดซับ w × h จุด ของหนังขนาดจริง ow × oh จุด
+#[derive(Clone, Copy)]
+pub(crate) struct Canvas {
+    pub(crate) w: u32,
+    pub(crate) h: u32,
+    pub(crate) ow: u32,
+    pub(crate) oh: u32,
+}
+
+impl Canvas {
+    /// วาดเท่าขนาดจริงของหนัง
+    pub(crate) fn same(w: u32, h: u32) -> Self {
+        Canvas { w, h, ow: w, oh: h }
+    }
+}
+
+/// ซับหนึ่งภาพที่จะวาด เวลา t_ms ของซับเป็น ms
+pub(crate) struct SubPaint<'a> {
+    pub(crate) tools: &'a Path,
+    pub(crate) work: &'a Path,
+    pub(crate) doc: &'a SubDoc,
+    pub(crate) fonts: Option<&'a Path>,
+    pub(crate) t_ms: f64,
+    pub(crate) size: Canvas,
+}
+
 /// ซับ ณ เวลา t_ms ขนาด w × h เป็น RGBA แบบไม่คูณความโปร่งใส (แบบ PNG) · ow oh ขนาดจริงของหนัง
 /// วาดบนพื้นดำทึบกับพื้นขาวทึบแล้วคิดความทึบเอง (pgs.rs spawn_pair pair_to_rgba) ไม่ใช้โหมด alpha=1 ที่คิดความทึบของสีโปร่งแสงผิด (เงาครึ่งหนึ่ง 128 ได้ 63)
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
-fn subs_rgba(
-    tools: &Path,
-    work: &Path,
-    doc: &SubDoc,
-    fonts: Option<&Path>,
-    t_ms: f64,
-    w: u32,
-    h: u32,
-    ow: u32,
-    oh: u32,
-) -> Result<Vec<u8>, String> {
-    let (ow, oh) = if ow > 0 && oh > 0 { (ow, oh) } else { (w, h) };
-    let (d, mangle) = prep(doc, oh);
-    let sub = TmpSub::new(work, &d)?;
+fn subs_rgba(p: &SubPaint) -> Result<Vec<u8>, String> {
+    let Canvas { w, h, ow, oh } = p.size;
+    let size = if ow > 0 && oh > 0 {
+        p.size
+    } else {
+        Canvas::same(w, h)
+    };
+    let (d, mangle) = prep(p.doc, size.oh);
+    let sub = TmpSub::new(p.work, &d)?;
     let buf = crate::subtitle::pgs::render_pair(
-        tools,
+        p.tools,
         &sub.0,
-        fonts,
-        w,
-        h,
-        ow,
-        oh,
-        (t_ms.max(0.0) * 1000.0).round() as i64,
+        p.fonts,
+        size,
+        (p.t_ms.max(0.0) * 1000.0).round() as i64,
     )?;
     Ok(crate::subtitle::pgs::straight_px(&buf, mangle, 0.0))
 }
@@ -190,17 +205,19 @@ pub async fn sub_overlay(app: AppHandle, req: OverlayReq) -> Result<String, Stri
             .as_deref()
             .filter(|m| !m.is_empty())
             .and_then(|m| movie_fonts(&tools, &work, Path::new(m)));
-        let png = overlay_png(
-            &tools,
-            &work,
-            &doc,
-            fonts.as_deref(),
-            t,
-            w.clamp(16, 4096),
-            h.clamp(16, 4096),
-            ow,
-            oh,
-        )?;
+        let png = overlay_png(&SubPaint {
+            tools: &tools,
+            work: &work,
+            doc: &doc,
+            fonts: fonts.as_deref(),
+            t_ms: t,
+            size: Canvas {
+                w: w.clamp(16, 4096),
+                h: h.clamp(16, 4096),
+                ow,
+                oh,
+            },
+        })?;
         Ok(format!(
             "data:image/png;base64,{}",
             crate::audio::audiograph::b64(&png)
@@ -286,8 +303,7 @@ pub async fn vid_snapshot(
     let hwnd = app
         .get_webview_window("main")
         .and_then(|w| w.hwnd().ok())
-        .map(|h| h.0 as isize)
-        .unwrap_or(0);
+        .map_or(0, |h| h.0 as isize);
     tauri::async_runtime::spawn_blocking(move || {
         let w = req.w.clamp(16, 8192);
         let h = req.h.clamp(16, 8192);
@@ -308,18 +324,21 @@ pub async fn vid_snapshot(
             _ => None,
         };
         let fonts = movie.as_deref().and_then(|m| movie_fonts(&tools, &work, m));
-        let png = if req.mode == "only" {
-            overlay_png(
-                &tools,
-                &work,
-                sub_doc.ok_or("ไม่มีซับให้วาด")?,
-                fonts.as_deref(),
-                req.t,
+        let paint = |doc| SubPaint {
+            tools: &tools,
+            work: &work,
+            doc,
+            fonts: fonts.as_deref(),
+            t_ms: req.t,
+            size: Canvas {
                 w,
                 h,
-                req.ow,
-                req.oh,
-            )?
+                ow: req.ow,
+                oh: req.oh,
+            },
+        };
+        let png = if req.mode == "only" {
+            overlay_png(&paint(sub_doc.ok_or("ไม่มีซับให้วาด")?))?
         } else {
             let base = match &movie {
                 Some(m) => {
@@ -340,18 +359,7 @@ pub async fn vid_snapshot(
                 }
             };
             match sub_doc {
-                Some(d) => subs_on_png(
-                    &tools,
-                    &work,
-                    d,
-                    &base,
-                    fonts.as_deref(),
-                    req.t,
-                    w,
-                    h,
-                    req.ow,
-                    req.oh,
-                )?,
+                Some(d) => subs_on_png(&paint(d), &base)?,
                 None => base,
             }
         };

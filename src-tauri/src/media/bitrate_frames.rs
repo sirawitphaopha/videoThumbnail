@@ -1,9 +1,5 @@
 //! อ่านขนาดและชนิดของทุกเฟรมจาก ffprobe ทีละบรรทัด สำหรับกราฟบิตเรต
 //! แยกจาก media/bitrate.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R5 (BUGS ข้อ 977.5) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 /// บรรทัดของ ffprobe แบบ compact · คืน (เวลา, ไบต์, ชนิด)
@@ -23,7 +19,9 @@ pub fn parse_line(l: &str) -> Option<(f64, u64, char)> {
             "flags" => typ = if v.starts_with('K') { 'K' } else { '_' },
             "pict_type" => {
                 typ = match v {
-                    "I" | "P" | "B" => v.chars().next().unwrap(),
+                    "I" => 'I',
+                    "P" => 'P',
+                    "B" => 'B',
                     _ => '?',
                 }
             }

@@ -191,6 +191,8 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
     let loaded = super::jsonfile::load::<BTreeMap<String, String>>(&path);
     let can_save = loaded.is_ok();
     let table: BTreeMap<String, String> = loaded.map(|l| l.data).unwrap_or_default();
+    // ชื่อเก่าในวงเล็บไปอยู่ชื่ออื่นก่อน ตารางที่เรียนเองจดเฉพาะชื่อหลัก (BUGS ข้อ 985.1)
+    m.actresses.iter_mut().for_each(super::names_old::clean);
     // ชื่อติดกันที่ไม่มีรูปของ DMM บอกจุดแบ่ง ใช้ชื่อที่เขียนเว้นวรรคในชื่อเรื่องภาษาอังกฤษของเรื่องนี้ (BUGS ข้อ 584.117)
     split_from_title(&mut m.actresses, &m.title_en);
     // ลำดับชื่อที่ยืนยันแล้วชนะลำดับที่เว็บส่งมา เรียงก่อนจดตารางที่เรียนเอง ตารางจึงไม่จดลำดับผิด แล้วเรียงซ้ำหลังจัดชื่อ (BUGS ข้อ 584.189)

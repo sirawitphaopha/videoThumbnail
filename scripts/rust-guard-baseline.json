@@ -15,40 +15,12 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "app/inflight.rs": {
-   "unwrap": 5,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "app/library/cmds.rs": {
-   "unwrap": 7,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 3
-  },
-  "app/library/mod.rs": {
-   "unwrap": 6,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 4
-  },
-  "app/library/scan.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
   "app/outfile.rs": {
-   "unwrap": 2,
+   "unwrap": 0,
    "expect": 0,
    "unsafe": 2,
    "allowFile": 1,
-   "allowLine": 1
+   "allowLine": 0
   },
   "app/winutil.rs": {
    "unwrap": 0,
@@ -58,25 +30,11 @@
    "allowLine": 0
   },
   "audio/ape.rs": {
-   "unwrap": 3,
-   "expect": 0,
-   "unsafe": 19,
-   "allowFile": 2,
-   "allowLine": 0
-  },
-  "audio/audiograph/decode.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 1
-  },
-  "audio/audiograph/mod.rs": {
    "unwrap": 0,
    "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
+   "unsafe": 19,
+   "allowFile": 1,
+   "allowLine": 0
   },
   "audio/audiograph/play.rs": {
    "unwrap": 0,
@@ -85,41 +43,6 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "audio/audiograph/range.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 2
-  },
-  "audio/convert/mod.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "audio/convert/probe.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "audio/delay_preview.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "audio/delay.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
   "audio/graphimg/heif.rs": {
    "unwrap": 0,
    "expect": 0,
@@ -127,94 +50,10 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "audio/loudness.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "cover/link/commands.rs": {
-   "unwrap": 12,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "cover/link/manual.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "cover/link/pending.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "cover/link/rows/edit.rs": {
-   "unwrap": 5,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 0
-  },
-  "cover/link/rows.rs": {
-   "unwrap": 6,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "cover/link/rows/thumbs.rs": {
-   "unwrap": 5,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 0
-  },
-  "cover/pairs.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
   "cover/rename.rs": {
-   "unwrap": 3,
+   "unwrap": 0,
    "expect": 0,
    "unsafe": 1,
-   "allowFile": 2,
-   "allowLine": 0
-  },
-  "grab/save_img.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "lib.rs": {
-   "unwrap": 0,
-   "expect": 1,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "media/bitrate_frames.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "media/fileinfo.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
    "allowFile": 1,
    "allowLine": 0
   },
@@ -225,125 +64,6 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "merge/run.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "ocr/binocr/db.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 2
-  },
-  "ocr/binocr/matcher.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/binocr/mod.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/nocr/db.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "ocr/nocr_lines.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/nocr/matching_ink.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/nocr/matching.rs": {
-   "unwrap": 4,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/nocr/mod.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 1
-  },
-  "ocr/nocr_split_lines.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 0
-  },
-  "ocr/nocr_split.rs": {
-   "unwrap": 4,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 2,
-   "allowLine": 0
-  },
-  "ocr/nocr_text/height.rs": {
-   "unwrap": 3,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "ocr/nocr_text/mod.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/nocr_text/spaces.rs": {
-   "unwrap": 4,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 2
-  },
-  "ocr/nocr_train/optimize.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 0
-  },
-  "ocr/nocr_train/render.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "ocr/nocr_train.rs": {
-   "unwrap": 3,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 2,
-   "allowLine": 1
-  },
   "ocr/ocrbreak.rs": {
    "unwrap": 0,
    "expect": 0,
@@ -351,262 +71,10 @@
    "allowFile": 1,
    "allowLine": 0
   },
-  "ocr/ocrexport/doc.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 0
-  },
-  "ocr/ocrexport.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrfix_guess.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrfix_list/affix.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 0
-  },
-  "ocr/ocrfix_list.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 2,
-   "allowLine": 1
-  },
-  "ocr/ocrfix_list/spell_regex.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 0
-  },
-  "ocr/ocrfix/misread.rs": {
-   "unwrap": 3,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 2
-  },
-  "ocr/ocrfix/mod.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrfix/symbols.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 2
-  },
-  "ocr/ocrfix/words.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrfix_words.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrjob/inspect_edit.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 0
-  },
-  "ocr/ocrjob/inspect.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrjob/session.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrjob/teach.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "ocr/ocrprep_blobs.rs": {
-   "unwrap": 3,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrprep.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ocrsrc.rs": {
-   "unwrap": 4,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/ownocr.rs": {
-   "unwrap": 4,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 2,
-   "allowLine": 0
-  },
-  "ocr/paddle_models.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/paddle.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/suspect.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "ocr/tesseract.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 2,
-   "allowLine": 0
-  },
   "subtitle/imgconv/mod.rs": {
    "unwrap": 0,
    "expect": 0,
    "unsafe": 2,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/pgs/decode.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "subtitle/pgs/draw.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "subtitle/pgs/picture_palette.rs": {
-   "unwrap": 6,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/pgs/picture.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/pgs/segments_prep.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/pgs/timing.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/subdoc/convert.rs": {
-   "unwrap": 4,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/subdoc/formats.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/subshot_png.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 2
-  },
-  "subtitle/subshot.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
-  },
-  "subtitle/subs/picture_sup.rs": {
-   "unwrap": 4,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/subs/text.rs": {
-   "unwrap": 1,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 1,
-   "allowLine": 0
-  },
-  "subtitle/vobsub_files.rs": {
-   "unwrap": 2,
-   "expect": 0,
-   "unsafe": 0,
    "allowFile": 1,
    "allowLine": 0
   },
@@ -622,14 +90,7 @@
    "expect": 0,
    "unsafe": 5,
    "allowFile": 1,
-   "allowLine": 2
-  },
-  "video/mpvwatch.rs": {
-   "unwrap": 0,
-   "expect": 0,
-   "unsafe": 0,
-   "allowFile": 0,
-   "allowLine": 1
+   "allowLine": 0
   }
  }
 }

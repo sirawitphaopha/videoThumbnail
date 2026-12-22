@@ -88,10 +88,8 @@ pub fn actlog_days() -> Result<Vec<DayLog>, String> {
             if !is_log_name(&name) {
                 return None;
             }
-            let bytes = e.metadata().map(|m| m.len()).unwrap_or(0);
-            let lines = fs::read_to_string(e.path())
-                .map(|s| s.lines().count())
-                .unwrap_or(0);
+            let bytes = e.metadata().map_or(0, |m| m.len());
+            let lines = fs::read_to_string(e.path()).map_or(0, |s| s.lines().count());
             Some(DayLog { name, lines, bytes })
         })
         .collect();
@@ -102,8 +100,8 @@ pub fn actlog_days() -> Result<Vec<DayLog>, String> {
 /// บรรทัดของวันนั้นแยกเป็นช่อง ใหม่สุดก่อน · เกิน 20,000 บรรทัดเอาเฉพาะท้ายไฟล์
 /// skip จำนวนบรรทัดที่หน้าจอมีแล้ว คืนเฉพาะบรรทัดที่เพิ่มหลังจากนั้น ไฟล์ของวันนี้ยาวขึ้นทุกครั้งที่กด (BUGS ข้อ 693.2)
 #[tauri::command]
-pub fn actlog_read(name: String, skip: Option<usize>) -> Result<Vec<LogRow>, String> {
-    let text = fs::read_to_string(path_of(&name)?).map_err(|e| format!("อ่านไฟล์บันทึกไม่ได้: {e}"))?;
+pub fn actlog_read(name: &str, skip: Option<usize>) -> Result<Vec<LogRow>, String> {
+    let text = fs::read_to_string(path_of(name)?).map_err(|e| format!("อ่านไฟล์บันทึกไม่ได้: {e}"))?;
     Ok(rows_after(&text, skip.unwrap_or(0)))
 }
 
@@ -119,9 +117,9 @@ pub(crate) fn rows_after(text: &str, skip: usize) -> Vec<LogRow> {
 
 /// เปิดไฟล์บันทึกของวันนั้นด้วยโปรแกรมที่ Windows ผูกกับ .log
 #[tauri::command]
-pub fn actlog_open_file(app: AppHandle, name: String) -> Result<(), String> {
+pub fn actlog_open_file(app: AppHandle, name: &str) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let p = path_of(&name)?;
+    let p = path_of(name)?;
     app.opener()
         .open_path(p.to_string_lossy(), None::<&str>)
         .map_err(|e| format!("เปิดไฟล์บันทึกไม่ได้: {e}"))
@@ -138,7 +136,7 @@ pub struct UiRow {
 #[tauri::command]
 pub fn actlog_ui(rows: Vec<UiRow>) {
     for r in rows
-        .iter()
+        .into_iter()
         .take(200)
         .filter(|r| matches!(r.kind.as_str(), "กด" | "หน้า" | "ผิดพลาด"))
     {

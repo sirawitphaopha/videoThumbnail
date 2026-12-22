@@ -91,10 +91,11 @@ pub fn convert(
         stage.0.clone()
     };
     std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
-    let out = out_dir.join(format!(
-        "{stem}.{}",
-        if kind == "idx" { "idx" } else { kind }
-    ));
+    // BDSup2Sub++ เขียนชื่อภาพที่ไม่ใช่อักษรอังกฤษลงใน xml เป็น ??? โปรแกรมอื่นหาภาพไม่เจอ
+    // ให้ทำด้วยชื่ออังกฤษ แล้วเปลี่ยนเฉพาะชื่อไฟล์ xml กลับตอนท้าย (BUGS ข้อ 983.2)
+    let plain = kind == "xml" && !stem.is_ascii();
+    let made_as = if plain { "sub" } else { &stem };
+    let mut out = out_dir.join(format!("{made_as}.{kind}"));
     let args = if req.engine == "seconv" {
         seconv_args(req, &input, &out, kind)
     } else {
@@ -103,6 +104,14 @@ pub fn convert(
     let log = run(tools, &cfg, &req.engine, &args, progress, cancel)?;
     if req.engine == "seconv" {
         seconv_settle(kind, &out)?;
+    }
+    if req.align_base {
+        baseline::align(kind, &out)?;
+    }
+    if plain {
+        let named = out_dir.join(format!("{stem}.xml"));
+        std::fs::rename(&out, &named).map_err(|e| format!("ตั้งชื่อไฟล์ xml ไม่ได้ {e}"))?;
+        out = named;
     }
     // ตรวจผล
     let made: Vec<PathBuf> = match kind {
@@ -208,7 +217,7 @@ pub fn convert(
                     .map(|m| m.len())
                     .sum()
             } else {
-                std::fs::metadata(f).map(|m| m.len()).unwrap_or(0)
+                std::fs::metadata(f).map_or(0, |m| m.len())
             }
         })
         .sum();
@@ -307,6 +316,9 @@ pub(crate) use preview_sup::*;
 
 mod args;
 pub use args::*;
+
+/// จัดเส้นฐานของซับชิดล่าง (BUGS ข้อ 983.1)
+mod baseline;
 
 mod input;
 pub use input::*;

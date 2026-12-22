@@ -32,20 +32,17 @@ static WINDOW_GEN: AtomicU64 = AtomicU64::new(0);
 
 fn cache_key(path: &Path, track: usize) -> String {
     let m = std::fs::metadata(path).ok();
-    let size = m.as_ref().map(|m| m.len()).unwrap_or(0);
+    let size = m.as_ref().map_or(0, std::fs::Metadata::len);
     let mt = m
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs());
     format!("{}|{track}|{size}|{mt}", path.display())
 }
 
 #[tauri::command]
 pub fn graph_cache_info(app: AppHandle) -> CacheInfo {
-    cache_dir(&app)
-        .map(|d| cache_info_in(&d))
-        .unwrap_or(CacheInfo { files: 0, bytes: 0 })
+    cache_dir(&app).map_or(CacheInfo { files: 0, bytes: 0 }, |d| cache_info_in(&d))
 }
 
 /// ล้างผลที่เก็บไว้ทั้งหมด ทั้งในเครื่องและในหน่วยความจำ · ไฟล์หนังไม่ถูกแตะ
@@ -60,8 +57,7 @@ pub fn graph_cache_clear(app: AppHandle) -> CacheInfo {
             for e in rd.flatten().filter(|e| {
                 e.path()
                     .extension()
-                    .map(|x| x == "json" || x == "tmp")
-                    .unwrap_or(false)
+                    .is_some_and(|x| x == "json" || x == "tmp")
             }) {
                 let _ = std::fs::remove_file(e.path());
             }
@@ -199,67 +195,42 @@ pub struct WindowReq {
 
 #[tauri::command]
 pub async fn graph_window(app: AppHandle, req: WindowReq) -> Result<Option<Window>, String> {
-    let WindowReq {
-        path,
-        track,
-        t0,
-        t1,
-        cols,
-        bins,
-        log,
-        full,
-        nospec,
-    } = req;
     let tools = tools_dir(&app)?;
     let my_gen = WINDOW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
-        let p = Path::new(&path);
+        let p = Path::new(&req.path);
         let g = info(&tools, p)?;
-        let t = track_of(&g, track)?;
+        let t = track_of(&g, req.track)?;
         let stop = || WINDOW_GEN.load(Ordering::SeqCst) != my_gen;
-        window_read(
-            &tools,
-            p,
-            &t,
-            t0,
-            t1,
-            cols,
-            bins.clamp(16, 512),
-            log,
-            full.unwrap_or(false),
-            nospec.unwrap_or(false),
-            &stop,
-        )
+        window_read(&tools, p, &t, &req, &stop)
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
+/// คำขอความถี่เฉลี่ยของช่วง · ms คู่ช่องซ้ายขวา ได้เส้นกลางกับเส้นข้างเพิ่ม · หน้าจอส่ง { req: {...} } (BUGS ข้อ 983)
+#[derive(Deserialize)]
+pub struct PsdReq {
+    pub path: String,
+    pub track: usize,
+    pub t0: f64,
+    pub t1: f64,
+    pub series: Vec<Vec<usize>>,
+    pub size: usize,
+    pub ms: Option<Vec<usize>>,
+}
+
 #[tauri::command]
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
-pub async fn graph_psd(
-    app: AppHandle,
-    path: String,
-    track: usize,
-    t0: f64,
-    t1: f64,
-    series: Vec<Vec<usize>>,
-    size: usize,
-    ms: Option<Vec<usize>>,
-) -> Result<Option<Psd>, String> {
-    let ms = ms.and_then(|v| (v.len() == 2).then(|| [v[0], v[1]]));
+pub async fn graph_psd(app: AppHandle, req: PsdReq) -> Result<Option<Psd>, String> {
     let tools = tools_dir(&app)?;
     // คำขอใหม่ (เลือกช่วงใหม่ หรือกดหยุด) ทำให้คำขอเก่าหยุดเอง เหมือนช่วงที่ซูม
     let my_gen = WINDOW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
-        let p = Path::new(&path);
+        let p = Path::new(&req.path);
         let g = info(&tools, p)?;
-        let t = track_of(&g, track)?;
+        let t = track_of(&g, req.track)?;
         let stop = || WINDOW_GEN.load(Ordering::SeqCst) != my_gen;
-        psd(&tools, p, &t, t0, t1, &series, ms, size, &stop)
+        psd(&tools, p, &t, &req, &stop)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -285,7 +256,7 @@ pub(crate) fn unb64(s: &str) -> Result<Vec<u8>, String> {
 /// replace = ผ่านกล่องเลือกที่บันทึกของ Windows ซึ่งถามเขียนทับแล้ว เขียนตามชื่อที่เลือก (AUDIT ข้อ 112)
 #[tauri::command]
 pub fn graph_save(
-    path: String,
+    path: &str,
     b64: Option<String>,
     text: Option<String>,
     replace: Option<bool>,

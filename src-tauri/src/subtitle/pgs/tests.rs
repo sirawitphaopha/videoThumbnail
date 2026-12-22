@@ -322,15 +322,12 @@ fn yellow_ass(matrix: &str) -> SubDoc {
 /// สีที่เจอมากที่สุดของจุดที่ทึบเต็มที่ (RGBA ไม่คูณความโปร่งใส)
 fn top_color(px: &[u8]) -> [u8; 3] {
     let mut m: HashMap<[u8; 3], u32> = HashMap::new();
-    for p in px.as_chunks::<4>().0.iter() {
+    for p in px.as_chunks::<4>().0 {
         if p[3] == 255 {
             *m.entry([p[0], p[1], p[2]]).or_insert(0) += 1;
         }
     }
-    m.into_iter()
-        .max_by_key(|x| x.1)
-        .map(|x| x.0)
-        .unwrap_or([0, 0, 0])
+    m.into_iter().max_by_key(|x| x.1).map_or([0, 0, 0], |x| x.0)
 }
 fn near(a: [u8; 3], b: [u8; 3], tol: i32) -> bool {
     (0..3).all(|k| (a[k] as i32 - b[k] as i32).abs() <= tol)
@@ -409,7 +406,7 @@ fn half_transparent_shadow_keeps_alpha() {
     .unwrap();
     let px = decode_at(&std::fs::read(&target).unwrap(), 1000, 1280, 720, true);
     let mut m: HashMap<u8, u32> = HashMap::new();
-    for p in px.as_chunks::<4>().0.iter() {
+    for p in px.as_chunks::<4>().0 {
         if p[3] > 0 && p[0] < 8 && p[1] < 8 && p[2] < 8 {
             *m.entry(p[3]).or_insert(0) += 1;
         }

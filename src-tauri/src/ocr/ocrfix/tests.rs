@@ -58,8 +58,7 @@ fn acca_nocr_text_gets_closer() {
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
             l.split_once('\t')
-                .map(|(_, t)| t)
-                .unwrap_or(l)
+                .map_or(l, |(_, t)| t)
                 .replace(" ¶ ", "\n")
                 .replace('¶', "\n")
         })
@@ -89,7 +88,6 @@ fn acca_nocr_text_gets_closer() {
         let raw = reader.read_text(&db, &s.img, &o).text;
         let fixed = fx
             .fix(
-                k,
                 &raw,
                 &Ctx {
                     prev: prev.as_deref(),
@@ -192,7 +190,7 @@ fn small_rules() {
     // ไทยไม่มีพจนานุกรม ไม่มีคำที่ไม่รู้จัก ข้อความผ่านตามเดิม
     let tmp = std::env::temp_dir().join("movie-shelf-ocrfix-th");
     let th = FixEngine::new(&tmp, &tmp, "tha", "", Box::new(NoSpell));
-    let r = th.fix(0, "สวัสดีครับ ผู้ใหญ่บ้าน", &Ctx::default(), true);
+    let r = th.fix("สวัสดีครับ ผู้ใหญ่บ้าน", &Ctx::default(), true);
     assert!(r.unknown().is_empty());
     assert_eq!(r.text(), "สวัสดีครับ ผู้ใหญ่บ้าน");
     let s = Strippable::new("<i>- hello...</i>");
@@ -200,7 +198,7 @@ fn small_rules() {
         (s.pre.as_str(), s.text.as_str(), s.post.as_str()),
         ("<i>- ", "hello", "...</i>")
     );
-    let l = split_line("<i>He's</i> 10 - ok!", 0);
+    let l = split_line("<i>He's</i> 10 - ok!");
     let kinds: Vec<PartKind> = l.parts.iter().map(|p| p.kind).collect();
     assert_eq!(
         kinds,
@@ -218,7 +216,7 @@ fn small_rules() {
         ]
     );
     // คำไทยที่มีวรรณยุกต์ ไม้ไต่คู้ ทัณฑฆาต เป็นคำเดียว ไม่โดนหั่นตรงเครื่องหมาย (ผู้ช่วยตรวจทาน T13 · BUGS ข้อ 162.6)
-    let th = split_line("ที่นี่ เที่ยว ก็ ศุกร์ น้ำ", 0);
+    let th = split_line("ที่นี่ เที่ยว ก็ ศุกร์ น้ำ");
     let words: Vec<&str> = th
         .parts
         .iter()
@@ -246,13 +244,13 @@ fn thai_words_marked_by_segmenter() {
     ] {
         let mut th = FixEngine::new(&tmp, &tmp, "tha", dict, spell);
         th.thai = Some(crate::ocr::thaiseg::ThaiEngine::Kham);
-        let ok = th.fix(0, "ฉันกินข้าว ที่บ้าน", &Ctx::default(), true);
+        let ok = th.fix("ฉันกินข้าว ที่บ้าน", &Ctx::default(), true);
         assert!(
             ok.unknown().is_empty(),
             "{dict} {:?}",
             ok.unknown().iter().map(|p| &p.word).collect::<Vec<_>>()
         );
-        let bad = th.fix(0, "ฉันกินขัาว ที่บ้าน", &Ctx::default(), true);
+        let bad = th.fix("ฉันกินขัาว ที่บ้าน", &Ctx::default(), true);
         assert_eq!(bad.unknown().len(), 1, "{dict}");
         assert_eq!(bad.text(), "ฉันกินขัาว ที่บ้าน", "{dict} ไม่เดาแก้วลีไทย");
     }
@@ -260,7 +258,7 @@ fn thai_words_marked_by_segmenter() {
     if let Ok(h) = Hunspell::open(&hun.join("th_TH.aff"), &hun.join("th_TH.dic")) {
         let off = FixEngine::new(&tmp, &tmp, "tha", "th_TH", Box::new(h));
         assert!(
-            off.fix(0, "ฉันกินขัาว ที่บ้าน", &Ctx::default(), true)
+            off.fix("ฉันกินขัาว ที่บ้าน", &Ctx::default(), true)
                 .unknown()
                 .is_empty()
         );

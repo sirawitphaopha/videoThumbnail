@@ -6,18 +6,11 @@
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ต่างจากต้นฉบับ วาดด้วย libass ใน ffmpeg ที่โปรแกรมใช้วาดซับอยู่แล้ว แทน SkiaSharp · ขนาดฟอนต์ของ ASS คิดจากความสูงบรรทัด
 //! ตัวอักษรที่ขนาดเลขเดียวกันจึงเล็กกว่าของ Subtitle Edit ราวหนึ่งในห้า ผลต่อการฝึกไม่มี เพราะตัวจับคู่ย่อขยายตามภาพอยู่แล้ว
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
 
 use crate::ocr::nocr::{Bmp, NChar, NLine, NOcrDb, Piece, Placement, Pt, copy_rect};
 use crate::ocr::nocr_lines::{Algo, Rng, bg_ok, fg_ok, generate};
 use crate::ocr::nocr_split::split_letters;
+use crate::ocr::ownocr::FontSpec;
 use std::io::Read;
 use std::path::Path;
 
@@ -103,7 +96,7 @@ pub fn train(
     abort: &dyn Fn() -> bool,
     progress: &dyn Fn(&TrainProgress),
 ) -> Result<usize, String> {
-    let mut rng = o.seed.map(Rng::new).unwrap_or_else(Rng::from_time);
+    let mut rng = o.seed.map_or_else(Rng::from_time, Rng::new);
     let mut singles: Vec<String> = vec![];
     for c in o.chars.chars() {
         let s = c.to_string();
@@ -124,18 +117,23 @@ pub fn train(
         // วาดทุกตัวทุกแบบตัวก่อน · ชุดตัวเดียวเป็นตัวคล้ายที่ตัวใหม่ต้องไม่ตรง ชุดขนาด 1.5 กับ 2 เท่าใช้กับตัวเล็ก
         let mut per_style = vec![];
         for (bold, italic) in styles(o) {
-            let base = render(tools, work, &all, font, o.size, bold, italic)?;
+            let spec = |size| FontSpec {
+                name: font,
+                size,
+                bold,
+                italic,
+            };
+            let base = render(tools, work, &all, spec(o.size))?;
             let mut bigger = vec![];
             for s in SMALL_GLYPH_SCALES {
-                bigger.push(render(tools, work, &all, font, o.size * s, bold, italic)?);
+                bigger.push(render(tools, work, &all, spec(o.size * s))?);
             }
             let look: Vec<(String, Bmp)> = singles
                 .iter()
                 .zip(&base)
                 .filter_map(|(t, r)| {
-                    r.as_ref()?
-                        .target()
-                        .map(|p| (t.clone(), p.bmp.clone().unwrap()))
+                    let p = r.as_ref()?.target()?;
+                    Some((t.clone(), p.bmp.clone()?))
                 })
                 .collect();
             per_style.push(((bold, italic), base, bigger, look));
@@ -151,7 +149,15 @@ pub fn train(
                     .map(|b| b[k].as_ref().and_then(|r| two_glyph_target(r)))
                     .collect();
                 let ok = base[k].as_ref().is_some_and(|r| {
-                    train_one(o, db, text, r, *italic, is_merged, &big, look, &mut rng)
+                    let g = OneGlyph {
+                        text,
+                        r,
+                        italic: *italic,
+                        is_merged,
+                        bigger: &big,
+                        look,
+                    };
+                    train_one(o, db, &g, &mut rng)
                 });
                 if ok { learned += 1 } else { skipped += 1 }
             }
@@ -168,28 +174,39 @@ pub fn train(
 
 /// ตัวที่ฝึกในภาพที่วาดใหญ่ขึ้น เมื่อออกมาเป็นชิ้นเดียว (ภาพมีชิ้นภาพสองชิ้น) · ตาม RenderTarget
 fn two_glyph_target(r: &Rendered) -> Option<&Bmp> {
-    let g: Vec<&Piece> = r.pieces.iter().filter(|p| p.bmp.is_some()).collect();
-    (g.len() == 2).then(|| g[1].bmp.as_ref().unwrap())
+    let g: Vec<&Bmp> = r.pieces.iter().filter_map(|p| p.bmp.as_ref()).collect();
+    match g[..] {
+        [_, b] => Some(b),
+        _ => None,
+    }
+}
+
+/// ตัวที่จะฝึกในแบบตัวหนึ่ง
+struct OneGlyph<'a> {
+    text: &'a str,
+    r: &'a Rendered,
+    italic: bool,
+    /// คู่ตัวติดกัน
+    is_merged: bool,
+    /// ตัวเดียวกันที่วาดใหญ่ขึ้น
+    bigger: &'a [Option<&'a Bmp>],
+    /// ตัวเดี่ยวทุกตัวของแบบนี้ ไว้หาเส้นที่แยกตัวหน้าตาคล้ายกัน
+    look: &'a [(String, Bmp)],
 }
 
 /// ฝึกหนึ่งตัวในแบบตัวหนึ่ง · คืนจริงเมื่อเพิ่มเข้าฐาน · ตาม TrainCharacter
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
-fn train_one(
-    o: &TrainOpts,
-    db: &mut NOcrDb,
-    text: &str,
-    r: &Rendered,
-    italic: bool,
-    is_merged: bool,
-    bigger: &[Option<&Bmp>],
-    look: &[(String, Bmp)],
-    rng: &mut Rng,
-) -> bool {
-    if let Some(item) = r.target() {
-        let b = item.bmp.as_ref().unwrap();
+fn train_one(o: &TrainOpts, db: &mut NOcrDb, g: &OneGlyph, rng: &mut Rng) -> bool {
+    let OneGlyph {
+        text,
+        r,
+        italic,
+        is_merged,
+        bigger,
+        look,
+    } = *g;
+    if let Some(item) = r.target()
+        && let Some(b) = item.bmp.as_ref()
+    {
         let (m, _) = db.match_single(
             b,
             item.top,

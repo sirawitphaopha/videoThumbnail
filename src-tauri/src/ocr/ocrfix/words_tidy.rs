@@ -103,15 +103,11 @@ pub fn normalize_spaced_ellipses(t: &str) -> String {
 }
 
 /// แยกบรรทัดเป็นคำ ช่องว่าง แท็ก และเครื่องหมาย · ตาม SplitLine
-pub fn split_line(line: &str, index: usize) -> LineFix {
-    let mut res = LineFix {
-        line: index,
-        ..Default::default()
-    };
+pub fn split_line(line: &str) -> LineFix {
+    let mut res = LineFix::default();
     let c: Vec<char> = line.chars().collect();
-    let mk = |kind, idx, s: &[char]| Part {
+    let mk = |kind, s: &[char]| Part {
         kind,
-        index: idx,
         word: s.iter().collect(),
         fixed: String::new(),
         ok: None,
@@ -123,7 +119,7 @@ pub fn split_line(line: &str, index: usize) -> LineFix {
         if c[i] == '<'
             && let Some(e) = (i + 1..c.len()).find(|&k| c[k] == '>')
         {
-            res.parts.push(mk(PartKind::Tag, i, &c[i..=e]));
+            res.parts.push(mk(PartKind::Tag, &c[i..=e]));
             i = e + 1;
             continue;
         }
@@ -132,7 +128,7 @@ pub fn split_line(line: &str, index: usize) -> LineFix {
             && c[i + 1] == '\\'
             && let Some(e) = (i..c.len()).find(|&k| c[k] == '}')
         {
-            res.parts.push(mk(PartKind::Tag, i, &c[i..=e]));
+            res.parts.push(mk(PartKind::Tag, &c[i..=e]));
             i = e + 1;
             continue;
         }
@@ -141,7 +137,7 @@ pub fn split_line(line: &str, index: usize) -> LineFix {
             while i < c.len() && c[i].is_whitespace() {
                 i += 1;
             }
-            res.parts.push(mk(PartKind::Whitespace, s, &c[s..i]));
+            res.parts.push(mk(PartKind::Whitespace, &c[s..i]));
             continue;
         }
         if is_lod(c[i]) && c[i] != '"' {
@@ -149,7 +145,7 @@ pub fn split_line(line: &str, index: usize) -> LineFix {
             while i < c.len() && (is_lod(c[i]) || matches!(c[i], '\'' | '’' | '-')) {
                 i += 1;
             }
-            res.parts.push(mk(PartKind::Word, s, &c[s..i]));
+            res.parts.push(mk(PartKind::Word, &c[s..i]));
             continue;
         }
         let s = i;
@@ -162,7 +158,7 @@ pub fn split_line(line: &str, index: usize) -> LineFix {
         {
             i += 1;
         }
-        res.parts.push(mk(PartKind::Special, s, &c[s..i]));
+        res.parts.push(mk(PartKind::Special, &c[s..i]));
     }
     res
 }

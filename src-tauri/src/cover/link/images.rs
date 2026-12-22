@@ -14,13 +14,10 @@ pub fn header_size(path: &Path) -> (u32, u32) {
             .into_decoder()
             .ok()?;
         let (w, h) = dec.dimensions();
-        let turned = dec
-            .orientation()
-            .map(|o| {
-                use image::metadata::Orientation::*;
-                matches!(o, Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH)
-            })
-            .unwrap_or(false);
+        let turned = dec.orientation().is_ok_and(|o| {
+            use image::metadata::Orientation::*;
+            matches!(o, Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH)
+        });
         Some(if turned { (h, w) } else { (w, h) })
     };
     read().unwrap_or((0, 0))
@@ -55,12 +52,11 @@ pub(crate) fn thumb_key(path: &Path) -> String {
         .as_ref()
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs());
     let text = format!(
         "{}|{}|{mtime}",
         path.to_string_lossy().to_lowercase(),
-        md.map(|m| m.len()).unwrap_or(0)
+        md.map_or(0, |m| m.len())
     );
     crate::media::probe::hex(&Sha256::digest(text.as_bytes()))[..20].to_string()
 }
@@ -138,7 +134,7 @@ pub fn list_images(folders: &[String], loose: &[String], thumbs: &Path) -> Vec<I
             return;
         }
         let hit = cache.get(&thumb_key(p));
-        let (width, height) = hit.map(|h| (h.1, h.2)).unwrap_or_else(|| header_size(p));
+        let (width, height) = hit.map_or_else(|| header_size(p), |h| (h.1, h.2));
         out.push(ImgIn {
             path: p.to_string_lossy().to_string(),
             name: p
@@ -208,8 +204,7 @@ impl<'a> BesideCache<'a> {
                         && !self.own.contains(&f.to_string_lossy().to_lowercase())
                     {
                         let hit = self.thumbs.get(&thumb_key(&f));
-                        let (width, height) =
-                            hit.map(|h| (h.1, h.2)).unwrap_or_else(|| header_size(&f));
+                        let (width, height) = hit.map_or_else(|| header_size(&f), |h| (h.1, h.2));
                         out.push(ImgIn {
                             path: f.to_string_lossy().to_string(),
                             name: f

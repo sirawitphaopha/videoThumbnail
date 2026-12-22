@@ -275,12 +275,18 @@ fn check_reports_progress_to_100() {
     let r = check_with(
         &p,
         true,
-        &|x| got.lock().unwrap_or_else(|e| e.into_inner()).push(x),
+        &|x| {
+            got.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(x)
+        },
         &|| false,
     );
     let _ = std::fs::remove_file(&p);
     assert!(r.is_ok());
-    let got = got.into_inner().unwrap_or_else(|e| e.into_inner());
+    let got = got
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!(
         got.iter().any(|x| *x > 1.0 && *x < 100.0),
         "ระหว่างทางต้องมีค่าที่ไม่ใช่ศูนย์กับร้อย {got:?}"

@@ -181,7 +181,7 @@ pub fn export(
     let mut cur: Option<(Child, ChildStdout, usize)> = None;
     let mut next_batch = 0usize;
     progress(0, total, "draw");
-    for &t in pts.iter() {
+    for &t in &pts {
         if STOP.load(Ordering::SeqCst) {
             if let Some((mut c, _, _)) = cur.take() {
                 let _ = c.kill();
@@ -197,8 +197,7 @@ pub fn export(
                 if let Some((mut c, _, _)) = cur.take() {
                     let ok = c
                         .wait()
-                        .map(|s| crate::app::tools::tool_succeeded("ffmpeg", &s))
-                        .unwrap_or(false);
+                        .is_ok_and(|s| crate::app::tools::tool_succeeded("ffmpeg", &s));
                     if !ok {
                         let e = ffmpeg_err(&mut c);
                         drop(wr);
@@ -310,7 +309,7 @@ fn settle(st: &PlanStats, partial: &Path, target: &Path) -> Result<PgsOut, Strin
         max_colors: st.max_colors,
         late: st.late,
         dropped: st.dropped,
-        bytes: std::fs::metadata(target).map(|m| m.len()).unwrap_or(0),
+        bytes: std::fs::metadata(target).map_or(0, |m| m.len()),
         path: target.display().to_string(),
     })
 }

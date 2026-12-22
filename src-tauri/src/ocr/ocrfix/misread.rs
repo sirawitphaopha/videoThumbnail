@@ -3,21 +3,16 @@
 use super::*;
 
 impl FixEngine {
-    #[allow(
-        clippy::unwrap_used,
-        reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-    )]
     pub(super) fn split_at_overhang(&self, word: &str) -> Option<String> {
         let c: Vec<char> = word.chars().collect();
         if c.len() < 4 || !c.iter().all(|x| is_letter(*x)) {
             return None;
         }
         for i in 2.max(c.len().saturating_sub(3))..=c.len() - 2 {
-            let (b, a) = (
-                c[i - 1].to_lowercase().next().unwrap(),
-                c[i].to_lowercase().next().unwrap(),
-            );
-            if !matches!(b, 'f' | 'r' | 't') || !matches!(a, 'j' | 'v' | 'w') {
+            let low = |k: usize| c[k].to_lowercase().next();
+            if !matches!(low(i - 1), Some('f' | 'r' | 't'))
+                || !matches!(low(i), Some('j' | 'v' | 'w'))
+            {
                 continue;
             }
             let (l, r): (String, String) = (c[..i].iter().collect(), c[i..].iter().collect());
@@ -83,10 +78,6 @@ impl FixEngine {
         None
     }
 
-    #[allow(
-        clippy::unwrap_used,
-        reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-    )]
     pub(super) fn dutch_capital_accent(&self, word: &str) -> bool {
         let c: Vec<char> = word.chars().collect();
         if self.lang2 != "nl"
@@ -97,7 +88,7 @@ impl FixEngine {
         {
             return false;
         }
-        if base_letter(c[1]) != c[0].to_lowercase().next().unwrap() {
+        if Some(base_letter(c[1])) != c[0].to_lowercase().next() {
             return false;
         }
         let rest: String = c[1..].iter().collect::<String>().to_lowercase();

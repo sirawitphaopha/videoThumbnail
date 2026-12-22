@@ -1,0 +1,44 @@
+/* ตัวแปลงชื่อที่ใช้ประวัติ minnano-av เติมคานะและยืนยันชื่อโรมัน (BUGS ข้อ 985.1) */
+import { expect, it } from "vitest";
+import type { Actress, ActressProfile } from "./api";
+import { readTs } from "./nameReaders";
+
+const act = (kanji: string, kana: string, romaji: string): Actress => ({
+  name: kanji,
+  kanji,
+  kana,
+  romaji,
+  aliases: [],
+});
+const prof = (kanji: string, kana: string, roman: string, aliasNotes: object[] = []) => ({
+  x: { kanji, kana, roman, aliasNotes } as unknown as ActressProfile,
+});
+
+it("เว็บไม่ให้คานะ ใช้คานะจากประวัติของคันจิเดียวกัน", async () => {
+  const p = prof("芹沢恋", "せりざわれん", "Serizawa Ren");
+  expect(await readTs(2, act("芹沢恋", "", "Serizawa Rin"), p)).toBe("Serizawa Ren");
+  expect(await readTs(2, act("芹沢恋", "", "Serizawa Rin"))).toBe("");
+});
+
+it("รุ่น 4 ไม่ใช้ชื่อโรมันที่พิมพ์ผิดหรือสลับลำดับ", async () => {
+  const typo = prof("如月ゆの", "きさらぎゆの", "Ksaragi Yuno");
+  expect(await readTs(4, act("如月ゆの", "きさらぎゆの", "Yuno Kisaragi"), typo)).toBe("Kisaragi Yuno");
+  const swapped = prof("水川スミレ", "みずかわすみれ", "Sumire Mizukawa");
+  expect(await readTs(4, act("水川スミレ", "みずかわすみれ", "Sumire Mizukawa"), swapped)).toBe("Mizukawa Sumire");
+  const good = prof("音羽詩空", "おとはねしずく", "Otohane Shizuku");
+  expect(await readTs(4, act("音羽詩空", "おとはねしずく", "Shizora Otowa"), good)).toBe("Otohane Shizuku");
+});
+
+it("ชื่อในคลังเป็นชื่ออื่นของประวัติ ได้ชื่อโรมันของชื่อนั้น", async () => {
+  const p = prof("真白みのり", "ましろみのり", "Mashiro Minori", [
+    { name: "白鳥えみか", kana: "しらとりえみか", roman: "Shiratori Emika", note: "" },
+  ]);
+  expect(await readTs(4, act("白鳥えみか", "", "Emika Shiratori"), p)).toBe("Shiratori Emika");
+});
+
+it("ชื่อฝรั่งคั่นจุด ไม่แปลงกลับจากคานะ", async () => {
+  const p = prof("ジューン・ラブジョイ", "じゅーんらぶじょい", "June Lovejoy");
+  const a = act("ジューン・ラブジョイ", "じゅーんらぶじょい", "Lovejoy June");
+  expect(await readTs(4, a, p)).toBe("June Lovejoy");
+  expect(await readTs(2, a, p)).toBe("");
+});

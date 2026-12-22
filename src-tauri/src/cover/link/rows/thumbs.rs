@@ -7,7 +7,7 @@ pub(super) fn fill_thumbs(
     cache: &HashMap<String, (PathBuf, u32, u32)>,
 ) -> bool {
     let mut changed = false;
-    for r in data.rows.iter_mut() {
+    for r in &mut data.rows {
         for p in [r.tall.as_mut(), r.wide.as_mut()]
             .into_iter()
             .flatten()
@@ -39,15 +39,14 @@ pub(super) fn start_thumbs(app: &AppHandle) {
     std::thread::spawn(move || {
         while let Ok(d) = dirs(&app) {
             let (folders, mut loose) = {
-                let x = store.data.lock().unwrap();
+                let x = store.data.lock_peek();
                 (x.image_folders.clone(), x.loose.clone())
             };
             // รูปในแถวที่ไม่ได้อยู่ในโฟลเดอร์ที่เลือก (รูปข้างไฟล์หนัง) ก็ต้องมีภาพเล็ก
             loose.extend(
                 store
                     .data
-                    .lock()
-                    .unwrap()
+                    .lock_peek()
                     .rows
                     .iter()
                     .flat_map(|r| [&r.tall, &r.wide])
@@ -57,8 +56,7 @@ pub(super) fn start_thumbs(app: &AppHandle) {
             loose.extend(
                 store
                     .data
-                    .lock()
-                    .unwrap()
+                    .lock_peek()
                     .rows
                     .iter()
                     .flat_map(|r| r.candidates.iter())
@@ -107,7 +105,11 @@ pub(super) fn start_thumbs(app: &AppHandle) {
             });
             // จดภาพเล็กลงแถว เปิดโปรแกรมครั้งหน้าไม่ต้องรอแจ้งใหม่ · ไม่จด รูปข้างไฟล์หนังขึ้นช่องว่างหลังเปิดหน้าใหม่
             let cache = cached_thumbs(&d.thumbs);
-            if fill_thumbs(&mut store.data.lock().unwrap(), &cache) {
+            if store
+                .data
+                .lock_strict()
+                .is_ok_and(|mut x| fill_thumbs(&mut x, &cache))
+            {
                 let _ = store.save();
             }
             if !store.rethumb.swap(false, Ordering::SeqCst) {
@@ -132,7 +134,7 @@ pub(super) fn own_files(movies: &[Movie]) -> HashSet<String> {
 pub(super) fn images_now(app: &AppHandle, store: &LinkStore) -> Result<Vec<LinkImage>, String> {
     let d = dirs(app)?;
     let (folders, loose, rows) = {
-        let x = store.data.lock().unwrap();
+        let x = store.data.lock_strict()?;
         (x.image_folders.clone(), x.loose.clone(), x.rows.clone())
     };
     let mut taken: HashSet<String> = rows

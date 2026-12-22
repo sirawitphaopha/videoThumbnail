@@ -2,6 +2,7 @@
 //! แยกจาก grab_save ใน save.rs ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) · ลำดับขั้นและข้อความผิดพลาดเดิมทุกจุด
 //! เดิมในลูปของ grab_save แต่ละภาพใส่ผลลงรายการแล้ว continue · ตอนนี้คืนผลของภาพนั้นแทน ภาพละหนึ่งผลเท่าเดิม
 use super::*;
+use crate::subtitle::subshot::{Canvas, SubPaint};
 
 /// รายการภาพที่เจอในโฟลเดอร์หรือที่บันทึกรอบนี้ (เลขเฟรม ป้ายท้ายชื่อ ที่อยู่ไฟล์)
 pub(super) type Frames = Vec<(u32, String, String)>;
@@ -29,6 +30,25 @@ pub(super) struct One<'a> {
     pub(super) key: &'a str,
     pub(super) recorded: &'a [SavedFrame],
     pub(super) copy: bool,
+}
+
+impl<'a> One<'a> {
+    /// ซับของภาพนี้ที่ขนาด w × h
+    pub(super) fn paint(&self, doc: &'a SubDoc, it: &SaveItem, w: u32, h: u32) -> SubPaint<'a> {
+        SubPaint {
+            tools: self.tools,
+            work: self.work,
+            doc,
+            fonts: self.fonts,
+            t_ms: it.t_sub,
+            size: Canvas {
+                w,
+                h,
+                ow: self.req.ow,
+                oh: self.req.oh,
+            },
+        }
+    }
 }
 
 /// บันทึกหรือคัดลอกเฟรมหนึ่งภาพ คืนผลของภาพนั้น · ใส่คลิปบอร์ดไม่ได้คืน Err หยุดทั้งรอบเหมือนเดิม
@@ -98,16 +118,8 @@ pub(super) fn save_one(
             .map_err(|e| format!("อ่านภาพเฟรมไม่ได้ {e}"))
             .and_then(|im| {
                 crate::subtitle::subshot::subs_on_png(
-                    c.tools,
-                    c.work,
-                    d,
+                    &c.paint(d, it, im.width(), im.height()),
                     &base,
-                    c.fonts,
-                    it.t_sub,
-                    im.width(),
-                    im.height(),
-                    c.req.ow,
-                    c.req.oh,
                 )
             }),
         _ => Ok(base),
@@ -162,20 +174,7 @@ fn save_rich_one(
         error: Some(e),
     };
     let rext = out_ext(c.fmt, true, c.fi.png16);
-    match save_rich(
-        c.tools,
-        c.work,
-        c.movie,
-        it,
-        c.doc,
-        ov_png,
-        c.fonts,
-        c.req.ow,
-        c.req.oh,
-        c.fi.quality,
-        c.color,
-        rext,
-    ) {
+    match save_rich(c, it, ov_png, rext) {
         Ok((data, w, h)) => match write_frame(c, it, &tag, rext, &data) {
             Ok(p) => saved_out(it, tag, &p, (w, h), found, saved),
             Err(e) => fail(e),

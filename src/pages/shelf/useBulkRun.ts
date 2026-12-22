@@ -43,6 +43,7 @@ export function useBulkRun(first: () => Row[]) {
     for (let i = 0; i < rows.length; i++) {
       if (stop.current) break;
       const r = rows[i];
+      if (!r) continue;
       // เลือกรายคนได้ คนที่เอาติ๊กออกข้าม (BUGS ข้อ 584.194 พี่กัน "ขอเลือกรายคนได้")
       if (!take(r, i)) continue;
       const keep = url ? { cands: r.cands, chosen: url } : {};
@@ -50,7 +51,7 @@ export function useBulkRun(first: () => Row[]) {
       const at = { i: queue.indexOf(r.name) + 1, n: queue.length };
       try {
         // ขั้นตอนดึงตัวกลาง ใช้ร่วมกับปุ่มดึงของคนเดียว (src/lib/profileFetch.ts BUGS ข้อ 584.210)
-        const s = await readProfile(r.want, r.name, at, scan, url);
+        const s = await readProfile(r.want, r.name, at, scan, url, r.old);
         if (s.kind === "profile" && s.profile) {
           const v = judgeName(r.name, s.profile.kana, s.profile.roman, aliasRomans(s.profile)).verdict;
           // ลำดับสลับ บันทึกแล้วเรียงนามสกุลก่อน ใช้ชื่อโรมันของเว็บ ไม่มีก็กลับลำดับชื่อเดิม (ข้อ 584.189)

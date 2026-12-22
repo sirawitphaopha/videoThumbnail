@@ -53,6 +53,7 @@ pub mod merge;
 pub mod meta_cmd;
 pub mod namekit;
 pub mod names;
+mod names_old;
 pub mod names_order;
 pub mod names_seed;
 mod names_split;

@@ -224,7 +224,7 @@ pub async fn graph_save_image(
                 wh = tiff_rows(png, &opt, alpha, &mut bw)?;
                 std::io::Write::flush(&mut bw).map_err(|e| format!("บันทึกไม่ได้: {e}"))
             })?;
-            let size = std::fs::metadata(&saved).map(|m| m.len()).unwrap_or(0);
+            let size = std::fs::metadata(&saved).map_or(0, |m| m.len());
             return Ok(SavedImg {
                 path: saved,
                 size,

@@ -116,8 +116,7 @@ pub(crate) fn cid_of_cover_name(filename: &str) -> Option<String> {
     let base = filename.rsplit(['\\', '/']).next().unwrap_or(filename);
     let stem = base
         .rsplit_once('.')
-        .map(|(s, _)| s)
-        .unwrap_or(base)
+        .map_or(base, |(s, _)| s)
         .to_ascii_lowercase();
     let tok = stem.split([' ', '(']).next().unwrap_or_default();
     let body = if let Some(b) = tok.strip_suffix("pl").or_else(|| tok.strip_suffix("ps")) {
@@ -203,8 +202,7 @@ fn learn_many(app: &AppHandle, items: &BTreeMap<String, String>, source: &str) -
 fn chrono_now() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs());
     secs.to_string()
 }
 

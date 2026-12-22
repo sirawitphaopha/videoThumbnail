@@ -6,12 +6,9 @@
 //! MPC-HC MPC-BE  /dub /sub · ใส่ดีเลย์จากคำสั่งไม่ได้
 //! PotPlayer  /sub= (ไฟล์เดียว) · ใส่เสียงแยกกับดีเลย์จากคำสั่งไม่ได้
 //! โปรแกรมหลักของ Windows (ภาพยนตร์และทีวี) รับไฟล์แยกไม่ได้ เปิดได้เฉพาะหนัง
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 
 use crate::app::library::LibraryStore;
+use crate::app::lock::LockExt;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -256,14 +253,13 @@ fn quote(a: &OsString) -> String {
 pub fn pair_set(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
-    movie: String,
+    movie: &str,
     pairs: Vec<Pair>,
 ) -> Result<crate::app::library::Movie, String> {
     let key = movie.to_lowercase();
     let id = lib
         .movies
-        .lock()
-        .unwrap()
+        .lock_strict()?
         .iter()
         .find(|m| m.path.to_lowercase() == key)
         .map(|m| m.id.clone())
@@ -279,7 +275,7 @@ pub fn pair_set(
 /// ไฟล์ที่จับคู่ยังอยู่ไหม ทีละไฟล์
 #[tauri::command]
 pub fn pair_check(paths: Vec<String>) -> Vec<bool> {
-    paths.iter().map(|p| Path::new(p).exists()).collect()
+    paths.into_iter().map(|p| Path::new(&p).exists()).collect()
 }
 
 /// เปิดเล่นพร้อมไฟล์ที่จับคู่ · ไฟล์ที่หาไม่เจอไม่ส่ง บอกใน notes · dry (เฉพาะรุ่นทดสอบ) ไม่เปิด คืนคำสั่ง
@@ -287,15 +283,14 @@ pub fn pair_check(paths: Vec<String>) -> Vec<bool> {
 pub fn pair_play(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
-    movie: String,
+    movie: &str,
     dry: Option<bool>,
 ) -> Result<PlayPlan, String> {
     let dry = cfg!(debug_assertions) && dry.unwrap_or(false);
     let key = movie.to_lowercase();
     let m = lib
         .movies
-        .lock()
-        .unwrap()
+        .lock_peek()
         .iter()
         .find(|m| m.path.to_lowercase() == key)
         .cloned()

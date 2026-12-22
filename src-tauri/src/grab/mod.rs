@@ -176,8 +176,7 @@ pub struct SavedFrame {
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// วันที่แก้ไฟล์ล่าสุด มิลลิวินาทีนับจาก 1970 · ใช้กับภาพที่เจอในโฟลเดอร์แต่โปรแกรมไม่ได้จดเวลาไว้
@@ -226,14 +225,14 @@ pub fn toggle_like(list: &mut Vec<FrameLike>, n: u32, ms: i64, on: bool, at: i64
 pub fn set_frame_like(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
-    id: String,
+    id: &str,
     n: u32,
     ms: i64,
     on: bool,
 ) -> Result<Movie, String> {
     let mut full = false;
     let m = lib
-        .update_movie(&id, |m| {
+        .update_movie(id, |m| {
             if on && m.likes.len() >= 5000 && !m.likes.iter().any(|l| l.n == n) {
                 full = true;
                 return;
@@ -321,7 +320,7 @@ pub fn found_in(dir: &std::path::Path, stem: &str) -> Vec<(u32, String, String)>
 pub fn grab_saved(
     settings: State<'_, SettingsStore>,
     lib: State<'_, Arc<LibraryStore>>,
-    movie: String,
+    movie: &str,
     id: Option<String>,
 ) -> Result<Vec<SavedOut>, String> {
     let fi = settings
@@ -352,7 +351,7 @@ pub fn grab_saved(
 
 /// โฟลเดอร์ที่เก็บภาพของหนังเรื่องนี้ตามค่าตั้งตอนนี้ (หน้าจอบอกในคำอธิบายปุ่ม)
 #[tauri::command]
-pub fn grab_dir(settings: State<'_, SettingsStore>, movie: String) -> Result<String, String> {
+pub fn grab_dir(settings: State<'_, SettingsStore>, movie: &str) -> Result<String, String> {
     let fi = settings
         .current
         .lock()

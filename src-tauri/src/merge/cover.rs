@@ -82,7 +82,7 @@ pub async fn merge_cover_preview(
             let _ = std::fs::remove_file(&out);
             return Err("ดึงรูปปกเดิมออกมาไม่ได้".into());
         }
-        let bytes = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
+        let bytes = std::fs::metadata(&out).map_or(0, |m| m.len());
         let (width, height) = image::ImageReader::open(&out)
             .ok()
             .and_then(|r| r.with_guessed_format().ok())

@@ -70,7 +70,6 @@ pub struct Rec {
     session: Mutex<Session>,
     /// ตัวที่ 0 คือช่องว่างของ CTC · ตัวท้ายคือเว้นวรรค
     chars: Vec<String>,
-    pub name: String,
 }
 
 /// ผลอ่านหนึ่งบรรทัด
@@ -97,10 +96,6 @@ impl Rec {
         Ok(Rec {
             session: Mutex::new(open_session(model)?),
             chars,
-            name: model
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default(),
         })
     }
 

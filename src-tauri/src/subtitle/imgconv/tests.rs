@@ -425,6 +425,12 @@ fn pgs_to_bdn_xml_folder() {
             .flatten()
             .any(|e| e.path().extension().is_some_and(|x| x == "png"))
     );
+    // ชื่อภาพใน xml ต้องตรงกับไฟล์จริงแม้ตั้งชื่อเป็นภาษาไทย (BUGS ข้อ 983.2)
+    let (_, evs) = parse_bdn(&std::fs::read_to_string(f.join("ซับ.xml")).unwrap());
+    assert!(!evs.is_empty());
+    for g in evs.iter().flat_map(|e| &e.graphics) {
+        assert!(f.join(&g.0).is_file(), "xml ชี้ไปที่ {} ซึ่งไม่มี", g.0);
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 

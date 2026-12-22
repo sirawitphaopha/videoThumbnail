@@ -189,7 +189,7 @@ fn load_all(app: &AppHandle) -> Result<(PathBuf, Vec<Batch>), String> {
 
 fn save_all(f: &Path, hist: &mut Vec<Batch>) -> Result<(), String> {
     tidy(hist);
-    super::jsonfile::update::<Vec<Batch>>(f, |h| *h = hist.clone())
+    super::jsonfile::update::<Vec<Batch>>(f, |h| h.clone_from(hist))
 }
 
 /// เปิดชุดใหม่ตอนกดยืนยันเปลี่ยนชื่อ คืนชื่อชุด · ทะเบียนอ่านไม่ได้ทั้งไฟล์หลักและสำรอง คืน Err ไม่เปลี่ยนชื่อ (ย้อนไม่ได้ห้ามทำ)
@@ -264,15 +264,15 @@ pub fn jav_rename_undo_count(app: AppHandle) -> usize {
 /// ทำงานเบื้องหลัง ย้อนชุดใหญ่หน้าจอไม่ค้าง (คำสั่งแบบธรรมดาของ Tauri ทำงานบนเธรดหลักของหน้าต่าง · Gemini ถาม BUGS ข้อ 535)
 #[tauri::command]
 pub async fn jav_rename_undo(app: AppHandle, id: Option<String>) -> Result<usize, String> {
-    tauri::async_runtime::spawn_blocking(move || undo_now(app, id))
+    tauri::async_runtime::spawn_blocking(move || undo_now(&app, id.as_deref()))
         .await
         .map_err(|e| e.to_string())?
 }
 
-fn undo_now(app: AppHandle, id: Option<String>) -> Result<usize, String> {
+fn undo_now(app: &AppHandle, id: Option<&str>) -> Result<usize, String> {
     let _one = LOCK.lock_or_recover();
-    let (f, mut hist) = load_all(&app)?;
-    let i = pick_index(&hist, id.as_deref()).ok_or("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้")?;
+    let (f, mut hist) = load_all(app)?;
+    let i = pick_index(&hist, id).ok_or("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้")?;
     let Some(batch) = hist.get_mut(i) else {
         return Err("ไม่มีการเปลี่ยนชื่อที่ย้อนกลับได้".into());
     };
@@ -286,12 +286,12 @@ fn undo_now(app: AppHandle, id: Option<String>) -> Result<usize, String> {
         .filter(|p| !left_set.contains(p))
         .cloned()
         .collect();
-    batch.pairs = left.clone();
+    batch.pairs.clone_from(&left);
     // ย้อนไม่ได้สักไฟล์ ทะเบียนเหมือนเดิม ไม่ต้องเขียนซ้ำ
     if done > 0 {
         save_all(&f, &mut hist)?;
     }
-    if let Some(log) = log_file(&app) {
+    if let Some(log) = log_file(app) {
         let at = now_text();
         let rows: Vec<[String; 5]> = back
             .iter()

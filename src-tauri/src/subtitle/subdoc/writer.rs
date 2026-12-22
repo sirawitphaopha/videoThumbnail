@@ -1,6 +1,7 @@
 //! หน้าแก้ซับ เขียนเอกสารซับกลับเป็นข้อความตามชนิดไฟล์
 //! แยกจาก subdoc/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
+use std::fmt::Write as _;
 
 // ---------------------------------------------------------------- เขียน
 
@@ -78,12 +79,13 @@ fn write_block(out: &mut String, e: &Event, pos: usize, kind: &str, eol: &str, r
         }
         _ => {
             let sep = if kind == "vtt" { '.' } else { ',' };
-            out.push_str(&format!(
+            let _ = write!(
+                out,
                 "{} --> {}{}",
                 srt_time(e.start, sep),
                 srt_time(e.end, sep),
                 e.suffix
-            ));
+            );
             out.push_str(&line_eol(at));
         }
     }
@@ -95,8 +97,7 @@ fn write_block(out: &mut String, e: &Event, pos: usize, kind: &str, eol: &str, r
             let last_eol = e
                 .raw
                 .last()
-                .map(|r| r.e.clone())
-                .unwrap_or_else(|| eol.to_string());
+                .map_or_else(|| eol.to_string(), |r| r.e.clone());
             for (k, l) in tl.iter().enumerate() {
                 out.push_str(l.trim_end_matches('\r'));
                 out.push_str(if k + 1 == tl.len() {
@@ -187,7 +188,7 @@ pub fn render(doc: &SubDoc) -> String {
                 {
                     out.push_str("[V4+ Styles]");
                     out.push_str(eol);
-                    out.push_str(&format!("Format: {}", doc.style_format.join(", ")));
+                    let _ = write!(out, "Format: {}", doc.style_format.join(", "));
                     out.push_str(eol);
                     write_styles(&mut out);
                     out.push_str(eol);
@@ -205,7 +206,7 @@ pub fn render(doc: &SubDoc) -> String {
         }
         out.push_str("[Events]");
         out.push_str(eol);
-        out.push_str(&format!("Format: {}", doc.event_format.join(", ")));
+        let _ = write!(out, "Format: {}", doc.event_format.join(", "));
         out.push_str(eol);
         write_events(&mut out);
     }

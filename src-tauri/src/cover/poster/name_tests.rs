@@ -32,11 +32,7 @@ fn typed_name_keeps_folder_and_output_extension() {
         d.join("ดาวเหนือ (2023).mkv")
     );
     assert_eq!(
-        poster_check_name(
-            src.to_string_lossy().into(),
-            "mkv".into(),
-            "ดาวเหนือ (2023)".into()
-        ),
+        poster_check_name(&src.to_string_lossy(), "mkv", "ดาวเหนือ (2023)"),
         None
     );
 }
@@ -46,9 +42,7 @@ fn bad_names_refused() {
     let d = folder("bad");
     let src = d.join("a.mp4");
     fs::write(&src, b"x").unwrap();
-    let kind = |n: &str| {
-        poster_check_name(src.to_string_lossy().into(), "mkv".into(), n.into()).map(|p| p.kind)
-    };
+    let kind = |n: &str| poster_check_name(&src.to_string_lossy(), "mkv", n).map(|p| p.kind);
     assert_eq!(kind(""), Some("empty"));
     assert_eq!(kind("a/b"), Some("chars"));
     assert_eq!(kind("..\\ออกนอกโฟลเดอร์"), Some("chars"));
@@ -101,9 +95,7 @@ fn existing_file_is_duplicate_and_untouched() {
     fs::write(&src, b"x").unwrap();
     fs::write(d.join("ชื่อซ้ำ.mkv"), b"keep").unwrap();
     fs::write(d.join("a.mkv"), b"keep").unwrap();
-    let kind = |n: &str| {
-        poster_check_name(src.to_string_lossy().into(), "mkv".into(), n.into()).map(|p| p.kind)
-    };
+    let kind = |n: &str| poster_check_name(&src.to_string_lossy(), "mkv", n).map(|p| p.kind);
     assert_eq!(kind("ชื่อซ้ำ"), Some("duplicate"));
     // ชื่อเดิมก็ชนได้ ต้องบอกตั้งแต่ก่อนกดเริ่ม
     assert_eq!(kind("a"), Some("duplicate"));
@@ -116,10 +108,7 @@ fn same_file_as_source_is_not_duplicate() {
     let d = folder("same");
     let src = d.join("a.mp4");
     fs::write(&src, b"x").unwrap();
-    assert_eq!(
-        poster_check_name(src.to_string_lossy().into(), "mp4".into(), "a".into()),
-        None
-    );
+    assert_eq!(poster_check_name(&src.to_string_lossy(), "mp4", "a"), None);
 }
 
 #[test]

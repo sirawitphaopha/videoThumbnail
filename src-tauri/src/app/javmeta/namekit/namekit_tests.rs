@@ -204,14 +204,14 @@ fn library_surnames_need_the_same_first_two_kanji() {
 #[test]
 fn reading_uses_the_chosen_version() {
     assert_eq!(
-        reading(Ver::V1, "こうめえな", "小梅えな", &s(&["Ena Koume"])),
+        reading(Ver::V1, "こうめえな", "小梅えな", s(&["Ena Koume"])),
         NameReading {
             romaji: "Kome Ena".into(),
             how: "ชื่อจากเว็บอื่น".into()
         }
     );
     assert_eq!(
-        reading(Ver::V2, "こうめえな", "小梅えな", &s(&["Ena Koume"])).romaji,
+        reading(Ver::V2, "こうめえな", "小梅えな", s(&["Ena Koume"])).romaji,
         "Koume Ena"
     );
 }

@@ -81,7 +81,7 @@ pub fn save(doc: &SubDoc, target: &Path, mode: &str, force: bool) -> Result<Save
     let partial = partial_of(target);
     // จดไว้ ไฟดับกลางทาง ตอนเปิดครั้งหน้าลบไฟล์ที่เขียนไม่ครบ หรือย้ายไฟล์ที่ตรวจครบแล้วเข้าชื่อจริงถ้าไฟล์เดิมลงถังขยะไปแล้ว (BUGS ข้อ 162.4)
     let tracked =
-        crate::app::inflight::track(&partial, Some(target), crate::app::inflight::Kind::Temp);
+        crate::app::inflight::track(&partial, Some(target), crate::app::inflight::Kind::Temp)?;
     {
         use std::io::Write;
         let mut f = std::fs::OpenOptions::new()
@@ -101,7 +101,7 @@ pub fn save(doc: &SubDoc, target: &Path, mode: &str, force: bool) -> Result<Save
         let _ = std::fs::remove_file(&partial);
         return Err("เขียนแล้วอ่านกลับไม่ตรง ไฟล์เดิมยังอยู่ครบ".into());
     }
-    tracked.ready();
+    tracked.ready()?;
     let mut backup = None;
     if mode == "replace" && !crate::app::outfile::drive_is_fixed(target) {
         // แฟลชไดรฟ์กับไดรฟ์เครือข่ายไม่มีถังขยะ ส่งลงถังแล้วไฟล์หายถาวร · เก็บไฟล์เดิมเป็น .bak ข้างกันแทน แล้วบอกบนจอ (AUDIT 2026-12-12 ข้อ 63)

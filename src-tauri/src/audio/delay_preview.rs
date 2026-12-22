@@ -1,9 +1,5 @@
 //! ภาพคลื่นเสียงสองไฟล์ให้เทียบด้วยตา และไฟล์ตัวอย่างที่เลื่อนเสียงแล้วให้ฟังก่อนบันทึก
 //! แยกจาก audio/delay.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R7 (BUGS ข้อ 977.7) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 #[derive(Serialize, Clone, Debug)]
@@ -172,7 +168,11 @@ pub(super) fn make_preview(
         ));
     }
     // mkvmerge ตอนตัดช่วงเติมเลขลำดับท้ายชื่อ (-001)
-    let stem = base.file_stem().unwrap().to_string_lossy().to_string();
+    let stem = base
+        .file_stem()
+        .ok_or("หาไฟล์ลองฟังที่ทำไว้ไม่เจอ")?
+        .to_string_lossy()
+        .to_string();
     let made = std::fs::read_dir(&tmp)
         .ok()
         .and_then(|rd| {

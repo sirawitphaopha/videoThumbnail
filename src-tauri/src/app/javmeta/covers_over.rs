@@ -61,7 +61,7 @@ pub(super) fn mark(app: &AppHandle, old: Option<&CoverRec>, rec: &mut CoverRec) 
 
 /// รูปปกที่อยู่บนชั้นตอนนี้ ให้หน้าต่างถามก่อนทับวางเทียบกับปกใหม่
 #[tauri::command]
-pub fn jav_cover_on_shelf(app: AppHandle, code: String) -> Option<String> {
+pub fn jav_cover_on_shelf(app: AppHandle, code: &str) -> Option<String> {
     let rec = read_all(&app).remove(&code.trim().to_ascii_uppercase())?;
     on_shelf(&app, &rec)
         .map(|l| l.thumb)
@@ -71,7 +71,7 @@ pub fn jav_cover_on_shelf(app: AppHandle, code: String) -> Option<String> {
 /// เรื่องที่ยังรอจับคู่ เอาปกที่ระบบเคยจับคู่ให้ออกจากชั้น ชั้นตรงกับหน้าตรวจทานปก (พี่กัน "ตัวโปรแกรมมันควรอัปเดตเอง" BUGS ข้อ 797)
 /// ปกที่คนจับคู่เองกับรูปที่ไม่ได้มาจากตัวดึงปก ไม่แตะ · คืนจำนวนไฟล์หนังที่เอาปกออก
 #[tauri::command(async)]
-pub fn jav_cover_off_shelf(app: AppHandle, code: String) -> Result<usize, String> {
+pub fn jav_cover_off_shelf(app: AppHandle, code: &str) -> Result<usize, String> {
     let code = code.trim().to_ascii_uppercase();
     let rec = read_all(&app).remove(&code).ok_or("ไม่เจอปกของรหัสนี้")?;
     if rec.linked || rec.by_user {
@@ -88,7 +88,7 @@ pub fn jav_cover_off_shelf(app: AppHandle, code: String) -> Result<usize, String
         .map(|m| m.id.clone())
         .collect();
     for id in &gone {
-        link_remove(app.clone(), app.state(), app.state(), id.clone())?;
+        link_remove(app.clone(), app.state(), app.state(), id)?;
     }
     if !gone.is_empty() {
         actlog::note(

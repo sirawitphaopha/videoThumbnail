@@ -1,6 +1,7 @@
 //! อ่านและเขียนไฟล์ .nfo มาตรฐาน Kodi / Jellyfin / Javinizer ผ่านตัวอ่าน XML กลาง app/xml.rs (ROADMAP ข้อ 20.6)
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::app::xml::{elements, escape};
@@ -153,10 +154,11 @@ pub fn render_nfo(m: &JavMeta) -> String {
     out.push_str(&elem("originaltitle", &m.title_orig));
     out.push_str(&elem("num", &m.code));
     if !m.code.trim().is_empty() {
-        out.push_str(&format!(
-            "  <uniqueid type=\"num\" default=\"true\">{}</uniqueid>\n",
+        let _ = writeln!(
+            out,
+            "  <uniqueid type=\"num\" default=\"true\">{}</uniqueid>",
             escape(m.code.trim())
-        ));
+        );
     }
     out.push_str(&elem("premiered", &m.release_date));
     out.push_str(&elem("releasedate", &m.release_date));
@@ -168,10 +170,11 @@ pub fn render_nfo(m: &JavMeta) -> String {
     out.push_str(&elem("studio", &m.studio));
     out.push_str(&elem("label", &m.label));
     if !m.series.trim().is_empty() {
-        out.push_str(&format!(
-            "  <set>\n    <name>{}</name>\n  </set>\n",
+        let _ = writeln!(
+            out,
+            "  <set>\n    <name>{}</name>\n  </set>",
             escape(m.series.trim())
-        ));
+        );
     }
     out.push_str(&elem("director", &m.director));
     // Jellyfin อ่าน <genre> เป็นแนว และ <tag> เป็นแท็ก เขียนทั้งคู่แบบ Javinizer
@@ -185,26 +188,24 @@ pub fn render_nfo(m: &JavMeta) -> String {
     // ปกตั้งให้ Jellyfin อ่านจากปกที่โปรแกรมครอปแล้วฝังใน MKV หรือไฟล์ปกข้างหนัง (BUGS ข้อ 471.7)
     if m.cover_url.trim().starts_with("http") {
         let u = escape(m.cover_url.trim());
-        out.push_str(&format!(
-            "  <fanart>\n    <thumb>{u}</thumb>\n  </fanart>\n"
-        ));
+        let _ = writeln!(out, "  <fanart>\n    <thumb>{u}</thumb>\n  </fanart>");
     }
     for a in &m.actresses {
         let name = nfo_name(a);
         if !name.is_empty() {
             out.push_str("  <actor>\n");
-            out.push_str(&format!("    <name>{}</name>\n", escape(name)));
+            let _ = writeln!(out, "    <name>{}</name>", escape(name));
             let alt = if name == a.romaji.trim() {
                 a.kanji.trim()
             } else {
                 a.romaji.trim()
             };
             if !alt.is_empty() && alt != name {
-                out.push_str(&format!("    <altname>{}</altname>\n", escape(alt)));
+                let _ = writeln!(out, "    <altname>{}</altname>", escape(alt));
             }
             out.push_str("    <role>Actress</role>\n");
             if a.thumb.trim().starts_with("http") {
-                out.push_str(&format!("    <thumb>{}</thumb>\n", escape(a.thumb.trim())));
+                let _ = writeln!(out, "    <thumb>{}</thumb>", escape(a.thumb.trim()));
             }
             out.push_str("  </actor>\n");
         }

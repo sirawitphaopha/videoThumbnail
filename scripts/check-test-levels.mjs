@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { above, inCommandHead, parse, perFile } from "./lib/clippy-count.mjs";
+import { inCommandHead, parse } from "./lib/clippy-count.mjs";
 import { allFiles } from "./lib/edited-files.mjs";
 import { MAP, areasOf, checksOf, everyCheck, importers, pick } from "./test/pick.mjs";
 import { judge, kindOf, runChecks, threeLines } from "./test/run.mjs";
@@ -180,37 +180,56 @@ same("ไม่มีเทสเลย บอกชื่อไฟล์ ไม
   count: 0,
 });
 
-// clippy รายไฟล์ กับกฎ pedantic ที่เปิด (BUGS ข้อ 853)
+// clippy ต้องเป็น 0 กับกฎ pedantic ที่เปิด (BUGS ข้อ 853 981)
 const rs = [
   "#[tauri::command]",
   "#[allow(x)]",
   "pub async fn go(",
-  "    app: AppHandle,",
+  "    app: AppHandle, name: String, idx: Vec<u8>,",
   ") {}",
   "",
   "/// ช่วย",
   "fn help(a: String) {}",
 ];
-const msg = (line, rule = "needless_pass_by_value", level = "warning") =>
+const msg = (line, rule = "needless_pass_by_value", level = "warning", type = "AppHandle") =>
   JSON.stringify({
     reason: "compiler-message",
     message: {
       level,
       message: "m",
       code: { code: `clippy::${rule}` },
-      spans: [{ is_primary: true, file_name: "src\\a.rs", line_start: line, column_start: 1 }],
+      spans: [
+        {
+          is_primary: true,
+          file_name: "src\\a.rs",
+          line_start: line,
+          column_start: 1 + rs[line - 1].indexOf(type),
+          text: [{ text: rs[line - 1], highlight_start: 1 + rs[line - 1].indexOf(type) }],
+        },
+      ],
     },
   });
 const p = parse([msg(4), msg(8), msg(8), msg(8, "map_unwrap_or"), msg(1, "unwrap_used", "error")].join("\n"), () => rs);
 same("ข้ามเฉพาะค่าที่คำสั่งหน้าจอต้องรับ ฟังก์ชันช่วยยังนับ", [p.skipped, p.warnings.length, p.errors.length], [1, 2, 1]);
-const now = perFile(p.warnings);
-same("นับรายไฟล์รายกฎ", now, { "src/a.rs": { "clippy::needless_pass_by_value": 1, "clippy::map_unwrap_or": 1 } });
-same("เท่าฐาน ผ่าน", above(now, now), []);
+const clippySrc = readFileSync("scripts/check-clippy.mjs", "utf8");
 same(
-  "ลดไฟล์หนึ่งมาเพิ่มอีกไฟล์ ไม่ผ่านแม้ยอดรวมเท่าเดิม",
-  above(now, { "src/b.rs": { "clippy::needless_pass_by_value": 1, "clippy::map_unwrap_or": 1 } }).length,
-  2,
+  "มีคำเตือน clippy จุดเดียวก็ไม่ผ่าน ไม่มีรายการฐานให้เทียบ",
+  [
+    /if \(warnings\.length\) \{[^}]*process\.exit\(1\)/s.test(clippySrc.replace(/\$\{[^}]*\}/g, "")),
+    /baseline|--update|--edited/.test(clippySrc),
+  ],
+  [true, false],
 );
+const levelSrc = readFileSync("scripts/test/level.mjs", "utf8");
+same("เทสไฟล์กับเทสคอมมิตใช้กฎ clippy ตัวเดียวกัน", levelSrc.match(/node\("scripts\/check-clippy\.mjs"[^)]*\)/g), [
+  'node("scripts/check-clippy.mjs")',
+  'node("scripts/check-clippy.mjs")',
+]);
+const own = parse(
+  [msg(4, undefined, undefined, "String"), msg(4, undefined, undefined, "Vec<u8>")].join("\n"),
+  () => rs,
+);
+same("คำสั่งหน้าจอที่รับข้อความหรือรายการทั้งก้อนโดยไม่จำเป็น ไม่ข้าม", [own.skipped, own.warnings.length], [0, 2]);
 // ป้ายหลายบรรทัดหลัง rustfmt ระหว่าง #[tauri::command] กับ fn ยังนับเป็นหัวคำสั่ง (BUGS ข้อ 977.1)
 const multi = [
   "#[tauri::command]",

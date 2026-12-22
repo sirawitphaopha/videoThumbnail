@@ -18,7 +18,7 @@ pub(crate) fn table(csv: &str) -> Vec<(String, String)> {
         .filter_map(|l| {
             let f = super::names_seed::split_csv(l.trim_end_matches('\r'));
             let from = f.first()?.to_string();
-            let to = f.get(1).map(|s| s.to_string()).unwrap_or_default();
+            let to = f.get(1).map(ToString::to_string).unwrap_or_default();
             if from.trim().is_empty() {
                 None
             } else {

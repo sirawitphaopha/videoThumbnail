@@ -108,8 +108,7 @@ fn export_files_and_seconv() {
     let tools = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools");
     // โฟลเดอร์ทำงานไว้ใต้ LOCALAPPDATA (ไดรฟ์ C แบบโปรแกรมจริง) · dev.ps1 ตั้งโฟลเดอร์ชั่วคราวไว้ไดรฟ์ D ใช้ตัวนั้นแล้วไม่เคยย้ายข้ามไดรฟ์
     let work = std::env::var("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir())
+        .map_or_else(|_| std::env::temp_dir(), PathBuf::from)
         .join("movie-shelf-test-ocrexp");
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).unwrap();

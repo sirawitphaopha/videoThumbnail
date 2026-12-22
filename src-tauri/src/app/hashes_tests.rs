@@ -10,7 +10,7 @@ fn tmp(name: &str, body: &[u8]) -> PathBuf {
     p
 }
 fn all() -> Vec<String> {
-    ALGOS.iter().map(|s| s.to_string()).collect()
+    ALGOS.iter().map(ToString::to_string).collect()
 }
 fn run(p: &Path) -> Hashes {
     match compute(p, &all(), &|_, _| {}, &|| false).unwrap() {

@@ -96,9 +96,7 @@ pub fn find_imdb(s: &str) -> Option<String> {
         if b[i] == b't' && b[i + 1] == b't' && (i == 0 || !b[i - 1].is_ascii_alphanumeric()) {
             let digits = b[i + 2..].iter().take_while(|c| c.is_ascii_digit()).count();
             if (7..=9).contains(&digits)
-                && !b
-                    .get(i + 2 + digits)
-                    .is_some_and(|c| c.is_ascii_alphanumeric())
+                && !b.get(i + 2 + digits).is_some_and(u8::is_ascii_alphanumeric)
             {
                 return Some(low[i..i + 2 + digits].to_string());
             }
@@ -112,8 +110,7 @@ pub fn find_imdb(s: &str) -> Option<String> {
 fn year_limit() -> u32 {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs());
     1970 + (secs / 31_556_952) as u32 + 1
 }
 
@@ -180,7 +177,7 @@ fn parse_name(stem: &str, image: bool) -> Title {
                 if !JUNK_WEAK.contains(&w.as_str()) {
                     return true;
                 }
-                let next = low.get(i + 1).map(String::as_str).unwrap_or("");
+                let next = low.get(i + 1).map_or("", String::as_str);
                 JUNK_START.contains(&next)
                     || JUNK_FOLLOW.contains(&next)
                     || ART_WORDS.contains(&low[i - 1].as_str())

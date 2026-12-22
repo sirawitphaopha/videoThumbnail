@@ -4,7 +4,7 @@ use super::tags::*;
 use std::collections::BTreeMap;
 
 fn s(v: &[&str]) -> Vec<String> {
-    v.iter().map(|x| x.to_string()).collect()
+    v.iter().map(ToString::to_string).collect()
 }
 
 /// ชุดตั้งต้นอ่านได้ ไม่ว่าง มีกลุ่มที่ซ่อน ทุกกลุ่มมีความหมาย

@@ -64,7 +64,7 @@ pub fn judge(need: u64, free: u64, dir: &Path) -> SpaceOut {
 #[tauri::command]
 pub fn grab_space(
     app: AppHandle,
-    target: String,
+    target: &str,
     movie: Option<String>,
     frames: u32,
     w: u32,

@@ -325,7 +325,7 @@ pub async fn encoders_latest(app: tauri::AppHandle) -> Result<Vec<LatestInfo>, S
 
 /// เปิดหน้าโหลดของตัวแปลงในเบราว์เซอร์หลัก · ที่อยู่ตายตัวในรายการข้างบน หน้าจอส่งที่อยู่อื่นมาเปิดไม่ได้ (แบบเดียวกับ open_icaros_page)
 #[tauri::command]
-pub fn encoders_open_page(app: tauri::AppHandle, name: String) -> Result<(), String> {
+pub fn encoders_open_page(app: tauri::AppHandle, name: &str) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let src = SOURCES
         .iter()
@@ -347,9 +347,9 @@ pub fn open_itunes_page(app: tauri::AppHandle) -> Result<(), String> {
 
 /// เปิดลิงก์จากหน้าขอบคุณในเบราว์เซอร์หลัก
 #[tauri::command]
-pub fn thanks_open(app: tauri::AppHandle, link: String) -> Result<(), String> {
+pub fn thanks_open(app: tauri::AppHandle, link: &str) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let url = thank_url(&link).ok_or("ไม่รู้จักลิงก์นี้")?;
+    let url = thank_url(link).ok_or("ไม่รู้จักลิงก์นี้")?;
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| format!("เปิดหน้าเว็บไม่ได้: {e}"))
@@ -365,9 +365,9 @@ pub fn license_name(name: &str) -> Option<&'static str> {
 
 /// เปิดไฟล์รวมสัญญาด้วยโปรแกรมที่ Windows ผูกกับ .txt (ปกติคือ Notepad) หรือเปิดโฟลเดอร์ licenses ใน Explorer
 #[tauri::command]
-pub fn licenses_open(app: tauri::AppHandle, name: String) -> Result<(), String> {
+pub fn licenses_open(app: tauri::AppHandle, name: &str) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let file = license_name(&name).ok_or("ไม่รู้จักไฟล์นี้")?;
+    let file = license_name(name).ok_or("ไม่รู้จักไฟล์นี้")?;
     let dir = crate::app::tools::tools_dir(&app)?.join("licenses");
     let path = if file.is_empty() { dir } else { dir.join(file) };
     if !path.exists() {
@@ -380,8 +380,8 @@ pub fn licenses_open(app: tauri::AppHandle, name: String) -> Result<(), String> 
 
 /// อ่านไฟล์รวมสัญญาส่งเป็นข้อความ ให้หน้าขอบคุณเปิดอ่านในหน้าต่างของโปรแกรม (BUGS ข้อ 236.2.1) · เปิดได้แค่ไฟล์ในรายการ ไม่รับโฟลเดอร์
 #[tauri::command]
-pub fn licenses_read(app: tauri::AppHandle, name: String) -> Result<String, String> {
-    let file = license_name(&name)
+pub fn licenses_read(app: tauri::AppHandle, name: &str) -> Result<String, String> {
+    let file = license_name(name)
         .filter(|f| !f.is_empty())
         .ok_or("ไม่รู้จักไฟล์นี้")?;
     let path = crate::app::tools::tools_dir(&app)?
@@ -400,7 +400,7 @@ pub fn license_link_ok(url: &str, texts: &[String]) -> bool {
 
 /// เปิดลิงก์จากหน้าต่างอ่านไฟล์สัญญาในเบราว์เซอร์หลัก · หน้าจอส่งลิงก์ที่ไม่อยู่ในไฟล์สัญญามาเปิดไม่ได้
 #[tauri::command]
-pub fn licenses_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+pub fn licenses_link(app: tauri::AppHandle, url: &str) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let dir = crate::app::tools::tools_dir(&app)?.join("licenses");
     let texts: Vec<String> = LICENSE_FILES
@@ -408,11 +408,11 @@ pub fn licenses_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
         .filter(|f| !f.is_empty())
         .filter_map(|f| std::fs::read_to_string(dir.join(f)).ok())
         .collect();
-    if !license_link_ok(&url, &texts) {
+    if !license_link_ok(url, &texts) {
         return Err("ลิงก์นี้ไม่ได้อยู่ในไฟล์สัญญา".into());
     }
     app.opener()
-        .open_url(&url, None::<&str>)
+        .open_url(url, None::<&str>)
         .map_err(|e| format!("เปิดหน้าเว็บไม่ได้: {e}"))
 }
 

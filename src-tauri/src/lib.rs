@@ -61,22 +61,24 @@ pub fn run() {
         handler(invoke)
     });
 
-    #[allow(
-        clippy::expect_used,
-        reason = "สร้างหน้าต่างโปรแกรมไม่ได้ ไม่มีอะไรให้ทำต่อ ล้มพร้อมข้อความดีกว่าเงียบ (ราวกั้น BUGS ข้อ 195.4)"
-    )]
-    builder
-        .build(tauri::generate_context!())
-        .expect("เปิดโปรแกรม Medikammer ไม่สำเร็จ")
-        // กันปิดตอนมีงาน ทางที่ 2 โปรแกรมกำลังจะออก (หน้าต่างสุดท้ายหายไปด้วยทางอื่น) · ผลตรวจขั้น 0 โค้ดข้อ 6
-        // ทางนี้ไม่กันเรื่องคู่รูปปก หน้าต่างหายไปแล้วถามไม่ได้ โปรแกรมจะค้างโดยไม่มีหน้าต่าง · คู่ที่รอจดลงไฟล์ไว้แล้ว ไม่หาย
-        .run(|app, event| {
-            if let RunEvent::ExitRequested { api, .. } = event {
-                let jobs = app.state::<Arc<Jobs>>();
-                if !jobs.may_close() {
-                    api.prevent_exit();
-                    let _ = app.emit("close-blocked", jobs.count());
-                }
+    let app = match builder.build(tauri::generate_context!()) {
+        Ok(app) => app,
+        // สร้างหน้าต่างไม่ได้ ไม่มีอะไรให้ทำต่อ จดสาเหตุลงบันทึกการใช้งานแล้วจบ
+        Err(e) => {
+            app::actlog::note("เปิดโปรแกรม Medikammer ไม่สำเร็จ", &e.to_string());
+            eprintln!("เปิดโปรแกรม Medikammer ไม่สำเร็จ {e}");
+            std::process::exit(1);
+        }
+    };
+    // กันปิดตอนมีงาน ทางที่ 2 โปรแกรมกำลังจะออก (หน้าต่างสุดท้ายหายไปด้วยทางอื่น) · ผลตรวจขั้น 0 โค้ดข้อ 6
+    // ทางนี้ไม่กันเรื่องคู่รูปปก หน้าต่างหายไปแล้วถามไม่ได้ โปรแกรมจะค้างโดยไม่มีหน้าต่าง · คู่ที่รอจดลงไฟล์ไว้แล้ว ไม่หาย
+    app.run(|app, event| {
+        if let RunEvent::ExitRequested { api, .. } = event {
+            let jobs = app.state::<Arc<Jobs>>();
+            if !jobs.may_close() {
+                api.prevent_exit();
+                let _ = app.emit("close-blocked", jobs.count());
             }
-        });
+        }
+    });
 }

@@ -237,7 +237,7 @@ pub fn place_many(
         .iter()
         .flatten()
         .map(|t| crate::app::inflight::track(t, None, crate::app::inflight::Kind::Temp))
-        .collect();
+        .collect::<Result<_, _>>()?;
     let all: Vec<PathBuf> = outs_each.iter().flatten().cloned().collect();
     match run_job(
         tools,
@@ -298,7 +298,7 @@ fn place_many_ff(
         .iter()
         .flatten()
         .map(|t| crate::app::inflight::track(t, None, crate::app::inflight::Kind::Temp))
-        .collect();
+        .collect::<Result<_, _>>()?;
     let dur = crate::media::probe::probe(tools, src)
         .ok()
         .and_then(|x| x.duration)

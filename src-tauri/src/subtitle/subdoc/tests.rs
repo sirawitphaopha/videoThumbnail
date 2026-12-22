@@ -42,7 +42,7 @@ fn time_like_aegisub() {
     assert_eq!(parse_time("00:00:10,04"), 10040);
     assert_eq!(parse_time("01:02.5"), 62500);
     // ช่องเลเยอร์ที่เป็น Marked=0 ในไฟล์ ASS อ่านเป็นเลเยอร์ 0 แบบ Aegisub ไม่เป็นบรรทัดอ่านไม่ออก (R8)
-    let fmt: Vec<String> = EVENT_FORMAT.iter().map(|s| s.to_string()).collect();
+    let fmt: Vec<String> = EVENT_FORMAT.iter().map(ToString::to_string).collect();
     let m = parse_event_line(
         "Dialogue: Marked=0,0:00:01.00,0:00:02.00,Default,,0,0,0,,สวัสดี",
         &fmt,
@@ -671,14 +671,8 @@ fn autosave_keeps_ten_and_reopens_to_the_original() {
 /// เลือก UTF-16 เองกับไฟล์ที่ไม่มี BOM ถอดตามที่เลือก (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 4)
 #[test]
 fn decode_as_utf16_without_bom() {
-    let le: Vec<u8> = "ซับ ab"
-        .encode_utf16()
-        .flat_map(|u| u.to_le_bytes())
-        .collect();
-    let be: Vec<u8> = "ซับ ab"
-        .encode_utf16()
-        .flat_map(|u| u.to_be_bytes())
-        .collect();
+    let le: Vec<u8> = "ซับ ab".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let be: Vec<u8> = "ซับ ab".encode_utf16().flat_map(u16::to_be_bytes).collect();
     let (s, e) = decode_as(&le, "UTF-16LE");
     assert_eq!(
         (s.as_str(), e.charset.as_str(), e.bom),

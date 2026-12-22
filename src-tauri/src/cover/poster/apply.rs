@@ -224,7 +224,7 @@ pub(crate) fn apply(
     let mut original_to = None;
     if mode != "cover" {
         if let Some(t) = &tracked {
-            t.ready();
+            t.ready().map_err(|e| fail("other", e, vec![]))?;
         }
         (original, original_to) = finish_output(
             app,

@@ -208,9 +208,10 @@ pub fn split_lines_new(item: &Piece, min_h: i32) -> Vec<Piece> {
     }
     let mut parts = vec![];
     for (key, pts) in split {
-        if key - start > min_h && !pts.is_empty() {
-            let max_y = pts.iter().map(|p| p.1).max().unwrap();
-            let min_y = pts.iter().map(|p| p.1).min().unwrap();
+        if key - start > min_h
+            && let Some(max_y) = pts.iter().map(|p| p.1).max()
+            && let Some(min_y) = pts.iter().map(|p| p.1).min()
+        {
             let mut part = copy_rect(&bmp, 0, start, w, max_y - start);
             for &(px, py) in &pts {
                 for yy in (py - 1)..(start + part.height() as i32) {

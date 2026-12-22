@@ -111,7 +111,7 @@ pub fn place_item(
     let _tracked: Vec<_> = temps
         .iter()
         .map(|t| crate::app::inflight::track(t, None, crate::app::inflight::Kind::Temp))
-        .collect();
+        .collect::<Result<_, _>>()?;
     let made = match extract_one(tools, src, it, &partial, on, stop)? {
         Done::Cancelled => return Ok(Placed::Cancelled),
         Done::Ok(made) => made,

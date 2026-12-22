@@ -1,9 +1,5 @@
 //! ตัวช่วยข้อความของตัวแก้ OCR ตัวอักษรมีเครื่องหมาย แท็ก แทนคำ ขีด ทับ จุดพัน เครื่องหมายคำพูด แยกบรรทัดเป็นคำ
 //! แยกจาก ocrfix/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 pub(crate) const ACCENT_GROUPS: [&str; 29] = [
@@ -42,8 +38,10 @@ pub(crate) const ACCENT_CROSS: [&str; 6] = ["Bß", "čë", "ČË", "šë", "žä
 /// ตัวอักษรพื้นของสระมีเครื่องหมาย (แบบ NFD ตัวแรก) สำหรับภาษาละติน
 pub(crate) fn base_letter(c: char) -> char {
     for g in ACCENT_GROUPS {
-        if g.contains(c) {
-            return g.chars().next().unwrap();
+        if g.contains(c)
+            && let Some(first) = g.chars().next()
+        {
+            return first;
         }
     }
     c
@@ -136,7 +134,7 @@ pub(crate) fn separator_slash(c: &[char], idx: usize) -> bool {
         return true;
     }
     let caps = |w: &str| {
-        w.chars().any(|x| x.is_uppercase()) && w.chars().all(|x| !x.is_lowercase() || x == 'l')
+        w.chars().any(char::is_uppercase) && w.chars().all(|x| !x.is_lowercase() || x == 'l')
     };
     caps(&b) && caps(&a)
 }

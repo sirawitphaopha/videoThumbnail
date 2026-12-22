@@ -80,11 +80,11 @@ pub(crate) fn list_in(dir: &Path, key: &str) -> Vec<String> {
 
 /// รูปทุกรูปของนักแสดงคนนี้ในเครื่อง
 #[tauri::command]
-pub fn jav_actress_photo_list(app: AppHandle, name: String) -> Result<Vec<String>, String> {
+pub fn jav_actress_photo_list(app: AppHandle, name: &str) -> Result<Vec<String>, String> {
     if name.trim().is_empty() {
         return Ok(vec![]);
     }
-    Ok(list_in(&photo_dir(&app)?, &photo_key(&name)))
+    Ok(list_in(&photo_dir(&app)?, &photo_key(name)))
 }
 
 /// ผลดึงรูป รูปทั้งหมดของคนนี้หลังดึง กับลิงก์ที่ดึงไม่สำเร็จ · บางลิงก์ได้บางลิงก์พัง หน้าจอบอกได้ว่าพังกี่ลิงก์ (BUGS ข้อ 584.128 ข้อ 5)
@@ -175,13 +175,13 @@ pub(crate) fn pending_in(dir: &Path, key: &str, urls: &[String]) -> usize {
 #[tauri::command]
 pub fn jav_actress_photo_pending(
     app: AppHandle,
-    name: String,
+    name: &str,
     urls: Vec<String>,
 ) -> Result<usize, String> {
     if name.trim().is_empty() {
         return Ok(0);
     }
-    Ok(pending_in(&photo_dir(&app)?, &photo_key(&name), &urls))
+    Ok(pending_in(&photo_dir(&app)?, &photo_key(name), &urls))
 }
 
 /// ไฟล์นี้อยู่ในโฟลเดอร์รูปนักแสดงตรง ๆ ไหม (ไม่ใช่โฟลเดอร์ลูก ไม่ใช่ทางออกนอกโฟลเดอร์ด้วย ..) คืนที่อยู่จริงของไฟล์
@@ -197,8 +197,8 @@ pub(crate) fn inside_photo_dir(dir: &Path, path: &str) -> Result<PathBuf, String
 
 /// ลบรูปหนึ่งรูปของนักแสดง · ลบได้เฉพาะไฟล์ในโฟลเดอร์รูปนักแสดงของโปรแกรม
 #[tauri::command]
-pub fn jav_actress_photo_remove(app: AppHandle, path: String) -> Result<(), String> {
-    let p = inside_photo_dir(&photo_dir(&app)?, &path)?;
+pub fn jav_actress_photo_remove(app: AppHandle, path: &str) -> Result<(), String> {
+    let p = inside_photo_dir(&photo_dir(&app)?, path)?;
     // ย้ายลงถังขยะของ Windows กู้คืนได้ ไม่ลบถาวร (BUGS ข้อ 584.92 พี่กัน "อันนี้เเหละ เตือน")
     crate::app::trash::to_trash(&p).map_err(|e| format!("ย้ายรูปลงถังขยะไม่ได้ {e}"))?;
     actlog::note("ย้ายรูปนักแสดงลงถังขยะ", &p.to_string_lossy());

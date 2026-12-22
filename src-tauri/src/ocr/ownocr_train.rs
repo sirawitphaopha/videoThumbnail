@@ -12,7 +12,7 @@ pub struct LineGen {
 }
 
 /// ฟอนต์ที่ใช้ฝึก ชื่อ ขนาด ตัวหนา ตัวเอียง (clippy too_many_arguments BUGS ข้อ 500.5)
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct FontSpec<'a> {
     pub name: &'a str,
     pub size: f32,
@@ -92,28 +92,11 @@ pub fn train_font(
     lg: LineGen,
     rng: &mut Rng,
 ) -> Result<(usize, Vec<String>), String> {
-    let (
-        FontSpec {
-            name: font,
-            size,
-            bold,
-            italic,
-        },
-        LineGen { lines, algo },
-    ) = (spec, lg);
+    let LineGen { lines, algo } = lg;
+    let italic = spec.italic;
     let clusters = thai_clusters();
     // นำด้วย ก สามตัว แถบตัวอักษรของภาพจึงเป็นแถบของพยัญชนะไทยแบบตอนอ่าน (นำด้วย H แล้วแถบเพี้ยน ไ ใ ป ฝ จับคู่ไม่ได้ เจอตอนเทส 16 พ.ย. 2569)
-    let renders = crate::ocr::nocr_train::render_with(
-        tools,
-        work,
-        &clusters,
-        "กกก   ",
-        1.7,
-        font,
-        size,
-        bold,
-        italic,
-    )?;
+    let renders = crate::ocr::nocr_train::render_with(tools, work, &clusters, "กกก   ", 1.7, spec)?;
     let mut learned = 0;
     let mut skipped = vec![];
     let mut made: Vec<(String, Bmp)> = vec![];

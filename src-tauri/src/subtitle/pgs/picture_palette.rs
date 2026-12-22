@@ -1,9 +1,5 @@
 //! จานสีของภาพซับ สีที่ใกล้ที่สุด อัปเดตจานสีของภาพถัดไป และลดจำนวนสีให้เหลือตามที่ PGS รับได้
 //! แยกจาก pgs/picture.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R4 (BUGS ข้อ 977.4) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 /// สีในจานสีที่ใกล้ที่สุด · เทียบแบบคูณความโปร่งใส สีของจุดที่เกือบใสจึงไม่มีน้ำหนักเกินจริง · คืนเลขสีเริ่มที่ 1
@@ -166,16 +162,15 @@ pub fn reduce(hist: HashMap<u32, u32>, k: usize) -> (Vec<[u8; 4]>, HashMap<u32, 
             .iter()
             .enumerate()
             .filter(|(_, b)| b.len() > 1)
-            .map(|(i, b)| {
+            .filter_map(|(i, b)| {
                 let (ch, range) = (0..4)
-                    .map(|c| {
-                        let lo = b.iter().map(|x| x.0[c]).min().unwrap();
-                        let hi = b.iter().map(|x| x.0[c]).max().unwrap();
-                        (c, hi - lo)
+                    .filter_map(|c| {
+                        let lo = b.iter().map(|x| x.0[c]).min()?;
+                        let hi = b.iter().map(|x| x.0[c]).max()?;
+                        Some((c, hi - lo))
                     })
-                    .max_by_key(|x| x.1)
-                    .unwrap();
-                (i, ch, range)
+                    .max_by_key(|x| x.1)?;
+                Some((i, ch, range))
             })
             .max_by_key(|x| x.2);
         let Some((i, ch, _)) = pick else { break };
@@ -229,16 +224,15 @@ pub(super) fn cut8(all: Vec<([u8; 8], u32, u64)>, k: usize) -> Vec<Vec<([u8; 8],
             .iter()
             .enumerate()
             .filter(|(_, b)| b.len() > 1)
-            .map(|(i, b)| {
+            .filter_map(|(i, b)| {
                 let (ch, range) = (0..8)
-                    .map(|c| {
-                        let lo = b.iter().map(|x| x.0[c]).min().unwrap();
-                        let hi = b.iter().map(|x| x.0[c]).max().unwrap();
-                        (c, hi - lo)
+                    .filter_map(|c| {
+                        let lo = b.iter().map(|x| x.0[c]).min()?;
+                        let hi = b.iter().map(|x| x.0[c]).max()?;
+                        Some((c, hi - lo))
                     })
-                    .max_by_key(|x| x.1)
-                    .unwrap();
-                (i, ch, range)
+                    .max_by_key(|x| x.1)?;
+                Some((i, ch, range))
             })
             .max_by_key(|x| x.2);
         let Some((i, ch, _)) = pick else { break };

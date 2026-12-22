@@ -1,10 +1,7 @@
 //! จับคู่รูปปก ที่เก็บคู่ที่รอทำ (pending.json) กับตัวกันงานซ้อน
 //! แยกจาก link/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
+use crate::app::lock::LockExt;
 
 // ---------------------------------------------------------------- ที่เก็บคู่ที่รอยืนยัน
 
@@ -85,8 +82,11 @@ impl LinkStore {
     }
 
     pub fn save(&self) -> Result<(), String> {
-        let _one = self.save_lock.lock().unwrap_or_else(|e| e.into_inner());
-        let bytes = serde_json::to_vec(&*self.data.lock().unwrap()).map_err(|e| e.to_string())?;
+        let _one = self
+            .save_lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let bytes = serde_json::to_vec(&*self.data.lock_strict()?).map_err(|e| e.to_string())?;
         if let Some(dir) = self.path.parent() {
             let _ = fs::create_dir_all(dir);
         }
@@ -97,8 +97,7 @@ impl LinkStore {
     /// คู่ที่รอยืนยัน ไว้ขึ้นเลขในเมนูกับถามตอนปิดโปรแกรม
     pub fn waiting(&self) -> usize {
         self.data
-            .lock()
-            .unwrap()
+            .lock_peek()
             .rows
             .iter()
             .filter(|r| is_waiting(r))

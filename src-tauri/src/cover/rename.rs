@@ -8,11 +8,8 @@
     unsafe_code,
     reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4"
 )]
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 
+use crate::app::lock::LockExt;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -232,17 +229,16 @@ pub fn move_no_replace(old: &Path, new: &Path) -> Result<(), RenameProblem> {
 #[tauri::command]
 pub fn check_rename(
     lib: State<'_, Arc<LibraryStore>>,
-    id: String,
-    stem: String,
+    id: &str,
+    stem: &str,
 ) -> Option<RenameProblem> {
     let path = lib
         .movies
-        .lock()
-        .unwrap()
+        .lock_peek()
         .iter()
         .find(|m| m.id == id)
         .map(|m| PathBuf::from(&m.path))?;
-    check_name(&path, &stem).err()
+    check_name(&path, stem).err()
 }
 
 /// ระหว่างเปลี่ยนชื่อ ห้ามเริ่มอ่านโฟลเดอร์ (ผลอ่านโฟลเดอร์จะเขียนทับคลังด้วยชื่อเก่า) · หลุดขอบเขตแล้วปลดเอง
@@ -261,8 +257,8 @@ pub fn rename_in_library(
 ) -> Result<(Movie, bool), RenameProblem> {
     let Some(m) = lib
         .movies
-        .lock()
-        .unwrap()
+        .lock_strict()
+        .map_err(|e| problem("other", e, None))?
         .iter()
         .find(|m| m.id == id)
         .cloned()
@@ -306,8 +302,8 @@ pub fn rename_in_library(
 pub fn rename_movie(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
-    id: String,
-    stem: String,
+    id: &str,
+    stem: &str,
 ) -> Result<Movie, RenameProblem> {
     // ระหว่างยืนยันปกหรือย้ายที่เก็บ เปลี่ยนชื่อแล้วรูปจะออกมาเป็นชื่อเก่า (ผู้ช่วยตรวจขั้น 8)
     if app
@@ -318,12 +314,11 @@ pub fn rename_movie(
     }
     let old_path = lib
         .movies
-        .lock()
-        .unwrap()
+        .lock_peek()
         .iter()
         .find(|m| m.id == id)
         .map(|m| PathBuf::from(&m.path));
-    let res = rename_in_library(&lib, &id, &stem);
+    let res = rename_in_library(&lib, id, stem);
     // คำสั่งอ่านโฟลเดอร์ที่มาระหว่างเปลี่ยนชื่อ (เช่นงานห่อเป็น MKV จบพอดี) สั่งอ่านต่อที่นี่ ทั้งเปลี่ยนชื่อสำเร็จและไม่สำเร็จ (AUDIT ข้อ 51)
     if lib.take_rescan() {
         let _ = crate::app::library::scan_library(app.clone(), app.state::<Arc<LibraryStore>>());
@@ -334,7 +329,7 @@ pub fn rename_movie(
         if !m.linked.is_empty() {
             let new_path = PathBuf::from(&m.path);
             if let Some(up) =
-                lib.update_movie(&id, |x| crate::cover::link::rename_beside(x, &new_path))
+                lib.update_movie(id, |x| crate::cover::link::rename_beside(x, &new_path))
             {
                 m = up;
             }
@@ -349,7 +344,7 @@ pub fn rename_movie(
             if let Ok(r) =
                 crate::grab::names::rename_frames(old, Path::new(&m.path), folder.as_deref(), &mv)
                 && !r.moved.is_empty()
-                && let Some(up) = lib.update_movie(&id, |x| {
+                && let Some(up) = lib.update_movie(id, |x| {
                     crate::grab::names::remap_saved(&mut x.frames_saved, &r.moved)
                 })
             {

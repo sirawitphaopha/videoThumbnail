@@ -44,7 +44,7 @@ pub fn inspect_update(
         db.save()?;
     } else {
         let disp = {
-            let p = s.insp.as_ref().unwrap();
+            let p = s.insp.as_ref().ok_or("ยังไม่ได้เปิดหน้าต่างตรวจบรรทัด")?;
             let n =
                 p.nm.get(li)
                     .cloned()

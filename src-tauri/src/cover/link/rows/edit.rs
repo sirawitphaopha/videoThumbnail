@@ -17,7 +17,7 @@ pub(crate) fn pick_of(d: &Dirs, path: &str) -> Result<Pick, String> {
     }
     let cache = cached_thumbs(&d.thumbs);
     let hit = cache.get(&thumb_key(p));
-    let (mut width, mut height) = hit.map(|h| (h.1, h.2)).unwrap_or_else(|| header_size(p));
+    let (mut width, mut height) = hit.map_or_else(|| header_size(p), |h| (h.1, h.2));
     let mut thumb = hit.map(|h| h.0.to_string_lossy().to_string());
     if width == 0 || thumb.is_none() {
         let (t, w, h) = make_src_thumb(&d.tools, &d.work, &d.thumbs, p)?;
@@ -89,7 +89,7 @@ pub async fn link_pair(
             .map(|p| pick_of(&d, p))
             .collect::<Result<Vec<_>, _>>()?;
         {
-            let mut x = store.data.lock().unwrap();
+            let mut x = store.data.lock_strict()?;
             // แถวยังไม่มีรูปเลย ไม่มีอะไรให้คงไว้ วางตามแนวของรูปแบบเดิม
             let own = x.rows.iter_mut().find(|r| r.id == id && r.has_image());
             match (slot.as_deref(), own, picks.first().cloned()) {
@@ -109,11 +109,11 @@ pub async fn link_pair(
 pub fn link_undo(
     store: State<'_, Arc<LinkStore>>,
     lib: State<'_, Arc<LibraryStore>>,
-    id: String,
+    id: &str,
 ) -> Result<LinkReply, String> {
     store.idle()?;
     {
-        undo_row(&mut store.data.lock().unwrap().rows, &id)?;
+        undo_row(&mut store.data.lock_strict()?.rows, id)?;
     }
     store.save()?;
     Ok(reply(&store, &movies_of(&lib)))
@@ -153,7 +153,7 @@ pub async fn link_set_crop(
         let movies = movies_of(&app.state::<Arc<LibraryStore>>());
         let wide = orient == "wide";
         let base = {
-            let x = store.data.lock().unwrap();
+            let x = store.data.lock_strict()?;
             let r = x.rows.iter().find(|r| r.id == id).ok_or("ไม่เจอแถวนี้")?;
             let (own, other) = if wide {
                 (&r.wide, &r.tall)
@@ -179,7 +179,7 @@ pub async fn link_set_crop(
             .join(format!("crop-{}-{}x{}.jpg", &sha_of(&bytes)[..16], w, h));
         fs::write(&out, &bytes).map_err(|e| e.to_string())?;
         {
-            let mut x = store.data.lock().unwrap();
+            let mut x = store.data.lock_strict()?;
             let r = x.rows.iter_mut().find(|r| r.id == id).ok_or("ไม่เจอแถวนี้")?;
             let format = format.filter(|f| f == "jpg" || f == "png");
             let quality = quality.filter(|q| (1..=100).contains(q));
@@ -213,12 +213,12 @@ pub async fn link_set_crop(
 pub fn link_row_update(
     store: State<'_, Arc<LinkStore>>,
     lib: State<'_, Arc<LibraryStore>>,
-    id: String,
+    id: &str,
     patch: RowPatch,
 ) -> Result<LinkReply, String> {
     store.idle()?;
     {
-        let mut x = store.data.lock().unwrap();
+        let mut x = store.data.lock_strict()?;
         if patch.skip == Some(true) {
             x.rows.retain(|r| r.id != id);
         } else {

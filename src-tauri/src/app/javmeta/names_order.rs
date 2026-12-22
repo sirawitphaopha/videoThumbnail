@@ -98,8 +98,8 @@ pub(crate) fn load(app: &AppHandle) -> Table {
 pub fn jav_actress_set_order(
     app: AppHandle,
     store: State<'_, Arc<JavMetaStore>>,
-    roman: String,
-    kanji: String,
+    roman: &str,
+    kanji: &str,
 ) -> Result<usize, String> {
     let r = roman.split_whitespace().collect::<Vec<_>>().join(" ");
     if r.split(' ').count() != 2 {

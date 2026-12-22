@@ -11,18 +11,20 @@ if (!only || only.some((x) => ["3", "4", "5", "6", "7", "8", "9", "10", "24", "2
 
 const open = (path, t0) =>
   tryInv("mpv_watch_open", {
-    movie: path,
-    t0,
-    subs: [],
-    aid: null,
-    sid: null,
-    x: 0,
-    y: 0,
-    w: 1,
-    h: 1,
-    volume: 0,
-    play: false,
-    prefs: null,
+    req: {
+      movie: path,
+      t0,
+      subs: [],
+      aid: null,
+      sid: null,
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
+      volume: 0,
+      play: false,
+      prefs: null,
+    },
   });
 await item(16, async () => {
   // ตารางเฟรมยังไม่มีตอนเปิด เหมือนเปิดครั้งแรก · เทียบกับการกระโดดแบบตรงเฟรมไปเวลาเดียวกัน

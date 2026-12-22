@@ -137,13 +137,11 @@ pub(crate) fn replace_cover(
             .map_err(|e| ("ตรวจรูปแนบไม่ผ่าน".to_string(), e))?;
         // ปกอีกแนวที่ตั้งใจเก็บไว้ ต้องยังอยู่ (ไฟล์จากที่อื่นอาจมีปกอีกแนวมากกว่าหนึ่งอัน เช่น cover.jpg กับ cover.png · เดิมนับว่าต้องเท่ากับ 1 พอดี ขึ้นแดงทั้งที่แนบสำเร็จ ผู้ช่วยตรวจโค้ดเจอ)
         let other_stem = if land { "cover" } else { "cover_land" };
-        let kept = mkv_attachments(&d.tools, target)
-            .map(|a| {
-                a.iter()
-                    .filter(|x| crate::media::probe::att_stem(&x.0) == other_stem)
-                    .count()
-            })
-            .unwrap_or(0);
+        let kept = mkv_attachments(&d.tools, target).map_or(0, |a| {
+            a.iter()
+                .filter(|x| crate::media::probe::att_stem(&x.0) == other_stem)
+                .count()
+        });
         if (kept >= 1) != keep_other {
             return Err((
                 "ปกอีกแนวในไฟล์ไม่ตรงกับที่ควรเป็น".into(),

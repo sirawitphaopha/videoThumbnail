@@ -9,11 +9,6 @@
 //! ใน NOcrChar.cs ของ Subtitle Edit สัญญา MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ตัวสุ่มเป็น xorshift ใส่เมล็ดได้ ผลซ้ำได้ในเทส (Subtitle Edit ใช้ Random.Shared)
 
-#![allow(
-    dead_code,
-    reason = "ระบบ OCR ตามแผน OCR (BUGS ข้อ 143) บางฟังก์ชันเรียกจากตัวคุมงานกับเทส ยังไม่ได้ต่อเข้าหน้าจอครบทุกตัว (BUGS ข้อ 571.7)"
-)]
-
 use crate::ocr::nocr::{Bmp, NChar, NLine, Pt};
 
 const FG: u8 = 150;
@@ -37,8 +32,7 @@ impl Rng {
         Rng::new(
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(7),
+                .map_or(7, |d| d.as_nanos() as u64),
         )
     }
     pub fn next(&mut self, n: i32) -> i32 {

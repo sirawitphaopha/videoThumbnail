@@ -46,13 +46,12 @@ pub(crate) fn cache_key(path: &Path, ff: u64) -> String {
         .as_ref()
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs());
     let mut h: u64 = 1469598103934665603;
     for b in format!(
         "{}|{}|{}|{ff}",
         path.display(),
-        meta.map(|m| m.len()).unwrap_or(0),
+        meta.map_or(0, |m| m.len()),
         mt
     )
     .bytes()
@@ -129,8 +128,7 @@ pub(crate) fn save_pngs(
         return Ok(());
     }
     let threads = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(2)
+        .map_or(2, std::num::NonZero::get)
         .clamp(1, 4);
     let mut lanes: Vec<Vec<(PathBuf, image::RgbaImage)>> =
         (0..threads).map(|_| Vec::new()).collect();
@@ -210,7 +208,7 @@ pub fn images_with(
     let cached = || -> Option<Vec<SubImg>> {
         let mut v =
             serde_json::from_str::<Vec<SubImg>>(&std::fs::read_to_string(&idx).ok()?).ok()?;
-        for i in v.iter_mut() {
+        for i in &mut v {
             i.file = dir.join(format!("c{:06}.png", i.n));
         }
         Some(v)
@@ -382,7 +380,7 @@ pub(crate) fn images_by_render(
         });
     }
     // ภาพสุดท้ายที่ไม่มีภาพว่างตามมา หรือเวลาจบห่างเกิน 60 วินาที (ภาพปิดท้ายไฟล์) ไม่รู้เวลาจบ
-    for i in out.iter_mut() {
+    for i in &mut out {
         if let Some(e) = i.end {
             if e - i.start > 60.0 || e < i.start {
                 i.end = None;

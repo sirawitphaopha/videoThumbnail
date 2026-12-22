@@ -229,7 +229,8 @@ check(
 // ปุ่มทุกปุ่มในแผงข้อมูลนักแสดงมีไอคอน (BUGS ข้อ 584.48 พี่กัน "อันไหนควรมี icon ควรใส่")
 const noIcon = await p.evaluate(() =>
   [...document.querySelectorAll("[data-jav-actress-detail] button")]
-    .filter((b) => b.offsetParent && !b.querySelector("svg"))
+    // ป้ายค่ายกดกรองได้ เป็นป้ายไม่ใช่ปุ่ม (BUGS ข้อ 922)
+    .filter((b) => b.offsetParent && !b.matches(".javchip") && !b.querySelector("svg"))
     .map((b) => b.textContent.trim() || b.getAttribute("aria-label")),
 );
 check("584.48 ปุ่มทุกปุ่มในแผงข้อมูลนักแสดงมีไอคอน", noIcon.length === 0, noIcon);

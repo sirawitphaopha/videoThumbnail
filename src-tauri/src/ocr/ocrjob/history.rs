@@ -22,25 +22,18 @@ impl Session {
                 .own
                 .as_ref()
                 .filter(|o| o.0 == t.db)
-                .map(|o| o.1.chars.contains(c) || o.1.expanded.contains(c))
-                .unwrap_or(true),
+                .is_none_or(|o| o.1.chars.contains(c) || o.1.expanded.contains(c)),
             (HistKey::N(c), _) => self
                 .nocr
                 .as_ref()
                 .filter(|o| o.0 == t.db)
-                .map(|o| o.1.chars.contains(c) || o.1.expanded.contains(c))
-                .unwrap_or(true),
-            (HistKey::B(k), _) => self
-                .bin
-                .as_ref()
-                .filter(|o| o.0 == t.db)
-                .map(|o| {
-                    o.1.images
-                        .iter()
-                        .chain(&o.1.expanded)
-                        .any(|b| b.key() == *k)
-                })
-                .unwrap_or(true),
+                .is_none_or(|o| o.1.chars.contains(c) || o.1.expanded.contains(c)),
+            (HistKey::B(k), _) => self.bin.as_ref().filter(|o| o.0 == t.db).is_none_or(|o| {
+                o.1.images
+                    .iter()
+                    .chain(&o.1.expanded)
+                    .any(|b| b.key() == *k)
+            }),
             (HistKey::None, _) => true,
         }
     }
@@ -153,14 +146,9 @@ pub fn history_delete(s: &mut Session, k: usize) -> Result<(), String> {
 
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)
 #[tauri::command(async)]
-pub fn ocr_history_update(k: usize, text: String, italic: bool) -> Result<(), String> {
+pub fn ocr_history_update(k: usize, text: &str, italic: bool) -> Result<(), String> {
     let mut g = session();
-    history_update(
-        g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?,
-        k,
-        &text,
-        italic,
-    )
+    history_update(g.as_mut().ok_or("ยังไม่ได้เปิดซับรูปในหน้า OCR")?, k, text, italic)
 }
 
 // รันนอกเธรดหลักของหน้าต่าง · คำสั่งนี้รอล็อกของงานอ่านได้ระหว่างอ่านภาพ บนเธรดหลักหน้าต่างค้าง (ผู้ช่วยตรวจทาน R5)

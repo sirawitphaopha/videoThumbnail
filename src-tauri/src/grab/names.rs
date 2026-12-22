@@ -49,7 +49,7 @@ pub fn clashes_now(settings: &SettingsStore, lib: &LibraryStore, movie: &Path) -
 pub fn grab_clash(
     settings: State<'_, SettingsStore>,
     lib: State<'_, Arc<LibraryStore>>,
-    movie: String,
+    movie: &str,
 ) -> Vec<String> {
     clashes_now(&settings, &lib, Path::new(&movie))
 }
@@ -97,7 +97,7 @@ pub fn rename_frames(
             std::fs::create_dir_all(p).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
         }
         if mv(&old_dir, &new_dir).is_ok() {
-            at = new_dir.clone();
+            at.clone_from(&new_dir);
         }
     }
     let names: Vec<String> = std::fs::read_dir(&at)

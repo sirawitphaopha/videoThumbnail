@@ -1,7 +1,8 @@
 /* สถานะกลางของข้อมูลหนังผู้ใหญ่ (AppData/jav_meta.json) ใช้ร่วมกันระหว่างชั้นวาง แผงรายละเอียด และหน้าต่างแก้ข้อมูล */
 import { useEffect, useState } from "react";
 import { javApi, pickSave, type Actress, type JavMeta } from "./api";
-import { aliasKey, canonActress, romajiOf, setAliasMeta } from "./actressAlias";
+import { aliasKey, canonActress, romajiOf, setAliasMeta, setAliasProfiles } from "./actressAlias";
+import { PROFILES_CHANGED } from "./actressProfiles";
 // ส่งต่อให้ตัวตรวจตั้งตัวสะกดผ่านไฟล์เดียวกับที่ actressLabel ใช้ (ระบบจำลองโหลดไฟล์ที่เพิ่งแก้เป็นสองชุดได้)
 export { setRomajiStyle } from "./actressAlias";
 
@@ -21,11 +22,25 @@ export async function reloadJavMeta() {
   await ensureLoaded();
 }
 
+/** ประวัติที่ดึงไว้ ตัวรวมชื่อใช้รายชื่ออื่นรวมคนที่เปลี่ยนชื่อ อ่านไม่ได้ก็ใช้ชุดเดิม (BUGS ข้อ 985.1) */
+const readProfiles = () =>
+  javApi
+    .actressProfiles()
+    .then(setAliasProfiles)
+    .catch(() => {});
+let listening = false;
+function listenProfiles() {
+  if (listening) return;
+  listening = true;
+  window.addEventListener(PROFILES_CHANGED, () => void readProfiles().then(notify));
+}
+
 async function ensureLoaded() {
   if (loaded) return;
   loaded = true;
+  listenProfiles();
   try {
-    const list = await javApi.list();
+    const [list] = await Promise.all([javApi.list(), readProfiles()]);
     const next: State = {};
     for (const m of list) next[m.movieId] = m;
     state = next;

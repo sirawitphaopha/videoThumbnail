@@ -63,22 +63,22 @@ pub fn wrap_one(text: &str, engine: Option<ThaiEngine>, max: usize, sep: &str) -
 
 /// แบ่งบรรทัดยาวทีละหลายบรรทัด คืนข้อความใหม่เรียงตามที่ส่งมา · engine "kham" "nlpo3" หรือว่าง
 #[tauri::command]
-pub fn thai_wrap(texts: Vec<String>, engine: String, max: usize, sep: String) -> Vec<String> {
-    let e = ThaiEngine::from_cfg(&engine);
+pub fn thai_wrap(texts: Vec<String>, engine: &str, max: usize, sep: &str) -> Vec<String> {
+    let e = ThaiEngine::from_cfg(engine);
     texts
-        .iter()
-        .map(|t| wrap_one(t, e, max.max(10), &sep))
+        .into_iter()
+        .map(|t| wrap_one(&t, e, max.max(10), sep))
         .collect()
 }
 
 /// คำไทยในข้อความที่ไม่อยู่ในรายการคำ ไม่ซ้ำ เรียงตามที่เจอ · ไม่เลือกตัวตัดคำคืนว่าง
 #[tauri::command]
 /// คำไทยที่ผู้ใช้เพิ่มไว้ (ไฟล์ th*_user.xml ทั้งคำและชื่อ) นับว่ารู้จัก (BUGS ข้อ 242.6)
-pub fn thai_check(app: tauri::AppHandle, text: String, engine: String) -> Vec<String> {
+pub fn thai_check(app: tauri::AppHandle, text: &str, engine: &str) -> Vec<String> {
     let user = crate::ocr::ocrjob::Dirs::of(&app)
         .map(|d| crate::ocr::userdict::thai_entries(&d.user.join("dict")))
         .unwrap_or_default();
-    check_with(&text, &engine, &user)
+    check_with(text, engine, &user)
 }
 
 /// ตัวตรวจจริง แยกจากคำสั่งให้เทสได้ · คำของผู้ใช้ที่อยู่ในข้อความถูกตัดออกก่อนตัดคำ

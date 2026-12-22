@@ -40,13 +40,11 @@ impl Lab {
         load_strict(&self.at.root).unwrap()
     }
     fn images(&self) -> usize {
-        fs::read_dir(&self.at.root)
-            .map(|d| {
-                d.flatten()
-                    .filter(|e| e.path().extension().is_some_and(|x| x == "jpg"))
-                    .count()
-            })
-            .unwrap_or(0)
+        fs::read_dir(&self.at.root).map_or(0, |d| {
+            d.flatten()
+                .filter(|e| e.path().extension().is_some_and(|x| x == "jpg"))
+                .count()
+        })
     }
 }
 

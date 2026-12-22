@@ -79,7 +79,10 @@ fn finds_folder_fonts_first_then_windows() {
 #[test]
 fn reads_bold_italic_wants_from_styles_and_tags() {
     let ass = "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic\nStyle: Default,Tahoma,48,&H0,&H0,&H0,&H0,0,0\nStyle: Title,Georgia,60,&H0,&H0,&H0,&H0,-1,0\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\i1}เอียง{\\i0\\b1}หนา{\\b0\\blur2}ปกติ\nDialogue: 0,0:00:03.00,0:00:04.00,Title,,0,0,0,,{\\fnComic Sans MS\\b0}ป้าย{\\r}ชื่อเรื่อง\n";
-    let got: Vec<String> = ass_font_wants(ass).iter().map(|w| w.label()).collect();
+    let got: Vec<String> = ass_font_wants(ass)
+        .iter()
+        .map(super::FontWant::label)
+        .collect();
     assert_eq!(
         got,
         [

@@ -138,13 +138,10 @@ pub fn replace_with(partial: &Path, target: &Path) -> Result<(), String> {
 pub fn replace_often(partial: &Path, target: &Path) -> Result<(), String> {
     static DONE: std::sync::Mutex<Option<std::collections::HashSet<PathBuf>>> =
         std::sync::Mutex::new(None);
-    let first = DONE
-        .lock()
-        .map(|mut g| {
-            g.get_or_insert_with(Default::default)
-                .insert(target.to_path_buf())
-        })
-        .unwrap_or(true);
+    let first = DONE.lock().map_or(true, |mut g| {
+        g.get_or_insert_with(Default::default)
+            .insert(target.to_path_buf())
+    });
     if first || !target.exists() {
         return replace_with(partial, target);
     }
@@ -171,10 +168,6 @@ pub enum Run {
 }
 
 /// เรียกเครื่องมือ อ่านทีละบรรทัดจากช่องผลปกติ · กดหยุดแล้วฆ่าเครื่องมือทันที · อ่านช่องข้อผิดพลาดพร้อมกันไม่ให้ท่อเต็ม
-#[allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละจุด BUGS ข้อ 195.4"
-)]
 pub fn run_live(
     tools: &Path,
     name: &str,
@@ -189,8 +182,8 @@ pub fn run_live(
         .spawn()
         .map_err(|e| format!("เรียก {name} ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
-    let out = child.stdout.take().unwrap();
-    let mut err = child.stderr.take().unwrap();
+    let out = child.stdout.take().ok_or("อ่านผลของเครื่องมือไม่ได้")?;
+    let mut err = child.stderr.take().ok_or("อ่านผลของเครื่องมือไม่ได้")?;
     let (tx, rx) = mpsc::channel::<String>();
     let reader = std::thread::spawn(move || {
         for line in BufReader::new(out).split(b'\n').flatten() {
@@ -254,7 +247,7 @@ pub fn scopeguard(p: PathBuf) -> TempFile {
 /// SHA-256 ทั้งไฟล์ อ่านทีละ 4 MB บอกความคืบหน้า
 pub fn sha256_file(p: &Path, on: &dyn Fn(f64)) -> Result<String, String> {
     let mut f = std::fs::File::open(p).map_err(|e| e.to_string())?;
-    let total = f.metadata().map(|m| m.len()).unwrap_or(0).max(1);
+    let total = f.metadata().map_or(0, |m| m.len()).max(1);
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 4 << 20];
     let mut done = 0u64;

@@ -129,7 +129,7 @@ pub async fn poster_folder_images(
             let key = format!(
                 "{}|{}|{:?}",
                 p.display(),
-                md.as_ref().map(|m| m.len()).unwrap_or(0),
+                md.as_ref().map_or(0, std::fs::Metadata::len),
                 md.and_then(|m| m.modified().ok())
             );
             if let Some(hit) = st.thumbs.lock_or_recover().get(&key) {

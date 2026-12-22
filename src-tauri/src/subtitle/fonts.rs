@@ -125,7 +125,7 @@ pub fn ass_font_wants(text: &str) -> Vec<FontWant> {
                 val.splitn(scols.len(), ',').collect()
             };
             let at = |k: &str, d: usize| scols.iter().position(|c| c == k).unwrap_or(d);
-            let get = |i: usize| parts.get(i).map(|x| x.trim()).unwrap_or("");
+            let get = |i: usize| parts.get(i).map_or("", |x| x.trim());
             let (name, font) = (
                 get(at("name", 0)).to_string(),
                 get(at("fontname", 1)).to_string(),
@@ -145,7 +145,7 @@ pub fn ass_font_wants(text: &str) -> Vec<FontWant> {
             let n = if ecols.is_empty() { 10 } else { ecols.len() };
             let parts: Vec<&str> = val.splitn(n, ',').collect();
             let si = ecols.iter().position(|c| c == "style").unwrap_or(3);
-            let st = parts.get(si).map(|x| x.trim()).unwrap_or("");
+            let st = parts.get(si).map_or("", |x| x.trim());
             let base = styles
                 .iter()
                 .find(|s| s.0.eq_ignore_ascii_case(st))
@@ -179,7 +179,7 @@ pub fn ass_font_wants(text: &str) -> Vec<FontWant> {
                     {
                         i = if v.is_empty() { base.3 } else { v == "1" };
                     } else if tag == "r" || (tag.starts_with('r') && !tag.starts_with("rnd")) {
-                        font = base.1.clone();
+                        font.clone_from(&base.1);
                         b = base.2;
                         i = base.3;
                     }
@@ -244,7 +244,7 @@ pub struct FontHit {
 fn norm(s: &str) -> String {
     s.chars()
         .filter(|c| !matches!(c, ' ' | '-' | '_'))
-        .flat_map(|c| c.to_lowercase())
+        .flat_map(char::to_lowercase)
         .collect()
 }
 
@@ -344,8 +344,7 @@ pub fn find_styled(sub: &Path, wanted: &[FontWant]) -> Vec<FontHit> {
             },
             size: hit
                 .and_then(|((p, _), _)| std::fs::metadata(p).ok())
-                .map(|m| m.len())
-                .unwrap_or(0),
+                .map_or(0, |m| m.len()),
             file,
             from: hit.map(|(_, f)| f.to_string()).unwrap_or_default(),
         });

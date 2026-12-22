@@ -7,10 +7,6 @@
 //! ตำแหน่งแบบ ASS แปลจาก OcrAssaAlignment.cs ของ Subtitle Edit (MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson
 //! and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs) · ภาพสูงที่มีหลายก้อนห่างกันแยกตำแหน่งทีละบรรทัดในขั้น 2 ที่มีตัวแบ่งบรรทัดแล้ว
 //! อ่านอย่างเดียว ไม่แตะไฟล์หนังและไฟล์ซับ ภาพที่ได้อยู่ในโฟลเดอร์ทำงานของโปรแกรม
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 
 use crate::app::tools::tools_dir;
 use crate::subtitle::subs::SubImg;
@@ -34,13 +30,6 @@ pub struct OcrSource {
     /// pgs vobsub bdn png other
     pub kind: String,
     pub items: Vec<OcrItem>,
-    /// คู่ไฟล์ .idx .sub ของ VobSub ไว้วาดภาพใหม่ด้วยสีที่เลือก (หน้าต่างสีของ VobSub ขั้น 11)
-    #[serde(skip)]
-    #[allow(
-        dead_code,
-        reason = "ใช้ในหน้าต่างสีของ VobSub แผน OCR ขั้น 11 ยังไม่ได้ทำ (BUGS ข้อ 571.7)"
-    )]
-    pub vobsub: Option<(PathBuf, PathBuf)>,
 }
 
 /// ตำแหน่งบนจอแบบสัมพัทธ์ (0 ซ้ายบน 1 ขวาล่าง) เป็นช่องตาราง 3 × 3 ของ ASS · ตาม GetAssaPositionFromScreen
@@ -90,10 +79,6 @@ pub fn an_of(i: &SubImg) -> u8 {
 /// ภาพสูงไม่เกินหนึ่งในสามของจอ หรือเป็นก้อนเดียว หรือข้อความบรรทัดเดียว คืน None ให้ใช้ an_of ทั้งภาพ
 /// ก้อนแยกกันเมื่อช่องว่างระหว่างบรรทัดเกิน 15% ของความสูงจอ · ข้อความมีจำนวนบรรทัดไม่เท่าภาพ จับคู่บรรทัดแรกกับแรก สุดท้ายกับสุดท้าย
 /// ตาม GetImageLineBlocks กับ DetectFromPlacedImage ของ OcrAssaAlignment.cs ใน Subtitle Edit
-#[allow(
-    dead_code,
-    reason = "ตัวคุมงาน OCR เรียกหลังอ่านข้อความได้ แผน OCR ขั้น 10 ยังไม่ได้ต่อ (BUGS ข้อ 571.7)"
-)]
 pub fn an_lines(img: &image::RgbaImage, i: &SubImg, text_lines: usize) -> Option<Vec<u8>> {
     let (sw, sh) = (i.canvas[0] as f64, i.canvas[1] as f64);
     if sw <= 0.0 || sh <= 0.0 || text_lines < 2 || img.height() as f64 / sh <= 0.33 {
@@ -193,20 +178,9 @@ pub fn open(
     }
     let kind = kind_of(tools, path, ff);
     let imgs = crate::subtitle::subs::images_with(tools, work, path, ff, on)?;
-    // คู่ไฟล์ของ VobSub · เปิดไฟล์ .idx ตรงใช้คู่เดิม · ซับในหนังใช้คู่ที่ดึงไว้ในโฟลเดอร์ของผลถอด
-    let vobsub = if kind == "vobsub" {
-        crate::subtitle::vobsub::pair_of(path).or_else(|| {
-            let dir = imgs.first()?.file.parent()?.to_path_buf();
-            let (i, s) = (dir.join("track.idx"), dir.join("track.sub"));
-            (i.is_file() && s.is_file()).then_some((i, s))
-        })
-    } else {
-        None
-    };
     Ok(OcrSource {
         kind: kind.into(),
         items: items_of(imgs),
-        vobsub,
     })
 }
 
@@ -236,13 +210,14 @@ pub fn from_bdn(work: &Path, xml: &Path) -> Result<OcrSource, String> {
                 parts.push((*x, *y, i.to_rgba8()));
             }
         }
-        if parts.is_empty() {
+        let (Some(x0), Some(y0), Some(x1), Some(y1)) = (
+            parts.iter().map(|p| p.0).min(),
+            parts.iter().map(|p| p.1).min(),
+            parts.iter().map(|p| p.0 + p.2.width()).max(),
+            parts.iter().map(|p| p.1 + p.2.height()).max(),
+        ) else {
             continue;
-        }
-        let x0 = parts.iter().map(|p| p.0).min().unwrap();
-        let y0 = parts.iter().map(|p| p.1).min().unwrap();
-        let x1 = parts.iter().map(|p| p.0 + p.2.width()).max().unwrap();
-        let y1 = parts.iter().map(|p| p.1 + p.2.height()).max().unwrap();
+        };
         let mut img = image::RgbaImage::new(x1 - x0, y1 - y0);
         for (x, y, p) in &parts {
             image::imageops::overlay(&mut img, p, (*x - x0) as i64, (*y - y0) as i64);
@@ -276,7 +251,6 @@ pub fn from_bdn(work: &Path, xml: &Path) -> Result<OcrSource, String> {
     Ok(OcrSource {
         kind: "bdn".into(),
         items: items_of(out),
-        vobsub: None,
     })
 }
 
@@ -359,7 +333,6 @@ pub fn from_pngs(work: &Path, files: &[PathBuf]) -> Result<OcrSource, String> {
     Ok(OcrSource {
         kind: "png".into(),
         items: items_of(out),
-        vobsub: None,
     })
 }
 

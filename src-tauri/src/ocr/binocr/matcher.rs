@@ -1,9 +1,5 @@
 //! ตัวจับคู่ภาพกับฐาน binary เทียบความต่าง หาภาพที่ใกล้สุด ตัวพิมพ์เล็กใหญ่
 //! แยกจาก binocr/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 // ---------------------------------------------------------------- ตัวจับคู่
@@ -71,19 +67,18 @@ impl Matcher {
         bob.x = item.x;
         bob.y = item.top;
         let mut follow: HashMap<usize, BBmp> = HashMap::new();
-        let mut following = |i: usize| -> BBmp {
-            follow
-                .entry(i)
-                .or_insert_with(|| BBmp::from_bmp(list[idx + i + 1].bmp.as_ref().unwrap()))
-                .clone()
+        // ชิ้นถัดไปลำดับที่ i ภาพเดิมกับภาพแบบในฐาน ไม่มีชิ้นหรือชิ้นไม่ใช่ภาพได้ None
+        let mut following = |i: usize| {
+            let raw = list.get(idx + i + 1)?.bmp.as_ref()?;
+            let b = follow.entry(i).or_insert_with(|| BBmp::from_bmp(raw));
+            Some((raw, b.clone()))
         };
-        let has_next = |i: usize| idx + i + 1 < list.len() && list[idx + i + 1].bmp.is_some();
         // ตัวขยายจับตรงพอดี
         for b in &db.expanded {
             if bob.hash == b.hash && bob.w == b.w && bob.h == b.h && bob.colored == b.colored {
                 let mut ok = false;
                 for (i, s) in b.expanded.iter().enumerate() {
-                    if has_next(i) && s.hash == following(i).hash {
+                    if following(i).is_some_and(|(_, nb)| s.hash == nb.hash) {
                         ok = true;
                     } else {
                         ok = false;
@@ -104,15 +99,12 @@ impl Matcher {
             {
                 let mut ok = false;
                 for (i, s) in b.expanded.iter().enumerate() {
-                    if !has_next(i) {
+                    let Some((raw, nb)) = following(i) else {
                         ok = false;
                         break;
-                    }
-                    let nb = following(i);
+                    };
                     if s.hash == nb.hash
-                        || ((s.y - nb.y).abs() < 6
-                            && dif_pct(s, &nb, list[idx + i + 1].bmp.as_ref().unwrap(), max_err)
-                                <= max_err)
+                        || ((s.y - nb.y).abs() < 6 && dif_pct(s, &nb, raw, max_err) <= max_err)
                     {
                         ok = true;
                     } else {

@@ -80,12 +80,12 @@ pub(crate) fn root(app: &AppHandle) -> Result<PathBuf, String> {
 /// รายการปกเดิมของไฟล์นี้ ใหม่สุดก่อน
 /// ทำนอกเธรดหน้าจอ อ่านขนาดรูปทุกใบ (BUGS ข้อ 601.5 · เดิมคลิกขวาแล้วหน้าต่างหน่วง)
 #[tauri::command(async)]
-pub fn poster_old_covers(app: AppHandle, path: String) -> Result<Vec<OldCoverInfo>, String> {
+pub fn poster_old_covers(app: AppHandle, path: &str) -> Result<Vec<OldCoverInfo>, String> {
     let root = root(&app)?;
-    let movie = movie_id(&app, &path);
+    let movie = movie_id(&app, path);
     let mut list: Vec<OldCover> = load_strict(&root)?
         .into_iter()
-        .filter(|x| belongs(x, &path, movie.as_deref()) && root.join(&x.file).exists())
+        .filter(|x| belongs(x, path, movie.as_deref()) && root.join(&x.file).exists())
         .collect();
     list.sort_by_key(|x| std::cmp::Reverse(x.at));
     Ok(list
@@ -211,8 +211,7 @@ pub fn poster_old_cover_groups(app: AppHandle) -> Result<Vec<OldCoverGroup>, Str
                 .unwrap_or_default();
             let name = Path::new(&path)
                 .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| path.clone());
+                .map_or_else(|| path.clone(), |n| n.to_string_lossy().to_string());
             let g = OldCoverGroup {
                 key,
                 state: group_state(&path, &|p| p.exists()),
@@ -222,7 +221,7 @@ pub fn poster_old_cover_groups(app: AppHandle) -> Result<Vec<OldCoverGroup>, Str
                 thumb: newest.map(|n| root.join(&n.file).to_string_lossy().to_string()),
                 path,
             };
-            (newest.map(|n| n.at).unwrap_or(0), g)
+            (newest.map_or(0, |n| n.at), g)
         })
         .collect();
     out.sort_by_key(|x| std::cmp::Reverse(x.0));
@@ -234,6 +233,7 @@ pub fn poster_old_cover_groups(app: AppHandle) -> Result<Vec<OldCoverGroup>, Str
 pub fn poster_old_cover_trash(app: AppHandle, keys: Vec<String>) -> Result<usize, String> {
     let root = root(&app)?;
     let list = load_strict(&root)?;
+    let keys: std::collections::HashSet<String> = keys.into_iter().collect();
     let (gone, keep): (Vec<OldCover>, Vec<OldCover>) =
         list.into_iter().partition(|x| keys.contains(&group_key(x)));
     if gone.is_empty() {

@@ -321,7 +321,7 @@ pub fn add_file(
         None
     };
     let mut si = 0;
-    for t in tracks.iter_mut() {
+    for t in &mut tracks {
         t.delay = delay.unwrap_or(0);
         if t.lang == "und"
             && let Some(l) = lang
@@ -331,7 +331,7 @@ pub fn add_file(
         t.default = false;
         t.forced = false;
         if t.kind == "subtitle" {
-            t.charset = charset.clone();
+            t.charset.clone_from(&charset);
             if t.frames.is_none() {
                 t.frames = packets.as_ref().and_then(|v| v.get(si).copied());
             }

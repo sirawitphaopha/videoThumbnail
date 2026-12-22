@@ -1,9 +1,5 @@
 //! ไฟล์โมเดล PaddleOCR หาที่อยู่โมเดลตามภาษากับขนาด ตั้งค่า onnxruntime และเปิดโมเดล
 //! แยกจาก paddle.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R2 (BUGS ข้อ 977.2) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 /// ขนาดโมเดลของ PP-OCRv6 (คำเคาะ ㉒ ค่าตั้งต้น small)
@@ -54,12 +50,15 @@ pub fn rec_dir(paddle: &Path, lang: &str, size: &str) -> PathBuf {
             .map(|(_, d)| resolve(paddle, &format!("{d}_PP-OCRv5_mobile_rec")))
     };
     match lang.as_str() {
-        "th" | "tha" => v5("th").unwrap(),
-        "en5" => v5("en").unwrap(),
         "ja" | "jpn" | "zh" | "chi" | "en" | "eng" | "" => {
             paddle.join(format!("PP-OCRv6_{size}_rec"))
         }
-        l => v5(l).unwrap_or_else(|| paddle.join(format!("PP-OCRv6_{size}_rec"))),
+        l => v5(match l {
+            "tha" => "th",
+            "en5" => "en",
+            l => l,
+        })
+        .unwrap_or_else(|| paddle.join(format!("PP-OCRv6_{size}_rec"))),
     }
 }
 

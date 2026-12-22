@@ -61,7 +61,7 @@ const checks = [
   [
     "ชื่อตรง ชื่อเก่า หรือแค่ลำดับสลับ ติ๊กไว้ให้ก่อน ที่เหลือไม่ติ๊ก (ข้อ 584.185 584.189)",
     /const SURE: NameVerdict\[\] = \["ok", "alias", "swapped"\]/.test(ui) &&
-      /pick: SURE\.includes\(v\)/.test(ui) &&
+      /pick: !!url \|\| SURE\.includes\(v\)/.test(ui) &&
       /aliasRomans\(s\.profile\)/.test(ui),
   ],
   [
@@ -225,14 +225,14 @@ const checks = [
   ],
   [
     "ติ๊กช่องในหน้าต่างดูทั้งหมดแล้วมีผลตอนบันทึก บันทึกเฉพาะช่องที่ติ๊ก ไม่ติ๊กรูปไม่เก็บรูป แถวบอกจำนวนช่อง (ข้อ 584.234.2)",
-    /useEffect\(\(\) => \{ if \(got && view\) onPick\.current\?\.\(\{ keys: \[\.\.\.on\], photo: photoOn \}\); \}, \[on, photoOn, got, view\]\)/.test(
+    /if \(got && view\) onPick\.current\?\.\(\{ keys: \[\.\.\.on\], photo: photoOn \}\);\s*\}, \[on, photoOn, got, view\]\)/.test(
       rev,
     ) &&
       /mergePicked\(saved\[key\], r\.profile, new Set\(r\.keys\)\)/.test(ui) &&
       /r\.profile\.photo && r\.photo !== false/.test(ui) &&
       /data-jav-prof-keys>บันทึก \{r\.keys\.length\} ช่อง/.test(ui) &&
       /EMPTY: Partial<Row> = \{ keys: undefined, photo: undefined/.test(ui) &&
-      /\{ \.\.\.EMPTY, state: "run" \}/.test(ui),
+      /\{ \.\.\.EMPTY, \.\.\.keep, state: "run" \}/.test(ui),
   ],
   [
     "แผงประวัติมีปุ่มลบข้อมูลข้างดึงใหม่ มีไอคอน ถามก่อนลบ ปุ่มลบสีแดงอยู่ซ้าย ลบเฉพาะประวัติ รูปไม่แตะ (ข้อ 584.235)",
@@ -285,7 +285,7 @@ const checks = [
       /\.sh-broken \{/.test(css) &&
       /\.sh-dot\.sh-broken \{/.test(css) &&
       /hires && !quick && !probe && !prio\.contains_key\("cover"\)/.test(rd("src-tauri/src/app/javmeta/fetch.rs")) &&
-      /if !browser::is_open\(&app\) \{\s*return Ok\(Some\(RegionPick \{ cancel: true/.test(
+      /if !browser::is_open\(&app\) \{\s*return Ok\(Some\(RegionPick \{\s*cancel: true/.test(
         rd("src-tauri/src/app/javmeta/webview.rs"),
       ) &&
       /let is_ascii = super::names_split::fold_macrons\(&name\)\.is_ascii\(\);/.test(
@@ -316,7 +316,7 @@ const checks = [
     "ปุ่มดึงใหม่เฉพาะคนนั้นกับลบข้อมูลที่อ่านได้ มีไอคอน กำลังดึงกดไม่ได้บอกเหตุผล (ข้อ 584.204)",
     /<IcRefresh size=\{12\} \/>ดึงใหม่/.test(ui) &&
       /<IbTrash size=\{12\} \/>ลบข้อมูล/.test(ui) &&
-      /onRefetch=\{\(\) => \{ if \(!running\) void run\(i\); \}\}/.test(ui) &&
+      /onRefetch=\{\(\) => \{\s*if \(!running\) void run\(i, r\.chosen\);\s*\}\}/.test(ui) &&
       /"กำลังดึงคนอื่นอยู่ รอให้เสร็จก่อน"/.test(ui),
   ],
   [
@@ -340,8 +340,8 @@ const checks = [
   ],
   [
     "ดึงรวมกับดึงคนเดียวใช้ขั้นตอนตัวกลางเดียวกัน (ข้อ 584.210)",
-    /const s = await readProfile\(r\.want, r\.name, at, scan\);/.test(ui) &&
-      /await readProfile\(want, name, \{ i: 1, n: 1 \}\)/.test(one) &&
+    /const s = await readProfile\(r\.want, r\.name, at, scan, url, r\.old\);/.test(ui) &&
+      /await readProfile\(want, name, \{ i: 1, n: 1 \}, sendScan, undefined, old\)/.test(one) &&
       /want = namesOf\(p\.name, p\.javMap\)\[0\] \?\? p\.name;/.test(one) &&
       /javApi\.webScanFx\(true/.test(pf) &&
       /s\.kind === "hop"/.test(pf) &&

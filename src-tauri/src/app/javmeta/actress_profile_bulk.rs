@@ -154,8 +154,8 @@ pub(crate) fn scan_fx_js(on: bool, label: &str) -> String {
 
 /// ใส่หรือถอดชั้นสแกนบนหน้าเว็บ ไม่รอผล หน้าต่างเว็บยังไม่เปิดก็ไม่เป็นไร
 #[tauri::command]
-pub fn jav_web_scan_fx(app: AppHandle, on: bool, label: String) {
+pub fn jav_web_scan_fx(app: AppHandle, on: bool, label: &str) {
     if let Some(w) = super::browser::active(&app) {
-        let _ = w.eval(scan_fx_js(on, &label));
+        let _ = w.eval(scan_fx_js(on, label));
     }
 }

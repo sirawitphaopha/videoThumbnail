@@ -69,7 +69,7 @@ fn to_srgb(img: &mut RgbImage, icc: &[u8]) -> bool {
 }
 
 /// รูปมีพื้นโปร่ง วางบนพื้นขาว (JPG เก็บพื้นโปร่งไม่ได้)
-fn flatten(img: DynamicImage) -> RgbImage {
+fn flatten(img: &DynamicImage) -> RgbImage {
     if !img.color().has_alpha() {
         return img.to_rgb8();
     }
@@ -116,8 +116,8 @@ fn decode_native(path: &Path) -> Result<Decoded, String> {
     let mut img =
         DynamicImage::from_decoder(dec).map_err(|e| format!("รูปนี้อ่านไม่ได้ ไฟล์อาจเสีย: {e}"))?;
     img.apply_orientation(orientation);
-    let mut rgb = flatten(img);
-    let icc_converted = icc.map(|p| to_srgb(&mut rgb, &p)).unwrap_or(false);
+    let mut rgb = flatten(&img);
+    let icc_converted = icc.is_some_and(|p| to_srgb(&mut rgb, &p));
     Ok(Decoded {
         img: rgb,
         exif_orientation: orientation_code(orientation),
@@ -174,7 +174,7 @@ fn decode_ffmpeg(
         }
         let img = image::open(&png).map_err(|e| format!("อ่านรูปที่ถอดแล้วไม่ได้: {e}"))?;
         let mut rgb = img.to_rgb8();
-        let icc_converted = icc.map(|p| to_srgb(&mut rgb, &p)).unwrap_or(false);
+        let icc_converted = icc.is_some_and(|p| to_srgb(&mut rgb, &p));
         Ok(Decoded {
             img: rgb,
             exif_orientation: 1,
@@ -190,8 +190,7 @@ pub fn unique() -> u64 {
     static N: AtomicU64 = AtomicU64::new(0);
     let t = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_millis() as u64);
     t * 1000 + N.fetch_add(1, Ordering::Relaxed) % 1000
 }
 

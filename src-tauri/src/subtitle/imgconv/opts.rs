@@ -40,6 +40,8 @@ pub struct ImgReq {
     pub move_x_offset: i32,
     /// ตัดภาพบนล่างกี่จุด
     pub crop_y: u32,
+    /// จัดซับชิดล่างให้เส้นฐานเท่ากันหลังแปลง (imgconv/baseline.rs)
+    pub align_base: bool,
     /// เกณฑ์ของ VobSub ปลายทาง · alpha_thr 0 ถึง 255 (ค่าตั้งต้น 80) · lum_low lum_hi 0 คือใช้ค่าของโปรแกรม
     pub alpha_thr: u32,
     pub lum_low: u32,
@@ -81,6 +83,7 @@ impl Default for ImgReq {
             move_x: "none".into(),
             move_x_offset: 0,
             crop_y: 0,
+            align_base: false,
             alpha_thr: 80,
             lum_low: 0,
             lum_hi: 0,

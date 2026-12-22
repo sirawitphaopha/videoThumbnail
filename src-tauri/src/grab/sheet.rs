@@ -138,8 +138,7 @@ pub async fn grab_sheet_save(
         std::fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์เก็บภาพไม่ได้ {e}"))?;
         let stem = movie
             .file_stem()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_else(|| "video".into());
+            .map_or_else(|| "video".into(), |s| s.to_string_lossy().to_string());
         for k in 1..1000 {
             let p = dir.join(sheet_name(&stem, cols, rows, ext, k));
             match write_new(&p, &bytes) {

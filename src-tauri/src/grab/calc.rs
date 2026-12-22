@@ -68,7 +68,7 @@ pub fn sub_tag(lang: &str, k: u32) -> String {
 
 /// เลขเฟรมกับส่วนต่อท้ายจากชื่อไฟล์ที่ตั้งตามแบบนี้ · ชื่อแบบอื่นได้ None
 pub fn parse_frame_tag(name: &str) -> Option<(u32, String)> {
-    let stem = name.rsplit_once('.').map(|x| x.0).unwrap_or(name);
+    let stem = name.rsplit_once('.').map_or(name, |x| x.0);
     let (_, rest) = stem.rsplit_once(" frame ")?;
     let (num, tag) = match rest.split_once(' ') {
         Some((a, b)) => (a, b),
@@ -144,11 +144,11 @@ pub fn is_frames_dir(name: &str) -> bool {
 pub fn save_dir(movie: &Path, folder: Option<&Path>) -> PathBuf {
     let stem = movie
         .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "video".into());
-    let base = folder
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| movie.parent().map(Path::to_path_buf).unwrap_or_default());
+        .map_or_else(|| "video".into(), |s| s.to_string_lossy().to_string());
+    let base = folder.map_or_else(
+        || movie.parent().map(Path::to_path_buf).unwrap_or_default(),
+        Path::to_path_buf,
+    );
     base.join(dir_name(&stem))
 }
 

@@ -1,6 +1,7 @@
 //! ส่งออก PGS ตัวสร้าง SUPer กับตัวสร้าง Subtitle Edit (SeConv)
 //! แยกจาก pgs/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
+use std::fmt::Write as _;
 
 // ---------------------------------------------------------------- ตัวสร้าง SUPer
 
@@ -108,16 +109,31 @@ pub(crate) fn write_bdn(
     let mut x = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<BDN Version=\"0.93\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"BD-03-006-0093b BDN File Format.xsd\">\n  <Description>\n    <Name Title=\"Medikammer\" Content=\"\"/>\n    <Language Code=\"und\"/>\n",
     );
-    x.push_str(&format!(
-        "    <Format VideoFormat=\"{vf}\" FrameRate=\"{rate}\" DropFrame=\"False\"/>\n"
-    ));
+    let _ = writeln!(
+        x,
+        "    <Format VideoFormat=\"{vf}\" FrameRate=\"{rate}\" DropFrame=\"False\"/>"
+    );
     let (first, last) = (
         ev.first().map(|e| tc(e.start)).unwrap_or_default(),
         ev.last().map(|e| tc(e.end)).unwrap_or_default(),
     );
-    x.push_str(&format!("    <Events LastEventOutTC=\"{last}\" FirstEventInTC=\"{first}\" ContentInTC=\"{first}\" ContentOutTC=\"{last}\" NumberofEvents=\"{}\" Type=\"Graphic\"/>\n  </Description>\n  <Events>\n", ev.len()));
+    let _ = writeln!(
+        x,
+        "    <Events LastEventOutTC=\"{last}\" FirstEventInTC=\"{first}\" ContentInTC=\"{first}\" ContentOutTC=\"{last}\" NumberofEvents=\"{}\" Type=\"Graphic\"/>\n  </Description>\n  <Events>",
+        ev.len()
+    );
     for e in ev {
-        x.push_str(&format!("    <Event Forced=\"False\" InTC=\"{}\" OutTC=\"{}\">\n      <Graphic Width=\"{}\" Height=\"{}\" X=\"{}\" Y=\"{}\">{}</Graphic>\n    </Event>\n", tc(e.start), tc(e.end), e.w, e.h, e.x, e.y, e.file));
+        let _ = writeln!(
+            x,
+            "    <Event Forced=\"False\" InTC=\"{}\" OutTC=\"{}\">\n      <Graphic Width=\"{}\" Height=\"{}\" X=\"{}\" Y=\"{}\">{}</Graphic>\n    </Event>",
+            tc(e.start),
+            tc(e.end),
+            e.w,
+            e.h,
+            e.x,
+            e.y,
+            e.file
+        );
     }
     x.push_str("  </Events>\n</BDN>\n");
     let p = dir.join("bdn.xml");
@@ -374,7 +390,7 @@ pub(crate) fn export_super(
             p.title
         });
     }
-    let bytes = std::fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
+    let bytes = std::fs::metadata(&target).map_or(0, |m| m.len());
     Ok(PgsOut {
         path: target.display().to_string(),
         images: ev.len(),

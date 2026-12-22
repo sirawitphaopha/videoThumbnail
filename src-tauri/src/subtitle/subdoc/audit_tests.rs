@@ -9,7 +9,7 @@ fn unknown_event_fields_survive_edit() {
         "Effect", "Text",
     ]
     .iter()
-    .map(|s| s.to_string())
+    .map(ToString::to_string)
     .collect();
     let mut e = formats::parse_event_line(
         "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0012,0034,,สวัสดี",

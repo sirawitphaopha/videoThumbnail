@@ -1,9 +1,5 @@
 //! ไล่หาไฟล์หนังในโฟลเดอร์ อ่านข้อมูลทีละเรื่อง คืนปกที่จำไว้
 //! แยกจาก library/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 use crate::app::lock::LockExt;
 
@@ -229,7 +225,11 @@ pub fn scan_core(
         }
     });
     let mut movies = keep;
-    movies.extend(fresh.into_inner().unwrap());
+    movies.extend(
+        fresh
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
     let present: HashSet<String> = movies.iter().map(|m| m.id.clone()).collect();
     let old_ids: HashSet<String> = existing.iter().map(|m| m.id.clone()).collect();
     // ของที่คลังใหม่ยังชี้อยู่ ห้ามลบ · เลขประจำไฟล์เปลี่ยนแต่เป็นเรื่องเดิม (รวมเสียงเข้าไฟล์ ได้ไฟล์ใหม่ชื่อเดิม) รายการเก่าจะดูเหมือนหนังหาย (ผู้ช่วยตรวจขั้น 8)

@@ -4,10 +4,6 @@
 //! ③ เอกสารให้หน้าแก้ซับ (ASS ขนาดภาพตามจอของซับรูป เก็บตำแหน่ง)
 //! ④ ภาพทุกภาพพร้อมหน้า HTML ค้นคำได้ แปลจาก OcrHtmlExporter.cs
 //! Subtitle Edit · Copyright (c) Nikolaj Olsson · MIT License (ข้อความเต็มใน tools/licenses)
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 
 use crate::app::tools::tools_dir;
 use crate::subtitle::subdoc::{self, Enc, Event, Item, SubDoc};
@@ -211,7 +207,7 @@ pub fn export(tools: &Path, work: &Path, req: &ExpReq, target: &Path) -> Result<
         return Ok(ExpOut {
             path: saved.path,
             lines,
-            bytes: std::fs::metadata(target).map(|m| m.len()).unwrap_or(0),
+            bytes: std::fs::metadata(target).map_or(0, |m| m.len()),
         });
     }
     let dir = work.join(format!("ocrexp-{}", crate::cover::poster_image::unique()));
@@ -219,8 +215,7 @@ pub fn export(tools: &Path, work: &Path, req: &ExpReq, target: &Path) -> Result<
     let input = dir.join("ocr.ass");
     let name = target
         .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "ocr".into());
+        .map_or_else(|| "ocr".into(), |n| n.to_string_lossy().to_string());
     // ผลของ SeConv อยู่ในโฟลเดอร์ทำงานของโปรแกรม (ไดรฟ์ C) ที่เก็บอาจอยู่คนละไดรฟ์ ย้ายข้ามไดรฟ์ไม่ได้
     // จึงลอกเป็นไฟล์ชั่วคราวข้างที่เก็บก่อน แล้วเปลี่ยนชื่อในไดรฟ์เดียวกันแบบไม่ทับ (เจอตอนตรวจขั้น 12 ส่งออก WebVTT ไปไดรฟ์ D)
     let partial = subdoc::partial_of(target);
@@ -260,7 +255,7 @@ pub fn export(tools: &Path, work: &Path, req: &ExpReq, target: &Path) -> Result<
     Ok(ExpOut {
         path: target.display().to_string(),
         lines,
-        bytes: std::fs::metadata(target).map(|m| m.len()).unwrap_or(0),
+        bytes: std::fs::metadata(target).map_or(0, |m| m.len()),
     })
 }
 

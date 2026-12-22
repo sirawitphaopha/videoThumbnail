@@ -224,7 +224,7 @@ await item(2, async () => {
   await p.waitForTimeout(1500);
   const last = await p.evaluate(() => {
     const x = window.__log.filter(([n]) => n === "mpv_watch_open" || n === "mpv_watch_seek").pop();
-    return x[1].t0 ?? x[1].t;
+    return x[1].req?.t0 ?? x[1].t;
   });
   check(2, "สั่งไป 2:00 ระหว่างรอตาราง หนังไปตามที่สั่ง", Math.abs(last - 120) < 1, `คำสั่งสุดท้ายไปที่ ${last} วินาที`);
   const after = await p.evaluate(() => ({

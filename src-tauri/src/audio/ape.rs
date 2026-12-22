@@ -6,10 +6,6 @@
     unsafe_code,
     reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4"
 )]
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 
 use std::ffi::{OsStr, c_char, c_void};
 use std::io::{BufRead, BufReader, Read};
@@ -184,7 +180,7 @@ pub fn run(
     .spawn()
     .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&ff);
-    let err = ff.stderr.take().unwrap();
+    let err = ff.stderr.take().ok_or("อ่านผลของ ffmpeg ไม่ได้")?;
     let (tx, rx) = mpsc::channel::<f64>();
     let reader = std::thread::spawn(move || {
         let mut other = String::new();
@@ -204,7 +200,8 @@ pub fn run(
         }
         other
     });
-    let mut pipe = BufReader::with_capacity(1 << 20, ff.stdout.take().unwrap());
+    let from_ff = ff.stdout.take().ok_or("อ่านผลของ ffmpeg ไม่ได้")?;
+    let mut pipe = BufReader::with_capacity(1 << 20, from_ff);
     let kill = |ff: &mut std::process::Child| {
         let _ = ff.kill();
         let _ = ff.wait();
@@ -216,15 +213,15 @@ pub fn run(
             let msg = reader.join().unwrap_or_default();
             // สาเหตุเป็นประโยคไทยจากข้อความของ ffmpeg (BUGS ข้อ 150)
             let lines = crate::app::tools::tool_lines(&msg);
-            if lines.is_empty() {
+            let Some(last) = lines.last() else {
                 return Ok(Done::Failed(e));
-            }
+            };
             let f = crate::app::tools::explain_fail("ffmpeg", &lines, None);
             // ยังไม่จบงาน คำว่าจบแล้วแต่ไม่ได้ไฟล์ไม่ตรง ใช้ข้อความของ ffmpeg แทน
             let why = if f.why.ends_with("ไม่ได้ไฟล์ออกมา") {
                 format!(
                     "ซึ่งโปรแกรมแปลสาเหตุเป็นภาษาไทยไม่ได้ ({})",
-                    crate::app::tools::short_paths(lines.last().unwrap())
+                    crate::app::tools::short_paths(last)
                 )
             } else {
                 f.why
@@ -258,10 +255,9 @@ pub fn run(
     let w = wide(OsStr::new(&out));
     // บอกขนาดเสียงสูงสุดล่วงหน้าจากความยาว (เผื่อ 15% กับความเร็วเสียงที่ยืดได้ถึงราว 4%) · ไม่รู้ความยาวใช้ -1 (APE_MAX_AUDIO_BYTES_UNKNOWN)
     // หัวไฟล์ SDK บอกว่าแบบไม่รู้ขนาดรับได้ถึง 2 GB (ผู้ช่วยตรวจขั้น 10 ข้อ 27) · -1 ตัวท้ายให้ตัวบีบสร้างหัว WAV เองตอนถอดกลับ
-    let max_bytes: i64 = total_secs
-        .filter(|t| *t > 0.0)
-        .map(|t| (t * 1.15 * rate as f64 * align as f64) as i64 + (16 << 20))
-        .unwrap_or(-1);
+    let max_bytes: i64 = total_secs.filter(|t| *t > 0.0).map_or(-1, |t| {
+        (t * 1.15 * rate as f64 * align as f64) as i64 + (16 << 20)
+    });
     let r = unsafe { (mac.start)(h, w.as_ptr(), &wf, max_bytes, level, std::ptr::null(), -1) };
     if r != 0 {
         destroy(h);

@@ -185,12 +185,8 @@ pub fn user_dict_list(app: tauri::AppHandle) -> Result<Vec<UserDictFile>, String
 }
 
 #[tauri::command]
-pub fn user_dict_remove(
-    app: tauri::AppHandle,
-    file: String,
-    entry: String,
-) -> Result<bool, String> {
-    let r = remove_in(&dir_of(&app)?, &file, &entry)?;
+pub fn user_dict_remove(app: tauri::AppHandle, file: &str, entry: &str) -> Result<bool, String> {
+    let r = remove_in(&dir_of(&app)?, file, entry)?;
     // งาน OCR ที่เปิดอยู่โหลดพจนานุกรมใหม่ (AUDIT-2026-12-12 ข้อ 26)
     crate::ocr::ocrjob::forget_fix();
     Ok(r)
@@ -200,15 +196,15 @@ pub fn user_dict_remove(
 #[tauri::command]
 pub fn user_dict_set(
     app: tauri::AppHandle,
-    file: String,
-    from: String,
-    to: String,
+    file: &str,
+    from: &str,
+    to: &str,
 ) -> Result<(), String> {
     let d = dir_of(&app)?;
     if !from.is_empty() {
-        remove_in(&d, &file, &from)?;
+        remove_in(&d, file, from)?;
     }
-    let r = add_in(&d, &file, &to);
+    let r = add_in(&d, file, to);
     crate::ocr::ocrjob::forget_fix();
     r
 }

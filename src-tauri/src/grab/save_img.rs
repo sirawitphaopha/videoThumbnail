@@ -64,35 +64,22 @@ pub fn overlay_sub(base: &[u8], sub: &[u8], g: OvGeo) -> Result<Vec<u8>, String>
 }
 
 /// ภาพเฟรมแบบ HDR หรือ 10 บิต · ภาพเต็ม 16 bit ไม่แปลงแสง วางซับรูปหรือซับตัวหนังสือแบบแปลงสี แล้วเป็น HEIC 10 bit หรือ PNG 16 บิต (ext png) · คืนไฟล์กับขนาด
-#[allow(
-    clippy::too_many_arguments,
-    reason = "พารามิเตอร์แต่ละตัวเป็นค่าของขั้นตอนนี้โดยตรง รวมเป็นโครงสร้างแล้วอ่านยากกว่าและไม่มีที่อื่นใช้ร่วม (BUGS ข้อ 571.7)"
-)]
 pub(super) fn save_rich(
-    tools: &Path,
-    work: &Path,
-    movie: &Path,
+    one: &One,
     it: &SaveItem,
-    doc: Option<&SubDoc>,
     ov_png: Option<&[u8]>,
-    fonts: Option<&Path>,
-    ow: u32,
-    oh: u32,
-    quality: u8,
-    c: &crate::grab::hdr::ColorInfo,
     ext: &str,
 ) -> Result<(Vec<u8>, u32, u32), String> {
-    let png = crate::grab::hdr::frame_png16(tools, movie, it.ss)?;
+    let c = one.color;
+    let png = crate::grab::hdr::frame_png16(one.tools, one.movie, it.ss)?;
     let mut img = image::load_from_memory(&png)
         .map_err(|e| format!("อ่านภาพเฟรมไม่ได้ {e}"))?
         .to_rgb16();
     let (w, h) = (img.width(), img.height());
-    match (ov_png, it.ov, doc) {
+    match (ov_png, it.ov, one.doc) {
         (Some(sub), Some(g), _) => crate::grab::hdr::overlay16(&mut img, sub, g, c)?,
         (_, _, Some(d)) => {
-            let sub = crate::subtitle::subshot::overlay_png(
-                tools, work, d, fonts, it.t_sub, w, h, ow, oh,
-            )?;
+            let sub = crate::subtitle::subshot::overlay_png(&one.paint(d, it, w, h))?;
             crate::grab::hdr::overlay16(
                 &mut img,
                 &sub,
@@ -116,7 +103,11 @@ pub(super) fn save_rich(
             h,
         ));
     }
-    Ok((crate::grab::hdr::heic_of(tools, &img, quality, c)?, w, h))
+    Ok((
+        crate::grab::hdr::heic_of(one.tools, &img, one.fi.quality, c)?,
+        w,
+        h,
+    ))
 }
 
 /// ต้นข้อความผิดพลาดตอนชื่อหนังชนกับเรื่องอื่น ตามด้วยที่อยู่ของเรื่องที่ชนบรรทัดละเรื่อง (หน้าจอแยกจากข้อความนี้แล้วขึ้นหน้าต่างเปลี่ยนชื่อ)

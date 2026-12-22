@@ -96,10 +96,10 @@ pub(crate) fn add_entry(
 
 /// กุญแจกลุ่ม · รหัสเรื่องถ้ามี ไม่งั้นที่อยู่ตัวเล็ก
 pub(crate) fn group_key(x: &OldCover) -> String {
-    x.movie
-        .clone()
-        .map(|m| format!("id:{m}"))
-        .unwrap_or_else(|| format!("path:{}", x.path.replace('/', "\\").to_lowercase()))
+    x.movie.clone().map_or_else(
+        || format!("path:{}", x.path.replace('/', "\\").to_lowercase()),
+        |m| format!("id:{m}"),
+    )
 }
 
 /// สถานะไฟล์หนังของกลุ่ม · exists กับ drive_ok ส่งมาเพื่อเทสได้

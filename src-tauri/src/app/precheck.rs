@@ -150,8 +150,7 @@ pub fn read_all(
             } else {
                 ReadAll::Bad(
                     errs.first()
-                        .map(|e| e.chars().take(120).collect())
-                        .unwrap_or_else(|| "อ่านไฟล์ไม่จบ".into()),
+                        .map_or_else(|| "อ่านไฟล์ไม่จบ".into(), |e| e.chars().take(120).collect()),
                 )
             }
         }

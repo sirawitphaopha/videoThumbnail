@@ -77,7 +77,7 @@ pub fn jav_actress_profile_match(profile: ActressProfile, names: Vec<String>) ->
 #[tauri::command]
 pub fn jav_actress_profile_save(
     app: AppHandle,
-    name: String,
+    name: &str,
     profile: ActressProfile,
 ) -> Result<(), String> {
     let key = name.trim().to_string();
@@ -90,6 +90,6 @@ pub fn jav_actress_profile_save(
             m.insert(key, profile);
         },
     )?;
-    actlog::note("บันทึกประวัตินักแสดง", &name);
+    actlog::note("บันทึกประวัตินักแสดง", name);
     Ok(())
 }

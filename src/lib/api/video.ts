@@ -102,11 +102,11 @@ export const vidApi = {
   },
   playStop: () => call<void>("vid_play_stop"),
   /** ตัวเล่น mpv (mpvplay.rs) เวลาเป็นวินาทีแบบ ffmpeg -ss · ตำแหน่งกรอบเป็นจุดจริงของจอ */
-  mpvPlay: (a: MpvPlayReq) => call<void>("mpv_play", a),
+  mpvPlay: (a: MpvPlayReq) => call<void>("mpv_play", { req: a }),
   /** เจาะช่องในหน้าต่างภาพของ mpv ตรงของที่ทับ [x, y, กว้าง, สูง] จุดจริงของจอ เทียบมุมซ้ายบนของภาพ (BUGS ข้อ 175.67) */
   mpvHoles: (holes: [number, number, number, number, number][]) => call<void>("mpv_holes", { holes }),
   mpvState: () => call<{ t: number | null; eof: boolean; paused: boolean; drop?: number }>("mpv_state"),
-  mpvRect: (r: MpvRect) => call<void>("mpv_rect", r),
+  mpvRect: (r: MpvRect) => call<void>("mpv_rect", { req: r }),
   mpvSub: (sub: string | null, subDelay: number) => call<void>("mpv_sub", { sub, subDelay }),
   mpvVolume: (volume: number) => call<void>("mpv_volume", { volume }),
   mpvStop: (unload: boolean) => {
@@ -120,7 +120,7 @@ export const vidApi = {
   /** หน้าดูหนัง (BUGS ข้อ 170 ขั้น 2 · mpvwatch.rs) */
   watchOpen: async (a: WatchOpenReq) => {
     await stopping;
-    return call<WatchTrack[]>("mpv_watch_open", a);
+    return call<WatchTrack[]>("mpv_watch_open", { req: a });
   },
   watchTracks: () => call<WatchTrack[]>("mpv_watch_tracks"),
   watchTrack: (kind: "audio" | "sub", id: number) => call<void>("mpv_watch_track", { kind, id }),

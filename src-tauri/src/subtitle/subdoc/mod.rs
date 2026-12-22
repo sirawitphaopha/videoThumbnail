@@ -80,7 +80,7 @@ pub fn parse_doc(bytes: &[u8], hint: &str, charset: Option<&str>) -> SubDoc {
         Some(c) => decode_as(bytes, c),
         None => decode(bytes),
     };
-    let exact = encode(&text, &enc).map(|b| b == bytes).unwrap_or(false);
+    let exact = encode(&text, &enc).is_ok_and(|b| b == bytes);
     let kind = detect_kind(&text, hint);
     let lines = split_lines(&text);
     let eol = main_eol(&lines);
@@ -107,7 +107,7 @@ pub fn parse_doc(bytes: &[u8], hint: &str, charset: Option<&str>) -> SubDoc {
         doc.events = ev;
         doc.bad = bad;
     } else {
-        let (sk, ev, bad) = parse_timed(lines, &kind);
+        let (sk, ev, bad) = parse_timed(&lines, &kind);
         doc.renumber = kind != "srt" || numbers_in_order(&ev);
         doc.skeleton = sk;
         doc.events = ev;
@@ -131,7 +131,7 @@ fn work_dir(app: &AppHandle) -> Result<PathBuf, String> {
 /// เปิดซับเป็นเอกสาร · ไฟล์ซับ หรือแทร็กในหนัง (tid ของ mkvmerge ff ของ ffprobe) · charset ว่าง = เดาเอง
 /// ขนาดกับเวลาแก้ของไฟล์ (หน้าแก้ซับเทียบหนังก่อนใส่ซับกลับเข้าหนัง · R3) · หาไฟล์ไม่เจอ = (0, 0)
 #[tauri::command]
-pub fn subdoc_stamp(path: String) -> (u64, u64) {
+pub fn subdoc_stamp(path: &str) -> (u64, u64) {
     stamp(Path::new(&path))
 }
 
@@ -179,7 +179,9 @@ pub async fn subdoc_save(
 ) -> Result<Saved, String> {
     tauri::async_runtime::spawn_blocking(move || {
         // บันทึกทีละงาน กดบันทึกสองครั้งเร็ว ๆ หรือตัวกันปิดเรียกพร้อมคนกด สองงานผ่านเช็กพร้อมกันแล้วงานหนึ่งส่งไฟล์ที่อีกงานเพิ่งเขียนลงถังขยะได้ (ผู้ช่วยตรวจทาน R14)
-        let _one = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _one = SAVE_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         save(&doc, Path::new(&target), &mode, force.unwrap_or(false))
     })
     .await
@@ -198,10 +200,10 @@ pub struct Converted {
 #[tauri::command]
 pub fn subdoc_convert(
     doc: SubDoc,
-    to: String,
+    to: &str,
     play_res: Option<(u32, u32)>,
 ) -> Result<Converted, String> {
-    match to.as_str() {
+    match to {
         "srt" => {
             let (d, lost) = to_srt(&doc);
             Ok(Converted { doc: d, lost })
@@ -216,7 +218,7 @@ pub fn subdoc_convert(
 
 /// ชื่อไฟล์ที่ยังไม่มีในโฟลเดอร์ ต่อท้าย (2) (3) แบบไฟล์เดิมในโปรแกรม
 #[tauri::command]
-pub fn subdoc_free_name(path: String) -> String {
+pub fn subdoc_free_name(path: &str) -> String {
     let p = PathBuf::from(&path);
     let dir = p.parent().map(Path::to_path_buf).unwrap_or_default();
     crate::app::outfile::free_name(&dir, Path::new(p.file_name().unwrap_or_default()))
@@ -243,8 +245,7 @@ pub fn subdoc_temp(app: AppHandle, doc: SubDoc) -> Result<String, String> {
     };
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_millis());
     let path = dir.join(format!("sub-remux-{stamp}.{ext}"));
     let (bytes, _, _) = to_bytes(&doc);
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
@@ -253,11 +254,11 @@ pub fn subdoc_temp(app: AppHandle, doc: SubDoc) -> Result<String, String> {
 
 /// ข้อความทั้งไฟล์ที่พิมพ์ในแบบ notepad เป็นเอกสาร · ใช้รหัสอักษร ตัวจบบรรทัด และที่มาเดิม
 #[tauri::command]
-pub fn subdoc_parse_text(text: String, kind: String, enc: Enc, source: Option<Source>) -> SubDoc {
-    let lines = split_lines(&text);
+pub fn subdoc_parse_text(text: &str, kind: &str, enc: Enc, source: Option<Source>) -> SubDoc {
+    let lines = split_lines(text);
     let eol = main_eol(&lines);
     let mut doc = SubDoc {
-        kind: kind.clone(),
+        kind: kind.to_string(),
         enc,
         eol,
         exact: true,
@@ -271,7 +272,7 @@ pub fn subdoc_parse_text(text: String, kind: String, enc: Enc, source: Option<So
         source,
     };
     if kind == "ass" || kind == "ssa" {
-        let (sk, sf, ef, st, ev, bad) = parse_ass(lines, &kind);
+        let (sk, sf, ef, st, ev, bad) = parse_ass(lines, kind);
         doc.skeleton = sk;
         doc.style_format = sf;
         doc.event_format = ef;
@@ -279,7 +280,7 @@ pub fn subdoc_parse_text(text: String, kind: String, enc: Enc, source: Option<So
         doc.events = ev;
         doc.bad = bad;
     } else {
-        let (sk, ev, bad) = parse_timed(lines, &kind);
+        let (sk, ev, bad) = parse_timed(&lines, kind);
         doc.renumber = kind != "srt" || numbers_in_order(&ev);
         doc.skeleton = sk;
         doc.events = ev;
@@ -313,14 +314,14 @@ fn autosave_dir(app: &AppHandle) -> Result<PathBuf, String> {
 pub fn subdoc_autosave(
     app: AppHandle,
     doc: SubDoc,
-    name: String,
+    name: &str,
     keep: Option<usize>,
 ) -> Result<AutoItem, String> {
     // จำนวนฉบับที่เก็บต่อไฟล์ตามค่าตั้ง (BUGS ข้อ 242.2) · หน้าจอเก่าไม่ส่งมาใช้ค่าเดิม
     if let Some(k) = keep {
         autosave::set_keep(k);
     }
-    autosave_to(&autosave_dir(&app)?, &doc, &name)
+    autosave_to(&autosave_dir(&app)?, &doc, name)
 }
 
 #[tauri::command]
@@ -329,7 +330,7 @@ pub fn subdoc_autosaves(app: AppHandle) -> Result<Vec<AutoItem>, String> {
 }
 
 #[tauri::command]
-pub fn subdoc_open_autosave(app: AppHandle, path: String) -> Result<SubDoc, String> {
+pub fn subdoc_open_autosave(app: AppHandle, path: &str) -> Result<SubDoc, String> {
     open_autosave(&autosave_dir(&app)?, Path::new(&path))
 }
 

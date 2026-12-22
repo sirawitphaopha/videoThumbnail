@@ -94,8 +94,7 @@ pub fn guard_close(app: &AppHandle) -> bool {
     }
     let waiting = app
         .try_state::<Arc<crate::cover::link::LinkStore>>()
-        .map(|s| s.waiting())
-        .unwrap_or(0);
+        .map_or(0, |s| s.waiting());
     if waiting > 0 {
         let _ = app.emit("close-pairs", waiting);
         return true;

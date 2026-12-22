@@ -37,7 +37,7 @@ impl FixEngine {
 
     pub(super) fn misplaced_upper(&self, split: &str) -> bool {
         split.split(' ').skip(1).any(|p| {
-            p.chars().next().is_some_and(|c| c.is_uppercase())
+            p.chars().next().is_some_and(char::is_uppercase)
                 && p != "I"
                 && !p.starts_with("I'")
                 && !self.lists.has_name(p)

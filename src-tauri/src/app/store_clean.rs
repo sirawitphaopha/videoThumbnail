@@ -87,7 +87,7 @@ impl Settings {
         );
         self.sub_player = pick(&self.sub_player, &["mpv", "aegisub"], &d.sub_player);
         if self.extract_pattern.trim().is_empty() || self.extract_pattern.chars().count() > 200 {
-            self.extract_pattern = d.extract_pattern.clone();
+            self.extract_pattern.clone_from(&d.extract_pattern);
         }
         if !(50..=100).contains(&self.jpg_quality) {
             self.jpg_quality = d.jpg_quality;

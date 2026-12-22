@@ -1,9 +1,5 @@
 //! จับคู่รูปปก คำสั่งให้หน้าจอ อ่านสถานะ รูป จับคู่อัตโนมัติ จับคู่เอง เลิกทำ ครอป แก้แถว
 //! แยกจาก link/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 use crate::app::lock::LockExt;
 
@@ -66,7 +62,8 @@ fn refresh_rows(data: &mut LinkFile, movies: &[Movie]) {
 }
 
 pub(crate) fn reply(store: &LinkStore, movies: &[Movie]) -> LinkReply {
-    let mut d = store.data.lock().unwrap();
+    // ล็อกเป็นพิษยังตอบหน้าจอได้ ของที่จัดใหม่ตรงนี้ไม่ลงดิสก์ ตัวบันทึก (LinkStore::save) ปฏิเสธเอง
+    let mut d = store.data.lock_peek();
     refresh_rows(&mut d, movies);
     let waiting = d.rows.iter().filter(|r| is_waiting(r)).count();
     LinkReply {
@@ -79,7 +76,7 @@ pub(crate) fn reply(store: &LinkStore, movies: &[Movie]) -> LinkReply {
 }
 
 pub(crate) fn movies_of(lib: &LibraryStore) -> Vec<Movie> {
-    lib.movies.lock().unwrap().clone()
+    lib.movies.lock_peek().clone()
 }
 
 /// แถวที่จับคู่ได้รูปต้นทางเดียวกับปกจับคู่เดิมช่องเดียวกัน ยกค่าครอปกับภาพหลังครอปเดิมมาใส่
@@ -139,7 +136,7 @@ pub fn link_add_images(
     store.idle()?;
     let mut bad = vec![];
     {
-        let mut d = store.data.lock().unwrap();
+        let mut d = store.data.lock_strict()?;
         for p in paths {
             let path = Path::new(&p);
             if path.is_dir() {
@@ -175,12 +172,12 @@ pub fn link_add_images(
 pub fn link_remove_images(
     store: State<'_, Arc<LinkStore>>,
     lib: State<'_, Arc<LibraryStore>>,
-    path: String,
+    path: &str,
 ) -> Result<LinkReply, String> {
     {
-        let mut d = store.data.lock().unwrap();
-        d.image_folders.retain(|f| !f.eq_ignore_ascii_case(&path));
-        d.loose.retain(|f| !f.eq_ignore_ascii_case(&path));
+        let mut d = store.data.lock_strict()?;
+        d.image_folders.retain(|f| !f.eq_ignore_ascii_case(path));
+        d.loose.retain(|f| !f.eq_ignore_ascii_case(path));
     }
     store.save()?;
     Ok(reply(&store, &movies_of(&lib)))
@@ -215,8 +212,8 @@ pub async fn link_auto(app: AppHandle, scope: String) -> Result<AutoSummary, Str
             "nocover".to_string()
         };
         let (folders, loose, keep) = {
-            let mut x = store.data.lock().unwrap();
-            x.scope = scope.clone();
+            let mut x = store.data.lock_strict()?;
+            x.scope.clone_from(&scope);
             (
                 x.image_folders.clone(),
                 x.loose.clone(),
@@ -284,7 +281,7 @@ pub async fn link_auto(app: AppHandle, scope: String) -> Result<AutoSummary, Str
             }
         }
         {
-            let mut x = store.data.lock().unwrap();
+            let mut x = store.data.lock_strict()?;
             let mut rows = keep;
             rows.extend(fresh);
             x.rows = rows;

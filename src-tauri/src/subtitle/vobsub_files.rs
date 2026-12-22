@@ -1,9 +1,5 @@
 //! หาไฟล์ .idx กับ .sub จากไฟล์ที่เปิด แทร็ก VobSub ในหนัง และแยกออกเป็นคู่ไฟล์ด้วยเครื่องมือภายนอก
 //! แยกจาก subtitle/vobsub.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R6 (BUGS ข้อ 977.6) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 // ---------------------------------------------------------------- หาไฟล์ .idx กับ .sub จากไฟล์ที่เปิด
@@ -87,7 +83,8 @@ pub(crate) fn run_progress(
         .spawn()
         .map_err(|e| format!("เรียก {tool} ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
-    let err = child.stderr.take().unwrap();
+    let err = child.stderr.take().ok_or("อ่านผลของเครื่องมือไม่ได้")?;
+    let out = child.stdout.take().ok_or("อ่านผลของเครื่องมือไม่ได้")?;
     let err_t = std::thread::spawn(move || {
         let mut s = String::new();
         let _ = std::io::Read::read_to_string(&mut BufReader::new(err), &mut s);
@@ -95,10 +92,7 @@ pub(crate) fn run_progress(
     });
     let mut tail: Vec<String> = Vec::new();
     // ffmpeg แบบ -progress กับ mkvextract แบบ --gui-mode พิมพ์บรรทัดความคืบหน้าทุกครึ่งวินาทีโดยประมาณ จึงเช็กตัวหยุดทุกบรรทัดได้ทัน
-    for l in BufReader::new(child.stdout.take().unwrap())
-        .lines()
-        .map_while(Result::ok)
-    {
+    for l in BufReader::new(out).lines().map_while(Result::ok) {
         if img_stopped() {
             let _ = child.kill();
             let _ = child.wait();

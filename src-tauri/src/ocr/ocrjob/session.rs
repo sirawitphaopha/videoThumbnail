@@ -1,9 +1,5 @@
 //! งาน OCR งานหนึ่งไฟล์ อ่านภาพทีละภาพด้วยตัวอ่านที่เลือก
 //! แยกจาก ocrjob/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 // ---------------------------------------------------------------- งานหนึ่งไฟล์
@@ -70,7 +66,9 @@ pub struct Session {
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
 pub(crate) fn session() -> MutexGuard<'static, Option<Session>> {
-    SESSION.lock().unwrap_or_else(|e| e.into_inner())
+    SESSION
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// พจนานุกรมของผู้ใช้ถูกแก้จากหน้าตั้งค่า ปิดตัวแก้คำที่โหลดค้างในงาน OCR ที่เปิดอยู่ อ่านครั้งต่อไปโหลดจากไฟล์ใหม่
@@ -114,7 +112,7 @@ pub fn update_images(v: &[crate::subtitle::subs::SubImg]) {
 pub(crate) fn apply_images(s: &mut Session, v: &[crate::subtitle::subs::SubImg]) {
     let by: HashMap<&std::path::Path, &crate::subtitle::subs::SubImg> =
         v.iter().map(|i| (i.file.as_path(), i)).collect();
-    for it in s.items.iter_mut() {
+    for it in &mut s.items {
         if let Some(img) = by.get(it.img.file.as_path()) {
             it.an = crate::ocr::ocrsrc::an_of(img);
             it.img = (*img).clone();
@@ -164,10 +162,13 @@ pub fn remove_items(s: &mut Session, idx: &[usize]) {
         .filter_map(|(k, v)| map.get(k).copied().flatten().map(|nk| (nk, v)))
         .collect();
     s.history
-        .retain(|t| map.get(t.index).copied().flatten().is_some());
-    for t in s.history.iter_mut() {
-        t.index = map[t.index].unwrap();
-    }
+        .retain_mut(|t| match map.get(t.index).copied().flatten() {
+            Some(now) => {
+                t.index = now;
+                true
+            }
+            None => false,
+        });
     s.pending = None;
     s.insp = None;
 }

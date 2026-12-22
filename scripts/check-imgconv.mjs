@@ -7,12 +7,13 @@
 // ใช้: เปิด scripts/dev-app.ps1 ก่อน แล้ว node scripts/check-imgconv.mjs · ตอนพี่กันทำงานอยู่ส่ง NOGATE=1 · DUMP=1 พิมพ์จุดตัดบรรทัดของกล่อง ⓘ
 // ไม่เปิดกล่องเลือกไฟล์ ใช้ window.__imgTarget · ไม่เปิด Explorer ใช้ window.__openDry · เขียนไฟล์ลง D:\dev\tmp\ชั้นตรวจแปลงซับภาพ แล้วลบตอนจบ
 // ภาพลง docs/report-2026-11-15/แปลงซับภาพ/
-// แบ่งเป็นส่วนในโฟลเดอร์ check-imgconv/ (BUGS ข้อ 936) head · part-1 · part-2 · ไฟล์หลักคงบล็อกเดิมแล้วเรียกเนื้อทีละส่วน
+// แบ่งเป็นส่วนในโฟลเดอร์ check-imgconv/ (BUGS ข้อ 936) head · part-1 · part-2 · baseline (จัดเส้นฐาน ข้อ 983.1) · ไฟล์หลักคงบล็อกเดิมแล้วเรียกเนื้อทีละส่วน
 import { SHOT, TMP, c, optsBefore, q, results, rmSync, viewBefore } from "./check-imgconv/head.mjs";
 
 try {
   await import("./check-imgconv/part-1.mjs");
   await import("./check-imgconv/part-2.mjs");
+  await import("./check-imgconv/baseline.mjs");
 } finally {
   await q(
     "delete window.__imgTarget; delete window.__openDry; delete window.__openDryLog; delete window.__icvSrcFail; return 1;",

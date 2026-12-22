@@ -1,9 +1,5 @@
 //! แบ่งบรรทัดตามก้อนหมึกที่ติดกัน ใช้เมื่อบรรทัดซ้อนกันจนแบ่งตามแถวไม่ได้
 //! แยกจาก ocrprep.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R2 (BUGS ข้อ 977.2) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
-#![allow(
-    clippy::unwrap_used,
-    reason = "ของเดิมก่อนตั้งราวกั้น เก็บทีละไฟล์ จำนวนต่อไฟล์ห้ามเพิ่ม scripts/check-rust-guard.mjs BUGS ข้อ 195.4"
-)]
 use super::*;
 
 /// ก้อนหมึกที่ติดกัน (8 ทิศ) กรอบ (x0 y0 x1 y1 แบบไม่รวมปลาย) กับจุดทั้งหมด
@@ -92,16 +88,18 @@ pub(super) fn split_by_components(img: &RgbaImage, min_alpha: u8) -> Vec<(u32, R
         .iter()
         .zip(&is_main)
         .map(|(b, m)| {
-            let best = lines
+            let Some(best) = lines
                 .iter()
                 .enumerate()
                 .map(|(i, l)| (i, l.1.min(b.y1).saturating_sub(l.0.max(b.y0))))
                 .max_by_key(|x| (x.1, x.0))
-                .unwrap();
+            else {
+                return usize::MAX;
+            };
             if best.1 > 0 || *m {
                 return best.0;
             }
-            let (i, gap) = lines
+            let Some((i, gap)) = lines
                 .iter()
                 .enumerate()
                 .map(|(i, l)| {
@@ -115,7 +113,9 @@ pub(super) fn split_by_components(img: &RgbaImage, min_alpha: u8) -> Vec<(u32, R
                     )
                 })
                 .min_by_key(|x| (x.1, std::cmp::Reverse(x.0)))
-                .unwrap();
+            else {
+                return usize::MAX;
+            };
             if gap * 2 <= (lines[i].1 - lines[i].0).max(4) {
                 i
             } else {
@@ -144,7 +144,7 @@ pub(super) fn split_by_components(img: &RgbaImage, min_alpha: u8) -> Vec<(u32, R
                 + groups
                     .iter()
                     .position(|g| bl[k].y0 >= g.0 && bl[k].y1 <= g.1)
-                    .unwrap();
+                    .unwrap_or_default();
         }
     }
     lines.extend(groups);

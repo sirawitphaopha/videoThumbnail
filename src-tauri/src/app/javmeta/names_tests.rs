@@ -376,7 +376,7 @@ fn kunrei_pairs_with_hepburn() {
         let back: Vec<String> = k.split_whitespace().map(hepburn).collect();
         let want: Vec<String> = super::super::names_split::fold_macrons(h)
             .split_whitespace()
-            .map(|w| w.to_ascii_lowercase())
+            .map(str::to_ascii_lowercase)
             .collect();
         assert_eq!(back, want, "แปลงกลับ {k}");
     }
@@ -429,10 +429,10 @@ fn split_by_seed_parts_only_when_unambiguous() {
     use super::super::names_split::by_parts;
     let fam: std::collections::HashSet<String> = ["asami", "aoi", "asa"]
         .iter()
-        .map(|s| s.to_string())
+        .map(ToString::to_string)
         .collect();
     let giv: std::collections::HashSet<String> =
-        ["nami", "shino"].iter().map(|s| s.to_string()).collect();
+        ["nami", "shino"].iter().map(ToString::to_string).collect();
     assert_eq!(
         by_parts("Aoishino", &fam, &giv).as_deref(),
         Some("Aoi Shino")
@@ -443,7 +443,7 @@ fn split_by_seed_parts_only_when_unambiguous() {
     );
     // แบ่งได้สองแบบ ไม่เดา
     let giv2: std::collections::HashSet<String> =
-        ["nami", "minami"].iter().map(|s| s.to_string()).collect();
+        ["nami", "minami"].iter().map(ToString::to_string).collect();
     assert_eq!(by_parts("Asaminami", &fam, &giv2), None);
     assert_eq!(by_parts("Asamixyz", &fam, &giv), None);
     assert_eq!(by_parts("Asami Nami", &fam, &giv), None);
@@ -499,9 +499,9 @@ fn split_from_title_fixes_actress_list() {
 fn split_keeps_single_word_names_and_reads_possessive_and_macron() {
     use super::super::names_split::{by_parts, spaced_from_text};
     let fam: std::collections::HashSet<String> =
-        ["mi", "asami"].iter().map(|s| s.to_string()).collect();
+        ["mi", "asami"].iter().map(ToString::to_string).collect();
     let giv: std::collections::HashSet<String> =
-        ["minami", "nami"].iter().map(|s| s.to_string()).collect();
+        ["minami", "nami"].iter().map(ToString::to_string).collect();
     // Minami มีในตารางชื่อต้นทั้งคำ ไม่หั่นเป็น Mi Nami
     assert_eq!(by_parts("Minami", &fam, &giv), None);
     assert_eq!(

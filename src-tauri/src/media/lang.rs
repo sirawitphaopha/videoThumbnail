@@ -60,11 +60,7 @@ pub(crate) fn thai(l: &str) -> Option<String> {
     if none(&l) {
         return None;
     }
-    Some(
-        find(&l)
-            .map(|x| x.2.to_string())
-            .unwrap_or_else(|| l.to_uppercase()),
-    )
+    Some(find(&l).map_or_else(|| l.to_uppercase(), |x| x.2.to_string()))
 }
 
 #[cfg(test)]

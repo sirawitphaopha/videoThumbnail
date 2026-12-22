@@ -155,7 +155,7 @@ macro_rules! handlers {
             video::vidframes::vid_keys_save,
             video::vidplay::vid_play,
             video::vidplay::vid_play_stop,
-            video::mpvplay::mpv_play,
+            video::mpvplay::play::mpv_play,
             video::mpvplay::mpv_state,
             video::mpvplay::mpv_rect,
             video::mpvplay::mpv_holes,

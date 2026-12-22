@@ -11,7 +11,7 @@ use crate::media::imghash::{compare, open};
 pub fn keep_manual(old: &CoverRec, rec: &mut CoverRec) {
     // ตัวเลือกจากทุกเว็บชี้ด้วยรหัสไฟล์ ดึงซ้ำแล้วยังมีไฟล์เดิมก็คงไว้ (BUGS ข้อ 476.1)
     if is_manual(old) && has_choice(rec, &old.chosen) {
-        rec.chosen = old.chosen.clone();
+        rec.chosen.clone_from(&old.chosen);
         carry(old, rec);
         rec.linked = old.linked;
     }
@@ -26,10 +26,10 @@ pub fn is_manual(rec: &CoverRec) -> bool {
 fn carry(old: &CoverRec, rec: &mut CoverRec) {
     rec.x = old.x;
     rec.w = old.w;
-    rec.method = old.method.clone();
+    rec.method.clone_from(&old.method);
     rec.confident = old.confident;
     rec.confirmed = old.confirmed;
-    rec.geo = old.geo.clone();
+    rec.geo.clone_from(&old.geo);
 }
 
 /// รอบใหม่ไม่มีไฟล์ที่เคยเลือก (เว็บบีบรูปใหม่ หรือเว็บนั้นล่ม) แต่ปกที่ได้เป็นรูปเดียวกัน (was) คงกรอบที่คนทำไว้ (BUGS ข้อ 759)

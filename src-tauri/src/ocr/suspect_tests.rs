@@ -27,7 +27,7 @@ fn reasons_and_names() {
         "Jean is late.",
     ]
     .iter()
-    .map(|s| s.to_string())
+    .map(ToString::to_string)
     .collect();
     let v = name_variants(&lines);
     assert!(v[2].iter().any(|x| matches!(x, Reason::NameVariant { word, other, .. } if word == "Jeam" && other == "Jean")), "{v:?}");
@@ -147,8 +147,7 @@ fn acca_wrong_lines_are_flagged() {
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
             l.split_once('\t')
-                .map(|(_, t)| t)
-                .unwrap_or(l)
+                .map_or(l, |(_, t)| t)
                 .replace(" ¶ ", "\n")
                 .replace('¶', "\n")
         })
@@ -170,7 +169,7 @@ fn acca_wrong_lines_are_flagged() {
     );
     let mut prev: Option<String> = None;
     let mut rows = vec![];
-    for (k, s) in shows.iter().enumerate() {
+    for s in &shows {
         let (p, conf) = crate::ocr::paddle::read_text(
             &ocr_dir(),
             &s.img,
@@ -181,7 +180,6 @@ fn acca_wrong_lines_are_flagged() {
             .map(|x| x.text)
             .unwrap_or_default();
         let lf = fx.fix(
-            k,
             &p,
             &crate::ocr::ocrfix::Ctx {
                 prev: prev.as_deref(),

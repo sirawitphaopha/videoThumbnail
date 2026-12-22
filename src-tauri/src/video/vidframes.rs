@@ -188,7 +188,7 @@ pub fn frames_jpg(
     }
     let v: Vec<Vec<u8>> = split_jpegs(&o.stdout)
         .into_iter()
-        .map(|x| x.to_vec())
+        .map(<[u8]>::to_vec)
         .collect();
     if v.is_empty() {
         return Err("ดึงภาพหนังไม่ได้".into());
@@ -283,14 +283,14 @@ pub fn vid_scenes_stop() {
 // ---------------------------------------------------------------- ไฟล์ keyframe (keyframe.cpp)
 
 #[tauri::command]
-pub fn vid_keys_load(path: String) -> Result<Vec<u32>, String> {
-    let b = std::fs::read(&path).map_err(|e| format!("เปิดไฟล์ไม่ได้ {e}"))?;
+pub fn vid_keys_load(path: &str) -> Result<Vec<u32>, String> {
+    let b = std::fs::read(path).map_err(|e| format!("เปิดไฟล์ไม่ได้ {e}"))?;
     load_keys(&String::from_utf8_lossy(&b))
 }
 
 /// บันทึกไฟล์ keyframe · ผู้ใช้เลือกชื่อที่มีอยู่แล้ว (หน้าต่างเลือกที่บันทึกถามยืนยันทับแล้ว) ไฟล์เดิมลงถังขยะ ไม่ลบทิ้ง
 #[tauri::command]
-pub fn vid_keys_save(path: String, keys: Vec<u32>) -> Result<String, String> {
+pub fn vid_keys_save(path: &str, keys: Vec<u32>) -> Result<String, String> {
     use std::io::Write;
     let target = PathBuf::from(&path);
     // ไฟล์ keyframe เป็นไฟล์ข้อความ .txt เท่านั้น กันพิมพ์ชื่อหนังหรือไฟล์ซับในกล่องบันทึกแล้วไฟล์นั้นลงถังขยะ (ผู้ช่วยตรวจทาน R10)
