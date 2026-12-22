@@ -112,13 +112,46 @@ if (five) {
       );
     });
   check("หน้าต่างอยู่ในจอ ตารางไม่ล้น", await box());
+  // ทุกเว็บที่มีลิงก์ปกได้รูปหรือบอกเหตุผล รูปที่ได้มีค่าเทียบครบ (BUGS ข้อ 998.1) · โหลดรูปลงแคชปก ไม่แตะคลัง
+  const covers = () =>
+    E(() =>
+      [...document.querySelectorAll("[data-site-cover]:not(.none)")].map((x) => ({
+        s: x.dataset.siteCover,
+        img: !!x.querySelector("img")?.naturalWidth,
+        near: x.querySelector("[data-site-near]")?.textContent ?? "",
+        err: x.querySelector(".bad[title]")?.title ?? "",
+      })),
+    );
+  let got = await covers();
+  for (
+    const end = Date.now() + 20000;
+    Date.now() < end && !got.every((x) => (x.img && x.near) || x.err);
+    got = await covers()
+  )
+    await wait(200);
+  check("ปกขึ้นทุกเว็บพร้อมค่าเทียบ", got.length > 1 && got.every((x) => x.img && x.near), got);
+  if (got.filter((x) => x.img).length > 1) {
+    const now = () => E(() => document.querySelector("[data-ivw-switch] .on")?.textContent.split(" ")[0]);
+    await c.click(`[data-site-cover-open="${got[0].s}"]`);
+    await until(() => !!document.querySelector("[data-ivw-switch] .on"));
+    await wait(700);
+    const seen = [await now()];
+    for (let i = 1; i < got.length; i++) {
+      await c.key("ArrowRight");
+      await wait(600);
+      seen.push(await now());
+    }
+    check("ดูปกเต็มจอ ลูกศรเลื่อนครบทุกเว็บ", seen.join() === got.map((x) => x.s).join(), seen);
+    await c.key("Escape");
+    await wait(600);
+  }
   for (const site of five.sites) {
     if (!(await E((s) => !!document.querySelector(`[data-site-head="${s}"]`), site))) continue;
     await c.click(`[data-site-head="${site}"]`);
     const ok = await until(
       (s) => {
         const p = document.querySelector(`[data-site-page="${s}"]`);
-        return !!p && !p.querySelector('[aria-busy="true"]') && !!p.querySelector("iframe,[data-site-json]");
+        return p?.dataset.ready !== undefined && !!p.querySelector("iframe,[data-site-json]");
       },
       8000,
       site,
@@ -140,6 +173,31 @@ if (five) {
       ok && inside.len > 80 && !inside.bad && inside.sandbox === "",
       inside,
     );
+    // ลิงก์กดได้ รูปขึ้นหรือบอกเหตุผล (BUGS ข้อ 999.1 999.2)
+    if (site === "r18.dev") {
+      const pics = await E(async () => {
+        const x = document.querySelector("[data-site-json]");
+        for (let y = 0; y <= x.scrollHeight; y += 250) {
+          x.scrollTop = y;
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        for (let i = 0; i < 60 && x.querySelector("[data-site-pic][aria-busy]"); i++)
+          await new Promise((r) => setTimeout(r, 250));
+        const all = [...x.querySelectorAll("[data-site-pic]")];
+        return {
+          all: all.length,
+          img: all.filter((p) => p.querySelector("img")?.naturalWidth).length,
+          links: x.querySelectorAll("[data-site-link]").length,
+          over: x.scrollWidth - x.clientWidth,
+          bad: all.filter((p) => p.classList.contains("bad")).map((p) => p.title),
+        };
+      });
+      check(
+        "ลิงก์รูปขึ้นเป็นรูป ลิงก์กดได้ ไม่ล้นข้าง",
+        pics.img > 0 && pics.img + pics.bad.length === pics.all && pics.links > 0 && pics.over <= 0,
+        pics,
+      );
+    }
     if (site === "JavLibrary") await shot("จริง-4-หน้าเว็บที่เก็บไว้");
   }
   await c.key("Escape");

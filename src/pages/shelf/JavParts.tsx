@@ -1,13 +1,14 @@
 /* การ์ดข้อมูลหนังผู้ใหญ่ในแผงรายละเอียดขวา (Detail.tsx · ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md ขั้น 2)
    แถบกรอง JavFilterBar.tsx · ชิปนักแสดง JavActressChips.tsx · หน้าต่างแก้ข้อมูลรายเรื่อง JavEditDialog.tsx */
-import JavCode from "../../components/JavCode";
 import { useState } from "react";
 import { IbPencil, IcDownload, IcFile, IcLink, IcRefresh } from "../../components/icons";
+import SiteDialog from "../../components/sites/SiteDialog";
 import { useToast } from "../../components/Toasts";
 import type { JavMeta, Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
 import JavActressChips from "./JavActressChips";
 import JavEditDialog from "./JavEditDialog";
+import JavInfoHead from "./JavInfoHead";
 import JavTagChips from "./JavTagChips";
 import JavWebDialog from "./JavWebDialog";
 
@@ -31,6 +32,8 @@ export function JavDetailCard(p: CardProps) {
   const toast = useToast();
   const meta = map[p.m.id];
   const [editOpen, setEditOpen] = useState(false);
+  /** รหัสที่เปิดหน้าต่างเทียบทุกเว็บอยู่ (BUGS ข้อ 1042) */
+  const [sitesFor, setSitesFor] = useState<string | null>(null);
   const [webOpen, setWebOpen] = useState(false);
   const [webCastOnly, setWebCastOnly] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,43 +66,7 @@ export function JavDetailCard(p: CardProps) {
   return (
     <>
       <div className="javcard" data-jav-card>
-        <div className="javcard-head">
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-              <span className="javpill code">{meta?.code ? <JavCode>{meta.code}</JavCode> : "ยังไม่มีรหัส"}</span>
-              {meta?.source ? (
-                <span className="javpill ok">{meta.source}</span>
-              ) : (
-                <span className="javpill warn">ยังไม่ดึง</span>
-              )}
-            </div>
-            {meta?.releaseDate && (
-              <span className="javcard-date">
-                วางขาย <span className="nw">{meta.releaseDate}</span>
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ height: 26, padding: "0 8px", fontSize: 12 }}
-            onClick={() => setEditOpen(true)}
-          >
-            <IbPencil size={13} />
-            แก้ข้อมูล
-          </button>
-        </div>
-        {meta?.titleOrig ? <div className="javcard-ttl">{meta.titleOrig}</div> : null}
-        {meta?.titleEn && meta.titleEn !== meta.titleOrig ? (
-          <div className="small" style={{ color: "var(--txt2)", textAlign: "left", textJustify: "auto" }}>
-            {meta.titleEn}
-          </div>
-        ) : null}
-        {!meta && (
-          <div className="small" style={{ color: "var(--txt3)" }}>
-            ยังไม่มีข้อมูลเรื่องนี้ กดแก้ข้อมูลหรืออ่านจากไฟล์ .nfo
-          </div>
-        )}
+        <JavInfoHead meta={meta} onEdit={() => setEditOpen(true)} onSites={setSitesFor} />
         {meta ? (
           <div className="javchips">
             {meta && meta.actresses.length === 0 && (
@@ -185,6 +152,7 @@ export function JavDetailCard(p: CardProps) {
           </button>
         </div>
       </div>
+      {sitesFor && <SiteDialog code={sitesFor} onClose={() => setSitesFor(null)} />}
       <JavEditDialog open={editOpen} onClose={() => setEditOpen(false)} m={p.m} meta={meta} />
       {webOpen && (
         <JavWebDialog

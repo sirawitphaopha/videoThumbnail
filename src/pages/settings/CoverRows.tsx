@@ -2,7 +2,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { IbBack, IbTick, IcCompare, IcTall, IcWide } from "../../components/icons";
 import { javApi, thumbUrl, type CoverRec } from "../../lib/api";
-import { methodOf, VERDICT, type LocalCover } from "./coverParts";
+import { VERDICT } from "../../lib/imgText";
+import { methodOf, type LocalCover } from "./coverParts";
 import { coverUrl, waiting } from "./coverState";
 import type { CoverWork } from "./useCoverCard";
 

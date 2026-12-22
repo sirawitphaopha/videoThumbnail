@@ -6,6 +6,7 @@
   padding: 14px 20px 12px;
 }
 .jcmp {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -14,15 +15,46 @@
 .setcard .jcmp h3 {
   justify-content: space-between;
 }
-.jcmp-views {
-  align-self: flex-start;
+/* จอกว้างพอ แถบช่องข้อมูล ตัวกรอง ช่องค้นหา อยู่แถวเดียวกัน จอแคบตกเป็นสองแถวเอง (BUGS ข้อ 1013) */
+.jcmp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 8px;
 }
 .jcmp-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 8px 0;
+}
+/* เส้นแบ่งสองแถบ เฉพาะตอนอยู่แถวเดียวกัน (BUGS ข้อ 1011) */
+@container (min-width: 1500px) {
+  .jcmp-bar {
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+  }
+}
+/* จองความกว้างด้วยข้อความยาวสุดแบบตัวหนา (BUGS ข้อ 1010) */
+.jcmp-tools .tabchip {
+  font-variant-numeric: tabular-nums;
+}
+.jcmp-tools .tabchip::after {
+  content: attr(data-most);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+}
+/* ช่องค้นหาสูงเท่าแถบปุ่มข้าง ๆ (BUGS ข้อ 1013) */
+.jcmp-bar .search {
+  height: 32px;
+}
+.jcmp-bar .search .clr {
+  width: 24px;
+  height: 24px;
 }
 .jcmp-leg {
   display: flex;
@@ -132,6 +164,12 @@
 .jcmp-t button.code:hover {
   color: var(--accent-ink);
 }
+/* ชื่อนักแสดงแบบเดียวกับทุกหน้า Roboto หนา สีธีม (BUGS ข้อ 1001) */
+.jcmp-name {
+  color: var(--accent-ink);
+  font-family: Roboto, Sarabun, sans-serif;
+  font-weight: 700;
+}
 .jcmp-t .clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -143,9 +181,7 @@
   font-size: 12px;
 }
 .jcmp-t .rom {
-  color: var(--accent-ink);
   font-size: 12.5px;
-  font-weight: 600;
 }
 .jcmp-t td.use {
   background: var(--accent-soft);
@@ -167,6 +203,96 @@
   color: #b893a0;
   text-align: center;
   vertical-align: middle;
+}
+
+/* ป้ายชื่อนักแสดงหกสี ไล่โทนอ่อนไปเข้มในสีของตัวเอง ทิศเดียวกับปุ่มของโปรแกรม (BUGS ข้อ 1035 1035.4 พี่กัน "เรียงโทนสี")
+   เขียนสีตรง สีของธีมเปลี่ยนตามโทน ฟ้าของธีมเป็นชมพู ไปซ้ำกับสีเว็บที่ใช้อยู่ · on คือคู่สีตอนกดเลือก ตัวหนังสือขาว */
+.t-spell {
+  --tag-a: #e6f2ff;
+  --tag-b: #a6c9f7;
+  --tag-ink: #1f4f82;
+  --tag-on-a: #3a78ba;
+  --tag-on-b: #2a5f9c;
+}
+.t-alias {
+  --tag-a: #e6f8e8;
+  --tag-b: #a3dcc0;
+  --tag-ink: #1f5f40;
+  --tag-on-a: #2f8059;
+  --tag-on-b: #256a49;
+}
+.t-unknown {
+  --tag-a: #f3effd;
+  --tag-b: #cbbdf3;
+  --tag-ink: #4b3a8a;
+  --tag-on-a: #7a63c4;
+  --tag-on-b: #58449e;
+}
+.t-typo {
+  --tag-a: #fef9c9;
+  --tag-b: #f2d967;
+  --tag-ink: #5c4d00;
+  --tag-on-a: #8a7010;
+  --tag-on-b: #6f5b00;
+}
+.t-misread {
+  --tag-a: #ffe8d6;
+  --tag-b: #fcb485;
+  --tag-ink: #7f3908;
+  --tag-on-a: #b8591c;
+  --tag-on-b: #97470c;
+}
+.t-other {
+  --tag-a: #ffe6e8;
+  --tag-b: #f6a9b4;
+  --tag-ink: #822836;
+  --tag-on-a: #c04a5c;
+  --tag-on-b: #9c3344;
+}
+.ntag {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--tag-ink) 45%, transparent);
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--tag-a), var(--tag-b)) border-box;
+  color: var(--tag-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.jcmp-t td[class*="t-"] {
+  background: color-mix(in srgb, var(--tag-b) 26%, #fff);
+}
+.jcmp-t tr[data-site-row]:hover td[class*="t-"] {
+  background: color-mix(in srgb, var(--tag-b) 44%, #fff);
+}
+/* แถบกดกรองทีละป้าย */
+.jcmp-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin-top: 6px;
+  flex: none;
+  font-size: 12.5px;
+  color: var(--txt2);
+  white-space: nowrap;
+}
+.jcmp-tags .ntag {
+  padding: 2px 11px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.jcmp-tags .ntag:hover {
+  background-image: linear-gradient(100deg, color-mix(in oklab, var(--tag-a) 40%, var(--tag-b)), var(--tag-b));
+  border-color: var(--tag-ink);
+}
+.jcmp-tags .ntag.on {
+  background-image: linear-gradient(100deg, var(--tag-on-a), var(--tag-on-b));
+  border-color: var(--tag-on-b);
+  color: #fff;
 }
 
 /* ภาพรวม ช่องละสี */
@@ -282,6 +408,18 @@
 .jcmp-top .javpill {
   flex: none;
 }
+/* รหัสกับชื่อบนหัวหน้าต่าง ใหญ่กว่าปกติสองเท่า (BUGS ข้อ 1001.1) */
+.jcmp-top .ttl .code {
+  padding: 3px 14px;
+  font-size: 23px;
+  vertical-align: middle;
+}
+.jcmp-top .ttl .jcmp-name {
+  margin-left: 4px;
+  font-size: 30px;
+  line-height: 1.3;
+  vertical-align: middle;
+}
 .jcmp-dlg .jcmp-wrap {
   border-radius: 8px;
 }
@@ -352,12 +490,89 @@
 .jcmp-p td.pick {
   cursor: pointer;
 }
-.jcmp-p td img {
+/* แถวปกยืดเต็มที่ว่างที่เหลือของตาราง แถวอื่นสูงเท่าข้อความ · ข้อความยาวจนไม่เหลือที่ ปกหดได้ถึงความสูงต่ำสุดแล้วตารางเลื่อน (BUGS ข้อ 1016)
+   กล่องข้างในไม่ดันความสูงแถว รูปโหลดเสร็จช้าเร็วตารางไม่ขยับ */
+.jcmp-p {
+  height: 100%;
+}
+.jcmp-p tr:not(.covrow) {
+  height: 1px;
+}
+.jcmp-p .covrow {
+  height: 100%;
+}
+.jcmp-p .covrow td {
+  position: relative;
+  border-bottom: 0;
+}
+/* ความสูงต่ำสุดของแถวปก */
+.jcmp-p .covrow td.f::after {
+  content: "";
   display: block;
-  height: 58px;
+  height: 80px;
+}
+.jcmp-cov .skel {
+  height: 100% !important;
+}
+.jcmp-p .covbox {
+  position: absolute;
+  inset: 6px 9px;
+  display: flex;
+  flex-direction: column;
+}
+.jcmp-cov {
+  display: block;
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 0;
+  /* สัดส่วนปกกางของหนังผู้ใหญ่ (coverRatio.ts) */
+  aspect-ratio: 1.487;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.jcmp-cov img {
+  display: block;
   max-width: 100%;
+  height: 100%;
   object-fit: contain;
-  object-position: left;
+  object-position: left top;
+}
+.jcmp-cov:hover img,
+.jcmp-cov:focus-visible img {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.jcmp-cov.bad {
+  color: var(--bad-ink);
+  font-size: 12px;
+  cursor: help;
+}
+.jcmp-p .covt {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 21px;
+  margin-top: 4px;
+}
+.jcmp-p .covt .javpill {
+  white-space: nowrap;
+}
+.jcmp-p .javpill.bad {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+/* จอใหญ่ หน้าต่างกว้างขึ้น ชื่อเรื่องได้สามบรรทัด รูปปกใหญ่ขึ้น (BUGS ข้อ 998) */
+@media (min-width: 1700px) and (min-height: 950px) {
+  .jcmp-p .clamp {
+    -webkit-line-clamp: 3;
+  }
+  .jcmp-p .covrow td.f::after {
+    height: 140px;
+  }
 }
 .jcmp-p td.pick.plain:hover {
   background: #fbf2f5;
@@ -437,6 +652,59 @@
 .jcmp-page dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* ลิงก์กับรูปในรายการข้อมูล ช่องรูปขนาดคงที่ รูปมาแล้วหน้าไม่ขยับ ไม่ตัดขอบรูป (BUGS ข้อ 999.1 999.2) */
+.jcmp-a {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.jcmp-a:hover {
+  color: var(--accent);
+}
+.jcmp-pics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+.jcmp-pic {
+  display: block;
+  width: 128px;
+  height: 84px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.jcmp-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.jcmp-pic:hover img,
+.jcmp-pic:focus-visible img {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.jcmp-pic[aria-busy="true"] {
+  cursor: progress;
+}
+.jcmp-pic.bad {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 /* ความกว้างคอลัมน์แรกของสองตาราง ชื่อช่อง รหัส และชื่อเว็บ */

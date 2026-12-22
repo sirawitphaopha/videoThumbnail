@@ -164,12 +164,18 @@ export function cellLook(row: SiteRow, site: string, f: SiteField, picked?: stri
 }
 
 export type SiteView = "all" | SiteField;
-export type SiteKeep = "all" | "diff" | "nofanza" | "empty" | "nobook";
+export type SiteKeep = "all" | "diff" | "single" | "nofanza" | "empty" | "nobook";
 /** ผ่านตัวกรองไหม · ภาพรวมนับทุกช่อง แบบทีละช่องนับช่องนั้นช่องเดียว */
 export function keepRow(row: SiteRow, keep: SiteKeep, view: SiteView): boolean {
   const states = view === "all" ? Object.values(row.f) : [row.f[view]];
   if (keep === "diff") return states.some((x) => x.kind === "diff");
   if (keep === "empty") return states.some((x) => x.kind === "empty");
+  // ช่องที่มีเว็บเดียวให้ค่า ไม่มีเว็บอื่นยืนยัน (BUGS ข้อ 1033.2)
+  if (keep === "single") {
+    const metas = Object.values(row.book?.sites ?? {}).map((x) => x.meta);
+    const fields = view === "all" ? SITE_FIELDS.map((x) => x.id) : [view];
+    return fields.some((f) => metas.filter((m) => hasValue(m, f)).length === 1);
+  }
   if (keep === "nofanza") return !!row.book && !row.book.sites["FANZA"];
   if (keep === "nobook") return !row.book;
   return true;
@@ -203,18 +209,24 @@ export function siteHay(r: SiteRow): string {
   ].join(" ");
 }
 
-/** ตารางทั้งหมดเป็น csv หนึ่งแถวต่อเรื่อง ทุกช่องของทุกเว็บ เปิดใน Excel ได้ */
-export function siteCsv(rows: SiteRow[]): string {
+/** ตารางทั้งหมดเป็น csv หนึ่งแถวต่อเรื่อง ทุกช่องของทุกเว็บ เปิดใน Excel ได้ · tagOf ป้ายชื่อนักแสดงของเว็บหนึ่ง */
+export function siteCsv(rows: SiteRow[], tagOf: (code: string, site: string) => string): string {
   const extra = [...new Set(rows.flatMap((r) => sitesOf(r.book)))].filter((s) => !MAIN_SITES.includes(s)).sort();
   const sites = [...MAIN_SITES, ...extra];
   const cell = (s: string) => (/[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
-  const head = ["รหัส", "ชื่อที่แสดง", ...SITE_FIELDS.flatMap((f) => ["ใช้อยู่", ...sites].map((s) => `${f.label} ${s}`))];
+  const head = [
+    "รหัส",
+    "ชื่อที่แสดง",
+    ...SITE_FIELDS.flatMap((f) => ["ใช้อยู่", ...sites].map((s) => `${f.label} ${s}`)),
+    ...sites.map((s) => `ป้ายชื่อนักแสดง ${s}`),
+  ];
   const line = (r: SiteRow) => [
     r.code,
     r.name,
     ...SITE_FIELDS.flatMap((f) =>
       [r.meta, ...sites.map((s) => r.book?.sites[s]?.meta)].map((m) => (m ? siteText(m, f.id) : "")),
     ),
+    ...sites.map((s) => tagOf(r.code, s)),
   ];
   return [head, ...rows.map(line)].map((x) => x.map(cell).join(",")).join("\r\n");
 }

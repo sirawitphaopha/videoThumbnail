@@ -1,0 +1,307 @@
+/* หน้าพจนานุกรมคันจิ (BUGS ข้อ 1037) การ์ดสูงเท่าหน้าต่าง ตารางกับแผงขวาเลื่อนแยกกัน */
+.setcard.kj {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 35px);
+  box-sizing: border-box;
+  padding: 14px 20px 14px;
+}
+.kj-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.kj-tools .search {
+  height: 32px;
+}
+.kj-note {
+  margin: 8px 0;
+}
+.kj-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 26%, 460px);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+.kj-wrap {
+  overflow: auto;
+  min-width: 0;
+}
+.kj-none {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  color: var(--txt2);
+}
+.kj-grid {
+  outline: none;
+}
+.kj-row {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 12), minmax(0, 1fr));
+  gap: 6px;
+  height: 74px;
+  padding-bottom: 6px;
+  box-sizing: border-box;
+}
+.kj-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--btn-b) calc(var(--kj-heat, 0%) * 0.35), var(--win)),
+      color-mix(in oklab, var(--btn-b) var(--kj-heat, 0%), var(--win))
+    )
+    border-box;
+  color: var(--txt);
+  cursor: pointer;
+}
+.kj-cell b {
+  font-size: 27px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.kj-cell small {
+  height: 15px;
+  font-size: 11.5px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+/* ยิ่งใช้บ่อยสียิ่งเข้ม ไล่โทนในช่องจากซ้ายบนไปขวาล่าง */
+.kj-cell.h1 {
+  --kj-heat: 7%;
+}
+.kj-cell.h2 {
+  --kj-heat: 15%;
+}
+.kj-cell.h3 {
+  --kj-heat: 25%;
+}
+.kj-cell.h4 {
+  --kj-heat: 37%;
+}
+.kj-cell.h5 {
+  --kj-heat: 52%;
+}
+.kj-cell.h4 small,
+.kj-cell.h5 small {
+  color: var(--txt);
+}
+.kj-cell:hover {
+  border-color: var(--accent);
+}
+.kj-cell.on {
+  background-image: linear-gradient(100deg, var(--btn-a), var(--btn-b));
+  border-color: var(--btn-b);
+  color: #fff;
+}
+.kj-cell.on small {
+  color: #fff;
+}
+
+/* แผงขวา */
+.kj-card {
+  overflow: auto;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 13.5px;
+}
+.kj-big {
+  font-size: 118px;
+  line-height: 1.2;
+  text-align: center;
+}
+.kj-kind {
+  color: var(--txt2);
+  text-align: center;
+}
+.kj-sum {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.kj-sum span {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--txt2);
+  text-align: center;
+}
+.kj-sum b {
+  display: block;
+  color: var(--accent-ink);
+  font-size: 22px;
+  line-height: 1.3;
+}
+.kj-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 8px;
+  color: var(--txt2);
+}
+.kj-line {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.6;
+  /* ช่องแคบ กระจายเต็มบรรทัดแล้วตัวอักษรห่างกันผิดตา */
+  text-align: left;
+}
+.kj-line .k {
+  color: var(--txt2);
+}
+.kj-reads {
+  display: flex;
+  flex-wrap: wrap;
+  /* แถวสูงตามการ์ดข้าง ๆ แถบเน้นเสียงไม่ยืดตาม */
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 2px 14px;
+}
+.kj-reads i {
+  color: var(--accent-ink);
+  font-style: normal;
+}
+.kj-from {
+  padding-top: 6px;
+  color: var(--txt3);
+  text-align: left;
+}
+/* เสียงที่ใช้ในชื่อที่กำลังดู สีอ่อนแบบป้าย สีเข้มดูเหมือนปุ่มแล้วชวนกด */
+.kj-reads .hit {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--btn-b) 10%, var(--win)),
+    color-mix(in oklab, var(--btn-b) 30%, var(--win))
+  );
+}
+.kj-card h5 {
+  margin: 16px 0 6px;
+  font-size: 13.5px;
+}
+.kj-card mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--btn-b) 24%, var(--win));
+  color: inherit;
+}
+.kj-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.kj-names > span {
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.kj-titles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kj-titles li {
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.55;
+}
+.kj-titles .jcode {
+  display: block;
+  color: var(--accent-ink);
+  font-size: 12.5px;
+}
+
+/* หน้าต่างดูคันจิของชื่อ */
+.kj-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-bottom: 12px;
+  color: var(--txt2);
+}
+.kj-name b {
+  color: var(--txt);
+  font-size: 22px;
+}
+.kj-odd {
+  margin: -6px 0 12px;
+}
+/* การ์ดกว้างเท่ากันทุกชื่อ ชื่อสั้นอยู่กลาง ห้าชิ้นแคบลงให้อยู่แถวเดียวกัน เกินนั้นขึ้นแถวใหม่ (BUGS ข้อ 1040.1)
+   ทุกการ์ดใช้เส้นแถวชุดเดียวกัน 9 แถว ตัวอักษร เสียงในชื่อ ขีด จีน ญี่ปุ่น ชื่อคน ไทย อังกฤษ ที่มา
+   แถวไหนการ์ดหนึ่งยาวสองบรรทัด การ์ดอื่นเว้นที่เท่ากัน ไล่เทียบได้ (ข้อ 1040.2) แถวสุดท้ายรับที่เหลือ */
+.kj-parts {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(var(--kj-n, 5), minmax(0, 331px));
+  grid-auto-rows: auto auto auto auto auto auto auto auto 1fr;
+  justify-content: center;
+  column-gap: 12px;
+  font-size: 13.5px;
+}
+.kj-parts.n1 {
+  --kj-n: 1;
+}
+.kj-parts.n2 {
+  --kj-n: 2;
+}
+.kj-parts.n3 {
+  --kj-n: 3;
+}
+.kj-parts.n4 {
+  --kj-n: 4;
+}
+.kj-parts section {
+  display: grid;
+  grid-row: span 9;
+  grid-template-rows: subgrid;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.kj-parts section:nth-child(n + 6) {
+  margin-top: 12px;
+}
+.kj-mid {
+  font-size: 64px;
+  line-height: 1.25;
+  text-align: center;
+}
+.kj-said {
+  margin-bottom: 10px;
+  color: var(--accent-ink);
+  text-align: center;
+}
+/* ชื่อที่กดดูคันจิได้ ขีดเส้นประให้รู้ */
+.kj-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.kj-open:hover {
+  color: var(--accent-ink);
+  text-decoration-style: solid;
+}

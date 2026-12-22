@@ -1,0 +1,12 @@
+CC-CEDICT
+Copyright (C) MDBG and the CC-CEDICT contributors
+https://cc-cedict.org/wiki/
+
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+Changes made in Medikammer: src/lib/kanji-more.tsv keeps only the English
+meanings of 317 single characters (rows marked "cedict") that have no meaning in
+KANJIDIC2. Pinyin was removed and a Thai translation was added. The file is
+available under the same licence, CC BY-SA 4.0.

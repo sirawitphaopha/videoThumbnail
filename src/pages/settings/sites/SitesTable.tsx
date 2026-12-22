@@ -1,8 +1,10 @@
 /* ตารางเทียบข้อมูลของทั้งคลัง (BUGS ข้อ 987.5) · ภาพรวม ช่องละสี ชื่อในช่องคือเว็บที่ใช้อยู่ · ทีละช่อง เห็นค่าจริงของทุกเว็บ
    วาดของในแถวเฉพาะแถวที่เห็นกับแถวใกล้จอ คลังเก้าร้อยกว่าเรื่องเลื่อนได้ลื่น */
 import { memo, useLayoutEffect, useRef } from "react";
+import JavCode from "../../../components/JavCode";
 import SiteValue from "../../../components/sites/SiteValue";
 import { SortArrow } from "../../../components/ui";
+import { heaviest, type CastTags } from "../../../lib/castTags";
 import { nearHeight, useNearRows } from "../../../lib/nearRows";
 import {
   MAIN_SITES,
@@ -22,10 +24,12 @@ const others = (r: SiteRow) => sitesOf(r.book).filter((s) => !MAIN_SITES.include
 const Row = memo(function Row({
   row,
   view,
+  tags,
   extra,
   open,
 }: {
   row: SiteRow;
+  tags: CastTags | undefined;
   view: SiteView;
   extra: boolean;
   open: Open;
@@ -34,12 +38,12 @@ const Row = memo(function Row({
     <tr onClick={() => open(row.code)} data-site-row={row.code}>
       <td>
         <button type="button" className="code" onClick={() => open(row.code)}>
-          {row.code}
+          <JavCode>{row.code}</JavCode>
         </button>
       </td>
       {(view === "all" || view === "actresses") && (
         <td>
-          <span className="rom">{row.name || "—"}</span>
+          <span className="rom jcmp-name">{row.name || "—"}</span>
         </td>
       )}
       {view === "all" ? (
@@ -47,8 +51,8 @@ const Row = memo(function Row({
       ) : (
         <>
           {MAIN_SITES.map((s) => (
-            <td key={s} className={cellLook(row, s, view)}>
-              <SiteValue meta={row.book?.sites[s]?.meta} field={view} />
+            <td key={s} className={tagLook(cellLook(row, s, view), view, tags?.[s])}>
+              <SiteValue meta={row.book?.sites[s]?.meta} field={view} tags={tags?.[s]} />
             </td>
           ))}
           {extra && <Others row={row} field={view} />}
@@ -57,6 +61,12 @@ const Row = memo(function Row({
     </tr>
   );
 });
+
+/** ช่องนักแสดงที่มีป้าย ใช้สีของป้ายหนักสุด · เว็บที่ใช้อยู่ยังเป็นสีเดิม */
+function tagLook(look: string, view: SiteView, tags: CastTags[string] | undefined) {
+  const top = view === "actresses" ? heaviest(tags) : null;
+  return top && look !== "use" ? `t-${top}` : look;
+}
 
 /** ช่องสีในภาพรวม */
 function Mark({ row, field }: { row: SiteRow; field: SiteField }) {
@@ -92,6 +102,7 @@ function Others({ row, field }: { row: SiteRow; field: SiteField }) {
 export default function SitesTable(p: {
   rows: SiteRow[];
   view: SiteView;
+  tags: Map<string, CastTags>;
   sort: SiteSort;
   onSort: (by: string) => void;
   open: Open;
@@ -141,7 +152,7 @@ export default function SitesTable(p: {
         <tbody>
           {rows.map((r, i) =>
             i >= a && i < b ? (
-              <Row key={r.code} row={r} view={view} extra={extra} open={p.open} />
+              <Row key={r.code} row={r} view={view} tags={p.tags.get(r.code)} extra={extra} open={p.open} />
             ) : (
               <tr key={r.code} data-far>
                 <td colSpan={cols} />

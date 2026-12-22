@@ -7,7 +7,12 @@ import ViewerSwitch from "./ViewerSwitch";
 /** รูปทั้งชุดกับใบที่ดูอยู่ · ปิดเป็น null */
 export type ImagesView = { imgs: CompareImg[]; i: number } | null;
 
-export default function ImagesViewer({ view, onChange }: { view: ImagesView; onChange: (v: ImagesView) => void }) {
+export default function ImagesViewer(p: {
+  view: ImagesView;
+  onChange: (v: ImagesView) => void;
+  /** รูปเยอะจนปุ่มสลับไม่พอที่ ขึ้นเป็นลำดับ 5 / 26 แทน */ counter?: boolean;
+}) {
+  const { view, onChange } = p;
   if (!view) return null;
   const { imgs, i } = view;
   const many = imgs.length > 1;
@@ -24,7 +29,7 @@ export default function ImagesViewer({ view, onChange }: { view: ImagesView; onC
         onPrev={() => go(i - 1)}
         onNext={() => go(i + 1)}
       />
-      <ViewerSwitch options={imgs.map((x) => x.label)} index={i} onChange={go} />
+      <ViewerSwitch options={imgs.map((x) => x.label)} index={i} onChange={go} counter={p.counter} />
     </>
   );
 }

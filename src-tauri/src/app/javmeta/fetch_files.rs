@@ -25,6 +25,22 @@ pub async fn jav_download_cover(
     url: String,
     code: String,
 ) -> Result<String, String> {
+    to_cache(&app, &url, &code, true).await
+}
+
+/// รูปทุกแบบในข้อมูลของเว็บ รูปตัวอย่าง รูปนักแสดง ปกใบเล็ก (BUGS ข้อ 999.2) · รูปเล็กแนวตั้งเป็นรูปจริง ไม่ใช่รูปรอปก
+/// ชื่อแคชคนละชื่อกับปก ปกที่ขอทีหลังยังผ่านด่านรูปรอปกตามเดิม
+#[tauri::command]
+pub async fn jav_page_image(app: AppHandle, url: String, code: String) -> Result<String, String> {
+    to_cache(&app, &url, &format!("{code}-page"), false).await
+}
+
+async fn to_cache(
+    app: &AppHandle,
+    url: &str,
+    code: &str,
+    want_wide: bool,
+) -> Result<String, String> {
     let url = url.trim().to_string();
     let (online, proxy) = {
         let s = app.state::<SettingsStore>();
@@ -39,15 +55,15 @@ pub async fn jav_download_cover(
     }
     // ชื่อแคชมีลายนิ้วมือของลิงก์ เว็บเปลี่ยนปกแล้วได้รูปใหม่ · ไฟล์ในแคชที่ไม่ใช่รูปโหลดใหม่ · รูป Now Printing ไม่เก็บ
     // เดิมตั้งชื่อตามรหัสอย่างเดียว โหลดครั้งเดียวไม่เคยอัปเดต และไม่เช็กว่าเป็นรูปจริง (AUDIT-2026-12-12 ข้อ 32 · BUGS ข้อ 450.5)
-    let dest = cache_dir(&app)?
+    let dest = cache_dir(app)?
         .join("covers")
-        .join(cover_cache_name(&code, &url));
+        .join(cover_cache_name(code, &url));
     tauri::async_runtime::spawn_blocking(move || {
         if !(dest.is_file() && super::covers_url::image_dims(&dest).is_ok()) {
             if let Some(d) = dest.parent() {
                 let _ = fs::create_dir_all(d);
             }
-            super::covers_url::fetch_image(&url, &dest, &proxy, true)?
+            super::covers_url::fetch_image(&url, &dest, &proxy, want_wide)?
                 .ok_or("ปกยังเป็นรูป Now Printing ลองใหม่ทีหลัง")?;
         }
         Ok(dest.to_string_lossy().to_string())

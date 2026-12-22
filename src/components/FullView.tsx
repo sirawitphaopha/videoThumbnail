@@ -2,7 +2,7 @@
    ① ขนาดไฟล์ ฟอร์แมต ชื่อไฟล์ ที่หน้าเรียกไม่ได้ส่งมา อ่านจากรูปที่แสดงเอง แผงข้อมูลจึงไม่ขึ้นขีด
    ② เปลี่ยนรูปแล้วรูปเดิมเลื่อนออก รูปใหม่เลื่อนเข้าตามทิศที่กด
    หน้าใหม่ที่กดขยายรูปได้ ใช้ตัวนี้ ไม่เรียก ImageViewer ตรง */
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import ImageViewer, { type ImageInfo } from "./ImageViewer";
 
 type Props = ComponentProps<typeof ImageViewer> & { /** ลำดับของรูปในชุด ใช้รู้ทิศตอนกดปุ่มสลับด้านบน */ at?: number };
@@ -133,9 +133,23 @@ function useFactsOpen() {
   }, []);
 }
 
+/** ตัวดูรูปผูกคีย์ลูกศรครั้งเดียวตอนเปิด ให้เรียกตัวล่าสุดเสมอ ไม่งั้นกดซ้ำแล้วค้างอยู่ใบเดิม (BUGS ข้อ 998.3) */
+function useLatestGo(onPrev?: () => void, onNext?: () => void) {
+  const last = useRef({ onPrev, onNext });
+  useLayoutEffect(() => {
+    last.current = { onPrev, onNext };
+  });
+  const prev = useCallback(() => last.current.onPrev?.(), []);
+  const next = useCallback(() => last.current.onNext?.(), []);
+  return { prev, next };
+}
+
 export default function FullView({ at, info, onPrev, onNext, ...rest }: Props) {
   const facts = useFacts(rest.src, info);
   const turn = useSlide(rest.src, at);
   useFactsOpen();
-  return <ImageViewer {...rest} info={facts} onPrev={turn(-1, onPrev)} onNext={turn(1, onNext)} />;
+  const go = useLatestGo(onPrev, onNext);
+  return (
+    <ImageViewer {...rest} info={facts} onPrev={turn(-1, onPrev && go.prev)} onNext={turn(1, onNext && go.next)} />
+  );
 }

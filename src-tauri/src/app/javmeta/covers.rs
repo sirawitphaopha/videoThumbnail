@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -25,6 +25,9 @@ use super::covers_keep::{all_ids, reframe, reopen_if_changed};
 use super::covers_spine::Spine;
 // หารหัสภายในกับโหลดรูปปก แยกไป covers_url.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 444.1)
 use super::covers_cands::{CandInput, CoverCand};
+// ทะเบียนปกบนดิสก์แยกไป covers_store.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 1008)
+pub use super::covers_store::read_all;
+pub(super) use super::covers_store::{edit_all, hold, list_file, save_rec, set_spine};
 use super::{AskedSite, CoverSrc};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -81,8 +84,6 @@ pub struct CoverRec {
     pub kept: bool,
 }
 
-static LOCK: Mutex<()> = Mutex::new(());
-
 pub(super) fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -97,43 +98,6 @@ pub(super) fn dir_of(app: &AppHandle) -> Result<PathBuf, String> {
         .join("jav_covers");
     fs::create_dir_all(&d).map_err(|e| format!("สร้างโฟลเดอร์ปกไม่ได้ {e}"))?;
     Ok(d)
-}
-
-fn list_file(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(dir_of(app)?.join("covers.json"))
-}
-
-/// อ่านทะเบียนปก · ไฟล์หลักเสียใช้ .bak · เสียทั้งคู่ได้ค่าว่าง (ใช้ตอนแสดงหรืออ่านรายการเดียว ไม่บันทึก)
-pub fn read_all(app: &AppHandle) -> BTreeMap<String, CoverRec> {
-    list_file(app)
-        .map(|p| super::jsonfile::read_or_default(&p))
-        .unwrap_or_default()
-}
-
-/// บันทึกแบบปลอดภัย · อ่านทะเบียนเดิมไม่ได้ทั้งไฟล์หลักและสำรอง ไม่บันทึกทับ (AUDIT-2026-12-12 ข้อ 10 · BUGS ข้อ 441.1)
-pub(super) fn save_rec(app: &AppHandle, rec: &CoverRec) -> Result<(), String> {
-    let _one = LOCK.lock_or_recover();
-    super::jsonfile::update::<BTreeMap<String, CoverRec>>(&list_file(app)?, |all| {
-        all.insert(rec.code.clone(), rec.clone());
-    })
-}
-
-/// เก็บสันกับผลของเครตต่อใบที่หาได้ · ระหว่างหาคนเปลี่ยนปกหรือกรอบไปแล้ว ไม่เก็บ
-pub(super) fn set_spine(app: &AppHandle, seen: &CoverRec, spine: Option<Spine>) {
-    let Ok(path) = list_file(app) else { return };
-    let _one = LOCK.lock_or_recover();
-    let _ = super::jsonfile::update::<BTreeMap<String, CoverRec>>(&path, |all| {
-        if let Some(r) = all.get_mut(&seen.code)
-            && r.chosen == seen.chosen
-            && r.x == seen.x
-            && r.geo == seen.geo
-            && r.at == seen.at
-        {
-            r.spine = spine;
-            r.spine_done = true;
-            r.cands.clone_from(&seen.cands);
-        }
-    });
 }
 
 pub(super) fn file_key(code: &str) -> String {

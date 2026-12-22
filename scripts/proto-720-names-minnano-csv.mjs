@@ -5,8 +5,8 @@
 // อ่านไฟล์ที่ดึงไว้อย่างเดียว ไม่ออกเน็ต · node scripts/proto-720-names-minnano-csv.mjs <โฟลเดอร์ทั้งคลัง>
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { looseRomaji } from "../src/lib/kana.ts";
 import { loadJavinizer } from "./lib/proto-720-names-jv.mjs";
+import { bare, flat, sameName, vsRef } from "./lib/proto-names-compare.mjs";
 import { readRaw } from "./lib/proto-raw-actresses.mjs";
 
 const dir = process.argv[2];
@@ -19,35 +19,13 @@ const jsonl = (f) =>
         .map((l) => JSON.parse(l))
     : [];
 const isJp = (x) => /[\u3040-\u30ff\u4e00-\u9fff]/.test(x ?? "");
-const bare = (x) => String(x ?? "").replace(/[（(].*$/, "").trim();
-const hira = (s) => String(s ?? "").replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
-const flat = (s) => hira(bare(s)).replace(/[\s・]/g, "");
-// สะกดคนละระบบของเสียงเดียวกัน Sirato กับ Shirato · Haduki กับ Hazuki (BUGS ข้อ 963)
-const words = (s) =>
-  String(s ?? "")
-    .split(/[\s,()_]+/)
-    .filter(Boolean)
-    .map((x) =>
-      looseRomaji(
-        x
-          .toLowerCase()
-          .replace(/si/g, "shi")
-          .replace(/ti/g, "chi")
-          .replace(/tu/g, "tsu")
-          .replace(/du/g, "zu")
-          .replace(/hu/g, "fu")
-          .replace(/zi/g, "ji")
-          .replace(/sshi/g, "shi"),
-      ).replace(/ii/g, "i"),
-    )
-    .sort()
-    .join(" ");
-// ชื่อไม่มีอักษรโรมันแปลงแล้วเป็นค่าว่าง ห้ามนับว่าตรงกัน (บั๊กเดียวกับสคริปต์มินนาโน BUGS ข้อ 964)
-const sameName = (a, b) => Boolean(a && b && words(a) && words(b)) && words(a) === words(b);
 
 // ---------------------------------------------------------------- ของดิบของแต่ละเว็บ
 const RAW = Object.fromEntries(
-  ["FANZA", "r18.dev", "libredmm", "Jav321"].map((s) => [s, new Map(jsonl(join(dir, "ดิบ", `${s}.jsonl`)).map((r) => [r.code, String(r.raw ?? "")]))]),
+  ["FANZA", "r18.dev", "libredmm", "Jav321"].map((s) => [
+    s,
+    new Map(jsonl(join(dir, "ดิบ", `${s}.jsonl`)).map((r) => [r.code, String(r.raw ?? "")])),
+  ]),
 );
 const javlib = new Map(jsonl(join(dir, "ข้อมูล", "JavLibrary.jsonl")).map((m) => [m.code, m]));
 
@@ -101,7 +79,9 @@ for (const code of [...codes].sort()) {
   // JavLibrary เขียนบางคนเป็นอีกชื่อทั้งชื่อ (妃ひかり เป็น Iwasa Mei) ตัวแปลงรุ่น 3 จับคู่ไว้แล้ว ใช้คู่นั้นช่วย
   for (const a of javlib.get(code)?.actresses ?? []) {
     const romaji = a.romaji || a.name;
-    const hint = v3.people.find((p) => p.code === code && p.written?.JavLibrary && sameName(p.written.JavLibrary, romaji))?.kanji;
+    const hint = v3.people.find(
+      (p) => p.code === code && p.written?.JavLibrary && sameName(p.written.JavLibrary, romaji),
+    )?.kanji;
     add("JavLibrary", { romaji, aliases: a.aliases ?? [], hint });
   }
   for (const p of people) rows.push({ code, ...p });
@@ -167,7 +147,9 @@ function searched(row) {
     for (const n of [name, bare(name)]) if (n && minnano.has(n)) return { r: minnano.get(n), name: n, from };
   for (const [from, name] of tries)
     if (name) {
-      const alt = [...minnano.values()].find((x) => (isJp(name) && x.result?.profile?.kanji === bare(name)) || sameName(x.want, name));
+      const alt = [...minnano.values()].find(
+        (x) => (isJp(name) && x.result?.profile?.kanji === bare(name)) || sameName(x.want, name),
+      );
       if (alt) return { r: alt, name: alt.want, from: `${from} (อีกชื่อของคนเดียวกัน)` };
     }
   return { r: null, name: "", from: "" };
@@ -191,29 +173,29 @@ for (const row of rows) {
   const m = fromMinnano(s.r);
   const has = Boolean(m.names);
   const kanjiOk = !has || !kanji ? "-" : m.kanji === kanji ? "ตรง" : m.names.includes(kanji) ? "ตรงชื่ออื่น" : "ไม่ตรง";
-  const kanaOk = !has || !kana ? "-" : flat(m.kana) === flat(kana) ? "ตรง" : m.kanas.some((k) => flat(k) === flat(kana)) ? "ตรงชื่ออื่น" : "ไม่ตรง";
-  const romajiOk = !has || !romaji || !m.romans.length ? "-" : m.romans.some((x) => sameName(x, romaji)) ? "ตรง" : "ไม่ตรง";
+  const kanaOk =
+    !has || !kana
+      ? "-"
+      : flat(m.kana) === flat(kana)
+        ? "ตรง"
+        : m.kanas.some((k) => flat(k) === flat(kana))
+          ? "ตรงชื่ออื่น"
+          : "ไม่ตรง";
+  const romajiOk =
+    !has || !romaji || !m.romans.length ? "-" : m.romans.some((x) => sameName(x, romaji)) ? "ตรง" : "ไม่ตรง";
   // ชื่ออื่นจากเว็บดึงข้อมูล ชื่อในวงเล็บของ FANZA กับ libredmm และช่องชื่ออื่นของ JavLibrary (BUGS ข้อ 963.2)
   const aliases = [
     paren(F.kanji) && `FANZA ${paren(F.kanji)} / ${paren(F.kana)}`,
     paren(L.kanji) && !paren(F.kanji) && `libredmm ${paren(L.kanji)} / ${paren(L.kana)}`,
     ...(JL.aliases ?? []).filter((x) => !sameName(x, JL.romaji)).map((x) => `JavLibrary ${x}`),
   ].filter(Boolean);
-  // เทียบทุกเว็บกับ FANZA ก่อนถึงส่วนมินนาโน (พี่กัน "คันจิ คานะ โรมัน ตรงกับ fanza ไหม" BUGS ข้อ 965)
-  // FANZA ไม่มีโรมัน ใช้ชื่อไฟล์รูป DMM เป็นตัวตั้ง · FANZA ไม่มีเรื่อง ใช้ libredmm เป็นตัวตั้งแทน
-  const ref = F.kanji ? "FANZA" : L.kanji ? "libredmm" : "";
-  const refKanji = bare(F.kanji || L.kanji),
-    refKana = bare(F.kana || L.kana);
   const img = [...row.imgs][0] ?? "";
-  const diffs = (pairs, eq) => {
-    const got = pairs.filter(([, v]) => v);
-    if (!got.length) return "-";
-    const bad = got.filter(([, v]) => !eq(v));
-    return bad.length ? `ต่าง ${bad.map(([k, v]) => `${k} ${v}`).join(" · ")}` : `ตรงทุกเว็บ (${got.length})`;
-  };
-  const kanjiVsRef = !refKanji ? "ไม่มีตัวตั้ง" : diffs([["FANZA", F.kanji], ["r18.dev", R.kanji], ["libredmm", L.kanji], ["Jav321", J.kanji], ["Javinizer", jv?.jp]].filter(([k]) => k !== ref), (v) => bare(v) === refKanji);
-  const kanaVsRef = !refKana ? "ไม่มีตัวตั้ง" : diffs([["FANZA", F.kana], ["r18.dev", R.kana], ["libredmm", L.kana]].filter(([k]) => k !== ref), (v) => flat(v) === flat(refKana));
-  const romajiVsImg = !img ? "ไม่มีชื่อไฟล์รูป" : diffs([["r18.dev", R.romaji], ["JavLibrary", JL.romaji], ["Javinizer", jv?.full], ["ตัวแปลงรุ่น 3", v3p?.romaji]], (v) => sameName(v, img));
+  const vs = vsRef({
+    kanji: { FANZA: F.kanji, "r18.dev": R.kanji, libredmm: L.kanji, Jav321: J.kanji, Javinizer: jv?.jp },
+    kana: { FANZA: F.kana, "r18.dev": R.kana, libredmm: L.kana },
+    roma: { "r18.dev": R.romaji, JavLibrary: JL.romaji, Javinizer: jv?.full, "ตัวแปลงรุ่น 3": v3p?.romaji },
+    img,
+  });
   const dmmOk = !m.dmm?.length || !row.ids.size ? "-" : m.dmm.some((x) => row.ids.has(x)) ? "ตรง" : "ไม่ตรง";
   const allKanji = [F.kanji, R.kanji, L.kanji, J.kanji].filter(isJp).map(bare);
   const kanjiNever = allKanji.length && !has && !allKanji.some((k) => minnano.has(k));
@@ -233,10 +215,10 @@ for (const row of rows) {
     jv?.jp ?? "",
     jv?.full ?? "",
     v3p?.romaji ?? "",
-    ref,
-    kanjiVsRef,
-    kanaVsRef,
-    romajiVsImg,
+    vs.ref,
+    vs.kanji,
+    vs.kana,
+    vs.roma,
     s.name,
     s.from,
     m.kind,
@@ -252,8 +234,14 @@ for (const row of rows) {
     romajiOk,
     [
       Object.keys(row.by).join() === "JavLibrary" ? "มีชื่อแค่ใน JavLibrary (นักแสดงร่วมฉากที่เว็บอื่นไม่จด หรือจับคู่ไม่ได้)" : "",
-      dmmOk === "ไม่ตรง" && (kanjiOk === "ตรงชื่ออื่น" || kanaOk === "ตรงชื่ออื่น") ? "เลข DMM ต่างเพราะเปลี่ยนชื่อ DMM ออกเลขใหม่" : "",
-      m.candidates ? `ผู้สมัคร ${m.candidates} คน` : "", kanjiNever ? `คันจิ ${allKanji[0]} ยังไม่เคยเอาไปค้น` : ""].filter(Boolean).join(" · "),
+      dmmOk === "ไม่ตรง" && (kanjiOk === "ตรงชื่ออื่น" || kanaOk === "ตรงชื่ออื่น")
+        ? "เลข DMM ต่างเพราะเปลี่ยนชื่อ DMM ออกเลขใหม่"
+        : "",
+      m.candidates ? `ผู้สมัคร ${m.candidates} คน` : "",
+      kanjiNever ? `คันจิ ${allKanji[0]} ยังไม่เคยเอาไปค้น` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
     m.url ?? "",
   ]);
 }

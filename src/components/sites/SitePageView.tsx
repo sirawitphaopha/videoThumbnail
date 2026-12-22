@@ -1,10 +1,11 @@
 /* หน้าเว็บที่เก็บไว้ตอนดึง แสดงข้างตารางในหน้าต่างเทียบ (BUGS ข้อ 987.5)
    เว็บที่ส่งมาเป็นหน้าเว็บ ตัดสคริปต์ โฆษณา รูป และลิงก์ออกแล้วแสดงในกรอบที่ปิดทุกอย่าง ไม่ต่อเน็ต
-   เว็บที่ส่งมาเป็นรายการข้อมูล แสดงเป็นชื่อช่องกับค่า */
+   เว็บที่ส่งมาเป็นรายการข้อมูล แสดงเป็นชื่อช่องกับค่า ลิงก์กดได้ รูปขึ้นเป็นรูป (SiteData.tsx) */
 import { useEffect, useMemo, useState } from "react";
 import { browserApi, javSiteApi, type SitePage, type SiteRec } from "../../lib/api";
 import { sitePageHtml, sitePublicUrl } from "../../lib/sitePage";
 import { IcClose, IcExternal } from "../icons";
+import SiteData from "./SiteData";
 import { Skel } from "../ui";
 import { useToast } from "../Toasts";
 
@@ -61,7 +62,7 @@ export default function SitePageView(p: { code: string; site: string; rec: SiteR
           ))}
         </div>
       ) : got.page ? (
-        <PageBody text={got.page.text} site={p.site} />
+        <PageBody key={key} text={got.page.text} site={p.site} code={p.code} />
       ) : (
         <div className="jcmp-page jcmp-nopage">{got.err}</div>
       )}
@@ -69,7 +70,7 @@ export default function SitePageView(p: { code: string; site: string; rec: SiteR
   );
 }
 
-function PageBody({ text, site }: { text: string; site: string }) {
+function PageBody({ text, site, code }: { text: string; site: string; code: string }) {
   const data = useMemo(() => {
     if (!/^\s*[{[]/.test(text)) return null;
     try {
@@ -83,30 +84,7 @@ function PageBody({ text, site }: { text: string; site: string }) {
     return <iframe className="jcmp-frame" sandbox="" srcDoc={html} title={`หน้าเว็บของ ${site} ที่เก็บไว้`} />;
   return (
     <div className="jcmp-page" data-site-json>
-      <DataList v={data} />
+      <SiteData data={data} code={code} />
     </div>
-  );
-}
-
-const isEmpty = (v: unknown): boolean =>
-  v === null || v === "" || v === undefined || (typeof v === "object" && Object.values(v).every(isEmpty));
-
-/** ชื่อช่องกับค่าตามที่เว็บส่งมา ช่องว่างไม่แสดง · ชุดที่ซ้อนอยู่ย่อหน้าเข้าไป */
-function DataList({ v }: { v: unknown }) {
-  if (typeof v !== "object" || v === null) return <>{String(v)}</>;
-  const list = Array.isArray(v);
-  return (
-    <dl className={list ? "arr" : undefined}>
-      {Object.entries(v)
-        .filter(([, x]) => !isEmpty(x))
-        .map(([k, x]) => (
-          <div key={k} className={typeof x === "object" ? "deep" : undefined}>
-            {!list && <dt>{k}</dt>}
-            <dd>
-              <DataList v={x} />
-            </dd>
-          </div>
-        ))}
-    </dl>
   );
 }

@@ -27,6 +27,7 @@ import SetCtxMenus from "./SetCtxMenus";
 import SetTips from "./tips/SetTips";
 import SetAdultPages from "./SetAdultPages";
 import SetAdultCovers from "./SetAdultCovers";
+import SetKanji from "./kanji/SetKanji";
 import SetSites from "./sites/SetSites";
 
 export default function SettingsPage() {
@@ -72,6 +73,9 @@ export default function SettingsPage() {
           </SecGroup>
           <SecGroup ids={["sites"]} sec={c1.sec} hide>
             <SetSites pg={pg} />
+          </SecGroup>
+          <SecGroup ids={["kanji"]} sec={c1.sec} hide>
+            <SetKanji pg={pg} />
           </SecGroup>
           <SecGroup ids={["encoders", "graph", "types"]} sec={c1.sec}>
             <SetCardsMedia pg={pg} />

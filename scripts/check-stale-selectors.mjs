@@ -26,6 +26,8 @@ const OK = {
   "check-framegrab.mjs": ["__fxOverBase"],
   "check-graph.mjs": ["[data-lanegrip]"],
   "check-imgconv.mjs": ["[data-icv-use-se]", "[data-icv-use-se2]", "[data-subpage]"],
+  // ตัวสลับคำตอบของหน้าจำลอง อยู่ docs/mockups/theme-live-app.html ไม่ได้อยู่ใน src
+  "check-jav-info.mjs": ["__fxOver"],
   "check-line-stats-ui.mjs": ["[data-lines-total]", "[data-lines-since]", "[data-lines-app]", "[data-lines-commits]"],
   "check-lines-wave-real.mjs": ["[data-lines-last]"],
   "check-marks.mjs": ["[data-nomarks]"],

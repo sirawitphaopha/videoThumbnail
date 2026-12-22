@@ -125,6 +125,17 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "github.com/javinizer/Javinizer",
         "https://github.com/javinizer/Javinizer",
     ),
+    // พจนานุกรมเสียงอ่านคันจิ (BUGS ข้อ 1035.3)
+    (
+        "edrdg.org/wiki/index.php/KANJIDIC_Project",
+        "https://www.edrdg.org/wiki/index.php/KANJIDIC_Project",
+    ),
+    // ความหมายของคันจิหายาก (BUGS ข้อ 1037.4)
+    (
+        "unicode.org/charts/unihan.html",
+        "https://www.unicode.org/charts/unihan.html",
+    ),
+    ("cc-cedict.org/wiki/", "https://cc-cedict.org/wiki/"),
     (
         "github.com/javinizer/javinizer-go",
         "https://github.com/javinizer/javinizer-go",

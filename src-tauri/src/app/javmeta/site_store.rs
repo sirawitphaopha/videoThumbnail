@@ -24,6 +24,11 @@ const MAX_PAGE: u64 = 8_000_000;
 /// อ่านแล้วเขียนไฟล์ของเรื่องเดียวกันทีละงาน ตัวดึงกับหน้าต่างเว็บเก็บพร้อมกันได้
 static LOCK: Mutex<()> = Mutex::new(());
 
+/// ถือไว้ระหว่างสลับที่เก็บ (home.rs)
+pub(super) fn hold() -> std::sync::MutexGuard<'static, ()> {
+    LOCK.lock_or_recover()
+}
+
 /// สิ่งที่เว็บหนึ่งให้มาของเรื่องหนึ่ง
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

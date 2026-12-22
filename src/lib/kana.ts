@@ -110,7 +110,7 @@ const DIGRAPH: Record<string, string> = {
 };
 
 /** คาตาคานะเป็นฮิรางานะ */
-function toHira(s: string): string {
+export function toHira(s: string): string {
   return [...s]
     .map((c) => {
       const n = c.charCodeAt(0);

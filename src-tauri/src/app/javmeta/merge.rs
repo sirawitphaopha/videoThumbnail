@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 
+use super::namekit::v2::kana_split;
 use super::{Actress, CoverSrc, JavMeta};
 
 /// ช่องที่ตั้งเว็บต่อช่องได้ (รหัสภาษาอังกฤษ เก็บลงค่าตั้ง หน้าจอแปลเป็นไทยเอง)
@@ -88,6 +89,12 @@ pub(super) fn take(dst: &mut JavMeta, src: &JavMeta, field: &str) {
     }
 }
 
+/// ช่องที่เว็บนี้ให้คนละแบบกับ FANZA ใช้เมื่อเว็บอื่นไม่มีเลย
+/// วันวางขายของ libredmm ตรงกับ FANZA 11 จาก 887 เรื่อง r18.dev ตรง 604 (คลังทดสอบ BUGS ข้อ 986.3)
+fn last_resort(m: &JavMeta, field: &str) -> bool {
+    field == "release" && m.source == "libredmm"
+}
+
 /// ค่าตั้งที่ใช้ได้ · ช่องหรือเว็บที่ไม่รู้จักทิ้ง
 pub fn clean_priority(p: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     p.iter()
@@ -109,6 +116,7 @@ pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<Jav
         let chosen = prio
             .get(f)
             .and_then(|site| results.iter().find(|m| &m.source == site && !empty(m, f)))
+            .or_else(|| results.iter().find(|m| !empty(m, f) && !last_resort(m, f)))
             .or_else(|| results.iter().find(|m| !empty(m, f)));
         if let Some(src) = chosen {
             take(&mut out, src, f);
@@ -240,6 +248,10 @@ pub fn merge_actresses(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
         if a.dmm_id != 0 && a.dmm_id == w.dmm_id {
             return true;
         }
+        // อีกเว็บมีแต่ชื่อโรมัน เทียบกับคำอ่านคานะ 九条みちる くじょうみちる กับ Michiru Kujo (BUGS ข้อ 986.3)
+        if w.kanji.trim().is_empty() && kana_split(&a.kana, &w.romaji, &a.kanji).is_some() {
+            return true;
+        }
         if !a.kanji.trim().is_empty()
             && !w.kanji.trim().is_empty()
             && a.kanji.trim() != w.kanji.trim()
@@ -287,6 +299,9 @@ pub fn merge_actresses(mut old: Vec<Actress>, web: &[Actress]) -> Vec<Actress> {
     old
 }
 
+#[cfg(test)]
+#[path = "merge_people_tests.rs"]
+mod people_tests;
 #[cfg(test)]
 #[path = "merge_tests.rs"]
 mod tests;

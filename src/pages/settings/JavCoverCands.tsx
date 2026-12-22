@@ -7,6 +7,7 @@ import ImageCompare, { type CompareImg } from "../../components/ImageCompare";
 import SideScroll from "../../components/SideScroll";
 import { IbTick, IcClose, IcCompare, IcPoster, IcUnknown } from "../../components/icons";
 import { javApi, type AskedSite, type CoverCand, type CoverRec } from "../../lib/api";
+import { fileInfo } from "../../lib/imgText";
 import { coverUrl, KIND_LABEL } from "./coverState";
 
 /** ขนาดไฟล์อ่านง่าย 128 KB 1.4 MB */
@@ -33,13 +34,6 @@ function sitesOf(c: CoverCand): string[] {
 export function candLabel(c: CoverCand): string {
   return `${sitesOf(c).join(" + ")}  ${c.w} × ${c.h}  ${fileSize(c.bytes)} ${c.ext.toUpperCase()}`;
 }
-
-/** ชื่อไฟล์กับโฟลเดอร์จากที่อยู่เต็ม ให้แผงข้อมูลรูป */
-export const fileInfo = (path: string): { name: string; storage: string; format: string } => {
-  const at = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")),
-    name = path.slice(at + 1);
-  return { name, storage: path.slice(0, Math.max(0, at)), format: name.slice(name.lastIndexOf(".") + 1).toUpperCase() };
-};
 
 /** รูปของตัวเลือกหนึ่งใบ พร้อมข้อมูลไฟล์จริงกับลิงก์ที่ได้มา (BUGS ข้อ 805) */
 function candImage(rec: CoverRec, c: CoverCand): CompareImg[] {

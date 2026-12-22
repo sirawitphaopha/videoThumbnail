@@ -19,14 +19,15 @@ fn first_sites_by_code_kind() {
 
 #[test]
 fn late_sites_by_code_kind() {
+    // libredmm ของรหัสค่ายทั่วไปขึ้นไปอยู่ต่อจาก FANZA แล้ว (BUGS ข้อ 986.3)
     assert_eq!(
         late_site_names("standard", true),
-        vec!["Jav321", "libredmm", "DLgetchu", "av-wiki"]
+        vec!["Jav321", "DLgetchu", "av-wiki"]
     );
     // ไม่มีรหัสภายในข้าม Jav321
     assert_eq!(
         late_site_names("standard", false),
-        vec!["libredmm", "DLgetchu", "av-wiki"]
+        vec!["DLgetchu", "av-wiki"]
     );
     assert_eq!(late_site_names("fc2", true), vec!["libredmm"]);
     // หนังสมัครเล่นของ MGStage ลอง av-wiki (BUGS ข้อ 584.131)
@@ -49,7 +50,7 @@ fn late_sites_by_code_kind() {
         .iter()
         .map(|(n, _)| *n)
         .collect::<Vec<_>>(),
-        vec!["Jav321", "libredmm", "DLgetchu", "av-wiki"]
+        vec!["Jav321", "DLgetchu", "av-wiki"]
     );
     assert_eq!(
         late_sources(

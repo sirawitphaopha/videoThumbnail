@@ -21,7 +21,7 @@ use super::covers_url::{cid_in_url, copy_image, dvd_cids, fetch_image, ps_url};
 use super::fetch_hires::{BIG_SITE, MIN_WIDTH, fanza_big};
 use super::jacket::see;
 use super::prefix;
-use super::{AskedSite, CoverSrc};
+use super::{AskedSite, CoverSrc, covers_same};
 use crate::app::actlog;
 use crate::app::library::LibraryStore;
 use crate::app::lock::LockExt;
@@ -399,7 +399,10 @@ pub(super) fn prepare(
     (rec.spine, rec.spine_done) = (super::covers_spine::of(&rec), true);
     let own_ms = started.elapsed().as_millis() as u64;
     (rec.took_ms, rec.web_ms) = (got.web_ms + own_ms, got.web_ms);
+    // ไฟล์เหมือนกันทุกไบต์เก็บใบเดียว ทะเบียนชี้ใบที่เหลือลงดิสก์ก่อน แล้วค่อยลบ (BUGS ข้อ 1008)
+    let extra = covers_same::settle(&dir, &key, &mut rec, &covers_same::Outside::read(app));
     save_rec(app, &rec)?;
+    covers_same::remove(&extra);
     actlog::note(
         "เตรียมปกหนังผู้ใหญ่",
         &format!(

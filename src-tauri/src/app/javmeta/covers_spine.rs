@@ -66,6 +66,7 @@ pub fn fill_missing(app: &AppHandle) {
                 set_spine(&app, &rec, of(&rec));
             }
         }
+        super::covers_same::sweep(&app);
     });
 }
 

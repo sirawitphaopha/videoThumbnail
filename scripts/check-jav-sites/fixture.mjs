@@ -1,6 +1,14 @@
 // หนังสมมติกับคำสั่งแทนฝั่ง Rust ของ check-jav-sites.mjs (BUGS ข้อ 987.6) ไม่มีข้อมูลคลังจริง
 /** ข้อมูลสมมติ · TEST-005 เว็บหนึ่งให้คนละคน · TEST-010 FANZA ไม่มี · TEST-015 ยังไม่ได้เก็บแยกเว็บ
- * TEST-020 มีเว็บนอกห้าเว็บหลัก · TEST-025 ค่ายในคลังแก้เอง ไม่ตรงกับเว็บไหน */
+ * TEST-020 มีเว็บนอกห้าเว็บหลัก · TEST-025 ค่ายในคลังแก้เอง ไม่ตรงกับเว็บไหน
+ * TEST-030 ถึง 034 JavLibrary เขียนชื่อต่างกันห้าแบบ แบบละป้าย · TEST-035 มี JavLibrary เว็บเดียวที่ให้ชื่อนักแสดง ไม่มีคานะให้เทียบ */
+const NAMES = {
+  30: ["辻真希", "つじまき", "Tsuji Maki", "Tsujishin Nozomi"],
+  31: ["九条みちる", "くじょうみちる", "Kujo Michiru", "Kujou Michiru"],
+  32: ["藤田こずえ", "ふじたこずえ", "Fujita Kozue", "Iwasa Mei"],
+  33: ["皆月ひかる", "みなづきひかる", "Minazuki Hikaru", "Minasuki Hikaru"],
+  34: ["乙葉カレン", "おとはかれん", "Otoha Karen", "Natsuai Azusa"],
+};
 export function fixture() {
   const act = (kanji, romaji) => ({ name: kanji, kanji, romaji, aliases: [], kana: "" });
   const metas = [],
@@ -17,7 +25,7 @@ export function fixture() {
       label: "",
       series: "",
       director: "監督",
-      actresses: [act(`花子${i}`, `Test Hanako`)],
+      actresses: [{ ...act(`花子${i}`, "Hanako"), kana: "はなこ" }],
       tags: ["ドラマ"],
       coverUrl: "https://x.test/a/ab00001/ab00001pl.jpg",
       source: "FANZA",
@@ -25,6 +33,8 @@ export function fixture() {
       runtime: "120",
       covers: [],
     };
+    const [kanji, kana, real, web] = NAMES[i] ?? [];
+    if (web) meta.actresses = [{ ...act(kanji, real), kana }];
     metas.push(i === 25 ? { ...meta, studio: "自作社" } : meta);
     if (i === 15) continue;
     const rec = (x) => ({
@@ -36,16 +46,19 @@ export function fixture() {
     const sites = {
       FANZA: rec({ titleEn: "" }),
       libredmm: rec({ titleEn: "", releaseDate: "2022-02-18" }),
-      "r18.dev": rec({}),
+      "r18.dev": rec({ coverUrl: "https://x.test/r/ab00001pl.jpg" }),
       JavLibrary: rec({
         titleOrig: "",
         titleEn: `Own words ${i}`,
         studio: "Shiken",
         runtime: "",
-        ...(i === 5 ? { actresses: [act("別人", "Betsu Jin")] } : {}),
+        coverUrl: `https://x.test/j/${i === 3 ? "gone" : "ab00001"}pl.jpg`,
+        ...(i === 5 ? { actresses: [act("別人", "")] } : {}),
+        ...(web ? { actresses: [{ ...act("", web), name: web }] } : {}),
       }),
     };
     if (i === 10) delete sites.FANZA;
+    if (i === 35) for (const s of ["FANZA", "libredmm", "r18.dev"]) sites[s].meta.actresses = [];
     if (i === 20) sites.MGStage = rec({});
     books.push({ code, sites, errs: { Jav321: "ตอบ 503" } });
   }
@@ -61,25 +74,53 @@ export function mock({ metas, books, page }) {
     B = new Map(books.map((x) => [x.code, x])),
     KEY = { release: "releaseDate" };
   window.__log = [];
+  window.__covers = [];
+  const pic = (w, h, fill) =>
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${fill}"/></svg>`,
+    );
+  const OTHER = pic(700, 471, "#5a7fb5");
   window.__fxOver = {
     jav_meta_list: () => [...M.values()],
-    jav_actress_profiles: () => ({}),
-    // ปกวาดเอง สองเว็บแรกได้ไฟล์เดียวกัน JavLibrary มีลิงก์ปกแต่ยังไม่ได้โหลด
+    // 藤田こずえ เปลี่ยนชื่อเป็น 岩佐めい
+    jav_actress_profiles: () => ({
+      "Fujita Kozue": {
+        kanji: "岩佐めい",
+        kana: "いわさめい",
+        roman: "Iwasa Mei",
+        url: "https://x.test/p1",
+        aliases: ["藤田こずえ"],
+        aliasNotes: [{ name: "藤田こずえ", kana: "ふじたこずえ", roman: "Fujita Kozue", note: "" }],
+        tags: [],
+      },
+    }),
+    // ปกวาดเอง FANZA กับ libredmm ลิงก์เดียวกันและดึงไว้แล้ว r18.dev กับ JavLibrary ต้องโหลดตอนเปิดหน้าต่าง · TEST-003 JavLibrary โหลดไม่ได้
     jav_cover_list: () => [
       {
         code: "TEST-001",
         cands: [
           {
             sites: ["FANZA", "libredmm"],
-            path:
-              "data:image/svg+xml," +
-              encodeURIComponent(
-                '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="538"><rect width="800" height="538" fill="#c67a9c"/></svg>',
-              ),
+            urls: ["https://x.test/a/ab00001/ab00001pl.jpg"],
+            path: pic(2184, 1468, "#c67a9c"),
           },
         ],
       },
     ],
+    jav_download_cover: async (a) => {
+      window.__covers.push(a.url);
+      await new Promise((r) => setTimeout(r, 150));
+      if (a.url.includes("gone")) throw "เว็บตอบ 404";
+      return a.url.includes("/j/") ? OTHER : pic(800, 538, "#c67a9c");
+    },
+    jav_page_image: async (a) => {
+      await new Promise((r) => setTimeout(r, 60));
+      if (a.url.includes("gone")) throw "เว็บตอบ 404";
+      return pic(800, 450, "#c67a9c");
+    },
+    image_compare: (a) =>
+      a.b === OTHER ? { dhash: 30, ahash: 12, verdict: "different" } : { dhash: 1, ahash: 2, verdict: "same" },
     jav_site_list: () => [...B.values()],
     jav_site_one: (a) => B.get(a.code),
     jav_site_page: (a) => ({
@@ -87,7 +128,20 @@ export function mock({ metas, books, page }) {
       text:
         a.site === "JavLibrary"
           ? page
-          : JSON.stringify({ data: { id: "ab00001", blank: "", actresses: [{ name: "花子1" }] } }),
+          : JSON.stringify({
+              data: {
+                id: "ab00001",
+                blank: "",
+                actresses: [{ name: "花子1" }],
+                sample_url: "https://x.test/v/ab00001.mp4",
+                jacket: "https://x.test/r/ab00001pl.jpg",
+                gone: "https://x.test/gone.jpg",
+                gallery: Array.from({ length: 12 }, (_, i) => ({
+                  image_full: `https://x.test/g/${i + 1}-full.jpg`,
+                  image_thumb: `https://x.test/g/${i + 1}-thumb.jpg`,
+                })),
+              },
+            }),
     }),
     jav_site_pick: (a) => {
       window.__log.push(["pick", a.movieId, a.picks]);
@@ -111,6 +165,10 @@ export function mock({ metas, books, page }) {
       window.__log.push(["clear"]);
       for (const x of B.values()) for (const r of Object.values(x.sites)) r.pageBytes = 0;
       return 300;
+    },
+    jav_home_open: () => {
+      window.__log.push(["open-dir"]);
+      return null;
     },
     jav_browser_open_external: (a) => {
       window.__log.push(["open", a.url]);

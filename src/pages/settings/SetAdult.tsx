@@ -2,26 +2,22 @@
    แยกโฟลเดอร์ การออกเน็ต ชื่อนักแสดง DMM API Proxy และแพตเทิร์นตั้งชื่อไฟล์ออกจากชั้นวางหนังปกติชัดเจน */
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
-import { IbTrash, IcFolder, IcLike, LIKE_PINK } from "../../components/icons";
-import { useEffect, useState, useMemo } from "react";
+import { IcLike, LIKE_PINK } from "../../components/icons";
+import { useState } from "react";
 import ThaiInput from "../../components/ThaiInput";
-import { Keep, Switch } from "../../components/ui";
-import { javApi, pickFolder } from "../../lib/api";
+import { Switch } from "../../components/ui";
 import { isNetOffline, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { setByDay, useByDay } from "../../lib/shelfDays";
 import SwappedNames from "./SetSwappedNames";
 import type { Settings } from "../../lib/api";
-import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { tip } from "../../lib/tips";
 import type { SetOpen } from "./setCtx";
-import { FolderIcon } from "./data";
 import SetJavFields from "./SetJavFields";
+import SetAdultFolders from "./SetAdultFolders";
+import SetAdultStore, { FIELD_W } from "./SetAdultStore";
 import SetSiteHealth from "./SetSiteHealth";
 
 // ช่องเลือกชื่อนักแสดงกับช่องเลือกตัวสะกดอยู่แถวติดกัน กันความกว้างด้วยข้อความชุดเดียวกัน สองช่องกว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.1)
-// ช่องฝั่งขวาสี่ช่อง (ชื่อนักแสดง ตัวสะกด พร็อกซี รูปแบบชื่อไฟล์) กว้างเท่ากัน ขอบซ้ายตรงกัน (BUGS ข้อ 571.1.3)
-const FIELD_W = 240;
-// ปุ่มล้างแคชกับล้างคุกกี้กว้างอย่างน้อยเท่าช่องด้านบน ขอบซ้ายตรงแนวเดียวกัน ข้อความยาวกว่ายังขยายได้ ไม่โดนตัด (BUGS ข้อ 571.1.4)
-const BTN_W = { minWidth: FIELD_W, justifyContent: "center" } as const;
 const NAME_DD_SIZES = [
   "โรมันจิ (Aoi Sakura)",
   "ญี่ปุ่น (葵さくら)",
@@ -72,94 +68,12 @@ function SetText(p: {
 }
 
 export default function SetAdult({ pg, tabs }: { pg: SetOpen; tabs: React.ReactNode }) {
-  const { sec, set, toast, scan, movies } = pg;
+  const { sec, set, toast } = pg;
   const s = pg.settings!;
-  // ปุ่มล้างคุกกี้รอโปรแกรมเว็บปล่อยไฟล์ได้ถึง 6 วินาที ระหว่างรอปุ่มบอกว่ากำลังล้าง กดซ้ำไม่ได้ (BUGS ข้อ 365.4)
-  const [clearing, setClearing] = useState(false);
-  // ปุ่มล้างแคชบอกจำนวนไฟล์กับขนาด (BUGS ข้อ 370.12 พี่กันสั่ง "เติมเลย")
-  const [cache, setCache] = useState<{ files: number; bytes: number } | null>(null);
-  useEffect(() => {
-    if (sec === "adult") void javApi.cacheInfo().then(setCache, () => setCache(null));
-  }, [sec]);
-  // เว็บที่ผ่านด่าน Cloudflare ในหน้าต่างเว็บแล้ว ตัวดึงใช้คุกกี้นั้นต่อ (AUDIT-2026-12-12 ข้อ 71 · BUGS ข้อ 464.2)
-  // คำตอบที่ไม่ใช่รายการ (ระบบจำลองตอบว่าง) ถือว่ายังไม่มีเว็บ เดิมหน้าตั้งค่าคลังหนังผู้ใหญ่ล้มทั้งหน้า (BUGS ข้อ 473.1)
-  const [cfSites, setCfSites] = useState<[string, string][]>([]);
-  useEffect(() => {
-    if (sec === "adult")
-      void javApi.webCookieSites().then(
-        (x) => setCfSites(Array.isArray(x) ? x : []),
-        () => setCfSites([]),
-      );
-  }, [sec, clearing]);
-
-  const folders = s.adultFolders ?? [];
-  // นับเรื่องที่อยู่ใต้โฟลเดอร์นี้และอยู่คลังหนังผู้ใหญ่จริง (BUGS ข้อ 365.1 · เดิมเทียบ root โฟลเดอร์ที่อยู่ข้างในโฟลเดอร์ปกตินับได้ 0)
-  const rules = useMemo(() => scopeRules(s), [s]);
-  const countIn = (f: string) => {
-    const k = f.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase() + "\\";
-    return movies.filter(
-      (m) => m.path.replace(/\//g, "\\").toLowerCase().startsWith(k) && scopeOf(m, rules) === "adult",
-    ).length;
-  };
-
-  const addFolder = async () => {
-    const picked = await pickFolder("เลือกโฟลเดอร์คลังหนังผู้ใหญ่");
-    if (!picked) return;
-    if (folders.some((x) => x.toLowerCase() === picked.toLowerCase())) {
-      toast({ kind: "info", title: "มีโฟลเดอร์นี้อยู่แล้ว", detail: picked });
-      return;
-    }
-    if (s.folders.some((x) => x.toLowerCase() === picked.toLowerCase())) {
-      toast({ kind: "warn", title: "โฟลเดอร์นี้อยู่ในชั้นวางหนังปกติแล้ว", detail: "เลือกโฟลเดอร์ที่แยกกันเพื่อไม่ให้หนังปะปนกัน" });
-      return;
-    }
-    await set({ adultFolders: [...folders, picked] });
-    void scan();
-  };
-
-  const removeFolder = async (target: string) => {
-    await set({ adultFolders: folders.filter((x) => x !== target) });
-    void scan();
-  };
-
+  const byDay = useByDay();
   return (
     <div data-set-adult>
-      <div className="setcard">
-        <h3>
-          <span>โฟลเดอร์คลังหนังผู้ใหญ่</span>
-          {tabs}
-        </h3>
-        <div className="small" style={{ marginBottom: 10 }}>
-          แยกโฟลเดอร์และข้อมูลออกจากชั้นวางหนังปกติโดยสิ้นเชิง หนังในโฟลเดอร์เหล่านี้จะขึ้นเฉพาะหน้าคลังหนังผู้ใหญ่
-        </div>
-        {folders.length === 0 ? (
-          <div className="small" style={{ color: "var(--txt3)", marginBottom: 10 }}>
-            ยังไม่ได้เพิ่มโฟลเดอร์สำหรับคลังหนังผู้ใหญ่
-          </div>
-        ) : (
-          folders.map((f) => (
-            <div className="setrow" key={f}>
-              <div className="lbl" style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <FolderIcon />
-                <div>
-                  <div>{f}</div>
-                  <span className="small">{countIn(f)} เรื่อง</span>
-                </div>
-              </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void removeFolder(f)}>
-                <IbTrash size={14} />
-                เอาออกจากชั้น
-              </button>
-            </div>
-          ))
-        )}
-        <div style={{ marginTop: 10 }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void addFolder()}>
-            <IcFolder size={15} />
-            เพิ่มโฟลเดอร์คลังหนังผู้ใหญ่
-          </button>
-        </div>
-      </div>
+      <SetAdultFolders pg={pg} tabs={tabs} />
 
       <div className="setcard">
         <h3>การออกเน็ตและแหล่งข้อมูล</h3>
@@ -176,6 +90,13 @@ export default function SetAdult({ pg, tabs }: { pg: SetOpen; tabs: React.ReactN
             onChange={(v) => void set({ javOnlineEnabled: v })}
             label="อนุญาตออกเน็ตดึงข้อมูลหนังตามรหัส"
           />
+        </div>
+        <div className="setrow">
+          <div className="lbl">
+            <span>แยกคลังตามวันวางขาย</span>
+            <span className="small">มีหัวข้อวันคั่นในมุมมองภาพปก ใช้ค่าเดียวกับปุ่มบนแถบตัวกรองของคลัง</span>
+          </div>
+          <Switch on={byDay} onChange={setByDay} label="แยกคลังตามวันวางขาย" />
         </div>
         <div className="setrow">
           <div className="lbl">
@@ -293,68 +214,7 @@ export default function SetAdult({ pg, tabs }: { pg: SetOpen; tabs: React.ReactN
           </div>
           <span className={"javpill " + (isNetOffline() ? "warn" : "ok")}>{isNetOffline() ? "ออฟไลน์" : "ออนไลน์"}</span>
         </div>
-        <div className="setrow">
-          <div className="lbl">
-            <span>แคชข้อมูลและรูปปกในเครื่อง</span>
-            <span className="small">เก็บไว้ใน AppData/cache/javmeta ไม่ยิงซ้ำเรื่องเดิม</span>
-          </div>
-          <button
-            type="button"
-            style={BTN_W}
-            className={"btn btn-sm " + (cache && cache.files === 0 ? "btn-wait" : "btn-ghost")}
-            aria-disabled={(cache && cache.files === 0) || undefined}
-            title={cache && cache.files === 0 ? "แคชว่างอยู่" : "ลบข้อมูลที่จำไว้ ดึงครั้งหน้าจะถามเว็บใหม่ ปกที่จับคู่แล้วไม่หาย"}
-            data-jav-cache
-            onClick={() => {
-              if (cache && cache.files === 0) return;
-              void javApi.cacheClear().then(
-                (n) => {
-                  toast({ kind: "ok", title: `ล้างแคชแล้ว ${n} ไฟล์` });
-                  setCache({ files: 0, bytes: 0 });
-                },
-                (e) => toast({ kind: "bad", title: "ล้างแคชไม่สำเร็จ", detail: String(e) }),
-              );
-            }}
-          >
-            <IbTrash size={14} />
-            ล้างแคช
-            {cache ? ` (${cache.files.toLocaleString("en-US")} ไฟล์ ${(cache.bytes / 1048576).toFixed(1)} MB)` : ""}
-          </button>
-        </div>
-        <div className="setrow">
-          <div className="lbl">
-            <span>เซสชันหน้าต่างเว็บ (WebView2)</span>
-            <span className="small">ล้างคุกกี้ยืนยันอายุ / Cloudflare ของ JavBus, JavLibrary, JavDB</span>
-            <span className="small" data-jav-cf-sites>
-              {cfSites.length
-                ? `ตัวดึงอัตโนมัติใช้คุกกี้ที่ผ่านด่าน Cloudflare แล้วของ ${cfSites.map(([h]) => h).join(", ")}`
-                : "ยังไม่มีเว็บที่ผ่านด่าน Cloudflare ในหน้าต่างเว็บ เปิดเว็บที่ติดด่านแล้วผ่านครั้งหนึ่ง ตัวดึงอัตโนมัติจะใช้คุกกี้นั้นต่อ"}
-            </span>
-          </div>
-          <button
-            type="button"
-            style={BTN_W}
-            className={"btn btn-sm " + (clearing ? "btn-wait" : "btn-ghost")}
-            aria-disabled={clearing || undefined}
-            title={clearing ? "กำลังรอหน้าต่างเว็บปิดแล้วลบคุกกี้" : undefined}
-            onClick={() => {
-              if (clearing) return;
-              setClearing(true);
-              void javApi
-                .webClearProfile()
-                .then(
-                  () => toast({ kind: "ok", title: "ล้างเซสชันหน้าต่างเว็บแล้ว" }),
-                  (e) => toast({ kind: "bad", title: "ล้างเซสชันไม่สำเร็จ", detail: String(e) }),
-                )
-                .finally(() => setClearing(false));
-            }}
-            data-jav-clearweb
-          >
-            <Keep icon={<IbTrash size={14} />} all={["ล้างคุกกี้เว็บ", "กำลังล้าง…"]}>
-              {clearing ? "กำลังล้าง…" : "ล้างคุกกี้เว็บ"}
-            </Keep>
-          </button>
-        </div>
+        <SetAdultStore on={sec === "adult"} toast={toast} />
       </div>
 
       <SetJavFields s={s} set={set} />

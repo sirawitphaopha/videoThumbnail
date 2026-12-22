@@ -308,3 +308,20 @@
 - สแกนด้วย Windows Defender แล้วไม่เจออะไร (22 ธ.ค. 2569)
 - ⏳ ยังไม่ได้รันสักตัว · แพ็กเกจ `gcc-libs` ของ MSYS2 เป็นตัวรวมชื่อเปล่า ๆ ยังต้องโหลด libgcc กับ libstdc++ เพิ่มให้ตัวที่มาจาก MSYS2
 - สัญญา x264 x265 GPL-2.0 ขึ้นไป · SVT-AV1 aom vvenc BSD-3-Clause-Clear หรือ BSD ตามไฟล์ LICENSE ของแต่ละตัว · rav1e BSD-2-Clause · ต้องแนบไฟล์สัญญาตอนแนบไปกับโปรแกรม
+
+## พจนานุกรมเสียงอ่านคันจิ KANJIDIC2 · แคลร์โหลด 22 ธ.ค. 2569 (BUGS ข้อ 1035.1)
+
+| ไฟล์ | มาจาก | ขนาด (ไบต์) | ค่า SHA-256 ที่แคลร์คำนวณ |
+|---|---|--:|---|
+| `kanjidic2.xml.gz` (รุ่น 2026-356 ไม่ได้เก็บไว้ในโฟลเดอร์นี้ โหลดใหม่ได้) | https://www.edrdg.org/kanjidic/kanjidic2.xml.gz (ทางการของ EDRDG อัปเดตทุกวัน ค่า SHA-256 เปลี่ยนตามวัน) | 1,488,572 | `f930ab24f2f9ef079fc5eb67514bea28d4ad009271cc140265d697f892c8ca4d` |
+
+แปลงเป็น `src/lib/kanjiReadings.json` (เสียงอ่าน 3,231 ตัว) กับ `src/lib/kanjidic.tsv` (พจนานุกรม 13,108 ตัว BUGS ข้อ 1037) ด้วย `node scripts/make-kanji-readings.mjs <ที่อยู่ไฟล์>` · สัญญา CC BY-SA 4.0 ข้อความอยู่ `src-tauri/tools/licenses/KANJIDIC2-CC-BY-SA-4.0.txt`
+
+## ความหมายของคันจิหายาก Unihan กับ CC-CEDICT · แคลร์โหลด 22 ธ.ค. 2569 (BUGS ข้อ 1037.4)
+
+| ไฟล์ | มาจาก | ขนาด (ไบต์) | ค่า SHA-256 ที่แคลร์คำนวณ |
+|---|---|--:|---|
+| `Unihan.zip` (Unicode 18.0 ไม่ได้เก็บไว้ โหลดใหม่ได้) | https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip (ทางการของ Unicode) | 8,340,649 | `4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e` |
+| `cedict_1_0_ts_utf-8_mdbg.txt.gz` (ไม่ได้เก็บไว้ อัปเดตเรื่อย ๆ ค่า SHA-256 เปลี่ยนตามวัน) | https://www.mdbg.net/chinese/export/cedict/ (ทางการของ CC-CEDICT) | 3,992,323 | `b194594c7d513831fb534948cc38d7731fd8ed981b8966dd8413c1094490689d` |
+
+ใช้เติมความหมายให้คันจิที่ KANJIDIC2 ไม่ได้ให้ไว้ ผลอยู่ `src/lib/kanji-more.tsv` คอลัมน์ที่มาบอกว่าแต่ละตัวมาจากไหน (unicode cedict kun same) คำไทยแปลเอง แก้ในไฟล์นั้นได้ตรง ๆ

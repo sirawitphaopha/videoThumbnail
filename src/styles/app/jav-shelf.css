@@ -91,6 +91,46 @@
   justify-content: space-between;
   gap: 6px;
 }
+/* ส่วนข้อมูลกดแล้วเทียบทุกเว็บ (BUGS ข้อ 1042) ยื่นออกข้างละ 6 ให้พื้นตอนชี้ไม่ชิดตัวหนังสือ ตัวหนังสืออยู่ที่เดิม */
+.javcard-open {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.javcard-open:hover {
+  background: var(--accent-soft);
+}
+.javcard-codes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.javcard-codes .javpill svg {
+  margin-left: 4px;
+  vertical-align: -1px;
+}
+.javcard-en {
+  color: var(--txt2);
+}
+.javcard-none {
+  color: var(--txt3);
+}
+.javcard-edit {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
 .javcard-ttl {
   font-weight: 700;
   font-size: 13px;
@@ -116,19 +156,66 @@
 }
 .javacts .javchip-wrap {
   max-width: 100%;
-  height: 39px;
+  min-height: 39px;
+}
+.javacts .javchip-names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+/* บรรทัดชื่อญี่ปุ่นเป็นปุ่มของตัวเอง กดแล้วดูคันจิทีละตัว (BUGS ข้อ 1040) เส้นประแบบเดียวกับหน้าต่างเทียบข้อมูล */
+.javacts .javchip-kj {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0 9px 1px 18px;
+  border: 0;
+  background: none;
+  font-family: var(--font);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.javacts .javchip-kj span {
+  display: block;
+  overflow: hidden;
+  /* ที่ว่างให้เส้นประใต้ชื่อ ไม่งั้นโดนตัดหาย */
+  padding-bottom: 4px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.javacts .javchip-kj:hover {
+  color: var(--accent-ink);
+}
+.javacts .javchip-kj:hover span {
+  text-decoration-style: solid;
+}
+.javacts .javchip-btn:not(:last-child) {
+  padding-bottom: 0;
 }
 .javacts .javchip-btn {
-  flex: 1;
   min-width: 0;
   text-align: left;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 3px 9px 3px 14px;
-  font-family: Roboto, Sarabun, sans-serif;
+  padding: 4px 9px 5px 18px;
+  font-family: Roboto, var(--font);
   font-size: 18px;
   font-weight: 700;
+}
+/* ชื่อหลักบรรทัดบน ชื่อญี่ปุ่นบรรทัดล่าง (BUGS ข้อ 1025) · ยาวเกินจางท้าย ชี้แล้วเลื่อน */
+.javacts :is(.javchip-l1, .javchip-l2) {
+  display: block;
+  overflow: hidden;
+}
+.javacts .javchip-l1 {
+  line-height: 1.35;
+}
+.javacts .javchip-l2 {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--txt2);
 }
 .javacts .javchip-heart {
   align-self: stretch;
@@ -410,8 +497,8 @@
   font-weight: 400;
   color: var(--txt3);
 }
-.javchip.on :is(.javchip-alias, .javchip-kanji) {
-  color: rgba(255, 255, 255, 0.8);
+.javchip.on :is(.javchip-alias, .javchip-kanji, .javchip-l2) {
+  color: rgba(255, 255, 255, 0.85);
 }
 .javchip.on .javchip-heart {
   color: #fff;

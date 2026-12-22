@@ -51,6 +51,14 @@ fn fc2_reads_meta_not_hidden_text() {
     assert!(parse_fc2(FC2, "m1", "FC2-PPV-4700002").is_err());
 }
 
+/// ชื่อเรื่องที่เว็บแปลงรหัสซ้ำสองชั้น ต้องไม่เหลือ &amp; ค้าง (BUGS ข้อ 1037.3)
+#[test]
+fn fc2_title_encoded_twice() {
+    let html = FC2.replace("Sample &amp; Title", "Sample &amp;amp; Title");
+    let m = parse_fc2(&html, "m1", "FC2-PPV-4700001").unwrap_or_default();
+    assert_eq!(m.title_orig, "Sample & Title");
+}
+
 const CARIB: &str = r#"<script>var x = { 'movie_id' : '010123-001' };</script><div class="movie-info section"><div class="heading"><h1 itemprop="name">タイトル例</h1></div>
 <p itemprop="description">説明の文章</p><ul>
 <li class="movie-spec"><span class="spec-title">出演</span><span class="spec-content"><a class="spec__tag" itemprop="actor" href="/a/1"><span itemprop="name">女優一</span></a> <a class="spec__tag" itemprop="actor" href="/a/2"><span itemprop="name">女優二</span></a></span></li>

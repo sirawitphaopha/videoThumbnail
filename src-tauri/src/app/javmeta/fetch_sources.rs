@@ -1,5 +1,5 @@
 //! รายชื่อเว็บที่ถามข้อมูลหนังผู้ใหญ่หนึ่งเรื่อง เรียงตามลำดับที่ลอง กับตัวจับเวลาแต่ละเว็บ · แยกจาก fetch.rs (BUGS ข้อ 818)
-//! MGStage ของรหัสค่าย MGS · FANZA เมื่อใส่กุญแจ · r18.dev · JavDB · JavBus · JavLibrary · เว็บเสริมอยู่ fetch_more.rs
+//! MGStage ของรหัสค่าย MGS · FANZA · libredmm · r18.dev · JavDB · JavBus · JavLibrary · เว็บเสริมอยู่ fetch_more.rs
 
 use std::collections::BTreeMap;
 use std::time::Instant;
@@ -74,6 +74,9 @@ impl Ask {
         // FANZA ช่องทางใหม่ไม่ต้องใช้กุญแจ ลองก่อน · ตั้งกุญแจไว้และช่องทางใหม่ไม่ได้ ค่อยถาม API v3 (BUGS ข้อ 941)
         if kind == "standard" {
             out.push(("FANZA", Box::new(|| self.fanza_new())));
+            // libredmm ก่อน r18.dev เรื่องที่ FANZA ถอดจากร้านแล้ว r18.dev ให้แต่ชื่อโรมัน libredmm มีคันจิ คานะ ชื่อเรื่องญี่ปุ่นครบ
+            // (นับจากคลังทดสอบ 905 รหัส 14 เรื่อง BUGS ข้อ 986.2 986.3)
+            out.push(("libredmm", fetch_more::libre_run(code, id, proxy)));
         }
         out.push(("r18.dev", Box::new(|| self.r18())));
         out.push((

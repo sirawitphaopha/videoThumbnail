@@ -4,13 +4,16 @@ import { useDeferredValue, useMemo, useState } from "react";
 import Dialog from "../../../components/Dialog";
 import SearchBox from "../../../components/SearchBox";
 import SiteDialog from "../../../components/sites/SiteDialog";
+import { TagFilter, hasTag, useCastTags } from "../../../components/sites/NameTags";
 import { SiteLegend } from "../../../components/sites/SiteValue";
 import { siteName } from "../../../components/sites/useSiteDialog";
-import { IcClose, IbSave, IbTrash } from "../../../components/icons";
+import { IcClose, IcFolder, IbSave, IbTrash } from "../../../components/icons";
 import { Skel } from "../../../components/ui";
 import { graphApi, javSiteApi, pickSave } from "../../../lib/api";
+import { tagLabel, type CastTags } from "../../../lib/castTags";
 import { fmtSize } from "../../../lib/format";
 import { useJavMeta } from "../../../lib/javMeta";
+import type { NameTag } from "../../../lib/nameTag";
 import { loadSiteBooks, useSiteBooks } from "../../../lib/siteBooks";
 import {
   SITE_FIELDS,
@@ -33,13 +36,14 @@ const VIEWS: { id: SiteView; label: string }[] = [{ id: "all", label: "ภาพ
 const KEEPS: { id: SiteKeep; label: string }[] = [
   { id: "all", label: "ทุกเรื่อง" },
   { id: "diff", label: "ไม่ตรงกัน" },
+  { id: "single", label: "มีเว็บเดียว" },
   { id: "nofanza", label: "FANZA ไม่มี" },
   { id: "empty", label: "ยังว่าง" },
   { id: "nobook", label: "ยังไม่ได้เก็บแยกเว็บ" },
 ];
-/** ช่อง ตัวกรอง การเรียง จำถึงปิดโปรแกรม */
-type Look = { view: SiteView; keep: SiteKeep; sort: SiteSort };
-let last: Look = { view: "all", keep: "all", sort: { by: "code", down: false } };
+/** ช่อง ตัวกรอง ป้ายชื่อที่กรอง การเรียง จำถึงปิดโปรแกรม */
+type Look = { view: SiteView; keep: SiteKeep; tag: NameTag | null; sort: SiteSort };
+let last: Look = { view: "all", keep: "all", tag: null, sort: { by: "code", down: false } };
 
 export default function SetSites({ pg }: { pg: SetOpen }) {
   const on = pg.sec === "sites";
@@ -50,8 +54,10 @@ export default function SetSites({ pg }: { pg: SetOpen }) {
   const [open, setOpen] = useState<string | null>(null);
   const put = (x: Partial<Look>) => setLook((o) => (last = { ...o, ...x }));
   const { view, keep, sort } = look;
+  const tag = view === "actresses" ? look.tag : null;
 
   const all = useMemo(() => (books ? siteRows(Object.values(map), books, siteName) : null), [map, books]);
+  const tags = useCastTags(all);
   const hay = useMemo(() => new Map((all ?? []).map((r) => [r.code, siteHay(r)])), [all]);
   const counts = useMemo(
     () => Object.fromEntries(KEEPS.map((k) => [k.id, (all ?? []).filter((r) => keepRow(r, k.id, view)).length])),
@@ -62,19 +68,28 @@ export default function SetSites({ pg }: { pg: SetOpen }) {
   const rows = useMemo(
     () =>
       sortRows(
-        found.items.filter((r) => keepRow(r, keep, view)),
+        found.items.filter((r) => keepRow(r, keep, view) && (!tag || hasTag(tags.get(r.code), tag))),
         sort,
         view,
       ),
-    [found, keep, sort, view],
+    [found, keep, sort, view, tag, tags],
   );
-  const chip = (id: string, label: string, sel: boolean, click: () => void, mark: Record<string, string>) => (
+  // most ข้อความยาวสุดที่ปุ่มนี้จะเป็นได้ จองความกว้างไว้แบบตัวหนา กดหรือจำนวนเปลี่ยนแล้วแถบไม่ขยับ (BUGS ข้อ 1010)
+  const chip = (
+    id: string,
+    label: string,
+    sel: boolean,
+    click: () => void,
+    mark: Record<string, string>,
+    most = label,
+  ) => (
     <button
       key={id}
       type="button"
       className={"tabchip" + (sel ? " on" : "")}
       aria-pressed={sel}
       onClick={click}
+      data-most={most}
       {...mark}
     >
       {label}
@@ -86,44 +101,62 @@ export default function SetSites({ pg }: { pg: SetOpen }) {
       <div className="jcmp">
         <h3>
           <span>เทียบข้อมูลจากเว็บ</span>
-          <CsvButton rows={rows} toast={pg.toast} />
+          <span className="jcmp-acts">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              title="เปิดโฟลเดอร์ที่โปรแกรมเก็บข้อมูลของแต่ละเว็บไว้"
+              onClick={() =>
+                void javSiteApi
+                  .openDir()
+                  .catch((e) => pg.toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }))
+              }
+              data-site-open-dir
+            >
+              <IcFolder size={15} />
+              เปิดโฟลเดอร์ที่เก็บ
+            </button>
+            <CsvButton rows={rows} tags={tags} toast={pg.toast} />
+          </span>
         </h3>
-        <div className="tabs jcmp-views" role="group" aria-label="ช่องข้อมูลที่ดู">
-          {VIEWS.map((x) =>
-            chip(
-              x.id,
-              x.label,
-              view === x.id,
-              // หัวคอลัมน์ของสองแบบไม่เหมือนกัน เรียงตามเว็บอยู่แล้วไปภาพรวม กลับมาเรียงตามรหัส
-              () => put({ view: x.id, sort: { by: "code", down: false } }),
-              { "data-site-view": x.id },
-            ),
-          )}
-        </div>
-        <div className="jcmp-bar">
-          <div className="tabs" role="group" aria-label="กรองเรื่อง">
-            {KEEPS.filter((k) => k.id !== "nobook" || counts.nobook || keep === "nobook").map((k) =>
+        <div className="jcmp-tools">
+          <div className="tabs jcmp-views" role="group" aria-label="ช่องข้อมูลที่ดู">
+            {VIEWS.map((x) =>
               chip(
-                k.id,
-                `${k.label} (${(counts[k.id] ?? 0).toLocaleString()})`,
-                keep === k.id,
-                () => put({ keep: k.id }),
-                {
-                  "data-site-keep": k.id,
-                },
+                x.id,
+                x.label,
+                view === x.id,
+                // หัวคอลัมน์ของสองแบบไม่เหมือนกัน เรียงตามเว็บอยู่แล้วไปภาพรวม กลับมาเรียงตามรหัส
+                () => put({ view: x.id, sort: { by: "code", down: false } }),
+                { "data-site-view": x.id },
               ),
             )}
           </div>
-          <SearchBox
-            value={q}
-            onChange={setQ}
-            placeholder="ค้นรหัส ชื่อหนัง นักแสดง"
-            label="ค้นรหัส ชื่อหนัง หรือนักแสดง"
-            swapLabel={found.swapped ? found.used : ""}
-            width={214}
-          />
+          <div className="jcmp-bar">
+            <div className="tabs" role="group" aria-label="กรองเรื่อง">
+              {KEEPS.map((k) =>
+                chip(
+                  k.id,
+                  `${k.label} (${(counts[k.id] ?? 0).toLocaleString()})`,
+                  keep === k.id,
+                  () => put({ keep: k.id }),
+                  { "data-site-keep": k.id },
+                  `${k.label} (${(all?.length ?? 0).toLocaleString()})`,
+                ),
+              )}
+            </div>
+            <SearchBox
+              value={q}
+              onChange={setQ}
+              placeholder="ค้นรหัส ชื่อหนัง นักแสดง"
+              label="ค้นรหัส ชื่อหนัง หรือนักแสดง"
+              swapLabel={found.swapped ? found.used : ""}
+              width={214}
+            />
+          </div>
         </div>
         <SiteLegend overview={view === "all"} />
+        {view === "actresses" && all && <TagFilter all={tags} on={tag} pick={(t) => put({ tag: t })} />}
         {err ? (
           <div className="jcmp-wrap jcmp-nopage">
             อ่านข้อมูลแยกเว็บไม่ได้ {err}
@@ -145,6 +178,7 @@ export default function SetSites({ pg }: { pg: SetOpen }) {
           <SitesTable
             rows={rows}
             view={view}
+            tags={tags}
             sort={sort}
             onSort={(by) => put({ sort: { by, down: sort.by === by && !sort.down } })}
             open={setOpen}
@@ -157,12 +191,15 @@ export default function SetSites({ pg }: { pg: SetOpen }) {
   );
 }
 
-function CsvButton({ rows, toast }: { rows: SiteRow[]; toast: SetOpen["toast"] }) {
+function CsvButton(p: { rows: SiteRow[]; tags: Map<string, CastTags>; toast: SetOpen["toast"] }) {
+  const { rows, toast } = p;
+  const tagOf = (code: string, site: string) =>
+    (p.tags.get(code)?.[site] ?? []).flatMap((t) => (t ? [tagLabel(t)] : [])).join(" ");
   const save = async () => {
     const where = await pickSave("เทียบข้อมูลจากเว็บ.csv", "csv", "ตาราง CSV");
     if (!where) return;
     try {
-      const saved = await graphApi.save(where, null, siteCsv(rows), true);
+      const saved = await graphApi.save(where, null, siteCsv(rows, tagOf), true);
       toast({ kind: "ok", title: `บันทึกตาราง ${rows.length.toLocaleString()} เรื่องแล้ว`, detail: saved });
     } catch (e) {
       toast({ kind: "bad", title: "บันทึกตารางไม่ได้", detail: String(e) });

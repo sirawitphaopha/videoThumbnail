@@ -240,7 +240,7 @@ import {
   IbPlayLine_C,
 } from "./icons/subtitleTools";
 
-export { IcBrand, IcFont } from "./icons/basic";
+export { IcBrand, IcFont, IcKanji } from "./icons/basic";
 export { TbMin, TbMax, TbRestore, TbClose, LIKE_PINK } from "./icons/files";
 
 /* ไอคอนจาก Lucide (ISC สัญญาอยู่ public/licenses/lucide.txt) ตั้งต้นทั้งโปรแกรม · ชุดเดิมด้านบนเก็บไว้ครบ เลือกได้ในหน้าตั้งค่า หน้าตา (BUGS ข้อ 608)

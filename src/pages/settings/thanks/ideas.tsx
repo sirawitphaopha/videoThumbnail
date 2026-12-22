@@ -109,6 +109,29 @@ export const IDEAS: ThanksGroup[] = [
         tag: "ไอเดีย, ข้อมูล, MIT",
         url: "github.com/javinizer/Javinizer",
       },
+      // พจนานุกรมคันจิ ใช้ในหน้าพจนานุกรม (BUGS ข้อ 1037) กับป้าย อ่านคันจิผิด ในหน้าเทียบข้อมูล (BUGS ข้อ 1035.3 พี่กัน "ใส่ในหน้าขอบคุณด้วยนะ")
+      {
+        icon: <IcSearch />,
+        name: "KANJIDIC2 ของ EDRDG",
+        what: "พจนานุกรมคันจิ 13,108 ตัว\nเสียงอ่านกับความหมายอังกฤษ\nใช้บอกด้วยว่าเว็บอ่านชื่อนักแสดงผิด",
+        tag: "ข้อมูล, CC BY-SA 4.0",
+        url: "edrdg.org/wiki/index.php/KANJIDIC_Project",
+      },
+      // ความหมายของคันจิหายากที่ KANJIDIC2 ไม่ได้ให้ไว้ (BUGS ข้อ 1037.4)
+      {
+        icon: <IcSearch />,
+        name: "Unihan ของ Unicode",
+        what: "ความหมายของคันจิหายาก 563 ตัว\nที่พจนานุกรมหลักไม่ได้ให้ไว้",
+        tag: "ข้อมูล, Unicode-3.0",
+        url: "unicode.org/charts/unihan.html",
+      },
+      {
+        icon: <IcSearch />,
+        name: "CC-CEDICT",
+        what: "พจนานุกรมจีนอังกฤษ\nความหมายของคันจิหายาก 317 ตัว",
+        tag: "ข้อมูล, CC BY-SA 4.0",
+        url: "cc-cedict.org/wiki/",
+      },
       // ยกวิธีดึงเว็บชุดสองกับปกความละเอียดสูงมาจากรุ่น Go (BUGS ข้อ 475.2)
       // ชุดเทสแกะรหัส 653 ชื่อไฟล์ใช้วัดตัวแกะรหัส test-data/javsp (BUGS ข้อ 584.137 พี่กัน "ให้เครดิตเขา เเละใส่ในหน้าขอบคุณ")
       {

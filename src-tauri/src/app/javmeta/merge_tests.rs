@@ -1,14 +1,14 @@
 //! เทสการรวมข้อมูลหลายเว็บ เลือกเว็บต่อช่องข้อมูล (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3 · merge.rs)
 use super::*;
 
-fn site(src: &str) -> JavMeta {
+pub(super) fn site(src: &str) -> JavMeta {
     JavMeta {
         source: src.into(),
         code: "SSIS-001".into(),
         ..Default::default()
     }
 }
-fn act(n: &str) -> Actress {
+pub(super) fn act(n: &str) -> Actress {
     Actress {
         name: n.into(),
         romaji: n.into(),
@@ -376,55 +376,4 @@ fn merge_actresses_swapped_names_and_kanji_guard() {
         ..Default::default()
     }];
     assert_eq!(merge_actresses(old, &web)[0].thumb, "", "คันจิต่างกันคือคนละคน");
-}
-
-/// เว็บหนึ่งเขียนชื่อเก่าในวงเล็บ อีกเว็บไม่เขียน ต้องเป็นคนเดียวกัน เติมคานะกับเลข DMM ให้ (BUGS ข้อ 985.1)
-#[test]
-fn old_name_in_parens_matches_across_sites() {
-    let r18 = JavMeta {
-        actresses: vec![Actress {
-            name: "Mitani Akari".into(),
-            romaji: "Mitani Akari".into(),
-            kanji: "美谷朱音（美谷朱里）".into(),
-            ..Default::default()
-        }],
-        ..site("r18.dev")
-    };
-    let libre = JavMeta {
-        actresses: vec![Actress {
-            kanji: "美谷朱音".into(),
-            kana: "みたにあかね".into(),
-            dmm_id: 1_044_864,
-            thumb: "https://t/3.jpg".into(),
-            ..Default::default()
-        }],
-        ..site("libredmm")
-    };
-    let m = merge(&[r18, libre], &BTreeMap::new()).unwrap_or_default();
-    assert_eq!(m.actresses.len(), 1);
-    let a = &m.actresses[0];
-    assert_eq!(a.kanji, "美谷朱音");
-    assert_eq!(a.kana, "みたにあかね");
-    assert_eq!(a.dmm_id, 1_044_864);
-    assert_eq!(a.thumb, "https://t/3.jpg");
-    assert_eq!(a.aliases, ["美谷朱里"]);
-}
-
-/// เลข DMM ตรงกันคือคนเดียวกันแม้ชื่อโรมันคนละแบบ
-#[test]
-fn same_dmm_id_is_same_person() {
-    let old = vec![Actress {
-        romaji: "Mai Hanakari".into(),
-        dmm_id: 1_068_670,
-        ..Default::default()
-    }];
-    let web = vec![Actress {
-        kanji: "花狩まい".into(),
-        kana: "かがりまい".into(),
-        dmm_id: 1_068_670,
-        ..Default::default()
-    }];
-    let m = merge_actresses(old, &web);
-    assert_eq!(m[0].kanji, "花狩まい");
-    assert_eq!(m[0].kana, "かがりまい");
 }

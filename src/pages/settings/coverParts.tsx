@@ -4,7 +4,8 @@ import type { CompareImg } from "../../components/ImageCompare";
 import { type CoverRec, type Geometry } from "../../lib/api";
 import { ADULT_COVER } from "../../lib/coverRatio";
 import { coverUrl, uncropped } from "./coverState";
-import { candImages, fileInfo, inUse } from "./JavCoverCands";
+import { VERDICT, fileInfo } from "../../lib/imgText";
+import { candImages, inUse } from "./JavCoverCands";
 import type { Part } from "./pixelStage";
 import type { Turn } from "./pixelTurn";
 
@@ -34,7 +35,6 @@ export function methodOf(rec: CoverRec): { text: string; sure: boolean } {
     return { text: "ใช้ทั้งรูป", sure: true };
   return { text: METHOD_LABEL[key] ?? key, sure: (rec.confident && !square) || key === "manual" };
 }
-export const VERDICT: Record<string, string> = { same: "รูปเดียวกัน", near: "ใกล้กัน", different: "คนละรูป" };
 /** รูปเต็มพร้อมกรอบที่ครอป ส่วนนอกกรอบมืดลง · กดแล้วเปิดตัวดูรูป */
 export function CropFrame(p: {
   src: string;

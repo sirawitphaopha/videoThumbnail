@@ -10,8 +10,8 @@
     {
       "id": "adult",
       "name": "คลังหนังผู้ใหญ่",
-      "files": ["src/pages/shelf/(Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/pages/adultdash/", "src/components/sites/", "src/pages/settings/sites/", "src/lib/site(Compare|Books|Page)", "src/styles/sites", "src/pages/settings/(SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)", "src/browser/", "src/lib/(actress|alias|adult|jav|kana|zodiac|tag|siteHealth|profile|nameSpell|phonetic|coverR)", "src/styles/app/jav-", "src-tauri/src/app/javmeta", "src-tauri/src/media/jav"],
-      "checks": ["actress-alias", "actress-main", "adult-covers-live", "adult-dash", "adult-pages-live", "adult-settings", "alias-compare", "audit-450", "audit-464", "audit-684-live", "audit-684-sim", "browser-bar", "bugs-694", "cover-review-live", "cover-setup", "days-live", "detail-live", "filter-live", "jav-batch", "jav-cover-cands", "jav-covers", "jav-fields", "jav-label-filter", "jav-profile-bulk", "jav-refetch", "jav-release", "jav-sites", "jav-sites-live", "jav-tags", "kana", "latest-live", "shelf-open", "site-health", "web-grab", "web-region", "zodiac"]
+      "files": ["src/pages/shelf/(Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/pages/adultdash/", "src/components/sites/", "src/pages/settings/sites/", "src/pages/settings/kanji/", "src/components/kanji/", "src/lib/site(Compare|Books|Page)", "src/lib/(charCount|kanji|nameSound|nameExplain)", "src/styles/(sites|kanji)", "src/pages/settings/(SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)", "src/browser/", "src/lib/(actress|alias|adult|jav|kana|zodiac|tag|siteHealth|profile|nameSpell|phonetic|coverR)", "src/styles/app/jav-", "src-tauri/src/app/javmeta", "src-tauri/src/media/jav"],
+      "checks": ["actress-alias", "actress-main", "adult-covers-live", "adult-dash", "adult-pages-live", "adult-settings", "alias-compare", "audit-450", "audit-464", "audit-684-live", "audit-684-sim", "browser-bar", "bugs-694", "cover-review-live", "cover-setup", "days-live", "detail-live", "filter-live", "jav-batch", "jav-cover-cands", "jav-covers", "jav-fields", "jav-label-filter", "jav-profile-bulk", "jav-refetch", "jav-release", "jav-home", "jav-info", "jav-sites", "jav-sites-live", "jav-tags", "kana", "latest-live", "kanji-dict", "shelf-open", "site-health", "web-grab", "web-region", "zodiac"]
     },
     {
       "id": "crop",
@@ -152,7 +152,7 @@
   },
   "tools": {
     "name": "ตัวตรวจของเครื่องมือเทสเอง",
-    "checks": ["file-size", "home-hooks", "scold-guard", "test-app", "tested", "test-levels", "test-order-guard", "thai-reply-guard"]
+    "checks": ["file-size", "file-split-guard", "home-hooks", "scold-guard", "test-app", "tested", "test-levels", "test-order-guard", "thai-reply-guard"]
   },
   "elsewhere": {
     "name": "รันในเทสไฟล์กับเทสคอมมิตแล้ว หรือถูกตัวอื่นเรียก",

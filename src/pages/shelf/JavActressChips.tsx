@@ -1,11 +1,13 @@
 /* ชิปนักแสดงในการ์ดข้อมูลหนัง กดกรอง กดหัวใจ คลิกขวาไปหน้านักแสดง (แยกจาก JavParts.tsx BUGS ข้อ 856) */
 import { useState } from "react";
-import ChipKanji from "./ChipKanji";
+import NameKanji from "../../components/kanji/NameKanji";
 import CtxMenu from "../../components/CtxMenu";
 import { IcLike, IcSearch, LIKE_PINK } from "../../components/icons";
 import { aliasesOf } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
-import type { JavMeta } from "../../lib/api";
+import { bareKanji } from "../../lib/actressPeople";
+import type { Actress, JavMeta } from "../../lib/api";
+import { hasKanji } from "../../lib/charCount";
 import { L } from "../../lib/ctxLabels";
 import { japaneseName } from "../../lib/japaneseName";
 import { actressLabel, isFavActress, toggleFavActress } from "../../lib/javMeta";
@@ -23,6 +25,8 @@ export default function JavActressChips(p: {
   const mode = settings?.javNameMode ?? "romaji";
   const favs = settings?.javFavActresses ?? [];
   const [actCtx, setActCtx] = useState<{ name: string; fav: boolean; x: number; y: number } | null>(null);
+  /** ชื่อที่กดดูคันจิทีละตัวอยู่ (BUGS ข้อ 1040) */
+  const [who, setWho] = useState<Actress | null>(null);
   if (meta.actresses.length === 0) return null;
   return (
     <>
@@ -36,7 +40,7 @@ export default function JavActressChips(p: {
           const alts = aliasesOf(lbl)
             .map((x) => x.name)
             .filter((x) => x.trim().toLowerCase() !== lbl.trim().toLowerCase());
-          // ชื่อญี่ปุ่นต่อท้ายในวงเล็บ สีจาง (BUGS ข้อ 906) · ชื่อบนปุ่มเป็นญี่ปุ่นอยู่แล้วไม่ใส่ซ้ำ
+          // ชื่อญี่ปุ่นอยู่บรรทัดที่สอง สีจาง (BUGS ข้อ 1025 เดิมต่อท้ายในวงเล็บ ชื่อยาวแล้วโดนตัด ข้อ 906) · ชื่อบนปุ่มเป็นญี่ปุ่นอยู่แล้วไม่ใส่ซ้ำ
           const kanji = japaneseName(a, profiles);
           const showKanji = !!kanji && !lbl.includes(kanji);
           return (
@@ -48,29 +52,52 @@ export default function JavActressChips(p: {
                 setActCtx({ name: lbl, fav, x: e.clientX, y: e.clientY });
               }}
             >
-              <button
-                type="button"
-                className="javchip-btn"
-                aria-pressed={p.active === lbl}
-                title={
-                  lbl +
-                  (showKanji ? ` (${kanji})` : "") +
-                  "\n" +
-                  (alts.length ? `ชื่ออื่น ${alts.join(", ")}\n` : "") +
-                  (p.active === lbl ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะเรื่องของนักแสดงคนนี้")
-                }
-                onClick={() => p.onFilter?.(lbl)}
-                data-jav-chip-act
-              >
-                {lbl}
-                {showKanji && <ChipKanji key={lbl + kanji} name={kanji} />}
-                {alts.length > 0 && (
-                  <span className="javchip-alias" data-jav-chip-alias>
-                    ({alts[0]}
-                    {alts.length > 1 ? ` +${alts.length - 1}` : ""})
+              <span className="javchip-names">
+                <button
+                  type="button"
+                  className="javchip-btn"
+                  aria-pressed={p.active === lbl}
+                  title={
+                    lbl +
+                    (showKanji ? ` (${kanji})` : "") +
+                    "\n" +
+                    (alts.length ? `ชื่ออื่น ${alts.join(", ")}\n` : "") +
+                    (p.active === lbl ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะเรื่องของนักแสดงคนนี้")
+                  }
+                  onClick={() => p.onFilter?.(lbl)}
+                  data-jav-chip-act
+                >
+                  <span className="javchip-l1" data-elip>
+                    {lbl}
+                    {alts.length > 0 && (
+                      <span className="javchip-alias" data-jav-chip-alias>
+                        ({alts[0]}
+                        {alts.length > 1 ? ` +${alts.length - 1}` : ""})
+                      </span>
+                    )}
                   </span>
+                  {showKanji && !hasKanji(kanji) && (
+                    <span className="javchip-l2" lang="ja" data-elip data-jav-chip-kanji>
+                      {kanji}
+                    </span>
+                  )}
+                </button>
+                {showKanji && hasKanji(kanji) && (
+                  <button
+                    type="button"
+                    className="javchip-l2 javchip-kj"
+                    lang="ja"
+                    title={`ดูคันจิของ ${kanji} ทีละตัว`}
+                    // คานะของเว็บใช้ได้เฉพาะตอนเป็นชื่อเดียวกัน ชื่อเก่าอ่านคนละเสียง
+                    onClick={() => setWho({ ...a, kanji, kana: bareKanji(a.kanji) === bareKanji(kanji) ? a.kana : "" })}
+                    data-jav-chip-kj
+                  >
+                    <span data-elip data-jav-chip-kanji>
+                      {kanji}
+                    </span>
+                  </button>
                 )}
-              </button>
+              </span>
               <button
                 type="button"
                 className="javchip-heart"
@@ -86,6 +113,7 @@ export default function JavActressChips(p: {
         })}
       </div>
 
+      {who && <NameKanji who={who} onClose={() => setWho(null)} />}
       {actCtx && (
         <CtxMenu
           menu="jav-actress-chip"

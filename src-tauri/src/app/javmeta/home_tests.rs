@@ -1,0 +1,171 @@
+//! เทสของ home.rs ย้ายที่เก็บข้อมูล (BUGS ข้อ 1000.1) · ใช้โฟลเดอร์ชั่วคราวกับทางเชื่อมจริงของ Windows
+use super::*;
+use std::sync::atomic::AtomicUsize;
+
+static N: AtomicUsize = AtomicUsize::new(0);
+struct Dir(PathBuf);
+impl Dir {
+    fn new() -> Self {
+        let n = N.fetch_add(1, Ordering::SeqCst);
+        let d = std::env::temp_dir().join(format!("ms-home-{}-{n}", std::process::id()));
+        fs::create_dir_all(d.join("local")).expect("สร้างโฟลเดอร์ทดสอบ");
+        let me = Self(d);
+        me.put("jav_covers/covers.json", "ทะเบียนปก");
+        me.put("jav_covers/ABC-001.jpg", "รูป1");
+        me.put("jav_sites/ABC-001.json", "{}");
+        me.put("jav_sites/pages/ABC-001_FANZA.gz", "หน้าเว็บ");
+        me.put("cache/javmeta/covers/x.jpg", "แคช");
+        me.put("cache/javmeta/webview_profile/keep.db", "ล็อกอิน");
+        me
+    }
+    fn local(&self) -> PathBuf {
+        self.0.join("local")
+    }
+    fn put(&self, rel: &str, text: &str) {
+        let p = self.local().join(rel);
+        fs::create_dir_all(p.parent().expect("มีโฟลเดอร์แม่")).expect("สร้างโฟลเดอร์");
+        fs::write(p, text).expect("เขียนไฟล์");
+    }
+    fn read(&self, rel: &str) -> String {
+        fs::read_to_string(self.local().join(rel)).unwrap_or_default()
+    }
+    fn all_there(&self) {
+        assert_eq!(self.read("jav_covers/covers.json"), "ทะเบียนปก");
+        assert_eq!(self.read("jav_covers/ABC-001.jpg"), "รูป1");
+        assert_eq!(self.read("jav_sites/pages/ABC-001_FANZA.gz"), "หน้าเว็บ");
+        assert_eq!(self.read("cache/javmeta/covers/x.jpg"), "แคช");
+        assert_eq!(self.read("cache/javmeta/webview_profile/keep.db"), "ล็อกอิน");
+    }
+    fn go(&self, root: Option<&Path>) -> Result<Option<String>, String> {
+        move_to(
+            &self.local(),
+            root,
+            || (),
+            &|_, _, _| {},
+            &AtomicBool::new(false),
+        )
+    }
+}
+impl Drop for Dir {
+    fn drop(&mut self) {
+        // ถอดทางเชื่อมก่อน ลบทั้งก้อนแล้วไม่ไล่ตามไปที่อื่น
+        for p in PARTS {
+            if fs::read_link(self.local().join(p)).is_ok() {
+                let _ = fs::remove_dir(self.local().join(p));
+            }
+        }
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn old_paths_keep_working_after_moving_and_coming_back() {
+    let d = Dir::new();
+    let root = d.0.join("ที่ใหม่ & D").join(FOLDER);
+    assert_eq!(d.go(Some(&root)), Ok(None));
+    d.all_there();
+    assert!(root.join("jav_covers").join("ABC-001.jpg").is_file());
+    assert!(
+        !d.local().join("jav_covers.old").exists(),
+        "ของเดิมต้องถูกลบ คืนที่ว่าง"
+    );
+    assert!(root_now(&d.local()).is_some_and(|r| same_path(&r, &root)));
+    assert_eq!(count(&d.local()).0, 5);
+    // เขียนผ่านที่อยู่เดิม ไฟล์ไปอยู่ที่ใหม่
+    d.put("jav_covers/NEW.jpg", "ใหม่");
+    assert!(root.join("jav_covers").join("NEW.jpg").is_file());
+
+    // ย้ายต่อไปอีกที่ แล้วกลับที่เดิม
+    let second = d.0.join("สอง").join(FOLDER);
+    assert_eq!(d.go(Some(&second)), Ok(None));
+    d.all_there();
+    assert!(!root.exists(), "โฟลเดอร์เดิมว่างแล้วต้องหายไป");
+    assert_eq!(d.go(None), Ok(None));
+    d.all_there();
+    assert_eq!(d.read("jav_covers/NEW.jpg"), "ใหม่");
+    assert_eq!(root_now(&d.local()), None);
+    assert!(!second.exists());
+}
+
+#[test]
+fn stopping_midway_leaves_the_original_untouched() {
+    let d = Dir::new();
+    let root = d.0.join("ใหม่").join(FOLDER);
+    let stop = AtomicBool::new(false);
+    let tick = |p: Phase, _: u64, _: u64| {
+        if p == Phase::Check {
+            stop.store(true, Ordering::SeqCst);
+        }
+    };
+    let r = move_to(&d.local(), Some(&root), || (), &tick, &stop);
+    assert!(r.is_err_and(|e| e.contains("ยกเลิก")));
+    d.all_there();
+    assert_eq!(root_now(&d.local()), None);
+    assert!(!root.exists(), "สำเนาครึ่งทางต้องไม่ค้าง");
+}
+
+#[test]
+fn files_written_while_copying_are_not_lost() {
+    let d = Dir::new();
+    let root = d.0.join("ใหม่").join(FOLDER);
+    let late = || {
+        d.put("jav_covers/covers.json", "ทะเบียนที่แก้ระหว่างย้าย");
+        d.put("jav_covers/LATE.jpg", "มาทีหลัง");
+    };
+    let r = move_to(
+        &d.local(),
+        Some(&root),
+        late,
+        &|_, _, _| {},
+        &AtomicBool::new(false),
+    );
+    assert_eq!(r, Ok(None));
+    assert_eq!(d.read("jav_covers/covers.json"), "ทะเบียนที่แก้ระหว่างย้าย");
+    assert_eq!(d.read("jav_covers/LATE.jpg"), "มาทีหลัง");
+}
+
+#[test]
+fn refuses_a_place_that_already_has_data() {
+    let d = Dir::new();
+    let root = d.0.join("ใหม่").join(FOLDER);
+    let theirs = root.join("jav_sites").join("ของคนอื่น.json");
+    fs::create_dir_all(root.join("jav_sites")).expect("สร้างโฟลเดอร์");
+    fs::write(&theirs, "ห้ามแตะ").expect("เขียนไฟล์");
+    assert!(d.go(Some(&root)).is_err_and(|e| e.contains("มีข้อมูลอยู่แล้ว")));
+    assert_eq!(fs::read_to_string(&theirs).expect("ไฟล์ยังอยู่"), "ห้ามแตะ");
+    d.all_there();
+}
+
+#[test]
+fn picked_folder_gets_its_own_subfolder_and_bad_places_are_refused() {
+    let local = Path::new(r"C:\Users\a\AppData\Local\com.pkh.medikammer");
+    assert_eq!(
+        root_for(Path::new(r"D:\"), local),
+        Ok(PathBuf::from(r"D:\Medikammer"))
+    );
+    assert_eq!(
+        root_for(Path::new(r"D:\medikammer"), local),
+        Ok(PathBuf::from(r"D:\medikammer"))
+    );
+    for bad in [
+        r"\\nas\share",
+        "ลอยๆ",
+        r"D:\100%",
+        r"C:\users\A\appdata\local\com.pkh.medikammer\x",
+    ] {
+        assert!(root_for(Path::new(bad), local).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn unplugged_drive_is_reported_as_missing() {
+    let d = Dir::new();
+    let root = d.0.join("ถอดได้").join(FOLDER);
+    assert_eq!(d.go(Some(&root)), Ok(None));
+    let away = d.0.join("ถอดออก");
+    fs::rename(d.0.join("ถอดได้"), &away).expect("แกล้งถอดไดรฟ์");
+    assert!(count(&d.local()).2);
+    assert!(d.go(None).is_err(), "ของไม่อยู่ ย้ายกลับไม่ได้");
+    fs::rename(&away, d.0.join("ถอดได้")).expect("เสียบกลับ");
+    d.all_there();
+}

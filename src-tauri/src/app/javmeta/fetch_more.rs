@@ -132,12 +132,12 @@ pub(super) fn first_sources<'a>(
 }
 
 /// ชื่อเว็บเสริมที่ต่อท้ายเว็บเดิมตามชนิดรหัส (ไว้ทดสอบลำดับโดยไม่ต้องออกเน็ต)
-/// รหัสค่ายทั่วไป Jav321 libredmm DLgetchu · FC2 libredmm (รวม FC2 ไว้ด้วย) · ไม่เซ็นเซอร์ AVEntertainment (ขาย Sky High Tokyo-Hot 1Pondo HEYZO ฉบับดาวน์โหลด)
+/// รหัสค่ายทั่วไป Jav321 DLgetchu (libredmm ถามต่อจาก FANZA แล้ว ดู fetch_sources.rs) · FC2 libredmm (รวม FC2 ไว้ด้วย) · ไม่เซ็นเซอร์ AVEntertainment (ขาย Sky High Tokyo-Hot 1Pondo HEYZO ฉบับดาวน์โหลด)
 pub fn late_site_names(kind: &str, has_cids: bool) -> Vec<&'static str> {
     match kind {
         // av-wiki ต่อท้ายสุด ชื่อนักแสดงของหนังสมัครเล่นที่เว็บอื่นไม่บอก (BUGS ข้อ 584.131)
-        "standard" if has_cids => vec!["Jav321", "libredmm", "DLgetchu", "av-wiki"],
-        "standard" => vec!["libredmm", "DLgetchu", "av-wiki"],
+        "standard" if has_cids => vec!["Jav321", "DLgetchu", "av-wiki"],
+        "standard" => vec!["DLgetchu", "av-wiki"],
         // หนังสมัครเล่นของ MGStage (200GANA SIRO) เว็บหลักไม่บอกชื่อนักแสดง และ MGStage กันเครื่องนอกญี่ปุ่น
         "mgs" => vec!["av-wiki"],
         "fc2" => vec!["libredmm"],
@@ -177,23 +177,7 @@ pub(super) fn late_sources<'a>(
                 }
                 Err(why.join(" · "))
             }),
-            // libredmm ตอบ 202 ตอนยังเตรียมข้อมูล รอแล้วถามซ้ำไม่เกินสามรอบ · มีหลายเรื่องรหัสซ้ำ ถามรหัสที่เว็บแนะนำต่ออีกครั้ง
-            "libredmm" => Box::new(move || {
-                let mut fetch = |ask: &str| {
-                    pace::call("libredmm", || {
-                        get(
-                            &format!(
-                                "https://www.libredmm.com/api/v1/movies/{}",
-                                super::fetch::url_part(ask)
-                            ),
-                            proxy,
-                        )
-                    })
-                };
-                libre_ask(code, movie_id, &mut fetch, &|| {
-                    std::thread::sleep(std::time::Duration::from_secs(3))
-                })
-            }),
+            "libredmm" => libre_run(code, movie_id, proxy),
             // AVE ต้องใส่ lang กับ v ไม่งั้นพาไปหน้า 404 (ลองแล้ว 12 ธ.ค. 2569 ที่อยู่ในโค้ด Javinizer ตอบ 404)
             "AVEntertainment" => {
                 Box::new(move || {
@@ -258,6 +242,26 @@ pub(super) fn late_sources<'a>(
         out.push((name, run));
     }
     out
+}
+
+/// ตัวดึงของ libredmm · ตอบ 202 ตอนยังเตรียมข้อมูล รอแล้วถามซ้ำไม่เกินสามรอบ · มีหลายเรื่องรหัสซ้ำ ถามรหัสที่เว็บแนะนำต่ออีกครั้ง
+pub(super) fn libre_run<'a>(code: &'a str, movie_id: &'a str, proxy: &'a str) -> Run<'a> {
+    Box::new(move || {
+        let mut fetch = |ask: &str| {
+            pace::call("libredmm", || {
+                get(
+                    &format!(
+                        "https://www.libredmm.com/api/v1/movies/{}",
+                        super::fetch::url_part(ask)
+                    ),
+                    proxy,
+                )
+            })
+        };
+        libre_ask(code, movie_id, &mut fetch, &|| {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+        })
+    })
 }
 
 /// ถาม libredmm ตามรหัส · เว็บยังเตรียมข้อมูล (Pending) รอแล้วถามซ้ำได้ 2 ครั้ง · บอกให้ถามรหัสอื่น (Retry) ถามรหัสนั้นได้ 1 ครั้ง

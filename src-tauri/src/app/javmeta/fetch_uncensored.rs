@@ -111,7 +111,8 @@ pub fn parse_fc2(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
             .map(|x| x.trim().to_string())
             .unwrap_or(s)
     };
-    let raw_title = meta("twitter:title");
+    // FC2 แปลงรหัสชื่อเรื่องซ้ำสองชั้น &amp;amp; ถอดรอบเดียวเหลือ &amp; ค้างในชื่อ (BUGS ข้อ 1037.3)
+    let raw_title = clean_text(&meta("twitter:title"));
     // หลังเลขต้องไม่ใช่ตัวเลข 123456 ไม่ตรงกับหน้าของ 1234567 (Gemini ชี้ BUGS ข้อ 531)
     let tag = format!("FC2-PPV-{num}");
     let exact = raw_title
@@ -121,7 +122,7 @@ pub fn parse_fc2(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
         return Err(format!("FC2 ไม่มีเรื่อง FC2-PPV-{num} (ถูกลบหรือหน้าเว็บเปลี่ยน)"));
     }
     let title = strip_code(raw_title);
-    let plot = strip_code(meta("twitter:description"));
+    let plot = strip_code(clean_text(&meta("twitter:description")));
     let cover = meta("og:image");
     let release = between(html, "販売日 : ", "<")
         .map(|d| d.trim().replace('/', "-"))

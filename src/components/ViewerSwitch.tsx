@@ -29,9 +29,22 @@ function useViewerShown(): boolean {
   return shown;
 }
 
-export default function ViewerSwitch(p: { options: string[]; index: number; onChange: (i: number) => void }) {
+export default function ViewerSwitch(p: {
+  options: string[];
+  index: number;
+  onChange: (i: number) => void;
+  counter?: boolean;
+}) {
   const shown = useViewerShown();
   if (p.options.length < 2) return null;
+  if (p.counter)
+    return (
+      <div data-ivw-switch className={"ivw-switch" + (shown ? "" : " off")}>
+        <span className="ivw-sw on">
+          {p.index + 1} / {p.options.length}
+        </span>
+      </div>
+    );
   return (
     <div role="group" aria-label="สลับภาพ" data-ivw-switch className={"ivw-switch" + (shown ? "" : " off")}>
       {p.options.map((o, i) => (

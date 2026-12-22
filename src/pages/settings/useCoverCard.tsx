@@ -19,7 +19,7 @@ import {
   VIEW_NOTE,
   type LocalCover,
 } from "./coverParts";
-import { fileInfo } from "./JavCoverCands";
+import { fileInfo } from "../../lib/imgText";
 import type { SetOpen } from "./setCtx";
 
 /** ภาพที่กดเปิดดูเต็มจอ ต้นฉบับ ปกที่ครอป หรือสัน */

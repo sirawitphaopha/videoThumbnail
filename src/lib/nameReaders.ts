@@ -53,7 +53,7 @@ type Reading = { kana: string; roman: string };
 const kanaKey = (s: string) => hira(noSpace(s));
 
 /** คำอ่านกับชื่อโรมันของคนนี้จากประวัติ minnano-av · ชื่อที่คานะตรงก่อน แล้วชื่อหลักของประวัติ แล้วชื่ออื่นที่คันจิตรง */
-function fromProfile(a: Actress, profiles: Record<string, ActressProfile>): Reading | null {
+export function fromProfile(a: Actress, profiles: Record<string, ActressProfile>): Reading | null {
   const k = bareKanji(a.kanji);
   if (!k) return null;
   const all = Object.values(profiles);

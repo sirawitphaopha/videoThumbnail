@@ -1,11 +1,16 @@
 /* หน้าต่างเทียบข้อมูลของเรื่องเดียวจากทุกเว็บ (BUGS ข้อ 987.5 พี่กันเลือกรวมแบบ 1 กับ 2)
    เปิดมาเป็นตารางเต็ม · กดชื่อเว็บ ตารางหดไปซ้าย หน้าเว็บที่เก็บไว้ขึ้นทางขวา · กดช่องเลือกใช้ค่าของเว็บนั้น บันทึกแล้วคลังเปลี่ยน */
+import { useState } from "react";
 import { IcClose, IbTick, IcRefresh } from "../icons";
 import Dialog from "../Dialog";
+import JavCode from "../JavCode";
 import { Keep, Skel } from "../ui";
-import { thumbUrl, type SiteRec } from "../../lib/api";
+import type { Actress, SiteRec } from "../../lib/api";
+import type { CastTags } from "../../lib/castTags";
 import { fmtDateTime } from "../../lib/format";
 import { SITE_FIELDS, cellLook, siteText, type SiteField, type SiteRow } from "../../lib/siteCompare";
+import NameKanji from "../kanji/NameKanji";
+import SiteCovers from "./SiteCovers";
 import SitePageView from "./SitePageView";
 import SiteValue, { SiteLegend } from "./SiteValue";
 import { useSiteDialog, type Picks } from "./useSiteDialog";
@@ -22,6 +27,7 @@ const dayOf = (at: string) => whenOf(at).replace(/ \d{4} เวลา.*/, "");
 export default function SiteDialog({ code, onClose }: { code: string; onClose: () => void }) {
   const d = useSiteDialog(code);
   const { row, picks, busy } = d;
+  const [who, setWho] = useState<Actress | null>(null);
   const n = Object.keys(picks).length;
   const rec = d.site ? row?.book?.sites[d.site] : undefined;
   const why = busy ? "กำลังทำงานอยู่ รอสักครู่" : n === 0 ? "กดช่องของเว็บที่อยากใช้ก่อน แล้วค่อยบันทึก" : undefined;
@@ -31,8 +37,8 @@ export default function SiteDialog({ code, onClose }: { code: string; onClose: (
       kind={n ? "work" : "menu"}
       onClose={onClose}
       title="เทียบข้อมูลจากทุกเว็บ"
-      width={1200}
-      height="min(100%, 860px)"
+      width={1800}
+      height="min(100%, 920px)"
       splitActions
       actions={
         <>
@@ -84,18 +90,20 @@ export default function SiteDialog({ code, onClose }: { code: string; onClose: (
             <div className={"jcmp-two" + (rec ? " on" : "")}>
               <Table
                 row={row}
+                tags={d.tags}
                 sites={d.sites}
                 picks={picks}
-                coverOf={d.coverOf}
                 site={rec ? d.site : null}
                 onPick={d.pick}
                 onSite={d.setSite}
+                onKanji={setWho}
               />
               {rec && <SitePageView code={code} site={d.site!} rec={rec} onClose={() => d.setSite(null)} />}
             </div>
           </>
         )}
       </div>
+      {who && <NameKanji who={who} onClose={() => setWho(null)} />}
     </Dialog>
   );
 }
@@ -106,7 +114,10 @@ function Head({ row }: { row: SiteRow }) {
     <div className="jcmp-top">
       <div className="ttl">
         <div>
-          <span className="javpill code">{row.code}</span> <b>{row.name || "—"}</b>
+          <span className="javpill code">
+            <JavCode>{row.code}</JavCode>
+          </span>{" "}
+          <b className="jcmp-name">{row.name || "—"}</b>
         </div>
         <div className="small" title={row.meta.titleOrig || row.meta.titleEn}>
           {row.meta.titleOrig || row.meta.titleEn || "—"}
@@ -122,13 +133,14 @@ function Head({ row }: { row: SiteRow }) {
 
 type TableProps = {
   row: SiteRow;
+  tags: CastTags | undefined;
   sites: string[];
   picks: Picks;
-  coverOf: (s: string) => string | null;
   /** เว็บที่เปิดหน้าอยู่ทางขวา */
   site: string | null;
   onPick: (f: SiteField, s: string) => void;
   onSite: (s: string | null) => void;
+  onKanji: (a: Actress) => void;
 };
 function Table(p: TableProps) {
   const { row, sites } = p;
@@ -155,7 +167,14 @@ function Table(p: TableProps) {
   };
   const cell = (f: SiteField, s: string) => {
     const look = cellLook(row, s, f, p.picks[f]);
-    const inner = <SiteValue meta={row.book?.sites[s]?.meta} field={f} />;
+    const inner = (
+      <SiteValue
+        meta={row.book?.sites[s]?.meta}
+        field={f}
+        tags={f === "actresses" ? p.tags?.[s] : undefined}
+        onKanji={p.onKanji}
+      />
+    );
     if (look === "none")
       return (
         <td key={s} className="none">
@@ -232,18 +251,7 @@ function Table(p: TableProps) {
               );
             })}
           </tr>
-          <tr>
-            <td className="f">ปก</td>
-            {sites.map((s) => {
-              const file = thumbUrl(p.coverOf(s));
-              const has = !!row.book?.sites[s]?.meta.coverUrl;
-              return (
-                <td key={s} className={has || file ? "" : "none"} data-site-cover={s}>
-                  {file ? <img src={file} alt={`ปกจาก ${s}`} /> : has ? "มีปก" : "—"}
-                </td>
-              );
-            })}
-          </tr>
+          <SiteCovers row={row} sites={sites} />
         </tbody>
       </table>
     </div>

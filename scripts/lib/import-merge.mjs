@@ -2,8 +2,10 @@
 // ใช้กับสคริปต์เอาคลังทดสอบเข้าโปรแกรม scripts/import-test-library.mjs · ไม่ได้ตั้งเว็บต่อช่องไว้ ทุกช่องใช้เว็บแรกที่มีค่าตามลำดับที่ตัวดึงถาม
 // ส่วนที่ไม่ได้ยกมา: แบ่งชื่อนักแสดงที่ติดกันคำเดียวจากชื่อเรื่องอังกฤษ (names::split_from_title) กับปกความละเอียดสูง (fetch_hires.rs)
 
+import { kanaSplit } from "../../src/lib/kana.ts";
+
 /** ลำดับเว็บตามที่ตัวดึงของโปรแกรมถาม (fetch_sources.rs sources) ชื่อตรงกับ JavMeta.source ของโปรแกรม */
-export const SITE_ORDER = ["FANZA", "r18.dev", "JavDB", "JavBus", "JavLibrary", "Jav321", "libredmm", "FC2"];
+export const SITE_ORDER = ["FANZA", "libredmm", "r18.dev", "JavDB", "JavBus", "JavLibrary", "Jav321", "FC2"];
 /** ชื่อแหล่งในข้อมูลดิบของสคริปต์ทดลองที่ต่างจากชื่อของโปรแกรม */
 const SOURCE_NAME = { fanza: "FANZA", r18dev: "r18.dev", fc2: "FC2" };
 
@@ -59,6 +61,9 @@ export function toMeta(raw) {
 }
 
 function sameActress(a, w) {
+  if (a.dmmId && a.dmmId === w.dmmId) return true;
+  // อีกเว็บมีแต่ชื่อโรมัน เทียบกับคำอ่านคานะ (BUGS ข้อ 986.3)
+  if (!w.kanji?.trim() && a.kana && kanaSplit(a.kana.split(/[（(]/)[0], w.romaji || w.name || "", a.kanji)) return true;
   if (a.kanji?.trim() && w.kanji?.trim() && a.kanji.trim() !== w.kanji.trim()) return false;
   const own = [a.name, a.romaji, a.kanji].filter((k) => k?.trim());
   return [w.name, w.romaji, w.kanji].some(
@@ -79,6 +84,8 @@ function mergeActresses(old, web) {
     if (!a.thumb?.trim() && w.thumb?.trim()) a.thumb = w.thumb;
     if (!a.kanji?.trim() && w.kanji?.trim()) a.kanji = w.kanji;
     if (!a.romaji?.trim() && w.romaji?.trim()) a.romaji = w.romaji;
+    if (!a.kana?.trim() && w.kana?.trim()) a.kana = w.kana;
+    a.dmmId ||= w.dmmId;
   }
   return old;
 }
@@ -109,8 +116,10 @@ function coverSources(results) {
 export function mergeMeta(results) {
   if (!results.length) return null;
   const out = structuredClone(results[0]);
-  for (const keys of Object.values(FIELDS)) {
-    const src = results.find((m) => !isEmpty(m[keys[0]]));
+  for (const [field, keys] of Object.entries(FIELDS)) {
+    // วันวางขายของ libredmm คนละแบบกับ FANZA ใช้เมื่อเว็บอื่นไม่มี (merge.rs last_resort)
+    const has = results.filter((m) => !isEmpty(m[keys[0]]));
+    const src = has.find((m) => field !== "release" || m.source !== "libredmm") ?? has[0];
     if (src) for (const k of keys) out[k] = structuredClone(src[k]);
   }
   for (const m of results)

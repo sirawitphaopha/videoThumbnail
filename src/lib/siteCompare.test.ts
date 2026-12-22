@@ -147,9 +147,16 @@ describe("ตารางรวม", () => {
     for (const down of [false, true])
       expect(sortRows(rows, { by: "Jav321", down }, "runtime").at(-1)?.code).toBe("ABC-9");
   });
+  it("มีเว็บเดียว นับเฉพาะเว็บที่ให้ค่าช่องที่ดูอยู่", () => {
+    const one = row({}, { FANZA: { studio: "S1" }, JavLibrary: { actresses: [act("", "Kagari Mai")], studio: "S1" } });
+    expect(keepRow(one, "single", "actresses")).toBe(true);
+    expect(keepRow(one, "single", "studio")).toBe(false);
+    expect(keepRow(one, "single", "series")).toBe(false);
+    expect(keepRow(one, "single", "all")).toBe(true);
+  });
   it("csv ใส่เครื่องหมายคำพูดเมื่อค่ามีจุลภาค ทุกแถวมีช่องเท่าหัว", () => {
     const r = siteRow(meta({ titleEn: 'A, "B"' }), null, "ชื่อ");
-    const [head, line] = siteCsv([r]).split("\r\n");
+    const [head, line] = siteCsv([r], (code, site) => `${code} ${site}`).split("\r\n");
     expect(line).toContain('"A, ""B"""');
     expect(line!.replace(/"[^"]*(?:""[^"]*)*"/, "x").split(",").length).toBe(head!.split(",").length);
   });
