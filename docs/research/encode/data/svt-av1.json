@@ -1,0 +1,1174 @@
+{
+ "encoder": "svt-av1",
+ "codec": "AV1",
+ "runs": "ซีพียู",
+ "ffmpegEncoder": "libsvtav1",
+ "ffmpegParams": "-svtav1-params",
+ "checked": "2026-12-22 ffmpeg 9.1-full_build gyan.dev",
+ "items": [
+  {
+   "name": "preset",
+   "group": "ค่าหลัก",
+   "default": "8",
+   "range": "-1 ถึง 13",
+   "what": "ความเร็วแลกประสิทธิภาพ เลขน้อยช้าและบีบดี",
+   "tip": "2 ถึง 4 สำหรับเก็บไฟล์ 5 ถึง 6 สมดุล ต่ำกว่า 2 ช้ามาก · ค่าในตาราง ตัวที่ ffmpeg ใช้ตั้งต้นอาจต่าง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "crf",
+   "group": "ค่าหลัก",
+   "default": "35",
+   "range": "1 ถึง 70 ทีละ 0.25",
+   "what": "ล็อกคุณภาพตามที่ตาเห็น",
+   "tip": "คนละสเกลกับ x264 และ x265 · 18 ถึง 25 คุณภาพสูง 30 ขึ้นไปไฟล์เล็ก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "cqp",
+   "group": "ค่าหลัก",
+   "default": "35",
+   "range": "1 ถึง 70",
+   "what": "ล็อก QP โดยปิดการกระจายบิต",
+   "tip": "ใช้ทดลอง ไม่ใช้เก็บไฟล์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qp",
+   "group": "ค่าหลัก",
+   "default": "35",
+   "range": "1 ถึง 63",
+   "what": "QP เริ่มต้น",
+   "tip": "ใช้ crf แทน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "rc",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 1 2",
+   "what": "วิธีคุมบิตเรต 0 คุณภาพคงที่ 1 บิตเรตแปรผัน 2 บิตเรตคงที่",
+   "tip": "เก็บไฟล์ใช้ 0",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tune",
+   "group": "ค่าหลัก",
+   "default": "1",
+   "range": "0 ถึง 5",
+   "what": "ปรับไปทางไหน 0 ตาเห็น 1 PSNR 2 SSIM 3 ภาพนิ่ง 4 MS-SSIM 5 VMAF",
+   "tip": "ดูด้วยตาใช้ 0 ภาพคมกว่า · 3 ใช้กับภาพนิ่งเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "fast-decode",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 ถึง 3",
+   "what": "ทำให้ถอดง่ายขึ้น",
+   "tip": "1 ถึง 2 สำหรับเครื่องเล่นไม่แรง บีบแย่ลงเล็กน้อย 3 ต้องสร้างโปรแกรมพิเศษ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "profile",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 1 2",
+   "what": "ความสามารถของสตรีม 0 main 1 high 2 professional",
+   "tip": "main ครอบ 8 กับ 10 บิต 4:2:0",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tier",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 1",
+   "what": "ระดับบิตเรตของ level",
+   "tip": "ปล่อยไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "level",
+   "group": "ค่าหลัก",
+   "default": "0 อัตโนมัติ",
+   "range": "2.0 ถึง 7.3",
+   "what": "ระดับที่ตัวถอดต้องรองรับ",
+   "tip": "ปล่อยอัตโนมัติ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "input-depth",
+   "group": "ค่าหลัก",
+   "default": "8",
+   "range": "8 10",
+   "what": "บิตของไฟล์",
+   "tip": "ใช้ 10 เสมอ ลดสีเป็นขั้นบันไดโดยขนาดแทบไม่เพิ่ม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "color-format",
+   "group": "ค่าหลัก",
+   "default": "1",
+   "range": "0 ถึง 3",
+   "what": "รูปแบบสี",
+   "tip": "รองรับแค่ 4:2:0",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "lp",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 ถึง 6",
+   "what": "ระดับการใช้เธรดและบัฟเฟอร์",
+   "tip": "0 เลือกให้เอง มากขึ้นกินแรม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "asm",
+   "group": "ค่าหลัก",
+   "default": "max",
+   "range": "c ถึง avx512icl",
+   "what": "ชุดคำสั่งซีพียู",
+   "tip": "ไม่ต้องปรับ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "film-grain",
+   "group": "เกรนและความคม",
+   "default": "0",
+   "range": "0 ถึง 50",
+   "what": "วัดเกรนแล้วให้เครื่องเล่นสร้างเกรนใหม่ตอนเล่น",
+   "tip": "8 หนังทั่วไป 15 ขึ้นไปเกรนหนา ไฟล์เล็กลงมาก แต่ไม่ใช่เกรนเดิมของหนัง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "film-grain-denoise",
+   "group": "เกรนและความคม",
+   "default": "0",
+   "range": "0 1",
+   "what": "ลบเกรนจริงก่อนเข้ารหัสตอนใช้ film-grain",
+   "tip": "0 เก็บรายละเอียดไว้มากกว่า 1 ไฟล์เล็กสุดแต่ภาพนุ่ม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "adaptive-film-grain",
+   "group": "เกรนและความคม",
+   "default": "1",
+   "range": "0 1",
+   "what": "เลือกขนาดบล็อกเกรนตามความละเอียด",
+   "tip": "ปล่อยไว้ ลดลายเกรนซ้ำ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "fgs-table",
+   "group": "เกรนและความคม",
+   "default": "ไม่มี",
+   "range": "ชื่อไฟล์",
+   "what": "ใช้ตารางเกรนที่เตรียมไว้",
+   "tip": "ใช้ได้เฉพาะโปรแกรมที่เรียกตัวเข้ารหัสเอง",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "ac-bias",
+   "group": "เกรนและความคม",
+   "default": "0.0",
+   "range": "0 ถึง 8",
+   "what": "เอนการตัดสินใจไปทางเก็บรายละเอียดเล็กกับเกรน คล้าย psy-rd",
+   "tip": "ลองที่ 0.5 ถึง 1.0 มากไปเกิดจุดหยาบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "sharpness",
+   "group": "เกรนและความคม",
+   "default": "0",
+   "range": "-7 ถึง 7",
+   "what": "เอนไปทางคมหรือนุ่ม",
+   "tip": "บวกคมขึ้น 1 ถึง 2 พอ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "max-tx-size",
+   "group": "เกรนและความคม",
+   "default": "64",
+   "range": "32 64",
+   "what": "ขนาดบล็อกแปลงใหญ่สุด",
+   "tip": "32 ช่วยเก็บเกรนและพื้นผิว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-tf",
+   "group": "เกรนและความคม",
+   "default": "1",
+   "range": "0 1 2",
+   "what": "รวมหลายเฟรมเป็นเฟรมอ้างอิงที่สะอาด",
+   "tip": "ช่วยบีบมาก แต่ทำให้นุ่ม 0 ภาพคมขึ้นไฟล์ใหญ่ขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-kf-tf",
+   "group": "เกรนและความคม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ใช้การรวมเฟรมกับเฟรมหลักด้วย",
+   "tip": "0 แก้เฟรมหลักที่เบลอกว่าเฟรมอื่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tf-strength",
+   "group": "เกรนและความคม",
+   "default": "3",
+   "range": "0 ถึง 4",
+   "what": "ความแรงของการรวมเฟรม",
+   "tip": "ลดเหลือ 1 เก็บรายละเอียดมากขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-variance-boost",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "ให้บิตเพิ่มกับพื้นที่คอนทราสต์ต่ำ",
+   "tip": "1 ช่วยฉากมืด ผิวคน เมฆ ควรเปิดเมื่อดูด้วยตา",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "variance-boost-strength",
+   "group": "กระจายบิต",
+   "default": "2",
+   "range": "1 ถึง 4",
+   "what": "ความแรง",
+   "tip": "2 พอสำหรับส่วนใหญ่ 3 กับฉากมืดมาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "variance-octile",
+   "group": "กระจายบิต",
+   "default": "5",
+   "range": "1 ถึง 8",
+   "what": "บล็อกต้องเรียบแค่ไหนถึงได้บิตเพิ่ม",
+   "tip": "น้อยลงให้บิตกับบล็อกมากขึ้น ไฟล์ใหญ่ขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "aq-mode",
+   "group": "กระจายบิต",
+   "default": "2",
+   "range": "0 1 2",
+   "what": "กระจาย QP ในเฟรม",
+   "tip": "2 ไว้ตามเดิม 0 ทำให้ crf กลายเป็น QP คงที่",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "luminance-qp-bias",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 ถึง 100",
+   "what": "ให้บิตเพิ่มกับเฟรมมืด",
+   "tip": "10 ถึง 30 ช่วยหนังมืดทั้งเรื่อง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qp-scale-compress-strength",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 ถึง 3",
+   "what": "ลดความต่างคุณภาพระหว่างเฟรม",
+   "tip": "1 ถึง 2 ภาพนิ่งขึ้น ไม่วูบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-qm",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "ใช้ตาราง quant",
+   "tip": "1 ช่วยเก็บรายละเอียดที่ขนาดเท่ากัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qm-min",
+   "group": "กระจายบิต",
+   "default": "8",
+   "range": "0 ถึง 15",
+   "what": "ความแบนต่ำสุดของตาราง น้อยคือชันกว่า",
+   "tip": "ลดเหลือ 0 ถึง 4 ให้เลือกได้กว้างขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qm-max",
+   "group": "กระจายบิต",
+   "default": "15",
+   "range": "0 ถึง 15",
+   "what": "ความแบนสูงสุดของตาราง",
+   "tip": "15 คือแบนเท่าไม่ใช้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-qm-min",
+   "group": "กระจายบิต",
+   "default": "8",
+   "range": "0 ถึง 15",
+   "what": "ความแบนต่ำสุดของสี",
+   "tip": "สูงกว่าความสว่างช่วยกันสีเพี้ยน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-qm-max",
+   "group": "กระจายบิต",
+   "default": "15",
+   "range": "0 ถึง 15",
+   "what": "ความแบนสูงสุดของสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "hbd-mds",
+   "group": "กระจายบิต",
+   "default": "-1",
+   "range": "-1 ถึง 2",
+   "what": "ตัดสินใจด้วยความละเอียด 10 บิต",
+   "tip": "1 แม่นขึ้น ช้าลง ใช้กับไฟล์เข้า 10 บิต",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "lambda-scale-factors",
+   "group": "กระจายบิต",
+   "default": "128 ทุกตัว",
+   "range": "รายการเลข",
+   "what": "น้ำหนักบิตต่อคุณภาพของเฟรมแต่ละชนิด",
+   "tip": "สำหรับคนทดลอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "roi-map-file",
+   "group": "กระจายบิต",
+   "default": "ไม่มี",
+   "range": "ชื่อไฟล์",
+   "what": "ตั้งคุณภาพแยกพื้นที่ในภาพ",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "max-qp",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "63",
+   "range": "0 ถึง 63",
+   "what": "QP สูงสุด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "min-qp",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "0 ถึง 63",
+   "what": "QP ต่ำสุด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "use-q-file",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "0 1",
+   "what": "ใช้ QP รายเฟรมจากไฟล์",
+   "tip": "ใช้คู่ qpfile",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qpfile",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "ไม่มี",
+   "range": "ชื่อไฟล์",
+   "what": "ไฟล์ QP รายเฟรม",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "use-fixed-qindex-offsets",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "0 1 2",
+   "what": "กำหนดส่วนต่าง QP ของแต่ละชั้นเอง",
+   "tip": "สำหรับคนทดลอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qindex-offsets",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0 ทุกชั้น",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่าง QP ความสว่างของแต่ละชั้น",
+   "tip": "ใช้คู่ตัวบน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-qindex-offsets",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0 ทุกชั้น",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่าง QP สีของแต่ละชั้น",
+   "tip": "ใช้คู่ตัวบน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "key-frame-qindex-offset",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่าง QP ของเฟรมหลัก",
+   "tip": "ลบแล้วเฟรมหลักดีขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "key-frame-chroma-qindex-offset",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่าง QP สีของเฟรมหลัก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "luma-y-dc-qindex-offset",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่างของค่าเฉลี่ยบล็อก ความสว่าง",
+   "tip": "ลบช่วยไล่สีเรียบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-u-dc-qindex-offset",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่างของค่าเฉลี่ยบล็อก สี Cb",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-u-ac-qindex-offset",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่างของรายละเอียด สี Cb",
+   "tip": "ลบให้บิตกับสีมากขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-v-dc-qindex-offset",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่างของค่าเฉลี่ยบล็อก สี Cr",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-v-ac-qindex-offset",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "-64 ถึง 63",
+   "what": "ส่วนต่างของรายละเอียด สี Cr",
+   "tip": "ลบช่วยสีแดง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "startup-qp-offset",
+   "group": "QP แยกชั้นและแยกสี",
+   "default": "0",
+   "range": "-63 ถึง 63",
+   "what": "ส่วนต่าง QP ของ GOP แรก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tbr",
+   "group": "บิตเรต",
+   "default": "2000",
+   "range": "1 ถึง 100000 kbit/s",
+   "what": "บิตเรตเป้าหมาย",
+   "tip": "ใช้กับ rc 1 และ 2",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "mbr",
+   "group": "บิตเรต",
+   "default": "0 ปิด",
+   "range": "1 ถึง 100000 kbit/s",
+   "what": "เพดานบิตเรตตอนใช้ crf",
+   "tip": "กันฉากหนักบิตเรตพุ่ง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "mbr-overshoot-pct",
+   "group": "บิตเรต",
+   "default": "50",
+   "range": "0 ถึง 100",
+   "what": "เกินเพดานได้กี่เปอร์เซ็นต์",
+   "tip": "ใช้คู่ mbr",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "undershoot-pct",
+   "group": "บิตเรต",
+   "default": "50 หรือ 25",
+   "range": "0 ถึง 100",
+   "what": "ต่ำกว่าเป้าได้กี่เปอร์เซ็นต์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "overshoot-pct",
+   "group": "บิตเรต",
+   "default": "25",
+   "range": "0 ถึง 100",
+   "what": "เกินเป้าได้กี่เปอร์เซ็นต์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "buf-sz",
+   "group": "บิตเรต",
+   "default": "1000",
+   "range": "20 ถึง 10000 ms",
+   "what": "ขนาดบัฟเฟอร์",
+   "tip": "บิตเรตคงที่เท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "buf-initial-sz",
+   "group": "บิตเรต",
+   "default": "600",
+   "range": "20 ถึง 10000 ms",
+   "what": "บัฟเฟอร์ตอนเริ่ม",
+   "tip": "บิตเรตคงที่เท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "buf-optimal-sz",
+   "group": "บิตเรต",
+   "default": "600",
+   "range": "20 ถึง 10000 ms",
+   "what": "บัฟเฟอร์ที่พยายามรักษา",
+   "tip": "บิตเรตคงที่เท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "recode-loop",
+   "group": "บิตเรต",
+   "default": "4",
+   "range": "0 ถึง 4",
+   "what": "เข้ารหัสเฟรมซ้ำเมื่อบิตเรตพลาด",
+   "tip": "4 เลือกตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "minsection-pct",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "0 ถึง 100",
+   "what": "บิตเรตต่ำสุดของ GOP เทียบเป้า",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "maxsection-pct",
+   "group": "บิตเรต",
+   "default": "2000",
+   "range": "0 ถึง 10000",
+   "what": "บิตเรตสูงสุดของ GOP เทียบเป้า",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "gop-constraint-rc",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "0 1",
+   "what": "ให้แต่ละ GOP ตรงเป้าบิตเรต",
+   "tip": "สำหรับสตรีมแบบแบ่งท่อน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "pass",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "0 1 2",
+   "what": "เลือกรอบ",
+   "tip": "ใช้คู่ stats",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "stats",
+   "group": "บิตเรต",
+   "default": "svtav1_2pass.log",
+   "range": "ชื่อไฟล์",
+   "what": "ไฟล์สถิติหลายรอบ",
+   "ffmpeg": "no",
+   "ffmpegNote": "ยังไม่ได้ลองว่าใช้ -pass ของ ffmpeg แทนได้ไหม"
+  },
+  {
+   "name": "passes",
+   "group": "บิตเรต",
+   "default": "1",
+   "range": "1 2",
+   "what": "ทำกี่รอบ",
+   "tip": "หลายรอบใช้กับบิตเรตแปรผัน crf ไม่ต้อง",
+   "ffmpeg": "no",
+   "ffmpegNote": "ยังไม่ได้ลองว่าใช้ -pass ของ ffmpeg แทนได้ไหม"
+  },
+  {
+   "name": "keyint",
+   "group": "โครงเฟรม",
+   "default": "-2 ราว 5 วินาที",
+   "range": "-2 -1 หรือจำนวนเฟรม",
+   "what": "ระยะเฟรมหลัก -1 คือไม่มีเพิ่ม",
+   "tip": "เก็บไฟล์ใช้ราว 10 วินาที",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "irefresh-type",
+   "group": "โครงเฟรม",
+   "default": "2",
+   "range": "1 2",
+   "what": "ชนิดเฟรมหลัก 1 GOP เปิด 2 GOP ปิด",
+   "tip": "2 กระโดดหาตำแหน่งสะอาดกว่า",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "scd",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "0 1",
+   "what": "ตรวจฉากตัดแล้วใส่เฟรมหลัก",
+   "tip": "ค่านี้ไม่ค่อยมีผลในตัวหลัก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "lookahead",
+   "group": "โครงเฟรม",
+   "default": "-1 อัตโนมัติ",
+   "range": "-1 ถึง 120",
+   "what": "จำนวนเฟรมที่มองล่วงหน้า",
+   "tip": "มากขึ้นกินแรม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "hierarchical-levels",
+   "group": "โครงเฟรม",
+   "default": "5",
+   "range": "0 ถึง 5",
+   "what": "จำนวนชั้นของเฟรมอ้างอิง",
+   "tip": "5 บีบดีสุด 3 ถึง 4 ภาพสม่ำเสมอขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "pred-struct",
+   "group": "โครงเฟรม",
+   "default": "2",
+   "range": "0 1 2",
+   "what": "โครงการทำนาย 0 เฟรมหลักล้วน 1 หน่วงต่ำ 2 ปกติ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "force-key-frames",
+   "group": "โครงเฟรม",
+   "default": "ไม่มี",
+   "range": "เลขเฟรม f หรือวินาที s",
+   "what": "บังคับเฟรมหลักตามจุด",
+   "tip": "ใช้ตรงต้นบท",
+   "ffmpeg": "own",
+   "ffmpegNote": "-force_key_frames"
+  },
+  {
+   "name": "enable-dg",
+   "group": "โครงเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "เปลี่ยนความยาวกลุ่มเฟรมตามเนื้อภาพ",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "startup-mg-size",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "0 2 3 4",
+   "what": "ขนาดกลุ่มเฟรมแรกหลังเฟรมหลัก",
+   "tip": "เล็กลงช่วยให้ช่วงหลังฉากตัดคมเร็ว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-overlays",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "0 1",
+   "what": "เพิ่มเฟรมซ้อนให้เฟรมอ้างอิงที่ถูกรวม",
+   "tip": "ช่วยให้เฟรมนั้นคมขึ้น ไฟล์ใหญ่ขึ้นนิดหน่อย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "rtc",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "0 1",
+   "what": "ค่าสำหรับสื่อสารสด",
+   "tip": "ไม่ใช้กับเก็บไฟล์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "sframe-dist",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "จำนวนเฟรม",
+   "what": "ระยะเฟรมสลับสตรีม",
+   "tip": "สตรีมหลายบิตเรตเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "sframe-mode",
+   "group": "โครงเฟรม",
+   "default": "2",
+   "range": "1 ถึง 4",
+   "what": "วิธีวางเฟรมสลับสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "sframe-posi",
+   "group": "โครงเฟรม",
+   "default": "ไม่มี",
+   "range": "รายการเลขเฟรม",
+   "what": "ตำแหน่งเฟรมสลับสตรีม",
+   "ffmpeg": "ok",
+   "ffmpegNote": "ใช้คู่ sframe-mode 3 หรือ 4"
+  },
+  {
+   "name": "sframe-qp",
+   "group": "โครงเฟรม",
+   "default": "ไม่มี",
+   "range": "1 ถึง 63",
+   "what": "QP ของเฟรมสลับสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "sframe-qp-offset",
+   "group": "โครงเฟรม",
+   "default": "ไม่มี",
+   "range": "-63 ถึง 63",
+   "what": "ส่วนต่าง QP ของเฟรมสลับสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tile-rows",
+   "group": "เครื่องมือของ AV1",
+   "default": "0",
+   "range": "0 ถึง 6 เป็นเลขยกกำลังสอง",
+   "what": "แบ่งภาพแนวนอนให้ถอดพร้อมกันได้",
+   "tip": "1080p ใช้ 0 ส่วน 4K ใช้ 1 ถ้าเครื่องเล่นไม่แรง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tile-columns",
+   "group": "เครื่องมือของ AV1",
+   "default": "0",
+   "range": "0 ถึง 4 เป็นเลขยกกำลังสอง",
+   "what": "แบ่งภาพแนวตั้ง",
+   "tip": "4K ใช้ 1 ช่วยให้ถอดลื่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-dlf",
+   "group": "เครื่องมือของ AV1",
+   "default": "1",
+   "range": "0 1 2",
+   "what": "ลดขอบบล็อก",
+   "tip": "2 แม่นขึ้น ช้าลง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-cdef",
+   "group": "เครื่องมือของ AV1",
+   "default": "1",
+   "range": "0 1",
+   "what": "ลดรอยรอบเส้น",
+   "tip": "ปิดแล้วคมขึ้นแต่เห็นรอย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-restoration",
+   "group": "เครื่องมือของ AV1",
+   "default": "1",
+   "range": "0 1",
+   "what": "กู้รายละเอียดหลังลดขอบบล็อก",
+   "tip": "ปิดเมื่อภาพนุ่มเกิน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-mfmv",
+   "group": "เครื่องมือของ AV1",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "ใช้การเคลื่อนไหวของเฟรมก่อนช่วยทำนาย",
+   "tip": "ปล่อยอัตโนมัติ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "scm",
+   "group": "เครื่องมือของ AV1",
+   "default": "2",
+   "range": "0 ถึง 3",
+   "what": "เครื่องมือสำหรับภาพหน้าจอ",
+   "tip": "0 สำหรับหนัง 1 สำหรับอัดหน้าจอ 2 ตรวจเอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-intrabc",
+   "group": "เครื่องมือของ AV1",
+   "default": "1",
+   "range": "0 1",
+   "what": "คัดลอกบล็อกจากเฟรมเดียวกัน",
+   "tip": "มีผลกับภาพหน้าจอเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "superres-mode",
+   "group": "เครื่องมือของ AV1",
+   "default": "0",
+   "range": "0 ถึง 4",
+   "what": "เข้ารหัสภาพแคบลงแล้วให้เครื่องเล่นขยาย",
+   "tip": "ใช้กับบิตเรตต่ำมาก รายละเอียดหาย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "superres-denom",
+   "group": "เครื่องมือของ AV1",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ย่อเท่าไหร่ 16 คือครึ่งหนึ่ง",
+   "tip": "ใช้คู่ superres-mode 1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "superres-kf-denom",
+   "group": "เครื่องมือของ AV1",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ย่อเฟรมหลักเท่าไหร่",
+   "tip": "ใช้คู่ superres-mode 1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "superres-qthres",
+   "group": "เครื่องมือของ AV1",
+   "default": "43",
+   "range": "0 ถึง 63",
+   "what": "QP เกินเท่าไหร่ถึงย่อ",
+   "tip": "ใช้คู่ superres-mode 3",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "superres-kf-qthres",
+   "group": "เครื่องมือของ AV1",
+   "default": "43",
+   "range": "0 ถึง 63",
+   "what": "แบบเดียวกันของเฟรมหลัก",
+   "tip": "ใช้คู่ superres-mode 3",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "resize-mode",
+   "group": "เครื่องมือของ AV1",
+   "default": "0",
+   "range": "0 ถึง 4",
+   "what": "เปลี่ยนขนาดเฟรมระหว่างทาง",
+   "tip": "สตรีมเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "resize-denom",
+   "group": "เครื่องมือของ AV1",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ย่อเท่าไหร่",
+   "tip": "ใช้คู่ resize-mode 1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "resize-kf-denom",
+   "group": "เครื่องมือของ AV1",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ย่อเฟรมหลักเท่าไหร่",
+   "tip": "ใช้คู่ resize-mode 1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "frame-resz-events",
+   "group": "เครื่องมือของ AV1",
+   "default": "ไม่มี",
+   "range": "รายการเลขเฟรม",
+   "what": "เฟรมที่เริ่มเปลี่ยนขนาด",
+   "tip": "ใช้คู่ resize-mode 4",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "frame-resz-kf-denoms",
+   "group": "เครื่องมือของ AV1",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ขนาดเฟรมหลักของแต่ละจุด",
+   "tip": "ใช้คู่ resize-mode 4",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "frame-resz-denoms",
+   "group": "เครื่องมือของ AV1",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ขนาดเฟรมของแต่ละจุด",
+   "tip": "ใช้คู่ resize-mode 4",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "avif",
+   "group": "เครื่องมือของ AV1",
+   "default": "0",
+   "range": "0 1",
+   "what": "ปรับสำหรับภาพนิ่ง",
+   "tip": "ใช้ทำรูป AVIF",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "color-primaries",
+   "group": "ป้ายสีและ HDR",
+   "default": "2 ไม่ระบุ",
+   "range": "0 ถึง 12 และ 22",
+   "what": "แม่สี 1 คือ BT.709 9 คือ BT.2020",
+   "tip": "ใส่ให้ตรงต้นฉบับ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "transfer-characteristics",
+   "group": "ป้ายสีและ HDR",
+   "default": "2 ไม่ระบุ",
+   "range": "0 ถึง 22",
+   "what": "เส้นโค้งความสว่าง 16 คือ PQ 18 คือ HLG",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "matrix-coefficients",
+   "group": "ป้ายสีและ HDR",
+   "default": "2 ไม่ระบุ",
+   "range": "0 ถึง 14",
+   "what": "สูตรแปลงสี 1 คือ BT.709 9 คือ BT.2020",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "color-range",
+   "group": "ป้ายสีและ HDR",
+   "default": "0",
+   "range": "0 1",
+   "what": "ช่วงความสว่าง 0 จำกัด 1 เต็ม",
+   "tip": "หนังใช้ 0",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-sample-position",
+   "group": "ป้ายสีและ HDR",
+   "default": "unknown",
+   "range": "unknown vertical colocated",
+   "what": "ตำแหน่งจุดสี",
+   "tip": "UHD Blu-ray ใช้ colocated",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "mastering-display",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่มี",
+   "range": "G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min)",
+   "what": "ข้อมูลจอที่ใช้เกรด HDR10",
+   "tip": "คัดลอกจากต้นฉบับ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "content-light",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่มี",
+   "range": "MaxCLL,MaxFALL",
+   "what": "ความสว่างสูงสุดและเฉลี่ย",
+   "tip": "คัดลอกจากต้นฉบับ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "forced-max-frame-width",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ไม่ตั้ง",
+   "range": "จุดภาพ",
+   "what": "บังคับขนาดสูงสุดในหัวสตรีม",
+   "tip": "ใช้กับสตรีมเปลี่ยนขนาด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "forced-max-frame-height",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ไม่ตั้ง",
+   "range": "จุดภาพ",
+   "what": "บังคับขนาดสูงสุดในหัวสตรีม",
+   "tip": "ใช้กับสตรีมเปลี่ยนขนาด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "fps-num",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "fps-denom",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "skip",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-ss"
+  },
+  {
+   "name": "nb",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-frames:v"
+  },
+  {
+   "name": "-i",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "-b",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "-o",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "-w",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "-h",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "-n",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "errlog",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบของโปรแกรมเอง",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "stat-file",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบของโปรแกรมเอง",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "progress",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบของโปรแกรมเอง",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "no-progress",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบของโปรแกรมเอง",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "enable-stat-report",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบของโปรแกรมเอง",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "inj",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบของโปรแกรมเอง",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "inj-frm-rt",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบของโปรแกรมเอง",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "svtav1-params",
+   "group": "ไฟล์และการทำงานของ SvtAv1EncApp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบของโปรแกรมเอง",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  }
+ ]
+}

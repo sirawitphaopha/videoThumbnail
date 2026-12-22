@@ -1,0 +1,564 @@
+{
+ "x264": {
+  "profile=high10": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'profile = high10'."
+  },
+  "slow-firstpass=1": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'slow-firstpass = 1'."
+  },
+  "preset=slow": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'preset = slow'."
+  },
+  "tune=film": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'tune = film'."
+  },
+  "range=tv": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'range = tv'."
+  },
+  "crop-rect=0,0,0,0": {
+   "rc": 0,
+   "m": ""
+  },
+  "sar=1/1": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm4=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm8=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm4i=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm4p=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm8i=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm8p=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm4iy=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm4ic=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm4py=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "cqm4pc=16,16,16,16,16,16,16,16,": {
+   "rc": 0,
+   "m": ""
+  },
+  "pulldown=32": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'pulldown = 32'."
+  },
+  "qpfile=qp.txt": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'qpfile = qp.txt'."
+  },
+  "avcintra-flavor=sony": {
+   "rc": 0,
+   "m": ""
+  },
+  "zones=0,1,q=20": {
+   "rc": 0,
+   "m": ""
+  },
+  "zones=0,1,b=0.5": {
+   "rc": 0,
+   "m": ""
+  },
+  "mastering-display=G(13250,34500)B(7500,300": {
+   "rc": 0,
+   "m": ""
+  },
+  "cll=1000,400": {
+   "rc": 0,
+   "m": ""
+  },
+  "deblock=-1,-1": {
+   "rc": 0,
+   "m": ""
+  },
+  "psy-rd=1.0,0.15": {
+   "rc": 0,
+   "m": ""
+  },
+  "partitions=all": {
+   "rc": 0,
+   "m": ""
+  },
+  "frames=3": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'frames = 3'."
+  },
+  "seek=1": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'seek = 1'."
+  },
+  "log-level=info": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'log-level = info'."
+  },
+  "timebase=1/24": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'timebase = 1/24'."
+  },
+  "input-depth=10": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'input-depth = 10'."
+  },
+  "output-csp=i420": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'output-csp = i420'."
+  },
+  "aq-bias-strength=1.0": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'aq-bias-strength = 1.0'."
+  },
+  "fade-compensate=0.5": {
+   "rc": 0,
+   "m": "[libx264 ] Error parsing option 'fade-compensate = 0.5'."
+  },
+  "direct=auto": {
+   "rc": 0,
+   "m": ""
+  },
+  "frame-packing=3": {
+   "rc": 0,
+   "m": ""
+  },
+  "qp=0": {
+   "rc": 0,
+   "m": ""
+  },
+  "level=4.1": {
+   "rc": 0,
+   "m": ""
+  }
+ },
+ "x265": {
+  "input-res=128x128": {
+   "rc": 0,
+   "m": ""
+  },
+  "zones=0,1,q=20": {
+   "rc": 0,
+   "m": ""
+  },
+  "zones=0,1,b=0.5": {
+   "rc": 0,
+   "m": ""
+  },
+  "scaling-list=default": {
+   "rc": 0,
+   "m": ""
+  },
+  "scaling-list=off": {
+   "rc": 0,
+   "m": ""
+  },
+  "overscan=show": {
+   "rc": 0,
+   "m": ""
+  },
+  "display-window=0,0,0,0": {
+   "rc": 0,
+   "m": ""
+  },
+  "video-signal-type-preset=BT2100_PQ_YCC": {
+   "rc": 0,
+   "m": ""
+  },
+  "master-display=G(13250,34500)B(7500,300": {
+   "rc": 0,
+   "m": ""
+  },
+  "max-cll=1000,400": {
+   "rc": 0,
+   "m": ""
+  },
+  "qpfile=qp.txt": {
+   "rc": 0,
+   "m": "[libx265 ] Unknown option: qpfile."
+  },
+  "zonefile=zone.txt": {
+   "rc": 0,
+   "m": "[libx265 ] Unknown option: zonefile."
+  },
+  "profile=main10": {
+   "rc": 0,
+   "m": "[libx265 ] Unknown option: profile."
+  },
+  "output-depth=10": {
+   "rc": 0,
+   "m": "[libx265 ] Unknown option: output-depth."
+  },
+  "sar=1/1": {
+   "rc": 3199971767,
+   "m": "[libx265 ] Invalid value for sar: 1/1.\r | x265 [error]: Sample Aspect Ratio height must be greater than 0"
+  },
+  "sar=1": {
+   "rc": 0,
+   "m": ""
+  },
+  "deblock=-1,-1": {
+   "rc": 0,
+   "m": ""
+  },
+  "ctu-info=1": {
+   "rc": null,
+   "m": ""
+  },
+  "dolby-vision-profile=8.1": {
+   "rc": 0,
+   "m": ""
+  },
+  "aq-bias-strength=1.0": {
+   "rc": 0,
+   "m": "[libx265 ] Unknown option: aq-bias-strength."
+  },
+  "threaded-me=1": {
+   "rc": 0,
+   "m": "x265 [warning]: Low thread count detected, disabling --threaded-me. Minimum recommended is 32 cores / threads"
+  },
+  "scc=1": {
+   "rc": 0,
+   "m": "[libx265 ] Unknown option: scc."
+  },
+  "hme=1": {
+   "rc": 0,
+   "m": "x265 [warning]: Source height < 540p is too low for HME. Disabling HME."
+  },
+  "hme-search=hex,umh,umh": {
+   "rc": 0,
+   "m": "x265 [warning]: Source height < 540p is too low for HME. Disabling HME."
+  },
+  "hme-range=16,32,48": {
+   "rc": 0,
+   "m": "x265 [warning]: Source height < 540p is too low for HME. Disabling HME."
+  },
+  "level-idc=5.1": {
+   "rc": 0,
+   "m": "x265 [warning]: Specifying a decoder level with constant rate factor rate-control requires\r | x265 [warning]: enabling VBV with vbv-bufsize=160000kb vbv-maxrate=160000kbp"
+  },
+  "lossless=1": {
+   "rc": 0,
+   "m": ""
+  },
+  "scenecut-aware-qp=1": {
+   "rc": 0,
+   "m": "x265 [warning]: Disabling Scenecut Aware Frame Quantizer Selection since it works only in pass 2"
+  },
+  "masking-strength=500,500,2": {
+   "rc": 0,
+   "m": ""
+  },
+  "aq-mode=4": {
+   "rc": 0,
+   "m": ""
+  },
+  "mcstf=1": {
+   "rc": 0,
+   "m": ""
+  },
+  "nr-intra=100": {
+   "rc": 0,
+   "m": ""
+  },
+  "nr-inter=100": {
+   "rc": 0,
+   "m": ""
+  },
+  "analysis-load-reuse-level=5": {
+   "rc": 0,
+   "m": "x265 [warning]: analysis-load-reuse-level can be set only when analysis-load is enabled. Resetting analysis-load-reuse-level to 0."
+  },
+  "film-grain=zone.txt": {
+   "rc": 0,
+   "m": "x265 [error]: Error reading FilmGrain characteristics\r | x265 [error]: Error reading FilmGrain characteristics"
+  },
+  "aom-film-grain=zone.txt": {
+   "rc": 3221225477,
+   "m": "x265 [error]: Error reading Aom FilmGrain characteristics"
+  }
+ },
+ "svt-av1": {
+  "tbr=1000": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "qpfile=qp.txt": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option qpfile: qp.txt.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  },
+  "stats=a.log": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option stats: a.log.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  },
+  "pass=1": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "passes=2": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option passes: 2.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  },
+  "lambda-scale-factors=128,128,128,128,128,128,": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "force-key-frames=1f": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option force-key-frames: 1f.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  },
+  "sframe-posi=2": {
+   "rc": 4294967274,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[error]: S-Frame positions are only supported in S-F"
+  },
+  "mastering-display=G(0.2650,0.6900)B(0.1500": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "content-light=1000,400": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "roi-map-file=qp.txt": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option roi-map-file: qp.txt.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  },
+  "fgs-table=qp.txt": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option fgs-table: qp.txt.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  },
+  "mbr=2000": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "ac-bias=1.0": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "fast-decode=1": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "tune=0": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "tune=5": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Tune VMAF: a pre-processing / unsharp maskin"
+  },
+  "luminance-qp-bias=20": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "skip=1": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option skip: 1.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  },
+  "enable-kf-tf=0": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "max-tx-size=32": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "chroma-sample-position=colocated": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "keyint=240": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "keyint=10s": {
+   "rc": 0,
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation toolin"
+  },
+  "psy-rd=1.0": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option psy-rd: 1.0.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  },
+  "noise-norm-strength=1": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option noise-norm-strength: 1.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC pa"
+  },
+  "alt-tf=1": {
+   "rc": 0,
+   "m": "[libsvtav1 ] Error parsing option alt-tf: 1.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path"
+  }
+ },
+ "aom": {
+  "max-reference-frames=5": {
+   "rc": 0,
+   "m": ""
+  },
+  "tune=ssim": {
+   "rc": 0,
+   "m": ""
+  },
+  "tune=vmaf": {
+   "rc": 3752568763,
+   "m": "[libaom-av1 ] tune: Invalid parameter\r | [libaom-av1 ]   Additional information: This error may be related to the wrong configuration options: try to set -DCONFIG_TUNE_VM"
+  },
+  "lossless=1": {
+   "rc": 0,
+   "m": ""
+  },
+  "cq-level=20": {
+   "rc": 0,
+   "m": ""
+  },
+  "enable-qm=1": {
+   "rc": 0,
+   "m": ""
+  },
+  "sb-size=64": {
+   "rc": 0,
+   "m": ""
+  },
+  "tile-columns=1": {
+   "rc": 0,
+   "m": ""
+  },
+  "sframe-mode=1": {
+   "rc": 3199971767,
+   "m": "[libaom-av1 ] Error encoding frame: Unspecified internal error\r | [libaom-av1 ]   Additional information: Failed to encode frame"
+  },
+  "min-q=10": {
+   "rc": 3752568763,
+   "m": "[libaom-av1 ] min-q: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option min-q"
+  }
+ },
+ "vvenc": {
+  "size=128x128": {
+   "rc": 0,
+   "m": ""
+  },
+  "Tiles=1x1": {
+   "rc": 0,
+   "m": ""
+  },
+  "hdr=pq": {
+   "rc": 0,
+   "m": ""
+  },
+  "sdr=sdr_709": {
+   "rc": 0,
+   "m": ""
+  },
+  "internal-bitdepth=10": {
+   "rc": 0,
+   "m": ""
+  },
+  "InternalBitDepth=10": {
+   "rc": 0,
+   "m": ""
+  },
+  "segment=first": {
+   "rc": 3752568763,
+   "m": "Parameter Check Error: If number of trailing frames is given, the total number of frames to be encoded has to be set\r | [libvvenc ] cannot open libvvenc encoder:"
+  },
+  "Sar=1x1": {
+   "rc": 0,
+   "m": ""
+  },
+  "CostMode=lossy": {
+   "rc": 0,
+   "m": ""
+  },
+  "CostMode=lossless": {
+   "rc": 0,
+   "m": ""
+  },
+  "Log2MaxTbSize=6": {
+   "rc": 0,
+   "m": ""
+  },
+  "MCTFFrame=0": {
+   "rc": 3752568763,
+   "m": "Parameter Check Error: MCTF parameter list sizes differ\r | Parameter Check Error: MCTFFrame has to be greater then zero"
+  },
+  "MCTFStrength=1.0": {
+   "rc": 3752568763,
+   "m": "Parameter Check Error: MCTF parameter list sizes differ\r | [libvvenc ] cannot open libvvenc encoder:"
+  },
+  "passes=1": {
+   "rc": 4294967274,
+   "m": "[libvvenc ] vvenc-params 2pass option 'passes' not available. Use option 'pass'\r | [vf#0:0 ] Task finished with error: Invalid argument"
+  },
+  "pass=1": {
+   "rc": 4294967274,
+   "m": "[libvvenc ] vvenc-params 2pass option 'pass' not available. Use option 'pass'\r | [vf#0:0 ] Task finished with error: Invalid argument"
+  },
+  "rcstatsfile=a.log": {
+   "rc": 4294967274,
+   "m": "[libvvenc ] vvenc-params 2pass option 'rcstatsfile' not available. Use option 'passlogfile'\r | [vf#0:0 ] Task finished with error: Invalid argument"
+  },
+  "MaxPicSize=1920x1080": {
+   "rc": 3752568763,
+   "m": "Parameter Check Error: if max picture size is set, both RPR and resChangeInClvsEnabled have to be enabled\r | [libvvenc ] cannot open libvvenc encoder:"
+  },
+  "QpInValCb=17,22,34,42": {
+   "rc": 0,
+   "m": ""
+  },
+  "QpOutValCb=17,23,35,39": {
+   "rc": 0,
+   "m": ""
+  },
+  "TicksPerSecond=90000": {
+   "rc": 0,
+   "m": "[null ] Application provided invalid, non monotonically increasing dts to muxer in stream 0: -15000 >= -18748"
+  },
+  "InputBitDepth=10": {
+   "rc": 0,
+   "m": ""
+  },
+  "MaxBitDepthConstraint=10": {
+   "rc": 0,
+   "m": ""
+  },
+  "SbbSkipThr=1": {
+   "rc": 4294967274,
+   "m": "[libvvenc ] Unknown vvenc option: SbbSkipThr.\r | [vf#0:0 ] Task finished with error: Invalid argument"
+  },
+  "FastAMVR=1": {
+   "rc": 4294967274,
+   "m": "[libvvenc ] Unknown vvenc option: FastAMVR.\r | [vf#0:0 ] Task finished with error: Invalid argument"
+  },
+  "MasteringDisplayColourVolume=13250,34500,7500,3000,34": {
+   "rc": 0,
+   "m": ""
+  },
+  "MaxContentLightLevel=1000,400": {
+   "rc": 0,
+   "m": ""
+  }
+ }
+}

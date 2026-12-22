@@ -1,0 +1,176 @@
+# คุมคุณภาพและบิตเรต
+qvbr|0 อัตโนมัติ|0 ถึง 51 AV1 ถึง 63|คุณภาพคงที่ คล้าย crf|ตัวหลักสำหรับเก็บไฟล์ ราว 18 ถึง 24
+qvbr-quality|23|0 ถึง 51|ระดับคุณภาพของ qvbr|ใช้คู่ qvbr ที่ตั้งบิตเรตด้วย
+vbr|ปิด|kbit/s|บิตเรตเฉลี่ยแปรผัน|
+vbrhq|ปิด|kbit/s|บิตเรตแปรผันแบบคุณภาพสูง|
+vbr-quality|0 อัตโนมัติ|0 ถึง 51 AV1 ถึง 63|คุณภาพเป้าหมายในโหมด vbr|
+cbr|ปิด|kbit/s|บิตเรตคงที่|สตรีมสด
+cbrhq|ปิด|kbit/s|บิตเรตคงที่แบบคุณภาพสูง|
+cqp|แล้วแต่ตัว|I:P:B|ล็อก QP แยกตามชนิดเฟรม|ควรให้ I น้อยกว่า P และ P น้อยกว่า B
+icq|ปิด|1 ถึง 51|คุณภาพคงที่ของ Intel คล้าย crf|เก็บไฟล์ใช้ตัวนี้
+la-icq|ปิด|1 ถึง 51|icq ที่มองล่วงหน้า|คุณภาพดีกว่า icq ช้ากว่า
+la|ปิด|kbit/s|บิตเรตแปรผันที่มองล่วงหน้า|
+la-hrd|ปิด|kbit/s|แบบ la ที่คุมบัฟเฟอร์|
+avbr|ปิด|kbit/s|บิตเรตแปรผันแบบปรับเอง|
+avbr-unitsize|90|หน่วย 100 เฟรม|ช่วงที่ใช้คิดบิตเรตของ avbr|
+vcm|ปิด|kbit/s|โหมดประชุมวิดีโอ|
+fallback-rc|ปิด|เปิด ปิด|เปลี่ยนโหมดคุมบิตเรตให้เองเมื่อเครื่องไม่รองรับ|
+max-bitrate|อัตโนมัติ|kbit/s|เพดานบิตเรต|
+vbv-bufsize|อัตโนมัติ|kbit|ขนาดบัฟเฟอร์|
+qp-init|อัตโนมัติ|I:P:B|QP เริ่มต้น|
+qp-min|ไม่ตั้ง|I:P:B|QP ต่ำสุด|กันฉากเรียบกินบิต
+qp-max|ไม่ตั้ง|I:P:B|QP สูงสุด|
+qp-offset|0|รายการเลข|ส่วนต่าง QP ของแต่ละชั้นเฟรม|
+chroma-qp-offset|0|เลข|ส่วนต่าง QP ของสี|ลบให้บิตกับสีมากขึ้น
+dynamic-rc|ไม่มี|ช่วงเฟรมและค่า|เปลี่ยนการคุมบิตเรตเป็นช่วง|ใช้แทน zones
+lossless|ปิด|เปิด ปิด|เก็บภาพทุกจุดเท่าต้นฉบับ|ไฟล์ใหญ่กว่า lossless ของซีพียู
+multipass|ปิด|none 2pass-quarter 2pass-full|วิเคราะห์สองรอบต่อเฟรม|2pass-full ดีสุด ใช้กับ vbr และ cbr
+extbrc|ปิด|เปิด ปิด|ตัวคุมบิตเรตแบบขยาย|ต้องเปิดก่อนใช้ adapt-ltr
+mbbrc|ปิด|เปิด ปิด|คุม QP รายบล็อก|ช่วยเรื่องตาเห็น
+enforce-hrd|ปิด|เปิด ปิด|บังคับให้ตรงบัฟเฟอร์|
+filler|ปิด|เปิด ปิด|เติมข้อมูลเปล่าให้บิตเรตคงที่|
+max-framesize max-framesize-i max-framesize-p|ไม่ตั้ง|ไบต์|ขนาดเฟรมสูงสุด|
+
+# ความเร็วและการปรับแนว
+preset|แล้วแต่รุ่น|P1 ถึง P7 หรือ fast balanced slow slower|ความเร็วแลกคุณภาพ|NVIDIA ใช้ P7 AMD ใช้ slower การ์ดจอเร็วอยู่แล้ว
+quality|balanced|best ถึง fastest|ความเร็วแลกคุณภาพของ Intel|ใช้ best
+tune|hq|hq uhq lowlatency ultralowlatency lossless|ปรับแนว|uhq ของ H.265 กับ AV1 บนการ์ดรุ่นใหม่ บีบดีขึ้น
+output-depth|8|8 10|บิตของไฟล์|H.265 กับ AV1 ใช้ 10 เสมอ
+output-csp|yuv420|yuv420 yuv422 yuv444 rgb yuva420|รูปแบบสี|แล้วแต่รุ่นการ์ด
+lookahead|0|0 ถึง 32|จำนวนเฟรมที่มองล่วงหน้า|32 คุณภาพดีขึ้น ช้าลงเล็กน้อย
+lookahead-level|แล้วแต่ preset|0 ถึง 3|ความละเอียดของการมองล่วงหน้า|เฉพาะการ์ดรุ่นใหม่
+la-depth|อัตโนมัติ|10 ถึง 100|จำนวนเฟรมที่มองล่วงหน้าของ Intel|
+la-window-size|อัตโนมัติ|เฟรม|ช่วงที่ใช้คิดบิตเรต|
+la-quality|auto|auto fast medium slow|ความละเอียดของการมองล่วงหน้า|
+scenario-info|unknown|archive live_streaming และอื่น ๆ|บอกว่าจะเอาไปใช้อะไร|เก็บไฟล์ใช้ archive
+function-mode fixed-func hyper-mode|auto|PG FF|ใช้ส่วนไหนของการ์ดเข้ารหัส|hyper-mode ใช้การ์ด Intel สองตัวพร้อมกัน
+split-enc|auto|auto disabled 2 3|แบ่งเฟรมให้ตัวเข้ารหัสหลายชุด|เร็วขึ้น บีบแย่ลงเล็กน้อย
+smart-access-video multi-instance|ปิด|เปิด ปิด|ให้การ์ด AMD ช่วยกันทำ|
+workaround-hevc10bit-enctools|ปิด|เปิด ปิด|เลี่ยงภาพเสียของ H.265 10 บิตบางรุ่น|
+
+# กระจายบิต
+aq|แล้วแต่ preset|เปิด ปิด|กระจาย QP ในเฟรม|เปิดเมื่อดูด้วยตา
+aq-temporal|แล้วแต่ preset|เปิด ปิด|กระจาย QP ข้ามเฟรม|เปิดคู่ lookahead
+aq-strength|0 อัตโนมัติ|1 ถึง 15|ความแรงของ aq|5 ถึง 8 พอ
+aq-mode|none|none caq|กระจาย QP ของ AV1 บน AMD|
+vbaq|อัตโนมัติ|เปิด ปิด|กระจาย QP ในเฟรมของ AMD|เปิดเมื่อดูด้วยตา ใช้กับ cqp ไม่ได้
+pe|ปิด|เปิด ปิด|เข้ารหัสล่วงหน้าหนึ่งรอบช่วยคุมบิตเรต|
+pa|ปิด|เปิด ปิด พร้อมค่าย่อย|วิเคราะห์ภาพล่วงหน้าของ AMD|คุณภาพดีขึ้นชัด ใช้กับ vbr
+adapt-cqm|ปิด|เปิด ปิด|เลือกตาราง quant ตามเฟรม|
+fade-detect|ปิด|เปิด ปิด|ตรวจช่วงค่อยมืดค่อยสว่าง|เปิดได้
+tf-level|แล้วแต่ preset|0 4|รวมหลายเฟรมลด noise ก่อนเข้ารหัส|4 บีบดีขึ้น เกรนหาย ต้องมี bframes ตั้งแต่ 4
+
+# โครงเฟรม
+gop-len|อัตโนมัติ|เฟรม|ระยะไกลสุดระหว่างเฟรมหลัก|ราว 10 เท่าของเฟรมเรต
+strict-gop|แล้วแต่ preset|เปิด ปิด|บังคับระยะเฟรมหลักให้คงที่|สตรีมเท่านั้น
+open-gop|ปิด|เปิด ปิด|ให้เฟรมข้าม GOP อ้างถึงกัน|
+bframes|แล้วแต่ preset|0 ถึง 5 หรือมากกว่า|จำนวน B-frame ติดกัน|3 ถึง 5 การ์ดบางรุ่นทำ B-frame ของ H.265 ไม่ได้
+gop-ref-dist|แล้วแต่ตัว|1 ขึ้นไป|เท่ากับจำนวน B-frame บวก 1|
+b-pyramid bref-mode|auto|disabled each middle|ให้ B-frame เป็นเฟรมอ้างอิง|middle หรือ each บีบดีขึ้น
+b-adapt i-adapt|ปิด|เปิด ปิด|วาง B และ I ตามเนื้อภาพ|เปิดไว้
+no-i-adapt no-b-adapt|ปิด|เปิด ปิด|ไม่ให้วางเฟรมตามเนื้อภาพตอนมี lookahead|ไม่ควรใช้
+adapt-minigop|auto|เปิด ปิด|เปลี่ยนความยาวกลุ่มเฟรมเอง|
+b-deltaqp bref-deltaqp|auto|-10 ถึง 10|ส่วนต่าง QP ของ B-frame|
+ref|แล้วแต่ preset|0 ถึง 16|จำนวนเฟรมอ้างอิง|4 ถึง 6 พอ
+multiref-l0 multiref-l1|อัตโนมัติ|0 ถึง 7|จำนวนเฟรมอ้างอิงของแต่ละทิศ|
+refs-forward refs-backward|0 อัตโนมัติ|เลข|จำนวนเฟรมอ้างอิงของ AV1|
+adapt-ref adapt-ltr ltr|ปิด|เปิด ปิด|เลือกเฟรมอ้างอิงระยะยาวเอง|
+weightp weightb|แล้วแต่ preset|เปิด ปิด|ถ่วงน้ำหนักเฟรมอ้างอิง|ช่วยฉากค่อยมืด NVIDIA ใช้ weightp พร้อม B-frame ไม่ได้
+nonrefp|แล้วแต่ preset|เปิด ปิด|ใส่เฟรม P ที่ไม่มีใครอ้าง|
+unidirectb|ปิด|เปิด ปิด|B-frame ที่อ้างแต่อดีต|งานหน่วงต่ำ
+hierarchial-p hierarchial-b temporal-layers|ปิด|เลขชั้น|แบ่งชั้นเฟรม|สตรีมเท่านั้น
+intra-refresh-cycle|0|เฟรม|ใช้แถบ intra แทนเฟรมหลัก|สตรีมสด
+skip-frame|ปิด|เปิด ปิด|ยอมข้ามเฟรมเมื่อบิตเรตเกิน|ห้ามใช้กับหนัง
+hevc-gpb no-hevc-gpb|auto|เปิด ปิด|ใช้เฟรม P แบบอ้างสองทาง|ปิดเมื่อเครื่องเล่นเก่าเปิดไม่ได้
+direct|auto|auto disabled spatial temporal|วิธีทำนายของ B-frame H.264|
+direct-bias-adjust|ปิด|เปิด ปิด|ลดการใช้บล็อกข้ามของ B-frame|
+
+# บล็อกและการเคลื่อนไหว
+mv-precision motion-est|auto|auto q-pel half-pel full-pel|ความละเอียดของการเคลื่อนไหว|ปล่อย auto
+mv-scaling|แล้วแต่ตัว|0 ถึง 3|ต้นทุนของเวกเตอร์|
+cu-max cu-min|auto|8 16 32|ขนาดบล็อกของ H.265|คนทำเตือนว่าปรับแล้วภาพแย่ลง
+ctu|auto|16 32 64|ขนาดบล็อกใหญ่สุดของ H.265|
+part-size-min part-size-max|0 อัตโนมัติ|4 ถึง 64|ขนาดบล็อกของ AV1|
+repartition-check|auto|เปิด ปิด|ลองบล็อกเล็กของ H.264|
+trellis|auto|off i ip all|ปรับการปัดค่าของ H.264|all ดีสุด
+tskip|ปิด|เปิด ปิด|ข้ามการแปลงของ H.265|ภาพหน้าจอ
+sao|auto|none luma chroma all|ชดเชยค่าจุดภาพของ H.265|none คมขึ้น
+no-deblock|ปิด|เปิด ปิด|ปิดการลดขอบบล็อก|ไม่ควรใช้
+cabac cavlc|cabac|เลือกหนึ่ง|วิธีเข้ารหัสเอนโทรปีของ H.264|ใช้ cabac
+slices|อัตโนมัติ|จำนวน|แบ่งเฟรมเป็นท่อน|Blu-ray ต้องใช้
+tiles tile-columns tile-rows tile-col tile-row|0 อัตโนมัติ|1 ถึง 64|แบ่งภาพของ AV1 ให้ถอดพร้อมกัน|
+cdef-mode|auto|เปิด ปิด|ลดรอยรอบเส้นของ AV1|
+cdf-update cdf-frame-end-update|auto|เปิด ปิด|อัปเดตตารางความน่าจะเป็นของ AV1|
+screen-content-tools|auto|เปิด ปิด|เครื่องมือภาพหน้าจอของ AV1|
+bitstream-padding|ปิด|เปิด ปิด|เติมข้อมูลให้ AV1 บิตเรตคงที่|
+alpha-bitrate-ratio alpha-channel-mode|0|เลข หรือ straight premultiplied|ช่องความโปร่งใส|งานตัดต่อ
+
+# มาตรฐาน ป้ายสี และ HDR
+profile|auto|แล้วแต่ชนิด|ความสามารถของสตรีม|
+level|auto|แล้วแต่ชนิด|ระดับที่ตัวถอดต้องรองรับ|
+tier|main|main high|ระดับบิตเรตของ level|
+sar dar|ไม่ระบุ|กว้าง:สูง|สัดส่วนของจุดภาพหรือของจอ|ใส่อย่างใดอย่างหนึ่ง
+bluray|ปิด|เปิด ปิด|ทำตามข้อกำหนด Blu-ray|
+colorrange|ไม่ระบุ|limited full auto|ช่วงความสว่าง|auto คัดลอกจากต้นฉบับ
+videoformat|undef|ntsc pal component และอื่น ๆ|ระบบทีวีเดิม|
+colormatrix colorprim transfer|undef|bt709 bt2020nc smpte2084 และอื่น ๆ|ป้ายสีทั้งสามตัว|auto คัดลอกจากต้นฉบับ
+chromaloc|0|0 ถึง 5 หรือ auto|ตำแหน่งจุดสี|
+max-cll master-display|ไม่มี|ค่า หรือ copy|ข้อมูล HDR10|copy คัดลอกจากต้นฉบับให้
+atc-sei|ไม่ตั้ง|ชื่อเส้นโค้ง|เส้นโค้งที่ควรใช้ของ HLG|
+dhdr10-info|ไม่มี|ไฟล์ json หรือ copy|ใส่ HDR10+|copy คัดลอกจากต้นฉบับให้เลย
+dhdr10-gen|ปิด|เปิด ปิด|สร้าง HDR10+ จากภาพที่เข้ารหัส|
+dolby-vision-profile|ไม่ตั้ง|5.0 8.1 10.1 copy และอื่น ๆ|profile ของ Dolby Vision|
+dolby-vision-rpu dolby-vision-rpu-prm|ไม่มี|ไฟล์ หรือ copy|ใส่ข้อมูล Dolby Vision|ค่าย่อย crop ใช้เมื่อตัดขอบดำแล้ว
+aud repeat-headers no-repeat-headers pic-struct buf-period|ปิด|เปิด ปิด|รายละเอียดโครงสตรีม|จำเป็นใน TS หรือ Blu-ray
+
+# วัดคะแนน
+psnr ssim|ปิด|เปิด ปิด|คิดคะแนนหลังเข้ารหัส|
+vmaf no-vmaf|ปิด|เปิด ปิด|คิดคะแนน VMAF ด้วยซีพียู|
+vship-ssimulacra2 vship-butteraugli vship-cvvdp|ปิด|เปิด ปิด|คะแนนแบบใหม่ที่ใกล้ตาเห็นกว่า คิดด้วยการ์ดจอ|
+
+# ตัวกรองภาพในตัว ใช้ตัวกรองของ ffmpeg แทนได้เกือบทั้งหมด
+vpp-deinterlace vpp-afs vpp-nnedi vpp-yadif vpp-bwdif vpp-decomb vpp-onnx-deint|ปิด|มีค่าย่อย|แก้ภาพสลับเส้นหลายวิธี|nnedi ละเอียด bwdif เร็วและดี
+vpp-rtgmc vpp-rtgmc-bob vpp-rtgmc-search-prefilter vpp-rtgmc-edi vpp-rtgmc-retouch vpp-rtgmc-shimmer-repair vpp-rtgmc-primitive|ปิด|มีค่าย่อย|แก้ภาพสลับเส้นแบบ QTGMC บนการ์ดจอ|ดีสุดในกลุ่ม ffmpeg ไม่มีตัวนี้
+vpp-kfm vpp-ivtc vpp-rff vpp-decimate vpp-mpdecimate vpp-select-every|ปิด|มีค่าย่อย|คืนเฟรมฟิล์มและตัดเฟรมซ้ำ|kfm จัดการหนังที่ปนทั้งสองแบบ
+vpp-deint-csp|ปิด|มีค่าย่อย|แปลงสีของภาพสลับเส้นให้ถูก|
+vpp-resize vpp-resize-mode vpp-descale vpp-pad vpp-rotate vpp-transform vpp-lenscorrection vpp-v360 vpp-scaler-sharpness|ปิด|มีค่าย่อย|ขนาดและรูปทรงภาพ|descale ย้อนการขยายของอนิเมะ
+vpp-colorspace vpp-libplacebo-tonemapping vpp-libplacebo-tonemapping-lut vpp-ngx-truehdr|ปิด|มีค่าย่อย|แปลงสีและแปลง HDR|truehdr ทำภาพธรรมดาเป็น HDR
+vpp-convolution3d vpp-nvvfx-denoise vpp-smooth vpp-msmooth vpp-denoise-dct vpp-fft3d vpp-degrain vpp-knn vpp-nlmeans vpp-bm3d vpp-pmd vpp-hqdn3d vpp-gauss vpp-denoise vpp-mctf vpp-preprocess|ปิด|มีค่าย่อย|ลด noise หลายวิธี|ปิดไว้ถ้าอยากเก็บเกรน
+vpp-unsharp vpp-edgelevel vpp-msharpen vpp-cas vpp-detailsharpen vpp-warpsharp vpp-detail-enhance vpp-enhance|ปิด|มีค่าย่อย|เพิ่มความคม|
+vpp-dehalo vpp-finedehalo vpp-hqdering vpp-maa vpp-vinverse vpp-chromashift vpp-colorfix|ปิด|มีค่าย่อย|แก้รอยขาวรอบเส้น รอยหยัก และสีเหลื่อม|ชุดของคนทำอนิเมะ
+vpp-deband vpp-libplacebo-deband vpp-deblock|ปิด|มีค่าย่อย|แก้สีเป็นขั้นบันไดและภาพเป็นบล็อก|
+vpp-deflicker vpp-autolevels vpp-stab vpp-image-stab vpp-vhs-restore|ปิด|มีค่าย่อย|แก้ภาพวูบ ภาพสั่น และเทปเก่า|
+vpp-tweak vpp-curves vpp-softlight|ปิด|มีค่าย่อย|ปรับแสงและสี|
+vpp-delogo vpp-subburn vpp-overlay|ปิด|มีค่าย่อย|ลบโลโก้ ฝังซับ และวางภาพทับ|
+vpp-fruc vpp-nvvfx-framegen vpp-frc vpp-ai-frameinterp vpp-rife-ov|ปิด|มีค่าย่อย|แทรกเฟรมให้ภาพลื่น|
+vpp-libplacebo-shader vpp-anime4k-shader vpp-onnx vpp-onnx-model-dir vpp-onnx-cache-dir vpp-nvvfx-model-dir vpp-perc-pre-enc|ปิด|มีค่าย่อย|ใช้ shader หรือโมเดล AI กับภาพ|
+vpp-perf-monitor vpp-mfx-insert-clcopy|ปิด|เปิด ปิด|วัดเวลาและแก้ปัญหาของตัวกรอง|
+
+# ไฟล์และการทำงานของโปรแกรม
+input output raw y4m avi avs vpy vpy-mt avsw avhw input-format output-format input-csp input-res fps frames y4m-timestamp|ตามไฟล์|แล้วแต่ตัว|ไฟล์เข้าออกและวิธีอ่าน avhw ถอดด้วยการ์ดจอ avsw ถอดด้วยซีพียู|avhw เร็วสุด ใช้ avsw เมื่อภาพเพี้ยน
+codec|h264|h264 hevc av1|เลือกชนิดวิดีโอ|
+device backend|อัตโนมัติ|เลขการ์ด|เลือกการ์ดจอ|เครื่องที่มีหลายการ์ด
+output-res adapt-resolution|ตามไฟล์|กว้างxสูง|ขนาดภาพที่ได้|ใส่ -2 ด้านหนึ่งให้คิดตามสัดส่วน
+crop|0|ซ้าย,บน,ขวา,ล่าง|ตัดขอบภาพ|
+interlace|ปิด|tff bff auto|บอกว่าไฟล์เข้าเป็นภาพสลับเส้น|ใช้คู่ตัวกรองแก้ภาพสลับเส้น
+trim seek seekto|ทั้งเรื่อง|เฟรมหรือเวลา|เลือกช่วงที่ทำ|trim ตรงเฟรม seek เร็วแต่หยาบ
+video-track video-streamid|แทร็กแรก|เลข|เลือกแทร็กวิดีโอ|
+video-tag video-metadata video-disp-rotation metadata|ไม่ตั้ง|ข้อความ|ป้ายและข้อมูลของวิดีโอกับไฟล์|hvc1 ช่วยให้เครื่อง Apple เปิดได้
+audio-copy audio-codec audio-encode-other-codec-only audio-bitrate audio-quality audio-profile audio-samplerate audio-resampler|คัดลอก|แล้วแต่ตัว|คัดลอกหรือแปลงเสียง|โปรแกรมเราใช้แผงแปลงเสียงของตัวเอง
+audio-stream audio-delay audio-filter audio-file audio-source|ไม่ตั้ง|แล้วแต่ตัว|จัดช่องเสียง เลื่อนเวลา กรอง แยก และใส่เสียงจากไฟล์นอก|
+audio-disposition audio-metadata audio-bsf audio-ignore-decode-error|ไม่ตั้ง|แล้วแต่ตัว|ป้ายแทร็กเสียงและการจัดการข้อผิดพลาด|
+sub-copy sub-source sub-codec sub-disposition sub-metadata sub-bsf|คัดลอก|แล้วแต่ตัว|ซับ คัดลอก ใส่จากไฟล์นอก แปลง และป้ายแทร็ก|
+chapter chapter-copy chapter-no-trim|ไม่ตั้ง|ไฟล์บท|บทของหนัง|
+key-on-chapter keyfile|ปิด|เปิด หรือไฟล์|บังคับเฟรมหลักตรงต้นบทหรือตามรายชื่อเฟรม|เปิด key-on-chapter ให้กระโดดบทแล้วตรงฉาก
+data-copy attachment-copy attachment-source|คัดลอก|แล้วแต่ตัว|ข้อมูลอื่นและไฟล์แนบ เช่น ฟอนต์กับปก|
+input-analyze input-probesize input-option mux-option avcodec-prms muxer-add-cmd input-pixel-format input-hevc-bsf|อัตโนมัติ|แล้วแต่ตัว|ค่าที่ส่งต่อให้ตัวอ่านและตัวเขียนไฟล์|input-analyze เพิ่มเมื่อหาแทร็กไม่ครบ
+avsync timestamp-passthrough|auto|auto forcecfr vfr|จัดการเวลาเฟรม|vfr สำหรับไฟล์เฟรมเรตแปรผัน
+timecode tcfile-in timebase offset-video-dts-advance allow-other-negative-pts|ไม่ตั้ง|ไฟล์หรือเศษส่วน|เวลาเฟรมแบบละเอียด|
+parallel parallel-force-large-memory-filters|ปิด|จำนวน|แบ่งไฟล์เป็นท่อนทำพร้อมกัน|ได้ผลกับการ์ดที่มีตัวเข้ารหัสหลายชุด
+fallback-bitdepth|ปิด|เปิด ปิด|การ์ดทำ 10 บิตไม่ได้ให้ลดเป็น 8 บิตเอง|ไม่ควรใช้ โปรแกรมเราบอกผู้ใช้แทน
+lowlatency max-procfps output-buf output-thread async-depth input-buf min-memory|อัตโนมัติ|เลข|ความหน่วง ความเร็วสูงสุด และหน่วยความจำ|
+thread-affinity thread-priority thread-throttling mfx-thread opencl-task-threads cuda-mt cuda-schedule cuda-stream gpu-copy avoid-idle-clock|อัตโนมัติ|แล้วแต่ตัว|การใช้เธรดและการ์ดจอ|
+disable-nvml disable-dx11 disable-d3d disable-va d3d d3d9 d3d11 va|อัตโนมัติ|เปิด ปิด|วิธีใช้หน่วยความจำการ์ดจอ|ใช้ไล่ปัญหา
+avsdll vsdir vpy-assume-script-dir process-codepage option-file|ไม่ตั้ง|ที่อยู่ไฟล์|ที่อยู่ AviSynth VapourSynth และไฟล์รวมค่า|
+log log-level log-opt log-framelist log-packets log-mux-ts|info|แล้วแต่ตัว|บันทึกการทำงาน|
+perf-monitor perf-monitor-interval task-perf-monitor benchmark bench-quality python cl-perf-dump cl-perf-timeline cl-perf-disasm-tool ocloc-path rga-path|ปิด|แล้วแต่ตัว|วัดความเร็วและไล่ปัญหา|ไม่ใช้กับงานปกติ

@@ -1,0 +1,4308 @@
+{
+ "x264": {
+  "profile": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'profile = none'.\r"
+  },
+  "slow-firstpass": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'slow-firstpass = none'.\r"
+  },
+  "keyint": {
+   "s": "ok",
+   "v": "1"
+  },
+  "min-keyint": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tune": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'tune = none'.\r"
+  },
+  "no-scenecut": {
+   "s": "ok",
+   "v": "1"
+  },
+  "scenecut": {
+   "s": "ok",
+   "v": "1"
+  },
+  "preset": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'preset = none'.\r"
+  },
+  "intra-refresh": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] b-pyramid normal + intra-refresh is not supported\r | [libx264 ] ref > 1 + intra-refresh is not supported\r"
+  },
+  "bframes": {
+   "s": "ok",
+   "v": "1"
+  },
+  "b-adapt": {
+   "s": "ok",
+   "v": "1"
+  },
+  "b-bias": {
+   "s": "ok",
+   "v": "1"
+  },
+  "b-pyramid": {
+   "s": "ok",
+   "v": "1"
+  },
+  "open-gop": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-cabac": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-deblock": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ref": {
+   "s": "ok",
+   "v": "1"
+  },
+  "deblock": {
+   "s": "ok",
+   "v": "1"
+  },
+  "slices": {
+   "s": "ok",
+   "v": "1"
+  },
+  "slices-max": {
+   "s": "ok",
+   "v": "1"
+  },
+  "slice-max-size": {
+   "s": "ok",
+   "v": "1"
+  },
+  "slice-min-mbs": {
+   "s": "ok",
+   "v": "1"
+  },
+  "slice-max-mbs": {
+   "s": "ok",
+   "v": "1"
+  },
+  "bff": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] interlace + weightp is not implemented\r"
+  },
+  "tff": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] interlace + weightp is not implemented\r"
+  },
+  "constrained-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "fake-interlaced": {
+   "s": "ok",
+   "v": "1"
+  },
+  "frame-packing": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "bitrate": {
+   "s": "ok",
+   "v": "1"
+  },
+  "crf": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rc-lookahead": {
+   "s": "ok",
+   "v": "1"
+  },
+  "vbv-maxrate": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] VBV maxrate specified, but no bufsize, ignored\r"
+  },
+  "vbv-bufsize": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] VBV bufsize set but maxrate unspecified, ignored\r"
+  },
+  "vbv-init": {
+   "s": "ok",
+   "v": "1"
+  },
+  "crf-max": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpmin": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpmax": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpstep": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ratetol": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ipratio": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pbratio": {
+   "s": "ok",
+   "v": "1"
+  },
+  "chroma-qp-offset": {
+   "s": "ok",
+   "v": "1"
+  },
+  "aq-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "aq-strength": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pass": {
+   "s": "ok",
+   "v": "1"
+  },
+  "stats": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-mbtree": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cplxblur": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qcomp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qblur": {
+   "s": "ok",
+   "v": "1"
+  },
+  "partitions": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pulldown": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'pulldown = none'.\r"
+  },
+  "no-weightb": {
+   "s": "ok",
+   "v": "1"
+  },
+  "zones": {
+   "s": "ok",
+   "v": "1,1"
+  },
+  "weightp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "merange": {
+   "s": "ok",
+   "v": "1"
+  },
+  "mvrange": {
+   "s": "ok",
+   "v": "1"
+  },
+  "direct": {
+   "s": "ok",
+   "v": "auto"
+  },
+  "subme": {
+   "s": "ok",
+   "v": "1"
+  },
+  "mvrange-thread": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-psy": {
+   "s": "ok",
+   "v": "1"
+  },
+  "psy-rd": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-mixed-refs": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-chroma-me": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-8x8dct": {
+   "s": "ok",
+   "v": "1"
+  },
+  "trellis": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-fast-pskip": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-dct-decimate": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpfile": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'qpfile = none'.\r"
+  },
+  "nr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "deadzone-inter": {
+   "s": "ok",
+   "v": "1"
+  },
+  "deadzone-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cqm": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cqmfile": {
+   "s": "ok",
+   "v": "1"
+  },
+  "me": {
+   "s": "ok",
+   "v": "dia"
+  },
+  "cqm4": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'cqm4 = none'.\r"
+  },
+  "cqm4i": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'cqm4i = none'.\r"
+  },
+  "cqm8": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'cqm8 = none'.\r"
+  },
+  "cqm4iy": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'cqm4iy = none'.\r"
+  },
+  "overscan": {
+   "s": "ok",
+   "v": "undef"
+  },
+  "videoformat": {
+   "s": "ok",
+   "v": "undef"
+  },
+  "colorprim": {
+   "s": "ok",
+   "v": "undef"
+  },
+  "range": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'range = none'.\r"
+  },
+  "chromaloc": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cll": {
+   "s": "ok",
+   "v": "1,1"
+  },
+  "colormatrix": {
+   "s": "ok",
+   "v": "undef"
+  },
+  "transfer": {
+   "s": "ok",
+   "v": "undef"
+  },
+  "mastering-display": {
+   "s": "ok",
+   "v": "undef"
+  },
+  "filler": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pic-struct": {
+   "s": "ok",
+   "v": "1"
+  },
+  "alternative-transfer": {
+   "s": "ok",
+   "v": "undef"
+  },
+  "nal-hrd": {
+   "s": "ok",
+   "v": "none"
+  },
+  "crop-rect": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'crop-rect = none'.\r"
+  },
+  "output": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'output = none'.\r"
+  },
+  "muxer": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'muxer = none'.\r"
+  },
+  "demuxer": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'demuxer = none'.\r"
+  },
+  "input-fmt": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'input-fmt = none'.\r"
+  },
+  "input-csp": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'input-csp = none'.\r"
+  },
+  "output-csp": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'output-csp = none'.\r"
+  },
+  "input-depth": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'input-depth = none'.\r"
+  },
+  "output-depth": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'output-depth = none'.\r"
+  },
+  "input-range": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'input-range = none'.\r"
+  },
+  "fps": {
+   "s": "ok",
+   "v": "1"
+  },
+  "input-res": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'input-res = none'.\r"
+  },
+  "index": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'index = none'.\r"
+  },
+  "level": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] MB rate (1536) > level limit (1485)\r"
+  },
+  "bluray-compat": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] NAL HRD parameters require VBV parameters\r"
+  },
+  "avcintra-class": {
+   "s": "ok",
+   "v": "0"
+  },
+  "sar": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'sar = none'.\r"
+  },
+  "stitchable": {
+   "s": "ok",
+   "v": "1"
+  },
+  "seek": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'seek = none'.\r"
+  },
+  "frames": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'frames = none'.\r"
+  },
+  "avcintra-flavor": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'avcintra-flavor = none'.\r"
+  },
+  "no-progress": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'no-progress = none'.\r"
+  },
+  "verbose": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'verbose = none'.\r"
+  },
+  "psnr": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] --psnr used with psy on: results will be invalid!\r | [libx264 ] --tune psnr should be used if attempting to benchmark psnr!\r"
+  },
+  "ssim": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] --ssim used with psy on: results will be invalid!\r | [libx264 ] --tune ssim should be used if attempting to benchmark ssim!\r"
+  },
+  "quiet": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'quiet = none'.\r"
+  },
+  "threads": {
+   "s": "ok",
+   "v": "1"
+  },
+  "lookahead-threads": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sliced-threads": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sync-lookahead": {
+   "s": "ok",
+   "v": "1"
+  },
+  "non-deterministic": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cpu-independent": {
+   "s": "ok",
+   "v": "1"
+  },
+  "asm": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-asm": {
+   "s": "ok",
+   "v": "1"
+  },
+  "opencl": {
+   "s": "ok",
+   "v": "1",
+   "m": "[libx264 ] OpenCL: not compiled with OpenCL support, disabling\r"
+  },
+  "opencl-clbin": {
+   "s": "ok",
+   "v": "1"
+  },
+  "opencl-device": {
+   "s": "ok",
+   "v": "1"
+  },
+  "dump-yuv": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sps-id": {
+   "s": "ok",
+   "v": "1"
+  },
+  "aud": {
+   "s": "ok",
+   "v": "1"
+  },
+  "force-cfr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "log-level": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'log-level = none'.\r"
+  },
+  "thread-input": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'thread-input = none'.\r"
+  },
+  "tcfile-in": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'tcfile-in = none'.\r"
+  },
+  "tcfile-out": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'tcfile-out = none'.\r"
+  },
+  "timebase": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'timebase = none'.\r"
+  },
+  "dts-compress": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'dts-compress = none'.\r"
+  },
+  "vf": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx264 ] Error parsing option 'vf = none'.\r"
+  }
+ },
+ "x265": {
+  "log-level": {
+   "s": "ok",
+   "v": "1"
+  },
+  "no-progress": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: no-progress.\r"
+  },
+  "csv": {
+   "s": "ok",
+   "v": "1"
+  },
+  "csv-log-level": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ssim": {
+   "s": "ok",
+   "v": "1"
+  },
+  "psnr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "frame-threads": {
+   "s": "ok",
+   "v": "1"
+  },
+  "asm": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pools": {
+   "s": "ok",
+   "v": "1"
+  },
+  "wpp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pmode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "threaded-me": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Low thread count detected, disabling --threaded-me. Minimum recommended is 32 cores / threads\r"
+  },
+  "pme": {
+   "s": "ok",
+   "v": "1"
+  },
+  "preset": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: preset.\r"
+  },
+  "tune": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: tune.\r"
+  },
+  "slices": {
+   "s": "ok",
+   "v": "1"
+  },
+  "copy-pic": {
+   "s": "ok",
+   "v": "1"
+  },
+  "input": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: input.\r"
+  },
+  "y4m": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: y4m.\r"
+  },
+  "input-depth": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: input-depth.\r"
+  },
+  "frames": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: frames.\r"
+  },
+  "dither": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: dither.\r"
+  },
+  "input-csp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "fps": {
+   "s": "ok",
+   "v": "1"
+  },
+  "interlace": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Support for interlaced video is experimental\r"
+  },
+  "frame-dup": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Frame-duplication require NAL HRD and VBV parameters. Disabling frame duplication\r"
+  },
+  "dup-threshold": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Frame-duplication threshold works only with frame-duplication enabled. Enabling frame-duplication.\r | x265 [warning]: Frame-duplication require NAL HRD and VBV parameters. Disabling frame duplication\r"
+  },
+  "seek": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: seek.\r"
+  },
+  "output": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: output.\r"
+  },
+  "output-depth": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: output-depth.\r"
+  },
+  "chunk-start": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Chunking requires closed gop structure. Disabling chunking.\r"
+  },
+  "chunk-end": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Chunking requires closed gop structure. Disabling chunking.\r"
+  },
+  "field": {
+   "s": "ok",
+   "v": "1"
+  },
+  "profile": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: profile.\r"
+  },
+  "level-idc": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Specifying a decoder level with constant rate factor rate-control requires\r | x265 [warning]: enabling VBV with vbv-bufsize=350kb vbv-maxrate=128kbps. VBV outputs are non-deterministic!\r"
+  },
+  "high-tier": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ref": {
+   "s": "ok",
+   "v": "1"
+  },
+  "allow-non-conformance": {
+   "s": "ok",
+   "v": "1"
+  },
+  "uhd-bd": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: uhd-bd: Turning off open GOP\r | x265 [warning]: uhd-bd: keyframeMin is always 1\r"
+  },
+  "rd": {
+   "s": "ok",
+   "v": "1"
+  },
+  "limit-refs": {
+   "s": "ok",
+   "v": "1"
+  },
+  "limit-modes": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rect": {
+   "s": "ok",
+   "v": "1"
+  },
+  "input-res": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx265 ] Invalid value for input-res: none.\r"
+  },
+  "amp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ctu": {
+   "s": "ok",
+   "v": "64"
+  },
+  "early-skip": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rskip": {
+   "s": "ok",
+   "v": "1"
+  },
+  "min-cu-size": {
+   "s": "ok",
+   "v": "16"
+  },
+  "rskip-edge-threshold": {
+   "s": "ok",
+   "v": "1"
+  },
+  "splitrd-skip": {
+   "s": "ok",
+   "v": "1"
+  },
+  "fast-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "b-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cu-lossless": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tskip-fast": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rd-refine": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: --rd-refine disabled, requires RD level > 4 and adaptive quant\r"
+  },
+  "analysis-save": {
+   "s": "ok",
+   "v": "1"
+  },
+  "analysis-load": {
+   "s": "ok",
+   "v": "1"
+  },
+  "analysis-reuse-file": {
+   "s": "ok",
+   "v": "1"
+  },
+  "analysis-save-reuse-level": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: analysis-save-reuse-level can be set only when analysis-save is enabled. Resetting analysis-save-reuse-level to 0.\r"
+  },
+  "refine-mv-type": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: refine-mv-type.\r"
+  },
+  "refine-ctu-distortion": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: refine-ctu-distortion 1 requires analysis save/load. Disabling refine-ctu-distortion\r"
+  },
+  "scale-factor": {
+   "s": "ok",
+   "v": "1"
+  },
+  "refine-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "refine-inter": {
+   "s": "ok",
+   "v": "1"
+  },
+  "dynamic-refine": {
+   "s": "ok",
+   "v": "1"
+  },
+  "refine-mv": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rdoq-level": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tu-intra-depth": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tu-inter-depth": {
+   "s": "ok",
+   "v": "1"
+  },
+  "limit-tu": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: limit-tu disabled, requires tu-inter-depth > 1\r"
+  },
+  "nr-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tskip": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rdpenalty": {
+   "s": "ok",
+   "v": "1"
+  },
+  "dynamic-rd": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Dynamic-rd disabled, requires RD <= 4, VBV and aq-mode enabled\r"
+  },
+  "ssim-rd": {
+   "s": "ok",
+   "v": "1"
+  },
+  "max-merge": {
+   "s": "ok",
+   "v": "1"
+  },
+  "me": {
+   "s": "ok",
+   "v": "1"
+  },
+  "subme": {
+   "s": "ok",
+   "v": "1"
+  },
+  "merange": {
+   "s": "ok",
+   "v": "1"
+  },
+  "temporal-mvp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "weightp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "weightb": {
+   "s": "ok",
+   "v": "1"
+  },
+  "analyze-src-pics": {
+   "s": "ok",
+   "v": "1"
+  },
+  "hme": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Source height < 540p is too low for HME. Disabling HME.\r"
+  },
+  "hme-search": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Source height < 540p is too low for HME. Disabling HME.\r"
+  },
+  "hme-range": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Source height < 540p is too low for HME. Disabling HME.\r"
+  },
+  "strong-intra-smoothing": {
+   "s": "ok",
+   "v": "1"
+  },
+  "max-tu-size": {
+   "s": "ok",
+   "v": "16"
+  },
+  "mcstf": {
+   "s": "ok",
+   "v": "1"
+  },
+  "constrained-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "psy-rd": {
+   "s": "ok",
+   "v": "1"
+  },
+  "psy-rdoq": {
+   "s": "ok",
+   "v": "1"
+  },
+  "open-gop": {
+   "s": "ok",
+   "v": "1"
+  },
+  "keyint": {
+   "s": "ok",
+   "v": "1"
+  },
+  "min-keyint": {
+   "s": "ok",
+   "v": "1"
+  },
+  "scenecut": {
+   "s": "ok",
+   "v": "1"
+  },
+  "scenecut-bias": {
+   "s": "ok",
+   "v": "1"
+  },
+  "hist-scenecut": {
+   "s": "ok",
+   "v": "1"
+  },
+  "radl": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Radl requires closed gop structure. Disabling radl.\r"
+  },
+  "intra-refresh": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Max References > 1 + intra-refresh is not supported , setting max num references = 1\r | x265 [warning]: B pyramid cannot be enabled when max references is 1, Disabling B pyramid\r"
+  },
+  "gop-lookahead": {
+   "s": "ok",
+   "v": "1"
+  },
+  "lookahead-slices": {
+   "s": "ok",
+   "v": "1"
+  },
+  "lookahead-threads": {
+   "s": "ok",
+   "v": "1"
+  },
+  "b-adapt": {
+   "s": "ok",
+   "v": "1"
+  },
+  "bframes": {
+   "s": "ok",
+   "v": "1"
+  },
+  "bframe-bias": {
+   "s": "ok",
+   "v": "1"
+  },
+  "b-pyramid": {
+   "s": "ok",
+   "v": "1"
+  },
+  "force-flush": {
+   "s": "ok",
+   "v": "1"
+  },
+  "fades": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rc-lookahead": {
+   "s": "ok",
+   "v": "64"
+  },
+  "cra-nal": {
+   "s": "ok",
+   "v": "0"
+  },
+  "bitrate": {
+   "s": "ok",
+   "v": "1"
+  },
+  "crf": {
+   "s": "ok",
+   "v": "1"
+  },
+  "crf-min": {
+   "s": "ok",
+   "v": "1"
+  },
+  "crf-max": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: CRF max must be greater than CRF\r"
+  },
+  "vbv-bufsize": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: VBV bufsize set but maxrate unspecified, ignored\r"
+  },
+  "vbv-init": {
+   "s": "ok",
+   "v": "1"
+  },
+  "vbv-maxrate": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: VBV maxrate specified, but no bufsize, ignored\r"
+  },
+  "vbv-end": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: vbv-end requires VBV parameters, ignored\r"
+  },
+  "vbv-end-fr-adj": {
+   "s": "ok",
+   "v": "1"
+  },
+  "min-vbv-fullness": {
+   "s": "ok",
+   "v": "1"
+  },
+  "max-vbv-fullness": {
+   "s": "ok",
+   "v": "1"
+  },
+  "lossless": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "aq-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "aq-strength": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sbrc": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: SBRC can be enabled only with CRF+VBV mode. Disabling SBRC\r"
+  },
+  "hevc-aq": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: hevc-aq enabled, disabling other aq-modes\r"
+  },
+  "qp-adaptation-range": {
+   "s": "ok",
+   "v": "1"
+  },
+  "aq-motion": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qg-size": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: QGSize should be greater than or equal to 8 and minCUSize, setting QGSize = 8\r"
+  },
+  "cutree": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pass": {
+   "s": "ok",
+   "v": "1"
+  },
+  "stats": {
+   "s": "ok",
+   "v": "1"
+  },
+  "slow-firstpass": {
+   "s": "ok",
+   "v": "1"
+  },
+  "multi-pass-opt-analysis": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: analysis-multi-pass/distortion is enabled only when rc multi pass is enabled. Disabling multi-pass-opt-analysis and multi-pass-opt-distortion\r"
+  },
+  "multi-pass-opt-distortion": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: analysis-multi-pass/distortion is enabled only when rc multi pass is enabled. Disabling multi-pass-opt-analysis and multi-pass-opt-distortion\r"
+  },
+  "cbqpoffs": {
+   "s": "ok",
+   "v": "1"
+  },
+  "strict-cbr": {
+   "s": "ok",
+   "v": "0"
+  },
+  "crqpoffs": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ipratio": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pbratio": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qcomp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpstep": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpmin": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpmax": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rc-grain": {
+   "s": "ok",
+   "v": "1"
+  },
+  "const-vbv": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qblur": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cplxblur": {
+   "s": "ok",
+   "v": "1"
+  },
+  "zonefile": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: zonefile.\r"
+  },
+  "scenecut-qp-config": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: scenecut-qp-config.\r"
+  },
+  "scenecut-aware-qp": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Disabling Scenecut Aware Frame Quantizer Selection since it works only in pass 2\r"
+  },
+  "masking-strength": {
+   "s": "ok",
+   "v": "1"
+  },
+  "frame-rc": {
+   "s": "ok",
+   "v": "1"
+  },
+  "vbv-live-multi-pass": {
+   "s": "ok",
+   "v": "0"
+  },
+  "signhide": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpfile": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: qpfile.\r"
+  },
+  "zones": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx265 ] Invalid value for zones: none.\r"
+  },
+  "max-ausize-factor": {
+   "s": "ok",
+   "v": "1"
+  },
+  "deblock": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sao": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sao-non-deblock": {
+   "s": "ok",
+   "v": "1"
+  },
+  "scaling-list": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "x265 [error]: can't open scaling list file none\r | [libx265 ] Cannot open libx265 encoder.\r"
+  },
+  "limit-sao": {
+   "s": "ok",
+   "v": "1"
+  },
+  "lambda-file": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "x265 [error]: unable to read lambda file <none>\r | [libx265 ] Cannot open libx265 encoder.\r"
+  },
+  "selective-sao": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sar": {
+   "s": "ok",
+   "v": "1"
+  },
+  "videoformat": {
+   "s": "ok",
+   "v": "1"
+  },
+  "range": {
+   "s": "ok",
+   "v": "1"
+  },
+  "colorprim": {
+   "s": "ok",
+   "v": "1"
+  },
+  "transfer": {
+   "s": "ok",
+   "v": "1"
+  },
+  "colormatrix": {
+   "s": "ok",
+   "v": "1"
+  },
+  "chromaloc": {
+   "s": "ok",
+   "v": "1"
+  },
+  "master-display": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: unable to parse mastering display color volume info\r"
+  },
+  "overscan": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx265 ] Invalid value for overscan: none.\r"
+  },
+  "display-window": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx265 ] Invalid value for display-window: none.\r"
+  },
+  "max-cll": {
+   "s": "ok",
+   "v": "1,1"
+  },
+  "cll": {
+   "s": "ok",
+   "v": "1"
+  },
+  "hdr10": {
+   "s": "ok",
+   "v": "1"
+  },
+  "hdr10-opt": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [error]: Recommended Settings for HDR10-opt: colour primaries should be BT.2020,\r |                                             transfer characteristics should be SMPTE ST.2084,\r"
+  },
+  "dhdr10-opt": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Disabling dhdr10-opt. dhdr10-info must be enabled.\r"
+  },
+  "min-luma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "max-luma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "atc-sei": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pic-struct": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: Invalid or illegal picture structure, ignoring the user picstruct.\r | x265 [warning]: Pic struct requires HRD Timing information. Disabling picture structure.\r"
+  },
+  "dhdr10-info": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "x265 [error]: Unable to open tone-map file.\r | [libx265 ] Cannot open libx265 encoder.\r"
+  },
+  "annexb": {
+   "s": "ok",
+   "v": "1"
+  },
+  "repeat-headers": {
+   "s": "ok",
+   "v": "1"
+  },
+  "nalu-file": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "x265 [error]: none file not found or Failed to open\r | [libx265 ] Cannot open libx265 encoder.\r"
+  },
+  "video-signal-type-preset": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "x265 [error]: Incorrect system-id, aborting\r | [libx265 ] Cannot open libx265 encoder.\r"
+  },
+  "aud": {
+   "s": "ok",
+   "v": "1"
+  },
+  "hrd": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: NAL HRD parameters require VBV parameters, ignored\r"
+  },
+  "eob": {
+   "s": "ok",
+   "v": "0"
+  },
+  "eos": {
+   "s": "ok",
+   "v": "0"
+  },
+  "hrd-concat": {
+   "s": "ok",
+   "v": "1"
+  },
+  "dolby-vision-profile": {
+   "s": "ok",
+   "v": "1"
+  },
+  "dolby-vision-rpu": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: dolby-vision-rpu.\r"
+  },
+  "info": {
+   "s": "ok",
+   "v": "1"
+  },
+  "hash": {
+   "s": "ok",
+   "v": "1"
+  },
+  "temporal-layers": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: No support for temporal sublayers less than 2; Disabling temporal layers\r"
+  },
+  "vui-timing-info": {
+   "s": "ok",
+   "v": "1"
+  },
+  "vui-hrd-info": {
+   "s": "ok",
+   "v": "1"
+  },
+  "opt-qp-pps": {
+   "s": "ok",
+   "v": "1"
+  },
+  "opt-ref-list-length-pps": {
+   "s": "ok",
+   "v": "1"
+  },
+  "multi-pass-opt-rps": {
+   "s": "ok",
+   "v": "1"
+  },
+  "opt-cu-delta-qp": {
+   "s": "ok",
+   "v": "1",
+   "m": "x265 [warning]: --opt-cu-delta-qp disabled, requires RD level > 4\r"
+  },
+  "idr-recovery-sei": {
+   "s": "ok",
+   "v": "1"
+  },
+  "single-sei": {
+   "s": "ok",
+   "v": "1"
+  },
+  "film-grain": {
+   "s": "ok",
+   "v": "1"
+  },
+  "lowpass-dct": {
+   "s": "ok",
+   "v": "1"
+  },
+  "log2-max-poc-lsb": {
+   "s": "ok",
+   "v": "16"
+  },
+  "recon": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: recon.\r"
+  },
+  "recon-depth": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: recon-depth.\r"
+  },
+  "aom-film-grain": {
+   "s": "ok",
+   "v": "0",
+   "m": "x265 [error]: Failed to open Aom film grain characteristics binary file 0\r"
+  },
+  "recon-y4m-exec": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: recon-y4m-exec.\r"
+  },
+  "abr-ladder": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: abr-ladder.\r"
+  },
+  "svt": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt.\r"
+  },
+  "svt-hme": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-hme.\r"
+  },
+  "svt-search-width": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-search-width.\r"
+  },
+  "svt-search-height": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-search-height.\r"
+  },
+  "svt-compressed-ten-bit-format": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-compressed-ten-bit-format.\r"
+  },
+  "svt-speed-control": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-speed-control.\r"
+  },
+  "svt-preset-tuner": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-preset-tuner.\r"
+  },
+  "svt-hierarchical-level": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-hierarchical-level.\r"
+  },
+  "svt-base-layer-switch-mode": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-base-layer-switch-mode.\r"
+  },
+  "svt-pred-struct": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-pred-struct.\r"
+  },
+  "svt-fps-in-vps": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: svt-fps-in-vps.\r"
+  },
+  "multiview-config": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: multiview-config.\r"
+  },
+  "scc": {
+   "s": "unknown",
+   "m": "[libx265 ] Unknown option: scc.\r"
+  },
+  "alpha": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libx265 ] Alpha encoding was requested through an unsupported option when no alpha plane is present\r | [vost#0:0/libx265 ] [enc:libx265 ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, "
+  },
+  "ctu-info": {
+   "s": "timeout",
+   "v": "1",
+   "m": ""
+  }
+ },
+ "svt-av1": {
+  "errlog": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option errlog: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "stat-file": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option stat-file: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "preset": {
+   "s": "ok",
+   "v": "1"
+  },
+  "progress": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option progress: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "forced-max-frame-width": {
+   "s": "ok",
+   "v": "0",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "forced-max-frame-height": {
+   "s": "ok",
+   "v": "0",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "no-progress": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option no-progress: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "svtav1-params": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option svtav1-params: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "color-format": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "profile": {
+   "s": "ok",
+   "v": "0",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "tier": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "level": {
+   "s": "ok",
+   "v": "0",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "fps-num": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "fps-denom": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "input-depth": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "skip": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option skip: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "enable-stat-report": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Enabling StatReport can decrease encoding speed\r"
+  },
+  "nb": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option nb: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "lp": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "asm": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "fast-decode": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "tune": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "adaptive-film-grain": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "rc": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "qp": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "crf": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "cqp": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "max-tx-size": {
+   "s": "ok",
+   "v": "64",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "inj": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option inj: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "mbr": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "inj-frm-rt": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option inj-frm-rt: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "use-q-file": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "min-qp": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "max-qp": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-variance-boost": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "variance-boost-strength": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "variance-octile": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "aq-mode": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: The adaptive quantization mode using segmentation is at a support level only to be available f"
+  },
+  "qp-scale-compress-strength": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "hbd-mds": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "ac-bias": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "use-fixed-qindex-offsets": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "key-frame-qindex-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "key-frame-chroma-qindex-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "tbr": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option tbr: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "luma-y-dc-qindex-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "chroma-u-dc-qindex-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "chroma-u-ac-qindex-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "chroma-v-ac-qindex-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "chroma-v-dc-qindex-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "qindex-offsets": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "chroma-qindex-offsets": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "startup-qp-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "undershoot-pct": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "overshoot-pct": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "mbr-overshoot-pct": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "qpfile": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option qpfile: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "recode-loop": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "minsection-pct": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "maxsection-pct": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "gop-constraint-rc": {
+   "s": "ok",
+   "v": "0",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "buf-sz": {
+   "s": "ok",
+   "v": "64",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: The initial buffer size must be less than maximum buffer size. Defaulting optimal buffer size "
+  },
+  "buf-optimal-sz": {
+   "s": "ok",
+   "v": "64",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "buf-initial-sz": {
+   "s": "ok",
+   "v": "64",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-qm": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "qm-min": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "qm-max": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "chroma-qm-min": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "chroma-qm-max": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "tf-strength": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "luminance-qp-bias": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "sharpness": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "pass": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "roi-map-file": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option roi-map-file: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "keyint": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Preset M10 is mapped to M9.\r | Svt[warn]: Screen-content detection and tools are disabled for all-intra coding at M8 and above; forcing NSC path\r"
+  },
+  "irefresh-type": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "stats": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option stats: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "scd": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "passes": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option passes: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "lookahead": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "hierarchical-levels": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "pred-struct": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-dg": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "startup-mg-size": {
+   "s": "ok",
+   "v": "0",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "rtc": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Forcing low delay pred structure for RTC.\r | Svt[warn]: Screen-content detection and tools are disabled for RTC mode coding at M9 and above; forcing NSC path\r"
+  },
+  "tile-rows": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "tile-columns": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-cdef": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-dlf": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-mfmv": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-restoration": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "lambda-scale-factors": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option lambda-scale-factors: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "enable-tf": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-kf-tf": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-overlays": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "scm": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "enable-intrabc": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "film-grain": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: It is recommended to not use Film Grain for presets greater than 6 as it produces a significan"
+  },
+  "film-grain-denoise": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Film grain denoise apply signal is going to be ignored when film grain is off.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "superres-mode": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "force-key-frames": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option force-key-frames: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "superres-qthres": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "superres-kf-qthres": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "sframe-dist": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "superres-denom": {
+   "s": "ok",
+   "v": "16",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "sframe-mode": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "superres-kf-denom": {
+   "s": "ok",
+   "v": "16",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "sframe-qp": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "sframe-qp-offset": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "resize-mode": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "fgs-table": {
+   "s": "unknown",
+   "m": "[libsvtav1 ] Error parsing option fgs-table: none.\r | Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r"
+  },
+  "frame-resz-events": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "frame-resz-kf-denoms": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "frame-resz-denoms": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "avif": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Preset M10 is mapped to M9.\r | Svt[warn]: Screen-content detection and tools are disabled for all-intra coding at M8 and above; forcing NSC path\r"
+  },
+  "resize-denom": {
+   "s": "ok",
+   "v": "16",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "color-primaries": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "resize-kf-denom": {
+   "s": "ok",
+   "v": "16",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "transfer-characteristics": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "sframe-posi": {
+   "s": "unknown",
+   "m": "Svt[error]: Error: Size for the list passed to sframe-posi doesn't match 0\r | [libsvtav1 ] Error parsing option sframe-posi: none.\r"
+  },
+  "matrix-coefficients": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "color-range": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "chroma-sample-position": {
+   "s": "ok",
+   "v": "1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "content-light": {
+   "s": "ok",
+   "v": "1,1",
+   "m": "Svt[warn]: Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC path\r | Svt[warn]: Non-RTC M10+ are meant for automation tooling usage. Visual artifacts may occur otherwise.\r"
+  },
+  "mastering-display": {
+   "s": "timeout",
+   "v": "1",
+   "m": ""
+  }
+ },
+ "aom": {
+  "debug": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] debug: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option debug\r"
+  },
+  "output": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] output: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option output\r"
+  },
+  "nv12": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] nv12: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option nv12\r"
+  },
+  "yv12": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] yv12: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option yv12\r"
+  },
+  "i420": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] i420: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option i420\r"
+  },
+  "i422": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] i422: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option i422\r"
+  },
+  "i444": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] i444: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option i444\r"
+  },
+  "codec": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] codec: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option codec\r"
+  },
+  "passes": {
+   "s": "ok",
+   "v": "1"
+  },
+  "pass": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] pass: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option pass\r"
+  },
+  "fpf": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] fpf: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option fpf\r"
+  },
+  "limit": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] limit: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option limit\r"
+  },
+  "skip": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] skip: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option skip\r"
+  },
+  "good": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] good: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option good\r"
+  },
+  "rt": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] rt: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option rt\r"
+  },
+  "allintra": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] allintra: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option allintra\r"
+  },
+  "quiet": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] quiet: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option quiet\r"
+  },
+  "verbose": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] verbose: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option verbose\r"
+  },
+  "psnr": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] psnr: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option psnr\r"
+  },
+  "cfg": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] cfg: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option cfg\r"
+  },
+  "test-decode": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] test-decode: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option test-decode\r"
+  },
+  "fps": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] fps: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option fps\r"
+  },
+  "webm": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] webm: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option webm\r"
+  },
+  "ivf": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] ivf: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option ivf\r"
+  },
+  "obu": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] obu: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option obu\r"
+  },
+  "q-hist": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] q-hist: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option q-hist\r"
+  },
+  "rate-hist": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] rate-hist: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option rate-hist\r"
+  },
+  "disable-warnings": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] disable-warnings: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option disable-warnings\r"
+  },
+  "disable-warning-prompt": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] disable-warning-prompt: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option disable-warning-prompt\r"
+  },
+  "bit-depth": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] bit-depth: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option bit-depth\r"
+  },
+  "input-bit-depth": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] input-bit-depth: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option input-bit-depth\r"
+  },
+  "input-chroma-subsampling-x": {
+   "s": "ok",
+   "v": "1"
+  },
+  "usage": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] usage: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option usage\r"
+  },
+  "input-chroma-subsampling-y": {
+   "s": "ok",
+   "v": "1"
+  },
+  "threads": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] threads: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option threads\r"
+  },
+  "profile": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] profile: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option profile\r"
+  },
+  "width": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] width: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option width\r"
+  },
+  "height": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] height: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option height\r"
+  },
+  "forced_max_frame_width": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] forced_max_frame_width: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option forced_max_frame_width\r"
+  },
+  "forced_max_frame_height": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] forced_max_frame_height: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option forced_max_frame_height\r"
+  },
+  "stereo-mode": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] stereo-mode: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option stereo-mode\r"
+  },
+  "timebase": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] timebase: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option timebase\r"
+  },
+  "global-error-resilient": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] global-error-resilient: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option global-error-resilient\r"
+  },
+  "lag-in-frames": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] lag-in-frames: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option lag-in-frames\r"
+  },
+  "large-scale-tile": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] large-scale-tile: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option large-scale-tile\r"
+  },
+  "monochrome": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] monochrome: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option monochrome\r"
+  },
+  "full-still-picture-hdr": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] full-still-picture-hdr: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option full-still-picture-hdr\r"
+  },
+  "use-16bit-internal": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] use-16bit-internal: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option use-16bit-internal\r"
+  },
+  "drop-frame": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] drop-frame: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option drop-frame\r"
+  },
+  "resize-denominator": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] resize-denominator: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option resize-denominator\r"
+  },
+  "resize-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "resize-kf-denominator": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] resize-kf-denominator: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option resize-kf-denominator\r"
+  },
+  "superres-mode": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] superres-mode: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option superres-mode\r"
+  },
+  "superres-denominator": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] superres-denominator: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option superres-denominator\r"
+  },
+  "superres-kf-denominator": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] superres-kf-denominator: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option superres-kf-denominator\r"
+  },
+  "superres-kf-qthresh": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] superres-kf-qthresh: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option superres-kf-qthresh\r"
+  },
+  "superres-qthresh": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] superres-qthresh: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option superres-qthresh\r"
+  },
+  "end-usage": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] end-usage: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option end-usage\r"
+  },
+  "target-bitrate": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] target-bitrate: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option target-bitrate\r"
+  },
+  "min-q": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] min-q: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option min-q\r"
+  },
+  "max-q": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] max-q: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option max-q\r"
+  },
+  "undershoot-pct": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] undershoot-pct: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option undershoot-pct\r"
+  },
+  "overshoot-pct": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] overshoot-pct: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option overshoot-pct\r"
+  },
+  "buf-sz": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] buf-sz: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option buf-sz\r"
+  },
+  "buf-initial-sz": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] buf-initial-sz: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option buf-initial-sz\r"
+  },
+  "buf-optimal-sz": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] buf-optimal-sz: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option buf-optimal-sz\r"
+  },
+  "bias-pct": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] bias-pct: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option bias-pct\r"
+  },
+  "minsection-pct": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] minsection-pct: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option minsection-pct\r"
+  },
+  "maxsection-pct": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] maxsection-pct: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option maxsection-pct\r"
+  },
+  "enable-fwd-kf": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] enable-fwd-kf: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option enable-fwd-kf\r"
+  },
+  "kf-min-dist": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] kf-min-dist: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option kf-min-dist\r"
+  },
+  "kf-max-dist": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] kf-max-dist: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option kf-max-dist\r"
+  },
+  "disable-kf": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] disable-kf: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option disable-kf\r"
+  },
+  "sframe-dist": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] sframe-dist: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option sframe-dist\r"
+  },
+  "annexb": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] annexb: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option annexb\r"
+  },
+  "noise-sensitivity": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sframe-mode": {
+   "s": "ok",
+   "v": "0"
+  },
+  "sharpness": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-adaptive-sharpness": {
+   "s": "ok",
+   "v": "1"
+  },
+  "static-thresh": {
+   "s": "ok",
+   "v": "1"
+  },
+  "auto-alt-ref": {
+   "s": "ok",
+   "v": "1"
+  },
+  "arnr-maxframes": {
+   "s": "ok",
+   "v": "1"
+  },
+  "arnr-strength": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tune": {
+   "s": "ok",
+   "v": "1"
+  },
+  "dist-metric": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cq-level": {
+   "s": "ok",
+   "v": "1"
+  },
+  "max-intra-rate": {
+   "s": "ok",
+   "v": "1"
+  },
+  "row-mt": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cpu-used": {
+   "s": "ok",
+   "v": "1"
+  },
+  "fp-mt": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tile-columns": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tile-rows": {
+   "s": "ok",
+   "v": "1"
+  },
+  "auto-tiles": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-tpl-model": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-keyframe-filtering": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tile-width": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tile-height": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-cdef": {
+   "s": "ok",
+   "v": "1"
+  },
+  "lossless": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-restoration": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-rect-partitions": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-ab-partitions": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-1to4-partitions": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-dual-filter": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-chroma-deltaq": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-intra-edge-filter": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-order-hint": {
+   "s": "ok",
+   "v": "1"
+  },
+  "min-partition-size": {
+   "s": "ok",
+   "v": "64"
+  },
+  "enable-tx64": {
+   "s": "ok",
+   "v": "1"
+  },
+  "max-partition-size": {
+   "s": "ok",
+   "v": "64"
+  },
+  "enable-rect-tx": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-flip-idtx": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-dist-wtd-comp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-masked-comp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-onesided-comp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-interintra-comp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-smooth-interintra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-diff-wtd-comp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-interinter-wedge": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-interintra-wedge": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-global-motion": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-warped-motion": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-filter-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-smooth-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-paeth-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-cfl-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-directional-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-diagonal-intra": {
+   "s": "ok",
+   "v": "1"
+  },
+  "force-video-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-obmc": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-overlay": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-palette": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-intrabc": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-angle-delta": {
+   "s": "ok",
+   "v": "1"
+  },
+  "disable-trellis-quant": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-qm": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qm-min": {
+   "s": "ok",
+   "v": "1"
+  },
+  "reduced-tx-type-set": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qm-max": {
+   "s": "ok",
+   "v": "1"
+  },
+  "use-intra-dct-only": {
+   "s": "ok",
+   "v": "1"
+  },
+  "use-inter-dct-only": {
+   "s": "ok",
+   "v": "1"
+  },
+  "use-intra-default-tx-only": {
+   "s": "ok",
+   "v": "1"
+  },
+  "quant-b-adapt": {
+   "s": "ok",
+   "v": "1"
+  },
+  "coeff-cost-upd-freq": {
+   "s": "ok",
+   "v": "1"
+  },
+  "mode-cost-upd-freq": {
+   "s": "ok",
+   "v": "1"
+  },
+  "mv-cost-upd-freq": {
+   "s": "ok",
+   "v": "1"
+  },
+  "dv-cost-upd-freq": {
+   "s": "ok",
+   "v": "1"
+  },
+  "num-tile-groups": {
+   "s": "ok",
+   "v": "1"
+  },
+  "mtu-size": {
+   "s": "ok",
+   "v": "1"
+  },
+  "vmaf-model-path": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] vmaf-model-path: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option vmaf-model-path\r"
+  },
+  "timing-info": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-rate-guide-deltaq": {
+   "s": "ok",
+   "v": "1"
+  },
+  "partition-info-path": {
+   "s": "ok",
+   "v": "1"
+  },
+  "rate-distribution-info": {
+   "s": "ok",
+   "v": "1"
+  },
+  "film-grain-test": {
+   "s": "ok",
+   "v": "1"
+  },
+  "film-grain-table": {
+   "s": "ok",
+   "v": "1"
+  },
+  "denoise-noise-level": {
+   "s": "ok",
+   "v": "1",
+   "m": "Solving latest noise equation system failed 0!\r | Solving latest noise equation system failed 0!\r"
+  },
+  "denoise-block-size": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-dnl-denoising": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-ref-frame-mvs": {
+   "s": "ok",
+   "v": "1"
+  },
+  "frame-parallel": {
+   "s": "ok",
+   "v": "1"
+  },
+  "error-resilient": {
+   "s": "ok",
+   "v": "1"
+  },
+  "aq-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "deltaq-strength": {
+   "s": "ok",
+   "v": "1"
+  },
+  "deltaq-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "delta-lf-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "frame-boost": {
+   "s": "ok",
+   "v": "1"
+  },
+  "gf-cbr-boost": {
+   "s": "ok",
+   "v": "1"
+  },
+  "max-inter-rate": {
+   "s": "ok",
+   "v": "1"
+  },
+  "min-gf-interval": {
+   "s": "ok",
+   "v": "1"
+  },
+  "gf-min-pyr-height": {
+   "s": "ok",
+   "v": "1"
+  },
+  "max-gf-interval": {
+   "s": "ok",
+   "v": "0"
+  },
+  "gf-max-pyr-height": {
+   "s": "ok",
+   "v": "1"
+  },
+  "reduced-reference-set": {
+   "s": "ok",
+   "v": "1"
+  },
+  "target-seq-level-idx": {
+   "s": "ok",
+   "v": "1"
+  },
+  "min-cr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "color-primaries": {
+   "s": "ok",
+   "v": "1"
+  },
+  "transfer-characteristics": {
+   "s": "ok",
+   "v": "1"
+  },
+  "matrix-coefficients": {
+   "s": "ok",
+   "v": "1"
+  },
+  "chroma-sample-position": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tune-content": {
+   "s": "ok",
+   "v": "1"
+  },
+  "cdf-update-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sb-size": {
+   "s": "ok",
+   "v": "1"
+  },
+  "set-tier-mask": {
+   "s": "ok",
+   "v": "1"
+  },
+  "use-fixed-qp-offsets": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] use-fixed-qp-offsets: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option use-fixed-qp-offsets\r"
+  },
+  "fixed-qp-offsets": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] fixed-qp-offsets: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option fixed-qp-offsets\r"
+  },
+  "fwd-kf-dist": {
+   "s": "ok",
+   "v": "1"
+  },
+  "vbr-corpus-complexity-lap": {
+   "s": "ok",
+   "v": "0"
+  },
+  "enable-tx-size-search": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] enable-tx-size-search: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option enable-tx-size-search\r"
+  },
+  "loopfilter-control": {
+   "s": "ok",
+   "v": "1"
+  },
+  "auto-intra-tools-off": {
+   "s": "ok",
+   "v": "1"
+  },
+  "two-pass-input": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] two-pass-input: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option two-pass-input\r"
+  },
+  "max-reference-frames": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libaom-av1 ] max-reference-frames: Invalid parameter\r | [libaom-av1 ]   Additional information: Option max-reference-frames=none: Invalid character 'n'\r"
+  },
+  "two-pass-output": {
+   "s": "ok",
+   "v": "1"
+  },
+  "two-pass-width": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] two-pass-width: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option two-pass-width\r"
+  },
+  "two-pass-height": {
+   "s": "unknown",
+   "m": "[libaom-av1 ] two-pass-height: Invalid parameter\r | [libaom-av1 ]   Additional information: Cannot find aom option two-pass-height\r"
+  },
+  "second-pass-log": {
+   "s": "ok",
+   "v": "1"
+  },
+  "strict-level-conformance": {
+   "s": "ok",
+   "v": "1"
+  },
+  "kf-max-pyr-height": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sb-qp-sweep": {
+   "s": "ok",
+   "v": "1"
+  },
+  "enable-low-complexity-decode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "screen-detection-mode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "validate-hbd-input": {
+   "s": "ok",
+   "v": "1"
+  },
+  "force-max-q": {
+   "s": "ok",
+   "v": "1"
+  }
+ },
+ "vvenc": {
+  "Verbosity": {
+   "s": "ok",
+   "v": "1"
+  },
+  "input": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: input.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "stats": {
+   "s": "ok",
+   "v": "1"
+  },
+  "format": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: format.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "framerate": {
+   "s": "ok",
+   "v": "1"
+  },
+  "framescale": {
+   "s": "ok",
+   "v": "1"
+  },
+  "fps": {
+   "s": "ok",
+   "v": "1"
+  },
+  "frames": {
+   "s": "ok",
+   "v": "1"
+  },
+  "InputFile": {
+   "s": "ok",
+   "v": "1"
+  },
+  "size": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for size: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "FramesToBeEncoded": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tickspersec": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for tickspersec: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "LeadFrames": {
+   "s": "ok",
+   "v": "0"
+  },
+  "InputBitDepth": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for InputBitDepth: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "FrameSkip": {
+   "s": "ok",
+   "v": "1"
+  },
+  "TrailFrames": {
+   "s": "ok",
+   "v": "0"
+  },
+  "output": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: output.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "BitstreamFile": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ReconFile": {
+   "s": "ok",
+   "v": "1"
+  },
+  "OutputBitDepth": {
+   "s": "ok",
+   "v": "1"
+  },
+  "preset": {
+   "s": "ok",
+   "v": "1"
+  },
+  "maxrate": {
+   "s": "ok",
+   "v": "0"
+  },
+  "TicksPerSecond": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for TicksPerSecond: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "bitrate": {
+   "s": "ok",
+   "v": "0"
+  },
+  "pass": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for pass: none.\r | [libvvenc ] vvenc-params 2pass option 'pass' not available. Use option 'pass'\r"
+  },
+  "passes": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for passes: none.\r | [libvvenc ] vvenc-params 2pass option 'passes' not available. Use option 'pass'\r"
+  },
+  "rcstatsfile": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] vvenc-params 2pass option 'rcstatsfile' not available. Use option 'passlogfile'\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width o"
+  },
+  "qp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "qpa": {
+   "s": "ok",
+   "v": "1"
+  },
+  "threads": {
+   "s": "ok",
+   "v": "1"
+  },
+  "mtprofile": {
+   "s": "ok",
+   "v": "1"
+  },
+  "refreshtype": {
+   "s": "ok",
+   "v": "1"
+  },
+  "refreshsec": {
+   "s": "ok",
+   "v": "1"
+  },
+  "intraperiod": {
+   "s": "ok",
+   "v": "1"
+  },
+  "DecodingRefreshType": {
+   "s": "ok",
+   "v": "1"
+  },
+  "PicReordering": {
+   "s": "ok",
+   "v": "1"
+  },
+  "POC0IDR": {
+   "s": "ok",
+   "v": "1"
+  },
+  "NumPasses": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LookAhead": {
+   "s": "ok",
+   "v": "0"
+  },
+  "GOPSize": {
+   "s": "ok",
+   "v": "16"
+  },
+  "TargetBitrate": {
+   "s": "ok",
+   "v": "0"
+  },
+  "MaxBitrate": {
+   "s": "ok",
+   "v": "0"
+  },
+  "PerceptQPA": {
+   "s": "ok",
+   "v": "1"
+  },
+  "Tiles": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for Tiles: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "MaxDeltaQP": {
+   "s": "ok",
+   "v": "1"
+  },
+  "STA": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MinIntraDistance": {
+   "s": "ok",
+   "v": "1"
+  },
+  "Level": {
+   "s": "ok",
+   "v": "1"
+  },
+  "Profile": {
+   "s": "ok",
+   "v": "auto"
+  },
+  "Tier": {
+   "s": "ok",
+   "v": "main"
+  },
+  "range": {
+   "s": "ok",
+   "v": "1"
+  },
+  "sdr": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for sdr: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "ifp": {
+   "s": "ok",
+   "v": "1"
+  },
+  "accessunitdelimiter": {
+   "s": "ok",
+   "v": "1"
+  },
+  "vuiparameterspresent": {
+   "s": "ok",
+   "v": "1"
+  },
+  "hdr": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for hdr: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "hrdparameterspresent": {
+   "s": "ok",
+   "v": "1"
+  },
+  "decodedpicturehash": {
+   "s": "ok",
+   "v": "1"
+  },
+  "additional": {
+   "s": "ok",
+   "v": "1"
+  },
+  "y4m": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: y4m.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "logofile": {
+   "s": "ok",
+   "v": "1"
+  },
+  "c": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: c.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "WriteConfig": {
+   "s": "ok",
+   "v": "1"
+  },
+  "WarnUnknowParameter": {
+   "s": "ok",
+   "v": "1"
+  },
+  "internal-bitdepth": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for internal-bitdepth: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "SIMD": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ConformanceWindowMode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ConfWinLeft": {
+   "s": "ok",
+   "v": "0"
+  },
+  "ConfWinRight": {
+   "s": "ok",
+   "v": "0"
+  },
+  "segment": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for segment: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "ConfWinTop": {
+   "s": "ok",
+   "v": "0"
+  },
+  "ConfWinBottom": {
+   "s": "ok",
+   "v": "0"
+  },
+  "HorizontalPadding": {
+   "s": "ok",
+   "v": "0"
+  },
+  "VerticalPadding": {
+   "s": "ok",
+   "v": "0"
+  },
+  "SourceWidth": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for SourceWidth: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "PackedInput": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SourceHeight": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for SourceHeight: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "InputChromaFormat": {
+   "s": "ok",
+   "v": "0"
+  },
+  "MaxPicWidth": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxPicHeight": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SubProfile": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MSEBasedSequencePSNR": {
+   "s": "ok",
+   "v": "1"
+  },
+  "IntraConstraintFlag": {
+   "s": "ok",
+   "v": "0"
+  },
+  "PrintHexPSNR": {
+   "s": "ok",
+   "v": "1"
+  },
+  "PrintFrameMSE": {
+   "s": "ok",
+   "v": "1"
+  },
+  "PrintSequenceMSE": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CabacZeroWordPaddingEnabled": {
+   "s": "ok",
+   "v": "1"
+  },
+  "RCInitialQP": {
+   "s": "ok",
+   "v": "1"
+  },
+  "PerceptQPATempFiltIPic": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ReWriteParamSets": {
+   "s": "ok",
+   "v": "1"
+  },
+  "IDRRefParamList": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SameCQPTablesForAllChroma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "IntraQPOffset": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LambdaFromQpEnable": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LambdaModifier": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxPicSize": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for MaxPicSize: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "LambdaModifierI": {
+   "s": "ok",
+   "v": "1"
+  },
+  "IQPFactor": {
+   "s": "ok",
+   "v": "1"
+  },
+  "QpInValCr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxBitDepthConstraint": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for MaxBitDepthConstraint: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "QpInValCbCr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "QpOutValCr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "QpOutValCbCr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxCuDQPSubdiv": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxCuChromaQpOffsetSubdiv": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CbQpOffset": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CrQpOffset": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CbQpOffsetDualTree": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CrQpOffsetDualTree": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CbCrQpOffset": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CbCrQpOffsetDualTree": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SliceCbQpOffsetIntraOrPeriodic": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SliceChromaQPOffsetPeriodicity": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SliceCrQpOffsetIntraOrPeriodic": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LumaLevelToDeltaQPMode": {
+   "s": "ok",
+   "v": "0"
+  },
+  "QpInValCb": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for QpInValCb: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "GOPQPA": {
+   "s": "ok",
+   "v": "0"
+  },
+  "QpOutValCb": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for QpOutValCb: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "UseIdentityTableForNon420Chroma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ChromaFormatIDC": {
+   "s": "ok",
+   "v": "0"
+  },
+  "OutputBitDepthC": {
+   "s": "ok",
+   "v": "1"
+  },
+  "InputBitDepthC": {
+   "s": "ok",
+   "v": "0"
+  },
+  "MSBExtendedBitDepth": {
+   "s": "ok",
+   "v": "0"
+  },
+  "WaveFrontSynchro": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MSBExtendedBitDepthC": {
+   "s": "ok",
+   "v": "0"
+  },
+  "EntryPointsPresent": {
+   "s": "ok",
+   "v": "1"
+  },
+  "TreatAsSubPic": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ExplicitAPSid": {
+   "s": "ok",
+   "v": "1"
+  },
+  "AddGOP32refPics": {
+   "s": "ok",
+   "v": "1"
+  },
+  "NumRefPics": {
+   "s": "ok",
+   "v": "1"
+  },
+  "NumRefPicsSCC": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ForceSCC": {
+   "s": "ok",
+   "v": "1"
+  },
+  "InternalBitDepth": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for InternalBitDepth: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "CTUSize": {
+   "s": "ok",
+   "v": "64"
+  },
+  "MinQTISlice": {
+   "s": "ok",
+   "v": "64"
+  },
+  "MinQTLumaISlice": {
+   "s": "ok",
+   "v": "64"
+  },
+  "MaxMTTDepth": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MinQTChromaISliceInChromaSamples": {
+   "s": "ok",
+   "v": "2"
+  },
+  "MaxMTTDepthI": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxMTTDepthISliceL": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxMTTDepthISliceC": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxBTLumaISlice": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxBTChromaISlice": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxBTNonISlice": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxTTLumaISlice": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MinQTNonISlice": {
+   "s": "ok",
+   "v": "64"
+  },
+  "MaxTTChromaISlice": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxTTNonISlice": {
+   "s": "ok",
+   "v": "1"
+  },
+  "DualITree": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ASR": {
+   "s": "ok",
+   "v": "1"
+  },
+  "Log2MinCodingBlockSize": {
+   "s": "ok",
+   "v": "2"
+  },
+  "HadamardME": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastHAD": {
+   "s": "ok",
+   "v": "1"
+  },
+  "RDOQ": {
+   "s": "ok",
+   "v": "1"
+  },
+  "RDOQTS": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SelectiveRDOQ": {
+   "s": "ok",
+   "v": "1"
+  },
+  "JointCbCr": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CabacInitPresent": {
+   "s": "ok",
+   "v": "0"
+  },
+  "LCTUFast": {
+   "s": "ok",
+   "v": "1"
+  },
+  "PBIntraFast": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastMrg": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastQtBtEnc": {
+   "s": "ok",
+   "v": "1"
+  },
+  "AMaxBT": {
+   "s": "ok",
+   "v": "0"
+  },
+  "Log2MaxTbSize": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for Log2MaxTbSize: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "ContentBasedFastQtbt": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CostMode": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for CostMode: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "FEN": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ECU": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FDM": {
+   "s": "ok",
+   "v": "1"
+  },
+  "DisableIntraInInter": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastUDIUseMPMEnabled": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastMEForGenBLowDelayEnabled": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MTSImplicit": {
+   "s": "ok",
+   "v": "1"
+  },
+  "TMVPMode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "QuantThrVal": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SbbSkipThr": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: SbbSkipThr.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "SignHideFlag": {
+   "s": "ok",
+   "v": "1"
+  },
+  "DepQuant": {
+   "s": "ok",
+   "v": "0"
+  },
+  "MIP": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastMIP": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxNumMergeCand": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxNumAffineMergeCand": {
+   "s": "ok",
+   "v": "1"
+  },
+  "Geo": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastIntraTools": {
+   "s": "ok",
+   "v": "1"
+  },
+  "IntraEstDecBit": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastSearch": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxNumGeoCand": {
+   "s": "ok",
+   "v": "0"
+  },
+  "SearchRange": {
+   "s": "ok",
+   "v": "1"
+  },
+  "BipredSearchRange": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastSearchSCC": {
+   "s": "ok",
+   "v": "0"
+  },
+  "MinSearchWindow": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ClipForBiPredMEEnabled": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastMEAssumingSmootherMVEnabled": {
+   "s": "ok",
+   "v": "1"
+  },
+  "IntegerET": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastSubPel": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ReduceFilterME": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LoopFilterDisable": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LoopFilterOffsetInPPS": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LoopFilterBetaOffset_div2": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LoopFilterTcOffset_div2": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LoopFilterCbBetaOffset_div2": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LoopFilterCbTcOffset_div2": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LoopFilterCrBetaOffset_div2": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LoopFilterCrTcOffset_div2": {
+   "s": "ok",
+   "v": "1"
+  },
+  "DisableLoopFilterAcrossTiles": {
+   "s": "ok",
+   "v": "1"
+  },
+  "DeblockLastTLayers": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SAO": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SaoEncodingRateChroma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "DisableLoopFilterAcrossSlices": {
+   "s": "ok",
+   "v": "0"
+  },
+  "SaoEncodingRate": {
+   "s": "ok",
+   "v": "0"
+  },
+  "SaoLumaOffsetBitShift": {
+   "s": "ok",
+   "v": "0"
+  },
+  "SEIDecodedPictureHash": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SaoChromaOffsetBitShift": {
+   "s": "ok",
+   "v": "0"
+  },
+  "SEIPictureTiming": {
+   "s": "ok",
+   "v": "0"
+  },
+  "SEIDecodingUnitInfo": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SEIBufferingPeriod": {
+   "s": "ok",
+   "v": "0"
+  },
+  "MasteringDisplayColourVolume": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxContentLightLevel": {
+   "s": "ok",
+   "v": "1"
+  },
+  "PreferredTransferCharacteristics": {
+   "s": "ok",
+   "v": "1"
+  },
+  "EnableDecodingParameterSet": {
+   "s": "ok",
+   "v": "1"
+  },
+  "AspectRatioInfoPresent": {
+   "s": "ok",
+   "v": "1"
+  },
+  "AspectRatioIdc": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SarWidth": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SarHeight": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ColourDescriptionPresent": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ColourPrimaries": {
+   "s": "ok",
+   "v": "1"
+  },
+  "TransferCharacteristics": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ChromaLocInfoPresent": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MatrixCoefficients": {
+   "s": "ok",
+   "v": "1"
+  },
+  "OverscanInfoPresent": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ChromaSampleLocType": {
+   "s": "ok",
+   "v": "1"
+  },
+  "OverscanAppropriate": {
+   "s": "ok",
+   "v": "1"
+  },
+  "VideoFullRange": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SummaryOutFilename": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SummaryPicFilenameBase": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SummaryVerboseness": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SMVD": {
+   "s": "ok",
+   "v": "1"
+  },
+  "AMVR": {
+   "s": "ok",
+   "v": "1"
+  },
+  "IMV": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LMChroma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MRL": {
+   "s": "ok",
+   "v": "1"
+  },
+  "BDOF": {
+   "s": "ok",
+   "v": "1"
+  },
+  "BIO": {
+   "s": "ok",
+   "v": "1"
+  },
+  "DMVR": {
+   "s": "ok",
+   "v": "1"
+  },
+  "EncDbOpt": {
+   "s": "ok",
+   "v": "1"
+  },
+  "EDO": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ALF": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CCALF": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ALFSpeed": {
+   "s": "ok",
+   "v": "1"
+  },
+  "Sar": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for Sar: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "UseNonLinearAlfLuma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "UseNonLinearAlfChroma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MaxNumAlfAlternativesChroma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ALFTempPred": {
+   "s": "ok",
+   "v": "1"
+  },
+  "PROF": {
+   "s": "ok",
+   "v": "1"
+  },
+  "Affine": {
+   "s": "ok",
+   "v": "1"
+  },
+  "AffineType": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MMVD": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MmvdDisNum": {
+   "s": "ok",
+   "v": "1"
+  },
+  "AllowDisFracMMVD": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MCTF": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MCTFSpeed": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MCTFLevelTilt": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: MCTFLevelTilt.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "MCTFFutureReference": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ALFUnitSize": {
+   "s": "ok",
+   "v": "64"
+  },
+  "BIM": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CuTreeStrength": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MCTFUnitSize": {
+   "s": "ok",
+   "v": "16"
+  },
+  "FastLocalDualTreeMode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "QtbttExtraFast": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastTTSplit": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MCTFFrame": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for MCTFFrame: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "FastAMVR": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: FastAMVR.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "MaxParallelFrames": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MCTFStrength": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "[libvvenc ] Invalid vvenc value for MCTFStrength: none.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "CuTreeBlockSize": {
+   "s": "ok",
+   "v": "16"
+  },
+  "WppBitEqual": {
+   "s": "ok",
+   "v": "1"
+  },
+  "EnablePicPartitioning": {
+   "s": "ok",
+   "v": "1"
+  },
+  "TileParallelCtuEnc": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FppLinesSynchro": {
+   "s": "ok",
+   "v": "1"
+  },
+  "TileColumnWidthArray": {
+   "s": "ok",
+   "v": "0"
+  },
+  "TileRowHeightArray": {
+   "s": "ok",
+   "v": "0"
+  },
+  "IFPLines": {
+   "s": "ok",
+   "v": "1"
+  },
+  "NumParallelGOPs": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SbTMVP": {
+   "s": "ok",
+   "v": "1"
+  },
+  "CIIP": {
+   "s": "ok",
+   "v": "1"
+  },
+  "SBT": {
+   "s": "ok",
+   "v": "1"
+  },
+  "LFNST": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MTS": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ISP": {
+   "s": "ok",
+   "v": "1"
+  },
+  "MTSIntraMaxCand": {
+   "s": "ok",
+   "v": "1"
+  },
+  "TransformSkip": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ChromaTS": {
+   "s": "ok",
+   "v": "1"
+  },
+  "RPR": {
+   "s": "ok",
+   "v": "1"
+  },
+  "BDPCM": {
+   "s": "ok",
+   "v": "0"
+  },
+  "IBC": {
+   "s": "ok",
+   "v": "1"
+  },
+  "IBCFastMethod": {
+   "s": "ok",
+   "v": "1"
+  },
+  "TransformSkipLog2MaxSize": {
+   "s": "ok",
+   "v": "2"
+  },
+  "BCW": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FastInferMerge": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ReduceIntraChromaModesFullRD": {
+   "s": "ok",
+   "v": "1"
+  },
+  "NumIntraModesFullRD": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FirstPassMode": {
+   "s": "ok",
+   "v": "1"
+  },
+  "HorCollocatedChroma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "VerCollocatedChroma": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ClipInputVideoToRec709Range": {
+   "s": "ok",
+   "v": "1"
+  },
+  "ClipOutputVideoToRec709Range": {
+   "s": "ok",
+   "v": "1"
+  },
+  "PYUV": {
+   "s": "ok",
+   "v": "1"
+  },
+  "FgaMaxTempDepth": {
+   "s": "unknown",
+   "m": "[libvvenc ] Unknown vvenc option: FgaMaxTempDepth.\r | [vost#0:0/libvvenc ] [enc:libvvenc ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r"
+  },
+  "tracechannellist": {
+   "s": "ok",
+   "v": "0"
+  },
+  "fga": {
+   "s": "ok",
+   "v": "1"
+  },
+  "fgastrength": {
+   "s": "ok",
+   "v": "1"
+  },
+  "tracerule": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "Parameter Check Error: trace rule option '--tracerule' set, but encoder lib not compiled with tracing support, use make ... enable-tracing=1 or set ENABLE_TRACING\r | [libvvenc ] cannot open libvvenc encoder: \r"
+  },
+  "tracefile": {
+   "s": "badvalue",
+   "v": "none",
+   "m": "Parameter Check Error: trace file option '--tracefile' set, but encoder lib not compiled with tracing support, use make ... enable-tracing=1 or set ENABLE_TRACING\r | [libvvenc ] cannot open libvvenc encoder: \r"
+  }
+ }
+}

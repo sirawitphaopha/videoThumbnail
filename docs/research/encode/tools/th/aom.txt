@@ -1,0 +1,186 @@
+# ค่าหลัก
+cpu-used|0|0 ถึง 6 โหมดปกติ 5 ถึง 12 โหมดสด 0 ถึง 9 โหมดภาพนิ่ง|ความเร็วแลกประสิทธิภาพ|2 ถึง 4 สำหรับเก็บไฟล์ 0 ช้ามาก · ffmpeg ตั้งต้นที่ 1
+end-usage|vbr|vbr cbr cq q|วิธีคุมบิตเรต q คุณภาพคงที่ cq คุณภาพคงที่มีเพดาน|เก็บไฟล์ใช้ q คู่กับ cq-level
+cq-level|10|0 ถึง 63|ระดับคุณภาพของ q และ cq|18 ถึง 25 คุณภาพสูง
+target-bitrate|256|kbit/s|บิตเรตเป้าหมาย|ใช้กับ vbr cbr cq
+usage|0|0 1 2|โหมดใช้งาน 0 ปกติ 1 สด 2 ภาพนิ่ง|หนังใช้ 0
+good|เปิด|เปิด ปิด|โหมดคุณภาพปกติ|เท่ากับ usage 0
+rt|ปิด|เปิด ปิด|โหมดสด|เท่ากับ usage 1
+allintra|ปิด|เปิด ปิด|โหมดเฟรมหลักล้วน|เท่ากับ usage 2
+tune|psnr|psnr ssim vmaf butteraugli iq และอื่น ๆ|วัดความเพี้ยนด้วยอะไรตอนตัดสินใจ|ssim ภาพดีขึ้นเมื่อดูด้วยตา บางแบบต้องสร้างโปรแกรมพิเศษ
+tune-content|default|default screen film|ชนิดภาพ|screen สำหรับอัดหน้าจอ film เก็บเกรนมากขึ้น
+dist-metric|psnr|psnr qm-psnr|วิธีวัดความเพี้ยนในบล็อก|qm-psnr ใช้คู่ enable-qm
+sharpness|0|0 ถึง 7|เอนไปทางเก็บขอบคม|1 ถึง 2 ช่วยความคมโดยไม่เสียมาก
+enable-adaptive-sharpness|0|0 1|ปรับความคมตามคุณภาพ|
+lossless|0|0 1|เก็บภาพทุกจุดเท่าต้นฉบับ|ไฟล์ใหญ่ ช้ามาก
+bit-depth|8|8 10 12|บิตของไฟล์|ใช้ 10 เสมอสำหรับหนัง
+profile|0|0 1 2|ความสามารถของสตรีม|0 ครอบ 4:2:0 ที่ 8 กับ 10 บิต
+passes|2|1 2 3|ทำกี่รอบ|2 ดีกว่าเสมอสำหรับไฟล์
+pass|ไม่ตั้ง|1 2 3|ทำเฉพาะรอบไหน|ใช้คู่ fpf
+fpf|ไม่มี|ชื่อไฟล์|ไฟล์สถิติรอบแรก|
+second-pass-log|ไม่มี|ชื่อไฟล์|ไฟล์สถิติรอบสอง|ใช้กับสามรอบ
+two-pass-input two-pass-output two-pass-width two-pass-height|ไม่มี|แล้วแต่ตัว|ไฟล์ภาพย่อสำหรับสามรอบ|ใช้กับสามรอบเท่านั้น
+monochrome|ปิด|เปิด ปิด|เก็บเฉพาะความสว่าง|หนังขาวดำ ประหยัดขึ้นเล็กน้อย
+
+# เกรน
+denoise-noise-level|0|0 ถึง 50|วัดเกรนแล้วสร้างใหม่ตอนเล่น|แบบเดียวกับ film-grain ของ SVT-AV1
+denoise-block-size|32|เลข|ขนาดบล็อกตอนวัดเกรน|
+enable-dnl-denoising|1|0 1|ลบเกรนจริงก่อนเข้ารหัสด้วย|0 เก็บรายละเอียดไว้
+film-grain-table|ไม่มี|ชื่อไฟล์|ใช้ตารางเกรนที่เตรียมไว้|
+film-grain-test|0|0 ถึง 16|เกรนตัวอย่างสำเร็จรูป|ไว้ทดสอบ
+noise-sensitivity|0|เลข|ลด noise ก่อนเข้ารหัส|โหมดสดเท่านั้น
+
+# กระจายบิต
+aq-mode|0|0 1 2 3|กระจาย QP 1 ตามความแปรปรวน 2 ความซับซ้อน 3 หมุนรอบ|ดูด้วยตาใช้ 1 ได้
+deltaq-mode|1|0 ถึง 6|กระจาย QP แบบละเอียด 1 เน้นคะแนน 3 เฟรมหลักสวย 5 วิดีโอ HDR|5 ใช้กับ HDR
+deltaq-strength|100|เปอร์เซ็นต์|ความแรงของ deltaq-mode 4 กับ 6|
+delta-lf-mode|0|0 1|ปรับการลดขอบบล็อกตาม QP ที่ต่างกัน|ใช้คู่ deltaq-mode
+enable-tpl-model|1|0 1|ให้บิตบล็อกที่ถูกอ้างต่อ เหมือน mbtree|เปิดไว้
+enable-chroma-deltaq|0|0 1|ปรับ QP ของสีแยก|ช่วยสีสดที่บิตเรตต่ำ
+enable-rate-guide-deltaq|0|0 1|กระจายบิตตามไฟล์ที่ให้มา|ต้องใช้ deltaq-mode 3
+rate-distribution-info|ไม่มี|ชื่อไฟล์|ไฟล์ของตัวบน|
+frame-boost|0|0 1|เพิ่มคุณภาพเป็นระยะ|
+enable-qm|0|0 1|ใช้ตาราง quant|1 ช่วยเก็บรายละเอียดที่ตาเห็น
+qm-min|5|0 ถึง 15|ความแบนต่ำสุดของตาราง|
+qm-max|9|0 ถึง 15|ความแบนสูงสุดของตาราง|
+quant-b-adapt|0|0 1|ปัดค่าแบบปรับตามบล็อก|
+disable-trellis-quant|3|0 1 2 3|ปิดการปรับการปัดค่าในขั้นไหน|0 บีบดีสุดและช้าสุด
+use-fixed-qp-offsets|0|0 1 2|ใช้ส่วนต่าง QP ตายตัวของแต่ละชั้น|ใช้กับการทดลอง
+fixed-qp-offsets|ไม่มี|เลข 5 ตัว|ส่วนต่างของแต่ละชั้น|ใช้คู่ตัวบน
+sb-qp-sweep|0|0 1|ลอง QP หลายค่าต่อบล็อก|ช้ามาก
+min-q|0|0 ถึง 63|คุณภาพดีสุดที่ใช้ได้|
+max-q|63|0 ถึง 63|คุณภาพแย่สุดที่ใช้ได้|
+force-max-q|0|0 1|บังคับใช้ QP สูงสุดในโหมด vbr|ไว้ทดสอบ
+
+# บิตเรต
+undershoot-pct|25|0 ถึง 100|ต่ำกว่าเป้าได้กี่เปอร์เซ็นต์|
+overshoot-pct|25|0 ถึง 100|เกินเป้าได้กี่เปอร์เซ็นต์|
+buf-sz|6000|ms|ขนาดบัฟเฟอร์|
+buf-initial-sz|4000|ms|บัฟเฟอร์ตอนเริ่ม|
+buf-optimal-sz|5000|ms|บัฟเฟอร์ที่พยายามรักษา|
+bias-pct|50|0 ถึง 100|เอนไปทางคงที่หรือแปรผัน|100 คือแปรผันเต็มที่
+minsection-pct|0|เปอร์เซ็นต์|บิตเรตต่ำสุดของ GOP|
+maxsection-pct|2000|เปอร์เซ็นต์|บิตเรตสูงสุดของ GOP|
+max-intra-rate|0|เปอร์เซ็นต์|เพดานขนาดเฟรมหลัก|โหมด cbr
+max-inter-rate|0|เปอร์เซ็นต์|เพดานขนาดเฟรม P|โหมด cbr
+gf-cbr-boost|0|เปอร์เซ็นต์|เพิ่มบิตให้เฟรมอ้างอิงหลัก|โหมด cbr
+vbr-corpus-complexity-lap|0|0 ถึง 10000|ความซับซ้อนเฉลี่ยของคลัง|ให้หลายไฟล์คุณภาพใกล้กัน
+min-cr|0|เลข|อัตราบีบต่ำสุดที่ต้องได้|
+drop-frame|0|เปอร์เซ็นต์|ยอมทิ้งเฟรมเมื่อบัฟเฟอร์ต่ำ|ห้ามใช้กับหนัง
+
+# โครงเฟรม
+lag-in-frames|35|0 ถึง 48|จำนวนเฟรมที่มองล่วงหน้า|48 บีบดีสุด กินแรม
+kf-max-dist|9999|เฟรม|ระยะไกลสุดระหว่างเฟรมหลัก|ราว 10 วินาที
+kf-min-dist|0|เฟรม|ระยะใกล้สุดระหว่างเฟรมหลัก|
+disable-kf|ปิด|เปิด ปิด|ไม่วางเฟรมหลักเอง|
+enable-fwd-kf|0|0 1|เฟรมหลักแบบอ้างไปข้างหน้า|บีบดีขึ้น กระโดดหาตำแหน่งยากขึ้น
+fwd-kf-dist|-1|เฟรม|ระยะของเฟรมหลักแบบนั้น|
+enable-keyframe-filtering|1|0 1 2|รวมหลายเฟรมเข้าเฟรมหลัก|0 เฟรมหลักคมขึ้น · 2 เครื่องเล่นอาจกระโดดเพี้ยน
+auto-alt-ref|1|0 1|ใช้เฟรมอ้างอิงซ่อนอัตโนมัติ|เปิดไว้
+arnr-maxframes|7|0 ถึง 15|รวมกี่เฟรมเป็นเฟรมอ้างอิงซ่อน|0 คมขึ้น ไฟล์ใหญ่ขึ้น
+arnr-strength|5|0 ถึง 6|ความแรงของการรวมเฟรม|ลดเหลือ 1 ถึง 2 เก็บเกรน
+enable-overlay|1|0 1|เฟรมซ้อนแก้เฟรมอ้างอิงซ่อน|
+min-gf-interval|0 อัตโนมัติ|เฟรม|ระยะใกล้สุดของเฟรมอ้างอิงหลัก|
+max-gf-interval|0 อัตโนมัติ|เฟรม|ระยะไกลสุดของเฟรมอ้างอิงหลัก|
+gf-min-pyr-height|0|0 ถึง 5|จำนวนชั้นต่ำสุดของกลุ่มเฟรม|
+gf-max-pyr-height|5|0 ถึง 5|จำนวนชั้นสูงสุดของกลุ่มเฟรม|ลดลงภาพสม่ำเสมอขึ้น
+kf-max-pyr-height|-1|-1 ถึง 5|จำนวนชั้นของกลุ่มแรกหลังเฟรมหลัก|
+max-reference-frames|7|3 ถึง 7|จำนวนเฟรมอ้างอิง|ลดลงเร็วขึ้น
+reduced-reference-set|0|0 1|ใช้ชุดเฟรมอ้างอิงแบบย่อ|เร็วขึ้น บีบแย่ลง
+sframe-dist sframe-mode|ปิด|แล้วแต่ตัว|เฟรมสลับสตรีม|สตรีมหลายบิตเรตเท่านั้น
+
+# บล็อกและการแปลง
+sb-size|dynamic|dynamic 64 128|ขนาดบล็อกใหญ่สุด|64 ใช้เธรดได้ดีขึ้น
+min-partition-size|4|4 ถึง 128|ขนาดบล็อกเล็กสุด|เพิ่มแล้วเร็วขึ้น รายละเอียดเสีย
+max-partition-size|128|4 ถึง 128|ขนาดบล็อกใหญ่สุดที่ลอง|
+enable-rect-partitions|1|0 1|แบ่งบล็อกสี่เหลี่ยมผืนผ้า|เปิดไว้
+enable-ab-partitions|1|0 1|แบ่งบล็อกแบบสามส่วนไม่เท่า|เปิดไว้
+enable-1to4-partitions|1|0 1|แบ่งบล็อกแบบ 1 ต่อ 4|เปิดไว้
+enable-tx64|1|0 1|แปลงบล็อก 64|ปิดแล้วเก็บเกรนดีขึ้น
+enable-rect-tx|1|0 1|แปลงบล็อกสี่เหลี่ยมผืนผ้า|เปิดไว้
+enable-flip-idtx|1|0 1|ชนิดการแปลงเพิ่มเติม|เปิดไว้
+enable-tx-size-search|1|0 1|หาขนาดการแปลงที่ดีสุด|เปิดไว้
+reduced-tx-type-set|0|0 1|ใช้ชนิดการแปลงแบบย่อ|เร็วขึ้น
+use-intra-dct-only|0|0 1|intra ใช้ DCT อย่างเดียว|
+use-inter-dct-only|0|0 1|inter ใช้ DCT อย่างเดียว|
+use-intra-default-tx-only|0|0 1|intra ใช้การแปลงตั้งต้นอย่างเดียว|
+
+# การทำนายในเฟรม
+enable-intra-edge-filter|1|0 1|เกลี่ยขอบก่อนทำนาย|
+enable-filter-intra|1|0 1|ทำนายแบบกรองซ้ำ|
+enable-smooth-intra|1|0 1|ทำนายแบบไล่เรียบ|
+enable-paeth-intra|1|0 1|ทำนายแบบ Paeth|
+enable-cfl-intra|1|0 1|ทำนายสีจากความสว่าง|ช่วยสีมาก เปิดไว้
+enable-directional-intra|1|0 1|ทำนายตามทิศ|
+enable-diagonal-intra|1|0 1|ทำนายทิศเฉียง|
+enable-angle-delta|1|0 1|ปรับมุมทิศละเอียด|
+enable-palette|1|0 1|จำชุดสีของบล็อก|ภาพหน้าจอเท่านั้น
+enable-intrabc|1|0 1|คัดลอกบล็อกในเฟรมเดียวกัน|ภาพหน้าจอเท่านั้น
+auto-intra-tools-off|0|0 1|ปิดเครื่องมือ intra บางตัวเอง|โหมดภาพนิ่ง
+screen-detection-mode|1|1 2|วิธีตรวจว่าเป็นภาพหน้าจอ|
+
+# การทำนายข้ามเฟรม
+enable-dual-filter|1|0 1|ตัวกรองคนละแบบแนวตั้งแนวนอน|
+enable-order-hint|1|0 1|บอกลำดับเฟรม|ปิดแล้วเครื่องมืออื่นปิดตามหลายตัว
+enable-ref-frame-mvs|1|0 1|ใช้การเคลื่อนไหวของเฟรมอื่นช่วย|
+enable-global-motion|1|0 1|การเคลื่อนไหวทั้งภาพ เช่นแพนกล้อง|
+enable-warped-motion|1|0 1|การเคลื่อนไหวแบบบิด|
+enable-obmc|1|0 1|เกลี่ยรอยต่อการเคลื่อนไหว|
+enable-dist-wtd-comp|1|0 1|รวมสองเฟรมตามระยะเวลา|
+enable-masked-comp|1|0 1|รวมสองเฟรมแบบมีหน้ากาก|
+enable-onesided-comp|1|0 1|รวมสองเฟรมจากฝั่งเดียวกัน|
+enable-interintra-comp|1|0 1|รวม inter กับ intra|
+enable-smooth-interintra|1|0 1|รวมแบบไล่เรียบ|
+enable-diff-wtd-comp|1|0 1|รวมตามส่วนต่างของจุด|
+enable-interinter-wedge|1|0 1|รวมสองเฟรมแบบตัดเฉียง|
+enable-interintra-wedge|1|0 1|รวม inter กับ intra แบบตัดเฉียง|
+static-thresh|0|เลข|เปลี่ยนน้อยกว่านี้ถือว่านิ่ง|
+
+# ตัวกรองหลังเข้ารหัส
+enable-cdef|1|0 1 2 3|ลดรอยรอบเส้น|0 คมขึ้นแต่เห็นรอย
+enable-restoration|1|0 1|กู้รายละเอียดหลังกรอง|ปิดเมื่อภาพนุ่มเกิน
+loopfilter-control|1|0 1 2 3|ลดขอบบล็อกกับเฟรมไหนบ้าง|
+
+# เปลี่ยนขนาดระหว่างทาง
+superres-mode|0|0 ถึง 4|เข้ารหัสแคบลงแล้วให้เครื่องเล่นขยาย|บิตเรตต่ำมากเท่านั้น
+superres-denominator superres-kf-denominator|8|8 ถึง 16|ย่อเท่าไหร่|
+superres-qthresh superres-kf-qthresh|63|1 ถึง 63|QP เกินเท่าไหร่ถึงย่อ|
+resize-mode|0|0 ถึง 3|เปลี่ยนขนาดเฟรมระหว่างทาง|สตรีมเท่านั้น
+resize-denominator resize-kf-denominator|8|8 ถึง 16|ย่อเท่าไหร่|
+
+# เธรดและการถอด
+threads|0|จำนวน|จำนวนเธรด|
+row-mt|1|0 1|ทำหลายแถวพร้อมกัน|เปิดไว้
+fp-mt|0|0 1|ทำหลายเฟรมพร้อมกัน|
+tile-columns|0|0 ถึง 6 เป็นเลขยกกำลังสอง|แบ่งภาพแนวตั้ง|4K ใช้ 1
+tile-rows|0|0 ถึง 6 เป็นเลขยกกำลังสอง|แบ่งภาพแนวนอน|
+auto-tiles|0|0 1|เลือกการแบ่งให้เอง|
+tile-width tile-height|ไม่ตั้ง|รายการเลข|กำหนดขนาดช่องเอง|
+num-tile-groups|1|เลข|จำนวนกลุ่มช่อง|
+mtu-size|0|ไบต์|ขนาดกลุ่มช่องสูงสุด|ส่งผ่านเครือข่าย
+frame-parallel|0|0 1|ให้ถอดหลายเฟรมพร้อมกันได้|บีบแย่ลง
+error-resilient global-error-resilient|0|0 1|ทนข้อมูลหาย|สตรีมเท่านั้น
+enable-low-complexity-decode|0|0 1|ทำให้ถอดง่ายขึ้น|อุปกรณ์พกพา
+cdf-update-mode|1|0 1 2|อัปเดตตารางความน่าจะเป็นทุกเฟรมไหม|
+coeff-cost-upd-freq mode-cost-upd-freq mv-cost-upd-freq dv-cost-upd-freq|0|0 ถึง 3|คิดต้นทุนบิตใหม่บ่อยแค่ไหน|มากขึ้นเร็วขึ้น
+
+# ป้ายสีและมาตรฐาน
+color-primaries|ไม่ระบุ|bt709 bt2020 และอื่น ๆ|แม่สี|
+transfer-characteristics|ไม่ระบุ|bt709 smpte2084 hlg และอื่น ๆ|เส้นโค้งความสว่าง|
+matrix-coefficients|ไม่ระบุ|bt709 bt2020ncl และอื่น ๆ|สูตรแปลงสี|
+chroma-sample-position|unknown|unknown vertical colocated|ตำแหน่งจุดสี|
+stereo-mode|mono|mono left-right และอื่น ๆ|ป้ายหนังสามมิติ|
+timing-info|unspecified|unspecified constant model|ใส่เวลาเฟรมในสตรีม|
+target-seq-level-idx|31|เลขระดับ|ระดับที่ตัวถอดต้องรองรับ|
+strict-level-conformance|0|0 1|หยุดเมื่อทำให้ตรงระดับไม่ได้|
+set-tier-mask|0|เลข|เลือก tier สูง|
+annexb|0|0 1|รูปแบบสตรีม|
+full-still-picture-hdr|ปิด|เปิด ปิด|หัวเต็มสำหรับภาพนิ่ง|
+force-video-mode|0|0 1|เฟรมเดียวก็ถือเป็นวิดีโอ|
+large-scale-tile|0|0 1|โหมดช่องขนาดใหญ่|งานเฉพาะทาง
+validate-hbd-input|1|0 1|ตรวจว่าค่าภาพเข้าอยู่ในช่วงบิต|
+use-16bit-internal|ปิด|เปิด ปิด|บังคับคำนวณ 16 บิต|ไว้ไล่ปัญหา
+
+# ไฟล์และการทำงานของ aomenc
+output nv12 yv12 i420 i422 i444 codec limit skip cfg fps webm ivf obu input-bit-depth input-chroma-subsampling-x input-chroma-subsampling-y width height forced_max_frame_width forced_max_frame_height timebase|ตามไฟล์|แล้วแต่ตัว|เรื่องไฟล์เข้าออก|ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้
+debug quiet verbose psnr test-decode q-hist rate-hist disable-warnings disable-warning-prompt vmaf-model-path partition-info-path|แล้วแต่ตัว|แล้วแต่ตัว|การรายงานผลและทดสอบ|ไม่ใช้กับงานปกติ

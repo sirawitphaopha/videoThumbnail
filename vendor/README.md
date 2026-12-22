@@ -270,5 +270,15 @@
 | `av1an-e74c3e23f0.zip` | https://github.com/rust-av/Av1an | `e74c3e23f09a696107345876ba256edecd34ab23` | 7,196,755 ไบต์ | `dad7c99d170b1d19ad4957f085bf017f2fceef906a8cfe896ba8a21c984f8683` |
 | `handbrake-40e20a4066.zip` | https://github.com/HandBrake/HandBrake | `40e20a406680ebbe7deff01bfffd87a442ef27e2` | 14,438,844 ไบต์ | `fdee25923cf55e8f1a0e071c166942b7979d6bdd786d40f19a12abf0bf2174d7` |
 | `shutter-encoder-40d376979a.zip` | https://github.com/paulpacifico/shutter-encoder | `40d376979a8590cfb31578ea950a46ca07e7c096` | 21,902,343 ไบต์ | `d86a6ceb99e787804cd33de3b9b56fddf1e3783e0e9253daecf1c5a776a963b6` |
+| `x264-0480cb05fa.zip` | https://code.videolan.org/videolan/x264 | `0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee` | 1,227,810 ไบต์ | `6c3e20611a983ba4e51d0b2fe135a8243a8879d529a1809244588a7b7cd283c0` |
+| `svt-av1-e3d63405f9.zip` | https://gitlab.com/AOMediaCodec/SVT-AV1 | `e3d63405f9ba8219913a7276c2c47d10e5d022fe` | 12,044,518 ไบต์ | `27e2566892d92cfd5de658d26dea5c84a755d127951616bdfb6a01611afc090d` |
+| `rav1e-31435de9d7.zip` | https://github.com/xiph/rav1e | `31435de9d76fddd38f6dcc31d4014574cebb2092` | 3,218,970 ไบต์ | `d0b7ec4559527492a8513bb663d2301b4cbaa371f0c0047fa66e0525c0a16ea8` |
+| `vvenc-3f5cf333ac.zip` | https://github.com/fraunhoferhhi/vvenc | `3f5cf333acc67265447b15a5a907c238063155e8` | 3,853,247 ไบต์ | `1ac7bcff31713ac9df65ae54f7c52328e122ff14e886cf57855707f323682581` |
+| `nvenc-b724a6d627.zip` | https://github.com/rigaya/NVEnc | `b724a6d627d28247ec5dec0a32e8b76b622d61dc` | 18,604,766 ไบต์ | `5fa23956468f9d050bbddeb4cdc13e9e133834f31301dab682c8e7008edf1771` |
+| `qsvenc-4df54a9cc5.zip` | https://github.com/rigaya/QSVEnc | `4df54a9cc5a157aa1ff97587484ca4f9bb51b054` | 18,045,119 ไบต์ | `f413c51e5b35c670d7d065bf9075ca1d4fe76eae6219d65c67bc7a90928a6c94` |
+| `vceenc-2537e49b58.zip` | https://github.com/rigaya/VCEEnc | `2537e49b58e43b46cb1da380efc8d5978e9f0ba7` | 17,678,485 ไบต์ | `2290d18fac2fb1cb4b4e555942609b0d9490cedbbf7638bbf03d073e281130ba` |
+| `x265-b81f650e21.zip` | https://bitbucket.org/multicoreware/x265_git | `b81f650e21e8aacbe6a9ad04ce14aefc05b932c0` | 2,289,619 ไบต์ | `2a719e3e05e7b91565c84f851aa066f4828ed4b816f46b5d2162feb5662f8421` |
+| `aom-94e691415d.zip` (ข้างในเป็น .tar.gz ขนาดกับค่า SHA-256 เป็นของไฟล์ข้างใน) | https://aomedia.googlesource.com/aom | `94e691415d6bf1168516c933fd020c0da5968346` | 7,498,937 ไบต์ | `e2b72019c02ff1720ff49e9a44ec1ff9313b7752f248d9fb675c2f2ddba182bf` |
 
+- ตัวเข้ารหัสต้นทาง 9 ตัว (x264 ถึง aom) โหลดเพิ่มวันเดียวกัน (BUGS ข้อ 989) ใช้อ่านรายชื่อค่ากับความหมาย ไม่คอมไพล์
 - สัญญา MeGUI Av1an Shutter Encoder VSGUI เป็น GPL-3.0 · StaxRip เป็น MIT · HandBrake ส่วนใหญ่ GPLv2 · สคริปต์ของ Hybrid GitHub อ่านสัญญาไม่ออก ต้องดูทีละไฟล์ก่อนยกโค้ดมาใช้

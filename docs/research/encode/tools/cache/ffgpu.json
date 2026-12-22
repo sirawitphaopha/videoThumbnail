@@ -1,0 +1,820 @@
+{
+ "hevc_nvenc": {
+  "preset": {
+   "v": "medium",
+   "ok": true
+  },
+  "tune": {
+   "v": "uhq",
+   "ok": false,
+   "m": "[hevc_nvenc ] InitializeEncoder failed: invalid param (8): Ultra High Quality Tuning Info is not supported on this architecture.\r | [vost#0:0/hevc_nvenc ] [enc:hevc_nvenc"
+  },
+  "profile": {
+   "v": "main10",
+   "ok": true,
+   "m": "Please use -profile:a or -profile:v, -profile is ambiguous\r"
+  },
+  "level": {
+   "v": "1",
+   "ok": false,
+   "m": "[hevc_nvenc ] InitializeEncoder failed: invalid param (8): Invalid Level.\r | [vost#0:0/hevc_nvenc ] [enc:hevc_nvenc ] Error while opening encoder - maybe incorrect parame"
+  },
+  "tier": {
+   "v": "high",
+   "ok": true
+  },
+  "rc": {
+   "v": "vbr",
+   "ok": true
+  },
+  "rc-lookahead": {
+   "v": "1",
+   "ok": true
+  },
+  "surfaces": {
+   "v": "8",
+   "ok": true
+  },
+  "gpu": {
+   "v": "any",
+   "ok": true
+  },
+  "rgb_mode": {
+   "v": "yuv444",
+   "ok": true
+  },
+  "delay": {
+   "v": "1",
+   "ok": true
+  },
+  "no-scenecut": {
+   "v": "1",
+   "ok": true
+  },
+  "forced-idr": {
+   "v": "1",
+   "ok": true
+  },
+  "b_adapt": {
+   "v": "1",
+   "ok": true
+  },
+  "spatial-aq": {
+   "v": "1",
+   "ok": true
+  },
+  "temporal-aq": {
+   "v": "1",
+   "ok": false,
+   "m": "[hevc_nvenc ] Temporal AQ not supported\r | [hevc_nvenc ] No capable devices found\r"
+  },
+  "zerolatency": {
+   "v": "1",
+   "ok": true
+  },
+  "nonref_p": {
+   "v": "1",
+   "ok": true
+  },
+  "strict_gop": {
+   "v": "1",
+   "ok": true
+  },
+  "aq-strength": {
+   "v": "1",
+   "ok": true
+  },
+  "cq": {
+   "v": "1",
+   "ok": true
+  },
+  "aud": {
+   "v": "1",
+   "ok": true
+  },
+  "bluray-compat": {
+   "v": "1",
+   "ok": true
+  },
+  "init_qpP": {
+   "v": "1",
+   "ok": true
+  },
+  "init_qpB": {
+   "v": "1",
+   "ok": true
+  },
+  "init_qpI": {
+   "v": "1",
+   "ok": true
+  },
+  "qp": {
+   "v": "1",
+   "ok": true
+  },
+  "qp_cb_offset": {
+   "v": "1",
+   "ok": true
+  },
+  "qp_cr_offset": {
+   "v": "1",
+   "ok": true
+  },
+  "qmin": {
+   "v": "1",
+   "ok": true
+  },
+  "qmax": {
+   "v": "1",
+   "ok": true
+  },
+  "weighted_pred": {
+   "v": "1",
+   "ok": true,
+   "m": "[hevc_nvenc ] Split encoding not supported with weighted prediction enabled.\r"
+  },
+  "b_ref_mode": {
+   "v": "each",
+   "ok": false,
+   "m": "[hevc_nvenc ] Each B frame reference mode is not supported\r | [hevc_nvenc ] No capable devices found\r"
+  },
+  "a53cc": {
+   "v": "1",
+   "ok": true
+  },
+  "s12m_tc": {
+   "v": "1",
+   "ok": true
+  },
+  "dpb_size": {
+   "v": "1",
+   "ok": true
+  },
+  "multipass": {
+   "v": "qres",
+   "ok": true
+  },
+  "highbitdepth": {
+   "v": "1",
+   "ok": true
+  },
+  "ldkfs": {
+   "v": "1",
+   "ok": true
+  },
+  "extra_sei": {
+   "v": "1",
+   "ok": true
+  },
+  "udu_sei": {
+   "v": "1",
+   "ok": true
+  },
+  "intra-refresh": {
+   "v": "1",
+   "ok": true
+  },
+  "single-slice-intra-refresh": {
+   "v": "1",
+   "ok": true
+  },
+  "max_slice_size": {
+   "v": "1",
+   "ok": false,
+   "m": "[hevc_nvenc ] InitializeEncoder failed: invalid param (8): Invalid Slice Mode. Byte based slice encoding is not supported.\r | [vost#0:0/hevc_nvenc ] [enc:hevc_nvenc ] Err"
+  },
+  "constrained-encoding": {
+   "v": "1",
+   "ok": true
+  },
+  "cbr_padding": {
+   "v": "1",
+   "ok": true
+  },
+  "tf_level": {
+   "v": "4",
+   "ok": false,
+   "m": "[hevc_nvenc ] Temporal filtering not supported by the device\r | [hevc_nvenc ] No capable devices found\r"
+  },
+  "lookahead_level": {
+   "v": "0",
+   "ok": true
+  },
+  "unidir_b": {
+   "v": "1",
+   "ok": false,
+   "m": "[hevc_nvenc ] Unidirectional B-Frames not supported by the device\r | [hevc_nvenc ] No capable devices found\r"
+  },
+  "split_encode_mode": {
+   "v": "auto",
+   "ok": true
+  }
+ },
+ "h264_nvenc": {
+  "preset": {
+   "v": "medium",
+   "ok": true
+  },
+  "tune": {
+   "v": "ll",
+   "ok": true
+  },
+  "profile": {
+   "v": "main",
+   "ok": true,
+   "m": "Please use -profile:a or -profile:v, -profile is ambiguous\r"
+  },
+  "level": {
+   "v": "1",
+   "ok": false,
+   "m": "[h264_nvenc ] InitializeEncoder failed: invalid param (8): Invalid Level.\r | [vost#0:0/h264_nvenc ] [enc:h264_nvenc ] Error while opening encoder - maybe incorrect parame"
+  },
+  "rc": {
+   "v": "vbr",
+   "ok": true
+  },
+  "rc-lookahead": {
+   "v": "1",
+   "ok": true
+  },
+  "surfaces": {
+   "v": "8",
+   "ok": true,
+   "m": "[h264_nvenc ] Defined b-frame requires more surfaces, increasing used surfaces 8 -> 16\r"
+  },
+  "gpu": {
+   "v": "any",
+   "ok": true
+  },
+  "rgb_mode": {
+   "v": "yuv444",
+   "ok": true
+  },
+  "delay": {
+   "v": "1",
+   "ok": true
+  },
+  "no-scenecut": {
+   "v": "1",
+   "ok": true
+  },
+  "forced-idr": {
+   "v": "1",
+   "ok": true
+  },
+  "b_adapt": {
+   "v": "1",
+   "ok": true
+  },
+  "spatial-aq": {
+   "v": "1",
+   "ok": true
+  },
+  "temporal-aq": {
+   "v": "1",
+   "ok": true
+  },
+  "zerolatency": {
+   "v": "1",
+   "ok": false,
+   "m": "[h264_nvenc ] Failed locking bitstream buffer: invalid param (8): \r | [vost#0:0/h264_nvenc ] [enc:h264_nvenc ] video encoding failed\r"
+  },
+  "nonref_p": {
+   "v": "1",
+   "ok": true
+  },
+  "strict_gop": {
+   "v": "1",
+   "ok": true
+  },
+  "aq-strength": {
+   "v": "1",
+   "ok": true
+  },
+  "cq": {
+   "v": "1",
+   "ok": true
+  },
+  "aud": {
+   "v": "1",
+   "ok": true
+  },
+  "bluray-compat": {
+   "v": "1",
+   "ok": true
+  },
+  "init_qpP": {
+   "v": "1",
+   "ok": true
+  },
+  "init_qpB": {
+   "v": "1",
+   "ok": true
+  },
+  "init_qpI": {
+   "v": "1",
+   "ok": true
+  },
+  "qp": {
+   "v": "1",
+   "ok": true
+  },
+  "qp_cb_offset": {
+   "v": "1",
+   "ok": true
+  },
+  "qp_cr_offset": {
+   "v": "1",
+   "ok": true
+  },
+  "qmin": {
+   "v": "1",
+   "ok": true
+  },
+  "qmax": {
+   "v": "1",
+   "ok": true
+  },
+  "weighted_pred": {
+   "v": "1",
+   "ok": false,
+   "m": "[h264_nvenc ] InitializeEncoder failed: invalid param (8): Weighted Prediction not supported with B-frames.\r | [vost#0:0/h264_nvenc ] [enc:h264_nvenc ] Error while openin"
+  },
+  "coder": {
+   "v": "auto",
+   "ok": true
+  },
+  "b_ref_mode": {
+   "v": "each",
+   "ok": true
+  },
+  "a53cc": {
+   "v": "1",
+   "ok": true
+  },
+  "s12m_tc": {
+   "v": "1",
+   "ok": true
+  },
+  "dpb_size": {
+   "v": "1",
+   "ok": false,
+   "m": "[h264_nvenc ] InitializeEncoder failed: invalid param (8): DPB size should be greater than or equal to 3 for B as reference.\r | [vost#0:0/h264_nvenc ] [enc:h264_nvenc ] E"
+  },
+  "multipass": {
+   "v": "qres",
+   "ok": true
+  },
+  "highbitdepth": {
+   "v": "1",
+   "ok": false,
+   "m": "[h264_nvenc ] 10 bit encode not supported\r | [h264_nvenc ] No capable devices found\r"
+  },
+  "ldkfs": {
+   "v": "1",
+   "ok": true
+  },
+  "extra_sei": {
+   "v": "1",
+   "ok": true
+  },
+  "udu_sei": {
+   "v": "1",
+   "ok": true
+  },
+  "intra-refresh": {
+   "v": "1",
+   "ok": true
+  },
+  "single-slice-intra-refresh": {
+   "v": "1",
+   "ok": true
+  },
+  "max_slice_size": {
+   "v": "1",
+   "ok": false,
+   "m": "[h264_nvenc ] InitializeEncoder failed: invalid param (8): Invalid Slice Mode. Byte based slice encoding is not supported.\r | [vost#0:0/h264_nvenc ] [enc:h264_nvenc ] Err"
+  },
+  "constrained-encoding": {
+   "v": "1",
+   "ok": true
+  },
+  "cbr_padding": {
+   "v": "1",
+   "ok": true
+  },
+  "tf_level": {
+   "v": "4",
+   "ok": false,
+   "m": "[h264_nvenc ] Temporal filtering not supported by the device\r | [h264_nvenc ] No capable devices found\r"
+  },
+  "lookahead_level": {
+   "v": "0",
+   "ok": true
+  }
+ },
+ "hevc_amf": {
+  "usage": {
+   "v": "ultralowlatency",
+   "ok": true
+  },
+  "bitdepth": {
+   "v": "10",
+   "ok": false,
+   "m": "[hevc_amf ] encoder->Init() failed with error 14\r | [vost#0:0/hevc_amf ] [enc:hevc_amf ] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, "
+  },
+  "profile": {
+   "v": "main10",
+   "ok": true,
+   "m": "Please use -profile:a or -profile:v, -profile is ambiguous\r | [hevc_amf ] The video profile and bit depth did not match, but this has been corrected\r"
+  },
+  "profile_tier": {
+   "v": "high",
+   "ok": true
+  },
+  "level": {
+   "v": "1.0",
+   "ok": true
+  },
+  "quality": {
+   "v": "balanced",
+   "ok": true
+  },
+  "preset": {
+   "v": "balanced",
+   "ok": true
+  },
+  "latency": {
+   "v": "1",
+   "ok": true
+  },
+  "rc": {
+   "v": "cbr",
+   "ok": true
+  },
+  "qvbr_quality_level": {
+   "v": "1",
+   "ok": true
+  },
+  "header_insertion_mode": {
+   "v": "gop",
+   "ok": true
+  },
+  "async_depth": {
+   "v": "1",
+   "ok": true
+  },
+  "high_motion_quality_boost_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "gops_per_idr": {
+   "v": "1",
+   "ok": true
+  },
+  "preencode": {
+   "v": "1",
+   "ok": true
+  },
+  "vbaq": {
+   "v": "1",
+   "ok": true
+  },
+  "enforce_hrd": {
+   "v": "1",
+   "ok": true
+  },
+  "filler_data": {
+   "v": "1",
+   "ok": true
+  },
+  "max_au_size": {
+   "v": "1",
+   "ok": true
+  },
+  "min_qp_i": {
+   "v": "1",
+   "ok": true,
+   "m": "[hevc_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "max_qp_i": {
+   "v": "1",
+   "ok": true,
+   "m": "[hevc_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "min_qp_p": {
+   "v": "1",
+   "ok": true,
+   "m": "[hevc_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "max_qp_p": {
+   "v": "1",
+   "ok": true,
+   "m": "[hevc_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "qp_p": {
+   "v": "1",
+   "ok": true,
+   "m": "[hevc_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "qp_i": {
+   "v": "1",
+   "ok": true,
+   "m": "[hevc_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "skip_frame": {
+   "v": "1",
+   "ok": true
+  },
+  "me_half_pel": {
+   "v": "1",
+   "ok": true
+  },
+  "me_quarter_pel": {
+   "v": "1",
+   "ok": true
+  },
+  "forced_idr": {
+   "v": "1",
+   "ok": true
+  },
+  "qp_stats": {
+   "v": "1",
+   "ok": true
+  },
+  "aud": {
+   "v": "1",
+   "ok": true
+  },
+  "smart_access_video": {
+   "v": "1",
+   "ok": false,
+   "m": "[hevc_amf ] The Smart Access Video is not supported by AMF.\r | [vost#0:0/hevc_amf ] [enc:hevc_amf ] Error while opening encoder - maybe incorrect parameters such as bit_r"
+  },
+  "preanalysis": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_activity_type": {
+   "v": "yuv",
+   "ok": true
+  },
+  "pa_scene_change_detection_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_scene_change_detection_sensitivity": {
+   "v": "medium",
+   "ok": true
+  },
+  "pa_static_scene_detection_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_static_scene_detection_sensitivity": {
+   "v": "medium",
+   "ok": true
+  },
+  "pa_initial_qp_after_scene_change": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_max_qp_before_force_skip": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_caq_strength": {
+   "v": "medium",
+   "ok": true
+  },
+  "pa_frame_sad_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_ltr_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_lookahead_buffer_depth": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_paq_mode": {
+   "v": "caq",
+   "ok": true
+  },
+  "pa_taq_mode": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_high_motion_quality_boost_mode": {
+   "v": "auto",
+   "ok": true
+  }
+ },
+ "h264_amf": {
+  "usage": {
+   "v": "ultralowlatency",
+   "ok": true
+  },
+  "profile": {
+   "v": "high",
+   "ok": true,
+   "m": "Please use -profile:a or -profile:v, -profile is ambiguous\r"
+  },
+  "level": {
+   "v": "1.0",
+   "ok": true
+  },
+  "latency": {
+   "v": "1",
+   "ok": true
+  },
+  "quality": {
+   "v": "speed",
+   "ok": true
+  },
+  "preset": {
+   "v": "speed",
+   "ok": true
+  },
+  "rc": {
+   "v": "cbr",
+   "ok": true
+  },
+  "qvbr_quality_level": {
+   "v": "1",
+   "ok": true
+  },
+  "enforce_hrd": {
+   "v": "1",
+   "ok": true
+  },
+  "filler_data": {
+   "v": "1",
+   "ok": true
+  },
+  "vbaq": {
+   "v": "1",
+   "ok": true
+  },
+  "frame_skipping": {
+   "v": "1",
+   "ok": true
+  },
+  "qp_i": {
+   "v": "1",
+   "ok": true,
+   "m": "[h264_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "qp_p": {
+   "v": "1",
+   "ok": true,
+   "m": "[h264_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "qp_b": {
+   "v": "1",
+   "ok": true,
+   "m": "[h264_amf ] VBAQ is not supported by cqp Rate Control Method, automatically disabled\r"
+  },
+  "preencode": {
+   "v": "1",
+   "ok": true
+  },
+  "max_au_size": {
+   "v": "1",
+   "ok": true
+  },
+  "header_spacing": {
+   "v": "1",
+   "ok": true
+  },
+  "async_depth": {
+   "v": "1",
+   "ok": true
+  },
+  "bf_delta_qp": {
+   "v": "1",
+   "ok": true
+  },
+  "bf_ref": {
+   "v": "1",
+   "ok": true
+  },
+  "bf_ref_delta_qp": {
+   "v": "1",
+   "ok": true
+  },
+  "max_b_frames": {
+   "v": "1",
+   "ok": true,
+   "m": "[h264_amf ] The current GPU in use does not support H.264 B-frame encoding, there will be no B-frame in bitstream.\r"
+  },
+  "bf": {
+   "v": "1",
+   "ok": true,
+   "m": "[h264_amf ] The current GPU in use does not support H.264 B-frame encoding, there will be no B-frame in bitstream.\r"
+  },
+  "intra_refresh_mb": {
+   "v": "1",
+   "ok": true
+  },
+  "coder": {
+   "v": "cavlc",
+   "ok": true
+  },
+  "high_motion_quality_boost_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "me_half_pel": {
+   "v": "1",
+   "ok": true
+  },
+  "me_quarter_pel": {
+   "v": "1",
+   "ok": true
+  },
+  "forced_idr": {
+   "v": "1",
+   "ok": true
+  },
+  "qp_stats": {
+   "v": "1",
+   "ok": true
+  },
+  "aud": {
+   "v": "1",
+   "ok": true
+  },
+  "smart_access_video": {
+   "v": "1",
+   "ok": false,
+   "m": "[h264_amf ] The Smart Access Video is not supported by AMF.\r | [vost#0:0/h264_amf ] [enc:h264_amf ] Error while opening encoder - maybe incorrect parameters such as bit_r"
+  },
+  "preanalysis": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_activity_type": {
+   "v": "yuv",
+   "ok": true
+  },
+  "pa_scene_change_detection_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_scene_change_detection_sensitivity": {
+   "v": "medium",
+   "ok": true
+  },
+  "pa_static_scene_detection_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_static_scene_detection_sensitivity": {
+   "v": "medium",
+   "ok": true
+  },
+  "pa_initial_qp_after_scene_change": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_max_qp_before_force_skip": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_caq_strength": {
+   "v": "medium",
+   "ok": true
+  },
+  "pa_frame_sad_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_ltr_enable": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_lookahead_buffer_depth": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_paq_mode": {
+   "v": "caq",
+   "ok": true
+  },
+  "pa_taq_mode": {
+   "v": "1",
+   "ok": true
+  },
+  "pa_high_motion_quality_boost_mode": {
+   "v": "auto",
+   "ok": true
+  },
+  "pa_adaptive_mini_gop": {
+   "v": "1",
+   "ok": true
+  }
+ }
+}

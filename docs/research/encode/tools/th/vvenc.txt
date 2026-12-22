@@ -1,0 +1,151 @@
+# ค่าหลัก
+preset|medium|faster fast medium slow slower medium_lowDecEnergy|ความเร็วแลกประสิทธิภาพ|medium ก็ช้ากว่า x265 มากแล้ว lowDecEnergy ทำให้ถอดกินไฟน้อยลง
+qp|32|0 ถึง 63 เป็นทศนิยมได้|คุณภาพคงที่ เลขน้อยดีกว่า|ราว 20 ถึง 26 คุณภาพสูง ใช้คู่ qpa
+qpa|1|0 1|กระจายบิตตามที่ตาเห็น|เปิดไว้ ปิดเฉพาะวัดคะแนน PSNR
+bitrate|0 ปิด|เช่น 1.5M|บิตเรตเป้าหมาย|ใช้คู่กับสองรอบ
+maxrate|0 ปิด|เช่น 3M หรือ 1.5x|เพดานบิตเรต|
+passes|1 หรือ 2 ตามโหมด|1 2|ทำกี่รอบ|
+pass|-1|-1 1 2|เลือกรอบ|ffmpeg ใช้ตัวเลือก pass ของตัวเอง
+rcstatsfile|ไม่มี|ชื่อไฟล์|ไฟล์สถิติหลายรอบ|ffmpeg ใช้ passlogfile
+internal-bitdepth|10|8 10|บิตของไฟล์|ใช้ 10
+threads|-1 อัตโนมัติ|จำนวน|จำนวนเธรด|
+mtprofile|-1|-1 ถึง 3|ชุดค่าเธรดสำเร็จรูป|3 ใช้เธรดมากสุด บีบแย่ลงเล็กน้อย
+Profile|auto|auto main_10 main_10_still_picture|ความสามารถของสตรีม|
+Level|auto|1.0 ถึง 6.3|ระดับที่ตัวถอดต้องรองรับ|
+Tier|main|main high|ระดับบิตเรตของ level|
+additional|ไม่มี|ค่า=ค่า เว้นวรรค|ใส่หลายค่าในคำเดียว|
+segment|off|first mid last|บอกว่าเป็นท่อนไหนตอนแบ่งแล้วต่อกัน|ต้องบอกจำนวนเฟรมด้วย
+
+# โครงเฟรม
+refreshtype DecodingRefreshType|cra|none cra idr rpsei cra_cre idr_no_radl|ชนิดเฟรมหลัก|cra บีบดี idr กระโดดหาตำแหน่งสะอาดสุด
+refreshsec|1|วินาที|ระยะเฟรมหลักเป็นวินาที|เก็บไฟล์ใช้ 5 ถึง 10
+intraperiod|0|เฟรม|ระยะเฟรมหลักเป็นเฟรม|
+GOPSize|32|16 32|ขนาดกลุ่มเฟรม|32 บีบดีกว่า
+PicReordering|1|0 1|ให้สลับลำดับเฟรม|0 หน่วงต่ำ บีบแย่ลง
+POC0IDR|-1|-1 0 1|เริ่มที่เฟรมหลักลำดับ 0|
+STA|-1|-1 0 1 2|วางเฟรมหลักตามฉากตัด|เปิดไว้
+MinIntraDistance|-1|เฟรม|ระยะใกล้สุดจากเฟรมหลักก่อน|ใช้คู่ STA
+AddGOP32refPics|แล้วแต่ preset|0 1|ใช้เฟรมอ้างอิงเพิ่มใน GOP 32|
+NumRefPics NumRefPicsSCC|แล้วแต่ preset|เลข|จำนวนเฟรมอ้างอิง|
+IDRRefParamList ReWriteParamSets EnableDecodingParameterSet|แล้วแต่ตัว|0 1|รายละเอียดหัวสตรีม|ReWriteParamSets ใส่หัวซ้ำทุกจุดเริ่มเล่น
+LookAhead|-1|-1 0 1|วิเคราะห์ล่วงหน้าก่อนเข้ารหัส|ใช้กับบิตเรตรอบเดียว
+FirstPassMode|0|0 ถึง 4|ความเร็วของรอบแรก|มากขึ้นเร็ว แม่นน้อยลง
+NumPasses TargetBitrate MaxBitrate PerceptQPA|ดูตัวหลัก|ดูตัวหลัก|ชื่ออีกแบบของ passes bitrate maxrate qpa|
+
+# QP และการกระจายบิต
+RCInitialQP|0 อัตโนมัติ|0 ถึง 63|QP เริ่มต้นของโหมดบิตเรต|
+PerceptQPATempFiltIPic|-1|-1 ถึง 2|ใช้ข้อมูลข้ามเฟรมคิด qpa ของเฟรมหลัก|
+MaxDeltaQP|-2|-2 ถึง 63|QP ในเฟรมต่างกันได้เท่าไหร่|
+IntraQPOffset|แล้วแต่ GOP|เลข|QP ของเฟรมหลักต่างจากฐาน|ลบแล้วเฟรมหลักดีขึ้น
+LambdaFromQpEnable LambdaModifier LambdaModifierI IQPFactor|แล้วแต่ตัว|เลข|น้ำหนักบิตต่อคุณภาพ|สำหรับคนทดลอง
+MaxCuDQPSubdiv MaxCuChromaQpOffsetSubdiv|แล้วแต่ความละเอียด|เลข|ปรับ QP แยกบล็อกได้ละเอียดแค่ไหน|
+CbQpOffset CrQpOffset CbCrQpOffset|0|-12 ถึง 12|QP ของสีต่างจากความสว่าง|ลบให้บิตกับสีมากขึ้น
+CbQpOffsetDualTree CrQpOffsetDualTree CbCrQpOffsetDualTree|0|-12 ถึง 12|แบบเดียวกันของเฟรมหลักที่แยกสีออก|
+SliceChromaQPOffsetPeriodicity SliceCbQpOffsetIntraOrPeriodic SliceCrQpOffsetIntraOrPeriodic|0|เลข|ปรับ QP สีเป็นระยะ|
+QpInValCb QpInValCr QpInValCbCr QpOutValCb QpOutValCr QpOutValCbCr SameCQPTablesForAllChroma|ตารางมาตรฐาน|รายการเลข|ตารางแปลง QP ความสว่างเป็น QP สี|ตั้งใหม่ให้เหมาะ HDR ได้
+LumaLevelToDeltaQPMode|0|-1 0 1|ปรับ QP ตามความสว่าง|ใช้กับ HDR
+GOPQPA|-1|-1 0 1|กระจาย QP ในกลุ่มเฟรม|
+BIM|แล้วแต่ preset|0 1 2|ให้บิตบล็อกที่ถูกอ้างต่อ เหมือน mbtree|เปิดไว้
+CuTreeStrength|แล้วแต่รุ่น|0 ถึง 8|ความแรงเมื่อ BIM เป็น 1|
+CuTreeBlockSize|-1|16 32 -1|ขนาดบล็อกตอนวิเคราะห์|
+
+# กรองข้ามเฟรมและเกรน
+MCTF|2|0 1 2|รวมหลายเฟรมเป็นเฟรมอ้างอิงที่สะอาด|0 เก็บเกรนมากขึ้น ไฟล์ใหญ่ขึ้น
+MCTFSpeed|แล้วแต่ preset|0 ถึง 4|ความเร็วของ MCTF|
+MCTFLevelTilt|-1|เลข|เพิ่มความแรงกับเฟรมชั้นบน|ใหม่กว่าตัวที่แนบ
+MCTFUnitSize MCTFFutureReference MCTFFrame MCTFStrength|แล้วแต่ตัว|เลข|ขนาดบล็อก เฟรมที่กรอง และความแรง|MCTFFrame กับ MCTFStrength ต้องตั้งคู่กัน
+fga|0|0 1 2|วิเคราะห์เกรนให้เครื่องเล่นสร้างใหม่|ยังเป็นของทดลอง
+fgastrength|1.0|0 ถึง 4|ความแรงของเกรนที่สร้าง|ใช้คู่ fga
+FgaMaxTempDepth|0|เลข|วิเคราะห์เกรนจากเฟรมชั้นไหน|ใหม่กว่าตัวที่แนบ
+
+# บล็อก
+CTUSize|128|32 64 128|ขนาดบล็อกใหญ่สุด|64 ใช้เธรดได้ดีกว่า
+MinQTISlice MinQTLumaISlice MinQTNonISlice MinQTChromaISliceInChromaSamples|แล้วแต่ preset|เลข|บล็อกเล็กสุดก่อนแบ่งแบบอื่น|
+MaxMTTDepth MaxMTTDepthI MaxMTTDepthISliceL MaxMTTDepthISliceC|แล้วแต่ preset|เลข|แบ่งบล็อกแบบสองสามส่วนได้ลึกแค่ไหน|มากขึ้นบีบดีขึ้นและช้าลงมาก
+MaxBTLumaISlice MaxBTChromaISlice MaxBTNonISlice MaxTTLumaISlice MaxTTChromaISlice MaxTTNonISlice|แล้วแต่ preset|เลข|ขนาดบล็อกใหญ่สุดที่ยอมแบ่งสองหรือสามส่วน|
+DualITree|1|0 1|แยกการแบ่งบล็อกของสีในเฟรมหลัก|เปิดไว้
+Log2MaxTbSize|6|5 6|ขนาดบล็อกแปลงใหญ่สุด เป็นเลขยกกำลังสอง|5 ช่วยเก็บเกรน
+Log2MinCodingBlockSize|2|2 ขึ้นไป|ขนาดบล็อกเล็กสุด เป็นเลขยกกำลังสอง|
+LCTUFast PBIntraFast FastMrg AMaxBT FastQtBtEnc ContentBasedFastQtbt FEN ECU FDM QtbttExtraFast FastTTSplit FastLocalDualTreeMode FastInferMerge|แล้วแต่ preset|เลข|ทางลัดของการเลือกแบ่งบล็อก|มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset
+
+# การทำนายในเฟรม
+MIP FastMIP|แล้วแต่ preset|0 ถึง 4|ทำนายด้วยตารางสำเร็จ|
+MRL|แล้วแต่ preset|0 1|ใช้ขอบอ้างอิงหลายแถว|
+ISP|แล้วแต่ preset|0 ถึง 3|แบ่งบล็อก intra เป็นแถบ|
+LMChroma|1|0 1|ทำนายสีจากความสว่าง|เปิดไว้
+IBC IBCFastMethod|แล้วแต่ภาพ|0 1 2|คัดลอกบล็อกในเฟรมเดียวกัน|ภาพหน้าจอเท่านั้น
+BDPCM|แล้วแต่ภาพ|0 1 2|เข้ารหัสส่วนต่างต่อจุด|ภาพหน้าจอเท่านั้น
+DisableIntraInInter FastUDIUseMPMEnabled FastIntraTools IntraEstDecBit NumIntraModesFullRD ReduceIntraChromaModesFullRD|แล้วแต่ preset|เลข|ทางลัดของการหาโหมด intra|ปล่อยตาม preset
+
+# การทำนายข้ามเฟรม
+FastSearch FastSearchSCC|แล้วแต่ preset|0 ถึง 4|วิธีค้นหาการเคลื่อนไหว|
+SearchRange BipredSearchRange MinSearchWindow|384 และแล้วแต่ preset|จุดภาพ|รัศมีการค้นหา|
+ASR HadamardME FastHAD ClipForBiPredMEEnabled FastMEAssumingSmootherMVEnabled FastMEForGenBLowDelayEnabled IntegerET FastSubPel ReduceFilterME|แล้วแต่ preset|เลข|รายละเอียดและทางลัดการค้นหา|ปล่อยตาม preset
+MaxNumMergeCand MaxNumAffineMergeCand|แล้วแต่ preset|เลข|จำนวนตัวเลือกยืมการเคลื่อนไหว|มากขึ้นบีบดีขึ้น
+Affine AffineType PROF|แล้วแต่ preset|0 ขึ้นไป|การเคลื่อนไหวแบบหมุนและซูม|
+Geo MaxNumGeoCand|แล้วแต่ preset|เลข|แบ่งบล็อกแนวเฉียง|
+BDOF BIO DMVR|1|0 1|ให้ตัวถอดปรับการเคลื่อนไหวละเอียดขึ้น|เปิดไว้
+SMVD AMVR IMV FastAMVR MMVD MmvdDisNum AllowDisFracMMVD|แล้วแต่ preset|เลข|วิธีเก็บเวกเตอร์การเคลื่อนไหว|FastAMVR ใหม่กว่าตัวที่แนบ
+SbTMVP TMVPMode|1|0 1 2|ใช้การเคลื่อนไหวของเฟรมก่อน|
+CIIP|แล้วแต่ preset|0 ถึง 3|รวม inter กับ intra|
+BCW|แล้วแต่ preset|0 1 2|ถ่วงน้ำหนักสองเฟรม|ช่วยฉากค่อยมืดค่อยสว่าง
+
+# การแปลงและปัดค่า
+MTS MTSImplicit MTSIntraMaxCand|แล้วแต่ preset|เลข|เลือกชนิดการแปลงหลายแบบ|
+SBT|แล้วแต่ preset|0 ถึง 3|แปลงแค่ส่วนของบล็อก|
+LFNST|แล้วแต่ preset|0 1|แปลงซ้ำอีกชั้นของ intra|
+TransformSkip TransformSkipLog2MaxSize ChromaTS|แล้วแต่ภาพ|0 1 2|ข้ามการแปลง|ภาพหน้าจอ
+JointCbCr|1|0 1|รวมข้อมูลสีสองช่อง|
+DepQuant|1|0 1|ปัดค่าแบบพึ่งค่าก่อนหน้า|บีบดีขึ้นชัดเจน
+RDOQ RDOQTS SelectiveRDOQ|แล้วแต่ preset|0 1 2|คิดบิตต่อคุณภาพตอนปัดค่า|
+SignHideFlag|0|0 1|ซ่อนเครื่องหมายเพื่อประหยัดบิต|ใช้แทน DepQuant ไม่พร้อมกัน
+QuantThrVal SbbSkipThr|แล้วแต่ตัว|เลข|เกณฑ์ตัดค่าที่เล็กมาก|SbbSkipThr ใหม่กว่าตัวที่แนบ
+CabacInitPresent CabacZeroWordPaddingEnabled|แล้วแต่ตัว|0 1|รายละเอียดการเข้ารหัสเอนโทรปี|
+CostMode|lossy|lossy sequence_level_lossless lossless mixed|วิธีคิดต้นทุน|lossless เก็บภาพทุกจุด
+
+# ตัวกรองหลังเข้ารหัส
+LoopFilterDisable|0|0 1|ปิดการลดขอบบล็อก|
+LoopFilterBetaOffset_div2 LoopFilterTcOffset_div2|0|-12 ถึง 12|เกณฑ์กับความแรงของการลดขอบบล็อก ความสว่าง|ลบคมขึ้น
+LoopFilterCbBetaOffset_div2 LoopFilterCbTcOffset_div2 LoopFilterCrBetaOffset_div2 LoopFilterCrTcOffset_div2|0|-12 ถึง 12|แบบเดียวกันของสี|
+LoopFilterOffsetInPPS DeblockLastTLayers DisableLoopFilterAcrossTiles DisableLoopFilterAcrossSlices|แล้วแต่ตัว|เลข|ขอบเขตของการลดขอบบล็อก|
+EncDbOpt EDO|แล้วแต่ preset|0 1 2|คิดผลของการลดขอบบล็อกตอนเลือกโหมด|
+SAO|1|0 1 2|ชดเชยค่าจุดภาพ|
+SaoEncodingRate SaoEncodingRateChroma SaoLumaOffsetBitShift SaoChromaOffsetBitShift|แล้วแต่ตัว|เลข|รายละเอียดของ SAO|
+ALF ALFSpeed|1|0 1|กรองปรับตามเนื้อภาพ|ช่วยมาก เปิดไว้
+CCALF|1|0 1|ใช้ความสว่างช่วยกรองสี|
+UseNonLinearAlfLuma UseNonLinearAlfChroma MaxNumAlfAlternativesChroma ALFTempPred ALFUnitSize ExplicitAPSid|แล้วแต่ preset|เลข|รายละเอียดของ ALF|
+
+# เธรดและการแบ่งภาพ
+Tiles TileColumnWidthArray TileRowHeightArray EnablePicPartitioning|1x1|คอลัมน์xแถว|แบ่งภาพให้ถอดพร้อมกันได้|
+ifp IFPLines FppLinesSynchro|-1|-1 0 1|ทำหลายเฟรมเหลื่อมกัน|FppLinesSynchro เลิกใช้แล้ว
+WaveFrontSynchro WppBitEqual EntryPointsPresent|แล้วแต่ตัว|เลข|ทำหลายแถวพร้อมกัน|
+MaxParallelFrames NumParallelGOPs TileParallelCtuEnc|-1|เลข|ทำกี่เฟรมหรือกี่ GOP พร้อมกัน|มากขึ้นกินแรม
+SIMD|สูงสุดของเครื่อง|SCALAR ถึง AVX512|ชุดคำสั่งซีพียู|
+TreatAsSubPic RPR|แล้วแต่ตัว|เลข|สตรีมภาพย่อยและเปลี่ยนขนาด|สตรีมเท่านั้น
+ForceSCC|0|0 ถึง 3|บังคับว่าเป็นภาพหน้าจอหรือไม่|หนังใช้ 1
+
+# ป้ายสีและ HDR
+sdr|off|off sdr_709 sdr_2020 sdr_470bg|ตั้งป้ายภาพธรรมดาทั้งชุด|
+hdr|off|off pq pq_2020 hlg hlg_2020|ตั้งป้าย HDR ทั้งชุด|หนัง HDR10 ใช้ pq_2020
+range VideoFullRange|unknown|unknown limited full|ช่วงความสว่าง|
+ColourPrimaries TransferCharacteristics MatrixCoefficients ColourDescriptionPresent|ไม่ระบุ|ชื่อหรือเลข|แม่สี เส้นโค้ง และสูตรแปลงสี|
+MasteringDisplayColourVolume|ไม่มี|เลข 10 ตัว|ข้อมูลจอที่ใช้เกรด HDR10|คัดลอกจากต้นฉบับ
+MaxContentLightLevel|ไม่มี|MaxCLL,MaxFALL|ความสว่างสูงสุดและเฉลี่ย|คัดลอกจากต้นฉบับ
+PreferredTransferCharacteristics|ไม่ตั้ง|0 ถึง 18|เส้นโค้งที่ควรใช้ของ HLG|
+ChromaLocInfoPresent ChromaSampleLocType HorCollocatedChroma VerCollocatedChroma|อัตโนมัติ|เลข|ตำแหน่งจุดสี|
+Sar SarWidth SarHeight AspectRatioIdc AspectRatioInfoPresent|ไม่ระบุ|กว้างxสูง|สัดส่วนของจุดภาพ|
+OverscanInfoPresent OverscanAppropriate|0|0 1|ขอบภาพให้แสดงหรือตัด|
+ChromaFormatIDC UseIdentityTableForNon420Chroma|420|400 420 422 444|รูปแบบสี|
+InternalBitDepth MSBExtendedBitDepth MSBExtendedBitDepthC|10|8 10|บิตที่ใช้คำนวณ|
+
+# โครงสตรีม
+accessunitdelimiter|-1|-1 0 1|ใส่ตัวคั่นหน้าทุกเฟรม|จำเป็นใน TS
+vuiparameterspresent|-1|-1 0 1|ใส่ป้ายข้อมูลภาพ|
+hrdparameterspresent SEIBufferingPeriod SEIPictureTiming SEIDecodingUnitInfo|แล้วแต่ตัว|0 1|ใส่ข้อมูลบัฟเฟอร์|
+decodedpicturehash SEIDecodedPictureHash|0|0 1 2 3|ใส่ลายนิ้วมือภาพให้ตัวถอดตรวจ|
+SubProfile MaxBitDepthConstraint IntraConstraintFlag MaxPicSize MaxPicWidth MaxPicHeight|0|เลข|ข้อจำกัดที่ประกาศในสตรีม|
+ConformanceWindowMode ConfWinLeft ConfWinRight ConfWinTop ConfWinBottom HorizontalPadding VerticalPadding|แล้วแต่ขนาดภาพ|เลข|เติมขอบให้ลงตัวแล้วบอกเครื่องเล่นให้ตัด|
+
+# ไฟล์และการทำงานของ vvencapp
+input InputFile output BitstreamFile size SourceWidth SourceHeight format framerate framescale fps tickspersec TicksPerSecond frames FramesToBeEncoded LeadFrames TrailFrames FrameSkip InputBitDepth InputBitDepthC InputChromaFormat PackedInput ReconFile OutputBitDepth OutputBitDepthC PYUV y4m logofile ClipInputVideoToRec709Range ClipOutputVideoToRec709Range|ตามไฟล์|แล้วแต่ตัว|เรื่องไฟล์เข้าออก|ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้
+Verbosity stats c WriteConfig WarnUnknowParameter MSEBasedSequencePSNR PrintHexPSNR PrintFrameMSE PrintSequenceMSE SummaryOutFilename SummaryPicFilenameBase SummaryVerboseness tracechannellist tracerule tracefile|แล้วแต่ตัว|แล้วแต่ตัว|การรายงานผลและไล่ปัญหา|ไม่เปลี่ยนภาพ

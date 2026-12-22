@@ -1,0 +1,1797 @@
+{
+ "encoder": "aom",
+ "codec": "AV1",
+ "runs": "ซีพียู",
+ "ffmpegEncoder": "libaom-av1",
+ "ffmpegParams": "-aom-params",
+ "checked": "2026-12-22 ffmpeg 9.1-full_build gyan.dev",
+ "items": [
+  {
+   "name": "cpu-used",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 ถึง 6 โหมดปกติ 5 ถึง 12 โหมดสด 0 ถึง 9 โหมดภาพนิ่ง",
+   "what": "ความเร็วแลกประสิทธิภาพ",
+   "tip": "2 ถึง 4 สำหรับเก็บไฟล์ 0 ช้ามาก · ffmpeg ตั้งต้นที่ 1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "end-usage",
+   "group": "ค่าหลัก",
+   "default": "vbr",
+   "range": "vbr cbr cq q",
+   "what": "วิธีคุมบิตเรต q คุณภาพคงที่ cq คุณภาพคงที่มีเพดาน",
+   "tip": "เก็บไฟล์ใช้ q คู่กับ cq-level",
+   "ffmpeg": "own",
+   "ffmpegNote": "-crf หรือ -b:v"
+  },
+  {
+   "name": "cq-level",
+   "group": "ค่าหลัก",
+   "default": "10",
+   "range": "0 ถึง 63",
+   "what": "ระดับคุณภาพของ q และ cq",
+   "tip": "18 ถึง 25 คุณภาพสูง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "target-bitrate",
+   "group": "ค่าหลัก",
+   "default": "256",
+   "range": "kbit/s",
+   "what": "บิตเรตเป้าหมาย",
+   "tip": "ใช้กับ vbr cbr cq",
+   "ffmpeg": "own",
+   "ffmpegNote": "-b:v"
+  },
+  {
+   "name": "usage",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 1 2",
+   "what": "โหมดใช้งาน 0 ปกติ 1 สด 2 ภาพนิ่ง",
+   "tip": "หนังใช้ 0",
+   "ffmpeg": "own",
+   "ffmpegNote": "-usage"
+  },
+  {
+   "name": "good",
+   "group": "ค่าหลัก",
+   "default": "เปิด",
+   "range": "เปิด ปิด",
+   "what": "โหมดคุณภาพปกติ",
+   "tip": "เท่ากับ usage 0",
+   "ffmpeg": "own",
+   "ffmpegNote": "-usage good"
+  },
+  {
+   "name": "rt",
+   "group": "ค่าหลัก",
+   "default": "ปิด",
+   "range": "เปิด ปิด",
+   "what": "โหมดสด",
+   "tip": "เท่ากับ usage 1",
+   "ffmpeg": "own",
+   "ffmpegNote": "-usage realtime"
+  },
+  {
+   "name": "allintra",
+   "group": "ค่าหลัก",
+   "default": "ปิด",
+   "range": "เปิด ปิด",
+   "what": "โหมดเฟรมหลักล้วน",
+   "tip": "เท่ากับ usage 2",
+   "ffmpeg": "own",
+   "ffmpegNote": "-usage allintra"
+  },
+  {
+   "name": "tune",
+   "group": "ค่าหลัก",
+   "default": "psnr",
+   "range": "psnr ssim vmaf butteraugli iq และอื่น ๆ",
+   "what": "วัดความเพี้ยนด้วยอะไรตอนตัดสินใจ",
+   "tip": "ssim ภาพดีขึ้นเมื่อดูด้วยตา บางแบบต้องสร้างโปรแกรมพิเศษ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tune-content",
+   "group": "ค่าหลัก",
+   "default": "default",
+   "range": "default screen film",
+   "what": "ชนิดภาพ",
+   "tip": "screen สำหรับอัดหน้าจอ film เก็บเกรนมากขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "dist-metric",
+   "group": "ค่าหลัก",
+   "default": "psnr",
+   "range": "psnr qm-psnr",
+   "what": "วิธีวัดความเพี้ยนในบล็อก",
+   "tip": "qm-psnr ใช้คู่ enable-qm",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "sharpness",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 ถึง 7",
+   "what": "เอนไปทางเก็บขอบคม",
+   "tip": "1 ถึง 2 ช่วยความคมโดยไม่เสียมาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-adaptive-sharpness",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 1",
+   "what": "ปรับความคมตามคุณภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "lossless",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 1",
+   "what": "เก็บภาพทุกจุดเท่าต้นฉบับ",
+   "tip": "ไฟล์ใหญ่ ช้ามาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "bit-depth",
+   "group": "ค่าหลัก",
+   "default": "8",
+   "range": "8 10 12",
+   "what": "บิตของไฟล์",
+   "tip": "ใช้ 10 เสมอสำหรับหนัง",
+   "ffmpeg": "own",
+   "ffmpegNote": "-pix_fmt"
+  },
+  {
+   "name": "profile",
+   "group": "ค่าหลัก",
+   "default": "0",
+   "range": "0 1 2",
+   "what": "ความสามารถของสตรีม",
+   "tip": "0 ครอบ 4:2:0 ที่ 8 กับ 10 บิต",
+   "ffmpeg": "own",
+   "ffmpegNote": "-profile:v"
+  },
+  {
+   "name": "passes",
+   "group": "ค่าหลัก",
+   "default": "2",
+   "range": "1 2 3",
+   "what": "ทำกี่รอบ",
+   "tip": "2 ดีกว่าเสมอสำหรับไฟล์",
+   "ffmpeg": "own",
+   "ffmpegNote": "-pass"
+  },
+  {
+   "name": "pass",
+   "group": "ค่าหลัก",
+   "default": "ไม่ตั้ง",
+   "range": "1 2 3",
+   "what": "ทำเฉพาะรอบไหน",
+   "tip": "ใช้คู่ fpf",
+   "ffmpeg": "own",
+   "ffmpegNote": "-pass"
+  },
+  {
+   "name": "fpf",
+   "group": "ค่าหลัก",
+   "default": "ไม่มี",
+   "range": "ชื่อไฟล์",
+   "what": "ไฟล์สถิติรอบแรก",
+   "ffmpeg": "own",
+   "ffmpegNote": "-passlogfile"
+  },
+  {
+   "name": "second-pass-log",
+   "group": "ค่าหลัก",
+   "default": "ไม่มี",
+   "range": "ชื่อไฟล์",
+   "what": "ไฟล์สถิติรอบสอง",
+   "tip": "ใช้กับสามรอบ",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "two-pass-input",
+   "group": "ค่าหลัก",
+   "default": "ไม่มี",
+   "range": "แล้วแต่ตัว",
+   "what": "ไฟล์ภาพย่อสำหรับสามรอบ",
+   "tip": "ใช้กับสามรอบเท่านั้น",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "two-pass-output",
+   "group": "ค่าหลัก",
+   "default": "ไม่มี",
+   "range": "แล้วแต่ตัว",
+   "what": "ไฟล์ภาพย่อสำหรับสามรอบ",
+   "tip": "ใช้กับสามรอบเท่านั้น",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "two-pass-width",
+   "group": "ค่าหลัก",
+   "default": "ไม่มี",
+   "range": "แล้วแต่ตัว",
+   "what": "ไฟล์ภาพย่อสำหรับสามรอบ",
+   "tip": "ใช้กับสามรอบเท่านั้น",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "two-pass-height",
+   "group": "ค่าหลัก",
+   "default": "ไม่มี",
+   "range": "แล้วแต่ตัว",
+   "what": "ไฟล์ภาพย่อสำหรับสามรอบ",
+   "tip": "ใช้กับสามรอบเท่านั้น",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "monochrome",
+   "group": "ค่าหลัก",
+   "default": "ปิด",
+   "range": "เปิด ปิด",
+   "what": "เก็บเฉพาะความสว่าง",
+   "tip": "หนังขาวดำ ประหยัดขึ้นเล็กน้อย",
+   "ffmpeg": "own",
+   "ffmpegNote": "-pix_fmt gray"
+  },
+  {
+   "name": "denoise-noise-level",
+   "group": "เกรน",
+   "default": "0",
+   "range": "0 ถึง 50",
+   "what": "วัดเกรนแล้วสร้างใหม่ตอนเล่น",
+   "tip": "แบบเดียวกับ film-grain ของ SVT-AV1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "denoise-block-size",
+   "group": "เกรน",
+   "default": "32",
+   "range": "เลข",
+   "what": "ขนาดบล็อกตอนวัดเกรน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-dnl-denoising",
+   "group": "เกรน",
+   "default": "1",
+   "range": "0 1",
+   "what": "ลบเกรนจริงก่อนเข้ารหัสด้วย",
+   "tip": "0 เก็บรายละเอียดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "film-grain-table",
+   "group": "เกรน",
+   "default": "ไม่มี",
+   "range": "ชื่อไฟล์",
+   "what": "ใช้ตารางเกรนที่เตรียมไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "film-grain-test",
+   "group": "เกรน",
+   "default": "0",
+   "range": "0 ถึง 16",
+   "what": "เกรนตัวอย่างสำเร็จรูป",
+   "tip": "ไว้ทดสอบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "noise-sensitivity",
+   "group": "เกรน",
+   "default": "0",
+   "range": "เลข",
+   "what": "ลด noise ก่อนเข้ารหัส",
+   "tip": "โหมดสดเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "aq-mode",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1 2 3",
+   "what": "กระจาย QP 1 ตามความแปรปรวน 2 ความซับซ้อน 3 หมุนรอบ",
+   "tip": "ดูด้วยตาใช้ 1 ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "deltaq-mode",
+   "group": "กระจายบิต",
+   "default": "1",
+   "range": "0 ถึง 6",
+   "what": "กระจาย QP แบบละเอียด 1 เน้นคะแนน 3 เฟรมหลักสวย 5 วิดีโอ HDR",
+   "tip": "5 ใช้กับ HDR",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "deltaq-strength",
+   "group": "กระจายบิต",
+   "default": "100",
+   "range": "เปอร์เซ็นต์",
+   "what": "ความแรงของ deltaq-mode 4 กับ 6",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "delta-lf-mode",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "ปรับการลดขอบบล็อกตาม QP ที่ต่างกัน",
+   "tip": "ใช้คู่ deltaq-mode",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-tpl-model",
+   "group": "กระจายบิต",
+   "default": "1",
+   "range": "0 1",
+   "what": "ให้บิตบล็อกที่ถูกอ้างต่อ เหมือน mbtree",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-chroma-deltaq",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "ปรับ QP ของสีแยก",
+   "tip": "ช่วยสีสดที่บิตเรตต่ำ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-rate-guide-deltaq",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "กระจายบิตตามไฟล์ที่ให้มา",
+   "tip": "ต้องใช้ deltaq-mode 3",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "rate-distribution-info",
+   "group": "กระจายบิต",
+   "default": "ไม่มี",
+   "range": "ชื่อไฟล์",
+   "what": "ไฟล์ของตัวบน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "frame-boost",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "เพิ่มคุณภาพเป็นระยะ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-qm",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "ใช้ตาราง quant",
+   "tip": "1 ช่วยเก็บรายละเอียดที่ตาเห็น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qm-min",
+   "group": "กระจายบิต",
+   "default": "5",
+   "range": "0 ถึง 15",
+   "what": "ความแบนต่ำสุดของตาราง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qm-max",
+   "group": "กระจายบิต",
+   "default": "9",
+   "range": "0 ถึง 15",
+   "what": "ความแบนสูงสุดของตาราง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "quant-b-adapt",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "ปัดค่าแบบปรับตามบล็อก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "disable-trellis-quant",
+   "group": "กระจายบิต",
+   "default": "3",
+   "range": "0 1 2 3",
+   "what": "ปิดการปรับการปัดค่าในขั้นไหน",
+   "tip": "0 บีบดีสุดและช้าสุด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "use-fixed-qp-offsets",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1 2",
+   "what": "ใช้ส่วนต่าง QP ตายตัวของแต่ละชั้น",
+   "tip": "ใช้กับการทดลอง",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "fixed-qp-offsets",
+   "group": "กระจายบิต",
+   "default": "ไม่มี",
+   "range": "เลข 5 ตัว",
+   "what": "ส่วนต่างของแต่ละชั้น",
+   "tip": "ใช้คู่ตัวบน",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "sb-qp-sweep",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "ลอง QP หลายค่าต่อบล็อก",
+   "tip": "ช้ามาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "min-q",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 ถึง 63",
+   "what": "คุณภาพดีสุดที่ใช้ได้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-qmin"
+  },
+  {
+   "name": "max-q",
+   "group": "กระจายบิต",
+   "default": "63",
+   "range": "0 ถึง 63",
+   "what": "คุณภาพแย่สุดที่ใช้ได้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-qmax"
+  },
+  {
+   "name": "force-max-q",
+   "group": "กระจายบิต",
+   "default": "0",
+   "range": "0 1",
+   "what": "บังคับใช้ QP สูงสุดในโหมด vbr",
+   "tip": "ไว้ทดสอบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "undershoot-pct",
+   "group": "บิตเรต",
+   "default": "25",
+   "range": "0 ถึง 100",
+   "what": "ต่ำกว่าเป้าได้กี่เปอร์เซ็นต์",
+   "ffmpeg": "own",
+   "ffmpegNote": "-undershoot-pct"
+  },
+  {
+   "name": "overshoot-pct",
+   "group": "บิตเรต",
+   "default": "25",
+   "range": "0 ถึง 100",
+   "what": "เกินเป้าได้กี่เปอร์เซ็นต์",
+   "ffmpeg": "own",
+   "ffmpegNote": "-overshoot-pct"
+  },
+  {
+   "name": "buf-sz",
+   "group": "บิตเรต",
+   "default": "6000",
+   "range": "ms",
+   "what": "ขนาดบัฟเฟอร์",
+   "ffmpeg": "own",
+   "ffmpegNote": "-bufsize"
+  },
+  {
+   "name": "buf-initial-sz",
+   "group": "บิตเรต",
+   "default": "4000",
+   "range": "ms",
+   "what": "บัฟเฟอร์ตอนเริ่ม",
+   "ffmpeg": "own",
+   "ffmpegNote": "-rc_init_occupancy"
+  },
+  {
+   "name": "buf-optimal-sz",
+   "group": "บิตเรต",
+   "default": "5000",
+   "range": "ms",
+   "what": "บัฟเฟอร์ที่พยายามรักษา",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "bias-pct",
+   "group": "บิตเรต",
+   "default": "50",
+   "range": "0 ถึง 100",
+   "what": "เอนไปทางคงที่หรือแปรผัน",
+   "tip": "100 คือแปรผันเต็มที่",
+   "ffmpeg": "own",
+   "ffmpegNote": "-qcomp"
+  },
+  {
+   "name": "minsection-pct",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "เปอร์เซ็นต์",
+   "what": "บิตเรตต่ำสุดของ GOP",
+   "ffmpeg": "own",
+   "ffmpegNote": "-minsection-pct"
+  },
+  {
+   "name": "maxsection-pct",
+   "group": "บิตเรต",
+   "default": "2000",
+   "range": "เปอร์เซ็นต์",
+   "what": "บิตเรตสูงสุดของ GOP",
+   "ffmpeg": "own",
+   "ffmpegNote": "-maxsection-pct"
+  },
+  {
+   "name": "max-intra-rate",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "เปอร์เซ็นต์",
+   "what": "เพดานขนาดเฟรมหลัก",
+   "tip": "โหมด cbr",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "max-inter-rate",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "เปอร์เซ็นต์",
+   "what": "เพดานขนาดเฟรม P",
+   "tip": "โหมด cbr",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "gf-cbr-boost",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "เปอร์เซ็นต์",
+   "what": "เพิ่มบิตให้เฟรมอ้างอิงหลัก",
+   "tip": "โหมด cbr",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "vbr-corpus-complexity-lap",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "0 ถึง 10000",
+   "what": "ความซับซ้อนเฉลี่ยของคลัง",
+   "tip": "ให้หลายไฟล์คุณภาพใกล้กัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "min-cr",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "เลข",
+   "what": "อัตราบีบต่ำสุดที่ต้องได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "drop-frame",
+   "group": "บิตเรต",
+   "default": "0",
+   "range": "เปอร์เซ็นต์",
+   "what": "ยอมทิ้งเฟรมเมื่อบัฟเฟอร์ต่ำ",
+   "tip": "ห้ามใช้กับหนัง",
+   "ffmpeg": "own",
+   "ffmpegNote": "-drop-threshold"
+  },
+  {
+   "name": "lag-in-frames",
+   "group": "โครงเฟรม",
+   "default": "35",
+   "range": "0 ถึง 48",
+   "what": "จำนวนเฟรมที่มองล่วงหน้า",
+   "tip": "48 บีบดีสุด กินแรม",
+   "ffmpeg": "own",
+   "ffmpegNote": "-lag-in-frames"
+  },
+  {
+   "name": "kf-max-dist",
+   "group": "โครงเฟรม",
+   "default": "9999",
+   "range": "เฟรม",
+   "what": "ระยะไกลสุดระหว่างเฟรมหลัก",
+   "tip": "ราว 10 วินาที",
+   "ffmpeg": "own",
+   "ffmpegNote": "-g"
+  },
+  {
+   "name": "kf-min-dist",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "เฟรม",
+   "what": "ระยะใกล้สุดระหว่างเฟรมหลัก",
+   "ffmpeg": "own",
+   "ffmpegNote": "-keyint_min"
+  },
+  {
+   "name": "disable-kf",
+   "group": "โครงเฟรม",
+   "default": "ปิด",
+   "range": "เปิด ปิด",
+   "what": "ไม่วางเฟรมหลักเอง",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "enable-fwd-kf",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "0 1",
+   "what": "เฟรมหลักแบบอ้างไปข้างหน้า",
+   "tip": "บีบดีขึ้น กระโดดหาตำแหน่งยากขึ้น",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "fwd-kf-dist",
+   "group": "โครงเฟรม",
+   "default": "-1",
+   "range": "เฟรม",
+   "what": "ระยะของเฟรมหลักแบบนั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-keyframe-filtering",
+   "group": "โครงเฟรม",
+   "default": "1",
+   "range": "0 1 2",
+   "what": "รวมหลายเฟรมเข้าเฟรมหลัก",
+   "tip": "0 เฟรมหลักคมขึ้น · 2 เครื่องเล่นอาจกระโดดเพี้ยน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "auto-alt-ref",
+   "group": "โครงเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ใช้เฟรมอ้างอิงซ่อนอัตโนมัติ",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "arnr-maxframes",
+   "group": "โครงเฟรม",
+   "default": "7",
+   "range": "0 ถึง 15",
+   "what": "รวมกี่เฟรมเป็นเฟรมอ้างอิงซ่อน",
+   "tip": "0 คมขึ้น ไฟล์ใหญ่ขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "arnr-strength",
+   "group": "โครงเฟรม",
+   "default": "5",
+   "range": "0 ถึง 6",
+   "what": "ความแรงของการรวมเฟรม",
+   "tip": "ลดเหลือ 1 ถึง 2 เก็บเกรน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-overlay",
+   "group": "โครงเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "เฟรมซ้อนแก้เฟรมอ้างอิงซ่อน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "min-gf-interval",
+   "group": "โครงเฟรม",
+   "default": "0 อัตโนมัติ",
+   "range": "เฟรม",
+   "what": "ระยะใกล้สุดของเฟรมอ้างอิงหลัก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "max-gf-interval",
+   "group": "โครงเฟรม",
+   "default": "0 อัตโนมัติ",
+   "range": "เฟรม",
+   "what": "ระยะไกลสุดของเฟรมอ้างอิงหลัก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "gf-min-pyr-height",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "0 ถึง 5",
+   "what": "จำนวนชั้นต่ำสุดของกลุ่มเฟรม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "gf-max-pyr-height",
+   "group": "โครงเฟรม",
+   "default": "5",
+   "range": "0 ถึง 5",
+   "what": "จำนวนชั้นสูงสุดของกลุ่มเฟรม",
+   "tip": "ลดลงภาพสม่ำเสมอขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "kf-max-pyr-height",
+   "group": "โครงเฟรม",
+   "default": "-1",
+   "range": "-1 ถึง 5",
+   "what": "จำนวนชั้นของกลุ่มแรกหลังเฟรมหลัก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "max-reference-frames",
+   "group": "โครงเฟรม",
+   "default": "7",
+   "range": "3 ถึง 7",
+   "what": "จำนวนเฟรมอ้างอิง",
+   "tip": "ลดลงเร็วขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "reduced-reference-set",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "0 1",
+   "what": "ใช้ชุดเฟรมอ้างอิงแบบย่อ",
+   "tip": "เร็วขึ้น บีบแย่ลง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "sframe-dist",
+   "group": "โครงเฟรม",
+   "default": "ปิด",
+   "range": "แล้วแต่ตัว",
+   "what": "เฟรมสลับสตรีม",
+   "tip": "สตรีมหลายบิตเรตเท่านั้น",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "sframe-mode",
+   "group": "โครงเฟรม",
+   "default": "ปิด",
+   "range": "แล้วแต่ตัว",
+   "what": "เฟรมสลับสตรีม",
+   "tip": "สตรีมหลายบิตเรตเท่านั้น",
+   "ffmpeg": "warn",
+   "ffmpegNote": "ชื่อผ่าน แต่ลองค่า 1 แล้วเข้ารหัสล้ม"
+  },
+  {
+   "name": "sb-size",
+   "group": "บล็อกและการแปลง",
+   "default": "dynamic",
+   "range": "dynamic 64 128",
+   "what": "ขนาดบล็อกใหญ่สุด",
+   "tip": "64 ใช้เธรดได้ดีขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "min-partition-size",
+   "group": "บล็อกและการแปลง",
+   "default": "4",
+   "range": "4 ถึง 128",
+   "what": "ขนาดบล็อกเล็กสุด",
+   "tip": "เพิ่มแล้วเร็วขึ้น รายละเอียดเสีย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "max-partition-size",
+   "group": "บล็อกและการแปลง",
+   "default": "128",
+   "range": "4 ถึง 128",
+   "what": "ขนาดบล็อกใหญ่สุดที่ลอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-rect-partitions",
+   "group": "บล็อกและการแปลง",
+   "default": "1",
+   "range": "0 1",
+   "what": "แบ่งบล็อกสี่เหลี่ยมผืนผ้า",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-ab-partitions",
+   "group": "บล็อกและการแปลง",
+   "default": "1",
+   "range": "0 1",
+   "what": "แบ่งบล็อกแบบสามส่วนไม่เท่า",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-1to4-partitions",
+   "group": "บล็อกและการแปลง",
+   "default": "1",
+   "range": "0 1",
+   "what": "แบ่งบล็อกแบบ 1 ต่อ 4",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-tx64",
+   "group": "บล็อกและการแปลง",
+   "default": "1",
+   "range": "0 1",
+   "what": "แปลงบล็อก 64",
+   "tip": "ปิดแล้วเก็บเกรนดีขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-rect-tx",
+   "group": "บล็อกและการแปลง",
+   "default": "1",
+   "range": "0 1",
+   "what": "แปลงบล็อกสี่เหลี่ยมผืนผ้า",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-flip-idtx",
+   "group": "บล็อกและการแปลง",
+   "default": "1",
+   "range": "0 1",
+   "what": "ชนิดการแปลงเพิ่มเติม",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-tx-size-search",
+   "group": "บล็อกและการแปลง",
+   "default": "1",
+   "range": "0 1",
+   "what": "หาขนาดการแปลงที่ดีสุด",
+   "tip": "เปิดไว้",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "reduced-tx-type-set",
+   "group": "บล็อกและการแปลง",
+   "default": "0",
+   "range": "0 1",
+   "what": "ใช้ชนิดการแปลงแบบย่อ",
+   "tip": "เร็วขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "use-intra-dct-only",
+   "group": "บล็อกและการแปลง",
+   "default": "0",
+   "range": "0 1",
+   "what": "intra ใช้ DCT อย่างเดียว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "use-inter-dct-only",
+   "group": "บล็อกและการแปลง",
+   "default": "0",
+   "range": "0 1",
+   "what": "inter ใช้ DCT อย่างเดียว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "use-intra-default-tx-only",
+   "group": "บล็อกและการแปลง",
+   "default": "0",
+   "range": "0 1",
+   "what": "intra ใช้การแปลงตั้งต้นอย่างเดียว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-intra-edge-filter",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "เกลี่ยขอบก่อนทำนาย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-filter-intra",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ทำนายแบบกรองซ้ำ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-smooth-intra",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ทำนายแบบไล่เรียบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-paeth-intra",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ทำนายแบบ Paeth",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-cfl-intra",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ทำนายสีจากความสว่าง",
+   "tip": "ช่วยสีมาก เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-directional-intra",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ทำนายตามทิศ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-diagonal-intra",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ทำนายทิศเฉียง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-angle-delta",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ปรับมุมทิศละเอียด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-palette",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "จำชุดสีของบล็อก",
+   "tip": "ภาพหน้าจอเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-intrabc",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "คัดลอกบล็อกในเฟรมเดียวกัน",
+   "tip": "ภาพหน้าจอเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "auto-intra-tools-off",
+   "group": "การทำนายในเฟรม",
+   "default": "0",
+   "range": "0 1",
+   "what": "ปิดเครื่องมือ intra บางตัวเอง",
+   "tip": "โหมดภาพนิ่ง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "screen-detection-mode",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "1 2",
+   "what": "วิธีตรวจว่าเป็นภาพหน้าจอ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-dual-filter",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ตัวกรองคนละแบบแนวตั้งแนวนอน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-order-hint",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "บอกลำดับเฟรม",
+   "tip": "ปิดแล้วเครื่องมืออื่นปิดตามหลายตัว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-ref-frame-mvs",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ใช้การเคลื่อนไหวของเฟรมอื่นช่วย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-global-motion",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "การเคลื่อนไหวทั้งภาพ เช่นแพนกล้อง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-warped-motion",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "การเคลื่อนไหวแบบบิด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-obmc",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "เกลี่ยรอยต่อการเคลื่อนไหว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-dist-wtd-comp",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวมสองเฟรมตามระยะเวลา",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-masked-comp",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวมสองเฟรมแบบมีหน้ากาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-onesided-comp",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวมสองเฟรมจากฝั่งเดียวกัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-interintra-comp",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวม inter กับ intra",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-smooth-interintra",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวมแบบไล่เรียบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-diff-wtd-comp",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวมตามส่วนต่างของจุด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-interinter-wedge",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวมสองเฟรมแบบตัดเฉียง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-interintra-wedge",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวม inter กับ intra แบบตัดเฉียง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "static-thresh",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "0",
+   "range": "เลข",
+   "what": "เปลี่ยนน้อยกว่านี้ถือว่านิ่ง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-cdef",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "1",
+   "range": "0 1 2 3",
+   "what": "ลดรอยรอบเส้น",
+   "tip": "0 คมขึ้นแต่เห็นรอย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "enable-restoration",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "1",
+   "range": "0 1",
+   "what": "กู้รายละเอียดหลังกรอง",
+   "tip": "ปิดเมื่อภาพนุ่มเกิน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "loopfilter-control",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "1",
+   "range": "0 1 2 3",
+   "what": "ลดขอบบล็อกกับเฟรมไหนบ้าง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "superres-mode",
+   "group": "เปลี่ยนขนาดระหว่างทาง",
+   "default": "0",
+   "range": "0 ถึง 4",
+   "what": "เข้ารหัสแคบลงแล้วให้เครื่องเล่นขยาย",
+   "tip": "บิตเรตต่ำมากเท่านั้น",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "superres-denominator",
+   "group": "เปลี่ยนขนาดระหว่างทาง",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ย่อเท่าไหร่",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "superres-kf-denominator",
+   "group": "เปลี่ยนขนาดระหว่างทาง",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ย่อเท่าไหร่",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "superres-qthresh",
+   "group": "เปลี่ยนขนาดระหว่างทาง",
+   "default": "63",
+   "range": "1 ถึง 63",
+   "what": "QP เกินเท่าไหร่ถึงย่อ",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "superres-kf-qthresh",
+   "group": "เปลี่ยนขนาดระหว่างทาง",
+   "default": "63",
+   "range": "1 ถึง 63",
+   "what": "QP เกินเท่าไหร่ถึงย่อ",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "resize-mode",
+   "group": "เปลี่ยนขนาดระหว่างทาง",
+   "default": "0",
+   "range": "0 ถึง 3",
+   "what": "เปลี่ยนขนาดเฟรมระหว่างทาง",
+   "tip": "สตรีมเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "resize-denominator",
+   "group": "เปลี่ยนขนาดระหว่างทาง",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ย่อเท่าไหร่",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "resize-kf-denominator",
+   "group": "เปลี่ยนขนาดระหว่างทาง",
+   "default": "8",
+   "range": "8 ถึง 16",
+   "what": "ย่อเท่าไหร่",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "threads",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "จำนวน",
+   "what": "จำนวนเธรด",
+   "ffmpeg": "own",
+   "ffmpegNote": "-threads"
+  },
+  {
+   "name": "row-mt",
+   "group": "เธรดและการถอด",
+   "default": "1",
+   "range": "0 1",
+   "what": "ทำหลายแถวพร้อมกัน",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "fp-mt",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 1",
+   "what": "ทำหลายเฟรมพร้อมกัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tile-columns",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 ถึง 6 เป็นเลขยกกำลังสอง",
+   "what": "แบ่งภาพแนวตั้ง",
+   "tip": "4K ใช้ 1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tile-rows",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 ถึง 6 เป็นเลขยกกำลังสอง",
+   "what": "แบ่งภาพแนวนอน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "auto-tiles",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 1",
+   "what": "เลือกการแบ่งให้เอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tile-width",
+   "group": "เธรดและการถอด",
+   "default": "ไม่ตั้ง",
+   "range": "รายการเลข",
+   "what": "กำหนดขนาดช่องเอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tile-height",
+   "group": "เธรดและการถอด",
+   "default": "ไม่ตั้ง",
+   "range": "รายการเลข",
+   "what": "กำหนดขนาดช่องเอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "num-tile-groups",
+   "group": "เธรดและการถอด",
+   "default": "1",
+   "range": "เลข",
+   "what": "จำนวนกลุ่มช่อง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "mtu-size",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "ไบต์",
+   "what": "ขนาดกลุ่มช่องสูงสุด",
+   "tip": "ส่งผ่านเครือข่าย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "frame-parallel",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 1",
+   "what": "ให้ถอดหลายเฟรมพร้อมกันได้",
+   "tip": "บีบแย่ลง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "error-resilient",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 1",
+   "what": "ทนข้อมูลหาย",
+   "tip": "สตรีมเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "global-error-resilient",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 1",
+   "what": "ทนข้อมูลหาย",
+   "tip": "สตรีมเท่านั้น",
+   "ffmpeg": "own",
+   "ffmpegNote": "-error-resilience"
+  },
+  {
+   "name": "enable-low-complexity-decode",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 1",
+   "what": "ทำให้ถอดง่ายขึ้น",
+   "tip": "อุปกรณ์พกพา",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "cdf-update-mode",
+   "group": "เธรดและการถอด",
+   "default": "1",
+   "range": "0 1 2",
+   "what": "อัปเดตตารางความน่าจะเป็นทุกเฟรมไหม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "coeff-cost-upd-freq",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 ถึง 3",
+   "what": "คิดต้นทุนบิตใหม่บ่อยแค่ไหน",
+   "tip": "มากขึ้นเร็วขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "mode-cost-upd-freq",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 ถึง 3",
+   "what": "คิดต้นทุนบิตใหม่บ่อยแค่ไหน",
+   "tip": "มากขึ้นเร็วขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "mv-cost-upd-freq",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 ถึง 3",
+   "what": "คิดต้นทุนบิตใหม่บ่อยแค่ไหน",
+   "tip": "มากขึ้นเร็วขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "dv-cost-upd-freq",
+   "group": "เธรดและการถอด",
+   "default": "0",
+   "range": "0 ถึง 3",
+   "what": "คิดต้นทุนบิตใหม่บ่อยแค่ไหน",
+   "tip": "มากขึ้นเร็วขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "color-primaries",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "ไม่ระบุ",
+   "range": "bt709 bt2020 และอื่น ๆ",
+   "what": "แม่สี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "transfer-characteristics",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "ไม่ระบุ",
+   "range": "bt709 smpte2084 hlg และอื่น ๆ",
+   "what": "เส้นโค้งความสว่าง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "matrix-coefficients",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "ไม่ระบุ",
+   "range": "bt709 bt2020ncl และอื่น ๆ",
+   "what": "สูตรแปลงสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "chroma-sample-position",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "unknown",
+   "range": "unknown vertical colocated",
+   "what": "ตำแหน่งจุดสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "stereo-mode",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "mono",
+   "range": "mono left-right และอื่น ๆ",
+   "what": "ป้ายหนังสามมิติ",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "timing-info",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "unspecified",
+   "range": "unspecified constant model",
+   "what": "ใส่เวลาเฟรมในสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "target-seq-level-idx",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "31",
+   "range": "เลขระดับ",
+   "what": "ระดับที่ตัวถอดต้องรองรับ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "strict-level-conformance",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "0",
+   "range": "0 1",
+   "what": "หยุดเมื่อทำให้ตรงระดับไม่ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "set-tier-mask",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "0",
+   "range": "เลข",
+   "what": "เลือก tier สูง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "annexb",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "0",
+   "range": "0 1",
+   "what": "รูปแบบสตรีม",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "full-still-picture-hdr",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "ปิด",
+   "range": "เปิด ปิด",
+   "what": "หัวเต็มสำหรับภาพนิ่ง",
+   "ffmpeg": "own",
+   "ffmpegNote": "-still-picture"
+  },
+  {
+   "name": "force-video-mode",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "0",
+   "range": "0 1",
+   "what": "เฟรมเดียวก็ถือเป็นวิดีโอ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "large-scale-tile",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "0",
+   "range": "0 1",
+   "what": "โหมดช่องขนาดใหญ่",
+   "tip": "งานเฉพาะทาง",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "validate-hbd-input",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "1",
+   "range": "0 1",
+   "what": "ตรวจว่าค่าภาพเข้าอยู่ในช่วงบิต",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "use-16bit-internal",
+   "group": "ป้ายสีและมาตรฐาน",
+   "default": "ปิด",
+   "range": "เปิด ปิด",
+   "what": "บังคับคำนวณ 16 บิต",
+   "tip": "ไว้ไล่ปัญหา",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "output",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "nv12",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "yv12",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "i420",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "i422",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "i444",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "codec",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "limit",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-frames:v"
+  },
+  {
+   "name": "skip",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-ss"
+  },
+  {
+   "name": "cfg",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "fps",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-r"
+  },
+  {
+   "name": "webm",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "ivf",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "obu",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "input-bit-depth",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "input-chroma-subsampling-x",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "input-chroma-subsampling-y",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "width",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "height",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "forced_max_frame_width",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "forced_max_frame_height",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "timebase",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-enc_time_base"
+  },
+  {
+   "name": "debug",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "quiet",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "verbose",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "psnr",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "test-decode",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "q-hist",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "rate-hist",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "disable-warnings",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "disable-warning-prompt",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "vmaf-model-path",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "no"
+  },
+  {
+   "name": "partition-info-path",
+   "group": "ไฟล์และการทำงานของ aomenc",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและทดสอบ",
+   "tip": "ไม่ใช้กับงานปกติ",
+   "ffmpeg": "ok"
+  }
+ ]
+}

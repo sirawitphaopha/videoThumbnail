@@ -1,0 +1,2704 @@
+{
+ "encoder": "vvenc",
+ "codec": "H.266",
+ "runs": "ซีพียู",
+ "ffmpegEncoder": "libvvenc",
+ "ffmpegParams": "-vvenc-params",
+ "checked": "2026-12-22 ffmpeg 9.1-full_build gyan.dev",
+ "items": [
+  {
+   "name": "preset",
+   "group": "ค่าหลัก",
+   "default": "medium",
+   "range": "faster fast medium slow slower medium_lowDecEnergy",
+   "what": "ความเร็วแลกประสิทธิภาพ",
+   "tip": "medium ก็ช้ากว่า x265 มากแล้ว lowDecEnergy ทำให้ถอดกินไฟน้อยลง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qp",
+   "group": "ค่าหลัก",
+   "default": "32",
+   "range": "0 ถึง 63 เป็นทศนิยมได้",
+   "what": "คุณภาพคงที่ เลขน้อยดีกว่า",
+   "tip": "ราว 20 ถึง 26 คุณภาพสูง ใช้คู่ qpa",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "qpa",
+   "group": "ค่าหลัก",
+   "default": "1",
+   "range": "0 1",
+   "what": "กระจายบิตตามที่ตาเห็น",
+   "tip": "เปิดไว้ ปิดเฉพาะวัดคะแนน PSNR",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "bitrate",
+   "group": "ค่าหลัก",
+   "default": "0 ปิด",
+   "range": "เช่น 1.5M",
+   "what": "บิตเรตเป้าหมาย",
+   "tip": "ใช้คู่กับสองรอบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "maxrate",
+   "group": "ค่าหลัก",
+   "default": "0 ปิด",
+   "range": "เช่น 3M หรือ 1.5x",
+   "what": "เพดานบิตเรต",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "passes",
+   "group": "ค่าหลัก",
+   "default": "1 หรือ 2 ตามโหมด",
+   "range": "1 2",
+   "what": "ทำกี่รอบ",
+   "ffmpeg": "own",
+   "ffmpegNote": "-pass"
+  },
+  {
+   "name": "pass",
+   "group": "ค่าหลัก",
+   "default": "-1",
+   "range": "-1 1 2",
+   "what": "เลือกรอบ",
+   "tip": "ffmpeg ใช้ตัวเลือก pass ของตัวเอง",
+   "ffmpeg": "own",
+   "ffmpegNote": "-pass"
+  },
+  {
+   "name": "rcstatsfile",
+   "group": "ค่าหลัก",
+   "default": "ไม่มี",
+   "range": "ชื่อไฟล์",
+   "what": "ไฟล์สถิติหลายรอบ",
+   "tip": "ffmpeg ใช้ passlogfile",
+   "ffmpeg": "own",
+   "ffmpegNote": "-passlogfile"
+  },
+  {
+   "name": "internal-bitdepth",
+   "group": "ค่าหลัก",
+   "default": "10",
+   "range": "8 10",
+   "what": "บิตของไฟล์",
+   "tip": "ใช้ 10",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "threads",
+   "group": "ค่าหลัก",
+   "default": "-1 อัตโนมัติ",
+   "range": "จำนวน",
+   "what": "จำนวนเธรด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "mtprofile",
+   "group": "ค่าหลัก",
+   "default": "-1",
+   "range": "-1 ถึง 3",
+   "what": "ชุดค่าเธรดสำเร็จรูป",
+   "tip": "3 ใช้เธรดมากสุด บีบแย่ลงเล็กน้อย",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Profile",
+   "group": "ค่าหลัก",
+   "default": "auto",
+   "range": "auto main_10 main_10_still_picture",
+   "what": "ความสามารถของสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Level",
+   "group": "ค่าหลัก",
+   "default": "auto",
+   "range": "1.0 ถึง 6.3",
+   "what": "ระดับที่ตัวถอดต้องรองรับ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Tier",
+   "group": "ค่าหลัก",
+   "default": "main",
+   "range": "main high",
+   "what": "ระดับบิตเรตของ level",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "additional",
+   "group": "ค่าหลัก",
+   "default": "ไม่มี",
+   "range": "ค่า=ค่า เว้นวรรค",
+   "what": "ใส่หลายค่าในคำเดียว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "segment",
+   "group": "ค่าหลัก",
+   "default": "off",
+   "range": "first mid last",
+   "what": "บอกว่าเป็นท่อนไหนตอนแบ่งแล้วต่อกัน",
+   "tip": "ต้องบอกจำนวนเฟรมด้วย",
+   "ffmpeg": "ok",
+   "ffmpegNote": "ต้องบอกจำนวนเฟรมด้วย"
+  },
+  {
+   "name": "refreshtype",
+   "group": "โครงเฟรม",
+   "default": "cra",
+   "range": "none cra idr rpsei cra_cre idr_no_radl",
+   "what": "ชนิดเฟรมหลัก",
+   "tip": "cra บีบดี idr กระโดดหาตำแหน่งสะอาดสุด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "DecodingRefreshType",
+   "group": "โครงเฟรม",
+   "default": "cra",
+   "range": "none cra idr rpsei cra_cre idr_no_radl",
+   "what": "ชนิดเฟรมหลัก",
+   "tip": "cra บีบดี idr กระโดดหาตำแหน่งสะอาดสุด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "refreshsec",
+   "group": "โครงเฟรม",
+   "default": "1",
+   "range": "วินาที",
+   "what": "ระยะเฟรมหลักเป็นวินาที",
+   "tip": "เก็บไฟล์ใช้ 5 ถึง 10",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "intraperiod",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "เฟรม",
+   "what": "ระยะเฟรมหลักเป็นเฟรม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "GOPSize",
+   "group": "โครงเฟรม",
+   "default": "32",
+   "range": "16 32",
+   "what": "ขนาดกลุ่มเฟรม",
+   "tip": "32 บีบดีกว่า",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PicReordering",
+   "group": "โครงเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ให้สลับลำดับเฟรม",
+   "tip": "0 หน่วงต่ำ บีบแย่ลง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "POC0IDR",
+   "group": "โครงเฟรม",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "เริ่มที่เฟรมหลักลำดับ 0",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "STA",
+   "group": "โครงเฟรม",
+   "default": "-1",
+   "range": "-1 0 1 2",
+   "what": "วางเฟรมหลักตามฉากตัด",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MinIntraDistance",
+   "group": "โครงเฟรม",
+   "default": "-1",
+   "range": "เฟรม",
+   "what": "ระยะใกล้สุดจากเฟรมหลักก่อน",
+   "tip": "ใช้คู่ STA",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "AddGOP32refPics",
+   "group": "โครงเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 1",
+   "what": "ใช้เฟรมอ้างอิงเพิ่มใน GOP 32",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "NumRefPics",
+   "group": "โครงเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "จำนวนเฟรมอ้างอิง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "NumRefPicsSCC",
+   "group": "โครงเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "จำนวนเฟรมอ้างอิง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IDRRefParamList",
+   "group": "โครงเฟรม",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "รายละเอียดหัวสตรีม",
+   "tip": "ReWriteParamSets ใส่หัวซ้ำทุกจุดเริ่มเล่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ReWriteParamSets",
+   "group": "โครงเฟรม",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "รายละเอียดหัวสตรีม",
+   "tip": "ReWriteParamSets ใส่หัวซ้ำทุกจุดเริ่มเล่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "EnableDecodingParameterSet",
+   "group": "โครงเฟรม",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "รายละเอียดหัวสตรีม",
+   "tip": "ReWriteParamSets ใส่หัวซ้ำทุกจุดเริ่มเล่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LookAhead",
+   "group": "โครงเฟรม",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "วิเคราะห์ล่วงหน้าก่อนเข้ารหัส",
+   "tip": "ใช้กับบิตเรตรอบเดียว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FirstPassMode",
+   "group": "โครงเฟรม",
+   "default": "0",
+   "range": "0 ถึง 4",
+   "what": "ความเร็วของรอบแรก",
+   "tip": "มากขึ้นเร็ว แม่นน้อยลง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "NumPasses",
+   "group": "โครงเฟรม",
+   "default": "ดูตัวหลัก",
+   "range": "ดูตัวหลัก",
+   "what": "ชื่ออีกแบบของ passes bitrate maxrate qpa",
+   "ffmpeg": "own",
+   "ffmpegNote": "-pass"
+  },
+  {
+   "name": "TargetBitrate",
+   "group": "โครงเฟรม",
+   "default": "ดูตัวหลัก",
+   "range": "ดูตัวหลัก",
+   "what": "ชื่ออีกแบบของ passes bitrate maxrate qpa",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxBitrate",
+   "group": "โครงเฟรม",
+   "default": "ดูตัวหลัก",
+   "range": "ดูตัวหลัก",
+   "what": "ชื่ออีกแบบของ passes bitrate maxrate qpa",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PerceptQPA",
+   "group": "โครงเฟรม",
+   "default": "ดูตัวหลัก",
+   "range": "ดูตัวหลัก",
+   "what": "ชื่ออีกแบบของ passes bitrate maxrate qpa",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "RCInitialQP",
+   "group": "QP และการกระจายบิต",
+   "default": "0 อัตโนมัติ",
+   "range": "0 ถึง 63",
+   "what": "QP เริ่มต้นของโหมดบิตเรต",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PerceptQPATempFiltIPic",
+   "group": "QP และการกระจายบิต",
+   "default": "-1",
+   "range": "-1 ถึง 2",
+   "what": "ใช้ข้อมูลข้ามเฟรมคิด qpa ของเฟรมหลัก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxDeltaQP",
+   "group": "QP และการกระจายบิต",
+   "default": "-2",
+   "range": "-2 ถึง 63",
+   "what": "QP ในเฟรมต่างกันได้เท่าไหร่",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IntraQPOffset",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่ GOP",
+   "range": "เลข",
+   "what": "QP ของเฟรมหลักต่างจากฐาน",
+   "tip": "ลบแล้วเฟรมหลักดีขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LambdaFromQpEnable",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "น้ำหนักบิตต่อคุณภาพ",
+   "tip": "สำหรับคนทดลอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LambdaModifier",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "น้ำหนักบิตต่อคุณภาพ",
+   "tip": "สำหรับคนทดลอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LambdaModifierI",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "น้ำหนักบิตต่อคุณภาพ",
+   "tip": "สำหรับคนทดลอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IQPFactor",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "น้ำหนักบิตต่อคุณภาพ",
+   "tip": "สำหรับคนทดลอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxCuDQPSubdiv",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่ความละเอียด",
+   "range": "เลข",
+   "what": "ปรับ QP แยกบล็อกได้ละเอียดแค่ไหน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxCuChromaQpOffsetSubdiv",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่ความละเอียด",
+   "range": "เลข",
+   "what": "ปรับ QP แยกบล็อกได้ละเอียดแค่ไหน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CbQpOffset",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "QP ของสีต่างจากความสว่าง",
+   "tip": "ลบให้บิตกับสีมากขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CrQpOffset",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "QP ของสีต่างจากความสว่าง",
+   "tip": "ลบให้บิตกับสีมากขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CbCrQpOffset",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "QP ของสีต่างจากความสว่าง",
+   "tip": "ลบให้บิตกับสีมากขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CbQpOffsetDualTree",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "แบบเดียวกันของเฟรมหลักที่แยกสีออก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CrQpOffsetDualTree",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "แบบเดียวกันของเฟรมหลักที่แยกสีออก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CbCrQpOffsetDualTree",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "แบบเดียวกันของเฟรมหลักที่แยกสีออก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SliceChromaQPOffsetPeriodicity",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "เลข",
+   "what": "ปรับ QP สีเป็นระยะ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SliceCbQpOffsetIntraOrPeriodic",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "เลข",
+   "what": "ปรับ QP สีเป็นระยะ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SliceCrQpOffsetIntraOrPeriodic",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "เลข",
+   "what": "ปรับ QP สีเป็นระยะ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "QpInValCb",
+   "group": "QP และการกระจายบิต",
+   "default": "ตารางมาตรฐาน",
+   "range": "รายการเลข",
+   "what": "ตารางแปลง QP ความสว่างเป็น QP สี",
+   "tip": "ตั้งใหม่ให้เหมาะ HDR ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "QpInValCr",
+   "group": "QP และการกระจายบิต",
+   "default": "ตารางมาตรฐาน",
+   "range": "รายการเลข",
+   "what": "ตารางแปลง QP ความสว่างเป็น QP สี",
+   "tip": "ตั้งใหม่ให้เหมาะ HDR ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "QpInValCbCr",
+   "group": "QP และการกระจายบิต",
+   "default": "ตารางมาตรฐาน",
+   "range": "รายการเลข",
+   "what": "ตารางแปลง QP ความสว่างเป็น QP สี",
+   "tip": "ตั้งใหม่ให้เหมาะ HDR ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "QpOutValCb",
+   "group": "QP และการกระจายบิต",
+   "default": "ตารางมาตรฐาน",
+   "range": "รายการเลข",
+   "what": "ตารางแปลง QP ความสว่างเป็น QP สี",
+   "tip": "ตั้งใหม่ให้เหมาะ HDR ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "QpOutValCr",
+   "group": "QP และการกระจายบิต",
+   "default": "ตารางมาตรฐาน",
+   "range": "รายการเลข",
+   "what": "ตารางแปลง QP ความสว่างเป็น QP สี",
+   "tip": "ตั้งใหม่ให้เหมาะ HDR ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "QpOutValCbCr",
+   "group": "QP และการกระจายบิต",
+   "default": "ตารางมาตรฐาน",
+   "range": "รายการเลข",
+   "what": "ตารางแปลง QP ความสว่างเป็น QP สี",
+   "tip": "ตั้งใหม่ให้เหมาะ HDR ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SameCQPTablesForAllChroma",
+   "group": "QP และการกระจายบิต",
+   "default": "ตารางมาตรฐาน",
+   "range": "รายการเลข",
+   "what": "ตารางแปลง QP ความสว่างเป็น QP สี",
+   "tip": "ตั้งใหม่ให้เหมาะ HDR ได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LumaLevelToDeltaQPMode",
+   "group": "QP และการกระจายบิต",
+   "default": "0",
+   "range": "-1 0 1",
+   "what": "ปรับ QP ตามความสว่าง",
+   "tip": "ใช้กับ HDR",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "GOPQPA",
+   "group": "QP และการกระจายบิต",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "กระจาย QP ในกลุ่มเฟรม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "BIM",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่ preset",
+   "range": "0 1 2",
+   "what": "ให้บิตบล็อกที่ถูกอ้างต่อ เหมือน mbtree",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CuTreeStrength",
+   "group": "QP และการกระจายบิต",
+   "default": "แล้วแต่รุ่น",
+   "range": "0 ถึง 8",
+   "what": "ความแรงเมื่อ BIM เป็น 1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CuTreeBlockSize",
+   "group": "QP และการกระจายบิต",
+   "default": "-1",
+   "range": "16 32 -1",
+   "what": "ขนาดบล็อกตอนวิเคราะห์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MCTF",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "2",
+   "range": "0 1 2",
+   "what": "รวมหลายเฟรมเป็นเฟรมอ้างอิงที่สะอาด",
+   "tip": "0 เก็บเกรนมากขึ้น ไฟล์ใหญ่ขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MCTFSpeed",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "แล้วแต่ preset",
+   "range": "0 ถึง 4",
+   "what": "ความเร็วของ MCTF",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MCTFLevelTilt",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "-1",
+   "range": "เลข",
+   "what": "เพิ่มความแรงกับเฟรมชั้นบน",
+   "tip": "ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "no",
+   "ffmpegNote": "ใหม่กว่าตัวที่แนบ"
+  },
+  {
+   "name": "MCTFUnitSize",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ขนาดบล็อก เฟรมที่กรอง และความแรง",
+   "tip": "MCTFFrame กับ MCTFStrength ต้องตั้งคู่กัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MCTFFutureReference",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ขนาดบล็อก เฟรมที่กรอง และความแรง",
+   "tip": "MCTFFrame กับ MCTFStrength ต้องตั้งคู่กัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MCTFFrame",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ขนาดบล็อก เฟรมที่กรอง และความแรง",
+   "tip": "MCTFFrame กับ MCTFStrength ต้องตั้งคู่กัน",
+   "ffmpeg": "ok",
+   "ffmpegNote": "ต้องตั้งคู่ MCTFStrength"
+  },
+  {
+   "name": "MCTFStrength",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ขนาดบล็อก เฟรมที่กรอง และความแรง",
+   "tip": "MCTFFrame กับ MCTFStrength ต้องตั้งคู่กัน",
+   "ffmpeg": "ok",
+   "ffmpegNote": "ต้องตั้งคู่ MCTFFrame"
+  },
+  {
+   "name": "fga",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "0",
+   "range": "0 1 2",
+   "what": "วิเคราะห์เกรนให้เครื่องเล่นสร้างใหม่",
+   "tip": "ยังเป็นของทดลอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "fgastrength",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "1.0",
+   "range": "0 ถึง 4",
+   "what": "ความแรงของเกรนที่สร้าง",
+   "tip": "ใช้คู่ fga",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FgaMaxTempDepth",
+   "group": "กรองข้ามเฟรมและเกรน",
+   "default": "0",
+   "range": "เลข",
+   "what": "วิเคราะห์เกรนจากเฟรมชั้นไหน",
+   "tip": "ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "no",
+   "ffmpegNote": "ใหม่กว่าตัวที่แนบ"
+  },
+  {
+   "name": "CTUSize",
+   "group": "บล็อก",
+   "default": "128",
+   "range": "32 64 128",
+   "what": "ขนาดบล็อกใหญ่สุด",
+   "tip": "64 ใช้เธรดได้ดีกว่า",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MinQTISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "บล็อกเล็กสุดก่อนแบ่งแบบอื่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MinQTLumaISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "บล็อกเล็กสุดก่อนแบ่งแบบอื่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MinQTNonISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "บล็อกเล็กสุดก่อนแบ่งแบบอื่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MinQTChromaISliceInChromaSamples",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "บล็อกเล็กสุดก่อนแบ่งแบบอื่น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxMTTDepth",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "แบ่งบล็อกแบบสองสามส่วนได้ลึกแค่ไหน",
+   "tip": "มากขึ้นบีบดีขึ้นและช้าลงมาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxMTTDepthI",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "แบ่งบล็อกแบบสองสามส่วนได้ลึกแค่ไหน",
+   "tip": "มากขึ้นบีบดีขึ้นและช้าลงมาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxMTTDepthISliceL",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "แบ่งบล็อกแบบสองสามส่วนได้ลึกแค่ไหน",
+   "tip": "มากขึ้นบีบดีขึ้นและช้าลงมาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxMTTDepthISliceC",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "แบ่งบล็อกแบบสองสามส่วนได้ลึกแค่ไหน",
+   "tip": "มากขึ้นบีบดีขึ้นและช้าลงมาก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxBTLumaISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ขนาดบล็อกใหญ่สุดที่ยอมแบ่งสองหรือสามส่วน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxBTChromaISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ขนาดบล็อกใหญ่สุดที่ยอมแบ่งสองหรือสามส่วน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxBTNonISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ขนาดบล็อกใหญ่สุดที่ยอมแบ่งสองหรือสามส่วน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxTTLumaISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ขนาดบล็อกใหญ่สุดที่ยอมแบ่งสองหรือสามส่วน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxTTChromaISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ขนาดบล็อกใหญ่สุดที่ยอมแบ่งสองหรือสามส่วน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxTTNonISlice",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ขนาดบล็อกใหญ่สุดที่ยอมแบ่งสองหรือสามส่วน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "DualITree",
+   "group": "บล็อก",
+   "default": "1",
+   "range": "0 1",
+   "what": "แยกการแบ่งบล็อกของสีในเฟรมหลัก",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Log2MaxTbSize",
+   "group": "บล็อก",
+   "default": "6",
+   "range": "5 6",
+   "what": "ขนาดบล็อกแปลงใหญ่สุด เป็นเลขยกกำลังสอง",
+   "tip": "5 ช่วยเก็บเกรน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Log2MinCodingBlockSize",
+   "group": "บล็อก",
+   "default": "2",
+   "range": "2 ขึ้นไป",
+   "what": "ขนาดบล็อกเล็กสุด เป็นเลขยกกำลังสอง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LCTUFast",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PBIntraFast",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastMrg",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "AMaxBT",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastQtBtEnc",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ContentBasedFastQtbt",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FEN",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ECU",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FDM",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "QtbttExtraFast",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastTTSplit",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastLocalDualTreeMode",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastInferMerge",
+   "group": "บล็อก",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการเลือกแบ่งบล็อก",
+   "tip": "มากขึ้นเร็วขึ้น บีบแย่ลง ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MIP",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ถึง 4",
+   "what": "ทำนายด้วยตารางสำเร็จ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastMIP",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ถึง 4",
+   "what": "ทำนายด้วยตารางสำเร็จ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MRL",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 1",
+   "what": "ใช้ขอบอ้างอิงหลายแถว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ISP",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ถึง 3",
+   "what": "แบ่งบล็อก intra เป็นแถบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LMChroma",
+   "group": "การทำนายในเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ทำนายสีจากความสว่าง",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IBC",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ภาพ",
+   "range": "0 1 2",
+   "what": "คัดลอกบล็อกในเฟรมเดียวกัน",
+   "tip": "ภาพหน้าจอเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IBCFastMethod",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ภาพ",
+   "range": "0 1 2",
+   "what": "คัดลอกบล็อกในเฟรมเดียวกัน",
+   "tip": "ภาพหน้าจอเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "BDPCM",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ภาพ",
+   "range": "0 1 2",
+   "what": "เข้ารหัสส่วนต่างต่อจุด",
+   "tip": "ภาพหน้าจอเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "DisableIntraInInter",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการหาโหมด intra",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastUDIUseMPMEnabled",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการหาโหมด intra",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastIntraTools",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการหาโหมด intra",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IntraEstDecBit",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการหาโหมด intra",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "NumIntraModesFullRD",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการหาโหมด intra",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ReduceIntraChromaModesFullRD",
+   "group": "การทำนายในเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "ทางลัดของการหาโหมด intra",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastSearch",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ถึง 4",
+   "what": "วิธีค้นหาการเคลื่อนไหว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastSearchSCC",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ถึง 4",
+   "what": "วิธีค้นหาการเคลื่อนไหว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SearchRange",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "384 และแล้วแต่ preset",
+   "range": "จุดภาพ",
+   "what": "รัศมีการค้นหา",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "BipredSearchRange",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "384 และแล้วแต่ preset",
+   "range": "จุดภาพ",
+   "what": "รัศมีการค้นหา",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MinSearchWindow",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "384 และแล้วแต่ preset",
+   "range": "จุดภาพ",
+   "what": "รัศมีการค้นหา",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ASR",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "HadamardME",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastHAD",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ClipForBiPredMEEnabled",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastMEAssumingSmootherMVEnabled",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastMEForGenBLowDelayEnabled",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IntegerET",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastSubPel",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ReduceFilterME",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดและทางลัดการค้นหา",
+   "tip": "ปล่อยตาม preset",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxNumMergeCand",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "จำนวนตัวเลือกยืมการเคลื่อนไหว",
+   "tip": "มากขึ้นบีบดีขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxNumAffineMergeCand",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "จำนวนตัวเลือกยืมการเคลื่อนไหว",
+   "tip": "มากขึ้นบีบดีขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Affine",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ขึ้นไป",
+   "what": "การเคลื่อนไหวแบบหมุนและซูม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "AffineType",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ขึ้นไป",
+   "what": "การเคลื่อนไหวแบบหมุนและซูม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PROF",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ขึ้นไป",
+   "what": "การเคลื่อนไหวแบบหมุนและซูม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Geo",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "แบ่งบล็อกแนวเฉียง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxNumGeoCand",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "แบ่งบล็อกแนวเฉียง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "BDOF",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ให้ตัวถอดปรับการเคลื่อนไหวละเอียดขึ้น",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "BIO",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ให้ตัวถอดปรับการเคลื่อนไหวละเอียดขึ้น",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "DMVR",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1",
+   "what": "ให้ตัวถอดปรับการเคลื่อนไหวละเอียดขึ้น",
+   "tip": "เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SMVD",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "วิธีเก็บเวกเตอร์การเคลื่อนไหว",
+   "tip": "FastAMVR ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "AMVR",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "วิธีเก็บเวกเตอร์การเคลื่อนไหว",
+   "tip": "FastAMVR ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IMV",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "วิธีเก็บเวกเตอร์การเคลื่อนไหว",
+   "tip": "FastAMVR ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FastAMVR",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "วิธีเก็บเวกเตอร์การเคลื่อนไหว",
+   "tip": "FastAMVR ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "no",
+   "ffmpegNote": "ใหม่กว่าตัวที่แนบ"
+  },
+  {
+   "name": "MMVD",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "วิธีเก็บเวกเตอร์การเคลื่อนไหว",
+   "tip": "FastAMVR ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MmvdDisNum",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "วิธีเก็บเวกเตอร์การเคลื่อนไหว",
+   "tip": "FastAMVR ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "AllowDisFracMMVD",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "วิธีเก็บเวกเตอร์การเคลื่อนไหว",
+   "tip": "FastAMVR ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SbTMVP",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1 2",
+   "what": "ใช้การเคลื่อนไหวของเฟรมก่อน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TMVPMode",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "1",
+   "range": "0 1 2",
+   "what": "ใช้การเคลื่อนไหวของเฟรมก่อน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CIIP",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 ถึง 3",
+   "what": "รวม inter กับ intra",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "BCW",
+   "group": "การทำนายข้ามเฟรม",
+   "default": "แล้วแต่ preset",
+   "range": "0 1 2",
+   "what": "ถ่วงน้ำหนักสองเฟรม",
+   "tip": "ช่วยฉากค่อยมืดค่อยสว่าง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MTS",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "เลือกชนิดการแปลงหลายแบบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MTSImplicit",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "เลือกชนิดการแปลงหลายแบบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MTSIntraMaxCand",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "เลือกชนิดการแปลงหลายแบบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SBT",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ preset",
+   "range": "0 ถึง 3",
+   "what": "แปลงแค่ส่วนของบล็อก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LFNST",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ preset",
+   "range": "0 1",
+   "what": "แปลงซ้ำอีกชั้นของ intra",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TransformSkip",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ภาพ",
+   "range": "0 1 2",
+   "what": "ข้ามการแปลง",
+   "tip": "ภาพหน้าจอ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TransformSkipLog2MaxSize",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ภาพ",
+   "range": "0 1 2",
+   "what": "ข้ามการแปลง",
+   "tip": "ภาพหน้าจอ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ChromaTS",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ภาพ",
+   "range": "0 1 2",
+   "what": "ข้ามการแปลง",
+   "tip": "ภาพหน้าจอ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "JointCbCr",
+   "group": "การแปลงและปัดค่า",
+   "default": "1",
+   "range": "0 1",
+   "what": "รวมข้อมูลสีสองช่อง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "DepQuant",
+   "group": "การแปลงและปัดค่า",
+   "default": "1",
+   "range": "0 1",
+   "what": "ปัดค่าแบบพึ่งค่าก่อนหน้า",
+   "tip": "บีบดีขึ้นชัดเจน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "RDOQ",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ preset",
+   "range": "0 1 2",
+   "what": "คิดบิตต่อคุณภาพตอนปัดค่า",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "RDOQTS",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ preset",
+   "range": "0 1 2",
+   "what": "คิดบิตต่อคุณภาพตอนปัดค่า",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SelectiveRDOQ",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ preset",
+   "range": "0 1 2",
+   "what": "คิดบิตต่อคุณภาพตอนปัดค่า",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SignHideFlag",
+   "group": "การแปลงและปัดค่า",
+   "default": "0",
+   "range": "0 1",
+   "what": "ซ่อนเครื่องหมายเพื่อประหยัดบิต",
+   "tip": "ใช้แทน DepQuant ไม่พร้อมกัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "QuantThrVal",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "เกณฑ์ตัดค่าที่เล็กมาก",
+   "tip": "SbbSkipThr ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SbbSkipThr",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "เกณฑ์ตัดค่าที่เล็กมาก",
+   "tip": "SbbSkipThr ใหม่กว่าตัวที่แนบ",
+   "ffmpeg": "no",
+   "ffmpegNote": "ใหม่กว่าตัวที่แนบ"
+  },
+  {
+   "name": "CabacInitPresent",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "รายละเอียดการเข้ารหัสเอนโทรปี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CabacZeroWordPaddingEnabled",
+   "group": "การแปลงและปัดค่า",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "รายละเอียดการเข้ารหัสเอนโทรปี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CostMode",
+   "group": "การแปลงและปัดค่า",
+   "default": "lossy",
+   "range": "lossy sequence_level_lossless lossless mixed",
+   "what": "วิธีคิดต้นทุน",
+   "tip": "lossless เก็บภาพทุกจุด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LoopFilterDisable",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "0",
+   "range": "0 1",
+   "what": "ปิดการลดขอบบล็อก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LoopFilterBetaOffset_div2",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "เกณฑ์กับความแรงของการลดขอบบล็อก ความสว่าง",
+   "tip": "ลบคมขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LoopFilterTcOffset_div2",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "เกณฑ์กับความแรงของการลดขอบบล็อก ความสว่าง",
+   "tip": "ลบคมขึ้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LoopFilterCbBetaOffset_div2",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "แบบเดียวกันของสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LoopFilterCbTcOffset_div2",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "แบบเดียวกันของสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LoopFilterCrBetaOffset_div2",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "แบบเดียวกันของสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LoopFilterCrTcOffset_div2",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "0",
+   "range": "-12 ถึง 12",
+   "what": "แบบเดียวกันของสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LoopFilterOffsetInPPS",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ขอบเขตของการลดขอบบล็อก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "DeblockLastTLayers",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ขอบเขตของการลดขอบบล็อก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "DisableLoopFilterAcrossTiles",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ขอบเขตของการลดขอบบล็อก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "DisableLoopFilterAcrossSlices",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ขอบเขตของการลดขอบบล็อก",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "EncDbOpt",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ preset",
+   "range": "0 1 2",
+   "what": "คิดผลของการลดขอบบล็อกตอนเลือกโหมด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "EDO",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ preset",
+   "range": "0 1 2",
+   "what": "คิดผลของการลดขอบบล็อกตอนเลือกโหมด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SAO",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "1",
+   "range": "0 1 2",
+   "what": "ชดเชยค่าจุดภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SaoEncodingRate",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "รายละเอียดของ SAO",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SaoEncodingRateChroma",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "รายละเอียดของ SAO",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SaoLumaOffsetBitShift",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "รายละเอียดของ SAO",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SaoChromaOffsetBitShift",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "รายละเอียดของ SAO",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ALF",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "1",
+   "range": "0 1",
+   "what": "กรองปรับตามเนื้อภาพ",
+   "tip": "ช่วยมาก เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ALFSpeed",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "1",
+   "range": "0 1",
+   "what": "กรองปรับตามเนื้อภาพ",
+   "tip": "ช่วยมาก เปิดไว้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "CCALF",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "1",
+   "range": "0 1",
+   "what": "ใช้ความสว่างช่วยกรองสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "UseNonLinearAlfLuma",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดของ ALF",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "UseNonLinearAlfChroma",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดของ ALF",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxNumAlfAlternativesChroma",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดของ ALF",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ALFTempPred",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดของ ALF",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ALFUnitSize",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดของ ALF",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ExplicitAPSid",
+   "group": "ตัวกรองหลังเข้ารหัส",
+   "default": "แล้วแต่ preset",
+   "range": "เลข",
+   "what": "รายละเอียดของ ALF",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Tiles",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "1x1",
+   "range": "คอลัมน์xแถว",
+   "what": "แบ่งภาพให้ถอดพร้อมกันได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TileColumnWidthArray",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "1x1",
+   "range": "คอลัมน์xแถว",
+   "what": "แบ่งภาพให้ถอดพร้อมกันได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TileRowHeightArray",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "1x1",
+   "range": "คอลัมน์xแถว",
+   "what": "แบ่งภาพให้ถอดพร้อมกันได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "EnablePicPartitioning",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "1x1",
+   "range": "คอลัมน์xแถว",
+   "what": "แบ่งภาพให้ถอดพร้อมกันได้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ifp",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "ทำหลายเฟรมเหลื่อมกัน",
+   "tip": "FppLinesSynchro เลิกใช้แล้ว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IFPLines",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "ทำหลายเฟรมเหลื่อมกัน",
+   "tip": "FppLinesSynchro เลิกใช้แล้ว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FppLinesSynchro",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "ทำหลายเฟรมเหลื่อมกัน",
+   "tip": "FppLinesSynchro เลิกใช้แล้ว",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "WaveFrontSynchro",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ทำหลายแถวพร้อมกัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "WppBitEqual",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ทำหลายแถวพร้อมกัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "EntryPointsPresent",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "ทำหลายแถวพร้อมกัน",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxParallelFrames",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "-1",
+   "range": "เลข",
+   "what": "ทำกี่เฟรมหรือกี่ GOP พร้อมกัน",
+   "tip": "มากขึ้นกินแรม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "NumParallelGOPs",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "-1",
+   "range": "เลข",
+   "what": "ทำกี่เฟรมหรือกี่ GOP พร้อมกัน",
+   "tip": "มากขึ้นกินแรม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TileParallelCtuEnc",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "-1",
+   "range": "เลข",
+   "what": "ทำกี่เฟรมหรือกี่ GOP พร้อมกัน",
+   "tip": "มากขึ้นกินแรม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SIMD",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "สูงสุดของเครื่อง",
+   "range": "SCALAR ถึง AVX512",
+   "what": "ชุดคำสั่งซีพียู",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TreatAsSubPic",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "สตรีมภาพย่อยและเปลี่ยนขนาด",
+   "tip": "สตรีมเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "RPR",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "แล้วแต่ตัว",
+   "range": "เลข",
+   "what": "สตรีมภาพย่อยและเปลี่ยนขนาด",
+   "tip": "สตรีมเท่านั้น",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ForceSCC",
+   "group": "เธรดและการแบ่งภาพ",
+   "default": "0",
+   "range": "0 ถึง 3",
+   "what": "บังคับว่าเป็นภาพหน้าจอหรือไม่",
+   "tip": "หนังใช้ 1",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "sdr",
+   "group": "ป้ายสีและ HDR",
+   "default": "off",
+   "range": "off sdr_709 sdr_2020 sdr_470bg",
+   "what": "ตั้งป้ายภาพธรรมดาทั้งชุด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "hdr",
+   "group": "ป้ายสีและ HDR",
+   "default": "off",
+   "range": "off pq pq_2020 hlg hlg_2020",
+   "what": "ตั้งป้าย HDR ทั้งชุด",
+   "tip": "หนัง HDR10 ใช้ pq_2020",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "range",
+   "group": "ป้ายสีและ HDR",
+   "default": "unknown",
+   "range": "unknown limited full",
+   "what": "ช่วงความสว่าง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "VideoFullRange",
+   "group": "ป้ายสีและ HDR",
+   "default": "unknown",
+   "range": "unknown limited full",
+   "what": "ช่วงความสว่าง",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ColourPrimaries",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "ชื่อหรือเลข",
+   "what": "แม่สี เส้นโค้ง และสูตรแปลงสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TransferCharacteristics",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "ชื่อหรือเลข",
+   "what": "แม่สี เส้นโค้ง และสูตรแปลงสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MatrixCoefficients",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "ชื่อหรือเลข",
+   "what": "แม่สี เส้นโค้ง และสูตรแปลงสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ColourDescriptionPresent",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "ชื่อหรือเลข",
+   "what": "แม่สี เส้นโค้ง และสูตรแปลงสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MasteringDisplayColourVolume",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่มี",
+   "range": "เลข 10 ตัว",
+   "what": "ข้อมูลจอที่ใช้เกรด HDR10",
+   "tip": "คัดลอกจากต้นฉบับ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxContentLightLevel",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่มี",
+   "range": "MaxCLL,MaxFALL",
+   "what": "ความสว่างสูงสุดและเฉลี่ย",
+   "tip": "คัดลอกจากต้นฉบับ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PreferredTransferCharacteristics",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ตั้ง",
+   "range": "0 ถึง 18",
+   "what": "เส้นโค้งที่ควรใช้ของ HLG",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ChromaLocInfoPresent",
+   "group": "ป้ายสีและ HDR",
+   "default": "อัตโนมัติ",
+   "range": "เลข",
+   "what": "ตำแหน่งจุดสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ChromaSampleLocType",
+   "group": "ป้ายสีและ HDR",
+   "default": "อัตโนมัติ",
+   "range": "เลข",
+   "what": "ตำแหน่งจุดสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "HorCollocatedChroma",
+   "group": "ป้ายสีและ HDR",
+   "default": "อัตโนมัติ",
+   "range": "เลข",
+   "what": "ตำแหน่งจุดสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "VerCollocatedChroma",
+   "group": "ป้ายสีและ HDR",
+   "default": "อัตโนมัติ",
+   "range": "เลข",
+   "what": "ตำแหน่งจุดสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Sar",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "กว้างxสูง",
+   "what": "สัดส่วนของจุดภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SarWidth",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "กว้างxสูง",
+   "what": "สัดส่วนของจุดภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SarHeight",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "กว้างxสูง",
+   "what": "สัดส่วนของจุดภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "AspectRatioIdc",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "กว้างxสูง",
+   "what": "สัดส่วนของจุดภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "AspectRatioInfoPresent",
+   "group": "ป้ายสีและ HDR",
+   "default": "ไม่ระบุ",
+   "range": "กว้างxสูง",
+   "what": "สัดส่วนของจุดภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "OverscanInfoPresent",
+   "group": "ป้ายสีและ HDR",
+   "default": "0",
+   "range": "0 1",
+   "what": "ขอบภาพให้แสดงหรือตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "OverscanAppropriate",
+   "group": "ป้ายสีและ HDR",
+   "default": "0",
+   "range": "0 1",
+   "what": "ขอบภาพให้แสดงหรือตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ChromaFormatIDC",
+   "group": "ป้ายสีและ HDR",
+   "default": "420",
+   "range": "400 420 422 444",
+   "what": "รูปแบบสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "UseIdentityTableForNon420Chroma",
+   "group": "ป้ายสีและ HDR",
+   "default": "420",
+   "range": "400 420 422 444",
+   "what": "รูปแบบสี",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "InternalBitDepth",
+   "group": "ป้ายสีและ HDR",
+   "default": "10",
+   "range": "8 10",
+   "what": "บิตที่ใช้คำนวณ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MSBExtendedBitDepth",
+   "group": "ป้ายสีและ HDR",
+   "default": "10",
+   "range": "8 10",
+   "what": "บิตที่ใช้คำนวณ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MSBExtendedBitDepthC",
+   "group": "ป้ายสีและ HDR",
+   "default": "10",
+   "range": "8 10",
+   "what": "บิตที่ใช้คำนวณ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "accessunitdelimiter",
+   "group": "โครงสตรีม",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "ใส่ตัวคั่นหน้าทุกเฟรม",
+   "tip": "จำเป็นใน TS",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "vuiparameterspresent",
+   "group": "โครงสตรีม",
+   "default": "-1",
+   "range": "-1 0 1",
+   "what": "ใส่ป้ายข้อมูลภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "hrdparameterspresent",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "ใส่ข้อมูลบัฟเฟอร์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SEIBufferingPeriod",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "ใส่ข้อมูลบัฟเฟอร์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SEIPictureTiming",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "ใส่ข้อมูลบัฟเฟอร์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SEIDecodingUnitInfo",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ตัว",
+   "range": "0 1",
+   "what": "ใส่ข้อมูลบัฟเฟอร์",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "decodedpicturehash",
+   "group": "โครงสตรีม",
+   "default": "0",
+   "range": "0 1 2 3",
+   "what": "ใส่ลายนิ้วมือภาพให้ตัวถอดตรวจ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SEIDecodedPictureHash",
+   "group": "โครงสตรีม",
+   "default": "0",
+   "range": "0 1 2 3",
+   "what": "ใส่ลายนิ้วมือภาพให้ตัวถอดตรวจ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SubProfile",
+   "group": "โครงสตรีม",
+   "default": "0",
+   "range": "เลข",
+   "what": "ข้อจำกัดที่ประกาศในสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxBitDepthConstraint",
+   "group": "โครงสตรีม",
+   "default": "0",
+   "range": "เลข",
+   "what": "ข้อจำกัดที่ประกาศในสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "IntraConstraintFlag",
+   "group": "โครงสตรีม",
+   "default": "0",
+   "range": "เลข",
+   "what": "ข้อจำกัดที่ประกาศในสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxPicSize",
+   "group": "โครงสตรีม",
+   "default": "0",
+   "range": "เลข",
+   "what": "ข้อจำกัดที่ประกาศในสตรีม",
+   "ffmpeg": "ok",
+   "ffmpegNote": "ต้องเปิด RPR ด้วย"
+  },
+  {
+   "name": "MaxPicWidth",
+   "group": "โครงสตรีม",
+   "default": "0",
+   "range": "เลข",
+   "what": "ข้อจำกัดที่ประกาศในสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MaxPicHeight",
+   "group": "โครงสตรีม",
+   "default": "0",
+   "range": "เลข",
+   "what": "ข้อจำกัดที่ประกาศในสตรีม",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ConformanceWindowMode",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ขนาดภาพ",
+   "range": "เลข",
+   "what": "เติมขอบให้ลงตัวแล้วบอกเครื่องเล่นให้ตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ConfWinLeft",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ขนาดภาพ",
+   "range": "เลข",
+   "what": "เติมขอบให้ลงตัวแล้วบอกเครื่องเล่นให้ตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ConfWinRight",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ขนาดภาพ",
+   "range": "เลข",
+   "what": "เติมขอบให้ลงตัวแล้วบอกเครื่องเล่นให้ตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ConfWinTop",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ขนาดภาพ",
+   "range": "เลข",
+   "what": "เติมขอบให้ลงตัวแล้วบอกเครื่องเล่นให้ตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ConfWinBottom",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ขนาดภาพ",
+   "range": "เลข",
+   "what": "เติมขอบให้ลงตัวแล้วบอกเครื่องเล่นให้ตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "HorizontalPadding",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ขนาดภาพ",
+   "range": "เลข",
+   "what": "เติมขอบให้ลงตัวแล้วบอกเครื่องเล่นให้ตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "VerticalPadding",
+   "group": "โครงสตรีม",
+   "default": "แล้วแต่ขนาดภาพ",
+   "range": "เลข",
+   "what": "เติมขอบให้ลงตัวแล้วบอกเครื่องเล่นให้ตัด",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "input",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "InputFile",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "output",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "BitstreamFile",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "size",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SourceWidth",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "SourceHeight",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "format",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "own",
+   "ffmpegNote": "-pix_fmt"
+  },
+  {
+   "name": "framerate",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "framescale",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "fps",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tickspersec",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "TicksPerSecond",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "frames",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FramesToBeEncoded",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "LeadFrames",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "TrailFrames",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "FrameSkip",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "InputBitDepth",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "InputBitDepthC",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "InputChromaFormat",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PackedInput",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ReconFile",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "OutputBitDepth",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "OutputBitDepthC",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PYUV",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "y4m",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "logofile",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ClipInputVideoToRec709Range",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "ClipOutputVideoToRec709Range",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "ตามไฟล์",
+   "range": "แล้วแต่ตัว",
+   "what": "เรื่องไฟล์เข้าออก",
+   "tip": "ใช้ผ่าน ffmpeg แล้ว ffmpeg ทำให้",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "Verbosity",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "stats",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "c",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "WriteConfig",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "WarnUnknowParameter",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "MSEBasedSequencePSNR",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PrintHexPSNR",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PrintFrameMSE",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "PrintSequenceMSE",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SummaryOutFilename",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SummaryPicFilenameBase",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "SummaryVerboseness",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tracechannellist",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "ok"
+  },
+  {
+   "name": "tracerule",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  },
+  {
+   "name": "tracefile",
+   "group": "ไฟล์และการทำงานของ vvencapp",
+   "default": "แล้วแต่ตัว",
+   "range": "แล้วแต่ตัว",
+   "what": "การรายงานผลและไล่ปัญหา",
+   "tip": "ไม่เปลี่ยนภาพ",
+   "ffmpeg": "cli"
+  }
+ ]
+}
