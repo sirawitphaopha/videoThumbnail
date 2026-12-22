@@ -38,6 +38,7 @@ const SHELF: MenuDef[] = [
       { id: "actress", label: L("actressPage"), note: "ขึ้นเมื่อเรื่องนั้นมีชื่อนักแสดง" },
       { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
       { id: "javWeb", label: L("javWeb"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
+      { id: "javSites", label: L("javSites"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
       { id: "rate", label: L("rate") },
       { id: "rename", label: L("rename") },
       { id: "javRename", label: L("javRename"), note: "ขึ้นในคลังหนังผู้ใหญ่" },

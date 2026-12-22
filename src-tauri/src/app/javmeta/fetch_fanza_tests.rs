@@ -20,7 +20,9 @@ fn reads_every_field() {
     assert_eq!(m.director, "ผู้กำกับ");
     assert_eq!(m.tags, vec!["単体作品", "美少女"]);
     assert_eq!(m.cover_url, "https://x/pl.jpg");
-    assert_eq!(m.source, "fanza");
+    // ชื่อเว็บต้องตรงกับรายชื่อที่ตัวรวมผลรู้จัก เดิมเป็นตัวเล็ก ตั้งให้ช่องไหนใช้ FANZA แล้วไม่มีผล (BUGS ข้อ 987.9)
+    assert!(crate::app::javmeta::merge::SITES.contains(&m.source.as_str()));
+    assert_eq!(m.source, "FANZA");
     let a = &m.actresses[0];
     assert_eq!(
         (

@@ -170,7 +170,7 @@ pub(super) fn parse(text: &str, movie_id: &str, code: &str) -> Result<Option<Jav
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string(),
-        source: "fanza".into(),
+        source: "FANZA".into(),
         ..Default::default()
     }))
 }

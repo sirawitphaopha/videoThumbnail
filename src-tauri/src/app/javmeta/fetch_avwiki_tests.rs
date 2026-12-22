@@ -25,6 +25,15 @@ fn real_page_200gana_2814() {
     assert_eq!(m.source, "av-wiki");
 }
 
+/// หัวเรื่องแบบใหม่ที่เว็บใช้ ลงท้ายว่ารวมชื่อนักแสดง ต้องเหลือแค่ชื่อเรื่อง (BUGS ข้อ 987.10)
+#[test]
+fn new_heading_tail_is_cut() {
+    let page = r#"<h1 class="entry-title">ชื่อเรื่อง。 夏目彩春に出てるAV女優名まとめ<span class="entry-subtitle">アタッカーズ - ADN-356</span></h1>
+<dl class="dltable"><dt>メーカー品番</dt><dd>ADN-356</dd></dl>"#;
+    let m = parse_avwiki(page, "id1", "ADN-356").unwrap();
+    assert_eq!(m.title_orig, "ชื่อเรื่อง。 夏目彩春");
+}
+
 /// รหัสในหน้าไม่ตรงกับที่ขอ ไม่รับ (เว็บพาไปเรื่องอื่น)
 #[test]
 fn other_code_rejected() {

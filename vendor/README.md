@@ -282,3 +282,29 @@
 
 - ตัวเข้ารหัสต้นทาง 9 ตัว (x264 ถึง aom) โหลดเพิ่มวันเดียวกัน (BUGS ข้อ 989) ใช้อ่านรายชื่อค่ากับความหมาย ไม่คอมไพล์
 - สัญญา MeGUI Av1an Shutter Encoder VSGUI เป็น GPL-3.0 · StaxRip เป็น MIT · HandBrake ส่วนใหญ่ GPLv2 · สคริปต์ของ Hybrid GitHub อ่านสัญญาไม่ออก ต้องดูทีละไฟล์ก่อนยกโค้ดมาใช้
+
+## ตัวเข้ารหัสวิดีโอต้นฉบับ (exe)
+
+โหลด 22 ธ.ค. 2569 ตามที่พี่กันสั่ง (BUGS ข้อ 994.1) · เก็บที่ `encoders/` แตกไว้ที่ `D:\dev\encoders` · ยังไม่แนบไปกับโปรแกรม · ไม่ขึ้น git
+
+| โฟลเดอร์ใน `encoders/` | ไฟล์ | เว็บหลัก | โหลดจาก | ขนาด | SHA-256 | เทียบกับค่าที่ต้นทางประกาศ |
+|---|---|---|---|---|---|---|
+| `x264` | `x264-r3222-b35605a.exe` | https://www.videolan.org/developers/x264.html | https://artifacts.videolan.org/x264/release-win64/x264-r3222-b35605a.exe | 20,608,512 ไบต์ | `ca622e7a1ed7efd0953d8dbb9eb08672ca45d80ce962d63d637b79462a7de3ed` | ต้นทางไม่ประกาศ |
+| `x265` | `mingw-w64-ucrt-x86_64-x265-4.4-1-any.pkg.tar.zst` | https://www.x265.org/ | https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-x265-4.4-1-any.pkg.tar.zst | 13,212,307 ไบต์ | `1ad04233ceaed4d46a4047ad0c81ea06bf4016ad487f6c3a3e39c60f18ba3721` | ตรง |
+| `svt-av1` | `mingw-w64-ucrt-x86_64-svt-av1-4.3.1-1-any.pkg.tar.zst` | https://gitlab.com/AOMediaCodec/SVT-AV1 | https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-svt-av1-4.3.1-1-any.pkg.tar.zst | 7,328,491 ไบต์ | `ee06ad6b0d5bd4539ed7404fb2adb307e8323e50cb2387d33bb394268945335d` | ตรง |
+| `aom` | `mingw-w64-ucrt-x86_64-aom-3.15.3-1-any.pkg.tar.zst` | https://aomedia.org/ | https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-aom-3.15.3-1-any.pkg.tar.zst | 3,800,930 ไบต์ | `0fcdc93058a9b937e4f4faa0d6b03aa901c2ef568f5bb68ed88bd9c05a7a33f7` | ตรง |
+| `msys2-runtime` | `mingw-w64-ucrt-x86_64-gcc-libs-16.2.0-7-any.pkg.tar.zst` | https://packages.msys2.org/ | https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gcc-libs-16.2.0-7-any.pkg.tar.zst | 2,374 ไบต์ | `6bbbd0cf94d8dbfae242d87f540d6a69623208cb1c63183cace0e9e1bb702786` | ตรง |
+| `msys2-runtime` | `mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst` | https://packages.msys2.org/ | https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst | 39,344 ไบต์ | `521ff237e112e56378d0a29457e88dabdccc1d8d1718d26cd813ab22e25ea875` | ตรง |
+| `msys2-runtime` | `mingw-w64-ucrt-x86_64-vmaf-3.2.1-1-any.pkg.tar.zst` | https://packages.msys2.org/ | https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-vmaf-3.2.1-1-any.pkg.tar.zst | 418,437 ไบต์ | `acd1392a943eef18a7d12df142f1bfaed38f04ca239b136b9c60cfb6f4e0dac2` | ตรง |
+| `rav1e` | `rav1e.exe` | https://github.com/xiph/rav1e | https://github.com/xiph/rav1e/releases/download/v0.8.1/rav1e.exe | 4,675,584 ไบต์ | `0d24eeb7739831a5700404086171fba46577ce1a506d7f6789c6ae1fc9531ddf` | ตรง |
+| `vvenc` | `VVenC_v1.14.0-974-g3f5cf333.7z` | https://github.com/fraunhoferhhi/vvenc | https://github.com/f11894/VVenC_Build_Actions/releases/download/build-2026-12-20-02-48-54/VVenC_v1.14.0-974-g3f5cf333.7z | 3,852,652 ไบต์ | `c6b9eb45b4ae94e485f0999aa54e387078af8127813c2eb621414e2903a2a57f` | ตรง |
+| `x264-mod-patman` | `x264-0.165.3223+44-518da5b-.Mod-by-Patman.-x64-clang22.1.8.7z` | https://github.com/Patman86/x264-Mod-by-Patman | https://github.com/Patman86/x264-Mod-by-Patman/releases/download/0.165.3223%2B44/x264-0.165.3223%2B44-518da5b-.Mod-by-Patman.-x64-clang22.1.8.7z | 3,007,383 ไบต์ | `192f2317f441c511480889bc088b373443358fb8f8630d60dfc591274281ec45` | ตรง |
+| `x265-mod-patman` | `x265-4.3+22+73-1e85ca6eb-.Mod-by-Patman.-x64-avx2-clang22.1.8.7z` | https://github.com/Patman86/x265-Mod-by-Patman | https://github.com/Patman86/x265-Mod-by-Patman/releases/download/4.3%2B22%2B73/x265-4.3%2B22%2B73-1e85ca6eb-.Mod-by-Patman.-x64-avx2-clang22.1.8.7z | 1,498,656 ไบต์ | `60140b6eae00ae6a0c5355a7683f3be57d034dd0b1fe4f324c3c6652c8f12624` | ตรง |
+| `svt-av1-hdr` | `Windows_x86-64_x86-64-v3+znver2.tar.xz` | https://github.com/juliobbv-p/svt-av1-hdr | https://github.com/juliobbv-p/SVT-AV1-HDR/releases/download/pgo-build-2026-12-20-5ccaa59/Windows_x86-64_x86-64-v3%2Bznver2.tar.xz | 2,499,692 ไบต์ | `9d5dae37f82c427ea95a99a4b80e0234bdcdf6bf06a33bd6589e7ee7a55295ea` | ตรง |
+
+- ไฟล์ `.pkg.tar.zst` ของ MSYS2 ห่อเป็น zip โฟลเดอร์ละไฟล์ เพราะ .gitignore ไม่ได้กัน .zst · ขนาดกับค่า SHA-256 ในตารางเป็นของไฟล์ข้างใน
+- MSYS2 คือที่แจกโปรแกรมที่คอมไพล์แล้วสำหรับ Windows ffmpeg ที่แนบอยู่ก็สร้างด้วยเครื่องมือของ MSYS2 · x265 SVT-AV1 aom คนทำแจกแต่ซอร์ส จึงใช้ของที่นี่
+- vvenc คนทำแจกแต่ซอร์ส ไฟล์นี้เป็นของ f11894 ที่สร้างบน GitHub Actions StaxRip ชี้ให้โหลดจากที่เดียวกัน · เป็นที่เก็บเล็กของคนนอก ก่อนแนบไปกับโปรแกรมควรคอมไพล์เองจากซอร์ส
+- สแกนด้วย Windows Defender แล้วไม่เจออะไร (22 ธ.ค. 2569)
+- ⏳ ยังไม่ได้รันสักตัว · แพ็กเกจ `gcc-libs` ของ MSYS2 เป็นตัวรวมชื่อเปล่า ๆ ยังต้องโหลด libgcc กับ libstdc++ เพิ่มให้ตัวที่มาจาก MSYS2
+- สัญญา x264 x265 GPL-2.0 ขึ้นไป · SVT-AV1 aom vvenc BSD-3-Clause-Clear หรือ BSD ตามไฟล์ LICENSE ของแต่ละตัว · rav1e BSD-2-Clause · ต้องแนบไฟล์สัญญาตอนแนบไปกับโปรแกรม

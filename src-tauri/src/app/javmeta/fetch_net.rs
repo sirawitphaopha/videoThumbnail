@@ -98,14 +98,19 @@ fn curl_bytes(
     secs: u32,
     extra: &[&str],
 ) -> Result<Vec<u8>, String> {
-    match curl_once(url, proxy, cookie, ua, secs, extra, false) {
+    let got = match curl_once(url, proxy, cookie, ua, secs, extra, false) {
         // ใช้ Proxy อยู่ Proxy หาชื่อเว็บเอง ไม่ลองซ้ำ
         Err(e) if proxy.trim().is_empty() && dns_failed(&e) => curl_once(url, proxy, cookie, ua, secs, extra, true).map_err(|e2| {
             if dns_failed(&e2) { "หาเว็บปลายทางไม่เจอ ทั้ง DNS ของเครื่องและ DNS ของ Cloudflare (ตรวจ Wi-Fi สาย LAN หรือ Proxy)".into() } else { classify_net_err(&e2) }
         }),
         Err(e) => Err(classify_net_err(&e)),
         Ok(v) => Ok(v),
+    };
+    // หน้าเว็บของเรื่องที่ตัวดึงแต่ละเว็บโหลดได้ เก็บไว้ดูย้อนหลัง (BUGS ข้อ 987.5)
+    if let Ok(v) = &got {
+        super::page_tap::seen(url, v);
     }
+    got
 }
 
 /// เรียก curl หนึ่งครั้ง · doh ถามชื่อเว็บผ่าน Cloudflare · คืน stderr ดิบตอนไม่สำเร็จ ให้คนเรียกแปลเป็นข้อความ

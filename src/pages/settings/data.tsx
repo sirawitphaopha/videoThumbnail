@@ -5,6 +5,7 @@ import { Folder as LuFolder, Heart as LuHeart, SquarePlay as LuSquarePlay } from
 import { type Settings } from "../../lib/api";
 import {
   IbPlay,
+  IbTable,
   IcAdult,
   IcBitrate,
   IcBrand,
@@ -103,6 +104,8 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
       { id: "shelf", label: "ชั้นวาง", icon: <IcShelf /> },
       { id: "adult", label: "คลังหนังผู้ใหญ่", icon: <IcAdult /> },
       { id: "adultCovers", label: "ปกหนังผู้ใหญ่", icon: <IcPoster /> },
+      // ค่าของทุกเว็บเทียบกันทั้งคลัง (BUGS ข้อ 987.5)
+      { id: "sites", label: "เทียบข้อมูลจากเว็บ", icon: <IbTable size={18} /> },
       { id: "tone", label: "โทนสี", icon: <IcPalette /> },
       { id: "player", label: "เปิดเล่นหนัง", icon: <IcPlayBox /> },
     ],

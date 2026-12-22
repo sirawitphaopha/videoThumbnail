@@ -187,7 +187,7 @@ check(
 check("รุ่นล่าสุดแล้วไม่อัปเกรดซ้ำ", T.upgradeTags(up, seed) === up);
 check(
   "ตัวโหลดค่าตั้งเรียกตัวอัปเกรดเมื่อรุ่นเก่า",
-  /\(jt\.seedVer \?\? 1\) >= SEED_VER\) return;/.test(rd("src/lib/settings.tsx")) &&
+  /\(jt\.seedVer \?\? 1\) < SEED_VER/.test(rd("src/lib/settings.tsx")) &&
     /upgradeTags\(jt, tagSeed/.test(rd("src/lib/settings.tsx")),
 );
 check(
@@ -221,7 +221,6 @@ const setT = rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/Ja
   menus = rd("src/lib/ctxMenuList.ts"),
   labels = rd("src/lib/ctxLabels.json");
 const rs = rd("src-tauri/src/app/javmeta/tags.rs"),
-  mod = rd("src-tauri/src/app/javmeta/mod.rs"),
   store = rd("src-tauri/src/app/store.rs"),
   sets = rd("src/lib/settings.tsx"),
   dd = rd("src/components/Dropdown.tsx");
@@ -337,7 +336,12 @@ check(
   "ค่าตั้งฝั่ง Rust มีช่อง jav_tags (ช่องที่ไม่มีในโครง Rust หายตอนบันทึก)",
   /pub jav_tags: crate::app::javmeta::tags::JavTags/.test(store),
 );
-check("ส่งออก .nfo ใช้แท็กที่รวมแล้ว", /meta\.tags = tags::canon\(&meta\.tags, &meta\.code, &g\.jav_tags\)/.test(mod));
+check(
+  "ส่งออก .nfo ใช้แท็กที่รวมแล้ว",
+  /meta\.tags = tags::canon\(&meta\.tags, &meta\.code, &g\.jav_tags\)/.test(
+    rd("src-tauri/src/app/javmeta/meta_cmd.rs"),
+  ),
+);
 
 let bad = 0;
 for (const [name, ok] of results) {

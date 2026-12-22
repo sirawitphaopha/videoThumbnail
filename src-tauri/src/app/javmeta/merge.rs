@@ -67,7 +67,7 @@ fn empty(m: &JavMeta, field: &str) -> bool {
     }
 }
 
-fn take(dst: &mut JavMeta, src: &JavMeta, field: &str) {
+pub(super) fn take(dst: &mut JavMeta, src: &JavMeta, field: &str) {
     match field {
         "title" => {
             dst.title_orig.clone_from(&src.title_orig);

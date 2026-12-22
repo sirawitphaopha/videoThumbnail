@@ -26,6 +26,7 @@ import SetCtxMenus from "./SetCtxMenus";
 import SetTips from "./tips/SetTips";
 import SetAdultPages from "./SetAdultPages";
 import SetAdultCovers from "./SetAdultCovers";
+import SetSites from "./sites/SetSites";
 
 export default function SettingsPage() {
   const c0 = useSetBase();
@@ -64,6 +65,9 @@ export default function SettingsPage() {
           </SecGroup>
           <SecGroup ids={["adultCovers"]} sec={c1.sec} hide>
             <SetAdultCovers pg={pg} />
+          </SecGroup>
+          <SecGroup ids={["sites"]} sec={c1.sec} hide>
+            <SetSites pg={pg} />
           </SecGroup>
           <SecGroup ids={["encoders", "graph", "types"]} sec={c1.sec}>
             <SetCardsMedia pg={pg} />

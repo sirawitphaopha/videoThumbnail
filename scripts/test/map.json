@@ -10,8 +10,8 @@
     {
       "id": "adult",
       "name": "คลังหนังผู้ใหญ่",
-      "files": ["src/pages/shelf/(Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/pages/adultdash/", "src/pages/settings/(SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)", "src/browser/", "src/lib/(actress|alias|adult|jav|kana|zodiac|tag|siteHealth|profile|nameSpell|phonetic|coverR)", "src/styles/app/jav-", "src-tauri/src/app/javmeta", "src-tauri/src/media/jav"],
-      "checks": ["actress-alias", "actress-main", "adult-covers-live", "adult-dash", "adult-pages-live", "adult-settings", "alias-compare", "audit-450", "audit-464", "audit-684-live", "audit-684-sim", "browser-bar", "bugs-694", "cover-review-live", "cover-setup", "jav-batch", "jav-cover-cands", "jav-covers", "jav-fields", "jav-label-filter", "jav-profile-bulk", "jav-refetch", "jav-release", "jav-tags", "kana", "site-health", "web-region", "zodiac"]
+      "files": ["src/pages/shelf/(Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/pages/adultdash/", "src/components/sites/", "src/pages/settings/sites/", "src/lib/site(Compare|Books|Page)", "src/styles/sites", "src/pages/settings/(SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)", "src/browser/", "src/lib/(actress|alias|adult|jav|kana|zodiac|tag|siteHealth|profile|nameSpell|phonetic|coverR)", "src/styles/app/jav-", "src-tauri/src/app/javmeta", "src-tauri/src/media/jav"],
+      "checks": ["actress-alias", "actress-main", "adult-covers-live", "adult-dash", "adult-pages-live", "adult-settings", "alias-compare", "audit-450", "audit-464", "audit-684-live", "audit-684-sim", "browser-bar", "bugs-694", "cover-review-live", "cover-setup", "jav-batch", "jav-cover-cands", "jav-covers", "jav-fields", "jav-label-filter", "jav-profile-bulk", "jav-refetch", "jav-release", "jav-sites", "jav-sites-live", "jav-tags", "kana", "site-health", "web-grab", "web-region", "zodiac"]
     },
     {
       "id": "crop",

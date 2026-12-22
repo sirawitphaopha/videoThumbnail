@@ -1,0 +1,174 @@
+{
+ "General/H.264 Very Fast": {
+  "ok": true
+ },
+ "General/H.264 Fast": {
+  "ok": true
+ },
+ "General/H.264 HQ": {
+  "ok": true
+ },
+ "General/H.264 Super HQ": {
+  "ok": true
+ },
+ "General/H.265 Very Fast": {
+  "ok": true
+ },
+ "General/H.265 Fast": {
+  "ok": true
+ },
+ "General/H.265 HQ": {
+  "ok": true
+ },
+ "General/H.265 Super HQ": {
+  "ok": true
+ },
+ "General/AV1 Fast": {
+  "ok": true
+ },
+ "General/AV1 HQ": {
+  "ok": true
+ },
+ "General/AV1 Super HQ": {
+  "ok": true
+ },
+ "Matroska/H.265 HQ": {
+  "ok": true
+ },
+ "Matroska/H.265 Super HQ": {
+  "ok": true
+ },
+ "Matroska/H.264 10-bit Super HQ": {
+  "ok": true
+ },
+ "Matroska/H.265 Grain": {
+  "ok": true
+ },
+ "Matroska/H.264 Film": {
+  "ok": true
+ },
+ "Matroska/AV1 HQ": {
+  "ok": true
+ },
+ "Matroska/AV1 Smallest": {
+  "ok": true
+ },
+ "Anime/H.265 Anime HQ": {
+  "ok": true
+ },
+ "Anime/H.265 Anime Super HQ": {
+  "ok": true
+ },
+ "Anime/H.264 10-bit Anime Super HQ": {
+  "ok": true
+ },
+ "Anime/AV1 Anime HQ": {
+  "ok": true
+ },
+ "Devices/TV 4K HDR": {
+  "ok": true
+ },
+ "Devices/TV 1080p": {
+  "ok": true
+ },
+ "Devices/Apple": {
+  "ok": true
+ },
+ "Devices/Android": {
+  "ok": true
+ },
+ "Devices/PlayStation / Xbox": {
+  "ok": true
+ },
+ "Devices/Blu-ray": {
+  "ok": true
+ },
+ "Web/YouTube": {
+  "ok": true
+ },
+ "Web/WebM VP9": {
+  "ok": true
+ },
+ "Web/WebM AV1": {
+  "ok": true
+ },
+ "Web/TikTok / Reels / Shorts 9:16": {
+  "ok": true
+ },
+ "Web/Instagram 4:5": {
+  "ok": true
+ },
+ "Web/Square 1:1": {
+  "ok": true
+ },
+ "Web/Social 10 MB": {
+  "ok": true
+ },
+ "Web/Social 25 MB": {
+  "ok": true
+ },
+ "Production/ProRes 422 HQ": {
+  "ok": true
+ },
+ "Production/ProRes 422": {
+  "ok": true
+ },
+ "Production/ProRes 422 LT": {
+  "ok": true
+ },
+ "Production/ProRes Proxy": {
+  "ok": true
+ },
+ "Production/DNxHR HQX": {
+  "ok": true
+ },
+ "Production/DNxHR SQ": {
+  "ok": true
+ },
+ "Production/DNxHR LB": {
+  "ok": true
+ },
+ "Production/CineForm": {
+  "ok": true
+ },
+ "Preservation/FFV1": {
+  "ok": true,
+  "same": true
+ },
+ "Preservation/FFV1 + FLAC": {
+  "ok": true,
+  "same": true
+ },
+ "Preservation/H.264 Lossless": {
+  "ok": true,
+  "same": true
+ },
+ "Preservation/H.265 Lossless": {
+  "ok": true,
+  "same": true
+ },
+ "Hardware/NVIDIA H.265": {
+  "ok": true
+ },
+ "Hardware/NVIDIA H.264": {
+  "ok": true
+ },
+ "Hardware/NVIDIA AV1": {
+  "ok": false,
+  "m": "[av1_nvenc ] No capable devices found\r"
+ },
+ "Hardware/AMD H.265": {
+  "ok": true
+ },
+ "Hardware/AMD H.264": {
+  "ok": true
+ },
+ "Hardware/Intel H.265": {
+  "ok": false,
+  "m": "[hevc_qsv ] Error creating a MFX session: -9.\r"
+ },
+ "Hardware/Intel AV1": {
+  "ok": false,
+  "m": "[av1_qsv ] Error creating a MFX session: -9.\r"
+ }
+}

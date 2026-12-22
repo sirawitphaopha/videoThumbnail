@@ -118,7 +118,7 @@ pub(super) const GRAB_JS: &str = r#"
   const absUrl = (u) => { if (!u) return ''; try { return new URL(u, location.href).href; } catch (_) { return u; } };
   // วันที่ทับเป็นขีด สิบตัวแรก (Gemini ชี้ BUGS ข้อ 566)
   const day = (s) => (s || '').trim().replace(/\//g, '-').slice(0, 10);
-  const res = { blocked: '', code: '', titleOrig: '', releaseDate: '', studio: '', label: '', series: '', director: '', actresses: [], actressAliases: {}, tags: [], coverUrl: '', source: '' };
+  const res = { blocked: '', code: '', titleOrig: '', releaseDate: '', runtime: '', studio: '', label: '', series: '', director: '', actresses: [], actressAliases: {}, tags: [], coverUrl: '', source: '' };
 
   if (prev.includes('Just a moment') || document.querySelector('#challenge-running, .cf-browser-verification')) {
     res.blocked = 'หน้าเว็บยังติด Cloudflare อยู่ กรุณากดยืนยันในหน้าต่างให้เรียบร้อยก่อน';
@@ -136,6 +136,7 @@ pub(super) const GRAB_JS: &str = r#"
       const t = txt(p);
       if (t.includes('識別碼:') || t.includes('ID:')) res.code = t.split(':')[1]?.trim() || '';
       else if (t.includes('發行日期:') || t.includes('Release Date:')) res.releaseDate = day(t.split(':')[1]);
+      else if (t.includes('長度:') || t.includes('Length:')) res.runtime = t.split(':')[1]?.trim() || '';
       else if (t.includes('導演:') || t.includes('Director:')) res.director = txt(p.querySelector('a'));
       else if (t.includes('製作商:') || t.includes('Studio:')) res.studio = txt(p.querySelector('a'));
       else if (t.includes('發行商:') || t.includes('Label:')) res.label = txt(p.querySelector('a'));
@@ -153,6 +154,7 @@ pub(super) const GRAB_JS: &str = r#"
     }
     res.code = txt(document.querySelector('#video_id td.text'));
     res.releaseDate = day(txt(document.querySelector('#video_date td.text')));
+    res.runtime = txt(document.querySelector('#video_length .text'));
     res.director = txt(document.querySelector('#video_director .director a'));
     res.studio = txt(document.querySelector('#video_maker .maker a'));
     res.label = txt(document.querySelector('#video_label .label a'));
@@ -176,6 +178,7 @@ pub(super) const GRAB_JS: &str = r#"
       if (!v) return;
       if (k.startsWith('id:') || k.startsWith('番號')) res.code = txt(v);
       else if (k.startsWith('released date') || k.startsWith('日期')) res.releaseDate = day(txt(v));
+      else if (k.startsWith('duration') || k.startsWith('時長')) res.runtime = txt(v);
       else if (k.startsWith('director') || k.startsWith('導演')) res.director = txt(v.querySelector('a')) || txt(v);
       else if (k.startsWith('maker') || k.startsWith('片商')) res.studio = txt(v.querySelector('a')) || txt(v);
       else if (k.startsWith('publisher') || k.startsWith('發行')) res.label = txt(v.querySelector('a')) || txt(v);

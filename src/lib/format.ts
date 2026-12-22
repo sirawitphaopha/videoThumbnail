@@ -34,6 +34,13 @@ export function fmtDateTime(unixSec: number): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear() + 543} เวลา ${hh}:${mi}`;
 }
 
+/** วันแบบ 2022-02-22 เป็น 22 ก.พ. 2022 คงปี ค.ศ. ตามที่เว็บเขียน · รูปแบบอื่นคืนตามเดิม */
+export function fmtIsoDate(s: string): string {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s.trim());
+  const month = MONTHS[Number(m?.[2]) - 1];
+  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : s;
+}
+
 /** เวลาโดยประมาณเป็นคำ เช่น ไม่ถึง 1 นาที · ราว 4 นาที · ราว 3–6 นาที */
 export function fmtRoughMinutes(minLow: number, minHigh?: number): string {
   const lo = Math.max(0, Math.round(minLow));

@@ -11,6 +11,7 @@ import {
   IbPencil,
   IbPlay,
   IbSave,
+  IbTable,
   IbTrash,
   IcBitrate,
   IcCheck,
@@ -57,6 +58,7 @@ export type MenuAct =
   | "javExportPng"
   | "toRegular"
   | "javWeb"
+  | "javSites"
   | "oldCover"
   | "sheet"
   | "actress"
@@ -75,6 +77,7 @@ export function menuItems(
   hasJavCover = false,
   oldCovers: number | null = null,
   actressNames: string[] = [],
+  hasJavCode = false,
 ): CtxItem[][] {
   const gone = m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : null;
   const it = (a: MenuAct, label: string, icon: React.ReactNode, why: string | null = null): CtxItem => ({
@@ -184,6 +187,7 @@ export function menuItems(
     it("javBatch", L("javBatch"), <IcDownload size={15} />),
     // เปิดหน้าต่างเว็บหาข้อมูล JavBus JavLibrary แบบปุ่มในการ์ดข้อมูล (BUGS ข้อ 394.4 พี่กัน "และ คลิกขวาเปิดได้ไหม")
     it("javWeb", L("javWeb"), <IcLink size={15} />),
+    it("javSites", L("javSites"), <IbTable size={15} />, hasJavCode ? null : "ยังไม่มีรหัส ดึงข้อมูลจากรหัสก่อน"),
   ];
   const place: CtxItem[] = [
     { id: "rate", label: L("rate"), stars: { value: m.rating ?? 0, onRate: rate } },
@@ -253,6 +257,7 @@ export default function MovieMenu({
         hasJavCover,
         oldCovers ?? null,
         actressNames,
+        !!code,
       )}
       onClose={onClose}
       attrs={{ "data-moviemenu": m.name }}

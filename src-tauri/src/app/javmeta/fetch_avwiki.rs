@@ -79,13 +79,13 @@ pub fn parse_avwiki(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
             codes.first().cloned().unwrap_or_default()
         ));
     }
-    // ชื่อเรื่องจากหัว h1 ตัดคำถามท้าย に出てるAV女優は誰？ ออก
+    // ชื่อเรื่องจากหัว h1 ตัดข้อความของเว็บที่ต่อท้ายออก มีสองแบบ に出てるAV女優は誰？ กับ に出てるAV女優名まとめ (BUGS ข้อ 987.10)
     let title = between(html, "<h1", "</h1>")
         .and_then(|h| h.split_once('>'))
         .map(|(_, t)| strip_tags(t))
         .unwrap_or_default();
     let title = title
-        .split("に出てるAV女優は誰")
+        .split("に出てるAV女優")
         .next()
         .unwrap_or("")
         .trim()

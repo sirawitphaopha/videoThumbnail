@@ -4,8 +4,9 @@
 //   profiles  ประวัตินักแสดงจากมินนาโน (ตัวแปลง/v4/minnano.jsonl) บันทึกใต้ชื่อที่โปรแกรมใช้ (actressLabel ของโปรแกรมเอง) รูปจากในเครื่องด้วย jav_save_actress_photo
 //   covers    ให้ตัวเตรียมปกของโปรแกรมครอปจากรูปที่โหลดไว้ในเครื่อง (jav_cover_prepare_local) ไม่ออกเน็ต ทีละ 4 เรื่อง
 //   names     ย้ายประวัติที่เคยบันทึกใต้ชื่อลำดับผิดไปชื่อที่จัดแล้ว (ตัวย้ายชื่อหลักของโปรแกรม)
+//   sites     ข้อมูลของแต่ละเว็บแยกกันพร้อมหน้าเว็บดิบ ให้หน้าเทียบข้อมูลจากเว็บ (jav_site_put BUGS ข้อ 987.5) เรียกแยกได้ ไม่แตะข้อมูลหนัง
 //   link      ผูกปกที่ระบบมั่นใจ ที่ไม่มั่นใจเอาออกจากชั้นรอตรวจทาน แบบหน้าต่างดึงทีละหลายเรื่อง
-// ใช้: node scripts/import-test-library.mjs meta|names|profiles|covers|link [จำนวนเรื่องที่ลอง] ลำดับ meta names profiles covers link
+// ใช้: node scripts/import-test-library.mjs meta|names|profiles|covers|link|sites [จำนวนเรื่องที่ลอง] ลำดับ meta names profiles covers link
 // ต่อโปรแกรมแบบปิดตัวกันค่าตั้ง (settings-guard.mjs) เพราะขั้น profiles ตั้งรูปหลักของนักแสดงในค่าตั้ง ตัวกันจะคืนค่าทิ้ง
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -265,9 +266,41 @@ async function stepLink() {
   console.log(`ผูกปก ${linked} เรื่อง รอตรวจทาน ${review.length} เรื่อง จาก ${mine.length} เรื่อง`);
 }
 
-const run = { meta: stepMeta, names: stepNames, profiles: stepProfiles, covers: stepCovers, link: stepLink }[step];
+/** ข้อมูลกับหน้าเว็บดิบของแต่ละเว็บ เฉพาะเรื่องที่อยู่ในโปรแกรม · ที่อยู่หน้าเว็บเอาจากบันทึกวิธีดึง */
+async function stepSites() {
+  const mine = new Set((await invoke("jav_meta_list")).map((m) => m.code.toUpperCase()));
+  let n = 0;
+  for (const site of ["FANZA", "r18.dev", "JavLibrary", "Jav321", "libredmm", "FC2"]) {
+    const by = (kind) => new Map(jsonl(join(ROOT, kind, `${site}.jsonl`)).map((r) => [r.code.toUpperCase(), r]));
+    const [raw, via] = [by("ดิบ"), by("วิธีดึง")];
+    const rows = [...by("ข้อมูล")].filter(
+      ([code, r]) => mine.has(code) && (r.coverUrl || r.releaseDate || r.studio || r.actresses?.length),
+    );
+    for (const [code, r] of rows.slice(0, limit)) {
+      const v = via.get(code),
+        page = raw.get(code)?.raw ?? null,
+        meta = { ...toMeta(r), code };
+      // ตอนดึงรอบนั้นปุ่มอ่านทั้งหน้ายังไม่อ่านความยาว หยิบจากหน้าเว็บที่เก็บไว้ (BUGS ข้อ 987.8)
+      if (site === "JavLibrary" && !meta.runtime)
+        meta.runtime = page?.match(/id="video_length"[\s\S]{0,300}?class="text">\s*(\d+)/)?.[1] ?? "";
+      await invoke("jav_site_put", { meta, url: v?.url ?? v?.tried?.at(-1)?.url ?? "", page });
+      n++;
+    }
+    console.log(`${site} เก็บแยกเว็บแล้ว ${Math.min(rows.length, limit)} เรื่อง`);
+  }
+  console.log(`รวม ${n} รายการ`);
+}
+
+const run = {
+  meta: stepMeta,
+  sites: stepSites,
+  names: stepNames,
+  profiles: stepProfiles,
+  covers: stepCovers,
+  link: stepLink,
+}[step];
 if (!run) {
-  console.log("ใช้: node scripts/import-test-library.mjs meta|names|profiles|covers|link [จำนวนเรื่องที่ลอง]");
+  console.log("ใช้: node scripts/import-test-library.mjs meta|names|profiles|covers|link|sites [จำนวนเรื่องที่ลอง]");
   process.exit(1);
 }
 await run();

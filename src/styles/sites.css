@@ -1,0 +1,458 @@
+/* หน้าเทียบข้อมูลจากเว็บกับหน้าต่างเทียบของเรื่องเดียว (BUGS ข้อ 987.5 · จากมอคอัป docs/mockups/jav-compare.html) */
+/* การ์ดสูงเท่าหน้าต่าง ตารางเลื่อนในตัว หัวตารางกับแถบเครื่องมืออยู่กับที่ */
+.setcard.jcmp-card {
+  height: calc(100vh - var(--jcmp-top, 35px));
+  box-sizing: border-box;
+  padding: 14px 20px 12px;
+}
+.jcmp {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.setcard .jcmp h3 {
+  justify-content: space-between;
+}
+.jcmp-views {
+  align-self: flex-start;
+}
+.jcmp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.jcmp-leg {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 22px;
+  flex: none;
+  font-size: 12.5px;
+  color: var(--txt2);
+  white-space: nowrap;
+}
+.jcmp-leg i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  border-radius: 4px;
+  box-sizing: border-box;
+  vertical-align: -2px;
+}
+.k-use {
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+}
+.k-same {
+  background: var(--ok-soft);
+  border: 1px solid color-mix(in srgb, var(--ok-ink) 45%, transparent);
+}
+.k-diff {
+  background: #fdeccb;
+  border: 1px solid #e3b75c;
+}
+.k-none {
+  background: repeating-linear-gradient(135deg, #fff 0 4px, #f3e4e9 4px 8px);
+  border: 1px solid #ecd3dc;
+}
+
+/* ตาราง */
+.jcmp-wrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.jcmp > .jcmp-wrap {
+  margin-top: 8px;
+}
+.jcmp-t {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.jcmp-t th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 7px 9px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--line);
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+.jcmp-t td {
+  padding: 6px 9px;
+  border-bottom: 1px solid #f5e6eb;
+  border-left: 1px solid #f9eef2;
+  line-height: 1.45;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+/* ชื่อญี่ปุ่นกับชื่อคนในช่องแคบ ไม่กระจายแบบไทย ตัวอักษรจะถ่าง */
+.jcmp-t td div {
+  text-align: left;
+  text-justify: auto;
+}
+.jcmp-t td:first-child {
+  border-left: 0;
+}
+.jcmp-t tr[data-far] td {
+  height: var(--rowh, 44px);
+  padding: 0;
+}
+.jcmp-t tr[data-site-row] {
+  cursor: pointer;
+}
+.jcmp-t tr[data-site-row]:hover td {
+  background-color: #fbf2f5;
+}
+.jcmp-t button.code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--txt);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.jcmp-t button.code:hover {
+  color: var(--accent-ink);
+}
+.jcmp-t .clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.jcmp-t .yomi {
+  color: var(--txt2);
+  font-size: 12px;
+}
+.jcmp-t .rom {
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.jcmp-t td.use {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.jcmp-t tr[data-site-row]:hover td.use,
+.jcmp-t td.pick.use:hover {
+  background-color: #f6d9e3;
+}
+.jcmp-t td.diff {
+  background: #fdf3df;
+}
+.jcmp-t tr[data-site-row]:hover td.diff,
+.jcmp-t td.pick.diff:hover {
+  background-color: #fbe8c4;
+}
+.jcmp-t td.none {
+  background: repeating-linear-gradient(135deg, #fff 0 6px, #fbf2f5 6px 12px);
+  color: #b893a0;
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* ภาพรวม ช่องละสี */
+.jcmp-m td {
+  padding: 5px 4px;
+  border-left: 0;
+  vertical-align: middle;
+}
+.jcmp-m td:first-child,
+.jcmp-m td:nth-child(2) {
+  padding-left: 9px;
+}
+.jcmp-m th {
+  padding-inline: 4px;
+  font-size: 12.5px;
+  text-align: center;
+}
+.jcmp-m th:first-child,
+.jcmp-m th:nth-child(2) {
+  padding-left: 9px;
+  text-align: left;
+}
+.jcmp-m .rom {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jcmp-c {
+  display: block;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jcmp-c.diff {
+  background: #fdeccb;
+  color: #7a5208;
+}
+.jcmp-c.empty,
+.jcmp-c.nobook {
+  background: repeating-linear-gradient(135deg, #fff 0 4px, #f3e4e9 4px 8px);
+  color: #a98391;
+}
+
+.jcmp-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 36px;
+  flex: none;
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.jcmp-foot .pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.jcmp-nopage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--txt2);
+  font-size: 14px;
+  text-align: center;
+}
+.jcmp-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+/* หน้าต่างเทียบของเรื่องเดียว */
+.jcmp-dlg {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+}
+.jcmp-acts {
+  display: flex;
+  gap: 8px;
+}
+.jcmp-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.jcmp-top .ttl {
+  flex: 1;
+  min-width: 0;
+}
+.jcmp-top .ttl div {
+  overflow: hidden;
+  text-align: left;
+  text-justify: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jcmp-top .javpill {
+  flex: none;
+}
+.jcmp-dlg .jcmp-wrap {
+  border-radius: 8px;
+}
+.jcmp-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.jcmp-two.on {
+  grid-template-columns: minmax(0, 664fr) minmax(0, 484fr);
+}
+.jcmp-two > * {
+  min-height: 0;
+}
+.jcmp-p th.site {
+  padding: 0;
+}
+.jcmp-p th.site button {
+  display: block;
+  width: 100%;
+  padding: 5px 9px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.jcmp-p th.site button[aria-disabled] {
+  cursor: default;
+}
+.jcmp-p th.site .sub {
+  display: block;
+  color: var(--txt2);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.jcmp-p th.site button:not([aria-disabled]) .lk {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.jcmp-p th.site button:not([aria-disabled]):hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.jcmp-p th.site.on button,
+.jcmp-p th.site.on button:not([aria-disabled]):hover {
+  background: var(--accent);
+  color: #fff;
+}
+.jcmp-p th.site.on .sub {
+  color: #fff;
+}
+.jcmp-p td {
+  padding-block: 4px;
+}
+.jcmp-p td.f {
+  background: #fdf7f9;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.jcmp-p .own {
+  color: var(--txt2);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.jcmp-p td.pick {
+  cursor: pointer;
+}
+.jcmp-p td img {
+  display: block;
+  height: 58px;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left;
+}
+.jcmp-p td.pick.plain:hover {
+  background: #fbf2f5;
+}
+.jcmp-p td.pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* หน้าเว็บที่เก็บไว้ */
+.jcmp-web {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.jcmp-url {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 7px 10px;
+  background: var(--win2);
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.jcmp-url span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--txt2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jcmp-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+.jcmp-page {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.jcmp-page dl {
+  margin: 0;
+}
+.jcmp-page dl > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 0;
+}
+.jcmp-page dl > .deep,
+.jcmp-page dl.arr > div {
+  display: block;
+}
+.jcmp-page .deep > dd {
+  padding-left: 12px;
+  border-left: 2px solid var(--accent-soft);
+}
+.jcmp-page dl.arr > .deep + .deep {
+  margin-top: 6px;
+}
+.jcmp-page dt {
+  color: var(--accent-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.jcmp-page dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ความกว้างคอลัมน์แรกของสองตาราง ชื่อช่อง รหัส และชื่อเว็บ */
+.jcmp-cf {
+  width: 104px;
+}
+.jcmp-cc {
+  width: 126px;
+}
+.jcmp-cn {
+  width: 132px;
+}
+.jcmp-m .jcmp-cn {
+  width: 124px;
+}
+/* โครงจางตอนรอหน้าเว็บที่เก็บไว้ */
+.jcmp-page[aria-busy="true"] > * {
+  margin-bottom: 12px;
+}

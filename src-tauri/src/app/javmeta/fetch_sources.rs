@@ -1,6 +1,7 @@
 //! รายชื่อเว็บที่ถามข้อมูลหนังผู้ใหญ่หนึ่งเรื่อง เรียงตามลำดับที่ลอง กับตัวจับเวลาแต่ละเว็บ · แยกจาก fetch.rs (BUGS ข้อ 818)
 //! MGStage ของรหัสค่าย MGS · FANZA เมื่อใส่กุญแจ · r18.dev · JavDB · JavBus · JavLibrary · เว็บเสริมอยู่ fetch_more.rs
 
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 use serde_json::Value;
@@ -11,6 +12,7 @@ use super::fetch_json::{jstr, parse_fanza_json, r18_checked};
 use super::fetch_more::Run;
 use super::fetch_net::{http_get, url_part};
 use super::fetch_sites::{fetch_javbus, fetch_javdb, fetch_javlibrary, fetch_mgstage};
+use super::page_tap::{self, Page};
 use super::{AskedSite, CoverSrc, JavMeta, fetch_hires, fetch_more, pace, prefix};
 use crate::app::lock::LockExt;
 use crate::media::javcode::{ParsedCode, same_code};
@@ -283,12 +285,16 @@ impl<'a> Steps<'a> {
     }
 }
 
+/// ผลของเว็บหนึ่งกับหน้าเว็บที่โหลดได้
+type Asked = (Result<JavMeta, String>, Option<Page>);
+
 /// ถามทุกเว็บพร้อมกัน · Jav321 รอรหัสภายในจาก FANZA หรือ r18.dev จึงถามรอบหลัง · ผลเรียงตามลำดับเว็บเดิม ตัวรวมผลเลือกเว็บต่อช่องตามค่าตั้งเหมือนเดิม
 /// (พี่กันเคาะ "การดึงข้อมูลจากเว็บ เราดึงพร้อมกันทุกเว็บก็ได้นี่นา" BUGS ข้อ 941 · แยกจาก jav_fetch_one ที่ยาวเกิน 200 บรรทัด)
 pub(super) fn ask_parallel(
     sources: &[(&'static str, Run<'_>)],
     steps: &mut Steps<'_>,
     errs: &mut Vec<String>,
+    pages: &mut BTreeMap<String, Page>,
 ) -> (Vec<JavMeta>, Vec<AskedSite>) {
     let mut got: Vec<JavMeta> = vec![];
     let mut asked: Vec<AskedSite> = vec![];
@@ -296,7 +302,7 @@ pub(super) fn ask_parallel(
         .iter()
         .enumerate()
         .partition(|(_, (n, _))| *n == "Jav321");
-    let mut results: Vec<(usize, &str, Result<JavMeta, String>, f64)> = vec![];
+    let mut results: Vec<(usize, &str, Asked, f64)> = vec![];
     for wave in [early, late] {
         for (_, (name, _)) in &wave {
             steps.begin(name);
@@ -307,7 +313,7 @@ pub(super) fn ask_parallel(
                 .map(|(i, (name, run))| {
                     sc.spawn(move || {
                         let t0 = std::time::Instant::now();
-                        let r = run();
+                        let r = page_tap::watch(run);
                         (*i, *name, r, t0.elapsed().as_secs_f64())
                     })
                 })
@@ -316,14 +322,14 @@ pub(super) fn ask_parallel(
                 .zip(wave.iter())
                 .map(|(h, (i, (name, _)))| {
                     h.join()
-                        .unwrap_or_else(|_| (*i, *name, Err("ตัวดึงหยุดกลางทาง".into()), 0.0))
+                        .unwrap_or_else(|_| (*i, *name, (Err("ตัวดึงหยุดกลางทาง".into()), None), 0.0))
                 })
                 .collect()
         });
         results.extend(out);
     }
     results.sort_by_key(|r| r.0);
-    for (_, name, r, secs) in results {
+    for (_, name, (r, page), secs) in results {
         steps.done(name, secs);
         let mut seen = super::AskedSite {
             site: name.to_string(),
@@ -333,6 +339,9 @@ pub(super) fn ask_parallel(
             Ok(m) => {
                 seen.cover = m.cover_url.starts_with("http")
                     || m.covers.iter().any(|c| c.url.starts_with("http"));
+                if let Some(p) = page {
+                    pages.insert(m.source.clone(), p);
+                }
                 got.push(m);
             }
             Err(e) => {

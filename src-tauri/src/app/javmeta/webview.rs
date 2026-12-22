@@ -73,6 +73,8 @@ struct GrabPayload {
     code: String,
     title_orig: String,
     release_date: String,
+    /// ข้อความตามหน้าเว็บ เช่น 120分鐘 แปลงเป็นนาทีตอนรับ (BUGS ข้อ 987.8)
+    runtime: String,
     studio: String,
     label: String,
     series: String,
@@ -252,6 +254,7 @@ pub async fn jav_web_grab(
         title_orig,
         title_en: String::new(),
         release_date: p.release_date,
+        runtime: super::fields::minutes_of(&p.runtime),
         studio: p.studio,
         label: p.label,
         series: p.series,
@@ -267,6 +270,15 @@ pub async fn jav_web_grab(
         updated_at: String::new(),
         ..Default::default()
     };
+
+    // เก็บของเว็บนี้แยกไว้เทียบกับเว็บอื่น พร้อมหน้าเว็บ ก่อนจัดชื่อ · เก็บหน้าไม่ได้ยังเก็บข้อมูลที่อ่านแล้ว (BUGS ข้อ 987.5)
+    if !code.is_empty() && meta.source != "WebView" {
+        let gz = super::webview_pack::page_gz(&app, tab.as_deref()).await;
+        if let Err(e) = &gz {
+            actlog::note("เก็บหน้าเว็บไม่ได้", &format!("{code} {e}"));
+        }
+        super::site_cmd::keep_web(&app, &meta, gz.ok());
+    }
 
     // ส่งค่าดิบจากหน้าเว็บกลับไปก่อน หน้าจอจะเทียบกับข้อมูลเดิมแล้วเตือนถ้าจะเขียนทับ (BUGS ข้อ 638)
     // เดิม fill_empty กับข้อมูลเดิมแล้วบันทึกทันที ทำให้หน้าจอเทียบค่าที่เว็บให้จริงไม่ได้

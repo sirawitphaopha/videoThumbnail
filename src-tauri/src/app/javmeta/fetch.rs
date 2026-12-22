@@ -13,7 +13,7 @@ use crate::media::javcode::{parse_code, same_code};
 
 // รายชื่อเว็บที่ถามกับตัวจับเวลาแต่ละเว็บอยู่ fetch_sources.rs
 use super::fetch_sources::{self, Ask, Steps};
-use super::{JavMeta, merge, names, webcookie};
+use super::{JavMeta, merge, names, page_tap, site_cmd, webcookie};
 // ส่วนต่อเน็ตอยู่ fetch_net.rs ส่งต่อชื่อเดิมให้ที่อื่นเรียกผ่าน fetch:: ได้เหมือนเดิม (BUGS ข้อ 738.2)
 pub(crate) use super::fetch_net::{
     BROWSER_UA, download_file, download_with, http_get_bytes, http_get_head, http_get_opts,
@@ -180,10 +180,11 @@ pub async fn jav_fetch_one(
         let mut steps = Steps::new(&ask.app, code, sources.len());
         let mut got: Vec<JavMeta> = vec![];
         let mut asked: Vec<super::AskedSite> = vec![];
+        let mut pages = std::collections::BTreeMap::new();
         // ถามทุกเว็บพร้อมกัน ยกเว้นดึงแบบเร็วกับทดสอบเว็บเดียว · Jav321 รอรหัสภายในจาก FANZA หรือ r18.dev จึงถามรอบหลัง
         // ผลเรียงตามลำดับเว็บเดิม ตัวรวมผลเลือกเว็บต่อช่องตามค่าตั้งเหมือนเดิม (พี่กันเคาะ BUGS ข้อ 941)
         if !quick && !probe && sources.len() > 1 {
-            (got, asked) = fetch_sources::ask_parallel(&sources, &mut steps, &mut errs);
+            (got, asked) = fetch_sources::ask_parallel(&sources, &mut steps, &mut errs, &mut pages);
         }
         for (i, (name, run)) in sources.iter().enumerate() {
             if !asked.is_empty() {
@@ -206,8 +207,12 @@ pub async fn jav_fetch_one(
                 site: name.to_string(),
                 ..Default::default()
             };
-            match run() {
+            let (r, page) = page_tap::watch(run);
+            match r {
                 Ok(m) => {
+                    if let Some(p) = page {
+                        pages.insert(m.source.clone(), p);
+                    }
                     seen.cover = m.cover_url.starts_with("http")
                         || m.covers.iter().any(|c| c.url.starts_with("http"));
                     got.push(m);
@@ -220,6 +225,10 @@ pub async fn jav_fetch_one(
             asked.push(seen);
         }
         let t = steps.took();
+        // เก็บของแต่ละเว็บแยกกันไว้เทียบ ก่อนตัดปกและรวมผล · ดึงแบบเร็วกับทดสอบเว็บไม่เก็บ (BUGS ข้อ 987.5)
+        if !quick && !probe {
+            site_cmd::keep_round(&ask.app, code, &got, pages, &asked);
+        }
         // เว็บที่ปิดไว้ในหน้าตั้งค่าไม่เอาปก ทั้งปกหลักและตัวเลือก ช่องอื่นของเว็บนั้นยังใช้ (BUGS ข้อ 476.5)
         for m in got
             .iter_mut()
