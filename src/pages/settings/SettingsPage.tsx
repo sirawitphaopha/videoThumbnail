@@ -14,6 +14,7 @@ import SetCardsLinkAv from "./SetCardsLinkAv";
 import SetCardsShelf from "./SetCardsShelf";
 import SetCardsMedia from "./SetCardsMedia";
 import SetThanks from "./SetThanks";
+import SetFonts from "./SetFonts";
 import SetName from "./SetName";
 import SetPageDialogs from "./SetPageDialogs";
 import SetSubtitle from "./SetSubtitle";
@@ -59,6 +60,9 @@ export default function SettingsPage() {
           </SecGroup>
           <SecGroup ids={["tone", "shelf", "player", "tools", "log"]} sec={c1.sec}>
             <SetCardsShelf pg={pg} />
+          </SecGroup>
+          <SecGroup ids={["fonts"]} sec={c1.sec}>
+            <SetFonts pg={pg} />
           </SecGroup>
           <SecGroup ids={["adult"]} sec={c1.sec} hide>
             <SetAdultPages pg={pg} />

@@ -668,5 +668,82 @@
     "uses": [
       "src/pages/mediainfo/MkvTree.tsx"
     ]
+  },
+  "mi.GENERAL": {
+    "page": "MediaInfo",
+    "where": "ข้อมูลไฟล์ หมวด General",
+    "noAbbr": true,
+    "wide": true,
+    "w": "ข้อมูลของไฟล์ทั้งก้อน ก่อนแยกเป็นภาพ เสียง และซับ\nกดชื่อช่องในหน้านี้เพื่ออ่านแบบละเอียดในคู่มือ MediaInfo",
+    "src": "src/pages/mediainfo/MiSections.tsx",
+    "uses": [
+      "src/pages/mediainfo/MiSections.tsx"
+    ]
+  },
+  "mi.VIDEO": {
+    "page": "MediaInfo",
+    "where": "ข้อมูลไฟล์ หมวด Video",
+    "noAbbr": true,
+    "wide": true,
+    "w": "ข้อมูลของแทร็กภาพ ขนาด เฟรมเรต สี และวิธีบีบ\nกดชื่อช่องในหน้านี้เพื่ออ่านแบบละเอียดในคู่มือ MediaInfo",
+    "src": "src/pages/mediainfo/MiSections.tsx",
+    "uses": [
+      "src/pages/mediainfo/MiSections.tsx"
+    ]
+  },
+  "mi.AUDIO": {
+    "page": "MediaInfo",
+    "where": "ข้อมูลไฟล์ หมวด Audio",
+    "noAbbr": true,
+    "wide": true,
+    "w": "ข้อมูลของแทร็กเสียง ช่องเสียง อัตราสุ่ม และวิธีบีบ ไฟล์ที่มีหลายภาษามีหมวดนี้ตามจำนวนแทร็ก\nกดชื่อช่องในหน้านี้เพื่ออ่านแบบละเอียดในคู่มือ MediaInfo",
+    "src": "src/pages/mediainfo/MiSections.tsx",
+    "uses": [
+      "src/pages/mediainfo/MiSections.tsx"
+    ]
+  },
+  "mi.TEXT": {
+    "page": "MediaInfo",
+    "where": "ข้อมูลไฟล์ หมวด Text",
+    "noAbbr": true,
+    "wide": true,
+    "w": "ข้อมูลของแทร็กซับ ทั้งแบบข้อความและแบบภาพ\nกดชื่อช่องในหน้านี้เพื่ออ่านแบบละเอียดในคู่มือ MediaInfo",
+    "src": "src/pages/mediainfo/MiSections.tsx",
+    "uses": [
+      "src/pages/mediainfo/MiSections.tsx"
+    ]
+  },
+  "mi.IMAGE": {
+    "page": "MediaInfo",
+    "where": "ข้อมูลไฟล์ หมวด Image",
+    "noAbbr": true,
+    "wide": true,
+    "w": "ข้อมูลของรูปที่ฝังในไฟล์ เช่น รูปปก\nกดชื่อช่องในหน้านี้เพื่ออ่านแบบละเอียดในคู่มือ MediaInfo",
+    "src": "src/pages/mediainfo/MiSections.tsx",
+    "uses": [
+      "src/pages/mediainfo/MiSections.tsx"
+    ]
+  },
+  "mi.MENU": {
+    "page": "MediaInfo",
+    "where": "ข้อมูลไฟล์ หมวด Menu",
+    "noAbbr": true,
+    "wide": true,
+    "w": "รายการ Chapter หรือรายการช่องทีวีในไฟล์ออกอากาศ บรรทัดที่เป็นเวลาคือจุดเริ่มของแต่ละตอน\nกดชื่อช่องในหน้านี้เพื่ออ่านแบบละเอียดในคู่มือ MediaInfo",
+    "src": "src/pages/mediainfo/MiSections.tsx",
+    "uses": [
+      "src/pages/mediainfo/MiSections.tsx"
+    ]
+  },
+  "mi.OTHER": {
+    "page": "MediaInfo",
+    "where": "ข้อมูลไฟล์ หมวด Other",
+    "noAbbr": true,
+    "wide": true,
+    "w": "แทร็กที่ไม่ใช่ภาพ เสียง หรือซับ เช่น รหัสเวลา\nกดชื่อช่องในหน้านี้เพื่ออ่านแบบละเอียดในคู่มือ MediaInfo",
+    "src": "src/pages/mediainfo/MiSections.tsx",
+    "uses": [
+      "src/pages/mediainfo/MiSections.tsx"
+    ]
   }
 }

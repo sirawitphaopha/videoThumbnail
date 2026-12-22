@@ -425,3 +425,13 @@ export const IcTall_C = ({ size = 15, stroke = "currentColor" }: P) =>
   svg(size, 2.2, stroke, <rect x="6.5" y="3" width="11" height="18" rx="1.5" />);
 export const IcWide_C = ({ size = 15, stroke = "currentColor" }: P) =>
   svg(size, 2.2, stroke, <rect x="3" y="6.5" width="18" height="11" rx="1.5" />);
+/** ตัว の หัวข้อฟอนต์ในหน้าตั้งค่า ใช้ตัวเดียวทั้งสองชุดไอคอน (BUGS ข้อ 1034.1) */
+export const IcFont = ({ size = 18, stroke = "currentColor" }: P) =>
+  svg(
+    size,
+    2,
+    stroke,
+    <>
+      <path d="M12.7 3.6C12.4 10.5 10 19 6.7 19 4.6 19 2.8 16.6 2.8 13.3 2.8 7.9 6.9 3.5 12.3 3.5S21.2 7.3 21.2 12c0 4.5-2.9 7.7-7.4 8.5" />
+    </>,
+  );

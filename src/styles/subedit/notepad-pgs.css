@@ -43,6 +43,7 @@
     13.5px/21px "Sarabun",
     ui-monospace,
     Consolas,
+    var(--font-ja),
     monospace;
   color: var(--txt);
   white-space: pre;

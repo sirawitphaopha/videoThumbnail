@@ -1,0 +1,44 @@
+/* แถวบนของหน้าชั้นวาง โฟลเดอร์ ค้นหา เรียง ขึ้นไปอยู่แถบชื่อโปรแกรม · แยกจาก ShelfPage.tsx (BUGS ข้อ 1053) เนื้อโค้ดยกมาทั้งก้อน */
+import SearchBox from "../../components/SearchBox";
+import { requestSettingsSec } from "../../lib/drives";
+import { JAV_SORTS } from "./common";
+import FolderMenu from "./FolderMenu";
+import SortMenu from "./SortMenu";
+import type { ShelfProps, ShelfState } from "./useShelfPage";
+
+export default function ShelfTop({ p, sh }: { p: ShelfProps; sh: ShelfState }) {
+  const { adult = false, onPage } = p;
+  const { update, movies, query, setQuery, sort, found, star, setStar } = sh;
+  return (
+    <div className="topbar shelf-ttl" data-shelfttl>
+      <div className="tbleft">
+        <FolderMenu
+          adult={adult}
+          onSettings={() => {
+            requestSettingsSec(adult ? "adult" : "folders");
+            onPage("settings");
+          }}
+        />
+        {/* ที่ว่างให้จับลากหน้าต่าง ระหว่างปุ่มโฟลเดอร์กับช่องค้นหา (BUGS ข้อ 347 พี่กันสั่ง "ขอที่ว่างขนาดพอประมาณ เอาตรงกลางเลย") */}
+        <span className="ttl-drag" data-tauri-drag-region data-shelf-drag />
+      </div>
+      {/* ช่องค้นหาพื้นชมพูเข้มขึ้นนิดหน่อย · ทุกดาวกับเรียงตามรวมเป็นปุ่มเดียว · อ่านโฟลเดอร์ใหม่เหลือไอคอนเดียว (BUGS ข้อ 178.4) */}
+      <SearchBox
+        value={query}
+        onChange={setQuery}
+        placeholder={adult ? "ค้นหารหัส ชื่อเรื่อง นักแสดง สตูดิโอ" : "ค้นหาชื่อหนัง"}
+        label={adult ? "ค้นหาคลังหนังผู้ใหญ่" : "ค้นหาชื่อหนัง"}
+        swapLabel={found.swapped ? found.used : ""}
+        width="100%"
+      />
+      <SortMenu
+        sort={sort}
+        onSort={(v) => update({ sort: v as typeof sort })}
+        star={star}
+        onStar={setStar}
+        showStar={movies.length > 0}
+        extra={adult ? JAV_SORTS : undefined}
+      />
+    </div>
+  );
+}

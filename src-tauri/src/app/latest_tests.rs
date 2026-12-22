@@ -205,6 +205,7 @@ fn every_thanks_card_link_is_in_the_fixed_list() {
         include_str!("../../../src/pages/settings/thanks/ideas.tsx"),
         include_str!("../../../src/pages/settings/thanks/tools.tsx"),
         include_str!("../../../src/pages/settings/thanks/build.tsx"),
+        include_str!("../../../src/pages/settings/thanks/fonts.tsx"),
         include_str!("../../../src/pages/settings/thanks/quality.tsx"),
     ];
     let mut links = Vec::new();

@@ -11,6 +11,20 @@
   gap: 14px;
   overflow-y: auto;
 }
+/* แผงลอยทับบนคลัง คลังข้างหลังไม่ขยับ (BUGS ข้อ 1023) · ไม่ใส่ z-index ให้แผง หน้าต่างที่เปิดจากในแผงจะจมใต้แถบบน
+   กักชั้นของการ์ดกับหัวตารางไว้ในกล่องตัวเองแทน แผงมาทีหลังจึงอยู่บน */
+.content.over {
+  position: relative;
+  overflow: clip;
+}
+.content.over > .detail {
+  position: absolute;
+  inset: 0 0 0 auto;
+  box-shadow: -10px 0 26px rgba(60, 25, 40, 0.16);
+}
+.content.over > .shelfwrap > :is([data-shelf], [data-table]) {
+  isolation: isolate;
+}
 /* จอ 1920 × 1080 (หน้าต่างกว้างตั้งแต่ 1800) แผงกว้างขึ้น ชื่อเรื่องยาวไม่ตัดหลายบรรทัด · จอเล็กกว่านั้นคง 320 (BUGS ข้อ 584.146 พี่กัน "เฉพาะจอนี้นะ จอเล็กกว่านั้นคงเดิม") */
 @media (min-width: 1800px) {
   .detail {

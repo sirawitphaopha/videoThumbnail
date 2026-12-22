@@ -255,7 +255,7 @@
 }
 /* ชื่อบนการ์ด Roboto สีเดียวกับปุ่มชื่อและแผงนักแสดง (BUGS ข้อ 913) */
 .javact-name {
-  font-family: Roboto, Sarabun, sans-serif;
+  font-family: Roboto, var(--font);
   font-weight: 700;
   font-size: 14px;
   color: var(--accent-ink);

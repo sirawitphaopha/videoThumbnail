@@ -1,7 +1,7 @@
 /* หน้าข้อมูลไฟล์ แยกไฟล์ ค่า hash · แบ่งจาก pages.css ลำดับเดิม (BUGS ข้อ 850) */
 /* ---------- หน้าข้อมูลไฟล์ แยกไฟล์ ค่า hash (ต้นแบบบรรทัด 189–190 · 224–229 · 275–283 · หน้า 606–722) ---------- */
 .mi {
-  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+  font-family: var(--mono);
   font-size: 13px;
   line-height: 1.6;
   background: #fff;
@@ -226,7 +226,7 @@
   color: var(--accent-ink);
 }
 .hval {
-  font-family: Consolas, "Cascadia Mono", monospace;
+  font-family: var(--mono);
   font-size: 13px;
   color: #3a252c;
   word-break: break-all;
@@ -265,4 +265,61 @@
 }
 .kindrow b {
   white-space: nowrap;
+}
+/* แถบหัวหน้า ปุ่ม ปกเล็ก ชื่อไฟล์ (MiHead.tsx) */
+.mihead,
+.mihead-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mihead-file {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+}
+.mihead-file > div {
+  min-width: 0;
+}
+.mihead-file > .mc.none {
+  width: 34px;
+  height: 51px;
+}
+.mihead-name {
+  font-size: 17px;
+  font-weight: 700;
+}
+.mihead-dir {
+  word-break: break-all;
+}
+/* การ์ดค่า hash (HashCard.tsx HashResult.tsx HashPaste.tsx) */
+.card.hashcard {
+  background: #fff;
+}
+.hashcard .algs,
+.hashcard > .stat[data-hash-elsewhere] {
+  margin-bottom: 12px;
+}
+.hashcard .workbox > div:first-child {
+  font-size: 14px;
+}
+.hashcard .workbox > .btn {
+  align-self: flex-start;
+}
+.hashcard > .small,
+.hashcard > .stat:not([data-hash-elsewhere]),
+.hashpaste > .stat {
+  margin-top: 8px;
+}
+.hashcard .stat .minirow {
+  margin-top: 6px;
+}
+.hashpaste {
+  margin-top: 12px;
+}
+/* หัวกลุ่มในตารางชื่อชนิด (Kinds.tsx) */
+.small.kindcap {
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--accent-ink);
 }

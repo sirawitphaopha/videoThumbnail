@@ -2,6 +2,7 @@
 // คำสั่งเทสตามระดับ (BUGS ข้อ 852) · เรียกผ่าน just test-file · test-page · test-commit · test-release · test-deep
 // ตารางว่าระดับไหนมีอะไร อยู่สกิล rust-guardrails ไฟล์ test-tools.md ข้อ 6 · หน้าไหนใช้ตัวตรวจไหน อยู่ map.json
 //   node scripts/test/level.mjs file [--since=<commit>]   ใส่ --since รวมไฟล์ที่ commit หลังจาก commit นั้นแตะด้วย
+//     --only=<ไฟล์รายชื่อ> เฉพาะไฟล์ในรายชื่อ ใช้ตอนหลายแชทแก้พร้อมกัน ใช้กับเทสไฟล์เท่านั้น
 //   node scripts/test/level.mjs page [หน้า…]           ไม่ใส่หน้า เลือกจากไฟล์ที่แก้
 //   node scripts/test/level.mjs commit | release
 // ระดับใหญ่กว่ารันทุกอย่างของระดับที่เล็กกว่าด้วย · ตัวตรวจหน้าจอทั้งชุดอยู่เทสลึกที่เดียว (BUGS ข้อ 929 929.1)
@@ -24,6 +25,9 @@ const [level, ...rest] = process.argv.slice(2);
 // --since=<commit> เทสไฟล์ที่แตะตั้งแต่ commit นั้น ส่งต่อให้ทุกขั้นผ่าน EDIT_BASE (lib/edited-files.mjs · BUGS ข้อ 970)
 const since = rest.find((a) => a.startsWith("--since="))?.slice(8);
 if (since) process.env.EDIT_BASE = since;
+// --only=<ไฟล์รายชื่อ> เทสไฟล์เฉพาะที่อยู่ในรายชื่อ ส่งต่อทุกขั้นผ่าน EDIT_ONLY (BUGS ข้อ 1048)
+const only = rest.find((a) => a.startsWith("--only="))?.slice(7);
+if (only) process.env.EDIT_ONLY = only;
 const plan = rest.includes("--plan"),
   want = rest.filter((a) => !a.startsWith("--"));
 const started = Date.now();

@@ -287,8 +287,12 @@ async function open(many = 0) {
   const p = await open(900);
   await p.nav("ชั้นวางหนัง", 900);
   const s = await p.evaluate(() => {
-    const r = [...document.querySelectorAll("[data-shelf] > .shelf")].filter((e) => e.offsetParent),
-      v = r.filter((e) => e.firstElementChild?.checkVisibility({ contentVisibilityAuto: true }));
+    const r = [...document.querySelectorAll("[data-shelf] > [data-rowend]")].filter((e) => e.offsetParent),
+      v = r.filter(
+        (e) =>
+          !e.hasAttribute("data-far") &&
+          e.previousElementSibling?.firstElementChild?.checkVisibility({ contentVisibilityAuto: true }),
+      );
     return { แถว: r.length, จัดวาง: v.length, เล่ม: document.querySelectorAll("[data-shelf] .book").length };
   });
   check("คลัง 900 เรื่อง จัดวางเฉพาะแถวใกล้จอ", s.แถว >= 80 && s.เล่ม > 20 && s.เล่ม <= 200 && s.จัดวาง < s.แถว / 3, s);
@@ -358,7 +362,7 @@ async function open(many = 0) {
     return { t, คิดใหม่: B.filter((e, i) => window.__props(e) !== window.__keep[i]).length };
   });
   check("กดเลือกสามเรื่อง คิดใหม่เฉพาะเล่มที่กด", ms.คิดใหม่ <= 4, ms);
-  await p.evaluate(() => [...document.querySelectorAll("[data-shelf] > .shelf")].at(-1).scrollIntoView());
+  await p.evaluate(() => [...document.querySelectorAll("[data-shelf] > [data-rowend]")].at(-1).scrollIntoView());
   await p.waitForTimeout(500);
   const end = await p.evaluate(() => {
     const e = [...document.querySelectorAll("[data-shelf] .book")].at(-1),

@@ -512,7 +512,7 @@
 .adash-list li b,
 .adash-peek b,
 .adash-pop-id h2 {
-  font-family: Roboto, Sarabun, sans-serif;
+  font-family: Roboto, var(--font);
   font-weight: 700;
   color: var(--accent-ink);
 }
@@ -607,7 +607,7 @@
   pointer-events: auto;
 }
 .adash-pop-pin b {
-  font-family: Roboto, Sarabun, sans-serif;
+  font-family: Roboto, var(--font);
   font-weight: 700;
   font-size: 18px;
   color: var(--accent-ink);

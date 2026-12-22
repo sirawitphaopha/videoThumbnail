@@ -1,0 +1,414 @@
+/* หน้าโชว์ฟอนต์ในหน้าตั้งค่า (BUGS ข้อ 1036) · --fs คือชื่อฟอนต์ที่กำลังดู
+   ไม่ให้เบราว์เซอร์ปั้นตัวหนาหรือตัวเอียงเอง (font-synthesis) สิ่งที่เห็นคือรูปที่ฟอนต์มีจริง */
+.nfbox {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+}
+.nfbox > .nfcard {
+  flex: 1;
+  min-width: 0;
+}
+/* ชื่อฟอนต์บนการ์ด ใหญ่พอให้เห็นก่อนตัวอย่างบรรทัดเล็ก (BUGS ข้อ 1034.5) เดิม 13 จุด */
+.nfbox .nflabel {
+  margin-top: 4px;
+  align-items: center;
+  gap: 9px;
+}
+/* ตราหน้าชื่อฟอนต์ ตัวอักษรของฟอนต์นั้นเอง (BUGS ข้อ 1034.6) */
+.nfmark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--win);
+  color: var(--accent-ink);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+.nfbox .nflabel b {
+  font-size: 20px;
+  line-height: 1.4;
+}
+.nflook {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+/* การ์ดแคบ ชื่อตัวอย่างย่อลงให้พ้นปุ่มดูฟอนต์ (BUGS ข้อ 1043.1) */
+.nfbox .jfsample > :first-child {
+  font-size: min(26px, calc((100cqw - 122px) * 0.157));
+}
+.fs-face {
+  font-family: var(--fs), var(--font);
+  font-synthesis: none;
+}
+.fs-pick,
+.fs-weights,
+.fs-gbar,
+.fs-samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.fs-pick {
+  gap: 8px 22px;
+  margin: 0 -28px;
+  padding: 0 28px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.fs-lang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.fs-lang > b {
+  margin-right: 3px;
+  color: var(--txt2);
+}
+.fs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background-color: var(--win);
+  color: var(--txt2);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.fs-chip small {
+  font-size: 12px;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+}
+.fs-chip:hover {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.fs-chip.on {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.fs-chip.on small {
+  color: inherit;
+}
+.fs-chip.on:hover {
+  background-color: var(--accent-d);
+}
+.fs-jump {
+  position: sticky;
+  top: var(--fs-h3, 38px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -28px;
+  padding: 6px 28px;
+  background: var(--win);
+  border-bottom: 1px solid var(--line);
+}
+.fs-jump b {
+  margin-right: 8px;
+  color: var(--accent-ink);
+}
+.fs-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+.fs-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  gap: 28px;
+  padding: 18px 28px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(120deg, var(--accent-soft), var(--win) 70%);
+}
+.fs-big {
+  font-size: clamp(110px, 13vw, 210px);
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--accent-ink);
+}
+.fs-name {
+  margin: 0;
+  font-size: 38px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--txt);
+}
+.fs-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin: 14px 0;
+}
+.fs-stats dt {
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.fs-stats dd {
+  margin: 0;
+  font-weight: 700;
+}
+/* เส้นแบ่งเหนือทุกส่วน เต็มความกว้างแบบเส้นใต้หัวหัวข้อ (BUGS ข้อ 1036.4) */
+.fs-part {
+  min-width: 0;
+  margin: 0 -28px;
+  padding: 8px 28px 0;
+  border-top: 1px solid var(--line);
+}
+.fs-part > .imghead:first-child {
+  margin-top: 0;
+}
+.fs-part > .imghead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fs-copyall {
+  margin-left: auto;
+}
+.fs-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.fs-ctl > .seg,
+.fs-palt > .seg {
+  flex: none;
+  width: auto;
+}
+.fs-ctl .seg button {
+  gap: 5px;
+}
+.fs-palt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fs-slides {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 4px 26px;
+  margin: 10px 0;
+}
+.fs-slide {
+  display: grid;
+  grid-template-columns: 92px 1fr 62px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.fs-slide input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.fs-slide b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fs-pad {
+  display: block;
+  width: 100%;
+  height: 240px;
+  min-height: 120px;
+  margin-top: 10px;
+  padding: 18px 24px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--win);
+  color: var(--txt);
+  outline: none;
+  overscroll-behavior: contain;
+}
+.fs-pad:focus {
+  border-color: var(--accent);
+}
+.fs-pad.down {
+  writing-mode: vertical-rl;
+}
+/* บรรทัดเดียวตลอด รายการอักษรที่ไม่มียาวแค่ไหนก็ไม่ดันของข้างล่าง */
+.fs-miss {
+  height: 24px;
+  margin-top: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.fs-table {
+  border-top: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.fs-table:last-child {
+  margin-bottom: 0;
+}
+.fs-row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 18px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.fs-table.two .fs-row {
+  grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr);
+}
+.fs-w {
+  font-size: 13px;
+  color: var(--txt3);
+}
+.fs-w b {
+  color: var(--txt);
+}
+/* ตัวอย่างย่อตามความกว้างตาราง กางเมนูซ้ายที่หน้าต่าง 1280 แล้วท้ายบรรทัดไม่โดนตัด (BUGS ข้อ 1043.1)
+   ตัวหนาสุดกว้างราว 14 เท่าของขนาดตัวอักษรแบบสองช่อง และ 29 เท่าแบบช่องเดียว */
+.fs-table {
+  container-type: inline-size;
+}
+.fs-table.two .fs-line {
+  font-size: min(28px, calc((100cqw - 174px) * 0.0348));
+}
+/* ขั้นขนาดต้องเป็นขนาดจริง ที่ไม่พอให้ขึ้นบรรทัดใหม่แทนการย่อ */
+.fs-row[data-fs-size] .fs-line {
+  white-space: normal;
+}
+.fs-line {
+  font-size: min(28px, calc((100cqw - 156px) * 0.0344));
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+.fs-gwrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 22px;
+  align-items: start;
+  margin-top: 10px;
+}
+.fs-grid {
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  outline: none;
+}
+.fs-grid:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.fs-grow {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  height: 58px;
+}
+.fs-grow > button {
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 0;
+  background-color: var(--win);
+  color: var(--txt);
+  font: inherit;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.fs-grow small {
+  font-family: var(--mono);
+  font-size: 11px;
+  opacity: 0.7;
+}
+.fs-grow > button:hover {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.fs-grow > button.on {
+  background-color: var(--accent);
+  color: #fff;
+}
+.fs-grow > button.on:hover {
+  background-color: var(--accent-d);
+}
+.fs-none {
+  padding: 18px 0;
+}
+.fs-card {
+  position: sticky;
+  top: calc(var(--fs-h3, 38px) + 54px);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--win);
+}
+.fs-card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.fs-card line {
+  stroke: var(--line);
+}
+.fs-card line.base {
+  stroke: var(--accent);
+}
+.fs-card text {
+  font-size: 9px;
+  fill: var(--txt3);
+}
+.fs-card text.glyph {
+  font-size: 150px;
+  fill: var(--txt);
+}
+.fs-card dl {
+  margin: 8px 0 12px;
+}
+.fs-card dl > div {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: center;
+}
+.fs-card dt {
+  font-size: 13px;
+  color: var(--txt3);
+}
+.fs-card dd {
+  margin: 0;
+}
+.fs-card dd button {
+  border: 0;
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--txt);
+  font-family: var(--mono);
+  font-size: 13px;
+  cursor: pointer;
+}
+.fs-card dd button:hover {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+/* แถวท้ายของส่วนไม่มีเส้นล่าง ถัดไปเป็นเส้นแบ่งส่วนอยู่แล้ว */
+.fs-table:last-child > .fs-row:last-child {
+  border-bottom: 0;
+}

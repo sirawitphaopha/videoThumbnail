@@ -25,6 +25,7 @@ import {
   IcSettings,
   IcShelf,
 } from "./icons";
+import { IcGuide } from "./icons/guide";
 
 export type Page =
   | "shelf"
@@ -43,10 +44,11 @@ export type Page =
   | "graph"
   | "bitrate"
   | "mediainfo"
+  | "miguide"
   | "settings";
 
 /** en คำอังกฤษคำเดียวใต้ไอคอนตอนเมนูพับ (BUGS ข้อ 116 พี่กันสั่ง "เพิ่มคำภาษษอังกิดตัวเล็กๆ ใต้ icon ที เเค่ 1 คำ") */
-type Item = { id: Page; label: string; en: string; icon: React.ReactNode; count?: number; tip?: string };
+type Item = { id: Page; label: string; en: string; icon: React.ReactNode; count?: number; tip?: string; sub?: boolean };
 
 type Props = {
   page: Page;
@@ -138,6 +140,8 @@ export default function Sidebar({
     { id: "bitrate", label: "บิตเรต", en: "Bitrate", icon: <IcBitrate /> }, // ดูได้ทั้งวิดีโอและเสียงแล้ว (พี่กันสั่ง 10 พ.ย. 2569 เปลี่ยนชื่อ)
     // หน้า MediaInfo เปิดไฟล์ไหนก็ได้ ไม่ต้องอยู่ในชั้นวาง (BUGS ข้อ 54 พี่กันแทรก 12 พ.ย. 2569 "สร้างเเถบเมนู media infor")
     { id: "mediainfo", label: "MediaInfo", en: "Info", icon: <IcInfo /> },
+    // คู่มือ MediaInfo เมนูย่อยเยื้องใต้เมนูแม่ (BUGS ข้อ 1038.3 พี่กันสั่ง "เธอสร้างเมนุย่อยออกมาที")
+    { id: "miguide", label: "คู่มือ MediaInfo", en: "Guide", icon: <IcGuide size={16} />, sub: true },
     { id: "settings", label: "ตั้งค่า", en: "Settings", icon: <IcSettings /> },
   ];
 
@@ -162,7 +166,7 @@ export default function Sidebar({
             <button
               key={it.id}
               type="button"
-              className={"nav" + (page === it.id ? " on" : "")}
+              className={"nav" + (it.sub ? " sub" : "") + (page === it.id ? " on" : "")}
               aria-current={page === it.id ? "page" : undefined}
               aria-label={it.tip ?? it.label}
               onClick={() => onPage(it.id)}

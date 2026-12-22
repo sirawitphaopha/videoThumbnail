@@ -623,7 +623,7 @@
   max-height: 420px;
   overflow: auto;
   padding: 6px 0;
-  font-family: Consolas, "Cascadia Mono", Sarabun, monospace;
+  font-family: Consolas, "Cascadia Mono", Sarabun, var(--font-ja), monospace;
   font-size: 13px;
   line-height: 1.6;
   overscroll-behavior: contain;

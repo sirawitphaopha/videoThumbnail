@@ -78,7 +78,7 @@ export function Detail(p: DetailProps) {
     : null;
   const m = flip && other ? { ...m0, shownLink: other, thumb: other.thumb, coverAspect: other.aspect } : m0;
   return (
-    <aside ref={box} className="detail" aria-label="รายละเอียดไฟล์" data-detail>
+    <aside ref={box} className="detail" aria-label="รายละเอียดไฟล์" data-detail data-over={p.adult ? "" : undefined}>
       <div className="dhead">
         <span>รายละเอียดไฟล์</span>
         <button
@@ -86,7 +86,7 @@ export function Detail(p: DetailProps) {
           className="dclose"
           onClick={p.onClose}
           aria-label="ปิดแผงรายละเอียด"
-          title="ปิดแผงรายละเอียด ชั้นวางกว้างขึ้น"
+          title={p.adult ? "ปิดแผงรายละเอียด" : "ปิดแผงรายละเอียด ชั้นวางกว้างขึ้น"}
           data-detailclose
         >
           <Swap

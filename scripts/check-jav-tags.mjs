@@ -198,7 +198,7 @@ check(
 );
 check(
   "จัดกลุ่มตามหมวด ดรอปดาวน์กรอง หน้าต่างรวม หน้าต่างเลือก ตารางตั้งค่า ช่องเลือกหมวด",
-  /group: catLabel\(groupOf\(t\)\?\.cat\)/.test(rd("src/pages/shelf/JavFilterBar.tsx")) &&
+  /group: catLabel\(groupOf\(t\)\?\.cat\)/.test(rd("src/pages/shelf/useJavFilterOpts.ts")) &&
     /group: catLabel\(g\.cat\)/.test(rd("src/pages/shelf/JavTagChips.tsx")) &&
     /data-jav-tag-cat/.test(rd("src/pages/shelf/JavTagPick.tsx")) &&
     /data-jav-tags-cat/.test(rd("src/pages/settings/SetJavTags.tsx")) &&
@@ -211,11 +211,11 @@ check("ไม่มีค่าตั้งแท็ก แท็กเว็บ
 const chips = rd("src/pages/shelf/JavTagChips.tsx"),
   parts = rd("src/pages/shelf/JavParts.tsx"),
   pick = rd("src/pages/shelf/JavTagPick.tsx");
-const bar = rd("src/pages/shelf/JavFilterBar.tsx"),
+const bar = rd("src/pages/shelf/JavFilterBar.tsx") + rd("src/pages/shelf/useJavFilterOpts.ts"),
   shelf = rd("src/pages/shelf/useJavShelf.ts")
     .replace(/\s+/g, " ")
     .replace(/, ([\])])/g, "$1"),
-  page = rd("src/pages/shelf/ShelfPage.tsx");
+  page = rd("src/pages/shelf/useShelfPage.ts") + rd("src/pages/shelf/ShelfDetail.tsx");
 const setT = rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/JavTagBar.tsx"),
   setA = rd("src/pages/settings/SetAdult.tsx"),
   menus = rd("src/lib/ctxMenuList.ts"),
@@ -223,7 +223,7 @@ const setT = rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/Ja
 const rs = rd("src-tauri/src/app/javmeta/tags.rs"),
   store = rd("src-tauri/src/app/store.rs"),
   sets = rd("src/lib/settings.tsx"),
-  dd = rd("src/components/Dropdown.tsx");
+  dd = rd("src/components/dropdown/DdMenu.tsx");
 check("หน้ารายละเอียดใช้ชิปแท็กใหม่", /<JavTagChips meta=\{meta\}/.test(parts) && !/meta\?\.tags\.map/.test(parts));
 check("ชิปแท็กชี้แล้วเห็นความหมายกับคำเดิมของเว็บ", /v\.meaning, v\.manual \? "ใส่เอง" : `จากเว็บ \$\{v\.web\.join/.test(chips));
 check(

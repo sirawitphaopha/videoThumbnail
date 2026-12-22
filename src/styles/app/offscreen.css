@@ -2,18 +2,60 @@
    ใช้กับกล่องที่ระยะข้างในไม่หลุดออกมาข้างนอกเท่านั้น (flex grid หรือมี padding) ไม่งั้นระยะระหว่างก้อนเพี้ยน
    auto จำความสูงจริงหลังเห็นครั้งแรก ตัวเลขข้างหลังเป็นความสูงโดยประมาณก่อนเห็น แถบเลื่อนจึงยาวใกล้จริงตั้งแต่แรก
    overflow-clip-margin เผื่อเงากับกรอบเลือกที่ยื่นออกนอกกล่อง ไม่โดนตัด */
-.ctxbody, .thanksgrid, .hk-row, .tips-row, .jcov-card, .lst-tablewrap,
-[data-jav-fields], [data-site-health], [data-jav-swapped],
-[data-shelf] > .shelf { content-visibility: auto; overflow-clip-margin: 28px; }
-.ctxbody { contain-intrinsic-size: auto 380px; }
-.thanksgrid { contain-intrinsic-size: auto 340px; }
-.hk-row, .tips-row { contain-intrinsic-size: auto 41px; }
-.jcov-card { contain-intrinsic-size: auto 420px; }
-.lst-tablewrap { contain-intrinsic-size: auto 1200px; }
-[data-jav-fields], [data-site-health], [data-jav-swapped] { contain-intrinsic-size: auto 500px; }
-[data-shelf] > .shelf { contain-intrinsic-size: auto calc(var(--bh, 210px) + 96px); }
+.ctxbody,
+.thanksgrid,
+.hk-row,
+.tips-row,
+.jcov-card,
+.lst-tablewrap,
+[data-jav-fields],
+[data-site-health],
+[data-jav-swapped],
+[data-shelf] > .book {
+  content-visibility: auto;
+  overflow-clip-margin: 28px;
+}
+.ctxbody {
+  contain-intrinsic-size: auto 380px;
+}
+.thanksgrid {
+  contain-intrinsic-size: auto 340px;
+}
+.hk-row,
+.tips-row {
+  contain-intrinsic-size: auto 41px;
+}
+.jcov-card {
+  contain-intrinsic-size: auto 420px;
+}
+.lst-tablewrap {
+  contain-intrinsic-size: auto 1200px;
+}
+[data-jav-fields],
+[data-site-health],
+[data-jav-swapped] {
+  contain-intrinsic-size: auto 500px;
+}
+[data-shelf] > .book {
+  contain-intrinsic-height: auto calc(var(--bh, 210px) + 96px);
+}
 /* แถวไกลจอที่ยังไม่วาดการ์ด สูงเท่าแถวจริงที่วัดได้ (BUGS ข้อ 715.6 · ShelfRows ใน bookParts.tsx) */
-[data-shelf] > .shelf[data-far] { height: var(--rowh, calc(var(--bh, 210px) + 96px)); }
-[data-table] .lv tr[data-far] { height: var(--rowh, 62px); }
-.ck tr[data-far] { height: var(--rowh, 42px); }
-.javtags-table tr[data-far] { height: var(--rowh, 43px); }
+[data-shelf] > [data-rowend][data-far] {
+  height: var(--shelf-rowh, calc(var(--bh, 210px) + 110px));
+}
+[data-table] .lv tr[data-far] {
+  height: var(--rowh, 62px);
+}
+.ck tr[data-far] {
+  height: var(--rowh, 42px);
+}
+.javtags-table tr[data-far] {
+  height: var(--rowh, 43px);
+}
+[data-shelf] > [data-rowend][data-far][data-day] {
+  height: calc(var(--shelf-rowh, calc(var(--bh, 210px) + 110px)) + var(--day-h));
+}
+/* การ์ดที่ยังไม่เคยเห็น รอใต้จอ เลื่อนถึงแล้วค่อยลอยขึ้น (BUGS ข้อ 1012.2 · lib/reveal.ts) */
+.book[data-wait] {
+  opacity: 0;
+}

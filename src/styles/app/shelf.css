@@ -287,7 +287,7 @@
   height: 16px;
   padding: 0 5px;
   border-radius: 4px;
-  font-family: Consolas, "Cascadia Mono", monospace;
+  font-family: var(--mono);
   font-size: 10.5px;
   font-weight: 700;
   line-height: 16px;
@@ -365,6 +365,70 @@
 }
 .size-l .shelf {
   gap: 20px;
+}
+/* ขนาดช่องปกกับความสูงแถวฝากไว้ที่ชั้น คนที่ใช้ขอรับเองทีละชั้น ไม่ไหลลงไปทุกชิ้น (BUGS ข้อ 1012.3)
+   เดิมไหลลงทุกชิ้นในการ์ด เปิดปิดแผงขวาทีเบราว์เซอร์คิดสไตล์ใหม่ห้าพันกว่าชิ้นสองรอบ 75 ms */
+@property --bw {
+  syntax: "*";
+  inherits: false;
+}
+@property --bh {
+  syntax: "*";
+  inherits: false;
+}
+@property --shelf-rowh {
+  syntax: "*";
+  inherits: false;
+}
+[data-shelf] :is(.book, .cover) {
+  --bw: inherit;
+  --bh: inherit;
+}
+[data-rowend] {
+  --bh: inherit;
+  --shelf-rowh: inherit;
+}
+/* การ์ดทุกใบเรียงต่อกันในชั้น ตัวปิดแถวกว้างเต็มชั้นบังคับขึ้นแถวใหม่ (ShelfRows ใน bookParts.tsx) */
+[data-shelf] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+  column-gap: 18px;
+}
+.size-s[data-shelf] {
+  column-gap: 14px;
+}
+.size-l[data-shelf] {
+  column-gap: 20px;
+}
+[data-shelf] > .book {
+  margin-bottom: 14px;
+}
+[data-rowend] {
+  flex: 0 0 100%;
+  height: 0;
+}
+/* หัวข้อวันวางขาย สูงตายตัวรวมช่องไฟ แถวไกลจอเผื่อที่ให้หัวข้อได้โดยไม่ต้องวัด (BUGS ข้อ 1024 · DAY_H ใน bookParts.tsx) */
+[data-shelf] {
+  --day-h: 48px;
+}
+.shelf-day {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  height: var(--day-h);
+  margin: 0;
+  padding: 12px 0 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 26px;
+  color: var(--txt);
+}
+.shelf-day .small {
+  font-weight: 400;
 }
 /* ความกว้างปกคิดจากหน้าจอ ให้เต็มแถวพอดี (ShelfGrid ตั้ง --bw กับ --bh สัดส่วนช่องของแต่ละคลัง lib/coverRatio.ts) */
 [data-shelf] .book {

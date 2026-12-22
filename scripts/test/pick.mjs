@@ -15,6 +15,15 @@ const slash = (p) => p.replaceAll("\\", "/");
 export const areasOf = (file, map = MAP) =>
   map.areas.filter((a) => a.files.some((r) => new RegExp(`^${r}`).test(file))).map((a) => a.id);
 
+/** โครงของโปรแกรมที่เรียกทุกหน้า ไล่ผ่านไปแล้วจะได้ทุกหน้า หยุดตรงนี้ */
+const SHELL = new Set([
+  "src/App.tsx",
+  "src/main.tsx",
+  "src/lib/useAppNav.ts",
+  "src/components/AppPages.tsx",
+  "src/components/AppToolPages.tsx",
+]);
+
 /** ไฟล์หน้าจอแต่ละไฟล์ถูกเรียกจากไฟล์ไหนบ้าง */
 export function importers(
   files = allFiles(["src/*.ts", "src/*.tsx", "src/*.json", "src/*.css"]),
@@ -43,7 +52,7 @@ export function usedBy(file, by, map = MAP) {
       if (TEST.test(f)) continue;
       const a = areasOf(f, map);
       a.forEach((x) => found.add(x));
-      if (!a.length && f !== "src/App.tsx" && f !== "src/main.tsx") todo.push(f);
+      if (!a.length && !SHELL.has(f)) todo.push(f);
     }
   return [...found];
 }

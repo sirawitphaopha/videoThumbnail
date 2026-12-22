@@ -167,10 +167,19 @@ for (const size of [
     );
   const look = () =>
     p.evaluate(() => {
-      const rows = [...document.querySelectorAll("[data-shelf] .shelf")]
-          .filter((e) => e.offsetParent)
-          .map((s) =>
-            [...s.querySelectorAll(".book:not([data-skel]) .cover")].map((e) => {
+      // แถวคือการ์ดที่อยู่ก่อนตัวปิดแถวแต่ละตัว (BUGS ข้อ 1012.3)
+      const lines = [...document.querySelectorAll("[data-shelf]")]
+        .filter((e) => e.offsetParent)
+        .flatMap((s) =>
+          [...s.children].filter((e) => !e.matches(".shelf-day")).reduce(
+            (l, e) => (e.hasAttribute("data-rowend") ? l.push([]) : l.at(-1).push(e), l),
+            [[]],
+          ),
+        )
+        .filter((l) => l.length);
+      const rows = lines.map((l) =>
+            l.filter((k) => !k.hasAttribute("data-skel")).map((k) => {
+              const e = k.querySelector(".cover");
               const b = e.getBoundingClientRect();
               return {
                 x: b.x,
@@ -221,11 +230,24 @@ for (const size of [
   check(`706 ไฟล์ว่างขึ้นป้ายอ่านไฟล์ไม่ได้กับจุดแดง เฉพาะเรื่องนั้น ${at}`, JSON.stringify(brk) === '[["ไฟล์ว่าง",true,true]]', brk);
   const tops = [];
   for (const n of ["สองปก", "ไฟล์ว่าง"]) {
+    // แผงทับบนคลัง ปกที่อยู่ใต้แผงกดไม่ได้จนกว่าจะปิด (BUGS ข้อ 1023)
+    await p.evaluate(() => document.querySelector("[data-detailclose]")?.click());
+    await p.waitForTimeout(300);
     await p.click(`[data-javgrid] .book[data-movie="${n}"]`);
     await p.waitForTimeout(400);
-    tops.push(await p.evaluate(() => Math.round(document.querySelector(".detail .fname").getBoundingClientRect().top)));
+    // แถวปุ่มใต้ปกมีเฉพาะเรื่องที่จับคู่ปกไว้ หักออก ที่ต้องเท่ากันคือช่องปก
+    tops.push(
+      await p.evaluate(() => {
+        const d = document.querySelector(".detail"),
+          t = d.querySelector(".dcover-tools");
+        const row = t ? t.getBoundingClientRect().bottom - d.querySelector(".dcover").getBoundingClientRect().bottom : 0;
+        return Math.round(d.querySelector(".fname").getBoundingClientRect().top - row);
+      }),
+    );
   }
   check(`705 ชื่อเรื่องอยู่ที่เดิม ทั้งปกปกติและปกจัตุรัส ${at}`, tops[0] === tops[1], tops);
+  await p.evaluate(() => document.querySelector("[data-detailclose]").click());
+  await p.waitForTimeout(300);
   await p.click('[data-javgrid] .book[data-movie="สองปก"]');
   await p.waitForSelector("[data-dcover-next]");
   await p.mouse.move(5, 5);

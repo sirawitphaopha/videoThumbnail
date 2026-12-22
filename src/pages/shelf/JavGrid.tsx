@@ -11,6 +11,7 @@ import { Hl, SIZES } from "./common";
 import {
   BookCard,
   ShelfRows,
+  type DayHead,
   SkelBook,
   perRowOf,
   useBookShared,
@@ -18,6 +19,7 @@ import {
   type BookProps,
   type GridProps,
 } from "./bookParts";
+import { dayLabel, dayOf, splitDays } from "../../lib/shelfDays";
 
 type JavProps = {
   javMap?: Record<string, JavMeta>;
@@ -25,7 +27,7 @@ type JavProps = {
   javFavActresses?: string[];
 };
 
-export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide" }) {
+export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide"; byDay?: boolean; wave?: number }) {
   const { ref, w } = useShelfWidth();
   const shared = useBookShared(p);
   const { w: base, gap } = SIZES[p.size],
@@ -36,9 +38,16 @@ export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide" }) {
   // เรื่องที่ยังอ่านไม่เสร็จขึ้นโครงจาง เต็มแถวที่ค้างกับอีกหนึ่งแถว แบบเดียวกับชั้นปกติ
   const skel = Math.min(p.pending, ((perRow - (p.list.length % perRow)) % perRow) + perRow);
   const items: (Movie | null)[] = skel ? [...p.list, ...Array<null>(skel).fill(null)] : p.list;
-  const rows = Array.from({ length: Math.ceil(items.length / perRow) }, (_, i) =>
-    items.slice(i * perRow, (i + 1) * perRow),
-  );
+  const rows: (Movie | null)[][] = [],
+    days: (DayHead | undefined)[] = [];
+  // แบ่งวันอยู่ ขึ้นแถวใหม่ทุกวัน หัวข้อวันอยู่เหนือแถวแรกของวัน (BUGS ข้อ 1024) · ไม่แบ่ง ทั้งชั้นเป็นก้อนเดียวไม่มีหัวข้อ
+  const day = (m: Movie | null) => (m ? dayOf(p.javMap?.[m.id]?.releaseDate) : "");
+  const groups = p.byDay ? splitDays(items, day) : [{ day: "", items }];
+  for (const g of groups)
+    for (let i = 0; i < g.items.length; i += perRow) {
+      rows.push(g.items.slice(i, i + perRow));
+      days.push(i || !p.byDay ? undefined : { day: g.day, label: dayLabel(g.day), count: g.items.length });
+    }
   return (
     <div
       ref={ref}
@@ -50,6 +59,9 @@ export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide" }) {
       <ShelfRows
         root={ref}
         rows={rows}
+        per={perRow}
+        days={days}
+        wave={p.wave}
         selId={p.selId}
         rowH={bw / slot + 96}
         draw={(m, j) =>

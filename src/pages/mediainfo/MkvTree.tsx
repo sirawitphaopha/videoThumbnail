@@ -89,21 +89,68 @@ export const MKV_TIPS: Record<string, Tip> = {
 /** ชั้นที่กางไว้ตอนเปิด · หัวไฟล์ Segment ข้อมูลเรื่อง และรายการแทร็ก */
 const OPEN0 = new Set(["EBML", "Segment", "Info", "Tracks"]);
 
-function Row({ n, depth, path, open, toggle }: { n: MkvNode; depth: number; path: string; open: Set<string>; toggle: (p: string) => void }) {
+function Row({
+  n,
+  depth,
+  path,
+  open,
+  toggle,
+}: {
+  n: MkvNode;
+  depth: number;
+  path: string;
+  open: Set<string>;
+  toggle: (p: string) => void;
+}) {
   const has = n.kids.length > 0;
   const on = open.has(path);
   const tip = MKV_TIPS[n.name];
   return (
     <>
       <div className="mkt-row" style={{ paddingLeft: 8 + depth * 18 }} data-mkt={n.name} data-mkt-path={path}>
-        {has ? <button type="button" className={"mkt-car" + (on ? " on" : "")} aria-expanded={on} aria-label={`${on ? "พับ" : "กาง"} ${n.name}`} onClick={() => toggle(path)} data-mkt-toggle={path}>
-          <Swap L={LuChevronRight} c={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>} /></button> : <span className="mkt-car none" />}
+        {has ? (
+          <button
+            type="button"
+            className={"mkt-car" + (on ? " on" : "")}
+            aria-expanded={on}
+            aria-label={`${on ? "พับ" : "กาง"} ${n.name}`}
+            onClick={() => toggle(path)}
+            data-mkt-toggle={path}
+          >
+            <Swap
+              L={LuChevronRight}
+              c={
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.6"
+                  aria-hidden="true"
+                >
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              }
+            />
+          </button>
+        ) : (
+          <span className="mkt-car none" />
+        )}
         <b className="mkt-name">{n.name}</b>
         {tip && <InfoTip title={n.name} tip={tip} noAbbr />}
-        {n.value != null && <span className="mkt-val" data-mkt-val>{n.value}</span>}
-        {n.id && <span className="small mkt-pos">{`ไบต์ที่ ${n.pos.toLocaleString("en-US")}${n.size != null ? ` ขนาด ${n.size.toLocaleString("en-US")}` : " ไม่รู้ขนาด"}`}</span>}
+        {n.value != null && (
+          <span className="mkt-val" data-mkt-val>
+            {n.value}
+          </span>
+        )}
+        {n.id && (
+          <span className="small mkt-pos">{`ไบต์ที่ ${n.pos.toLocaleString("en-US")}${n.size != null ? ` ขนาด ${n.size.toLocaleString("en-US")}` : " ไม่รู้ขนาด"}`}</span>
+        )}
       </div>
-      {has && on && n.kids.map((k, i) => <Row key={i} n={k} depth={depth + 1} path={`${path}/${i}`} open={open} toggle={toggle} />)}
+      {has &&
+        on &&
+        n.kids.map((k, i) => <Row key={i} n={k} depth={depth + 1} path={`${path}/${i}`} open={open} toggle={toggle} />)}
     </>
   );
 }
@@ -111,38 +158,108 @@ function Row({ n, depth, path, open, toggle }: { n: MkvNode; depth: number; path
 export default function MkvTree({ path }: { path: string }) {
   // โครงสร้างที่อ่านแล้วกับหมวดที่กางไว้ จำต่อไฟล์ กลับมาไฟล์เดิมไม่ต้องกดอ่านใหม่ (BUGS ข้อ 359.5 miKeep.ts) · หน้าข้อมูลไฟล์เช็กเวลาแก้ไฟล์ให้ ไฟล์ถูกแก้การ์ดนี้ถูกสร้างใหม่จากชุดว่าง
   const kept = miPeek(path);
-  const [st, setSt] = useState<{ s: "idle" | "busy" | "done" | "fail"; root?: MkvNode; err?: string }>(() => (kept?.tree ? { s: "done", root: kept.tree } : { s: "idle" }));
+  const [st, setSt] = useState<{ s: "idle" | "busy" | "done" | "fail"; root?: MkvNode; err?: string }>(() =>
+    kept?.tree ? { s: "done", root: kept.tree } : { s: "idle" },
+  );
   const [open, setOpenS] = useState<Set<string>>(() => new Set(kept?.open ?? []));
-  const setOpen = (f: Set<string> | ((o: Set<string>) => Set<string>)) => setOpenS((o) => { const n = typeof f === "function" ? f(o) : f; miPut(path, { open: [...n] }); return n; });
+  const setOpen = (f: Set<string> | ((o: Set<string>) => Set<string>)) =>
+    setOpenS((o) => {
+      const n = typeof f === "function" ? f(o) : f;
+      miPut(path, { open: [...n] });
+      return n;
+    });
   const load = () => {
     setSt({ s: "busy" });
-    infoApi.mkvTree(path).then((root) => {
-      const o = new Set<string>(["r"]);
-      const walk = (n: MkvNode, p: string) => n.kids.forEach((k, i) => { if (OPEN0.has(k.name)) { o.add(`${p}/${i}`); walk(k, `${p}/${i}`); } });
-      walk(root, "r");
-      miPut(path, { tree: root });
-      setOpen(o); setSt({ s: "done", root });
-    }, (e) => setSt({ s: "fail", err: String(e) }));
+    infoApi.mkvTree(path).then(
+      (root) => {
+        const o = new Set<string>(["r"]);
+        const walk = (n: MkvNode, p: string) =>
+          n.kids.forEach((k, i) => {
+            if (OPEN0.has(k.name)) {
+              o.add(`${p}/${i}`);
+              walk(k, `${p}/${i}`);
+            }
+          });
+        walk(root, "r");
+        miPut(path, { tree: root });
+        setOpen(o);
+        setSt({ s: "done", root });
+      },
+      (e) => setSt({ s: "fail", err: String(e) }),
+    );
   };
-  const toggle = (p: string) => setOpen((o) => { const n = new Set(o); if (n.has(p)) n.delete(p); else n.add(p); return n; });
+  const toggle = (p: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(p)) n.delete(p);
+      else n.add(p);
+      return n;
+    });
   const all = (on: boolean) => {
     if (!st.root) return;
     const o = new Set<string>(["r"]);
-    if (on) { const walk = (n: MkvNode, p: string) => n.kids.forEach((k, i) => { if (k.kids.length) { o.add(`${p}/${i}`); walk(k, `${p}/${i}`); } }); walk(st.root, "r"); }
+    if (on) {
+      const walk = (n: MkvNode, p: string) =>
+        n.kids.forEach((k, i) => {
+          if (k.kids.length) {
+            o.add(`${p}/${i}`);
+            walk(k, `${p}/${i}`);
+          }
+        });
+      walk(st.root, "r");
+    }
     setOpen(o);
   };
   return (
     <div className="card" data-mkvtree>
-      <h3 style={{ justifyContent: "space-between" }}><span>โครงสร้างไฟล์ MKV <InfoTip title="โครงสร้างไฟล์ MKV" tip={TREE_TIP} noAbbr /></span>
-        {st.s === "done" && <span className="minirow" style={{ margin: 0 }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => all(true)} data-mkt-all>กางทั้งหมด</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => all(false)} data-mkt-none>พับทั้งหมด</button></span>}</h3>
-      {st.s === "idle" && <div className="minirow" style={{ marginTop: 0, alignItems: "center" }}>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={load} data-mkvtree-load>อ่านโครงสร้าง</button>
-        <span className="small"><Phr>ดูชั้นข้อมูลข้างในไฟล์แบบโปรแกรม mkvinfo ทั้งหัวไฟล์ แทร็ก Chapter แท็ก และสารบัญกระโดด โปรแกรมอ่านอย่างเดียว</Phr></span></div>}
-      {st.s === "busy" && <div aria-busy="true" data-mkvtree-busy>{Array.from({ length: 8 }, (_, i) => <Skel key={i} w={`${30 + ((i * 29) % 45)}%`} h={12} style={{ margin: "8px 0", marginLeft: (i % 3) * 18 }} />)}</div>}
-      {st.s === "fail" && <div className="stat bad" data-mkvtree-err><CardIcon kind="bad" /><div><b>อ่านโครงสร้างไม่ได้</b><Phr>{st.err ?? ""}</Phr></div></div>}
-      {st.s === "done" && st.root && <div className="mkt" data-mkvtree-root>{st.root.kids.map((k, i) => <Row key={i} n={k} depth={0} path={`r/${i}`} open={open} toggle={toggle} />)}</div>}
+      <h3 style={{ justifyContent: "space-between" }}>
+        <span>
+          โครงสร้างไฟล์ MKV <InfoTip title="โครงสร้างไฟล์ MKV" tip={TREE_TIP} noAbbr />
+        </span>
+        {st.s === "done" && (
+          <span className="minirow" style={{ margin: 0 }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => all(true)} data-mkt-all>
+              กางทั้งหมด
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => all(false)} data-mkt-none>
+              พับทั้งหมด
+            </button>
+          </span>
+        )}
+      </h3>
+      {st.s === "idle" && (
+        <div className="minirow" style={{ marginTop: 0, alignItems: "center" }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={load} data-mkvtree-load>
+            อ่านโครงสร้าง
+          </button>
+          <span className="small">
+            <Phr>ดูชั้นข้อมูลข้างในไฟล์แบบโปรแกรม mkvinfo ทั้งหัวไฟล์ แทร็ก Chapter แท็ก และสารบัญกระโดด โปรแกรมอ่านอย่างเดียว</Phr>
+          </span>
+        </div>
+      )}
+      {st.s === "busy" && (
+        <div aria-busy="true" data-mkvtree-busy>
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skel key={i} w={`${30 + ((i * 29) % 45)}%`} h={12} style={{ margin: "8px 0", marginLeft: (i % 3) * 18 }} />
+          ))}
+        </div>
+      )}
+      {st.s === "fail" && (
+        <div className="stat bad" data-mkvtree-err>
+          <CardIcon kind="bad" />
+          <div>
+            <b>อ่านโครงสร้างไม่ได้</b>
+            <Phr>{st.err ?? ""}</Phr>
+          </div>
+        </div>
+      )}
+      {st.s === "done" && st.root && (
+        <div className="mkt" data-mkvtree-root>
+          {st.root.kids.map((k, i) => (
+            <Row key={i} n={k} depth={0} path={`r/${i}`} open={open} toggle={toggle} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

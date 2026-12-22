@@ -5,7 +5,16 @@ import type { Movie } from "../../lib/api";
 import { thumbUrl } from "../../lib/api";
 import { useLongName } from "../../lib/longName";
 import { Hl, SIZES } from "./common";
-import { BookCard, ShelfRows, SkelBook, perRowOf, useBookShared, useShelfWidth, type BookProps, type GridProps } from "./bookParts";
+import {
+  BookCard,
+  ShelfRows,
+  SkelBook,
+  perRowOf,
+  useBookShared,
+  useShelfWidth,
+  type BookProps,
+  type GridProps,
+} from "./bookParts";
 
 /* ---------- ชั้นไม้ ---------- */
 /** ปกที่ชั้นวางใช้ตามที่เลือก ปกตั้งหรือปกนอน · เรื่องที่มีแบบเดียวขึ้นแบบนั้นเสมอ
@@ -21,14 +30,17 @@ export function withCover(m: Movie, orient: "tall" | "wide"): Movie {
   }
   if (!m.thumb2) return { ...m, fileCover, shownLink: null };
   const want = (a: number) => (orient === "wide" ? a >= 1 : a < 1);
-  const a1 = m.coverAspect ?? 0, a2 = m.cover2Aspect ?? 0;
-  return want(a1) || !want(a2) ? { ...m, fileCover, shownLink: null } : { ...m, fileCover, shownLink: null, thumb: m.thumb2, coverAspect: a2 };
+  const a1 = m.coverAspect ?? 0,
+    a2 = m.cover2Aspect ?? 0;
+  return want(a1) || !want(a2)
+    ? { ...m, fileCover, shownLink: null }
+    : { ...m, fileCover, shownLink: null, thumb: m.thumb2, coverAspect: a2 };
 }
 
 /** กว้างของเล่มบนชั้น · ปกแนวนอน (กว้างหารสูงตั้งแต่ 1) สูงเท่าเล่มอื่น กว้างตามสัดส่วนไม่เกิน 16:9 · ปกตั้งทุกใบช่อง 2 : 3
     (พี่กัน 7 พ.ย. 2569 *"ถ้าเราเอาโปสเตอร์แบบเเนวนอนมา มันก็จะเเสดงเป็เเเนวนอนด้วยนะ"*) */
 function bookWidth(m: Movie | null, bw: number) {
-  const a = m?.thumb ? m.coverAspect ?? 0 : 0;
+  const a = m?.thumb ? (m.coverAspect ?? 0) : 0;
   return a >= 1 ? bw * 1.5 * Math.min(a, 16 / 9) : bw;
 }
 
@@ -38,10 +50,19 @@ const isWide = (m: Movie) => thumbUrl(m.thumb) != null && (m.coverAspect ?? 0) >
 /** แบ่งแถวตามความกว้างจริงของแต่ละเล่ม (เดิมแบ่งจำนวนเท่ากันทุกแถว เพราะทุกเล่มกว้างเท่ากัน) */
 function packRows(items: (Movie | null)[], avail: number, bw: number, gap: number) {
   const rows: (Movie | null)[][] = [];
-  let cur: (Movie | null)[] = [], used = 0;
+  let cur: (Movie | null)[] = [],
+    used = 0;
   for (const it of items) {
-    const w = bookWidth(it, bw), need = cur.length ? used + gap + w : w;
-    if (cur.length && need > avail) { rows.push(cur); cur = [it]; used = w; } else { cur.push(it); used = need; }
+    const w = bookWidth(it, bw),
+      need = cur.length ? used + gap + w : w;
+    if (cur.length && need > avail) {
+      rows.push(cur);
+      cur = [it];
+      used = w;
+    } else {
+      cur.push(it);
+      used = need;
+    }
   }
   if (cur.length) rows.push(cur);
   return rows;
@@ -60,14 +81,36 @@ export function ShelfGrid(p: GridProps) {
   let bw = Math.max(base, (w - (perRow - 1) * gap) / perRow);
   let rows = packRows(items, w, bw, gap);
   if (rows.length > 1) {
-    const room = w - (rows[0].length - 1) * gap, used = rows[0].reduce((n, m) => n + bookWidth(m, bw), 0);
-    if (used > 0 && room / used > 1.002) { bw = bw * (room / used); rows = packRows(items, w, bw, gap); }
+    const room = w - (rows[0].length - 1) * gap,
+      used = rows[0].reduce((n, m) => n + bookWidth(m, bw), 0);
+    if (used > 0 && room / used > 1.002) {
+      bw = bw * (room / used);
+      rows = packRows(items, w, bw, gap);
+    }
   }
   return (
     <div ref={ref} className={"size-" + p.size} data-shelf style={{ "--bw": `${bw}px` } as React.CSSProperties}>
-      <ShelfRows root={ref} rows={rows} selId={p.selId} rowH={bw * 1.5 + 96} draw={(m, j) => m
-            ? <Book key={m.id} m={m} width={isWide(m) ? bookWidth(m, bw) : 0} multi={!!p.multi?.has(m.id)} sel={m.id === p.selId} {...shared} />
-            : <SkelBook key={"skel" + j} size={p.size} i={j} />} />
+      <ShelfRows
+        root={ref}
+        rows={rows}
+        per={rows[0]?.length ?? 1}
+        selId={p.selId}
+        rowH={bw * 1.5 + 96}
+        draw={(m, j) =>
+          m ? (
+            <Book
+              key={m.id}
+              m={m}
+              width={isWide(m) ? bookWidth(m, bw) : 0}
+              multi={!!p.multi?.has(m.id)}
+              sel={m.id === p.selId}
+              {...shared}
+            />
+          ) : (
+            <SkelBook key={"skel" + j} size={p.size} i={j} />
+          )
+        }
+      />
     </div>
   );
 }
@@ -79,6 +122,27 @@ const Book = memo(function Book(p: BookProps & { width: number }) {
   const ym = ln === "year" ? m.name.match(/^(.*?)\s*(\(\d{4}\))$/) : null;
   const wide = isWide(m);
   // เนื้อชื่ออยู่ในกล่องลูก bn1-run ชื่อวิ่งด้วย transform ของกล่องลูก จอวาดแน่นอน เดิมวิ่งด้วย text-indent ค่าเปลี่ยนแต่จอไม่วาด ชื่อค้าง (BUGS ข้อ 257.6)
-  return <BookCard {...p} wide={wide} width={wide ? p.width : undefined}
-    name={<div className="bn1"><span className="bn1-run">{ym ? <><span className="bn1-t"><Hl text={ym[1]} used={p.used} /></span><span className="bn1-y">{ym[2]}</span></> : <Hl text={m.name} used={p.used} />}</span></div>} />;
+  return (
+    <BookCard
+      {...p}
+      wide={wide}
+      width={wide ? p.width : undefined}
+      name={
+        <div className="bn1">
+          <span className="bn1-run">
+            {ym ? (
+              <>
+                <span className="bn1-t">
+                  <Hl text={ym[1]} used={p.used} />
+                </span>
+                <span className="bn1-y">{ym[2]}</span>
+              </>
+            ) : (
+              <Hl text={m.name} used={p.used} />
+            )}
+          </span>
+        </div>
+      }
+    />
+  );
 });

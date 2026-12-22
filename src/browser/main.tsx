@@ -9,10 +9,12 @@ import "../styles/app.css";
 import "../styles/browserbar.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { applyJaFont } from "../lib/jaFont";
 import { applySavedTone } from "../lib/tones";
 import BrowserBar from "./BrowserBar";
 
 applySavedTone();
+applyJaFont();
 const root = document.getElementById("root");
 if (root)
   createRoot(root).render(

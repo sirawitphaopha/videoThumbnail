@@ -1,45 +1,20 @@
 /* การ์ดโทนสี ชั้นวาง โปรแกรมเล่น เครื่องมือเบื้องหลัง และบันทึกการใช้งาน
    แยกจาก SettingsPage.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 8) เนื้อโค้ดยกมาทั้งก้อน */
-import SecCard from "./SecCard";
-import { IconSetPick, NameFontPick } from "./LookPicks";
-import LogViewer from "./LogViewer";
-import { logApi } from "../../lib/api";
-import {
-  IcCoverL,
-  IcCoverM,
-  IcCoverS,
-  IcTall,
-  IcWide,
-  IcFolder,
-  IcRefresh,
-  IbTick,
-  IcClose,
-  IcPlus,
-} from "../../components/icons";
-import { J, Keep, Phr, Seg, Skel, Switch } from "../../components/ui";
+import { IcCoverL, IcCoverM, IcCoverS, IcTall, IcWide } from "../../components/icons";
+import { J, Phr, Seg, Switch } from "../../components/ui";
 import { setSkelPreview } from "../../lib/skelPreview";
-import ToneCard from "./ToneCard";
 import { DEFAULT_TONE, TONES } from "../../lib/tones";
-import { IcPlayBox, TOOL_ROLE, verOf } from "./data";
+import { IconSetPick } from "./LookPicks";
 import { LongNameRow } from "./rows";
+import SecCard from "./SecCard";
+import SetCardLog from "./SetCardLog";
+import SetCardPlayer from "./SetCardPlayer";
+import SetCardTools from "./SetCardTools";
 import type { SetOpen } from "./setCtx";
+import ToneCard from "./ToneCard";
 
 export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
-  const {
-    addPlayer,
-    checking,
-    icaros,
-    logInfo,
-    players,
-    recheck,
-    removePlayer,
-    sec,
-    set,
-    setIcarosHelp,
-    skel,
-    toast,
-    tools,
-  } = pg;
+  const { sec, set, skel } = pg;
   const settings = pg.settings!;
   return (
     <>
@@ -59,7 +34,6 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
             />
           ))}
         </div>
-        <NameFontPick />
         <IconSetPick />
       </SecCard>
 
@@ -183,261 +157,9 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
         </div>
       </SecCard>
 
-      {/* ---------- เปิดเล่นหนัง ---------- */}
-      {/* พี่กันสั่ง 9 พ.ย. 2569 ค่าตั้งต้นคือ MPC-HC · ดูในเครื่องว่ามีโปรแกรมเล่นตัวไหน · มีปุ่มเปลี่ยนค่าตั้งต้น · มีปุ่มเพิ่มโปรแกรม */}
-      <SecCard id="player" sec={sec}>
-        <h3>เปิดเล่นหนัง</h3>
-        <div className="hint" style={{ margin: "0 0 10px" }}>
-          <Phr>
-            กดปุ่มเปิดเล่นแล้วโปรแกรมจะส่งไฟล์ไปโปรแกรมที่เป็นค่าตั้งต้น ถ้ายังไม่ได้เลือกจะใช้ MPC-HC ถ้าเครื่องไม่มีจะใช้ตัวอื่นที่หาเจอ
-            แล้วจึงใช้โปรแกรมหลักของ Windows
-          </Phr>
-        </div>
-        {players == null ? (
-          [0, 1, 2].map((i) => (
-            <div key={i} className="folder plrow" aria-busy="true">
-              <Skel w={18} h={18} r={4} />
-              <div className="grow">
-                <Skel w="30%" h={13} />
-                <div style={{ height: 6 }} />
-                <Skel w="70%" h={11} />
-              </div>
-              <Skel w={150} h={32} r={9} />
-            </div>
-          ))
-        ) : (
-          <>
-            {players.players.map((p) => (
-              <div
-                key={p.path}
-                className="folder plrow"
-                data-player={p.path}
-                data-player-default={p.isDefault || undefined}
-              >
-                {p.icon ? <img className="plicon" src={p.icon} alt="" /> : <IcPlayBox />}
-                <div className="grow">
-                  <b>{p.name}</b>
-                  <div className="small">{p.path}</div>
-                  {!p.exists && (
-                    <div className="plmiss" data-player-missing>
-                      หาไฟล์ไม่เจอ อาจถูกย้ายหรือถอนไปแล้ว
-                    </div>
-                  )}
-                </div>
-                {p.isDefault ? (
-                  <span className="pldef">
-                    <IbTick size={14} />
-                    ค่าตั้งต้น
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className={"btn btn-sm plset " + (p.exists ? "btn-ghost" : "btn-wait")}
-                    aria-disabled={!p.exists || undefined}
-                    title={p.exists ? undefined : "หาไฟล์ไม่เจอ"}
-                    data-player-set
-                    onClick={() => {
-                      if (p.exists) void set({ playerPath: p.path });
-                    }}
-                  >
-                    ตั้งเป็นค่าตั้งต้น
-                  </button>
-                )}
-                {p.added ? (
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={"เอา " + p.name + " ออกจากรายการ"}
-                    title="เอาออกจากรายการ ไฟล์โปรแกรมไม่ถูกลบ"
-                    data-player-remove
-                    onClick={() => void removePlayer(p.path, p.isDefault)}
-                  >
-                    <IcClose size={14} />
-                  </button>
-                ) : (
-                  <span className="plgap" />
-                )}
-              </div>
-            ))}
-            <div className="folder plrow" data-player="system" data-player-default={players.systemDefault || undefined}>
-              {players.systemIcon ? <img className="plicon" src={players.systemIcon} alt="" /> : <IcPlayBox />}
-              <div className="grow">
-                <b>โปรแกรมหลักของ Windows</b>
-                <div className="small">
-                  <Phr>โปรแกรมที่ Windows ตั้งไว้เปิดไฟล์ชนิดนั้น แต่เปิดตรงนาทีไม่ได้ และส่งเสียงกับซับที่จับคู่ไม่ได้</Phr>
-                </div>
-              </div>
-              {players.systemDefault ? (
-                <span className="pldef">
-                  <IbTick size={14} />
-                  ค่าตั้งต้น
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm plset"
-                  data-player-set
-                  onClick={() => void set({ playerPath: "system" })}
-                >
-                  ตั้งเป็นค่าตั้งต้น
-                </button>
-              )}
-              <span className="plgap" />
-            </div>
-          </>
-        )}
-        <div className="minirow" style={{ marginTop: 12 }}>
-          <button type="button" className="btn btn-ghost" data-player-add onClick={() => void addPlayer()}>
-            <IcPlus size={15} />
-            เพิ่มโปรแกรม
-          </button>
-        </div>
-      </SecCard>
-
-      {/* ---------- เครื่องมือเบื้องหลัง ---------- */}
-      <SecCard id="tools" sec={sec}>
-        <h3>เครื่องมือเบื้องหลัง</h3>
-        {tools == null
-          ? [0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="setrow" aria-busy="true">
-                <Skel w="45%" h={12} />
-                <Skel w={90} h={20} r={10} />
-              </div>
-            ))
-          : tools.map((t) => (
-              <div key={t.name} className="setrow" data-tool={t.name}>
-                <div className="lbl">
-                  {t.name}
-                  {t.ok && verOf(t.version) && (
-                    <span className="setver" data-toolver>
-                      รุ่น {verOf(t.version)}
-                    </span>
-                  )}
-                  <span className="small">
-                    {TOOL_ROLE[t.name] ?? ""}
-                    {t.ok ? "" : ` ${t.version}`}
-                  </span>
-                </div>
-                {t.ok ? <span className="toolok">พร้อมใช้งาน</span> : <span className="toolbad">ไม่พร้อม</span>}
-              </div>
-            ))}
-        <div className="setrow" data-tool="Icaros">
-          <div className="lbl">
-            Icaros
-            <span className="small">
-              <Phr>ให้ Windows โชว์โปสเตอร์เป็นไอคอนไฟล์ ถ้าไม่ลงก็ยังใช้โปรแกรมนี้ได้ครบ</Phr>
-            </span>
-          </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            {icaros == null ? (
-              <Skel w={80} h={20} r={10} />
-            ) : icaros ? (
-              <span className="toolok">ลงแล้ว</span>
-            ) : (
-              <span className="toolwarn">ยังไม่ได้ลง</span>
-            )}
-            {icaros === false && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setIcarosHelp(true)}
-                data-icaroshelp
-              >
-                วิธีลง
-              </button>
-            )}
-          </div>
-        </div>
-        <div className="setrow">
-          <div className="lbl small" style={{ margin: 0 }}>
-            <Phr>ถ้าซ่อนหรือย้ายเครื่องมือ กดตรวจใหม่เพื่อดูสถานะล่าสุด</Phr>
-          </div>
-          <button
-            type="button"
-            className={"btn btn-sm " + (checking ? "btn-wait" : "btn-ghost")}
-            aria-disabled={checking || undefined}
-            onClick={() => {
-              if (!checking) void recheck();
-            }}
-            data-retools
-          >
-            <Keep icon={<IcRefresh size={15} />} all={["กำลังตรวจ", "ตรวจเครื่องมือใหม่"]}>
-              {checking ? "กำลังตรวจ" : "ตรวจเครื่องมือใหม่"}
-            </Keep>
-          </button>
-        </div>
-      </SecCard>
-
-      {/* ---------- บันทึกการใช้งาน (พี่กันเสนอ 12 พ.ย. 2569 "ทำ log ของโปรแกรม ว่าเราทำอะไรในโปรแกรมมั่ง เอาไว้ตรวจทาน") · ไฟล์อยู่ในเครื่อง ไม่ส่งออกเน็ต ---------- */}
-      <SecCard id="log" sec={sec} style={{ paddingBottom: 0 }}>
-        {/* จำนวนที่จดวันนี้อยู่ข้างชื่อหัวข้อ ไม่เป็นแถวของตัวเอง (BUGS ข้อ 335 พี่กันสั่ง "ย้ายอันนี้ไปไว้จุดอื่นกหน่อย มันจะได้ไม่กินที่") */}
-        <h3 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-          <span style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            บันทึกการใช้งาน
-            <span className="small" style={{ fontWeight: 400, whiteSpace: "nowrap" }} data-actlog-count>
-              {logInfo == null ? (
-                <Skel w={90} h={14} r={7} />
-              ) : logInfo === "bad" ? (
-                <span className="toolbad">อ่านบันทึกไม่ได้</span>
-              ) : (
-                <span data-actlog-lines>วันนี้จดไว้ {logInfo.monthLines.toLocaleString("en-US")} รายการ</span>
-              )}
-            </span>
-          </span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() =>
-              logApi.openDir().catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์บันทึกไม่ได้", detail: String(e) }))
-            }
-            data-actlog-open
-          >
-            <IcFolder size={15} />
-            เปิดโฟลเดอร์บันทึก
-          </button>
-        </h3>
-        {/* คำอธิบายสองอันรวมเป็นอันเดียวใต้หัวข้อ (BUGS ข้อ 321 พี่กันสั่ง "เอาคำอธิบายสองอันนี้รวมกัน") · เดิมแยกเป็นคำอธิบายหัวข้อกับคำอธิบายของแถว วันนี้จดไว้ */}
-        <div className="small" style={{ marginBottom: 6 }} data-actlog-what>
-          <Phr>
-            {
-              "โปรแกรมจดทุกอย่างที่ทำในเครื่องนี้ไว้ใช้ย้อนดูว่ากดอะไรไปก่อนเจอปัญหา  แต่ละรายการมีวันเวลา ชนิด ชื่องาน และรายละเอียด ทั้งงานที่เขียน ย้าย หรือลบไฟล์ซึ่งจดค่าที่ส่งไปเต็ม คำสั่งอื่น การกดปุ่ม การเปลี่ยนหน้า และข้อผิดพลาดพร้อมข้อความ  สิ่งที่พิมพ์ในช่องกรอกไม่จด  บันทึกแยกวันละไฟล์ เปิดด้วย Notepad ได้ ไม่ถูกส่งออกไปที่ไหน และเก็บไว้ 12 เดือนล่าสุด"
-            }
-          </Phr>
-        </div>
-        {/* คำอธิบายเป็นตัวเล็กใต้หัวข้อแบบแถวอื่นในหน้าตั้งค่า ไม่ซ่อนใน ⓘ (BUGS ข้อ 95 พี่กันทัก 13 พ.ย. 2569 "ปกติ หน้าตั้งค่า พวกคำอธิบาย มันอยู่ใต้หัวข้อนี่นา") */}
-        {/* กดที่อยู่แล้วเปิดโฟลเดอร์ใน Explorer (BUGS ข้อ 96 พี่กันทัก 13 พ.ย. 2569 "กดไปไม่ได้อ่ะ" · เดิมเป็นตัวหนังสือธรรมดา ต้องไปกดปุ่มที่หัวการ์ด) */}
-        {/* ที่เก็บกับที่อยู่อยู่แถวเดียวกัน ที่อยู่เป็นการ์ดมีไอคอนโฟลเดอร์ (BUGS ข้อ 337 พี่กันสั่ง "ที่เก็บ เเล้วต่อด้วย path เเละใส่เป็นการ์ด ... คือทำให้มันเหลือ 1 เเถว") */}
-        {/* ระยะบนกับล่างเท่ากัน 10 จุด เส้นคั่นถึงการ์ด (ขอบ 1 + 9) กับการ์ดถึงแถบเครื่องมือ (BUGS ข้อ 339 "ระยะห่างบนล่างต้องเท่ากัน" เดิม 14 กับ 8) */}
-        <div
-          className="setrow"
-          style={{ paddingTop: 9, paddingBottom: 10, justifyContent: "flex-start", gap: 12 }}
-          data-actlog-where
-        >
-          <div className="lbl" style={{ flex: "none" }}>
-            ที่เก็บ
-          </div>
-          {logInfo && logInfo !== "bad" ? (
-            <button
-              type="button"
-              className="pathcard"
-              title="กดเพื่อเปิดโฟลเดอร์นี้"
-              onClick={() =>
-                logApi.openDir().catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์บันทึกไม่ได้", detail: String(e) }))
-              }
-              data-actlog-dir
-            >
-              <IcFolder size={14} />
-              {logInfo.dir}
-            </button>
-          ) : (
-            <span className="small" data-actlog-dir>
-              —
-            </span>
-          )}
-        </div>
-        {/* ดูบันทึกในโปรแกรม แบ่งตามวัน (BUGS ข้อ 241.7) */}
-        {sec === "log" && <LogViewer toast={toast} />}
-      </SecCard>
+      <SetCardPlayer pg={pg} />
+      <SetCardTools pg={pg} />
+      <SetCardLog pg={pg} />
     </>
   );
 }

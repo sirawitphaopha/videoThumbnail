@@ -139,3 +139,43 @@
 .nm-eggs > .nm-part:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
+/* การ์ดเลือกฟอนต์อักษรญี่ปุ่น ตัวอย่างสามขนาด ชื่อคน อักษรญี่ปุ่น ชื่อเรื่อง (BUGS ข้อ 1034) */
+[data-mainfont] + [data-jafont],
+[data-jafont] + [data-namefont] {
+  margin-top: 18px;
+}
+.jfsample {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--txt);
+  white-space: nowrap;
+}
+.jfname {
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--accent-ink);
+}
+.jfkana {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.jftitle {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+/* การ์ดฟอนต์ชื่อโปรแกรม ตัวอักษรกับตัวเลข และประโยค (BUGS ข้อ 1034.2) */
+.nfabc {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.nfabc:last-child {
+  margin-bottom: 4px;
+}
+/* การ์ดโชว์อย่างเดียว กดไม่ได้ */
+.nfcard.nfshow {
+  cursor: default;
+}

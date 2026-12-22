@@ -54,6 +54,7 @@ const sites = [
   rd(J + "fetch_html.rs"),
   rd(J + "fetch_javbus.rs"),
   rd(J + "fetch_javlibrary.rs"),
+  rd(J + "fetch_mgstage.rs"), // แยกจาก fetch_html.rs
 ].join("\n");
 check(
   "ข้อ 70 ตัวอ่าน r18.dev FANZA JavDB MGStage JavBus JavLibrary อ่านความยาว คะแนน เรื่องย่อ รูปนักแสดง",
@@ -72,9 +73,12 @@ check(
   ].every((x) => sites.includes(x)),
 );
 // หน้าต่างแก้ข้อมูลแยกไฟล์แล้ว (BUGS ข้อ 856)
-const parts = ["JavParts.tsx", "JavEditFields.tsx", "useJavEdit.ts"].map((f) => rd("src/pages/shelf/" + f)).join("\n");
+const parts = ["JavParts.tsx", "JavEditFields.tsx", "useJavEdit.ts", "JavInfoHead.tsx"]
+  .map((f) => rd("src/pages/shelf/" + f))
+  .join("\n");
 // แถบกรองย้ายไป JavFilterBar.tsx (BUGS ข้อ 584.143)
-const bar = rd("src/pages/shelf/JavFilterBar.tsx");
+// ตัวเลือกกับการนับอยู่ useJavFilterOpts.ts (BUGS ข้อ 1012.1)
+const bar = rd("src/pages/shelf/JavFilterBar.tsx") + rd("src/pages/shelf/useJavFilterOpts.ts");
 check(
   "ข้อ 70 หน้าต่างแก้ข้อมูลมีช่องความยาว คะแนน เรื่องย่อ และบันทึกแล้วข้อมูลเดิมไม่หาย",
   parts.includes("data-jav-nfo-fields") &&
@@ -84,14 +88,14 @@ check(
 
 // ข้อ 71 คุกกี้ Cloudflare
 const ck = rd(J + "webcookie.rs"),
-  br = rd(J + "browser.rs"),
+  br = rd(J + "browser.rs") + rd(J + "browser_tab.rs"), // แท็บแยกไป browser_tab.rs
   fe = rd(J + "fetch.rs"),
   fs_ = rd(J + "fetch_sources.rs"),
   fnet = rd(J + "fetch_net.rs"),
   wv = rd(J + "webview.rs");
 check(
   "ข้อ 71 หน้าโหลดเสร็จ จดคุกกี้ของเว็บบนงาน async และแท็บใช้ User-Agent เดียวกับ curl",
-  br.includes("super::webcookie::capture(&a_load, wv.clone(), p.url().clone())") &&
+  has(br, "super::webcookie::capture(&a_load, wv.clone(), p.url().clone())") &&
     br.includes(".user_agent(super::fetch::BROWSER_UA)") &&
     ck.includes("tauri::async_runtime::spawn_blocking(move ||"),
 );
@@ -105,7 +109,7 @@ check(
 check(
   "ข้อ 71 ปุ่มล้างคุกกี้หน้าต่างเว็บลบคุกกี้ที่จดด้วย และหน้าตั้งค่าบอกเว็บที่ผ่านด่านแล้ว",
   wv.includes("super::webcookie::delete_file(&app);") &&
-    rd("src/pages/settings/SetAdult.tsx").includes("data-jav-cf-sites") &&
+    rd("src/pages/settings/SetAdultStore.tsx").includes("data-jav-cf-sites") &&
     reg("jav_web_cookie_sites"),
 );
 
@@ -187,7 +191,7 @@ check(
 check(
   "ข้อ 74 ใบหน้าเรียกเฉพาะรูปที่ไม่มีสัน (ช้ากว่าวิธีอื่น) ในตัวช่วยหน้าครอปละเอียด (BUGS ข้อ 787)",
   /if look\.kind == Kind::Spine \{\s*None\s*\} else/.test(rd(J + "jacket.rs")) &&
-    rd(J + "jacket.rs").includes("super::face::center_of(&app, &img, &proxy)") &&
+    has(rd(J + "jacket.rs"), "super::face::center_of(app, &img, &proxy)") &&
     !ac.includes("face::"),
 );
 check(
@@ -199,7 +203,7 @@ check(
 const bb = rd(J + "browser_block.rs");
 check(
   "ข้อ 76 ล็อกโดเมนจดลิงก์ที่ถูกกันให้แถบบน ทั้งพาไปหน้าอื่นและขอเปิดหน้าต่างใหม่",
-  br.includes(".on_navigation(move |u| super::browser_block::check(&a_nav, u, &l_nav, false))") &&
+  has(br, ".on_navigation(move |u| super::browser_block::check(&a_nav, u, &l_nav, false))") &&
     br.includes("super::browser_block::check(&a_new, &u, &l_new, true)") &&
     !br.includes(".on_navigation(nav_ok)"),
 );

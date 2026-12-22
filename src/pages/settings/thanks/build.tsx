@@ -1,6 +1,7 @@
 /* หน้าขอบคุณ ห้องสมุดที่ใช้สร้างโปรแกรม ฟอนต์ ไอคอน และชุดเทคโนโลยี (แยกจาก settings/data.tsx BUGS ข้อ 726)
    เลขรุ่นต้องตรงกับที่ใช้จริง ตัวเช็ก scripts/check-thanks-versions.mjs */
 import { IbCrop, IbTable, IcDash, IcPalette, IcSettings, IcShelf } from "../../../components/icons";
+import { FONT_ROWS } from "./fonts";
 import type { ThanksGroup } from "./types";
 
 export const BUILD: ThanksGroup[] = [
@@ -92,41 +93,7 @@ export const BUILD: ThanksGroup[] = [
         url: "crates.io",
         file: "THIRD-PARTY-Rust.txt",
       },
-      {
-        icon: <b>ก</b>,
-        name: "ฟอนต์ Sarabun",
-        what: "ตัวหนังสือทั้งโปรแกรม ออกแบบโดย Cadson Demak ใช้ชุดจาก Fontsource",
-        tag: "OFL",
-        url: "fonts.google.com/specimen/Sarabun",
-      },
-      {
-        icon: <b style={{ fontFamily: "'Fraunces Variable'", fontVariationSettings: "'SOFT' 100, 'WONK' 1" }}>M</b>,
-        name: "ฟอนต์ Fraunces",
-        what: "ฟอนต์ชื่อโปรแกรมตั้งต้น ออกแบบโดย Undercase Type ใช้ชุดจาก Fontsource",
-        tag: "OFL",
-        url: "fonts.google.com/specimen/Fraunces",
-      },
-      {
-        icon: <b style={{ fontFamily: "Gloock", fontWeight: 400 }}>M</b>,
-        name: "ฟอนต์ Gloock",
-        what: "ฟอนต์ชื่อที่เลือกได้ ออกแบบโดย Duarte Pires ใช้ชุดจาก Fontsource",
-        tag: "OFL",
-        url: "fonts.google.com/specimen/Gloock",
-      },
-      {
-        icon: <b style={{ fontFamily: "'DM Serif Display'", fontWeight: 400 }}>M</b>,
-        name: "ฟอนต์ DM Serif Display",
-        what: "ฟอนต์ชื่อที่เลือกได้ ออกแบบโดย Colophon\u00A0Foundry ใช้ชุดจาก Fontsource",
-        tag: "OFL",
-        url: "fonts.google.com/specimen/DM+Serif+Display",
-      },
-      {
-        icon: <b className="f-roboto">R</b>,
-        name: "ฟอนต์ Roboto",
-        what: "ฟอนต์ของรหัสหนังทุกจุด เลือกเป็นฟอนต์ชื่อได้\nออกแบบโดย Christian Robertson",
-        tag: "OFL",
-        url: "fonts.google.com/specimen/Roboto",
-      },
+      ...FONT_ROWS,
       // ไอคอนทั้งโปรแกรมตั้งต้น (BUGS ข้อ 608) · ลิงก์ต้องอยู่ใน THANK_LINKS ของ latest.rs · สัญญาอยู่ tools/licenses/Lucide-ISC.txt
       {
         icon: <IcPalette />,

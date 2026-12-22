@@ -110,6 +110,10 @@ const press = (find, ms = 600) =>
         const s = n.closest("[data-pageslot]");
         return !s || s.style.display !== "none";
       };
+      const onScreen = (n) => {
+        const r = n.getBoundingClientRect();
+        return r.bottom > 0 && r.top < innerHeight;
+      };
       const mo = new MutationObserver((l) => {
         for (const m of l)
           if (shown && live(m.target))
@@ -118,6 +122,7 @@ const press = (find, ms = 600) =>
               Math.round(performance.now() - t0),
               m.oldValue,
               m.target.getAttribute(m.attributeName),
+              onScreen(m.target),
             ]);
       });
       mo.observe(document.body, {
@@ -139,7 +144,8 @@ const press = (find, ms = 600) =>
       await new Promise((r) => setTimeout(r, ms));
       mo.disconnect();
       return {
-        สี: L.filter(([a, , o, n]) => a !== "data-ov" && o !== n).length,
+        // การ์ดที่เตรียมไว้ใต้จอได้สีหลังขึ้นจอได้ ไม่มีใครเห็น นับเฉพาะชิ้นที่อยู่บนจอ (BUGS ข้อ 1012.3)
+        สี: L.filter(([a, , o, n, on]) => a !== "data-ov" && o !== n && on).length,
         ป้าย: Math.max(0, ...L.filter(([a]) => a === "data-ov").map(([, t]) => Math.round(t - at))),
         จำนวนป้าย: L.filter(([a]) => a === "data-ov").length,
       };
@@ -274,19 +280,16 @@ const navTo = (n) =>
 // ④ บันทึกค่าตั้งหนึ่งช่อง
 {
   const r = await p.evaluate(async () => {
-    const read = () => {
+    // React เก็บสองกิ่งสลับกัน ชิ้นบนจอชี้ไปกิ่งเก่าก็ได้ ขึ้นไปถึงรากแล้วไล่ลงจากกิ่งที่ใช้อยู่ (BUGS ข้อ 997)
+    const now = () => {
       const e = document.querySelector("[data-navlist]");
       let f = e[Object.keys(e).find((k) => k.startsWith("__reactFiber$"))];
-      for (; f; f = f.return) {
+      while (f.return) f = f.return;
+      for (f = f.stateNode.current; f; f = f.child) {
         const v = f.memoizedProps?.value;
         if (v?.settings && v?.update) return v;
       }
       return null;
-    };
-    // ชิ้นบนจอถือกิ่งเก่าหรือใหม่ก็ได้ อ่านจากกิ่งที่ใช้อยู่
-    const now = () => {
-      const v = read();
-      return v;
     };
     const v = now(),
       old = v.settings,

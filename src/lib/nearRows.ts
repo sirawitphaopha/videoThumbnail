@@ -6,7 +6,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState, type Ref
 import { flushSync } from "react-dom";
 
 /** กล่องเลื่อนตัวแรกที่ครอบอยู่ */
-const scrollerOf = (el: HTMLElement): HTMLElement | null => {
+export const scrollerOf = (el: HTMLElement): HTMLElement | null => {
   for (let p = el.parentElement; p; p = p.parentElement)
     if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
   return null;
@@ -50,14 +50,25 @@ function spanOf(rows: ArrayLike<Element>, sc: HTMLElement, pad: number): Range {
   const b = sc.getBoundingClientRect();
   return [firstBelow(rows, b.top - pad), Math.min(rows.length, firstBelow(rows, b.bottom + pad) + 1)];
 }
-/** ช่วงแถวที่ต้องวาด [จาก, ถึง) · rows คืนกล่องแถวทั้งหมดตามลำดับ · first จำนวนแถวที่วาดรอบแรกก่อนรู้ขนาดจริง */
+/** ช่วงแถวที่ต้องวาด [จาก, ถึง) · rows คืนกล่องแถวทั้งหมดตามลำดับ · first จำนวนแถวที่วาดรอบแรกก่อนรู้ขนาดจริง
+    per จำนวนชิ้นต่อแถว เปลี่ยนแล้วเลขแถวหมายถึงคนละชิ้น แปลงช่วงเดิมให้ครอบชิ้นเดิม ไม่งั้นอยู่กลางรายการแล้วของที่เห็นอยู่ถูกทิ้งแล้วสร้างใหม่ (BUGS ข้อ 1012.3) */
 export function useNearRows(
   root: RefObject<HTMLElement | null>,
   count: number,
   first: number,
   rows: (root: HTMLElement) => ArrayLike<Element>,
+  per = 1,
 ): Range {
-  const [range, setRange] = useState<Range>([0, first]);
+  const [kept, setRange] = useState<Range>([0, first]);
+  const [was, setWas] = useState({ per, count });
+  let range = kept;
+  if (was.per !== per) {
+    // แถวไม่เต็มก็มี (หัวข้อวันคั่น) เทียบจากจำนวนแถวทั้งหมดก่อนกับหลัง
+    const k = count / Math.max(1, was.count);
+    range = [Math.floor(kept[0] * k), Math.ceil(kept[1] * k)];
+    setRange(range);
+  }
+  if (was.per !== per || was.count !== count) setWas({ per, count });
   const now = useRef<Range>(range),
     box = useRef<HTMLElement | null>(null),
     grow = useRef(0);
@@ -91,7 +102,7 @@ export function useNearRows(
       grow.current = 0;
       const l = root.current && rows(root.current);
       if (l?.length && sc.clientHeight && root.current!.getClientRects().length) {
-        const r = spanOf(l, sc, sc.clientHeight * 0.9);
+        const r = spanOf(l, sc, sc.clientHeight * 0.6);
         startTransition(() => put(r));
       }
     });

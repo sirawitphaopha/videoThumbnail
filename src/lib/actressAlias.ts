@@ -19,11 +19,18 @@ let idx: { root: Map<string, string>; canon: Map<string, Actress>; members: Map<
 
 // ตัวสะกดอักษรโรมันบนจอ เฮปเบิร์นตั้งต้น · คุนเรใช้ช่อง kunrei ที่ Rust เติมให้ (BUGS ข้อ 520)
 let romajiStyle: "hepburn" | "kunrei" = "hepburn";
+// นับทุกครั้งที่กติกาชื่อเปลี่ยน (ค่าตั้งหรือประวัติ) ที่ที่จำผลไว้ใช้ซ้ำเทียบเลขนี้ · ข้อมูลเรื่องเปลี่ยนไม่นับ คนใช้ถือข้อมูลเรื่องอยู่แล้ว (BUGS ข้อ 1012.1)
+let rules = 0;
+export const aliasRules = () => rules;
 // ไม่มีค่าตั้ง ใช้ชิ้นเดิมทุกครั้ง ไม่งั้นเทียบแล้วต่างทุกครั้งที่เรียก (BUGS ข้อ 713)
 const NONE_LIST: string[] = [],
   NONE_MAP: Record<string, string[]> = {};
 export function setRomajiStyle(s: "hepburn" | "kunrei" | undefined) {
-  romajiStyle = s === "kunrei" ? "kunrei" : "hepburn";
+  const next = s === "kunrei" ? "kunrei" : "hepburn";
+  if (next !== romajiStyle) {
+    romajiStyle = next;
+    rules++;
+  }
 }
 /** ชื่ออักษรโรมันตามตัวสะกดที่เลือก · ไม่มีช่องคุนเรใช้เฮปเบิร์น */
 export function romajiOf(a: Actress): string {
@@ -37,6 +44,7 @@ export function setAliasNoMerge(list: string[] | undefined) {
   if (next !== noMerge) {
     noMerge = next;
     idx = null;
+    rules++;
   }
 }
 /** กุญแจไม่สนลำดับคำของชื่ออักษรโรมันสองคำขึ้นไป · ชื่ออื่นคืนค่าว่าง */
@@ -51,6 +59,7 @@ export function setActressAliases(m: Record<string, string[]> | undefined) {
   if (next !== manual) {
     manual = next;
     idx = null;
+    rules++;
   }
 }
 
@@ -66,6 +75,7 @@ export function setAliasProfiles(p: Record<string, ActressProfile>) {
   if (p !== profiles) {
     profiles = p;
     idx = null;
+    rules++;
   }
 }
 

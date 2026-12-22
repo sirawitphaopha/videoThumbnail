@@ -1,0 +1,121 @@
+/* คู่มือ MediaInfo (BUGS ข้อ 1038.2) */
+/* โครงหน้า เส้นตั้งคั่นหมวด เส้นนอนใต้ชื่อหน้า และปุ่มหมวด ใช้ของหน้าตั้งค่า (settings-cards.css graph-layout.css) */
+.wk-nav {
+  width: 236px;
+}
+.wk-list {
+  margin-top: 10px;
+}
+.wk-list small {
+  margin-left: auto;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+}
+.wk-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: var(--accent-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.wk-sec {
+  margin-top: 18px;
+}
+.wk-sec h4 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--accent-ink);
+}
+.wk-i {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 20px;
+  padding: 11px 6px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.6;
+}
+.wk-sec > .small + .wk-i {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+/* แถวไกลจอ จองที่ไว้เท่าความสูงกลางของแถว แถบเลื่อนไม่หด */
+.wk-i[data-far] {
+  height: 72px;
+}
+.wk-i[data-flash] {
+  animation: mi-flash 1.4s ease-out;
+}
+.wk-k {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.wk-now {
+  max-width: 100%;
+  padding: 1px 9px;
+  border-radius: 7px;
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.wk-v {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 2px;
+}
+.wk-v > div {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 14px;
+}
+.wk-v dt {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--accent-ink);
+}
+.wk-v dd {
+  margin: 0;
+}
+.wk code {
+  font-family: var(--mono);
+}
+.wk-none {
+  padding: 24px 0;
+}
+/* ชื่อช่องในหน้าข้อมูลไฟล์กดไปคู่มือได้ หน้าตาเดิม ชี้แล้วขีดเส้นใต้ */
+.mir-k {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mir-k:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* เมนูย่อยในแถบซ้าย เยื้องเข้าใต้เมนูแม่ */
+.sidewrap:not(.mini) .nav.sub {
+  margin-left: 22px;
+  width: calc(100% - 22px);
+  padding-block: min(6px, var(--navp));
+  font-size: 13.5px;
+}

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เลือกฟอนต์ญี่ปุ่น</title>
+<!-- BUGS ข้อ 1029.2 · ฟอนต์แบบ 3 6 7 8 โหลดจาก Google Fonts ใช้ดูเทียบเท่านั้น ยังไม่ได้แนบเข้าโปรแกรม · ชื่อเรื่องในตัวอย่างแต่งขึ้น -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Roboto:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Sans+JP:wght@400;500;700&family=Zen+Old+Mincho:wght@400;500;700&family=Shippori+Mincho:wght@400;500;700&display=block">
+<style>
+:root{--accent:#c8406f;--ink:#b0355f;--deep:#7c2347;--line:#eed9e0;--win:#fdf3f6;--txt:#3b2430;--txt2:#7a5a67;--txt3:#a58793}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf7f8;color:var(--txt);font:15px/1.6 Sarabun,"Noto Sans Thai",Tahoma,sans-serif}
+.page{max-width:2180px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:24px;margin:0 0 4px}
+.lead{margin:0 0 20px;color:var(--txt2)}
+h2{font-size:18px;margin:34px 0 10px}
+.warn{display:none;margin:0 0 16px;padding:10px 14px;border-radius:10px;background:#fdf1da;color:#7a5410}
+.warn.on{display:block}
+.tw{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:1920px}
+th,td{padding:12px 16px;text-align:left;vertical-align:middle;border-top:1px solid var(--line)}
+thead th{border-top:0;font-size:13px;color:var(--txt2);font-weight:600}
+tbody th{width:250px;font-weight:700}
+tbody th small{display:block;font-weight:400;color:var(--txt2);line-height:1.45}
+.pick{display:inline-block;margin-left:6px;padding:0 9px;border-radius:99px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;line-height:20px;vertical-align:2px}
+.pick.new{background:#2f7d55}
+.big{font-size:38px;line-height:1.25;white-space:nowrap}
+.diff{font-size:30px;line-height:1.3;white-space:nowrap}
+.k8{display:grid;grid-template-columns:repeat(8,40px);font-size:34px;line-height:1.3}
+.k15{display:grid;grid-template-columns:repeat(15,40px);font-size:34px;font-weight:500;line-height:1.3}
+.small-ja{font-size:14px;line-height:1.5;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:20px}
+.opt h3{margin:0 0 2px;font-size:16px}
+.opt p{margin:0 0 8px;color:var(--txt2);font-size:14px}
+/* ลอกจากแผงรายละเอียดของโปรแกรม ค่าจาก src/styles/app/jav-shelf.css (javcard-ttl javchip-l1 javchip-l2) กับ jav-actress.css (javact-kanji) */
+.card{width:360px;max-width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--win)}
+.tags{display:flex;gap:6px;margin-bottom:4px;font:700 12px Roboto,sans-serif}
+.tags i{font-style:normal;padding:2px 8px;border-radius:6px;background:#fbe0e9;color:var(--ink)}
+.tags i+i{background:#e3f3ea;color:#2f7d55}
+.date{font-size:12px;color:var(--txt2)}
+.ttl{font-weight:700;font-size:13px;line-height:1.35;margin:4px 0}
+.head{font-size:11.5px;font-weight:600;color:var(--txt3);margin:6px 0 4px}
+.chip{display:flex;border:1px solid var(--ink);border-radius:99px;background:#fff;color:var(--deep);margin-bottom:5px}
+.chip div{flex:1;min-width:0;padding:4px 9px 5px 18px;font-family:Roboto,Sarabun,sans-serif}
+.chip b{display:block;font-size:18px;line-height:1.35}
+.chip span{display:block;font-size:14px;font-weight:500;line-height:1.3;color:var(--txt2)}
+.chip i{width:40px;border-left:1px solid var(--line);display:grid;place-items:center;font-style:normal;color:var(--ink)}
+.list{margin-top:8px;font-size:12.5px;color:var(--txt2)}
+.f-yu .ja{font-family:"Yu Gothic","Yu Gothic",sans-serif}
+.f-zen .ja{font-family:"Zen Kaku Gothic New","Yu Gothic",sans-serif}
+.f-plex .ja{font-family:"IBM Plex Sans JP","Yu Gothic",sans-serif}
+.f-old .ja{font-family:"Zen Old Mincho","Yu Gothic",sans-serif}
+.f-ship .ja{font-family:"Shippori Mincho","Yu Gothic",sans-serif}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>เลือกฟอนต์ญี่ปุ่น</h1>
+<p class="lead">คำเดียวกันทุกแถว ทุกแบบเขียน き เส้นติดกัน ตัดแบบ 4 กับ 5 ออกแล้ว แบบเดิมใช้เลขเดิม แบบใหม่เป็นเลข 7 กับ 8</p>
+<div class="warn" id="w-yu">เครื่องที่เปิดอยู่ไม่มี Yu Gothic แบบ 1 กับแบบ 2 จึงไม่ตรงกับที่เห็นในโปรแกรม ดูสองแบบนี้บนคอมบ้าน</div>
+<div class="warn" id="w-net">โหลดฟอนต์จากเน็ตไม่ครบ แบบที่ขึ้นว่าโหลดไม่ได้ยังไม่ใช่ตัวจริง ต่อเน็ตแล้วเปิดหน้านี้ใหม่</div>
+<div class="tw"><table>
+<thead><tr><th>แบบ</th><th>ชื่อนักแสดง ขยายใหญ่</th><th>อักษรญี่ปุ่น 15 เสียง แถวบนฮิรางานะ แถวล่างคาตากานะ</th><th>คันจิดัง 8 ตัว แถวบนชื่อคน แถวล่างชื่อเรื่อง</th><th>คันจิที่จีนกับญี่ปุ่นเขียนต่างกัน</th><th>ชื่อเรื่องกับชื่อคน ตัวเล็ก</th></tr></thead>
+<tbody>
+<tr class="f-now" data-font="now"><th>แบบ 1 แบบที่ใช้อยู่ตอนนี้<small data-cover></small></th><td><div class="ja big" lang="ja">三宮つばき</div></td><td><div class="ja k15" lang="ja"><span>あ</span><span>い</span><span>お</span><span>き</span><span>さ</span><span>そ</span><span>な</span><span>の</span><span>ふ</span><span>む</span><span>め</span><span>や</span><span>ゆ</span><span>り</span><span>を</span></div><div class="ja k15" lang="ja"><span>ア</span><span>イ</span><span>オ</span><span>キ</span><span>サ</span><span>ソ</span><span>ナ</span><span>ノ</span><span>フ</span><span>ム</span><span>メ</span><span>ヤ</span><span>ユ</span><span>リ</span><span>ヲ</span></div></td><td><div class="ja k8" lang="ja" style="font-weight:500"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div><div class="ja k8" style="font-weight:700"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div></td><td><div class="ja diff" style="font-weight:700">直骨誤海化遥角</div></td><td><div class="ja small-ja" style="font-weight:700">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="ja small-ja" lang="ja">青嶋なづき　ミヤビ　髙橋　山﨑</div></td></tr>
+<tr class="f-yu" data-font="yu"><th>แบบ 2 Yu Gothic ทุกจุด<small data-cover></small></th><td><div class="ja big" lang="ja">三宮つばき</div></td><td><div class="ja k15" lang="ja"><span>あ</span><span>い</span><span>お</span><span>き</span><span>さ</span><span>そ</span><span>な</span><span>の</span><span>ふ</span><span>む</span><span>め</span><span>や</span><span>ゆ</span><span>り</span><span>を</span></div><div class="ja k15" lang="ja"><span>ア</span><span>イ</span><span>オ</span><span>キ</span><span>サ</span><span>ソ</span><span>ナ</span><span>ノ</span><span>フ</span><span>ム</span><span>メ</span><span>ヤ</span><span>ユ</span><span>リ</span><span>ヲ</span></div></td><td><div class="ja k8" lang="ja" style="font-weight:500"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div><div class="ja k8" lang="ja" style="font-weight:700"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div></td><td><div class="ja diff" lang="ja" style="font-weight:700">直骨誤海化遥角</div></td><td><div class="ja small-ja" lang="ja" style="font-weight:700">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="ja small-ja" lang="ja">青嶋なづき　ミヤビ　髙橋　山﨑</div></td></tr>
+<tr class="f-zen" data-font="zen"><th>แบบ 3 Zen Kaku Gothic New<span class="pick">แคลร์แนะนำ</span><small data-cover></small></th><td><div class="ja big" lang="ja">三宮つばき</div></td><td><div class="ja k15" lang="ja"><span>あ</span><span>い</span><span>お</span><span>き</span><span>さ</span><span>そ</span><span>な</span><span>の</span><span>ふ</span><span>む</span><span>め</span><span>や</span><span>ゆ</span><span>り</span><span>を</span></div><div class="ja k15" lang="ja"><span>ア</span><span>イ</span><span>オ</span><span>キ</span><span>サ</span><span>ソ</span><span>ナ</span><span>ノ</span><span>フ</span><span>ム</span><span>メ</span><span>ヤ</span><span>ユ</span><span>リ</span><span>ヲ</span></div></td><td><div class="ja k8" lang="ja" style="font-weight:500"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div><div class="ja k8" lang="ja" style="font-weight:700"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div></td><td><div class="ja diff" lang="ja" style="font-weight:700">直骨誤海化遥角</div></td><td><div class="ja small-ja" lang="ja" style="font-weight:700">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="ja small-ja" lang="ja">青嶋なづき　ミヤビ　髙橋　山﨑</div></td></tr>
+<tr class="f-ship" data-font="ship"><th>แบบ 6 Shippori Mincho<small data-cover></small></th><td><div class="ja big" lang="ja">三宮つばき</div></td><td><div class="ja k15" lang="ja"><span>あ</span><span>い</span><span>お</span><span>き</span><span>さ</span><span>そ</span><span>な</span><span>の</span><span>ふ</span><span>む</span><span>め</span><span>や</span><span>ゆ</span><span>り</span><span>を</span></div><div class="ja k15" lang="ja"><span>ア</span><span>イ</span><span>オ</span><span>キ</span><span>サ</span><span>ソ</span><span>ナ</span><span>ノ</span><span>フ</span><span>ム</span><span>メ</span><span>ヤ</span><span>ユ</span><span>リ</span><span>ヲ</span></div></td><td><div class="ja k8" lang="ja" style="font-weight:500"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div><div class="ja k8" lang="ja" style="font-weight:700"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div></td><td><div class="ja diff" lang="ja" style="font-weight:700">直骨誤海化遥角</div></td><td><div class="ja small-ja" lang="ja" style="font-weight:700">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="ja small-ja" lang="ja">青嶋なづき　ミヤビ　髙橋　山﨑</div></td></tr>
+<tr class="f-plex" data-font="plex"><th>แบบ 7 IBM Plex Sans JP<span class="pick new">ใหม่</span><small data-cover></small></th><td><div class="ja big" lang="ja">三宮つばき</div></td><td><div class="ja k15" lang="ja"><span>あ</span><span>い</span><span>お</span><span>き</span><span>さ</span><span>そ</span><span>な</span><span>の</span><span>ふ</span><span>む</span><span>め</span><span>や</span><span>ゆ</span><span>り</span><span>を</span></div><div class="ja k15" lang="ja"><span>ア</span><span>イ</span><span>オ</span><span>キ</span><span>サ</span><span>ソ</span><span>ナ</span><span>ノ</span><span>フ</span><span>ム</span><span>メ</span><span>ヤ</span><span>ユ</span><span>リ</span><span>ヲ</span></div></td><td><div class="ja k8" lang="ja" style="font-weight:500"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div><div class="ja k8" lang="ja" style="font-weight:700"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div></td><td><div class="ja diff" lang="ja" style="font-weight:700">直骨誤海化遥角</div></td><td><div class="ja small-ja" lang="ja" style="font-weight:700">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="ja small-ja" lang="ja">青嶋なづき　ミヤビ　髙橋　山﨑</div></td></tr>
+<tr class="f-old" data-font="old"><th>แบบ 8 Zen Old Mincho<span class="pick new">ใหม่</span><small data-cover></small></th><td><div class="ja big" lang="ja">三宮つばき</div></td><td><div class="ja k15" lang="ja"><span>あ</span><span>い</span><span>お</span><span>き</span><span>さ</span><span>そ</span><span>な</span><span>の</span><span>ふ</span><span>む</span><span>め</span><span>や</span><span>ゆ</span><span>り</span><span>を</span></div><div class="ja k15" lang="ja"><span>ア</span><span>イ</span><span>オ</span><span>キ</span><span>サ</span><span>ソ</span><span>ナ</span><span>ノ</span><span>フ</span><span>ム</span><span>メ</span><span>ヤ</span><span>ユ</span><span>リ</span><span>ヲ</span></div></td><td><div class="ja k8" lang="ja" style="font-weight:500"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div><div class="ja k8" lang="ja" style="font-weight:700"><span>優</span><span>愛</span><span>夢</span><span>桜</span><span>龍</span><span>侍</span><span>響</span><span>麗</span></div></td><td><div class="ja diff" lang="ja" style="font-weight:700">直骨誤海化遥角</div></td><td><div class="ja small-ja" lang="ja" style="font-weight:700">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="ja small-ja" lang="ja">青嶋なづき　ミヤビ　髙橋　山﨑</div></td></tr>
+</tbody></table></div>
+<h2>ในแผงรายละเอียด ขนาดเท่าของจริง</h2>
+<div class="grid">
+<section class="opt f-now"><h3>แบบ 1 แบบที่ใช้อยู่ตอนนี้</h3><p>ชื่อคนได้ Yu Gothic แต่ชื่อเรื่องหลุดไปฟอนต์จีน Microsoft YaHei</p><div class="card"><div class="tags"><i>ABC-123</i><i>FANZA</i></div><div class="date">วางขาย 2021-12-07</div><div class="ttl ja">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="head">นักแสดง 2 คน</div><div class="chip"><div><b>Sannomiya Tsubaki</b><span class="ja" lang="ja">三宮つばき</span></div><i>♡</i></div><div class="chip"><div><b>Aoshima Nazuki</b><span class="ja" lang="ja">青嶋なづき</span></div><i>♡</i></div><div class="list ja" lang="ja">青嶋なづき　三宮つばき</div></div></section>
+<section class="opt f-yu"><h3>แบบ 2 Yu Gothic ทุกจุด</h3><p>ฟอนต์ที่มากับ Windows แก้ชื่อเรื่องให้เป็นญี่ปุ่น ไม่ต้องแนบไฟล์เพิ่ม</p><div class="card"><div class="tags"><i>ABC-123</i><i>FANZA</i></div><div class="date">วางขาย 2021-12-07</div><div class="ttl ja" lang="ja">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="head">นักแสดง 2 คน</div><div class="chip"><div><b>Sannomiya Tsubaki</b><span class="ja" lang="ja">三宮つばき</span></div><i>♡</i></div><div class="chip"><div><b>Aoshima Nazuki</b><span class="ja" lang="ja">青嶋なづき</span></div><i>♡</i></div><div class="list ja" lang="ja">青嶋なづき　三宮つばき</div></div></section>
+<section class="opt f-zen"><h3>แบบ 3 Zen Kaku Gothic New<span class="pick">แคลร์แนะนำ</span></h3><p>เส้นเรียบสะอาด โค้งนุ่มนิด ๆ เข้ากับ Roboto และ Sarabun</p><div class="card"><div class="tags"><i>ABC-123</i><i>FANZA</i></div><div class="date">วางขาย 2021-12-07</div><div class="ttl ja" lang="ja">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="head">นักแสดง 2 คน</div><div class="chip"><div><b>Sannomiya Tsubaki</b><span class="ja" lang="ja">三宮つばき</span></div><i>♡</i></div><div class="chip"><div><b>Aoshima Nazuki</b><span class="ja" lang="ja">青嶋なづき</span></div><i>♡</i></div><div class="list ja" lang="ja">青嶋なづき　三宮つばき</div></div></section>
+<section class="opt f-ship"><h3>แบบ 6 Shippori Mincho</h3><p>มีเชิงแบบหนังสือเล่ม หรูที่สุดในกลุ่ม ตัวเล็กเส้นจะบาง</p><div class="card"><div class="tags"><i>ABC-123</i><i>FANZA</i></div><div class="date">วางขาย 2021-12-07</div><div class="ttl ja" lang="ja">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="head">นักแสดง 2 คน</div><div class="chip"><div><b>Sannomiya Tsubaki</b><span class="ja" lang="ja">三宮つばき</span></div><i>♡</i></div><div class="chip"><div><b>Aoshima Nazuki</b><span class="ja" lang="ja">青嶋なづき</span></div><i>♡</i></div><div class="list ja" lang="ja">青嶋なづき　三宮つばき</div></div></section>
+<section class="opt f-plex"><h3>แบบ 7 IBM Plex Sans JP<span class="pick new">ใหม่</span></h3><p>คมชัด เส้นหนากว่าแบบ 3 ออกแนวเทคนิค เข้ากับ Roboto</p><div class="card"><div class="tags"><i>ABC-123</i><i>FANZA</i></div><div class="date">วางขาย 2021-12-07</div><div class="ttl ja" lang="ja">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="head">นักแสดง 2 คน</div><div class="chip"><div><b>Sannomiya Tsubaki</b><span class="ja" lang="ja">三宮つばき</span></div><i>♡</i></div><div class="chip"><div><b>Aoshima Nazuki</b><span class="ja" lang="ja">青嶋なづき</span></div><i>♡</i></div><div class="list ja" lang="ja">青嶋なづき　三宮つばき</div></div></section>
+<section class="opt f-old"><h3>แบบ 8 Zen Old Mincho<span class="pick new">ใหม่</span></h3><p>มีเชิงและหนาเท่าแบบ 6 แต่หัวเส้นเรียบกว่า ดูเป็นทางการกว่า</p><div class="card"><div class="tags"><i>ABC-123</i><i>FANZA</i></div><div class="date">วางขาย 2021-12-07</div><div class="ttl ja" lang="ja">田舎に単身赴任中の僕と、優しい大家さんの静かな夏</div><div class="head">นักแสดง 2 คน</div><div class="chip"><div><b>Sannomiya Tsubaki</b><span class="ja" lang="ja">三宮つばき</span></div><i>♡</i></div><div class="chip"><div><b>Aoshima Nazuki</b><span class="ja" lang="ja">青嶋なづき</span></div><i>♡</i></div><div class="list ja" lang="ja">青嶋なづき　三宮つばき</div></div></section>
+</div>
+</div>
+<script>
+/* บอกตรง ๆ ว่าฟอนต์ไหนโหลดไม่ขึ้น กันเคาะจากตัวสำรอง */
+const FONTS = { zen: "Zen Kaku Gothic New", ship: "Shippori Mincho", plex: "IBM Plex Sans JP", old: "Zen Old Mincho" };
+/* จำนวนตัวอักษรที่ฟอนต์นี้มี เทียบกับที่ใช้จริงในคลัง วัดบนคอมบ้าน 22 ธ.ค. 2569 */
+const COVER = {"yu": "มีอักษร 1,688 จาก 1,689 ตัวที่ใช้ในคลัง ขาด 传 ซึ่งเป็นจีนตัวย่อ", "zen": "มีอักษร 1,687 จาก 1,689 ตัวที่ใช้ในคลัง ขาด 传 尔 ซึ่งเป็นจีนตัวย่อ", "ship": "มีอักษร 1,688 จาก 1,689 ตัวที่ใช้ในคลัง ขาด 传 ซึ่งเป็นจีนตัวย่อ", "now": "ชื่อเรื่องยืมฟอนต์จีนมาแสดง", "plex": "มีอักษร 1,687 จาก 1,689 ตัวที่ใช้ในคลัง ขาด 传 尔 ซึ่งเป็นจีนตัวย่อ", "old": "มีอักษร 1,687 จาก 1,689 ตัวที่ใช้ในคลัง ขาด 传 尔 ซึ่งเป็นจีนตัวย่อ"};
+(async () => {
+  const cell = (k) => document.querySelector('[data-font="' + k + '"] [data-cover]');
+  for (const [k, t] of Object.entries(COVER)) cell(k).textContent = t;
+  try { await new FontFace("yu-probe", 'local("Yu Gothic Medium"), local("Yu Gothic"), local("YuGothic-Medium"), local("YuGothic-Regular")').load(); }
+  catch { document.getElementById("w-yu").classList.add("on"); }
+  for (const [k, name] of Object.entries(FONTS)) {
+    const got = await document.fonts.load('700 20px "' + name + '"', "三宮直青嶋").catch(() => []);
+    if (!got.length) { cell(k).textContent = "โหลดฟอนต์ไม่ได้ ยังไม่ใช่ตัวจริง"; document.getElementById("w-net").classList.add("on"); }
+  }
+  document.documentElement.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>

@@ -166,6 +166,27 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "fonts.google.com/specimen/Roboto",
         "https://fonts.google.com/specimen/Roboto",
     ),
+    // ฟอนต์อักษรญี่ปุ่น (BUGS ข้อ 1034)
+    (
+        "learn.microsoft.com/typography/font-list/yu-gothic",
+        "https://learn.microsoft.com/typography/font-list/yu-gothic",
+    ),
+    (
+        "fonts.google.com/specimen/Zen+Kaku+Gothic+New",
+        "https://fonts.google.com/specimen/Zen+Kaku+Gothic+New",
+    ),
+    (
+        "fonts.google.com/specimen/IBM+Plex+Sans+JP",
+        "https://fonts.google.com/specimen/IBM+Plex+Sans+JP",
+    ),
+    (
+        "fonts.google.com/specimen/Shippori+Mincho",
+        "https://fonts.google.com/specimen/Shippori+Mincho",
+    ),
+    (
+        "fonts.google.com/specimen/Zen+Old+Mincho",
+        "https://fonts.google.com/specimen/Zen+Old+Mincho",
+    ),
     // ตัวเทสและตัวดูแลโค้ด (BUGS ข้อ 732.1)
     (
         "github.com/rust-lang/rust-clippy",

@@ -58,7 +58,7 @@ const MUST = [
   "src/components/subedit/cmd/SelectDialog.tsx",
   "src/components/subedit/cmd/FindDialog.tsx",
   "src/components/subedit/PropsDialog.tsx",
-  "src/components/Dropdown.tsx",
+  "src/components/dropdown/DdMenu.tsx",
   "src/pages/av/LangPicker.tsx",
   "src/pages/shelf/JavActressAliases.tsx",
   "src/pages/settings/UserDictDialog.tsx",
@@ -73,7 +73,7 @@ const MUST = [
 ];
 const lost = MUST.filter((f) => !/<ThaiInput\b/.test(rd(f)));
 check("ไฟล์ที่เปลี่ยนใน 495.1 ยังใช้ ThaiInput ครบ", lost.length === 0, lost.join(" "));
-const dd = rd("src/components/Dropdown.tsx");
+const dd = rd("src/components/dropdown/DdMenu.tsx");
 check(
   "ช่องค้นในดรอปดาวน์ยังมีป้าย data-ddsearch บนช่องพิมพ์จริง ตัวตรวจอื่นหาเจอ",
   /ThaiInput[^>]*inputProps=\{\{ "data-ddsearch": "" \}\}/.test(dd),
@@ -88,7 +88,7 @@ check(
 const base = rd("src/styles/app/base.css");
 check(
   "ช่องกรอกทุกชนิดรับฟอนต์จากหน้า ไม่ตกไป Arial (ข้อ 494)",
-  /input, textarea, select \{ font-family: inherit; \}/.test(base),
+  /input,\s*textarea,\s*select\s*\{\s*font-family: inherit;/.test(base),
 );
 check("ไม่มีกฎ line-height ของช่องกรอกที่ลองแล้วไม่ได้ผลค้างอยู่ (ข้อ 495)", !/\binput\s*\{[^}]*line-height/.test(base));
 

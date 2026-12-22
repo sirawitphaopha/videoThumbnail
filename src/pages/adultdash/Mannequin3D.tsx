@@ -192,9 +192,15 @@ export default function Mannequin3D({
       }
       raf = requestAnimationFrame(tick);
     };
-    tick();
+    // วาดเฉพาะตอนหุ่นอยู่บนจอ · เดิมไปหน้าอื่นหรือเลื่อนพ้นแล้วยังหมุนและย้ายป้ายทุกเฟรม ชั้นวางช้าตาม (BUGS ข้อ 997)
+    const eye = new IntersectionObserver((seen) => {
+      cancelAnimationFrame(raf);
+      if (seen.at(-1)?.isIntersecting) tick();
+    });
+    eye.observe(el);
     return () => {
       gone = true;
+      eye.disconnect();
       ro.disconnect();
       el.removeEventListener("adash-front", front);
       cancelAnimationFrame(raf);

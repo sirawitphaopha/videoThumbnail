@@ -1,19 +1,37 @@
-/* การ์ดเลือกฟอนต์ชื่อโปรแกรมกับชุดไอคอน ในหัวข้อโทนสี (แยกจาก SetCardsShelf.tsx BUGS ข้อ 862) */
+/* การ์ดเลือกฟอนต์ชื่อโปรแกรม (หัวข้อฟอนต์ BUGS ข้อ 1034) กับชุดไอคอน (หัวข้อโทนสี) (แยกจาก SetCardsShelf.tsx BUGS ข้อ 862) */
 import NameWord from "../../components/NameWord";
+import FontMark from "./FontMark";
 import { Phr } from "../../components/ui";
-import { DEFAULT_NAME_FONT, NAME_FONTS, setNameFont, useNameFont } from "../../lib/nameFont";
+import { DEFAULT_NAME_FONT, NAME_FONTS, setNameFont, useNameFont, type NameFontId } from "../../lib/nameFont";
 import { setIconSet, useIconSet, type IconSet } from "../../lib/iconSet";
 import { Folder, Play, Search, Settings, Trash2 } from "lucide-react";
 import {
   IbPlayClassic,
+  IcShow,
   IbTrashClassic,
   IcFolderClassic,
   IcSearchClassic,
   IcSettingsClassic,
 } from "../../components/icons";
 
+/** ปุ่มเปิดหน้าโชว์ฟอนต์ มุมขวาบนของการ์ด (BUGS ข้อ 1036) */
+export function LookBtn({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm nflook"
+      title={`ดูรายละเอียดของ ${label}`}
+      data-fs-open
+      onClick={onClick}
+    >
+      <IcShow size={14} />
+      ดูฟอนต์
+    </button>
+  );
+}
+
 /** ฟอนต์ชื่อโปรแกรม Fraunces ตั้งต้น เลือกแบบอื่นได้ (BUGS ข้อ 301 862.3) */
-export function NameFontPick() {
+export function NameFontPick({ onShow }: { onShow: (id: NameFontId) => void }) {
   const cur = useNameFont();
   return (
     <div data-namefont>
@@ -23,22 +41,34 @@ export function NameFontPick() {
       </div>
       <div className="nfcards" role="radiogroup" aria-label="ฟอนต์ชื่อโปรแกรม">
         {NAME_FONTS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="radio"
-            aria-checked={cur === f.id}
-            className={"nfcard" + (cur === f.id ? " on" : "")}
-            data-namefont-pick={f.id}
-            onClick={() => setNameFont(f.id)}
-          >
-            <NameWord className="nfword" font={f} text="Medikammer" />
-            <span className="nflabel">
-              <b>{f.label}</b>
-              {f.id === DEFAULT_NAME_FONT && <span className="small">ตั้งต้น</span>}
-            </span>
-            <span className="small">{f.note}</span>
-          </button>
+          <div key={f.id} className="nfbox">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={cur === f.id}
+              className={"nfcard" + (cur === f.id ? " on" : "")}
+              data-namefont-pick={f.id}
+              onClick={() => setNameFont(f.id)}
+            >
+              <span className="jfsample">
+                <NameWord className="nfword" font={f} text="Medikammer" />
+                <NameWord className="nfabc" font={f} text="AaBbCcDdEeFfGg 0123456789" />
+                <NameWord className="nfabc" font={f} text="A Wunderkammer of Films" />
+              </span>
+              <span className="nflabel">
+                <FontMark
+                  ch={f.id === "sarabun" ? "ก" : f.id === "roboto" ? "R" : "M"}
+                  family={f.family}
+                  weight={f.weight}
+                  vars={f.vars}
+                />
+                <b>{f.label}</b>
+                {f.id === DEFAULT_NAME_FONT && <span className="small">ตั้งต้น</span>}
+              </span>
+              <span className="small">{f.note}</span>
+            </button>
+            <LookBtn label={f.label} onClick={() => onShow(f.id)} />
+          </div>
         ))}
       </div>
     </div>

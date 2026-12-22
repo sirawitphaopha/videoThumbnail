@@ -75,7 +75,7 @@ T[143] = async (p, check) => {
     return { pop: v("--z-pop"), confirm: v("--z-confirm"), panel: v("--z-panel"), viewer: v("--z-viewer") };
   });
   const css = await SRC("src/styles/av/panels.css"),
-    dd = await SRC("src/components/Dropdown.tsx");
+    dd = await SRC("src/components/dropdown/DdMenu.tsx");
   check(
     "143 กล่อง ⓘ กับรายการลอยอยู่ชั้นเหนือหน้าต่างซ้อนและป๊อปยืนยัน ใต้ตัวดูรูป",
     r.pop > r.confirm &&

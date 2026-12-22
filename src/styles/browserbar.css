@@ -1,54 +1,335 @@
 /* แถบบนของหน้าต่างเว็บแบบเบราว์เซอร์ (BUGS ข้อ 394.6 · src/browser/BrowserBar.tsx)
    สูงคงที่ 78 จุด แถวแท็บ 34 แถวปุ่ม 43 เส้นล่าง 1 ตรงกับ BAR_H ใน src-tauri/src/app/javmeta/browser.rs หน้าเว็บวางใต้แถบพอดี
    ข้อความผิดพลาดลอยทับมุมขวาของแถวแท็บ ไม่ดันแถบให้สูงขึ้น */
-body:has(.bbar) { background: var(--win2); }
-.bbar { position: relative; box-sizing: border-box; display: flex; flex-direction: column; background: var(--win2); border-bottom: 1px solid var(--line); font-family: Sarabun, sans-serif; overflow: hidden; }
-.bbar-tabs { height: 34px; display: flex; align-items: flex-end; gap: 4px; padding: 0 8px; overflow: hidden; }
-.bbar-tlist { flex: 0 1 auto; min-width: 0; display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-.bbar-tab { flex: 0 1 200px; width: 200px; min-width: 40px; height: 28px; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 12px; border: 1px solid var(--line); border-bottom: 0; border-radius: 9px 9px 0 0; background: transparent; color: var(--txt2); font-size: 12.5px; cursor: pointer; }
-.bbar-tab:hover { background: #faedf1; color: var(--accent-ink); }
-.bbar-tab.on { background: var(--win); color: var(--txt); font-weight: 600; border-color: #ecd3dc; }
-.bbar-tab.loading .bbar-tname { color: var(--txt3); }
+body:has(.bbar) {
+  background: var(--win2);
+}
+.bbar {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--win2);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font);
+  overflow: hidden;
+}
+.bbar-tabs {
+  height: 34px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 0 8px;
+  overflow: hidden;
+}
+.bbar-tlist {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.bbar-tab {
+  flex: 0 1 200px;
+  width: 200px;
+  min-width: 40px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: transparent;
+  color: var(--txt2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.bbar-tab:hover {
+  background: #faedf1;
+  color: var(--accent-ink);
+}
+.bbar-tab.on {
+  background: var(--win);
+  color: var(--txt);
+  font-weight: 600;
+  border-color: #ecd3dc;
+}
+.bbar-tab.loading .bbar-tname {
+  color: var(--txt3);
+}
 /* แท็บแคบ ซ่อนกากบาทของแท็บที่ไม่ได้เลือก กดกลางเมาส์ปิดได้ */
-.bbar-tab { container-type: inline-size; }
-@container (max-width: 72px) { .bbar-tab:not(.on) .bbar-tx { display: none; } }
-.bbar-tname { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, #000 82%, transparent); }
-.bbar-tx { flex: none; width: 20px; height: 20px; border: 0; border-radius: 99px; background: transparent; color: var(--txt3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.bbar-tx:hover { background: #f3d9e2; color: var(--accent-ink); }
-.bbar-new { flex: none; width: 28px; height: 28px; margin-bottom: 0; border: 0; border-radius: 9px; background: transparent; color: var(--txt2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.bbar-new:hover { background: #faedf1; color: var(--accent-ink); }
-.bbar-nav { height: 43px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--win); border-top: 1px solid #ecd3dc; box-sizing: border-box; }
-.bbar-ib { flex: none; width: 32px; height: 30px; padding: 0; justify-content: center; }
-.bbar-url { flex: 1; min-width: 0; height: 30px; }
-.bbar-nav > .btn:last-child { flex: none; height: 30px; padding: 0 14px; }
-.bbar-err { position: absolute; top: 5px; right: 10px; max-width: 46%; height: 22px; line-height: 22px; padding: 0 10px; border-radius: 99px; background: #fde7ea; color: #a8243f; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.bbar-tab {
+  container-type: inline-size;
+}
+@container (max-width: 72px) {
+  .bbar-tab:not(.on) .bbar-tx {
+    display: none;
+  }
+}
+.bbar-tname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(90deg, #000 82%, transparent);
+}
+.bbar-tx {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--txt3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.bbar-tx:hover {
+  background: #f3d9e2;
+  color: var(--accent-ink);
+}
+.bbar-new {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--txt2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.bbar-new:hover {
+  background: #faedf1;
+  color: var(--accent-ink);
+}
+.bbar-nav {
+  height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: var(--win);
+  border-top: 1px solid #ecd3dc;
+  box-sizing: border-box;
+}
+.bbar-ib {
+  flex: none;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.bbar-url {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+}
+.bbar-nav > .btn:last-child {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+}
+.bbar-err {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  max-width: 46%;
+  height: 22px;
+  line-height: 22px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: #fde7ea;
+  color: #a8243f;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
 /* ป้ายลิงก์ถูกกัน ลอยมุมขวาของแถวแท็บที่เดียวกับข้อความผิดพลาด ไม่ดันแถบให้สูงขึ้น (AUDIT-2026-12-12 ข้อ 76 · BUGS ข้อ 464.7) */
-.bbar-block { position: absolute; top: 4px; right: 10px; max-width: 62%; height: 24px; display: flex; align-items: center; gap: 4px; padding: 0 3px 0 10px; border-radius: 99px; background: #fff4e0; border: 1px solid #f1d7a8; color: #7a4b00; font-size: 12px; white-space: nowrap; box-sizing: border-box; }
-.bbar-block-t { min-width: 0; overflow: hidden; }
-.bbar-block-b { flex: none; height: 18px; padding: 0 8px; border: 0; border-radius: 99px; background: #fbe3b8; color: #6a4100; font: inherit; font-size: 11.5px; cursor: pointer; }
-.bbar-block-b:hover { background: #f6cf8a; color: #4d2f00; }
+.bbar-block {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  max-width: 62%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 3px 0 10px;
+  border-radius: 99px;
+  background: #fff4e0;
+  border: 1px solid #f1d7a8;
+  color: #7a4b00;
+  font-size: 12px;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.bbar-block-t {
+  min-width: 0;
+  overflow: hidden;
+}
+.bbar-block-b {
+  flex: none;
+  height: 18px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 99px;
+  background: #fbe3b8;
+  color: #6a4100;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.bbar-block-b:hover {
+  background: #f6cf8a;
+  color: #4d2f00;
+}
 /* แถวเครื่องมือของเรื่อง สูง 42 ใต้แถวช่องลิงก์ (BUGS ข้อ 584.12 · src/browser/WebTools.tsx) */
-.bbar-tools { height: 42px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--accent-soft); border-top: 1px solid #ecd3dc; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
-.bbar-tools .btn { flex: none; height: 30px; }
-.bbar-tools-code { flex: none; font-weight: 700; color: var(--accent-ink); padding: 0 6px 0 2px; }
-.bbar-tools-idle { color: var(--txt3); font-size: 12.5px; }
-.bbar-tools-pick { flex: 0 1 auto; min-width: 60px; max-width: 34%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--txt); padding: 3px 8px; border: 1px dashed var(--accent); border-radius: 6px; background: #fff; }
-.bbar-tools-msg { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
-.bbar-tools-msg.ok { color: #1f7a3f; }
-.bbar-tools-msg.warn { color: #a8243f; }
-.bbar-tools-msg.info { color: var(--txt2); }
+.bbar-tools {
+  height: 42px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: var(--accent-soft);
+  border-top: 1px solid #ecd3dc;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bbar-tools .btn {
+  flex: none;
+  height: 30px;
+}
+.bbar-tools-code {
+  flex: none;
+  font-weight: 700;
+  color: var(--accent-ink);
+  padding: 0 6px 0 2px;
+}
+.bbar-tools-idle {
+  color: var(--txt3);
+  font-size: 12.5px;
+}
+.bbar-tools-pick {
+  flex: 0 1 auto;
+  min-width: 60px;
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: var(--txt);
+  padding: 3px 8px;
+  border: 1px dashed var(--accent);
+  border-radius: 6px;
+  background: #fff;
+}
+.bbar-tools-msg {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+}
+.bbar-tools-msg.ok {
+  color: #1f7a3f;
+}
+.bbar-tools-msg.warn {
+  color: #a8243f;
+}
+.bbar-tools-msg.info {
+  color: var(--txt2);
+}
 
 /* แถวสแกนระหว่างดึงประวัติหลายคน (BUGS ข้อ 584.201) · แสงกวาดซ้ายไปขวาวนทุก 1.6 วินาที จุดกะพริบ แถบความคืบหน้าล่าง */
-.bbar-scan { position: relative; gap: 10px; }
-.bbar-scan-sweep { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.bbar-scan-sweep::before { content: ""; position: absolute; top: 0; bottom: 0; width: 38%; left: -40%;
-  background: linear-gradient(90deg, transparent, rgba(232, 92, 145, .22) 45%, rgba(232, 92, 145, .45) 50%, rgba(232, 92, 145, .22) 55%, transparent);
-  animation: bbar-scan 1.6s cubic-bezier(.45, .05, .35, 1) infinite; }
-@keyframes bbar-scan { to { left: 102%; } }
-.bbar-scan-dot { position: relative; flex: none; width: 9px; height: 9px; margin-left: 4px; border-radius: 50%; background: var(--accent, #d6457f); animation: bbar-dot 1s ease-in-out infinite; }
-@keyframes bbar-dot { 50% { transform: scale(.6); opacity: .45; } }
-.bbar-scan-t { position: relative; color: var(--accent-ink); }
-.bbar-scan-n { position: relative; flex: none; color: var(--accent-ink); opacity: .75; font-variant-numeric: tabular-nums; }
-.bbar-scan-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(214, 69, 127, .15); }
-.bbar-scan-bar span { display: block; height: 100%; background: var(--accent, #d6457f); transition: width .5s ease; }
-@media (prefers-reduced-motion: reduce) { .bbar-scan-sweep::before, .bbar-scan-dot { animation: none; } }
+.bbar-scan {
+  position: relative;
+  gap: 10px;
+}
+.bbar-scan-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.bbar-scan-sweep::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  left: -40%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(232, 92, 145, 0.22) 45%,
+    rgba(232, 92, 145, 0.45) 50%,
+    rgba(232, 92, 145, 0.22) 55%,
+    transparent
+  );
+  animation: bbar-scan 1.6s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
+}
+@keyframes bbar-scan {
+  to {
+    left: 102%;
+  }
+}
+.bbar-scan-dot {
+  position: relative;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--accent, #d6457f);
+  animation: bbar-dot 1s ease-in-out infinite;
+}
+@keyframes bbar-dot {
+  50% {
+    transform: scale(0.6);
+    opacity: 0.45;
+  }
+}
+.bbar-scan-t {
+  position: relative;
+  color: var(--accent-ink);
+}
+.bbar-scan-n {
+  position: relative;
+  flex: none;
+  color: var(--accent-ink);
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+.bbar-scan-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(214, 69, 127, 0.15);
+}
+.bbar-scan-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent, #d6457f);
+  transition: width 0.5s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bbar-scan-sweep::before,
+  .bbar-scan-dot {
+    animation: none;
+  }
+}

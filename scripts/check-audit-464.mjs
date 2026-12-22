@@ -69,7 +69,7 @@ check(
 const cm = rd("src/pages/shelf/common.tsx"),
   uj = rd("src/pages/shelf/useJavShelf.ts"),
   sm = rd("src/pages/shelf/SortMenu.tsx"),
-  sp = rd("src/pages/shelf/ShelfPage.tsx"),
+  sp = ["ShelfPage.tsx", "ShelfTop.tsx", "useShelfPage.ts"].map((f) => rd("src/pages/shelf/" + f)).join("\n"),
   grid = rd("src/pages/shelf/ShelfGrid.tsx");
 check(
   "ข้อ 471.6 เมนูเรียงของคลังหนังผู้ใหญ่มีวันออกใหม่ไปเก่ากับเก่าไปใหม่ ชั้นวางปกติไม่มี",
@@ -113,20 +113,20 @@ check(
   "ข้อ 471.6 กรองปีเทียบสี่ตัวแรกของวันออก และตัวกรองมีช่องปี",
   uj.includes('if (f.year && !(x?.releaseDate ?? "").startsWith(f.year)) return false;') &&
     bar.includes("year: string;") &&
-    bar.includes('year: "", state: "all"') &&
+    has(bar, 'year: "", state: "all"') &&
     sp.includes("useState<JavFilter>(NO_JAV_FILTER)"),
 );
 check(
   "ข้อ 471.6 แถบตัวกรองมีดรอปดาวน์กรองปีพร้อมจำนวนเรื่อง ปุ่มล้างตัวกรองล้างปีด้วย",
-  bar.includes('<Dropdown label="กรองปี" value={p.filter.year}') &&
+  has(bar, '<Dropdown label="กรองปี" value={p.filter.year}') &&
     bar.includes("p.filter.year ||") &&
-    bar.includes('tag: "", year: "", state: "all", favOnly: false };') &&
+    has(bar, 'tag: "", year: "", state: "all", favOnly: false };') &&
     bar.includes("onChange(NO_JAV_FILTER)") &&
     bar.includes("note: String(yearN.get(y) ?? 0)"),
 );
 check(
   "ข้อ 471.6 วันออกไม่ขึ้นบนการ์ดชั้นวาง แต่ขึ้นในแผงรายละเอียดคำว่า วางขาย",
-  !grid.includes("releaseDate") && parts.includes('วางขาย <span className="nw">{meta.releaseDate}</span>'),
+  !grid.includes("releaseDate") && has(parts, 'วางขาย <span className="nw">{meta.releaseDate}</span>'),
 );
 check(
   "ข้อ 471.6 แบ่งก้อน ShelfPage การ์ดเตือนย้ายไป ShelfNotices data-* เดิมครบ",
@@ -147,7 +147,7 @@ const act = rd(J + "actors.rs"),
 check(
   "ข้อ 471.2 ส่งออก .nfo แล้วโหลดรูปนักแสดงลง .actors บนเธรดแยก หลังเขียน .nfo เสร็จ",
   mod.includes("pub mod actors;") &&
-    mod.indexOf('"ส่งออก .nfo",') < mod.indexOf("actors::spawn(&app, meta, PathBuf::from(&movie_path));") &&
+    before(rd(J + "meta_cmd.rs"), '"ส่งออก .nfo",', "actors::spawn(&app, meta, Path::new(&movie_path));") &&
     act.includes("if let Some(tx) = queue()") &&
     act.includes("thread::"),
 );
@@ -182,7 +182,7 @@ check(
 const fm = rd(J + "fetch_more.rs"),
   fu = rd(J + "fetch_uncensored.rs"),
   f321 = rd(J + "fetch_jav321.rs"),
-  jc = rd("src-tauri/src/media/javcode.rs");
+  jc = rd("src-tauri/src/media/javcode_special.rs");
 check(
   "ข้อ 471.3 รหัสไม่เซ็นเซอร์ลองเว็บของค่ายก่อน r18.dev และ Jav321 ต่อท้าย JavLibrary ไม่ใช้ตอนดึงแบบเร็ว",
   has(fs_, "out.extend(fetch_more::first_sources(kind, code, id, proxy));") &&
@@ -261,11 +261,13 @@ check(
 
 // BUGS ข้อ 475 เว็บชุดสองตามวิธีของ Javinizer Go กับปกความละเอียดสูง
 const fx = rd(J + "fetch_extra.rs"),
+  fdl = rd(J + "fetch_dlgetchu.rs"), // แยกจาก fetch_extra.rs
   fh = rd(J + "fetch_hires.rs"),
   fmore = rd(J + "fetch_more.rs");
 check(
-  "ข้อ 475.1 ลำดับเว็บเสริม รหัสทั่วไป Jav321 libredmm DLgetchu · FC2 libredmm · ไม่เซ็นเซอร์ AVEntertainment",
-  fmore.includes('"standard" if has_cids => vec!["Jav321", "libredmm", "DLgetchu", "av-wiki"]') &&
+  "ข้อ 475.1 ลำดับเว็บเสริม รหัสทั่วไป Jav321 DLgetchu av-wiki (libredmm ถามต่อจาก FANZA) · FC2 libredmm · ไม่เซ็นเซอร์ AVEntertainment",
+  fmore.includes('"standard" if has_cids => vec!["Jav321", "DLgetchu", "av-wiki"]') &&
+    before(fs_, '"FANZA"', '"libredmm"') &&
     fmore.includes('"fc2" => vec!["libredmm"]') &&
     fmore.includes('"uncensored" => vec!["AVEntertainment"]'),
 );
@@ -285,8 +287,8 @@ check(
   "ข้อ 475.1 DLgetchu ถอดรหัส EUC-JP และรับเฉพาะเรื่องที่ชื่อมีรหัส",
   fmore.includes('pace::call("DLgetchu"') &&
     fmore.includes("encoding_rs::EUC_JP.decode(&b)") &&
-    fx.includes("contains_code(&text, &want)") &&
-    fx.includes("!contains_code(&title, &norm_code(code))"),
+    fdl.includes("contains_code(&text, &want)") &&
+    fdl.includes("!contains_code(&title, &norm_code(code))"),
 );
 check(
   "ข้อ 475.4 ปกความละเอียดสูง XCITY ก่อน av-channel รับรูปกว้างตั้งแต่ 1000 จุด วัดจากหัวไฟล์ 64 KB",
@@ -309,12 +311,10 @@ check(
 );
 check(
   "ข้อ 475 เทส Rust ครบ (libredmm AVE DLgetchu JPEG XCITY av-channel ลำดับเว็บ)",
-  [
-    "fn libredmm_movie_fields",
-    "fn libredmm_retry_pending_and_missing",
-    "fn ave_search_detail_and_match",
-    "fn dlgetchu_pick_and_detail",
-  ].every((x) => rd(J + "fetch_extra_tests.rs").includes(x)) &&
+  ["fn libredmm_movie_fields", "fn libredmm_retry_pending_and_missing", "fn ave_search_detail_and_match"].every((x) =>
+    rd(J + "fetch_extra_tests.rs").includes(x),
+  ) &&
+    rd(J + "fetch_dlgetchu_tests.rs").includes("fn dlgetchu_pick_and_detail") &&
     [
       "fn jpeg_size_reads_sof",
       "fn xcity_links_and_spread",

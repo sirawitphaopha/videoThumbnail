@@ -37,7 +37,7 @@
 /* พื้นสีเทาเว็บ ชมพูครอป แบบเดิมที่พี่กันชอบ แต่อยู่ใต้รูปไม่บัง (BUGS ข้อ 584.88 พี่กัน "เอาสีด้วยเซ้") */
 /* ชื่อนักแสดงในแผง สีกับฟอนต์เดียวกับชื่อโปรแกรมที่มุมซ้ายบน (BUGS ข้อ 584.101 · ฟอนต์ตามค่าตั้งชื่อโปรแกรม --name-font) */
 .javact-dname {
-  font-family: Roboto, Sarabun, sans-serif;
+  font-family: Roboto, var(--font);
   font-weight: 700;
   font-size: 18px;
   color: var(--accent-ink);

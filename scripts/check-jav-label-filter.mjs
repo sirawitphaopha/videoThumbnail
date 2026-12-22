@@ -18,10 +18,14 @@ const read = (p) => {
   }
 };
 
-const bar = read("src/pages/shelf/JavFilterBar.tsx");
+// ตัวเลือกกับการนับย้ายไป useJavFilterOpts.ts (BUGS ข้อ 1012.1) · จัดบรรทัดแล้วแตกบรรทัด ยุบก่อนค้น
+const bar = (read("src/pages/shelf/JavFilterBar.tsx") + read("src/pages/shelf/useJavFilterOpts.ts")).replace(
+  /\s+/g,
+  " ",
+);
 const card = read("src/pages/shelf/JavParts.tsx");
 const shelf = read("src/pages/shelf/useJavShelf.ts").replace(/\s+/g, " "); // จัดบรรทัดด้วย Prettier แล้ว รายการแตกบรรทัด
-const page = read("src/pages/shelf/ShelfPage.tsx");
+const page = read("src/pages/shelf/ShelfDetail.tsx");
 const detail =
   read("src/pages/shelf/Detail.tsx") +
   read("src/pages/shelf/DetailCover.tsx") +
@@ -47,7 +51,7 @@ const checks = [
   [
     "เรื่องที่สลับปกได้ พื้นที่ปกสูงคงที่ 300 ห้ามหด (แผงเป็นกล่องยืดหด เคยบีบเหลือ 215) ชื่อเรื่องไม่ขยับ (BUGS ข้อ 584.166.1)",
     /className=\{"dcover" \+ \(other \? " flip" : ""\)\}/.test(detail) &&
-      /\.dcover\.flip \{ height: 300px; flex: none;/.test(shelfCss),
+      /\.dcover\.flip \{ height: var\(--cover-h, 300px\); flex: none;/.test(shelfCss),
   ],
   [
     "ปกนอนในแผงรายละเอียดกว้างเต็มแผง ไม่ล็อก 290 (BUGS ข้อ 584.166)",

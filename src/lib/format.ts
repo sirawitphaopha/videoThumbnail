@@ -24,7 +24,7 @@ export function fmtDuration(sec?: number | null): string {
   return `${r} วินาที`;
 }
 
-const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+export const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
 /** วันที่ปี พ.ศ. เช่น 6 พ.ย. 2569 เวลา 14:20 (สเปกข้อ 1) */
 export function fmtDateTime(unixSec: number): string {

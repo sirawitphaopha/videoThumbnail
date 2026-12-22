@@ -98,7 +98,8 @@ export default function JavLatest(p: { onSettings?: () => void }) {
         <div className="jl-grid">
           {(items ?? []).map((it) => (
             <JavLatestCard
-              key={it.code}
+              // JavBus ให้หนังคนละเรื่องใช้รหัสเดียวกันได้ รหัสอย่างเดียวซ้ำ การ์ดหายหรือซ้อน (BUGS ข้อ 1053.1)
+              key={it.code + it.thumbUrl}
               it={it}
               on={sel === it.code}
               owned={owned.has(it.code.toUpperCase())}

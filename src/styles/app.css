@@ -15,6 +15,7 @@
 @import "./app/shelf.css";
 @import "./app/shelf-table.css";
 @import "./app/shelf-detail.css";
+@import "./app/year-rail.css";
 @import "./app/settings-cards.css";
 @import "./app/ctx-menu.css";
 @import "./app/ctx-menu-fly.css";
@@ -53,3 +54,6 @@
 @import "./app/settings-tips.css";
 @import "./app/fmt-board.css";
 @import "./app/offscreen.css";
+@import "./app/fonts-ja.css";
+@import "./app/font-show.css";
+@import "./app/mi-guide.css";

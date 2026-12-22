@@ -148,9 +148,12 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+type Pos = { top: number; left: number; max: number; up: boolean };
 /** children กับ btnClass ใช้ของอื่นเป็นปุ่มเปิดแทนไอคอน ⓘ เช่นป้ายนามสกุลในหัวข้อชนิดไฟล์ · noAbbr ไม่ขยายตัวย่อ (BUGS ข้อ 127)
     plain จัดย่อหน้าชิดซ้ายแทนกระจายแบบไทย ใช้กับข้อความดิบของเครื่องมือที่มีชื่อไฟล์ยาว ไม่งั้นตัวอักษรถ่าง (BUGS ข้อ 150)
-    wide กล่องกว้างจากปุ่มไปจนชนขอบขวาของหน้าต่าง ใช้กับคำอธิบายยาวหลายหัวข้อ เลื่อนน้อยลง (BUGS ข้อ 236.4.1) */
+    wide กล่องกว้างจากปุ่มไปจนชนขอบขวาของหน้าต่าง ใช้กับคำอธิบายยาวหลายหัวข้อ เลื่อนน้อยลง (BUGS ข้อ 236.4.1)
+    wide="fit" กว้างเท่าบรรทัดที่ยาวสุด ใช้กับรายการบรรทัดสั้น จอ 2K ไม่เหลือที่ว่างข้างขวา (BUGS ข้อ 1038)
+    lane ช่วงที่กล่องวางได้โดยไม่ทับอะไร ขอบบนคือท้ายแถบที่ตรึงไว้ กล่องยาวขยับขึ้นเองแทนการเลื่อนหน้า คิดจากปุ่มตอนกาง ใช้คู่กับ wide="fit" ไม่ให้กล่องทับหัวข้อที่กำลังอธิบาย (BUGS ข้อ 1038.6) */
 export default function InfoTip({
   title: title0,
   tip: tip0,
@@ -159,6 +162,7 @@ export default function InfoTip({
   noAbbr,
   plain,
   wide,
+  lane,
 }: {
   title: string;
   tip: Tip;
@@ -166,14 +170,15 @@ export default function InfoTip({
   btnClass?: string;
   noAbbr?: boolean;
   plain?: boolean;
-  wide?: boolean;
+  wide?: boolean | "fit";
+  lane?: (btn: HTMLElement) => { left: number; right: number; top: number };
 }) {
   // หัวกล่องในทะเบียนหมายเหตุชนะหัวที่หน้าส่งมา แก้ที่หน้าตั้งค่าหมายเหตุแล้วกล่องจริงเปลี่ยนตาม (BUGS ข้อ 490)
   useSyncExternalStore(onTipsChange, tipsVersion);
   const tip = liveTip(tip0);
   const title = tip.title ?? title0;
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; max: number; up: boolean } | null>(null);
+  const [pos, setPos] = useState<Pos | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const gliding = useRef(false);
@@ -182,17 +187,30 @@ export default function InfoTip({
     setPos(null);
   }, []);
 
+  // ที่เดิมไม่วาดใหม่
+  const put = (n: Pos) => setPos((p) => (p && p.top === n.top && p.left === n.left && p.max === n.max ? p : n));
   const place = (allowScroll: boolean) => {
     const b = btn.current?.getBoundingClientRect(),
       el = box.current;
     if (!b || !el) return;
     // กว้างจากปุ่มถึงขอบขวาหน้าต่าง ตั้งก่อนวัดความสูง เพราะกว้างขึ้นแล้วสูงลดลง
-    if (wide) el.style.width = `${Math.max(380, window.innerWidth - Math.max(b.left - 18, 8) - 8)}px`;
+    const span = lane?.(btn.current!),
+      x = span?.left ?? Math.max(b.left - 18, 8);
+    if (wide) {
+      const room = `${Math.max(380, (span ? Math.max(span.right, x + 480) : window.innerWidth - 8) - x)}px`;
+      el.style.width = wide === "fit" ? "max-content" : room;
+      if (wide === "fit") el.style.maxWidth = room;
+    }
     const H = el.scrollHeight,
       W = el.offsetWidth;
     const top0 = visibleTop() + 8,
       bot0 = window.innerHeight - 8,
       gap = 6;
+    if (span) {
+      const top = Math.max(span.top, Math.min(b.bottom + gap, bot0 - H));
+      put({ top, left: Math.min(x, window.innerWidth - W - 8), max: bot0 - top, up: false });
+      return;
+    }
     const below = bot0 - b.bottom - gap,
       above = b.top - gap - top0;
     let up = false,
@@ -232,11 +250,8 @@ export default function InfoTip({
       max = Math.max(160, up ? above : below);
     }
     const h = Math.min(H, max);
-    const left = Math.min(Math.max(b.left - 18, 8), window.innerWidth - W - 8);
-    setPos((p) => {
-      const n = { top: up ? b.top - gap - h : b.bottom + gap, left, max, up };
-      return p && p.top === n.top && p.left === n.left && p.max === n.max ? p : n;
-    });
+    const left = Math.min(x, window.innerWidth - W - 8);
+    put({ top: up ? b.top - gap - h : b.bottom + gap, left, max, up });
   };
 
   // วัดหลังวาดแต่ก่อนจอติด

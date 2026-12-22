@@ -2,6 +2,7 @@
    สีกับสไตล์มาจาก chartStyle.ts ดึงจากตัวแปรธีมของโปรแกรม เปลี่ยนโทนแล้วกราฟเปลี่ยนตาม · กดแท่งหรือจุดแล้วส่งเลขกลุ่มกลับ ให้หน้าขึ้นรายชื่อ */
 import { useEffect, useRef, useState } from "react";
 import { IbZoomIn, IbZoomOut, IcExpand } from "../../components/icons";
+import { useJaFont } from "../../lib/jaFont";
 import { attachZoom, type Zoom } from "./chartZoom";
 import { Chart, registerables, type ChartConfiguration } from "chart.js";
 import { cupTicks, meanLine, nameTicks, pointIcons, spanHover, themeColors, valueTag, type C } from "./chartStyle";
@@ -27,6 +28,8 @@ export default function ChartBox({ make, onPick, height = 220, label, zoom = fal
   const z = useRef<Zoom | null>(null);
   const peek = useRef(onPeek);
   const [zoomed, setZoomed] = useState(false);
+  // เปลี่ยนฟอนต์อักษรญี่ปุ่นแล้ววาดกราฟใหม่ (BUGS ข้อ 1034)
+  const ja = useJaFont();
   // จำตัวรับการกดล่าสุดหลังวาดเสร็จ ไม่แตะค่าอ้างอิงระหว่างวาด
   useEffect(() => {
     pick.current = onPick;
@@ -69,7 +72,7 @@ export default function ChartBox({ make, onPick, height = 220, label, zoom = fal
       z.current?.dispose();
       chart.destroy();
     };
-  }, [make, zoom]);
+  }, [make, zoom, ja]);
   return (
     <div className="adash-chart" ref={(el) => el?.style.setProperty("min-height", `${height}px`)}>
       <canvas ref={cv} role="img" aria-label={label} />

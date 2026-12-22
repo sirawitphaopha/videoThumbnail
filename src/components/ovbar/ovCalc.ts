@@ -20,9 +20,13 @@ const QUIET_MS = 400;
 const quiet = new WeakMap<HTMLElement, number>();
 let hand = 0;
 /** คนเลื่อนเอง หมุนล้อ กดแป้น หรือลากแถบ */
-export const byHand = () => { hand = performance.now(); };
+export const byHand = () => {
+  hand = performance.now();
+};
 /** กล่องนี้กำลังจัดของใหม่ การเลื่อนต่อจากนี้ช่วงสั้น ๆ ไม่ใช่คนเลื่อน */
-export const quietNow = (el: HTMLElement) => { quiet.set(el, performance.now()); };
+export const quietNow = (el: HTMLElement) => {
+  quiet.set(el, performance.now());
+};
 export function scrollQuiet(el: HTMLElement, top: number) {
   const was = el.scrollTop;
   el.scrollTop = top;
@@ -68,6 +72,13 @@ export const scrollableH = (el: HTMLElement | null): HTMLElement | null => {
   return null;
 };
 
+/** ขอบขวาที่เห็นจริงของกล่อง มีแผงทับอยู่ (data-over) แถบเลื่อนมาอยู่ชิดขอบแผง ไม่ลอยบนแผง (BUGS ข้อ 1023) */
+export const seenRight = (el: HTMLElement): number => {
+  const { right } = el.getBoundingClientRect(),
+    over = el.nextElementSibling;
+  return over?.hasAttribute("data-over") ? Math.min(right, over.getBoundingClientRect().left) : right;
+};
+
 /** มีหน้าต่างซ้อนเปิดอยู่ รับเฉพาะกล่องที่อยู่ในหน้าต่าง กล่องของหน้าข้างหลังไม่ขึ้นแถบและลากไม่ได้
     (AUDIT ข้อ 146 · เดิมชี้ฉากหลังตรงขอบขวาแล้วแถบของหน้าข้างหลังโผล่ทับฉากหลัง ลากเลื่อนหน้าข้างหลังได้) */
 export const allowBox = (el: HTMLElement) => {
@@ -80,7 +91,8 @@ export const allowBox = (el: HTMLElement) => {
     ครอบหัวตาราง หัวหัวข้อหน้าตั้งค่า หัวหน้าข้อมูลไฟล์ แถบปุ่มล่างหน้าเสียงและซับ ฯลฯ โดยไม่ต้องติดป้ายทีละหน้า
     เดิมหักเฉพาะหัวตาราง thead th ตัวแรกที่เจอ แถบวิ่งทับหัวกับแถบปุ่มที่ตรึงแบบอื่น */
 export function stickyBands(el: HTMLElement): { top: number; bottom: number } {
-  const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 240);
+  const r = el.getBoundingClientRect(),
+    x = r.left + Math.min(r.width / 2, 240);
   const band = (y: number, edge: "top" | "bottom") => {
     let e = document.elementFromPoint(x, y) as HTMLElement | null;
     if (!e || !el.contains(e)) return 0;
@@ -94,7 +106,8 @@ export function stickyBands(el: HTMLElement): { top: number; bottom: number } {
     }
     return 0;
   };
-  const top = band(r.top + 1, "top"), bottom = band(r.bottom - 2, "bottom");
+  const top = band(r.top + 1, "top"),
+    bottom = band(r.bottom - 2, "bottom");
   // หัวกับแถบรวมกันกินกล่องเกือบหมด ไม่หัก แถบยังมีที่ให้ลาก
   return top + bottom > el.clientHeight - MIN_LEN * 2 ? { top: 0, bottom: 0 } : { top, bottom };
 }

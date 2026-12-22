@@ -1,0 +1,124 @@
+/* ฟอนต์อักษรญี่ปุ่นของทั้งโปรแกรม (BUGS ข้อ 1034) เลือกที่หน้าตั้งค่า หัวข้อฟอนต์ · ค่าที่เลือกอยู่ src/lib/jaFont.ts
+   ทุกตัวจำกัดช่วงอักษรไว้เฉพาะญี่ปุ่น จึงอยู่ในตัวแปร --font กลางได้โดยไม่กระทบอักษรไทย โรมัน และเครื่องหมายอื่น
+   ข้อความญี่ปุ่นทุกจุดเปลี่ยนตามเอง ไม่ต้องติดป้ายภาษา · เดิมจุดที่ไม่ติดป้ายหลุดไปฟอนต์จีน Microsoft YaHei
+   Yu Gothic มากับ Windows ตัวอื่นแนบในโปรแกรมผ่าน @fontsource โหลดเฉพาะตัวที่เลือก */
+@font-face {
+  font-family: "JA Yu Gothic";
+  font-weight: 400;
+  src: local("Yu Gothic Regular"), local("YuGothic-Regular"), local("Yu Gothic");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Yu Gothic";
+  font-weight: 500;
+  src: local("Yu Gothic Medium"), local("YuGothic-Medium");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Yu Gothic";
+  font-weight: 700;
+  src: local("Yu Gothic Bold"), local("YuGothic-Bold");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Zen Kaku";
+  font-weight: 400;
+  src: url("@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-japanese-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Zen Kaku";
+  font-weight: 500;
+  src: url("@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-japanese-500-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Zen Kaku";
+  font-weight: 700;
+  src: url("@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-japanese-700-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Shippori";
+  font-weight: 400;
+  src: url("@fontsource/shippori-mincho/files/shippori-mincho-japanese-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Shippori";
+  font-weight: 500;
+  src: url("@fontsource/shippori-mincho/files/shippori-mincho-japanese-500-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Shippori";
+  font-weight: 700;
+  src: url("@fontsource/shippori-mincho/files/shippori-mincho-japanese-700-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Plex";
+  font-weight: 400;
+  src: url("@fontsource/ibm-plex-sans-jp/files/ibm-plex-sans-jp-japanese-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Plex";
+  font-weight: 500;
+  src: url("@fontsource/ibm-plex-sans-jp/files/ibm-plex-sans-jp-japanese-500-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Plex";
+  font-weight: 700;
+  src: url("@fontsource/ibm-plex-sans-jp/files/ibm-plex-sans-jp-japanese-700-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Zen Old";
+  font-weight: 400;
+  src: url("@fontsource/zen-old-mincho/files/zen-old-mincho-japanese-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Zen Old";
+  font-weight: 500;
+  src: url("@fontsource/zen-old-mincho/files/zen-old-mincho-japanese-500-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}
+@font-face {
+  font-family: "JA Zen Old";
+  font-weight: 700;
+  src: url("@fontsource/zen-old-mincho/files/zen-old-mincho-japanese-700-normal.woff2") format("woff2");
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+3190-319F, U+31C0-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
+}

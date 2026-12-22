@@ -15,6 +15,7 @@ import "@fontsource/roboto/latin-600.css";
 import "@fontsource/roboto/latin-700.css";
 import "@fontsource/gloock/latin.css";
 import "@fontsource/dm-serif-display/latin-400.css";
+import { applyJaFont } from "./lib/jaFont";
 import { applyNameFont } from "./lib/nameFont";
 import "./styles/app.css";
 import { StrictMode } from "react";
@@ -25,6 +26,7 @@ installUiLog();
 // กล่องข้อความตอนชี้ที่วาดในหน้า แทนกล่อง title ของ Windows ที่ทำให้หน้าหยุดวาด (BUGS ข้อ 257.6)
 installHoverTitle();
 applyNameFont();
+applyJaFont();
 import { createRoot } from "react-dom/client";
 import { browserBlocked } from "./lib/browserKeys";
 import App from "./App";

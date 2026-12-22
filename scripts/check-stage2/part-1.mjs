@@ -240,7 +240,7 @@ for (const [label, size, w] of [
   );
   await sleep(300);
   const r = await q(
-    "const c = document.querySelector('.book .cover'); const row = document.querySelector('.shelf'); return { w: Math.round(c.getBoundingClientRect().width), per: row.querySelectorAll('.book').length }",
+    "const c = document.querySelector('.book .cover'); const l = [...document.querySelector('[data-shelf]').children]; return { w: Math.round(c.getBoundingClientRect().width), per: l.findIndex((e) => e.hasAttribute('data-rowend')) }",
   );
   const saved = (await inv("get_settings")).settings.coverSize;
   check(

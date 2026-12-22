@@ -13,6 +13,7 @@ import {
   IcCtxMenu,
   IcFile,
   IcFolder,
+  IcFont,
   IcFrames,
   IcGraph,
   IcInfo,
@@ -107,6 +108,8 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
       // ค่าของทุกเว็บเทียบกันทั้งคลัง (BUGS ข้อ 987.5)
       { id: "sites", label: "เทียบข้อมูลจากเว็บ", icon: <IbTable size={18} /> },
       { id: "tone", label: "โทนสี", icon: <IcPalette /> },
+      // ฟอนต์อักษรญี่ปุ่นกับชื่อโปรแกรม ไอคอนตัว の พี่กันเลือกเอง (BUGS ข้อ 1034 1034.1)
+      { id: "fonts", label: "ฟอนต์", icon: <IcFont /> },
       { id: "player", label: "เปิดเล่นหนัง", icon: <IcPlayBox /> },
     ],
   },

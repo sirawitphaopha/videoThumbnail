@@ -32,7 +32,7 @@ const measure = (sel) =>
   );
 const cols = () =>
   js(
-    `(()=>{const R=[...document.querySelectorAll('[data-shelf] .shelf')].filter((e)=>e.offsetParent).map((s)=>[...s.querySelectorAll('.cover')].map((e)=>e.getBoundingClientRect()));let off=0;for(const r of R)r.forEach((b,i)=>{if(R[0][i]&&Math.abs(R[0][i].x-b.x)>0.6)off++});const w=R.flat().map((b)=>b.width);return {แถว:R.map((r)=>r.length),ไม่ตรง:off,ช่อง:w.length?+(R[0][0].width/R[0][0].height).toFixed(3):0,ต่าง:+(Math.max(...w)-Math.min(...w)).toFixed(1)}})()`,
+    `(()=>{const R=[...document.querySelectorAll('[data-shelf]')].filter((e)=>e.offsetParent).flatMap((s)=>[...s.children].filter((e)=>!e.matches('.shelf-day')).reduce((l,e)=>(e.hasAttribute('data-rowend')?l.push([]):l.at(-1).push(e),l),[[]])).filter((l)=>l.length).map((l)=>l.map((e)=>e.querySelector('.cover').getBoundingClientRect()));let off=0;for(const r of R)r.forEach((b,i)=>{if(R[0][i]&&Math.abs(R[0][i].x-b.x)>0.6)off++});const w=R.flat().map((b)=>b.width);return {แถว:R.map((r)=>r.length),ไม่ตรง:off,ช่อง:w.length?+(R[0][0].width/R[0][0].height).toFixed(3):0,ต่าง:+(Math.max(...w)-Math.min(...w)).toFixed(1)}})()`,
   );
 const good = (m, wide) => m.n > 0 && m.ตัด <= 2 && m.บีบ <= 2 && m.ล้น === 0 && (!wide || m.นอน > 0);
 const s0 = (await inv("get_settings")).settings,

@@ -50,11 +50,13 @@ function bare(path: string): Movie {
 
 export default function MediaInfoPage({
   onAv,
+  onGuide,
   onShelf,
   initialPath = null,
   onConsumed,
 }: {
   onAv: (path: string) => void;
+  onGuide: () => void;
   onShelf: () => void;
   initialPath?: string | null;
   onConsumed?: () => void;
@@ -171,6 +173,7 @@ export default function MediaInfoPage({
         onBack={() => setPath(null)}
         backLabel="เลือกไฟล์อื่น"
         onAv={isMovie ? onAv : undefined}
+        onGuide={onGuide}
       />
     );
   }
