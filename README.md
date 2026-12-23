@@ -83,7 +83,7 @@ node scripts/web-diff.mjs /ที่เก็บ/ภาพก่อน /ที�
 โปรแกรมเรียกเครื่องมือภายนอกเป็นตัวโปรแกรมแยก ไม่ได้รวมโค้ดเข้ามา · ไฟล์บีบอัดไม่ขึ้น git รายชื่อ แหล่ง รุ่น และค่า SHA-256 อยู่ใน [vendor/README.md](vendor/README.md) · ข้อความสัญญาอนุญาตเต็มอยู่ใน [src-tauri/tools/licenses/](src-tauri/tools/licenses/)
 
 - MKVToolNix (mkvmerge mkvextract) · GPL v2
-- FFmpeg ffprobe · ชุด full ของ gyan.dev (GPL)
+- FFmpeg ffprobe · ชุด full ของ gyan.dev (GPL) พร้อมไฟล์น้ำหนักของ nnedi3 (GPLv2)
 - MediaInfo · BSD
 - ตัวแปลงเสียง flac opusenc LAME WavPack Monkey's Audio TAK
 - libheif (heif.dll) กับ x265 libde265 aom dav1d libsharpyuv สำหรับบันทึกรูปกราฟเป็น HEIC · LGPL GPL BSD ตามแต่ละตัว · โปรแกรมเรียก DLL นี้ตรง
@@ -117,6 +117,7 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | โครงการ | รุ่น | ใช้ทำอะไรใน Medikammer | สัญญา | เว็บไซต์ |
 |---|---|---|---|---|
 | FFmpeg | 9.1 | ถอด แปลง ตรวจไฟล์เสีย อ่านเสียงมาวาดกราฟ และอ่านบิตเรตวิดีโอ · ชุดจาก gyan.dev · ไอคอนจาก Icons8 | GPLv3 | [ffmpeg.org](https://ffmpeg.org) |
+| nnedi3 | 12 | ไฟล์น้ำหนักที่ตัวกรอง nnedi ของ FFmpeg ต้องอ่าน ใช้รวมภาพสลับเส้นในหน้า encode · ตัวกรองต้นฉบับของ tritical ชุดของ dubhater | GPLv2 | [github.com/dubhatervapoursynth/vapoursynth-nnedi3](https://github.com/dubhatervapoursynth/vapoursynth-nnedi3) |
 | MKVToolNix | 103.0 | ห่อเป็น MKV แนบปก แยกแทร็ก | GPLv2 | [mkvtoolnix.download](https://mkvtoolnix.download) |
 | MediaInfo | 26.12 | รายละเอียดไฟล์ | BSD-2 | [mediaarea.net](https://mediaarea.net) |
 | FLAC | 1.5.0 | แปลงเสียง FLAC | GPLv2 · BSD | [xiph.org/flac](https://xiph.org/flac) |

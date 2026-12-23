@@ -1,6 +1,5 @@
-// ไฟล์เทสระบบ encode หนึ่งนาทีกับฉบับที่ทำจากไฟล์นั้น (BUGS ข้อ 1068 · แผน encode หัวข้อไฟล์เทส)
+// ไฟล์เทสระบบ encode หนึ่งนาทีกับฉบับที่ทำจากไฟล์นั้น (BUGS ข้อ 1068 1074 · แผน encode หัวข้อไฟล์เทส)
 // เรียกจาก scripts/make-test-media.mjs · มีไฟล์แล้วข้าม ใส่ --force สร้างใหม่ทั้งชุด · สร้างเสร็จแต่ละไฟล์อ่านเลขเฟรมกลับมาเทียบทันที
-import { spawnSync } from "node:child_process";
 import {
   closeSync,
   copyFileSync,
@@ -13,32 +12,15 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { checkRun, describeRun, readFrames } from "../lib/frame-code.mjs";
-import { ENCODE_DIR, ENCODE_MEDIA, encodeMedia } from "./encode-files.mjs";
+import { ENCODE_MEDIA, encodeMedia } from "./encode-files.mjs";
+import { prove } from "./encode-proof.mjs";
 import { FPS, SCENE_FRAMES, TOTAL_FRAMES, sceneGraph } from "./encode-scenes.mjs";
 import { ass, chapters, srt, tags } from "./encode-text.mjs";
+import { TMP, ffmpeg, mkvmerge, tmp } from "./encode-tools.mjs";
+import { TV_MAKE } from "./encode-tv.mjs";
 
-const TOOLS = join(dirname(fileURLToPath(import.meta.url)), "../../src-tauri/tools");
-/** ของที่ทำไม่เสร็จอยู่ในนี้ ชื่อจริงมีแต่ไฟล์ที่เสร็จแล้ว */
-const TMP = join(ENCODE_DIR, ".กำลังทำ");
-const tmp = (name) => join(TMP, name);
 const SECONDS = TOTAL_FRAMES / FPS;
 const BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
-
-function run(tool, args) {
-  const r = spawnSync(join(TOOLS, `${tool}.exe`), args.map(String), {
-    encoding: "utf8",
-    windowsHide: true,
-    maxBuffer: 1e9,
-  });
-  // mkvmerge ออก 1 เมื่อมีคำเตือน ไฟล์ยังใช้ได้
-  if (r.status !== 0 && !(tool === "mkvmerge" && r.status === 1))
-    throw new Error(`${tool} ${r.error?.message ?? (r.stderr || r.stdout).trim().slice(0, 1500)}`);
-}
-const ffmpeg = (...args) => run("ffmpeg", ["-hide_banner", "-nostdin", "-y", "-loglevel", "error", ...args.flat()]);
-const mkvmerge = (...args) => run("mkvmerge", ["--quiet", "--ui-language", "en", ...args.flat()]);
 
 /** เสียงสังเคราะห์ แต่ละช่องคนละความถี่ มีเสียงปี๊บสั้นตรงต้นฉากทุกฉาก ฟังออกว่าเสียงเหลื่อมหรือช่องสลับ */
 const tones = (hz, layout, seconds) => {
@@ -145,6 +127,19 @@ function hdr(i, out, transfer, more) {
   mux(part, out, { scenes: [i] });
 }
 
+/** ขอบดำสี่ด้านหนาไม่เท่ากัน ภาพข้างในเป็นจุดเดิมไม่ย่อ มุมซ้ายบนคือจุดที่ 8 ของแถวแรก · แทร็กอื่นครบ ใช้ลองฝังซับได้ด้วย */
+function edges(out) {
+  const [w, h] = [1920, 1080],
+    { top, bottom, left, right } = ENCODE_MEDIA.edges.border,
+    part = tmp("ขอบดำ.mkv");
+  ffmpeg(
+    ["-i", encodeMedia("main"), "-map_chapters", -1, "-map_metadata", -1, ...TRACKS],
+    ["-vf", `crop=${w - left - right}:${h - top - bottom}:8:0,pad=${w}:${h}:${left}:${top}:black`],
+    ["-c:v", "libx264", "-preset", "medium", "-crf", 19, "-g", SCENE_FRAMES, ...BT709, part],
+  );
+  mux(part, out);
+}
+
 /** จอมาสเตอร์ P3 D65 1,000 nits · MaxCLL คือขาวสุดของภาพ MaxFALL 910 วัดจากเฟรมที่สว่างสุดของไฟล์นี้ */
 const MASTER =
   "hdr10=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50):max-cll=1000,910";
@@ -182,13 +177,15 @@ const MAKE = {
     writeSync(file, junk, 0, junk.length, Math.floor(statSync(out).size / 2));
     closeSync(file);
   },
+  edges,
+  ...TV_MAKE,
 };
 
 const force = process.argv.includes("--force");
 mkdirSync(TMP, { recursive: true });
 try {
   for (const [key, make] of Object.entries(MAKE)) {
-    const { name, broken, ...range } = ENCODE_MEDIA[key],
+    const { name } = ENCODE_MEDIA[key],
       out = encodeMedia(key);
     if (existsSync(out) && !force) {
       console.log(`มีแล้ว  encode/${name}`);
@@ -196,11 +193,10 @@ try {
     }
     const part = tmp(`เสร็จ-${name}`);
     make(part);
-    const result = checkRun(readFrames(part), range);
-    // ไฟล์เสียโดยตั้งใจต้องอ่านได้ไม่ครบ อ่านครบแปลว่าทับไม่โดนภาพ
-    if (result.ok === Boolean(broken)) throw new Error(`${name} เลขเฟรมไม่ตรงที่ตั้งใจ ${describeRun(result)}`);
+    const { ok, text } = prove(key, part);
+    if (!ok) throw new Error(`${name} ไม่ตรงที่ตั้งใจ ${text}`);
     renameSync(part, out);
-    console.log(`สร้างแล้ว  encode/${name} ${(statSync(out).size / 1e6).toFixed(1)} MB · ${describeRun(result)}`);
+    console.log(`สร้างแล้ว  encode/${name} ${(statSync(out).size / 1e6).toFixed(1)} MB · ${text}`);
   }
 } catch (e) {
   console.log(`พัง  ชุด encode\n${e.message}`);

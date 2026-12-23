@@ -31,6 +31,10 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
     ("jellyfin.org", "https://jellyfin.org/"),
     ("claude.ai", "https://claude.ai/"),
     ("ffmpeg.org", "https://ffmpeg.org/"),
+    (
+        "github.com/dubhatervapoursynth/vapoursynth-nnedi3",
+        "https://github.com/dubhatervapoursynth/vapoursynth-nnedi3",
+    ),
     ("mkvtoolnix.download", "https://mkvtoolnix.download/"),
     ("mediaarea.net", "https://mediaarea.net/en/MediaInfo"),
     ("xiph.org/flac", "https://xiph.org/flac/"),

@@ -2,13 +2,13 @@
 //! ① ffprobe บอกแทร็ก ② เฟรมแรกบอกข้อมูลจอ HDR10 กับเวลาเริ่มจริงของภาพ ③ สุ่มดูเวลาเฟรมหลายจุดทั้งเรื่องว่าเฟรมเรตคงที่ไหม
 //! ข้อมูลจอของ HDR10 อยู่ในเฟรม ไม่อยู่ในหัวไฟล์เสมอ และ TS กับ DVD เริ่มด้วยเฟรมที่ถอดไม่ได้ จึงเชื่อหัวไฟล์อย่างเดียวไม่ได้
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
 
-use super::source_parse::{add_frame_info, number, parse};
+use super::source_parse::{add_frame_info, canvas_of, number, parse};
 use super::timing::{self, Rational, Sampled};
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
 
@@ -39,6 +39,9 @@ pub struct SourceInfo {
     /// เลขสตรีมกับชนิดของรูปปกหลัก
     #[serde(skip)]
     pub cover_stream: Option<(u64, String)>,
+    /// โฟลเดอร์เครื่องมือที่ใช้อ่านไฟล์นี้ ตัวกรองบางตัวใช้ไฟล์ในนั้นด้วย
+    #[serde(skip)]
+    pub tools: PathBuf,
 }
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
@@ -82,6 +85,9 @@ pub struct VideoTrack {
     /// เวลาของเฟรมแรกที่ถอดได้
     #[serde(skip)]
     pub first: f64,
+    /// tff หรือ bff ที่วัดจากภาพ เมื่อไฟล์ไม่ได้จดว่าครึ่งไหนมาก่อน (look/scan.rs)
+    #[serde(skip)]
+    pub first_field: &'static str,
     #[serde(skip)]
     pub tag: TrackTag,
 }
@@ -113,6 +119,9 @@ pub struct SubTrack {
     pub forced: bool,
     #[serde(skip)]
     pub start: f64,
+    /// ขนาดผืนของซับภาพ
+    #[serde(skip)]
+    pub canvas: Option<(u32, u32)>,
     #[serde(flatten)]
     pub tag: TrackTag,
 }
@@ -147,6 +156,7 @@ pub fn read(tools: &Path, path: &Path) -> Result<SourceInfo, String> {
         &["-show_format", "-show_streams", "-show_chapters"],
     )?;
     let mut info = parse(&j)?;
+    info.tools = tools.to_path_buf();
     info.path = path.to_string_lossy().to_string();
     info.name = path
         .file_name()
@@ -186,6 +196,12 @@ fn probe(tools: &Path, path: &Path, what: &[&str]) -> Result<Value, String> {
         ));
     }
     serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้ {e}"))
+}
+
+/// ผืนของไฟล์ซับภาพ อ่านไม่ได้คือไม่รู้
+pub(super) fn canvas_of_file(tools: &Path, path: &Path) -> Option<(u32, u32)> {
+    let j = probe(tools, path, &["-show_streams"]).ok()?;
+    canvas_of(&j["streams"][0])
 }
 
 /// เฟรมแรกที่ถอดได้ตั้งแต่เวลาที่บอก
@@ -259,6 +275,13 @@ impl SourceInfo {
 impl VideoTrack {
     pub fn is_hdr(&self) -> bool {
         !self.hdr.is_empty()
+    }
+    /// ครึ่งล่างแสดงก่อน ที่วัดจากภาพมาก่อนที่จดไว้ · tb คือเก็บครึ่งบนก่อนแต่แสดงครึ่งล่างก่อน
+    pub fn bottom_first(&self) -> bool {
+        match self.first_field {
+            "" => matches!(self.field_order.as_str(), "bb" | "tb"),
+            measured => measured == "bff",
+        }
     }
     pub fn interlaced(&self) -> bool {
         !matches!(self.field_order.as_str(), "" | "progressive")

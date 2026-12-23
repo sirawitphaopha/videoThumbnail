@@ -4,6 +4,7 @@ use super::containers::Container;
 use super::source::{AudioTrack, SourceInfo, SubTrack};
 use super::spec::{AudioRule, EncodeJob};
 use crate::audio::encode::EncodeSpec as AudioSpec;
+use crate::media::lang;
 
 /// แทร็กเสียงหนึ่งแทร็กในไฟล์ใหม่ เรียงตามลำดับที่จะอยู่ในไฟล์
 #[derive(Clone, Debug, PartialEq)]
@@ -125,7 +126,7 @@ fn add_audio<'a>(t: &mut Tracks<'a>, a: &'a AudioTrack, rule: &AudioRule, contai
     }
 }
 
-/// ชื่อแทร็กให้คนอ่าน เช่น เสียงที่ 2 ภาษา jpn ชนิด TRUEHD
+/// ชื่อแทร็กให้คนอ่าน เช่น เสียงที่ 2 ภาษาญี่ปุ่น ชนิด TRUEHD
 pub fn audio_label(src: &SourceInfo, a: &AudioTrack) -> String {
     let n = src.audio.iter().position(|x| x.stream == a.stream);
     label("เสียง", n, &a.tag.lang, &a.codec)
@@ -136,12 +137,12 @@ pub fn sub_label(src: &SourceInfo, s: &SubTrack) -> String {
     label("ซับ", n, &s.tag.lang, &s.codec)
 }
 
-fn label(kind: &str, n: Option<usize>, lang: &str, codec: &str) -> String {
-    let lang = if lang.is_empty() || lang == "und" {
-        String::new()
-    } else {
-        format!(" {lang}")
-    };
+fn label(kind: &str, n: Option<usize>, code: &str, codec: &str) -> String {
+    let lang = lang::thai(code).map_or_else(String::new, |name| {
+        // ภาษาที่ตารางไม่รู้จักได้รหัสกลับมา เว้นวรรคก่อนตัวอังกฤษ
+        let gap = if name.is_ascii() { " " } else { "" };
+        format!(" ภาษา{gap}{name}")
+    });
     let codec = match codec {
         "hdmv_pgs_subtitle" => "PGS".to_string(),
         "dvd_subtitle" => "VobSub".into(),

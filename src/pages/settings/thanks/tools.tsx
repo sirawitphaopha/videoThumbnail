@@ -16,6 +16,15 @@ export const TOOLS: ThanksGroup[] = [
         tag: "GPLv3",
         url: "ffmpeg.org",
       },
+      // BUGS ข้อ 1074 · ไฟล์น้ำหนักที่ตัวกรอง nnedi ของ FFmpeg ต้องอ่าน · รุ่นกับสัญญาจากหน้าที่เก็บของผู้ทำ 23 ธ.ค. 2569
+      {
+        icon: <IbPlay />,
+        name: "nnedi3",
+        ver: "12",
+        what: "รวมภาพสลับเส้นให้คมที่สุดในหน้า encode\nตัวกรองต้นฉบับของ tritical\nไฟล์น้ำหนักจากชุดของ dubhater",
+        tag: "GPLv2",
+        url: "github.com/dubhatervapoursynth/vapoursynth-nnedi3",
+      },
       {
         icon: <IcFile />,
         name: "MKVToolNix",

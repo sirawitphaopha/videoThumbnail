@@ -239,6 +239,8 @@ macro_rules! handlers {
             vencode::cmds::venc_estimate,
             vencode::cmds::venc_run,
             vencode::cmds::venc_stop,
+            vencode::cmds::venc_look,
+            vencode::cmds::venc_preview,
             vencode::queue::cmds::venc_queue,
             vencode::queue::cmds::venc_queue_reopen,
             vencode::queue::cmds::venc_queue_add,

@@ -17,3 +17,38 @@ fn the_queue_takes_over_a_running_trial() {
     drop(queue);
     assert!(Slot::take("venc-slot").is_some());
 }
+
+/// ขอภาพถี่ ๆ ตัวใหม่แทนตัวเก่า และตัวเก่าที่ยังรออยู่ต้องไม่ได้ทำทีหลังแล้วทับคำตอบใหม่
+#[test]
+fn only_the_newest_request_gets_to_work() {
+    let first = Turn::new("venc-turn", SHOT);
+    let working = first.take().unwrap();
+    let second = Turn::new("venc-turn", SHOT);
+    let third = Turn::new("venc-turn", SHOT);
+    assert!(second.take().is_none(), "มีตัวใหม่กว่ามาแล้ว");
+    let worker = std::thread::spawn(move || {
+        while !working.stop.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    });
+    let slot = third.take().unwrap();
+    worker.join().unwrap();
+    assert!(!slot.stop.load(Ordering::SeqCst));
+    // งานเข้ารหัสของเลขเดียวกันไม่ถูกแย่ง แต่ venc_stop หยุดทั้งหมด
+    let encode = Slot::take("venc-turn").unwrap();
+    venc_stop("venc-tur");
+    assert!(
+        !encode.stop.load(Ordering::SeqCst) && !slot.stop.load(Ordering::SeqCst),
+        "เลขงานที่ขึ้นต้นเหมือนกันไม่เกี่ยว"
+    );
+    venc_stop("venc-turn");
+    assert!(encode.stop.load(Ordering::SeqCst) && slot.stop.load(Ordering::SeqCst));
+    drop((first, second, third));
+    assert!(
+        LATEST
+            .lock_or_recover()
+            .keys()
+            .all(|k| !k.starts_with("venc-turn")),
+        "จำเลขงานเก่าไว้ไม่มีที่สิ้นสุด"
+    );
+}

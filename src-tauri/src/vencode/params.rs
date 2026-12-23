@@ -23,12 +23,15 @@ struct Item {
     ffmpeg: String,
     #[serde(default, rename = "ffmpegNote")]
     note: String,
+    /// ชื่อที่ ffmpeg รับจริงเมื่อไม่ตรงกับชื่อค่า ส่งชื่อผิดแล้วค่าไม่มีผลโดยไม่มีอะไรล้ม (BUGS ข้อ 1076)
+    #[serde(default, rename = "ffmpegKey")]
+    key: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 enum Route {
-    /// ส่งในช่องรวมของตัวเข้ารหัส
-    Joined,
+    /// ส่งในช่องรวมของตัวเข้ารหัสด้วยชื่อนี้
+    Joined(String),
     /// ตัวเลือกของ ffmpeg ที่รับค่าเดียวกัน
     Option(String),
     /// ตัวเลือกของ ffmpeg ที่ค่าตายตัว ใส่เมื่อเปิด เช่น -fastfirstpass 0
@@ -106,7 +109,7 @@ const MANAGED: [&str; 27] = [
 
 fn route_of(item: &Item) -> Route {
     match item.ffmpeg.as_str() {
-        "ok" => Route::Joined,
+        "ok" => Route::Joined(item.key.as_ref().unwrap_or(&item.name).clone()),
         "own" => {
             let mut words = item.note.split_whitespace();
             match (words.next(), words.next(), words.next()) {
@@ -183,7 +186,7 @@ pub fn args(
     let mut joined = vec![];
     for (name, value) in params {
         match route(codec, name) {
-            Route::Joined => joined.push(format!("{name}={}", escape(value))),
+            Route::Joined(key) => joined.push(format!("{key}={}", escape(value))),
             Route::Option(option) => out.extend([option, value.clone()]),
             Route::Switch(option, fixed) if is_on(value) => out.extend([option, fixed]),
             Route::Switch(..) | Route::Never(_) => {}

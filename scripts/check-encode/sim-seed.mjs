@@ -9,10 +9,11 @@ export function simSeed(S) {
           { ...file, ...s, path: file.path },
           { spec: preset.spec, preset: preset.id, presetName: preset.name },
         );
-      const { file: _f, path: _p, preset: _s, spec, ...rest } = s;
-      if (spec) Object.assign(item.job.spec, structuredClone(spec));
+      const { file: _f, path: _p, preset: _s, spec, crop = null, burn = null, ...rest } = s;
+      if (spec) item.job.spec = S.fullSpec({ ...item.job.spec, ...structuredClone(spec) });
+      Object.assign(item.job, { crop, burn });
       if (file.bad) item.bad = file.bad;
-      else if (!s.reading) item.source = S.readSource(file.path);
+      else if (!s.reading) Object.assign(item, { source: S.readSource(file.path), look: S.lookOf(file.path) });
       S.autoTracks(item);
       if (s.state === "done") item.result = S.resultOf(item);
       if (s.state === "fail") item.problem = (file.fail ?? S.files.broken.fail).problem(S.nameOf(file.path));

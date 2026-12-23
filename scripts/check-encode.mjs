@@ -27,7 +27,9 @@ const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.s
 if (!scenes.length) throw new Error(`ไม่มีฉากชื่อ ${only} · มี ${every.map((s) => s.name).join(" · ")}`);
 
 const start = Date.now(),
-  [mirror, browser] = await Promise.all([openMirror(CASES[option("case")]), chromium.launch()]);
+  mirror = await openMirror(CASES[option("case")]),
+  // Windows สุ่มพอร์ตว่างให้ได้เลขที่ Chromium ห้ามเปิด เช่น 1723
+  browser = await chromium.launch({ args: [`--explicitly-allowed-ports=${new URL(mirror.url).port}`] });
 let pass = 0,
   fail = 0;
 const print = ({ ok, name, info }) => {

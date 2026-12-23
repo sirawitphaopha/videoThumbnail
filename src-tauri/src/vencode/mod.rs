@@ -2,15 +2,17 @@
 //! ไม่ใช้ชื่อ encode เฉย ๆ เพราะระบบเสียงมี audio/encode อยู่แล้ว · ไฟล์หนังต้นทางอ่านอย่างเดียว ไม่มีจุดไหนในโฟลเดอร์นี้แก้ ย้าย หรือลบ
 //! ยกเว้น queue/trash.rs ที่เดียว ส่งต้นฉบับลงถังขยะเมื่อผู้ใช้กดเองและผ่านครบทุกด่าน
 //!
-//! ค่าที่ตั้งอยู่ spec.rs · ตารางตัวเข้ารหัส codecs.rs codec_table.rs codec_gpu.rs กล่องไฟล์ containers.rs ค่าละเอียด params.rs ชุดตั้งต้น presets.rs
+//! ค่าที่ตั้งอยู่ spec.rs ค่าปรับภาพ picture.rs · ตารางตัวเข้ารหัส codecs.rs codec_table.rs codec_gpu.rs กล่องไฟล์ containers.rs ค่าละเอียด params.rs ชุดตั้งต้น presets.rs
 //! ก่อนเริ่ม source.rs อ่านต้นทาง timing.rs ดูเฟรมเรต tracks.rs เลือกแทร็ก problems.rs ไล่ค่าที่ขัดกัน size.rs คิดขนาด
+//! ปรับภาพ (BUGS ข้อ 1074) look/ หาขอบดำกับภาพสลับเส้น filters/ กราฟตัวกรอง setup.rs วัดเวลากับเตรียมของ burn.rs script.rs ซับที่ฝัง preview.rs ภาพก่อนกับหลัง
 //! คิวของหน้า encode อยู่ queue/ · mine.rs ชุดที่ผู้ใช้บันทึก history.rs รายการไฟล์ที่แปลงแล้ว power.rs กันหลับกับปิดเครื่อง (BUGS ข้อ 1069)
-//! ตอนทำ run.rs เดินทีละขั้น rest.rs sound.rs args.rs filters.rs mux.rs mux_mkv.rs verify.rs · proc.rs เรียกเครื่องมือ scratch.rs โฟลเดอร์ชั่วคราว meter.rs ความคืบหน้า why.rs เหตุที่ล้ม
+//! ตอนทำ run.rs เดินทีละขั้น video_stage.rs เข้ารหัสภาพ rest.rs sound.rs args.rs mux.rs mux_mkv.rs verify.rs · proc.rs เรียกเครื่องมือ scratch.rs โฟลเดอร์ชั่วคราว meter.rs ความคืบหน้า why.rs เหตุที่ล้ม
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 mod args;
+mod burn;
 mod chapters;
 pub mod cmds;
 mod codec_gpu;
@@ -20,20 +22,27 @@ pub mod containers;
 mod encoder_name;
 mod filters;
 pub mod history;
+pub mod look;
 mod meter;
 pub mod mine;
 mod mux;
 mod mux_mkv;
 mod params;
+pub mod picture;
 pub mod power;
 pub mod presets;
+pub mod preview;
 pub mod problems;
+mod problems_filters;
+mod problems_picture;
 mod problems_tracks;
 mod proc;
 pub mod queue;
 mod rest;
 pub mod run;
 mod scratch;
+mod script;
+mod setup;
 pub mod size;
 mod sound;
 pub mod source;
@@ -42,6 +51,7 @@ pub mod spec;
 mod timing;
 mod tracks;
 mod verify;
+mod video_stage;
 mod why;
 
 /// ของรอบตัวที่งานหนึ่งงานใช้ · คำสั่ง Tauri กับเทสสร้างก้อนนี้เอง เครื่องยนต์ไม่รู้จัก Tauri
@@ -117,9 +127,20 @@ impl EncodeSet {
 }
 
 #[cfg(test)]
+mod burn_run_tests;
+#[cfg(test)]
 mod encode_tests;
 #[cfg(test)]
 mod full_tests;
+#[cfg(test)]
+mod golden_tests;
+#[cfg(test)]
+#[path = "picture_kit_tests.rs"]
+mod picture_kit;
+#[cfg(test)]
+mod picture_run_tests;
+#[cfg(test)]
+mod preview_run_tests;
 #[cfg(test)]
 #[path = "testkit_tests.rs"]
 mod testkit;

@@ -1,0 +1,208 @@
+//! ขั้นเข้ารหัสภาพของงานหนึ่งงาน ทุกรอบที่ต้องทำ ลดบิตเรตเมื่อเกินขนาด และทำใหม่เมื่อเฟรมหาย (BUGS ข้อ 1068 1074)
+//! แยกจาก run.rs ที่เรียงลำดับทั้งงาน · ชั้นหลังเปลี่ยนตัวเข้ารหัสหรือแบ่งท่อนได้ที่ไฟล์นี้ไฟล์เดียว
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+use super::args::{Pass, VideoJob};
+use super::proc::{self, End, Log, Progress};
+use super::run::Work;
+use super::spec::EncodeJob;
+use super::timing::{self, Timing};
+use super::{encoder_name, problems, size, why};
+use crate::app::finish::{ApplyProblem, fail};
+
+/// ภาพที่เข้ารหัสเสร็จ ยังไม่ได้รวมกับเสียงและซับ
+pub struct Picture {
+    pub path: PathBuf,
+    pub frames: u64,
+    pub secs: f64,
+    /// มีเฟรมซ้ำหรือถูกตัดเพื่อให้เฟรมเรตคงที่
+    pub reframed: bool,
+    pub encoder: String,
+    pub damaged: bool,
+}
+
+/// เฟรมหายเพราะเฟรมเรตไม่คงที่จริง ทำใหม่แบบคงเวลาเดิม · สุ่มดูแปดจุดก่อนเริ่มไม่ได้เห็นทั้งเรื่อง
+pub fn encode(
+    w: &Work,
+    job: &EncodeJob,
+    other: u64,
+    commands: &mut Vec<String>,
+) -> Result<Picture, ApplyProblem> {
+    if let Some(p) = picture(w, w.video, job, other, commands)? {
+        return Ok(p);
+    }
+    let v = &w.src.video;
+    let peak = timing::peak_of(w.cx.tools, Path::new(&w.src.path))
+        .ok()
+        .flatten()
+        .unwrap_or(v.peak_fps.max(v.avg_fps));
+    let timing = w.video.uneven(peak);
+    w.note(match timing {
+        Timing::Constant(rate) => format!(
+            "ต้นฉบับเฟรมเรตไม่คงที่ตลอดเรื่อง เข้ารหัสใหม่เป็น {} เฟรมต่อวินาทีเท่ากันทั้งเรื่อง",
+            problems::fps_text(rate.fps())
+        ),
+        _ => "ต้นฉบับเฟรมเรตไม่คงที่ตลอดเรื่อง เข้ารหัสใหม่แบบคงเวลาเดิมของทุกเฟรม".into(),
+    });
+    w.meter.again(w.meter.rounds);
+    let again = VideoJob {
+        timing,
+        ..w.video.clone()
+    };
+    picture(w, &again, job, other, commands)?.ok_or_else(|| {
+        fail(
+            "tool",
+            "เข้ารหัสภาพไม่สำเร็จ",
+            vec!["เฟรมหายระหว่างเข้ารหัส".into(), w.untouched.into()],
+        )
+    })
+}
+
+/// เข้ารหัสภาพทุกรอบ · โหมดตั้งขนาดถ้าเกินจะลดบิตเรตแล้วทำรอบสุดท้ายใหม่ · None คือเฟรมหายเพราะเฟรมเรตไม่คงที่
+fn picture(
+    w: &Work,
+    v: &VideoJob,
+    job: &EncodeJob,
+    other: u64,
+    commands: &mut Vec<String>,
+) -> Result<Option<Picture>, ApplyProblem> {
+    let bad = |e: String| fail("tool", "เข้ารหัสภาพไม่สำเร็จ", vec![e, w.untouched.into()]);
+    let sized = w.spec.video.rate.mode == "size";
+    let mut kbps = if sized {
+        size::video_kbps(job, w.src, other).map_err(bad)?
+    } else {
+        w.spec.video.rate.kbps
+    };
+    let mut todo = v.plan();
+    if todo.len() > 1 {
+        w.scratch.expect_stats().map_err(bad)?;
+    }
+    let ext = v.stage_box().0;
+    for attempt in 0..4 {
+        let out = w
+            .scratch
+            .file(&format!("partial-video{attempt}.{ext}"))
+            .map_err(bad)?;
+        let (p, log) = rounds(w, v, &todo, kbps, &out, commands)?;
+        if v.timing == Timing::Grid && p.dropped > 0 {
+            let _ = std::fs::remove_file(&out);
+            return Ok(None);
+        }
+        let bytes = std::fs::metadata(&out).map_or(0, |m| m.len());
+        let limit = (w.spec.video.rate.size_mb * 1e6) as u64;
+        let less = size::over_by(w.video.container.id, bytes, p.frame, other, limit, kbps);
+        if let Some(less) = less.filter(|_| sized) {
+            let _ = std::fs::remove_file(&out);
+            kbps = less;
+            // สถิติของรอบก่อน ๆ ยังใช้ได้ ทำแค่รอบสุดท้าย
+            todo.drain(..todo.len() - 1);
+            w.meter.again(1.0);
+            continue;
+        }
+        let damaged = source_notes(w, &log, &p)? && !w.video.codec.is_copy();
+        return Ok(Some(Picture {
+            damaged,
+            encoder: encoder_name::of(w.video.codec, &log, &out),
+            path: out,
+            frames: p.frame,
+            secs: p.secs,
+            reframed: p.repeated + p.dropped > 0,
+        }));
+    }
+    Err(bad(format!(
+        "ลดบิตเรตแล้วหลายรอบ ไฟล์ยังเกิน {} MB ควรย่อขนาดภาพ",
+        w.spec.video.rate.size_mb
+    )))
+}
+
+/// ทำทุกรอบที่สั่ง คืนผลของรอบสุดท้าย
+fn rounds(
+    w: &Work,
+    v: &VideoJob,
+    todo: &[Pass],
+    kbps: u32,
+    out: &Path,
+    commands: &mut Vec<String>,
+) -> Result<(Progress, Log), ApplyProblem> {
+    let mut last = (Progress::default(), Log::default());
+    for (i, pass) in todo.iter().enumerate() {
+        last = one_pass(w, v, *pass, (i, todo.len()), kbps, (out, commands))?;
+    }
+    Ok(last)
+}
+
+fn one_pass(
+    w: &Work,
+    v: &VideoJob,
+    pass: Pass,
+    (i, n): (usize, usize),
+    kbps: u32,
+    (out, commands): (&Path, &mut Vec<String>),
+) -> Result<(Progress, Log), ApplyProblem> {
+    let bad = |why: Vec<String>| fail("tool", "เข้ารหัสภาพไม่สำเร็จ", why);
+    let args = v.args(pass, kbps, &out.to_string_lossy());
+    commands.push(w.readable("ffmpeg", &args));
+    let phase = if w.video.codec.is_copy() {
+        "กำลังคัดลอกภาพ".to_string()
+    } else if n > 1 {
+        format!("กำลังเข้ารหัสภาพ รอบ {} จาก {n}", i + 1)
+    } else {
+        "กำลังเข้ารหัสภาพ".into()
+    };
+    let weight = w.meter.pass(pass);
+    w.meter.show(&phase, weight, 0.0, None, 0);
+    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
+    let mut p = Progress::default();
+    let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, &mut |l| {
+        if p.read(l) {
+            let part = p.secs / w.secs.max(0.1);
+            w.meter.show(&phase, weight, part, Some(p.fps), p.bytes);
+        }
+    })
+    .map_err(|e| bad(vec![e, w.untouched.into()]))?;
+    match end {
+        End::Cancelled => Err(w.stopped()),
+        End::Failed(f) => {
+            let own = why::of(w.video.codec, &f.lines).unwrap_or(f.why);
+            Err(bad(vec![own.line(), w.untouched.into()]))
+        }
+        End::Done(_) if p.frame == 0 && pass.writes_video() => Err(bad(vec![
+            "ถอดภาพจากต้นฉบับไม่ได้เลย".into(),
+            w.untouched.into(),
+        ])),
+        End::Done(log) => {
+            w.meter.finish(weight);
+            Ok((p, log))
+        }
+    }
+}
+
+/// ต้นฉบับมีจุดเสียไหม · ขาดไปมากคือไฟล์เสียกลางเรื่อง ไม่ปล่อยให้ได้หนังครึ่งเรื่องแล้วบอกว่าเสร็จ
+/// เสียเป็นช่วงสั้น ไม่ทิ้งงานที่ทำมาเป็นชั่วโมง แต่คืน true ให้หน้าจอบอกชัดและไม่ให้ทิ้งต้นฉบับ
+fn source_notes(w: &Work, log: &Log, p: &Progress) -> Result<bool, ApplyProblem> {
+    let short = w.secs - p.secs;
+    if log.error_count > 0 && short > (w.secs * 0.02).max(2.0) {
+        return Err(fail(
+            "badsource",
+            "ต้นฉบับเสียกลางเรื่อง",
+            vec![
+                format!("ถอดภาพได้แค่ {:.0} จาก {:.0} วินาที", p.secs, w.secs),
+                w.untouched.into(),
+            ],
+        ));
+    }
+    let damaged = log.error_count > 0;
+    if damaged {
+        w.note(format!("ต้นฉบับมีจุดเสีย {} จุด ภาพตรงนั้นอาจแตก", log.error_count));
+    }
+    if let (Some(n), None, Timing::Grid | Timing::Exact) =
+        (w.src.video.frames, w.video.cut, w.video.timing)
+        && n > p.frame
+        && !w.video.pace().changes()
+    {
+        let (all, got) = (problems::count_text(n), problems::count_text(p.frame));
+        w.note(format!("ต้นฉบับจดไว้ว่ามี {all} เฟรม ถอดได้ {got} เฟรม"));
+    }
+    Ok(damaged)
+}

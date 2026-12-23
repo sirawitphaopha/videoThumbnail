@@ -48,6 +48,10 @@ impl Rational {
             f64::from(self.num) / f64::from(self.den)
         }
     }
+    /// คูณด้วยเศษส่วน เช่น คืนฟิล์มเหลือสี่ในห้า
+    pub fn times(self, num: u32, den: u32) -> Self {
+        r(self.num.saturating_mul(num), self.den.saturating_mul(den)).reduced()
+    }
     fn reduced(self) -> Self {
         let (mut a, mut b) = (self.num, self.den);
         while b > 0 {
@@ -160,6 +164,31 @@ pub fn first_shown(tools: &Path, path: &Path) -> Result<f64, String> {
     Ok(Sampled(runs).first().unwrap_or(0.0))
 }
 
+/// เวลาของเฟรมสุดท้ายที่แสดง · end คือเวลาจบตามหัวไฟล์ ดูแค่ช่วงท้าย · ไม่เจอคือไม่รู้
+pub fn last_shown(tools: &Path, path: &Path, end: f64) -> Result<Option<f64>, String> {
+    // เสียงหรือซับยาวกว่าภาพได้หลายวินาที ไม่เจอในช่วงสั้นค่อยย้อนไกลขึ้น
+    for back in [15.0, 120.0] {
+        let spot = format!("{:.3}%+{}", (end - back).max(0.0), back * 2.0);
+        let text = shown_times(tools, path, &spot, PROBE_TIMEOUT)?.unwrap_or_default();
+        let last = runs_of(&text).into_iter().flatten().max_by(f64::total_cmp);
+        if last.is_some() {
+            return Ok(last);
+        }
+    }
+    Ok(None)
+}
+
+/// เวลาของทุกเฟรมที่แสดงในช่วงนี้ เรียงจากน้อยไปมาก
+pub fn shown_between(tools: &Path, path: &Path, from: f64, to: f64) -> Result<Vec<f64>, String> {
+    let spot = format!("{:.3}%{to:.3}", from.max(0.0));
+    let text = shown_times(tools, path, &spot, PROBE_TIMEOUT)?.unwrap_or_default();
+    let mut all: Vec<f64> = runs_of(&text).into_iter().flatten().collect();
+    all.sort_by(f64::total_cmp);
+    all.dedup();
+    all.retain(|t| (from..=to).contains(t));
+    Ok(all)
+}
+
 /// เฟรมเรตของช่วงที่เร็วสุดทั้งเรื่อง อ่านหัวแพ็กเก็ตทั้งไฟล์ ใช้เฉพาะเมื่อสุ่มดูแล้วพลาด
 pub fn peak_of(tools: &Path, path: &Path) -> Result<Option<f64>, String> {
     // อ่านทั้งไฟล์ หนังบลูเรย์ 50 GB บนฮาร์ดดิสก์ใช้หลายนาที เผื่อที่ 20 MB ต่อวินาที
@@ -258,6 +287,24 @@ impl Sampled {
             .all(|gaps| gaps.iter().filter(|g| !fits(g)).count() * 20 <= gaps.len())
             .then_some(rate)
     }
+}
+
+/// ความยาวที่สั่ง ffmpeg อ่าน สั้นกว่าช่วงจริงครึ่งเฟรม · มันนับจากเฟรมแรกที่ได้ ซึ่ง MKV ปัดเวลาเป็นมิลลิวินาที
+/// นับเต็มช่วงแล้วบางช่วงได้เฟรมถัดไปติดมาท้ายเรื่อง (BUGS ข้อ 1074)
+pub fn cut_secs([from, to]: [f64; 2], fps: f64) -> f64 {
+    let frame = 1.0 / fps.max(1.0);
+    (to - from - frame * 0.5).max(frame * 0.25)
+}
+
+/// อ่านเฉพาะช่วงที่ตัด ใส่ก่อน -i · เริ่มก่อนหนึ่งในสี่เฟรม เฟรมที่อยู่ตรงขอบพอดีจะไม่หลุดเพราะการปัดเศษ
+pub fn cut_args(cut: [f64; 2], fps: f64) -> [String; 4] {
+    let start = cut[0] - 0.25 / fps.max(1.0);
+    [
+        "-ss".into(),
+        format!("{:.6}", start.max(0.0)),
+        "-t".into(),
+        format!("{:.6}", cut_secs(cut, fps)),
+    ]
 }
 
 #[cfg(test)]

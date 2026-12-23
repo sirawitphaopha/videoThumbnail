@@ -145,6 +145,7 @@ const packed = Object.fromEntries(
 const CARD = {
   mkvtoolnix: "MKVToolNix",
   ffmpeg: "FFmpeg",
+  nnedi3: "nnedi3",
   mediainfo: "MediaInfo",
   flac: "FLAC",
   "opus-tools": "opus-tools",

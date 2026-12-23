@@ -181,7 +181,9 @@ async function firstFolder(t) {
     await t.page.waitForSelector("[data-enc-dirother]");
     await pick(t, "E:\\วิดีโอที่แปลงแล้ว");
     await t.tap("[data-enc-dirother]");
-    if (await t.count("[data-enc-dirok]")) await t.tap("[data-enc-dirok]");
+    // หน้าต่างรับโฟลเดอร์ที่เลือกช้ากว่าการกดหนึ่งจังหวะ กดก่อนชื่อขึ้นได้โฟลเดอร์เดิม
+    t.check("หน้าต่างขึ้นโฟลเดอร์ที่เพิ่งเลือก", await t.reads(".dlg", /วิดีโอที่แปลงแล้ว/));
+    await t.tap("[data-enc-dirok]");
     t.check("เลือกโฟลเดอร์อื่นแล้วจำไว้", await t.until(() => window.__enc.settings.encode.dir === "E:\\วิดีโอที่แปลงแล้ว"));
     t.check("ที่ว่างเปลี่ยนตามไดรฟ์ใหม่", await t.reads("[data-enc-free]", /1\.12 GB/), await t.text("[data-enc-free]"));
   });
@@ -190,6 +192,7 @@ async function firstFolder(t) {
     await t.tap("[data-enc-start]");
     const DLG = '[data-enc-dlg="problem"]';
     t.check("ที่ว่างไม่พอ ไม่เริ่ม บอกว่าต้องใช้เท่าไหร่มีเท่าไหร่", await t.reads(".dlg", /ไม่พอ[\s\S]*GB[\s\S]*GB/));
+    await t.layout("หน้าต่างที่ว่างไม่พอ", ".dlg");
     await t.shot("หน้าต่าง-ที่ว่างไม่พอ");
     await t.page.locator(".dlg button").click();
     t.check(

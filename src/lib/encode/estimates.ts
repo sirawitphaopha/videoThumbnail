@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { vencodeApi, type EncodeEstimate, type EncodeItem } from "../api";
 import { dropStep, flushEdits, holdStep } from "./queue";
-import { sameSpec } from "./presets";
+import { sameSpec } from "./same";
 
 type Trying = {
   /** เรื่องที่กำลังลอง */

@@ -109,6 +109,7 @@ function DdRow<T extends string>({ p, dd, o, i }: Part<T> & { o: DdOption<T>; i:
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => pick(o.value)}
       >
+        {o.icon && <span className="opt-i">{o.icon}</span>}
         {o.lead && <span className="mm-tag mm-lead">{o.lead}</span>}
         <span className="opt-t">{o.label}</span>
         {o.note && <span className="note">{o.note}</span>}

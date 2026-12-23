@@ -4,8 +4,9 @@ export function simCheck(S) {
   const codecOf = (id) => S.table.codecs.find((c) => c.id === id);
   const boxOf = (id) => S.table.containers.find((c) => c.id === id);
   const LABEL = { hdmv_pgs_subtitle: "PGS", dvd_subtitle: "VobSub", subrip: "SRT" };
+  const LANG = { tha: "ไทย", jpn: "ญี่ปุ่น", eng: "อังกฤษ" };
   const trackName = (kind, list, t) => {
-    const lang = !t.lang || t.lang === "und" ? "" : ` ${t.lang}`;
+    const lang = !t.lang || t.lang === "und" ? "" : ` ภาษา${LANG[t.lang] ?? ` ${t.lang.toUpperCase()}`}`;
     return `${kind}ที่ ${list.indexOf(t) + 1}${lang} ชนิด ${LABEL[t.codec] ?? t.codec.toUpperCase()}`;
   };
   const outSeconds = (job, src) => (job.cut ? Math.min(job.cut[1], src.duration) - job.cut[0] : src.duration);
@@ -73,7 +74,8 @@ export function simCheck(S) {
     else if (bits < src.video.bits)
       add("video.bits", false, `ต้นฉบับ ${src.video.bits} บิต ไฟล์ใหม่ ${bits} บิต การไล่สีจะหยาบลง`);
 
-    const size = S.outSize(job.spec, src);
+    const size = S.outSize(job.spec, src, job.crop);
+    found.push(...S.pictureProblems(job, src));
     if (picture.short > Math.min(size.w, size.h) && picture.aspect)
       add("picture.short", false, `ภาพที่ตัดแล้วเล็กกว่า ${picture.short} โปรแกรมไม่ขยายภาพ จะได้ ${size.w} × ${size.h}`);
 
@@ -100,28 +102,13 @@ export function simCheck(S) {
     return found.sort((a, b) => Number(b.block) - Number(a.block));
   };
 
-  /** ขนาดภาพของไฟล์ใหม่ สูตรเดียวกับ plan() ใน vencode/filters.rs เฉพาะจุดภาพสี่เหลี่ยมจัตุรัส · ตัดแล้วไม่ขยาย จึงปัดลงเป็นเลขคู่ */
-  S.outSize = (spec, src) => {
-    const even = (n) => Math.max(2, Math.round(n / 2) * 2),
-      down = (n) => Math.max(2, Math.floor(n / 2) * 2),
-      { width: w, height: h } = src.video,
-      { short, aspect } = spec.picture,
-      byShort = (r, s) => (r < 1 ? { w: even(s), h: even(s / r) } : { w: even(s * r), h: even(s) });
-    if (!aspect) return short && short < Math.min(w, h) ? byShort(w / h, short) : { w: down(w), h: down(h) };
-    const [a, b] = aspect.split(":").map(Number),
-      r = a / b,
-      cut = { w: Math.min(w, h * r), h: Math.min(h, w / r) },
-      natural = Math.min(cut.w, cut.h);
-    return !short || short >= natural ? { w: down(cut.w), h: down(cut.h) } : byShort(r, short);
-  };
-
   /** ขนาดที่คาด เลข crf มากไฟล์เล็กลง หกขั้นราวครึ่งหนึ่ง · ตัวเลขแค่ต้องสมเหตุผลและเปลี่ยนตามค่า */
   S.guess = (job, src) => {
     const { rate } = job.spec.video,
       codec = codecOf(job.spec.video.encoder),
       seconds = outSeconds(job, src),
       t = tracks(job, src, boxOf(job.spec.container)),
-      { w, h } = S.outSize(job.spec, src),
+      { w, h } = S.outSize(job.spec, src, job.crop),
       step =
         ((codec.crf.higherIsBetter ? -1 : 1) * (rate.crf - codec.crf.default) * 51) / (codec.crf.max - codec.crf.min),
       crfBits = w * h * src.video.fps * 0.07 * 2 ** (-step / 6),

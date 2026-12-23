@@ -111,6 +111,7 @@ export function installMeasure() {
         .join(" ");
       if (/undefined|NaN|\[object|Infinity|\bnull\b/.test(text)) bad.push(`ค่าหลุด ${short(text, 60)}`);
       if (/[·?]/.test(text) && !e.closest(theirs)) bad.push(`เครื่องหมายที่ห้ามใช้ ${short(text, 60)}`);
+      if (/\b(tha|jpn|eng|und)\b/.test(text) && !e.closest(theirs)) bad.push(`รหัสภาษาแทนชื่อภาษา ${short(text, 60)}`);
     }
     return bad;
   }
@@ -126,6 +127,33 @@ export function installMeasure() {
       if (ratio < 3) bad.add(`${nameOf(e)} “${short(e.textContent)}” ${ratio.toFixed(2)}`);
     }
     return [...bad];
+  }
+
+  /** จุดที่ต้องมีไอคอนนำหน้าคำ (BUGS ข้อ 1073 พี่กันสั่งห้ามตกหล่น) · แผงแปลงเสียงเป็นของกลางของหน้าอื่นด้วย ไม่นับ */
+  const NEED =
+    ".enc-sec > h3, .enc-target, .enc-out dt, .enc-keep, .enc-qlabel, .enc-opt, .enc-count > *, .encpill, .encrow-why, .enc-dir-k, .enc-dlgt, .dlg > h4, .enc-problems > li, .dd, .opt, .enc-chip, .seg button, .enc-link, .btn";
+  /** ปุ่มคำอธิบายที่อยู่ท้ายคำ ไม่ใช่ไอคอนของเรื่องนั้น */
+  const TIP = "[data-info]";
+  function icons(root) {
+    const bad = [];
+    for (const e of all(root, `${NEED}, button`)) {
+      if (e.closest(TIP) || e.matches("[role=switch]")) continue;
+      const dlg = e.closest(".dlg");
+      if (dlg && !dlg.querySelector("[data-enc-dlg]")) continue;
+      const mark = all(e, "svg").find((s) => !s.closest(TIP)),
+        word = [e, ...all(e, "*")].find((x) => hasText(x) && !x.closest(TIP));
+      if (!mark) bad.push(`${nameOf(e)} “${short(e.textContent)}” ไม่มีไอคอน`);
+      else if (mark.getBoundingClientRect().width < mark.getBoundingClientRect().height - 1)
+        bad.push(`${nameOf(e)} “${short(e.textContent)}” ไอคอนโดนบีบ ${px(mark.getBoundingClientRect().width)}`);
+      else if (
+        word &&
+        e.matches(NEED) &&
+        word.getBoundingClientRect().left < mark.getBoundingClientRect().left - 1 &&
+        !word.contains(mark)
+      )
+        bad.push(`${nameOf(e)} “${short(e.textContent)}” ไอคอนไม่ได้อยู่หน้าคำ`);
+    }
+    return bad;
   }
 
   /** ของที่กาง จิ้ม 100 จุดทั่วแผง ต้องโดนตัวมันเอง และอยู่ในจอทั้งแผง */
@@ -151,6 +179,8 @@ export function installMeasure() {
     กดถึงทุกปุ่มที่เห็น: covered,
     ข้อความถูกกฎ: words,
     ตัวหนังสืออ่านออก: contrast,
+    ไอคอนครบทุกจุด: icons,
+    ...window.__fine,
   };
   /** วัดครบทุกข้อของกล่องหนึ่ง · หากล่องไม่เจอนับเป็นผิดทุกข้อ */
   const layout = (css) => {

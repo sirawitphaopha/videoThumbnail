@@ -53,6 +53,8 @@ const NOISY: &[&str] = &[
     "_progress",
     "thai_check",
     "venc_check",
+    "venc_look",
+    "venc_preview",
 ];
 
 /// คำสั่งล่าสุดที่จด กับเวลา · กันคำสั่งตัวเดิมที่เรียกรัว ๆ จดซ้ำ

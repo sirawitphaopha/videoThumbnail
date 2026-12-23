@@ -2,6 +2,7 @@
 // ฉากหนึ่งใช้หน้าของตัวเอง จึงรันพร้อมกันได้หลายฉาก · หาปุ่มไม่เจอหรือรอไม่ถึงนับเป็นตก ไม่มีการข้าม
 import { mkdirSync } from "node:fs";
 import { installSee } from "./measure-base.mjs";
+import { installFine } from "./measure-fine.mjs";
 import { installMeasure } from "./measure.mjs";
 import { enterEncode, openEncode } from "./sim.mjs";
 
@@ -27,8 +28,8 @@ function watchButtons() {
     /** กล่องที่มีหลายปุ่ม แยกด้วยคำบนปุ่ม */
     GROUP = ["amode", "arule", "jobs", "hdr"];
   const keyOf = (e) => {
-    // แผงแปลงเสียงเป็นของเดิม มีตัวตรวจของตัวเอง
-    if (e.closest("[data-codec-panel], .infotip")) return null;
+    // แผงแปลงเสียงกับหน้าต่างปรับภาพ มีตัวตรวจของตัวเองที่กดครบทุกปุ่มแล้ว
+    if (e.closest("[data-codec-panel], .dlg:has([data-encpic]), .infotip")) return null;
     if (e.matches(".infob")) return `ⓘ ${e.dataset.info}`;
     for (let x = e; x && x !== document.body; x = x.parentElement)
       for (const { name, value } of x.attributes) {
@@ -70,6 +71,7 @@ export async function openScene(browser, url, { sim, clock }) {
   await page.exposeFunction("__encNote", (kind, key) => void known[kind].add(key));
   if (clock) await page.clock.install();
   await page.addInitScript(installSee);
+  await page.addInitScript(installFine);
   await page.addInitScript(installMeasure);
   await page.addInitScript(watchButtons);
   await openEncode(page, { ...sim, url });

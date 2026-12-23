@@ -10,6 +10,8 @@ $tar  = Join-Path $env:WINDIR 'System32\tar.exe'
 $mkv = @{ path = 'vendor\mkvtoolnix\mkvtoolnix-64-bit-103.0.7z';        sha = '01d76dbfdbd5615d9e02f69b0710d1429a902d47a98c8eee33bd884c4fcb3cbf' }
 # FFmpeg 9.1 ชุด full ของ gyan.dev ออก 20 พ.ย. 2569 · อัปเดตจาก 9.0.2 พี่กันสั่ง 24 พ.ย. 2569 "อัปเดต เเละแก้ 156 เลย" (BUGS ข้อ 158) · ค่า SHA-256 ตรงกับที่ GitHub ของผู้ทำ (GyanD/codexffmpeg) ให้มา
 $ff  = @{ path = 'vendor\ffmpeg\ffmpeg-9.1-full_build.7z';              sha = '1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16' }
+# ไฟล์น้ำหนักของ nnedi3 รุ่น 12 · ตัวกรอง nnedi ใน ffmpeg ไม่ได้รวมมา คู่มือ ffmpeg ชี้ให้โหลดจากที่เก็บนี้ (BUGS ข้อ 1074) · ที่เก็บปิดแล้ว ไฟล์ไม่เปลี่ยนอีก
+$nn  = @{ path = 'vendor\nnedi3\nnedi3_weights.bin';                  sha = '27f382430435bb7613deb1c52f3c79c300c9869812cfe29079432a9c82251d42' }
 $mi  = @{ path = 'vendor\mediainfo\MediaInfo_CLI_26.12_Windows_x64.zip'; sha = 'a293fb47f22d1bdb9226ac13217f7862358951fed6da088ce68898e864270f17' }
 # ตัวแปลงเสียงของหน้าเสียงและซับกับหน้ากราฟเสียง (พี่กันอนุญาตโหลด 7 พ.ย. 2569 "โหลดเลย / และ mp3 เอาล่าสุด ล่าสุดทุกตัว")
 $fl  = @{ path = 'vendor\flac\flac-1.5.0-win.zip';                      sha = '53f1500f0d6e7c61379d7fee50d4a9f7f504c650009506d9ba015530d76c0dde' }
@@ -142,6 +144,7 @@ foreach ($c in $copies) {
 Copy-Item -LiteralPath (Join-Path $root 'vendor\qaac\COPYING.txt') -Destination (Join-Path $lic 'qaac-COPYING.txt') -Force
 # TAK แนบไฟล์ zip เดิมทั้งไฟล์ ตามเงื่อนไขการแจกของผู้ทำ (สัญญาอยู่ใน Readme.html ของแต่ละโฟลเดอร์ใน zip)
 Copy-Item -LiteralPath (Join-Path $root $tk.path) -Destination (Join-Path $dest 'TAK_2.3.3.zip') -Force
+Copy-Item -LiteralPath (Join-Path $root $nn.path) -Destination (Join-Path $dest 'nnedi3_weights.bin') -Force
 # ข้อความสัญญาของ mpv ไม่มีในชุด dev เก็บสำเนาจากที่เก็บของ mpv ไว้ที่ vendor\mpv
 Copy-Item -LiteralPath (Join-Path $root 'vendor\mpv\LICENSE.GPL.txt') -Destination (Join-Path $lic 'mpv-GPL-2.0.txt') -Force
 Copy-Item -LiteralPath (Join-Path $root 'vendor\mpv\Copyright.txt') -Destination (Join-Path $lic 'mpv-Copyright.txt') -Force
@@ -187,6 +190,7 @@ $sources = @"
 - MKVToolNix 103.0 แบบพกพา 64 บิต · สัญญา GPL v2 · ซอร์สโค้ด https://mkvtoolnix.download/source.html (เก็บสำเนาไว้ที่ vendor\mkvtoolnix-source)
 - FFmpeg 9.1 full build จาก https://www.gyan.dev/ffmpeg/builds/ · สัญญา GPL v3 · ซอร์สโค้ด https://ffmpeg.org/download.html
 - MediaInfo CLI 26.12 จาก https://mediaarea.net/ · สัญญา BSD-2-Clause
+- ไฟล์น้ำหนักของ nnedi3 รุ่น 12 (nnedi3_weights.bin ตัวรวมภาพสลับเส้น nnedi ของ FFmpeg ต้องอ่านไฟล์นี้) จาก https://github.com/dubhatervapoursynth/vapoursynth-nnedi3 · ตัวกรองต้นฉบับของ tritical · สัญญา GPL รุ่น 2 (ข้อความเดียวกับ licenses\x265-GPL-2.0.txt)
 - FLAC 1.5.0 (flac.exe libFLAC.dll) จาก https://xiph.org/flac/download.html · ตัว flac สัญญา GPL v2 ห้องสมุด libFLAC สัญญา BSD (Xiph) · ซอร์สโค้ด https://github.com/xiph/flac
 - opusenc จาก opus-tools 0.2-52-g5f894e9 ทำด้วย libopus 1.6.1 · ชุดที่ทำโดย RareWares https://www.rarewares.org/files/opus/ · สัญญา BSD 2 ข้อ (Xiph) ไฟล์บีบอัดไม่มีข้อความสัญญาแนบ ข้อความเต็มอยู่ https://github.com/xiph/opus-tools/blob/master/COPYING และ https://opus-codec.org/license/
 - LAME 4.1 (lame.exe libmpg123-0.dll) · ชุดที่ทำโดย RareWares https://www.rarewares.org/files/mp3/ · LAME สัญญา LGPL รุ่น 2 หรือใหม่กว่า libmpg123 สัญญา LGPL 2.1 (ใช้ข้อความ LGPL 2.1 จากชุด FLAC เพราะไฟล์บีบอัดไม่มีข้อความสัญญาแนบ) · ซอร์สโค้ด https://lame.sourceforge.io/ และ https://www.mpg123.de/

@@ -120,15 +120,35 @@
   flex: none;
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   height: 20px;
-  padding: 0 8px;
+  padding: 0 8px 0 6px;
   border-radius: 99px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
+.encpill svg {
+  flex: none;
+}
+/* ไอคอนติดหน้าคำ ทั้งบนปุ่มคู่ปุ่มสาม ในบรรทัด และบนหัวหน้าต่างซ้อน (BUGS ข้อ 1073) */
+.enc-marked,
+.enc-iconed,
+.enc-dlgt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.enc-dlgt {
+  gap: 8px;
+}
+.enc-dlgt > svg {
+  flex: none;
+  color: var(--accent);
+}
+/* เข้มกว่าป้ายกลางของโปรแกรมหนึ่งขั้น โหมดมืดแปลงสีเดิมแล้วเท่าพื้นหน้า */
 .encpill.wait {
-  background: #f9eaef;
+  background: #f1d6df;
   color: var(--txt2);
 }
 .encpill.ok {

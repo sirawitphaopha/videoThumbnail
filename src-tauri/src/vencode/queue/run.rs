@@ -148,6 +148,8 @@ impl Queue {
         if let Some(end) = end {
             self.host.finished(end);
         }
+        // เรื่องที่ค้างไว้ตอนเริ่มเข้ารหัส หาต่อ
+        self.look_missing();
     }
 
     fn step(self: &Arc<Self>) -> Result<Step, String> {

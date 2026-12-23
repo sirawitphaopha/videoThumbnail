@@ -3,12 +3,14 @@
 import { useRef } from "react";
 import { CardIcon, Phr } from "../../components/ui";
 import OutSec from "./OutSec";
+import PictureSec from "./PictureSec";
 import PresetSec from "./PresetSec";
 import ProblemSec, { problemsOf } from "./ProblemSec";
 import QualitySec from "./QualitySec";
 import RuleSec from "./RuleSec";
 import TrackSec from "./TrackSec";
 import type { EncodePg } from "./useEncodePage";
+import { IbBack, IbProps } from "../../components/icons";
 
 export default function SetPane({ pg }: { pg: EncodePg }) {
   const { target } = pg,
@@ -48,6 +50,7 @@ export default function SetPane({ pg }: { pg: EncodePg }) {
         )}
         <div className="enc-secs" inert={!!target.locked}>
           <PresetSec pg={pg} />
+          {!target.mixed && <PictureSec pg={pg} />}
           {!target.mixed && <OutSec pg={pg} it={one ?? alone} />}
           {!target.mixed && <QualitySec pg={pg} />}
           {one ? <TrackSec pg={pg} it={one} /> : <RuleSec pg={pg} />}
@@ -73,12 +76,14 @@ function TargetHead({ pg }: { pg: EncodePg }) {
   }[kind];
   return (
     <header className="enc-target" data-enc-target data-kind={kind} data-n={n}>
+      <IbProps size={15} />
       <span className="enc-target-k">{text[0]}</span>
       <b data-elip title={kind === "one" ? text[1] : undefined}>
         {text[1]}
       </b>
       {(kind === "one" || kind === "many") && (
         <button type="button" className="enc-link" onClick={select.clear} data-enc-target-all>
+          <IbBack size={13} />
           กลับไปตั้งทั้งคิว
         </button>
       )}

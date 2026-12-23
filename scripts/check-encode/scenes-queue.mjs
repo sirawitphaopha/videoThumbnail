@@ -102,6 +102,13 @@ async function finished(t) {
     t.same("ไม่มีปุ่มส่งต้นฉบับลงถังขยะ", await t.page.locator(`${hurt} [data-enc-trash]`).count(), 0);
     t.same("แถวที่ไม่มีจุดเสียยังมีปุ่มถังขยะ", await t.page.locator(`${done} [data-enc-trash]`).count(), 1);
   });
+  await t.part("เลือกเรื่องที่เสร็จแล้ว", async () => {
+    await t.page.locator(`${done} [data-enc-title]`).click();
+    t.check("แผงขวาเป็นของเรื่องที่เสร็จแล้ว", await t.reads("[data-enc-target]", /1นาที/));
+    t.same("เสร็จแล้วไม่ขึ้นหัวข้อควรรู้ก่อนเริ่ม", await t.count("[data-enc-problems]"), 0);
+    await t.page.locator(`${fail} [data-enc-title]`).click();
+    t.check("เรื่องที่ยังเริ่มใหม่ได้ หัวข้อนี้ยังขึ้น", await t.until(() => !!document.querySelector("[data-enc-problems]")));
+  });
   await t.part("แถวที่ไม่สำเร็จ", async () => {
     const why = await t.text(`${fail} [data-enc-why]`);
     t.check("พังแล้วบอกเหตุผลใต้แถว", /เสียกลางเรื่อง/.test(why) && /37 จาก 60/.test(why), why);

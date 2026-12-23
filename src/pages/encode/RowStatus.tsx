@@ -3,10 +3,18 @@ import type { EncodeItem } from "../../lib/api";
 import { longText, savedPercent } from "../../lib/encode/describe";
 import { estimateOf, useEstimates } from "../../lib/encode/estimates";
 import { useEncodeStep } from "../../lib/encode/queue";
+import { adjustedOf } from "../../lib/encode/filters";
 import { fmtSize } from "../../lib/format";
+import { IbTrash, IcClock } from "../../components/icons";
+import { IcAdjust } from "../../components/icons/encode";
+import { phaseMark, stateMark } from "./marks";
 
-const Pill = ({ kind, children }: { kind: "wait" | "ok" | "bad" | "warn"; children: string }) => (
-  <span className={"encpill " + kind}>{children}</span>
+type PillProps = { kind: "wait" | "ok" | "bad" | "warn"; icon: React.ReactNode; children: string };
+const Pill = ({ kind, icon, children }: PillProps) => (
+  <span className={"encpill " + kind}>
+    {icon}
+    {children}
+  </span>
 );
 
 /** เล็กลงหรือใหญ่ขึ้นกี่เปอร์เซ็นต์ */
@@ -23,13 +31,19 @@ function Working({ id }: { id: string }) {
       <progress className="encbar" max={100} value={pct} aria-label="ความคืบหน้า" data-enc-bar />
       <span className="encrow-nums">
         <b data-enc-pct>{Math.floor(pct)}%</b>
+        {phaseMark(step?.phase)}
         <span data-elip data-enc-phase>
           {step?.phase ?? "กำลังเริ่ม"}
         </span>
         {step?.fps != null && (
           <span data-enc-fps>{step.fps < 10 ? step.fps.toFixed(1) : Math.round(step.fps)} fps</span>
         )}
-        {step?.eta != null && <span data-enc-eta>เหลือราว {longText(step.eta)}</span>}
+        {step?.eta != null && (
+          <span className="enc-iconed" data-enc-eta>
+            <IcClock size={12} />
+            เหลือราว {longText(step.eta)}
+          </span>
+        )}
       </span>
     </div>
   );
@@ -45,24 +59,33 @@ export default function RowStatus({ it }: { it: EncodeItem }) {
   return (
     <div className="encrow-s" data-enc-status>
       {it.bad ? (
-        <Pill kind="bad">อ่านไฟล์ไม่ได้</Pill>
+        <Pill kind="bad" icon={stateMark("fail")}>
+          อ่านไฟล์ไม่ได้
+        </Pill>
       ) : it.state === "done" ? (
         <Done it={it} />
       ) : it.state === "fail" ? (
-        <Pill kind="bad">{it.problem?.kind === "missing" ? "หาไฟล์ไม่เจอ" : "ไม่สำเร็จ"}</Pill>
+        <Pill kind="bad" icon={stateMark("fail")}>
+          {it.problem?.kind === "missing" ? "หาไฟล์ไม่เจอ" : "ไม่สำเร็จ"}
+        </Pill>
       ) : it.state === "stop" ? (
         <>
-          <Pill kind="warn">หยุดแล้ว</Pill>
+          <Pill kind="warn" icon={stateMark("stop")}>
+            หยุดแล้ว
+          </Pill>
           <span>ไฟล์ที่ทำค้างถูกลบ</span>
         </>
       ) : (
-        <Pill kind="wait">{!it.source ? "กำลังอ่านไฟล์" : step ? `${step.phase} ${Math.floor(step.pct)}%` : "รอ"}</Pill>
+        <Pill kind="wait" icon={!it.source ? stateMark("read") : step ? phaseMark(step.phase, 12) : stateMark("wait")}>
+          {!it.source ? "กำลังอ่านไฟล์" : step ? `${step.phase} ${Math.floor(step.pct)}%` : "รอ"}
+        </Pill>
       )}
       {it.state !== "done" && it.source && (
         <span>
           {est ? `${fmtSize(size)} → ราว ${fmtSize(est.bytes)} ${savedText(size, est.bytes)}` : fmtSize(size)}
         </span>
       )}
+      <Adjusted it={it} />
       {it.state !== "done" && (
         <span className="encrow-p" data-elip>
           {it.presetName}
@@ -72,20 +95,51 @@ export default function RowStatus({ it }: { it: EncodeItem }) {
   );
 }
 
+/** เรื่องนี้ปรับภาพอะไรไว้บ้าง ไม่ได้ปรับไม่ขึ้น */
+function Adjusted({ it }: { it: EncodeItem }) {
+  const list = adjustedOf(it);
+  if (!list.length) return null;
+  const text = list.join(", ");
+  return (
+    <span className="encrow-pics" title={`ปรับภาพ ${text}`} data-enc-pics>
+      <IcAdjust size={12} />
+      <span data-elip>{text}</span>
+    </span>
+  );
+}
+
 function Done({ it }: { it: EncodeItem }) {
   const r = it.result;
-  if (!r) return <Pill kind="ok">เสร็จ</Pill>;
+  if (!r)
+    return (
+      <Pill kind="ok" icon={stateMark("done")}>
+        เสร็จ
+      </Pill>
+    );
   const grew = r.size > r.srcSize;
   return (
     <>
-      {r.damaged ? <Pill kind="warn">เสร็จ ภาพมีจุดเสีย</Pill> : <Pill kind="ok">เสร็จ</Pill>}
+      {r.damaged ? (
+        <Pill kind="warn" icon={stateMark("fail")}>
+          เสร็จ ภาพมีจุดเสีย
+        </Pill>
+      ) : (
+        <Pill kind="ok" icon={stateMark("done")}>
+          เสร็จ
+        </Pill>
+      )}
       <span>
         {fmtSize(r.srcSize)} → {fmtSize(r.size)}
       </span>
       <b className={grew ? "grew" : "saved"} data-enc-saved>
         {savedText(r.srcSize, r.size)}
       </b>
-      {it.trashed && <span data-enc-trashed>ต้นฉบับอยู่ในถังขยะ</span>}
+      {it.trashed && (
+        <span className="enc-iconed" data-enc-trashed>
+          <IbTrash size={12} />
+          ต้นฉบับอยู่ในถังขยะ
+        </span>
+      )}
     </>
   );
 }

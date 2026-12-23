@@ -3,6 +3,7 @@ use std::any::Any;
 use std::path::Path;
 
 use super::super::EncodeSet;
+use super::super::look::EncodeLook;
 use super::super::size::Estimate;
 use super::super::source::SourceInfo;
 use super::super::spec::{EncodeJob, EncodeResult};
@@ -14,6 +15,8 @@ pub type Stop<'a> = &'a (dyn Fn() -> bool + Sync);
 pub trait Host: Send + Sync + 'static {
     fn settings(&self) -> EncodeSet;
     fn source(&self, path: &Path) -> Result<SourceInfo, String>;
+    /// หาขอบดำ ภาพสลับเส้น และจอดำหัวท้าย
+    fn look(&self, path: &str, stop: Stop) -> Result<EncodeLook, ApplyProblem>;
     fn estimate(&self, id: &str, job: &EncodeJob, stop: Stop) -> Result<Estimate, ApplyProblem>;
     /// แปลงจนเสร็จและตรวจผ่าน · expect คือขนาดที่คาดไว้แล้ว
     fn encode(

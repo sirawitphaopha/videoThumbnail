@@ -7,7 +7,15 @@ const has = (e: EncodeEdit, id: string) => e.ids.includes(id);
 function edited(it: EncodeItem, e: EncodeEdit): EncodeItem {
   return {
     ...it,
-    job: { ...it.job, spec: e.spec ?? it.job.spec, tracks: e.tracks ?? it.job.tracks, name: e.name ?? it.job.name },
+    job: {
+      ...it.job,
+      spec: e.spec ?? it.job.spec,
+      tracks: e.tracks ?? it.job.tracks,
+      name: e.name ?? it.job.name,
+      // null คือเลิกตัดหรือเลิกฝัง ต่างจากไม่ได้ส่งมา
+      crop: e.crop === undefined ? it.job.crop : e.crop,
+      burn: e.burn === undefined ? it.job.burn : e.burn,
+    },
     preset: e.preset ?? it.preset,
     presetName: e.presetName ?? it.presetName,
     // ขนาดที่คาดไว้เป็นของค่าเดิม ขึ้นต่อแล้วจะเป็นตัวเลขที่ผิด

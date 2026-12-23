@@ -3,13 +3,15 @@
 //! ไม่ผ่านแล้วไฟล์ใหม่ถูกลบพร้อมโฟลเดอร์ชั่วคราว ไม่มีไฟล์เสียหลุดออกไปเป็นชื่อจริง · ต้นฉบับอ่านอย่างเดียว
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader};
+use std::ops::RangeInclusive;
 use std::path::Path;
 
 use super::args::{head, words};
-use super::filters;
+use super::problems::count_text;
 use super::proc::{self, End, Log, Progress};
 use super::run::Work;
 use super::source::{self, SourceInfo};
+use super::timing::cut_args;
 use crate::app::finish::{ApplyProblem, fail};
 
 /// ภาพกับเสียงคลาดกันเกินนี้ถือว่าเลื่อน · น้อยกว่าหนึ่งเฟรมของหนัง
@@ -21,6 +23,8 @@ pub struct Expected {
     pub video_secs: f64,
     /// มีเฟรมซ้ำหรือหายเพื่อให้เฟรมเรตคงที่ เทียบทีละเฟรมกับต้นฉบับไม่ได้
     pub reframed: bool,
+    /// จำนวนเฟรมที่คาดเมื่อตัวกรองเปลี่ยนจำนวนเฟรม เช่น คืนฟิล์มเหลือสี่ในห้า ไม่มีคือเท่าต้นฉบับ
+    pub range: Option<RangeInclusive<u64>>,
 }
 
 pub struct Checked {
@@ -79,7 +83,7 @@ fn picture_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
     if w.video.codec.is_copy() {
         return why;
     }
-    let size = filters::out_size(&w.spec.picture, src, &w.video.format);
+    let size = w.video.picture().size();
     if (v.width, v.height) != (size.w, size.h) {
         why.push(format!(
             "ภาพขนาด {} × {} ควรได้ {} × {}",
@@ -99,7 +103,7 @@ fn picture_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
         ));
     }
     // กล่องหรือชนิดที่ไม่มีที่จดป้ายสี ffprobe บอกว่าว่าง ไม่นับว่าผิด · จดไว้แต่เป็นคนละอย่างคือสีเพี้ยน
-    let expect = if filters::makes_sdr(&w.spec.video, src) {
+    let expect = if w.video.picture().makes_sdr() {
         "bt709"
     } else if w.spec.video.color.transfer.is_empty() {
         src.transfer.as_str()
@@ -123,7 +127,7 @@ fn picture_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
 /// ข้อมูลจอที่ไม่ติดไป ภาพยังดูได้ ไม่ทิ้งงานหลายชั่วโมง แต่ต้องบอก
 fn color_notes(w: &Work, new: &SourceInfo) {
     let (v, src) = (&new.video, &w.src.video);
-    if !src.is_hdr() || filters::makes_sdr(&w.spec.video, src) || w.video.codec.is_copy() {
+    if !src.is_hdr() || w.video.picture().makes_sdr() || w.video.codec.is_copy() {
         return;
     }
     if !src.mastering.is_empty() && v.mastering.is_empty() {
@@ -205,6 +209,13 @@ fn decode(w: &Work, file: &Path, want: &Expected) -> Result<u64, ApplyProblem> {
             vec![format!("ถอดได้ {frames} เฟรม ควรได้ {} เฟรม", want.frames)],
         ));
     }
+    if let Some(range) = want.range.as_ref().filter(|r| !r.contains(&frames)) {
+        return Err(bad(
+            w,
+            "จำนวนเฟรมไม่ตรงกับที่ตั้งไว้",
+            vec![unexpected(frames, range)],
+        ));
+    }
     if !w.tracks.audio.is_empty() {
         check_sound(w, file)?;
     }
@@ -214,6 +225,11 @@ fn decode(w: &Work, file: &Path, want: &Expected) -> Result<u64, ApplyProblem> {
         w.meter.finish(w.meter.compare);
     }
     Ok(frames)
+}
+
+fn unexpected(frames: u64, range: &RangeInclusive<u64>) -> String {
+    let [got, least, most] = [frames, *range.start(), *range.end()].map(count_text);
+    format!("ได้ {got} เฟรม ควรได้ราว {least} ถึง {most} เฟรม ตัวกรองที่เปลี่ยนเฟรมเรตทำงานไม่ถูก")
 }
 
 /// เสียงถอดได้ทั้งเรื่อง · เสียงที่คัดลอกมาเสียตั้งแต่ต้นฉบับได้ จึงแค่บอก
@@ -261,12 +277,10 @@ fn read_all(
 ) -> Result<(u64, Log), ApplyProblem> {
     let mut args = head();
     if round == 1
-        && let Some([from, to]) = w.video.cut
+        && let Some(cut) = w.video.cut
     {
         // ช่วงเดียวกับที่เข้ารหัส เผื่อขอบเท่ากัน
-        let slack = 0.25 / w.src.video.fps.max(1.0);
-        args.extend(["-ss".into(), format!("{:.6}", (from - slack).max(0.0))]);
-        args.extend(["-t".into(), format!("{:.6}", to - from)]);
+        args.extend(cut_args(cut, w.src.video.fps));
     }
     args.extend(["-i".into(), file.to_string_lossy().to_string()]);
     args.extend(["-map".into(), map.into()]);

@@ -8,6 +8,8 @@ import { clearFinished, useEncodeQueue } from "../../lib/encode/queue";
 import { fmtSize } from "../../lib/format";
 import { PageActiveCtx } from "../../lib/pageActive";
 import type { EncodeActs } from "./useEncodeActs";
+import { IbCross } from "../../components/icons";
+import { afterMark, titled } from "./marks";
 
 const SECONDS = 60;
 
@@ -76,13 +78,15 @@ function Countdown({ f, kind, acts }: { f: EncodeFinished; kind: "sleep" | "shut
       confirm
       splitActions
       onClose={clearFinished}
-      title={`คิวเสร็จแล้ว จะ${name}ในอีก ${left} วินาที`}
+      title={titled(afterMark(kind, 17), `คิวเสร็จแล้ว จะ${name}ในอีก ${left} วินาที`)}
       actions={
         <>
           <button type="button" className="btn btn-danger" onClick={go} data-enc-power-now>
+            {afterMark(kind, 15)}
             {name}เลย
           </button>
           <button type="button" className="btn btn-main" onClick={clearFinished} data-enc-power-x>
+            <IbCross size={14} />
             ยกเลิก ใช้เครื่องต่อ
           </button>
         </>

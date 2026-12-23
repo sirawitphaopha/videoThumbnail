@@ -4,6 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use serde::Deserialize;
+use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, State};
 
 use super::edit::Change;
@@ -14,7 +16,7 @@ use super::{EncodeQueue, Queue, QueueProblem};
 use crate::app::jobs::Jobs;
 use crate::vencode::mine::{self, MyPreset};
 use crate::vencode::power::{self, After};
-use crate::vencode::spec::{EncodeSpec, TrackPick};
+use crate::vencode::spec::EncodeSpec;
 
 type Answer<T> = Result<T, QueueProblem>;
 
@@ -74,24 +76,15 @@ pub async fn venc_queue_add(
     with_queue(queue, move |q| q.add(files, &recipe)).await
 }
 
-/// ช่องที่ไม่ส่งคงเดิม
+/// ช่องที่ไม่ส่งคงเดิม · รับทั้งก้อนเอง เพราะพารามิเตอร์ของ Tauri แยกไม่ออกว่าไม่ส่งหรือส่ง null ซึ่งแปลว่าเลิกตัดขอบ
 #[tauri::command]
-pub async fn venc_queue_set(
-    queue: State<'_, Arc<Queue>>,
-    ids: Vec<String>,
-    spec: Option<EncodeSpec>,
-    preset: Option<String>,
-    preset_name: Option<String>,
-    tracks: Option<Vec<TrackPick>>,
-    name: Option<String>,
-) -> Answer<()> {
-    let change = Change {
-        spec,
-        preset,
-        preset_name,
-        tracks,
-        name,
+pub async fn venc_queue_set(queue: State<'_, Arc<Queue>>, request: Request<'_>) -> Answer<()> {
+    let InvokeBody::Json(body) = request.body() else {
+        return Err(QueueProblem::from("คำสั่งแก้คิวไม่ถูกรูปแบบ".to_string()));
     };
+    let read = |e: serde_json::Error| QueueProblem::from(format!("คำสั่งแก้คิวไม่ถูกรูปแบบ {e}"));
+    let ids: Vec<String> = Vec::deserialize(&body["ids"]).map_err(read)?;
+    let change = Change::deserialize(body).map_err(read)?;
     with_queue(queue, move |q| q.set(&ids, &change)).await
 }
 

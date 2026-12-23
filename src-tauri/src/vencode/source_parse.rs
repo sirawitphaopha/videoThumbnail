@@ -215,8 +215,15 @@ fn sub_of(st: &Value) -> SubTrack {
         forced: tag.flags.contains(&"forced"),
         codec,
         start: number(&st["start_time"]).unwrap_or(0.0),
+        canvas: canvas_of(st),
         tag,
     }
+}
+
+/// ผืนที่ซับภาพวาดไว้ ซับตัวหนังสือไม่มี
+pub(super) fn canvas_of(st: &Value) -> Option<(u32, u32)> {
+    let side = |key: &str| st[key].as_u64().filter(|v| *v > 0).map(|v| v as u32);
+    Some((side("width")?, side("height")?))
 }
 
 /// ข้อมูลจอ MaxCLL HDR10+ และ Dolby Vision ที่ติดมากับเฟรมหรือหัวไฟล์

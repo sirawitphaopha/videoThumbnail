@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use super::queue::EncodeItem;
-use super::spec::{EncodeResult, EncodeSpec, TrackPick};
+use super::spec::{Borders, Burn, EncodeResult, EncodeSpec, TrackPick};
 use crate::app::javmeta::jsonfile;
 use crate::app::lock::LockExt;
 
@@ -26,6 +26,8 @@ pub struct Encoded {
     /// แทร็กกับช่วงที่ตัดเป็นของเรื่องนี้เอง ไม่อยู่ในชุด ไม่จดแล้ววันหลังไม่รู้ว่าไฟล์นี้ไม่ใช่ทั้งเรื่อง
     pub tracks: Vec<TrackPick>,
     pub cut: Option<[f64; 2]>,
+    pub crop: Option<Borders>,
+    pub burn: Option<Burn>,
     pub preset: String,
     pub preset_name: String,
     pub result: EncodeResult,
@@ -62,6 +64,8 @@ pub fn add(file: &Path, item: &EncodeItem, made: &EncodeResult, at: i64) -> Resu
             spec: item.job.spec.clone(),
             tracks: item.job.tracks.clone(),
             cut: item.job.cut,
+            crop: item.job.crop,
+            burn: item.job.burn.clone(),
             preset: item.preset.clone(),
             preset_name: item.preset_name.clone(),
             result: made.clone(),

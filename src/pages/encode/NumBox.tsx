@@ -9,19 +9,21 @@ type Props = {
   digits?: number;
   unit?: string;
   label: string;
+  /** กดลูกศรขึ้นลงในช่องทีละเท่านี้ กด Shift ค้างได้สิบเท่า */
+  step?: number;
   onCommit: (v: number) => void;
   mark: `data-${string}`;
 };
 
-export default function NumBox({ value, min, max, digits = 0, unit, label, onCommit, mark }: Props) {
+export default function NumBox({ value, min, max, digits = 0, unit, label, step, onCommit, mark }: Props) {
   /** null คือไม่ได้พิมพ์อยู่ แสดงค่าจริง */
   const [typing, setTyping] = useState<string | null>(null);
-  const commit = () => {
-    if (typing === null) return;
+  const commit = (add = 0) => {
+    if (typing === null && !add) return;
     setTyping(null);
-    const raw = Number.parseFloat(typing.replace(/,/g, ""));
+    const raw = typing === null ? value : Number.parseFloat(typing.replace(/,/g, ""));
     if (Number.isNaN(raw)) return;
-    const v = +Math.min(max, Math.max(min, raw)).toFixed(digits);
+    const v = +Math.min(max, Math.max(min, raw + add)).toFixed(digits);
     if (v !== value) onCommit(v);
   };
   return (
@@ -32,9 +34,12 @@ export default function NumBox({ value, min, max, digits = 0, unit, label, onCom
         size={Math.max(3, String(value).length)}
         aria-label={label}
         onChange={(e) => setTyping(e.target.value)}
-        onBlur={commit}
+        onBlur={() => commit()}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
+          if (!step || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+          e.preventDefault();
+          commit(step * (e.shiftKey ? 10 : 1) * (e.key === "ArrowUp" ? 1 : -1));
         }}
         {...{ [mark]: "" }}
       />

@@ -46,7 +46,7 @@ export function Seg<T extends string>(p: {
 }
 
 /* ---------- สวิตช์ ---------- */
-export function Switch(p: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Switch(p: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -54,6 +54,7 @@ export function Switch(p: { on: boolean; onChange: (v: boolean) => void; label: 
       aria-checked={p.on}
       aria-label={p.label}
       className={"switch " + (p.on ? "on" : "off")}
+      disabled={p.disabled}
       onClick={() => p.onChange(!p.on)}
     />
   );

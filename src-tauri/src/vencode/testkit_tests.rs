@@ -11,6 +11,9 @@ use crate::app::finish::ApplyProblem;
 use crate::app::testkit::{TempDir, tools};
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
 
+/// ffmpeg ในเทสมีความสำคัญต่ำ ตอนเครื่องกำลังคอมไพล์อยู่ด้วยคลิปวินาทีเดียวก็รอเป็นนาทีได้
+pub(super) const PATIENCE: Duration = Duration::from_secs(400);
+
 /// ffmpeg ต้องสำเร็จ · เขียนอาร์กิวเมนต์เป็นข้อความเดียว ที่อยู่ไฟล์ส่งแยก
 pub(super) fn ffmpeg(args: &str, inputs: &[&Path], out: &Path) {
     let mut a: Vec<OsString> = vec![];
@@ -23,7 +26,7 @@ pub(super) fn ffmpeg(args: &str, inputs: &[&Path], out: &Path) {
         }
     }
     a.push(out.into());
-    let r = run_tool_timeout(&tools(), "ffmpeg", &a, Duration::from_secs(120)).unwrap();
+    let r = run_tool_timeout(&tools(), "ffmpeg", &a, PATIENCE).unwrap();
     assert!(
         tool_succeeded("ffmpeg", &r.status),
         "{a:?}\n{}",
@@ -272,7 +275,7 @@ pub(super) fn frame_hashes(file: &Path) -> Vec<String> {
             "passthrough",
             "-",
         ],
-        Duration::from_secs(60),
+        PATIENCE,
     )
     .unwrap();
     String::from_utf8_lossy(&out.stdout)

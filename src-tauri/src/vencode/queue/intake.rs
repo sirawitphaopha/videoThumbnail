@@ -88,6 +88,7 @@ impl Queue {
             if let Err(why) = read {
                 actlog::note("อ่านไฟล์ในคิว encode ไม่ได้", &why);
             }
+            queue.look_missing();
         });
     }
 

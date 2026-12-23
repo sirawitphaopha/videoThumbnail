@@ -119,6 +119,7 @@ button:focus {
 }
 button:focus-visible,
 [role="option"]:focus-visible,
+[role="slider"]:focus-visible,
 [role="button"]:focus-visible {
   outline: 2px solid var(--accent-d);
   outline-offset: 2px;

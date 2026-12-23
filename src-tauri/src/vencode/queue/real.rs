@@ -13,7 +13,8 @@ use crate::app::finish::ApplyProblem;
 use crate::app::jobs::Jobs;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
-use crate::vencode::cmds::{run_queued, settings};
+use crate::vencode::cmds::{look_queued, run_queued, settings};
+use crate::vencode::look::EncodeLook;
 use crate::vencode::size::{self, Estimate};
 use crate::vencode::source::{self, SourceInfo};
 use crate::vencode::spec::{EncodeJob, EncodeResult};
@@ -44,6 +45,9 @@ impl Host for Real {
     }
     fn source(&self, path: &Path) -> Result<SourceInfo, String> {
         source::read(&crate::app::tools::tools_dir(&self.0)?, path)
+    }
+    fn look(&self, path: &str, stop: Stop) -> Result<EncodeLook, ApplyProblem> {
+        look_queued(&self.0, path, stop)
     }
     fn estimate(&self, id: &str, job: &EncodeJob, stop: Stop) -> Result<Estimate, ApplyProblem> {
         run_queued(&self.0, id, job, None, stop, size::estimate)

@@ -71,7 +71,7 @@ export function simQueue(S) {
       size: bytes,
       srcSize: item.source.size,
       duration: item.source.duration,
-      frames: item.source.video.frames ?? 0,
+      frames: S.outFrames(item.job, item.source),
       took: 93.4,
       commands: [`ffmpeg -i "${item.job.src}" -c:v ${codec.lib} "${path}"`],
       encoder: codec.label,

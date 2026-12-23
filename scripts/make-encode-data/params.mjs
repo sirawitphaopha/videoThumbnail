@@ -2,7 +2,20 @@
 import { screenText, source } from "./source.mjs";
 
 const HEAD = ["encoder", "codec", "ffmpegEncoder", "ffmpegParams", "checked", "tools"];
-const FIELDS = ["name", "sub", "group", "tools", "default", "range", "what", "tip", "ffmpeg", "ffmpegNote", "subs"];
+const FIELDS = [
+  "name",
+  "sub",
+  "group",
+  "tools",
+  "default",
+  "range",
+  "what",
+  "tip",
+  "ffmpeg",
+  "ffmpegKey",
+  "ffmpegNote",
+  "subs",
+];
 
 const pick = (from, keys) => Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
 const clean = (value) =>

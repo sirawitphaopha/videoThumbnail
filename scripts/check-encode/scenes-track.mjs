@@ -109,6 +109,7 @@ async function langs(t) {
     t.same("ส่งกฎภาษาให้ทุกเรื่อง", [args.ids.length, args.audio, args.subs], [3, ["tha"], ["jpn"]]);
     t.same("แต่ละเรื่องเหลือเสียงไทยกับซับญี่ปุ่น เรื่องที่ไม่มีเสียงไทยเก็บเสียงแรกไว้", await t.enc(kept), ["2 4", "3 6", "1"]);
     t.check("บอกชื่อเรื่องที่ไม่มีเสียงภาษาที่เลือก", await t.reads("[data-enc-langs-out]", /เทส-อังกฤษล้วน/));
+    await t.layout("กฎภาษา");
     await t.shot("กฎภาษา");
   });
   await t.part("กฎเสียงทั้งคิว", async () => {
@@ -120,6 +121,8 @@ async function langs(t) {
         await t.until((mode) => window.__enc.queue.items.every((i) => i.job.spec.audio.mode === mode), mode),
       );
     }
+    await t.layout("กฎเสียงแปลง");
+    await t.shot("กฎเสียงแปลง");
     await t.tap("[data-enc-aruleset]");
     t.check("กดชื่อค่าของกฎเสียง เปิดแผงมาแก้ต่อได้", await t.until((css) => !!document.querySelector(css), PANEL));
     await t.page.keyboard.press("Escape");
@@ -198,6 +201,7 @@ async function mine(t) {
     await t.tap("[data-enc-del]");
     await t.page.waitForSelector('[data-enc-dlg="del"]');
     t.check("ถามก่อนลบ บอกชื่อชุด", /\(2\)/.test(await t.text(".dlg")));
+    await t.layout("หน้าต่างลบชุด", ".dlg");
     await t.shot("หน้าต่าง-ลบชุด");
     await t.page.locator(".dlg").getByRole("button", { name: "เก็บไว้" }).click();
     t.same("กดเก็บไว้แล้วไม่ลบ", (await t.calls("venc_my_preset_delete")).length, 0);

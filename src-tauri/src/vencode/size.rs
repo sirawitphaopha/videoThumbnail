@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::args::{Pass, VideoJob};
 use super::codecs::Quality;
+use super::filters::Pace;
 use super::proc::{self, End, Progress};
 use super::rest::Rest;
 use super::run::Work;
@@ -12,7 +13,7 @@ use super::scratch::Scratch;
 use super::source::SourceInfo;
 use super::spec::EncodeJob;
 use super::tracks::{self, Tracks, converted_codec};
-use super::{Ctx, Step, source};
+use super::{Ctx, Step, look, setup, source};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 
 /// ภาพต่ำกว่านี้ไม่มีตัวเข้ารหัสไหนให้ภาพที่ดูรู้เรื่อง
@@ -77,7 +78,7 @@ pub fn video_kbps(job: &EncodeJob, src: &SourceInfo, other: u64) -> Result<u32, 
         return Err("ไม่รู้ความยาวของไฟล์ จึงคิดบิตเรตจากขนาดไม่ได้".into());
     }
     let limit = job.spec.video.rate.size_mb * 1e6;
-    let frames = secs * src.video.avg_fps.max(1.0);
+    let frames = secs * Pace::of(&job.spec.picture.filters, &src.video).avg.max(1.0);
     let left = limit * AIM - other as f64 - box_bytes(&job.spec.container, frames, limit);
     let kbps = left * 8.0 / secs / 1000.0;
     if kbps < MIN_KBPS {
@@ -178,8 +179,8 @@ pub fn need_bytes(v: &VideoJob, job: &EncodeJob, t: &Tracks, expect: Option<u64>
 fn guess_bytes(v: &VideoJob, job: &EncodeJob, t: &Tracks) -> u64 {
     let src = v.src;
     let secs = out_secs(src, job.cut);
-    let size = super::filters::out_size(&job.spec.picture, &src.video, &v.format);
-    let pixels = f64::from(size.w) * f64::from(size.h) * src.video.avg_fps.max(1.0) * secs;
+    let size = v.picture().size();
+    let pixels = f64::from(size.w) * f64::from(size.h) * v.pace().avg.max(1.0) * secs;
     let share = if src.duration > 0.0 {
         (secs / src.duration).min(1.0)
     } else {
@@ -243,7 +244,8 @@ struct Tried {
 /// ลองเข้ารหัส 4 ช่วงด้วยค่าเดียวกับงานจริง แล้วคูณขยายตามความยาว · ไม่เขียนอะไรข้างหนัง
 pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     let tool = |e: String| fail("other", "คาดขนาดไม่ได้", vec![e]);
-    let src = source::read(cx.tools, std::path::Path::new(&job.src)).map_err(tool)?;
+    let mut src = source::read(cx.tools, std::path::Path::new(&job.src)).map_err(tool)?;
+    look::settle_field(&mut src, &job.spec.picture.filters, cx);
     let v = VideoJob::new(job, &src).map_err(tool)?;
     let secs = out_secs(&src, job.cut);
     let t = tracks::resolve(job, &src, v.container);
@@ -267,13 +269,25 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     let spots = windows(job.cut.map_or(0.0, |c| c[0]), secs);
     let mut tried = vec![];
     for (i, spot) in spots.iter().enumerate() {
-        tried.push(try_spot(&v, cx, &scratch, (i, spots.len()), *spot, kbps)?);
+        // ช่วงที่ลองอยู่กลางเรื่อง ซับ เวลา และการเข้าออกจอดำต้องเหมือนตอนแปลงจริง
+        let mut part = v.clone();
+        setup::ready(&mut part, job, cx, &scratch, Some(*spot))?;
+        part.cut = Some(*spot);
+        part.clock.lead = (spot[0] - part.clock.origin).max(0.0);
+        tried.push(try_spot(
+            &part,
+            cx,
+            &scratch,
+            (i, spots.len()),
+            *spot,
+            kbps,
+        )?);
     }
     Ok(sum_up(&tried, &v, v.plan().len(), secs, other))
 }
 
 fn try_spot(
-    v: &VideoJob,
+    part: &VideoJob,
     cx: &Ctx,
     scratch: &Scratch,
     (i, n): (usize, usize),
@@ -281,11 +295,6 @@ fn try_spot(
     kbps: u32,
 ) -> Result<Tried, ApplyProblem> {
     let tool = |e: String| fail("tool", "ลองเข้ารหัสไม่สำเร็จ", vec![e]);
-    let part = VideoJob {
-        cut: Some(spot),
-        format: v.format.clone(),
-        ..*v
-    };
     let ext = part.stage_box().0;
     let out = scratch
         .file(&format!("partial-try{i}.{ext}"))
@@ -313,7 +322,7 @@ fn try_spot(
     match end {
         End::Cancelled => return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
         End::Failed(f) => {
-            let own = super::why::of(v.codec, &f.lines).unwrap_or(f.why);
+            let own = super::why::of(part.codec, &f.lines).unwrap_or(f.why);
             return Err(tool(own.line()));
         }
         End::Done(_) => {}
@@ -322,11 +331,17 @@ fn try_spot(
     if p.frame == 0 {
         return Err(tool(format!("ลองที่ {:.0} วินาทีแล้วไม่ได้ภาพ", spot[0])));
     }
+    let pace = part.pace();
     Ok(Tried {
         bytes: bytes as f64,
         frames: p.frame as f64,
         took: t0.elapsed().as_secs_f64(),
-        secs: p.frame as f64 / v.src.video.avg_fps.max(1.0),
+        secs: if pace.full {
+            p.frame as f64 / pace.avg.max(1.0)
+        } else {
+            // ลบเฟรมซ้ำแล้วนับจากเฟรมไม่ได้
+            p.secs.max(spot[1] - spot[0])
+        },
     })
 }
 
@@ -346,7 +361,7 @@ fn sum_up(tried: &[Tried], v: &VideoJob, rounds: usize, secs: f64, other: u64) -
     };
     let size = |rate: f64| (rate.max(0.0) * secs) as u64 + other;
     let fps = total(|t| t.frames) / total(|t| t.took).max(0.01);
-    let frames = secs * v.src.video.avg_fps.max(1.0);
+    let frames = secs * v.pace().avg.max(1.0);
     // รอบแรกของการทำหลายรอบเร็วกว่ารอบจริง · ตรวจไฟล์ใหม่กับรวมไฟล์ใช้อีกราวหนึ่งในสิบ
     let rounds = 1.0 + (rounds as f64 - 1.0) * 0.6;
     let checks = if v.codec.quality == Quality::None {

@@ -20,13 +20,19 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  gap: 12px;
+  gap: 8px;
   overflow: hidden;
   white-space: nowrap;
   font-size: 12.5px;
   color: var(--txt3);
 }
+.enc-count > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .enc-count b {
+  gap: 6px;
   color: var(--accent-ink);
   font-size: 13.5px;
 }
@@ -76,6 +82,10 @@
 .encrow.on {
   background-color: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
+}
+/* แถวที่เลือกพื้นชมพูเหมือนป้าย ป้ายบนแถวนี้ใช้พื้นหน้าต่างแทน */
+.encrow.on :is(.enc-hint, .encpill.wait) {
+  background: var(--win);
 }
 .encrow.on:hover {
   background-color: #f8dfe8;
@@ -255,8 +265,14 @@
   background: var(--bad-soft);
   color: var(--bad-ink);
 }
-.encrow-why .btn {
+.encrow-why .btn,
+.encrow-why > svg {
   flex: none;
+}
+/* ข้อความกินที่ที่เหลือ ไอคอนชิดซ้าย ปุ่มชิดขวา */
+.encrow-why > :is(span, div) {
+  flex: 1;
+  min-width: 0;
 }
 
 /* โครงจางตอนรอคิว */
@@ -305,4 +321,40 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* ปรับภาพอะไรไว้ กับป้ายที่บอกว่าเจออะไรในไฟล์ (BUGS ข้อ 1074) */
+.encrow-pics {
+  min-width: 0;
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-ink);
+}
+.encrow-pics > svg {
+  flex: none;
+}
+.encrow-pics > [data-elip] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 2px;
+  margin-left: -2px;
+}
+.encrow-io > .enc-hint {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border-radius: 99px;
+  background: var(--info-soft);
+  color: var(--info-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.encrow-io > b + .enc-hint {
+  margin-left: auto;
 }

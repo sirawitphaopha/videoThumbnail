@@ -1,8 +1,9 @@
 /* กำลังตั้งค่าให้ใคร ทั้งคิว เรื่องเดียว หลายเรื่อง หรือไฟล์ที่จะเพิ่ม และแก้ค่าของกลุ่มนั้น (BUGS ข้อ 1069)
    ตั้งทั้งคิวเปลี่ยนเฉพาะเรื่องที่ใช้ค่าร่วมกัน เรื่องที่ตั้งเองไว้ต่างหากไม่โดนทับ มีปุ่มให้เอาค่านี้ไปทับเอง */
-import type { AudioRule, EncodeItem, MyPreset, TrackPick, VideoEncodeSpec } from "../../lib/api";
-import { chosenOf, fromPreset, sameSpec, wholeQueue, withSpec, type Chosen } from "../../lib/encode/presets";
+import type { AudioRule, EncodeEdit, EncodeItem, MyPreset, TrackPick, VideoEncodeSpec } from "../../lib/api";
+import { chosenOf, fromPreset, wholeQueue, withSpec, type Chosen } from "../../lib/encode/presets";
 import { editItems } from "../../lib/encode/queue";
+import { sameSpec } from "../../lib/encode/same";
 import { baseNow, setBase, useBase } from "../../lib/encode/shared";
 
 export type TargetKind = "new" | "all" | "one" | "many";
@@ -78,6 +79,13 @@ export function useTarget(items: EncodeItem[], picked: EncodeItem[], mine: MyPre
       eachTracks((it) => it.job.tracks.map((t) => (t.audio ? { ...t, audio: null } : t)));
     },
     setTracks: (it: EncodeItem, tracks: TrackPick[]) => editItems({ ids: [it.id], tracks }),
+    /** ขอบกับซับที่ฝังเป็นของเรื่องนั้นเรื่องเดียว ไม่ไปกับชุด */
+    setOwn: (it: EncodeItem, own: Pick<EncodeEdit, "crop" | "burn">) => editItems({ ids: [it.id], ...own }),
+    /** แก้ค่าเฉพาะบางเรื่องของกลุ่ม ไม่เปลี่ยนค่าของทั้งคิว ไฟล์ที่เพิ่มทีหลังจึงไม่ได้ค่านี้ตาม */
+    setSome: (list: EncodeItem[], patch: (s: VideoEncodeSpec) => VideoEncodeSpec) => {
+      const [first] = list;
+      if (first) editItems({ ids: list.map((x) => x.id), ...withSpec(chosenOf(first), patch(first.job.spec), mine) });
+    },
     /** เอาค่าของทั้งคิวไปทับเรื่องที่ตั้งเองไว้ */
     pullOwn: () => write(target.chosen, [...target.items, ...target.own]),
     /** ค่าที่ไฟล์ใหม่จะได้ ตรงกับที่เห็นตอนตั้งทั้งคิว */

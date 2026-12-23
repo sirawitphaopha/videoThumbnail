@@ -24,7 +24,16 @@ export function simItems(S) {
   function newItem(f, o) {
     return {
       id: `sim-${Date.now().toString(36)}-${++serial}`,
-      job: { src: f.path, outDir: "", name: "", spec: structuredClone(o.spec), tracks: [], cut: f.cut ?? null },
+      job: {
+        src: f.path,
+        outDir: "",
+        name: "",
+        spec: S.fullSpec(o.spec),
+        tracks: [],
+        cut: f.cut ?? null,
+        crop: null,
+        burn: null,
+      },
       preset: o.preset ?? "",
       presetName: o.presetName ?? "",
       title: f.title || S.nameOf(f.path).replace(/\.[^.]+$/, ""),
@@ -32,6 +41,7 @@ export function simItems(S) {
       adult: !!f.adult,
       state: "wait",
       source: null,
+      look: null,
       bad: null,
       problem: null,
       result: null,
@@ -117,16 +127,18 @@ export function simItems(S) {
       S.changed();
       return ids;
     },
-    venc_queue_set: ({ ids, spec, preset, presetName, tracks, name }) => {
+    venc_queue_set: ({ ids, spec, preset, presetName, tracks, name, ...own }) => {
       for (const item of editable(ids)) {
-        if (spec) item.job.spec = structuredClone(spec);
+        if (spec) item.job.spec = S.fullSpec(spec);
         if (preset !== undefined && preset !== null) item.preset = preset;
         if (presetName !== undefined && presetName !== null) item.presetName = presetName;
         // รายการว่างคือเลิกเลือกแทร็กเอง กลับไปตามชุด
         if (tracks) Object.assign(item, { ownTracks: tracks.length > 0 }).job.tracks = structuredClone(tracks);
         autoTracks(item);
         if (name !== undefined && name !== null) item.job.name = name;
-        if (spec || tracks) item.estimate = null;
+        // ขอบกับซับเป็นของเรื่องนั้นเรื่องเดียว null คือเลิกใช้ ไม่ส่งมาคือไม่แตะ
+        for (const k of ["crop", "burn"]) if (own[k] !== undefined) item.job[k] = own[k];
+        if (spec || tracks || own.crop !== undefined || own.burn !== undefined) item.estimate = null;
         if (item.state === "done") reset(item);
       }
       S.changed();

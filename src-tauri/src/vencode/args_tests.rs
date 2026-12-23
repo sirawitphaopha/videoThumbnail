@@ -276,14 +276,14 @@ fn variable_frame_rate_keeps_its_times_where_it_can() {
 }
 
 #[test]
-fn a_cut_leaves_a_quarter_frame_of_slack() {
+fn a_cut_starts_a_little_early_and_ends_inside_its_last_frame() {
     let src = paper();
     let j = job("x264", "mkv", |j| j.cut = Some([10.0, 12.0]));
     let a = VideoJob::new(&j, &src)
         .unwrap()
         .args(Pass::Single, 0, "o")
         .join(" ");
-    assert!(a.contains("-ss 9.989583 -t 2.000000 -i "), "{a}");
+    assert!(a.contains("-ss 9.989583 -t 1.979167 -i "), "{a}");
 }
 
 #[test]

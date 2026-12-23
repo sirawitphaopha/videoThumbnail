@@ -2,13 +2,15 @@
    ครั้งแรกถามตอนกดเริ่ม เลือกแล้วจำไว้และเริ่มต่อให้เลย ครั้งต่อไปเปลี่ยนได้จากแถบบน */
 import { useState } from "react";
 import Dialog from "../../components/Dialog";
-import { IcFolder } from "../../components/icons";
+import { IbCross, IbPlay, IbTick, IcFolder, IcInfo } from "../../components/icons";
 import { Phr, Skel } from "../../components/ui";
 import type { EncodeDrive } from "../../lib/api";
 import { LOW_FREE, driveName } from "../../lib/drives";
 import { fmtSize } from "../../lib/format";
 import { pickOutFolder } from "./pick";
 import type { EncodePg } from "./useEncodePage";
+import { IcDrive } from "../../components/icons/encode";
+import { titled } from "./marks";
 
 const folderIn = (d: EncodeDrive) => `${d.root.replace(/\\+$/, "")}\\Medikammer Encode`;
 
@@ -36,10 +38,11 @@ export default function DirDialog({ pg, start }: { pg: EncodePg; start?: { ids?:
       open
       width={560}
       onClose={() => !busy && setDlg(null)}
-      title="เก็บไฟล์ใหม่ไว้ที่ไหน"
+      title={titled(<IcFolder size={17} />, "เก็บไฟล์ใหม่ไว้ที่ไหน")}
       actions={
         <>
           <button type="button" className="btn btn-ghost" onClick={() => !busy && setDlg(null)}>
+            <IbCross size={14} />
             ยกเลิก
           </button>
           <button
@@ -50,6 +53,7 @@ export default function DirDialog({ pg, start }: { pg: EncodePg; start?: { ids?:
             onClick={() => void go()}
             data-enc-dirok
           >
+            {start ? <IbPlay size={14} /> : <IbTick size={14} />}
             {start ? "ใช้ที่นี่แล้วเริ่มเลย" : "ใช้ที่นี่"}
           </button>
         </>
@@ -74,6 +78,7 @@ export default function DirDialog({ pg, start }: { pg: EncodePg; start?: { ids?:
           {other && (
             <div className="enc-drive on" role="radio" aria-checked="true" data-enc-dirnow>
               <span className="radio on" />
+              <IcFolder size={18} />
               <span className="enc-drive-n">
                 <b className="brk">{dir}</b>
               </span>
@@ -108,12 +113,23 @@ function DriveRow({ d, on, best, onPick }: { d: EncodeDrive; on: boolean; best: 
       data-enc-drive={d.root}
     >
       <span className={"radio" + (on ? " on" : "")} />
+      <IcDrive size={18} />
       <span className="enc-drive-n">
         <b>{driveName(d.root)}</b>
         <small>{folderIn(d)}</small>
       </span>
-      {best && <span className="encpill ok">ว่างที่สุด</span>}
-      {d.app && <span className="encpill wait">โปรแกรมอยู่ไดรฟ์นี้</span>}
+      {best && (
+        <span className="encpill ok">
+          <IbTick size={12} />
+          ว่างที่สุด
+        </span>
+      )}
+      {d.app && (
+        <span className="encpill wait">
+          <IcInfo size={12} />
+          โปรแกรมอยู่ไดรฟ์นี้
+        </span>
+      )}
       <span className={"enc-drive-s" + (d.total && d.free / d.total < LOW_FREE ? " low" : "")}>
         <span>
           ว่าง <b>{fmtSize(d.free)}</b> จาก {fmtSize(d.total)}

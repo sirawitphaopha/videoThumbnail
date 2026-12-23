@@ -8,11 +8,12 @@ import { tip } from "../../lib/tips";
 import { AudioSeg, SoundBtn } from "./AudioMode";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
+import { IbRows, IcGraph, IcSubtitle } from "../../components/icons";
 
 export default function TrackSec({ pg, it }: { pg: EncodePg; it: EncodeItem }) {
   const s = it.source;
   return (
-    <Sec title="แทร็ก" tip={tip("encode.tracks")} data-enc-tracks="" data-kind="one">
+    <Sec icon={<IbRows size={15} />} title="แทร็ก" tip={tip("encode.tracks")} data-enc-tracks="" data-kind="one">
       {!s ? (
         <div className="enc-tracks">
           <Skel w="100%" h={40} />
@@ -34,10 +35,11 @@ export default function TrackSec({ pg, it }: { pg: EncodePg; it: EncodeItem }) {
 }
 
 /** ชื่อแทร็กที่ซ้ำกับภาษาไม่ต้องบอกสองครั้ง */
-function TrackName({ lang, title }: { lang: string; title: string }) {
+function TrackName({ icon, lang, title }: { icon: React.ReactNode; lang: string; title: string }) {
   const known = langName(lang || "und");
   return (
     <span className="enc-trname" data-elip title={title || undefined}>
+      {icon}
       <b>{known}</b> {title !== known ? title : ""}
     </span>
   );
@@ -72,9 +74,8 @@ function AudioRow({ pg, it, a }: { pg: EncodePg; it: EncodeItem; a: SourceAudio 
     >
       <FtChip name={ftName("audio", a.codec, a.profile)} />
       <div className="enc-trmain">
-        <TrackName lang={a.lang} title={a.title} />
+        <TrackName icon={<IcGraph size={13} />} lang={a.lang} title={a.title} />
         <span className="enc-trsub">{audioDetail(a)}</span>
-        <SoundBtn rule={rule} onPanel={panel} mark="data-enc-aset" />
       </div>
       <div data-enc-amode>
         <AudioSeg
@@ -86,6 +87,7 @@ function AudioRow({ pg, it, a }: { pg: EncodePg; it: EncodeItem; a: SourceAudio 
           onPanel={panel}
         />
       </div>
+      <SoundBtn rule={rule} onPanel={panel} mark="data-enc-aset" />
     </div>
   );
 }
@@ -96,9 +98,14 @@ function SubRow({ pg, it, s }: { pg: EncodePg; it: EncodeItem; s: SourceSub }) {
     <div className={"enc-track sub" + (on ? "" : " gone")} data-enc-sub={s.stream}>
       <FtChip name={ftName("subtitle", s.codec)} />
       <div className="enc-trmain">
-        <TrackName lang={s.lang} title={s.title} />
+        <TrackName icon={<IcSubtitle size={13} />} lang={s.lang} title={s.title} />
       </div>
-      {s.forced && <span className="encpill wait">Forced</span>}
+      {s.forced && (
+        <span className="encpill wait">
+          <IcSubtitle size={12} />
+          Forced
+        </span>
+      )}
       <Switch
         on={on}
         label={`เก็บซับ ${langName(s.lang || "und")} ${s.title}`}

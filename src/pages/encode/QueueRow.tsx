@@ -2,10 +2,13 @@
    กดแถวคือเลือกมาตั้งค่า ปุ่มในแถวไม่นับเป็นการเลือก */
 import { ArrowRight } from "lucide-react";
 import { memo } from "react";
-import { IbDrag, IcRefresh, Swap } from "../../components/icons";
-import { Phr, Skel } from "../../components/ui";
+import { IbCrop, IbDrag, IcRefresh, Swap } from "../../components/icons";
+import { IcFilmRoll, IcInterlace } from "../../components/icons/encode";
+import { CardIcon, Phr, Skel } from "../../components/ui";
 import type { EncodeItem, EncodeTable } from "../../lib/api";
 import { sourceLine, targetLine } from "../../lib/encode/describe";
+import { barsOf, scanFix } from "../../lib/encode/filters";
+import { filtersOf } from "../../lib/encode/filtersOff";
 import RowActs, { type RowDo } from "./RowActs";
 import RowStatus from "./RowStatus";
 import RowThumb from "./RowThumb";
@@ -92,6 +95,7 @@ function QueueRow({ it, table, cover, selected, drop, dragged, onPick, onGrab, o
             <b data-elip data-enc-to>
               {targetLine(it, table)}
             </b>
+            <Hints it={it} />
           </div>
         ) : (
           <div className="encrow-io">{reading ? <Skel w="72%" h={11} /> : <span data-elip>{it.job.src}</span>}</div>
@@ -104,11 +108,36 @@ function QueueRow({ it, table, cover, selected, drop, dragged, onPick, onGrab, o
   );
 }
 
+/** เจออะไรในไฟล์ที่ยังไม่ได้ใช้ ปุ่มกดใช้อยู่แผงขวา · HDR บอกอยู่ในบรรทัดของต้นฉบับแล้ว */
+function Hints({ it }: { it: EncodeItem }) {
+  if (it.state === "done" || it.state === "work") return null;
+  const bars = barsOf(it.look) && !it.job.crop,
+    scan = !!scanFix(it.look) && !filtersOf(it.job.spec.picture).scan,
+    film = it.look?.scan.kind === "telecine";
+  return (
+    <>
+      {bars && (
+        <span className="enc-hint" title="เจอขอบดำ เลือกเรื่องนี้แล้วกดตัดตามนี้ในหัวข้อปรับภาพ" data-enc-hint="crop">
+          <IbCrop size={12} />
+          ขอบดำ
+        </span>
+      )}
+      {scan && (
+        <span className="enc-hint" title={it.look?.scan.text} data-enc-hint="scan">
+          {film ? <IcFilmRoll size={12} /> : <IcInterlace size={12} />}
+          {film ? "ฟิล์ม" : "สลับเส้น"}
+        </span>
+      )}
+    </>
+  );
+}
+
 /** เหตุผลใต้แถว เรื่องที่พังค้างไว้จนกว่าจะลองใหม่หรือเอาออก */
 function Why({ it, doIt }: { it: EncodeItem; doIt: RowDo }) {
   if (it.bad)
     return (
       <div className="encrow-why bad" role="alert" data-enc-why>
+        <CardIcon kind="bad" />
         <span>
           <Phr>{it.bad}</Phr>
         </span>
@@ -117,6 +146,7 @@ function Why({ it, doIt }: { it: EncodeItem; doIt: RowDo }) {
   if (it.state === "fail" && it.problem)
     return (
       <div className="encrow-why bad" role="alert" data-enc-why>
+        <CardIcon kind="bad" />
         <span>
           <b>{it.problem.title}</b> <Phr>{it.problem.detail.join("  ")}</Phr>
         </span>
@@ -129,6 +159,7 @@ function Why({ it, doIt }: { it: EncodeItem; doIt: RowDo }) {
   if (it.state === "done" && it.result?.notes.length)
     return (
       <div className="encrow-why" data-enc-notes>
+        <CardIcon kind="warn" />
         <div>
           {it.result.notes.map((note) => (
             <div key={note}>

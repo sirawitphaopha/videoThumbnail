@@ -66,10 +66,23 @@
 .enc-sec > h3 > span,
 .enc-qlabel,
 .enc-out dt,
+.enc-keep-k,
 .enc-opt > span:first-child {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
+}
+.enc-sec > h3 > span > svg,
+.enc-qlabel > svg,
+.enc-out dt > svg,
+.enc-keep-k > svg,
+.enc-opt > span:first-child > svg,
+.enc-target > svg {
+  flex: none;
+}
+.enc-sec > h3 > span > svg,
+.enc-target > svg {
+  color: var(--accent);
 }
 .enc-note {
   margin: 6px 0 0;
@@ -105,7 +118,7 @@
 }
 .enc-outrow {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: 103px minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
   min-height: 28px;
@@ -141,7 +154,7 @@
   color: var(--accent-ink);
 }
 .enc-old {
-  flex: 0 0 39%;
+  flex: 0 0 41%;
   color: var(--txt3);
 }
 .enc-box {
@@ -208,6 +221,11 @@
 }
 .enc-keep.none > [data-enc-new] {
   color: var(--txt3);
+}
+/* ที่ห่อสวิตช์เป็นแท็กในบรรทัด ไม่ตั้งแล้วเส้นฐานของตัวหนังสือดันสวิตช์ลอยขึ้น 2.5 จุด */
+.enc-keep > [data-enc-keep],
+.enc-opt > [data-enc-priority] {
+  display: flex;
 }
 .enc-keep .switch,
 .enc-track .switch,

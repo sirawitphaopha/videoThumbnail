@@ -262,6 +262,11 @@
 .switch.off:hover {
   background-color: #e2c0cb;
 }
+/* เหตุผลที่กดไม่ได้อยู่ title ของกล่องที่ครอบ เมาส์ต้องทะลุไปถึง */
+.switch:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
 
 /* แถบเลื่อนค่า (ซูม คุณภาพ JPG) */
 .range {
@@ -480,7 +485,8 @@
   flex: none;
   transition: transform 0.15s ease;
 }
-.dd[aria-expanded="true"] svg {
+/* หมุนเฉพาะลูกศรท้ายปุ่ม ไอคอนหน้าข้อความอยู่นิ่ง (BUGS ข้อ 1073) */
+.dd[aria-expanded="true"] > svg:last-child {
   transform: rotate(180deg);
 }
 .menu {
@@ -522,8 +528,17 @@
   padding-left: 2px;
   margin-left: -2px;
 }
-.opt > svg {
+.opt > svg,
+.opt-i {
   flex: none;
+}
+/* ไอคอนหน้าชื่อ ชื่อชิดไอคอน ของท้ายแถวยังชิดขวา (BUGS ข้อ 1073) */
+.opt-i {
+  display: inline-flex;
+  opacity: 0.8;
+}
+.opt-i ~ .opt-t {
+  flex: 1;
 }
 /* ไฮไลต์ในดรอปดาวน์เป็นแคปซูลไล่โทนชุดเดียวกับเมนู ชี้สีจาง ตัวที่เลือกอยู่สีเข้มแบบปุ่มหลัก (BUGS ข้อ 923) */
 .opt:hover,

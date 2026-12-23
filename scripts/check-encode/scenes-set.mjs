@@ -110,6 +110,29 @@ async function boxes(t) {
       );
     }
   });
+  await t.part("สวิตช์ของที่ต้นฉบับไม่มี", async () => {
+    await t.load([{ file: "vertical" }]);
+    const shown = await t.enc(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll("[data-enc-keep]")].map((e) => {
+          const s = e.querySelector("[role=switch]");
+          return [e.dataset.encKeep, [s.getAttribute("aria-checked"), s.disabled, e.closest("[title]")?.title ?? ""]];
+        }),
+      ),
+    );
+    t.same("ไม่มีซับ บท ฟอนต์ ปก สวิตช์ปิดและกดไม่ได้ทุกอัน บอกเหตุผล", shown, {
+      subs: ["false", true, "ต้นฉบับไม่มีซับ"],
+      chapters: ["false", true, "ต้นฉบับไม่มีบท"],
+      fonts: ["false", true, "ต้นฉบับไม่มีฟอนต์"],
+      cover: ["false", true, "ต้นฉบับไม่มีปก"],
+    });
+    const spec = await spec0(t);
+    t.check(
+      "ค่าของชุดยังอยู่ครบ ไม่ถูกปิดตามไฟล์",
+      ["subs", "chapters", "fonts", "cover"].every((k) => spec[k] === true),
+      spec,
+    );
+  });
   await t.part("บิตเรตกับขนาดไฟล์", async () => {
     const rate = (mode, o) => ({
       video: {

@@ -1,5 +1,6 @@
 //! ค่าที่ขัดกันเรื่องแทร็กเสียง ซับ ของแนบ และขนาดไฟล์ (BUGS ข้อ 1068) · แยกจาก problems.rs ที่ไล่เรื่องภาพ
 use super::containers::Container;
+use super::filters::Pace;
 use super::problems::Found;
 use super::size;
 use super::source::SourceInfo;
@@ -109,7 +110,8 @@ pub(super) fn check_size(f: &mut Found, job: &EncodeJob, src: &SourceInfo, t: &T
         Err(e) => f.block("video.rate.sizeMb", e),
         Ok(kbps) => {
             let v = &src.video;
-            let pixels = f64::from(v.width) * f64::from(v.height) * v.avg_fps.max(1.0);
+            let pace = Pace::of(&job.spec.picture.filters, v);
+            let pixels = f64::from(v.width) * f64::from(v.height) * pace.avg.max(1.0);
             // ต่ำกว่านี้ x264 กับ x265 ที่ 1080p เหลือแค่เค้าโครงของภาพ
             if pixels > 0.0 && f64::from(kbps) * 1000.0 / pixels < 0.012 {
                 f.tell(

@@ -31,7 +31,8 @@
    "range": "0 ถึง 255",
    "what": "คุณภาพดีสุดที่ยอมให้ใช้ในโหมดบิตเรต",
    "tip": "กันฉากง่ายกินบิต",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "min_quantizer"
   },
   {
    "name": "bitrate",
@@ -85,7 +86,9 @@
    "range": "เปิด ปิด",
    "what": "โหมดภาพนิ่ง",
    "tip": "ใช้ทำรูป AVIF",
-   "ffmpeg": "ok"
+   "ffmpeg": "no",
+   "ffmpegKey": "still_picture",
+   "ffmpegNote": "ใช้กับภาพนิ่งภาพเดียวเท่านั้น หนังหลายเฟรมเข้ารหัสไม่ผ่าน"
   },
   {
    "name": "first-pass",
@@ -111,7 +114,8 @@
    "default": "240",
    "range": "เฟรม",
    "what": "ระยะไกลสุดระหว่างเฟรมหลัก 0 คือไม่กำหนด",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "key_frame_interval"
   },
   {
    "name": "min-keyint",
@@ -119,7 +123,8 @@
    "default": "12",
    "range": "เฟรม",
    "what": "ระยะใกล้สุดระหว่างเฟรมหลัก",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "min_key_frame_interval"
   },
   {
    "name": "switch-frame-interval",
@@ -128,7 +133,9 @@
    "range": "เฟรม",
    "what": "ระยะเฟรมสลับสตรีม",
    "tip": "สตรีมหลายบิตเรตเท่านั้น",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "switch_frame_interval",
+   "ffmpegNote": "ต้องเปิด low-latency ด้วย"
   },
   {
    "name": "reservoir-frame-delay",
@@ -137,7 +144,8 @@
    "range": "12 ขึ้นไป",
    "what": "กระจายบิตที่เก็บสะสมไปกี่เฟรม",
    "tip": "ใช้กับบิตเรต",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "reservoir_frame_delay"
   },
   {
    "name": "low-latency",
@@ -146,7 +154,8 @@
    "range": "เปิด ปิด",
    "what": "ไม่สลับลำดับเฟรม",
    "tip": "สื่อสารสด บีบแย่ลงมาก",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "low_latency"
   },
   {
    "name": "no-scene-detection",
@@ -155,7 +164,8 @@
    "range": "เปิด ปิด",
    "what": "ไม่ตรวจฉากตัด",
    "tip": "ใช้เมื่อแบ่งท่อนตามฉากมาแล้ว",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "no_scene_detection"
   },
   {
    "name": "scd-speed",
@@ -172,7 +182,8 @@
    "range": "เฟรม",
    "what": "มองล่วงหน้ากี่เฟรม",
    "tip": "มากขึ้นบีบดีขึ้น กินแรม",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "rdo_lookahead_frames"
   },
   {
    "name": "threads",
@@ -198,7 +209,8 @@
    "default": "0",
    "range": "1 2 4 8 และต่อไป",
    "what": "แบ่งแนวนอนกี่แถว",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "tile_rows"
   },
   {
    "name": "tile-cols",
@@ -206,7 +218,8 @@
    "default": "0",
    "range": "1 2 4 8 และต่อไป",
    "what": "แบ่งแนวตั้งกี่คอลัมน์",
-   "ffmpeg": "ok"
+   "ffmpeg": "ok",
+   "ffmpegKey": "tile_cols"
   },
   {
    "name": "slots",

@@ -176,7 +176,8 @@ fn many_files_are_read_once_each() {
     reads.dedup();
     assert_eq!(reads.len(), 60);
     let said = b.world.said.lock().unwrap().len();
-    assert!(said < 15, "ส่งหน้าจอ {said} ครั้ง");
+    // ขอบดำของจริงใช้เวลาเรื่องละหลายวินาที จึงส่งเรื่องละครั้ง ส่วนการอ่านต้องรวบส่ง
+    assert!(said < 60 + 15, "ส่งหน้าจอ {said} ครั้ง");
 }
 
 /// ไฟล์ที่ทำให้ตัวอ่านล้ม ไม่ลากไฟล์อื่นค้างไปด้วย

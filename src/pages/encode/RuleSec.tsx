@@ -9,6 +9,7 @@ import { tip } from "../../lib/tips";
 import { AudioSeg, SoundBtn } from "./AudioMode";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
+import { IbRows, IbTick, IbTranslate, IcGraph, IcPlus, IcSubtitle } from "../../components/icons";
 
 /** ภาษาเดียวกันเขียนรหัสได้หลายแบบ (ja jpn) รวมเป็นป้ายเดียว ส่งรหัสตามที่ไฟล์เขียนไว้ทุกแบบ */
 type Lang = { id: string; codes: string[]; n: number };
@@ -37,10 +38,13 @@ export default function RuleSec({ pg }: { pg: EncodePg }) {
       ask: { stream: null, convert: rule.spec, pair: rule.mode === "convert" && rule.alsoCopy },
     });
   return (
-    <Sec title="แทร็ก" tip={tip("encode.tracks")} data-enc-tracks="" data-kind="rule">
+    <Sec icon={<IbRows size={15} />} title="แทร็ก" tip={tip("encode.tracks")} data-enc-tracks="" data-kind="rule">
       {!target.mixed && (
         <div className="enc-qrow" data-enc-arule data-mode={rule.mode}>
-          <span className="enc-qlabel">เสียงทุกแทร็ก</span>
+          <span className="enc-qlabel">
+            <IcGraph size={14} />
+            เสียงทุกแทร็ก
+          </span>
           <SoundBtn rule={rule} onPanel={panel} mark="data-enc-aruleset" />
           <AudioSeg
             rule={rule}
@@ -77,6 +81,7 @@ function LangRule({ pg }: { pg: EncodePg }) {
   return (
     <div className="enc-langs">
       <Chips
+        icon={<IcGraph size={14} />}
         title="เก็บเสียงภาษา"
         mark="data-enc-alang"
         list={audio}
@@ -84,7 +89,14 @@ function LangRule({ pg }: { pg: EncodePg }) {
         onPick={(id) => toggle("audio", id)}
       />
       {subs.length > 0 && (
-        <Chips title="เก็บซับภาษา" mark="data-enc-slang" list={subs} on={pick.subs} onPick={(id) => toggle("subs", id)} />
+        <Chips
+          icon={<IcSubtitle size={14} />}
+          title="เก็บซับภาษา"
+          mark="data-enc-slang"
+          list={subs}
+          on={pick.subs}
+          onPick={(id) => toggle("subs", id)}
+        />
       )}
       <div className="enc-langfoot">
         <button
@@ -94,6 +106,7 @@ function LangRule({ pg }: { pg: EncodePg }) {
           onClick={() => void use()}
           data-enc-langs
         >
+          <IbTick size={14} />
           ใช้กฎภาษากับ {items.length} เรื่อง
         </button>
         <InfoTip title="กฎภาษา" tip={tip("encode.langs")} />
@@ -112,6 +125,7 @@ function LangRule({ pg }: { pg: EncodePg }) {
 }
 
 function Chips(p: {
+  icon: React.ReactNode;
   title: string;
   mark: "data-enc-alang" | "data-enc-slang";
   list: Lang[];
@@ -129,13 +143,17 @@ function Chips(p: {
       data-on={on ? "" : undefined}
       {...{ [p.mark]: id }}
     >
+      {!id ? <IbTranslate size={12} /> : on ? <IbTick size={12} /> : <IcPlus size={12} />}
       {text}
       {n ? <small>{n}</small> : null}
     </button>
   );
   return (
     <div className="enc-chips" role="group" aria-label={p.title}>
-      <span className="enc-qlabel">{p.title}</span>
+      <span className="enc-qlabel">
+        {p.icon}
+        {p.title}
+      </span>
       {chip("", "ทุกภาษา", !p.on.length)}
       {p.list.map((l) => chip(l.id, langName(l.id), p.on.includes(l.id), l.n))}
     </div>

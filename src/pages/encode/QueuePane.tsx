@@ -1,5 +1,17 @@
 /* ฝั่งซ้ายของหน้า encode หัวคิวกับรายการ (BUGS ข้อ 1069) · สภาพละหน้า กำลังอ่าน อ่านไม่ได้ ว่าง และมีเรื่อง */
-import { IbCross, IbPlay, IbTrash, IcFile, IcPlus, IcRefresh } from "../../components/icons";
+import {
+  IbCross,
+  IbPlay,
+  IbRows,
+  IbSelect,
+  IbTick,
+  IbTrash,
+  IbUncheck,
+  IcClock,
+  IcFile,
+  IcPlus,
+  IcRefresh,
+} from "../../components/icons";
 import { CardIcon, Phr, Skel, dropClick } from "../../components/ui";
 import type { EncodeItem } from "../../lib/api";
 import { MOVIE_EXT } from "../../lib/api";
@@ -7,16 +19,17 @@ import { reload } from "../../lib/encode/queue";
 import { pickVideos } from "./pick";
 import QueueList from "./QueueList";
 import type { EncodePg } from "./useEncodePage";
+import { stateMark } from "./marks";
 
 const countOf = (items: EncodeItem[]) => {
   const n = (s: EncodeItem["state"]) => items.filter((x) => x.state === s && !x.bad).length;
   return [
-    ["กำลังทำ", n("work")],
-    ["รอ", n("wait")],
-    ["เสร็จ", n("done")],
-    ["หยุด", n("stop")],
-    ["ไม่สำเร็จ", n("fail") + items.filter((x) => x.bad).length],
-  ].filter(([, k]) => k) as [string, number][];
+    ["work", "กำลังทำ", n("work")],
+    ["wait", "รอ", n("wait")],
+    ["done", "เสร็จ", n("done")],
+    ["stop", "หยุด", n("stop")],
+    ["fail", "ไม่สำเร็จ", n("fail") + items.filter((x) => x.bad).length],
+  ] as const;
 };
 
 export default function QueuePane({ pg }: { pg: EncodePg }) {
@@ -43,15 +56,24 @@ function QueueHead({ pg }: { pg: EncodePg }) {
     <header className="enc-qhead">
       <span className="enc-count" data-enc-count>
         {many ? (
-          <b>เลือก {picked.length} เรื่อง</b>
+          <b>
+            <IbTick size={14} />
+            เลือก {picked.length} เรื่อง
+          </b>
         ) : (
           <>
-            <b>คิว {items.length} เรื่อง</b>
-            {countOf(items).map(([label, n]) => (
-              <span key={label}>
-                {label} {n}
-              </span>
-            ))}
+            <b>
+              <IbRows size={14} />
+              คิว {items.length} เรื่อง
+            </b>
+            {countOf(items)
+              .filter(([, , n]) => n)
+              .map(([state, label, n]) => (
+                <span key={state}>
+                  {stateMark(state)}
+                  {label} {n}
+                </span>
+              ))}
           </>
         )}
       </span>
@@ -92,11 +114,13 @@ function QueueHead({ pg }: { pg: EncodePg }) {
       )}
       {picked.length > 0 ? (
         <button type="button" className="enc-link" onClick={select.clear} data-enc-selnone>
+          <IbUncheck size={13} />
           เลิกเลือก
         </button>
       ) : (
         items.length > 1 && (
           <button type="button" className="enc-link" onClick={select.all} data-enc-selall>
+            <IbSelect size={13} />
             เลือกทั้งหมด
           </button>
         )
@@ -110,6 +134,7 @@ function Resume({ pg }: { pg: EncodePg }) {
   const why = pg.block?.text;
   return (
     <div className="enc-resume" role="status" data-enc-resume>
+      <IcClock size={16} />
       <span>
         <b>มีคิวค้างจากครั้งก่อน {pg.waiting.length} เรื่อง</b> เรื่องที่ทำค้างอยู่จะเริ่มใหม่ตั้งแต่ต้น
       </span>

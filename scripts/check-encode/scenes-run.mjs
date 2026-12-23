@@ -120,6 +120,7 @@ async function some(t) {
     await t.enc(() => (window.__enc.startMs = 8000));
     await t.tap("[data-enc-start]");
     t.check("กดเริ่มแล้วปุ่มบอกว่ากำลังเตรียม", await t.reads("[data-enc-start]", /กำลังเตรียม/));
+    await t.layout("กำลังเตรียมเริ่ม");
     await t.shot("กำลังเตรียมเริ่ม");
     await t.tap("[data-enc-stop]");
     t.check(
@@ -160,6 +161,7 @@ async function reopen(t) {
         !(await t.enc(() => window.__enc.queue.running)),
     );
     await t.agree("เปิดใหม่");
+    await t.layout("แถบทำต่อ");
     await t.shot("เปิดใหม่-แถบทำต่อ");
     await t.tap("[data-enc-resume-x]");
     t.check("ปิดแถบได้", await t.until(() => !document.querySelector("[data-enc-resume]")));
@@ -215,6 +217,7 @@ async function power(t) {
     await again("sleep");
     const left = Number(/\d+/.exec(await t.text("[data-enc-left]"))[0]);
     t.check("จบคิวแล้วนับถอยหลังจาก 60 วินาที", left >= 57 && left <= 60, left);
+    await t.layout("หน้าต่างนับถอยหลัง", ".dlg");
     await t.shot("หน้าต่าง-นับถอยหลัง");
     await t.poke("หน้าต่างนับถอยหลัง", ".dlg");
     await t.tap("[data-enc-power-x]");

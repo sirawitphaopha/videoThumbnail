@@ -3,14 +3,17 @@
 import { Fragment } from "react";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
-import { Seg, Switch } from "../../components/ui";
+import { Phr, Seg, Switch } from "../../components/ui";
 import type { EncodeItem, EncodeTable, VideoEncodeSpec } from "../../lib/api";
 import type { Tip } from "../../lib/codecAdv";
-import { boxIn, codecIn, outRows, type OutField, type OutRow } from "../../lib/encode/describe";
+import { NONE, boxIn, codecIn, outRows, type OutField, type OutRow } from "../../lib/encode/describe";
 import { tip } from "../../lib/tips";
 import { ARROW } from "./QueueRow";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
+import { IcOut, IcSun } from "../../components/icons/encode";
+import { IbSwap } from "../../components/icons";
+import { boxMark, fieldMark, marked } from "./marks";
 
 const NAME: Record<OutField, string> = {
   container: "กล่องไฟล์",
@@ -39,6 +42,7 @@ function boxOptions(table: EncodeTable | null, spec: VideoEncodeSpec) {
       fits = !codec || (raw ? !!codec.rawExt : codec.containers.includes(c.id));
     return {
       value: c.id,
+      icon: boxMark(c.id),
       label: raw && codec?.rawExt ? `${c.label} .${codec.rawExt}` : c.label,
       off: fits ? undefined : raw ? codec?.rawWhy || "ชนิดภาพนี้แยกเป็นวิดีโอล้วนไม่ได้" : `ใส่ภาพ ${codec?.format} ไม่ได้`,
     };
@@ -55,12 +59,11 @@ export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null
   const cannot = (f: Keep) =>
     spec.container === "raw" || (!!box && (f === "subs" ? !box.textSubs && !box.imageSubs.length : !box[f]));
   const set = (f: Keep, on: boolean) => {
-    if (cannot(f)) return;
     if (f === "subs") keepSubs(on);
     else setSpec((s) => ({ ...s, [f]: on }));
   };
   return (
-    <Sec title="ไฟล์จะออกมาเป็น">
+    <Sec icon={<IcOut size={15} />} title="ไฟล์จะออกมาเป็น">
       <dl className="enc-out">
         {rows
           .filter((r) => !isKeep(r.field))
@@ -68,6 +71,7 @@ export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null
             <Fragment key={r.field}>
               <div className="enc-outrow" data-enc-out={r.field}>
                 <dt>
+                  {fieldMark(r.field)}
                   {NAME[r.field]}
                   {TIPS[r.field] && <InfoTip title={NAME[r.field]} tip={TIPS[r.field]!} />}
                 </dt>
@@ -79,6 +83,7 @@ export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null
                         stretch
                         portal
                         label="กล่องไฟล์"
+                        icon={boxMark(spec.container)}
                         value={spec.container}
                         options={boxOptions(table, spec)}
                         display={(o) => o?.label ?? r.now}
@@ -87,7 +92,7 @@ export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null
                     </span>
                   ) : (
                     <b data-elip title={r.now} data-enc-new>
-                      {r.now}
+                      {r.field === "audio" ? <Phr>{r.now}</Phr> : r.now}
                     </b>
                   )}
                 </dd>
@@ -101,15 +106,20 @@ export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null
         {rows.map((r) => {
           if (!isKeep(r.field)) return null;
           const f = r.field,
-            no = cannot(f);
+            no = cannot(f),
+            // เลือกเรื่องเดียวแล้วเรื่องนั้นไม่มีของนี้ ค่าของชุดยังอยู่ครบ แค่ไม่มีอะไรให้เก็บ
+            lacks = !!it?.source && r.old === NONE;
           return (
             <div
               key={f}
               className={"enc-keep" + (r.none ? " none" : "")}
               data-enc-out={f}
-              title={no ? `${box?.label ?? "กล่องไฟล์นี้"} เก็บ${NAME[f]}ไม่ได้` : undefined}
+              title={no ? `${box?.label ?? "กล่องไฟล์นี้"} เก็บ${NAME[f]}ไม่ได้` : lacks ? `ต้นฉบับไม่มี${NAME[f]}` : undefined}
             >
-              <span className="enc-keep-k">{NAME[f]}</span>
+              <span className="enc-keep-k">
+                {fieldMark(f)}
+                {NAME[f]}
+              </span>
               <span data-elip data-enc-new>
                 {no ? "เก็บไม่ได้" : r.now}
               </span>
@@ -118,7 +128,8 @@ export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null
               </span>
               <span data-enc-keep={f}>
                 <Switch
-                  on={!no && (f === "subs" && it?.source ? !r.none : spec[f])}
+                  on={!no && !lacks && (f === "subs" && it?.source ? !r.none : spec[f])}
+                  disabled={no || lacks}
                   label={`เก็บ${NAME[f]}`}
                   onChange={(on) => set(f, on)}
                 />
@@ -137,6 +148,7 @@ function HdrRow({ pg }: { pg: EncodePg }) {
   return (
     <div className="enc-outrow" data-enc-hdr={hdr}>
       <dt>
+        <IcSun size={14} />
         HDR
         <InfoTip title="HDR" tip={tip("encode.hdr")} />
       </dt>
@@ -147,8 +159,8 @@ function HdrRow({ pg }: { pg: EncodePg }) {
           value={hdr}
           onChange={(v) => pg.setSpec((s) => ({ ...s, video: { ...s.video, hdr: v } }))}
           options={[
-            { value: "keep", label: "คงสี HDR" },
-            { value: "sdr", label: "แปลงเป็นภาพธรรมดา" },
+            { value: "keep", label: marked(<IcSun size={12} />, "คงสี HDR") },
+            { value: "sdr", label: marked(<IbSwap size={12} />, "แปลงเป็นภาพธรรมดา") },
           ]}
         />
       </dd>

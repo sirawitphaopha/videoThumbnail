@@ -1,9 +1,10 @@
 /* แถบบนของหน้า encode ปุ่มเพิ่มไฟล์ และที่เก็บไฟล์ใหม่พร้อมที่ว่าง (BUGS ข้อ 1069) */
-import { IcFile, IcFolder } from "../../components/icons";
+import { IbPencil, IcFile, IcFolder } from "../../components/icons";
 import { LOW_FREE } from "../../lib/drives";
 import { fmtSize } from "../../lib/format";
 import { pickVideoFolders, pickVideos } from "./pick";
 import type { EncodePg } from "./useEncodePage";
+import { IcDrive } from "../../components/icons/encode";
 
 export default function EncodeTop({ pg }: { pg: EncodePg }) {
   const { acts, broken, drive, drives, set, setDlg } = pg;
@@ -38,7 +39,10 @@ export default function EncodeTop({ pg }: { pg: EncodePg }) {
         เพิ่มโฟลเดอร์
       </button>
       <div className="enc-dir">
-        <span className="enc-dir-k">เก็บไฟล์ใหม่ที่</span>
+        <span className="enc-dir-k enc-iconed">
+          <IcDrive size={15} />
+          เก็บไฟล์ใหม่ที่
+        </span>
         <span
           className="enc-dir-p"
           data-elip
@@ -59,6 +63,7 @@ export default function EncodeTop({ pg }: { pg: EncodePg }) {
           onClick={() => setDlg({ kind: "dir" })}
           data-enc-dirpick
         >
+          {set.dir ? <IbPencil size={14} /> : <IcFolder size={15} />}
           {set.dir ? "เปลี่ยน" : "เลือกโฟลเดอร์"}
         </button>
       </div>

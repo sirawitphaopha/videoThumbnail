@@ -14,7 +14,8 @@ import type {
 } from "../api";
 import { codecOf, convertLabel } from "../codecs";
 import { ftName } from "../ftypes";
-import { outSize, sizeWhy } from "./picture";
+import { fpsText } from "./fps";
+import { chromaOf, outSize, sizeWhy } from "./picture";
 
 export const NONE = "—";
 export const codecIn = (t: EncodeTable | null, id: string): EncodeCodec | undefined =>
@@ -22,7 +23,6 @@ export const codecIn = (t: EncodeTable | null, id: string): EncodeCodec | undefi
 export const boxIn = (t: EncodeTable | null, id: string): EncodeContainer | undefined =>
   t?.containers.find((c) => c.id === id);
 export const extOf = (path: string) => /\.([^.\\/]+)$/.exec(path)?.[1]?.toUpperCase() ?? "";
-export const fpsText = (fps: number) => `${+fps.toFixed(3)} fps`;
 
 const CH: Record<number, string> = { 1: "1.0", 2: "2.0", 3: "2.1", 6: "5.1", 7: "6.1", 8: "7.1" };
 export const channelText = (n: number) => (CH[n] ? `${CH[n]} ch` : `${n} ch`);
@@ -89,9 +89,10 @@ export function outRows(spec: VideoEncodeSpec, table: EncodeTable | null, it: En
     src = it?.source ?? null,
     v = src?.video,
     bits = exact || !spec.video.bits ? (v?.bits ?? 0) : spec.video.bits,
-    chroma = exact || !spec.video.chroma ? (v?.chroma ?? "") : spec.video.chroma,
+    chroma = v ? chromaOf(spec, v) : exact ? "" : spec.video.chroma,
+    crop = it?.job.crop,
     sdr = spec.video.hdr === "sdr",
-    out = v ? outSize(spec.picture, v, chroma) : null,
+    out = v ? outSize(spec.picture, v, chroma, crop) : null,
     kept = (on: boolean, can: boolean | undefined) => on && can !== false && !raw;
   // ความเร็วที่เป็นคำอ่านรู้เรื่องเอง (slow) ที่เป็นเลขต้องบอกชื่อค่า (preset 4)
   const pace = codec?.speedParam ? spec.video.params[codec.speedParam] : undefined,
@@ -109,15 +110,18 @@ export function outRows(spec: VideoEncodeSpec, table: EncodeTable | null, it: En
     {
       field: "bits",
       old: v ? [`${v.bits} บิต`, chromaText(v.chroma), hdrText(v.hdr)].filter(Boolean).join(" ") : NONE,
+      // HDR ต้อง 10 บิตขึ้นไป 8 บิตไม่เขียนว่า HDR ข้อห้ามใต้แถวบอกเหตุผลเอง
       now: bits
-        ? [`${bits} บิต`, chromaText(chroma), v?.hdr ? (sdr ? "SDR" : hdrText(v.hdr)) : ""].filter(Boolean).join(" ")
+        ? [`${bits} บิต`, chromaText(chroma), !v?.hdr ? "" : sdr ? "SDR" : bits < 10 ? "" : hdrText(v.hdr)]
+            .filter(Boolean)
+            .join(" ")
         : "ตามต้นฉบับ",
     },
     {
       field: "size",
       old: v ? `${v.width} × ${v.height}` : NONE,
       now: out ? `${out.w} × ${out.h}` : pictureText(spec),
-      why: v && out ? sizeWhy(spec.picture, v, out) : "",
+      why: v ? sizeWhy(spec.picture, v, chroma, crop) : "",
     },
     { field: "audio", old: src ? audioOld(src) : NONE, now: raw ? NONE : audioNow(spec, it), none: raw },
     keepRow(
@@ -160,8 +164,9 @@ export function audioNow(spec: VideoEncodeSpec, it: EncodeItem | null): string {
   const names = [...new Set(made.map((r) => soundText(r.spec)))],
     extra = made.some((r) => r.alsoCopy) ? " และเก็บแทร็กเดิม" : "";
   if (!made.length) return `คัดลอก ${copied} แทร็ก`;
+  // จำนวนนำหน้าเหมือนฝั่งต้นฉบับ อ่านเทียบกันได้คำต่อคำ
   const convert =
-    names.length === 1 ? `${names[0]}${made.length > 1 ? ` ${made.length} แทร็ก` : ""}` : `แปลง ${made.length} แทร็ก`;
+    names.length === 1 ? `${made.length > 1 ? `${made.length} แทร็ก ` : ""}${names[0]}` : `แปลง ${made.length} แทร็ก`;
   return copied ? `${convert} และคัดลอก ${copied} แทร็ก` : convert + extra;
 }
 
@@ -181,7 +186,7 @@ export function targetLine(it: EncodeItem, table: EncodeTable | null): string {
     v = it.source?.video,
     { codec, box, exact, raw } = plan(spec, table),
     bits = exact || !spec.video.bits ? v?.bits : spec.video.bits,
-    out = v && outSize(spec.picture, v, spec.video.chroma || v.chroma),
+    out = v && outSize(spec.picture, v, chromaOf(spec, v), it.job.crop),
     resized = v && out && (out.w !== v.width || out.h !== v.height);
   return [
     codec?.format ?? spec.video.encoder,

@@ -147,3 +147,42 @@ fn going_back_to_wait_forgets_the_old_result() {
     item.back_to_wait();
     assert_eq!(item, EncodeItem::default());
 }
+
+/// ไม่ส่งช่องคือคงเดิม ส่ง null คือเลิกใช้ · ตัดขอบหรือฝังซับแล้วขนาดที่คาดไว้ใช้ไม่ได้
+#[test]
+fn borders_and_burned_subtitles_can_be_set_and_cleared() {
+    let read = |json: &str| serde_json::from_str::<Change>(json).unwrap();
+    let b = bench("edit-crop");
+    let ids = b.add(&["a"]);
+    let guess = || {
+        let item = b.item(&ids[0]);
+        b.queue.estimated(
+            &ids[0],
+            &item.job,
+            &Estimate {
+                bytes: 9,
+                ..Estimate::default()
+            },
+        );
+        assert!(b.item(&ids[0]).estimate.is_some());
+    };
+    guess();
+    let both = r#"{ "ids": ["x"], "crop": { "top": 138, "bottom": 134, "left": 6, "right": 10 }, "burn": { "kind": "track", "stream": 3 } }"#;
+    b.queue.set(&ids, &read(both)).unwrap();
+    let item = b.item(&ids[0]);
+    assert_eq!(item.job.crop.map(|c| (c.top, c.right)), Some((138, 10)));
+    assert_eq!(item.job.burn, Some(Burn::Track { stream: 3 }));
+    assert!(item.estimate.is_none());
+    guess();
+    b.queue.set(&ids, &read(r#"{ "name": "ใหม่" }"#)).unwrap();
+    let item = b.item(&ids[0]);
+    assert!(
+        item.job.crop.is_some() && item.job.burn.is_some() && item.estimate.is_some(),
+        "ไม่ส่งต้องคงเดิม"
+    );
+    b.queue.set(&ids, &read(r#"{ "crop": null }"#)).unwrap();
+    let item = b.item(&ids[0]);
+    assert!(item.job.crop.is_none() && item.job.burn.is_some());
+    b.queue.set(&ids, &read(r#"{ "burn": null }"#)).unwrap();
+    assert!(b.item(&ids[0]).job.burn.is_none());
+}

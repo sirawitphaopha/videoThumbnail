@@ -1,6 +1,6 @@
 /* ชุดตั้งต้นกับชุดของฉัน เลือก บันทึก ส่งออก นำเข้า ลบ (BUGS ข้อ 1069 · รายงานข้อ 18.6.4) */
 import Dropdown from "../../components/Dropdown";
-import { IbSave, IbTrash, IbUndo, IcExternal, IcPlus } from "../../components/icons";
+import { IbSave, IbTick, IbTrash, IbUndo, IcInfo, IcLayers, IcPlus } from "../../components/icons";
 import { Phr } from "../../components/ui";
 import { myPresetApi } from "../../lib/api";
 import { allPresets, originOf, presetOptions } from "../../lib/encode/presets";
@@ -9,6 +9,8 @@ import { tip } from "../../lib/tips";
 import { pickPresetFile, pickPresetSave } from "./pick";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
+import { IcUpload } from "../../components/icons/encode";
+import { groupMark } from "./marks";
 
 export default function PresetSec({ pg }: { pg: EncodePg }) {
   const { target, mine, choose, setDlg, acts, pullOwn } = pg,
@@ -43,9 +45,10 @@ export default function PresetSec({ pg }: { pg: EncodePg }) {
       acts.bad(e, "นำเข้าชุดไม่ได้");
     }
   };
+  const options = presetOptions(mine).map((o) => ({ ...o, icon: groupMark(o.group) }));
   const notMine = my ? undefined : "ใช้ได้กับชุดของฉันที่เลือกอยู่";
   return (
-    <Sec title="ชุดตั้งต้น" tip={tip("encode.preset")}>
+    <Sec icon={<IcLayers size={15} />} title="ชุดตั้งต้น" tip={tip("encode.preset")}>
       <div data-enc-preset>
         <Dropdown
           stretch
@@ -54,7 +57,8 @@ export default function PresetSec({ pg }: { pg: EncodePg }) {
           label="ชุดตั้งต้น"
           hint="พิมพ์ค้น เช่น anime av1"
           value={mixed ? "" : chosen.preset}
-          options={presetOptions(mine)}
+          options={options}
+          icon={groupMark(mixed ? undefined : from?.group)}
           display={() =>
             mixed ? "เรื่องที่เลือกตั้งไว้ไม่เหมือนกัน" : from && !edited ? `${from.group} ${from.name}` : chosen.presetName
           }
@@ -115,7 +119,7 @@ export default function PresetSec({ pg }: { pg: EncodePg }) {
           onClick={() => void exportMine()}
           data-enc-export
         >
-          <IcExternal size={13} />
+          <IcUpload size={13} />
           ส่งออก
         </button>
         <button
@@ -134,8 +138,10 @@ export default function PresetSec({ pg }: { pg: EncodePg }) {
       </div>
       {own.length > 0 && (
         <div className="enc-own" data-enc-own={own.length}>
+          <IcInfo size={14} />
           <span>อีก {own.length} เรื่องตั้งค่าของตัวเองไว้ ไม่เปลี่ยนตาม</span>
           <button type="button" className="enc-link" onClick={pullOwn} data-enc-pullown>
+            <IbTick size={13} />
             ใช้ค่านี้กับทุกเรื่อง
           </button>
         </div>

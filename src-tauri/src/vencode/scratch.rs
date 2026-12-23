@@ -67,6 +67,15 @@ impl Scratch {
         Ok(path)
     }
 
+    /// ไฟล์ที่ตัวกรองของ ffmpeg เปิด อยู่ในโฟลเดอร์ทำงาน อ้างด้วยชื่อสั้นอย่างเดียว ไม่ต้องผ่านการถอดสองชั้น
+    pub fn side(&self, name: &str) -> Result<PathBuf, String> {
+        let path = self.cwd.join(name);
+        self.tracked
+            .borrow_mut()
+            .push(track(&path, None, Kind::Temp)?);
+        Ok(path)
+    }
+
     /// ไฟล์สถิติของการทำหลายรอบ ตัวเข้ารหัสตั้งชื่อเองจากคำนำหน้าที่ให้
     pub fn expect_stats(&self) -> Result<(), String> {
         for name in [

@@ -20,6 +20,17 @@ export const pickOutFolder = async () => (await ask({ directory: true, title: "�
 export const pickPresetFile = async () =>
   (await ask({ title: "เลือกไฟล์ชุดค่า", filters: [{ name: "ชุดค่า encode", extensions: ["json"] }] }))[0] ?? null;
 
+/** ไฟล์ที่หน้าต่างปรับภาพใช้ (BUGS ข้อ 1074) */
+const PICTURE_FILES = {
+  lut: { title: "เลือกไฟล์ LUT", name: "ไฟล์ LUT", extensions: ["cube", "3dl"] },
+  logo: { title: "เลือกไฟล์โลโก้", name: "ไฟล์ภาพ", extensions: ["png", "webp", "jpg", "jpeg", "bmp"] },
+  burn: { title: "เลือกไฟล์ซับที่จะฝัง", name: "ไฟล์ซับ", extensions: ["ass", "ssa", "srt", "vtt", "sup", "idx", "sub"] },
+};
+export async function pickPictureFile(kind: keyof typeof PICTURE_FILES): Promise<string | null> {
+  const { title, name, extensions } = PICTURE_FILES[kind];
+  return (await ask({ title, filters: [{ name, extensions }] }))[0] ?? null;
+}
+
 export async function pickPresetSave(name: string): Promise<string | null> {
   const given = forTest();
   if (given) return given[0] ?? null;

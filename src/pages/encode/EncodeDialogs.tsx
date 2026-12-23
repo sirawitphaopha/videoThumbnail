@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import CodecPanel from "../../components/CodecPanel";
 import Dialog from "../../components/Dialog";
-import { IbTrash } from "../../components/icons";
+import { IbCross, IbTick, IbTrash, IcFile, IcLayers } from "../../components/icons";
 import ThaiInput from "../../components/ThaiInput";
 import { Phr } from "../../components/ui";
 import { encodeApi, myPresetApi, type EncoderInfo, type EncodeItem, type MyPreset } from "../../lib/api";
@@ -12,8 +12,11 @@ import { fromPreset } from "../../lib/encode/presets";
 import { myPresets } from "../../lib/encode/shared";
 import { fmtSize } from "../../lib/format";
 import DirDialog from "./DirDialog";
+import PictureDialog from "./picture/PictureDialog";
 import { soundTrack } from "./soundTrack";
 import type { EncodePg, SoundAsk } from "./useEncodePage";
+import { IcOut, IcPower, IcWarn } from "../../components/icons/encode";
+import { titled } from "./marks";
 
 export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
   const { dlg, setDlg, acts } = pg,
@@ -25,15 +28,17 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
       {dlg?.kind === "save" && <SaveAsk pg={pg} />}
       {dlg?.kind === "del" && <DeleteAsk pg={pg} preset={dlg.preset} />}
       {dlg?.kind === "sound" && <SoundPanel pg={pg} ask={dlg.ask} />}
+      {dlg?.kind === "picture" && <PictureDialog pg={pg} />}
       {dlg?.kind === "shutdown" && (
         <Dialog
           open
           confirm
           onClose={close}
-          title="ปิดเครื่องเมื่อคิวเสร็จ"
+          title={titled(<IcPower size={17} />, "ปิดเครื่องเมื่อคิวเสร็จ")}
           actions={
             <>
               <button type="button" className="btn btn-ghost" onClick={close}>
+                <IbCross size={14} />
                 ยกเลิก
               </button>
               <button
@@ -45,6 +50,7 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
                 }}
                 data-enc-shutdown-go
               >
+                <IcPower size={15} />
                 ปิดเครื่องเมื่อเสร็จ
               </button>
             </>
@@ -63,9 +69,10 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
       <Dialog
         open={!!acts.refused?.open}
         onClose={acts.closeRefused}
-        title={acts.refused?.problem.title ?? ""}
+        title={titled(<IcWarn size={17} />, acts.refused?.problem.title ?? "")}
         actions={
           <button type="button" className="btn btn-main" onClick={acts.closeRefused}>
+            <IbCross size={14} />
             ปิด
           </button>
         }
@@ -101,7 +108,7 @@ function TrashAsk({ pg, item }: { pg: EncodePg; item: EncodeItem }) {
       onClose={() => {
         if (!busy) setDlg(null);
       }}
-      title="ส่งไฟล์ต้นฉบับลงถังขยะ"
+      title={titled(<IbTrash size={17} />, "ส่งไฟล์ต้นฉบับลงถังขยะ")}
       actions={
         <>
           <button
@@ -120,14 +127,20 @@ function TrashAsk({ pg, item }: { pg: EncodePg; item: EncodeItem }) {
             aria-disabled={busy || undefined}
             onClick={() => !busy && setDlg(null)}
           >
+            <IbTick size={14} />
             เก็บต้นฉบับไว้
           </button>
         </>
       }
     >
       <div className="enc-dlg" data-enc-dlg="trash">
-        <FileLine label="ต้นฉบับที่จะส่งลงถังขยะ" path={item.job.src} size={r?.srcSize ?? item.source?.size ?? 0} />
-        {r && <FileLine label="ไฟล์ใหม่ที่ตรวจผ่านแล้ว ยังอยู่ที่เดิม" path={r.path} size={r.size} />}
+        <FileLine
+          icon={<IcFile size={13} />}
+          label="ต้นฉบับที่จะส่งลงถังขยะ"
+          path={item.job.src}
+          size={r?.srcSize ?? item.source?.size ?? 0}
+        />
+        {r && <FileLine icon={<IcOut size={13} />} label="ไฟล์ใหม่ที่ตรวจผ่านแล้ว ยังอยู่ที่เดิม" path={r.path} size={r.size} />}
         <p className="small">เอาคืนจากถังขยะของ Windows ได้จนกว่าจะล้าง</p>
         <p className="small">ก่อนส่ง โปรแกรมเช็กอีกครั้งว่าไฟล์ใหม่ยังอยู่ครบ</p>
       </div>
@@ -136,9 +149,13 @@ function TrashAsk({ pg, item }: { pg: EncodePg; item: EncodeItem }) {
 }
 
 /** ไฟล์เดิมกับไฟล์ใหม่ชื่อซ้ำกันได้ ต้องเห็นโฟลเดอร์ด้วยจึงรู้ว่าอันไหน */
-const FileLine = ({ label, path, size }: { label: string; path: string; size: number }) => (
+type FileLineProps = { icon: React.ReactNode; label: string; path: string; size: number };
+const FileLine = ({ icon, label, path, size }: FileLineProps) => (
   <div className="enc-file">
-    <span className="small">{label}</span>
+    <span className="small enc-iconed">
+      {icon}
+      {label}
+    </span>
     <b className="brk">{path.split(/[\\/]/).pop()}</b>
     <span className="enc-file-at">
       <span className="brk">{path.replace(/[\\/][^\\/]*$/, "")}</span>
@@ -170,10 +187,11 @@ function SaveAsk({ pg }: { pg: EncodePg }) {
     <Dialog
       open
       onClose={() => !busy && setDlg(null)}
-      title="บันทึกเป็นชุดของฉัน"
+      title={titled(<IcLayers size={17} />, "บันทึกเป็นชุดของฉัน")}
       actions={
         <>
           <button type="button" className="btn btn-ghost" onClick={() => !busy && setDlg(null)}>
+            <IbCross size={14} />
             ยกเลิก
           </button>
           <button
@@ -184,6 +202,7 @@ function SaveAsk({ pg }: { pg: EncodePg }) {
             onClick={() => void go()}
             data-enc-save-go
           >
+            <IbTick size={14} />
             {busy ? "กำลังบันทึก…" : "บันทึก"}
           </button>
         </>
@@ -231,7 +250,7 @@ function DeleteAsk({ pg, preset }: { pg: EncodePg; preset: MyPreset }) {
       confirm
       splitActions
       onClose={() => setDlg(null)}
-      title={`ลบชุด ${preset.name}`}
+      title={titled(<IbTrash size={17} />, `ลบชุด ${preset.name}`)}
       actions={
         <>
           <button type="button" className="btn btn-danger" onClick={() => void go()} data-enc-del-go>
@@ -239,6 +258,7 @@ function DeleteAsk({ pg, preset }: { pg: EncodePg; preset: MyPreset }) {
             ลบชุดนี้
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setDlg(null)}>
+            <IbTick size={14} />
             เก็บไว้
           </button>
         </>

@@ -68,6 +68,19 @@ fn values_go_the_way_the_sheet_says() {
         let fast = args(codec(id), &p(&[(name, "5")]), &[]);
         assert_eq!(fast, [format!("-{name}"), "5".into()], "{id}");
     }
+    // rav1e ใน ffmpeg ใช้ชื่ออีกแบบ ส่งชื่อเดิมแล้วข้ามไปเงียบ ๆ (BUGS ข้อ 1076)
+    let rav1e = args(
+        codec("rav1e"),
+        &p(&[("keyint", "120"), ("tile-rows", "2"), ("quantizer", "80")]),
+        &[],
+    );
+    assert_eq!(
+        rav1e,
+        [
+            "-rav1e-params",
+            "key_frame_interval=120:quantizer=80:tile_rows=2"
+        ]
+    );
     let slow_first = args(codec("x264"), &p(&[("slow-firstpass", "1")]), &[]);
     assert_eq!(slow_first, ["-fastfirstpass", "0"]);
     assert!(args(codec("x264"), &p(&[("slow-firstpass", "0")]), &[]).is_empty());

@@ -14,17 +14,11 @@ export function simRest(S) {
     for (let n = 2; used.has(out); n++) out = `${name} (${n})`;
     return out;
   };
-  /** ชุดของฉันไม่เก็บขอบที่ตัด */
-  const withoutCrop = (spec) => {
-    const copy = structuredClone(spec);
-    delete copy.picture.crop;
-    return copy;
-  };
   const addMine = (name, spec, id) => {
     const p = {
         id: id ?? `mine-${Date.now().toString(36)}-${mine.length}`,
         name: freeName(name, id),
-        spec: withoutCrop(spec),
+        spec: S.fullSpec(spec),
       },
       at = mine.findIndex((x) => x.id === id);
     mine = at < 0 ? [...mine, p] : mine.map((x, i) => (i === at ? p : x));
@@ -49,7 +43,8 @@ export function simRest(S) {
       return S.readSource(path);
     },
     venc_codecs: () => S.table,
-    venc_presets: () => S.presets.map(({ id, group, name, note, spec }) => ({ id, group, name, note, spec })),
+    venc_presets: () =>
+      S.presets.map(({ id, group, name, note, spec }) => ({ id, group, name, note, spec: S.fullSpec(spec) })),
     venc_check: async ({ job }) => S.problems(job, S.readSource(job.src)),
     venc_command: ({ job }) =>
       `ffmpeg -i "${job.src}" -c:v ${S.table.codecs.find((c) => c.id === job.spec.video.encoder).lib} "${job.name}"`,

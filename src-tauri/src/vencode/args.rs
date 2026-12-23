@@ -2,13 +2,15 @@
 //! คำสั่งที่หน้าจอแสดงคือคำสั่งที่รันจริง ลำดับคงที่ เทสเทียบเป็นข้อความได้ · ไฟล์ที่ได้มีแค่ภาพ เสียงกับซับรวมทีหลังใน mux.rs
 //! ffmpeg รันในโฟลเดอร์ชั่วคราวของงาน ไฟล์สถิติจึงเป็นชื่อสั้นอังกฤษได้
 //! ที่อยู่เต็มใช้ไม่ได้สองเหตุ x265 แบ่งค่าด้วย : ซึ่งชนกับ D: และ vvenc เปิดที่อยู่ภาษาไทยไม่ได้ (ลองแล้ว)
+use super::chapters;
 use super::codecs::{Codec, Format, Quality, find, making};
 use super::containers::{self, Container};
+use super::filters::{Art, Clock, Pace, Picture};
 use super::params;
+use super::size::out_secs;
 use super::source::SourceInfo;
-use super::spec::{EncodeJob, EncodeSpec, Rate, VideoSpec};
-use super::timing::{Rational, Timing};
-use super::{chapters, filters};
+use super::spec::{Borders, EncodeJob, EncodeSpec, Rate, VideoSpec};
+use super::timing::{Rational, Timing, cut_args};
 
 /// รอบหนึ่งของการเข้ารหัส
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,15 +38,20 @@ impl Pass {
 pub const STATS: &str = "partial-pass";
 pub const STATS_X265: &str = "partial-x265.log";
 
-/// งานที่ไล่ค่าครบแล้ว พร้อมสร้างคำสั่ง
+/// งานที่ไล่ค่าครบแล้ว พร้อมสร้างคำสั่ง · clock กับ art เป็นค่าประมาณจนกว่า setup.rs จะวัดและเตรียมของจริง
+#[derive(Clone)]
 pub struct VideoJob<'a> {
     pub src: &'a SourceInfo,
     pub spec: &'a EncodeSpec,
     pub cut: Option<[f64; 2]>,
+    pub crop: Option<Borders>,
+    pub burns: bool,
     pub codec: &'static Codec,
     pub container: &'static Container,
     pub format: Format,
     pub timing: Timing,
+    pub clock: Clock,
+    pub art: Art,
 }
 
 /// ตัวเข้ารหัสกับกล่องของงาน หรือเหตุที่ไม่รู้จัก
@@ -68,20 +75,56 @@ impl<'a> VideoJob<'a> {
         } else {
             Format::resolve(codec, &job.spec.video, &src.video)?
         };
+        let pace = Pace::of(&job.spec.picture.filters, &src.video);
         Ok(Self {
-            timing: timing_of(codec, container, src),
+            timing: timing_of(codec, container, &pace),
             src,
             spec: &job.spec,
             cut: job.cut,
+            crop: job.crop,
+            burns: job.burn.is_some(),
             codec,
             container,
             format,
+            clock: Clock {
+                origin: job.cut.map_or(src.video.first - src.start, |c| c[0]),
+                lead: 0.0,
+                secs: out_secs(src, job.cut),
+            },
+            art: Art::default(),
         })
     }
 
-    /// วิธีจัดเวลาเมื่อเพิ่งรู้ว่าเฟรมเรตไม่คงที่ · peak คือเฟรมต่อวินาทีของช่วงที่เร็วสุด
+    /// ภาพของงานนี้กับทุกค่าที่ทำให้มันเปลี่ยน
+    pub fn picture(&self) -> Picture<'_> {
+        Picture {
+            video: &self.spec.video,
+            spec: &self.spec.picture,
+            crop: self.crop,
+            burns: self.burns,
+            src: &self.src.video,
+            format: &self.format,
+        }
+    }
+
+    pub fn pace(&self) -> Pace {
+        self.picture().pace()
+    }
+
+    pub fn graph(&self) -> String {
+        let graph = self.picture().graph(self.clock, &self.art, &self.src.tools);
+        if self.hides_full_range() {
+            graph + ",setparams=range=tv"
+        } else {
+            graph
+        }
+    }
+
+    /// วิธีจัดเวลาเมื่อเพิ่งรู้ว่าเฟรมเรตไม่คงที่ · peak คือเฟรมต่อวินาทีของช่วงที่เร็วสุดในต้นฉบับ
     pub fn uneven(&self, peak: f64) -> Timing {
-        uneven_timing(self.codec, self.container, peak)
+        let v = &self.src.video;
+        let grown = self.pace().peak / v.peak_fps.max(v.avg_fps).max(1e-6);
+        uneven_timing(self.codec, self.container, peak * grown)
     }
 
     /// รอบทั้งหมดของงาน เท่าที่ตัวเข้ารหัสทำได้ · crf กับ lossless รอบเดียวเสมอ
@@ -117,9 +160,8 @@ impl<'a> VideoJob<'a> {
 
     /// บิตต่อจุดภาพต่ำจนการแบ่งบิตเชื่อไม่ได้ · ที่ 1080p 24 เฟรมคือต่ำกว่าราว 5,000 kbps
     fn starved(&self, kbps: u32) -> bool {
-        let v = &self.src.video;
-        let size = filters::out_size(&self.spec.picture, v, &self.format);
-        let pixels = f64::from(size.w) * f64::from(size.h) * v.avg_fps.max(1.0);
+        let size = self.picture().size();
+        let pixels = f64::from(size.w) * f64::from(size.h) * self.pace().avg.max(1.0);
         f64::from(kbps) * 1000.0 / pixels.max(1.0) < 0.1
     }
 
@@ -192,30 +234,38 @@ impl<'a> VideoJob<'a> {
         a
     }
 
-    /// อ่านต้นทาง · ช่วงที่ตัดเผื่อหนึ่งในสี่เฟรมทั้งสองข้าง เฟรมที่อยู่ตรงขอบพอดีจะไม่หลุดหรือเกินเพราะการปัดเศษ
+    /// อ่านต้นทาง
     fn input_args(&self) -> Vec<String> {
         let mut a = vec![];
-        if let Some([from, to]) = self.cut {
-            let slack = 0.25 / self.src.video.fps.max(1.0);
-            a.extend([
-                "-ss".into(),
-                format!("{:.6}", (from - slack).max(0.0)),
-                "-t".into(),
-                format!("{:.6}", (to - from).max(0.0)),
-            ]);
+        if let Some(cut) = self.cut {
+            a.extend(cut_args(cut, self.src.video.fps));
         }
         a.extend(["-i".into(), self.src.path.clone()]);
-        a.extend(["-map".into(), format!("0:{}", self.src.video.stream)]);
+        if let Some(subs) = &self.art.images {
+            a.extend(subs.input.iter().cloned());
+        } else {
+            a.extend(["-map".into(), format!("0:{}", self.src.video.stream)]);
+        }
         a
+    }
+
+    /// กราฟตัวกรอง · ฝังซับภาพต้องอ่านสองสตรีม ซึ่ง -vf ทำไม่ได้
+    fn graph_args(&self) -> Vec<String> {
+        let graph = self.graph();
+        if self.art.images.is_none() {
+            return vec!["-vf".into(), graph];
+        }
+        vec![
+            "-filter_complex".into(),
+            format!("[0:{}]{graph}[done]", self.src.video.stream),
+            "-map".into(),
+            "[done]".into(),
+        ]
     }
 
     fn encode_args(&self, kbps: u32) -> Vec<String> {
         let v = &self.spec.video;
-        let mut chain = filters::chain(v, &self.spec.picture, &self.src.video, &self.format);
-        if self.hides_full_range() {
-            chain.push_str(",setparams=range=tv");
-        }
-        let mut a = vec!["-vf".into(), chain];
+        let mut a = self.graph_args();
         a.extend(self.timing.args());
         a.extend(["-c:v".into(), self.codec.lib.into()]);
         a.extend(rate_args(self.codec, v, kbps, self.ceiling(kbps)));
@@ -287,15 +337,14 @@ fn uneven_timing(codec: &Codec, container: &Container, peak: f64) -> Timing {
     }
 }
 
-fn timing_of(codec: &Codec, container: &Container, src: &SourceInfo) -> Timing {
-    let v = &src.video;
-    if v.vfr {
-        uneven_timing(codec, container, v.peak_fps.max(v.avg_fps))
-    } else if matches!(container.id, "avi" | "mxf") {
+fn timing_of(codec: &Codec, container: &Container, pace: &Pace) -> Timing {
+    let gaps = codec.vfr && container.vfr;
+    match pace.grid {
+        None => uneven_timing(codec, container, pace.peak),
         // เก็บช่องว่างกลางเรื่องไม่ได้ ต้องเติมเฟรมซ้ำให้ภาพตรงเสียง
-        Timing::Constant(v.rate)
-    } else {
-        Timing::Grid
+        Some(rate) if matches!(container.id, "avi" | "mxf") => Timing::Constant(rate),
+        Some(rate) if !pace.full && !gaps => Timing::Constant(rate),
+        Some(_) => Timing::Grid,
     }
 }
 

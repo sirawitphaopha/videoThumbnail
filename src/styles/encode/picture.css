@@ -1,0 +1,784 @@
+/* หน้าต่างปรับภาพ และหัวข้อปรับภาพในแผงขวาของหน้า encode (BUGS ข้อ 1074)
+   ทุกสีในช่องภาพใช้ชื่อสีกับ color-mix ไม่ใช้รหัสหรือ rgb ตัวแปลงโทนจะกลับดำเป็นสว่างในโทนกลางคืน */
+
+/* ---------- แผงขวาของหน้า encode ---------- */
+.enc-picsum {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--txt3);
+}
+.enc-picsum.on {
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.enc-found {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 7px 0 0;
+  padding: 5px 6px 5px 10px;
+  border-radius: 9px;
+  background: var(--info-soft);
+  color: var(--info-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.enc-found > svg {
+  flex: none;
+}
+.enc-found > span {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+.enc-found small {
+  display: block;
+  font-size: 12px;
+}
+.enc-found .btn {
+  flex: none;
+}
+.enc-found.used {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.enc-found.waiting {
+  min-height: 32px;
+  background: var(--win2);
+  color: var(--txt3);
+}
+
+/* ---------- โครงหน้าต่าง ---------- */
+.dlg:has([data-encpic]) {
+  overflow: hidden;
+}
+.pic-title {
+  display: flex;
+  white-space: nowrap;
+  min-height: 32px;
+}
+.pic-title > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 2px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.pic-movies {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+}
+.pic-movies .dd {
+  height: 32px;
+  font-size: 13.5px;
+}
+.pic-movies small {
+  font-size: 13px;
+  color: var(--txt3);
+}
+.enc-dlg.pic {
+  flex: 1;
+  min-height: 0;
+}
+.pic-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(356px, 25%, 520px);
+  gap: 14px;
+}
+.pic-left {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* หมวด */
+.pic-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line-s, var(--line));
+}
+.pic-tab {
+  position: relative;
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background-color: transparent;
+  color: var(--txt2);
+  font: inherit;
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.pic-tab > svg {
+  flex: none;
+}
+.pic-tab:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
+.pic-tab.on {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  text-shadow: 0.35px 0 0 currentColor;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.pic-tab.on:hover {
+  background-color: #f8dde7;
+}
+/* จุดบอกว่าหมวดนี้เปิดใช้ ลอยท้ายชื่อ ปุ่มไม่กว้างขึ้นตอนเปิด */
+.pic-lit {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--btn-a), var(--btn-b));
+}
+
+/* ---------- ช่องภาพ ---------- */
+.pic-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: black;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.pic-stage:active {
+  cursor: grabbing;
+}
+.pic-stage > img {
+  position: absolute;
+  max-width: none;
+  border-radius: 0;
+  pointer-events: none;
+}
+.pic-stage.raw > img {
+  image-rendering: pixelated;
+}
+.pic-before {
+  left: var(--before-x);
+  top: var(--before-y);
+  width: var(--before-w);
+  height: var(--before-h);
+}
+.pic-after {
+  left: var(--after-x);
+  top: var(--after-y);
+  width: var(--after-w);
+  height: var(--after-h);
+  clip-path: inset(0 0 0 calc(var(--split-x) - var(--after-x)));
+}
+/* หมุนแล้วจุดเดียวกันไม่อยู่ตรงกัน แต่ละฝั่งของเส้นแบ่งเห็นภาพเดียว */
+.pic-stage.apart .pic-before {
+  clip-path: inset(0 calc(var(--before-x) + var(--before-w) - var(--split-x)) 0 0);
+}
+.pic-after.inset {
+  clip-path: none;
+  outline: 2px solid var(--accent);
+}
+/* ส่วนที่ถูกตัดทิ้งมืดลง */
+.pic-kept {
+  position: absolute;
+  left: var(--kept-x);
+  top: var(--kept-y);
+  width: var(--kept-w);
+  height: var(--kept-h);
+  box-shadow: 0 0 0 9999px color-mix(in srgb, black 55%, transparent);
+  pointer-events: none;
+}
+.pic-split {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split-x);
+  width: 0;
+  border-left: 2px solid white;
+  box-shadow: 0 0 0 1px color-mix(in srgb, black 45%, transparent);
+  pointer-events: none;
+}
+.pic-split i {
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid var(--accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, black 50%, transparent);
+}
+.pic-cap,
+.pic-busy {
+  position: absolute;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, black 62%, transparent);
+  color: white;
+  font-size: 12.5px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+/* ป้ายก่อนกับหลังเกาะเส้นแบ่ง มุมภาพว่างให้เส้นขอบ · อยู่ใต้ขอบบนของส่วนที่เหลือ
+   เส้นขอบจึงไม่พาดผ่านตัวหนังสือ และซับที่ฝังอยู่ล่างไม่โดนบัง */
+.pic-cap {
+  top: calc(max(var(--cap-y), 0px) + 12px);
+  white-space: nowrap;
+}
+.pic-cap.left {
+  right: calc(100% - var(--split-x) + 10px);
+}
+.pic-cap.right {
+  left: calc(var(--split-x) + 10px);
+}
+.pic-cap.inset {
+  left: var(--after-x);
+  top: calc(var(--after-y) + var(--after-h) + 8px);
+}
+.pic-busy {
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: pic-late 0.12s 0.18s both;
+}
+.pic-busy .spinner {
+  border-color: color-mix(in srgb, white 30%, transparent);
+  border-top-color: white;
+}
+@keyframes pic-late {
+  from {
+    opacity: 0;
+  }
+}
+.pic-error {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  display: flex;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 9px 14px 9px 12px;
+  border-radius: 9px;
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pic-error > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.pic-error small {
+  display: block;
+  font-size: 12.5px;
+}
+.pic-none {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: color-mix(in srgb, white 78%, transparent);
+}
+
+/* เส้นขอบ พื้นที่จับกว้าง 14 จุด เส้นที่เห็นหนา 2 อยู่กลางพอดี · หดปลายสองข้างไม่ให้พื้นที่จับของเส้นที่ตัดกันซ้อนกัน */
+.pic-line {
+  position: absolute;
+  touch-action: none;
+}
+.pic-line.top,
+.pic-line.bottom {
+  left: calc(var(--kept-x) + 12px);
+  width: max(20px, calc(var(--kept-w) - 24px));
+  height: 14px;
+  cursor: ns-resize;
+}
+.pic-line.left,
+.pic-line.right {
+  top: calc(var(--kept-y) + 12px);
+  height: max(20px, calc(var(--kept-h) - 24px));
+  width: 14px;
+  cursor: ew-resize;
+}
+.pic-line.top {
+  top: calc(var(--kept-y) - 7px);
+}
+.pic-line.bottom {
+  top: calc(var(--kept-y) + var(--kept-h) - 7px);
+}
+.pic-line.left {
+  left: calc(var(--kept-x) - 7px);
+}
+.pic-line.right {
+  left: calc(var(--kept-x) + var(--kept-w) - 7px);
+}
+.pic-line::before {
+  content: "";
+  position: absolute;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, white 60%, transparent);
+}
+.pic-line.top::before,
+.pic-line.bottom::before {
+  left: -12px;
+  right: -12px;
+  top: 6px;
+  height: 2px;
+}
+.pic-line.left::before,
+.pic-line.right::before {
+  top: -12px;
+  bottom: -12px;
+  left: 6px;
+  width: 2px;
+}
+/* จุดจับกลางเส้น */
+.pic-line::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  left: calc(50% - 9px);
+  top: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid var(--accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, black 50%, transparent);
+  transition: scale 0.12s;
+}
+.pic-line:hover::after,
+.pic-line.on::after {
+  scale: 1.3;
+}
+.pic-line:hover::before,
+.pic-line.on::before {
+  box-shadow:
+    0 0 0 1px white,
+    0 0 6px 1px var(--accent);
+}
+.pic-line:focus {
+  outline: none;
+}
+.pic-line:focus-visible::after {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+
+/* แว่นขยาย อยู่ฝั่งเนื้อภาพของเส้น ไม่บังขอบที่กำลังดู ไม่หลุดช่องภาพ */
+.pic-loupe {
+  --at-x: calc(var(--lx) - var(--size) / 2);
+  --at-y: calc(var(--ly) - var(--size) / 2);
+  position: absolute;
+  left: clamp(8px, var(--at-x), calc(100% - var(--size) - 8px));
+  top: clamp(8px, var(--at-y), calc(100% - var(--size) - 8px));
+  width: var(--size);
+  height: var(--size);
+  border: 2px solid white;
+  box-shadow: 0 3px 14px color-mix(in srgb, black 60%, transparent);
+  pointer-events: none;
+}
+.pic-loupe.top {
+  --at-y: calc(var(--ly) + var(--gap));
+}
+.pic-loupe.bottom {
+  --at-y: calc(var(--ly) - var(--size) - var(--gap));
+}
+.pic-loupe.left {
+  --at-x: calc(var(--lx) + var(--gap));
+}
+.pic-loupe.right {
+  --at-x: calc(var(--lx) - var(--size) - var(--gap));
+}
+.pic-loupe canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pic-loupe i {
+  position: absolute;
+  background: var(--accent);
+}
+.pic-loupe:is(.top, .bottom) i {
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+}
+.pic-loupe:is(.left, .right) i {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+}
+.pic-loupe b {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  translate: -50% 0;
+  padding: 1px 9px;
+  border-radius: 99px;
+  background: color-mix(in srgb, black 72%, transparent);
+  color: white;
+  font-size: 12.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- แถบใต้ภาพ ---------- */
+.pic-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pic-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 26px;
+  padding: 0 4px 0 2px;
+  color: var(--txt3);
+}
+.pic-time > svg {
+  flex: none;
+}
+.pic-frame {
+  flex: none;
+  min-width: 164px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pic-frame b {
+  color: var(--txt);
+}
+.pic-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pic-tools .btn {
+  gap: 6px;
+  padding: 0 10px;
+}
+.pic-tools .icon-btn + .btn {
+  margin-left: 5px;
+}
+.pic-tools .spinner {
+  width: 14px;
+  height: 14px;
+}
+.pic-gap {
+  flex: 1;
+}
+.pic-k {
+  min-width: 42px;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- ฝั่งตั้งค่า ---------- */
+.pic-side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.pic-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 7px 0 13px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win2);
+  border-radius: 11px 11px 0 0;
+  font-size: 14px;
+  color: var(--txt);
+}
+.pic-head > svg {
+  flex: none;
+  color: var(--accent);
+}
+.pic-head b {
+  flex: 1;
+}
+.pic-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 13px 6px;
+}
+.pic-scroll .enc-sec {
+  padding: 10px 0 11px;
+}
+.enc-problems.pic-known {
+  margin: 10px 0 4px;
+}
+.picf {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 38px;
+  font-size: 13px;
+}
+.picf .enc-qlabel {
+  white-space: nowrap;
+}
+.picf .enc-qlabel > svg {
+  color: var(--txt3);
+}
+.picf-ctl {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.picf-ctl .dd {
+  height: 32px;
+  font-size: 13px;
+}
+.picf-ctl .vbox {
+  height: 30px;
+}
+.picf-range {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  margin-left: 9px;
+}
+.picf-range.mid .range i {
+  display: none;
+}
+.picf-range + .vbox input {
+  width: 32px;
+}
+.picf-ctl .inp {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+}
+.picf-ctl .switch {
+  scale: 0.85;
+  margin: 0 -3px;
+}
+.picf-say {
+  flex: none;
+  min-width: 58px;
+  text-align: right;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+}
+.picf.off {
+  cursor: not-allowed;
+}
+.picf.off > * {
+  opacity: 0.45;
+}
+.picf-file {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.picf-file > svg {
+  flex: none;
+}
+.picf-file > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 2px;
+  margin-left: -2px;
+}
+.picf-why {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px;
+  padding: 5px 5px 5px 9px;
+  border-radius: 8px;
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.picf-why > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.picf-why > span {
+  flex: 1;
+}
+.picf-why .enc-link {
+  color: inherit;
+}
+/* เติมขอบสี่ด้าน วางเป็นสองคู่ */
+.pic-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+}
+.pic-pair .picf {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.pic-dot {
+  display: inline-flex;
+}
+.pic-dot.red {
+  color: crimson;
+}
+.pic-dot.green {
+  color: seagreen;
+}
+.pic-dot.blue {
+  color: royalblue;
+}
+.pic-found {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pic-found > span {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  white-space: pre-line;
+}
+.pic-found b {
+  color: var(--accent-ink);
+}
+.pic-found small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.pic-found .btn {
+  flex: none;
+}
+.enc-dlg .pic-said {
+  display: flex;
+  gap: 7px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--txt2);
+}
+.pic-said > span {
+  white-space: pre-line;
+}
+.pic-said > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.pic-said.warn > svg {
+  color: #c08a1c;
+}
+.pic-said.done > svg {
+  color: var(--ok-ink);
+}
+.pic-said.info > svg {
+  color: var(--info-ink);
+}
+.pic-one {
+  margin-top: 10px;
+  padding: 9px 11px;
+  font-size: 13px;
+}
+.enc-dlg .enc-note {
+  margin: 4px 0 2px;
+}
+.enc-note.bad {
+  color: var(--bad-ink);
+}
+
+/* ---------- แถบปุ่มล่าง ---------- */
+.dlg:has([data-encpic]) .acts {
+  padding: 10px 20px;
+}
+.pic-sum {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--txt3);
+}
+.pic-sum > [data-elip] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 2px;
+}
+.pic-new,
+.pic-stuck {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.pic-new > svg {
+  color: var(--accent);
+}
+.pic-new b {
+  color: var(--accent-ink);
+}
+.pic-stuck {
+  color: var(--bad-ink);
+}

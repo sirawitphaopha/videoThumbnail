@@ -2,6 +2,7 @@
 import type { DdOption } from "../../components/dropdown/types";
 import type { EncodeItem, MyPreset, VideoEncodeSpec } from "../api";
 import { ENCODE_PRESETS } from "./data";
+import { sameSpec } from "./same";
 
 /** ค่าหนึ่งชุดพร้อมที่มา · preset ว่างคือแก้จากชุดแล้ว ชื่อยังบอกว่าแก้จากชุดไหน */
 export type Chosen = { spec: VideoEncodeSpec; preset: string; presetName: string };
@@ -32,15 +33,6 @@ export const presetOptions = (mine: MyPreset[]): DdOption<string>[] =>
     note: shortSpec(p.spec),
     hint: p.note || undefined,
   }));
-
-/** ค่าเท่ากันไหม ไม่สนลำดับช่อง · ช่องที่ไม่มีกับช่องที่เป็น null หรือ undefined ถือว่าเท่ากัน Rust เติมช่องให้ครบเสมอ */
-export function sameSpec(a: unknown, b: unknown): boolean {
-  if (a == null || b == null) return a == b;
-  if (typeof a !== "object" || typeof b !== "object") return a === b;
-  const x = a as Record<string, unknown>,
-    y = b as Record<string, unknown>;
-  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => sameSpec(x[k], y[k]));
-}
 
 /** ชุดที่ค่านี้มาจาก ทั้งที่ยังไม่แก้และแก้แล้ว */
 export const originOf = (c: Pick<Chosen, "preset" | "presetName">, mine: MyPreset[]): Known | null =>

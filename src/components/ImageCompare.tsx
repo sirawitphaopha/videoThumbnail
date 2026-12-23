@@ -2,8 +2,9 @@
    สองแบบ วางข้างกัน กับ เลื่อนเทียบ (สองรูปซ้อนกัน ลากเส้นแบ่ง) · ซูมด้วยล้อเมาส์ ลากเลื่อนรูป ทั้งสองรูปขยับพร้อมกัน ดูจุดเดียวกันได้
    รูปขนาดไม่เท่ากันวาดให้กว้างเท่ากันในกรอบ จุดเดียวกันของสองรูปอยู่ตรงกัน · Esc ปิด · 0 พอดีจอ */
 import type { ImageInfo } from "./ImageViewer";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { FIT, useSplitView } from "./compare/useSplitView";
 import Dropdown from "./Dropdown";
 import { IcClose } from "./icons";
 
@@ -26,10 +27,8 @@ export default function ImageCompare(p: {
   const [mode, setMode] = useState<"side" | "swipe" | "all">(
     p.start === "all" && p.images.length < 3 ? "side" : (p.start ?? "side"),
   );
-  const [split, setSplit] = useState(0.5);
-  const [view, setView] = useState({ k: 1, x: 0, y: 0 });
+  const { split, view, setView, paneEvents } = useSplitView();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
-  const drag = useRef<{ x: number; y: number; vx: number; vy: number; what: "pan" | "split" } | null>(null);
   const A = p.images[ai],
     B = p.images[bi];
   useEffect(() => {
@@ -46,21 +45,11 @@ export default function ImageCompare(p: {
       if (e.key === "Escape") {
         e.stopPropagation();
         p.onClose();
-      } else if (e.key === "0") setView({ k: 1, x: 0, y: 0 });
+      } else if (e.key === "0") setView(FIT);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [p]);
-  const zoomAt = (e: React.WheelEvent, el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    const cx = e.clientX - r.left - r.width / 2,
-      cy = e.clientY - r.top - r.height / 2;
-    setView((v) => {
-      const k = Math.max(1, Math.min(16, v.k * (e.deltaY < 0 ? 1.25 : 0.8)));
-      const f = k / v.k;
-      return k === 1 ? { k: 1, x: 0, y: 0 } : { k, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f };
-    });
-  };
+  }, [p, setView]);
   const tf = { transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` };
   const opts = p.images.map((im, i) => ({ value: String(i), label: im.label }));
   const dim = (im?: CompareImg) => {
@@ -76,28 +65,6 @@ export default function ImageCompare(p: {
         <b>{im.label}</b> · {dim(im)}
       </>
     );
-  // กรอบรูปเดียว ใช้ทั้งแบบวางข้างกัน (สองกรอบ) และแบบเลื่อนเทียบ (สองรูปในกรอบเดียว)
-  const paneEvents = (what: "pan" | "split") => ({
-    onWheel: (e: React.WheelEvent<HTMLDivElement>) => zoomAt(e, e.currentTarget),
-    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      const r = e.currentTarget.getBoundingClientRect();
-      const nearSplit = what === "split" && Math.abs(e.clientX - (r.left + r.width * split)) < 14;
-      drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, what: nearSplit ? "split" : "pan" };
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
-      const d = drag.current;
-      if (!d) return;
-      if (d.what === "split") {
-        const r = e.currentTarget.getBoundingClientRect();
-        setSplit(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)));
-      } else setView((v) => ({ ...v, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y }));
-    },
-    onPointerUp: () => {
-      drag.current = null;
-    },
-    onDoubleClick: () => setView({ k: 1, x: 0, y: 0 }),
-  });
   if (!A || !B) return null;
   return createPortal(
     <div className="icmp" role="dialog" aria-modal="true" aria-label="เทียบรูป" data-icmp>

@@ -27,6 +27,8 @@ pub struct Queue {
     pub(super) begin_stop: AtomicBool,
     /// อ่านไฟล์เบื้องหลังทีละรอบ
     pub(super) reading: Mutex<()>,
+    /// หาขอบดำเบื้องหลังทีละเรื่อง จำไฟล์ที่หาไม่ได้
+    pub(super) unlookable: Mutex<HashSet<String>>,
     pub(super) sources: Sources,
     pub(super) host: Box<dyn Host>,
 }
@@ -70,6 +72,7 @@ impl Queue {
             begin: Mutex::default(),
             begin_stop: AtomicBool::default(),
             reading: Mutex::default(),
+            unlookable: Mutex::default(),
             sources: Sources::default(),
             host,
         });

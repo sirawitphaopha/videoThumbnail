@@ -161,10 +161,11 @@
   background: #fff;
   color: var(--btn-a);
 }
+/* เมนูยาวจนมีแถบเลื่อนแล้วปุ่มแคบลงสิบจุด เลขสามหลักเคยห่างชื่อเมนูไม่ถึงจุดเดียว (BUGS ข้อ 1074) */
 .nav .count {
   position: absolute;
   top: 50%;
-  right: 10px;
+  right: 6px;
   translate: 0 -50%;
   font-size: 11px;
   font-weight: 700;
@@ -173,12 +174,17 @@
   text-align: center;
   background: var(--accent);
   border-radius: 9px;
-  padding: 0 5px;
+  padding: 0 4px;
   color: #fff;
   transition:
     top 0.2s ease,
     right 0.2s ease,
     translate 0.2s ease;
+}
+/* เกินพันเรื่อง บีบเลขให้ยังห่างชื่อเมนู */
+.nav .count.long {
+  padding: 0 3px;
+  letter-spacing: -0.4px;
 }
 .brand svg {
   flex: none;

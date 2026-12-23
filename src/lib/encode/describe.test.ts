@@ -4,7 +4,8 @@ import type { AudioRule, EncodeItem, EncodeSource, VideoEncodeSpec } from "../ap
 import { ENCODE_PRESETS } from "./data";
 import { audioNow, limitTexts, longText, outRows, savedPercent, soundText, sourceLine, withPick } from "./describe";
 import { mergeEdit, withEdits } from "./overlay";
-import { chosenOf, fromPreset, originOf, sameSpec, wholeQueue, withSpec } from "./presets";
+import { chosenOf, fromPreset, originOf, wholeQueue, withSpec } from "./presets";
+import { sameSpec } from "./same";
 
 const preset = (id: string) => ENCODE_PRESETS.find((p) => p.id === id)!;
 const HQ = preset("matroska-h265-hq");
@@ -130,4 +131,15 @@ it("ค่าที่เพิ่งแก้ทาบบนคิวเก่�
   expect(seen[2]).toBe(items[2]);
   expect(mergeEdit({ ids: ["ก"], preset: "x" }, { ids: ["ก"], spec: crf(30) })).toMatchObject({ preset: "x" });
   expect(mergeEdit({ ids: ["ก"] }, { ids: ["ข"] })).toBeNull();
+});
+
+it("แปดบิตเก็บ HDR ไม่ได้ แถวบิตไม่เขียนว่า HDR10", () => {
+  const hdr = { ...source, video: { ...source.video, bits: 10, hdr: "hdr10" } } as EncodeSource,
+    bitsRow = (bits: number, mode: "keep" | "sdr") => {
+      const spec = { ...HQ.spec, video: { ...HQ.spec.video, bits, hdr: mode } } as VideoEncodeSpec;
+      return outRows(spec, null, item("ก", spec, { source: hdr })).find((r) => r.field === "bits")?.now;
+    };
+  expect(bitsRow(10, "keep")).toBe("10 บิต 4:2:0 HDR10");
+  expect(bitsRow(8, "keep")).toBe("8 บิต 4:2:0");
+  expect(bitsRow(8, "sdr")).toBe("8 บิต 4:2:0 SDR");
 });

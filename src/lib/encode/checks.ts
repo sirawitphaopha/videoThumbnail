@@ -16,7 +16,10 @@ let busy = 0;
 const subs = new Set<() => void>();
 
 /** ชื่อไฟล์กับโฟลเดอร์ไม่มีผลกับข้อที่ขัดกัน */
-const keyOf = (it: EncodeItem) => JSON.stringify([it.job.src, it.job.spec, it.job.tracks, it.job.cut]);
+const keyOf = (it: EncodeItem) => {
+  const { src, spec, tracks, cut, crop, burn } = it.job;
+  return JSON.stringify([src, spec, tracks, cut, crop ?? null, burn ?? null]);
+};
 
 function pump() {
   while (busy < AT_ONCE && line.length) {

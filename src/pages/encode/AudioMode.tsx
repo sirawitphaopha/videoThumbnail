@@ -4,6 +4,7 @@ import { IcSettings } from "../../components/icons";
 import { Seg } from "../../components/ui";
 import type { AudioRule } from "../../lib/api";
 import { soundText } from "../../lib/encode/describe";
+import { marked, modeMark } from "./marks";
 
 type Props = {
   rule: AudioRule;
@@ -19,9 +20,9 @@ export const AudioSeg = ({ rule, label, onMode, onPanel }: Props) => (
     value={rule.mode}
     onChange={(m) => (m === "convert" ? onPanel() : onMode(m))}
     options={[
-      { value: "copy", label: "คัดลอก" },
-      { value: "convert", label: "แปลง" },
-      { value: "none", label: "เอาออก" },
+      { value: "copy", label: marked(modeMark("copy"), "คัดลอก") },
+      { value: "convert", label: marked(modeMark("convert"), "แปลง") },
+      { value: "none", label: marked(modeMark("none"), "เอาออก") },
     ]}
   />
 );

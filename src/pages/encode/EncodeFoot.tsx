@@ -1,7 +1,7 @@
 /* แถบล่างของหน้า encode ทำพร้อมกันกี่เรื่อง เสร็จแล้วทำอะไร ขนาดรวม และปุ่มเดินคิว (BUGS ข้อ 1069)
    เริ่มไม่ได้บอกเหตุผลติดปุ่มเสมอ เหตุจากค่าที่ขัดกันกดแล้วพาไปเรื่องนั้น */
-import Dropdown from "../../components/Dropdown";
-import { IbPause, IbPlay, IbStop } from "../../components/icons";
+import Dropdown, { type DdOption } from "../../components/Dropdown";
+import { IbPause, IbPlay, IbStop, IcInfo, IcPlus } from "../../components/icons";
 import InfoTip from "../../components/InfoTip";
 import { Keep, Switch } from "../../components/ui";
 import type { EncodeAfter } from "../../lib/api";
@@ -10,11 +10,13 @@ import { useWorkingPart } from "../../lib/encode/queue";
 import { fmtSize } from "../../lib/format";
 import { tip } from "../../lib/tips";
 import type { EncodePg } from "./useEncodePage";
+import { IcCalm, IcDrive, IcFlag, IcMinus, IcParallel, IcWarn } from "../../components/icons/encode";
+import { afterMark } from "./marks";
 
-const AFTER: { value: EncodeAfter; label: string }[] = [
-  { value: "", label: "ไม่ทำอะไร" },
-  { value: "sleep", label: "ให้เครื่องหลับ" },
-  { value: "shutdown", label: "ปิดเครื่อง" },
+const AFTER: DdOption<EncodeAfter>[] = [
+  { value: "", label: "ไม่ทำอะไร", icon: afterMark("") },
+  { value: "sleep", label: "ให้เครื่องหลับ", icon: afterMark("sleep") },
+  { value: "shutdown", label: "ปิดเครื่อง", icon: afterMark("shutdown") },
 ];
 const JOBS_MAX = 8;
 
@@ -28,6 +30,7 @@ export default function EncodeFoot({ pg }: { pg: EncodePg }) {
       <div className="enc-opts">
         <div className="enc-opt">
           <span>
+            <IcParallel size={14} />
             ทำพร้อมกัน
             <InfoTip title="ทำพร้อมกันกี่เรื่อง" tip={tip("encode.jobs")} />
           </span>
@@ -40,7 +43,7 @@ export default function EncodeFoot({ pg }: { pg: EncodePg }) {
               onClick={() => jobs(set.jobs - 1)}
               data-enc-jobs-less
             >
-              −
+              <IcMinus size={12} />
             </button>
             <b>{set.jobs}</b>
             <button
@@ -51,13 +54,14 @@ export default function EncodeFoot({ pg }: { pg: EncodePg }) {
               onClick={() => jobs(set.jobs + 1)}
               data-enc-jobs-more
             >
-              +
+              <IcPlus size={12} />
             </button>
           </span>
         </div>
         <div className="enc-opt">
           <span>
-            ให้โปรแกรมอื่นใช้เครื่องก่อน
+            <IcCalm size={14} />
+            ให้โปรแกรมอื่นก่อน
             <InfoTip title="ให้โปรแกรมอื่นใช้เครื่องก่อน" tip={tip("encode.priority")} />
           </span>
           <span data-enc-priority={set.priority}>
@@ -70,11 +74,13 @@ export default function EncodeFoot({ pg }: { pg: EncodePg }) {
         </div>
         <div className="enc-opt">
           <span>
+            <IcFlag size={14} />
             เสร็จแล้ว
             <InfoTip title="เสร็จแล้วทำอะไร" tip={tip("encode.after")} />
           </span>
           <span data-enc-after={queue?.after ?? ""}>
             <Dropdown
+              icon={afterMark(queue?.after ?? "")}
               label="เสร็จแล้วทำอะไร"
               value={queue?.after ?? ""}
               options={AFTER}
@@ -98,7 +104,10 @@ function Total({ pg }: { pg: EncodePg }) {
   if (!queue?.running && refused)
     return (
       <div className="enc-total bad" role="alert" data-enc-why-not>
-        <b>{refused.title}</b>
+        <b>
+          <IcWarn size={14} />
+          {refused.title}
+        </b>
         <span>{refused.detail[0]}</span>
       </div>
     );
@@ -107,17 +116,24 @@ function Total({ pg }: { pg: EncodePg }) {
       <div className={"enc-total" + (block.go ? " bad" : "")} data-enc-why-not>
         {block.go ? (
           <button type="button" className="enc-link bad" title="ไปที่เรื่องนี้" onClick={() => select.only(block.go!)}>
+            <IcWarn size={14} />
             {block.text}
           </button>
         ) : (
-          <span>{block.text}</span>
+          <span>
+            <IcInfo size={13} />
+            {block.text}
+          </span>
         )}
       </div>
     );
   if (queue?.pausing)
     return (
       <div className="enc-total" role="status" data-enc-pausing>
-        <b>จะพักหลังจบเรื่องที่ทำอยู่</b>
+        <b>
+          <IbPause size={13} />
+          จะพักหลังจบเรื่องที่ทำอยู่
+        </b>
         <span>เรื่องที่เหลือรออยู่ในคิว</span>
       </div>
     );
@@ -134,6 +150,7 @@ function Total({ pg }: { pg: EncodePg }) {
       </b>
       <span>
         {known.length && known.length < left.length ? `จาก ${known.length} ใน ${left.length} เรื่อง ` : ""}
+        {drive && <IcDrive size={12} />}
         {drive ? `ไดรฟ์ ${drive.root.replace(/[:\\]+$/, "")} ว่าง ${fmtSize(drive.free)}` : ""}
       </span>
     </div>

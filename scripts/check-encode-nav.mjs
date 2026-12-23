@@ -133,6 +133,28 @@ const reach = (id) =>
     return { full: r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5, hit: !!hit?.closest(`[data-nav="${id}"]`) };
   }, id);
 
+/** ใส่เลข 941 กับ 1024 ให้คลังหนังผู้ใหญ่ ชื่อยาวสุดที่มีเลข แล้ววัดระยะ · คลังตัวอย่างมีแค่สิบกว่าเรื่อง
+    ในโปรแกรมจริงแถบเลื่อนกินที่ ปุ่มเหลือกว้าง 169 จุด หน้าจำลองไม่มีแถบนั้น จึงตั้งความกว้างเอง */
+const tightCounts = () =>
+  p.evaluate(() => {
+    const n = document.querySelector('[data-navlist] [data-nav="adult"]'),
+      made = !n.querySelector(".count"),
+      c = made ? n.appendChild(document.createElement("span")) : n.querySelector(".count"),
+      [was, look] = [c.textContent, c.className],
+      text = document.createRange();
+    text.selectNodeContents(n.querySelector(".navtxt"));
+    n.style.width = "169px";
+    const gaps = [941, 1024].map((many) => {
+      c.textContent = String(many);
+      c.className = "count" + (many > 999 ? " long" : "");
+      return [many, Math.round((c.getBoundingClientRect().left - text.getBoundingClientRect().right) * 10) / 10];
+    });
+    n.style.width = "";
+    if (made) c.remove();
+    else [c.textContent, c.className] = [was, look];
+    return gaps.filter(([, gap]) => gap < 3);
+  });
+
 for (const [w, h] of [
   [1024, 640],
   [1280, 800],
@@ -166,6 +188,10 @@ for (const [w, h] of [
     check(`${tag} เลื่อนแล้วกดถึงครบทุกปุ่มรวมตั้งค่า`, bad.length === 0, bad);
     if (h > 1300) check(`${tag} จอสูง เห็นครบทุกปุ่มไม่ต้องเลื่อน`, m.scroll <= 0, m.scroll);
     await p.$eval("[data-navlist]", (e) => (e.scrollTop = 0));
+    if (!mini) {
+      const near = await tightCounts();
+      check(`${tag} เลขสามและสี่หลักห่างชื่อเมนูอย่างน้อย 3 จุด`, near.length === 0, near);
+    }
     await p.screenshot({
       path: `${OUT}/${w}x${h}-${mini ? "ย่อ" : "กาง"}.png`,
       clip: { x: 0, y: 0, width: 420, height: h },

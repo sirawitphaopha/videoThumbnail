@@ -11,8 +11,10 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::args::VideoJob;
 use super::codecs::{self, CodecTable};
+use super::look::{self, EncodeLook};
 use super::presets::{self, Preset};
-use super::queue::Queue;
+use super::preview::{self as shots, EncodeShot, Shelf};
+use super::queue::{Queue, Sources};
 use super::size::Estimate;
 use super::source::{self, SourceInfo};
 use super::spec::{EncodeJob, EncodeResult, Problem};
@@ -53,6 +55,55 @@ impl Slot {
             std::thread::sleep(Duration::from_millis(100));
         }
         None
+    }
+}
+
+/// งานที่คำสั่งใหม่ของเลขเดิมแทนตัวเก่า ต่อท้ายเลขงานด้วยชื่อนี้ จะได้ไม่ชนกับการคาดขนาดหรือแปลงเรื่องเดียวกัน
+const SHOT: &str = "#shot";
+const LOOK: &str = "#look";
+
+/// เลขลำดับของคำสั่งล่าสุดในแต่ละช่อง
+static LATEST: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Mutex::default);
+
+/// ที่ต่อคิวของคำสั่งหนึ่ง ได้ตั้งแต่คำสั่งมาถึง
+struct Turn {
+    key: String,
+    number: u64,
+}
+
+impl Turn {
+    fn new(id: &str, kind: &str) -> Self {
+        let key = format!("{id}{kind}");
+        let mut all = LATEST.lock_or_recover();
+        let number = all.entry(key.clone()).or_default();
+        *number += 1;
+        Self {
+            number: *number,
+            key,
+        }
+    }
+    fn is_last(&self) -> bool {
+        LATEST.lock_or_recover().get(&self.key) == Some(&self.number)
+    }
+    /// แทนตัวที่กำลังทำ · มีตัวใหม่กว่ามาแล้วได้ None ตัวเก่าจึงไม่มีทางได้ทำทีหลังแล้วทับคำตอบใหม่
+    fn take(&self) -> Option<Slot> {
+        while self.is_last() {
+            if let Some(slot) = Slot::take(&self.key) {
+                return Some(slot);
+            }
+            venc_stop(&self.key);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        None
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let mut all = LATEST.lock_or_recover();
+        if all.get(&self.key) == Some(&self.number) {
+            all.remove(&self.key);
+        }
     }
 }
 
@@ -149,7 +200,8 @@ pub async fn venc_command(app: AppHandle, job: EncodeJob) -> Result<String, Stri
 
 /// บิตเรตของโหมดตั้งขนาดเป็นค่าที่คาด งานจริงคิดใหม่จากขนาดเสียงที่แปลงแล้ว
 pub(super) fn preview(job: &EncodeJob, src: &SourceInfo) -> Result<String, String> {
-    let v = VideoJob::new(job, src)?;
+    let mut v = VideoJob::new(job, src)?;
+    v.art = super::burn::planned(&v, job);
     let t = super::tracks::resolve(job, src, v.container);
     let kbps = size::planned_kbps(job, src, &t)?;
     let out = format!("partial-video.{}", v.stage_box().0);
@@ -184,11 +236,134 @@ pub async fn venc_run(
     start(app, id, job, super::run::encode).await
 }
 
+/// หยุดทุกงานของเลขนี้ แปลง คาดขนาด หาขอบดำ และภาพตัวอย่าง
 #[tauri::command]
 pub fn venc_stop(id: &str) {
-    if let Some(stop) = RUNNING.lock_or_recover().get(id) {
-        stop.store(true, Ordering::SeqCst);
+    for (key, stop) in RUNNING.lock_or_recover().iter() {
+        let kind = key.strip_prefix(id);
+        if kind.is_some_and(|k| k.is_empty() || k == SHOT || k == LOOK) {
+            stop.store(true, Ordering::SeqCst);
+        }
     }
+}
+
+/// หาขอบดำ ภาพสลับเส้น และจอดำหัวท้าย · คำสั่งใหม่ของเลขเดิมแทนตัวเก่า
+#[tauri::command]
+pub async fn venc_look(
+    app: AppHandle,
+    path: String,
+    id: String,
+) -> Result<EncodeLook, ApplyProblem> {
+    let turn = Turn::new(&id, LOOK);
+    light(move || {
+        let slot = turn.take().ok_or_else(replaced)?;
+        let emit = |step: Step| {
+            let _ = app.emit("venc-progress", Progress { id: &id, step });
+        };
+        aside(
+            &app,
+            "idle",
+            &|| slot.stop.load(Ordering::SeqCst),
+            &emit,
+            |cx| look::look(&source_only(&path), cx),
+        )
+    })
+    .await
+}
+
+/// งานที่บอกแค่ไฟล์ต้นทาง
+fn source_only(path: &str) -> EncodeJob {
+    EncodeJob {
+        src: path.into(),
+        ..EncodeJob::default()
+    }
+}
+
+/// คิวสั่งหาเบื้องหลัง (queue/real.rs)
+pub(super) fn look_queued(
+    app: &AppHandle,
+    path: &str,
+    stop: &(dyn Fn() -> bool + Sync),
+) -> Result<EncodeLook, ApplyProblem> {
+    aside(app, "idle", stop, &|_| {}, |cx| {
+        look::look(&source_only(path), cx)
+    })
+}
+
+/// ผลอ่านไฟล์ที่ภาพตัวอย่างใช้ ขอหลายสิบครั้งกับไฟล์เดิมไม่ต้องอ่านซ้ำ
+static SEEN: LazyLock<Sources> = LazyLock::new(Sources::default);
+/// รูปตัวอย่างที่ทำไว้ โฟลเดอร์อยู่ใต้ previews ซึ่งหน้าจอเปิดได้
+static SHELF: Mutex<Option<Arc<Shelf>>> = Mutex::new(None);
+
+fn shelf(app: &AppHandle) -> Result<Arc<Shelf>, String> {
+    let mut open = SHELF.lock_or_recover();
+    if let Some(shelf) = &*open {
+        return Ok(shelf.clone());
+    }
+    let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let made = Arc::new(Shelf::new(local.join("previews").join("encode"))?);
+    *open = Some(made.clone());
+    Ok(made)
+}
+
+/// ภาพเฟรมเดียวก่อนกับหลังปรับ · คำสั่งใหม่ของเลขเดิมแทนตัวเก่า ตัวเก่าได้ cancelled
+#[tauri::command]
+pub async fn venc_preview(
+    app: AppHandle,
+    job: EncodeJob,
+    at: f64,
+    id: String,
+) -> Result<EncodeShot, ApplyProblem> {
+    let turn = Turn::new(&id, SHOT);
+    light(move || {
+        let slot = turn.take().ok_or_else(replaced)?;
+        let shelf = shelf(&app).map_err(shots::bad)?;
+        aside(
+            &app,
+            "normal",
+            &|| slot.stop.load(Ordering::SeqCst),
+            &|_| {},
+            |cx| {
+                let read = |path: &Path| source::read(cx.tools, path);
+                let src = SEEN.fetch(&job.src, read).map_err(shots::bad)?;
+                shots::shoot(&job, at, &src, &shelf, cx)
+            },
+        )
+    })
+    .await
+}
+
+fn replaced() -> ApplyProblem {
+    crate::app::finish::cancelled("มีคำสั่งใหม่กว่าแล้ว", None)
+}
+
+async fn light<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, ApplyProblem> + Send + 'static,
+) -> Result<T, ApplyProblem> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| failed(e.to_string()))?
+}
+
+/// งานเบาที่ทิ้งได้ ไม่นับเป็นงานของโปรแกรม ปิดโปรแกรมแล้วเลิกเลยโดยไม่ถาม
+fn aside<T>(
+    app: &AppHandle,
+    priority: &str,
+    stop: &(dyn Fn() -> bool + Sync),
+    emit: &dyn Fn(Step),
+    work: impl FnOnce(&Ctx) -> Result<T, ApplyProblem>,
+) -> Result<T, ApplyProblem> {
+    let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
+    let at = Places::of(app).map_err(failed)?;
+    work(&Ctx {
+        tools: &at.tools,
+        work: &at.work,
+        user_encoders: &at.user_encoders,
+        priority,
+        expect: None,
+        stop: &|| jobs.cancelled() || stop(),
+        emit,
+    })
 }
 
 /// งานหนึ่งชนิดของเครื่องยนต์ เช่น ลองคาดขนาด หรือแปลงทั้งเรื่อง

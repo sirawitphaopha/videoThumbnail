@@ -11,6 +11,7 @@ use super::intake::{AddFile, Recipe};
 use super::{EncodeItem, EncodeQueue, EncodeState, Finished, Queue, QueueProblem};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::app::testkit::{TempDir, tools};
+use crate::vencode::look::EncodeLook;
 use crate::vencode::size::Estimate;
 use crate::vencode::source::{self, AudioTrack, SourceInfo, SubTrack, TrackTag};
 use crate::vencode::spec::{EncodeJob, EncodeResult, EncodeSpec};
@@ -46,6 +47,10 @@ pub struct World {
     pub tried: Mutex<Vec<String>>,
     pub reads: Mutex<Vec<String>>,
     pub trashed: Mutex<Vec<PathBuf>>,
+    /// ไฟล์ที่ถูกหาขอบดำ เรียงตามที่เริ่มและจบจริง
+    pub looks: Mutex<Vec<String>>,
+    /// ให้การหาค้างจนกว่าจะถูกสั่งเลิก
+    pub slow_looks: AtomicBool,
     /// ใช้เครื่องยนต์จริงแทนของปลอม
     pub engine: AtomicBool,
 }
@@ -109,6 +114,22 @@ impl Host for Fake {
         }
         assert!(!name.contains("ล้มตอนอ่าน"), "ล้มตอนอ่าน (ตั้งใจในเทส)");
         Ok(two_languages(path))
+    }
+    fn look(&self, path: &str, stop: Stop) -> Result<EncodeLook, ApplyProblem> {
+        let name = name_of(path);
+        self.looks.lock().unwrap().push(format!("เริ่ม {name}"));
+        while self.slow_looks.load(Ordering::SeqCst) && !stop() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let made = match () {
+            () if stop() => Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
+            () if name.contains("ดูไม่ได้") => {
+                Err(fail("other", "ดูไฟล์นี้ไม่สำเร็จ", vec![]))
+            }
+            () => Ok(found()),
+        };
+        self.looks.lock().unwrap().push(format!("จบ {name}"));
+        made
     }
     fn estimate(&self, id: &str, job: &EncodeJob, stop: Stop) -> Result<Estimate, ApplyProblem> {
         let name = name_of(&job.src);
@@ -195,6 +216,14 @@ impl Host for Fake {
     fn finished(&self, end: Finished) {
         self.ends.lock().unwrap().push(end);
     }
+}
+
+/// ผลที่ของปลอมหาได้ทุกไฟล์
+pub fn found() -> EncodeLook {
+    serde_json::from_str(
+        r#"{ "crop": { "top": 138, "bottom": 134, "left": 6, "right": 10, "sure": true, "samples": 24 } }"#,
+    )
+    .unwrap()
 }
 
 fn really_encode(
@@ -308,6 +337,17 @@ impl Bench {
         self.until("อ่านไฟล์ครบ", |q| {
             q.items.iter().all(|i| !i.unread())
         });
+        // หาขอบดำเบื้องหลังเขียนไฟล์คิวด้วย เทสที่จะแก้ไฟล์เองต้องรอให้จบก่อน
+        let looks = !self.queue.view().running && !self.world.slow_looks.load(Ordering::SeqCst);
+        if looks {
+            self.until("หาขอบดำครบ", |q| {
+                let waits = |i: &&EncodeItem| is(EncodeState::Wait)(i) && i.bad.is_none();
+                q.items
+                    .iter()
+                    .filter(waits)
+                    .all(|i| i.look.is_some() || i.title.contains("ดูไม่ได้"))
+            });
+        }
         ids
     }
     pub fn add_as(&self, names: &[&str], recipe: &Recipe) -> Result<Vec<String>, QueueProblem> {

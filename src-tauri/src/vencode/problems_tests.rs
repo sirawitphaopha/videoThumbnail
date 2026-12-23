@@ -284,7 +284,13 @@ fn a_size_too_small_for_the_length_does_not_start() {
 fn pictures_that_need_care_are_told() {
     let mut s = paper();
     s.video.field_order = "tt".into();
-    expect(&job("x264", "mkv"), &s, "picture", false, "สลับเส้น");
+    expect(
+        &job("x264", "mkv"),
+        &s,
+        "picture.filters.scan",
+        false,
+        "สลับเส้น",
+    );
     let mut s = paper();
     s.video.vfr = true;
     s.video.avg_fps = 24.5;

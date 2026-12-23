@@ -1,4 +1,4 @@
-// Rust จำลองของหน้า encode ครบทุกคำสั่งในข้อตกลง 1.2 คิวเดินได้จริง (BUGS ข้อ 1069) · ใช้คู่กับ docs/mockups/theme-live-app.html
+// Rust จำลองของหน้า encode ครบทุกคำสั่งในข้อตกลง 1.2 กับ 1.3 คิวเดินได้จริง (BUGS ข้อ 1069 1074) · ใช้คู่กับ docs/mockups/theme-live-app.html
 //   import { encodeSim, openEncode } from "./check-encode/sim.mjs";
 //   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 //   await openEncode(page, { seed: [{ file: "main" }, { file: "hdr10", state: "done" }] });
@@ -8,22 +8,67 @@
 //   hold = 40 ค้างทุกเรื่องที่ทำอยู่ไว้ที่ 40% · hold = null เดินต่อ · steps กี่จังหวะจบหนึ่งเรื่อง tick มิลลิวินาทีต่อจังหวะ
 //   drives settings.encode disk trash powered exported · __pickNext คำตอบของกล่องเลือกไฟล์ครั้งถัดไป (ของระบบจำลองเดิม)
 //   load([{ file: "main" }]) วางคิวใหม่ทั้งก้อนโดยไม่โหลดหน้า
+//   shots ทุกครั้งที่ขอภาพตัวอย่าง [{ id, at, job, state, answer }] · previewWaits = [800, 50] หน่วงคำตอบทีละครั้ง · previewLate = true ตัวเก่ายกเลิกไม่ทัน · previewFail = "เหตุผล"
 //   โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม คิว ชุดของฉัน และค่าตั้งยังอยู่ · เรื่องที่ค้าง work กลับเป็น wait
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { simCheck } from "./sim-check.mjs";
+import { simDraw } from "./sim-draw.mjs";
 import { simFiles } from "./sim-files.mjs";
+import { simFilesPicture } from "./sim-files-picture.mjs";
 import { simItems } from "./sim-items.mjs";
+import { simLook } from "./sim-look.mjs";
+import { simPreview } from "./sim-preview.mjs";
 import { simQueue } from "./sim-queue.mjs";
 import { simRest } from "./sim-rest.mjs";
 import { simSeed } from "./sim-seed.mjs";
+import { simShape } from "./sim-shape.mjs";
 import { encodeTable } from "./table.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 export const APP = "http://localhost:1420/docs/mockups/theme-live-app.html";
 export const PRESETS = JSON.parse(readFileSync(join(ROOT, "src/lib/encode/data/presets.json"), "utf8"));
 export const TABLE = encodeTable();
+
+/** ตัวกรองภาพที่ปิดทุกตัว ค่าตั้งต้นของ PictureFilters ฝั่ง Rust · ระดับ 1 ถึง 5 · สีทุกช่อง -100 ถึง 100 */
+export const FILTERS_OFF = {
+  scan: "",
+  deint: "bwdif",
+  double: false,
+  onlyMarked: false,
+  fps: { mode: "", value: "" },
+  scaler: "lanczos",
+  enlarge: false,
+  noise: { kind: "", level: 2 },
+  deband: 0,
+  deblock: 0,
+  sharpen: { kind: "", level: 2 },
+  chroma: 0,
+  color: {
+    brightness: 0,
+    contrast: 0,
+    saturation: 0,
+    gamma: 0,
+    temperature: 0,
+    shadows: [0, 0, 0],
+    mids: [0, 0, 0],
+    highs: [0, 0, 0],
+    gray: false,
+  },
+  lut: "",
+  rotate: 0,
+  flip: "",
+  pad: { top: 0, bottom: 0, left: 0, right: 0 },
+  fadeIn: 0,
+  fadeOut: 0,
+  dedup: false,
+  deflicker: false,
+  deshake: false,
+  logo: null,
+  text: null,
+  aspectX: 0.5,
+};
 
 const GB = 1e9;
 const DEFAULTS = {
@@ -48,6 +93,13 @@ const DEFAULTS = {
   startMs: 0,
   readMs: 60,
   estimateMs: 300,
+  /** หาขอบดำกับภาพสลับเส้นของหนึ่งเรื่อง · ตั้งนานไว้ดูตอนกำลังหา */
+  lookMs: 80,
+  /** ภาพตัวอย่างหนึ่งครั้ง · previewWaits ใช้ก่อนทีละตัว */
+  previewMs: 40,
+  previewWaits: [],
+  previewLate: false,
+  previewFail: null,
   tick: 30,
   steps: 25,
   hold: null,
@@ -98,8 +150,22 @@ export async function encodeSim(page, options = {}) {
   const cfg = { ...DEFAULTS, ...options };
   delete cfg.url;
   cfg.settings = { encode: { ...DEFAULTS.settings.encode, ...options.encode } };
-  const parts = [simFiles, simCheck, simItems, simQueue, simSeed, simRest].map(String).join(",\n");
-  const data = JSON.stringify({ ...cfg, table: TABLE, presets: PRESETS });
+  const parts = [
+    simFiles,
+    simFilesPicture,
+    simShape,
+    simCheck,
+    simItems,
+    simQueue,
+    simSeed,
+    simRest,
+    simLook,
+    simDraw,
+    simPreview,
+  ]
+    .map(String)
+    .join(",\n");
+  const data = JSON.stringify({ ...cfg, table: TABLE, presets: PRESETS, filtersOff: FILTERS_OFF });
   await page.addInitScript({ content: `(${install})(${data}, [${parts}]);` });
 }
 

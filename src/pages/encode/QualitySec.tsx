@@ -1,7 +1,7 @@
 /* คุณภาพ แถบ crf หรือช่องบิตเรตกับขนาดไฟล์ตามวิธีคุมของชุด และปุ่มลองคาดขนาด (BUGS ข้อ 1069 · รายงานข้อ 18.5.5)
    ไม่คาดเองทุกครั้งที่ปรับ เพราะต้องลองเข้ารหัสจริงหลายช่วง */
 import InfoTip from "../../components/InfoTip";
-import { IbStop, IcBitrate } from "../../components/icons";
+import { IbProps, IbStop, IcBitrate } from "../../components/icons";
 import { Range } from "../../components/ui";
 import type { EncodeCodec, EncodeRate } from "../../lib/api";
 import { codecIn, longText } from "../../lib/encode/describe";
@@ -14,6 +14,7 @@ import { problemOf } from "./problem";
 import { savedText } from "./RowStatus";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
+import { IcDrive, IcGauge } from "../../components/icons/encode";
 
 export default function QualitySec({ pg }: { pg: EncodePg }) {
   const { target, table, setSpec } = pg,
@@ -23,11 +24,18 @@ export default function QualitySec({ pg }: { pg: EncodePg }) {
   const set = (patch: Partial<EncodeRate>) =>
     setSpec((s) => ({ ...s, video: { ...s.video, rate: { ...s.video.rate, ...patch } } }));
   return (
-    <Sec title="คุณภาพ" tip={tip("encode.quality")} data-enc-quality="" data-mode={rate.mode}>
+    <Sec
+      icon={<IcGauge size={15} />}
+      title="คุณภาพ"
+      tip={tip("encode.quality")}
+      data-enc-quality=""
+      data-mode={rate.mode}
+    >
       {rate.mode === "crf" && <Crf codec={codec} value={rate.crf} onChange={(crf) => set({ crf })} />}
       {rate.mode === "bitrate" && (
         <div className="enc-qrow">
           <span className="enc-qlabel">
+            <IcBitrate size={14} />
             บิตเรตเฉลี่ยของภาพ
             <InfoTip title="บิตเรตเฉลี่ย" tip={tip("encode.bitrate")} />
           </span>
@@ -45,6 +53,7 @@ export default function QualitySec({ pg }: { pg: EncodePg }) {
       {rate.mode === "size" && (
         <div className="enc-qrow">
           <span className="enc-qlabel">
+            <IcDrive size={14} />
             ขนาดไฟล์ต้องไม่เกิน
             <InfoTip title="จำกัดขนาดไฟล์" tip={tip("encode.target")} />
           </span>
@@ -85,6 +94,7 @@ function Crf({
     <>
       <div className="enc-qrow">
         <span className="enc-qlabel">
+          <IbProps size={14} />
           {name}
           <InfoTip title={name} tip={tip("encode.crf")} />
         </span>

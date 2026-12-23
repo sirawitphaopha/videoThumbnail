@@ -13,6 +13,7 @@ async function menu(t) {
     t.same("ชุดตั้งต้นครบแปดกลุ่มเรียงตามข้อมูล", groups, [...new Set(PRESETS.map((p) => p.group))]);
     t.same("ชุดตั้งต้นครบทุกชุด", await options.count(), PRESETS.length);
     await t.poke("รายการชุดตั้งต้น", MENU);
+    await t.layout("รายการชุดตั้งต้น", MENU);
     await t.shot("กาง-ชุดตั้งต้น");
     await t.page.locator(`${MENU} [data-ddsearch]`).fill("ProRes");
     t.same("ค้นคำว่า ProRes เหลือสี่ชุด", await options.count(), PRESETS.filter((p) => /ProRes/.test(p.name)).length);

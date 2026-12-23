@@ -7,16 +7,29 @@ use super::langs::{auto_tracks, keep_langs};
 use super::{EncodeItem, EncodeState, Queue, QueueProblem};
 use crate::vencode::power::After;
 use crate::vencode::size::Estimate;
-use crate::vencode::spec::{EncodeJob, EncodeSpec, TrackPick};
+use serde::{Deserialize, Deserializer};
+
+use crate::vencode::spec::{Borders, Burn, EncodeJob, EncodeSpec, TrackPick};
 
 /// ค่าที่จะเปลี่ยน ช่องที่ไม่มีคงเดิม
-#[derive(Default)]
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Change {
     pub spec: Option<EncodeSpec>,
     pub preset: Option<String>,
     pub preset_name: Option<String>,
     pub tracks: Option<Vec<TrackPick>>,
     pub name: Option<String>,
+    /// ส่ง null คือเลิกตัดขอบ ไม่ส่งคือคงเดิม
+    #[serde(deserialize_with = "sent")]
+    pub crop: Option<Option<Borders>>,
+    #[serde(deserialize_with = "sent")]
+    pub burn: Option<Option<Burn>>,
+}
+
+/// มีช่องนี้มาในคำสั่ง แม้ค่าเป็น null
+fn sent<'de, D: Deserializer<'de>, T: Deserialize<'de>>(from: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(from).map(Some)
 }
 
 impl Change {
@@ -38,8 +51,15 @@ impl Change {
             // รายการว่างคือเลิกเลือกเอง กลับไปตามชุด
             item.own_tracks = !tracks.is_empty();
         }
+        if let Some(crop) = self.crop {
+            item.job.crop = crop;
+        }
+        if let Some(burn) = &self.burn {
+            item.job.burn.clone_from(burn);
+        }
         auto_tracks(item);
-        if self.spec.is_some() || self.tracks.is_some() {
+        let picture = self.crop.is_some() || self.burn.is_some();
+        if self.spec.is_some() || self.tracks.is_some() || picture {
             item.estimate = None;
         }
         if item.state == EncodeState::Done {
@@ -193,6 +213,8 @@ impl Queue {
                 && job.spec == tried.spec
                 && job.tracks == tried.tracks
                 && job.cut == tried.cut
+                && job.crop == tried.crop
+                && job.burn == tried.burn
         };
         let known = self.look(|g| g.items.iter().any(|i| i.id == id && same(&i.job)));
         if known != Ok(true) {

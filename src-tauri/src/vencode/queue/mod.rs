@@ -1,10 +1,11 @@
 //! คิวของหน้า encode (BUGS ข้อ 1069 · รายงานข้อ 18.2.7 ถึง 18.2.9 18.7.4) · คิวตัวเดียวอยู่ฝั่งนี้ หน้าจอแค่แสดงกับสั่ง เปลี่ยนหน้างานไม่หยุด
 //! store.rs ตัวคิวกับทางแก้ทุกทาง file.rs ไฟล์ encode-queue.json · intake.rs รับไฟล์กับอ่านเบื้องหลัง sources.rs ผลอ่านที่จำไว้
-//! edit.rs คำสั่งแก้รายการ langs.rs กฎภาษา · start.rs ตรวจก่อนเริ่ม space.rs ที่ว่าง run.rs เดินคิว notice.rs ข้อความแจ้งเตือน
+//! looks.rs หาขอบดำกับภาพสลับเส้นเบื้องหลัง · edit.rs คำสั่งแก้รายการ langs.rs กฎภาษา · start.rs ตรวจก่อนเริ่ม space.rs ที่ว่าง run.rs เดินคิว notice.rs ข้อความแจ้งเตือน
 //! trash.rs ส่งต้นฉบับลงถังขยะ · host.rs ของนอกคิวที่คิวต้องใช้ ของจริงอยู่ real.rs เทสใส่ของปลอม · cmds.rs คำสั่งของหน้าจอ
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::look::EncodeLook;
 use super::power::After;
 use super::size::Estimate;
 use super::spec::{EncodeJob, EncodeResult};
@@ -16,6 +17,7 @@ mod file;
 mod host;
 mod intake;
 mod langs;
+mod looks;
 mod notice;
 mod real;
 mod run;
@@ -25,6 +27,7 @@ mod start;
 mod store;
 mod trash;
 
+pub use sources::Sources;
 pub use store::Queue;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +95,8 @@ pub struct EncodeItem {
     pub source: Option<Value>,
     /// อ่านไฟล์ไม่ได้เพราะอะไร
     pub bad: Option<String>,
+    /// ขอบดำกับภาพสลับเส้นที่หาได้ ไม่มีคือยังหาไม่เสร็จหรือหาไม่ได้ (looks.rs)
+    pub look: Option<EncodeLook>,
     pub problem: Option<QueueProblem>,
     pub result: Option<EncodeResult>,
     /// ล้างเมื่อค่าเปลี่ยน

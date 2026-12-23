@@ -9,13 +9,15 @@ import { originOf } from "../../lib/encode/presets";
 import { tip } from "../../lib/tips";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
+import { IbTick, IcInfo, IcRefresh } from "../../components/icons";
 
 type Line = EncodeProblem & { titles: string[] };
 export type Found = { lines: Line[]; blocks: number; left: number; total: number };
 
 export function problemsOf(pg: EncodePg): Found {
   const { target, checks, mine } = pg,
-    items = target.items.filter((x) => x.source && x.state !== "work"),
+    // กำลังทำกับเสร็จแล้วไม่มีอะไรให้เริ่ม แก้ค่าเมื่อไหร่เรื่องนั้นกลับไปรอเอง
+    items = target.items.filter((x) => x.source && x.state !== "work" && x.state !== "done"),
     lines = new Map<string, Line>();
   for (const it of items) {
     const from = originOf(it, mine),
@@ -39,7 +41,7 @@ export default function ProblemSec({ found }: { found: Found }) {
   const { lines, left, total } = found;
   if (!total) return null;
   return (
-    <Sec title="ควรรู้ก่อนเริ่ม" tip={tip("encode.know")} data-enc-problems="">
+    <Sec icon={<IcInfo size={15} />} title="ควรรู้ก่อนเริ่ม" tip={tip("encode.know")} data-enc-problems="">
       <ul className="enc-problems">
         {lines.map((p) => (
           <li
@@ -64,7 +66,12 @@ export default function ProblemSec({ found }: { found: Found }) {
             </span>
           </li>
         ))}
-        {!lines.length && <li className="ok">{left ? "กำลังไล่ค่าที่ตั้งไว้" : "ไม่มีค่าที่ขัดกัน เริ่มได้เลย"}</li>}
+        {!lines.length && (
+          <li className="ok">
+            {left ? <IcRefresh size={15} /> : <IbTick size={15} />}
+            {left ? "กำลังไล่ค่าที่ตั้งไว้" : "ไม่มีค่าที่ขัดกัน เริ่มได้เลย"}
+          </li>
+        )}
       </ul>
       {total > CHECK_MAX && <p className="enc-note">ไล่ให้ดู {CHECK_MAX} เรื่องแรก ที่เหลือโปรแกรมไล่ให้ครบตอนกดเริ่ม</p>}
     </Sec>

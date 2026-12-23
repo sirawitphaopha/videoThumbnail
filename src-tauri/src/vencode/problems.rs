@@ -2,13 +2,14 @@
 //! block คือเริ่มไม่ได้จนกว่าจะแก้ ที่เหลือเป็นเรื่องที่ควรรู้ก่อนรอหลายชั่วโมง · field ชี้ช่องบนหน้าจอ
 //! 🔴 ห้ามปล่อยให้สีซีด บิตหาย หรือแทร็กหายเงียบ ๆ ต้องมีข้อความที่นี่ก่อนเสมอ
 use super::args::{VideoJob, known};
-use super::codecs::{Codec, Format, chroma_label, making};
+use super::codecs::{Codec, making};
 use super::containers::{self, Container};
+use super::picture::Borders;
+use super::problems_picture::check_picture;
 use super::problems_tracks::{check_extras, check_size, check_tracks};
 use super::source::SourceInfo;
 use super::spec::{EncodeJob, Problem};
-use super::timing::Timing;
-use super::{filters, params, tracks};
+use super::{params, tracks};
 
 /// รายการที่สะสมระหว่างไล่
 #[derive(Default)]
@@ -152,7 +153,13 @@ fn check_copy(f: &mut Found, job: &EncodeJob) {
         || s.video.keys_at_chapters
         || s.video.color != Default::default()
         || s.picture.short > 0
-        || !s.picture.aspect.is_empty();
+        || !s.picture.aspect.is_empty()
+        || job.crop.is_some_and(Borders::any)
+        || job.burn.is_some()
+        || s.picture.filters.any()
+        || s.picture.filters.rotate != 0
+        || !s.picture.filters.flip.is_empty()
+        || s.picture.filters.pad.any();
     if touched {
         f.block(
             "video.encoder",
@@ -230,161 +237,6 @@ fn format_field(codec: &Codec, job: &EncodeJob, src: &SourceInfo) -> &'static st
         "video.encoder"
     } else {
         "video.chroma"
-    }
-}
-
-fn check_picture(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
-    check_hdr(f, job, v);
-    let src = v.src;
-    let exact = job.spec.video.rate.mode == "lossless";
-    if exact {
-        check_exact(f, job, v);
-    } else {
-        check_loss(f, &v.format, src);
-    }
-    if src.video.interlaced() {
-        f.tell(
-            "picture",
-            "ต้นฉบับเป็นภาพสลับเส้น ไฟล์ใหม่จะเก็บเส้นหวีไว้ในภาพ ควรแก้ภาพสลับเส้นก่อนเข้ารหัส",
-        );
-    }
-    if let Timing::Constant(rate) = v.timing
-        && src.video.vfr
-    {
-        let who = if v.codec.vfr {
-            v.container.label
-        } else {
-            v.codec.label
-        };
-        f.tell(
-            "video.encoder",
-            format!(
-                "ต้นฉบับเฟรมเรตแปรผัน ซึ่ง {who} เก็บไม่ได้ จะทำเป็น {} เฟรมต่อวินาทีเท่ากันทั้งเรื่อง มีเฟรมซ้ำบ้าง",
-                fps_text(rate.fps())
-            ),
-        );
-    }
-    let r = &job.spec.video.rate;
-    if r.mode == "bitrate"
-        && r.max_kbps == 0
-        && let Some((max, _)) = v.ceiling(r.kbps)
-    {
-        f.tell(
-            "video.rate.kbps",
-            format!("บิตเรตต่ำเมื่อเทียบกับขนาดภาพ โปรแกรมใส่เพดาน {max} kbps ให้ กันฉากเดียวใช้บิตจนหมด"),
-        );
-    }
-    let p = &job.spec.picture;
-    let out = filters::out_size(p, &src.video, &v.format);
-    if p.short > out.short() && !p.aspect.is_empty() {
-        f.tell(
-            "picture.short",
-            format!(
-                "ภาพที่ตัดแล้วเล็กกว่า {} โปรแกรมไม่ขยายภาพ จะได้ {} × {}",
-                p.short, out.w, out.h
-            ),
-        );
-    }
-}
-
-fn check_hdr(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
-    let src = &v.src.video;
-    if !src.is_hdr() {
-        return;
-    }
-    // โปรไฟล์ 5 เก็บสีแบบเฉพาะของ Dolby ถอดแบบธรรมดาแล้วภาพเป็นม่วงเขียว
-    if src.dv.starts_with("5.") {
-        f.block(
-            "video.hdr",
-            "Dolby Vision โปรไฟล์ 5 ไม่มีภาพ HDR10 ข้างใน เข้ารหัสตอนนี้สีจะเพี้ยนทั้งเรื่อง",
-        );
-        return;
-    }
-    if job.spec.video.hdr == "sdr" {
-        return;
-    }
-    if v.format.bits < 10 {
-        f.block(
-            "video.hdr",
-            format!(
-                "ต้นฉบับเป็น HDR แต่ไฟล์ใหม่เป็น {} บิต สีจะซีด เลือกแปลงเป็นภาพธรรมดา หรือใช้ 10 บิต",
-                v.format.bits
-            ),
-        );
-    } else if !v.codec.hdr {
-        f.block(
-            "video.hdr",
-            format!("{} เก็บข้อมูล HDR ไม่ได้ เลือกแปลงเป็นภาพธรรมดา", v.codec.label),
-        );
-    }
-    match src.hdr.as_str() {
-        "dv" => f.tell("video.hdr", "ไฟล์ใหม่จะเหลือ HDR10 ไม่มี Dolby Vision"),
-        "hdr10plus" if v.codec.id != "x265" => {
-            f.tell(
-                "video.hdr",
-                "ข้อมูล HDR10+ รายฉากอาจไม่ไปด้วย ไฟล์ใหม่จะเหลือ HDR10",
-            );
-        }
-        _ => {}
-    }
-}
-
-/// lossless ต้องได้ภาพเท่าต้นฉบับ อะไรที่แตะภาพทำให้คำนี้ไม่จริง
-fn check_exact(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
-    if v.hides_full_range() && v.container.id != "mkv" {
-        f.block(
-            "container",
-            "ต้นฉบับเป็นภาพช่วงเต็ม FFV1 เก็บแบบนี้ได้เฉพาะใน MKV กล่องอื่นสีจะเพี้ยน",
-        );
-    }
-    let set = &job.spec.video;
-    let ignored = (set.bits > 0 && set.bits != v.format.bits)
-        || (!set.chroma.is_empty() && set.chroma != v.format.chroma);
-    if ignored {
-        f.tell(
-            "video.bits",
-            format!(
-                "lossless ใช้ {} บิต {} เท่าต้นฉบับเสมอ ไม่ใช้ค่าที่ตั้งไว้",
-                v.format.bits,
-                chroma_label(&v.format.chroma)
-            ),
-        );
-    }
-    if filters::makes_sdr(set, &v.src.video)
-        || filters::reshapes(&job.spec.picture, &v.src.video, &v.format)
-    {
-        f.tell(
-            "video.rate.mode",
-            "ภาพถูกแก้ก่อนเข้ารหัส ไฟล์ใหม่จึงไม่เท่าต้นฉบับทุกจุด และจะไม่ได้เทียบทุกเฟรมให้",
-        );
-    }
-}
-
-fn check_loss(f: &mut Found, format: &Format, src: &SourceInfo) {
-    let v = &src.video;
-    if format.bits < v.bits && !v.is_hdr() {
-        f.tell(
-            "video.bits",
-            format!(
-                "ต้นฉบับ {} บิต ไฟล์ใหม่ {} บิต การไล่สีจะหยาบลง",
-                v.bits, format.bits
-            ),
-        );
-    }
-    let depth = |c: &str| match c {
-        "444" | "rgb" => 3,
-        "422" => 2,
-        _ => 1,
-    };
-    if depth(&format.chroma) < depth(&v.chroma) {
-        f.tell(
-            "video.chroma",
-            format!(
-                "ต้นฉบับเก็บสีแบบ {} ไฟล์ใหม่ {} ขอบสีจะนุ่มลง",
-                chroma_label(&v.chroma),
-                chroma_label(&format.chroma)
-            ),
-        );
     }
 }
 

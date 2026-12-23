@@ -34,7 +34,59 @@ export type VideoSpec = {
   keysAtChapters: boolean;
   color: ColorTag;
 };
-export type PictureSpec = { short: number; aspect: string; aspectFit: string };
+/** จุดภาพสี่ด้าน ใช้ทั้งขอบที่ตัดและขอบที่เติม */
+export type Edges = { top: number; bottom: number; left: number; right: number };
+/** แดง เขียว น้ำเงิน ช่องละ -100 ถึง 100 */
+export type Rgb = [number, number, number];
+export type Corner = "tl" | "tr" | "bl" | "br" | "center";
+/** ตัวกรองภาพ ไปกับชุด ค่าตั้งต้นทุกช่องแปลว่าปิด (BUGS ข้อ 1074 · ข้อตกลง 1.3) */
+export type PictureFilters = {
+  /** แก้สลับเส้น · คืนฟิล์ม · คืนฟิล์มแบบอนิเมะ */
+  scan: "" | "deint" | "ivtc" | "ivtcAnime";
+  deint: "bwdif" | "yadif" | "nnedi";
+  double: boolean;
+  onlyMarked: boolean;
+  /** value เศษส่วน เช่น 24000/1001 */
+  fps: { mode: "" | "cfr" | "cap" | "smooth"; value: string };
+  scaler: "lanczos" | "bicubic" | "spline" | "bilinear" | "area";
+  enlarge: boolean;
+  noise: { kind: "" | "hqdn3d" | "nlmeans" | "bm3d"; level: number };
+  deband: number;
+  deblock: number;
+  sharpen: { kind: "" | "unsharp" | "cas"; level: number };
+  chroma: number;
+  color: {
+    brightness: number;
+    contrast: number;
+    saturation: number;
+    gamma: number;
+    temperature: number;
+    shadows: Rgb;
+    mids: Rgb;
+    highs: Rgb;
+    gray: boolean;
+  };
+  lut: string;
+  rotate: 0 | 90 | 180 | 270;
+  flip: "" | "h" | "v";
+  pad: Edges;
+  /** วินาที */
+  fadeIn: number;
+  fadeOut: number;
+  dedup: boolean;
+  deflicker: boolean;
+  deshake: boolean;
+  /** size ร้อยละของความกว้างภาพ */
+  logo: { path: string; corner: Corner; size: number; alpha: number } | null;
+  /** size ร้อยละของความสูงภาพ */
+  text: { value: string; corner: Corner; size: number; timecode: boolean } | null;
+  /** ตัดให้ได้สัดส่วนแล้วเอาส่วนไหน 0 ซ้าย 1 ขวา */
+  aspectX: number;
+};
+/** filters ไม่มีคือชุดรุ่นก่อนชั้น 1.3 นับว่าปิดทุกตัว */
+export type PictureSpec = { short: number; aspect: string; aspectFit: string; filters?: PictureFilters };
+/** ฝังซับลงภาพ แทร็กในหนังหรือไฟล์นอก */
+export type Burn = { kind: "track"; stream: number } | { kind: "file"; path: string };
 export type AudioRule = { mode: "copy" | "convert" | "none"; alsoCopy: boolean; spec: import("./av").EncodeSpec };
 export type VideoEncodeSpec = {
   container: string;
@@ -55,6 +107,9 @@ export type EncodeJob = {
   tracks: TrackPick[];
   /** วินาทีเริ่มกับวินาทีจบ ไม่มีคือทั้งเรื่อง */
   cut: [number, number] | null;
+  /** ของเรื่องนั้นเรื่องเดียว ไม่ไปกับชุด · จุดภาพของต้นฉบับหลังหมุนตามป้ายในไฟล์ */
+  crop?: Edges | null;
+  burn?: Burn | null;
 };
 export type EncodeResult = {
   path: string;
@@ -130,6 +185,22 @@ export type EncodeSource = {
   videos: number;
 };
 
+/** ผลที่โปรแกรมหาให้หลังอ่านไฟล์ (venc_look) */
+export type EncodeLook = {
+  /** null คือมืดทั้งเรื่องจนดูขอบไม่ได้ · sure เท็จคือแต่ละช่วงขอบไม่เท่ากัน ค่าที่ให้คือขอบแคบสุด */
+  crop: (Edges & { sure: boolean; samples: number }) | null;
+  scan: {
+    kind: "progressive" | "interlaced" | "telecine" | "mixed" | "unknown";
+    order: "" | "tff" | "bff";
+    share: number;
+    text: string;
+  };
+  /** วินาทีจอดำต้นเรื่องกับท้ายเรื่อง */
+  black: { start: number; end: number };
+};
+/** ภาพเฟรมเดียวก่อนกับหลัง เป็นที่อยู่ไฟล์ PNG · width height คือขนาดของไฟล์ใหม่ frame นับในไฟล์ใหม่ */
+export type EncodePreview = { before: string; after: string; width: number; height: number; frame: number };
+
 /** ตารางตัวเข้ารหัสกับกล่องไฟล์ (codecs.rs containers.rs) */
 export type EncodeCodec = {
   id: string;
@@ -199,6 +270,8 @@ export type EncodeItem = {
   state: EncodeState;
   /** ผลอ่านไฟล์ไว้แสดงอย่างเดียว null คือกำลังอ่าน */
   source: EncodeSource | null;
+  /** ขอบดำกับภาพสลับเส้นที่หาให้ null คือยังหาไม่เสร็จหรือหาไม่ได้ */
+  look?: EncodeLook | null;
   /** อ่านไฟล์ไม่ได้เพราะอะไร */
   bad: string | null;
   problem: QueueProblem | null;
@@ -234,6 +307,9 @@ export type EncodeEdit = {
   presetName?: string;
   tracks?: TrackPick[];
   name?: string;
+  /** ไม่ส่งคือคงเดิม null คือเลิกใช้ */
+  crop?: Edges | null;
+  burn?: Burn | null;
 };
 /** ไดรฟ์ที่เขียนได้ app คือไดรฟ์ที่โปรแกรมอยู่ */
 export type EncodeDrive = { root: string; free: number; total: number; app: boolean };
@@ -252,6 +328,10 @@ export const vencodeApi = {
   command: (job: EncodeJob) => call<string>("venc_command", { job }),
   /** ลองเข้ารหัสจริงสี่ช่วง · หยุดด้วย stop เลขงานเดียวกัน */
   estimate: (id: string, job: EncodeJob) => call<EncodeEstimate>("venc_estimate", { id, job }),
+  /** หาขอบดำ ภาพสลับเส้น และจอดำต้นท้าย · หยุดด้วย stop */
+  look: (path: string, id: string) => call<EncodeLook>("venc_look", { path, id }),
+  /** at วินาทีของต้นฉบับ · เลข id เดิมยกเลิกคำขอก่อนหน้า ตัวเก่าล้มด้วย kind cancelled */
+  preview: (job: EncodeJob, at: number, id: string) => call<EncodePreview>("venc_preview", { job, at, id }),
   run: (id: string, job: EncodeJob) => call<EncodeResult>("venc_run", { id, job }),
   stop: (id: string) => call<void>("venc_stop", { id }),
 };

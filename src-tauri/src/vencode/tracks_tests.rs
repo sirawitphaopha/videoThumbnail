@@ -136,3 +136,22 @@ fn pcm_follows_the_source_depth() {
         "เสียงที่บีบแบบเสียไม่มีบิต ใช้ 24"
     );
 }
+
+/// คำเตือนบนจอเรียกภาษาเป็นชื่อเหมือนรายการแทร็ก เคยขึ้นว่า ซับที่ 1 tha
+#[test]
+fn people_read_the_language_by_name() {
+    let mut src = source();
+    assert_eq!(audio_label(&src, &src.audio[1]), "เสียงที่ 2 ภาษาญี่ปุ่น ชนิด AC3");
+    for (code, name) in [
+        ("tha", " ภาษาไทย"),
+        ("und", ""),
+        ("", ""),
+        ("tlh", " ภาษา TLH"),
+    ] {
+        src.subs[0].tag.lang = code.into();
+        assert_eq!(
+            sub_label(&src, &src.subs[0]),
+            format!("ซับที่ 1{name} ชนิด ASS")
+        );
+    }
+}

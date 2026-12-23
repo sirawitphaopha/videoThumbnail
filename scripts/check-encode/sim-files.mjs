@@ -84,7 +84,7 @@ export function simFiles(S) {
 
   const LONG =
     "[Medikammer] とても長いタイトルの映画 〜永遠に続く物語の果てに〜 ภาพยนตร์ที่ชื่อยาวที่สุดในคลังหนังของบ้านนี้ The Extremely Long Movie Title That Never Ends Director's Cut Extended Edition (2024) [BDRip 3840x2160 HEVC TrueHD 7.1 Atmos].mkv";
-  /** source ว่างคืออ่านไม่ได้ bad คือเหตุผล · fail คือพังตอนแปลงที่กี่เปอร์เซ็นต์ */
+  /** source ว่างคืออ่านไม่ได้ bad คือเหตุผล · fail คือพังตอนแปลงที่กี่เปอร์เซ็นต์ · look ผลหาขอบกับภาพสลับเส้น ไม่ใส่คือไม่มีอะไรต้องแก้ */
   S.files = {
     main: { path: `${DIR}\\เทส-1นาที-24fps.mkv` },
     hdr10: {
@@ -107,6 +107,10 @@ export function simFiles(S) {
     },
     broken: {
       path: `${DIR}\\เทส-เสียกลางทาง.mkv`,
+      look: {
+        crop: null,
+        scan: { kind: "unknown", order: "", share: 0, text: "อ่านภาพได้ไม่พอ จึงบอกไม่ได้ว่าเป็นภาพแบบไหน" },
+      },
       fail: {
         at: 62,
         problem: (name) => ({
@@ -170,6 +174,8 @@ export function simFiles(S) {
       },
     },
   };
+  /** ไฟล์ของชั้น 1.3 อยู่ sim-files-picture.mjs ใช้ตัวประกอบชุดเดียวกัน */
+  S.sample = { DIR, video, audio, tag };
   S.folders = {
     [`${DIR}\\โฟลเดอร์`]: ["ตอนที่ 01.mkv", "ตอนที่ 02.mkv", "ตอนที่ 03.mp4", "ตอนที่ 04.partial.mkv", "อ่านก่อน.txt"],
     [`${DIR}\\โฟลเดอร์ว่าง`]: [],

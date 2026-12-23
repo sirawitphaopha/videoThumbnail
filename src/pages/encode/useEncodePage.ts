@@ -22,7 +22,8 @@ export type Dlg =
   | { kind: "save" }
   | { kind: "del"; preset: MyPreset }
   | { kind: "shutdown" }
-  | { kind: "sound"; ask: SoundAsk };
+  | { kind: "sound"; ask: SoundAsk }
+  | { kind: "picture" };
 
 const NO_ITEMS: EncodeItem[] = [];
 const NO_MINE: MyPreset[] = [];

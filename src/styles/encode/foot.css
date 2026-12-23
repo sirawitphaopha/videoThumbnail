@@ -4,7 +4,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   height: 58px;
   padding: 0 18px;
   border-top: 1px solid var(--line);
@@ -22,7 +22,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 11px;
 }
 .enc-opt {
   display: flex;
@@ -93,6 +93,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.enc-total svg {
+  vertical-align: -2px;
+  margin-right: 4px;
 }
 .enc-total b {
   font-size: 13px;

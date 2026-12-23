@@ -1,5 +1,6 @@
 // part-1 · ส่วนหนึ่งของ check-jav-cover-cands.mjs บรรทัด 1 ถึง 327 ของไฟล์เดิม (แบ่งไฟล์ BUGS ข้อ 936)
 // ไฟล์หลักนำเข้าส่วนต่าง ๆ ตามลำดับเดิม ทำงานเหมือนตอนอยู่ไฟล์เดียว
+import "../lib/browsers.mjs";
 import { createRequire } from "module";
 import { spawn } from "child_process";
 

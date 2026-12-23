@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+pub use super::picture::{Borders, Burn, PictureSpec};
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct EncodeSpec {
@@ -115,18 +117,6 @@ pub struct ColorTag {
     pub range: String,
 }
 
-/// การปรับภาพ · ชั้น 1.1 ใช้แค่สัดส่วนกับด้านสั้น ที่เหลือเติมในชั้น 1.3
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default, rename_all = "camelCase")]
-pub struct PictureSpec {
-    /// ความยาวด้านสั้น 0 = เท่าต้นฉบับ ไม่ขยายให้ (ข้อ 18.6.5)
-    pub short: u32,
-    /// ว่าง = เท่าต้นฉบับ · 9:16 4:5 1:1
-    pub aspect: String,
-    /// crop ตัดข้าง · pad เติมขอบดำ · blur เติมขอบภาพเบลอ (ข้อ 12.11) ว่าง = crop
-    pub aspect_fit: String,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AudioRule {
@@ -171,6 +161,10 @@ pub struct EncodeJob {
     pub tracks: Vec<TrackPick>,
     /// ช่วงที่ตัด วินาทีเริ่มกับวินาทีจบ (ไม่รวมเฟรมที่จบ) ไม่มี = ทั้งเรื่อง
     pub cut: Option<[f64; 2]>,
+    /// ขอบที่ตัด จุดภาพของต้นฉบับหลังหมุนตามป้ายในไฟล์ · แต่ละเรื่องขอบไม่เท่ากัน จึงไม่ไปกับชุด (ข้อ 18.6.4)
+    pub crop: Option<Borders>,
+    /// ซับที่ฝังลงภาพ
+    pub burn: Option<Burn>,
 }
 
 /// ไฟล์ที่แปลงเสร็จและตรวจผ่านแล้ว

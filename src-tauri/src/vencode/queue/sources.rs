@@ -19,6 +19,15 @@ pub struct Sources(Mutex<HashMap<String, (Stamp, Arc<SourceInfo>)>>);
 
 impl Sources {
     pub fn read(&self, host: &dyn Host, path: &str) -> Result<Arc<SourceInfo>, String> {
+        self.fetch(path, |p| host.source(p))
+    }
+
+    /// ผลที่จำไว้ หรืออ่านใหม่ด้วยตัวอ่านที่ให้มา
+    pub fn fetch(
+        &self,
+        path: &str,
+        read: impl FnOnce(&Path) -> Result<SourceInfo, String>,
+    ) -> Result<Arc<SourceInfo>, String> {
         let now = stamp(path);
         let known = now.and_then(|now| {
             let all = self.0.lock_or_recover();
@@ -28,7 +37,7 @@ impl Sources {
         if let Some(info) = known {
             return Ok(info);
         }
-        let info = Arc::new(host.source(Path::new(path))?);
+        let info = Arc::new(read(Path::new(path))?);
         if let Some(now) = now {
             let mut all = self.0.lock_or_recover();
             if all.len() >= MOST {

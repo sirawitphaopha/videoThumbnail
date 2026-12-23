@@ -117,6 +117,19 @@ async function popups(t) {
     for (const which of ["preset", "container", "after"]) {
       await t.openMenu(`[data-enc-${which}]`);
       await t.poke(`รายการ ${which}`, MENU);
+      const spun = () =>
+        t.page.$eval(`[data-enc-${which}] .dd`, (dd) => {
+          const [face, arrow] = [dd.querySelector("svg"), dd.lastElementChild].map(
+            (x) => getComputedStyle(x).transform,
+          );
+          return face === "none" && arrow !== "none";
+        });
+      await t.until(
+        (css) => getComputedStyle(document.querySelector(css).lastElementChild).transform !== "none",
+        `[data-enc-${which}] .dd`,
+      );
+      t.check(`กาง ${which} แล้วหมุนเฉพาะลูกศร ไอคอนหน้าอยู่นิ่ง`, await spun());
+      await t.layout(`รายการ ${which}`, MENU);
       await t.shot(`กาง-${which}`);
       await t.page.keyboard.press("Escape");
       t.check(`รายการ ${which} กด Esc แล้วปิด`, await t.until((css) => !document.querySelector(css), MENU));
@@ -232,6 +245,39 @@ async function loading(t) {
   });
 }
 
+/** หัวข้อปรับภาพในแผงขวา · ข้างในหน้าต่างตรวจที่ check-encode-picture.mjs */
+async function picture(t) {
+  await t.part("หัวข้อปรับภาพ", async () => {
+    const crop = () => t.enc(() => window.__enc.queue.items[0].job.crop);
+    await t.page.locator("[data-enc-row] [data-enc-title]").first().click();
+    await t.tap('[data-enc-fix="crop"]');
+    t.check(
+      "กดตัดตามที่หาให้ ขอบถึงคิว",
+      await t.until(() => window.__enc.queue.items[0].job.crop?.top === 138),
+      await crop(),
+    );
+    await t.tap('[data-enc-unfix="crop"]');
+    t.check("กดเลิกใช้ คิวไม่ตัดขอบ", await t.until(() => window.__enc.queue.items[0].job.crop === null), await crop());
+    await t.page.locator("[data-enc-row] [data-enc-title]").nth(1).click();
+    await t.tap('[data-enc-fix="hdr"]');
+    t.check("แปลง HDR แล้วหัวข้อปรับภาพบอกว่าปรับ", await t.reads("[data-enc-picsum]", /แปลง HDR/));
+    await t.page.locator("[data-enc-crf] [role=slider]").focus();
+    await t.page.keyboard.press("ArrowRight");
+    const ring = await t.page.$eval("[data-enc-crf] [role=slider]", (e) => {
+      const accent = document.createElement("i");
+      accent.style.color = "var(--accent-d)";
+      const want = getComputedStyle(document.body.appendChild(accent)).color;
+      accent.remove();
+      return [getComputedStyle(e).outlineColor, want];
+    });
+    t.same("แถบเลื่อนที่เลือกด้วยแป้นพิมพ์ กรอบเป็นสีของโปรแกรม", ring[0], ring[1]);
+    await t.tap("[data-enc-picture]");
+    t.check("กดแล้วหน้าต่างปรับภาพเปิด", await t.until(() => !!document.querySelector("[data-encpic]")));
+    await t.page.keyboard.press("Escape");
+    t.check("กด Esc แล้วหน้าต่างปิด", await t.until(() => !document.querySelector("[data-encpic]")));
+  });
+}
+
 const both = (name, run, sim) => [
   { name: `${name} สว่าง`, run: (t) => run(t, "สว่าง"), sim },
   { name: `${name} มืด`, run: (t) => run(t, "มืด"), sim: { ...sim, tone: "night" } },
@@ -240,6 +286,7 @@ export const lookScenes = [
   ...both("หน้าตา", looks, {}),
   ...both("สีตอนชี้", hover, { hold: 40 }),
   { name: "ของที่กาง", run: popups, sim: { seed: [{ file: "main" }, { file: "long" }] } },
+  { name: "ปรับภาพ", run: picture, sim: { seed: [{ file: "edges" }, { file: "hdr10" }] } },
   { name: "คิวยาว", run: longQueue, sim: {} },
   { name: "อ่านคิวไม่ได้", run: broken, sim: { broken: "ไฟล์คิวเสีย บรรทัดที่ 3" } },
   { name: "กำลังโหลด", run: loading, sim: { seed: [{ file: "main", reading: true }], queueMs: 1200, readMs: 2500 } },

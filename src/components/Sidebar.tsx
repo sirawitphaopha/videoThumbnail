@@ -128,7 +128,7 @@ export default function Sidebar({
               <span className="naven" aria-hidden="true">
                 {it.en}
               </span>
-              {it.count != null && <span className="count">{it.count}</span>}
+              {it.count != null && <span className={"count" + (it.count > 999 ? " long" : "")}>{it.count}</span>}
             </button>
           ))}
         </div>

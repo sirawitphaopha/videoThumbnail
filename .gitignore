@@ -20,6 +20,7 @@ src-tauri/tools/*.exe
 src-tauri/tools/*.dll
 src-tauri/tools/*.DLL
 src-tauri/tools/*.zip
+src-tauri/tools/nnedi3_weights.bin
 # SUPer ตัวสร้าง PGS แบบมาตรฐาน Blu-ray ทั้งโฟลเดอร์ราว 300 MB (fetch-tools แตกจาก vendor/super)
 src-tauri/tools/super/
 # SeConv ตัวแปลงซับแบบบรรทัดคำสั่งของ Subtitle Edit ตัวสร้าง PGS ตัวที่สาม (fetch-tools แตกจาก vendor/seconv)
@@ -40,6 +41,7 @@ vendor/**/*.tar.xz
 vendor/**/*.sig
 vendor/**/*.exe
 vendor/**/*.conda
+vendor/nnedi3/*.bin
 vendor/เทียบ-ffmpeg/
 vendor/bitrate-viewer-ภาพอ้างอิง/
 
