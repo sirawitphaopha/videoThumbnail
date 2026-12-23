@@ -13,6 +13,7 @@ import { api, thumbUrl, type Movie } from "../../lib/api";
 import { brokenText, kindOf, labelOf } from "../../lib/status";
 import { kb } from "../../lib/popup";
 import { LikeMark, LinkMark, SIZES, tracks } from "./common";
+import { EncodeTags } from "./EncodeMark";
 export { ShelfRows, type DayHead } from "./ShelfRows";
 
 export type ShelfSize = keyof typeof SIZES;
@@ -95,10 +96,10 @@ export function useShelfWidth() {
 /** แถวละกี่ใบ เมื่อใบหนึ่งกว้างอย่างน้อย base */
 export const perRowOf = (w: number, base: number, gap: number) => Math.max(1, Math.floor((w + gap) / (base + gap)));
 
-export function SkelBook({ size, i, ratio = 2 / 3 }: { size: ShelfSize; i: number; ratio?: number }) {
-  const { w } = SIZES[size];
+type SkelBookProps = { size: ShelfSize; i: number; ratio?: number; w?: number };
+export function SkelBook({ size, i, ratio = 2 / 3, w = SIZES[size].w }: SkelBookProps) {
   return (
-    <div className="book" style={{ cursor: "default" }} aria-hidden="true" data-skel>
+    <div className="book" style={{ cursor: "default", width: w }} aria-hidden="true" data-skel>
       <Skel w={w} h={w / ratio} r={6} />
       <Skel w={w * (0.5 + ((i * 37) % 40) / 100)} h={10} style={{ marginTop: 22 }} />
     </div>
@@ -111,7 +112,7 @@ function BookTags({ m }: { m: Movie }) {
   const ref = useRef<HTMLDivElement>(null);
   const audio = [...new Map(m.audio.map((a) => [a.codec + "|" + (a.layout ?? ""), a])).values()];
   const subs = [...new Set(m.subs.map((x) => x.codec).filter(Boolean))];
-  const key = audio.map((a) => a.codec + a.layout).join() + "|" + subs.join() + "|" + m.ext;
+  const key = audio.map((a) => a.codec + a.layout).join() + "|" + subs.join() + "|" + m.ext + (m.encode?.id ?? "");
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -178,6 +179,7 @@ function BookTags({ m }: { m: Movie }) {
   ].join("\n");
   return (
     <div ref={ref} className="bn3" title={title} data-booktags>
+      <EncodeTags m={m} />
       <span className="bt f">{m.ext.toUpperCase()}</span>
       {audio.map((a) => (
         <span key={a.codec + a.layout} className="bt a" data-base={"a" + a.codec}>
@@ -253,10 +255,20 @@ export function Stars({ m }: { m: Movie }) {
   );
 }
 
-/** โครงการ์ดหนึ่งเรื่อง ปกกับแถบใต้ปก · name แถวชื่อ · extra แถวเพิ่มก่อนป้ายไฟล์ · fit ย่อรูปให้เห็นเต็มใบในช่อง */
-export function BookCard(
-  p: BookProps & { width?: number; wide?: boolean; fit?: boolean; name: ReactNode; extra?: ReactNode },
-) {
+type BookCardProps = BookProps & {
+  width?: number;
+  wide?: boolean;
+  /** ย่อรูปให้เห็นเต็มใบในช่อง */
+  fit?: boolean;
+  /** แถวชื่อ */
+  name: ReactNode;
+  /** แถวเพิ่มก่อนป้ายไฟล์ */
+  extra?: ReactNode;
+  /** สภาพไฟล์ที่บอกโปรแกรมอ่านจอ ไม่ส่งใช้ผลตรวจของเรื่อง */
+  state?: string;
+};
+/** โครงการ์ดหนึ่งเรื่อง ปกกับแถบใต้ปก */
+export function BookCard(p: BookCardProps) {
   const { m } = p;
   const k = kindOf(m, p.reminder);
   const src = thumbUrl(m.thumb);
@@ -275,7 +287,11 @@ export function BookCard(
       // กล่องชื่อเต็มวาดในหน้า (lib/hoverTitle.ts) แทน title ของ Windows ที่ทำให้หน้าหยุดวาด ชื่อที่วิ่งค้าง (BUGS ข้อ 257.6)
       data-htitle={[full, m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : ""].filter(Boolean).join("\n") || undefined}
       aria-label={
-        full + ", " + labelOf(m, p.reminder) + (m.shownLink ? ", ปกจับคู่" : "") + (m.missing ? ", หาไฟล์ไม่เจอ" : "")
+        full +
+        ", " +
+        (p.state ?? labelOf(m, p.reminder)) +
+        (m.shownLink ? ", ปกจับคู่" : "") +
+        (m.missing ? ", หาไฟล์ไม่เจอ" : "")
       }
       aria-pressed={p.sel}
       data-movie={m.name}
@@ -340,15 +356,26 @@ export function BookCard(
   );
 }
 
-export function SkeletonShelf({ size, ratio }: { size: ShelfSize; ratio?: number }) {
+/** กว้างเท่าการ์ดจริงของแถวนั้น โหลดเสร็จแล้วไม่มีใบไหนขยับ · tall สัดส่วนช่องปกตั้งของคลังนั้น ใช้เมื่อ ratio เป็นปกนอน */
+export function SkeletonShelf({
+  size,
+  ratio = 2 / 3,
+  tall = ratio,
+}: {
+  size: ShelfSize;
+  ratio?: number;
+  tall?: number;
+}) {
   const { ref, w } = useShelfWidth();
-  const perRow = perRowOf(w, SIZES[size].w, SIZES[size].gap);
+  const { w: base, gap } = SIZES[size];
+  const perRow = perRowOf(w, (base / tall) * ratio, gap),
+    wide = w ? (w - (perRow - 1) * gap) / perRow : base;
   return (
     <div ref={ref} className={"size-" + size} aria-busy="true" aria-label="กำลังอ่านโฟลเดอร์">
       {[0, 1].map((r) => (
         <div key={r} className="shelf">
           {Array.from({ length: perRow }, (_, i) => (
-            <SkelBook key={i} size={size} i={i} ratio={ratio} />
+            <SkelBook key={i} size={size} i={i} ratio={ratio} w={wide} />
           ))}
         </div>
       ))}

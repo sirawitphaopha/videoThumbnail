@@ -2,8 +2,10 @@
 // ffmpeg บางตัวรับค่าที่ไม่รู้จักแล้วแค่เตือน ไม่ล้ม จึงต้องอ่านคำเตือนด้วย · ไม่เปิดหน้าจอ ไม่เขียนไฟล์
 // ใช้: node scripts/check-encode-values.mjs [ตัวเข้ารหัส ...] · รันพร้อมกัน 8 งาน
 import { spawn } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
-import { LACK, NEED, SIDE } from "./check-encode-values/known.mjs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { LACK, NEED, SAMPLE, SIDE } from "./check-encode-values/known.mjs";
 
 const DATA = "src/lib/encode/data",
   FFMPEG = "src-tauri/tools/ffmpeg.exe",
@@ -81,10 +83,11 @@ const cardCommand = (id) => (set) => [
   ...Object.entries(set).flatMap(([name, value]) => [`-${name}`, value]),
 ];
 
-function run(args) {
+function run(args, cwd) {
   return new Promise((done) => {
-    const child = spawn(FFMPEG, ["-hide_banner", "-nostats", "-v", "warning", ...args, "-f", "null", "-"], {
+    const child = spawn(resolve(FFMPEG), ["-hide_banner", "-nostats", "-v", "warning", ...args, "-f", "null", "-"], {
       windowsHide: true,
+      cwd,
     });
     let err = "";
     const timer = setTimeout(() => {
@@ -98,6 +101,47 @@ function run(args) {
       done({ code, why: lines.map((l) => l.replace(/^\[[^\]]*\]\s*/, "").trim()) });
     });
   });
+}
+
+/** ช่องข้อความกับช่องไฟล์ไม่มีค่าให้ไล่ ช่องที่มีตัวอย่างใน known.mjs ต้องรับตัวอย่างนั้นโดยไม่บ่น
+    ช่องที่เหลือส่งไฟล์เปล่า แล้วดูว่าบ่นแบบเดียวกับชื่อปลอมไหม แบบนั้นแปลว่าไม่รู้จักชื่อ ตั้งแล้วไม่มีผล (BUGS ข้อ 1107) */
+async function written(id, fields, { byName, command, usual, params }) {
+  const FAKE = "no-such-name",
+    dir = mkdtempSync(join(tmpdir(), "encode-names-")),
+    left = fields.filter((f) => f.use === "yes" && !f.bind && ["text", "file"].includes(f.kind)),
+    total = left.length,
+    bad = [];
+  const blank = (name) => {
+    writeFileSync(join(dir, `${name}.txt`), "x\n");
+    return `${name}.txt`;
+  };
+  const complaint = async (name, words) => {
+    const { why } = await run([...picture(2), ...words], dir);
+    return why
+      .find((l) => l.includes(name))
+      ?.replaceAll(blank(name), "?")
+      .replaceAll(name, "*");
+  };
+  const plain = ["-c:v", params.ffmpegEncoder, ...PRESET[id], params.ffmpegParams, `${FAKE}=${blank(FAKE)}`],
+    fake = total && (await complaint(FAKE, plain));
+  if (total && !fake) bad.push("ส่งชื่อปลอมแล้วไม่บ่น แยกชื่อที่ไม่รู้จักไม่ได้");
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      for (let f = left.shift(); f; f = left.shift()) {
+        const sample = SAMPLE[id]?.[f.name],
+          set = { ...mother(f, byName), [f.name]: sample ?? blank(f.name) };
+        if (sample) {
+          const { code, why } = await run([...picture(24), ...command(set)], dir),
+            news = why.filter((l) => !usual.has(l) && !SIDE.test(l));
+          if (code || news.length)
+            bad.push(`${f.name}=${sample.slice(0, 30)} ${(news[0] ?? `รหัส ${code}`).slice(0, 170)}`);
+        } else if ((await complaint(f.name, command(set))) === fake) bad.push(`${f.name} ไม่รู้จักชื่อนี้ ตั้งแล้วไม่มีผล`);
+      }
+    }),
+  );
+  rmSync(dir, { recursive: true, force: true });
+  if (total) console.log(`${id} ลองช่องข้อความกับไฟล์ ${total} ช่อง ใช้ไม่ได้ ${bad.length}`);
+  return bad;
 }
 
 const asked = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -155,6 +199,7 @@ for (const id of ids) {
       }
     }),
   );
+  if (!card) bad.push(...(await written(id, fields, { byName, command, usual, params })));
   failed += bad.length;
   if (lacking.length) console.log(`${id} การ์ดในเครื่องนี้ทำไม่ได้ ${lacking.toSorted().join(" ")}`);
   if (shaky.length) console.log(`${id} ล้มรอบแรก ผ่านรอบสอง ${shaky.toSorted().join(" ")}`);

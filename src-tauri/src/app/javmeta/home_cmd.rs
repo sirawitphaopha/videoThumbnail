@@ -16,6 +16,11 @@ use crate::app::lock::LockExt;
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
 
+/// กำลังย้ายที่เก็บอยู่ งานเบื้องหลังที่เขียนลงที่เก็บต้องหยุดก่อน
+pub fn moving() -> bool {
+    RUNNING.load(Ordering::SeqCst)
+}
+
 /// ปล่อยป้ายกำลังย้ายทุกทางออก รวมตอนล้ม
 struct Busy;
 impl Drop for Busy {
@@ -52,8 +57,16 @@ fn local_of(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("หาโฟลเดอร์เก็บข้อมูลไม่ได้ {e}"))
 }
 
-/// รูปในที่เก็บใหม่ให้หน้าจอเปิดได้ · Tauri เทียบกติกากับที่อยู่จริงหลังคลี่ทางเชื่อม · เรียกตอนเปิดโปรแกรมกับหลังย้าย
-pub fn allow_images(app: &AppHandle) {
+/// ตอนเปิดโปรแกรม โฟลเดอร์ใหม่ของรุ่นนี้ตามไปที่เก็บที่ย้ายไว้ แล้วเปิดให้หน้าจออ่านรูป
+pub fn settle(app: &AppHandle) {
+    if let Err(why) = local_of(app).and_then(|local| home::settle(&local)) {
+        actlog::note("วางโฟลเดอร์ใหม่ในที่เก็บที่ย้ายไว้ไม่ได้", &why);
+    }
+    allow_images(app);
+}
+
+/// รูปในที่เก็บใหม่ให้หน้าจอเปิดได้ · Tauri เทียบกติกากับที่อยู่จริงหลังคลี่ทางเชื่อม
+fn allow_images(app: &AppHandle) {
     let Ok(local) = local_of(app) else { return };
     for part in home::PARTS {
         let link = local.join(part);

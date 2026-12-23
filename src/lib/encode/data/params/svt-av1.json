@@ -79,7 +79,7 @@
     {"name":"lookahead","group":"โครงเฟรม","default":"-1 อัตโนมัติ","range":"-1 ถึง 120","what":"จำนวนเฟรมที่มองล่วงหน้า","tip":"มากขึ้นกินแรม","ffmpeg":"ok"},
     {"name":"hierarchical-levels","group":"โครงเฟรม","default":"5","range":"0 ถึง 5","what":"จำนวนชั้นของเฟรมอ้างอิง","tip":"5 บีบดีสุด 3 ถึง 4 ภาพสม่ำเสมอขึ้น","ffmpeg":"ok"},
     {"name":"pred-struct","group":"โครงเฟรม","default":"2","range":"0 1 2","what":"โครงการทำนาย 0 เฟรมหลักล้วน 1 หน่วงต่ำ 2 ปกติ","ffmpeg":"ok"},
-    {"name":"force-key-frames","group":"โครงเฟรม","default":"ไม่มี","range":"เลขเฟรม f หรือวินาที s","what":"บังคับเฟรมหลักตามจุด","tip":"ใช้ตรงต้นบท","ffmpeg":"own","ffmpegNote":"-force_key_frames"},
+    {"name":"force-key-frames","group":"โครงเฟรม","default":"ไม่มี","range":"วินาที คั่นด้วยจุลภาค เช่น 0,61.5","what":"บังคับเฟรมหลักตามจุด","tip":"ใช้ตรงต้นบท","ffmpeg":"own","ffmpegNote":"-force_key_frames"},
     {"name":"enable-dg","group":"โครงเฟรม","default":"1","range":"0 1","what":"เปลี่ยนความยาวกลุ่มเฟรมตามเนื้อภาพ","tip":"เปิดไว้","ffmpeg":"ok"},
     {"name":"startup-mg-size","group":"โครงเฟรม","default":"0","range":"0 2 3 4","what":"ขนาดกลุ่มเฟรมแรกหลังเฟรมหลัก","tip":"เล็กลงช่วยให้ช่วงหลังฉากตัดคมเร็ว","ffmpeg":"ok"},
     {"name":"enable-overlays","group":"โครงเฟรม","default":"0","range":"0 1","what":"เพิ่มเฟรมซ้อนให้เฟรมอ้างอิงที่ถูกรวม","tip":"ช่วยให้เฟรมนั้นคมขึ้น ไฟล์ใหญ่ขึ้นนิดหน่อย","ffmpeg":"ok"},

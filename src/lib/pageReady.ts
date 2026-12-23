@@ -7,8 +7,8 @@ const READY: Partial<Record<Page, boolean>> = {
   scene: false,
   galleryadult: false,
   encode: true,
-  encshelf: false,
-  encadult: false,
+  encshelf: true,
+  encadult: true,
   encguide: false,
 };
 

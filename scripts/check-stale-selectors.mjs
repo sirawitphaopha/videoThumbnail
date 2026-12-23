@@ -22,6 +22,8 @@ const OK = {
   "check-audit146-158-real.mjs": ["[data-tid]"],
   "check-audit161.mjs": ["[data-trk-kind]", "[data-qitem]", "__brDone"],
   "check-bugs163.mjs": ["__playedWith"],
+  // ปุ่มที่ --red เสียบเองให้เห็นว่ามีปุ่มที่ตัวตรวจไม่ได้กด
+  "check-encode-shelf.mjs": ["[data-es-forgotten]"],
   "check-framegrab-names.mjs": ["__lastSaveReq"],
   "check-framegrab.mjs": ["__fxOverBase"],
   "check-graph.mjs": ["[data-lanegrip]"],

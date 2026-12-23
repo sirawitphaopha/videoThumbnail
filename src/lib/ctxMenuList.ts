@@ -106,6 +106,22 @@ const SHELF: MenuDef[] = [
 /** รายการล่าสุด คิวงาน ตรวจไฟล์ จับคู่ปก */
 const WORK: MenuDef[] = [
   {
+    id: "encShelf",
+    title: "ไฟล์ที่แปลงแล้ว",
+    where: "คลิกขวาที่ปกหรือแถวในหน้าไฟล์ที่แปลง ใต้เมนู encode",
+    items: [
+      { id: "play", label: L("play2") },
+      { id: "folder", label: L("reveal") },
+      { id: "bitrate", label: L("bitrate") },
+      { id: "info", label: L("info") },
+      { id: "shelf", label: L("madeUp"), note: `สลับเป็น ${L("madeDown")} เมื่ออยู่บนชั้นแล้ว` },
+      { id: "use", label: L("madeUse") },
+      { id: "again", label: L("madeAgain") },
+      { id: "forget", label: L("forget") },
+      { id: "trash", label: L("madeTrash") },
+    ],
+  },
+  {
     id: "recent",
     title: "รายการเปิดล่าสุดของหน้ากราฟเสียง",
     where: "คลิกขวาที่ไฟล์ในรายการเปิดล่าสุด",

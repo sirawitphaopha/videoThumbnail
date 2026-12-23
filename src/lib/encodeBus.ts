@@ -20,6 +20,19 @@ export function receiveEncode(f: (r: EncodeReq) => void) {
   };
 }
 
+/** เลขรายการในชั้นไฟล์ที่แปลง กับคลังของรายการนั้น */
+export type EncodedReq = { id: string; adult: boolean };
+let opener: ((r: EncodedReq) => void) | null = null;
+
+export function receiveEncoded(f: (r: EncodedReq) => void) {
+  opener = f;
+  return () => {
+    if (opener === f) opener = null;
+  };
+}
+/** ไปที่รายการนั้นในชั้นไฟล์ที่แปลง */
+export const openEncoded = (r: EncodedReq) => opener?.(r);
+
 export const sendEncode = (files: EncodeFile[]) => {
   if (files.length) receiver?.({ files });
 };

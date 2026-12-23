@@ -1,11 +1,15 @@
-//! encodes.json รายการไฟล์ที่แปลงเสร็จและตรวจผ่านแล้ว จดทันทีที่เสร็จ (BUGS ข้อ 1069) · ชั้นไฟล์ที่แปลง (ชั้น 1.5) อ่านไฟล์นี้
+//! encodes.json รายการไฟล์ที่แปลงเสร็จและตรวจผ่านแล้ว จดทันทีที่เสร็จ (BUGS ข้อ 1069) · ชั้นไฟล์ที่แปลง (shelf/ BUGS ข้อ 1105) อ่านและแก้ไฟล์นี้
 //! ไฟล์เสียแล้วไม่ถือว่าว่าง ไม่เขียนทับ (javmeta/jsonfile.rs)
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
 use super::queue::EncodeItem;
+use super::shelf::changes::{self, Change};
+use super::shelf::facts::Facts;
+use super::shelf::key;
 use super::spec::{Borders, Burn, EncodeResult, EncodeSpec, TrackPick, Zone};
 use crate::app::javmeta::jsonfile;
 use crate::app::lock::LockExt;
@@ -37,23 +41,72 @@ pub struct Encoded {
     /// แปลงเรื่องนี้ครั้งที่เท่าไหร่ นับจาก 1
     pub times: u32,
     pub on_shelf: bool,
+    /// ต้นฉบับลงถังขยะแล้วจากหน้า encode
+    pub trashed: bool,
+    /// ข้อมูลของต้นฉบับกับไฟล์ที่ได้ · รายการก่อนชั้น 1.5 ยังไม่มี อ่านครั้งแรกที่เปิดแผง
+    pub before: Option<Facts>,
+    pub after: Option<Facts>,
+    /// ค่าที่ต่างจากชุดตอนแปลง ไม่มีคือหาชุดที่มาไม่เจอ
+    pub changed: Option<Vec<Change>>,
+    /// คะแนนภาพที่วัดไว้
+    pub score: Option<Score>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Score {
+    /// วิธีวัด เช่น vmaf
+    pub kind: String,
+    pub value: f64,
 }
 
 impl Encoded {
     /// เรื่องเดียวกัน ย้ายหรือเปลี่ยนชื่อไฟล์แล้วเลขเรื่องบนชั้นยังเดิม
     fn same_movie(&self, item: &EncodeItem) -> bool {
-        (self.movie.is_some() && self.movie == item.movie)
-            || self.src.to_lowercase() == item.job.src.to_lowercase()
+        (self.movie.is_some() && self.movie == item.movie) || same_path(&self.src, &item.job.src)
     }
 }
 
-/// อ่าน เติม แล้วเขียนทั้งไฟล์ เรื่องที่เสร็จพร้อมกันต้องทำทีละเรื่อง ไม่งั้นเรื่องหนึ่งหาย
+/// อ่าน แก้ แล้วเขียนทั้งไฟล์ เรื่องที่เสร็จพร้อมกันต้องทำทีละเรื่อง ไม่งั้นเรื่องหนึ่งหาย
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
-pub fn add(file: &Path, item: &EncodeItem, made: &EncodeResult, at: i64) -> Result<(), String> {
+pub fn all(file: &Path) -> Result<Vec<Encoded>, String> {
+    let mut all: Vec<Encoded> = jsonfile::load(file)?.data;
+    split_ids(&mut all);
+    Ok(all)
+}
+
+/// แก้รายการ · อ่านหรือเขียนไม่ได้ ไฟล์คงเดิม
+pub fn change<T>(file: &Path, edit: impl FnOnce(&mut Vec<Encoded>) -> T) -> Result<T, String> {
     let _turn = ONE_AT_A_TIME.lock_or_recover();
+    let mut made = None;
     jsonfile::update::<Vec<Encoded>>(file, |all| {
-        let before = all.iter().filter(|e| e.same_movie(item)).count();
+        split_ids(all);
+        made = Some(edit(all));
+        split_ids(all);
+    })?;
+    made.ok_or_else(|| "แก้รายการไฟล์ที่แปลงไม่ได้".into())
+}
+
+/// สั่งทำเรื่องเดิมใหม่ในคิวได้เลขเดิม รายการจึงซ้ำเลขกันได้ · ไม่แยกแล้วสั่งลบหนึ่งไฟล์โดนสองไฟล์
+fn split_ids(all: &mut [Encoded]) {
+    let mut seen = HashSet::new();
+    for e in all {
+        let first = e.id.clone();
+        let mut names = (2..).map(|n| format!("{first}-{n}"));
+        while !seen.insert(e.id.clone()) {
+            e.id = names.next().unwrap_or_default();
+        }
+    }
+}
+
+pub fn add(file: &Path, item: &EncodeItem, made: &EncodeResult, at: i64) -> Result<(), String> {
+    let mine = file.with_file_name("encode-presets.json");
+    let changed = changes::from_preset(&item.preset, &item.preset_name, &item.job.spec, &mine);
+    change(file, |all| {
+        // เอารายการเก่าออกได้ นับจำนวนที่เหลือจะได้เลขซ้ำ จึงต่อจากเลขมากสุด
+        let same = all.iter().filter(|e| e.same_movie(item));
+        let last = same.map(|e| e.times).max().unwrap_or(0);
         all.push(Encoded {
             id: item.id.clone(),
             src: item.job.src.clone(),
@@ -72,10 +125,67 @@ pub fn add(file: &Path, item: &EncodeItem, made: &EncodeResult, at: i64) -> Resu
             preset_name: item.preset_name.clone(),
             result: made.clone(),
             at,
-            times: u32::try_from(before + 1).unwrap_or(u32::MAX),
-            on_shelf: false,
+            times: last.saturating_add(1),
+            before: item.source.as_ref().and_then(Facts::of),
+            changed,
+            ..Encoded::default()
         });
     })
+}
+
+/// ส่งต้นฉบับลงถังขยะแล้ว ทุกรายการที่แปลงจากไฟล์นี้รู้
+pub fn source_trashed(file: &Path, src: &str) -> Result<(), String> {
+    change(file, |all| {
+        for e in all.iter_mut().filter(|e| same_path(&e.src, src)) {
+            e.trashed = true;
+        }
+    })
+}
+
+/// เปลี่ยนชื่อหรือย้ายไฟล์จากในโปรแกรม รายการตามไปที่ใหม่ ไม่งั้นขึ้นว่าหาไฟล์ไม่เจอและหลุดจากชั้น · คู่ละ (ที่เดิม ที่ใหม่) ตามลำดับที่ทำ
+/// คืนว่ามีรายการไหนตามไปไหม ไม่มีไม่เขียนไฟล์
+pub fn moved(file: &Path, pairs: &[(String, String)]) -> Result<bool, String> {
+    let places = |e: &Encoded| [key(&e.path), key(&e.src)];
+    let ours = |all: &[Encoded]| {
+        let from: HashSet<String> = pairs.iter().map(|(from, _)| key(from)).collect();
+        all.iter()
+            .flat_map(places)
+            .any(|place| from.contains(&place))
+    };
+    if pairs.is_empty() || !ours(&all(file)?) {
+        return Ok(false);
+    }
+    change(file, |all| {
+        for (from, to) in pairs {
+            for path in all.iter_mut().flat_map(|e| [&mut e.path, &mut e.src]) {
+                if same_path(path, from) {
+                    path.clone_from(to);
+                }
+            }
+        }
+    })?;
+    Ok(true)
+}
+
+/// โปรแกรมแก้ไฟล์ที่แปลงเอง เช่นใส่โปสเตอร์ ขนาดใหม่เป็นขนาดของไฟล์นี้ ไม่งั้นด่านก่อนลบเห็นเป็นคนละไฟล์
+pub fn edited(file: &Path, path: &str, size: u64) -> Result<bool, String> {
+    let stale = |e: &Encoded| same_path(&e.path, path) && e.result.size != size;
+    if !all(file)?.iter().any(stale) {
+        return Ok(false);
+    }
+    change(file, |all| {
+        for e in all.iter_mut().filter(|e| stale(e)) {
+            e.result.size = size;
+            if let Some(after) = &mut e.after {
+                after.size = size;
+            }
+        }
+    })?;
+    Ok(true)
+}
+
+fn same_path(a: &str, b: &str) -> bool {
+    key(a) == key(b)
 }
 
 #[cfg(test)]

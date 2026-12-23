@@ -44,6 +44,17 @@ fn a_finished_film_can_be_trashed_once() {
     assert_eq!(b.world.trashed.lock().unwrap().len(), 1);
 }
 
+/// ชั้นไฟล์ที่แปลงบอกได้ว่าต้นฉบับอยู่ในถังขยะ ไม่ใช่หายไปเฉย ๆ (BUGS ข้อ 1105)
+#[test]
+fn the_shelf_learns_the_source_went_to_the_bin() {
+    let (b, id, ..) = finished("venc-t-shelf");
+    let (item, file) = (b.item(&id), b.queue.history());
+    history::add(&file, &item, item.result.as_ref().unwrap(), 1).unwrap();
+    b.queue.trash_source(&id).unwrap();
+    assert!(history::all(&file).unwrap()[0].trashed);
+    assert_eq!(b.world.listed.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
 /// ทุกด่าน พังทีละข้อ ต้นฉบับต้องอยู่ที่เดิมทุกครั้งพร้อมเหตุผลของข้อนั้น
 #[test]
 fn every_gate_keeps_the_source() {

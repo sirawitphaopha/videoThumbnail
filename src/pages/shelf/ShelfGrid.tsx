@@ -107,7 +107,7 @@ export function ShelfGrid(p: GridProps) {
               {...shared}
             />
           ) : (
-            <SkelBook key={"skel" + j} size={p.size} i={j} />
+            <SkelBook key={"skel" + j} size={p.size} i={j} w={bw} />
           )
         }
       />

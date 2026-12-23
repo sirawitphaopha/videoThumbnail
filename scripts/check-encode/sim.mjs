@@ -1,8 +1,9 @@
-// Rust จำลองของหน้า encode ครบทุกคำสั่งในข้อตกลง 1.2 1.3 กับ 1.4 คิวเดินได้จริง (BUGS ข้อ 1069 1074 1075) · ใช้คู่กับ docs/mockups/theme-live-app.html
+// Rust จำลองของหน้า encode ครบทุกคำสั่งในข้อตกลง 1.2 ถึง 1.5 คิวเดินได้จริง (BUGS ข้อ 1069 1074 1075 1105) · ใช้คู่กับ docs/mockups/theme-live-app.html
 //   import { encodeSim, openEncode } from "./check-encode/sim.mjs";
 //   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 //   await openEncode(page, { seed: [{ file: "main" }, { file: "hdr10", state: "done" }] });
 // ลองเร็ว ๆ แบบถ่ายภาพ node scripts/check-encode/sim.mjs [--shot=ไฟล์.png] [--dark] [--seed=main,hdr10:done,broken:fail] [--w=2560] [--h=1440]
+//   ชั้นไฟล์ที่แปลง --shelf หรือ --shelf=adult · พันรายการ --many=1000
 // สั่งจากหน้าเว็บทาง window.__enc
 //   queue คิวตอนนี้ · calls คำสั่งทั้งหมดที่หน้าจอส่ง [{ cmd, args, ok }] · files รายชื่อไฟล์เทส files.main.path
 //   hold = 40 ค้างทุกเรื่องที่ทำอยู่ไว้ที่ 40% · hold = null เดินต่อ · steps กี่จังหวะจบหนึ่งเรื่อง tick มิลลิวินาทีต่อจังหวะ
@@ -10,6 +11,7 @@
 //   load([{ file: "main" }]) วางคิวใหม่ทั้งก้อนโดยไม่โหลดหน้า
 //   shots ทุกครั้งที่ขอภาพตัวอย่าง [{ id, at, job, state, answer }] · previewWaits = [800, 50] หน่วงคำตอบทีละครั้ง · previewLate = true ตัวเก่ายกเลิกไม่ทัน · previewFail = "เหตุผล"
 //   gpus ผลลองการ์ดจอ [{ id, ok, card, why }] gpuTries ลองไปกี่ครั้ง · partsWaits = [800, 50] หน่วงคำสั่งจริงทีละครั้ง · fails = { venc_parse: "เหตุผล" } ทำคำสั่งของชั้น 1.4 ให้ล้ม
+//   shelfList() ไฟล์ที่แปลงทั้งสองหน้า · shelfLoad(shelfMany(1000)) วางพันรายการ · shelfLoad(shelfKinds()) กลับไปครบทุกแบบ (sim-shelf.mjs) · shelfBroken = "เหตุผล" อ่าน encodes.json ไม่ได้
 //   โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม คิว ชุดของฉัน และค่าตั้งยังอยู่ · เรื่องที่ค้าง work กลับเป็น wait
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -26,6 +28,8 @@ import { simQueue } from "./sim-queue.mjs";
 import { simRest } from "./sim-rest.mjs";
 import { simSeed } from "./sim-seed.mjs";
 import { simShape } from "./sim-shape.mjs";
+import { simShelf } from "./sim-shelf.mjs";
+import { simShelfItems } from "./sim-shelf-items.mjs";
 import { encodeTable } from "./table.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -109,6 +113,21 @@ const DEFAULTS = {
   partsMs: 15,
   partsWaits: [],
   fails: {},
+  /** ไฟล์ที่แปลงแล้ว null คือครบทุกแบบ (sim-shelf-items.mjs shelfKinds) · อ่านรายการ อ่านรายละเอียด อ่านชั้นหนังใหม่ นานเท่าไหร่ */
+  shelf: null,
+  shelfBroken: null,
+  shelfMs: 20,
+  /** ค้างรายการไว้จนกว่าจะเป็นเท็จ ใช้ดูหน้าตอนกำลังโหลด */
+  shelfHold: false,
+  moreMs: 30,
+  moreWaits: [],
+  /** ไดรฟ์ที่หลับอยู่ตอบกลับหลังเปิดนานเท่านี้ · เรื่องที่ให้ปฏิเสธทุกคำสั่ง { เลขรายการ: เหตุผล } */
+  wakeMs: 600_000,
+  shelfRefuse: {},
+  scanMs: 80,
+  /** ปกเต็มที่เก็บไว้ left ยังไม่ได้เก็บอีกกี่เรื่อง · unused ที่ไม่มีใครใช้แล้ว */
+  coversFull: { dir: "D:\\Medikammer\\covers-full", count: 412, bytes: 486_300_000, left: 37, on: true, trouble: null },
+  coversUnused: { count: 25, bytes: 30_100_000 },
   tick: 30,
   steps: 25,
   hold: null,
@@ -172,6 +191,8 @@ export async function encodeSim(page, options = {}) {
     simDraw,
     simPreview,
     simAdv,
+    simShelfItems,
+    simShelf,
   ]
     .map(String)
     .join(",\n");
@@ -187,12 +208,27 @@ export async function openEncode(page, options = {}) {
   await enterEncode(page);
 }
 export async function enterEncode(page) {
+  await still(page);
+  await page.click('[data-nav="encode"]');
+  await page.waitForSelector("[data-encodepage]", { state: "visible" });
+}
+/** เปิดโปรแกรมจำลองแล้วกดเข้าชั้นไฟล์ที่แปลง ทั่วไปหรือผู้ใหญ่ */
+export async function openShelf(page, { adult = false, ...options } = {}) {
+  await encodeSim(page, options);
+  await page.goto(options.url ?? APP);
+  await enterShelf(page, adult);
+}
+export async function enterShelf(page, adult = false) {
+  await still(page);
+  await page.click(`[data-nav="${adult ? "encadult" : "encshelf"}"]`);
+  await page.waitForSelector(`[data-encshelf="${adult ? "adult" : "normal"}"]`, { state: "visible" });
+}
+/** รอเมนูขึ้นแล้วปิดการเคลื่อนไหว ไม่งั้นวัดตอนของยังเลื่อนไม่ถึงที่ */
+async function still(page) {
   await page.waitForSelector("[data-navlist] .nav");
   await page.addStyleTag({
     content: "*, *::before, *::after { transition: none !important; animation-duration: 0s !important; }",
   });
-  await page.click('[data-nav="encode"]');
-  await page.waitForSelector("[data-encodepage]", { state: "visible" });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -209,11 +245,27 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await openEncode(page, { seed, hold: 40, tone: process.argv.includes("--dark") ? "night" : null });
+  const tone = process.argv.includes("--dark") ? "night" : null,
+    adult = option("shelf") === "adult",
+    shelf = adult || process.argv.includes("--shelf"),
+    many = Number(option("many", 0));
+  if (shelf) await openShelf(page, { adult, tone });
+  else await openEncode(page, { seed, hold: 40, tone });
+  if (many)
+    await page.evaluate(([n, adult]) => window.__enc.shelfLoad(window.__enc.shelfMany(n, adult)), [many, adult]);
   await page.waitForTimeout(800);
-  const out = option("shot", "test-media/ผลเทส/encode-คืนนี้/ภาพ-1.2/ลอง.png");
+  const out = option("shot", `test-media/ผลเทส/encode-คืนนี้/${shelf ? "ภาพ-1.5" : "ภาพ-1.2"}/ลอง.png`);
   await page.screenshot({ path: out });
-  const state = await page.evaluate(() => window.__enc.queue.items.map((i) => `${i.title} · ${i.state}`));
+  const state = await page.evaluate(
+    (shelf) =>
+      shelf
+        ? window.__enc
+            .shelfList()
+            .slice(0, 40)
+            .map((x) => `${x.id} · ${x.title.slice(0, 40)}`)
+        : window.__enc.queue.items.map((i) => `${i.title} · ${i.state}`),
+    shelf,
+  );
   console.log(state.join("\n"), `\nภาพ ${out}`, errors.length ? `\nหน้าล้ม ${errors.join(" | ")}` : "");
   await browser.close();
 }

@@ -2,6 +2,7 @@
 //! แยกจาก library/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
 use crate::app::lock::LockExt;
+use crate::app::tools::timed_out;
 
 /// ไฟล์ที่เจอในโฟลเดอร์
 #[derive(Debug, Clone)]
@@ -10,6 +11,16 @@ pub(crate) struct Found {
     pub(crate) root: String,
     pub(crate) size: u64,
     pub(crate) mtime: i64,
+    /// ไฟล์ที่แปลงเองแล้วกดขึ้นชั้น (encoded.rs)
+    pub(crate) tag: Option<EncodeTag>,
+}
+
+/// เวลาแก้ไขไฟล์เป็นวินาทีนับจาก 1970
+pub(super) fn mtime_of(md: &fs::Metadata) -> i64 {
+    md.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs() as i64)
 }
 
 pub(crate) fn is_skipped_dir(name: &str) -> bool {
@@ -47,16 +58,12 @@ fn walk(dir: &Path, root: &str, skip: &[PathBuf], out: &mut Vec<Found>) {
                 continue;
             }
             let Ok(md) = e.metadata() else { continue };
-            let mtime = md
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_secs() as i64);
             out.push(Found {
                 path: p,
                 root: root.to_string(),
                 size: md.len(),
-                mtime,
+                mtime: mtime_of(&md),
+                tag: None,
             });
         }
     }
@@ -82,6 +89,7 @@ pub struct ScanEnv<'a> {
     pub folders: &'a [String],
     pub originals: &'a str,
     pub workers: usize,
+    pub encodes: &'a Encodes,
 }
 
 pub struct ScanResult {
@@ -100,14 +108,14 @@ fn stem_key(p: &str) -> String {
 }
 
 /// ไฟล์ไม่เปลี่ยนตั้งแต่อ่านครั้งก่อน ไม่ต้องเรียกเครื่องมืออ่านใหม่
-/// ปกที่ทำภาพเล็กไม่ได้ (cover_error) ไม่นับว่าต้องอ่านใหม่ อ่านใหม่เฉพาะเมื่อไฟล์เปลี่ยน
+/// ปกที่ทำภาพเล็กไม่ได้ (cover_error) ไม่นับว่าต้องอ่านใหม่ อ่านใหม่เฉพาะเมื่อไฟล์เปลี่ยน · เว้นที่ดึงไม่ทันเวลา รอบหน้าลองใหม่ (BUGS ข้อ 1109)
 /// (AUDIT ข้อ 47 · เดิมเก็บปัญหาปกในช่อง error แล้วนับเป็นต้องอ่านใหม่ทุกรอบ เรียก ffprobe mkvextract ffmpeg ซ้ำทุกครั้ง)
 pub(crate) fn unchanged(m: &Movie, size: u64, mtime: i64) -> bool {
     m.size == size
         && m.mtime == mtime
         && m.error.is_none()
         && (!m.has_cover
-            || m.cover_error.is_some()
+            || m.cover_error.as_deref().is_some_and(|e| !timed_out(e))
             || m.thumb.as_deref().is_some_and(probe::thumb_is_current))
         && m.thumb2.as_deref().is_none_or(probe::thumb_is_current)
 }
@@ -151,6 +159,7 @@ pub fn scan_core(
     on_movie: &(dyn Fn(&Movie, usize, usize) + Sync),
 ) -> ScanResult {
     let (found, mut folders) = walk_roots(env);
+    let found = env.encodes.sort(found, &existing);
     let missing_roots: HashSet<&str> = folders
         .iter()
         .filter(|f| !f.ok)
@@ -192,6 +201,7 @@ pub fn scan_core(
                 m.ext = ext;
                 m.year = probe::year_of(&name);
                 m.missing = false;
+                m.encode.clone_from(&f.tag);
                 keep.push(m);
             }
             old => todo.push_back((f, fid, old)),
@@ -252,7 +262,9 @@ pub fn scan_core(
         if present.contains(&m.id) {
             continue;
         }
-        if wanted_roots.contains(m.root.as_str()) && missing_roots.contains(m.root.as_str()) {
+        if (wanted_roots.contains(m.root.as_str()) && missing_roots.contains(m.root.as_str()))
+            || env.encodes.waits_for(&m)
+        {
             // ไดรฟ์ถอดออก · ยังอยู่บนชั้นแบบจาง
             movies.push(Movie { missing: true, ..m });
         } else {
@@ -348,6 +360,7 @@ pub(crate) fn read_one(env: &ScanEnv, f: &Found, fid: &str, old: Option<Movie>) 
     m.size = f.size;
     m.mtime = f.mtime;
     m.missing = false;
+    m.encode.clone_from(&f.tag);
     if changed && m.status != "unchecked" {
         m.status = "changed".into();
     }

@@ -10,7 +10,7 @@ const S = (tab, group, text) =>
       return { name, tab, group, what, tip };
     });
 
-export const ROWS = [
+const MAIN_ROWS = [
   ...S(
     "main",
     "ชุดค่าและมาตรฐาน",
@@ -36,6 +36,8 @@ export const ROWS = [
   qp_p | QP ของเฟรม P | ควรน้อยกว่า B
   qp_b | QP ของเฟรม B |`,
   ),
+];
+const FRAME_ROWS = [
   ...S(
     "frame",
     "เฟรมหลัก",
@@ -106,6 +108,8 @@ export const ROWS = [
   tile_cols | แบ่งภาพเป็นกี่คอลัมน์ | 0 อัตโนมัติ
   align | ขนาดภาพของ AV1 ต้องลงตัวแบบไหน | none รับทุกขนาด การ์ดรุ่นเก่ารับเฉพาะ 64x16`,
   ),
+];
+const RATE_ROWS = [
   ...S(
     "rate",
     "วิธีคุมบิตเรต",
@@ -169,6 +173,8 @@ export const ROWS = [
   pa_caq_strength | ความแรงของ caq | ใช้ medium
   pa_taq_mode | กระจาย QP ข้ามเฟรมจากการวิเคราะห์ล่วงหน้า | ใช้ 1 หรือ 2 เมื่อเก็บไฟล์`,
   ),
+];
+const ANALYSIS_ROWS = [
   ...S(
     "analysis",
     "วิเคราะห์ภาพล่วงหน้า",
@@ -193,6 +199,8 @@ export const ROWS = [
   trellis | ปรับการปัดค่าของ H.264 | เปิดบีบดีขึ้น
   transform_skip | ข้ามการแปลงของ H.265 | ช่วยภาพหน้าจอ`,
   ),
+];
+const MISC_ROWS = [
   ...S(
     "misc",
     "โครงสตรีม",
@@ -240,6 +248,8 @@ export const ROWS = [
   load_plugins | ส่วนเสริมของ Intel รุ่นเก่า |`,
   ),
 ];
+
+export const ROWS = [...MAIN_ROWS, ...FRAME_ROWS, ...RATE_ROWS, ...ANALYSIS_ROWS, ...MISC_ROWS];
 
 const RATE = "โปรแกรมตั้งให้จากวิธีคุมคุณภาพในแท็บ Main",
   BITS = "โปรแกรมตั้งให้จากบิตและสี";

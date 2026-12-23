@@ -12,4 +12,9 @@ export const javSlot = (orient: "tall" | "wide") => (orient === "wide" ? ADULT_W
 export const fitInSlot = (a: number | null | undefined, slot: number) => !!a && Math.abs(a / slot - 1) > 0.015;
 
 /** สัดส่วนปกตั้งในแผงขวากับตาราง ที่นั่นไม่ต้องเรียงคอลัมน์ คลังผู้ใหญ่จึงใช้สัดส่วนรูปจริง */
-export const artRatio = (a: number | null | undefined, adult?: boolean) => (!adult ? 2 / 3 : fitInSlot(a, ADULT_COVER) ? Math.min(1, Math.max(0.5, a!)) : ADULT_COVER);
+export const artRatio = (a: number | null | undefined, adult?: boolean) =>
+  !adult ? 2 / 3 : fitInSlot(a, ADULT_COVER) ? Math.min(1, Math.max(0.5, a!)) : ADULT_COVER;
+
+/** ช่องปกของชั้นไฟล์ที่แปลง แยกตามคลัง ทุกใบเท่ากัน คอลัมน์จึงตรงทุกแถว (BUGS ข้อ 1105) */
+export const encodedSlot = (adult: boolean, orient: "tall" | "wide") =>
+  adult ? javSlot(orient) : orient === "wide" ? 16 / 9 : artRatio(null);

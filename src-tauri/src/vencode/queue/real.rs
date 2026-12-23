@@ -18,7 +18,7 @@ use crate::vencode::look::EncodeLook;
 use crate::vencode::size::{self, Estimate};
 use crate::vencode::source::{self, SourceInfo};
 use crate::vencode::spec::{EncodeJob, EncodeResult};
-use crate::vencode::{EncodeSet, power, run};
+use crate::vencode::{EncodeSet, power, run, shelf};
 
 pub struct Real(pub AppHandle);
 
@@ -76,12 +76,17 @@ impl Host for Real {
         Box::new((self.jobs().start(), power::stay_awake()))
     }
     fn trash(&self, file: &Path) -> Result<(), String> {
+        shelf::keep_covers(&self.0, &[&file.to_string_lossy()]);
         crate::app::trash::to_trash(file)
     }
     fn changed(&self, queue: &EncodeQueue) {
         let _ = self.0.emit("venc-queue", queue);
     }
     fn item_done(&self, item: &EncodeItem, left: usize) {
+        if let Some(made) = &item.result {
+            let (app, src, new) = (self.0.clone(), item.job.src.clone(), made.path.clone());
+            std::thread::spawn(move || shelf::keep_covers(&app, &[&src, &new]));
+        }
         let Some((title, body)) = notice::words(item, left) else {
             return;
         };
@@ -95,6 +100,9 @@ impl Host for Real {
         if let Err(why) = shown {
             actlog::note("แจ้งเตือนของ Windows ไม่ขึ้น", &why.to_string());
         }
+    }
+    fn listed(&self) {
+        shelf::changed(&self.0);
     }
     fn finished(&self, end: Finished) {
         let _ = self.0.emit("venc-finished", end);

@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import type { Page } from "../components/Sidebar";
 import type { CompareReq } from "../pages/compare/ComparePage";
 import type { SceneReq } from "../pages/scene/ScenePage";
-import { receiveEncode, type EncodeReq } from "./encodeBus";
+import { receiveEncode, receiveEncoded, type EncodedReq, type EncodeReq } from "./encodeBus";
 
 export function useMakeNav(send: (p: Page) => void) {
   const [encodeReq, setEncodeReq] = useState<EncodeReq | null>(null);
+  /** รายการที่ให้เปิดในชั้นไฟล์ที่แปลง มาจากแผงรายละเอียดของชั้นวาง */
+  const [madeReq, setMadeReq] = useState<EncodedReq | null>(null);
   const [sceneReq, setSceneReq] = useState<SceneReq | null>(null);
   const [compareReq, setCompareReq] = useState<CompareReq | null>(null);
   // เมนูคลิกขวาของชั้นวาง คลังผู้ใหญ่ และหน้าฉาก ส่งมาทาง encodeBus.ts
@@ -18,9 +20,19 @@ export function useMakeNav(send: (p: Page) => void) {
       }),
     [send],
   );
+  useEffect(
+    () =>
+      receiveEncoded((r) => {
+        setMadeReq(r);
+        send(r.adult ? "encadult" : "encshelf");
+      }),
+    [send],
+  );
   return {
     encodeReq,
     encodeDone: () => setEncodeReq(null),
+    madeReq,
+    madeDone: () => setMadeReq(null),
     sceneReq,
     sceneDone: () => setSceneReq(null),
     openScene: (r: SceneReq) => {

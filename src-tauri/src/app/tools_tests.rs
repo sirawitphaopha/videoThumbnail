@@ -198,6 +198,7 @@ fn timeout_kills_a_hung_tool() {
     );
     let e = r.expect_err("ต้องหมดเวลา");
     assert!(e.contains("ไม่ตอบภายใน 2 วินาที"), "{e}");
+    assert!(timed_out(&e) && !timed_out("Invalid data found when processing input"));
 }
 
 /// เครื่องมือทุกตัวต้องอ่านไฟล์ชื่อภาษาไทยได้ และชื่อที่พิมพ์กลับมาต้องไม่เพี้ยน

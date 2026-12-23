@@ -68,7 +68,7 @@ pub fn finish_output(
     notes: &mut Vec<String>,
 ) -> Result<(String, Option<String>), ApplyProblem> {
     let keep_dir = originals_dir(app, src.parent().unwrap_or(Path::new("")));
-    place_output(
+    let done = place_output(
         &keep_dir,
         src,
         target,
@@ -76,7 +76,13 @@ pub fn finish_output(
         (original_mode, verified),
         untouched,
         notes,
-    )
+    )?;
+    // ไฟล์เดิมออกจากที่เดิมแล้ว ไฟล์ใหม่คือเรื่องนั้นต่อ (BUGS ข้อ 1105)
+    if done.0 != "none" {
+        let text = |p: &Path| p.to_string_lossy().to_string();
+        crate::vencode::shelf::followed(app, &[(text(src), text(target))]);
+    }
+    Ok(done)
 }
 
 /// ขั้นจริงของ finish_output · keep_dir โฟลเดอร์ไฟล์เดิม ผู้เรียกถามจากค่าตั้งมาให้ เทสลองกับไฟล์จริงได้ (BUGS ข้อ 840.5)

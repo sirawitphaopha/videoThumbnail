@@ -19,6 +19,7 @@ import { LinkTools } from "./DetailLinkTools";
 import { DetailName, FileFacts, useDetailRename } from "./DetailName";
 import { PairCard } from "./DetailPairs";
 import { StatusCard } from "./DetailStatus";
+import { EncodeLine } from "./EncodeMark";
 import { JavDetailCard } from "./JavParts";
 import { coverMerge, useLinkFound } from "./useLinkCard";
 
@@ -150,6 +151,7 @@ function DetailBody(p: DetailProps) {
         />
       )}
       <DetailName m={m} rn={rn} />
+      <EncodeLine m={m} />
       {/* คลังหนังผู้ใหญ่ การ์ดข้อมูลเรื่องขึ้นก่อนข้อมูลไฟล์ ไม่ต้องเลื่อนผ่านขนาดไฟล์กับแทร็กก่อน (BUGS ข้อ 583.6 แคลร์ลองใช้จริงแล้วการ์ดอยู่ล่างสุดของแผง) */}
       {p.adult && (
         <JavDetailCard

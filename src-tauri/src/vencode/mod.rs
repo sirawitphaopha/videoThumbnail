@@ -7,6 +7,7 @@
 //! ปรับภาพ (BUGS ข้อ 1074) look/ หาขอบดำกับภาพสลับเส้น filters/ กราฟตัวกรอง setup.rs วัดเวลากับเตรียมของ burn.rs script.rs ซับที่ฝัง preview.rs ภาพก่อนกับหลัง
 //! ตั้งค่าละเอียด (BUGS ข้อ 1075) advanced.rs คำสั่งของหน้าต่าง fields.rs ช่องทุกช่อง pieces.rs คำสั่งที่รู้ว่าแต่ละตัวมาจากช่องไหน rate.rs คุมคุณภาพ parse/ อ่านคำสั่งของคนอื่น gpu.rs ลองการ์ดจอ
 //! zones.rs ช่วงเวลาเป็นเฟรม devices.rs levels.rs เครื่องเล่นปลายทางกับระดับที่ภาพต้องใช้ problems_*.rs ข้อที่ขัดกันแยกตามเรื่อง card_turn.rs การ์ดที่ทำได้ทีละงาน
+//! ชั้นไฟล์ที่แปลงแล้วอยู่ shelf/ (BUGS ข้อ 1105) อ่านรายการจาก history.rs
 //! คิวของหน้า encode อยู่ queue/ · mine.rs ชุดที่ผู้ใช้บันทึก history.rs รายการไฟล์ที่แปลงแล้ว power.rs กันหลับกับปิดเครื่อง slots.rs เลขงานที่กำลังทำ (BUGS ข้อ 1069)
 //! ตอนทำ run.rs เดินทีละขั้น video_stage.rs เข้ารหัสภาพ rest.rs sound.rs args.rs mux.rs mux_mkv.rs verify.rs · proc.rs เรียกเครื่องมือ scratch.rs โฟลเดอร์ชั่วคราว meter.rs ความคืบหน้า why.rs เหตุที่ล้ม
 use std::path::Path;
@@ -57,6 +58,7 @@ pub mod run;
 mod scratch;
 mod script;
 mod setup;
+pub mod shelf;
 pub mod size;
 mod slots;
 mod sound;

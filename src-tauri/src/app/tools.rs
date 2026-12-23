@@ -99,6 +99,13 @@ where
     tool_command(dir, name, args).output()
 }
 
+const NO_ANSWER: &str = "ไม่ตอบภายใน";
+
+/// ข้อผิดพลาดนี้คือเครื่องมือไม่ตอบในเวลา เครื่องทำงานหนักหรือไดรฟ์หลับอยู่ ลองใหม่ได้ ไม่ใช่ไฟล์เสีย (BUGS ข้อ 1109)
+pub fn timed_out(why: &str) -> bool {
+    why.contains(NO_ANSWER)
+}
+
 /// รันเครื่องมือแล้วรอไม่เกิน `timeout` · เกินเวลาตัดทิ้ง ไม่ให้หน้าจอค้าง "กำลังเช็ก…" ตลอดไป
 /// (เช่นไฟล์อยู่บนไดรฟ์ USB หรือเครือข่ายที่หลุด) · อ่านท่อผลทั้งสองพร้อมกัน ท่อเต็มแล้วเครื่องมือจะไม่ค้าง
 pub fn run_tool_timeout<I, S>(
@@ -153,7 +160,7 @@ pub fn run_command_timeout(
             None if start.elapsed() > timeout => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("{name} ไม่ตอบภายใน {} วินาที", timeout.as_secs()));
+                return Err(format!("{name} {NO_ANSWER} {} วินาที", timeout.as_secs()));
             }
             None => std::thread::sleep(Duration::from_millis(30)),
         }

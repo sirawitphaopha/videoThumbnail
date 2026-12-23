@@ -59,7 +59,7 @@
       "id": "encode",
       "name": "encode ฉาก และเทียบเฟรม",
       "files": ["src/pages/(encode|scene|compare)/", "src/components/(AppMakePages|sidebar/|codec/|CodecPanel)", "src/lib/(pageReady|useMakeNav|encodeBus|encode/)", "src/lib/api/(vencode|scene)", "src/styles/(encode|scene|compare)", "src-tauri/src/(vencode|scene|compare)/"],
-      "checks": ["encode-nav", "encode-nav-live", "encode-data", "encode", "encode-live", "encode-picture", "encode-picture-live", "encode-fields", "encode-adv", "encode-adv-live"]
+      "checks": ["encode-nav", "encode-nav-live", "encode-tag", "encode-data", "encode", "encode-live", "encode-picture", "encode-picture-live", "encode-fields", "encode-adv", "encode-adv-live", "encode-shelf", "encode-shelf-live"]
     },
     {
       "id": "mediainfo",

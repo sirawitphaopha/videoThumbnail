@@ -4,6 +4,7 @@ import { IcCoverL, IcCoverM, IcCoverS, IcTall, IcWide } from "../../components/i
 import { J, Phr, Seg, Switch } from "../../components/ui";
 import { setSkelPreview } from "../../lib/skelPreview";
 import { DEFAULT_TONE, TONES } from "../../lib/tones";
+import FullCoversRow from "../encode/shelf/FullCovers";
 import { IconSetPick } from "./LookPicks";
 import { LongNameRow } from "./rows";
 import SecCard from "./SecCard";
@@ -155,6 +156,7 @@ export default function SetCardsShelf({ pg }: { pg: SetOpen }) {
             <Switch on={skel} onChange={setSkelPreview} label="แสดงโครงจางค้างไว้" />
           </span>
         </div>
+        <FullCoversRow shown={sec === "shelf"} />
       </SecCard>
 
       <SetCardPlayer pg={pg} />

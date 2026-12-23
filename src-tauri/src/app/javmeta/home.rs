@@ -17,12 +17,14 @@ use crate::app::outfile::free_space;
 use crate::app::tools::CREATE_NO_WINDOW;
 
 /// โฟลเดอร์ที่ย้าย นับจาก AppData ของโปรแกรม · ที่ใหม่วางโครงเดียวกัน
-pub(super) const PARTS: [&str; 5] = [
+pub(super) const PARTS: [&str; 6] = [
     "jav_covers",
     "jav_sites",
     "cache\\javmeta\\covers",
     "cache\\javmeta\\latest",
     "cache\\javmeta\\actresses",
+    // ปกขนาดเต็มของทั้งสองคลัง (vencode/shelf/covers)
+    "covers-full",
 ];
 /// โฟลเดอร์ที่สร้างในที่ที่เลือก ไฟล์ของโปรแกรมไม่ปนกับของคนใช้
 pub(super) const FOLDER: &str = "Medikammer";
@@ -197,6 +199,21 @@ pub(super) fn root_now(local: &Path) -> Option<PathBuf> {
         }
         Some(p)
     })
+}
+
+/// โฟลเดอร์ที่เพิ่มมาทีหลัง ตามไปอยู่ที่เดียวกับข้อมูลที่ย้ายไว้แล้ว · มีโฟลเดอร์อยู่แล้วไม่แตะ กดย้ายที่เก็บแล้วค่อยตามไป
+pub(super) fn settle(local: &Path) -> Result<(), String> {
+    let Some(root) = root_now(local) else {
+        return Ok(());
+    };
+    for part in PARTS {
+        let (link, to) = (local.join(part), root.join(part));
+        if fs::symlink_metadata(&link).is_err() {
+            fs::create_dir_all(&to).map_err(|e| why("สร้างโฟลเดอร์", &to, &e))?;
+            make_junction(&link, &to)?;
+        }
+    }
+    Ok(())
 }
 
 /// จำนวนไฟล์กับขนาดรวม · missing คือไดรฟ์ที่เก็บไม่ได้ต่ออยู่

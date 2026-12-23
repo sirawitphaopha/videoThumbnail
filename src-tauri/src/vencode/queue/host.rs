@@ -38,5 +38,7 @@ pub trait Host: Send + Sync + 'static {
     fn changed(&self, queue: &EncodeQueue);
     /// แปลงเสร็จหนึ่งเรื่อง left คือเหลืออีกกี่เรื่อง
     fn item_done(&self, item: &EncodeItem, left: usize);
+    /// รายการไฟล์ที่แปลงแล้วใน encodes.json เปลี่ยน
+    fn listed(&self);
     fn finished(&self, end: Finished);
 }

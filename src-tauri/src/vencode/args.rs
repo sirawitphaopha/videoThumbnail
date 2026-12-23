@@ -339,7 +339,9 @@ impl<'a> VideoJob<'a> {
         let v = &self.src.video;
         let from = self.cut.map_or(v.first, |c| self.src.start + c[0]);
         let until = self.cut.map(|c| self.src.start + c[1]);
-        let at = chapters::key_times(&self.src.chapter_starts, from, until, v.fps);
+        let mut at = chapters::key_times(&self.src.chapter_starts, from, until, v.fps);
+        // ffmpeg ใช้ตัวเลือกนี้ตัวหลังตัวเดียว จุดที่ตั้งเองในช่อง force-key-frames ต้องไปด้วยกัน
+        at.extend(self.spec.video.params.get("force-key-frames").cloned());
         if at.is_empty() {
             vec![]
         } else {

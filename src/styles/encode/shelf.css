@@ -1,0 +1,401 @@
+/* ชั้นไฟล์ที่แปลง แถบบน ใต้ปก ตาราง และแผงรายละเอียด (BUGS ข้อ 1105) · โครงแถบ ปก และแผงใช้ของชั้นวาง (styles/app) */
+/* แถบบน คอลัมน์เดียวกับ .topbar ของชั้นวาง */
+.es-top {
+  padding-top: 10px;
+}
+.es-search {
+  grid-column: span 2;
+  min-width: 0;
+}
+.es-sum {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.es-sum > b {
+  gap: 7px;
+  font-size: 15px;
+  color: var(--txt);
+}
+.es-sum > b > svg {
+  color: var(--accent);
+}
+.es-sum [data-es-saved] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.es-narrow {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.es-found {
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.topbar .es-narrow .dd {
+  width: auto;
+}
+[data-encshelf] .saved {
+  color: var(--ok-ink);
+}
+[data-encshelf] .grew {
+  color: var(--warn-ink);
+}
+
+/* การ์ดหนึ่งใบ โครงกับปกเป็นของชั้นวาง (.book) ข้อความใต้ปกเป็นของหน้านี้ */
+/* ไฟล์ไม่อยู่ จางเฉพาะปก ข้อความกับป้ายยังอ่านชัด */
+.es-card:not([data-here="yes"]) .cover {
+  opacity: 0.45;
+}
+.es-under {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--txt2);
+  cursor: pointer;
+}
+.size-s .es-under {
+  font-size: 11.5px;
+}
+.size-l .es-under {
+  font-size: 13.5px;
+}
+/* ล้นแล้วจางท้าย ไม่ใช้จุดสามจุด (lib/longName.ts) · เว้นซ้ายสองจุดแล้วดึงกลับ หัว ไ ใ โ จะได้ไม่ขาด */
+.es-name,
+.es-line {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  padding-left: 2px;
+  margin-left: -2px;
+}
+.es-name {
+  font-weight: 600;
+  color: var(--txt);
+}
+/* ก้อนวลีเป็นกล่องแล้วตัดท้ายไม่ได้ ชื่อหายไปทั้งก้อน (เหตุผลเดียวกับ .bn1 .nobr) */
+.es-name .nobr {
+  display: inline;
+}
+.es-line {
+  font-size: 0.94em;
+  color: var(--txt3);
+}
+.es-bytes {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.es-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.es-under .es-pills {
+  margin-top: 3px;
+}
+.size-s .encpill {
+  padding: 0 6px 0 5px;
+  gap: 3px;
+  font-size: 11px;
+}
+
+/* ตาราง คอลัมน์ตายตัว ชื่อได้ที่เหลือ */
+.es-table .c-was,
+.es-table .c-size {
+  width: 92px;
+}
+.es-table .c-saved {
+  width: 110px;
+}
+.es-table .c-date {
+  width: 118px;
+}
+.es-table .c-state {
+  width: 152px;
+}
+.es-table .c-th {
+  text-align: center;
+}
+.es-table td {
+  font-variant-numeric: tabular-nums;
+}
+/* ปกในตารางสูงเท่ากันทุกแถว กว้างตามรูปจริง ไม่ตัดขอบ */
+.es-table .lv img.th {
+  width: auto;
+  margin-inline: auto;
+  object-fit: contain;
+}
+.es-table .lv .th.none {
+  margin-inline: auto;
+}
+.es-table tr:not([data-here="yes"], [data-far]) .th {
+  opacity: 0.45;
+}
+@container (max-width: 900px) {
+  .es-table .c-was,
+  .es-table .c-size {
+    width: 78px;
+  }
+  .es-table .c-saved {
+    width: 98px;
+  }
+  .es-table .c-date {
+    width: 94px;
+  }
+  .es-table .c-state {
+    width: 140px;
+  }
+}
+
+/* แผงรายละเอียด กว้างกว่าแผงของชั้นวางเพราะเทียบสองคอลัมน์ */
+.es-detail {
+  --cover-h: 240px;
+  width: 400px;
+}
+.es-detail > * {
+  flex: none;
+}
+.es-detail .dhead > .enc-iconed {
+  gap: 6px;
+}
+.es-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.es-head > h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.es-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.es-sizes > svg {
+  flex: none;
+  color: var(--accent);
+}
+.es-again {
+  font-size: 13px;
+  color: var(--txt2);
+}
+.es-detail .actions > .es-wide {
+  grid-column: 1 / -1;
+}
+.es-detail .actions > .es-bad {
+  color: var(--bad-ink);
+}
+.es-detail .actions > .es-bad:hover {
+  background-color: var(--bad-soft);
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--win));
+  color: var(--bad-ink);
+}
+.es-detail .enc-secs {
+  border-top: 1px solid var(--line);
+}
+.es-facts dd,
+.es-out dd {
+  font-variant-numeric: tabular-nums;
+}
+/* แผงแคบกว่าหน้าตั้งค่าของ encode ของเดิมกับของใหม่ได้ที่เท่ากัน */
+.es-facts > .enc-outrow {
+  grid-template-columns: 90px minmax(0, 1fr);
+}
+.es-facts .enc-old {
+  flex-basis: 46%;
+}
+/* ค่าเท่าเดิมไม่ต้องเด่น ตาหาแถวที่เปลี่ยนเจอทันที */
+.es-facts [data-same] dd > b {
+  font-weight: 400;
+  color: var(--txt2);
+}
+/* หลายแทร็กข้อความยาว ขึ้นบรรทัดใหม่แทนโดนตัด */
+.es-facts [data-es-row="audio"] :is(.enc-old, b) {
+  white-space: normal;
+  line-height: 1.45;
+}
+.es-facts [data-es-row="audio"] {
+  padding: 3px 0;
+}
+.es-out dd {
+  color: var(--txt);
+}
+.es-out dd > b {
+  flex: none;
+}
+.es-preset {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.es-preset > svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--accent);
+}
+.es-preset > span {
+  min-width: 0;
+}
+.es-preset :is(b, .small) {
+  display: block;
+  text-align: left;
+}
+.es-used {
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.es-used > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--win2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.es-used-k {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--txt);
+}
+.es-used-k code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.es-used-v {
+  text-align: right;
+}
+.es-used-v b {
+  color: var(--accent-ink);
+}
+.es-was {
+  color: var(--txt3);
+}
+.es-used-what {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.es-cmd {
+  height: 132px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--win2);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--txt2);
+}
+.es-cmd:focus-visible {
+  outline: 2px solid var(--accent-d);
+  outline-offset: 1px;
+}
+/* คำสั่งเป็นโค้ด กระจายแบบไทยแล้วอ่านผิด */
+.es-cmd > p {
+  margin: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.es-cmd > p + p,
+.es-cmd > div + div {
+  margin-top: 8px;
+}
+.es-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.es-file {
+  font-size: 13px;
+}
+.es-filenote {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--warn-ink);
+}
+
+/* สภาพที่ไม่มีรายการให้แสดง */
+.es-empty {
+  min-height: 100%;
+  justify-content: center;
+  padding-top: 0;
+}
+.empty-search > svg {
+  color: var(--accent);
+}
+.empty-search > .btn {
+  margin-top: 6px;
+}
+.es-unread {
+  max-width: 640px;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.es-unread > .stat {
+  width: 100%;
+}
+.es-unread > p {
+  margin: 0;
+}
+
+/* จอใหญ่ แผงกว้างเท่าแผงของชั้นวาง (shelf-detail.css) */
+@media (min-width: 1800px) {
+  .es-detail {
+    --cover-h: 300px;
+    width: 440px;
+  }
+}
+@media (min-width: 2400px) {
+  .es-detail {
+    --cover-h: 360px;
+    width: var(--detail-w);
+  }
+}
+
+/* แถวปกขนาดเต็มในหน้าตั้งค่า */
+.es-setbtns {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.es-setbtns > .switch {
+  margin-left: 6px;
+}
+.es-coverbad {
+  color: var(--bad-ink);
+}

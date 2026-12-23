@@ -1,0 +1,280 @@
+[
+  {
+    "id": "enc-1766412000000001",
+    "src": "D:\\หนัง\\ดาวเหนือ.mkv",
+    "srcSize": 9019431321,
+    "movie": "a1b2c3d4-0001000000012345",
+    "adult": false,
+    "title": "ดาวเหนือ",
+    "path": "E:\\encode\\ดาวเหนือ.mkv",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x265",
+        "rate": {
+          "mode": "crf",
+          "crf": 20.0,
+          "kbps": 0,
+          "passes": 2,
+          "sizeMb": 0.0,
+          "maxKbps": 0,
+          "bufKbps": 0
+        },
+        "bits": 10,
+        "chroma": "420",
+        "params": {
+          "aq-mode": "3",
+          "preset": "slow"
+        },
+        "extra": "",
+        "hdr": "keep",
+        "keysAtChapters": false,
+        "color": {
+          "primaries": "",
+          "transfer": "",
+          "matrix": "",
+          "range": ""
+        }
+      },
+      "picture": {
+        "short": 0,
+        "aspect": "",
+        "aspectFit": ""
+      },
+      "audio": {
+        "mode": "copy",
+        "alsoCopy": false,
+        "spec": {
+          "codec": "aac",
+          "encoder": "ffmpeg",
+          "channels": 2,
+          "bits": null,
+          "rate": null,
+          "gain": 0.0,
+          "loudnorm": false,
+          "speed": null,
+          "keepPitch": false,
+          "p": {
+            "bitrate": 192,
+            "lowpass": "Auto"
+          },
+          "srcRate": null,
+          "srcFloat": false
+        }
+      },
+      "subs": true,
+      "chapters": true,
+      "fonts": true,
+      "cover": true
+    },
+    "tracks": [
+      {
+        "stream": 1,
+        "keep": true,
+        "audio": null
+      }
+    ],
+    "cut": null,
+    "preset": "matroska-h265-hq",
+    "presetName": "H.265 HQ",
+    "result": {
+      "path": "E:\\encode\\ดาวเหนือ.mkv",
+      "size": 3328599654,
+      "srcSize": 9019431321,
+      "duration": 7186.4,
+      "frames": 172473,
+      "damaged": false,
+      "took": 6120.5,
+      "commands": [
+        "ffmpeg -hide_banner -i \"D:\\หนัง\\ดาวเหนือ.mkv\" -map 0:0 -c:v libx265 -crf 20 ภาพ.mkv",
+        "mkvmerge -o ใหม่.mkv ภาพ.mkv"
+      ],
+      "encoder": "x265 4.1+219",
+      "notes": [
+        "ภาพในไฟล์ใหม่ไม่มีขอบดำ"
+      ]
+    },
+    "at": 1766412345000,
+    "times": 1,
+    "onShelf": false
+  },
+  {
+    "id": "enc-1766413000000002",
+    "src": "D:\\หนัง\\ดาวใต้.mkv",
+    "srcSize": 9019431321,
+    "movie": "a1b2c3d4-0001000000012345",
+    "adult": false,
+    "title": "ดาวใต้",
+    "path": "E:\\encode\\ดาวใต้.mkv",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "svt-av1",
+        "rate": {
+          "mode": "crf",
+          "crf": 24.0,
+          "kbps": 0,
+          "passes": 2,
+          "sizeMb": 0.0,
+          "maxKbps": 0,
+          "bufKbps": 0
+        },
+        "bits": 10,
+        "chroma": "420",
+        "params": {
+          "enable-variance-boost": "1",
+          "preset": "4",
+          "tune": "0"
+        },
+        "extra": "",
+        "hdr": "keep",
+        "keysAtChapters": false,
+        "color": {
+          "primaries": "",
+          "transfer": "",
+          "matrix": "",
+          "range": ""
+        },
+        "device": ""
+      },
+      "picture": {
+        "short": 0,
+        "aspect": "",
+        "aspectFit": "",
+        "filters": {
+          "scan": "",
+          "deint": "bwdif",
+          "double": false,
+          "onlyMarked": false,
+          "fps": {
+            "mode": "",
+            "value": ""
+          },
+          "scaler": "lanczos",
+          "enlarge": false,
+          "noise": {
+            "kind": "",
+            "level": 2
+          },
+          "deband": 0,
+          "deblock": 0,
+          "sharpen": {
+            "kind": "",
+            "level": 2
+          },
+          "chroma": 0,
+          "color": {
+            "brightness": 0.0,
+            "contrast": 0.0,
+            "saturation": 0.0,
+            "gamma": 0.0,
+            "temperature": 0.0,
+            "shadows": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "mids": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "highs": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "gray": false
+          },
+          "lut": "",
+          "rotate": 0,
+          "flip": "",
+          "pad": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+          },
+          "fadeIn": 0.0,
+          "fadeOut": 0.0,
+          "dedup": false,
+          "deflicker": false,
+          "deshake": false,
+          "logo": null,
+          "text": null,
+          "aspectX": 0.5
+        }
+      },
+      "audio": {
+        "mode": "copy",
+        "alsoCopy": false,
+        "spec": {
+          "codec": "aac",
+          "encoder": "ffmpeg",
+          "channels": 2,
+          "bits": null,
+          "rate": null,
+          "gain": 0.0,
+          "loudnorm": false,
+          "speed": null,
+          "keepPitch": false,
+          "p": {
+            "bitrate": 192,
+            "lowpass": "Auto"
+          },
+          "srcRate": null,
+          "srcFloat": false
+        }
+      },
+      "subs": true,
+      "chapters": true,
+      "fonts": true,
+      "cover": true
+    },
+    "tracks": [
+      {
+        "stream": 1,
+        "keep": true,
+        "audio": null
+      }
+    ],
+    "cut": null,
+    "crop": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+    },
+    "burn": null,
+    "zones": [
+      {
+        "from": 1.0,
+        "to": 1.5,
+        "mode": "qp",
+        "value": 30.0
+      }
+    ],
+    "preset": "matroska-av1-hq",
+    "presetName": "H.265 HQ",
+    "result": {
+      "path": "E:\\encode\\ดาวใต้.mkv",
+      "size": 3328599654,
+      "srcSize": 9019431321,
+      "duration": 7186.4,
+      "frames": 172473,
+      "damaged": false,
+      "took": 6120.5,
+      "commands": [
+        "ffmpeg -hide_banner -i \"D:\\หนัง\\ดาวเหนือ.mkv\" -map 0:0 -c:v libx265 -crf 20 ภาพ.mkv",
+        "mkvmerge -o ใหม่.mkv ภาพ.mkv"
+      ],
+      "encoder": "x265 4.1+219",
+      "notes": [
+        "ภาพในไฟล์ใหม่ไม่มีขอบดำ"
+      ]
+    },
+    "at": 1766412345000,
+    "times": 1,
+    "onShelf": false
+  }
+]

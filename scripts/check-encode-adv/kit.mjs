@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { commandParts, lineOf } from "../check-encode/adv-command.mjs";
 import { FIELDS, codecOf } from "../check-encode/adv-data.mjs";
 import { MENU, openScene, row as queueRow } from "../check-encode/kit.mjs";
-import { installAdv } from "./in-page.mjs";
+import { installAdv, installNotes } from "./in-page.mjs";
 import { IN, UI, WIN } from "./names.mjs";
 import { kindOf } from "./values.mjs";
 
@@ -15,6 +15,19 @@ const BROKEN = process.argv.some((a) => a.startsWith("--case="));
 export const known = { seen: new Set(), hit: new Set() };
 export { IN, MENU, UI, WIN, queueRow };
 
+/** ลำดับช่องไม่มีความหมาย Rust เรียงตามชื่อ หน้าจอเรียงตามที่ตั้ง · ไม่มีเครื่องเล่นกับว่างแปลว่าอย่างเดียวกัน */
+const sorted = (x) =>
+  x && typeof x === "object" && !Array.isArray(x)
+    ? Object.fromEntries(
+        Object.keys(x)
+          .filter((k) => k !== "device" || x[k])
+          .sort()
+          .map((k) => [k, sorted(x[k])]),
+      )
+    : Array.isArray(x)
+      ? x.map(sorted)
+      : x;
+
 export async function openAdv(browser, url, scene) {
   const newPage = async (o) => {
     const page = await browser.newPage(o);
@@ -23,7 +36,7 @@ export async function openAdv(browser, url, scene) {
   };
   const t = await openScene({ newPage }, url, scene);
   // หน้านี้โหลดไปแล้ว ลงตัววัดตรงนี้ · โหลดใหม่รอบหน้าลงให้เองก่อนสคริปต์ของหน้า
-  const tools = `(${installAdv})(${JSON.stringify(WIN)})`;
+  const tools = [installAdv, installNotes].map((f) => `(${f})(${JSON.stringify(WIN)});`).join("\n");
   await t.page.evaluate(tools);
   await t.page.addInitScript({ content: tools });
   const { page, enc, until, check } = t;
@@ -45,18 +58,6 @@ export async function openAdv(browser, url, scene) {
     }
   };
 
-  /** ลำดับช่องไม่มีความหมาย Rust เรียงตามชื่อ หน้าจอเรียงตามที่ตั้ง · ไม่มีเครื่องเล่นกับว่างแปลว่าอย่างเดียวกัน */
-  const sorted = (x) =>
-    x && typeof x === "object" && !Array.isArray(x)
-      ? Object.fromEntries(
-          Object.keys(x)
-            .filter((k) => k !== "device" || x[k])
-            .sort()
-            .map((k) => [k, sorted(x[k])]),
-        )
-      : Array.isArray(x)
-        ? x.map(sorted)
-        : x;
   const same = (name, got, want) => t.same(name, sorted(got), sorted(want));
 
   const ready = () => page.waitForSelector(`${WIN}[data-ready]`);

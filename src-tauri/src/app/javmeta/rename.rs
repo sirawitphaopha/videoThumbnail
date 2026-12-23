@@ -271,10 +271,13 @@ pub fn jav_rename_apply(app: AppHandle, items: Vec<RenameApplyItem>) -> Result<u
     let id = super::rename_history::begin(&app)?;
     let mut log: Vec<(String, String)> = vec![];
     let mut saved = 0usize;
-    apply_all(items, &mut log, &mut |l| {
+    let done = apply_all(items, &mut log, &mut |l| {
         super::rename_history::record(&app, &id, l.get(saved..).unwrap_or_default());
         saved = l.len();
-    })
+    });
+    // หยุดกลางชุด ไฟล์ที่เปลี่ยนไปแล้วต้องบอกด้วย
+    crate::vencode::shelf::followed(&app, &log);
+    done
 }
 
 /// ย้อนทุกคู่จากท้ายมาหน้า · คืน (จำนวนที่คืนได้, คู่ที่ยังค้าง ตามลำดับเดิม)

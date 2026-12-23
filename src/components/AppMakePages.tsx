@@ -12,13 +12,27 @@ const ComparePage = lazy(() => import("../pages/compare/ComparePage"));
 
 /** slot ใส่หน้าลงช่องของมัน (AppPages.tsx) */
 export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Page, node: ReactNode) => ReactNode }) {
-  const { make } = nav;
+  const { make, trail } = nav;
   const late = (node: ReactNode) => <Suspense fallback={null}>{node}</Suspense>;
+  /** ชั้นไฟล์ที่แปลงมีสองหน้า รายการที่ส่งมาเปิดไปเข้าหน้าของคลังมันเอง */
+  const made = (adult: boolean) => (
+    <EncodeShelfPage
+      adult={adult}
+      req={make.madeReq?.adult === adult ? make.madeReq : null}
+      onConsumed={make.madeDone}
+      onPage={nav.goPage}
+      onBitrate={nav.go.onBitrate}
+      onInfo={(path) => {
+        nav.setMiPath(path);
+        trail.send("mediainfo");
+      }}
+    />
+  );
   return (
     <>
       {slot("encode", late(<EncodePage req={make.encodeReq} onConsumed={make.encodeDone} />))}
-      {slot("encshelf", late(<EncodeShelfPage />))}
-      {slot("encadult", late(<EncodeShelfPage adult />))}
+      {slot("encshelf", late(made(false)))}
+      {slot("encadult", late(made(true)))}
       {slot("encguide", late(<EncodeGuidePage />))}
       {slot("scene", late(<ScenePage req={make.sceneReq} onConsumed={make.sceneDone} />))}
       {/* คลังภาพผู้ใหญ่ ต่อกับหน้าคลังภาพในชั้น 2.4 */}

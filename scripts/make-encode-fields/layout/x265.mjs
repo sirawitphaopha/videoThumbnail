@@ -8,81 +8,80 @@ const DEPTH = { what: "บิตของไฟล์ที่ได้", tip: "
 const CHROMA = { what: "รูปแบบสีของไฟล์ที่ได้", tip: "444 เก็บสีเต็ม เครื่องเล่นรองรับน้อย" };
 const reuse = "ใช้คู่กับไฟล์ผลวิเคราะห์ของรอบก่อน";
 
-export default {
-  sections: [
-    [
-      "main",
-      "ชุดค่าและมาตรฐาน",
-      "preset tune profile level-idc high-tier allow-non-conformance uhd-bd output-depth input-csp",
-    ],
-    ["main", "คุณภาพ", "crf bitrate pass lossless"],
-    [
-      "frame",
-      "เฟรมหลัก",
-      "keyint min-keyint scenecut scenecut-bias hist-scenecut open-gop radl intra-refresh fades cra-nal",
-    ],
-    [
-      "frame",
-      "เฟรม B และเฟรมอ้างอิง",
-      "bframes b-adapt bframe-bias b-pyramid ref limit-refs weightp weightb temporal-layers",
-    ],
-    ["frame", "มองล่วงหน้า", "rc-lookahead gop-lookahead lookahead-slices lookahead-threads force-flush"],
-    ["frame", "กรองขอบบล็อก", "deblock sao sao-non-deblock limit-sao selective-sao"],
-    ["frame", "ภาพสลับเส้นและเฟรมซ้ำ", "interlace field pic-struct frame-dup dup-threshold"],
-    ["frame", "แบ่งภาพเป็นท่อน", "slices"],
-    [
-      "rate",
-      "เพดานบิตเรตและบัฟเฟอร์",
-      "vbv-maxrate vbv-bufsize vbv-init vbv-end vbv-end-fr-adj min-vbv-fullness max-vbv-fullness vbv-live-multi-pass const-vbv strict-cbr crf-max crf-min max-ausize-factor hrd hrd-concat",
-    ],
-    ["rate", "QP", "qp qpmin qpmax qpstep ipratio pbratio cbqpoffs crqpoffs qg-size"],
-    [
-      "rate",
-      "กระจายบิต",
-      "aq-mode aq-strength aq-motion hevc-aq qp-adaptation-range cutree qcomp cplxblur qblur rc-grain scenecut-aware-qp masking-strength scenecut-qp-config sbrc frame-rc",
-    ],
-    ["rate", "หลายรอบ", "slow-firstpass multi-pass-opt-analysis multi-pass-opt-distortion multi-pass-opt-rps stats"],
-    ["rate", "แยกช่วงเวลา", "zones zonefile qpfile"],
-    ["rate", "ตาราง quant", "scaling-list lambda-file"],
-    [
-      "analysis",
-      "ค้นหาการเคลื่อนไหว",
-      "me merange subme max-merge temporal-mvp analyze-src-pics hme hme-search hme-range",
-    ],
-    ["analysis", "ขนาดบล็อก", "ctu min-cu-size rect amp limit-modes tu-intra-depth tu-inter-depth limit-tu max-tu-size"],
-    [
-      "analysis",
-      "ตัดสินใจและปัดค่า",
-      "rd rd-refine dynamic-rd ssim-rd psy-rd rdoq-level psy-rdoq rdpenalty signhide tskip tskip-fast cu-lossless opt-cu-delta-qp lowpass-dct",
-    ],
-    ["analysis", "ลัดให้เร็วขึ้น", "early-skip rskip rskip-edge-threshold splitrd-skip fast-intra"],
-    ["analysis", "ทำนายในเฟรม", "b-intra strong-intra-smoothing constrained-intra"],
-    ["analysis", "ลดนอยส์ในตัวเข้ารหัส", "nr-intra nr-inter mcstf"],
-    [
-      "analysis",
-      "ใช้ผลวิเคราะห์ซ้ำ",
-      "analysis-save analysis-load analysis-reuse-file analysis-save-reuse-level analysis-load-reuse-level refine-mv-type refine-ctu-distortion scale-factor refine-intra refine-inter dynamic-refine refine-mv ctu-info",
-    ],
-    [
-      "misc",
-      "ป้ายสีและ HDR",
-      "colorprim transfer colormatrix range chromaloc master-display max-cll cll hdr10 hdr10-opt dhdr10-info dhdr10-opt dolby-vision-profile dolby-vision-rpu min-luma max-luma atc-sei video-signal-type-preset",
-    ],
-    ["misc", "ป้ายข้อมูลภาพ", "sar display-window overscan videoformat nalu-file"],
-    ["misc", "เกรนสังเคราะห์", "film-grain aom-film-grain"],
-    [
-      "misc",
-      "โครงสตรีม",
-      "annexb repeat-headers aud eob eos info hash log2-max-poc-lsb vui-timing-info vui-hrd-info opt-qp-pps opt-ref-list-length-pps idr-recovery-sei single-sei chunk-start chunk-end",
-    ],
-    ["misc", "เธรด", "frame-threads pools wpp pmode pme threaded-me copy-pic asm svt svt-*"],
-    ["misc", "วัดผลและไฟล์ช่วย", "psnr ssim csv csv-log-level recon abr-ladder"],
-    [
-      "misc",
-      "โปรแกรมจัดการให้",
-      "log-level dither fps input-res input-depth frames seek output input y4m progress recon-depth recon-y4m-exec",
-    ],
+/** แท็บ หัวข้อ และค่าในหัวข้อนั้นตามลำดับบนจอ */
+const sections = [
+  [
+    "main",
+    "ชุดค่าและมาตรฐาน",
+    "preset tune profile level-idc high-tier allow-non-conformance uhd-bd output-depth input-csp",
   ],
+  ["main", "คุณภาพ", "crf bitrate pass lossless"],
+  [
+    "frame",
+    "เฟรมหลัก",
+    "keyint min-keyint scenecut scenecut-bias hist-scenecut open-gop radl intra-refresh fades cra-nal",
+  ],
+  [
+    "frame",
+    "เฟรม B และเฟรมอ้างอิง",
+    "bframes b-adapt bframe-bias b-pyramid ref limit-refs weightp weightb temporal-layers",
+  ],
+  ["frame", "มองล่วงหน้า", "rc-lookahead gop-lookahead lookahead-slices lookahead-threads force-flush"],
+  ["frame", "กรองขอบบล็อก", "deblock sao sao-non-deblock limit-sao selective-sao"],
+  ["frame", "ภาพสลับเส้นและเฟรมซ้ำ", "interlace field pic-struct frame-dup dup-threshold"],
+  ["frame", "แบ่งภาพเป็นท่อน", "slices"],
+  [
+    "rate",
+    "เพดานบิตเรตและบัฟเฟอร์",
+    "vbv-maxrate vbv-bufsize vbv-init vbv-end vbv-end-fr-adj min-vbv-fullness max-vbv-fullness vbv-live-multi-pass const-vbv strict-cbr crf-max crf-min max-ausize-factor hrd hrd-concat",
+  ],
+  ["rate", "QP", "qp qpmin qpmax qpstep ipratio pbratio cbqpoffs crqpoffs qg-size"],
+  [
+    "rate",
+    "กระจายบิต",
+    "aq-mode aq-strength aq-motion hevc-aq qp-adaptation-range cutree qcomp cplxblur qblur rc-grain scenecut-aware-qp masking-strength scenecut-qp-config sbrc frame-rc",
+  ],
+  ["rate", "หลายรอบ", "slow-firstpass multi-pass-opt-analysis multi-pass-opt-distortion multi-pass-opt-rps stats"],
+  ["rate", "แยกช่วงเวลา", "zones zonefile qpfile"],
+  ["rate", "ตาราง quant", "scaling-list lambda-file"],
+  ["analysis", "ค้นหาการเคลื่อนไหว", "me merange subme max-merge temporal-mvp analyze-src-pics hme hme-search hme-range"],
+  ["analysis", "ขนาดบล็อก", "ctu min-cu-size rect amp limit-modes tu-intra-depth tu-inter-depth limit-tu max-tu-size"],
+  [
+    "analysis",
+    "ตัดสินใจและปัดค่า",
+    "rd rd-refine dynamic-rd ssim-rd psy-rd rdoq-level psy-rdoq rdpenalty signhide tskip tskip-fast cu-lossless opt-cu-delta-qp lowpass-dct",
+  ],
+  ["analysis", "ลัดให้เร็วขึ้น", "early-skip rskip rskip-edge-threshold splitrd-skip fast-intra"],
+  ["analysis", "ทำนายในเฟรม", "b-intra strong-intra-smoothing constrained-intra"],
+  ["analysis", "ลดนอยส์ในตัวเข้ารหัส", "nr-intra nr-inter mcstf"],
+  [
+    "analysis",
+    "ใช้ผลวิเคราะห์ซ้ำ",
+    "analysis-save analysis-load analysis-reuse-file analysis-save-reuse-level analysis-load-reuse-level refine-mv-type refine-ctu-distortion scale-factor refine-intra refine-inter dynamic-refine refine-mv ctu-info",
+  ],
+  [
+    "misc",
+    "ป้ายสีและ HDR",
+    "colorprim transfer colormatrix range chromaloc master-display max-cll cll hdr10 hdr10-opt dhdr10-info dhdr10-opt dolby-vision-profile dolby-vision-rpu min-luma max-luma atc-sei video-signal-type-preset",
+  ],
+  ["misc", "ป้ายข้อมูลภาพ", "sar display-window overscan videoformat nalu-file"],
+  ["misc", "เกรนสังเคราะห์", "film-grain aom-film-grain"],
+  [
+    "misc",
+    "โครงสตรีม",
+    "annexb repeat-headers aud eob eos info hash log2-max-poc-lsb vui-timing-info vui-hrd-info opt-qp-pps opt-ref-list-length-pps idr-recovery-sei single-sei chunk-start chunk-end",
+  ],
+  ["misc", "เธรด", "frame-threads pools wpp pmode pme threaded-me copy-pic asm svt svt-*"],
+  ["misc", "วัดผลและไฟล์ช่วย", "psnr ssim csv csv-log-level recon abr-ladder"],
+  [
+    "misc",
+    "โปรแกรมจัดการให้",
+    "log-level dither fps input-res input-depth frames seek output input y4m progress recon-depth recon-y4m-exec",
+  ],
+];
+
+export default {
+  sections,
   bind: {
     crf: "rate.crf",
     bitrate: "rate.kbps",
@@ -151,6 +150,7 @@ export default {
     hrd: VBV,
     "vbv-end-fr-adj": ["vbv-end", "0"],
     "hrd-concat": ["hrd", "0"],
+    "pic-struct": ["hrd", "0"],
     "vui-hrd-info": ["hrd", "0"],
     "hme-search": ["hme", "0"],
     "hme-range": ["hme", "0"],
@@ -192,7 +192,17 @@ export default {
     // คู่มือเขียนถึง 16 แต่ตัวที่แนบเปิดไม่ขึ้นตั้งแต่ 9 (ลองกับ ffmpeg 23 ธ.ค. 2569)
     ref: { kind: "number", min: 1, max: 8, step: 1, unit: "เฟรม" },
     merange: { kind: "number", min: 0, max: 32767, step: 1, unit: "จุดภาพ" },
-    "pic-struct": { kind: "number", min: 0, max: 12, step: 1 },
+    // เลขที่เหลือถึง 12 ตัวที่แนบเตือนแล้วไม่ใช้ ทั้งภาพปกติและภาพสลับเส้น (ลองกับ ffmpeg 23 ธ.ค. 2569)
+    "pic-struct": {
+      kind: "choice",
+      choices: [
+        { value: "0", label: "0 ภาพเต็มเฟรม" },
+        { value: "3", label: "3 เส้นบนแล้วเส้นล่าง" },
+        { value: "4", label: "4 เส้นล่างแล้วเส้นบน" },
+        { value: "7", label: "7 แสดงเฟรมซ้ำสองครั้ง" },
+        { value: "8", label: "8 แสดงเฟรมซ้ำสามครั้ง" },
+      ],
+    },
     "min-keyint": { words: [{ value: "0", label: "อัตโนมัติ" }] },
     radl: { kind: "number", min: 0, max: 8, step: 1, unit: "เฟรม" },
     "rc-lookahead": { kind: "number", min: 0, max: 250, step: 1, unit: "เฟรม" },

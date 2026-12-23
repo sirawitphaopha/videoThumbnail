@@ -1,0 +1,58 @@
+/* ป้ายของไฟล์ที่แปลงเอง ใต้ปก ในตาราง และแถวในแผงรายละเอียด (BUGS ข้อ 1105) · โครงป้ายใต้ปกอยู่ shelf.css */
+.lvstars:has(.bt) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lvstars .bt {
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+/* แถวที่เลือกพื้นสีเดียวกับป้าย เส้นขอบบางกันกลืน */
+.bt.enc {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-ink) 35%, transparent);
+}
+.bt.encf {
+  background: var(--info-soft);
+  color: var(--info-ink);
+}
+.encline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--win2);
+  color: var(--accent-ink);
+  text-align: left;
+}
+.encline:hover {
+  background: var(--accent-soft);
+}
+.encline svg {
+  flex: none;
+}
+.encline > span {
+  flex: 1;
+  min-width: 0;
+}
+.encline b,
+.encline .small {
+  display: block;
+}
+.encline b {
+  color: var(--txt);
+}
+/* เป็นรายการค่า ไม่ใช่ย่อหน้า กระจายแบบไทยแล้วตัวอักษรถ่าง */
+.encline .small {
+  text-align: left;
+}

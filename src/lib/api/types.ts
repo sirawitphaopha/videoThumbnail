@@ -172,11 +172,15 @@ export type Movie = {
   likes?: import("./grab").FrameLike[];
   /** ภาพเฟรมที่บันทึกจากโปรแกรม */
   framesSaved?: import("./grab").SavedFrame[];
+  /** ไฟล์ที่แปลงเองแล้วกดขึ้นชั้น (app/library/encoded.rs) · หนังปกติไม่มีช่องนี้ */
+  encode?: EncodeTag;
   /** ชั้นวางคำนวณเอง ไม่ได้มาจากคลัง · ปกจับคู่ที่กำลังแสดง ไม่มีคือแสดงปกในไฟล์หรือไม่มีปก */
   shownLink?: LinkedCover | null;
   /** ชั้นวางคำนวณเอง · มีปกในไฟล์ไหม */
   fileCover?: boolean;
 };
+/** id เลขรายการในชั้นไฟล์ที่แปลง · again แปลงเรื่องนี้ครั้งที่เท่าไหร่ · line ค่าที่ใช้แบบย่อ · adult คลังของต้นฉบับ */
+export type EncodeTag = { id: string; again: number; line: string; adult: boolean };
 export type LinkedCover = {
   orient: "tall" | "wide";
   source: string;

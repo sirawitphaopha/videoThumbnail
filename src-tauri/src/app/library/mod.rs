@@ -87,6 +87,9 @@ pub struct Movie {
     /// ภาพเฟรมที่บันทึกจากโปรแกรม (28.28.2) · ไฟล์จริงดูจากโฟลเดอร์ย่อยของเรื่องด้วย
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub frames_saved: Vec<crate::grab::SavedFrame>,
+    /// ไฟล์ที่โปรแกรมแปลงเองแล้วกดขึ้นชั้น (encoded.rs) · คลังเก่าไม่มีช่องนี้ อ่านได้เป็นหนังปกติ
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub encode: Option<EncodeTag>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -337,6 +340,8 @@ fn safe_id(id: &str) -> String {
 /// ค่า hash ทั้งไฟล์ที่จดไว้คิดใหม่จากไฟล์จริง ไม่งั้นตรวจแบบเร็วครั้งหน้าจะบอกว่าไฟล์ถูกแก้
 /// suspect = ตรวจหลังแก้ไม่ผ่าน (แทร็กหายหรือปกไม่ตรง) ดู own_edit_status
 pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &dyn Fn(f64)) {
+    // ไฟล์ที่แปลงแล้วแต่ยังไม่ขึ้นชั้น ไม่อยู่ในคลัง ต้องบอกก่อนหาในคลัง
+    crate::vencode::shelf::edited(app, path);
     let lib = app.state::<Arc<LibraryStore>>();
     let key = path.to_string_lossy().to_lowercase();
     let Some(old) = lib
@@ -373,17 +378,14 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &d
         folders: &folders,
         originals: &originals,
         workers: 1,
+        encodes: &crate::vencode::shelf::for_library(app),
     };
-    let mtime = md
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs() as i64);
     let f = Found {
         path: path.to_path_buf(),
         root: old.root.clone(),
         size: md.len(),
-        mtime,
+        mtime: scan::mtime_of(&md),
+        tag: old.encode.clone(),
     };
     let mut m = read_one(&env, &f, &old.id, Some(old.clone()));
     let (status, rehash) = own_edit_status(&old, suspect);
@@ -413,6 +415,10 @@ mod park_tests;
 
 mod scan;
 pub use scan::*;
+
+/// ไฟล์ที่แปลงเองกับชั้นหนัง (แผน encode ชั้น 1.5)
+mod encoded;
+pub use encoded::*;
 
 /// ของจากคลังเดิมที่ตามมากับผลอ่านรอบใหม่ (แยกไฟล์ BUGS ข้อ 977.1)
 mod carry_over;

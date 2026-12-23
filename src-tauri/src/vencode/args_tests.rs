@@ -301,6 +301,21 @@ fn key_frames_follow_the_chapters() {
     assert!(tail(&cut, &src, Pass::Single, 0).contains("-force_key_frames 4.9896 "));
 }
 
+/// ffmpeg ใช้ -force_key_frames ตัวหลังตัวเดียว ต้นบทห้ามทับจุดที่ตั้งเอง (BUGS ข้อ 1107)
+#[test]
+fn chapter_keys_keep_the_ones_typed_by_hand() {
+    let mut src = paper();
+    src.chapter_starts = vec![0.0, 20.0];
+    let j = job("svt-av1", "mkv", |j| {
+        j.spec.video.keys_at_chapters = true;
+        let p = &mut j.spec.video.params;
+        p.insert("force-key-frames".into(), "3,7.5".into());
+    });
+    let a = tail(&j, &src, Pass::Single, 0);
+    let last = a.rsplit("-force_key_frames ").next().unwrap();
+    assert!(last.starts_with("19.9896,3,7.5 "), "{a}");
+}
+
 #[test]
 fn typed_extras_go_last_before_the_output() {
     let src = paper();

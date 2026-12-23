@@ -5,6 +5,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge, SortArrow, chText } from "../../components/ui";
 import { useMovieFrame } from "../../lib/frames";
 import { watchFit } from "../../lib/fitBatch";
+import { useFarRows } from "../../components/farRows";
 import { nearHeight, useNearRows } from "../../lib/nearRows";
 import { thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel } from "../../lib/javMeta";
@@ -16,6 +17,7 @@ import { ftLook } from "../../lib/ftypes";
 import { Hl, LikeMark, LinkMark, byName, tracks } from "./common";
 import { artRatio } from "../../lib/coverRatio";
 import { Stars, useStableSel } from "./bookParts";
+import { EncodeTags } from "./EncodeMark";
 
 /* ---------- มุมมองตาราง (ต้นแบบบรรทัด 510–557) ---------- */
 type Col = "name" | "size" | "video" | "audio" | "subs" | "status";
@@ -174,6 +176,7 @@ const LvRow = memo(function LvRow(p: {
             <div className="lvstars">
               <Stars m={m} />
               <LikeMark m={m} />
+              <EncodeTags m={m} bare />
             </div>
           </td>
         ) : (
@@ -187,6 +190,7 @@ const LvRow = memo(function LvRow(p: {
             <div className="lvstars">
               <Stars m={m} />
               <LikeMark m={m} />
+              <EncodeTags m={m} bare />
             </div>
           </td>
         );
@@ -269,6 +273,7 @@ export function ShelfTable(p: {
     Math.ceil(window.innerHeight / 50) + 1,
     (r) => r.querySelector("tbody")!.children,
   );
+  const far = useFarRows(rows, 7);
   useLayoutEffect(() => {
     nearHeight(root.current, root.current?.querySelector("tbody")?.children);
   }, [p.size]);
@@ -306,9 +311,7 @@ export function ShelfTable(p: {
                 dep={dep}
               />
             ) : (
-              <tr key={m.id} data-far>
-                <td colSpan={7} />
-              </tr>
+              far.get(m.id)
             ),
           )}
         </tbody>

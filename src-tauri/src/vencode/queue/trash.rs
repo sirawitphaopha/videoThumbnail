@@ -3,8 +3,10 @@
 use std::path::Path;
 
 use super::{EncodeItem, EncodeState, Queue, QueueProblem};
+use crate::app::actlog;
 use crate::app::outfile::{drive_is_fixed, not_in_use};
 use crate::app::winutil::file_id;
+use crate::vencode::history;
 use crate::vencode::spec::EncodeResult;
 
 impl Queue {
@@ -16,9 +18,13 @@ impl Queue {
             check_item(item, &g.items).map(|made| (item.job.src.clone(), made.clone()))
         })?;
         let (src, made) = checked.map_err(|why| refuse(why.into()))?;
-        let src = Path::new(&src);
-        check_files(src, &made).map_err(|why| refuse(why.into()))?;
-        self.host.trash(src).map_err(refuse)?;
+        let file = Path::new(&src);
+        check_files(file, &made).map_err(|why| refuse(why.into()))?;
+        self.host.trash(file).map_err(refuse)?;
+        if let Err(why) = history::source_trashed(&self.history(), &src) {
+            actlog::note("จดว่าต้นฉบับลงถังขยะแล้วไม่ได้", &why);
+        }
+        self.host.listed();
         self.record(|g| {
             if let Some(item) = g.item(id) {
                 item.trashed = true;

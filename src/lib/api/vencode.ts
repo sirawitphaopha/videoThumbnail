@@ -1,6 +1,8 @@
 /* ทางคุยของระบบ encode (src-tauri/src/vencode) · แผน docs/PLAN-2026-12-23-ระบบ-encode.md */
 import { call } from "./core";
 
+export * from "./vencShelf";
+
 /** ค่าตั้งของระบบ encode ช่อง encode ใน settings.json */
 export type EncodeSet = {
   /** โฟลเดอร์เก็บไฟล์ที่แปลง ว่างคือยังไม่เคยเลือก */

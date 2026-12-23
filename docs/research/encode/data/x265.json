@@ -1506,7 +1506,8 @@
    "range": "5 8.1 8.2 8.4",
    "what": "ทำสตรีมตาม profile ของ Dolby Vision",
    "tip": "หนังทั่วไปใช้ 8.1 ต้องตั้ง VBV",
-   "ffmpeg": "ok"
+   "ffmpeg": "no",
+   "ffmpegNote": "ใช้คู่กับไฟล์ dolby-vision-rpu ซึ่ง ffmpeg ที่แนบส่งให้ไม่ได้"
   },
   {
    "name": "dolby-vision-rpu",
@@ -1515,8 +1516,7 @@
    "range": "ชื่อไฟล์",
    "what": "ข้อมูล Dolby Vision ที่แยกมาจากต้นฉบับ",
    "tip": "จำนวนเฟรมต้องตรงกันพอดี",
-   "ffmpeg": "own",
-   "ffmpegNote": "-dolbyvision"
+   "ffmpeg": "no"
   },
   {
    "name": "min-luma",
@@ -1547,7 +1547,7 @@
    "name": "pic-struct",
    "group": "ป้ายข้อมูลภาพและ HDR",
    "default": "ตามภาพ",
-   "range": "0 ถึง 12",
+   "range": "0 3 4 7 8",
    "what": "โครงสร้างภาพของแต่ละเฟรม",
    "tip": "HLG 50 หรือ 60 เฟรมบางระบบต้องใช้",
    "ffmpeg": "ok"

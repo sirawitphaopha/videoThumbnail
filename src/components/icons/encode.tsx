@@ -64,6 +64,7 @@ import {
   SwatchBook,
   Thermometer,
   TrendingDown,
+  TrendingUp,
   TriangleAlert,
   Upload,
   User,
@@ -152,6 +153,7 @@ export const IcInterlace = make("M4 5h16M4 10h16M4 15h16M4 20h16", Rows4);
 export const IcDouble = make("M4 6l8 6-8 6zM12 6l8 6-8 6z", FastForward);
 export const IcSteady = make("M5 9h14M5 15h14", Equal);
 export const IcCap = make("M3 7l6 6 4-4 8 8M21 12v5h-5", TrendingDown);
+export const IcGrew = make("M3 17l6-6 4 4 8-8M21 12V7h-5", TrendingUp);
 /** แทรกเฟรมให้ภาพลื่น */
 export const IcSmooth = make("M4 19C4 10 20 14 20 5M4 21v-4M20 3v4", Spline);
 export const IcDedup = make("M9 9h12v12H9zM5 15H3V3h12v2M12 15h6", CopyMinus);

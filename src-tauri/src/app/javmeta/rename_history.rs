@@ -291,6 +291,8 @@ fn undo_now(app: &AppHandle, id: Option<&str>) -> Result<usize, String> {
     if done > 0 {
         save_all(&f, &mut hist)?;
     }
+    let turned: Vec<(String, String)> = back.iter().rev().cloned().map(|(a, b)| (b, a)).collect();
+    crate::vencode::shelf::followed(app, &turned);
     if let Some(log) = log_file(app) {
         let at = now_text();
         let rows: Vec<[String; 5]> = back

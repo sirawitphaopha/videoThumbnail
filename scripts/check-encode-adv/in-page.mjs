@@ -1,8 +1,7 @@
 // ตัววัดของหน้าต่างตั้งค่าละเอียด รันในหน้าเว็บหลัง installMeasure ของ check-encode ห้ามอ้างของข้างนอก (BUGS ข้อ 1075) · ผลอยู่ที่ window.__adv
 export function installAdv(WIN) {
-  const FOCUS = "button, input, textarea, [role=switch], [role=button], [tabindex='0']",
-    THAI = /[ก-๙]/;
-  const { seen, short, style, rgba } = window.__see;
+  const THAI = /[ก-๙]/;
+  const { seen, style, rgba } = window.__see;
   const win = () => document.querySelector(WIN),
     list = () => win().querySelector("[data-adv-list]");
 
@@ -160,6 +159,13 @@ export function installAdv(WIN) {
   };
   const count = (tab) => Number(win().querySelector(`[data-adv-tab="${tab}"]`)?.dataset.count ?? 0);
 
+  window.__adv = { reach, screen, scroll, command, state, count, edit, undo, optionAt };
+}
+
+/** จดว่าเคยเห็นและเคยกดอะไรในหน้าต่างนี้ ปุ่มที่ไม่มีฉากไหนกดจะโผล่ในรายงาน */
+export function installNotes(WIN) {
+  const FOCUS = "button, input, textarea, [role=switch], [role=button], [tabindex='0']";
+  const { seen, short } = window.__see;
   /** จดปุ่มที่เคยเห็นกับที่กดแล้ว แถวของค่านับรวมเป็นชนิดของช่อง ไม่นับทีละค่า */
   const keyOf = (e) => {
     if (e.closest(".infotip, .menu, [data-info]")) return null;
@@ -199,5 +205,4 @@ export function installAdv(WIN) {
       },
       true,
     );
-  window.__adv = { reach, screen, scroll, command, state, count, edit, undo, optionAt };
 }

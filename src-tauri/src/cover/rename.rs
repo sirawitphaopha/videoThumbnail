@@ -319,6 +319,11 @@ pub fn rename_movie(
         .find(|m| m.id == id)
         .map(|m| PathBuf::from(&m.path));
     let res = rename_in_library(&lib, id, stem);
+    // บอกรายการไฟล์ที่แปลงก่อนสั่งอ่านโฟลเดอร์ ไม่งั้นรอบนั้นเห็นชื่อเก่า เรื่องหลุดจากชั้น (BUGS ข้อ 1105)
+    if let (Some(old), Ok((m, true))) = (&old_path, &res) {
+        let pair = (old.to_string_lossy().to_string(), m.path.clone());
+        crate::vencode::shelf::followed(&app, &[pair]);
+    }
     // คำสั่งอ่านโฟลเดอร์ที่มาระหว่างเปลี่ยนชื่อ (เช่นงานห่อเป็น MKV จบพอดี) สั่งอ่านต่อที่นี่ ทั้งเปลี่ยนชื่อสำเร็จและไม่สำเร็จ (AUDIT ข้อ 51)
     if lib.take_rescan() {
         let _ = crate::app::library::scan_library(app.clone(), app.state::<Arc<LibraryStore>>());

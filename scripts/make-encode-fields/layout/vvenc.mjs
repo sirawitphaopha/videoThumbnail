@@ -20,104 +20,107 @@ const auto = (min, max) => ({
 });
 const texts = (names) => Object.fromEntries(names.split(" ").map((n) => [n, any]));
 
-export default {
-  sections: [
-    ["main", "ชุดค่าและมาตรฐาน", "preset Profile Level Tier internal-bitdepth"],
-    ["main", "คุณภาพ", "qp qpa bitrate maxrate passes"],
-    ["main", "เกรนสังเคราะห์", "fga fgastrength FgaMaxTempDepth"],
-    [
-      "frame",
-      "เฟรมหลัก",
-      "refreshtype DecodingRefreshType refreshsec intraperiod POC0IDR MinIntraDistance IDRRefParamList ReWriteParamSets EnableDecodingParameterSet",
-    ],
-    [
-      "frame",
-      "โครงเฟรมและมองล่วงหน้า",
-      "GOPSize PicReordering STA AddGOP32refPics NumRefPics NumRefPicsSCC LookAhead FirstPassMode",
-    ],
-    ["frame", "กรองข้ามเฟรม", "MCTF MCTFSpeed MCTFLevelTilt MCTFUnitSize MCTFFutureReference MCTFFrame MCTFStrength"],
-    [
-      "frame",
-      "กรองขอบบล็อก",
-      "LoopFilterDisable LoopFilterBetaOffset_div2 LoopFilterTcOffset_div2 LoopFilterCbBetaOffset_div2 LoopFilterCbTcOffset_div2 LoopFilterCrBetaOffset_div2 LoopFilterCrTcOffset_div2 LoopFilterOffsetInPPS DeblockLastTLayers DisableLoopFilterAcrossTiles DisableLoopFilterAcrossSlices EncDbOpt EDO",
-    ],
-    [
-      "frame",
-      "กรองหลังเข้ารหัส",
-      "SAO SaoEncodingRate SaoEncodingRateChroma SaoLumaOffsetBitShift SaoChromaOffsetBitShift ALF ALFSpeed CCALF UseNonLinearAlfLuma UseNonLinearAlfChroma MaxNumAlfAlternativesChroma ALFTempPred ALFUnitSize ExplicitAPSid",
-    ],
-    [
-      "rate",
-      "QP",
-      "RCInitialQP MaxDeltaQP IntraQPOffset MaxCuDQPSubdiv MaxCuChromaQpOffsetSubdiv CbQpOffset CrQpOffset CbCrQpOffset CbQpOffsetDualTree CrQpOffsetDualTree CbCrQpOffsetDualTree SliceChromaQPOffsetPeriodicity SliceCbQpOffsetIntraOrPeriodic SliceCrQpOffsetIntraOrPeriodic",
-    ],
-    [
-      "rate",
-      "กระจายบิต",
-      "PerceptQPATempFiltIPic LumaLevelToDeltaQPMode GOPQPA BIM CuTreeStrength CuTreeBlockSize LambdaFromQpEnable LambdaModifier LambdaModifierI IQPFactor",
-    ],
-    [
-      "rate",
-      "ตารางแปลง QP ของสี",
-      "SameCQPTablesForAllChroma QpInValCb QpInValCr QpInValCbCr QpOutValCb QpOutValCr QpOutValCbCr",
-    ],
-    ["rate", "หลายรอบ", "pass rcstatsfile"],
-    [
-      "analysis",
-      "ขนาดบล็อก",
-      "CTUSize MinQTISlice MinQTLumaISlice MinQTNonISlice MinQTChromaISliceInChromaSamples MaxMTTDepth MaxMTTDepthI MaxMTTDepthISliceL MaxMTTDepthISliceC MaxBTLumaISlice MaxBTChromaISlice MaxBTNonISlice MaxTTLumaISlice MaxTTChromaISlice MaxTTNonISlice DualITree Log2MaxTbSize Log2MinCodingBlockSize",
-    ],
-    [
-      "analysis",
-      "ลัดให้เร็วขึ้น",
-      "LCTUFast PBIntraFast FastMrg AMaxBT FastQtBtEnc ContentBasedFastQtbt FEN ECU FDM QtbttExtraFast FastTTSplit FastLocalDualTreeMode FastInferMerge",
-    ],
-    [
-      "analysis",
-      "ทำนายในเฟรม",
-      "MIP FastMIP MRL ISP LMChroma IBC IBCFastMethod BDPCM DisableIntraInInter FastUDIUseMPMEnabled FastIntraTools IntraEstDecBit NumIntraModesFullRD ReduceIntraChromaModesFullRD",
-    ],
-    [
-      "analysis",
-      "ค้นหาการเคลื่อนไหว",
-      "FastSearch FastSearchSCC SearchRange BipredSearchRange MinSearchWindow ASR HadamardME FastHAD ClipForBiPredMEEnabled FastMEAssumingSmootherMVEnabled FastMEForGenBLowDelayEnabled IntegerET FastSubPel ReduceFilterME",
-    ],
-    [
-      "analysis",
-      "ทำนายข้ามเฟรม",
-      "MaxNumMergeCand MaxNumAffineMergeCand Affine AffineType PROF Geo MaxNumGeoCand BDOF BIO DMVR SMVD AMVR IMV FastAMVR MMVD MmvdDisNum AllowDisFracMMVD SbTMVP TMVPMode CIIP BCW",
-    ],
-    [
-      "analysis",
-      "การแปลงและปัดค่า",
-      "MTS MTSImplicit MTSIntraMaxCand SBT LFNST TransformSkip TransformSkipLog2MaxSize ChromaTS JointCbCr DepQuant RDOQ RDOQTS SelectiveRDOQ SignHideFlag QuantThrVal SbbSkipThr CabacInitPresent CabacZeroWordPaddingEnabled CostMode",
-    ],
-    [
-      "misc",
-      "ป้ายสีและ HDR",
-      "sdr hdr range VideoFullRange ColourPrimaries TransferCharacteristics MatrixCoefficients ColourDescriptionPresent MasteringDisplayColourVolume MaxContentLightLevel PreferredTransferCharacteristics ChromaLocInfoPresent ChromaSampleLocType HorCollocatedChroma VerCollocatedChroma",
-    ],
-    [
-      "misc",
-      "ป้ายข้อมูลภาพ",
-      "Sar SarWidth SarHeight AspectRatioIdc AspectRatioInfoPresent OverscanInfoPresent OverscanAppropriate ChromaFormatIDC UseIdentityTableForNon420Chroma InternalBitDepth MSBExtendedBitDepth MSBExtendedBitDepthC",
-    ],
-    [
-      "misc",
-      "โครงสตรีม",
-      "accessunitdelimiter vuiparameterspresent hrdparameterspresent SEIBufferingPeriod SEIPictureTiming SEIDecodingUnitInfo decodedpicturehash SEIDecodedPictureHash SubProfile MaxBitDepthConstraint IntraConstraintFlag MaxPicSize MaxPicWidth MaxPicHeight ConformanceWindowMode ConfWinLeft ConfWinRight ConfWinTop ConfWinBottom HorizontalPadding VerticalPadding",
-    ],
-    [
-      "misc",
-      "เธรดและการแบ่งภาพ",
-      "threads mtprofile Tiles TileColumnWidthArray TileRowHeightArray EnablePicPartitioning ifp IFPLines FppLinesSynchro WaveFrontSynchro WppBitEqual EntryPointsPresent MaxParallelFrames NumParallelGOPs TileParallelCtuEnc SIMD TreatAsSubPic RPR ForceSCC",
-    ],
-    [
-      "misc",
-      "โปรแกรมจัดการให้",
-      "additional segment NumPasses TargetBitrate MaxBitrate PerceptQPA input InputFile output BitstreamFile size SourceWidth SourceHeight format framerate framescale fps tickspersec TicksPerSecond frames FramesToBeEncoded LeadFrames TrailFrames FrameSkip InputBitDepth InputBitDepthC InputChromaFormat PackedInput ReconFile OutputBitDepth OutputBitDepthC PYUV y4m logofile ClipInputVideoToRec709Range ClipOutputVideoToRec709Range Verbosity stats c WriteConfig WarnUnknowParameter MSEBasedSequencePSNR PrintHexPSNR PrintFrameMSE PrintSequenceMSE SummaryOutFilename SummaryPicFilenameBase SummaryVerboseness tracechannellist tracerule tracefile",
-    ],
+/** แท็บ หัวข้อ และค่าในหัวข้อนั้นตามลำดับบนจอ */
+const sections = [
+  ["main", "ชุดค่าและมาตรฐาน", "preset Profile Level Tier internal-bitdepth"],
+  ["main", "คุณภาพ", "qp qpa bitrate maxrate passes"],
+  ["main", "เกรนสังเคราะห์", "fga fgastrength FgaMaxTempDepth"],
+  [
+    "frame",
+    "เฟรมหลัก",
+    "refreshtype DecodingRefreshType refreshsec intraperiod POC0IDR MinIntraDistance IDRRefParamList ReWriteParamSets EnableDecodingParameterSet",
   ],
+  [
+    "frame",
+    "โครงเฟรมและมองล่วงหน้า",
+    "GOPSize PicReordering STA AddGOP32refPics NumRefPics NumRefPicsSCC LookAhead FirstPassMode",
+  ],
+  ["frame", "กรองข้ามเฟรม", "MCTF MCTFSpeed MCTFLevelTilt MCTFUnitSize MCTFFutureReference MCTFFrame MCTFStrength"],
+  [
+    "frame",
+    "กรองขอบบล็อก",
+    "LoopFilterDisable LoopFilterBetaOffset_div2 LoopFilterTcOffset_div2 LoopFilterCbBetaOffset_div2 LoopFilterCbTcOffset_div2 LoopFilterCrBetaOffset_div2 LoopFilterCrTcOffset_div2 LoopFilterOffsetInPPS DeblockLastTLayers DisableLoopFilterAcrossTiles DisableLoopFilterAcrossSlices EncDbOpt EDO",
+  ],
+  [
+    "frame",
+    "กรองหลังเข้ารหัส",
+    "SAO SaoEncodingRate SaoEncodingRateChroma SaoLumaOffsetBitShift SaoChromaOffsetBitShift ALF ALFSpeed CCALF UseNonLinearAlfLuma UseNonLinearAlfChroma MaxNumAlfAlternativesChroma ALFTempPred ALFUnitSize ExplicitAPSid",
+  ],
+  [
+    "rate",
+    "QP",
+    "RCInitialQP MaxDeltaQP IntraQPOffset MaxCuDQPSubdiv MaxCuChromaQpOffsetSubdiv CbQpOffset CrQpOffset CbCrQpOffset CbQpOffsetDualTree CrQpOffsetDualTree CbCrQpOffsetDualTree SliceChromaQPOffsetPeriodicity SliceCbQpOffsetIntraOrPeriodic SliceCrQpOffsetIntraOrPeriodic",
+  ],
+  [
+    "rate",
+    "กระจายบิต",
+    "PerceptQPATempFiltIPic LumaLevelToDeltaQPMode GOPQPA BIM CuTreeStrength CuTreeBlockSize LambdaFromQpEnable LambdaModifier LambdaModifierI IQPFactor",
+  ],
+  [
+    "rate",
+    "ตารางแปลง QP ของสี",
+    "SameCQPTablesForAllChroma QpInValCb QpInValCr QpInValCbCr QpOutValCb QpOutValCr QpOutValCbCr",
+  ],
+  ["rate", "หลายรอบ", "pass rcstatsfile"],
+  [
+    "analysis",
+    "ขนาดบล็อก",
+    "CTUSize MinQTISlice MinQTLumaISlice MinQTNonISlice MinQTChromaISliceInChromaSamples MaxMTTDepth MaxMTTDepthI MaxMTTDepthISliceL MaxMTTDepthISliceC MaxBTLumaISlice MaxBTChromaISlice MaxBTNonISlice MaxTTLumaISlice MaxTTChromaISlice MaxTTNonISlice DualITree Log2MaxTbSize Log2MinCodingBlockSize",
+  ],
+  [
+    "analysis",
+    "ลัดให้เร็วขึ้น",
+    "LCTUFast PBIntraFast FastMrg AMaxBT FastQtBtEnc ContentBasedFastQtbt FEN ECU FDM QtbttExtraFast FastTTSplit FastLocalDualTreeMode FastInferMerge",
+  ],
+  [
+    "analysis",
+    "ทำนายในเฟรม",
+    "MIP FastMIP MRL ISP LMChroma IBC IBCFastMethod BDPCM DisableIntraInInter FastUDIUseMPMEnabled FastIntraTools IntraEstDecBit NumIntraModesFullRD ReduceIntraChromaModesFullRD",
+  ],
+  [
+    "analysis",
+    "ค้นหาการเคลื่อนไหว",
+    "FastSearch FastSearchSCC SearchRange BipredSearchRange MinSearchWindow ASR HadamardME FastHAD ClipForBiPredMEEnabled FastMEAssumingSmootherMVEnabled FastMEForGenBLowDelayEnabled IntegerET FastSubPel ReduceFilterME",
+  ],
+  [
+    "analysis",
+    "ทำนายข้ามเฟรม",
+    "MaxNumMergeCand MaxNumAffineMergeCand Affine AffineType PROF Geo MaxNumGeoCand BDOF BIO DMVR SMVD AMVR IMV FastAMVR MMVD MmvdDisNum AllowDisFracMMVD SbTMVP TMVPMode CIIP BCW",
+  ],
+  [
+    "analysis",
+    "การแปลงและปัดค่า",
+    "MTS MTSImplicit MTSIntraMaxCand SBT LFNST TransformSkip TransformSkipLog2MaxSize ChromaTS JointCbCr DepQuant RDOQ RDOQTS SelectiveRDOQ SignHideFlag QuantThrVal SbbSkipThr CabacInitPresent CabacZeroWordPaddingEnabled CostMode",
+  ],
+  [
+    "misc",
+    "ป้ายสีและ HDR",
+    "sdr hdr range VideoFullRange ColourPrimaries TransferCharacteristics MatrixCoefficients ColourDescriptionPresent MasteringDisplayColourVolume MaxContentLightLevel PreferredTransferCharacteristics ChromaLocInfoPresent ChromaSampleLocType HorCollocatedChroma VerCollocatedChroma",
+  ],
+  [
+    "misc",
+    "ป้ายข้อมูลภาพ",
+    "Sar SarWidth SarHeight AspectRatioIdc AspectRatioInfoPresent OverscanInfoPresent OverscanAppropriate ChromaFormatIDC UseIdentityTableForNon420Chroma InternalBitDepth MSBExtendedBitDepth MSBExtendedBitDepthC",
+  ],
+  [
+    "misc",
+    "โครงสตรีม",
+    "accessunitdelimiter vuiparameterspresent hrdparameterspresent SEIBufferingPeriod SEIPictureTiming SEIDecodingUnitInfo decodedpicturehash SEIDecodedPictureHash SubProfile MaxBitDepthConstraint IntraConstraintFlag MaxPicSize MaxPicWidth MaxPicHeight ConformanceWindowMode ConfWinLeft ConfWinRight ConfWinTop ConfWinBottom HorizontalPadding VerticalPadding",
+  ],
+  [
+    "misc",
+    "เธรดและการแบ่งภาพ",
+    "threads mtprofile Tiles TileColumnWidthArray TileRowHeightArray EnablePicPartitioning ifp IFPLines FppLinesSynchro WaveFrontSynchro WppBitEqual EntryPointsPresent MaxParallelFrames NumParallelGOPs TileParallelCtuEnc SIMD TreatAsSubPic RPR ForceSCC",
+  ],
+  [
+    "misc",
+    "โปรแกรมจัดการให้",
+    "additional segment NumPasses TargetBitrate MaxBitrate PerceptQPA input InputFile output BitstreamFile size SourceWidth SourceHeight format framerate framescale fps tickspersec TicksPerSecond frames FramesToBeEncoded LeadFrames TrailFrames FrameSkip InputBitDepth InputBitDepthC InputChromaFormat PackedInput ReconFile OutputBitDepth OutputBitDepthC PYUV y4m logofile ClipInputVideoToRec709Range ClipOutputVideoToRec709Range Verbosity stats c WriteConfig WarnUnknowParameter MSEBasedSequencePSNR PrintHexPSNR PrintFrameMSE PrintSequenceMSE SummaryOutFilename SummaryPicFilenameBase SummaryVerboseness tracechannellist tracerule tracefile",
+  ],
+];
+
+export default {
+  sections,
   bind: {
     qp: "rate.crf",
     bitrate: "rate.kbps",

@@ -16,7 +16,10 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const invoker =
   (evaluate) =>
   (cmd, args = {}) =>
-    evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`);
+    // คำสั่งของคิวปฏิเสธเป็นก้อนข้อมูล ปล่อยไว้ตัวตรวจขึ้นแค่คำว่า Object อ่านไม่ออกว่าโปรแกรมบอกอะไร
+    evaluate(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)}).catch((e) => {
+      throw new Error(${JSON.stringify(cmd)} + " " + (typeof e === "string" ? e : JSON.stringify(e)));
+    })`);
 
 /** ไฟล์ข้อมูลที่ตัวตรวจอาจทำให้เปลี่ยน เป็น base64 · ไม่มีไฟล์คือ null */
 export const bytes = (dir = DATA) =>

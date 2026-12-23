@@ -63,6 +63,8 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
     };
     let _ = app.emit("scan-started", &folders);
     std::thread::spawn(move || {
+        // อ่าน encodes.json ทั้งไฟล์ ทำในเธรดนี้ หน้าต่างจะได้ไม่หน่วง
+        let encodes = crate::vencode::shelf::for_library(&app);
         let env = ScanEnv {
             tools: &tools,
             thumbs: &local.join("thumbs"),
@@ -70,6 +72,7 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
             folders: &folders,
             originals: &originals,
             workers: 3,
+            encodes: &encodes,
         };
         // คลังในหน่วยความจำเสียจากงานที่ล้มก่อนหน้า ไม่อ่านทับ บอกหน้าจอแล้วปลดธงกำลังอ่าน
         let existing = match lib.movies.lock_strict() {

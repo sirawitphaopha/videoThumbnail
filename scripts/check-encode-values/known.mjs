@@ -38,6 +38,7 @@ export const NEED = {
     hrd: { with: VBV },
     "hrd-concat": { with: { ...VBV, hrd: "1" } },
     "vui-hrd-info": { with: { ...VBV, hrd: "1" } },
+    "pic-struct": { with: { ...VBV, hrd: "1" } },
     "intra-refresh": { with: { ref: "1", "b-pyramid": "0", "open-gop": "0", scenecut: "0" } },
     "level-idc": { values: ["2.1", "5.1", "6.2"] },
     "limit-tu": { with: { "tu-inter-depth": "3", "tu-intra-depth": "3" } },
@@ -113,6 +114,27 @@ export const NEED = {
     TransformSkip: { with: { BDPCM: "0" } },
     WppBitEqual: { with: { threads: "0" } },
   },
+};
+
+/** ค่าที่ถูกรูปแบบของช่องข้อความ · เขียนตามที่บอกไว้บนจอ */
+export const SAMPLE = {
+  x264: {
+    asm: "auto",
+    sar: "8:9",
+    cll: "1000,400",
+    "crop-rect": "2,2,2,2",
+    "mastering-display": "G(8500,39850)B(6550,2300)R(35400,14600)WP(15635,16450)L(10000000,1)",
+  },
+  "svt-av1": {
+    asm: "max",
+    "force-key-frames": "0,0.5",
+    "qindex-offsets": "[0,0,0,0,0,0]",
+    "chroma-qindex-offsets": "[0,0,0,0,0,0]",
+    "lambda-scale-factors": "[128,128,128,128,128,128,128]",
+    "content-light": "1000,400",
+    "mastering-display": "G(0.265,0.690)B(0.150,0.060)R(0.680,0.320)WP(0.3127,0.3290)L(1000.0,0.0001)",
+  },
+  aom: { "tile-width": "1,1", "tile-height": "1" },
 };
 
 /** เรื่องข้างเคียงที่ตัวเข้ารหัสเล่าให้ฟัง ไม่ได้บอกว่าค่านั้นใช้ไม่ได้ */

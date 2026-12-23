@@ -84,7 +84,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
         }
     }
     // ที่เก็บข้อมูลหนังผู้ใหญ่ย้ายไปไดรฟ์อื่นแล้ว ให้หน้าจอเปิดรูปจากที่นั่นได้ (BUGS ข้อ 1000.1)
-    app::javmeta::home_cmd::allow_images(app.handle());
+    app::javmeta::home_cmd::settle(app.handle());
     // ไฟล์ทำค้างข้างไฟล์ของผู้ใช้ที่จดไว้รอบก่อน ลบหรือย้ายเข้าชื่อจริง แล้วจดลงบันทึกการใช้งาน (BUGS ข้อ 162.4 · app/inflight.rs)
     if let Ok(local) = app.path().app_local_data_dir() {
         let _ = std::fs::create_dir_all(&local);
@@ -126,6 +126,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     }
     // คิวแปลงวิดีโอที่จำไว้ (BUGS ข้อ 1069) · หลังกวาดไฟล์ทำค้าง เรื่องที่ค้างกลับเป็นรอ ไม่เริ่มเอง
     crate::vencode::queue::cmds::init(app.handle())?;
+    crate::vencode::shelf::start(app.handle());
     // หน้าต่างตั้งไว้ไม่แสดงตอนสร้าง (tauri.conf.json visible:false) แสดงที่นี่
     // ตอนเทสผ่าน scripts/dev-app.ps1 เปิดแบบไม่แย่งโฟกัส อยู่หลังหน้าต่างอื่น · เปิดปกติขึ้นหน้าตามปกติ
     // รุ่นจริงที่ติดตั้งแล้วก็ใช้ได้เมื่อคนเปิดตั้งตัวแปรนี้เอง ใช้เทสตัวติดตั้งตอนพี่กันลงเวร ไม่ให้หน้าต่างเด้งขึ้นหน้าจอคนอื่น (ขั้น 8)

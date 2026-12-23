@@ -165,6 +165,7 @@ fn scan_test_media() {
         folders: &folders,
         originals: "",
         workers: 3,
+        encodes: &Encodes::default(),
     };
     let calls = Mutex::new(0usize);
     let r = scan_core(&env, vec![], &|_, _, _| {
@@ -325,6 +326,12 @@ fn cover_error_does_not_force_reread() {
         ..base.clone()
     };
     assert!(scan::unchanged(&bad_cover, 100, 5));
+    // ดึงปกไม่ทันเวลาตอนเครื่องทำงานหนัก ปกไม่ได้เสีย รอบหน้าลองใหม่ (BUGS ข้อ 1109)
+    let too_slow = Movie {
+        cover_error: Some("mkvextract ไม่ตอบภายใน 60 วินาที".into()),
+        ..base.clone()
+    };
+    assert!(!scan::unchanged(&too_slow, 100, 5));
     // ไฟล์เปลี่ยนแล้วอ่านใหม่ ลองทำปกอีกครั้ง
     assert!(!scan::unchanged(&bad_cover, 101, 5));
     // มีปกแต่ภาพเล็กหายโดยไม่ได้เสีย ยังอ่านใหม่เหมือนเดิม

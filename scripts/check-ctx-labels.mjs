@@ -39,6 +39,7 @@ const MENUS = [
   "src/pages/shelf/watchItems.tsx",
   "src/lib/ctxMenuList.ts",
   "src/pages/shelf/JavTagChips.tsx",
+  "src/pages/encode/shelf/shelfActs.tsx",
 ]; // เมนูชิปแท็ก BUGS ข้อ 584.145
 const code = Object.fromEntries(MENUS.map((f) => [f, rd(f)]));
 check("ไฟล์กลางมีชื่อข้อตั้งแต่ 115 ชื่อ", Object.keys(KEYS).length >= 115, String(Object.keys(KEYS).length));
@@ -105,6 +106,7 @@ const NAME = {
   watchItems: "ชั้นวาง",
   ctxMenuList: "ช่องติ๊กหน้าตั้งค่า",
   JavTagChips: "ชิปแท็กคลังหนังผู้ใหญ่",
+  shelfActs: "ไฟล์ที่แปลงแล้ว",
 };
 const usesNow = {};
 for (const k of Object.keys(KEYS))

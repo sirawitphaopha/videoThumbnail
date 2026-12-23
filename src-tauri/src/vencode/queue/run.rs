@@ -240,6 +240,7 @@ impl Queue {
             actlog::note("จดไฟล์ที่แปลงแล้วไม่ได้", &why);
             made.notes.push(format!("จดลงรายการไฟล์ที่แปลงแล้วไม่ได้ {why}"));
         }
+        self.host.listed();
         item.result = Some(made.clone());
         let left = self.record(|g| {
             g.tally.done += 1;

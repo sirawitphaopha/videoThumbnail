@@ -78,7 +78,7 @@ export function JavGrid(p: GridProps & JavProps & { orient: "tall" | "wide"; byD
               javFavActresses={p.javFavActresses}
             />
           ) : (
-            <SkelBook key={"skel" + j} size={p.size} i={j} ratio={slot} />
+            <SkelBook key={"skel" + j} size={p.size} i={j} ratio={slot} w={bw} />
           )
         }
       />

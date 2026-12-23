@@ -39,6 +39,8 @@ pub struct World {
     working: AtomicUsize,
     pub most_at_once: AtomicUsize,
     pub ends: Mutex<Vec<Finished>>,
+    /// บอกว่ารายการไฟล์ที่แปลงเปลี่ยนกี่ครั้ง
+    pub listed: AtomicUsize,
     pub said: Mutex<Vec<EncodeQueue>>,
     pub toasts: Mutex<Vec<(String, usize)>>,
     /// กำลังถือตัวกันปิดโปรแกรมกับกันหลับอยู่กี่ชุด
@@ -212,6 +214,9 @@ impl Host for Fake {
     fn item_done(&self, item: &EncodeItem, left: usize) {
         assert!(item.result.is_some());
         self.toasts.lock().unwrap().push((item.title.clone(), left));
+    }
+    fn listed(&self) {
+        self.listed.fetch_add(1, Ordering::SeqCst);
     }
     fn finished(&self, end: Finished) {
         self.ends.lock().unwrap().push(end);

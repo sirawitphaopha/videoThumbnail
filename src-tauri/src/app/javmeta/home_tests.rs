@@ -157,6 +157,46 @@ fn picked_folder_gets_its_own_subfolder_and_bad_places_are_refused() {
     }
 }
 
+/// ปกขนาดเต็มเพิ่มมาทีหลัง ย้ายที่เก็บไว้ก่อนแล้วต้องไม่กลับไปกองที่ไดรฟ์ C (BUGS ข้อ 1105)
+#[test]
+fn a_folder_added_later_joins_the_moved_store() {
+    let d = Dir::new();
+    assert_eq!(settle(&d.local()), Ok(()));
+    assert!(
+        !d.local().join("covers-full").exists(),
+        "ยังไม่ได้ย้าย ไม่ต้องทำอะไร"
+    );
+    let root = d.0.join("ใหม่").join(FOLDER);
+    assert_eq!(d.go(Some(&root)), Ok(None));
+    // ที่เก็บที่ย้ายด้วยรุ่นก่อน ยังไม่มีโฟลเดอร์นี้ทั้งสองที่
+    fs::remove_dir(d.local().join("covers-full")).expect("ถอดทางเชื่อม");
+    fs::remove_dir(root.join("covers-full")).expect("ลบโฟลเดอร์ว่าง");
+    assert_eq!(settle(&d.local()), Ok(()));
+    d.put("covers-full/a.jpg", "ปกเต็ม");
+    let real = root.join("covers-full").join("a.jpg");
+    assert_eq!(fs::read_to_string(real).ok(), Some("ปกเต็ม".into()));
+    // เปิดโปรแกรมอีกรอบ ของเดิมอยู่ครบ แล้วกลับที่เดิมได้
+    assert_eq!(settle(&d.local()), Ok(()));
+    assert_eq!(d.go(None), Ok(None));
+    assert_eq!(d.read("covers-full/a.jpg"), "ปกเต็ม");
+    d.all_there();
+}
+
+/// มีปกอยู่ในไดรฟ์ C แล้ว ไม่ย้ายเองเงียบ ๆ · กดย้ายไปที่เดิมอีกครั้ง ย้ายเฉพาะที่ยังไม่ได้ไป
+#[test]
+fn a_folder_with_files_stays_until_asked() {
+    let d = Dir::new();
+    let root = d.0.join("ใหม่").join(FOLDER);
+    assert_eq!(d.go(Some(&root)), Ok(None));
+    fs::remove_dir(d.local().join("covers-full")).expect("ถอดทางเชื่อม");
+    d.put("covers-full/a.jpg", "ปกเต็ม");
+    assert_eq!(settle(&d.local()), Ok(()));
+    assert!(fs::read_link(d.local().join("covers-full")).is_err());
+    assert_eq!(d.go(Some(&root)), Ok(None));
+    assert!(root.join("covers-full").join("a.jpg").is_file());
+    d.all_there();
+}
+
 #[test]
 fn unplugged_drive_is_reported_as_missing() {
     let d = Dir::new();
