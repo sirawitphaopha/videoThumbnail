@@ -1,8 +1,8 @@
 // ตัวตรวจ / คั่นปุ่มตัวเลือกแบบไม่มีกรอบ (BUGS ข้อ 203.26 203.27 203.29 · พี่กันสั่ง "ฝากเช็คทุกหน้า ว่าไฮไลต์มันทับ / ไหม ถ้าทับ แก้ด้วย")
 // ระบบจำลอง theme-live-app.html เบราว์เซอร์ไม่มีหน้าต่าง · ต้องมี vite พอร์ต 1420
 // ไล่ทุกหน้าในเมนูซ้าย ทุกกลุ่มปุ่มที่มี / ต้อง ① ช่องว่างระหว่างปุ่ม 14 จุด ② / อยู่ในช่องว่าง ห่างไฮไลต์ปุ่มทั้งสองข้างอย่างน้อย 2 จุด (วัดความกว้างตัวอักษร / จริง)
+import "./lib/browsers.mjs";
 import { chromium } from "playwright";
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 let pass = 0,
   fail = 0;
 const check = (name, ok, info = "") => {
@@ -13,7 +13,8 @@ const check = (name, ok, info = "") => {
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 await p.goto("http://localhost:1420/docs/mockups/theme-live-app.html");
-await p.waitForTimeout(2500);
+await p.waitForSelector("aside [data-navlist] .nav", { timeout: 20000 });
+await p.waitForTimeout(500);
 const pages = await p.$$eval("aside button", (xs) =>
   xs.map((x) => x.textContent.trim()).filter((t) => t && !/ขยายเมนู|Expand/.test(t)),
 );

@@ -1,9 +1,9 @@
 // หัวการ์ดข้อมูลในหน้ารายละเอียดหนังผู้ใหญ่ (BUGS ข้อ 1040 1042 · pages/shelf/JavInfoHead.tsx JavActressChips.tsx components/kanji/NameKanji.tsx)
 // กดส่วนข้อมูลแล้วเทียบทุกเว็บ เลือกค่าของเว็บอื่น บันทึกแล้วหน้ารายละเอียดเปลี่ยนตาม · กดคันจิใต้ชื่อนักแสดงแล้วดูทีละตัว ไม่ไปโดนตัวกรอง
 // ระบบจำลอง theme-live-app.html ด้วยหนังสมมติของ check-jav-sites · ต้องมี vite พอร์ต 1420 (ตั้ง BASE เปลี่ยนที่อยู่ได้) · ภาพลงโฟลเดอร์ที่ส่งมาทาง SHOT
+import "./lib/browsers.mjs";
 import { chromium } from "playwright";
 import { fixture, mock } from "./check-jav-sites/fixture.mjs";
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const BASE = process.env.BASE ?? "http://127.0.0.1:1420";
 let pass = 0,
   fail = 0;

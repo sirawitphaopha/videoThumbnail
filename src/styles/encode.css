@@ -1,6 +1,8 @@
-/* หน้า encode ชั้นไฟล์ที่แปลง และคู่มือ encode (pages/encode) */
-.encpage {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-}
+/* หน้า encode ชั้นไฟล์ที่แปลง และคู่มือ encode (pages/encode) สารบัญ (BUGS ข้อ 1069)
+   ลำดับคือลำดับความสำคัญของกฎ ห้ามสลับ กฎใหม่เติมท้ายไฟล์ย่อยที่ตรงเรื่อง */
+@import "./encode/page.css";
+@import "./encode/queue.css";
+@import "./encode/settings.css";
+@import "./encode/tracks.css";
+@import "./encode/foot.css";
+@import "./encode/dialogs.css";

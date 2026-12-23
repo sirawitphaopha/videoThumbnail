@@ -749,6 +749,10 @@
   font-size: 14px;
   color: var(--txt);
 }
+/* กล่องแคบ วลีในวงเล็บย้ายลงบรรทัดใหม่ทั้งก้อน บรรทัดก่อนหน้าโดนกระจายจนตัวอักษรถ่าง จึงชิดซ้าย (BUGS ข้อ 1072) */
+.paircard .stat div {
+  text-align: left;
+}
 .pair {
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr) auto;

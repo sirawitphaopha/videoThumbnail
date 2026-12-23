@@ -1,0 +1,107 @@
+/* หน้าต่างซ้อนของหน้า encode เลือกโฟลเดอร์ ยืนยัน และนับถอยหลัง (BUGS ข้อ 1069) */
+.enc-dlg {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--txt2);
+}
+.enc-dlg p {
+  margin: 0;
+}
+.enc-dlgbad {
+  color: var(--bad-ink);
+}
+.enc-dlg > .btn {
+  align-self: flex-start;
+}
+.enc-drives {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.enc-drive {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: #fff;
+  color: var(--txt);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border 0.15s;
+}
+.enc-drive:hover {
+  background-color: #faedf1;
+  border: 1px solid #d8a9b9;
+}
+.enc-drive.on {
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent);
+}
+.enc-drive .radio {
+  margin: 0;
+}
+.enc-drive-n {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.enc-drive-n small {
+  color: var(--txt3);
+  font-size: 12px;
+}
+.enc-drive-s {
+  flex: none;
+  width: 176px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+}
+.enc-drive-s.low b {
+  color: var(--bad-ink);
+}
+.enc-file {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.enc-file b {
+  color: var(--txt);
+}
+.enc-file-at {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.enc-file-at b {
+  flex: none;
+}
+.enc-count60 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.enc-count60 b {
+  min-width: 52px;
+  font-size: 34px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}

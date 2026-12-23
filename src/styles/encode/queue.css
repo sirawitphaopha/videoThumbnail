@@ -1,0 +1,308 @@
+/* คิวฝั่งซ้ายของหน้า encode (BUGS ข้อ 1069) */
+.enc-queue {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+}
+.enc-qhead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 11px 0 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win2);
+}
+.enc-count {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.enc-count b {
+  color: var(--accent-ink);
+  font-size: 13.5px;
+}
+.enc-resume {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px 8px 18px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.enc-resume > span {
+  flex: 1;
+  min-width: 0;
+}
+.enc-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* แถวละเรื่อง */
+.encrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px 64px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 12px 8px 4px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.encrow.far {
+  display: block;
+  padding: 0;
+  height: var(--rowh, 84px);
+}
+.encrow:hover {
+  background-color: #fdf6f8;
+}
+.encrow.on {
+  background-color: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.encrow.on:hover {
+  background-color: #f8dfe8;
+}
+.encrow:focus-visible {
+  outline: 2px solid var(--accent-d);
+  outline-offset: -2px;
+}
+.enc-grip {
+  width: 16px;
+  height: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #d9b8c3;
+  cursor: grab;
+  touch-action: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.enc-grip:hover {
+  background-color: #f6e2e9;
+  color: var(--accent-ink);
+}
+.dragging,
+.dragging .enc-grip {
+  cursor: grabbing;
+}
+.encrow.dragged {
+  opacity: 0.45;
+}
+/* เส้นบอกจุดที่จะวาง */
+.encrow.drop-before::before,
+.encrow.drop-after::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent);
+}
+.encrow.drop-before::before {
+  top: -2px;
+}
+.encrow.drop-after::after {
+  bottom: 0;
+}
+
+.encthumb {
+  width: 64px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d3a9b6;
+}
+.encthumb img {
+  max-width: 100%;
+  max-height: 100%;
+  box-shadow: 0 1px 4px rgba(60, 25, 40, 0.25);
+}
+.encrow-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.encrow-t {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--txt);
+}
+.encrow-t,
+.encrow-io > b,
+.encrow-io > span,
+.encrow-p,
+.encrow-nums > [data-elip] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 2px;
+  margin-left: -2px;
+}
+.encrow-io {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 20px;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.encrow-io > span {
+  flex: 0 1 auto;
+}
+.encrow-io > b {
+  flex: 0 1 auto;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.encrow-io > svg {
+  flex: none;
+  opacity: 0.7;
+}
+.encrow-s,
+.encrow-nums {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 20px;
+  font-size: 12.5px;
+  color: var(--txt2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.encrow-s.work {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+.encrow-nums b {
+  flex: none;
+  min-width: 34px;
+  color: var(--accent-ink);
+}
+.encrow-nums > span:not([data-elip]) {
+  flex: none;
+}
+.encrow-nums > [data-enc-eta] {
+  margin-left: auto;
+}
+.encrow-p {
+  margin-left: auto;
+  color: var(--txt3);
+}
+.encrow-s .saved {
+  color: var(--ok-ink);
+}
+.encrow-s .grew {
+  color: var(--warn-ink);
+}
+.encrow-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 60px;
+}
+.encrow-acts .ib {
+  width: 28px;
+  height: 28px;
+}
+.encrow-why {
+  grid-column: 3 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.encrow-why.bad {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.encrow-why .btn {
+  flex: none;
+}
+
+/* โครงจางตอนรอคิว */
+.skelrow {
+  cursor: default;
+}
+.skelrow:hover {
+  background: none;
+}
+.skelrow .encrow-main {
+  gap: 9px;
+}
+
+/* ลากไฟล์เข้ามาตอนมีคิวอยู่แล้ว */
+.enc-overhint {
+  position: sticky;
+  bottom: 0;
+  padding: 14px;
+  text-align: center;
+  font-weight: 700;
+  background: var(--accent);
+  color: #fff;
+}
+.enc-queue.over {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.enc-drop {
+  flex: 1;
+  margin: 14px 18px;
+}
+.enc-unread {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.enc-unread .stat {
+  width: 100%;
+}
+.enc-unread p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.enc-unread-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

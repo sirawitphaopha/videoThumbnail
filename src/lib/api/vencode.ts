@@ -62,6 +62,8 @@ export type EncodeResult = {
   srcSize: number;
   duration: number;
   frames: number;
+  /** ต้นฉบับมีจุดเสีย ภาพในไฟล์ใหม่แตกหรือหายตรงนั้น */
+  damaged: boolean;
   took: number;
   commands: string[];
   encoder: string;
@@ -179,6 +181,67 @@ export type EncodeProgress = {
   step: { phase: string; pct: number; eta: number | null; fps: number | null; bytes: number };
 };
 
+/** สภาพของเรื่องในคิว (queue/ ฝั่ง Rust · BUGS ข้อ 1069) · wait รอ work กำลังทำ stop หยุดเอง */
+export type EncodeState = "wait" | "work" | "done" | "fail" | "stop";
+export type QueueProblem = { kind: string; title: string; detail: string[] };
+export type EncodeItem = {
+  /** ไม่ซ้ำข้ามการเปิดโปรแกรม */
+  id: string;
+  /** outDir ว่างคือใช้ค่าตั้ง encode.dir ตอนเริ่ม */
+  job: EncodeJob;
+  /** รหัสชุด ว่างคือค่าที่ตั้งเอง */
+  preset: string;
+  presetName: string;
+  title: string;
+  /** เลขเรื่องบนชั้น */
+  movie: string | null;
+  adult: boolean;
+  state: EncodeState;
+  /** ผลอ่านไฟล์ไว้แสดงอย่างเดียว null คือกำลังอ่าน */
+  source: EncodeSource | null;
+  /** อ่านไฟล์ไม่ได้เพราะอะไร */
+  bad: string | null;
+  problem: QueueProblem | null;
+  result: EncodeResult | null;
+  /** ขนาดที่คาด ล้างเมื่อค่าเปลี่ยน */
+  estimate: EncodeEstimate | null;
+  /** ส่งต้นฉบับลงถังขยะแล้ว */
+  trashed: boolean;
+  added: number;
+  finished: number | null;
+};
+export type EncodeAfter = "" | "sleep" | "shutdown";
+export type EncodeQueue = {
+  items: EncodeItem[];
+  running: boolean;
+  pausing: boolean;
+  stopping: boolean;
+  /** ไม่จำข้ามการเปิดโปรแกรม */
+  after: EncodeAfter;
+  /** อ่าน encode-queue.json ไม่ได้เพราะอะไร */
+  broken: string | null;
+};
+export type EncodeAdd = {
+  files: import("../encodeBus").EncodeFile[];
+  spec: VideoEncodeSpec;
+  preset: string;
+  presetName: string;
+};
+export type EncodeEdit = {
+  ids: string[];
+  spec?: VideoEncodeSpec;
+  preset?: string;
+  presetName?: string;
+  tracks?: TrackPick[];
+  name?: string;
+};
+/** ไดรฟ์ที่เขียนได้ app คือไดรฟ์ที่โปรแกรมอยู่ */
+export type EncodeDrive = { root: string; free: number; total: number; app: boolean };
+/** ชุดที่พี่กันบันทึกเอง (encode-presets.json) */
+export type MyPreset = { id: string; name: string; spec: VideoEncodeSpec };
+/** เหตุการณ์ venc-finished ตอนจบคิว · damaged อยู่ใน done แล้ว · saved ไบต์ที่เล็กลงรวม */
+export type EncodeFinished = { done: number; failed: number; damaged: number; saved: number; after: EncodeAfter };
+
 export const vencodeApi = {
   source: (path: string) => call<EncodeSource>("venc_source", { path }),
   codecs: () => call<EncodeTable>("venc_codecs"),
@@ -191,4 +254,38 @@ export const vencodeApi = {
   estimate: (id: string, job: EncodeJob) => call<EncodeEstimate>("venc_estimate", { id, job }),
   run: (id: string, job: EncodeJob) => call<EncodeResult>("venc_run", { id, job }),
   stop: (id: string) => call<void>("venc_stop", { id }),
+};
+
+/** คิวของ Rust หน้าจอแค่แสดงกับสั่ง ผลที่เปลี่ยนมาทางเหตุการณ์ venc-queue */
+export const vencQueueApi = {
+  get: () => call<EncodeQueue>("venc_queue"),
+  /** อ่านไฟล์คิวที่เสียอีกครั้ง · fresh ยังอ่านไม่ได้ก็เก็บไฟล์เดิมไว้ชื่ออื่นแล้วเริ่มคิวใหม่ */
+  reopen: (fresh: boolean) => call<void>("venc_queue_reopen", { fresh }),
+  /** คืนเลขของเรื่องที่เพิ่มจริง โฟลเดอร์แตกเป็นไฟล์ให้แล้ว */
+  add: (a: EncodeAdd) => call<string[]>("venc_queue_add", { ...a }),
+  set: (e: EncodeEdit) => call<void>("venc_queue_set", { ...e }),
+  /** กฎภาษา รายการว่างคือเก็บหมด · คืนชื่อเรื่องที่ไม่มีเสียงภาษาที่เลือกเลย จึงเก็บเสียงแทร็กแรกไว้ */
+  langs: (ids: string[], audio: string[], subs: string[]) => call<string[]>("venc_queue_langs", { ids, audio, subs }),
+  remove: (ids: string[]) => call<void>("venc_queue_remove", { ids }),
+  move: (id: string, to: number) => call<void>("venc_queue_move", { id, to }),
+  retry: (ids: string[]) => call<void>("venc_queue_retry", { ids }),
+  clearDone: () => call<void>("venc_queue_clear_done"),
+  /** ไม่ส่ง ids คือทุกเรื่องที่รอ · เริ่มไม่ได้ promise ล้มพร้อม QueueProblem */
+  start: (ids?: string[]) => call<void>("venc_queue_start", { ids }),
+  pause: (on: boolean) => call<void>("venc_queue_pause", { on }),
+  /** ไม่ส่ง id คือทั้งคิว */
+  stop: (id?: string) => call<void>("venc_queue_stop", { id }),
+  after: (kind: EncodeAfter) => call<void>("venc_queue_after", { kind }),
+  /** ให้เครื่องหลับหรือปิดจริง หน้าจอนับถอยหลังให้ยกเลิกได้ก่อนเรียก */
+  power: (kind: EncodeAfter) => call<void>("venc_power", { kind }),
+  trashSource: (id: string) => call<void>("venc_trash_source", { id }),
+  drives: () => call<EncodeDrive[]>("venc_drives"),
+};
+
+export const myPresetApi = {
+  list: () => call<MyPreset[]>("venc_my_presets"),
+  save: (p: { id?: string; name: string; spec: VideoEncodeSpec }) => call<MyPreset>("venc_my_preset_save", { ...p }),
+  remove: (id: string) => call<void>("venc_my_preset_delete", { id }),
+  export: (id: string, path: string) => call<void>("venc_my_preset_export", { id, path }),
+  import: (path: string) => call<MyPreset>("venc_my_preset_import", { path }),
 };

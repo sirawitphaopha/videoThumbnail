@@ -1,0 +1,102 @@
+//! ของนอกคิวตัวจริง เครื่องยนต์ชั้น 1.1 ค่าตั้ง หน้าจอ และแจ้งเตือนของ Windows (BUGS ข้อ 1069) · คู่กับของปลอมใน testkit_tests.rs
+use std::any::Any;
+use std::path::Path;
+use std::sync::Arc;
+
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_notification::NotificationExt;
+
+use super::host::{Host, Stop};
+use super::{EncodeItem, EncodeQueue, Finished, notice};
+use crate::app::actlog;
+use crate::app::finish::ApplyProblem;
+use crate::app::jobs::Jobs;
+use crate::app::lock::LockExt;
+use crate::app::store::SettingsStore;
+use crate::vencode::cmds::{run_queued, settings};
+use crate::vencode::size::{self, Estimate};
+use crate::vencode::source::{self, SourceInfo};
+use crate::vencode::spec::{EncodeJob, EncodeResult};
+use crate::vencode::{EncodeSet, power, run};
+
+pub struct Real(pub AppHandle);
+
+/// ไฟล์อยู่ในโฟลเดอร์นี้หรือโฟลเดอร์ย่อย · Windows ไม่แยกตัวใหญ่ตัวเล็กในที่อยู่
+fn inside(path: &str, folder: &str) -> bool {
+    let clean = |s: &str| s.replace('/', "\\").to_lowercase();
+    let folder = clean(folder);
+    let folder = folder.trim_end_matches('\\');
+    !folder.is_empty()
+        && clean(path)
+            .strip_prefix(folder)
+            .is_some_and(|rest| rest.starts_with('\\'))
+}
+
+impl Real {
+    fn jobs(&self) -> Arc<Jobs> {
+        self.0.state::<Arc<Jobs>>().inner().clone()
+    }
+}
+
+impl Host for Real {
+    fn settings(&self) -> EncodeSet {
+        settings(&self.0)
+    }
+    fn source(&self, path: &Path) -> Result<SourceInfo, String> {
+        source::read(&crate::app::tools::tools_dir(&self.0)?, path)
+    }
+    fn estimate(&self, id: &str, job: &EncodeJob, stop: Stop) -> Result<Estimate, ApplyProblem> {
+        run_queued(&self.0, id, job, None, stop, size::estimate)
+    }
+    fn encode(
+        &self,
+        id: &str,
+        job: &EncodeJob,
+        expect: Option<u64>,
+        stop: Stop,
+    ) -> Result<EncodeResult, ApplyProblem> {
+        run_queued(&self.0, id, job, expect, stop, run::encode)
+    }
+    fn free(&self, dir: &str) -> u64 {
+        crate::app::drives::drive_free(dir).free
+    }
+    fn adult(&self, path: &str) -> bool {
+        let settings = self.0.state::<SettingsStore>();
+        let set = settings.current.lock_or_recover();
+        set.adult_folders.iter().any(|f| inside(path, f))
+    }
+    fn closing(&self) -> bool {
+        self.jobs().cancelled()
+    }
+    fn hold(&self) -> Box<dyn Any> {
+        Box::new((self.jobs().start(), power::stay_awake()))
+    }
+    fn trash(&self, file: &Path) -> Result<(), String> {
+        crate::app::trash::to_trash(file)
+    }
+    fn changed(&self, queue: &EncodeQueue) {
+        let _ = self.0.emit("venc-queue", queue);
+    }
+    fn item_done(&self, item: &EncodeItem, left: usize) {
+        let Some((title, body)) = notice::words(item, left) else {
+            return;
+        };
+        let shown = self
+            .0
+            .notification()
+            .builder()
+            .title(title)
+            .body(body)
+            .show();
+        if let Err(why) = shown {
+            actlog::note("แจ้งเตือนของ Windows ไม่ขึ้น", &why.to_string());
+        }
+    }
+    fn finished(&self, end: Finished) {
+        let _ = self.0.emit("venc-finished", end);
+    }
+}
+
+#[cfg(test)]
+#[path = "real_tests.rs"]
+mod tests;

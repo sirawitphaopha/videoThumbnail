@@ -1,9 +1,9 @@
 // หน้าพจนานุกรมคันจิ กับหน้าต่างดูคันจิของชื่อ (BUGS ข้อ 1037 1037.1 1037.2 · pages/settings/kanji · components/kanji · lib/charCount.ts kanjiDict.ts)
 // ระบบจำลอง theme-live-app.html ด้วยหนังสมมติของ check-jav-sites · ต้องมี vite พอร์ต 1420 (ตั้ง BASE เปลี่ยนที่อยู่ได้) · ภาพลงโฟลเดอร์ที่ส่งมาทาง SHOT
 // ตรวจ จำนวนที่นับ ตัวกรอง การเรียง การค้นห้าแบบ ครบ 13,108 ตัวเลื่อนแล้วไม่ว่าง แผงรายละเอียด ปุ่มลูกศร ไม่ล้นจอเล็กกับ 2K · กดชื่อแล้วบอกเสียงที่ใช้ ไม่ไปเลือกค่าของช่อง
+import "./lib/browsers.mjs";
 import { chromium } from "playwright";
 import { fixture, mock } from "./check-jav-sites/fixture.mjs";
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const BASE = process.env.BASE ?? "http://127.0.0.1:1420";
 let pass = 0,
   fail = 0;

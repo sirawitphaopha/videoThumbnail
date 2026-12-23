@@ -290,6 +290,16 @@ fn half_a_file_is_not_called_finished() {
     std::fs::write(&hurt, &spots).unwrap();
     let (r, _) = made(&job(&hurt, dir.path(), "x264", "mkv"));
     assert!(r.notes.iter().any(|n| n.contains("จุดเสีย")), "{:?}", r.notes);
+    assert!(r.damaged, "หน้าจอต้องรู้ว่าไฟล์ใหม่ภาพไม่ครบ");
+    // คัดลอกภาพมาทั้งดุ้น เสียเท่าต้นฉบับ ไม่ได้หายเพิ่ม
+    let (r, _) = made(&job(&hurt, dir.path(), "copy", "mkv"));
+    assert!(!r.damaged, "{:?}", r.notes);
+    let (r, _) = made(&job(&whole, dir.path(), "x264", "mkv"));
+    assert!(
+        !r.damaged && !r.notes.iter().any(|n| n.contains("จุดเสีย")),
+        "{:?}",
+        r.notes
+    );
 }
 
 /// โฟลเดอร์ปลายทางที่อยู่ยาวจนเปิดเครื่องมือในโฟลเดอร์ชั่วคราวข้างกันไม่ได้

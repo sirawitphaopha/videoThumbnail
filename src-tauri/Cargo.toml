@@ -22,6 +22,10 @@ tauri = { version = "2.13.1", features = ["protocol-asset", "unstable"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+# แจ้งเตือนของ Windows ตอนแปลงวิดีโอเสร็จ (BUGS ข้อ 1069 · รายงาน encode ข้อ 18.2.9) เรียกจากฝั่ง Rust อย่างเดียว ไม่เปิดสิทธิ์ให้หน้าจอ
+tauri-plugin-notification = "2"
+# กันเครื่องหลับระหว่างคิว encode เดิน (BUGS ข้อ 1069) · ต้องสร้างกับทิ้งในเธรดเดียวกัน
+keepawake = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dunce = "1"

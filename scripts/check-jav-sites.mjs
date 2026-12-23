@@ -3,13 +3,13 @@
 // ตรวจ ตัวกรอง ค้นหา เรียง ภาพรวมกับทีละช่อง เว็บอื่น csv · เลื่อนแล้วไม่มีแถวว่าง · เลือกค่า บันทึก ดึงใหม่ เปิดเว็บจริง
 //   · หน้าเว็บที่เก็บไว้ไม่มีสคริปต์หรือลิงก์ออกเน็ต ลบได้ · ปุ่มไม่ขยับตอนข้อความเปลี่ยน · จอ 2K · เมนูคลิกขวา · ภาพลงโฟลเดอร์ที่ส่งมาทาง SHOT
 // ทุกข้อลองทำโค้ดให้พังแล้วฟ้องจริง 22 ธ.ค. 2569 · หนังสมมติกับคำสั่งแทนฝั่ง Rust อยู่ check-jav-sites/fixture.mjs · ข้อตรวจอยู่ table.mjs dialog.mjs save.mjs
+import "./lib/browsers.mjs";
 import { chromium } from "playwright";
 import { dialogCovers, dialogPages } from "./check-jav-sites/dialog.mjs";
 import { fixture, mock } from "./check-jav-sites/fixture.mjs";
 import { saving } from "./check-jav-sites/save.mjs";
 import { tableFind, tableLook } from "./check-jav-sites/table.mjs";
 import { nameTags } from "./check-jav-sites/tags.mjs";
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const BASE = process.env.BASE ?? "http://127.0.0.1:1420";
 let pass = 0,
   fail = 0;

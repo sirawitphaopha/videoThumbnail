@@ -73,7 +73,8 @@ pub fn encode(job: &EncodeJob, cx: &Ctx) -> Result<EncodeResult, ApplyProblem> {
     let video = VideoJob::new(job, &src).map_err(other)?;
     let tracks = tracks::resolve(job, &src, video.container);
     let (dir, stem) = place(job, &src).map_err(other)?;
-    check_space(&video, job, &tracks, &dir, &untouched)?;
+    let need = size::need_bytes(&video, job, &tracks, cx.expect);
+    check_space(need, &dir, &untouched)?;
     let scratch = Scratch::new(&dir, &stem, cx.work).map_err(other)?;
     let notes = RefCell::new(vec![]);
     let meter = Meter::new(cx.emit, &video, &tracks);
@@ -107,6 +108,7 @@ pub fn encode(job: &EncodeJob, cx: &Ctx) -> Result<EncodeResult, ApplyProblem> {
         src_size: src.size,
         duration: done.checked.duration,
         frames: done.checked.frames,
+        damaged: done.damaged,
         took: t0.elapsed().as_secs_f64(),
         commands,
         encoder: done.encoder,
@@ -155,14 +157,7 @@ fn place(job: &EncodeJob, src: &SourceInfo) -> Result<(PathBuf, String), String>
     Ok((dir, stem))
 }
 
-fn check_space(
-    video: &VideoJob,
-    job: &EncodeJob,
-    tracks: &Tracks,
-    dir: &Path,
-    untouched: &str,
-) -> Result<(), ApplyProblem> {
-    let need = size::need_bytes(video, job, tracks);
+fn check_space(need: u64, dir: &Path, untouched: &str) -> Result<(), ApplyProblem> {
     let free = free_space(dir);
     if free >= need {
         return Ok(());
@@ -181,6 +176,7 @@ struct Made {
     path: PathBuf,
     checked: verify::Checked,
     encoder: String,
+    damaged: bool,
 }
 
 fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made, ApplyProblem> {
@@ -212,6 +208,7 @@ fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made,
         path,
         checked,
         encoder: picture.encoder,
+        damaged: picture.damaged,
     })
 }
 
@@ -222,6 +219,7 @@ struct Picture {
     /// มีเฟรมซ้ำหรือถูกตัดเพื่อให้เฟรมเรตคงที่
     reframed: bool,
     encoder: String,
+    damaged: bool,
 }
 
 /// เฟรมหายเพราะเฟรมเรตไม่คงที่จริง ทำใหม่แบบคงเวลาเดิม · สุ่มดูแปดจุดก่อนเริ่มไม่ได้เห็นทั้งเรื่อง
@@ -303,8 +301,9 @@ fn picture(
             w.meter.again(1.0);
             continue;
         }
-        source_notes(w, &log, &p)?;
+        let damaged = source_notes(w, &log, &p)? && !w.video.codec.is_copy();
         return Ok(Some(Picture {
+            damaged,
             encoder: encoder_name::of(w.video.codec, &log, &out),
             path: out,
             frames: p.frame,
@@ -381,7 +380,8 @@ fn one_pass(
 }
 
 /// ต้นฉบับมีจุดเสียไหม · ขาดไปมากคือไฟล์เสียกลางเรื่อง ไม่ปล่อยให้ได้หนังครึ่งเรื่องแล้วบอกว่าเสร็จ
-fn source_notes(w: &Work, log: &Log, p: &Progress) -> Result<(), ApplyProblem> {
+/// เสียเป็นช่วงสั้น ไม่ทิ้งงานที่ทำมาเป็นชั่วโมง แต่คืน true ให้หน้าจอบอกชัดและไม่ให้ทิ้งต้นฉบับ
+fn source_notes(w: &Work, log: &Log, p: &Progress) -> Result<bool, ApplyProblem> {
     let short = w.secs - p.secs;
     if log.error_count > 0 && short > (w.secs * 0.02).max(2.0) {
         return Err(fail(
@@ -393,16 +393,18 @@ fn source_notes(w: &Work, log: &Log, p: &Progress) -> Result<(), ApplyProblem> {
             ],
         ));
     }
-    if log.error_count > 0 {
+    let damaged = log.error_count > 0;
+    if damaged {
         w.note(format!("ต้นฉบับมีจุดเสีย {} จุด ภาพตรงนั้นอาจแตก", log.error_count));
     }
     if let (Some(n), None, Timing::Grid | Timing::Exact) =
         (w.src.video.frames, w.video.cut, w.video.timing)
         && n > p.frame
     {
-        w.note(format!("ต้นฉบับจดไว้ว่ามี {n} เฟรม ถอดได้ {} เฟรม", p.frame));
+        let (all, got) = (problems::count_text(n), problems::count_text(p.frame));
+        w.note(format!("ต้นฉบับจดไว้ว่ามี {all} เฟรม ถอดได้ {got} เฟรม"));
     }
-    Ok(())
+    Ok(damaged)
 }
 
 /// ตั้งชื่อจริงแบบไม่เขียนทับ สองงานที่เสร็จพร้อมกันได้คนละชื่อ

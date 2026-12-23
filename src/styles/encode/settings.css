@@ -1,0 +1,266 @@
+/* ฝั่งตั้งค่าของหน้า encode หัวว่าตั้งให้ใคร ชุด สรุปไฟล์ใหม่ คุณภาพ (BUGS ข้อ 1069)
+   หัวข้อคั่นด้วยเส้นบาง ไม่ใช้การ์ดซ้อน จอ 1280 × 800 จึงเห็นได้หลายหัวข้อพร้อมกัน */
+.enc-set {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.enc-target {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 9px 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.enc-target-k {
+  flex: none;
+  color: var(--txt2);
+}
+.enc-target b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent-ink);
+}
+.enc-setbody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 16px;
+}
+.enc-setbody > .stat {
+  margin-top: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.enc-setbody > .stat-button:hover {
+  background: #f9cccc;
+}
+.enc-secs[inert] {
+  opacity: 0.55;
+}
+.enc-sec {
+  padding: 12px 0 13px;
+}
+.enc-secs > .enc-sec + .enc-sec,
+.enc-secs + div > .enc-sec {
+  border-top: 1px solid var(--line);
+}
+.enc-sec > h3 {
+  margin: 0 0 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--txt);
+}
+.enc-sec > h3 > span,
+.enc-qlabel,
+.enc-out dt,
+.enc-opt > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.enc-note {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--txt3);
+}
+.enc-sec .dd {
+  height: 34px;
+  font-size: 13.5px;
+}
+.enc-links {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 5px -7px 0;
+}
+.enc-own {
+  margin-top: 8px;
+  padding: 4px 4px 4px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 8px;
+  background: var(--info-soft);
+  color: var(--info-ink);
+  font-size: 12.5px;
+}
+
+/* ไฟล์จะออกมาเป็น ของเดิมกับของใหม่ */
+.enc-out {
+  margin: 0;
+}
+.enc-outrow {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 28px;
+  font-size: 13px;
+}
+.enc-outrow + .enc-outrow {
+  border-top: 1px dashed var(--line);
+}
+.enc-out dt {
+  color: var(--txt2);
+  white-space: nowrap;
+}
+.enc-out dd {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.enc-out dd > svg {
+  flex: none;
+  color: var(--txt3);
+}
+.enc-out dd > b,
+.enc-old {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enc-out dd > b {
+  flex: 1;
+  color: var(--accent-ink);
+}
+.enc-old {
+  flex: 0 0 39%;
+  color: var(--txt3);
+}
+.enc-box {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+}
+.enc-box .dd {
+  height: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+/* แปลงหลายแทร็กคนละแบบข้อความยาว ให้ขึ้นบรรทัดใหม่แทนโดนตัด */
+.enc-outrow[data-enc-out="audio"] dd > b {
+  white-space: normal;
+  line-height: 1.45;
+}
+.enc-outrow .seg.sm button {
+  height: 26px;
+  font-size: 12.5px;
+}
+.enc-outrow[data-enc-hdr] dd {
+  padding: 3px 0;
+}
+.enc-out .enc-why {
+  grid-column: 2;
+  padding-bottom: 5px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--warn-ink);
+}
+.enc-keeps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.enc-keep {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--txt);
+}
+.enc-keep-k {
+  flex: none;
+  font-weight: 600;
+}
+.enc-keep > [data-enc-new] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent-ink);
+}
+.enc-keep.none {
+  background: var(--win2);
+}
+.enc-keep.none > [data-enc-new] {
+  color: var(--txt3);
+}
+.enc-keep .switch,
+.enc-track .switch,
+.enc-opt .switch {
+  scale: 0.8;
+  margin: 0 -4px;
+}
+
+/* คุณภาพ */
+.enc-qrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.enc-qlabel {
+  flex: none;
+  color: var(--txt2);
+}
+.enc-crf {
+  display: flex;
+  padding: 11px 9px 9px;
+}
+.enc-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--txt3);
+}
+.enc-est {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  margin-top: 8px;
+}
+.enc-est .btn {
+  flex: none;
+}
+.enc-estout {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ok-ink);
+  font-variant-numeric: tabular-nums;
+}
+.enc-estout b {
+  color: var(--txt);
+}
+.enc-estout small {
+  display: block;
+  font-size: 12px;
+  color: var(--txt3);
+}

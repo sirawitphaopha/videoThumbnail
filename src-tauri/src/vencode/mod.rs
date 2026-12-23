@@ -1,8 +1,10 @@
 //! ระบบ encode แปลงไฟล์วิดีโอ (ROADMAP ข้อ 26 · แผน docs/PLAN-2026-12-23-ระบบ-encode.md)
 //! ไม่ใช้ชื่อ encode เฉย ๆ เพราะระบบเสียงมี audio/encode อยู่แล้ว · ไฟล์หนังต้นทางอ่านอย่างเดียว ไม่มีจุดไหนในโฟลเดอร์นี้แก้ ย้าย หรือลบ
+//! ยกเว้น queue/trash.rs ที่เดียว ส่งต้นฉบับลงถังขยะเมื่อผู้ใช้กดเองและผ่านครบทุกด่าน
 //!
 //! ค่าที่ตั้งอยู่ spec.rs · ตารางตัวเข้ารหัส codecs.rs codec_table.rs codec_gpu.rs กล่องไฟล์ containers.rs ค่าละเอียด params.rs ชุดตั้งต้น presets.rs
 //! ก่อนเริ่ม source.rs อ่านต้นทาง timing.rs ดูเฟรมเรต tracks.rs เลือกแทร็ก problems.rs ไล่ค่าที่ขัดกัน size.rs คิดขนาด
+//! คิวของหน้า encode อยู่ queue/ · mine.rs ชุดที่ผู้ใช้บันทึก history.rs รายการไฟล์ที่แปลงแล้ว power.rs กันหลับกับปิดเครื่อง (BUGS ข้อ 1069)
 //! ตอนทำ run.rs เดินทีละขั้น rest.rs sound.rs args.rs filters.rs mux.rs mux_mkv.rs verify.rs · proc.rs เรียกเครื่องมือ scratch.rs โฟลเดอร์ชั่วคราว meter.rs ความคืบหน้า why.rs เหตุที่ล้ม
 use std::path::Path;
 
@@ -17,14 +19,18 @@ pub mod codecs;
 pub mod containers;
 mod encoder_name;
 mod filters;
+pub mod history;
 mod meter;
+pub mod mine;
 mod mux;
 mod mux_mkv;
 mod params;
+pub mod power;
 pub mod presets;
 pub mod problems;
 mod problems_tracks;
 mod proc;
+pub mod queue;
 mod rest;
 pub mod run;
 mod scratch;
@@ -47,6 +53,8 @@ pub struct Ctx<'a> {
     pub user_encoders: &'a Path,
     /// idle normal
     pub priority: &'a str,
+    /// ขนาดไฟล์ใหม่ที่คาดจากการลองเข้ารหัสจริง ใช้เช็กที่ว่างแทนการเดาจากจำนวนจุดภาพ
+    pub expect: Option<u64>,
     pub stop: &'a (dyn Fn() -> bool + Sync),
     pub emit: &'a dyn Fn(Step),
 }

@@ -111,6 +111,7 @@ fn the_estimate_is_close_to_the_real_file() {
                 work: work.path(),
                 user_encoders: work.path(),
                 priority: "normal",
+                expect: None,
                 stop: &|| false,
                 emit: &|_| {},
             },
@@ -143,9 +144,17 @@ fn space_covers_both_copies() {
         j.spec.video.rate.mode = mode.into();
         j.spec.audio.mode = "none".into();
         let v = VideoJob::new(&j, &src).unwrap();
-        need_bytes(&v, &j, &Tracks::default())
+        need_bytes(&v, &j, &Tracks::default(), None)
     };
     let slack = 64 << 20;
+    let known = |container: &str| {
+        let mut j = sized(100.0);
+        j.spec.container = container.into();
+        let v = VideoJob::new(&j, &src).unwrap();
+        need_bytes(&v, &j, &Tracks::default(), Some(30_000_000))
+    };
+    assert_eq!(known("mkv"), 60_000_000 + slack, "ลองจริงแล้วใช้ค่าที่ลอง ไม่เดา");
+    assert_eq!(known("raw"), 30_000_000 + slack);
     assert_eq!(need("mp4", "x264", "size"), 200_000_000 + slack);
     assert_eq!(need("raw", "x264", "size"), 100_000_000 + slack);
     assert_eq!(need("mkv", "copy", "crf"), 2 * src.size + slack);

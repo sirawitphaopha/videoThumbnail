@@ -1,0 +1,183 @@
+/* แทร็กของเรื่องเดียว กฎภาษา และข้อที่ควรรู้ก่อนเริ่มของหน้า encode (BUGS ข้อ 1069) */
+.enc-tracks {
+  display: flex;
+  flex-direction: column;
+}
+.enc-track {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 4px 0;
+}
+.enc-track.sub {
+  min-height: 34px;
+  padding: 0;
+}
+.enc-track + .enc-track {
+  border-top: 1px dashed var(--line);
+}
+.enc-track .ft {
+  flex: none;
+  min-width: 60px;
+  height: 22px;
+  font-size: 11.5px;
+}
+.enc-trmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.enc-trname,
+.enc-trsub,
+.enc-track .enc-link > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enc-trname {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--txt2);
+}
+.enc-trname b {
+  color: var(--txt);
+}
+.enc-trsub {
+  font-size: 12px;
+  color: var(--txt3);
+}
+.enc-track .enc-link {
+  align-self: flex-start;
+  max-width: calc(100% + 7px);
+  margin-left: -7px;
+  height: 22px;
+}
+.enc-track.gone .enc-trmain,
+.enc-track.gone > .ft {
+  opacity: 0.5;
+}
+.enc-track.gone .enc-trname {
+  text-decoration: line-through;
+}
+.enc-track .seg.sm button {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+.enc-qrow .seg.sm button {
+  height: 28px;
+  font-size: 12.5px;
+}
+.enc-qrow > .enc-link {
+  margin-left: auto;
+}
+
+/* กฎภาษา */
+.enc-langs {
+  margin-top: 8px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.enc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.enc-chips .enc-qlabel {
+  width: 88px;
+}
+.enc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #e8cdd6;
+  border-radius: 99px;
+  background-color: #fff;
+  color: var(--txt2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border 0.15s;
+}
+.enc-chip small {
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+.enc-chip:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+  border: 1px solid #d8a9b9;
+}
+.enc-chip.on {
+  background-color: var(--accent);
+  color: #fff;
+  border: 1px solid var(--accent);
+}
+.enc-chip.on:hover {
+  background-color: var(--accent-d);
+  color: #fff;
+  border: 1px solid var(--accent-d);
+}
+.enc-langfoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.enc-langfoot .btn {
+  flex: none;
+}
+.enc-langout {
+  min-width: 0;
+  line-height: 1.5;
+}
+
+/* ควรรู้ก่อนเริ่ม */
+.enc-problems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.enc-problems li {
+  display: flex;
+  gap: 8px;
+}
+.enc-problems li > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.enc-problems li.warn > svg {
+  color: #c08a1c;
+}
+.enc-problems li.bad {
+  color: var(--bad-ink);
+}
+.enc-problems li.ok {
+  color: var(--txt3);
+}
+.enc-problems small {
+  display: block;
+  font-size: 12px;
+  color: var(--txt3);
+}

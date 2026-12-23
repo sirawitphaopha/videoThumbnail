@@ -388,6 +388,19 @@ fn check_loss(f: &mut Found, format: &Format, src: &SourceInfo) {
     }
 }
 
+/// ใส่จุลภาคคั่นหลักพัน 1440 เป็น 1,440
+pub fn count_text(n: u64) -> String {
+    let digits = n.to_string();
+    let mut text = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, d) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(d);
+    }
+    text
+}
+
 /// เฟรมเรตให้คนอ่าน 23.976 29.97 25
 pub fn fps_text(fps: f64) -> String {
     let s = format!("{fps:.3}");

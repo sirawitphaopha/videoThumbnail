@@ -23,6 +23,18 @@ fn peek_reads_but_keeps_poison() {
     assert_eq!(*ok.lock_strict().unwrap(), 3);
 }
 
+/// กดซ้ำกี่ครั้งก็โดนกันจนกว่างานแรกจบ · ครั้งที่จองไม่ได้ห้ามปลดธงของงานแรก (BUGS ข้อ 1071)
+#[test]
+fn a_refused_take_keeps_the_first_job_guarded() {
+    let flag = AtomicBool::new(false);
+    let first = Running::take(&flag).unwrap();
+    for _ in 0..3 {
+        assert!(Running::take(&flag).is_none());
+    }
+    drop(first);
+    assert!(Running::take(&flag).is_some());
+}
+
 /// ข้อ 39 · ธงกำลังใส่โปสเตอร์คืนเองแม้งานพังกลางทาง งานถัดไปจองได้
 #[test]
 fn running_flag_released_on_panic() {

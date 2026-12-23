@@ -1,0 +1,294 @@
+//! เดินคิว (BUGS ข้อ 1069 · รายงานข้อ 18.2.7 18.7.4) · เธรดเดียวคอยหยิบ เรื่องละหนึ่งเธรดคอยทำ พร้อมกันตามค่าตั้ง
+//! เรื่องที่พังไม่หยุดคิว · ปิดโปรแกรมกลางทาง เรื่องที่ทำอยู่กลับเป็นรอ · ผู้ใช้สั่งหยุดเองเป็นหยุด
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use super::space::drive_of;
+use super::store::Inner;
+use super::{EncodeItem, EncodeState, Finished, Queue, QueueProblem};
+use crate::app::actlog;
+use crate::app::finish::{ApplyProblem, fail};
+use crate::vencode::EncodeSet;
+use crate::vencode::history;
+use crate::vencode::power::After;
+use crate::vencode::spec::EncodeResult;
+
+/// ไม่มีอะไรเปลี่ยนก็ตื่นมาดูทุกเท่านี้ ค่าตั้งทำพร้อมกันกี่เรื่องอยู่นอกคิว เปลี่ยนแล้วไม่มีใครปลุก
+const LOOK: Duration = Duration::from_millis(300);
+
+/// ผลของหนึ่งก้าวของเธรดเดินคิว
+enum Step {
+    Rest,
+    Again,
+    End(Option<Finished>),
+}
+
+/// สิ่งที่ควรทำต่อ ดูจากคิวตอนนี้
+enum Next {
+    /// เต็มจำนวนที่ทำพร้อมกัน หรือรอเรื่องที่ทำอยู่จบ
+    Wait,
+    End,
+    Take(Pick),
+}
+
+struct Pick {
+    id: String,
+    folder: String,
+    /// ที่ว่างที่ต้องมี รวมเรื่องที่ทำอยู่บนไดรฟ์เดียวกัน · 0 คือไม่มีเรื่องอื่นทำอยู่ เครื่องยนต์เช็กที่ว่างเองตอนเริ่ม
+    room: u64,
+}
+
+/// เรื่องที่หยิบมาทำ สำเนา ณ ตอนหยิบ
+struct Turn {
+    item: EncodeItem,
+    stop: Arc<AtomicBool>,
+}
+
+impl Inner {
+    /// เรื่องที่รอทำในรอบนี้ ตามลำดับในคิว · เรื่องที่เพิ่งจบแล้วถูกสั่งทำใหม่ทันที รอเธรดเดิมเก็บงานเสร็จก่อน
+    fn waiting(&self) -> impl Iterator<Item = &EncodeItem> {
+        self.items.iter().filter(|i| {
+            i.state == EncodeState::Wait
+                && !self.active.contains_key(&i.id)
+                && self.scope.as_ref().is_none_or(|ids| ids.contains(&i.id))
+        })
+    }
+
+    fn next(&self, set: &EncodeSet, closing: bool) -> Next {
+        let idle = if self.active.is_empty() {
+            Next::End
+        } else {
+            Next::Wait
+        };
+        if self.pausing || self.stopping || closing {
+            return idle;
+        }
+        let mut waiting = self.waiting().peekable();
+        if waiting.peek().is_none() {
+            return idle;
+        }
+        // ยังอ่านไฟล์ไม่เสร็จ แทร็กยังไม่ได้เลือกให้ ข้ามไปก่อน
+        let ready = waiting.find(|i| !i.unread());
+        let (Some(item), true) = (ready, self.active.len() < usize::from(set.jobs)) else {
+            return Next::Wait;
+        };
+        let folder = item.folder(set);
+        let drive = drive_of(folder);
+        let beside: u64 = self
+            .items
+            .iter()
+            .filter(|i| self.active.contains_key(&i.id) && drive_of(i.folder(set)) == drive)
+            .map(EncodeItem::room)
+            .sum();
+        Next::Take(Pick {
+            id: item.id.clone(),
+            folder: folder.into(),
+            room: if beside == 0 { 0 } else { beside + item.room() },
+        })
+    }
+
+    /// จบรอบ · None คือถูกพัก หยุด หรือปิดโปรแกรม ไม่นับว่าทำจนหมด
+    fn close(&mut self, closing: bool) -> Option<Finished> {
+        let natural = !(self.pausing || self.stopping || closing);
+        self.running = false;
+        self.pausing = false;
+        self.stopping = false;
+        self.scope = None;
+        let end = std::mem::take(&mut self.tally);
+        // ผู้ใช้หยุดเองทุกเรื่อง แปลว่ายังอยู่หน้าเครื่อง ไม่ปิดเครื่องใส่
+        let worked = end.done + end.failed > 0;
+        natural.then_some(Finished {
+            after: if worked { self.after } else { After::Nothing },
+            ..end
+        })
+    }
+}
+
+impl Queue {
+    pub(super) fn launch(self: &Arc<Self>, ids: Option<&[String]>) -> Result<(), String> {
+        let fresh = self.steer(|g| {
+            let fresh = !g.running;
+            if fresh {
+                g.tally = Finished::default();
+                g.scope = ids.map(|ids| ids.iter().cloned().collect());
+            } else if let (Some(scope), Some(ids)) = (&mut g.scope, ids) {
+                scope.extend(ids.iter().cloned());
+            } else {
+                g.scope = None;
+            }
+            g.running = true;
+            g.pausing = false;
+            g.stopping = false;
+            fresh
+        })?;
+        if fresh {
+            let queue = self.clone();
+            std::thread::spawn(move || queue.walk());
+        }
+        Ok(())
+    }
+
+    fn walk(self: Arc<Self>) {
+        let hold = self.host.hold();
+        let end = loop {
+            match self.step() {
+                Ok(Step::Rest) => self.rest(LOOK),
+                Ok(Step::Again) => {}
+                Ok(Step::End(end)) => break end,
+                Err(why) => {
+                    actlog::note("คิว encode หยุดเดิน", &why);
+                    break None;
+                }
+            }
+        };
+        // ปล่อยก่อนบอกว่าจบ หน้าจอสั่งปิดเครื่องต่อได้เลย
+        drop(hold);
+        if let Some(end) = end {
+            self.host.finished(end);
+        }
+    }
+
+    fn step(self: &Arc<Self>) -> Result<Step, String> {
+        let set = self.host.settings();
+        let closing = self.host.closing();
+        let pick = match self.look(|g| g.next(&set, closing))? {
+            Next::Take(pick) => pick,
+            Next::Wait => return Ok(Step::Rest),
+            Next::End => return self.end(&set, closing),
+        };
+        // ที่ว่างไม่พอทำพร้อมกัน รอเรื่องที่ทำอยู่จบก่อน ไม่ปล่อยให้ล้มทั้งคู่
+        if pick.room > 0 && self.host.free(&pick.folder) < pick.room {
+            return Ok(Step::Rest);
+        }
+        if let Some(turn) = self.take(&pick)? {
+            let queue = self.clone();
+            std::thread::spawn(move || queue.work(turn));
+        }
+        Ok(Step::Again)
+    }
+
+    /// ดูซ้ำในล็อกเดียวกับที่ปิดรอบ เรื่องที่ใส่หรือกดเริ่มเข้ามาพอดีไม่ตกค้าง
+    fn end(&self, set: &EncodeSet, closing: bool) -> Result<Step, String> {
+        self.steer(|g| match g.next(set, closing) {
+            Next::End => Step::End(g.close(closing)),
+            _ => Step::Again,
+        })
+    }
+
+    /// ระหว่างดูที่ว่าง ผู้ใช้อาจพัก หยุด หรือเอาเรื่องนี้ออกไปแล้ว จึงดูซ้ำก่อนหยิบ
+    fn take(&self, pick: &Pick) -> Result<Option<Turn>, String> {
+        self.record(|g| {
+            if g.pausing || g.stopping {
+                return None;
+            }
+            let item = g.item(&pick.id).filter(|i| i.state == EncodeState::Wait)?;
+            item.state = EncodeState::Work;
+            item.problem = None;
+            let mut item = item.clone();
+            // ใส่ในสำเนาเท่านั้น แปลงซ้ำวันหลังใช้โฟลเดอร์ที่ตั้งไว้ตอนนั้น
+            item.job.out_dir.clone_from(&pick.folder);
+            let stop = Arc::new(AtomicBool::new(false));
+            g.active.insert(pick.id.clone(), stop.clone());
+            Some(Turn { item, stop })
+        })
+    }
+
+    fn work(&self, turn: Turn) {
+        let Turn { item, stop } = turn;
+        let expect = item.estimate.as_ref().map(|e| e.high);
+        let stopped = || stop.load(Ordering::SeqCst);
+        let made = catch_unwind(AssertUnwindSafe(|| {
+            self.host.encode(&item.id, &item.job, expect, &stopped)
+        }))
+        .unwrap_or_else(|_| {
+            Err(fail(
+                "other",
+                "โปรแกรมทำงานผิดพลาดระหว่างแปลงเรื่องนี้",
+                vec!["ไฟล์ต้นฉบับไม่ถูกแตะ กดลองใหม่ได้".into()],
+            ))
+        });
+        let mut item = item;
+        match made {
+            Ok(made) => self.done(&mut item, made),
+            Err(why) => self.not_done(&item, why, stopped()),
+        }
+        // เอาออกหลังแจ้งเตือนแล้ว คิวจึงไม่บอกว่าจบก่อนแจ้งเตือนของเรื่องสุดท้าย · ล็อกเป็นพิษ เธรดเดินคิวหยุดเองแล้ว
+        let _ = self.steer(|g| g.active.remove(&item.id));
+    }
+
+    fn done(&self, item: &mut EncodeItem, mut made: EncodeResult) {
+        let at = crate::grab::now_ms();
+        if let Err(why) = history::add(&self.history(), item, &made, at) {
+            actlog::note("จดไฟล์ที่แปลงแล้วไม่ได้", &why);
+            made.notes.push(format!("จดลงรายการไฟล์ที่แปลงแล้วไม่ได้ {why}"));
+        }
+        item.result = Some(made.clone());
+        let left = self.record(|g| {
+            g.tally.done += 1;
+            // ตัดมาแค่ช่วงเดียว เทียบกับทั้งเรื่องไม่ได้
+            if item.job.cut.is_none() {
+                g.tally.saved += made.src_size as i64 - made.size as i64;
+                g.tally.damaged += u32::from(made.damaged);
+            }
+            if let Some(kept) = g.item(&item.id) {
+                kept.state = EncodeState::Done;
+                kept.finished = Some(at);
+                kept.result = Some(made);
+            }
+            // เรื่องนี้ยังนับอยู่ในเรื่องที่ทำ
+            (g.waiting().count() + g.active.len()).saturating_sub(1)
+        });
+        if let Ok(left) = left {
+            self.host.item_done(item, left);
+        }
+    }
+
+    fn not_done(&self, item: &EncodeItem, why: ApplyProblem, asked: bool) {
+        let cancelled = why.kind == "cancelled";
+        let closing = cancelled && !asked && self.host.closing();
+        let state = match (closing, cancelled) {
+            (true, _) => EncodeState::Wait,
+            (_, true) => EncodeState::Stop,
+            _ => EncodeState::Fail,
+        };
+        let saved = self.record(|g| {
+            if state == EncodeState::Fail {
+                g.tally.failed += 1;
+            }
+            if let Some(kept) = g.item(&item.id) {
+                kept.state = state;
+                if state != EncodeState::Wait {
+                    kept.finished = Some(crate::grab::now_ms());
+                    kept.problem = Some(why.into());
+                }
+            }
+        });
+        if let Err(why) = saved {
+            actlog::note("จดผลของคิว encode ไม่ได้", &why);
+        }
+    }
+
+    /// พักหลังจบเรื่องที่ทำอยู่ · on เป็นเท็จคือทำต่อ
+    pub fn pause(&self, on: bool) -> Result<(), QueueProblem> {
+        Ok(self.steer(|g| g.pausing = on && g.running)?)
+    }
+
+    /// หยุดทันที · ไม่มี id คือทั้งคิว เรื่องที่รออยู่ยังรอต่อ
+    pub fn stop(&self, id: Option<&str>) -> Result<(), QueueProblem> {
+        if id.is_none() {
+            self.begin_stop.store(true, Ordering::SeqCst);
+        }
+        Ok(self.steer(|g| {
+            for (work, stop) in &g.active {
+                if id.is_none_or(|id| id == work) {
+                    stop.store(true, Ordering::SeqCst);
+                }
+            }
+            if id.is_none() {
+                g.stopping = g.running;
+            }
+        })?)
+    }
+}

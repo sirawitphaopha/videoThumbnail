@@ -7,6 +7,7 @@ fn ctx<'a>(tools: &'a Path, priority: &'a str, stop: &'a (dyn Fn() -> bool + Syn
         work: tools,
         user_encoders: tools,
         priority,
+        expect: None,
         stop,
         emit: &|_| {},
     }

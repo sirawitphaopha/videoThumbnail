@@ -1,8 +1,8 @@
 // ชั้นวางตอนหน้าต่างแคบ (BUGS ข้อ 1067) ปลดล็อกขนาดแล้วย่อได้ถึง 1,024 × 640 · ระบบจำลอง ต้องมี vite พอร์ต 1420
 // ① ปุ่มกรองที่มาของปก ตัวหนังสือไม่ชนปุ่มข้างกัน แคบแล้วเป็นดรอปดาวน์ที่เลือกได้จริง ② แถบล่าง จำนวนเรื่องไม่ทับความหมายเครื่องหมาย
 import { mkdirSync } from "node:fs";
+import "./lib/browsers.mjs";
 import { chromium } from "playwright";
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const OUT = "test-media/ผลเทส/check-shelf-narrow";
 mkdirSync(OUT, { recursive: true });
 let pass = 0,

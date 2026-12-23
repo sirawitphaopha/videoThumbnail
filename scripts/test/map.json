@@ -58,8 +58,8 @@
     {
       "id": "encode",
       "name": "encode ฉาก และเทียบเฟรม",
-      "files": ["src/pages/(encode|scene|compare)/", "src/components/(AppMakePages|sidebar/)", "src/lib/(pageReady|useMakeNav|encodeBus|encode/)", "src/lib/api/(vencode|scene)", "src/styles/(encode|scene|compare)", "src-tauri/src/(vencode|scene|compare)/"],
-      "checks": ["encode-nav", "encode-nav-live", "encode-data"]
+      "files": ["src/pages/(encode|scene|compare)/", "src/components/(AppMakePages|sidebar/|codec/|CodecPanel)", "src/lib/(pageReady|useMakeNav|encodeBus|encode/)", "src/lib/api/(vencode|scene)", "src/styles/(encode|scene|compare)", "src-tauri/src/(vencode|scene|compare)/"],
+      "checks": ["encode-nav", "encode-nav-live", "encode-data", "encode", "encode-live"]
     },
     {
       "id": "mediainfo",
@@ -118,8 +118,8 @@
     {
       "id": "window",
       "name": "หน้าต่างโปรแกรม",
-      "files": ["src/components/(TitleBar|Sidebar|CloseGuard)", "src/styles/app/layout", "src-tauri/src/app/(winutil|boot)"],
-      "checks": ["nav", "sidebar-fit", "minimize-size", "window", "look"]
+      "files": ["src/components/(TitleBar|Sidebar|CloseGuard|closeguard/)", "src/styles/app/layout", "src-tauri/src/app/(winutil|boot)"],
+      "checks": ["close-ask", "nav", "sidebar-fit", "minimize-size", "window", "look"]
     },
     {
       "id": "menu",

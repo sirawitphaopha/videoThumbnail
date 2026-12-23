@@ -24,20 +24,61 @@ export default function CodecPanel(p: CpProps) {
   return (
     <>
       <CodecNoEng pg={pg} />
-    <Dialog open onClose={p.onClose} width={900} height="calc(100vh - 32px)" title={<span>ตั้งค่าแปลงเสียง <span className="cpfile" data-cpfile style={{ overflowWrap: "anywhere" }}>{p.title ?? (t.inMovie ? (t.name || "เสียงในหนัง") : baseName(t.src))}</span></span>}
-      actions={<>
-        <span className="small" style={{ marginRight: "auto", alignSelf: "center" }}>ค่าที่กดใช้จำไว้เป็นค่าตั้งต้นของชนิดนี้ครั้งหน้า ขนาดเป็นค่าประมาณ ของจริงขึ้นกับเสียงในแทร็ก</span>
-        {t.convert && <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onApply(null, pair, "")} data-conv-off>ไม่แปลง</button>}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={p.onClose}>ยกเลิก</button>
-        <button type="button" className={"btn btn-sm " + (blocked ? "btn-wait" : "btn-main")} aria-disabled={!!blocked || undefined} title={blocked ?? undefined} onClick={apply} data-conv-use>ใช้ค่านี้</button>
-      </>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, flex: "1 0 auto" }} data-codec-panel data-tab={tab}>
-        <CodecHead pg={pg} />
-        {/* เรียกเป็นฟังก์ชัน ได้ Fragment ชนิดเดียวกันทั้งสองทางแบบโค้ดเดิม React ใช้กล่องที่ตำแหน่งตรงกันต่อตอนสลับแบบง่ายกับขั้นสูง (ผู้ช่วยตรวจทานขั้น 13 ของ BUGS ข้อ 155) · ฟังก์ชัน *View ห้ามมี hook */}
-        {tab === "easy" ? easyView({ pg }) : advView({ pg })}
-        <CodecFoot pg={pg} />
-      </div>
-    </Dialog>
+      <Dialog
+        open
+        onClose={p.onClose}
+        width={900}
+        height="calc(100vh - 32px)"
+        title={
+          <span>
+            ตั้งค่าแปลงเสียง{" "}
+            <span className="cpfile" data-cpfile style={{ overflowWrap: "anywhere" }}>
+              {p.title ?? (t.inMovie ? t.name || "เสียงในหนัง" : baseName(t.src))}
+            </span>
+          </span>
+        }
+        actions={
+          <>
+            <span className="small" style={{ marginRight: "auto", alignSelf: "center" }}>
+              ค่าที่กดใช้จำไว้เป็นค่าตั้งต้นของชนิดนี้ครั้งหน้า ขนาดเป็นค่าประมาณ ของจริงขึ้นกับเสียงในแทร็ก
+            </span>
+            {t.convert && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => p.onApply(null, pair, "")}
+                data-conv-off
+              >
+                ไม่แปลง
+              </button>
+            )}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={p.onClose}>
+              ยกเลิก
+            </button>
+            <button
+              type="button"
+              className={"btn btn-sm " + (blocked ? "btn-wait" : "btn-main")}
+              aria-disabled={!!blocked || undefined}
+              title={blocked ?? undefined}
+              onClick={apply}
+              data-conv-use
+            >
+              ใช้ค่านี้
+            </button>
+          </>
+        }
+      >
+        <div
+          style={{ display: "flex", flexDirection: "column", gap: 12, flex: "1 0 auto" }}
+          data-codec-panel
+          data-tab={tab}
+        >
+          <CodecHead pg={pg} />
+          {/* เรียกเป็นฟังก์ชัน ได้ Fragment ชนิดเดียวกันทั้งสองทางแบบโค้ดเดิม React ใช้กล่องที่ตำแหน่งตรงกันต่อตอนสลับแบบง่ายกับขั้นสูง (ผู้ช่วยตรวจทานขั้น 13 ของ BUGS ข้อ 155) · ฟังก์ชัน *View ห้ามมี hook */}
+          {tab === "easy" ? easyView({ pg }) : advView({ pg })}
+          <CodecFoot pg={pg} />
+        </div>
+      </Dialog>
     </>
   );
 }

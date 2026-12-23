@@ -1,0 +1,149 @@
+use super::super::testkit::*;
+use super::*;
+use crate::vencode::spec::EncodeResult;
+
+fn spec_of(mode: &str) -> Change {
+    Change {
+        spec: Some(recipe(mode).spec),
+        ..Change::default()
+    }
+}
+
+/// เรื่องที่กำลังทำแก้ไม่ได้ เอาออกไม่ได้ เลือกปนกับเรื่องอื่นก็ไม่ทำเลยทั้งชุด
+#[test]
+fn a_working_item_is_locked() {
+    let b = bench("venc-q-lock");
+    b.world.act("a", Act::Hold);
+    let ids = b.add(&["a", "b"]);
+    b.queue.start(None).unwrap();
+    b.until("a เริ่ม", |q| is(EncodeState::Work)(&q.items[0]));
+    let before = b.queue.view().items;
+    let jpn = ["jpn".to_string()];
+    for (what, r) in [
+        ("แก้ค่า", b.queue.set(&ids, &spec_of("size"))),
+        ("เอาออก", b.queue.remove(&ids)),
+        ("ลองใหม่", b.queue.retry(&ids)),
+        ("กฎภาษา", b.queue.langs(&ids, &jpn, &[]).map(|_| ())),
+    ] {
+        assert_eq!(r.unwrap_err().kind, "busy", "{what}");
+    }
+    assert_eq!(b.queue.view().items, before, "เรื่องที่สองต้องไม่ถูกแก้ด้วย");
+    b.queue.set(&ids[1..], &spec_of("size")).unwrap();
+    b.queue.stop(None).unwrap();
+    b.until_idle();
+    b.queue.remove(&ids).unwrap();
+    assert!(b.queue.view().items.is_empty());
+}
+
+/// แก้ค่าเรื่องที่เสร็จแล้วกลับไปรอ · เรื่องที่พังแก้แล้วยังพังอยู่จนกว่ากดลองใหม่
+#[test]
+fn editing_a_finished_item_queues_it_again() {
+    let b = bench("venc-q-again");
+    b.world.act("b", Act::Fail);
+    let ids = b.add(&["a", "b"]);
+    b.queue.start(None).unwrap();
+    b.until_idle();
+    let change = Change {
+        name: Some("ชื่อใหม่".into()),
+        preset: Some(String::new()),
+        preset_name: Some("ตั้งเอง".into()),
+        ..Change::default()
+    };
+    b.queue.set(&ids, &change).unwrap();
+    let a = b.item(&ids[0]);
+    assert_eq!(b.states(), "a wait b fail");
+    assert_eq!((a.result, a.finished), (None, None));
+    assert_eq!(a.job.name, "ชื่อใหม่");
+    assert_eq!((a.preset.as_str(), a.preset_name.as_str()), ("", "ตั้งเอง"));
+    assert_eq!(a.job.spec, recipe("crf").spec, "ช่องที่ไม่ได้ส่งคงเดิม");
+}
+
+/// ต้นฉบับอยู่ในถังขยะแล้ว แปลงใหม่ไม่ได้ · เลือกปนกับเรื่องอื่น เรื่องอื่นยังแก้ได้
+#[test]
+fn a_trashed_source_cannot_be_redone() {
+    let b = bench("venc-q-gone");
+    let ids = b.add(&["a", "b"]);
+    b.queue.start(Some(&ids[..1])).unwrap();
+    b.until_idle();
+    b.queue
+        .record(|g| g.item(&ids[0]).unwrap().trashed = true)
+        .unwrap();
+    assert_eq!(b.queue.retry(&ids[..1]).unwrap_err().kind, "trash");
+    b.queue.set(&ids, &spec_of("size")).unwrap();
+    assert_eq!(b.states(), "a done b wait");
+    assert_eq!(b.item(&ids[1]).job.spec.video.rate.mode, "size");
+}
+
+/// ขนาดที่คาดไว้ใช้ได้กับค่าชุดเดิมเท่านั้น
+#[test]
+fn an_estimate_belongs_to_its_settings() {
+    let b = bench("venc-q-est");
+    let ids = b.add(&["a"]);
+    let made = Estimate {
+        bytes: 5,
+        ..Estimate::default()
+    };
+    let job = b.item(&ids[0]).job;
+    b.queue.estimated(&ids[0], &job, &made);
+    assert_eq!(b.item(&ids[0]).estimate, Some(made.clone()));
+    assert_eq!(b.saved()["items"][0]["estimate"]["bytes"], 5);
+
+    let name = Change {
+        name: Some("x".into()),
+        ..Change::default()
+    };
+    b.queue.set(&ids, &name).unwrap();
+    assert!(b.item(&ids[0]).estimate.is_some(), "เปลี่ยนชื่อขนาดไม่เปลี่ยน");
+    b.queue.set(&ids, &spec_of("size")).unwrap();
+    assert_eq!(b.item(&ids[0]).estimate, None);
+    b.queue.estimated(&ids[0], &job, &made);
+    assert_eq!(b.item(&ids[0]).estimate, None, "ผลของค่าเก่ามาช้า ต้องทิ้ง");
+}
+
+#[test]
+fn moving_and_clearing() {
+    let b = bench("venc-q-move");
+    let ids = b.add(&["a", "b", "c"]);
+    for (id, to, want) in [
+        (0, 1, "b wait a wait c wait"),
+        (0, 99, "b wait c wait a wait"),
+        (2, 0, "c wait b wait a wait"),
+    ] {
+        b.queue.move_to(&ids[id], to).unwrap();
+        assert_eq!(b.states(), want);
+    }
+    b.queue.move_to("ไม่มีเลขนี้", 0).unwrap();
+    b.queue.start(Some(&ids[..1])).unwrap();
+    b.until_idle();
+    b.queue.clear_done().unwrap();
+    assert_eq!(b.states(), "c wait b wait");
+}
+
+/// ไดรฟ์ที่ถอดออกเสียบกลับแล้ว กดลองใหม่ต้องอ่านไฟล์ใหม่
+#[test]
+fn retry_reads_a_bad_file_again() {
+    let b = bench("venc-q-reread");
+    let ids = b.add(&["อ่านไม่ได้"]);
+    let reads = || b.world.reads.lock().unwrap().len();
+    let before = reads();
+    b.queue.retry(&ids).unwrap();
+    b.until("อ่านใหม่", |q| {
+        !q.items[0].unread() && reads() > before
+    });
+    assert!(b.item(&ids[0]).bad.is_some());
+}
+
+/// ผลที่ล้างแล้วต้องไม่ค้างในไฟล์
+#[test]
+fn going_back_to_wait_forgets_the_old_result() {
+    let mut item = EncodeItem {
+        state: EncodeState::Done,
+        result: Some(EncodeResult::default()),
+        problem: Some(QueueProblem::default()),
+        finished: Some(1),
+        trashed: true,
+        ..EncodeItem::default()
+    };
+    item.back_to_wait();
+    assert_eq!(item, EncodeItem::default());
+}

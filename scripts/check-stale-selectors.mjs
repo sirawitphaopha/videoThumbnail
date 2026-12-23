@@ -41,8 +41,8 @@ const OK = {
   "check-subprefs.mjs": ["[data-subplayer-set]", "[data-subtitle-go-av]", "[data-ocr-opening]"],
   "check-switch-reload.mjs": ["[data-bvchoose]", "[data-brchoose]"],
 };
-/** ช่องทางที่ระบบจำลองหน้าเว็บเป็นคนสร้าง ไม่ได้อยู่ใน src */
-const SIM = new Set(["__emit"]);
+/** ช่องทางที่ระบบจำลองหน้าเว็บเป็นคนสร้าง ไม่ได้อยู่ใน src · __enc มาจาก check-encode/sim.mjs ที่ตัวตรวจอื่นยืมใช้ */
+const SIM = new Set(["__emit", "__enc"]);
 
 const names = process.argv.slice(2);
 const files = names.length ? names : readdirSync("scripts").filter((f) => /^check-.*\.mjs$/.test(f));
@@ -71,7 +71,7 @@ for (const f of files) {
     if (!src.includes(a) && !src.includes(`dataset.${camel(a.slice(5))}`) && !own) miss.add(`[${a}]`);
   }
   for (const [, w] of text.matchAll(/window\.(__[A-Za-z]\w*)/g)) {
-    const own = new RegExp(`window\\.${w}\\s*(=[^=]|\\?\\?=)`).test(text);
+    const own = new RegExp(`window\\.${w}\\s*(=[^=]|\\?\\?=)`).test(text) || text.includes(`exposeFunction("${w}"`);
     if (!new RegExp(`\\b${w}\\b`).test(src) && !own && w !== "__TAURI_INTERNALS__" && !SIM.has(w)) miss.add(w);
   }
   for (const x of OK[f] ?? []) miss.delete(x);

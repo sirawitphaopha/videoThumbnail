@@ -129,7 +129,7 @@ export function PairCard({ m, onEdit }: { m: Movie; onEdit: () => void }) {
             <div>{label(x)}</div>
             <div className="p">{x.path}</div>
             {found && !found[i] && (
-              <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => relink(i)}>
                   <IcSearch size={15} />
                   หาไฟล์ใหม่

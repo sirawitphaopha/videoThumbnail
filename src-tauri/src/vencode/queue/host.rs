@@ -1,0 +1,39 @@
+//! ของนอกคิวที่คิวต้องใช้ เครื่องยนต์ ค่าตั้ง ไดรฟ์ หน้าจอ (BUGS ข้อ 1069) · ของจริงอยู่ real.rs เทสใส่ของปลอม คิวจึงเทสได้โดยไม่ต้องมี Tauri
+use std::any::Any;
+use std::path::Path;
+
+use super::super::EncodeSet;
+use super::super::size::Estimate;
+use super::super::source::SourceInfo;
+use super::super::spec::{EncodeJob, EncodeResult};
+use super::{EncodeItem, EncodeQueue, Finished};
+use crate::app::finish::ApplyProblem;
+
+pub type Stop<'a> = &'a (dyn Fn() -> bool + Sync);
+
+pub trait Host: Send + Sync + 'static {
+    fn settings(&self) -> EncodeSet;
+    fn source(&self, path: &Path) -> Result<SourceInfo, String>;
+    fn estimate(&self, id: &str, job: &EncodeJob, stop: Stop) -> Result<Estimate, ApplyProblem>;
+    /// แปลงจนเสร็จและตรวจผ่าน · expect คือขนาดที่คาดไว้แล้ว
+    fn encode(
+        &self,
+        id: &str,
+        job: &EncodeJob,
+        expect: Option<u64>,
+        stop: Stop,
+    ) -> Result<EncodeResult, ApplyProblem>;
+    /// ที่ว่างของไดรฟ์ที่โฟลเดอร์นี้อยู่ โฟลเดอร์ยังไม่มีก็ได้
+    fn free(&self, dir: &str) -> u64;
+    /// ไฟล์นี้อยู่ในโฟลเดอร์ของคลังหนังผู้ใหญ่
+    fn adult(&self, path: &str) -> bool;
+    /// โปรแกรมกำลังปิด
+    fn closing(&self) -> bool;
+    /// ของที่ถือไว้ตลอดเวลาที่คิวเดิน สร้างกับทิ้งในเธรดของคิว · ตัวถามก่อนปิดโปรแกรม กับตัวกันเครื่องหลับ
+    fn hold(&self) -> Box<dyn Any>;
+    fn trash(&self, file: &Path) -> Result<(), String>;
+    fn changed(&self, queue: &EncodeQueue);
+    /// แปลงเสร็จหนึ่งเรื่อง left คือเหลืออีกกี่เรื่อง
+    fn item_done(&self, item: &EncodeItem, left: usize);
+    fn finished(&self, end: Finished);
+}

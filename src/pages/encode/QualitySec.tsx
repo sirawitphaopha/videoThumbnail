@@ -1,0 +1,196 @@
+/* คุณภาพ แถบ crf หรือช่องบิตเรตกับขนาดไฟล์ตามวิธีคุมของชุด และปุ่มลองคาดขนาด (BUGS ข้อ 1069 · รายงานข้อ 18.5.5)
+   ไม่คาดเองทุกครั้งที่ปรับ เพราะต้องลองเข้ารหัสจริงหลายช่วง */
+import InfoTip from "../../components/InfoTip";
+import { IbStop, IcBitrate } from "../../components/icons";
+import { Range } from "../../components/ui";
+import type { EncodeCodec, EncodeRate } from "../../lib/api";
+import { codecIn, longText } from "../../lib/encode/describe";
+import { estimateOf, stopEstimates, tryEstimates, useEstimates } from "../../lib/encode/estimates";
+import { useEncodeStep } from "../../lib/encode/queue";
+import { fmtSize } from "../../lib/format";
+import { tip } from "../../lib/tips";
+import NumBox from "./NumBox";
+import { problemOf } from "./problem";
+import { savedText } from "./RowStatus";
+import Sec from "./Sec";
+import type { EncodePg } from "./useEncodePage";
+
+export default function QualitySec({ pg }: { pg: EncodePg }) {
+  const { target, table, setSpec } = pg,
+    { video } = target.chosen.spec,
+    codec = codecIn(table, video.encoder),
+    { rate } = video;
+  const set = (patch: Partial<EncodeRate>) =>
+    setSpec((s) => ({ ...s, video: { ...s.video, rate: { ...s.video.rate, ...patch } } }));
+  return (
+    <Sec title="คุณภาพ" tip={tip("encode.quality")} data-enc-quality="" data-mode={rate.mode}>
+      {rate.mode === "crf" && <Crf codec={codec} value={rate.crf} onChange={(crf) => set({ crf })} />}
+      {rate.mode === "bitrate" && (
+        <div className="enc-qrow">
+          <span className="enc-qlabel">
+            บิตเรตเฉลี่ยของภาพ
+            <InfoTip title="บิตเรตเฉลี่ย" tip={tip("encode.bitrate")} />
+          </span>
+          <NumBox
+            value={rate.kbps}
+            min={50}
+            max={800000}
+            unit="kbps"
+            label="บิตเรตเฉลี่ยของภาพ"
+            onCommit={(kbps) => set({ kbps })}
+            mark="data-enc-kbps"
+          />
+        </div>
+      )}
+      {rate.mode === "size" && (
+        <div className="enc-qrow">
+          <span className="enc-qlabel">
+            ขนาดไฟล์ต้องไม่เกิน
+            <InfoTip title="จำกัดขนาดไฟล์" tip={tip("encode.target")} />
+          </span>
+          <NumBox
+            value={rate.sizeMb}
+            min={1}
+            max={500000}
+            unit="MB"
+            label="ขนาดไฟล์สูงสุด"
+            onCommit={(sizeMb) => set({ sizeMb })}
+            mark="data-enc-mb"
+          />
+        </div>
+      )}
+      {rate.mode === "lossless" && <p className="enc-note">ภาพตรงกับต้นฉบับทุกจุด จึงไม่มีค่าคุณภาพให้ปรับ</p>}
+      {rate.mode === "fixed" && (
+        <p className="enc-note">ขนาดไฟล์มากับชนิดของ {codec?.label ?? "ตัวเข้ารหัส"} จึงไม่มีค่าคุณภาพให้ปรับ</p>
+      )}
+      <Estimate pg={pg} />
+    </Sec>
+  );
+}
+
+/** แถบเรียงให้ซ้ายคือชัดกว่าเสมอ ตัวเข้ารหัสที่เลขมากคือชัดกว่าจึงกลับด้าน */
+function Crf({
+  codec,
+  value,
+  onChange,
+}: {
+  codec: EncodeCodec | undefined;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  const { min, max, higherIsBetter } = codec?.crf ?? { min: 0, max: 51, higherIsBetter: false },
+    name = codec?.hardware ? "ค่าคุณภาพ" : "crf",
+    flip = (v: number) => (higherIsBetter ? max + min - v : v);
+  return (
+    <>
+      <div className="enc-qrow">
+        <span className="enc-qlabel">
+          {name}
+          <InfoTip title={name} tip={tip("encode.crf")} />
+        </span>
+        <NumBox
+          value={value}
+          min={min}
+          max={max}
+          digits={codec?.hardware ? 0 : 1}
+          label={name}
+          onCommit={onChange}
+          mark="data-enc-crf-in"
+        />
+      </div>
+      <div className="enc-crf" data-enc-crf>
+        <Range
+          value={flip(value)}
+          min={min}
+          max={max}
+          label={name}
+          format={(v) => `${name} ${flip(v)}`}
+          onChange={(v) => onChange(flip(v))}
+        />
+      </div>
+      <div className="enc-ends">
+        <span data-enc-endl>ชัดขึ้น ไฟล์ใหญ่ขึ้น</span>
+        <span data-enc-endr>ไฟล์เล็กลง ภาพหยาบขึ้น</span>
+      </div>
+    </>
+  );
+}
+
+function Estimate({ pg }: { pg: EncodePg }) {
+  const { target, acts, set } = pg,
+    { trying, got } = useEstimates(),
+    step = useEncodeStep(trying?.now ?? null);
+  const able = target.items.filter((x) => x.source && !x.bad && x.state !== "work" && x.state !== "done"),
+    known = able.map((x) => ({ x, est: estimateOf(x, got) })).filter((k) => k.est),
+    one = target.kind === "one" ? known[0] : undefined;
+  const why = !able.length
+    ? target.items.length
+      ? "เรื่องที่เลือกยังลองไม่ได้ในตอนนี้"
+      : "เพิ่มไฟล์เข้าคิวก่อน จึงลองคาดขนาดได้"
+    : null;
+  const go = async () => {
+    if (why) return;
+    const left = able.filter((x) => !estimateOf(x, got)),
+      failed = await tryEstimates(left.length ? left : able);
+    const first = failed[0];
+    if (first)
+      acts.toast({
+        kind: "bad",
+        title: failed.length > 1 ? `ลองคาดขนาดไม่ได้ ${failed.length} เรื่อง` : `ลองคาดขนาด ${first.item.title} ไม่ได้`,
+        detail: problemOf(first.error, "").detail.join("  "),
+      });
+  };
+  return (
+    <div className="enc-est">
+      {trying ? (
+        <button
+          type="button"
+          className="btn btn-bad btn-sm"
+          aria-disabled={trying.stopping || undefined}
+          onClick={stopEstimates}
+          data-enc-est-stop
+        >
+          <IbStop size={12} />
+          {trying.stopping ? "กำลังหยุด…" : "หยุดลอง"}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={"btn btn-sm " + (why ? "btn-wait" : "btn-ghost")}
+          aria-disabled={!!why || undefined}
+          title={why ?? "ลองเข้ารหัสจริงสี่ช่วงสั้น ๆ แล้วคูณขยาย ใช้เวลาไม่กี่วินาทีต่อเรื่อง"}
+          onClick={() => void go()}
+          data-enc-est
+        >
+          <IcBitrate size={14} />
+          ลองคาดขนาด
+        </button>
+      )}
+      <span className="enc-estout" data-enc-est-out role="status">
+        {trying ? (
+          <>
+            กำลังลอง {trying.at} จาก {trying.all} เรื่อง
+            {step ? ` ${Math.floor(step.pct)}%` : ""}
+          </>
+        ) : one?.est ? (
+          <>
+            <b>ราว {fmtSize(one.est.bytes)}</b> {savedText(one.x.source!.size, one.est.bytes)}
+            <small>
+              อยู่ระหว่าง {fmtSize(one.est.low)} ถึง {fmtSize(one.est.high)} ใช้เวลาราว {longText(one.est.seconds)}
+            </small>
+          </>
+        ) : known.length ? (
+          <>
+            <b>รวมราว {fmtSize(known.reduce((n, k) => n + k.est!.bytes, 0))}</b>
+            <small>
+              คาดแล้ว {known.length} จาก {able.length} เรื่อง ใช้เวลาราว{" "}
+              {longText(known.reduce((n, k) => n + k.est!.seconds, 0) / Math.max(1, set.jobs))}
+            </small>
+          </>
+        ) : (
+          <small>{why ?? "ยังไม่ได้ลอง ขนาดขึ้นกับเนื้อภาพของแต่ละเรื่อง"}</small>
+        )}
+      </span>
+    </div>
+  );
+}

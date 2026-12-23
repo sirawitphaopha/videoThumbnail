@@ -35,6 +35,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(Arc::new(Jobs::default()))
         .manage(cover::poster::PosterState::default())
         .manage(merge::MergeState::default())

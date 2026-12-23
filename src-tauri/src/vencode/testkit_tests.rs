@@ -157,6 +157,7 @@ pub(super) fn run_with(
             work: work.path(),
             user_encoders: users.path(),
             priority: "normal",
+            expect: None,
             stop,
             emit,
         },

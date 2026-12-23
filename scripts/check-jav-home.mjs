@@ -1,7 +1,7 @@
 // แถวที่เก็บปกและข้อมูลจากเว็บ ในหน้าตั้งค่าคลังหนังผู้ใหญ่ (BUGS ข้อ 1000.1 1015 · pages/settings/SetJavHome.tsx)
 // ระบบจำลอง theme-live-app.html ไม่แตะไฟล์จริง · ต้องมี vite พอร์ต 1420 · ตัวย้ายไฟล์จริงมีเทส Rust ใน app/javmeta/home_tests.rs
+import "./lib/browsers.mjs";
 import { chromium } from "playwright";
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const BASE = process.env.BASE ?? "http://127.0.0.1:1420";
 let pass = 0,
   fail = 0;

@@ -1,0 +1,151 @@
+/* แถบล่างของหน้า encode (BUGS ข้อ 1069) */
+.enc-foot {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 58px;
+  padding: 0 18px;
+  border-top: 1px solid var(--line);
+  background: var(--win);
+}
+.encpage .enc-overall {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 3px;
+  border-radius: 0;
+}
+.enc-opts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.enc-opt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--txt2);
+  white-space: nowrap;
+}
+.enc-opt .dd {
+  height: 32px;
+  font-size: 13px;
+  padding: 0 9px;
+}
+.enc-step {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border: 1px solid #e8cdd6;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.enc-step b {
+  min-width: 22px;
+  text-align: center;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+}
+.enc-step button {
+  width: 26px;
+  height: 100%;
+  border: 0;
+  background-color: #fff;
+  color: var(--txt2);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.enc-step button:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
+.enc-step button[aria-disabled] {
+  color: #c9aab4;
+  cursor: not-allowed;
+}
+.enc-step button[aria-disabled]:hover {
+  background-color: #f9e9ee;
+}
+.enc-total {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+}
+.enc-total b,
+.enc-total > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enc-total b {
+  font-size: 13px;
+  color: var(--txt);
+}
+.enc-total.bad,
+.enc-total.bad b {
+  color: var(--bad-ink);
+}
+.enc-total .enc-link {
+  height: auto;
+  padding: 3px 7px;
+  white-space: normal;
+  text-align: right;
+  line-height: 1.45;
+}
+.enc-go {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.enc-go .btn {
+  padding: 0 14px;
+}
+.enc-start {
+  min-width: 150px;
+}
+
+/* หน้าต่างแคบกว่านี้ (เล็กสุด 1024) ตัวเลือกกับปุ่มเดินคิวอยู่แถวเดียวกันไม่พอ ปุ่มหยุดหลุดขอบ แยกเป็นสองแถว */
+@media (max-width: 1271px) {
+  .enc-body {
+    grid-template-columns: minmax(0, 1fr) 392px;
+  }
+  .enc-foot {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 8px;
+    padding-block: 9px;
+  }
+  .enc-opts {
+    width: 100%;
+  }
+  .enc-total {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .enc-total .enc-link {
+    margin-left: -7px;
+    text-align: left;
+  }
+}
+
+/* แถบแจ้งผลลอยเหนือแถบล่างของหน้านี้ ไม่ทับปุ่มเริ่มกับตัวเลือก */
+:root:has([data-nav="encode"].on) .toasts {
+  bottom: 72px;
+}

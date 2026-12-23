@@ -1,0 +1,168 @@
+/* โครงหน้า encode แถบบน สองฝั่ง และชิ้นเล็กที่ใช้ทั้งหน้า (BUGS ข้อ 1069) */
+/* โทนกลางคืนยังไม่มีสีแดงของตัวเอง (lib/tones/list.ts) พื้นแดงอ่อนสว่างจ้าและตัวหนังสือแดงจมบนพื้นมืด
+   คิดจากสีพื้นกับสีตัวหนังสือของโทนแทน โทนสว่างได้แดงเดิม · โทนมีสีแดงเองเมื่อไหร่ลบสองบรรทัดนี้ได้ */
+.encpage,
+.enc-dlg {
+  --bad-soft: color-mix(in srgb, var(--bad) 22%, var(--win));
+  --bad-ink: oklch(from var(--txt) calc(0.414 + l * 0.385) 0.14 23);
+}
+.encpage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.enc-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(424px, 34%, 680px);
+}
+
+/* แถบบน */
+.enc-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.enc-dir {
+  margin-left: auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.enc-dir-k {
+  flex: none;
+}
+.enc-dir-p {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--txt);
+  padding-left: 2px;
+  margin-left: -2px;
+}
+.enc-dir-p[data-none] {
+  font-weight: 400;
+  color: var(--warn-ink);
+}
+.enc-free {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt3);
+}
+.enc-free.low {
+  color: var(--bad-ink);
+  font-weight: 600;
+}
+.enc-dir .btn {
+  flex: none;
+}
+
+/* ปุ่มตัวหนังสือไม่มีกรอบ ใช้กับคำสั่งรองในหัวข้อ */
+.enc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.enc-link svg {
+  flex: none;
+}
+.enc-link:hover {
+  background-color: #f6e2e9;
+  color: var(--accent-d);
+}
+.enc-link.bad {
+  color: var(--bad-ink);
+}
+.enc-link.bad:hover {
+  background-color: var(--bad-soft);
+  color: #953535;
+}
+.enc-link.off,
+.enc-link.off.bad {
+  color: #c9aab4;
+  cursor: not-allowed;
+}
+.enc-link.off:hover {
+  background-color: #f9e9ee;
+  color: #b8919e;
+}
+
+/* ป้ายสภาพ */
+.encpill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.encpill.wait {
+  background: #f9eaef;
+  color: var(--txt2);
+}
+.encpill.ok {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.encpill.bad {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.encpill.warn {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+
+/* แถบความคืบหน้าทุกเส้นของหน้านี้ใช้แท็ก progress ความยาวมาจากค่า ไม่ต้องฝังสไตล์ในแท็ก */
+.encpage progress,
+.enc-dlg progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #f5dde5;
+}
+.encpage progress::-webkit-progress-bar,
+.enc-dlg progress::-webkit-progress-bar {
+  background: #f5dde5;
+}
+.encpage progress::-webkit-progress-value,
+.enc-dlg progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--btn-a), var(--btn-b));
+  border-radius: 3px;
+  transition: inline-size 0.2s linear;
+}

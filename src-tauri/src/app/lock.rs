@@ -45,7 +45,8 @@ pub struct Running<'a>(&'a AtomicBool);
 impl<'a> Running<'a> {
     /// จองธง · มีงานถืออยู่แล้วได้ None
     pub fn take(flag: &'a AtomicBool) -> Option<Self> {
-        (!flag.swap(true, Ordering::SeqCst)).then_some(Running(flag))
+        // then ไม่ใช่ then_some · สร้างไว้ก่อนแล้วจองไม่ได้ ตัวที่ถูกทิ้งจะปลดธงของงานที่ทำอยู่ (BUGS ข้อ 1071)
+        (!flag.swap(true, Ordering::SeqCst)).then(|| Running(flag))
     }
 }
 impl Drop for Running<'_> {

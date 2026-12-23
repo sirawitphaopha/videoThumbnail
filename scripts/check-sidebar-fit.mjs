@@ -3,8 +3,8 @@
 // ทุกขนาดหน้าต่าง (เล็กสุดที่โปรแกรมยอม 1024 × 640 · ค่าเริ่ม 1280 × 800 · สูง 1000) ทั้งตอนกางและตอนย่อเมนู
 // ① ปุ่มย่อขยายเมนูกับเลขรุ่นอยู่ในแถบครบ ไม่โดนตัด ② รายการเมนูไม่ทับส่วนท้าย ③ หน้าต่างเตี้ยกว่ารายการ รายการเลื่อนในตัวได้ถึงเมนูสุดท้าย
 // ④ หน้าต่างสูง 800 ไม่ต้องเลื่อน ⑤ จุดตัวเลขมุมขวาบนตอนย่อเมนูไม่โดนตัด
+import "./lib/browsers.mjs";
 import { chromium } from "playwright";
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 let pass = 0,
   fail = 0;
 const check = (name, ok, info = "") => {
@@ -15,7 +15,8 @@ const check = (name, ok, info = "") => {
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 await p.goto("http://localhost:1420/docs/mockups/theme-live-app.html");
-await p.waitForTimeout(2500);
+await p.waitForSelector("aside [data-navlist] .nav", { timeout: 20000 });
+await p.waitForTimeout(500);
 const measure = () =>
   p.evaluate(() => {
     const s = document.querySelector("[data-navbar]"),

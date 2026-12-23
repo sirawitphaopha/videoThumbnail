@@ -213,6 +213,14 @@ await waitFor("return !!document.querySelector('[data-pair-missing]')", 10000);
 await c.evaluate("document.querySelector('[data-pair-play]').click()");
 await waitFor("return document.querySelector('[data-pair-res]')?.innerText.includes('ส่งไฟล์ที่จับคู่ 1 ไฟล์')", 10000);
 const miss = await q("return document.querySelector('[data-pairs]').innerText.replace(/\\s+/g, ' ')");
+const fits = await q(
+  "const card = document.querySelector('[data-pairs]'); const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight); return { over: Math.round(document.querySelector('[data-pair-drop]').getBoundingClientRect().right - edge), align: [...card.querySelectorAll('.stat > div')].map((d) => getComputedStyle(d).textAlign).join() };",
+);
+check(
+  "ปุ่มเอาออกจากคู่ไม่ล้นขอบการ์ด คำเตือนในกล่องแคบชิดซ้าย ตัวอักษรไม่ถ่าง (BUGS ข้อ 1072)",
+  fits.over <= 0 && /^left(,left)*$/.test(fits.align),
+  JSON.stringify(fits),
+);
 check(
   "ย้ายไฟล์ซับที่จับคู่ออก การ์ดขึ้นหาไม่เจอ มีปุ่มหาไฟล์ใหม่กับเอาออกจากคู่ · เปิดเล่นได้พร้อมไฟล์ที่เหลือ 1 ไฟล์ · ไม่บอกไฟล์หายซ้ำสองกล่อง",
   miss.includes("หาไม่เจอ") &&

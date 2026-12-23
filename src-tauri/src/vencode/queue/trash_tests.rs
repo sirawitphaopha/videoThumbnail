@@ -1,0 +1,205 @@
+use std::path::PathBuf;
+
+use super::super::testkit::*;
+use super::*;
+
+/// คิวที่มีหนึ่งเรื่องแปลงเสร็จ ต้นฉบับกับไฟล์ใหม่มีอยู่จริง
+fn finished(tag: &str) -> (Bench, String, PathBuf, PathBuf) {
+    let b = bench(tag);
+    let (src, new) = (b.dir.path().join("ต้น.mkv"), b.dir.path().join("ใหม่.mkv"));
+    std::fs::write(&src, "ต้นฉบับ").unwrap();
+    std::fs::write(&new, "ไฟล์ที่แปลงแล้ว").unwrap();
+    let ids = b
+        .queue
+        .add(vec![file(&src.to_string_lossy())], &recipe("crf"))
+        .unwrap();
+    b.until("อ่าน", |q| !q.items[0].unread());
+    let size = |p: &Path| std::fs::metadata(p).unwrap().len();
+    let made = EncodeResult {
+        path: new.to_string_lossy().into(),
+        size: size(&new),
+        src_size: size(&src),
+        ..EncodeResult::default()
+    };
+    b.queue
+        .record(|g| {
+            g.items[0].state = EncodeState::Done;
+            g.items[0].result = Some(made);
+        })
+        .unwrap();
+    let id = ids[0].clone();
+    (b, id, src, new)
+}
+
+/// ผ่านครบทุกด่านแล้วลงถังครั้งเดียว กดซ้ำไม่ได้
+#[test]
+fn a_finished_film_can_be_trashed_once() {
+    let (b, id, src, new) = finished("venc-t-ok");
+    b.queue.trash_source(&id).unwrap();
+    assert_eq!(*b.world.trashed.lock().unwrap(), [src]);
+    assert!(new.is_file() && b.item(&id).trashed);
+    assert_eq!(b.saved()["items"][0]["trashed"], true);
+    let why = b.queue.trash_source(&id).unwrap_err();
+    assert!(why.detail[0].contains("ไปแล้ว"));
+    assert_eq!(b.world.trashed.lock().unwrap().len(), 1);
+}
+
+/// ทุกด่าน พังทีละข้อ ต้นฉบับต้องอยู่ที่เดิมทุกครั้งพร้อมเหตุผลของข้อนั้น
+#[test]
+fn every_gate_keeps_the_source() {
+    type Break = fn(&Bench, &Path, &Path);
+    fn on(b: &Bench, change: impl FnOnce(&mut EncodeItem)) {
+        b.queue.record(|g| change(&mut g.items[0])).unwrap();
+    }
+    let gates: [(&str, &str, Break); 14] = [
+        (
+            "wait",
+            "ยังแปลงไม่เสร็จ",
+            |b, _, _| on(b, |i| i.state = EncodeState::Wait),
+        ),
+        (
+            "fail",
+            "ยังแปลงไม่เสร็จ",
+            |b, _, _| on(b, |i| i.state = EncodeState::Fail),
+        ),
+        (
+            "noresult",
+            "ยังแปลงไม่เสร็จ",
+            |b, _, _| on(b, |i| i.result = None),
+        ),
+        ("damaged", "มีจุดเสีย", |b, _, _| {
+            on(b, |i| i.result.as_mut().unwrap().damaged = true)
+        }),
+        ("cut", "ช่วงที่ตัดมา", |b, _, _| {
+            on(b, |i| i.job.cut = Some([1.0, 2.0]))
+        }),
+        (
+            "needed",
+            "ต้องใช้ต้นฉบับนี้",
+            |b, src, _| {
+                let again = file(&src.to_string_lossy().to_uppercase());
+                b.queue.add(vec![again], &recipe("size")).unwrap();
+            },
+        ),
+        (
+            "newgone",
+            "หาไฟล์ใหม่ไม่เจอ",
+            |_, _, new| std::fs::remove_file(new).unwrap(),
+        ),
+        ("newempty", "ว่างเปล่า", |b, _, new| {
+            std::fs::write(new, "").unwrap();
+            on(b, |i| i.result.as_mut().unwrap().size = 0);
+        }),
+        (
+            "newsize",
+            "ไฟล์ใหม่ขนาดไม่เท่า",
+            |_, _, new| std::fs::write(new, "ครึ่ง").unwrap(),
+        ),
+        (
+            "newdir",
+            "หาไฟล์ใหม่ไม่เจอ",
+            |_, _, new| {
+                std::fs::remove_file(new).unwrap();
+                std::fs::create_dir(new).unwrap();
+            },
+        ),
+        (
+            "srcsize",
+            "ต้นฉบับขนาดไม่เท่า",
+            |_, src, _| {
+                std::fs::write(src, "ไฟล์อื่นที่มาแทนชื่อเดิม").unwrap();
+            },
+        ),
+        (
+            "same",
+            "ไฟล์เดียวกัน",
+            |b, src, _| {
+                let path = src.to_string_lossy().to_string();
+                on(b, |i| {
+                    let made = i.result.as_mut().unwrap();
+                    (made.path, made.size) = (path, made.src_size);
+                });
+            },
+        ),
+        (
+            "hardlink",
+            "ไฟล์เดียวกัน",
+            |b, src, new| {
+                std::fs::remove_file(new).unwrap();
+                std::fs::hard_link(src, new).unwrap();
+                on(b, |i| {
+                    let made = i.result.as_mut().unwrap();
+                    made.size = made.src_size;
+                });
+            },
+        ),
+        (
+            "state",
+            "หาเรื่องนี้ในคิวไม่เจอ",
+            |b, _, _| {
+                b.queue.record(|g| g.items[0].id = "อื่น".into()).unwrap();
+            },
+        ),
+    ];
+    for (tag, word, break_it) in gates {
+        let (b, id, src, new) = finished(&format!("venc-t-{tag}"));
+        break_it(&b, &src, &new);
+        let before = std::fs::read(&src).unwrap();
+        let why = b.queue.trash_source(&id).unwrap_err();
+        assert_eq!(why.kind, "trash");
+        assert!(why.detail[0].contains(word), "{tag} ได้เหตุผล {why:?}");
+        assert!(
+            b.world.trashed.lock().unwrap().is_empty(),
+            "{tag} ลงถังไปแล้ว"
+        );
+        assert_eq!(std::fs::read(&src).unwrap(), before);
+        assert!(!b.queue.view().items[0].trashed);
+    }
+}
+
+/// ต้นฉบับหายไปก่อน กับโปรแกรมอื่นเปิดอยู่
+#[test]
+fn a_missing_or_open_source_is_left_alone() {
+    let (b, id, src, _new) = finished("venc-t-open");
+    let open = std::fs::File::open(&src).unwrap();
+    let why = b.queue.trash_source(&id).unwrap_err();
+    assert!(why.detail[0].contains("เปิดอยู่"), "{why:?}");
+    drop(open);
+    std::fs::remove_file(&src).unwrap();
+    let why = b.queue.trash_source(&id).unwrap_err();
+    assert!(why.detail[0].contains("หาไฟล์ต้นฉบับไม่เจอ"), "{why:?}");
+    assert!(b.world.trashed.lock().unwrap().is_empty());
+}
+
+/// Windows ไม่ยอม ไม่จดว่าลงถังแล้ว
+#[test]
+fn a_refused_trash_is_not_recorded() {
+    let made = |path: &Path, src: &Path| EncodeResult {
+        path: path.to_string_lossy().into(),
+        size: std::fs::metadata(path).unwrap().len(),
+        src_size: std::fs::metadata(src).map_or(1, |m| m.len()),
+        ..EncodeResult::default()
+    };
+    let (b, _, src, new) = finished("venc-t-refuse");
+    let long = "ก".repeat(120);
+    let folder = b.dir.path().join(&long).join(&long);
+    std::fs::create_dir_all(&folder).unwrap();
+    let far = folder.join("ต้น.mkv");
+    std::fs::copy(&src, &far).unwrap();
+    assert!(
+        far.to_string_lossy().encode_utf16().count() >= 260,
+        "{}",
+        far.display()
+    );
+    let why = check_files(&far, &made(&new, &far)).unwrap_err();
+    assert!(why.contains("ยาวเกิน"), "{why}");
+    // เครือข่ายไม่มีถังขยะ ลบแล้วหายถาวร
+    let shared = format!(
+        "\\\\localhost\\{}",
+        src.display().to_string().replacen(':', "$", 1)
+    );
+    if Path::new(&shared).is_file() {
+        let why = check_files(Path::new(&shared), &made(&new, &src)).unwrap_err();
+        assert!(why.contains("ไม่มีถังขยะ"), "{why}");
+    }
+}

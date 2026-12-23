@@ -3,8 +3,8 @@
 // ① สวิตช์ปกติ เมนูขึ้นเฉพาะหน้าที่พร้อม (lib/pageReady.ts) ② เปิดทุกหน้า เมนูครบ เรียงถูก กดถึงทุกปุ่มรวมตั้งค่า
 // ③ ปุ่มไม่โดนบีบ ไม่ทับกัน ไม่ทับส่วนท้าย ชื่อไม่โดนตัด ทั้งกางและย่อ ④ เปิดหน้าที่ปุ่มอยู่นอกช่อง ปุ่มเลื่อนเข้ามาให้เห็น
 import { mkdirSync, readFileSync } from "node:fs";
+import "./lib/browsers.mjs";
 import { chromium } from "playwright";
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const OUT = "test-media/ผลเทส/encode-คืนนี้/ภาพ-0.2";
 mkdirSync(OUT, { recursive: true });
 

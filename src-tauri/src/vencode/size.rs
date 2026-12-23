@@ -1,7 +1,7 @@
 //! ขนาดไฟล์ คิดบิตเรตจากขนาดที่ตั้ง และคาดขนาดจากการลองเข้ารหัสจริง (BUGS ข้อ 1068 · รายงานข้อ 7.1.5 7.14.5 18.5.5)
 use std::ffi::OsString;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::args::{Pass, VideoJob};
 use super::codecs::Quality;
@@ -168,7 +168,14 @@ pub fn planned_kbps(job: &EncodeJob, src: &SourceInfo, t: &Tracks) -> Result<u32
 }
 
 /// ที่ว่างที่ต้องมีก่อนเริ่ม · มีไฟล์ภาพชั่วคราวกับไฟล์ที่รวมแล้วอยู่พร้อมกัน จึงคิดสองเท่า วิดีโอล้วนไฟล์เดียว
-pub fn need_bytes(v: &VideoJob, job: &EncodeJob, t: &Tracks) -> u64 {
+/// expect คือขนาดที่คาดจากการลองจริง มีแล้วไม่ต้องเดา ที่เดาเผื่อไว้มากจนไดรฟ์ที่พอใส่ได้กลับเริ่มไม่ได้
+pub fn need_bytes(v: &VideoJob, job: &EncodeJob, t: &Tracks, expect: Option<u64>) -> u64 {
+    let copies = if v.container.id == "raw" { 1 } else { 2 };
+    let size = expect.unwrap_or_else(|| guess_bytes(v, job, t));
+    size.saturating_mul(copies).saturating_add(64 << 20)
+}
+
+fn guess_bytes(v: &VideoJob, job: &EncodeJob, t: &Tracks) -> u64 {
     let src = v.src;
     let secs = out_secs(src, job.cut);
     let size = super::filters::out_size(&job.spec.picture, &src.video, &v.format);
@@ -196,13 +203,12 @@ pub fn need_bytes(v: &VideoJob, job: &EncodeJob, t: &Tracks) -> u64 {
                 .max(pixels * 0.02 / 8.0),
         }
     };
-    let other = known_bytes(src, t, job.cut) as f64;
-    let copies = if v.container.id == "raw" { 1.0 } else { 2.0 };
-    ((video + other) * copies) as u64 + (64 << 20)
+    video as u64 + known_bytes(src, t, job.cut)
 }
 
-/// ขนาดกับเวลาที่คาดจากการลองจริง
-#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+/// ขนาดกับเวลาที่คาดจากการลองจริง · คิวจำไว้ในไฟล์ (queue/)
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
 pub struct Estimate {
     pub bytes: u64,
     /// ช่วงที่น่าจะเป็น คิดจากความต่างของแต่ละช่วงที่ลอง

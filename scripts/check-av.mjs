@@ -227,12 +227,16 @@ check(
   keyNext && wheelBack,
   await q("return document.querySelector('[data-simg-count]')?.innerText"),
 );
+// เส้น 1 จุดบนจอที่ตั้งขยาย 125% เบราว์เซอร์ปัดเป็นจุดจริงของจอ อ่านได้ 0.8px จึงเทียบกับเส้น 1px ที่วางเอง
+const thin = await q(
+  "const d = document.body.appendChild(document.createElement('div')); d.style.borderTop = '1px solid'; const w = getComputedStyle(d).borderTopWidth; d.remove(); return w;",
+);
 const lines = await q(
   "const b = getComputedStyle(document.querySelector('.simgmain > .simgbar')); const h = getComputedStyle(document.querySelector('[data-mode=image] > .sv-imghead')); return b.borderTopWidth + ' ' + b.borderTopColor + ' | ' + h.borderBottomWidth + ' ' + h.borderBottomColor + ' | ตั้ง ' + document.querySelectorAll('.simgbar .sv-sep').length",
 );
 check(
   "เส้นแบ่งแนวนอนเหนือแถวปุ่มล่างกับใต้หัวหนา 1 จุด สีเข้มกว่าสีเส้นจางของโปรแกรม และมีเส้นตั้งก่อนปุ่มปิด",
-  /^1px (?!rgb\(246, 230, 236\)).+\| 1px (?!rgb\(246, 230, 236\)).+\| ตั้ง 1$/.test(lines),
+  new RegExp(`^${thin} (?!rgb\\(246, 230, 236\\)).+\\| ${thin} (?!rgb\\(246, 230, 236\\)).+\\| ตั้ง 1$`).test(lines),
   lines,
 );
 await closeDlg();

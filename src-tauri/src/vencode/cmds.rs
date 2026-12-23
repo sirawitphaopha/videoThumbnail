@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -11,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::args::VideoJob;
 use super::codecs::{self, CodecTable};
 use super::presets::{self, Preset};
+use super::queue::Queue;
 use super::size::Estimate;
 use super::source::{self, SourceInfo};
 use super::spec::{EncodeJob, EncodeResult, Problem};
@@ -39,6 +41,18 @@ impl Slot {
             id: id.into(),
             stop,
         })
+    }
+
+    /// คิวมาก่อนการลองคาดขนาดที่หน้าจอสั่งไว้กับเรื่องเดียวกัน · สั่งตัวเก่าหยุดแล้วรอจนเลิก ปกติไม่ถึงสองวินาที
+    fn take_over(id: &str) -> Option<Self> {
+        for _ in 0..100 {
+            if let Some(slot) = Self::take(id) {
+                return Some(slot);
+            }
+            venc_stop(id);
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        None
     }
 }
 
@@ -77,7 +91,7 @@ impl Places {
     }
 }
 
-fn settings(app: &AppHandle) -> super::EncodeSet {
+pub(super) fn settings(app: &AppHandle) -> super::EncodeSet {
     app.state::<crate::app::store::SettingsStore>()
         .current
         .lock_or_recover()
@@ -146,14 +160,18 @@ pub(super) fn preview(job: &EncodeJob, src: &SourceInfo) -> Result<String, Strin
         .join("\n"))
 }
 
-/// ลองเข้ารหัสสี่ช่วงแล้วคาดขนาดกับเวลา · หยุดได้ด้วย venc_stop เลขงานเดียวกัน
+/// ลองเข้ารหัสสี่ช่วงแล้วคาดขนาดกับเวลา · หยุดได้ด้วย venc_stop เลขงานเดียวกัน · เลขงานตรงกับเรื่องในคิว คิวจำผลไว้ให้
 #[tauri::command]
 pub async fn venc_estimate(
     app: AppHandle,
     id: String,
     job: EncodeJob,
 ) -> Result<Estimate, ApplyProblem> {
-    start(app, id, job, size::estimate).await
+    let made = start(app.clone(), id.clone(), job.clone(), size::estimate).await?;
+    if let Some(queue) = app.try_state::<Arc<Queue>>() {
+        queue.estimated(&id, &job, &made);
+    }
+    Ok(made)
 }
 
 /// แปลงหนึ่งเรื่องจนเสร็จและตรวจผ่าน · ไม่ได้บอกโฟลเดอร์ใช้โฟลเดอร์ในค่าตั้ง
@@ -173,40 +191,76 @@ pub fn venc_stop(id: &str) {
     }
 }
 
+/// งานหนึ่งชนิดของเครื่องยนต์ เช่น ลองคาดขนาด หรือแปลงทั้งเรื่อง
+type Work<T> = fn(&EncodeJob, &Ctx) -> Result<T, ApplyProblem>;
+
+fn failed(why: impl Into<String>) -> ApplyProblem {
+    fail("other", "เข้ารหัสไม่สำเร็จ", vec![why.into()])
+}
+fn taken() -> ApplyProblem {
+    failed("งานนี้กำลังทำอยู่")
+}
+
 async fn start<T: Send + 'static>(
     app: AppHandle,
     id: String,
-    mut job: EncodeJob,
-    work: fn(&EncodeJob, &Ctx) -> Result<T, ApplyProblem>,
+    job: EncodeJob,
+    work: Work<T>,
 ) -> Result<T, ApplyProblem> {
-    let failed = |e: String| fail("other", "เข้ารหัสไม่สำเร็จ", vec![e]);
     tauri::async_runtime::spawn_blocking(move || {
-        let Some(slot) = Slot::take(&id) else {
-            return Err(failed("งานนี้กำลังทำอยู่".into()));
-        };
-        let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
-        let _open = jobs.start();
-        let set = settings(&app);
-        if job.out_dir.trim().is_empty() {
-            job.out_dir.clone_from(&set.dir);
-        }
-        let at = Places::of(&app).map_err(failed)?;
-        let stop = || slot.stop.load(Ordering::SeqCst) || jobs.cancelled();
-        let emit = |step: Step| {
-            let _ = app.emit("venc-progress", Progress { id: &slot.id, step });
-        };
-        work(
-            &job,
-            &Ctx {
-                tools: &at.tools,
-                work: &at.work,
-                user_encoders: &at.user_encoders,
-                priority: &set.priority,
-                stop: &stop,
-                emit: &emit,
-            },
-        )
+        let slot = Slot::take(&id).ok_or_else(taken)?;
+        run_here(&app, &slot, job, None, &|| false, work)
     })
     .await
     .map_err(|e| failed(e.to_string()))?
 }
+
+/// งานที่คิวสั่ง (queue/real.rs) ทำในเธรดของคิว · expect คือขนาดที่คาดไว้แล้ว stop คือตัวหยุดของคิว
+pub(super) fn run_queued<T>(
+    app: &AppHandle,
+    id: &str,
+    job: &EncodeJob,
+    expect: Option<u64>,
+    stop: &(dyn Fn() -> bool + Sync),
+    work: Work<T>,
+) -> Result<T, ApplyProblem> {
+    let slot = Slot::take_over(id).ok_or_else(taken)?;
+    run_here(app, &slot, job.clone(), expect, stop, work)
+}
+
+fn run_here<T>(
+    app: &AppHandle,
+    slot: &Slot,
+    mut job: EncodeJob,
+    expect: Option<u64>,
+    stop: &(dyn Fn() -> bool + Sync),
+    work: Work<T>,
+) -> Result<T, ApplyProblem> {
+    let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
+    let _open = jobs.start();
+    let set = settings(app);
+    if job.out_dir.trim().is_empty() {
+        job.out_dir.clone_from(&set.dir);
+    }
+    let at = Places::of(app).map_err(failed)?;
+    let stop = || slot.stop.load(Ordering::SeqCst) || jobs.cancelled() || stop();
+    let emit = |step: Step| {
+        let _ = app.emit("venc-progress", Progress { id: &slot.id, step });
+    };
+    work(
+        &job,
+        &Ctx {
+            tools: &at.tools,
+            work: &at.work,
+            user_encoders: &at.user_encoders,
+            priority: &set.priority,
+            expect,
+            stop: &stop,
+            emit: &emit,
+        },
+    )
+}
+
+#[cfg(test)]
+#[path = "cmds_tests.rs"]
+mod tests;
