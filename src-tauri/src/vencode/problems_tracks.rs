@@ -1,0 +1,122 @@
+//! ค่าที่ขัดกันเรื่องแทร็กเสียง ซับ ของแนบ และขนาดไฟล์ (BUGS ข้อ 1068) · แยกจาก problems.rs ที่ไล่เรื่องภาพ
+use super::containers::Container;
+use super::problems::Found;
+use super::size;
+use super::source::SourceInfo;
+use super::spec::EncodeJob;
+use super::tracks::{Tracks, audio_label, converted_codec, sub_label};
+
+pub(super) fn check_tracks(
+    f: &mut Found,
+    job: &EncodeJob,
+    src: &SourceInfo,
+    container: &Container,
+    t: &Tracks,
+) {
+    if container.id == "raw" {
+        return;
+    }
+    for a in &t.stuck_audio {
+        f.block(
+            "audio",
+            format!(
+                "{} ใส่ใน {} ไม่ได้ ต้องแปลงเสียง เอาออก หรือเลือก MKV",
+                audio_label(src, a),
+                container.label
+            ),
+        );
+    }
+    for a in t.audio.iter().filter(|a| a.convert.is_some()) {
+        let Some(spec) = &a.convert else { continue };
+        let codec = converted_codec(spec, a.src);
+        if codec.is_empty() {
+            f.block("audio", "ยังไม่ได้เลือกชนิดเสียงที่จะแปลง");
+        } else if !container.takes_audio(codec) || matches!(codec, "ape" | "tak") {
+            f.block(
+                "audio",
+                format!(
+                    "เสียง {} ใส่ใน {} ไม่ได้",
+                    spec.codec.to_uppercase(),
+                    container.label
+                ),
+            );
+        }
+    }
+    for a in &t.lost_pairs {
+        f.tell(
+            "audio",
+            format!(
+                "{} ใส่ใน {} ไม่ได้ จะเก็บแค่เสียงที่แปลง",
+                audio_label(src, a),
+                container.label
+            ),
+        );
+    }
+    for s in &t.lost_subs {
+        f.tell(
+            "subs",
+            format!(
+                "{} ใส่ใน {} ไม่ได้ ไฟล์ใหม่จะไม่มีซับนี้",
+                sub_label(src, s),
+                container.label
+            ),
+        );
+    }
+    let styled = t
+        .subs
+        .iter()
+        .any(|s| s.codec != "copy" && matches!(s.src.codec.as_str(), "ass" | "ssa"));
+    if styled {
+        f.tell(
+            "subs",
+            format!(
+                "ซับ ASS ใน {} เหลือแค่ตัวหนังสือ สี ฟอนต์ และตำแหน่งหายไป",
+                container.label
+            ),
+        );
+    }
+    if !src.audio.is_empty() && t.audio.is_empty() && t.stuck_audio.is_empty() {
+        let by_choice = job.spec.audio.mode == "none" || !job.tracks.is_empty();
+        if by_choice {
+            f.tell("audio", "ไฟล์ใหม่จะไม่มีเสียง");
+        }
+    }
+}
+
+/// บท ฟอนต์ ปก ที่กล่องเก็บไม่ได้
+pub(super) fn check_extras(f: &mut Found, job: &EncodeJob, src: &SourceInfo, c: &Container) {
+    if c.id == "raw" {
+        return;
+    }
+    let s = &job.spec;
+    if s.chapters && src.chapters > 0 && !c.chapters {
+        f.tell("chapters", format!("{} เก็บบทไม่ได้ ไฟล์ใหม่จะไม่มีบท", c.label));
+    }
+    if s.fonts && src.fonts > 0 && !c.fonts {
+        f.tell("fonts", format!("{} เก็บไฟล์แนบไม่ได้ ฟอนต์ไม่ไปด้วย", c.label));
+    }
+    if s.cover && src.cover && !c.cover {
+        f.tell("cover", format!("{} เก็บปกไม่ได้ ไฟล์ใหม่จะไม่มีปก", c.label));
+    }
+    if src.videos > 1 {
+        f.tell("video", "ไฟล์นี้มีภาพหลายแทร็ก จะแปลงแทร็กแรกแทร็กเดียว");
+    }
+}
+
+pub(super) fn check_size(f: &mut Found, job: &EncodeJob, src: &SourceInfo, t: &Tracks) {
+    let known = size::known_bytes(src, t, job.cut);
+    match size::video_kbps(job, src, known) {
+        Err(e) => f.block("video.rate.sizeMb", e),
+        Ok(kbps) => {
+            let v = &src.video;
+            let pixels = f64::from(v.width) * f64::from(v.height) * v.avg_fps.max(1.0);
+            // ต่ำกว่านี้ x264 กับ x265 ที่ 1080p เหลือแค่เค้าโครงของภาพ
+            if pixels > 0.0 && f64::from(kbps) * 1000.0 / pixels < 0.012 {
+                f.tell(
+                    "video.rate.sizeMb",
+                    format!("เหลือให้ภาพแค่ {kbps} kbps ภาพจะแตก ควรย่อขนาดภาพ ตัดให้สั้นลง หรือเพิ่มขนาดไฟล์"),
+                );
+            }
+        }
+    }
+}

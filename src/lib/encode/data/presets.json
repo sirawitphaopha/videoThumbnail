@@ -1,0 +1,772 @@
+[
+  {
+    "id": "general-h264-very-fast", "group": "General", "name": "H.264 Very Fast", "note": "เร็วสุด",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 24, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "veryfast" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-h264-fast", "group": "General", "name": "H.264 Fast", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 22, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "fast" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-h264-hq", "group": "General", "name": "H.264 HQ", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "slow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": true, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-h264-super-hq", "group": "General", "name": "H.264 Super HQ", "note": "ใกล้ต้นฉบับ",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 18, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "veryslow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": true, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-h265-very-fast", "group": "General", "name": "H.265 Very Fast", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 26, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "superfast" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-h265-fast", "group": "General", "name": "H.265 Fast", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 24, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "faster" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-h265-hq", "group": "General", "name": "H.265 HQ", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 22, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": {},
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": true, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-h265-super-hq", "group": "General", "name": "H.265 Super HQ", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "slow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": true, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-av1-fast", "group": "General", "name": "AV1 Fast", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "svt-av1", "rate": { "mode": "crf", "crf": 34, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "6" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-av1-hq", "group": "General", "name": "AV1 HQ", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "svt-av1", "rate": { "mode": "crf", "crf": 30, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "4" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": true, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "general-av1-super-hq", "group": "General", "name": "AV1 Super HQ", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "svt-av1", "rate": { "mode": "crf", "crf": 25, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "3" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": true, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "matroska-h265-hq", "group": "Matroska", "name": "H.265 HQ", "note": "ค่าตั้งต้นของโปรแกรม",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "slow", "aq-mode": "3" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "matroska-h265-super-hq", "group": "Matroska", "name": "H.265 Super HQ", "note": "ปิด SAO ให้คงรายละเอียด",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 16, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "slower", "aq-mode": "3", "sao": "0", "rc-lookahead": "60" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "matroska-h264-10-bit-super-hq", "group": "Matroska", "name": "H.264 10-bit Super HQ", "note": "คุณภาพสูงแบบ 10 บิต เล่นด้วยโปรแกรมบนคอม เครื่องเล่นส่วนใหญ่เปิดไม่ได้",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 15, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "veryslow", "aq-mode": "3" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "matroska-h265-grain", "group": "Matroska", "name": "H.265 Grain", "note": "หนังเกรนหนา ไฟล์ใหญ่กว่าชุดอื่นมาก",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 18, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "slow", "tune": "grain" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "matroska-h264-film", "group": "Matroska", "name": "H.264 Film", "note": "หนังคนแสดง 8 บิต เครื่องเล่นเก่าเปิดได้",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 17, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "veryslow", "tune": "film" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "matroska-av1-hq", "group": "Matroska", "name": "AV1 HQ", "note": "เน้นดูด้วยตา",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "svt-av1", "rate": { "mode": "crf", "crf": 24, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "4", "tune": "0", "enable-variance-boost": "1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "matroska-av1-smallest", "group": "Matroska", "name": "AV1 Smallest", "note": "เล็กสุดที่ยังดูได้ เกรนสร้างใหม่ตอนเล่น",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "svt-av1", "rate": { "mode": "crf", "crf": 38, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "3", "tune": "0", "film-grain": "8" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "opus", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 128, "mode": "VBR", "comp": 10, "framesize": "20", "tune": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "anime-h265-anime-hq", "group": "Anime", "name": "H.265 Anime HQ", "note": "",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "slow", "tune": "animation", "aq-mode": "3", "bframes": "8" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "anime-h265-anime-super-hq", "group": "Anime", "name": "H.265 Anime Super HQ", "note": "ให้บิตกับสีเพิ่ม",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 16, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "slower", "tune": "animation", "aq-mode": "3", "bframes": "8", "sao": "0", "cbqpoffs": "-2", "crqpoffs": "-2" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "anime-h264-10-bit-anime-super-hq", "group": "Anime", "name": "H.264 10-bit Anime Super HQ", "note": "แบบแฟนซับยุคก่อน",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 15, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "veryslow", "tune": "animation", "aq-mode": "3", "bframes": "10" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "anime-av1-anime-hq", "group": "Anime", "name": "AV1 Anime HQ", "note": "",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "svt-av1", "rate": { "mode": "crf", "crf": 24, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "4", "tune": "0", "enable-variance-boost": "1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "devices-tv-4k-hdr", "group": "Devices", "name": "TV 4K HDR", "note": "HDR10 เก็บไว้",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 40000, "bufKbps": 40000 },
+        "bits": 10, "chroma": "420", "params": { "preset": "slow", "level-idc": "5.1", "high-tier": "0", "repeat-headers": "1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "eac3", "encoder": "ffmpeg", "channels": null, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 640, "dialnorm": -31, "cmix": "−4.5 dB", "smix": "−6 dB", "room": "Not indicated" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "devices-tv-1080p", "group": "Devices", "name": "TV 1080p", "note": "ทีวีรุ่นเก่าเปิดได้",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 19, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 25000, "bufKbps": 30000 },
+        "bits": 8, "chroma": "420", "params": { "preset": "slow", "level": "4.1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "ac3", "encoder": "ffmpeg", "channels": null, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 640, "dialnorm": -31, "cmix": "−4.5 dB", "smix": "−6 dB", "room": "Not indicated" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "devices-apple", "group": "Devices", "name": "Apple", "note": "iPhone iPad Mac ต้องติดป้าย hvc1",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "crf", "crf": 21, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "slow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "devices-android", "group": "Devices", "name": "Android", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 21, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "level": "4.1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "devices-playstation-xbox", "group": "Devices", "name": "PlayStation / Xbox", "note": "",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 40000, "bufKbps": 40000 },
+        "bits": 8, "chroma": "420", "params": { "level": "4.2" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "devices-blu-ray", "group": "Devices", "name": "Blu-ray", "note": "ได้ไฟล์ M2TS ต้องทำโครงแผ่นต่อเอง และใช้กับหนัง 23.976 หรือ 24 เฟรม",
+    "spec": {
+      "container": "m2ts",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 17, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 40000, "bufKbps": 30000 },
+        "bits": 8, "chroma": "420", "params": { "preset": "slow", "bluray-compat": "1", "level": "4.1", "keyint": "24", "open-gop": "1", "slices": "4" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "ac3", "encoder": "ffmpeg", "channels": null, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 640, "dialnorm": -31, "cmix": "−4.5 dB", "smix": "−6 dB", "room": "Not indicated" } } },
+      "subs": true, "chapters": false, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "web-youtube", "group": "Web", "name": "YouTube", "note": "เว็บเข้ารหัสซ้ำอยู่แล้ว ส่งคุณภาพสูงไว้ก่อน",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 18, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": {},
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 320, "lowpass": "Auto" } } },
+      "subs": false, "chapters": false, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "web-webm-vp9", "group": "Web", "name": "WebM VP9", "note": "",
+    "spec": {
+      "container": "webm",
+      "video": {
+        "encoder": "vp9", "rate": { "mode": "crf", "crf": 31, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "row-mt": "1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "opus", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 128, "mode": "VBR", "comp": 10, "framesize": "20", "tune": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "web-webm-av1", "group": "Web", "name": "WebM AV1", "note": "",
+    "spec": {
+      "container": "webm",
+      "video": {
+        "encoder": "svt-av1", "rate": { "mode": "crf", "crf": 32, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "5" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "opus", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 128, "mode": "VBR", "comp": 10, "framesize": "20", "tune": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "web-tiktok-reels-shorts-9x16", "group": "Web", "name": "TikTok / Reels / Shorts 9:16", "note": "แนวตั้งเต็มจอ ไฟล์เดียวใช้ได้ทั้งสามที่ เตือนเมื่อเกิน 3 นาที (Shorts) หรือต่ำกว่า 30 เฟรม (Reels)", "limits": [ { "on": "YouTube Shorts", "maxSeconds": 180 }, { "on": "Instagram Reels", "minFps": 30 } ],
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 18, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "slow", "level": "4.2" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 1080, "aspect": "9:16", "aspectFit": "crop" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": false, "chapters": false, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "web-instagram-4x5", "group": "Web", "name": "Instagram 4:5", "note": "แนวตั้งในหน้าฟีด",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 18, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "slow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 1080, "aspect": "4:5", "aspectFit": "crop" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": false, "chapters": false, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "web-square-1x1", "group": "Web", "name": "Square 1:1", "note": "จัตุรัส",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "crf", "crf": 18, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "slow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 1080, "aspect": "1:1", "aspectFit": "crop" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": false, "chapters": false, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "web-social-10-mb", "group": "Web", "name": "Social 10 MB", "note": "คิดบิตเรตจากความยาว ทำสองรอบ",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "size", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 10, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "slow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 96, "lowpass": "Auto" } } },
+      "subs": false, "chapters": false, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "web-social-25-mb", "group": "Web", "name": "Social 25 MB", "note": "คิดบิตเรตจากความยาว ทำสองรอบ",
+    "spec": {
+      "container": "mp4",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "size", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 25, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "slow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 128, "lowpass": "Auto" } } },
+      "subs": false, "chapters": false, "fonts": false, "cover": false
+    }
+  },
+  {
+    "id": "production-prores-422-hq", "group": "Production", "name": "ProRes 422 HQ", "note": "",
+    "spec": {
+      "container": "mov",
+      "video": {
+        "encoder": "prores", "rate": { "mode": "fixed", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "422", "params": { "profile": "hq", "vendor": "apl0" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "pcm", "encoder": "ffmpeg", "channels": null, "bits": 24, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": {} } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "production-prores-422", "group": "Production", "name": "ProRes 422", "note": "",
+    "spec": {
+      "container": "mov",
+      "video": {
+        "encoder": "prores", "rate": { "mode": "fixed", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "422", "params": { "profile": "standard", "vendor": "apl0" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "pcm", "encoder": "ffmpeg", "channels": null, "bits": 24, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": {} } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "production-prores-422-lt", "group": "Production", "name": "ProRes 422 LT", "note": "",
+    "spec": {
+      "container": "mov",
+      "video": {
+        "encoder": "prores", "rate": { "mode": "fixed", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "422", "params": { "profile": "lt", "vendor": "apl0" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "pcm", "encoder": "ffmpeg", "channels": null, "bits": 24, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": {} } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "production-prores-proxy", "group": "Production", "name": "ProRes Proxy", "note": "ไฟล์ร่างสำหรับตัดก่อน",
+    "spec": {
+      "container": "mov",
+      "video": {
+        "encoder": "prores", "rate": { "mode": "fixed", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "422", "params": { "profile": "proxy", "vendor": "apl0" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "pcm", "encoder": "ffmpeg", "channels": null, "bits": 24, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": {} } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "production-dnxhr-hqx", "group": "Production", "name": "DNxHR HQX", "note": "",
+    "spec": {
+      "container": "mov",
+      "video": {
+        "encoder": "dnxhr", "rate": { "mode": "fixed", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "422", "params": { "profile": "dnxhr_hqx" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "pcm", "encoder": "ffmpeg", "channels": null, "bits": 24, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": {} } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "production-dnxhr-sq", "group": "Production", "name": "DNxHR SQ", "note": "",
+    "spec": {
+      "container": "mov",
+      "video": {
+        "encoder": "dnxhr", "rate": { "mode": "fixed", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "422", "params": { "profile": "dnxhr_sq" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "pcm", "encoder": "ffmpeg", "channels": null, "bits": 24, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": {} } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "production-dnxhr-lb", "group": "Production", "name": "DNxHR LB", "note": "ไฟล์ร่างสำหรับตัดก่อน",
+    "spec": {
+      "container": "mov",
+      "video": {
+        "encoder": "dnxhr", "rate": { "mode": "fixed", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "422", "params": { "profile": "dnxhr_lb" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "pcm", "encoder": "ffmpeg", "channels": null, "bits": 24, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": {} } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "production-cineform", "group": "Production", "name": "CineForm", "note": "",
+    "spec": {
+      "container": "mov",
+      "video": {
+        "encoder": "cineform", "rate": { "mode": "fixed", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "422", "params": { "quality": "film1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "pcm", "encoder": "ffmpeg", "channels": null, "bits": 24, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": {} } },
+      "subs": true, "chapters": true, "fonts": false, "cover": true
+    }
+  },
+  {
+    "id": "preservation-ffv1", "group": "Preservation", "name": "FFV1 (lossless)", "note": "คนละตัวกับ AV1 ตัวนี้ lossless ของทีม FFmpeg มีเลขตรวจทุกเฟรม รู้ได้ถ้าไฟล์เสีย",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "ffv1", "rate": { "mode": "lossless", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 0, "chroma": "", "params": { "level": "3", "g": "1", "slices": "24", "slicecrc": "1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "preservation-ffv1-flac", "group": "Preservation", "name": "FFV1 (lossless) + FLAC", "note": "",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "ffv1", "rate": { "mode": "lossless", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 0, "chroma": "", "params": { "level": "3", "g": "1", "slices": "24", "slicecrc": "1" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "convert", "alsoCopy": false, "spec": { "codec": "flac", "encoder": "ffmpeg", "channels": null, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "level": 5, "block": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "preservation-h264-lossless", "group": "Preservation", "name": "H.264 Lossless", "note": "เล่นลื่นกว่า FFV1",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x264", "rate": { "mode": "lossless", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 0, "chroma": "", "params": { "preset": "slow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "preservation-h265-lossless", "group": "Preservation", "name": "H.265 Lossless", "note": "เล็กกว่า ช้ากว่า",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "x265", "rate": { "mode": "lossless", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 0, "chroma": "", "params": {},
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "hardware-nvidia-h265", "group": "Hardware", "name": "NVIDIA H.265", "note": "",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "hevc_nvenc", "rate": { "mode": "crf", "crf": 22, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "p7", "tune": "hq", "spatial-aq": "1", "rc-lookahead": "32" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "hardware-nvidia-h264", "group": "Hardware", "name": "NVIDIA H.264", "note": "",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "h264_nvenc", "rate": { "mode": "crf", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "preset": "p7", "tune": "hq", "spatial-aq": "1", "rc-lookahead": "32" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "hardware-nvidia-av1", "group": "Hardware", "name": "NVIDIA AV1", "note": "RTX 40 ขึ้นไป",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "av1_nvenc", "rate": { "mode": "crf", "crf": 28, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "p7", "tune": "hq" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "hardware-amd-h265", "group": "Hardware", "name": "AMD H.265", "note": "10 บิตต้องไดรเวอร์ใหม่",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "hevc_amf", "rate": { "mode": "crf", "crf": 20, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "quality": "quality" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "hardware-amd-h264", "group": "Hardware", "name": "AMD H.264", "note": "",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "h264_amf", "rate": { "mode": "crf", "crf": 19, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 8, "chroma": "420", "params": { "quality": "quality" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "hardware-intel-h265", "group": "Hardware", "name": "Intel H.265", "note": "",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "hevc_qsv", "rate": { "mode": "crf", "crf": 21, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "veryslow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  },
+  {
+    "id": "hardware-intel-av1", "group": "Hardware", "name": "Intel AV1", "note": "การ์ด Arc ขึ้นไป",
+    "spec": {
+      "container": "mkv",
+      "video": {
+        "encoder": "av1_qsv", "rate": { "mode": "crf", "crf": 26, "kbps": 0, "passes": 2, "sizeMb": 0, "maxKbps": 0, "bufKbps": 0 },
+        "bits": 10, "chroma": "420", "params": { "preset": "veryslow" },
+        "extra": "", "hdr": "keep", "keysAtChapters": false, "color": { "primaries": "", "transfer": "", "matrix": "", "range": "" }
+      },
+      "picture": { "short": 0, "aspect": "", "aspectFit": "" },
+      "audio": { "mode": "copy", "alsoCopy": false, "spec": { "codec": "aac", "encoder": "ffmpeg", "channels": 2, "bits": null, "rate": null, "gain": 0, "loudnorm": false, "speed": null, "keepPitch": false, "p": { "bitrate": 192, "lowpass": "Auto" } } },
+      "subs": true, "chapters": true, "fonts": true, "cover": true
+    }
+  }
+]

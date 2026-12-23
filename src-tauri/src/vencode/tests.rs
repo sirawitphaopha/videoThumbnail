@@ -10,6 +10,12 @@ fn encode_set_out_of_range_goes_back_to_default() {
     .sanitized();
     assert_eq!(s.dir, "D:\\แปลงแล้ว", "ตัดช่องว่างหัวท้าย ที่อยู่ไม่เปลี่ยน");
     assert_eq!((s.jobs, s.priority.as_str()), (1, "idle"));
+    // ค่าที่เคยมีช่วงทำโครงกลาง
+    let old = EncodeSet {
+        priority: "low".into(),
+        ..EncodeSet::default()
+    };
+    assert_eq!(old.sanitized().priority, "idle");
     for jobs in [1, 8] {
         let ok = EncodeSet {
             jobs,

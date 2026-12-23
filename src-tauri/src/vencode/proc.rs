@@ -1,0 +1,240 @@
+//! เรียกเครื่องมือของงาน encode ในโฟลเดอร์ชั่วคราวของงาน ด้วยความสำคัญที่ผู้ใช้ตั้ง (BUGS ข้อ 1068 · รายงานข้อ 18.2.7)
+//! ต่างจาก run_live ของ app/outfile.rs สามเรื่อง ตั้งโฟลเดอร์ทำงานได้ ตั้งความสำคัญได้ และจำข้อความไว้จำกัด
+//! ไฟล์เสียทั้งเรื่องทำให้ ffmpeg พิมพ์ข้อผิดพลาดเป็นล้านบรรทัด เก็บทั้งหมดแล้วแรมหมด
+use std::collections::VecDeque;
+use std::ffi::OsString;
+use std::io::{BufRead, BufReader, Read};
+use std::os::windows::process::CommandExt;
+use std::path::Path;
+use std::process::{ExitStatus, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::Duration;
+
+use super::{Ctx, why};
+use crate::app::tools::{
+    BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, ToolFail, explain_fail, is_time_note,
+    tool_command, tool_lines, tool_succeeded,
+};
+
+const IDLE_PRIORITY_CLASS: u32 = 0x0000_0040;
+const HEAD_LINES: usize = 300;
+const TAIL_LINES: usize = 60;
+
+/// ข้อความที่เครื่องมือพิมพ์ เก็บช่วงต้น ช่วงท้าย และข้อผิดพลาด
+#[derive(Default, Debug)]
+pub struct Log {
+    pub head: Vec<String>,
+    pub tail: VecDeque<String>,
+    /// ข้อผิดพลาดชุดแรก ๆ
+    pub errors: Vec<String>,
+    pub error_count: u64,
+}
+
+impl Log {
+    fn add(&mut self, line: String) {
+        let bad = line.contains("[error]") || line.contains("[fatal]");
+        if bad && !is_time_note(&line) {
+            self.error_count += 1;
+            if self.errors.len() < TAIL_LINES {
+                self.errors.push(line.clone());
+            }
+        }
+        if self.head.len() < HEAD_LINES {
+            self.head.push(line);
+            return;
+        }
+        if self.tail.len() == TAIL_LINES {
+            self.tail.pop_front();
+        }
+        self.tail.push_back(line);
+    }
+
+    pub fn lines(&self) -> impl Iterator<Item = &String> {
+        self.head.iter().chain(&self.tail)
+    }
+
+    /// ข้อผิดพลาดที่ตัดป้ายหน้าบรรทัดกับบรรทัดซ้ำความออก · ไม่มีเลยใช้ทุกบรรทัด
+    fn causes(&self) -> Vec<String> {
+        let real: Vec<String> = self
+            .errors
+            .iter()
+            .filter(|l| !why::is_echo(l))
+            .map(|l| without_level(l))
+            .collect();
+        if real.is_empty() {
+            self.lines().map(|l| without_level(l)).collect()
+        } else {
+            real
+        }
+    }
+}
+
+/// เครื่องมือที่ล้ม พร้อมเหตุผลและข้อผิดพลาดดิบ
+pub struct Failure {
+    pub why: ToolFail,
+    pub lines: Vec<String>,
+}
+
+impl Failure {
+    fn of(tool: &str, log: &Log, status: &ExitStatus) -> Self {
+        let lines = log.causes();
+        Self {
+            why: explain_fail(tool, &tool_lines(&lines.join("\n")), Some(status)),
+            lines,
+        }
+    }
+    pub fn line(&self) -> String {
+        self.why.line()
+    }
+}
+
+/// ตัดป้ายที่ ffmpeg ใส่หน้าบรรทัด เหลือข้อความให้คนอ่าน
+fn without_level(line: &str) -> String {
+    ["[error] ", "[fatal] ", "[warning] ", "[info] "]
+        .iter()
+        .find_map(|tag| line.split_once(tag).map(|(_, rest)| rest))
+        .unwrap_or(line)
+        .to_string()
+}
+
+pub enum End {
+    Done(Log),
+    Failed(Failure),
+    Cancelled,
+}
+
+/// สูงสุดเท่าเครื่องมืออื่นของโปรแกรม ห้ามสูงกว่า · ตัวเข้ารหัสกินทุกคอร์ ถ้าสูงกว่าแล้วตัวอื่นไม่ได้คิวซีพียูเลย
+/// วัดตอนเข้ารหัสสี่เรื่อง ffprobe ที่ใช้ซีพียู 0.3 วินาทีรอ 58 วินาทีจนหมดเวลา งานล้มทั้งที่ภาพเข้ารหัสเสร็จแล้ว
+fn priority_class(name: &str) -> u32 {
+    match name {
+        "normal" => BELOW_NORMAL_PRIORITY_CLASS,
+        _ => IDLE_PRIORITY_CLASS,
+    }
+}
+
+enum Line {
+    Out(String),
+    Err(String),
+}
+
+fn pump(
+    pipe: impl Read + Send + 'static,
+    tx: mpsc::Sender<Line>,
+    wrap: fn(String) -> Line,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        for raw in BufReader::new(pipe).split(b'\n').map_while(Result::ok) {
+            let text = String::from_utf8_lossy(&raw)
+                .trim_end_matches('\r')
+                .to_string();
+            if tx.send(wrap(text)).is_err() {
+                break;
+            }
+        }
+    })
+}
+
+/// รันจนจบ on_line ได้ทุกบรรทัดของช่องผลปกติ · กดหยุดแล้วฆ่าเครื่องมือภายในหนึ่งในสิบวินาที
+pub fn run(
+    cx: &Ctx,
+    cwd: &Path,
+    tool: &str,
+    args: &[OsString],
+    on_line: &mut dyn FnMut(&str),
+) -> Result<End, String> {
+    let mut child = tool_command(cx.tools, tool, args)
+        .current_dir(cwd)
+        .creation_flags(CREATE_NO_WINDOW | priority_class(cx.priority))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("เรียก {tool} ไม่ได้ {e}"))?;
+    crate::app::winutil::kill_with_app(&child);
+    let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(format!("อ่านผลของ {tool} ไม่ได้"));
+    };
+    let (tx, rx) = mpsc::channel();
+    let readers = [pump(out, tx.clone(), Line::Out), pump(err, tx, Line::Err)];
+    let mut log = Log::default();
+    let mut take = |line: Line, log: &mut Log| match line {
+        Line::Out(l) => {
+            on_line(&l);
+            // mkvmerge เขียนข้อผิดพลาดทางช่องผลปกติ
+            if l.starts_with("#GUI#error") || l.starts_with("Error:") {
+                log.errors.push(l);
+                log.error_count += 1;
+            }
+        }
+        Line::Err(l) => log.add(l),
+    };
+    // ท่อปิดทั้งสองช่องแปลว่าเครื่องมือจบแล้ว
+    loop {
+        if (cx.stop)() {
+            let _ = child.kill();
+            let _ = child.wait();
+            for r in readers {
+                let _ = r.join();
+            }
+            return Ok(End::Cancelled);
+        }
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(line) => {
+                take(line, &mut log);
+                // จำกัดจำนวนต่อรอบ เครื่องมือที่พิมพ์ไม่หยุดต้องยังกดหยุดได้
+                for more in rx.try_iter().take(1000) {
+                    take(more, &mut log);
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    let status = child.wait().map_err(|e| e.to_string())?;
+    Ok(if tool_succeeded(tool, &status) {
+        End::Done(log)
+    } else {
+        End::Failed(Failure::of(tool, &log, &status))
+    })
+}
+
+/// ความคืบหน้าจาก -progress ของ ffmpeg สะสมทีละบรรทัด
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct Progress {
+    pub frame: u64,
+    pub fps: f64,
+    pub bytes: u64,
+    pub secs: f64,
+    pub dropped: u64,
+    pub repeated: u64,
+}
+
+impl Progress {
+    /// จริงเมื่อครบหนึ่งชุด
+    pub fn read(&mut self, line: &str) -> bool {
+        let Some((key, value)) = line.split_once('=') else {
+            return false;
+        };
+        let value = value.trim();
+        match key {
+            "frame" => self.frame = value.parse().unwrap_or(self.frame),
+            "fps" => self.fps = value.parse().unwrap_or(self.fps),
+            "total_size" => self.bytes = value.parse().unwrap_or(self.bytes),
+            "out_time_us" => {
+                if let Ok(us) = value.parse::<f64>() {
+                    self.secs = us / 1e6;
+                }
+            }
+            "drop_frames" => self.dropped = value.parse().unwrap_or(self.dropped),
+            "dup_frames" => self.repeated = value.parse().unwrap_or(self.repeated),
+            "progress" => return true,
+            _ => {}
+        }
+        false
+    }
+}
+
+#[cfg(test)]
+#[path = "proc_tests.rs"]
+mod tests;

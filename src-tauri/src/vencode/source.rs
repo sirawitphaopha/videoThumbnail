@@ -1,0 +1,270 @@
+//! อ่านไฟล์ต้นทางของงาน encode ให้ครบก่อนตั้งค่าหรือเริ่ม (BUGS ข้อ 1068) · อ่านอย่างเดียว ไม่แตะไฟล์
+//! ① ffprobe บอกแทร็ก ② เฟรมแรกบอกข้อมูลจอ HDR10 กับเวลาเริ่มจริงของภาพ ③ สุ่มดูเวลาเฟรมหลายจุดทั้งเรื่องว่าเฟรมเรตคงที่ไหม
+//! ข้อมูลจอของ HDR10 อยู่ในเฟรม ไม่อยู่ในหัวไฟล์เสมอ และ TS กับ DVD เริ่มด้วยเฟรมที่ถอดไม่ได้ จึงเชื่อหัวไฟล์อย่างเดียวไม่ได้
+use std::ffi::OsString;
+use std::path::Path;
+use std::time::Duration;
+
+use serde::Serialize;
+use serde_json::Value;
+
+use super::source_parse::{add_frame_info, number, parse};
+use super::timing::{self, Rational, Sampled};
+use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
+
+/// เวลารอของตัวอ่านทุกตัวในโฟลเดอร์นี้ · ปกติตอบในหนึ่งวินาที เผื่อฮาร์ดดิสก์ที่เพิ่งตื่นกับเครื่องที่งานอื่นใช้เต็ม
+pub(super) const PROBE_TIMEOUT: Duration = Duration::from_secs(300);
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceInfo {
+    pub path: String,
+    pub name: String,
+    pub size: u64,
+    pub duration: f64,
+    /// เวลาเริ่มของไฟล์ วินาที ไฟล์ทีวีไม่ได้เริ่มที่ 0
+    pub start: f64,
+    pub container: String,
+    pub video: VideoTrack,
+    pub audio: Vec<AudioTrack>,
+    pub subs: Vec<SubTrack>,
+    pub chapters: usize,
+    /// ไฟล์แนบที่ไม่ใช่รูป
+    pub fonts: usize,
+    pub cover: bool,
+    /// จำนวนแทร็กภาพ ไม่นับปก · แปลงแทร็กแรกแทร็กเดียว
+    pub videos: usize,
+    #[serde(skip)]
+    pub chapter_starts: Vec<f64>,
+    /// เลขสตรีมกับชนิดของรูปปกหลัก
+    #[serde(skip)]
+    pub cover_stream: Option<(u64, String)>,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoTrack {
+    pub stream: u64,
+    pub codec: String,
+    pub profile: String,
+    pub width: u32,
+    pub height: u32,
+    pub sar: String,
+    /// องศาที่ต้องหมุนตอนแสดง ffmpeg หมุนให้ตอนถอดภาพ
+    pub rotation: i32,
+    pub fps: f64,
+    pub avg_fps: f64,
+    pub vfr: bool,
+    pub pix_fmt: String,
+    pub bits: u8,
+    /// 420 422 444 rgb gray
+    pub chroma: String,
+    pub frames: Option<u64>,
+    pub bitrate: Option<u64>,
+    pub field_order: String,
+    pub primaries: String,
+    pub transfer: String,
+    pub matrix: String,
+    pub range: String,
+    /// ว่าง hdr10 hlg pq dv hdr10plus
+    pub hdr: String,
+    /// ข้อมูลจอแบบที่ x265 เขียน G(..)B(..)R(..)WP(..)L(..)
+    pub mastering: String,
+    /// MaxCLL,MaxFALL
+    pub max_cll: String,
+    /// โปรไฟล์ Dolby Vision เช่น 8.1
+    pub dv: String,
+    #[serde(skip)]
+    pub rate: Rational,
+    /// เฟรมต่อวินาทีของช่วงที่เร็วสุดเท่าที่สุ่มเจอ
+    #[serde(skip)]
+    pub peak_fps: f64,
+    /// เวลาของเฟรมแรกที่ถอดได้
+    #[serde(skip)]
+    pub first: f64,
+    #[serde(skip)]
+    pub tag: TrackTag,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioTrack {
+    pub stream: u64,
+    pub codec: String,
+    pub profile: String,
+    pub channels: u32,
+    pub layout: String,
+    pub rate: u32,
+    pub bits: Option<u32>,
+    pub bitrate: Option<u64>,
+    pub duration: Option<f64>,
+    #[serde(skip)]
+    pub start: f64,
+    #[serde(flatten)]
+    pub tag: TrackTag,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SubTrack {
+    pub stream: u64,
+    pub codec: String,
+    pub text: bool,
+    pub forced: bool,
+    #[serde(skip)]
+    pub start: f64,
+    #[serde(flatten)]
+    pub tag: TrackTag,
+}
+
+/// ชื่อ ภาษา และป้ายที่ต้องตามแทร็กไปไฟล์ใหม่
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackTag {
+    pub lang: String,
+    pub title: String,
+    pub default: bool,
+    /// ป้ายพิเศษที่ติดอยู่ ชื่อแบบ disposition ของ ffmpeg
+    #[serde(skip)]
+    pub flags: Vec<&'static str>,
+}
+
+/// ป้ายที่ทั้ง MKV และ MP4 มีที่เก็บ
+pub const FLAGS: [&str; 5] = [
+    "forced",
+    "hearing_impaired",
+    "visual_impaired",
+    "comment",
+    "original",
+];
+
+pub fn read(tools: &Path, path: &Path) -> Result<SourceInfo, String> {
+    let meta = std::fs::metadata(path)
+        .map_err(|_| "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".to_string())?;
+    let j = probe(
+        tools,
+        path,
+        &["-show_format", "-show_streams", "-show_chapters"],
+    )?;
+    let mut info = parse(&j)?;
+    info.path = path.to_string_lossy().to_string();
+    info.name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    info.size = meta.len();
+    let seen = timing::sample(tools, path, info.duration)?;
+    let v = &mut info.video;
+    if let Some(frame) = opening_frame(tools, path, &seen)? {
+        v.first = frame.time;
+        add_frame_info(v, &frame.side);
+    }
+    let constant = seen.constant(v.rate);
+    v.vfr = constant.is_none();
+    v.rate = constant.unwrap_or_else(|| Rational::near(seen.fps().unwrap_or(v.avg_fps)));
+    v.fps = v.rate.fps();
+    v.peak_fps = seen.peak().unwrap_or(v.fps);
+    // ไฟล์ที่ไม่ได้จดเฟรมเรตเฉลี่ยไว้ ใช้ค่าที่วัดได้
+    if v.avg_fps <= 0.0 {
+        v.avg_fps = seen.fps().unwrap_or(v.fps);
+    }
+    Ok(info)
+}
+
+fn probe(tools: &Path, path: &Path, what: &[&str]) -> Result<Value, String> {
+    let mut args: Vec<OsString> = ["-v", "error", "-print_format", "json"]
+        .iter()
+        .chain(what)
+        .map(OsString::from)
+        .collect();
+    args.push(path.into());
+    let out = run_tool_timeout(tools, "ffprobe", &args, PROBE_TIMEOUT)?;
+    if !tool_succeeded("ffprobe", &out.status) {
+        return Err(format!(
+            "อ่านไฟล์นี้ไม่ได้ {}",
+            output_fail("ffprobe", &out, true)
+        ));
+    }
+    serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้ {e}"))
+}
+
+/// เฟรมแรกที่ถอดได้ตั้งแต่เวลาที่บอก
+pub(super) struct FirstFrame {
+    pub time: f64,
+    pub side: Vec<Value>,
+}
+
+/// เฟรมแรกของเรื่อง · ถอดเฟรมเดียวพอเกือบทุกไฟล์ ถอดเผื่อเฉพาะที่จำเป็น เพราะภาพ 4K ถอดสามสิบเฟรมใช้สองวินาที
+/// ที่จำเป็นคือ ต้นไฟล์ TS ที่ถอดไม่ได้หลายเฟรม กับไฟล์ที่เก็บเฟรมแรกไว้หลังเฟรมหลัก
+fn opening_frame(tools: &Path, path: &Path, seen: &Sampled) -> Result<Option<FirstFrame>, String> {
+    let one = first_frame(tools, path, "%+#1", f64::MIN)?;
+    let earlier = |f: &FirstFrame| seen.first().is_some_and(|t| t < f.time - 0.001);
+    match one {
+        Some(f) if !earlier(&f) => Ok(Some(f)),
+        _ => first_frame(tools, path, "%+#40", f64::MIN),
+    }
+}
+
+/// เฟรมแรกตั้งแต่เวลานี้ในไฟล์
+pub(super) fn frame_from(tools: &Path, path: &Path, at: f64) -> Result<Option<FirstFrame>, String> {
+    first_frame(tools, path, &format!("{at:.3}%+2"), at)
+}
+
+/// interval คือช่วงที่ให้ ffprobe ถอด · from คือเวลาต่ำสุดที่รับ
+fn first_frame(
+    tools: &Path,
+    path: &Path,
+    interval: &str,
+    from: f64,
+) -> Result<Option<FirstFrame>, String> {
+    let j = probe(
+        tools,
+        path,
+        &[
+            "-select_streams",
+            "V:0",
+            "-read_intervals",
+            interval,
+            "-show_frames",
+            "-show_entries",
+            "frame=pts_time,best_effort_timestamp_time,side_data_list",
+        ],
+    )?;
+    let none = vec![];
+    Ok(j["frames"]
+        .as_array()
+        .unwrap_or(&none)
+        .iter()
+        .filter_map(|f| {
+            let time =
+                number(&f["best_effort_timestamp_time"]).or_else(|| number(&f["pts_time"]))?;
+            (time >= from).then(|| FirstFrame {
+                time,
+                side: f["side_data_list"].as_array().cloned().unwrap_or_default(),
+            })
+        })
+        .next())
+}
+
+impl SourceInfo {
+    pub fn is_mkv(&self) -> bool {
+        self.container == "matroska"
+    }
+    /// TS กับ VOB เวลาในไฟล์กระโดดกลางเรื่องได้ ffmpeg ต่อเวลาให้เฉพาะตอนไม่สั่งคงเวลาเดิม
+    pub fn time_jumps(&self) -> bool {
+        matches!(self.container.as_str(), "mpegts" | "mpeg")
+    }
+}
+
+impl VideoTrack {
+    pub fn is_hdr(&self) -> bool {
+        !self.hdr.is_empty()
+    }
+    pub fn interlaced(&self) -> bool {
+        !matches!(self.field_order.as_str(), "" | "progressive")
+    }
+}
+
+#[cfg(test)]
+#[path = "source_tests.rs"]
+mod tests;

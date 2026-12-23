@@ -198,16 +198,52 @@
 .statusbar .legend .linkb {
   margin-right: 0;
 }
+.statusbar .sbleft {
+  flex: none;
+}
+/* หน้าต่างแคบ ความหมายเครื่องหมายเหลือแต่รูป ชี้แล้วขึ้นคำ ไม่ให้ทับจำนวนเรื่องทางซ้าย (BUGS ข้อ 1067) */
+@media (max-width: 1159px) {
+  .statusbar .legend > span {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 1279px) {
+  .statusbar:has(.drivechip) .legend > span {
+    font-size: 0;
+    gap: 0;
+  }
+}
 .shelffilter button svg {
   flex: none;
 }
 /* ปุ่มกรองแคบ เปิดแผงขวาหรือหน้าต่างเล็ก เก็บที่ให้ตัวเลขก่อน */
-.topbar .shelffilter {
+.shelffilterbox {
   container-type: inline-size;
+  min-width: 0;
+  align-self: center;
 }
-@container (max-width: 340px) {
+.shelffilter-dd {
+  display: none;
+}
+@container (max-width: 400px) {
   .topbar .shelffilter button svg {
     display: none;
+  }
+}
+/* แคบกว่านี้ตัวหนังสือของปุ่มข้างกันทับกัน ใช้ดรอปดาวน์แทน (BUGS ข้อ 1067) */
+@container (max-width: 372px) {
+  .shelffilterbox > .shelffilter.shelffilter {
+    display: none;
+  }
+  .shelffilter-dd {
+    display: block;
+  }
+  .shelffilter-dd .dd {
+    height: 24px;
+    min-height: 0;
+    padding-block: 0;
+    font-size: 12.5px;
   }
 }
 .path {

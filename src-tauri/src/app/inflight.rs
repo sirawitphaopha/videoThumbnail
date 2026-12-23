@@ -4,6 +4,7 @@
 //! เปิดโปรแกรมครั้งหน้า (lib.rs เรียก init) ไล่ชื่อที่ค้าง
 //! ① Temp ไฟล์ที่ยังเขียนไม่เสร็จ ลบทิ้ง
 //! ② Ready ไฟล์ที่เขียนและตรวจครบแล้ว ปลายทางหายไป (ไฟล์เดิมลงถังขยะไปแล้ว) ย้ายเข้าชื่อจริงให้ ปลายทางยังอยู่ ลบไฟล์ทำค้าง
+//!   โฟลเดอร์ชั่วคราวของงาน encode ก็จดแบบ Temp ลบเฉพาะไฟล์ข้างในที่ชื่อขึ้นต้นด้วย partial แล้วลบโฟลเดอร์เมื่อว่าง (BUGS ข้อ 1068)
 //! ③ Old ไฟล์รุ่นก่อนที่ย้ายหลบ ปลายทางหาย ย้ายกลับที่เดิม ปลายทางมีแล้ว ส่งลงถังขยะ
 //! กันลบไฟล์ของผู้ใช้ผิดตัว ชื่อที่ลบหรือย้ายต้องมีคำว่า partial หรือ .old เท่านั้น
 use crate::app::lock::LockExt;
@@ -107,6 +108,17 @@ fn ours(p: &Path, kind: Kind) -> bool {
     }
 }
 
+/// โฟลเดอร์ชั่วคราวที่ค้าง · มีไฟล์ที่ไม่ใช่ของโปรแกรมอยู่ข้างใน โฟลเดอร์กับไฟล์นั้นอยู่ต่อ
+fn remove_folder(dir: &Path) -> bool {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        if name.starts_with("partial") && e.path().is_file() {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    std::fs::remove_dir(dir).is_ok()
+}
+
 /// ไล่ชื่อที่ค้างจากรอบก่อน คืนประโยคบอกว่าทำอะไรไปบ้าง · Ready ก่อน Old ไฟล์ใหม่ที่เขียนครบได้เข้าที่ก่อนไฟล์รุ่นก่อน
 pub fn sweep(items: &[Entry]) -> Vec<String> {
     let mut out = vec![];
@@ -118,6 +130,12 @@ pub fn sweep(items: &[Entry]) -> Vec<String> {
     });
     for e in order {
         let p = Path::new(&e.path);
+        if p.is_dir() && e.kind == Kind::Temp && ours(p, e.kind) {
+            if remove_folder(p) {
+                out.push(format!("ลบโฟลเดอร์ทำค้าง {}", p.display()));
+            }
+            continue;
+        }
         if !p.is_file() || !ours(p, e.kind) {
             continue;
         }

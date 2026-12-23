@@ -52,6 +52,7 @@ const NOISY: &[&str] = &[
     "_status",
     "_progress",
     "thai_check",
+    "venc_check",
 ];
 
 /// คำสั่งล่าสุดที่จด กับเวลา · กันคำสั่งตัวเดิมที่เรียกรัว ๆ จดซ้ำ
@@ -102,6 +103,7 @@ const WATCH: &[(&str, &str)] = &[
     ("graph_save_image", "บันทึกรูปกราฟ"),
     ("graph_cache_clear", "ล้างกราฟที่เก็บไว้"),
     ("check_start", "ตรวจไฟล์"),
+    ("venc_run", "แปลงไฟล์วิดีโอ (encode)"),
     ("pair_set", "จับคู่เสียงหรือซับกับหนัง"),
     ("link_confirm", "ยืนยันปกจับคู่"),
     ("link_migrate", "ย้ายที่เก็บรูปจับคู่"),

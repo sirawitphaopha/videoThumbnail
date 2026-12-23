@@ -38,12 +38,12 @@ export default function ShelfStatusBar({
       {legend && (
         <div className="legend">
           {(["ok", "warn", "bad", "info"] as Kind[]).map((k) => (
-            <span key={k} data-legend={k}>
+            <span key={k} data-legend={k} title={SHELF_LABEL[k]}>
               <Badge kind={k} title={SHELF_LABEL[k]} />
               {SHELF_LABEL[k]}
             </span>
           ))}
-          <span data-legend="link">
+          <span data-legend="link" title="ปกจับคู่">
             <LinkMark />
             ปกจับคู่
           </span>

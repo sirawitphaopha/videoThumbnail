@@ -10,6 +10,7 @@ export const NAMES = {
   file: "เทสไฟล์",
   commit: "เทสคอมมิต",
   night: "เทสคอมมิตตอนนอน",
+  allnight: "งานทั้งคืน",
   release: "เทสรุ่น",
   deep: "เทสลึก",
   installer: "สร้างตัวติดตั้ง",
@@ -21,11 +22,13 @@ const GRANTS = {
   commit: ["commit", "file"],
   // สั่งเทสคอมมิตตอนจะนอน ใช้ได้หลายรอบทั้งคืน ไม่หมดตอน commit แต่ไม่ปล่อยเทสรุ่น เทสลึก ตัวติดตั้ง (BUGS ข้อ 976 พี่กัน "ยกเว้นถ้าเป็นการสั่งงานตอนนอน")
   night: ["commit", "file"],
+  // พิมพ์คำว่า ทั้งคืน ปลดล็อกทุกระดับ (BUGS ข้อ 1070.1 พี่กัน "แก้ hook ถ้าทั้งคืน ปลดล็อคทั้งหมด")
+  allnight: ["deep", "release", "commit", "file", "installer"],
   release: ["release", "commit", "file"],
   deep: ["deep", "commit", "file"],
   installer: ["installer"],
 };
-const HOURS = { file: 2, commit: 6, night: 16, release: 12, deep: 16, installer: 6 };
+const HOURS = { file: 2, commit: 6, night: 16, allnight: 16, release: 12, deep: 16, installer: 6 };
 
 /* ---------- คำสั่งที่แคลร์จะรัน ---------- */
 const RULES = [
@@ -112,16 +115,20 @@ const WORDS = [
   ["commit", String.raw`(?:เทส\s*)?(?:commit|คอมมิต|คอมมิท)`],
   ["installer", String.raw`(?:สร้าง|ทำ)ตัวติดตั้ง`],
   ["file", String.raw`เทสไฟล์`],
+  ["allnight", String.raw`(?:(?:เทส|ทำงาน|ทำต่อ|ต่อ|ยาว|ลุย|เลย|ได้|ปลดล็อ[คก])\s*)*ทั้งคืน`],
 ];
 const BEFORE = String.raw`(?:(?:ก็|งั้น|โอเค|เธอ|แคลร์|ช่วย|ฝาก|สั่ง|ไป|ให้|เอา|เริ่ม|รัน|ทำ|แล้ว|และ|เรา|ไปนอน|นอน|ละ|แล้วนะ|ตอนนี้)\s*)*`;
 const AFTER = String.raw`(?:\s*(?:เลย|ได้|ทั้งหมด|ทั้งคืน|คืนนี้|ตอนนอน|ให้(?:หมด|เสร็จ|ครบ)|ตามสกิล|ทีเดียว|ด้วย|นะ|สิ|เถอะ|ที|ต่อ|ก่อน|ละ|วะ|โว้ย|ครับ|ค่ะ|push|พุช|และ|แล้ว|ก็|รัน|ทำ|ไป))*`;
 const NOT =
   /ไหม|มั้ย|มั๊ย|มะ\s*$|ทำไม|ตอนไหน|เมื่อไหร่|เมื่อไร|อันไหน|อยู่ไหน|อะไร|ยังไง|เหรอ|หรอ|รึ|หรือ|ยัง\s*$|\?|ถ้า|สมมุ?ติ|สมมุต|แปลว่า|คือ|อย่า|ห้าม|ไม่|ยกเลิก|เดี๋ยว|ไว้ก่อน/;
 
-/** ตัดข้อความที่ระบบแทรกกับที่ยกมาตอบ · เเ สองตัวคือ แ */
+/** ตัดข้อความที่ระบบ ผู้ช่วย และแชทย่อยส่งมา กับที่ยกมาตอบ · ไม่ใช่คำที่พี่กันพิมพ์ (BUGS ข้อ 1070) · เเ สองตัวคือ แ */
 const own = (t) =>
   String(t ?? "")
-    .replace(/<(system-reminder|task-notification|pasted_content)[\s\S]*?<\/\1[^>]*>/g, "")
+    .replace(
+      /<(system-reminder|task-notification|pasted_content|agent-message|cross-session-message|side-sessions-event)[\s\S]*?<\/\1[^>]*>/g,
+      "",
+    )
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/เเ/g, "แ");
 
@@ -129,11 +136,12 @@ const own = (t) =>
 export function orderIn(text) {
   const t = own(text),
     quoted = /^\s*>/m.test(t);
-  let found = null;
-  for (const l of t
+  const lines = t
     .split("\n")
     .map((x) => x.trim().toLowerCase())
-    .filter((x) => x && !x.startsWith(">"))) {
+    .filter((x) => x && !x.startsWith(">"));
+  let found = null;
+  for (const l of lines) {
     if (/หยุด/.test(l) && !/ไหม|ทำไม|ตอนไหน|อย่าหยุด|ห้ามหยุด|ไม่(ได้|เคย|ต้อง)/.test(l)) found = "stop";
     if (NOT.test(l)) continue;
     for (const [id, w] of WORDS) {
@@ -145,8 +153,10 @@ export function orderIn(text) {
       break;
     }
   }
-  // เทสคอมมิตที่สั่งพร้อมบอกว่าจะนอน ทั้งคืน หรือคืนนี้ นับเป็นคำสั่งตอนนอน (BUGS ข้อ 976)
-  if (found === "commit" && /นอน|ทั้งคืน|คืนนี้/.test(t)) return "night";
+  // สั่งเทสระดับไหนก็ตามพร้อมคำว่า ทั้งคืน ปลดล็อกทุกระดับ (BUGS ข้อ 1070.1) · ประโยคถามหรือสมมุติไม่นับ
+  if (found && found !== "stop" && lines.some((l) => /ทั้งคืน/.test(l) && !NOT.test(l))) return "allnight";
+  // เทสคอมมิตที่สั่งพร้อมบอกว่าจะนอน หรือคืนนี้ นับเป็นคำสั่งตอนนอน (BUGS ข้อ 976)
+  if (found === "commit" && /นอน|คืนนี้/.test(t)) return "night";
   return found;
 }
 
@@ -189,7 +199,7 @@ function said(path, bytes) {
               .map((x) => x.text)
               .join("\n")
           : "";
-    if (text && !/^\s*<task-notification|^\s*Stop hook/.test(text))
+    if (text && !/^\s*<(task-notification|agent-message|cross-session-message)|^\s*Stop hook/.test(text))
       out.push({ at: Date.parse(d.timestamp) || 0, text });
   }
   return { out, whole: from === 0 };
@@ -227,6 +237,7 @@ export function allowed(need, order, { now = Date.now(), committed = 0 } = {}) {
   return (
     order.id === "deep" ||
     order.id === "night" ||
+    order.id === "allnight" ||
     order.id === "installer" ||
     order.id === "file" ||
     committed <= order.at

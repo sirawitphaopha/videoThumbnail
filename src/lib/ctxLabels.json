@@ -37,6 +37,8 @@
   "coverPickFile": "แสดงปกในไฟล์แทนปกจับคู่",
   "coverPickLinked": "แสดงปกจับคู่แทนปกในไฟล์",
   "crop": "ครอป",
+  "encode": "ใส่คิว encode",
+  "encodeN": "ใส่คิว encode {n} เรื่อง",
   "exitFull": "ออกจากเต็มจอ",
   "forget": "เอาออกจากรายการ",
   "full": "ตรวจแบบละเอียด",

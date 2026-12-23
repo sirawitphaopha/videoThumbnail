@@ -1,6 +1,7 @@
 /* แถบที่สองของชั้นวาง กรองที่มาของปก มุมมอง ขนาดปก ปกตั้งปกนอน การแสดงผล อ่านโฟลเดอร์ใหม่ · แยกจาก ShelfPage.tsx ตอนจัดบรรทัด (BUGS ข้อ 873)
    อยู่นอกกล่องเลื่อน ใช้คอลัมน์เดียวกับแถบบน ปุ่มภาพปกกว้างเท่าแถบค้นหา ตรงแนวกันเสมอ แม้แผงขวาเปิดอยู่ (พี่กันสั่ง 8 พ.ย. 2569) */
 import { LayoutGrid as LuLayoutGrid, LayoutList as LuLayoutList, RefreshCw as LuRefreshCw } from "lucide-react";
+import Dropdown from "../../components/Dropdown";
 import { IcCoverL, IcCoverM, IcCoverS, IcLink, IcTall, IcWide, Swap } from "../../components/icons";
 import { Seg } from "../../components/ui";
 import type { Settings } from "../../lib/api";
@@ -69,6 +70,13 @@ const ListIcon = () => (
   />
 );
 
+const FILTERS: [CoverFilter, string][] = [
+  ["all", "ทั้งหมด"],
+  ["file", "ปกในไฟล์"],
+  ["linked", "ปกจับคู่"],
+  ["none", "ยังไม่มีปก"],
+];
+
 export default function ShelfHead({
   view,
   size,
@@ -94,28 +102,32 @@ export default function ShelfHead({
   return (
     <div className="topbar shelfhead solo">
       {counts ? (
-        <div className="seg sm shelffilter" role="tablist" aria-label="กรองตามที่มาของปก" data-shelf-filter>
-          {(
-            [
-              ["all", "ทั้งหมด"],
-              ["file", "ปกในไฟล์"],
-              ["linked", "ปกจับคู่"],
-              ["none", "ยังไม่มีปก"],
-            ] as const
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={filter === v}
-              className={filter === v ? "on" : ""}
-              data-shelf-tab={v}
-              onClick={() => onFilter(v)}
-            >
-              {v === "linked" && <IcLink size={13} />}
-              {label} <b className="cnt">{counts[v]}</b>
-            </button>
-          ))}
+        // แคบจนตัวหนังสือชนกัน (ปลดล็อกแล้วย่อหน้าต่างเล็กกว่า 1,280) เปลี่ยนเป็นดรอปดาวน์ ทั้งสองแบบอยู่ในกล่องเดียว สลับด้วย @container (BUGS ข้อ 1067)
+        <div className="shelffilterbox">
+          <div className="seg sm shelffilter" role="tablist" aria-label="กรองตามที่มาของปก" data-shelf-filter>
+            {FILTERS.map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={filter === v}
+                className={filter === v ? "on" : ""}
+                data-shelf-tab={v}
+                onClick={() => onFilter(v)}
+              >
+                {v === "linked" && <IcLink size={13} />}
+                {label} <b className="cnt">{counts[v]}</b>
+              </button>
+            ))}
+          </div>
+          <div className="shelffilter-dd" data-shelf-filter-dd>
+            <Dropdown
+              label="กรองตามที่มาของปก"
+              value={filter}
+              onChange={onFilter}
+              options={FILTERS.map(([value, label]) => ({ value, label: `${label} ${counts[value]}` }))}
+            />
+          </div>
         </div>
       ) : (
         <div />

@@ -7,9 +7,10 @@ import { api, pairApi, playerApi, posterApi, type Movie, type PlayerInfo } from 
 import { useEscClose } from "../../lib/popup";
 import { useToast } from "../../components/Toasts";
 import { copyText } from "../../components/CtxMenu";
+import { sendEncode } from "../../lib/encodeBus";
 import { useJavMeta } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
-import { runMenuAct, type Opts } from "./movieMenuAct";
+import { encodeFile, runMenuAct, type Opts } from "./movieMenuAct";
 import MovieMenu, { MultiMenu, type MenuAct, type MultiAct } from "./MovieMenu";
 import JavWebDialog from "./JavWebDialog";
 import SiteDialog from "../../components/sites/SiteDialog";
@@ -111,6 +112,7 @@ export function useMovieMenu(o: Opts) {
     const ids = list.map((x) => x.id);
     if (a === "check") o.onCheck({ ids, mode: "quick" });
     else if (a === "checkFull") o.onCheck({ ids, mode: "full" });
+    else if (a === "encode") sendEncode(list.filter((x) => !x.missing).map((x) => encodeFile(x, o.adult)));
     else if (a === "copyPath")
       copyText(list.map((x) => x.path).join("\n"))
         .then(() => done(`คัดลอกที่อยู่ไฟล์ ${ids.length} เรื่องแล้ว`))

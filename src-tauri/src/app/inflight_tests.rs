@@ -127,3 +127,34 @@ fn track_ready_drop_and_init() {
     assert!(!now.iter().any(|x| x.path == left.display().to_string()));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// BUGS ข้อ 1068 · ไฟดับกลางงาน encode โฟลเดอร์ชั่วคราวข้างปลายทางต้องหายไปด้วย แต่ไม่ลบไฟล์ที่ไม่ใช่ของโปรแกรม
+#[test]
+fn sweep_removes_job_folders_but_not_user_files() {
+    let d = tmpdir("folder");
+    let left = d.join("เรื่อง.partial-1");
+    std::fs::create_dir_all(&left).unwrap();
+    std::fs::write(left.join("partial-video0.mkv"), b"half").unwrap();
+    std::fs::write(left.join("partial-x265.log.cutree"), b"stats").unwrap();
+    let shared = d.join("เรื่อง.partial-2");
+    std::fs::create_dir_all(&shared).unwrap();
+    std::fs::write(shared.join("partial-out.mkv"), b"half").unwrap();
+    std::fs::write(shared.join("ของผู้ใช้.mkv"), b"movie").unwrap();
+    let plain = d.join("หนัง");
+    std::fs::create_dir_all(&plain).unwrap();
+    std::fs::write(plain.join("partial-1.mkv"), b"movie").unwrap();
+    let notes = sweep(&[
+        e(&left, None, Kind::Temp),
+        e(&shared, None, Kind::Temp),
+        e(&plain, None, Kind::Temp),
+    ]);
+    assert!(!left.exists(), "โฟลเดอร์ทำค้างต้องถูกลบ");
+    assert!(!shared.join("partial-out.mkv").exists());
+    assert!(shared.join("ของผู้ใช้.mkv").exists(), "ไฟล์ของผู้ใช้ห้ามลบ");
+    assert!(
+        plain.join("partial-1.mkv").exists(),
+        "โฟลเดอร์ที่ชื่อไม่ใช่แบบของโปรแกรมห้ามแตะ"
+    );
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    let _ = std::fs::remove_dir_all(&d);
+}

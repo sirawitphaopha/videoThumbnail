@@ -26,8 +26,10 @@ import {
   IcDownload,
   IcSearch,
 } from "../../components/icons";
+import { IcEncode } from "../../components/icons/encode";
 import { L } from "../../lib/ctxLabels";
 import { actressLabel, useJavMeta } from "../../lib/javMeta";
+import { pageReady } from "../../lib/pageReady";
 import { playerNames } from "../../lib/playerNames";
 import { useSettings } from "../../lib/settings";
 
@@ -44,6 +46,7 @@ export type MenuAct =
   | "link"
   | "graph"
   | "av"
+  | "encode"
   | "bitrate"
   | "copyPath"
   | "copyName"
@@ -165,6 +168,7 @@ export function menuItems(
     it("graph", L("graph"), <IcGraph size={15} />, gone ?? (m.audio.length === 0 ? "ไฟล์นี้ไม่มีแทร็กเสียง" : null)),
     it("bitrate", L("bitrate"), <IcBitrate size={15} />, gone),
     it("av", L("av"), <IcMix size={15} />, gone),
+    ...(pageReady("encode") ? [it("encode", L("encode"), <IcEncode size={15} />, gone)] : []),
   ];
   const web: CtxItem[] = [
     ...(actressNames.length === 1
@@ -265,7 +269,7 @@ export default function MovieMenu({
   );
 }
 
-export type MultiAct = "check" | "checkFull" | "copyPath" | "copyName" | "clear";
+export type MultiAct = "check" | "checkFull" | "encode" | "copyPath" | "copyName" | "clear";
 /** เมนูของหนังหลายเรื่องที่เลือกไว้ (กด Ctrl ค้างแล้วคลิก) */
 export function MultiMenu({
   list,
@@ -292,6 +296,7 @@ export function MultiMenu({
     [
       it("check", L("checkN", { n: list.length }), <IcCheck size={15} />),
       it("checkFull", L("checkFullN", { n: list.length }), <IcCheck size={15} />),
+      ...(pageReady("encode") ? [it("encode", L("encodeN", { n: list.length }), <IcEncode size={15} />)] : []),
     ],
     [
       { id: "rate", label: L("rate2"), stars: { value: 0, onRate } },

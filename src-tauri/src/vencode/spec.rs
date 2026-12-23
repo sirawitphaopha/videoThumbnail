@@ -1,0 +1,203 @@
+//! ค่าที่ตั้งของงาน encode (BUGS ข้อ 1068) · ชุดตั้งต้นหนึ่งชุดคือ EncodeSpec หนึ่งก้อน
+//! หน้าจอ ไฟล์ชุดของผู้ใช้ คิว ข้อมูลการเข้ารหัส และตัวสร้างคำสั่ง ใช้ก้อนเดียวกันทั้งหมด · ชนิดฝั่งหน้าจออยู่ src/lib/api/vencode.ts ต้องตรงกันทุกช่อง
+//! ช่องว่างหรือ 0 แปลว่าเท่าต้นฉบับหรือค่าตั้งต้นของตัวเข้ารหัส · ช่องใหม่มีค่าตั้งต้นเสมอ ไฟล์รุ่นเก่าเปิดได้
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct EncodeSpec {
+    /// mkv mp4 mov webm ts m2ts avi mxf · raw = วิดีโอล้วน นามสกุลตามชนิดภาพ มีแค่วิดีโอ (รายงานข้อ 18.5.4)
+    pub container: String,
+    pub video: VideoSpec,
+    pub picture: PictureSpec,
+    /// กฎเสียงของชุด ใช้กับทุกแทร็กที่งานไม่ได้ตั้งเอง
+    pub audio: AudioRule,
+    pub subs: bool,
+    pub chapters: bool,
+    /// ฟอนต์กับไฟล์แนบอื่น
+    pub fonts: bool,
+    pub cover: bool,
+}
+
+impl Default for EncodeSpec {
+    fn default() -> Self {
+        Self {
+            container: "mkv".into(),
+            video: VideoSpec::default(),
+            picture: PictureSpec::default(),
+            audio: AudioRule::default(),
+            subs: true,
+            chapters: true,
+            fonts: true,
+            cover: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct VideoSpec {
+    /// รหัสตัวเข้ารหัสในตาราง codecs.rs เช่น x264 x265 svt-av1 ffv1 hevc_nvenc · copy = ไม่เข้ารหัสใหม่
+    pub encoder: String,
+    pub rate: Rate,
+    /// 0 = เท่าต้นฉบับ · 8 10 12
+    pub bits: u8,
+    /// ว่าง = เท่าต้นฉบับ · 420 422 444
+    pub chroma: String,
+    /// ค่าของตัวเข้ารหัสทีละตัว ชื่อตาม docs/research/encode/data รวม preset tune profile level · มีเฉพาะที่ต่างจากค่าตั้งต้น
+    pub params: BTreeMap<String, String>,
+    /// ค่าที่พิมพ์เพิ่มเอง ต่อท้ายคำสั่งของ ffmpeg
+    pub extra: String,
+    /// keep คงสีเดิม · sdr แปลงเป็นภาพธรรมดา (ข้อ 18.6.1)
+    pub hdr: String,
+    /// บังคับเฟรมหลักตรงต้นบททุกบท (ข้อ 8.1.9)
+    pub keys_at_chapters: bool,
+    /// แก้ป้ายสีอย่างเดียว ไม่แปลงภาพ ช่องว่างคือตามต้นฉบับ (ข้อ 7.5.5)
+    pub color: ColorTag,
+}
+
+impl Default for VideoSpec {
+    fn default() -> Self {
+        Self {
+            encoder: "x265".into(),
+            rate: Rate::default(),
+            bits: 0,
+            chroma: String::new(),
+            params: BTreeMap::new(),
+            extra: String::new(),
+            hdr: "keep".into(),
+            keys_at_chapters: false,
+            color: ColorTag::default(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Rate {
+    /// crf ล็อกคุณภาพ · bitrate · size ตั้งขนาดไฟล์ปลายทาง · lossless · fixed ชนิดที่ขนาดมากับ profile เช่น ProRes
+    pub mode: String,
+    /// crf ของซีพียู · cq หรือ qp ของการ์ดจอ
+    pub crf: f64,
+    pub kbps: u32,
+    /// 1 ถึง 3 ใช้กับ bitrate และ size
+    pub passes: u8,
+    /// MB ของทั้งไฟล์ รวมเสียงกับซับ (1 MB = 1,000,000 ไบต์ ตามที่เว็บปลายทางนับ)
+    pub size_mb: f64,
+    /// เพดานบิตเรตกับ buffer (VBV) 0 = ไม่ตั้ง
+    pub max_kbps: u32,
+    pub buf_kbps: u32,
+}
+
+impl Default for Rate {
+    fn default() -> Self {
+        Self {
+            mode: "crf".into(),
+            crf: 20.0,
+            kbps: 0,
+            passes: 2,
+            size_mb: 0.0,
+            max_kbps: 0,
+            buf_kbps: 0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ColorTag {
+    /// ชื่อแบบ ffmpeg เช่น bt709 bt2020 smpte2084 bt2020nc tv
+    pub primaries: String,
+    pub transfer: String,
+    pub matrix: String,
+    pub range: String,
+}
+
+/// การปรับภาพ · ชั้น 1.1 ใช้แค่สัดส่วนกับด้านสั้น ที่เหลือเติมในชั้น 1.3
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PictureSpec {
+    /// ความยาวด้านสั้น 0 = เท่าต้นฉบับ ไม่ขยายให้ (ข้อ 18.6.5)
+    pub short: u32,
+    /// ว่าง = เท่าต้นฉบับ · 9:16 4:5 1:1
+    pub aspect: String,
+    /// crop ตัดข้าง · pad เติมขอบดำ · blur เติมขอบภาพเบลอ (ข้อ 12.11) ว่าง = crop
+    pub aspect_fit: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AudioRule {
+    /// copy คัดลอก · convert แปลง · none ไม่เอาเสียง
+    pub mode: String,
+    /// แปลงแล้วเก็บแทร็กเดิมไว้ด้วย ต่อท้ายแทร็กที่แปลง
+    pub also_copy: bool,
+    /// ค่าแปลงเสียงก้อนเดียวกับหน้าเสียงและซับ
+    pub spec: crate::audio::encode::EncodeSpec,
+}
+
+impl Default for AudioRule {
+    fn default() -> Self {
+        Self {
+            mode: "copy".into(),
+            also_copy: false,
+            spec: crate::audio::encode::EncodeSpec::default(),
+        }
+    }
+}
+
+/// แทร็กที่เลือกของงานหนึ่ง · stream คือเลขสตรีมของ ffprobe ในไฟล์ต้นทาง
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TrackPick {
+    pub stream: u64,
+    pub keep: bool,
+    /// เสียงเท่านั้น ไม่มี = ตามกฎของชุด
+    pub audio: Option<AudioRule>,
+}
+
+/// งานหนึ่งงานในคิว
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct EncodeJob {
+    pub src: String,
+    pub out_dir: String,
+    /// ชื่อไฟล์ไม่รวมนามสกุล ว่าง = ชื่อเดียวกับต้นทาง · ชื่อชนต่อท้าย (2) เอง
+    pub name: String,
+    pub spec: EncodeSpec,
+    /// ว่าง = เอาทุกแทร็กตามกฎของชุด
+    pub tracks: Vec<TrackPick>,
+    /// ช่วงที่ตัด วินาทีเริ่มกับวินาทีจบ (ไม่รวมเฟรมที่จบ) ไม่มี = ทั้งเรื่อง
+    pub cut: Option<[f64; 2]>,
+}
+
+/// ไฟล์ที่แปลงเสร็จและตรวจผ่านแล้ว
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct EncodeResult {
+    pub path: String,
+    pub size: u64,
+    pub src_size: u64,
+    pub duration: f64,
+    pub frames: u64,
+    /// เวลาที่ใช้ วินาที
+    pub took: f64,
+    /// คำสั่งที่รันจริงทุกขั้น บรรทัดละขั้น
+    pub commands: Vec<String>,
+    /// ตัวเข้ารหัสกับรุ่น ตามที่ตัวเข้ารหัสบอกเอง
+    pub encoder: String,
+    /// ข้อความภาษาไทยที่ควรบอกผู้ใช้ เช่น ใหญ่กว่าเดิม
+    pub notes: Vec<String>,
+}
+
+/// ค่าที่ใช้ด้วยกันไม่ได้ หรือควรเตือนก่อนเริ่ม · field ชี้ช่องบนหน้าจอ เช่น container video.bits rate.crf
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Problem {
+    pub field: String,
+    /// true = เริ่มไม่ได้จนกว่าจะแก้
+    pub block: bool,
+    pub text: String,
+}

@@ -1,6 +1,75 @@
 //! ระบบ encode แปลงไฟล์วิดีโอ (ROADMAP ข้อ 26 · แผน docs/PLAN-2026-12-23-ระบบ-encode.md)
 //! ไม่ใช้ชื่อ encode เฉย ๆ เพราะระบบเสียงมี audio/encode อยู่แล้ว · ไฟล์หนังต้นทางอ่านอย่างเดียว ไม่มีจุดไหนในโฟลเดอร์นี้แก้ ย้าย หรือลบ
+//!
+//! ค่าที่ตั้งอยู่ spec.rs · ตารางตัวเข้ารหัส codecs.rs codec_table.rs codec_gpu.rs กล่องไฟล์ containers.rs ค่าละเอียด params.rs ชุดตั้งต้น presets.rs
+//! ก่อนเริ่ม source.rs อ่านต้นทาง timing.rs ดูเฟรมเรต tracks.rs เลือกแทร็ก problems.rs ไล่ค่าที่ขัดกัน size.rs คิดขนาด
+//! ตอนทำ run.rs เดินทีละขั้น rest.rs sound.rs args.rs filters.rs mux.rs mux_mkv.rs verify.rs · proc.rs เรียกเครื่องมือ scratch.rs โฟลเดอร์ชั่วคราว meter.rs ความคืบหน้า why.rs เหตุที่ล้ม
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
+
+mod args;
+mod chapters;
+pub mod cmds;
+mod codec_gpu;
+mod codec_table;
+pub mod codecs;
+pub mod containers;
+mod encoder_name;
+mod filters;
+mod meter;
+mod mux;
+mod mux_mkv;
+mod params;
+pub mod presets;
+pub mod problems;
+mod problems_tracks;
+mod proc;
+mod rest;
+pub mod run;
+mod scratch;
+pub mod size;
+mod sound;
+pub mod source;
+mod source_parse;
+pub mod spec;
+mod timing;
+mod tracks;
+mod verify;
+mod why;
+
+/// ของรอบตัวที่งานหนึ่งงานใช้ · คำสั่ง Tauri กับเทสสร้างก้อนนี้เอง เครื่องยนต์ไม่รู้จัก Tauri
+pub struct Ctx<'a> {
+    pub tools: &'a Path,
+    /// โฟลเดอร์ชั่วคราวของโปรแกรม
+    pub work: &'a Path,
+    /// โฟลเดอร์ตัวแปลงเสียงที่ผู้ใช้ใส่เอง
+    pub user_encoders: &'a Path,
+    /// idle normal
+    pub priority: &'a str,
+    pub stop: &'a (dyn Fn() -> bool + Sync),
+    pub emit: &'a dyn Fn(Step),
+}
+
+/// ความคืบหน้าที่ส่งให้หน้าจอ
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+pub struct Step {
+    pub phase: String,
+    /// ของทั้งงาน 0 ถึง 100
+    pub pct: f64,
+    /// วินาทีที่เหลือ
+    pub eta: Option<f64>,
+    pub fps: Option<f64>,
+    pub bytes: u64,
+}
+
+/// คำสั่งเป็นข้อความที่พิมพ์ใน Command Prompt ได้
+fn command_text(tool: &str, args: &[String]) -> String {
+    crate::audio::encode::text_of(&[crate::audio::encode::Step {
+        tool: tool.into(),
+        args: args.to_vec(),
+    }])
+}
 
 /// ค่าตั้งของระบบ encode (store.rs ช่อง encode · BUGS ข้อ 1065)
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -10,7 +79,7 @@ pub struct EncodeSet {
     pub dir: String,
     /// ทำพร้อมกันกี่เรื่อง 1 ถึง 8 ตั้งต้นทีละเรื่อง (ข้อ 18.2.7)
     pub jobs: u8,
-    /// "idle" ให้โปรแกรมอื่นใช้เครื่องก่อน (ตั้งต้น) | "low" | "normal"
+    /// "idle" ให้โปรแกรมอื่นใช้เครื่องก่อน (ตั้งต้น) | "normal" แบ่งเครื่องเท่ากับงานอื่นของโปรแกรม
     pub priority: String,
 }
 
@@ -32,12 +101,19 @@ impl EncodeSet {
         if !(1..=8).contains(&self.jobs) {
             self.jobs = d.jobs;
         }
-        if !["idle", "low", "normal"].contains(&self.priority.as_str()) {
+        if !["idle", "normal"].contains(&self.priority.as_str()) {
             self.priority = d.priority;
         }
         self
     }
 }
 
+#[cfg(test)]
+mod encode_tests;
+#[cfg(test)]
+mod full_tests;
+#[cfg(test)]
+#[path = "testkit_tests.rs"]
+mod testkit;
 #[cfg(test)]
 mod tests;

@@ -1,11 +1,16 @@
 /* รายการเมนูคลิกขวาทั้งโปรแกรม เมนูละก้อน รหัส ชื่อ และข้อ · เมนูใหม่เพิ่มที่นี่
    แยกจาก ctxMenus.ts ตอนแบ่งไฟล์ (BUGS ข้อ 841) ข้อความกับลำดับเดิม */
 import { L } from "./ctxLabels";
+import { pageReady } from "./pageReady";
 
 /** note หมายเหตุที่ไม่ได้อยู่ในเมนูจริง เช่นข้อที่ขึ้นเฉพาะบางตอน หน้าตั้งค่าเขียนไว้นอกตัวอย่างเมนูพร้อมลูกศรชี้ (BUGS ข้อ 203.54.1) */
 /** lock เหตุผลที่ซ่อนข้อนี้ไม่ได้ เป็นทางเดียวของงานนั้น · subs คำอธิบายข้อย่อย ไม่ส่งใช้ชื่อข้อย่อยจากเมนูจริง (BUGS ข้อ 286.2) */
 export type MenuItemDef = { id: string; label: string; note?: string; lock?: string; subs?: string };
 export type MenuDef = { id: string; title: string; where: string; items: MenuItemDef[] };
+
+/** ข้อใส่คิว encode ขึ้นเมื่อหน้า encode พร้อมแล้ว (pageReady.ts) */
+const encodeItem = (key: "encode" | "encodeN"): MenuItemDef[] =>
+  pageReady("encode") ? [{ id: "encode", label: L(key) }] : [];
 
 /** ชั้นวางกับคลังหนังผู้ใหญ่ */
 const SHELF: MenuDef[] = [
@@ -35,6 +40,7 @@ const SHELF: MenuDef[] = [
       { id: "graph", label: L("graph") },
       { id: "bitrate", label: L("bitrate") },
       { id: "av", label: L("av") },
+      ...encodeItem("encode"),
       { id: "actress", label: L("actressPage"), note: "ขึ้นเมื่อเรื่องนั้นมีชื่อนักแสดง" },
       { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
       { id: "javWeb", label: L("javWeb"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
@@ -88,6 +94,7 @@ const SHELF: MenuDef[] = [
     items: [
       { id: "check", label: L("check2") },
       { id: "checkFull", label: L("checkFull") },
+      ...encodeItem("encodeN"),
       { id: "rate", label: L("rate") },
       { id: "copyPath", label: L("copyPath") },
       { id: "copyName", label: L("copyName") },

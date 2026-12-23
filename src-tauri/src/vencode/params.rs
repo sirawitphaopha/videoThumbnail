@@ -1,0 +1,271 @@
+//! ค่าละเอียดของตัวเข้ารหัสเป็นอาร์กิวเมนต์ของ ffmpeg (BUGS ข้อ 1068 · รายงานข้อ 9.4 10.3)
+//! ทุกค่าส่งทางไหนอ่านจาก src/lib/encode/data/params ชุดเดียวกับแผงตั้งค่าและคู่มือ ไม่มีรายชื่อซ้ำในโค้ด
+//! ok ส่งทาง -x265-params · own ใช้ตัวเลือกของ ffmpeg ใน ffmpegNote · no กับ warn ห้ามใช้ พร้อมเหตุผลในไฟล์เดียวกัน
+use std::collections::{BTreeMap, HashMap};
+use std::sync::LazyLock;
+
+use serde::Deserialize;
+
+use super::codecs::Codec;
+
+#[derive(Deserialize)]
+struct Sheet {
+    items: Vec<Item>,
+}
+
+#[derive(Deserialize)]
+struct Item {
+    name: String,
+    /// ค่าย่อย เช่น alpha ของ deblock ไม่ใช่ชื่อที่ส่งได้
+    #[serde(default)]
+    sub: Option<String>,
+    #[serde(default)]
+    ffmpeg: String,
+    #[serde(default, rename = "ffmpegNote")]
+    note: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Route {
+    /// ส่งในช่องรวมของตัวเข้ารหัส
+    Joined,
+    /// ตัวเลือกของ ffmpeg ที่รับค่าเดียวกัน
+    Option(String),
+    /// ตัวเลือกของ ffmpeg ที่ค่าตายตัว ใส่เมื่อเปิด เช่น -fastfirstpass 0
+    Switch(String, String),
+    /// ใช้ไม่ได้ พร้อมเหตุผล
+    Never(String),
+}
+
+macro_rules! sheet {
+    ($name:literal) => {
+        (
+            $name,
+            include_str!(concat!(
+                "../../../src/lib/encode/data/params/",
+                $name,
+                ".json"
+            )),
+        )
+    };
+}
+
+static ROUTES: LazyLock<HashMap<&'static str, HashMap<String, Route>>> = LazyLock::new(|| {
+    [
+        sheet!("x264"),
+        sheet!("x265"),
+        sheet!("svt-av1"),
+        sheet!("aom"),
+        sheet!("rav1e"),
+        sheet!("vvenc"),
+    ]
+    .into_iter()
+    .map(|(id, text)| {
+        // ไฟล์ฝังมากับโปรแกรมและมีเทสคุม อ่านไม่ได้จึงเหลือตารางว่าง ทุกค่าจะขึ้นว่าไม่รู้จักแทนที่จะล้ม
+        let items = serde_json::from_str::<Sheet>(text).map_or_else(|_| vec![], |s| s.items);
+        let routes = items
+            .into_iter()
+            .filter(|i| i.sub.is_none())
+            .map(|i| (i.name.clone(), route_of(&i)))
+            .collect();
+        (id, routes)
+    })
+    .collect()
+});
+
+/// ตัวเลือกที่โปรแกรมใส่เองจากช่องอื่น ตั้งซ้ำแล้วคำสั่งขัดกันเอง
+const MANAGED: [&str; 27] = [
+    "-i",
+    "-map",
+    "-y",
+    "-n",
+    "-f",
+    "-t",
+    "-to",
+    "-ss",
+    "-vf",
+    "-filter",
+    "-filter:v",
+    "-filter_complex",
+    "-c",
+    "-c:v",
+    "-codec",
+    "-codec:v",
+    "-vcodec",
+    "-pass",
+    "-passlogfile",
+    "-pix_fmt",
+    "-crf",
+    "-b:v",
+    "-r",
+    "-fps_mode",
+    "-enc_time_base",
+    "-frames:v",
+    "-loglevel",
+];
+
+fn route_of(item: &Item) -> Route {
+    match item.ffmpeg.as_str() {
+        "ok" => Route::Joined,
+        "own" => {
+            let mut words = item.note.split_whitespace();
+            match (words.next(), words.next(), words.next()) {
+                (Some(option), _, _) if MANAGED.contains(&option) => {
+                    Route::Never("โปรแกรมตั้งให้เองจากช่องอื่น".into())
+                }
+                (Some(option), None, _) => Route::Option(option.into()),
+                (Some(option), Some(value), None) => Route::Switch(option.into(), value.into()),
+                _ => Route::Never("โปรแกรมตั้งให้เองจากช่องอื่น".into()),
+            }
+        }
+        "cli" => Route::Never("เป็นเรื่องของไฟล์เข้าออก โปรแกรมจัดการให้เอง".into()),
+        _ if item.note.is_empty() => Route::Never("ffmpeg ที่แนบส่งค่านี้ให้ตัวเข้ารหัสไม่ได้".into()),
+        _ => Route::Never(item.note.clone()),
+    }
+}
+
+/// ชื่อตัวเลือกของ ffmpeg ที่ปลอดภัย · กันค่าที่แอบเป็นตัวเลือกอื่น
+fn plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('-')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':'))
+}
+
+fn route(codec: &Codec, name: &str) -> Route {
+    if codec.params_flag.is_none() {
+        // ตัวเข้ารหัสที่ไม่มีช่องรวม ชื่อค่าคือชื่อตัวเลือกของ ffmpeg ตรง ๆ
+        let option = format!("-{name}");
+        return if !plain_name(name) {
+            Route::Never("ชื่อค่าใช้ได้แค่ตัวอักษรอังกฤษ ตัวเลข ขีด และขีดล่าง".into())
+        } else if MANAGED.contains(&option.as_str()) {
+            Route::Never("โปรแกรมตั้งให้เองจากช่องอื่น".into())
+        } else if name == "profile" {
+            Route::Option("-profile:v".into())
+        } else {
+            Route::Option(option)
+        };
+    }
+    // ความเร็วต้องไปทางตัวเลือกของ ffmpeg · ส่งในช่องรวมแล้วตัวเข้ารหัสตั้งค่าอื่นใหม่ทั้งชุดทับคุณภาพที่เลือก
+    if name == codec.speed_param {
+        return Route::Option(format!("-{name}"));
+    }
+    // x264 รับ level เป็นชื่อแบบ 4.1 ทั้งสองทาง ใช้ของ ffmpeg ให้ระดับในกล่องไฟล์ตรงกับในภาพ
+    if codec.id == "x264" && name == "level" {
+        return Route::Option("-level:v".into());
+    }
+    ROUTES
+        .get(codec.id)
+        .and_then(|r| r.get(name))
+        .cloned()
+        .unwrap_or_else(|| Route::Never(format!("{} ไม่มีค่าชื่อนี้", codec.label)))
+}
+
+/// ค่าที่ใช้ไม่ได้ ชื่อกับเหตุผล
+pub fn refused(codec: &Codec, params: &BTreeMap<String, String>) -> Vec<(String, String)> {
+    params
+        .keys()
+        .filter_map(|name| match route(codec, name) {
+            Route::Never(why) => Some((name.clone(), why)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// อาร์กิวเมนต์ของค่าทุกตัว · more คือค่าที่โปรแกรมเติมเองในช่องรวม เช่น lossless=1
+pub fn args(
+    codec: &Codec,
+    params: &BTreeMap<String, String>,
+    more: &[(&str, &str)],
+) -> Vec<String> {
+    let mut out = vec![];
+    let mut joined = vec![];
+    for (name, value) in params {
+        match route(codec, name) {
+            Route::Joined => joined.push(format!("{name}={}", escape(value))),
+            Route::Option(option) => out.extend([option, value.clone()]),
+            Route::Switch(option, fixed) if is_on(value) => out.extend([option, fixed]),
+            Route::Switch(..) | Route::Never(_) => {}
+        }
+    }
+    joined.extend(more.iter().map(|(n, v)| format!("{n}={}", escape(v))));
+    if let Some(flag) = codec.params_flag
+        && !joined.is_empty()
+    {
+        out.extend([flag.to_string(), joined.join(":")]);
+    }
+    out
+}
+
+fn is_on(value: &str) -> bool {
+    !matches!(value.trim(), "" | "0" | "false" | "no" | "off")
+}
+
+/// ffmpeg แบ่งค่าด้วย : เลขอย่าง deblock=-1:-1 ต้องกันไว้ด้วยแบ็กสแลช (ลองแล้วทั้ง x264 และ x265 ได้ค่าครบสองตัว)
+fn escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        if matches!(c, '\\' | '\'' | ':') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// แยกค่าที่พิมพ์เพิ่มเองเป็นคำ เครื่องหมายคำพูดครอบค่าที่มีเว้นวรรคได้
+pub fn split_extra(text: &str) -> Result<Vec<String>, String> {
+    let mut words = vec![];
+    let mut word = String::new();
+    let mut quote = None;
+    let mut started = false;
+    for c in text.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => word.push(c),
+            None if matches!(c, '"' | '\'') => {
+                quote = Some(c);
+                started = true;
+            }
+            None if c.is_whitespace() => {
+                if started || !word.is_empty() {
+                    words.push(std::mem::take(&mut word));
+                }
+                started = false;
+            }
+            None => word.push(c),
+        }
+    }
+    if quote.is_some() {
+        return Err("เครื่องหมายคำพูดเปิดไว้แล้วไม่ได้ปิด".into());
+    }
+    if started || !word.is_empty() {
+        words.push(word);
+    }
+    check_extra(&words)?;
+    Ok(words)
+}
+
+/// คำที่ไม่ได้ตามหลังตัวเลือก ffmpeg จะถือว่าเป็นชื่อไฟล์ปลายทางอีกไฟล์
+fn check_extra(words: &[String]) -> Result<(), String> {
+    let mut after_option = false;
+    for w in words {
+        // เลขติดลบเป็นค่า ไม่ใช่ตัวเลือก
+        if w.starts_with('-') && w.parse::<f64>().is_err() {
+            if MANAGED.contains(&w.as_str()) {
+                return Err(format!("{w} โปรแกรมตั้งให้เองจากช่องอื่น"));
+            }
+            after_option = true;
+        } else if after_option {
+            after_option = false;
+        } else {
+            return Err(format!("{w} ไม่ได้อยู่หลังตัวเลือก ค่าทุกตัวต้องขึ้นต้นด้วยขีด เช่น -g 240"));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "params_tests.rs"]
+mod tests;

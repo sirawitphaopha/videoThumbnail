@@ -8,6 +8,7 @@ import { javApi, linkApi, type JavMeta, type Movie } from "../../lib/api";
 import { requestActress } from "../../lib/actressNav";
 import { moveScope } from "../../lib/adultScope";
 import { actressLabel, saveCoverAs } from "../../lib/javMeta";
+import { sendEncode, type EncodeFile } from "../../lib/encodeBus";
 import { openLinkRow } from "../../lib/linkJob";
 import type { useSettings } from "../../lib/settings";
 import type { MenuAct } from "./MovieMenu";
@@ -48,6 +49,14 @@ export type MenuCtx = Pick<ReturnType<typeof useSettings>, "settings" | "update"
   setOldFor: (m: Movie) => void;
   setSheetFor: (m: Movie) => void;
 };
+
+/** เรื่องบนชั้นเป็นไฟล์ที่ส่งเข้าหน้า encode */
+export const encodeFile = (m: Movie, adult = false): EncodeFile => ({
+  path: m.path,
+  movie: m.id,
+  title: m.name,
+  adult,
+});
 
 export function runMenuAct(a: MenuAct, m: Movie, c: MenuCtx) {
   const { o } = c;
@@ -95,6 +104,9 @@ export function runMenuAct(a: MenuAct, m: Movie, c: MenuCtx) {
       break;
     case "av":
       o.onAv(m.path);
+      break;
+    case "encode":
+      sendEncode([encodeFile(m, o.adult)]);
       break;
     case "bitrate":
       o.onBitrate(m.path);

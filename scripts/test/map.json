@@ -5,7 +5,7 @@
       "id": "shelf",
       "name": "ชั้นวาง",
       "files": ["src/pages/shelf/(?!Jav|jav|Actress|actress|profile|useActress|useBulk|useJav|adult)", "src/styles/app/(shelf|layout-shelfbar|offscreen)", "src-tauri/src/app/library/", "src-tauri/src/cover/rename", "src-tauri/src/media/(imghash|players|programs)"],
-      "checks": ["big-shelf", "bname", "btmore", "days-live", "detail-live", "filter-live", "ja-font-live", "font-show-live", "stars", "table", "panel", "panel-states", "frames", "stage2", "stage3", "drop", "recent", "shelf-count", "shelf-open", "ttl-align", "longfile", "keepdom", "thai-edge", "statgo", "mi-cover", "audit47-real", "audit-456", "openwith-real", "players", "rename-watch-real"]
+      "checks": ["big-shelf", "shelf-narrow", "bname", "btmore", "days-live", "detail-live", "filter-live", "ja-font-live", "font-show-live", "stars", "table", "panel", "panel-states", "frames", "stage2", "stage3", "drop", "recent", "shelf-count", "shelf-open", "ttl-align", "longfile", "keepdom", "thai-edge", "statgo", "mi-cover", "audit47-real", "audit-456", "openwith-real", "players", "rename-watch-real"]
     },
     {
       "id": "adult",
@@ -58,8 +58,8 @@
     {
       "id": "encode",
       "name": "encode ฉาก และเทียบเฟรม",
-      "files": ["src/pages/(encode|scene|compare)/", "src/components/(AppMakePages|sidebar/)", "src/lib/(pageReady|useMakeNav)", "src/lib/api/(vencode|scene)", "src/styles/(encode|scene|compare)", "src-tauri/src/(vencode|scene|compare)/"],
-      "checks": ["encode-nav", "encode-nav-live"]
+      "files": ["src/pages/(encode|scene|compare)/", "src/components/(AppMakePages|sidebar/)", "src/lib/(pageReady|useMakeNav|encodeBus|encode/)", "src/lib/api/(vencode|scene)", "src/styles/(encode|scene|compare)", "src-tauri/src/(vencode|scene|compare)/"],
+      "checks": ["encode-nav", "encode-nav-live", "encode-data"]
     },
     {
       "id": "mediainfo",

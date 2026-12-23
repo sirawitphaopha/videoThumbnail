@@ -82,7 +82,7 @@ const phOk = ph.every((k) => MENUS.some((f) => new RegExp(`L\\("${k}", \\{`).tes
 check("ชื่อที่มีป้ายตัวแปรทุกตัวเรียกพร้อมค่า", phOk, ph.join(" "));
 check(
   "ช่องกรอก ช่องเลือก กล่องพิมพ์หลายบรรทัดทั้งโปรแกรมรับฟอนต์จากหน้า (Sarabun)",
-  /^input, textarea, select \{ font-family: inherit; \}$/m.test(rd("src/styles/app/base.css")),
+  /(^|\n)input,\s*textarea,\s*select\s*\{\s*font-family:\s*inherit;\s*\}/.test(rd("src/styles/app/base.css")),
 );
 check("ตัวช่วย L เติมค่าลงป้ายตัวแปร", /export function L\(k: CtxLabel, v\?: Record<string, string \| number>\)/.test(lab));
 // เมนูที่ใช้แต่ละชื่อ แท็บชื่อข้อแสดงไว้ เป็นแผนที่ว่าชื่อนี้ขึ้นที่ไหน · node scripts/check-ctx-labels.mjs --update เขียนไฟล์ใหม่

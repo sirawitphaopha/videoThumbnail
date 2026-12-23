@@ -1,0 +1,25 @@
+/* ส่งไฟล์เข้าหน้า encode จากหน้าไหนก็ได้ ไม่ต้องร้อยคำสั่งผ่านทุกหน้า (BUGS ข้อ 1069) · useMakeNav.ts เป็นคนรับแล้วเปลี่ยนหน้าให้ */
+export type EncodeFile = {
+  path: string;
+  /** เลขเรื่องบนชั้น ไม่มีคือไฟล์นอกชั้น */
+  movie?: string;
+  title?: string;
+  /** มาจากคลังหนังผู้ใหญ่ ไฟล์ที่แปลงแล้วขึ้นชั้นของคลังเดิม */
+  adult?: boolean;
+  /** วินาทีเริ่มกับวินาทีจบ ใช้ตอนส่งมาจากหน้าฉาก */
+  cut?: [number, number];
+};
+export type EncodeReq = { files: EncodeFile[] };
+
+let receiver: ((r: EncodeReq) => void) | null = null;
+
+export function receiveEncode(f: (r: EncodeReq) => void) {
+  receiver = f;
+  return () => {
+    if (receiver === f) receiver = null;
+  };
+}
+
+export const sendEncode = (files: EncodeFile[]) => {
+  if (files.length) receiver?.({ files });
+};
