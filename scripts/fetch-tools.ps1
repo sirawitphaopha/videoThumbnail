@@ -44,8 +44,11 @@ $sec = @{ path = 'vendor\seconv\SeConv-Windows-x64.zip';                 sha = '
 # BDSup2Sub++ ตัวแปลงซับภาพเป็นซับภาพ (BUGS ข้อ 125 พี่กันอนุญาตโหลด 15 พ.ย. 2569) รุ่น C++ ไม่ต้องมี Java
 # โหลดจาก https://github.com/TheGreatMcPain/BDSup2SubPlusPlus/releases รุ่น 1.0.5 · ค่า SHA-256 ตรงกับที่หน้ารุ่นบน GitHub ให้มา
 $bds = @{ path = 'vendor\bdsup2sub\bdsup2subplusplus-1.0.5-mingw-64bit.zip'; sha = 'e54385821c4b81ce6c68ad66d52239a08753ff648bcf743ef5beb1ae1feac955' }
+# gifski ตัวทำ GIF สีสวย เรียกเป็นไฟล์แยก (แผน encode ชั้น 2.3)
+# โหลดจาก https://github.com/ImageOptim/gifski/releases รุ่น 1.34.0 · ค่า SHA-256 ตรงกับที่หน้ารุ่นบน GitHub ให้มา
+$gif = @{ path = 'vendor\gifski\gifski-1.34.0.tar.xz';                 sha = 'b9b6591aa163123d737353d9c8581efdf3234d28eeaa45329b31da905cd5a996' }
 
-foreach ($a in @($mkv, $ff, $mi, $fl, $op, $lm, $wv, $mai, $tk, $qa, $mpv, $sup, $sec, $bds)) {
+foreach ($a in @($mkv, $ff, $mi, $fl, $op, $lm, $wv, $mai, $tk, $qa, $mpv, $sup, $sec, $bds, $gif)) {
   $full = Join-Path $root $a.path
   $h = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLower()
   if ($h -ne $a.sha) { throw "ค่า SHA-256 ไม่ตรงกับที่จดไว้: $($a.path)" }
@@ -55,7 +58,7 @@ foreach ($a in @($mkv, $ff, $mi, $fl, $op, $lm, $wv, $mai, $tk, $qa, $mpv, $sup,
 $work = Join-Path $env:TEMP 'medikammer-tools'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 New-Item -ItemType Directory -Force $work | Out-Null
-foreach ($d in @('mediainfo', 'opus', 'lame', 'wavpack')) { New-Item -ItemType Directory -Force (Join-Path $work $d) | Out-Null }
+foreach ($d in @('mediainfo', 'opus', 'lame', 'wavpack', 'gifski')) { New-Item -ItemType Directory -Force (Join-Path $work $d) | Out-Null }
 
 & $tar -xf (Join-Path $root $mkv.path) -C $work `
   'mkvtoolnix/mkvmerge.exe' 'mkvtoolnix/mkvextract.exe' 'mkvtoolnix/mkvpropedit.exe' 'mkvtoolnix/doc/COPYING.txt'
@@ -86,6 +89,9 @@ if ($LASTEXITCODE -ne 0) { throw 'แตก WavPack ไม่สำเร็จ'
 
 & $tar -xf (Join-Path $root $qa.path) -C $work 'qaac_3.07/x64/qaac64.exe' 'qaac_3.07/x64/refalac64.exe' 'qaac_3.07/x64/libsoxr64.dll'
 if ($LASTEXITCODE -ne 0) { throw 'แตก qaac ไม่สำเร็จ' }
+
+& $tar -xf (Join-Path $root $gif.path) -C (Join-Path $work 'gifski') 'win/gifski.exe' 'LICENSE'
+if ($LASTEXITCODE -ne 0) { throw 'แตก gifski ไม่สำเร็จ' }
 
 New-Item -ItemType Directory -Force (Join-Path $work 'mpv') | Out-Null
 & $tar -xf (Join-Path $root $mpv.path) -C (Join-Path $work 'mpv') 'libmpv-2.dll'
@@ -135,7 +141,9 @@ $copies = @(
   @('flac-1.5.0-win\COPYING.Xiph',                 'licenses\FLAC-libFLAC-Xiph-BSD.txt'),
   @('flac-1.5.0-win\COPYING.LGPL',                 'licenses\LAME-libmpg123-LGPL-2.1.txt'),
   @('wavpack\license.txt',                         'licenses\WavPack-BSD.txt'),
-  @('mpv\libmpv-2.dll',                           'libmpv-2.dll')
+  @('mpv\libmpv-2.dll',                           'libmpv-2.dll'),
+  @('gifski\win\gifski.exe',                      'gifski.exe'),
+  @('gifski\LICENSE',                             'licenses\gifski-AGPL-3.0.txt')
 )
 foreach ($c in $copies) {
   Copy-Item -LiteralPath (Join-Path $work $c[0]) -Destination (Join-Path $dest $c[1]) -Force
@@ -202,6 +210,7 @@ $sources = @"
 - libmpv 2 (libmpv-2.dll ตัวเล่นหนังในหน้าแก้ซับ) ชุด mpv-dev-x86_64-20261111-git-bcde6b93cc จาก https://github.com/shinchiro/mpv-winbuild-cmake/releases · สัญญา GPL รุ่น 2 หรือใหม่กว่า · ซอร์สโค้ด https://github.com/mpv-player/mpv และสูตรสร้าง https://github.com/shinchiro/mpv-winbuild-cmake
 - SUPer 0.3.0 (โฟลเดอร์ super ตัวสร้าง PGS แบบมาตรฐาน Blu-ray) ชุด win_x64_SUPer_CLI_v0.3.0.7z จาก https://github.com/cubicibo/SUPer/releases · สัญญา GPL รุ่น 3 (licenses\SUPer-GPL-3.0.txt) · ข้างในมี Python numpy Pillow และ libimagequant (lib\libimagequant.dll สัญญา GPL รุ่น 3 หรือใหม่กว่า) สัญญาของแต่ละตัวอยู่ในโฟลเดอร์ super\_internal · ซอร์สโค้ด https://github.com/cubicibo/SUPer และ https://github.com/ImageOptim/libimagequant
 - SeConv 5.4.0 (โฟลเดอร์ seconv ตัวแปลงซับแบบบรรทัดคำสั่งของ Subtitle Edit ใช้เป็นตัวสร้าง PGS ตัวที่สาม) ชุด SeConv-Windows-x64.zip จาก https://github.com/SubtitleEdit/subtitleedit/releases · สัญญา MIT (licenses\SubtitleEdit-SeConv-MIT.txt) · ข้างในมี SkiaSharp กับ HarfBuzzSharp (MIT) · ซอร์สโค้ด https://github.com/SubtitleEdit/subtitleedit
+- gifski 1.34.0 (gifski.exe ตัวทำภาพเคลื่อนไหว GIF) ชุด gifski-1.34.0.tar.xz จาก https://github.com/ImageOptim/gifski/releases · สัญญา AGPL รุ่น 3 หรือใหม่กว่า (licenses\gifski-AGPL-3.0.txt) · โปรแกรมเรียกเป็นไฟล์แยก · ซอร์สโค้ด https://github.com/ImageOptim/gifski
 - BDSup2Sub++ 1.0.5 (โฟลเดอร์ bdsup2sub ตัวแปลงซับภาพเป็นซับภาพ VobSub PGS BDN XML) ชุด bdsup2subplusplus-1.0.5-mingw-64bit.zip จาก https://github.com/TheGreatMcPain/BDSup2SubPlusPlus/releases · สัญญา Apache 2.0 (licenses\BDSup2SubPlusPlus-Apache-2.0.txt) · ข้างในรวม Qt ไว้ในตัว (LGPL) · ซอร์สโค้ด https://github.com/TheGreatMcPain/BDSup2SubPlusPlus
 - ระบบ OCR ซับรูป (โฟลเดอร์ ocr) · ONNX Runtime 1.32.0 CPU (onnxruntime.dll) จาก https://github.com/microsoft/onnxruntime/releases สัญญา MIT (licenses\onnxruntime-MIT.txt) · โมเดล PaddleOCR แบบ ONNX ของ PaddlePaddle บน https://huggingface.co/PaddlePaddle (แนบ PP-OCRv6 tiny small medium rec det · PP-OCRv5 mobile rec ของ th en · PP-LCNet textline_ori · ภาษาอื่นของ PP-OCRv5 ผู้ใช้โหลดในโปรแกรมจากที่เดียวกัน) สัญญา Apache 2.0 · Tesseract 5.5.3 แบบไม่ต้องติดตั้งจาก https://github.com/SubtitleEdit/support-files/releases (tesseract553) สัญญา Apache 2.0 ซอร์สโค้ด https://github.com/tesseract-ocr/tesseract · ข้างใน Tesseract มีห้องสมุดของ MSYS2 (Leptonica BSD 2 ข้อ libpng libjpeg libtiff libwebp zlib libcurl libarchive และอื่น ๆ สัญญาแบบเปิด) · ชุดภาษา eng tha jpn jpn_vert osd จาก https://github.com/tesseract-ocr/tessdata_best สัญญา Apache 2.0 · พจนานุกรม Hunspell en_US en_GB th_TH จาก https://github.com/LibreOffice/dictionaries สัญญาตามไฟล์ licenses\Hunspell-README_*.txt · ฐาน nOCR Binary OCR รายการแก้คำ OCR ชื่อเฉพาะ รายการแยกคำ จาก https://github.com/SubtitleEdit/subtitleedit (commit 0a323e27) สัญญา MIT (licenses\SubtitleEdit-OCR-MIT.txt) · ค่า SHA-256 ทุกไฟล์อยู่ใน vendor\ocr\manifest.json
 - Microsoft Visual C++ runtime 14.51 (msvcp140.dll vcruntime140.dll vcruntime140_1.dll มีลายเซ็น Microsoft) แนบให้ heif.dll เปิดได้บนเครื่องที่ไม่มี Visual C++ Redistributable · เงื่อนไขอยู่ใน licenses\MSVC-Runtime-LICENSE.txt

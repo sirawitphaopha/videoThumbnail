@@ -1,0 +1,52 @@
+/* หนึ่งแถวในรายชื่อฉาก (BUGS ข้อ 1112) */
+import { memo } from "react";
+import { IcClock, IcLike, LIKE_PINK } from "../../components/icons";
+import type { SavedScene, VidTable } from "../../lib/api";
+import { clock1, longText } from "../../lib/scene/scale";
+import { firstMs } from "../../lib/watchJob";
+import SceneCover from "./SceneCover";
+
+type RowProps = {
+  s: SavedScene;
+  on: boolean;
+  /** ลำดับที่เลือกไว้รวม 0 คือไม่ได้เลือก */
+  no: number;
+  table: VidTable | null;
+  onPick: (s: SavedScene) => void;
+  onTick: (s: SavedScene) => void;
+};
+export default memo(function SceneRow({ s, on, no, table, onPick, onTick }: RowProps) {
+  const from = clock1(firstMs(table, s.from)),
+    name = s.name || `ฉากที่ ${from}`;
+  return (
+    <div className={"sp-item" + (on ? " on" : "")} data-sp-row={s.id}>
+      <button
+        type="button"
+        className={"sp-check" + (no ? " on" : "")}
+        aria-pressed={!!no}
+        aria-label={`เลือก${name}ไว้รวม`}
+        title={no ? `รวมเป็นลำดับที่ ${no} กดเพื่อเอาออก` : "เลือกไว้รวมเป็นไฟล์เดียว"}
+        onClick={() => onTick(s)}
+        data-sp-check
+      >
+        {no || ""}
+      </button>
+      <button type="button" className="sp-pick" aria-current={on || undefined} onClick={() => onPick(s)}>
+        <SceneCover s={s} />
+        <span className="sp-words">
+          <b className={s.name ? "" : "none"} title={s.name || undefined}>
+            <span data-elip>{s.name || "ยังไม่ได้ตั้งชื่อ"}</span>
+            {s.liked && <IcLike size={12} fill stroke={LIKE_PINK} />}
+          </b>
+          <small>
+            {from} ถึง {clock1(firstMs(table, s.to))}
+          </small>
+        </span>
+        <span className="sp-kind" title="จำเป็นช่วงเวลาไว้ในหนัง ยังไม่มีไฟล์แยก">
+          <IcClock size={14} />
+          <small>{longText(s.frames[1] - s.frames[0] + 1, (s.to - s.from) * 1000)}</small>
+        </span>
+      </button>
+    </div>
+  );
+});

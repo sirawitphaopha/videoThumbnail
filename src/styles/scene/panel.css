@@ -1,0 +1,365 @@
+/* แผงขวาของหน้าฉาก รายชื่อกับรายละเอียด (BUGS ข้อ 1112) */
+.sp-panel {
+  --row: 47px;
+  --cover: 64px;
+  --face: 116px;
+  position: relative;
+  width: var(--sp-panel);
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--win);
+  overflow: hidden;
+}
+@media (min-height: 1000px) {
+  .sp-panel {
+    --row: 60px;
+    --cover: 88px;
+    --face: 148px;
+  }
+}
+.sp-phead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 10px 0 13px;
+  border-bottom: 1px solid var(--line);
+}
+.sp-phead b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sp-list {
+  flex: 1;
+  min-height: 118px;
+  overflow: auto;
+  padding: 5px;
+}
+/* แถวสูงเท่ากันหมด แถวไกลจอเป็นกล่องเปล่าสูงเท่าเดิม แถบเลื่อนจึงไม่กระโดด */
+.sp-item {
+  height: var(--row);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 7px 0 6px;
+  border-radius: 9px;
+  transition: background-color 0.12s;
+}
+/* แถวหนึ่งเปลี่ยน เบราว์เซอร์ไม่ต้องจัดวางแถวอื่นใหม่ · ไม่ใส่ให้แถวไกลจอ แต่ละแถวจะเป็นชั้นของตัวเอง
+   ห้าร้อยแถวทำให้ตัวเฝ้าภาพของตัวเล่นช้าลงสิบเท่า */
+.sp-item:not([data-far]) {
+  contain: strict;
+}
+.sp-item:not([data-far]):hover {
+  background: var(--win2);
+}
+.sp-item.on,
+.sp-item.on:hover {
+  background: var(--accent-soft);
+}
+.sp-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--win));
+  border-radius: 6px;
+  background: var(--win);
+  color: white;
+  font: 600 12px/1 var(--font);
+  cursor: pointer;
+}
+.sp-check:hover {
+  border: 1.5px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--win));
+}
+.sp-check.on {
+  border: 1.5px solid var(--accent);
+  background: var(--accent);
+}
+.sp-pick {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.sp-pick:focus-visible {
+  outline: 2px solid var(--accent-d);
+  outline-offset: 1px;
+  border-radius: 7px;
+}
+.sp-cover {
+  flex: none;
+  width: var(--cover, 64px);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+  border-radius: 0;
+}
+.sp-cover.lost {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--txt3) 14%, var(--win));
+  color: var(--txt3);
+}
+.sp-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sp-words > .skel + .skel {
+  margin-top: 7px;
+}
+.sp-words b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.sp-words b > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sp-words b > svg {
+  flex: none;
+}
+.sp-words b.none {
+  font-weight: 400;
+  color: var(--txt3);
+}
+.sp-words small,
+.sp-kind small {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sp-kind {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--accent-ink);
+}
+.sp-none {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 18px 26px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--txt2);
+}
+.sp-none > svg {
+  color: var(--accent-ink);
+}
+.sp-none b {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--txt);
+}
+.sp-none.bad > svg,
+.sp-none.bad b {
+  color: var(--bad-ink);
+}
+.sp-none .btn {
+  margin-top: 5px;
+}
+
+/* ---------- รายละเอียด ---------- */
+.sp-detail {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 8px;
+  border-top: 1px solid var(--line);
+}
+.sp-face {
+  display: flex;
+  gap: 9px;
+  align-items: stretch;
+}
+.sp-face > .sp-cover {
+  width: var(--face);
+  aspect-ratio: auto;
+  min-height: 70px;
+}
+.sp-face > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.sp-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sp-line > .btn {
+  flex: 1;
+  height: 30px;
+  padding: 0 4px;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.inp.sp-slim {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+}
+.sp-like {
+  color: var(--txt3);
+}
+.sp-like.on svg {
+  animation: sp-beat 0.3s ease-out;
+}
+@keyframes sp-beat {
+  40% {
+    scale: 1.28;
+  }
+}
+.sp-note {
+  display: flex;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--win));
+  border-radius: 9px;
+  background: var(--win);
+  color: var(--txt3);
+  cursor: text;
+}
+.sp-note:hover {
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--win));
+}
+.sp-note:focus-within {
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.sp-note svg {
+  flex: none;
+  margin-top: 3px;
+}
+.sp-note textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 66px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--txt);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  field-sizing: content;
+}
+.sp-note textarea::placeholder {
+  color: var(--txt3);
+}
+.sp-acts {
+  display: flex;
+  gap: 5px;
+}
+.sp-acts .btn {
+  flex: 1 1 auto;
+  height: 30px;
+  padding: 0 5px;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.sp-join {
+  flex: none;
+  padding: 0 10px 10px;
+}
+.sp-join .btn {
+  width: 100%;
+}
+.sp-detail + .sp-join {
+  border-top: 0;
+}
+.sp-draft {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 10px 8px;
+  padding: 9px 9px 9px 12px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 60%, var(--win));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--win));
+  color: var(--accent-ink);
+}
+.sp-draft > svg {
+  flex: none;
+}
+.sp-draft span {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: left;
+  text-wrap: balance;
+  color: var(--txt2);
+}
+.sp-draft b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.sp-draft .btn {
+  height: 28px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.sp-removed {
+  position: absolute;
+  z-index: 2;
+  top: 44px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 6px 5px 13px;
+  border-radius: 10px;
+  background: var(--txt);
+  color: var(--win);
+  font-size: 13px;
+  box-shadow: 0 8px 20px color-mix(in srgb, black 24%, transparent);
+  animation: sp-rise 0.2s ease-out;
+}
+.sp-removed .btn {
+  height: 28px;
+}

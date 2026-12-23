@@ -127,6 +127,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     // คิวแปลงวิดีโอที่จำไว้ (BUGS ข้อ 1069) · หลังกวาดไฟล์ทำค้าง เรื่องที่ค้างกลับเป็นรอ ไม่เริ่มเอง
     crate::vencode::queue::cmds::init(app.handle())?;
     crate::vencode::shelf::start(app.handle());
+    crate::scene::start(app.handle());
     // หน้าต่างตั้งไว้ไม่แสดงตอนสร้าง (tauri.conf.json visible:false) แสดงที่นี่
     // ตอนเทสผ่าน scripts/dev-app.ps1 เปิดแบบไม่แย่งโฟกัส อยู่หลังหน้าต่างอื่น · เปิดปกติขึ้นหน้าตามปกติ
     // รุ่นจริงที่ติดตั้งแล้วก็ใช้ได้เมื่อคนเปิดตั้งตัวแปรนี้เอง ใช้เทสตัวติดตั้งตอนพี่กันลงเวร ไม่ให้หน้าต่างเด้งขึ้นหน้าจอคนอื่น (ขั้น 8)

@@ -1,0 +1,312 @@
+/* เส้นซูมของหน้าฉาก (BUGS ข้อ 1112) · จอสูงได้แถบภาพกับคลื่นเสียงสูงขึ้น */
+.sp-strip {
+  --film: 54px;
+  --wave: 36px;
+  --body: calc(var(--film) + var(--wave));
+  position: relative;
+  height: calc(14px + var(--body) + 18px);
+  overflow: hidden;
+  border-inline: 1px solid var(--line);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+@media (min-height: 1000px) {
+  .sp-strip {
+    --film: 84px;
+    --wave: 54px;
+  }
+}
+.sp-film {
+  position: absolute;
+  inset: 14px 0 auto;
+  height: var(--film);
+  overflow: hidden;
+  background: var(--sp-dark);
+}
+.sp-cell {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sp-cell img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.16s;
+}
+.sp-cell img.wait {
+  opacity: 0;
+}
+.sp-cell img.rough {
+  filter: blur(1.5px) brightness(0.8);
+  scale: 1.06;
+}
+.sp-cell::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1px;
+  background: color-mix(in srgb, black 55%, transparent);
+}
+.sp-wave {
+  position: absolute;
+  inset: calc(14px + var(--film)) 0 auto;
+  height: var(--wave);
+  background: var(--win2);
+  color: color-mix(in srgb, var(--accent) 58%, var(--win));
+  pointer-events: none;
+}
+.sp-wave > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sp-wave span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--txt3);
+}
+
+/* ---------- ขีดกับปลายฉาก ---------- */
+.sp-cuts {
+  position: absolute;
+  left: 0;
+  top: calc(14px + var(--film) - 6px);
+  width: 100%;
+  height: 12px;
+  stroke: var(--txt2);
+  pointer-events: none;
+}
+.sp-dim {
+  position: absolute;
+  top: 14px;
+  height: var(--body);
+  background: color-mix(in srgb, var(--win) 62%, transparent);
+  pointer-events: none;
+}
+.sp-range {
+  position: absolute;
+  top: 14px;
+  height: var(--body);
+  box-sizing: border-box;
+  border-block: 2px solid var(--accent);
+  pointer-events: none;
+}
+.sp-range.new {
+  border-block-style: dashed;
+}
+/* ซูมจนเห็นทีละเฟรม ช่องของเฟรมบนจอมีกรอบ */
+.sp-here {
+  position: absolute;
+  top: 14px;
+  height: var(--film);
+  box-sizing: border-box;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px color-mix(in srgb, black 60%, transparent);
+  pointer-events: none;
+}
+.sp-edge {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  width: 13px;
+  height: var(--body);
+  padding: 0;
+  border: 0;
+  background: var(--accent);
+  cursor: ew-resize;
+  transition: background-color 0.15s;
+}
+/* พื้นที่จับกว้างกว่าที่เห็น */
+.sp-edge::before {
+  content: "";
+  position: absolute;
+  inset: 0 -5px;
+}
+.sp-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  height: 20px;
+  margin-block: auto;
+  border-inline: 1.5px solid white;
+}
+.sp-edge.in {
+  translate: -100% 0;
+  border-radius: 7px 0 0 7px;
+}
+.sp-edge.out {
+  border-radius: 0 7px 7px 0;
+}
+.sp-edge:hover,
+.sp-edge.on {
+  background: var(--accent-d);
+}
+.sp-edge:focus-visible,
+.sp-edge:focus {
+  outline: 2px solid var(--txt);
+  outline-offset: -1px;
+}
+/* อยู่เหนือเส้นตำแหน่ง ลากปลายเริ่มแล้วสองเส้นอยู่ที่เดียวกัน */
+.sp-snap {
+  position: absolute;
+  z-index: 5;
+  top: 5px;
+  width: 3px;
+  height: calc(var(--body) + 14px);
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--ok-ink);
+  box-shadow:
+    0 0 0 1px var(--win),
+    0 0 10px 2px color-mix(in srgb, var(--ok) 70%, transparent);
+  pointer-events: none;
+}
+.sp-head {
+  position: absolute;
+  z-index: 4;
+  top: 4px;
+  width: 2px;
+  height: calc(var(--body) + 10px);
+  margin-left: -1px;
+  background: var(--txt);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--win) 75%, transparent);
+  pointer-events: none;
+}
+.sp-head i {
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 12px;
+  height: 11px;
+  border-radius: 3px 3px 6px 6px;
+  background: var(--txt);
+}
+/* เส้นจางตามเมาส์ บอกเวลาที่ชี้ */
+.sp-ghost {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 14px;
+  width: 1px;
+  height: var(--body);
+  background: color-mix(in srgb, white 85%, transparent);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, black 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.sp-strip:hover:not(.holding) .sp-ghost {
+  opacity: 1;
+}
+.sp-ghost b {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, black 72%, transparent);
+  color: white;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sp-ghost[data-side="left"] b {
+  left: auto;
+  right: 5px;
+}
+.sp-scale {
+  position: absolute;
+  inset: auto 0 0;
+  height: 17px;
+  pointer-events: none;
+}
+.sp-scale span {
+  position: absolute;
+  translate: -50% 0;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sp-tag {
+  position: absolute;
+  z-index: 6;
+  top: calc(14px + var(--film) + (var(--wave) - 24px) / 2);
+  translate: -50% 0;
+  padding: 0 11px;
+  border-radius: 7px;
+  background: var(--txt);
+  color: var(--win);
+  font-size: 12.5px;
+  line-height: 24px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- รอตารางเฟรม ---------- */
+.sp-strip.wait {
+  cursor: default;
+}
+.sp-strip.wait .sp-film {
+  display: flex;
+  gap: 1px;
+  background: transparent;
+}
+.sp-strip.wait .sp-film span {
+  flex: 1;
+  border-radius: 0;
+}
+.sp-strip.wait.still .sp-film span {
+  background: color-mix(in srgb, var(--txt3) 12%, var(--win));
+}
+.sp-ready {
+  position: absolute;
+  inset: calc(14px + var(--film)) 0 auto;
+  height: var(--wave);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.sp-ready i {
+  width: 160px;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 18%, var(--win));
+}
+.sp-ready b {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.sp-ready em {
+  min-width: 34px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-cell img {
+    transition: none;
+  }
+  .sp-saved.ok {
+    animation: none;
+  }
+}

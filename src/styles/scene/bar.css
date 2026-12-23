@@ -1,0 +1,173 @@
+/* แถบล่างของหน้าฉาก แถวปุ่ม เส้นทั้งเรื่อง แถวซูม (BUGS ข้อ 1112) */
+.sp-bar {
+  container: sp-bar / inline-size;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 18px 7px;
+  border-top: 1px solid var(--line);
+  background: var(--win);
+}
+.sp-row1,
+.sp-zoom {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.sp-row1 {
+  gap: 10px;
+}
+.sp-now,
+.sp-fno,
+.sp-span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.sp-now {
+  margin-left: 6px;
+  font-size: 14px;
+  color: var(--txt);
+}
+/* กันที่ให้เลขเฟรมของหนังสามชั่วโมง เลขยาวขึ้นแล้วของข้าง ๆ ไม่ขยับ */
+.sp-fno {
+  min-width: 90px;
+}
+.sp-span {
+  margin: 0 6px;
+}
+@container sp-bar (max-width: 940px) {
+  .sp-span > span {
+    display: none;
+  }
+}
+/* ช่วงใหม่ที่ยังไม่ได้จำ */
+.sp-span.new {
+  color: var(--accent-ink);
+}
+
+/* ---------- เส้นทั้งเรื่อง ---------- */
+.sp-over {
+  position: relative;
+  height: 20px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--txt3) 13%, var(--win));
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+/* ตารางช่องเดียวที่ทุกบล็อกซ้อนกัน ดันด้วยระยะขอบ · วางด้วย position ทีละบล็อกแล้วเบราว์เซอร์แยกเป็นชั้นละบล็อก
+   ตัวเฝ้าภาพของตัวเล่นต้องไล่ทุกชั้น ห้าร้อยฉากซูมช้าลงสองเท่า (แบบเดียวกับ .wsc-lanes ใน watch/scene.css) */
+.sp-blocks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  pointer-events: none;
+}
+.sp-block {
+  grid-area: 1 / 1;
+  align-self: start;
+  margin-top: 5px;
+  pointer-events: auto;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 2.5px;
+  background: color-mix(in srgb, var(--accent) 46%, var(--win));
+  box-shadow: 0 0 0 1px var(--win);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.split > .sp-block {
+  margin-top: 3px;
+  height: 6px;
+}
+.split > .sp-block[data-lane="1"] {
+  margin-top: 11px;
+}
+.sp-block:hover {
+  background: color-mix(in srgb, var(--accent) 78%, var(--win));
+}
+.sp-block.on {
+  z-index: 1;
+  background: var(--accent);
+}
+.sp-block:focus-visible {
+  outline: 2px solid var(--accent-d);
+  outline-offset: 1px;
+}
+.sp-window {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--txt2);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--win) 55%, transparent);
+  cursor: grab;
+}
+.sp-over:active .sp-window {
+  cursor: grabbing;
+  border-color: var(--accent);
+}
+.sp-ohead {
+  position: absolute;
+  z-index: 3;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--txt);
+  pointer-events: none;
+}
+
+/* ---------- แถวซูม ---------- */
+.sp-zoom {
+  gap: 6px;
+  height: 34px;
+}
+.sp-zoom input[type="range"] {
+  width: 150px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.sp-zoom input[type="range"]:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sp-hint,
+.sp-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  font-size: 12.5px;
+  color: var(--txt3);
+  white-space: nowrap;
+}
+.sp-saved {
+  color: var(--txt2);
+}
+.sp-saved .spinner {
+  width: 13px;
+  height: 13px;
+}
+.sp-saved.ok {
+  color: var(--ok-ink);
+  animation: sp-rise 0.22s ease-out;
+}
+@keyframes sp-rise {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+}
+/* ที่ไม่พอซ่อนคำเรื่องดูด อ่านได้ในกล่อง ⓘ ข้างปุ่มซูม */
+@media (max-width: 1240px) {
+  .sp-hint {
+    display: none;
+  }
+}

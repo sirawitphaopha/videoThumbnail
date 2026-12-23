@@ -26,6 +26,8 @@ function rustFields(st) {
       out.push(f);
       continue;
     }
+    // ก้อนที่เก็บช่องของรุ่นที่ใหม่กว่า ไม่มีชื่อช่องให้เทียบ (BUGS ข้อ 1112)
+    if (/\bMap\s*</.test(f.type)) continue;
     const inner = pick(unwrapRust(f.type).name, st.file);
     if (!inner) return null;
     out.push(...(rustFields(inner) ?? []));

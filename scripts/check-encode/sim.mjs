@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { still } from "../lib/still.mjs";
 import { GPUS, advHost, simAdv } from "./sim-adv.mjs";
 import { simCheck } from "./sim-check.mjs";
 import { simDraw } from "./sim-draw.mjs";
@@ -30,6 +31,8 @@ import { simSeed } from "./sim-seed.mjs";
 import { simShape } from "./sim-shape.mjs";
 import { simShelf } from "./sim-shelf.mjs";
 import { simShelfItems } from "./sim-shelf-items.mjs";
+import { simShelfKinds } from "./sim-shelf-kinds.mjs";
+import { simShelfMore } from "./sim-shelf-more.mjs";
 import { encodeTable } from "./table.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -192,6 +195,8 @@ export async function encodeSim(page, options = {}) {
     simPreview,
     simAdv,
     simShelfItems,
+    simShelfKinds,
+    simShelfMore,
     simShelf,
   ]
     .map(String)
@@ -222,13 +227,6 @@ export async function enterShelf(page, adult = false) {
   await still(page);
   await page.click(`[data-nav="${adult ? "encadult" : "encshelf"}"]`);
   await page.waitForSelector(`[data-encshelf="${adult ? "adult" : "normal"}"]`, { state: "visible" });
-}
-/** รอเมนูขึ้นแล้วปิดการเคลื่อนไหว ไม่งั้นวัดตอนของยังเลื่อนไม่ถึงที่ */
-async function still(page) {
-  await page.waitForSelector("[data-navlist] .nav");
-  await page.addStyleTag({
-    content: "*, *::before, *::after { transition: none !important; animation-duration: 0s !important; }",
-  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

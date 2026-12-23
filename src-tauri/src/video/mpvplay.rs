@@ -102,6 +102,8 @@ pub struct MpvState {
     eof: bool,
     paused: bool,
     drop: u64,
+    /// ยังวางภาพของเวลาที่สั่งล่าสุดไม่เสร็จ · time-pos เปลี่ยนก่อนภาพ ใช้บอกว่าภาพมาแล้วไม่ได้ (BUGS ข้อ 1112)
+    seeking: bool,
 }
 
 /// เวลาที่เล่นถึง (วินาทีของไฟล์ นับจาก start_time) จบเรื่องหรือยัง หยุดอยู่ไหม · รันนอกเธรดหลัก หน้าจอถามถี่ได้
@@ -114,6 +116,7 @@ pub fn mpv_state() -> MpvState {
             eof: false,
             paused: true,
             drop: 0,
+            seeking: false,
         };
     };
     let n = |k: &str| m.get(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
@@ -122,6 +125,7 @@ pub fn mpv_state() -> MpvState {
         eof: m.get("eof-reached").as_deref() == Some("yes"),
         paused: m.get("pause").as_deref() != Some("no"),
         drop: n("frame-drop-count") + n("decoder-frame-drop-count"),
+        seeking: m.get("seeking").as_deref() == Some("yes"),
     }
 }
 

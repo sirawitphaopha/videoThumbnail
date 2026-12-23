@@ -73,7 +73,7 @@ describe("พจนานุกรม", () => {
   const rowsOf = (tsv: string) =>
     tsv
       .trim()
-      .split("\n")
+      .split(/\r?\n/)
       .slice(1)
       .map((l) => l.split("\t"));
   const full = parseKanji(DIC, THAI, MORE);

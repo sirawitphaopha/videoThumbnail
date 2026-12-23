@@ -22,9 +22,16 @@ process.exit(
         want: "ปุ่มไม่โดนบีบ",
       },
       {
+        name: "เมนูใช้แถบเลื่อนสีเทาของระบบ",
+        file: "src/styles/app/layout.css",
+        from: "  min-height: 0;\n  overflow-y: auto;\n  overflow-x: hidden;",
+        to: "  min-height: 0;\n  overflow-y: auto;\n  overflow-x: hidden;\n  scrollbar-width: thin;",
+        want: "ไม่ใช้แถบเลื่อนของระบบ",
+      },
+      {
         name: "รายการเมนูเลื่อนไม่ได้",
         file: "src/styles/app/layout.css",
-        from: "  min-height: 0;\n  overflow-y: auto;\n  overflow-x: hidden;\n  scrollbar-width: thin;",
+        from: "  min-height: 0;\n  overflow-y: auto;\n  overflow-x: hidden;",
         to: "  overflow: hidden;\n  max-height: 300px;\n  pointer-events: none;",
         want: "กดถึงครบทุกปุ่ม",
       },

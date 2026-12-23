@@ -136,8 +136,11 @@ export const ACTIONS: KeyAction[] = [
   { id: "watch.prev", group: "watch", label: "ถอยหลังหนึ่งเฟรม", keys: ["ArrowLeft"] },
   { id: "watch.fwd", group: "watch", label: "ข้ามไปข้างหน้า (ตั้งวินาทีในหัวข้อการเล่นวิดีโอ)", keys: ["Shift+ArrowRight"] },
   { id: "watch.back", group: "watch", label: "ย้อนกลับ (ตั้งวินาทีในหัวข้อการเล่นวิดีโอ)", keys: ["Shift+ArrowLeft"] },
-  { id: "watch.mark-in", group: "watch", label: "ตั้งจุดเริ่มของช่วง", keys: ["KeyI"] },
-  { id: "watch.mark-out", group: "watch", label: "ตั้งจุดจบของช่วง", keys: ["KeyO"] },
+  { id: "watch.mark-in", group: "watch", label: "ตั้งจุดเริ่มของฉาก", keys: ["KeyI"] },
+  { id: "watch.mark-out", group: "watch", label: "ตั้งจุดจบของฉาก", keys: ["KeyO"] },
+  // อยู่ติดกับ I และ O กดต่อกันได้มือเดียว (BUGS ข้อ 1112 แคลร์ตั้งคีย์)
+  { id: "watch.scene-keep", group: "watch", label: "จำฉาก", keys: ["KeyP"] },
+  { id: "scene.undo", group: "watch", label: "เลิกทำในหน้าฉาก", keys: ["Ctrl+KeyZ"] },
   { id: "watch.range", group: "watch", label: "เปิดปิดโหมดเลือกช่วง", keys: ["KeyR"] },
   { id: "watch.grab", group: "watch", label: "แตกเฟรมช่วงนี้", keys: ["KeyG"] },
   { id: "watch.full", group: "watch", label: "เต็มจอ", keys: ["KeyF"] },
@@ -171,7 +174,17 @@ export const FIXED_KEYS: { keys: string; label: string }[] = [
 ];
 
 /** คีย์ที่ไม่ให้ตั้ง Windows หรือหน้าต่างโปรแกรมใช้อยู่ */
-export const RESERVED = new Set(["Escape", "Tab", "Shift+Tab", "Alt+F4", "Ctrl+KeyW", "Alt+Tab", "F5", "Ctrl+KeyR", "F11"]);
+export const RESERVED = new Set([
+  "Escape",
+  "Tab",
+  "Shift+Tab",
+  "Alt+F4",
+  "Ctrl+KeyW",
+  "Alt+Tab",
+  "F5",
+  "Ctrl+KeyR",
+  "F11",
+]);
 
 const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
 export const actionOf = (id: string) => BY_ID.get(id);
@@ -183,7 +196,12 @@ export function setUserKeys(m: Record<string, string[]> | undefined) {
   user = m ?? {};
   subs.forEach((f) => f());
 }
-export function onKeysChange(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
+export function onKeysChange(f: () => void) {
+  subs.add(f);
+  return () => {
+    subs.delete(f);
+  };
+}
 /** คีย์ที่ใช้อยู่ของคำสั่ง ตั้งเองก่อน ไม่มีใช้คีย์ตั้งต้น */
 export function keysOf(id: string): string[] {
   return user[id] ?? BY_ID.get(id)?.keys ?? [];
@@ -198,7 +216,9 @@ export function parseCombo(s: string): Combo {
 /** คีย์ที่กดเป็นข้อความแบบเดียวกับที่เก็บ · ปุ่มตัวกดอย่างเดียวได้ null */
 export function comboOf(e: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">): string | null {
   if (!e.code || /^(Control|Shift|Alt|Meta|OS)/.test(e.code)) return null;
-  return [(e.ctrlKey || e.metaKey) && "Ctrl", e.shiftKey && "Shift", e.altKey && "Alt", e.code].filter(Boolean).join("+");
+  return [(e.ctrlKey || e.metaKey) && "Ctrl", e.shiftKey && "Shift", e.altKey && "Alt", e.code]
+    .filter(Boolean)
+    .join("+");
 }
 const same = (c: Combo, e: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">) =>
   c.code === e.code && c.ctrl === (e.ctrlKey || e.metaKey) && c.shift === e.shiftKey && c.alt === e.altKey;
@@ -210,23 +230,62 @@ export function isKey(e: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "s
 /** คีย์ที่ใช้พิมพ์หรือเลื่อนเคอร์เซอร์ในช่อง (ไม่มี Ctrl หรือ Alt) · คำสั่งที่ใช้ได้ตอนพิมพ์จะข้ามคีย์พวกนี้ตอนอยู่ในช่อง ไม่ให้พิมพ์ตัวอักษรแล้วคำสั่งทำงานแทน */
 export function typingKey(s: string) {
   const c = parseCombo(s);
-  return !c.ctrl && !c.alt && /^(Key|Digit|Space$|Equal$|Minus$|Bracket|Backslash$|Semicolon$|Quote$|Comma$|Period$|Slash$|Backquote$|Enter$|Backspace$|Delete$|Arrow|Home$|End$)/.test(c.code);
+  return (
+    !c.ctrl &&
+    !c.alt &&
+    /^(Key|Digit|Space$|Equal$|Minus$|Bracket|Backslash$|Semicolon$|Quote$|Comma$|Period$|Slash$|Backquote$|Enter$|Backspace$|Delete$|Arrow|Home$|End$)/.test(
+      c.code,
+    )
+  );
 }
 
 const NAMES: Record<string, string> = {
-  Space: "Space", Enter: "Enter", NumpadEnter: "Num Enter", NumpadAdd: "Num +", NumpadSubtract: "Num -", NumpadMultiply: "Num *", NumpadDivide: "Num /", NumpadDecimal: "Num .",
-  ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", PageUp: "Page Up", PageDown: "Page Down", Equal: "=", Minus: "-", Backquote: "`",
-  BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Delete: "Delete", Backspace: "Backspace", Insert: "Insert",
+  Space: "Space",
+  Enter: "Enter",
+  NumpadEnter: "Num Enter",
+  NumpadAdd: "Num +",
+  NumpadSubtract: "Num -",
+  NumpadMultiply: "Num *",
+  NumpadDivide: "Num /",
+  NumpadDecimal: "Num .",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  PageUp: "Page Up",
+  PageDown: "Page Down",
+  Equal: "=",
+  Minus: "-",
+  Backquote: "`",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Delete: "Delete",
+  Backspace: "Backspace",
+  Insert: "Insert",
 };
 /** คีย์สำหรับแสดงบนจอ Ctrl+Shift+KeyS เป็น Ctrl+Shift+S */
 export function showCombo(s: string) {
   const c = parseCombo(s);
-  const name = NAMES[c.code] ?? c.code.replace(/^Key/, "").replace(/^Digit/, "").replace(/^Numpad(\d)$/, "Num $1");
+  const name =
+    NAMES[c.code] ??
+    c.code
+      .replace(/^Key/, "")
+      .replace(/^Digit/, "")
+      .replace(/^Numpad(\d)$/, "Num $1");
   return [c.ctrl && "Ctrl", c.shift && "Shift", c.alt && "Alt", name].filter(Boolean).join("+");
 }
 
 /** คีย์แรกของคำสั่งสำหรับบอกในเมนูหรือชื่อปุ่ม · ไม่มีคีย์ได้ข้อความว่าง */
-export const keyLabel = (id: string) => { const k = keysOf(id)[0]; return k ? showCombo(k) : ""; };
+export const keyLabel = (id: string) => {
+  const k = keysOf(id)[0];
+  return k ? showCombo(k) : "";
+};
 
 /** ทุกคีย์ของคำสั่งต่อกันด้วยคำว่า หรือ · ไม่มีคีย์ได้คำว่าไม่มีคีย์ลัด */
 export const keysText = (id: string) => keysOf(id).map(showCombo).join(" หรือ ") || "ไม่มีคีย์ลัด";
@@ -240,5 +299,9 @@ export function hk(id: string, run: (e: KeyboardEvent) => void, more: { dialog?:
 /** คำสั่งอื่นใน scope เดียวกันที่ใช้คีย์นี้อยู่ (ไม่นับตัวเอง) */
 export function clashOf(id: string, key: string): KeyAction | null {
   const scope = KEY_GROUPS.find((g) => g.id === actionOf(id)?.group)?.scope;
-  return ACTIONS.find((a) => a.id !== id && KEY_GROUPS.find((g) => g.id === a.group)?.scope === scope && keysOf(a.id).includes(key)) ?? null;
+  return (
+    ACTIONS.find(
+      (a) => a.id !== id && KEY_GROUPS.find((g) => g.id === a.group)?.scope === scope && keysOf(a.id).includes(key),
+    ) ?? null
+  );
 }

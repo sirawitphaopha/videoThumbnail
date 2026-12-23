@@ -1,0 +1,205 @@
+/* แท็กกับท่าของฉาก (BUGS ข้อ 1112) · คำที่ใช้บ่อยขึ้นก่อน แล้วตามด้วยรายการตั้งต้นของคลังหนังผู้ใหญ่
+   สองคลังไม่ปนกัน หนังทั่วไปเห็นเฉพาะคำที่เคยใช้กับหนังทั่วไป และไม่มีแถวท่า */
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { IcClose, IcPlus } from "../../components/icons";
+import { IcTag } from "../../components/icons/guide";
+import { IcPose } from "../../components/icons/scene";
+import ThaiInput from "../../components/ThaiInput";
+import { sceneApi, type SavedScene, type SceneWord } from "../../lib/api";
+import { ACTIONS } from "../../lib/scene/adultTags";
+import PoseMenu from "./PoseMenu";
+import type { ScenePg } from "./useScenePage";
+import WordMenu from "./WordMenu";
+
+type Words = { tags: SceneWord[]; poses: SceneWord[] };
+const same = (x: string, y: string) => x.toLowerCase() === y.toLowerCase();
+
+export default function SceneTags({ pg, s }: { pg: ScenePg; s: SavedScene }) {
+  const { set } = pg,
+    [open, setOpen] = useState<"tag" | "pose" | null>(null),
+    [words, setWords] = useState<Words>({ tags: [], poses: [] }),
+    // เมนูกว้างเท่าทั้งแถว ช่องพิมพ์เหลือแคบได้เมื่อมีแท็กหลายคำ
+    tags = useRef<HTMLDivElement>(null),
+    poses = useRef<HTMLDivElement>(null);
+  // ถามใหม่ทุกครั้งที่กาง จำนวนที่ใช้เปลี่ยนตามแท็กที่เพิ่งใส่
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    sceneApi.tags(s.adult).then(
+      (w) => live && setWords(w),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [open, s.adult]);
+  const put = (tag: string) => {
+      const t = tag.trim();
+      if (t && !s.tags.some((x) => same(x, t))) void set.change(s, { tags: [...s.tags, t] }, "เพิ่มแท็ก");
+    },
+    pose = (p: string) => {
+      if (!s.poses.includes(p)) void set.change(s, { poses: [...s.poses, p] }, "เพิ่มท่า");
+    };
+  return (
+    <>
+      <div className="sp-tags" ref={tags}>
+        {s.tags.map((t) => (
+          <Chip
+            key={t}
+            text={t}
+            mark={{ "data-sp-tag": t }}
+            onDrop={() => void set.change(s, { tags: s.tags.filter((x) => x !== t) }, "เอาแท็กออก")}
+          />
+        ))}
+        <TagAdd
+          from={tags}
+          adult={s.adult}
+          used={words.tags}
+          have={s.tags}
+          open={open === "tag"}
+          onOpen={(v) => setOpen(v ? "tag" : null)}
+          onPut={put}
+        />
+      </div>
+      {s.adult && (
+        <div className="sp-tags" ref={poses}>
+          {s.poses.map((p) => (
+            <Chip
+              key={p}
+              text={p.replaceAll("/", " / ")}
+              pose
+              mark={{ "data-sp-pose": p }}
+              onDrop={() => void set.change(s, { poses: s.poses.filter((x) => x !== p) }, "เอาท่าออก")}
+            />
+          ))}
+          <button
+            type="button"
+            className={"sp-more" + (s.poses.length ? " tiny" : "")}
+            aria-label="เพิ่มท่า"
+            title="เพิ่มท่า"
+            aria-expanded={open === "pose"}
+            onClick={() => setOpen(open === "pose" ? null : "pose")}
+            data-sp-pose-add
+          >
+            <IcPose size={14} />
+            {/* มีท่าแล้วเหลือไอคอน แถวจะได้ไม่ตกบรรทัด */}
+            {!s.poses.length && "เพิ่มท่า"}
+          </button>
+          {open === "pose" && (
+            <PoseMenu from={poses} used={words.poses} have={s.poses} onPick={pose} onClose={() => setOpen(null)} />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+type ChipProps = { text: string; pose?: boolean; mark: Record<string, string>; onDrop: () => void };
+function Chip({ text, pose, mark, onDrop }: ChipProps) {
+  return (
+    <span className={"sp-chip" + (pose ? " pose" : "")} {...mark}>
+      {pose ? <IcPose size={12} /> : <IcTag size={12} />}
+      {text}
+      <button type="button" aria-label={`เอา ${text} ออก`} title={`เอา ${text} ออก`} onClick={onDrop}>
+        <IcClose size={11} />
+      </button>
+    </span>
+  );
+}
+
+type AddProps = {
+  from: RefObject<HTMLElement | null>;
+  adult: boolean;
+  used: SceneWord[];
+  have: string[];
+  open: boolean;
+  onOpen: (v: boolean) => void;
+  onPut: (tag: string) => void;
+};
+function TagAdd({ from, adult, used, have, open, onOpen, onPut }: AddProps) {
+  const [text, setText] = useState(""),
+    [hi, setHi] = useState(-1);
+  const groups = useMemo(() => {
+    const q = text.trim().toLowerCase(),
+      fits = (t: string) => t.toLowerCase().includes(q) && !have.some((x) => same(x, t)),
+      often = used.filter((w) => w.used > 0),
+      base = adult ? ACTIONS : [];
+    return [
+      { group: "ใช้บ่อย", tags: often.map((w) => w.name) },
+      ...base.map((g) => ({ ...g, tags: g.tags.filter((t) => !often.some((w) => same(w.name, t))) })),
+    ]
+      .map((g) => ({ ...g, tags: g.tags.filter(fits) }))
+      .filter((g) => g.tags.length);
+  }, [text, used, have, adult]);
+  const flat = groups.flatMap((g) => g.tags),
+    count = new Map(used.map((w) => [w.name, w.used]));
+  const put = (tag: string) => {
+    onPut(tag);
+    setText("");
+    setHi(-1);
+  };
+  return (
+    <div className="sp-add">
+      <ThaiInput
+        className="sp-slim"
+        value={text}
+        onChange={(v) => {
+          setText(v);
+          setHi(-1);
+          onOpen(true);
+        }}
+        onFocus={() => onOpen(true)}
+        onBlur={() => onOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") put(flat[hi] ?? text);
+          else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const by = e.key === "ArrowDown" ? 1 : -1;
+            setHi((h) => Math.min(Math.max(h + by, -1), flat.length - 1));
+          }
+        }}
+        placeholder="เพิ่มแท็ก"
+        label="เพิ่มแท็ก"
+        fontSize={13}
+        inputProps={{ "data-sp-tag-add": true }}
+      />
+      <button
+        type="button"
+        className={"btn btn-sm btn-icon " + (text.trim() ? "btn-ghost" : "btn-ghost sp-off")}
+        aria-label="เพิ่มแท็กที่พิมพ์"
+        aria-disabled={!text.trim() || undefined}
+        title={text.trim() ? "เพิ่มแท็กที่พิมพ์ (Enter)" : "พิมพ์แท็กก่อน"}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => put(text)}
+        data-sp-tag-put
+      >
+        <IcPlus size={14} />
+      </button>
+      {open && !!groups.length && (
+        <WordMenu from={from} label="แท็กที่เลือกได้" onClose={() => onOpen(false)}>
+          {groups.map((g) => (
+            <div key={g.group}>
+              <div className="sp-mhead">{g.group}</div>
+              <div className="sp-mwords">
+                {g.tags.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="option"
+                    aria-selected={flat[hi] === t}
+                    className={"sp-word" + (flat[hi] === t ? " hi" : "")}
+                    onClick={() => put(t)}
+                    data-sp-option={t}
+                  >
+                    {t}
+                    {!!count.get(t) && <small>{count.get(t)}</small>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </WordMenu>
+      )}
+    </div>
+  );
+}

@@ -4,7 +4,7 @@
 import type { Page } from "../components/Sidebar";
 
 const READY: Partial<Record<Page, boolean>> = {
-  scene: false,
+  scene: true,
   galleryadult: false,
   encode: true,
   encshelf: true,

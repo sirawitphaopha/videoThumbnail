@@ -7,7 +7,14 @@ import { ENC_HISTORY, type EncHistoryRow } from "../encHistoryData";
 const USE = "เริ่มใช้";
 
 const OTHERS: EncHistoryRow[] = [
-  { date: "23 ธ.ค. 2569", iso: "2026-12-23", changes: [{ tool: "nnedi3", to: "12", first: USE }] },
+  {
+    date: "23 ธ.ค. 2569",
+    iso: "2026-12-23",
+    changes: [
+      { tool: "nnedi3", to: "12", first: USE },
+      { tool: "gifski", to: "1.34.0", first: USE },
+    ],
+  },
   {
     date: "21 ธ.ค. 2569",
     iso: "2026-12-21",

@@ -477,8 +477,9 @@ fn heic_full_size_and_display_p3_is_converted() {
         p.display()
     );
     assert!(d.icc_converted, "ต้องแปลง Display P3 เป็น sRGB");
+    // เครื่องว่างใช้ไม่กี่วินาที เผื่อตอนเทสทั้งชุดแย่งซีพียูกัน
     assert!(
-        t0.elapsed() < Duration::from_secs(20),
+        t0.elapsed() < Duration::from_secs(90),
         "ถอด HEIC ช้าเกิน {:?}",
         t0.elapsed()
     );

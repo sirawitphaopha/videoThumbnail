@@ -220,6 +220,11 @@ const seen = (id) =>
       r = document.querySelector(`[data-nav="${id}"]`).getBoundingClientRect();
     return r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
   }, id);
+// แถบเลื่อนของระบบกินที่สิบจุดและเป็นสีเทา ไม่เข้ากับทั้งโปรแกรมที่ใช้แถบลอย (BUGS ข้อ 1128) · เบราว์เซอร์ทดสอบซ่อนแถบให้เอง จึงดูจากค่าที่ตั้ง
+check(
+  "รายการเมนูไม่ใช้แถบเลื่อนของระบบ",
+  (await p.evaluate(() => getComputedStyle(document.querySelector("[data-navlist]")).scrollbarWidth)) === "none",
+);
 for (const [id, from] of [
   ["settings", 0],
   ["shelf", 9999],

@@ -1,6 +1,7 @@
-/* หน้าฉาก (pages/scene) */
-.scenepage {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-}
+/* หน้าฉาก (pages/scene) สารบัญ (BUGS ข้อ 1112) · ทุกชื่อขึ้นต้นด้วย sp-
+   ลำดับคือลำดับความสำคัญของกฎ ห้ามสลับ กฎใหม่เติมท้ายไฟล์ย่อยที่ตรงเรื่อง */
+@import "./scene/page.css";
+@import "./scene/bar.css";
+@import "./scene/strip.css";
+@import "./scene/panel.css";
+@import "./scene/words.css";

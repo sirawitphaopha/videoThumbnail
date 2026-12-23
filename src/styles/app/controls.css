@@ -66,7 +66,8 @@
   border: 1px solid #f1b7b7;
 }
 .btn-bad:hover {
-  background-color: var(--bad-soft);
+  /* รหัสสีตรง โทนมืดแปลงให้เอง ค่าของตัวแปรไม่ถูกแปลง พื้นกับตัวหนังสือจะซีดทั้งคู่ */
+  background-color: #fde5e5;
   color: #953535;
   border: 1px solid #e48d8d;
 }

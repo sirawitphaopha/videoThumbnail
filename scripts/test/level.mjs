@@ -59,7 +59,8 @@ function step(name, [cmd, ...args], { okCodes = [0], env = {} } = {}) {
 }
 
 const needClosed = () => {
-  if (plan || !processOpen()) return;
+  // คอมไพล์ในโฟลเดอร์แยก ไม่เขียนทับไฟล์ของโปรแกรมที่เปิดอยู่ (commit-copy.mjs · BUGS ข้อ 1127)
+  if (plan || process.env.CARGO_TARGET_DIR || !processOpen()) return;
   console.log("🛑 ปิดโปรแกรม Medikammer ก่อน เทส Rust เขียนทับไฟล์ที่โปรแกรมเปิดอยู่ไม่ได้");
   process.exit(3);
 };

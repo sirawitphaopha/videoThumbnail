@@ -1,18 +1,76 @@
-/* ชิ้นส่วนของเส้นเวลา แยกจาก Timeline.tsx ตอนก้อน Timeline ยาวเกิน 200 บรรทัด (BUGS ข้อ 203.69 · กฎแบ่งไฟล์ BUGS ข้อ 173) เนื้อยกมาทั้งก้อน
-   TlPeek กล่องภาพตอนชี้พร้อมเวลาและชื่อบท · TlRange แถบช่วงที่เลือกกับปุ่มจับปลาย · TlLoadBar แถบสีอ่านภาพตัวอย่างทั้งเรื่องถึงไหนแล้ว */
+/* ชิ้นส่วนที่วาดของเส้นเวลา แยกจาก Timeline.tsx (BUGS ข้อ 203.69 1112 · กฎแบ่งไฟล์ BUGS ข้อ 173)
+   TlPeek กล่องภาพตอนชี้พร้อมเวลาและชื่อบท · TlMarks ขีดกับหัวใจบนเส้น · TlRange แถบช่วงที่เลือกกับปุ่มจับปลาย
+   TlLoadBar แถบสีอ่านภาพตัวอย่างทั้งเรื่องถึงไหนแล้ว · TlScale เวลากำกับใต้เส้น */
+import { IcLike, LIKE_PINK } from "../../components/icons";
+import type { Framerate } from "../../lib/vidFrames";
 import { clock, type Range } from "../framegrab/grabCalc";
 import { trickProgress } from "./peekCache";
+import type { TimelineProps } from "./Timeline";
+import { marks, niceStep, spreadTicks, TICK_GAP } from "./timelineCalc";
+import type { TimelineView } from "./useTimelineView";
 
-/** กล่องภาพตอนชี้ · at เวลาของภาพที่เห็น (BUGS ข้อ 203.60.3) */
-export function TlPeek(p: { x: number; img: string | null; exact: boolean; peekW: number; waitW: string; at: number; chapName: string }) {
+/** กล่องภาพตอนชี้ · img null คือภาพยังไม่มา · at เวลาของภาพที่เห็น (BUGS ข้อ 203.60.3) */
+export function TlPeek(p: {
+  x: number;
+  img: string | null;
+  peekW: number;
+  waitW: string;
+  at: number;
+  chapName: string;
+}) {
   return (
     <div className="wtl-peek" style={{ left: p.x }} data-wtlpeek data-overmpv>
       {/* ภาพยังไม่มา ขึ้นกล่องขนาดเท่าภาพพร้อมตัวหมุน (BUGS ข้อ 175.1 เดิมเป็นกล่องดำเปล่า ดูเหมือนค้าง) */}
-      {p.img ? <span className="wtl-peekimg"><img src={p.img} alt="" style={{ width: p.peekW }} data-wtlexact={p.exact ? "1" : "0"} />{!p.exact && <span className="spinner" role="status" aria-label="กำลังโหลดภาพตรงจุด" />}</span>
-        : <span className="wtl-peekwait" style={{ width: p.waitW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait><span className="spinner" /></span>}
+      {p.img ? (
+        <span className="wtl-peekimg">
+          <img src={p.img} alt="" style={{ width: p.peekW }} data-wtlexact="1" />
+        </span>
+      ) : (
+        <span className="wtl-peekwait" style={{ width: p.waitW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait>
+          <span className="spinner" />
+        </span>
+      )}
       <b>{clock(p.at, false)}</b>
-      {p.chapName && <span className="wtl-chapname" data-wtlchapname>{p.chapName}</span>}
+      {p.chapName && (
+        <span className="wtl-chapname" data-wtlchapname>
+          {p.chapName}
+        </span>
+      )}
     </div>
+  );
+}
+
+/** ขีดคีย์เฟรม ขีดจุดเปลี่ยนฉาก หัวใจ และขีดบท */
+export function TlMarks({ p, view }: { p: TimelineProps; view: TimelineView }) {
+  const { width, v0, frac, place, inWin } = view;
+  const at = (n: number) => p.fr.timeAt(n);
+  const keyMs = p.keyLines ? p.keys.map(at).filter(inWin) : [],
+    showKeys = keyMs.length > 0 && width > 0 && keyMs.length <= width / 4;
+  // ขีดจุดเปลี่ยนฉาก ถี่จนชนกันเว้นให้ห่างอย่างน้อย TICK_GAP จุดบนจอ ไม่กลายเป็นแถบทึบ (BUGS ข้อ 175.100)
+  const ticks = spreadTicks(
+    (p.ticks ?? []).filter((n) => inWin(at(n))),
+    (n) => frac(at(n)) * width,
+    TICK_GAP,
+  );
+  const chapters = (p.chapters ?? []).filter((c) => inWin(c.ms) && c.ms > v0);
+  return (
+    <>
+      {showKeys && keyMs.map((ms) => <i key={ms} className="wtl-key" style={place(ms)} data-wtlkey />)}
+      {ticks.map((n) => (
+        <i key={n} className="wtl-tick" style={place(at(n))} data-wtltick={n} />
+      ))}
+      {(p.likes ?? [])
+        .map(at)
+        .filter(inWin)
+        .map((ms) => (
+          <span key={ms} className="wtl-like" style={place(ms)} data-wtllike={Math.round(ms)}>
+            <IcLike size={12} fill stroke={LIKE_PINK} />
+          </span>
+        ))}
+      {chapters.map((c) => (
+        <i key={c.ms} className="wtl-chap" style={place(c.ms)} data-wtlchap={Math.round(c.ms)} />
+      ))}
+    </>
   );
 }
 
@@ -22,16 +80,82 @@ export function TlLoadBar(p: { movie: string; durMs: number; fileOff: number; pc
   const g = trickProgress(p.movie);
   if (!g) return null;
   const at = Math.min(p.durMs, g.done ? p.durMs : Math.max(0, g.ms - p.fileOff));
-  return <div className={"wtl-load" + (g.done ? " done" : "")} style={{ width: p.pct(at) }} title={g.done ? undefined : `กำลังอ่านภาพตัวอย่าง ${Math.round((at / p.durMs) * 100)}%`} data-wtlload={g.done ? "done" : Math.round(at)} />;
+  return (
+    <div
+      className={"wtl-load" + (g.done ? " done" : "")}
+      style={{ width: p.pct(at) }}
+      title={g.done ? undefined : `กำลังอ่านภาพตัวอย่าง ${Math.round((at / p.durMs) * 100)}%`}
+      data-wtlload={g.done ? "done" : Math.round(at)}
+    />
+  );
 }
 
-/** แถบช่วงที่เลือก · สั้นกว่าเกณฑ์ (tiny) เป็นขีดกว้างอย่างน้อย 4 จุดไม่มีปุ่มจับ · handA handB ปลายนั้นอยู่ในเส้น มีปุ่มจับ · onHand ตัวเริ่มลากปลายช่วง */
-export function TlRange(p: { r: Range; left: string; right: string; tiny: boolean; handA: boolean; handB: boolean; onHand: (side: "a" | "b") => (e: React.MouseEvent) => void }) {
-  const id = `${p.r.a}-${p.r.b}`;
-  return p.tiny
-    ? <div className="wtl-range tiny" style={{ left: p.left, width: `max(4px, calc(${p.right} - ${p.left}))` }} data-wtlrange={id} data-wtltiny />
-    : <div className="wtl-range" style={{ left: p.left, width: `calc(${p.right} - ${p.left})` }} data-wtlrange={id}>
-      {p.handA && <span className="wtl-hand a" onMouseDown={p.onHand("a")} role="slider" aria-label="จุดเริ่มของช่วง" aria-valuenow={p.r.a} tabIndex={-1} data-wtlhand="a" />}
-      {p.handB && <span className="wtl-hand b" onMouseDown={p.onHand("b")} role="slider" aria-label="จุดจบของช่วง" aria-valuenow={p.r.b} tabIndex={-1} data-wtlhand="b" />}
-    </div>;
+/** ช่วงแคบกว่านี้ (จุด) วาดเป็นขีดเดียว ไม่วาดปุ่มจับสองข้างที่จะทับกันเป็นก้อน (BUGS ข้อ 175.4) */
+const TINY_PX = 18;
+
+/** แถบช่วงที่เลือก · แคบกว่าเกณฑ์เป็นขีดกว้างอย่างน้อย 4 จุดไม่มีปุ่มจับ · ปลายที่อยู่นอกเส้นไม่มีปุ่มจับ · onHand ตัวเริ่มลากปลายช่วง */
+export function TlRange(p: {
+  r: Range;
+  fr: Framerate;
+  view: TimelineView;
+  onHand: (side: "a" | "b") => (e: React.MouseEvent) => void;
+}) {
+  const { v0, v1, frac, pct, width } = p.view,
+    a = p.fr.timeAt(p.r.a),
+    b = p.fr.timeAt(p.r.b + 1);
+  if (b < v0 || a > v1) return null;
+  const id = `${p.r.a}-${p.r.b}`,
+    span = `calc(${pct(b)} - ${pct(a)})`;
+  if (width > 0 && (frac(b) - frac(a)) * width < TINY_PX)
+    return (
+      <div
+        className="wtl-range tiny"
+        style={{ left: pct(a), width: `max(4px, ${span})` }}
+        data-wtlrange={id}
+        data-wtltiny
+      />
+    );
+  return (
+    <div className="wtl-range" style={{ left: pct(a), width: span }} data-wtlrange={id}>
+      {a >= v0 && (
+        <span
+          className="wtl-hand a"
+          onMouseDown={p.onHand("a")}
+          role="slider"
+          aria-label="จุดเริ่มของช่วง"
+          aria-valuenow={p.r.a}
+          tabIndex={-1}
+          data-wtlhand="a"
+        />
+      )}
+      {b <= v1 && (
+        <span
+          className="wtl-hand b"
+          onMouseDown={p.onHand("b")}
+          role="slider"
+          aria-label="จุดจบของช่วง"
+          aria-valuenow={p.r.b}
+          tabIndex={-1}
+          data-wtlhand="b"
+        />
+      )}
+    </div>
+  );
+}
+
+/** เวลากำกับใต้เส้น ตัวแรกชิดซ้าย ตัวท้ายชิดขวา ไม่ล้นขอบ */
+export function TlScale({ view }: { view: TimelineView }) {
+  const { v0, v1, width, frac, place } = view;
+  return (
+    <div className="wtl-scale" aria-hidden="true" data-wtlscale>
+      {marks(v0, v1, niceStep(v1 - v0, width)).map((ms) => {
+        const f = frac(ms);
+        return (
+          <span key={ms} className={f < 0.04 ? "first" : f > 0.96 ? "last" : undefined} style={place(ms)}>
+            {clock(ms, false)}
+          </span>
+        );
+      })}
+    </div>
+  );
 }

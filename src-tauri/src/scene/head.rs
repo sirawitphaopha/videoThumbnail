@@ -1,0 +1,78 @@
+//! หัวไฟล์หนังเท่าที่ระบบฉากต้องรู้ จำไว้ต่อไฟล์ (BUGS ข้อ 1112)
+//! เวลาที่หน้าจอใช้นับจาก start_time ของทั้งไฟล์ · ให้ ffmpeg เลื่อนเวลาเป็นศูนย์เอง (-start_at_zero) ไม่ได้
+//! ไฟล์ .ts มันนับจากแทร็กที่ถอดเท่านั้น ไฟล์ที่เสียงเริ่มก่อนภาพจึงได้ภาพกับคลื่นเสียงเหลื่อมกัน
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::path::Path;
+use std::sync::{LazyLock, Mutex};
+use std::time::Duration;
+
+use serde_json::Value;
+
+use super::shots::Miss;
+use crate::app::lock::LockExt;
+use crate::app::tools::{output_fail, run_tool_timeout, timed_out, tool_succeeded};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Head {
+    /// เวลาในไฟล์ที่หน้าจอนับเป็นศูนย์ วินาที
+    pub start: f64,
+    /// 0 คือไฟล์ไม่บอก
+    pub duration: f64,
+    pub sound: bool,
+}
+
+static KNOWN: LazyLock<Mutex<HashMap<String, Head>>> = LazyLock::new(Mutex::default);
+
+/// ไฟล์เดิมที่เนื้อเปลี่ยนได้ชื่อใหม่
+pub fn print_of(film: &Path) -> String {
+    let facts = std::fs::metadata(film).ok();
+    let size = facts.as_ref().map_or(0, std::fs::Metadata::len);
+    let changed = facts.and_then(|facts| facts.modified().ok());
+    format!("{}|{size}|{changed:?}", super::key(&film.to_string_lossy()))
+}
+
+pub fn head_of(tools: &Path, film: &Path, patience: Duration) -> Result<Head, Miss> {
+    let print = print_of(film);
+    if let Some(head) = KNOWN.lock_or_recover().get(&print) {
+        return Ok(*head);
+    }
+    let words = "-v error -of json -show_entries format=start_time,duration:stream=codec_type";
+    let mut args: Vec<OsString> = words.split(' ').map(OsString::from).collect();
+    args.push(film.into());
+    let out = run_tool_timeout(tools, "ffprobe", &args, patience).map_err(|why| {
+        if timed_out(&why) {
+            Miss::Slow
+        } else {
+            Miss::Broken(why)
+        }
+    })?;
+    if !tool_succeeded("ffprobe", &out.status) {
+        let why = output_fail("ffprobe", &out, true);
+        return Err(Miss::Broken(format!("อ่านไฟล์หนังไม่ได้ {why}")));
+    }
+    let read = serde_json::from_slice(&out.stdout);
+    let head = read.map(|read| parse(&read));
+    let head = head.map_err(|e| Miss::Broken(format!("อ่านผลของ ffprobe ไม่ได้ {e}")))?;
+    KNOWN.lock_or_recover().insert(print, head);
+    Ok(head)
+}
+
+fn parse(read: &Value) -> Head {
+    let number = |name: &str| {
+        let text = read["format"][name].as_str();
+        text.and_then(|text| text.parse::<f64>().ok())
+            .filter(|n| n.is_finite())
+            .unwrap_or(0.0)
+    };
+    let mut streams = read["streams"].as_array().into_iter().flatten();
+    Head {
+        start: number("start_time"),
+        duration: number("duration"),
+        sound: streams.any(|s| s["codec_type"] == "audio"),
+    }
+}
+
+#[cfg(test)]
+#[path = "head_tests.rs"]
+mod tests;

@@ -170,10 +170,12 @@ fn one_pass(
             let own = why::of_failure(w.video.codec, &f).unwrap_or(f.why);
             Err(bad(vec![own.line(), w.untouched.into()]))
         }
-        End::Done(_) if p.frame == 0 && pass.writes_video() => Err(bad(vec![
-            "ถอดภาพจากต้นฉบับไม่ได้เลย".into(),
-            w.untouched.into(),
-        ])),
+        // จบแบบไม่มีภาพสักเฟรม บอกตามที่ ffmpeg พูด ไม่พูดอะไรเลยจึงเหลือแค่ต้นฉบับ
+        End::Done(log) if p.frame == 0 && pass.writes_video() => {
+            let said = log.errors.into_iter().next();
+            let why = said.unwrap_or_else(|| "ถอดภาพจากต้นฉบับไม่ได้เลย".into());
+            Err(bad(vec![why, w.untouched.into()]))
+        }
         End::Done(log) => {
             w.meter.finish(weight);
             Ok((p, log))

@@ -81,6 +81,7 @@ pub fn finish_output(
     if done.0 != "none" {
         let text = |p: &Path| p.to_string_lossy().to_string();
         crate::vencode::shelf::followed(app, &[(text(src), text(target))]);
+        crate::scene::followed(app, &[(text(src), text(target))]);
     }
     Ok(done)
 }

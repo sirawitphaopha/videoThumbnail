@@ -127,6 +127,15 @@ export const TOOLS: ThanksGroup[] = [
         tag: "GPLv3",
         url: "github.com/cubicibo/SUPer",
       },
+      // ทำ GIF จากฉาก (แผน encode ชั้น 2.3 · BUGS ข้อ 1113) · รุ่นจาก gifski --version · สัญญา tools\licenses\gifski-AGPL-3.0.txt
+      {
+        icon: <IbPlay />,
+        name: "gifski",
+        ver: "1.34.0",
+        what: "ทำภาพเคลื่อนไหว GIF จากฉากในหนัง\nไล่สีเนียนกว่า GIF ทั่วไป\nแม้มีได้ภาพละ 256 สี",
+        tag: "AGPLv3",
+        url: "github.com/ImageOptim/gifski",
+      },
       // แปลงซับภาพเป็นซับภาพ (BUGS ข้อ 125 พี่กันสั่ง 15 พ.ย. 2569 "เอามาก็ดีนะ ตอนระบบแปลงจากซับภาพเป็นซับภาพ") · รุ่น 1.0.5 ชุด mingw 64 บิตของ TheGreatMcPain
       // สัญญา Apache-2.0 จากที่เก็บของผู้ทำ สำเนาอยู่ tools\licenses\BDSup2SubPlusPlus-Apache-2.0.txt · ไอคอนดึงจากในไฟล์ bdsup2sub++.exe
       {

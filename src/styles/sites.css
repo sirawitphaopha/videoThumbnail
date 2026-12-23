@@ -262,10 +262,10 @@
   white-space: nowrap;
 }
 .jcmp-t td[class*="t-"] {
-  background: color-mix(in srgb, var(--tag-b) 26%, #fff);
+  background: color-mix(in srgb, var(--tag-b) 26%, var(--win));
 }
 .jcmp-t tr[data-site-row]:hover td[class*="t-"] {
-  background: color-mix(in srgb, var(--tag-b) 44%, #fff);
+  background: color-mix(in srgb, var(--tag-b) 44%, var(--win));
 }
 /* แถบกดกรองทีละป้าย */
 .jcmp-tags {

@@ -322,7 +322,13 @@
 }
 /* ---------- โครงจาง (loading-skeleton) ---------- */
 .skel {
-  background: linear-gradient(90deg, #f7e2e9 0%, #f7f7f7 42%, #f7e2e9 84%);
+  /* ผสมจากสีหลักกับพื้นหน้าต่าง โทนมืดจึงเห็นชัดและเป็นสีเดียวกับธีม รหัสสีตรงแปลงแล้วเกือบกลืนกับพื้น */
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 14%, var(--win)) 0%,
+    color-mix(in srgb, var(--accent) 5%, var(--win)) 42%,
+    color-mix(in srgb, var(--accent) 14%, var(--win)) 84%
+  );
   background-size: 260% 100%;
   animation: skel-wave 1.4s ease-in-out infinite;
   border-radius: 6px;

@@ -32,8 +32,8 @@ const fnText = (src, head) => {
 const R = "src-tauri/src/";
 
 const fi = rd(R + "media/fileinfo.rs"),
-  one = rd(R + "media/extract/one.rs"),
-  exm = rd(R + "media/extract/mod.rs");
+  one = rd(R + "media/extract/one_names.rs"),
+  exm = rd(R + "media/extract/place.rs");
 const exact = rd("src-tauri/src/media/check/exact.rs"); // รอบหาเวลาแม่นแยกไฟล์แล้ว
 check(
   "ข้อ 45 หน้า MediaInfo MP2 เป็น .mp2 WavPack .wv TTA .tta ALAC .m4a",
@@ -46,32 +46,29 @@ check(
   has(fi, 'else if f.contains("dvb") || c.contains("S_DVBSUB") { "mks" }'),
   null,
 );
-check("ข้อ 45 MKV ALAC แยกเป็น .caf แบบที่ mkvextract เขียน", one.includes('else if c == "A_ALAC" { "caf" }'), null);
+check("ข้อ 45 MKV ALAC แยกเป็น .caf แบบที่ mkvextract เขียน", has(one, 'else if c == "A_ALAC" { "caf" }'), null);
 check(
   "ข้อ 45 ffmpeg เขียน mp2 wv tta m4a caf ได้ตรงชนิด",
-  ['"mp2" => "mp2"', '"wv" => "wv"', '"tta" => "tta"', '"m4a" => "ipod"', '"caf" => "caf"'].every((k) =>
-    one.includes(k),
-  ),
+  ['"mp2" => "mp2"', '"wv" => "wv"', '"tta" => "tta"', '"m4a" => "ipod"', '"caf" => "caf"'].every((k) => has(one, k)),
   null,
 );
 check(
   "ข้อ 45 ไฟล์ MKV ไฟล์เดียวใช้ตารางนามสกุลเดียวกับแยกหลายไฟล์",
-  exm.includes("let fit = j.and_then(|j| fit_item(j, info, it));") &&
-    exm.includes("if let Some(f) = fit { x.ext = f.ext; }"),
+  has(exm, "let fit = j.and_then(|j| fit_item(j, info, it));") && has(exm, "if let Some(f) = fit { x.ext = f.ext; }"),
   null,
 );
-const scan = rd(R + "media/check/scan.rs");
+const scan = rd(R + "media/check/scan_deep.rs");
 check(
   "ข้อ 46 อ่านเวลาเริ่มของไฟล์",
-  scan.includes('"format=start_time"') &&
-    scan.includes("let offset = if rough_spots.is_empty() { 0.0 } else { start_time(tools, path) };"),
+  has(scan, '"format=start_time"') &&
+    has(scan, "let offset = if rough_spots.is_empty() { 0.0 } else { start_time(tools, path) };"),
   null,
 );
 check(
   "ข้อ 46 รอบสองบวกเวลาเริ่มตอนสั่ง ffprobe แล้วลบออกจากเวลาที่ได้",
-  exact.includes("let (a, b) = (from + offset, to + offset);") &&
-    exact.includes("last_t = rel_time(t, offset)") &&
-    scan.includes("end + 15.0, offset, opts.crc, stop)"),
+  has(exact, "let (a, b) = (from + offset, to + offset);") &&
+    has(exact, "last_t = rel_time(t, offset)") &&
+    has(scan, "end + 15.0, offset, opts.crc, stop)"),
   null,
 );
 const ga = rd("src/pages/framegrab/grabActions.ts");
@@ -121,7 +118,7 @@ check(
     !hdr.includes('"-select_streams", "v:0"'),
   null,
 );
-const wp = rd("src/pages/watch/WatchPage.tsx"),
+const wp = rd("src/pages/watch/useWatchActs.ts"),
   rp = rd("src/pages/framegrab/useRestCover.ts");
 check(
   "ข้อ 49 หน้าดูหนังใช้รอบเดียวต่อหน้า ล้างภาพเก่าก่อนถอดใหม่ และล้างตอนเปลี่ยนเรื่อง",

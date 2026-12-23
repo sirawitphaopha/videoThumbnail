@@ -42,7 +42,7 @@
 }
 /* BUGS ข้อ 178.4 ช่องค้นหาพื้นชมพูเข้มกว่าช่องอื่นนิดหน่อย · ปุ่มเรียงและกรองกว้างตามข้อความ · ปุ่มไอคอนอ่านโฟลเดอร์ใหม่ไม่มีกรอบ */
 .titlebar .topbar.shelf-ttl .search {
-  background: color-mix(in srgb, var(--accent) 9%, #fff);
+  background: color-mix(in srgb, var(--accent) 9%, var(--win));
   border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
 }
 .titlebar .topbar.shelf-ttl .shelfsort {

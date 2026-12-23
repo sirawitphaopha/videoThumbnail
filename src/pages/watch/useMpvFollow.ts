@@ -3,16 +3,34 @@
 import { useEffect, type MutableRefObject } from "react";
 import { thumbUrl, vidApi, type MpvRect } from "../../lib/api";
 import { mpvGeomOf, mpvStill, onNudgeMpv, sameGeom } from "../../lib/mpvView";
-import { firstMs, getWatch, setWatch } from "../../lib/watchJob";
+import { getWatch, setWatch } from "../../lib/watchJob";
+import { readClock } from "./playerClock";
 
 /** โหลดภาพให้ถอดเสร็จก่อนขึ้นจอ · โหลดไม่ได้ก็ไปต่อ */
-const loadImg = (src: string) => new Promise<void>((res) => { const i = new Image(); i.onload = () => { void i.decode().then(() => res(), () => res()); }; i.onerror = () => res(); i.src = src; });
+const loadImg = (src: string) =>
+  new Promise<void>((res) => {
+    const i = new Image();
+    i.onload = () => {
+      void i.decode().then(
+        () => res(),
+        () => res(),
+      );
+    };
+    i.onerror = () => res();
+    i.src = src;
+  });
 
-export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivElement | null>, opened: MutableRefObject<string | null>, geo: MutableRefObject<MpvRect | null>) {
+export function useMpvFollow(
+  active: boolean,
+  box: MutableRefObject<HTMLDivElement | null>,
+  opened: MutableRefObject<string | null>,
+  geo: MutableRefObject<MpvRect | null>,
+) {
   // ② วางกรอบ ถามเวลา ความดัง
   useEffect(() => {
     if (!active) return;
-    let busy = false, vol = -1;
+    let busy = false,
+      vol = -1;
     // ออกจากหน้าแล้วงานที่ค้าง (ภาพนิ่งที่ยังถ่ายไม่เสร็จ เฟรมจอที่จองไว้) ห้ามสั่งวางกรอบอีก ไม่งั้นภาพของ mpv กลับมาทับหน้าอื่น
     // (BUGS ข้อ 175.69 "พังหมดละ" ภาพหนังขึ้นทับหน้าชั้นวางหลังออกจากหน้าดูหนัง)
     let live = true;
@@ -27,7 +45,8 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
     /** วางกรอบภาพของ mpv ให้ตรงกล่อง · คืนจริงถ้าตำแหน่งหรือขนาดเปลี่ยน */
     // ช่องที่เจาะในภาพของ mpv ตรงเมนู ดรอปดาวน์ กล่อง ⓘ ภาพตอนชี้ หนังเล่นต่อรอบ ๆ ไม่ขึ้นภาพนิ่ง (BUGS ข้อ 175.67)
     // ช่องเปลี่ยน ของลอยซ่อนไว้จนเจาะเสร็จ แล้วขึ้นพร้อมกันทั้งก้อน ไม่โผล่ครึ่งเดียว (175.48)
-    let holeKey = "", holeSeq = 0;
+    let holeKey = "",
+      holeSeq = 0;
     const holeCls = (on: boolean) => document.documentElement.classList.toggle("mpv-hole-wait", on);
     const setHoles = (hs: [number, number, number, number, number][]) => {
       const k = JSON.stringify(hs);
@@ -38,7 +57,14 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
       const n = ++holeSeq;
       // ไม่ทำให้ของลอยโปร่งใสระหว่างเจาะ เดิมช่องเจาะเสร็จก่อนของลอยกลับมาชัด เห็นพื้นมืดของกรอบหนังแวบ (BUGS ข้อ 175.77 คลิกขวารัว ๆ แล้วพื้นดำขึ้น)
       void grew;
-      void vidApi.mpvHoles(hs).catch(() => {}).finally(() => requestAnimationFrame(() => { if (n === holeSeq) holeCls(false); }));
+      void vidApi
+        .mpvHoles(hs)
+        .catch(() => {})
+        .finally(() =>
+          requestAnimationFrame(() => {
+            if (n === holeSeq) holeCls(false);
+          }),
+        );
     };
     const place = () => {
       if (!live) return false;
@@ -56,7 +82,9 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
             if (p && opened.current) setWatch({ still: p });
             c.ready = true;
             // ภาพนิ่งขึ้นจอก่อนหนึ่งเฟรม แล้วซ่อนภาพของ mpv กับเผยของที่ทับพร้อมกัน
-            requestAnimationFrame(() => { if (cover === c && ready()) place(); });
+            requestAnimationFrame(() => {
+              if (cover === c && ready()) place();
+            });
           });
         }
         const wait = !cover.ready && performance.now() - cover.since < 700;
@@ -68,13 +96,21 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
         if (getWatch().still) setWatch({ still: null });
       }
       if (!g || sameGeom(g, geo.current)) return false;
-      const moved = !geo.current || g.x !== geo.current.x || g.y !== geo.current.y || g.w !== geo.current.w || g.h !== geo.current.h;
-      geo.current = g; void vidApi.mpvRect(g).catch(() => {});
+      const moved =
+        !geo.current ||
+        g.x !== geo.current.x ||
+        g.y !== geo.current.y ||
+        g.w !== geo.current.w ||
+        g.h !== geo.current.h;
+      geo.current = g;
+      void vidApi.mpvRect(g).catch(() => {});
       return moved;
     };
     // กรอบกำลังขยับ (กดย่อขยายเมนูซ้าย หน้าต่างเปลี่ยนขนาด) วางตามทุกเฟรมจอจนนิ่ง 8 เฟรม
     // (BUGS ข้อ 175.36 เดิมวางทุก 80 ms เมนูหดขยาย 0.2 วินาที ภาพหนังขยับได้ราวสามครั้งเป็นจังหวะกระโดด)
-    let raf = 0, still = 0, until = 0;
+    let raf = 0,
+      still = 0,
+      until = 0;
     // ไม่รอตารางเฟรม หนังเล่นแล้วกรอบภาพ เวลา ความดัง ต้องตามทันที (BUGS ข้อ 682.2)
     const ready = () => !!getWatch().movie && opened.current === getWatch().movie;
     const follow = () => {
@@ -83,10 +119,20 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
       still = place() ? 0 : still + 1;
       if (still < 8 || performance.now() < until) raf = requestAnimationFrame(follow);
     };
-    const startFollow = (ms = 0) => { until = Math.max(until, performance.now() + ms); still = 0; if (!raf) raf = requestAnimationFrame(follow); };
+    const startFollow = (ms = 0) => {
+      until = Math.max(until, performance.now() + ms);
+      still = 0;
+      if (!raf) raf = requestAnimationFrame(follow);
+    };
     // เมนูซ้ายเริ่มหดขยาย ตามตั้งแต่เฟรมแรก ไม่รอรอบ 80 ms
     // นับเฉพาะการเปลี่ยนที่ขยับตำแหน่งหรือขนาด สีปุ่มที่ค่อย ๆ เปลี่ยนตอนชี้ไม่นับ
-    const onTrans = (e: Event) => { if (e.type === "resize" || /width|height|margin|padding|inset|left|right|top|flex|grid/.test((e as TransitionEvent).propertyName ?? "")) startFollow(300); };
+    const onTrans = (e: Event) => {
+      if (
+        e.type === "resize" ||
+        /width|height|margin|padding|inset|left|right|top|flex|grid/.test((e as TransitionEvent).propertyName ?? "")
+      )
+        startFollow(300);
+    };
     document.addEventListener("transitionrun", onTrans);
     // ของลอยที่ขยายตอนเปิด (pop-in) ช่องที่เจาะตามกรอบทุกเฟรมจนแอนิเมชันจบ (BUGS ข้อ 175.74)
     const onAnim = () => startFollow(300);
@@ -100,29 +146,56 @@ export function useMpvFollow(active: boolean, box: MutableRefObject<HTMLDivEleme
       // ของลอยปิดก็ปิดช่องทันที ไม่รอรอบ 80 ms ตรงที่ของลอยเคยอยู่จะได้ไม่เห็นพื้นมืด (BUGS ข้อ 175.77)
       // ไล่ทีละชิ้นโดยไม่สร้างรายการใหม่ทุกครั้ง · ค้นข้างในเฉพาะชิ้นที่มีลูก ตอนเล่นหนังส่วนใหญ่เปลี่ยนแค่ตัวหนังสือเวลากับภาพตอนชี้ (BUGS ข้อ 196.2)
       // ยังเฝ้าทั้งหน้า เพราะของลอยบางชนิด (กล่อง ⓘ data-overmpv) อยู่ในหน้าตรงที่มันเกิด ไม่ได้ลอยที่ body เฝ้าเฉพาะส่วนจะพลาด
-      const hit = (n: Node) => n instanceof Element && (n.matches(OVER) || (n.childElementCount > 0 && n.querySelector(OVER) !== null));
+      const hit = (n: Node) =>
+        n instanceof Element && (n.matches(OVER) || (n.childElementCount > 0 && n.querySelector(OVER) !== null));
       for (const m of list) {
-        for (const n of m.addedNodes) if (hit(n)) { place(); return; }
-        for (const n of m.removedNodes) if (hit(n)) { place(); return; }
+        for (const n of m.addedNodes)
+          if (hit(n)) {
+            place();
+            return;
+          }
+        for (const n of m.removedNodes)
+          if (hit(n)) {
+            place();
+            return;
+          }
       }
     });
     mo.observe(document.body, { childList: true, subtree: true });
-    onNudgeMpv(() => { if (ready()) { place(); startFollow(); } });
+    onNudgeMpv(() => {
+      if (ready()) {
+        place();
+        startFollow();
+      }
+    });
     const id = window.setInterval(() => {
       if (!ready() || busy) return;
       if (!raf && place()) startFollow();
       const v = getWatch().volume;
-      if (v !== vol) { vol = v; void vidApi.mpvVolume(v).catch(() => {}); }
+      if (v !== vol) {
+        vol = v;
+        void vidApi.mpvVolume(v).catch(() => {});
+      }
       busy = true;
-      vidApi.mpvState().then((s) => {
-        busy = false;
-        if (opened.current !== getWatch().movie) return;
-        const p: { posMs?: number; playing?: boolean; drop?: number } = { playing: !s.paused && !s.eof };
-        if ((s.drop ?? 0) !== getWatch().drop) p.drop = s.drop ?? 0;
-        if (s.t != null) p.posMs = Math.max(0, firstMs(getWatch().table, s.t));
-        if (p.posMs !== getWatch().posMs || p.playing !== getWatch().playing || p.drop != null) setWatch(p);
-      }, () => { busy = false; });
+      readClock(ready)
+        .catch(() => {})
+        .finally(() => {
+          busy = false;
+        });
     }, 80);
-    return () => { live = false; onNudgeMpv(null); document.documentElement.classList.remove("mpv-live"); window.clearInterval(id); cancelAnimationFrame(raf); mo.disconnect(); waitCls(false); holeCls(false); void vidApi.mpvHoles([]).catch(() => {}); document.removeEventListener("transitionrun", onTrans); document.removeEventListener("animationstart", onAnim); window.removeEventListener("resize", onTrans); };
-  }, [active]);
+    return () => {
+      live = false;
+      onNudgeMpv(null);
+      document.documentElement.classList.remove("mpv-live");
+      window.clearInterval(id);
+      cancelAnimationFrame(raf);
+      mo.disconnect();
+      waitCls(false);
+      holeCls(false);
+      void vidApi.mpvHoles([]).catch(() => {});
+      document.removeEventListener("transitionrun", onTrans);
+      document.removeEventListener("animationstart", onAnim);
+      window.removeEventListener("resize", onTrans);
+    };
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 }

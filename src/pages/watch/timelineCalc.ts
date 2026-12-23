@@ -32,7 +32,8 @@ export function windowFor(a: number, b: number, dur: number): { from: number; to
 /** ช่วงที่เลือกยังอยู่ในเส้นใกล้ช่วงที่เลือกห่างขอบพอไหม (เผื่อขอบละ 8% ของความยาวเส้น) · ไม่พอต้องเลื่อนเส้นตาม */
 export function fitsWindow(a: number, b: number, w: { from: number; to: number }, dur: number): boolean {
   const m = (w.to - w.from) * 0.08;
-  const lo = w.from <= 0 ? 0 : w.from + m, hi = w.to >= dur ? dur : w.to - m;
+  const lo = w.from <= 0 ? 0 : w.from + m,
+    hi = w.to >= dur ? dur : w.to - m;
   return a >= lo && b <= hi;
 }
 
@@ -43,6 +44,12 @@ export const TICK_GAP = 4;
 export function spreadTicks(list: number[], x: (n: number) => number, gap: number): number[] {
   const out: number[] = [];
   let last = -Infinity;
-  for (const n of list) { const px = x(n); if (px - last >= gap) { out.push(n); last = px; } }
+  for (const n of list) {
+    const px = x(n);
+    if (px - last >= gap) {
+      out.push(n);
+      last = px;
+    }
+  }
   return out;
 }

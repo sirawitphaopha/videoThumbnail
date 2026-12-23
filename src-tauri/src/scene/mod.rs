@@ -1,6 +1,26 @@
-//! ฉากที่จำไว้ และภาพเคลื่อนไหวที่ทำจากฉาก (ROADMAP ข้อ 14 · แผน docs/PLAN-2026-12-23-ระบบ-encode.md ช่วง 2)
-//! ฉากเก็บแยกจากไฟล์คลัง หนังหายแล้วฉากยังอยู่ (รายงานข้อ 14.9.7)
+//! ฉากที่จำไว้ และภาพเคลื่อนไหวที่ทำจากฉาก (ROADMAP ข้อ 14 · แผน docs/PLAN-2026-12-23-ระบบ-encode.md ช่วง 2 · BUGS ข้อ 1112)
+//! ฉากคือช่วงเวลาในหนัง ไม่ใช่ไฟล์วิดีโอ เก็บใน scenes.json แยกจากไฟล์คลัง หนังหายแล้วฉากยังอยู่ (รายงานข้อ 14.9.7)
+//! 🔴 คำว่า scene ใน video/vidframes หมายถึงจุดเปลี่ยนฉากของภาพ คนละเรื่องกับโฟลเดอร์นี้ · ไฟล์หนังอ่านอย่างเดียวทั้งโฟลเดอร์
+//!
+//! saved.rs ฉากหนึ่งฉาก store.rs อ่านเขียน scenes.json edit.rs แก้รายการ films.rs ต่อฉากกับไฟล์หนัง tags.rs นับคำ
+//! strip.rs แถบภาพเล็ก wave.rs คลื่นเสียงของหน้าฉาก (ชั้น 2.2)
+//! covers/ หน้าปก shots.rs ถอดภาพตรงเฟรม head.rs หัวไฟล์หนัง · desk.rs ของที่ใช้ร่วมกัน cmds.rs คำสั่งของหน้าจอ
 use serde::{Deserialize, Serialize};
+
+pub mod cmds;
+mod covers;
+mod desk;
+mod edit;
+mod films;
+mod head;
+mod saved;
+mod shots;
+mod store;
+mod strip;
+mod tags;
+mod wave;
+
+pub use cmds::{followed, start};
 
 /// ค่าตั้งของภาพเคลื่อนไหว GIF WebP AVIF (store.rs ช่อง anim · BUGS ข้อ 1065)
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -16,3 +36,12 @@ impl AnimSet {
         self
     }
 }
+
+/// ที่อยู่แบบที่ใช้เทียบ Windows ไม่แยกตัวใหญ่ตัวเล็กและรับเครื่องหมายคั่นได้สองแบบ
+fn key(path: &str) -> String {
+    path.replace('/', "\\").to_lowercase()
+}
+
+#[cfg(test)]
+#[path = "testkit_tests.rs"]
+mod testkit;

@@ -1,0 +1,249 @@
+//! คำสั่งของฉากที่จำไว้ (BUGS ข้อ 1112 · สัญญากับหน้าจอ src/lib/api/scene.ts) · รายการเปลี่ยนส่งเหตุการณ์ scenes หน้าจอถามใหม่เอง
+//! ทุกคำสั่งทำในเธรดของงาน หน้าต่างไม่ค้างแม้ไดรฟ์ช้า · 🔴 ไม่มีคำสั่งไหนแตะไฟล์หนัง
+use std::path::Path;
+use std::sync::Arc;
+
+use tauri::AppHandle;
+
+use super::covers::World;
+use super::desk::{Desk, Of, Page, camera, settled, tell, view};
+use super::edit::{self, Change, Draft};
+use super::films::Home;
+use super::saved::{Cover, FilmFile, Num, SavedScene, Span};
+use super::shots::{Camera, HAIR, Miss};
+use super::strip::Want;
+use super::tags::Words;
+use super::wave::{Reach, Wave};
+use crate::app::actlog;
+use crate::app::tools::tools_dir;
+
+async fn blocking<T: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&AppHandle, &Arc<Desk>) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || work(&app, &Desk::of(&app)?))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// เรียกครั้งเดียวตอนเปิดโปรแกรม หลังคลังหนังพร้อม · ต่อฉากกับไฟล์ที่ย้าย ทำหน้าปกที่ค้าง
+pub fn start(app: &AppHandle) {
+    if let Err(why) = Desk::of(app) {
+        actlog::note("เริ่มระบบฉากไม่ได้", &why);
+    }
+}
+
+/// ไฟล์ที่เปลี่ยนชื่อ ย้าย หรือห่อใหม่จากในโปรแกรม ฉากตามไป · คู่ละ (ที่เดิม ที่ใหม่) ตามลำดับที่ทำ
+pub fn followed(app: &AppHandle, pairs: &[(String, String)]) {
+    let noted = Desk::of(app).and_then(|desk| {
+        desk.scenes.edit(|all| {
+            edit::moved(all, pairs);
+            Ok(())
+        })
+    });
+    match noted {
+        Ok(edited) if edited.changed => tell(app),
+        Ok(_) => {}
+        Err(why) => actlog::note("จดที่อยู่ใหม่ของฉากไม่ได้", &why),
+    }
+}
+
+#[tauri::command]
+pub async fn scene_list(
+    app: AppHandle,
+    movie: Option<String>,
+    path: Option<String>,
+) -> Result<Page, String> {
+    blocking(app, move |_, desk| Ok(desk.page(&Of { movie, path }))).await
+}
+
+/// ตอบทันที หน้าปกกับความยาวของไฟล์นอกชั้นตามมาทีหลัง
+#[tauri::command]
+pub async fn scene_add(
+    app: AppHandle,
+    path: String,
+    movie: Option<String>,
+    from: Num,
+    to: Num,
+    frames: [Num; 2],
+) -> Result<SavedScene, String> {
+    blocking(app, move |app, desk| {
+        let file = std::fs::metadata(&path).map_err(|_| "หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่")?;
+        let films = desk.films().with_guest(&path, file.len());
+        let film = films.of_file(movie.as_deref(), &path);
+        let film = film.ok_or("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่")?;
+        let draft = Draft {
+            span: Span::check(from, to, frames, film.duration)?,
+            movie: film.id.clone(),
+            adult: film.adult,
+            title: film.title.clone(),
+            file: FilmFile {
+                path,
+                size: file.len(),
+                duration: film.duration,
+                ..FilmFile::default()
+            },
+            now: crate::grab::now_ms(),
+        };
+        let edited = desk.scenes.edit(|all| Ok(edit::add(all, draft)))?;
+        if edited.changed {
+            tell(app);
+            desk.covers.ring();
+        }
+        Ok(view(edited.made, Home::at(film), true, desk.covers.dir()))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn scene_set(app: AppHandle, id: String, change: Change) -> Result<SavedScene, String> {
+    blocking(app, move |app, desk| {
+        let cover = match change.cover_at {
+            Some(Some(at)) => Some(shoot(app, desk, &id, &change, at)?),
+            _ => None,
+        };
+        let edited = desk.scenes.edit(|all| {
+            let scene = edit::find(all, &id)?;
+            change.apply(scene, cover)?;
+            Ok(scene.clone())
+        })?;
+        if edited.changed {
+            tell(app);
+            desk.covers.forgive(&id);
+        }
+        only(desk.show(vec![edited.made]))
+    })
+    .await
+}
+
+fn only(mut shown: Vec<SavedScene>) -> Result<SavedScene, String> {
+    shown.pop().ok_or_else(|| "อ่านฉากที่จำไว้ไม่ได้".into())
+}
+
+/// ถ่ายเฟรมที่ผู้ใช้เลือกเป็นหน้าปก
+fn shoot(
+    app: &AppHandle,
+    desk: &Desk,
+    id: &str,
+    change: &Change,
+    at: f64,
+) -> Result<Cover, String> {
+    settled()?;
+    let scene = desk
+        .scenes
+        .read(|all| all.iter().find(|s| s.id == id).cloned())?;
+    let scene = scene.ok_or("หาฉากนี้ไม่เจอ อาจถูกลบไปแล้ว")?;
+    let span = change.span(&scene)?;
+    if !(span.from - HAIR..span.to).contains(&at) {
+        return Err("เฟรมที่เลือกอยู่นอกฉากนี้".into());
+    }
+    let shown = only(desk.show(vec![scene]))?;
+    let film = there(&shown.scene.file.path)?;
+    let tools = tools_dir(app)?;
+    let closing = || desk.closing();
+    let camera = Camera {
+        hurry: true,
+        ..camera(&tools, film, &closing)
+    };
+    let roll = camera.take(&[at]).map_err(|miss| match miss {
+        Miss::Slow => "เครื่องทำงานหนักอยู่ ถ่ายหน้าปกไม่ทัน ลองใหม่อีกครั้ง".to_string(),
+        Miss::Stopped => "กำลังปิดโปรแกรม".to_string(),
+        Miss::Broken(why) => format!("ถอดภาพเฟรมนี้ไม่ได้ {why}"),
+    })?;
+    let shot = roll.at(at).ok_or("ถอดภาพเฟรมนี้ไม่ได้")?;
+    desk.covers.save(id, shot, false)
+}
+
+/// ลบแค่รายการ คืนของที่ลบให้เลิกทำ
+#[tauri::command]
+pub async fn scene_remove(app: AppHandle, ids: Vec<String>) -> Result<Vec<SavedScene>, String> {
+    blocking(app, move |app, desk| {
+        let edited = desk.scenes.edit(|all| Ok(edit::remove(all, &ids)))?;
+        if edited.changed {
+            tell(app);
+        }
+        Ok(desk.show(edited.made))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn scene_restore(app: AppHandle, items: Vec<SavedScene>) -> Result<(), String> {
+    blocking(app, move |app, desk| {
+        let edited = desk.scenes.edit(|all| {
+            edit::restore(all, items);
+            Ok(())
+        })?;
+        if edited.changed {
+            tell(app);
+            desk.covers.ring();
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn scene_tags(app: AppHandle, adult: bool) -> Result<Words, String> {
+    blocking(app, move |_, desk| desk.words(adult)).await
+}
+
+/// ภาพเล็กของเส้นซูม ลำดับตรงกับ times · None คือยังไม่ได้ภาพนั้น
+#[tauri::command]
+pub async fn scene_strip(
+    app: AppHandle,
+    path: String,
+    times: Vec<Num>,
+    height: u32,
+    id: String,
+) -> Result<Vec<Option<String>>, String> {
+    blocking(app, move |app, desk| {
+        let film = there(&path)?;
+        // เวลาที่ไม่ใช่ตัวเลขไม่มีภาพ แต่ลำดับของภาพอื่นต้องไม่เลื่อน
+        let times: Vec<f64> = times.iter().map(|at| at.unwrap_or(f64::NAN)).collect();
+        let want = Want {
+            tools: &tools_dir(app)?,
+            film,
+            times: &times,
+            height,
+            row: &id,
+        };
+        Ok(desk.strip.ask(&want, &|| desk.closing()))
+    })
+    .await
+}
+
+/// คลื่นเสียงของช่วง · คำขอที่ถูกคำขอใหม่แทนได้ข้อผิดพลาด stopped แบบเดียวกับตารางเฟรม
+#[tauri::command]
+pub async fn scene_wave(
+    app: AppHandle,
+    path: String,
+    from: Num,
+    to: Num,
+    points: usize,
+) -> Result<Wave, String> {
+    blocking(app, move |_, desk| {
+        let film = there(&path)?;
+        let number = |n: Num| n.unwrap_or(f64::NAN);
+        let reach = Reach {
+            from: number(from),
+            to: number(to),
+            points,
+        };
+        let wave = desk.waves.ask(&desk.ear, film, reach);
+        wave.map_err(|miss| match miss {
+            Miss::Stopped => "stopped".into(),
+            Miss::Slow => "อ่านเสียงไม่ทัน เครื่องทำงานหนักหรือไดรฟ์ไม่ตอบ".into(),
+            Miss::Broken(why) => format!("อ่านเสียงไม่ได้ {why}"),
+        })
+    })
+    .await
+}
+
+fn there(path: &str) -> Result<&Path, String> {
+    let film = Path::new(path);
+    if !film.is_file() {
+        return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
+    }
+    Ok(film)
+}

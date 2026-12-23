@@ -35,7 +35,17 @@ import {
   IcSearch,
   IcWatch,
 } from "../../components/icons";
-import { IcChapter, IcGoto, IcMarkIn, IcMarkOut, IcSpeaker, IcSpeed, IcSubBox } from "../watch/WatchMenu";
+import { IcScene } from "../../components/icons/encode";
+import {
+  IcChapter,
+  IcGoto,
+  IcMarkIn,
+  IcMarkOut,
+  IcSceneKeep,
+  IcSpeaker,
+  IcSpeed,
+  IcSubBox,
+} from "../../components/icons/watch";
 import {
   iconSeen,
   isShown,
@@ -95,6 +105,8 @@ const ICON: Record<string, ReactNode> = {
   unlike: <IcLike size={s} />,
   markIn: <IcMarkIn />,
   markOut: <IcMarkOut />,
+  keepScene: <IcSceneKeep />,
+  scenes: <IcScene size={s} />,
   chapter: <IcChapter />,
   speed: <IcSpeed />,
   audio: <IcSpeaker />,

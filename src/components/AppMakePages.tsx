@@ -34,7 +34,16 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
       {slot("encshelf", late(made(false)))}
       {slot("encadult", late(made(true)))}
       {slot("encguide", late(<EncodeGuidePage />))}
-      {slot("scene", late(<ScenePage req={make.sceneReq} onConsumed={make.sceneDone} />))}
+      {slot(
+        "scene",
+        late(
+          <ScenePage
+            req={make.sceneReq}
+            onConsumed={make.sceneDone}
+            go={{ onWatch: () => trail.send("watch"), onGrab: nav.openGrab }}
+          />,
+        ),
+      )}
       {/* คลังภาพผู้ใหญ่ ต่อกับหน้าคลังภาพในชั้น 2.4 */}
       {slot("galleryadult", null)}
       {slot("compare", late(<ComparePage req={make.compareReq} onConsumed={make.compareDone} />))}

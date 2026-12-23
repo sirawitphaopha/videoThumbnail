@@ -193,6 +193,8 @@ const PICTURES: MenuDef[] = [
       },
       { id: "markIn", label: L("markIn") },
       { id: "markOut", label: L("markOut") },
+      { id: "keepScene", label: L("keepScene") },
+      { id: "scenes", label: L("scenes"), subs: "ฉากที่จำไว้ของหนังเรื่องที่เปิด กดแล้วไปต้นฉาก" },
       { id: "grab", label: L("grab2") },
       { id: "grabScene", label: L("grabScene") },
       { id: "save", label: L("save"), subs: "PNG JPG WebP HEIC TIFF และคุณภาพของ JPG" },

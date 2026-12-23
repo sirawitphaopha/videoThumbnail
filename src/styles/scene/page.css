@@ -1,0 +1,222 @@
+/* โครงหน้าฉาก ภาพใหญ่ และหน้าที่ยังไม่มีเรื่องให้แสดง (BUGS ข้อ 1112) */
+.scenepage {
+  --sp-panel: clamp(316px, 21vw, 460px);
+  /* เขียนด้วยชื่อสี ตัวแปลงโทนกลับรหัสสีเข้มเป็นสีสว่างในโทนมืด */
+  --sp-dark: color-mix(in srgb, black 96%, white);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sp-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.scenepage .btn-icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  flex: none;
+}
+.scenepage .btn.on {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+}
+/* ปุ่มที่ยังกดไม่ได้ จางในสีของตัวเอง เหตุผลอยู่ใน title */
+.btn.sp-off,
+.btn.sp-off:hover {
+  border: 1px solid var(--line);
+  background-color: var(--win);
+  color: color-mix(in srgb, var(--txt3) 62%, var(--win));
+  cursor: not-allowed;
+}
+.btn.sp-off:hover {
+  background-color: var(--win2);
+}
+.sp-grp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.sp-fill {
+  flex: 1;
+}
+.sp-title {
+  min-width: 0;
+}
+
+/* ---------- ภาพใหญ่ ---------- */
+.sp-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--sp-dark);
+}
+.sp-frame,
+.sp-shot {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.sp-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+.sp-box {
+  position: relative;
+  flex: none;
+}
+/* ภาพตอนลากอยู่นอกกรอบของตัวเล่น เมาส์ทะลุไปกดเล่นหยุดที่กรอบได้ */
+.sp-shot {
+  pointer-events: none;
+  background: var(--sp-dark);
+}
+.sp-pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.sp-fault {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  max-width: 80%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: color-mix(in srgb, firebrick 78%, black);
+  color: white;
+  font-size: 14.5px;
+}
+.sp-gone {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sp-gone > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.22;
+  filter: grayscale(0.7);
+}
+.sp-gone > div {
+  position: relative;
+  max-width: 520px;
+  padding: 0 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  text-wrap: balance;
+  color: color-mix(in srgb, white 78%, transparent);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.sp-gone b {
+  font-size: 18px;
+  font-weight: 600;
+  color: white;
+}
+.sp-gone code {
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border-radius: 7px;
+  background: color-mix(in srgb, white 10%, transparent);
+  font-family: Roboto, var(--font);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- ยังไม่มีเรื่องให้แสดง ---------- */
+.sp-empty {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+.sp-badge {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--accent) 26%, var(--win)));
+  color: var(--accent-ink);
+}
+.sp-empty h2 {
+  margin: 8px 0 0;
+  font-size: 21px;
+  font-weight: 600;
+}
+.sp-empty p {
+  margin: 0;
+  color: var(--txt2);
+  font-size: 14px;
+}
+.sp-empty ol {
+  list-style: none;
+  margin: 16px 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 196px));
+  gap: 12px;
+}
+.sp-empty li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--win);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--txt2);
+}
+.sp-empty li span {
+  text-align: center;
+  text-wrap: balance;
+}
+.sp-empty li i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 4px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.sp-empty li b {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--txt);
+}

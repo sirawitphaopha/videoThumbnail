@@ -17,7 +17,7 @@ use crate::app::outfile::free_space;
 use crate::app::tools::CREATE_NO_WINDOW;
 
 /// โฟลเดอร์ที่ย้าย นับจาก AppData ของโปรแกรม · ที่ใหม่วางโครงเดียวกัน
-pub(super) const PARTS: [&str; 6] = [
+pub(super) const PARTS: [&str; 7] = [
     "jav_covers",
     "jav_sites",
     "cache\\javmeta\\covers",
@@ -25,6 +25,8 @@ pub(super) const PARTS: [&str; 6] = [
     "cache\\javmeta\\actresses",
     // ปกขนาดเต็มของทั้งสองคลัง (vencode/shelf/covers)
     "covers-full",
+    // หน้าปกของฉากที่จำไว้ (scene/)
+    "scene-covers",
 ];
 /// โฟลเดอร์ที่สร้างในที่ที่เลือก ไฟล์ของโปรแกรมไม่ปนกับของคนใช้
 pub(super) const FOLDER: &str = "Medikammer";

@@ -18,7 +18,7 @@ mod films;
 mod for_library;
 mod line;
 mod list;
-mod presence;
+pub mod presence;
 
 pub use cmds::{changed, edited, followed, keep_covers, start};
 pub use for_library::for_library;

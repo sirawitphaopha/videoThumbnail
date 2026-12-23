@@ -1,0 +1,83 @@
+/* กรอบภาพหนังกับแถบล่างตอนเต็มจอ แยกจาก WatchPage.tsx ตามตัวเฝ้าขนาดไฟล์ (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173) */
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { VidTable } from "../../lib/api";
+import { nudgeMpv } from "../../lib/mpvView";
+
+/** อัตราส่วนภาพที่แสดง จาก DAR ของไฟล์ ไม่มีใช้กว้างหารสูง */
+function aspectOf({ dar, w, h }: Pick<VidTable, "dar" | "w" | "h">) {
+  const m = /^(\d+):(\d+)$/.exec(dar),
+    v = m ? Number(m[1]) / Number(m[2]) : 0;
+  return v > 0.2 && v < 5 ? v : w / Math.max(1, h) || 16 / 9;
+}
+
+/** กล่องภาพพอดีกรอบตามอัตราส่วนของหนัง */
+export function useFrameFit(table: VidTable | null, opened: boolean) {
+  const frame = useRef<HTMLDivElement | null>(null),
+    [fit, setFit] = useState({ width: 0, height: 0 }),
+    aspect = table ? aspectOf(table) : 16 / 9;
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect(),
+        width = Math.min(r.width, r.height * aspect);
+      setFit({ width: Math.floor(width), height: Math.floor(width / aspect) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [aspect, opened]);
+  return { frame, fit };
+}
+
+/** เต็มจอแล้วแถบล่างซ่อน เมาส์ถึงขอบล่างแถบขึ้นทับบนภาพ ภาพไม่ย่อ ออกจากแถบแล้วหายทันที แบบ MPC-HC (BUGS ข้อ 701)
+    เปิดเมนูหรือดรอปดาวน์ค้างอยู่แถบไม่ซ่อน (BUGS ข้อ 175.52 "ฟูลสกรีนบ้านเธอมีเเถบข้างล่าง มันควรหายไปไหม")
+    menuOpen เมนูคลิกขวาบนภาพเปิดอยู่ · here หน้านี้เปิดหนังอยู่ · leave ออกจากเต็มจอ */
+export function useFullBar(full: boolean, menuOpen: boolean, here: boolean, leave: () => void) {
+  const [barOn, setBarOn] = useState(false),
+    menu = useRef(menuOpen);
+  useLayoutEffect(() => {
+    menu.current = menuOpen;
+  });
+  useEffect(() => {
+    if (!full) return;
+    const busy = () => !!document.querySelector("[data-watch] .wbar :is([role=listbox], [role=menu], .infotip)");
+    const mv = (e: MouseEvent) => {
+      // กดปุ่มเมาส์ค้างอยู่ คือกำลังลากเส้นเวลาหรือความดัง แถบอยู่จนปล่อย
+      if (e.buttons) return;
+      // เมนูคลิกขวาเปิดอยู่ กำลังเลือกในเมนู ข้อล่างสุดอยู่ชิดขอบจอ แถบไม่ขึ้น (BUGS ข้อ 701.2)
+      // ดูจากค่าของหน้านี้เอง หน้าตั้งค่ามีเมนูตัวอย่างป้ายเดียวกัน เคยทำให้แถบไม่ขึ้นเลย (BUGS ข้อ 710)
+      if (menu.current) {
+        setBarOn(false);
+        return;
+      }
+      // แถบขึ้นตอนเมาส์ลึกเข้ามา 60 จุด หายตอนพ้นขอบบนของแถบจริง สองเส้นห่างกัน เมาส์ขยับช้า ๆ ตรงขอบแถบไม่กระพริบ (BUGS ข้อ 701.1)
+      const h = document.querySelector<HTMLElement>("[data-watch] .wbar")?.offsetHeight ?? 0;
+      setBarOn(e.clientY >= innerHeight - Math.max(60, h) || busy());
+    };
+    const out = (e: MouseEvent) => {
+      if (!e.relatedTarget && !e.buttons && !busy()) setBarOn(false);
+    };
+    window.addEventListener("mousemove", mv);
+    document.addEventListener("mouseout", out);
+    return () => {
+      window.removeEventListener("mousemove", mv);
+      document.removeEventListener("mouseout", out);
+      setBarOn(false);
+    };
+  }, [full]);
+  // แถบขึ้นหรือหาย เจาะหรือปิดช่องในภาพของ mpv ก่อนจอวาด แถบกับภาพจึงเปลี่ยนพร้อมกัน
+  useLayoutEffect(() => {
+    nudgeMpv();
+  }, [full, barOn]);
+  // ปิดหนังหรือออกจากหน้านี้ทั้งที่เต็มจออยู่ ออกจากเต็มจอด้วย ไม่งั้นเมนูซ้ายกับแถบชื่อหายไปทั้งโปรแกรม (BUGS ข้อ 702)
+  const fullHere = useRef(false);
+  useEffect(() => {
+    if (full && here) {
+      fullHere.current = true;
+      return;
+    }
+    if (full && fullHere.current) leave();
+    fullHere.current = false;
+  }, [full, here]); // eslint-disable-line react-hooks/exhaustive-deps
+  return full && barOn;
+}

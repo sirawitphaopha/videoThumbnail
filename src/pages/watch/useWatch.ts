@@ -21,6 +21,7 @@ import {
 import { frameImage } from "../../lib/vidFrames";
 import { useLibrary } from "../../lib/library";
 import { useMpvFollow } from "./useMpvFollow";
+import { seekPlayer } from "./playerClock";
 import { watchActions } from "./watchActions";
 import { getSpeed } from "./speed";
 import { mpvPrefs } from "../../lib/watchPrefs";
@@ -107,7 +108,7 @@ export function useWatch(active: boolean) {
         // ระหว่างเปิดมีคำสั่งไปเวลาอื่น ไปเวลานั้นทันทีที่เปิดเสร็จ เดิมคำสั่งหาย (BUGS ข้อ 682.2)
         // ตารางเฟรมมาระหว่างเปิด เวลาที่ส่งไปตอนแรกเป็นเวลาคร่าว ๆ หนังที่หยุดอยู่ปรับให้ตรงเฟรมด้วย (BUGS ข้อ 856)
         const want = fileSec(getWatch().table, getWatch().startMs);
-        if (getWatch().startMs !== at || (!played && want !== t0)) void vidApi.watchSeek(want, true).catch(() => {});
+        if (getWatch().startMs !== at || (!played && want !== t0)) void seekPlayer(want, true);
         // ซับกับเสียงข้างไฟล์หนังโหลดตามมาทีหลัง ขอรายการแทร็กซ้ำ (BUGS ข้อ 269.3)
         for (const ms of [1000, 3000])
           setTimeout(() => {
@@ -204,7 +205,7 @@ export function useWatch(active: boolean) {
   // สั่งดูเรื่องเดิมตรงเวลาใหม่ (ดูหนังตรงเฟรมจากหน้าเฟรม) ไปเวลานั้น (ผู้ช่วยตรวจทาน ข้อ 4)
   useEffect(() => {
     if (!w.seekReq || opened.current !== w.movie) return;
-    void vidApi.watchSeek(fileSec(getWatch().table, getWatch().startMs), true).catch(() => {});
+    void seekPlayer(fileSec(getWatch().table, getWatch().startMs), true);
   }, [w.seekReq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // เปิดตรงเฟรมก่อนตารางเวลาเฟรมมา ใช้เวลาคร่าว ๆ ไปก่อน ตารางมาแล้วปรับให้ตรงเฟรมที่สั่ง (BUGS ข้อ 856 · รายงานตรวจทานข้อ 16)
@@ -212,25 +213,23 @@ export function useWatch(active: boolean) {
   useEffect(() => {
     const s = getWatch();
     if (!needsExact(s, opened.current)) return;
-    void vidApi.watchSeek(fileSec(s.table, s.startMs), true).catch(() => {});
+    void seekPlayer(fileSec(s.table, s.startMs), true);
   }, [w.table]);
 
   // ③ ออกจากหน้า หยุด ซ่อนภาพ และปิดไฟล์ (กฎ CLAUDE.md หยุดเล่นแล้วปิดไฟล์ทุกครั้ง ไฟล์หนังไม่ค้างเปิด งานใส่โปสเตอร์หรือห่อ MKV เขียนไฟล์ได้)
   // กลับมาหน้านี้เปิดใหม่ที่ตำแหน่งเดิม (ผู้ช่วยตรวจทานระบบเฟรม)
+  // หน้าดูหนังกับหน้าฉากใช้ตัวเล่นตัวเดียวกัน คืนตอนเก็บกวาด ซึ่งมาก่อนหน้าใหม่จองเสมอ · คืนในรอบใหม่แล้วไปยกเลิกการจองของหน้าที่เพิ่งเปิด (BUGS ข้อ 1112)
   useEffect(() => {
-    if (active || !opened.current) return;
-    geo.current = null;
-    opened.current = null;
-    void vidApi.mpvStop(true).catch(() => {});
-    releaseMpv("watch");
-    setWatch({ playing: false, still: null, startMs: getWatch().posMs });
+    if (!active) return;
+    return () => {
+      if (!opened.current) return;
+      geo.current = null;
+      opened.current = null;
+      void vidApi.mpvStop(true).catch(() => {});
+      releaseMpv("watch");
+      setWatch({ playing: false, still: null, startMs: getWatch().posMs });
+    };
   }, [active]);
-  useEffect(
-    () => () => {
-      if (opened.current) releaseMpv("watch");
-    },
-    [],
-  );
 
   // ระบบจำลองบนเว็บไม่มี mpv วาดภาพ ขึ้นภาพของเฟรมที่หยุดอยู่แทน · โปรแกรมจริงใช้ภาพของ mpv
   const [simImg, setSimImg] = useState<string | null>(null);

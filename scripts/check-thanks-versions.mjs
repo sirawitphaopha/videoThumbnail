@@ -158,10 +158,11 @@ const CARD = {
   super: "SUPer",
   seconv: "Subtitle Edit",
   bdsup2sub: "BDSup2Sub++",
+  gifski: "gifski",
 };
 /** ตัดนามสกุล · 1361 ในชื่อไฟล์ของ Monkey's Audio คือ 13.61 */
 const inName = (dir, f) =>
-  (dir === "monkeys-audio" ? f.replace(/_(\d\d)(\d\d)_/, "_$1.$2_") : f).replace(/\.(7z|zip|exe)$/, "");
+  (dir === "monkeys-audio" ? f.replace(/_(\d\d)(\d\d)_/, "_$1.$2_") : f).replace(/\.(7z|zip|exe|tar\.xz)$/, "");
 for (const [dir, p] of Object.entries(packed)) {
   const card = CARD[dir],
     ver = shown[card];

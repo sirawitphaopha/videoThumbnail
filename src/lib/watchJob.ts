@@ -7,8 +7,10 @@ import { listen } from "@tauri-apps/api/event";
 import { inApp, vidApi, type VidTable, type WatchTrack } from "./api";
 import { Framerate } from "./vidFrames";
 import type { Range } from "../pages/framegrab/grabCalc";
+import type { Edge } from "../pages/watch/sceneMarkCalc";
 import { dropTrick } from "../pages/watch/peekCache";
 import { getGrab } from "./grabJob";
+import { usePageActive } from "./pageActive";
 import { getWatchPrefs, resumeAt, saveResume } from "./watchPrefs";
 
 export type WatchSt = {
@@ -29,6 +31,8 @@ export type WatchSt = {
   startMs: number;
   rangeMode: boolean;
   range: Range | null;
+  /** จุดเริ่มหรือจุดจบของฉากที่ตั้งไว้จุดเดียว รออีกจุด · ครบแล้วย้ายไปเป็น range (BUGS ข้อ 1112) */
+  edge: Edge | null;
   /** ความดังแบบ mpv 0 ถึง 200 */
   volume: number;
   /** ภาพนิ่งตอนมีของทับกรอบ (mpvView.ts) */
@@ -55,6 +59,7 @@ let st: WatchSt = {
   startMs: 0,
   rangeMode: false,
   range: null,
+  edge: null,
   volume: lsNum("watch-vol", 100),
   still: null,
   drop: 0,
@@ -67,14 +72,13 @@ export const setWatch = (p: Partial<WatchSt>) => {
   subs.forEach((f) => f());
 };
 export const getWatch = () => st;
-export const useWatchSt = () =>
-  useSyncExternalStore(
-    (f) => {
-      subs.add(f);
-      return () => subs.delete(f);
-    },
-    () => st,
-  );
+const follow = (f: () => void) => {
+  subs.add(f);
+  return () => subs.delete(f);
+};
+const rest = () => () => {};
+/** หน้าที่ซ่อนอยู่ไม่ตามเวลาที่หนังเดิน เปิดหน้ากลับมาได้ค่าล่าสุด · หน้าดูหนังกับหน้าฉากเปิดหนังเรื่องเดียวกันค้างไว้ได้ทั้งคู่ */
+export const useWatchSt = () => useSyncExternalStore(usePageActive() ? follow : rest, getWatch);
 
 function lsNum(k: string, d: number) {
   try {
@@ -163,6 +167,7 @@ export function watchOpen(movie: string, id: string | null = null, startMs = 0, 
     posMs: startMs,
     startMs,
     range: null,
+    edge: null,
     still: null,
     drop: 0,
     mpvErr: "",
@@ -197,6 +202,7 @@ export function watchClose() {
     posMs: 0,
     startMs: 0,
     range: null,
+    edge: null,
     still: null,
     drop: 0,
     mpvErr: "",
@@ -236,10 +242,12 @@ export function watchListen() {
 
 /* ---------------------------------------------------------------- ช่วงที่เลือก */
 
+/** ปิดโหมดแล้วล้างช่วง */
 export function setRangeMode(v: boolean) {
-  setWatch({ rangeMode: v, range: v ? st.range : null });
+  setWatch(v ? { rangeMode: true } : { rangeMode: false, range: null, edge: null });
 }
-export const setRange = (r: Range | null) => setWatch({ range: r });
+/** ตั้งช่วงใหม่ทั้งช่วง หรือ null ล้างทั้งช่วงและจุดที่ตั้งค้างไว้ */
+export const setRange = (r: Range | null) => setWatch({ range: r, edge: null });
 export function setVolume(v: number) {
   lsSet("watch-vol", String(v));
   setWatch({ volume: v });
@@ -269,5 +277,5 @@ if (import.meta.env.DEV)
   Object.assign(window as unknown as Record<string, unknown>, {
     __watch: () => st,
     __watchOpen: watchOpen,
-    __watchRange: (r: Range | null) => setWatch({ range: r, rangeMode: !!r }),
+    __watchRange: (r: Range | null) => setWatch({ range: r, edge: null, rangeMode: !!r }),
   });

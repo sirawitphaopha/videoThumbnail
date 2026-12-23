@@ -1,9 +1,86 @@
-/* หน้าฉาก เมนูย่อยใต้ดูหนัง (แผน docs/PLAN-2026-12-23-ระบบ-encode.md ชั้น 2.2 · มอคอัป docs/mockups/scene-page.html) · ยังไม่ขึ้นเมนู */
+/* หน้าฉาก เมนูย่อยใต้ดูหนัง (BUGS ข้อ 1112 · แผน docs/PLAN-2026-12-23-ระบบ-encode.md ชั้น 2.2 · มอคอัป docs/mockups/scene-page.html)
+   หน้านี้แก้แค่ข้อมูลฉาก ไม่แตะไฟล์หนัง · ตัวเล่นยืมจากหน้าดูหนัง ออกไปแล้วหน้านั้นอยู่เวลาเดิม */
+import { useEffect } from "react";
+import "../../styles/watch.css";
 import "../../styles/scene.css";
+import type { GrabReq } from "../../lib/grabJob";
+import { useHotkeys } from "../../lib/hotkeys";
+import { hk } from "../../lib/keymap";
+import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
+import { sceneStep } from "../../lib/sceneJob";
+import { getWatchPrefs } from "../../lib/watchPrefs";
+import SceneBar from "./SceneBar";
+import SceneEmpty from "./SceneEmpty";
+import ScenePanel from "./ScenePanel";
+import SceneStage from "./SceneStage";
+import SceneTop from "./SceneTop";
+import { useScenePage } from "./useScenePage";
 
 /** เปิดหนังเรื่องไหน ฉากไหน จากหน้าอื่น */
 export type SceneReq = { path: string; id?: string; scene?: string };
+/** ไปหน้าดูหนังที่เวลาเดียวกัน กับส่งช่วงไปแตกเฟรม */
+export type SceneGo = { onWatch: () => void; onGrab: (r: GrabReq) => void };
 
-export default function ScenePage({ req }: { req: SceneReq | null; onConsumed: () => void }) {
-  return <div className="scenepage" data-scenepage data-scene={req?.scene ?? ""} />;
+/** กดปุ่มด้วยเมาส์แล้วปล่อยโฟกัส Space จึงเล่นหรือหยุดหนัง ไม่กดปุ่มเดิมซ้ำ · ปลายฉากเก็บไว้ใช้ลูกศร
+    กดด้วยแป้นพิมพ์ detail เป็นศูนย์ โฟกัสอยู่ที่เดิม */
+const letGo = (e: React.MouseEvent) => {
+  const btn = (e.target as HTMLElement).closest<HTMLElement>("button");
+  if (e.detail && btn && !btn.hasAttribute("data-sp-edge")) btn.blur();
+};
+
+type PageProps = { req: SceneReq | null; onConsumed: () => void; go: SceneGo };
+export default function ScenePage({ req, onConsumed, go }: PageProps) {
+  const active = usePageActive(),
+    activeRef = usePageActiveRef(),
+    pg = useScenePage(active, req, onConsumed, go.onGrab),
+    { stage } = pg;
+  const jump = (dir: 1 | -1) => {
+    const n = sceneStep(pg.cuts, stage.frame, dir);
+    if (n !== null) void stage.land(n);
+  };
+  const skip = (dir: 1 | -1) => stage.seekMs(stage.w.posMs + dir * getWatchPrefs().seekSec * 1000);
+  useHotkeys(
+    pg.gone || !pg.subject
+      ? []
+      : [
+          hk("watch.play", pg.toggle),
+          hk("watch.next", () => stage.step(1)),
+          hk("watch.prev", () => stage.step(-1)),
+          hk("watch.fwd", () => skip(1)),
+          hk("watch.back", () => skip(-1)),
+          hk("watch.mark-in", () => pg.mark("in")),
+          hk("watch.mark-out", () => pg.mark("out")),
+          hk("watch.scene-next", () => jump(1)),
+          hk("watch.scene-prev", () => jump(-1)),
+        ],
+    activeRef,
+  );
+  // เข้ามาจากเมนูซ้าย โฟกัสค้างที่ปุ่มเมนู
+  useEffect(() => {
+    if (active) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-nav]")?.blur();
+  }, [active]);
+  useHotkeys([hk("scene.undo", () => void pg.set.undo())], activeRef);
+
+  if (!pg.subject && !pg.asking)
+    return (
+      <div className="scenepage" data-scenepage data-state={pg.broken ? "broken" : pg.failed ? "failed" : "empty"}>
+        <SceneEmpty pg={pg} onWatch={go.onWatch} />
+      </div>
+    );
+  return (
+    <div
+      className="scenepage"
+      onClick={letGo}
+      data-scenepage
+      data-state={pg.gone ? "gone" : pg.ready ? "ready" : "loading"}
+      data-sp-sel={pg.cur?.id}
+    >
+      <SceneTop pg={pg} onWatch={go.onWatch} />
+      <div className="sp-main">
+        <SceneStage pg={pg} />
+        <ScenePanel pg={pg} />
+      </div>
+      <SceneBar pg={pg} />
+    </div>
+  );
 }

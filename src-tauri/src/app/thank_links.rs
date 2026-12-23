@@ -19,6 +19,10 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "https://github.com/cubicibo/SUPer",
     ),
     (
+        "github.com/ImageOptim/gifski",
+        "https://github.com/ImageOptim/gifski",
+    ),
+    (
         "github.com/TheGreatMcPain/BDSup2SubPlusPlus",
         "https://github.com/TheGreatMcPain/BDSup2SubPlusPlus",
     ),
