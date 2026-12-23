@@ -6,6 +6,7 @@ import { useSceneSt, scenesOf } from "../../lib/sceneJob";
 import { forget } from "../../lib/scene/history";
 import { around, moveEdge, type Edge, type Frames } from "../../lib/scene/strip";
 import type { GrabReq } from "../../lib/grabJob";
+import { useAnimReq } from "./anim/useAnimReq";
 import { framesOf, guessCount, has, sceneNear, timesOf } from "./sceneCalc";
 import type { SceneReq } from "./ScenePage";
 import { useScenes } from "./useScenes";
@@ -26,7 +27,7 @@ export function useScenePage(
   onGrab: (r: GrabReq) => void,
 ) {
   const which = useSubject(active, req, onConsumed),
-    { subject, firstRef } = which,
+    { subject, wantRef } = which,
     set = useScenes(subject && { movie: subject.movie, path: subject.path }),
     items = set.items ?? NONE,
     gone = which.lost || (!!items.length && items.every((s) => !s.here)),
@@ -48,6 +49,7 @@ export function useScenePage(
     range = cur ? framesOf(cur) : draft,
     // เลือกหนังจากไฟล์ไม่ได้บอกเลขเรื่อง หาจากชั้นด้วยที่อยู่
     movieId = subject?.movie ?? stage.movieRec?.id ?? null,
+    making = useAnimReq(subject, movieId, stage.pause),
     cutsVer = useSceneSt().ver,
     // oxlint-disable-next-line react/exhaustive-deps -- cutsVer เปลี่ยนเมื่อหาจุดเปลี่ยนฉากแบบละเอียดเสร็จ
     cuts = useMemo(() => scenesOf(w.table).list, [w.table, cutsVer]);
@@ -95,10 +97,11 @@ export function useScenePage(
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!path) begun.current = null;
+    const want = wantRef.current?.path === path ? wantRef.current : null;
     // ตารางเฟรมยังไม่มา เลือกฉากที่สั่งมาไว้ก่อน รายละเอียดขึ้นได้เลย
-    if (path && begun.current !== path && !known && firstRef.current && items.some((s) => s.id === firstRef.current))
-      setSel(firstRef.current);
-    if (!path || !known || begun.current === path) return;
+    if (want && begun.current !== path && !known && items.some((s) => s.id === want.scene)) setSel(want.scene);
+    // เรื่องเดิมที่เปิดอยู่แล้ว สั่งฉากอื่นมาอีกก็ต้องไปฉากนั้น
+    if (!path || !known || (begun.current === path && !want)) return;
     begun.current = path;
     if (of.current !== path) {
       setTicked([]);
@@ -106,10 +109,14 @@ export function useScenePage(
       forget();
     }
     of.current = path;
-    const asked = items.find((s) => s.id === firstRef.current);
-    firstRef.current = null;
+    const asked = want && items.find((s) => s.id === want.scene);
+    if (want) wantRef.current = null;
     setDraft(null);
-    if (asked) return open(asked);
+    if (asked) {
+      open(asked);
+      if (want.anim && !gone) making.openAnim(asked);
+      return;
+    }
     const s = sceneNear(items, frame);
     setSel(s?.id ?? null);
     if (!s) return view.all();
@@ -174,6 +181,7 @@ export function useScenePage(
 
   return {
     ...which,
+    ...making,
     active,
     stage,
     set,

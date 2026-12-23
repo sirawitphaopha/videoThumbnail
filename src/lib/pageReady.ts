@@ -5,7 +5,7 @@ import type { Page } from "../components/Sidebar";
 
 const READY: Partial<Record<Page, boolean>> = {
   scene: true,
-  galleryadult: false,
+  galleryadult: true,
   encode: true,
   encshelf: true,
   encadult: true,

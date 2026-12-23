@@ -17,14 +17,14 @@ import {
 import { chromaOf, layoutOf } from "../../../lib/encode/picture";
 import { originOf } from "../../../lib/encode/presets";
 import { sameSpec } from "../../../lib/encode/same";
-import type { EncodePg } from "../useEncodePage";
+import type { PictureHost } from "../dialogHosts";
 import { useFindLook } from "./useFindLook";
 import { usePreview } from "./usePreview";
 
 /** ภาพที่เหลือหลังตัดต้องไม่เล็กกว่านี้ ตรงกับที่ venc_check ไม่ให้เริ่ม */
 export const LEAST = 16;
 
-export function usePicture(pg: EncodePg, first: PicTab) {
+export function usePicture(pg: PictureHost, first: PicTab) {
   const { target, mine } = pg,
     { spec } = target.chosen,
     many = target.items.length > 1;

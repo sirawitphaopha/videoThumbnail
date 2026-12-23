@@ -1,43 +1,58 @@
-/* ข้อมูลของหน้าคลังภาพ เรื่องบนชั้นวางที่มีหัวใจหรือภาพที่บันทึก กับรายการภาพที่บันทึกของแต่ละเรื่อง (BUGS ข้อ 202.2)
-   อ่านรายการภาพที่บันทึกทีละสามเรื่อง จำไว้ตามเรื่อง อ่านใหม่เฉพาะเรื่องที่จำนวนภาพบันทึกเปลี่ยน
-   เปิดหน้าครั้งแรกขึ้นโครงจางจนอ่านครบ · อ่านเรื่องไหนไม่สำเร็จนับไว้บอกบนจอ ไม่เงียบ */
-import { useEffect, useMemo, useState } from "react";
-import { grabApi, type Movie, type SavedOut } from "../../lib/api";
+/* ข้อมูลของคลังภาพหนึ่งคลัง หัวใจ ภาพที่บันทึก และฉากของเรื่องในคลังนั้น (BUGS ข้อ 202.2 · 1113)
+   🔴 ค่าตั้งยังไม่มา ยังไม่รู้ว่าเรื่องไหนคลังไหน ถือว่ายังไม่พร้อมและไม่คืนชิ้นไหนเลย ภาพผู้ใหญ่จึงไม่แวบในคลังปกติ */
+import { useMemo, useState } from "react";
+import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { useLibrary } from "../../lib/library";
-import { itemsOf, type GalItem } from "./galleryCalc";
+import { useSavedScenes } from "../../lib/savedScenes";
+import { useSettings } from "../../lib/settings";
+import type { GalItem } from "./galleryCalc";
+import { scenesAt, shelfOf } from "./galleryHome";
+import { shotsBehind, shotsFailed, shotsOf, shotsRead, useSavedShots } from "./savedShots";
 
-/** รายการที่จำไว้ข้ามการสลับหน้า · sig จำนวนภาพบันทึกตอนอ่าน */
-const memo = new Map<string, { sig: number; list: SavedOut[]; err: boolean }>();
-const sigOf = (m: Movie) => m.framesSaved?.length ?? 0;
+const EVERY = {};
+const NONE: never[] = [];
 
-export function useGalleryData(active: boolean) {
-  const { movies, loaded } = useLibrary();
-  const have = useMemo(() => movies.filter((m) => m.likes?.length || m.framesSaved?.length), [movies]);
-  const [, bump] = useState(0);
-  const todo = have.filter((m) => memo.get(m.path)?.sig !== sigOf(m));
-  const todoKey = todo.map((m) => `${m.path}|${sigOf(m)}`).join("\n");
-  useEffect(() => {
-    if (!active || !todo.length) return;
-    let live = true, i = 0;
-    const next = async (): Promise<void> => {
-      const m = todo[i++];
-      if (!m || !live) return;
-      const sig = sigOf(m);
-      try { memo.set(m.path, { sig, list: await grabApi.saved(m.path, m.id), err: false }); }
-      catch { memo.set(m.path, { sig, list: [], err: true }); }
-      if (live) bump((x) => x + 1);
-      return next();
-    };
-    void Promise.all([next(), next(), next()]);
-    return () => { live = false; };
-  }, [active, todoKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ready = loaded && have.every((m) => memo.has(m.path));
-  const items: GalItem[] = have.flatMap((m) => itemsOf(m, memo.get(m.path)?.list ?? []));
-  const failed = have.filter((m) => memo.get(m.path)?.err).length;
-  /** อ่านรายการของเรื่องนี้ใหม่หลังบันทึกจากหน้านี้ · รายการเดิมยังแสดงจนอ่านเสร็จ ไม่กลับไปโครงจาง */
-  const refresh = (m: Movie) => { const e = memo.get(m.path); if (e) memo.set(m.path, { ...e, sig: -1 }); bump((x) => x + 1); };
-  return { items, ready, failed, refresh };
+export function useGalleryData(active: boolean, adult: boolean) {
+  const { movies, loaded } = useLibrary(),
+    { settings } = useSettings(),
+    scenes = useSavedScenes(EVERY),
+    home = adult ? "adult" : "regular";
+  const { folders, adultFolders, javScopeOverride } = settings ?? {};
+  const rules = useMemo(
+    () => (folders ? scopeRules({ folders, adultFolders, javScopeOverride }) : null),
+    [folders, adultFolders, javScopeOverride],
+  );
+  const have = useMemo(
+    () =>
+      rules ? movies.filter((m) => (m.likes?.length || m.framesSaved?.length) && scopeOf(m, rules) === home) : NONE,
+    [movies, rules, home],
+  );
+  const shots = useSavedShots(have, active),
+    asked = !!(scenes.items || scenes.broken || scenes.failed),
+    known = loaded && !!rules && asked,
+    all = known && have.every(shotsRead);
+  // เคยอ่านครบแล้ว มีเรื่องใหม่เพิ่งกดหัวใจ ไม่กลับไปโครงจางทั้งหน้า หัวใจขึ้นก่อนภาพที่บันทึกตามมา
+  const [full, setFull] = useState(false);
+  if (all && have.length && !full) setFull(true);
+  const ready = all || (known && full && have.some(shotsRead));
+  const items = useMemo<GalItem[]>(
+    () =>
+      ready && rules
+        ? [...have.flatMap(shotsOf), ...scenesAt(home, scenes.items ?? NONE, shelfOf(movies), rules)]
+        : NONE,
+    [ready, rules, have, home, movies, scenes.items, shots], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  return {
+    items,
+    ready,
+    /** รหัสภาพนี้เป็นของเรื่องในอีกคลัง · รหัสขึ้นต้นด้วยที่อยู่ไฟล์หนัง (lib/galleryJump.ts) */
+    elsewhere: (key: string) =>
+      !!rules && movies.some((m) => key.startsWith(`${m.path}|`) && scopeOf(m, rules) !== home),
+    /** เรื่องของรหัสภาพนี้ยังอ่านไม่ถึงภาพล่าสุด อีกเดี๋ยวจึงรู้ว่ามีภาพนี้ไหม */
+    coming: (key: string) => have.some((m) => key.startsWith(`${m.path}|`) && shotsBehind(m)),
+    /** เรื่องที่อ่านรายการภาพไม่สำเร็จ */
+    failed: ready ? have.filter(shotsFailed).length : 0,
+    /** อ่านฉากที่จำไว้ไม่ได้ */
+    noScenes: !!(scenes.broken || (scenes.failed && !scenes.items)),
+  };
 }
-
-/** ช่องทางทดสอบ ล้างที่จำไว้ (ตัวตรวจ check-gallery) */
-if (import.meta.env.DEV) (window as unknown as { __galForget?: () => void }).__galForget = () => memo.clear();

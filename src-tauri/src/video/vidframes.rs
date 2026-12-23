@@ -36,6 +36,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::jobs::Jobs;
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
+use crate::video::seek::open_at;
 
 // ---------------------------------------------------------------- เก็บตารางไว้ ไม่อ่านซ้ำ
 
@@ -84,15 +85,12 @@ pub fn vid_table_stop() {
 // ---------------------------------------------------------------- ภาพตรงเฟรม
 
 /// ตัวเลือกของ ffmpeg ที่เปิดไฟล์ตรงเวลา ss แล้วเอา count เฟรมต่อกัน · ใช้ร่วมกับเทสที่อ่านค่าสีจริง
-/// -ss ก่อน -i ffmpeg กระโดดไป keyframe ก่อนหน้าแล้วถอดทิ้งจนถึง ss (เฟรมที่เวลาก่อน ss ไม่ออกมา)
+/// -ss ก่อน -i ffmpeg กระโดดไป keyframe ก่อนหน้าแล้วถอดทิ้งจนถึง ss (เฟรมที่เวลาก่อน ss ไม่ออกมา) ไฟล์ที่ไม่มีดัชนีเริ่มก่อนเอง (seek.rs)
 /// map 0:V:0 คือภาพแรกที่ไม่ใช่รูปปก (MP4 ที่มีปกใหญ่กว่าภาพหนัง ffmpeg เลือกปกเอง) · passthrough ไม่ให้เพิ่มหรือทิ้งเฟรมตามอัตราเฟรม
-pub(crate) fn seek_args(movie: &Path, ss: f64, count: u32) -> Vec<OsString> {
-    vec![
-        "-v".into(),
-        "error".into(),
-        "-nostdin".into(),
-        "-ss".into(),
-        format!("{:.6}", ss.max(0.0)).into(),
+pub(crate) fn seek_args(tools: &Path, movie: &Path, ss: f64, count: u32) -> Vec<OsString> {
+    let mut args: Vec<OsString> = vec!["-v".into(), "error".into(), "-nostdin".into()];
+    args.extend(open_at(tools, movie, ss).into_iter().map(OsString::from));
+    args.extend([
         "-i".into(),
         movie.into(),
         "-map".into(),
@@ -101,7 +99,8 @@ pub(crate) fn seek_args(movie: &Path, ss: f64, count: u32) -> Vec<OsString> {
         count.to_string().into(),
         "-fps_mode".into(),
         "passthrough".into(),
-    ]
+    ]);
+    args
 }
 
 /// แยกไฟล์ JPEG ที่ต่อกันมาจาก image2pipe ตามโครงของ JPEG (ข้ามข้อมูลภาพหลังส่วน SOS จนเจอเครื่องหมายจริง) ไม่เดาจากไบต์ FFD9
@@ -170,7 +169,7 @@ pub fn frames_jpg(
     count: u32,
     h: u32,
 ) -> Result<Vec<Vec<u8>>, String> {
-    let mut args = seek_args(movie, ss, count);
+    let mut args = seek_args(tools, movie, ss, count);
     args.extend([
         "-vf".into(),
         frames_filter(&crate::grab::hdr::color_of(tools, movie), h).into(),

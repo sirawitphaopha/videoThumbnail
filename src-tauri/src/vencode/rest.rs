@@ -25,6 +25,8 @@ pub struct Rest {
 /// เวลาที่เผื่อไว้หัวไฟล์พักของช่วงที่ตัด แพ็กเก็ตเสียงที่คร่อมต้นช่วงเริ่มก่อน 0 เล็กน้อย
 /// ไม่เผื่อแล้ว ffmpeg เลื่อนทั้งไฟล์ให้พ้นศูนย์เอง ภาพกับเสียงจะคลาดกันโดยไม่มีอะไรบอก
 const HEAD: f64 = 1.0;
+/// สั่ง ffmpeg อ่านเลยท้ายช่วงเท่านี้ แล้วตัดเองให้พอดี · แทร็กที่คัดลอกมันหยุดก่อนถึงท้ายได้เท่ากับที่เลื่อนเวลาไว้ เสียงท้ายช่วงเคยหายไปหนึ่งวินาที (BUGS ข้อ 1137)
+const SPARE: f64 = HEAD + 2.0;
 /// อ่านซับย้อนก่อนช่วงที่ตัด ซับที่ขึ้นค้างอยู่ตอนเริ่มจะได้ไม่หาย
 const SUB_LEAD: f64 = 30.0;
 
@@ -187,7 +189,7 @@ fn inputs(w: &Work, subs: bool) -> Vec<String> {
         if at > 0.0 {
             a.extend(["-ss".into(), format!("{at:.6}")]);
         }
-        a.extend(["-t".into(), format!("{long:.6}")]);
+        a.extend(["-t".into(), format!("{:.6}", long + SPARE)]);
         a.extend(src.clone());
         a
     };
@@ -197,6 +199,12 @@ fn inputs(w: &Work, subs: bool) -> Vec<String> {
         a.extend(part(lead, to - lead));
     }
     a
+}
+
+/// ตัดเสียงให้พอดีช่วง ก้อนที่คร่อมต้นหรือท้ายช่วงเก็บไว้ทั้งก้อน
+fn trim_sound([from, to]: [f64; 2]) -> String {
+    let end = HEAD + to - from;
+    format!("noise=drop='lte((pts+duration)*tb,{HEAD})+gte(pts*tb,{end:.6})'")
 }
 
 /// ตัดซับให้พอดีช่วง ขึ้นค้างก่อนเริ่มให้เริ่มที่ต้นช่วง ค้างเลยท้ายให้จบที่ท้ายช่วง นอกช่วงทิ้ง
@@ -231,10 +239,19 @@ fn prepare_args(w: &Work, list: &[Want], out: &Path) -> Vec<String> {
         a.extend(tag_args(x.kind, *n, &x.tag, &x.tag.title, x.tag.default));
         *n += 1;
     }
-    if let Some(cut) = w.video.cut.filter(|_| has_subs) {
-        a.extend(["-bsf:s".into(), trim_subs(cut)]);
+    if let Some(cut) = w.video.cut {
+        if audio > 0 {
+            a.extend(["-bsf:a".into(), trim_sound(cut)]);
+        }
+        if subs > 0 {
+            a.extend(["-bsf:s".into(), trim_subs(cut)]);
+        }
     }
     a.extend(words("-f matroska"));
     a.push(out.to_string_lossy().to_string());
     a
 }
+
+#[cfg(test)]
+#[path = "rest_tests.rs"]
+mod tests;

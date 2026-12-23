@@ -142,6 +142,20 @@ pub fn dev_clear_parked(lib: State<'_, Arc<LibraryStore>>) -> Result<(), String>
     lib.save()
 }
 
+/// ล้างเฉพาะของหนังเทสที่ที่อยู่ขึ้นต้นด้วย under มีเฉพาะตอนทดสอบ ใช้ตอนคลังจริงเปิดอยู่ (BUGS ข้อ 1136)
+/// คนละชื่อกับตัวล้างทั้งหมด โปรแกรมรุ่นก่อนไม่รู้จักจะบอกว่าไม่มีคำสั่ง ไม่ใช่ล้างของจริงไปด้วย
+#[cfg(debug_assertions)]
+#[tauri::command]
+pub fn dev_forget_parked(lib: State<'_, Arc<LibraryStore>>, under: &str) -> Result<(), String> {
+    if !under.contains("test-media") {
+        return Err("ล้างได้เฉพาะโฟลเดอร์ไฟล์เทส".into());
+    }
+    lib.parked
+        .lock_strict()?
+        .retain(|p| !p.path.starts_with(under));
+    lib.save()
+}
+
 /// ให้คะแนนดาว 0 ถึง 5 · 0 = ล้างคะแนน
 #[tauri::command]
 pub fn set_rating(

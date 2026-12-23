@@ -43,7 +43,7 @@ fn seek_of(t: &VidTable, n: usize) -> f64 {
 
 /// ค่าความสว่างกลางกล่องของแต่ละภาพ (หนังทดสอบกล่องกลางสว่างเท่า เลขเฟรม × 8 หาร 256 เหลือเศษ)
 fn box_lumas(movie: &Path, ss: f64, count: u32) -> Vec<u8> {
-    let mut args = seek_args(movie, ss, count);
+    let mut args = seek_args(&tools(), movie, ss, count);
     args.extend([
         "-f".into(),
         "rawvideo".into(),

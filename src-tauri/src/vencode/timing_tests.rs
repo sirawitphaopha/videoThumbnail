@@ -102,10 +102,7 @@ fn a_time_finds_its_frame() {
         (-5.0, 0),
     ] {
         assert_eq!(frame_at(secs, 24.0), frame, "{secs}");
-        let [_, start, ..] = cut_args([secs, secs + 1.0], secs, 24.0);
-        let first = (start.parse::<f64>().unwrap() * 24.0 - 1e-3)
-            .ceil()
-            .max(0.0) as u64;
+        let first = (cut_start(secs, 24.0) * 24.0 - 1e-3).ceil().max(0.0) as u64;
         assert_eq!(first, frame, "จุดตัดที่ {secs}");
     }
 }

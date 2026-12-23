@@ -1,0 +1,10 @@
+{
+  "seconds": { "usual": 10, "most": 60 },
+  "width": { "usual": 640, "least": 16 },
+  "speed": { "least": 0.25, "most": 4 },
+  "kinds": {
+    "gif": { "side": 65535, "fps": 50, "colors": 256 },
+    "webp": { "side": 16383, "fps": 100, "colors": 0 },
+    "avif": { "side": 65536, "fps": 120, "colors": 0 }
+  }
+}

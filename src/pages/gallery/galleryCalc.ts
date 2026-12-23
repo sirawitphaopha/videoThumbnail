@@ -1,62 +1,157 @@
-/* คำนวณของหน้าคลังภาพ (BUGS ข้อ 191 · 202.2 · มอคอัป docs/mockups/gallery-pick.html)
-   รวมเฟรมที่กดหัวใจกับเฟรมที่บันทึกแล้วของทุกเรื่องบนชั้นวาง กรอง ค้นชื่อเรื่อง เรียง แบ่งกลุ่มตามเรื่องหรือตามวันที่เก็บ
+/* คำนวณของหน้าคลังภาพ (BUGS ข้อ 191 · 202.2 · มอคอัป docs/mockups/gallery-pick.html · สองคลังกับฉาก BUGS ข้อ 1113)
+   รวมหัวใจ ภาพที่บันทึก ภาพเคลื่อนไหว และฉากที่จำไว้ กรอง ค้นชื่อเรื่อง เรียง แบ่งกลุ่มตามเรื่องหรือตามวันที่เก็บ
    ฟังก์ชันล้วน ไม่แตะหน้าจอ */
-import type { Movie, SavedOut } from "../../lib/api";
-import { likeItems } from "../framegrab/LikesTab";
+import type { Movie, SavedOut, SavedScene } from "../../lib/api";
 import { searchByName } from "../../lib/thaiSearch";
+import { likeItems } from "../framegrab/LikesTab";
 
-/** ภาพหนึ่งภาพในคลัง · ms เวลาในหนัง (-1 = ภาพที่บันทึกโดยไม่ได้กดหัวใจ รู้แค่เลขเฟรม) · at เวลาที่เก็บ (มิลลิวินาทีนับจาก 1970) ไม่มี = เก็บก่อนโปรแกรมจดวันที่ */
-export type GalItem = { key: string; m: Movie; n: number; ms: number; liked: boolean; saved: SavedOut | null; at: number | null };
+export type GalKind = "still" | "anim" | "scene";
+/** เรื่องของชิ้นนี้ · ฉากของไฟล์ที่ไม่อยู่บนชั้นมีแค่ชื่อกับที่อยู่ */
+export type GalMovie = Pick<Movie, "path" | "name"> & Partial<Pick<Movie, "id" | "missing" | "thumb">>;
+/** at เวลาที่เก็บ มิลลิวินาทีนับจาก 1970 ไม่มี = เก็บก่อนโปรแกรมจดวันที่ */
+type Common = { key: string; liked: boolean; at: number | null };
+/** ภาพนิ่งหรือภาพเคลื่อนไหว · ms เวลาในหนัง -1 คือรู้แค่เลขเฟรม */
+export type GalShot = Common & {
+  kind: "still" | "anim";
+  m: Movie;
+  n: number;
+  ms: number;
+  saved: SavedOut | null;
+};
+export type GalScene = Common & { kind: "scene"; m: GalMovie; scene: SavedScene };
+export type GalItem = GalShot | GalScene;
+
 export type GalFilter = "all" | "like" | "saved";
 export type GalSort = "new" | "old" | "time";
 export type GalLayout = "stack" | "side" | "date";
-export type GalGroup = { key: string; title: string; m: Movie | null; items: GalItem[] };
+export type GalGroup = { key: string; title: string; m: GalMovie | null; items: GalItem[] };
 
-/** เวลาที่เก็บ ถ้าฝั่งโปรแกรมส่งมา (รอ Rust จดวันที่ BUGS ข้อ 202.5) */
-const atOf = (x: unknown): number | null => { const v = (x as { at?: unknown } | null)?.at; return typeof v === "number" && v > 0 ? v : null; };
+const n2 = (v: number) => v.toLocaleString("en-US");
+const atOf = (x: { at?: number } | null | undefined): number | null => (x?.at && x.at > 0 ? x.at : null);
+const latest = (...ats: (number | null)[]) => Math.max(0, ...ats.map((v) => v ?? 0)) || null;
 
-/** ภาพทั้งหมดของเรื่องเดียว · ภาพที่บันทึกพร้อมซับกับไม่มีซับของเฟรมเดียวกันนับเป็นภาพเดียว (แบบแท็บเฟรมที่ชอบ) */
-export function itemsOf(m: Movie, saved: SavedOut[]): GalItem[] {
+/** ภาพทั้งหมดของเรื่องเดียว ภาพนิ่งก่อนแล้วภาพเคลื่อนไหว · ภาพนิ่งที่บันทึกพร้อมซับกับไม่มีซับของเฟรมเดียวกันนับเป็นภาพเดียว (แบบแท็บเฟรมที่ชอบ) */
+export function itemsOf(m: Movie, saved: SavedOut[]): GalShot[] {
   const likeAt = new Map((m.likes ?? []).map((l) => [l.n, atOf(l)]));
-  return likeItems(m, saved).map((it) => {
-    const ats = [likeAt.get(it.n) ?? null, atOf(it.saved)].filter((v): v is number => v !== null);
-    return { key: `${m.path}|${it.n}`, m, n: it.n, ms: it.ms, liked: it.liked, saved: it.saved, at: ats.length ? Math.max(...ats) : null };
+  const stills = likeItems(
+    m,
+    saved.filter((s) => !s.kind),
+  ).map(({ n, ms, liked, saved: file }): GalShot => ({
+    key: `${m.path}|${n}`,
+    kind: "still",
+    m,
+    n,
+    ms,
+    liked,
+    saved: file,
+    at: latest(likeAt.get(n) ?? null, atOf(file)),
+  }));
+  const anims = saved
+    .filter((s) => s.kind)
+    .map((s): GalShot => ({
+      key: `${m.path}|${s.n}|${s.path}`,
+      kind: "anim",
+      m,
+      n: s.n,
+      ms: -1,
+      liked: false,
+      saved: s,
+      at: atOf(s),
+    }));
+  return [...stills, ...anims];
+}
+
+/** ฉากที่ตัดเป็นไฟล์แล้ว · ช่อง files มาพร้อมชั้น 2.5 (ข้อตกลง 2.5 หัวข้อ 3) */
+export const isCut = (s: SavedScene & { files?: unknown[] }) => !!s.files?.length;
+
+/** ไฟล์หนังหาไม่เจอ */
+export const isGone = (it: GalItem) => !!it.m.missing || (it.kind === "scene" && !it.scene.here);
+
+export function passFilter(it: GalItem, f: GalFilter): boolean {
+  if (f === "all") return true;
+  if (f === "like") return it.liked;
+  return it.kind === "scene" ? isCut(it.scene) : !!it.saved?.exists;
+}
+
+export type KindCounts = Record<GalKind | "all", number>;
+export function kindCounts(items: GalItem[]): KindCounts {
+  const c: KindCounts = { all: items.length, still: 0, anim: 0, scene: 0 };
+  for (const it of items) c[it.kind]++;
+  return c;
+}
+
+/** คำของฉาก แท็กกับท่า */
+const wordsOf = (it: GalItem) => (it.kind === "scene" ? [...it.scene.tags, ...it.scene.poses] : []);
+/** ฉากที่มีครบทุกแท็กที่เลือก */
+const passTags = (it: GalItem, tags: string[]) => {
+  if (!tags.length) return true;
+  const words = wordsOf(it);
+  return tags.every((t) => words.includes(t));
+};
+export type TagCount = { tag: string; n: number };
+/** แท็กทุกคำของคลัง ใช้มากขึ้นก่อน ลำดับไม่เปลี่ยนตามที่เลือก · n เลือกเพิ่มแล้วเหลือกี่ฉาก */
+function tagCounts(all: GalItem[], shown: GalItem[], picked: string[]): TagCount[] {
+  const used = new Map<string, number>(),
+    left = new Map<string, number>();
+  for (const it of all) for (const t of new Set(wordsOf(it))) used.set(t, (used.get(t) ?? 0) + 1);
+  for (const it of shown)
+    if (passTags(it, picked)) for (const t of new Set(wordsOf(it))) left.set(t, (left.get(t) ?? 0) + 1);
+  return [...used]
+    .sort((a, b) => b[1] - a[1] || TH.compare(a[0], b[0]))
+    .map(([tag]) => ({ tag, n: left.get(tag) ?? 0 }));
+}
+
+const TH = new Intl.Collator("th");
+/** มีชิ้นไหนจดวันที่ไว้บ้าง · ไม่มีเลย = เรียงล่าสุดหรือเก่าสุดไม่ได้ */
+export const hasDates = (items: GalItem[]) => items.some((x) => x.at !== null);
+
+const frameOf = (it: GalItem) => (it.kind === "scene" ? it.scene.frames[0] : it.n);
+/** เรียงภาพ · ไม่มีวันที่ตกไปท้าย แล้วเรียงตามเวลาในหนัง */
+export function sortItems(items: GalItem[], s: GalSort): GalItem[] {
+  const byTime = (a: GalItem, b: GalItem) => frameOf(a) - frameOf(b);
+  if (s === "time") return [...items].sort(byTime);
+  const dir = s === "new" ? -1 : 1;
+  return [...items].sort((a, b) => {
+    if ((a.at === null) !== (b.at === null)) return a.at === null ? 1 : -1;
+    return ((a.at ?? 0) - (b.at ?? 0)) * dir || byTime(a, b);
   });
 }
 
-export const passFilter = (it: GalItem, f: GalFilter) => f === "all" || (f === "like" ? it.liked : !!it.saved?.exists);
-
-/** มีภาพไหนจดวันที่ไว้บ้าง · ไม่มีเลย = เรียงล่าสุดหรือเก่าสุดไม่ได้ */
-export const hasDates = (items: GalItem[]) => items.some((x) => x.at !== null);
-
-/** เรียงภาพ · ไม่มีวันที่ตกไปท้าย แล้วเรียงตามเวลาในหนัง */
-export function sortItems(items: GalItem[], s: GalSort): GalItem[] {
-  const byTime = (a: GalItem, b: GalItem) => a.n - b.n;
-  if (s === "time") return [...items].sort(byTime);
-  const dir = s === "new" ? -1 : 1;
-  return [...items].sort((a, b) => (a.at === null) !== (b.at === null) ? (a.at === null ? 1 : -1) : a.at !== null && b.at !== null && a.at !== b.at ? (a.at - b.at) * dir : byTime(a, b));
+/** บรรทัดใต้ชื่อเรื่อง · ภาพเคลื่อนไหวเป็นไฟล์ที่บันทึกแล้ว นับรวมในบันทึกแล้ว และกดหัวใจไม่ได้ */
+export function countText(items: GalItem[]): string {
+  const { still, anim, scene } = kindCounts(items),
+    of = (f: GalFilter) => n2(items.filter((x) => passFilter(x, f)).length);
+  return [still && `หัวใจ ${of("like")}`, still + anim && `บันทึกแล้ว ${of("saved")}`, scene && `ฉาก ${n2(scene)}`]
+    .filter(Boolean)
+    .join(" ");
 }
-
-/** นับหัวใจกับบันทึกแล้ว ใช้ในบรรทัดใต้ชื่อเรื่อง */
-export function counts(items: GalItem[]) {
-  return { like: items.filter((x) => x.liked).length, saved: items.filter((x) => x.saved?.exists).length };
+/** จำนวนทั้งกลุ่ม ฉากไม่ใช่ภาพ จึงนับแยก */
+export function sizeText(items: GalItem[]): string {
+  const { scene, all } = kindCounts(items);
+  if (!scene) return `${n2(all)} ภาพ`;
+  return scene === all ? `${n2(scene)} ฉาก` : `${n2(all - scene)} ภาพ ${n2(scene)} ฉาก`;
 }
-export const countText = (items: GalItem[]) => { const c = counts(items); return `หัวใจ ${c.like.toLocaleString("en-US")} บันทึกแล้ว ${c.saved.toLocaleString("en-US")}`; };
 
 /** กลุ่มตามเรื่อง · เรื่องที่มีภาพเก็บล่าสุดขึ้นก่อน ไม่มีวันที่เรียงตามชื่อ */
 export function byMovie(items: GalItem[], s: GalSort): GalGroup[] {
-  const map = new Map<string, GalItem[]>();
-  for (const it of items) { const l = map.get(it.m.path); if (l) l.push(it); else map.set(it.m.path, [it]); }
-  const last = (l: GalItem[]) => Math.max(0, ...l.map((x) => x.at ?? 0));
+  const map = new Map<string, { m: GalMovie; items: GalItem[]; last: number }>();
+  for (const it of items) {
+    const g = map.get(it.m.path) ?? { m: it.m, items: [], last: 0 };
+    g.items.push(it);
+    g.last = Math.max(g.last, it.at ?? 0);
+    map.set(it.m.path, g);
+  }
+  const dir = s === "time" ? 0 : s === "old" ? -1 : 1;
   return [...map.values()]
-    .sort((a, b) => (s === "time" ? 0 : (last(b) - last(a)) * (s === "old" ? -1 : 1)) || a[0].m.name.localeCompare(b[0].m.name, "th"))
-    .map((l) => ({ key: l[0].m.path, title: l[0].m.name, m: l[0].m, items: sortItems(l, s) }));
+    .sort((a, b) => (b.last - a.last) * dir || TH.compare(a.m.name, b.m.name))
+    .map((g) => ({ key: g.m.path, title: g.m.name, m: g.m, items: sortItems(g.items, s) }));
 }
 
 const TH_MONTH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 /** ชื่อกลุ่มวันที่ วันนี้ เมื่อวาน หรือ 28 พ.ย. 2569 */
 export function dayLabel(at: number, now = Date.now()) {
-  const d = new Date(at), t = new Date(now);
+  const d = new Date(at),
+    t = new Date(now);
   const day = (x: Date) => Math.floor((x.getTime() - x.getTimezoneOffset() * 60_000) / 86_400_000);
   const diff = day(t) - day(d);
   if (diff === 0) return "วันนี้";
@@ -68,20 +163,73 @@ export const NO_DATE = "ภาพที่เก็บก่อนโปรแ�
 
 /** กลุ่มตามวันที่เก็บ ไม่แยกเรื่อง · ภาพที่ไม่มีวันที่รวมกลุ่มท้าย เรียงตามชื่อเรื่องแล้วเวลาในหนัง */
 export function byDate(items: GalItem[], s: GalSort, now = Date.now()): GalGroup[] {
-  const dated = sortItems(items.filter((x) => x.at !== null), s === "old" ? "old" : "new");
+  const dated = sortItems(
+    items.filter((x) => x.at !== null),
+    s === "old" ? "old" : "new",
+  );
   const groups: GalGroup[] = [];
   for (const it of dated) {
-    const title = dayLabel(it.at as number, now);
-    const g = groups[groups.length - 1];
-    if (g && g.title === title) g.items.push(it); else groups.push({ key: title, title, m: null, items: [it] });
+    const title = dayLabel(it.at as number, now),
+      g = groups.at(-1);
+    if (g?.title === title) g.items.push(it);
+    else groups.push({ key: title, title, m: null, items: [it] });
   }
-  const rest = items.filter((x) => x.at === null).sort((a, b) => a.m.name.localeCompare(b.m.name, "th") || a.n - b.n);
+  const rest = items
+    .filter((x) => x.at === null)
+    .sort((a, b) => TH.compare(a.m.name, b.m.name) || frameOf(a) - frameOf(b));
   if (rest.length) groups.push({ key: NO_DATE, title: NO_DATE, m: null, items: rest });
   return groups;
 }
 
-/** ค้นชื่อเรื่อง · คืนภาพที่ผ่าน กับคำที่ใช้ค้นจริงตอนแปลงแป้น */
-export function searchItems(items: GalItem[], q: string) {
-  const r = searchByName(items, q, (x) => x.m.name);
-  return { items: r.items, swapLabel: r.swapped ? r.used : "" };
+/** ค้นชื่อเรื่อง · คืนภาพที่ผ่าน กับคำที่ใช้ค้นจริงตอนแปลงแป้น · ค้นเรื่องละครั้ง เรื่องหนึ่งมีได้หลายร้อยภาพ */
+export function searchItems(items: GalItem[], q: string): { items: GalItem[]; swapLabel: string } {
+  if (!q.trim()) return { items, swapLabel: "" };
+  const names = new Map(items.map((x) => [x.m.path, x.m.name])),
+    r = searchByName([...names], q, ([, name]) => name),
+    hit = new Set(r.items.map(([path]) => path));
+  return { items: items.filter((x) => hit.has(x.m.path)), swapLabel: r.swapped ? r.used : "" };
+}
+
+export type KindPick = GalKind | "all";
+/** ตัวกรองที่เลือกอยู่ */
+export type Picks = { filter: GalFilter; kind: KindPick; tags: string[]; q: string };
+/** ของที่ผ่านตัวกรองทั้งหมด กับจำนวนบนปุ่ม · จำนวนบนปุ่มชนิดนับหลังหัวใจกับคำค้น กดปุ่มไหนได้เท่าที่ปุ่มนั้นบอก */
+export function pickItems(all: GalItem[], { filter, kind, tags, q }: Picks, order: GalSort) {
+  const { items, swapLabel } = searchItems(
+      all.filter((x) => passFilter(x, filter)),
+      q,
+    ),
+    shown = items.filter((x) => (kind === "all" || x.kind === kind) && passTags(x, tags));
+  return {
+    swapLabel,
+    shown,
+    counts: kindCounts(items),
+    words: tagCounts(all, items, tags),
+    movies: byMovie(shown, order),
+  };
+}
+
+/** กลุ่มที่แสดงในแบบหน้านี้ · pick เรื่องเดียวที่เลือกอยู่ในแบบรายชื่อ
+    sel null ยังไม่เคยเลือก ใช้เรื่องแรก · ว่างคือทุกเรื่อง · เรื่องที่เลือกหลุดจากผลค้นใช้ทุกเรื่อง
+    list ทุกชิ้นตามลำดับบนจอ ลูกศรในตัวดูเต็มจอเดินตามนี้ · sub จำนวนข้างชื่อหน้า */
+export function groupsOf(shown: GalItem[], movies: GalGroup[], layout: GalLayout, order: GalSort, sel: string | null) {
+  const key = sel ?? movies[0]?.key,
+    pick = (layout === "side" && movies.find((g) => g.key === key)) || null,
+    groups = layout === "date" ? byDate(shown, order) : pick ? [pick] : movies;
+  return {
+    groups,
+    pick,
+    list: groups.flatMap((g) => g.items),
+    sub: pick ? countText(pick.items) : `${n2(movies.length)} เรื่อง ${sizeText(shown)}`,
+  };
+}
+
+/** หนึ่งแถวบนจอ · tall มีชิ้นที่ป้ายสองบรรทัด แถวจึงสูงกว่า */
+export type GalLine = { items: GalItem[]; tall: boolean };
+/** แบ่งเป็นแถวตามจำนวนช่องที่จอวางได้ */
+export function linesOf(items: GalItem[], per: number): GalLine[] {
+  return Array.from({ length: Math.ceil(items.length / per) }, (_, i) => {
+    const row = items.slice(i * per, (i + 1) * per);
+    return { items: row, tall: row.some((x) => x.kind !== "still") };
+  });
 }

@@ -9,6 +9,7 @@ import { hk } from "../../lib/keymap";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { sceneStep } from "../../lib/sceneJob";
 import { getWatchPrefs } from "../../lib/watchPrefs";
+import AnimWindow from "./anim/AnimWindow";
 import SceneBar from "./SceneBar";
 import SceneEmpty from "./SceneEmpty";
 import ScenePanel from "./ScenePanel";
@@ -17,9 +18,10 @@ import SceneTop from "./SceneTop";
 import { useScenePage } from "./useScenePage";
 
 /** เปิดหนังเรื่องไหน ฉากไหน จากหน้าอื่น */
-export type SceneReq = { path: string; id?: string; scene?: string };
+/** scene เลือกฉากนี้ให้เลย · anim เปิดหน้าต่างทำภาพเคลื่อนไหวของฉากนั้นต่อ */
+export type SceneReq = { path: string; id?: string; scene?: string; anim?: boolean };
 /** ไปหน้าดูหนังที่เวลาเดียวกัน กับส่งช่วงไปแตกเฟรม */
-export type SceneGo = { onWatch: () => void; onGrab: (r: GrabReq) => void };
+export type SceneGo = { onWatch: () => void; onGrab: (r: GrabReq) => void; onGallery: () => void };
 
 /** กดปุ่มด้วยเมาส์แล้วปล่อยโฟกัส Space จึงเล่นหรือหยุดหนัง ไม่กดปุ่มเดิมซ้ำ · ปลายฉากเก็บไว้ใช้ลูกศร
     กดด้วยแป้นพิมพ์ detail เป็นศูนย์ โฟกัสอยู่ที่เดิม */
@@ -67,6 +69,11 @@ export default function ScenePage({ req, onConsumed, go }: PageProps) {
         <SceneEmpty pg={pg} onWatch={go.onWatch} />
       </div>
     );
+  /** หน้านี้แค่ซ่อนตอนไปหน้าอื่น หน้าต่างที่เสร็จงานแล้วต้องปิดก่อน ไม่งั้นกลับมาเจอของเดิมค้าง (BUGS ข้อ 1140) */
+  const leave = (close: () => void, to: () => void) => () => {
+    close();
+    to();
+  };
   return (
     <div
       className="scenepage"
@@ -81,6 +88,7 @@ export default function ScenePage({ req, onConsumed, go }: PageProps) {
         <ScenePanel pg={pg} />
       </div>
       <SceneBar pg={pg} />
+      {pg.anim && <AnimWindow req={pg.anim} onClose={pg.closeAnim} onGallery={leave(pg.closeAnim, go.onGallery)} />}
     </div>
   );
 }

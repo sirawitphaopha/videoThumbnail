@@ -8,7 +8,7 @@
 
 use std::io::Read;
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -16,24 +16,25 @@ use tauri::AppHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
 use crate::app::tools::tools_dir;
+use crate::video::seek::{opening, runway};
 
 /// รุ่นของการเล่น · เล่นใหม่หรือหยุดแล้วเพิ่มเลข ตัวที่รุ่นไม่ตรงปิดเอง
 static GEN: AtomicU64 = AtomicU64::new(0);
 
 /// คำสั่ง ffmpeg อ่านภาพต่อเนื่องจากเวลา ss (คิดแบบ seekOf ของหน้าจอ เฟรมแรกที่ได้คือเฟรมที่ขอ) สูง h จุด ทุกเฟรมตามไฟล์ (passthrough)
-pub fn play_args(movie: &str, ss: f64, h: u32) -> Vec<String> {
+pub fn play_args(tools: &Path, movie: &str, ss: f64, h: u32) -> Vec<String> {
     let h = (h.clamp(90, 1080) / 2) * 2;
     let s = |x: &str| x.to_string();
-    vec![
-        s("-v"),
-        s("error"),
-        s("-nostdin"),
-        s("-ss"),
-        format!("{:.6}", ss.max(0.0)),
+    let (ss, film) = (ss.max(0.0), Path::new(movie));
+    let back = runway(tools, film, ss);
+    let mut args = vec![s("-v"), s("error"), s("-nostdin")];
+    args.extend(opening(ss, back));
+    args.extend([
         s("-readrate"),
         s("1"),
         s("-readrate_initial_burst"),
-        s("2"),
+        // ส่วนที่เริ่มอ่านก่อนไม่ได้ขึ้นจอ ต้องผ่านไปทันทีไม่รอตามเวลาจริง
+        format!("{:.0}", 2.0 + back.ceil()),
         s("-i"),
         s(movie),
         s("-map"),
@@ -52,7 +53,8 @@ pub fn play_args(movie: &str, ss: f64, h: u32) -> Vec<String> {
         s("-q:v"),
         s("5"),
         s("pipe:1"),
-    ]
+    ]);
+    args
 }
 
 /// ภาพ JPEG ที่ครบแล้วในก้อนที่อ่านมา · คืนรายการภาพกับจำนวนไบต์ที่ใช้ไป (ที่เหลือคือภาพที่ยังมาไม่ครบ)
@@ -80,12 +82,13 @@ pub async fn vid_play(
             return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string());
         }
         // เล่นภาพทันที คืนความสำคัญปกติ ไม่ให้ภาพสะดุดตอนเครื่องมีงานอื่น (BUGS ข้อ 196.2)
-        let mut child = crate::app::tools::tool_command(&tools, "ffmpeg", play_args(&movie, ss, h))
-            .creation_flags(crate::app::tools::CREATE_NO_WINDOW)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
+        let mut child =
+            crate::app::tools::tool_command(&tools, "ffmpeg", play_args(&tools, &movie, ss, h))
+                .creation_flags(crate::app::tools::CREATE_NO_WINDOW)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
         let mut stdout = child.stdout.take().ok_or("อ่านภาพจาก ffmpeg ไม่ได้")?;
         let mut chunk = vec![0u8; 256 * 1024];

@@ -1,5 +1,6 @@
 //! Medikammer (ชื่อเดิม ชั้นหนัง) · ฝั่งทำงานหนักของโปรแกรม
 
+mod anim;
 mod app;
 mod audio;
 mod commands;
@@ -56,6 +57,7 @@ pub fn run() {
         cover::poster::dev_fake_free,
         app::library::dev_set_check,
         app::library::cmds::dev_clear_parked,
+        app::library::cmds::dev_forget_parked,
         audio::audiograph::graph_dev_forget,
     ));
     #[cfg(not(debug_assertions))]

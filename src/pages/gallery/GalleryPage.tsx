@@ -1,235 +1,173 @@
-/* หน้าคลังภาพ รวมเฟรมที่กดหัวใจกับเฟรมที่บันทึกของทุกเรื่องบนชั้นวาง (BUGS ข้อ 191 · 202.2 · มอคอัป docs/mockups/gallery-pick.html)
-   พี่กันเคาะ 1 ธ.ค. 2569 ทำทั้งสามแบบ สลับแบบได้ในหน้า เปิดมาเป็นแบบรายชื่อเรื่องด้านซ้าย จำแบบที่เลือกไว้ในเครื่อง
+/* หน้าคลังภาพ รวมหัวใจ ภาพที่บันทึก ภาพเคลื่อนไหว และฉากของทุกเรื่อง (BUGS ข้อ 191 · 202.2 · มอคอัป docs/mockups/gallery-pick.html)
+   เปิดสองเมนู หนังปกติกับผู้ใหญ่ โค้ดชุดเดียว ต่างกันแค่คลังที่กรองไว้ (BUGS ข้อ 1113)
    แบบรายชื่อเรื่อง เลือกเรื่องทางซ้าย ภาพของเรื่องนั้นทางขวา · แบบแยกตามเรื่อง ภาพทุกเรื่องเรียงต่อกันลงมา · แบบตามวันที่เก็บ รวมทุกภาพแบ่งกลุ่มตามวันที่
-   กดภาพดูเต็มจอ · คลิกขวาบันทึก คัดลอก ส่งไปเป็นปก ไปดูหนังตรงเฟรมนั้น */
-import type { CoverImage } from "../poster/PosterPage";
-import { useEffect, useMemo, useState } from "react";
+   ชี้ภาพเคลื่อนไหวหรือฉากแล้วเล่นในช่อง กดดูเต็มจอ คลิกขวาบันทึก คัดลอก ส่งไปเป็นปก ไปดูหนังตรงเฟรมนั้น */
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
-import GalInfoDialog from "./GalInfoDialog";
-import { galleryMenuGroups, galMenuSub } from "./galleryMenu";
+import { IcGallery } from "../../components/icons";
+import type { Page } from "../../components/Sidebar";
 import { takeGalleryJump, useGalleryJump } from "../../lib/galleryJump";
 import { usePageActive } from "../../lib/pageActive";
-import type { GrabReq } from "../../lib/grabJob";
-import { useGalleryData } from "./useGalleryData";
-import { useGalleryActs } from "./useGalleryActs";
-import { thumbOf } from "./galleryThumbs";
-import { fileFacts } from "./galleryInfo";
-import GalViewer, { type GalBig, type GalMenu } from "./GalViewer";
-import { useGalFlash } from "./useGalFlash";
-import { GalGrid, GalHead, GalList, GalSection, GalSkel, type CellEv } from "./GalleryParts";
-import {
-  byDate,
-  byMovie,
-  countText,
-  hasDates,
-  passFilter,
-  searchItems,
-  type GalFilter,
-  type GalItem,
-  type GalLayout,
-  type GalSort,
-} from "./galleryCalc";
 import "../../styles/gallery.css";
+import "../../styles/gallery-rows.css";
+import type { CellEv } from "./GalCell";
+import type { GalItem } from "./galleryCalc";
+import { fileFacts } from "./galleryInfo";
+import { galleryMenuGroups, galMenuSub } from "./galleryMenu";
+import { GalHead, GalList, GalListSkel, GalSkel } from "./GalleryParts";
+import { useHoverPlay } from "./galleryPlay";
+import { thumbOf } from "./galleryThumbs";
+import GalInfoDialog from "./GalInfoDialog";
+import GalKinds from "./GalKinds";
+import GalRows from "./GalRows";
+import GalViewer, { type GalBig, type GalMenu } from "./GalViewer";
+import { rereadShots } from "./savedShots";
+import { useGalleryActs, type GalleryGo } from "./useGalleryActs";
+import { useGalleryData } from "./useGalleryData";
+import { useGalleryView } from "./useGalleryView";
 
-const LAYOUT_KEY = "ms.galLayout";
-const readLayout = (): GalLayout => {
-  try {
-    const v = localStorage.getItem(LAYOUT_KEY);
-    return v === "stack" || v === "date" ? v : "side";
-  } catch {
-    return "side";
-  }
-};
-const n2 = (v: number) => v.toLocaleString("en-US");
-
-export default function GalleryPage(p: {
-  onWatch: (movie: string, id: string | null, ms: number) => void;
-  onGrab: (r: GrabReq) => void;
-  onCover: (movie: string, image: CoverImage) => void;
-}) {
-  const active = usePageActive();
-  const data = useGalleryData(active);
-  const acts = useGalleryActs({ ...p, refresh: data.refresh });
-  const [layout, setLayoutRaw] = useState<GalLayout>(readLayout);
-  const setLayout = (v: GalLayout) => {
-    setLayoutRaw(v);
-    try {
-      localStorage.setItem(LAYOUT_KEY, v);
-    } catch {
-      /* จำไม่ได้ ใช้ถึงปิดโปรแกรม */
-    }
-  };
-  const [filter, setFilter] = useState<GalFilter>("all");
-  const [q, setQ] = useState("");
-  const [sort, setSort] = useState<GalSort>("new");
-  const [sel, setSel] = useState<string | null>(null);
-  const [menu, setMenu] = useState<GalMenu | null>(null);
-  /** หน้าต่างรายละเอียดภาพ (BUGS ข้อ 203.47) */
-  const [info, setInfo] = useState<GalItem | null>(null);
-  const [big, setBig] = useState<GalBig | null>(null);
-
-  const sortWhy = hasDates(data.items) ? undefined : "โปรแกรมยังไม่ได้จดวันที่ของภาพที่เก็บไว้ จึงเรียงได้ตามเวลาในหนังอย่างเดียว";
-  const eff: GalSort = sortWhy ? "time" : sort;
-  const found = useMemo(
-    () =>
-      searchItems(
-        data.items.filter((x) => passFilter(x, filter)),
-        q,
-      ),
-    [data.items, filter, q],
-  );
-  const movies = useMemo(() => byMovie(found.items, eff), [found.items, eff]);
-  // เรื่องที่เลือกในแบบรายชื่อ · ยังไม่เลือกใช้เรื่องแรก · เรื่องที่เลือกหลุดจากผลค้นใช้ทุกเรื่อง
-  const selKey = sel ?? movies[0]?.key ?? "";
-  const pick = selKey ? (movies.find((g) => g.key === selKey) ?? null) : null;
-  const groups = layout === "date" ? byDate(found.items, eff) : layout === "stack" ? movies : pick ? [pick] : movies;
-  const shown = groups.flatMap((g) => g.items);
-  const nMovies = new Set(found.items.map((x) => x.m.path)).size;
-  const title = !data.ready ? "คลังภาพ" : layout === "side" ? (pick ? pick.title : "ทุกเรื่อง") : "คลังภาพ";
-  // ระหว่างอ่านรายการ ตัวนับเป็นโครงจาง ไม่ขึ้นเลขที่ยังไม่ครบ
-  const sub = !data.ready
-    ? ""
-    : layout === "side" && pick
-      ? countText(pick.items)
-      : `${n2(nMovies)} เรื่อง ${n2(found.items.length)} ภาพ`;
-
-  // เปิดดูเต็มจอ ขึ้นภาพย่อก่อน ได้ภาพเต็มแล้วสลับ · หาภาพด้วยรหัส key ไม่ใช่เทียบชิ้นเดียวกัน รายการคำนวณใหม่ระหว่างเมนูเปิดแล้วภาพที่เมนูจำไว้เป็นชิ้นเก่า หาไม่เจอ ตัวดูรูปไม่เปิด (BUGS ข้อ 203.44)
-  // ภาพที่บันทึกเป็นไฟล์ อ่านขนาดไฟล์ ชนิด ความกว้างความสูงก่อนเปิด ตัวดูรูปอ่านขนาดไฟล์ตอนภาพเปลี่ยนเท่านั้น (BUGS ข้อ 203.46 "ภาพที่บันทึกเเล้ว เเต่กดที่รายะละเอียดกลับไม่มี")
-  const show = async (list: GalItem[], i: number, rect: DOMRect | null) => {
-    const it = list[i];
-    if (!it) return;
-    const facts = it.saved?.exists ? await fileFacts(it.saved.path).catch(() => null) : null;
-    setBig({ list, i, rect, src: thumbOf(it.key) ?? "", facts });
-    void acts.bigSrc(it).then(
-      (src) => setBig((b) => (b && b.list[b.i]?.key === it.key ? { ...b, src } : b)),
-      () => {},
-    );
-  };
-  const ev: CellEv = {
-    onOpen: (it, rect) => {
-      if (!acts.bigWhy(it) || thumbOf(it.key))
-        show(
-          shown,
-          shown.findIndex((x) => x.key === it.key),
-          rect,
-        );
-    },
-    onMenu: (e, it) => setMenu({ x: e.clientX, y: e.clientY, it }),
-  };
+export type GalleryProps = GalleryGo & { adult: boolean; onPage: (p: Page) => void };
+export default function GalleryPage({ adult, onPage, ...go }: GalleryProps) {
+  const active = usePageActive(),
+    data = useGalleryData(active, adult),
+    acts = useGalleryActs({ ...go, refresh: rereadShots }, adult ? "galleryadult" : "gallery"),
+    v = useGalleryView(data.items, data.ready, adult);
+  const [menu, setMenu] = useState<GalMenu | null>(null),
+    /** หน้าต่างรายละเอียดภาพ (BUGS ข้อ 203.47) */
+    [info, setInfo] = useState<GalItem | null>(null),
+    [big, setBig] = useState<GalBig | null>(null);
   // ไปหน้าอื่นแล้ว ปิดของที่เปิดค้างไว้ในหน้านี้
   if (!active && (menu || big || info)) {
     setMenu(null);
     setBig(null);
     setInfo(null);
   }
-  // เปิดในคลังภาพจากการ์ดเฟรมที่ชอบ เลื่อนไปหาภาพแล้วกะพริบบอก ไม่เปิดภาพใหญ่ (BUGS ข้อ 203.57)
-  // ภาพโดนตัวกรองหรือคำค้นซ่อนอยู่ ล้างให้เห็นก่อน · แบบรายชื่อเรื่องเลือกเรื่องของภาพนั้น
-  const jump = useGalleryJump();
-  const setFlash = useGalFlash(`${shown.length} ${layout} ${selKey}`);
-  useEffect(() => {
-    if (!jump || !active || !data.ready) return;
-    const key = takeGalleryJump(),
-      it = key ? data.items.find((x) => x.key === key) : null;
+  const scroll = useRef<HTMLDivElement>(null);
+  useHoverPlay(scroll, active && !menu && !big && !info);
+
+  // เปิดดูเต็มจอ ขึ้นภาพย่อก่อน ได้ภาพเต็มแล้วสลับ · หาภาพด้วยรหัส key ไม่ใช่เทียบชิ้นเดียวกัน รายการคำนวณใหม่ระหว่างเมนูเปิดแล้วภาพที่เมนูจำไว้เป็นชิ้นเก่า หาไม่เจอ ตัวดูรูปไม่เปิด (BUGS ข้อ 203.44)
+  // ภาพที่บันทึกเป็นไฟล์ อ่านขนาดไฟล์ ชนิด ความกว้างความสูงก่อนเปิด ตัวดูรูปอ่านขนาดไฟล์ตอนภาพเปลี่ยนเท่านั้น (BUGS ข้อ 203.46 "ภาพที่บันทึกเเล้ว เเต่กดที่รายะละเอียดกลับไม่มี")
+  const show = async (list: GalItem[], i: number, rect: DOMRect | null) => {
+    const it = list[i];
     if (!it) return;
+    const file = it.kind !== "scene" && it.saved?.exists ? it.saved.path : null,
+      facts = file ? await fileFacts(file).catch(() => null) : null;
+    setBig({ list, i, rect, src: thumbOf(it) ?? "", facts });
+    void acts.bigSrc(it).then(
+      (src) => setBig((b) => (b && b.list[b.i]?.key === it.key ? { ...b, src } : b)),
+      () => {},
+    );
+  };
+  const open = (it: GalItem, rect: DOMRect | null) =>
+    show(
+      v.list,
+      v.list.findIndex((x) => x.key === it.key),
+      rect,
+    );
+  const live = useRef({ open, acts });
+  useLayoutEffect(() => {
+    live.current = { open, acts };
+  });
+  // ชิ้นเดิมตลอด ช่องภาพไม่ต้องวาดใหม่ทุกครั้งที่หน้าเปลี่ยนค่า
+  const ev = useMemo<CellEv>(
+    () => ({
+      onOpen: (it, rect) => {
+        if (!live.current.acts.bigWhy(it) || thumbOf(it)) void live.current.open(it, rect);
+      },
+      onMenu: (e, it) => setMenu({ x: e.clientX, y: e.clientY, it }),
+      onGrabPage: (movie, id) => live.current.acts.grabPage(movie, id),
+    }),
+    [],
+  );
+
+  // เปิดในคลังภาพจากการ์ดเฟรมที่ชอบ เลื่อนไปหาภาพแล้วกะพริบบอก ไม่เปิดภาพใหญ่ (BUGS ข้อ 203.57)
+  // ภาพอยู่อีกคลัง ไปหน้าของคลังนั้นก่อนจอวาด คำขอยังค้างให้หน้านั้นรับ (BUGS ข้อ 1113)
+  const jump = useGalleryJump(),
+    [flash, setFlash] = useState<string | null>(null);
+  const flashed = useCallback(() => setFlash(null), [setFlash]);
+  useLayoutEffect(() => {
+    if (!jump || !active || !data.ready) return;
+    const it = data.items.find((x) => x.key === jump);
+    if (!it && data.elsewhere(jump)) return onPage(adult ? "gallery" : "galleryadult");
+    // ภาพที่เพิ่งทำ รายการของเรื่องนั้นยังอ่านไม่ถึง รอก่อน ไม่ทิ้งคำขอ (BUGS ข้อ 1141)
+    if (!it && data.coming(jump)) return;
     // คำขอรับไปแล้วครั้งเดียว ตั้งค่าหลังจบรอบนี้
+    takeGalleryJump();
+    if (!it) return;
     queueMicrotask(() => {
-      if (!passFilter(it, filter)) setFilter("all");
-      if (q.trim() && !searchItems([it], q).items.length) setQ("");
-      if (layout === "side") setSel(it.m.path);
+      v.reveal(it);
       setFlash(it.key);
     });
-  }, [jump, active, data.ready, data.items, filter, q, layout, setFlash]);
+  }, [jump, active, data, adult, onPage, v]);
 
-  // ชุดเมนูกลาง galleryMenu.tsx ใช้ร่วมกับการ์ดเฟรมที่ชอบในแผงรายละเอียด (BUGS ข้อ 203.57) · ในตัวดูรูปเต็มจอไม่มีข้อดูภาพเต็มจอ เปิดอยู่แล้ว
-  const menuGroups = (it: GalItem, view = false) =>
-    galleryMenuGroups(it, acts, {
-      close: () => setMenu(null),
-      info: () => setInfo(it),
-      open: view
-        ? undefined
-        : {
-            why: acts.bigWhy(it),
-            run: () =>
-              show(
-                shown,
-                shown.findIndex((x) => x.key === it.key),
-                null,
-              ),
-          },
-    });
-
-  const head = (
-    <GalHead
-      title={title}
-      sub={sub}
-      layout={layout}
-      onLayout={setLayout}
-      filter={filter}
-      onFilter={setFilter}
-      q={q}
-      onQ={setQ}
-      swapLabel={found.swapLabel}
-      sort={eff}
-      onSort={setSort}
-      sortWhy={sortWhy}
-    />
-  );
-  const empty = !data.items.length
-    ? "ยังไม่มีภาพในคลัง กดหัวใจหรือบันทึกเฟรมจากหน้าเฟรมหรือหน้าดูหนัง แล้วภาพจะมาอยู่ที่นี่"
-    : !found.items.length
-      ? q.trim()
-        ? `ไม่เจอเรื่องที่ชื่อมีคำว่า ${q.trim()}`
-        : filter === "like"
-          ? "ยังไม่มีเฟรมที่กดหัวใจ"
-          : "ยังไม่มีภาพที่บันทึกเป็นไฟล์"
-      : "";
-  const body = !data.ready ? (
-    <GalSkel />
-  ) : empty ? (
-    <div className="galempty small" data-gal-empty>
-      {empty}
-    </div>
-  ) : // แบบรายชื่อเลือกเรื่องเดียว ชื่อเรื่องอยู่หัวหน้าแล้ว ไม่มีหัวกลุ่มซ้ำ (ตามมอคอัป)
-  layout === "side" && pick ? (
-    <GalGrid items={pick.items} withName={false} ev={ev} />
-  ) : (
-    groups.map((g) => <GalSection key={g.key} g={g} withName={layout === "date"} ev={ev} onGrabPage={acts.grabPage} />)
-  );
-  const failNote = data.failed > 0 && (
-    <div className="galfailnote small" data-gal-failnote>
-      อ่านรายการภาพที่บันทึกของ {n2(data.failed)} เรื่องไม่สำเร็จ ภาพของเรื่องนั้นขึ้นเฉพาะเฟรมที่กดหัวใจ
-    </div>
-  );
-
+  const side = v.layout === "side";
   return (
-    <div className={"galpage" + (layout === "side" ? " galside" : "")} data-gallery={layout}>
+    <div className={"galpage" + (side ? " galside" : "")} data-gallery={v.layout} data-adult={adult || undefined}>
+      <GalKinds
+        kind={v.kind}
+        onKind={v.setKind}
+        counts={data.ready ? v.counts : null}
+        words={v.words}
+        tags={v.tags}
+        onTag={v.flipTag}
+        onClearTags={v.clearTags}
+      />
       {/* หัวหน้าพาดเต็มความกว้างเหนือรายชื่อเรื่องกับภาพ แถวเดียว (BUGS ข้อ 203.18) */}
-      {head}
+      <GalHead
+        adult={adult}
+        title={v.title}
+        sub={v.sub}
+        layout={v.layout}
+        onLayout={v.setLayout}
+        filter={v.filter}
+        onFilter={v.setFilter}
+        q={v.q}
+        onQ={v.setQ}
+        swapLabel={v.swapLabel}
+        sort={v.sort}
+        onSort={v.setSort}
+        sortWhy={v.sortWhy}
+      />
       <div className="galbody">
-        {layout === "side" &&
-          (data.ready ? (
-            <GalList groups={movies} total={found.items.length} sel={pick ? selKey : ""} onSel={setSel} />
-          ) : (
-            <aside className="gallist" data-gal-list>
-              <GalListSkel />
-            </aside>
-          ))}
+        {side && (data.ready ? <GalList groups={v.movies} sel={v.sel} onSel={v.setSel} /> : <GalListSkel />)}
         <div className="galright">
-          {failNote}
-          <div className="galscroll" data-gal-scroll>
-            {body}
+          <Notes failed={data.failed} noScenes={data.noScenes} />
+          <div ref={scroll} className="galscroll" data-gal-scroll>
+            {!data.ready ? (
+              <GalSkel />
+            ) : v.empty ? (
+              <div className="galempty small" data-gal-empty>
+                <IcGallery size={22} />
+                {v.empty}
+              </div>
+            ) : (
+              <GalRows
+                groups={v.groups}
+                heads={!v.pick}
+                withName={v.layout === "date"}
+                view={v.view}
+                flash={flash}
+                onFlashed={flashed}
+                ev={ev}
+              />
+            )}
           </div>
         </div>
       </div>
       {info && <GalInfoDialog it={info} onClose={() => setInfo(null)} />}
       {menu && (
+        // ชุดเมนูกลาง galleryMenu.tsx ใช้ร่วมกับการ์ดเฟรมที่ชอบในแผงรายละเอียด (BUGS ข้อ 203.57) · ในตัวดูรูปเต็มจอไม่มีข้อดูภาพเต็มจอ เปิดอยู่แล้ว
         <CtxMenu
           menu="gallery"
           title={menu.it.m.name}
           sub={galMenuSub(menu.it)}
           x={menu.x}
           y={menu.y}
-          groups={menuGroups(menu.it, menu.view)}
+          groups={galleryMenuGroups(menu.it, acts, {
+            close: () => setMenu(null),
+            info: () => setInfo(menu.it),
+            open: menu.view ? undefined : { why: acts.bigWhy(menu.it), run: () => void open(menu.it, null) },
+          })}
           onClose={() => setMenu(null)}
           attrs={{ "data-gal-menu": "1", ...(menu.view ? { "data-onviewer": "1" } : {}) }}
         />
@@ -239,17 +177,20 @@ export default function GalleryPage(p: {
   );
 }
 
-/** โครงจางของรายชื่อเรื่องตอนอ่านรายการ */
-const GalListSkel = () => (
-  <>
-    {Array.from({ length: 6 }, (_, i) => (
-      <div key={i} className="galitem galskel">
-        <span className="galposter skel" style={{ width: 30 }} />
-        <span className="galit">
-          <span className="skel" style={{ width: 120, height: 12 }} />
-          <span className="skel" style={{ width: 90, height: 10, marginTop: 6 }} />
-        </span>
-      </div>
-    ))}
-  </>
-);
+/** ส่วนที่อ่านไม่สำเร็จ บอกบนจอ ไม่เงียบ */
+function Notes({ failed, noScenes }: { failed: number; noScenes: boolean }) {
+  return (
+    <>
+      {failed > 0 && (
+        <div className="galfailnote small" data-gal-failnote>
+          อ่านรายการภาพที่บันทึกของ {failed.toLocaleString("en-US")} เรื่องไม่สำเร็จ ภาพของเรื่องนั้นขึ้นเฉพาะเฟรมที่กดหัวใจ
+        </div>
+      )}
+      {noScenes && (
+        <div className="galfailnote small" data-gal-noscenes>
+          อ่านฉากที่จำไว้ไม่สำเร็จ หน้านี้จึงขึ้นเฉพาะภาพ
+        </div>
+      )}
+    </>
+  );
+}

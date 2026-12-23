@@ -20,7 +20,7 @@ import { rangePeekGroups } from "../framegrab/rangePeekMenu";
 import { saveMenuItems } from "../../components/saveMenu";
 import { galleryMenuGroups, galMenuSub } from "../gallery/galleryMenu";
 import { useGalleryActs } from "../gallery/useGalleryActs";
-import { itemsOf as galItemsOf } from "../gallery/galleryCalc";
+import { itemsOf as galItemsOf, type GalShot } from "../gallery/galleryCalc";
 
 const noop = () => {};
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
@@ -142,9 +142,20 @@ function useDemoGrabActs(likes: number[]): GrabActs {
   } as unknown as GrabActs;
 }
 
+/** เรื่องที่ยังไม่มีภาพ ใช้ภาพนิ่งที่กดหัวใจไว้แทน */
+const DEMO_SHOT = (m: Movie): GalShot => ({
+  key: "demo",
+  kind: "still",
+  m,
+  n: 1200,
+  ms: 50050,
+  liked: true,
+  saved: null,
+  at: null,
+});
 function GalSample({ menu, m }: { menu: "gallery" | "detailFrames"; m: Movie }) {
   const acts = useGalleryActs({ onWatch: noop, onGrab: noop, onCover: noop, refresh: noop }, "ctx-demo");
-  const it = galItemsOf(m, [])[0] ?? { key: "demo", m, n: 1200, ms: 50050, liked: true, saved: null, at: null };
+  const it = galItemsOf(m, [])[0] ?? DEMO_SHOT(m);
   return (
     <CtxMenu
       menu={menu}
@@ -352,10 +363,10 @@ export function CtxSample({
   fallback: ReactNode;
   report?: (g: CtxItem[][]) => void;
 }) {
-  const { movies } = useLibrary();
-  if (!SAMPLE_MENUS.has(id) || !movies.length)
-    return <CtxDemo.Provider value={{ report }}>{fallback}</CtxDemo.Provider>;
-  const liked = movies.find((x) => x.likes?.length) ?? movies[0];
+  const { movies } = useLibrary(),
+    [first, second] = movies;
+  if (!SAMPLE_MENUS.has(id) || !first) return <CtxDemo.Provider value={{ report }}>{fallback}</CtxDemo.Provider>;
+  const liked = movies.find((x) => x.likes?.length) ?? first;
   const m =
     id === "gallery" ||
     id === "detailFrames" ||
@@ -364,10 +375,10 @@ export function CtxSample({
     id === "rangePeek" ||
     id === "grabMulti"
       ? liked
-      : movies[0];
+      : first;
   return (
     <CtxDemo.Provider value={{ report }}>
-      <Sample id={id} m={m} m2={movies[1] ?? m} />
+      <Sample id={id} m={m} m2={second ?? m} />
     </CtxDemo.Provider>
   );
 }

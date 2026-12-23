@@ -73,7 +73,7 @@ pub async fn grab_sheet_frames(
         let pre = super::hdr::sdr_pre(&super::hdr::color_of(&tools, &movie));
         let mut frames = vec![];
         for (i, t) in shot_times(duration, count).into_iter().enumerate() {
-            let mut a = crate::video::vidframes::seek_args(&movie, t, 1);
+            let mut a = crate::video::vidframes::seek_args(&tools, &movie, t, 1);
             a.extend([
                 "-an".into(),
                 "-sn".into(),

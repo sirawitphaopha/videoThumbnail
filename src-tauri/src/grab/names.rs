@@ -8,6 +8,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::State;
 
+use super::moving::is_moving_name;
 use super::{SavedFrame, calc};
 use crate::app::library::LibraryStore;
 use crate::app::store::SettingsStore;
@@ -109,11 +110,16 @@ pub fn rename_frames(
         std::fs::create_dir_all(&new_dir).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
     }
     for name in names {
+        let orig = old_dir.join(&name).to_string_lossy().to_string();
         let Some(nn) = renamed_file(&name, &old_stem, &new_stem) else {
+            // ภาพเคลื่อนไหวคงชื่อที่ผู้ใช้ตั้ง แต่ย้ายไปกับโฟลเดอร์แล้ว ที่อยู่ที่จดไว้ต้องตามไป (BUGS ข้อ 1113)
+            if at != old_dir && is_moving_name(&name) {
+                let now = at.join(&name).to_string_lossy().to_string();
+                out.moved.push((orig, now));
+            }
             continue;
         };
         let (src, dst) = (at.join(&name), new_dir.join(&nn));
-        let orig = old_dir.join(&name).to_string_lossy().to_string();
         if src == dst {
             continue;
         }

@@ -66,8 +66,7 @@
   border: 1px solid #f1b7b7;
 }
 .btn-bad:hover {
-  /* รหัสสีตรง โทนมืดแปลงให้เอง ค่าของตัวแปรไม่ถูกแปลง พื้นกับตัวหนังสือจะซีดทั้งคู่ */
-  background-color: #fde5e5;
+  background-color: var(--bad-soft);
   color: #953535;
   border: 1px solid #e48d8d;
 }
@@ -103,6 +102,8 @@
 .icon-btn {
   width: 32px;
   height: 32px;
+  /* เบราว์เซอร์เติมข้างละ 6 ให้ปุ่มเอง ปุ่มที่ย่อเหลือ 26 บีบไอคอนจนแคบ (BUGS ข้อ 1134) */
+  padding: 0;
   flex: none;
   display: inline-flex;
   align-items: center;

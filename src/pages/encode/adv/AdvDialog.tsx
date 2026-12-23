@@ -5,9 +5,9 @@ import Dialog from "../../../components/Dialog";
 import { IbCross, IbSave, IbTick, IbTools, IbTrash, IbUndo } from "../../../components/icons";
 import { CardIcon, Phr } from "../../../components/ui";
 import type { EncodeTable, MyPreset } from "../../../lib/api";
+import type { AdvHost } from "../dialogHosts";
 import { titled } from "../marks";
 import SaveAsk from "../SaveAsk";
-import type { EncodePg } from "../useEncodePage";
 import AdvFoot from "./AdvFoot";
 import AdvList from "./AdvList";
 import AdvMatrix from "./AdvMatrix";
@@ -15,12 +15,12 @@ import AdvPaste from "./AdvPaste";
 import { AdvTabs, AdvTop } from "./AdvTop";
 import { useAdv, type Adv } from "./useAdv";
 
-export default function AdvDialog({ pg, mine }: { pg: EncodePg; mine: MyPreset | null }) {
+export default function AdvDialog({ pg, mine }: { pg: AdvHost; mine: MyPreset | null }) {
   // ตารางตัวเข้ารหัสมาพร้อมหน้า encode ปุ่มเปิดกดได้หลังมีตารางแล้วเท่านั้น
   return pg.table ? <Opened pg={pg} table={pg.table} mine={mine} /> : null;
 }
 
-function Opened({ pg, table, mine }: { pg: EncodePg; table: EncodeTable; mine: MyPreset | null }) {
+function Opened({ pg, table, mine }: { pg: AdvHost; table: EncodeTable; mine: MyPreset | null }) {
   const adv = useAdv(pg, table, mine);
   const { over, setOver, codec, ready, close, rows } = adv,
     grid = over?.kind === "matrix" ? rows.find((r) => r.field.name === over.name)?.field : undefined;

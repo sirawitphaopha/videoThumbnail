@@ -8,7 +8,7 @@ import { originOf } from "../../../lib/encode/presets";
 import { sameSpec } from "../../../lib/encode/same";
 import { myPresets } from "../../../lib/encode/shared";
 import { draftZones, zonesOf, zoneWrong } from "../../../lib/encode/zones";
-import type { EncodePg } from "../useEncodePage";
+import type { AdvHost } from "../dialogHosts";
 import { plainKey, rowStates } from "./advRowState";
 import { useAdvCommand, useAdvProblems } from "./useAdvCommand";
 import { useAdvDraft } from "./useAdvDraft";
@@ -51,7 +51,7 @@ export type AdvOver =
 
 const count = (n: number, unit: string) => `${n} ${unit}`;
 
-export function useAdv(pg: EncodePg, table: EncodeTable, mine: MyPreset | null) {
+export function useAdv(pg: AdvHost, table: EncodeTable, mine: MyPreset | null) {
   const { target } = pg;
   const [start, setStart] = useState(mine?.spec ?? target.chosen.spec),
     /** ชุดที่ใช้เทียบ บันทึกเป็นชุดใหม่แล้วเทียบกับชุดนั้น */

@@ -2,6 +2,8 @@
    โหลดหน้าจริงตอนเปิดครั้งแรก ไม่ถ่วงตอนเปิดโปรแกรม */
 import { lazy, Suspense, type ReactNode } from "react";
 import type { AppNav } from "../lib/useAppNav";
+import { galleryGo } from "../pages/gallery/galleryGo";
+import GalleryPage from "../pages/gallery/GalleryPage";
 import type { Page } from "./Sidebar";
 
 const EncodePage = lazy(() => import("../pages/encode/EncodePage"));
@@ -40,12 +42,11 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
           <ScenePage
             req={make.sceneReq}
             onConsumed={make.sceneDone}
-            go={{ onWatch: () => trail.send("watch"), onGrab: nav.openGrab }}
+            go={{ onWatch: () => trail.send("watch"), onGrab: nav.openGrab, onGallery: () => trail.send("gallery") }}
           />,
         ),
       )}
-      {/* คลังภาพผู้ใหญ่ ต่อกับหน้าคลังภาพในชั้น 2.4 */}
-      {slot("galleryadult", null)}
+      {slot("galleryadult", <GalleryPage adult {...galleryGo(nav)} />)}
       {slot("compare", late(<ComparePage req={make.compareReq} onConsumed={make.compareDone} />))}
     </>
   );

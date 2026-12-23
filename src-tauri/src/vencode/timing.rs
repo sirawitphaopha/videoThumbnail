@@ -304,7 +304,7 @@ pub fn cut_secs(first: f64, to: f64, fps: f64) -> f64 {
 /// เฟรมที่มาก่อนเวลาที่ขอไม่เกินเท่านี้ของเฟรมยังนับว่าอยู่ในช่วง เฟรมที่อยู่ตรงขอบพอดีจะไม่หลุดเพราะการปัดเศษ
 const EARLY: f64 = 0.25;
 
-/// เฟรมแรกของช่วงที่เริ่มตรงนี้ secs นับจากเฟรมแรก · ขอบเดียวกับ cut_args ตัดที่เวลาไหนกับตั้งช่วงที่เวลานั้นจึงได้เฟรมเดียวกัน
+/// เฟรมแรกของช่วงที่เริ่มตรงนี้ secs นับจากเฟรมแรก · ขอบเดียวกับ cut_start ตัดที่เวลาไหนกับตั้งช่วงที่เวลานั้นจึงได้เฟรมเดียวกัน
 pub fn frame_at(secs: f64, fps: f64) -> u64 {
     (secs * fps - EARLY).ceil().max(0.0) as u64
 }
@@ -322,15 +322,9 @@ pub fn position(times: &[f64], at: f64, fps: f64) -> f64 {
     (shown - 1) as f64 + ((at - now) / long.max(1e-6)).min(1.0)
 }
 
-/// อ่านเฉพาะช่วงที่ตัด ใส่ก่อน -i · เริ่มก่อนนิดเดียวตาม EARLY
-pub fn cut_args([from, to]: [f64; 2], first: f64, fps: f64) -> [String; 4] {
-    let start = from - EARLY / fps.max(1.0);
-    [
-        "-ss".into(),
-        format!("{:.6}", start.max(0.0)),
-        "-t".into(),
-        format!("{:.6}", cut_secs(first, to, fps)),
-    ]
+/// เริ่มอ่านช่วงที่ตัดตรงไหน · ก่อนนิดเดียวตาม EARLY
+pub fn cut_start(from: f64, fps: f64) -> f64 {
+    (from - EARLY / fps.max(1.0)).max(0.0)
 }
 
 #[cfg(test)]

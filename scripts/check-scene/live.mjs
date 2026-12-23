@@ -113,6 +113,8 @@ export async function openLive(name, shots) {
     if (!keep) await clear();
     await putBack(c.evaluate, note);
     await putShelfBack(c.evaluate, shelf, PORT);
+    // โปรแกรมจำภาพที่บันทึกของเรื่องที่หายจากชั้นไว้คืนให้ ของเรื่องเทสต้องไม่ค้างในคลังจริง (BUGS ข้อ 1136)
+    await invoke("dev_forget_parked", { under: TEMP });
     await c.evaluate(`((keep) => {
       for (const [i, k] of ["movieShelf.watchPrefs", "watch-recent"].entries())
         keep[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, keep[i]);

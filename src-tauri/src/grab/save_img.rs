@@ -4,7 +4,7 @@ use super::*;
 
 /// ภาพเต็มของเฟรมจากไฟล์หนังตรงเฟรม เป็น PNG 8 bit · pre แปลงแสงของหนัง HDR เป็นภาพธรรมดา (hdr::sdr_pre)
 pub(super) fn frame_png(tools: &Path, movie: &Path, ss: f64, pre: &str) -> Result<Vec<u8>, String> {
-    let mut a = crate::video::vidframes::seek_args(movie, ss, 1);
+    let mut a = crate::video::vidframes::seek_args(tools, movie, ss, 1);
     a.extend([
         "-an".into(),
         "-sn".into(),

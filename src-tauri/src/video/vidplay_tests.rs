@@ -4,7 +4,7 @@ use super::*;
 #[test]
 fn play_args_seek_and_size() {
     // 12.3456785 ในเลขฐานสองเก็บได้ต่ำกว่าเล็กน้อย ปัดได้ .345678 จึงใช้ค่าที่ปัดชัดเจน
-    let s = play_args("D:\\หนัง\\a.mkv", 12.3456789, 541).join(" ");
+    let s = play_args(Path::new("tools"), "D:\\หนัง\\a.mkv", 12.3456789, 541).join(" ");
     assert!(s.contains("-ss 12.345679 "), "{s}");
     assert!(s.contains("scale=-2:540"), "ความสูงเป็นเลขคู่ {s}");
     assert!(
@@ -12,12 +12,12 @@ fn play_args_seek_and_size() {
         "ทุกเฟรมตามไฟล์ ไม่เพิ่มไม่ทิ้ง {s}"
     );
     assert!(
-        play_args("a.mkv", -5.0, 9999)
+        play_args(Path::new("tools"), "a.mkv", -5.0, 9999)
             .join(" ")
             .contains("-ss 0.000000 ")
     );
     assert!(
-        play_args("a.mkv", 0.0, 9999)
+        play_args(Path::new("tools"), "a.mkv", 0.0, 9999)
             .join(" ")
             .contains("scale=-2:1080")
     );

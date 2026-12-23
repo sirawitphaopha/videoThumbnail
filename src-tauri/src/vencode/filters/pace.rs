@@ -284,23 +284,21 @@ pub(super) fn dedup(f: &PictureFilters, v: &VideoTrack) -> Option<String> {
 /// เฟรมเรตของไฟล์ใหม่
 pub(super) fn frame_rate(f: &PictureFilters, v: &VideoTrack) -> Option<String> {
     let rate = f.fps.rate()?;
+    let untouched = PictureFilters {
+        fps: FpsRule::default(),
+        ..f.clone()
+    };
+    let before = Pace::of(&untouched, v);
     match f.fps.mode.as_str() {
-        "cfr" => Some(format!("fps=fps={rate}")),
+        "cfr" => Some(even(before.grid, rate)),
         "smooth" => Some(format!(
             "minterpolate=fps={rate}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
         )),
         "cap" => {
-            let before = Pace::of(
-                &PictureFilters {
-                    fps: FpsRule::default(),
-                    ..f.clone()
-                },
-                v,
-            );
             if before.fits(rate) {
                 None
             } else if before.grid.is_some() {
-                Some(format!("fps=fps={rate}"))
+                Some(even(before.grid, rate))
             } else {
                 // แปรผัน ตัดเฉพาะช่วงที่เร็วเกิน ช่วงช้าคงเวลาเดิม
                 let gap = 0.999 / rate.fps();
@@ -310,6 +308,17 @@ pub(super) fn frame_rate(f: &PictureFilters, v: &VideoTrack) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// เฟรมเรตคงที่ เว้นหรือซ้ำเฟรมสม่ำเสมอ · grid คือช่องเวลาของเฟรมที่เข้ามา
+/// เวลาในไฟล์ MKV ปัดเป็นมิลลิวินาที เฟรมที่อยู่กลางระหว่างสองช่องพอดีจึงถูกปัดขึ้นบ้างลงบ้าง ลดครึ่งแล้วได้เฟรม 0 3 4 6 9 ภาพกระตุก (BUGS ข้อ 1132)
+/// แบ่งเฟรมเป็นพันส่วน จัดทุกเฟรมกลับลงช่องเดิมก่อน แล้วค่อยเปลี่ยน
+fn even(grid: Option<Rational>, rate: Rational) -> String {
+    let change = format!("fps=fps={rate}");
+    let Some(grid) = grid else { return change };
+    let ticks = u64::from(grid.num) * 1000;
+    let snap = "setpts=STARTPTS+1000*round((PTS-STARTPTS)/1000)";
+    format!("settb={}/{ticks},{snap},{change}", grid.den)
 }
 
 #[cfg(test)]

@@ -203,7 +203,7 @@ fn pick_tag_separates_tracks() {
         tag: t.into(),
         track: track.into(),
         path: format!("D:\\f\\{n} {t}.png"),
-        at: None,
+        ..SavedFrame::default()
     };
     // ภาพไม่มีซับ มีแล้วไม่บันทึกซ้ำ ไม่ไล่ (2)
     assert_eq!(

@@ -260,7 +260,7 @@ fn thumbs_are_jpeg_quality_50() {
 #[test]
 fn ffmpeg_args_seek_and_size() {
     let m = Path::new("D:\\a.mkv");
-    let a: Vec<String> = thumbs::thumb_args(m, 12.5, 120, 480, 270, "")
+    let a: Vec<String> = thumbs::thumb_args(&tools(), m, 12.5, 120, 480, 270, "")
         .iter()
         .map(|x| x.to_string_lossy().to_string())
         .collect();
@@ -281,7 +281,7 @@ fn ffmpeg_args_seek_and_size() {
     assert!(sk < i && p[sk + 1] == "nokey");
     assert!(p.iter().position(|x| x == "-analyzeduration").unwrap() < i);
     let d = Path::new("C:\\cache\\r1");
-    let f: Vec<String> = full::full_args(m, 3.0, 96, 49, d, "")
+    let f: Vec<String> = full::full_args(&tools(), m, 3.0, 96, 49, d, "")
         .iter()
         .map(|x| x.to_string_lossy().to_string())
         .collect();
@@ -473,7 +473,7 @@ fn full_frames_are_exact_and_full_size() {
     let o = crate::app::tools::run_tool_timeout(
         &tools(),
         "ffmpeg",
-        full::full_args(&m, seek_of(&t, 96), 96, 49, &d, ""),
+        full::full_args(&tools(), &m, seek_of(&t, 96), 96, 49, &d, ""),
         std::time::Duration::from_secs(60),
     )
     .unwrap();
@@ -506,7 +506,7 @@ fn thumbs_are_small_and_in_order() {
     let o = crate::app::tools::run_tool_timeout(
         &tools(),
         "ffmpeg",
-        thumbs::thumb_args(&m, seek_of(&t, 37), 10, 320, 180, ""),
+        thumbs::thumb_args(&tools(), &m, seek_of(&t, 37), 10, 320, 180, ""),
         std::time::Duration::from_secs(60),
     )
     .unwrap();

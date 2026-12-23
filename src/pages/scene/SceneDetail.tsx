@@ -128,7 +128,9 @@ function Acts({ pg, s }: { pg: ScenePg; s: SavedScene }) {
       mark: { "data-sp-anim": "" },
       label: "ทำ GIF",
       icon: <IcGallery size={14} />,
-      why: SCENE_READY.anim ? null : NOT_YET,
+      why: !SCENE_READY.anim ? NOT_YET : pg.gone ? "ใช้ได้เมื่อเปิดหนังได้" : null,
+      title: "ทำฉากนี้เป็นไฟล์ GIF WebP หรือ AVIF",
+      run: () => pg.openAnim(s),
     },
     {
       mark: { "data-sp-cut": "" },

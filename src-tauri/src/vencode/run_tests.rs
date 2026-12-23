@@ -197,6 +197,34 @@ fn a_cut_never_brings_one_frame_more() {
     }
 }
 
+/// ตัดจากไฟล์ .ts เคยได้ภาพตั้งแต่คีย์เฟรมถัดไป เสียงมาก่อนภาพเป็นวินาที (BUGS ข้อ 1124)
+#[test]
+fn a_cut_from_a_stream_starts_on_the_frame_asked_for() {
+    let dir = TempDir::new("venc-cut-ts");
+    let src = dir.path().join("ต้น.ts");
+    let film = "-f lavfi -i testsrc2=s=192x108:r=24:d=4 -f lavfi -i sine=d=4 -c:v libx264 -g 48 -bf 2 -c:a aac -output_ts_offset 3";
+    ffmpeg(film, &[], &src);
+    let all = frame_hashes(&src);
+    // เสียงมาก่อนภาพนิดหนึ่ง เฟรมแรกของเรื่องจึงไม่ได้อยู่ที่ต้นไฟล์
+    let film = read(&src.to_string_lossy());
+    let opens = film.video.first - film.start;
+    for (from, to) in [(12, 36), (47, 71), (48, 60), (60, 95)] {
+        let mut j = job(&src, dir.path(), "ffv1", "mkv");
+        j.spec.video.rate.mode = "lossless".into();
+        j.name = format!("{from}");
+        j.cut = Some([from, to].map(|n| opens + n as f64 / 24.0));
+        let (r, info) = made(&j);
+        assert_eq!(
+            frame_hashes(Path::new(&r.path)),
+            all[from..to],
+            "ตัดเฟรม {from}"
+        );
+        // ภาพลงช่องของเฟรมได้ช้าสุดหนึ่งเฟรม
+        let late = info.video.first - info.start;
+        assert!(late.abs() < 1.1 / 24.0, "ภาพเริ่มช้ากว่าเสียง {late}");
+    }
+}
+
 fn extract_sub(file: &Path, stream: u64) -> String {
     let map = format!("0:{stream}");
     let args = [

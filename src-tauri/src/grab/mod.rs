@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::app::library::{LibraryStore, Movie};
 use crate::app::store::SettingsStore;
@@ -14,6 +14,7 @@ use crate::app::store::SettingsStore;
 pub mod calc;
 pub mod full;
 pub mod hdr;
+pub mod moving;
 pub mod names;
 /// PNG 16 บิตกับก้อนสี cICP ของหนัง 10 บิตและ HDR (AUDIT-2026-12-12 ข้อ 84 · BUGS ข้อ 482.9)
 pub mod png16;
@@ -170,6 +171,9 @@ pub struct SavedFrame {
     /// เวลาที่บันทึก มิลลิวินาทีนับจาก 1970 · ไม่มี = บันทึกก่อนโปรแกรมจดวันที่ (BUGS ข้อ 202.5)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<i64>,
+    /// ภาพเคลื่อนไหวที่ทำจากช่วงของหนัง ไม่มี = ภาพนิ่ง (BUGS ข้อ 1113)
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub moving: Option<moving::Moving>,
 }
 
 /// เวลาตอนนี้ มิลลิวินาทีนับจาก 1970 (นาฬิกาเครื่องเพี้ยนก่อน 1970 ได้ 0)
@@ -195,13 +199,14 @@ pub fn record_saved(
     path: &str,
     at: i64,
 ) {
-    list.retain(|s| !(s.n == n && s.tag == tag));
+    list.retain(|s| s.moving.is_some() || !(s.n == n && s.tag == tag));
     list.push(SavedFrame {
         n,
         path: path.to_string(),
         tag: tag.to_string(),
         track: track.to_string(),
         at: Some(at),
+        moving: None,
     });
     list.sort_by(|a, b| a.n.cmp(&b.n).then(a.tag.cmp(&b.tag)));
 }
@@ -261,15 +266,20 @@ pub struct SavedOut {
     /// เวลาที่บันทึก มิลลิวินาทีนับจาก 1970 · เวลาที่จดไว้ก่อน ไม่มีใช้วันที่แก้ไฟล์ · ไม่มีทั้งสอง (ไฟล์หายและจดก่อนมีวันที่) = None (BUGS ข้อ 202.5)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<i64>,
+    /// ไม่มี = ภาพนิ่ง (BUGS ข้อ 1113)
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub moving: Option<moving::Moving>,
 }
 
 /// รวมรายการที่จดไว้กับไฟล์ที่เจอในโฟลเดอร์ (ชื่อบอกเลขเฟรม 28.28.2) · นับภาพละแบบ (เลขเฟรมกับส่วนต่อท้าย) · แบบเดียวกันเอาไฟล์ที่ยังอยู่ก่อน
-/// เรียงตามเลขเฟรม ภาพไม่มีซับขึ้นก่อนภาพพร้อมซับ
+/// เรียงตามเลขเฟรม ภาพไม่มีซับขึ้นก่อนภาพพร้อมซับ · ภาพเคลื่อนไหวแยกนับ เริ่มเฟรมเดียวกับภาพนิ่งได้
 pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String, String)]) -> Vec<SavedOut> {
+    let still = |r: &&SavedFrame| r.moving.is_none();
     let mut out: Vec<SavedOut> = found
         .iter()
         .map(|(n, tag, p)| {
-            let rec = recorded.iter().find(|r| r.n == *n && r.tag == *tag);
+            let mut stills = recorded.iter().filter(still);
+            let rec = stills.find(|r| r.n == *n && r.tag == *tag);
             SavedOut {
                 n: *n,
                 path: p.clone(),
@@ -277,10 +287,11 @@ pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String, String)]) -> 
                 exists: true,
                 recorded: rec.is_some(),
                 at: rec.and_then(|r| r.at).or_else(|| file_ms(p)),
+                moving: None,
             }
         })
         .collect();
-    for r in recorded {
+    for r in recorded.iter().filter(still) {
         if !out.iter().any(|o| o.n == r.n && o.tag == r.tag) {
             out.push(SavedOut {
                 n: r.n,
@@ -289,6 +300,7 @@ pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String, String)]) -> 
                 exists: std::path::Path::new(&r.path).is_file(),
                 recorded: true,
                 at: r.at.or_else(|| file_ms(&r.path)),
+                moving: None,
             });
         }
     }
@@ -299,6 +311,8 @@ pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String, String)]) -> 
             .then(a.path.cmp(&b.path))
     });
     out.dedup_by(|b, a| a.n == b.n && a.tag == b.tag);
+    out.extend(moving::moving_out(recorded));
+    out.sort_by_key(|o| o.n);
     out
 }
 
@@ -316,8 +330,10 @@ pub fn found_in(dir: &std::path::Path, stem: &str) -> Vec<(u32, String, String)>
 }
 
 /// ภาพที่บันทึกแล้วของหนัง (แท็บเฟรมของเรื่อง 28.24.8) · id ว่าง = ไฟล์ที่ไม่อยู่บนชั้นวาง ดูจากโฟลเดอร์อย่างเดียว
+/// โฟลเดอร์ภาพอยู่นอกที่ที่หน้าจอเปิดได้ อนุญาตทีละไฟล์ที่ยังอยู่ ไม่งั้นภาพเคลื่อนไหวเล่นไม่ได้ (BUGS ข้อ 1113)
 #[tauri::command]
 pub fn grab_saved(
+    app: AppHandle,
     settings: State<'_, SettingsStore>,
     lib: State<'_, Arc<LibraryStore>>,
     movie: &str,
@@ -346,7 +362,12 @@ pub fn grab_saved(
                 .map(|m| m.frames_saved.clone())
         })
         .unwrap_or_default();
-    Ok(merge_saved(&recorded, &found))
+    let saved = merge_saved(&recorded, &found);
+    let scope = app.asset_protocol_scope();
+    for one in saved.iter().filter(|s| s.exists) {
+        let _ = scope.allow_file(&one.path);
+    }
+    Ok(saved)
 }
 
 /// โฟลเดอร์ที่เก็บภาพของหนังเรื่องนี้ตามค่าตั้งตอนนี้ (หน้าจอบอกในคำอธิบายปุ่ม)

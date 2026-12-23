@@ -7,11 +7,11 @@ import ThaiInput from "../../components/ThaiInput";
 import { Phr } from "../../components/ui";
 import { myPresetApi, type MyPreset, type VideoEncodeSpec } from "../../lib/api";
 import { myPresets } from "../../lib/encode/shared";
+import type { SaveHost } from "./dialogHosts";
 import { titled } from "./marks";
-import type { EncodePg } from "./useEncodePage";
 
 type Props = {
-  pg: EncodePg;
+  pg: SaveHost;
   spec: VideoEncodeSpec;
   /** ชื่อที่เติมไว้ให้ */
   name: string;

@@ -1,12 +1,15 @@
 //! คุณภาพแยกช่วงเวลา เป็นข้อความ zones ของ x264 กับ x265 (BUGS ข้อ 1075 · รายงานข้อ 8.1.1)
 //! ผู้ใช้ตั้งเป็นวินาทีของต้นฉบับ ตัวเข้ารหัสนับเป็นเฟรมที่มันได้รับ จึงนับหลังตัดช่วงและหลังตัวกรองที่เปลี่ยนจำนวนเฟรม
 //! ขอบของช่วงใช้ตัวนับเดียวกับจุดตัด (timing.rs) ตั้งที่เวลาไหนกับตัดที่เวลานั้นจึงเริ่มที่เฟรมเดียวกัน
+use std::path::Path;
+
 use super::args::VideoJob;
 use super::codecs::Codec;
 use super::fields;
 use super::rate::plain;
 use super::spec::Zone;
 use super::timing::{self, Timing};
+use crate::video::seek::open_at;
 
 /// ชื่อค่าในช่องรวมของตัวเข้ารหัส และชื่อช่องบนจอ
 pub const ZONES: &str = "zones";
@@ -88,8 +91,15 @@ impl VideoJob<'_> {
 
     /// ส่วนของต้นฉบับที่ให้ ffmpeg อ่าน ใส่ก่อน -i
     pub(super) fn cut_args(&self) -> Vec<String> {
-        let Some(cut) = self.cut else { return vec![] };
-        timing::cut_args(cut, self.lands_on(cut[0]), self.src.video.fps).into()
+        let Some([from, to]) = self.cut else {
+            return vec![];
+        };
+        let fps = self.src.video.fps;
+        let start = timing::cut_start(from, fps);
+        let mut args = open_at(&self.src.tools, Path::new(&self.src.path), start);
+        let secs = timing::cut_secs(self.lands_on(from), to, fps);
+        args.extend(["-t".into(), format!("{secs:.6}")]);
+        args
     }
 
     /// เฟรมแรกของไฟล์ใหม่ตั้งแต่เวลานี้ของต้นฉบับ

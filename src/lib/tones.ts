@@ -43,6 +43,8 @@ export function applyTone(id: string) {
     "--side-txt2": v["side-txt2"],
     "--warn-soft": v["warn-bg"],
     "--warn-ink": v["warn-ink"],
+    "--bad-soft": v["bad-bg"],
+    "--bad-ink": v["bad-ink"],
   };
   for (const [k, c] of Object.entries(VARS)) root.setProperty(k, c);
   const [from = "", to = ""] = t.btn ?? [];

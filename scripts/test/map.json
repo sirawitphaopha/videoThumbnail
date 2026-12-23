@@ -215,7 +215,7 @@
         "src/lib/(pageReady|useMakeNav|encodeBus|encode/)",
         "src/lib/api/(vencode|scene)",
         "src/styles/(encode|scene|compare)",
-        "src-tauri/src/(vencode|scene|compare)/"
+        "src-tauri/src/(vencode|scene|anim|compare)/"
       ],
       "checks": [
         "encode-nav",
@@ -232,7 +232,9 @@
         "encode-shelf",
         "encode-shelf-live",
         "scene-page",
-        "scene-page-live"
+        "scene-page-live",
+        "anim",
+        "anim-live"
       ]
     },
     {
@@ -323,11 +325,12 @@
       "name": "คลังภาพ",
       "files": [
         "src/pages/gallery/",
+        "src-tauri/src/grab/moving",
         "src/lib/galleryJump",
         "src/components/(viewer/|ImageViewer|ImagesViewer|FullView|ImageCompare|compare/|imageViewerIcons)",
         "src/styles/app/(image-compare|viewer-settings)"
       ],
-      "checks": ["gallery", "range-cover-likes", "seg-slash"]
+      "checks": ["gallery", "gallery-two", "anim-live", "range-cover-likes", "seg-slash"]
     },
     {
       "id": "watch",

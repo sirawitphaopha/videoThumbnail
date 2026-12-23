@@ -48,6 +48,34 @@ fn film_comes_back_frame_for_frame() {
     }
 }
 
+/// ลดเฟรมเรตลงตัว เว้นเท่ากันทุกเฟรม เดิมภาพกระโดด 3 1 2 3 เพราะเวลาในไฟล์ปัดเป็นมิลลิวินาที (BUGS ข้อ 1132)
+#[test]
+fn a_whole_share_of_the_frames_is_evenly_spaced() {
+    let dir = TempDir::new("venc-share");
+    let film = ffv1(dir.path(), "ต้น.mkv", FILM);
+    let all = frame_hashes(&film);
+    for (value, step) in [("12000/1001", 2), ("8000/1001", 3), ("6000/1001", 4)] {
+        for mode in ["cfr", "cap"] {
+            let out = TempDir::new("venc-out");
+            let rule = format!(r#"{{ "fps": {{ "mode": "{mode}", "value": "{value}" }} }}"#);
+            let (r, _) = made(&exact(&film, out.path(), &rule));
+            let kept = frame_hashes(Path::new(&r.path));
+            let spots = kept
+                .iter()
+                .map(|k| all.iter().position(|a| a == k).unwrap());
+            let spots: Vec<usize> = spots.collect();
+            assert!(
+                spots.len() >= all.len() / step - 1,
+                "{mode} {value} {spots:?}"
+            );
+            assert!(
+                spots.windows(2).all(|w| w[1] - w[0] == step),
+                "{mode} {value} {spots:?}"
+            );
+        }
+    }
+}
+
 /// ต้นฉบับจริงถูกบีบมาแล้ว เฟรมซ้ำไม่เหมือนกันเป๊ะ และมีฉากตัดกลางรอบห้าเฟรม
 /// ทุกเฟรมต้องเป็นเฟรมที่ถูก เฟรมแรกไม่หาย และไม่มีเฟรมไหนเป็นสองภาพปนกัน
 #[test]

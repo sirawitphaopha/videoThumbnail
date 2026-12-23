@@ -1,6 +1,6 @@
 // ไล่ปุ่มกับหัวข้อที่ไม่มีไอคอนนำหน้าคำ ใช้ร่วมกันทุกหน้าของระบบ encode (BUGS ข้อ 1073 1073.1 พี่กันสั่งห้ามตกหล่น)
 // ปุ่มทุกปุ่มที่เห็นถูกไล่เองโดยไม่ต้องใส่ชื่อ · need คือหัวข้อ ป้าย ชื่อช่อง ที่ไม่ใช่ปุ่มแต่ต้องมีไอคอนด้วย
-// skip คือของที่เป็นรูปหรือเส้นอยู่แล้ว เช่น ภาพเล็กในแถบ บล็อกฉากบนเส้นเวลา
+// วงหมุนตอนกำลังทำนับเป็นไอคอน · skip คือของที่เป็นรูปหรือเส้นอยู่แล้ว เช่น ภาพเล็กในแถบ บล็อกฉากบนเส้นเวลา
 /** รันในหน้า คืนรายชื่อจุดที่ขาด ว่างแปลว่าครบ */
 export function missingIcons({ root, need = "", skip = "" }) {
   const TIP = "[data-info]",
@@ -14,7 +14,7 @@ export function missingIcons({ root, need = "", skip = "" }) {
   for (const e of box.querySelectorAll(["button", need].filter(Boolean).join(", "))) {
     if (!seen(e) || e.closest(TIP) || e.matches("[role=switch], [role=checkbox]") || (skip && e.closest(skip)))
       continue;
-    const mark = [...e.querySelectorAll("svg, img")].find((s) => !s.closest(TIP) && seen(s)),
+    const mark = [...e.querySelectorAll("svg, img, .spinner")].find((s) => !s.closest(TIP) && seen(s)),
       word = [e, ...e.querySelectorAll("*")].find((x) => hasText(x) && !x.closest(TIP));
     if (!mark) out.push(`${short(e)} ไม่มีไอคอน`);
     else {

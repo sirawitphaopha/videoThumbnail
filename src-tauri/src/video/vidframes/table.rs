@@ -168,7 +168,7 @@ pub fn scan(
     Ok(Some(t))
 }
 
-pub(super) fn key_of(p: &Path) -> String {
+pub(crate) fn key_of(p: &Path) -> String {
     let m = std::fs::metadata(p).ok();
     let size = m.as_ref().map_or(0, std::fs::Metadata::len);
     let mt = m
@@ -209,6 +209,25 @@ pub(super) fn mem_get(key: &str) -> Option<Arc<VidTable>> {
     let t = m.remove(i);
     m.push(t.clone());
     Some(t)
+}
+
+impl VidTable {
+    /// วินาทีของคีย์เฟรมสุดท้ายที่มาไม่ช้ากว่า at นับจากต้นไฟล์
+    fn key_before(&self, at: f64) -> Option<f64> {
+        // เวลาในตารางตัดเศษเป็นมิลลิวินาที
+        let ms = ((at + self.start) * 1000.0 + 1.0) as i64 - self.base;
+        let time = |frame: &u32| self.times.get(*frame as usize).map(|t| i64::from(*t));
+        let shown = self
+            .keys
+            .partition_point(|k| time(k).is_some_and(|t| t <= ms));
+        let key = time(self.keys.get(shown.checked_sub(1)?)?)?;
+        Some((key + self.base) as f64 / 1000.0 - self.start)
+    }
+}
+
+/// คีย์เฟรมก่อนเวลานี้ รู้เฉพาะหนังที่อ่านตารางเฟรมไว้แล้ว ไม่อ่านไฟล์เพิ่ม
+pub(crate) fn key_before(movie: &Path, at: f64) -> Option<f64> {
+    mem_get(&key_of(movie))?.key_before(at)
 }
 
 pub(super) fn mem_put(t: Arc<VidTable>) {

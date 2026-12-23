@@ -11,6 +11,7 @@ use serde_json::Value;
 use super::source_parse::{add_frame_info, canvas_of, number, parse};
 use super::timing::{self, Rational, Sampled};
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
+use crate::video::seek::runway;
 
 /// เวลารอของตัวอ่านทุกตัวในโฟลเดอร์นี้ · ปกติตอบในหนึ่งวินาที เผื่อฮาร์ดดิสก์ที่เพิ่งตื่นกับเครื่องที่งานอื่นใช้เต็ม
 pub(super) const PROBE_TIMEOUT: Duration = Duration::from_secs(300);
@@ -221,9 +222,24 @@ fn opening_frame(tools: &Path, path: &Path, seen: &Sampled) -> Result<Option<Fir
     }
 }
 
-/// เฟรมแรกตั้งแต่เวลานี้ในไฟล์
-pub(super) fn frame_from(tools: &Path, path: &Path, at: f64) -> Result<Option<FirstFrame>, String> {
-    first_frame(tools, path, &format!("{at:.3}%+2"), at)
+/// เฟรมแรกตั้งแต่ at วินาทีจากต้นไฟล์ ซึ่งเริ่มที่เวลา start
+/// ffprobe กระโดดในไฟล์ที่ไม่มีดัชนีแล้วเริ่มถอดที่คีย์เฟรมถัดไปเหมือน ffmpeg (seek.rs) และไม่เผื่อถอยให้ จึงถอยเพิ่มอีกครึ่งวินาที
+pub(super) fn frame_from(
+    tools: &Path,
+    path: &Path,
+    start: f64,
+    at: f64,
+) -> Result<Option<FirstFrame>, String> {
+    let back = runway(tools, path, at);
+    let (open, until) = (at - back - 0.5, start + at + 2.0);
+    let interval = if back <= 0.0 {
+        format!("{:.3}%{until:.3}", start + at)
+    } else if open > 0.0 {
+        format!("{:.3}%{until:.3}", start + open)
+    } else {
+        format!("%{until:.3}")
+    };
+    first_frame(tools, path, &interval, start + at)
 }
 
 /// interval คือช่วงที่ให้ ffprobe ถอด · from คือเวลาต่ำสุดที่รับ

@@ -50,6 +50,7 @@ pub const THUMB_QUALITY: u8 = 50;
 /// ตัวเลือก ffmpeg แตก count เฟรมจาก ss เป็นภาพดิบ rgb24 ขนาด w × h
 /// pre ตัวกรองหน้าสุด (แปลงแสงของหนัง HDR hdr::sdr_pre · หนังธรรมดาว่าง)
 pub(crate) fn thumb_args(
+    tools: &Path,
     movie: &Path,
     ss: f64,
     count: u32,
@@ -57,7 +58,7 @@ pub(crate) fn thumb_args(
     h: u32,
     pre: &str,
 ) -> Vec<OsString> {
-    let mut a = seek_args(movie, ss, count);
+    let mut a = seek_args(tools, movie, ss, count);
     a.extend([
         "-an".into(),
         "-sn".into(),
@@ -123,6 +124,7 @@ pub async fn grab_thumbs(
             &tools,
             "ffmpeg",
             thumb_args(
+                &tools,
                 &p,
                 ss,
                 count,

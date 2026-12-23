@@ -44,4 +44,4 @@ fn key(path: &str) -> String {
 
 #[cfg(test)]
 #[path = "testkit_tests.rs"]
-mod testkit;
+pub(crate) mod testkit;

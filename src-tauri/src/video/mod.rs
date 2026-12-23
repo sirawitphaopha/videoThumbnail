@@ -5,5 +5,6 @@
 pub mod mpvplay;
 pub mod mpvtools;
 pub mod mpvwatch;
+pub mod seek;
 pub mod vidframes;
 pub mod vidplay;

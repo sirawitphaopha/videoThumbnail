@@ -67,10 +67,10 @@ fn video_shift(w: &Work, p: &Parts) -> Result<f64, String> {
     let start = first_shown(w.cx.tools, p.video)?;
     let v = &w.src.video;
     let at = if let Some([from, _]) = w.video.cut {
-        let from = w.src.start + from;
-        let near = from - 0.3 / v.fps.max(1.0);
-        frame_from(w.cx.tools, Path::new(&w.src.path), near)?
-            .map_or(0.0, |f| (f.time - from).max(0.0))
+        let start = w.src.start;
+        let near = (from - 0.3 / v.fps.max(1.0)).max(0.0);
+        frame_from(w.cx.tools, Path::new(&w.src.path), start, near)?
+            .map_or(0.0, |f| (f.time - start - from).max(0.0))
     } else if p.rest.prepared || !(w.src.is_mkv() && w.video.container.id == "mkv") {
         v.first - w.src.start
     } else {

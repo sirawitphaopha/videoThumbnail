@@ -3,9 +3,8 @@
    ② ทุก 80 ms วางกรอบภาพให้ตรงกล่อง ถามเวลาที่เล่นถึง ส่งความดัง · ของทับกรอบขึ้นภาพนิ่งแทน (mpvView.ts)
    ③ ออกจากหน้า หยุด ซ่อนภาพ ปิดไฟล์ กลับมาเปิดใหม่ที่ตำแหน่งเดิม · หน้าแก้ซับเอา mpv ไปใช้ หน้านี้เปิดใหม่ตอนกลับมา */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { uiLog } from "../../lib/uilog";
 import { refreshTracks } from "./tracks";
-import { inApp, vidApi, type MpvRect } from "../../lib/api";
+import { vidApi, type MpvRect } from "../../lib/api";
 import { claimMpv, mpvGeomOf, releaseMpv } from "../../lib/mpvView";
 import {
   clearAutoPlay,
@@ -18,9 +17,10 @@ import {
   watchListen,
   watchRate,
 } from "../../lib/watchJob";
-import { frameImage } from "../../lib/vidFrames";
 import { useLibrary } from "../../lib/library";
+import { useDrawWatch } from "./useDrawWatch";
 import { useMpvFollow } from "./useMpvFollow";
+import { useSimImage } from "./useSimImage";
 import { seekPlayer } from "./playerClock";
 import { watchActions } from "./watchActions";
 import { getSpeed } from "./speed";
@@ -128,54 +128,7 @@ export function useWatch(active: boolean) {
     };
   }, [active, w.movie, mountTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ตัวเฝ้าการวาด ระหว่างเปิดหน้าดูหนัง หน้าหยุดวาดเกิน 1.5 วินาทีทั้งที่มองเห็นอยู่ จดลงบันทึก (BUGS ข้อ 271.2 จอดำรอบหน้าต่าง หน้าเหมือนค้าง)
-  // ฝั่ง Rust เฝ้าอีกชั้น หน้าเงียบไม่ถามเวลาเกิน 3 วินาที จดสถานะหน้าต่าง (mpvwatch.rs start_dog)
-  useEffect(() => {
-    if (!active) return;
-    let id = 0,
-      last = performance.now(),
-      live = true;
-    const tick = (t: number) => {
-      if (!live) return;
-      const gap = t - last;
-      if (gap > 1500 && document.visibilityState === "visible")
-        uiLog(
-          "ผิดพลาด",
-          "หน้าดูหนังหยุดวาด",
-          `${Math.round(gap)} ms · หน้าต่าง ${innerWidth}×${innerHeight} ที่ ${screenX},${screenY} · จอ ${screen.width}×${screen.height} · โฟกัส ${document.hasFocus()} · เต็มจอ ${!!document.fullscreenElement} · กำลังเล่น ${getWatch().playing}`,
-        );
-      last = t;
-      id = requestAnimationFrame(tick);
-    };
-    // หน้าต่างเปลี่ยนขนาดระหว่างเปิดหน้าดูหนัง จดขนาดใหม่หลังนิ่ง 600 ms (BUGS ข้อ 271.3 ถ้าจอดำมาจากหน้าต่างขยายเองจะเห็นตรงนี้)
-    let rz = 0;
-    const onResize = () => {
-      clearTimeout(rz);
-      rz = window.setTimeout(
-        () =>
-          uiLog(
-            "หน้า",
-            "หน้าต่างเปลี่ยนขนาด",
-            `${innerWidth}×${innerHeight} ที่ ${screenX},${screenY} · จอ ${screen.width}×${screen.height} พื้นที่ใช้ได้ ${screen.availWidth}×${screen.availHeight} · เต็มจอ ${!!document.fullscreenElement}`,
-          ),
-        600,
-      );
-    };
-    window.addEventListener("resize", onResize);
-    // หน้าต่างถูกย่อหรือซ่อน การวาดหยุดตามปกติ เริ่มนับใหม่ตอนกลับมา
-    const vis = () => {
-      last = performance.now();
-    };
-    document.addEventListener("visibilitychange", vis);
-    id = requestAnimationFrame(tick);
-    return () => {
-      live = false;
-      cancelAnimationFrame(id);
-      clearTimeout(rz);
-      window.removeEventListener("resize", onResize);
-      document.removeEventListener("visibilitychange", vis);
-    };
-  }, [active]);
+  useDrawWatch(active);
 
   // ② วางกรอบ ถามเวลา ความดัง (useMpvFollow.ts)
   useMpvFollow(active, box, opened, geo);
@@ -231,24 +184,7 @@ export function useWatch(active: boolean) {
     };
   }, [active]);
 
-  // ระบบจำลองบนเว็บไม่มี mpv วาดภาพ ขึ้นภาพของเฟรมที่หยุดอยู่แทน · โปรแกรมจริงใช้ภาพของ mpv
-  const [simImg, setSimImg] = useState<string | null>(null);
-  useEffect(() => {
-    if ((inApp && !(window as unknown as { __simView?: boolean }).__simView) || !w.movie || !w.table) return;
-    let live = true;
-    // หน้าดูหนังเปิดอยู่ ของลอยขึ้นครบทั้งก้อนทันที ไม่ค่อย ๆ ขยายจากบนลงล่าง ช่องที่เจาะในภาพ mpv จึงเจาะครั้งเดียวเต็มกรอบ (BUGS ข้อ 175.80)
-    document.documentElement.classList.add("mpv-live");
-    frameImage(w.movie, w.table, frame, 360).then(
-      (u) => {
-        if (live) setSimImg(u);
-      },
-      () => {},
-    );
-    return () => {
-      live = false;
-      document.documentElement.classList.remove("mpv-live");
-    };
-  }, [w.movie, w.table, frame]);
+  const simImg = useSimImage(w, frame);
 
   // oxlint-disable-next-line react/refs -- opening เปลี่ยนพร้อมกับ opened ทุกครั้ง หน้าจึงวาดใหม่ได้ค่าล่าสุดเสมอ
   const { ready, seekMs, seekFrame, toggle, step, pause, mark } = watchActions({

@@ -1,83 +1,337 @@
 /* หน้าคลังภาพ (BUGS ข้อ 202.2 · ยกจากมอคอัป docs/mockups/gallery-pick.html) · ช่องภาพใช้ .gcell ของ framegrab.css */
-.galpage { display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; }
-.galpage > .galhead { padding: 0 18px; }
+.galpage {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.galpage > .galhead {
+  padding: 0 18px;
+}
 /* แถวเดียวเตี้ยเท่าแถวหัวชั้นของชั้นวาง (BUGS ข้อ 203.20 "ขอเล็กเท่าหน้าเเรก" · แบบเดียวกับแถวแท็บหน้าเฟรม framegrab.css ข้อ 180.1)
    สูง 30 จุด กลุ่มปุ่มไม่มีกรอบ เส้นคั่นระหว่างกลุ่ม ปุ่ม ช่องค้น ตัวเรียง สูง 24 จุดมุมมน 7 จุด */
-.galhead > .galrow { height: 30px; align-items: stretch; gap: 0; }
+.galhead > .galrow {
+  height: 30px;
+  align-items: stretch;
+  gap: 0;
+}
 /* แถบชื่อโปรแกรมใช้ .topbar.shelf-ttl ของชั้นวาง (layout.css) · ชื่อหน้าแทนที่ชื่อโฟลเดอร์ ตัวอักษร 13 ตัวนับสีจาง (BUGS ข้อ 203.22) */
 /* ช่องค้นหาชิดขวาสุด ติดปุ่มย่อขยายหน้าต่าง (BUGS ข้อ 203.24 "ย้ายไปไว้ขวาสุด") */
-.titlebar .topbar.shelf-ttl.galbar { grid-template-columns: minmax(0, 1fr) var(--gal-sw, 260px); padding-right: max(0px, var(--gal-pr, 8px)); margin-right: min(0px, var(--gal-pr, 8px)); }
-.titlebar .galbar .galttl { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 400; min-width: 0; white-space: nowrap; }
-.titlebar .galbar .galttl .small { color: var(--txt3); }
-.galhead > .galrow > :is(.seg, .gdiv) + :is(.seg, .gdiv) { border-left: 1px solid var(--line); }
-.galhead > .galrow > span + :is(.seg, .gdiv) { border-left: 1px solid var(--line); }
-.galhead .seg { height: 100%; border: 0; border-radius: 0; background: transparent; align-items: center; padding: 0 3px; gap: 2px; }
-.galhead .seg button { height: 24px; border: 0; border-radius: 7px; background-color: transparent; padding: 0 10px; font-size: 13px; }
-.galhead .seg button:hover { background-color: #faedf1; color: var(--accent-ink); }
-.galhead .seg button.on { background-color: var(--accent-soft); }
-.galhead .seg button.on:hover { background-color: #f8dde7; color: var(--accent-d); }
-.galhead .gdiv { display: flex; align-items: center; gap: 2px; padding: 0 3px; }
-.galhead .gdiv .dd { height: 24px; border: 0; border-radius: 7px; background-color: transparent; box-shadow: none; font-size: 13px; }
-.galhead .gdiv .dd:hover { background-color: #faedf1; color: var(--accent-ink); }
-.galhead .gdiv .search { height: 24px; font-size: 13px; }
-.galbody { flex: 1; min-height: 0; display: flex; }
-.galright { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 18px 0; }
+.titlebar .topbar.shelf-ttl.galbar {
+  grid-template-columns: minmax(0, 1fr) var(--gal-sw, 260px);
+  padding-right: max(0px, var(--gal-pr, 8px));
+  margin-right: min(0px, var(--gal-pr, 8px));
+}
+.titlebar .galbar .galttl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  min-width: 0;
+  white-space: nowrap;
+}
+.titlebar .galbar .galttl .small {
+  color: var(--txt3);
+}
+.galhead > .galrow > :is(.seg, .gdiv) + :is(.seg, .gdiv) {
+  border-left: 1px solid var(--line);
+}
+.galhead > .galrow > span + :is(.seg, .gdiv) {
+  border-left: 1px solid var(--line);
+}
+.galhead .seg {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  align-items: center;
+  padding: 0 3px;
+  gap: 2px;
+}
+.galhead .seg button {
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background-color: transparent;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.galhead .seg button:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
+.galhead .seg button.on {
+  background-color: var(--accent-soft);
+}
+.galhead .seg button.on:hover {
+  background-color: #f8dde7;
+  color: var(--accent-d);
+}
+.galhead .gdiv {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px;
+}
+.galhead .gdiv .dd {
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 13px;
+}
+.galhead .gdiv .dd:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
+.galhead .gdiv .search {
+  height: 24px;
+  font-size: 13px;
+}
+.galbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.galright {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 18px;
+}
 /* หัวหน้าแถวเดียว ใต้แถวมีเส้นแบ่งแนวนอน (BUGS ข้อ 203.17 203.18) */
-.galhead { display: flex; flex-direction: column; gap: 10px; flex: none; border-bottom: 1px solid var(--line); }
-.galrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.galttl { font-size: 16px; font-weight: 600; color: var(--txt); display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 0 1 auto; white-space: nowrap; }
-.galttl-t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.galttl .small { font-weight: 400; color: var(--txt3); flex: none; }
-.galscroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 16px; }
-.galgroup + .galgroup { margin-top: 18px; }
-.galgh { display: flex; align-items: center; gap: 10px; margin: 0 2px 8px; font-size: 14px; color: var(--txt); min-width: 0; }
-.galgh .small { color: var(--txt3); white-space: nowrap; flex: none; }
-.galgname { white-space: nowrap; overflow: hidden; min-width: 0; }
-.galgrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-content: start; user-select: none; }
-[data-gallery] .gimg { border-radius: 0; }
-/* ป้ายใต้ภาพ ไอคอนเล็กไม่มีวงพื้น หัวใจชมพูเดียวกับทั้งโปรแกรม ติ๊กเขียว ไฟล์หายคำสีส้ม (BUGS ข้อ 203.19) */
-/* บรรทัดใต้ภาพเป็นช่องคงที่ หัวใจ 14 | บันทึก 14 | เวลาหรือชื่อ | เฟรมชิดขวา ทุกภาพตรงแนวกัน (BUGS ข้อ 203.37) */
-[data-gallery] .gcap { display: grid; grid-template-columns: 14px 14px minmax(0, 1fr) auto; align-items: center; column-gap: 4px; }
-[data-gallery] .gcap > b { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.galmk { display: inline-flex; align-items: center; width: 14px; height: 14px; }
-.galmk > span { display: inline-flex; }
-/* ช่องที่ยังไม่มี ใส่หัวใจเปล่ากับไอคอนบันทึกสีจาง ไม่เว้นว่าง (BUGS ข้อ 203.40 "ใส่หัสใจว่าง เเละปุ่มดาวโหลดที่สื่อว่ายังไม่โหลดด้วย") */
-.galmk-off { color: var(--txt3); opacity: .45; }
-/* เส้นแบ่งระหว่างหนังแต่ละเรื่องและระหว่างกลุ่มวันที่ (BUGS ข้อ 203.23 "เส้นเเบ่งหนังเเต่ละเรื่อง") */
-.galgroup + .galgroup { border-top: 1px solid var(--line); padding-top: 14px; }
-.galfail { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #c9c9cf; }
-.galname { overflow: hidden; white-space: nowrap; min-width: 0; }
-.galposter { display: block; aspect-ratio: 2 / 3; object-fit: cover; flex: none; border-radius: 0; }
-.galnopost { background: repeating-linear-gradient(135deg, #f3dce4 0 6px, #faf0f3 6px 12px); }
-.galall { display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); }
-.galside .galright { padding-left: 16px; }
-.gallist { width: 260px; flex: none; border-right: 1px solid var(--line); overflow: auto; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; }
-.galitem { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 9px; background: transparent; font: inherit; text-align: left; cursor: pointer; color: var(--txt); flex: none; }
-.galitem:hover { background: var(--accent-soft); }
-.galitem.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
-.galitem.galskel { cursor: default; }
-.galitem.galskel:hover { background: transparent; }
-.galit { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
-.galit b { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; }
-.galit .small { color: var(--txt3); white-space: nowrap; }
-.gcell.galskel { cursor: default; }
-.gcell.galskel:hover { border-color: transparent; }
-.galempty { padding: 48px 16px; text-align: center; color: var(--txt3); }
-.galfailnote { color: var(--warn, #b45309); flex: none; }
-/* ปุ่มแบ่งช่องในหัวหน้าสูงเท่าช่องค้นกับปุ่มเรียง 38 จุด (สกิล form-input ⑥ ของแถวเดียวกันสูงเท่ากัน) */
+.galhead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.galrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.galttl {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--txt);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+.galttl-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.galttl .small {
+  font-weight: 400;
+  color: var(--txt3);
+  flex: none;
+}
+.galscroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* ระยะบนอยู่ในกล่องที่เลื่อน เลื่อนแล้วภาพลอดใต้หัวหน้าพอดี ไม่ขาดกลางที่ว่าง */
+  padding: 12px 0 16px;
+}
+.galgrid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-content: start;
+  user-select: none;
+}
+.galposter {
+  display: block;
+  width: 30px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  flex: none;
+  border-radius: 0;
+}
+.galnopost {
+  background: repeating-linear-gradient(135deg, #f3dce4 0 6px, #faf0f3 6px 12px);
+}
+.galall {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.galside .galright {
+  padding-left: 16px;
+}
+.gallist {
+  width: 260px;
+  flex: none;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  padding: 10px 8px;
+  box-sizing: border-box;
+}
+.galnames {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* สูงคงที่ แถวไกลจอเป็นปุ่มเปล่าสูงเท่ากัน */
+.galitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 57px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--txt);
+  flex: none;
+}
+.galitem:hover {
+  background: var(--accent-soft);
+}
+.galitem.on {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.galitem.galskel {
+  cursor: default;
+}
+.galitem.galskel:hover {
+  background: transparent;
+}
+.galit {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.galit b {
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.galit .small {
+  color: var(--txt3);
+  white-space: nowrap;
+}
+.gcell.galskel {
+  cursor: default;
+}
+.gcell.galskel:hover {
+  border-color: transparent;
+}
+.galempty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--txt3);
+}
+.galfailnote {
+  color: var(--warn, #b45309);
+  flex: none;
+  margin-top: 12px;
+}
+.galspace {
+  flex: 1;
+}
+/* โครงจาง */
+.galsubskel {
+  width: 120px;
+  height: 12px;
+  align-self: center;
+}
+.galbar1 {
+  width: 120px;
+  height: 12px;
+}
+.galbar2 {
+  width: 90px;
+  height: 10px;
+  margin-top: 6px;
+}
+.galbar3 {
+  width: 60px;
+  height: 10px;
+}
 
 /* หน้าต่างรายละเอียดภาพ คอลัมน์หัวข้อกว้างตามหัวข้อที่ยาวที่สุด ที่อยู่ไฟล์ตัดบรรทัดได้ · เปิดจากเมนูในภาพเต็มจอแล้วอยู่เหนือตัวดูรูป (BUGS ข้อ 203.47) */
-.galinfo .mir { grid-template-columns: calc(var(--mik, 20ch) + 8px) 14px 1fr; }
-.galinfo .mir > span:last-child { overflow-wrap: anywhere; }
-.galinfo > div:first-child > .mih { border-top-color: transparent; margin-top: 0; padding-top: 0; }
-body:has(.ivw-btn) .dlg-back:has([data-galinfo]) { z-index: calc(var(--z-viewer) + 2); }
+.galinfo .mir {
+  grid-template-columns: calc(var(--mik, 20ch) + 8px) 14px 1fr;
+}
+.galinfo .mir > span:last-child {
+  overflow-wrap: anywhere;
+}
+.galinfo > div:first-child > .mih {
+  border-top-color: transparent;
+  margin-top: 0;
+  padding-top: 0;
+}
+body:has(.ivw-btn) .dlg-back:has([data-galinfo]) {
+  z-index: calc(var(--z-viewer) + 2);
+}
 /* หัวหน้าต่างรายละเอียดตรึงไว้ เลื่อนเฉพาะเนื้อหา ปุ่มปิดชิดขวาหัว (BUGS ข้อ 203.48) */
-.dlg:has(.galinfo-scroll) { display: flex; flex-direction: column; overflow: hidden; }
-.dlg:has(.galinfo-scroll) > h4 { flex: none; }
-.galinfo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dlg:has(.galinfo-scroll) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dlg:has(.galinfo-scroll) > h4 {
+  flex: none;
+}
+.galinfo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 /* กรอบอยู่ที่กล่องที่เลื่อน ไม่ใช่กล่องข้อความ เส้นบนใต้หัวจึงไม่เลื่อนหาย (BUGS ข้อ 203.48.1 "ขีดแบ่งหายไปไหน") */
-.galinfo-scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-.galinfo-scroll > .mi { border: 0; border-radius: 0; }
+.galinfo-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.galinfo-scroll > .mi {
+  border: 0;
+  border-radius: 0;
+}
 /* เปิดในคลังภาพจากการ์ดเฟรมที่ชอบ ภาพที่หาเจอกะพริบกรอบสามครั้ง (BUGS ข้อ 203.57) */
-@keyframes galflash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 3px var(--accent), 0 0 14px 2px color-mix(in srgb, var(--accent) 45%, transparent); } }
-[data-gal-flash] .gimg { animation: galflash .8s ease-in-out 3; }
+@keyframes galflash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--accent),
+      0 0 14px 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+[data-gal-flash] .gimg {
+  animation: galflash 0.8s ease-in-out 3;
+}

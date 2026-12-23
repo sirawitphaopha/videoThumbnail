@@ -5,9 +5,18 @@ import type { SubDoc } from "./subdoc";
 
 /** at เวลาที่กดหัวใจ มิลลิวินาทีนับจาก 1970 ไม่มี = กดก่อนโปรแกรมจดวันที่ (BUGS ข้อ 202.5) */
 export type FrameLike = { n: number; ms: number; at?: number };
-export type SavedFrame = { n: number; path: string; tag?: string; track?: string; at?: number };
+/** ภาพเคลื่อนไหวที่ทำจากฉาก ไม่มีช่องพวกนี้คือภาพนิ่ง (BUGS ข้อ 1113) */
+type Moving = { kind?: "gif" | "webp" | "avif"; seconds?: number; frames?: number };
+export type SavedFrame = { n: number; path: string; tag?: string; track?: string; at?: number } & Moving;
 /** ภาพที่บันทึกแล้วของเรื่อง · tag ส่วนต่อท้ายของภาพพร้อมซับ (ว่าง = ไม่มีซับ) · exists ไฟล์ยังอยู่ · recorded โปรแกรมจดไว้ (ไม่ใช่ = เจอจากชื่อไฟล์ในโฟลเดอร์อย่างเดียว) */
-export type SavedOut = { n: number; path: string; tag: string; exists: boolean; recorded: boolean; at?: number };
+export type SavedOut = {
+  n: number;
+  path: string;
+  tag: string;
+  exists: boolean;
+  recorded: boolean;
+  at?: number;
+} & Moving;
 /** ค่าตั้งของภาพเฟรมที่บันทึก (หน้าตั้งค่าหัวข้อเฟรม) · cacheDir โฟลเดอร์แคชภาพเต็ม ว่าง = ในข้อมูลโปรแกรมบนไดรฟ์ C (BUGS ข้อ 170.5 ③) */
 /** hdrPick คำตอบของหนัง HDR แต่ละเรื่อง heic หรือ sdr กุญแจคือเลขเรื่องหรือที่อยู่ตัวเล็ก (BUGS ข้อ 170.5 ④) */
 export type FrameImg = {

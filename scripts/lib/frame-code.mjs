@@ -23,21 +23,24 @@ function run(tool, args) {
   return r.stdout;
 }
 
-/** ขนาดภาพของวิดีโอหลัก ไม่นับปก */
+/** ขนาดภาพของวิดีโอหลัก ไม่นับปก · AVIF เคลื่อนไหวมีภาพนิ่งหนึ่งเฟรมเป็นสายแรก ตัวเรื่องอยู่สายถัดไป จึงเอาสายที่เฟรมมากสุด */
 function size(file) {
   const out = run("ffprobe", [
     "-v",
     "error",
     "-select_streams",
-    "V:0",
+    "V",
     "-show_entries",
-    "stream=width,height",
+    "stream=width,height,nb_frames",
     "-of",
     "json",
     file,
   ]);
-  const { width, height } = JSON.parse(out).streams[0];
-  return { w: width, h: height, x: 0, y: 0 };
+  const streams = JSON.parse(out).streams,
+    counts = streams.map((s) => Number(s.nb_frames) || 0),
+    at = counts.indexOf(Math.max(...counts)),
+    { width, height } = streams[at];
+  return { w: width, h: height, x: 0, y: 0, at };
 }
 
 function decode(cells) {
@@ -54,7 +57,8 @@ function decode(cells) {
  * crop คือส่วนของภาพที่ความสูงเท่ากับภาพเดิมทั้งความสูง { w, h, x, y } ใช้กับชุดที่เติมขอบ ไม่ใส่คือทั้งภาพ
  */
 export function readFrames(file, { crop } = {}) {
-  const pic = crop ?? size(file),
+  const main = size(file),
+    pic = crop ?? main,
     scale = pic.h / STRIP.height,
     // ปัดเป็นเลขคู่ ตัวตัดภาพ 4:2:0 เลื่อนได้ทีละสองจุด
     even = (n) => Math.round(n / 2) * 2,
@@ -65,7 +69,7 @@ export function readFrames(file, { crop } = {}) {
   const graph = `crop=${w}:${h}:${x}:${y}:exact=1,scale=${ROW}:${DOTS}:flags=area,format=gray`;
   // prettier-ignore
   const raw = run("ffmpeg", [
-    "-hide_banner", "-nostdin", "-loglevel", "error", "-i", file, "-map", "0:V:0",
+    "-hide_banner", "-nostdin", "-loglevel", "error", "-i", file, "-map", `0:V:${main.at}`,
     "-vf", graph, "-fps_mode", "passthrough", "-f", "rawvideo", "-",
   ]);
   const inner = [DOTS / 2 - 1, DOTS / 2];

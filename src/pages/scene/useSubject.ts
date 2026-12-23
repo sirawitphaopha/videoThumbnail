@@ -23,12 +23,13 @@ export function useSubject(active: boolean, req: SceneReq | null, onConsumed: ()
     idle = active && !w.movie && !req && !shownLost,
     all = useSavedScenes(idle ? {} : null),
     newest: SavedScene | null = (idle && all.items?.[0]) || null,
-    /** ฉากที่ให้เลือกไว้ตอนเปิดเรื่องเสร็จ */
-    firstRef = useRef<string | null>(null);
+    /** ฉากที่ให้เลือกไว้ตอนเปิดเรื่องเสร็จ anim เปิดหน้าต่างทำภาพเคลื่อนไหวต่อด้วย
+     * จำเรื่องไว้คู่กัน เรื่องก่อนยังอยู่บนจออีกครู่หนึ่ง ต้องไม่ใช่เรื่องนั้นที่รับไป (BUGS ข้อ 1140) */
+    wantRef = useRef<{ path: string; scene: string; anim: boolean } | null>(null);
 
   /** เปิดเรื่องของฉากนี้แล้วเลือกฉากนี้ */
   const go = (s: SavedScene) => {
-    firstRef.current = s.id;
+    wantRef.current = { path: s.file.path, scene: s.id, anim: false };
     if (s.here) {
       setLost(null);
       watchOpen(s.file.path, s.movie, s.from * 1000);
@@ -36,7 +37,7 @@ export function useSubject(active: boolean, req: SceneReq | null, onConsumed: ()
   };
   useEffect(() => {
     if (!active || !req) return;
-    firstRef.current = req.scene ?? null;
+    wantRef.current = req.scene ? { path: req.path, scene: req.scene, anim: !!req.anim } : null;
     // oxlint-disable-next-line react/set-state-in-effect -- รับคำสั่งจากหน้าอื่นครั้งเดียว
     setLost(null);
     watchOpen(req.path, req.id ?? null);
@@ -49,7 +50,7 @@ export function useSubject(active: boolean, req: SceneReq | null, onConsumed: ()
 
   return {
     subject: shownLost ?? (w.movie ? { movie: w.id, path: w.movie, title: stem(w.movie) } : null),
-    firstRef,
+    wantRef,
     lost: !!shownLost,
     go,
     /** ยังไม่รู้ว่าจะแสดงเรื่องไหน */

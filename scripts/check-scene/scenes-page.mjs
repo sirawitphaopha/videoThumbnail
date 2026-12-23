@@ -1,7 +1,16 @@
 // ฉากของ check-scene-page.mjs หน้าฉากแบบโปรแกรมตัดต่อ (BUGS ข้อ 1112 · ข้อตกลง 2.2 หัวข้อ 1 ถึง 4) · ส่วนเส้นเวลาอยู่ scenes-page-drag.mjs
+import { readFileSync } from "node:fs";
 import { SP, changed, pick } from "./page-kit.mjs";
 import { another, crowd, dragging, nudging, panning, snapping, zooming } from "./scenes-page-drag.mjs";
 import { kinds } from "./sim.mjs";
+
+/** ปุ่มที่เปิดใช้แล้ว อ่านจากไฟล์จริง เปิดชั้นถัดไปแล้วตัวตรวจนี้ไม่ต้องแก้ */
+const READY = Object.fromEntries(
+  [...readFileSync("src/lib/scene/ready.ts", "utf8").matchAll(/(\w+): (true|false)/g)].map((m) => [
+    m[1],
+    m[2] === "true",
+  ]),
+);
 
 async function whole(t) {
   const items = await t.list();
@@ -20,14 +29,17 @@ async function whole(t) {
     "โน้ตกับแท็กขึ้นครบ",
     (await t.one(SP.note).inputValue()) === "ภาพดาวสะท้อนน้ำ" && (await t.count(SP.tag("ทะเล"))) === 1,
   );
-  for (const [css, name] of [
-    ["[data-sp-anim]", "ทำ GIF"],
-    ["[data-sp-cut]", "ตัดเป็นไฟล์"],
-    ["[data-sp-join]", "รวมไฟล์"],
+  for (const [id, name] of [
+    ["anim", "ทำ GIF"],
+    ["cut", "ตัดเป็นไฟล์"],
   ]) {
-    const { on, why } = await t.able(css);
-    t.check(`ปุ่ม ${name} ยังกดไม่ได้และบอกเหตุ`, !on && why.length > 5, { on, why });
+    const { on, why } = await t.able(`[data-sp-${id}]`);
+    if (READY[id]) t.check(`ปุ่ม ${name} กดได้`, on, why);
+    else t.check(`ปุ่ม ${name} ยังกดไม่ได้และบอกเหตุ`, !on && why.length > 5, { on, why });
   }
+  // รวมไฟล์ต้องเลือกฉากก่อน จึงกดไม่ได้ตอนนี้ทั้งก่อนและหลังเปิดใช้
+  const join = await t.able("[data-sp-join]");
+  t.check("ปุ่ม รวมไฟล์ ยังไม่ได้เลือกฉาก กดไม่ได้และบอกเหตุ", !join.on && join.why.length > 5, join);
 }
 
 async function details(t) {
@@ -173,13 +185,14 @@ async function layout(t) {
 
 const all = { scenes: kinds() };
 
-/** สีของชิ้นกลางที่ทุกหน้าใช้ ปุ่มแดงตอนชี้กับโครงจางตอนรอ (BUGS ข้อ 1125) */
+/** สีของชิ้นกลางที่ทุกหน้าใช้ ปุ่มแดง ตัวหนังสือแดง กับโครงจางตอนรอ (BUGS ข้อ 1125 1125.1) */
 async function darkTone(t) {
   await t.eva(() =>
     document.body.insertAdjacentHTML(
       "beforeend",
       `<div id="probe" style="position:fixed;left:0;top:0;z-index:99999;padding:16px;background:var(--win)">
-        <div class="skel" style="width:300px;height:40px"></div><button class="btn btn-bad">ลบฉากนี้</button></div>`,
+        <div class="skel" style="width:300px;height:40px"></div><button class="btn btn-bad">ลบฉากนี้</button>
+        <button class="btn btn-bad" id="calm">ลบ</button><b style="color:var(--bad-ink)">ข้อผิดพลาด</b></div>`,
     ),
   );
   await t.one("#probe .btn-bad").hover();
@@ -199,10 +212,14 @@ async function darkTone(t) {
     const [wave] = of("#probe .skel").backgroundImage.match(/(rgb|color)\([^)]*\)/);
     return {
       button: gap(of("#probe .btn-bad").color, of("#probe .btn-bad").backgroundColor),
+      calm: gap(of("#calm").color, of("#calm").backgroundColor),
+      words: gap(of("#probe b").color, of("#probe").backgroundColor),
       wave: gap(wave, of("#probe").backgroundColor),
     };
   });
   t.check("โทนมืด ปุ่มแดงตอนชี้อ่านออก", seen.button >= 4.5, seen);
+  t.check("โทนมืด ปุ่มแดงตอนยังไม่ชี้อ่านออก", seen.calm >= 4.5, seen);
+  t.check("โทนมืด ตัวหนังสือสีแดงของทุกหน้าอ่านออก", seen.words >= 4.5, seen);
   t.check("โทนมืด โครงจางตอนรอเห็นชัดจากพื้น", seen.wave >= 1.12, seen);
   // สีที่ผสมกับขาวตรง ๆ ตัวแปลงโทนไม่แปลง ช่องค้นหาเคยเป็นสีขาวกลางแถบมืด (BUGS ข้อ 1130)
   await t.eva(() => document.getElementById("probe").remove());

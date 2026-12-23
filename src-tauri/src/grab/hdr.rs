@@ -270,7 +270,7 @@ pub fn overlay16(
 
 /// ภาพเต็ม 16 bit ไม่แปลงแสงของเฟรมจากไฟล์หนัง (ต้นฉบับของ HEIC HDR)
 pub fn frame_png16(tools: &Path, movie: &Path, ss: f64) -> Result<Vec<u8>, String> {
-    let mut a = crate::video::vidframes::seek_args(movie, ss, 1);
+    let mut a = crate::video::vidframes::seek_args(tools, movie, ss, 1);
     a.extend([
         "-an".into(),
         "-sn".into(),

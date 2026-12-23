@@ -31,7 +31,9 @@ export type ToneKey =
   | "ok-line"
   | "ok-ink"
   | "warn-bg"
-  | "warn-ink";
+  | "warn-ink"
+  | "bad-bg"
+  | "bad-ink";
 export type Tone = {
   id: string;
   name: string;
@@ -83,6 +85,8 @@ const quartz: Tone = {
     "ok-ink": "#2c6e4a",
     "warn-bg": "#fbf1dc",
     "warn-ink": "#815a0c",
+    "bad-bg": "#fde5e5",
+    "bad-ink": "#b04545",
   },
 };
 
@@ -122,6 +126,8 @@ const wine: Tone = {
     "ok-ink": "#2e6b45",
     "warn-bg": "#f9efd9",
     "warn-ink": "#7d560b",
+    "bad-bg": "#fde5e5",
+    "bad-ink": "#b04545",
   },
 };
 
@@ -162,6 +168,8 @@ const night: Tone = {
     "ok-ink": "#9be0bf",
     "warn-bg": "#3a2d12",
     "warn-ink": "#f0cd80",
+    "bad-bg": "#3f1d20",
+    "bad-ink": "#efabab",
   },
 };
 
@@ -201,6 +209,8 @@ const sage: Tone = {
     "ok-ink": "#3f6650",
     "warn-bg": "#f9f0dc",
     "warn-ink": "#7d5c12",
+    "bad-bg": "#fde5e5",
+    "bad-ink": "#b04545",
   },
 };
 
@@ -240,6 +250,8 @@ const mauve: Tone = {
     "ok-ink": "#2d6b4a",
     "warn-bg": "#f9f0dc",
     "warn-ink": "#7d5c12",
+    "bad-bg": "#fde5e5",
+    "bad-ink": "#b04545",
   },
 };
 
@@ -282,6 +294,8 @@ const teal: Tone = {
     "ok-ink": "#2c6e4a",
     "warn-bg": "#fbf1dc",
     "warn-ink": "#815a0c",
+    "bad-bg": "#fde5e5",
+    "bad-ink": "#b04545",
   },
 };
 
@@ -321,6 +335,8 @@ const ocean: Tone = {
     "ok-ink": "#2c6e4a",
     "warn-bg": "#fbf1dc",
     "warn-ink": "#815a0c",
+    "bad-bg": "#fde5e5",
+    "bad-ink": "#b04545",
   },
 };
 

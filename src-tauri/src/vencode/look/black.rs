@@ -1,7 +1,10 @@
 //! ช่วงจอดำต้นเรื่องกับท้ายเรื่อง (BUGS ข้อ 1074 · รายงานข้อ 8.2.7)
 //! ดูภาพย่อจากหัวไปท้ายจนเจอเฟรมแรกที่ไม่ดำ ส่วนใหญ่เจอในวินาทีแรก · ท้ายเรื่องย้อนกลับทีละช่วง ช่วงถัดไปยาวขึ้นสี่เท่า
+use std::path::Path;
+
 use super::super::args::words;
 use super::{BlackEnds, FoundCrop, Search, Stop, black_level, brightness};
+use crate::video::seek::open_at;
 
 /// ขนาดภาพย่อที่ใช้ดู เล็กพอให้เร็ว ใหญ่พอให้ตัวหนังสือเครดิตยังสว่าง
 const W: usize = 160;
@@ -79,7 +82,7 @@ fn darkness(s: &Search, crop: Option<FoundCrop>, from: f64, long: f64) -> Result
     let graph = format!("{inside}extractplanes=y,scale={W}:{H}:flags=area");
     let mut args = words("-hide_banner -nostdin -loglevel level+error -n");
     if from > 0.0 {
-        args.extend(["-ss".into(), format!("{from:.3}")]);
+        args.extend(open_at(&s.src.tools, Path::new(&s.src.path), from));
     }
     args.extend([
         "-t".into(),

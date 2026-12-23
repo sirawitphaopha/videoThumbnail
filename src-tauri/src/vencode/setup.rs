@@ -22,7 +22,7 @@ fn measure(tools: &Path, src: &SourceInfo, cut: Option<[f64; 2]>) -> Result<Cloc
     let (origin, until) = match cut {
         None => (v.first - src.start, end),
         Some([from, to]) => {
-            let first = frame_from(tools, path, src.start + from - 0.3 * frame)?;
+            let first = frame_from(tools, path, src.start, (from - 0.3 * frame).max(0.0))?;
             (first.map_or(from, |f| f.time - src.start), to.min(end))
         }
     };

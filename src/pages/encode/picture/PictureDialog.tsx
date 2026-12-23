@@ -10,7 +10,7 @@ import { IcAdjust, IcFilmRoll, IcNothing, IcOut } from "../../../components/icon
 import { CardIcon, Phr } from "../../../components/ui";
 import { PIC_TABS, SIDE_NAME, type PicTab } from "../../../lib/encode/filters";
 import { fpsText, outFps } from "../../../lib/encode/fps";
-import type { EncodePg } from "../useEncodePage";
+import type { PictureHost } from "../dialogHosts";
 import { CleanTab, SharpTab } from "./CleanTabs";
 import ColorTab from "./ColorTab";
 import CropTab from "./CropTab";
@@ -35,7 +35,7 @@ const BODY: Record<PicTab, (p: { pic: Pic }) => React.ReactNode> = {
   text: TextTab,
 };
 
-export default function PictureDialog({ pg, first = "crop" }: { pg: EncodePg; first?: PicTab }) {
+export default function PictureDialog({ pg, first = "crop" }: { pg: PictureHost; first?: PicTab }) {
   const pic = usePicture(pg, first),
     zoom = useSplitView(),
     [fit, setFit] = useState(1),

@@ -14,6 +14,7 @@ import { BACK } from "../lib/backLabel";
 import FileInfoPage from "../pages/mediainfo/FileInfoPage";
 import WatchPage from "../pages/watch/WatchPage";
 import FrameGrabPage from "../pages/framegrab/FrameGrabPage";
+import { galleryGo } from "../pages/gallery/galleryGo";
 import GalleryPage from "../pages/gallery/GalleryPage";
 import { requestSettingsSec } from "../lib/drives";
 import AppMakePages from "./AppMakePages";
@@ -153,14 +154,7 @@ export default function AppPages({ nav }: { nav: AppNav }) {
           }}
         />,
       )}
-      {slot(
-        "gallery",
-        <GalleryPage
-          onWatch={openWatch}
-          onGrab={openGrab}
-          onCover={(movie, image) => poster.open(movie, posterStartOf(image))}
-        />,
-      )}
+      {slot("gallery", <GalleryPage adult={false} {...galleryGo(nav)} />)}
       {slot(
         "poster",
         <PosterPage

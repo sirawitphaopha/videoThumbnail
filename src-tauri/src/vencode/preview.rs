@@ -19,6 +19,7 @@ use super::{Ctx, look, setup, timing};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::app::lock::LockExt;
 use crate::grab::hdr::{ColorInfo, sdr_pre};
+use crate::video::seek::open_at;
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 pub struct EncodeShot {
@@ -229,7 +230,7 @@ fn command(v: &VideoJob, aim: &Aim, before: &Known, after: &Path) -> Vec<String>
     let open = |a: &mut Vec<String>, at: f64| {
         let seek = v.clock.origin + at - slack;
         if seek > 0.0 {
-            a.extend(["-ss".into(), format!("{seek:.6}")]);
+            a.extend(open_at(&src.tools, Path::new(&src.path), seek));
         }
     };
     open(&mut a, aim.start);

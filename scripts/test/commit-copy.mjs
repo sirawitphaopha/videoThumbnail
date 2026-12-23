@@ -18,6 +18,7 @@ import {
 } from "node:fs";
 import { dirname, join, parse } from "node:path";
 import { ROOT, git } from "../lib/edited-files.mjs";
+import { missingImports } from "../lib/missing-imports.mjs";
 
 const COPY = join(parse(ROOT).root, "dev", "tmp", "commit-copy"),
   /** ของนอก git ที่สำเนาไม่ต้องมี ของที่สร้างใหม่ได้ รายงาน และผลเทสเก่า */
@@ -88,5 +89,12 @@ if (process.argv.includes("--drop")) {
   console.log(
     `สำเนาพร้อมที่ ${COPY}\nไฟล์ที่จะ commit ${git("diff", "--cached", "--name-only").length} ไฟล์ · เชื่อมของนอก git ${linked} อย่าง · สำเนาเห็น ${changed} รายการ`,
   );
+  const lost = missingImports(COPY);
+  if (lost.length) {
+    console.log(
+      `❌ โค้ดเรียกไฟล์ที่ยังไม่ได้ใส่ไว้ให้ commit ${lost.length} จุด\n${lost.map((x) => `  ${x.from} เรียก ${x.to}`).join("\n")}`,
+    );
+    process.exit(1);
+  }
   console.log(`เทส: cd ${COPY} แล้ว CARGO_TARGET_DIR=<โฟลเดอร์คอมไพล์แยก> just test-commit`);
 }

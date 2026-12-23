@@ -82,6 +82,7 @@ fn run_dir(app: &AppHandle, run: &str) -> Result<PathBuf, String> {
 /// ตัวเลือก ffmpeg ถอด count เฟรมจาก ss เป็น PNG ขนาดเต็ม ชื่อไฟล์เป็นเลขเฟรมตั้งแต่ n0
 /// pre ตัวกรองหน้าสุด (แปลงแสงของหนัง HDR ให้ภาพบนจอไม่ซีด hdr::sdr_pre · หนังธรรมดาว่าง)
 pub(crate) fn full_args(
+    tools: &Path,
     movie: &Path,
     ss: f64,
     n0: u32,
@@ -89,7 +90,7 @@ pub(crate) fn full_args(
     dir: &Path,
     pre: &str,
 ) -> Vec<OsString> {
-    let mut a = seek_args(movie, ss, count);
+    let mut a = seek_args(tools, movie, ss, count);
     // ถอดด้วย 4 เธรดแทนทุกเธรดของเครื่อง (ใส่ก่อน -i คือเธรดของตัวถอด) · BUGS ข้อ 196.2
     if let Some(i) = a.iter().position(|x| x == "-i") {
         a.splice(i..i, ["-threads".into(), "4".into()]);
@@ -164,6 +165,7 @@ pub async fn grab_full(
             &tools,
             "ffmpeg",
             full_args(
+                &tools,
                 &p,
                 ss,
                 n0,
