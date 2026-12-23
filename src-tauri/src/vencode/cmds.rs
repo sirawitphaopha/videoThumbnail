@@ -1,10 +1,8 @@
 //! คำสั่งที่หน้าจอเรียกของระบบ encode (BUGS ข้อ 1068) · ความคืบหน้าส่งทางเหตุการณ์ venc-progress พร้อมเลขงาน
 //! ทุกคำสั่งที่อ่านหรือเขียนไฟล์ทำในเธรดของงาน หน้าจอไม่ค้าง · รันพร้อมกันได้หลายงาน แต่ละงานหยุดแยกกันได้
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -12,106 +10,17 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::args::VideoJob;
 use super::codecs::{self, CodecTable};
 use super::look::{self, EncodeLook};
+use super::pieces::Line;
 use super::presets::{self, Preset};
 use super::preview::{self as shots, EncodeShot, Shelf};
 use super::queue::{Queue, Sources};
 use super::size::Estimate;
+use super::slots::{self, LOOK, SHOT, Slot, Turn};
 use super::source::{self, SourceInfo};
 use super::spec::{EncodeJob, EncodeResult, Problem};
-use super::{Ctx, Step, command_text, problems, size};
+use super::{Ctx, Step, command_text, problems, problems_params, size};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::lock::LockExt;
-
-/// งานที่กำลังทำ เลขงานกับธงหยุด
-static RUNNING: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = LazyLock::new(Mutex::default);
-
-/// จองเลขงานไว้ตลอดงาน คืนเองแม้งานล้มกลางทาง
-struct Slot {
-    id: String,
-    stop: Arc<AtomicBool>,
-}
-
-impl Slot {
-    fn take(id: &str) -> Option<Self> {
-        let mut all = RUNNING.lock_or_recover();
-        if all.contains_key(id) {
-            return None;
-        }
-        let stop = Arc::new(AtomicBool::new(false));
-        all.insert(id.into(), stop.clone());
-        Some(Self {
-            id: id.into(),
-            stop,
-        })
-    }
-
-    /// คิวมาก่อนการลองคาดขนาดที่หน้าจอสั่งไว้กับเรื่องเดียวกัน · สั่งตัวเก่าหยุดแล้วรอจนเลิก ปกติไม่ถึงสองวินาที
-    fn take_over(id: &str) -> Option<Self> {
-        for _ in 0..100 {
-            if let Some(slot) = Self::take(id) {
-                return Some(slot);
-            }
-            venc_stop(id);
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        None
-    }
-}
-
-/// งานที่คำสั่งใหม่ของเลขเดิมแทนตัวเก่า ต่อท้ายเลขงานด้วยชื่อนี้ จะได้ไม่ชนกับการคาดขนาดหรือแปลงเรื่องเดียวกัน
-const SHOT: &str = "#shot";
-const LOOK: &str = "#look";
-
-/// เลขลำดับของคำสั่งล่าสุดในแต่ละช่อง
-static LATEST: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Mutex::default);
-
-/// ที่ต่อคิวของคำสั่งหนึ่ง ได้ตั้งแต่คำสั่งมาถึง
-struct Turn {
-    key: String,
-    number: u64,
-}
-
-impl Turn {
-    fn new(id: &str, kind: &str) -> Self {
-        let key = format!("{id}{kind}");
-        let mut all = LATEST.lock_or_recover();
-        let number = all.entry(key.clone()).or_default();
-        *number += 1;
-        Self {
-            number: *number,
-            key,
-        }
-    }
-    fn is_last(&self) -> bool {
-        LATEST.lock_or_recover().get(&self.key) == Some(&self.number)
-    }
-    /// แทนตัวที่กำลังทำ · มีตัวใหม่กว่ามาแล้วได้ None ตัวเก่าจึงไม่มีทางได้ทำทีหลังแล้วทับคำตอบใหม่
-    fn take(&self) -> Option<Slot> {
-        while self.is_last() {
-            if let Some(slot) = Slot::take(&self.key) {
-                return Some(slot);
-            }
-            venc_stop(&self.key);
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        None
-    }
-}
-
-impl Drop for Turn {
-    fn drop(&mut self) {
-        let mut all = LATEST.lock_or_recover();
-        if all.get(&self.key) == Some(&self.number) {
-            all.remove(&self.key);
-        }
-    }
-}
-
-impl Drop for Slot {
-    fn drop(&mut self) {
-        RUNNING.lock_or_recover().remove(&self.id);
-    }
-}
 
 #[derive(Serialize, Clone)]
 struct Progress<'a> {
@@ -150,7 +59,7 @@ pub(super) fn settings(app: &AppHandle) -> super::EncodeSet {
         .clone()
 }
 
-async fn blocking<T: Send + 'static>(
+pub(super) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f)
@@ -180,9 +89,12 @@ pub fn venc_presets() -> Result<Vec<Preset>, String> {
 #[tauri::command]
 pub async fn venc_check(app: AppHandle, job: EncodeJob) -> Result<Vec<Problem>, String> {
     let tools = crate::app::tools::tools_dir(&app)?;
+    let jobs = settings(&app).jobs;
     blocking(move || {
         let src = source::read(&tools, Path::new(&job.src))?;
-        Ok(problems::problems(&job, &src))
+        let mut found = problems::problems(&job, &src);
+        found.extend(problems_params::crowded(&job, jobs));
+        Ok(found)
     })
     .await
 }
@@ -198,8 +110,17 @@ pub async fn venc_command(app: AppHandle, job: EncodeJob) -> Result<String, Stri
     .await
 }
 
-/// บิตเรตของโหมดตั้งขนาดเป็นค่าที่คาด งานจริงคิดใหม่จากขนาดเสียงที่แปลงแล้ว
+/// ข้อความคำสั่งทุกรอบ
 pub(super) fn preview(job: &EncodeJob, src: &SourceInfo) -> Result<String, String> {
+    let lines = planned_lines(job, src)?;
+    let texts = lines
+        .into_iter()
+        .map(|l| command_text("ffmpeg", &l.words()));
+    Ok(texts.collect::<Vec<_>>().join("\n"))
+}
+
+/// คำสั่งทุกรอบก่อนเริ่มงาน · บิตเรตของโหมดตั้งขนาดเป็นค่าที่คาด งานจริงคิดใหม่จากขนาดเสียงที่แปลงแล้ว
+pub(super) fn planned_lines(job: &EncodeJob, src: &SourceInfo) -> Result<Vec<Line>, String> {
     let mut v = VideoJob::new(job, src)?;
     v.art = super::burn::planned(&v, job);
     let t = super::tracks::resolve(job, src, v.container);
@@ -207,9 +128,8 @@ pub(super) fn preview(job: &EncodeJob, src: &SourceInfo) -> Result<String, Strin
     let out = format!("partial-video.{}", v.stage_box().0);
     Ok(v.plan()
         .into_iter()
-        .map(|p| command_text("ffmpeg", &v.args(p, kbps, &out)))
-        .collect::<Vec<_>>()
-        .join("\n"))
+        .map(|p| v.line(p, kbps, &out))
+        .collect())
 }
 
 /// ลองเข้ารหัสสี่ช่วงแล้วคาดขนาดกับเวลา · หยุดได้ด้วย venc_stop เลขงานเดียวกัน · เลขงานตรงกับเรื่องในคิว คิวจำผลไว้ให้
@@ -239,12 +159,7 @@ pub async fn venc_run(
 /// หยุดทุกงานของเลขนี้ แปลง คาดขนาด หาขอบดำ และภาพตัวอย่าง
 #[tauri::command]
 pub fn venc_stop(id: &str) {
-    for (key, stop) in RUNNING.lock_or_recover().iter() {
-        let kind = key.strip_prefix(id);
-        if kind.is_some_and(|k| k.is_empty() || k == SHOT || k == LOOK) {
-            stop.store(true, Ordering::SeqCst);
-        }
-    }
+    slots::stop(id);
 }
 
 /// หาขอบดำ ภาพสลับเส้น และจอดำหัวท้าย · คำสั่งใหม่ของเลขเดิมแทนตัวเก่า
@@ -435,7 +350,3 @@ fn run_here<T>(
         },
     )
 }
-
-#[cfg(test)]
-#[path = "cmds_tests.rs"]
-mod tests;

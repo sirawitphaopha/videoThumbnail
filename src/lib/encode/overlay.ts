@@ -15,6 +15,7 @@ function edited(it: EncodeItem, e: EncodeEdit): EncodeItem {
       // null คือเลิกตัดหรือเลิกฝัง ต่างจากไม่ได้ส่งมา
       crop: e.crop === undefined ? it.job.crop : e.crop,
       burn: e.burn === undefined ? it.job.burn : e.burn,
+      zones: e.zones ?? it.job.zones,
     },
     preset: e.preset ?? it.preset,
     presetName: e.presetName ?? it.presetName,

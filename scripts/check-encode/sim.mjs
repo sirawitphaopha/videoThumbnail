@@ -1,4 +1,4 @@
-// Rust จำลองของหน้า encode ครบทุกคำสั่งในข้อตกลง 1.2 กับ 1.3 คิวเดินได้จริง (BUGS ข้อ 1069 1074) · ใช้คู่กับ docs/mockups/theme-live-app.html
+// Rust จำลองของหน้า encode ครบทุกคำสั่งในข้อตกลง 1.2 1.3 กับ 1.4 คิวเดินได้จริง (BUGS ข้อ 1069 1074 1075) · ใช้คู่กับ docs/mockups/theme-live-app.html
 //   import { encodeSim, openEncode } from "./check-encode/sim.mjs";
 //   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 //   await openEncode(page, { seed: [{ file: "main" }, { file: "hdr10", state: "done" }] });
@@ -9,10 +9,12 @@
 //   drives settings.encode disk trash powered exported · __pickNext คำตอบของกล่องเลือกไฟล์ครั้งถัดไป (ของระบบจำลองเดิม)
 //   load([{ file: "main" }]) วางคิวใหม่ทั้งก้อนโดยไม่โหลดหน้า
 //   shots ทุกครั้งที่ขอภาพตัวอย่าง [{ id, at, job, state, answer }] · previewWaits = [800, 50] หน่วงคำตอบทีละครั้ง · previewLate = true ตัวเก่ายกเลิกไม่ทัน · previewFail = "เหตุผล"
+//   gpus ผลลองการ์ดจอ [{ id, ok, card, why }] gpuTries ลองไปกี่ครั้ง · partsWaits = [800, 50] หน่วงคำสั่งจริงทีละครั้ง · fails = { venc_parse: "เหตุผล" } ทำคำสั่งของชั้น 1.4 ให้ล้ม
 //   โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม คิว ชุดของฉัน และค่าตั้งยังอยู่ · เรื่องที่ค้าง work กลับเป็น wait
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { GPUS, advHost, simAdv } from "./sim-adv.mjs";
 import { simCheck } from "./sim-check.mjs";
 import { simDraw } from "./sim-draw.mjs";
 import { simFiles } from "./sim-files.mjs";
@@ -100,6 +102,13 @@ const DEFAULTS = {
   previewWaits: [],
   previewLate: false,
   previewFail: null,
+  /** หน้าตั้งค่าละเอียด · ลองการ์ดจอหนึ่งรอบ กับต่อคำสั่งจริงหนึ่งครั้ง */
+  gpus: GPUS,
+  gpuMs: 300,
+  gpuTries: 0,
+  partsMs: 15,
+  partsWaits: [],
+  fails: {},
   tick: 30,
   steps: 25,
   hold: null,
@@ -162,10 +171,12 @@ export async function encodeSim(page, options = {}) {
     simLook,
     simDraw,
     simPreview,
+    simAdv,
   ]
     .map(String)
     .join(",\n");
   const data = JSON.stringify({ ...cfg, table: TABLE, presets: PRESETS, filtersOff: FILTERS_OFF });
+  await advHost(page);
   await page.addInitScript({ content: `(${install})(${data}, [${parts}]);` });
 }
 

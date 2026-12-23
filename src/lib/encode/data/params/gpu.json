@@ -38,7 +38,7 @@
     {"name":"qp-init","group":"คุมคุณภาพและบิตเรต","tools":["NVEncC"],"default":"อัตโนมัติ","range":"I:P:B","what":"QP เริ่มต้น","ffmpeg":{"NVEncC":"-init_qpI -init_qpP -init_qpB"}},
     {"name":"qp-min","group":"คุมคุณภาพและบิตเรต","tools":["NVEncC","QSVEncC","VCEEncC"],"default":"ไม่ตั้ง","range":"I:P:B","what":"QP ต่ำสุด","tip":"กันฉากเรียบกินบิต","ffmpeg":{"NVEncC":"-qmin","QSVEncC":"-min_qp_i -min_qp_p -min_qp_b","VCEEncC":"-min_qp_i -min_qp_p"}},
     {"name":"qp-max","group":"คุมคุณภาพและบิตเรต","tools":["NVEncC","QSVEncC","VCEEncC"],"default":"ไม่ตั้ง","range":"I:P:B","what":"QP สูงสุด","ffmpeg":{"NVEncC":"-qmax","QSVEncC":"-max_qp_i -max_qp_p -max_qp_b","VCEEncC":"-max_qp_i -max_qp_p"}},
-    {"name":"chroma-qp-offset","group":"คุมคุณภาพและบิตเรต","tools":["NVEncC"],"default":"0","range":"เลข","what":"ส่วนต่าง QP ของสี","tip":"ลบให้บิตกับสีมากขึ้น","ffmpeg":{"NVEncC":"-qp_cb_offset -qp_cr_offset"}},
+    {"name":"chroma-qp-offset","group":"คุมคุณภาพและบิตเรต","tools":["NVEncC"],"default":"0","range":"เลข","what":"ส่วนต่าง QP ของสี","tip":"ค่าลบให้บิตกับสีมากขึ้น","ffmpeg":{"NVEncC":"-qp_cb_offset -qp_cr_offset"}},
     {"name":"vbr-quality","group":"คุมคุณภาพและบิตเรต","tools":["NVEncC"],"default":"0 อัตโนมัติ","range":"0 ถึง 51 AV1 ถึง 63","what":"คุณภาพเป้าหมายในโหมด vbr","ffmpeg":{"NVEncC":"-cq"}},
     {"name":"dynamic-rc","group":"คุมคุณภาพและบิตเรต","tools":["NVEncC","QSVEncC","VCEEncC"],"default":"ไม่มี","range":"ช่วงเฟรมและค่า","what":"เปลี่ยนการคุมบิตเรตเป็นช่วง","tip":"ใช้แทน zones","subs":[
       {"name":"vbr-lat","what":"บิตเรตแบบหน่วงต่ำของช่วงนั้น","tools":["VCEEncC"]}

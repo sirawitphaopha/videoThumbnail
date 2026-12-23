@@ -24,6 +24,12 @@ export const CASES = [
     want: "เส้นทั้งสี่ด้านอยู่ตรงจุดภาพ",
   },
   {
+    name: "ลากอยู่ขอภาพใหม่ทุกจุด ไม่รอมือหยุด",
+    hurt: "{ const was = window.setTimeout; window.setTimeout = (f, ms, ...a) => was(f, ms === 160 ? 0 : ms, ...a); }",
+    scene: "ตัดขอบ จอ 100%",
+    want: "ลากอยู่ไม่ขอภาพใหม่ทุกจุด",
+  },
+  {
     name: "ลดนอยส์ที่เลือกไม่ถึง Rust",
     hurt: bend("venc_preview", '({ job }) => { job.spec.picture.filters.noise.kind = ""; }'),
     scene: "ทุกช่อง",

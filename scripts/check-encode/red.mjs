@@ -1,6 +1,5 @@
-// พิสูจน์ว่า check-encode.mjs แดงกับโค้ดที่พัง (BUGS ข้อ 1069) · ทำพังเฉพาะในชุดที่รวมไว้ตรวจ ไฟล์จริงไม่ถูกแตะ รันได้แม้มีคนแก้หน้าอยู่
-// หนึ่งแบบคือจุดเดียวในไฟล์ from เป็น to หรือกฎ css ที่เติมท้ายสไตล์ของหน้า · scene คือฉากที่ต้องจับได้ want คือคำในข้อที่ต้องแดง
-import { spawn } from "node:child_process";
+// แบบที่ทำพังเพื่อพิสูจน์ว่า check-encode.mjs แดงจริง (BUGS ข้อ 1069) · วิธีทำพังโดยไม่แตะไฟล์จริงอยู่ red-mirror.mjs
+import { proveRed } from "./red-mirror.mjs";
 
 const P = "src/pages/encode/",
   L = "src/lib/encode/";
@@ -160,40 +159,4 @@ export const CASES = [
   },
 ];
 
-/** รันตัวตรวจกับแบบหนึ่ง คืนข้อที่แดง */
-const run = (i) =>
-  new Promise((done) => {
-    const { scene } = CASES[i],
-      args = ["scripts/check-encode.mjs", `--case=${i}`, ...(scene ? [`--only=${scene}`] : [])];
-    const child = spawn(process.execPath, args, { windowsHide: true });
-    let out = "";
-    child.stdout.on("data", (d) => (out += d));
-    child.stderr.on("data", (d) => (out += d));
-    child.on("close", () => done({ red: out.split("\n").filter((l) => l.startsWith("✗")), out }));
-  });
-
-/** คืนจำนวนแบบที่ตัวตรวจจับไม่ได้ */
-export async function redAll() {
-  const queue = CASES.map((_, i) => i);
-  let missed = 0;
-  const worker = async () => {
-    while (queue.length) {
-      const i = queue.shift(),
-        { name, want } = CASES[i],
-        { red, out } = await run(i),
-        ok = red.some((l) => l.includes(want));
-      if (!ok) missed++;
-      const said = red[0] ?? out.trim().split("\n").at(-1) ?? "";
-      console.log(
-        `${ok ? "✓" : "✗"} ${name} · แดง ${red.length} ข้อ${ok ? "" : ` ไม่มีข้อที่คาด "${want}" ได้ ${said.slice(0, 200)}`}`,
-      );
-    }
-  };
-  await Promise.all([worker(), worker(), worker()]);
-  console.log(
-    missed
-      ? `\nตัวตรวจจับไม่ได้ ${missed} จาก ${CASES.length} แบบ`
-      : `\nทำพัง ${CASES.length} แบบ แดงครบทุกแบบ ไม่ได้แตะไฟล์จริง`,
-  );
-  return missed;
-}
+export const redAll = () => proveRed("scripts/check-encode.mjs", CASES);

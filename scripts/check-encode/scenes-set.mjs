@@ -39,6 +39,11 @@ async function quality(t) {
     };
     await type("18");
     t.check("พิมพ์ 18 แล้วถึงคิว", await settled(t, () => window.__enc.queue.items[0].job.spec.video.rate.crf === 18));
+    await type("18.34");
+    t.check(
+      "พิมพ์ละเอียดเกินขั้นของ x265 ปัดเป็น 18.3",
+      await settled(t, () => window.__enc.queue.items[0].job.spec.video.rate.crf === 18.3),
+    );
     const at = await t.mark();
     await type("99");
     const { args } = await t.sent("venc_queue_set", at);

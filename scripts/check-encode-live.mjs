@@ -55,7 +55,7 @@ async function fourFiles() {
   check("เปิดหน้า encode จากเมนู", await t.page("encode"));
   check("แถบบนขึ้นโฟลเดอร์ที่ตั้ง", await t.until(async () => (await t.text("[data-enc-dir]")).includes("ไฟล์ที่แปลง"), 4000));
 
-  await t.drop(files);
+  await t.bring(files, TEMP);
   check("ลากสี่ไฟล์เข้า ขึ้นสี่แถว", await t.until(async () => (await t.ours(TEMP)).length === 4, 5000));
   check("อ่านข้อมูลไฟล์ครบ", await t.until(async () => (await t.ours(TEMP)).every((i) => i.source || i.bad), 20000));
   check("ลากครั้งเดียวไม่ขึ้นเตือนว่าไม่ได้เพิ่ม", !(await t.has(".toast.warn")), await t.text(".toasts"));
@@ -90,7 +90,7 @@ async function fourFiles() {
     หลัง: now,
   });
 
-  check("คิวจบเอง", await t.until(async () => !(await t.queue()).running, 240000, 400), took());
+  check("คิวจบเอง", await t.finish(TEMP), took());
   const items = await t.ours(TEMP);
   check(
     "สี่ไฟล์ได้สามไฟล์ ไฟล์เสียไม่หยุดคิว",

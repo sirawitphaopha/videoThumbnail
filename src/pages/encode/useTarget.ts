@@ -65,6 +65,9 @@ export function useTarget(items: EncodeItem[], picked: EncodeItem[], mine: MyPre
   };
   return {
     target,
+    /** ใช้ค่านี้พร้อมชื่อชุดที่มาของมัน ใช้กับหน้าต่างตั้งค่าละเอียดที่บันทึกเป็นชุดใหม่แล้วแก้ต่อได้ */
+    setChosen: (from: Pick<Chosen, "preset" | "presetName">, spec: VideoEncodeSpec) =>
+      write(withSpec({ ...from, spec }, spec, mine)),
     choose: (p: { id: string; name: string; spec: VideoEncodeSpec }) =>
       write(fromPreset({ ...p, group: "", note: "" })),
     setSpec,
@@ -79,8 +82,8 @@ export function useTarget(items: EncodeItem[], picked: EncodeItem[], mine: MyPre
       eachTracks((it) => it.job.tracks.map((t) => (t.audio ? { ...t, audio: null } : t)));
     },
     setTracks: (it: EncodeItem, tracks: TrackPick[]) => editItems({ ids: [it.id], tracks }),
-    /** ขอบกับซับที่ฝังเป็นของเรื่องนั้นเรื่องเดียว ไม่ไปกับชุด */
-    setOwn: (it: EncodeItem, own: Pick<EncodeEdit, "crop" | "burn">) => editItems({ ids: [it.id], ...own }),
+    /** ขอบ ซับที่ฝัง และช่วงเวลา เป็นของเรื่องนั้นเรื่องเดียว ไม่ไปกับชุด */
+    setOwn: (it: EncodeItem, own: Pick<EncodeEdit, "crop" | "burn" | "zones">) => editItems({ ids: [it.id], ...own }),
     /** แก้ค่าเฉพาะบางเรื่องของกลุ่ม ไม่เปลี่ยนค่าของทั้งคิว ไฟล์ที่เพิ่มทีหลังจึงไม่ได้ค่านี้ตาม */
     setSome: (list: EncodeItem[], patch: (s: VideoEncodeSpec) => VideoEncodeSpec) => {
       const [first] = list;

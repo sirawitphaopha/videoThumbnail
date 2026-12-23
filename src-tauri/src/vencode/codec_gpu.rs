@@ -6,6 +6,7 @@ use super::codecs::{Codec, Pixels, Quality};
 
 const NVENC: Codec = Codec {
     hardware: "NVIDIA",
+    crf: crf(0.0, 51.0, 23.0).by(0.1),
     caps: LOSSY,
     chroma: &["420", "444"],
     rates: LOSSY_AND_EXACT,
@@ -72,7 +73,7 @@ pub const AV1_NVENC: Codec = Codec {
     bits: &[8, 10],
     chroma: &["420"],
     rates: LOSSY,
-    crf: crf(0.0, 63.0, 30.0),
+    crf: crf(0.0, 63.0, 30.0).by(0.1),
     ..on(NVENC, AV1)
 };
 pub const HEVC_AMF: Codec = Codec {

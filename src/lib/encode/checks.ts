@@ -17,8 +17,8 @@ const subs = new Set<() => void>();
 
 /** ชื่อไฟล์กับโฟลเดอร์ไม่มีผลกับข้อที่ขัดกัน */
 const keyOf = (it: EncodeItem) => {
-  const { src, spec, tracks, cut, crop, burn } = it.job;
-  return JSON.stringify([src, spec, tracks, cut, crop ?? null, burn ?? null]);
+  const { src, spec, tracks, cut, crop, burn, zones } = it.job;
+  return JSON.stringify([src, spec, tracks, cut, crop ?? null, burn ?? null, zones ?? []]);
 };
 
 function pump() {

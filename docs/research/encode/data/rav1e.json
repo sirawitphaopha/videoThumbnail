@@ -274,8 +274,8 @@
    "range": "G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min)",
    "what": "ข้อมูลจอที่ใช้เกรด HDR10",
    "tip": "คัดลอกจากต้นฉบับ",
-   "ffmpeg": "no",
-   "ffmpegNote": "ยังไม่ได้ลองว่า ffmpeg คัดลอกจากต้นฉบับให้ไหม"
+   "ffmpeg": "own",
+   "ffmpegNote": "คัดลอกจากต้นฉบับให้เอง ลองกับไฟล์ HDR10 แล้วเลขครบทุกตัว 23 ธ.ค. 2569"
   },
   {
    "name": "content-light",
@@ -284,8 +284,8 @@
    "range": "MaxCLL,MaxFALL",
    "what": "ความสว่างสูงสุดและเฉลี่ย",
    "tip": "คัดลอกจากต้นฉบับ",
-   "ffmpeg": "no",
-   "ffmpegNote": "ยังไม่ได้ลองว่า ffmpeg คัดลอกจากต้นฉบับให้ไหม"
+   "ffmpeg": "own",
+   "ffmpegNote": "คัดลอกจากต้นฉบับให้เอง ลองกับไฟล์ HDR10 แล้วเลขครบทุกตัว 23 ธ.ค. 2569"
   },
   {
    "name": "high-bitdepth",

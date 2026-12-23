@@ -55,6 +55,8 @@ const NOISY: &[&str] = &[
     "venc_check",
     "venc_look",
     "venc_preview",
+    "venc_command_parts",
+    "venc_gpu",
 ];
 
 /// คำสั่งล่าสุดที่จด กับเวลา · กันคำสั่งตัวเดิมที่เรียกรัว ๆ จดซ้ำ

@@ -1,15 +1,19 @@
 //! ไล่ค่าที่ใช้ด้วยกันไม่ได้ก่อนเริ่ม พร้อมเหตุผลเป็นประโยค (BUGS ข้อ 1068 · รายงานข้อ 8.3 10.3 11.5 12.10 18.3.4 18.6.1)
 //! block คือเริ่มไม่ได้จนกว่าจะแก้ ที่เหลือเป็นเรื่องที่ควรรู้ก่อนรอหลายชั่วโมง · field ชี้ช่องบนหน้าจอ
+//! ค่าละเอียดอยู่ problems_params.rs เครื่องเล่นปลายทาง problems_device.rs ช่วงเวลา problems_zones.rs ภาพ problems_picture.rs problems_filters.rs แทร็ก problems_tracks.rs
 //! 🔴 ห้ามปล่อยให้สีซีด บิตหาย หรือแทร็กหายเงียบ ๆ ต้องมีข้อความที่นี่ก่อนเสมอ
 use super::args::{VideoJob, known};
 use super::codecs::{Codec, making};
 use super::containers::{self, Container};
 use super::picture::Borders;
+use super::problems_device::check_device;
+use super::problems_params::check_params;
 use super::problems_picture::check_picture;
 use super::problems_tracks::{check_extras, check_size, check_tracks};
+use super::problems_zones::check_zones;
 use super::source::SourceInfo;
 use super::spec::{EncodeJob, Problem};
-use super::{params, tracks};
+use super::tracks;
 
 /// รายการที่สะสมระหว่างไล่
 #[derive(Default)]
@@ -47,10 +51,16 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
     } else {
         check_rate(&mut f, job, codec);
         check_params(&mut f, job, codec);
-        match VideoJob::new(job, src) {
-            Ok(v) => check_picture(&mut f, job, &v),
-            Err(e) => f.block(format_field(codec, job, src), e),
-        }
+    }
+    let video = VideoJob::new(job, src);
+    match &video {
+        Ok(v) if !codec.is_copy() => check_picture(&mut f, job, v),
+        Ok(_) => {}
+        Err(e) => f.block(format_field(codec, job, src), e.as_str()),
+    }
+    check_zones(&mut f, job, codec, video.as_ref().ok());
+    if let Ok(v) = &video {
+        check_device(&mut f, v);
     }
     let t = tracks::resolve(job, src, container);
     check_tracks(&mut f, job, src, container, &t);
@@ -180,15 +190,12 @@ fn check_rate(f: &mut Found, job: &EncodeJob, codec: &Codec) {
         f.block("video.rate.mode", format!("{} {why}", codec.label));
         return;
     }
-    let range = codec.crf;
     match r.mode.as_str() {
-        "crf" if !(range.min..=range.max).contains(&r.crf) => f.block(
-            "video.rate.crf",
-            format!(
-                "ค่าคุณภาพของ {} ต้องอยู่ระหว่าง {} ถึง {}",
-                codec.label, range.min, range.max
-            ),
-        ),
+        "crf" => {
+            if let Some(why) = codec.crf.refuses(codec.label, r.crf) {
+                f.block("video.rate.crf", why);
+            }
+        }
         "bitrate" if r.kbps == 0 => f.block("video.rate.kbps", "ยังไม่ได้ใส่บิตเรต"),
         "size" if r.size_mb.is_nan() || r.size_mb <= 0.0 => {
             f.block("video.rate.sizeMb", "ยังไม่ได้ใส่ขนาดไฟล์");
@@ -210,19 +217,6 @@ fn check_rate(f: &mut Found, job: &EncodeJob, codec: &Codec) {
             "video.rate.passes",
             format!("{} ทำได้สูงสุด {} รอบ จะทำเท่านี้", codec.label, codec.passes),
         );
-    }
-}
-
-fn check_params(f: &mut Found, job: &EncodeJob, codec: &Codec) {
-    let v = &job.spec.video;
-    for (name, why) in params::refused(codec, &v.params) {
-        f.block(
-            &format!("video.params.{name}"),
-            format!("{name} ใช้ไม่ได้ {why}"),
-        );
-    }
-    if let Err(e) = params::split_extra(&v.extra) {
-        f.block("video.extra", e);
     }
 }
 

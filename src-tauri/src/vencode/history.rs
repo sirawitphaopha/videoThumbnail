@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use super::queue::EncodeItem;
-use super::spec::{Borders, Burn, EncodeResult, EncodeSpec, TrackPick};
+use super::spec::{Borders, Burn, EncodeResult, EncodeSpec, TrackPick, Zone};
 use crate::app::javmeta::jsonfile;
 use crate::app::lock::LockExt;
 
@@ -28,6 +28,7 @@ pub struct Encoded {
     pub cut: Option<[f64; 2]>,
     pub crop: Option<Borders>,
     pub burn: Option<Burn>,
+    pub zones: Vec<Zone>,
     pub preset: String,
     pub preset_name: String,
     pub result: EncodeResult,
@@ -66,6 +67,7 @@ pub fn add(file: &Path, item: &EncodeItem, made: &EncodeResult, at: i64) -> Resu
             cut: item.job.cut,
             crop: item.job.crop,
             burn: item.job.burn.clone(),
+            zones: item.job.zones.clone(),
             preset: item.preset.clone(),
             preset_name: item.preset_name.clone(),
             result: made.clone(),

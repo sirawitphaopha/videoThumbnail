@@ -65,6 +65,12 @@ export function simCheck(S) {
     if (!codec.rates.includes(rate.mode)) add("video.rate.mode", true, `${codec.label} คุมคุณภาพแบบนี้ไม่ได้`);
     if (rate.mode === "crf" && (rate.crf < codec.crf.min || rate.crf > codec.crf.max))
       add("video.rate.crf", true, `ค่าคุณภาพของ ${codec.label} ต้องอยู่ระหว่าง ${codec.crf.min} ถึง ${codec.crf.max}`);
+    else if (rate.mode === "crf" && Math.abs(rate.crf / codec.crf.step - Math.round(rate.crf / codec.crf.step)) > 1e-6)
+      add(
+        "video.rate.crf",
+        true,
+        `ค่าคุณภาพของ ${codec.label} ${codec.crf.step < 1 ? `ปรับได้ทีละ ${codec.crf.step}` : "ใส่ได้เฉพาะเลขจำนวนเต็ม"}`,
+      );
     if (rate.mode === "bitrate" && !rate.kbps) add("video.rate.kbps", true, "ยังไม่ได้ใส่บิตเรต");
     if (rate.mode === "size" && !(rate.sizeMb > 0)) add("video.rate.sizeMb", true, "ยังไม่ได้ใส่ขนาดไฟล์");
     const bits =

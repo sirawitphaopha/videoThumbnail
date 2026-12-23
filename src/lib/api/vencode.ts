@@ -33,6 +33,8 @@ export type VideoSpec = {
   hdr: "keep" | "sdr";
   keysAtChapters: boolean;
   color: ColorTag;
+  /** เครื่องเล่นปลายทางใน devices.json ว่างหรือไม่มีคือไม่เจาะจง (BUGS ข้อ 1075) */
+  device?: string;
 };
 /** จุดภาพสี่ด้าน ใช้ทั้งขอบที่ตัดและขอบที่เติม */
 export type Edges = { top: number; bottom: number; left: number; right: number };
@@ -98,6 +100,8 @@ export type VideoEncodeSpec = {
   fonts: boolean;
   cover: boolean;
 };
+/** คุณภาพแยกช่วงเวลา วินาทีของต้นฉบับ · bitrate คือตัวคูณของบิตเรตปกติ */
+export type EncodeZone = { from: number; to: number; mode: "qp" | "bitrate"; value: number };
 export type TrackPick = { stream: number; keep: boolean; audio: AudioRule | null };
 export type EncodeJob = {
   src: string;
@@ -110,6 +114,7 @@ export type EncodeJob = {
   /** ของเรื่องนั้นเรื่องเดียว ไม่ไปกับชุด · จุดภาพของต้นฉบับหลังหมุนตามป้ายในไฟล์ */
   crop?: Edges | null;
   burn?: Burn | null;
+  zones?: EncodeZone[];
 };
 export type EncodeResult = {
   path: string;
@@ -217,7 +222,8 @@ export type EncodeCodec = {
   bits: number[];
   chroma: string[];
   rates: EncodeRate["mode"][];
-  crf: { min: number; max: number; default: number; higherIsBetter: boolean };
+  /** step ละเอียดสุดที่มีผลจริง ตัวที่รับเฉพาะจำนวนเต็มได้ 1 */
+  crf: { min: number; max: number; default: number; step: number; higherIsBetter: boolean };
   /** โหมดที่ตั้งเพดานบิตเรตได้ */
   caps: EncodeRate["mode"][];
   passes: number;
@@ -310,6 +316,7 @@ export type EncodeEdit = {
   /** ไม่ส่งคือคงเดิม null คือเลิกใช้ */
   crop?: Edges | null;
   burn?: Burn | null;
+  zones?: EncodeZone[];
 };
 /** ไดรฟ์ที่เขียนได้ app คือไดรฟ์ที่โปรแกรมอยู่ */
 export type EncodeDrive = { root: string; free: number; total: number; app: boolean };
@@ -317,6 +324,19 @@ export type EncodeDrive = { root: string; free: number; total: number; app: bool
 export type MyPreset = { id: string; name: string; spec: VideoEncodeSpec };
 /** เหตุการณ์ venc-finished ตอนจบคิว · damaged อยู่ใน done แล้ว · saved ไบต์ที่เล็กลงรวม */
 export type EncodeFinished = { done: number; failed: number; damaged: number; saved: number; after: EncodeAfter };
+
+/** ชิ้นของคำสั่ง ต่อกันตรง ๆ ได้คำสั่งเต็ม · field ว่างคือส่วนที่โปรแกรมใส่เอง */
+export type CommandPart = { text: string; field: string };
+/** ค่าที่อ่านได้กับที่ใช้ไม่ได้พร้อมเหตุผล จากคำสั่งที่วางหรือค่าที่ฝังในไฟล์ (parse.rs) */
+export type ParsedCommand = {
+  spec: VideoEncodeSpec;
+  taken: { name: string; value: string }[];
+  left: { text: string; why: string }[];
+  encoder: string;
+};
+export type EmbeddedCommand = ParsedCommand & { version: string; text: string };
+/** ผลลองเข้ารหัสจริงของตัวการ์ดจอในเครื่องนี้ */
+export type EncodeGpu = { id: string; ok: boolean; card: string; why: string };
 
 export const vencodeApi = {
   source: (path: string) => call<EncodeSource>("venc_source", { path }),
@@ -326,6 +346,14 @@ export const vencodeApi = {
   check: (job: EncodeJob) => call<EncodeProblem[]>("venc_check", { job }),
   /** คำสั่งเข้ารหัสภาพแบบคัดลอกไปรันเองได้ บรรทัดละรอบ */
   command: (job: EncodeJob) => call<string>("venc_command", { job }),
+  /** คำสั่งเดียวกับ command แถวละรอบ ตัดเป็นชิ้นให้กดไปที่ช่องได้ */
+  commandParts: (job: EncodeJob) => call<{ runs: CommandPart[][] }>("venc_command_parts", { job }),
+  /** อ่านคำสั่งของคนอื่น ไม่บอกตัวเข้ารหัสใช้ตัวใน spec */
+  parse: (text: string, spec: VideoEncodeSpec) => call<ParsedCommand>("venc_parse", { text, spec }),
+  /** ค่าที่ x264 กับ x265 ฝังไว้ในไฟล์ */
+  embedded: (path: string) => call<EmbeddedCommand>("venc_embedded", { path }),
+  /** ผลจำไว้ตลอดที่เปิดโปรแกรม again คือลองใหม่ */
+  gpu: (again: boolean) => call<EncodeGpu[]>("venc_gpu", { again }),
   /** ลองเข้ารหัสจริงสี่ช่วง · หยุดด้วย stop เลขงานเดียวกัน */
   estimate: (id: string, job: EncodeJob) => call<EncodeEstimate>("venc_estimate", { id, job }),
   /** หาขอบดำ ภาพสลับเส้น และจอดำต้นท้าย · หยุดด้วย stop */

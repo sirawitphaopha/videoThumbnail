@@ -61,7 +61,7 @@
     {"name":"buf-sz","group":"บิตเรต","default":"6000","range":"ms","what":"ขนาดบัฟเฟอร์","ffmpeg":"own","ffmpegNote":"-bufsize"},
     {"name":"buf-initial-sz","group":"บิตเรต","default":"4000","range":"ms","what":"บัฟเฟอร์ตอนเริ่ม","ffmpeg":"own","ffmpegNote":"-rc_init_occupancy"},
     {"name":"buf-optimal-sz","group":"บิตเรต","default":"5000","range":"ms","what":"บัฟเฟอร์ที่พยายามรักษา","ffmpeg":"no"},
-    {"name":"bias-pct","group":"บิตเรต","default":"50","range":"0 ถึง 100","what":"เอนไปทางคงที่หรือแปรผัน","tip":"100 คือแปรผันเต็มที่","ffmpeg":"own","ffmpegNote":"-qcomp"},
+    {"name":"bias-pct","group":"บิตเรต","default":"50","range":"0 ถึง 100","what":"เอนไปทางคงที่หรือแปรผัน","tip":"1 คือแปรผันเต็มที่","ffmpeg":"own","ffmpegNote":"-qcomp"},
     {"name":"minsection-pct","group":"บิตเรต","default":"0","range":"เปอร์เซ็นต์","what":"บิตเรตต่ำสุดของ GOP","ffmpeg":"own","ffmpegNote":"-minsection-pct"},
     {"name":"maxsection-pct","group":"บิตเรต","default":"2000","range":"เปอร์เซ็นต์","what":"บิตเรตสูงสุดของ GOP","ffmpeg":"own","ffmpegNote":"-maxsection-pct"},
     {"name":"max-intra-rate","group":"บิตเรต","default":"0","range":"เปอร์เซ็นต์","what":"เพดานขนาดเฟรมหลัก","tip":"โหมด cbr","ffmpeg":"ok"},

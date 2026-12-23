@@ -101,6 +101,23 @@ const each = (part, of) => async (t) => {
   });
 };
 
+/** ปุ่มเปิดหน้าต่างตั้งค่าละเอียดสองจุด ข้างในมีตัวตรวจของตัวเอง (check-encode-adv.mjs) */
+const adv = async (t) => {
+  const WIN = "[data-encadv][data-ready]";
+  await t.page.locator("[data-enc-row] [data-enc-title]").click();
+  t.check("ชุดของโปรแกรมไม่มีปุ่มแก้ชุด", (await t.count("[data-enc-adv-preset]")) === 0);
+  await t.tap("[data-enc-adv]");
+  await t.page.waitForSelector(WIN);
+  await t.page.keyboard.press("Escape");
+  await t.page.waitForSelector(WIN, { state: "detached" });
+  t.check("เปิดจากหัวข้อคุณภาพแล้วปิด คิวไม่เปลี่ยน", !(await t.calls("venc_queue_set")).length);
+  await t.choose("[data-enc-preset]", "ชุดของบ้าน");
+  await t.tap("[data-enc-adv-preset]");
+  await t.page.waitForSelector(`${WIN}[data-for="preset"]`);
+  t.check("เปิดจากหัวข้อชุด บอกชื่อชุดที่กำลังแก้", /ชุดของบ้าน/.test(await t.text(".dlg:has([data-encadv])")));
+  await t.page.keyboard.press("Escape");
+};
+
 const PARTS = 4;
 export const presetScenes = [
   ...Array.from({ length: PARTS }, (_, i) => ({
@@ -109,4 +126,9 @@ export const presetScenes = [
     sim: { seed: [{ file: "main" }] },
   })),
   { name: "รายการชุดตั้งต้น", run: menu, sim: { seed: [{ file: "main" }] } },
+  {
+    name: "เปิดตั้งค่าละเอียด",
+    run: adv,
+    sim: { seed: [{ file: "main" }], mine: [{ id: "home", name: "ชุดของบ้าน", spec: PRESETS[0].spec }] },
+  },
 ];

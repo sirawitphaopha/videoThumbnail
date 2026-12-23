@@ -11,7 +11,6 @@ use super::problems::count_text;
 use super::proc::{self, End, Log, Progress};
 use super::run::Work;
 use super::source::{self, SourceInfo};
-use super::timing::cut_args;
 use crate::app::finish::{ApplyProblem, fail};
 
 /// ภาพกับเสียงคลาดกันเกินนี้ถือว่าเลื่อน · น้อยกว่าหนึ่งเฟรมของหนัง
@@ -276,11 +275,9 @@ fn read_all(
     phase: &str,
 ) -> Result<(u64, Log), ApplyProblem> {
     let mut args = head();
-    if round == 1
-        && let Some(cut) = w.video.cut
-    {
+    if round == 1 {
         // ช่วงเดียวกับที่เข้ารหัส เผื่อขอบเท่ากัน
-        args.extend(cut_args(cut, w.src.video.fps));
+        args.extend(w.video.cut_args());
     }
     args.extend(["-i".into(), file.to_string_lossy().to_string()]);
     args.extend(["-map".into(), map.into()]);

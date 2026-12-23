@@ -46,7 +46,21 @@ export async function putBack(evaluate, note) {
     if (was === null) rmSync(join(note.data, f), { force: true });
     else writeFileSync(join(note.data, f), Buffer.from(was, "base64"));
   }
-  rmSync(note.temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  // ffmpeg ที่เพิ่งสั่งหยุดปล่อยไฟล์ช้าตอนเครื่องหนัก · ลบไม่ได้ต้องไม่ล้มกลางทาง ของที่เหลือยังต้องคืนให้ครบ
+  for (let i = 0; i < 60 && existsSync(note.temp); i++) {
+    try {
+      rmSync(note.temp, { recursive: true, force: true });
+    } catch {
+      await sleep(500);
+    }
+  }
+  // หน้าจอจำค่าตั้งของตัวตรวจไว้ ไม่โหลดใหม่แล้วคนที่ใช้ต่อจะแปลงลงโฟลเดอร์ที่เพิ่งลบ
+  await evaluate("location.reload()").catch(() => {});
+  const up = `!!window.__TAURI_INTERNALS__ && !!document.querySelector("[data-navlist] .nav")`;
+  for (let i = 0; i < 60; i++) {
+    await sleep(250);
+    if (await evaluate(up).catch(() => false)) break;
+  }
 }
 
 /** จำของจริงแล้วปล่อยตัวเฝ้า · ใช้ไม่ได้คืนเหตุผลเป็นข้อความ */

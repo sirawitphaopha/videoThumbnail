@@ -9,7 +9,7 @@ use crate::vencode::power::After;
 use crate::vencode::size::Estimate;
 use serde::{Deserialize, Deserializer};
 
-use crate::vencode::spec::{Borders, Burn, EncodeJob, EncodeSpec, TrackPick};
+use crate::vencode::spec::{Borders, Burn, EncodeJob, EncodeSpec, TrackPick, Zone};
 
 /// ค่าที่จะเปลี่ยน ช่องที่ไม่มีคงเดิม
 #[derive(Default, Deserialize)]
@@ -25,6 +25,8 @@ pub struct Change {
     pub crop: Option<Option<Borders>>,
     #[serde(deserialize_with = "sent")]
     pub burn: Option<Option<Burn>>,
+    /// รายการว่างคือเลิกแยกช่วง
+    pub zones: Option<Vec<Zone>>,
 }
 
 /// มีช่องนี้มาในคำสั่ง แม้ค่าเป็น null
@@ -57,8 +59,11 @@ impl Change {
         if let Some(burn) = &self.burn {
             item.job.burn.clone_from(burn);
         }
+        if let Some(zones) = &self.zones {
+            item.job.zones.clone_from(zones);
+        }
         auto_tracks(item);
-        let picture = self.crop.is_some() || self.burn.is_some();
+        let picture = self.crop.is_some() || self.burn.is_some() || self.zones.is_some();
         if self.spec.is_some() || self.tracks.is_some() || picture {
             item.estimate = None;
         }
@@ -215,6 +220,7 @@ impl Queue {
                 && job.cut == tried.cut
                 && job.crop == tried.crop
                 && job.burn == tried.burn
+                && job.zones == tried.zones
         };
         let known = self.look(|g| g.items.iter().any(|i| i.id == id && same(&i.job)));
         if known != Ok(true) {

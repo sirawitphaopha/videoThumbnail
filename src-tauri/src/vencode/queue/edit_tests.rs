@@ -186,3 +186,36 @@ fn borders_and_burned_subtitles_can_be_set_and_cleared() {
     b.queue.set(&ids, &read(r#"{ "burn": null }"#)).unwrap();
     assert!(b.item(&ids[0]).job.burn.is_none());
 }
+
+/// ช่วงเวลาเป็นของเรื่องนั้นเรื่องเดียว จำข้ามการปิดโปรแกรม · เปลี่ยนแล้วขนาดที่คาดไว้ใช้ไม่ได้ ผลที่มาช้าก็ต้องทิ้ง
+#[test]
+fn zones_belong_to_one_movie() {
+    let read = |json: &str| serde_json::from_str::<Change>(json).unwrap();
+    let b = bench("edit-zones");
+    let ids = b.add(&["a", "b"]);
+    let old = b.item(&ids[0]).job;
+    let made = Estimate {
+        bytes: 9,
+        ..Estimate::default()
+    };
+    b.queue.estimated(&ids[0], &old, &made);
+    let one = r#"{ "zones": [{ "from": 1.5, "to": 60, "mode": "qp", "value": 28 }] }"#;
+    b.queue.set(&ids[..1], &read(one)).unwrap();
+    let want = Zone {
+        from: 1.5,
+        to: 60.0,
+        mode: "qp".into(),
+        value: 28.0,
+    };
+    let item = b.item(&ids[0]);
+    assert_eq!(item.job.zones, std::slice::from_ref(&want));
+    assert_eq!(item.estimate, None);
+    b.queue.estimated(&ids[0], &old, &made);
+    assert_eq!(b.item(&ids[0]).estimate, None, "ผลของตอนยังไม่แยกช่วง");
+    b.queue.set(&ids, &read(r#"{ "name": "ใหม่" }"#)).unwrap();
+    assert!(b.item(&ids[1]).job.zones.is_empty());
+    let b = b.reopen();
+    assert_eq!(b.item(&ids[0]).job.zones, [want]);
+    b.queue.set(&ids, &read(r#"{ "zones": [] }"#)).unwrap();
+    assert!(b.item(&ids[0]).job.zones.is_empty());
+}

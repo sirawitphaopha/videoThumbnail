@@ -1,8 +1,8 @@
 /* เทียบว่าค่าสองชุดเท่ากันไหม (BUGS ข้อ 1069 1074) · ใช้ทั้งชุดตั้งต้น คิว และหมวดของหน้าต่างปรับภาพ */
 import { FILTERS_OFF } from "./filtersOff";
 
-/** ช่องที่ไม่มีแปลว่าค่านี้ ชุดตั้งต้นในโปรแกรมกับชุดรุ่นเก่าไม่มีช่องตัวกรองภาพ แต่ Rust เติมให้ครบเสมอ */
-const MISSING: Record<string, unknown> = { filters: FILTERS_OFF };
+/** ช่องที่ไม่มีแปลว่าค่านี้ ชุดตั้งต้นในโปรแกรมกับชุดรุ่นเก่าไม่มีช่องตัวกรองภาพกับเครื่องเล่นปลายทาง แต่ Rust เติมให้ครบเสมอ */
+const MISSING: Record<string, unknown> = { filters: FILTERS_OFF, device: "", zones: [] };
 
 /** ไม่สนลำดับช่อง · ช่องที่ไม่มีกับช่องที่เป็น null หรือ undefined ถือว่าเท่ากัน */
 export function sameSpec(a: unknown, b: unknown): boolean {

@@ -1,6 +1,6 @@
 /* ชุดตั้งต้นกับชุดของฉัน เลือก บันทึก ส่งออก นำเข้า ลบ (BUGS ข้อ 1069 · รายงานข้อ 18.6.4) */
 import Dropdown from "../../components/Dropdown";
-import { IbSave, IbTick, IbTrash, IbUndo, IcInfo, IcLayers, IcPlus } from "../../components/icons";
+import { IbSave, IbTick, IbTools, IbTrash, IbUndo, IcInfo, IcLayers, IcPlus } from "../../components/icons";
 import { Phr } from "../../components/ui";
 import { myPresetApi } from "../../lib/api";
 import { allPresets, originOf, presetOptions } from "../../lib/encode/presets";
@@ -99,6 +99,18 @@ export default function PresetSec({ pg }: { pg: EncodePg }) {
           >
             <IcPlus size={13} />
             บันทึกชุด
+          </button>
+        )}
+        {my && (
+          <button
+            type="button"
+            className="enc-link"
+            onClick={() => setDlg({ kind: "adv", preset: my })}
+            title="แก้ค่าในชุดนี้ แล้วบันทึกทับชุดเดิม"
+            data-enc-adv-preset
+          >
+            <IbTools size={13} />
+            แก้ชุด
           </button>
         )}
         <button

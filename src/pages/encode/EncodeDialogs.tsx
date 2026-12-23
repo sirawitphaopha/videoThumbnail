@@ -3,16 +3,17 @@
 import { useEffect, useState } from "react";
 import CodecPanel from "../../components/CodecPanel";
 import Dialog from "../../components/Dialog";
-import { IbCross, IbTick, IbTrash, IcFile, IcLayers } from "../../components/icons";
-import ThaiInput from "../../components/ThaiInput";
+import { IbCross, IbTick, IbTrash, IcFile } from "../../components/icons";
 import { Phr } from "../../components/ui";
 import { encodeApi, myPresetApi, type EncoderInfo, type EncodeItem, type MyPreset } from "../../lib/api";
 import { withPick } from "../../lib/encode/describe";
 import { fromPreset } from "../../lib/encode/presets";
 import { myPresets } from "../../lib/encode/shared";
 import { fmtSize } from "../../lib/format";
+import AdvDialog from "./adv/AdvDialog";
 import DirDialog from "./DirDialog";
 import PictureDialog from "./picture/PictureDialog";
+import SaveAsk from "./SaveAsk";
 import { soundTrack } from "./soundTrack";
 import type { EncodePg, SoundAsk } from "./useEncodePage";
 import { IcOut, IcPower, IcWarn } from "../../components/icons/encode";
@@ -25,10 +26,19 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
     <>
       {dlg?.kind === "dir" && <DirDialog pg={pg} start={dlg.start} />}
       {dlg?.kind === "trash" && <TrashAsk pg={pg} item={dlg.item} />}
-      {dlg?.kind === "save" && <SaveAsk pg={pg} />}
+      {dlg?.kind === "save" && (
+        <SaveAsk
+          pg={pg}
+          spec={pg.target.chosen.spec}
+          name={pg.target.chosen.presetName.replace(/^แก้จาก /, "")}
+          onSaved={(p) => pg.choose(p)}
+          onClose={close}
+        />
+      )}
       {dlg?.kind === "del" && <DeleteAsk pg={pg} preset={dlg.preset} />}
       {dlg?.kind === "sound" && <SoundPanel pg={pg} ask={dlg.ask} />}
       {dlg?.kind === "picture" && <PictureDialog pg={pg} />}
+      {dlg?.kind === "adv" && <AdvDialog pg={pg} mine={dlg.preset ?? null} />}
       {dlg?.kind === "shutdown" && (
         <Dialog
           open
@@ -163,72 +173,6 @@ const FileLine = ({ icon, label, path, size }: FileLineProps) => (
     </span>
   </div>
 );
-
-function SaveAsk({ pg }: { pg: EncodePg }) {
-  const { target, choose, setDlg, acts } = pg,
-    [name, setName] = useState(target.chosen.presetName.replace(/^แก้จาก /, "")),
-    [busy, setBusy] = useState(false),
-    why = name.trim() ? (busy ? "กำลังบันทึก" : null) : "ตั้งชื่อชุดก่อน";
-  const go = async () => {
-    if (why) return;
-    setBusy(true);
-    try {
-      const p = await myPresetApi.save({ name: name.trim(), spec: target.chosen.spec });
-      await myPresets.refresh();
-      if (p) choose(fromMine(p));
-      setDlg(null);
-      acts.toast({ kind: "ok", title: `บันทึกชุด ${p?.name ?? name.trim()} แล้ว` });
-    } catch (e) {
-      setBusy(false);
-      acts.bad(e, "บันทึกชุดไม่ได้");
-    }
-  };
-  return (
-    <Dialog
-      open
-      onClose={() => !busy && setDlg(null)}
-      title={titled(<IcLayers size={17} />, "บันทึกเป็นชุดของฉัน")}
-      actions={
-        <>
-          <button type="button" className="btn btn-ghost" onClick={() => !busy && setDlg(null)}>
-            <IbCross size={14} />
-            ยกเลิก
-          </button>
-          <button
-            type="button"
-            className={"btn " + (why ? "btn-wait" : "btn-main")}
-            aria-disabled={!!why || undefined}
-            title={why ?? undefined}
-            onClick={() => void go()}
-            data-enc-save-go
-          >
-            <IbTick size={14} />
-            {busy ? "กำลังบันทึก…" : "บันทึก"}
-          </button>
-        </>
-      }
-    >
-      <div className="enc-dlg" data-enc-dlg="save">
-        <ThaiInput
-          value={name}
-          onChange={setName}
-          label="ชื่อชุด"
-          placeholder="ชื่อชุด"
-          autoFocus
-          selectOnFocus
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void go();
-          }}
-          inputProps={{ "data-enc-save-name": "" }}
-        />
-        <p className="small">
-          <Phr>เก็บทุกค่าที่ตั้งอยู่ รวมกล่องไฟล์ เสียง และของที่เก็บ ยกเว้นขอบภาพที่ตัด เพราะแต่ละเรื่องขอบไม่เท่ากัน ชื่อซ้ำจะต่อท้ายด้วย (2)</Phr>
-        </p>
-      </div>
-    </Dialog>
-  );
-}
-const fromMine = (p: MyPreset) => ({ id: p.id, name: p.name, spec: p.spec });
 
 function DeleteAsk({ pg, preset }: { pg: EncodePg; preset: MyPreset }) {
   const { acts, setDlg, choose } = pg;

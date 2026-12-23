@@ -1,7 +1,7 @@
 /* คุณภาพ แถบ crf หรือช่องบิตเรตกับขนาดไฟล์ตามวิธีคุมของชุด และปุ่มลองคาดขนาด (BUGS ข้อ 1069 · รายงานข้อ 18.5.5)
    ไม่คาดเองทุกครั้งที่ปรับ เพราะต้องลองเข้ารหัสจริงหลายช่วง */
 import InfoTip from "../../components/InfoTip";
-import { IbProps, IbStop, IcBitrate } from "../../components/icons";
+import { IbProps, IbStop, IbTools, IcBitrate } from "../../components/icons";
 import { Range } from "../../components/ui";
 import type { EncodeCodec, EncodeRate } from "../../lib/api";
 import { codecIn, longText } from "../../lib/encode/describe";
@@ -28,6 +28,19 @@ export default function QualitySec({ pg }: { pg: EncodePg }) {
       icon={<IcGauge size={15} />}
       title="คุณภาพ"
       tip={tip("encode.quality")}
+      right={
+        <button
+          type="button"
+          className="enc-link"
+          title={table ? "ปรับทุกค่าของตัวเข้ารหัส เลือกตัวเข้ารหัส และดูคำสั่งจริง" : "กำลังโหลดรายการตัวเข้ารหัส"}
+          aria-disabled={!table || undefined}
+          onClick={() => table && pg.setDlg({ kind: "adv" })}
+          data-enc-adv
+        >
+          <IbTools size={13} />
+          ตั้งค่าละเอียด
+        </button>
+      }
       data-enc-quality=""
       data-mode={rate.mode}
     >
@@ -87,7 +100,7 @@ function Crf({
   value: number;
   onChange: (v: number) => void;
 }) {
-  const { min, max, higherIsBetter } = codec?.crf ?? { min: 0, max: 51, higherIsBetter: false },
+  const { min, max, step, higherIsBetter } = codec?.crf ?? { min: 0, max: 51, step: 1, higherIsBetter: false },
     name = codec?.hardware ? "ค่าคุณภาพ" : "crf",
     flip = (v: number) => (higherIsBetter ? max + min - v : v);
   return (
@@ -102,7 +115,8 @@ function Crf({
           value={value}
           min={min}
           max={max}
-          digits={codec?.hardware ? 0 : 1}
+          snap={step}
+          step={step}
           label={name}
           onCommit={onChange}
           mark="data-enc-crf-in"

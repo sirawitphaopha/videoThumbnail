@@ -33,6 +33,7 @@ export function simItems(S) {
         cut: f.cut ?? null,
         crop: null,
         burn: null,
+        zones: [],
       },
       preset: o.preset ?? "",
       presetName: o.presetName ?? "",
@@ -136,9 +137,9 @@ export function simItems(S) {
         if (tracks) Object.assign(item, { ownTracks: tracks.length > 0 }).job.tracks = structuredClone(tracks);
         autoTracks(item);
         if (name !== undefined && name !== null) item.job.name = name;
-        // ขอบกับซับเป็นของเรื่องนั้นเรื่องเดียว null คือเลิกใช้ ไม่ส่งมาคือไม่แตะ
-        for (const k of ["crop", "burn"]) if (own[k] !== undefined) item.job[k] = own[k];
-        if (spec || tracks || own.crop !== undefined || own.burn !== undefined) item.estimate = null;
+        // ขอบ ซับ และช่วงเวลา เป็นของเรื่องนั้นเรื่องเดียว null คือเลิกใช้ ไม่ส่งมาคือไม่แตะ
+        for (const k of ["crop", "burn", "zones"]) if (own[k] !== undefined) item.job[k] = own[k];
+        if (spec || tracks || ["crop", "burn", "zones"].some((k) => own[k] !== undefined)) item.estimate = null;
         if (item.state === "done") reset(item);
       }
       S.changed();

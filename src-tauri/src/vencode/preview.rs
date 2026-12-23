@@ -235,7 +235,7 @@ fn command(v: &VideoJob, aim: &Aim, before: &Known, after: &Path) -> Vec<String>
     open(&mut a, aim.start);
     if let Some([from, to]) = v.cut {
         // จบที่เฟรมเดียวกับตอนแปลงจริง ตัวกรองที่ดูเฟรมถัดไปจะไม่เห็นเฟรมที่ไฟล์จริงไม่มี
-        let rest = timing::cut_secs([from + aim.start, to], src.video.fps);
+        let rest = timing::cut_secs(v.lands_on(from + aim.start), to, src.video.fps);
         a.extend(["-t".into(), format!("{rest:.6}")]);
     }
     a.extend(["-i".into(), src.path.clone()]);

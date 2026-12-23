@@ -23,7 +23,9 @@ export type Dlg =
   | { kind: "del"; preset: MyPreset }
   | { kind: "shutdown" }
   | { kind: "sound"; ask: SoundAsk }
-  | { kind: "picture" };
+  | { kind: "picture" }
+  /** ตั้งค่าละเอียด · preset คือแก้ชุดของฉัน ไม่ใช่ค่าของคิว */
+  | { kind: "adv"; preset?: MyPreset };
 
 const NO_ITEMS: EncodeItem[] = [];
 const NO_MINE: MyPreset[] = [];

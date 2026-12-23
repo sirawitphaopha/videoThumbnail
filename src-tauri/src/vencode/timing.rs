@@ -136,6 +136,13 @@ fn shown_times(
     spot: &str,
     wait: Duration,
 ) -> Result<Option<String>, String> {
+    let out = run_tool_timeout(tools, "ffprobe", shown_args(path, spot), wait)?;
+    Ok(tool_succeeded("ffprobe", &out.status)
+        .then(|| String::from_utf8_lossy(&out.stdout).to_string()))
+}
+
+/// คำสั่งถาม ffprobe ว่าภาพในช่วงนี้แสดงตอนไหน อ่านแค่หัวแพ็กเก็ต
+pub fn shown_args(path: &Path, spot: &str) -> Vec<OsString> {
     let mut args: Vec<OsString> = [
         "-v",
         "error",
@@ -152,9 +159,7 @@ fn shown_times(
     .map(OsString::from)
     .collect();
     args.push(path.into());
-    let out = run_tool_timeout(tools, "ffprobe", &args, wait)?;
-    Ok(tool_succeeded("ffprobe", &out.status)
-        .then(|| String::from_utf8_lossy(&out.stdout).to_string()))
+    args
 }
 
 /// เวลาของภาพแรกที่แสดง · หัวไฟล์บอกเวลาของเฟรมแรกที่เก็บ ซึ่ง H.266 เก็บเฟรมที่แสดงทีหลังไว้ก่อนได้เกือบหนึ่งวินาที
@@ -289,21 +294,42 @@ impl Sampled {
     }
 }
 
-/// ความยาวที่สั่ง ffmpeg อ่าน สั้นกว่าช่วงจริงครึ่งเฟรม · มันนับจากเฟรมแรกที่ได้ ซึ่ง MKV ปัดเวลาเป็นมิลลิวินาที
-/// นับเต็มช่วงแล้วบางช่วงได้เฟรมถัดไปติดมาท้ายเรื่อง (BUGS ข้อ 1074)
-pub fn cut_secs([from, to]: [f64; 2], fps: f64) -> f64 {
+/// ความยาวที่สั่ง ffmpeg อ่าน · มันนับจากเฟรมแรกที่ได้ (first) ไม่ใช่จากเวลาที่ขอ นับจากเวลาที่ขอแล้วช่วงที่เริ่มกลางเฟรมได้เฟรมเกินท้าย (BUGS ข้อ 1101)
+/// สั้นกว่าช่วงจริงครึ่งเฟรม เพราะ MKV ปัดเวลาเป็นมิลลิวินาที นับเต็มช่วงแล้วบางช่วงได้เฟรมถัดไปติดมา (BUGS ข้อ 1074)
+pub fn cut_secs(first: f64, to: f64, fps: f64) -> f64 {
     let frame = 1.0 / fps.max(1.0);
-    (to - from - frame * 0.5).max(frame * 0.25)
+    (to - first - frame * 0.5).max(frame * 0.25)
 }
 
-/// อ่านเฉพาะช่วงที่ตัด ใส่ก่อน -i · เริ่มก่อนหนึ่งในสี่เฟรม เฟรมที่อยู่ตรงขอบพอดีจะไม่หลุดเพราะการปัดเศษ
-pub fn cut_args(cut: [f64; 2], fps: f64) -> [String; 4] {
-    let start = cut[0] - 0.25 / fps.max(1.0);
+/// เฟรมที่มาก่อนเวลาที่ขอไม่เกินเท่านี้ของเฟรมยังนับว่าอยู่ในช่วง เฟรมที่อยู่ตรงขอบพอดีจะไม่หลุดเพราะการปัดเศษ
+const EARLY: f64 = 0.25;
+
+/// เฟรมแรกของช่วงที่เริ่มตรงนี้ secs นับจากเฟรมแรก · ขอบเดียวกับ cut_args ตัดที่เวลาไหนกับตั้งช่วงที่เวลานั้นจึงได้เฟรมเดียวกัน
+pub fn frame_at(secs: f64, fps: f64) -> u64 {
+    (secs * fps - EARLY).ceil().max(0.0) as u64
+}
+
+/// เวลานี้อยู่ตรงเฟรมที่เท่าไหร่ เศษคือส่วนของเฟรมที่ผ่านไปแล้ว · times คือเวลาจริงของทุกเฟรม ช่วงที่เฟรมขาดนับถึงเฟรมถัดไป
+pub fn position(times: &[f64], at: f64, fps: f64) -> f64 {
+    let shown = times.partition_point(|t| *t <= at);
+    let Some(now) = shown.checked_sub(1).and_then(|i| times.get(i)) else {
+        return 0.0;
+    };
+    let frame = 1.0 / fps.max(1.0);
+    let long = times
+        .get(shown)
+        .map_or(frame, |next| (next - now).min(frame));
+    (shown - 1) as f64 + ((at - now) / long.max(1e-6)).min(1.0)
+}
+
+/// อ่านเฉพาะช่วงที่ตัด ใส่ก่อน -i · เริ่มก่อนนิดเดียวตาม EARLY
+pub fn cut_args([from, to]: [f64; 2], first: f64, fps: f64) -> [String; 4] {
+    let start = from - EARLY / fps.max(1.0);
     [
         "-ss".into(),
         format!("{:.6}", start.max(0.0)),
         "-t".into(),
-        format!("{:.6}", cut_secs(cut, fps)),
+        format!("{:.6}", cut_secs(first, to, fps)),
     ]
 }
 

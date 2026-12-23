@@ -34,14 +34,14 @@ fn only_the_newest_request_gets_to_work() {
     let slot = third.take().unwrap();
     worker.join().unwrap();
     assert!(!slot.stop.load(Ordering::SeqCst));
-    // งานเข้ารหัสของเลขเดียวกันไม่ถูกแย่ง แต่ venc_stop หยุดทั้งหมด
+    // งานเข้ารหัสของเลขเดียวกันไม่ถูกแย่ง แต่สั่งหยุดเลขงานแล้วหยุดทั้งหมด
     let encode = Slot::take("venc-turn").unwrap();
-    venc_stop("venc-tur");
+    stop("venc-tur");
     assert!(
         !encode.stop.load(Ordering::SeqCst) && !slot.stop.load(Ordering::SeqCst),
         "เลขงานที่ขึ้นต้นเหมือนกันไม่เกี่ยว"
     );
-    venc_stop("venc-turn");
+    stop("venc-turn");
     assert!(encode.stop.load(Ordering::SeqCst) && slot.stop.load(Ordering::SeqCst));
     drop((first, second, third));
     assert!(

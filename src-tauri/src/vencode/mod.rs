@@ -5,45 +5,60 @@
 //! ค่าที่ตั้งอยู่ spec.rs ค่าปรับภาพ picture.rs · ตารางตัวเข้ารหัส codecs.rs codec_table.rs codec_gpu.rs กล่องไฟล์ containers.rs ค่าละเอียด params.rs ชุดตั้งต้น presets.rs
 //! ก่อนเริ่ม source.rs อ่านต้นทาง timing.rs ดูเฟรมเรต tracks.rs เลือกแทร็ก problems.rs ไล่ค่าที่ขัดกัน size.rs คิดขนาด
 //! ปรับภาพ (BUGS ข้อ 1074) look/ หาขอบดำกับภาพสลับเส้น filters/ กราฟตัวกรอง setup.rs วัดเวลากับเตรียมของ burn.rs script.rs ซับที่ฝัง preview.rs ภาพก่อนกับหลัง
-//! คิวของหน้า encode อยู่ queue/ · mine.rs ชุดที่ผู้ใช้บันทึก history.rs รายการไฟล์ที่แปลงแล้ว power.rs กันหลับกับปิดเครื่อง (BUGS ข้อ 1069)
+//! ตั้งค่าละเอียด (BUGS ข้อ 1075) advanced.rs คำสั่งของหน้าต่าง fields.rs ช่องทุกช่อง pieces.rs คำสั่งที่รู้ว่าแต่ละตัวมาจากช่องไหน rate.rs คุมคุณภาพ parse/ อ่านคำสั่งของคนอื่น gpu.rs ลองการ์ดจอ
+//! zones.rs ช่วงเวลาเป็นเฟรม devices.rs levels.rs เครื่องเล่นปลายทางกับระดับที่ภาพต้องใช้ problems_*.rs ข้อที่ขัดกันแยกตามเรื่อง card_turn.rs การ์ดที่ทำได้ทีละงาน
+//! คิวของหน้า encode อยู่ queue/ · mine.rs ชุดที่ผู้ใช้บันทึก history.rs รายการไฟล์ที่แปลงแล้ว power.rs กันหลับกับปิดเครื่อง slots.rs เลขงานที่กำลังทำ (BUGS ข้อ 1069)
 //! ตอนทำ run.rs เดินทีละขั้น video_stage.rs เข้ารหัสภาพ rest.rs sound.rs args.rs mux.rs mux_mkv.rs verify.rs · proc.rs เรียกเครื่องมือ scratch.rs โฟลเดอร์ชั่วคราว meter.rs ความคืบหน้า why.rs เหตุที่ล้ม
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+pub mod advanced;
 mod args;
 mod burn;
+mod card_turn;
 mod chapters;
 pub mod cmds;
 mod codec_gpu;
 mod codec_table;
 pub mod codecs;
 pub mod containers;
+mod devices;
 mod encoder_name;
+mod fields;
 mod filters;
+mod gpu;
 pub mod history;
+mod levels;
 pub mod look;
 mod meter;
 pub mod mine;
 mod mux;
 mod mux_mkv;
 mod params;
+mod parse;
 pub mod picture;
+mod pieces;
 pub mod power;
 pub mod presets;
 pub mod preview;
 pub mod problems;
+mod problems_device;
 mod problems_filters;
+mod problems_params;
 mod problems_picture;
 mod problems_tracks;
+mod problems_zones;
 mod proc;
 pub mod queue;
+mod rate;
 mod rest;
 pub mod run;
 mod scratch;
 mod script;
 mod setup;
 pub mod size;
+mod slots;
 mod sound;
 pub mod source;
 mod source_parse;
@@ -53,6 +68,7 @@ mod tracks;
 mod verify;
 mod video_stage;
 mod why;
+mod zones;
 
 /// ของรอบตัวที่งานหนึ่งงานใช้ · คำสั่ง Tauri กับเทสสร้างก้อนนี้เอง เครื่องยนต์ไม่รู้จัก Tauri
 pub struct Ctx<'a> {

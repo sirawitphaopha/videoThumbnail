@@ -79,6 +79,8 @@ const called = new Set();
 const dyn = [];
 for (const f of SRC) {
   for (const m of code[f].matchAll(/\btip\("([^"]+)"\)/g)) called.add(m[1]);
+  // ช่องที่โปรแกรมเติมเองในหน้าตั้งค่าละเอียด บอกรหัสไว้ในรายการช่อง (lib/encode/advFields.ts)
+  for (const m of code[f].matchAll(/\btipId: "([^"]+)"/g)) called.add(m[1]);
   for (const m of code[f].matchAll(/\btip\(`([^`$]+)\$\{/g)) dyn.push(m[1]);
   // รหัสที่ประกอบจากตัวช่วย เช่น V("cut") ใน SpekView เป็น SpekView.verdict.cut
   for (const m of code[f].matchAll(/const V = \(k: string\) => `([^`$]+)\$\{k\}`/g))

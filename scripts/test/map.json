@@ -59,13 +59,13 @@
       "id": "encode",
       "name": "encode ฉาก และเทียบเฟรม",
       "files": ["src/pages/(encode|scene|compare)/", "src/components/(AppMakePages|sidebar/|codec/|CodecPanel)", "src/lib/(pageReady|useMakeNav|encodeBus|encode/)", "src/lib/api/(vencode|scene)", "src/styles/(encode|scene|compare)", "src-tauri/src/(vencode|scene|compare)/"],
-      "checks": ["encode-nav", "encode-nav-live", "encode-data", "encode", "encode-live", "encode-picture", "encode-picture-live"]
+      "checks": ["encode-nav", "encode-nav-live", "encode-data", "encode", "encode-live", "encode-picture", "encode-picture-live", "encode-fields", "encode-adv", "encode-adv-live"]
     },
     {
       "id": "mediainfo",
       "name": "ข้อมูลไฟล์",
       "files": ["src/pages/mediainfo/", "src/styles/app/(info-page|mi-guide)", "src/lib/miWiki/", "src-tauri/src/media/(fileinfo|mkvtree|encinfo|codec_name)", "src-tauri/src/app/hashes"],
-      "checks": ["stage5", "mkvtree", "mi-cover", "audit127-real", "switch-reload", "mi-guide-live"]
+      "checks": ["stage5", "mkvtree", "mi-cover", "audit127-real", "switch-reload", "mi-guide-live", "guide-jump"]
     },
     {
       "id": "subtitle",
@@ -146,7 +146,7 @@
   },
   "deepOnly": {
     "name": "ไล่ทั้งโปรแกรม รันในเทสลึก",
-    "checks": ["menu-settle", "menu-speed", "audit-441", "audit-443", "audit-447", "audit-449", "audit-482", "audit146-158-real", "audit161", "audit32-real", "bugs1", "bugs162", "bugs2"]
+    "checks": ["menu-settle", "menu-speed", "audit-441", "audit-443", "audit-447", "audit-449", "audit-482", "audit146-158-real", "audit161", "audit32-real", "encode-values", "bugs1", "bugs162", "bugs2"]
   },
   "built": {
     "name": "ตัวโปรแกรมที่สร้างจริง",

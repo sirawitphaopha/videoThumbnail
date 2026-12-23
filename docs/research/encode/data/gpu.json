@@ -517,7 +517,7 @@
    "default": "0",
    "range": "เลข",
    "what": "ส่วนต่าง QP ของสี",
-   "tip": "ลบให้บิตกับสีมากขึ้น",
+   "tip": "ค่าลบให้บิตกับสีมากขึ้น",
    "ffmpeg": {
     "NVEncC": "-qp_cb_offset -qp_cr_offset"
    }

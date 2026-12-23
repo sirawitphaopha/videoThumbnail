@@ -1,0 +1,404 @@
+[
+  {
+    "id": "tv-1080p",
+    "group": "แผ่นและทีวี",
+    "name": "ทีวีและกล่องเล่นไฟล์ Full HD",
+    "note": "เครื่องที่ถอด H.264 ด้วยชิป เลือกแบบนี้เมื่อไม่รู้รุ่น",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "4.1",
+        "bits": 8,
+        "maxW": 1920,
+        "maxH": 1080,
+        "maxFps": 30,
+        "maxKbps": null,
+        "hdr": []
+      }
+    },
+    "source": "MeGUI x264Device.cs รายการ DXVA"
+  },
+  {
+    "id": "bluray",
+    "group": "แผ่นและทีวี",
+    "name": "Blu-ray",
+    "note": "แผ่นมาตรฐาน ต้องเปิด bluray-compat ด้วย",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "4.1",
+        "bits": 8,
+        "maxW": 1920,
+        "maxH": 1080,
+        "maxFps": 30,
+        "maxKbps": 40000,
+        "bufKbps": 30000,
+        "refs": 6,
+        "bframes": 3,
+        "hdr": []
+      }
+    },
+    "source": "MeGUI x264Device.cs รายการ Blu-ray"
+  },
+  {
+    "id": "avchd",
+    "group": "แผ่นและทีวี",
+    "name": "AVCHD",
+    "note": "แผ่น DVD ที่เล่นในเครื่อง Blu-ray",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "4.1",
+        "bits": 8,
+        "maxW": 1920,
+        "maxH": 1080,
+        "maxFps": 30,
+        "maxKbps": 14000,
+        "bufKbps": 14000,
+        "refs": 6,
+        "bframes": 3,
+        "hdr": []
+      }
+    },
+    "source": "MeGUI x264Device.cs รายการ AVCHD"
+  },
+  {
+    "id": "samsung-uhd",
+    "group": "แผ่นและทีวี",
+    "name": "ทีวี Samsung 4K",
+    "note": "ทีวี 4K รุ่นปี 2026 รุ่นเก่ากว่ารับน้อยกว่านี้ H.265 เล่นได้เฉพาะ MKV MP4 TS",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "5.1",
+        "bits": 8,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": null,
+        "maxKbps": null,
+        "hdr": []
+      },
+      "hevc": {
+        "profile": "Main 10",
+        "level": "5.1",
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": null,
+        "maxKbps": null,
+        "hdr": null
+      }
+    },
+    "containers": ["mkv", "mp4", "ts"],
+    "source": "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2026-tv-video-specifications.html"
+  },
+  {
+    "id": "apple-tv-4k",
+    "group": "กล่องต่อทีวี",
+    "name": "Apple TV 4K รุ่น 3",
+    "note": "ไม่เล่น MKV ในแอปของ Apple ใช้ MP4 Dolby Vision รับเฉพาะโปรไฟล์ 5",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": null,
+        "bits": 8,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": []
+      },
+      "hevc": {
+        "profile": "Main 10",
+        "level": null,
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": ["hdr10", "hdr10plus", "hlg", "dv"]
+      }
+    },
+    "containers": ["mp4", "mov"],
+    "source": "https://support.apple.com/en-us/111839"
+  },
+  {
+    "id": "apple-tv-4k-4",
+    "group": "กล่องต่อทีวี",
+    "name": "Apple TV 4K รุ่น 4",
+    "note": "ไม่เล่น MKV ในแอปของ Apple ใช้ MP4 Dolby Vision รับโปรไฟล์ 5 กับ 8.1",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": null,
+        "bits": 8,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": []
+      },
+      "hevc": {
+        "profile": "Main 10",
+        "level": null,
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": ["hdr10", "hdr10plus", "hlg", "dv"]
+      },
+      "av1": {
+        "profile": "Main",
+        "level": null,
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": null
+      },
+      "vp9": {
+        "profile": "",
+        "level": null,
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": null
+      }
+    },
+    "containers": ["mp4", "mov"],
+    "source": "https://support.apple.com/en-us/149359"
+  },
+  {
+    "id": "chromecast-ultra",
+    "group": "กล่องต่อทีวี",
+    "name": "Chromecast Ultra",
+    "note": "",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "4.2",
+        "bits": 8,
+        "maxW": 1920,
+        "maxH": 1080,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": []
+      },
+      "hevc": {
+        "profile": "Main 10",
+        "level": "5.1",
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": ["hdr10", "dv"]
+      },
+      "vp9": {
+        "profile": "2",
+        "level": "5.1",
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": ["hdr10"]
+      }
+    },
+    "source": "https://developers.google.com/cast/docs/media"
+  },
+  {
+    "id": "google-tv",
+    "group": "กล่องต่อทีวี",
+    "name": "Chromecast with Google TV",
+    "note": "",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "5.1",
+        "bits": 8,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 30,
+        "maxKbps": null,
+        "hdr": []
+      },
+      "hevc": {
+        "profile": "Main 10",
+        "level": "5.1",
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": null
+      },
+      "vp9": {
+        "profile": "2",
+        "level": null,
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": null
+      }
+    },
+    "source": "https://developers.google.com/cast/docs/media"
+  },
+  {
+    "id": "google-tv-streamer",
+    "group": "กล่องต่อทีวี",
+    "name": "Google TV Streamer",
+    "note": "",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "5.2",
+        "bits": 8,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": []
+      },
+      "hevc": {
+        "profile": "Main 10",
+        "level": "5.1",
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": null
+      },
+      "av1": {
+        "profile": "Main",
+        "level": "5.1",
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": null
+      },
+      "vp9": {
+        "profile": "2",
+        "level": null,
+        "bits": 10,
+        "maxW": 3840,
+        "maxH": 2160,
+        "maxFps": 60,
+        "maxKbps": null,
+        "hdr": null
+      }
+    },
+    "source": "https://developers.google.com/cast/docs/media"
+  },
+  {
+    "id": "ps5",
+    "group": "เครื่องเกม",
+    "name": "PlayStation 5",
+    "note": "MKV รับ H.264 ถึงระดับ 4.2 เท่านั้น MP4 ถึง 5.2 หน้าของ Sony ไม่มี H.265",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "5.2",
+        "bits": 8,
+        "maxW": null,
+        "maxH": null,
+        "maxFps": null,
+        "maxKbps": null,
+        "hdr": [],
+        "levelIn": {
+          "mkv": "4.2"
+        }
+      }
+    },
+    "containers": ["mkv", "mp4"],
+    "source": "https://www.playstation.com/en-us/support/hardware/play-video-music-discs-usb-drives/"
+  },
+  {
+    "id": "ps4",
+    "group": "เครื่องเกม",
+    "name": "PlayStation 4",
+    "note": "หน้าของ Sony ไม่มี H.265 เสียงใช้ AAC MP3 หรือ AC-3",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": "4.2",
+        "bits": 8,
+        "maxW": null,
+        "maxH": null,
+        "maxFps": null,
+        "maxKbps": null,
+        "hdr": []
+      }
+    },
+    "containers": ["mkv", "mp4"],
+    "source": "https://www.playstation.com/en-us/support/hardware/play-video-music-discs-usb-drives/"
+  },
+  {
+    "id": "iphone-15",
+    "group": "มือถือ",
+    "name": "iPhone 15 ขึ้นไป",
+    "note": "แอปรูปภาพไม่เล่น MKV ใช้ MP4 รุ่น 15 ธรรมดาไม่มีชิปถอด AV1",
+    "codecs": {
+      "h264": {
+        "profile": "High",
+        "level": null,
+        "bits": 8,
+        "maxW": null,
+        "maxH": null,
+        "maxFps": null,
+        "maxKbps": null,
+        "hdr": []
+      },
+      "hevc": {
+        "profile": "Main 10",
+        "level": null,
+        "bits": 10,
+        "maxW": null,
+        "maxH": null,
+        "maxFps": null,
+        "maxKbps": null,
+        "hdr": ["hdr10", "hdr10plus", "hlg", "dv"]
+      }
+    },
+    "containers": ["mp4", "mov"],
+    "source": "https://support.apple.com/en-us/111831"
+  },
+  {
+    "id": "android-any",
+    "group": "มือถือ",
+    "name": "Android ทุกเครื่อง",
+    "note": "ขั้นต่ำที่ Android รับรองทุกเครื่อง เครื่องจริงส่วนมากรับได้มากกว่านี้",
+    "codecs": {
+      "h264": {
+        "profile": "Main",
+        "level": null,
+        "bits": 8,
+        "maxW": null,
+        "maxH": null,
+        "maxFps": null,
+        "maxKbps": null,
+        "hdr": []
+      },
+      "hevc": {
+        "profile": "Main",
+        "level": "3",
+        "bits": 8,
+        "maxW": null,
+        "maxH": null,
+        "maxFps": null,
+        "maxKbps": null,
+        "hdr": []
+      }
+    },
+    "source": "https://developer.android.com/media/platform/supported-formats"
+  }
+]

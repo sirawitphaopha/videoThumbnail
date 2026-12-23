@@ -56,13 +56,14 @@ fn no_file_is_an_empty_queue() {
 fn an_old_file_opens_with_defaults() {
     let b = bench("venc-q-old");
     let old = r#"{"items":[{"id":"enc-1","title":"เก่า","state":"wait","source":{"size":1},"ช่องของรุ่นหน้า":7,
-        "job":{"src":"D:\\a.mkv","spec":{"container":"mp4"}}}]}"#;
+        "job":{"src":"D:\\a.mkv","spec":{"container":"mp4","video":{"encoder":"x265","params":{}}}}}]}"#;
     std::fs::write(b.queue_file(), old).unwrap();
     let b = b.reopen();
     let item = b.item("enc-1");
     assert_eq!(item.job.spec.container, "mp4");
     assert_eq!(item.job.spec.video, EncodeSpec::default().video);
     assert!(!item.own_tracks && item.finished.is_none() && item.job.crop.is_none());
+    assert!(item.job.zones.is_empty() && item.job.spec.video.device.is_empty());
 }
 
 /// ไฟล์คิวเสียทั้งตัวหลักและตัวสำรอง ไปต่อได้โดยไฟล์เดิมไม่หาย

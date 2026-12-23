@@ -90,6 +90,38 @@ fn the_fastest_section_sets_the_constant_rate() {
     assert_eq!(Sampled(vec![vec![1.0]]).peak(), None);
 }
 
+/// ช่วงเวลากับจุดตัดต้องเริ่มที่เฟรมเดียวกัน เวลาคลาดไม่ถึงหนึ่งในสี่เฟรมยังเป็นเฟรมเดิม
+#[test]
+fn a_time_finds_its_frame() {
+    for (secs, frame) in [
+        (0.0, 0),
+        (1.0, 24),
+        (1.01, 24),
+        (1.02, 25),
+        (0.99, 24),
+        (-5.0, 0),
+    ] {
+        assert_eq!(frame_at(secs, 24.0), frame, "{secs}");
+        let [_, start, ..] = cut_args([secs, secs + 1.0], secs, 24.0);
+        let first = (start.parse::<f64>().unwrap() * 24.0 - 1e-3)
+            .ceil()
+            .max(0.0) as u64;
+        assert_eq!(first, frame, "จุดตัดที่ {secs}");
+    }
+}
+
+#[test]
+fn positions_come_from_real_times() {
+    let times = [0.0, 0.04, 0.08, 1.0, 1.04];
+    let at = |t| position(&times, t, 25.0);
+    assert!((at(0.06) - 1.5).abs() < 1e-9);
+    assert!((at(0.5) - 3.0).abs() < 1e-9, "ช่วงที่เฟรมขาด นับถึงเฟรมถัดไป");
+    assert!((at(1.0) - 3.0).abs() < 1e-9);
+    assert!((at(9.0) - 5.0).abs() < 1e-9, "เลยเฟรมสุดท้าย");
+    assert!(at(-1.0).abs() < 1e-9);
+    assert!(position(&[], 3.0, 25.0).abs() < 1e-9);
+}
+
 #[test]
 fn packet_times_come_out_in_display_order() {
     // เฟรมหลักของจุดที่สองอยู่ก่อนจุดนั้น เวลาจึงถอยหลังได้

@@ -64,12 +64,16 @@ export function installSee() {
 
   const dot = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   dot.canvas.width = dot.canvas.height = 1;
-  /** สีทุกแบบของ CSS เป็นตัวเลข ให้เบราว์เซอร์วาดแล้วอ่านกลับ */
+  const read = new Map();
+  /** สีทุกแบบของ CSS เป็นตัวเลข ให้เบราว์เซอร์วาดแล้วอ่านกลับ · วาดช้า หน้าหนึ่งมีสีไม่กี่สิบแบบแต่ถามหลายพันครั้ง จึงจำไว้ */
   const rgba = (color) => {
+    const known = read.get(color);
+    if (known) return known;
     dot.clearRect(0, 0, 1, 1);
     dot.fillStyle = color;
     dot.fillRect(0, 0, 1, 1);
     const [r, g, b, a] = dot.getImageData(0, 0, 1, 1).data;
+    read.set(color, [r, g, b, a / 255]);
     return [r, g, b, a / 255];
   };
   const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);

@@ -28,8 +28,8 @@ function watchButtons() {
     /** กล่องที่มีหลายปุ่ม แยกด้วยคำบนปุ่ม */
     GROUP = ["amode", "arule", "jobs", "hdr"];
   const keyOf = (e) => {
-    // แผงแปลงเสียงกับหน้าต่างปรับภาพ มีตัวตรวจของตัวเองที่กดครบทุกปุ่มแล้ว
-    if (e.closest("[data-codec-panel], .dlg:has([data-encpic]), .infotip")) return null;
+    // แผงแปลงเสียง หน้าต่างปรับภาพ และหน้าต่างตั้งค่าละเอียด มีตัวตรวจของตัวเองที่กดครบทุกปุ่มแล้ว
+    if (e.closest("[data-codec-panel], .dlg:has([data-encpic], [data-encadv]), .infotip")) return null;
     if (e.matches(".infob")) return `ⓘ ${e.dataset.info}`;
     for (let x = e; x && x !== document.body; x = x.parentElement)
       for (const { name, value } of x.attributes) {

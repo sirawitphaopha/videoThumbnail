@@ -64,7 +64,12 @@ async function run(t) {
     t.check("เหตุผลขึ้นใต้แถวที่พัง", await t.reads(`${row(ids[1])} [data-enc-why]`, /เสียกลางเรื่อง/));
   });
   await t.part("พัก", async () => {
-    await t.until(() => window.__enc.queue.items[2].state === "work" || window.__enc.queue.items[3].state === "work");
+    // ค้างไว้ในจังหวะเดียวกับที่เห็นว่าเริ่ม สั่งทีหลังตอนเครื่องงานเต็ม เรื่องจบไปก่อนแล้วปุ่มพักหาย
+    await t.until(() => {
+      const on = [2, 3].some((i) => window.__enc.queue.items[i].state === "work");
+      if (on) window.__enc.hold = 70;
+      return on;
+    });
     await hold(t, 70);
     t.check("ปุ่มบอกตรง ๆ ว่าพักหลังจบเรื่องนี้", /พักหลังจบเรื่องนี้/.test(await t.text("[data-enc-pause]")));
     await t.tap("[data-enc-pause]");

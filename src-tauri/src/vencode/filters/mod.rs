@@ -63,6 +63,15 @@ impl Picture<'_> {
         self.video.hdr == "sdr" && self.src.is_hdr()
     }
 
+    /// ช่วงของกราฟที่แปลง HDR เป็นภาพธรรมดา ว่างคือไม่ได้แปลง
+    pub fn sdr_steps(&self) -> String {
+        if self.makes_sdr() {
+            color::to_sdr(self.src, self.format).join(",")
+        } else {
+            String::new()
+        }
+    }
+
     /// ค่าของจุดภาพหรือจำนวนเฟรมต่างจากต้นฉบับได้ · ใช้ตัดสินว่าเทียบทุกจุดกับต้นฉบับได้ไหม
     pub fn touched(&self) -> bool {
         self.makes_sdr() || self.shape().any() || self.burns || self.spec.filters.any()
@@ -116,7 +125,7 @@ impl Picture<'_> {
         steps.extend(pace::dedup(f, v));
         steps.extend(clean::steady(f));
         if self.makes_sdr() {
-            steps.extend(color::to_sdr(v, self.format));
+            steps.push(self.sdr_steps());
         }
         steps.extend(shape.turn.iter().cloned());
         steps.extend(shape.fit.iter().cloned());

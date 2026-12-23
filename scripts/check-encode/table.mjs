@@ -28,7 +28,10 @@ const toJs = (rust) =>
 const HELPERS = `
 const flat = ({ base, ...own }) => ({ ...(base ? flat(base) : {}), ...own });
 const None = null, Some = (x) => x;
-const crf = (min, max, def) => ({ min, max, default: def, higher_is_better: false });
+const crf = (min, max, def) => {
+  const range = { min, max, default: def, step: 1, higher_is_better: false };
+  return Object.defineProperty(range, "by", { value: (step) => ({ ...range, step }) });
+};
 const on = (card, picture) => {
   const { format, codec, containers, raw_ext, raw_why, raw_muxer, hdr } = flat(picture);
   return { ...flat(card), format, codec, containers, raw_ext, raw_why, raw_muxer, hdr };

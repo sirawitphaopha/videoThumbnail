@@ -31,6 +31,11 @@ export async function pickPictureFile(kind: keyof typeof PICTURE_FILES): Promise
   return (await ask({ title, filters: [{ name, extensions }] }))[0] ?? null;
 }
 
+/** ไฟล์ที่ค่าละเอียดของตัวเข้ารหัสใช้ แต่ละค่าใช้คนละนามสกุล จึงไม่กรอง (BUGS ข้อ 1075) */
+export const pickAdvFile = async (name: string) => (await ask({ title: `เลือกไฟล์ของ ${name}` }))[0] ?? null;
+export const pickEncodedVideo = async () =>
+  (await ask({ title: "เลือกหนังที่จะดึงค่ามาใช้", filters: [{ name: "ไฟล์หนัง", extensions: MOVIE_EXT }] }))[0] ?? null;
+
 export async function pickPresetSave(name: string): Promise<string | null> {
   const given = forTest();
   if (given) return given[0] ?? null;

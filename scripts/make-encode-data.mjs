@@ -20,6 +20,9 @@ const now = (name) => {
   return existsSync(path) ? readFileSync(path, "utf8").replaceAll("\r\n", "\n") : null;
 };
 
+/** fields มาจาก make-encode-fields.mjs ซึ่งเทียบของตัวเอง · devices เขียนมือจากหน้าของผู้ผลิต */
+const OTHERS = /^(fields\/|devices\.json$)/;
+
 if (process.argv.includes("--check")) {
   const extra = readdirSync(OUT_DIR, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
@@ -28,7 +31,7 @@ if (process.argv.includes("--check")) {
         .slice(OUT_DIR.length + 1)
         .replaceAll("\\", "/"),
     )
-    .filter((f) => !(f in files));
+    .filter((f) => !(f in files) && !OTHERS.test(f));
   const stale = Object.keys(files).filter((n) => now(n) !== files[n]);
   for (const n of stale) console.log(`ไม่ตรง ${n} รัน node scripts/make-encode-data.mjs`);
   for (const n of extra) console.log(`เกินมา ${n} ไม่ได้มาจากต้นทาง`);

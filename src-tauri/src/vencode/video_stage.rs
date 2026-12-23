@@ -8,7 +8,7 @@ use super::proc::{self, End, Log, Progress};
 use super::run::Work;
 use super::spec::EncodeJob;
 use super::timing::{self, Timing};
-use super::{encoder_name, problems, size, why};
+use super::{card_turn, encoder_name, problems, size, why};
 use crate::app::finish::{ApplyProblem, fail};
 
 /// ภาพที่เข้ารหัสเสร็จ ยังไม่ได้รวมกับเสียงและซับ
@@ -154,6 +154,9 @@ fn one_pass(
     w.meter.show(&phase, weight, 0.0, None, 0);
     let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
     let mut p = Progress::default();
+    let Some(_turn) = card_turn::wait(w.video.codec, w.cx) else {
+        return Err(w.stopped());
+    };
     let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, &mut |l| {
         if p.read(l) {
             let part = p.secs / w.secs.max(0.1);
@@ -164,7 +167,7 @@ fn one_pass(
     match end {
         End::Cancelled => Err(w.stopped()),
         End::Failed(f) => {
-            let own = why::of(w.video.codec, &f.lines).unwrap_or(f.why);
+            let own = why::of_failure(w.video.codec, &f).unwrap_or(f.why);
             Err(bad(vec![own.line(), w.untouched.into()]))
         }
         End::Done(_) if p.frame == 0 && pass.writes_video() => Err(bad(vec![

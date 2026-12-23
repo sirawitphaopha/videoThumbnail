@@ -1,6 +1,13 @@
 use super::*;
 use crate::vencode::codecs;
 
+/// อาร์กิวเมนต์ของค่าชุดหนึ่ง
+fn args(codec: &Codec, set: &BTreeMap<String, String>, more: &[(&str, &str)]) -> Vec<String> {
+    let mut line = Line::default();
+    add(&mut line, codec, set, more, &|name| name.to_string());
+    line.words()
+}
+
 fn codec(id: &str) -> &'static Codec {
     codecs::find(id).unwrap()
 }

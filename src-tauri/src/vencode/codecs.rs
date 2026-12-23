@@ -40,8 +40,31 @@ pub struct CrfRange {
     pub min: f64,
     pub max: f64,
     pub default: f64,
+    /// ละเอียดสุดที่มีผลจริง ละเอียดกว่านี้ตัวเข้ารหัสปัดทิ้งโดยไม่บอก (ลองแล้ว BUGS ข้อ 1100)
+    pub step: f64,
     /// Theora เลขมากคือชัดกว่า ตัวอื่นเลขน้อยคือชัดกว่า
     pub higher_is_better: bool,
+}
+
+impl CrfRange {
+    pub(super) const fn by(self, step: f64) -> Self {
+        Self { step, ..self }
+    }
+
+    /// เลขนี้ใช้กับตัวเข้ารหัสชื่อนี้ไม่ได้เพราะอะไร
+    pub fn refuses(&self, label: &str, value: f64) -> Option<String> {
+        let (min, max, step) = (self.min, self.max, self.step);
+        let how = if !(min..=max).contains(&value) {
+            format!("ต้องอยู่ระหว่าง {min} ถึง {max}")
+        } else if (value / step - (value / step).round()).abs() < 1e-6 {
+            return None;
+        } else if step < 1.0 {
+            format!("ปรับได้ทีละ {step}")
+        } else {
+            "ใส่ได้เฉพาะเลขจำนวนเต็ม".into()
+        };
+        Some(format!("ค่าคุณภาพของ {label} {how}"))
+    }
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]

@@ -161,26 +161,38 @@ fn a_cut_keeps_exactly_the_frames_asked_for() {
     );
 }
 
-/// ช่วงที่เคยได้เฟรมถัดไปติดมาท้ายเรื่อง ไฟล์กับตัวตรวจอ่านต้นฉบับแบบเดียวกันจึงผ่านทั้งที่เกิน
+/// ช่วงที่เคยได้เฟรมถัดไปติดมาท้ายเรื่อง ไฟล์กับตัวตรวจอ่านต้นฉบับแบบเดียวกันจึงผ่านทั้งที่เกิน (BUGS ข้อ 1074)
+/// early คือเริ่มก่อนเฟรมแรกกี่ส่วนของเฟรม ffmpeg นับความยาวจากเฟรมแรกที่ได้ เริ่มกลางเฟรมจึงเคยเกินด้วย (ข้อ 1101)
 #[test]
 fn a_cut_never_brings_one_frame_more() {
     let dir = TempDir::new("venc-cut-end");
     let src = full(dir.path(), "ต้น.mkv", 0.0);
     let all = frame_hashes(&src);
     let frame = 1001.0 / 24_000.0;
-    for (from, long) in [(12, 1), (12, 7), (12, 31), (1, 1)] {
+    for (from, long, early) in [
+        (12, 1, 0.0),
+        (12, 7, 0.0),
+        (12, 31, 0.0),
+        (1, 1, 0.0),
+        (12, 7, 0.5),
+        (12, 31, 0.7),
+        (13, 1, 0.6),
+    ] {
         let mut j = job(&src, dir.path(), "ffv1", "mkv");
         j.spec.video.rate.mode = "lossless".into();
         // ช่วงเฟรมเดียวสั้นกว่าหนึ่งก้อนของเสียง ข้อนี้ดูแค่ภาพ
         j.spec.audio.mode = "none".into();
-        j.name = format!("{from}-{long}");
-        j.cut = Some([f64::from(from) * frame, f64::from(from + long) * frame]);
+        j.name = format!("{from}-{long}-{early}");
+        j.cut = Some([
+            (f64::from(from) - early) * frame,
+            f64::from(from + long) * frame,
+        ]);
         let (r, _) = made(&j);
         let (a, b) = (from as usize, (from + long) as usize);
         assert_eq!(
             frame_hashes(Path::new(&r.path)),
             all[a..b],
-            "ตัดเฟรม {a} ถึง {b}"
+            "ตัดเฟรม {a} ถึง {b} เริ่มก่อน {early} เฟรม"
         );
     }
 }

@@ -175,7 +175,7 @@ fn dangerous_values_do_not_start() {
     ] {
         let mut j = job(encoder, "mkv");
         j.spec.video.params.insert(name.into(), "1".into());
-        expect(&j, &s, &format!("video.params.{name}"), true, name);
+        expect(&j, &s, &format!("params.{name}"), true, name);
     }
     let mut j = job("x264", "mkv");
     j.spec.video.extra = "D:\\หนัง.mkv".into();

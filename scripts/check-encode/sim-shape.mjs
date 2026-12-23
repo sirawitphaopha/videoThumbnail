@@ -12,6 +12,7 @@ export function simShape(S) {
   S.fullSpec = (spec) => {
     const copy = structuredClone(spec);
     copy.picture.filters = S.filtersOf(copy);
+    copy.video.device ??= "";
     return copy;
   };
 

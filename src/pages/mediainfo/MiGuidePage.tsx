@@ -18,7 +18,7 @@ import {
 import { IcCodec, IcPeople, IcTag } from "../../components/icons/guide";
 import { Phr, Skel } from "../../components/ui";
 import { scrollQuiet } from "../../components/ovbar/ovCalc";
-import { useNearRows } from "../../lib/nearRows";
+import { holdRow, useNearRows } from "../../lib/nearRows";
 import { dropWikiFile, useWiki, useWikiAsk, type WikiGroup, type WikiItem } from "../../lib/miWiki";
 
 /** ไอคอนหน้าชื่อหมวด เรื่องเดียวกับเมนูซ้ายใช้ตัวเดียวกัน เสียงเป็นกราฟเสียง ซับเป็นซับไตเติล (BUGS ข้อ 1038.5) */
@@ -74,10 +74,10 @@ export default function MiGuidePage() {
       scrollQuiet(page, 0);
       return;
     }
-    scrollQuiet(page, page.scrollTop + el.getBoundingClientRect().top - page.getBoundingClientRect().top - 44);
     el.removeAttribute("data-flash");
     void el.offsetWidth;
     el.setAttribute("data-flash", "");
+    return holdRow(page, el, 44);
   }, [seen, groups]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string) => {
     setCur(id);
@@ -165,7 +165,8 @@ const Txt = ({ s }: { s: string }) =>
     ),
   );
 
-/** at ลำดับของหัวข้อแรกในรายการที่แสดงทั้งหมด · นอกช่วง from ถึง to เป็นกล่องเปล่าจองที่ไว้ */
+/** at ลำดับของหัวข้อแรกในรายการที่แสดงทั้งหมด · นอกช่วง from ถึง to เป็นกล่องเปล่าจองที่ไว้
+    แถวไกลจอเป็นชิ้นเดิมที่ยังไม่มีของข้างใน หน้าที่กำลังเลื่อนไปหาแถวนี้จึงตามต่อได้ แสงวาบก็ไม่หาย (BUGS ข้อ 1096) */
 function Group({
   g,
   now,
@@ -185,20 +186,21 @@ function Group({
       <div className="small">
         <Phr>{g.intro}</Phr>
       </div>
-      {g.items.map((i, n) =>
-        at + n >= from && at + n < to ? (
-          <Item key={i.k} i={i} now={now[i.k]} />
-        ) : (
-          <article key={i.k} className="wk-i" data-wk={i.k} data-far />
-        ),
-      )}
+      {g.items.map((i, n) => {
+        const near = at + n >= from && at + n < to;
+        return (
+          <article key={i.k} className="wk-i" data-wk={i.k} data-far={near ? undefined : ""}>
+            {near && <Item i={i} now={now[i.k]} />}
+          </article>
+        );
+      })}
     </section>
   );
 }
 
 function Item({ i, now }: { i: WikiItem; now?: string }) {
   return (
-    <article className="wk-i" data-wk={i.k}>
+    <>
       <div className="wk-k">
         <b>{i.k}</b>
         {now !== undefined && (
@@ -230,6 +232,6 @@ function Item({ i, now }: { i: WikiItem; now?: string }) {
           </div>
         )}
       </div>
-    </article>
+    </>
   );
 }

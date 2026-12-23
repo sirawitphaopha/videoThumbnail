@@ -1,4 +1,4 @@
-// ข้อวัดระยะกับสีที่ตาเห็นแต่วัดกรอบจับไม่ได้ (BUGS ข้อ 1074) · รันในหน้าเว็บหลัง installSee ก่อน installMeasure ห้ามอ้างของข้างนอก
+// ข้อวัดระยะกับสีที่ตาเห็นแต่วัดกรอบจับไม่ได้ ของหน้า encode กับหน้าต่างตั้งค่าละเอียด (BUGS ข้อ 1074 1075) · รันในหน้าเว็บหลัง installSee ก่อน installMeasure ห้ามอ้างของข้างนอก
 // ผลอยู่ที่ window.__fine ชื่อข้อเป็นชื่อช่อง measure.mjs รวมไปวัดทุกฉาก
 export function installFine() {
   const { all, nameOf, ground, light } = window.__see;
@@ -6,7 +6,7 @@ export function installFine() {
   /** สวิตช์ต้องอยู่กึ่งกลางแถวของมัน ห่อด้วยแท็กในบรรทัดแล้วลอยขึ้นสองจุด */
   const switches = (root) =>
     all(root, "[role=switch]").flatMap((e) => {
-      const row = e.closest(".enc-keep, .enc-opt, .enc-track, .picf");
+      const row = e.closest(".enc-keep, .enc-opt, .enc-track, .picf, .adv-row");
       if (!row) return [];
       const mid = (x) => (x.getBoundingClientRect().top + x.getBoundingClientRect().bottom) / 2,
         off = mid(e) - mid(row);
@@ -25,7 +25,7 @@ export function installFine() {
 
   /** ตัวเลขกับหน่วยต้องอยู่บรรทัดเดียวกัน เคยขึ้น 2 ท้ายบรรทัดแล้ว แทร็ก อยู่บรรทัดถัดไป */
   const units = (root) =>
-    all(root, "[data-enc-new], .enc-old").flatMap((e) => {
+    all(root, "[data-enc-new], .enc-old, [data-adv-why], [data-adv-default], [data-adv-over]").flatMap((e) => {
       const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT),
         spots = [];
       while (walk.nextNode()) for (let i = 0; i < walk.currentNode.length; i++) spots.push([walk.currentNode, i]);
@@ -42,12 +42,12 @@ export function installFine() {
 
   /** ค่าที่โปรแกรมเขียนเองสั้นพอเห็นครบเสมอ มีข้อความเต็มตอนชี้แล้วก็ยังห้ามตัด เคยขึ้นแค่ AAC 192 k */
   const values = (root) =>
-    all(root, ".enc-link [data-elip]").flatMap((e) =>
+    all(root, ".enc-link [data-elip], [data-adv-in] [data-dd-text]").flatMap((e) =>
       e.scrollWidth > e.clientWidth + 1 ? [`“${e.textContent}” ขาดไป ${e.scrollWidth - e.clientWidth} px`] : [],
     );
   /** แถบบอกของที่เจอในต้นฉบับเรื่องเดียว บรรทัดสุดท้ายต้องไม่เหลือคำเดียว */
   const tails = (root) =>
-    all(root, "[data-enc-found] > span").flatMap((e) => {
+    all(root, "[data-enc-found] > span, [data-adv-why] > span, .adv-say").flatMap((e) => {
       const r = document.createRange();
       r.selectNodeContents(e);
       const note = e.querySelector(":scope > small");

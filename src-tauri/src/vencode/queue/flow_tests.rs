@@ -1,6 +1,7 @@
 //! เทสการเดินคิว เริ่ม พัก หยุด พัง ปิดโปรแกรม (BUGS ข้อ 1069) · ใช้ของปลอมทั้งหมด ไม่เรียก ffmpeg
 use std::sync::atomic::Ordering;
 
+use super::edit::Change;
 use super::testkit::*;
 use super::{EncodeState, Finished};
 use crate::vencode::power::After;
@@ -69,6 +70,36 @@ fn several_at_once_follow_the_setting() {
     b.until_idle();
     assert_eq!(b.states(), "a done b done c done d done");
     assert_eq!(b.world.most_at_once.load(Ordering::SeqCst), 3);
+}
+
+/// การ์ด AMD ทำสองงานพร้อมกันแล้วค้าง คิวทำทีละเรื่อง · เรื่องที่ใช้ตัวอื่นไม่ต้องรอ
+#[test]
+fn amd_cards_work_one_movie_at_a_time() {
+    let b = bench("venc-q-amd");
+    for name in ["a", "b", "c"] {
+        b.world.act(name, Act::Hold);
+    }
+    b.world.jobs(3);
+    let ids = b.add(&["a", "b", "c"]);
+    for (id, encoder) in ids.iter().zip(["hevc_amf", "av1_amf", "x265"]) {
+        let mut spec = recipe("crf").spec;
+        spec.video.encoder = encoder.into();
+        let change = Change {
+            spec: Some(spec),
+            ..Change::default()
+        };
+        b.queue.set(std::slice::from_ref(id), &change).unwrap();
+    }
+    b.queue.start(None).unwrap();
+    b.until("เรื่องที่ไม่ได้ใช้การ์ดเริ่ม", |q| is(EncodeState::Work)(&q.items[2]));
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    assert_eq!(b.states(), "a work b wait c work");
+    b.world.act("a", Act::Done);
+    b.until("การ์ดว่างแล้วหยิบต่อเอง", |q| is(EncodeState::Work)(&q.items[1]));
+    b.world.act("b", Act::Done);
+    b.world.act("c", Act::Done);
+    b.until_idle();
+    assert_eq!(b.states(), "a done b done c done");
 }
 
 /// พัง ล้มกลางโค้ด และอ่านไฟล์ไม่ได้ ไม่หยุดคิว ทุกเรื่องมีเหตุผล กดลองใหม่แล้วทำต่อได้

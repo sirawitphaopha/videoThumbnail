@@ -58,6 +58,8 @@ pub struct VideoSpec {
     pub keys_at_chapters: bool,
     /// แก้ป้ายสีอย่างเดียว ไม่แปลงภาพ ช่องว่างคือตามต้นฉบับ (ข้อ 7.5.5)
     pub color: ColorTag,
+    /// เครื่องเล่นปลายทางใน devices.json ใช้เตือนอย่างเดียว ไม่เปลี่ยนคำสั่ง · ว่างคือไม่เจาะจง (ข้อ 15.1.2)
+    pub device: String,
 }
 
 impl Default for VideoSpec {
@@ -72,6 +74,7 @@ impl Default for VideoSpec {
             hdr: "keep".into(),
             keys_at_chapters: false,
             color: ColorTag::default(),
+            device: String::new(),
         }
     }
 }
@@ -148,6 +151,18 @@ pub struct TrackPick {
     pub audio: Option<AudioRule>,
 }
 
+/// คุณภาพแยกของช่วงหนึ่ง (ข้อ 8.1.1) · to คือเวลาที่กลับเป็นคุณภาพปกติ เฟรมตรงนั้นไม่นับ
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Zone {
+    /// วินาทีของต้นฉบับ นับจากต้นไฟล์แบบเดียวกับ cut
+    pub from: f64,
+    pub to: f64,
+    /// qp ล็อก QP ของทุกเฟรม เลขชุดเดียวกับ crf · bitrate คูณบิตที่ควรได้
+    pub mode: String,
+    pub value: f64,
+}
+
 /// งานหนึ่งงานในคิว
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
@@ -165,6 +180,8 @@ pub struct EncodeJob {
     pub crop: Option<Borders>,
     /// ซับที่ฝังลงภาพ
     pub burn: Option<Burn>,
+    /// คุณภาพแยกช่วงเวลา · แต่ละเรื่องเวลาไม่ตรงกัน จึงไม่ไปกับชุด
+    pub zones: Vec<Zone>,
 }
 
 /// ไฟล์ที่แปลงเสร็จและตรวจผ่านแล้ว

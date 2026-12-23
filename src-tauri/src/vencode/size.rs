@@ -13,7 +13,7 @@ use super::scratch::Scratch;
 use super::source::SourceInfo;
 use super::spec::EncodeJob;
 use super::tracks::{self, Tracks, converted_codec};
-use super::{Ctx, Step, look, setup, source};
+use super::{Ctx, Step, card_turn, look, setup, source};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 
 /// ภาพต่ำกว่านี้ไม่มีตัวเข้ารหัสไหนให้ภาพที่ดูรู้เรื่อง
@@ -305,6 +305,9 @@ fn try_spot(
         .map(OsString::from)
         .collect();
     let mut p = Progress::default();
+    let Some(_turn) = card_turn::wait(part.codec, cx) else {
+        return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None));
+    };
     let t0 = std::time::Instant::now();
     let end = proc::run(cx, scratch.cwd(), "ffmpeg", &args, &mut |l| {
         if p.read(l) {
@@ -322,7 +325,7 @@ fn try_spot(
     match end {
         End::Cancelled => return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
         End::Failed(f) => {
-            let own = super::why::of(part.codec, &f.lines).unwrap_or(f.why);
+            let own = super::why::of_failure(part.codec, &f).unwrap_or(f.why);
             return Err(tool(own.line()));
         }
         End::Done(_) => {}

@@ -64,12 +64,7 @@ async function addFiles() {
   await c.evaluate("location.reload()").catch(() => {});
   await t.until(() => t.has("[data-navlist] .nav").catch(() => false), 15000);
   await t.page("encode");
-  // ตัวฟังการลากไฟล์ของหน้าติดหลังหน้าขึ้นครู่หนึ่ง วางเร็วไปไม่มีใครรับ · วางซ้ำได้ คิวไม่รับไฟล์ที่รออยู่แล้ว
-  const taken = async () => (await ours()).length === 3;
-  for (let i = 0; i < 4 && !(await taken()); i++) {
-    await t.drop(files);
-    await t.until(taken, 1500, 100);
-  }
+  await t.bring(files, TEMP);
   check("ใส่สามไฟล์ อ่านข้อมูลครบ", await t.until(async () => (await ours()).filter((i) => i.source).length === 3, 20000));
   const from = Date.now(),
     looked = await t.until(async () => (await ours()).every((i) => i.look), 60000);
@@ -167,10 +162,8 @@ async function encodeAll(ids) {
   const began = await t.until(async () => (await ours()).some((i) => i.state !== "wait"), 60000);
   check("กดเริ่มแล้วเริ่มแปลง", began, await t.text(".toasts"));
   if (!began) return [];
-  const done = await t.until(
-    async () => (await ours()).every((i) => ["done", "fail", "stop"].includes(i.state)),
-    240000,
-    400,
+  const done = await t.finish(TEMP, async () =>
+    (await ours()).every((i) => ["done", "fail", "stop"].includes(i.state)),
   );
   const all = await ours();
   check(

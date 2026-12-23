@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 use super::codecs::Codec;
+use super::pieces::{Line, Piece};
 
 #[derive(Deserialize)]
 struct Sheet {
@@ -165,40 +166,92 @@ fn route(codec: &Codec, name: &str) -> Route {
         .unwrap_or_else(|| Route::Never(format!("{} ไม่มีค่าชื่อนี้", codec.label)))
 }
 
+/// ชื่อค่าที่ ffmpeg เรียกด้วยอีกชื่อในช่องรวม เช่น key_frame_interval ของ rav1e คือ keyint
+pub fn name_of_key(codec: &Codec, key: &str) -> Option<&'static str> {
+    let routes = ROUTES.get(codec.id)?;
+    routes
+        .iter()
+        .find(|(name, r)| *name != key && matches!(r, Route::Joined(k) if k == key))
+        .map(|(name, _)| name.as_str())
+}
+
+/// ชื่อค่าที่ส่งทางตัวเลือกนี้ของ ffmpeg กับค่าที่แปลแล้ว เช่น -fastfirstpass 0 คือ slow-firstpass 1
+pub fn by_option(codec: &Codec, option: &str, value: &str) -> Option<(&'static str, String)> {
+    let routes = ROUTES.get(codec.id)?;
+    let same = |full: &str| full.split(':').next() == Some(option);
+    let direct = routes
+        .iter()
+        .filter(|(_, r)| matches!(r, Route::Option(o) if same(o)))
+        .map(|(name, _)| name.as_str())
+        .min();
+    if let Some(name) = direct {
+        return Some((name, value.into()));
+    }
+    let (name, fixed) = routes
+        .iter()
+        .filter_map(|(name, r)| match r {
+            Route::Switch(o, fixed) if same(o) => Some((name.as_str(), fixed)),
+            _ => None,
+        })
+        .min()?;
+    Some((name, u8::from(value == fixed).to_string()))
+}
+
+/// เหตุที่ส่งค่านี้ให้ตัวเข้ารหัสไม่ได้
+pub fn why_not(codec: &Codec, name: &str) -> Option<String> {
+    match route(codec, name) {
+        Route::Never(why) => Some(why),
+        _ => None,
+    }
+}
+
 /// ค่าที่ใช้ไม่ได้ ชื่อกับเหตุผล
+#[cfg(test)]
 pub fn refused(codec: &Codec, params: &BTreeMap<String, String>) -> Vec<(String, String)> {
     params
         .keys()
-        .filter_map(|name| match route(codec, name) {
-            Route::Never(why) => Some((name.clone(), why)),
-            _ => None,
-        })
+        .filter_map(|name| Some((name.clone(), why_not(codec, name)?)))
         .collect()
 }
 
-/// อาร์กิวเมนต์ของค่าทุกตัว · more คือค่าที่โปรแกรมเติมเองในช่องรวม เช่น lossless=1
-pub fn args(
+/// ค่าตัวนี้ไปในช่องรวมของตัวเข้ารหัส เช่น -x265-params
+pub fn is_joined(codec: &Codec, name: &str) -> bool {
+    matches!(route(codec, name), Route::Joined(_))
+}
+
+/// เติมค่าทุกตัวลงคำสั่ง · more คือค่าที่โปรแกรมเติมเองในช่องรวม เช่น lossless=1 · field_of บอกช่องบนจอของค่าแต่ละชื่อ
+pub fn add(
+    line: &mut Line,
     codec: &Codec,
     params: &BTreeMap<String, String>,
     more: &[(&str, &str)],
-) -> Vec<String> {
-    let mut out = vec![];
+    field_of: &dyn Fn(&str) -> String,
+) {
     let mut joined = vec![];
     for (name, value) in params {
         match route(codec, name) {
-            Route::Joined(key) => joined.push(format!("{key}={}", escape(value))),
-            Route::Option(option) => out.extend([option, value.clone()]),
-            Route::Switch(option, fixed) if is_on(value) => out.extend([option, fixed]),
+            Route::Joined(key) => joined.push((name.as_str(), key, value.as_str())),
+            Route::Option(option) => line.from(&field_of(name), [option, value.clone()]),
+            Route::Switch(option, fixed) if is_on(value) => {
+                line.from(&field_of(name), [option, fixed]);
+            }
             Route::Switch(..) | Route::Never(_) => {}
         }
     }
-    joined.extend(more.iter().map(|(n, v)| format!("{n}={}", escape(v))));
-    if let Some(flag) = codec.params_flag
-        && !joined.is_empty()
-    {
-        out.extend([flag.to_string(), joined.join(":")]);
+    joined.extend(more.iter().map(|(n, v)| (*n, (*n).to_string(), *v)));
+    let Some(flag) = codec.params_flag.filter(|_| !joined.is_empty()) else {
+        return;
+    };
+    let mut spans = vec![];
+    for (name, key, value) in joined {
+        if !spans.is_empty() {
+            spans.push(Piece::new(":", ""));
+        }
+        let text = format!("{key}={}", escape(value));
+        spans.push(Piece::new(text, field_of(name)));
     }
-    out
+    line.own([flag.to_string()]);
+    line.shared(spans);
 }
 
 fn is_on(value: &str) -> bool {

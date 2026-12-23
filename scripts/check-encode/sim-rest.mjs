@@ -46,8 +46,6 @@ export function simRest(S) {
     venc_presets: () =>
       S.presets.map(({ id, group, name, note, spec }) => ({ id, group, name, note, spec: S.fullSpec(spec) })),
     venc_check: async ({ job }) => S.problems(job, S.readSource(job.src)),
-    venc_command: ({ job }) =>
-      `ffmpeg -i "${job.src}" -c:v ${S.table.codecs.find((c) => c.id === job.spec.video.encoder).lib} "${job.name}"`,
     venc_estimate: async ({ id, job }) => {
       if (trying.has(id)) throw S.fail("other", "เข้ารหัสไม่สำเร็จ", ["งานนี้กำลังทำอยู่"]);
       trying.set(id, false);

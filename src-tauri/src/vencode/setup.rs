@@ -1,14 +1,16 @@
 //! เตรียมของที่กราฟตัวกรองต้องใช้ก่อนสร้างคำสั่ง วัดเวลาจริงของเฟรมแรกกับเฟรมสุดท้าย แล้วดึงซับกับฟอนต์ (BUGS ข้อ 1074)
+//! มีช่วงเวลาที่ตั้งคุณภาพแยก นับเฟรมจริงของต้นฉบับตอนแปลง (zones.rs · BUGS ข้อ 1075)
 //! ใช้ร่วมกันสามทาง แปลงจริง ลองคาดขนาด และภาพตัวอย่าง ทั้งสามจึงได้ภาพเดียวกัน · ปิดตัวกรองหมดแล้วไม่ทำอะไรเลย
 use std::path::Path;
 
 use super::args::VideoJob;
 use super::filters::Clock;
+use super::proc::{self, End};
 use super::scratch::Scratch;
 use super::source::{SourceInfo, frame_from};
 use super::spec::EncodeJob;
-use super::{Ctx, burn, timing};
-use crate::app::finish::{ApplyProblem, fail};
+use super::{Ctx, Step, burn, timing};
+use crate::app::finish::{ApplyProblem, cancelled, fail};
 
 /// วัดนาฬิกาของงาน · ความยาวในหัวไฟล์รวมเสียงที่ยาวกว่าภาพ ใช้คิดจุดที่เริ่มมืดท้ายเรื่องไม่ได้
 fn measure(tools: &Path, src: &SourceInfo, cut: Option<[f64; 2]>) -> Result<Clock, String> {
@@ -41,6 +43,34 @@ fn needs_clock(v: &VideoJob) -> bool {
         || v.pace().changes()
 }
 
+/// เวลาแสดงของทุกเฟรมตั้งแต่ต้นไฟล์จนพ้นช่วงสุดท้ายที่ตั้งไว้ · อ่านหัวแพ็กเก็ตทั้งช่วง หนังใหญ่บนฮาร์ดดิสก์ใช้เป็นนาที จึงหยุดได้
+fn count_frames(v: &VideoJob, cx: &Ctx, scratch: &Scratch) -> Result<Vec<f64>, ApplyProblem> {
+    let bad = |why: String| fail("tool", "นับเฟรมของต้นฉบับไม่ได้", vec![why]);
+    let last = v.zones.iter().map(|z| z.to).fold(0.0, f64::max);
+    // เฟรมเก็บสลับลำดับได้ อ่านเลยไปอีกนิดให้ได้ครบ
+    let spot = format!("%{:.3}", v.src.start + last + 2.0);
+    let args = timing::shown_args(Path::new(&v.src.path), &spot);
+    (cx.emit)(Step {
+        phase: "กำลังนับเฟรมของต้นฉบับ".into(),
+        ..Step::default()
+    });
+    let mut times = vec![];
+    let end = proc::run(cx, scratch.cwd(), "ffprobe", &args, &mut |line| {
+        times.extend(line.trim_end_matches(',').parse::<f64>().ok());
+    });
+    match end.map_err(bad)? {
+        End::Done(_) => {}
+        End::Cancelled => return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
+        End::Failed(why) => return Err(bad(why.line())),
+    }
+    times.sort_by(f64::total_cmp);
+    times.dedup();
+    // เฟรมที่ถอดไม่ได้ต้นไฟล์ TS ไม่ได้ไปถึงตัวเข้ารหัส
+    let first = v.src.video.first - 0.002;
+    times.retain(|t| *t >= first);
+    Ok(times)
+}
+
 /// วัดเวลากับเตรียมซับ ฟอนต์ และข้อความ · window คือช่วงของต้นฉบับที่จะป้อน ไม่มีคือทั้งเรื่อง
 pub fn ready(
     v: &mut VideoJob,
@@ -56,6 +86,10 @@ pub fn ready(
     if needs_clock(v) || (window.is_some() && job.cut.is_some()) {
         v.clock = measure(cx.tools, v.src, job.cut)
             .map_err(|e| fail("tool", "วัดเวลาของภาพไม่ได้", vec![e]))?;
+    }
+    // ลองคาดขนาดใช้ที่คิดจากเวลาพอ คลาดเฟรมเดียวไม่ทำให้ขนาดเปลี่ยน
+    if window == job.cut && v.must_count() {
+        v.frame_times = count_frames(v, cx, scratch)?;
     }
     v.art = burn::prepare(v, job, cx, scratch, window)?;
     Ok(())

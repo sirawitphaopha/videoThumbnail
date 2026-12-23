@@ -11,9 +11,10 @@ use super::{EncodeItem, EncodeState, Finished, Queue, QueueProblem};
 use crate::app::actlog;
 use crate::app::finish::{ApplyProblem, fail};
 use crate::vencode::EncodeSet;
-use crate::vencode::history;
+use crate::vencode::codecs;
 use crate::vencode::power::After;
 use crate::vencode::spec::EncodeResult;
+use crate::vencode::{card_turn, history};
 
 /// ไม่มีอะไรเปลี่ยนก็ตื่นมาดูทุกเท่านี้ ค่าตั้งทำพร้อมกันกี่เรื่องอยู่นอกคิว เปลี่ยนแล้วไม่มีใครปลุก
 const LOOK: Duration = Duration::from_millis(300);
@@ -46,6 +47,13 @@ struct Turn {
     stop: Arc<AtomicBool>,
 }
 
+impl EncodeItem {
+    /// ใช้การ์ดที่ทำสองงานพร้อมกันไม่ได้
+    fn needs_card_alone(&self) -> bool {
+        codecs::find(&self.job.spec.video.encoder).is_some_and(card_turn::one_by_one)
+    }
+}
+
 impl Inner {
     /// เรื่องที่รอทำในรอบนี้ ตามลำดับในคิว · เรื่องที่เพิ่งจบแล้วถูกสั่งทำใหม่ทันที รอเธรดเดิมเก็บงานเสร็จก่อน
     fn waiting(&self) -> impl Iterator<Item = &EncodeItem> {
@@ -69,8 +77,14 @@ impl Inner {
         if waiting.peek().is_none() {
             return idle;
         }
-        // ยังอ่านไฟล์ไม่เสร็จ แทร็กยังไม่ได้เลือกให้ ข้ามไปก่อน
-        let ready = waiting.find(|i| !i.unread());
+        // ยังอ่านไฟล์ไม่เสร็จ แทร็กยังไม่ได้เลือกให้ ข้ามไปก่อน · การ์ดที่ทำได้ทีละงานกำลังทำอยู่ ให้เรื่องที่ใช้ตัวอื่นได้ทำก่อน
+        let working = |i: &&EncodeItem| self.active.contains_key(&i.id);
+        let card_busy = self
+            .items
+            .iter()
+            .filter(working)
+            .any(EncodeItem::needs_card_alone);
+        let ready = waiting.find(|i| !i.unread() && !(card_busy && i.needs_card_alone()));
         let (Some(item), true) = (ready, self.active.len() < usize::from(set.jobs)) else {
             return Next::Wait;
         };

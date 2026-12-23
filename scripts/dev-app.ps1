@@ -6,8 +6,9 @@
 #                                ไฟล์ exe เดียวกับ tauri dev ต้องปิดตัว dev ก่อน ไม่งั้นเขียนทับไฟล์ที่เปิดอยู่ไม่ได้
 # หน้าต่างเปิดแบบไม่แย่งโฟกัส อยู่หลังหน้าต่างอื่นทั้งหมด ไม่เด้งบังงานของพี่กัน (พี่กันขอ 6 พ.ย. 2569 · lib.rs MOVIE_SHELF_BACKGROUND)
 #   scripts/dev-app.ps1 -Front   เปิดขึ้นหน้าจอตามปกติ ใช้ตอนพี่กันอนุญาตให้ขึ้นหน้าจอ (พี่กันอนุญาต 7 พ.ย. 2569) ใช้คู่กับ -Built ได้
+#   scripts/dev-app.ps1 -Still   ไม่เฝ้าไฟล์ Rust หน้าต่างไม่ปิดเปิดเองตอนมีคนแก้โค้ด Rust อยู่ (พี่กันขอส่องระหว่างผู้ช่วยทำงาน 23 ธ.ค. 2569)
 # หน้าต่างที่ถูกบังยังวาดภาพต่อ ปิดตัวหยุดวาดตอนถูกบังของ WebView2 ไม่งั้นถ่ายภาพผ่านพอร์ตดีบักไม่ได้
-param([switch]$Built, [switch]$Front)
+param([switch]$Built, [switch]$Front, [switch]$Still)
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root 'dev.ps1')
 Set-Location $root
@@ -24,11 +25,12 @@ try {
     & (Join-Path $root 'src-tauri\target\debug\medikammer.exe')
   } else {
     # เซิร์ฟเวอร์หน้าจอ 1420 เปิดค้างอยู่แล้ว ใช้ตัวนั้น ไม่เปิดซ้ำจนพอร์ตชนกัน
+    $extra = @()
     if (Get-NetTCPConnection -LocalPort 1420 -State Listen -ErrorAction SilentlyContinue) {
-      npm run tauri dev -- --config (Join-Path $root 'scripts\tauri-dev-noserver.json')
-    } else {
-      npm run tauri dev
+      $extra += '--config', (Join-Path $root 'scripts\tauri-dev-noserver.json')
     }
+    if ($Still) { $extra += '--no-watch' }
+    npm run tauri dev -- @extra
   }
 } finally {
   Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue

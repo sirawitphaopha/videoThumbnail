@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::testkit::TempDir;
-use crate::vencode::spec::EncodeJob;
+use crate::vencode::spec::{EncodeJob, Zone};
 
 fn film(id: &str, src: &str, movie: Option<&str>) -> EncodeItem {
     EncodeItem {
@@ -10,6 +10,12 @@ fn film(id: &str, src: &str, movie: Option<&str>) -> EncodeItem {
         job: EncodeJob {
             src: src.into(),
             cut: Some([1.0, 2.0]),
+            zones: vec![Zone {
+                from: 1.0,
+                to: 1.5,
+                mode: "qp".into(),
+                value: 30.0,
+            }],
             ..EncodeJob::default()
         },
         ..EncodeItem::default()
@@ -65,6 +71,13 @@ fn each_film_is_counted() {
     }
     assert_eq!((&raw[0]["srcSize"], &raw[0]["at"]), (&9.into(), &7.into()));
     assert_eq!(raw[0]["onShelf"], false);
+    assert_eq!(
+        raw[0]["zones"][0]["value"], 30.0,
+        "ช่วงเวลาเป็นค่าที่ใช้จริงของเรื่องนี้"
+    );
+    // รายการจากรุ่นที่ยังไม่มีช่วงเวลา
+    let old: Encoded = serde_json::from_str(r#"{ "id": "1", "cut": null }"#).unwrap();
+    assert!(old.zones.is_empty());
 }
 
 /// เสร็จพร้อมกันหลายเรื่อง ไม่มีเรื่องไหนหาย

@@ -1,12 +1,21 @@
 // ของที่ตัวตรวจหน้า encode ในโปรแกรมจริงใช้ร่วมกัน ลากไฟล์เข้า รอคิว อ่านไฟล์ที่ได้ (BUGS ข้อ 1069)
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { invoker, sleep } from "./guard.mjs";
 
 export const row = (id) => `[data-enc-row="${id}"]`;
 const PROBE = join("src-tauri", "tools", "ffprobe.exe");
+
+/** ไม่มีไฟล์ไหนโตขึ้นเลยนานเท่านี้ ถือว่าค้าง */
+const STUCK_MS = 180_000;
+/** ขนาดรวมของทุกไฟล์ใต้โฟลเดอร์ · ไฟล์ที่หายไประหว่างนับคือไฟล์ชั่วคราวที่เสร็จแล้ว */
+const bytesIn = (dir) =>
+  readdirSync(dir, { recursive: true }).reduce(
+    (sum, f) => sum + (statSync(join(dir, f), { throwIfNoEntry: false })?.size ?? 0),
+    0,
+  );
 
 export function kit(c) {
   const invoke = invoker(c.evaluate);
@@ -18,6 +27,18 @@ export function kit(c) {
     for (const end = Date.now() + ms; Date.now() < end; await sleep(every)) if (await fn()) return true;
     return false;
   };
+  /** รอคิวจบ · ดูว่างานยังเดินไหม ไม่ใช่ตั้งเวลาตายตัว ตัวแปลงยอมให้โปรแกรมอื่นก่อน เครื่องหนักแล้วช้าได้หลายเท่า */
+  const finish = async (temp, over = async () => !(await queue()).running) => {
+    let last = "",
+      since = Date.now();
+    while (!(await over())) {
+      const now = (await ours(temp)).map((i) => i.state).join() + bytesIn(temp);
+      if (now !== last) [last, since] = [now, Date.now()];
+      if (Date.now() - since > STUCK_MS) return false;
+      await sleep(500);
+    }
+    return true;
+  };
   /** ลากไฟล์จาก Explorer มาวาง · ส่งเหตุการณ์ตัวเดียวกับที่ Windows ส่ง */
   const drop = async (paths) => {
     for (const event of ["enter", "drop"])
@@ -26,6 +47,15 @@ export function kit(c) {
         event: `tauri://drag-${event}`,
         payload: { paths, position: { x: 500, y: 400 } },
       });
+  };
+  /** วางจนเข้าคิวครบ · หน้าที่เพิ่งโหลดยังไม่ได้ฟังการลาก วางเร็วไปแล้วไฟล์หายเงียบ */
+  const bring = async (files, temp) => {
+    const all = async () => (await ours(temp)).length === files.length;
+    for (let n = 0; n < 6 && !(await all()); n++) {
+      await drop(files);
+      await until(all, 1500, 100);
+    }
+    if (!(await all())) throw new Error("วางไฟล์แล้วไม่เข้าคิว");
   };
   const text = (css) => c.evaluate(`document.querySelector(${JSON.stringify(css)})?.innerText ?? ""`);
   const has = (css) => c.evaluate(`!!document.querySelector(${JSON.stringify(css)})`);
@@ -58,7 +88,7 @@ export function kit(c) {
     const back = list.length - list.findIndex((p) => p.id === id);
     await c.evaluate(`[...document.querySelectorAll('.menu[role="listbox"] [role="option"]')].at(-${back}).click()`);
   };
-  return { invoke, queue, ours, until, drop, page, text, has, only, preset };
+  return { invoke, queue, ours, until, finish, drop, bring, page, text, has, only, preset };
 }
 
 /** แทร็กและความยาวของไฟล์ที่ได้ */

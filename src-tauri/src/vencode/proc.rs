@@ -73,6 +73,10 @@ impl Log {
 pub struct Failure {
     pub why: ToolFail,
     pub lines: Vec<String>,
+    /// คำเตือนช่วงต้น การ์ดจอบอกค่าที่ใช้ไม่ได้ไว้ตรงนี้ก่อนล้ม
+    pub warned: Vec<String>,
+    /// รหัสจบของเครื่องมือ
+    pub code: Option<i32>,
 }
 
 impl Failure {
@@ -81,6 +85,13 @@ impl Failure {
         Self {
             why: explain_fail(tool, &tool_lines(&lines.join("\n")), Some(status)),
             lines,
+            warned: log
+                .head
+                .iter()
+                .filter(|l| l.contains("[warning]"))
+                .map(|l| without_level(l))
+                .collect(),
+            code: status.code(),
         }
     }
     pub fn line(&self) -> String {

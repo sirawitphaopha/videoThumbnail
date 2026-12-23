@@ -6,11 +6,13 @@ use super::chapters;
 use super::codecs::{Codec, Format, Quality, find, making};
 use super::containers::{self, Container};
 use super::filters::{Art, Clock, Pace, Picture};
-use super::params;
+use super::pieces::{Line, Piece, mark};
 use super::size::out_secs;
 use super::source::SourceInfo;
-use super::spec::{Borders, EncodeJob, EncodeSpec, Rate, VideoSpec};
-use super::timing::{Rational, Timing, cut_args};
+use super::spec::{Borders, EncodeJob, EncodeSpec, Zone};
+use super::timing::{Rational, Timing};
+use super::zones::ZONES;
+use super::{fields, params, rate};
 
 /// รอบหนึ่งของการเข้ารหัส
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +48,10 @@ pub struct VideoJob<'a> {
     pub cut: Option<[f64; 2]>,
     pub crop: Option<Borders>,
     pub burns: bool,
+    /// คุณภาพแยกช่วงเวลา (zones.rs)
+    pub zones: &'a [Zone],
+    /// เวลาจริงของทุกเฟรมในต้นฉบับ มีเฉพาะเมื่อต้องนับจริงถึงจะรู้ว่าช่วงเวลาตรงกับเฟรมไหน (setup.rs)
+    pub frame_times: Vec<f64>,
     pub codec: &'static Codec,
     pub container: &'static Container,
     pub format: Format,
@@ -83,6 +89,8 @@ impl<'a> VideoJob<'a> {
             cut: job.cut,
             crop: job.crop,
             burns: job.burn.is_some(),
+            zones: &job.zones,
+            frame_times: vec![],
             codec,
             container,
             format,
@@ -137,34 +145,6 @@ impl<'a> VideoJob<'a> {
         }
     }
 
-    /// เพดานบิตเรตกับ buffer · ผู้ใช้ไม่ได้ตั้งและบิตน้อยมาก ใส่ให้ x264 เองที่สองเท่าของค่าเฉลี่ย
-    /// รอบแรกของ x264 มองข้ามเกรนเพราะบิตไม่พอ รอบสองจึงเทบิตเกือบทั้งเรื่องให้ฉากเกรนฉากเดียว ฉากที่เหลือเป็นสีเทาทั้งจอ
-    /// (เจอกับชุด 10 MB) มีเพดานแล้วทุกฉากดีขึ้น รวมฉากเกรนเอง · x265 แบ่งถูกอยู่แล้ว เพิ่มรอบไม่ช่วยแน่นอน (ลองแล้วทั้งสองอย่าง)
-    pub fn ceiling(&self, kbps: u32) -> Option<(u32, u32)> {
-        let r = &self.spec.video.rate;
-        if r.max_kbps > 0 {
-            let buffer = if r.buf_kbps > 0 {
-                r.buf_kbps
-            } else {
-                r.max_kbps
-            };
-            return self
-                .codec
-                .caps
-                .contains(&r.mode.as_str())
-                .then_some((r.max_kbps, buffer));
-        }
-        let guard = self.codec.id == "x264" && self.plan().len() > 1 && self.starved(kbps);
-        guard.then_some((kbps * 2, kbps * 4))
-    }
-
-    /// บิตต่อจุดภาพต่ำจนการแบ่งบิตเชื่อไม่ได้ · ที่ 1080p 24 เฟรมคือต่ำกว่าราว 5,000 kbps
-    fn starved(&self, kbps: u32) -> bool {
-        let size = self.picture().size();
-        let pixels = f64::from(size.w) * f64::from(size.h) * self.pace().avg.max(1.0);
-        f64::from(kbps) * 1000.0 / pixels.max(1.0) < 0.1
-    }
-
     /// กล่องของไฟล์ภาพชั่วคราว นามสกุลกับชื่อตัวเขียน
     /// ใช้กล่องเดียวกับปลายทาง เวลาเฟรมกับป้ายสีจะไม่ต้องผ่านกล่องอื่น · TS เริ่มเวลาที่ 1.4 วินาทีเอง จึงพักใน MP4
     pub fn stage_box(&self) -> (&'static str, &'static str) {
@@ -202,44 +182,48 @@ impl<'a> VideoJob<'a> {
 
     /// อาร์กิวเมนต์ของรอบหนึ่ง · kbps คือบิตเรตที่คิดแล้วของโหมด bitrate กับ size · out คือไฟล์ปลายทางของรอบสุดท้าย
     pub fn args(&self, pass: Pass, kbps: u32, out: &str) -> Vec<String> {
-        let mut a = head();
-        a.extend(self.input_args());
-        a.extend(words("-an -sn -dn -map_metadata -1 -map_chapters -1"));
+        self.line(pass, kbps, out).words()
+    }
+
+    /// อาร์กิวเมนต์ชุดเดียวกัน พร้อมช่องบนจอที่แต่ละตัวมาจาก
+    pub fn line(&self, pass: Pass, kbps: u32, out: &str) -> Line {
+        let mut a = Line::default();
+        a.own(head());
+        a.own(self.input_args());
+        a.own(words("-an -sn -dn -map_metadata -1 -map_chapters -1"));
         if self.codec.is_copy() {
-            a.extend(words("-c:v copy"));
+            a.from("encoder", words("-c:v copy"));
         } else {
-            a.extend(self.encode_args(kbps));
+            self.encode_args(kbps, &mut a);
         }
         if let Pass::Of(n) = pass {
             if self.codec.id == "x265" {
-                a.extend(["-x265-stats".into(), STATS_X265.into()]);
+                a.own(["-x265-stats".into(), STATS_X265.into()]);
             }
-            a.extend([
-                "-pass".into(),
-                n.to_string(),
-                "-passlogfile".into(),
-                STATS.into(),
-            ]);
+            a.from("passes", ["-pass".into(), n.to_string()]);
+            a.own(["-passlogfile".into(), STATS.into()]);
         }
-        a.push("-f".into());
         if pass.writes_video() {
             if self.apple_tag() {
-                let at = a.len() - 1;
-                a.splice(at..at, words("-tag:v hvc1"));
+                a.own(words("-tag:v hvc1"));
             }
-            a.extend([self.stage_box().1.into(), out.into()]);
+            a.own(["-f".into(), self.stage_box().1.into(), out.into()]);
         } else {
-            a.extend(words("null -"));
+            a.own(words("-f null -"));
         }
         a
     }
 
+    /// ชื่อช่องของตัวเข้ารหัสนี้ที่คุมค่าหลัก เช่น rate.maxKbps คือ vbv-maxrate ของ x264 · ไม่มีช่องได้ว่าง
+    pub(super) fn named(&self, bind: &str) -> &'static str {
+        fields::of(self.codec.id)
+            .and_then(|f| f.bound(bind))
+            .map_or("", |f| f.name.as_str())
+    }
+
     /// อ่านต้นทาง
     fn input_args(&self) -> Vec<String> {
-        let mut a = vec![];
-        if let Some(cut) = self.cut {
-            a.extend(cut_args(cut, self.src.video.fps));
-        }
+        let mut a = self.cut_args();
         a.extend(["-i".into(), self.src.path.clone()]);
         if let Some(subs) = &self.art.images {
             a.extend(subs.input.iter().cloned());
@@ -250,38 +234,68 @@ impl<'a> VideoJob<'a> {
     }
 
     /// กราฟตัวกรอง · ฝังซับภาพต้องอ่านสองสตรีม ซึ่ง -vf ทำไม่ได้
-    fn graph_args(&self) -> Vec<String> {
+    fn graph_args(&self, a: &mut Line) {
         let graph = self.graph();
+        let shown = self.graph_marks();
         if self.art.images.is_none() {
-            return vec!["-vf".into(), graph];
+            a.own(["-vf".into()]);
+            a.shared(mark(&graph, &shown));
+            return;
         }
+        a.own(["-filter_complex".into()]);
+        let whole = format!("[0:{}]{graph}[done]", self.src.video.stream);
+        a.shared(mark(&whole, &shown));
+        a.own(words("-map [done]"));
+    }
+
+    /// ส่วนของกราฟที่มาจากช่องในหน้าตั้งค่า การแปลง HDR กับป้ายสี
+    fn graph_marks(&self) -> Vec<Piece> {
+        let color = &self.spec.video.color;
+        let tag = |key: &str, value: &str, bind: &str| {
+            let text = if value.is_empty() {
+                String::new()
+            } else {
+                format!("{key}={value}")
+            };
+            Piece::new(text, self.named(bind))
+        };
         vec![
-            "-filter_complex".into(),
-            format!("[0:{}]{graph}[done]", self.src.video.stream),
-            "-map".into(),
-            "[done]".into(),
+            Piece::new(self.picture().sdr_steps(), "hdr"),
+            tag("color_primaries", &color.primaries, "color.primaries"),
+            tag("color_trc", &color.transfer, "color.transfer"),
+            tag("colorspace", &color.matrix, "color.matrix"),
+            tag("range", &color.range, "color.range"),
         ]
     }
 
-    fn encode_args(&self, kbps: u32) -> Vec<String> {
+    fn encode_args(&self, kbps: u32, a: &mut Line) {
         let v = &self.spec.video;
-        let mut a = self.graph_args();
-        a.extend(self.timing.args());
-        a.extend(["-c:v".into(), self.codec.lib.into()]);
-        a.extend(rate_args(self.codec, v, kbps, self.ceiling(kbps)));
-        a.extend(["-pix_fmt".into(), self.format.pix.clone()]);
-        a.extend(self.param_args());
-        a.extend(self.key_args());
+        self.graph_args(a);
+        a.own(self.timing.args());
+        a.from("encoder", ["-c:v".into(), self.codec.lib.into()]);
+        self.rate_args(kbps, a);
+        let format = if v.bits == 0 && !v.chroma.is_empty() {
+            "chroma"
+        } else {
+            "bits"
+        };
+        a.from(format, ["-pix_fmt".into(), self.format.pix.clone()]);
+        self.param_args(a);
+        a.own(self.key_args());
         // problems.rs ไล่แล้วว่าแยกคำได้ ถึงตรงนี้แยกไม่ได้จึงไม่ใส่
-        a.extend(params::split_extra(&v.extra).unwrap_or_default());
-        a
+        a.from("extra", params::split_extra(&v.extra).unwrap_or_default());
     }
 
-    fn param_args(&self) -> Vec<String> {
+    fn param_args(&self, a: &mut Line) {
         let v = &self.spec.video;
         let exact = v.rate.mode == "lossless";
         let mut set = v.params.clone();
+        let zones = self.zone_text();
+        let fine = self.fine_quality();
         let mut more = vec![];
+        if let Some((name, value)) = &fine {
+            more.push((*name, value.as_str()));
+        }
         if exact {
             match self.codec.id {
                 "x265" | "svt-av1" => more.push(("lossless", "1")),
@@ -292,14 +306,29 @@ impl<'a> VideoJob<'a> {
                 _ => {}
             }
         } else if self.codec.quality == Quality::Amf {
-            amf_frames(self.codec, &v.rate, &mut set);
+            rate::amf_frames(self.codec, &v.rate, &mut set);
         }
-        let mut a = params::args(self.codec, &set, &more);
+        if !zones.is_empty() {
+            more.push((ZONES, &zones));
+        }
+        // ค่าที่ไม่ใช่ของผู้ใช้มาจากการเลือก lossless หรือโปรแกรมเติมให้
+        let field_of = |name: &str| {
+            let typed = v.params.get(name);
+            if name == ZONES || (typed.is_some() && typed == set.get(name)) {
+                name.to_string()
+            } else if fine.as_ref().is_some_and(|(n, _)| *n == name) {
+                "crf".into()
+            } else if exact {
+                self.lossless_field().to_string()
+            } else {
+                String::new()
+            }
+        };
+        params::add(a, self.codec, &set, &more, &field_of);
         if !self.src.video.dv.is_empty() && matches!(self.codec.id, "x265" | "svt-av1" | "aom") {
             // ค่าตั้งต้นของ ffmpeg จะพยายามเก็บ Dolby Vision เอง ซึ่งต้องมี VBV และภาพขนาดเดิม · ทำจริงในชั้น 5.2
-            a.extend(words("-dolbyvision 0"));
+            a.own(words("-dolbyvision 0"));
         }
-        a
     }
 
     /// เฟรมหลักตรงต้นบท · เวลาในไฟล์ภาพชั่วคราวเริ่มที่เฟรมแรก
@@ -345,80 +374,6 @@ fn timing_of(codec: &Codec, container: &Container, pace: &Pace) -> Timing {
         Some(rate) if matches!(container.id, "avi" | "mxf") => Timing::Constant(rate),
         Some(rate) if !pace.full && !gaps => Timing::Constant(rate),
         Some(_) => Timing::Grid,
-    }
-}
-
-/// เลขที่ไม่มีทศนิยมเขียนแบบไม่มีจุด
-fn plain(v: f64) -> String {
-    if v.fract().abs() < 1e-9 {
-        format!("{v:.0}")
-    } else {
-        format!("{v}")
-    }
-}
-
-fn rate_args(codec: &Codec, v: &VideoSpec, kbps: u32, ceiling: Option<(u32, u32)>) -> Vec<String> {
-    let r = &v.rate;
-    // libvpx กับ libaom ในโหมดคุณภาพ เพดานคือ -b:v เอง ใส่ -maxrate แล้วไม่ยอมเริ่ม
-    let own_cap = matches!(codec.quality, Quality::CrfFree | Quality::CrfCapped) && r.mode == "crf";
-    let mut a = match r.mode.as_str() {
-        "crf" if own_cap && ceiling.is_some() => {
-            let cap = ceiling.map_or(0, |c| c.0);
-            vec![
-                "-crf".into(),
-                plain(r.crf),
-                "-b:v".into(),
-                format!("{cap}k"),
-            ]
-        }
-        "crf" => quality_args(codec.quality, &plain(r.crf)),
-        "bitrate" | "size" => {
-            let target = vec!["-b:v".into(), format!("{kbps}k")];
-            let mode = match codec.quality {
-                Quality::Nvenc => words("-rc vbr"),
-                Quality::Amf => words("-rc vbr_peak"),
-                _ => vec![],
-            };
-            [mode, target].concat()
-        }
-        "lossless" => match codec.id {
-            "x264" => words("-qp 0"),
-            "vp9" => words("-lossless 1"),
-            _ => vec![],
-        },
-        _ => vec![],
-    };
-    if let Some((max, buffer)) = ceiling.filter(|_| !own_cap) {
-        a.extend(["-maxrate".into(), format!("{max}k")]);
-        a.extend(["-bufsize".into(), format!("{buffer}k")]);
-    }
-    a
-}
-
-fn quality_args(q: Quality, n: &str) -> Vec<String> {
-    match q {
-        Quality::None => vec![],
-        Quality::Crf => vec!["-crf".into(), n.into()],
-        Quality::CrfFree => vec!["-crf".into(), n.into(), "-b:v".into(), "0".into()],
-        Quality::CrfCapped => vec!["-crf".into(), n.into(), "-b:v".into(), "100M".into()],
-        Quality::Qp => vec!["-qp".into(), n.into()],
-        Quality::QScale => vec!["-q:v".into(), n.into()],
-        Quality::Nvenc => [words("-rc vbr -cq"), vec![n.into()], words("-b:v 0")].concat(),
-        Quality::Amf => [words("-rc cqp -qp_i"), vec![n.into()]].concat(),
-        Quality::Qsv => vec!["-global_quality".into(), n.into()],
-    }
-}
-
-/// AMF ตั้ง QP แยกเฟรม P กับ B ไม่ตั้งแล้วใช้ค่าของไดรเวอร์ที่ไม่เกี่ยวกับ QP ของเฟรม I · ห่างสองขั้นตามชุดตั้งต้น
-fn amf_frames(codec: &Codec, r: &Rate, set: &mut std::collections::BTreeMap<String, String>) {
-    if r.mode != "crf" {
-        return;
-    }
-    set.entry("qp_p".into())
-        .or_insert_with(|| plain((r.crf + 2.0).min(codec.crf.max)));
-    if codec.id == "h264_amf" {
-        set.entry("qp_b".into())
-            .or_insert_with(|| plain((r.crf + 4.0).min(codec.crf.max)));
     }
 }
 

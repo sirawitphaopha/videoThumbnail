@@ -143,6 +143,12 @@ impl Pace {
         self.peak <= cap.fps() * 1.0005
     }
 
+    /// ทุกเฟรมของต้นฉบับกลายเป็นกี่เฟรม เท่ากันทั้งเรื่อง · สร้างเฟรมใหม่ตามเวลา หรือบางเฟรมหายแบบรู้ก่อนไม่ได้ ได้ None
+    pub fn per_source(&self) -> Option<f64> {
+        let even = self.full && !self.count.timed && self.count.low >= self.count.high;
+        even.then_some(self.count.high)
+    }
+
     /// ตัวกรองทำให้จำนวนเฟรมต่างจากต้นฉบับได้
     pub fn changes(&self) -> bool {
         self.count != SAME

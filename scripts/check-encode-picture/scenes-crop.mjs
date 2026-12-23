@@ -1,10 +1,13 @@
 // ฉากตัดขอบ ใช้ค่าที่หาให้ พิมพ์ ลากเส้น ลูกศร แว่นขยาย เลขคี่ ที่จอ 100% กับ 125% (BUGS ข้อ 1074 · รายงานข้อ 18.2.4)
 // เลขที่ต้องได้เป็นจุดภาพของต้นฉบับ ไม่ใช่จุดของจอ เทียบกับตำแหน่งเส้นที่วัดจากกรอบภาพจริงบนจอ
+import { readFileSync } from "node:fs";
 import { PRESETS } from "../check-encode/sim.mjs";
 import { WIN } from "./kit.mjs";
 import { PIC, SIDES } from "./names.mjs";
 
 const EDGES = { top: 138, bottom: 134, left: 6, right: 10 };
+/** หน้าจอรอให้มือหยุดเท่านี้ก่อนขอภาพ */
+const HOLD = Number(/HOLD_MS = (\d+)/.exec(readFileSync("src/pages/encode/picture/usePreview.ts", "utf8"))[1]);
 /** ทิศที่ทำให้ตัดมากขึ้น */
 const IN = { top: "ArrowDown", bottom: "ArrowUp", left: "ArrowRight", right: "ArrowLeft" };
 const upright = (side) => side === "top" || side === "bottom";
@@ -60,7 +63,8 @@ async function drag(t, side, to) {
   const [gx, gy] = upright(side) ? [x - r.width * 0.23, y] : [x, y - r.height * 0.23];
   await t.page.mouse.move(gx, gy);
   await t.page.mouse.down();
-  const at = await t.shotsSoFar();
+  const at = await t.shotsSoFar(),
+    from = Date.now();
   await t.page.mouse.move(upright(side) ? gx : gx + move / 2, upright(side) ? gy + move / 2 : gy, { steps: 6 });
   const loupe = await t.enc((css) => {
     const e = [...document.querySelectorAll(css)].find(window.__see.seen),
@@ -75,16 +79,18 @@ async function drag(t, side, to) {
   }, PIC.loupe);
   if (side === "top") await t.shot(`ตัดขอบ-กำลังลาก-${t.dpr}`, WIN);
   await t.page.mouse.move(upright(side) ? gx : gx + move, upright(side) ? gy + move : gy, { steps: 6 });
-  const during = (await t.shotsSoFar()) - at;
+  const during = (await t.shotsSoFar()) - at,
+    // มือหยุดเกินช่วงรอหนึ่งครั้งขอได้หนึ่งภาพ เครื่องที่ช้าลากนานกว่าจึงขอได้มากกว่า
+    most = Math.floor((Date.now() - from) / HOLD) + 1;
   await t.page.mouse.up();
-  return { want, scale, loupe, during };
+  return { want, scale, loupe, during, most };
 }
 
 async function dragLines(t) {
   await t.tab("crop");
   const busy = [];
   for (const [side, to] of Object.entries({ top: 300, bottom: 260, left: 420, right: 380 })) {
-    const { want, scale, loupe, during } = await drag(t, side, to),
+    const { want, scale, loupe, during, most } = await drag(t, side, to),
       // หนึ่งจุดของจอเท่ากับหลายจุดภาพ และสี 4:2:0 อาจปัดเป็นเลขคู่ให้
       slack = 1 / scale + 1.01;
     await t.until(
@@ -112,9 +118,13 @@ async function dragLines(t) {
       loupe && loupe.w >= 80 && loupe.h >= 80 && loupe.inside,
       loupe,
     );
-    busy.push(during);
+    busy.push({ during, most });
   }
-  t.check("ลากอยู่ไม่ขอภาพใหม่ทุกจุด", Math.max(...busy) <= 3, busy);
+  t.check(
+    "ลากอยู่ไม่ขอภาพใหม่ทุกจุด",
+    busy.every((b) => b.during <= b.most),
+    busy,
+  );
   await linesMatch(t, `จอ ${t.dpr * 100}% หลังลาก`, await crop(t));
 }
 

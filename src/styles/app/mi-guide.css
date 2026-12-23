@@ -75,13 +75,14 @@
 }
 .wk-v {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 2px 14px;
   margin: 6px 0 2px;
 }
 .wk-v > div {
   display: grid;
-  grid-template-columns: minmax(120px, max-content) 1fr;
-  gap: 14px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 .wk-v dt {
   font-family: var(--mono);

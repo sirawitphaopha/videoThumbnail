@@ -105,13 +105,18 @@ check("id ตรงกับที่ออกไปแล้วทุกตั�
 
 /** ช่องกับชนิดของ struct ในไฟล์ Rust เป็นชื่อแบบที่ส่งให้หน้าจอ · ช่องที่ serde ข้ามไม่นับ */
 function rustFields(file, struct) {
-  const body = read(file).match(new RegExp(`pub struct ${struct} \\{\\n([\\s\\S]*?)\\n\\}`))[1];
+  const from = new RegExp(`pub struct ${struct} \\{\\n([\\s\\S]*?)\\n\\}`);
+  const body = [file, PICTURE].map((f) => read(f).match(from)?.[1]).find(Boolean);
+  if (!body) throw new Error(`ไม่เจอ ${struct} ใน ${file} กับ ${PICTURE}`);
   return [...body.matchAll(/((?:^\s*(?:\/\/\/|#\[).*\n)*)^\s*pub (\w+): (.+),$/gm)]
     .filter(([, above]) => !above.includes("serde(skip)"))
     .map(([, , name, type]) => [name.replace(/_(\w)/g, (_, c) => c.toUpperCase()), type]);
 }
 const SPEC = "src-tauri/src/vencode/spec.rs",
+  PICTURE = "src-tauri/src/vencode/picture.rs",
   AUDIO = "src-tauri/src/audio/encode/mod.rs",
+  /** ช่องที่เพิ่มทีหลัง ชุดตั้งต้นไม่ตั้ง Rust เติมค่าว่างให้ */
+  LATER = ["picture.filters", "video.device"],
   /** สองช่องนี้คนเรียกฝั่ง Rust ตั้งเองจากไฟล์ต้นทาง หน้าจอไม่ส่ง */
   FROM_HOST = ["srcRate", "srcFloat"];
 const TYPES = {
@@ -132,7 +137,7 @@ function shape(value, file, struct, at = "") {
     fields = rustFields(file, struct).filter(([n]) => !FROM_HOST.includes(n));
   for (const n of Object.keys(value)) if (!fields.some(([f]) => f === n)) missing.push(`เกิน ${at}${n}`);
   for (const [name, type] of fields) {
-    if (!(name in value)) missing.push(`ขาด ${at}${name}`);
+    if (!(name in value)) missing.push(!LATER.includes(`${at}${name}`) && `ขาด ${at}${name}`);
     else if (TYPES[type]) wrong.push(!TYPES[type](value[name]) && `${at}${name} ต้องเป็น ${type}`);
     else {
       const inner = type.startsWith("crate::audio")

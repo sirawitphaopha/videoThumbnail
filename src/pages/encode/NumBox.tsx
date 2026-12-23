@@ -7,6 +7,8 @@ type Props = {
   max: number;
   /** ทศนิยมกี่ตำแหน่ง */
   digits?: number;
+  /** ปัดเข้าขั้นนี้แทนการนับตำแหน่ง เช่น 0.25 */
+  snap?: number;
   unit?: string;
   label: string;
   /** กดลูกศรขึ้นลงในช่องทีละเท่านี้ กด Shift ค้างได้สิบเท่า */
@@ -15,7 +17,7 @@ type Props = {
   mark: `data-${string}`;
 };
 
-export default function NumBox({ value, min, max, digits = 0, unit, label, step, onCommit, mark }: Props) {
+export default function NumBox({ value, min, max, digits = 0, snap, unit, label, step, onCommit, mark }: Props) {
   /** null คือไม่ได้พิมพ์อยู่ แสดงค่าจริง */
   const [typing, setTyping] = useState<string | null>(null);
   const commit = (add = 0) => {
@@ -23,7 +25,8 @@ export default function NumBox({ value, min, max, digits = 0, unit, label, step,
     setTyping(null);
     const raw = typing === null ? value : Number.parseFloat(typing.replace(/,/g, ""));
     if (Number.isNaN(raw)) return;
-    const v = +Math.min(max, Math.max(min, raw + add)).toFixed(digits);
+    const held = Math.min(max, Math.max(min, raw + add)),
+      v = snap ? +(Math.round(held / snap) * snap).toFixed(4) : +held.toFixed(digits);
     if (v !== value) onCommit(v);
   };
   return (

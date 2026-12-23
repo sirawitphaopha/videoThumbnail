@@ -44,8 +44,11 @@ export function installMeasure() {
     const bad = [];
     pairs(all(root, FOCUS).filter(inView), (a, b) => {
       if (nested(a, b)) return;
-      const { w, h } = size(meet(a.getBoundingClientRect(), b.getBoundingClientRect()));
-      if (w > 1.5 && h > 1.5) bad.push(`${nameOf(a)} ทับ ${nameOf(b)} ${Math.round(w)} × ${Math.round(h)}`);
+      // ชิ้นในบรรทัดที่ตกสองบรรทัด กรอบรวมกินที่ของข้าง ๆ ทั้งที่ไม่ได้ทับ เทียบทีละบรรทัด
+      const hit = [...a.getClientRects()]
+        .flatMap((x) => [...b.getClientRects()].map((y) => size(meet(x, y))))
+        .find(({ w, h }) => w > 1.5 && h > 1.5);
+      if (hit) bad.push(`${nameOf(a)} ทับ ${nameOf(b)} ${Math.round(hit.w)} × ${Math.round(hit.h)}`);
     });
     return bad;
   }
