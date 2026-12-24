@@ -1,0 +1,230 @@
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+use super::*;
+use crate::app::testkit::TempDir;
+use crate::intro::find::STEP;
+
+/// โฟลเดอร์ปลอม ทุกตอนมีเพลงเดียวกันที่วินาทีต่างกัน
+#[derive(Default)]
+struct Fake {
+    count: usize,
+    named: bool,
+    reads: AtomicUsize,
+    snaps: AtomicUsize,
+    busy: AtomicBool,
+    shut: AtomicBool,
+    told: Mutex<Vec<PathBuf>>,
+    bad: Option<usize>,
+}
+fn film(n: usize) -> PathBuf {
+    PathBuf::from(format!("D:\\ก\\{n}.mkv"))
+}
+fn number(p: &Path) -> usize {
+    p.file_stem().unwrap().to_str().unwrap().parse().unwrap()
+}
+fn noise(seed: u64, n: usize) -> Vec<u32> {
+    let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut next = || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        (x >> 16) as u32
+    };
+    (0..n).map(|_| next()).collect()
+}
+fn secs(s: f64) -> usize {
+    (s / STEP).round() as usize
+}
+
+impl World for Arc<Fake> {
+    fn episodes(&self, _: &Path) -> Vec<PathBuf> {
+        (1..=self.count).map(film).collect()
+    }
+    fn stamp(&self, film: &Path) -> String {
+        film.display().to_string()
+    }
+    fn hear(&self, film: &Path, side: Side) -> Result<Heard, String> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        let n = number(film);
+        if self.bad == Some(n) {
+            return Err("ไฟล์เสีย".into());
+        }
+        let tail = side == Side::Tail;
+        let own = 100 * n as u64 + u64::from(tail);
+        let song = noise(if tail { 8 } else { 7 }, secs(90.0));
+        let print = [
+            noise(own, secs(10.0 * n as f64)),
+            song,
+            noise(own + 50, secs(200.0)),
+        ]
+        .concat();
+        let at = if tail { 1000.0 } else { 0.0 };
+        Ok(Heard { at, print })
+    }
+    fn chapters(&self, _: &Path) -> [Option<[f64; 2]>; 2] {
+        [self.named.then_some([5.0, 95.0]), None]
+    }
+    fn snap(&self, _: &Path, at: f64) -> f64 {
+        self.snaps.fetch_add(1, Ordering::SeqCst);
+        // ภาพตัดทุกสิบวินาที
+        (at / 10.0).round() * 10.0
+    }
+    fn tell(&self, film: &Path) {
+        self.told.lock().unwrap().push(film.to_path_buf());
+    }
+    fn busy(&self) -> bool {
+        self.busy.load(Ordering::SeqCst)
+    }
+    fn closing(&self) -> bool {
+        self.shut.load(Ordering::SeqCst)
+    }
+}
+
+fn desk(dir: &TempDir, fake: Fake) -> (Arc<Desk>, Arc<Fake>) {
+    let fake = Arc::new(fake);
+    let world = Box::new(fake.clone());
+    (Arc::new(Desk::new(dir.path().to_path_buf(), world)), fake)
+}
+fn many(count: usize) -> Fake {
+    Fake {
+        count,
+        ..Fake::default()
+    }
+}
+fn wait(what: &str, done: impl Fn() -> bool) {
+    for _ in 0..600 {
+        if done() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("รอนานเกินไป {what}");
+}
+
+#[test]
+fn a_search_finds_both_songs_and_is_not_repeated() {
+    let dir = TempDir::new("intro-desk");
+    let (desk, fake) = desk(&dir, many(4));
+    assert_eq!(desk.ask(&film(2), false).unwrap().state, "working");
+    desk.search(&film(2)).unwrap();
+    let got = desk.ask(&film(2), false).unwrap();
+    let by = By::Sound;
+    assert_eq!(got.state, "ready");
+    assert_eq!(
+        got.op.unwrap(),
+        Song {
+            span: Some([20.0, 110.0]),
+            by
+        }
+    );
+    assert_eq!(
+        got.ed.unwrap(),
+        Song {
+            span: Some([1020.0, 1110.0]),
+            by
+        }
+    );
+    let reads = fake.reads.load(Ordering::SeqCst);
+    desk.search(&film(2)).unwrap();
+    assert_eq!(fake.reads.load(Ordering::SeqCst), reads, "หาแล้วไม่อ่านไฟล์ซ้ำ");
+}
+
+#[test]
+fn chapters_and_hands_come_before_listening() {
+    let dir = TempDir::new("intro-named");
+    let named = Fake {
+        named: true,
+        ..many(4)
+    };
+    let (desk, _) = desk(&dir, named);
+    desk.set(&film(1), Side::Tail, None).unwrap();
+    desk.search(&film(1)).unwrap();
+    let got = desk.ask(&film(1), false).unwrap();
+    assert_eq!(
+        got.op.unwrap(),
+        Song {
+            span: Some([5.0, 95.0]),
+            by: By::Chapter
+        }
+    );
+    assert_eq!(
+        got.ed.unwrap(),
+        Song {
+            span: None,
+            by: By::Hand
+        },
+        "คนบอกว่าไม่มี"
+    );
+    // ลืมแล้วหาใหม่ได้
+    desk.forget(&film(1), Side::Tail).unwrap();
+    assert_eq!(desk.ask(&film(1), false).unwrap().state, "working");
+    for bad in [[9.0, 9.5], [f64::NAN, 80.0], [-1.0, 80.0], [80.0, 20.0]] {
+        assert!(
+            desk.set(&film(1), Side::Head, Some(bad)).is_err(),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn a_film_on_its_own_is_said_to_be_alone() {
+    let dir = TempDir::new("intro-alone");
+    let (desk, fake) = desk(&dir, many(1));
+    desk.search(&film(1)).unwrap();
+    assert_eq!(desk.ask(&film(1), false).unwrap().state, "alone");
+    assert_eq!(
+        fake.reads.load(Ordering::SeqCst),
+        0,
+        "ไม่มีตอนให้เทียบ ไม่ต้องอ่านเสียง"
+    );
+}
+
+/// ตอนข้างเคียงเสียตอนเดียว ตอนที่เหลือยังหาได้ ส่วนตอนที่เสียบอกเหตุ
+#[test]
+fn one_broken_episode_does_not_stop_the_others() {
+    let dir = TempDir::new("intro-bad");
+    let broken = Fake {
+        bad: Some(3),
+        ..many(4)
+    };
+    let (desk, fake) = desk(&dir, broken);
+    desk.begin();
+    desk.ask(&film(2), false).unwrap();
+    wait("ทุกตอนได้คำตอบ", || {
+        fake.told.lock().unwrap().len() >= 4
+    });
+    fake.shut.store(true, Ordering::SeqCst);
+    assert_eq!(fake.told.lock().unwrap()[0], film(2), "เรื่องที่ดูอยู่ก่อน");
+    for n in [1, 2, 4] {
+        let got = desk.ask(&film(n), false).unwrap();
+        assert!(got.op.is_some_and(|s| s.span.is_some()), "ตอน {n}");
+    }
+    let bad = desk.ask(&film(3), false).unwrap();
+    assert_eq!((bad.state, bad.why.as_str()), ("failed", "ไฟล์เสีย"));
+    assert_eq!(
+        desk.ask(&film(3), true).unwrap().state,
+        "working",
+        "ลองใหม่ได้"
+    );
+}
+
+/// กำลังแปลงหนังอยู่ หาให้เฉพาะเรื่องที่ดู ตอนอื่นรอ
+#[test]
+fn heavy_work_makes_the_rest_wait_and_stop_empties_the_line() {
+    let dir = TempDir::new("intro-busy");
+    let (desk, fake) = desk(&dir, many(3));
+    fake.busy.store(true, Ordering::SeqCst);
+    desk.begin();
+    desk.ask(&film(1), false).unwrap();
+    wait("เรื่องที่ดู", || {
+        fake.told.lock().unwrap().len() == 1
+    });
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(fake.told.lock().unwrap().len(), 1, "ตอนอื่นต้องรอ");
+    desk.stop();
+    fake.busy.store(false, Ordering::SeqCst);
+    desk.bell.notify_all();
+    std::thread::sleep(Duration::from_millis(400));
+    fake.shut.store(true, Ordering::SeqCst);
+    assert_eq!(fake.told.lock().unwrap().len(), 1, "เลิกแล้วไม่ทำต่อ");
+}

@@ -7,6 +7,7 @@ mod commands;
 mod compare;
 mod cover;
 mod grab;
+mod intro;
 mod media;
 mod merge;
 mod ocr;

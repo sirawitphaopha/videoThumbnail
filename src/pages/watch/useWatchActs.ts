@@ -13,6 +13,7 @@ import type { CoverImage } from "../poster/PosterPage";
 import { grabWhy } from "./sceneMarkCalc";
 import { openSubFile } from "./tracks";
 import type { SceneKeep } from "./useSceneKeep";
+import type { SongDesk } from "./useSongs";
 import type { WatchCtx } from "./useWatch";
 import type { WatchAct } from "./WatchMenu";
 
@@ -31,6 +32,7 @@ export function useWatchActs({
   go,
   onGrab,
   scene,
+  songs,
   pick,
   leaveFull,
   showInfo,
@@ -39,6 +41,7 @@ export function useWatchActs({
   go: WatchGo;
   onGrab: (r: GrabReq) => void;
   scene: SceneKeep;
+  songs: SongDesk;
   pick: () => void;
   leaveFull: () => void;
   showInfo: () => void;
@@ -110,6 +113,9 @@ export function useWatchActs({
     av: () => go.onAv(path),
     subPage: () => go.onSubPage(path),
     keepScene: scene.keep,
+    songOp: () => songs.open("op"),
+    songEd: () => songs.open("ed"),
+    songAgain: songs.again,
   });
   const onFrame = (gm: { movie: string; id: string | null; table: NonNullable<typeof w.table> }, at: number) => ({
     markIn: () => pg.mark("a", at),

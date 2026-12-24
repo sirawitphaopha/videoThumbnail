@@ -62,6 +62,11 @@ impl Sides {
         found.map(|(_, adult)| *adult)
     }
 
+    /// ไฟล์นี้อยู่ในโฟลเดอร์ของคลังผู้ใหญ่ไหม
+    pub fn file(&self, path: &str) -> bool {
+        self.folder(path).unwrap_or(false)
+    }
+
     /// อยู่คลังผู้ใหญ่ไหม
     pub fn movie(&self, m: &Movie) -> bool {
         match self.labels.get(&m.id).map(String::as_str) {

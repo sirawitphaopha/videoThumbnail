@@ -210,6 +210,6 @@ mod picture_run_tests;
 mod preview_run_tests;
 #[cfg(test)]
 #[path = "testkit_tests.rs"]
-mod testkit;
+pub(crate) mod testkit;
 #[cfg(test)]
 mod tests;

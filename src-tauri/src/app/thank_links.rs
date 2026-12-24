@@ -290,6 +290,10 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "https://github.com/alexheretic/ab-av1",
     ),
     (
+        "github.com/acoustid/chromaprint",
+        "https://github.com/acoustid/chromaprint",
+    ),
+    (
         "github.com/AviSynth/AviSynthPlus",
         "https://github.com/AviSynth/AviSynthPlus",
     ),

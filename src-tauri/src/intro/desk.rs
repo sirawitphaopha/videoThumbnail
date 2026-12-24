@@ -1,0 +1,307 @@
+//! คิวหาเพลงเบื้องหลัง เรื่องที่กำลังดูก่อน แล้วไล่ตอนถัดไปในโฟลเดอร์เดียวกัน (แผน encode ชั้น 6.1 · BUGS ข้อ 1185)
+//! เธรดเดียว ทีละตอน พักเท่าเวลาที่ใช้ · มีหนังกำลังแปลงอยู่รอก่อน เว้นแต่เรื่องที่กำลังดู
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+
+use super::find::{agreed, same_song};
+use super::keep::{By, Kept, Shelf, Song};
+use super::listen::{Heard, Side};
+use super::series::neighbours;
+use crate::app::lock::LockExt;
+
+/// เทียบกับตอนข้างเคียงกี่ตอน เพลงเปลี่ยนกลางซีซันยังเหลือฝั่งเดียวกันพอ
+const NEAR: usize = 4;
+/// ลายนิ้วมือที่จำไว้ในแรม ตอนละราว 40 KB
+const HEARD: usize = 24;
+/// หาล่วงหน้าให้กี่ตอน เรื่องยาวเป็นร้อยตอนไม่ต้องไล่ทั้งหมดเพราะเปิดดูตอนเดียว
+const AHEAD: usize = 24;
+const REST: Duration = Duration::from_secs(3);
+const BUSY: Duration = Duration::from_secs(5);
+
+/// ของนอกที่คิวใช้ เทสใส่ของปลอม
+pub trait World: Send + Sync + 'static {
+    /// ทุกตอนของเรื่องนี้รวมตัวเอง เรียงตามตอน
+    fn episodes(&self, film: &Path) -> Vec<PathBuf>;
+    fn stamp(&self, film: &Path) -> String;
+    fn hear(&self, film: &Path, side: Side) -> Result<Heard, String>;
+    /// เพลงเปิดกับเพลงปิดจากชื่อบท
+    fn chapters(&self, film: &Path) -> [Option<[f64; 2]>; 2];
+    fn snap(&self, film: &Path, at: f64) -> f64;
+    /// เรื่องนี้หาเสร็จหรือหาไม่ได้แล้ว
+    fn tell(&self, film: &Path);
+    /// เครื่องกำลังทำงานหนัก หรือกำลังย้ายที่เก็บข้อมูล
+    fn busy(&self) -> bool;
+    fn closing(&self) -> bool;
+}
+
+/// คำตอบของหน้าจอ
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Answer {
+    pub op: Option<Song>,
+    pub ed: Option<Song>,
+    /// ready working alone failed
+    pub state: &'static str,
+    pub why: String,
+}
+
+#[derive(Default)]
+struct State {
+    /// เรื่องที่กำลังดู มาก่อนเสมอ
+    asked: VecDeque<PathBuf>,
+    /// ตอนอื่นในโฟลเดอร์
+    later: VecDeque<PathBuf>,
+    doing: Option<PathBuf>,
+    failed: HashMap<PathBuf, String>,
+    /// สั่งเลิกแล้ว เรื่องที่กำลังหาอยู่จบแล้วไม่ต่อคิวตอนอื่นเข้ามาอีก
+    halted: bool,
+}
+
+pub struct Desk {
+    world: Box<dyn World>,
+    shelf: Shelf,
+    state: Mutex<State>,
+    /// แก้ไฟล์ที่จำทีละคน คนตั้งเองกับตัวหาเขียนพร้อมกันแล้วทับกัน
+    write: Mutex<()>,
+    heard: Mutex<VecDeque<(String, Arc<Heard>)>>,
+    bell: Condvar,
+}
+
+impl Desk {
+    pub fn new(dir: PathBuf, world: Box<dyn World>) -> Self {
+        Self {
+            world,
+            shelf: Shelf(dir),
+            state: Mutex::default(),
+            write: Mutex::default(),
+            heard: Mutex::default(),
+            bell: Condvar::new(),
+        }
+    }
+
+    pub fn begin(self: &Arc<Self>) {
+        let desk = self.clone();
+        std::thread::spawn(move || desk.work());
+    }
+
+    /// เพลงของเรื่องนี้ ยังไม่ได้หาเข้าคิวให้ · again คือลองใหม่หลังหาไม่ได้
+    pub fn ask(&self, film: &Path, again: bool) -> Result<Answer, String> {
+        let stamp = self.world.stamp(film);
+        let kept = self.shelf.get(film, &stamp)?;
+        let answer = |state, why: String| Answer {
+            op: kept.op,
+            ed: kept.ed,
+            state,
+            why,
+        };
+        let others = self.world.episodes(film).len().saturating_sub(1);
+        let mut g = self.state.lock_or_recover();
+        if again {
+            g.failed.remove(film);
+        }
+        if let Some(why) = g.failed.get(film) {
+            return Ok(answer("failed", why.clone()));
+        }
+        if !kept.wants(others) {
+            let state = if others == 0 && kept.op.is_none_or(|s| s.span.is_none()) {
+                "alone"
+            } else {
+                "ready"
+            };
+            return Ok(answer(state, String::new()));
+        }
+        let path = film.to_path_buf();
+        g.halted = false;
+        if g.doing.as_ref() != Some(&path) && !g.asked.contains(&path) {
+            // เปลี่ยนเรื่องแล้ว เรื่องที่ถามไว้ก่อนไม่มีใครรอ
+            let old = std::mem::take(&mut g.asked);
+            g.later.extend(old);
+            g.asked.push_back(path);
+            self.bell.notify_all();
+        }
+        Ok(answer("working", String::new()))
+    }
+
+    /// ล้างคิว เรื่องที่กำลังหาอยู่จบเอง
+    pub fn stop(&self) {
+        let mut g = self.state.lock_or_recover();
+        g.asked.clear();
+        g.later.clear();
+        g.halted = true;
+    }
+
+    /// คนตั้งเอง ไม่มีช่วงคือบอกว่าไม่มีเพลง
+    pub fn set(&self, film: &Path, side: Side, span: Option<[f64; 2]>) -> Result<(), String> {
+        let good = span.is_none_or(|[from, to]| {
+            from.is_finite() && to.is_finite() && from >= 0.0 && to - from >= 1.0
+        });
+        if !good {
+            return Err("ช่วงเพลงต้องยาวอย่างน้อยหนึ่งวินาที".into());
+        }
+        let by = By::Hand;
+        self.change(film, |kept| *slot(kept, side) = Some(Song { span, by }))
+    }
+
+    /// ลืมที่จำไว้ของเพลงนี้ แล้วหาใหม่ตอนถามครั้งหน้า
+    pub fn forget(&self, film: &Path, side: Side) -> Result<(), String> {
+        self.change(film, |kept| *slot(kept, side) = None)
+    }
+
+    fn change(&self, film: &Path, change: impl FnOnce(&mut Kept)) -> Result<(), String> {
+        let _turn = self.write.lock_or_recover();
+        let mut kept = self.shelf.get(film, &self.world.stamp(film))?;
+        change(&mut kept);
+        self.shelf.put(film, kept)
+    }
+
+    fn work(&self) {
+        while !self.world.closing() {
+            let Some(film) = self.next() else { continue };
+            let from = Instant::now();
+            // ไฟล์แปลกไฟล์เดียวต้องไม่ทำให้ทั้งโปรแกรมหาเพลงไม่ได้อีก
+            let done = catch_unwind(AssertUnwindSafe(|| self.search(&film)));
+            let done = done.unwrap_or_else(|_| Err("หาเพลงของเรื่องนี้ไม่ได้".into()));
+            {
+                let mut g = self.state.lock_or_recover();
+                g.doing = None;
+                if let Err(why) = done {
+                    g.failed.insert(film.clone(), why);
+                }
+            }
+            self.world.tell(&film);
+            std::thread::sleep(from.elapsed().min(REST));
+        }
+    }
+
+    /// เรื่องถัดไป ไม่มีรอจนมีคนถาม
+    fn next(&self) -> Option<PathBuf> {
+        let busy = self.world.busy();
+        let mut g = self.state.lock_or_recover();
+        let film = match g.asked.pop_front() {
+            Some(film) => Some(film),
+            None if !busy => g.later.pop_front(),
+            None => None,
+        };
+        if film.is_none() {
+            let waited = self.bell.wait_timeout(g, BUSY);
+            drop(waited);
+            return None;
+        }
+        g.doing.clone_from(&film);
+        film
+    }
+
+    /// หาเพลงของตอนหนึ่ง จำผล แล้วต่อคิวตอนที่เหลือ
+    pub(super) fn search(&self, film: &Path) -> Result<(), String> {
+        let all = self.world.episodes(film);
+        let Some(me) = all.iter().position(|p| p == film) else {
+            return Err("หาไฟล์ไม่เจอ".into());
+        };
+        let stamp = self.world.stamp(film);
+        let before = self.shelf.get(film, &stamp)?;
+        if before.wants(all.len() - 1) {
+            let named = self.world.chapters(film);
+            let near = neighbours(all.len(), me, NEAR);
+            let look = |side: Side, old: Option<Song>, named: Option<[f64; 2]>| {
+                let settled = old.filter(|s| s.span.is_some() || s.by == By::Hand);
+                if settled.is_some() {
+                    return Ok(settled);
+                }
+                if named.is_some() {
+                    let by = By::Chapter;
+                    return Ok(Some(Song { span: named, by }));
+                }
+                let span = self.compare(film, &near, &all, side)?;
+                let by = By::Sound;
+                Ok::<_, String>(Some(Song { span, by }))
+            };
+            let op = look(Side::Head, before.op, named[0])?;
+            let ed = look(Side::Tail, before.ed, named[1])?;
+            self.change(film, |kept| {
+                // ระหว่างหา คนอาจตั้งเองไปแล้ว
+                let hand = |old: Option<Song>, new| old.filter(|s| s.by == By::Hand).or(new);
+                (kept.op, kept.ed) = (hand(kept.op, op), hand(kept.ed, ed));
+                kept.among = all.len() - 1;
+            })?;
+        }
+        self.queue_rest(&all, me);
+        Ok(())
+    }
+
+    fn compare(
+        &self,
+        film: &Path,
+        near: &[usize],
+        all: &[PathBuf],
+        side: Side,
+    ) -> Result<Option<[f64; 2]>, String> {
+        if near.is_empty() {
+            return Ok(None);
+        }
+        let mine = self.heard(film, side)?;
+        // ตอนข้างเคียงที่อ่านไม่ได้ไม่ทำให้ตอนนี้หาไม่ได้
+        let others = near.iter().filter_map(|n| self.heard(&all[*n], side).ok());
+        let found: Vec<Option<[f64; 2]>> = others
+            .map(|o| same_song(&mine.print, &o.print).map(|s| mine.secs(s.a, s.edge)))
+            .collect();
+        let Some(span) = agreed(&found) else {
+            return Ok(None);
+        };
+        Ok(Some(span.map(|at| self.world.snap(film, at))))
+    }
+
+    fn heard(&self, film: &Path, side: Side) -> Result<Arc<Heard>, String> {
+        let key = format!("{side:?}|{}|{}", film.display(), self.world.stamp(film));
+        let known = |all: &VecDeque<(String, Arc<Heard>)>| {
+            let hit = all.iter().find(|(k, _)| *k == key);
+            hit.map(|(_, h)| h.clone())
+        };
+        if let Some(h) = known(&self.heard.lock_or_recover()) {
+            return Ok(h);
+        }
+        let h = Arc::new(self.world.hear(film, side)?);
+        let mut all = self.heard.lock_or_recover();
+        all.push_back((key, h.clone()));
+        while all.len() > HEARD {
+            all.pop_front();
+        }
+        Ok(h)
+    }
+
+    /// ตอนถัดไปก่อน แล้วค่อยย้อนกลับ
+    fn queue_rest(&self, all: &[PathBuf], me: usize) {
+        let rest = all[me + 1..].iter().chain(all[..me].iter().rev());
+        // อ่านดิสก์ก่อนถือล็อก หน้าจอที่ถามอยู่จะได้ไม่รอ
+        let open = |film: &&PathBuf| {
+            let kept = self.shelf.get(film, &self.world.stamp(film));
+            kept.is_ok_and(|k| k.wants(all.len() - 1))
+        };
+        let rest: Vec<&PathBuf> = rest.take(AHEAD).filter(open).collect();
+        let mut g = self.state.lock_or_recover();
+        if g.halted {
+            return;
+        }
+        let have: HashSet<PathBuf> = g.later.iter().chain(&g.asked).cloned().collect();
+        let fresh = rest
+            .into_iter()
+            .filter(|p| !have.contains(*p) && !g.failed.contains_key(*p));
+        let fresh: Vec<PathBuf> = fresh.cloned().collect();
+        g.later.extend(fresh);
+    }
+}
+
+fn slot(kept: &mut Kept, side: Side) -> &mut Option<Song> {
+    match side {
+        Side::Head => &mut kept.op,
+        Side::Tail => &mut kept.ed,
+    }
+}
+
+#[cfg(test)]
+#[path = "desk_tests.rs"]
+mod tests;

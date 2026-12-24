@@ -122,6 +122,10 @@ const AFTER = String.raw`(?:\s*(?:เลย|ได้|ทั้งหมด|ท�
 const NOT =
   /ไหม|มั้ย|มั๊ย|มะ\s*$|ทำไม|ตอนไหน|เมื่อไหร่|เมื่อไร|อันไหน|อยู่ไหน|อะไร|ยังไง|เหรอ|หรอ|รึ|หรือ|ยัง\s*$|\?|ถ้า|สมมุ?ติ|สมมุต|แปลว่า|คือ|อย่า|ห้าม|ไม่|ยกเลิก|เดี๋ยว|ไว้ก่อน/;
 
+/** คำบอกว่าจะไปนอนท้ายประโยค ไม่ใช่ส่วนของคำสั่ง ตัดก่อนอ่าน (BUGS ข้อ 1184 "ทำต่อให้เสร็จ เทสคอมมิตทั้งคืน เรานอนละ") · เหลือว่างคือทั้งบรรทัดมีแต่คำบอกลา ไม่ตัด */
+const GOODNIGHT = /\s+(?:(?:เดี๋ยว)?(?:เรา|พี่กัน)\s*)?(?:จะ|ขอ|ไป|เข้า)*นอน(?:ก่อน|แล้ว|ละ|นะ|จ้า|\s)*$/;
+const awake = (l) => l.replace(GOODNIGHT, "") || l;
+
 /** ตัดข้อความที่ระบบ ผู้ช่วย และแชทย่อยส่งมา กับที่ยกมาตอบ · ไม่ใช่คำที่พี่กันพิมพ์ (BUGS ข้อ 1070) · เเ สองตัวคือ แ */
 const own = (t) =>
   String(t ?? "")
@@ -143,9 +147,10 @@ export function orderIn(text) {
   let found = null;
   for (const l of lines) {
     if (/หยุด/.test(l) && !/ไหม|ทำไม|ตอนไหน|อย่าหยุด|ห้ามหยุด|ไม่(ได้|เคย|ต้อง)/.test(l)) found = "stop";
-    if (NOT.test(l)) continue;
+    const said = awake(l);
+    if (NOT.test(said)) continue;
     for (const [id, w] of WORDS) {
-      const m = new RegExp(`(?:^|\\s|แล้ว|และ)(${BEFORE})${w}(${AFTER})\\s*$`).exec(l);
+      const m = new RegExp(`(?:^|\\s|แล้ว|และ)(${BEFORE})${w}(${AFTER})\\s*$`).exec(said);
       if (!m) continue;
       // ตอบใต้ข้อความที่ยกมาด้วยชื่อเทสเฉย ๆ คือบอกว่าให้อยู่ระดับนั้น ไม่ใช่สั่งรัน
       if (quoted && !/รัน|เริ่ม|สั่ง|เลย/.test(l)) continue;
@@ -154,7 +159,7 @@ export function orderIn(text) {
     }
   }
   // สั่งเทสระดับไหนก็ตามพร้อมคำว่า ทั้งคืน ปลดล็อกทุกระดับ (BUGS ข้อ 1070.1) · ประโยคถามหรือสมมุติไม่นับ
-  if (found && found !== "stop" && lines.some((l) => /ทั้งคืน/.test(l) && !NOT.test(l))) return "allnight";
+  if (found && found !== "stop" && lines.some((l) => /ทั้งคืน/.test(l) && !NOT.test(awake(l)))) return "allnight";
   // เทสคอมมิตที่สั่งพร้อมบอกว่าจะนอน หรือคืนนี้ นับเป็นคำสั่งตอนนอน (BUGS ข้อ 976)
   if (found === "commit" && /นอน|คืนนี้/.test(t)) return "night";
   return found;

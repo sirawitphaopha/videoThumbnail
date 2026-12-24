@@ -7,7 +7,17 @@ import CtxMenu, { type CtxItem } from "../../components/CtxMenu";
 import { saveMenuItems, type SaveFormat } from "../../components/saveMenu";
 // คัดลอก หัวใจ ตัวกลาง ชื่อเดียวกันทุกหน้า (BUGS ข้อ 203.53)
 import { copyItem, coverItem, likeItem } from "../../components/menuItems";
-import { IbPencil, IbPlay, IcClose, IcExpand, IcFile, IcFrames, IcInfo, IcMix } from "../../components/icons";
+import {
+  IbPencil,
+  IbPlay,
+  IcClose,
+  IcExpand,
+  IcFile,
+  IcFrames,
+  IcInfo,
+  IcMix,
+  IcRefresh,
+} from "../../components/icons";
 import { IcScene } from "../../components/icons/encode";
 import {
   IcChapter,
@@ -15,6 +25,7 @@ import {
   IcMarkIn,
   IcMarkOut,
   IcSceneKeep,
+  IcSkipSong,
   IcSpeaker,
   IcSpeed,
   IcSubBox,
@@ -48,7 +59,10 @@ export type WatchAct =
   | "subFile"
   | "openOther"
   | "closeMovie"
-  | "keepScene";
+  | "keepScene"
+  | "songOp"
+  | "songEd"
+  | "songAgain";
 
 type Scenes = {
   /** ฉากที่จำไว้ของเรื่องนี้ */
@@ -58,6 +72,8 @@ type Scenes = {
   keepWhy: string | null;
   grabWhy: string | null;
 };
+/** ข้อความท้ายข้อของแต่ละเพลง กับเหตุที่ยังแก้หรือหาใหม่ไม่ได้ */
+export type SongRows = { op: string; ed: string; editWhy: string | null; againWhy: string | null };
 type MenuProps = {
   x: number;
   y: number;
@@ -74,6 +90,7 @@ type MenuProps = {
   chapters: { ms: number; title: string }[];
   /** ตัวอย่างในหน้าตั้งค่าไม่ส่ง */
   scene?: Scenes;
+  songs?: SongRows;
   posMs: number;
   /** หนังกำลังเล่น บันทึกเฟรมกดไม่ได้ (BUGS ข้อ 177.11 "ตอนหนังเล่นอยู่ ให้บันทึกเฟรมไม่ได้") */
   playing: boolean;
@@ -101,7 +118,7 @@ export default function WatchMenu(p: MenuProps) {
       it("grabScene", L("grabScene"), <IcFrames size={15} />),
     ],
     frameItems(p),
-    playItems(p),
+    [...playItems(p), ...songItems(p, it)],
     trackItems(p),
     // เปิดหนังเรื่องนี้ในหน้าอื่นของโปรแกรม รายละเอียดไฟล์เลือกได้ว่าไปหน้านั้นหรือเปิดเป็นหน้าต่างซ้อนบนหน้านี้ (BUGS ข้อ 177.8 "อยากให้เลือกได้ว่าจะไปหน้านั้นเลยไหม หรือจะขึ้น popup")
     [
@@ -116,8 +133,7 @@ export default function WatchMenu(p: MenuProps) {
           it("subPage", L("subPage"), <IcSubBox />),
         ],
       },
-    ],
-    [
+      // อยู่กลุ่มเดียวกัน เมนูจึงสั้นพอดีหน้าต่าง 1280 × 800 ไม่ต้องเลื่อน (BUGS ข้อ 1185)
       outsideItem(p),
       it("rename", L("rename2"), <IbPencil size={15} />, p.onShelf ? null : "ไฟล์นี้ไม่อยู่บนชั้นวาง จึงเปลี่ยนชื่อในโปรแกรมไม่ได้"),
     ],
@@ -165,6 +181,22 @@ function sceneItems({ scene, posMs, onChapter }: MenuProps, it: Make): CtxItem[]
           run: () => onChapter(from),
         };
       }),
+    },
+  ];
+}
+
+/** แก้ช่วงเพลงเปิดเพลงปิดเอง หรือให้หาใหม่ (BUGS ข้อ 1185) */
+function songItems({ songs }: MenuProps, it: Make): CtxItem[] {
+  return [
+    {
+      id: "songs",
+      label: L("songs"),
+      icon: <IcSkipSong size={15} />,
+      sub: [
+        { ...it("songOp", L("songOp"), <IcMarkIn />, songs?.editWhy), hint: songs?.op },
+        { ...it("songEd", L("songEd"), <IcMarkOut />, songs?.editWhy), hint: songs?.ed },
+        it("songAgain", L("songAgain"), <IcRefresh size={15} />, songs?.againWhy),
+      ],
     },
   ];
 }

@@ -263,6 +263,7 @@
 .toast .x {
   width: 24px;
   height: 24px;
+  padding: 0; /* ขอบในของปุ่มเปล่ากินที่จนไอคอนโดนบีบ (BUGS ข้อ 1185) */
   flex: none;
   border-radius: 7px;
   border: 0;

@@ -1,0 +1,83 @@
+/* ปุ่มข้ามเพลงกับแถบแก้ช่วงเพลงบนภาพหนัง (แผน encode ชั้น 6.1 · BUGS ข้อ 1185) วางในกล่อง .wsc-notes ที่ขอบล่างของภาพ
+   ไม่มีเงา ภาพของ mpv เจาะช่องพอดีกรอบ เงาจะโดนตัดเป็นเหลี่ยม */
+
+/* ซับอยู่ราวหนึ่งในหกล่างของภาพ ปุ่มอยู่เหนือแนวนั้น เต็มจอยังพ้นแถบล่าง */
+.wsg-skip {
+  position: absolute;
+  right: 24px;
+  bottom: max(19vh, 116px);
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--win);
+}
+.wsg-skip .btn {
+  height: 36px;
+}
+.wsg-pen {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.wsg-edit {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--win);
+}
+.wsg-edge,
+.wsg-ends {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wsg-edit .btn-sm {
+  height: 30px;
+}
+.wsg-close {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.wsg-time {
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--txt);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.wsg-time:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--accent-ink);
+}
+.wsg-time:disabled {
+  color: var(--txt2);
+  cursor: default;
+}
+/* แถบบอกผลขึ้นเหนือแถบแก้ ไม่ทับกัน */
+.wsc-notes:has(.wsg-edit) .wsc-note {
+  bottom: 122px;
+}
+[data-watch].wfull.wbar-on .wsg-edit {
+  bottom: 98px;
+}
+[data-watch].wfull.wbar-on .wsc-notes:has(.wsg-edit) .wsc-note {
+  bottom: 206px;
+}

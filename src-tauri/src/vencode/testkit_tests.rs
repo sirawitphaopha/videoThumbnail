@@ -16,7 +16,7 @@ use crate::app::tools::{run_tool_timeout, tool_succeeded};
 pub(super) const PATIENCE: Duration = Duration::from_secs(400);
 
 /// ffmpeg ต้องสำเร็จ · เขียนอาร์กิวเมนต์เป็นข้อความเดียว ที่อยู่ไฟล์ส่งแยก
-pub(super) fn ffmpeg(args: &str, inputs: &[&Path], out: &Path) {
+pub(crate) fn ffmpeg(args: &str, inputs: &[&Path], out: &Path) {
     let mut a: Vec<OsString> = vec![];
     let mut files = inputs.iter();
     for word in format!("-nostdin -v error -y {args}").split(' ') {

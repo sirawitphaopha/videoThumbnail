@@ -205,6 +205,7 @@ const PICTURES: MenuDef[] = [
       { id: "like", label: L("like") },
       { id: "chapter", label: L("chapter"), subs: "บทของหนังเรื่องที่เปิด" },
       { id: "speed", label: L("speed"), subs: "0.25 0.5 1 1.5 2 เท่า" },
+      { id: "songs", label: L("songs"), subs: "แก้ช่วงเพลงเปิดกับเพลงปิด หาเพลงใหม่" },
       {
         id: "audio",
         label: L("audio"),

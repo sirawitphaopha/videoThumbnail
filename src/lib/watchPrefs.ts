@@ -28,6 +28,8 @@ export type WatchPrefs = {
   fill: boolean;
   /** ⑪ แถบสีเหนือเส้นเวลาบอกฉากที่จำไว้ (BUGS ข้อ 1112) */
   sceneMarks: boolean;
+  /** ⑫ เพลงเปิดเพลงปิดของอนิเมะ ไม่หา ขึ้นปุ่มข้ามให้กด หรือข้ามให้เอง (แผน encode ชั้น 6.1 · BUGS ข้อ 1185) */
+  songs: "off" | "button" | "auto";
 };
 
 export const WATCH_PREFS_DEFAULT: WatchPrefs = {
@@ -43,6 +45,7 @@ export const WATCH_PREFS_DEFAULT: WatchPrefs = {
   subScale: 1,
   fill: false,
   sceneMarks: true,
+  songs: "button",
 };
 
 /** ภาษาที่เลือกได้ รหัสแบบ mpv (ISO 639-2 กับ 639-1 คั่นจุลภาค) */

@@ -1,5 +1,6 @@
 /* หน้าขอบคุณ เครื่องมือที่แนบมากับโปรแกรม · เลขรุ่นตาม vendor/README.md (แยกจาก settings/data.tsx BUGS ข้อ 726) */
 import { IbEye, IbPlay, IbWand, IcFile, IcMix, IcPoster, IcSettings } from "../../../components/icons";
+import { IcSkipSong } from "../../../components/icons/watch";
 import type { ThanksGroup } from "./types";
 
 export const TOOLS: ThanksGroup[] = [
@@ -15,6 +16,14 @@ export const TOOLS: ThanksGroup[] = [
         what: "ถอด แปลง ตรวจไฟล์เสีย วาดกราฟเสียง อ่านบิตเรต\nใช้ชุดจาก gyan.dev ไอคอนจาก Icons8",
         tag: "GPLv3",
         url: "ffmpeg.org",
+      },
+      // ตัวทำลายนิ้วมือเสียงอยู่ใน ffmpeg ที่แนบแล้ว รุ่นที่ฝังมา ffmpeg ไม่บอก (BUGS ข้อ 1185)
+      {
+        icon: <IcSkipSong size={18} />,
+        name: "Chromaprint",
+        what: "ลายนิ้วมือเสียงที่ใช้หาเพลงเปิดเพลงปิด\nในหน้าดูหนัง อยู่ใน ffmpeg ที่แนบ",
+        tag: "ใน ffmpeg, LGPLv2.1",
+        url: "github.com/acoustid/chromaprint",
       },
       // BUGS ข้อ 1074 · ไฟล์น้ำหนักที่ตัวกรอง nnedi ของ FFmpeg ต้องอ่าน · รุ่นกับสัญญาจากหน้าที่เก็บของผู้ทำ 23 ธ.ค. 2569
       {

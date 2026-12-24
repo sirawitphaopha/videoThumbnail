@@ -29,6 +29,7 @@ export * from "./auto";
 export * from "./disc";
 export * from "./lab";
 export * from "./aim";
+export * from "./intro";
 export * from "./scene";
 
 export const api = {

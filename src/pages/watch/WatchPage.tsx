@@ -1,6 +1,6 @@
 /* หน้าดูหนัง (BUGS ข้อ 170 ขั้น 3 · ROADMAP 28.8 28.25.1 28.27.2 28.28.5 · docs/PLAN-2026-11-29-เฟรม.md) ตัวประกอบวางส่วนต่าง ๆ
    ภาพจาก mpv อยู่ WatchFrame.tsx · เส้นเวลากับแถวปุ่ม PlayerBar.tsx · เมนูคลิกขวา WatchMenu.tsx งานของเมนู useWatchActs.ts
-   จำฉากที่ชอบ useSceneKeep.ts (BUGS ข้อ 1112) */
+   จำฉากที่ชอบ useSceneKeep.ts (BUGS ข้อ 1112) · ข้ามเพลงเปิดเพลงปิด useSongs.ts (BUGS ข้อ 1185) */
 import { useState } from "react";
 import { useFrameSave } from "../../components/saveMenu";
 import { useToast } from "../../components/Toasts";
@@ -19,14 +19,18 @@ import { itemOf, saveFrames } from "../framegrab/grabActions";
 import RangeDialog from "../framegrab/RangeDialog";
 import "../../styles/watch.css";
 import "../../styles/watch/scene.css";
+import "../../styles/watch/song.css";
 import MiPop from "./MiPop";
 import { PlayerBar } from "./PlayerBar";
 import { grabWhy } from "./sceneMarkCalc";
 import SceneNoteBar from "./SceneNoteBar";
+import SongBar from "./SongBar";
+import { songRows } from "./songCalc";
 import { useSpeed } from "./speed";
 import { refreshTracks } from "./tracks";
 import { useChapters } from "./useChapters";
 import { keepWhy, useSceneKeep } from "./useSceneKeep";
+import { useSongs } from "./useSongs";
 import { useWatch } from "./useWatch";
 import { useWatchActs, type WatchGo } from "./useWatchActs";
 import { useWatchOpen } from "./useWatchOpen";
@@ -60,11 +64,13 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   const { open, pick } = useWatchOpen(movies);
   const saved = useSavedScenes(w.movie ? { movie: movieRec?.id, path: w.movie } : null);
   const scene = useSceneKeep(movieRec?.id ?? null);
+  const songs = useSongs(pg, active, scene.say);
   const { gm, ask, setAsk, grab, act, outside, close } = useWatchActs({
     pg,
     go,
     onGrab,
     scene,
+    songs,
     pick,
     leaveFull: () => setFull(false),
     showInfo: () => setInfoPop(true),
@@ -132,6 +138,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
         {infoPop && <MiPop path={movie} frame={stage.frame.current} onClose={() => setInfoPop(false)} />}
       </WatchFrame>
       <div className="wsc-notes">
+        <SongBar desk={songs} />
         {scene.note && <SceneNoteBar key={scene.note.key} note={scene.note} onClose={scene.hush} />}
       </div>
       {durMs > 0 && (
@@ -173,6 +180,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
           bounds={stage.frame.current?.getBoundingClientRect() ?? null}
           chapters={table ? chs.map((c) => ({ ms: firstMs(table, c.start - table.start), title: c.title })) : []}
           scene={{ list: saved, startMs: firstMs(table, 0), keepWhy: keepWhy(w), grabWhy: grabWhy(fr, w.range) }}
+          songs={songRows(songs.songs, songs.lines, !!table)}
           saveFi={fsave.fi}
           onSaveAs={(f, q) => {
             const at = menu.n;

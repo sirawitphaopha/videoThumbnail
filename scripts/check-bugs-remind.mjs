@@ -1,6 +1,7 @@
-// ตัวตรวจตัวเตือนให้จด BUGS ~/.claude/hooks/bugs-remind.mjs (BUGS ข้อ 1115) · ทำงานไปสักพักแล้วไม่จด ต้องเตือนให้กลับไปอ่าน CLAUDE.md
+// ตัวตรวจตัวเตือนให้จด BUGS ~/.claude/hooks/bugs-remind.mjs (BUGS ข้อ 1115) · ทำงานไปสักพักแล้วไม่จด ต้องเตือนแล้วบังคับอ่าน CLAUDE.md จนครบ (ข้อ 1157)
 // สร้างโปรเจกต์กับนาฬิกาจำลองในโฟลเดอร์ชั่วคราว ไม่แตะของจริง · node scripts/check-bugs-remind.mjs [ที่อยู่ตัวเตือน] [--red]
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -28,24 +29,44 @@ if (process.argv.includes("--red")) {
   // ทำตัวเตือนพังทีละแบบในสำเนา ตัวตรวจต้องตกทุกแบบ
   const code = readFileSync(HOOK, "utf8"),
     BREAKS = [
-      ["ไม่เตือนเลย", "if (!files.length) return;", "return;"],
+      ["ไม่เตือนเลย", "if (!files.length) return save(", "return save("],
       ["นับเวลาที่รอพี่กัน", "const GAP = 3 * MIN;", "const GAP = 999 * MIN;"],
       ["จดแล้วไม่เริ่มนับใหม่", "return save(id, fresh());", "{}"],
       ["แค่ค้นในไฟล์ BUGS ก็นับว่าจด", "return bugs.some((b) => statSync(b).mtimeMs >", "return bugs.some((b) => 1e15 >"],
       ["เตือนผู้ช่วยด้วย", "if (d.agent_id ||", "if ("],
       ["อ่านหน้าแรกก็นับว่าครบ", "return end >= total - 1;", "return true;"],
-      ["เตือนทุกครั้งไม่เว้น", "me.next = me.active + AGAIN;", ""],
-      ["ไม่ดูว่าแก้ไฟล์ไหม", "if (!files.length) return;", ""],
+      ["เตือนแล้วไม่บังคับ", "must: true });", "must: false });"],
+      ["จดแล้วปลดล็อก", "if (old?.must && !me.must && !read) return;", ""],
+      ["ล็อกแล้วใช้เครื่องมืออื่นได้", 'permissionDecision: "deny"', 'permissionDecision: "allow"'],
+      [
+        "ล็อกแล้วอ่านไฟล์อื่นได้",
+        'tool === "Read" && same(join(root, "CLAUDE.md"), String(input.file_path ?? ""))) return;',
+        'tool === "Read") return;',
+      ],
+      ["ล็อกแล้วหยุดงานไม่ได้", "if (STOPPERS.test(tool)) return;", ""],
+      ["ล็อกแล้วจบคำตอบได้", 'decision: "block"', 'decision: "approve"'],
+      [
+        "ช่วงที่อ่านก่อนโดนเตือนก็นับ",
+        "save(id, { ...fresh(), must: true });",
+        "save(id, { ...fresh(), pages: me.pages, must: true });",
+      ],
+      ["กันจบคำตอบไม่มีวันเลิก", "if (me.stops >= STOPS) return;", ""],
+      ["ไม่ดูว่าแก้ไฟล์ไหม", "if (!files.length) return save(id, { ...me, next: me.active + AGAIN });", ""],
     ];
-  let missed = 0;
-  for (const [name, from, to] of BREAKS) {
+  // แต่ละแบบมีโฟลเดอร์ของตัวเอง รันพร้อมกันได้
+  const runs = BREAKS.map(async ([name, from, to], n) => {
     if (!code.includes(from)) throw new Error(`หาจุดที่จะทำพังไม่เจอ ${name}`);
-    const copy = join(dir, "พัง.mjs");
+    const copy = join(dir, `พัง${n}.mjs`);
     writeFileSync(copy, code.replace(from, to));
-    const { status } = spawnSync(process.execPath, [fileURLToPath(import.meta.url), copy], { windowsHide: true });
-    if (!status) missed++;
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), copy], {
+        windowsHide: true,
+        stdio: "ignore",
+      }),
+      [status] = await once(child, "exit");
     console.log(`${status ? "✓" : "✗"} ${name} · ${status ? "แดง" : "ยังเขียว"}`);
-  }
+    return status;
+  });
+  const missed = (await Promise.all(runs)).filter((status) => !status).length;
   rmSync(dir, { recursive: true, force: true });
   console.log(missed ? `จับไม่ได้ ${missed} แบบ` : `ทำพัง ${BREAKS.length} แบบ แดงครบ`);
   process.exit(missed ? 1 : 0);
@@ -65,6 +86,7 @@ function project({ bugs = true } = {}) {
   const root = join(dir, `p${++turn}`),
     note = join(root, "docs/bugs/BUGS-001-099.md"),
     rules = join(root, "CLAUDE.md");
+  const chat = `s${turn}`;
   let clock = 0;
   const at = () => T0 + clock * MIN;
   const touch = (file, text) => {
@@ -78,11 +100,10 @@ function project({ bugs = true } = {}) {
   touch(rules, "กฎ\n".repeat(400));
   if (bugs) touch(note, "| 1 | แถวแรก |\n");
   clock = 0;
-  /** ใช้เครื่องมือหนึ่งครั้ง คืนข้อความเตือน ไม่เตือนได้ว่าง */
-  const use = (tool_name, tool_input, extra = {}) => {
-    const input = { session_id: `s${turn}`, cwd: root, tool_name, tool_input, ...extra };
+  /** ส่งเหตุการณ์หนึ่งครั้งให้ตัวเตือน คืนคำตอบ ไม่ตอบได้ว่าง */
+  const send = (input) => {
     const r = spawnSync(process.execPath, [HOOK], {
-      input: JSON.stringify(input),
+      input: JSON.stringify({ session_id: chat, cwd: root, ...input }),
       encoding: "utf8",
       windowsHide: true,
       env: {
@@ -93,7 +114,21 @@ function project({ bugs = true } = {}) {
       },
     });
     if (r.status !== 0) throw new Error(`ตัวเตือนออกด้วยรหัส ${r.status} ${r.stderr}`);
-    return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : "";
+    return r.stdout ? JSON.parse(r.stdout) : {};
+  };
+  /** ใช้เครื่องมือหนึ่งครั้ง คืนข้อความเตือน ไม่เตือนได้ว่าง */
+  const use = (tool_name, tool_input, extra = {}) =>
+    send({ hook_event_name: "PostToolUse", tool_name, tool_input, ...extra }).hookSpecificOutput?.additionalContext ??
+    "";
+  /** ก่อนใช้เครื่องมือ คืนเหตุผลที่ใช้ไม่ได้ ใช้ได้ว่าง */
+  const ask = (tool_name, tool_input = {}, extra = {}) => {
+    const got = send({ hook_event_name: "PreToolUse", tool_name, tool_input, ...extra }).hookSpecificOutput;
+    return got?.permissionDecision === "deny" ? got.permissionDecisionReason : "";
+  };
+  /** จะจบคำตอบ คืนเหตุผลที่จบไม่ได้ */
+  const end = () => {
+    const got = send({ hook_event_name: "Stop" });
+    return got.decision === "block" ? got.reason : "";
   };
   return {
     root,
@@ -101,6 +136,8 @@ function project({ bugs = true } = {}) {
     rules,
     touch,
     use,
+    ask,
+    end,
     wait: (minutes) => (clock += minutes),
     /** ทำงานนาทีละครั้ง แก้ไฟล์ด้วย · คืนข้อความเตือนทุกครั้งที่ขึ้น พร้อมนาทีที่ขึ้น */
     work(minutes, { edit = true, extra } = {}) {
@@ -128,11 +165,55 @@ function project({ bugs = true } = {}) {
   const text = said[0]?.text ?? "";
   check("ข้อความบอกให้อ่าน CLAUDE.md ทั้งไฟล์ พร้อมที่อยู่", text.includes(p.rules) && text.includes("ทั้งไฟล์"), text);
   check("ข้อความบอกว่าแก้ไฟล์ไหนไป", text.includes("หน้า.tsx"), text);
-  check("ยังไม่จด เตือนซ้ำทุกสิบนาที ไม่ใช่ทุกครั้ง", p.work(20).length === 2);
+}
+{
+  const p = project();
+  p.work(12);
   p.touch(p.note, "| 2 | จดแล้ว |\n");
   p.use("Edit", { file_path: p.note, old_string: "a", new_string: "b" });
-  check("จดด้วยเครื่องมือแก้ไฟล์แล้วเงียบ", !p.work(14).length);
+  check("จดด้วยเครื่องมือแก้ไฟล์แล้วเริ่มนับใหม่", !p.work(14).length);
   check("จดแล้วทำงานใหม่ต่ออีกสิบห้านาที เตือนอีก", p.work(3).length === 1);
+}
+/** เตือนแล้วต้องอ่าน CLAUDE.md ครบก่อน (BUGS ข้อ 1157) */
+{
+  const q = project();
+  q.work(10);
+  q.read(1, 200);
+  check("ยังไม่โดนเตือน ใช้เครื่องมือได้ปกติ จบคำตอบได้", !q.ask("Bash", { command: "ls" }) && !q.end());
+  q.work(8);
+  const why = q.ask("Bash", { command: "ls" });
+  check(
+    "โดนเตือนแล้ว เชลล์ แก้ไฟล์ ผู้ช่วย และเครื่องมืออื่นใช้ไม่ได้",
+    ["Bash", "PowerShell", "Edit", "Write", "Agent", "ToolSearch", "mcp__terminal__run_in_terminal"].every((n) =>
+      q.ask(n),
+    ),
+    why,
+  );
+  check("บอกว่าต้องอ่านไฟล์ไหน และยังไม่ได้อ่านเลย", why.includes(q.rules) && why.includes("ยังไม่ได้อ่านเลย"), why);
+  check(
+    "อ่านไฟล์อื่นไม่ได้ อ่าน CLAUDE.md ได้",
+    q.ask("Read", { file_path: q.note }) && !q.ask("Read", { file_path: q.rules }),
+  );
+  check("พี่กันพิมพ์ว่าหยุด ยังสั่งหยุดงานได้", !q.ask("TaskStop") && !q.ask("mcp__terminal__stop_terminal_tab"));
+  check("จบคำตอบไม่ได้", q.end().includes(q.rules));
+  check("ผู้ช่วยไม่โดนล็อกตาม", !q.ask("Bash", {}, { agent_id: "a1" }));
+  q.touch(q.note, "| 2 | จดแล้ว |\n");
+  q.use("Edit", { file_path: q.note, old_string: "a", new_string: "b" });
+  check("จดลง BUGS อย่างเดียวไม่ปลดล็อก", !!q.ask("Bash", { command: "ls" }));
+  q.read(201, 201);
+  check("ช่วงที่อ่านก่อนโดนเตือนไม่นับ อ่านครึ่งหลังอย่างเดียวยังล็อก", q.ask("Bash").includes("201 ถึง 401"), q.ask("Bash"));
+  q.read(1, 200);
+  check("อ่านครบทุกบรรทัดแล้วใช้เครื่องมือได้ จบคำตอบได้", !q.ask("Bash") && !q.end());
+}
+{
+  const p = project();
+  p.work(17);
+  const said = Array.from({ length: 7 }, () => !!p.end());
+  check(
+    "อ่านไฟล์ไม่ได้จริง ๆ กันจบคำตอบห้าครั้งแล้วเลิก ไม่วนไม่รู้จบ",
+    said.join() === [...Array(5).fill(true), false, false].join(),
+    said,
+  );
 }
 {
   const p = project();
@@ -171,7 +252,7 @@ check("โปรเจกต์ที่ไม่มี BUGS ไม่เตื�
   const p = project();
   p.work(16);
   p.read(1, 200);
-  check("อ่าน CLAUDE.md แค่ครึ่งไฟล์ ยังเตือนซ้ำ", p.work(12).length === 1);
+  check("อ่าน CLAUDE.md แค่ครึ่งไฟล์ ยังล็อกอยู่", !!p.ask("Bash"));
   p.read(201, 201);
   check("อ่านครบทุกบรรทัดแล้วเงียบ", !p.work(55).length);
   check("งานยาวแถวเดียวครบชั่วโมงหลังอ่าน เตือนให้ทวนอีก", p.work(10).length === 1);

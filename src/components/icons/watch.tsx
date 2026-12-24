@@ -1,5 +1,5 @@
 /* ไอคอนของหน้าดูหนัง ใช้ในแถบล่างกับเมนูคลิกขวา ย้ายจาก WatchMenu.tsx ตอนแบ่งไฟล์ (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173) */
-import { BookmarkPlus } from "lucide-react";
+import { BookmarkPlus, SkipForward, VolumeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import type { P } from "./svg";
 import { make } from "./text";
@@ -78,5 +78,9 @@ export const IcMarkOut = ({ size }: P) =>
     </>,
     size,
   );
+/** ข้ามเพลง ลูกศรถึงขีดท้าย */
+export const IcSkipSong = make("M5 5l10 7-10 7zM19 5v14", SkipForward);
+/** เรื่องนี้ไม่มีเพลง ลำโพงขีดฆ่า */
+export const IcNoSong = make("M11 5 6 9H3v6h3l5 4zM16 9.5l5 5M21 9.5l-5 5", VolumeOff);
 /** จำฉาก */
 export const IcSceneKeep = make("M6 3h12v18l-6-4.5L6 21zM12 6.5v6M9 9.5h6", BookmarkPlus);

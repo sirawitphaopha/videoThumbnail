@@ -151,6 +151,7 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | โครงการ | รุ่น | ใช้ทำอะไรใน Medikammer | สัญญา | เว็บไซต์ |
 |---|---|---|---|---|
 | FFmpeg | 9.1 | ถอด แปลง ตรวจไฟล์เสีย อ่านเสียงมาวาดกราฟ และอ่านบิตเรตวิดีโอ · ชุดจาก gyan.dev · ไอคอนจาก Icons8 | GPLv3 | [ffmpeg.org](https://ffmpeg.org) |
+| Chromaprint | | ลายนิ้วมือเสียงที่ใช้หาเพลงเปิดเพลงปิดในหน้าดูหนัง อยู่ใน ffmpeg ที่แนบ | ใน ffmpeg, LGPLv2.1 | [github.com/acoustid/chromaprint](https://github.com/acoustid/chromaprint) |
 | nnedi3 | 12 | ไฟล์น้ำหนักที่ตัวกรอง nnedi ของ FFmpeg ต้องอ่าน ใช้รวมภาพสลับเส้นในหน้า encode · ตัวกรองต้นฉบับของ tritical ชุดของ dubhater | GPLv2 | [github.com/dubhatervapoursynth/vapoursynth-nnedi3](https://github.com/dubhatervapoursynth/vapoursynth-nnedi3) |
 | MKVToolNix | 103.0 | ห่อเป็น MKV แนบปก แยกแทร็ก | GPLv2 | [mkvtoolnix.download](https://mkvtoolnix.download) |
 | MediaInfo | 26.12 | รายละเอียดไฟล์ | BSD-2 | [mediaarea.net](https://mediaarea.net) |

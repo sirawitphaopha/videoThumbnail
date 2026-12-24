@@ -1,12 +1,13 @@
 /* หัวข้อการเล่นวิดีโอในหน้าตั้งค่า ค่าของหน้าดูหนัง (BUGS ข้อ 256 พี่กันบอก "มีแทบเล่นเสียง ยังไม่มีเล่นวิดีโอเลย" แล้วสั่ง "ทำเลย" ทั้ง 10 ข้อ)
    ① ภาษาเสียง ② ภาษาซับหรือปิดซับ ③ เล่นต่อจากที่ดูค้าง ④ ความดังตั้งต้น ⑤ ข้ามทีละกี่วินาที ⑥ ความเร็วตั้งต้น
    ⑦ ถอดรหัสด้วยการ์ดจอ ⑧ หนัง HDR ⑨ ขนาดซับ ⑩ พอดีจอหรือเต็มจอ · ค่าอยู่ lib/watchPrefs.ts มีผลตอนเปิดหนังเรื่องถัดไป
-   ⑪ แถบฉากบนเส้นเวลา มีผลทันที (BUGS ข้อ 1112)
+   ⑪ แถบฉากบนเส้นเวลา มีผลทันที (BUGS ข้อ 1112) · ⑫ ข้ามเพลงเปิดเพลงปิด มีผลทันที (BUGS ข้อ 1185)
    เรียงแนวแบบหัวข้อซับไตเติล (BUGS ข้อ 248.1) กลุ่มปุ่มกับดรอปดาวน์แนว 260 หรือ 391 จุดจากขอบขวา */
 import SecCard from "./SecCard";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { Phr, Seg } from "../../components/ui";
+import { inApp, introApi } from "../../lib/api";
 import type { Tip } from "../../lib/codecAdv";
 import { setWatchPrefs, useWatchPrefs, WATCH_LANGS } from "../../lib/watchPrefs";
 import type { SetOpen } from "./setCtx";
@@ -14,6 +15,7 @@ import { tip } from "../../lib/tips";
 
 const HDR_TIP: Tip = tip("SetVideo.HDR_TIP");
 const HW_TIP: Tip = tip("SetVideo.HW_TIP");
+const SONG_TIP: Tip = tip("SetVideo.SONG_TIP");
 
 export default function SetVideo({ pg }: { pg: SetOpen }) {
   const vp = useWatchPrefs();
@@ -149,6 +151,29 @@ export default function SetVideo({ pg }: { pg: SetOpen }) {
           options={[
             { value: "on", label: "แสดง" },
             { value: "off", label: "ซ่อน" },
+          ]}
+        />,
+      )}
+
+      {row(
+        "songs",
+        <span>
+          เพลงเปิดเพลงปิดของอนิเมะ <InfoTip title="เพลงเปิดเพลงปิดของอนิเมะ" tip={SONG_TIP} />
+        </span>,
+        "ขึ้นปุ่มข้ามตอนหนังเล่นถึงเพลง หรือให้ข้ามเองทุกตอน เปลี่ยนแล้วเห็นผลทันที",
+        <Seg
+          small
+          label="เพลงเปิดเพลงปิดของอนิเมะ"
+          value={vp.songs}
+          onChange={(v) => {
+            setWatchPrefs({ songs: v });
+            // ปิดแล้วเลิกอ่านเสียงของตอนที่ยังรอในโฟลเดอร์ด้วย
+            if (v === "off" && inApp) void introApi.stop().catch(() => {});
+          }}
+          options={[
+            { value: "button", label: "ขึ้นปุ่มข้าม" },
+            { value: "auto", label: "ข้ามให้เอง" },
+            { value: "off", label: "ไม่หา" },
           ]}
         />,
       )}
