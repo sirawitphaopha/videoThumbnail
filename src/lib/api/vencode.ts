@@ -1,4 +1,5 @@
 /* ทางคุยของระบบ encode (src-tauri/src/vencode) · แผน docs/PLAN-2026-12-23-ระบบ-encode.md */
+import type { AimedCrf, CrfFound, ScoreAim } from "./aim";
 import { call } from "./core";
 import type { EncoderExe } from "./vencExe";
 
@@ -22,13 +23,17 @@ export const ENCODE_SET_DEFAULT: EncodeSet = { dir: "", jobs: 1, priority: "idle
 
 /* ค่าที่ตั้งของงาน encode ตรงกับ src-tauri/src/vencode/spec.rs ทุกช่อง · ว่างหรือ 0 คือเท่าต้นฉบับหรือค่าตั้งต้นของตัวเข้ารหัส */
 export type EncodeRate = {
-  mode: "crf" | "bitrate" | "size" | "lossless" | "fixed";
+  /** score ตั้งคะแนนแล้วโปรแกรมหา crf ให้ (แผน encode ชั้น 4.3) */
+  mode: "crf" | "bitrate" | "size" | "lossless" | "fixed" | "score";
+  /** mode เป็น score คือค่าล่าสุดที่ตั้งหรือหาได้ */
   crf: number;
   kbps: number;
   passes: number;
   sizeMb: number;
   maxKbps: number;
   bufKbps: number;
+  /** มีเฉพาะตอน mode เป็น score */
+  score?: ScoreAim;
 };
 export type ColorTag = { primaries: string; transfer: string; matrix: string; range: string };
 export type VideoSpec = {
@@ -140,6 +145,8 @@ export type EncodeResult = {
   commands: string[];
   encoder: string;
   notes: string[];
+  /** crf ที่โปรแกรมหาให้ ไม่ได้ตั้งคะแนนไม่มี */
+  found?: AimedCrf | null;
 };
 /** field ชี้ช่องบนหน้าจอ · block คือเริ่มไม่ได้จนกว่าจะแก้ */
 export type EncodeProblem = { field: string; block: boolean; text: string };
@@ -296,6 +303,8 @@ export type EncodeItem = {
   result: EncodeResult | null;
   /** ขนาดที่คาด ล้างเมื่อค่าเปลี่ยน */
   estimate: EncodeEstimate | null;
+  /** ผลหา crf ที่ยังตรงกับค่าตอนนี้ ล้างเมื่อค่าเปลี่ยน */
+  found?: CrfFound | null;
   /** ส่งต้นฉบับลงถังขยะแล้ว */
   trashed: boolean;
   added: number;

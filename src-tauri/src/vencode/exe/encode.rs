@@ -63,8 +63,8 @@ impl VideoJob<'_> {
         let (t, r) = (e.tongue, &self.spec.video.rate);
         let ceiling = self.ceiling(kbps);
         let typed = |bind| if r.max_kbps > 0 { self.named(bind) } else { "" };
-        let by_quality = r.mode == "crf";
-        match r.mode.as_str() {
+        let by_quality = r.by() == "crf";
+        match r.by() {
             "crf" => {
                 let capped = ceiling.is_some() && !t.crf_capped.is_empty();
                 let how = if capped { t.crf_capped } else { t.crf };

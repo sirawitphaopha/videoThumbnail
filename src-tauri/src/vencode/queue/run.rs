@@ -15,6 +15,7 @@ use crate::vencode::EncodeSet;
 use crate::vencode::codecs;
 use crate::vencode::power::After;
 use crate::vencode::spec::EncodeResult;
+use crate::vencode::target::CrfFound;
 use crate::vencode::{card_turn, history};
 
 /// ไม่มีอะไรเปลี่ยนก็ตื่นมาดูทุกเท่านี้ ค่าตั้งทำพร้อมกันกี่เรื่องอยู่นอกคิว เปลี่ยนแล้วไม่มีใครปลุก
@@ -213,11 +214,11 @@ impl Queue {
     }
 
     fn work(&self, turn: Turn) {
-        let Turn { item, stop } = turn;
-        let expect = item.estimate.as_ref().map(|e| e.high);
+        let Turn { mut item, stop } = turn;
         let stopped = || stop.load(Ordering::SeqCst);
         let made = catch_unwind(AssertUnwindSafe(|| {
-            self.host.encode(&item.id, &item.job, expect, &stopped)
+            let before = self.aim_first(&mut item, &stopped)?;
+            self.host.encode(&item.id, &item.job, before, &stopped)
         }))
         .unwrap_or_else(|_| {
             Err(fail(
@@ -226,7 +227,6 @@ impl Queue {
                 vec!["ไฟล์ต้นฉบับไม่ถูกแตะ กดลองใหม่ได้".into()],
             ))
         });
-        let mut item = item;
         match made {
             Ok(made) => self.done(&mut item, made),
             Err(why) => self.not_done(&item, why, stopped()),
@@ -237,6 +237,7 @@ impl Queue {
 
     fn done(&self, item: &mut EncodeItem, mut made: EncodeResult) {
         let at = crate::grab::now_ms();
+        made.found = item.found.as_ref().and_then(CrfFound::aimed);
         // คลิปฉากเดียวอยู่ในคลังภาพ จดไว้กับฉากแล้ว (real.rs) ไม่ขึ้นชั้นไฟล์ที่แปลง
         let clip = matches!(item.job.scene, Some(SceneJob::Clip { .. }));
         if !clip && let Err(why) = history::add(&self.history(), item, &made, at) {

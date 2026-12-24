@@ -22,6 +22,7 @@ import { awayWhy, fileAway, sourceAway } from "../../../lib/encode/shelf";
 import { fmtDateTime } from "../../../lib/format";
 import { tip } from "../../../lib/tips";
 import MadeScore from "../lab/MadeScore";
+import { MadeAimed } from "../score/Aimed";
 import { fieldMark } from "../marks";
 import { problemOf } from "../problem";
 import { ARROW } from "../QueueRow";
@@ -133,6 +134,7 @@ function Outcome({ it, more }: { it: EncodedItem; more: EncodedMore | null }) {
           "ผลตรวจ",
           <b className={it.damaged ? "grew" : "saved"}>{it.damaged ? "เสร็จ แต่ภาพมีจุดเสีย" : "ตรวจผ่าน"}</b>,
         )}
+        {more?.found && <MadeAimed found={more.found} encoder={more.spec.video.encoder} />}
         <MadeScore it={it} more={more} />
       </dl>
       {more?.notes.map((note) => (

@@ -1,6 +1,7 @@
 /* ชุดตั้งต้นกับชุดของฉันในมุมของหน้าจอ รายการในดรอปดาวน์ ชุดเดิมของค่าที่แก้ไปแล้ว และค่าที่ใช้กับทั้งคิว (BUGS ข้อ 1069) */
 import type { DdOption } from "../../components/dropdown/types";
 import type { EncodeItem, MyPreset, VideoEncodeSpec } from "../api";
+import { aimText } from "./aim";
 import { ENCODE_PRESETS } from "./data";
 import { exeDefaults, withExe } from "./exeDefault";
 import { sameSpec } from "./same";
@@ -29,7 +30,14 @@ export const allPresets = (mine: MyPreset[]): Known[] => [
 /** ค่าหลักของชุดท้ายแถว เช่น crf 20 10 บิต MKV คนรู้ค่าไม่ต้องเลือกแล้วค่อยดู */
 function shortSpec({ video, container }: VideoEncodeSpec): string {
   const { rate, bits } = video,
-    how = { crf: `crf ${rate.crf}`, bitrate: `${rate.kbps} kbps`, size: "", lossless: "", fixed: "" }[rate.mode];
+    how = {
+      crf: `crf ${rate.crf}`,
+      bitrate: `${rate.kbps} kbps`,
+      score: rate.score ? aimText(rate.score) : "",
+      size: "",
+      lossless: "",
+      fixed: "",
+    }[rate.mode];
   return [how, bits ? `${bits} บิต` : "", container === "raw" ? "" : container.toUpperCase()].filter(Boolean).join(" ");
 }
 

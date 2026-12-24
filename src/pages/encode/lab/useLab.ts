@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sceneApi, type EncodeItem, type EncodeJob, type QueueProblem, type SavedScene } from "../../../lib/api";
 import { labApi, type LabCell, type LabScene, type ScoreKind } from "../../../lib/api/lab";
+import { holdCrf } from "../../../lib/encode/aim";
 import { hearJob, newJobId, type JobStep } from "../../../lib/encode/labJob";
 import { sceneOf, type SceneSlot } from "../../../lib/encode/labScenes";
 import { SCORE_KINDS } from "../../../lib/encode/labScore";
@@ -126,6 +127,7 @@ export function useLab(p: LabProps) {
     if (stuck || !scenes.slots) return;
     const id = newJobId("lab"),
       vary = varyOf(what, values),
+      sent = holdCrf(job, item.found),
       used = scenes.slots.map((s) => sceneOf(s, fps)),
       mine = (change: (r: LabRun) => LabRun) => setRun((r) => (r?.id === id ? change(r) : r));
     last.current = id;
@@ -144,7 +146,15 @@ export function useLab(p: LabProps) {
       cell: (cell) => mine((r) => ({ ...r, cells: r.cells.map((c) => (c.value === cell.value ? cell : c)) })),
     });
     try {
-      const cells = await labApi.run({ id, path: job.src, spec: job.spec, vary, scenes: used, scores: kinds, job });
+      const cells = await labApi.run({
+        id,
+        path: job.src,
+        spec: sent.spec,
+        vary,
+        scenes: used,
+        scores: kinds,
+        job: sent,
+      });
       mine((r) => ({ ...r, state: "done", cells }));
     } catch (e) {
       const problem = problemOf(e, "เริ่มลองไม่ได้");

@@ -30,6 +30,8 @@ function watchButtons() {
   const keyOf = (e) => {
     // แผงแปลงเสียง หน้าต่างปรับภาพ หน้าต่างตั้งค่าละเอียด และห้องลองค่า มีตัวตรวจของตัวเองที่กดครบทุกปุ่มแล้ว
     if (e.closest("[data-codec-panel], .dlg:has([data-encpic], [data-encadv]), .infotip, [data-lab-open]")) return null;
+    // เลือกวิธีคุมกับช่องคะแนน check-encode-score.mjs กดครบแล้ว หาเรื่องที่คุ้ม check-encode-worth.mjs กดครบแล้ว
+    if (e.closest("[data-enc-by], [data-enc-score], [data-worth-open], .dlg:has([data-worth])")) return null;
     if (e.matches(".infob")) return `ⓘ ${e.dataset.info}`;
     for (let x = e; x && x !== document.body; x = x.parentElement)
       for (const { name, value } of x.attributes) {

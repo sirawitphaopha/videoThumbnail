@@ -12,6 +12,7 @@ import {
   type EncodeProgress,
   type EncodeQueue,
 } from "../api";
+import type { CrfRound, CrfRounds } from "../api/aim";
 import { keepSame } from "../keepSame";
 import { mergeEdit, withEdits } from "./overlay";
 
@@ -104,9 +105,19 @@ const trying = new Set<string>();
 export const holdStep = (id: string) => trying.add(id);
 export function dropStep(id: string) {
   trying.delete(id);
-  const { [id]: _gone, ...rest } = steps;
-  putSteps(rest);
+  const { [id]: _step, ...restSteps } = steps,
+    { [id]: _rounds, ...restRounds } = rounds;
+  rounds = restRounds;
+  putSteps(restSteps);
 }
+/** รอบที่ลองหา crf ของเรื่องที่กำลังหา ทั้งที่กดเองและที่เป็นขั้นแรกของคิว · Rust ส่งทุกรอบมาทั้งรายการ เอามาแทนของเดิม (แผน encode ชั้น 4.3) */
+let rounds: Record<string, CrfRound[]> = {};
+const putRounds = (next: Record<string, CrfRound[]>) => {
+  rounds = next;
+  stepSubs.forEach((f) => f());
+};
+const NO_ROUNDS: CrfRound[] = [];
+export const crfRoundsNow = (id: string) => rounds[id] ?? NO_ROUNDS;
 
 /* ---------- รับจาก Rust ---------- */
 /** แถวที่ไม่เปลี่ยนใช้ชิ้นเดิม เทียบด้วยเลขเรื่อง ลำดับที่สลับจึงไม่ทำให้วาดใหม่ทั้งรายการ */
@@ -117,8 +128,11 @@ function same(next: EncodeQueue): EncodeQueue {
 function take(next: EncodeQueue) {
   server = same(next);
   const live = new Set(next.items.filter((x) => x.state === "work").map((x) => x.id));
-  const left = Object.entries(steps).filter(([id]) => live.has(id) || trying.has(id));
+  const still = <T>(all: Record<string, T>) => Object.entries(all).filter(([id]) => live.has(id) || trying.has(id));
+  const left = still(steps),
+    tried = still(rounds);
   if (left.length !== Object.keys(steps).length) putSteps(Object.fromEntries(left));
+  if (tried.length !== Object.keys(rounds).length) putRounds(Object.fromEntries(tried));
   if (next.running && view.resume) view = { ...view, resume: false };
   redraw();
 }
@@ -136,6 +150,7 @@ async function load() {
     await Promise.all([
       listen<EncodeQueue>("venc-queue", (e) => take(e.payload)),
       listen<EncodeProgress>("venc-progress", (e) => putSteps({ ...steps, [e.payload.id]: e.payload.step })),
+      listen<CrfRounds>("crf-round", (e) => putRounds({ ...rounds, [e.payload.id]: e.payload.rounds })),
       listen<EncodeFinished>("venc-finished", (e) => put({ finished: e.payload })),
     ]).catch(() => []);
   }
@@ -176,6 +191,7 @@ const subStep = (cb: () => void) => {
 /** ความคืบหน้าของเรื่องเดียว เรื่องอื่นขยับไม่วาดใหม่ */
 export const useEncodeStep = (id: string | null) =>
   useSyncExternalStore(subStep, () => (id ? (steps[id] ?? null) : null));
+export const useCrfRounds = (id: string) => useSyncExternalStore(subStep, () => crfRoundsNow(id));
 /** ความคืบหน้ารวมของเรื่องที่ทำอยู่ เป็นจำนวนเรื่อง เช่น 1.4 */
 export const useWorkingPart = (ids: string[]) =>
   useSyncExternalStore(subStep, () => ids.reduce((n, id) => n + (steps[id]?.pct ?? 0) / 100, 0));

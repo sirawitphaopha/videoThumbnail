@@ -762,19 +762,27 @@ fn super_ignores_stale_pyopencl_lock() {
     std::fs::create_dir_all(&lockdir).unwrap();
     let lock = lockdir.join("lock");
     let had = lock.exists();
-    std::fs::write(&lock, b"").unwrap();
     let dir = tmp("superlock");
-    let mut req = req_at(&dir.join("l.sup"), 1280, 720);
-    req.engine = "super".into();
-    let t = std::time::Instant::now();
-    let r = export(&tools(), &dir, &yellow_ass("TV.709"), &req, &|_, _, _| {});
-    let secs = t.elapsed().as_secs_f64();
+    let make = |name: &str| {
+        let mut req = req_at(&dir.join(name), 1280, 720);
+        req.engine = "super".into();
+        let t = std::time::Instant::now();
+        let r = export(&tools(), &dir, &yellow_ass("TV.709"), &req, &|_, _, _| {});
+        (r, t.elapsed().as_secs_f64())
+    };
+    // เครื่องที่งานอื่นใช้เต็มทำรอบปกติก็เกินสี่สิบวินาทีได้ (BUGS ข้อ 1155) จึงเทียบกับรอบที่ไม่มีล็อก
+    let (_, usual) = make("ปกติ.sup");
+    std::fs::write(&lock, b"").unwrap();
+    let (r, secs) = make("l.sup");
     if !had {
         let _ = std::fs::remove_file(&lock);
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(r.is_ok(), "SUPer พังเมื่อมีไฟล์ล็อกค้าง {r:?}");
-    assert!(secs < 40.0, "SUPer ใช้ {secs:.0} วินาที น่าจะรอล็อก");
+    assert!(
+        secs < usual * 2.0 + 30.0,
+        "SUPer ใช้ {secs:.0} วินาที ปกติ {usual:.0} น่าจะรอล็อก"
+    );
 }
 
 /// ตัวสร้าง Subtitle Edit (SeConv) ใช้สี ขอบ ตำแหน่ง กล่องพื้นหลังที่ตั้ง · ข้ามเมื่อยังไม่มี SeConv

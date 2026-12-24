@@ -1,4 +1,5 @@
 /* ทางคุยของชั้นไฟล์ที่แปลง (src-tauri/src/vencode/shelf · BUGS ข้อ 1105) · ส่งต่อออกไปทาง vencode.ts */
+import type { AimedCrf } from "./aim";
 import { call } from "./core";
 import type { Burn, Edges, EncodeZone, TrackPick, VideoEncodeSpec } from "./vencode";
 
@@ -75,6 +76,8 @@ export type EncodedMore = {
   notes: string[];
   /** value ค่าเฉลี่ยทุกเฟรมที่วัด · low1 ของเฟรมที่แย่สุดร้อยละหนึ่ง รายการที่จดก่อนมีช่องนี้ไม่มี */
   score: { kind: string; value: number; low1?: number | null } | null;
+  /** crf ที่โปรแกรมหาให้กับคะแนนของฉากที่ลอง คนละเลขกับ score ที่วัดทั้งไฟล์ */
+  found?: AimedCrf | null;
 };
 /** เรื่องที่ไม่ได้ทำพร้อมเหตุผล */
 export type EncodedSkip = { id: string; title: string; why: string };

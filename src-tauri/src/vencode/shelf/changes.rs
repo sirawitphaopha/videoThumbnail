@@ -73,6 +73,7 @@ fn in_use(name: &str, now: &EncodeSpec) -> bool {
     let mode = now.video.rate.mode.as_str();
     match name {
         "rate.crf" => mode == "crf",
+        "rate.score.kind" | "rate.score.value" => mode == "score",
         "rate.kbps" => mode == "bitrate",
         "rate.sizeMb" => mode == "size",
         "rate.passes" => matches!(mode, "bitrate" | "size"),

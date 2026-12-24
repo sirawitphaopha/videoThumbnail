@@ -112,6 +112,7 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | slow.pics | | การสลับภาพที่จุดเดียวกันในหน้าเทียบเฟรม | ไอเดีย | [slow.pics](https://slow.pics) |
 | comp ของ McBaws | | วิธีเลือกเฟรมมืด สว่าง และเคลื่อนไหวเร็วในหน้าเทียบเฟรม | ไอเดีย, GPLv3 | [github.com/McBaws/comp](https://github.com/McBaws/comp) |
 | JET Encoding Guide | | วิธีเทียบเฟรมให้ยุติธรรมในหน้าเทียบเฟรม | ไอเดีย, CC BY-NC 4.0 | [JET-guide](https://jaded-encoding-thaumaturgy.github.io/JET-guide) |
+| ab-av1 | 0.12.0 | วิธีลองฉากสั้นแล้วหา crf ให้ได้คะแนนที่ตั้งไว้ในหน้า encode | ไอเดีย, MIT | [github.com/alexheretic/ab-av1](https://github.com/alexheretic/ab-av1) |
 | Claude Desktop | 4.23118.0 | รูปแบบเมนูหัวข้อของหน้าตั้งค่า | ไอเดีย | [claude.ai](https://claude.ai) |
 
 ### เครื่องมือที่แนบมาทำงานจริง

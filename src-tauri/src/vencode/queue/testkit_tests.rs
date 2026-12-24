@@ -8,14 +8,18 @@ use std::time::{Duration, Instant};
 
 use super::host::{Host, Stop};
 use super::intake::{AddFile, Recipe};
+pub use super::paper::found;
+use super::paper::two_languages;
 use super::{EncodeItem, EncodeQueue, EncodeState, Finished, Queue, QueueProblem};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::app::testkit::{TempDir, tools};
+use crate::vencode::cmds::Before;
 use crate::vencode::look::EncodeLook;
 use crate::vencode::size::Estimate;
-use crate::vencode::source::{self, AudioTrack, SourceInfo, SubTrack, TrackTag};
+use crate::vencode::source::{self, SourceInfo};
 use crate::vencode::spec::{EncodeJob, EncodeResult, EncodeSpec};
-use crate::vencode::testkit::paper;
+use crate::vencode::target::CrfFound;
+pub use crate::vencode::target::testkit::{FOUND, answer};
 use crate::vencode::{Ctx, EncodeSet, run};
 
 /// เรื่องนี้ทำแล้วเป็นยังไง ไม่ได้บอกคือเสร็จทันที
@@ -55,6 +59,10 @@ pub struct World {
     pub slow_looks: AtomicBool,
     /// ใช้เครื่องยนต์จริงแทนของปลอม
     pub engine: AtomicBool,
+    /// เรื่องที่ทำคะแนนที่ตั้งไม่ได้
+    cannot: Mutex<Vec<String>>,
+    /// ที่รู้ก่อนเริ่มแปลงกับค่าที่ใช้แปลงจริง
+    pub coded: Mutex<Vec<(Before, EncodeSpec)>>,
 }
 
 #[derive(Clone)]
@@ -83,6 +91,10 @@ impl Fake {
     }
     fn note(&self, text: String) {
         self.log.lock().unwrap().push(text);
+    }
+    /// เรื่องนี้ทำคะแนนที่ตั้งไม่ได้
+    pub fn cannot(&self, name: &str) {
+        self.cannot.lock().unwrap().push(name.into());
     }
     pub fn free_gb(&self, gb: usize) {
         self.free.store(gb << 30, Ordering::SeqCst);
@@ -154,20 +166,39 @@ impl Host for Fake {
             ..Estimate::default()
         })
     }
+    fn hunt(
+        &self,
+        _id: &str,
+        job: &EncodeJob,
+        _before: Before,
+        stop: Stop,
+    ) -> Result<CrfFound, ApplyProblem> {
+        let name = name_of(&job.src);
+        self.note(format!("หา {name}"));
+        while self.act_of(&name) == Act::Hold && !stop() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        if stop() {
+            return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None));
+        }
+        let cannot = self.cannot.lock().unwrap().contains(&name);
+        Ok(answer((!cannot).then_some(FOUND)))
+    }
     fn encode(
         &self,
         _id: &str,
         job: &EncodeJob,
-        expect: Option<u64>,
+        before: Before,
         stop: Stop,
     ) -> Result<EncodeResult, ApplyProblem> {
+        self.coded.lock().unwrap().push((before, job.spec.clone()));
         let stop = || stop() || self.closing.load(Ordering::SeqCst);
         let name = name_of(&job.src);
         let now = self.working.fetch_add(1, Ordering::SeqCst) + 1;
         self.most_at_once.fetch_max(now, Ordering::SeqCst);
         self.note(format!("เริ่ม {name}"));
         let made = if self.engine.load(Ordering::SeqCst) {
-            really_encode(job, expect, &stop)
+            really_encode(job, before.expect, &stop)
         } else {
             while self.act_of(&name) == Act::Hold && !stop() {
                 std::thread::sleep(Duration::from_millis(1));
@@ -223,14 +254,6 @@ impl Host for Fake {
     }
 }
 
-/// ผลที่ของปลอมหาได้ทุกไฟล์
-pub fn found() -> EncodeLook {
-    serde_json::from_str(
-        r#"{ "crop": { "top": 138, "bottom": 134, "left": 6, "right": 10, "sure": true, "samples": 24 } }"#,
-    )
-    .unwrap()
-}
-
 fn really_encode(
     job: &EncodeJob,
     expect: Option<u64>,
@@ -249,34 +272,6 @@ fn really_encode(
             emit: &|_| {},
         },
     )
-}
-
-/// หนังที่มีเสียงญี่ปุ่นกับไทย ซับไทยกับอังกฤษ
-fn two_languages(path: &Path) -> SourceInfo {
-    let tag = |lang: &str| TrackTag {
-        lang: lang.into(),
-        ..TrackTag::default()
-    };
-    let plain = paper();
-    let voice = |stream, lang| AudioTrack {
-        stream,
-        tag: tag(lang),
-        ..plain.audio[0].clone()
-    };
-    let lines = |stream, lang| SubTrack {
-        stream,
-        codec: "subrip".into(),
-        text: true,
-        tag: tag(lang),
-        ..SubTrack::default()
-    };
-    SourceInfo {
-        path: path.to_string_lossy().into(),
-        name: path.file_name().unwrap().to_string_lossy().into(),
-        audio: vec![voice(1, "jpn"), voice(2, "tha")],
-        subs: vec![lines(3, "tha"), lines(4, "eng")],
-        ..plain.clone()
-    }
 }
 
 /// คิวที่ปิดตัวเองตอนจบเทส · เธรดเบื้องหลังที่ยังเขียนไฟล์อยู่จะสร้างโฟลเดอร์ชั่วคราวกลับมา เทสรอบหลังที่ได้ชื่อเดียวกันเจอคิวเก่า

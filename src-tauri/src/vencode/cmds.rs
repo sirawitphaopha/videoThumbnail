@@ -18,7 +18,7 @@ use super::size::Estimate;
 use super::slots::{self, LOOK, SHOT, Slot, Turn};
 use super::source::{self, SourceInfo};
 use super::spec::{EncodeJob, EncodeResult, Problem};
-use super::{Ctx, Step, problems, problems_params, size};
+use super::{Ctx, Step, problems, problems_params, size, target};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::lock::LockExt;
 
@@ -143,6 +143,9 @@ pub async fn venc_estimate(
     id: String,
     job: EncodeJob,
 ) -> Result<Estimate, ApplyProblem> {
+    if job.aims() {
+        return target::cmds::estimate(app, id, job).await;
+    }
     let made = start(app.clone(), id.clone(), job.clone(), size::estimate).await?;
     if let Some(queue) = app.try_state::<Arc<Queue>>() {
         queue.estimated(&id, &job, &made);
@@ -157,6 +160,10 @@ pub async fn venc_run(
     id: String,
     job: EncodeJob,
 ) -> Result<EncodeResult, ApplyProblem> {
+    if job.aims() {
+        // ห้ามเริ่มเงียบ ๆ ด้วยเลขที่ไม่เกี่ยวกับคะแนนที่ตั้ง คิวหาให้ก่อนเสมอ
+        return Err(failed("งานที่ตั้งคะแนนไว้ต้องเริ่มจากคิว"));
+    }
     start(app, id, job, super::run::encode).await
 }
 
@@ -283,9 +290,6 @@ pub(super) fn aside<T>(
     })
 }
 
-/// งานหนึ่งชนิดของเครื่องยนต์ เช่น ลองคาดขนาด หรือแปลงทั้งเรื่อง
-type Work<T> = fn(&EncodeJob, &Ctx) -> Result<T, ApplyProblem>;
-
 fn failed(why: impl Into<String>) -> ApplyProblem {
     fail("other", "เข้ารหัสไม่สำเร็จ", vec![why.into()])
 }
@@ -293,40 +297,59 @@ fn taken() -> ApplyProblem {
     failed("งานนี้กำลังทำอยู่")
 }
 
-async fn start<T: Send + 'static>(
+/// ทำงานหนึ่งชนิดของเครื่องยนต์กับเรื่องนี้ เช่น ลองคาดขนาด หรือแปลงทั้งเรื่อง
+pub(super) async fn start<T: Send + 'static>(
     app: AppHandle,
     id: String,
     job: EncodeJob,
-    work: Work<T>,
+    work: impl FnOnce(&EncodeJob, &Ctx) -> Result<T, ApplyProblem> + Send + 'static,
 ) -> Result<T, ApplyProblem> {
     tauri::async_runtime::spawn_blocking(move || {
         let slot = Slot::take(&id).ok_or_else(taken)?;
-        run_here(&app, &slot, job, None, &|| false, work)
+        run_here(&app, &slot, job, Before::default(), &|| false, work)
     })
     .await
     .map_err(|e| failed(e.to_string()))?
 }
 
-/// งานที่คิวสั่ง (queue/real.rs) ทำในเธรดของคิว · expect คือขนาดที่คาดไว้แล้ว stop คือตัวหยุดของคิว
+/// ที่รู้ก่อนเริ่มงานหนึ่งขั้นของคิว
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Before {
+    /// ขนาดที่คาดไว้แล้ว
+    pub expect: Option<u64>,
+    /// ขั้นนี้เป็นช่วงไหนของแถบความคืบหน้าของเรื่อง 0 ถึง 100
+    pub bar: [f64; 2],
+}
+
+impl Default for Before {
+    fn default() -> Self {
+        Self {
+            expect: None,
+            bar: [0.0, 100.0],
+        }
+    }
+}
+
+/// งานที่คิวสั่ง (queue/real.rs) ทำในเธรดของคิว · stop คือตัวหยุดของคิว
 pub(super) fn run_queued<T>(
     app: &AppHandle,
     id: &str,
     job: &EncodeJob,
-    expect: Option<u64>,
+    before: Before,
     stop: &(dyn Fn() -> bool + Sync),
-    work: Work<T>,
+    work: impl FnOnce(&EncodeJob, &Ctx) -> Result<T, ApplyProblem>,
 ) -> Result<T, ApplyProblem> {
     let slot = Slot::take_over(id).ok_or_else(taken)?;
-    run_here(app, &slot, job.clone(), expect, stop, work)
+    run_here(app, &slot, job.clone(), before, stop, work)
 }
 
 fn run_here<T>(
     app: &AppHandle,
     slot: &Slot,
     mut job: EncodeJob,
-    expect: Option<u64>,
+    before: Before,
     stop: &(dyn Fn() -> bool + Sync),
-    work: Work<T>,
+    work: impl FnOnce(&EncodeJob, &Ctx) -> Result<T, ApplyProblem>,
 ) -> Result<T, ApplyProblem> {
     let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
     let _open = jobs.start();
@@ -336,7 +359,8 @@ fn run_here<T>(
     }
     let at = Places::of(app).map_err(failed)?;
     let stop = || slot.stop.load(Ordering::SeqCst) || jobs.cancelled() || stop();
-    let emit = reporter(app, &slot.id);
+    let tell = reporter(app, &slot.id);
+    let emit = |step: Step| tell(step.within(before.bar));
     work(
         &job,
         &Ctx {
@@ -344,7 +368,7 @@ fn run_here<T>(
             work: &at.work,
             user_encoders: &at.user_encoders,
             priority: &set.priority,
-            expect,
+            expect: before.expect,
             stop: &stop,
             emit: &emit,
         },

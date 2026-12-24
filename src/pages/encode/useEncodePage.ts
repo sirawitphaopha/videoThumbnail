@@ -29,7 +29,9 @@ export type Dlg =
   /** ตั้งค่าละเอียด · preset คือแก้ชุดของฉัน ไม่ใช่ค่าของคิว */
   | { kind: "adv"; preset?: MyPreset }
   /** ห้องลองค่าจากหัวข้อคุณภาพ bind คือช่องที่ลอง */
-  | { kind: "lab"; bind: string };
+  | { kind: "lab"; bind: string }
+  /** หาเรื่องที่แปลงแล้วคุ้มในคลัง */
+  | { kind: "worth" };
 
 const NO_ITEMS: EncodeItem[] = [];
 const NO_MINE: MyPreset[] = [];

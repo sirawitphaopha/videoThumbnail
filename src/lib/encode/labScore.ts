@@ -22,7 +22,15 @@ export const SCORES: Record<ScoreKind, Law> = {
       { at: 70, word: "ดี" },
     ],
   },
-  vmaf: { name: "VMAF", digits: 1, marks: [] },
+  vmaf: {
+    name: "VMAF",
+    digits: 1,
+    marks: [
+      { at: 95, word: "ตาแทบแยกไม่ออก" },
+      { at: 90, word: "ดีมาก" },
+      { at: 80, word: "ดี" },
+    ],
+  },
   xpsnr: { name: "XPSNR", digits: 1, unit: "dB", marks: [] },
   // ทั้งช่วงที่มีความหมายอยู่ใน 0 ถึง 2 ทศนิยมตำแหน่งเดียวแล้วสองระดับได้เลขเท่ากัน
   butteraugli: {

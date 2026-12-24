@@ -3,6 +3,7 @@
    ตัวที่ไม่มีไฟล์ค่าละเอียด เช่น VP9 ProRes ได้ช่องจากตารางตัวเข้ารหัสแทน */
 import type { EncodeCodec, VideoSpec } from "../api";
 import { BINDS, MODE_NAME, resetBind } from "./advBinds";
+import { realMode, withRate } from "./aim";
 import { COLOR_CHOICES } from "./colorTags";
 import { qualityWord } from "./describe";
 import { defaultExe } from "./exeDefault";
@@ -107,6 +108,8 @@ function ownFields(codec: EncodeCodec, keysTab: FieldTab): AdvField[] {
       kind: "choice",
       group: QUALITY,
       choices: codec.rates.map((value) => ({ value, label: MODE_NAME[value] })),
+      // เลือกได้ในหัวข้อคุณภาพที่เดียว ที่นี่แค่บอกว่าใช้อยู่
+      words: [{ value: "score", label: MODE_NAME.score }],
       def: codec.rates[0] ?? "",
       what: "เลือกว่าจะล็อกคุณภาพ บิตเรต หรือขนาดไฟล์",
       tipId: "encode.adv.mode",
@@ -344,14 +347,13 @@ export function freshVideo(codec: EncodeCodec, from: VideoSpec): VideoSpec {
     ...whole(from),
     encoder: codec.id,
     exe: defaultExe(codec.id),
-    rate: {
-      ...rate,
-      mode: codec.rates.includes(rate.mode) ? rate.mode : (codec.rates[0] ?? "crf"),
+    rate: withRate(rate, {
+      mode: codec.rates.includes(realMode(rate.mode)) ? rate.mode : (codec.rates[0] ?? "crf"),
       crf: codec.crf.default,
       passes: Math.min(rate.passes, codec.passes),
       maxKbps: 0,
       bufKbps: 0,
-    },
+    }),
     bits: only(codec.bits, from.bits, 0),
     chroma: only(codec.chroma, from.chroma, plain ? "" : codec.chroma[0]!),
     params: {},

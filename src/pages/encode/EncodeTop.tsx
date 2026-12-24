@@ -4,7 +4,7 @@ import { LOW_FREE } from "../../lib/drives";
 import { fmtSize } from "../../lib/format";
 import { pickVideoFolders, pickVideos } from "./pick";
 import type { EncodePg } from "./useEncodePage";
-import { IcDrive } from "../../components/icons/encode";
+import { IcDrive, IcFound } from "../../components/icons/encode";
 
 export default function EncodeTop({ pg }: { pg: EncodePg }) {
   const { acts, broken, drive, drives, set, setDlg } = pg;
@@ -37,6 +37,17 @@ export default function EncodeTop({ pg }: { pg: EncodePg }) {
       >
         <IcFolder size={15} />
         เพิ่มโฟลเดอร์
+      </button>
+      <button
+        type="button"
+        className={"btn btn-sm " + (why ? "btn-wait" : "btn-ghost")}
+        aria-disabled={!!why || undefined}
+        title={why ?? "ไล่หนังในคลัง บอกเรื่องที่แปลงแล้วน่าจะได้ที่คืนมาก"}
+        onClick={() => !why && setDlg({ kind: "worth" })}
+        data-worth-open
+      >
+        <IcFound size={15} />
+        หาเรื่องที่คุ้ม
       </button>
       <div className="enc-dir">
         <span className="enc-dir-k enc-iconed">

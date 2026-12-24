@@ -46,9 +46,10 @@ export function useEncodeActs({ dir, forNew }: { dir: string; forNew: () => Chos
     }
   };
 
+  /** คืน false เมื่อใส่ไม่สำเร็จ */
   const add = async (files: EncodeFile[]) => {
-    if (!files.length) return;
-    await run("add", "เพิ่มไฟล์เข้าคิวไม่สำเร็จ", async () => {
+    if (!files.length) return false;
+    return run("add", "เพิ่มไฟล์เข้าคิวไม่สำเร็จ", async () => {
       const { spec, preset, presetName } = forNew(),
         ids = (await vencQueueApi.add({ files, spec, preset, presetName })) ?? [];
       if (inApp && !ids.length)

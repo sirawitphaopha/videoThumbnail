@@ -12,6 +12,7 @@ use crate::app::drives::drives_for;
 use crate::app::lock::LockExt;
 use crate::app::outfile::{drive_is_fixed, drive_letter, fmt_gb};
 use crate::vencode::args::VideoJob;
+use crate::vencode::cmds::Before;
 use crate::vencode::size::{Estimate, need_bytes};
 use crate::vencode::source::SourceInfo;
 use crate::vencode::{EncodeSet, tracks};
@@ -46,7 +47,7 @@ impl EncodeItem {
     fn room_untried(&self, source: Option<&SourceInfo>) -> u64 {
         // งานรวมหลายฉากไม่ใช่หนังของฉากแรกทั้งเรื่อง คิดจากความยาวรวมแทน
         let one = self.job.cut.is_some() || self.job.whole_film();
-        let known = source.filter(|_| one && self.job.spec.video.rate.mode != "crf");
+        let known = source.filter(|_| one && self.job.spec.video.rate.by() != "crf");
         known
             .and_then(|src| {
                 let video = VideoJob::new(&self.job, src).ok()?;
@@ -158,7 +159,16 @@ impl Queue {
         }
         let mut job = item.job.clone();
         job.out_dir = item.folder(set).into();
-        match self.host.estimate(&item.id, &job, &|| self.begin_stopped()) {
+        let stop = || self.begin_stopped();
+        if job.aims() {
+            // คาดด้วยเลขที่ค้างอยู่ไม่ได้ ไม่เกี่ยวกับคะแนนที่ตั้ง · หาแล้วจำไว้ ถึงคิวไม่ต้องหาอีก
+            return match self.aim(&item.id, &job, Before::default(), &stop) {
+                Ok(found) => Ok(found.estimate),
+                Err(why) if why.kind == "cancelled" => Err(why.into()),
+                Err(_) => Ok(None),
+            };
+        }
+        match self.host.estimate(&item.id, &job, &stop) {
             Ok(made) => {
                 self.estimated(&item.id, &item.job, &made);
                 Ok(Some(made))

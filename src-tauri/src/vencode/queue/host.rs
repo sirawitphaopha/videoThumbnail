@@ -3,10 +3,12 @@ use std::any::Any;
 use std::path::Path;
 
 use super::super::EncodeSet;
+use super::super::cmds::Before;
 use super::super::look::EncodeLook;
 use super::super::size::Estimate;
 use super::super::source::SourceInfo;
 use super::super::spec::{EncodeJob, EncodeResult};
+use super::super::target::CrfFound;
 use super::{EncodeItem, EncodeQueue, Finished};
 use crate::app::finish::ApplyProblem;
 
@@ -18,12 +20,20 @@ pub trait Host: Send + Sync + 'static {
     /// หาขอบดำ ภาพสลับเส้น และจอดำหัวท้าย
     fn look(&self, path: &str, stop: Stop) -> Result<EncodeLook, ApplyProblem>;
     fn estimate(&self, id: &str, job: &EncodeJob, stop: Stop) -> Result<Estimate, ApplyProblem>;
-    /// แปลงจนเสร็จและตรวจผ่าน · expect คือขนาดที่คาดไว้แล้ว
+    /// หา crf ที่ได้คะแนนตามที่ตั้ง
+    fn hunt(
+        &self,
+        id: &str,
+        job: &EncodeJob,
+        before: Before,
+        stop: Stop,
+    ) -> Result<CrfFound, ApplyProblem>;
+    /// แปลงจนเสร็จและตรวจผ่าน
     fn encode(
         &self,
         id: &str,
         job: &EncodeJob,
-        expect: Option<u64>,
+        before: Before,
         stop: Stop,
     ) -> Result<EncodeResult, ApplyProblem>;
     /// ที่ว่างของไดรฟ์ที่โฟลเดอร์นี้อยู่ โฟลเดอร์ยังไม่มีก็ได้

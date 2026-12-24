@@ -17,6 +17,7 @@ import PictureDialog from "./picture/PictureDialog";
 import SaveAsk from "./SaveAsk";
 import { soundTrack } from "./soundTrack";
 import type { EncodePg, SoundAsk } from "./useEncodePage";
+import WorthDialog from "./worth/WorthDialog";
 import { IcOut, IcPower, IcWarn } from "../../components/icons/encode";
 import { titled } from "./marks";
 
@@ -41,6 +42,7 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
       {dlg?.kind === "picture" && <PictureDialog pg={pg} />}
       {dlg?.kind === "adv" && <AdvDialog pg={pg} mine={dlg.preset ?? null} />}
       {dlg?.kind === "lab" && <QualityLab pg={pg} bind={dlg.bind} onClose={close} />}
+      {dlg?.kind === "worth" && <WorthDialog pg={pg} onClose={close} />}
       {dlg?.kind === "shutdown" && (
         <Dialog
           open

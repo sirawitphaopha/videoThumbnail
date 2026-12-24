@@ -242,6 +242,8 @@ macro_rules! handlers {
             vencode::cmds::venc_stop,
             vencode::cmds::venc_look,
             vencode::cmds::venc_preview,
+            vencode::target::cmds::venc_find_crf,
+            vencode::worth::cmds::venc_worth,
             vencode::advanced::venc_command_parts,
             vencode::advanced::venc_parse,
             vencode::advanced::venc_embedded,

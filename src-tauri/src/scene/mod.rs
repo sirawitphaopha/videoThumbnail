@@ -30,6 +30,7 @@ mod tags;
 mod wave;
 
 pub use cmds::{followed, start};
+pub(crate) use films::Sides;
 pub use join::coded;
 pub use order::{SceneJob, clip_made};
 

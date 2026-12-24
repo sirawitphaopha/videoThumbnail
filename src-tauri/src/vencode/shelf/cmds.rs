@@ -1,5 +1,6 @@
 //! คำสั่งของชั้นไฟล์ที่แปลง (BUGS ข้อ 1105) · รายการเปลี่ยนส่งเหตุการณ์ venc-shelf หน้าจอเรียก venc_shelf ใหม่เอง
 //! ทุกคำสั่งทำในเธรดของงาน ล้มแล้วได้ QueueProblem แบบเดียวกับคำสั่งของคิว · เรื่องที่ทำไม่ได้เรื่องเดียวไม่ทำให้ทั้งคำสั่งล้ม
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,7 +14,7 @@ use super::act::{self, Bin, Done, Refused};
 use super::covers::{self, Album, Alive, Covers, Stock, Wanted, World};
 use super::films::Films;
 use super::list::{self, Around};
-use super::presence::{Presence, RealDisk};
+use super::presence::{Away, Presence, RealDisk};
 use super::{EncodedItem, EncodedMore, changes, key};
 use crate::app::actlog;
 use crate::app::javmeta::home_cmd::moving;
@@ -79,6 +80,11 @@ pub fn keep_covers(app: &AppHandle, paths: &[&str]) {
     if let Err(why) = kept {
         actlog::note("เก็บปกขนาดเต็มของเรื่องที่เพิ่งแปลงไม่ได้", &why);
     }
+}
+
+/// ไฟล์พวกนี้ยังอยู่ไหม ตอบภายในครึ่งวินาที ไดรฟ์ที่ช้ากว่านั้นใช้คำตอบครั้งก่อน (worth/ หาเรื่องที่คุ้ม)
+pub fn seen(app: &AppHandle, paths: HashSet<PathBuf>) -> Result<HashMap<PathBuf, Away>, String> {
+    Ok(Shelf::of(app)?.presence.look(paths, GLANCE))
 }
 
 /// ไฟล์ที่เปลี่ยนชื่อหรือย้ายจากในโปรแกรม รายการที่แปลงตามไป · คู่ละ (ที่เดิม ที่ใหม่) ตามลำดับที่ทำ

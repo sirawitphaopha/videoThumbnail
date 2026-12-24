@@ -2,6 +2,7 @@
    เรื่องควรรู้กับตัวกรองภาพมาจากกล่อง ⓘ ชุดตั้งต้นกับเครื่องเล่นมาจากข้อมูลที่โปรแกรมใช้จริง แก้ที่เดียวเปลี่ยนทั้งสองที่ */
 import type { EncodePreset, VideoEncodeSpec } from "../api";
 import { TIP_FILES, type TipEntry } from "../tips";
+import { aimText } from "./aim";
 import { ruleText } from "./describe";
 import type { GpuParam, GpuParams, GpuTool } from "./data";
 import type { DeviceCodec, EncodeDevice } from "./fields";
@@ -40,11 +41,11 @@ export const BASICS: GuideBook = {
   intro: "คำอธิบายจากปุ่ม ⓘ ในหน้า encode และชั้นไฟล์ที่แปลง รวมไว้ที่เดียว",
   parts: [
     partOf("เลือกให้ตรงงาน", e("preset", "container", "tracks", "langs")),
-    partOf("คุณภาพกับขนาดไฟล์", e("quality", "crf", "bitrate", "target")),
+    partOf("คุณภาพกับขนาดไฟล์", e("quality", "crf", "score", "bitrate", "target")),
     partOf("ลองค่าและคะแนนภาพ", e("lab.room", "lab.kinds")),
     partOf("ภาพ", e("bits", "hdr", "size")),
     partOf("เสียงที่แปลง", e("codec.eac3", "codec.pcm")),
-    partOf("คิว", e("know", "jobs", "priority", "after")),
+    partOf("คิว", e("worth", "know", "jobs", "priority", "after")),
     partOf("ตัวเข้ารหัสต้นฉบับ", e("exe.list", "exe.pick")),
     partOf("ชั้นไฟล์ที่แปลง", e("shelf.saved", "shelf.kbps", "shelf.covers")),
     ...(ADVANCED.length ? [partOf("หน้าตั้งค่าละเอียด", ADVANCED)] : []),
@@ -85,6 +86,7 @@ function presetFacts({ container, video, audio, picture }: VideoEncodeSpec): [st
       bitrate: `${rate.kbps.toLocaleString("en-US")} kbps`,
       size: `ไฟล์ไม่เกิน ${rate.sizeMb} MB`,
       lossless: "lossless",
+      score: rate.score ? `ตั้งคะแนน ${aimText(rate.score)}` : "",
       fixed: "",
     }[rate.mode];
   return [

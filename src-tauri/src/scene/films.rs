@@ -36,14 +36,14 @@ pub struct Home<'a> {
 }
 
 /// เรื่องไหนอยู่คลังไหน กฎเดียวกับ src/lib/adultScope.ts
-struct Sides {
+pub struct Sides {
     /// โฟลเดอร์ที่ลึกกว่ามาก่อน โฟลเดอร์ที่ตั้งไว้ทั้งสองคลังเป็นของคลังผู้ใหญ่
     roots: Vec<(String, bool)>,
     labels: BTreeMap<String, String>,
 }
 
 impl Sides {
-    fn of(set: &Settings) -> Self {
+    pub fn of(set: &Settings) -> Self {
         let clean = |folder: &String| key(folder).trim_end_matches('\\').to_string();
         let normal = set.folders.iter().map(|f| (clean(f), false));
         let adult = set.adult_folders.iter().map(|f| (clean(f), true));
@@ -62,7 +62,8 @@ impl Sides {
         found.map(|(_, adult)| *adult)
     }
 
-    fn movie(&self, m: &Movie) -> bool {
+    /// อยู่คลังผู้ใหญ่ไหม
+    pub fn movie(&self, m: &Movie) -> bool {
         match self.labels.get(&m.id).map(String::as_str) {
             Some("adult") => return true,
             Some("regular") => return false,

@@ -1,6 +1,7 @@
 //! คิวของหน้า encode (BUGS ข้อ 1069 · รายงานข้อ 18.2.7 ถึง 18.2.9 18.7.4) · คิวตัวเดียวอยู่ฝั่งนี้ หน้าจอแค่แสดงกับสั่ง เปลี่ยนหน้างานไม่หยุด
 //! store.rs ตัวคิวกับทางแก้ทุกทาง file.rs ไฟล์ encode-queue.json · intake.rs รับไฟล์กับอ่านเบื้องหลัง sources.rs ผลอ่านที่จำไว้
 //! looks.rs หาขอบดำกับภาพสลับเส้นเบื้องหลัง · edit.rs คำสั่งแก้รายการ langs.rs กฎภาษา · start.rs ตรวจก่อนเริ่ม space.rs ที่ว่าง run.rs เดินคิว notice.rs ข้อความแจ้งเตือน
+//! aim.rs หา crf ของเรื่องที่ตั้งคะแนนไว้ เป็นขั้นแรกก่อนแปลง (แผน encode ชั้น 4.3)
 //! trash.rs ส่งต้นฉบับลงถังขยะ · host.rs ของนอกคิวที่คิวต้องใช้ ของจริงอยู่ real.rs เทสใส่ของปลอม · cmds.rs คำสั่งของหน้าจอ
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -9,8 +10,10 @@ use super::look::EncodeLook;
 use super::power::After;
 use super::size::Estimate;
 use super::spec::{EncodeJob, EncodeResult};
+use super::target::CrfFound;
 use crate::app::finish::ApplyProblem;
 
+mod aim;
 pub mod cmds;
 mod edit;
 mod file;
@@ -42,7 +45,7 @@ pub enum EncodeState {
     Stop,
 }
 
-/// เหตุที่ทำไม่ได้ให้คนอ่าน · kind busy empty folder settings space cancelled trash preset broken other และทุกชนิดของ ApplyProblem
+/// เหตุที่ทำไม่ได้ให้คนอ่าน · kind busy empty folder settings space cancelled trash preset broken score other และทุกชนิดของ ApplyProblem
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct QueueProblem {
@@ -101,6 +104,8 @@ pub struct EncodeItem {
     pub result: Option<EncodeResult>,
     /// ล้างเมื่อค่าเปลี่ยน
     pub estimate: Option<Estimate>,
+    /// ผลหา crf ที่ยังตรงกับค่าตอนนี้ ล้างพร้อม estimate
+    pub found: Option<CrfFound>,
     /// ส่งต้นฉบับลงถังขยะแล้ว
     pub trashed: bool,
     /// มิลลิวินาทีนับจาก 1970
@@ -139,6 +144,9 @@ pub struct Finished {
 mod engine_tests;
 #[cfg(test)]
 mod flow_tests;
+#[cfg(test)]
+#[path = "paper_tests.rs"]
+mod paper;
 #[cfg(test)]
 #[path = "testkit_tests.rs"]
 pub(super) mod testkit;

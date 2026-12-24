@@ -14,12 +14,14 @@
 //   shelfList() ไฟล์ที่แปลงทั้งสองหน้า · shelfLoad(shelfMany(1000)) วางพันรายการ · shelfLoad(shelfKinds()) กลับไปครบทุกแบบ (sim-shelf.mjs) · shelfBroken = "เหตุผล" อ่าน encodes.json ไม่ได้
 //   ตัวเข้ารหัสต้นฉบับ exes: ["x265mod"] ที่เพิ่มไว้ก่อนเปิด · exeFiles.x265mod.path ให้กล่องเลือกไฟล์ · exeGone("x265mod") exeSwap exeBack ไฟล์หาย เปลี่ยนรุ่น กลับมา · exeHold = true ค้างขั้นที่ลองอยู่ (sim-exe.mjs)
 //   ห้องลองค่า ใส่ lab: true ตอนเปิด ไม่ใส่คือไม่มีคำสั่ง lab_* cmp_* · วิธีสั่งอยู่ต้นไฟล์ ../check-lab/sim-lab.mjs · ถ่ายภาพเร็วใส่ --lab
+//   ตั้งคะแนนให้หา crf กับหาเรื่องที่คุ้ม ใส่ aim: true ตอนเปิด ไม่ใส่คือไม่มีคำสั่งชั้นนั้น · วิธีสั่งอยู่ต้นไฟล์ sim-aim.mjs กับ sim-worth.mjs · ถ่ายภาพเร็วใส่ --aim
 //   โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม คิว ชุดของฉัน และค่าตั้งยังอยู่ · เรื่องที่ค้าง work กลับเป็น wait
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { still } from "../lib/still.mjs";
 import { GPUS, advHost, simAdv } from "./sim-adv.mjs";
+import { AIM_DEFAULTS, aimParts } from "./sim-aim.mjs";
 import { simCheck } from "./sim-check.mjs";
 import { simDraw } from "./sim-draw.mjs";
 import { EXES } from "./exe-files.mjs";
@@ -158,6 +160,7 @@ const DEFAULTS = {
   scoreMs: 200,
   scoreHold: false,
   scoreFail: null,
+  ...AIM_DEFAULTS,
   tick: 30,
   steps: 25,
   hold: null,
@@ -232,6 +235,7 @@ export async function encodeSim(page, options = {}) {
     simExe,
     // ปิดไว้เป็นค่าตั้งต้น ตัวตรวจอื่นได้ Rust จำลองชุดเดิมทุกคำสั่ง
     ...(cfg.lab ? [simLabCompare, simScore, simLab] : []),
+    ...aimParts(cfg),
   ]
     .map(String)
     .join(",\n");
@@ -297,6 +301,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       tone,
       exes,
       lab: process.argv.includes("--lab"),
+      aim: process.argv.includes("--aim"),
     });
   if (section) await enterSettings(page, section);
   if (many)

@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub use super::picture::{Borders, Burn, PictureSpec};
+use super::target::AimedCrf;
+use crate::compare::score::ScoreKind;
 use crate::scene::SceneJob;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -86,10 +88,13 @@ impl Default for VideoSpec {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Rate {
-    /// crf ล็อกคุณภาพ · bitrate · size ตั้งขนาดไฟล์ปลายทาง · lossless · fixed ชนิดที่ขนาดมากับ profile เช่น ProRes
+    /// crf ล็อกคุณภาพ · score ตั้งคะแนนแล้วหา crf ให้ · bitrate · size ตั้งขนาดไฟล์ปลายทาง · lossless · fixed ชนิดที่ขนาดมากับ profile เช่น ProRes
     pub mode: String,
-    /// crf ของซีพียู · cq หรือ qp ของการ์ดจอ
+    /// crf ของซีพียู · cq หรือ qp ของการ์ดจอ · โหมด score คือเลขที่หาได้ครั้งล่าสุด
     pub crf: f64,
+    /// คะแนนที่ตั้ง ใช้เฉพาะโหมด score
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score: Option<ScoreAim>,
     pub kbps: u32,
     /// 1 ถึง 3 ใช้กับ bitrate และ size
     pub passes: u8,
@@ -105,11 +110,45 @@ impl Default for Rate {
         Self {
             mode: "crf".into(),
             crf: 20.0,
+            score: None,
             kbps: 0,
             passes: 2,
             size_mb: 0.0,
             max_kbps: 0,
             buf_kbps: 0,
+        }
+    }
+}
+
+impl Rate {
+    /// วิธีที่ตัวเข้ารหัสได้รับ · ตั้งคะแนนคือ crf ที่โปรแกรมหาให้ ตัวสร้างคำสั่งจึงไม่ต้องรู้จักอีกวิธี
+    pub fn by(&self) -> &str {
+        if self.mode == "score" {
+            "crf"
+        } else {
+            &self.mode
+        }
+    }
+
+    /// คะแนนที่ต้องหา crf ให้ · ไม่ได้ใช้วิธีนี้คือ None แม้เคยตั้งไว้
+    pub fn aim(&self) -> Option<ScoreAim> {
+        self.score.filter(|_| self.mode == "score")
+    }
+}
+
+/// คะแนนที่อยากได้ (แผน encode ชั้น 4.3)
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ScoreAim {
+    pub kind: ScoreKind,
+    pub value: f64,
+}
+
+impl Default for ScoreAim {
+    fn default() -> Self {
+        Self {
+            kind: ScoreKind::Ssimulacra2,
+            value: 85.0,
         }
     }
 }
@@ -192,6 +231,21 @@ pub struct EncodeJob {
 }
 
 impl EncodeJob {
+    /// ตั้งคะแนนไว้ ต้องหา crf ก่อนแปลงหรือคาดขนาด
+    pub fn aims(&self) -> bool {
+        self.spec.video.rate.mode == "score"
+    }
+
+    /// งานเดิมด้วยค่าเดิม ผลที่ลองไว้ยังใช้ได้ · ชื่อกับโฟลเดอร์ปลายทางไม่เกี่ยวกับภาพ
+    pub fn same_work(&self, other: &Self) -> bool {
+        let named = Self {
+            name: other.name.clone(),
+            out_dir: other.out_dir.clone(),
+            ..self.clone()
+        };
+        named == *other
+    }
+
     /// แปลงหนังทั้งเรื่อง ไม่ใช่แค่ช่วงหนึ่งหรือหลายฉากรวมกัน · ไม่ใช่แล้วไฟล์ใหม่แทนต้นฉบับไม่ได้
     pub fn whole_film(&self) -> bool {
         self.cut.is_none() && self.scene.is_none()
@@ -234,6 +288,9 @@ pub struct EncodeResult {
     pub encoder: String,
     /// ข้อความภาษาไทยที่ควรบอกผู้ใช้ เช่น ใหญ่กว่าเดิม
     pub notes: Vec<String>,
+    /// crf ที่หาให้กับคะแนนของฉากที่ลอง ไม่ใช่คะแนนที่วัดทั้งไฟล์ · ไม่ได้ตั้งคะแนนคือ None
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub found: Option<AimedCrf>,
 }
 
 /// ค่าที่ใช้ด้วยกันไม่ได้ หรือควรเตือนก่อนเริ่ม · field ชี้ช่องบนหน้าจอ เช่น container video.bits rate.crf

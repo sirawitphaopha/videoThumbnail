@@ -16,7 +16,7 @@ mod home;
 pub(crate) mod reference;
 mod run;
 mod scenes;
-mod trial;
+pub(crate) mod trial;
 mod vary;
 
 pub(crate) use home::{TrialFile, trials};

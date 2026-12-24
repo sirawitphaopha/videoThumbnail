@@ -11,6 +11,7 @@ use serde::Serialize;
 use super::history::{Encoded, Score};
 use super::parse::embedded;
 use super::spec::{Borders, Burn, EncodeSpec, TrackPick, Zone};
+use super::target::AimedCrf;
 
 mod act;
 pub mod changes;
@@ -23,7 +24,7 @@ mod line;
 mod list;
 pub mod presence;
 
-pub use cmds::{changed, edited, followed, keep_covers, start};
+pub use cmds::{changed, edited, followed, keep_covers, seen, start};
 pub use for_library::for_library;
 
 use changes::Change;
@@ -91,7 +92,10 @@ pub struct EncodedMore {
     pub before: Facts,
     pub after: Facts,
     pub notes: Vec<String>,
+    /// วัดทั้งไฟล์ทีหลัง
     pub score: Option<Score>,
+    /// crf ที่หาให้ตอนแปลง คะแนนเป็นของฉากที่ลอง
+    pub found: Option<AimedCrf>,
 }
 
 impl EncodedMore {
@@ -114,6 +118,7 @@ impl EncodedMore {
             commands: e.result.commands,
             encoder: e.result.encoder,
             notes: e.result.notes,
+            found: e.result.found,
             score: e.score,
         }
     }

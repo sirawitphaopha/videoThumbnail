@@ -13,8 +13,9 @@ use super::problems_picture::check_picture;
 use super::problems_tracks::{check_extras, check_size, check_tracks};
 use super::problems_zones::check_zones;
 use super::source::SourceInfo;
-use super::spec::{EncodeJob, Problem};
-use super::tracks;
+use super::spec::{EncodeJob, Problem, Rate};
+use super::{target, tracks};
+use crate::scene::SceneJob;
 
 /// รายการที่สะสมระหว่างไล่
 #[derive(Default)]
@@ -55,6 +56,7 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
         check_copy(&mut f, job);
     } else {
         check_rate(&mut f, job, codec);
+        check_aim(&mut f, job, src);
         check_params(&mut f, job, codec);
     }
     let video = VideoJob::new(job, src);
@@ -188,7 +190,7 @@ fn check_copy(f: &mut Found, job: &EncodeJob) {
 
 fn check_rate(f: &mut Found, job: &EncodeJob, codec: &Codec) {
     let r = &job.spec.video.rate;
-    if !codec.takes(&r.mode) {
+    if !codec.takes(r.by()) {
         let why = match codec.rates {
             ["fixed"] => "ขนาดไฟล์มากับ profile ตั้งคุณภาพแยกไม่ได้",
             ["lossless"] => "เป็นแบบไม่เสียคุณภาพอย่างเดียว ตั้งคุณภาพไม่ได้",
@@ -211,7 +213,7 @@ fn check_rate(f: &mut Found, job: &EncodeJob, codec: &Codec) {
         _ => {}
     }
     if r.max_kbps > 0 && !matches!(r.mode.as_str(), "lossless" | "fixed") {
-        if !codec.caps.contains(&r.mode.as_str()) {
+        if !codec.caps.contains(&r.by()) {
             f.block(
                 "video.rate.maxKbps",
                 format!("{} ตั้งเพดานบิตเรตกับวิธีคุมคุณภาพนี้ไม่ได้", codec.label),
@@ -225,6 +227,27 @@ fn check_rate(f: &mut Found, job: &EncodeJob, codec: &Codec) {
             "video.rate.passes",
             format!("{} ทำได้สูงสุด {} รอบ จะทำเท่านี้", codec.label, codec.passes),
         );
+    }
+}
+
+/// คะแนนที่ตั้ง (แผน encode ชั้น 4.3)
+fn check_aim(f: &mut Found, job: &EncodeJob, src: &SourceInfo) {
+    let Rate { mode, score, .. } = &job.spec.video.rate;
+    if mode != "score" {
+        return;
+    }
+    if matches!(job.scene, Some(SceneJob::Join(_))) {
+        f.block(
+            "video.rate.mode",
+            "รวมหลายฉากเป็นไฟล์เดียวยังตั้งคะแนนไม่ได้ แต่ละฉากต้องใช้ค่าคุณภาพไม่เท่ากัน เลือกล็อกคุณภาพแทน",
+        );
+    }
+    let Some(aim) = score else {
+        return f.block("video.rate.score", "ยังไม่ได้ตั้งคะแนนที่อยากได้");
+    };
+    let hdr = src.video.is_hdr() && job.spec.video.hdr != "sdr";
+    if let Some(why) = target::refuses(aim.kind, aim.value, hdr) {
+        f.block("video.rate.score", why);
     }
 }
 

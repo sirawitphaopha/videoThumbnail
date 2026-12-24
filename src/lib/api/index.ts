@@ -26,6 +26,7 @@ export * from "./tips";
 export * from "./vencode";
 export * from "./compare";
 export * from "./lab";
+export * from "./aim";
 export * from "./scene";
 
 export const api = {

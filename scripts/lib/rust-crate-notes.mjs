@@ -381,6 +381,13 @@ export const CRATE_NOTES = { ...APP, ...MEDIA, ...BASE };
 // scripts/third-party.mjs ใส่ท้ายรายชื่อใน THIRD-PARTY-Rust.txt ไม่มีดาว ไม่แนบข้อความสัญญาเพราะไม่ได้รวมโค้ดในโปรแกรม
 export const INSPIRED_CRATES = [
   {
+    name: "ab-av1",
+    version: "0.12.0",
+    license: "MIT",
+    repo: "https://github.com/alexheretic/ab-av1",
+    note: "ตั้งคะแนนภาพที่อยากได้แล้วโปรแกรมลองฉากสั้นหลายจุดหา crf ให้ ทำตามวิธีนี้",
+  },
+  {
     name: "ebur128",
     version: "0.1.11",
     license: "MIT",

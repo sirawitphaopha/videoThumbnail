@@ -13,11 +13,12 @@ use crate::app::finish::ApplyProblem;
 use crate::app::jobs::Jobs;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
-use crate::vencode::cmds::{look_queued, run_queued, settings};
+use crate::vencode::cmds::{Before, look_queued, run_queued, settings};
 use crate::vencode::look::EncodeLook;
 use crate::vencode::size::{self, Estimate};
 use crate::vencode::source::{self, SourceInfo};
 use crate::vencode::spec::{EncodeJob, EncodeResult};
+use crate::vencode::target::{CrfFound, cmds::hunt_aloud};
 use crate::vencode::{EncodeSet, power, run, shelf};
 
 pub struct Real(pub AppHandle);
@@ -50,16 +51,27 @@ impl Host for Real {
         look_queued(&self.0, path, stop)
     }
     fn estimate(&self, id: &str, job: &EncodeJob, stop: Stop) -> Result<Estimate, ApplyProblem> {
-        run_queued(&self.0, id, job, None, stop, size::estimate)
+        run_queued(&self.0, id, job, Before::default(), stop, size::estimate)
+    }
+    fn hunt(
+        &self,
+        id: &str,
+        job: &EncodeJob,
+        before: Before,
+        stop: Stop,
+    ) -> Result<CrfFound, ApplyProblem> {
+        run_queued(&self.0, id, job, before, stop, |job, cx| {
+            hunt_aloud(&self.0, id, job, cx)
+        })
     }
     fn encode(
         &self,
         id: &str,
         job: &EncodeJob,
-        expect: Option<u64>,
+        before: Before,
         stop: Stop,
     ) -> Result<EncodeResult, ApplyProblem> {
-        let mut made = run_queued(&self.0, id, job, expect, stop, run::encode)?;
+        let mut made = run_queued(&self.0, id, job, before, stop, run::encode)?;
         if let Err(why) = crate::scene::clip_made(&self.0, job, &made) {
             made.notes.push(why);
         }

@@ -162,7 +162,7 @@ impl Fill {
         if let Some(ms) = asked.buf_ms {
             self.leave(&ms.shown, "บัฟเฟอร์บอกเป็นมิลลิวินาที ต้องมีบิตเรตด้วยถึงคิดขนาดได้");
         }
-        let fits = codec.caps.contains(&self.spec.video.rate.mode.as_str());
+        let fits = codec.caps.contains(&self.spec.video.rate.by());
         let why = format!("{} ตั้งเพดานบิตเรตกับวิธีคุมคุณภาพนี้ไม่ได้", codec.label);
         for (ask, bind, option) in [
             (asked.max, "rate.maxKbps", "maxrate"),

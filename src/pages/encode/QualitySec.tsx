@@ -4,6 +4,8 @@ import InfoTip from "../../components/InfoTip";
 import { IbProps, IbStop, IbTools, IcBitrate } from "../../components/icons";
 import { Range } from "../../components/ui";
 import type { EncodeCodec, EncodeRate } from "../../lib/api";
+import { withRate } from "../../lib/encode/aim";
+import { useFinding } from "../../lib/encode/aimFind";
 import { codecIn, longText, qualityWord } from "../../lib/encode/describe";
 import { estimateOf, stopEstimates, tryEstimates, useEstimates } from "../../lib/encode/estimates";
 import { useEncodeStep } from "../../lib/encode/queue";
@@ -13,6 +15,8 @@ import { QualityLabLink } from "./lab/QualityLab";
 import NumBox from "./NumBox";
 import { problemOf } from "./problem";
 import { savedText } from "./RowStatus";
+import RateWay from "./score/RateWay";
+import ScoreSec from "./score/ScoreSec";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
 import { IcDrive, IcGauge } from "../../components/icons/encode";
@@ -23,7 +27,7 @@ export default function QualitySec({ pg }: { pg: EncodePg }) {
     codec = codecIn(table, video.encoder),
     { rate } = video;
   const set = (patch: Partial<EncodeRate>) =>
-    setSpec((s) => ({ ...s, video: { ...s.video, rate: { ...s.video.rate, ...patch } } }));
+    setSpec((s) => ({ ...s, video: { ...s.video, rate: withRate(s.video.rate, patch) } }));
   return (
     <Sec
       icon={<IcGauge size={15} />}
@@ -45,6 +49,8 @@ export default function QualitySec({ pg }: { pg: EncodePg }) {
       data-enc-quality=""
       data-mode={rate.mode}
     >
+      <RateWay codec={codec} rate={rate} set={set} />
+      {rate.mode === "score" && <ScoreSec pg={pg} codec={codec} set={set} />}
       {rate.mode === "crf" && <Crf codec={codec} value={rate.crf} onChange={(crf) => set({ crf })} />}
       {rate.mode === "bitrate" && (
         <div className="enc-qrow">
@@ -87,7 +93,8 @@ export default function QualitySec({ pg }: { pg: EncodePg }) {
         <p className="enc-note">ขนาดไฟล์มากับชนิดของ {codec?.label ?? "ตัวเข้ารหัส"} จึงไม่มีค่าคุณภาพให้ปรับ</p>
       )}
       <QualityLabLink pg={pg} onOpen={(bind) => pg.setDlg({ kind: "lab", bind })} />
-      <Estimate pg={pg} />
+      {/* ตั้งคะแนนให้เรื่องเดียว ลองหา crf บอกขนาดให้แล้ว */}
+      {(rate.mode !== "score" || target.items.length > 1) && <Estimate pg={pg} />}
     </Sec>
   );
 }
@@ -145,7 +152,9 @@ function Crf({
 function Estimate({ pg }: { pg: EncodePg }) {
   const { target, acts, set } = pg,
     { trying, got } = useEstimates(),
-    step = useEncodeStep(trying?.now ?? null);
+    step = useEncodeStep(trying?.now ?? null),
+    finding = useFinding(),
+    aiming = target.chosen.spec.video.rate.mode === "score";
   const able = target.items.filter((x) => x.source && !x.bad && x.state !== "work" && x.state !== "done"),
     known = able.map((x) => ({ x, est: estimateOf(x, got) })).filter((k) => k.est),
     one = target.kind === "one" ? known[0] : undefined;
@@ -153,7 +162,9 @@ function Estimate({ pg }: { pg: EncodePg }) {
     ? target.items.length
       ? "เรื่องที่เลือกยังลองไม่ได้ในตอนนี้"
       : "เพิ่มไฟล์เข้าคิวก่อน จึงลองคาดขนาดได้"
-    : null;
+    : finding
+      ? "กำลังลองหา crf อยู่ รอให้เสร็จหรือหยุดก่อน"
+      : null;
   const go = async () => {
     if (why) return;
     const left = able.filter((x) => !estimateOf(x, got)),
@@ -184,7 +195,12 @@ function Estimate({ pg }: { pg: EncodePg }) {
           type="button"
           className={"btn btn-sm " + (why ? "btn-wait" : "btn-ghost")}
           aria-disabled={!!why || undefined}
-          title={why ?? "ลองเข้ารหัสจริงสี่ช่วงสั้น ๆ แล้วคูณขยาย ใช้เวลาไม่กี่วินาทีต่อเรื่อง"}
+          title={
+            why ??
+            (aiming
+              ? "หา crf ของแต่ละเรื่องให้ถึงคะแนนที่ตั้งก่อน แล้วจึงบอกขนาด ใช้เวลานานกว่าแบบตั้ง crf"
+              : "ลองเข้ารหัสจริงสี่ช่วงสั้น ๆ แล้วคูณขยาย ใช้เวลาไม่กี่วินาทีต่อเรื่อง")
+          }
           onClick={() => void go()}
           data-enc-est
         >

@@ -19,8 +19,9 @@ function edited(it: EncodeItem, e: EncodeEdit): EncodeItem {
     },
     preset: e.preset ?? it.preset,
     presetName: e.presetName ?? it.presetName,
-    // ขนาดที่คาดไว้เป็นของค่าเดิม ขึ้นต่อแล้วจะเป็นตัวเลขที่ผิด
+    // ขนาดที่คาดกับ crf ที่หาไว้เป็นของค่าเดิม ขึ้นต่อแล้วจะเป็นตัวเลขที่ผิด
     estimate: null,
+    found: null,
   };
 }
 

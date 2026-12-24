@@ -65,7 +65,7 @@ impl Change {
         auto_tracks(item);
         let picture = self.crop.is_some() || self.burn.is_some() || self.zones.is_some();
         if self.spec.is_some() || self.tracks.is_some() || picture {
-            item.estimate = None;
+            item.forget_tries();
         }
         if item.state == EncodeState::Done {
             item.back_to_wait();
@@ -74,6 +74,12 @@ impl Change {
 }
 
 impl EncodeItem {
+    /// ผลที่ลองด้วยค่าเดิมใช้ไม่ได้แล้ว
+    fn forget_tries(&mut self) {
+        self.estimate = None;
+        self.found = None;
+    }
+
     fn back_to_wait(&mut self) {
         self.state = EncodeState::Wait;
         self.problem = None;
@@ -156,7 +162,7 @@ impl Queue {
                 if keep_langs(item, audio, subs) {
                     kept.push(item.title.clone());
                 }
-                item.estimate = None;
+                item.forget_tries();
                 if item.state == EncodeState::Done {
                     item.back_to_wait();
                 }
@@ -193,6 +199,8 @@ impl Queue {
             for item in reusable(items, ids)? {
                 item.back_to_wait();
                 item.bad = None;
+                // สั่งลองใหม่ทั้งที่ค่าเดิม คือให้หาใหม่จริง ไม่ใช่ตอบว่าทำไม่ได้ซ้ำ
+                item.found = item.found.take().filter(|found| found.crf.is_some());
             }
             Ok(())
         })?;
@@ -213,24 +221,19 @@ impl Queue {
 
     /// จำขนาดที่คาดไว้กับเรื่องนั้น · ระหว่างที่ลองผู้ใช้เปลี่ยนค่าไปแล้ว ผลใช้ไม่ได้ ทิ้ง
     pub fn estimated(&self, id: &str, tried: &EncodeJob, made: &Estimate) {
-        let same = |job: &EncodeJob| {
-            job.src == tried.src
-                && job.spec == tried.spec
-                && job.tracks == tried.tracks
-                && job.cut == tried.cut
-                && job.scene == tried.scene
-                && job.crop == tried.crop
-                && job.burn == tried.burn
-                && job.zones == tried.zones
-        };
-        let known = self.look(|g| g.items.iter().any(|i| i.id == id && same(&i.job)));
-        if known != Ok(true) {
+        self.tried(id, tried, |item| item.estimate = Some(made.clone()));
+    }
+
+    /// จดผลที่ลองลงเรื่องนั้น ถ้าค่าของเรื่องยังเป็นชุดที่ลอง
+    pub(super) fn tried(&self, id: &str, job: &EncodeJob, note: impl FnOnce(&mut EncodeItem)) {
+        let ours = |i: &EncodeItem| i.id == id && i.job.same_work(job);
+        if self.look(|g| g.items.iter().any(ours)) != Ok(true) {
             return;
         }
-        // ล็อกเป็นพิษแล้วคำสั่งถัดไปของผู้ใช้บอกเอง ผลที่คาดยังส่งกลับหน้าจอตามปกติ
+        // ล็อกเป็นพิษแล้วคำสั่งถัดไปของผู้ใช้บอกเอง ผลที่ลองยังส่งกลับหน้าจอตามปกติ
         let _ = self.record(|g| {
-            if let Some(item) = g.item(id).filter(|i| same(&i.job)) {
-                item.estimate = Some(made.clone());
+            if let Some(item) = g.items.iter_mut().find(|i| ours(i)) {
+                note(item);
             }
         });
     }

@@ -60,7 +60,7 @@ impl Fill {
         v.rate.crf = codec.crf.default;
         (v.rate.max_kbps, v.rate.buf_kbps) = (0, 0);
         v.rate.passes = v.rate.passes.min(codec.passes);
-        if !codec.takes(&v.rate.mode) {
+        if !codec.takes(v.rate.by()) {
             v.rate.mode = codec.rates.first().copied().unwrap_or("crf").into();
         }
         if !codec.bits.contains(&v.bits) {

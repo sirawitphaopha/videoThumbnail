@@ -1,0 +1,191 @@
+/* ตั้งคะแนนให้โปรแกรมหา crf ในหัวข้อคุณภาพ แถวคิว และรายละเอียดไฟล์ที่แปลง (แผน encode ชั้น 4.3) */
+.enc-ways {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.aim-set {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.aim-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--accent-ink);
+}
+.aim-word > svg,
+.aim-say > svg,
+.aim-fact svg,
+.aim-head svg,
+.aim-rounds svg,
+.aim-made > svg {
+  flex: none;
+}
+
+/* ปุ่มลองหา ผลสั้นอยู่ข้างปุ่ม ผลที่มีหลายบรรทัดลงบรรทัดใหม่เต็มความกว้าง */
+.aim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 8px;
+}
+.aim > .btn {
+  flex: none;
+}
+.aim > .aim-say,
+.aim-out {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.aim-out:is([data-state="work"], [data-state="done"], [data-state="cannot"], [data-state="stop"]) {
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--win2);
+}
+.aim-say {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: start;
+  color: var(--txt3);
+}
+.aim-say > svg {
+  margin-top: 3px;
+}
+.aim-say.bad {
+  color: var(--bad-ink);
+}
+.aim-say.warn {
+  margin: 4px 0 2px;
+  color: var(--warn-ink);
+}
+.aim-now {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+
+/* ผลเมื่อเสร็จ */
+.aim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.aim-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--ok-ink);
+}
+.aim-fact {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.aim-fact > :is(b, span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.aim-fact > b {
+  color: var(--txt);
+}
+.aim-fact > small {
+  font-size: 12px;
+  color: var(--txt3);
+}
+
+/* แถวละรอบ คอลัมน์ตรงกันทุกแถว */
+.aim-rounds {
+  margin: 2px 0 1px;
+  padding: 4px 0;
+  border-block: 1px solid var(--line);
+  list-style: none;
+  display: grid;
+  grid-template-columns: auto auto auto 1fr auto;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.aim-rounds > li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 23px;
+  padding: 0 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.aim-rounds > li.on {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.aim-rounds b {
+  color: var(--txt);
+}
+.aim-rounds > .ok > svg {
+  color: var(--ok-ink);
+}
+.aim-rounds > .low > svg {
+  color: var(--warn-ink);
+}
+.aim-rounds small {
+  text-align: end;
+  font-size: 12px;
+  color: var(--txt3);
+}
+.aim-rounds > .on :is(b, small) {
+  color: var(--ok-ink);
+}
+
+/* crf ที่หาให้ ในแถวของเรื่องที่เสร็จ */
+.aim-made {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-ink);
+}
+.aim-made > small,
+[data-es-aimed] small {
+  font-size: 12px;
+  color: var(--txt3);
+}
+/* จอแคบใส่ในบรรทัดเดียวไม่พอ ลงบรรทัดใหม่ทั้งชุด เลขคะแนนไม่โดนตัด */
+.encrow-s:has(> .aim-made),
+[data-es-aimed] dd {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+[data-es-aimed] dd > b {
+  flex: none;
+}

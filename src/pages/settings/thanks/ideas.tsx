@@ -96,6 +96,15 @@ const LOOKS: ThanksGroup = {
       tag: "ไอเดีย, CC BY-NC 4.0",
       url: "jaded-encoding-thaumaturgy.github.io/JET-guide",
     },
+    // อ่านวิธีแล้วเขียนใหม่ ไม่ได้ยกโค้ด (BUGS ข้อ 1160)
+    {
+      icon: <IcSearch />,
+      name: "ab-av1",
+      ver: "0.12.0",
+      what: "วิธีลองฉากสั้นแล้วหา crf\nให้ได้คะแนนที่ตั้งไว้",
+      tag: "ไอเดีย, MIT",
+      url: "github.com/alexheretic/ab-av1",
+    },
     {
       icon: <IcSettings />,
       name: "Claude Desktop",

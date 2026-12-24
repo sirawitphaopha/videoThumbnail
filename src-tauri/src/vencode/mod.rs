@@ -9,6 +9,7 @@
 //! zones.rs ช่วงเวลาเป็นเฟรม devices.rs levels.rs เครื่องเล่นปลายทางกับระดับที่ภาพต้องใช้ problems_*.rs ข้อที่ขัดกันแยกตามเรื่อง card_turn.rs การ์ดที่ทำได้ทีละงาน
 //! ตัวเข้ารหัสต้นฉบับแทน ffmpeg อยู่ exe/ (BUGS ข้อ 1154) order.rs คำสั่งหนึ่งรอบไม่ว่าจะใช้ตัวไหน
 //! ชั้นไฟล์ที่แปลงแล้วอยู่ shelf/ (BUGS ข้อ 1105) อ่านรายการจาก history.rs
+//! ตั้งคะแนนแล้วหา crf ให้อยู่ target/ หาเรื่องที่คุ้มจะแปลงในคลังอยู่ worth/ (BUGS ข้อ 1160)
 //! คิวของหน้า encode อยู่ queue/ · mine.rs ชุดที่ผู้ใช้บันทึก history.rs รายการไฟล์ที่แปลงแล้ว power.rs กันหลับกับปิดเครื่อง slots.rs เลขงานที่กำลังทำ (BUGS ข้อ 1069)
 //! ตอนทำ run.rs เดินทีละขั้น video_stage.rs เข้ารหัสภาพ rest.rs sound.rs args.rs mux.rs mux_mkv.rs verify.rs · proc.rs เรียกเครื่องมือ scratch.rs โฟลเดอร์ชั่วคราว meter.rs ความคืบหน้า why.rs เหตุที่ล้ม
 use std::collections::BTreeMap;
@@ -71,11 +72,13 @@ mod sound;
 pub mod source;
 mod source_parse;
 pub mod spec;
+pub mod target;
 pub(crate) mod timing;
 mod tracks;
 mod verify;
 mod video_stage;
 mod why;
+pub mod worth;
 mod zones;
 
 /// ของรอบตัวที่งานหนึ่งงานใช้ · คำสั่ง Tauri กับเทสสร้างก้อนนี้เอง เครื่องยนต์ไม่รู้จัก Tauri
@@ -104,6 +107,18 @@ pub struct Step {
     pub eta: Option<f64>,
     pub fps: Option<f64>,
     pub bytes: u64,
+}
+
+impl Step {
+    /// งานที่เป็นแค่ช่วงหนึ่งของทั้งแถบ · ยังไม่ใช่ช่วงสุดท้ายบอกเวลาที่เหลือไม่ได้ ไม่รู้ว่าช่วงถัดไปนานแค่ไหน
+    #[must_use]
+    pub(crate) fn within(self, [from, to]: [f64; 2]) -> Self {
+        Self {
+            pct: from + (to - from) * self.pct / 100.0,
+            eta: self.eta.filter(|_| to >= 100.0),
+            ..self
+        }
+    }
 }
 
 /// คำสั่งเป็นข้อความที่พิมพ์ใน Command Prompt ได้

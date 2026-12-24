@@ -21,7 +21,7 @@ impl VideoJob<'_> {
             return self
                 .codec
                 .caps
-                .contains(&r.mode.as_str())
+                .contains(&r.by())
                 .then_some((r.max_kbps, buffer));
         }
         let guard = self.codec.id == "x264" && self.plan().len() > 1 && self.starved(kbps);
@@ -52,7 +52,7 @@ impl VideoJob<'_> {
             "vvenc" => "qp",
             _ => return None,
         };
-        (r.mode == "crf" && r.crf.fract() != 0.0).then(|| (name, plain(r.crf)))
+        (r.by() == "crf" && r.crf.fract() != 0.0).then(|| (name, plain(r.crf)))
     }
 
     pub(super) fn rate_args(&self, kbps: u32, a: &mut Line) {
@@ -62,8 +62,8 @@ impl VideoJob<'_> {
         let typed = |bind| if r.max_kbps > 0 { self.named(bind) } else { "" };
         // libvpx กับ libaom ในโหมดคุณภาพ เพดานคือ -b:v เอง ใส่ -maxrate แล้วไม่ยอมเริ่ม
         let own_cap =
-            matches!(codec.quality, Quality::CrfFree | Quality::CrfCapped) && r.mode == "crf";
-        match r.mode.as_str() {
+            matches!(codec.quality, Quality::CrfFree | Quality::CrfCapped) && r.by() == "crf";
+        match r.by() {
             "crf" => match ceiling.filter(|_| own_cap) {
                 Some((cap, _)) => {
                     a.from("crf", ["-crf".into(), plain(r.crf)]);
@@ -130,7 +130,7 @@ fn quality_args(q: Quality, n: &str) -> Vec<String> {
 
 /// AMF ตั้ง QP แยกเฟรม P กับ B ไม่ตั้งแล้วใช้ค่าของไดรเวอร์ที่ไม่เกี่ยวกับ QP ของเฟรม I · ห่างสองขั้นตามชุดตั้งต้น
 pub(super) fn amf_frames(codec: &Codec, r: &Rate, set: &mut BTreeMap<String, String>) {
-    if r.mode != "crf" {
+    if r.by() != "crf" {
         return;
     }
     set.entry("qp_p".into())

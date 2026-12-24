@@ -37,7 +37,8 @@ it("Butteraugli สองตำแหน่ง ไม่งั้นสองร
 it("คำแปลของเลขกลับด้านเมื่อเลขน้อยดีกว่า แบบที่ไม่มีเกณฑ์ไม่เดา", () => {
   expect([95, 86, 75, 40].map((v) => scoreWord("ssimulacra2", v))).toEqual(["ตาแทบแยกไม่ออก", "ดีมาก", "ดี", ""]);
   expect([0.5, 1.5, 2.4].map((v) => scoreWord("butteraugli", v))).toEqual(["ดี", "", "เห็นความต่าง"]);
-  expect(scoreWord("vmaf", 99)).toBe("");
+  expect([96, 91, 82, 60].map((v) => scoreWord("vmaf", v))).toEqual(["ตาแทบแยกไม่ออก", "ดีมาก", "ดี", ""]);
+  expect(scoreWord("xpsnr", 48)).toBe("");
 });
 
 it("ห่างไม่ถึง 1 ดูเฉพาะแบบที่เต็มร้อย และเฉพาะระดับที่เสร็จแล้ว", () => {

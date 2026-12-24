@@ -119,6 +119,7 @@ pub fn encode(job: &EncodeJob, cx: &Ctx) -> Result<EncodeResult, ApplyProblem> {
         commands,
         encoder: done.encoder,
         notes: notes.into_inner(),
+        found: None,
     })
 }
 

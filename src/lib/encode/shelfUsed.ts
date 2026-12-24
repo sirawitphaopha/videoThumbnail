@@ -4,6 +4,7 @@ import type { EncodedChange, EncodeTable, VideoEncodeSpec } from "../api";
 import { advRows, sayValue, type AdvField } from "./advFields";
 import { boxIn, codecIn, soundText } from "./describe";
 import type { EncodeFields } from "./fields";
+import { scoreName } from "./labScore";
 
 /** from null คือบอกของเดิมไม่ได้ · code ชื่อที่ตัวเข้ารหัสใช้ เช่น aq-mode */
 export type UsedRow = { name: string; label: string; code: string; what: string; from: string | null; to: string };
@@ -16,6 +17,8 @@ const word = (words: Record<string, string>) => (v: string) => words[v] ?? v;
 
 const PLAIN: Record<string, Plain> = {
   extra: ["ค่าที่พิมพ์เพิ่มเอง"],
+  "rate.score.kind": ["แบบวัดของคะแนนที่ตั้ง", scoreName],
+  "rate.score.value": ["คะแนนที่ตั้ง"],
   hdr: ["HDR", word({ keep: "เก็บ HDR", sdr: "แปลงเป็น SDR" })],
   subs: ["ซับ", keep],
   chapters: ["บท", keep],

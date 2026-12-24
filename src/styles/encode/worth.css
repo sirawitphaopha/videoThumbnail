@@ -1,0 +1,227 @@
+/* หน้าต่างหาเรื่องที่แปลงแล้วคุ้ม (แผน encode ชั้น 4.3) */
+.dlg:has(.worth) {
+  overflow: hidden;
+}
+.enc-dlg.worth {
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.worth-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.worth-basis {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.worth-basis svg {
+  flex: none;
+}
+.worth-skipped {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 14px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  background: var(--win2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.worth-skipped b {
+  color: var(--txt);
+}
+.worth-skipped svg {
+  flex: none;
+}
+
+/* ตาราง แถวเป็น grid ช่องเท่ากันทุกแถว (เหตุผลอยู่ต้นไฟล์ WorthTable.tsx) */
+.worth-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.worth-list.wait {
+  overflow: hidden;
+}
+.worth-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.worth-table,
+.worth-table :is(thead, tbody) {
+  display: block;
+}
+.worth-table {
+  flex: none;
+  font-size: 13.5px;
+}
+.worth-table tr {
+  display: grid;
+  grid-template-columns: 18px 34px minmax(0, 1fr) 84px 244px;
+  align-items: center;
+  column-gap: 14px;
+  height: 60px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  contain: strict;
+}
+.worth-table thead tr {
+  height: 34px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.worth-table :is(th, td) {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+.worth-table th {
+  color: inherit;
+}
+.worth-table tr[data-worth-row] {
+  cursor: pointer;
+}
+.worth-table tr[data-worth-row]:hover {
+  background-color: #fbf2f5;
+}
+.worth-table tr.on {
+  background-color: var(--accent-soft);
+}
+.worth-table tr.on:hover {
+  background-color: #f8dfe8;
+}
+.worth-table tr.queued {
+  cursor: default;
+}
+.worth-table tr.queued :is(.worth-cover, .worth-title, .worth-bar, .cbx) {
+  opacity: 0.55;
+}
+.worth-table .cbx {
+  color: #fff;
+}
+/* ก้อนไกลจอ สี่แถว */
+.worth-table tbody[data-far] {
+  height: 240px;
+}
+.worth-table tr[data-worth-row]:hover .cbx.off {
+  border-color: var(--accent-d);
+}
+.worth-table tr.queued .cbx {
+  cursor: not-allowed;
+}
+/* ปกของหนังมุมเหลี่ยมเสมอ ไม่มีปกเป็นแถบเอียง */
+.worth-cover {
+  display: grid;
+  place-items: center;
+  height: 48px;
+}
+.worth-cover img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0;
+}
+.worth-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--txt);
+}
+.worth-table td.worth-cover.none {
+  border: 1.5px dashed #e2bfcb;
+  background: repeating-linear-gradient(135deg, #fff 0 5px, #fbf2f5 5px 10px);
+}
+.worth-table [data-worth-why] {
+  margin-right: 10px;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.worth-table td[data-worth-size],
+.worth-table [data-worth-gain] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.worth-table [data-worth-gain] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ok-ink);
+}
+.worth-bar {
+  flex: none;
+  width: 76px;
+  height: 9px;
+  background: var(--ok);
+}
+.worth-bar .kept {
+  fill: color-mix(in srgb, var(--accent) 45%, var(--win));
+}
+.worth-bar .maybe {
+  fill: color-mix(in srgb, var(--ok) 38%, var(--win));
+}
+.worth-table .wait .skel + .skel {
+  margin-top: 8px;
+}
+
+/* ไม่มีเรื่องที่คุ้ม */
+.worth-none {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  text-align: center;
+}
+.worth-none b {
+  font-size: 15px;
+  color: var(--txt);
+}
+.worth-badge {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+
+/* แถบล่าง */
+.worth-sum {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.worth-sum > svg {
+  flex: none;
+}
+.worth-sum b {
+  color: var(--accent-ink);
+}

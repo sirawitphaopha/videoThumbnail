@@ -144,6 +144,18 @@ impl Codec {
     pub fn takes(&self, rate: &str) -> bool {
         self.rates.contains(&rate)
     }
+
+    /// ชื่อเลขคุณภาพที่คนใช้ตัวเข้ารหัสนั้นเรียก
+    pub fn quality_name(&self) -> &'static str {
+        match self.quality {
+            Quality::None => "",
+            Quality::Crf | Quality::CrfFree | Quality::CrfCapped => "crf",
+            Quality::Qp | Quality::Amf => "qp",
+            Quality::QScale => "qscale",
+            Quality::Nvenc => "cq",
+            Quality::Qsv => "global_quality",
+        }
+    }
 }
 
 /// รูปแบบภาพที่จะเข้ารหัสจริง

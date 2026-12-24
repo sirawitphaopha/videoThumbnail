@@ -4,6 +4,7 @@ import { longText, savedPercent } from "../../lib/encode/describe";
 import { estimateOf, useEstimates } from "../../lib/encode/estimates";
 import { useEncodeStep } from "../../lib/encode/queue";
 import { adjustedOf } from "../../lib/encode/filters";
+import Aimed, { LastRound } from "./score/Aimed";
 import { fmtSize } from "../../lib/format";
 import { IbTrash, IcClock } from "../../components/icons";
 import { IcAdjust } from "../../components/icons/encode";
@@ -23,9 +24,10 @@ export function savedText(from: number, to: number): string {
   return p > 0 ? `เล็กลง ${p}%` : p < 0 ? `ใหญ่ขึ้น ${-p}%` : "ขนาดเท่าเดิม";
 }
 
-function Working({ id }: { id: string }) {
-  const step = useEncodeStep(id),
-    pct = step?.pct ?? 0;
+function Working({ it }: { it: EncodeItem }) {
+  const step = useEncodeStep(it.id),
+    pct = step?.pct ?? 0,
+    aiming = it.job.spec.video.rate.mode === "score" && !it.found;
   return (
     <div className="encrow-s work" data-enc-status>
       <progress className="encbar" max={100} value={pct} aria-label="ความคืบหน้า" data-enc-bar />
@@ -35,10 +37,12 @@ function Working({ id }: { id: string }) {
         <span data-elip data-enc-phase>
           {step?.phase ?? "กำลังเริ่ม"}
         </span>
-        {step?.fps != null && (
+        {aiming && <LastRound it={it} />}
+        {!aiming && step?.fps != null && (
           <span data-enc-fps>{step.fps < 10 ? step.fps.toFixed(1) : Math.round(step.fps)} fps</span>
         )}
-        {step?.eta != null && (
+        {/* ระหว่างหา crf เวลาที่เหลือเป็นของขั้นนี้ ขึ้นคู่กับร้อยละของทั้งเรื่องแล้วเข้าใจผิดว่าใกล้เสร็จ */}
+        {!aiming && step?.eta != null && (
           <span className="enc-iconed" data-enc-eta>
             <IcClock size={12} />
             เหลือราว {longText(step.eta)}
@@ -53,7 +57,7 @@ export default function RowStatus({ it }: { it: EncodeItem }) {
   const { got } = useEstimates(),
     // เรื่องที่รออยู่มีความคืบหน้าได้ ตอนกดลองคาดขนาด หรือตอน Rust คาดเองก่อนเริ่มเมื่อที่ว่างตึง
     step = useEncodeStep(it.id);
-  if (it.state === "work") return <Working id={it.id} />;
+  if (it.state === "work") return <Working it={it} />;
   const est = it.source && estimateOf(it, got),
     size = it.source?.size ?? 0;
   return (
@@ -134,6 +138,7 @@ function Done({ it }: { it: EncodeItem }) {
       <b className={grew ? "grew" : "saved"} data-enc-saved>
         {savedText(r.srcSize, r.size)}
       </b>
+      {r.found && <Aimed found={r.found} encoder={it.job.spec.video.encoder} />}
       {it.trashed && (
         <span className="enc-iconed" data-enc-trashed>
           <IbTrash size={12} />

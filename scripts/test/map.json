@@ -231,6 +231,11 @@
         "encode-adv-live",
         "encode-exe",
         "encode-exe-live",
+        "encode-aim-paths",
+        "encode-score",
+        "encode-score-live",
+        "encode-worth",
+        "encode-worth-live",
         "lab",
         "lab-live",
         "encode-shelf",
@@ -468,6 +473,7 @@
       "test-app",
       "tested",
       "test-levels",
+      "heavy-turn",
       "test-order-guard",
       "thai-reply-guard"
     ]

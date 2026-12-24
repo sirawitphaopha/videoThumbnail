@@ -32,6 +32,7 @@ const OK = {
   "check-jav-info.mjs": ["__fxOver"],
   // อยู่ในหน้าตัวแทนของตัวตรวจเอง scripts/check-lab/stand-in*.mjs
   "check-lab.mjs": ["[data-key]"],
+  "check-encode-worth.mjs": ["[data-worth-list]", "[data-key]"],
   "check-line-stats-ui.mjs": ["[data-lines-total]", "[data-lines-since]", "[data-lines-app]", "[data-lines-commits]"],
   "check-lines-wave-real.mjs": ["[data-lines-last]"],
   "check-marks.mjs": ["[data-nomarks]"],
@@ -45,8 +46,20 @@ const OK = {
   "check-subprefs.mjs": ["[data-subplayer-set]", "[data-subtitle-go-av]", "[data-ocr-opening]"],
   "check-switch-reload.mjs": ["[data-bvchoose]", "[data-brchoose]"],
 };
-/** ช่องทางที่ระบบจำลองหน้าเว็บเป็นคนสร้าง ไม่ได้อยู่ใน src · __enc มาจาก check-encode/sim.mjs ที่ตัวตรวจอื่นยืมใช้ · __see มาจาก check-encode-picture/in-page.mjs · __measure มาจาก check-encode/measure.mjs · __scene มาจาก check-scene/sim.mjs · __join มาจาก check-scene-join/sim.mjs */
-const SIM = new Set(["__emit", "__enc", "__see", "__measure", "__scene", "__join", "__cmp", "__lab", "__labAsked"]);
+/** ช่องทางที่ระบบจำลองหน้าเว็บเป็นคนสร้าง ไม่ได้อยู่ใน src · __enc มาจาก check-encode/sim.mjs ที่ตัวตรวจอื่นยืมใช้ · __see มาจาก check-encode-picture/in-page.mjs · __measure มาจาก check-encode/measure.mjs · __scene มาจาก check-scene/sim.mjs · __join มาจาก check-scene-join/sim.mjs · __aim กับ __worth มาจาก in-page.mjs ของ check-encode-score กับ check-encode-worth */
+const SIM = new Set([
+  "__emit",
+  "__enc",
+  "__see",
+  "__measure",
+  "__scene",
+  "__join",
+  "__cmp",
+  "__lab",
+  "__labAsked",
+  "__aim",
+  "__worth",
+]);
 
 const names = process.argv.slice(2);
 const files = names.length ? names : readdirSync("scripts").filter((f) => /^check-.*\.mjs$/.test(f));
