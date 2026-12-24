@@ -25,6 +25,7 @@ import {
   IcFrames,
   IcDownload,
   IcSearch,
+  IcCompare,
 } from "../../components/icons";
 import { IcEncode } from "../../components/icons/encode";
 import { L } from "../../lib/ctxLabels";
@@ -47,6 +48,7 @@ export type MenuAct =
   | "graph"
   | "av"
   | "encode"
+  | "compare"
   | "bitrate"
   | "copyPath"
   | "copyName"
@@ -169,6 +171,7 @@ export function menuItems(
     it("bitrate", L("bitrate"), <IcBitrate size={15} />, gone),
     it("av", L("av"), <IcMix size={15} />, gone),
     ...(pageReady("encode") ? [it("encode", L("encode"), <IcEncode size={15} />, gone)] : []),
+    it("compare", L("compareFrames"), <IcCompare size={15} />, gone),
   ];
   const web: CtxItem[] = [
     ...(actressNames.length === 1
@@ -269,7 +272,7 @@ export default function MovieMenu({
   );
 }
 
-export type MultiAct = "check" | "checkFull" | "encode" | "copyPath" | "copyName" | "clear";
+export type MultiAct = "check" | "checkFull" | "encode" | "compare" | "copyPath" | "copyName" | "clear";
 /** เมนูของหนังหลายเรื่องที่เลือกไว้ (กด Ctrl ค้างแล้วคลิก) */
 export function MultiMenu({
   list,
@@ -297,6 +300,8 @@ export function MultiMenu({
       it("check", L("checkN", { n: list.length }), <IcCheck size={15} />),
       it("checkFull", L("checkFullN", { n: list.length }), <IcCheck size={15} />),
       ...(pageReady("encode") ? [it("encode", L("encodeN", { n: list.length }), <IcEncode size={15} />)] : []),
+      // เรื่องเดียวกันจากคนละเจ้า เลือกบนชั้นแล้วเทียบได้เลย
+      ...(list.length <= 4 ? [it("compare", L("compareFramesN", { n: list.length }), <IcCompare size={15} />)] : []),
     ],
     [
       { id: "rate", label: L("rate2"), stars: { value: 0, onRate } },

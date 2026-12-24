@@ -8,7 +8,7 @@ import type { Page } from "./Sidebar";
 
 const EncodePage = lazy(() => import("../pages/encode/EncodePage"));
 const EncodeShelfPage = lazy(() => import("../pages/encode/EncodeShelfPage"));
-const EncodeGuidePage = lazy(() => import("../pages/encode/EncodeGuidePage"));
+const EncodeGuidePage = lazy(() => import("../pages/encode/guide/EncodeGuidePage"));
 const ScenePage = lazy(() => import("../pages/scene/ScenePage"));
 const ComparePage = lazy(() => import("../pages/compare/ComparePage"));
 
@@ -16,6 +16,7 @@ const ComparePage = lazy(() => import("../pages/compare/ComparePage"));
 export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Page, node: ReactNode) => ReactNode }) {
   const { make, trail } = nav;
   const late = (node: ReactNode) => <Suspense fallback={null}>{node}</Suspense>;
+  const guide = () => trail.send("encguide");
   /** ชั้นไฟล์ที่แปลงมีสองหน้า รายการที่ส่งมาเปิดไปเข้าหน้าของคลังมันเอง */
   const made = (adult: boolean) => (
     <EncodeShelfPage
@@ -23,6 +24,7 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
       req={make.madeReq?.adult === adult ? make.madeReq : null}
       onConsumed={make.madeDone}
       onPage={nav.goPage}
+      onGuide={guide}
       onBitrate={nav.go.onBitrate}
       onInfo={(path) => {
         nav.setMiPath(path);
@@ -32,7 +34,7 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
   );
   return (
     <>
-      {slot("encode", late(<EncodePage req={make.encodeReq} onConsumed={make.encodeDone} />))}
+      {slot("encode", late(<EncodePage req={make.encodeReq} onConsumed={make.encodeDone} onGuide={guide} />))}
       {slot("encshelf", late(made(false)))}
       {slot("encadult", late(made(true)))}
       {slot("encguide", late(<EncodeGuidePage />))}
@@ -42,7 +44,12 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
           <ScenePage
             req={make.sceneReq}
             onConsumed={make.sceneDone}
-            go={{ onWatch: () => trail.send("watch"), onGrab: nav.openGrab, onGallery: () => trail.send("gallery") }}
+            go={{
+              onWatch: () => trail.send("watch"),
+              onGrab: nav.openGrab,
+              onGallery: () => trail.send("gallery"),
+              onEncode: () => trail.send("encode"),
+            }}
           />,
         ),
       )}

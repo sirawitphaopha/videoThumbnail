@@ -7,7 +7,7 @@ pub(super) fn words(item: &EncodeItem, left: usize) -> Option<(String, String)> 
     let made = item.result.as_ref()?;
     let size = fmt_gb(made.size);
     // ตัดมาแค่ช่วงเดียว เทียบกับทั้งเรื่องไม่ได้
-    let change = if item.job.cut.is_some() || made.src_size == 0 {
+    let change = if !item.job.whole_film() || made.src_size == 0 {
         format!("ไฟล์ใหม่ {size}")
     } else {
         let percent = (made.size as f64 / made.src_size as f64 - 1.0) * 100.0;

@@ -158,3 +158,26 @@ fn a_crash_while_editing_stops_later_writes_but_not_reads() {
     assert_eq!(ids(&scenes), ["a"]);
     assert!(put(&scenes, "b").is_err());
 }
+
+/// รายการเล่นต่อกันอยู่ไฟล์เดียวกับฉาก แก้อย่างหนึ่งอีกอย่างไม่หาย
+#[test]
+fn lists_live_beside_the_scenes() {
+    let dir = TempDir::new("scene-lists");
+    let file = dir.path().join("scenes.json");
+    let scenes = Scenes::new(file.clone());
+    put(&scenes, "a").unwrap();
+    let before = files(dir.path());
+    assert!(scenes.lists().unwrap().is_empty());
+    let list = SceneList {
+        name: "ท่าเรือ".into(),
+        scenes: vec!["a".into()],
+        ..SceneList::default()
+    };
+    let saved = scenes.edit_lists(|all| crate::scene::lists::save(all, list, 7));
+    assert!(saved.unwrap().changed);
+    assert_ne!(files(dir.path()), before);
+    put(&scenes, "b").unwrap();
+    let again = Scenes::new(file);
+    assert_eq!(ids(&again), ["a", "b"]);
+    assert_eq!(again.lists().unwrap()[0].name, "ท่าเรือ");
+}

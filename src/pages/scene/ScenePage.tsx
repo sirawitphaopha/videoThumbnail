@@ -10,6 +10,8 @@ import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { sceneStep } from "../../lib/sceneJob";
 import { getWatchPrefs } from "../../lib/watchPrefs";
 import AnimWindow from "./anim/AnimWindow";
+import CutWindow from "./cut/CutWindow";
+import RemoveAsk from "./RemoveAsk";
 import SceneBar from "./SceneBar";
 import SceneEmpty from "./SceneEmpty";
 import ScenePanel from "./ScenePanel";
@@ -20,8 +22,13 @@ import { useScenePage } from "./useScenePage";
 /** เปิดหนังเรื่องไหน ฉากไหน จากหน้าอื่น */
 /** scene เลือกฉากนี้ให้เลย · anim เปิดหน้าต่างทำภาพเคลื่อนไหวของฉากนั้นต่อ */
 export type SceneReq = { path: string; id?: string; scene?: string; anim?: boolean };
-/** ไปหน้าดูหนังที่เวลาเดียวกัน กับส่งช่วงไปแตกเฟรม */
-export type SceneGo = { onWatch: () => void; onGrab: (r: GrabReq) => void; onGallery: () => void };
+/** ไปหน้าดูหนังที่เวลาเดียวกัน กับส่งช่วงไปแตกเฟรม · onEncode ไปดูคิวหลังส่งฉากไปเข้ารหัส */
+export type SceneGo = {
+  onWatch: () => void;
+  onGrab: (r: GrabReq) => void;
+  onGallery: () => void;
+  onEncode?: () => void;
+};
 
 /** กดปุ่มด้วยเมาส์แล้วปล่อยโฟกัส Space จึงเล่นหรือหยุดหนัง ไม่กดปุ่มเดิมซ้ำ · ปลายฉากเก็บไว้ใช้ลูกศร
     กดด้วยแป้นพิมพ์ detail เป็นศูนย์ โฟกัสอยู่ที่เดิม */
@@ -61,7 +68,8 @@ export default function ScenePage({ req, onConsumed, go }: PageProps) {
   useEffect(() => {
     if (active) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-nav]")?.blur();
   }, [active]);
-  useHotkeys([hk("scene.undo", () => void pg.set.undo())], activeRef);
+  // แผงรวมเปิดอยู่ เลิกทำลำดับที่เพิ่งสลับ ไม่ไปย้อนฉากที่มองไม่เห็น
+  useHotkeys([hk("scene.undo", () => void (pg.join.open ? pg.join.undo() : pg.set.undo()))], activeRef);
 
   if (!pg.subject && !pg.asking)
     return (
@@ -74,6 +82,10 @@ export default function ScenePage({ req, onConsumed, go }: PageProps) {
     close();
     to();
   };
+  const away = {
+    onGallery: leave(pg.closeCut, go.onGallery),
+    ...(go.onEncode && { onEncode: leave(pg.closeCut, go.onEncode) }),
+  };
   return (
     <div
       className="scenepage"
@@ -85,10 +97,23 @@ export default function ScenePage({ req, onConsumed, go }: PageProps) {
       <SceneTop pg={pg} onWatch={go.onWatch} />
       <div className="sp-main">
         <SceneStage pg={pg} />
-        <ScenePanel pg={pg} />
+        <ScenePanel pg={pg} go={go} />
       </div>
       <SceneBar pg={pg} />
       {pg.anim && <AnimWindow req={pg.anim} onClose={pg.closeAnim} onGallery={leave(pg.closeAnim, go.onGallery)} />}
+      {pg.cutting && pg.subject && (
+        <CutWindow s={pg.cutting} title={pg.subject.title} onClose={pg.closeCut} go={away} />
+      )}
+      {pg.asking && (
+        <RemoveAsk
+          s={pg.asking}
+          onClose={pg.closeAsk}
+          onGo={(trash) => {
+            pg.closeAsk();
+            void pg.drop(pg.asking!, trash);
+          }}
+        />
+      )}
     </div>
   );
 }

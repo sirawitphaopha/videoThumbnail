@@ -117,6 +117,8 @@ export type EncodeJob = {
   crop?: Edges | null;
   burn?: Burn | null;
   zones?: EncodeZone[];
+  /** งานจากหน้าฉาก Rust ใส่เอง หน้าจอส่งก้อนเดิมกลับไป */
+  scene?: unknown;
 };
 export type EncodeResult = {
   path: string;

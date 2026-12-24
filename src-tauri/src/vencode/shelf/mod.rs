@@ -4,9 +4,12 @@
 //!
 //! list.rs ประกอบรายการ · presence.rs ไฟล์ยังอยู่ไหม · films.rs เรื่องต้นทางในคลัง · for_library.rs บอกตัวอ่านโฟลเดอร์ว่าไฟล์ไหนขึ้นชั้น
 //! facts.rs ข้อมูลก่อนกับหลัง changes.rs ค่าที่ต่างจากชุด line.rs บรรทัดย่อ · covers/ ปกขนาดเต็มที่เก็บไว้ · cmds.rs คำสั่งของหน้าจอ
+use std::path::Path;
+
 use serde::Serialize;
 
 use super::history::{Encoded, Score};
+use super::parse::embedded;
 use super::spec::{Borders, Burn, EncodeSpec, TrackPick, Zone};
 
 mod act;
@@ -119,6 +122,13 @@ impl EncodedMore {
 /// ที่อยู่แบบที่ใช้เทียบ Windows ไม่แยกตัวใหญ่ตัวเล็กและรับเครื่องหมายคั่นได้สองแบบ
 pub(super) fn key(path: &str) -> String {
     path.replace('/', "\\").to_lowercase()
+}
+
+/// ค่าที่ใช้เข้ารหัสแบบย่อของไฟล์ไหนก็ได้ · ไม่ได้แปลงในโปรแกรมนี้ อ่านจากที่ x264 กับ x265 ฝังไว้ในไฟล์ ไม่มีได้ข้อความว่าง (หน้าเทียบเฟรม)
+pub fn line_of(tools: &Path, file: &Path, spec: Option<&EncodeSpec>) -> String {
+    let embedded = || embedded::of_file(tools, file).ok().map(|e| e.spec);
+    let spec = spec.cloned().or_else(embedded);
+    spec.map(|s| line::short(&s)).unwrap_or_default()
 }
 
 #[cfg(test)]

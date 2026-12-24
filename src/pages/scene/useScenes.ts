@@ -80,9 +80,9 @@ export function useScenes(of: ScenesOf | null) {
   );
 
   const remove = useCallback(
-    async (s: SavedScene, onBack: () => void) => {
+    async (s: SavedScene, onBack: () => void, trash: boolean) => {
       const gone = await run(s.id, null, "ลบฉากไม่ได้ ฉากยังอยู่ครบ", async () => {
-        const list = await sceneApi.remove([s.id]);
+        const list = await sceneApi.remove([s.id], trash);
         dropScene(s.id);
         return list;
       });

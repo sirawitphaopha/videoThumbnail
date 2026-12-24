@@ -59,7 +59,11 @@ impl Host for Real {
         expect: Option<u64>,
         stop: Stop,
     ) -> Result<EncodeResult, ApplyProblem> {
-        run_queued(&self.0, id, job, expect, stop, run::encode)
+        let mut made = run_queued(&self.0, id, job, expect, stop, run::encode)?;
+        if let Err(why) = crate::scene::clip_made(&self.0, job, &made) {
+            made.notes.push(why);
+        }
+        Ok(made)
     }
     fn free(&self, dir: &str) -> u64 {
         crate::app::drives::drive_free(dir).free

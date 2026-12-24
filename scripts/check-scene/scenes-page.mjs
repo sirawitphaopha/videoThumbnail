@@ -183,6 +183,46 @@ async function layout(t) {
   await t.shot(`หน้าตา-${t.width}${t.tone ? "-มืด" : ""}`);
 }
 
+/** ชื่อเรื่อง แท็ก และภาพของคลังผู้ใหญ่มีคำนี้ ค้นทั้งเมนูได้ว่ามีอะไรหลุดมา */
+const SECRET = "ลับเฉพาะ",
+  film = (key, title, adult) => ({
+    key,
+    a: 240,
+    b: 480,
+    title,
+    adult,
+    path: `D:\\${adult ? "ผู้ใหญ่" : "หนัง"}\\${title}.mkv`,
+    name: adult ? `${SECRET} ฉาก` : "",
+  }),
+  /** ไม่อยู่บนชั้นทั้งหมด แยกคลังจากที่จดไว้กับฉาก */
+  mixed = [
+    film("g1", `${SECRET} หนึ่ง`, true),
+    film("p1", "Harbor Lights (2021)", false),
+    film("g2", `${SECRET} สอง`, true),
+  ];
+/** เมนูเปิดเรื่องอื่นมีเฉพาะเรื่องของคลังเดียวกับเรื่องที่เปิดอยู่ (BUGS ข้อ 1145) */
+async function others(t) {
+  const menu = async () => {
+      await t.one("[data-sp-other]").click();
+      await t.until(() => document.querySelector("[data-sp-movie]"));
+      await t.drawn();
+      return t.eva(() =>
+        [...document.querySelectorAll("[data-sp-movie]")].map((e) => e.innerText.split("\n")[0].trim()).sort(),
+      );
+    },
+    open = async (title) => {
+      await t.eva((path) => window.__watchOpen(path, null, 5000), film("", title, title.includes(SECRET)).path);
+      await t.until((title) => document.querySelector("[data-sp-top]")?.innerText.includes(title), title);
+    };
+  await open("Harbor Lights (2021)");
+  t.same("หนังทั่วไป เมนูมีเฉพาะหนังทั่วไป", await menu(), ["Harbor Lights (2021)", "ดาวเหนือ (2023)"]);
+  t.check("หนังทั่วไป ไม่มีชื่อของคลังผู้ใหญ่ทั้งหน้า รวมคำตอนชี้", await t.eva((w) => !document.body.innerHTML.includes(w), SECRET));
+  await t.shot("เมนูเปิดเรื่องอื่น");
+  await t.page.keyboard.press("Escape");
+  await open(`${SECRET} หนึ่ง`);
+  t.same("เรื่องคลังผู้ใหญ่ เมนูมีเฉพาะคลังผู้ใหญ่", await menu(), [`${SECRET} สอง`, `${SECRET} หนึ่ง`]);
+}
+
 const all = { scenes: kinds() };
 
 /** สีของชิ้นกลางที่ทุกหน้าใช้ ปุ่มแดง ตัวหนังสือแดง กับโครงจางตอนรอ (BUGS ข้อ 1125 1125.1) */
@@ -245,6 +285,7 @@ export const pageScenes = [
   { name: "เลื่อนช่วงที่เห็น", sim: all, run: panning },
   { name: "คลังผู้ใหญ่", sim: { ...all, adult: true }, run: grown },
   { name: "คลังทั่วไป", sim: all, run: plain },
+  { name: "เมนูเปิดเรื่องอื่น", sim: { scenes: [...kinds(), ...mixed] }, run: others },
   { name: "ลบและเลิกทำ", sim: all, run: removing },
   { name: "ว่าง", run: empty },
   { name: "หนังหาย", sim: { ...all, gone: true }, run: lost },

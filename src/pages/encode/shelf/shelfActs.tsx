@@ -6,6 +6,7 @@ import {
   IbTrash,
   IcAdult,
   IcBitrate,
+  IcCompare,
   IcFolder,
   IcInfo,
   IcLayers,
@@ -16,7 +17,7 @@ import type { EncodedItem } from "../../../lib/api";
 import { L } from "../../../lib/ctxLabels";
 import { awayWhy, fileAway, sourceAway } from "../../../lib/encode/shelf";
 
-export type ActId = "play" | "folder" | "shelf" | "use" | "again" | "bitrate" | "info" | "forget" | "trash";
+export type ActId = "play" | "folder" | "shelf" | "use" | "again" | "bitrate" | "info" | "compare" | "forget" | "trash";
 export type ShelfAct = {
   id: ActId;
   label: string;
@@ -63,6 +64,13 @@ export function actsOf(it: EncodedItem): ShelfAct[][] {
     ],
     [
       { id: "use", label: L("madeUse"), icon: <IcLayers size={S} />, why: null, wide: true },
+      {
+        id: "compare",
+        label: L("compareFrames"),
+        icon: <IcCompare size={S} />,
+        why: lost ?? awayWhy(sourceAway(it), it.src, "ต้นฉบับ"),
+        wide: true,
+      },
       { id: "again", label: L("madeAgain"), icon: <IcRefresh size={S} />, why: againWhy(it), wide: true },
     ],
     [

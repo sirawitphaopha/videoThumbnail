@@ -1,10 +1,13 @@
 //! ภาพเคลื่อนไหวในรายการภาพที่บันทึกของเรื่อง (BUGS ข้อ 1113) · คลังรุ่นเก่าไม่มีช่องพวกนี้ ทุกภาพจึงเป็นภาพนิ่ง
 //! ภาพนิ่งของเฟรมหนึ่งมีได้ภาพเดียวต่อแบบ บันทึกซ้ำจึงแทนด้วยเลขเฟรม · ภาพเคลื่อนไหวเริ่มเฟรมเดียวกันได้หลายไฟล์ แทนด้วยที่อยู่
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tauri::State;
 
 use super::{SavedFrame, SavedOut, calc, file_ms};
+use crate::app::lock::LockExt;
+use crate::app::store::{Settings, SettingsStore};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Moving {
@@ -43,6 +46,24 @@ pub fn moving_out(recorded: &[SavedFrame]) -> impl Iterator<Item = SavedOut> + '
             at: r.at.or_else(|| file_ms(&r.path)),
             moving: r.moving.clone(),
         })
+}
+
+/// โฟลเดอร์ของภาพเคลื่อนไหวกับคลิปที่ตัดจากหนังเรื่องนี้ แยกโฟลเดอร์ละเรื่อง · ไม่ได้ตั้งใช้ที่เดียวกับภาพเฟรม
+pub fn clips_dir(set: &Settings, film: &Path) -> PathBuf {
+    let own = set.anim.dir.trim();
+    let folder = if own.is_empty() {
+        set.frame_img.folder()
+    } else {
+        Some(PathBuf::from(own))
+    };
+    calc::save_dir(film, folder.as_deref())
+}
+
+/// บอกหน้าจอว่าไฟล์จะไปอยู่ที่ไหน ที่เดียวกับที่บันทึกจริง
+#[tauri::command]
+pub fn grab_clips_dir(settings: State<'_, SettingsStore>, movie: &str) -> String {
+    let set = settings.current.lock_or_recover();
+    clips_dir(&set, Path::new(movie)).to_string_lossy().into()
 }
 
 /// ชื่อไฟล์ของภาพเคลื่อนไหวที่โปรแกรมทำ ดูจากนามสกุล

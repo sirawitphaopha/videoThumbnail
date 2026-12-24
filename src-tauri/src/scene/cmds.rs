@@ -5,19 +5,22 @@ use std::sync::Arc;
 
 use tauri::AppHandle;
 
+use super::bin;
 use super::covers::World;
 use super::desk::{Desk, Of, Page, camera, settled, tell, view};
 use super::edit::{self, Change, Draft};
 use super::films::Home;
-use super::saved::{Cover, FilmFile, Num, SavedScene, Span};
+use super::lists::{self, SceneList};
+use super::saved::{Cover, FilmFile, Num, SavedScene, Scene, Span};
 use super::shots::{Camera, HAIR, Miss};
 use super::strip::Want;
 use super::tags::Words;
 use super::wave::{Reach, Wave};
 use crate::app::actlog;
 use crate::app::tools::tools_dir;
+use crate::app::trash::to_trash;
 
-async fn blocking<T: Send + 'static>(
+pub(super) async fn blocking<T: Send + 'static>(
     app: AppHandle,
     work: impl FnOnce(&AppHandle, &Arc<Desk>) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -154,10 +157,32 @@ fn shoot(
     desk.covers.save(id, shot, false)
 }
 
-/// ลบแค่รายการ คืนของที่ลบให้เลิกทำ
+/// ลบแค่รายการ คืนของที่ลบให้เลิกทำ · trash ส่งไฟล์ที่ตัดไว้ลงถังขยะด้วย ส่งไม่ได้ไม่ลบฉาก
 #[tauri::command]
-pub async fn scene_remove(app: AppHandle, ids: Vec<String>) -> Result<Vec<SavedScene>, String> {
+pub async fn scene_remove(
+    app: AppHandle,
+    ids: Vec<String>,
+    trash: Option<bool>,
+) -> Result<Vec<SavedScene>, String> {
     blocking(app, move |app, desk| {
+        if trash == Some(true) {
+            let leaving = |all: &[Scene]| -> Vec<Scene> {
+                all.iter()
+                    .filter(|s| ids.contains(&s.id))
+                    .cloned()
+                    .collect()
+            };
+            let (gone, sent) = bin::toss(&desk.scenes.read(leaving)?, &to_trash);
+            // เลิกทำแล้วฉากกลับมาโดยไม่มีไฟล์ที่อยู่ในถังขยะ
+            let edited = desk.scenes.edit(|all| {
+                edit::forget_files(all, &gone);
+                Ok(())
+            })?;
+            if edited.changed {
+                tell(app);
+            }
+            sent?;
+        }
         let edited = desk.scenes.edit(|all| Ok(edit::remove(all, &ids)))?;
         if edited.changed {
             tell(app);
@@ -179,6 +204,39 @@ pub async fn scene_restore(app: AppHandle, items: Vec<SavedScene>) -> Result<(),
             desk.covers.ring();
         }
         Ok(())
+    })
+    .await
+}
+
+/// รายการฉากที่เล่นต่อกัน
+#[tauri::command]
+pub async fn scene_lists(app: AppHandle) -> Result<Vec<SceneList>, String> {
+    blocking(app, move |_, desk| desk.scenes.lists()).await
+}
+
+/// คืนรายการที่มีเลขแล้ว
+#[tauri::command]
+pub async fn scene_list_save(app: AppHandle, list: SceneList) -> Result<SceneList, String> {
+    let now = crate::grab::now_ms();
+    edit_lists(app, move |all| lists::save(all, list, now)).await
+}
+
+/// คืนรายการที่ลบ ให้เลิกทำ
+#[tauri::command]
+pub async fn scene_list_remove(app: AppHandle, id: String) -> Result<SceneList, String> {
+    edit_lists(app, move |all| lists::remove(all, &id)).await
+}
+
+async fn edit_lists(
+    app: AppHandle,
+    change: impl FnOnce(&mut Vec<SceneList>) -> Result<SceneList, String> + Send + 'static,
+) -> Result<SceneList, String> {
+    blocking(app, move |app, desk| {
+        let edited = desk.scenes.edit_lists(change)?;
+        if edited.changed {
+            tell(app);
+        }
+        Ok(edited.made)
     })
     .await
 }

@@ -22,6 +22,8 @@ const SETTLE: f64 = 1.0;
 const EARLY: f64 = 0.5;
 /// ไม่รู้ว่าคีย์เฟรมอยู่ไหน ถอยเท่านี้ · x264 กับ x265 เว้นคีย์เฟรมไกลสุด 250 เฟรม ราวสิบวินาทีครึ่ง
 const BLIND: f64 = 12.0;
+/// เวลากระโดดเกินที่ถอยไปอีกเท่านี้ ffmpeg จึงถือว่าไฟล์เวลาเพี้ยน · ค่าเดิมของมันคือสิบวินาทีโดยไม่นับที่ถอย
+const JUMP: f64 = 10.0;
 /// เริ่มหลังภาพแรกเท่านี้ เมื่อเสียงมาก่อนภาพ
 const AFTER: f64 = 0.001;
 
@@ -87,6 +89,9 @@ pub fn runway(tools: &Path, film: &Path, at: f64) -> f64 {
 pub fn opening(at: f64, back: f64) -> Vec<String> {
     let mut args = vec!["-ss".to_string(), format!("{:.6}", at - back)];
     if back > 0.0 {
+        // ถอยเกินสิบวินาที ffmpeg เข้าใจว่าเวลาในไฟล์กระโดดแล้วเลื่อนเวลาเอง ได้เฟรมผิดไปหลายวินาที (BUGS ข้อ 1142)
+        let jump = format!("{:.0}", back + JUMP);
+        args.extend(["-dts_delta_threshold".to_string(), jump]);
         args.extend(["-itsoffset".to_string(), format!("{:.6}", -back)]);
     }
     args

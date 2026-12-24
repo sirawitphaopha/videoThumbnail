@@ -33,6 +33,27 @@ pub struct Scene {
     pub liked: bool,
     #[serde(default)]
     pub cover: Option<Cover>,
+    /// ไฟล์ที่ตัดออกมาแล้ว เก่าไปใหม่ (แผน encode ชั้น 2.5)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<SceneFile>,
+    #[serde(flatten)]
+    pub rest: Map<String, Value>,
+}
+
+/// ไฟล์ที่ตัดจากฉาก · from to frames คือช่วงของหนังที่อยู่ในไฟล์จริง ไม่ใช่ช่วงที่เลือก หน้าเทียบเฟรมใช้จับคู่ (รายงานข้อ 17.3)
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SceneFile {
+    pub path: String,
+    /// ไม่ได้เข้ารหัสใหม่
+    pub copy: bool,
+    pub from: f64,
+    pub to: f64,
+    pub frames: [u32; 2],
+    #[serde(default)]
+    pub bytes: u64,
+    /// มิลลิวินาทีนับจาก 1970
+    #[serde(default)]
+    pub at: i64,
     #[serde(flatten)]
     pub rest: Map<String, Value>,
 }

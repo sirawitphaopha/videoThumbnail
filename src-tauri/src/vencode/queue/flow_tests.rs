@@ -4,7 +4,11 @@ use std::sync::atomic::Ordering;
 use super::edit::Change;
 use super::testkit::*;
 use super::{EncodeState, Finished};
+use crate::scene::SceneJob;
+use crate::scene::coded::JoinJob;
+use crate::vencode::history;
 use crate::vencode::power::After;
+use crate::vencode::spec::EncodeJob;
 
 /// ทีละเรื่องตามลำดับในคิว จดลงไฟล์ บอกผลรวมครั้งเดียวตอนจบ
 #[test]
@@ -339,4 +343,41 @@ fn the_last_message_is_the_truth() {
         said.windows(2).all(|w| done(&w[0]) <= done(&w[1])),
         "เรื่องที่เสร็จแล้วห้ามกลับเป็นยังไม่เสร็จ"
     );
+}
+
+/// งานจากหน้าฉากเข้าคิวทั้งก้อน กดซ้ำไม่ได้สองเรื่อง ไม่กันหนังเรื่องเดียวกัน · คลิปไม่ขึ้นชั้นไฟล์ที่แปลง ไฟล์รวมขึ้น (แผน encode ชั้น 2.5)
+#[test]
+fn scenes_go_through_the_queue_as_they_are() {
+    let b = bench("venc-q-scene");
+    let job = |scene, cut| EncodeJob {
+        src: "D:\\หนัง\\a.mkv".into(),
+        out_dir: "D:\\คลิป".into(),
+        name: "ชื่อฉาก".into(),
+        scene: Some(scene),
+        cut,
+        ..EncodeJob::default()
+    };
+    let clip = SceneJob::Clip {
+        id: "s1".into(),
+        frames: [24, 47],
+    };
+    let clip = job(clip, Some([1.0, 2.0]));
+    let join = job(SceneJob::Join(JoinJob::default()), None);
+    let about = |title: &str| (title.to_string(), Some("m1".to_string()), true);
+    for (one, title) in [(&clip, "คลิป"), (&clip, "คลิป"), (&join, "รวม")] {
+        b.queue.add_job(one.clone(), about(title)).unwrap();
+    }
+    b.add(&["a"]);
+    let items = b.queue.view().items;
+    let titles: Vec<_> = items.iter().map(|i| i.title.as_str()).collect();
+    assert_eq!(titles, ["คลิป", "รวม", "a"]);
+    assert_eq!((&items[0].job, items[0].adult), (&clip, true));
+    // ปิดแล้วเปิดโปรแกรม งานยังเป็นของฉากเดิม
+    let b = b.reopen();
+    assert_eq!(b.queue.view().items[1].job.scene, join.scene);
+    b.queue.start(None).unwrap();
+    b.until_idle();
+    let shelf = history::all(&b.dir.path().join("encodes.json")).unwrap();
+    let shelf: Vec<_> = shelf.iter().map(|e| (e.title.as_str(), e.joined)).collect();
+    assert_eq!(shelf, [("รวม", true), ("a", false)]);
 }

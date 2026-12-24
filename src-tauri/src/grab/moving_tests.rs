@@ -11,6 +11,22 @@ fn gif(seconds: f64) -> Moving {
     }
 }
 
+/// ตั้งโฟลเดอร์แยกไว้ใช้ที่ตั้ง ไม่ตั้งไปกับภาพเฟรม · แยกโฟลเดอร์ละเรื่องทั้งสองแบบ
+#[test]
+fn clips_go_where_the_settings_say() {
+    let film = Path::new("D:\\หนัง\\ดาวเหนือ.mkv");
+    let mut set = Settings::default();
+    let beside = clips_dir(&set, film);
+    assert_eq!(
+        beside,
+        calc::save_dir(film, set.frame_img.folder().as_deref())
+    );
+    set.anim.dir = " D:\\ภาพเคลื่อนไหว ".into();
+    let own = clips_dir(&set, film);
+    assert_eq!(own.parent(), Some(Path::new("D:\\ภาพเคลื่อนไหว")));
+    assert_eq!(own.file_name(), beside.file_name());
+}
+
 /// คลังเก่าไม่มีช่องชนิด คือภาพนิ่ง และเขียนกลับแล้วเหมือนเดิม
 #[test]
 fn old_libraries_hold_stills() {

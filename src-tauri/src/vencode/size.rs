@@ -15,6 +15,7 @@ use super::spec::EncodeJob;
 use super::tracks::{self, Tracks, converted_codec};
 use super::{Ctx, Step, card_turn, look, setup, source};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
+use crate::scene::{SceneJob, coded};
 
 /// ภาพต่ำกว่านี้ไม่มีตัวเข้ารหัสไหนให้ภาพที่ดูรู้เรื่อง
 const MIN_KBPS: f64 = 24.0;
@@ -243,6 +244,9 @@ struct Tried {
 
 /// ลองเข้ารหัส 4 ช่วงด้วยค่าเดียวกับงานจริง แล้วคูณขยายตามความยาว · ไม่เขียนอะไรข้างหนัง
 pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
+    if let Some(SceneJob::Join(join)) = &job.scene {
+        return coded::estimate(job, join, cx);
+    }
     let tool = |e: String| fail("other", "คาดขนาดไม่ได้", vec![e]);
     let mut src = source::read(cx.tools, std::path::Path::new(&job.src)).map_err(tool)?;
     look::settle_field(&mut src, &job.spec.picture.filters, cx);

@@ -11,6 +11,7 @@ export type Tip = {
   id?: string;
   title?: string;
   vals?: Record<string, unknown>;
+  /** หัวข้อในคู่มือที่พูดเรื่องเดียวกัน เล่มกับชื่อหัวข้อ (lib/tipGuide.ts) */ guide?: [book: string, key: string];
 };
 export type Vals = Record<string, string | number>;
 /** สิ่งที่ใช้คิดขนาด · secs ความยาวหลังเปลี่ยนความเร็ว · ch ช่องในไฟล์ใหม่ · rate อัตราสุ่มใหม่ · bits ความลึกบิตที่ตัวแปลงได้รับ */

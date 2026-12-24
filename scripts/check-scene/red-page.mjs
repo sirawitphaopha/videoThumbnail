@@ -1,7 +1,7 @@
 // แบบที่ทำพังเพื่อพิสูจน์ว่า check-scene-page.mjs แดงจริง · file from to แก้จุดเดียวในชุดที่รวม css กับ script ใส่หลังเปิดหน้า
 const STRIP = "src/lib/scene/strip.ts",
   CALC = "src/pages/scene/sceneCalc.ts",
-  PAGE = "src/pages/scene/useScenePage.ts",
+  RANGE = "src/pages/scene/rangeActs.ts",
   DRAG = "src/pages/scene/useStripDrag.ts",
   LIST = "src/pages/scene/useScenes.ts",
   WAVE = "src/pages/scene/StripWave.tsx";
@@ -33,7 +33,7 @@ export const pageCases = [
   {
     // เจอจริงตอนทำชั้น 2.2
     name: "กดเริ่มฉากนอกฉากที่เลือกแล้วไปแก้ฉากเดิม",
-    file: PAGE,
+    file: RANGE,
     from: "(cur ? has(range, frame) : edge",
     to: "(edge",
     scene: "จำเป็นฉากใหม่",
@@ -127,6 +127,15 @@ export const pageCases = [
     css: `.titlebar .topbar.shelf-ttl .search { background: color-mix(in srgb, var(--accent) 9%, #fff) !important; }`,
     scene: "สีโทนมืด",
     want: "ช่องค้นหาบนแถบชื่อเป็นสีมืด",
+  },
+  {
+    // เจอจากภาพตอนทำตัวตรวจชั้น 2.6 (BUGS ข้อ 1145)
+    name: "เมนูเปิดเรื่องอื่นมีเรื่องของอีกคลังปน",
+    file: "src/pages/scene/MovieMenu.tsx",
+    from: "byMovie(mine(items ?? []))",
+    to: "byMovie(items ?? [])",
+    scene: "เมนูเปิดเรื่องอื่น",
+    want: "เมนูมีเฉพาะหนังทั่วไป",
   },
   {
     name: "ปุ่มเลยขอบหน้า",

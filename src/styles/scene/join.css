@@ -1,0 +1,546 @@
+/* แผงรวมฉาก รายการที่บันทึกไว้ และถามก่อนลบ (pages/scene/join · BUGS ข้อ 1112) · โครงแผงใช้ของรายชื่อฉาก (panel.css)
+   สีที่ผสมใช้ var(--win) ตัวแปลงโทนไม่แปลงค่าที่อยู่ในสูตร color-mix กับ #fff */
+.sj-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sj-heads {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sj-heads > .btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.sp-shot.full {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- รายการฉาก ---------- */
+.sj-list {
+  flex: 1;
+  min-height: 96px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+.sj-item {
+  position: relative;
+  border-radius: 9px;
+  transition: background-color 0.12s;
+}
+.sj-row {
+  height: var(--row);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px 0 2px;
+  border-radius: 9px;
+}
+.sj-row:hover {
+  background: var(--win2);
+}
+.sj-item.on > .sj-row {
+  background: var(--accent-soft);
+}
+.sj-item.dragged {
+  opacity: 0.45;
+}
+.sj-item.lost .sp-cover,
+.sj-item.lost .sp-words b {
+  opacity: 0.5;
+}
+.dragging {
+  cursor: grabbing;
+}
+/* เส้นบอกจุดที่จะวาง */
+.sj-item.drop-before::before,
+.sj-item.drop-after::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 2px;
+  right: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.sj-item.drop-before::before {
+  top: -2px;
+}
+.sj-item.drop-after::after {
+  bottom: -2px;
+}
+.enc-grip.sj-grip {
+  flex: none;
+  min-height: 0;
+  height: 36px;
+}
+.sj-no {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+.sj-no.odd {
+  background-color: #fdf0d0;
+  color: #94680f;
+}
+.sj-len {
+  flex: none;
+  min-width: 34px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sj-panel .icon-btn,
+.sj-listrow .icon-btn {
+  padding: 0;
+}
+.icon-btn.sj-out {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--txt3);
+}
+.sj-say {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 0 8px 4px 23px;
+  font-size: 12.5px;
+  line-height: 18px;
+  text-align: start;
+  color: #94680f;
+  font-variant-numeric: tabular-nums;
+}
+.sj-say > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---------- เสียงรอยต่อ ---------- */
+.sj-seam {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 29px;
+  padding: 0 6px 2px 23px;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+/* เส้นเชื่อมสองฉาก */
+.sj-seam::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px dotted color-mix(in srgb, var(--accent) 45%, var(--win));
+}
+.sj-seam > svg {
+  flex: none;
+}
+.sj-seam > span:not(.sj-seamf) {
+  flex: 1;
+  white-space: nowrap;
+}
+.sj-seamf {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sj-seamf.off {
+  font-size: 13px;
+  color: var(--txt3);
+  cursor: not-allowed;
+}
+.sj-seamf .vbox {
+  height: 26px;
+}
+.sj-seamf .vbox input {
+  width: 32px;
+}
+.sj-seamf .vbox .u {
+  white-space: nowrap;
+}
+.dd.sj-curveb {
+  flex: none;
+  width: 56px;
+  height: 26px;
+  gap: 3px;
+  padding: 0 7px;
+}
+.sj-curve {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- ครึ่งล่าง ---------- */
+.sj-form {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px 9px;
+  border-top: 1px solid var(--line);
+}
+.sj-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 0.15s;
+}
+.sj-fields[data-busy] {
+  opacity: 0.5;
+}
+.sj-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+}
+.sj-line > .enc-qlabel {
+  flex: none;
+  width: 66px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.sj-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.sj-line > .seg {
+  flex: 1;
+}
+.sj-line > .seg button {
+  flex: 1;
+  padding: 0 4px;
+  gap: 5px;
+}
+.sj-line.tall {
+  height: 42px;
+}
+.sj-hint {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--txt3);
+  white-space: nowrap;
+}
+.sj-gain {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 47px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--win2);
+}
+.sj-gain p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 21px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 21px;
+  text-align: start;
+  white-space: nowrap;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+}
+.sj-gain p > svg {
+  flex: none;
+}
+.sj-gain p > span {
+  flex: 1;
+}
+.sj-gain p > .skel {
+  flex: none;
+}
+.sj-gain b {
+  font-size: 13.5px;
+  color: var(--txt);
+}
+.sj-gain p.warn {
+  color: #94680f;
+}
+.sj-gain p.good {
+  color: var(--ok-ink);
+}
+.sj-gain p.bad {
+  color: var(--bad-ink);
+}
+.sj-specb {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--win));
+  border-radius: 9px;
+  background-color: var(--win);
+  color: var(--txt);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.sj-specb:hover {
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--win));
+}
+.sj-specb > svg {
+  flex: none;
+  color: var(--accent);
+}
+.sj-specb > span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.sj-specb b,
+.sj-specb small {
+  display: block;
+  overflow: hidden;
+}
+.sj-specb b {
+  font-weight: 600;
+  line-height: 19px;
+}
+.sj-specb small {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+}
+.sj-specb.off,
+.sj-specb.off:hover {
+  border: 1px solid var(--line);
+  background-color: var(--win);
+  color: var(--txt3);
+  cursor: not-allowed;
+}
+.sj-specb.off:hover {
+  background-color: var(--win2);
+}
+.sj-specb.off > svg {
+  color: var(--txt3);
+}
+
+/* ---------- ปุ่มรวมกับผล ---------- */
+.sj-form > .an-state,
+.sj-ends {
+  height: 40px;
+}
+.sj-ends {
+  display: flex;
+  gap: 6px;
+}
+.sj-ends > .btn {
+  height: 40px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.sj-form .an-words {
+  line-height: 17px;
+}
+.sj-form > .an-state > b {
+  min-width: 96px;
+}
+.sj-form .an-words small {
+  display: inline;
+  margin-left: 6px;
+}
+.sj-ends > .btn.sj-go {
+  flex: 1;
+  font-size: 14px;
+}
+/* ลอยเหนือฟอร์ม ฟอร์มกับปุ่มรวมไม่ขยับ */
+.sj-form > .an-state.sj-error {
+  position: absolute;
+  z-index: 3;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  height: auto;
+  align-items: flex-start;
+  padding: 9px 6px 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--win));
+  box-shadow: 0 8px 20px color-mix(in srgb, black 20%, transparent);
+  animation: sp-rise 0.2s ease-out;
+}
+.sj-errw {
+  flex: 1;
+  min-width: 0;
+  line-height: 20px;
+  text-align: start;
+}
+.sj-error .icon-btn {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+/* ---------- หน้าต่างค่าของไฟล์ที่รวม ---------- */
+.sj-spec {
+  gap: 14px;
+}
+.enc-dlg .sj-result {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--win2);
+  font-size: 13.5px;
+  color: var(--txt);
+}
+.sj-result > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+/* ---------- รายการที่บันทึกไว้ ---------- */
+.sj-lists {
+  margin-bottom: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+}
+.sj-lists > .enc-link {
+  margin-left: 2px;
+}
+.sj-lists > [aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+.sj-listrow {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding-right: 4px;
+  border-radius: 9px;
+}
+.sj-listrow:hover {
+  background: var(--win2);
+}
+.sj-listrow > button:first-child {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 8px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.sj-listrow > button:first-child:focus-visible {
+  outline: 2px solid var(--accent-d);
+  outline-offset: -2px;
+  border-radius: 9px;
+}
+.sj-listrow svg {
+  flex: none;
+}
+.sj-listrow > button:first-child > svg {
+  color: var(--accent);
+}
+.sj-listrow span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sj-listrow small {
+  flex: none;
+  font-size: 12px;
+  color: var(--txt3);
+}
+.sj-listrow .icon-btn {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--txt3);
+}
+.sj-listbad {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  color: var(--bad-ink);
+}
+.sj-listbad > span {
+  flex: 1;
+}
+
+/* ---------- ถามก่อนลบ ---------- */
+.sj-tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: var(--win);
+  color: var(--txt);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.sj-tick:hover {
+  background-color: var(--win2);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--win));
+}
+.sj-tick > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--win));
+  border-radius: 6px;
+  color: var(--win);
+  font: 600 13px/1 var(--font);
+}
+.sj-tick.on > i {
+  border: 1.5px solid var(--accent);
+  background: var(--accent);
+}
+.sj-tick small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--txt3);
+}

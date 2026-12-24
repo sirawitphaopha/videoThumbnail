@@ -1,50 +1,18 @@
 /* บรรทัดใต้ตัวเลข บอกว่าเก็บที่ไหน กำลังทำถึงไหน เสร็จแล้วหรือพลาดเพราะอะไร (BUGS ข้อ 1113)
    สูงเท่ากันทุกสภาพ · เสร็จแล้วอยู่จนแก้ค่าหรือปิด เพราะมีปุ่มให้กดต่อ */
-import { useEffect, useState } from "react";
 import { IbStop, IcFolder, IcGallery } from "../../../components/icons";
 import { IcWarn } from "../../../components/icons/encode";
-import { useToast } from "../../../components/Toasts";
 import { CardIcon } from "../../../components/ui";
-import { api, grabApi } from "../../../lib/api";
 import { fmtSize } from "../../../lib/format";
 import { requestGalleryJump } from "../../../lib/galleryJump";
-import { useSettings } from "../../../lib/settings";
+import { useClipDir, useReveal } from "../make/useClipDir";
 import type { AnimPg } from "./useAnim";
-
-/** โฟลเดอร์ที่ไฟล์จะไปอยู่ ตั้งแยกไว้ใช้ที่ตั้ง ไม่ตั้งอยู่กับภาพเฟรมของเรื่อง */
-function useDest(path: string) {
-  const { settings } = useSettings(),
-    own = settings?.anim?.dir ?? "",
-    [frames, setFrames] = useState("");
-  useEffect(() => {
-    let live = true;
-    grabApi
-      .dir(path)
-      .then((d) => {
-        if (live) setFrames(d ?? "");
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [path]);
-  return own || frames;
-}
 
 export default function AnimState({ pg, onGallery }: { pg: AnimPg; onGallery?: () => void }) {
   const { making, blocked, long, req, spec, frames } = pg,
     { state } = making,
-    dest = useDest(req.path),
-    toast = useToast();
-  const reveal = (file: string) => {
-    // รุ่นทดสอบ ตัวตรวจตั้ง window.__openDry จดว่ากดแทนการเปิด Explorer ที่จะเด้งขึ้นจอ
-    const w = window as unknown as { __openDry?: boolean; __openDryLog?: string[] };
-    if (import.meta.env.DEV && w.__openDry) {
-      (w.__openDryLog ??= []).push(file);
-      return;
-    }
-    api.revealMovie(file).catch((e: unknown) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
-  };
+    dest = useClipDir(req.path),
+    reveal = useReveal();
   if (state.at === "making")
     return (
       <div className="an-state" role="status" data-an-state="making">

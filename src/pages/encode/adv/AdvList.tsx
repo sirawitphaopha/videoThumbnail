@@ -115,6 +115,7 @@ function Rows({ adv }: { adv: Adv }) {
             <AdvLine
               s={s}
               act={act}
+              book={codec.id}
               lit={lit?.name === s.field.name}
               speed={s.field.name === codec.speedParam && s.field.use === "yes"}
             />

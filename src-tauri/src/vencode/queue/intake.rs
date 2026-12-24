@@ -60,7 +60,7 @@ impl Queue {
         let ids = self.edit(|items| {
             let mut have: HashSet<String> = items
                 .iter()
-                .filter(|i| matches!(i.state, EncodeState::Wait | EncodeState::Work))
+                .filter(|i| i.unfinished() && i.job.scene.is_none())
                 .map(|i| same_work(&i.job.src, i.job.cut))
                 .collect();
             let mut ids = vec![];
@@ -75,6 +75,32 @@ impl Queue {
         })?;
         self.read_missing();
         Ok(ids)
+    }
+
+    /// งานที่ตั้งค่ามาครบแล้วจากหน้าฉาก · about คือชื่อที่แสดง เลขเรื่องบนชั้น เป็นหนังผู้ใหญ่ไหม · กดซ้ำไม่ได้สองเรื่อง
+    pub fn add_job(
+        self: &Arc<Self>,
+        job: EncodeJob,
+        (title, movie, adult): (String, Option<String>, bool),
+    ) -> Result<(), QueueProblem> {
+        self.edit(|items| {
+            if items.iter().any(|i| i.unfinished() && i.job == job) {
+                return Ok(());
+            }
+            items.push(EncodeItem {
+                id: format!("enc-{}", unique()),
+                title,
+                movie,
+                adult,
+                own_tracks: !job.tracks.is_empty(),
+                added: crate::grab::now_ms(),
+                job,
+                ..EncodeItem::default()
+            });
+            Ok(())
+        })?;
+        self.read_missing();
+        Ok(())
     }
 
     /// อ่านเรื่องที่ยังไม่ได้อ่าน เบื้องหลัง · ใส่ไฟล์เพิ่มระหว่างอ่าน รอบใหม่ต่อคิวรอบเก่า แล้วค่อยถามว่าเหลืออะไรยังไม่ได้อ่าน
@@ -161,6 +187,10 @@ impl Queue {
 }
 
 impl EncodeItem {
+    fn unfinished(&self) -> bool {
+        matches!(self.state, EncodeState::Wait | EncodeState::Work)
+    }
+
     pub(super) fn unread(&self) -> bool {
         self.source.is_none() && self.bad.is_none()
     }

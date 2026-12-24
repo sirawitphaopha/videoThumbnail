@@ -15,7 +15,7 @@ use crate::app::library::LibraryStore;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::app::tools::tools_dir;
-use crate::grab::moving::{Moving, record_moving};
+use crate::grab::moving::{Moving, clips_dir, record_moving};
 use crate::grab::{calc, now_ms};
 use crate::vencode::Ctx;
 use crate::vencode::slots::{self, SHOT, Slot, Turn};
@@ -109,7 +109,11 @@ pub async fn anim_make(
             path: &path,
             spec: &spec,
         };
-        let dir = target_dir(&app, Path::new(&path));
+        let dir = {
+            let store = app.state::<SettingsStore>();
+            let set = store.current.lock_or_recover();
+            clips_dir(&set, Path::new(&path))
+        };
         let made = with_ctx(&app, &slot, |cx| {
             let mut made = DESK.save(&ask, (&dir, &name), cx, &done)?;
             // ไฟล์เสร็จแล้ว จดไม่ได้ไม่ใช่ทำไม่สำเร็จ
@@ -135,19 +139,6 @@ pub async fn anim_stop(id: String) -> Result<(), String> {
         Ok(())
     })
     .await
-}
-
-/// โฟลเดอร์ที่ตั้งไว้ของภาพเคลื่อนไหว ไม่ได้ตั้งใช้ที่เดียวกับภาพเฟรม · แยกโฟลเดอร์ละเรื่องเหมือนกัน
-fn target_dir(app: &AppHandle, movie: &Path) -> PathBuf {
-    let store = app.state::<SettingsStore>();
-    let set = store.current.lock_or_recover();
-    let own = set.anim.dir.trim();
-    let folder = if own.is_empty() {
-        set.frame_img.folder()
-    } else {
-        Some(PathBuf::from(own))
-    };
-    calc::save_dir(movie, folder.as_deref())
 }
 
 /// จดลงรายการภาพที่บันทึกของเรื่อง · ไฟล์นอกชั้นวางไม่มีที่จด

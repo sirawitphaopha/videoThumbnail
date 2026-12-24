@@ -3,7 +3,7 @@
    แก้ข้อในเมนูที่นี่ที่เดียว สองที่เปลี่ยนตามกัน · ข้อที่ใช้หลายหน้า (ดูภาพ คัดลอก ส่งไปเป็นปก หัวใจ เปิดโฟลเดอร์ บันทึกภาพ) มาจากตัวกลาง components/menuItems.tsx กับ saveMenu.tsx
    ภาพเคลื่อนไหวกับฉากมีเฉพาะข้อที่ใช้ได้กับชนิดนั้น (BUGS ข้อ 1113) */
 import type { CtxItem } from "../../components/CtxMenu";
-import { IcFrames, IcInfo, IcWatch } from "../../components/icons";
+import { IcCompare, IcFrames, IcInfo, IcWatch } from "../../components/icons";
 import { IcScene } from "../../components/icons/encode";
 import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../components/menuItems";
 import { saveMenuItems } from "../../components/saveMenu";
@@ -96,6 +96,13 @@ function stillGroups(it: GalShot, acts: GalleryActs, go: Go, close: () => void):
         icon: <IcFrames size={15} />,
         why: gone,
         run: go(() => void acts.grab(it)),
+      },
+      {
+        id: "compare",
+        label: L("compareFrames"),
+        icon: <IcCompare size={15} />,
+        why: gone,
+        run: go(() => void acts.compare(it)),
       },
       folderItem(it, acts, go),
     ],

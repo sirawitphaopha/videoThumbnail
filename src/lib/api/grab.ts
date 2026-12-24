@@ -127,6 +127,8 @@ export const grabApi = {
     call<SaveOut[]>("grab_save", { req, doc, bg }),
   saved: (movie: string, id: string | null) => call<SavedOut[]>("grab_saved", { movie, id }),
   dir: (movie: string) => call<string>("grab_dir", { movie }),
+  /** โฟลเดอร์ของภาพเคลื่อนไหวกับคลิปที่ตัดจากหนังเรื่องนี้ */
+  clipsDir: (movie: string) => call<string>("grab_clips_dir", { movie }),
   /** เรื่องอื่นบนชั้นวางที่ภาพเฟรมจะลงโฟลเดอร์เดียวกับหนังเรื่องนี้ (ชื่อซ้ำ บันทึกไม่ได้ · BUGS ข้อ 170.5 ①) */
   clash: (movie: string) => call<string[]>("grab_clash", { movie }),
   /** ที่ว่างก่อนแตกเฟรม (target cache แคชภาพเต็ม) หรือก่อนบันทึก (save โฟลเดอร์ที่เก็บภาพของหนัง) · frames จำนวนภาพ w × h ขนาดภาพ · deep ภาพ 16 บิต */

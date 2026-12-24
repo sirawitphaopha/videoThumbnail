@@ -72,7 +72,7 @@
   border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--win));
   border-radius: 6px;
   background: var(--win);
-  color: white;
+  color: var(--win);
   font: 600 12px/1 var(--font);
   cursor: pointer;
 }
@@ -299,10 +299,14 @@
 }
 .sp-join {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   padding: 0 10px 10px;
 }
 .sp-join .btn {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
 }
 .sp-detail + .sp-join {
   border-top: 0;
@@ -360,6 +364,13 @@
   box-shadow: 0 8px 20px color-mix(in srgb, black 24%, transparent);
   animation: sp-rise 0.2s ease-out;
 }
+.sp-removed > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
 .sp-removed .btn {
+  flex: none;
   height: 28px;
 }

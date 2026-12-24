@@ -1,26 +1,45 @@
 /* แผงขวาของหน้าฉาก รายชื่อฉากกับรายละเอียดของฉากที่เลือก (BUGS ข้อ 1112) */
-import { memo, useLayoutEffect, useMemo, useRef } from "react";
-import { IbMerge, IbRange, IbUndo, IcClose, IcRefresh } from "../../components/icons";
+import { lazy, memo, Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { IbMerge, IbRange, IbUncheck, IbUndo, IcClose, IcRefresh } from "../../components/icons";
 import { IcScene } from "../../components/icons/encode";
 import InfoTip from "../../components/InfoTip";
-import type { SavedScene, VidTable } from "../../lib/api";
+import type { SavedScene, SceneList, VidTable } from "../../lib/api";
 import { nearMoved, useNearRows } from "../../lib/nearRows";
 import { scrollQuiet } from "../../components/ovbar/ovCalc";
-import { clock1, longText } from "../../lib/scene/scale";
+import { framesIn } from "../../lib/scene/joinCalc";
+import { longText } from "../../lib/scene/scale";
 import { NOT_YET, SCENE_READY } from "../../lib/scene/ready";
 import { tip } from "../../lib/tips";
-import { firstMs } from "../../lib/watchJob";
+import SceneLists from "./join/SceneLists";
 import SceneDetail from "./SceneDetail";
+import type { SceneGo } from "./ScenePage";
 import SceneRow from "./SceneRow";
 import { RowSkeleton } from "./SceneSkeleton";
 import { useSame } from "./useSame";
 import type { ScenePg } from "./useScenePage";
 
-export default function ScenePanel({ pg }: { pg: ScenePg }) {
-  const { items, set, cur } = pg,
+/** โหลดตอนเปิดครั้งแรก หน้าฉากจึงไม่ช้าลง */
+const JoinPanel = lazy(() => import("./join/JoinPanel"));
+
+export default function ScenePanel({ pg, go }: { pg: ScenePg; go: SceneGo }) {
+  const { items, set, cur, join, side } = pg,
     waiting = !set.items && !set.failed && !set.broken,
     open = useSame((s: SavedScene) => pg.open(s)),
-    tick = useSame((s: SavedScene) => pg.tick(s.id));
+    tick = useSame((s: SavedScene) => join.tick(s.id)),
+    openList = useSame((l: SceneList) => join.show(l)),
+    removeList = useSame((l: SceneList) => void pg.removeList(l)),
+    lists = useMemo(
+      () => (SCENE_READY.join ? <SceneLists side={side} onOpen={openList} onRemove={removeList} /> : null),
+      [side, openList, removeList],
+    );
+  if (join.open)
+    return (
+      <aside className="sp-panel" data-sp-panel>
+        <Suspense fallback={<RowSkeleton />}>
+          <JoinPanel pg={pg} go={go} />
+        </Suspense>
+      </aside>
+    );
   return (
     <aside className="sp-panel" data-sp-panel>
       <div className="sp-phead">
@@ -35,18 +54,29 @@ export default function ScenePanel({ pg }: { pg: ScenePg }) {
       ) : waiting ? (
         <RowSkeleton />
       ) : items.length ? (
-        <List items={items} on={cur?.id} ticked={pg.ticked} table={pg.stage.w.table} onPick={open} onTick={tick} />
+        <List
+          items={items}
+          on={cur?.id}
+          ticked={join.ticked}
+          table={pg.stage.w.table}
+          onPick={open}
+          onTick={tick}
+          above={lists}
+        />
       ) : (
-        <div className="sp-none" data-sp-none>
-          <IcScene size={26} />
-          <b>เรื่องนี้ยังไม่มีฉากที่จำไว้</b>
-          <span>เล่นไปถึงจุดที่ชอบแล้วกดเริ่มฉาก</span>
-          <span>ถึงตอนท้ายกดจบฉาก แล้วกดจำเป็นฉากใหม่</span>
-        </div>
+        <>
+          {lists}
+          <div className="sp-none" data-sp-none>
+            <IcScene size={26} />
+            <b>เรื่องนี้ยังไม่มีฉากที่จำไว้</b>
+            <span>เล่นไปถึงจุดที่ชอบแล้วกดเริ่มฉาก</span>
+            <span>ถึงตอนท้ายกดจบฉาก แล้วกดจำเป็นฉากใหม่</span>
+          </div>
+        </>
       )}
       {cur && <SceneDetail key={cur.id} pg={pg} s={cur} />}
       {pg.draft && <DraftNote pg={pg} />}
-      {!!items.length && <JoinRow pg={pg} />}
+      {(!!items.length || !!join.picked.length) && <JoinRow pg={pg} />}
       <Removed pg={pg} />
     </aside>
   );
@@ -75,9 +105,11 @@ type ListProps = {
   table: VidTable | null;
   onPick: (s: SavedScene) => void;
   onTick: (s: SavedScene) => void;
+  /** อยู่เหนือแถวฉากในกล่องเลื่อนเดียวกัน */
+  above: React.ReactNode;
 };
 /** เล่นหนังหรือลากอยู่ รายชื่อไม่ถูกวาดใหม่ */
-const List = memo(function List({ items, on, ticked, table, onPick, onTick }: ListProps) {
+const List = memo(function List({ items, on, ticked, table, onPick, onTick, above }: ListProps) {
   const root = useRef<HTMLDivElement>(null),
     [a, b] = useNearRows(root, items.length, 16, (r) => r.children),
     // แถวไกลจอใช้ชิ้นเดิมทุกรอบ React ข้ามให้ เลื่อนเร็ว ๆ แล้วไม่สร้างใหม่ห้าร้อยแถว
@@ -97,6 +129,7 @@ const List = memo(function List({ items, on, ticked, table, onPick, onTick }: Li
   }, [at, on]);
   return (
     <div className="sp-list" data-sp-list>
+      {above}
       <div ref={root}>
         {items.map((s, i) =>
           i >= a && i < b ? (
@@ -135,12 +168,12 @@ function DraftNote({ pg }: { pg: ScenePg }) {
   );
 }
 
-/** เลือกหลายฉากไว้รวมเป็นไฟล์เดียว */
-function JoinRow({ pg }: { pg: ScenePg }) {
-  const { items, ticked } = pg,
-    list = items.filter((s) => ticked.includes(s.id)),
+/** เลือกหลายฉากไว้รวมเป็นไฟล์เดียว นับฉากของเรื่องอื่นที่ติ๊กไว้ด้วย */
+function JoinRow({ pg: { join } }: { pg: ScenePg }) {
+  const list = join.picked,
     ms = list.reduce((sum, s) => sum + (s.to - s.from) * 1000, 0),
-    frames = list.reduce((sum, s) => sum + s.frames[1] - s.frames[0] + 1, 0),
+    frames = list.reduce((sum, s) => sum + framesIn(s), 0),
+    films = new Set(list.map((s) => s.title)).size,
     why = SCENE_READY.join ? (list.length < 2 ? "เลือกอย่างน้อย 2 ฉากก่อน" : null) : NOT_YET;
   return (
     <div className="sp-join">
@@ -148,23 +181,40 @@ function JoinRow({ pg }: { pg: ScenePg }) {
         type="button"
         className={"btn btn-sm " + (why ? "btn-ghost sp-off" : "btn-ghost")}
         aria-disabled={!!why || undefined}
-        title={why ?? "เรียงลำดับและเลือกวิธีรวม"}
+        title={why ?? `เรียงลำดับและเลือกวิธีรวม${films > 1 ? ` ฉากจาก ${films} เรื่อง` : ""}`}
+        onClick={() => !why && join.show(null)}
         data-sp-join
       >
         <IbMerge size={15} />
-        {list.length > 1 ? `รวม ${list.length} ฉาก ยาว ${longText(frames, ms)}` : "เลือก 2 ฉากขึ้นไปเพื่อรวมไฟล์"}
+        {list.length > 1
+          ? `รวม ${list.length} ฉาก ยาว ${longText(frames, ms)}`
+          : list.length
+            ? "เลือกอีก 1 ฉากเพื่อรวมไฟล์"
+            : "เลือก 2 ฉากขึ้นไปเพื่อรวมไฟล์"}
       </button>
+      {list.length > 0 && (
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="เลิกเลือกทุกฉาก"
+          title="เลิกเลือกทุกฉาก รวมฉากของเรื่องอื่น"
+          onClick={join.untickAll}
+          data-sp-uncheck
+        >
+          <IbUncheck size={15} />
+        </button>
+      )}
     </div>
   );
 }
 
 /** ลบแล้วเลิกทำได้ตรงนั้น ขึ้นทับหัวรายชื่อ แผงไม่ขยับ */
 function Removed({ pg }: { pg: ScenePg }) {
-  const { removed, set, stage } = pg;
+  const { removed, set } = pg;
   if (!removed) return null;
   return (
-    <div className="sp-removed" key={removed.id} role="status" data-sp-removed>
-      <span>ลบฉากที่ {clock1(firstMs(stage.w.table, removed.from))} แล้ว</span>
+    <div className="sp-removed" key={removed.key} role="status" data-sp-removed>
+      <span data-elip>{removed.text}</span>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => void set.undo()}>
         <IbUndo size={14} />
         เลิกทำ

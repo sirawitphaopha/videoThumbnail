@@ -5,9 +5,10 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use super::saved::{Cover, Scene, Span};
+use super::saved::{Cover, Scene, SceneFile, Span};
 use crate::app::testkit::tools;
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
+use crate::vencode::Ctx;
 
 /// เฟรมถัดไปสว่างขึ้นเท่านี้ ช่วงที่ใช้ได้ของวิดีโอคือ 16 ถึง 235 จึงบอกได้ 73 เฟรม
 const STEP: f64 = 3.0;
@@ -58,6 +59,8 @@ pub fn numbered(dir: &Path, name: &str, timing: &str, more: &str) -> PathBuf {
 }
 
 pub const X264: &str = "-c:v libx264 -qp 0 -g 24 -bf 2";
+/// มีเฟรม B จริง · qp 0 คือไม่เสียคุณภาพ x264 ไม่ทำเฟรม B ให้
+pub const WITH_B: &str = "-c:v libx264 -qp 1 -g 24 -bf 3 -b_strategy 0";
 
 /// เลขเฟรมที่เผาในภาพ
 pub fn frame_in(jpg: &[u8]) -> u32 {
@@ -66,4 +69,103 @@ pub fn frame_in(jpg: &[u8]) -> u32 {
     let light = all / f64::from(picture.width() * picture.height());
     // JPG ใช้ช่วงเต็ม 0 ถึง 255
     (light * 219.0 / 255.0 / STEP).round() as u32
+}
+
+/// เลขเฟรมของทุกภาพในไฟล์ ถอดทั้งไฟล์อ่านความสว่างของแผ่น Y ตรง ๆ
+pub fn numbers(file: &Path) -> Vec<u32> {
+    let size = probe(file, "stream=width,height");
+    let side = |name: &str| -> usize {
+        let value = size
+            .split(['\n', '|'])
+            .find_map(|p| p.trim().strip_prefix(name));
+        value.unwrap().trim_start_matches('=').parse().unwrap()
+    };
+    let (w, h) = (side("width"), side("height"));
+    let args = |line: &str| -> Vec<OsString> { line.split(' ').map(OsString::from).collect() };
+    let mut all = args("-nostdin -v error -i");
+    all.push(file.into());
+    all.extend(args(
+        "-map 0:V:0 -vf setpts=N/24/TB -fps_mode passthrough -pix_fmt yuv420p -f rawvideo -",
+    ));
+    let out = run_tool_timeout(&tools(), "ffmpeg", &all, Duration::from_secs(120)).unwrap();
+    let said = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        tool_succeeded("ffmpeg", &out.status) && said.trim().is_empty(),
+        "{said}"
+    );
+    let frame = w * h * 3 / 2;
+    assert_eq!(out.stdout.len() % frame, 0);
+    let number = |picture: &[u8]| {
+        // กลางภาพ ขอบที่เติมดำไม่นับ
+        let row = &picture[w * (h / 2) + w * 3 / 8..][..w / 4];
+        let light = row.iter().map(|v| f64::from(*v)).sum::<f64>() / row.len() as f64;
+        ((light - 16.0) / STEP).round() as u32
+    };
+    out.stdout.chunks(frame).map(number).collect()
+}
+
+pub fn probe(file: &Path, what: &str) -> String {
+    let mut args: Vec<OsString> = "-v error -of compact=p=0 -show_entries"
+        .split(' ')
+        .map(OsString::from)
+        .collect();
+    args.extend([what.into(), file.into()]);
+    let out = run_tool_timeout(&tools(), "ffprobe", &args, Duration::from_secs(60)).unwrap();
+    String::from_utf8_lossy(&out.stdout).into()
+}
+
+/// เวลากับความยาวของทุกแพ็กเก็ตในแทร็กนี้
+pub fn packets(file: &Path, track: &str) -> Vec<(f64, f64)> {
+    let mut args: Vec<OsString> = format!(
+        "-v error -select_streams {track} -show_entries packet=pts_time,duration_time -of csv=p=0"
+    )
+    .split(' ')
+    .map(OsString::from)
+    .collect();
+    args.push(file.into());
+    let out = run_tool_timeout(&tools(), "ffprobe", &args, Duration::from_secs(60)).unwrap();
+    let lines = String::from_utf8_lossy(&out.stdout).to_string();
+    let pair = |line: &str| {
+        let mut cells = line
+            .trim()
+            .split(',')
+            .map(|cell| cell.parse().unwrap_or(0.0));
+        (cells.next().unwrap(), cells.next().unwrap_or(0.0))
+    };
+    lines
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(pair)
+        .collect()
+}
+
+/// เสียงแทร็กแรกเริ่มและจบเมื่อไหร่ เทียบกับเฟรมแรกของภาพ
+pub fn sound_ends(file: &Path) -> (f64, f64) {
+    let zero = packets(file, "V:0")
+        .iter()
+        .map(|p| p.0)
+        .fold(f64::MAX, f64::min);
+    let sound = packets(file, "a:0");
+    let (last, long) = sound.last().unwrap();
+    (sound[0].0 - zero, last + long - zero)
+}
+
+/// ของรอบตัวของงาน ไม่มีใครสั่งหยุด
+pub fn ctx<'a>(tools: &'a Path, work: &'a Path) -> Ctx<'a> {
+    Ctx {
+        tools,
+        work,
+        user_encoders: work,
+        priority: "normal",
+        expect: None,
+        stop: &|| false,
+        emit: &|_| {},
+    }
+}
+
+pub fn cut_file(path: &str, bytes: u64) -> SceneFile {
+    serde_json::from_value(json!({
+        "path": path, "copy": true, "from": 1.0, "to": 2.0, "frames": [24, 47], "bytes": bytes, "at": 5,
+    }))
+    .unwrap()
 }

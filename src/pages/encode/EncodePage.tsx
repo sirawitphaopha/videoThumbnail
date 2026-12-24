@@ -6,23 +6,27 @@ import "../../styles/encode.css";
 import EncodeDialogs from "./EncodeDialogs";
 import EncodeFoot from "./EncodeFoot";
 import EncodeTop from "./EncodeTop";
+import GuideTips from "./guide/GuideTips";
 import PowerDialog from "./PowerDialog";
 import QueuePane from "./QueuePane";
 import SetPane from "./SetPane";
 import { useEncodePage } from "./useEncodePage";
 
-export default function EncodePage(p: { req: EncodeReq | null; onConsumed: () => void }) {
+type Props = { req: EncodeReq | null; onConsumed: () => void; onGuide: () => void };
+export default function EncodePage({ onGuide, ...p }: Props) {
   const pg = useEncodePage(p);
   return (
-    <div className="encpage" data-encodepage data-view={pg.view}>
-      <EncodeTop pg={pg} />
-      <div className="enc-body">
-        <QueuePane pg={pg} />
-        <SetPane pg={pg} />
+    <GuideTips onGuide={onGuide}>
+      <div className="encpage" data-encodepage data-view={pg.view}>
+        <EncodeTop pg={pg} />
+        <div className="enc-body">
+          <QueuePane pg={pg} />
+          <SetPane pg={pg} />
+        </div>
+        <EncodeFoot pg={pg} />
+        <EncodeDialogs pg={pg} />
+        <PowerDialog acts={pg.acts} />
       </div>
-      <EncodeFoot pg={pg} />
-      <EncodeDialogs pg={pg} />
-      <PowerDialog acts={pg.acts} />
-    </div>
+    </GuideTips>
   );
 }

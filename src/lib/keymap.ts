@@ -32,6 +32,7 @@ export const KEY_GROUPS: { id: string; title: string; scope: string; note?: stri
   { id: "graph", title: "หน้ากราฟเสียง", scope: "graph" },
   { id: "watch", title: "หน้าดูหนัง", scope: "watch" },
   { id: "grab", title: "หน้าเฟรม", scope: "grab", note: "ลูกศรใช้กับภาพขยาย" },
+  { id: "compare", title: "หน้าเทียบเฟรม", scope: "compare" },
   { id: "range", title: "ส่วนเลือกช่วงเวลาที่จะแตกเฟรม", scope: "range", note: "ใช้ตอนไม่ได้พิมพ์ในช่องเวลา" },
 ];
 
@@ -159,6 +160,22 @@ export const ACTIONS: KeyAction[] = [
   { id: "grab.copy", group: "grab", label: "คัดลอกภาพ", keys: ["Ctrl+KeyC"] },
   { id: "grab.select-all", group: "grab", label: "เลือกทุกภาพในตาราง", keys: ["Ctrl+KeyA"] },
   { id: "grab.subs", group: "grab", label: "ภาพขยาย เปิดปิดซับ", keys: ["KeyS"] },
+  // หน้าเทียบเฟรม (แผน encode ชั้น 4.1) ลูกศรซ้ายขวาสลับไฟล์แบบ slow.pics ขึ้นลงเปลี่ยนเฟรม
+  { id: "cmp.file-1", group: "compare", label: "ไฟล์ที่ 1", keys: ["Digit1", "Numpad1"] },
+  { id: "cmp.file-2", group: "compare", label: "ไฟล์ที่ 2", keys: ["Digit2", "Numpad2"] },
+  { id: "cmp.file-3", group: "compare", label: "ไฟล์ที่ 3", keys: ["Digit3", "Numpad3"] },
+  { id: "cmp.file-4", group: "compare", label: "ไฟล์ที่ 4", keys: ["Digit4", "Numpad4"] },
+  { id: "cmp.file-next", group: "compare", label: "ไฟล์ถัดไป", keys: ["ArrowRight"] },
+  { id: "cmp.file-prev", group: "compare", label: "ไฟล์ก่อนหน้า", keys: ["ArrowLeft"] },
+  { id: "cmp.frame-next", group: "compare", label: "เฟรมถัดไปในรายการ", keys: ["ArrowDown", "PageDown"] },
+  { id: "cmp.frame-prev", group: "compare", label: "เฟรมก่อนหน้าในรายการ", keys: ["ArrowUp", "PageUp"] },
+  { id: "cmp.step-next", group: "compare", label: "เดินหน้าหนึ่งเฟรมทุกไฟล์", keys: ["Period"] },
+  { id: "cmp.step-prev", group: "compare", label: "ถอยหนึ่งเฟรมทุกไฟล์", keys: ["Comma"] },
+  { id: "cmp.fit", group: "compare", label: "พอดีจอ", keys: ["Digit0", "Numpad0"] },
+  { id: "cmp.real", group: "compare", label: "100% หนึ่งจุดภาพต่อหนึ่งจุดของจอ", keys: ["KeyZ"] },
+  { id: "cmp.smooth", group: "compare", label: "เปิดปิดเกลี่ยพิกเซล", keys: ["KeyS"] },
+  { id: "cmp.diff", group: "compare", label: "เปิดปิดจุดต่าง", keys: ["KeyD"] },
+  { id: "cmp.full", group: "compare", label: "เต็มจอ", keys: ["KeyF"] },
 ];
 
 /** คีย์พื้นฐานของช่อง รายการ และหน้าต่าง ปรับไม่ได้ แบบโปรแกรมทั่วไป · แสดงในหน้าตั้งค่าให้รู้ว่ามี */

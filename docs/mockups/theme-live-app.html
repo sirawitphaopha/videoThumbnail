@@ -394,6 +394,7 @@
       return { ok: free >= need, need, free, drive, dir };
     },
     grab_dir: () => "D:\\หนัง\\ฉากตัด (2025) frames",
+    grab_clips_dir: () => "D:\\หนัง\\ฉากตัด (2025) frames",
     vid_scenes: async () => { await new Promise((r) => setTimeout(r, 300)); return Array.from({ length: 20 }, (_, i) => 30 + i * 170); },
     vid_scenes_stop: () => null,
   });

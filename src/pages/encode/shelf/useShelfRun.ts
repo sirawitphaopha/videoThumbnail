@@ -5,6 +5,7 @@ import { useToast } from "../../../components/Toasts";
 import type { Page } from "../../../components/Sidebar";
 import { api, vencShelfApi, type EncodedItem, type EncodedSkip } from "../../../lib/api";
 import { moreOf } from "../../../lib/encode/shelfStore";
+import { sendCompare } from "../../../lib/encodeBus";
 import { fmtSize } from "../../../lib/format";
 import { problemOf } from "../problem";
 import { encodeAgain, takeForQueue } from "./reuse";
@@ -77,6 +78,7 @@ export function useShelfRun(nav: ShelfNav, onAsk: (ask: ShelfAsk) => void) {
     play: (it) => run("play", "เปิดไฟล์ไม่ได้", () => api.playMovie(it.path)),
     folder: (it) => run("folder", "เปิดโฟลเดอร์ไม่ได้", () => api.revealMovie(it.path)),
     bitrate: (it) => nav.onBitrate(it.path),
+    compare: (it) => sendCompare({ files: [{ path: it.src }, { path: it.path }] }),
     info: (it) => nav.onInfo(it.path),
     shelf: put,
     use: reuse,

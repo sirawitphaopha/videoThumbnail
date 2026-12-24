@@ -211,8 +211,8 @@
       "name": "encode ฉาก และเทียบเฟรม",
       "files": [
         "src/pages/(encode|scene|compare)/",
-        "src/components/(AppMakePages|sidebar/|codec/|CodecPanel)",
-        "src/lib/(pageReady|useMakeNav|encodeBus|encode/)",
+        "src/components/(AppMakePages|sidebar/|codec/|CodecPanel|guide/|InfoTip|infotip/)",
+        "src/lib/(pageReady|useMakeNav|encodeBus|encode/|tipGuide)",
         "src/lib/api/(vencode|scene)",
         "src/styles/(encode|scene|compare)",
         "src-tauri/src/(vencode|scene|anim|compare)/"
@@ -231,8 +231,13 @@
         "encode-adv-live",
         "encode-shelf",
         "encode-shelf-live",
+        "encode-guide",
         "scene-page",
+        "scene-join",
+        "scene-join-live",
         "scene-page-live",
+        "compare",
+        "compare-live",
         "anim",
         "anim-live"
       ]

@@ -19,6 +19,7 @@ use super::verify::{self, Expected};
 use super::{Ctx, look, problems, setup, size, sound, video_stage};
 use crate::app::finish::{ApplyProblem, cancelled, fail, free_name};
 use crate::app::outfile::{drive_letter, fmt_gb, free_space};
+use crate::scene::{SceneJob, coded};
 
 /// ของที่ทุกขั้นใช้ร่วมกัน
 pub struct Work<'a> {
@@ -52,6 +53,10 @@ impl Work<'_> {
 }
 
 pub fn encode(job: &EncodeJob, cx: &Ctx) -> Result<EncodeResult, ApplyProblem> {
+    // รวมหลายฉากเรียกกลับมาที่นี่ทีละฉาก งานย่อยไม่มีช่อง scene
+    if let Some(SceneJob::Join(join)) = &job.scene {
+        return coded::encode(job, join, cx);
+    }
     let t0 = Instant::now();
     let path = Path::new(&job.src);
     let file = path.file_name().unwrap_or_default().to_string_lossy();

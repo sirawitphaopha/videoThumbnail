@@ -1,0 +1,79 @@
+/* ส่วนที่หน้าคู่มือแบบใช้ร่วมกันมีเพิ่มจากคู่มือ MediaInfo (แผน encode ชั้น 3.1) · โครงหลักอยู่ app/mi-guide.css */
+/* ไอคอนหน้าชื่อกลุ่ม ชื่อเล่ม ชื่อบท และป้ายข้อมูล */
+:is(.wk-shelf, .wk-sec h4, .wk-part > h5, .wk-facts dt, .wk-none) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wk-shelf {
+  margin: 14px 0 4px;
+  padding-left: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt3);
+}
+.wk-shelf + .setnav-b {
+  margin-top: 0;
+}
+.wk-part {
+  margin-top: 16px;
+}
+.wk-part > h5 {
+  margin: 0;
+  padding: 0 6px 7px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.wk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 5px 0 0;
+  font-size: 13px;
+}
+.wk-facts > div {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.wk-facts dt {
+  flex: none;
+  color: var(--txt3);
+}
+.wk-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* ข้อดี ข้อเสีย วิธีปรับ และเหตุที่ปรับไม่ได้ ไอคอนอยู่ระดับบรรทัดแรก */
+.wk-m {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+}
+.wk-m > svg {
+  flex: none;
+  margin-top: 0.3em;
+}
+.wk-m > span {
+  min-width: 0;
+}
+.wk-m.pro > svg {
+  color: var(--ok-ink);
+}
+.wk-m.con > svg {
+  color: var(--bad-ink);
+}
+.wk-m.how > svg {
+  color: var(--accent-ink);
+}
+.wk-m.no {
+  color: var(--warn-ink);
+}
+/* เล่มที่หัวข้อเป็นคำอ่าน ใช้ตัวหนังสือปกติ ไม่ใช่ตัวแบบคำสั่ง */
+.wk-sec.words :is(.wk-k, .wk-v dt) {
+  font-family: inherit;
+  font-size: 14px;
+}

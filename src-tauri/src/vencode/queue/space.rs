@@ -30,15 +30,13 @@ impl EncodeItem {
         }
     }
 
-    /// ขนาดต้นฉบับเฉพาะช่วงที่ตัด
+    /// ขนาดต้นฉบับเฉพาะช่วงที่เอามา
     fn source_bytes(&self) -> u64 {
         let Some(source) = &self.source else { return 0 };
         let size = source["size"].as_u64().unwrap_or(0);
         let whole = source["duration"].as_f64().unwrap_or(0.0);
-        match self.job.cut {
-            Some([from, to]) if whole > 0.0 => {
-                (size as f64 * ((to - from) / whole).clamp(0.0, 1.0)) as u64
-            }
+        match self.job.seconds() {
+            Some(part) if whole > 0.0 => (size as f64 * (part / whole).max(0.0)) as u64,
             _ => size,
         }
     }
@@ -46,7 +44,9 @@ impl EncodeItem {
     /// ที่ที่ต้องใช้โดยไม่ต้องลอง · ชุดล็อกคุณภาพคิดจากต้นฉบับ แบบอื่นรู้จากค่าที่ตั้ง
     /// แบบไม่เสียคุณภาพกับ ProRes ได้ไฟล์ใหญ่กว่าต้นฉบับหลายเท่า เทียบกับต้นฉบับแล้วจะบอกว่าพอทั้งที่ไม่พอ
     fn room_untried(&self, source: Option<&SourceInfo>) -> u64 {
-        let known = source.filter(|_| self.job.spec.video.rate.mode != "crf");
+        // งานรวมหลายฉากไม่ใช่หนังของฉากแรกทั้งเรื่อง คิดจากความยาวรวมแทน
+        let one = self.job.cut.is_some() || self.job.whole_film();
+        let known = source.filter(|_| one && self.job.spec.video.rate.mode != "crf");
         known
             .and_then(|src| {
                 let video = VideoJob::new(&self.job, src).ok()?;

@@ -136,7 +136,9 @@ function Acts({ pg, s }: { pg: ScenePg; s: SavedScene }) {
       mark: { "data-sp-cut": "" },
       label: "ตัดเป็นไฟล์",
       icon: <IcScene size={14} />,
-      why: SCENE_READY.cut ? null : NOT_YET,
+      why: !SCENE_READY.cut ? NOT_YET : pg.gone ? "ใช้ได้เมื่อเปิดหนังได้" : null,
+      title: "ได้ไฟล์ใหม่จากช่วงของฉากนี้ หนังต้นฉบับไม่ถูกแตะ",
+      run: () => pg.openCut(s),
     },
     {
       mark: { "data-sp-remove": "" },
@@ -145,7 +147,8 @@ function Acts({ pg, s }: { pg: ScenePg; s: SavedScene }) {
       icon: <IbTrash size={14} />,
       why: null,
       title: "เอาฉากนี้ออกจากรายการ หนังต้นฉบับไม่ถูกแตะ และเลิกทำได้",
-      run: () => void pg.drop(s),
+      // ฉากที่ตัดเป็นไฟล์แล้วถามก่อนว่าไฟล์เอาไว้ไหม
+      run: () => (s.files?.length ? pg.askRemove(s) : void pg.drop(s)),
     },
   ];
   return (

@@ -4,6 +4,7 @@ import CtxMenu from "../../components/CtxMenu";
 import "../../styles/av.css";
 import "../../styles/encode.css";
 import "../../styles/encode/shelf.css";
+import GuideTips from "./guide/GuideTips";
 import MadeAsk from "./shelf/MadeAsk";
 import MadeBars from "./shelf/MadeBars";
 import MadeDetail from "./shelf/MadeDetail";
@@ -11,31 +12,33 @@ import { madeView } from "./shelf/madeView";
 import { actsOf } from "./shelf/shelfActs";
 import { useMadeShelf, type MadeProps } from "./shelf/useMadeShelf";
 
-export default function EncodeShelfPage(p: MadeProps) {
+export default function EncodeShelfPage({ onGuide, ...p }: MadeProps & { onGuide: () => void }) {
   const sh = useMadeShelf(p),
     { selected, menu, run } = sh;
   return (
-    <div className="encpage" data-encshelf={sh.adult ? "adult" : "normal"} data-state={sh.state}>
-      <MadeBars sh={sh} />
-      <div className="content over">
-        <div className="shelfwrap" ref={sh.wrap} onContextMenu={sh.openMenu} data-es-list>
-          {madeView(sh)}
+    <GuideTips onGuide={onGuide}>
+      <div className="encpage" data-encshelf={sh.adult ? "adult" : "normal"} data-state={sh.state}>
+        <MadeBars sh={sh} />
+        <div className="content over">
+          <div className="shelfwrap" ref={sh.wrap} onContextMenu={sh.openMenu} data-es-list>
+            {madeView(sh)}
+          </div>
+          {selected && <MadeDetail sh={sh} it={selected} />}
         </div>
-        {selected && <MadeDetail sh={sh} it={selected} />}
+        {menu && (
+          <CtxMenu
+            menu="encShelf"
+            title={menu.it.title}
+            x={menu.x}
+            y={menu.y}
+            onClose={sh.closeMenu}
+            groups={actsOf(menu.it).map((group) =>
+              group.map(({ id, label, icon, why }) => ({ id, label, icon, why, run: () => run.act(id, menu.it) })),
+            )}
+          />
+        )}
+        <MadeAsk sh={sh} />
       </div>
-      {menu && (
-        <CtxMenu
-          menu="encShelf"
-          title={menu.it.title}
-          x={menu.x}
-          y={menu.y}
-          onClose={sh.closeMenu}
-          groups={actsOf(menu.it).map((group) =>
-            group.map(({ id, label, icon, why }) => ({ id, label, icon, why, run: () => run.act(id, menu.it) })),
-          )}
-        />
-      )}
-      <MadeAsk sh={sh} />
-    </div>
+    </GuideTips>
   );
 }

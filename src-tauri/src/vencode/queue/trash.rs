@@ -49,12 +49,15 @@ fn check_item<'a>(
     if made.damaged {
         return Err("ต้นฉบับมีจุดเสีย ภาพในไฟล์ใหม่จึงไม่ครบ เก็บต้นฉบับไว้เผื่อกู้ได้");
     }
-    if item.job.cut.is_some() {
+    if !item.job.whole_film() {
         return Err("ไฟล์ใหม่เป็นแค่ช่วงที่ตัดมา ส่วนที่เหลือของเรื่องอยู่ในต้นฉบับที่เดียว");
     }
     let needed = all.iter().any(|other| {
         matches!(other.state, EncodeState::Wait | EncodeState::Work)
-            && other.job.src.to_lowercase() == item.job.src.to_lowercase()
+            && other
+                .job
+                .reads()
+                .any(|src| src.to_lowercase() == item.job.src.to_lowercase())
     });
     if needed {
         return Err("ในคิวยังมีเรื่องที่ต้องใช้ต้นฉบับนี้");

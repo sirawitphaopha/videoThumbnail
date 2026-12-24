@@ -1,4 +1,6 @@
 /* ส่งไฟล์เข้าหน้า encode จากหน้าไหนก็ได้ ไม่ต้องร้อยคำสั่งผ่านทุกหน้า (BUGS ข้อ 1069) · useMakeNav.ts เป็นคนรับแล้วเปลี่ยนหน้าให้ */
+import type { CompareReq } from "../pages/compare/ComparePage";
+
 export type EncodeFile = {
   path: string;
   /** เลขเรื่องบนชั้น ไม่มีคือไฟล์นอกชั้น */
@@ -32,6 +34,18 @@ export function receiveEncoded(f: (r: EncodedReq) => void) {
 }
 /** ไปที่รายการนั้นในชั้นไฟล์ที่แปลง */
 export const openEncoded = (r: EncodedReq) => opener?.(r);
+
+/** เปิดหน้าเทียบเฟรมจากเมนูคลิกขวาของหน้าไหนก็ได้ */
+let comparer: ((r: CompareReq) => void) | null = null;
+export function receiveCompare(f: (r: CompareReq) => void) {
+  comparer = f;
+  return () => {
+    if (comparer === f) comparer = null;
+  };
+}
+export const sendCompare = (r: CompareReq) => {
+  if (r.files.length) comparer?.(r);
+};
 
 export const sendEncode = (files: EncodeFile[]) => {
   if (files.length) receiver?.({ files });

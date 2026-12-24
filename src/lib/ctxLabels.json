@@ -39,6 +39,8 @@
   "crop": "ครอป",
   "encode": "ใส่คิว encode",
   "encodeN": "ใส่คิว encode {n} เรื่อง",
+  "compareFrames": "เทียบเฟรม",
+  "compareFramesN": "เทียบเฟรม {n} ไฟล์",
   "madeUp": "ขึ้นชั้นวางหนัง",
   "madeUpAdult": "ขึ้นชั้นคลังหนังผู้ใหญ่",
   "madeDown": "เอาลงจากชั้นวางหนัง",

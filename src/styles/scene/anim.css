@@ -191,6 +191,13 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
+/* มีอีกบรรทัดต่อท้าย ที่อยู่ยาวแค่ไหนก็บรรทัดเดียว */
+.an-one {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .an-words small {
   display: block;
   font-size: 12.5px;

@@ -29,7 +29,7 @@ function useFit(ratio: number) {
 }
 
 export default function SceneStage({ pg }: { pg: ScenePg }) {
-  const { stage, active, gone } = pg,
+  const { stage, active, gone, row } = pg,
     { w } = stage,
     { frame, fit } = useFit(ratioOf(w.table)),
     shot = useShot(stage, active && !gone);
@@ -45,6 +45,12 @@ export default function SceneStage({ pg }: { pg: ScenePg }) {
       {shot && (
         <div className="sp-shot" style={fit} data-overmpv>
           <img className="sp-pic" src={shot.url} alt={`เฟรม ${stage.frame}`} data-sp-shot={shot.frame ?? "near"} />
+        </div>
+      )}
+      {row.cover && (
+        // เล่นต่อกันข้ามเรื่อง คลุมด้วยเฟรมแรกของฉากถัดไประหว่างเปิดไฟล์
+        <div className="sp-shot full" data-overmpv data-sc-cover>
+          <img className="sp-pic" src={row.cover} alt="" />
         </div>
       )}
       <StageWord pg={pg} />

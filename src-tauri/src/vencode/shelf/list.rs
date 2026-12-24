@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use super::super::history::Encoded;
-use super::covers::{Album, Picture};
+use super::covers::{Album, KeptCover, Picture};
 use super::films::Films;
 use super::presence::Away;
 use super::{EncodedItem, line};
@@ -34,7 +34,11 @@ fn item(e: &Encoded, around: &Around, seen: &HashMap<PathBuf, Away>) -> EncodedI
     let film = around.films.source_of(e);
     let away = |path: &str| seen.get(Path::new(path)).copied().unwrap_or(Away::Slow);
     let (src_away, away) = (away(&e.src), away(&e.path));
-    let cover = around.films.cover_for(e).or_else(|| kept_cover(e, around));
+    // ไฟล์ที่รวมหลายฉากใช้ปกของตัวเอง ซึ่งคือหน้าปกของฉากแรก
+    let own = around.covers.of_encoded(e).filter(|_| e.joined);
+    let own = own.map(|kept| picture(kept, around));
+    let cover = own.or_else(|| around.films.cover_for(e));
+    let cover = cover.or_else(|| kept_cover(e, around));
     let took = e.result.took;
     EncodedItem {
         id: e.id.clone(),
@@ -66,7 +70,7 @@ fn item(e: &Encoded, around: &Around, seen: &HashMap<PathBuf, Away>) -> EncodedI
             0.0
         },
         damaged: e.result.damaged,
-        cut: e.cut.is_some(),
+        cut: e.cut.is_some() || e.joined,
         trashed: e.trashed,
     }
 }
@@ -75,11 +79,15 @@ fn item(e: &Encoded, around: &Around, seen: &HashMap<PathBuf, Away>) -> EncodedI
 fn kept_cover(e: &Encoded, around: &Around) -> Option<Picture> {
     let covers = around.covers;
     let kept = covers.of_source(e).or_else(|| covers.of_encoded(e))?;
+    Some(picture(kept, around))
+}
+
+fn picture(kept: &KeptCover, around: &Around) -> Picture {
     let path = around.covers_dir.join(&kept.file);
-    Some(Picture {
+    Picture {
         path: path.to_string_lossy().to_string(),
         aspect: Some(kept.aspect),
-    })
+    }
 }
 
 #[cfg(test)]

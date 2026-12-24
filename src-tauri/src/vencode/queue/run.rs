@@ -10,6 +10,7 @@ use super::store::Inner;
 use super::{EncodeItem, EncodeState, Finished, Queue, QueueProblem};
 use crate::app::actlog;
 use crate::app::finish::{ApplyProblem, fail};
+use crate::scene::SceneJob;
 use crate::vencode::EncodeSet;
 use crate::vencode::codecs;
 use crate::vencode::power::After;
@@ -236,7 +237,9 @@ impl Queue {
 
     fn done(&self, item: &mut EncodeItem, mut made: EncodeResult) {
         let at = crate::grab::now_ms();
-        if let Err(why) = history::add(&self.history(), item, &made, at) {
+        // คลิปฉากเดียวอยู่ในคลังภาพ จดไว้กับฉากแล้ว (real.rs) ไม่ขึ้นชั้นไฟล์ที่แปลง
+        let clip = matches!(item.job.scene, Some(SceneJob::Clip { .. }));
+        if !clip && let Err(why) = history::add(&self.history(), item, &made, at) {
             actlog::note("จดไฟล์ที่แปลงแล้วไม่ได้", &why);
             made.notes.push(format!("จดลงรายการไฟล์ที่แปลงแล้วไม่ได้ {why}"));
         }
@@ -245,7 +248,7 @@ impl Queue {
         let left = self.record(|g| {
             g.tally.done += 1;
             // ตัดมาแค่ช่วงเดียว เทียบกับทั้งเรื่องไม่ได้
-            if item.job.cut.is_none() {
+            if item.job.whole_film() {
                 g.tally.saved += made.src_size as i64 - made.size as i64;
                 g.tally.damaged += u32::from(made.damaged);
             }

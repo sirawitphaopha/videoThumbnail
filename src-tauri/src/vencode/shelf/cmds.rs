@@ -235,7 +235,10 @@ pub async fn venc_shelf_trash(app: AppHandle, ids: Vec<String>) -> Answer<Vec<Re
             .into_iter()
             .filter(|i| matches!(i.state, EncodeState::Wait | EncodeState::Work));
         let bin = Bin {
-            needed: &waiting.map(|i| i.job.src).collect::<Vec<_>>(),
+            // งานรวมหลายฉากใช้หนังหลายไฟล์
+            needed: &waiting
+                .flat_map(|i| i.job.reads().map(String::from).collect::<Vec<_>>())
+                .collect::<Vec<_>>(),
             trash: &to_trash,
         };
         act::trash(file, &ids, &bin)

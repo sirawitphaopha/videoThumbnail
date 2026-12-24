@@ -13,6 +13,7 @@ use super::shelf::key;
 use super::spec::{Borders, Burn, EncodeResult, EncodeSpec, TrackPick, Zone};
 use crate::app::javmeta::jsonfile;
 use crate::app::lock::LockExt;
+use crate::scene::SceneJob;
 
 /// ช่องใหม่มีค่าตั้งต้นเสมอ ไฟล์รุ่นเก่าเปิดได้
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -50,6 +51,8 @@ pub struct Encoded {
     pub changed: Option<Vec<Change>>,
     /// คะแนนภาพที่วัดไว้
     pub score: Option<Score>,
+    /// รวมจากหลายฉาก src เป็นแค่หนังของฉากแรก
+    pub joined: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -127,6 +130,7 @@ pub fn add(file: &Path, item: &EncodeItem, made: &EncodeResult, at: i64) -> Resu
             at,
             times: last.saturating_add(1),
             before: item.source.as_ref().and_then(Facts::of),
+            joined: matches!(item.job.scene, Some(SceneJob::Join(_))),
             changed,
             ..Encoded::default()
         });

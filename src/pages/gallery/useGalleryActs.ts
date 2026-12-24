@@ -7,8 +7,9 @@ import { useFrameSave } from "../../components/saveMenu";
 import { useToast } from "../../components/Toasts";
 import { api, grabApi, nextGrabJob, sceneApi, thumbUrl, type FrameImg, type Movie } from "../../lib/api";
 import type { GrabReq } from "../../lib/grabJob";
+import { sendCompare } from "../../lib/encodeBus";
 import { patchScene } from "../../lib/savedScenes";
-import { firstMs } from "../../lib/watchJob";
+import { fileSec, firstMs } from "../../lib/watchJob";
 import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "../framegrab/grabActions";
 import { FORMATS, formatOfPath } from "../framegrab/saveFormats";
 import type { CoverImage } from "../poster/PosterPage";
@@ -134,6 +135,11 @@ export function useGalleryActs(o: GalleryGo & { refresh: (m: Movie) => void }, r
     attempt(it, "เปิดหน้าเฟรมไม่สำเร็จ", async () =>
       o.onGrab({ movie: it.m.path, id: it.m.id, range: null, ask: false, aroundMs: await msOf(it), view: it.n }),
     );
+  /** เทียบเฟรมนี้กับไฟล์อื่นของเรื่องเดียวกัน ไฟล์ที่แปลงแล้วขึ้นให้เอง */
+  const compare = (it: GalShot) =>
+    attempt(it, "เปิดหน้าเทียบเฟรมไม่สำเร็จ", async () =>
+      sendCompare({ files: [{ path: it.m.path, id: it.m.id }], at: fileSec(await tableOf(it.m.path), await msOf(it)) }),
+    );
   const reveal = (it: GalShot) => {
     if (it.saved?.exists) api.revealMovie(it.saved.path).catch(fail("เปิดโฟลเดอร์ไม่ได้"));
   };
@@ -177,6 +183,7 @@ export function useGalleryActs(o: GalleryGo & { refresh: (m: Movie) => void }, r
     reveal,
     revealWhy,
     grabPage,
+    compare,
     watchScene,
     openScene,
     makeAnim,

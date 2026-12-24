@@ -109,6 +109,9 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | Audacity | 4.0.2 | รูปคลื่นแบบ Audacity ในกราฟเสียง | ไอเดีย | [audacityteam.org](https://audacityteam.org) |
 | Jellyfin | 10.10 | ภาพเล็กตอนชี้เส้นเวลาหน้าดูหนัง ถอดคีย์เฟรมทั้งเรื่องล่วงหน้าเบื้องหลังครั้งเดียว (trickplay) | ไอเดีย · GPL-2.0 | [jellyfin.org](https://jellyfin.org) |
 | Kodi | 21.3 | ชื่อไฟล์รูปลงท้าย -poster กับ -landscape ในหน้าจับคู่ปก | ไอเดีย | [kodi.tv](https://kodi.tv) |
+| slow.pics | | การสลับภาพที่จุดเดียวกันในหน้าเทียบเฟรม | ไอเดีย | [slow.pics](https://slow.pics) |
+| comp ของ McBaws | | วิธีเลือกเฟรมมืด สว่าง และเคลื่อนไหวเร็วในหน้าเทียบเฟรม | ไอเดีย, GPLv3 | [github.com/McBaws/comp](https://github.com/McBaws/comp) |
+| JET Encoding Guide | | วิธีเทียบเฟรมให้ยุติธรรมในหน้าเทียบเฟรม | ไอเดีย, CC BY-NC 4.0 | [JET-guide](https://jaded-encoding-thaumaturgy.github.io/JET-guide) |
 | Claude Desktop | 4.23118.0 | รูปแบบเมนูหัวข้อของหน้าตั้งค่า | ไอเดีย | [claude.ai](https://claude.ai) |
 
 ### เครื่องมือที่แนบมาทำงานจริง

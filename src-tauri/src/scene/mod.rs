@@ -4,15 +4,22 @@
 //!
 //! saved.rs ฉากหนึ่งฉาก store.rs อ่านเขียน scenes.json edit.rs แก้รายการ films.rs ต่อฉากกับไฟล์หนัง tags.rs นับคำ
 //! strip.rs แถบภาพเล็ก wave.rs คลื่นเสียงของหน้าฉาก (ชั้น 2.2)
+//! ตัดกับรวมฉาก (ชั้น 2.5) cut/ ตัดโดยไม่เข้ารหัสใหม่ join/ รวมหลายฉาก lists.rs รายการเล่นต่อกัน order.rs ส่งเข้าคิว encode bin.rs ไฟล์ที่ตัดลงถังขยะ cut_cmds.rs คำสั่ง
 //! covers/ หน้าปก shots.rs ถอดภาพตรงเฟรม head.rs หัวไฟล์หนัง · desk.rs ของที่ใช้ร่วมกัน cmds.rs คำสั่งของหน้าจอ
 use serde::{Deserialize, Serialize};
 
+mod bin;
 pub mod cmds;
 mod covers;
+mod cut;
+pub mod cut_cmds;
 mod desk;
 mod edit;
 mod films;
 mod head;
+mod join;
+mod lists;
+mod order;
 mod saved;
 mod shots;
 mod store;
@@ -21,6 +28,8 @@ mod tags;
 mod wave;
 
 pub use cmds::{followed, start};
+pub use join::coded;
+pub use order::{SceneJob, clip_made};
 
 /// ค่าตั้งของภาพเคลื่อนไหว GIF WebP AVIF (store.rs ช่อง anim · BUGS ข้อ 1065)
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

@@ -2,6 +2,9 @@ use std::path::PathBuf;
 
 use super::super::testkit::*;
 use super::*;
+use crate::scene::SceneJob;
+use crate::scene::coded::{JoinJob, Part};
+use crate::vencode::spec::EncodeJob;
 
 /// คิวที่มีหนึ่งเรื่องแปลงเสร็จ ต้นฉบับกับไฟล์ใหม่มีอยู่จริง
 fn finished(tag: &str) -> (Bench, String, PathBuf, PathBuf) {
@@ -53,6 +56,38 @@ fn the_shelf_learns_the_source_went_to_the_bin() {
     b.queue.trash_source(&id).unwrap();
     assert!(history::all(&file).unwrap()[0].trashed);
     assert_eq!(b.world.listed.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+/// รวมหลายฉากเสร็จแล้วหนังของฉากแรกยังต้องอยู่ และหนังที่งานรวมในคิวต้องใช้ก็ส่งลงถังไม่ได้ (แผน encode ชั้น 2.5)
+#[test]
+fn a_joined_file_never_costs_a_film() {
+    let (b, id, src, _) = finished("venc-t-join");
+    let join = JoinJob {
+        parts: vec![Part {
+            src: src.to_string_lossy().into(),
+            from: 1.0,
+            to: 2.0,
+        }],
+        ..JoinJob::default()
+    };
+    let scene = Some(SceneJob::Join(join));
+    let put = |scene: Option<SceneJob>| b.queue.record(|g| g.items[0].job.scene = scene).unwrap();
+    put(scene.clone());
+    let why = b.queue.trash_source(&id).unwrap_err();
+    assert!(why.detail[0].contains("แค่ช่วง"), "{why:?}");
+    // แปลงทั้งเรื่องตามปกติ แต่งานรวมที่รออยู่ใช้หนังนี้เป็นฉากที่สอง
+    put(None);
+    let waiting = EncodeJob {
+        src: "D:\\หนัง\\อื่น.mkv".into(),
+        scene,
+        ..EncodeJob::default()
+    };
+    b.queue
+        .add_job(waiting, ("รวม".into(), None, false))
+        .unwrap();
+    let why = b.queue.trash_source(&id).unwrap_err();
+    assert!(why.detail[0].contains("ในคิว"), "{why:?}");
+    assert!(b.world.trashed.lock().unwrap().is_empty());
 }
 
 /// ทุกด่าน พังทีละข้อ ต้นฉบับต้องอยู่ที่เดิมทุกครั้งพร้อมเหตุผลของข้อนั้น

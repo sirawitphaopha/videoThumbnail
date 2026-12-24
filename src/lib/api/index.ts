@@ -24,6 +24,7 @@ export * from "./jav";
 export * from "./javSites";
 export * from "./tips";
 export * from "./vencode";
+export * from "./compare";
 export * from "./scene";
 
 export const api = {

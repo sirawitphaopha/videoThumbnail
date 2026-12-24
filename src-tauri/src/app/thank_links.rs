@@ -22,6 +22,13 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "github.com/ImageOptim/gifski",
         "https://github.com/ImageOptim/gifski",
     ),
+    // ต้นแบบหน้าเทียบเฟรม (BUGS ข้อ 1057.1 1144)
+    ("slow.pics", "https://slow.pics/"),
+    ("github.com/McBaws/comp", "https://github.com/McBaws/comp"),
+    (
+        "jaded-encoding-thaumaturgy.github.io/JET-guide",
+        "https://jaded-encoding-thaumaturgy.github.io/JET-guide/",
+    ),
     (
         "github.com/TheGreatMcPain/BDSup2SubPlusPlus",
         "https://github.com/TheGreatMcPain/BDSup2SubPlusPlus",

@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::scene::testkit::{cover, scene, span};
+use crate::scene::testkit::{cover, cut_file, scene, span};
 
 fn draft(movie: Option<&str>, path: &str, from: f64, to: f64) -> Draft {
     Draft {
@@ -172,4 +172,21 @@ fn scenes_follow_a_file_the_program_renamed_or_wrapped() {
     );
     let paths: Vec<_> = all.iter().map(|s| s.file.path.as_str()).collect();
     assert_eq!(paths, ["D:\\ใหม่.mkv", "D:\\b.mp4"]);
+}
+
+/// ไฟล์ที่ตัดไว้ถูกเปลี่ยนชื่อจากในโปรแกรมก็ตามไป ลงถังขยะแล้วหลุดจากฉาก
+#[test]
+fn cut_files_follow_a_rename_and_leave_with_the_bin() {
+    let mut all = vec![scene("a", "D:\\หนัง.mkv", 1.0, 2.0)];
+    all[0].files = vec![cut_file("D:\\คลิป\\1.mkv", 5), cut_file("D:\\คลิป\\2.mkv", 6)];
+    moved(
+        &mut all,
+        &[("d:/คลิป/1.MKV".into(), "D:\\คลิป\\ใหม่.mkv".into())],
+    );
+    let paths =
+        |all: &[Scene]| -> Vec<String> { all[0].files.iter().map(|f| f.path.clone()).collect() };
+    assert_eq!(paths(&all), ["D:\\คลิป\\ใหม่.mkv", "D:\\คลิป\\2.mkv"]);
+    assert_eq!(all[0].file.path, "D:\\หนัง.mkv");
+    forget_files(&mut all, &HashSet::from([key("D:/คลิป/ใหม่.mkv")]));
+    assert_eq!(paths(&all), ["D:\\คลิป\\2.mkv"]);
 }

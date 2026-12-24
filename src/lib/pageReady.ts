@@ -9,7 +9,7 @@ const READY: Partial<Record<Page, boolean>> = {
   encode: true,
   encshelf: true,
   encadult: true,
-  encguide: false,
+  encguide: true,
 };
 
 const allOn = () => import.meta.env.DEV && !!(window as unknown as { __allPages?: boolean }).__allPages;

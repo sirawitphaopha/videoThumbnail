@@ -11,13 +11,17 @@ import { fillTip, tip } from "../../../lib/tips";
 import AdvInput, { type AdvActs } from "./AdvInput";
 import { sameState, type RowState, type WhyKind } from "./advRowState";
 
-/** กล่อง ⓘ ของค่าในข้อมูล ใช้แม่แบบเดียวจากทะเบียน หัวข้อที่ไม่มีเนื้อไม่ขึ้น */
-function fieldTip(f: AdvField, shown: string): Tip {
+/** กล่อง ⓘ ของค่าในข้อมูล ใช้แม่แบบเดียวจากทะเบียน หัวข้อที่ไม่มีเนื้อไม่ขึ้น · book เล่มในคู่มือที่มีค่านี้ */
+function fieldTip(f: AdvField, shown: string, book: string): Tip {
   if (f.tipId) return tip(f.tipId);
   const t = fillTip(tip("encode.adv.field"), { what: f.what, range: f.range, now: shown, how: f.tip });
   // ค่าที่มีค่าย่อย แต่ละตัวทำคนละอย่าง ความหมายอยู่ที่ตัวมันเอง
   const parts = (f.parts ?? []).map((p): [string, string, string, string] => [p.name, p.what, "", ""]);
-  return { ...t, o: [...parts, ...(t.o ?? []).filter(([, text]) => text)] };
+  return {
+    ...t,
+    o: [...parts, ...(t.o ?? []).filter(([, text]) => text)],
+    ...(!f.own && { guide: [book, f.name] }),
+  };
 }
 
 const WHY: Record<WhyKind, React.ReactNode> = {
@@ -27,14 +31,17 @@ const WHY: Record<WhyKind, React.ReactNode> = {
   warn: <IcWarn size={14} />,
 };
 
-type Props = { s: RowState; act: AdvActs; lit: boolean; speed: boolean };
-export default memo(Line, (a, b) => a.act === b.act && a.lit === b.lit && a.speed === b.speed && sameState(a.s, b.s));
+type Props = { s: RowState; act: AdvActs; book: string; lit: boolean; speed: boolean };
+export default memo(
+  Line,
+  (a, b) => a.act === b.act && a.book === b.book && a.lit === b.lit && a.speed === b.speed && sameState(a.s, b.s),
+);
 
 /** แถวไกลจอเป็นกล่องเปล่าสูงเท่ากัน มีชื่อไว้ให้พาไปถึง */
 export const rowMark = (f: AdvField) => ({ [f.own ? "data-adv-own" : "data-adv-f"]: f.name });
 export const rowClass = (f: AdvField) => "adv-row" + (f.many ? " tall" : "");
 
-function Line({ s, act, lit, speed }: Props) {
+function Line({ s, act, book, lit, speed }: Props) {
   const { field: f, depth, changed, off, why, kind, unsettable, text, shown } = s,
     name = f.label ?? f.name,
     usable = f.use === "yes";
@@ -60,7 +67,7 @@ function Line({ s, act, lit, speed }: Props) {
       <span className={"adv-name" + (f.own ? " own" : name.length > 30 ? " long" : "")} data-depth={depth || undefined}>
         <i className="adv-dot" title={changed ? "ต่างจากชุดที่เลือก" : undefined} />
         <span data-adv-name>{name}</span>
-        <InfoTip title={name} tip={fieldTip(f, shown)} />
+        <InfoTip title={name} tip={fieldTip(f, shown, book)} />
       </span>
       {usable ? <AdvInput s={s} act={act} speed={speed} /> : <span className="adv-ctl">{reason}</span>}
       <span className="adv-back">

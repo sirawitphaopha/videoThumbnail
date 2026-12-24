@@ -95,7 +95,7 @@ impl Facts {
     /// ต้นฉบับไม่อยู่ให้อ่านแล้ว บอกเท่าที่จดไว้
     pub(super) fn hint_before(e: &Encoded) -> Self {
         // ตัดมาช่วงเดียว ความยาวของไฟล์ใหม่ไม่ใช่ความยาวของต้นฉบับ คิดบิตเรตไม่ได้
-        let seconds = if e.cut.is_none() {
+        let seconds = if e.cut.is_none() && !e.joined {
             e.result.duration
         } else {
             0.0

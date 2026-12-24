@@ -1,4 +1,6 @@
 //! แก้รายการฉาก จำ เปลี่ยน ลบ คืน ต่อกับไฟล์ที่ย้าย (BUGS ข้อ 1112) · ทำกับรายการในหน่วยความจำ store.rs เป็นคนเขียนไฟล์
+use std::collections::HashSet;
+
 use serde::{Deserialize, Deserializer};
 
 use super::films::Home;
@@ -69,6 +71,7 @@ pub fn add(scenes: &mut Vec<Scene>, draft: Draft) -> Scene {
         poses: vec![],
         liked: false,
         cover: None,
+        files: vec![],
         rest: serde_json::Map::new(),
     };
     scenes.push(scene.clone());
@@ -172,13 +175,24 @@ pub fn follow(scene: &mut Scene, home: &Home) {
 }
 
 /// โปรแกรมเปลี่ยนชื่อหรือห่อไฟล์ใหม่เอง คู่ละ (ที่เดิม ที่ใหม่) ตามลำดับที่ทำ
-/// ห่อ MP4 เป็น MKV แล้วทั้งเลขเรื่อง ชื่อ และขนาดเปลี่ยนพร้อมกัน ไม่บอกตรงนี้ฉากหลุดจากเรื่อง
+/// ห่อ MP4 เป็น MKV แล้วทั้งเลขเรื่อง ชื่อ และขนาดเปลี่ยนพร้อมกัน ไม่บอกตรงนี้ฉากหลุดจากเรื่อง · ไฟล์ที่ตัดจากฉากก็ตามไปด้วย
 pub fn moved(scenes: &mut [Scene], pairs: &[(String, String)]) {
     for (from, to) in pairs {
         let from = key(from);
-        for scene in scenes.iter_mut().filter(|s| key(&s.file.path) == from) {
-            scene.file.path.clone_from(to);
+        let places = scenes.iter_mut().flat_map(|s| {
+            let cuts = s.files.iter_mut().map(|f| &mut f.path);
+            std::iter::once(&mut s.file.path).chain(cuts)
+        });
+        for path in places.filter(|path| key(path) == from) {
+            path.clone_from(to);
         }
+    }
+}
+
+/// ไฟล์ที่ตัดไว้ลงถังขยะไปแล้ว gone คือที่อยู่แบบที่ใช้เทียบ
+pub fn forget_files(scenes: &mut [Scene], gone: &HashSet<String>) {
+    for scene in scenes {
+        scene.files.retain(|file| !gone.contains(&key(&file.path)));
     }
 }
 

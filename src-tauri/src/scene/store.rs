@@ -1,4 +1,4 @@
-//! scenes.json ฉากทั้งหมดในหน่วยความจำ แก้แล้วเขียนทั้งไฟล์ทันที (BUGS ข้อ 1112)
+//! scenes.json ฉากทั้งหมดกับรายการเล่นต่อกันในหน่วยความจำ แก้แล้วเขียนทั้งไฟล์ทันที (BUGS ข้อ 1112)
 //! 🔴 อ่านไม่ได้ทั้งไฟล์หลักและไฟล์สำรอง ไม่ถือว่าว่าง ไม่เขียนทับ · ลองอ่านใหม่ทุกครั้งที่ถาม ไฟล์ที่ถูกโปรแกรมอื่นจับไว้ชั่วคราวใช้ต่อได้เอง
 //! แก้บนสำเนาแล้วค่อยสลับเข้า เขียนไม่สำเร็จหรือล้มกลางทาง ในหน่วยความจำกับในไฟล์ยังตรงกัน
 use std::path::{Path, PathBuf};
@@ -7,6 +7,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::lists::SceneList;
 use super::saved::Scene;
 use crate::app::actlog;
 use crate::app::javmeta::jsonfile;
@@ -14,9 +15,11 @@ use crate::app::lock::LockExt;
 use crate::app::store::write_atomic;
 
 /// ทั้งไฟล์ · scenes ต้องมีเสมอ ไฟล์ที่ไม่มีช่องนี้ไม่ใช่ไฟล์ของเรา ถือว่าเสีย
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Book {
     scenes: Vec<Scene>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    lists: Vec<SceneList>,
     #[serde(flatten)]
     rest: Map<String, Value>,
 }
@@ -68,6 +71,11 @@ impl Scenes {
         Ok(look(&shelf.open(&self.file)?.scenes))
     }
 
+    pub fn lists(&self) -> Result<Vec<SceneList>, String> {
+        let mut shelf = self.shelf.lock_peek();
+        Ok(shelf.open(&self.file)?.lists.clone())
+    }
+
     /// ไฟล์หลักดีอยู่ ไม่ได้กู้มาจากไฟล์สำรองซึ่งเก่ากว่าหนึ่งรุ่น
     pub fn sound(&self) -> bool {
         let mut shelf = self.shelf.lock_peek();
@@ -78,11 +86,25 @@ impl Scenes {
         &self,
         change: impl FnOnce(&mut Vec<Scene>) -> Result<T, String>,
     ) -> Result<Edited<T>, String> {
+        self.change(|book| change(&mut book.scenes))
+    }
+
+    pub fn edit_lists<T>(
+        &self,
+        change: impl FnOnce(&mut Vec<SceneList>) -> Result<T, String>,
+    ) -> Result<Edited<T>, String> {
+        self.change(|book| change(&mut book.lists))
+    }
+
+    fn change<T>(
+        &self,
+        change: impl FnOnce(&mut Book) -> Result<T, String>,
+    ) -> Result<Edited<T>, String> {
         let mut shelf = self.shelf.lock_strict()?;
         let now = shelf.open(&self.file)?;
         let mut next = now.clone();
-        let made = change(&mut next.scenes)?;
-        let changed = next.scenes != now.scenes;
+        let made = change(&mut next)?;
+        let changed = next != *now;
         if changed {
             self.save(&next, shelf.main_ok)?;
             *shelf = Shelf {

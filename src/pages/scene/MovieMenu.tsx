@@ -1,5 +1,6 @@
 /* เรื่องที่จำฉากไว้ กับเลือกไฟล์หนังเอง กางจากปุ่มเปิดเรื่องอื่น (BUGS ข้อ 1112)
-   ทางเดียวที่ไปฉากของเรื่องอื่นได้โดยไม่ต้องหาไฟล์หนังก่อน รวมเรื่องที่หาไฟล์ไม่เจอ */
+   ทางเดียวที่ไปฉากของเรื่องอื่นได้โดยไม่ต้องหาไฟล์หนังก่อน รวมเรื่องที่หาไฟล์ไม่เจอ
+   มีเฉพาะเรื่องของคลังเดียวกับเรื่องที่เปิดอยู่ ชื่อกับภาพของคลังผู้ใหญ่ไม่ขึ้นตอนเปิดหนังทั่วไป (BUGS ข้อ 1145) */
 import { useMemo, type RefObject } from "react";
 import { IcFile } from "../../components/icons";
 import { pickFile, type SavedScene } from "../../lib/api";
@@ -31,7 +32,8 @@ export async function pickMovie() {
 type MovieProps = { from: RefObject<HTMLElement | null>; pg: ScenePg; onClose: () => void };
 export default function MovieMenu({ from, pg, onClose }: MovieProps) {
   const { items } = useSavedScenes(WHOLE),
-    movies = useMemo(() => byMovie(items ?? []), [items]),
+    { mine } = pg.side,
+    movies = useMemo(() => byMovie(mine(items ?? [])), [items, mine]),
     here = pg.subject?.path.toLowerCase();
   const run = (f: () => void) => {
     onClose();

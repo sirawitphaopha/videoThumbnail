@@ -1,0 +1,255 @@
+/* หน้าต่างตัดฉากเป็นไฟล์ กับช่องเลือกชุดค่าที่ใช้ร่วมกับการรวม (pages/scene/cut make · BUGS ข้อ 1112)
+   บรรทัดสถานะกับปุ่มที่กดไม่ได้ใช้ของหน้าต่างทำภาพเคลื่อนไหว (anim.css an-)
+   สีที่ผสมใช้ var(--win) ตัวแปลงโทนไม่แปลงค่าที่อยู่ในสูตร color-mix กับ #fff */
+.sm-cut {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* ---------- แถบภาพของไฟล์ที่จะได้ ---------- */
+.sm-film {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sm-cells {
+  position: relative;
+  display: flex;
+  height: 60px;
+  overflow: hidden;
+  background: color-mix(in srgb, black 94%, white);
+}
+.sm-part {
+  position: relative;
+  flex: none;
+  display: flex;
+}
+.sm-part > img,
+.sm-part > span {
+  flex: 1;
+  min-width: 0;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 0;
+}
+/* ส่วนที่เกินมาจากที่เลือก */
+.sm-part:not(.take)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, gold 55%, transparent) 0 2px,
+    color-mix(in srgb, black 42%, transparent) 2px 13px
+  );
+}
+.sm-film.exact .sm-part:not(.take)::after {
+  background: color-mix(in srgb, black 78%, transparent);
+}
+/* กรอบของสิ่งที่อยู่ในไฟล์ */
+.sm-take {
+  position: absolute;
+  inset: 0 0 0 0;
+  border: 3px solid var(--accent);
+  transition:
+    left 0.22s ease-out,
+    right 0.22s ease-out;
+}
+.sm-film.exact .sm-take {
+  left: var(--early);
+  right: var(--late);
+}
+.sm-times {
+  position: relative;
+  height: 20px;
+  font-size: 12.5px;
+  line-height: 20px;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sm-times b {
+  font-weight: 600;
+  color: var(--txt);
+}
+.sm-times .gone {
+  opacity: 0.45;
+}
+.sm-times > span {
+  position: absolute;
+  left: 0;
+}
+/* ป้ายอยู่ตรงจุดของมันบนแถบ ชิดกันเกินไปขยับหนีป้ายข้าง ๆ */
+.sm-times .at {
+  left: var(--at);
+}
+.sm-times .end {
+  left: auto;
+  right: 0;
+}
+
+/* ---------- วิธีตัด ---------- */
+.sm-ways {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sm-ways > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.sm-way {
+  min-width: 0;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background-color: var(--win);
+  color: var(--txt2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.sm-way > svg {
+  flex: none;
+  color: var(--accent);
+}
+.sm-way b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+  color: var(--txt);
+}
+.sm-way small {
+  display: block;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--txt3);
+  white-space: nowrap;
+}
+.sm-way:hover {
+  background-color: var(--win2);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--win));
+}
+.sm-way.on,
+.sm-way.on:hover {
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent);
+}
+.sm-way.on b {
+  color: var(--accent-ink);
+}
+.sm-way.off,
+.sm-way.off:hover {
+  background-color: var(--win2);
+  border: 1px solid var(--line);
+  cursor: not-allowed;
+}
+.sm-way.off :is(b, small, svg) {
+  color: color-mix(in srgb, var(--txt3) 62%, var(--win));
+}
+
+/* ---------- จะได้อะไร ---------- */
+.sm-gain {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: 88px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--win2);
+}
+.sm-gain p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 22px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 22px;
+  text-align: start;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+}
+.sm-gain p > svg {
+  flex: none;
+  margin-top: 3px;
+}
+.sm-gain p > .skel {
+  margin-top: 5px;
+}
+.sm-gain p[data-sc-frames] b {
+  font-size: 15px;
+  color: var(--txt);
+}
+.sm-gain p.warn {
+  color: #94680f;
+}
+.sm-gain p.good {
+  color: var(--ok-ink);
+}
+.sm-gain p.bad {
+  align-items: center;
+  color: var(--bad-ink);
+}
+.sm-gain p.bad > span {
+  flex: 1;
+  min-width: 0;
+}
+.sm-gain p.bad > svg {
+  margin-top: 0;
+}
+
+/* ---------- ชุดค่า ---------- */
+/* สองวิธีใช้ที่เดียวกัน สลับแล้วกรอบไม่ขยับ */
+.sm-swap {
+  display: grid;
+  align-items: center;
+}
+.sm-swap > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.sm-swap > .away {
+  visibility: hidden;
+}
+.sm-spec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sm-spec .dd {
+  height: 34px;
+  font-size: 13.5px;
+}
+.sm-spec > .btn {
+  flex: none;
+  height: 34px;
+}
+.enc-dlg .sm-with {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  color: var(--txt2);
+}
+.sm-with > svg {
+  flex: none;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-take {
+    transition: none;
+  }
+}

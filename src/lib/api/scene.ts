@@ -1,6 +1,7 @@
 /* ทางคุยของฉากที่จำไว้กับภาพเคลื่อนไหว (src-tauri/src/scene · BUGS ข้อ 1112) · แผน docs/PLAN-2026-12-23-ระบบ-encode.md
    คำว่า scene ในโค้ดเดิม (vid_scenes data-wscene) หมายถึงจุดเปลี่ยนฉากของภาพ ของที่จำไว้ใช้ชื่อ SavedScene */
 import { call } from "./core";
+import type { EncodeJob } from "./vencode";
 
 /** ค่าตั้งของภาพเคลื่อนไหว ช่อง anim ใน settings.json · dir ว่างคือที่เดียวกับภาพเฟรม */
 export type AnimSet = { dir: string };
@@ -33,7 +34,31 @@ export type SavedScene = {
   cover: { at: number; path: string; auto: boolean } | null;
   /** ไฟล์ที่ชื่อกับขนาดตรงกันมากกว่าหนึ่งไฟล์ ไม่รู้ว่าไฟล์ไหน จึงไม่ต่อให้ · ปกติว่าง */
   unsure?: string[];
+  /** ไฟล์ที่ตัดออกมาแล้ว เก่าไปใหม่ · ฉากที่จำก่อนมีการตัดไม่มีช่องนี้ */
+  files?: SceneFile[];
 };
+/** ไฟล์ที่ตัดจากฉาก · frames เฟรมต้นทางที่อยู่ในไฟล์จริง ไม่ใช่ที่เลือก หน้าเทียบเฟรมใช้จับคู่ */
+export type SceneFile = {
+  path: string;
+  /** ไม่ได้เข้ารหัสใหม่ */
+  copy: boolean;
+  from: number;
+  to: number;
+  frames: [number, number];
+  bytes: number;
+  at: number;
+};
+/** ตัดแบบไม่เข้ารหัสใหม่แล้วจะได้อะไร วินาทีในไฟล์หนัง · early เริ่มเร็วกว่าที่เลือกกี่วินาที
+    ok เท็จคือตัดแบบนี้ไม่ได้เพราะ why */
+export type CutPlan = { start: number; early: number; end: number; frames: number; ok: boolean; why: string };
+/** ต่อตรง ๆ ได้ไหม · why หนึ่งช่องต่อหนึ่งข้อที่ไม่ตรงกับฉากแรก ฉากเดียวมีได้หลายช่อง */
+export type JoinPlan = { ok: boolean; why: { id: string; text: string }[]; frames: number; seconds: number };
+/** เสียงตรงรอยต่อ fade วินาที 0 คือไม่ทำ · curve ชื่อโค้งของตัวกรอง afade */
+export type SceneSeam = { fade: number; curve: string };
+export type SceneJoined = { path: string; frames: number; seconds: number; bytes: number };
+/** รายการเล่นต่อกันที่บันทึกไว้ ไม่มีไฟล์ · joins น้อยกว่า scenes หนึ่งตัว · id ว่างคือรายการใหม่ */
+export type SceneList = { id: string; name: string; made: number; scenes: string[]; joins: SceneSeam[] };
+export type JoinAsk = { ids: string[]; copy: boolean; job: EncodeJob | null; joins: SceneSeam[]; name: string };
 /** ช่องที่ไม่ส่งคงเดิม · coverAt null ให้โปรแกรมเลือกหน้าปกใหม่ */
 export type SceneChange = Partial<
   Pick<SavedScene, "from" | "to" | "frames" | "name" | "note" | "tags" | "poses" | "liked">
@@ -51,8 +76,8 @@ export const sceneApi = {
   /** ช่วงเดียวกันเป๊ะของเรื่องเดิมไม่จำซ้ำ คืนตัวเดิม */
   add: (scene: SceneNew) => call<SavedScene>("scene_add", { ...scene }),
   set: (id: string, change: SceneChange) => call<SavedScene>("scene_set", { id, change }),
-  /** ลบแค่รายการ คืนของที่ลบไว้ให้เลิกทำ */
-  remove: (ids: string[]) => call<SavedScene[]>("scene_remove", { ids }),
+  /** ลบแค่รายการ คืนของที่ลบไว้ให้เลิกทำ · trash ส่งไฟล์ที่ตัดไว้ลงถังขยะด้วย หนังต้นฉบับไม่ถูกแตะ */
+  remove: (ids: string[], trash = false) => call<SavedScene[]>("scene_remove", trash ? { ids, trash } : { ids }),
   restore: (items: SavedScene[]) => call<void>("scene_restore", { items }),
   tags: (adult: boolean) => call<{ tags: SceneWord[]; poses: SceneWord[] }>("scene_tags", { adult }),
   /** ภาพเล็กตรงเฟรมตามลำดับของ times (เวลาเริ่มของเฟรมในไฟล์ เป็นวินาที) เปิดด้วย thumbUrl · null ยังไม่ได้ภาพนั้น
@@ -65,4 +90,17 @@ export const sceneApi = {
       done false คืออ่านทั้งเรื่องยังไม่ถึงท้ายช่วง ถามใหม่เมื่อได้เหตุการณ์ scene-wave (payload คือที่อยู่หนัง) */
   wave: (path: string, from: number, to: number, points: number) =>
     call<{ peaks: number[]; done: boolean }>("scene_wave", { path, from, to, points }),
+
+  /** เรียงตาม ids */
+  cutPlan: (ids: string[]) => call<CutPlan[]>("scene_cut_plan", { ids }),
+  /** copy ทำทันที คืนไฟล์ที่ได้ ความคืบหน้ามาทางเหตุการณ์ scene-progress · เข้ารหัสใหม่คือส่งเข้าคิว encode คืน null */
+  cut: (id: string, copy: boolean, job: EncodeJob | null) => call<SceneFile | null>("scene_cut", { id, copy, job }),
+  joinPlan: (ids: string[]) => call<JoinPlan>("scene_join_plan", { ids }),
+  join: (ask: JoinAsk) => call<SceneJoined | null>("scene_join", { ...ask }),
+  /** หยุดงานตัดหรือรวมที่ทำอยู่ ทำได้ทีละงาน */
+  stop: () => call<void>("scene_stop", {}),
+  lists: () => call<SceneList[]>("scene_lists"),
+  saveList: (list: SceneList) => call<SceneList>("scene_list_save", { list }),
+  /** คืนรายการที่ลบไว้ให้เลิกทำ ฉากในรายการไม่หาย */
+  removeList: (id: string) => call<SceneList>("scene_list_remove", { id }),
 };

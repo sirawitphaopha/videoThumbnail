@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Page } from "../components/Sidebar";
 import type { CompareReq } from "../pages/compare/ComparePage";
 import type { SceneReq } from "../pages/scene/ScenePage";
-import { receiveEncode, receiveEncoded, type EncodedReq, type EncodeReq } from "./encodeBus";
+import { receiveCompare, receiveEncode, receiveEncoded, type EncodedReq, type EncodeReq } from "./encodeBus";
 
 export function useMakeNav(send: (p: Page) => void) {
   const [encodeReq, setEncodeReq] = useState<EncodeReq | null>(null);
@@ -25,6 +25,14 @@ export function useMakeNav(send: (p: Page) => void) {
       receiveEncoded((r) => {
         setMadeReq(r);
         send(r.adult ? "encadult" : "encshelf");
+      }),
+    [send],
+  );
+  useEffect(
+    () =>
+      receiveCompare((r) => {
+        setCompareReq(r);
+        send("compare");
       }),
     [send],
   );

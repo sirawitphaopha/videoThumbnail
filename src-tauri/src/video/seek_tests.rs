@@ -74,6 +74,27 @@ fn sound_before_the_picture_does_not_shift_it() {
     }
 }
 
+/// ไม่รู้ว่าคีย์เฟรมอยู่ไหนจึงถอยเกินสิบวินาที ffmpeg ต้องไม่เลื่อนเวลาเอง · หนังยาวพอให้ถอยได้เต็ม เลขเฟรมบอกด้วยความสว่างที่วนทุก 72 เฟรม (BUGS ข้อ 1142)
+#[test]
+fn a_long_run_up_still_lands_on_the_frame() {
+    let dir = TempDir::new("seek-long");
+    for (name, how) in [
+        ("สาย.ts", "-c:v libx264 -qp 0 -g 240 -bf 2"),
+        ("แผ่น.mpg", MPEG2),
+    ] {
+        let film = dir.path().join(name);
+        let source = "nullsrc=s=96x64:r=24:d=30,geq=lum=16+mod(N\\,72)*3:cb=128:cr=128";
+        ffmpeg(
+            &format!("-f lavfi -i {source} -fps_mode passthrough {how}"),
+            &film,
+        );
+        for n in [239, 264, 300, 480, 700] {
+            let back = |film: &Path, at: f64| runway(&tools(), film, at);
+            assert_eq!(first(&film, n, back), n % 72, "{name} เฟรม {n}");
+        }
+    }
+}
+
 /// รู้ว่าคีย์เฟรมอยู่ไหน เริ่มใกล้กว่าตอนไม่รู้ และยังได้เฟรมเดิม
 #[test]
 fn a_known_keyframe_starts_close_and_still_lands() {
@@ -102,10 +123,11 @@ fn only_films_without_an_index_start_early() {
     }
     for name in ["a.ts", "a.M2TS", "a.vob", "a.mpg"] {
         let film = PathBuf::from(name);
-        let want = ["-ss", "48.000000", "-itsoffset", "-12.000000"];
+        let early = |at, jump, back| ["-ss", at, "-dts_delta_threshold", jump, "-itsoffset", back];
+        let want = early("48.000000", "22", "-12.000000");
         assert_eq!(open_at(&tools(), &film, 60.0), want, "{name}");
         // ต้นเรื่องถอยได้แค่ถึงต้นไฟล์
-        let want = ["-ss", "0.000000", "-itsoffset", "-3.000000"];
+        let want = early("0.000000", "13", "-3.000000");
         assert_eq!(open_at(&tools(), &film, 3.0), want, "{name}");
         assert_eq!(
             open_at(&tools(), &film, -1.0),

@@ -384,6 +384,24 @@
   color: var(--accent-ink);
   margin-right: 6px;
 }
+/* ไปอ่านหัวข้อเดียวกันในคู่มือ */
+.tipmore {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tipmore:hover {
+  border-color: var(--accent);
+}
 
 /* ---------- ตัวช่วยหาดีเลย์ (มอคอัป audio-merge.html บรรทัด 297–305) ---------- */
 .lanes2 {

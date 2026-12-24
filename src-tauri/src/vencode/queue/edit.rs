@@ -218,6 +218,7 @@ impl Queue {
                 && job.spec == tried.spec
                 && job.tracks == tried.tracks
                 && job.cut == tried.cut
+                && job.scene == tried.scene
                 && job.crop == tried.crop
                 && job.burn == tried.burn
                 && job.zones == tried.zones

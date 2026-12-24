@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub use super::picture::{Borders, Burn, PictureSpec};
+use crate::scene::SceneJob;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
@@ -182,6 +183,33 @@ pub struct EncodeJob {
     pub burn: Option<Burn>,
     /// คุณภาพแยกช่วงเวลา · แต่ละเรื่องเวลาไม่ตรงกัน จึงไม่ไปกับชุด
     pub zones: Vec<Zone>,
+    /// งานจากหน้าฉาก ตัดฉากเดียวหรือรวมหลายฉาก (scene/order.rs) · ไม่มีคือแปลงหนังตามปกติ
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene: Option<SceneJob>,
+}
+
+impl EncodeJob {
+    /// แปลงหนังทั้งเรื่อง ไม่ใช่แค่ช่วงหนึ่งหรือหลายฉากรวมกัน · ไม่ใช่แล้วไฟล์ใหม่แทนต้นฉบับไม่ได้
+    pub fn whole_film(&self) -> bool {
+        self.cut.is_none() && self.scene.is_none()
+    }
+
+    /// หนังทุกไฟล์ที่งานนี้ต้องอ่าน รวมหลายฉากใช้หนังหลายเรื่อง
+    pub fn reads(&self) -> impl Iterator<Item = &str> {
+        let parts = match &self.scene {
+            Some(SceneJob::Join(join)) => join.parts.as_slice(),
+            _ => &[],
+        };
+        std::iter::once(self.src.as_str()).chain(parts.iter().map(|p| p.src.as_str()))
+    }
+
+    /// ความยาวของช่วงที่เอามา ไม่มีคือทั้งเรื่อง
+    pub fn seconds(&self) -> Option<f64> {
+        match (&self.scene, self.cut) {
+            (Some(SceneJob::Join(join)), _) => Some(join.parts.iter().map(|p| p.to - p.from).sum()),
+            (_, cut) => cut.map(|[from, to]| to - from),
+        }
+    }
 }
 
 /// ไฟล์ที่แปลงเสร็จและตรวจผ่านแล้ว
