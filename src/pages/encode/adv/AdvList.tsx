@@ -19,6 +19,7 @@ import { TABS } from "./useAdvFind";
 /** แถวที่เห็นพร้อมกันที่ 1280 × 800 ใช้ตอนวาดรอบแรกก่อนรู้ขนาดจริง */
 const FIRST = 14;
 const ZONES = "แยกช่วงเวลา";
+const NO_FILM = "เพิ่มไฟล์เข้าคิวก่อน จึงลองค่าได้";
 const JUST_PICKED_MS = 1500;
 
 export default function AdvList({ adv }: { adv: Adv }) {
@@ -31,6 +32,7 @@ export default function AdvList({ adv }: { adv: Adv }) {
         <span />
         <span>ถ้าไม่ตั้งใช้</span>
         <span>ความหมาย</span>
+        <span />
       </div>
       {/* กล่องเลื่อนคนละใบต่อแท็บ เปลี่ยนแท็บแล้วเริ่มบนสุดเสมอ */}
       <div className="adv-list" key={`${codec.id} ${find.tab} ${find.only}`} data-adv-list>
@@ -75,6 +77,7 @@ function Rows({ adv }: { adv: Adv }) {
       grid: (f) => now.current.setOver({ kind: "matrix", name: f.name }),
       goto: (name) => now.current.find.goto(name),
       swap: (f) => now.current.swapFor(f),
+      lab: (f) => now.current.setOver({ kind: "lab", field: f }),
     }),
     [],
   );
@@ -119,6 +122,7 @@ function Rows({ adv }: { adv: Adv }) {
               book={codec.id}
               lit={lit?.name === s.field.name}
               speed={s.field.name === codec.speedParam && s.field.use === "yes"}
+              noLab={adv.job ? null : NO_FILM}
             />
           ) : (
             <div

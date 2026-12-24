@@ -20,6 +20,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(import.meta.dirname, "..");
+/** ที่เดียวกับที่ตัวคิวใช้ ไม่ตามค่า TEMP */
+const HOME = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Temp") : tmpdir();
 const args = process.argv.slice(2),
   from = args.find((a) => !a.startsWith("--")) ?? join(ROOT, "scripts");
 
@@ -49,7 +51,7 @@ setTimeout(() => appendFileSync(log, \`จบ \${name}\\n\`), Number(ms));\n`,
   );
   const env = { ...process.env, MS_TURN_NAME: name };
   delete env.MS_HEAVY_TURN;
-  const start = (...a) => {
+  const startIn = (env, ...a) => {
     const kid = spawn(process.execPath, a, { env, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
     kid.said = "";
     kid.stderr.on("data", (d) => (kid.said += d));
@@ -57,6 +59,7 @@ setTimeout(() => appendFileSync(log, \`จบ \${name}\\n\`), Number(ms));\n`,
     kids.push(kid);
     return kid;
   };
+  const start = (...a) => startIn(env, ...a);
   /** งานหนักปลอมผ่านตัวคุมตัวจริง */
   const heavy = (what, ms, ...flags) => start(guard, ...flags, "--", process.execPath, job, log, what, String(ms));
   const lines = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
@@ -91,6 +94,19 @@ setTimeout(() => appendFileSync(log, \`จบ \${name}\\n\`), Number(ms));\n`,
   }
   {
     fresh();
+    const a = heavy("ก", 3000);
+    await wrote("เริ่ม ก");
+    const moved = { ...env, TEMP: dir, TMP: dir },
+      b = startIn(moved, guard, "--", process.execPath, job, log, "ย้ายที่เก็บชั่วคราว", "1500");
+    await until(() => b.said.includes("รอคิว"));
+    check("งานที่ย้ายโฟลเดอร์ชั่วคราวไปที่อื่น ยังเห็นว่ารอใคร", b.said.includes(`หมายเลข ${a.pid} `), b.said);
+    const c = heavy("มาก่อน", 100, "--first");
+    await over(a, b, c);
+    const order = lines().filter((l) => l.startsWith("เริ่ม"));
+    check("และยังเข้าคิวเดียวกัน", order.join() === "เริ่ม ก,เริ่ม มาก่อน,เริ่ม ย้ายที่เก็บชั่วคราว", order);
+  }
+  {
+    fresh();
     const a = start(guard, "--", process.execPath, guard, "--", process.execPath, job, log, "ข้างใน", "100");
     check("ตัวคุมที่ถูกเรียกจากงานที่ถือคิวอยู่ ไม่รอตัวเอง", (await wrote("จบ ข้างใน")) && (await over(a)), a.said);
     a.kill();
@@ -118,7 +134,7 @@ setTimeout(() => appendFileSync(log, \`จบ \${name}\\n\`), Number(ms));\n`,
   }
   {
     fresh();
-    const queue = join(tmpdir(), name, "queue"),
+    const queue = join(HOME, name, "queue"),
       ticket = join(queue, "0-1-1");
     writeFileSync(ticket, "บัตรของตัวที่ปิดไปแล้ว");
     utimesSync(ticket, new Date(0), new Date(0));
@@ -127,7 +143,7 @@ setTimeout(() => appendFileSync(log, \`จบ \${name}\\n\`), Number(ms));\n`,
     check("เก็บบัตรนั้นทิ้งให้ด้วย", !existsSync(ticket));
   }
   for (const kid of kids) if (kid.exitCode === null) kid.kill();
-  rmSync(join(tmpdir(), name), { recursive: true, force: true });
+  rmSync(join(HOME, name), { recursive: true, force: true });
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   const level = readFileSync(join(from, "test/level.mjs"), "utf8");
   check("ตัวรันเทสตามระดับถือคิวทั้งชุด", /if \(!plan\) await takeTurn\(/.test(level));
@@ -151,6 +167,12 @@ async function red() {
     ],
     ["เทสก่อน commit ไม่ได้คิวก่อน", "lib/heavy-turn.mjs", "${first ? 0 : 1}-", "1-"],
     ["งานข้างในเข้าคิวซ้ำ", "lib/heavy-turn.mjs", "process.env.MS_HEAVY_TURN = NAME;", ""],
+    [
+      "บัตรคิวตามค่า TEMP ของแต่ละงาน",
+      "lib/heavy-turn.mjs",
+      'process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Temp") : tmpdir()',
+      "tmpdir()",
+    ],
     ["บัตรเก่าขวางคิว", "lib/heavy-turn.mjs", "!!at && Date.now() - at.mtimeMs < GONE", "!!at"],
     ["บัตรเก่าค้างในคิว", "lib/heavy-turn.mjs", "if (!waiting) rmSync(ticket, { force: true });", ""],
     ["ไม่บอกว่ารอใคร", "lib/heavy-turn.mjs", "if (line !== told) tell(", "if (false) tell("],

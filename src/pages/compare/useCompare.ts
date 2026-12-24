@@ -85,7 +85,7 @@ export function useCompare(req: CompareReq | null, onConsumed: () => void) {
     });
   };
 
-  const open = async ({ files: asked, at }: CompareReq) => {
+  const open = async ({ files: asked, at, on, frames }: CompareReq) => {
     const mine = ++turn.current;
     setOpening(true);
     setPicking("");
@@ -101,12 +101,13 @@ export function useCompare(req: CompareReq | null, onConsumed: () => void) {
       // หน้าที่ส่งคู่มารู้อยู่แล้วว่าไฟล์แรกคือต้นฉบับ
       const known = paths.length > 1 && first.path === paths[0],
         base = known ? first.path : got.base,
-        fresh: Doc = { ...BLANK, base: got.base, files: got.files, on: first.path, fixed: known },
+        seen = got.files.some((f) => f.path === on) ? on! : first.path,
+        fresh: Doc = { ...BLANK, base: got.base, files: got.files, on: seen, fixed: known },
         d = moved(fresh, base),
-        own: Frame[] = at === undefined ? [] : [{ at, why: "own" }];
+        own: Frame[] = frames ?? (at === undefined ? [] : [{ at, why: "own" }]);
       now.current = { ...d, frames: own, at: at ?? null };
       setDoc(now.current);
-      void pick(base);
+      if (!frames) void pick(base);
     } catch (e) {
       if (turn.current === mine) bad(e, "เปิดไฟล์ไม่สำเร็จ");
     } finally {

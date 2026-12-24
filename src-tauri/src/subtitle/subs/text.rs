@@ -344,3 +344,32 @@ pub(crate) fn frame_time(duration: f64, seed: u64, attempt: u64) -> f64 {
 
 /// ภาพมืดหรือภาพเรียบมาก JPEG จะเล็กผิดปกติ ลองเวลาใหม่ได้ภาพที่ดูรู้เรื่องกว่า
 pub(crate) const FRAME_MIN_BYTES: usize = 9000;
+
+/// ภาพที่ดูรู้เรื่องที่สุดจากสามเวลาที่สุ่ม · ไม่ได้เลยสักภาพคือเสียงหรือซับยาวกว่าภาพ เวลาที่สุ่มจากความยาวไฟล์
+/// จึงเลยภาพสุดท้ายไปแล้ว ถอยมาเอาต้นเรื่อง (BUGS ข้อ 1161)
+pub(crate) fn random_frame(
+    tools: &Path,
+    movie: &Path,
+    duration: f64,
+    seed: u64,
+) -> Option<Vec<u8>> {
+    let at = |t| frame_jpg(tools, movie, t, 540).ok();
+    let mut best: Option<Vec<u8>> = None;
+    for attempt in 0..3 {
+        let Some(jpg) = at(frame_time(duration, seed, attempt)) else {
+            continue;
+        };
+        let enough = jpg.len() >= FRAME_MIN_BYTES;
+        if best.as_ref().is_none_or(|b| jpg.len() > b.len()) {
+            best = Some(jpg);
+        }
+        if enough {
+            break;
+        }
+    }
+    best.or_else(|| at(1.0)).or_else(|| at(0.0))
+}
+
+#[cfg(test)]
+#[path = "frame_tests.rs"]
+mod frame_tests;

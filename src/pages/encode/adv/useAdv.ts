@@ -53,6 +53,8 @@ export type AdvOver =
   | { kind: "matrix"; name: string }
   | { kind: "paste"; path: string | null }
   | { kind: "save" }
+  /** ห้องลองค่า field null คือลองสองรุ่นของตัวเข้ารหัส */
+  | { kind: "lab"; field: AdvField | null }
   /** settings ปิดแล้วไปเพิ่มตัวเข้ารหัสในหน้าตั้งค่า */
   | { kind: "leave"; settings?: boolean };
 
@@ -176,6 +178,8 @@ export function useAdv(pg: AdvHost, table: EncodeTable, mine: MyPreset | null) {
     changedAll: states.filter((s) => s.changed).length,
     about,
     it,
+    /** งานของเรื่องนั้นพร้อมค่าที่ตั้งอยู่ในหน้าต่าง ยังไม่มีเรื่องได้ null */
+    job,
     single,
     duration,
     zones,

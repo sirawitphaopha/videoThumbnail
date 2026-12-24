@@ -10,8 +10,10 @@ import SearchBox from "../../../components/SearchBox";
 import { Switch } from "../../../components/ui";
 import type { EncodeCodec, EncodeGpu, EncodeTable } from "../../../lib/api";
 import { gpuWhy, tryGpu, useGpu } from "../../../lib/encode/gpu";
+import { readyExes } from "../../../lib/encode/labValues";
 import { tip } from "../../../lib/tips";
 import ExePick from "../exe/ExePick";
+import LabOpen from "../lab/LabOpen";
 import { TAB } from "./advMarks";
 import type { Adv } from "./useAdv";
 import { TABS } from "./useAdvFind";
@@ -172,6 +174,13 @@ export function AdvTabs({ adv }: { adv: Adv }) {
         </span>
       )}
       <ExePick codec={adv.codec.id} id={adv.exe.id} onChange={adv.setExe} data-adv-exe="" />
+      {readyExes(adv.exe.all).length > 1 && (
+        <LabOpen
+          field="exe"
+          off={adv.job ? null : "เพิ่มไฟล์เข้าคิวก่อน จึงเทียบสองรุ่นได้"}
+          onOpen={() => adv.setOver({ kind: "lab", field: null })}
+        />
+      )}
     </div>
   );
 }

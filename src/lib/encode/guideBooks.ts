@@ -41,6 +41,7 @@ export const BASICS: GuideBook = {
   parts: [
     partOf("เลือกให้ตรงงาน", e("preset", "container", "tracks", "langs")),
     partOf("คุณภาพกับขนาดไฟล์", e("quality", "crf", "bitrate", "target")),
+    partOf("ลองค่าและคะแนนภาพ", e("lab.room", "lab.kinds")),
     partOf("ภาพ", e("bits", "hdr", "size")),
     partOf("เสียงที่แปลง", e("codec.eac3", "codec.pcm")),
     partOf("คิว", e("know", "jobs", "priority", "after")),

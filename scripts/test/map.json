@@ -231,6 +231,8 @@
         "encode-adv-live",
         "encode-exe",
         "encode-exe-live",
+        "lab",
+        "lab-live",
         "encode-shelf",
         "encode-shelf-live",
         "encode-guide",
@@ -242,6 +244,8 @@
         "scene-page-live",
         "compare",
         "compare-live",
+        "lab",
+        "lab-live",
         "anim",
         "anim-live"
       ]

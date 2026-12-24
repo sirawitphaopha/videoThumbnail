@@ -19,6 +19,9 @@ tauri-build = { version = "2.8.1", features = [] }
 [dependencies]
 # ตารางเกรนฟิล์มตามค่า ISO ให้ตัวเข้ารหัส AV1 (BUGS ข้อ 1159 · รายงาน encode ข้อ 10.14.15) · เอาเฉพาะส่วนสร้างตาราง
 av1-grain = { version = "0.5", default-features = false, features = ["create"] }
+# คะแนนความเหมือนต้นฉบับสองแบบของห้องลองค่า (แผน encode ชั้น 4.2 · รายงานข้อ 10.14.14 10.14.19) · ไม่เปิดหลายเธรดในตัว โปรแกรมแบ่งเฟรมให้แต่ละเธรดเอง
+fast-ssim2 = { version = "0.10.1", features = ["hdr-pu"] }
+butteraugli = { version = "0.10", default-features = false, features = ["avx512", "imgref"] }
 # unstable เปิดหลายหน้าเว็บในหน้าต่างเดียว ใช้กับหน้าต่างเว็บแบบเบราว์เซอร์ แถบบนกับแท็บ (BUGS ข้อ 394.6 · src/app/javmeta/browser.rs)
 tauri = { version = "2.13.1", features = ["protocol-asset", "unstable"] }
 tauri-plugin-dialog = "2"

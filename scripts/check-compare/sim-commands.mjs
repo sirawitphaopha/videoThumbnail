@@ -146,7 +146,6 @@ export function simCommands(S) {
       if (!(gain >= 1 && gain <= 32)) throw "ขยายจุดต่างได้ 1 ถึง 32 เท่า";
       return S.difference(a, b, gain);
     },
-    cmp_score: () => null,
     /** ชั้นไฟล์ที่แปลง ไฟล์ใน made แปลงจากต้นฉบับ main */
     venc_shelf: ({ adult }) => ({
       items: adult

@@ -167,3 +167,22 @@ fn sound_does_not_count_as_picture() {
     info.duration = 0.0;
     assert_eq!(kbps(&Film::new(Arc::new(info))), 0);
 }
+
+/// ไฟล์ลองของห้องลองค่า รู้ระยะเอง และชื่อคือค่าที่ลอง ไม่ใช่ชื่อไฟล์ชั่วคราว
+#[test]
+fn a_trial_is_named_by_its_value() {
+    let (src, tried) = ("D:\\หนัง\\ก.mkv", "D:\\tmp\\lab\\0-18-0.mkv");
+    let films = [film(src, HD, 9_000), film(tried, HD, 90_000)];
+    let trial = crate::vencode::lab::TrialFile {
+        path: tried.into(),
+        src: src.into(),
+        from: 612.0,
+        label: "crf 18".into(),
+    };
+    let origins = Origins::default().with_trials(vec![trial]);
+    let got = opened(&films, &origins, &links());
+    assert_eq!(got.base, src);
+    let file = &got.files[1];
+    let seen = (file.label.as_str(), file.kind, file.sure, file.offset);
+    assert_eq!(seen, ("crf 18", Kind::Encoded, Sure::Known, 612.0));
+}

@@ -22,7 +22,7 @@
   flex: 1;
   min-height: 0;
   gap: 8px;
-  --adv-cols: 300px 308px 28px 126px minmax(0, 1fr);
+  --adv-cols: 300px 308px 28px 126px minmax(0, 1fr) 28px;
 }
 
 /* ---------- แถบบน ---------- */
@@ -182,10 +182,6 @@
   margin: 8px 0;
   padding: 7px 10px;
   font-size: 13px;
-}
-.adv-pane .stat .enc-link {
-  vertical-align: middle;
-  margin-left: 4px;
 }
 .adv-group {
   display: flex;

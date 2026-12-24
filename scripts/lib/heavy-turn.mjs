@@ -10,8 +10,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 // ตัวตรวจใช้ชื่ออื่น จะได้ไม่ไปต่อคิวกับงานจริง
 const NAME = process.env.MS_TURN_NAME ?? "movie-shelf-guard",
-  DIR = join(tmpdir(), NAME),
-  QUEUE = join(DIR, "queue"),
+  // ไม่ใช้ค่า TEMP งานที่ย้าย TEMP ไปไดรฟ์อื่นวางบัตรคนละที่กับคนอื่น ลำดับคิวกับชื่อคนที่ถือคิวจึงผิด (เจอ 24 ธ.ค. 2569)
+  TEMP = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Temp") : tmpdir();
+/** ที่เก็บบัตรคิวกับบันทึกของตัวคุมงานหนัก ที่เดียวทั้งเครื่อง */
+export const DIR = join(TEMP, NAME);
+const QUEUE = join(DIR, "queue"),
   /** ใครถือคิวอยู่ ไว้บอกคนที่รอ ไม่ได้ใช้ตัดสินว่าว่างไหม */
   HOLDER = join(DIR, "heavy.lock"),
   DOOR = process.platform === "win32" ? `\\\\.\\pipe\\${NAME}` : `\0${NAME}`,

@@ -64,21 +64,10 @@ pub async fn movie_frame(
             return Ok(Some(out.to_string_lossy().to_string()));
         }
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let mut best: Option<Vec<u8>> = None;
-        for attempt in 0..3 {
-            let Ok(jpg) = frame_jpg(&tools, &movie, frame_time(duration, key, attempt), 540) else {
-                continue;
-            };
-            let enough = jpg.len() >= FRAME_MIN_BYTES;
-            if best.as_ref().is_none_or(|b| jpg.len() > b.len()) {
-                best = Some(jpg);
-            }
-            if enough {
-                break;
-            }
-        }
         // ดึงภาพไม่ได้ (ไฟล์ไม่มีภาพ หรือเสีย) ยังเป็นแถบทะแยงตามเดิม ไม่ถือว่าผิดพลาด
-        let Some(jpg) = best else { return Ok(None) };
+        let Some(jpg) = random_frame(&tools, &movie, duration, key) else {
+            return Ok(None);
+        };
         crate::app::store::write_atomic(&out, &jpg, false).map_err(|e| e.to_string())?;
         Ok(Some(out.to_string_lossy().to_string()))
     })

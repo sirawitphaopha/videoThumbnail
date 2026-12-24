@@ -113,16 +113,17 @@ fn file(read: &Read, base: &Film, around: &Around) -> CompareFile {
     } else {
         distance(film, base, around).unwrap_or_default()
     };
-    let made = around.origins.of_film(film).map(|o: &Origin| o.kind);
+    let made: Option<&Origin> = around.origins.of_film(film);
+    let name = Path::new(path).file_stem().unwrap_or_default();
     let source = is_base || around.origins.is_source(film);
     CompareFile {
         id: around.ids.get(&key(path)).cloned(),
-        label: Path::new(path)
-            .file_stem()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string(),
-        kind: made.unwrap_or(if source { Kind::Original } else { Kind::Other }),
+        label: made
+            .and_then(|o| o.label.clone())
+            .unwrap_or_else(|| name.to_string_lossy().to_string()),
+        kind: made.map_or(if source { Kind::Original } else { Kind::Other }, |o| {
+            o.kind
+        }),
         offset,
         sure,
         facts: facts(read),

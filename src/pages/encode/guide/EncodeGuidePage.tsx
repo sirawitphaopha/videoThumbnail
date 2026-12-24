@@ -36,6 +36,7 @@ import { bookOf, type GuideBook, type GuideItem, type GuidePart } from "../../..
 import { useEncodeAsk } from "../../../lib/encode/guideAsk";
 import { BASICS, FILTERS, deviceBook, presetBook, toolBook, type TipItem } from "../../../lib/encode/guideBooks";
 import { groupMark } from "../adv/advMarks";
+import { IcLab } from "../lab/labMarks";
 import { groupMark as presetMark } from "../marks";
 
 /** เรียงตามที่ใช้บ่อย ตัวที่คนรู้จักขึ้นก่อน */
@@ -77,6 +78,7 @@ const PART: Record<string, typeof IcInfo> = {
   ภาพ: IbFilm,
   เสียงที่แปลง: IcGraph,
   คิว: IcLayers,
+  ลองค่าและคะแนนภาพ: IcLab,
   ตัวเข้ารหัสต้นฉบับ: IcCodec,
   ชั้นไฟล์ที่แปลง: IcArchive,
   หน้าตั้งค่าละเอียด: IbProps,

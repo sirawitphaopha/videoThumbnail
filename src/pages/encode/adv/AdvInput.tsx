@@ -20,6 +20,8 @@ export type AdvActs = {
   goto: (name: string) => void;
   /** สลับไปตัวเข้ารหัสที่มีค่านี้ */
   swap: (f: AdvField) => void;
+  /** เปิดห้องลองค่าของช่องนี้ */
+  lab: (f: AdvField) => void;
 };
 type Props = { s: RowState; act: AdvActs; speed: boolean };
 const nameOf = (f: AdvField) => f.label ?? f.name;

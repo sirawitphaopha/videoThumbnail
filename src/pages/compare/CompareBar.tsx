@@ -19,6 +19,7 @@ import { clock } from "../framegrab/grabCalc";
 import { IcDiff, IcPixels } from "./compareIcons";
 import { MODES } from "./compareMarks";
 import type { ComparePg } from "./ComparePage";
+import ScoreButton from "./score/ScoreButton";
 import type { Mode } from "./useShots";
 
 const LOOK_TIP = tip("compare.LOOK");
@@ -93,6 +94,7 @@ export default function CompareBar({ pg }: { pg: ComparePg }) {
           <IcDiff size={14} />
           จุดต่าง
         </button>
+        <ScoreButton score={pg.score} />
       </div>
       <div className="cmp-grp cmp-where">
         <Tool

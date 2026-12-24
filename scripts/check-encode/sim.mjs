@@ -13,6 +13,7 @@
 //   gpus ผลลองการ์ดจอ [{ id, ok, card, why }] gpuTries ลองไปกี่ครั้ง · partsWaits = [800, 50] หน่วงคำสั่งจริงทีละครั้ง · fails = { venc_parse: "เหตุผล" } ทำคำสั่งของชั้น 1.4 ให้ล้ม
 //   shelfList() ไฟล์ที่แปลงทั้งสองหน้า · shelfLoad(shelfMany(1000)) วางพันรายการ · shelfLoad(shelfKinds()) กลับไปครบทุกแบบ (sim-shelf.mjs) · shelfBroken = "เหตุผล" อ่าน encodes.json ไม่ได้
 //   ตัวเข้ารหัสต้นฉบับ exes: ["x265mod"] ที่เพิ่มไว้ก่อนเปิด · exeFiles.x265mod.path ให้กล่องเลือกไฟล์ · exeGone("x265mod") exeSwap exeBack ไฟล์หาย เปลี่ยนรุ่น กลับมา · exeHold = true ค้างขั้นที่ลองอยู่ (sim-exe.mjs)
+//   ห้องลองค่า ใส่ lab: true ตอนเปิด ไม่ใส่คือไม่มีคำสั่ง lab_* cmp_* · วิธีสั่งอยู่ต้นไฟล์ ../check-lab/sim-lab.mjs · ถ่ายภาพเร็วใส่ --lab
 //   โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม คิว ชุดของฉัน และค่าตั้งยังอยู่ · เรื่องที่ค้าง work กลับเป็น wait
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -32,6 +33,9 @@ import { simQueue } from "./sim-queue.mjs";
 import { simRest } from "./sim-rest.mjs";
 import { simSeed } from "./sim-seed.mjs";
 import { simShape } from "./sim-shape.mjs";
+import { simLabCompare } from "../check-lab/sim-lab-compare.mjs";
+import { simLab } from "../check-lab/sim-lab.mjs";
+import { simScore } from "../check-lab/sim-score.mjs";
 import { simShelf } from "./sim-shelf.mjs";
 import { simShelfItems } from "./sim-shelf-items.mjs";
 import { simShelfKinds } from "./sim-shelf-kinds.mjs";
@@ -140,6 +144,20 @@ const DEFAULTS = {
   exeDefault: null,
   exeMs: 60,
   exeHold: false,
+  /** ห้องลองค่ากับคะแนนทั้งไฟล์ (../check-lab/) · labMs ต่อหนึ่งระดับ scoreMs วัดทั้งไฟล์ · labSaved ฉากที่จำไว้ [{ id, name, from, to }] */
+  lab: false,
+  labMs: 150,
+  labScenesMs: 40,
+  labScenesFail: null,
+  labHold: null,
+  labFail: {},
+  labScoreFail: {},
+  labRefuse: null,
+  labNotes: {},
+  labSaved: [{ id: "s1", name: "ฉากดาวตก", from: 32.5, to: 41 }],
+  scoreMs: 200,
+  scoreHold: false,
+  scoreFail: null,
   tick: 30,
   steps: 25,
   hold: null,
@@ -212,6 +230,8 @@ export async function encodeSim(page, options = {}) {
     simShelfMore,
     simShelf,
     simExe,
+    // ปิดไว้เป็นค่าตั้งต้น ตัวตรวจอื่นได้ Rust จำลองชุดเดิมทุกคำสั่ง
+    ...(cfg.lab ? [simLabCompare, simScore, simLab] : []),
   ]
     .map(String)
     .join(",\n");
@@ -270,7 +290,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     exes = option("exes")?.split(",").filter(Boolean) ?? null,
     section = option("settings");
   if (shelf) await openShelf(page, { adult, tone });
-  else await openEncode(page, { seed, hold: 40, tone, exes });
+  else
+    await openEncode(page, {
+      seed,
+      hold: 40,
+      tone,
+      exes,
+      lab: process.argv.includes("--lab"),
+    });
   if (section) await enterSettings(page, section);
   if (many)
     await page.evaluate(([n, adult]) => window.__enc.shelfLoad(window.__enc.shelfMany(n, adult)), [many, adult]);

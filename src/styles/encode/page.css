@@ -107,6 +107,11 @@
   background-color: #f9e9ee;
   color: #b8919e;
 }
+/* ต่อท้ายข้อความในกล่องแจ้ง ไอคอนนำหน้าดันเส้นฐานของปุ่มให้สูงกว่าตัวหนังสือข้างหน้า */
+.stat .enc-link {
+  margin-left: 4px;
+  vertical-align: middle;
+}
 
 /* ป้ายสภาพ */
 .encpill {

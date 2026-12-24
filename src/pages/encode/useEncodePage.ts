@@ -27,7 +27,9 @@ export type Dlg =
   | { kind: "sound"; ask: SoundAsk }
   | { kind: "picture" }
   /** ตั้งค่าละเอียด · preset คือแก้ชุดของฉัน ไม่ใช่ค่าของคิว */
-  | { kind: "adv"; preset?: MyPreset };
+  | { kind: "adv"; preset?: MyPreset }
+  /** ห้องลองค่าจากหัวข้อคุณภาพ bind คือช่องที่ลอง */
+  | { kind: "lab"; bind: string };
 
 const NO_ITEMS: EncodeItem[] = [];
 const NO_MINE: MyPreset[] = [];

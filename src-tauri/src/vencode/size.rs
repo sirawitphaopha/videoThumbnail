@@ -222,17 +222,34 @@ pub struct Estimate {
     pub seconds: f64,
 }
 
-/// ช่วงที่ลอง เวลาเริ่มกับความยาว · กลางของแต่ละส่วนสี่ ไม่เกินช่วงละ 5 วินาที เรื่องสั้นลองทั้งเรื่อง
+/// ลองกี่ช่วง ช่วงละกี่วินาที · เวลารวมเท่ากัน หลายช่วงสั้นแม่นกว่า วัดกับหนังจริงแปดเรื่อง สี่ช่วงช่วงละ 5 วินาที
+/// คลาดเฉลี่ย 9% มากสุด 18% แปดช่วงช่วงละ 2.5 วินาทีคลาดเฉลี่ย 5% มากสุด 13% (BUGS ข้อ 1162)
+const SPOTS: u32 = 8;
+const SPOT: f64 = 2.5;
+
+/// ช่วงที่ลอง เวลาเริ่มกับเวลาจบ · กลางของแต่ละส่วนที่ยาวเท่ากัน เรื่องสั้นลองทั้งเรื่อง
 pub(super) fn windows(from: f64, secs: f64) -> Vec<[f64; 2]> {
-    if secs <= 20.0 {
+    let n = f64::from(SPOTS);
+    if secs <= n * SPOT {
         return vec![[from, from + secs]];
     }
-    (0..4)
+    (0..SPOTS)
         .map(|i| {
-            let mid = from + secs * (f64::from(i) + 0.5) / 4.0;
-            [mid - 2.5, mid + 2.5]
+            let mid = from + secs * (f64::from(i) + 0.5) / n;
+            [mid - SPOT / 2.0, mid + SPOT / 2.0]
         })
         .collect()
+}
+
+/// ค่าจริงน่าจะห่างจากที่คาดไม่เกินเท่านี้ · สองเท่าของความคลาดของค่าเฉลี่ย ลองหลายช่วงแล้วแคบลง
+fn margin(rates: &[f64], mean: f64) -> f64 {
+    // ลองทั้งเรื่องแล้วไม่ต้องเผื่อ
+    if rates.len() < 2 {
+        return 0.02 * mean;
+    }
+    let n = rates.len() as f64;
+    let squares: f64 = rates.iter().map(|r| (r - mean).powi(2)).sum();
+    2.0 * (squares / (n - 1.0) / n).sqrt()
 }
 
 struct Tried {
@@ -242,7 +259,7 @@ struct Tried {
     secs: f64,
 }
 
-/// ลองเข้ารหัส 4 ช่วงด้วยค่าเดียวกับงานจริง แล้วคูณขยายตามความยาว · ไม่เขียนอะไรข้างหนัง
+/// ลองเข้ารหัสหลายช่วงด้วยค่าเดียวกับงานจริง แล้วคูณขยายตามความยาว · ไม่เขียนอะไรข้างหนัง
 pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     if let Some(SceneJob::Join(join)) = &job.scene {
         return coded::estimate(job, join, cx);
@@ -351,17 +368,8 @@ fn try_spot(
 fn sum_up(tried: &[Tried], v: &VideoJob, rounds: usize, secs: f64, other: u64) -> Estimate {
     let total = |f: fn(&Tried) -> f64| tried.iter().map(f).sum::<f64>();
     let per_sec = total(|t| t.bytes) / total(|t| t.secs).max(0.01);
-    let spread = {
-        let rates: Vec<f64> = tried.iter().map(|t| t.bytes / t.secs.max(0.01)).collect();
-        let n = rates.len() as f64;
-        let var = rates.iter().map(|r| (r - per_sec).powi(2)).sum::<f64>() / n;
-        // ลองทั้งเรื่องแล้วไม่ต้องเผื่อ
-        if tried.len() == 1 {
-            0.02 * per_sec
-        } else {
-            var.sqrt()
-        }
-    };
+    let rates: Vec<f64> = tried.iter().map(|t| t.bytes / t.secs.max(0.01)).collect();
+    let spread = margin(&rates, per_sec);
     let size = |rate: f64| (rate.max(0.0) * secs) as u64 + other;
     let fps = total(|t| t.frames) / total(|t| t.took).max(0.01);
     let frames = secs * v.pace().avg.max(1.0);

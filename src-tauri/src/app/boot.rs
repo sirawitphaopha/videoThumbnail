@@ -108,6 +108,8 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
             }
         }
     }
+    // ไฟล์ลองกับภาพของห้องลองค่าที่ไม่ได้ปิดก่อนปิดโปรแกรม (แผน encode ชั้น 4.2)
+    crate::vencode::lab::cmds::sweep(app.handle());
     // แคชภาพเต็มของหน้าเฟรมจากรอบก่อน ลบทิ้งทั้งหมด (BUGS ข้อ 170 · grab/full.rs) · โฟลเดอร์ว่างไว้ให้ asset protocol
     // โฟลเดอร์แคชที่ตั้งเองในหน้าตั้งค่า (BUGS ข้อ 170.5 ③) ลบเฉพาะโฟลเดอร์รอบข้างในโฟลเดอร์ grab ของมัน
     let mut roots: Vec<std::path::PathBuf> = app

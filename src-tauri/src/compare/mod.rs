@@ -21,6 +21,7 @@ mod link;
 mod look;
 mod open;
 mod pick;
+pub mod score;
 mod shots;
 mod small;
 mod still;

@@ -11,7 +11,7 @@ import {
   IcFolder,
   IcRefresh,
 } from "../../../components/icons";
-import { IcDouble, IcDrive, IcGauge, IcOut, IcSun } from "../../../components/icons/encode";
+import { IcDouble, IcDrive, IcOut, IcSun } from "../../../components/icons/encode";
 import { IcCodec } from "../../../components/icons/guide";
 import InfoTip from "../../../components/InfoTip";
 import { CardIcon, Phr, Skel } from "../../../components/ui";
@@ -21,6 +21,7 @@ import { FACT_NAMES, factRows, type FactField } from "../../../lib/encode/shelfF
 import { awayWhy, fileAway, sourceAway } from "../../../lib/encode/shelf";
 import { fmtDateTime } from "../../../lib/format";
 import { tip } from "../../../lib/tips";
+import MadeScore from "../lab/MadeScore";
 import { fieldMark } from "../marks";
 import { problemOf } from "../problem";
 import { ARROW } from "../QueueRow";
@@ -132,15 +133,7 @@ function Outcome({ it, more }: { it: EncodedItem; more: EncodedMore | null }) {
           "ผลตรวจ",
           <b className={it.damaged ? "grew" : "saved"}>{it.damaged ? "เสร็จ แต่ภาพมีจุดเสีย" : "ตรวจผ่าน"}</b>,
         )}
-        {more?.score &&
-          line(
-            "score",
-            <IcGauge size={14} />,
-            "คะแนนภาพ",
-            <b>
-              {more.score.kind.toUpperCase()} {+more.score.value.toFixed(1)}
-            </b>,
-          )}
+        <MadeScore it={it} more={more} />
       </dl>
       {more?.notes.map((note) => (
         <p key={note} className="enc-note" data-es-note>

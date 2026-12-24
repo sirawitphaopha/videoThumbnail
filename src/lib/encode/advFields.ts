@@ -4,6 +4,7 @@
 import type { EncodeCodec, VideoSpec } from "../api";
 import { BINDS, MODE_NAME, resetBind } from "./advBinds";
 import { COLOR_CHOICES } from "./colorTags";
+import { qualityWord } from "./describe";
 import { defaultExe } from "./exeDefault";
 import {
   ENCODE_DEVICES,
@@ -113,7 +114,7 @@ function ownFields(codec: EncodeCodec, keysTab: FieldTab): AdvField[] {
     by("crf") &&
       mine({
         name: "rate.crf",
-        label: codec.hardware ? "ค่าคุณภาพ" : "crf",
+        label: qualityWord(codec),
         kind: "number",
         group: QUALITY,
         what: codec.crf.higherIsBetter ? "เลขมากชัดกว่า ไฟล์ใหญ่กว่า" : "เลขน้อยชัดกว่า ไฟล์ใหญ่กว่า",

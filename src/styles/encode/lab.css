@@ -1,0 +1,782 @@
+/* ห้องลองค่ากับคะแนนภาพ (แผน encode ชั้น 4.2) ใช้ทั้งหน้า encode หน้าฉาก หน้าเทียบเฟรม และชั้นไฟล์ที่แปลง
+   ชิ้นที่ใช้เรียกไฟล์นี้เอง หน้าเทียบเปิดได้โดยไม่เคยเปิดหน้า encode จึงไม่พึ่งสไตล์ของไฟล์อื่นในโฟลเดอร์นี้ */
+
+/* ---------- ปุ่มเปิดห้อง ---------- */
+.icon-btn.lab-open {
+  width: 28px;
+  height: 28px;
+  color: var(--txt3);
+}
+
+/* ---------- หน้าต่าง ---------- */
+.dlg:has(.labroom) {
+  overflow: hidden;
+}
+/* ไฟล์นี้อาจโหลดก่อนสไตล์กลางของหน้า encode กฎที่ทับของกลางจึงเขียนสองคลาส */
+.enc-dlgt.lab-title {
+  display: flex;
+  white-space: nowrap;
+}
+.lab-title b {
+  color: var(--accent-ink);
+}
+.lab-title small {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--txt3);
+}
+.enc-dlg.labroom {
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
+.labroom .adv-word.off {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- ส่วนบน ---------- */
+.lab-setup {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+.lab-asks {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lab-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.lab-k {
+  flex: 0 0 104px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--txt);
+}
+.lab-k > svg {
+  flex: none;
+  color: var(--accent);
+}
+.lab-values {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.lab-values .adv-num input {
+  width: 54px;
+}
+.lab-values .lab-text {
+  width: 112px;
+  height: 30px;
+}
+.lab-values small {
+  max-width: 190px;
+  overflow: hidden;
+  margin-left: 4px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--txt3);
+}
+.lab-values .adv-word:not(.on) > svg {
+  opacity: 0.35;
+}
+.enc-dlg .lab-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-left: 1px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: start;
+  color: var(--txt3);
+}
+.lab-hint > svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+/* ---------- ฉาก ---------- */
+.lab-scenes {
+  flex: none;
+  display: flex;
+  gap: 10px;
+}
+.lab-scene {
+  width: 168px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* ภาพของหนังมุมเหลี่ยมเสมอ */
+.lab-pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0;
+  background: color-mix(in srgb, black 92%, white);
+  color: color-mix(in srgb, white 55%, transparent);
+}
+.lab-pic.skel {
+  background-color: var(--win2);
+}
+.lab-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+}
+.lab-scenek,
+.lab-swap .dd {
+  height: 28px;
+  font-size: 12.5px;
+}
+.lab-scenek {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.lab-scenek > svg {
+  flex: none;
+  color: var(--accent);
+}
+.lab-swap {
+  display: flex;
+}
+.lab-swap .dd {
+  padding: 0 8px;
+}
+.lab-skel-k {
+  width: 90px;
+  height: 11px;
+}
+.lab-noscene {
+  flex: 0 1 460px;
+}
+
+/* ---------- ผล ---------- */
+.lab-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lab-idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed var(--line-s, var(--line));
+  border-radius: 12px;
+  text-align: center;
+}
+.lab-idle b {
+  font-size: 15px;
+  color: var(--txt);
+}
+.lab-badge {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--accent) 26%, var(--win)));
+  color: var(--accent-ink);
+}
+.lab-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.lab-c-value {
+  width: 104px;
+}
+.lab-c-size {
+  width: 142px;
+}
+.lab-c-time {
+  width: 124px;
+}
+.lab-c-score {
+  width: 316px;
+}
+.lab-c-use {
+  width: 112px;
+}
+.lab-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  padding: 0 6px;
+  background: var(--win);
+  box-shadow: inset 0 -1px 0 var(--line);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: start;
+  color: var(--txt2);
+}
+.lab-th {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.lab-th > svg {
+  flex: none;
+  color: var(--accent);
+}
+.lab-th [data-elip] {
+  min-width: 0;
+  overflow: hidden;
+}
+.lab-table td {
+  padding: 6px;
+  vertical-align: middle;
+  border-top: 1px solid var(--line);
+}
+.lab-table tr:first-child > td {
+  border-top: 0;
+}
+.lab-table :is(th, td):first-child {
+  padding-left: 8px;
+}
+.lab-table tr:is(.wait, .stop) .lab-value {
+  opacity: 0.6;
+}
+.lab-table tr:hover > td {
+  background-color: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.lab-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+/* ชื่อตัวเข้ารหัสกับรุ่นต้องเห็นครบ */
+.lab-table.wide .lab-c-value {
+  width: 176px;
+}
+.lab-table.wide .lab-value b {
+  font-size: 13.5px;
+}
+.lab-value b {
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--txt);
+}
+.lab-value .spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 7px;
+}
+.lab-mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 19px;
+  padding: 0 7px 0 5px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--accent-ink);
+}
+.lab-shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, black 92%, white);
+  cursor: pointer;
+}
+.lab-shot.skel {
+  background-color: var(--win2);
+  cursor: default;
+}
+.lab-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+}
+/* มุมภาพบอกว่ากดแล้วไปเทียบ จางไว้ไม่ให้แย่งสายตาจากภาพ */
+.lab-shot > i {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+  background: color-mix(in srgb, black 62%, transparent);
+  color: white;
+  opacity: 0.5;
+  transition: opacity 0.15s;
+}
+.lab-shot:is(:hover, :focus-visible) > i {
+  opacity: 1;
+}
+button.lab-shot:is(:hover, :focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.lab-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.lab-facts > .skel {
+  margin: 4px 0;
+}
+.lab-facts b {
+  color: var(--txt);
+}
+.lab-facts small {
+  font-size: 12px;
+  color: var(--txt3);
+}
+.lab-facts .saved {
+  color: var(--ok-ink);
+}
+.lab-facts .grew {
+  color: var(--warn-ink);
+}
+.lab-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lab-score {
+  display: grid;
+  grid-template-columns: 112px 54px 82px minmax(0, 1fr);
+  align-items: center;
+  min-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lab-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--txt2);
+}
+.lab-kind > svg {
+  flex: none;
+}
+.lab-score > b {
+  color: var(--txt);
+}
+.lab-low {
+  font-size: 12px;
+  color: var(--txt3);
+}
+.lab-word {
+  font-size: 12px;
+  color: var(--accent-ink);
+}
+.lab-nomeasure {
+  grid-column: 2 / -1;
+  color: var(--warn-ink);
+}
+.lab-none {
+  color: var(--txt3);
+}
+.lab-why {
+  text-align: start;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--txt3);
+}
+.lab-why > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.lab-why.fail {
+  color: var(--bad-ink);
+}
+.lab-remarks {
+  margin: 6px 0 0;
+  padding: 8px 8px 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.lab-remarks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.lab-remarks li.bad {
+  color: var(--warn-ink);
+}
+.lab-remarks svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+/* ---------- แถบล่าง ---------- */
+.lab-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt3);
+}
+.lab-status svg {
+  flex: none;
+}
+.lab-status.bad {
+  color: var(--warn-ink);
+}
+.lab-status.near {
+  color: var(--info-ink);
+}
+.lab-status .encbar {
+  flex: 0 0 200px;
+}
+.lab-status b {
+  min-width: 34px;
+  color: var(--txt);
+}
+.lab-status .enc-iconed {
+  white-space: nowrap;
+}
+
+/* ---------- คะแนนทั้งไฟล์ในหน้าเทียบเฟรม ---------- */
+.score-panel {
+  flex: none;
+  padding: 0 14px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--win);
+}
+.score-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+}
+.score-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.score-title > svg {
+  flex: none;
+  color: var(--accent);
+}
+.score-title b {
+  color: var(--txt);
+}
+.score-title [data-elip] {
+  min-width: 0;
+  overflow: hidden;
+}
+/* ทุกสภาพสูงเท่ากัน วัดเสร็จแล้วภาพข้างบนไม่กระโดด */
+.score-body {
+  display: flex;
+  height: 132px;
+}
+.score-say {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--win2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.score-say > svg {
+  flex: none;
+}
+.score-say.bad {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.score-say .spinner {
+  width: 15px;
+  height: 15px;
+}
+.score-bar {
+  width: 220px;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.score-eta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--txt3);
+}
+.score-result {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 158px minmax(0, 1fr) 172px;
+  gap: 14px;
+}
+.score-sum {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.score-sum > b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--accent-ink);
+}
+.score-sum strong {
+  font-size: 15px;
+  color: var(--txt);
+}
+.score-sum small {
+  font-size: 12px;
+  color: var(--txt3);
+}
+.score-notes {
+  overflow: hidden;
+}
+.score-plot {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.score-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-bottom: 1px solid var(--line-s, var(--line));
+  background: var(--win2);
+  cursor: crosshair;
+}
+.score-area svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.score-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.score-fill {
+  fill: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.score-tick {
+  position: absolute;
+  inset: auto 0;
+  height: 0;
+  border-top: 1px dashed color-mix(in srgb, var(--txt3) 45%, transparent);
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.score-tick i {
+  position: absolute;
+  right: 4px;
+  top: 1px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--win) 78%, transparent);
+  font-style: normal;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.score-now {
+  position: absolute;
+  inset: 0 auto;
+  width: 0;
+  border-left: 1px solid var(--txt);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.score-dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--bad-ink);
+  box-shadow: 0 0 0 1.5px var(--win);
+  /* รหัสสีตรง โทนมืดพื้นเป็นชมพูอ่อน ตัวเลขต้องกลับเป็นสีเข้ม */
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.score-seen {
+  position: absolute;
+  inset: 0 auto;
+  width: 0;
+  border-left: 1px solid var(--accent);
+  pointer-events: none;
+}
+.score-seen i {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, black 76%, transparent);
+  font-size: 12px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: white;
+}
+.score-seen.flip i {
+  left: auto;
+  right: 6px;
+}
+.score-times {
+  display: flex;
+  justify-content: space-between;
+  height: 17px;
+  font-size: 11.5px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt3);
+}
+.score-worst {
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+}
+.score-worst > b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  color: var(--txt);
+}
+.score-worst button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background-color: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.score-worst button:hover {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.score-worst i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--bad-ink);
+  color: #fff;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+.score-worst button > svg {
+  flex: none;
+  margin-right: -3px;
+  color: var(--txt3);
+}
+.score-worst strong {
+  min-width: 34px;
+  text-align: end;
+  color: var(--txt);
+}
+html[data-full] .score-panel {
+  display: none;
+}
+
+/* ---------- คะแนนในรายละเอียดไฟล์ที่แปลง ---------- */
+.enc-out .score-made {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.enc-out .score-made > b {
+  flex: 0 1 auto;
+}
+.enc-out .score-made .enc-link {
+  margin-left: auto;
+}
+.enc-out .score-why {
+  grid-column: 2;
+  align-items: flex-start;
+  padding-bottom: 5px;
+  font-size: 12.5px;
+  color: var(--warn-ink);
+}
+.enc-out .score-why > svg {
+  margin-top: 3px;
+}

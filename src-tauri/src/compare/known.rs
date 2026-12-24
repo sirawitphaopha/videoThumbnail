@@ -1,5 +1,6 @@
 //! ระยะที่โปรแกรมรู้เองเพราะเป็นคนทำไฟล์นั้น ไม่ต้องหาจากภาพ (แผน encode ชั้น 4.1 · รายงานข้อ 14.10.4 17.3)
 //! ไฟล์ที่แปลงมาจาก encodes.json ไฟล์ที่ตัดจากฉากมาจากช่อง files ใน scenes.json · อ่านอย่างเดียวทั้งสองไฟล์
+//! ไฟล์ลองของห้องลองค่ามาจากทะเบียนในแรม (vencode/lab/home.rs)
 //! 🔴 ไฟล์ขนาดไม่ตรงกับที่จดไว้คือคนละไฟล์ที่ชื่อซ้ำกัน ไม่ใช้ของที่จด ให้หาจากภาพแทน
 use std::collections::HashMap;
 use std::path::Path;
@@ -10,6 +11,7 @@ use super::film::Film;
 use super::{Kind, key};
 use crate::app::javmeta::jsonfile;
 use crate::vencode::history::{self, Encoded};
+use crate::vencode::lab::{self, TrialFile};
 use crate::vencode::spec::EncodeSpec;
 use crate::vencode::timing::{cut_start, shown_between};
 
@@ -32,6 +34,8 @@ pub struct Origin {
     bytes: u64,
     /// ค่าที่ใช้แปลง ไฟล์ที่ตัดมาตรง ๆ ไม่มี
     pub spec: Option<EncodeSpec>,
+    /// ชื่อที่ขึ้นแทนชื่อไฟล์ เช่น crf 18 · มีเฉพาะไฟล์ลองของห้องลองค่า
+    pub label: Option<String>,
 }
 
 #[derive(Default)]
@@ -68,7 +72,23 @@ impl Origins {
     /// อ่านไม่ได้ถือว่าไม่รู้ หาจากภาพได้อยู่แล้ว
     pub fn read(encodes: &Path, scenes: &Path) -> Self {
         let encoded = history::all(encodes).unwrap_or_default();
-        Self::of(&encoded, jsonfile::read_or_default(scenes))
+        Self::of(&encoded, jsonfile::read_or_default(scenes)).with_trials(lab::trials())
+    }
+
+    /// ไฟล์ลองเริ่มที่เฟรมแรกของฉากพอดี ระยะจึงรู้แน่
+    pub fn with_trials(mut self, trials: Vec<TrialFile>) -> Self {
+        for trial in trials {
+            let origin = Origin {
+                src: trial.src,
+                kind: Kind::Encoded,
+                start: Start::At(trial.from),
+                bytes: 0,
+                spec: None,
+                label: Some(trial.label),
+            };
+            self.0.insert(key(&trial.path.to_string_lossy()), origin);
+        }
+        self
     }
 
     fn of(encoded: &[Encoded], scenes: Scenes) -> Self {
@@ -81,6 +101,7 @@ impl Origins {
                     start: Start::At(clip.from),
                     bytes: clip.bytes,
                     spec: None,
+                    label: None,
                 };
                 all.insert(key(&clip.path), origin);
             }
@@ -97,6 +118,7 @@ impl Origins {
                 start: e.cut.map_or(Start::Whole, |[from, _]| Start::Since(from)),
                 bytes: e.result.size,
                 spec: Some(e.spec.clone()),
+                label: None,
             };
             all.insert(key(&e.path), origin);
         }

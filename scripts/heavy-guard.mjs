@@ -20,9 +20,9 @@
 // ⑤ จบแล้วบอกแรมว่างต่ำสุด ดิสก์ว่างต่ำสุด การย้ายแรมลงดิสก์สูงสุด · ออกรหัสเดียวกับคำสั่ง · หยุดเพราะแรมหรือดิสก์ออกรหัส 75
 import { spawn, execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, statfsSync, writeFileSync } from "node:fs";
-import { freemem, totalmem, tmpdir, availableParallelism } from "node:os";
+import { freemem, totalmem, availableParallelism } from "node:os";
 import { join } from "node:path";
-import { holder, takeTurn } from "./lib/heavy-turn.mjs";
+import { DIR, holder, takeTurn } from "./lib/heavy-turn.mjs";
 
 const argv = process.argv.slice(2);
 const sep = argv.indexOf("--");
@@ -48,7 +48,6 @@ if (!cmd.length) {
 
 const mb = (b) => Math.round(b / 1048576);
 const free = () => mb(freemem());
-const LOCK_DIR = join(tmpdir(), "movie-shelf-guard");
 
 function topProcs() {
   if (process.platform !== "win32") return "";
@@ -73,7 +72,7 @@ function topProcs() {
 }
 
 // ② คิวงานหนัก
-mkdirSync(LOCK_DIR, { recursive: true });
+mkdirSync(DIR, { recursive: true });
 const release = await takeTurn(cmd.join(" "), {
   first: opts.includes("--first"),
   wait: STRONG && !opts.includes("--no-wait"),
@@ -192,7 +191,7 @@ let minIdle = 100,
   diskBad = 0,
   perf = null,
   warned = 0;
-const CSV = join(LOCK_DIR, "last-run.csv");
+const CSV = join(DIR, "last-run.csv");
 writeFileSync(CSV, "เวลา,แรมว่าง MB,CPU %,ดิสก์ว่าง %,ย้ายแรมลงดิสก์ ต่อวินาที\n");
 if (process.platform === "win32") {
   perf = spawn(

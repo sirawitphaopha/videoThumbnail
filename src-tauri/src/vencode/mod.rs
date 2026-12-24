@@ -34,6 +34,7 @@ mod filters;
 mod gpu;
 mod grain;
 pub mod history;
+pub mod lab;
 mod levels;
 pub mod look;
 mod meter;

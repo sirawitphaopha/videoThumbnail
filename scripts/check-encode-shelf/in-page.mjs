@@ -117,7 +117,8 @@ export function installShelf() {
 
   /** ชื่อปุ่มไว้เทียบว่ากดครบ · เลขรายการไม่นับเป็นคนละปุ่ม */
   const keyOf = (e) => {
-    if (e.closest(".infotip")) return null;
+    // แถวคะแนนของไฟล์ที่แปลง check-lab.mjs กดแล้ว
+    if (e.closest(".infotip, [data-es-out=score]")) return null;
     if (e.matches(".infob")) return `ⓘ ${e.dataset.info}`;
     const item = e.closest("[data-mm]");
     if (item) return `เมนู ${item.dataset.mm}`;

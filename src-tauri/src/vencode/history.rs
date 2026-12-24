@@ -13,6 +13,7 @@ use super::shelf::key;
 use super::spec::{Borders, Burn, EncodeResult, EncodeSpec, TrackPick, Zone};
 use crate::app::javmeta::jsonfile;
 use crate::app::lock::LockExt;
+use crate::compare::score::Spot;
 use crate::scene::SceneJob;
 
 /// ช่องใหม่มีค่าตั้งต้นเสมอ ไฟล์รุ่นเก่าเปิดได้
@@ -60,7 +61,13 @@ pub struct Encoded {
 pub struct Score {
     /// วิธีวัด เช่น vmaf
     pub kind: String,
+    /// ค่าเฉลี่ยทั้งเรื่อง
     pub value: f64,
+    /// สี่ช่องข้างล่างมีตั้งแต่ชั้น 4.2 ความหมายเดียวกับ compare::score::Score
+    pub low1: Option<f64>,
+    pub min: Option<f64>,
+    pub worst: Vec<Spot>,
+    pub frames: usize,
 }
 
 impl Encoded {

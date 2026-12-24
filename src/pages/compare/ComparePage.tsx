@@ -5,7 +5,7 @@ import "../../styles/compare.css";
 import { setFull, useFullscreen } from "../../lib/fullscreen";
 import { useHotkeys } from "../../lib/hotkeys";
 import { hk } from "../../lib/keymap";
-import { frameBeside, stepped } from "../../lib/compare/timing";
+import { frameBeside, stepped, type Frame } from "../../lib/compare/timing";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { useFileDrop } from "../encode/useFileDrop";
 import { useSame } from "../scene/useSame";
@@ -15,20 +15,24 @@ import CompareStage from "./CompareStage";
 import CompareTop from "./CompareTop";
 import FileCards from "./FileCards";
 import FrameStrip from "./FrameStrip";
+import ScorePanel from "./score/ScorePanel";
+import { useScore } from "./score/useScore";
 import { useCompare } from "./useCompare";
 import { useLinks } from "./useLinks";
 import { useLook } from "./useLook";
 import { useModes } from "./useModes";
 import { useShots } from "./useShots";
 
-/** ไฟล์ที่เทียบ ตัวแรกคือต้นฉบับ · at เวลาของเฟรมที่เปิดมา หน่วยวินาที */
-export type CompareReq = { files: { path: string; id?: string }[]; at?: number };
+/** ไฟล์ที่เทียบ ตัวแรกคือต้นฉบับ · at เวลาของเฟรมที่เปิดมา หน่วยวินาที · on ไฟล์ที่เห็นก่อน ไม่บอกคือต้นฉบับ
+    frames รายการเฟรมที่หน้าที่ส่งมาเลือกไว้แล้ว ไม่ต้องหาเฟรมทั้งเรื่อง */
+export type CompareReq = { files: { path: string; id?: string }[]; at?: number; on?: string; frames?: Frame[] };
 
 export function useComparePage(req: CompareReq | null, onConsumed: () => void, active: boolean) {
   const cmp = useCompare(req, onConsumed),
     links = useLinks(cmp),
     modes = useModes(cmp),
     shots = useShots(cmp, links, active, modes),
+    score = useScore(cmp, links),
     { doc, fps, base } = cmp,
     { shown, world, pts } = shots,
     look = useLook(shown?.mode === "side" ? shown.cells.length : 1, {
@@ -42,6 +46,7 @@ export function useComparePage(req: CompareReq | null, onConsumed: () => void, a
     links,
     modes,
     shots,
+    score,
     look,
     /** เดินทีละเฟรมพร้อมกันทุกไฟล์ */
     step: (dir: 1 | -1) => cmp.go(stepped(at, pts, fps, dir)),
@@ -112,6 +117,7 @@ export default function ComparePage({ req, onConsumed }: { req: CompareReq | nul
           <FileCards pg={pg} />
           <CompareBar pg={pg} />
           <CompareStage pg={pg} />
+          {pg.score.open && <ScorePanel score={pg.score} at={cmp.doc.at ?? 0} onGo={onGo} />}
           <FrameStrip
             path={cmp.doc.base}
             frames={cmp.doc.frames}

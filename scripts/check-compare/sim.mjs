@@ -9,6 +9,7 @@
 //   go({ files: [{ path, id }], at }) เปิดหน้าเทียบอีกรอบ · about(ที่อยู่ภาพ) ภาพนั้นของไฟล์ไหน เฟรมไหนของต้นฉบับ · sets() ชุดที่บันทึก
 //   shots ทุกครั้งที่ขอภาพ [{ path, at, state: wait | ok | cancelled | fail }] · frameMs openMs pickMs matchMs diffMs นานเท่าไหร่
 //   slow = [{ path, at, ms }] หน่วงเฉพาะไฟล์หรือเวลานั้น · late = true คำขอเก่ายกเลิกไม่ทัน ตอบมาทีหลัง
+//   scored ทุกครั้งที่วัดคะแนนทั้งไฟล์ [{ ask, answer }] · scoreHold = true ค้างกลางทาง · scoreFail = "เหตุผล"
 //   converted: ["x265"] ใส่ตอนเปิด ไฟล์พวกนี้อยู่ในชั้นไฟล์ที่แปลง · gone = [path] ไฟล์หายกลางทาง · types = { [path]: "B" } บังคับชนิดเฟรม · broken = "เหตุผล" อ่าน compares.json ไม่ได้
 // คำสั่งที่หน้าจอส่งอยู่ window.__scene.calls · ทำคำสั่งไหนให้ล้ม window.__scene.fails = { cmp_pick: "เหตุผล" } · โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม ชุดกับ offset ที่จำไว้ยังอยู่
 import { pathToFileURL } from "node:url";
@@ -19,6 +20,7 @@ import { simCommands } from "./sim-commands.mjs";
 import { simSets } from "./sim-sets.mjs";
 import { MARK, simDraw } from "./sim-draw.mjs";
 import { FILES, SECONDS, pathOf } from "./sim-files.mjs";
+import { simScore } from "../check-lab/sim-score.mjs";
 
 const DEFAULTS = {
   seconds: SECONDS,
@@ -35,13 +37,25 @@ const DEFAULTS = {
   broken: null,
   /** ไฟล์ตัวอย่างที่อยู่ในชั้นไฟล์ที่แปลง */
   converted: [],
+  /** วัดคะแนนทั้งไฟล์ (../check-lab/sim-score.mjs) · scoreHold ค้างกลางทาง scoreFail ข้อความที่วัดไม่ได้ */
+  scoreMs: 200,
+  scoreHold: false,
+  scoreFail: null,
 };
 
 /** รันในหน้าเว็บก่อนสคริปต์อื่น */
-function install(S, mark, draw, sets, commands, enter) {
+function install(S, mark, draw, sets, commands, score, enter) {
   draw(S, mark);
   sets(S);
   commands(S);
+  // เสียไปแค่ไหนดูจากความหยาบที่วาดไว้ ต้นฉบับไม่เสีย
+  S.filmOf = (path) => {
+    const { facts, seconds, coarse = 1 } = S.files.find((f) => f.path === path),
+      truth = S.truth(path);
+    return { seconds: seconds ?? S.seconds - truth, fps: facts.fps, loss: (coarse - 1) * 1.6, truth };
+  };
+  score(S);
+  Object.assign(S.commands, S.scoreCommands);
   S.go = enter;
   window.__cmp = S;
   window.__simMore = { ...window.__simMore, ...S.commands };
@@ -56,7 +70,7 @@ export async function compareSim(page, { tone, fails, converted = [], ...options
     files: Object.values(FILES),
   });
   await page.addInitScript({
-    content: `(${install})(${data}, ${JSON.stringify(MARK)}, ${simDraw}, ${simSets}, ${simCommands}, ${enterCompare});`,
+    content: `(${install})(${data}, ${JSON.stringify(MARK)}, ${simDraw}, ${simSets}, ${simCommands}, ${simScore}, ${enterCompare});`,
   });
   await sceneSim(page, { tone, ...(fails && { fails }) });
 }

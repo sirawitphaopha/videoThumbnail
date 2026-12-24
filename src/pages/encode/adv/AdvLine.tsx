@@ -7,7 +7,9 @@ import { IcNothing, IcWarn } from "../../../components/icons/encode";
 import { CardIcon, Phr } from "../../../components/ui";
 import type { Tip } from "../../../lib/codecAdv";
 import type { AdvField } from "../../../lib/encode/advFields";
+import { canTry, fieldKey } from "../../../lib/encode/labValues";
 import { fillTip, tip } from "../../../lib/tips";
+import LabOpen from "../lab/LabOpen";
 import AdvInput, { type AdvActs } from "./AdvInput";
 import { sameState, type RowState, type WhyKind } from "./advRowState";
 
@@ -31,17 +33,24 @@ const WHY: Record<WhyKind, React.ReactNode> = {
   warn: <IcWarn size={14} />,
 };
 
-type Props = { s: RowState; act: AdvActs; book: string; lit: boolean; speed: boolean };
+/** noLab ห้องลองค่าเปิดไม่ได้ทั้งหน้าต่างเพราะอะไร */
+type Props = { s: RowState; act: AdvActs; book: string; lit: boolean; speed: boolean; noLab: string | null };
 export default memo(
   Line,
-  (a, b) => a.act === b.act && a.book === b.book && a.lit === b.lit && a.speed === b.speed && sameState(a.s, b.s),
+  (a, b) =>
+    a.act === b.act &&
+    a.book === b.book &&
+    a.lit === b.lit &&
+    a.speed === b.speed &&
+    a.noLab === b.noLab &&
+    sameState(a.s, b.s),
 );
 
 /** แถวไกลจอเป็นกล่องเปล่าสูงเท่ากัน มีชื่อไว้ให้พาไปถึง */
 export const rowMark = (f: AdvField) => ({ [f.own ? "data-adv-own" : "data-adv-f"]: f.name });
 export const rowClass = (f: AdvField) => "adv-row" + (f.many ? " tall" : "");
 
-function Line({ s, act, book, lit, speed }: Props) {
+function Line({ s, act, book, lit, speed, noLab }: Props) {
   const { field: f, depth, changed, off, why, kind, shown, held } = s,
     name = f.label ?? f.name,
     usable = f.use === "yes";
@@ -83,9 +92,14 @@ function Line({ s, act, book, lit, speed }: Props) {
       )}
       {f.swap ? <Swap f={f} act={act} /> : <Usual s={s} act={act} name={name} />}
       <span className="adv-say">{(usable && reason) || <Phr>{f.what}</Phr>}</span>
+      {canTry(f) && <LabOpen field={fieldKey(f)} name={name} off={noLab ?? idleWhy(s)} onOpen={() => act.lab(f)} />}
     </div>
   );
 }
+
+/** ช่องที่ไม่มีผลตอนนี้ ลองกี่ค่าก็ได้ภาพเดิม · เลขของวิธีคุมอื่นลองได้ ใส่แล้วเปลี่ยนวิธีคุมให้เอง */
+const idleWhy = ({ off, why, field }: RowState) =>
+  off && !/^rate\.(crf|kbps|sizeMb)$/.test(field.bind ?? "") ? why : null;
 
 /** คืนค่า กับค่าที่ใช้เมื่อไม่ตั้ง */
 function Usual({ s, act, name }: Pick<Props, "s" | "act"> & { name: string }) {

@@ -14,6 +14,8 @@ use super::known::Origins;
 use super::link::Match;
 use super::open::{Around, Opened, open};
 use super::pick::{Pick, Want};
+use super::score::cmds::{Ask, score};
+use super::score::{ScoreKind, ScoreRun};
 use super::shots::ROOM;
 use super::tool::Miss;
 use super::{CompareSet, CompareShot, key};
@@ -203,9 +205,25 @@ pub async fn cmp_diff(app: AppHandle, a: String, b: String, gain: Num) -> Result
     .await
 }
 
-/// คะแนนเทียบกับต้นฉบับ ชั้น 4.2 ทำจริง ตอนนี้หน้าจอได้ null
+/// วัดทั้งไฟล์ b เทียบกับต้นฉบับ a · id เลขงานของความคืบหน้ากับ lab_stop · offset ไม่ส่งคือใช้ที่โปรแกรมรู้เอง
 #[tauri::command]
-pub fn cmp_score() {}
+pub async fn cmp_score(
+    app: AppHandle,
+    a: String,
+    b: String,
+    kind: ScoreKind,
+    id: Option<String>,
+    offset: Num,
+) -> Result<ScoreRun, Fault> {
+    let ask = Ask {
+        a,
+        b,
+        kind,
+        id,
+        offset,
+    };
+    score(app, ask).await
+}
 
 /// จำระยะที่ผู้ใช้เลื่อนเอง เปิดคู่เดิมครั้งหน้าไม่ต้องหาใหม่
 #[tauri::command]

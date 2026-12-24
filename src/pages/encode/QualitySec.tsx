@@ -4,11 +4,12 @@ import InfoTip from "../../components/InfoTip";
 import { IbProps, IbStop, IbTools, IcBitrate } from "../../components/icons";
 import { Range } from "../../components/ui";
 import type { EncodeCodec, EncodeRate } from "../../lib/api";
-import { codecIn, longText } from "../../lib/encode/describe";
+import { codecIn, longText, qualityWord } from "../../lib/encode/describe";
 import { estimateOf, stopEstimates, tryEstimates, useEstimates } from "../../lib/encode/estimates";
 import { useEncodeStep } from "../../lib/encode/queue";
 import { fmtSize } from "../../lib/format";
 import { tip } from "../../lib/tips";
+import { QualityLabLink } from "./lab/QualityLab";
 import NumBox from "./NumBox";
 import { problemOf } from "./problem";
 import { savedText } from "./RowStatus";
@@ -85,6 +86,7 @@ export default function QualitySec({ pg }: { pg: EncodePg }) {
       {rate.mode === "fixed" && (
         <p className="enc-note">ขนาดไฟล์มากับชนิดของ {codec?.label ?? "ตัวเข้ารหัส"} จึงไม่มีค่าคุณภาพให้ปรับ</p>
       )}
+      <QualityLabLink pg={pg} onOpen={(bind) => pg.setDlg({ kind: "lab", bind })} />
       <Estimate pg={pg} />
     </Sec>
   );
@@ -101,7 +103,7 @@ function Crf({
   onChange: (v: number) => void;
 }) {
   const { min, max, step, higherIsBetter } = codec?.crf ?? { min: 0, max: 51, step: 1, higherIsBetter: false },
-    name = codec?.hardware ? "ค่าคุณภาพ" : "crf",
+    name = qualityWord(codec),
     flip = (v: number) => (higherIsBetter ? max + min - v : v);
   return (
     <>

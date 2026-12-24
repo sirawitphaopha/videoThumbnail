@@ -258,3 +258,12 @@ fn a_file_the_app_edited_keeps_its_new_size() {
     assert_eq!(super::all(&file).unwrap()[0].result.size, 777);
     assert_eq!(edited(&file, "e:/ก.mkv", 777), Ok(false));
 }
+
+/// คะแนนที่จดก่อนชั้น 4.2 มีแค่สองช่อง ยังเปิดได้
+#[test]
+fn an_older_score_still_opens() {
+    let old = r#"{"kind":"vmaf","value":95.5}"#;
+    let score: Score = serde_json::from_str(old).unwrap();
+    assert_eq!((score.kind.as_str(), score.value), ("vmaf", 95.5));
+    assert_eq!((score.low1, score.worst.len(), score.frames), (None, 0, 0));
+}

@@ -5,7 +5,10 @@ import Dialog from "../../../components/Dialog";
 import { IbCross, IbSave, IbTick, IbTools, IbTrash, IbUndo } from "../../../components/icons";
 import { CardIcon, Phr } from "../../../components/ui";
 import type { EncodeTable, MyPreset } from "../../../lib/api";
+import type { AdvField } from "../../../lib/encode/advFields";
+import { readyExes } from "../../../lib/encode/labValues";
 import type { AdvHost } from "../dialogHosts";
+import LabRoom from "../lab/LabRoom";
 import { titled } from "../marks";
 import SaveAsk from "../SaveAsk";
 import AdvFoot from "./AdvFoot";
@@ -70,7 +73,29 @@ function Opened({ pg, table, mine }: { pg: AdvHost; table: EncodeTable; mine: My
         />
       )}
       {over?.kind === "leave" && <Leave adv={adv} />}
+      {over?.kind === "lab" && <Try adv={adv} field={over.field} />}
     </>
+  );
+}
+
+/** ห้องลองค่าของช่องหนึ่ง หรือของตัวเข้ารหัสสองรุ่น · กดใช้แล้วค่าลงในหน้าต่างนี้ ยังไม่ลงคิว */
+function Try({ adv, field }: { adv: Adv; field: AdvField | null }) {
+  const { it, job, exe, states, find, type, setExe, setOver } = adv,
+    row = field && states.find((s) => s.field.name === field.name);
+  if (!it || !job) return null;
+  return (
+    <LabRoom
+      what={field ? { kind: "field", field } : { kind: "exe", exes: readyExes(exe.all) }}
+      now={row ? (row.kind === "bad" ? "" : row.text) || row.used : exe.id}
+      item={it}
+      job={job}
+      onUse={(value) => {
+        if (!field) return setExe(value);
+        type(field, value);
+        find.goto(field.name);
+      }}
+      onClose={() => setOver(null)}
+    />
   );
 }
 

@@ -12,6 +12,7 @@ import { myPresets } from "../../lib/encode/shared";
 import { fmtSize } from "../../lib/format";
 import AdvDialog from "./adv/AdvDialog";
 import DirDialog from "./DirDialog";
+import QualityLab from "./lab/QualityLab";
 import PictureDialog from "./picture/PictureDialog";
 import SaveAsk from "./SaveAsk";
 import { soundTrack } from "./soundTrack";
@@ -39,6 +40,7 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
       {dlg?.kind === "sound" && <SoundPanel pg={pg} ask={dlg.ask} />}
       {dlg?.kind === "picture" && <PictureDialog pg={pg} />}
       {dlg?.kind === "adv" && <AdvDialog pg={pg} mine={dlg.preset ?? null} />}
+      {dlg?.kind === "lab" && <QualityLab pg={pg} bind={dlg.bind} onClose={close} />}
       {dlg?.kind === "shutdown" && (
         <Dialog
           open

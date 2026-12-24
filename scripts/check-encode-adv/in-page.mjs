@@ -168,7 +168,8 @@ export function installNotes(WIN) {
   const { seen, short } = window.__see;
   /** จดปุ่มที่เคยเห็นกับที่กดแล้ว แถวของค่านับรวมเป็นชนิดของช่อง ไม่นับทีละค่า */
   const keyOf = (e) => {
-    if (e.closest(".infotip, .menu, [data-info]")) return null;
+    // ปุ่มเปิดห้องลองค่า check-lab.mjs กดแล้ว
+    if (e.closest(".infotip, .menu, [data-info], [data-lab-open]")) return null;
     for (let x = e; x && x !== document.body; x = x.parentElement)
       for (const { name, value } of x.attributes) {
         if (!name.startsWith("data-adv-")) continue;

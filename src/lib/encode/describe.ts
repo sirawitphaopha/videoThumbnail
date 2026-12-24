@@ -20,6 +20,8 @@ import { chromaOf, outSize, sizeWhy } from "./picture";
 export const NONE = "—";
 export const codecIn = (t: EncodeTable | null, id: string): EncodeCodec | undefined =>
   t?.codecs.find((c) => c.id === id);
+/** คำเรียกเลขคุณภาพ ตัวของการ์ดจอไม่ได้เรียกว่า crf */
+export const qualityWord = (codec: EncodeCodec | undefined) => (codec?.hardware ? "ค่าคุณภาพ" : "crf");
 export const boxIn = (t: EncodeTable | null, id: string): EncodeContainer | undefined =>
   t?.containers.find((c) => c.id === id);
 export const extOf = (path: string) => /\.([^.\\/]+)$/.exec(path)?.[1]?.toUpperCase() ?? "";

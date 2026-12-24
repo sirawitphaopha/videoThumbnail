@@ -130,6 +130,8 @@ async function screen(done) {
     return said.includes(exe.name) && said.includes(exe.version);
   };
   check("ผลที่เสร็จบอกตัวและรุ่นบนจอ", await t.until(right, 4000), await plain(EX.made));
+  const drawn = `[...document.querySelectorAll(".encthumb")].slice(0, 3).every((x) => x.querySelector("img")?.naturalWidth > 0)`;
+  check("ภาพจากหนังหน้าแถวขึ้นจริง", await t.until(() => c.evaluate(drawn), 20_000));
   await c.shot(`${SHOTS}/ผลที่เสร็จ.png`);
 }
 

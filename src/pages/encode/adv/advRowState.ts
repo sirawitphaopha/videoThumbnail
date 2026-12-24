@@ -11,6 +11,7 @@ import {
   type AdvRow,
 } from "../../../lib/encode/advFields";
 import { encoderValues, offBecause, type EncodeFields } from "../../../lib/encode/fields";
+import { fieldKey } from "../../../lib/encode/labValues";
 
 /** bad ใช้ไม่ได้ต้องแก้ · off ไม่มีผลตอนนี้ · use กดไม่ได้ · warn ควรรู้ */
 export type WhyKind = "bad" | "off" | "use" | "warn";
@@ -48,8 +49,6 @@ const parentText = (name: string, f: AdvField | undefined, value: string | undef
   const now = f && value ? sayValue(f, value) : "";
   return `ไม่มีผล เพราะ ${name} ${!now ? "ยังไม่ได้ตั้ง" : /^(ปิด|0|none)/.test(now) ? "ปิดอยู่" : now === "เปิด" ? "เปิดอยู่" : `เป็น ${now}`}`;
 };
-/** ชื่อที่ Rust ใช้ชี้มาที่ช่องนี้ ช่องที่คุมค่ากลางใช้ชื่อ bind เดียวกัน */
-const problemKey = (f: AdvField) => f.bind ?? `params.${f.name}`;
 /** Rust เรียกช่องของภาพทั้งแบบมีและไม่มี video. นำหน้า เช่น video.rate.kbps กับ params.aq-mode */
 export const plainKey = (field: string) => field.replace(/^video\./, "");
 
@@ -67,7 +66,7 @@ export function rowStates({ rows, data, codec, video, base, typed, problems }: I
       wrong = typed[field.name],
       parent = offBecause(field, byName, valueOf),
       idle = idleBind(field.bind, video, codec),
-      known = problems.get(problemKey(field));
+      known = problems.get(fieldKey(field));
     const why = ((): [string | null, WhyKind] => {
       if (field.use !== "yes") return [field.why ?? "กดไม่ได้", "use"];
       if (wrong !== undefined) return [wrongValue(field, wrong), "bad"];

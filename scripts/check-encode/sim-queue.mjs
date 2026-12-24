@@ -96,12 +96,19 @@ export function simQueue(S) {
       finish(item, { state: "fail", problem });
       return S.changed();
     }
+    // ขั้นที่ต้องจบก่อนเข้ารหัส เช่นหา crf จากคะแนน (sim-aim.mjs) ไม่เปิดชั้นนั้นก็ไม่มี
+    const first = S.firstStep?.(item);
+    if (first?.problem) {
+      finish(item, { state: "fail", problem: first.problem });
+      return S.changed();
+    }
+    if (first) return;
     if (now >= stopAt) {
       finish(item, { state: "fail", problem: file.fail.problem(name) });
       return S.changed();
     }
     if (now >= 100) {
-      finish(item, { state: "done", result: resultOf(item), problem: null });
+      finish(item, { state: "done", result: S.resultOf(item), problem: null });
       return S.changed();
     }
     pct.set(item.id, now);

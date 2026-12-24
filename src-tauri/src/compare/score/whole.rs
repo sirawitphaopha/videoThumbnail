@@ -1,0 +1,229 @@
+//! วัดทั้งไฟล์เทียบกับต้นฉบับ กราฟคะแนนของหน้าเทียบกับชั้นไฟล์ที่แปลง (แผน encode ชั้น 4.2 · รายงานข้อ 10.14.6)
+//! ไฟล์ที่โปรแกรมแปลงเอง รู้ว่าตัดขอบ ย่อ หมุน และจัดเฟรมยังไง ทำแบบเดียวกันกับต้นฉบับแล้วเทียบ · ไฟล์อื่นดูจากขนาดกับเวลา
+//! 🔴 ตัวกรองที่เปลี่ยนเนื้อภาพ เช่น ลดนอยส์ ไม่ทำกับต้นฉบับ คะแนนคือความเหมือนต้นฉบับ ไม่ใช่ความเหมือนภาพหลังตัวกรอง
+use super::super::key;
+use super::super::known::Origins;
+use super::level::{Level, trim};
+use super::{
+    Bout, Film, Miss, Score, ScoreKind, ScoreRun, Side, Tool, measure, one_in, place, refusal,
+    tally,
+};
+use crate::vencode::Ctx;
+use crate::vencode::history::Encoded;
+use crate::vencode::lab::reference;
+use crate::vencode::scratch::Scratch;
+
+/// จุดบนกราฟ
+const POINTS: usize = 2000;
+/// วัดราวกี่เฟรมที่ขนาด 1080p ภาพใหญ่กว่าวัดน้อยลงตามจำนวนจุดภาพ · ได้ราวห้าถึงแปดเฟรมต่อวินาที หนังสองชั่วโมงใช้ไม่ถึงสิบนาที
+const FRAMES: f64 = 2400.0;
+/// VMAF เร็วกว่ามาก แต่หนังทั้งเรื่องทุกเฟรมยังเกินครึ่งชั่วโมง
+const VMAF_FRAMES: f64 = 36_000.0;
+const XPSNR_FRAMES: f64 = 20_000.0;
+
+pub struct Whole<'a> {
+    pub base: &'a Film,
+    pub film: &'a Film,
+    /// เวลาใน film + ค่านี้ = เวลาใน base · None คือยังไม่รู้
+    pub offset: Option<f64>,
+    pub origins: &'a Origins,
+    /// film แปลงมาจาก base ในโปรแกรมนี้
+    pub made: Option<&'a Encoded>,
+}
+
+/// สองข้างที่พร้อมวัด
+struct Ready {
+    base: Side,
+    film: Side,
+    level: Level,
+    /// เวลาของเฟรมแรกที่เทียบในต้นฉบับ
+    from: f64,
+    seconds: f64,
+}
+
+pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<ScoreRun, Miss> {
+    // งานที่ฝังซับไว้อ้างไฟล์ในโฟลเดอร์นี้ ต้องอยู่จนวัดเสร็จ
+    let scratch = Scratch::new(cx.work, "score", cx.work)?;
+    let refused = |why: String| ScoreRun {
+        score: Score::refused(kind, why),
+        points: vec![],
+    };
+    let ready = match whole.ready(cx, &scratch) {
+        Ok(ready) => ready,
+        Err(No::Unfit(why)) => return Ok(refused(why)),
+        Err(No::Miss(miss)) => return Err(miss),
+    };
+    if let Some(why) = refusal(kind, &ready.level) {
+        return Ok(refused(why));
+    }
+    let every = every(kind, &ready);
+    let mut notes = ready.level.notes.clone();
+    if every > 1 {
+        notes.push(format!("วัดหนึ่งในทุก {every} เฟรมกระจายทั้งเรื่อง"));
+    }
+    let bout = Bout {
+        base: &ready.base,
+        film: &ready.film,
+        level: &ready.level,
+        every,
+        cwd: scratch.cwd(),
+    };
+    let started = std::time::Instant::now();
+    let mut on = |at: f64| {
+        let pct = (at / ready.seconds.max(0.1) * 100.0).clamp(0.0, 99.9);
+        (cx.emit)(crate::vencode::Step {
+            phase: phase.into(),
+            pct,
+            eta: crate::app::outfile::eta(started, pct),
+            ..Default::default()
+        });
+    };
+    let mut spots = measure(kind, &bout, cx, &mut on)?;
+    for spot in &mut spots {
+        spot.at += ready.from;
+    }
+    Ok(ScoreRun {
+        points: tally::points(kind, &spots, POINTS),
+        score: Score::of(kind, &spots, notes),
+    })
+}
+
+enum No {
+    /// สองไฟล์นี้วัดเทียบกันไม่ได้
+    Unfit(String),
+    Miss(Miss),
+}
+
+impl From<Miss> for No {
+    fn from(miss: Miss) -> Self {
+        Self::Miss(miss)
+    }
+}
+
+impl Whole<'_> {
+    fn ready(&self, cx: &Ctx, scratch: &Scratch) -> Result<Ready, No> {
+        if self.base.info.video.dv.starts_with('5') || self.film.info.video.dv.starts_with('5') {
+            return Err(No::Unfit(
+                "ไฟล์เป็น Dolby Vision Profile 5 ตัวถอดแปลงสีให้ไม่ได้ จึงยังวัดไม่ได้".into(),
+            ));
+        }
+        let known = self.origins.between(cx.tools, self.base, self.film);
+        let agrees = |known: f64| {
+            let wanted = self.offset.unwrap_or(known);
+            (wanted - known).abs() < self.film.beat() / 2.0
+        };
+        if let Some(made) = self.made
+            && known.is_some_and(agrees)
+            && let Some(ready) = self.as_made(made, cx, scratch)?
+        {
+            return Ok(ready);
+        }
+        self.as_seen(self.offset.or(known).unwrap_or(0.0), cx)
+    }
+
+    /// ต้นฉบับผ่านการตัด ย่อ หมุน และจัดเฟรมแบบเดียวกับตอนแปลง · None คือทำตามไม่ได้ ใช้อีกทาง
+    fn as_made(&self, made: &Encoded, cx: &Ctx, scratch: &Scratch) -> Result<Option<Ready>, No> {
+        let Some(reference) = reference::of_encoded(made, &self.base.info, cx, scratch)? else {
+            return Ok(None);
+        };
+        let seconds = self.film.duration() - self.film.first() + self.film.beat();
+        let film = Side::of_film(cx.tools, self.film, self.film.first(), seconds);
+        let mut level = match Level::new(&reference.side, &film, trim(&reference.side, &film)) {
+            Ok(level) => level,
+            Err(why) => return Err(No::Unfit(why)),
+        };
+        level.notes.splice(0..0, reference.notes);
+        Ok(Some(Ready {
+            base: reference.side,
+            film,
+            level,
+            from: reference.from,
+            seconds,
+        }))
+    }
+
+    /// ดูจากขนาดกับเวลาของสองไฟล์
+    fn as_seen(&self, offset: f64, cx: &Ctx) -> Result<Ready, No> {
+        let (base, film) = (self.base, self.film);
+        let half = base.beat().max(film.beat()) / 2.0;
+        let (a, b) = (base.first(), film.first() + offset);
+        // ข้างที่เฟรมห่างกว่าเป็นตัวกำหนด อีกข้างมีเฟรมให้เลือกถี่กว่า
+        let slower = if film.beat() > base.beat() * 1.01 {
+            b
+        } else {
+            a
+        };
+        let from = if a.max(b) - slower < half {
+            slower
+        } else {
+            a.max(b)
+        };
+        let until = base.duration().min(film.duration() + offset);
+        let seconds = until - from;
+        if seconds <= 0.0 {
+            return Err(No::Unfit("สองไฟล์นี้ไม่มีช่วงเวลาที่ตรงกัน".into()));
+        }
+        let base_side = Side::of_film(cx.tools, base, from, seconds + half);
+        let film_side = Side::of_film(cx.tools, film, from - offset, seconds + half);
+        let mut cut = trim(&base_side, &film_side);
+        if let Some(found) = cut {
+            let tool = Tool {
+                dir: cx.tools,
+                stop: cx.stop,
+                hurry: false,
+            };
+            cut = Some(place::find(
+                &tool,
+                (base, film),
+                offset,
+                [from, until],
+                found,
+            )?);
+        }
+        let mut level = Level::new(&base_side, &film_side, cut).map_err(No::Unfit)?;
+        level.notes.extend(pace_note(base, film));
+        Ok(Ready {
+            base: base_side,
+            film: film_side,
+            level,
+            from,
+            seconds,
+        })
+    }
+}
+
+fn pace_note(base: &Film, film: &Film) -> Option<String> {
+    let (a, b) = (base.fps(), film.fps());
+    ((a - b).abs() > a * 0.01).then(|| {
+        let text = crate::vencode::problems::fps_text;
+        format!(
+            "เฟรมเรตไม่เท่ากัน ต้นฉบับ {} ไฟล์ที่เทียบ {} วัดเฉพาะเฟรมที่ขึ้นจอพร้อมกัน",
+            text(a),
+            text(b)
+        )
+    })
+}
+
+/// วัดหนึ่งในทุกกี่เฟรม ให้หนังสองชั่วโมงเสร็จในหลักนาที
+fn every(kind: ScoreKind, ready: &Ready) -> usize {
+    let frames = ready.seconds / ready.base.beat.max(ready.film.beat);
+    let most = match kind {
+        ScoreKind::Ssimulacra2 | ScoreKind::Butteraugli => FRAMES,
+        ScoreKind::Vmaf => VMAF_FRAMES,
+        ScoreKind::Xpsnr => XPSNR_FRAMES,
+    };
+    one_in(frames, ready.level.size, most)
+}
+
+/// รายการที่จดไว้ของไฟล์นี้ ถ้าแปลงมาจากต้นฉบับตัวนี้จริง
+pub fn made_from<'a>(all: &'a [Encoded], base: &Film, film: &Film) -> Option<&'a Encoded> {
+    let (base, own) = (key(&base.info.path), key(&film.info.path));
+    let same = |e: &&Encoded| {
+        key(&e.path) == own && key(&e.src) == base && e.result.size == film.info.size
+    };
+    all.iter().rev().find(same)
+}
+
+#[cfg(test)]
+#[path = "whole_tests.rs"]
+mod tests;
