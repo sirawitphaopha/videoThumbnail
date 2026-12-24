@@ -1,33 +1,46 @@
 /* กราฟพื้นที่ซ้อนของหัวข้อบรรทัดโค้ด ทุก commit ตามลำดับ ปักหมุดเลขรุ่น ชี้แล้วขึ้นตัวเลขของ commit นั้น (BUGS ข้อ 160)
    แกนนอนเว้นระยะเท่ากันทุก commit ไม่ใช่ตามเวลา (หลาย commit ในวันเดียวกันจะได้ไม่เบียด) ป้ายวันที่ใต้แกนบอกเวลา
+   ใช้ทั้งหน้าบรรทัดและหน้าไฟล์ แต่ละหน้าส่งชั้นข้อมูล ยอดรวม และดาวมาเอง (BUGS ข้อ 1178)
    แต่ละชั้นเว้นเส้นสีพื้นบาง ๆ คั่น (สกิลกราฟ ข้อเว้นช่องระหว่างพื้นที่ซ้อน) · สีของชั้นตามกลุ่มหรือชนิดบรรทัด ไม่เปลี่ยนตามจำนวนที่เลือก
    ซูมแบบหน้ากราฟเสียง Ctrl หมุนล้อซูมตรงที่ชี้ Shift หมุนล้อหรือกดลากเลื่อน เส้น commit ย่อยขึ้นเมื่อซูมจนห่างพอ (BUGS ข้อ 214)
    ขนาดอยู่ useChartSize ตำแหน่งทุกอย่างคำนวณที่ lineChartCalc หมุดอยู่ LineChartMarks กล่องตัวเลขอยู่ LineChartTip */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TimeScroll, VZoom } from "../../graph/zoom";
+import LineChartLayers from "./LineChartLayers";
 import LineChartMarks from "./LineChartMarks";
 import LineChartTip from "./LineChartTip";
 import LineZoomBar from "./LineZoomBar";
-import { fmt, thDate, type Filter } from "./lineCalc";
-import { ML, MR, MT, layoutChart, seriesOf, type Pt } from "./lineChartCalc";
-import type { Group, Point } from "./lineData";
-import { milestoneHits } from "./lineMarks";
+import { fmt, thDate } from "./lineCalc";
+import { ML, MR, MT, layoutChart, type Pt, type Series, type Shape } from "./lineChartCalc";
+import type { Star } from "./lineMarks";
 import { useChartSize } from "./useChartSize";
-import type { Stack } from "./useLineFilter";
 import type { LineZoom } from "./useLineZoom";
 
-type Props = { points: Point[]; now?: Pt; groups: Group[]; filter: Filter; stack: Stack; dark: boolean; z: LineZoom };
+type Props = {
+  pts: Pt[];
+  series: Series[];
+  /** ยอดรวมของแต่ละจุด */ total: (number | null)[];
+  shape?: Shape;
+  stars: Star[];
+  dark: boolean;
+  z: LineZoom;
+  /** ชื่อกราฟกับหน่วย ให้โปรแกรมอ่านจอ */ name: string;
+  unit: string;
+  /** ชื่อแถวรวมในกล่องตัวเลข */ totalName?: string;
+  show?: (v: number | null) => string;
+  /** ไม่มีแถวซูมเหนือกราฟ หน้าที่เรียกวางแถวซูมเอง */ bare?: boolean;
+  /** ตัวเลขบนแกนตั้ง */ tick?: (v: number) => string;
+  /** ชั้นที่เน้น ชั้นอื่นจางลง ใช้ตอนชี้ชื่อในรายการข้างกราฟ */ focus?: string | null;
+};
+const plain = (v: number | null) => fmt(v ?? 0);
 
-export default function LineChart({ points, now, groups, filter, stack, dark, z }: Props) {
+export default function LineChart(p: Props) {
+  const { pts, series, total, shape = "area", stars, dark, z, show = plain } = p;
   const { box, svgBox, w, H, svgTop } = useChartSize();
   const [hover, setHover] = useState<number | null>(null);
-  const pts: Pt[] = useMemo(() => (now ? [...points, now] : points), [points, now]);
-  const series = useMemo(() => seriesOf(pts, groups, filter, stack, dark), [pts, groups, filter, stack, dark]);
-  const layout = layoutChart({ pts, series, groups, stack, z, w, H });
-  const { N, pw, ph, tot, ticks, X, Y, areas, marks, dates } = layout;
+  const layout = layoutChart({ pts, series, total, shape, z, w, H });
+  const { N, pw, ph, ticks, X, Y, marks, dates } = layout;
   const { a, b, span } = z;
-  // หลักไมล์ของตัวโปรแกรม ป้ายวางในกราฟใต้ขอบบน ฝั่งที่มีที่ว่าง (จุดอยู่ครึ่งขวาวางป้ายทางซ้ายของเส้น)
-  const miles = useMemo(() => milestoneHits(pts, groups), [pts, groups]);
 
   const idxAt = (clientX: number) => {
     const r = svgBox.current?.getBoundingClientRect();
@@ -75,13 +88,13 @@ export default function LineChart({ points, now, groups, filter, stack, dark, z 
 
   return (
     <div className="lst-chart" ref={box} data-lines-chart>
-      <LineZoomBar z={z} where="above" />
+      {!p.bare && <LineZoomBar z={z} where="above" />}
       <svg
         ref={svgBox}
         width={w}
         height={H}
         role="img"
-        aria-label={`กราฟบรรทัดโค้ด ${N} จุด ตั้งแต่ ${N ? thDate(pts[0].d) : ""} ถึงตอนนี้ ล่าสุดรวม ${fmt(tot[N - 1] ?? 0)} บรรทัด`}
+        aria-label={`${p.name} ${N} จุด ตั้งแต่ ${N ? thDate(pts[0].d) : ""} ถึงตอนนี้ ล่าสุด ${show(total[N - 1] ?? 0)} ${p.unit}`}
       >
         <defs>
           <clipPath id="lst-clip">
@@ -95,26 +108,15 @@ export default function LineChart({ points, now, groups, filter, stack, dark, z 
           <g key={t}>
             <line x1={ML} x2={w - MR} y1={Y(t)} y2={Y(t)} className="lst-grid" />
             <text x={ML - 8} y={Y(t) + 4} textAnchor="end" className="lst-axis">
-              {fmt(t)}
+              {(p.tick ?? fmt)(t)}
             </text>
           </g>
         ))}
         <g clipPath="url(#lst-clip)">
           <g clipPath="url(#lst-clip-plot)">
-            {areas.map((ar) => (
-              <path
-                key={ar.s.key}
-                d={ar.d}
-                fill={ar.s.color}
-                opacity={hover != null ? 0.92 : 1}
-                data-lines-area={ar.s.key}
-              />
-            ))}
-            {areas.map((ar) => (
-              <path key={ar.s.key + "e"} d={ar.edge} className="lst-edge" />
-            ))}
+            <LineChartLayers layout={layout} shape={shape} hovering={hover != null} focus={p.focus} />
           </g>
-          <LineChartMarks pts={pts} layout={layout} miles={miles} dark={dark} />
+          <LineChartMarks pts={pts} layout={layout} stars={stars} dark={dark} />
           {hover != null && !grabbing && (
             <line x1={X(hover)} x2={X(hover)} y1={MT - 4} y2={MT + ph} className="lst-cross" />
           )}
@@ -183,7 +185,9 @@ export default function LineChart({ points, now, groups, filter, stack, dark, z 
           p={hp}
           i={hover}
           series={series}
-          total={tot[hover]}
+          total={total[hover]}
+          totalName={p.totalName}
+          show={show}
           left={tipLeft}
           style={{
             top: svgTop + 24,

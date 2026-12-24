@@ -1,42 +1,56 @@
 // กติกานับบรรทัดของตัวนับบรรทัดโค้ด (BUGS ข้อ 160 · docs/PLAN-2026-11-27-นับบรรทัด.md)
 // groupOf(ที่อยู่ไฟล์) บอกว่าไฟล์อยู่กลุ่มไหน ไม่นับคืน null
 // countFile(ที่อยู่, เนื้อไฟล์) นับทุกบรรทัดเป็นสามชนิด โค้ดจริง คอมเมนต์ บรรทัดว่าง คืน { <กลุ่ม>: [โค้ด, คอมเมนต์, ว่าง] }
-//   ไฟล์ Rust ที่มีโมดูลเทสเขียนในไฟล์ (ก่อนแบ่งไฟล์ 22 พ.ย. 2569) ส่วนเทสไปอยู่กลุ่มเทส Rust
+//   ไฟล์ Rust ที่มีโมดูลเทสเขียนในไฟล์ (ก่อนแบ่งไฟล์ 22 พ.ย. 2569) ส่วนเทสไปอยู่กลุ่ม Unit test
 // ตัวนับรู้จักสตริง ข้อความ "src/**/*.ts" ในโค้ดไม่ทำให้นับบรรทัดถัดไปเป็นคอมเมนต์ · บรรทัดที่มีโค้ดแล้วมีคอมเมนต์ต่อท้ายนับเป็นโค้ด
 
-/** กลุ่มทั้งหมด เรียงตามที่แสดง · live คือส่วนที่อยู่ในโปรแกรมที่ติดตั้ง (ปุ่มลัด ใช้งานจริง) */
+import { scriptKind } from "./script-kind.mjs";
+
+/** กลุ่มทั้งหมด เรียงตามที่แสดง (จัดใหม่ BUGS ข้อ 1179) · live คือส่วนที่อยู่ในโปรแกรมที่ติดตั้ง · code คือโค้ดที่เครื่องทำตาม
+    ตัวโปรแกรมจริงคือกลุ่มที่เป็นทั้ง live และ code ข้อความในโปรแกรมอยู่ในโปรแกรมแต่ไม่ใช่โค้ด */
 export const GROUPS = [
-  { id: "ui", name: "หน้าจอ", live: true },
-  { id: "style", name: "Style", live: true },
-  { id: "rust", name: "Rust", live: true },
-  { id: "langs", name: "ข้อมูลภาษา", live: true },
-  { id: "rtest", name: "Rust test", live: false },
-  { id: "check", name: "ตัวตรวจ", live: false },
-  { id: "script", name: "Other scripts", live: false },
-  { id: "mock", name: "Mockup", live: false },
-  { id: "doc", name: "เอกสาร", live: false },
+  { id: "ui", name: "หน้าจอ", live: true, code: true },
+  { id: "style", name: "Style", live: true, code: true },
+  { id: "rust", name: "Rust", live: true, code: true },
+  { id: "data", name: "ข้อความ (JSON)", live: true, code: false },
+  { id: "test", name: "Unit test", live: false, code: true },
+  { id: "check", name: "ตัวตรวจ", live: false, code: true },
+  { id: "tool", name: "เครื่องมือเทส", live: false, code: true },
+  { id: "care", name: "ดูแลโค้ด", live: false, code: true },
+  { id: "gen", name: "สร้างข้อมูล", live: false, code: true },
+  { id: "media", name: "สร้างไฟล์ทดสอบ", live: false, code: true },
+  { id: "trial", name: "ทดลอง", live: false, code: true },
+  { id: "mock", name: "Mockup", live: false, code: false },
+  { id: "doc", name: "เอกสาร", live: false, code: false },
 ];
 
-const CODE_EXT = /\.(mjs|cjs|js|ts|ps1|sh|py)$/;
+/** สกิลที่คัดลอกจากสกิลกลางของพี่กัน ไม่ใช่งานของโปรแกรมนี้ (BUGS ข้อ 229 พี่กันสั่ง "ไม่นับสกิล กับคำด่า") และไฟล์ที่สคริปต์สร้างเอง ไม่นับทั้งบรรทัดและไฟล์ */
+export const skipped = (p) =>
+  /^(node_modules|\.claude|\.agents)\//.test(p) ||
+  /(^|\/)generated\//.test(p) ||
+  p === "src/pages/settings/lines/fmtStatus.json";
+
+const CODE_EXT = /\.(mjs|cjs|js|ts|ps1|sh|py|rs)$/;
 
 /** กลุ่มของไฟล์จากที่อยู่ (ใช้ / เสมอ) · ไม่นับ คืน null */
 export function groupOf(p) {
-  if (p.startsWith("node_modules/") || /(^|\/)generated\//.test(p)) return null;
-  // สกิลกับบันทึกคำด่าที่คัดลอกจากสกิลกลางของพี่กัน ไม่ใช่งานของโปรแกรมนี้ ไม่นับ (BUGS ข้อ 229 พี่กันสั่ง "ไม่นับสกิล กับคำด่า")
-  if (p.startsWith(".claude/")) return null;
+  if (skipped(p)) return null;
   if ((p.startsWith("vendor/") || p.startsWith("test-media/")) && !p.endsWith(".md")) return null;
   if (p.endsWith(".md")) return "doc";
   if (p.startsWith("src/mockups/") && /\.(tsx?|jsx?|css|html)$/.test(p)) return "mock";
   if (p.startsWith("docs/mockups/") && /\.(tsx?|jsx?|mjs|css|html)$/.test(p)) return "mock";
-  if (p === "src/lib/langs.ts") return "langs";
-  if (/^src\/.*\.test\.tsx?$/.test(p) || p === "src/testSetup.ts") return "check"; // เทสหน้าจอ ไม่ใช่ตัวโปรแกรม (BUGS ข้อ 729.2)
-  if (p.startsWith("src/") && /\.tsx?$/.test(p) && !p.startsWith("src/generated/")) return "ui";
+  // เทสที่เรียกโค้ดตรง ๆ ไม่ต้องเปิดโปรแกรม ทั้งฝั่งหน้าจอและฝั่ง Rust อยู่กลุ่มเดียวกัน (BUGS ข้อ 729.2 1179)
+  if (/^src\/.*\.test\.tsx?$/.test(p) || p === "src/testSetup.ts") return "test";
+  if (/^src-tauri\/src\/.*(_tests|\/tests)\.rs$/.test(p)) return "test";
+  if (p.startsWith("src/") && /\.tsx?$/.test(p)) return "ui";
+  if (p === "index.html" || p === "browser.html") return "ui";
   if (p.startsWith("src/") && p.endsWith(".css")) return "style";
-  if (/^src-tauri\/src\/.*(_tests|\/tests)\.rs$/.test(p)) return "rtest";
+  if (p.startsWith("src/") && p.endsWith(".json")) return "data";
   if ((p.startsWith("src-tauri/src/") && p.endsWith(".rs")) || p === "src-tauri/build.rs") return "rust";
-  if (/^scripts\/(.*\/)?check-[^/]*\.mjs$/.test(p)) return "check";
-  if (p.startsWith("scripts/") && CODE_EXT.test(p)) return "script";
-  if (!p.includes("/") && /\.(ts|mjs|js|cjs)$/.test(p)) return "script"; // ไฟล์ตั้งค่าที่เป็นโค้ดระดับบนสุด เช่น vite.config.ts
+  // ตัวตรวจที่แบ่งเป็นหลายไฟล์ ส่วนย่อยอยู่ในโฟลเดอร์ check-… ชื่อไฟล์ข้างในไม่ขึ้นต้นด้วย check- (BUGS ข้อ 1179)
+  if (/^scripts\/(.*\/)?check-[^/]*(\.mjs|\.sh|\/.+\.m?js)$/.test(p)) return "check";
+  if ((p.startsWith("scripts/") || p.startsWith("docs/research/")) && CODE_EXT.test(p)) return scriptKind(p);
+  if (!p.includes("/") && /\.(ts|mjs|js|cjs|ps1)$/.test(p)) return scriptKind(p); // ไฟล์ตั้งค่าที่เป็นโค้ดระดับบนสุด เช่น vite.config.ts
   return null;
 }
 
@@ -47,6 +61,7 @@ function langOf(p) {
   if (/\.(tsx?|jsx?|mjs|cjs)$/.test(p)) return "js";
   if (p.endsWith(".html")) return "html";
   if (p.endsWith(".md")) return "md";
+  if (p.endsWith(".json")) return "json";
   if (p.endsWith(".ps1")) return "ps1";
   return "hash"; // sh py
 }
@@ -55,6 +70,7 @@ function langOf(p) {
 export function kinds(text, lang) {
   const L = text.replace(/\r\n?/g, "\n").split("\n");
   if (L.length && L[L.length - 1] === "") L.pop(); // ขึ้นบรรทัดใหม่ท้ายไฟล์ไม่ใช่บรรทัด
+  if (lang === "json") return L.map((l) => (l.trim() ? 0 : 2)); // JSON ไม่มีคอมเมนต์
   if (lang === "md" || lang === "html") return markupKinds(L, lang);
   if (lang === "hash" || lang === "ps1") return hashKinds(L, lang === "ps1");
   return cKinds(L, lang);
@@ -309,7 +325,7 @@ export function countFile(p, text) {
   const res = { [g]: [0, 0, 0] };
   const tests = g === "rust" ? rustTestLines(text.replace(/\r\n?/g, "\n").split("\n")) : null;
   ks.forEach((k, i) => {
-    const to = tests && tests.has(i) ? "rtest" : g;
+    const to = tests && tests.has(i) ? "test" : g;
     (res[to] ??= [0, 0, 0])[k]++;
   });
   return res;

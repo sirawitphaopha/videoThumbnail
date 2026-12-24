@@ -1,11 +1,11 @@
 /* เส้น commit เส้นรุ่น และป้ายหลักไมล์ในพื้นที่กราฟบรรทัดโค้ด (แยกจาก LineChart.tsx BUGS ข้อ 726) */
 import { ML, MT, type ChartLayout, type Pt } from "./lineChartCalc";
-import type { milestoneHits } from "./lineMarks";
+import type { Star } from "./lineMarks";
 
-type Props = { pts: Pt[]; layout: ChartLayout; miles: ReturnType<typeof milestoneHits>; dark: boolean };
+type Props = { pts: Pt[]; layout: ChartLayout; stars: Star[]; dark: boolean };
 
-export default function LineChartMarks({ pts, layout, miles, dark }: Props) {
-  const { pw, ph, X, Y, inView, showCommits, marks, progAt } = layout;
+export default function LineChartMarks({ pts, layout, stars, dark }: Props) {
+  const { pw, ph, X, Y, inView, showCommits, marks } = layout;
   return (
     <>
       {/* เส้น commit ที่ไม่ใช่รุ่น บางกว่าเส้นรุ่น จุดสีที่หัวเส้นแทนเลขรุ่น วาดก่อนเส้นรุ่น ขึ้นเฉพาะตอนซูมจนห่างพอ (BUGS ข้อ 212 214) */}
@@ -30,12 +30,12 @@ export default function LineChartMarks({ pts, layout, miles, dark }: Props) {
           data-lines-hot={m.hot ? "" : undefined}
         />
       ))}
-      {miles
+      {stars
         .filter((m) => inView(m.i))
         .map((m) => {
           const x = X(m.i);
           const left = x > ML + pw / 2;
-          const cy = Y(progAt(m.i));
+          const cy = Y(m.y);
           const y = Math.max(MT + 2, Math.min(MT + ph - 26, cy - 30));
           return (
             <g key={"m" + m.at} data-lines-milestone={m.at} data-lines-milestone-i={m.i}>

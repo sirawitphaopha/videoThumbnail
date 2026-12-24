@@ -41,6 +41,44 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
     ("kodi.tv", "https://kodi.tv/"),
     ("jellyfin.org", "https://jellyfin.org/"),
     ("claude.ai", "https://claude.ai/"),
+    // ที่มาของธีมในหน้าผังไฟล์ (BUGS ข้อ 1181)
+    (
+        "github.com/primer/primitives",
+        "https://github.com/primer/primitives",
+    ),
+    ("neovim.io", "https://neovim.io/"),
+    (
+        "github.com/nvim-tree/nvim-tree.lua",
+        "https://github.com/nvim-tree/nvim-tree.lua",
+    ),
+    (
+        "github.com/folke/tokyonight.nvim",
+        "https://github.com/folke/tokyonight.nvim",
+    ),
+    (
+        "github.com/microsoft/vscode",
+        "https://github.com/microsoft/vscode",
+    ),
+    (
+        "github.com/JetBrains/intellij-community",
+        "https://github.com/JetBrains/intellij-community",
+    ),
+    ("monokai.pro", "https://monokai.pro/"),
+    ("draculatheme.com", "https://draculatheme.com/"),
+    ("nordtheme.com", "https://www.nordtheme.com/"),
+    ("catppuccin.com", "https://catppuccin.com/"),
+    (
+        "github.com/morhetz/gruvbox",
+        "https://github.com/morhetz/gruvbox",
+    ),
+    (
+        "ethanschoonover.com/solarized",
+        "https://ethanschoonover.com/solarized/",
+    ),
+    (
+        "en.wikipedia.org/wiki/Norton_Commander",
+        "https://en.wikipedia.org/wiki/Norton_Commander",
+    ),
     ("ffmpeg.org", "https://ffmpeg.org/"),
     (
         "github.com/dubhatervapoursynth/vapoursynth-nnedi3",

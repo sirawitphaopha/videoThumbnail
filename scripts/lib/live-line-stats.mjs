@@ -1,7 +1,7 @@
 // นับบรรทัดโค้ดใหม่เองระหว่างเปิดโหมดพัฒนา (BUGS ข้อ 165)
 // พี่กันสั่ง 29 พ.ย. 2569 "แค่เฉพาะโหมดพัฒนา ขอเรียลไทม์ละกัน" · ตัวที่ติดตั้งจริงยังนับตอนสร้างตัวติดตั้งครั้งเดียวเหมือนเดิม
 // ตัวเสริมของ vite ใช้เฉพาะ vite dev (apply: "serve") · npm run dev นับรอบแรกก่อนเปิดเซิร์ฟเวอร์อยู่แล้ว ตัวนี้นับรอบต่อ ๆ ไป
-// ① เฝ้าไฟล์ที่นับ (กติกาเดียวกับตัวนับ groupOf) แก้ เพิ่ม ลบ แล้วแถวตอนนี้ขยับ
+// ① เฝ้าไฟล์ที่นับ (กติกาเดียวกับตัวนับ roleOf) รวมรูปกับไฟล์ข้อมูลของหน้าไฟล์ แก้ เพิ่ม ลบ แล้วแถวตอนนี้ขยับ (BUGS ข้อ 1178)
 // ② เฝ้าประวัติของ git (.git/logs/HEAD เปลี่ยนทุกครั้งที่ commit ย้อน หรือสลับกิ่ง) แล้วจุดของ commit ใหม่ขึ้นในกราฟกับตาราง
 // เปลี่ยนติดกันหลายไฟล์รอให้นิ่ง 1.5 วินาทีแล้วนับครั้งเดียว · กำลังนับอยู่แล้วมีเปลี่ยนอีก นับซ้ำอีกรอบหลังจบ
 // ตัวนับเขียน src/generated/lineStats.json แล้ว vite ส่งค่าใหม่ให้หน้าตั้งค่าเอง (HMR) ไม่ต้องโหลดหน้าใหม่
@@ -9,7 +9,7 @@
 import { spawn } from "child_process";
 import { existsSync, unwatchFile, watch, watchFile } from "fs";
 import { join, relative, sep } from "path";
-import { groupOf } from "./line-count.mjs";
+import { roleOf } from "./file-class.mjs";
 
 /** ตัวจัดจังหวะการนับ แยกออกมาให้ตัวตรวจเรียกตรงได้โดยไม่ต้องเปิด vite · run คืน Promise ที่จบเมื่อนับเสร็จ */
 export function makeScheduler(run, wait = 1500) {
@@ -66,7 +66,7 @@ export function counts(rel) {
     p.startsWith("src-tauri/target/")
   )
     return false;
-  return groupOf(p) != null;
+  return roleOf(p) != null;
 }
 
 export default function liveLineStats(root) {
@@ -98,13 +98,19 @@ export default function liveLineStats(root) {
           }),
       );
       const watchers = [];
-      // โฟลเดอร์ที่มีไฟล์ที่นับ · ระดับบนสุดเฝ้าแบบไม่ลงโฟลเดอร์ย่อย (ไฟล์ตั้งค่าอย่าง vite.config.ts กับ README.md)
+      // โฟลเดอร์ที่มีไฟล์ที่นับ · ระดับบนสุดกับ src-tauri เฝ้าแบบไม่ลงโฟลเดอร์ย่อย ห้ามเฝ้า src-tauri/target ไฟล์ในนั้นเปลี่ยนตลอดตอนคอมไพล์
       for (const [dir, deep] of [
         ["src", true],
         ["scripts", true],
         ["src-tauri/src", true],
         ["docs", true],
         ["test-media", true],
+        ["test-data", true],
+        ["public", true],
+        ["vendor", true],
+        ["src-tauri/icons", true],
+        ["src-tauri/data", true],
+        ["src-tauri/tools/licenses", true],
         ["src-tauri", false],
         [".", false],
       ]) {

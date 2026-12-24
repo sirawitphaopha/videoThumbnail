@@ -8,11 +8,13 @@ import { fillTip } from "../../../lib/tips";
 import CountUp from "./CountUp";
 import { shownVer, type LineStats } from "./lineData";
 import { delta, filesOf, fmt, gainSince, kindsOf, signed, thDate, totalOf, type Filter, type Row } from "./lineCalc";
+import { appIds } from "./lineMarks";
 import { APP_TIP } from "./lineTips";
 
 const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const isToday = (d: string) => d === isoDay(new Date());
+/** ชื่อการ์ดของวันล่าสุดที่มีงาน */
+export const dayLabel = (d: string) => (d === isoDay(new Date()) ? "วันนี้" : `วันที่ ${thDate(d)}`);
 const DAY_MS = 86_400_000;
 
 /** ช่วงเวลาที่การ์ดพากราฟไปดู ใช้ค่าเดียวกับปุ่มช่วงเวลาในแผงกรอง */
@@ -34,7 +36,7 @@ type Props = {
 };
 
 /** การ์ดหนึ่งใบ · ปุ่มใสคลุมทั้งใบ ปุ่ม ⓘ อยู่เหนือปุ่มนั้น กดอ่านได้โดยไม่กรอง */
-function Tile({
+export function Tile({
   id,
   name,
   hint,
@@ -96,11 +98,9 @@ export default function LineTiles({
   const first = st.points[0].d.slice(0, 10),
     days = Math.round((Date.parse(lastDay) - Date.parse(first)) / DAY_MS) + 1;
   // ตัวโปรแกรมไม่ตามตัวกรอง · เลขใหญ่โค้ดล้วน เลขเล็กรวมคอมเมนต์กับบรรทัดว่าง (BUGS ข้อ 723.7)
-  const live = st.groups.filter((g) => g.live),
-    kinds = kindsOf(
-      cur.n,
-      live.map((g) => g.id),
-    ),
+  const app = appIds(st.groups),
+    live = st.groups.filter((g) => app.includes(g.id)),
+    kinds = kindsOf(cur.n, app),
     every = kinds[0] + kinds[1] + kinds[2];
   const all = (v: number) => (
     <b className="lst-all">
@@ -113,7 +113,7 @@ export default function LineTiles({
     </b>
   );
   const time = (s: TileSpan) => ({ picked: span === s, onPick: () => onSpan(s) });
-  const dayName = isToday(lastDay) ? "วันนี้" : `วันที่ ${thDate(lastDay)}`;
+  const dayName = dayLabel(lastDay);
   return (
     <div className="lst-tiles">
       <Tile id="total" name="ตอนนี้ทั้งหมด" hint="กลับไปดูภาพรวมทั้งหมด ล้างตัวกรองกับการซูม" onPick={onReset}>
@@ -146,12 +146,12 @@ export default function LineTiles({
       {lastV && prevV && (
         <Tile
           id="last"
-          name={`${shownVer(lastV.label)} เพิ่มจาก ${shownVer(prevV.label)}`}
-          hint={`ดูกราฟตั้งแต่รุ่น ${shownVer(prevV.label)} ถึง ${shownVer(lastV.label)}`}
+          name={`${shownVer(lastV.label)} เพิ่มขึ้น`}
+          hint={`ดูกราฟตั้งแต่รุ่น ${shownVer(prevV.label)} ถึง ${shownVer(lastV.label)} ที่ปล่อยเมื่อ ${thDate(lastV.date)}`}
           {...time("last")}
         >
           {up(totalOf(lastV.n, filter) - totalOf(prevV.n, filter))}
-          <em>ปล่อยเมื่อ {thDate(lastV.date)}</em>
+          <em>เทียบกับ {shownVer(prevV.label)}</em>
         </Tile>
       )}
       <Tile id="today" name={dayName} hint={`ดูกราฟเฉพาะ${dayName}`} more {...time("today")}>

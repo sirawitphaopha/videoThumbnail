@@ -11,3 +11,7 @@ export const APP_TIP: Tip = tip("lineTips.APP_TIP");
 export const STACK_TIP: Tip = tip("lineTips.STACK_TIP");
 
 export const ZOOM_TIP: Tip = tip("lineTips.ZOOM_TIP");
+
+export const FILES_TIP: Tip = tip("files.FILES_TIP");
+
+export const TREE_TIP: Tip = tip("files.TREE_TIP");

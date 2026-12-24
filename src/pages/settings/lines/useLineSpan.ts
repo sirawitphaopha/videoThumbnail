@@ -2,6 +2,7 @@
    แยกจาก SetLines.tsx ตอนจัดบรรทัดด้วย Prettier (BUGS ข้อ 726) */
 import { useEffect, useRef, useState } from "react";
 import { thDate, type Row } from "./lineCalc";
+import type { Pt } from "./lineChartCalc";
 import type { LineStats } from "./lineData";
 import { useLineZoom } from "./useLineZoom";
 
@@ -9,6 +10,12 @@ const monthName = (m: string) => {
   const [y, mm] = m.split("-").map(Number);
   return `${thDate(`${y}-${String(mm).padStart(2, "0")}-01`).replace(/^1 /, "")} ${y + 543}`;
 };
+
+/** จุดบนกราฟเรียงตาม commit จุดสุดท้ายคือตอนนี้ */
+export const chartPoints = (st: LineStats): Pt[] => [
+  ...st.points,
+  ...(st.now ? [{ d: st.now.d, v: st.now.v, vm: 0 as const, s: "", now: true }] : []),
+];
 
 export function useLineSpan(st: LineStats) {
   // ช่วงซูมของกราฟอยู่ระดับหน้า แถวซูมวางได้ทั้งในแถวตัวกรองและเหนือกราฟ (BUGS ข้อ 214.3)
@@ -20,7 +27,7 @@ export function useLineSpan(st: LineStats) {
   const months = [...new Set(allDates.map((d) => d.slice(0, 7)))].reverse().map((m) => ({
     value: m,
     label: monthName(m),
-    note: `${allDates.filter((d) => d.startsWith(m)).length} commit`,
+    note: `${st.points.filter((p) => p.d.startsWith(m)).length} commit`,
   }));
   // ช่วงเวลาลัด ทั้งหมด วันนี้ 7 วัน 30 วัน ตั้งแต่รุ่นล่าสุด นับจากวันล่าสุดที่มี commit (BUGS ข้อ 232.1 พี่กันสั่ง "เพิ่มปุ่มอื่นๆเกี่ยวกับการกรองเวลาหน่อย")
   // month เก็บได้ทั้งเดือน YYYY-MM และช่วงลัด · ช่วงคือวันแรกถึงวันสุดท้ายแบบ YYYY-MM-DD เทียบเป็นข้อความได้

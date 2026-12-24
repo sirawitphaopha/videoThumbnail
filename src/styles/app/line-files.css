@@ -1,0 +1,90 @@
+/* หน้าไฟล์ของหัวข้อบรรทัดโค้ด และปุ่มสลับหน้าข้างชื่อหัวข้อ (BUGS ข้อ 1178 · src/pages/settings/lines/files/)
+   การ์ด กราฟ ตาราง และแผงกรองใช้สไตล์เดียวกับหน้าบรรทัดใน line-stats*.css ไฟล์นี้มีแค่ของที่เพิ่ม */
+.lst-hname {
+  flex: none;
+}
+/* ปุ่มสลับบรรทัดกับไฟล์ เตี้ยเท่าปุ่มไฟล์ที่จัดบรรทัดแล้วทางขวา ไม่ชนเส้นของแถบหัว */
+.lst-sides {
+  flex: none;
+  margin: -2px 0;
+}
+.lst-sides .seg {
+  height: 24px;
+  border-radius: 7px;
+}
+.lst-sides .seg > button {
+  height: 22px;
+  min-height: 0;
+  padding: 0 10px;
+  font-size: 13px;
+  line-height: 20px;
+}
+/* กราฟบรรทัดต่อไฟล์ เส้นละกลุ่ม เส้นหนาคือค่าเฉลี่ยทุกกลุ่ม มีขอบสีพื้นให้แยกจากเส้นที่ตัดผ่าน */
+.lst-line {
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+.lst-line.total {
+  stroke: var(--txt);
+  stroke-width: 3;
+}
+/* จอเล็ก ตารางทุกรุ่นมีสิบคอลัมน์ บีบระยะให้พอดีกรอบ เดิมสองคอลัมน์ท้ายอยู่นอกจอ (BUGS ข้อ 1179) */
+@container lstcard (max-width: 940px) {
+  .lst-table th,
+  .lst-table td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .lst-gd {
+    min-width: 46px;
+    margin-left: 4px;
+  }
+  .lst-table th[data-lines-gcol] {
+    padding-right: 56px;
+  }
+  [data-files-view] .lst-gd {
+    min-width: 58px;
+  }
+  [data-files-view] .lst-table th[data-lines-gcol] {
+    padding-right: 68px;
+  }
+}
+/* เส้นขอบตารางอยู่ที่ช่องริม มุมมนที่ช่องมุม ไม่ได้อยู่ที่กรอบ (BUGS ข้อ 1179)
+   กรอบมี content-visibility ใน offscreen.css ช่วยให้หน้าเร็ว ซึ่งตัดเส้นโค้งตรงมุมของกรอบทิ้ง · รายชื่อไฟล์ที่จัดบรรทัดแล้วเลื่อนในกรอบ ใช้เส้นที่กรอบตามเดิม */
+.lst-tablewrap:not(.fmb-list) {
+  overflow: visible;
+  border: 0;
+}
+.lst-tablewrap:not(.fmb-list) > .lst-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.lst-tablewrap:not(.fmb-list) th {
+  border-top: 1px solid var(--line);
+}
+.lst-tablewrap:not(.fmb-list) :is(th, td):first-child {
+  border-left: 1px solid var(--line);
+}
+.lst-tablewrap:not(.fmb-list) :is(th, td):last-child {
+  border-right: 1px solid var(--line);
+}
+.lst-tablewrap:not(.fmb-list) tbody tr:last-child td {
+  border-bottom: 1px solid var(--line);
+}
+.lst-tablewrap:not(.fmb-list) thead th:first-child {
+  border-top-left-radius: 10px;
+}
+.lst-tablewrap:not(.fmb-list) thead th:last-child {
+  border-top-right-radius: 10px;
+}
+.lst-tablewrap:not(.fmb-list) tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 10px;
+}
+.lst-tablewrap:not(.fmb-list) tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 10px;
+}
+/* สองตารางใต้กราฟสั้น วาดเลย ความสูงโดยประมาณของกฎนอกจอทำให้แถบเลื่อนกระโดด */
+.fst-two > .lst-tablewrap {
+  content-visibility: visible;
+}

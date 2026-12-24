@@ -1,0 +1,262 @@
+/* ผังไฟล์ในหัวข้อบรรทัดโค้ด (BUGS ข้อ 1181 · src/pages/settings/lines/tree/) สีของแต่ละธีมมาทางตัวแปร --ft-* จาก treeThemes.ts
+   สีที่ต้องคงที่ทุกโทนเขียนด้วยชื่อสี ห้ามใช้รหัสสี ตัวแปลงโทนจะเปลี่ยนให้ (เคยทำกล่องบวกลบของ Windows กลับเป็นดำในโทนกลางคืน) */
+.ftree {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ft-ink) 18%, var(--ft-bg));
+  border-radius: 10px;
+  background: var(--ft-bg);
+  color: var(--ft-ink);
+  font-size: 13.5px;
+}
+.ftree.mono {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.ftree.sharp {
+  border-radius: 0;
+}
+.ftree.glow {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--ft-ink) 55%, transparent);
+}
+.ft-row {
+  display: grid;
+  grid-template-columns: minmax(230px, 36%) minmax(0, 1fr) 70px 62px 62px;
+  align-items: center;
+  column-gap: 10px;
+  height: 25px;
+  padding: 0 12px;
+  white-space: nowrap;
+  cursor: default;
+}
+.ft-row.odd {
+  background: var(--ft-stripe, transparent);
+}
+.ft-row:hover {
+  background: color-mix(in srgb, var(--ft-cur) 55%, var(--ft-bg));
+}
+.ft-row.sel {
+  background: var(--ft-cur);
+}
+.ft-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+}
+.ft-name > svg {
+  flex: none;
+}
+.ft-dir,
+.ft-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 25px;
+}
+.ft-dir {
+  color: var(--ft-dir);
+  font-weight: 600;
+}
+.ft-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 25px;
+  color: var(--ft-dim);
+}
+.ft-num {
+  text-align: right;
+  color: var(--ft-num);
+  font-variant-numeric: tabular-nums;
+}
+.ft-row mark {
+  border-radius: 3px;
+  background: gold;
+  color: black;
+}
+.ft-new {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ft-num) 22%, var(--ft-bg));
+  color: var(--ft-ink);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+/* แถวที่เลือกพื้นเข้มหรือสว่างสวนกับธีม ตัวหนังสือกับกิ่งทั้งแถวเปลี่ยนสีตาม */
+.ftree.inv .ft-row.sel :is(.ft-dir, .ft-file, .ft-desc, .ft-num, .ft-no, .ft-chev, .ft-text, .ft-text span) {
+  color: var(--ft-curink) !important;
+}
+.ftree.inv .ft-row.sel .ft-name > svg {
+  stroke: var(--ft-curink);
+}
+/* กิ่งแบบเส้น ช่องละ 17 จุดต่อระดับ */
+.ft-rails {
+  display: flex;
+  flex: none;
+  height: 100%;
+  margin-right: -4px;
+}
+.ft-rails > i {
+  position: relative;
+  width: 17px;
+  height: 100%;
+}
+.ft-rails > i::before,
+.ft-rails > i::after {
+  position: absolute;
+  left: 7px;
+  content: "";
+}
+.ft-rails.g-line > :is(.go, .tee, .end)::before {
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--ft-rail);
+}
+.ft-rails.g-line > .end::before {
+  bottom: 50%;
+}
+.ft-rails.g-line > :is(.tee, .end)::after {
+  top: calc(50% - 1px);
+  width: 9px;
+  border-top: 1.5px solid var(--g, var(--ft-rail));
+}
+.ft-rails.g-dot > :is(.go, .tee, .end)::before {
+  top: 0;
+  bottom: 0;
+  border-left: 1px dotted var(--ft-rail);
+}
+.ft-rails.g-dot > .end::before {
+  bottom: 50%;
+}
+.ft-rails.g-dot > :is(.tee, .end)::after {
+  top: 50%;
+  width: 9px;
+  border-top: 1px dotted var(--ft-rail);
+}
+.ft-rails.g-guide > i::before {
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--ft-rail);
+}
+.ft-text {
+  flex: none;
+  margin-right: -6px;
+  color: var(--ft-rail);
+  line-height: 25px;
+  white-space: pre;
+}
+.ft-chev {
+  color: color-mix(in srgb, var(--ft-ink) 55%, var(--ft-bg));
+  transition: transform 0.15s ease;
+}
+.ft-chev.open {
+  transform: rotate(90deg);
+}
+.ft-nofold {
+  flex: none;
+  width: 12px;
+}
+.ft-box {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--ft-rail);
+  background: var(--ft-bg);
+  color: var(--ft-ink);
+  font:
+    11px/9px Tahoma,
+    var(--font);
+  text-align: center;
+}
+.ft-no {
+  flex: none;
+  width: 34px;
+  padding-right: 4px;
+  color: color-mix(in srgb, var(--ft-ink) 45%, var(--ft-bg));
+  text-align: right;
+}
+.ft-no.me {
+  color: var(--ft-ink);
+  text-align: left;
+}
+/* แถบหัวกับแถบล่างของแต่ละโปรแกรม */
+.ft-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+.ft-bar.mac,
+.ft-bar.finder {
+  background: color-mix(in srgb, var(--ft-ink) 10%, var(--ft-bg));
+}
+.ft-bar > i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.ft-bar > span {
+  margin: 0 auto;
+  padding-right: 48px;
+  color: var(--ft-dim);
+}
+.ft-bar.github {
+  border-bottom: 1px solid color-mix(in srgb, var(--ft-ink) 16%, var(--ft-bg));
+  background: color-mix(in srgb, var(--ft-ink) 5%, var(--ft-bg));
+  color: var(--ft-dim);
+}
+.ft-bar.explorer {
+  color: var(--ft-dim);
+  font-size: 11.5px;
+  letter-spacing: 0.4px;
+}
+.ft-bar.project {
+  border-bottom: 1px solid color-mix(in srgb, var(--ft-ink) 14%, var(--ft-bg));
+}
+.ft-bar.commander {
+  justify-content: center;
+  border-bottom: 3px double var(--ft-rail);
+  color: var(--ft-num);
+}
+.ft-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  font-size: 12.5px;
+}
+.ft-foot.vim {
+  gap: 12px;
+  background: color-mix(in srgb, var(--ft-num) 16%, var(--ft-bg));
+  color: var(--ft-num);
+}
+.ft-foot.vim > b {
+  padding: 3px 12px;
+  background: var(--ft-dir);
+  color: var(--ft-bg);
+}
+.ft-foot.keys {
+  gap: 4px;
+  background: black;
+  color: gainsboro;
+}
+.ft-foot.keys > span {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.ft-foot.keys b {
+  flex: 1;
+  padding: 0 3px;
+  background: var(--ft-rail);
+  color: black;
+  font-weight: 400;
+}

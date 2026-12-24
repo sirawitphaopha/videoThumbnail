@@ -1,24 +1,26 @@
 /* แถวตัวกรองของหน้าบรรทัดโค้ด แผงกรองส่วนที่นับ ซ้อนตาม แถบซูม และปุ่มคัดลอกสรุป (แยกจาก SetLines.tsx BUGS ข้อ 726) */
 import ClearAllBtn, { SelectAllBtn } from "../../../components/ClearAllBtn";
-import Dropdown from "../../../components/Dropdown";
 import InfoTip from "../../../components/InfoTip";
 import { IcCopy, IcLayers, IcLines } from "../../../components/icons";
 import { Seg } from "../../../components/ui";
 import { fillTip, tip } from "../../../lib/tips";
 import LineFilterPop from "./LineFilterPop";
 import LineZoomBar from "./LineZoomBar";
-import { cntOf, fmt, thDate, type Row } from "./lineCalc";
+import SpanPick from "./SpanPick";
+import { cntOf, fmt, kindsOf, type Row } from "./lineCalc";
 import { KIND_NAMES, groupColor, kindColor, type GroupId, type LineStats } from "./lineData";
 import { KINDS_TIP, STACK_TIP } from "./lineTips";
 import type { LineFilterState, Preset } from "./useLineFilter";
 import type { LineSpan } from "./useLineSpan";
+import Swatch from "./Swatch";
 
 type Props = { st: LineStats; cur: Row; f: LineFilterState; s: LineSpan; dark: boolean; onCopy: () => void };
 
 export default function LineFilters({ st, cur, f, s, dark, onCopy }: Props) {
   const { filter } = f;
-  const { z, month, months, pickMonth, sinceVer } = s;
-  const isMonth = /^\d{4}-\d{2}$/.test(month);
+  const { z } = s;
+  // ตัวเลขในปุ่มชนิดบรรทัด นับเฉพาะกลุ่มที่เลือก (BUGS ข้อ 1179)
+  const kindSum = kindsOf(cur.n, filter.groups);
   const live = st.groups
     .filter((g) => g.live)
     .map((g) => g.name)
@@ -35,35 +37,7 @@ export default function LineFilters({ st, cur, f, s, dark, onCopy }: Props) {
     <div className="lst-filters">
       <div className="lst-frow">
         <LineFilterPop label={filterLabel} partial={!allOn}>
-          <div className="lst-fhead small">ช่วงเวลา</div>
-          {/* ปุ่มช่วงเวลากับดรอปดาวน์เดือนแถวเดียวกัน (BUGS ข้อ 232.2) */}
-          <div className="lst-trow">
-            <Seg
-              label="ช่วงเวลา"
-              small
-              value={isMonth ? "" : month}
-              onChange={pickMonth}
-              options={[
-                { value: "all", label: "ทั้งหมด" },
-                { value: "today", label: "วันนี้" },
-                { value: "7d", label: "7 วัน" },
-                { value: "30d", label: "30 วัน" },
-                {
-                  value: "since",
-                  label: "รุ่นล่าสุด",
-                  aria: sinceVer ? `ตั้งแต่รุ่นล่าสุด ${thDate(sinceVer)}` : undefined,
-                },
-              ]}
-            />
-            <span className="lst-month" data-lines-month>
-              <Dropdown
-                label="เดือน"
-                value={isMonth ? month : "all"}
-                onChange={pickMonth}
-                options={[{ value: "all", label: "ทุกเดือน" }, ...months]}
-              />
-            </span>
-          </div>
+          <SpanPick s={s} />
           {/* ปุ่มชุดกลุ่มย้ายเข้าแผง คอลัมน์ขวาจะเหลือสองบรรทัดพอดีการ์ด (BUGS ข้อ 205.3) */}
           <div className="lst-fhead small">
             ชุดกลุ่ม{" "}
@@ -125,7 +99,7 @@ export default function LineFilters({ st, cur, f, s, dark, onCopy }: Props) {
                   data-lines-group={g.id}
                   title={on && filter.groups.length === 1 ? "ต้องเลือกอย่างน้อยหนึ่งกลุ่ม" : undefined}
                 >
-                  <i style={{ background: groupColor(g.id, dark) }} />
+                  <Swatch color={groupColor(g.id, dark)} />
                   {g.name}
                   <em>{fmt(cntOf(cur.n[g.id], { ...filter, groups: [g.id] }))}</em>
                 </button>
@@ -148,8 +122,9 @@ export default function LineFilters({ st, cur, f, s, dark, onCopy }: Props) {
                   data-lines-kind={k}
                   title={on && filter.kinds.filter(Boolean).length === 1 ? "ต้องเลือกอย่างน้อยหนึ่งชนิด" : undefined}
                 >
-                  <i style={{ background: kindColor(k, dark) }} />
+                  <Swatch color={kindColor(k, dark)} />
                   {KIND_NAMES[k]}
+                  <em>{fmt(kindSum[k])}</em>
                 </button>
               );
             })}

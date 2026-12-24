@@ -35,6 +35,9 @@
   background: transparent;
   justify-content: flex-start;
   min-width: 0;
+  gap: 5px;
+  padding: 0 8px;
+  white-space: nowrap;
 }
 .lst-fpanel .lst-chip > em {
   margin-left: auto;

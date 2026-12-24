@@ -1,0 +1,228 @@
+/* หน้าผังไฟล์ แถวปุ่ม แถบเวลา สองฝั่ง และหน้าต่างรายละเอียด (BUGS ข้อ 1181) หน้าตาของแถวกับธีมอยู่ file-tree.css */
+/* สูงเต็มหน้าต่างพอดี แถวปุ่มขึ้นกี่บรรทัดก็ได้ ผังได้ที่ที่เหลือ · 96 คือแถบชื่อ แถบหัวข้อ และระยะบนล่าง */
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: calc(100vh - 96px);
+  min-height: 440px;
+}
+.tree-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+/* ช่องค้นหายืดหดตามที่เหลือ แถวปุ่มอยู่บรรทัดเดียวที่จอ 1280 */
+.tree-bar > .search {
+  flex: 1 1 150px;
+  max-width: 260px;
+}
+.tree-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tree-look {
+  display: none;
+  margin-left: auto;
+}
+.tree-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tree-time > .range {
+  margin: 0 8px;
+}
+.tree-day {
+  flex: none;
+  min-width: 62px;
+  font-size: 15px;
+  text-align: right;
+}
+.tree-sum {
+  flex: none;
+  min-width: 268px;
+  font-variant-numeric: tabular-nums;
+}
+.tree-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+.tree-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+}
+.tree-pane > .ftree {
+  flex: 1;
+  container: ftree / inline-size;
+}
+.tree-pane[data-tree-pane="b"] {
+  display: none;
+}
+.tree-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tree-tbtns {
+  display: inline-flex;
+  gap: 14px;
+}
+.ft-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+.ft-list:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.ft-list .ft-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  cursor: pointer;
+}
+.ft-none {
+  padding: 28px 16px;
+  color: var(--ft-dim);
+}
+.tree-wait {
+  display: grid;
+  gap: 12px;
+  padding: 16px 4px;
+}
+/* ฝั่งแคบ ชื่อได้ที่มากขึ้น จำนวนไฟล์ของโฟลเดอร์หลบไปก่อน ยอดรวมยังอยู่ช่องบรรทัด */
+@container ftree (max-width: 860px) {
+  .ft-row {
+    grid-template-columns: minmax(230px, 42%) minmax(0, 1fr) 62px 60px;
+  }
+  .ft-row > .ft-num:nth-child(3) {
+    display: none;
+  }
+}
+/* จอเล็กเก็บคำนำหน้าปุ่ม ชื่อเต็มอยู่ในปุ่ม ⓘ ข้างกัน */
+@container lstcard (max-width: 940px) {
+  .tree-bar {
+    column-gap: 10px;
+  }
+  .tree-pick > .small {
+    display: none;
+  }
+}
+/* หน้าต่างเล็กสุด แถบเวลาได้ที่ลากมากขึ้น ยอดไฟล์กับบรรทัดยังอยู่เหนือผัง */
+@container lstcard (max-width: 760px) {
+  .tree-sum {
+    display: none;
+  }
+}
+/* จอกว้างพอแบ่งครึ่ง ปุ่มมุมมองขึ้นมาให้เลือก */
+@container lstcard (min-width: 1320px) {
+  .tree-look {
+    display: inline-flex;
+  }
+  .tree-panes.both {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tree-pane[data-tree-pane="b"] {
+    display: flex;
+  }
+}
+/* หน้าต่างรายละเอียดไฟล์ */
+.tree-info {
+  display: grid;
+  gap: 12px;
+}
+.tree-path {
+  color: var(--txt3);
+  overflow-wrap: anywhere;
+}
+.tree-lead {
+  margin: 0;
+  font-size: 15px;
+}
+.tree-full {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--txt2);
+}
+.tree-full p {
+  margin: 0;
+}
+.tree-info dl {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+.tree-info dl > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+}
+.tree-info dt {
+  color: var(--txt3);
+}
+.tree-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tree-commit {
+  display: block;
+  color: var(--txt3);
+}
+.tree-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.tree-role > i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+.tree-grow {
+  margin: 0;
+}
+.tree-grow svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.tree-grow .fill {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.tree-grow .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.tree-grow figcaption {
+  display: flex;
+  justify-content: space-between;
+}
+.tree-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tree-link:hover {
+  color: var(--accent);
+}

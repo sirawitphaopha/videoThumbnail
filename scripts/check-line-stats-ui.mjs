@@ -7,6 +7,8 @@ import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { fmtBoard } from "./check-line-stats-ui/fmt-board.mjs";
+import { filterPanel } from "./check-line-stats-ui/filter-panel.mjs";
+import { rowsAndKinds } from "./check-line-stats-ui/rows-and-kinds.mjs";
 import { step1 } from "./check-line-stats-ui/step-1.mjs";
 import { step2 } from "./check-line-stats-ui/step-2.mjs";
 import { step3 } from "./check-line-stats-ui/step-3.mjs";
@@ -15,7 +17,7 @@ import { step3 } from "./check-line-stats-ui/step-3.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
-const BASE = "http://127.0.0.1:1420",
+const BASE = `http://127.0.0.1:${process.env.UI_PORT ?? 1420}`,
   URL = `${BASE}/docs/mockups/theme-live-app.html`;
 const up = async () => {
   try {
@@ -30,7 +32,9 @@ const n = (s) =>
       .replace(/[^\d−-]/g, "")
       .replace("−", "-"),
   );
-const DARK = ["#338ced", "#e76624", "#00a888", "#8c8c8c", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+// เรียงตามลำดับกลุ่ม สคริปต์ห้ากลุ่มไล่เขียวเข้มไปอ่อน
+const DARK =
+  "#338ced #e76624 #00a888 #8c8c8c #d28e05 #e24d8b #0a7a1c #12a02b #4fc05c #8bd68f #c6ecc5 #9887ef #eb6263".split(" ");
 
 export async function uiChecks(check) {
   let vite = null;
@@ -50,7 +54,9 @@ export async function uiChecks(check) {
     ]) {
       const ctx = { DARK, H, ROOT, URL, W, b, check, join, n, readFileSync };
       await step1(ctx);
+      await filterPanel(ctx);
       await step2(ctx);
+      await rowsAndKinds(ctx);
       await step3(ctx);
     }
     await bigScreen(b, check);
@@ -67,7 +73,8 @@ async function bigScreen(b, check) {
   await p.waitForSelector("[data-navbar] .navtxt", { state: "attached", timeout: 60000 });
   await p.waitForTimeout(2200);
   await p.evaluate(() => {
-    localStorage.removeItem("lines-filter");
+    localStorage.removeItem("lines-filter3");
+    localStorage.removeItem("lines-side");
     [...document.querySelectorAll("[data-navbar] button")]
       .find((x) => x.querySelector(".navtxt")?.textContent.trim() === "ตั้งค่า")
       .click();
@@ -136,7 +143,7 @@ async function bigScreen(b, check) {
     seen[0] === gain(last) && seen[1] === gain(back.toISOString().slice(0, 10)) && seen[2] === d.points.length,
     JSON.stringify([seen, gain(last), gain(back.toISOString().slice(0, 10)), d.points.length]),
   );
-  const app = d.groups.filter((g) => g.live).map((g) => (d.now ?? d.points.at(-1)).n[g.id] ?? [0, 0, 0]),
+  const app = d.groups.filter((g) => g.live && g.code).map((g) => (d.now ?? d.points.at(-1)).n[g.id] ?? [0, 0, 0]),
     code = app.reduce((s, c) => s + c[0], 0),
     every = app.reduce((s, c) => s + c[0] + c[1] + c[2], 0);
   const appSeen = await p.evaluate(() => {

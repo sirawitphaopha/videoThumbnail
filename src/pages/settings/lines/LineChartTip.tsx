@@ -1,16 +1,28 @@
 /* กล่องตัวเลขของ commit ที่ชี้อยู่ในกราฟบรรทัดโค้ด (แยกจาก LineChart.tsx BUGS ข้อ 726) */
 import type { CSSProperties } from "react";
-import { fmt, thDate } from "./lineCalc";
+import { thDate } from "./lineCalc";
 import type { Pt, Series } from "./lineChartCalc";
 import { shownVer } from "./lineData";
+import Swatch from "./Swatch";
 
 /** ชื่องานจากข้อความ commit · จุดกลางที่ใช้คั่นวลีเปลี่ยนเป็นจุลภาค ตามกฎข้อความบนจอ */
 const subj = (s: string) => s.replace(/\s*·\s*/g, ", ");
 
-/** i ลำดับของจุดที่ชี้ · left กล่องอยู่ซ้ายของเส้น */
-type Props = { p: Pt; i: number; series: Series[]; total: number; left: boolean; style: CSSProperties };
+/** i ลำดับของจุดที่ชี้ · left กล่องอยู่ซ้ายของเส้น · show แปลงค่าเป็นข้อความ */
+type Props = {
+  p: Pt;
+  i: number;
+  series: Series[];
+  total: number | null;
+  totalName?: string;
+  show: (v: number | null) => string;
+  left: boolean;
+  style: CSSProperties;
+};
+/** ชนิดเยอะกว่านี้ ซ่อนแถวที่เป็นศูนย์ กล่องจะได้ไม่ยาวเลยกราฟ */
+const ROOMY = 9;
 
-export default function LineChartTip({ p, i, series, total, left, style }: Props) {
+export default function LineChartTip({ p, i, series, total, totalName = "รวม", show, left, style }: Props) {
   return (
     <div className={"lst-tip" + (left ? " left" : "")} style={style} data-lines-tip>
       <div className="lst-tip-h">
@@ -21,17 +33,18 @@ export default function LineChartTip({ p, i, series, total, left, style }: Props
       </div>
       {!p.now && <div className="lst-tip-s">{subj(p.s)}</div>}
       {series
-        .slice()
+        .filter((s) => series.length <= ROOMY || s.vals[i])
         .reverse()
         .map((s) => (
           <div key={s.key} className="lst-tip-r">
-            <i style={{ background: s.color }} />
+            <Swatch color={s.color} />
             {s.name}
-            <b>{fmt(s.vals[i])}</b>
+            <b>{show(s.vals[i])}</b>
           </div>
         ))}
       <div className="lst-tip-r lst-tip-t">
-        รวม<b>{fmt(total)}</b>
+        {totalName}
+        <b>{show(total)}</b>
       </div>
     </div>
   );

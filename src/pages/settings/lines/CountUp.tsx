@@ -10,22 +10,36 @@ const MS = 600;
 export default function CountUp({ v, show, on }: { v: number; show: (n: number) => string; on: boolean }) {
   const [n, setN] = useState(0);
   const from = useRef(0);
+  const [still] = useState(() => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  // แท็บซ่อนอยู่ ตั้งเป็น 0 ไว้ เปิดกลับมาจะเริ่มวิ่งจาก 0 ไม่แวบเห็นค่าสุดท้าย
+  const [seen, setSeen] = useState(on);
+  if (seen !== on) {
+    setSeen(on);
+    if (!on) setN(0);
+  }
   useEffect(() => {
-    // แท็บซ่อนอยู่ ตั้งเป็น 0 ไว้ เปิดกลับมาจะเริ่มวิ่งจาก 0 ไม่แวบเห็นค่าสุดท้าย
-    if (!on) { from.current = 0; setN(0); return; }
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (still) { from.current = v; setN(v); return; }
-    const a = from.current, t0 = performance.now();
+    if (!on || still) {
+      from.current = on ? v : 0;
+      return;
+    }
+    const a = from.current,
+      t0 = performance.now();
     let id = 0;
     const step = (t: number) => {
       // เวลาของเฟรมแรกอาจเก่ากว่า t0 สัดส่วนจะติดลบจนเลขขึ้นค่าลบ ล็อกไม่ให้ต่ำกว่า 0 (BUGS ข้อ 227.3)
-      const p = Math.max(0, Math.min(1, (t - t0) / MS)), e = 1 - (1 - p) ** 3;
+      const p = Math.max(0, Math.min(1, (t - t0) / MS)),
+        e = 1 - (1 - p) ** 3;
       const cur = Math.round(a + (v - a) * e);
-      from.current = cur; setN(cur);
+      from.current = cur;
+      setN(cur);
       if (p < 1) id = requestAnimationFrame(step);
     };
     id = requestAnimationFrame(step);
     return () => cancelAnimationFrame(id);
-  }, [v, on]);
-  return <span className="lst-count" data-v={v}>{show(n)}</span>;
+  }, [v, on, still]);
+  return (
+    <span className="lst-count" data-v={v}>
+      {show(still && on ? v : n)}
+    </span>
+  );
 }

@@ -1,0 +1,1783 @@
+{
+  "files.FILES_TIP": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ ข้างชื่อหัวข้อ",
+    "title": "จำนวนไฟล์นับอะไรบ้าง",
+    "w": "นับทุกไฟล์ที่เก็บใน git ของโปรเจกต์ Medikammer ทั้งโค้ด รูป และเอกสาร ย้อนไปทุก commit จนถึงวันแรก",
+    "o": [
+      [
+        "ที่ไม่นับ",
+        "ไฟล์สกิลที่คัดลอกมาจากส่วนกลาง และไฟล์ที่สคริปต์สร้างเอง",
+        "",
+        ""
+      ],
+      [
+        "ไม่ได้อยู่ใน git",
+        "เครื่องมือตัวใหญ่ที่แนบไปกับโปรแกรม เช่น ffmpeg กับ mpv จึงไม่อยู่ในตัวเลขนี้",
+        "",
+        ""
+      ],
+      [
+        "อัปเดตเมื่อไหร่",
+        "โหมดพัฒนานับใหม่เองหลังแก้ไฟล์หรือ commit ส่วนตัวที่ติดตั้งนับไว้ตอนสร้างตัวติดตั้ง",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/SetLines.tsx",
+    "uses": [
+      "src/pages/settings/lines/SetLines.tsx"
+    ]
+  },
+  "files.VIEW_TIP": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ ปุ่มแบ่งตาม",
+    "title": "แบ่งไฟล์ตามอะไร",
+    "w": "ไฟล์ชุดเดียวกัน แบ่งได้สามมุม โดยยอดรวมเท่ากันทุกมุม",
+    "o": [
+      [
+        "หน้าที่",
+        "แบ่งตามว่าไฟล์นั้นมีไว้ทำอะไร เช่น โค้ดหน้าจอ เทส หรือภาพรายงาน ใช้กลุ่มกับสีเดียวกับหน้าบรรทัด",
+        "",
+        ""
+      ],
+      [
+        "ภาษา",
+        "แบ่งตามภาษาที่ใช้เขียน เช่น Rust รวมทั้งตัวโปรแกรมและเทสไว้ด้วยกัน",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        "แบ่งตามตัวท้ายชื่อไฟล์ เช่น .tsx แยกจาก .ts ซึ่งนามสกุลที่มีไม่กี่ไฟล์จะรวมเป็น อื่น ๆ ในกราฟ แต่แยกครบในรายการใต้กราฟ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/FilePicks.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/FilePicks.tsx"
+    ]
+  },
+  "files.METRIC_TIP": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ ปุ่มเลือกค่าที่ดู",
+    "title": "กราฟดูค่าอะไร",
+    "w": "เลือกว่าแกนตั้งของกราฟเป็นค่าอะไร",
+    "o": [
+      [
+        "จำนวน",
+        "มีกี่ไฟล์ เหมาะกับดูว่าส่วนไหนแตกไฟล์เพิ่มขึ้นเร็ว",
+        "",
+        ""
+      ],
+      [
+        "ขนาด",
+        "ไฟล์รวมกันใหญ่กี่ MB ซึ่งรูปจะกินที่มากที่สุดเสมอ",
+        "",
+        ""
+      ],
+      [
+        "บรรทัดต่อไฟล์",
+        "ไฟล์โค้ดยาวเฉลี่ยกี่บรรทัด วาดเป็นเส้นแยกกลุ่ม เส้นหนาคือค่าเฉลี่ยของทุกกลุ่มที่เลือก",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/FilePicks.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/FilePicks.tsx"
+    ]
+  },
+  "files.PRESET_TIP": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ แถบตัวเลข ช่องทั้งหมด",
+    "title": "ชุดไฟล์",
+    "w": "กดเลือกชุดจากสามช่องแรก แล้วกดชื่อชนิดบนกราฟเพื่อเอาออกหรือใส่กลับได้อีก",
+    "o": [
+      [
+        "ทั้งหมด",
+        "ทุกไฟล์ในโปรเจกต์ รวมรูปกับเอกสาร",
+        "",
+        ""
+      ],
+      [
+        "เฉพาะ Code",
+        "ไฟล์ที่เครื่องทำตามจริง คือโค้ดของโปรแกรม เทส ตัวตรวจ และสคริปต์",
+        "",
+        ""
+      ],
+      [
+        "ใช้งานจริง",
+        "ไฟล์ที่ติดไปกับโปรแกรม รวมไอคอน ข้อความ และสัญญาอนุญาตของเครื่องมือที่แนบ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/FileStrip.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/FileStrip.tsx",
+      "src/pages/settings/lines/files/FileFilterPop.tsx"
+    ]
+  },
+  "files.RATIO_TIP": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ แถบตัวเลข ช่องบรรทัด/ไฟล์",
+    "title": "บรรทัดต่อไฟล์",
+    "w": "เอาบรรทัดของไฟล์โค้ดทั้งหมดมาหารด้วยจำนวนไฟล์ ยิ่งน้อยแปลว่าไฟล์สั้นและอ่านง่ายขึ้น",
+    "o": [
+      [
+        "ก่อนแบ่งไฟล์",
+        "ไฟล์เดียวเก็บหลายเรื่อง ค่าเฉลี่ยจึงไต่ขึ้นไปจนถึงราว 300 บรรทัด",
+        "",
+        ""
+      ],
+      [
+        "หลังแบ่งไฟล์",
+        "แยกไฟล์ละเรื่องตั้งแต่ 22 พ.ย. ค่าเฉลี่ยลดลงครึ่งหนึ่งในสัปดาห์เดียว ดูจุดที่ปักดาวไว้ในกราฟ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/FileStrip.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/FileStrip.tsx"
+    ]
+  },
+  "files.SIZE_TIP": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ แถบตัวเลข ช่องขนาด",
+    "title": "ขนาดรวม",
+    "w": "ขนาดของไฟล์ในโปรเจกต์รวมกัน ไม่ใช่ขนาดของโปรแกรมที่ติดตั้ง เพราะไม่ได้นับเครื่องมือตัวใหญ่ที่แนบไป เช่น ffmpeg",
+    "src": "src/pages/settings/lines/files/FileStrip.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/FileStrip.tsx"
+    ]
+  },
+  "files.LONG_TIP": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ ตารางไฟล์โค้ดที่ยาวที่สุด",
+    "title": "ไฟล์โค้ดที่ยาวที่สุด",
+    "w": "สิบไฟล์ที่ยาวที่สุดในชุดที่เลือก ใช้ดูว่าไฟล์ไหนน่าแบ่ง โดยไฟล์โค้ดตั้งเป้าไว้ไม่เกิน 600 บรรทัด",
+    "o": [
+      [
+        "ที่ยาวได้",
+        "ไฟล์เทสกับไฟล์ข้อมูลที่สร้างด้วยสคริปต์ ไม่ได้ใช้เกณฑ์นี้",
+        "",
+        ""
+      ],
+      [
+        "ไฟล์ CSS",
+        "นับจำนวนกฎแทนจำนวนบรรทัด เพราะกฎสั้น ๆ กินหลายบรรทัด",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/FileLongest.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/FileLongest.tsx"
+    ]
+  },
+  "files.role.ui": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว หน้าจอ",
+    "title": "หน้าจอ",
+    "noAbbr": true,
+    "w": "โค้ดที่บอกว่าบนจอมีอะไร และกดแล้วเกิดอะไร",
+    "o": [
+      [
+        "ใช้กับ",
+        "ทุกหน้าของโปรแกรม ปุ่ม ตาราง กราฟ และหน้าต่างซ้อน",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".tsx กับ .ts ในโฟลเดอร์ src",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.style": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว Style",
+    "title": "Style",
+    "noAbbr": true,
+    "w": "โค้ดที่บอกหน้าตา เช่น สี ขนาดตัวอักษร ระยะห่าง และแอนิเมชัน",
+    "o": [
+      [
+        "ใช้กับ",
+        "ทุกหน้าของโปรแกรม รวมโทนสีที่เลือกได้",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".css ในโฟลเดอร์ src/styles",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.rust": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว Rust",
+    "title": "Rust",
+    "noAbbr": true,
+    "w": "ส่วนหลังบ้านที่ทำงานกับไฟล์จริงในเครื่อง",
+    "o": [
+      [
+        "ใช้กับ",
+        "อ่านไฟล์หนัง ใส่ปก แปลงเสียง เข้ารหัสวิดีโอ ดึงข้อมูลจากเว็บ และเก็บคลังหนัง",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".rs ในโฟลเดอร์ src-tauri/src",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.data": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว ข้อความ (JSON)",
+    "title": "ข้อความ (JSON)",
+    "noAbbr": true,
+    "w": "ข้อความกับตารางค่าที่โปรแกรมหยิบไปแสดง แยกออกจากโค้ดเพื่อให้แก้คำได้โดยไม่ต้องแตะโค้ด",
+    "o": [
+      [
+        "ใช้กับ",
+        "ข้อความในกล่อง ⓘ ชื่อข้อเมนูคลิกขวา คู่มือ MediaInfo และค่าของระบบ encode",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".json ในโฟลเดอร์ src",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.appimg": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว รูปในโปรแกรม",
+    "title": "รูปในโปรแกรม",
+    "noAbbr": true,
+    "w": "ไอคอนกับโลโก้ที่ติดไปกับโปรแกรม",
+    "o": [
+      [
+        "ใช้กับ",
+        "ไอคอนโปรแกรมบน Windows และโลโก้ในหน้าขอบคุณ",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".png .svg .ico และ .icns",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.test": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว Unit test",
+    "title": "Unit test",
+    "noAbbr": true,
+    "w": "โค้ดที่เรียกฟังก์ชันตรง ๆ แล้วเช็กว่าได้คำตอบถูก ไม่ต้องเปิดโปรแกรม",
+    "o": [
+      [
+        "ใช้กับ",
+        "ตรวจส่วนหลังบ้าน Rust และตัวคำนวณของหน้าจอ เช่น เวลาเฟรมกับชื่อไฟล์",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        "ไฟล์ Rust ที่ชื่อลงท้ายด้วย tests และไฟล์หน้าจอที่ลงท้ายด้วย .test.ts",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.check": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว ตัวตรวจ",
+    "title": "ตัวตรวจ",
+    "noAbbr": true,
+    "w": "สคริปต์ที่เปิดหน้าโปรแกรมแล้วกดตาม เพื่อดูว่าหน้าจอยังทำงานถูก",
+    "o": [
+      [
+        "ใช้กับ",
+        "จับบั๊กที่เคยเจอไม่ให้กลับมา วัดระยะ สี และตัวเลขบนจอ",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        "ไฟล์กับโฟลเดอร์ใน scripts ที่ชื่อขึ้นต้นด้วย check-",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.tool": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว เครื่องมือเทส",
+    "title": "เครื่องมือเทส",
+    "noAbbr": true,
+    "w": "ระบบที่ตัวตรวจใช้ร่วมกัน เช่น ตัวสั่งเทสตามระดับ ตัวถ่ายภาพ ตัวต่อเข้าโปรแกรม และตัววัดความเร็วหน้าจอ",
+    "o": [
+      [
+        "ใช้กับ",
+        "ตัวตรวจเรียกใช้ทุกครั้งที่เทส และใช้ถ่ายภาพกับวัดความเร็ว",
+        "",
+        ""
+      ],
+      [
+        "ไฟล์",
+        "โฟลเดอร์ test measure web-shots และไฟล์ส่วนใหญ่ใน scripts/lib",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.care": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว ดูแลโค้ด",
+    "title": "ดูแลโค้ด",
+    "noAbbr": true,
+    "w": "ตัวจัดบรรทัด ตัวนับของหน้านี้ ตัวเฝ้าขนาดไฟล์ ตัวบังคับกฎ ตัวคุมงานหนัก และไฟล์ตั้งค่าของโปรเจกต์",
+    "o": [
+      [
+        "ใช้กับ",
+        "ดูแลให้โค้ดเรียบร้อย และเปิดโปรแกรมตอนพัฒนา",
+        "",
+        ""
+      ],
+      [
+        "ไฟล์",
+        "ชื่อขึ้นต้นด้วย fmt line heavy dev ไฟล์ตั้งค่าอย่าง vite.config.ts และโฟลเดอร์ hooks",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.gen": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว สร้างข้อมูล",
+    "title": "สร้างข้อมูล",
+    "noAbbr": true,
+    "w": "สร้างข้อมูลที่ติดไปกับโปรแกรม และโหลดเครื่องมือที่แนบ",
+    "o": [
+      [
+        "ใช้กับ",
+        "ค่าของหน้า encode คำอ่านคันจิ ข้อมูลฟอนต์ รายชื่อห้องสมุดในหน้าขอบคุณ และตัวแปลงเสียง",
+        "",
+        ""
+      ],
+      [
+        "ไฟล์",
+        "ชื่อขึ้นต้นด้วย make-encode make-kanji font-facts และ fetch",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.media": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว สร้างไฟล์ทดสอบ",
+    "title": "สร้างไฟล์ทดสอบ",
+    "noAbbr": true,
+    "w": "สร้างหนัง เสียง ซับ และคลังตัวอย่างไว้ให้เทส จะได้ไม่ต้องใช้ไฟล์จริง",
+    "o": [
+      [
+        "ใช้กับ",
+        "เปลี่ยนเครื่องแล้วรันเพื่อได้ไฟล์ทดสอบชุดเดิม",
+        "",
+        ""
+      ],
+      [
+        "ไฟล์",
+        "ชื่อขึ้นต้นด้วย make-test-media make-shelf-test และ import-test-library",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.trial": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว ทดลอง",
+    "title": "ทดลอง",
+    "noAbbr": true,
+    "w": "ต้นแบบที่ลองก่อนเขียนลงโปรแกรมจริง และสคริปต์ค้นคว้า",
+    "o": [
+      [
+        "ใช้กับ",
+        "ลองดึงข้อมูลเว็บ ลองเครื่องมือใหม่ และหาคำตอบก่อนเลือกวิธี",
+        "",
+        ""
+      ],
+      [
+        "ไฟล์",
+        "ชื่อขึ้นต้นด้วย proto spike probe และโฟลเดอร์ docs/research",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.mock": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว Mockup",
+    "title": "Mockup",
+    "noAbbr": true,
+    "w": "หน้าตัวอย่างที่ทำไว้ให้เลือกแบบก่อนลงโปรแกรมจริง",
+    "o": [
+      [
+        "ใช้กับ",
+        "เทียบหน้าตาหลายแบบในเบราว์เซอร์ และเป็นหน้าจำลองให้ตัวตรวจเปิด",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".html ในโฟลเดอร์ docs/mockups เป็นส่วนใหญ่",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.doc": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว เอกสาร",
+    "title": "เอกสาร",
+    "noAbbr": true,
+    "w": "ข้อความที่คนอ่าน ไม่มีผลกับการทำงานของโปรแกรม",
+    "o": [
+      [
+        "ใช้กับ",
+        "สมุดงาน BUGS แผน รายงาน โรดแมป และกฎการทำงาน",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".md ทุกที่ในโปรเจกต์",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.raw": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว ข้อมูลประกอบ",
+    "title": "ข้อมูลประกอบ",
+    "noAbbr": true,
+    "w": "ตารางกับข้อความที่ไม่ได้เขียนเป็นโค้ด",
+    "o": [
+      [
+        "ใช้กับ",
+        "ผลวัดของตัวเข้ารหัส ตารางคันจิ รายชื่อนักแสดง สัญญาอนุญาต และซับตัวอย่างไว้ทดสอบ",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".tsv .csv .txt .ass .srt และ .json ที่อยู่นอกโฟลเดอร์ src",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.conf": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว ตั้งค่าและอื่น ๆ",
+    "title": "ตั้งค่าและอื่น ๆ",
+    "noAbbr": true,
+    "w": "ไฟล์ที่บอกเครื่องมือว่าต้องทำงานแบบไหน และไฟล์ที่ไม่เข้ากลุ่มอื่น",
+    "o": [
+      [
+        "ใช้กับ",
+        "ตั้งค่าตัวสร้างโปรแกรม Rust ตัวจัดบรรทัด git และคำสั่งลัดของโปรเจกต์",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".toml .lock justfile และไฟล์ที่ชื่อขึ้นต้นด้วยจุด",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.role.shot": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการหน้าที่ แถว ภาพรายงาน",
+    "title": "ภาพรายงาน",
+    "noAbbr": true,
+    "w": "ภาพหน้าจอที่ถ่ายไว้เป็นหลักฐานตอนทำงาน ไม่ได้อยู่ในโปรแกรม",
+    "o": [
+      [
+        "ใช้กับ",
+        "รายงานแต่ละวัน ใช้เทียบหน้าตาก่อนกับหลังแก้",
+        "",
+        ""
+      ],
+      [
+        "ชนิดไฟล์",
+        ".png ในโฟลเดอร์ docs เป็นส่วนใหญ่",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.ts": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว TypeScript",
+    "title": "TypeScript",
+    "noAbbr": true,
+    "w": "ภาษา JavaScript ที่บอกชนิดของข้อมูลกำกับไว้ จึงจับที่เขียนผิดได้ก่อนรัน",
+    "o": [
+      [
+        "ใช้กับ",
+        "เว็บและโปรแกรมที่หน้าจอทำด้วยเทคโนโลยีเว็บ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เขียนหน้าจอทั้งหมด และเทสของหน้าจอ",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".ts และ .tsx",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.rust": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว Rust",
+    "title": "Rust",
+    "noAbbr": true,
+    "w": "ภาษาที่แปลงเป็นโปรแกรมเครื่องโดยตรง จึงเร็ว และคุมเรื่องหน่วยความจำเข้มจนโปรแกรมล้มยาก",
+    "o": [
+      [
+        "ใช้กับ",
+        "โปรแกรมที่ต้องอ่านไฟล์ใหญ่หรือคำนวณเยอะ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เขียนส่วนหลังบ้านทั้งหมด และเทสของส่วนหลังบ้าน",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".rs",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.js": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว JavaScript",
+    "title": "JavaScript",
+    "noAbbr": true,
+    "w": "ภาษาของเว็บ ที่รันนอกเบราว์เซอร์ได้ด้วย Node.js",
+    "o": [
+      [
+        "ใช้กับ",
+        "หน้าเว็บ และสคริปต์ช่วยงานบนเครื่อง",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เขียนตัวตรวจหน้าจอและสคริปต์ช่วยงาน",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".mjs และ .js",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.css": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว CSS",
+    "title": "CSS",
+    "noAbbr": true,
+    "w": "ภาษาที่บอกหน้าตาของหน้าเว็บ แยกจากโค้ดที่บอกว่าหน้านั้นทำอะไร",
+    "o": [
+      [
+        "ใช้กับ",
+        "สี ฟอนต์ ระยะห่าง และการจัดวางบนจอ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "กำหนดหน้าตาของทุกหน้า",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".css",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.html": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว HTML",
+    "title": "HTML",
+    "noAbbr": true,
+    "w": "ภาษาที่บอกโครงของหน้าเว็บว่ามีชิ้นอะไรวางตรงไหน",
+    "o": [
+      [
+        "ใช้กับ",
+        "หน้าเว็บทุกหน้า",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "หน้าตั้งต้นที่หน้าต่างโปรแกรมเปิด และหน้า Mockup",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".html",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.shell": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว Shell, Python",
+    "title": "Shell (PowerShell, Bash) และ Python",
+    "noAbbr": true,
+    "w": "ภาษาสำหรับเขียนสคริปต์สั่งงานเครื่อง",
+    "o": [
+      [
+        "ใช้กับ",
+        "สั่งหลายคำสั่งต่อกัน ย้ายไฟล์ และเรียกโปรแกรมอื่น",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เปิดโหมดพัฒนา โหลดเครื่องมือที่แนบ และเตรียมข้อมูล",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".ps1 .sh และ .py",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.json": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว JSON",
+    "title": "JSON",
+    "noAbbr": true,
+    "w": "รูปแบบเก็บข้อมูลเป็นชื่อคู่กับค่า คนอ่านออกและทุกภาษาเปิดได้",
+    "o": [
+      [
+        "ใช้กับ",
+        "ค่าตั้ง และข้อมูลที่ส่งระหว่างโปรแกรม",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เก็บข้อความบนจอ ค่าของระบบ encode และค่าตั้งของตัวสร้างโปรแกรม",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".json",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.md": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว Markdown",
+    "title": "Markdown",
+    "noAbbr": true,
+    "w": "ข้อความธรรมดาที่ใส่หัวข้อ ตาราง และลิงก์ได้ด้วยเครื่องหมายง่าย ๆ",
+    "o": [
+      [
+        "ใช้กับ",
+        "เอกสารประกอบโปรแกรม",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "สมุดงาน BUGS แผน รายงาน และกฎการทำงาน",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".md",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.text": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว ตารางและข้อความ",
+    "title": "ตารางและข้อความ",
+    "noAbbr": true,
+    "w": "ข้อมูลที่เก็บเป็นตัวหนังสือล้วน ทั้งแบบตาราง ข้อความ และซับ",
+    "o": [
+      [
+        "ใช้กับ",
+        "ส่งตารางข้ามโปรแกรม และเก็บข้อความยาว",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ผลวัดของตัวเข้ารหัส ตารางคันจิ สัญญาอนุญาต และซับตัวอย่าง",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".tsv .csv .txt .ass และ .srt",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.img": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว รูป",
+    "title": "รูป",
+    "noAbbr": true,
+    "w": "ไฟล์ภาพ จึงไม่มีบรรทัดให้นับ",
+    "o": [
+      [
+        "ใช้กับ",
+        "ไอคอน โลโก้ และภาพหน้าจอ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เกือบทั้งหมดเป็นภาพในรายงาน ที่ติดไปกับโปรแกรมมีไม่กี่สิบรูป",
+        "",
+        ""
+      ],
+      [
+        "นามสกุล",
+        ".png .jpg .svg .ico และ .icns",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.lang.other": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการภาษา แถว อื่น ๆ",
+    "title": "อื่น ๆ",
+    "noAbbr": true,
+    "w": "ไฟล์ที่ไม่เข้ากลุ่มภาษาไหน มีอย่างละไม่กี่ไฟล์",
+    "o": [
+      [
+        "ในโปรแกรมนี้",
+        "ไฟล์ตั้งค่า โมเดลสามมิติ และไฟล์ที่ไม่มีนามสกุล เปิดมุมนามสกุลเพื่อดูแยกทีละแบบ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.tsx": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .tsx (TypeScript กับ JSX)",
+    "title": ".tsx (TypeScript กับ JSX)",
+    "noAbbr": true,
+    "w": "ไฟล์ TypeScript ที่เขียนหน้าตาของหน้าจอปนกับโค้ดได้ในไฟล์เดียว",
+    "o": [
+      [
+        "ใช้กับ",
+        "หน้าจอที่ทำด้วย React",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ชิ้นที่ตาเห็นทุกชิ้น เช่น หน้า ปุ่ม ตาราง กราฟ และหน้าต่างซ้อน",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.ts": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .ts (TypeScript)",
+    "title": ".ts (TypeScript)",
+    "noAbbr": true,
+    "w": "ไฟล์ TypeScript ที่มีแต่โค้ด ไม่มีหน้าตา",
+    "o": [
+      [
+        "ใช้กับ",
+        "การคำนวณและการจัดการข้อมูลของหน้าจอ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ตัวคำนวณกราฟ ค่าที่หน้าจำไว้ ทางคุยกับส่วนหลังบ้าน และเทสของหน้าจอ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.rs": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .rs (Rust source)",
+    "title": ".rs (Rust source)",
+    "noAbbr": true,
+    "w": "โค้ดภาษา Rust ที่แปลงเป็นโปรแกรมเครื่องก่อนใช้",
+    "o": [
+      [
+        "ใช้กับ",
+        "โปรแกรมที่ต้องเร็วและทำงานกับไฟล์โดยตรง",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ส่วนหลังบ้านทั้งหมด เช่น อ่านไฟล์หนัง ใส่ปก แปลงเสียง และเทสของส่วนนี้",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.mjs": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .mjs (JavaScript module)",
+    "title": ".mjs (JavaScript module)",
+    "noAbbr": true,
+    "w": "โค้ด JavaScript ที่รันด้วย Node.js ได้เลยโดยไม่ต้องแปลงก่อน",
+    "o": [
+      [
+        "ใช้กับ",
+        "สคริปต์ช่วยงานบนเครื่อง",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ตัวตรวจหน้าจอ ตัวคุมเทส และตัวนับของหน้านี้",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.js": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .js (JavaScript)",
+    "title": ".js (JavaScript)",
+    "noAbbr": true,
+    "w": "โค้ด JavaScript แบบดั้งเดิมที่เบราว์เซอร์เปิดได้ทันที",
+    "o": [
+      [
+        "ใช้กับ",
+        "หน้าเว็บทั่วไป",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ส่วนที่ทำให้หน้า Mockup กดได้",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.css": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .css (Cascading Style Sheets)",
+    "title": ".css (Cascading Style Sheets)",
+    "noAbbr": true,
+    "w": "กฎที่บอกว่าของแต่ละชิ้นบนจอหน้าตาเป็นยังไง",
+    "o": [
+      [
+        "ใช้กับ",
+        "สี ฟอนต์ ระยะห่าง และแอนิเมชันของหน้าเว็บ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "หน้าตาของทุกหน้า แยกไฟล์ตามหน้าและตามเรื่อง",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.html": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .html (HyperText Markup Language)",
+    "title": ".html (HyperText Markup Language)",
+    "noAbbr": true,
+    "w": "โครงของหน้าเว็บที่เบราว์เซอร์เปิดได้โดยตรง",
+    "o": [
+      [
+        "ใช้กับ",
+        "หน้าเว็บทุกหน้า",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "หน้าตั้งต้นของหน้าต่างโปรแกรมสองหน้า นอกนั้นเป็นหน้า Mockup",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.json": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .json (JavaScript Object Notation)",
+    "title": ".json (JavaScript Object Notation)",
+    "noAbbr": true,
+    "w": "ข้อมูลที่เก็บเป็นชื่อคู่กับค่า ใส่ Comment ไม่ได้",
+    "o": [
+      [
+        "ใช้กับ",
+        "ค่าตั้ง และข้อมูลที่ส่งระหว่างโปรแกรม",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ข้อความในกล่อง ⓘ ชื่อเมนูคลิกขวา คู่มือ MediaInfo ค่าของระบบ encode และผลวัดบางส่วน",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.md": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .md (Markdown)",
+    "title": ".md (Markdown)",
+    "noAbbr": true,
+    "w": "ข้อความที่ใส่หัวข้อ ตาราง และลิงก์ได้",
+    "o": [
+      [
+        "ใช้กับ",
+        "เอกสารประกอบโปรแกรม",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "สมุดงาน BUGS แผน รายงาน โรดแมป และกฎการทำงาน",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.tsv": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .tsv (Tab-Separated Values)",
+    "title": ".tsv (Tab-Separated Values)",
+    "noAbbr": true,
+    "w": "ตารางที่คั่นช่องด้วยแท็บ เปิดด้วย Excel ได้",
+    "o": [
+      [
+        "ใช้กับ",
+        "ตารางที่ในช่องมีเครื่องหมายจุลภาคอยู่แล้ว",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ผลวัดของตัวเข้ารหัสวิดีโอ และตารางคันจิของพจนานุกรม",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.csv": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .csv (Comma-Separated Values)",
+    "title": ".csv (Comma-Separated Values)",
+    "noAbbr": true,
+    "w": "ตารางที่คั่นช่องด้วยจุลภาค เปิดด้วย Excel ได้",
+    "o": [
+      [
+        "ใช้กับ",
+        "ส่งตารางข้ามโปรแกรม",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "รายชื่อนักแสดงกับแท็กจากโครงการที่คลังหนังผู้ใหญ่ยกมาใช้",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.txt": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .txt (plain text)",
+    "title": ".txt (plain text)",
+    "noAbbr": true,
+    "w": "ข้อความล้วน ไม่มีการจัดหน้า",
+    "o": [
+      [
+        "ใช้กับ",
+        "เก็บข้อความยาวที่ทุกโปรแกรมต้องเปิดได้",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ส่วนใหญ่เป็นสัญญาอนุญาตของเครื่องมือที่แนบไปกับโปรแกรม",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.png": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .png (Portable Network Graphics)",
+    "title": ".png (Portable Network Graphics)",
+    "noAbbr": true,
+    "w": "รูปที่บีบแบบไม่เสียคุณภาพ และมีพื้นใสได้",
+    "o": [
+      [
+        "ใช้กับ",
+        "ภาพหน้าจอ ไอคอน และรูปที่ต้องคมทุกจุด",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เกือบทั้งหมดเป็นภาพหน้าจอในรายงาน ที่เหลือเป็นไอคอนกับโลโก้",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.jpg": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .jpg (JPEG)",
+    "title": ".jpg (JPEG)",
+    "noAbbr": true,
+    "w": "รูปที่บีบแบบยอมเสียรายละเอียดเพื่อให้ไฟล์เล็ก",
+    "o": [
+      [
+        "ใช้กับ",
+        "ภาพถ่าย",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "โลโก้หนึ่งรูปในหน้าขอบคุณ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.svg": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .svg (Scalable Vector Graphics)",
+    "title": ".svg (Scalable Vector Graphics)",
+    "noAbbr": true,
+    "w": "รูปที่เก็บเป็นเส้นกับรูปทรง ขยายเท่าไหร่ก็ไม่แตก",
+    "o": [
+      [
+        "ใช้กับ",
+        "โลโก้และไอคอน",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "โลโก้ของเครื่องมือต่าง ๆ ในหน้าขอบคุณ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.ico": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .ico (Windows icon)",
+    "title": ".ico (Windows icon)",
+    "noAbbr": true,
+    "w": "ไฟล์ไอคอนของ Windows เก็บหลายขนาดไว้ในไฟล์เดียว",
+    "o": [
+      [
+        "ใช้กับ",
+        "ไอคอนของโปรแกรมและทางลัด",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ไอคอน Medikammer บนแถบงาน และโลโก้บางตัวในหน้าขอบคุณ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.icns": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .icns (Apple icon)",
+    "title": ".icns (Apple icon)",
+    "noAbbr": true,
+    "w": "ไฟล์ไอคอนของ macOS",
+    "o": [
+      [
+        "ใช้กับ",
+        "ไอคอนโปรแกรมบนเครื่อง Mac",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "มากับชุดไอคอนของตัวสร้างโปรแกรม ตัวที่ใช้บน Windows คือ .ico",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.ps1": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .ps1 (PowerShell script)",
+    "title": ".ps1 (PowerShell script)",
+    "noAbbr": true,
+    "w": "สคริปต์สั่งงานเครื่อง Windows",
+    "o": [
+      [
+        "ใช้กับ",
+        "ตั้งค่าเครื่อง และเปิดโปรแกรมตามลำดับ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เปิดโหมดพัฒนา ตั้งที่อยู่ของ Rust และโหลดเครื่องมือที่แนบ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.sh": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .sh (shell script)",
+    "title": ".sh (shell script)",
+    "noAbbr": true,
+    "w": "สคริปต์สั่งงานเครื่องแบบ Linux ซึ่งรันบน Windows ผ่าน Git Bash ได้",
+    "o": [
+      [
+        "ใช้กับ",
+        "สั่งหลายคำสั่งต่อกัน",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ตรวจชุดสกิล และรันตัวตรวจต่อกันเป็นชุด",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.py": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .py (Python)",
+    "title": ".py (Python)",
+    "noAbbr": true,
+    "w": "โค้ดภาษา Python",
+    "o": [
+      [
+        "ใช้กับ",
+        "งานข้อมูลและสคริปต์สั้น ๆ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "โหลดโมเดล OCR เตรียมรายการแท็ก และแกะดูตัวติดตั้ง",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.toml": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .toml (TOML)",
+    "title": ".toml (TOML)",
+    "noAbbr": true,
+    "w": "ไฟล์ตั้งค่าที่คนอ่านง่าย แบ่งเป็นหมวดด้วยวงเล็บเหลี่ยม",
+    "o": [
+      [
+        "ใช้กับ",
+        "ค่าตั้งของเครื่องมือฝั่ง Rust",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "รายชื่อห้องสมุดที่ใช้ ราวกั้นของ clippy และค่าตั้งตัวตรวจคำผิด",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.lock": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .lock (lock file)",
+    "title": ".lock (lock file)",
+    "noAbbr": true,
+    "w": "ไฟล์ที่ล็อกรุ่นของห้องสมุดทุกตัวไว้ เครื่องไหนสร้างก็ได้ของชุดเดียวกัน",
+    "o": [
+      [
+        "ใช้กับ",
+        "โปรแกรมที่ใช้ห้องสมุดจากคนอื่น",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ล็อกรุ่นห้องสมุดของฝั่ง Rust ซึ่งเครื่องมือเขียนให้เอง",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.ass": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .ass (Advanced SubStation Alpha)",
+    "title": ".ass (Advanced SubStation Alpha)",
+    "noAbbr": true,
+    "w": "ซับที่กำหนดฟอนต์ สี ตำแหน่ง และเอฟเฟกต์ได้",
+    "o": [
+      [
+        "ใช้กับ",
+        "งานแฟนซับ และโปรแกรม Aegisub",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ซับตัวอย่างไว้ทดสอบหน้าซับไตเติล",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.srt": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .srt (SubRip)",
+    "title": ".srt (SubRip)",
+    "noAbbr": true,
+    "w": "ซับที่มีแค่เวลากับข้อความ เปิดได้แทบทุกเครื่องเล่น",
+    "o": [
+      [
+        "ใช้กับ",
+        "ซับทั่วไป",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "ซับตัวอย่างไว้ทดสอบหน้าซับไตเติล",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.obj": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .obj (Wavefront 3D)",
+    "title": ".obj (Wavefront 3D)",
+    "noAbbr": true,
+    "w": "โมเดลสามมิติที่เก็บพิกัดของจุดกับหน้าเป็นตัวหนังสือ",
+    "o": [
+      [
+        "ใช้กับ",
+        "ส่งโมเดลข้ามโปรแกรมสามมิติ",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "หุ่นที่ใช้แสดงสัดส่วนในแดชบอร์ดนักแสดง",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.sha256": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .sha256 (checksum)",
+    "title": ".sha256 (checksum)",
+    "noAbbr": true,
+    "w": "ลายนิ้วมือของไฟล์อีกไฟล์หนึ่ง เนื้อเปลี่ยนนิดเดียวค่าก็ไม่ตรง",
+    "o": [
+      [
+        "ใช้กับ",
+        "เช็กว่าไฟล์ที่โหลดมาครบและไม่ถูกแก้",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "เทียบไฟล์ ffmpeg ที่โหลดมาก่อนแนบไปกับโปรแกรม",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.dot": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว ไฟล์ที่ชื่อขึ้นต้นด้วยจุด",
+    "title": "ไฟล์ที่ชื่อขึ้นต้นด้วยจุด",
+    "noAbbr": true,
+    "w": "ไฟล์ตั้งค่าที่เครื่องมือหาเองตามชื่อ จึงไม่มีนามสกุลบอกชนิด",
+    "o": [
+      [
+        "ใช้กับ",
+        "บอกเครื่องมือว่าต้องข้ามหรือทำอะไร",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "บอก git ว่าไม่เก็บไฟล์ไหน และบอกตัวจัดบรรทัดว่าข้ามไฟล์ไหน",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.none": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว ไฟล์ไม่มีนามสกุล",
+    "title": "ไฟล์ไม่มีนามสกุล",
+    "noAbbr": true,
+    "w": "ไฟล์ที่รู้จักกันด้วยชื่อเต็ม",
+    "o": [
+      [
+        "ใช้กับ",
+        "สัญญาอนุญาต และรายการคำสั่งของโปรเจกต์",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "LICENSE คือสัญญาอนุญาต justfile คือคำสั่งลัดที่ใช้รันเทส และ pre-commit คือตัวเตือนก่อน commit",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.ext.unknown": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถวที่ยังไม่มีคำอธิบาย",
+    "title": "นามสกุลใหม่",
+    "w": "นามสกุลนี้เพิ่งมีในโปรเจกต์ จึงยังไม่ได้เขียนคำอธิบายไว้",
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
+  "files.TREE_TIP": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าผังไฟล์ ข้างชื่อหัวข้อ",
+    "title": "ผังไฟล์บอกอะไรบ้าง",
+    "w": "ต้นไม้ของทุกไฟล์ในโปรเจกต์ Medikammer กดโฟลเดอร์เพื่อกางหรือพับ กดไฟล์เพื่อดูรายละเอียด",
+    "o": [
+      [
+        "คำอธิบาย",
+        "มาจากบรรทัดแรกของความเห็นหัวไฟล์ แก้หัวไฟล์แล้วผังเปลี่ยนตาม",
+        "",
+        ""
+      ],
+      [
+        "วันที่สร้าง",
+        "วันที่ไฟล์เข้า git ครั้งแรก ไฟล์ที่ย้ายหรือเปลี่ยนชื่อยังใช้วันเดิม ส่วนไฟล์ที่แบ่งออกมาจากไฟล์ใหญ่ใช้วันที่แบ่ง",
+        "",
+        ""
+      ],
+      [
+        "โฟลเดอร์",
+        "บอกจำนวนไฟล์กับบรรทัดรวมข้างใน และวันที่ไฟล์แรกในนั้นเกิด",
+        "",
+        ""
+      ],
+      [
+        "ที่ไม่อยู่ในผัง",
+        "ภาพรายงาน ไฟล์สกิล และไฟล์ที่สคริปต์สร้างเอง",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/SetLines.tsx",
+    "uses": [
+      "src/pages/settings/lines/SetLines.tsx"
+    ]
+  },
+  "files.TREE_SORT": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าผังไฟล์ แถวปุ่ม",
+    "title": "เรียงตาม",
+    "w": "เรียงของในโฟลเดอร์เดียวกัน โฟลเดอร์มาก่อนไฟล์เสมอ",
+    "o": [
+      [
+        "ชื่อ",
+        "เรียงตามตัวอักษร",
+        "",
+        ""
+      ],
+      [
+        "บรรทัด",
+        "ตัวที่ยาวที่สุดขึ้นก่อน โฟลเดอร์ใช้ยอดรวมข้างใน",
+        "",
+        ""
+      ],
+      [
+        "วันที่สร้าง",
+        "ตัวที่เกิดล่าสุดขึ้นก่อน ไฟล์ที่เกิดไม่เกิน 7 วันมีป้ายใหม่",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/tree/TreeBar.tsx",
+    "uses": [
+      "src/pages/settings/lines/tree/TreeBar.tsx"
+    ]
+  },
+  "files.TREE_THEME": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าผังไฟล์ แถวปุ่ม",
+    "title": "ธีมของผังไฟล์",
+    "w": "หน้าตาของผังอย่างเดียว ไม่เปลี่ยนโทนของโปรแกรม ทุกธีมกดพับกางกิ่งได้เหมือนกัน",
+    "o": [
+      [
+        "ตามโปรแกรม",
+        "เปลี่ยนสีตามโทนที่เลือกไว้ในหน้าตั้งค่า",
+        "",
+        ""
+      ],
+      [
+        "ธีมอื่น",
+        "ใช้สีของโปรแกรมต้นทาง เช่น VS Code หรือ Norton Commander ไม่เปลี่ยนตามโทน",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/tree/TreeBar.tsx",
+    "uses": [
+      "src/pages/settings/lines/tree/TreeBar.tsx"
+    ]
+  },
+  "files.TREE_LOOK": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าผังไฟล์ แถวปุ่ม ตอนจอกว้าง",
+    "title": "มุมมองของจอกว้าง",
+    "w": "มีเฉพาะตอนหน้าต่างกว้างพอแบ่งครึ่ง",
+    "o": [
+      [
+        "ดูคู่",
+        "ผังสองฝั่งข้างกัน เลื่อน พับ และเลือกแถวแยกกัน ไว้เทียบสองโฟลเดอร์",
+        "",
+        ""
+      ],
+      [
+        "เลื่อนยาว",
+        "ผังเดียวเต็มความกว้าง คำอธิบายเห็นได้ยาวขึ้น",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/tree/TreeBar.tsx",
+    "uses": [
+      "src/pages/settings/lines/tree/TreeBar.tsx"
+    ]
+  },
+  "files.TREE_TIME": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าผังไฟล์ แถบเลื่อนเวลา",
+    "title": "แถบเลื่อนเวลา",
+    "w": "ลากย้อนไปดูว่าวันนั้นโปรเจกต์มีไฟล์อะไร ยาวเท่าไหร่ รวมไฟล์ที่ลบไปแล้ว",
+    "o": [
+      [
+        "ข้อมูลของแต่ละวัน",
+        "ใช้ commit สุดท้ายของวันนั้น วันที่ไม่มี commit จะข้ามไป",
+        "",
+        ""
+      ],
+      [
+        "ปุ่มเล่น",
+        "ไล่ทีละวันจนถึงตอนนี้ เล่นจากวันแรกถ้าอยู่ที่ปลายแถบ",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/tree/TreeTime.tsx",
+    "uses": [
+      "src/pages/settings/lines/tree/TreeTime.tsx"
+    ]
+  }
+}

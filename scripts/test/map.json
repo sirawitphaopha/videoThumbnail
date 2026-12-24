@@ -387,7 +387,7 @@
       "files": [
         "src/pages/settings/(?!SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)",
         "src/lib/settings",
-        "src/styles/app/(settings|thanks|hotkeys|line-stats|line-files|fmt-board)",
+        "src/styles/app/(settings|thanks|hotkeys|line-stats|line-files|file-tree|fmt-board)",
         "src-tauri/src/app/(latest|actlog|tips|thank_links)"
       ],
       "checks": [
@@ -400,6 +400,7 @@
         "actlog-view",
         "line-stats",
         "line-files",
+        "file-tree",
         "lines-wave-real",
         "tips",
         "longname",

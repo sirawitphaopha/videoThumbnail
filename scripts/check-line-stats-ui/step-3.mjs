@@ -80,7 +80,7 @@ export async function step3(ctx) {
   const fmt = (x) => x.toLocaleString("en-US");
   const allN = Object.values(d.now.n).reduce((t, c) => t + c[0] + c[1] + c[2], 0),
     allF = Object.values(d.now.n).reduce((t, c) => t + c[3], 0);
-  const liveIds = d.groups.filter((g) => g.live).map((g) => g.id),
+  const liveIds = d.groups.filter((g) => g.live && g.code).map((g) => g.id),
     liveN = liveIds.reduce((t, id) => t + (d.now.n[id] ? d.now.n[id][0] + d.now.n[id][1] + d.now.n[id][2] : 0), 0);
   const txt = () => p.evaluate(() => document.querySelector("[data-lines-copytext]").textContent);
   const t0 = await txt();
@@ -157,7 +157,7 @@ export async function step3(ctx) {
   });
   await p.evaluate(() => {
     try {
-      localStorage.removeItem("lines-filter");
+      localStorage.removeItem("lines-filter3");
     } catch {
       /* */
     }

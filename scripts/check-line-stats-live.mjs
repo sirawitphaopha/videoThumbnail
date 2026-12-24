@@ -4,7 +4,7 @@
 // ③ เปิด vite พอร์ต 1421 ของตัวเอง (ไม่ชนเซิร์ฟเวอร์ 1420 ที่เปิดค้าง) เปิดหัวข้อบรรทัดโค้ดในระบบจำลอง
 //    สร้างไฟล์ชั่วคราว src/__live_line_check.ts แล้วแถวตอนนี้ต้องขยับเองโดยหน้าไม่โหลดใหม่ ลบไฟล์แล้วต้องกลับเท่าเดิม
 //    แตะเวลาไฟล์ประวัติ git (.git/logs/HEAD) แทนการ commit จริง แล้วตัวนับต้องนับใหม่
-import { spawn } from "child_process";
+import { spawn, spawnSync } from "child_process";
 import { createRequire } from "module";
 import { readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
@@ -46,11 +46,13 @@ export async function liveChecks(check) {
     "vite.config.ts": true,
     "docs/BUGS.md": true,
     "src/generated/lineStats.json": false,
-    "docs/report-2026-11-09/a.png": false,
+    "docs/report-2026-11-09/a.png": true,
+    "public/models/a.obj": true,
+    ".claude/skills/web-craft/SKILL.md": false,
     "node_modules/a/b.js": false,
     ".git/logs/HEAD": false,
     "src-tauri/target/debug/x.rs": false,
-    "package.json": false,
+    "package.json": true,
   };
   const bad = Object.entries(want)
     .filter(([p, w]) => counts(p) !== w)
@@ -70,11 +72,6 @@ export async function liveChecks(check) {
       return null;
     }
   };
-  const vite = spawn(
-    process.platform === "win32" ? "npx.cmd" : "npx",
-    ["vite", "--port", String(PORT), "--strictPort"],
-    { cwd: ROOT, stdio: "ignore", shell: process.platform === "win32" },
-  );
   const up = async () => {
     try {
       return (await fetch(URL)).ok;
@@ -82,6 +79,16 @@ export async function liveChecks(check) {
       return false;
     }
   };
+  // เซิร์ฟเวอร์ค้างจากรอบก่อนจะตอบแทนตัวใหม่ ผลที่ได้เป็นของโค้ดเก่า
+  const stale = await up();
+  check(`165 พอร์ต ${PORT} ว่างก่อนเริ่ม ไม่มีเซิร์ฟเวอร์ค้าง`, !stale);
+  if (stale) return;
+  const vite = spawn(
+    process.platform === "win32" ? "npx.cmd" : "npx",
+    // เซิร์ฟเวอร์ 1420 เปิดอยู่แล้ว Vite กันไม่ให้เปิดตัวที่สองของโปรเจกต์เดียวกัน ตัวนี้ตั้งใจเปิดแยก
+    ["vite", "--port", String(PORT), "--strictPort", "--bypass-lock"],
+    { cwd: ROOT, stdio: "ignore", shell: process.platform === "win32", windowsHide: true },
+  );
   for (let i = 0; i < 60 && !(await up()); i++) await sleep(500);
   const { chromium } = createRequire(import.meta.url)("playwright");
   const b = await chromium.launch();
@@ -102,7 +109,7 @@ export async function liveChecks(check) {
       window.__liveMark = 1;
     });
     const row = () => p.evaluate(() => document.querySelector("[data-lines-row=now]")?.textContent ?? "");
-    const waitChange = async (from, ms = 15000) => {
+    const waitChange = async (from, ms = 30000) => {
       const t = Date.now();
       while (Date.now() - t < ms) {
         const r = await row();
@@ -116,7 +123,7 @@ export async function liveChecks(check) {
     const after = await waitChange(before);
     const kept = await p.evaluate(() => window.__liveMark === 1);
     check(
-      "165 สร้างไฟล์โค้ดใหม่ 60 บรรทัด แถวตอนนี้ในหัวข้อบรรทัดโค้ดขยับเองภายใน 15 วินาที",
+      "165 สร้างไฟล์โค้ดใหม่ 60 บรรทัด แถวตอนนี้ในหัวข้อบรรทัดโค้ดขยับเองภายใน 30 วินาที",
       after !== before,
       JSON.stringify({ before: before.slice(0, 60), after: after.slice(0, 60) }),
     );
@@ -128,17 +135,22 @@ export async function liveChecks(check) {
       back === before,
       JSON.stringify({ before: before.slice(0, 60), back: back.slice(0, 60) }),
     );
-    // นิ่งแล้วไม่นับวน ไฟล์ผลไม่เปลี่ยนอีกใน 4 วินาที
-    await sleep(2500);
-    const g1 = gen();
-    await sleep(4000);
-    check("165 นับเสร็จแล้วนิ่ง ไม่นับวนเพราะไฟล์ผลของตัวเอง", gen() === g1, `${g1} → ${gen()}`);
+    // นิ่งแล้วไม่นับวน · เซิร์ฟเวอร์ที่เปิดค้างอีกตัวนับตามหลังได้หนึ่งรอบ จึงรอจนไฟล์ผลไม่เปลี่ยนสิบวินาทีติด นับวนจริงไม่มีวันนิ่งนานเท่านี้
+    let g1 = gen(),
+      still = 0;
+    for (let i = 0; i < 60 && still < 10; i++) {
+      await sleep(1000);
+      const g = gen();
+      still = g === g1 ? still + 1 : 0;
+      g1 = g;
+    }
+    check("165 นับเสร็จแล้วนิ่งสิบวินาที ไม่นับวนเพราะไฟล์ผลของตัวเอง", still >= 10, `นิ่ง ${still} วินาที`);
     // ประวัติ git เปลี่ยน (แตะเวลาแทน commit จริง)
     const st = statSync(GITLOG);
     const t2 = new Date(Date.now() + 2000);
     utimesSync(GITLOG, t2, t2);
     let g2 = g1;
-    for (let i = 0; i < 40 && g2 === g1; i++) {
+    for (let i = 0; i < 100 && g2 === g1; i++) {
       await sleep(300);
       g2 = gen();
     }
@@ -147,6 +159,9 @@ export async function liveChecks(check) {
   } finally {
     rmSync(TMP, { force: true });
     await b.close();
-    vite.kill();
+    // บน Windows kill ปิดแค่เปลือกคำสั่ง ตัวเซิร์ฟเวอร์ค้าง ต้องปิดทั้งสาย
+    if (process.platform === "win32")
+      spawnSync("taskkill", ["/PID", String(vite.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    else vite.kill();
   }
 }

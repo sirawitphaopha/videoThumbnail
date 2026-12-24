@@ -1,0 +1,497 @@
+{
+  "files": [
+    [
+      "^docs/research/kanji-thai-review/by-kanji-raw/",
+      "คำแปลคันจิทีละชุด ก่อนรวมเป็นตารางเดียว"
+    ],
+    [
+      "^docs/research/kanji-thai-review/by-kanji-all",
+      "คำแปลไทยของคันจิทุกตัว รวมจากทุกชุด"
+    ],
+    [
+      "^docs/research/kanji-thai-review/by-kanji-blank",
+      "รายชื่อคันจิที่ยังไม่มีคำแปลไทย"
+    ],
+    [
+      "^docs/research/kanji-thai-review/by-kanji-lib",
+      "คำแปลคันจิฉบับที่นำเข้าโปรแกรม"
+    ],
+    [
+      "^docs/research/kanji-thai-review/dict-check",
+      "ผลเทียบคำแปลคันจิกับพจนานุกรม"
+    ],
+    [
+      "^docs/research/kanji-thai-review/fix-",
+      "คำแปลคันจิชุดที่ส่งให้ตรวจแก้"
+    ],
+    [
+      "^docs/research/kanji-thai-review/progress",
+      "ตรวจคำแปลคันจิไปถึงไหนแล้ว"
+    ],
+    [
+      "^docs/research/kanji-thai-review/unsure",
+      "คันจิที่ยังไม่แน่ใจคำแปล"
+    ],
+    [
+      "^docs/measure/",
+      "ผลวัดความเร็วตอนเปลี่ยนเมนู"
+    ],
+    [
+      "^docs/mockups/.*\\.json$",
+      "ข้อมูลตัวอย่างของหน้า Mockup"
+    ],
+    [
+      "^docs/report-.*\\.json$",
+      "ผลเทสที่ตัวตรวจบันทึกไว้คู่กับรายงาน"
+    ],
+    [
+      "^docs/research/encode/data/",
+      "ค่าทุกตัวของตัวเข้ารหัส แกะจากซอร์สหรือคำสั่งช่วยเหลือของตัวจริง"
+    ],
+    [
+      "^docs/research/encode/tools/cache/",
+      "ผลลองคำสั่ง ffmpeg ที่เก็บไว้ ไม่ต้องลองซ้ำ"
+    ],
+    [
+      "^docs/research/encode/tools/th/",
+      "คำอธิบายไทยของค่าตัวเข้ารหัส ก่อนรวมเป็นไฟล์ข้อมูล"
+    ],
+    [
+      "^docs/research/encode/tools/try-ssim2/",
+      "โปรแกรมเล็กที่ลองวัดคะแนนภาพแบบ SSIMULACRA2"
+    ],
+    [
+      "^docs/.*\\.(tsv|csv|txt|json)$",
+      "ข้อมูลประกอบเอกสาร"
+    ],
+    [
+      "^scripts/lib/file-notes\\.json$",
+      "คำอธิบายของไฟล์ที่เขียนความเห็นข้างในไม่ได้ และของแต่ละโฟลเดอร์"
+    ],
+    [
+      "^scripts/file-size-allow\\.json$",
+      "ค่าตั้งของตัวเฝ้าขนาดไฟล์ และไฟล์ที่ยอมให้ยาว"
+    ],
+    [
+      "^scripts/lib/mi-labels\\.json$",
+      "ชื่อช่องของ MediaInfo ที่ตัวตรวจใช้เทียบ"
+    ],
+    [
+      "^scripts/mutants\\.json$",
+      "รายชื่อไฟล์ที่ใช้เทสแบบแกล้งโค้ดผิด"
+    ],
+    [
+      "^scripts/rust-guard-baseline\\.json$",
+      "ฐานของราวกั้น Rust นับ unsafe กับ unwrap ต่อไฟล์"
+    ],
+    [
+      "^scripts/tauri-dev-noserver\\.json$",
+      "ค่าตั้งของโหมดพัฒนาตอนเซิร์ฟเวอร์เปิดอยู่แล้ว"
+    ],
+    [
+      "^scripts/test/map\\.json$",
+      "แผนที่ว่าแก้หน้าไหนต้องรันตัวตรวจตัวไหน"
+    ],
+    [
+      "^scripts/ui-debt-baseline\\.json$",
+      "ฐานของตัวนับหนี้โค้ดหน้าจอที่ห้ามเพิ่ม"
+    ],
+    [
+      "^scripts/fg-gate\\.ps1$",
+      "เช็กว่าหน้าต่างโปรแกรมอยู่หน้าสุดของจอไหม ก่อนให้ตัวตรวจกด"
+    ],
+    [
+      "^scripts/\\.tmp-",
+      "สคริปต์ชั่วคราว"
+    ],
+    [
+      "^\\.oxlintrc\\.json$",
+      "กฎของ oxlint ตัวจับโค้ดน่าสงสัยฝั่งหน้าจอ"
+    ],
+    [
+      "^\\.prettierrc\\.json$",
+      "ค่าตั้งของ Prettier ตัวจัดบรรทัดฝั่งหน้าจอ"
+    ],
+    [
+      "^knip\\.json$",
+      "ค่าตั้งของ knip ตัวหาโค้ดที่ไม่มีใครใช้"
+    ],
+    [
+      "^LICENSE$",
+      "สัญญาอนุญาตของโปรแกรม GPL 3.0 หรือใหม่กว่า"
+    ],
+    [
+      "^index\\.html$",
+      "หน้าเปล่าที่โปรแกรมวาดหน้าจอลงไป"
+    ],
+    [
+      "^package\\.json$",
+      "รายชื่อแพ็กเกจ คำสั่ง และเลขรุ่นของโปรเจกต์"
+    ],
+    [
+      "^package-lock\\.json$",
+      "รุ่นของทุกแพ็กเกจที่ลงจริง npm เขียนเอง"
+    ],
+    [
+      "^tsconfig.*\\.json$",
+      "ค่าตั้งของ TypeScript"
+    ],
+    [
+      "^public/models/",
+      "รูปร่างหุ่นลองเสื้อสามมิติ"
+    ],
+    [
+      "^src-tauri/\\.gitignore$",
+      "รายชื่อไฟล์ฝั่ง Rust ที่ไม่ขึ้น git"
+    ],
+    [
+      "^src-tauri/Cargo\\.lock$",
+      "รุ่นของทุกห้องสมุด Rust ที่ใช้จริง cargo เขียนเอง"
+    ],
+    [
+      "Cargo\\.toml$",
+      "รายชื่อห้องสมุด Rust ค่าคอมไพล์ และราวกั้น"
+    ],
+    [
+      "^src-tauri/build\\.rs$",
+      "งานที่ทำก่อนคอมไพล์ฝั่ง Rust"
+    ],
+    [
+      "^src-tauri/capabilities/",
+      "สิทธิ์ที่หน้าจอเรียกใช้ฝั่ง Rust ได้"
+    ],
+    [
+      "^src-tauri/tauri\\.conf\\.json$",
+      "ค่าตั้งของ Tauri ขนาดหน้าต่าง ไอคอน และตัวติดตั้ง"
+    ],
+    [
+      "^src-tauri/data/javinizer-LICENSE",
+      "สัญญาอนุญาตของข้อมูลจาก Javinizer"
+    ],
+    [
+      "^src-tauri/data/javinizer-",
+      "ข้อมูลจาก Javinizer ที่แนบไปกับโปรแกรม"
+    ],
+    [
+      "^src-tauri/icons/",
+      "ไอคอนของโปรแกรมแต่ละขนาด"
+    ],
+    [
+      "^src-tauri/proptest-regressions/",
+      "กรณีที่เทสสุ่มเคยเจอว่าพัง เก็บไว้ลองซ้ำทุกครั้ง"
+    ],
+    [
+      "^src-tauri/src/vencode/golden",
+      "คำสั่งที่ถูกต้องของ encode ไว้เทียบว่าคำสั่งไม่เปลี่ยนไปเอง"
+    ],
+    [
+      "^src-tauri/src/vencode/shelf/encodes-",
+      "ไฟล์ข้อมูลรุ่นเก่า ไว้เทสว่ายังเปิดได้"
+    ],
+    [
+      "^src-tauri/tools/licenses/SOURCES",
+      "บอกว่าเครื่องมือแต่ละตัวโหลดจากไหน และซอร์สอยู่ที่ใด"
+    ],
+    [
+      "^src-tauri/tools/licenses/THIRD-PARTY",
+      "สัญญาอนุญาตของห้องสมุดทุกตัวรวมไว้ไฟล์เดียว"
+    ],
+    [
+      "^src-tauri/tools/licenses/",
+      "สัญญาอนุญาตของเครื่องมือที่แนบไปกับโปรแกรม"
+    ],
+    [
+      "^src/assets/thanks/",
+      "โลโก้ในหน้าขอบคุณ"
+    ],
+    [
+      "^src/assets/track-panel/",
+      "ภาพตัวอย่างตำแหน่งแผงแทร็กในหน้าตั้งค่า"
+    ],
+    [
+      "^src/lib/ctxLabelUses\\.json$",
+      "บอกว่าชื่อข้อคลิกขวาแต่ละชื่อใช้ในเมนูไหน"
+    ],
+    [
+      "^src/lib/ctxLabels\\.json$",
+      "ชื่อข้อของเมนูคลิกขวาทุกเมนู"
+    ],
+    [
+      "^src/lib/encode/data/devices",
+      "ค่าเข้ารหัสที่เข้ากับอุปกรณ์แต่ละแบบ"
+    ],
+    [
+      "^src/lib/encode/data/fields/",
+      "ช่องค่าของตัวเข้ารหัสที่ขึ้นในหน้าขั้นสูง"
+    ],
+    [
+      "^src/lib/encode/data/params/",
+      "ค่าทุกตัวของตัวเข้ารหัสพร้อมคำอธิบายไทย"
+    ],
+    [
+      "^src/lib/encode/data/presets",
+      "สูตรเข้ารหัสสำเร็จรูป"
+    ],
+    [
+      "^src/lib/fontShow/facts/",
+      "ข้อมูลฟอนต์ที่อ่านจากไฟล์ฟอนต์จริง"
+    ],
+    [
+      "^src/lib/kanji-(thai|more)",
+      "คำแปลไทยของคันจิในพจนานุกรม"
+    ],
+    [
+      "^src/lib/kanjidic",
+      "พจนานุกรมคันจิ KANJIDIC2 คำอ่านกับความหมายอังกฤษ"
+    ],
+    [
+      "^src/lib/kanjiReadings",
+      "คำอ่านของคันจิที่ใช้แปลงชื่อ"
+    ],
+    [
+      "^src/lib/kanjiWords",
+      "คำตัวอย่างของคันจิแต่ละตัว"
+    ],
+    [
+      "^src/lib/miWiki/",
+      "คู่มือ MediaInfo คำอธิบายของแต่ละช่อง"
+    ],
+    [
+      "^src/lib/nameSpellings",
+      "ชื่อญี่ปุ่นที่สะกดโรมันได้หลายแบบ"
+    ],
+    [
+      "^src/lib/phoneticCases",
+      "ตัวอย่างค้นชื่อแบบมองเสียง ใช้เทสทั้งสองฝั่ง"
+    ],
+    [
+      "^src/lib/scene/adultTags",
+      "แท็กของฉากในคลังหนังผู้ใหญ่"
+    ],
+    [
+      "^src/lib/scene/animLimits",
+      "ขีดจำกัดของภาพเคลื่อนไหวแต่ละชนิด"
+    ],
+    [
+      "^src/lib/tagSeed",
+      "แท็กตั้งต้นของคลังหนังผู้ใหญ่"
+    ],
+    [
+      "^src/lib/tips/",
+      "ข้อความในกล่อง ⓘ ของหน้านั้น"
+    ],
+    [
+      "^src/pages/adultdash/japanPrefs",
+      "แผนที่จังหวัดของญี่ปุ่นในแดชบอร์ดนักแสดง"
+    ],
+    [
+      "^test-data/",
+      "ข้อมูลเทสตัวแกะรหัสหนังจาก JavSP"
+    ],
+    [
+      "^test-media/src/",
+      "ซับและบทตัวอย่างไว้สร้างไฟล์ทดสอบ"
+    ],
+    [
+      "^vendor/ffmpeg/.*sha256$",
+      "ค่า SHA-256 ไว้เช็กว่าโหลด ffmpeg มาครบ"
+    ],
+    [
+      "^vendor/javsp-data/(actress|genre)",
+      "ข้อมูลจาก JavSP ชื่ออื่นของนักแสดงกับแท็กของแต่ละเว็บ"
+    ],
+    [
+      "^vendor/ocr/manifest",
+      "รายชื่อโมเดล OCR ที่ต้องโหลด พร้อมค่าเช็ก"
+    ],
+    [
+      "^vendor/.*(LICENSE|COPYING|Copyright)",
+      "สัญญาอนุญาตของเครื่องมือที่โหลดมา"
+    ],
+    [
+      "\\.test\\.tsx?$",
+      "Unit test ของไฟล์ชื่อเดียวกัน"
+    ],
+    [
+      "(^|/)\\.git(ignore|attributes)$",
+      "ค่าตั้งของ git"
+    ]
+  ],
+  "folders": {
+    "src": "หน้าจอของโปรแกรม React กับ TypeScript",
+    "src/pages": "หน้าจอแต่ละหน้า",
+    "src/components": "ชิ้นหน้าจอที่หลายหน้าใช้ร่วมกัน",
+    "src/lib": "ส่วนคำนวณและข้อมูลที่หลายหน้าใช้ร่วมกัน",
+    "src/lib/api": "ทางคุยกับฝั่ง Rust แยกตามระบบ",
+    "src/lib/tips": "ข้อความกล่อง ⓘ ทั้งโปรแกรม แยกตามหน้า",
+    "src/lib/encode": "ส่วนคำนวณของหน้า encode",
+    "src/lib/encode/data": "ค่าของตัวเข้ารหัสทุกตัว",
+    "src/lib/miWiki": "คู่มือ MediaInfo",
+    "src/lib/scene": "ส่วนคำนวณของหน้าฉาก",
+    "src/lib/fontShow": "ข้อมูลของหน้าโชว์ฟอนต์",
+    "src/lib/tones": "ชุดสีของแต่ละโทน",
+    "src/lib/subcmd": "คำสั่งของหน้าแก้ซับ",
+    "src/lib/codec": "ข้อมูลตัวเข้ารหัสเสียง",
+    "src/lib/compare": "ส่วนคำนวณของหน้าเทียบเฟรม",
+    "src/lib/ocr": "ส่วนคำนวณของหน้า OCR",
+    "src/styles": "สไตล์ทั้งโปรแกรม",
+    "src/styles/app": "สไตล์กลางกับหน้าทั่วไป",
+    "src/styles/encode": "สไตล์ของหน้า encode",
+    "src/styles/scene": "สไตล์ของหน้าฉาก",
+    "src/styles/av": "สไตล์ของหน้าเสียงและซับ",
+    "src/styles/ocr": "สไตล์ของหน้า OCR",
+    "src/styles/subedit": "สไตล์ของหน้าแก้ซับ",
+    "src/styles/watch": "สไตล์ของหน้าดูหนัง",
+    "src/assets": "รูปที่ใช้ในหน้าจอ",
+    "src/assets/thanks": "โลโก้ในหน้าขอบคุณ",
+    "src/browser": "แถบบนของหน้าต่างเว็บ",
+    "src/mockups": "ข้อมูลและชิ้นส่วนของหน้า Mockup",
+    "src/pages/adultdash": "แดชบอร์ดนักแสดง",
+    "src/pages/av": "หน้าเสียงและซับ",
+    "src/pages/bitrate": "หน้าบิตเรต",
+    "src/pages/check": "หน้าตรวจไฟล์",
+    "src/pages/compare": "หน้าเทียบเฟรม",
+    "src/pages/dev": "หน้าที่มีเฉพาะโหมดพัฒนา",
+    "src/pages/encode": "หน้า encode",
+    "src/pages/firstrun": "หน้าตอนเปิดครั้งแรก",
+    "src/pages/framegrab": "หน้าเฟรม",
+    "src/pages/gallery": "หน้าคลังภาพ",
+    "src/pages/graph": "หน้ากราฟเสียง",
+    "src/pages/link": "หน้าจับคู่ปก",
+    "src/pages/mediainfo": "หน้า MediaInfo",
+    "src/pages/ocr": "หน้า OCR",
+    "src/pages/poster": "หน้าใส่โปสเตอร์",
+    "src/pages/scene": "หน้าฉาก",
+    "src/pages/settings": "หน้าตั้งค่า",
+    "src/pages/settings/lines": "หัวข้อบรรทัดโค้ด",
+    "src/pages/settings/lines/files": "หน้าไฟล์ของหัวข้อบรรทัดโค้ด",
+    "src/pages/settings/lines/tree": "หน้าผังไฟล์ของหัวข้อบรรทัดโค้ด",
+    "src/pages/settings/fontshow": "หน้าโชว์ฟอนต์",
+    "src/pages/settings/kanji": "พจนานุกรมคันจิ",
+    "src/pages/settings/keys": "หัวข้อคีย์ลัด",
+    "src/pages/settings/sites": "หน้าเทียบข้อมูลจากเว็บ",
+    "src/pages/settings/thanks": "หน้าขอบคุณ",
+    "src/pages/settings/tips": "หัวข้อหมายเหตุ",
+    "src/pages/shelf": "ชั้นวางหนังกับคลังหนังผู้ใหญ่",
+    "src/pages/subtitle": "หน้าซับไตเติล",
+    "src/pages/watch": "หน้าดูหนัง",
+    "src/components/subedit": "หน้าแก้ซับ",
+    "src/components/subviewer": "ตัวดูซับ",
+    "src/components/viewer": "ตัวดูเต็มจอ",
+    "src/components/crop": "หน้าครอปปก",
+    "src/components/icons": "ไอคอนชุดเดิมที่วาดเอง",
+    "src/components/ovbar": "แถบเลื่อนลอย",
+    "src/components/sites": "หน้าต่างดึงข้อมูลจากเว็บ",
+    "src/components/imgconv": "หน้าต่างแปลงรูป",
+    "src/components/codec": "แผงตั้งค่าเสียง",
+    "src/components/closeguard": "ตัวเตือนก่อนปิดโปรแกรม",
+    "src/components/dropdown": "ช่องเลือก",
+    "src/components/guide": "ชิ้นกลางของหน้าคู่มือ",
+    "src/components/kanji": "หน้าต่างคันจิ",
+    "src-tauri": "ฝั่ง Rust ของโปรแกรม",
+    "src-tauri/src": "โค้ด Rust แยกตามระบบ",
+    "src-tauri/src/app": "ส่วนกลางของโปรแกรม ค่าตั้ง คลังหนัง หน้าต่าง",
+    "src-tauri/src/app/javmeta": "ดึงข้อมูลหนังผู้ใหญ่จากเว็บ",
+    "src-tauri/src/app/library": "คลังหนังที่จำไว้ในเครื่อง",
+    "src-tauri/src/vencode": "ระบบ encode",
+    "src-tauri/src/ocr": "อ่านซับภาพเป็นตัวหนังสือ",
+    "src-tauri/src/subtitle": "อ่าน เขียน และวาดซับ",
+    "src-tauri/src/media": "อ่านข้อมูลไฟล์หนัง",
+    "src-tauri/src/scene": "ระบบฉาก แท็ก ตัด และต่อ",
+    "src-tauri/src/grab": "แตกภาพทีละเฟรม",
+    "src-tauri/src/cover": "ปกและโปสเตอร์",
+    "src-tauri/src/audio": "เสียง กราฟเสียง และแปลงเสียง",
+    "src-tauri/src/compare": "เทียบเฟรมสองไฟล์",
+    "src-tauri/src/merge": "รวมเสียงกับซับเข้าไฟล์หนัง",
+    "src-tauri/src/anim": "ทำภาพเคลื่อนไหว",
+    "src-tauri/src/video": "ตัวเล่นวิดีโอ",
+    "src-tauri/src/intro": "หาเพลงเปิดเพลงปิด",
+    "src-tauri/src/commands": "คำสั่งที่หน้าจอเรียก",
+    "src-tauri/tools": "เครื่องมือที่แนบไปกับโปรแกรม",
+    "src-tauri/data": "ข้อมูลที่แนบไปกับโปรแกรม",
+    "src-tauri/icons": "ไอคอนของโปรแกรม",
+    "src-tauri/capabilities": "สิทธิ์ของหน้าจอ",
+    "src-tauri/proptest-regressions": "กรณีที่เทสสุ่มเคยเจอว่าพัง",
+    "scripts": "ตัวตรวจ ตัวนับ และเครื่องมือช่วยทำงาน",
+    "scripts/lib": "ของที่หลายสคริปต์ใช้ร่วมกัน",
+    "scripts/test": "ตัวสั่งเทสแต่ละระดับ",
+    "scripts/hooks": "ตัวบังคับกฎ",
+    "docs": "แผนงาน รายงาน และสมุดงาน",
+    "docs/bugs": "สมุดงานทุกข้อ ไฟล์ละร้อยข้อ",
+    "docs/claude": "กฎของโปรเจกต์แยกตามเรื่อง",
+    "docs/wiki": "ไฟล์หลักของแต่ละเรื่อง",
+    "docs/mockups": "หน้า Mockup ไว้เลือกแบบ",
+    "docs/research": "งานค้นคว้า",
+    "docs/review": "รายงานตรวจโค้ด",
+    "docs/measure": "ผลวัดความเร็ว",
+    "public": "ไฟล์ที่ติดไปกับโปรแกรมตรง ๆ",
+    "vendor": "ที่มาของเครื่องมือที่โหลดมา",
+    "test-data": "ข้อมูลเทส",
+    "test-media": "วิธีสร้างไฟล์ทดสอบ",
+    "test-media/src": "ต้นทางของไฟล์ทดสอบ",
+    ".githooks": "ตัวเตือนก่อน commit",
+    ".cargo": "ค่าตั้งของ cargo",
+    "src-tauri/tools/licenses": "สัญญาอนุญาตของเครื่องมือที่แนบ",
+    "public/models": "โมเดลสามมิติ",
+    "public/models/dress-form": "รูปร่างหุ่นลองเสื้อสามมิติ",
+    "docs/research/encode": "ค้นคว้าค่าของตัวเข้ารหัส",
+    "docs/research/หาฉาก": "ค้นคว้าวิธีหาฉาก",
+    "docs/research/kanji-thai-review": "ตรวจคำแปลไทยของคันจิ",
+    "src/mockups/tree": "หน้าเลือกธีมของผังไฟล์",
+    "src-tauri/src/vencode/queue": "คิวเข้ารหัส",
+    "src-tauri/src/app/javmeta/namekit": "ตัวแปลงชื่อนักแสดง",
+    "docs/research/kanji-thai-review/by-kanji-raw": "คำแปลคันจิทีละชุด",
+    "src/pages/check/dup": "แท็บหาหนังซ้ำ",
+    "docs/mockups/bitrate": "ข้อมูลของ Mockup หน้าบิตเรต",
+    "docs/research/encode/data": "ค่าของตัวเข้ารหัสแต่ละตัว",
+    "docs/research/encode/tools": "สคริปต์แกะค่าของตัวเข้ารหัส",
+    "docs/research/encode/tools/cache": "ผลลองคำสั่งที่เก็บไว้",
+    "docs/research/encode/tools/th": "คำอธิบายไทยของค่าตัวเข้ารหัส",
+    "docs/research/encode/tools/try-ssim2": "ลองวัดคะแนนภาพแบบ SSIMULACRA2",
+    "docs/research/encode/tools/try-ssim2/src": "โค้ดของโปรแกรมที่ลอง",
+    "docs/review/ตรวจทาน-2026-11-12": "รายงานของผู้ช่วยตรวจทาน",
+    "docs/review/ตรวจทาน-2026-11-14": "รายงานของผู้ช่วยตรวจทาน",
+    "docs/review/ตรวจทาน-2026-11-17": "รายงานของผู้ช่วยตรวจทาน",
+    "scripts/check-scene": "ส่วนย่อยของตัวตรวจหน้าฉาก",
+    "scripts/make-encode-fields/layout": "ผังช่องค่าของตัวเข้ารหัสแต่ละตัว",
+    "src-tauri/proptest-regressions/vencode": "กรณีที่เทสสุ่มเคยเจอว่าพัง",
+    "src-tauri/proptest-regressions/vencode/parse": "กรณีที่เทสสุ่มเคยเจอว่าพัง",
+    "src/components/compare": "ชิ้นของตัวเทียบรูป",
+    "src/components/infotip": "ชิ้นของกล่อง ⓘ",
+    "src/components/sidebar": "ชิ้นของเมนูซ้าย",
+    "src/components/subedit/cmd": "คำสั่งของหน้าแก้ซับ",
+    "src/lib/encode/data/fields": "ช่องค่าที่ขึ้นในหน้าขั้นสูง",
+    "src/lib/encode/data/params": "ค่าทุกตัวพร้อมคำอธิบายไทย",
+    "src/mockups/bitrate": "Mockup หน้าบิตเรต",
+    "src/mockups/ocr": "Mockup หน้า OCR",
+    "src/pages/compare/score": "คะแนนความเหมือนในหน้าเทียบเฟรม",
+    "src/pages/encode/adv": "ค่าขั้นสูงของตัวเข้ารหัส",
+    "src/pages/encode/auto": "คิวอัตโนมัติ",
+    "src/pages/encode/disc": "เปิดหนังจากแผ่น",
+    "src/pages/encode/dynamic": "Dolby Vision กับ HDR10+",
+    "src/pages/encode/exe": "ตัวเข้ารหัสที่เพิ่มเอง",
+    "src/pages/encode/guide": "คู่มือ encode",
+    "src/pages/encode/lab": "ห้องลองค่า",
+    "src/pages/encode/picture": "หน้าต่างปรับภาพ",
+    "src/pages/encode/score": "คะแนนของไฟล์ที่แปลง",
+    "src/pages/encode/segment": "แบ่งหนังเป็นท่อน",
+    "src/pages/encode/shelf": "ชั้นไฟล์ที่แปลง",
+    "src/pages/encode/worth": "หาเรื่องที่คุ้มจะแปลง",
+    "src/pages/scene/anim": "ทำภาพเคลื่อนไหวจากฉาก",
+    "src/pages/scene/cut": "ตัดฉากเป็นไฟล์",
+    "src/pages/scene/find": "หาฉากจากบทพูด",
+    "src/pages/scene/join": "รวมหลายฉาก",
+    "src/pages/scene/make": "หน้าต่างทำไฟล์จากฉาก",
+    "test-data/javsp": "ชื่อไฟล์หนังไว้เทสตัวแกะรหัส",
+    "test-media/src/ocr": "บทของซับภาพตัวอย่าง",
+    "vendor/bdsup2sub": "ที่มาของ BDSup2Sub++",
+    "vendor/ffmpeg": "ที่มาของ ffmpeg",
+    "vendor/javsp-data": "ข้อมูลจาก JavSP",
+    "vendor/mpv": "ที่มาของ mpv",
+    "vendor/ocr": "ที่มาของโมเดล OCR",
+    "vendor/qaac": "ที่มาของ qaac",
+    "vendor/seconv": "ที่มาของ Subtitle Edit",
+    "vendor/super": "ที่มาของ SUPer",
+    "src/assets/track-panel": "ภาพตัวอย่างในหน้าตั้งค่า"
+  }
+}

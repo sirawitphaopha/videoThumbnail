@@ -1,14 +1,16 @@
 /* ตัวกรองของหัวข้อบรรทัดโค้ด จำไว้ในเครื่อง (BUGS ข้อ 160)
-   ปุ่มลัดสามแบบ ทั้งหมด ใช้งานจริง (สี่กลุ่มที่อยู่ในโปรแกรมที่ติดตั้ง) งานเบื้องหลัง · ติ๊กรายกลุ่มเองแล้วปุ่มลัดเป็น เลือกเอง
+   ปุ่มลัดสามแบบ ทั้งหมด ใช้งานจริง (กลุ่มที่อยู่ในโปรแกรมที่ติดตั้ง รวมข้อความ) งานเบื้องหลัง · ติ๊กรายกลุ่มเองแล้วปุ่มลัดเป็น เลือกเอง
    ชนิดบรรทัดติ๊กได้สามชนิด ต้องเหลืออย่างน้อยหนึ่งชนิด · กราฟซ้อนตามกลุ่มหรือตามชนิดบรรทัด */
 import { useState } from "react";
 import type { Group, GroupId } from "./lineData";
 import type { Filter } from "./lineCalc";
+import { appIds } from "./lineMarks";
 
 export type Preset = "all" | "live" | "dev" | "custom";
 export type Stack = "group" | "kind";
 type Saved = { groups: GroupId[]; kinds: [boolean, boolean, boolean]; stack: Stack };
-const KEY = "lines-filter";
+/** เลขท้ายขยับเมื่อจัดกลุ่มใหม่ ค่าเดิมที่จำไว้เป็นชื่อกลุ่มเก่า (BUGS ข้อ 1179) */
+const KEY = "lines-filter3";
 
 function load(all: GroupId[]): Saved {
   try {
@@ -52,9 +54,10 @@ export function useLineFilter(groups: Group[]) {
     if (p !== "custom") save({ ...s, groups: p === "all" ? all : p === "live" ? live : dev });
   };
   /** ตั้งกลุ่มกับชนิดบรรทัดพร้อมกันจากการ์ดตัวเลข (BUGS ข้อ 723.9) · app เฉพาะโค้ดล้วนของตัวโปรแกรม all นับทุกอย่าง */
+  const app = appIds(groups);
   const pick = (w: "all" | "app") =>
-    save({ ...s, groups: w === "app" ? live : all, kinds: w === "app" ? [true, false, false] : [true, true, true] });
-  const isApp = preset === "live" && s.kinds[0] && !s.kinds[1] && !s.kinds[2];
+    save({ ...s, groups: w === "app" ? app : all, kinds: w === "app" ? [true, false, false] : [true, true, true] });
+  const isApp = same(s.groups, app) && s.kinds[0] && !s.kinds[1] && !s.kinds[2];
   /** ติ๊กกลุ่ม · ต้องเหลืออย่างน้อยหนึ่งกลุ่ม เรียงตามลำดับกลุ่มเดิม สีไม่เปลี่ยนตาม */
   const toggleGroup = (g: GroupId) => {
     const on = s.groups.includes(g);

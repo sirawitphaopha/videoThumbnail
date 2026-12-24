@@ -11,11 +11,22 @@ export const MR = 14;
 export const MT = 38;
 const MB = 28;
 
-export type Series = { key: string; name: string; color: string; vals: number[] };
-export type Pt = { d: string; v: string | null; vm: 0 | 1; s: string; n: Point["n"]; now?: boolean; h?: string };
+/** ค่าของแต่ละจุด · null คือจุดนั้นยังไม่มีค่า เช่น บรรทัดต่อไฟล์ตอนยังไม่มีไฟล์ */
+export type Series = { key: string; name: string; color: string; vals: (number | null)[] };
+export type Pt = { d: string; v: string | null; vm: 0 | 1; s: string; now?: boolean; h?: string };
+/** area พื้นที่ซ้อน ยอดบนสุดคือผลรวม · line เส้นแยกกัน ใช้กับค่าที่เอามาบวกกันไม่ได้ เช่น บรรทัดต่อไฟล์ (BUGS ข้อ 1178) */
+export type Shape = "area" | "line";
+/** ชั้นที่หนาไม่ถึงเท่านี้ (จุดบนจอ) ไม่ขีดเส้นขอบคั่น เส้นขอบกลบสีของชั้นจนมองไม่เห็น (BUGS ข้อ 1179) */
+const SEAM_MIN = 4;
 
 /** ชั้นของกราฟ แยกตามกลุ่มหรือตามชนิดบรรทัด */
-export function seriesOf(pts: Pt[], groups: Group[], filter: Filter, stack: Stack, dark: boolean): Series[] {
+export function seriesOf(
+  pts: { n: Point["n"] }[],
+  groups: Group[],
+  filter: Filter,
+  stack: Stack,
+  dark: boolean,
+): Series[] {
   if (stack === "group")
     return groups
       .filter((g) => filter.groups.includes(g.id))
@@ -35,17 +46,42 @@ export function seriesOf(pts: Pt[], groups: Group[], filter: Filter, stack: Stac
     }));
 }
 
-type Frame = { pts: Pt[]; series: Series[]; groups: Group[]; stack: Stack; z: LineZoom; w: number; H: number };
+/** ความสูงที่ปักดาว ขอบบนของชั้นตัวโปรแกรม (ซ้อนตามกลุ่ม ชั้นตัวโปรแกรมอยู่ล่างสุด) ซ้อนตามชนิดหรือไม่ได้เลือกกลุ่มตัวโปรแกรม ปักที่ยอดรวม */
+export function programTop(series: Series[], app: string[], i: number): number {
+  const sum = (l: Series[]) => l.reduce((t, x) => t + (x.vals[i] ?? 0), 0);
+  return sum(series.filter((x) => app.includes(x.key))) || sum(series);
+}
+
+/** เส้นที่ขาดตรงจุดที่ไม่มีค่า */
+function linePath(vals: (number | null)[], X: (i: number) => number, Y: (v: number) => number): string {
+  let d = "",
+    on = false;
+  vals.forEach((v, i) => {
+    if (v != null) d += `${on ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`;
+    on = v != null;
+  });
+  return d;
+}
+
+type Frame = {
+  pts: Pt[];
+  series: Series[];
+  total: (number | null)[];
+  shape: Shape;
+  z: LineZoom;
+  w: number;
+  H: number;
+};
 
 /** ตำแหน่งของทุกอย่างที่วาดในกราฟ ตามช่วงที่ซูมอยู่ */
-export function layoutChart({ pts, series, groups, stack, z, w, H }: Frame) {
+export function layoutChart({ pts, series, total, shape, z, w, H }: Frame) {
   const N = pts.length;
   const pw = w - ML - MR;
   const ph = H - MT - MB;
   // ยืดแนวตั้ง 1 เท่าคือยอดสูงสุดชนขอบพอดี ยืดแล้วส่วนที่สูงเกินถูกตัด (BUGS ข้อ 214.4) ค่าอยู่ใน useLineZoom
   const { vz, a, b, span } = z;
-  const tot = pts.map((_, i) => series.reduce((s, x) => s + x.vals[i], 0));
-  const ticks = niceTicks(Math.max(1, ...tot) / vz);
+  const tops = (shape === "line" ? [total, ...series.map((s) => s.vals)] : [total]).flat();
+  const ticks = niceTicks(tops.reduce<number>((m, v) => Math.max(m, v ?? 0), 1) / vz);
   const top = ticks[ticks.length - 1] || 1;
   const X = (i: number) => ML + (N <= 1 ? pw / 2 : ((i - a) / (span || 1)) * pw);
   const Y = (v: number) => MT + ph - (v / top) * ph;
@@ -55,14 +91,18 @@ export function layoutChart({ pts, series, groups, stack, z, w, H }: Frame) {
 
   // พื้นที่ซ้อนจากล่างขึ้นบน ชั้นแรกอยู่ล่างสุด · วาดทุกจุด ตัดด้วย clipPath เหลือช่วงที่ดู
   const cum = pts.map(() => 0);
-  const areas = series.map((s) => {
+  const thick = series.map((s) => (Math.max(0, ...s.vals.map((v, i) => (inView(i) ? (v ?? 0) : 0))) / top) * ph);
+  const areas = series.map((s, k) => {
+    if (shape === "line") return { s, d: "", edge: linePath(s.vals, X, Y), seam: false };
+    // เส้นขอบบนของชั้นคั่นกับชั้นถัดขึ้นไป ขีดเมื่อหนาพอทั้งสองชั้น
+    const seam = thick[k] >= SEAM_MIN && (thick[k + 1] ?? SEAM_MIN) >= SEAM_MIN;
     const lo = cum.slice();
     s.vals.forEach((v, i) => {
-      cum[i] += v;
+      cum[i] += v ?? 0;
     });
     const up = pts.map((_, i) => `${X(i).toFixed(1)},${Y(cum[i]).toFixed(1)}`);
     const down = pts.map((_, i) => `${X(i).toFixed(1)},${Y(lo[i]).toFixed(1)}`).reverse();
-    return { s, d: `M${up.join("L")}L${down.join("L")}Z`, edge: `M${up.join("L")}` };
+    return { s, d: `M${up.join("L")}L${down.join("L")}Z`, edge: `M${up.join("L")}`, seam };
   });
 
   // ซูมจนช่วงที่เห็นไม่เกิน 2 วัน ป้ายบอกเวลาด้วย และไม่ตัดป้ายวันเดียวกันทิ้ง (BUGS ข้อ 214.8 พี่กันว่า "ถ้าซูมเยอะๆ กราฟนอนใส่เวลาได้นะ")
@@ -99,12 +139,6 @@ export function layoutChart({ pts, series, groups, stack, z, w, H }: Frame) {
       // เลขรุ่นที่ชิดขอบขยับเข้าให้อยู่ในกราฟทั้งตัว ไม่ถูกตัด (BUGS ข้อ 214.5)
       return { x, label, ver: shownVer(p.v), row, hot, tx: Math.max(ML + wid / 2, Math.min(w - 2 - wid / 2, x)) };
     });
-  // จุดทองอยู่ขอบบนของชั้นตัวโปรแกรม (ซ้อนตามกลุ่ม ชั้นตัวโปรแกรมอยู่ล่างสุด) ซ้อนตามชนิดหรือไม่ได้เลือกกลุ่มตัวโปรแกรม วางที่ยอดรวม
-  const liveIds = groups.filter((g) => g.live).map((g) => g.id as string);
-  const progAt = (i: number) => {
-    const v = stack === "group" ? series.filter((x) => liveIds.includes(x.key)).reduce((t, x) => t + x.vals[i], 0) : 0;
-    return v > 0 ? v : tot[i];
-  };
   // ป้ายวันที่ใต้แกน ราวห้าตำแหน่งเว้นเท่ากันในช่วงที่ดู ไม่ซ้ำวันกัน
   // ตอนบอกเวลา ป้ายแรกกับป้ายที่ขึ้นวันใหม่มีวันที่ ป้ายอื่นมีแค่เวลา ไม่ใส่วันที่ซ้ำทุกป้าย (BUGS ข้อ 214.9)
   const sameDay = (i: number, j: number) => !pts[j].now && pts[j].d.slice(0, 10) === pts[i].d.slice(0, 10);
@@ -141,6 +175,7 @@ export function layoutChart({ pts, series, groups, stack, z, w, H }: Frame) {
     const anchor = k === 0 ? ("start" as const) : k === dateIdx.length - 1 ? ("end" as const) : ("middle" as const);
     return { i, text, x: X(i), anchor };
   });
-  return { N, pw, ph, tot, ticks, X, Y, inView, showCommits, areas, marks, progAt, dates };
+  const totalLine = shape === "line" ? linePath(total, X, Y) : "";
+  return { N, pw, ph, ticks, X, Y, inView, showCommits, areas, totalLine, marks, dates };
 }
 export type ChartLayout = ReturnType<typeof layoutChart>;

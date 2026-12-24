@@ -29,7 +29,10 @@ export function useChartSize() {
       const top = r.top + (sc?.scrollTop ?? 0);
       setSvgTop(r.top - el.getBoundingClientRect().top);
       // เผื่อที่ให้หัวคอลัมน์ตารางโผล่ที่ขอบล่าง (BUGS ข้อ 207.1) วัดจากขอบล่างกราฟถึงขอบล่างหัวคอลัมน์
-      const th = el.closest(".setcard")?.querySelector("[data-lines-table] thead")?.getBoundingClientRect();
+      const th = el
+        .closest(".setcard")
+        ?.querySelector("[data-peek], [data-lines-table] thead")
+        ?.getBoundingClientRect();
       const below = th ? Math.max(0, th.bottom - r.bottom) : 0;
       setH(Math.max(H0, Math.round(window.innerHeight - top - below - 8)));
     };

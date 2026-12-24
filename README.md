@@ -115,6 +115,25 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | ab-av1 | 0.12.0 | วิธีลองฉากสั้นแล้วหา crf ให้ได้คะแนนที่ตั้งไว้ในหน้า encode | ไอเดีย, MIT | [github.com/alexheretic/ab-av1](https://github.com/alexheretic/ab-av1) |
 | Claude Desktop | 4.23118.0 | รูปแบบเมนูหัวข้อของหน้าตั้งค่า | ไอเดีย | [claude.ai](https://claude.ai) |
 
+### ธีมสีของผังไฟล์
+
+ใช้ชุดสีกับหน้าตาเป็นแบบในหน้าผังไฟล์ แล้วเขียนเอง ไม่ได้ใช้โค้ดของโปรแกรมเหล่านี้
+
+| โครงการ | รุ่น | ใช้ทำอะไรใน Medikammer | สัญญา | เว็บไซต์ |
+|---|---|---|---|---|
+| GitHub Primer | | ธีม GitHub เข้ม กับธีม Markdown ขาวและเข้ม | ชุดสี, MIT | [github.com/primer/primitives](https://github.com/primer/primitives) |
+| Neovim กับ nvim-tree | | หน้าตาของธีม Neovim สองแบบ กับธีม nvim-tree ดำ | ไอเดีย, Apache 2.0, GPLv3 | [neovim.io](https://neovim.io) [github.com/nvim-tree/nvim-tree.lua](https://github.com/nvim-tree/nvim-tree.lua) |
+| Tokyo Night | | ชุดสีของธีม Neovim น้ำเงิน | ชุดสี, Apache 2.0 | [github.com/folke/tokyonight.nvim](https://github.com/folke/tokyonight.nvim) |
+| VS Code | | ธีม VS Code แบบแผง Explorer | ชุดสี, MIT | [github.com/microsoft/vscode](https://github.com/microsoft/vscode) |
+| IntelliJ IDEA ของ JetBrains | | ธีม JetBrains Darcula แบบแผง Project | ชุดสี | [github.com/JetBrains/intellij-community](https://github.com/JetBrains/intellij-community) |
+| Monokai | | ชุดสีของธีม Sublime Monokai ออกแบบโดย Wimer Hazenberg | ชุดสี | [monokai.pro](https://monokai.pro) |
+| Dracula | | ชุดสีของธีม Dracula | ชุดสี, MIT | [draculatheme.com](https://draculatheme.com) |
+| Nord | | ชุดสีของธีม Nord | ชุดสี, MIT | [nordtheme.com](https://www.nordtheme.com) |
+| Catppuccin | | ชุดสีของธีม Catppuccin แบบ Mocha | ชุดสี, MIT | [catppuccin.com](https://catppuccin.com) |
+| Gruvbox | | ชุดสีของธีม Gruvbox | ชุดสี, MIT | [github.com/morhetz/gruvbox](https://github.com/morhetz/gruvbox) |
+| Solarized | | ชุดสีของธีม Solarized ขาว | ชุดสี, MIT | [ethanschoonover.com/solarized](https://ethanschoonover.com/solarized) |
+| Norton Commander, Windows และ Finder | | หน้าตาของธีมหน้าต่างไฟล์และธีมเรโทร | ไอเดีย | [Norton Commander](https://en.wikipedia.org/wiki/Norton_Commander) |
+
 ### ใช้คู่กับหน้า encode
 
 ไม่ได้แนบมากับโปรแกรม

@@ -52,6 +52,12 @@
   font-variant-numeric: tabular-nums;
 }
 /* คำอธิบายต่อท้ายหัวข้อ ตัวปกติสีรอง ไม่ตัดบรรทัด ยาวเกินตัดด้วย … (BUGS ข้อ 219) */
+.setcard h3.lst-hbar {
+  gap: 10px;
+}
+.lst-copyhint {
+  margin-bottom: 6px;
+}
 .lst-hdesc {
   font-weight: 400;
   color: var(--txt2);
@@ -59,6 +65,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+}
+/* หน้าต่างแคบเหลือที่ให้ตัวอักษรเดียว ซ่อนไปเลย เนื้อความเดียวกันอยู่ในกล่อง ⓘ (BUGS ข้อ 1181) */
+@media (max-width: 1270px) {
+  .lst-hdesc {
+    display: none;
+  }
 }
 /* แถวซูมสองที่ จอกว้าง (หัวส่วนกว้างพอ) อยู่ในแถวตัวกรอง แถบซูมยืดเต็มที่ว่าง · จอเล็กอยู่บรรทัดเหนือกราฟ (BUGS ข้อ 214.3)
    ตัดสินจากความกว้างของการ์ดหัวข้อ วัดจริงแล้วตั้งเกณฑ์ใน @container ข้างล่าง */
