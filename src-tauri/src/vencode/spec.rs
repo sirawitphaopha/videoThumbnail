@@ -197,6 +197,23 @@ pub struct TrackPick {
     pub keep: bool,
     /// เสียงเท่านั้น ไม่มี = ตามกฎของชุด
     pub audio: Option<AudioRule>,
+    /// เลื่อนเวลาของแทร็กนี้ มิลลิวินาที บวกคือช้าลง
+    #[serde(skip_serializing_if = "is_zero")]
+    pub delay: i32,
+    /// ซับเท่านั้น ป้าย forced ที่ตั้งเอง ไม่มี = ตามต้นฉบับ
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub forced: Option<bool>,
+}
+
+fn is_zero(delay: &i32) -> bool {
+    *delay == 0
+}
+
+impl TrackPick {
+    /// เลื่อนได้ไม่เกินสิบนาที ค่าที่เกินมาจากไฟล์ชุดที่แก้มือ
+    pub fn shift(&self) -> f64 {
+        f64::from(self.delay.clamp(-600_000, 600_000)) / 1000.0
+    }
 }
 
 /// คุณภาพแยกของช่วงหนึ่ง (ข้อ 8.1.1) · to คือเวลาที่กลับเป็นคุณภาพปกติ เฟรมตรงนั้นไม่นับ
@@ -273,9 +290,10 @@ impl EncodeJob {
             && film(self) == film(other)
     }
 
-    /// แปลงหนังทั้งเรื่อง ไม่ใช่แค่ช่วงหนึ่งหรือหลายฉากรวมกัน · ไม่ใช่แล้วไฟล์ใหม่แทนต้นฉบับไม่ได้
+    /// แปลงหนังทั้งเรื่อง ไม่ใช่แค่ช่วงหนึ่ง หลายฉากรวมกัน หรือสคริปต์ · ไม่ใช่แล้วไฟล์ใหม่แทนต้นฉบับไม่ได้
     pub fn whole_film(&self) -> bool {
-        self.cut.is_none() && self.scene.is_none()
+        let script = crate::app::frameserver::is_script(Path::new(&self.src));
+        self.cut.is_none() && self.scene.is_none() && !script
     }
 
     /// หนังทุกไฟล์ที่งานนี้ต้องอ่าน รวมหลายฉากใช้หนังหลายเรื่อง

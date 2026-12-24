@@ -7,6 +7,7 @@ pub mod actlog_view;
 pub mod boot;
 pub mod drives;
 pub mod finish;
+pub mod frameserver;
 pub mod hashes;
 pub mod imgresize;
 pub mod inflight;

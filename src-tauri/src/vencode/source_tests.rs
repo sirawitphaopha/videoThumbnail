@@ -133,3 +133,16 @@ fn a_full_movie_is_read_whole() {
     assert_eq!(j["audio"][0]["lang"], "jpn");
     assert!(j["video"]["avgFps"].as_f64().unwrap() > 23.9);
 }
+
+/// เครื่องที่ไม่มี AviSynth ต้องได้คำตอบว่าขาดอะไร ไม่ใช่ข้อความดิบของ ffprobe
+#[test]
+fn a_script_without_its_engine_says_what_to_install() {
+    let dir = TempDir::new("venc-avs");
+    let path = dir.path().join("ก.avs");
+    std::fs::write(&path, "BlankClip(length=48, width=64, height=64, fps=24)").unwrap();
+    match crate::vencode::source::read(&tools(), &path) {
+        // เครื่องที่ลงไว้แล้วต้องเปิดได้จริง
+        Ok(s) => assert_eq!((s.video.width, s.size), (64, 0)),
+        Err(why) => assert!(why.contains("ยังไม่มี AviSynth+"), "{why}"),
+    }
+}

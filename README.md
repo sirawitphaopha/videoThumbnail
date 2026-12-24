@@ -115,6 +115,16 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | ab-av1 | 0.12.0 | วิธีลองฉากสั้นแล้วหา crf ให้ได้คะแนนที่ตั้งไว้ในหน้า encode | ไอเดีย, MIT | [github.com/alexheretic/ab-av1](https://github.com/alexheretic/ab-av1) |
 | Claude Desktop | 4.23118.0 | รูปแบบเมนูหัวข้อของหน้าตั้งค่า | ไอเดีย | [claude.ai](https://claude.ai) |
 
+### ใช้คู่กับหน้า encode
+
+ไม่ได้แนบมากับโปรแกรม
+
+| โครงการ | รุ่น | ใช้ทำอะไรใน Medikammer | สัญญา | เว็บไซต์ |
+|---|---|---|---|---|
+| AviSynth+ | 3.7.6 | เปิดสคริปต์ .avs เป็นหนังในหน้า encode ต้องลงในเครื่องเอง | ใช้ร่วม, GPLv2+ | [github.com/AviSynth/AviSynthPlus](https://github.com/AviSynth/AviSynthPlus) |
+| VapourSynth | 82 | เปิดสคริปต์ .vpy เป็นหนังในหน้า encode ต้องลงในเครื่องเอง | ใช้ร่วม, LGPLv2.1+ | [github.com/vapoursynth/vapoursynth](https://github.com/vapoursynth/vapoursynth) |
+| av-denoise | 0.7.0-alpha5 | ตัวลดนอยส์ด้วยการ์ดจอที่เอามาเทียบกับตัวลดนอยส์ในหน้า encode | ใช้ทดสอบ, Apache-2.0 | [github.com/ChillFish8/av-denoise](https://github.com/ChillFish8/av-denoise) |
+
 ### เครื่องมือที่แนบมาทำงานจริง
 
 ใช้ตามสัญญาอนุญาตของแต่ละตัว ข้อความเต็มอยู่ในโฟลเดอร์ tools\licenses

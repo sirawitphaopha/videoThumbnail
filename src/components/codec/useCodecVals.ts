@@ -1,8 +1,8 @@
 /* ค่าที่เลือกในแผงตั้งค่าเสียง ชนิด ตัวแปลง ชุดค่า การ์ด ความเร็ว Gain และค่าที่ส่งฝั่ง Rust
    แยกจาก CodecPanel.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 9) เนื้อโค้ดยกมาทั้งก้อน */
 import { useMemo, useState } from "react";
-import { type EncodePlan, type EncodeSpec, type EncoderInfo, type MergeTrack } from "../../lib/api";
-import { codecId, codecOf } from "../../lib/codecs";
+import { type AudioPolish, type EncodePlan, type EncodeSpec, type EncoderInfo, type MergeTrack } from "../../lib/api";
+import { codecId, codecOf, polished } from "../../lib/codecs";
 import { cardValue, engVals, optLabel, optVal, type Card, type Vals } from "../../lib/codecAdv";
 import {
   SPEC_KEYS,
@@ -39,6 +39,8 @@ const SPEED_OPTS = [
   { value: "23.976>25", label: "23.976 → 25" },
   { value: "23.976>24", label: "23.976 → 24" },
 ];
+
+const PLAIN: AudioPolish = { declip: false, denoise: 0, voice: 0, squeeze: 0 };
 
 export function useCodecVals(p: CpProps) {
   const t = p.track;
@@ -83,6 +85,7 @@ export function useCodecVals(p: CpProps) {
   /** ใช้กับทุกชนิด (มอคอัป GAIN LOUD กับความเร็วเสียง) */
   const [gain, setGain] = useState<number>(t.convert?.gain ?? 0);
   const [loud, setLoud] = useState<boolean>(t.convert?.loudnorm ?? false);
+  const [polish, setPolish] = useState<AudioPolish>(t.convert?.polish ?? PLAIN);
   const [speed, setSpeed] = useState<string>(p.speed ?? (t.convert?.speed ? t.convert.speed.join(">") : ""));
   /** เปลี่ยนความเร็วแล้วคงระดับเสียงแบบในไฟล์ · ค่าตั้งต้นคืนระดับเสียง (ข้อ 29 · พี่กันเคาะ 8 พ.ย. 2569) */
   const [keepPitch, setKeepPitch] = useState<boolean>(t.convert?.keepPitch ?? false);
@@ -172,8 +175,9 @@ export function useCodecVals(p: CpProps) {
       loudnorm: loud,
       speed: speed ? (speed.split(">").map(Number) as [number, number]) : null,
       keepPitch: !!speed && keepPitch,
+      ...(polished(polish) ? { polish } : {}),
     };
-  }, [cid, engUse, liveKey, gain, loud, speed, keepPitch]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cid, engUse, liveKey, gain, loud, polish, speed, keepPitch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     t,
@@ -206,6 +210,8 @@ export function useCodecVals(p: CpProps) {
     setGain,
     loud,
     setLoud,
+    polish,
+    setPolish,
     speed,
     setSpeed,
     keepPitch,

@@ -36,7 +36,8 @@ pub fn alters_samples(spec: &EncodeSpec) -> bool {
         .speed
         .is_some_and(|[a, b]| a > 0.0 && b > 0.0 && (a - b).abs() > 1e-6);
     let rate = spec.rate.is_some_and(|r| spec.src_rate != Some(r));
-    speed || spec.gain.abs() > 1e-9 || spec.loudnorm || rate || spec.channels.is_some()
+    let set = spec.gain.abs() > 1e-9 || spec.loudnorm || !spec.polish.is_off();
+    speed || set || rate || spec.channels.is_some()
 }
 
 /// ตัดสินความลึกบิต · src_bits = ความลึกบิตของต้นทาง (ffprobe) · ต้นทาง float บอกด้วย spec.src_float

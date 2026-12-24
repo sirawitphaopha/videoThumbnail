@@ -822,3 +822,46 @@
   padding-top: 0;
   padding-bottom: 0;
 }
+
+/* แต่งเสียงในแผงตั้งค่าเสียง สี่อย่างแถวเดียว (แผน encode ชั้น 5.5) */
+.cp3.cppolish {
+  grid-template-columns: 0.7fr repeat(3, minmax(0, 1fr));
+}
+.cppolish-h [data-polish-open] {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px 2px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cppolish-h [data-polish-open]:hover,
+.cppolish-h [data-polish-open]:hover b {
+  color: var(--accent-ink);
+}
+.cppolish-h [data-polish-open] svg {
+  transition: rotate 0.15s;
+}
+.cppolish-h [data-polish-open]:not(.on) svg {
+  rotate: -90deg;
+}
+.cp3.cppolish {
+  margin-top: 6px;
+}
+.cppolish-h b {
+  color: var(--txt2);
+}
+.cppolish .ilbl {
+  gap: 5px;
+  margin-bottom: 4px;
+  color: var(--txt2);
+}
+.cppolish .ilbl svg {
+  color: var(--accent);
+}
+.cppolish-n {
+  margin-top: 5px;
+}

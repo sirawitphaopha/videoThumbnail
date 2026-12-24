@@ -12,7 +12,7 @@ import { nearHeight, useNearRows } from "../../../lib/nearRows";
 import { kb } from "../../../lib/popup";
 import { useStableSel } from "../../shelf/bookParts";
 import { Hl } from "../../shelf/common";
-import { Pills, Shrunk } from "./madeMarks";
+import { Pills, Shrunk, srcSizeText } from "./madeMarks";
 import type { MadeShelf } from "./useMadeShelf";
 
 type Key = "date" | "name" | "saved" | "size";
@@ -126,7 +126,7 @@ const Row = memo(function Row({ it, cover, coverAspect, sel, onSel, used }: RowP
           {lineText(it.line)}
         </span>
       </td>
-      <td className="nw">{fmtSize(it.srcSize)}</td>
+      <td className="nw">{srcSizeText(it)}</td>
       <td className="nw">{fmtSize(it.size)}</td>
       <td className="nw">
         <Shrunk it={it} />

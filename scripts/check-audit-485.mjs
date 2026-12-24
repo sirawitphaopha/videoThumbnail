@@ -28,9 +28,15 @@ const check = (name, ok, info = "") => {
 };
 
 // ---------- ② ข้อตรวจโค้ด
-const scan = rd("src-tauri/src/media/check/scan.rs"),
+// ไฟล์ Rust ถูกแบ่งและจัดบรรทัดแล้ว รวมไฟล์ของเรื่องเดียวกันและยุบช่องว่างก่อนหา (BUGS ข้อ 1176)
+const rust = (...files) =>
+  files
+    .map((f) => rd(`src-tauri/src/${f}.rs`))
+    .join("\n")
+    .replace(/\s+/g, " ");
+const scan = rust("media/check/scan", "media/check/scan_rough", "media/check/scan_deep"),
   st = rd("src-tauri/src/media/check/structure.rs"),
-  cmod = rd("src-tauri/src/media/check/mod.rs");
+  cmod = rust("media/check/mod");
 const oc = rd("src-tauri/src/cover/poster/oldcover.rs"),
   store =
     rd("src-tauri/src/app/store.rs") +
@@ -39,7 +45,7 @@ const oc = rd("src-tauri/src/cover/poster/oldcover.rs"),
   libRs = rd("src-tauri/src/commands.rs");
 check(
   "485.3 ก่อนตรวจแต่ละชุดอ่านสวิตช์จากค่าตั้ง",
-  /scan::Opts \{ crc: s\.check_crc, mkv: s\.check_mkv_structure \}/.test(cmod),
+  /scan::Opts \{ crc: s\.check_crc, mkv: s\.check_mkv_structure,? \}/.test(cmod),
 );
 check(
   "485.3 ปิดตรวจ CRC เอา -err_detect ออกทั้งรอบหยาบและรอบหาเวลาแม่น",

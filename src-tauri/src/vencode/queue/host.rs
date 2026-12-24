@@ -46,6 +46,14 @@ pub trait Host: Send + Sync + 'static {
     fn hold(&self) -> Box<dyn Any>;
     fn trash(&self, file: &Path) -> Result<(), String>;
     fn changed(&self, queue: &EncodeQueue);
+    /// เวลาของเครื่อง มิลลิวินาทีนับจาก 1970
+    fn now(&self) -> i64;
+    /// แจ้งเตือนของ Windows
+    fn said(&self, title: &str, body: &str);
+    /// คำสั่งของผู้ใช้หลังเสร็จหนึ่งเรื่อง ไม่ได้ตั้งไว้ก็ไม่ทำอะไร · ล้มคืนเหตุผล ไฟล์ใหม่ยังอยู่
+    fn after_each(&self, item: &EncodeItem, made: &EncodeResult, stop: Stop) -> Result<(), String>;
+    /// คำสั่งของผู้ใช้ตอนหมดคิว
+    fn after_all(&self, end: &Finished) -> Result<(), String>;
     /// แปลงเสร็จหนึ่งเรื่อง left คือเหลืออีกกี่เรื่อง
     fn item_done(&self, item: &EncodeItem, left: usize);
     /// รายการไฟล์ที่แปลงแล้วใน encodes.json เปลี่ยน

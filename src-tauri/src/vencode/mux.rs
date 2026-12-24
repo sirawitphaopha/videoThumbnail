@@ -193,23 +193,39 @@ fn ffmpeg_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
     if let Some((path, _)) = cover {
         input(0.0, path);
     }
+    for delay in w.tracks.copied_delays() {
+        input(p.rest.shift + delay, &p.rest.path);
+    }
     let mut tags = vec![];
     a.extend(words("-map 0:v:0"));
     let mut n = 0;
+    // แทร็กคัดลอกที่เลื่อนเวลาอ่านต้นทางอีกทาง เวลาตั้งได้ทีละไฟล์ ไม่ใช่ทีละแทร็ก
+    let mut own = p.sounds.len() + 2 + usize::from(cover.is_some());
+    let mut copied = |stream: u64, delay: f64| {
+        let from = if delay == 0.0 {
+            1
+        } else {
+            own += 1;
+            own - 1
+        };
+        [
+            "-map".to_string(),
+            format!("{from}:{}", p.rest.input(stream).1),
+        ]
+    };
     for (i, t) in w.tracks.audio.iter().enumerate() {
         if t.convert.is_some() {
             a.extend(["-map".into(), format!("{}:a:0", n + 2)]);
             n += 1;
         } else {
-            a.extend(["-map".into(), format!("1:{}", p.rest.input(t.src.stream).1)]);
+            a.extend(copied(t.src.stream, t.delay));
         }
         tags.extend(tag_args('a', i, &t.src.tag, &t.title, t.default));
     }
     for (i, s) in w.tracks.subs.iter().enumerate() {
-        a.extend(["-map".into(), format!("1:{}", p.rest.input(s.src.stream).1)]);
+        a.extend(copied(s.src.stream, s.delay));
         tags.extend([format!("-c:s:{i}"), s.codec.into()]);
-        let tag = &s.src.tag;
-        tags.extend(tag_args('s', i, tag, &tag.title, tag.default));
+        tags.extend(tag_args('s', i, &s.tag, &s.tag.title, s.tag.default));
     }
     if cover.is_some() {
         a.extend(["-map".into(), format!("{}:v:0", p.sounds.len() + 2)]);

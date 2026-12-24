@@ -37,6 +37,8 @@ pub struct EncodeSpec {
     pub keep_pitch: bool,
     /// ค่าของการ์ดแต่ละใบ เช่น bitrate mode comp framesize tune quality level verify
     pub p: serde_json::Map<String, Value>,
+    /// ซ่อมเสียงแตก ลดซ่า ดันเสียงพูด บีบช่วงดังเบา
+    pub polish: Polish,
     /// อัตราสุ่มของต้นทาง คนเรียกตั้งก่อนสร้างคำสั่ง (หน้าจอไม่ต้องส่ง) · ใช้คืนอัตราสุ่มหลัง loudnorm
     pub src_rate: Option<u32>,
     /// ต้นทางเป็นเสียง float (pcm_f32 pcm_f64) · คนเรียกตั้งจาก codec ของต้นทาง · ใช้ตัดสินว่าส่ง 32 บิตได้ไหม (AUDIT 2026-12-12 ข้อ 52)
@@ -165,6 +167,8 @@ mod lossless;
 pub use encoders::*;
 pub mod cmds;
 pub mod loud;
+mod polish;
+pub use polish::Polish;
 mod runner;
 pub use runner::{Done, run};
 

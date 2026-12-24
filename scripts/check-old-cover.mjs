@@ -52,7 +52,7 @@ check(
 );
 check(
   "77 เก็บทุกปกที่ภาพจะหาย (แทนที่และลบ) ไม่ใช่แค่อันที่ลบ",
-  /&plan\.lost\(\)/.test(cover) && /self\.replace\.iter\(\)\.chain\(self\.delete\.iter\(\)\)/.test(plan),
+  /&plan\.lost\(\)/.test(cover) && /self\s*\.replace\s*\.iter\(\)\s*\.chain\(self\.delete\.iter\(\)\)/.test(plan),
 );
 check(
   "77 คำสั่งรายการปกเดิมกับคืนปกลงทะเบียนทั้งรุ่นทดสอบและรุ่นจริง",

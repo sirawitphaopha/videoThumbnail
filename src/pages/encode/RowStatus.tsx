@@ -150,12 +150,16 @@ function Done({ it }: { it: EncodeItem }) {
         </Pill>
       )}
       <span>
-        {fmtSize(r.srcSize)} → {fmtSize(size)}
+        {/* ต้นฉบับที่เป็นสคริปต์ไม่มีขนาดของหนังให้เทียบ */}
+        {r.srcSize > 0 && `${fmtSize(r.srcSize)} → `}
+        {fmtSize(size)}
         {more > 0 && <span data-enc-pieces> แบ่งเป็น {more + 1} ไฟล์</span>}
       </span>
-      <b className={grew ? "grew" : "saved"} data-enc-saved>
-        {savedText(r.srcSize, size)}
-      </b>
+      {r.srcSize > 0 && (
+        <b className={grew ? "grew" : "saved"} data-enc-saved>
+          {savedText(r.srcSize, size)}
+        </b>
+      )}
       {r.found && <Aimed found={r.found} encoder={it.job.spec.video.encoder} />}
       {it.trashed && (
         <span className="enc-iconed" data-enc-trashed>

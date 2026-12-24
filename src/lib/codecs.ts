@@ -1,7 +1,7 @@
 /* ชนิดเสียงที่แปลงได้ กับชุดค่าแบบง่าย (มอคอัป docs/mockups/audio-merge.html CODECS presets)
    ชุดค่าแบบง่ายแปลงเป็นค่าในการ์ดของ EncodeSpec · ตัวสร้างคำสั่งอยู่ฝั่ง Rust ที่เดียว (encode.rs)
    การ์ดขั้นสูง คำอธิบาย ⓘ ตัวย่อ และขนาดที่คาด อยู่ codecAdv.ts */
-import type { EncodeSpec } from "./api";
+import type { AudioPolish, EncodeSpec } from "./api";
 
 export type Preset = {
   label: string;
@@ -316,3 +316,6 @@ export function convertLabel(spec: EncodeSpec): string {
                     : String(p.bitrate ?? "");
   return `${c.name} ${v}`.trim();
 }
+
+/** ตั้งให้แต่งเสียงอย่างน้อยหนึ่งอย่าง (audio/encode/polish.rs is_off) */
+export const polished = (p: AudioPolish | undefined) => !!p && (p.declip || p.denoise + p.voice + p.squeeze > 0);

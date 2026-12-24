@@ -1,0 +1,155 @@
+/* หน้าต่างคิวอัตโนมัติกับช่องตั้งเวลาเริ่ม (แผน encode ชั้น 5.4) */
+.enc-dlg.auto {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auto-wait,
+.auto-list,
+.auto-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.auto-none {
+  margin: 0;
+  padding: 18px 0;
+  text-align: center;
+  color: var(--txt3);
+}
+.auto-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.auto-row.off > header b,
+.auto-row.off .auto-opts {
+  color: var(--txt3);
+}
+.auto-row > header,
+.auto-opts,
+.auto-opts label,
+.auto-ask,
+.auto-tool,
+.auto-name,
+.auto-go,
+.auto-live,
+.auto-bad,
+.auto-args > div,
+.auto-lines > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.auto-row > header b,
+.auto-ask > span,
+.auto-tool > span,
+.auto-opts > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auto-opts {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.auto-opts label {
+  gap: 6px;
+}
+/* ชื่อชุดต้องอ่านออก ที่ไม่พอให้ลงแถวใหม่ทั้งชื่อกับปุ่ม ไม่ตัดเหลือสี่ตัวอักษร */
+.auto-opts > span {
+  flex-basis: 220px;
+}
+.auto-bad {
+  margin: 0;
+  color: var(--bad-ink);
+}
+.auto-add {
+  align-self: flex-start;
+}
+.auto-form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+}
+.auto-form > .auto-top {
+  align-self: start;
+  padding-top: 7px;
+}
+.auto-form > span:nth-child(4n + 1),
+.auto-form > span:nth-child(4n + 3) {
+  color: var(--txt2);
+}
+.auto-args {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auto-args > div:not(.auto-slots) > :first-child,
+.auto-name > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.auto-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.auto-line {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--win2);
+  font-family: var(--mono);
+}
+.auto-go {
+  justify-content: flex-end;
+}
+.auto-live {
+  gap: 5px;
+  color: var(--ok-ink);
+}
+.auto-lines .small {
+  flex: none;
+  width: 150px;
+}
+.enc-at {
+  position: relative;
+  display: inline-flex;
+}
+/* จอแคบบอกแค่เวลา เวลาที่เหลืออยู่ในคำตอนชี้ ไม่งั้นปุ่มเริ่มหลุดขอบ */
+@media (max-width: 1599px) {
+  .enc-atleft {
+    display: none;
+  }
+}
+/* แถบล่างอยู่ติดขอบจอ กางขึ้นข้างบนเสมอ มีที่ว่างทั้งรายการคิวอยู่เหนือแถบ */
+.enc-atpop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: var(--z-menu);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: max-content;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--win);
+  box-shadow: 0 10px 30px rgba(58, 38, 48, 0.18);
+}
+.enc-attime {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

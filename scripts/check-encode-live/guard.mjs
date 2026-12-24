@@ -11,7 +11,10 @@ import { DIR, alive } from "../lib/settings-guard.mjs";
 const noteOf = (port) => join(DIR, `encode-live-${port}.json`),
   WATCH = fileURLToPath(new URL("./watch.mjs", import.meta.url));
 export const DATA = process.env.TEST_DATA ?? join(process.env.APPDATA ?? "", "com.pkh.medikammer");
-const FILES = ["encode-queue.json", "encodes.json", "encode-presets.json"].flatMap((f) => [f, `${f}.bak`]);
+const FILES = ["encode-queue.json", "encodes.json", "encode-presets.json", "encode-auto.json"].flatMap((f) => [
+  f,
+  `${f}.bak`,
+]);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const invoker =
   (evaluate) =>
@@ -27,6 +30,18 @@ export const bytes = (dir = DATA) =>
     FILES.map((f) => [f, existsSync(join(dir, f)) ? readFileSync(join(dir, f)).toString("base64") : null]),
   );
 
+/** โฟลเดอร์ที่เฝ้ากับคำสั่งเมื่อเสร็จอยู่ในหน่วยความจำของโปรแกรมด้วย เขียนไฟล์คืนอย่างเดียวไม่พอ (แผน encode ชั้น 5.4) */
+async function autoBack(invoke, { temp, auto }) {
+  if (!auto) return;
+  await invoke("venc_queue_at", { at: null });
+  const now = await invoke("venc_auto");
+  for (const f of now.folders.filter((f) => f.dir.startsWith(temp)))
+    await invoke("venc_auto_folder_remove", { id: f.id });
+  if (JSON.stringify(now.command) === JSON.stringify(auto.command)) return;
+  const { line } = await invoke("venc_auto_shown", { command: auto.command });
+  await invoke("venc_auto_command", { command: auto.command, seen: line });
+}
+
 /** หยุดและเอาเรื่องที่ตัวตรวจใส่ออก คืนค่าตั้ง คืนไฟล์ทุกไบต์ ลบโฟลเดอร์ชั่วคราว · เรียกซ้ำได้ ได้ผลเท่าเดิม */
 export async function putBack(evaluate, note) {
   const invoke = invoker(evaluate),
@@ -41,6 +56,7 @@ export async function putBack(evaluate, note) {
   const ids = (await ours()).map((i) => i.id);
   if (ids.length) await invoke("venc_queue_remove", { ids });
   await invoke("venc_queue_after", { kind: note.after });
+  await autoBack(invoke, note);
   await invoke("set_settings", { patch: { encode: note.settings } });
   await sleep(400);
   const now = bytes(note.data);
@@ -90,6 +106,8 @@ export async function guard(evaluate, temp, port) {
     temp,
     settings: settings.encode,
     after: queue.after,
+    // โปรแกรมที่ยังไม่มีชั้น 5.4 ไม่มีคำสั่งนี้
+    auto: await invoke("venc_auto").catch(() => null),
     theirs: queue.items,
     files: bytes(),
   };

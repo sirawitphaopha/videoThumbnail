@@ -1,7 +1,7 @@
 /* ฟังก์ชันล้วนของแผงตั้งค่าเสียง ตัวแปลงที่ใช้ได้ ชุดค่า ค่าที่จำ จัดการ์ด แบ่งคำสั่ง และรูปแบบไฟล์ที่จะได้
    แยกจาก CodecPanel.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 9) เนื้อโค้ดยกมาทั้งก้อน */
 import { type EncodeSpec, type EncoderInfo } from "../../lib/api";
-import { codecOf, type Codec } from "../../lib/codecs";
+import { codecOf, polished, type Codec } from "../../lib/codecs";
 import {
   ADV,
   advSize,
@@ -236,6 +236,7 @@ export function alters(spec: EncodeSpec, srcCh: number | null): boolean {
     !!sp ||
     Math.abs(spec.gain ?? 0) > 1e-9 ||
     !!spec.loudnorm ||
+    polished(spec.polish) ||
     spec.rate != null ||
     (spec.channels != null && (srcCh == null || spec.channels < srcCh))
   );

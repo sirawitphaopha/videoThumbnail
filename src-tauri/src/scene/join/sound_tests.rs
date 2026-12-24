@@ -75,6 +75,7 @@ fn a_track_the_user_left_out_stays_out() {
         stream: 1,
         keep: false,
         audio: None,
+        ..TrackPick::default()
     }];
     let voices = voices(&takes(&films), &picks);
     assert_eq!(voices.len(), 1);

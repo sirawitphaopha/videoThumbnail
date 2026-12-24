@@ -13,14 +13,24 @@ async function ask(options: Record<string, unknown>): Promise<string[]> {
   return Array.isArray(r) ? (r as string[]) : typeof r === "string" ? [r] : [];
 }
 
+/** สคริปต์เลือกได้ทีละไฟล์เท่านั้น สั่งงานเครื่องได้เหมือนโปรแกรม จึงไม่หยิบจากโฟลเดอร์ (app/frameserver.rs) */
+const SCRIPTS = { name: "สคริปต์ AviSynth VapourSynth", extensions: ["avs", "vpy"] };
 export const pickVideos = () =>
-  ask({ multiple: true, title: "เลือกไฟล์หนังที่จะแปลง", filters: [{ name: "ไฟล์หนัง", extensions: MOVIE_EXT }] });
+  ask({
+    multiple: true,
+    title: "เลือกไฟล์หนังที่จะแปลง",
+    filters: [{ name: "ไฟล์หนัง", extensions: MOVIE_EXT }, SCRIPTS],
+  });
 export const pickVideoFolders = () => ask({ multiple: true, directory: true, title: "เลือกโฟลเดอร์ที่มีไฟล์หนัง" });
 /** แผ่นหนัง (แผน encode ชั้น 5.3) */
 export const pickDiscFolder = async () =>
   (await ask({ directory: true, title: "เลือกโฟลเดอร์หรือไดรฟ์ของแผ่น" }))[0] ?? null;
 export const pickDiscFile = async () =>
   (await ask({ title: "เลือกไฟล์ ISO ของแผ่น", filters: [{ name: "ไฟล์ ISO", extensions: ["iso"] }] }))[0] ?? null;
+/** โฟลเดอร์ที่เฝ้า กับโปรแกรมที่เรียกเมื่อเสร็จ (แผน encode ชั้น 5.4) */
+export const pickWatchFolder = async () => (await ask({ directory: true, title: "เลือกโฟลเดอร์ที่จะเฝ้า" }))[0] ?? null;
+export const pickAnyExe = async () =>
+  (await ask({ title: "เลือกโปรแกรมที่จะเรียก", filters: [{ name: "โปรแกรม", extensions: ["exe"] }] }))[0] ?? null;
 export const pickOutFolder = async () => (await ask({ directory: true, title: "เลือกโฟลเดอร์เก็บไฟล์ใหม่" }))[0] ?? null;
 export const pickPresetFile = async () =>
   (await ask({ title: "เลือกไฟล์ชุดค่า", filters: [{ name: "ชุดค่า encode", extensions: ["json"] }] }))[0] ?? null;

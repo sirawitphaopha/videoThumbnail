@@ -36,7 +36,7 @@ pub(super) fn auto_tracks(item: &mut EncodeItem) {
             .map(|(i, a)| TrackPick {
                 stream: a.index,
                 keep: i == 0,
-                audio: None,
+                ..TrackPick::default()
             })
             .collect()
     } else {
@@ -54,24 +54,23 @@ pub(super) fn keep_langs(item: &mut EncodeItem, audio: &[String], subs: &[String
         keep[0] = true;
     }
     let old = std::mem::take(&mut item.job.tracks);
-    let rule = |stream| {
-        let pick = old.iter().find(|p| p.stream == stream)?;
-        pick.audio.clone()
-    };
-    let voices = voices.iter().zip(keep).map(|(a, keep)| TrackPick {
-        stream: a.index,
+    // ค่าอื่นที่ตั้งไว้กับแทร็กนั้นคงเดิม เปลี่ยนแค่เก็บหรือไม่เก็บ
+    let with = |stream, keep| TrackPick {
+        stream,
         keep,
-        audio: rule(a.index),
-    });
+        ..old
+            .iter()
+            .find(|p| p.stream == stream)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let voices = voices.iter().zip(keep);
+    let voices = voices.map(|(a, keep)| with(a.index, keep));
     let lines = streams(item, "subs");
     let lines = lines
         .iter()
         .filter(|_| !subs.is_empty())
-        .map(|s| TrackPick {
-            stream: s.index,
-            keep: wanted(subs, &s.lang),
-            audio: None,
-        });
+        .map(|s| with(s.index, wanted(subs, &s.lang)));
     item.job.tracks = voices.chain(lines).collect();
     item.own_tracks = true;
     silent

@@ -126,6 +126,11 @@ pub struct SubTrack {
     pub codec: String,
     pub text: bool,
     pub forced: bool,
+    /// ไม่มีป้าย forced แต่น่าจะใช่ เหตุผลให้คนอ่าน ว่างคือไม่ใช่ (forced.rs)
+    pub likely: String,
+    /// จำนวนบรรทัดจากป้ายสถิติของ MKV
+    #[serde(skip)]
+    pub lines: Option<u64>,
     #[serde(skip)]
     pub start: f64,
     /// ขนาดผืนของซับภาพ
@@ -171,7 +176,9 @@ pub fn read(tools: &Path, path: &Path) -> Result<SourceInfo, String> {
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
-    info.size = meta.len();
+    // ขนาดของสคริปต์ไม่ใช่ขนาดของหนัง เทียบกับไฟล์ใหม่ไม่ได้
+    let script = crate::app::frameserver::is_script(path);
+    info.size = if script { 0 } else { meta.len() };
     let seen = timing::sample(tools, path, info.duration)?;
     let v = &mut info.video;
     if let Some(frame) = opening_frame(tools, path, &seen)? {
@@ -202,6 +209,11 @@ fn probe(tools: &Path, path: &Path, what: &[&str]) -> Result<Value, String> {
     args.push(path.into());
     let out = run_tool_timeout(tools, "ffprobe", &args, PROBE_TIMEOUT)?;
     if !tool_succeeded("ffprobe", &out.status) {
+        // ต้องอ่านข้อความเต็ม ที่ย่อแล้วเหลือแค่ว่าเปิดไม่ได้ แยกไม่ออกว่าสคริปต์ผิดหรือไม่มีตัวอ่าน
+        let said = String::from_utf8_lossy(&out.stderr);
+        if let Some(why) = crate::app::frameserver::reason(path, &said) {
+            return Err(why);
+        }
         return Err(format!(
             "อ่านไฟล์นี้ไม่ได้ {}",
             output_fail("ffprobe", &out, true)

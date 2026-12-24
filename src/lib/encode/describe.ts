@@ -12,7 +12,7 @@ import type {
   TrackPick,
   VideoEncodeSpec,
 } from "../api";
-import { codecOf, convertLabel } from "../codecs";
+import { codecOf, convertLabel, polished } from "../codecs";
 import { ftName } from "../ftypes";
 import { fpsText } from "./fps";
 import { chromaOf, outSize, sizeWhy } from "./picture";
@@ -53,7 +53,11 @@ export function soundText(s: EncodeSpec): string {
     byRate = ["opus", "ac3"].includes(c.id) || (c.id === "aac" && !(s.encoder === "qaac" && s.p.mode === "TVBR")),
     mp3Rate = c.id === "mp3" && (s.p.mode === "CBR" || s.p.mode === "ABR"),
     label = c.id === "flac" && !c.send ? `FLAC Level ${s.p.level ?? 5}` : convertLabel(s);
-  return [label + (byRate || mp3Rate ? " kbps" : ""), s.channels ? channelText(s.channels) : ""]
+  return [
+    label + (byRate || mp3Rate ? " kbps" : ""),
+    s.channels ? channelText(s.channels) : "",
+    polished(s.polish) ? "แต่งเสียง" : "",
+  ]
     .filter(Boolean)
     .join(" ");
 }
@@ -74,6 +78,9 @@ export function audioRuleOf(it: EncodeItem, stream: number): AudioRule {
   return p && !p.keep ? { ...it.job.spec.audio, mode: "none" } : (p?.audio ?? it.job.spec.audio);
 }
 export const subKept = (it: EncodeItem, stream: number) => pickOf(it.job.tracks, stream)?.keep ?? it.job.spec.subs;
+/** ค่าที่ตั้งไว้ของแทร็กนี้ ยังไม่ได้ตั้งได้ค่าตามกฎของชุด */
+export const pickNow = (it: EncodeItem, stream: number, keep: boolean): TrackPick =>
+  pickOf(it.job.tracks, stream) ?? { stream, keep, audio: null };
 /** เปลี่ยนแทร็กเดียว แทร็กอื่นคงเดิม */
 export const withPick = (tracks: TrackPick[], p: TrackPick): TrackPick[] =>
   pickOf(tracks, p.stream) ? tracks.map((t) => (t.stream === p.stream ? p : t)) : [...tracks, p];

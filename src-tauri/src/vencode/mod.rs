@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod advanced;
 pub(crate) mod args;
+pub mod auto;
 mod burn;
 mod card_turn;
 mod chapters;
@@ -36,6 +37,7 @@ mod encoder_name;
 pub mod exe;
 mod fields;
 mod filters;
+mod forced;
 mod gpu;
 mod grain;
 pub mod history;
@@ -154,6 +156,8 @@ pub struct EncodeSet {
     pub exes: Vec<exe::EncoderExe>,
     /// ตัวตั้งต้นของแต่ละชนิด เช่น x265 กับเลขใน exes · ไม่มีชนิดนั้นคือตัวที่แนบ
     pub exe_default: BTreeMap<String, String>,
+    /// แม่แบบชื่อไฟล์ใหม่ แยกโฟลเดอร์ด้วย \ ว่างคือชื่อเดิม (auto/names.rs)
+    pub name_rule: String,
 }
 
 impl Default for EncodeSet {
@@ -164,6 +168,7 @@ impl Default for EncodeSet {
             priority: "idle".into(),
             exes: vec![],
             exe_default: BTreeMap::new(),
+            name_rule: String::new(),
         }
     }
 }
@@ -173,6 +178,11 @@ impl EncodeSet {
     pub fn sanitized(mut self) -> Self {
         let d = Self::default();
         self.dir = self.dir.trim().to_string();
+        // แม่แบบที่ใช้ไม่ได้กลับไปใช้ชื่อเดิม ไม่ปล่อยให้ล้มทุกเรื่องตอนตีสอง
+        self.name_rule = self.name_rule.trim().to_string();
+        if auto::names::check(&self.name_rule).is_err() {
+            self.name_rule.clear();
+        }
         if !(1..=8).contains(&self.jobs) {
             self.jobs = d.jobs;
         }

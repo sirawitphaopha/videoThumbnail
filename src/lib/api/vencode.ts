@@ -1,11 +1,13 @@
 /* ทางคุยของระบบ encode (src-tauri/src/vencode) · แผน docs/PLAN-2026-12-23-ระบบ-encode.md */
 import type { AimedCrf, CrfFound, ScoreAim } from "./aim";
 import { call } from "./core";
-import type { ViewSeen, ViewSet } from "../encode/views";
+import type { ViewSet } from "../encode/views";
 import type { SegmentMode, SegmentRun, SegmentsKept } from "./segments";
 import type { EncoderExe } from "./vencExe";
+import type { EncodeLook, EncodePreview, EncodeSource, EncodeTable } from "./vencSource";
 
 export * from "./vencExe";
+export * from "./vencSource";
 export * from "./vencShelf";
 
 /** ค่าตั้งของระบบ encode ช่อง encode ใน settings.json */
@@ -20,6 +22,8 @@ export type EncodeSet = {
   exes?: EncoderExe[];
   /** ตัวตั้งต้นของแต่ละชนิด ไม่มีหรือว่างคือตัวที่แนบ */
   exeDefault?: Record<string, string>;
+  /** แม่แบบชื่อไฟล์ใหม่ ว่างคือชื่อเดิม (แผน encode ชั้น 5.4) */
+  nameRule?: string;
 };
 export const ENCODE_SET_DEFAULT: EncodeSet = { dir: "", jobs: 1, priority: "idle" };
 
@@ -122,7 +126,15 @@ export type VideoEncodeSpec = {
 };
 /** คุณภาพแยกช่วงเวลา วินาทีของต้นฉบับ · bitrate คือตัวคูณของบิตเรตปกติ */
 export type EncodeZone = { from: number; to: number; mode: "qp" | "bitrate"; value: number };
-export type TrackPick = { stream: number; keep: boolean; audio: AudioRule | null };
+export type TrackPick = {
+  stream: number;
+  keep: boolean;
+  audio: AudioRule | null;
+  /** เลื่อนเวลา มิลลิวินาที บวกคือช้าลง ไม่มีคือ 0 */
+  delay?: number;
+  /** ซับเท่านั้น ป้าย forced ที่ตั้งเอง ไม่มีคือตามต้นฉบับ */
+  forced?: boolean;
+};
 export type EncodeJob = {
   src: string;
   outDir: string;
@@ -162,129 +174,6 @@ export type EncodeResult = {
 /** field ชี้ช่องบนหน้าจอ · block คือเริ่มไม่ได้จนกว่าจะแก้ */
 export type EncodeProblem = { field: string; block: boolean; text: string };
 
-/** ชื่อ ภาษา และป้ายของแทร็ก */
-type TrackTag = { lang: string; title: string; default: boolean };
-export type SourceVideo = {
-  stream: number;
-  codec: string;
-  profile: string;
-  width: number;
-  height: number;
-  sar: string;
-  rotation: number;
-  fps: number;
-  avgFps: number;
-  vfr: boolean;
-  pixFmt: string;
-  bits: number;
-  chroma: string;
-  frames: number | null;
-  bitrate: number | null;
-  fieldOrder: string;
-  primaries: string;
-  transfer: string;
-  matrix: string;
-  range: string;
-  /** ว่าง hdr10 hlg pq dv hdr10plus */
-  hdr: string;
-  mastering: string;
-  maxCll: string;
-  /** โปรไฟล์ Dolby Vision เช่น 8.1 */
-  dv: string;
-  /** ชั้นเสริมของโปรไฟล์ 7 mel หรือ fel */
-  el: string;
-  /** ป้ายสามมิติกับ 360 องศา ว่างคือไม่มี */
-  view: ViewSeen;
-  /** มี HDR10+ รายฉาก อยู่คู่กับ Dolby Vision ได้ */
-  plus: boolean;
-};
-export type SourceAudio = TrackTag & {
-  stream: number;
-  codec: string;
-  profile: string;
-  channels: number;
-  layout: string;
-  rate: number;
-  bits: number | null;
-  bitrate: number | null;
-  duration: number | null;
-};
-export type SourceSub = TrackTag & { stream: number; codec: string; text: boolean; forced: boolean };
-/** ผลอ่านไฟล์ต้นทาง (source.rs SourceInfo) */
-export type EncodeSource = {
-  path: string;
-  name: string;
-  size: number;
-  duration: number;
-  start: number;
-  container: string;
-  video: SourceVideo;
-  audio: SourceAudio[];
-  subs: SourceSub[];
-  chapters: number;
-  fonts: number;
-  cover: boolean;
-  videos: number;
-};
-
-/** ผลที่โปรแกรมหาให้หลังอ่านไฟล์ (venc_look) */
-export type EncodeLook = {
-  /** null คือมืดทั้งเรื่องจนดูขอบไม่ได้ · sure เท็จคือแต่ละช่วงขอบไม่เท่ากัน ค่าที่ให้คือขอบแคบสุด */
-  crop: (Edges & { sure: boolean; samples: number }) | null;
-  scan: {
-    kind: "progressive" | "interlaced" | "telecine" | "mixed" | "unknown";
-    order: "" | "tff" | "bff";
-    share: number;
-    text: string;
-  };
-  /** วินาทีจอดำต้นเรื่องกับท้ายเรื่อง */
-  black: { start: number; end: number };
-};
-/** ภาพเฟรมเดียวก่อนกับหลัง เป็นที่อยู่ไฟล์ PNG · width height คือขนาดของไฟล์ใหม่ frame นับในไฟล์ใหม่ */
-export type EncodePreview = { before: string; after: string; width: number; height: number; frame: number };
-
-/** ตารางตัวเข้ารหัสกับกล่องไฟล์ (codecs.rs containers.rs) */
-export type EncodeCodec = {
-  id: string;
-  label: string;
-  format: string;
-  codec: string;
-  lib: string;
-  /** ยี่ห้อการ์ดจอ ว่างคือซีพียู */
-  hardware: string;
-  paramsFlag: string | null;
-  containers: string[];
-  rawExt: string;
-  rawWhy: string;
-  bits: number[];
-  chroma: string[];
-  rates: EncodeRate["mode"][];
-  /** step ละเอียดสุดที่มีผลจริง ตัวที่รับเฉพาะจำนวนเต็มได้ 1 */
-  crf: { min: number; max: number; default: number; step: number; higherIsBetter: boolean };
-  /** โหมดที่ตั้งเพดานบิตเรตได้ */
-  caps: EncodeRate["mode"][];
-  passes: number;
-  speedParam: string;
-  presets: string[];
-  tunes: string[];
-  profiles: string[];
-  hdr: boolean;
-  vfr: boolean;
-};
-export type EncodeContainer = {
-  id: string;
-  label: string;
-  ext: string;
-  audio: string[];
-  anyAudio: boolean;
-  textSubs: string;
-  imageSubs: string[];
-  chapters: boolean;
-  fonts: boolean;
-  cover: boolean;
-  vfr: boolean;
-};
-export type EncodeTable = { codecs: EncodeCodec[]; containers: EncodeContainer[] };
 /** ขนาดกับเวลาที่คาดจากการลองจริง · low กับ high คือช่วงที่น่าจะเป็น */
 export type EncodeEstimate = { bytes: number; low: number; high: number; fps: number; seconds: number };
 /** ชุดตั้งต้นที่มากับโปรแกรม (presets.rs) */
@@ -333,6 +222,8 @@ export type EncodeItem = {
   found?: CrfFound | null;
   /** ท่อนที่เก็บไว้ทำต่อ มีเฉพาะเรื่องที่หยุด ล้ม หรือปิดโปรแกรมกลางทาง */
   segments?: SegmentsKept | null;
+  /** พักคิวหลังจบเรื่องนี้ */
+  halt?: boolean;
   /** ส่งต้นฉบับลงถังขยะแล้ว */
   trashed: boolean;
   added: number;
@@ -348,6 +239,10 @@ export type EncodeQueue = {
   after: EncodeAfter;
   /** อ่าน encode-queue.json ไม่ได้เพราะอะไร */
   broken: string | null;
+  /** ตั้งไว้ให้เริ่มเองเมื่อไร มิลลิวินาทีนับจาก 1970 */
+  startAt?: number | null;
+  /** ถึงเวลาแล้วเริ่มไม่ได้เพราะอะไร */
+  missed?: QueueProblem | null;
 };
 export type EncodeAdd = {
   files: import("../encodeBus").EncodeFile[];
@@ -435,6 +330,10 @@ export const vencQueueApi = {
   /** ไม่ส่ง id คือทั้งคิว */
   stop: (id?: string) => call<void>("venc_queue_stop", { id }),
   after: (kind: EncodeAfter) => call<void>("venc_queue_after", { kind }),
+  /** null คือยกเลิกเวลาที่ตั้งไว้ */
+  at: (at: number | null) => call<void>("venc_queue_at", { at }),
+  halt: (id: string, on: boolean) => call<void>("venc_queue_halt", { id, on }),
+  missedSeen: () => call<void>("venc_queue_missed_seen"),
   /** ให้เครื่องหลับหรือปิดจริง หน้าจอนับถอยหลังให้ยกเลิกได้ก่อนเรียก */
   power: (kind: EncodeAfter) => call<void>("venc_power", { kind }),
   trashSource: (id: string) => call<void>("venc_trash_source", { id }),

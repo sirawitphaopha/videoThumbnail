@@ -148,3 +148,13 @@ describe("ไฟล์ที่ตัดมาช่วงเดียว", () =
   it("ไม่นับว่าประหยัดได้เกือบทั้งเรื่อง", () => expect(savedBytes([whole, part])).toBe(6 * GB));
   it("ไม่ขึ้นหัวแถวตอนเรียงเล็กลงมากสุด", () => expect(ids(sortEncoded([part, whole], "saved-desc"))).toBe("ทั้งเรื่อง ช่วงเดียว"));
 });
+
+it("หนังที่แปลงจากสคริปต์ไม่มีขนาดต้นฉบับ ไม่นับว่าประหยัดหรือเปลือง และไม่แย่งหัวแถว", () => {
+  const script = made("สคริปต์", { srcSize: 0, size: 3 * GB }),
+    whole = made("ทั้งเรื่อง", { srcSize: 10 * GB, size: 4 * GB });
+  expect(savedBytes([script, whole])).toBe(6 * GB);
+  for (const way of ["saved-desc", "saved-asc"] as const) {
+    const names = sortEncoded([script, whole], way).map((i) => i.title);
+    expect(names).toEqual(way === "saved-desc" ? ["ทั้งเรื่อง", "สคริปต์"] : ["สคริปต์", "ทั้งเรื่อง"]);
+  }
+});

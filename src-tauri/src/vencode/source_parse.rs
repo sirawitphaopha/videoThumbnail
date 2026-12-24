@@ -77,6 +77,11 @@ pub(super) fn parse(j: &Value) -> Result<SourceInfo, String> {
     if info.videos == 0 {
         return Err("ไฟล์นี้ไม่มีภาพ".into());
     }
+    for (stream, why) in super::forced::likely(&info.subs) {
+        for s in info.subs.iter_mut().filter(|s| s.stream == stream) {
+            s.likely.clone_from(&why);
+        }
+    }
     Ok(info)
 }
 
@@ -215,6 +220,8 @@ fn sub_of(st: &Value) -> SubTrack {
                 | "eia_608"
         ),
         forced: tag.flags.contains(&"forced"),
+        likely: String::new(),
+        lines: stat_tag(st, "NUMBER_OF_FRAMES"),
         codec,
         start: number(&st["start_time"]).unwrap_or(0.0),
         canvas: canvas_of(st),

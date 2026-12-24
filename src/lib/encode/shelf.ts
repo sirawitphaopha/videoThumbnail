@@ -60,8 +60,10 @@ export const ENCODED_SORTS: { value: EncodedSort; label: string }[] = [
 ];
 /** สร้างตัวเทียบครั้งเดียว localeCompare สร้างใหม่ทุกคู่ พันเรื่องแล้วช้า */
 const thai = new Intl.Collator("th", { numeric: true });
-/** ไฟล์ใหม่เหลือกี่ส่วนของต้นฉบับ · ตัดมาช่วงเดียวถือว่าเท่าเดิม ไม่ใช่เล็กลงเพราะแปลง */
-const leftOf = (it: EncodedItem) => (it.cut ? 1 : it.size / it.srcSize);
+/** เทียบขนาดกับต้นฉบับได้ไหม ตัดมาช่วงเดียวเล็กลงเพราะสั้นลง ส่วนสคริปต์ไม่มีขนาดของหนัง */
+export const sizeCompares = (it: EncodedItem) => !it.cut && it.srcSize > 0;
+/** ไฟล์ใหม่เหลือกี่ส่วนของต้นฉบับ · เทียบไม่ได้ถือว่าเท่าเดิม */
+const leftOf = (it: EncodedItem) => (sizeCompares(it) ? it.size / it.srcSize : 1);
 /** เทียบจากน้อยไปมาก · เล็กลงคิดเป็นสัดส่วนเดียวกับเปอร์เซ็นต์ที่เห็นใต้ปก */
 const LESS: Record<SortKey, (a: EncodedItem, b: EncodedItem) => number> = {
   date: (a, b) => a.at - b.at,
@@ -78,7 +80,7 @@ export function sortEncoded(list: EncodedItem[], sort: EncodedSort): EncodedItem
 
 /** ไบต์ที่ประหยัดไปรวม · นับเฉพาะไฟล์ที่ยังอยู่ เรื่องที่ใหญ่ขึ้นลบออก */
 export const savedBytes = (list: EncodedItem[]) =>
-  list.reduce((sum, it) => (it.here && !it.cut ? sum + it.srcSize - it.size : sum), 0);
+  list.reduce((sum, it) => (it.here && sizeCompares(it) ? sum + it.srcSize - it.size : sum), 0);
 
 /** รายการที่ขึ้นจอหลังค้น กรอง และเรียง พร้อมยอดของทั้งหน้า */
 export function digest(all: EncodedItem[], query: string, filter: EncodedFilter, sort: EncodedSort) {

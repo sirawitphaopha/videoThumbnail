@@ -8,14 +8,16 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use super::{EncodeItem, Queue, QueueProblem};
+use crate::app::actlog;
 use crate::app::drives::drives_for;
 use crate::app::lock::LockExt;
 use crate::app::outfile::{drive_is_fixed, drive_letter, fmt_gb};
 use crate::vencode::args::VideoJob;
+use crate::vencode::auto::names::{self, Facts};
 use crate::vencode::cmds::Before;
 use crate::vencode::size::{Estimate, need_bytes};
 use crate::vencode::source::SourceInfo;
-use crate::vencode::{EncodeSet, tracks};
+use crate::vencode::{EncodeSet, codecs, tracks};
 
 /// ว่างเกินที่ต้องใช้แบบไม่ต้องลอง (1.5 เท่าของต้นฉบับ) บวกเท่านี้ เริ่มได้เลย
 const SPARE: u64 = 2 << 30;
@@ -28,6 +30,43 @@ impl EncodeItem {
         match self.job.out_dir.trim() {
             "" => &set.dir,
             own => own,
+        }
+    }
+
+    /// โฟลเดอร์กับชื่อที่ได้จากแม่แบบ · เรื่องที่ตั้งชื่อเองกับงานจากหน้าฉากไม่ใช้แม่แบบ แม่แบบผิดใช้ชื่อเดิม
+    pub(super) fn destination(&self, set: &EncodeSet) -> (String, Option<String>) {
+        let folder = self.folder(set);
+        let own = !self.job.name.trim().is_empty() || self.job.scene.is_some();
+        if own || set.name_rule.is_empty() || folder.is_empty() {
+            return (folder.into(), None);
+        }
+        match names::fill(&set.name_rule, &self.facts()) {
+            Ok(place) => {
+                let whole = Path::new(folder).join(place.folder);
+                (whole.to_string_lossy().into(), Some(place.stem))
+            }
+            Err(_) => (folder.into(), None),
+        }
+    }
+
+    fn facts(&self) -> Facts {
+        let stem = Path::new(&self.job.src).file_stem().unwrap_or_default();
+        let side = |key: &str| {
+            let video = self.source.as_ref().map(|s| &s["video"]);
+            video.and_then(|v| v[key].as_u64()).unwrap_or(0)
+        };
+        let short = match self.job.spec.picture.short {
+            0 => side("width").min(side("height")),
+            set => u64::from(set),
+        };
+        Facts {
+            name: stem.to_string_lossy().into(),
+            title: self.title.clone(),
+            preset: self.preset_name.clone(),
+            codec: codecs::find(&self.job.spec.video.encoder)
+                .map_or_else(String::new, |c| c.format.to_string()),
+            res: format!("{short}p"),
+            date: actlog::now_local().ymd(),
         }
     }
 

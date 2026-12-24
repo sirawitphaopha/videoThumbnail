@@ -13,6 +13,7 @@ use crate::app::finish::ApplyProblem;
 use crate::app::jobs::Jobs;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
+use crate::vencode::auto::{self, Done, When};
 use crate::vencode::cmds::{Before, look_queued, run_queued, settings};
 use crate::vencode::look::EncodeLook;
 use crate::vencode::segment::{LONG, Split};
@@ -36,6 +37,19 @@ fn inside(path: &str, folder: &str) -> bool {
 }
 
 impl Real {
+    fn toast(&self, title: &str, body: &str) {
+        let shown = self
+            .0
+            .notification()
+            .builder()
+            .title(title)
+            .body(body)
+            .show();
+        if let Err(why) = shown {
+            actlog::note("แจ้งเตือนของ Windows ไม่ขึ้น", &why.to_string());
+        }
+    }
+
     fn jobs(&self) -> Arc<Jobs> {
         self.0.state::<Arc<Jobs>>().inner().clone()
     }
@@ -106,6 +120,37 @@ impl Host for Real {
     fn changed(&self, queue: &EncodeQueue) {
         let _ = self.0.emit("venc-queue", queue);
     }
+    fn now(&self) -> i64 {
+        crate::grab::now_ms()
+    }
+    fn said(&self, title: &str, body: &str) {
+        self.toast(title, body);
+    }
+    fn after_each(&self, item: &EncodeItem, made: &EncodeResult, stop: Stop) -> Result<(), String> {
+        let Some(command) = auto::command_for(&self.0, When::Each) else {
+            return Ok(());
+        };
+        let folder = Path::new(&made.path).parent().unwrap_or(Path::new(""));
+        let done = Done {
+            file: made.path.clone(),
+            source: item.job.src.clone(),
+            folder: folder.to_string_lossy().into(),
+            title: item.title.clone(),
+            ..Done::default()
+        };
+        command.run(&done, stop)
+    }
+    fn after_all(&self, end: &Finished) -> Result<(), String> {
+        let Some(command) = auto::command_for(&self.0, When::All) else {
+            return Ok(());
+        };
+        let done = Done {
+            done: end.done,
+            failed: end.failed,
+            ..Done::default()
+        };
+        command.run(&done, &|| self.closing())
+    }
     fn item_done(&self, item: &EncodeItem, left: usize) {
         if let Some(made) = &item.result {
             let (app, src, new) = (self.0.clone(), item.job.src.clone(), made.path.clone());
@@ -114,16 +159,7 @@ impl Host for Real {
         let Some((title, body)) = notice::words(item, left) else {
             return;
         };
-        let shown = self
-            .0
-            .notification()
-            .builder()
-            .title(title)
-            .body(body)
-            .show();
-        if let Err(why) = shown {
-            actlog::note("แจ้งเตือนของ Windows ไม่ขึ้น", &why.to_string());
-        }
+        self.toast(&title, &body);
     }
     fn listed(&self) {
         shelf::changed(&self.0);

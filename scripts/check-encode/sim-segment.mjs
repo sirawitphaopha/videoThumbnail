@@ -17,28 +17,9 @@ export const SEGMENT_DEFAULTS = {
   dropFail: null,
 };
 
-export function simSegment(S) {
-  const STORE = "enc-sim-parts",
-    HOUR = 3600,
-    /** ช่วงของแถบที่เป็นการเข้ารหัสภาพ ตรงกับ PHASES ใน sim-queue.mjs */
-    FROM = 12,
-    TO = 88,
-    byId = (id) => S.queue.items.find((i) => i.id === id),
-    /** เรื่องที่กำลังทำแบบแบ่งท่อน เลขเรื่องไปหา { sizes, kept, rows } */
-    live = new Map(),
-    notes = new Map();
-  S.parts = JSON.parse(sessionStorage.getItem(STORE) ?? "{}");
-  S.segAsks = [];
-  const save = () => sessionStorage.setItem(STORE, JSON.stringify(S.parts));
-  /** ช่องของงานที่เปลี่ยนแล้วท่อนเดิมใช้ไม่ได้ เสียงกับซับไม่เกี่ยว */
-  const keyOf = ({ src, spec, cut, crop, burn, zones }) =>
-    JSON.stringify([src, spec.video, spec.picture, cut, crop, burn, zones]);
-  const summary = ({ total, done, bytes }) => {
-    const next = Array.from({ length: total }, (_, i) => i).find((i) => !done.includes(i));
-    return { done: done.length, total, bytes, ...(S.segNext && next !== undefined ? { next: next + 1 } : {}) };
-  };
-
-  // ---------- จะแบ่งไหม ประโยคเดียวกับ vencode/segment/able.rs · ไฟล์เทสสั้นทุกไฟล์ จึงไม่ดูว่าเรื่องสั้นเกินกว่าจะแบ่ง
+/** จะแบ่งไหม ประโยคเดียวกับ vencode/segment/able.rs · ไฟล์เทสสั้นทุกไฟล์ จึงไม่ดูว่าเรื่องสั้นเกินกว่าจะแบ่ง */
+export function simSegmentPlan(S) {
+  const HOUR = 3600;
   const noWhy = (job, src) => {
     const { video } = job.spec,
       codec = S.table.codecs.find((c) => c.id === video.encoder),
@@ -69,6 +50,27 @@ export function simSegment(S) {
     if (seconds === undefined && S.segment) return no(true, "ยังไม่ได้คาดเวลา โปรแกรมดูให้ตอนเริ่มว่าควรแบ่งไหม");
     if (!S.segment || seconds <= HOUR) return no(true, "งานนี้คาดว่าใช้เวลาไม่ถึงหนึ่งชั่วโมง จึงทำรวดเดียว");
     return { can: true, on: true, why: "", together: S.segTogether };
+  };
+}
+
+export function simSegment(S) {
+  const STORE = "enc-sim-parts",
+    /** ช่วงของแถบที่เป็นการเข้ารหัสภาพ ตรงกับ PHASES ใน sim-queue.mjs */
+    FROM = 12,
+    TO = 88,
+    byId = (id) => S.queue.items.find((i) => i.id === id),
+    /** เรื่องที่กำลังทำแบบแบ่งท่อน เลขเรื่องไปหา { sizes, kept, rows } */
+    live = new Map(),
+    notes = new Map();
+  S.parts = JSON.parse(sessionStorage.getItem(STORE) ?? "{}");
+  S.segAsks = [];
+  const save = () => sessionStorage.setItem(STORE, JSON.stringify(S.parts));
+  /** ช่องของงานที่เปลี่ยนแล้วท่อนเดิมใช้ไม่ได้ เสียงกับซับไม่เกี่ยว */
+  const keyOf = ({ src, spec, cut, crop, burn, zones }) =>
+    JSON.stringify([src, spec.video, spec.picture, cut, crop, burn, zones]);
+  const summary = ({ total, done, bytes }) => {
+    const next = Array.from({ length: total }, (_, i) => i).find((i) => !done.includes(i));
+    return { done: done.length, total, bytes, ...(S.segNext && next !== undefined ? { next: next + 1 } : {}) };
   };
 
   // ---------- เดินงาน (sim-queue.mjs เรียก)

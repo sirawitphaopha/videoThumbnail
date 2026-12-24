@@ -48,6 +48,8 @@ pub(super) struct Inner {
     /// เรื่องที่กำลังทำ กับธงหยุดของเรื่องนั้น
     pub active: HashMap<String, Arc<AtomicBool>>,
     pub tally: Finished,
+    pub start_at: Option<i64>,
+    pub missed: Option<QueueProblem>,
     broken: Option<String>,
     main_ok: bool,
 }
@@ -111,7 +113,7 @@ impl Queue {
         Ok(())
     }
 
-    pub(super) fn history(&self) -> PathBuf {
+    pub(in crate::vencode) fn history(&self) -> PathBuf {
         self.folder.join("encodes.json")
     }
 
@@ -124,6 +126,8 @@ impl Queue {
             stopping: g.stopping,
             after: g.after,
             broken: g.broken.clone(),
+            start_at: g.start_at,
+            missed: g.missed.clone(),
         }
     }
 

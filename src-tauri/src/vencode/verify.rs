@@ -15,6 +15,8 @@ use crate::app::finish::{ApplyProblem, fail};
 
 /// ภาพกับเสียงคลาดกันเกินนี้ถือว่าเลื่อน · น้อยกว่าหนึ่งเฟรมของหนัง
 const MAX_DRIFT: f64 = 0.03;
+/// ก้อนเสียงที่ยาวสุดในหนึ่งแพ็กเก็ต Opus 120 มิลลิวินาที FLAC 48 kHz ราว 85
+const LONGEST_PIECE: f64 = 0.2;
 
 /// สิ่งที่ขั้นเข้ารหัสรายงานไว้ ใช้เทียบกับไฟล์จริง
 pub struct Expected {
@@ -149,7 +151,10 @@ fn length_differs(w: &Work, new: &SourceInfo, want: &Expected) -> Vec<String> {
         return vec![];
     }
     let slack = (w.secs * 0.005).max(1.0);
-    let longest = w.secs.max(want.video_secs);
+    // แทร็กที่ตั้งให้ช้าลงยื่นเลยท้ายภาพได้เท่าที่เลื่อน
+    let late = w.tracks.audio.iter().map(|a| a.delay);
+    let late = late.chain(w.tracks.subs.iter().map(|s| s.delay));
+    let longest = w.secs.max(want.video_secs) + late.fold(0.0, f64::max);
     let short = new.duration + slack < want.video_secs;
     let long = new.duration > longest + slack + w.src.video.first.max(0.0) + w.src.start.max(0.0);
     if short || long {
@@ -162,7 +167,7 @@ fn length_differs(w: &Work, new: &SourceInfo, want: &Expected) -> Vec<String> {
     }
 }
 
-/// เวลาเริ่มของเสียงแรกเทียบกับภาพ ต้องเท่าต้นฉบับ
+/// เวลาเริ่มของเสียงแรกเทียบกับภาพ ต้องเท่าต้นฉบับบวกระยะที่ตั้งให้เลื่อน
 fn sync_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
     // AVI เขียนช่องว่างหัวไฟล์เป็นเฟรมเปล่า ffprobe จึงบอกว่าเริ่มที่ 0 ทั้งที่เล่นตรง
     let blind = matches!(w.video.container.id, "avi" | "mxf" | "raw");
@@ -172,9 +177,13 @@ fn sync_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
     if blind || w.video.cut.is_some() {
         return vec![];
     }
-    let was = from.src.start - w.src.video.first;
+    let start = from.src.start + from.delay;
+    // เลื่อนไปก่อนต้นเรื่อง ตัวรวมไฟล์ตัดต้นเสียงออกทีละก้อน ที่เหลือเริ่มช้าได้ไม่เกินหนึ่งก้อน เวลาของเสียงยังตรง
+    let trimmed = start < w.src.start;
+    let late = MAX_DRIFT + if trimmed { LONGEST_PIECE } else { 0.0 };
+    let was = start.max(w.src.start) - w.src.video.first;
     let now = out.start - new.video.first;
-    if (was - now).abs() > MAX_DRIFT {
+    if now < was - MAX_DRIFT || now > was + late {
         vec![format!(
             "เสียงเลื่อนจากภาพ {:.0} มิลลิวินาทีเมื่อเทียบกับต้นฉบับ",
             (now - was) * 1000.0

@@ -29,11 +29,17 @@ const check = (name, ok, info = "") => {
 };
 
 // ---------- ② ข้อตรวจโค้ด
-const save = rd("src-tauri/src/grab/save.rs"),
+// ไฟล์ Rust ถูกแบ่งและจัดบรรทัดแล้ว รวมไฟล์ของเรื่องเดียวกันและยุบช่องว่างก่อนหา (BUGS ข้อ 1176)
+const rust = (...files) =>
+  files
+    .map((f) => rd(`src-tauri/src/${f}.rs`))
+    .join("\n")
+    .replace(/\s+/g, " ");
+const save = rust("grab/save", "grab/save_name", "grab/save_img"),
   png16 = rd("src-tauri/src/grab/png16.rs"),
   sheet = rd("src-tauri/src/grab/sheet.rs");
 const st = rd("src-tauri/src/media/check/structure.rs"),
-  scan = rd("src-tauri/src/media/check/scan.rs"),
+  scan = rust("media/check/scan", "media/check/scan_deep"),
   mc = rd("src-tauri/src/media/check/mkvcheck.rs");
 const libRs = rd("src-tauri/src/commands.rs"),
   grabMod = rd("src-tauri/src/grab/mod.rs");

@@ -69,7 +69,7 @@
   height: 22px;
 }
 .enc-track.gone .enc-trmain,
-.enc-track.gone > .ft {
+.enc-track.gone .ft {
   opacity: 0.5;
 }
 .enc-track.gone .enc-trname {
@@ -98,6 +98,70 @@
   justify-self: start;
   max-width: 100%;
   margin-left: 12px;
+}
+
+/* เลื่อนเวลากับป้าย forced (แผน encode ชั้น 5.5) */
+/* นาฬิกาของเสียงอยู่ใต้ป้ายชนิด วางข้างปุ่มคัดลอกแล้วรายละเอียดเสียงโดนตัดที่จอ 1280 */
+.enc-trkind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.enc-trkind .enc-delaybtn {
+  height: 20px;
+  min-width: 60px;
+  padding: 0 2px;
+  font-size: 11.5px;
+}
+/* มีตัวเลขแล้วไม่ต้องมีนาฬิกา คอลัมน์ป้ายต้องกว้างเท่าเดิม */
+.enc-trkind .enc-delaybtn:not([data-enc-delay="0"]) svg {
+  display: none;
+}
+.enc-delaybtn,
+.enc-forcedbtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: var(--txt3);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.enc-delaybtn:hover,
+.enc-forcedbtn:hover,
+.enc-delaybtn.on,
+.enc-forcedbtn.on {
+  background: var(--tint);
+  color: var(--accent-ink);
+}
+.enc-forced {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.enc-forcedbtn[data-enc-forced="offer"] {
+  border: 1px dashed var(--accent);
+  color: var(--accent-ink);
+}
+.enc-track.sub {
+  flex-wrap: wrap;
+}
+.enc-delayrow {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 6px;
 }
 
 /* กฎภาษา */

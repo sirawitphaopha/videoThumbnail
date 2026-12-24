@@ -8,7 +8,7 @@ import { lineText } from "../../../lib/encodeTag";
 import { fmtSize } from "../../../lib/format";
 import { BookCard, ShelfRows, perRowOf, useShelfWidth, useStableSel } from "../../shelf/bookParts";
 import { Hl, SIZES } from "../../shelf/common";
-import { Pills, Shrunk } from "./madeMarks";
+import { Pills, Shrunk, srcSizeText } from "./madeMarks";
 import type { MadeShelf } from "./useMadeShelf";
 
 /** ใต้ปกมีชื่อ ขนาด ค่าที่ใช้ และป้าย ราวเท่านี้ ใช้ก่อนวัดแถวจริง */
@@ -99,7 +99,7 @@ const Card = memo(function Card({ it, cover, coverAspect, slot, sel, onSel, used
           </span>
         </div>
         <span className="es-bytes" data-es-size-line>
-          <span>{fmtSize(it.srcSize)}</span>
+          <span>{srcSizeText(it)}</span>
           <span>→ {fmtSize(it.size)}</span>
           <Shrunk it={it} />
         </span>

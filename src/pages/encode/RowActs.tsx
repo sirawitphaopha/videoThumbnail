@@ -1,5 +1,6 @@
 /* ปุ่มของเรื่องหนึ่งในคิว มีเฉพาะที่ทำได้ในสภาพนั้น (BUGS ข้อ 1069) */
 import { IbCross, IbPlay, IbStop, IbTrash, IcExternal, IcFolder, IcRefresh } from "../../components/icons";
+import { IcHalt } from "../../components/icons/encode";
 import type { EncodeItem } from "../../lib/api";
 import { useSplitting } from "../../lib/encode/queue";
 import { keptOf } from "../../lib/encode/segments";
@@ -15,6 +16,8 @@ export type RowDo = {
   trash: (id: string) => void;
   /** ลบท่อนที่เก็บไว้ เปิดหน้าต่างยืนยันก่อน */
   dropSegments: (id: string) => void;
+  /** พักคิวหลังเรื่องนี้ */
+  halt: (id: string, on: boolean) => void;
 };
 
 type Act = {
@@ -24,6 +27,8 @@ type Act = {
   icon: React.ReactNode;
   run: () => void;
   bad?: boolean;
+  /** ปุ่มเปิดปิด เปิดอยู่ไหม */
+  on?: boolean;
 };
 
 /** split คือกำลังทำแบบแบ่งท่อน หยุดแล้วท่อนที่เสร็จไม่หาย */
@@ -87,7 +92,17 @@ function actsOf(it: EncodeItem, d: RowDo, split: boolean): Act[] {
       remove,
     ];
   if (it.state === "wait" && it.source)
-    return [{ mark: "data-enc-one", label: "เริ่มเรื่องนี้", icon: <IbPlay size={14} />, run: () => d.start(it.id) }, remove];
+    return [
+      { mark: "data-enc-one", label: "เริ่มเรื่องนี้", icon: <IbPlay size={14} />, run: () => d.start(it.id) },
+      {
+        mark: "data-enc-halt",
+        label: it.halt ? "เลิกพักหลังเรื่องนี้" : "พักคิวหลังเรื่องนี้ แล้วรอให้กดทำต่อ",
+        icon: <IcHalt size={14} />,
+        run: () => d.halt(it.id, !it.halt),
+        on: !!it.halt,
+      },
+      remove,
+    ];
   return [remove];
 }
 
@@ -99,7 +114,8 @@ export default function RowActs({ it, doIt }: { it: EncodeItem; doIt: RowDo }) {
         <button
           key={a.mark}
           type="button"
-          className={"ib" + (a.bad ? " bad" : "")}
+          className={"ib" + (a.bad ? " bad" : "") + (a.on ? " on" : "")}
+          aria-pressed={a.on}
           aria-label={`${a.label} ${it.title}`}
           title={a.label}
           onClick={a.run}

@@ -252,6 +252,18 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "https://github.com/alexheretic/ab-av1",
     ),
     (
+        "github.com/AviSynth/AviSynthPlus",
+        "https://github.com/AviSynth/AviSynthPlus",
+    ),
+    (
+        "github.com/vapoursynth/vapoursynth",
+        "https://github.com/vapoursynth/vapoursynth",
+    ),
+    (
+        "github.com/ChillFish8/av-denoise",
+        "https://github.com/ChillFish8/av-denoise",
+    ),
+    (
         "github.com/crate-ci/typos",
         "https://github.com/crate-ci/typos",
     ),

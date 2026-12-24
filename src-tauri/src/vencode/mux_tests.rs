@@ -4,6 +4,7 @@ use std::path::Path;
 use crate::app::testkit::{TempDir, attached, tools};
 use crate::audio::encode::EncodeSpec as AudioSpec;
 use crate::vencode::source::SourceInfo;
+use crate::vencode::spec::{AudioRule, TrackPick};
 use crate::vencode::testkit::*;
 
 fn audio(codec: &str, encoder: &str) -> AudioSpec {
@@ -289,4 +290,133 @@ fn times(file: &Path) -> Vec<f64> {
         .collect();
     t.sort_by(f64::total_cmp);
     t
+}
+
+/// เลื่อนเสียงกับซับทีละแทร็ก ทั้งแทร็กที่คัดลอกและที่แปลง ทุกกล่อง · ภาพกับแทร็กที่ไม่ได้สั่งอยู่ที่เดิม
+#[test]
+fn a_shifted_track_moves_by_exactly_what_was_asked() {
+    let dir = TempDir::new("venc-shift");
+    let src = full(dir.path(), "ต้น.mkv", 0.0);
+    let was = read(&src.to_string_lossy());
+    let first = |s: &SourceInfo, n: usize| s.audio[n].start - s.video.first;
+    for container in ["mkv", "mp4", "mov"] {
+        for convert in [false, true] {
+            let mut j = job(&src, dir.path(), "x264", container);
+            j.name = format!("{container} {convert}");
+            let rule = |spec| AudioRule {
+                mode: "convert".into(),
+                spec,
+                ..AudioRule::default()
+            };
+            j.tracks = vec![TrackPick {
+                stream: was.audio[0].stream,
+                keep: true,
+                audio: convert.then(|| rule(audio("aac", "ffmpeg"))),
+                delay: 400,
+                ..TrackPick::default()
+            }];
+            if container == "mov" {
+                // เสียงที่สองเป็น FLAC ใส่ใน MOV ไม่ได้
+                j.tracks.push(TrackPick {
+                    stream: was.audio[1].stream,
+                    ..TrackPick::default()
+                });
+            }
+            let (r, s) = made(&j);
+            let moved = first(&s, 0) - first(&was, 0);
+            assert!(
+                (moved - 0.4).abs() < 0.03,
+                "{} เสียงแรกเลื่อน {moved}\n{:#?}",
+                j.name,
+                r.commands
+            );
+            if s.audio.len() > 1 {
+                let still = first(&s, 1) - first(&was, 1);
+                assert!(still.abs() < 0.03, "{} เสียงที่สองเลื่อน {still}", j.name);
+            }
+        }
+    }
+}
+
+/// เลื่อนให้เร็วขึ้น ต้นเสียงที่เลยหน้าเรื่องหาย ที่เหลือต้องเร็วขึ้นจริง ดูจากเสียงติ๊กที่วินาทีที่ 1
+#[test]
+fn an_earlier_track_really_plays_earlier() {
+    let dir = TempDir::new("venc-early");
+    let src = dir.path().join("ติ๊ก.mkv");
+    ffmpeg(
+        "-f lavfi -i testsrc2=s=64x64:r=24:d=2 -f lavfi -i aevalsrc=if(between(t\\,1\\,1.05)\\,0.8*sin(6000*t)\\,0):s=48000:d=2 -c:v libx264 -preset ultrafast -c:a flac",
+        &[],
+        &src,
+    );
+    // 200 กับ 300 เหลือเศษของก้อน FLAC ไม่เท่ากัน เคยผ่านแค่ค่าเดียว ไฟล์ใหม่ของอีกค่าถูกลบทิ้ง
+    for (container, delay) in [("mkv", -300), ("mkv", -200), ("mp4", -300), ("mp4", -200)] {
+        let mut j = job(&src, dir.path(), "x264", container);
+        j.name = format!("{container} {delay}");
+        j.tracks = vec![TrackPick {
+            stream: 1,
+            keep: true,
+            delay,
+            ..TrackPick::default()
+        }];
+        let (r, s) = made(&j);
+        let at = tick(Path::new(&r.path)) - s.video.first;
+        let want = 1.0 + f64::from(delay) / 1000.0;
+        assert!((at - want).abs() < 0.03, "{} ติ๊กอยู่ที่ {at}", j.name);
+    }
+}
+
+/// เวลาในไฟล์ที่เสียงเริ่มดัง
+fn tick(file: &Path) -> f64 {
+    let path = file.to_string_lossy().to_string();
+    let filter = "silencedetect=n=-30dB:d=0.2";
+    let args = [
+        "-hide_banner",
+        "-nostdin",
+        "-copyts",
+        "-i",
+        &path,
+        "-vn",
+        "-af",
+        filter,
+        "-f",
+        "null",
+        "-",
+    ];
+    let out = crate::app::tools::run_tool(&tools(), "ffmpeg", args).unwrap();
+    let said = String::from_utf8_lossy(&out.stderr).to_string();
+    let after = said
+        .split("silence_end: ")
+        .nth(1)
+        .unwrap_or_else(|| panic!("{said}"));
+    after.split_whitespace().next().unwrap().parse().unwrap()
+}
+
+/// ป้าย forced เติมและเอาออกได้ แทร็กอื่นคงเดิม
+#[test]
+fn a_forced_label_can_be_added_and_taken_off() {
+    let dir = TempDir::new("venc-forced");
+    let src = full(dir.path(), "ต้น.mkv", 0.0);
+    let was = read(&src.to_string_lossy());
+    let s0 = &was.subs[0];
+    let mut from = src.clone();
+    for (container, want) in [("mkv", true), ("mp4", true), ("mkv", false)] {
+        let mut j = job(&from, dir.path(), "x264", container);
+        j.name = format!("{container} {want}");
+        j.tracks = vec![TrackPick {
+            stream: read(&from.to_string_lossy()).subs[0].stream,
+            keep: true,
+            forced: Some(want),
+            ..TrackPick::default()
+        }];
+        let (r, s) = made(&j);
+        assert_eq!(s.subs[0].forced, want, "{}", j.name);
+        assert_eq!(s.subs[0].tag.lang, s0.tag.lang);
+        for (a, b) in s.subs.iter().zip(&was.subs).skip(1) {
+            assert_eq!(a.forced, b.forced, "{} แทร็กอื่นเปลี่ยนตาม", j.name);
+        }
+        // รอบสุดท้ายเอาป้ายออกจากไฟล์ที่เพิ่งติด
+        if container == "mkv" {
+            from = r.path.into();
+        }
+    }
 }

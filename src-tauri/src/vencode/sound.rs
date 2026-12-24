@@ -30,23 +30,23 @@ pub fn convert_all(
     rest: &Rest,
     commands: &mut Vec<String>,
 ) -> Result<Vec<Sound>, ApplyProblem> {
-    let todo: Vec<(&AudioTrack, &EncodeSpec)> = w
+    let todo: Vec<(&AudioTrack, &EncodeSpec, f64)> = w
         .tracks
         .audio
         .iter()
-        .filter_map(|a| Some((a.src, a.convert.as_ref()?)))
+        .filter_map(|a| Some((a.src, a.convert.as_ref()?, a.delay)))
         .collect();
     if todo.is_empty() {
         return Ok(vec![]);
     }
     // ถามรุ่นของตัวแปลงทุกตัวใช้ราวหนึ่งวินาที ใช้แต่ ffmpeg ไม่ต้องถาม
-    let encoders = if todo.iter().all(|(_, s)| s.encoder == "ffmpeg") {
+    let encoders = if todo.iter().all(|(_, s, _)| s.encoder == "ffmpeg") {
         vec![]
     } else {
         encode::status(w.cx.tools, w.cx.user_encoders)
     };
     let mut done = vec![];
-    for (i, (track, spec)) in todo.iter().enumerate() {
+    for (i, (track, spec, delay)) in todo.iter().enumerate() {
         let one = One {
             w,
             encoders: &encoders,
@@ -60,7 +60,7 @@ pub fn convert_all(
             ),
             n: i + 1,
         };
-        done.push(one.convert(rest, commands)?);
+        done.push(one.convert(rest, *delay, commands)?);
         w.meter.finish(w.meter.audio);
     }
     Ok(done)
@@ -90,7 +90,12 @@ impl One<'_> {
             .show(&self.phase, self.w.meter.audio, part, None, 0);
     }
 
-    fn convert(&self, rest: &Rest, commands: &mut Vec<String>) -> Result<Sound, ApplyProblem> {
+    fn convert(
+        &self,
+        rest: &Rest,
+        delay: f64,
+        commands: &mut Vec<String>,
+    ) -> Result<Sound, ApplyProblem> {
         let (path, stream) = rest.input(self.track.stream);
         let first = first_time(self.w.cx.tools, path, stream).map_err(|e| self.bad(e))?;
         let src = path.to_string_lossy().to_string();
@@ -103,7 +108,7 @@ impl One<'_> {
             self.measure(&mut spec, &src, stream)?;
         }
         let made = self.encode(&spec, &src, stream, commands)?;
-        self.settle(made, first + rest.shift, commands)
+        self.settle(made, first + rest.shift + delay, commands)
     }
 
     /// ความดังมาตรฐานวัดทั้งแทร็กก่อนหนึ่งรอบ รอบแปลงจะปรับเท่ากันทั้งเรื่อง

@@ -6,11 +6,12 @@ import Dialog from "../../components/Dialog";
 import { IbCross, IbTick, IbTrash, IcFile } from "../../components/icons";
 import { Phr } from "../../components/ui";
 import { encodeApi, myPresetApi, type EncoderInfo, type EncodeItem, type MyPreset } from "../../lib/api";
-import { withPick } from "../../lib/encode/describe";
+import { pickNow, withPick } from "../../lib/encode/describe";
 import { fromPreset } from "../../lib/encode/presets";
 import { myPresets } from "../../lib/encode/shared";
 import { fmtSize } from "../../lib/format";
 import AdvDialog from "./adv/AdvDialog";
+import AutoDialog from "./auto/AutoDialog";
 import DirDialog from "./DirDialog";
 import DiscDialog from "./disc/DiscDialog";
 import QualityLab from "./lab/QualityLab";
@@ -28,6 +29,7 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
     close = () => setDlg(null);
   return (
     <>
+      {dlg?.kind === "auto" && <AutoDialog pg={pg} />}
       {dlg?.kind === "dir" && <DirDialog pg={pg} start={dlg.start} />}
       {dlg?.kind === "trash" && <TrashAsk pg={pg} item={dlg.item} />}
       {dlg?.kind === "segdrop" && <DropAsk pg={pg} item={dlg.item} />}
@@ -254,7 +256,8 @@ function SoundPanel({ pg, ask }: { pg: EncodePg; ask: SoundAsk }) {
           ? { mode: "convert" as const, alsoCopy: pair, spec }
           : { ...base, mode: "copy" as const, alsoCopy: false };
         if (ask.stream === null) setAudioRule(rule);
-        else if (it) setTracks(it, withPick(it.job.tracks, { stream: ask.stream, keep: true, audio: rule }));
+        else if (it)
+          setTracks(it, withPick(it.job.tracks, { ...pickNow(it, ask.stream, true), keep: true, audio: rule }));
       }}
     />
   );

@@ -12,6 +12,7 @@ import { tip } from "../../lib/tips";
 import type { EncodePg } from "./useEncodePage";
 import { IcCalm, IcDrive, IcFlag, IcMinus, IcParallel, IcWarn } from "../../components/icons/encode";
 import { afterMark } from "./marks";
+import StartAt from "./auto/StartAt";
 
 const AFTER: DdOption<EncodeAfter>[] = [
   { value: "", label: "ไม่ทำอะไร", icon: afterMark("") },
@@ -89,7 +90,8 @@ export default function EncodeFoot({ pg }: { pg: EncodePg }) {
           </span>
         </div>
       </div>
-      <Total pg={pg} />
+      {/* เหตุที่เริ่มเองไม่ได้ยาว และสำคัญกว่ายอดรวม ใช้ที่เดียวกัน */}
+      {queue?.missed && !queue.running ? <div className="enc-total" /> : <Total pg={pg} />}
       <Buttons pg={pg} />
       {queue?.running && <Overall pg={pg} />}
     </footer>
@@ -213,6 +215,7 @@ function Buttons({ pg }: { pg: EncodePg }) {
           หยุด
         </button>
       )}
+      {!wait && <StartAt pg={pg} />}
       <button
         type="button"
         className={"btn enc-start " + (why ? "btn-wait" : "btn-main")}

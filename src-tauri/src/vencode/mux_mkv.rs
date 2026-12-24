@@ -6,7 +6,8 @@ use serde_json::Value;
 use super::args::words;
 use super::mux::Parts;
 use super::run::Work;
-use super::source::PROBE_TIMEOUT;
+use super::source::{PROBE_TIMEOUT, TrackTag};
+use crate::app::frameserver::is_script;
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
 
 fn millis(shift: f64) -> i64 {
@@ -123,8 +124,11 @@ pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
 
     let mut order = vec!["0:0".to_string()];
     let kept = Kept::of(w, p, own);
-    a.extend(rest_args(w, p, &kept, own));
-    a.push(p.rest.path.to_string_lossy().to_string());
+    // สคริปต์ที่ไม่มีเสียงไม่มีอะไรให้เอา และ mkvmerge อ่านสคริปต์ไม่ได้
+    if !is_script(&p.rest.path) {
+        a.extend(rest_args(w, p, &kept, own));
+        a.push(p.rest.path.to_string_lossy().to_string());
+    }
 
     let mut n = 0;
     for (i, t) in w.tracks.audio.iter().enumerate() {
@@ -246,12 +250,24 @@ fn rest_args(w: &Work, p: &Parts, kept: &Kept, own: Option<&MkvIds>) -> Vec<Stri
             ]);
         }
     }
-    let shift = millis(p.rest.shift);
-    if shift != 0 {
-        for id in ids.iter().chain(&kept.subs) {
-            a.extend(["--sync".into(), format!("{id}:{shift}")]);
+    for (s, id) in w.tracks.subs.iter().zip(&kept.subs) {
+        let on = |t: &TrackTag| t.flags.contains(&"forced");
+        if on(&s.tag) != on(&s.src.tag) {
+            a.extend([
+                "--forced-display-flag".into(),
+                format!("{id}:{}", yes(on(&s.tag))),
+            ]);
         }
     }
+    let delays = copied.iter().map(|(i, _)| w.tracks.audio[*i].delay);
+    let delays = delays.chain(w.tracks.subs.iter().map(|s| s.delay));
+    for (id, delay) in ids.iter().chain(&kept.subs).zip(delays) {
+        let by = millis(p.rest.shift + delay);
+        if by != 0 {
+            a.extend(["--sync".into(), format!("{id}:{by}")]);
+        }
+    }
+    let shift = millis(p.rest.shift);
     if !w.spec.chapters || (w.video.cut.is_some() && !p.rest.prepared) {
         a.push("--no-chapters".into());
     } else if shift != 0 && w.src.chapters > 0 {

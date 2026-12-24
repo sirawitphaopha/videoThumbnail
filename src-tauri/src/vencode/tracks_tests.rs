@@ -104,11 +104,13 @@ fn a_track_can_have_its_own_rule() {
             stream: 2,
             keep: true,
             audio: Some(own),
+            ..TrackPick::default()
         },
         TrackPick {
             stream: 4,
             keep: false,
             audio: None,
+            ..TrackPick::default()
         },
     ];
     let t = resolve(&job, &src, find("mkv").unwrap());

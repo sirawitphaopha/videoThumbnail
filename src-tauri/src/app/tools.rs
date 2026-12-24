@@ -13,8 +13,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::app::long_path::mkv_arg;
-use crate::app::twice_labelled;
 use crate::app::winutil::no_error_boxes;
+use crate::app::{frameserver, twice_labelled};
 
 /// ไม่ให้หน้าต่างดำของเครื่องมือเด้งขึ้นมาทุกครั้งที่เรียก
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -75,6 +75,7 @@ pub fn tools_dir(app: &AppHandle) -> Result<PathBuf, String> {
 /// (MediaInfo หา LIBCURL.DLL ข้างตัวมันเองได้อยู่แล้ว ไม่ต้องพึ่งโฟลเดอร์ทำงาน)
 /// ชุด MKVToolNix เปิดที่อยู่ยาวเกิน 259 ตัวเองไม่ได้ เติมคำนำหน้าให้ตรงนี้ที่เดียว (BUGS ข้อ 856 · long_path.rs)
 /// หนังสามมิติที่ ffmpeg ถอดไม่ได้ เติมคำสั่งช่วยให้ตรงนี้ที่เดียว (BUGS ข้อ 1170 · twice_labelled.rs)
+/// สคริปต์ AviSynth กับ VapourSynth ต้องบอกชนิดก่อนชื่อไฟล์ เติมให้ตรงนี้เหมือนกัน (BUGS ข้อ 1175 · frameserver.rs)
 /// รันความสำคัญต่ำกว่าปกติทุกตัว (BUGS ข้อ 196.2) · งานเล่นภาพหรือเสียงทันทีที่ต้องไม่สะดุด ตั้ง creation_flags(CREATE_NO_WINDOW) ทับคืนเป็นปกติเอง
 pub fn tool_command<I, S>(dir: &Path, name: &str, args: I) -> Command
 where
@@ -85,9 +86,14 @@ where
     let mut cmd = Command::new(dir.join(format!("{name}.exe")));
     if name.starts_with("mkv") {
         cmd.args(args.into_iter().map(|a| mkv_arg(a.as_ref())));
-    } else if name == "ffmpeg" {
+    } else if matches!(name, "ffmpeg" | "ffprobe") {
         let args = args.into_iter().map(|a| a.as_ref().to_os_string());
-        cmd.args(twice_labelled::tamed(args.collect()));
+        let args = frameserver::named(name, &args.collect::<Vec<_>>());
+        cmd.args(if name == "ffmpeg" {
+            twice_labelled::tamed(args)
+        } else {
+            args
+        });
     } else {
         cmd.args(args);
     }

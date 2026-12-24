@@ -2,6 +2,7 @@
 //! store.rs ตัวคิวกับทางแก้ทุกทาง file.rs ไฟล์ encode-queue.json · intake.rs รับไฟล์กับอ่านเบื้องหลัง sources.rs ผลอ่านที่จำไว้
 //! looks.rs หาขอบดำกับภาพสลับเส้นเบื้องหลัง · edit.rs คำสั่งแก้รายการ langs.rs กฎภาษา · start.rs ตรวจก่อนเริ่ม space.rs ที่ว่าง run.rs เดินคิว notice.rs ข้อความแจ้งเตือน
 //! aim.rs หา crf ของเรื่องที่ตั้งคะแนนไว้ เป็นขั้นแรกก่อนแปลง (แผน encode ชั้น 4.3)
+//! timer.rs ตั้งเวลาเริ่มกับจุดพัก (แผน encode ชั้น 5.4)
 //! parts.rs ท่อนที่เก็บไว้ทำต่อของแต่ละเรื่อง ไม่ให้เหลือค้างโดยไม่มีใครรู้ (BUGS ข้อ 1164)
 //! trash.rs ส่งต้นฉบับลงถังขยะ · host.rs ของนอกคิวที่คิวต้องใช้ ของจริงอยู่ real.rs เทสใส่ของปลอม · cmds.rs คำสั่งของหน้าจอ
 use serde::{Deserialize, Serialize};
@@ -31,8 +32,10 @@ mod sources;
 mod space;
 mod start;
 mod store;
+mod timer;
 mod trash;
 
+pub use intake::{AddFile, Recipe, videos_in};
 pub use sources::Sources;
 pub use store::Queue;
 
@@ -119,6 +122,8 @@ pub struct EncodeItem {
     pub finished: Option<i64>,
     /// ผู้ใช้เลือกแทร็กเอง โปรแกรมไม่ตั้งให้ตามชุดแล้ว (langs.rs)
     pub own_tracks: bool,
+    /// จุดพัก จบเรื่องนี้แล้วคิวไม่หยิบเรื่องถัดไป (timer.rs)
+    pub halt: bool,
 }
 
 /// คิวทั้งก้อนที่ส่งหน้าจอ
@@ -132,6 +137,11 @@ pub struct EncodeQueue {
     pub after: After,
     /// อ่าน encode-queue.json ไม่ได้เพราะอะไร
     pub broken: Option<String>,
+    /// เวลาที่ตั้งให้เริ่มเอง มิลลิวินาทีนับจาก 1970
+    #[serde(rename = "startAt")]
+    pub start_at: Option<i64>,
+    /// เริ่มเองไม่ได้เพราะอะไร ค้างไว้จนกว่าผู้ใช้จะอ่าน
+    pub missed: Option<QueueProblem>,
 }
 
 /// ผลของคิวหนึ่งรอบที่ทำจนหมด

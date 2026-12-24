@@ -12,6 +12,7 @@ import { useCodecOut } from "./codec/useCodecOut";
 import { CodecNoEng, CodecHead } from "./codec/CodecHead";
 import { easyView, advView } from "./codec/CodecTabs";
 import { CodecFoot } from "./codec/CodecFoot";
+import { CodecPolish } from "./codec/CodecPolish";
 
 /** ชุดค่าแบบง่ายเป็นค่าที่ส่งฝั่ง Rust ใช้กับดรอปดาวน์หน้าแปลงเสียง (ย้ายไป codec/codecCalc.ts ส่งต่อจากที่เดิม) */
 export { presetSpec } from "./codec/codecCalc";
@@ -76,6 +77,7 @@ export default function CodecPanel(p: CpProps) {
           <CodecHead pg={pg} />
           {/* เรียกเป็นฟังก์ชัน ได้ Fragment ชนิดเดียวกันทั้งสองทางแบบโค้ดเดิม React ใช้กล่องที่ตำแหน่งตรงกันต่อตอนสลับแบบง่ายกับขั้นสูง (ผู้ช่วยตรวจทานขั้น 13 ของ BUGS ข้อ 155) · ฟังก์ชัน *View ห้ามมี hook */}
           {tab === "easy" ? easyView({ pg }) : advView({ pg })}
+          <CodecPolish pg={pg} />
           <CodecFoot pg={pg} />
         </div>
       </Dialog>

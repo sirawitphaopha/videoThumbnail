@@ -2,7 +2,7 @@
 //! แยกจาก audio/encode/mod.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R7 (BUGS ข้อ 977.7) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
 
-/// ตัวกรองก่อนความดังมาตรฐาน ติดป้ายช่อง ความเร็ว ความดัง · รอบวัดความดัง (loud::measure) ใช้ชุดเดียวกัน ค่าที่วัดได้จะตรงกับเสียงที่เข้า loudnorm จริง
+/// ตัวกรองก่อนความดังมาตรฐาน ติดป้ายช่อง แต่งเสียง ความเร็ว ความดัง · รอบวัดความดัง (loud::measure) ใช้ชุดเดียวกัน ค่าที่วัดได้จะตรงกับเสียงที่เข้า loudnorm จริง
 pub(super) fn pre_filters(spec: &EncodeSpec) -> Vec<String> {
     let mut f = vec![];
     // ALAC เก็บ 8 ช่องได้แบบเดียวคือ 7.1 ลำโพงหน้าคู่กลาง (MPEG 7.1 B ของ Apple) · 7.1 ลำโพงข้างที่หนังใช้ refalac ล้ม ffmpeg ตัดเหลือ 6.1 เงียบ ๆ
@@ -14,6 +14,8 @@ pub(super) fn pre_filters(spec: &EncodeSpec) -> Vec<String> {
         }
         f.push("channelmap=channel_layout=7.1(wide)".into());
     }
+    // ซ่อมกับลดซ่าดูรูปคลื่นเดิม ยืดเวลาแล้วรอยตัดของยอดคลื่นเพี้ยนไป
+    f.extend(spec.polish.filters());
     if let Some([from, to]) = spec.speed
         && from > 0.0
         && to > 0.0

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use super::host::Stop;
 use super::space::drive_of;
 use super::store::Inner;
 use super::{EncodeItem, EncodeState, Finished, Queue, QueueProblem};
@@ -40,6 +41,8 @@ enum Next {
 struct Pick {
     id: String,
     folder: String,
+    /// ชื่อจากแม่แบบ ไม่มีคือใช้ชื่อที่ตั้งไว้กับเรื่องหรือชื่อเดิม
+    name: Option<String>,
     /// ที่ว่างที่ต้องมี รวมเรื่องที่ทำอยู่บนไดรฟ์เดียวกัน · 0 คือไม่มีเรื่องอื่นทำอยู่ เครื่องยนต์เช็กที่ว่างเองตอนเริ่ม
     room: u64,
 }
@@ -59,12 +62,20 @@ impl EncodeItem {
 
 impl Inner {
     /// เรื่องที่รอทำในรอบนี้ ตามลำดับในคิว · เรื่องที่เพิ่งจบแล้วถูกสั่งทำใหม่ทันที รอเธรดเดิมเก็บงานเสร็จก่อน
+    /// มีจุดพักอยู่ข้างหน้า หยิบได้ถึงเรื่องนั้น
     fn waiting(&self) -> impl Iterator<Item = &EncodeItem> {
-        self.items.iter().filter(|i| {
-            i.state == EncodeState::Wait
-                && !self.active.contains_key(&i.id)
-                && self.scope.as_ref().is_none_or(|ids| ids.contains(&i.id))
-        })
+        let ours = |i: &&EncodeItem| self.scope.as_ref().is_none_or(|ids| ids.contains(&i.id));
+        let mut halted = false;
+        self.items
+            .iter()
+            .filter(ours)
+            .filter(|i| i.state == EncodeState::Wait || self.active.contains_key(&i.id))
+            .take_while(move |i| {
+                let reached = !halted;
+                halted |= i.halt;
+                reached
+            })
+            .filter(|i| !self.active.contains_key(&i.id))
     }
 
     fn next(&self, set: &EncodeSet, closing: bool) -> Next {
@@ -99,11 +110,21 @@ impl Inner {
             .filter(|i| self.active.contains_key(&i.id) && drive_of(i.folder(set)) == drive)
             .map(EncodeItem::room)
             .sum();
+        let (folder, name) = item.destination(set);
         Next::Take(Pick {
             id: item.id.clone(),
-            folder: folder.into(),
+            folder,
+            name,
             room: if beside == 0 { 0 } else { beside + item.room() },
         })
+    }
+
+    /// เรื่องที่มีจุดพักจบแล้ว ใช้ครั้งเดียว · ไม่มีเรื่องต่อก็ไม่ใช่การพัก คิวจบตามปกติ
+    fn halt_after(&mut self, id: &str) {
+        let halted = self.item(id).is_some_and(|i| std::mem::take(&mut i.halt));
+        if halted && self.waiting().next().is_some() {
+            self.pausing = true;
+        }
     }
 
     /// จบรอบ · None คือถูกพัก หยุด หรือปิดโปรแกรม ไม่นับว่าทำจนหมด
@@ -136,6 +157,8 @@ impl Queue {
                 g.scope = None;
             }
             g.running = true;
+            g.start_at = None;
+            g.missed = None;
             g.pausing = false;
             g.stopping = false;
             fresh
@@ -163,6 +186,9 @@ impl Queue {
         // ปล่อยก่อนบอกว่าจบ หน้าจอสั่งปิดเครื่องต่อได้เลย
         drop(hold);
         if let Some(end) = end {
+            if let Err(why) = self.host.after_all(&end) {
+                self.host.said("คำสั่งเมื่อหมดคิวไม่สำเร็จ", &why);
+            }
             self.host.finished(end);
         }
         // เรื่องที่ค้างไว้ตอนเริ่มเข้ารหัส หาต่อ
@@ -209,6 +235,9 @@ impl Queue {
             let mut item = item.clone();
             // ใส่ในสำเนาเท่านั้น แปลงซ้ำวันหลังใช้โฟลเดอร์ที่ตั้งไว้ตอนนั้น
             item.job.out_dir.clone_from(&pick.folder);
+            if let Some(name) = &pick.name {
+                item.job.name.clone_from(name);
+            }
             let stop = Arc::new(AtomicBool::new(false));
             g.active.insert(pick.id.clone(), stop.clone());
             // จดก่อนลงมือ ไฟดับกลางเรื่องแล้วยังรู้ว่าท่อนอยู่ไหน
@@ -233,7 +262,7 @@ impl Queue {
         });
         match made {
             Ok(made) => {
-                self.done(&mut item, made);
+                self.done(&mut item, made, &stopped);
                 self.drop_parts(std::slice::from_ref(&item.id));
             }
             Err(why) => self.not_done(&item, why, stopped()),
@@ -242,7 +271,7 @@ impl Queue {
         let _ = self.steer(|g| g.active.remove(&item.id));
     }
 
-    fn done(&self, item: &mut EncodeItem, mut made: EncodeResult) {
+    fn done(&self, item: &mut EncodeItem, mut made: EncodeResult, stop: Stop) {
         let at = crate::grab::now_ms();
         made.found = item.found.as_ref().and_then(CrfFound::aimed);
         // คลิปฉากเดียวอยู่ในคลังภาพ จดไว้กับฉากแล้ว (real.rs) ไม่ขึ้นชั้นไฟล์ที่แปลง
@@ -252,6 +281,10 @@ impl Queue {
             made.notes.push(format!("จดลงรายการไฟล์ที่แปลงแล้วไม่ได้ {why}"));
         }
         self.host.listed();
+        if let Err(why) = self.host.after_each(item, &made, stop) {
+            actlog::note("คำสั่งเมื่อแปลงเสร็จไม่สำเร็จ", &why);
+            made.notes.push(format!("คำสั่งเมื่อแปลงเสร็จไม่สำเร็จ {why}"));
+        }
         item.result = Some(made.clone());
         let left = self.record(|g| {
             g.tally.done += 1;
@@ -265,6 +298,7 @@ impl Queue {
                 kept.finished = Some(at);
                 kept.result = Some(made);
             }
+            g.halt_after(&item.id);
             // เรื่องนี้ยังนับอยู่ในเรื่องที่ทำ
             (g.waiting().count() + g.active.len()).saturating_sub(1)
         });
@@ -294,6 +328,9 @@ impl Queue {
                     kept.finished = Some(crate::grab::now_ms());
                     kept.problem = Some(why.into());
                 }
+            }
+            if state != EncodeState::Wait {
+                g.halt_after(&item.id);
             }
         });
         if let Err(why) = saved {

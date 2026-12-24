@@ -12,7 +12,7 @@ import { fmtSize } from "../../../lib/format";
 import { useSlideIn } from "../../../lib/slideIn";
 import { DetailCover } from "../../shelf/DetailCover";
 import MadeInside, { MoreFailed } from "./MadeInside";
-import { Pills, Shrunk, SizeWay } from "./madeMarks";
+import { Pills, Shrunk, SizeWay, srcSizeText } from "./madeMarks";
 import { actsOf, type ShelfAct } from "./shelfActs";
 import type { MadeShelf } from "./useMadeShelf";
 
@@ -61,7 +61,7 @@ export default function MadeDetail({ sh, it }: { sh: MadeShelf; it: EncodedItem 
         <h3 className="brk">{it.title}</h3>
         <span className="es-sizes">
           <SizeWay it={it} />
-          {fmtSize(it.srcSize)} → {fmtSize(it.size)}
+          {srcSizeText(it)} → {fmtSize(it.size)}
           <Shrunk it={it} />
         </span>
         {it.times > 1 && (

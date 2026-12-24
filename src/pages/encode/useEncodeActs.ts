@@ -130,6 +130,11 @@ export function useEncodeActs({ dir, forNew }: { dir: string; forNew: () => Chos
     cancelStart: () => vencQueueApi.stop().catch((e: unknown) => bad(e, "หยุดไม่ได้")),
     stop: (id?: string) => run("stop", "หยุดไม่ได้", () => vencQueueApi.stop(id)),
     after: (kind: EncodeAfter) => run("after", "ตั้งสิ่งที่ทำหลังเสร็จไม่ได้", () => vencQueueApi.after(kind)),
+    /** null คือยกเลิกเวลาที่ตั้งไว้ */
+    startAt: (at: number | null) =>
+      run("at", at === null ? "ยกเลิกเวลาเริ่มไม่ได้" : "ตั้งเวลาเริ่มไม่ได้", () => vencQueueApi.at(at)),
+    halt: (id: string, on: boolean) => run("halt", "ตั้งจุดพักไม่ได้", () => vencQueueApi.halt(id, on)),
+    forgetMissed: () => run("missed", "ปิดข้อความนี้ไม่ได้", vencQueueApi.missedSeen),
     langs: async (items: EncodeItem[], audio: string[], subs: string[]) => {
       let kept: string[] = [];
       const ok = await run("langs", "ใช้กฎภาษาไม่ได้", async () => {

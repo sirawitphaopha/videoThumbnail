@@ -11,6 +11,7 @@ import {
   IcSearch,
   IcSettings,
 } from "../../../components/icons";
+import { IcGrain, IcTerminal } from "../../../components/icons/encode";
 import type { ThanksGroup } from "./types";
 
 const LOOKS: ThanksGroup = {
@@ -112,6 +113,38 @@ const LOOKS: ThanksGroup = {
       what: "รูปแบบเมนูหัวข้อของหน้าตั้งค่า",
       tag: "ไอเดีย",
       url: "claude.ai",
+    },
+  ],
+};
+
+// พี่กันสั่ง 25 ธ.ค. 2569 "อย่าลืมใส่ในหน้าขอบคุนนะ" (BUGS ข้อ 1182) · ทั้งสามตัวไม่อยู่ในตัวติดตั้ง
+const BESIDE: ThanksGroup = {
+  title: "ใช้คู่กับหน้า encode",
+  note: "ไม่ได้แนบมากับโปรแกรม",
+  rows: [
+    {
+      icon: <IcTerminal />,
+      name: "AviSynth+",
+      ver: "3.7.6",
+      what: "เปิดสคริปต์ .avs เป็นหนังในหน้า encode\nต้องลงในเครื่องเอง",
+      tag: "ใช้ร่วม, GPLv2+",
+      url: "github.com/AviSynth/AviSynthPlus",
+    },
+    {
+      icon: <IcTerminal />,
+      name: "VapourSynth",
+      ver: "82",
+      what: "เปิดสคริปต์ .vpy เป็นหนังในหน้า encode\nต้องลงในเครื่องเอง",
+      tag: "ใช้ร่วม, LGPLv2.1+",
+      url: "github.com/vapoursynth/vapoursynth",
+    },
+    {
+      icon: <IcGrain />,
+      name: "av-denoise",
+      ver: "0.7.0-alpha5",
+      what: "ตัวลดนอยส์ด้วยการ์ดจอ\nที่เอามาเทียบกับตัวลดนอยส์ในหน้า encode",
+      tag: "ใช้ทดสอบ, Apache-2.0",
+      url: "github.com/ChillFish8/av-denoise",
     },
   ],
 };
@@ -235,4 +268,4 @@ const ADULT: ThanksGroup = {
   ],
 };
 
-export const IDEAS: ThanksGroup[] = [LOOKS, ADULT];
+export const IDEAS: ThanksGroup[] = [LOOKS, BESIDE, ADULT];

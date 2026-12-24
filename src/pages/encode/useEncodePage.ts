@@ -38,7 +38,9 @@ export type Dlg =
   /** เปิดหนังจากแผ่น path คือแผ่นที่ลากมาหรือเลือกโฟลเดอร์แล้วเจอว่าเป็นแผ่น */
   | { kind: "disc"; path?: string }
   /** หาเรื่องที่แปลงแล้วคุ้มในคลัง */
-  | { kind: "worth" };
+  | { kind: "worth" }
+  /** คิวอัตโนมัติ เฝ้าโฟลเดอร์ คำสั่งเมื่อเสร็จ ชื่อไฟล์ บรรทัดคำสั่ง */
+  | { kind: "auto" };
 
 const NO_ITEMS: EncodeItem[] = [];
 const NO_MINE: MyPreset[] = [];

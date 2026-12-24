@@ -70,6 +70,7 @@ fn a_track_keeps_its_own_conversion() {
         stream: 2,
         keep: true,
         audio: Some(convert.clone()),
+        ..TrackPick::default()
     }];
     let change = Change {
         tracks: Some(tracks),

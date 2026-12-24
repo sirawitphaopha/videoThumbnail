@@ -4,7 +4,7 @@ import { LOW_FREE } from "../../lib/drives";
 import { fmtSize } from "../../lib/format";
 import { pickVideoFolders, pickVideos } from "./pick";
 import type { EncodePg } from "./useEncodePage";
-import { IcDisc, IcDrive, IcFound } from "../../components/icons/encode";
+import { IcDisc, IcDrive, IcFound, IcRobot } from "../../components/icons/encode";
 
 export default function EncodeTop({ pg }: { pg: EncodePg }) {
   const { acts, broken, drive, drives, set, setDlg } = pg;
@@ -59,6 +59,16 @@ export default function EncodeTop({ pg }: { pg: EncodePg }) {
       >
         <IcFound size={15} />
         หาเรื่องที่คุ้ม
+      </button>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost"
+        title="เฝ้าโฟลเดอร์ เรียกคำสั่งเมื่อเสร็จ ตั้งชื่อไฟล์ และสั่งจากบรรทัดคำสั่ง"
+        onClick={() => setDlg({ kind: "auto" })}
+        data-auto-open
+      >
+        <IcRobot size={15} />
+        อัตโนมัติ
       </button>
       <div className="enc-dir">
         <span className="enc-dir-k enc-iconed">

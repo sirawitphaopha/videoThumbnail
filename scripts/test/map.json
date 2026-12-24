@@ -242,6 +242,10 @@
         "encode-dynamic-live",
         "encode-disc",
         "encode-disc-live",
+        "encode-auto",
+        "encode-auto-live",
+        "encode-sound",
+        "encode-sound-live",
         "lab",
         "lab-live",
         "encode-shelf",
@@ -383,7 +387,7 @@
       "files": [
         "src/pages/settings/(?!SetAdult|SetJav|SetSiteHealth|Cover|cover|useCover|Adult|Crop|Pixel|pixel|usePixel|PrefixTable|SqueezedCovers|cutImage|Jav)",
         "src/lib/settings",
-        "src/styles/app/(settings|thanks|hotkeys|line-stats|fmt-board)",
+        "src/styles/app/(settings|thanks|hotkeys|line-stats|line-files|fmt-board)",
         "src-tauri/src/app/(latest|actlog|tips|thank_links)"
       ],
       "checks": [
@@ -395,6 +399,7 @@
         "players",
         "actlog-view",
         "line-stats",
+        "line-files",
         "lines-wave-real",
         "tips",
         "longname",

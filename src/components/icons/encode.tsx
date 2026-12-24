@@ -5,6 +5,7 @@ import {
   Archive,
   Blend,
   Bookmark,
+  Bot,
   ChartArea,
   ChartSpline,
   CircleDot,
@@ -23,8 +24,10 @@ import {
   FileVideoCamera,
   Film,
   Flag,
+  FlagTriangleRight,
   FlipVertical2,
   Focus,
+  FolderTree,
   Frame,
   Gauge,
   Globe,
@@ -65,6 +68,7 @@ import {
   Sunrise,
   Sunset,
   SwatchBook,
+  Terminal,
   Thermometer,
   TrendingDown,
   TrendingUp,
@@ -206,6 +210,11 @@ export const IcAlpha = make(
   "M9 4a5.5 5.5 0 1 0 0 11A5.5 5.5 0 0 0 9 4zM15 9a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z",
   Blend,
 );
+/* ---------- คิวอัตโนมัติ (แผน encode ชั้น 5.4) ---------- */
+export const IcRobot = make("M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M15 13v2M9 13v2", Bot);
+export const IcTerminal = make("M4 17l6-5-6-5M12 19h8", Terminal);
+export const IcBranch = make("M4 4v14h6M4 8h6M10 5h10v6H10zM10 15h10v6H10z", FolderTree);
+export const IcHalt = make("M5 21V4M5 4h13l-3 4.5 3 4.5H5", FlagTriangleRight);
 export const IcWords = make("M4 4h16v12H9l-5 4zM8 8h8M8 12h5", MessageSquareText);
 export const IcTimecode = make(
   "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 9.5V12l1.5 1M9 7l1-4h4l1 4M9 17l1 4h4l1-4",

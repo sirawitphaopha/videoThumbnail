@@ -130,6 +130,10 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     }
     // คิวแปลงวิดีโอที่จำไว้ (BUGS ข้อ 1069) · หลังกวาดไฟล์ทำค้าง เรื่องที่ค้างกลับเป็นรอ ไม่เริ่มเอง
     crate::vencode::queue::cmds::init(app.handle())?;
+    crate::vencode::auto::cmds::init(app.handle())?;
+    let args: Vec<String> = std::env::args().collect();
+    let here = std::env::current_dir().unwrap_or_default();
+    crate::vencode::auto::cmds::from_line(app.handle(), &args, &here);
     crate::vencode::shelf::start(app.handle());
     crate::scene::start(app.handle());
     crate::scene::find::start(app.handle());

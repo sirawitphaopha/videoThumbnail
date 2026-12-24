@@ -25,6 +25,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { still } from "../lib/still.mjs";
 import { GPUS, advHost, simAdv } from "./sim-adv.mjs";
 import { AIM_DEFAULTS, aimParts } from "./sim-aim.mjs";
+import { AUTO_DEFAULTS, simAuto } from "./sim-auto.mjs";
 import { DISC_DEFAULTS, simDisc } from "./sim-disc.mjs";
 import { DYNAMIC_DEFAULTS, simDynamic } from "./sim-dynamic.mjs";
 import { simCheck } from "./sim-check.mjs";
@@ -39,7 +40,7 @@ import { simPreview } from "./sim-preview.mjs";
 import { simQueue } from "./sim-queue.mjs";
 import { simRest } from "./sim-rest.mjs";
 import { simSeed } from "./sim-seed.mjs";
-import { SEGMENT_DEFAULTS, simSegment } from "./sim-segment.mjs";
+import { SEGMENT_DEFAULTS, simSegment, simSegmentPlan } from "./sim-segment.mjs";
 import { simShape } from "./sim-shape.mjs";
 import { simLabCompare } from "../check-lab/sim-lab-compare.mjs";
 import { simLab } from "../check-lab/sim-lab.mjs";
@@ -170,6 +171,7 @@ const DEFAULTS = {
   ...SEGMENT_DEFAULTS,
   ...DYNAMIC_DEFAULTS,
   ...DISC_DEFAULTS,
+  ...AUTO_DEFAULTS,
   tick: 30,
   steps: 25,
   hold: null,
@@ -245,9 +247,11 @@ export async function encodeSim(page, options = {}) {
     // ปิดไว้เป็นค่าตั้งต้น ตัวตรวจอื่นได้ Rust จำลองชุดเดิมทุกคำสั่ง
     ...(cfg.lab ? [simLabCompare, simScore, simLab] : []),
     ...aimParts(cfg),
+    simSegmentPlan,
     simSegment,
     simDynamic,
     simDisc,
+    simAuto,
   ]
     .map(String)
     .join(",\n");

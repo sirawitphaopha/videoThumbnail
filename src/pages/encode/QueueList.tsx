@@ -53,6 +53,7 @@ export default function QueueList({ pg }: { pg: EncodePg }) {
         const item = now.current.items.find((x) => x.id === id);
         if (item) now.current.setDlg({ kind: "trash", item });
       },
+      halt: (id: string, on: boolean) => void now.current.acts.halt(id, on),
       dropSegments: (id: string) => {
         const item = now.current.items.find((x) => x.id === id);
         if (item) now.current.setDlg({ kind: "segdrop", item });

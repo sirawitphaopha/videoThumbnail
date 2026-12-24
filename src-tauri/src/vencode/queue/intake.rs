@@ -40,6 +40,8 @@ pub struct Recipe {
     pub spec: EncodeSpec,
     pub preset: String,
     pub preset_name: String,
+    /// ที่เก็บไฟล์ใหม่ของเรื่องพวกนี้ ว่างคือที่ตั้งไว้
+    pub out: String,
 }
 
 /// ผลอ่านของเรื่องหนึ่ง
@@ -225,6 +227,7 @@ fn new_item(f: AddFile, recipe: &Recipe) -> EncodeItem {
         added: crate::grab::now_ms(),
         job: EncodeJob {
             src: f.path,
+            out_dir: recipe.out.clone(),
             spec: recipe.spec.clone(),
             cut: f.cut,
             ..EncodeJob::default()
@@ -251,7 +254,7 @@ pub(super) fn expand(files: Vec<AddFile>) -> Vec<AddFile> {
         let path = Path::new(&f.path);
         if path.is_dir() {
             let mut inside = vec![];
-            videos_in(path, &mut inside);
+            videos_in(path, true, &mut inside);
             out.extend(inside.into_iter().map(|path| AddFile {
                 path,
                 adult: f.adult,
@@ -265,7 +268,8 @@ pub(super) fn expand(files: Vec<AddFile>) -> Vec<AddFile> {
 }
 
 /// ไฟล์ก่อนโฟลเดอร์ย่อย เรียงตามชื่อ · ข้ามโฟลเดอร์ที่ชั้นวางข้าม (ไฟล์เดิม แยกไฟล์) และไม่ตามทางลัดของ Windows ที่วนกลับมาเองได้
-fn videos_in(dir: &Path, out: &mut Vec<String>) {
+/// deep เป็นเท็จคือไม่ลงโฟลเดอร์ย่อย
+pub fn videos_in(dir: &Path, deep: bool, out: &mut Vec<String>) {
     let Ok(list) = std::fs::read_dir(dir) else {
         return;
     };
@@ -280,8 +284,8 @@ fn videos_in(dir: &Path, out: &mut Vec<String>) {
     all.sort_by_key(|(is_dir, name, _)| (*is_dir, name.to_lowercase()));
     for (is_dir, name, path) in all {
         if is_dir {
-            if !is_skipped_dir(&name) {
-                videos_in(&path, out);
+            if deep && !is_skipped_dir(&name) {
+                videos_in(&path, deep, out);
             }
         } else if path.extension().is_some_and(|e| {
             let e = e.to_string_lossy();

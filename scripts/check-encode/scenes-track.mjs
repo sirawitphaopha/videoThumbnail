@@ -57,7 +57,7 @@ async function tracks(t) {
   });
   await t.part("ซับของเรื่องเดียว", async () => {
     const S = '[data-enc-sub="4"]',
-      button = `${S} :is(button, [role=switch], input)`;
+      button = `${S} [role=switch]`;
     await t.tap(button);
     t.check(
       "ปิดซับแทร็กที่สอง",

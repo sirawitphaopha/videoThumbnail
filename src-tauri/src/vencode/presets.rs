@@ -15,6 +15,9 @@ pub struct Preset {
     pub spec: EncodeSpec,
 }
 
+/// ชุดที่หน้า encode เลือกไว้ให้ตั้งแต่เปิดครั้งแรก
+pub const FIRST: &str = "matroska-h265-hq";
+
 const FILE: &str = include_str!("../../../src/lib/encode/data/presets.json");
 
 pub fn all() -> Result<Vec<Preset>, String> {

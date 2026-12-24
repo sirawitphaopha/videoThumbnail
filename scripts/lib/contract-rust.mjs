@@ -101,7 +101,7 @@ export function readRust() {
       structs.set(m[2], [...(structs.get(m[2]) ?? []), { file, fields }]);
     }
   }
-  // รายการร่วมอยู่ commands.rs · คำสั่งเฉพาะโหมดพัฒนาส่งจาก lib.rs ตอนเรียกครั้งแรก
+  // รายการร่วมอยู่ commands.rs กับ commands/studio.rs · คำสั่งเฉพาะโหมดพัฒนาส่งจาก lib.rs ตอนเรียกครั้งแรก
   const names = (file, at) => {
     const s = plain(readFileSync(join(ROOT, file), "utf8"));
     const m = s.match(at);
@@ -111,7 +111,10 @@ export function readRust() {
           .filter((x) => /^\w+$/.test(x))
       : [];
   };
-  const all = names("src-tauri/src/commands.rs", /generate_handler!\s*\[/);
+  const all = [
+    ...names("src-tauri/src/commands.rs", /with_studio!\s*\{/),
+    ...names("src-tauri/src/commands/studio.rs", /generate_handler!\s*\[/),
+  ];
   return {
     commands,
     structs,

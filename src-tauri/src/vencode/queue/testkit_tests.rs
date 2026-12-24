@@ -2,7 +2,7 @@
 use std::any::Any;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -39,6 +39,13 @@ pub struct World {
     acts: Mutex<HashMap<String, Act>>,
     pub free: AtomicUsize,
     pub closing: AtomicBool,
+    /// นาฬิกาปลอม มิลลิวินาที
+    pub clock: AtomicI64,
+    /// แจ้งเตือนที่ไม่ใช่เรื่องแปลงเสร็จ
+    pub notes: Mutex<Vec<(String, String)>>,
+    /// คำสั่งหลังเสร็จที่ถูกเรียก และให้ล้มไหม
+    pub commands: Mutex<Vec<String>>,
+    pub bad_command: AtomicBool,
     /// เริ่มและจบเรียงตามที่เกิดจริง
     pub log: Mutex<Vec<String>>,
     working: AtomicUsize,
@@ -255,6 +262,25 @@ impl Host for Fake {
     fn changed(&self, queue: &EncodeQueue) {
         self.said.lock().unwrap().push(queue.clone());
     }
+    fn now(&self) -> i64 {
+        self.clock.load(Ordering::SeqCst)
+    }
+    fn said(&self, title: &str, body: &str) {
+        self.notes.lock().unwrap().push((title.into(), body.into()));
+    }
+    fn after_each(&self, item: &EncodeItem, made: &EncodeResult, _: Stop) -> Result<(), String> {
+        assert!(!made.path.is_empty());
+        self.commands.lock().unwrap().push(item.title.clone());
+        if self.bad_command.load(Ordering::SeqCst) {
+            return Err("จบด้วยรหัส 3".into());
+        }
+        Ok(())
+    }
+    fn after_all(&self, end: &Finished) -> Result<(), String> {
+        let text = format!("หมดคิว {} {}", end.done, end.failed);
+        self.commands.lock().unwrap().push(text);
+        Ok(())
+    }
     fn item_done(&self, item: &EncodeItem, left: usize) {
         assert!(item.result.is_some());
         self.toasts.lock().unwrap().push((item.title.clone(), left));
@@ -440,6 +466,7 @@ pub fn recipe(mode: &str) -> Recipe {
         spec,
         preset: format!("test-{mode}"),
         preset_name: format!("ชุด {mode}"),
+        out: String::new(),
     }
 }
 

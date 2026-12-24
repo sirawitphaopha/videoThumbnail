@@ -37,6 +37,13 @@ function watchButtons() {
     // เปิดจากแผ่น แบ่งไฟล์ และป้ายภาพ check-encode-disc.mjs กดครบแล้ว
     if (e.closest("[data-disc-open], [data-enc-out=split], [data-enc-out=view], .dlg:has([data-enc-dlg=disc])"))
       return null;
+    // คิวอัตโนมัติ ตั้งเวลา และจุดพัก check-encode-auto.mjs กดครบแล้ว เลื่อนเวลากับป้าย Forced check-encode-sound.mjs กดครบแล้ว
+    if (
+      e.closest(
+        "[data-auto-open], [data-enc-at-open], [data-enc-halt], [data-enc-delay], [data-enc-delayrow], .enc-forced",
+      )
+    )
+      return null;
     if (e.matches(".infob")) return `ⓘ ${e.dataset.info}`;
     for (let x = e; x && x !== document.body; x = x.parentElement)
       for (const { name, value } of x.attributes) {

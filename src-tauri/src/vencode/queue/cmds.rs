@@ -72,6 +72,7 @@ pub async fn venc_queue_add(
         spec,
         preset,
         preset_name,
+        out: String::new(),
     };
     with_queue(queue, move |q| q.add(files, &recipe)).await
 }
@@ -140,6 +141,24 @@ pub async fn venc_queue_stop(queue: State<'_, Arc<Queue>>, id: Option<String>) -
     with_queue(queue, move |q| q.stop(id.as_deref())).await
 }
 
+/// ตั้งเวลาเริ่ม มิลลิวินาทีนับจาก 1970 ไม่ส่งคือยกเลิก
+#[tauri::command]
+pub async fn venc_queue_at(queue: State<'_, Arc<Queue>>, at: Option<i64>) -> Answer<()> {
+    with_queue(queue, move |q| q.start_at(at)).await
+}
+
+/// จุดพักหลังเรื่องนี้
+#[tauri::command]
+pub async fn venc_queue_halt(queue: State<'_, Arc<Queue>>, id: String, on: bool) -> Answer<()> {
+    with_queue(queue, move |q| q.set_halt(&id, on)).await
+}
+
+/// อ่านเหตุที่เริ่มเองไม่ได้แล้ว
+#[tauri::command]
+pub async fn venc_queue_missed_seen(queue: State<'_, Arc<Queue>>) -> Answer<()> {
+    with_queue(queue, |q| q.forget_missed()).await
+}
+
 #[tauri::command]
 pub async fn venc_queue_after(queue: State<'_, Arc<Queue>>, kind: After) -> Answer<()> {
     with_queue(queue, move |q| q.set_after(kind)).await
@@ -170,13 +189,18 @@ pub async fn venc_drives(app: AppHandle) -> Answer<Vec<Drive>> {
     blocking(move || Ok(space::drives(&app))).await
 }
 
-/// คำสั่งของชุดที่ผู้ใช้บันทึก ทำกับไฟล์ encode-presets.json
+/// ไฟล์ชุดที่ผู้ใช้บันทึก
+pub fn presets_file(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("encode-presets.json"))
+}
+
+/// คำสั่งของชุดที่ผู้ใช้บันทึก
 async fn with_mine<T: Send + 'static>(
     app: AppHandle,
     work: impl FnOnce(&Path) -> Result<T, String> + Send + 'static,
 ) -> Answer<T> {
     blocking(move || {
-        let file = data_dir(&app)?.join("encode-presets.json");
+        let file = presets_file(&app)?;
         work(&file).map_err(|why| QueueProblem::new("preset", why, vec![]))
     })
     .await

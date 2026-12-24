@@ -51,6 +51,8 @@ export type MergeTrack = {
   convEst?: number | null;
 };
 /* ---------- ตัวแปลงเสียง (encode.rs · แผนเสียงและซับ ขั้น 3) ---------- */
+/** แต่งเสียง ระดับ 0 ปิด 1 เบา 2 กลาง 3 แรง (audio/encode/polish.rs) */
+export type AudioPolish = { declip: boolean; denoise: number; voice: number; squeeze: number };
 /** ค่าในแผงตั้งค่าเสียง · codec opus aac mp3 ac3 eac3 flac wv · encoder native ffmpeg qaac fdkaac · p ค่าของการ์ดแต่ละใบ ชื่อเดียวกับมอคอัป */
 export type EncodeSpec = {
   codec: string;
@@ -62,6 +64,8 @@ export type EncodeSpec = {
   loudnorm?: boolean;
   speed?: [number, number] | null;
   p: Record<string, string | number | boolean>;
+  /** แต่งเสียง ไม่ส่งคือปิดทุกอย่าง */
+  polish?: AudioPolish;
   /** เปลี่ยนความเร็วแล้วคงระดับเสียงแบบในไฟล์ · ไม่ส่งหรือ false = คืนระดับเสียง (ข้อ 29) */
   keepPitch?: boolean;
   /** ต้นทางเป็นเสียง float (pcm_f32 pcm_f64) · ใช้ตัดสินว่าตัวแปลงส่ง 32 บิตได้ไหม (AUDIT 2026-12-12 ข้อ 52) */

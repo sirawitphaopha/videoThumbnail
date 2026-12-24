@@ -247,6 +247,11 @@
   width: 28px;
   height: 28px;
 }
+/* ปุ่มที่เปิดค้างไว้ เช่นจุดพัก */
+.encrow-acts .ib.on {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
 .encrow-why {
   grid-column: 3 / -1;
   display: flex;

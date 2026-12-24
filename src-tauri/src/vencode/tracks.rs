@@ -1,8 +1,8 @@
 //! แทร็กเสียงกับซับของไฟล์ใหม่ จากกฎของชุดกับที่ผู้ใช้เลือกรายแทร็ก (BUGS ข้อ 1068 · รายงานข้อ 18.3.1 18.2.5)
 //! ผลของไฟล์นี้ใช้ทั้งตอนไล่ค่าที่ขัดกัน (problems.rs) ตอนคิดขนาด (size.rs) และตอนทำจริง จึงตรงกันเสมอ
 use super::containers::Container;
-use super::source::{AudioTrack, SourceInfo, SubTrack};
-use super::spec::{AudioRule, EncodeJob};
+use super::source::{AudioTrack, SourceInfo, SubTrack, TrackTag};
+use super::spec::{AudioRule, EncodeJob, TrackPick};
 use crate::audio::encode::EncodeSpec as AudioSpec;
 use crate::media::lang;
 
@@ -14,6 +14,8 @@ pub struct AudioOut<'a> {
     pub convert: Option<AudioSpec>,
     pub title: String,
     pub default: bool,
+    /// เลื่อนเพิ่มจากเวลาเดิม วินาที
+    pub delay: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +23,9 @@ pub struct SubOut<'a> {
     pub src: &'a SubTrack,
     /// copy mov_text webvtt
     pub codec: &'static str,
+    /// ป้ายหลังคนแก้ ต่างจากต้นฉบับได้แค่ forced
+    pub tag: TrackTag,
+    pub delay: f64,
 }
 
 #[derive(Default, Debug)]
@@ -32,6 +37,17 @@ pub struct Tracks<'a> {
     /// แทร็กเดิมของคู่ที่แปลงแล้วเก็บเดิมด้วย แต่กล่องใส่ของเดิมไม่ได้ · ยังมีเสียงที่แปลงอยู่ จึงแค่บอก
     pub lost_pairs: Vec<&'a AudioTrack>,
     pub lost_subs: Vec<&'a SubTrack>,
+}
+
+impl Tracks<'_> {
+    /// ระยะเลื่อนของแทร็กที่คัดลอกและถูกเลื่อน เสียงก่อนซับ ลำดับเดียวกับในไฟล์ใหม่
+    pub fn copied_delays(&self) -> impl Iterator<Item = f64> {
+        let audio = self.audio.iter().filter(|a| a.convert.is_none());
+        let all = audio
+            .map(|a| a.delay)
+            .chain(self.subs.iter().map(|s| s.delay));
+        all.filter(|d| *d != 0.0)
+    }
 }
 
 /// ชื่อชนิดเสียงของไฟล์ที่แปลงแล้วตามที่ ffprobe เห็น · pcm ระบบเสียงเดิมยังไม่มี งานตัดต่อต้องใช้ จึงทำเองใน sound.rs
@@ -75,18 +91,41 @@ pub fn resolve<'a>(job: &EncodeJob, src: &'a SourceInfo, container: &Container) 
         let rule = picked
             .and_then(|p| p.audio.as_ref())
             .unwrap_or(&job.spec.audio);
+        let from = t.audio.len();
         add_audio(&mut t, a, rule, container);
+        // แทร็กที่แปลงกับแทร็กเดิมที่เก็บคู่กันเลื่อนเท่ากัน
+        for out in &mut t.audio[from..] {
+            out.delay = picked.map_or(0.0, TrackPick::shift);
+        }
     }
     for s in &src.subs {
-        if !pick(s.stream).map_or(job.spec.subs, |p| p.keep) {
+        let picked = pick(s.stream);
+        if !picked.map_or(job.spec.subs, |p| p.keep) {
             continue;
         }
         match container.sub_codec(&s.codec, s.text) {
-            Some(codec) => t.subs.push(SubOut { src: s, codec }),
+            Some(codec) => t.subs.push(SubOut {
+                src: s,
+                codec,
+                tag: marked(&s.tag, picked.and_then(|p| p.forced)),
+                delay: picked.map_or(0.0, TrackPick::shift),
+            }),
             None => t.lost_subs.push(s),
         }
     }
     t
+}
+
+/// ป้ายของต้นฉบับ เติมหรือเอา forced ออกตามที่คนตั้ง
+fn marked(tag: &TrackTag, forced: Option<bool>) -> TrackTag {
+    let mut tag = tag.clone();
+    if let Some(on) = forced {
+        tag.flags.retain(|f| *f != "forced");
+        if on {
+            tag.flags.insert(0, "forced");
+        }
+    }
+    tag
 }
 
 fn add_audio<'a>(t: &mut Tracks<'a>, a: &'a AudioTrack, rule: &AudioRule, container: &Container) {
@@ -95,6 +134,7 @@ fn add_audio<'a>(t: &mut Tracks<'a>, a: &'a AudioTrack, rule: &AudioRule, contai
         convert: None,
         title: a.tag.title.clone(),
         default,
+        delay: 0.0,
     };
     match rule.mode.as_str() {
         "none" => {}
@@ -112,6 +152,7 @@ fn add_audio<'a>(t: &mut Tracks<'a>, a: &'a AudioTrack, rule: &AudioRule, contai
                 convert: Some(rule.spec.clone()),
                 title,
                 default: a.tag.default,
+                delay: 0.0,
             });
             if rule.also_copy {
                 if fits(container, a) {

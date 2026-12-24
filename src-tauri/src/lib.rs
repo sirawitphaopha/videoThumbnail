@@ -28,7 +28,11 @@ pub fn run() {
     let renamed = app::rename::migrate_from_env();
     let builder = tauri::Builder::default()
         // เปิดได้ทีละหน้าต่าง สองหน้าต่างจะเขียนทับคลังหนังของกันและกัน (TECH-REVIEW ข้อ 12)
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            // สั่ง encode จากบรรทัดคำสั่งขณะโปรแกรมเปิดอยู่ ไม่ดึงหน้าต่างขึ้นมาแย่งจอ (แผน encode ชั้น 5.4)
+            if vencode::auto::cmds::from_line(app, &args, std::path::Path::new(&cwd)) {
+                return;
+            }
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
                 let _ = w.set_focus();

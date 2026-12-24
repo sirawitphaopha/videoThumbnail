@@ -272,11 +272,13 @@ fn chosen_tracks_win_over_the_rule() {
             stream: s.audio[0].stream,
             keep: false,
             audio: None,
+            ..TrackPick::default()
         },
         TrackPick {
             stream: s.subs[0].stream,
             keep: false,
             audio: None,
+            ..TrackPick::default()
         },
     ];
     let (_, info) = made(&j);

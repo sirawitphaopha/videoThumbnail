@@ -5,6 +5,7 @@ import type { EncodedAway, EncodedItem } from "../../../lib/api";
 import { AWAY_NAME, fileAway } from "../../../lib/encode/shelf";
 import { savedText } from "../RowStatus";
 import { savedPercent } from "../../../lib/encode/describe";
+import { fmtSize } from "../../../lib/format";
 
 type Pill = { kind: "ok" | "bad" | "warn"; icon: React.ReactNode; text: string };
 /** ไฟล์หายเป็นแดง ไดรฟ์ไม่ได้ต่อหรือยังไม่ตอบเป็นเหลือง เสียบแล้วกลับมาเอง */
@@ -46,10 +47,15 @@ export function SizeWay({ it }: { it: EncodedItem }) {
   return <Icon size={15} />;
 }
 
+/** ขนาดต้นฉบับ สคริปต์ไม่มีขนาดของหนัง */
+export const srcSizeText = (it: EncodedItem) => (it.srcSize ? fmtSize(it.srcSize) : "—");
+
 /** เล็กลงหรือใหญ่ขึ้นกี่เปอร์เซ็นต์ ใหญ่ขึ้นบอกตรง ๆ */
 export const Shrunk = ({ it }: { it: EncodedItem }) =>
   it.cut ? (
     <b data-es-cut>ตัดมาช่วงเดียว</b>
+  ) : !it.srcSize ? (
+    <b data-es-script>แปลงจากสคริปต์</b>
   ) : (
     <b className={it.size > it.srcSize ? "grew" : "saved"}>{savedText(it.srcSize, it.size)}</b>
   );
