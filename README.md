@@ -113,6 +113,7 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | comp ของ McBaws | | วิธีเลือกเฟรมมืด สว่าง และเคลื่อนไหวเร็วในหน้าเทียบเฟรม | ไอเดีย, GPLv3 | [github.com/McBaws/comp](https://github.com/McBaws/comp) |
 | JET Encoding Guide | | วิธีเทียบเฟรมให้ยุติธรรมในหน้าเทียบเฟรม | ไอเดีย, CC BY-NC 4.0 | [JET-guide](https://jaded-encoding-thaumaturgy.github.io/JET-guide) |
 | ab-av1 | 0.12.0 | วิธีลองฉากสั้นแล้วหา crf ให้ได้คะแนนที่ตั้งไว้ในหน้า encode | ไอเดีย, MIT | [github.com/alexheretic/ab-av1](https://github.com/alexheretic/ab-av1) |
+| vid_dup_finder_lib | 0.4.0 | วิธีเทียบลายมืดสว่างของภาพที่ใช้หาหนังซ้ำในหน้าตรวจไฟล์ | ไอเดีย, MIT หรือ Apache-2.0 | [github.com/Farmadupe/vid_dup_finder_lib](https://github.com/Farmadupe/vid_dup_finder_lib) |
 | Claude Desktop | 4.23118.0 | รูปแบบเมนูหัวข้อของหน้าตั้งค่า | ไอเดีย | [claude.ai](https://claude.ai) |
 
 ### ธีมสีของผังไฟล์

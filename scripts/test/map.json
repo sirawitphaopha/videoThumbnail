@@ -203,8 +203,14 @@
     {
       "id": "check",
       "name": "ตรวจไฟล์",
-      "files": ["src/pages/check/", "src/lib/check", "src/styles/app/check-page", "src-tauri/src/media/check"],
-      "checks": ["stage6", "audit126-real", "statgo"]
+      "files": [
+        "src/pages/check/",
+        "src/lib/check",
+        "src/styles/app/check-page",
+        "src/styles/dup",
+        "src-tauri/src/media/check"
+      ],
+      "checks": ["stage6", "audit126-real", "statgo", "same-movie", "same-movie-live"]
     },
     {
       "id": "encode",

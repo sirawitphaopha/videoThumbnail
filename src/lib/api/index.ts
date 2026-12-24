@@ -27,6 +27,7 @@ export * from "./vencode";
 export * from "./compare";
 export * from "./auto";
 export * from "./disc";
+export * from "./dup";
 export * from "./lab";
 export * from "./aim";
 export * from "./intro";

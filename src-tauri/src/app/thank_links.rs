@@ -294,6 +294,10 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "https://github.com/acoustid/chromaprint",
     ),
     (
+        "github.com/Farmadupe/vid_dup_finder_lib",
+        "https://github.com/Farmadupe/vid_dup_finder_lib",
+    ),
+    (
         "github.com/AviSynth/AviSynthPlus",
         "https://github.com/AviSynth/AviSynthPlus",
     ),

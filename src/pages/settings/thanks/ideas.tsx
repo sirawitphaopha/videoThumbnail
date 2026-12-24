@@ -12,6 +12,7 @@ import {
   IcSettings,
 } from "../../../components/icons";
 import { IcGrain, IcTerminal } from "../../../components/icons/encode";
+import { IcTwins } from "../../../components/icons/twin";
 import type { ThanksGroup } from "./types";
 
 const LOOKS: ThanksGroup = {
@@ -105,6 +106,15 @@ const LOOKS: ThanksGroup = {
       what: "วิธีลองฉากสั้นแล้วหา crf\nให้ได้คะแนนที่ตั้งไว้",
       tag: "ไอเดีย, MIT",
       url: "github.com/alexheretic/ab-av1",
+    },
+    // อ่านวิธีแล้วเขียนใหม่ ไม่ได้ยกโค้ด (BUGS ข้อ 1186)
+    {
+      icon: <IcTwins size={18} />,
+      name: "vid_dup_finder_lib",
+      ver: "0.4.0",
+      what: "วิธีเทียบลายมืดสว่างของภาพ\nที่ใช้หาหนังซ้ำในหน้าตรวจไฟล์",
+      tag: "ไอเดีย, MIT หรือ Apache-2.0",
+      url: "github.com/Farmadupe/vid_dup_finder_lib",
     },
     {
       icon: <IcSettings />,

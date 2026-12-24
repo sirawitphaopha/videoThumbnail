@@ -130,6 +130,13 @@ fn side_of(which: &str) -> Result<Side, String> {
     }
 }
 
+/// เพลงเปิดที่รู้แล้ว ไม่สั่งหา ไม่รู้คืน None · ตัวหาหนังซ้ำใช้ข้ามช่วงที่ทุกตอนเหมือนกัน
+pub fn known_opening(app: &AppHandle, film: &Path) -> Option<[f64; 2]> {
+    let local = app.path().app_local_data_dir().ok()?;
+    let kept = keep::Shelf(local.join("intro")).get(film, &print_of(film));
+    kept.ok()?.op?.span
+}
+
 /// เพลงของเรื่องที่กำลังดู ยังไม่ได้หาเริ่มหาให้ แล้วส่งเหตุการณ์ intro-found
 #[tauri::command]
 pub async fn intro_get(app: AppHandle, path: String, again: bool) -> Result<Answer, String> {

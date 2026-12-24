@@ -8,7 +8,7 @@ import AvPage from "../pages/av/AvPage";
 import MediaInfoPage from "../pages/mediainfo/MediaInfoPage";
 import MiGuidePage from "../pages/mediainfo/MiGuidePage";
 import SubtitlePage from "../pages/subtitle/SubtitlePage";
-import CheckPage from "../pages/check/CheckPage";
+import CheckTabs from "../pages/check/CheckTabs";
 import GraphPage, { GraphBoundary } from "../pages/graph/GraphPage";
 import { requestSettingsSec } from "../lib/drives";
 import type { Page } from "./Sidebar";
@@ -50,7 +50,7 @@ export default function AppToolPages({ nav, slot }: { nav: AppNav; slot: (id: Pa
       )}
       {slot(
         "check",
-        <CheckPage
+        <CheckTabs
           req={checkReq}
           onConsumed={() => setCheckReq(null)}
           onGraph={openGraph}

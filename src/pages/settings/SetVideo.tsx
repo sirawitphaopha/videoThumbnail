@@ -2,12 +2,14 @@
    ① ภาษาเสียง ② ภาษาซับหรือปิดซับ ③ เล่นต่อจากที่ดูค้าง ④ ความดังตั้งต้น ⑤ ข้ามทีละกี่วินาที ⑥ ความเร็วตั้งต้น
    ⑦ ถอดรหัสด้วยการ์ดจอ ⑧ หนัง HDR ⑨ ขนาดซับ ⑩ พอดีจอหรือเต็มจอ · ค่าอยู่ lib/watchPrefs.ts มีผลตอนเปิดหนังเรื่องถัดไป
    ⑪ แถบฉากบนเส้นเวลา มีผลทันที (BUGS ข้อ 1112) · ⑫ ข้ามเพลงเปิดเพลงปิด มีผลทันที (BUGS ข้อ 1185)
-   เรียงแนวแบบหัวข้อซับไตเติล (BUGS ข้อ 248.1) กลุ่มปุ่มกับดรอปดาวน์แนว 260 หรือ 391 จุดจากขอบขวา */
+   เรียงแนวแบบหัวข้อซับไตเติล (BUGS ข้อ 248.1) กลุ่มปุ่มกับดรอปดาวน์แนว 260 หรือ 391 จุดจากขอบขวา
+   ข้อ ③ ถึง ⑥ ⑪ ⑫ กลุ่มการเล่น อยู่ SetVideoPlay.tsx */
 import SecCard from "./SecCard";
+import SetVideoPlay from "./SetVideoPlay";
+import { row } from "./vidRow";
 import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { Phr, Seg } from "../../components/ui";
-import { inApp, introApi } from "../../lib/api";
 import type { Tip } from "../../lib/codecAdv";
 import { setWatchPrefs, useWatchPrefs, WATCH_LANGS } from "../../lib/watchPrefs";
 import type { SetOpen } from "./setCtx";
@@ -15,21 +17,9 @@ import { tip } from "../../lib/tips";
 
 const HDR_TIP: Tip = tip("SetVideo.HDR_TIP");
 const HW_TIP: Tip = tip("SetVideo.HW_TIP");
-const SONG_TIP: Tip = tip("SetVideo.SONG_TIP");
 
 export default function SetVideo({ pg }: { pg: SetOpen }) {
   const vp = useWatchPrefs();
-  const row = (key: string, label: React.ReactNode, note: string, ctl: React.ReactNode) => (
-    <div className="setrow" data-vid-row={key}>
-      <div className="lbl">
-        {label}
-        <span className="small">
-          <Phr>{note}</Phr>
-        </span>
-      </div>
-      <span className="subctl">{ctl}</span>
-    </div>
-  );
   const langDd = (k: "alang" | "slang", label: string) => (
     <Dropdown
       label={label}
@@ -81,102 +71,7 @@ export default function SetVideo({ pg }: { pg: SetOpen }) {
         />,
       )}
 
-      <h4 className="imghead">การเล่น</h4>
-      {row(
-        "resume",
-        "เปิดเรื่องเดิม",
-        "เล่นต่อจากที่ดูค้าง ดูจบแล้วเปิดใหม่เริ่มต้นเรื่อง",
-        <Seg
-          small
-          label="เปิดเรื่องเดิม"
-          value={vp.resume ? "on" : "off"}
-          onChange={(v) => setWatchPrefs({ resume: v === "on" })}
-          options={[
-            { value: "on", label: "ดูต่อจากที่ค้าง" },
-            { value: "off", label: "เริ่มต้นเรื่อง" },
-          ]}
-        />,
-      )}
-      {row(
-        "volume",
-        "ความดังตอนเปิดหนัง",
-        "ใช้ความดังล่าสุดหรือตั้งค่าเดียวทุกเรื่อง",
-        <Seg
-          small
-          label="ความดังตอนเปิดหนัง"
-          value={String(vp.volume)}
-          onChange={(v) => setWatchPrefs({ volume: Number(v) })}
-          options={[
-            { value: "-1", label: "ล่าสุด" },
-            { value: "50", label: "50%" },
-            { value: "75", label: "75%" },
-            { value: "100", label: "100%" },
-            { value: "130", label: "130%" },
-          ]}
-        />,
-      )}
-      {row(
-        "seek",
-        "Shift กับลูกศรซ้ายขวา",
-        "ข้ามไปข้างหน้าหรือย้อนกลับทีละกี่วินาที ลูกศรอย่างเดียวเดินทีละเฟรมเหมือนเดิม",
-        <Seg
-          small
-          label="ข้ามทีละกี่วินาที"
-          value={String(vp.seekSec)}
-          onChange={(v) => setWatchPrefs({ seekSec: Number(v) })}
-          options={[5, 10, 15, 30, 60].map((n) => ({ value: String(n), label: n === 60 ? "1 นาที" : `${n} วินาที` }))}
-        />,
-      )}
-      {row(
-        "speed",
-        "ความเร็วตอนเปิดโปรแกรม",
-        "เปลี่ยนระหว่างดูได้จากเมนูคลิกขวา ความเร็วที่เปลี่ยนค้างข้ามเรื่องจนปิดโปรแกรม",
-        <Seg
-          small
-          label="ความเร็วตอนเปิดโปรแกรม"
-          value={String(vp.speed)}
-          onChange={(v) => setWatchPrefs({ speed: Number(v) })}
-          options={[0.5, 1, 1.25, 1.5, 2].map((n) => ({ value: String(n), label: n === 1 ? "ปกติ" : `${n} เท่า` }))}
-        />,
-      )}
-      {row(
-        "scenemarks",
-        "แถบฉากบนเส้นเวลา",
-        "แถบสีเหนือเส้นเวลาบอกฉากที่จำไว้ กดแล้วไปต้นฉาก เปลี่ยนแล้วเห็นผลทันที",
-        <Seg
-          small
-          label="แถบฉากบนเส้นเวลา"
-          value={vp.sceneMarks ? "on" : "off"}
-          onChange={(v) => setWatchPrefs({ sceneMarks: v === "on" })}
-          options={[
-            { value: "on", label: "แสดง" },
-            { value: "off", label: "ซ่อน" },
-          ]}
-        />,
-      )}
-
-      {row(
-        "songs",
-        <span>
-          เพลงเปิดเพลงปิดของอนิเมะ <InfoTip title="เพลงเปิดเพลงปิดของอนิเมะ" tip={SONG_TIP} />
-        </span>,
-        "ขึ้นปุ่มข้ามตอนหนังเล่นถึงเพลง หรือให้ข้ามเองทุกตอน เปลี่ยนแล้วเห็นผลทันที",
-        <Seg
-          small
-          label="เพลงเปิดเพลงปิดของอนิเมะ"
-          value={vp.songs}
-          onChange={(v) => {
-            setWatchPrefs({ songs: v });
-            // ปิดแล้วเลิกอ่านเสียงของตอนที่ยังรอในโฟลเดอร์ด้วย
-            if (v === "off" && inApp) void introApi.stop().catch(() => {});
-          }}
-          options={[
-            { value: "button", label: "ขึ้นปุ่มข้าม" },
-            { value: "auto", label: "ข้ามให้เอง" },
-            { value: "off", label: "ไม่หา" },
-          ]}
-        />,
-      )}
+      <SetVideoPlay />
 
       <h4 className="imghead">ภาพ</h4>
       {row(

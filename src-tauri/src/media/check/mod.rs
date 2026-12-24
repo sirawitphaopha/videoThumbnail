@@ -387,6 +387,7 @@ fn run_batch(
 
 mod scan;
 pub use scan::*;
+pub mod lookalike;
 /// เปิดเล่นที่นาที (แยกไฟล์ BUGS ข้อ 977.5)
 pub mod play;
 pub use play::*;

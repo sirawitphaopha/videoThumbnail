@@ -1,0 +1,159 @@
+/* แท็บหาหนังซ้ำในหน้าตรวจไฟล์ (แผน encode ชั้น 6.2 · BUGS ข้อ 1186) */
+.dup-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* แถวปุ่มอยู่กับที่ เลื่อนเฉพาะรายการ แบบเดียวกับตารางของอีกแท็บ */
+.dup {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.dup-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  /* จอกว้างวางแถวละสองคู่ ภาพไม่ใหญ่จนเลื่อนยาว */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 860px), 1fr));
+  align-content: start;
+  gap: 14px;
+}
+.dup-list > :not(.dup-pair) {
+  grid-column: 1 / -1;
+}
+.dup-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--win);
+}
+.dup-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+/* ภาพหนังมุมเหลี่ยม ทุกสัดส่วนอยู่ในกรอบเดียวกัน จะได้เทียบกันตรง ๆ */
+.dup-shot {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  background: black;
+  overflow: hidden;
+}
+.dup-shot img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.dup-shot .skel {
+  width: 100%;
+  height: 100% !important;
+}
+.dup-noshot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: white;
+}
+.dup-name,
+.dup-dir {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.6;
+}
+.dup-dir {
+  color: var(--txt2);
+  font-size: 12.5px;
+}
+.dup-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.dup-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.dup-facts em {
+  padding: 1px 8px;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-style: normal;
+  font-size: 12.5px;
+}
+.dup-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.dup-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 56px 24px;
+  color: var(--txt2);
+  text-align: center;
+}
+.dup-none p {
+  margin: 0;
+  width: max-content;
+  max-width: 100%;
+}
+.dup-none b {
+  color: var(--txt);
+}
+.dup-again {
+  display: flex;
+  width: max-content;
+  margin-top: 8px;
+}
+.dup-unread summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.dup-unread summary:hover {
+  color: var(--accent-ink);
+}
+.dup-unread li {
+  overflow-wrap: anywhere;
+}
+/* หน้าตรวจไฟล์มีสองแท็บ แถวแท็บอยู่บนสุด แต่ละแท็บเลื่อนของตัวเอง */
+.ckpage,
+.ckslot {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ckslot[hidden] {
+  display: none;
+}
+.cktabs {
+  flex: none;
+  display: flex;
+  padding: 16px 22px 0;
+}
+.ckslot [data-check] > .wrapin {
+  padding-top: 14px;
+}
